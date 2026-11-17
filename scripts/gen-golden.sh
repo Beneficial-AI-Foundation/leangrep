@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # Regenerate golden data with tools/oracle (TESTING.md section 3). Needs ./reference and cargo.
-# Usage: scripts/gen-golden.sh [NAME...]   (default: all; names: syntax)
+# Usage: scripts/gen-golden.sh [NAME...]   (default: all; names: syntax, unicode-class)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 cargo build --quiet --offline --locked --release --manifest-path tools/oracle/Cargo.toml
 oracle=tools/oracle/target/release/oracle
 
-for name in "${@:-syntax}"; do
+names=("$@")
+[ $# -gt 0 ] || names=(syntax unicode-class)
+for name in "${names[@]}"; do
   case $name in
     syntax) python3 -I scripts/syntax-corpus.py | "$oracle" syntax > testdata/golden/syntax.jsonl ;;
+    unicode-class) python3 -I scripts/unicode-class-corpus.py | "$oracle" unicode-class \
+      > testdata/golden/unicode-class.jsonl ;;
     *) echo "gen-golden: unknown name: $name" >&2; exit 2 ;;
   esac
   echo "testdata/golden/$name.jsonl: $(wc -l < "testdata/golden/$name.jsonl") records"

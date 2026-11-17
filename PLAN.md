@@ -326,7 +326,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   lookups under it, `symbolic_name_normalize`, `sym_normalize` and `valid_utf8_symbolic` were
   ported here too.
 
-### P2.8 `[ ]` Unicode tables B: property lookup
+### P2.8 `[x]` Unicode tables B: property lookup
 - Depends on: P2.7, P2.1
 - General categories, scripts, script extensions, ages, boolean properties, and the three
   break properties; loose name matching (`symbolic_name_normalize`); `ClassQuery` resolution

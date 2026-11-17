@@ -5,13 +5,16 @@
 //! Subcommands:
 //! - `syntax`: reads the corpus of `scripts/syntax-corpus.py` on stdin and writes one JSON
 //!   record per (pattern, configuration) on stdout. Format in TESTING.md section 3.
+//! - `unicode-class`: reads one Unicode class pattern per line (`\p{Greek}`, from
+//!   `scripts/unicode-class-corpus.py`) and writes the class `unicode::class` gives, through
+//!   the parser and translator with default options, or the error. Format in TESTING.md.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::io::{self, BufRead, Write};
 
 use regex_syntax::ast::{self, parse::ParserBuilder, Ast};
-use regex_syntax::hir::translate::TranslatorBuilder;
+use regex_syntax::hir::{translate::TranslatorBuilder, Class, HirKind};
 
 /// The configurations a plain corpus line runs under, as overrides of the builder defaults:
 /// (option, JSON value). The second is rg's own setting (grep-regex sets `utf8(false)`).
@@ -34,8 +37,9 @@ const HIR_MAX: usize = 2000;
 fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("syntax") => syntax(),
+        Some("unicode-class") => unicode_class(),
         _ => {
-            eprintln!("usage: oracle syntax < corpus > records");
+            eprintln!("usage: oracle syntax|unicode-class < corpus > records");
             std::process::exit(2);
         }
     }
@@ -135,6 +139,47 @@ fn syntax_record(pattern: &str, cfg: &[(&str, &str)]) -> String {
     )
     .unwrap();
     r
+}
+
+/// `{"pattern":..,"ranges":N,"hash":H}` with H the `fnv1a64` of every range as
+/// `<start>-<end>\n` in lower-case hex, or `{"pattern":..,"error":"<ErrorKind variant>"}`.
+/// Every pattern must parse. The translator turns an empty class into `Hir::fail` (an empty
+/// byte class) and a one-scalar class into a literal; both are read back as ranges.
+fn unicode_class() {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for line in io::stdin().lock().lines() {
+        let pattern = line.unwrap();
+        let ast = ParserBuilder::new().build().parse(&pattern).unwrap_or_else(|e| {
+            panic!("{pattern}: does not parse: {e}");
+        });
+        let mut r = format!("{{\"pattern\":{}", json_str(&pattern));
+        match TranslatorBuilder::new().build().translate(&pattern, &ast) {
+            Err(e) => {
+                let kind = format!("{:?}", e.kind());
+                assert!(kind.starts_with("Unicode"), "{pattern}: {kind}");
+                write!(r, ",\"error\":{}}}", json_str(&kind)).unwrap();
+            }
+            Ok(hir) => {
+                let ranges: Vec<(u32, u32)> = match hir.kind() {
+                    HirKind::Class(Class::Unicode(c)) => {
+                        c.ranges().iter().map(|r| (r.start() as u32, r.end() as u32)).collect()
+                    }
+                    HirKind::Class(Class::Bytes(c)) if c.ranges().is_empty() => vec![],
+                    HirKind::Literal(lit) => {
+                        let s = std::str::from_utf8(&lit.0).unwrap();
+                        assert_eq!(s.chars().count(), 1, "{pattern}");
+                        let c = s.chars().next().unwrap() as u32;
+                        vec![(c, c)]
+                    }
+                    k => panic!("{pattern}: unexpected HIR {k:?}"),
+                };
+                let text: String = ranges.iter().map(|(s, e)| format!("{s:x}-{e:x}\n")).collect();
+                write!(r, ",\"ranges\":{},\"hash\":\"{:016x}\"}}", ranges.len(),
+                    fnv1a64(text.as_bytes())).unwrap();
+            }
+        }
+        writeln!(out, "{r}").unwrap();
+    }
 }
 
 /// `{"kind":"<variant name without payload>","span":[offset,line,column, offset,line,column]}`

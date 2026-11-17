@@ -130,7 +130,7 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
   neither cargo nor `reference/`. Output is deterministic: rerunning gives identical files.
 - `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
-- Subcommands: `syntax` (P2.1, below). Planned: `unicode-class` (P2.8), `nfa` (P3.7: the
+- Subcommands: `syntax` (P2.1) and `unicode-class` (P2.8), below. Planned: `nfa` (P3.7: the
   NFA's debug listing), `glob` (P7.2). Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
@@ -175,6 +175,28 @@ is supported and no record is skipped. The suite also runs the round-trip tests 
 of `ast/parse.rs` on the sub-parsers, and `CaptureLimitExceeded` with the parser's capture
 index started at the limit (the two AST error kinds absent from the golden data are
 `DecimalEmpty`, reachable only through the sub-parser, and that one).
+
+### `unicode-class.jsonl` (suite `syntax-unicode`)
+
+Corpus (`scripts/unicode-class-corpus.py`, one pattern per line), read from regex-syntax's
+`unicode_tables/property_names.rs` and `property_values.rs` rather than from our converted
+tables: `\p{alias}` for every property name alias; three more spellings of each canonical
+property name (upper case with `-`, an `Is ` prefix with spaces, a non-ASCII letter inserted);
+`\p{name=value}` for every value alias of the seven properties with values, the property named
+by each of its aliases in turn; `\p{Name:value}` for every canonical value, in the four
+spellings in turn; every General_Category and Script value alias alone; `\pX` for every ASCII
+letter; and a short list of special names (`Any`, `Assigned`, `isc`, `cf`, ...) and errors.
+The oracle parses and translates each pattern with default options, so it gets exactly what
+`unicode::class` returns (that module is private). 2,584 records, 510 of them errors.
+
+| Field | Meaning |
+|---|---|
+| `pattern` | The pattern, always one `\p` class. Every pattern parses. |
+| `ranges`, `hash` | The class's range count, and the FNV-1a hash (16 hex digits) of its ranges written `<start>-<end>\n` in lower-case hex. An empty class (`Hir::fail`) and a one-scalar class (a literal) are read back as ranges. |
+| or `error` | The translator's `ErrorKind` name: `UnicodePropertyNotFound` or `UnicodePropertyValueNotFound`. |
+
+The suite parses each pattern with our parser, builds the `ClassQuery` as the translator's
+`hir_unicode_class` does, calls `Unicode.class`, and compares count and hash, or the error.
 
 ## 4. Differential tests against rg
 

@@ -1,8 +1,12 @@
 import Leangrep.RegexSyntax.Unicode
+import Leangrep.RegexSyntax.Ast.Parse
+import Tests.Golden
 import Tests.Harness
 
 /-!
-Suite `syntax-unicode` (PLAN.md P2.7): the decoded Unicode tables against
+Suite `syntax-unicode` (PLAN.md P2.7, P2.8): every query of
+`testdata/golden/unicode-class.jsonl` against `Unicode.class` (format in TESTING.md section 3);
+the decoded Unicode tables against
 `Leangrep/RegexSyntax/UnicodeTables/manifest.txt` and the order binary search needs; the tests
 `simple_fold_k`, `simple_fold_a`, `range_contains`, `regression_466`, `sym_normalize`,
 `valid_utf8_symbolic` of `regex-syntax-0.8.11/src/unicode.rs` and `class_case_fold_unicode` of
@@ -184,7 +188,57 @@ def perlClasses : TestM Unit := do
     checkEq s!"is_word_byte {b}" (isWordByte b.toUInt8)
       (UnicodeTables.contains UnicodeTables.perlWord.get (c b))
 
+/-- The query the translator hands `class` for a parsed `\p` class (`hir_unicode_class`). -/
+def queryOf : Ast.ClassUnicodeKind → ClassQuery
+  | .oneLetter ch => .oneLetter ch
+  | .named name => .binary name
+  | .namedValue _ name value => .byValue name value
+
+/-- The translator's `ErrorKind` name for a lookup error (`convert_unicode_class_error`). -/
+def errorName : Unicode.Error → String
+  | .propertyNotFound => "UnicodePropertyNotFound"
+  | .propertyValueNotFound => "UnicodePropertyValueNotFound"
+  | .perlClassNotFound => "UnicodePerlClassNotFound"
+
+def hex (n : Nat) : String := String.ofList (Nat.toDigits 16 n)
+
+/-- What the oracle records for a class: its range count and the FNV-1a hash, in 16 hex digits,
+of its ranges written `<start>-<end>\n` in hex. -/
+def classSummary (cls : ClassUnicode) : String × Nat × String :=
+  let text := String.join (cls.ranges.toList.map fun r => s!"{hex r.start.toNat}-{hex r.end.toNat}\n")
+  let h := hex (Golden.fnv1a64 text.toUTF8).toNat
+  ("", cls.ranges.size, String.ofList (List.replicate (16 - h.length) '0') ++ h)
+
+/-- Every record of `unicode-class.jsonl`: parse the pattern, look the class up, and compare
+the range count and hash, or the error. -/
+def golden : TestM Unit := do
+  let records ← Golden.load "unicode-class"
+  IO.println s!"syntax-unicode: {records.size} golden queries loaded"
+  check "unicode-class: at least 600 queries" (records.size ≥ 600) s!"{records.size}"
+  for j in records do
+    let some pattern := (j.getObjValAs? String "pattern").toOption
+      | check "unicode-class: record without a pattern" false (j.compress)
+    let want : String × Nat × String := match j.getObjValAs? String "error" with
+      | .ok e => (e, 0, "")
+      | .error _ => ("", (j.getObjValAs? Nat "ranges").toOption.getD 0,
+          (j.getObjValAs? String "hash").toOption.getD "")
+    let got : String × Nat × String := match Ast.parse {} pattern with
+      | .ok (.classUnicode cu) => match Unicode.class (queryOf cu.kind) with
+        | .ok cls => classSummary cls
+        | .error e => (errorName e, 0, "")
+      | .ok _ => ("not a Unicode class", 0, "")
+      | .error e => (s!"parse error {repr e.kind}", 0, "")
+    checkEq s!"unicode-class {pattern}" got want
+
+/-- Rust's assertion in `ages`: `AGES` names every table of the age module. -/
+def agesInSync : TestM Unit := do
+  checkEq "AGES: one per age table" AGES.size UnicodeTables.age.get.size
+  for a in AGES do
+    check s!"AGES: {a} is an age table" (byName UnicodeTables.age.get a).isSome
+
 def run : TestM Unit := do
+  golden
+  agesInSync
   manifest
   simpleFold
   regression466

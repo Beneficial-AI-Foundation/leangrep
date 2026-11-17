@@ -831,3 +831,52 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none. Performance notes: case folding of wide ranges, table decoding cost.
 - Next: **P2.8** (Unicode tables B: property lookup), smaller now (PLAN.md note). P2.9, P2.13,
   P3.1, P5.1 and P5.6 are also unblocked.
+
+### Session 14: 2026-11-17: P2.8 Unicode tables B: property lookup
+
+- Did:
+  - `Leangrep/RegexSyntax/Unicode.lean`: `class` (declared `«class»`, D-021) and its helpers
+    `AGES`, `ages`, `gencat` (with `ASCII`, `Any`, `Assigned`), `script`, `scriptExtension`,
+    `boolProperty`, `gcb`, `wb`, `sb`. Rust's repeated
+    `property_set(BY_NAME, name).map(hir_class).ok_or(err)` is one private `tableClass`.
+  - `tools/oracle`: subcommand `unicode-class`. regex-syntax's `unicode` module is private, so
+    it parses and translates each `\p` pattern with default options and reads the class back
+    from the HIR (an empty class is `Hir::fail`, a one-scalar class a literal).
+  - `scripts/unicode-class-corpus.py` (new): the corpus, read from the Rust
+    `property_names.rs` and `property_values.rs`, not from our converted tables.
+    `scripts/gen-golden.sh` gained `unicode-class`, and with no arguments now runs every name
+    (`"${@:-a b}"` would have passed one word).
+    `testdata/golden/unicode-class.jsonl`: 2,584 records, 510 of them errors; a second run
+    gives the same file.
+  - `Tests/SyntaxUnicode.lean`: every golden query (parse with our parser, build the query as
+    `hir_unicode_class` does, compare range count and hash, or the error kind), and Rust's
+    assertion that `AGES` names every age table. TESTING.md section 3 documents the format.
+- Deviations (in the module header): `class` comes after the helpers it calls.
+- Tests:
+  - `scripts/gen-golden.sh unicode-class`: `testdata/golden/unicode-class.jsonl: 2584 records`.
+  - `lake build`: `Build completed successfully (89 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13047 of 13047 supported records agree`,
+    `syntax-ast: 13185 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 6 passed, 0 failed, 13047 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 2584 golden queries loaded`,
+    `syntax-unicode: 3370 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check, one at a time: `ages` dropping the asked age (82 failed), `Assigned` not
+    negated (2), `bool_property`'s error kind (387), `sb` reading the word-break table (35),
+    `ASCII` ending at 0x7E (2), `script_extension` reading the script table (298); reverted.
+    Two survivors are equivalent: `class`'s fallthrough error (unreachable: canonicalisation
+    yields `byValue` only for the five properties `class` handles), and dropping
+    `bool_property`'s `White_Space` case (`property_bool` holds the same table).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none added (the whole suite runs in 0.3 s).
+- Next: **P2.9** (HIR constructors and printer). P2.13, P3.1, P5.1 and P5.6 are also
+  unblocked. Still open from session 13: running the test driver with
+  `LEAN_ABORT_ON_PANIC=1` so a reached `panic!` fails its test.

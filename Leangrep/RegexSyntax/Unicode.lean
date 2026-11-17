@@ -3,10 +3,12 @@ import Leangrep.RegexSyntax.UnicodeTables
 
 /-!
 Port of `regex-syntax-0.8.11/src/unicode.rs`, with regex-syntax's default features (every
-table available). So far (P2.7): `SimpleCaseFolder`, the Perl classes `perl_word`,
-`perl_space`, `perl_digit`, `hir_class`, `is_word_character`, and the canonicalisation of a
-`ClassQuery` with the name lookups and `symbolic_name_normalize` under it. The class lookup
-`class` and its helpers (`gencat`, `script`, `ages`, ...) come with P2.8.
+table available): `SimpleCaseFolder`, `ClassQuery` and its canonicalisation, the class
+lookup `class` with its helpers (`gencat`, `script`, `ages`, `gcb`, ...), the Perl classes,
+`is_word_character` and `symbolic_name_normalize`.
+
+Order: Lean needs a definition before its use, so the name lookups come before `ClassQuery`,
+and `class` comes last, after the helpers it calls.
 
 Also here, because Lean modules cannot import each other:
 - `is_word_byte` of `lib.rs` (the crate root imports this module);
@@ -217,6 +219,80 @@ def perlDigit (_ : Unit := ()) : Except Error ClassUnicode :=
 /-- Whether `c` is in the class of `\w`. -/
 def isWordCharacter (c : Char) : Bool :=
   (c.val < 0x80 && isWordByte c.toUInt8) || contains UnicodeTables.perlWord.get c
+
+/-- The canonical ages, oldest first (`age::BY_NAME` is sorted by name instead). -/
+def AGES : Array String := #["V1_1", "V2_0", "V2_1", "V3_0", "V3_1", "V3_2", "V4_0", "V4_1",
+  "V5_0", "V5_1", "V5_2", "V6_0", "V6_1", "V6_2", "V6_3", "V7_0", "V8_0", "V9_0", "V10_0",
+  "V11_0", "V12_0", "V12_1", "V13_0", "V14_0", "V15_0", "V15_1", "V16_0"]
+
+/-- The sets of scalar values added by each Unicode version up to `canonicalAge`, oldest first.
+Suite `syntax-unicode` checks Rust's assertion that `AGES` lists every table of the module. -/
+def ages (canonicalAge : String) : Except Error (Array Ranges) := do
+  let some i := AGES.findIdx? (· == canonicalAge) | throw .propertyValueNotFound
+  return (AGES.extract 0 (i + 1)).map fun a => (propertySet UnicodeTables.age.get a).getD #[]
+
+/-- The class of the table `name` of a range module, or `err` if there is none (Rust's
+`property_set(BY_NAME, name).map(hir_class).ok_or(err)`, repeated by each helper below). -/
+private def tableClass (nameMap : Array (String × Ranges)) (name : String) (err : Error) :
+    Except Error ClassUnicode :=
+  match propertySet nameMap name with
+  | some r => .ok (hirClass r)
+  | none => .error err
+
+/-- The class of a general category, by canonical name. -/
+def gencat (canonicalName : String) : Except Error ClassUnicode :=
+  match canonicalName with
+  | "Decimal_Number" => perlDigit ()
+  | "ASCII" => .ok (hirClass #[('\x00', '\x7F')])
+  | "Any" => .ok (hirClass #[('\x00', Char.ofNat 0x10FFFF)])
+  -- Rust's `gencat("Unassigned")`, which ends in the table lookup below.
+  | "Assigned" => return (← tableClass UnicodeTables.generalCategory.get "Unassigned"
+      .propertyValueNotFound).negate
+  | name => tableClass UnicodeTables.generalCategory.get name .propertyValueNotFound
+
+/-- The class of a script, by canonical name. -/
+def script (canonicalName : String) : Except Error ClassUnicode :=
+  tableClass UnicodeTables.script.get canonicalName .propertyValueNotFound
+
+/-- The class of a script extension, by canonical name. -/
+def scriptExtension (canonicalName : String) : Except Error ClassUnicode :=
+  tableClass UnicodeTables.scriptExtension.get canonicalName .propertyValueNotFound
+
+/-- The class of a binary property, by canonical name. -/
+def boolProperty (canonicalName : String) : Except Error ClassUnicode :=
+  match canonicalName with
+  | "Decimal_Number" => perlDigit ()
+  | "White_Space" => perlSpace ()
+  | name => tableClass UnicodeTables.propertyBool.get name .propertyNotFound
+
+/-- The class of a `Grapheme_Cluster_Break` value, by canonical name. -/
+def gcb (canonicalName : String) : Except Error ClassUnicode :=
+  tableClass UnicodeTables.graphemeClusterBreak.get canonicalName .propertyValueNotFound
+
+/-- The class of a `Word_Break` value, by canonical name. -/
+def wb (canonicalName : String) : Except Error ClassUnicode :=
+  tableClass UnicodeTables.wordBreak.get canonicalName .propertyValueNotFound
+
+/-- The class of a `Sentence_Break` value, by canonical name. -/
+def sb (canonicalName : String) : Except Error ClassUnicode :=
+  tableClass UnicodeTables.sentenceBreak.get canonicalName .propertyValueNotFound
+
+/-- The Unicode class a query names (`\pL`, `\p{Greek}`, `\p{age=6.0}`, ...). -/
+def «class» (query : ClassQuery) : Except Error ClassUnicode := do
+  match ← query.canonicalize with
+  | .binary name => boolProperty name
+  | .generalCategory name => gencat name
+  | .script name => script name
+  | .byValue "Age" value =>
+    let mut cls := ClassUnicode.empty
+    for set in ← ages value do
+      cls := cls.union (hirClass set)
+    return cls
+  | .byValue "Script_Extensions" value => scriptExtension value
+  | .byValue "Grapheme_Cluster_Break" value => gcb value
+  | .byValue "Sentence_Break" value => sb value
+  | .byValue "Word_Break" value => wb value
+  | _ => throw .propertyNotFound
 
 end Unicode
 

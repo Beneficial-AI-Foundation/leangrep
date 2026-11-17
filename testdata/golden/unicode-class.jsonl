@@ -1,0 +1,2584 @@
+{"pattern":"\\p{age}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{ahex}","ranges":3,"hash":"f460351b067ce205"}
+{"pattern":"\\p{alpha}","ranges":757,"hash":"894b0568385265a5"}
+{"pattern":"\\p{alphabetic}","ranges":757,"hash":"894b0568385265a5"}
+{"pattern":"\\p{asciihexdigit}","ranges":3,"hash":"f460351b067ce205"}
+{"pattern":"\\p{bc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{bidic}","ranges":4,"hash":"20e0478fe03273f7"}
+{"pattern":"\\p{bidiclass}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{bidicontrol}","ranges":4,"hash":"20e0478fe03273f7"}
+{"pattern":"\\p{bidim}","ranges":114,"hash":"847a9e94bd29162a"}
+{"pattern":"\\p{bidimirrored}","ranges":114,"hash":"847a9e94bd29162a"}
+{"pattern":"\\p{bidimirroringglyph}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{bidipairedbracket}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{bidipairedbrackettype}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{blk}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{block}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{bmg}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{bpb}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{bpt}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{canonicalcombiningclass}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cased}","ranges":159,"hash":"81f5fd0178965742"}
+{"pattern":"\\p{casefolding}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{caseignorable}","ranges":452,"hash":"d9760141774212bc"}
+{"pattern":"\\p{ccc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{ce}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cf}","ranges":21,"hash":"d514acbeadcfe98d"}
+{"pattern":"\\p{changeswhencasefolded}","ranges":626,"hash":"355a6a4377d80dd6"}
+{"pattern":"\\p{changeswhencasemapped}","ranges":131,"hash":"fea4bb51d7138893"}
+{"pattern":"\\p{changeswhenlowercased}","ranges":614,"hash":"21c5d55d62be250f"}
+{"pattern":"\\p{changeswhennfkccasefolded}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{changeswhentitlecased}","ranges":629,"hash":"67cd150413b29582"}
+{"pattern":"\\p{changeswhenuppercased}","ranges":630,"hash":"08e7100932ca6bf1"}
+{"pattern":"\\p{ci}","ranges":452,"hash":"d9760141774212bc"}
+{"pattern":"\\p{cjkaccountingnumeric}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkcompatibilityvariant}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkiicore}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkirggsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkirghsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkirgjsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkirgkpsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkirgksource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkirgmsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkirgssource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkirgtsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkirguksource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkirgusource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkirgvsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkothernumeric}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkprimarynumeric}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cjkrsunicode}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{compex}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{compositionexclusion}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cwcf}","ranges":626,"hash":"355a6a4377d80dd6"}
+{"pattern":"\\p{cwcm}","ranges":131,"hash":"fea4bb51d7138893"}
+{"pattern":"\\p{cwkcf}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{cwl}","ranges":614,"hash":"21c5d55d62be250f"}
+{"pattern":"\\p{cwt}","ranges":629,"hash":"67cd150413b29582"}
+{"pattern":"\\p{cwu}","ranges":630,"hash":"08e7100932ca6bf1"}
+{"pattern":"\\p{dash}","ranges":24,"hash":"7dc6e635f6d67242"}
+{"pattern":"\\p{decompositionmapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{decompositiontype}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{defaultignorablecodepoint}","ranges":17,"hash":"8cf65f367d7eac53"}
+{"pattern":"\\p{dep}","ranges":8,"hash":"3256c79bb7f84129"}
+{"pattern":"\\p{deprecated}","ranges":8,"hash":"3256c79bb7f84129"}
+{"pattern":"\\p{di}","ranges":17,"hash":"8cf65f367d7eac53"}
+{"pattern":"\\p{dia}","ranges":214,"hash":"e9f6ac0c39d9b488"}
+{"pattern":"\\p{diacritic}","ranges":214,"hash":"e9f6ac0c39d9b488"}
+{"pattern":"\\p{dm}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{dt}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{ea}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{eastasianwidth}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{ebase}","ranges":40,"hash":"2f4d7861f92a299f"}
+{"pattern":"\\p{ecomp}","ranges":10,"hash":"0c3d452da642d5cf"}
+{"pattern":"\\p{emod}","ranges":1,"hash":"c9ea5a3cf9f347fc"}
+{"pattern":"\\p{emoji}","ranges":150,"hash":"0a7f6679c170f105"}
+{"pattern":"\\p{emojicomponent}","ranges":10,"hash":"0c3d452da642d5cf"}
+{"pattern":"\\p{emojimodifier}","ranges":1,"hash":"c9ea5a3cf9f347fc"}
+{"pattern":"\\p{emojimodifierbase}","ranges":40,"hash":"2f4d7861f92a299f"}
+{"pattern":"\\p{emojipresentation}","ranges":80,"hash":"a408296cd464e5b0"}
+{"pattern":"\\p{epres}","ranges":80,"hash":"a408296cd464e5b0"}
+{"pattern":"\\p{equideo}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{equivalentunifiedideograph}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{expandsonnfc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{expandsonnfd}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{expandsonnfkc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{expandsonnfkd}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{ext}","ranges":41,"hash":"dd889ffacee8b9b0"}
+{"pattern":"\\p{extendedpictographic}","ranges":78,"hash":"eb8a2f66fc1cde9e"}
+{"pattern":"\\p{extender}","ranges":41,"hash":"dd889ffacee8b9b0"}
+{"pattern":"\\p{extpict}","ranges":78,"hash":"eb8a2f66fc1cde9e"}
+{"pattern":"\\p{fcnfkc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{fcnfkcclosure}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{fullcompositionexclusion}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{gc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{gcb}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{generalcategory}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{graphemebase}","ranges":894,"hash":"2cd3a5e2d814bf68"}
+{"pattern":"\\p{graphemeclusterbreak}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{graphemeextend}","ranges":375,"hash":"0d057dda2e12fdab"}
+{"pattern":"\\p{graphemelink}","ranges":58,"hash":"9ce8048eb504ad65"}
+{"pattern":"\\p{grbase}","ranges":894,"hash":"2cd3a5e2d814bf68"}
+{"pattern":"\\p{grext}","ranges":375,"hash":"0d057dda2e12fdab"}
+{"pattern":"\\p{grlink}","ranges":58,"hash":"9ce8048eb504ad65"}
+{"pattern":"\\p{hangulsyllabletype}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{hex}","ranges":6,"hash":"983eb59a2cce971d"}
+{"pattern":"\\p{hexdigit}","ranges":6,"hash":"983eb59a2cce971d"}
+{"pattern":"\\p{hst}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{hyphen}","ranges":10,"hash":"b851a46c53f23e6a"}
+{"pattern":"\\p{idc}","ranges":793,"hash":"80f9db0ab7ba35a5"}
+{"pattern":"\\p{idcompatmathcontinue}","ranges":18,"hash":"2c3c3964c706a698"}
+{"pattern":"\\p{idcompatmathstart}","ranges":13,"hash":"86c2d50c22ffac54"}
+{"pattern":"\\p{idcontinue}","ranges":793,"hash":"80f9db0ab7ba35a5"}
+{"pattern":"\\p{ideo}","ranges":21,"hash":"8a5293e2d694f0cf"}
+{"pattern":"\\p{ideographic}","ranges":21,"hash":"8a5293e2d694f0cf"}
+{"pattern":"\\p{ids}","ranges":677,"hash":"5fb9d1f4d500ff2a"}
+{"pattern":"\\p{idsb}","ranges":3,"hash":"de011ed9ad58a72d"}
+{"pattern":"\\p{idsbinaryoperator}","ranges":3,"hash":"de011ed9ad58a72d"}
+{"pattern":"\\p{idst}","ranges":1,"hash":"80d76e083ab831bb"}
+{"pattern":"\\p{idstart}","ranges":677,"hash":"5fb9d1f4d500ff2a"}
+{"pattern":"\\p{idstrinaryoperator}","ranges":1,"hash":"80d76e083ab831bb"}
+{"pattern":"\\p{idsu}","ranges":1,"hash":"35453dfb09c53883"}
+{"pattern":"\\p{idsunaryoperator}","ranges":1,"hash":"35453dfb09c53883"}
+{"pattern":"\\p{incb}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{indicconjunctbreak}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{indicpositionalcategory}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{indicsyllabiccategory}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{inpc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{insc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{isc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{jamoshortname}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{jg}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{joinc}","ranges":1,"hash":"2717050aab0f6233"}
+{"pattern":"\\p{joincontrol}","ranges":1,"hash":"2717050aab0f6233"}
+{"pattern":"\\p{joininggroup}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{joiningtype}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{jsn}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{jt}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kaccountingnumeric}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kcompatibilityvariant}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kehcat}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kehdesc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kehhg}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kehifao}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kehjsesh}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kehnomirror}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kehnorotate}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kiicore}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kirggsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kirghsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kirgjsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kirgkpsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kirgksource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kirgmsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kirgssource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kirgtsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kirguksource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kirgusource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kirgvsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kothernumeric}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kprimarynumeric}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{krsunicode}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{lb}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{lc}","ranges":145,"hash":"b191ce5eea46255d"}
+{"pattern":"\\p{linebreak}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{loe}","ranges":7,"hash":"d9acea563cc0022e"}
+{"pattern":"\\p{logicalorderexception}","ranges":7,"hash":"d9acea563cc0022e"}
+{"pattern":"\\p{lower}","ranges":675,"hash":"5157b72254b7c225"}
+{"pattern":"\\p{lowercase}","ranges":675,"hash":"5157b72254b7c225"}
+{"pattern":"\\p{lowercasemapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{math}","ranges":139,"hash":"a74fbd363f28d906"}
+{"pattern":"\\p{mcm}","ranges":9,"hash":"ae8aee53e2f80823"}
+{"pattern":"\\p{modifiercombiningmark}","ranges":9,"hash":"ae8aee53e2f80823"}
+{"pattern":"\\p{na}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{na1}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{name}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{namealias}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nchar}","ranges":18,"hash":"77dedc3b4ae4dbbf"}
+{"pattern":"\\p{nfcqc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nfcquickcheck}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nfdqc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nfdquickcheck}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nfkccasefold}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nfkccf}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nfkcqc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nfkcquickcheck}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nfkcscf}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nfkcsimplecasefold}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nfkdqc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nfkdquickcheck}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{noncharactercodepoint}","ranges":18,"hash":"77dedc3b4ae4dbbf"}
+{"pattern":"\\p{nt}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{numerictype}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{numericvalue}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{nv}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{oalpha}","ranges":250,"hash":"3d6785e202cbbb2d"}
+{"pattern":"\\p{ocomment}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{odi}","ranges":11,"hash":"54303e89d2435396"}
+{"pattern":"\\p{ogrext}","ranges":49,"hash":"ec3ad3a4c44d7993"}
+{"pattern":"\\p{oidc}","ranges":7,"hash":"be798c1f6c53d844"}
+{"pattern":"\\p{oids}","ranges":4,"hash":"1b4207fbeb0e7a0f"}
+{"pattern":"\\p{olower}","ranges":28,"hash":"a4dc27415301a3eb"}
+{"pattern":"\\p{omath}","ranges":134,"hash":"21bae88d4cb51e0e"}
+{"pattern":"\\p{otheralphabetic}","ranges":250,"hash":"3d6785e202cbbb2d"}
+{"pattern":"\\p{otherdefaultignorablecodepoint}","ranges":11,"hash":"54303e89d2435396"}
+{"pattern":"\\p{othergraphemeextend}","ranges":49,"hash":"ec3ad3a4c44d7993"}
+{"pattern":"\\p{otheridcontinue}","ranges":7,"hash":"be798c1f6c53d844"}
+{"pattern":"\\p{otheridstart}","ranges":4,"hash":"1b4207fbeb0e7a0f"}
+{"pattern":"\\p{otherlowercase}","ranges":28,"hash":"a4dc27415301a3eb"}
+{"pattern":"\\p{othermath}","ranges":134,"hash":"21bae88d4cb51e0e"}
+{"pattern":"\\p{otheruppercase}","ranges":5,"hash":"bde2d876a200ce2f"}
+{"pattern":"\\p{oupper}","ranges":5,"hash":"bde2d876a200ce2f"}
+{"pattern":"\\p{patsyn}","ranges":28,"hash":"7b935ad744c897d2"}
+{"pattern":"\\p{patternsyntax}","ranges":28,"hash":"7b935ad744c897d2"}
+{"pattern":"\\p{patternwhitespace}","ranges":5,"hash":"4893a3716ce5d727"}
+{"pattern":"\\p{patws}","ranges":5,"hash":"4893a3716ce5d727"}
+{"pattern":"\\p{pcm}","ranges":7,"hash":"3263b025079cef24"}
+{"pattern":"\\p{prependedconcatenationmark}","ranges":7,"hash":"3263b025079cef24"}
+{"pattern":"\\p{qmark}","ranges":13,"hash":"c7feaba3fd97db81"}
+{"pattern":"\\p{quotationmark}","ranges":13,"hash":"c7feaba3fd97db81"}
+{"pattern":"\\p{radical}","ranges":3,"hash":"89795ac1af30150b"}
+{"pattern":"\\p{regionalindicator}","ranges":1,"hash":"4fcfa09cde02f1ad"}
+{"pattern":"\\p{ri}","ranges":1,"hash":"4fcfa09cde02f1ad"}
+{"pattern":"\\p{sb}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{sc}","ranges":21,"hash":"4f38c789a5e32642"}
+{"pattern":"\\p{scf}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{script}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{scriptextensions}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{scx}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{sd}","ranges":34,"hash":"2a6567453d81b5ac"}
+{"pattern":"\\p{sentencebreak}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{sentenceterminal}","ranges":88,"hash":"821d62555fd3578a"}
+{"pattern":"\\p{sfc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{simplecasefolding}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{simplelowercasemapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{simpletitlecasemapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{simpleuppercasemapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{slc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{softdotted}","ranges":34,"hash":"2a6567453d81b5ac"}
+{"pattern":"\\p{space}","ranges":10,"hash":"554cdb2eb36da378"}
+{"pattern":"\\p{stc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{sterm}","ranges":88,"hash":"821d62555fd3578a"}
+{"pattern":"\\p{suc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{tc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{term}","ranges":116,"hash":"7d1546adf84de675"}
+{"pattern":"\\p{terminalpunctuation}","ranges":116,"hash":"7d1546adf84de675"}
+{"pattern":"\\p{titlecasemapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{uc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{uideo}","ranges":17,"hash":"60ac1faa63529bba"}
+{"pattern":"\\p{unicode1name}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{unicoderadicalstroke}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{unifiedideograph}","ranges":17,"hash":"60ac1faa63529bba"}
+{"pattern":"\\p{upper}","ranges":656,"hash":"4d63954dd339eca6"}
+{"pattern":"\\p{uppercase}","ranges":656,"hash":"4d63954dd339eca6"}
+{"pattern":"\\p{uppercasemapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{urs}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{variationselector}","ranges":4,"hash":"0e8be74269a063e8"}
+{"pattern":"\\p{verticalorientation}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{vo}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{vs}","ranges":4,"hash":"0e8be74269a063e8"}
+{"pattern":"\\p{wb}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{whitespace}","ranges":10,"hash":"554cdb2eb36da378"}
+{"pattern":"\\p{wordbreak}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{wspace}","ranges":10,"hash":"554cdb2eb36da378"}
+{"pattern":"\\p{xidc}","ranges":800,"hash":"6dcab2b171e6cb78"}
+{"pattern":"\\p{xidcontinue}","ranges":800,"hash":"6dcab2b171e6cb78"}
+{"pattern":"\\p{xids}","ranges":684,"hash":"70e4b8a79ab78f8a"}
+{"pattern":"\\p{xidstart}","ranges":684,"hash":"70e4b8a79ab78f8a"}
+{"pattern":"\\p{xonfc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{xonfd}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{xonfkc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{xonfkd}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{ASCII-HEX-DIGIT}","ranges":3,"hash":"f460351b067ce205"}
+{"pattern":"\\p{Is ASCII Hex Digit}","ranges":3,"hash":"f460351b067ce205"}
+{"pattern":"\\p{Aéscii_hex_digit}","ranges":3,"hash":"f460351b067ce205"}
+{"pattern":"\\p{AGE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Age}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Aége}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{ALPHABETIC}","ranges":757,"hash":"894b0568385265a5"}
+{"pattern":"\\p{Is Alphabetic}","ranges":757,"hash":"894b0568385265a5"}
+{"pattern":"\\p{Aélphabetic}","ranges":757,"hash":"894b0568385265a5"}
+{"pattern":"\\p{BIDI-CLASS}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Bidi Class}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Béidi_class}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{BIDI-CONTROL}","ranges":4,"hash":"20e0478fe03273f7"}
+{"pattern":"\\p{Is Bidi Control}","ranges":4,"hash":"20e0478fe03273f7"}
+{"pattern":"\\p{Béidi_control}","ranges":4,"hash":"20e0478fe03273f7"}
+{"pattern":"\\p{BIDI-MIRRORED}","ranges":114,"hash":"847a9e94bd29162a"}
+{"pattern":"\\p{Is Bidi Mirrored}","ranges":114,"hash":"847a9e94bd29162a"}
+{"pattern":"\\p{Béidi_mirrored}","ranges":114,"hash":"847a9e94bd29162a"}
+{"pattern":"\\p{BIDI-MIRRORING-GLYPH}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Bidi Mirroring Glyph}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Béidi_mirroring_glyph}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{BIDI-PAIRED-BRACKET}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Bidi Paired Bracket}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Béidi_paired_bracket}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{BIDI-PAIRED-BRACKET-TYPE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Bidi Paired Bracket Type}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Béidi_paired_bracket_type}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{BLOCK}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Block}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Bélock}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{CANONICAL-COMBINING-CLASS}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Canonical Combining Class}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Céanonical_combining_class}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{CASE-FOLDING}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Case Folding}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Céase_folding}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{CASE-IGNORABLE}","ranges":452,"hash":"d9760141774212bc"}
+{"pattern":"\\p{Is Case Ignorable}","ranges":452,"hash":"d9760141774212bc"}
+{"pattern":"\\p{Céase_ignorable}","ranges":452,"hash":"d9760141774212bc"}
+{"pattern":"\\p{CASED}","ranges":159,"hash":"81f5fd0178965742"}
+{"pattern":"\\p{Is Cased}","ranges":159,"hash":"81f5fd0178965742"}
+{"pattern":"\\p{Céased}","ranges":159,"hash":"81f5fd0178965742"}
+{"pattern":"\\p{CHANGES-WHEN-CASEFOLDED}","ranges":626,"hash":"355a6a4377d80dd6"}
+{"pattern":"\\p{Is Changes When Casefolded}","ranges":626,"hash":"355a6a4377d80dd6"}
+{"pattern":"\\p{Céhanges_when_casefolded}","ranges":626,"hash":"355a6a4377d80dd6"}
+{"pattern":"\\p{CHANGES-WHEN-CASEMAPPED}","ranges":131,"hash":"fea4bb51d7138893"}
+{"pattern":"\\p{Is Changes When Casemapped}","ranges":131,"hash":"fea4bb51d7138893"}
+{"pattern":"\\p{Céhanges_when_casemapped}","ranges":131,"hash":"fea4bb51d7138893"}
+{"pattern":"\\p{CHANGES-WHEN-LOWERCASED}","ranges":614,"hash":"21c5d55d62be250f"}
+{"pattern":"\\p{Is Changes When Lowercased}","ranges":614,"hash":"21c5d55d62be250f"}
+{"pattern":"\\p{Céhanges_when_lowercased}","ranges":614,"hash":"21c5d55d62be250f"}
+{"pattern":"\\p{CHANGES-WHEN-NFKC-CASEFOLDED}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Changes When NFKC Casefolded}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Céhanges_when_nfkc_casefolded}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{CHANGES-WHEN-TITLECASED}","ranges":629,"hash":"67cd150413b29582"}
+{"pattern":"\\p{Is Changes When Titlecased}","ranges":629,"hash":"67cd150413b29582"}
+{"pattern":"\\p{Céhanges_when_titlecased}","ranges":629,"hash":"67cd150413b29582"}
+{"pattern":"\\p{CHANGES-WHEN-UPPERCASED}","ranges":630,"hash":"08e7100932ca6bf1"}
+{"pattern":"\\p{Is Changes When Uppercased}","ranges":630,"hash":"08e7100932ca6bf1"}
+{"pattern":"\\p{Céhanges_when_uppercased}","ranges":630,"hash":"08e7100932ca6bf1"}
+{"pattern":"\\p{COMPOSITION-EXCLUSION}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Composition Exclusion}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Céomposition_exclusion}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{DASH}","ranges":24,"hash":"7dc6e635f6d67242"}
+{"pattern":"\\p{Is Dash}","ranges":24,"hash":"7dc6e635f6d67242"}
+{"pattern":"\\p{Déash}","ranges":24,"hash":"7dc6e635f6d67242"}
+{"pattern":"\\p{DECOMPOSITION-MAPPING}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Decomposition Mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Déecomposition_mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{DECOMPOSITION-TYPE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Decomposition Type}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Déecomposition_type}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{DEFAULT-IGNORABLE-CODE-POINT}","ranges":17,"hash":"8cf65f367d7eac53"}
+{"pattern":"\\p{Is Default Ignorable Code Point}","ranges":17,"hash":"8cf65f367d7eac53"}
+{"pattern":"\\p{Déefault_ignorable_code_point}","ranges":17,"hash":"8cf65f367d7eac53"}
+{"pattern":"\\p{DEPRECATED}","ranges":8,"hash":"3256c79bb7f84129"}
+{"pattern":"\\p{Is Deprecated}","ranges":8,"hash":"3256c79bb7f84129"}
+{"pattern":"\\p{Déeprecated}","ranges":8,"hash":"3256c79bb7f84129"}
+{"pattern":"\\p{DIACRITIC}","ranges":214,"hash":"e9f6ac0c39d9b488"}
+{"pattern":"\\p{Is Diacritic}","ranges":214,"hash":"e9f6ac0c39d9b488"}
+{"pattern":"\\p{Déiacritic}","ranges":214,"hash":"e9f6ac0c39d9b488"}
+{"pattern":"\\p{EAST-ASIAN-WIDTH}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is East Asian Width}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Eéast_asian_width}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{EMOJI}","ranges":150,"hash":"0a7f6679c170f105"}
+{"pattern":"\\p{Is Emoji}","ranges":150,"hash":"0a7f6679c170f105"}
+{"pattern":"\\p{Eémoji}","ranges":150,"hash":"0a7f6679c170f105"}
+{"pattern":"\\p{EMOJI-COMPONENT}","ranges":10,"hash":"0c3d452da642d5cf"}
+{"pattern":"\\p{Is Emoji Component}","ranges":10,"hash":"0c3d452da642d5cf"}
+{"pattern":"\\p{Eémoji_component}","ranges":10,"hash":"0c3d452da642d5cf"}
+{"pattern":"\\p{EMOJI-MODIFIER}","ranges":1,"hash":"c9ea5a3cf9f347fc"}
+{"pattern":"\\p{Is Emoji Modifier}","ranges":1,"hash":"c9ea5a3cf9f347fc"}
+{"pattern":"\\p{Eémoji_modifier}","ranges":1,"hash":"c9ea5a3cf9f347fc"}
+{"pattern":"\\p{EMOJI-MODIFIER-BASE}","ranges":40,"hash":"2f4d7861f92a299f"}
+{"pattern":"\\p{Is Emoji Modifier Base}","ranges":40,"hash":"2f4d7861f92a299f"}
+{"pattern":"\\p{Eémoji_modifier_base}","ranges":40,"hash":"2f4d7861f92a299f"}
+{"pattern":"\\p{EMOJI-PRESENTATION}","ranges":80,"hash":"a408296cd464e5b0"}
+{"pattern":"\\p{Is Emoji Presentation}","ranges":80,"hash":"a408296cd464e5b0"}
+{"pattern":"\\p{Eémoji_presentation}","ranges":80,"hash":"a408296cd464e5b0"}
+{"pattern":"\\p{EQUIVALENT-UNIFIED-IDEOGRAPH}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Equivalent Unified Ideograph}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Eéquivalent_unified_ideograph}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{EXPANDS-ON-NFC}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Expands On NFC}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Eéxpands_on_nfc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{EXPANDS-ON-NFD}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Expands On NFD}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Eéxpands_on_nfd}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{EXPANDS-ON-NFKC}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Expands On NFKC}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Eéxpands_on_nfkc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{EXPANDS-ON-NFKD}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Expands On NFKD}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Eéxpands_on_nfkd}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{EXTENDED-PICTOGRAPHIC}","ranges":78,"hash":"eb8a2f66fc1cde9e"}
+{"pattern":"\\p{Is Extended Pictographic}","ranges":78,"hash":"eb8a2f66fc1cde9e"}
+{"pattern":"\\p{Eéxtended_pictographic}","ranges":78,"hash":"eb8a2f66fc1cde9e"}
+{"pattern":"\\p{EXTENDER}","ranges":41,"hash":"dd889ffacee8b9b0"}
+{"pattern":"\\p{Is Extender}","ranges":41,"hash":"dd889ffacee8b9b0"}
+{"pattern":"\\p{Eéxtender}","ranges":41,"hash":"dd889ffacee8b9b0"}
+{"pattern":"\\p{FC-NFKC-CLOSURE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is FC NFKC Closure}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Féc_nfkc_closure}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{FULL-COMPOSITION-EXCLUSION}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Full Composition Exclusion}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Féull_composition_exclusion}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{GENERAL-CATEGORY}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is General Category}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Géeneral_category}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{GRAPHEME-BASE}","ranges":894,"hash":"2cd3a5e2d814bf68"}
+{"pattern":"\\p{Is Grapheme Base}","ranges":894,"hash":"2cd3a5e2d814bf68"}
+{"pattern":"\\p{Gérapheme_base}","ranges":894,"hash":"2cd3a5e2d814bf68"}
+{"pattern":"\\p{GRAPHEME-CLUSTER-BREAK}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Grapheme Cluster Break}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Gérapheme_cluster_break}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{GRAPHEME-EXTEND}","ranges":375,"hash":"0d057dda2e12fdab"}
+{"pattern":"\\p{Is Grapheme Extend}","ranges":375,"hash":"0d057dda2e12fdab"}
+{"pattern":"\\p{Gérapheme_extend}","ranges":375,"hash":"0d057dda2e12fdab"}
+{"pattern":"\\p{GRAPHEME-LINK}","ranges":58,"hash":"9ce8048eb504ad65"}
+{"pattern":"\\p{Is Grapheme Link}","ranges":58,"hash":"9ce8048eb504ad65"}
+{"pattern":"\\p{Gérapheme_link}","ranges":58,"hash":"9ce8048eb504ad65"}
+{"pattern":"\\p{HANGUL-SYLLABLE-TYPE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Hangul Syllable Type}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Héangul_syllable_type}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{HEX-DIGIT}","ranges":6,"hash":"983eb59a2cce971d"}
+{"pattern":"\\p{Is Hex Digit}","ranges":6,"hash":"983eb59a2cce971d"}
+{"pattern":"\\p{Héex_digit}","ranges":6,"hash":"983eb59a2cce971d"}
+{"pattern":"\\p{HYPHEN}","ranges":10,"hash":"b851a46c53f23e6a"}
+{"pattern":"\\p{Is Hyphen}","ranges":10,"hash":"b851a46c53f23e6a"}
+{"pattern":"\\p{Héyphen}","ranges":10,"hash":"b851a46c53f23e6a"}
+{"pattern":"\\p{IDS-BINARY-OPERATOR}","ranges":3,"hash":"de011ed9ad58a72d"}
+{"pattern":"\\p{Is IDS Binary Operator}","ranges":3,"hash":"de011ed9ad58a72d"}
+{"pattern":"\\p{Iéds_binary_operator}","ranges":3,"hash":"de011ed9ad58a72d"}
+{"pattern":"\\p{IDS-TRINARY-OPERATOR}","ranges":1,"hash":"80d76e083ab831bb"}
+{"pattern":"\\p{Is IDS Trinary Operator}","ranges":1,"hash":"80d76e083ab831bb"}
+{"pattern":"\\p{Iéds_trinary_operator}","ranges":1,"hash":"80d76e083ab831bb"}
+{"pattern":"\\p{IDS-UNARY-OPERATOR}","ranges":1,"hash":"35453dfb09c53883"}
+{"pattern":"\\p{Is IDS Unary Operator}","ranges":1,"hash":"35453dfb09c53883"}
+{"pattern":"\\p{Iéds_unary_operator}","ranges":1,"hash":"35453dfb09c53883"}
+{"pattern":"\\p{ID-COMPAT-MATH-CONTINUE}","ranges":18,"hash":"2c3c3964c706a698"}
+{"pattern":"\\p{Is ID Compat Math Continue}","ranges":18,"hash":"2c3c3964c706a698"}
+{"pattern":"\\p{Iéd_compat_math_continue}","ranges":18,"hash":"2c3c3964c706a698"}
+{"pattern":"\\p{ID-COMPAT-MATH-START}","ranges":13,"hash":"86c2d50c22ffac54"}
+{"pattern":"\\p{Is ID Compat Math Start}","ranges":13,"hash":"86c2d50c22ffac54"}
+{"pattern":"\\p{Iéd_compat_math_start}","ranges":13,"hash":"86c2d50c22ffac54"}
+{"pattern":"\\p{ID-CONTINUE}","ranges":793,"hash":"80f9db0ab7ba35a5"}
+{"pattern":"\\p{Is ID Continue}","ranges":793,"hash":"80f9db0ab7ba35a5"}
+{"pattern":"\\p{Iéd_continue}","ranges":793,"hash":"80f9db0ab7ba35a5"}
+{"pattern":"\\p{ID-START}","ranges":677,"hash":"5fb9d1f4d500ff2a"}
+{"pattern":"\\p{Is ID Start}","ranges":677,"hash":"5fb9d1f4d500ff2a"}
+{"pattern":"\\p{Iéd_start}","ranges":677,"hash":"5fb9d1f4d500ff2a"}
+{"pattern":"\\p{ISO-COMMENT}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is ISO Comment}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Iéso_comment}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{IDEOGRAPHIC}","ranges":21,"hash":"8a5293e2d694f0cf"}
+{"pattern":"\\p{Is Ideographic}","ranges":21,"hash":"8a5293e2d694f0cf"}
+{"pattern":"\\p{Iédeographic}","ranges":21,"hash":"8a5293e2d694f0cf"}
+{"pattern":"\\p{INDIC-CONJUNCT-BREAK}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Indic Conjunct Break}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Iéndic_conjunct_break}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{INDIC-POSITIONAL-CATEGORY}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Indic Positional Category}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Iéndic_positional_category}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{INDIC-SYLLABIC-CATEGORY}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Indic Syllabic Category}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Iéndic_syllabic_category}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{JAMO-SHORT-NAME}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Jamo Short Name}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Jéamo_short_name}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{JOIN-CONTROL}","ranges":1,"hash":"2717050aab0f6233"}
+{"pattern":"\\p{Is Join Control}","ranges":1,"hash":"2717050aab0f6233"}
+{"pattern":"\\p{Jéoin_control}","ranges":1,"hash":"2717050aab0f6233"}
+{"pattern":"\\p{JOINING-GROUP}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Joining Group}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Jéoining_group}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{JOINING-TYPE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Joining Type}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Jéoining_type}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{LINE-BREAK}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Line Break}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Léine_break}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{LOGICAL-ORDER-EXCEPTION}","ranges":7,"hash":"d9acea563cc0022e"}
+{"pattern":"\\p{Is Logical Order Exception}","ranges":7,"hash":"d9acea563cc0022e"}
+{"pattern":"\\p{Léogical_order_exception}","ranges":7,"hash":"d9acea563cc0022e"}
+{"pattern":"\\p{LOWERCASE}","ranges":675,"hash":"5157b72254b7c225"}
+{"pattern":"\\p{Is Lowercase}","ranges":675,"hash":"5157b72254b7c225"}
+{"pattern":"\\p{Léowercase}","ranges":675,"hash":"5157b72254b7c225"}
+{"pattern":"\\p{LOWERCASE-MAPPING}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Lowercase Mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Léowercase_mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{MATH}","ranges":139,"hash":"a74fbd363f28d906"}
+{"pattern":"\\p{Is Math}","ranges":139,"hash":"a74fbd363f28d906"}
+{"pattern":"\\p{Méath}","ranges":139,"hash":"a74fbd363f28d906"}
+{"pattern":"\\p{MODIFIER-COMBINING-MARK}","ranges":9,"hash":"ae8aee53e2f80823"}
+{"pattern":"\\p{Is Modifier Combining Mark}","ranges":9,"hash":"ae8aee53e2f80823"}
+{"pattern":"\\p{Méodifier_combining_mark}","ranges":9,"hash":"ae8aee53e2f80823"}
+{"pattern":"\\p{NFC-QUICK-CHECK}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is NFC Quick Check}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Néfc_quick_check}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{NFD-QUICK-CHECK}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is NFD Quick Check}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Néfd_quick_check}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{NFKC-CASEFOLD}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is NFKC Casefold}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Néfkc_casefold}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{NFKC-QUICK-CHECK}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is NFKC Quick Check}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Néfkc_quick_check}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{NFKC-SIMPLE-CASEFOLD}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is NFKC Simple Casefold}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Néfkc_simple_casefold}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{NFKD-QUICK-CHECK}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is NFKD Quick Check}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Néfkd_quick_check}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{NAME}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Name}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Néame}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{NAME-ALIAS}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Name Alias}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Néame_alias}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{NONCHARACTER-CODE-POINT}","ranges":18,"hash":"77dedc3b4ae4dbbf"}
+{"pattern":"\\p{Is Noncharacter Code Point}","ranges":18,"hash":"77dedc3b4ae4dbbf"}
+{"pattern":"\\p{Néoncharacter_code_point}","ranges":18,"hash":"77dedc3b4ae4dbbf"}
+{"pattern":"\\p{NUMERIC-TYPE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Numeric Type}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Néumeric_type}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{NUMERIC-VALUE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Numeric Value}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Néumeric_value}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{OTHER-ALPHABETIC}","ranges":250,"hash":"3d6785e202cbbb2d"}
+{"pattern":"\\p{Is Other Alphabetic}","ranges":250,"hash":"3d6785e202cbbb2d"}
+{"pattern":"\\p{Oéther_alphabetic}","ranges":250,"hash":"3d6785e202cbbb2d"}
+{"pattern":"\\p{OTHER-DEFAULT-IGNORABLE-CODE-POINT}","ranges":11,"hash":"54303e89d2435396"}
+{"pattern":"\\p{Is Other Default Ignorable Code Point}","ranges":11,"hash":"54303e89d2435396"}
+{"pattern":"\\p{Oéther_default_ignorable_code_point}","ranges":11,"hash":"54303e89d2435396"}
+{"pattern":"\\p{OTHER-GRAPHEME-EXTEND}","ranges":49,"hash":"ec3ad3a4c44d7993"}
+{"pattern":"\\p{Is Other Grapheme Extend}","ranges":49,"hash":"ec3ad3a4c44d7993"}
+{"pattern":"\\p{Oéther_grapheme_extend}","ranges":49,"hash":"ec3ad3a4c44d7993"}
+{"pattern":"\\p{OTHER-ID-CONTINUE}","ranges":7,"hash":"be798c1f6c53d844"}
+{"pattern":"\\p{Is Other ID Continue}","ranges":7,"hash":"be798c1f6c53d844"}
+{"pattern":"\\p{Oéther_id_continue}","ranges":7,"hash":"be798c1f6c53d844"}
+{"pattern":"\\p{OTHER-ID-START}","ranges":4,"hash":"1b4207fbeb0e7a0f"}
+{"pattern":"\\p{Is Other ID Start}","ranges":4,"hash":"1b4207fbeb0e7a0f"}
+{"pattern":"\\p{Oéther_id_start}","ranges":4,"hash":"1b4207fbeb0e7a0f"}
+{"pattern":"\\p{OTHER-LOWERCASE}","ranges":28,"hash":"a4dc27415301a3eb"}
+{"pattern":"\\p{Is Other Lowercase}","ranges":28,"hash":"a4dc27415301a3eb"}
+{"pattern":"\\p{Oéther_lowercase}","ranges":28,"hash":"a4dc27415301a3eb"}
+{"pattern":"\\p{OTHER-MATH}","ranges":134,"hash":"21bae88d4cb51e0e"}
+{"pattern":"\\p{Is Other Math}","ranges":134,"hash":"21bae88d4cb51e0e"}
+{"pattern":"\\p{Oéther_math}","ranges":134,"hash":"21bae88d4cb51e0e"}
+{"pattern":"\\p{OTHER-UPPERCASE}","ranges":5,"hash":"bde2d876a200ce2f"}
+{"pattern":"\\p{Is Other Uppercase}","ranges":5,"hash":"bde2d876a200ce2f"}
+{"pattern":"\\p{Oéther_uppercase}","ranges":5,"hash":"bde2d876a200ce2f"}
+{"pattern":"\\p{PATTERN-SYNTAX}","ranges":28,"hash":"7b935ad744c897d2"}
+{"pattern":"\\p{Is Pattern Syntax}","ranges":28,"hash":"7b935ad744c897d2"}
+{"pattern":"\\p{Péattern_syntax}","ranges":28,"hash":"7b935ad744c897d2"}
+{"pattern":"\\p{PATTERN-WHITE-SPACE}","ranges":5,"hash":"4893a3716ce5d727"}
+{"pattern":"\\p{Is Pattern White Space}","ranges":5,"hash":"4893a3716ce5d727"}
+{"pattern":"\\p{Péattern_white_space}","ranges":5,"hash":"4893a3716ce5d727"}
+{"pattern":"\\p{PREPENDED-CONCATENATION-MARK}","ranges":7,"hash":"3263b025079cef24"}
+{"pattern":"\\p{Is Prepended Concatenation Mark}","ranges":7,"hash":"3263b025079cef24"}
+{"pattern":"\\p{Pérepended_concatenation_mark}","ranges":7,"hash":"3263b025079cef24"}
+{"pattern":"\\p{QUOTATION-MARK}","ranges":13,"hash":"c7feaba3fd97db81"}
+{"pattern":"\\p{Is Quotation Mark}","ranges":13,"hash":"c7feaba3fd97db81"}
+{"pattern":"\\p{Qéuotation_mark}","ranges":13,"hash":"c7feaba3fd97db81"}
+{"pattern":"\\p{RADICAL}","ranges":3,"hash":"89795ac1af30150b"}
+{"pattern":"\\p{Is Radical}","ranges":3,"hash":"89795ac1af30150b"}
+{"pattern":"\\p{Réadical}","ranges":3,"hash":"89795ac1af30150b"}
+{"pattern":"\\p{REGIONAL-INDICATOR}","ranges":1,"hash":"4fcfa09cde02f1ad"}
+{"pattern":"\\p{Is Regional Indicator}","ranges":1,"hash":"4fcfa09cde02f1ad"}
+{"pattern":"\\p{Réegional_indicator}","ranges":1,"hash":"4fcfa09cde02f1ad"}
+{"pattern":"\\p{SCRIPT}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Script}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Sécript}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{SCRIPT-EXTENSIONS}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Script Extensions}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Sécript_extensions}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{SENTENCE-BREAK}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Sentence Break}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Séentence_break}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{SENTENCE-TERMINAL}","ranges":88,"hash":"821d62555fd3578a"}
+{"pattern":"\\p{Is Sentence Terminal}","ranges":88,"hash":"821d62555fd3578a"}
+{"pattern":"\\p{Séentence_terminal}","ranges":88,"hash":"821d62555fd3578a"}
+{"pattern":"\\p{SIMPLE-CASE-FOLDING}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Simple Case Folding}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Séimple_case_folding}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{SIMPLE-LOWERCASE-MAPPING}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Simple Lowercase Mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Séimple_lowercase_mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{SIMPLE-TITLECASE-MAPPING}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Simple Titlecase Mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Séimple_titlecase_mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{SIMPLE-UPPERCASE-MAPPING}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Simple Uppercase Mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Séimple_uppercase_mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{SOFT-DOTTED}","ranges":34,"hash":"2a6567453d81b5ac"}
+{"pattern":"\\p{Is Soft Dotted}","ranges":34,"hash":"2a6567453d81b5ac"}
+{"pattern":"\\p{Séoft_dotted}","ranges":34,"hash":"2a6567453d81b5ac"}
+{"pattern":"\\p{TERMINAL-PUNCTUATION}","ranges":116,"hash":"7d1546adf84de675"}
+{"pattern":"\\p{Is Terminal Punctuation}","ranges":116,"hash":"7d1546adf84de675"}
+{"pattern":"\\p{Téerminal_punctuation}","ranges":116,"hash":"7d1546adf84de675"}
+{"pattern":"\\p{TITLECASE-MAPPING}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Titlecase Mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Téitlecase_mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{UNICODE-1-NAME}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Unicode 1 Name}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Uénicode_1_name}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{UNIFIED-IDEOGRAPH}","ranges":17,"hash":"60ac1faa63529bba"}
+{"pattern":"\\p{Is Unified Ideograph}","ranges":17,"hash":"60ac1faa63529bba"}
+{"pattern":"\\p{Uénified_ideograph}","ranges":17,"hash":"60ac1faa63529bba"}
+{"pattern":"\\p{UPPERCASE}","ranges":656,"hash":"4d63954dd339eca6"}
+{"pattern":"\\p{Is Uppercase}","ranges":656,"hash":"4d63954dd339eca6"}
+{"pattern":"\\p{Uéppercase}","ranges":656,"hash":"4d63954dd339eca6"}
+{"pattern":"\\p{UPPERCASE-MAPPING}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Uppercase Mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Uéppercase_mapping}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{VARIATION-SELECTOR}","ranges":4,"hash":"0e8be74269a063e8"}
+{"pattern":"\\p{Is Variation Selector}","ranges":4,"hash":"0e8be74269a063e8"}
+{"pattern":"\\p{Véariation_selector}","ranges":4,"hash":"0e8be74269a063e8"}
+{"pattern":"\\p{VERTICAL-ORIENTATION}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Vertical Orientation}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Véertical_orientation}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{WHITE-SPACE}","ranges":10,"hash":"554cdb2eb36da378"}
+{"pattern":"\\p{Is White Space}","ranges":10,"hash":"554cdb2eb36da378"}
+{"pattern":"\\p{Wéhite_space}","ranges":10,"hash":"554cdb2eb36da378"}
+{"pattern":"\\p{WORD-BREAK}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Word Break}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Wéord_break}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{XID-CONTINUE}","ranges":800,"hash":"6dcab2b171e6cb78"}
+{"pattern":"\\p{Is XID Continue}","ranges":800,"hash":"6dcab2b171e6cb78"}
+{"pattern":"\\p{Xéid_continue}","ranges":800,"hash":"6dcab2b171e6cb78"}
+{"pattern":"\\p{XID-START}","ranges":684,"hash":"70e4b8a79ab78f8a"}
+{"pattern":"\\p{Is XID Start}","ranges":684,"hash":"70e4b8a79ab78f8a"}
+{"pattern":"\\p{Xéid_start}","ranges":684,"hash":"70e4b8a79ab78f8a"}
+{"pattern":"\\p{KACCOUNTINGNUMERIC}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kAccountingNumeric}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéaccountingnumeric}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KCOMPATIBILITYVARIANT}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kCompatibilityVariant}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kécompatibilityvariant}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KEH-CAT}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kEH Cat}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéeh_cat}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KEH-DESC}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kEH Desc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéeh_desc}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KEH-HG}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kEH HG}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéeh_hg}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KEH-IFAO}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kEH IFAO}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéeh_ifao}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KEH-JSESH}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kEH JSesh}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéeh_jsesh}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KEH-NOMIRROR}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kEH NoMirror}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéeh_nomirror}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KEH-NOROTATE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kEH NoRotate}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéeh_norotate}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KIICORE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kIICore}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéiicore}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KIRG-GSOURCE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kIRG GSource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéirg_gsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KIRG-HSOURCE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kIRG HSource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéirg_hsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KIRG-JSOURCE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kIRG JSource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéirg_jsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KIRG-KPSOURCE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kIRG KPSource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéirg_kpsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KIRG-KSOURCE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kIRG KSource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéirg_ksource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KIRG-MSOURCE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kIRG MSource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéirg_msource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KIRG-SSOURCE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kIRG SSource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéirg_ssource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KIRG-TSOURCE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kIRG TSource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéirg_tsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KIRG-UKSOURCE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kIRG UKSource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéirg_uksource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KIRG-USOURCE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kIRG USource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéirg_usource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KIRG-VSOURCE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kIRG VSource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéirg_vsource}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KOTHERNUMERIC}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kOtherNumeric}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kéothernumeric}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KPRIMARYNUMERIC}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kPrimaryNumeric}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{képrimarynumeric}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{KRSUNICODE}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is kRSUnicode}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{kérsunicode}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{age=1.1}","ranges":288,"hash":"764f77b2c0efd630"}
+{"pattern":"\\p{Age=10.0}","ranges":659,"hash":"08191ec50189b205"}
+{"pattern":"\\p{age=11.0}","ranges":668,"hash":"27e960d1e1cd0315"}
+{"pattern":"\\p{Age=12.0}","ranges":677,"hash":"01c7b4be19d9a52c"}
+{"pattern":"\\p{age=12.1}","ranges":676,"hash":"59a170aa5fabdcd5"}
+{"pattern":"\\p{Age=13.0}","ranges":686,"hash":"5b583f4d9cebe74d"}
+{"pattern":"\\p{age=14.0}","ranges":706,"hash":"389db1d2a40207f0"}
+{"pattern":"\\p{Age=15.0}","ranges":715,"hash":"8de622bf21e2bf9d"}
+{"pattern":"\\p{age=15.1}","ranges":715,"hash":"8005ae5163b47409"}
+{"pattern":"\\p{Age=16.0}","ranges":739,"hash":"436017ee8edc90ae"}
+{"pattern":"\\p{age=2.0}","ranges":312,"hash":"52c1fdcd9df5c9db"}
+{"pattern":"\\p{Age=2.1}","ranges":312,"hash":"869f45712cb42e0f"}
+{"pattern":"\\p{age=3.0}","ranges":369,"hash":"8fe892efb1a1b437"}
+{"pattern":"\\p{Age=3.1}","ranges":402,"hash":"64a0f4d149c01d05"}
+{"pattern":"\\p{age=3.2}","ranges":397,"hash":"8882f587c3c4bb13"}
+{"pattern":"\\p{Age=4.0}","ranges":412,"hash":"03f522666da0c1e0"}
+{"pattern":"\\p{age=4.1}","ranges":430,"hash":"a4aa78fed35029b3"}
+{"pattern":"\\p{Age=5.0}","ranges":440,"hash":"c2ef17630f854810"}
+{"pattern":"\\p{age=5.1}","ranges":455,"hash":"485a39d5818e5c43"}
+{"pattern":"\\p{Age=5.2}","ranges":495,"hash":"e455ae31705066ca"}
+{"pattern":"\\p{age=6.0}","ranges":511,"hash":"a6daa510d6c5ae47"}
+{"pattern":"\\p{Age=6.1}","ranges":549,"hash":"81e2bf823c80d534"}
+{"pattern":"\\p{age=6.2}","ranges":549,"hash":"097144b4a42140ac"}
+{"pattern":"\\p{Age=6.3}","ranges":549,"hash":"b019f548d12bf25c"}
+{"pattern":"\\p{age=7.0}","ranges":610,"hash":"01a4118dbc4c7953"}
+{"pattern":"\\p{Age=8.0}","ranges":623,"hash":"5d2bfba9a39a262d"}
+{"pattern":"\\p{age=9.0}","ranges":648,"hash":"10843722358f35eb"}
+{"pattern":"\\p{Age=na}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{age=unassigned}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Age=v100}","ranges":659,"hash":"08191ec50189b205"}
+{"pattern":"\\p{age=v11}","ranges":288,"hash":"764f77b2c0efd630"}
+{"pattern":"\\p{Age=v110}","ranges":668,"hash":"27e960d1e1cd0315"}
+{"pattern":"\\p{age=v120}","ranges":677,"hash":"01c7b4be19d9a52c"}
+{"pattern":"\\p{Age=v121}","ranges":676,"hash":"59a170aa5fabdcd5"}
+{"pattern":"\\p{age=v130}","ranges":686,"hash":"5b583f4d9cebe74d"}
+{"pattern":"\\p{Age=v140}","ranges":706,"hash":"389db1d2a40207f0"}
+{"pattern":"\\p{age=v150}","ranges":715,"hash":"8de622bf21e2bf9d"}
+{"pattern":"\\p{Age=v151}","ranges":715,"hash":"8005ae5163b47409"}
+{"pattern":"\\p{age=v160}","ranges":739,"hash":"436017ee8edc90ae"}
+{"pattern":"\\p{Age=v20}","ranges":312,"hash":"52c1fdcd9df5c9db"}
+{"pattern":"\\p{age=v21}","ranges":312,"hash":"869f45712cb42e0f"}
+{"pattern":"\\p{Age=v30}","ranges":369,"hash":"8fe892efb1a1b437"}
+{"pattern":"\\p{age=v31}","ranges":402,"hash":"64a0f4d149c01d05"}
+{"pattern":"\\p{Age=v32}","ranges":397,"hash":"8882f587c3c4bb13"}
+{"pattern":"\\p{age=v40}","ranges":412,"hash":"03f522666da0c1e0"}
+{"pattern":"\\p{Age=v41}","ranges":430,"hash":"a4aa78fed35029b3"}
+{"pattern":"\\p{age=v50}","ranges":440,"hash":"c2ef17630f854810"}
+{"pattern":"\\p{Age=v51}","ranges":455,"hash":"485a39d5818e5c43"}
+{"pattern":"\\p{age=v52}","ranges":495,"hash":"e455ae31705066ca"}
+{"pattern":"\\p{Age=v60}","ranges":511,"hash":"a6daa510d6c5ae47"}
+{"pattern":"\\p{age=v61}","ranges":549,"hash":"81e2bf823c80d534"}
+{"pattern":"\\p{Age=v62}","ranges":549,"hash":"097144b4a42140ac"}
+{"pattern":"\\p{age=v63}","ranges":549,"hash":"b019f548d12bf25c"}
+{"pattern":"\\p{Age=v70}","ranges":610,"hash":"01a4118dbc4c7953"}
+{"pattern":"\\p{age=v80}","ranges":623,"hash":"5d2bfba9a39a262d"}
+{"pattern":"\\p{Age=v90}","ranges":648,"hash":"10843722358f35eb"}
+{"pattern":"\\p{gc=c}","ranges":736,"hash":"c45f7a3b11ce4639"}
+{"pattern":"\\p{generalcategory=casedletter}","ranges":145,"hash":"b191ce5eea46255d"}
+{"pattern":"\\p{General_Category=cc}","ranges":2,"hash":"1d006cb8c4f66e6e"}
+{"pattern":"\\p{gc=cf}","ranges":21,"hash":"d514acbeadcfe98d"}
+{"pattern":"\\p{generalcategory=closepunctuation}","ranges":76,"hash":"1db3c6f4ca07de00"}
+{"pattern":"\\p{General_Category=cn}","ranges":731,"hash":"9ea58d5e390dabbd"}
+{"pattern":"\\p{gc=cntrl}","ranges":2,"hash":"1d006cb8c4f66e6e"}
+{"pattern":"\\p{generalcategory=co}","ranges":3,"hash":"baf5833db1a7b719"}
+{"pattern":"\\p{General_Category=combiningmark}","ranges":321,"hash":"c3d68d5ce4e00fb1"}
+{"pattern":"\\p{gc=connectorpunctuation}","ranges":6,"hash":"928a7aa0798efe6b"}
+{"pattern":"\\p{generalcategory=control}","ranges":2,"hash":"1d006cb8c4f66e6e"}
+{"pattern":"\\p{General_Category=cs}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{gc=currencysymbol}","ranges":21,"hash":"4f38c789a5e32642"}
+{"pattern":"\\p{generalcategory=dashpunctuation}","ranges":20,"hash":"98d2ad75a72f2562"}
+{"pattern":"\\p{General_Category=decimalnumber}","ranges":71,"hash":"4404b566886410f9"}
+{"pattern":"\\p{gc=digit}","ranges":71,"hash":"4404b566886410f9"}
+{"pattern":"\\p{generalcategory=enclosingmark}","ranges":5,"hash":"1169ce260c342f96"}
+{"pattern":"\\p{General_Category=finalpunctuation}","ranges":10,"hash":"d20fd1e993a52e81"}
+{"pattern":"\\p{gc=format}","ranges":21,"hash":"d514acbeadcfe98d"}
+{"pattern":"\\p{generalcategory=initialpunctuation}","ranges":11,"hash":"b39a8ba1508edb3b"}
+{"pattern":"\\p{General_Category=l}","ranges":677,"hash":"ea49bc05d716543e"}
+{"pattern":"\\p{gc=lc}","ranges":145,"hash":"b191ce5eea46255d"}
+{"pattern":"\\p{generalcategory=letter}","ranges":677,"hash":"ea49bc05d716543e"}
+{"pattern":"\\p{General_Category=letternumber}","ranges":12,"hash":"d67cae3be2b35cb9"}
+{"pattern":"\\p{gc=lineseparator}","ranges":1,"hash":"7a4a5939f85d5cd6"}
+{"pattern":"\\p{generalcategory=ll}","ranges":662,"hash":"b9d7d1207d9e6f5e"}
+{"pattern":"\\p{General_Category=lm}","ranges":75,"hash":"c71c210dd688f31a"}
+{"pattern":"\\p{gc=lo}","ranges":528,"hash":"64dfe5a408b777f2"}
+{"pattern":"\\p{generalcategory=lowercaseletter}","ranges":662,"hash":"b9d7d1207d9e6f5e"}
+{"pattern":"\\p{General_Category=lt}","ranges":10,"hash":"aee1650f170be123"}
+{"pattern":"\\p{gc=lu}","ranges":651,"hash":"be82e8fb219d074c"}
+{"pattern":"\\p{generalcategory=m}","ranges":321,"hash":"c3d68d5ce4e00fb1"}
+{"pattern":"\\p{General_Category=mark}","ranges":321,"hash":"c3d68d5ce4e00fb1"}
+{"pattern":"\\p{gc=mathsymbol}","ranges":65,"hash":"189a181b57624fb9"}
+{"pattern":"\\p{generalcategory=mc}","ranges":190,"hash":"bed05f026a652e8c"}
+{"pattern":"\\p{General_Category=me}","ranges":5,"hash":"1169ce260c342f96"}
+{"pattern":"\\p{gc=mn}","ranges":357,"hash":"899a645e03cf9fcd"}
+{"pattern":"\\p{generalcategory=modifierletter}","ranges":75,"hash":"c71c210dd688f31a"}
+{"pattern":"\\p{General_Category=modifiersymbol}","ranges":31,"hash":"031c554aeebc6a34"}
+{"pattern":"\\p{gc=n}","ranges":144,"hash":"e42c1fa63af2d1ca"}
+{"pattern":"\\p{generalcategory=nd}","ranges":71,"hash":"4404b566886410f9"}
+{"pattern":"\\p{General_Category=nl}","ranges":12,"hash":"d67cae3be2b35cb9"}
+{"pattern":"\\p{gc=no}","ranges":72,"hash":"bfd2449588e34007"}
+{"pattern":"\\p{generalcategory=nonspacingmark}","ranges":357,"hash":"899a645e03cf9fcd"}
+{"pattern":"\\p{General_Category=number}","ranges":144,"hash":"e42c1fa63af2d1ca"}
+{"pattern":"\\p{gc=openpunctuation}","ranges":79,"hash":"cfdad343c3461c74"}
+{"pattern":"\\p{generalcategory=other}","ranges":736,"hash":"c45f7a3b11ce4639"}
+{"pattern":"\\p{General_Category=otherletter}","ranges":528,"hash":"64dfe5a408b777f2"}
+{"pattern":"\\p{gc=othernumber}","ranges":72,"hash":"bfd2449588e34007"}
+{"pattern":"\\p{generalcategory=otherpunctuation}","ranges":193,"hash":"7b3cebc1466fec67"}
+{"pattern":"\\p{General_Category=othersymbol}","ranges":187,"hash":"190661e25bcb3675"}
+{"pattern":"\\p{gc=p}","ranges":198,"hash":"00b340382fb031f4"}
+{"pattern":"\\p{generalcategory=paragraphseparator}","ranges":1,"hash":"2657394c09333460"}
+{"pattern":"\\p{General_Category=pc}","ranges":6,"hash":"928a7aa0798efe6b"}
+{"pattern":"\\p{gc=pd}","ranges":20,"hash":"98d2ad75a72f2562"}
+{"pattern":"\\p{generalcategory=pe}","ranges":76,"hash":"1db3c6f4ca07de00"}
+{"pattern":"\\p{General_Category=pf}","ranges":10,"hash":"d20fd1e993a52e81"}
+{"pattern":"\\p{gc=pi}","ranges":11,"hash":"b39a8ba1508edb3b"}
+{"pattern":"\\p{generalcategory=po}","ranges":193,"hash":"7b3cebc1466fec67"}
+{"pattern":"\\p{General_Category=privateuse}","ranges":3,"hash":"baf5833db1a7b719"}
+{"pattern":"\\p{gc=ps}","ranges":79,"hash":"cfdad343c3461c74"}
+{"pattern":"\\p{generalcategory=punct}","ranges":198,"hash":"00b340382fb031f4"}
+{"pattern":"\\p{General_Category=punctuation}","ranges":198,"hash":"00b340382fb031f4"}
+{"pattern":"\\p{gc=s}","ranges":236,"hash":"ebe8f03952ac1f0a"}
+{"pattern":"\\p{generalcategory=sc}","ranges":21,"hash":"4f38c789a5e32642"}
+{"pattern":"\\p{General_Category=separator}","ranges":8,"hash":"49edf5697ae24705"}
+{"pattern":"\\p{gc=sk}","ranges":31,"hash":"031c554aeebc6a34"}
+{"pattern":"\\p{generalcategory=sm}","ranges":65,"hash":"189a181b57624fb9"}
+{"pattern":"\\p{General_Category=so}","ranges":187,"hash":"190661e25bcb3675"}
+{"pattern":"\\p{gc=spaceseparator}","ranges":7,"hash":"3bb4233f2177a0bf"}
+{"pattern":"\\p{generalcategory=spacingmark}","ranges":190,"hash":"bed05f026a652e8c"}
+{"pattern":"\\p{General_Category=surrogate}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{gc=symbol}","ranges":236,"hash":"ebe8f03952ac1f0a"}
+{"pattern":"\\p{generalcategory=titlecaseletter}","ranges":10,"hash":"aee1650f170be123"}
+{"pattern":"\\p{General_Category=unassigned}","ranges":731,"hash":"9ea58d5e390dabbd"}
+{"pattern":"\\p{gc=uppercaseletter}","ranges":651,"hash":"be82e8fb219d074c"}
+{"pattern":"\\p{generalcategory=z}","ranges":8,"hash":"49edf5697ae24705"}
+{"pattern":"\\p{General_Category=zl}","ranges":1,"hash":"7a4a5939f85d5cd6"}
+{"pattern":"\\p{gc=zp}","ranges":1,"hash":"2657394c09333460"}
+{"pattern":"\\p{generalcategory=zs}","ranges":7,"hash":"3bb4233f2177a0bf"}
+{"pattern":"\\p{gcb=cn}","ranges":19,"hash":"9069d55fe771f117"}
+{"pattern":"\\p{graphemeclusterbreak=control}","ranges":19,"hash":"9069d55fe771f117"}
+{"pattern":"\\p{Grapheme_Cluster_Break=cr}","ranges":1,"hash":"17237e68a50eb090"}
+{"pattern":"\\p{gcb=eb}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{graphemeclusterbreak=ebase}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Grapheme_Cluster_Break=ebasegaz}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{gcb=ebg}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{graphemeclusterbreak=em}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Grapheme_Cluster_Break=emodifier}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{gcb=ex}","ranges":376,"hash":"291396c59f1f211e"}
+{"pattern":"\\p{graphemeclusterbreak=extend}","ranges":376,"hash":"291396c59f1f211e"}
+{"pattern":"\\p{Grapheme_Cluster_Break=gaz}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{gcb=glueafterzwj}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{graphemeclusterbreak=l}","ranges":2,"hash":"1d417d646479949c"}
+{"pattern":"\\p{Grapheme_Cluster_Break=lf}","ranges":1,"hash":"63aa4282766a23f4"}
+{"pattern":"\\p{gcb=lv}","ranges":399,"hash":"704d9bbb86c14442"}
+{"pattern":"\\p{graphemeclusterbreak=lvt}","ranges":399,"hash":"ec07068251e87213"}
+{"pattern":"\\p{Grapheme_Cluster_Break=other}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{gcb=pp}","ranges":16,"hash":"3864e17e8f50da19"}
+{"pattern":"\\p{graphemeclusterbreak=prepend}","ranges":16,"hash":"3864e17e8f50da19"}
+{"pattern":"\\p{Grapheme_Cluster_Break=regionalindicator}","ranges":1,"hash":"4fcfa09cde02f1ad"}
+{"pattern":"\\p{gcb=ri}","ranges":1,"hash":"4fcfa09cde02f1ad"}
+{"pattern":"\\p{graphemeclusterbreak=sm}","ranges":155,"hash":"b413a89d19c8afcb"}
+{"pattern":"\\p{Grapheme_Cluster_Break=spacingmark}","ranges":155,"hash":"b413a89d19c8afcb"}
+{"pattern":"\\p{gcb=t}","ranges":2,"hash":"a653711821a189c7"}
+{"pattern":"\\p{graphemeclusterbreak=v}","ranges":4,"hash":"a0f64bd81404ab42"}
+{"pattern":"\\p{Grapheme_Cluster_Break=xx}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{gcb=zwj}","ranges":1,"hash":"21982b410561a542"}
+{"pattern":"\\p{sc=adlam}","ranges":3,"hash":"e8001d58313dd4a8"}
+{"pattern":"\\p{script=adlm}","ranges":3,"hash":"e8001d58313dd4a8"}
+{"pattern":"\\p{Script=aghb}","ranges":2,"hash":"4fee10865ef91ab1"}
+{"pattern":"\\p{sc=ahom}","ranges":3,"hash":"7c20e8b0af8bb792"}
+{"pattern":"\\p{script=anatolianhieroglyphs}","ranges":1,"hash":"8944d4c3f95adc84"}
+{"pattern":"\\p{Script=arab}","ranges":59,"hash":"52c4ed56f12b989d"}
+{"pattern":"\\p{sc=arabic}","ranges":59,"hash":"52c4ed56f12b989d"}
+{"pattern":"\\p{script=armenian}","ranges":4,"hash":"3b055e12aebe0fcf"}
+{"pattern":"\\p{Script=armi}","ranges":2,"hash":"c53cc5ffb90fe40a"}
+{"pattern":"\\p{sc=armn}","ranges":4,"hash":"3b055e12aebe0fcf"}
+{"pattern":"\\p{script=avestan}","ranges":2,"hash":"7d1770280e40408e"}
+{"pattern":"\\p{Script=avst}","ranges":2,"hash":"7d1770280e40408e"}
+{"pattern":"\\p{sc=bali}","ranges":2,"hash":"d9b8b0c4aba98286"}
+{"pattern":"\\p{script=balinese}","ranges":2,"hash":"d9b8b0c4aba98286"}
+{"pattern":"\\p{Script=bamu}","ranges":2,"hash":"e48123689bca1f65"}
+{"pattern":"\\p{sc=bamum}","ranges":2,"hash":"e48123689bca1f65"}
+{"pattern":"\\p{script=bass}","ranges":2,"hash":"01d7b1e5598bb487"}
+{"pattern":"\\p{Script=bassavah}","ranges":2,"hash":"01d7b1e5598bb487"}
+{"pattern":"\\p{sc=batak}","ranges":2,"hash":"e3edb63a70ca2e38"}
+{"pattern":"\\p{script=batk}","ranges":2,"hash":"e3edb63a70ca2e38"}
+{"pattern":"\\p{Script=beng}","ranges":14,"hash":"e6ee5497206c714a"}
+{"pattern":"\\p{sc=bengali}","ranges":14,"hash":"e6ee5497206c714a"}
+{"pattern":"\\p{script=bhaiksuki}","ranges":4,"hash":"4b7b0160250c4f3d"}
+{"pattern":"\\p{Script=bhks}","ranges":4,"hash":"4b7b0160250c4f3d"}
+{"pattern":"\\p{sc=bopo}","ranges":3,"hash":"5a75bba05f2bd5ed"}
+{"pattern":"\\p{script=bopomofo}","ranges":3,"hash":"5a75bba05f2bd5ed"}
+{"pattern":"\\p{Script=brah}","ranges":3,"hash":"1b5576ad721cf345"}
+{"pattern":"\\p{sc=brahmi}","ranges":3,"hash":"1b5576ad721cf345"}
+{"pattern":"\\p{script=brai}","ranges":1,"hash":"ee01784590ece5c6"}
+{"pattern":"\\p{Script=braille}","ranges":1,"hash":"ee01784590ece5c6"}
+{"pattern":"\\p{sc=bugi}","ranges":2,"hash":"71f2dd3512a721ab"}
+{"pattern":"\\p{script=buginese}","ranges":2,"hash":"71f2dd3512a721ab"}
+{"pattern":"\\p{Script=buhd}","ranges":1,"hash":"4955ffe1f21e8c76"}
+{"pattern":"\\p{sc=buhid}","ranges":1,"hash":"4955ffe1f21e8c76"}
+{"pattern":"\\p{script=cakm}","ranges":2,"hash":"24a5b0c9227b6ca0"}
+{"pattern":"\\p{Script=canadianaboriginal}","ranges":3,"hash":"e6d4d9dc6e42e97e"}
+{"pattern":"\\p{sc=cans}","ranges":3,"hash":"e6d4d9dc6e42e97e"}
+{"pattern":"\\p{script=cari}","ranges":1,"hash":"33ffd50bb72487d7"}
+{"pattern":"\\p{Script=carian}","ranges":1,"hash":"33ffd50bb72487d7"}
+{"pattern":"\\p{sc=caucasianalbanian}","ranges":2,"hash":"4fee10865ef91ab1"}
+{"pattern":"\\p{script=chakma}","ranges":2,"hash":"24a5b0c9227b6ca0"}
+{"pattern":"\\p{Script=cham}","ranges":4,"hash":"4df3f69e36af0464"}
+{"pattern":"\\p{sc=cher}","ranges":3,"hash":"c65ed0f83e781025"}
+{"pattern":"\\p{script=cherokee}","ranges":3,"hash":"c65ed0f83e781025"}
+{"pattern":"\\p{Script=chorasmian}","ranges":1,"hash":"10857aa5f3bf917d"}
+{"pattern":"\\p{sc=chrs}","ranges":1,"hash":"10857aa5f3bf917d"}
+{"pattern":"\\p{script=common}","ranges":174,"hash":"75830c91ab15983c"}
+{"pattern":"\\p{Script=copt}","ranges":3,"hash":"346512a127b06800"}
+{"pattern":"\\p{sc=coptic}","ranges":3,"hash":"346512a127b06800"}
+{"pattern":"\\p{script=cpmn}","ranges":1,"hash":"4e11670e1136986b"}
+{"pattern":"\\p{Script=cprt}","ranges":6,"hash":"38e42d07313ed1be"}
+{"pattern":"\\p{sc=cuneiform}","ranges":4,"hash":"1ad1ab4f4ada38e5"}
+{"pattern":"\\p{script=cypriot}","ranges":6,"hash":"38e42d07313ed1be"}
+{"pattern":"\\p{Script=cyprominoan}","ranges":1,"hash":"4e11670e1136986b"}
+{"pattern":"\\p{sc=cyrillic}","ranges":10,"hash":"fff238155ff1708a"}
+{"pattern":"\\p{script=cyrl}","ranges":10,"hash":"fff238155ff1708a"}
+{"pattern":"\\p{Script=deseret}","ranges":1,"hash":"6073c8396c74bf0e"}
+{"pattern":"\\p{sc=deva}","ranges":5,"hash":"aeb70f7a1ea2aae7"}
+{"pattern":"\\p{script=devanagari}","ranges":5,"hash":"aeb70f7a1ea2aae7"}
+{"pattern":"\\p{Script=diak}","ranges":8,"hash":"e80a43b8733450fb"}
+{"pattern":"\\p{sc=divesakuru}","ranges":8,"hash":"e80a43b8733450fb"}
+{"pattern":"\\p{script=dogr}","ranges":1,"hash":"b1aa543d589f7b1b"}
+{"pattern":"\\p{Script=dogra}","ranges":1,"hash":"b1aa543d589f7b1b"}
+{"pattern":"\\p{sc=dsrt}","ranges":1,"hash":"6073c8396c74bf0e"}
+{"pattern":"\\p{script=dupl}","ranges":5,"hash":"1dcdca7a38acf70c"}
+{"pattern":"\\p{Script=duployan}","ranges":5,"hash":"1dcdca7a38acf70c"}
+{"pattern":"\\p{sc=egyp}","ranges":2,"hash":"a86ba32fc888714c"}
+{"pattern":"\\p{script=egyptianhieroglyphs}","ranges":2,"hash":"a86ba32fc888714c"}
+{"pattern":"\\p{Script=elba}","ranges":1,"hash":"591b607bf37956c5"}
+{"pattern":"\\p{sc=elbasan}","ranges":1,"hash":"591b607bf37956c5"}
+{"pattern":"\\p{script=elym}","ranges":1,"hash":"82d5768429b3257f"}
+{"pattern":"\\p{Script=elymaic}","ranges":1,"hash":"82d5768429b3257f"}
+{"pattern":"\\p{sc=ethi}","ranges":36,"hash":"f0171b29ac7c48fe"}
+{"pattern":"\\p{script=ethiopic}","ranges":36,"hash":"f0171b29ac7c48fe"}
+{"pattern":"\\p{Script=gara}","ranges":3,"hash":"c962821ab8fa82ba"}
+{"pattern":"\\p{sc=garay}","ranges":3,"hash":"c962821ab8fa82ba"}
+{"pattern":"\\p{script=geor}","ranges":10,"hash":"4c58936dd2be5549"}
+{"pattern":"\\p{Script=georgian}","ranges":10,"hash":"4c58936dd2be5549"}
+{"pattern":"\\p{sc=glag}","ranges":6,"hash":"0cb8a14c82864eb7"}
+{"pattern":"\\p{script=glagolitic}","ranges":6,"hash":"0cb8a14c82864eb7"}
+{"pattern":"\\p{Script=gong}","ranges":6,"hash":"a09bc4787ca18ca2"}
+{"pattern":"\\p{sc=gonm}","ranges":7,"hash":"98d3763cd5fc81c0"}
+{"pattern":"\\p{script=goth}","ranges":1,"hash":"95344922e906a2b8"}
+{"pattern":"\\p{Script=gothic}","ranges":1,"hash":"95344922e906a2b8"}
+{"pattern":"\\p{sc=gran}","ranges":15,"hash":"37f1687b4ecc7949"}
+{"pattern":"\\p{script=grantha}","ranges":15,"hash":"37f1687b4ecc7949"}
+{"pattern":"\\p{Script=greek}","ranges":36,"hash":"51bb504f8791823a"}
+{"pattern":"\\p{sc=grek}","ranges":36,"hash":"51bb504f8791823a"}
+{"pattern":"\\p{script=gujarati}","ranges":14,"hash":"1784a96bc9409ef3"}
+{"pattern":"\\p{Script=gujr}","ranges":14,"hash":"1784a96bc9409ef3"}
+{"pattern":"\\p{sc=gukh}","ranges":1,"hash":"0defd56b3e4fa82c"}
+{"pattern":"\\p{script=gunjalagondi}","ranges":6,"hash":"a09bc4787ca18ca2"}
+{"pattern":"\\p{Script=gurmukhi}","ranges":16,"hash":"fab9aef16a054107"}
+{"pattern":"\\p{sc=guru}","ranges":16,"hash":"fab9aef16a054107"}
+{"pattern":"\\p{script=gurungkhema}","ranges":1,"hash":"0defd56b3e4fa82c"}
+{"pattern":"\\p{Script=han}","ranges":22,"hash":"734b7ad74908c05f"}
+{"pattern":"\\p{sc=hang}","ranges":14,"hash":"f8dcd7e6d412c5db"}
+{"pattern":"\\p{script=hangul}","ranges":14,"hash":"f8dcd7e6d412c5db"}
+{"pattern":"\\p{Script=hani}","ranges":22,"hash":"734b7ad74908c05f"}
+{"pattern":"\\p{sc=hanifirohingya}","ranges":2,"hash":"e07ede9a4135e94d"}
+{"pattern":"\\p{script=hano}","ranges":1,"hash":"a97aa8317634b5b5"}
+{"pattern":"\\p{Script=hanunoo}","ranges":1,"hash":"a97aa8317634b5b5"}
+{"pattern":"\\p{sc=hatr}","ranges":3,"hash":"c1832d8602af1fa6"}
+{"pattern":"\\p{script=hatran}","ranges":3,"hash":"c1832d8602af1fa6"}
+{"pattern":"\\p{Script=hebr}","ranges":9,"hash":"062428b12d5eda12"}
+{"pattern":"\\p{sc=hebrew}","ranges":9,"hash":"062428b12d5eda12"}
+{"pattern":"\\p{script=hira}","ranges":6,"hash":"86d2156257bf7d30"}
+{"pattern":"\\p{Script=hiragana}","ranges":6,"hash":"86d2156257bf7d30"}
+{"pattern":"\\p{sc=hluw}","ranges":1,"hash":"8944d4c3f95adc84"}
+{"pattern":"\\p{script=hmng}","ranges":5,"hash":"77ec78d41377a002"}
+{"pattern":"\\p{Script=hmnp}","ranges":4,"hash":"8edd1a14742dd08a"}
+{"pattern":"\\p{sc=hrkt}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{script=hung}","ranges":3,"hash":"5abd2f09126cca5e"}
+{"pattern":"\\p{Script=imperialaramaic}","ranges":2,"hash":"c53cc5ffb90fe40a"}
+{"pattern":"\\p{sc=inherited}","ranges":29,"hash":"504c89b728b130c8"}
+{"pattern":"\\p{script=inscriptionalpahlavi}","ranges":2,"hash":"4e92894b59908d9a"}
+{"pattern":"\\p{Script=inscriptionalparthian}","ranges":2,"hash":"5bbf85285cf0502d"}
+{"pattern":"\\p{sc=ital}","ranges":2,"hash":"78a3ef89dc02be96"}
+{"pattern":"\\p{script=java}","ranges":3,"hash":"eabda866dfaeb463"}
+{"pattern":"\\p{Script=javanese}","ranges":3,"hash":"eabda866dfaeb463"}
+{"pattern":"\\p{sc=kaithi}","ranges":2,"hash":"0a84df3990fb341a"}
+{"pattern":"\\p{script=kali}","ranges":2,"hash":"51ffbdff0de5b3b7"}
+{"pattern":"\\p{Script=kana}","ranges":14,"hash":"6835da09e7c1db94"}
+{"pattern":"\\p{sc=kannada}","ranges":13,"hash":"bf4b563c0838ea54"}
+{"pattern":"\\p{script=katakana}","ranges":14,"hash":"6835da09e7c1db94"}
+{"pattern":"\\p{Script=katakanaorhiragana}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{sc=kawi}","ranges":3,"hash":"e64870f9db71a078"}
+{"pattern":"\\p{script=kayahli}","ranges":2,"hash":"51ffbdff0de5b3b7"}
+{"pattern":"\\p{Script=khar}","ranges":8,"hash":"c2f8469f7f90bd7c"}
+{"pattern":"\\p{sc=kharoshthi}","ranges":8,"hash":"c2f8469f7f90bd7c"}
+{"pattern":"\\p{script=khitansmallscript}","ranges":3,"hash":"a64f3d9739beb534"}
+{"pattern":"\\p{Script=khmer}","ranges":4,"hash":"7ac8eb415833b90a"}
+{"pattern":"\\p{sc=khmr}","ranges":4,"hash":"7ac8eb415833b90a"}
+{"pattern":"\\p{script=khoj}","ranges":2,"hash":"5e4d1892929e6522"}
+{"pattern":"\\p{Script=khojki}","ranges":2,"hash":"5e4d1892929e6522"}
+{"pattern":"\\p{sc=khudawadi}","ranges":2,"hash":"d1c18b162fabfd10"}
+{"pattern":"\\p{script=kiratrai}","ranges":1,"hash":"87e13d3e08ba7974"}
+{"pattern":"\\p{Script=kits}","ranges":3,"hash":"a64f3d9739beb534"}
+{"pattern":"\\p{sc=knda}","ranges":13,"hash":"bf4b563c0838ea54"}
+{"pattern":"\\p{script=krai}","ranges":1,"hash":"87e13d3e08ba7974"}
+{"pattern":"\\p{Script=kthi}","ranges":2,"hash":"0a84df3990fb341a"}
+{"pattern":"\\p{sc=lana}","ranges":5,"hash":"208719890ff3ba4b"}
+{"pattern":"\\p{script=lao}","ranges":11,"hash":"1a832112e816f390"}
+{"pattern":"\\p{Script=laoo}","ranges":11,"hash":"1a832112e816f390"}
+{"pattern":"\\p{sc=latin}","ranges":39,"hash":"ca530deaf4ba0044"}
+{"pattern":"\\p{script=latn}","ranges":39,"hash":"ca530deaf4ba0044"}
+{"pattern":"\\p{Script=lepc}","ranges":3,"hash":"1ce60f3366bbcaca"}
+{"pattern":"\\p{sc=lepcha}","ranges":3,"hash":"1ce60f3366bbcaca"}
+{"pattern":"\\p{script=limb}","ranges":5,"hash":"44576bbef7da46bc"}
+{"pattern":"\\p{Script=limbu}","ranges":5,"hash":"44576bbef7da46bc"}
+{"pattern":"\\p{sc=lina}","ranges":3,"hash":"fa1ff490e4622367"}
+{"pattern":"\\p{script=linb}","ranges":7,"hash":"947532940a8e5393"}
+{"pattern":"\\p{Script=lineara}","ranges":3,"hash":"fa1ff490e4622367"}
+{"pattern":"\\p{sc=linearb}","ranges":7,"hash":"947532940a8e5393"}
+{"pattern":"\\p{script=lisu}","ranges":2,"hash":"eb7ecba08b16ed19"}
+{"pattern":"\\p{Script=lyci}","ranges":1,"hash":"45343b00d3096cf4"}
+{"pattern":"\\p{sc=lycian}","ranges":1,"hash":"45343b00d3096cf4"}
+{"pattern":"\\p{script=lydi}","ranges":2,"hash":"5ebfc45c0adaa7f7"}
+{"pattern":"\\p{Script=lydian}","ranges":2,"hash":"5ebfc45c0adaa7f7"}
+{"pattern":"\\p{sc=mahajani}","ranges":1,"hash":"b8ef40b39ea6cee8"}
+{"pattern":"\\p{script=mahj}","ranges":1,"hash":"b8ef40b39ea6cee8"}
+{"pattern":"\\p{Script=maka}","ranges":1,"hash":"85cbd673f5fca0d1"}
+{"pattern":"\\p{sc=makasar}","ranges":1,"hash":"85cbd673f5fca0d1"}
+{"pattern":"\\p{script=malayalam}","ranges":7,"hash":"7f39dbfe211574d8"}
+{"pattern":"\\p{Script=mand}","ranges":2,"hash":"3dccaa783a944e3c"}
+{"pattern":"\\p{sc=mandaic}","ranges":2,"hash":"3dccaa783a944e3c"}
+{"pattern":"\\p{script=mani}","ranges":2,"hash":"a068c0e88a741e58"}
+{"pattern":"\\p{Script=manichaean}","ranges":2,"hash":"a068c0e88a741e58"}
+{"pattern":"\\p{sc=marc}","ranges":3,"hash":"13dad48cab92ba98"}
+{"pattern":"\\p{script=marchen}","ranges":3,"hash":"13dad48cab92ba98"}
+{"pattern":"\\p{Script=masaramgondi}","ranges":7,"hash":"98d3763cd5fc81c0"}
+{"pattern":"\\p{sc=medefaidrin}","ranges":1,"hash":"ac323bb72efd0ed2"}
+{"pattern":"\\p{script=medf}","ranges":1,"hash":"ac323bb72efd0ed2"}
+{"pattern":"\\p{Script=meeteimayek}","ranges":3,"hash":"ec52b4f6621d81fa"}
+{"pattern":"\\p{sc=mend}","ranges":2,"hash":"a8a5bc841c8c5f50"}
+{"pattern":"\\p{script=mendekikakui}","ranges":2,"hash":"a8a5bc841c8c5f50"}
+{"pattern":"\\p{Script=merc}","ranges":3,"hash":"46163806f14a365e"}
+{"pattern":"\\p{sc=mero}","ranges":1,"hash":"a8d4b582b0e15715"}
+{"pattern":"\\p{script=meroiticcursive}","ranges":3,"hash":"46163806f14a365e"}
+{"pattern":"\\p{Script=meroitichieroglyphs}","ranges":1,"hash":"a8d4b582b0e15715"}
+{"pattern":"\\p{sc=miao}","ranges":3,"hash":"96a5df8738e37463"}
+{"pattern":"\\p{script=mlym}","ranges":7,"hash":"7f39dbfe211574d8"}
+{"pattern":"\\p{Script=modi}","ranges":2,"hash":"b60963c4ecdbcb78"}
+{"pattern":"\\p{sc=mong}","ranges":6,"hash":"981fc2f07fc95e06"}
+{"pattern":"\\p{script=mongolian}","ranges":6,"hash":"981fc2f07fc95e06"}
+{"pattern":"\\p{Script=mro}","ranges":3,"hash":"5e8d53c877c02bfc"}
+{"pattern":"\\p{sc=mroo}","ranges":3,"hash":"5e8d53c877c02bfc"}
+{"pattern":"\\p{script=mtei}","ranges":3,"hash":"ec52b4f6621d81fa"}
+{"pattern":"\\p{Script=mult}","ranges":5,"hash":"29187dac4df131a9"}
+{"pattern":"\\p{sc=multani}","ranges":5,"hash":"29187dac4df131a9"}
+{"pattern":"\\p{script=myanmar}","ranges":4,"hash":"3aea27fbed24c187"}
+{"pattern":"\\p{Script=mymr}","ranges":4,"hash":"3aea27fbed24c187"}
+{"pattern":"\\p{sc=nabataean}","ranges":2,"hash":"997d041e19c3fb22"}
+{"pattern":"\\p{script=nagm}","ranges":1,"hash":"7257038468b6e0db"}
+{"pattern":"\\p{Script=nagmundari}","ranges":1,"hash":"7257038468b6e0db"}
+{"pattern":"\\p{sc=nand}","ranges":3,"hash":"a6cdbc88da71fe04"}
+{"pattern":"\\p{script=nandinagari}","ranges":3,"hash":"a6cdbc88da71fe04"}
+{"pattern":"\\p{Script=narb}","ranges":1,"hash":"c44899612b247f85"}
+{"pattern":"\\p{sc=nbat}","ranges":2,"hash":"997d041e19c3fb22"}
+{"pattern":"\\p{script=newa}","ranges":2,"hash":"7d72063aa31ce774"}
+{"pattern":"\\p{Script=newtailue}","ranges":4,"hash":"d30ffd2a536d209a"}
+{"pattern":"\\p{sc=nko}","ranges":2,"hash":"28cbc85b19de4721"}
+{"pattern":"\\p{script=nkoo}","ranges":2,"hash":"28cbc85b19de4721"}
+{"pattern":"\\p{Script=nshu}","ranges":2,"hash":"0119fe06cc82f0fb"}
+{"pattern":"\\p{sc=nushu}","ranges":2,"hash":"0119fe06cc82f0fb"}
+{"pattern":"\\p{script=nyiakengpuachuehmong}","ranges":4,"hash":"8edd1a14742dd08a"}
+{"pattern":"\\p{Script=ogam}","ranges":1,"hash":"30a1c2a1d84196a4"}
+{"pattern":"\\p{sc=ogham}","ranges":1,"hash":"30a1c2a1d84196a4"}
+{"pattern":"\\p{script=olchiki}","ranges":1,"hash":"f8179396f4b879f4"}
+{"pattern":"\\p{Script=olck}","ranges":1,"hash":"f8179396f4b879f4"}
+{"pattern":"\\p{sc=oldhungarian}","ranges":3,"hash":"5abd2f09126cca5e"}
+{"pattern":"\\p{script=olditalic}","ranges":2,"hash":"78a3ef89dc02be96"}
+{"pattern":"\\p{Script=oldnortharabian}","ranges":1,"hash":"c44899612b247f85"}
+{"pattern":"\\p{sc=oldpermic}","ranges":1,"hash":"cd2635687328c123"}
+{"pattern":"\\p{script=oldpersian}","ranges":2,"hash":"cafde75bf1a51090"}
+{"pattern":"\\p{Script=oldsogdian}","ranges":1,"hash":"862892bd5c949acd"}
+{"pattern":"\\p{sc=oldsoutharabian}","ranges":1,"hash":"811431f7105a82b5"}
+{"pattern":"\\p{script=oldturkic}","ranges":1,"hash":"e94e430c82ff6328"}
+{"pattern":"\\p{Script=olduyghur}","ranges":1,"hash":"226203666f66a48c"}
+{"pattern":"\\p{sc=olonal}","ranges":2,"hash":"5e30e38b1329e63a"}
+{"pattern":"\\p{script=onao}","ranges":2,"hash":"5e30e38b1329e63a"}
+{"pattern":"\\p{Script=oriya}","ranges":14,"hash":"4c08250ce913cd3d"}
+{"pattern":"\\p{sc=orkh}","ranges":1,"hash":"e94e430c82ff6328"}
+{"pattern":"\\p{script=orya}","ranges":14,"hash":"4c08250ce913cd3d"}
+{"pattern":"\\p{Script=osage}","ranges":2,"hash":"c922e1c8e3193e38"}
+{"pattern":"\\p{sc=osge}","ranges":2,"hash":"c922e1c8e3193e38"}
+{"pattern":"\\p{script=osma}","ranges":2,"hash":"0bb6a2c72cd689cf"}
+{"pattern":"\\p{Script=osmanya}","ranges":2,"hash":"0bb6a2c72cd689cf"}
+{"pattern":"\\p{sc=ougr}","ranges":1,"hash":"226203666f66a48c"}
+{"pattern":"\\p{script=pahawhhmong}","ranges":5,"hash":"77ec78d41377a002"}
+{"pattern":"\\p{Script=palm}","ranges":1,"hash":"6c061ae82146ec5d"}
+{"pattern":"\\p{sc=palmyrene}","ranges":1,"hash":"6c061ae82146ec5d"}
+{"pattern":"\\p{script=pauc}","ranges":1,"hash":"25efcaff5d14858f"}
+{"pattern":"\\p{Script=paucinhau}","ranges":1,"hash":"25efcaff5d14858f"}
+{"pattern":"\\p{sc=perm}","ranges":1,"hash":"cd2635687328c123"}
+{"pattern":"\\p{script=phag}","ranges":1,"hash":"f4ab1717015cb852"}
+{"pattern":"\\p{Script=phagspa}","ranges":1,"hash":"f4ab1717015cb852"}
+{"pattern":"\\p{sc=phli}","ranges":2,"hash":"4e92894b59908d9a"}
+{"pattern":"\\p{script=phlp}","ranges":3,"hash":"348752b6eb38f0ab"}
+{"pattern":"\\p{Script=phnx}","ranges":2,"hash":"9a99b85eed06ca9c"}
+{"pattern":"\\p{sc=phoenician}","ranges":2,"hash":"9a99b85eed06ca9c"}
+{"pattern":"\\p{script=plrd}","ranges":3,"hash":"96a5df8738e37463"}
+{"pattern":"\\p{Script=prti}","ranges":2,"hash":"5bbf85285cf0502d"}
+{"pattern":"\\p{sc=psalterpahlavi}","ranges":3,"hash":"348752b6eb38f0ab"}
+{"pattern":"\\p{script=qaac}","ranges":3,"hash":"346512a127b06800"}
+{"pattern":"\\p{Script=qaai}","ranges":29,"hash":"504c89b728b130c8"}
+{"pattern":"\\p{sc=rejang}","ranges":2,"hash":"7daf4dbde17e5098"}
+{"pattern":"\\p{script=rjng}","ranges":2,"hash":"7daf4dbde17e5098"}
+{"pattern":"\\p{Script=rohg}","ranges":2,"hash":"e07ede9a4135e94d"}
+{"pattern":"\\p{sc=runic}","ranges":2,"hash":"d28e39f767b71c8e"}
+{"pattern":"\\p{script=runr}","ranges":2,"hash":"d28e39f767b71c8e"}
+{"pattern":"\\p{Script=samaritan}","ranges":2,"hash":"ee9761b54070ed62"}
+{"pattern":"\\p{sc=samr}","ranges":2,"hash":"ee9761b54070ed62"}
+{"pattern":"\\p{script=sarb}","ranges":1,"hash":"811431f7105a82b5"}
+{"pattern":"\\p{Script=saur}","ranges":2,"hash":"5ecdf9ac1d68e57c"}
+{"pattern":"\\p{sc=saurashtra}","ranges":2,"hash":"5ecdf9ac1d68e57c"}
+{"pattern":"\\p{script=sgnw}","ranges":3,"hash":"0f3befa61b973014"}
+{"pattern":"\\p{Script=sharada}","ranges":1,"hash":"1b063d98481223d2"}
+{"pattern":"\\p{sc=shavian}","ranges":1,"hash":"7c4e5101b5d6eac8"}
+{"pattern":"\\p{script=shaw}","ranges":1,"hash":"7c4e5101b5d6eac8"}
+{"pattern":"\\p{Script=shrd}","ranges":1,"hash":"1b063d98481223d2"}
+{"pattern":"\\p{sc=sidd}","ranges":2,"hash":"d6610ea1514db4b0"}
+{"pattern":"\\p{script=siddham}","ranges":2,"hash":"d6610ea1514db4b0"}
+{"pattern":"\\p{Script=signwriting}","ranges":3,"hash":"0f3befa61b973014"}
+{"pattern":"\\p{sc=sind}","ranges":2,"hash":"d1c18b162fabfd10"}
+{"pattern":"\\p{script=sinh}","ranges":13,"hash":"8bf73e390cb70427"}
+{"pattern":"\\p{Script=sinhala}","ranges":13,"hash":"8bf73e390cb70427"}
+{"pattern":"\\p{sc=sogd}","ranges":1,"hash":"f2c30fc708b41f3b"}
+{"pattern":"\\p{script=sogdian}","ranges":1,"hash":"f2c30fc708b41f3b"}
+{"pattern":"\\p{Script=sogo}","ranges":1,"hash":"862892bd5c949acd"}
+{"pattern":"\\p{sc=sora}","ranges":2,"hash":"d45465201e9baab3"}
+{"pattern":"\\p{script=sorasompeng}","ranges":2,"hash":"d45465201e9baab3"}
+{"pattern":"\\p{Script=soyo}","ranges":1,"hash":"98b1e2bc5beb76be"}
+{"pattern":"\\p{sc=soyombo}","ranges":1,"hash":"98b1e2bc5beb76be"}
+{"pattern":"\\p{script=sund}","ranges":2,"hash":"e939d0d55b9f8336"}
+{"pattern":"\\p{Script=sundanese}","ranges":2,"hash":"e939d0d55b9f8336"}
+{"pattern":"\\p{sc=sunu}","ranges":2,"hash":"66f4f12941188bd3"}
+{"pattern":"\\p{script=sunuwar}","ranges":2,"hash":"66f4f12941188bd3"}
+{"pattern":"\\p{Script=sylo}","ranges":1,"hash":"a360d51d6cb1be91"}
+{"pattern":"\\p{sc=sylotinagri}","ranges":1,"hash":"a360d51d6cb1be91"}
+{"pattern":"\\p{script=syrc}","ranges":4,"hash":"8e0573f30d050ff9"}
+{"pattern":"\\p{Script=syriac}","ranges":4,"hash":"8e0573f30d050ff9"}
+{"pattern":"\\p{sc=tagalog}","ranges":2,"hash":"4797a06a4ede3b6d"}
+{"pattern":"\\p{script=tagb}","ranges":3,"hash":"ad9b175492a912d6"}
+{"pattern":"\\p{Script=tagbanwa}","ranges":3,"hash":"ad9b175492a912d6"}
+{"pattern":"\\p{sc=taile}","ranges":2,"hash":"077e2952f7f2f6a0"}
+{"pattern":"\\p{script=taitham}","ranges":5,"hash":"208719890ff3ba4b"}
+{"pattern":"\\p{Script=taiviet}","ranges":2,"hash":"3f6c03d1b827d8c2"}
+{"pattern":"\\p{sc=takr}","ranges":2,"hash":"69be028b051bce33"}
+{"pattern":"\\p{script=takri}","ranges":2,"hash":"69be028b051bce33"}
+{"pattern":"\\p{Script=tale}","ranges":2,"hash":"077e2952f7f2f6a0"}
+{"pattern":"\\p{sc=talu}","ranges":4,"hash":"d30ffd2a536d209a"}
+{"pattern":"\\p{script=tamil}","ranges":18,"hash":"970dfcaa50df4f2a"}
+{"pattern":"\\p{Script=taml}","ranges":18,"hash":"970dfcaa50df4f2a"}
+{"pattern":"\\p{sc=tang}","ranges":4,"hash":"c52311867ec16e87"}
+{"pattern":"\\p{script=tangsa}","ranges":2,"hash":"6462854299bc1662"}
+{"pattern":"\\p{Script=tangut}","ranges":4,"hash":"c52311867ec16e87"}
+{"pattern":"\\p{sc=tavt}","ranges":2,"hash":"3f6c03d1b827d8c2"}
+{"pattern":"\\p{script=telu}","ranges":13,"hash":"82ef391be5f8518c"}
+{"pattern":"\\p{Script=telugu}","ranges":13,"hash":"82ef391be5f8518c"}
+{"pattern":"\\p{sc=tfng}","ranges":3,"hash":"7f84c7a343da58e3"}
+{"pattern":"\\p{script=tglg}","ranges":2,"hash":"4797a06a4ede3b6d"}
+{"pattern":"\\p{Script=thaa}","ranges":1,"hash":"14c69edbbe899053"}
+{"pattern":"\\p{sc=thaana}","ranges":1,"hash":"14c69edbbe899053"}
+{"pattern":"\\p{script=thai}","ranges":2,"hash":"09ef139bea2f25d9"}
+{"pattern":"\\p{Script=tibetan}","ranges":7,"hash":"b3ae6a0034d0cf99"}
+{"pattern":"\\p{sc=tibt}","ranges":7,"hash":"b3ae6a0034d0cf99"}
+{"pattern":"\\p{script=tifinagh}","ranges":3,"hash":"7f84c7a343da58e3"}
+{"pattern":"\\p{Script=tirh}","ranges":2,"hash":"0b3c2278cd1be76e"}
+{"pattern":"\\p{sc=tirhuta}","ranges":2,"hash":"0b3c2278cd1be76e"}
+{"pattern":"\\p{script=tnsa}","ranges":2,"hash":"6462854299bc1662"}
+{"pattern":"\\p{Script=todhri}","ranges":1,"hash":"881347a08ea6b110"}
+{"pattern":"\\p{sc=todr}","ranges":1,"hash":"881347a08ea6b110"}
+{"pattern":"\\p{script=toto}","ranges":1,"hash":"f94f022b82477ea9"}
+{"pattern":"\\p{Script=tulutigalari}","ranges":11,"hash":"f02f64b9dab49bf4"}
+{"pattern":"\\p{sc=tutg}","ranges":11,"hash":"f02f64b9dab49bf4"}
+{"pattern":"\\p{script=ugar}","ranges":2,"hash":"86785ca801feecba"}
+{"pattern":"\\p{Script=ugaritic}","ranges":2,"hash":"86785ca801feecba"}
+{"pattern":"\\p{sc=unknown}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{script=vai}","ranges":1,"hash":"a0bddf4ab3d602dd"}
+{"pattern":"\\p{Script=vaii}","ranges":1,"hash":"a0bddf4ab3d602dd"}
+{"pattern":"\\p{sc=vith}","ranges":8,"hash":"dc666eb5a716f166"}
+{"pattern":"\\p{script=vithkuqi}","ranges":8,"hash":"dc666eb5a716f166"}
+{"pattern":"\\p{Script=wancho}","ranges":2,"hash":"690c8447871a7773"}
+{"pattern":"\\p{sc=wara}","ranges":2,"hash":"d11f08441d013cfe"}
+{"pattern":"\\p{script=warangciti}","ranges":2,"hash":"d11f08441d013cfe"}
+{"pattern":"\\p{Script=wcho}","ranges":2,"hash":"690c8447871a7773"}
+{"pattern":"\\p{sc=xpeo}","ranges":2,"hash":"cafde75bf1a51090"}
+{"pattern":"\\p{script=xsux}","ranges":4,"hash":"1ad1ab4f4ada38e5"}
+{"pattern":"\\p{Script=yezi}","ranges":3,"hash":"1c679dabe495c7a9"}
+{"pattern":"\\p{sc=yezidi}","ranges":3,"hash":"1c679dabe495c7a9"}
+{"pattern":"\\p{script=yi}","ranges":2,"hash":"e9241e53477c1da8"}
+{"pattern":"\\p{Script=yiii}","ranges":2,"hash":"e9241e53477c1da8"}
+{"pattern":"\\p{sc=zanabazarsquare}","ranges":1,"hash":"5ac6ef259904ab17"}
+{"pattern":"\\p{script=zanb}","ranges":1,"hash":"5ac6ef259904ab17"}
+{"pattern":"\\p{Script=zinh}","ranges":29,"hash":"504c89b728b130c8"}
+{"pattern":"\\p{sc=zyyy}","ranges":174,"hash":"75830c91ab15983c"}
+{"pattern":"\\p{script=zzzz}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{scriptextensions=adlam}","ranges":7,"hash":"2441bedbe4a4b2e4"}
+{"pattern":"\\p{scx=adlm}","ranges":7,"hash":"2441bedbe4a4b2e4"}
+{"pattern":"\\p{Script_Extensions=aghb}","ranges":5,"hash":"f966907e86937070"}
+{"pattern":"\\p{scriptextensions=ahom}","ranges":3,"hash":"7c20e8b0af8bb792"}
+{"pattern":"\\p{scx=anatolianhieroglyphs}","ranges":1,"hash":"8944d4c3f95adc84"}
+{"pattern":"\\p{Script_Extensions=arab}","ranges":55,"hash":"2184bd303171c743"}
+{"pattern":"\\p{scriptextensions=arabic}","ranges":55,"hash":"2184bd303171c743"}
+{"pattern":"\\p{scx=armenian}","ranges":5,"hash":"cbee74f0146a3d7a"}
+{"pattern":"\\p{Script_Extensions=armi}","ranges":2,"hash":"c53cc5ffb90fe40a"}
+{"pattern":"\\p{scriptextensions=armn}","ranges":5,"hash":"cbee74f0146a3d7a"}
+{"pattern":"\\p{scx=avestan}","ranges":4,"hash":"cb8c21557ec37801"}
+{"pattern":"\\p{Script_Extensions=avst}","ranges":4,"hash":"cb8c21557ec37801"}
+{"pattern":"\\p{scriptextensions=bali}","ranges":2,"hash":"d9b8b0c4aba98286"}
+{"pattern":"\\p{scx=balinese}","ranges":2,"hash":"d9b8b0c4aba98286"}
+{"pattern":"\\p{Script_Extensions=bamu}","ranges":2,"hash":"e48123689bca1f65"}
+{"pattern":"\\p{scriptextensions=bamum}","ranges":2,"hash":"e48123689bca1f65"}
+{"pattern":"\\p{scx=bass}","ranges":2,"hash":"01d7b1e5598bb487"}
+{"pattern":"\\p{Script_Extensions=bassavah}","ranges":2,"hash":"01d7b1e5598bb487"}
+{"pattern":"\\p{scriptextensions=batak}","ranges":2,"hash":"e3edb63a70ca2e38"}
+{"pattern":"\\p{scx=batk}","ranges":2,"hash":"e3edb63a70ca2e38"}
+{"pattern":"\\p{Script_Extensions=beng}","ranges":27,"hash":"6adc49dca047e996"}
+{"pattern":"\\p{scriptextensions=bengali}","ranges":27,"hash":"6adc49dca047e996"}
+{"pattern":"\\p{scx=bhaiksuki}","ranges":4,"hash":"4b7b0160250c4f3d"}
+{"pattern":"\\p{Script_Extensions=bhks}","ranges":4,"hash":"4b7b0160250c4f3d"}
+{"pattern":"\\p{scriptextensions=bopo}","ranges":15,"hash":"5985aaac7f904479"}
+{"pattern":"\\p{scx=bopomofo}","ranges":15,"hash":"5985aaac7f904479"}
+{"pattern":"\\p{Script_Extensions=brah}","ranges":3,"hash":"1b5576ad721cf345"}
+{"pattern":"\\p{scriptextensions=brahmi}","ranges":3,"hash":"1b5576ad721cf345"}
+{"pattern":"\\p{scx=brai}","ranges":1,"hash":"ee01784590ece5c6"}
+{"pattern":"\\p{Script_Extensions=braille}","ranges":1,"hash":"ee01784590ece5c6"}
+{"pattern":"\\p{scriptextensions=bugi}","ranges":3,"hash":"1aa5f484b2b6450a"}
+{"pattern":"\\p{scx=buginese}","ranges":3,"hash":"1aa5f484b2b6450a"}
+{"pattern":"\\p{Script_Extensions=buhd}","ranges":2,"hash":"966c97b866e23606"}
+{"pattern":"\\p{scriptextensions=buhid}","ranges":2,"hash":"966c97b866e23606"}
+{"pattern":"\\p{scx=cakm}","ranges":4,"hash":"dd7ec1be62d4b9c5"}
+{"pattern":"\\p{Script_Extensions=canadianaboriginal}","ranges":3,"hash":"e6d4d9dc6e42e97e"}
+{"pattern":"\\p{scriptextensions=cans}","ranges":3,"hash":"e6d4d9dc6e42e97e"}
+{"pattern":"\\p{scx=cari}","ranges":5,"hash":"66645fb572534b0d"}
+{"pattern":"\\p{Script_Extensions=carian}","ranges":5,"hash":"66645fb572534b0d"}
+{"pattern":"\\p{scriptextensions=caucasianalbanian}","ranges":5,"hash":"f966907e86937070"}
+{"pattern":"\\p{scx=chakma}","ranges":4,"hash":"dd7ec1be62d4b9c5"}
+{"pattern":"\\p{Script_Extensions=cham}","ranges":4,"hash":"4df3f69e36af0464"}
+{"pattern":"\\p{scriptextensions=cher}","ranges":8,"hash":"6d2802f613645435"}
+{"pattern":"\\p{scx=cherokee}","ranges":8,"hash":"6d2802f613645435"}
+{"pattern":"\\p{Script_Extensions=chorasmian}","ranges":1,"hash":"10857aa5f3bf917d"}
+{"pattern":"\\p{scriptextensions=chrs}","ranges":1,"hash":"10857aa5f3bf917d"}
+{"pattern":"\\p{scx=common}","ranges":159,"hash":"eeb0fb5c47b89810"}
+{"pattern":"\\p{Script_Extensions=copt}","ranges":10,"hash":"9f7f86070e538466"}
+{"pattern":"\\p{scriptextensions=coptic}","ranges":10,"hash":"9f7f86070e538466"}
+{"pattern":"\\p{scx=cpmn}","ranges":2,"hash":"a7e00e1b0cbd8dc3"}
+{"pattern":"\\p{Script_Extensions=cprt}","ranges":9,"hash":"62ae987e4fe69709"}
+{"pattern":"\\p{scriptextensions=cuneiform}","ranges":4,"hash":"1ad1ab4f4ada38e5"}
+{"pattern":"\\p{scx=cypriot}","ranges":9,"hash":"62ae987e4fe69709"}
+{"pattern":"\\p{Script_Extensions=cyprominoan}","ranges":2,"hash":"a7e00e1b0cbd8dc3"}
+{"pattern":"\\p{scriptextensions=cyrillic}","ranges":18,"hash":"4e9ce2701537ee75"}
+{"pattern":"\\p{scx=cyrl}","ranges":18,"hash":"4e9ce2701537ee75"}
+{"pattern":"\\p{Script_Extensions=deseret}","ranges":1,"hash":"6073c8396c74bf0e"}
+{"pattern":"\\p{scriptextensions=deva}","ranges":9,"hash":"43ed00fc02238a98"}
+{"pattern":"\\p{scx=devanagari}","ranges":9,"hash":"43ed00fc02238a98"}
+{"pattern":"\\p{Script_Extensions=diak}","ranges":8,"hash":"e80a43b8733450fb"}
+{"pattern":"\\p{scriptextensions=divesakuru}","ranges":8,"hash":"e80a43b8733450fb"}
+{"pattern":"\\p{scx=dogr}","ranges":3,"hash":"7c79884bc42df24e"}
+{"pattern":"\\p{Script_Extensions=dogra}","ranges":3,"hash":"7c79884bc42df24e"}
+{"pattern":"\\p{scriptextensions=dsrt}","ranges":1,"hash":"6073c8396c74bf0e"}
+{"pattern":"\\p{scx=dupl}","ranges":10,"hash":"e15a79ac3c8c9988"}
+{"pattern":"\\p{Script_Extensions=duployan}","ranges":10,"hash":"e15a79ac3c8c9988"}
+{"pattern":"\\p{scriptextensions=egyp}","ranges":2,"hash":"a86ba32fc888714c"}
+{"pattern":"\\p{scx=egyptianhieroglyphs}","ranges":2,"hash":"a86ba32fc888714c"}
+{"pattern":"\\p{Script_Extensions=elba}","ranges":3,"hash":"8394963c553ff8e9"}
+{"pattern":"\\p{scriptextensions=elbasan}","ranges":3,"hash":"8394963c553ff8e9"}
+{"pattern":"\\p{scx=elym}","ranges":1,"hash":"82d5768429b3257f"}
+{"pattern":"\\p{Script_Extensions=elymaic}","ranges":1,"hash":"82d5768429b3257f"}
+{"pattern":"\\p{scriptextensions=ethi}","ranges":37,"hash":"8458ef0eeb380f57"}
+{"pattern":"\\p{scx=ethiopic}","ranges":37,"hash":"8458ef0eeb380f57"}
+{"pattern":"\\p{Script_Extensions=gara}","ranges":6,"hash":"a3adbe3e6b5db2a3"}
+{"pattern":"\\p{scriptextensions=garay}","ranges":6,"hash":"a3adbe3e6b5db2a3"}
+{"pattern":"\\p{scx=geor}","ranges":13,"hash":"d7f4437a66571262"}
+{"pattern":"\\p{Script_Extensions=georgian}","ranges":13,"hash":"d7f4437a66571262"}
+{"pattern":"\\p{scriptextensions=glag}","ranges":16,"hash":"4970ffd535a4a617"}
+{"pattern":"\\p{scx=glagolitic}","ranges":16,"hash":"4970ffd535a4a617"}
+{"pattern":"\\p{Script_Extensions=gong}","ranges":8,"hash":"3cf80e32ea78053b"}
+{"pattern":"\\p{scriptextensions=gonm}","ranges":8,"hash":"299bdb73b81d71b0"}
+{"pattern":"\\p{scx=goth}","ranges":5,"hash":"611b558bcedc304d"}
+{"pattern":"\\p{Script_Extensions=gothic}","ranges":5,"hash":"611b558bcedc304d"}
+{"pattern":"\\p{scriptextensions=gran}","ranges":25,"hash":"785c06038190f33b"}
+{"pattern":"\\p{scx=grantha}","ranges":25,"hash":"785c06038190f33b"}
+{"pattern":"\\p{Script_Extensions=greek}","ranges":44,"hash":"4fbdc15fba9fe73d"}
+{"pattern":"\\p{scriptextensions=grek}","ranges":44,"hash":"4fbdc15fba9fe73d"}
+{"pattern":"\\p{scx=gujarati}","ranges":17,"hash":"6efbcf9da0994867"}
+{"pattern":"\\p{Script_Extensions=gujr}","ranges":17,"hash":"6efbcf9da0994867"}
+{"pattern":"\\p{scriptextensions=gukh}","ranges":2,"hash":"fd438f5afff367d9"}
+{"pattern":"\\p{scx=gunjalagondi}","ranges":8,"hash":"3cf80e32ea78053b"}
+{"pattern":"\\p{Script_Extensions=gurmukhi}","ranges":19,"hash":"c9c5d289bbb1adaf"}
+{"pattern":"\\p{scriptextensions=guru}","ranges":19,"hash":"c9c5d289bbb1adaf"}
+{"pattern":"\\p{scx=gurungkhema}","ranges":2,"hash":"fd438f5afff367d9"}
+{"pattern":"\\p{Script_Extensions=han}","ranges":42,"hash":"1da034272f8b5e0a"}
+{"pattern":"\\p{scriptextensions=hang}","ranges":21,"hash":"739de4739cd4b261"}
+{"pattern":"\\p{scx=hangul}","ranges":21,"hash":"739de4739cd4b261"}
+{"pattern":"\\p{Script_Extensions=hani}","ranges":42,"hash":"1da034272f8b5e0a"}
+{"pattern":"\\p{scriptextensions=hanifirohingya}","ranges":7,"hash":"5749a8e388736030"}
+{"pattern":"\\p{scx=hano}","ranges":1,"hash":"a973e831762f03c7"}
+{"pattern":"\\p{Script_Extensions=hanunoo}","ranges":1,"hash":"a973e831762f03c7"}
+{"pattern":"\\p{scriptextensions=hatr}","ranges":3,"hash":"c1832d8602af1fa6"}
+{"pattern":"\\p{scx=hatran}","ranges":3,"hash":"c1832d8602af1fa6"}
+{"pattern":"\\p{Script_Extensions=hebr}","ranges":10,"hash":"fa2bc1b927f165dc"}
+{"pattern":"\\p{scriptextensions=hebrew}","ranges":10,"hash":"fa2bc1b927f165dc"}
+{"pattern":"\\p{scx=hira}","ranges":17,"hash":"1d65d621b4bc781e"}
+{"pattern":"\\p{Script_Extensions=hiragana}","ranges":17,"hash":"1d65d621b4bc781e"}
+{"pattern":"\\p{scriptextensions=hluw}","ranges":1,"hash":"8944d4c3f95adc84"}
+{"pattern":"\\p{scx=hmng}","ranges":5,"hash":"77ec78d41377a002"}
+{"pattern":"\\p{Script_Extensions=hmnp}","ranges":4,"hash":"8edd1a14742dd08a"}
+{"pattern":"\\p{scriptextensions=hrkt}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{scx=hung}","ranges":7,"hash":"866c416d7407ee1a"}
+{"pattern":"\\p{Script_Extensions=imperialaramaic}","ranges":2,"hash":"c53cc5ffb90fe40a"}
+{"pattern":"\\p{scriptextensions=inherited}","ranges":28,"hash":"5499e35a04c4fdf8"}
+{"pattern":"\\p{scx=inscriptionalpahlavi}","ranges":2,"hash":"4e92894b59908d9a"}
+{"pattern":"\\p{Script_Extensions=inscriptionalparthian}","ranges":2,"hash":"5bbf85285cf0502d"}
+{"pattern":"\\p{scriptextensions=ital}","ranges":2,"hash":"78a3ef89dc02be96"}
+{"pattern":"\\p{scx=java}","ranges":3,"hash":"4c185e8b9dbc263e"}
+{"pattern":"\\p{Script_Extensions=javanese}","ranges":3,"hash":"4c185e8b9dbc263e"}
+{"pattern":"\\p{scriptextensions=kaithi}","ranges":5,"hash":"fdb1c4236bcf7380"}
+{"pattern":"\\p{scx=kali}","ranges":1,"hash":"f1c4b77c7861d94a"}
+{"pattern":"\\p{Script_Extensions=kana}","ranges":22,"hash":"a0706d88f73cfc4b"}
+{"pattern":"\\p{scriptextensions=kannada}","ranges":21,"hash":"b7cfbd2850c76788"}
+{"pattern":"\\p{scx=katakana}","ranges":22,"hash":"a0706d88f73cfc4b"}
+{"pattern":"\\p{Script_Extensions=katakanaorhiragana}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{scriptextensions=kawi}","ranges":3,"hash":"e64870f9db71a078"}
+{"pattern":"\\p{scx=kayahli}","ranges":1,"hash":"f1c4b77c7861d94a"}
+{"pattern":"\\p{Script_Extensions=khar}","ranges":8,"hash":"c2f8469f7f90bd7c"}
+{"pattern":"\\p{scriptextensions=kharoshthi}","ranges":8,"hash":"c2f8469f7f90bd7c"}
+{"pattern":"\\p{scx=khitansmallscript}","ranges":3,"hash":"a64f3d9739beb534"}
+{"pattern":"\\p{Script_Extensions=khmer}","ranges":4,"hash":"7ac8eb415833b90a"}
+{"pattern":"\\p{scriptextensions=khmr}","ranges":4,"hash":"7ac8eb415833b90a"}
+{"pattern":"\\p{scx=khoj}","ranges":4,"hash":"4f9ed5de998b043d"}
+{"pattern":"\\p{Script_Extensions=khojki}","ranges":4,"hash":"4f9ed5de998b043d"}
+{"pattern":"\\p{scriptextensions=khudawadi}","ranges":4,"hash":"cdbf8e6c6ff8c126"}
+{"pattern":"\\p{scx=kiratrai}","ranges":1,"hash":"87e13d3e08ba7974"}
+{"pattern":"\\p{Script_Extensions=kits}","ranges":3,"hash":"a64f3d9739beb534"}
+{"pattern":"\\p{scriptextensions=knda}","ranges":21,"hash":"b7cfbd2850c76788"}
+{"pattern":"\\p{scx=krai}","ranges":1,"hash":"87e13d3e08ba7974"}
+{"pattern":"\\p{Script_Extensions=kthi}","ranges":5,"hash":"fdb1c4236bcf7380"}
+{"pattern":"\\p{scriptextensions=lana}","ranges":5,"hash":"208719890ff3ba4b"}
+{"pattern":"\\p{scx=lao}","ranges":11,"hash":"1a832112e816f390"}
+{"pattern":"\\p{Script_Extensions=laoo}","ranges":11,"hash":"1a832112e816f390"}
+{"pattern":"\\p{scriptextensions=latin}","ranges":65,"hash":"a95842477861fa5f"}
+{"pattern":"\\p{scx=latn}","ranges":65,"hash":"a95842477861fa5f"}
+{"pattern":"\\p{Script_Extensions=lepc}","ranges":3,"hash":"1ce60f3366bbcaca"}
+{"pattern":"\\p{scriptextensions=lepcha}","ranges":3,"hash":"1ce60f3366bbcaca"}
+{"pattern":"\\p{scx=limb}","ranges":6,"hash":"92dc25b00ac76b8d"}
+{"pattern":"\\p{Script_Extensions=limbu}","ranges":6,"hash":"92dc25b00ac76b8d"}
+{"pattern":"\\p{scriptextensions=lina}","ranges":4,"hash":"e1f36cf3fb7aac73"}
+{"pattern":"\\p{scx=linb}","ranges":10,"hash":"e09f7e04a7d2fe28"}
+{"pattern":"\\p{Script_Extensions=lineara}","ranges":4,"hash":"e1f36cf3fb7aac73"}
+{"pattern":"\\p{scriptextensions=linearb}","ranges":10,"hash":"e09f7e04a7d2fe28"}
+{"pattern":"\\p{scx=lisu}","ranges":5,"hash":"d1d64794214787b9"}
+{"pattern":"\\p{Script_Extensions=lyci}","ranges":2,"hash":"987a66554da821ef"}
+{"pattern":"\\p{scriptextensions=lycian}","ranges":2,"hash":"987a66554da821ef"}
+{"pattern":"\\p{scx=lydi}","ranges":4,"hash":"5fe705cd1b8747d7"}
+{"pattern":"\\p{Script_Extensions=lydian}","ranges":4,"hash":"5fe705cd1b8747d7"}
+{"pattern":"\\p{scriptextensions=mahajani}","ranges":4,"hash":"c9d1a95b34522c40"}
+{"pattern":"\\p{scx=mahj}","ranges":4,"hash":"c9d1a95b34522c40"}
+{"pattern":"\\p{Script_Extensions=maka}","ranges":1,"hash":"85cbd673f5fca0d1"}
+{"pattern":"\\p{scriptextensions=makasar}","ranges":1,"hash":"85cbd673f5fca0d1"}
+{"pattern":"\\p{scx=malayalam}","ranges":12,"hash":"2016fc88db9438d5"}
+{"pattern":"\\p{Script_Extensions=mand}","ranges":3,"hash":"c0442215cc00c3f1"}
+{"pattern":"\\p{scriptextensions=mandaic}","ranges":3,"hash":"c0442215cc00c3f1"}
+{"pattern":"\\p{scx=mani}","ranges":3,"hash":"54979816291a71ad"}
+{"pattern":"\\p{Script_Extensions=manichaean}","ranges":3,"hash":"54979816291a71ad"}
+{"pattern":"\\p{scriptextensions=marc}","ranges":3,"hash":"13dad48cab92ba98"}
+{"pattern":"\\p{scx=marchen}","ranges":3,"hash":"13dad48cab92ba98"}
+{"pattern":"\\p{Script_Extensions=masaramgondi}","ranges":8,"hash":"299bdb73b81d71b0"}
+{"pattern":"\\p{scriptextensions=medefaidrin}","ranges":1,"hash":"ac323bb72efd0ed2"}
+{"pattern":"\\p{scx=medf}","ranges":1,"hash":"ac323bb72efd0ed2"}
+{"pattern":"\\p{Script_Extensions=meeteimayek}","ranges":3,"hash":"ec52b4f6621d81fa"}
+{"pattern":"\\p{scriptextensions=mend}","ranges":2,"hash":"a8a5bc841c8c5f50"}
+{"pattern":"\\p{scx=mendekikakui}","ranges":2,"hash":"a8a5bc841c8c5f50"}
+{"pattern":"\\p{Script_Extensions=merc}","ranges":3,"hash":"46163806f14a365e"}
+{"pattern":"\\p{scriptextensions=mero}","ranges":2,"hash":"192265ec59d58e6c"}
+{"pattern":"\\p{scx=meroiticcursive}","ranges":3,"hash":"46163806f14a365e"}
+{"pattern":"\\p{Script_Extensions=meroitichieroglyphs}","ranges":2,"hash":"192265ec59d58e6c"}
+{"pattern":"\\p{scriptextensions=miao}","ranges":3,"hash":"96a5df8738e37463"}
+{"pattern":"\\p{scx=mlym}","ranges":12,"hash":"2016fc88db9438d5"}
+{"pattern":"\\p{Script_Extensions=modi}","ranges":3,"hash":"3ed7d560b33f2322"}
+{"pattern":"\\p{scriptextensions=mong}","ranges":7,"hash":"dfa0fa7abf322651"}
+{"pattern":"\\p{scx=mongolian}","ranges":7,"hash":"dfa0fa7abf322651"}
+{"pattern":"\\p{Script_Extensions=mro}","ranges":3,"hash":"5e8d53c877c02bfc"}
+{"pattern":"\\p{scriptextensions=mroo}","ranges":3,"hash":"5e8d53c877c02bfc"}
+{"pattern":"\\p{scx=mtei}","ranges":3,"hash":"ec52b4f6621d81fa"}
+{"pattern":"\\p{Script_Extensions=mult}","ranges":6,"hash":"36458874fb96ade4"}
+{"pattern":"\\p{scriptextensions=multani}","ranges":6,"hash":"36458874fb96ade4"}
+{"pattern":"\\p{scx=myanmar}","ranges":5,"hash":"724af000457a7e02"}
+{"pattern":"\\p{Script_Extensions=mymr}","ranges":5,"hash":"724af000457a7e02"}
+{"pattern":"\\p{scriptextensions=nabataean}","ranges":2,"hash":"997d041e19c3fb22"}
+{"pattern":"\\p{scx=nagm}","ranges":1,"hash":"7257038468b6e0db"}
+{"pattern":"\\p{Script_Extensions=nagmundari}","ranges":1,"hash":"7257038468b6e0db"}
+{"pattern":"\\p{scriptextensions=nand}","ranges":9,"hash":"e4b76dea6c9f27ea"}
+{"pattern":"\\p{scx=nandinagari}","ranges":9,"hash":"e4b76dea6c9f27ea"}
+{"pattern":"\\p{Script_Extensions=narb}","ranges":1,"hash":"c44899612b247f85"}
+{"pattern":"\\p{scriptextensions=nbat}","ranges":2,"hash":"997d041e19c3fb22"}
+{"pattern":"\\p{scx=newa}","ranges":2,"hash":"7d72063aa31ce774"}
+{"pattern":"\\p{Script_Extensions=newtailue}","ranges":4,"hash":"d30ffd2a536d209a"}
+{"pattern":"\\p{scriptextensions=nko}","ranges":6,"hash":"4fb3fcbc1c5eb640"}
+{"pattern":"\\p{scx=nkoo}","ranges":6,"hash":"4fb3fcbc1c5eb640"}
+{"pattern":"\\p{Script_Extensions=nshu}","ranges":2,"hash":"0119fe06cc82f0fb"}
+{"pattern":"\\p{scriptextensions=nushu}","ranges":2,"hash":"0119fe06cc82f0fb"}
+{"pattern":"\\p{scx=nyiakengpuachuehmong}","ranges":4,"hash":"8edd1a14742dd08a"}
+{"pattern":"\\p{Script_Extensions=ogam}","ranges":1,"hash":"30a1c2a1d84196a4"}
+{"pattern":"\\p{scriptextensions=ogham}","ranges":1,"hash":"30a1c2a1d84196a4"}
+{"pattern":"\\p{scx=olchiki}","ranges":1,"hash":"f8179396f4b879f4"}
+{"pattern":"\\p{Script_Extensions=olck}","ranges":1,"hash":"f8179396f4b879f4"}
+{"pattern":"\\p{scriptextensions=oldhungarian}","ranges":7,"hash":"866c416d7407ee1a"}
+{"pattern":"\\p{scx=olditalic}","ranges":2,"hash":"78a3ef89dc02be96"}
+{"pattern":"\\p{Script_Extensions=oldnortharabian}","ranges":1,"hash":"c44899612b247f85"}
+{"pattern":"\\p{scriptextensions=oldpermic}","ranges":6,"hash":"eb1099e4ed8304dc"}
+{"pattern":"\\p{scx=oldpersian}","ranges":2,"hash":"cafde75bf1a51090"}
+{"pattern":"\\p{Script_Extensions=oldsogdian}","ranges":1,"hash":"862892bd5c949acd"}
+{"pattern":"\\p{scriptextensions=oldsoutharabian}","ranges":1,"hash":"811431f7105a82b5"}
+{"pattern":"\\p{scx=oldturkic}","ranges":3,"hash":"989ee64a9758497c"}
+{"pattern":"\\p{Script_Extensions=olduyghur}","ranges":3,"hash":"6a5ff9f675f28004"}
+{"pattern":"\\p{scriptextensions=olonal}","ranges":3,"hash":"6b977fbe06a9a80a"}
+{"pattern":"\\p{scx=onao}","ranges":3,"hash":"6b977fbe06a9a80a"}
+{"pattern":"\\p{Script_Extensions=oriya}","ranges":18,"hash":"c22cad4c95adef15"}
+{"pattern":"\\p{scriptextensions=orkh}","ranges":3,"hash":"989ee64a9758497c"}
+{"pattern":"\\p{scx=orya}","ranges":18,"hash":"c22cad4c95adef15"}
+{"pattern":"\\p{Script_Extensions=osage}","ranges":6,"hash":"b7948ed7e7ac8020"}
+{"pattern":"\\p{scriptextensions=osge}","ranges":6,"hash":"b7948ed7e7ac8020"}
+{"pattern":"\\p{scx=osma}","ranges":2,"hash":"0bb6a2c72cd689cf"}
+{"pattern":"\\p{Script_Extensions=osmanya}","ranges":2,"hash":"0bb6a2c72cd689cf"}
+{"pattern":"\\p{scriptextensions=ougr}","ranges":3,"hash":"6a5ff9f675f28004"}
+{"pattern":"\\p{scx=pahawhhmong}","ranges":5,"hash":"77ec78d41377a002"}
+{"pattern":"\\p{Script_Extensions=palm}","ranges":1,"hash":"6c061ae82146ec5d"}
+{"pattern":"\\p{scriptextensions=palmyrene}","ranges":1,"hash":"6c061ae82146ec5d"}
+{"pattern":"\\p{scx=pauc}","ranges":1,"hash":"25efcaff5d14858f"}
+{"pattern":"\\p{Script_Extensions=paucinhau}","ranges":1,"hash":"25efcaff5d14858f"}
+{"pattern":"\\p{scriptextensions=perm}","ranges":6,"hash":"eb1099e4ed8304dc"}
+{"pattern":"\\p{scx=phag}","ranges":5,"hash":"2604f1a178d53563"}
+{"pattern":"\\p{Script_Extensions=phagspa}","ranges":5,"hash":"2604f1a178d53563"}
+{"pattern":"\\p{scriptextensions=phli}","ranges":2,"hash":"4e92894b59908d9a"}
+{"pattern":"\\p{scx=phlp}","ranges":4,"hash":"19061a9b5accffee"}
+{"pattern":"\\p{Script_Extensions=phnx}","ranges":2,"hash":"9a99b85eed06ca9c"}
+{"pattern":"\\p{scriptextensions=phoenician}","ranges":2,"hash":"9a99b85eed06ca9c"}
+{"pattern":"\\p{scx=plrd}","ranges":3,"hash":"96a5df8738e37463"}
+{"pattern":"\\p{Script_Extensions=prti}","ranges":2,"hash":"5bbf85285cf0502d"}
+{"pattern":"\\p{scriptextensions=psalterpahlavi}","ranges":4,"hash":"19061a9b5accffee"}
+{"pattern":"\\p{scx=qaac}","ranges":10,"hash":"9f7f86070e538466"}
+{"pattern":"\\p{Script_Extensions=qaai}","ranges":28,"hash":"5499e35a04c4fdf8"}
+{"pattern":"\\p{scriptextensions=rejang}","ranges":2,"hash":"7daf4dbde17e5098"}
+{"pattern":"\\p{scx=rjng}","ranges":2,"hash":"7daf4dbde17e5098"}
+{"pattern":"\\p{Script_Extensions=rohg}","ranges":7,"hash":"5749a8e388736030"}
+{"pattern":"\\p{scriptextensions=runic}","ranges":1,"hash":"d824630e333c77c7"}
+{"pattern":"\\p{scx=runr}","ranges":1,"hash":"d824630e333c77c7"}
+{"pattern":"\\p{Script_Extensions=samaritan}","ranges":3,"hash":"fa1bf17f4e5cfd63"}
+{"pattern":"\\p{scriptextensions=samr}","ranges":3,"hash":"fa1bf17f4e5cfd63"}
+{"pattern":"\\p{scx=sarb}","ranges":1,"hash":"811431f7105a82b5"}
+{"pattern":"\\p{Script_Extensions=saur}","ranges":2,"hash":"5ecdf9ac1d68e57c"}
+{"pattern":"\\p{scriptextensions=saurashtra}","ranges":2,"hash":"5ecdf9ac1d68e57c"}
+{"pattern":"\\p{scx=sgnw}","ranges":3,"hash":"0f3befa61b973014"}
+{"pattern":"\\p{Script_Extensions=sharada}","ranges":8,"hash":"72b16bb3d9e9afc5"}
+{"pattern":"\\p{scriptextensions=shavian}","ranges":2,"hash":"90d69f0072fd12a1"}
+{"pattern":"\\p{scx=shaw}","ranges":2,"hash":"90d69f0072fd12a1"}
+{"pattern":"\\p{Script_Extensions=shrd}","ranges":8,"hash":"72b16bb3d9e9afc5"}
+{"pattern":"\\p{scriptextensions=sidd}","ranges":2,"hash":"d6610ea1514db4b0"}
+{"pattern":"\\p{scx=siddham}","ranges":2,"hash":"d6610ea1514db4b0"}
+{"pattern":"\\p{Script_Extensions=signwriting}","ranges":3,"hash":"0f3befa61b973014"}
+{"pattern":"\\p{scriptextensions=sind}","ranges":4,"hash":"cdbf8e6c6ff8c126"}
+{"pattern":"\\p{scx=sinh}","ranges":15,"hash":"23cd5c4205d550b8"}
+{"pattern":"\\p{Script_Extensions=sinhala}","ranges":15,"hash":"23cd5c4205d550b8"}
+{"pattern":"\\p{scriptextensions=sogd}","ranges":2,"hash":"e566650380ffa21e"}
+{"pattern":"\\p{scx=sogdian}","ranges":2,"hash":"e566650380ffa21e"}
+{"pattern":"\\p{Script_Extensions=sogo}","ranges":1,"hash":"862892bd5c949acd"}
+{"pattern":"\\p{scriptextensions=sora}","ranges":2,"hash":"d45465201e9baab3"}
+{"pattern":"\\p{scx=sorasompeng}","ranges":2,"hash":"d45465201e9baab3"}
+{"pattern":"\\p{Script_Extensions=soyo}","ranges":1,"hash":"98b1e2bc5beb76be"}
+{"pattern":"\\p{scriptextensions=soyombo}","ranges":1,"hash":"98b1e2bc5beb76be"}
+{"pattern":"\\p{scx=sund}","ranges":2,"hash":"e939d0d55b9f8336"}
+{"pattern":"\\p{Script_Extensions=sundanese}","ranges":2,"hash":"e939d0d55b9f8336"}
+{"pattern":"\\p{scriptextensions=sunu}","ranges":8,"hash":"effd1dedda9a286e"}
+{"pattern":"\\p{scx=sunuwar}","ranges":8,"hash":"effd1dedda9a286e"}
+{"pattern":"\\p{Script_Extensions=sylo}","ranges":3,"hash":"5649da2a15591a80"}
+{"pattern":"\\p{scriptextensions=sylotinagri}","ranges":3,"hash":"5649da2a15591a80"}
+{"pattern":"\\p{scx=syrc}","ranges":19,"hash":"5ffee7a04bdf5110"}
+{"pattern":"\\p{Script_Extensions=syriac}","ranges":19,"hash":"5ffee7a04bdf5110"}
+{"pattern":"\\p{scriptextensions=tagalog}","ranges":3,"hash":"062c3ae4000769dd"}
+{"pattern":"\\p{scx=tagb}","ranges":4,"hash":"b923ca6765c039a6"}
+{"pattern":"\\p{Script_Extensions=tagbanwa}","ranges":4,"hash":"b923ca6765c039a6"}
+{"pattern":"\\p{scriptextensions=taile}","ranges":6,"hash":"e46a33b878169a3b"}
+{"pattern":"\\p{scx=taitham}","ranges":5,"hash":"208719890ff3ba4b"}
+{"pattern":"\\p{Script_Extensions=taiviet}","ranges":2,"hash":"3f6c03d1b827d8c2"}
+{"pattern":"\\p{scriptextensions=takr}","ranges":4,"hash":"09df34b635d211c9"}
+{"pattern":"\\p{scx=takri}","ranges":4,"hash":"09df34b635d211c9"}
+{"pattern":"\\p{Script_Extensions=tale}","ranges":6,"hash":"e46a33b878169a3b"}
+{"pattern":"\\p{scriptextensions=talu}","ranges":4,"hash":"d30ffd2a536d209a"}
+{"pattern":"\\p{scx=tamil}","ranges":25,"hash":"a7cfe96175ba33ea"}
+{"pattern":"\\p{Script_Extensions=taml}","ranges":25,"hash":"a7cfe96175ba33ea"}
+{"pattern":"\\p{scriptextensions=tang}","ranges":6,"hash":"bd0c0065b987fed7"}
+{"pattern":"\\p{scx=tangsa}","ranges":2,"hash":"6462854299bc1662"}
+{"pattern":"\\p{Script_Extensions=tangut}","ranges":6,"hash":"bd0c0065b987fed7"}
+{"pattern":"\\p{scriptextensions=tavt}","ranges":2,"hash":"3f6c03d1b827d8c2"}
+{"pattern":"\\p{scx=telu}","ranges":17,"hash":"ce1bd305826c1fac"}
+{"pattern":"\\p{Script_Extensions=telugu}","ranges":17,"hash":"ce1bd305826c1fac"}
+{"pattern":"\\p{scriptextensions=tfng}","ranges":7,"hash":"2c1839a7af04c3e3"}
+{"pattern":"\\p{scx=tglg}","ranges":3,"hash":"062c3ae4000769dd"}
+{"pattern":"\\p{Script_Extensions=thaa}","ranges":7,"hash":"48290dc88c7ef59f"}
+{"pattern":"\\p{scriptextensions=thaana}","ranges":7,"hash":"48290dc88c7ef59f"}
+{"pattern":"\\p{scx=thai}","ranges":6,"hash":"d87a4567c49c8dad"}
+{"pattern":"\\p{Script_Extensions=tibetan}","ranges":8,"hash":"a5fce0e307c96d46"}
+{"pattern":"\\p{scriptextensions=tibt}","ranges":8,"hash":"a5fce0e307c96d46"}
+{"pattern":"\\p{scx=tifinagh}","ranges":7,"hash":"2c1839a7af04c3e3"}
+{"pattern":"\\p{Script_Extensions=tirh}","ranges":6,"hash":"9229cba3b3fc5459"}
+{"pattern":"\\p{scriptextensions=tirhuta}","ranges":6,"hash":"9229cba3b3fc5459"}
+{"pattern":"\\p{scx=tnsa}","ranges":2,"hash":"6462854299bc1662"}
+{"pattern":"\\p{Script_Extensions=todhri}","ranges":7,"hash":"eb545cdb53f2978c"}
+{"pattern":"\\p{scriptextensions=todr}","ranges":7,"hash":"eb545cdb53f2978c"}
+{"pattern":"\\p{scx=toto}","ranges":2,"hash":"7761a3df6d6df39c"}
+{"pattern":"\\p{Script_Extensions=tulutigalari}","ranges":16,"hash":"2247b507abd28604"}
+{"pattern":"\\p{scriptextensions=tutg}","ranges":16,"hash":"2247b507abd28604"}
+{"pattern":"\\p{scx=ugar}","ranges":2,"hash":"86785ca801feecba"}
+{"pattern":"\\p{Script_Extensions=ugaritic}","ranges":2,"hash":"86785ca801feecba"}
+{"pattern":"\\p{scriptextensions=unknown}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{scx=vai}","ranges":1,"hash":"a0bddf4ab3d602dd"}
+{"pattern":"\\p{Script_Extensions=vaii}","ranges":1,"hash":"a0bddf4ab3d602dd"}
+{"pattern":"\\p{scriptextensions=vith}","ranges":8,"hash":"dc666eb5a716f166"}
+{"pattern":"\\p{scx=vithkuqi}","ranges":8,"hash":"dc666eb5a716f166"}
+{"pattern":"\\p{Script_Extensions=wancho}","ranges":2,"hash":"690c8447871a7773"}
+{"pattern":"\\p{scriptextensions=wara}","ranges":2,"hash":"d11f08441d013cfe"}
+{"pattern":"\\p{scx=warangciti}","ranges":2,"hash":"d11f08441d013cfe"}
+{"pattern":"\\p{Script_Extensions=wcho}","ranges":2,"hash":"690c8447871a7773"}
+{"pattern":"\\p{scriptextensions=xpeo}","ranges":2,"hash":"cafde75bf1a51090"}
+{"pattern":"\\p{scx=xsux}","ranges":4,"hash":"1ad1ab4f4ada38e5"}
+{"pattern":"\\p{Script_Extensions=yezi}","ranges":7,"hash":"de9856e3b9509a58"}
+{"pattern":"\\p{scriptextensions=yezidi}","ranges":7,"hash":"de9856e3b9509a58"}
+{"pattern":"\\p{scx=yi}","ranges":7,"hash":"08389f908d452d0e"}
+{"pattern":"\\p{Script_Extensions=yiii}","ranges":7,"hash":"08389f908d452d0e"}
+{"pattern":"\\p{scriptextensions=zanabazarsquare}","ranges":1,"hash":"5ac6ef259904ab17"}
+{"pattern":"\\p{scx=zanb}","ranges":1,"hash":"5ac6ef259904ab17"}
+{"pattern":"\\p{Script_Extensions=zinh}","ranges":28,"hash":"5499e35a04c4fdf8"}
+{"pattern":"\\p{scriptextensions=zyyy}","ranges":159,"hash":"eeb0fb5c47b89810"}
+{"pattern":"\\p{scx=zzzz}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{sb=at}","ranges":4,"hash":"e4aaf46974a57efd"}
+{"pattern":"\\p{sentencebreak=aterm}","ranges":4,"hash":"e4aaf46974a57efd"}
+{"pattern":"\\p{Sentence_Break=cl}","ranges":45,"hash":"35aa03acf26bb0c2"}
+{"pattern":"\\p{sb=close}","ranges":45,"hash":"35aa03acf26bb0c2"}
+{"pattern":"\\p{sentencebreak=cr}","ranges":1,"hash":"17237e68a50eb090"}
+{"pattern":"\\p{Sentence_Break=ex}","ranges":324,"hash":"1b39d0e7cced6253"}
+{"pattern":"\\p{sb=extend}","ranges":324,"hash":"1b39d0e7cced6253"}
+{"pattern":"\\p{sentencebreak=fo}","ranges":15,"hash":"7ff315f27e9c8dd3"}
+{"pattern":"\\p{Sentence_Break=format}","ranges":15,"hash":"7ff315f27e9c8dd3"}
+{"pattern":"\\p{sb=le}","ranges":561,"hash":"76e88600715f09ed"}
+{"pattern":"\\p{sentencebreak=lf}","ranges":1,"hash":"63aa4282766a23f4"}
+{"pattern":"\\p{Sentence_Break=lo}","ranges":673,"hash":"c769702c3c53fc27"}
+{"pattern":"\\p{sb=lower}","ranges":673,"hash":"c769702c3c53fc27"}
+{"pattern":"\\p{sentencebreak=nu}","ranges":78,"hash":"3526a257e1e2d211"}
+{"pattern":"\\p{Sentence_Break=numeric}","ranges":78,"hash":"3526a257e1e2d211"}
+{"pattern":"\\p{sb=oletter}","ranges":561,"hash":"76e88600715f09ed"}
+{"pattern":"\\p{sentencebreak=other}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Sentence_Break=sc}","ranges":20,"hash":"bd191c883d35ff18"}
+{"pattern":"\\p{sb=scontinue}","ranges":20,"hash":"bd191c883d35ff18"}
+{"pattern":"\\p{sentencebreak=se}","ranges":2,"hash":"6df2d7552f40112a"}
+{"pattern":"\\p{Sentence_Break=sep}","ranges":2,"hash":"6df2d7552f40112a"}
+{"pattern":"\\p{sb=sp}","ranges":9,"hash":"ed8f314a4ac6a95a"}
+{"pattern":"\\p{sentencebreak=st}","ranges":84,"hash":"7a6fc599a5b33356"}
+{"pattern":"\\p{Sentence_Break=sterm}","ranges":84,"hash":"7a6fc599a5b33356"}
+{"pattern":"\\p{sb=up}","ranges":657,"hash":"c44b02dba6582f2e"}
+{"pattern":"\\p{sentencebreak=upper}","ranges":657,"hash":"c44b02dba6582f2e"}
+{"pattern":"\\p{Sentence_Break=xx}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{wb=aletter}","ranges":595,"hash":"8d0aa3ffa9678b1e"}
+{"pattern":"\\p{wordbreak=cr}","ranges":1,"hash":"17237e68a50eb090"}
+{"pattern":"\\p{Word_Break=doublequote}","ranges":1,"hash":"fc1f0450dd12cd2a"}
+{"pattern":"\\p{wb=dq}","ranges":1,"hash":"fc1f0450dd12cd2a"}
+{"pattern":"\\p{wordbreak=eb}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Word_Break=ebase}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{wb=ebasegaz}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{wordbreak=ebg}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Word_Break=em}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{wb=emodifier}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{wordbreak=ex}","ranges":7,"hash":"568ad815f2593bb0"}
+{"pattern":"\\p{Word_Break=extend}","ranges":325,"hash":"c99a85416e820401"}
+{"pattern":"\\p{wb=extendnumlet}","ranges":7,"hash":"568ad815f2593bb0"}
+{"pattern":"\\p{wordbreak=fo}","ranges":13,"hash":"da909219fc7a7099"}
+{"pattern":"\\p{Word_Break=format}","ranges":13,"hash":"da909219fc7a7099"}
+{"pattern":"\\p{wb=gaz}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{wordbreak=glueafterzwj}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Word_Break=hebrewletter}","ranges":10,"hash":"bf4ad415d74a84d2"}
+{"pattern":"\\p{wb=hl}","ranges":10,"hash":"bf4ad415d74a84d2"}
+{"pattern":"\\p{wordbreak=ka}","ranges":15,"hash":"659f8800f56d4b1a"}
+{"pattern":"\\p{Word_Break=katakana}","ranges":15,"hash":"659f8800f56d4b1a"}
+{"pattern":"\\p{wb=le}","ranges":595,"hash":"8d0aa3ffa9678b1e"}
+{"pattern":"\\p{wordbreak=lf}","ranges":1,"hash":"63aa4282766a23f4"}
+{"pattern":"\\p{Word_Break=mb}","ranges":6,"hash":"e1e884a6f7f41f4c"}
+{"pattern":"\\p{wb=midletter}","ranges":9,"hash":"475918bd09078e5c"}
+{"pattern":"\\p{wordbreak=midnum}","ranges":12,"hash":"cbe949fae56df034"}
+{"pattern":"\\p{Word_Break=midnumlet}","ranges":6,"hash":"e1e884a6f7f41f4c"}
+{"pattern":"\\p{wb=ml}","ranges":9,"hash":"475918bd09078e5c"}
+{"pattern":"\\p{wordbreak=mn}","ranges":12,"hash":"cbe949fae56df034"}
+{"pattern":"\\p{Word_Break=newline}","ranges":3,"hash":"c391fc0e3e1d3586"}
+{"pattern":"\\p{wb=nl}","ranges":3,"hash":"c391fc0e3e1d3586"}
+{"pattern":"\\p{wordbreak=nu}","ranges":78,"hash":"7e16f9ce82cb2a44"}
+{"pattern":"\\p{Word_Break=numeric}","ranges":78,"hash":"7e16f9ce82cb2a44"}
+{"pattern":"\\p{wb=other}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{wordbreak=regionalindicator}","ranges":1,"hash":"4fcfa09cde02f1ad"}
+{"pattern":"\\p{Word_Break=ri}","ranges":1,"hash":"4fcfa09cde02f1ad"}
+{"pattern":"\\p{wb=singlequote}","ranges":1,"hash":"2720628e5104f140"}
+{"pattern":"\\p{wordbreak=sq}","ranges":1,"hash":"2720628e5104f140"}
+{"pattern":"\\p{Word_Break=wsegspace}","ranges":6,"hash":"08ef655a4d535c8c"}
+{"pattern":"\\p{wb=xx}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{wordbreak=zwj}","ranges":1,"hash":"21982b410561a542"}
+{"pattern":"\\p{Age:Unassigned}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Age:V10-0}","ranges":659,"hash":"08191ec50189b205"}
+{"pattern":"\\p{Age:Is V11 0}","ranges":668,"hash":"27e960d1e1cd0315"}
+{"pattern":"\\p{Age:Vé12_0}","ranges":677,"hash":"01c7b4be19d9a52c"}
+{"pattern":"\\p{Age:V12_1}","ranges":676,"hash":"59a170aa5fabdcd5"}
+{"pattern":"\\p{Age:V13-0}","ranges":686,"hash":"5b583f4d9cebe74d"}
+{"pattern":"\\p{Age:Is V14 0}","ranges":706,"hash":"389db1d2a40207f0"}
+{"pattern":"\\p{Age:Vé15_0}","ranges":715,"hash":"8de622bf21e2bf9d"}
+{"pattern":"\\p{Age:V15_1}","ranges":715,"hash":"8005ae5163b47409"}
+{"pattern":"\\p{Age:V16-0}","ranges":739,"hash":"436017ee8edc90ae"}
+{"pattern":"\\p{Age:Is V1 1}","ranges":288,"hash":"764f77b2c0efd630"}
+{"pattern":"\\p{Age:Vé2_0}","ranges":312,"hash":"52c1fdcd9df5c9db"}
+{"pattern":"\\p{Age:V2_1}","ranges":312,"hash":"869f45712cb42e0f"}
+{"pattern":"\\p{Age:V3-0}","ranges":369,"hash":"8fe892efb1a1b437"}
+{"pattern":"\\p{Age:Is V3 1}","ranges":402,"hash":"64a0f4d149c01d05"}
+{"pattern":"\\p{Age:Vé3_2}","ranges":397,"hash":"8882f587c3c4bb13"}
+{"pattern":"\\p{Age:V4_0}","ranges":412,"hash":"03f522666da0c1e0"}
+{"pattern":"\\p{Age:V4-1}","ranges":430,"hash":"a4aa78fed35029b3"}
+{"pattern":"\\p{Age:Is V5 0}","ranges":440,"hash":"c2ef17630f854810"}
+{"pattern":"\\p{Age:Vé5_1}","ranges":455,"hash":"485a39d5818e5c43"}
+{"pattern":"\\p{Age:V5_2}","ranges":495,"hash":"e455ae31705066ca"}
+{"pattern":"\\p{Age:V6-0}","ranges":511,"hash":"a6daa510d6c5ae47"}
+{"pattern":"\\p{Age:Is V6 1}","ranges":549,"hash":"81e2bf823c80d534"}
+{"pattern":"\\p{Age:Vé6_2}","ranges":549,"hash":"097144b4a42140ac"}
+{"pattern":"\\p{Age:V6_3}","ranges":549,"hash":"b019f548d12bf25c"}
+{"pattern":"\\p{Age:V7-0}","ranges":610,"hash":"01a4118dbc4c7953"}
+{"pattern":"\\p{Age:Is V8 0}","ranges":623,"hash":"5d2bfba9a39a262d"}
+{"pattern":"\\p{Age:Vé9_0}","ranges":648,"hash":"10843722358f35eb"}
+{"pattern":"\\p{General_Category:Cased_Letter}","ranges":145,"hash":"b191ce5eea46255d"}
+{"pattern":"\\p{General_Category:CLOSE-PUNCTUATION}","ranges":76,"hash":"1db3c6f4ca07de00"}
+{"pattern":"\\p{General_Category:Is Connector Punctuation}","ranges":6,"hash":"928a7aa0798efe6b"}
+{"pattern":"\\p{General_Category:Céontrol}","ranges":2,"hash":"1d006cb8c4f66e6e"}
+{"pattern":"\\p{General_Category:Currency_Symbol}","ranges":21,"hash":"4f38c789a5e32642"}
+{"pattern":"\\p{General_Category:DASH-PUNCTUATION}","ranges":20,"hash":"98d2ad75a72f2562"}
+{"pattern":"\\p{General_Category:Is Decimal Number}","ranges":71,"hash":"4404b566886410f9"}
+{"pattern":"\\p{General_Category:Eénclosing_mark}","ranges":5,"hash":"1169ce260c342f96"}
+{"pattern":"\\p{General_Category:Final_Punctuation}","ranges":10,"hash":"d20fd1e993a52e81"}
+{"pattern":"\\p{General_Category:FORMAT}","ranges":21,"hash":"d514acbeadcfe98d"}
+{"pattern":"\\p{General_Category:Is Initial Punctuation}","ranges":11,"hash":"b39a8ba1508edb3b"}
+{"pattern":"\\p{General_Category:Léetter}","ranges":677,"hash":"ea49bc05d716543e"}
+{"pattern":"\\p{General_Category:Letter_Number}","ranges":12,"hash":"d67cae3be2b35cb9"}
+{"pattern":"\\p{General_Category:LINE-SEPARATOR}","ranges":1,"hash":"7a4a5939f85d5cd6"}
+{"pattern":"\\p{General_Category:Is Lowercase Letter}","ranges":662,"hash":"b9d7d1207d9e6f5e"}
+{"pattern":"\\p{General_Category:Méark}","ranges":321,"hash":"c3d68d5ce4e00fb1"}
+{"pattern":"\\p{General_Category:Math_Symbol}","ranges":65,"hash":"189a181b57624fb9"}
+{"pattern":"\\p{General_Category:MODIFIER-LETTER}","ranges":75,"hash":"c71c210dd688f31a"}
+{"pattern":"\\p{General_Category:Is Modifier Symbol}","ranges":31,"hash":"031c554aeebc6a34"}
+{"pattern":"\\p{General_Category:Néonspacing_mark}","ranges":357,"hash":"899a645e03cf9fcd"}
+{"pattern":"\\p{General_Category:Number}","ranges":144,"hash":"e42c1fa63af2d1ca"}
+{"pattern":"\\p{General_Category:OPEN-PUNCTUATION}","ranges":79,"hash":"cfdad343c3461c74"}
+{"pattern":"\\p{General_Category:Is Other}","ranges":736,"hash":"c45f7a3b11ce4639"}
+{"pattern":"\\p{General_Category:Oéther_letter}","ranges":528,"hash":"64dfe5a408b777f2"}
+{"pattern":"\\p{General_Category:Other_Number}","ranges":72,"hash":"bfd2449588e34007"}
+{"pattern":"\\p{General_Category:OTHER-PUNCTUATION}","ranges":193,"hash":"7b3cebc1466fec67"}
+{"pattern":"\\p{General_Category:Is Other Symbol}","ranges":187,"hash":"190661e25bcb3675"}
+{"pattern":"\\p{General_Category:Péaragraph_separator}","ranges":1,"hash":"2657394c09333460"}
+{"pattern":"\\p{General_Category:Private_Use}","ranges":3,"hash":"baf5833db1a7b719"}
+{"pattern":"\\p{General_Category:PUNCTUATION}","ranges":198,"hash":"00b340382fb031f4"}
+{"pattern":"\\p{General_Category:Is Separator}","ranges":8,"hash":"49edf5697ae24705"}
+{"pattern":"\\p{General_Category:Sépace_separator}","ranges":7,"hash":"3bb4233f2177a0bf"}
+{"pattern":"\\p{General_Category:Spacing_Mark}","ranges":190,"hash":"bed05f026a652e8c"}
+{"pattern":"\\p{General_Category:SURROGATE}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{General_Category:Is Symbol}","ranges":236,"hash":"ebe8f03952ac1f0a"}
+{"pattern":"\\p{General_Category:Téitlecase_letter}","ranges":10,"hash":"aee1650f170be123"}
+{"pattern":"\\p{General_Category:Unassigned}","ranges":731,"hash":"9ea58d5e390dabbd"}
+{"pattern":"\\p{General_Category:UPPERCASE-LETTER}","ranges":651,"hash":"be82e8fb219d074c"}
+{"pattern":"\\p{Grapheme_Cluster_Break:CR}","ranges":1,"hash":"17237e68a50eb090"}
+{"pattern":"\\p{Grapheme_Cluster_Break:CONTROL}","ranges":19,"hash":"9069d55fe771f117"}
+{"pattern":"\\p{Grapheme_Cluster_Break:Is E Base}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Grapheme_Cluster_Break:Eé_base_gaz}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Grapheme_Cluster_Break:E_Modifier}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Grapheme_Cluster_Break:EXTEND}","ranges":376,"hash":"291396c59f1f211e"}
+{"pattern":"\\p{Grapheme_Cluster_Break:Is Glue After Zwj}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Grapheme_Cluster_Break:Lé}","ranges":2,"hash":"1d417d646479949c"}
+{"pattern":"\\p{Grapheme_Cluster_Break:LF}","ranges":1,"hash":"63aa4282766a23f4"}
+{"pattern":"\\p{Grapheme_Cluster_Break:LV}","ranges":399,"hash":"704d9bbb86c14442"}
+{"pattern":"\\p{Grapheme_Cluster_Break:Is LVT}","ranges":399,"hash":"ec07068251e87213"}
+{"pattern":"\\p{Grapheme_Cluster_Break:Oéther}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Grapheme_Cluster_Break:Prepend}","ranges":16,"hash":"3864e17e8f50da19"}
+{"pattern":"\\p{Grapheme_Cluster_Break:REGIONAL-INDICATOR}","ranges":1,"hash":"4fcfa09cde02f1ad"}
+{"pattern":"\\p{Grapheme_Cluster_Break:Is SpacingMark}","ranges":155,"hash":"b413a89d19c8afcb"}
+{"pattern":"\\p{Grapheme_Cluster_Break:Té}","ranges":2,"hash":"a653711821a189c7"}
+{"pattern":"\\p{Grapheme_Cluster_Break:V}","ranges":4,"hash":"a0f64bd81404ab42"}
+{"pattern":"\\p{Grapheme_Cluster_Break:ZWJ}","ranges":1,"hash":"21982b410561a542"}
+{"pattern":"\\p{Script:Adlam}","ranges":3,"hash":"e8001d58313dd4a8"}
+{"pattern":"\\p{Script:AHOM}","ranges":3,"hash":"7c20e8b0af8bb792"}
+{"pattern":"\\p{Script:Is Anatolian Hieroglyphs}","ranges":1,"hash":"8944d4c3f95adc84"}
+{"pattern":"\\p{Script:Aérabic}","ranges":59,"hash":"52c4ed56f12b989d"}
+{"pattern":"\\p{Script:Armenian}","ranges":4,"hash":"3b055e12aebe0fcf"}
+{"pattern":"\\p{Script:AVESTAN}","ranges":2,"hash":"7d1770280e40408e"}
+{"pattern":"\\p{Script:Is Balinese}","ranges":2,"hash":"d9b8b0c4aba98286"}
+{"pattern":"\\p{Script:Béamum}","ranges":2,"hash":"e48123689bca1f65"}
+{"pattern":"\\p{Script:Bassa_Vah}","ranges":2,"hash":"01d7b1e5598bb487"}
+{"pattern":"\\p{Script:BATAK}","ranges":2,"hash":"e3edb63a70ca2e38"}
+{"pattern":"\\p{Script:Is Bengali}","ranges":14,"hash":"e6ee5497206c714a"}
+{"pattern":"\\p{Script:Béhaiksuki}","ranges":4,"hash":"4b7b0160250c4f3d"}
+{"pattern":"\\p{Script:Bopomofo}","ranges":3,"hash":"5a75bba05f2bd5ed"}
+{"pattern":"\\p{Script:BRAHMI}","ranges":3,"hash":"1b5576ad721cf345"}
+{"pattern":"\\p{Script:Is Braille}","ranges":1,"hash":"ee01784590ece5c6"}
+{"pattern":"\\p{Script:Béuginese}","ranges":2,"hash":"71f2dd3512a721ab"}
+{"pattern":"\\p{Script:Buhid}","ranges":1,"hash":"4955ffe1f21e8c76"}
+{"pattern":"\\p{Script:CANADIAN-ABORIGINAL}","ranges":3,"hash":"e6d4d9dc6e42e97e"}
+{"pattern":"\\p{Script:Is Carian}","ranges":1,"hash":"33ffd50bb72487d7"}
+{"pattern":"\\p{Script:Céaucasian_albanian}","ranges":2,"hash":"4fee10865ef91ab1"}
+{"pattern":"\\p{Script:Chakma}","ranges":2,"hash":"24a5b0c9227b6ca0"}
+{"pattern":"\\p{Script:CHAM}","ranges":4,"hash":"4df3f69e36af0464"}
+{"pattern":"\\p{Script:Is Cherokee}","ranges":3,"hash":"c65ed0f83e781025"}
+{"pattern":"\\p{Script:Céhorasmian}","ranges":1,"hash":"10857aa5f3bf917d"}
+{"pattern":"\\p{Script:Common}","ranges":174,"hash":"75830c91ab15983c"}
+{"pattern":"\\p{Script:COPTIC}","ranges":3,"hash":"346512a127b06800"}
+{"pattern":"\\p{Script:Is Cuneiform}","ranges":4,"hash":"1ad1ab4f4ada38e5"}
+{"pattern":"\\p{Script:Céypriot}","ranges":6,"hash":"38e42d07313ed1be"}
+{"pattern":"\\p{Script:Cypro_Minoan}","ranges":1,"hash":"4e11670e1136986b"}
+{"pattern":"\\p{Script:CYRILLIC}","ranges":10,"hash":"fff238155ff1708a"}
+{"pattern":"\\p{Script:Is Deseret}","ranges":1,"hash":"6073c8396c74bf0e"}
+{"pattern":"\\p{Script:Déevanagari}","ranges":5,"hash":"aeb70f7a1ea2aae7"}
+{"pattern":"\\p{Script:Dives_Akuru}","ranges":8,"hash":"e80a43b8733450fb"}
+{"pattern":"\\p{Script:DOGRA}","ranges":1,"hash":"b1aa543d589f7b1b"}
+{"pattern":"\\p{Script:Is Duployan}","ranges":5,"hash":"1dcdca7a38acf70c"}
+{"pattern":"\\p{Script:Eégyptian_hieroglyphs}","ranges":2,"hash":"a86ba32fc888714c"}
+{"pattern":"\\p{Script:Elbasan}","ranges":1,"hash":"591b607bf37956c5"}
+{"pattern":"\\p{Script:ELYMAIC}","ranges":1,"hash":"82d5768429b3257f"}
+{"pattern":"\\p{Script:Is Ethiopic}","ranges":36,"hash":"f0171b29ac7c48fe"}
+{"pattern":"\\p{Script:Géaray}","ranges":3,"hash":"c962821ab8fa82ba"}
+{"pattern":"\\p{Script:Georgian}","ranges":10,"hash":"4c58936dd2be5549"}
+{"pattern":"\\p{Script:GLAGOLITIC}","ranges":6,"hash":"0cb8a14c82864eb7"}
+{"pattern":"\\p{Script:Is Gothic}","ranges":1,"hash":"95344922e906a2b8"}
+{"pattern":"\\p{Script:Gérantha}","ranges":15,"hash":"37f1687b4ecc7949"}
+{"pattern":"\\p{Script:Greek}","ranges":36,"hash":"51bb504f8791823a"}
+{"pattern":"\\p{Script:GUJARATI}","ranges":14,"hash":"1784a96bc9409ef3"}
+{"pattern":"\\p{Script:Is Gunjala Gondi}","ranges":6,"hash":"a09bc4787ca18ca2"}
+{"pattern":"\\p{Script:Géurmukhi}","ranges":16,"hash":"fab9aef16a054107"}
+{"pattern":"\\p{Script:Gurung_Khema}","ranges":1,"hash":"0defd56b3e4fa82c"}
+{"pattern":"\\p{Script:HAN}","ranges":22,"hash":"734b7ad74908c05f"}
+{"pattern":"\\p{Script:Is Hangul}","ranges":14,"hash":"f8dcd7e6d412c5db"}
+{"pattern":"\\p{Script:Héanifi_rohingya}","ranges":2,"hash":"e07ede9a4135e94d"}
+{"pattern":"\\p{Script:Hanunoo}","ranges":1,"hash":"a97aa8317634b5b5"}
+{"pattern":"\\p{Script:HATRAN}","ranges":3,"hash":"c1832d8602af1fa6"}
+{"pattern":"\\p{Script:Is Hebrew}","ranges":9,"hash":"062428b12d5eda12"}
+{"pattern":"\\p{Script:Héiragana}","ranges":6,"hash":"86d2156257bf7d30"}
+{"pattern":"\\p{Script:Imperial_Aramaic}","ranges":2,"hash":"c53cc5ffb90fe40a"}
+{"pattern":"\\p{Script:INHERITED}","ranges":29,"hash":"504c89b728b130c8"}
+{"pattern":"\\p{Script:Is Inscriptional Pahlavi}","ranges":2,"hash":"4e92894b59908d9a"}
+{"pattern":"\\p{Script:Iénscriptional_parthian}","ranges":2,"hash":"5bbf85285cf0502d"}
+{"pattern":"\\p{Script:Javanese}","ranges":3,"hash":"eabda866dfaeb463"}
+{"pattern":"\\p{Script:KAITHI}","ranges":2,"hash":"0a84df3990fb341a"}
+{"pattern":"\\p{Script:Is Kannada}","ranges":13,"hash":"bf4b563c0838ea54"}
+{"pattern":"\\p{Script:Kéatakana}","ranges":14,"hash":"6835da09e7c1db94"}
+{"pattern":"\\p{Script:Katakana_Or_Hiragana}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Script:KAWI}","ranges":3,"hash":"e64870f9db71a078"}
+{"pattern":"\\p{Script:Is Kayah Li}","ranges":2,"hash":"51ffbdff0de5b3b7"}
+{"pattern":"\\p{Script:Kéharoshthi}","ranges":8,"hash":"c2f8469f7f90bd7c"}
+{"pattern":"\\p{Script:Khitan_Small_Script}","ranges":3,"hash":"a64f3d9739beb534"}
+{"pattern":"\\p{Script:KHMER}","ranges":4,"hash":"7ac8eb415833b90a"}
+{"pattern":"\\p{Script:Is Khojki}","ranges":2,"hash":"5e4d1892929e6522"}
+{"pattern":"\\p{Script:Kéhudawadi}","ranges":2,"hash":"d1c18b162fabfd10"}
+{"pattern":"\\p{Script:Kirat_Rai}","ranges":1,"hash":"87e13d3e08ba7974"}
+{"pattern":"\\p{Script:LAO}","ranges":11,"hash":"1a832112e816f390"}
+{"pattern":"\\p{Script:Is Latin}","ranges":39,"hash":"ca530deaf4ba0044"}
+{"pattern":"\\p{Script:Léepcha}","ranges":3,"hash":"1ce60f3366bbcaca"}
+{"pattern":"\\p{Script:Limbu}","ranges":5,"hash":"44576bbef7da46bc"}
+{"pattern":"\\p{Script:LINEAR-A}","ranges":3,"hash":"fa1ff490e4622367"}
+{"pattern":"\\p{Script:Is Linear B}","ranges":7,"hash":"947532940a8e5393"}
+{"pattern":"\\p{Script:Léisu}","ranges":2,"hash":"eb7ecba08b16ed19"}
+{"pattern":"\\p{Script:Lycian}","ranges":1,"hash":"45343b00d3096cf4"}
+{"pattern":"\\p{Script:LYDIAN}","ranges":2,"hash":"5ebfc45c0adaa7f7"}
+{"pattern":"\\p{Script:Is Mahajani}","ranges":1,"hash":"b8ef40b39ea6cee8"}
+{"pattern":"\\p{Script:Méakasar}","ranges":1,"hash":"85cbd673f5fca0d1"}
+{"pattern":"\\p{Script:Malayalam}","ranges":7,"hash":"7f39dbfe211574d8"}
+{"pattern":"\\p{Script:MANDAIC}","ranges":2,"hash":"3dccaa783a944e3c"}
+{"pattern":"\\p{Script:Is Manichaean}","ranges":2,"hash":"a068c0e88a741e58"}
+{"pattern":"\\p{Script:Méarchen}","ranges":3,"hash":"13dad48cab92ba98"}
+{"pattern":"\\p{Script:Masaram_Gondi}","ranges":7,"hash":"98d3763cd5fc81c0"}
+{"pattern":"\\p{Script:MEDEFAIDRIN}","ranges":1,"hash":"ac323bb72efd0ed2"}
+{"pattern":"\\p{Script:Is Meetei Mayek}","ranges":3,"hash":"ec52b4f6621d81fa"}
+{"pattern":"\\p{Script:Méende_kikakui}","ranges":2,"hash":"a8a5bc841c8c5f50"}
+{"pattern":"\\p{Script:Meroitic_Cursive}","ranges":3,"hash":"46163806f14a365e"}
+{"pattern":"\\p{Script:MEROITIC-HIEROGLYPHS}","ranges":1,"hash":"a8d4b582b0e15715"}
+{"pattern":"\\p{Script:Is Miao}","ranges":3,"hash":"96a5df8738e37463"}
+{"pattern":"\\p{Script:Méodi}","ranges":2,"hash":"b60963c4ecdbcb78"}
+{"pattern":"\\p{Script:Mongolian}","ranges":6,"hash":"981fc2f07fc95e06"}
+{"pattern":"\\p{Script:MRO}","ranges":3,"hash":"5e8d53c877c02bfc"}
+{"pattern":"\\p{Script:Is Multani}","ranges":5,"hash":"29187dac4df131a9"}
+{"pattern":"\\p{Script:Méyanmar}","ranges":4,"hash":"3aea27fbed24c187"}
+{"pattern":"\\p{Script:Nabataean}","ranges":2,"hash":"997d041e19c3fb22"}
+{"pattern":"\\p{Script:NAG-MUNDARI}","ranges":1,"hash":"7257038468b6e0db"}
+{"pattern":"\\p{Script:Is Nandinagari}","ranges":3,"hash":"a6cdbc88da71fe04"}
+{"pattern":"\\p{Script:Néew_tai_lue}","ranges":4,"hash":"d30ffd2a536d209a"}
+{"pattern":"\\p{Script:Newa}","ranges":2,"hash":"7d72063aa31ce774"}
+{"pattern":"\\p{Script:NKO}","ranges":2,"hash":"28cbc85b19de4721"}
+{"pattern":"\\p{Script:Is Nushu}","ranges":2,"hash":"0119fe06cc82f0fb"}
+{"pattern":"\\p{Script:Néyiakeng_puachue_hmong}","ranges":4,"hash":"8edd1a14742dd08a"}
+{"pattern":"\\p{Script:Ogham}","ranges":1,"hash":"30a1c2a1d84196a4"}
+{"pattern":"\\p{Script:OL-CHIKI}","ranges":1,"hash":"f8179396f4b879f4"}
+{"pattern":"\\p{Script:Is Ol Onal}","ranges":2,"hash":"5e30e38b1329e63a"}
+{"pattern":"\\p{Script:Oéld_hungarian}","ranges":3,"hash":"5abd2f09126cca5e"}
+{"pattern":"\\p{Script:Old_Italic}","ranges":2,"hash":"78a3ef89dc02be96"}
+{"pattern":"\\p{Script:OLD-NORTH-ARABIAN}","ranges":1,"hash":"c44899612b247f85"}
+{"pattern":"\\p{Script:Is Old Permic}","ranges":1,"hash":"cd2635687328c123"}
+{"pattern":"\\p{Script:Oéld_persian}","ranges":2,"hash":"cafde75bf1a51090"}
+{"pattern":"\\p{Script:Old_Sogdian}","ranges":1,"hash":"862892bd5c949acd"}
+{"pattern":"\\p{Script:OLD-SOUTH-ARABIAN}","ranges":1,"hash":"811431f7105a82b5"}
+{"pattern":"\\p{Script:Is Old Turkic}","ranges":1,"hash":"e94e430c82ff6328"}
+{"pattern":"\\p{Script:Oéld_uyghur}","ranges":1,"hash":"226203666f66a48c"}
+{"pattern":"\\p{Script:Oriya}","ranges":14,"hash":"4c08250ce913cd3d"}
+{"pattern":"\\p{Script:OSAGE}","ranges":2,"hash":"c922e1c8e3193e38"}
+{"pattern":"\\p{Script:Is Osmanya}","ranges":2,"hash":"0bb6a2c72cd689cf"}
+{"pattern":"\\p{Script:Péahawh_hmong}","ranges":5,"hash":"77ec78d41377a002"}
+{"pattern":"\\p{Script:Palmyrene}","ranges":1,"hash":"6c061ae82146ec5d"}
+{"pattern":"\\p{Script:PAU-CIN-HAU}","ranges":1,"hash":"25efcaff5d14858f"}
+{"pattern":"\\p{Script:Is Phags Pa}","ranges":1,"hash":"f4ab1717015cb852"}
+{"pattern":"\\p{Script:Péhoenician}","ranges":2,"hash":"9a99b85eed06ca9c"}
+{"pattern":"\\p{Script:Psalter_Pahlavi}","ranges":3,"hash":"348752b6eb38f0ab"}
+{"pattern":"\\p{Script:REJANG}","ranges":2,"hash":"7daf4dbde17e5098"}
+{"pattern":"\\p{Script:Is Runic}","ranges":2,"hash":"d28e39f767b71c8e"}
+{"pattern":"\\p{Script:Séamaritan}","ranges":2,"hash":"ee9761b54070ed62"}
+{"pattern":"\\p{Script:Saurashtra}","ranges":2,"hash":"5ecdf9ac1d68e57c"}
+{"pattern":"\\p{Script:SHARADA}","ranges":1,"hash":"1b063d98481223d2"}
+{"pattern":"\\p{Script:Is Shavian}","ranges":1,"hash":"7c4e5101b5d6eac8"}
+{"pattern":"\\p{Script:Séiddham}","ranges":2,"hash":"d6610ea1514db4b0"}
+{"pattern":"\\p{Script:SignWriting}","ranges":3,"hash":"0f3befa61b973014"}
+{"pattern":"\\p{Script:SINHALA}","ranges":13,"hash":"8bf73e390cb70427"}
+{"pattern":"\\p{Script:Is Sogdian}","ranges":1,"hash":"f2c30fc708b41f3b"}
+{"pattern":"\\p{Script:Séora_sompeng}","ranges":2,"hash":"d45465201e9baab3"}
+{"pattern":"\\p{Script:Soyombo}","ranges":1,"hash":"98b1e2bc5beb76be"}
+{"pattern":"\\p{Script:SUNDANESE}","ranges":2,"hash":"e939d0d55b9f8336"}
+{"pattern":"\\p{Script:Is Sunuwar}","ranges":2,"hash":"66f4f12941188bd3"}
+{"pattern":"\\p{Script:Séyloti_nagri}","ranges":1,"hash":"a360d51d6cb1be91"}
+{"pattern":"\\p{Script:Syriac}","ranges":4,"hash":"8e0573f30d050ff9"}
+{"pattern":"\\p{Script:TAGALOG}","ranges":2,"hash":"4797a06a4ede3b6d"}
+{"pattern":"\\p{Script:Is Tagbanwa}","ranges":3,"hash":"ad9b175492a912d6"}
+{"pattern":"\\p{Script:Téai_le}","ranges":2,"hash":"077e2952f7f2f6a0"}
+{"pattern":"\\p{Script:Tai_Tham}","ranges":5,"hash":"208719890ff3ba4b"}
+{"pattern":"\\p{Script:TAI-VIET}","ranges":2,"hash":"3f6c03d1b827d8c2"}
+{"pattern":"\\p{Script:Is Takri}","ranges":2,"hash":"69be028b051bce33"}
+{"pattern":"\\p{Script:Téamil}","ranges":18,"hash":"970dfcaa50df4f2a"}
+{"pattern":"\\p{Script:Tangsa}","ranges":2,"hash":"6462854299bc1662"}
+{"pattern":"\\p{Script:TANGUT}","ranges":4,"hash":"c52311867ec16e87"}
+{"pattern":"\\p{Script:Is Telugu}","ranges":13,"hash":"82ef391be5f8518c"}
+{"pattern":"\\p{Script:Téhaana}","ranges":1,"hash":"14c69edbbe899053"}
+{"pattern":"\\p{Script:Thai}","ranges":2,"hash":"09ef139bea2f25d9"}
+{"pattern":"\\p{Script:TIBETAN}","ranges":7,"hash":"b3ae6a0034d0cf99"}
+{"pattern":"\\p{Script:Is Tifinagh}","ranges":3,"hash":"7f84c7a343da58e3"}
+{"pattern":"\\p{Script:Téirhuta}","ranges":2,"hash":"0b3c2278cd1be76e"}
+{"pattern":"\\p{Script:Todhri}","ranges":1,"hash":"881347a08ea6b110"}
+{"pattern":"\\p{Script:TOTO}","ranges":1,"hash":"f94f022b82477ea9"}
+{"pattern":"\\p{Script:Is Tulu Tigalari}","ranges":11,"hash":"f02f64b9dab49bf4"}
+{"pattern":"\\p{Script:Uégaritic}","ranges":2,"hash":"86785ca801feecba"}
+{"pattern":"\\p{Script:Unknown}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Script:VAI}","ranges":1,"hash":"a0bddf4ab3d602dd"}
+{"pattern":"\\p{Script:Is Vithkuqi}","ranges":8,"hash":"dc666eb5a716f166"}
+{"pattern":"\\p{Script:Wéancho}","ranges":2,"hash":"690c8447871a7773"}
+{"pattern":"\\p{Script:Warang_Citi}","ranges":2,"hash":"d11f08441d013cfe"}
+{"pattern":"\\p{Script:YEZIDI}","ranges":3,"hash":"1c679dabe495c7a9"}
+{"pattern":"\\p{Script:Is Yi}","ranges":2,"hash":"e9241e53477c1da8"}
+{"pattern":"\\p{Script:Zéanabazar_square}","ranges":1,"hash":"5ac6ef259904ab17"}
+{"pattern":"\\p{Script_Extensions:Adlam}","ranges":7,"hash":"2441bedbe4a4b2e4"}
+{"pattern":"\\p{Script_Extensions:AHOM}","ranges":3,"hash":"7c20e8b0af8bb792"}
+{"pattern":"\\p{Script_Extensions:Is Anatolian Hieroglyphs}","ranges":1,"hash":"8944d4c3f95adc84"}
+{"pattern":"\\p{Script_Extensions:Aérabic}","ranges":55,"hash":"2184bd303171c743"}
+{"pattern":"\\p{Script_Extensions:Armenian}","ranges":5,"hash":"cbee74f0146a3d7a"}
+{"pattern":"\\p{Script_Extensions:AVESTAN}","ranges":4,"hash":"cb8c21557ec37801"}
+{"pattern":"\\p{Script_Extensions:Is Balinese}","ranges":2,"hash":"d9b8b0c4aba98286"}
+{"pattern":"\\p{Script_Extensions:Béamum}","ranges":2,"hash":"e48123689bca1f65"}
+{"pattern":"\\p{Script_Extensions:Bassa_Vah}","ranges":2,"hash":"01d7b1e5598bb487"}
+{"pattern":"\\p{Script_Extensions:BATAK}","ranges":2,"hash":"e3edb63a70ca2e38"}
+{"pattern":"\\p{Script_Extensions:Is Bengali}","ranges":27,"hash":"6adc49dca047e996"}
+{"pattern":"\\p{Script_Extensions:Béhaiksuki}","ranges":4,"hash":"4b7b0160250c4f3d"}
+{"pattern":"\\p{Script_Extensions:Bopomofo}","ranges":15,"hash":"5985aaac7f904479"}
+{"pattern":"\\p{Script_Extensions:BRAHMI}","ranges":3,"hash":"1b5576ad721cf345"}
+{"pattern":"\\p{Script_Extensions:Is Braille}","ranges":1,"hash":"ee01784590ece5c6"}
+{"pattern":"\\p{Script_Extensions:Béuginese}","ranges":3,"hash":"1aa5f484b2b6450a"}
+{"pattern":"\\p{Script_Extensions:Buhid}","ranges":2,"hash":"966c97b866e23606"}
+{"pattern":"\\p{Script_Extensions:CANADIAN-ABORIGINAL}","ranges":3,"hash":"e6d4d9dc6e42e97e"}
+{"pattern":"\\p{Script_Extensions:Is Carian}","ranges":5,"hash":"66645fb572534b0d"}
+{"pattern":"\\p{Script_Extensions:Céaucasian_albanian}","ranges":5,"hash":"f966907e86937070"}
+{"pattern":"\\p{Script_Extensions:Chakma}","ranges":4,"hash":"dd7ec1be62d4b9c5"}
+{"pattern":"\\p{Script_Extensions:CHAM}","ranges":4,"hash":"4df3f69e36af0464"}
+{"pattern":"\\p{Script_Extensions:Is Cherokee}","ranges":8,"hash":"6d2802f613645435"}
+{"pattern":"\\p{Script_Extensions:Céhorasmian}","ranges":1,"hash":"10857aa5f3bf917d"}
+{"pattern":"\\p{Script_Extensions:Common}","ranges":159,"hash":"eeb0fb5c47b89810"}
+{"pattern":"\\p{Script_Extensions:COPTIC}","ranges":10,"hash":"9f7f86070e538466"}
+{"pattern":"\\p{Script_Extensions:Is Cuneiform}","ranges":4,"hash":"1ad1ab4f4ada38e5"}
+{"pattern":"\\p{Script_Extensions:Céypriot}","ranges":9,"hash":"62ae987e4fe69709"}
+{"pattern":"\\p{Script_Extensions:Cypro_Minoan}","ranges":2,"hash":"a7e00e1b0cbd8dc3"}
+{"pattern":"\\p{Script_Extensions:CYRILLIC}","ranges":18,"hash":"4e9ce2701537ee75"}
+{"pattern":"\\p{Script_Extensions:Is Deseret}","ranges":1,"hash":"6073c8396c74bf0e"}
+{"pattern":"\\p{Script_Extensions:Déevanagari}","ranges":9,"hash":"43ed00fc02238a98"}
+{"pattern":"\\p{Script_Extensions:Dives_Akuru}","ranges":8,"hash":"e80a43b8733450fb"}
+{"pattern":"\\p{Script_Extensions:DOGRA}","ranges":3,"hash":"7c79884bc42df24e"}
+{"pattern":"\\p{Script_Extensions:Is Duployan}","ranges":10,"hash":"e15a79ac3c8c9988"}
+{"pattern":"\\p{Script_Extensions:Eégyptian_hieroglyphs}","ranges":2,"hash":"a86ba32fc888714c"}
+{"pattern":"\\p{Script_Extensions:Elbasan}","ranges":3,"hash":"8394963c553ff8e9"}
+{"pattern":"\\p{Script_Extensions:ELYMAIC}","ranges":1,"hash":"82d5768429b3257f"}
+{"pattern":"\\p{Script_Extensions:Is Ethiopic}","ranges":37,"hash":"8458ef0eeb380f57"}
+{"pattern":"\\p{Script_Extensions:Géaray}","ranges":6,"hash":"a3adbe3e6b5db2a3"}
+{"pattern":"\\p{Script_Extensions:Georgian}","ranges":13,"hash":"d7f4437a66571262"}
+{"pattern":"\\p{Script_Extensions:GLAGOLITIC}","ranges":16,"hash":"4970ffd535a4a617"}
+{"pattern":"\\p{Script_Extensions:Is Gothic}","ranges":5,"hash":"611b558bcedc304d"}
+{"pattern":"\\p{Script_Extensions:Gérantha}","ranges":25,"hash":"785c06038190f33b"}
+{"pattern":"\\p{Script_Extensions:Greek}","ranges":44,"hash":"4fbdc15fba9fe73d"}
+{"pattern":"\\p{Script_Extensions:GUJARATI}","ranges":17,"hash":"6efbcf9da0994867"}
+{"pattern":"\\p{Script_Extensions:Is Gunjala Gondi}","ranges":8,"hash":"3cf80e32ea78053b"}
+{"pattern":"\\p{Script_Extensions:Géurmukhi}","ranges":19,"hash":"c9c5d289bbb1adaf"}
+{"pattern":"\\p{Script_Extensions:Gurung_Khema}","ranges":2,"hash":"fd438f5afff367d9"}
+{"pattern":"\\p{Script_Extensions:HAN}","ranges":42,"hash":"1da034272f8b5e0a"}
+{"pattern":"\\p{Script_Extensions:Is Hangul}","ranges":21,"hash":"739de4739cd4b261"}
+{"pattern":"\\p{Script_Extensions:Héanifi_rohingya}","ranges":7,"hash":"5749a8e388736030"}
+{"pattern":"\\p{Script_Extensions:Hanunoo}","ranges":1,"hash":"a973e831762f03c7"}
+{"pattern":"\\p{Script_Extensions:HATRAN}","ranges":3,"hash":"c1832d8602af1fa6"}
+{"pattern":"\\p{Script_Extensions:Is Hebrew}","ranges":10,"hash":"fa2bc1b927f165dc"}
+{"pattern":"\\p{Script_Extensions:Héiragana}","ranges":17,"hash":"1d65d621b4bc781e"}
+{"pattern":"\\p{Script_Extensions:Imperial_Aramaic}","ranges":2,"hash":"c53cc5ffb90fe40a"}
+{"pattern":"\\p{Script_Extensions:INHERITED}","ranges":28,"hash":"5499e35a04c4fdf8"}
+{"pattern":"\\p{Script_Extensions:Is Inscriptional Pahlavi}","ranges":2,"hash":"4e92894b59908d9a"}
+{"pattern":"\\p{Script_Extensions:Iénscriptional_parthian}","ranges":2,"hash":"5bbf85285cf0502d"}
+{"pattern":"\\p{Script_Extensions:Javanese}","ranges":3,"hash":"4c185e8b9dbc263e"}
+{"pattern":"\\p{Script_Extensions:KAITHI}","ranges":5,"hash":"fdb1c4236bcf7380"}
+{"pattern":"\\p{Script_Extensions:Is Kannada}","ranges":21,"hash":"b7cfbd2850c76788"}
+{"pattern":"\\p{Script_Extensions:Kéatakana}","ranges":22,"hash":"a0706d88f73cfc4b"}
+{"pattern":"\\p{Script_Extensions:Katakana_Or_Hiragana}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Script_Extensions:KAWI}","ranges":3,"hash":"e64870f9db71a078"}
+{"pattern":"\\p{Script_Extensions:Is Kayah Li}","ranges":1,"hash":"f1c4b77c7861d94a"}
+{"pattern":"\\p{Script_Extensions:Kéharoshthi}","ranges":8,"hash":"c2f8469f7f90bd7c"}
+{"pattern":"\\p{Script_Extensions:Khitan_Small_Script}","ranges":3,"hash":"a64f3d9739beb534"}
+{"pattern":"\\p{Script_Extensions:KHMER}","ranges":4,"hash":"7ac8eb415833b90a"}
+{"pattern":"\\p{Script_Extensions:Is Khojki}","ranges":4,"hash":"4f9ed5de998b043d"}
+{"pattern":"\\p{Script_Extensions:Kéhudawadi}","ranges":4,"hash":"cdbf8e6c6ff8c126"}
+{"pattern":"\\p{Script_Extensions:Kirat_Rai}","ranges":1,"hash":"87e13d3e08ba7974"}
+{"pattern":"\\p{Script_Extensions:LAO}","ranges":11,"hash":"1a832112e816f390"}
+{"pattern":"\\p{Script_Extensions:Is Latin}","ranges":65,"hash":"a95842477861fa5f"}
+{"pattern":"\\p{Script_Extensions:Léepcha}","ranges":3,"hash":"1ce60f3366bbcaca"}
+{"pattern":"\\p{Script_Extensions:Limbu}","ranges":6,"hash":"92dc25b00ac76b8d"}
+{"pattern":"\\p{Script_Extensions:LINEAR-A}","ranges":4,"hash":"e1f36cf3fb7aac73"}
+{"pattern":"\\p{Script_Extensions:Is Linear B}","ranges":10,"hash":"e09f7e04a7d2fe28"}
+{"pattern":"\\p{Script_Extensions:Léisu}","ranges":5,"hash":"d1d64794214787b9"}
+{"pattern":"\\p{Script_Extensions:Lycian}","ranges":2,"hash":"987a66554da821ef"}
+{"pattern":"\\p{Script_Extensions:LYDIAN}","ranges":4,"hash":"5fe705cd1b8747d7"}
+{"pattern":"\\p{Script_Extensions:Is Mahajani}","ranges":4,"hash":"c9d1a95b34522c40"}
+{"pattern":"\\p{Script_Extensions:Méakasar}","ranges":1,"hash":"85cbd673f5fca0d1"}
+{"pattern":"\\p{Script_Extensions:Malayalam}","ranges":12,"hash":"2016fc88db9438d5"}
+{"pattern":"\\p{Script_Extensions:MANDAIC}","ranges":3,"hash":"c0442215cc00c3f1"}
+{"pattern":"\\p{Script_Extensions:Is Manichaean}","ranges":3,"hash":"54979816291a71ad"}
+{"pattern":"\\p{Script_Extensions:Méarchen}","ranges":3,"hash":"13dad48cab92ba98"}
+{"pattern":"\\p{Script_Extensions:Masaram_Gondi}","ranges":8,"hash":"299bdb73b81d71b0"}
+{"pattern":"\\p{Script_Extensions:MEDEFAIDRIN}","ranges":1,"hash":"ac323bb72efd0ed2"}
+{"pattern":"\\p{Script_Extensions:Is Meetei Mayek}","ranges":3,"hash":"ec52b4f6621d81fa"}
+{"pattern":"\\p{Script_Extensions:Méende_kikakui}","ranges":2,"hash":"a8a5bc841c8c5f50"}
+{"pattern":"\\p{Script_Extensions:Meroitic_Cursive}","ranges":3,"hash":"46163806f14a365e"}
+{"pattern":"\\p{Script_Extensions:MEROITIC-HIEROGLYPHS}","ranges":2,"hash":"192265ec59d58e6c"}
+{"pattern":"\\p{Script_Extensions:Is Miao}","ranges":3,"hash":"96a5df8738e37463"}
+{"pattern":"\\p{Script_Extensions:Méodi}","ranges":3,"hash":"3ed7d560b33f2322"}
+{"pattern":"\\p{Script_Extensions:Mongolian}","ranges":7,"hash":"dfa0fa7abf322651"}
+{"pattern":"\\p{Script_Extensions:MRO}","ranges":3,"hash":"5e8d53c877c02bfc"}
+{"pattern":"\\p{Script_Extensions:Is Multani}","ranges":6,"hash":"36458874fb96ade4"}
+{"pattern":"\\p{Script_Extensions:Méyanmar}","ranges":5,"hash":"724af000457a7e02"}
+{"pattern":"\\p{Script_Extensions:Nabataean}","ranges":2,"hash":"997d041e19c3fb22"}
+{"pattern":"\\p{Script_Extensions:NAG-MUNDARI}","ranges":1,"hash":"7257038468b6e0db"}
+{"pattern":"\\p{Script_Extensions:Is Nandinagari}","ranges":9,"hash":"e4b76dea6c9f27ea"}
+{"pattern":"\\p{Script_Extensions:Néew_tai_lue}","ranges":4,"hash":"d30ffd2a536d209a"}
+{"pattern":"\\p{Script_Extensions:Newa}","ranges":2,"hash":"7d72063aa31ce774"}
+{"pattern":"\\p{Script_Extensions:NKO}","ranges":6,"hash":"4fb3fcbc1c5eb640"}
+{"pattern":"\\p{Script_Extensions:Is Nushu}","ranges":2,"hash":"0119fe06cc82f0fb"}
+{"pattern":"\\p{Script_Extensions:Néyiakeng_puachue_hmong}","ranges":4,"hash":"8edd1a14742dd08a"}
+{"pattern":"\\p{Script_Extensions:Ogham}","ranges":1,"hash":"30a1c2a1d84196a4"}
+{"pattern":"\\p{Script_Extensions:OL-CHIKI}","ranges":1,"hash":"f8179396f4b879f4"}
+{"pattern":"\\p{Script_Extensions:Is Ol Onal}","ranges":3,"hash":"6b977fbe06a9a80a"}
+{"pattern":"\\p{Script_Extensions:Oéld_hungarian}","ranges":7,"hash":"866c416d7407ee1a"}
+{"pattern":"\\p{Script_Extensions:Old_Italic}","ranges":2,"hash":"78a3ef89dc02be96"}
+{"pattern":"\\p{Script_Extensions:OLD-NORTH-ARABIAN}","ranges":1,"hash":"c44899612b247f85"}
+{"pattern":"\\p{Script_Extensions:Is Old Permic}","ranges":6,"hash":"eb1099e4ed8304dc"}
+{"pattern":"\\p{Script_Extensions:Oéld_persian}","ranges":2,"hash":"cafde75bf1a51090"}
+{"pattern":"\\p{Script_Extensions:Old_Sogdian}","ranges":1,"hash":"862892bd5c949acd"}
+{"pattern":"\\p{Script_Extensions:OLD-SOUTH-ARABIAN}","ranges":1,"hash":"811431f7105a82b5"}
+{"pattern":"\\p{Script_Extensions:Is Old Turkic}","ranges":3,"hash":"989ee64a9758497c"}
+{"pattern":"\\p{Script_Extensions:Oéld_uyghur}","ranges":3,"hash":"6a5ff9f675f28004"}
+{"pattern":"\\p{Script_Extensions:Oriya}","ranges":18,"hash":"c22cad4c95adef15"}
+{"pattern":"\\p{Script_Extensions:OSAGE}","ranges":6,"hash":"b7948ed7e7ac8020"}
+{"pattern":"\\p{Script_Extensions:Is Osmanya}","ranges":2,"hash":"0bb6a2c72cd689cf"}
+{"pattern":"\\p{Script_Extensions:Péahawh_hmong}","ranges":5,"hash":"77ec78d41377a002"}
+{"pattern":"\\p{Script_Extensions:Palmyrene}","ranges":1,"hash":"6c061ae82146ec5d"}
+{"pattern":"\\p{Script_Extensions:PAU-CIN-HAU}","ranges":1,"hash":"25efcaff5d14858f"}
+{"pattern":"\\p{Script_Extensions:Is Phags Pa}","ranges":5,"hash":"2604f1a178d53563"}
+{"pattern":"\\p{Script_Extensions:Péhoenician}","ranges":2,"hash":"9a99b85eed06ca9c"}
+{"pattern":"\\p{Script_Extensions:Psalter_Pahlavi}","ranges":4,"hash":"19061a9b5accffee"}
+{"pattern":"\\p{Script_Extensions:REJANG}","ranges":2,"hash":"7daf4dbde17e5098"}
+{"pattern":"\\p{Script_Extensions:Is Runic}","ranges":1,"hash":"d824630e333c77c7"}
+{"pattern":"\\p{Script_Extensions:Séamaritan}","ranges":3,"hash":"fa1bf17f4e5cfd63"}
+{"pattern":"\\p{Script_Extensions:Saurashtra}","ranges":2,"hash":"5ecdf9ac1d68e57c"}
+{"pattern":"\\p{Script_Extensions:SHARADA}","ranges":8,"hash":"72b16bb3d9e9afc5"}
+{"pattern":"\\p{Script_Extensions:Is Shavian}","ranges":2,"hash":"90d69f0072fd12a1"}
+{"pattern":"\\p{Script_Extensions:Séiddham}","ranges":2,"hash":"d6610ea1514db4b0"}
+{"pattern":"\\p{Script_Extensions:SignWriting}","ranges":3,"hash":"0f3befa61b973014"}
+{"pattern":"\\p{Script_Extensions:SINHALA}","ranges":15,"hash":"23cd5c4205d550b8"}
+{"pattern":"\\p{Script_Extensions:Is Sogdian}","ranges":2,"hash":"e566650380ffa21e"}
+{"pattern":"\\p{Script_Extensions:Séora_sompeng}","ranges":2,"hash":"d45465201e9baab3"}
+{"pattern":"\\p{Script_Extensions:Soyombo}","ranges":1,"hash":"98b1e2bc5beb76be"}
+{"pattern":"\\p{Script_Extensions:SUNDANESE}","ranges":2,"hash":"e939d0d55b9f8336"}
+{"pattern":"\\p{Script_Extensions:Is Sunuwar}","ranges":8,"hash":"effd1dedda9a286e"}
+{"pattern":"\\p{Script_Extensions:Séyloti_nagri}","ranges":3,"hash":"5649da2a15591a80"}
+{"pattern":"\\p{Script_Extensions:Syriac}","ranges":19,"hash":"5ffee7a04bdf5110"}
+{"pattern":"\\p{Script_Extensions:TAGALOG}","ranges":3,"hash":"062c3ae4000769dd"}
+{"pattern":"\\p{Script_Extensions:Is Tagbanwa}","ranges":4,"hash":"b923ca6765c039a6"}
+{"pattern":"\\p{Script_Extensions:Téai_le}","ranges":6,"hash":"e46a33b878169a3b"}
+{"pattern":"\\p{Script_Extensions:Tai_Tham}","ranges":5,"hash":"208719890ff3ba4b"}
+{"pattern":"\\p{Script_Extensions:TAI-VIET}","ranges":2,"hash":"3f6c03d1b827d8c2"}
+{"pattern":"\\p{Script_Extensions:Is Takri}","ranges":4,"hash":"09df34b635d211c9"}
+{"pattern":"\\p{Script_Extensions:Téamil}","ranges":25,"hash":"a7cfe96175ba33ea"}
+{"pattern":"\\p{Script_Extensions:Tangsa}","ranges":2,"hash":"6462854299bc1662"}
+{"pattern":"\\p{Script_Extensions:TANGUT}","ranges":6,"hash":"bd0c0065b987fed7"}
+{"pattern":"\\p{Script_Extensions:Is Telugu}","ranges":17,"hash":"ce1bd305826c1fac"}
+{"pattern":"\\p{Script_Extensions:Téhaana}","ranges":7,"hash":"48290dc88c7ef59f"}
+{"pattern":"\\p{Script_Extensions:Thai}","ranges":6,"hash":"d87a4567c49c8dad"}
+{"pattern":"\\p{Script_Extensions:TIBETAN}","ranges":8,"hash":"a5fce0e307c96d46"}
+{"pattern":"\\p{Script_Extensions:Is Tifinagh}","ranges":7,"hash":"2c1839a7af04c3e3"}
+{"pattern":"\\p{Script_Extensions:Téirhuta}","ranges":6,"hash":"9229cba3b3fc5459"}
+{"pattern":"\\p{Script_Extensions:Todhri}","ranges":7,"hash":"eb545cdb53f2978c"}
+{"pattern":"\\p{Script_Extensions:TOTO}","ranges":2,"hash":"7761a3df6d6df39c"}
+{"pattern":"\\p{Script_Extensions:Is Tulu Tigalari}","ranges":16,"hash":"2247b507abd28604"}
+{"pattern":"\\p{Script_Extensions:Uégaritic}","ranges":2,"hash":"86785ca801feecba"}
+{"pattern":"\\p{Script_Extensions:Unknown}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Script_Extensions:VAI}","ranges":1,"hash":"a0bddf4ab3d602dd"}
+{"pattern":"\\p{Script_Extensions:Is Vithkuqi}","ranges":8,"hash":"dc666eb5a716f166"}
+{"pattern":"\\p{Script_Extensions:Wéancho}","ranges":2,"hash":"690c8447871a7773"}
+{"pattern":"\\p{Script_Extensions:Warang_Citi}","ranges":2,"hash":"d11f08441d013cfe"}
+{"pattern":"\\p{Script_Extensions:YEZIDI}","ranges":7,"hash":"de9856e3b9509a58"}
+{"pattern":"\\p{Script_Extensions:Is Yi}","ranges":7,"hash":"08389f908d452d0e"}
+{"pattern":"\\p{Script_Extensions:Zéanabazar_square}","ranges":1,"hash":"5ac6ef259904ab17"}
+{"pattern":"\\p{Sentence_Break:ATerm}","ranges":4,"hash":"e4aaf46974a57efd"}
+{"pattern":"\\p{Sentence_Break:CR}","ranges":1,"hash":"17237e68a50eb090"}
+{"pattern":"\\p{Sentence_Break:Is Close}","ranges":45,"hash":"35aa03acf26bb0c2"}
+{"pattern":"\\p{Sentence_Break:Eéxtend}","ranges":324,"hash":"1b39d0e7cced6253"}
+{"pattern":"\\p{Sentence_Break:Format}","ranges":15,"hash":"7ff315f27e9c8dd3"}
+{"pattern":"\\p{Sentence_Break:LF}","ranges":1,"hash":"63aa4282766a23f4"}
+{"pattern":"\\p{Sentence_Break:Is Lower}","ranges":673,"hash":"c769702c3c53fc27"}
+{"pattern":"\\p{Sentence_Break:Néumeric}","ranges":78,"hash":"3526a257e1e2d211"}
+{"pattern":"\\p{Sentence_Break:OLetter}","ranges":561,"hash":"76e88600715f09ed"}
+{"pattern":"\\p{Sentence_Break:OTHER}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Sentence_Break:Is SContinue}","ranges":20,"hash":"bd191c883d35ff18"}
+{"pattern":"\\p{Sentence_Break:Séterm}","ranges":84,"hash":"7a6fc599a5b33356"}
+{"pattern":"\\p{Sentence_Break:Sep}","ranges":2,"hash":"6df2d7552f40112a"}
+{"pattern":"\\p{Sentence_Break:SP}","ranges":9,"hash":"ed8f314a4ac6a95a"}
+{"pattern":"\\p{Sentence_Break:Is Upper}","ranges":657,"hash":"c44b02dba6582f2e"}
+{"pattern":"\\p{Word_Break:ALetter}","ranges":595,"hash":"8d0aa3ffa9678b1e"}
+{"pattern":"\\p{Word_Break:CR}","ranges":1,"hash":"17237e68a50eb090"}
+{"pattern":"\\p{Word_Break:Is Double Quote}","ranges":1,"hash":"fc1f0450dd12cd2a"}
+{"pattern":"\\p{Word_Break:Eé_base}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Word_Break:E_Base_GAZ}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Word_Break:E-MODIFIER}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Word_Break:Is Extend}","ranges":325,"hash":"c99a85416e820401"}
+{"pattern":"\\p{Word_Break:Eéxtendnumlet}","ranges":7,"hash":"568ad815f2593bb0"}
+{"pattern":"\\p{Word_Break:Format}","ranges":13,"hash":"da909219fc7a7099"}
+{"pattern":"\\p{Word_Break:GLUE-AFTER-ZWJ}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Word_Break:Is Hebrew Letter}","ranges":10,"hash":"bf4ad415d74a84d2"}
+{"pattern":"\\p{Word_Break:Kéatakana}","ranges":15,"hash":"659f8800f56d4b1a"}
+{"pattern":"\\p{Word_Break:LF}","ranges":1,"hash":"63aa4282766a23f4"}
+{"pattern":"\\p{Word_Break:MIDLETTER}","ranges":9,"hash":"475918bd09078e5c"}
+{"pattern":"\\p{Word_Break:Is MidNum}","ranges":12,"hash":"cbe949fae56df034"}
+{"pattern":"\\p{Word_Break:Méidnumlet}","ranges":6,"hash":"e1e884a6f7f41f4c"}
+{"pattern":"\\p{Word_Break:Newline}","ranges":3,"hash":"c391fc0e3e1d3586"}
+{"pattern":"\\p{Word_Break:NUMERIC}","ranges":78,"hash":"7e16f9ce82cb2a44"}
+{"pattern":"\\p{Word_Break:Is Other}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Word_Break:Réegional_indicator}","ranges":1,"hash":"4fcfa09cde02f1ad"}
+{"pattern":"\\p{Word_Break:Single_Quote}","ranges":1,"hash":"2720628e5104f140"}
+{"pattern":"\\p{Word_Break:WSEGSPACE}","ranges":6,"hash":"08ef655a4d535c8c"}
+{"pattern":"\\p{Word_Break:Is ZWJ}","ranges":1,"hash":"21982b410561a542"}
+{"pattern":"\\p{c}","ranges":736,"hash":"c45f7a3b11ce4639"}
+{"pattern":"\\p{casedletter}","ranges":145,"hash":"b191ce5eea46255d"}
+{"pattern":"\\p{cc}","ranges":2,"hash":"1d006cb8c4f66e6e"}
+{"pattern":"\\p{closepunctuation}","ranges":76,"hash":"1db3c6f4ca07de00"}
+{"pattern":"\\p{cn}","ranges":731,"hash":"9ea58d5e390dabbd"}
+{"pattern":"\\p{cntrl}","ranges":2,"hash":"1d006cb8c4f66e6e"}
+{"pattern":"\\p{co}","ranges":3,"hash":"baf5833db1a7b719"}
+{"pattern":"\\p{combiningmark}","ranges":321,"hash":"c3d68d5ce4e00fb1"}
+{"pattern":"\\p{connectorpunctuation}","ranges":6,"hash":"928a7aa0798efe6b"}
+{"pattern":"\\p{control}","ranges":2,"hash":"1d006cb8c4f66e6e"}
+{"pattern":"\\p{cs}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{currencysymbol}","ranges":21,"hash":"4f38c789a5e32642"}
+{"pattern":"\\p{dashpunctuation}","ranges":20,"hash":"98d2ad75a72f2562"}
+{"pattern":"\\p{decimalnumber}","ranges":71,"hash":"4404b566886410f9"}
+{"pattern":"\\p{digit}","ranges":71,"hash":"4404b566886410f9"}
+{"pattern":"\\p{enclosingmark}","ranges":5,"hash":"1169ce260c342f96"}
+{"pattern":"\\p{finalpunctuation}","ranges":10,"hash":"d20fd1e993a52e81"}
+{"pattern":"\\p{format}","ranges":21,"hash":"d514acbeadcfe98d"}
+{"pattern":"\\p{initialpunctuation}","ranges":11,"hash":"b39a8ba1508edb3b"}
+{"pattern":"\\p{l}","ranges":677,"hash":"ea49bc05d716543e"}
+{"pattern":"\\p{letter}","ranges":677,"hash":"ea49bc05d716543e"}
+{"pattern":"\\p{letternumber}","ranges":12,"hash":"d67cae3be2b35cb9"}
+{"pattern":"\\p{lineseparator}","ranges":1,"hash":"7a4a5939f85d5cd6"}
+{"pattern":"\\p{ll}","ranges":662,"hash":"b9d7d1207d9e6f5e"}
+{"pattern":"\\p{lm}","ranges":75,"hash":"c71c210dd688f31a"}
+{"pattern":"\\p{lo}","ranges":528,"hash":"64dfe5a408b777f2"}
+{"pattern":"\\p{lowercaseletter}","ranges":662,"hash":"b9d7d1207d9e6f5e"}
+{"pattern":"\\p{lt}","ranges":10,"hash":"aee1650f170be123"}
+{"pattern":"\\p{lu}","ranges":651,"hash":"be82e8fb219d074c"}
+{"pattern":"\\p{m}","ranges":321,"hash":"c3d68d5ce4e00fb1"}
+{"pattern":"\\p{mark}","ranges":321,"hash":"c3d68d5ce4e00fb1"}
+{"pattern":"\\p{mathsymbol}","ranges":65,"hash":"189a181b57624fb9"}
+{"pattern":"\\p{mc}","ranges":190,"hash":"bed05f026a652e8c"}
+{"pattern":"\\p{me}","ranges":5,"hash":"1169ce260c342f96"}
+{"pattern":"\\p{mn}","ranges":357,"hash":"899a645e03cf9fcd"}
+{"pattern":"\\p{modifierletter}","ranges":75,"hash":"c71c210dd688f31a"}
+{"pattern":"\\p{modifiersymbol}","ranges":31,"hash":"031c554aeebc6a34"}
+{"pattern":"\\p{n}","ranges":144,"hash":"e42c1fa63af2d1ca"}
+{"pattern":"\\p{nd}","ranges":71,"hash":"4404b566886410f9"}
+{"pattern":"\\p{nl}","ranges":12,"hash":"d67cae3be2b35cb9"}
+{"pattern":"\\p{no}","ranges":72,"hash":"bfd2449588e34007"}
+{"pattern":"\\p{nonspacingmark}","ranges":357,"hash":"899a645e03cf9fcd"}
+{"pattern":"\\p{number}","ranges":144,"hash":"e42c1fa63af2d1ca"}
+{"pattern":"\\p{openpunctuation}","ranges":79,"hash":"cfdad343c3461c74"}
+{"pattern":"\\p{other}","ranges":736,"hash":"c45f7a3b11ce4639"}
+{"pattern":"\\p{otherletter}","ranges":528,"hash":"64dfe5a408b777f2"}
+{"pattern":"\\p{othernumber}","ranges":72,"hash":"bfd2449588e34007"}
+{"pattern":"\\p{otherpunctuation}","ranges":193,"hash":"7b3cebc1466fec67"}
+{"pattern":"\\p{othersymbol}","ranges":187,"hash":"190661e25bcb3675"}
+{"pattern":"\\p{p}","ranges":198,"hash":"00b340382fb031f4"}
+{"pattern":"\\p{paragraphseparator}","ranges":1,"hash":"2657394c09333460"}
+{"pattern":"\\p{pc}","ranges":6,"hash":"928a7aa0798efe6b"}
+{"pattern":"\\p{pd}","ranges":20,"hash":"98d2ad75a72f2562"}
+{"pattern":"\\p{pe}","ranges":76,"hash":"1db3c6f4ca07de00"}
+{"pattern":"\\p{pf}","ranges":10,"hash":"d20fd1e993a52e81"}
+{"pattern":"\\p{pi}","ranges":11,"hash":"b39a8ba1508edb3b"}
+{"pattern":"\\p{po}","ranges":193,"hash":"7b3cebc1466fec67"}
+{"pattern":"\\p{privateuse}","ranges":3,"hash":"baf5833db1a7b719"}
+{"pattern":"\\p{ps}","ranges":79,"hash":"cfdad343c3461c74"}
+{"pattern":"\\p{punct}","ranges":198,"hash":"00b340382fb031f4"}
+{"pattern":"\\p{punctuation}","ranges":198,"hash":"00b340382fb031f4"}
+{"pattern":"\\p{s}","ranges":236,"hash":"ebe8f03952ac1f0a"}
+{"pattern":"\\p{separator}","ranges":8,"hash":"49edf5697ae24705"}
+{"pattern":"\\p{sk}","ranges":31,"hash":"031c554aeebc6a34"}
+{"pattern":"\\p{sm}","ranges":65,"hash":"189a181b57624fb9"}
+{"pattern":"\\p{so}","ranges":187,"hash":"190661e25bcb3675"}
+{"pattern":"\\p{spaceseparator}","ranges":7,"hash":"3bb4233f2177a0bf"}
+{"pattern":"\\p{spacingmark}","ranges":190,"hash":"bed05f026a652e8c"}
+{"pattern":"\\p{surrogate}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{symbol}","ranges":236,"hash":"ebe8f03952ac1f0a"}
+{"pattern":"\\p{titlecaseletter}","ranges":10,"hash":"aee1650f170be123"}
+{"pattern":"\\p{unassigned}","ranges":731,"hash":"9ea58d5e390dabbd"}
+{"pattern":"\\p{uppercaseletter}","ranges":651,"hash":"be82e8fb219d074c"}
+{"pattern":"\\p{z}","ranges":8,"hash":"49edf5697ae24705"}
+{"pattern":"\\p{zl}","ranges":1,"hash":"7a4a5939f85d5cd6"}
+{"pattern":"\\p{zp}","ranges":1,"hash":"2657394c09333460"}
+{"pattern":"\\p{zs}","ranges":7,"hash":"3bb4233f2177a0bf"}
+{"pattern":"\\p{adlam}","ranges":3,"hash":"e8001d58313dd4a8"}
+{"pattern":"\\p{adlm}","ranges":3,"hash":"e8001d58313dd4a8"}
+{"pattern":"\\p{aghb}","ranges":2,"hash":"4fee10865ef91ab1"}
+{"pattern":"\\p{ahom}","ranges":3,"hash":"7c20e8b0af8bb792"}
+{"pattern":"\\p{anatolianhieroglyphs}","ranges":1,"hash":"8944d4c3f95adc84"}
+{"pattern":"\\p{arab}","ranges":59,"hash":"52c4ed56f12b989d"}
+{"pattern":"\\p{arabic}","ranges":59,"hash":"52c4ed56f12b989d"}
+{"pattern":"\\p{armenian}","ranges":4,"hash":"3b055e12aebe0fcf"}
+{"pattern":"\\p{armi}","ranges":2,"hash":"c53cc5ffb90fe40a"}
+{"pattern":"\\p{armn}","ranges":4,"hash":"3b055e12aebe0fcf"}
+{"pattern":"\\p{avestan}","ranges":2,"hash":"7d1770280e40408e"}
+{"pattern":"\\p{avst}","ranges":2,"hash":"7d1770280e40408e"}
+{"pattern":"\\p{bali}","ranges":2,"hash":"d9b8b0c4aba98286"}
+{"pattern":"\\p{balinese}","ranges":2,"hash":"d9b8b0c4aba98286"}
+{"pattern":"\\p{bamu}","ranges":2,"hash":"e48123689bca1f65"}
+{"pattern":"\\p{bamum}","ranges":2,"hash":"e48123689bca1f65"}
+{"pattern":"\\p{bass}","ranges":2,"hash":"01d7b1e5598bb487"}
+{"pattern":"\\p{bassavah}","ranges":2,"hash":"01d7b1e5598bb487"}
+{"pattern":"\\p{batak}","ranges":2,"hash":"e3edb63a70ca2e38"}
+{"pattern":"\\p{batk}","ranges":2,"hash":"e3edb63a70ca2e38"}
+{"pattern":"\\p{beng}","ranges":14,"hash":"e6ee5497206c714a"}
+{"pattern":"\\p{bengali}","ranges":14,"hash":"e6ee5497206c714a"}
+{"pattern":"\\p{bhaiksuki}","ranges":4,"hash":"4b7b0160250c4f3d"}
+{"pattern":"\\p{bhks}","ranges":4,"hash":"4b7b0160250c4f3d"}
+{"pattern":"\\p{bopo}","ranges":3,"hash":"5a75bba05f2bd5ed"}
+{"pattern":"\\p{bopomofo}","ranges":3,"hash":"5a75bba05f2bd5ed"}
+{"pattern":"\\p{brah}","ranges":3,"hash":"1b5576ad721cf345"}
+{"pattern":"\\p{brahmi}","ranges":3,"hash":"1b5576ad721cf345"}
+{"pattern":"\\p{brai}","ranges":1,"hash":"ee01784590ece5c6"}
+{"pattern":"\\p{braille}","ranges":1,"hash":"ee01784590ece5c6"}
+{"pattern":"\\p{bugi}","ranges":2,"hash":"71f2dd3512a721ab"}
+{"pattern":"\\p{buginese}","ranges":2,"hash":"71f2dd3512a721ab"}
+{"pattern":"\\p{buhd}","ranges":1,"hash":"4955ffe1f21e8c76"}
+{"pattern":"\\p{buhid}","ranges":1,"hash":"4955ffe1f21e8c76"}
+{"pattern":"\\p{cakm}","ranges":2,"hash":"24a5b0c9227b6ca0"}
+{"pattern":"\\p{canadianaboriginal}","ranges":3,"hash":"e6d4d9dc6e42e97e"}
+{"pattern":"\\p{cans}","ranges":3,"hash":"e6d4d9dc6e42e97e"}
+{"pattern":"\\p{cari}","ranges":1,"hash":"33ffd50bb72487d7"}
+{"pattern":"\\p{carian}","ranges":1,"hash":"33ffd50bb72487d7"}
+{"pattern":"\\p{caucasianalbanian}","ranges":2,"hash":"4fee10865ef91ab1"}
+{"pattern":"\\p{chakma}","ranges":2,"hash":"24a5b0c9227b6ca0"}
+{"pattern":"\\p{cham}","ranges":4,"hash":"4df3f69e36af0464"}
+{"pattern":"\\p{cher}","ranges":3,"hash":"c65ed0f83e781025"}
+{"pattern":"\\p{cherokee}","ranges":3,"hash":"c65ed0f83e781025"}
+{"pattern":"\\p{chorasmian}","ranges":1,"hash":"10857aa5f3bf917d"}
+{"pattern":"\\p{chrs}","ranges":1,"hash":"10857aa5f3bf917d"}
+{"pattern":"\\p{common}","ranges":174,"hash":"75830c91ab15983c"}
+{"pattern":"\\p{copt}","ranges":3,"hash":"346512a127b06800"}
+{"pattern":"\\p{coptic}","ranges":3,"hash":"346512a127b06800"}
+{"pattern":"\\p{cpmn}","ranges":1,"hash":"4e11670e1136986b"}
+{"pattern":"\\p{cprt}","ranges":6,"hash":"38e42d07313ed1be"}
+{"pattern":"\\p{cuneiform}","ranges":4,"hash":"1ad1ab4f4ada38e5"}
+{"pattern":"\\p{cypriot}","ranges":6,"hash":"38e42d07313ed1be"}
+{"pattern":"\\p{cyprominoan}","ranges":1,"hash":"4e11670e1136986b"}
+{"pattern":"\\p{cyrillic}","ranges":10,"hash":"fff238155ff1708a"}
+{"pattern":"\\p{cyrl}","ranges":10,"hash":"fff238155ff1708a"}
+{"pattern":"\\p{deseret}","ranges":1,"hash":"6073c8396c74bf0e"}
+{"pattern":"\\p{deva}","ranges":5,"hash":"aeb70f7a1ea2aae7"}
+{"pattern":"\\p{devanagari}","ranges":5,"hash":"aeb70f7a1ea2aae7"}
+{"pattern":"\\p{diak}","ranges":8,"hash":"e80a43b8733450fb"}
+{"pattern":"\\p{divesakuru}","ranges":8,"hash":"e80a43b8733450fb"}
+{"pattern":"\\p{dogr}","ranges":1,"hash":"b1aa543d589f7b1b"}
+{"pattern":"\\p{dogra}","ranges":1,"hash":"b1aa543d589f7b1b"}
+{"pattern":"\\p{dsrt}","ranges":1,"hash":"6073c8396c74bf0e"}
+{"pattern":"\\p{dupl}","ranges":5,"hash":"1dcdca7a38acf70c"}
+{"pattern":"\\p{duployan}","ranges":5,"hash":"1dcdca7a38acf70c"}
+{"pattern":"\\p{egyp}","ranges":2,"hash":"a86ba32fc888714c"}
+{"pattern":"\\p{egyptianhieroglyphs}","ranges":2,"hash":"a86ba32fc888714c"}
+{"pattern":"\\p{elba}","ranges":1,"hash":"591b607bf37956c5"}
+{"pattern":"\\p{elbasan}","ranges":1,"hash":"591b607bf37956c5"}
+{"pattern":"\\p{elym}","ranges":1,"hash":"82d5768429b3257f"}
+{"pattern":"\\p{elymaic}","ranges":1,"hash":"82d5768429b3257f"}
+{"pattern":"\\p{ethi}","ranges":36,"hash":"f0171b29ac7c48fe"}
+{"pattern":"\\p{ethiopic}","ranges":36,"hash":"f0171b29ac7c48fe"}
+{"pattern":"\\p{gara}","ranges":3,"hash":"c962821ab8fa82ba"}
+{"pattern":"\\p{garay}","ranges":3,"hash":"c962821ab8fa82ba"}
+{"pattern":"\\p{geor}","ranges":10,"hash":"4c58936dd2be5549"}
+{"pattern":"\\p{georgian}","ranges":10,"hash":"4c58936dd2be5549"}
+{"pattern":"\\p{glag}","ranges":6,"hash":"0cb8a14c82864eb7"}
+{"pattern":"\\p{glagolitic}","ranges":6,"hash":"0cb8a14c82864eb7"}
+{"pattern":"\\p{gong}","ranges":6,"hash":"a09bc4787ca18ca2"}
+{"pattern":"\\p{gonm}","ranges":7,"hash":"98d3763cd5fc81c0"}
+{"pattern":"\\p{goth}","ranges":1,"hash":"95344922e906a2b8"}
+{"pattern":"\\p{gothic}","ranges":1,"hash":"95344922e906a2b8"}
+{"pattern":"\\p{gran}","ranges":15,"hash":"37f1687b4ecc7949"}
+{"pattern":"\\p{grantha}","ranges":15,"hash":"37f1687b4ecc7949"}
+{"pattern":"\\p{greek}","ranges":36,"hash":"51bb504f8791823a"}
+{"pattern":"\\p{grek}","ranges":36,"hash":"51bb504f8791823a"}
+{"pattern":"\\p{gujarati}","ranges":14,"hash":"1784a96bc9409ef3"}
+{"pattern":"\\p{gujr}","ranges":14,"hash":"1784a96bc9409ef3"}
+{"pattern":"\\p{gukh}","ranges":1,"hash":"0defd56b3e4fa82c"}
+{"pattern":"\\p{gunjalagondi}","ranges":6,"hash":"a09bc4787ca18ca2"}
+{"pattern":"\\p{gurmukhi}","ranges":16,"hash":"fab9aef16a054107"}
+{"pattern":"\\p{guru}","ranges":16,"hash":"fab9aef16a054107"}
+{"pattern":"\\p{gurungkhema}","ranges":1,"hash":"0defd56b3e4fa82c"}
+{"pattern":"\\p{han}","ranges":22,"hash":"734b7ad74908c05f"}
+{"pattern":"\\p{hang}","ranges":14,"hash":"f8dcd7e6d412c5db"}
+{"pattern":"\\p{hangul}","ranges":14,"hash":"f8dcd7e6d412c5db"}
+{"pattern":"\\p{hani}","ranges":22,"hash":"734b7ad74908c05f"}
+{"pattern":"\\p{hanifirohingya}","ranges":2,"hash":"e07ede9a4135e94d"}
+{"pattern":"\\p{hano}","ranges":1,"hash":"a97aa8317634b5b5"}
+{"pattern":"\\p{hanunoo}","ranges":1,"hash":"a97aa8317634b5b5"}
+{"pattern":"\\p{hatr}","ranges":3,"hash":"c1832d8602af1fa6"}
+{"pattern":"\\p{hatran}","ranges":3,"hash":"c1832d8602af1fa6"}
+{"pattern":"\\p{hebr}","ranges":9,"hash":"062428b12d5eda12"}
+{"pattern":"\\p{hebrew}","ranges":9,"hash":"062428b12d5eda12"}
+{"pattern":"\\p{hira}","ranges":6,"hash":"86d2156257bf7d30"}
+{"pattern":"\\p{hiragana}","ranges":6,"hash":"86d2156257bf7d30"}
+{"pattern":"\\p{hluw}","ranges":1,"hash":"8944d4c3f95adc84"}
+{"pattern":"\\p{hmng}","ranges":5,"hash":"77ec78d41377a002"}
+{"pattern":"\\p{hmnp}","ranges":4,"hash":"8edd1a14742dd08a"}
+{"pattern":"\\p{hrkt}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{hung}","ranges":3,"hash":"5abd2f09126cca5e"}
+{"pattern":"\\p{imperialaramaic}","ranges":2,"hash":"c53cc5ffb90fe40a"}
+{"pattern":"\\p{inherited}","ranges":29,"hash":"504c89b728b130c8"}
+{"pattern":"\\p{inscriptionalpahlavi}","ranges":2,"hash":"4e92894b59908d9a"}
+{"pattern":"\\p{inscriptionalparthian}","ranges":2,"hash":"5bbf85285cf0502d"}
+{"pattern":"\\p{ital}","ranges":2,"hash":"78a3ef89dc02be96"}
+{"pattern":"\\p{java}","ranges":3,"hash":"eabda866dfaeb463"}
+{"pattern":"\\p{javanese}","ranges":3,"hash":"eabda866dfaeb463"}
+{"pattern":"\\p{kaithi}","ranges":2,"hash":"0a84df3990fb341a"}
+{"pattern":"\\p{kali}","ranges":2,"hash":"51ffbdff0de5b3b7"}
+{"pattern":"\\p{kana}","ranges":14,"hash":"6835da09e7c1db94"}
+{"pattern":"\\p{kannada}","ranges":13,"hash":"bf4b563c0838ea54"}
+{"pattern":"\\p{katakana}","ranges":14,"hash":"6835da09e7c1db94"}
+{"pattern":"\\p{katakanaorhiragana}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{kawi}","ranges":3,"hash":"e64870f9db71a078"}
+{"pattern":"\\p{kayahli}","ranges":2,"hash":"51ffbdff0de5b3b7"}
+{"pattern":"\\p{khar}","ranges":8,"hash":"c2f8469f7f90bd7c"}
+{"pattern":"\\p{kharoshthi}","ranges":8,"hash":"c2f8469f7f90bd7c"}
+{"pattern":"\\p{khitansmallscript}","ranges":3,"hash":"a64f3d9739beb534"}
+{"pattern":"\\p{khmer}","ranges":4,"hash":"7ac8eb415833b90a"}
+{"pattern":"\\p{khmr}","ranges":4,"hash":"7ac8eb415833b90a"}
+{"pattern":"\\p{khoj}","ranges":2,"hash":"5e4d1892929e6522"}
+{"pattern":"\\p{khojki}","ranges":2,"hash":"5e4d1892929e6522"}
+{"pattern":"\\p{khudawadi}","ranges":2,"hash":"d1c18b162fabfd10"}
+{"pattern":"\\p{kiratrai}","ranges":1,"hash":"87e13d3e08ba7974"}
+{"pattern":"\\p{kits}","ranges":3,"hash":"a64f3d9739beb534"}
+{"pattern":"\\p{knda}","ranges":13,"hash":"bf4b563c0838ea54"}
+{"pattern":"\\p{krai}","ranges":1,"hash":"87e13d3e08ba7974"}
+{"pattern":"\\p{kthi}","ranges":2,"hash":"0a84df3990fb341a"}
+{"pattern":"\\p{lana}","ranges":5,"hash":"208719890ff3ba4b"}
+{"pattern":"\\p{lao}","ranges":11,"hash":"1a832112e816f390"}
+{"pattern":"\\p{laoo}","ranges":11,"hash":"1a832112e816f390"}
+{"pattern":"\\p{latin}","ranges":39,"hash":"ca530deaf4ba0044"}
+{"pattern":"\\p{latn}","ranges":39,"hash":"ca530deaf4ba0044"}
+{"pattern":"\\p{lepc}","ranges":3,"hash":"1ce60f3366bbcaca"}
+{"pattern":"\\p{lepcha}","ranges":3,"hash":"1ce60f3366bbcaca"}
+{"pattern":"\\p{limb}","ranges":5,"hash":"44576bbef7da46bc"}
+{"pattern":"\\p{limbu}","ranges":5,"hash":"44576bbef7da46bc"}
+{"pattern":"\\p{lina}","ranges":3,"hash":"fa1ff490e4622367"}
+{"pattern":"\\p{linb}","ranges":7,"hash":"947532940a8e5393"}
+{"pattern":"\\p{lineara}","ranges":3,"hash":"fa1ff490e4622367"}
+{"pattern":"\\p{linearb}","ranges":7,"hash":"947532940a8e5393"}
+{"pattern":"\\p{lisu}","ranges":2,"hash":"eb7ecba08b16ed19"}
+{"pattern":"\\p{lyci}","ranges":1,"hash":"45343b00d3096cf4"}
+{"pattern":"\\p{lycian}","ranges":1,"hash":"45343b00d3096cf4"}
+{"pattern":"\\p{lydi}","ranges":2,"hash":"5ebfc45c0adaa7f7"}
+{"pattern":"\\p{lydian}","ranges":2,"hash":"5ebfc45c0adaa7f7"}
+{"pattern":"\\p{mahajani}","ranges":1,"hash":"b8ef40b39ea6cee8"}
+{"pattern":"\\p{mahj}","ranges":1,"hash":"b8ef40b39ea6cee8"}
+{"pattern":"\\p{maka}","ranges":1,"hash":"85cbd673f5fca0d1"}
+{"pattern":"\\p{makasar}","ranges":1,"hash":"85cbd673f5fca0d1"}
+{"pattern":"\\p{malayalam}","ranges":7,"hash":"7f39dbfe211574d8"}
+{"pattern":"\\p{mand}","ranges":2,"hash":"3dccaa783a944e3c"}
+{"pattern":"\\p{mandaic}","ranges":2,"hash":"3dccaa783a944e3c"}
+{"pattern":"\\p{mani}","ranges":2,"hash":"a068c0e88a741e58"}
+{"pattern":"\\p{manichaean}","ranges":2,"hash":"a068c0e88a741e58"}
+{"pattern":"\\p{marc}","ranges":3,"hash":"13dad48cab92ba98"}
+{"pattern":"\\p{marchen}","ranges":3,"hash":"13dad48cab92ba98"}
+{"pattern":"\\p{masaramgondi}","ranges":7,"hash":"98d3763cd5fc81c0"}
+{"pattern":"\\p{medefaidrin}","ranges":1,"hash":"ac323bb72efd0ed2"}
+{"pattern":"\\p{medf}","ranges":1,"hash":"ac323bb72efd0ed2"}
+{"pattern":"\\p{meeteimayek}","ranges":3,"hash":"ec52b4f6621d81fa"}
+{"pattern":"\\p{mend}","ranges":2,"hash":"a8a5bc841c8c5f50"}
+{"pattern":"\\p{mendekikakui}","ranges":2,"hash":"a8a5bc841c8c5f50"}
+{"pattern":"\\p{merc}","ranges":3,"hash":"46163806f14a365e"}
+{"pattern":"\\p{mero}","ranges":1,"hash":"a8d4b582b0e15715"}
+{"pattern":"\\p{meroiticcursive}","ranges":3,"hash":"46163806f14a365e"}
+{"pattern":"\\p{meroitichieroglyphs}","ranges":1,"hash":"a8d4b582b0e15715"}
+{"pattern":"\\p{miao}","ranges":3,"hash":"96a5df8738e37463"}
+{"pattern":"\\p{mlym}","ranges":7,"hash":"7f39dbfe211574d8"}
+{"pattern":"\\p{modi}","ranges":2,"hash":"b60963c4ecdbcb78"}
+{"pattern":"\\p{mong}","ranges":6,"hash":"981fc2f07fc95e06"}
+{"pattern":"\\p{mongolian}","ranges":6,"hash":"981fc2f07fc95e06"}
+{"pattern":"\\p{mro}","ranges":3,"hash":"5e8d53c877c02bfc"}
+{"pattern":"\\p{mroo}","ranges":3,"hash":"5e8d53c877c02bfc"}
+{"pattern":"\\p{mtei}","ranges":3,"hash":"ec52b4f6621d81fa"}
+{"pattern":"\\p{mult}","ranges":5,"hash":"29187dac4df131a9"}
+{"pattern":"\\p{multani}","ranges":5,"hash":"29187dac4df131a9"}
+{"pattern":"\\p{myanmar}","ranges":4,"hash":"3aea27fbed24c187"}
+{"pattern":"\\p{mymr}","ranges":4,"hash":"3aea27fbed24c187"}
+{"pattern":"\\p{nabataean}","ranges":2,"hash":"997d041e19c3fb22"}
+{"pattern":"\\p{nagm}","ranges":1,"hash":"7257038468b6e0db"}
+{"pattern":"\\p{nagmundari}","ranges":1,"hash":"7257038468b6e0db"}
+{"pattern":"\\p{nand}","ranges":3,"hash":"a6cdbc88da71fe04"}
+{"pattern":"\\p{nandinagari}","ranges":3,"hash":"a6cdbc88da71fe04"}
+{"pattern":"\\p{narb}","ranges":1,"hash":"c44899612b247f85"}
+{"pattern":"\\p{nbat}","ranges":2,"hash":"997d041e19c3fb22"}
+{"pattern":"\\p{newa}","ranges":2,"hash":"7d72063aa31ce774"}
+{"pattern":"\\p{newtailue}","ranges":4,"hash":"d30ffd2a536d209a"}
+{"pattern":"\\p{nko}","ranges":2,"hash":"28cbc85b19de4721"}
+{"pattern":"\\p{nkoo}","ranges":2,"hash":"28cbc85b19de4721"}
+{"pattern":"\\p{nshu}","ranges":2,"hash":"0119fe06cc82f0fb"}
+{"pattern":"\\p{nushu}","ranges":2,"hash":"0119fe06cc82f0fb"}
+{"pattern":"\\p{nyiakengpuachuehmong}","ranges":4,"hash":"8edd1a14742dd08a"}
+{"pattern":"\\p{ogam}","ranges":1,"hash":"30a1c2a1d84196a4"}
+{"pattern":"\\p{ogham}","ranges":1,"hash":"30a1c2a1d84196a4"}
+{"pattern":"\\p{olchiki}","ranges":1,"hash":"f8179396f4b879f4"}
+{"pattern":"\\p{olck}","ranges":1,"hash":"f8179396f4b879f4"}
+{"pattern":"\\p{oldhungarian}","ranges":3,"hash":"5abd2f09126cca5e"}
+{"pattern":"\\p{olditalic}","ranges":2,"hash":"78a3ef89dc02be96"}
+{"pattern":"\\p{oldnortharabian}","ranges":1,"hash":"c44899612b247f85"}
+{"pattern":"\\p{oldpermic}","ranges":1,"hash":"cd2635687328c123"}
+{"pattern":"\\p{oldpersian}","ranges":2,"hash":"cafde75bf1a51090"}
+{"pattern":"\\p{oldsogdian}","ranges":1,"hash":"862892bd5c949acd"}
+{"pattern":"\\p{oldsoutharabian}","ranges":1,"hash":"811431f7105a82b5"}
+{"pattern":"\\p{oldturkic}","ranges":1,"hash":"e94e430c82ff6328"}
+{"pattern":"\\p{olduyghur}","ranges":1,"hash":"226203666f66a48c"}
+{"pattern":"\\p{olonal}","ranges":2,"hash":"5e30e38b1329e63a"}
+{"pattern":"\\p{onao}","ranges":2,"hash":"5e30e38b1329e63a"}
+{"pattern":"\\p{oriya}","ranges":14,"hash":"4c08250ce913cd3d"}
+{"pattern":"\\p{orkh}","ranges":1,"hash":"e94e430c82ff6328"}
+{"pattern":"\\p{orya}","ranges":14,"hash":"4c08250ce913cd3d"}
+{"pattern":"\\p{osage}","ranges":2,"hash":"c922e1c8e3193e38"}
+{"pattern":"\\p{osge}","ranges":2,"hash":"c922e1c8e3193e38"}
+{"pattern":"\\p{osma}","ranges":2,"hash":"0bb6a2c72cd689cf"}
+{"pattern":"\\p{osmanya}","ranges":2,"hash":"0bb6a2c72cd689cf"}
+{"pattern":"\\p{ougr}","ranges":1,"hash":"226203666f66a48c"}
+{"pattern":"\\p{pahawhhmong}","ranges":5,"hash":"77ec78d41377a002"}
+{"pattern":"\\p{palm}","ranges":1,"hash":"6c061ae82146ec5d"}
+{"pattern":"\\p{palmyrene}","ranges":1,"hash":"6c061ae82146ec5d"}
+{"pattern":"\\p{pauc}","ranges":1,"hash":"25efcaff5d14858f"}
+{"pattern":"\\p{paucinhau}","ranges":1,"hash":"25efcaff5d14858f"}
+{"pattern":"\\p{perm}","ranges":1,"hash":"cd2635687328c123"}
+{"pattern":"\\p{phag}","ranges":1,"hash":"f4ab1717015cb852"}
+{"pattern":"\\p{phagspa}","ranges":1,"hash":"f4ab1717015cb852"}
+{"pattern":"\\p{phli}","ranges":2,"hash":"4e92894b59908d9a"}
+{"pattern":"\\p{phlp}","ranges":3,"hash":"348752b6eb38f0ab"}
+{"pattern":"\\p{phnx}","ranges":2,"hash":"9a99b85eed06ca9c"}
+{"pattern":"\\p{phoenician}","ranges":2,"hash":"9a99b85eed06ca9c"}
+{"pattern":"\\p{plrd}","ranges":3,"hash":"96a5df8738e37463"}
+{"pattern":"\\p{prti}","ranges":2,"hash":"5bbf85285cf0502d"}
+{"pattern":"\\p{psalterpahlavi}","ranges":3,"hash":"348752b6eb38f0ab"}
+{"pattern":"\\p{qaac}","ranges":3,"hash":"346512a127b06800"}
+{"pattern":"\\p{qaai}","ranges":29,"hash":"504c89b728b130c8"}
+{"pattern":"\\p{rejang}","ranges":2,"hash":"7daf4dbde17e5098"}
+{"pattern":"\\p{rjng}","ranges":2,"hash":"7daf4dbde17e5098"}
+{"pattern":"\\p{rohg}","ranges":2,"hash":"e07ede9a4135e94d"}
+{"pattern":"\\p{runic}","ranges":2,"hash":"d28e39f767b71c8e"}
+{"pattern":"\\p{runr}","ranges":2,"hash":"d28e39f767b71c8e"}
+{"pattern":"\\p{samaritan}","ranges":2,"hash":"ee9761b54070ed62"}
+{"pattern":"\\p{samr}","ranges":2,"hash":"ee9761b54070ed62"}
+{"pattern":"\\p{sarb}","ranges":1,"hash":"811431f7105a82b5"}
+{"pattern":"\\p{saur}","ranges":2,"hash":"5ecdf9ac1d68e57c"}
+{"pattern":"\\p{saurashtra}","ranges":2,"hash":"5ecdf9ac1d68e57c"}
+{"pattern":"\\p{sgnw}","ranges":3,"hash":"0f3befa61b973014"}
+{"pattern":"\\p{sharada}","ranges":1,"hash":"1b063d98481223d2"}
+{"pattern":"\\p{shavian}","ranges":1,"hash":"7c4e5101b5d6eac8"}
+{"pattern":"\\p{shaw}","ranges":1,"hash":"7c4e5101b5d6eac8"}
+{"pattern":"\\p{shrd}","ranges":1,"hash":"1b063d98481223d2"}
+{"pattern":"\\p{sidd}","ranges":2,"hash":"d6610ea1514db4b0"}
+{"pattern":"\\p{siddham}","ranges":2,"hash":"d6610ea1514db4b0"}
+{"pattern":"\\p{signwriting}","ranges":3,"hash":"0f3befa61b973014"}
+{"pattern":"\\p{sind}","ranges":2,"hash":"d1c18b162fabfd10"}
+{"pattern":"\\p{sinh}","ranges":13,"hash":"8bf73e390cb70427"}
+{"pattern":"\\p{sinhala}","ranges":13,"hash":"8bf73e390cb70427"}
+{"pattern":"\\p{sogd}","ranges":1,"hash":"f2c30fc708b41f3b"}
+{"pattern":"\\p{sogdian}","ranges":1,"hash":"f2c30fc708b41f3b"}
+{"pattern":"\\p{sogo}","ranges":1,"hash":"862892bd5c949acd"}
+{"pattern":"\\p{sora}","ranges":2,"hash":"d45465201e9baab3"}
+{"pattern":"\\p{sorasompeng}","ranges":2,"hash":"d45465201e9baab3"}
+{"pattern":"\\p{soyo}","ranges":1,"hash":"98b1e2bc5beb76be"}
+{"pattern":"\\p{soyombo}","ranges":1,"hash":"98b1e2bc5beb76be"}
+{"pattern":"\\p{sund}","ranges":2,"hash":"e939d0d55b9f8336"}
+{"pattern":"\\p{sundanese}","ranges":2,"hash":"e939d0d55b9f8336"}
+{"pattern":"\\p{sunu}","ranges":2,"hash":"66f4f12941188bd3"}
+{"pattern":"\\p{sunuwar}","ranges":2,"hash":"66f4f12941188bd3"}
+{"pattern":"\\p{sylo}","ranges":1,"hash":"a360d51d6cb1be91"}
+{"pattern":"\\p{sylotinagri}","ranges":1,"hash":"a360d51d6cb1be91"}
+{"pattern":"\\p{syrc}","ranges":4,"hash":"8e0573f30d050ff9"}
+{"pattern":"\\p{syriac}","ranges":4,"hash":"8e0573f30d050ff9"}
+{"pattern":"\\p{tagalog}","ranges":2,"hash":"4797a06a4ede3b6d"}
+{"pattern":"\\p{tagb}","ranges":3,"hash":"ad9b175492a912d6"}
+{"pattern":"\\p{tagbanwa}","ranges":3,"hash":"ad9b175492a912d6"}
+{"pattern":"\\p{taile}","ranges":2,"hash":"077e2952f7f2f6a0"}
+{"pattern":"\\p{taitham}","ranges":5,"hash":"208719890ff3ba4b"}
+{"pattern":"\\p{taiviet}","ranges":2,"hash":"3f6c03d1b827d8c2"}
+{"pattern":"\\p{takr}","ranges":2,"hash":"69be028b051bce33"}
+{"pattern":"\\p{takri}","ranges":2,"hash":"69be028b051bce33"}
+{"pattern":"\\p{tale}","ranges":2,"hash":"077e2952f7f2f6a0"}
+{"pattern":"\\p{talu}","ranges":4,"hash":"d30ffd2a536d209a"}
+{"pattern":"\\p{tamil}","ranges":18,"hash":"970dfcaa50df4f2a"}
+{"pattern":"\\p{taml}","ranges":18,"hash":"970dfcaa50df4f2a"}
+{"pattern":"\\p{tang}","ranges":4,"hash":"c52311867ec16e87"}
+{"pattern":"\\p{tangsa}","ranges":2,"hash":"6462854299bc1662"}
+{"pattern":"\\p{tangut}","ranges":4,"hash":"c52311867ec16e87"}
+{"pattern":"\\p{tavt}","ranges":2,"hash":"3f6c03d1b827d8c2"}
+{"pattern":"\\p{telu}","ranges":13,"hash":"82ef391be5f8518c"}
+{"pattern":"\\p{telugu}","ranges":13,"hash":"82ef391be5f8518c"}
+{"pattern":"\\p{tfng}","ranges":3,"hash":"7f84c7a343da58e3"}
+{"pattern":"\\p{tglg}","ranges":2,"hash":"4797a06a4ede3b6d"}
+{"pattern":"\\p{thaa}","ranges":1,"hash":"14c69edbbe899053"}
+{"pattern":"\\p{thaana}","ranges":1,"hash":"14c69edbbe899053"}
+{"pattern":"\\p{thai}","ranges":2,"hash":"09ef139bea2f25d9"}
+{"pattern":"\\p{tibetan}","ranges":7,"hash":"b3ae6a0034d0cf99"}
+{"pattern":"\\p{tibt}","ranges":7,"hash":"b3ae6a0034d0cf99"}
+{"pattern":"\\p{tifinagh}","ranges":3,"hash":"7f84c7a343da58e3"}
+{"pattern":"\\p{tirh}","ranges":2,"hash":"0b3c2278cd1be76e"}
+{"pattern":"\\p{tirhuta}","ranges":2,"hash":"0b3c2278cd1be76e"}
+{"pattern":"\\p{tnsa}","ranges":2,"hash":"6462854299bc1662"}
+{"pattern":"\\p{todhri}","ranges":1,"hash":"881347a08ea6b110"}
+{"pattern":"\\p{todr}","ranges":1,"hash":"881347a08ea6b110"}
+{"pattern":"\\p{toto}","ranges":1,"hash":"f94f022b82477ea9"}
+{"pattern":"\\p{tulutigalari}","ranges":11,"hash":"f02f64b9dab49bf4"}
+{"pattern":"\\p{tutg}","ranges":11,"hash":"f02f64b9dab49bf4"}
+{"pattern":"\\p{ugar}","ranges":2,"hash":"86785ca801feecba"}
+{"pattern":"\\p{ugaritic}","ranges":2,"hash":"86785ca801feecba"}
+{"pattern":"\\p{unknown}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{vai}","ranges":1,"hash":"a0bddf4ab3d602dd"}
+{"pattern":"\\p{vaii}","ranges":1,"hash":"a0bddf4ab3d602dd"}
+{"pattern":"\\p{vith}","ranges":8,"hash":"dc666eb5a716f166"}
+{"pattern":"\\p{vithkuqi}","ranges":8,"hash":"dc666eb5a716f166"}
+{"pattern":"\\p{wancho}","ranges":2,"hash":"690c8447871a7773"}
+{"pattern":"\\p{wara}","ranges":2,"hash":"d11f08441d013cfe"}
+{"pattern":"\\p{warangciti}","ranges":2,"hash":"d11f08441d013cfe"}
+{"pattern":"\\p{wcho}","ranges":2,"hash":"690c8447871a7773"}
+{"pattern":"\\p{xpeo}","ranges":2,"hash":"cafde75bf1a51090"}
+{"pattern":"\\p{xsux}","ranges":4,"hash":"1ad1ab4f4ada38e5"}
+{"pattern":"\\p{yezi}","ranges":3,"hash":"1c679dabe495c7a9"}
+{"pattern":"\\p{yezidi}","ranges":3,"hash":"1c679dabe495c7a9"}
+{"pattern":"\\p{yi}","ranges":2,"hash":"e9241e53477c1da8"}
+{"pattern":"\\p{yiii}","ranges":2,"hash":"e9241e53477c1da8"}
+{"pattern":"\\p{zanabazarsquare}","ranges":1,"hash":"5ac6ef259904ab17"}
+{"pattern":"\\p{zanb}","ranges":1,"hash":"5ac6ef259904ab17"}
+{"pattern":"\\p{zinh}","ranges":29,"hash":"504c89b728b130c8"}
+{"pattern":"\\p{zyyy}","ranges":174,"hash":"75830c91ab15983c"}
+{"pattern":"\\p{zzzz}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\pA","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pB","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pC","ranges":736,"hash":"c45f7a3b11ce4639"}
+{"pattern":"\\pD","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pE","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pF","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pG","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pH","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pI","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pJ","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pK","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pL","ranges":677,"hash":"ea49bc05d716543e"}
+{"pattern":"\\pM","ranges":321,"hash":"c3d68d5ce4e00fb1"}
+{"pattern":"\\pN","ranges":144,"hash":"e42c1fa63af2d1ca"}
+{"pattern":"\\pO","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pP","ranges":198,"hash":"00b340382fb031f4"}
+{"pattern":"\\pQ","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pR","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pS","ranges":236,"hash":"ebe8f03952ac1f0a"}
+{"pattern":"\\pT","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pU","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pV","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pW","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pX","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pY","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pZ","ranges":8,"hash":"49edf5697ae24705"}
+{"pattern":"\\pa","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pb","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pc","ranges":736,"hash":"c45f7a3b11ce4639"}
+{"pattern":"\\pd","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pe","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pf","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pg","error":"UnicodePropertyNotFound"}
+{"pattern":"\\ph","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pi","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pj","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pk","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pl","ranges":677,"hash":"ea49bc05d716543e"}
+{"pattern":"\\pm","ranges":321,"hash":"c3d68d5ce4e00fb1"}
+{"pattern":"\\pn","ranges":144,"hash":"e42c1fa63af2d1ca"}
+{"pattern":"\\po","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pp","ranges":198,"hash":"00b340382fb031f4"}
+{"pattern":"\\pq","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pr","error":"UnicodePropertyNotFound"}
+{"pattern":"\\ps","ranges":236,"hash":"ebe8f03952ac1f0a"}
+{"pattern":"\\pt","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pu","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pv","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pw","error":"UnicodePropertyNotFound"}
+{"pattern":"\\px","error":"UnicodePropertyNotFound"}
+{"pattern":"\\py","error":"UnicodePropertyNotFound"}
+{"pattern":"\\pz","ranges":8,"hash":"49edf5697ae24705"}
+{"pattern":"\\p{Any}","ranges":1,"hash":"b7396dfd1cf4021f"}
+{"pattern":"\\p{any}","ranges":1,"hash":"b7396dfd1cf4021f"}
+{"pattern":"\\p{ASCII}","ranges":1,"hash":"454a4ab9c21d540f"}
+{"pattern":"\\p{Assigned}","ranges":731,"hash":"bcbbb1932914a940"}
+{"pattern":"\\p{gc=Any}","ranges":1,"hash":"b7396dfd1cf4021f"}
+{"pattern":"\\p{gc=ASCII}","ranges":1,"hash":"454a4ab9c21d540f"}
+{"pattern":"\\p{gc=Assigned}","ranges":731,"hash":"bcbbb1932914a940"}
+{"pattern":"\\p{Decimal_Number}","ranges":71,"hash":"4404b566886410f9"}
+{"pattern":"\\p{gc=Decimal_Number}","ranges":71,"hash":"4404b566886410f9"}
+{"pattern":"\\p{White_Space}","ranges":10,"hash":"554cdb2eb36da378"}
+{"pattern":"\\p{is c}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{IS_C}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Is Cf}","ranges":21,"hash":"d514acbeadcfe98d"}
+{"pattern":"\\p{ISO_Comment}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Script=isc}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Age}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Script}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Script_Extensions}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Block}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Bidi_Class}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{Bidi_Class=L}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Block=Basic_Latin}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Line_Break=BA}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{ccc=0}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Alphabetic=Yes}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{Name=A}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{nope}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{gc=nope}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{sc=nope}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{scx=nope}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{age=nope}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{age=99.0}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{age=V99_0}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{gcb=nope}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{wb=nope}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{sb=nope}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{nope=Lu}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{=}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{gc=}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{=Lu}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{ }","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{é}","error":"UnicodePropertyNotFound"}
+{"pattern":"\\p{age=V16_0}","ranges":739,"hash":"436017ee8edc90ae"}
+{"pattern":"\\p{age=Unassigned}","error":"UnicodePropertyValueNotFound"}
+{"pattern":"\\p{age=na}","error":"UnicodePropertyValueNotFound"}
