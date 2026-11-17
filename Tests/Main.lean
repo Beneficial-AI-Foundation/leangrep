@@ -1,0 +1,11 @@
+import Tests.Harness
+import Tests.RegexSuite
+
+/-- Every test suite, by name. Add new suites here.
+`lake test` runs all; `lake test -- regex` runs those whose name starts with "regex". -/
+def suites : List (String × Tests.TestM Unit) := [
+  ("regex", Tests.RegexSuite.run)
+]
+
+def main (args : List String) : IO UInt32 :=
+  Tests.runSuites suites args

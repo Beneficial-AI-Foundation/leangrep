@@ -1,0 +1,253 @@
+# DECISIONS
+
+Decisions that bind every session. Three parts:
+
+1. **Given by the user**: fixed. Do not reopen without the user.
+2. **Made during planning**: each has a reason. Change one only through part 3.
+3. **Proposals and open questions**: where a session writes a proposed change instead of
+   silently redesigning (CLAUDE.md rule 4).
+
+## 1. Given by the user (2026-11-17)
+
+- **Goal.** A working Lean 4 executable whose output matches rg's for the in-scope features.
+- **No proofs for now.** `partial def` is allowed. Proofs may come in a later phase, mainly for
+  the pure core (regex, glob, gitignore), so keep the pure core separate from IO.
+- **FFI policy.** Pure Lean everywhere for now. File and directory IO uses Lean's standard
+  library only. Hot primitives (byte search etc.) go behind small interfaces in one dedicated
+  module, written in pure Lean. If profiling later shows a primitive is a real bottleneck, it
+  may get an `@[extern]` C implementation, provided it keeps the pure-Lean definition as its
+  logical body and is differential-tested against it. No `opaque` FFI in the pure core (regex,
+  glob, ignore, searcher, printer).
+- **Out of scope.** PCRE2 (`-P` / `--pcre2`), mmap, SIMD, non-UTF-8 encodings (`--encoding`),
+  parallel directory walking (single-threaded walker only), and compressed-file search (`-z`).
+- **Correctness before performance.** A slow but correct engine is fine.
+
+## 2. Made during planning (2026-11-17)
+
+### D-001 Port ripgrep 15.2.0, not the master checkout
+
+- Reference: `reference/ripgrep` at tag **15.2.0**, commit
+  `e89fff89ac9af12e8d4ce9d5fd07beb408ca730f` (2026-07-15).
+- The clone was at master `178cc027e283fd965cb72d0a7395b219eada170c`, 43 commits past the tag.
+  Those commits change `globset` and `ignore` (about 2,800 lines, including a new 1,363-line
+  `ignore/src/incremental.rs` and changed hidden-file and worktree rules). The installed `rg`,
+  which is the oracle for differential tests, is 15.2.0. Source and oracle must be the same
+  version, so the checkout was moved to the tag. **Awaiting user confirmation (Q-1).**
+
+### D-002 Dependency versions
+
+From `Cargo.lock` at tag 15.2.0, sha256 verified against the lockfile by
+`scripts/fetch-reference.sh`:
+
+| Crate | Version | In `reference/` as | Why fetched |
+|---|---|---|---|
+| regex | 1.13.0 | `regex-1.13.0` | requested; also holds `testdata/*.toml` |
+| regex-syntax | 0.8.11 | `regex-syntax-0.8.11` | requested |
+| regex-automata | 0.4.15 | `regex-automata-0.4.15` | requested |
+| memchr | 2.8.3 | `memchr-2.8.3` | requested |
+| aho-corasick | 1.1.4 | `aho-corasick-1.1.4` | to judge what can be skipped (all of it, see D-006, D-013) |
+| bstr | 1.13.0 | `bstr-1.13.0` | byte-string helpers used by every ripgrep crate |
+| walkdir | 2.5.0 | `walkdir-2.5.0` | the walker under `ignore` |
+| same-file | 1.0.6 | `same-file-1.0.6` | symlink-loop and stdout-file checks |
+| termcolor | 1.4.1 | `termcolor-1.4.1` | the exact ANSI escape sequences |
+| lexopt | 0.3.2 | `lexopt-0.3.2` | command-line lexing rules |
+
+Not in ripgrep's lockfile, pinned by hash in the fetch script:
+
+- `regex-test` 0.1.1 (`reference/regex-test-0.1.1`): defines the TOML test format.
+- `reference/regex-fowler-1.13.0`: the three `testdata/fowler/*.toml` files from the
+  `rust-lang/regex` repository at tag `1.13.0`. The regex crate tarball leaves them out, but
+  regex-automata's test suite loads them.
+
+Master's lockfile has regex 1.13.1, regex-automata 0.4.18 and aho-corasick 1.1.5; those are
+not used because of D-001.
+
+### D-003 `reference/` is not committed
+
+`reference/` is gitignored (about 22 MB, and `reference/ripgrep` is its own git repository).
+`scripts/fetch-reference.sh` recreates it exactly. Everything the tests need from it is
+copied or generated into `testdata/` and committed, so `lake build` and `lake test` work
+without `reference/`.
+
+### D-004 Toolchain: Lean 4.35.0, no external packages
+
+- `lean-toolchain` pins `leanprover/lean4:v4.35.0`, the newest stable release installed.
+  elan's default here is `v4.29.0-rc1`; a release candidate is a poor pin for a long project,
+  and newer releases have more of the standard library this port needs (`ByteSlice`,
+  `Std.HashMap`, `Std.TreeMap`). **Awaiting user confirmation (Q-2).**
+- No Lake dependencies (no Mathlib, no Batteries). Core Lean plus the bundled `Std` only.
+  Adding a dependency needs a proposal in part 3.
+- Changing the toolchain is a proposal too: it can change behaviour and build times.
+
+### D-005 Layout: one library, modules mirror the Rust crates, IO fenced by path
+
+- One Lake library `Leangrep`; one module tree per Rust crate (table in CLAUDE.md).
+- Inside a crate's tree, files mirror the Rust files (`regex-syntax/src/hir/translate.rs`
+  becomes `Leangrep/RegexSyntax/Hir/Translate.lean`). PORT_MAP.md is the full mapping.
+- **Pure core vs IO.** A module may mention `IO` only if it is under `Leangrep/Core/`,
+  `Leangrep/Cli/`, `Leangrep/Walkdir*`, or is named `IO.lean` or sits under an `IO/`
+  directory. Everything else is the pure core. `scripts/lint.sh` enforces this. Reason: the
+  user wants the pure core separable for later proofs, and a path rule is checkable by grep.
+- Rust code that is generic over `io::Read` / `io::Write` (searcher, printer) becomes Lean
+  code generic over a monad, or code that fills a byte buffer. The exact shapes are fixed by
+  the Phase 1 signature tasks (PLAN.md P1.6).
+
+### D-006 Regex engine: Thompson NFA + PikeVM first; no DFAs
+
+- Port the Thompson NFA compiler and the **PikeVM** first. `meta::Regex` is ported as a thin
+  facade that always runs the PikeVM.
+- Reason: every `meta` strategy returns identical results (verified in
+  `regex-automata/src/meta/strategy.rs`: each fast path falls back to `search_nofail`, which
+  ends at the PikeVM). The PikeVM is the only engine that supports everything: all look-around
+  assertions including Unicode word boundaries, captures, multiple patterns, anchored and
+  earliest searches, any haystack length.
+- **Skip:** dense DFA, sparse DFA, lazy DFA (`hybrid`), one-pass DFA, the reverse-suffix,
+  reverse-inner and reverse-anchored strategies, and the reverse NFA they need. Together that
+  is about 14,000 of regex-automata's 28,000 code lines, and all of it is optimisation.
+- **Later, only for speed (PLAN.md Phase 12):** the bounded backtracker (about 600 lines,
+  faster on short haystacks, needs the PikeVM as its fallback anyway), literal prefilters, and
+  inner-literal line skipping. A lazy DFA is the realistic route to good throughput but is a
+  large port; decide after profiling.
+
+### D-007 Unicode tables are embedded text, not Lean literals
+
+- regex-syntax's Unicode tables are about 33,000 lines of range literals. Measured on
+  v4.35.0: an `Array (UInt32 × UInt32)` literal with 800 entries compiles; one with 4,000
+  entries fails with "maximum recursion depth has been reached".
+- So tables are generated by a script from `regex-syntax/src/unicode_tables/*.rs` into
+  compact text files, embedded with `include_str`, and decoded on first use. The decode
+  functions are ordinary pure Lean, so nothing is hidden from a later proof.
+- Measured: `include_str` of a 4,000-range table plus a decode compiles and runs fine.
+
+### D-008 Bytes and strings
+
+- Haystacks, file contents and printer output are `ByteArray` (with offsets, or `ByteSlice`).
+  They are not assumed to be UTF-8, exactly as in ripgrep.
+- Patterns and command-line arguments are `String`.
+- **Known divergence:** file names and arguments that are not valid UTF-8 are unsupported.
+  Measured: `System.FilePath.readDir` returns such a name with U+FFFD in place of the bad
+  bytes, and the file can then not be opened. rg handles them. SCOPE.md lists this.
+
+### D-009 The port behaves like `rg -j1 --no-mmap`
+
+- Single-threaded walking and no mmap are user decisions. `scripts/difftest.sh` therefore
+  prepends `-j1 --no-mmap` to every command line for both binaries.
+- Reason for `-j1`: with more threads rg prints files in a nondeterministic order.
+- Reason for `--no-mmap`: with mmap, rg detects binary files differently (it checks the first
+  64 KB and then only the lines it reports; see `SliceByLine::run` in
+  `searcher/src/searcher/glue.rs`), so output can differ from the buffered reader path that
+  the CLI will use. By default rg uses mmap when given at most 10 paths that are all files
+  (`hiargs.rs`).
+- Consequence: `-j/--threads` and `--mmap/--no-mmap` are core-tier flags that are accepted and
+  ignored.
+
+### D-010 The oracle is rg 15.2.0
+
+`scripts/difftest.sh` refuses to run against any other rg version. If the system rg is
+upgraded, build the pinned one (command in TESTING.md) and set `RG`.
+
+### D-011 Regex test data: TOML converted to JSON, JSON committed
+
+Lean's standard library has no TOML parser. `scripts/gen-regex-testdata.py` (Python
+`tomllib`) converts the TOML files to normalized JSON in `testdata/regex/`, applying the
+`regex-test` crate's defaults and unescaping, so the Lean runner only decodes plain fields.
+The JSON is committed (D-003).
+
+### D-012 Golden data from a small Rust helper for the pure core
+
+For layers with no end-to-end test yet (regex parser, HIR translator, glob to regex,
+gitignore matching), a small Rust program under `tools/oracle/` links the reference crates by
+path and dumps their results for a corpus of inputs. The dumps are committed under
+`testdata/golden/` and the Lean tests compare against them. Verified during planning: such a
+helper builds offline in under two seconds against `reference/regex-syntax-0.8.11`, and
+`Hir`'s `Display` output spells out every class range, so it also checks the Unicode tables
+and case folding. Details in TESTING.md. Reason: porting thousands of lines of Rust unit
+tests that build ASTs by hand costs far more than comparing printed forms.
+
+### D-013 Semantics first, strategies later
+
+Where Rust has a general path plus fast paths with the same results, port the general path
+first and leave the fast paths to Phase 12. This applies to: `meta` strategies (D-006),
+`globset`'s match strategies (literal, basename, extension, prefix, suffix; port the regex
+strategy only), Aho-Corasick (used only by those fast paths, so the whole crate is skipped),
+`grep-regex`'s inner-literal extraction, and `memmem` (naive search first).
+
+### D-014 Linux only, and three heuristics forced by the standard library
+
+Lean's `IO.FS.Metadata` has no device or inode number and its `FileType` has only `dir`,
+`file`, `symlink`, `other`. Measured on Linux with v4.35.0:
+
+- **Is stdin readable?** (rg searches stdin instead of `./` when stdin is a file, FIFO or
+  socket.) `metadata "/dev/stdin"` gives `file` for a file and `other` for both a pipe and
+  `/dev/null`. `IO.FS.realPath "/dev/stdin"` fails for a pipe and returns `/dev/null` for
+  `/dev/null`. Rule: readable if `file`, or if `other` and `realPath` fails.
+- **Is this file our own stdout?** (rg skips it.) Compare `realPath "/proc/self/fd/1"` with
+  the candidate's `realPath`.
+- **Symlink loops** (`-L`): compare `realPath` of a directory with those of its ancestors,
+  instead of walkdir's device and inode comparison.
+
+All three are Linux-specific. Windows-only code paths in ripgrep are skipped. macOS is not a
+target. An exact port would need `fstat` through FFI, which the FFI policy rules out for now.
+
+### D-015 What "output matches" means
+
+stdout must match byte for byte and the exit code must match. For stderr, only "wrote
+something" versus "wrote nothing" must match; the message text is not compared, because Lean's
+IO error strings differ from Rust's. `--help` and `--version` print our own text.
+**Awaiting user confirmation (Q-3).**
+
+### D-016 Extra lint rules
+
+`scripts/lint.sh` also rejects `@[implemented_by]` and `unsafe` in the pure core. Reason: they
+replace a definition with code that is not checked against it, the same problem the FFI
+policy has with `opaque`. A panic must carry a trailing `-- unreachable: <why>` comment, which
+is how lint tells a real invariant from a placeholder.
+
+### D-017 Byte-order marks
+
+rg strips a UTF-8 BOM and, by default and without `--encoding`, transcodes files that start
+with a UTF-16 BOM. Stripping the UTF-8 BOM is in scope (core). UTF-16 transcoding is treated
+as part of "non-UTF-8 encodings" and so is out of scope: such files are seen as binary.
+**Awaiting user confirmation (Q-4).**
+
+### D-018 Test layout
+
+- Lean test code lives in `Tests/` and builds into one driver, `leangrep_test`, run by
+  `lake test`. Test data lives in `testdata/` (not `tests/`, which would collide with `Tests/`
+  on case-insensitive file systems).
+- A skipped test is never a pass. PLAN.md "done when" lines say how many skips may remain.
+
+### D-019 This session's commit is on branch `planning`
+
+`main` had no commits. The planning commit is on a branch named `planning` rather than
+`main`, so the plan can be reviewed before it becomes the default branch.
+**Branch policy for later sessions is open (Q-5).**
+
+## 3. Proposals and open questions
+
+### Open questions for the user
+
+- **Q-1 (D-001).** OK to port tag 15.2.0 rather than master? If you want master, the oracle
+  must be built from source and PORT_MAP.md gains `ignore/src/incremental.rs`.
+- **Q-2 (D-004).** OK to pin Lean v4.35.0 instead of your elan default v4.29.0-rc1?
+- **Q-3 (D-015).** Is "stdout and exit code exact, stderr only present or absent" the right
+  bar? Is our own `--help` text acceptable?
+- **Q-4 (D-017).** Should files with a UTF-16 BOM be transcoded as rg does by default? The
+  decoder itself is small; it was left out only because encodings are out of scope.
+- **Q-5 (D-019).** Should sessions commit straight to `main`, or to a branch per session?
+- **Q-6 (SCOPE.md).** Review the three tiers. The placements most likely to be wrong are
+  listed at the top of SCOPE.md.
+- **Q-7 (D-014).** Is Linux-only acceptable, including the three `/dev/stdin` and
+  `/proc/self/fd` heuristics? The alternative is a small `fstat` FFI shim outside the pure
+  core, which needs a change to the FFI policy.
+- **Q-8 (D-008).** Is it acceptable that files whose names are not valid UTF-8 are skipped
+  with an error?
+
+### Proposals
+
+None yet. Format for a new entry:
+
+```
+### PR-<n> <title>            (<date>, session <n>, status: proposed | accepted | rejected)
+What I want to change, which decision or module it touches, why, and what it costs.
+```

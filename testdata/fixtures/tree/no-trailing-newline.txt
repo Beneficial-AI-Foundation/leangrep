@@ -1,0 +1,2 @@
+first line
+the last line has a needle and no newline

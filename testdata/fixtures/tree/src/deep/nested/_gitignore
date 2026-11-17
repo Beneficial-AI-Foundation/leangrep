@@ -1,0 +1,3 @@
+/local-only.txt
+*.rs
+!keep.rs

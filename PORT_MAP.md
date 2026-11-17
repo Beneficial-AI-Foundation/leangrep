@@ -1,0 +1,325 @@
+# PORT_MAP
+
+Every relevant Rust source file, the Lean module it is ported to, and its status. Update the
+status column at the end of every session (CLAUDE.md rule 9).
+
+- **Status** is one of `not started`, `in progress`, `done`, `skipped`. A file is `done` only
+  when every task in its Task column is `[x]` in PLAN.md.
+- **Skipped** rows give the reason. "out of scope" refers to DECISIONS.md part 1; D-nnn to a
+  planning decision there.
+- **Code lines** are non-blank, non-comment Rust lines without unit-test modules, measured at
+  planning time. A directory row sums its files.
+- **Task** `P12` means the performance phase, which has no numbered tasks yet.
+- A Lean path here is the planned location. If a session needs a different split, it logs the
+  reason in PROGRESS.md and updates this file (CLAUDE.md rule 5).
+
+Reference versions: ripgrep 15.2.0 and the crate versions in DECISIONS.md D-002.
+
+## memchr 2.8.3
+
+Rust paths are relative to `reference/memchr-2.8.3/src/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `memchr.rs` | 440 | `Leangrep/Memchr.lean` | P1.1 | not started |  |
+| `arch/all/memchr.rs` | 474 | `Leangrep/Memchr.lean` | P1.1 | not started | Portable fallbacks; the algorithms to follow. |
+| `memmem/` | 957 | `Leangrep/Memchr.lean` | P1.1 | not started | Naive search first; the searcher selection logic is not ported. |
+| `arch/all/twoway.rs` | 421 | `Leangrep/Memchr.lean` | P12 | not started | Two-Way substring search; performance only. |
+| `arch/all/rabinkarp.rs` | 209 | - | - | skipped | Performance only; revisit in Phase 12. |
+| `arch/all/shiftor.rs` | 41 | - | - | skipped | Performance only. |
+| `arch/all/packedpair/` | 398 | - | - | skipped | SIMD prefilter heuristics (out of scope). |
+| `arch/all/mod.rs` | 61 | - | - | skipped | Small helpers (`is_prefix`, `is_suffix`); inline where needed. |
+| `arch/x86_64/` | 1,412 | - | - | skipped | SIMD (out of scope). |
+| `arch/aarch64/` | 596 | - | - | skipped | SIMD (out of scope). |
+| `arch/wasm32/` | 573 | - | - | skipped | SIMD (out of scope). |
+| `arch/generic/` | 873 | - | - | skipped | SIMD (out of scope). |
+| `arch/mod.rs` | 13 | - | - | skipped | Module glue. |
+| `vector.rs` | 289 | - | - | skipped | SIMD (out of scope). |
+| `cow.rs` | 79 | - | - | skipped | Rust ownership plumbing. |
+| `ext.rs` | 31 | - | - | skipped | Rust pointer helpers. |
+| `lib.rs` | 170 | - | - | skipped | Module glue. |
+| `macros.rs` | 15 | - | - | skipped | Rust macros. |
+| `tests/` | 983 | `Tests/` | P1.1 | not started | Source of edge cases; property tests are written fresh. |
+
+## bstr 1.13.0
+
+Rust paths are relative to `reference/bstr-1.13.0/src/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `utf8.rs` | 777 | `Leangrep/Bstr/Utf8.lean` | P1.2 | not started |  |
+| `ext_slice.rs` | 1,094 | `Leangrep/Bstr/ByteSlice.lean` | P1.2 | not started | Only the functions ripgrep calls (listed in P1.2). |
+| `escape_bytes.rs` | 322 | `Leangrep/Bstr/Escape.lean` | P1.2 | not started |  |
+| `ext_vec.rs` | 417 | - | - | skipped | `push_str` and friends are `ByteArray` appends in Lean. |
+| `ascii.rs` | 181 | - | - | skipped | ASCII fast paths; performance only. |
+| `byteset/` | 352 | - | - | skipped | Performance only. |
+| `unicode/` | 721 | - | - | skipped | Grapheme, word and sentence segmentation; ripgrep does not use it. |
+| `io.rs` | 231 | - | - | skipped | Line reading over `io::BufRead`; the searcher has its own. |
+| `bstr.rs` | 40 | - | - | skipped | Rust type plumbing. |
+| `bstring.rs` | 49 | - | - | skipped | Rust type plumbing. |
+| `impls.rs` | 1,151 | - | - | skipped | Rust trait impls. |
+| `lib.rs` | 383 | - | - | skipped | Module glue. |
+| `tests.rs` | 24 | - | - | skipped | Test data for segmentation. |
+
+## regex-syntax 0.8.11
+
+Rust paths are relative to `reference/regex-syntax-0.8.11/src/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `ast/mod.rs` | 1,119 | `Leangrep/RegexSyntax/Ast.lean` | P1.3 | not started |  |
+| `ast/parse.rs` | 1,727 | `Leangrep/RegexSyntax/Ast/Parse.lean` | P2.2 to P2.5 | not started |  |
+| `ast/print.rs` | 345 | `Leangrep/RegexSyntax/Ast/Print.lean` | P2.2 | not started |  |
+| `ast/visitor.rs` | 361 | - | - | skipped | Heap-based traversal to avoid stack overflow in Rust. Lean code recurses; the nest limit bounds depth. |
+| `hir/mod.rs` | 1,523 | `Leangrep/RegexSyntax/Hir.lean` | P1.3, P2.6, P2.9, P2.10 | not started |  |
+| `hir/interval.rs` | 361 | `Leangrep/RegexSyntax/Hir/Interval.lean` | P2.6 | not started |  |
+| `hir/translate.rs` | 1,042 | `Leangrep/RegexSyntax/Hir/Translate.lean` | P2.11, P2.12 | not started |  |
+| `hir/print.rs` | 256 | `Leangrep/RegexSyntax/Hir/Print.lean` | P2.9 | not started |  |
+| `hir/visitor.rs` | 130 | - | - | skipped | Same reason as `ast/visitor.rs`. |
+| `hir/literal.rs` | 888 | `Leangrep/RegexSyntax/Hir/Literal.lean` | P12 | not started | Literal extraction; only prefilters need it. |
+| `unicode.rs` | 610 | `Leangrep/RegexSyntax/Unicode.lean` | P2.7, P2.8 | not started |  |
+| `unicode_tables/` | 33,292 | `Leangrep/RegexSyntax/UnicodeTables.lean + UnicodeTables/*.txt` | P2.7, P2.8 | not started | Generated data, embedded with `include_str` (D-007). |
+| `utf8.rs` | 295 | `Leangrep/RegexSyntax/Utf8.lean` | P2.13 | not started |  |
+| `parser.rs` | 76 | `Leangrep/RegexSyntax/Parser.lean` | P2.12 | not started |  |
+| `lib.rs` | 206 | `Leangrep/RegexSyntax.lean` | P2.12 | not started | `escape`, `escape_into`, `is_meta_character`, `is_word_byte`. |
+| `error.rs` | 190 | `Leangrep/RegexSyntax/Error.lean` | P1.3 | not started | Error types; the multi-line caret formatting is optional. |
+| `rank.rs` | 258 | - | P12 | skipped | Byte frequency ranks for literal heuristics; performance only. |
+| `debug.rs` | 81 | - | - | skipped | Rust `Debug` helpers. |
+| `either.rs` | 5 | - | - | skipped | Rust helper type. |
+
+## regex-automata 0.4.15
+
+Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `util/primitives.rs` | 443 | `Leangrep/RegexAutomata/Util/Primitives.lean` | P1.4 | not started |  |
+| `util/search.rs` | 529 | `Leangrep/RegexAutomata/Util/Search.lean` | P1.4 | not started |  |
+| `util/look.rs` | 928 | `Leangrep/RegexAutomata/Util/Look.lean` | P3.2, P3.3 | not started |  |
+| `util/captures.rs` | 626 | `Leangrep/RegexAutomata/Util/Captures.lean` | P3.4 | not started |  |
+| `util/sparse_set.rs` | 131 | `Leangrep/RegexAutomata/Util/SparseSet.lean` | P3.9 | not started |  |
+| `util/iter.rs` | 321 | `Leangrep/RegexAutomata/Util/Iter.lean` | P3.10 | not started |  |
+| `util/empty.rs` | 203 | `Leangrep/RegexAutomata/Util/Empty.lean` | P3.10 | not started |  |
+| `util/utf8.rs` | 94 | `Leangrep/RegexAutomata/Util/Utf8.lean` | P3.3 | not started | May simply re-export `Leangrep/Bstr/Utf8.lean`. |
+| `util/syntax.rs` | 187 | `Leangrep/RegexAutomata/Util/Syntax.lean` | P3.11 | not started |  |
+| `util/unicode_data/` | 806 | - | - | skipped | Duplicate of regex-syntax's `perl_word` table; reuse that one. |
+| `util/prefilter/mod.rs` | 314 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12 | not started | Performance only. |
+| `util/prefilter/memchr.rs` | 168 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12 | not started | Performance only. |
+| `util/prefilter/memmem.rs` | 82 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12 | not started | Performance only. |
+| `util/prefilter/byteset.rs` | 52 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12 | not started | Performance only. |
+| `util/prefilter/aho_corasick.rs` | 100 | - | - | skipped | Aho-Corasick is not ported (D-013). |
+| `util/prefilter/teddy.rs` | 103 | - | - | skipped | SIMD (out of scope). |
+| `util/alphabet.rs` | 701 | - | - | skipped | Byte classes for DFAs (D-006). |
+| `util/determinize/` | 832 | - | - | skipped | DFA construction (D-006). |
+| `util/start.rs` | 160 | - | - | skipped | DFA start states (D-006). |
+| `util/wire.rs` | 573 | - | - | skipped | DFA serialisation. |
+| `util/pool.rs` | 391 | - | - | skipped | Thread-safe cache pool; single-threaded here. |
+| `util/lazy.rs` | 187 | - | - | skipped | Lazy statics. |
+| `util/int.rs` | 197 | - | - | skipped | Integer conversion helpers. |
+| `util/memchr.rs` | 80 | - | - | skipped | Re-export shim; use `Leangrep/Memchr.lean`. |
+| `util/escape.rs` | 61 | - | - | skipped | Rust `Debug` helpers. |
+| `util/interpolate.rs` | 189 | - | - | skipped | ripgrep uses grep-matcher's own interpolation. |
+| `util/mod.rs` | 53 | - | - | skipped | Module glue. |
+| `nfa/thompson/nfa.rs` | 653 | `Leangrep/RegexAutomata/Nfa/Thompson/Nfa.lean` | P3.5 | not started |  |
+| `nfa/thompson/builder.rs` | 439 | `Leangrep/RegexAutomata/Nfa/Thompson/Builder.lean` | P3.5 | not started |  |
+| `nfa/thompson/error.rs` | 120 | `Leangrep/RegexAutomata/Nfa/Thompson/Error.lean` | P3.5 | not started |  |
+| `nfa/thompson/compiler.rs` | 857 | `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean` | P3.6 to P3.8 | not started | Forward compilation only. |
+| `nfa/thompson/map.rs` | 127 | `Leangrep/RegexAutomata/Nfa/Thompson/Map.lean` | P3.8 | not started |  |
+| `nfa/thompson/pikevm.rs` | 864 | `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` | P3.9, P3.10 | not started |  |
+| `nfa/thompson/backtrack.rs` | 604 | `Leangrep/RegexAutomata/Nfa/Thompson/Backtrack.lean` | P12 | not started | Performance only (D-006). |
+| `nfa/thompson/range_trie.rs` | 528 | - | - | skipped | Only used to compile reverse NFAs, which only DFAs need. |
+| `nfa/thompson/literal_trie.rs` | 239 | - | - | skipped | Optimises alternations of literals; same results without it. |
+| `nfa/thompson/mod.rs` | 73 | - | - | skipped | Module glue. |
+| `nfa/mod.rs` | 48 | - | - | skipped | Module glue. |
+| `meta/regex.rs` | 810 | `Leangrep/RegexAutomata/Meta/Regex.lean` | P3.11 | not started | Facade over the PikeVM. |
+| `meta/strategy.rs` | 1,494 | `Leangrep/RegexAutomata/Meta/Strategy.lean` | P3.11 | not started | Only the `Core` fallback path; other strategies skipped (D-006). |
+| `meta/error.rs` | 133 | `Leangrep/RegexAutomata/Meta/Error.lean` | P3.11 | not started |  |
+| `meta/wrappers.rs` | 1,103 | - | - | skipped | Wrappers that choose among engines (D-006). |
+| `meta/limited.rs` | 204 | - | - | skipped | Bounded reverse DFA search (D-006). |
+| `meta/stopat.rs` | 184 | - | - | skipped | DFA search helpers (D-006). |
+| `meta/reverse_inner.rs` | 141 | - | - | skipped | Reverse-inner strategy (D-006). |
+| `meta/literal.rs` | 51 | - | - | skipped | Detects pure literal alternations for Aho-Corasick (D-013). |
+| `meta/mod.rs` | 55 | - | - | skipped | Module glue. |
+| `dfa/` | 7,784 | - | - | skipped | Dense, sparse and one-pass DFAs (D-006). |
+| `hybrid/` | 2,448 | - | - | skipped | Lazy DFA (D-006); reconsider in Phase 12. |
+| `lib.rs` | 510 | - | - | skipped | Module glue. |
+| `macros.rs` | 15 | - | - | skipped | Rust macros. |
+
+## grep-matcher (ripgrep/crates/matcher)
+
+Rust paths are relative to `reference/ripgrep/crates/matcher/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `src/lib.rs` | 779 | `Leangrep/Matcher.lean` | P1.5, P4.1 | not started |  |
+| `src/interpolate.rs` | 109 | `Leangrep/Matcher/Interpolate.lean` | P4.1 | not started |  |
+| `tests/` | 275 | `Tests/` | P4.1 | not started |  |
+
+## grep-regex (ripgrep/crates/regex)
+
+Rust paths are relative to `reference/ripgrep/crates/regex/src/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `config.rs` | 230 | `Leangrep/GrepRegex/Config.lean`, `GrepRegex/Api.lean` | P1.5, P4.2 | not started |  |
+| `ast.rs` | 111 | `Leangrep/GrepRegex/Ast.lean` | P4.2 | not started |  |
+| `strip.rs` | 81 | `Leangrep/GrepRegex/Strip.lean` | P4.2 | not started |  |
+| `ban.rs` | 50 | `Leangrep/GrepRegex/Ban.lean` | P4.2 | not started |  |
+| `non_matching.rs` | 71 | `Leangrep/GrepRegex/NonMatching.lean` | P4.2 | not started |  |
+| `error.rs` | 61 | `Leangrep/GrepRegex/Error.lean` | P4.2 | not started |  |
+| `matcher.rs` | 265 | `Leangrep/GrepRegex/Matcher.lean` | P4.3 | not started |  |
+| `literal.rs` | 426 | `Leangrep/GrepRegex/Literal.lean` | P12 | not started | Inner-literal line skipping; performance only. |
+| `lib.rs` | 16 | `Leangrep/GrepRegex.lean` | P4.3 | not started |  |
+
+## grep-searcher (ripgrep/crates/searcher)
+
+Rust paths are relative to `reference/ripgrep/crates/searcher/src/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `sink.rs` | 338 | `Leangrep/Searcher/Sink.lean` | P1.6 | not started |  |
+| `lines.rs` | 124 | `Leangrep/Searcher/Lines.lean` | P5.1 | not started |  |
+| `testutil.rs` | 532 | `Tests/SearcherUtil.lean` | P5.2 | not started |  |
+| `searcher/core.rs` | 636 | `Leangrep/Searcher/Core.lean` | P5.3 to P5.5 | not started | Multi-line parts in P11.6. |
+| `searcher/glue.rs` | 293 | `Leangrep/Searcher/Glue.lean` | P5.3, P5.7 | not started | `MultiLine` in P11.6. |
+| `line_buffer.rs` | 284 | `Leangrep/Searcher/LineBuffer.lean` | P5.6 | not started |  |
+| `searcher/mod.rs` | 566 | `Leangrep/Searcher/Searcher.lean`, `Searcher/Api.lean`, `Searcher/IO.lean` | P1.6, P5.7 | not started | Encoding options skipped; UTF-8 BOM stripping kept. |
+| `searcher/mmap.rs` | 69 | - | - | skipped | mmap (out of scope). |
+| `lib.rs` | 89 | `Leangrep/Searcher.lean` | P5.7 | not started |  |
+| `macros.rs` | 22 | - | - | skipped | Rust macros. |
+
+## grep-printer (ripgrep/crates/printer)
+
+Rust paths are relative to `reference/ripgrep/crates/printer/src/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `util.rs` | 398 | `Leangrep/Printer/Util.lean` | P6.1 | not started | `Replacer` in P11.3. |
+| `path.rs` | 92 | `Leangrep/Printer/Path.lean` | P6.1 | not started |  |
+| `counter.rs` | 74 | `Leangrep/Printer/Counter.lean` | P6.1 | not started |  |
+| `standard.rs` | 1,170 | `Leangrep/Printer/Standard.lean`, `Printer/Api.lean` | P1.6, P6.2, P6.3 | not started | Later-tier options in P11.2 to P11.7. |
+| `summary.rs` | 440 | `Leangrep/Printer/Summary.lean` | P6.4 | not started |  |
+| `color.rs` | 270 | `Leangrep/Printer/Color.lean` | P11.1 | not started |  |
+| `json.rs` | 371 | `Leangrep/Printer/Json.lean` | P11.8 | not started |  |
+| `jsont.rs` | 217 | `Leangrep/Printer/Jsont.lean` | P11.8 | not started |  |
+| `stats.rs` | 120 | `Leangrep/Printer/Stats.lean` | P11.8 | not started |  |
+| `hyperlink/` | 653 | - | - | skipped | Terminal hyperlinks (SCOPE.md: skip). |
+| `lib.rs` | 75 | `Leangrep/Printer.lean` | P6.4 | not started |  |
+| `macros.rs` | 21 | - | - | skipped | Rust macros. |
+
+## grep-cli (ripgrep/crates/cli)
+
+Rust paths are relative to `reference/ripgrep/crates/cli/src/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `lib.rs` | 206 | `Leangrep/Cli.lean` | P9.4 | not started | Stdin and terminal detection (D-014). |
+| `wtr.rs` | 96 | `Leangrep/Cli/Wtr.lean` | P9.4 | not started |  |
+| `escape.rs` | 14 | `Leangrep/Cli/Escape.lean` | P11.4 | not started |  |
+| `human.rs` | 78 | `Leangrep/Cli/Human.lean` | P11.9 | not started |  |
+| `pattern.rs` | 87 | `Leangrep/Cli/Pattern.lean` | P11.11 | not started |  |
+| `decompress.rs` | 283 | - | - | skipped | Compressed files (out of scope). |
+| `process.rs` | 178 | - | - | skipped | Child processes for `--pre` and `-z` (SCOPE.md: skip). |
+| `hostname.rs` | 45 | - | - | skipped | Only used by hyperlinks. |
+
+## globset (ripgrep/crates/globset)
+
+Rust paths are relative to `reference/ripgrep/crates/globset/src/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `glob.rs` | 776 | `Leangrep/Globset/Glob.lean`, `Globset/Api.lean` | P1.7, P7.1, P7.2 | not started | Match strategies other than regex in Phase 12 (D-013). |
+| `lib.rs` | 859 | `Leangrep/Globset.lean` | P7.2 | not started | Strategy tables in Phase 12 (D-013). |
+| `pathutil.rs` | 46 | `Leangrep/Globset/Pathutil.lean` | P7.2 | not started |  |
+| `fnv.rs` | 23 | - | - | skipped | Hasher for the strategy tables. |
+| `serde_impl.rs` | 63 | - | - | skipped | Serialisation. |
+
+## ignore (ripgrep/crates/ignore)
+
+Rust paths are relative to `reference/ripgrep/crates/ignore/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `src/lib.rs` | 352 | `Leangrep/Ignore.lean`, `Ignore/Api.lean` | P1.7 | not started |  |
+| `src/gitignore.rs` | 438 | `Leangrep/Ignore/Gitignore.lean`, `Ignore/IO/Gitignore.lean` | P8.1, P8.4 | not started | Global gitignore discovery (IO) in P8.4. |
+| `src/pathutil.rs` | 91 | `Leangrep/Ignore/Pathutil.lean` | P8.1 | not started |  |
+| `src/overrides.rs` | 86 | `Leangrep/Ignore/Overrides.lean` | P8.2 | not started |  |
+| `src/types.rs` | 344 | `Leangrep/Ignore/Types.lean` | P8.2 | not started |  |
+| `src/default_types.rs` | 322 | `Leangrep/Ignore/DefaultTypes.lean` | P8.2 | not started |  |
+| `src/dir.rs` | 788 | `Leangrep/Ignore/Dir.lean`, `Ignore/IO/Dir.lean` | P8.3, P8.4 | not started |  |
+| `src/walk.rs` | 1,397 | `Leangrep/Ignore/IO/Walk.lean`, `Ignore/IO/Api.lean` | P1.7, P8.5 | not started | Serial walker only; `WalkParallel` skipped (out of scope). |
+| `tests/` | 236 | `Tests/`, `testdata/ignore/` | P8.1 | not started |  |
+
+## walkdir 2.5.0, same-file 1.0.6
+
+Rust paths are relative to `reference/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `walkdir-2.5.0/src/lib.rs` | 532 | `Leangrep/Walkdir.lean` | P8.5 | not started | Symlink following and sorting in P11.9. |
+| `walkdir-2.5.0/src/dent.rs` | 210 | `Leangrep/Walkdir.lean` | P8.5 | not started |  |
+| `walkdir-2.5.0/src/error.rs` | 126 | `Leangrep/Walkdir.lean` | P8.5 | not started |  |
+| `walkdir-2.5.0/src/util.rs` | 20 | - | - | skipped | Device numbers; Lean cannot read them (D-014). |
+| `walkdir-2.5.0/src/tests/` | 1,059 | `Tests/` | P8.5, P11.9 | not started | Source of walker cases. |
+| `same-file-1.0.6/src/` | 340 | - | - | skipped | Needs device and inode numbers; replaced by `realPath` comparison (D-014). |
+
+## termcolor 1.4.1, lexopt 0.3.2
+
+Rust paths are relative to `reference/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `termcolor-1.4.1/src/lib.rs` | 1,717 | `Leangrep/Termcolor.lean` | P11.1 | not started | ANSI writer and `ColorSpec` only; Windows console and `BufferWriter` skipped. |
+| `lexopt-0.3.2/src/lib.rs` | 576 | `Leangrep/Lexopt.lean` | P9.1 | not started | UTF-8 arguments only (D-008). |
+
+## core (ripgrep/crates/core)
+
+Rust paths are relative to `reference/ripgrep/crates/core/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `flags/mod.rs` | 129 | `Leangrep/Core/Flags.lean` | P9.2 | not started |  |
+| `flags/parse.rs` | 317 | `Leangrep/Core/Flags/Parse.lean` | P9.2 | not started | Flag-name suggestions in P11.12. |
+| `flags/lowargs.rs` | 412 | `Leangrep/Core/Flags/LowArgs.lean` | P9.2, P9.3 | not started |  |
+| `flags/defs.rs` | 6,549 | `Leangrep/Core/Flags/Defs.lean` | P9.2, P9.3, P11 | not started | Long help text is not ported (D-015). |
+| `flags/hiargs.rs` | 1,075 | `Leangrep/Core/Flags/HiArgs.lean` | P9.4 | not started |  |
+| `flags/config.rs` | 81 | `Leangrep/Core/Flags/Config.lean` | P11.11 | not started |  |
+| `flags/doc/help.rs` | 203 | `Leangrep/Core/Flags/Doc/Help.lean` | P9.6 | not started | Own text (D-015). |
+| `flags/doc/version.rs` | 111 | `Leangrep/Core/Flags/Doc/Version.lean` | P9.6 | not started | Own text (D-015). |
+| `flags/doc/man.rs` | 85 | - | - | skipped | `--generate` (SCOPE.md: skip). |
+| `flags/doc/mod.rs` | 26 | - | - | skipped | Module glue. |
+| `flags/complete/` | 265 | - | - | skipped | `--generate` (SCOPE.md: skip). |
+| `main.rs` | 338 | `Leangrep/Core/Main.lean`, `Main.lean` | P9.5 | not started | `search_parallel` and `files_parallel` skipped (out of scope). |
+| `search.rs` | 319 | `Leangrep/Core/Search.lean` | P9.5 | not started | Preprocessor and decompression paths skipped. |
+| `haystack.rs` | 92 | `Leangrep/Core/Haystack.lean` | P9.5 | not started |  |
+| `messages.rs` | 84 | `Leangrep/Core/Messages.lean` | P9.5 | not started |  |
+| `logger.rs` | 53 | `Leangrep/Core/Logger.lean` | P11.12 | not started |  |
+
+## ripgrep integration tests (ripgrep/tests)
+
+Rust paths are relative to `reference/ripgrep/tests/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `misc.rs` | 906 | `testdata/diff/rgtest-misc.sh` | P10.1, P10.2 | in progress | 3 of 95 ported as format examples. |
+| `feature.rs` | 871 | `testdata/diff/rgtest-feature.sh` | P10.3 | not started |  |
+| `regression.rs` | 1,281 | `testdata/diff/rgtest-regression.sh` | P10.4, P10.5 | not started |  |
+| `binary.rs` | 288 | `testdata/diff/rgtest-binary.sh` | P10.6 | not started |  |
+| `multiline.rs` | 92 | `testdata/diff/rgtest-multiline.sh` | P11.7 | not started |  |
+| `json.rs` | 353 | `testdata/diff/rgtest-json.sh` | P11.8 | not started |  |
+| `hay.rs` | 16 | `testdata/diff/rgtest-*.sh` | P10.1 | not started | The `SHERLOCK` text, defined at the top of each case file that needs it. |
+| `util.rs` | 358 | `scripts/difftest.sh` | - | done | Its role (set up a directory, run, compare) is played by the difftest script. |
+| `macros.rs` | 54 | - | - | skipped | Rust macros. |
+| `tests.rs` | 10 | - | - | skipped | Module glue. |
+
+## Not ported at all
+
+Rust paths are relative to `reference/`.
+
+| Rust | Code lines | Lean | Task | Status | Notes |
+|---|---|---|---|---|---|
+| `regex-1.13.0/src/` | 3,357 | - | - | skipped | Public `Regex` API; ripgrep calls regex-automata directly. `testdata/` is used (TESTING.md). |
+| `aho-corasick-1.1.4/src/` | 11,449 | - | - | skipped | Only used by fast paths (D-013). |
+| `ripgrep/crates/pcre2/` | 266 | - | - | skipped | PCRE2 (out of scope). |
+| `ripgrep/crates/grep/` | 81 | - | - | skipped | Facade crate. |
+| `regex-test-0.1.1/lib.rs` | 930 | `Tests/RegexSuite.lean`, `scripts/gen-regex-testdata.py` | P3.1 | in progress | Loader half done in Python (planning session); runner in P3.1. |

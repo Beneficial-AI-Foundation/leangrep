@@ -1,0 +1,5 @@
+[
+{"name": "leftmost-all/alt", "regexes": ["foo|foobar"], "haystack": "666f6f626172", "bounds": [0, 6], "matches": [{"id": 0, "spans": [[0, 6]]}], "match_limit": null, "compiles": true, "anchored": false, "case_insensitive": false, "unicode": true, "utf8": true, "line_terminator": 10, "match_kind": "all", "search_kind": "leftmost"},
+{"name": "leftmost-all/multi", "regexes": ["foo", "foobar"], "haystack": "666f6f626172", "bounds": [0, 6], "matches": [{"id": 1, "spans": [[0, 6]]}], "match_limit": null, "compiles": true, "anchored": false, "case_insensitive": false, "unicode": true, "utf8": true, "line_terminator": 10, "match_kind": "all", "search_kind": "leftmost"},
+{"name": "leftmost-all/dotall", "regexes": ["(?s:.)"], "haystack": "666f6f626172", "bounds": [0, 6], "matches": [{"id": 0, "spans": [[5, 6]]}], "match_limit": null, "compiles": true, "anchored": false, "case_insensitive": false, "unicode": true, "utf8": true, "line_terminator": 10, "match_kind": "all", "search_kind": "leftmost"}
+]

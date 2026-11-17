@@ -1,0 +1,310 @@
+# TESTING
+
+How this port is tested, what exists today, and what each later task has to add.
+
+| Kind | Command | Checks | State |
+|---|---|---|---|
+| Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | Driver works; one scaffold suite |
+| Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Data converted; runner is task P3.1 |
+| Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 83 cases work |
+| Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
+
+Run everything from the repository root.
+
+## 1. The Lean test driver
+
+- Test code lives in `Tests/`. `Tests/Main.lean` lists every suite by name; `lake test` builds
+  and runs the `leangrep_test` executable.
+- `lake test -- regex syntax` runs the suites whose names start with `regex` or `syntax`. A
+  filter that matches nothing is an error.
+- `Tests/Harness.lean` provides `check name cond msg`, `checkEq name actual expected`, `skip n`
+  and the per-suite summary line `NAME: P passed, F failed, S skipped`. The exit code is 1 if
+  anything failed.
+- A skip is never a pass. PLAN.md says for each task which skips may remain.
+- New suites: write `def run : TestM Unit` in `Tests/<Name>.lean` and add it to the list in
+  `Tests/Main.lean`. Suite names are the ones PLAN.md uses (`memchr`, `bstr`, `syntax-ast`,
+  `automata-look`, `searcher`, `glob`, ...).
+- Tests that need files create them under a fresh temporary directory and remove it.
+
+### Porting Rust unit tests
+
+PLAN.md names the Rust tests each task must port. Port the inputs and the expected values
+literally, keep the Rust test's name as the check name (`searcher/basic1`), and keep them in
+the Rust order so a reviewer can compare side by side. If a Rust test cannot be ported
+(it tests something skipped), say so in PROGRESS.md; do not drop it silently.
+
+## 2. The regex TOML suite
+
+### Source
+
+regex-automata is tested with TOML files that live in the `regex` repository. Its suite
+(`reference/regex-automata-0.4.15/tests/lib.rs`, function `suite`) loads 25 files:
+
+- 22 from `reference/regex-1.13.0/testdata/`: `anchored`, `bytes`, `crazy`, `crlf`,
+  `earliest`, `empty`, `expensive`, `flags`, `iter`, `leftmost-all`, `line-terminator`, `misc`,
+  `multiline`, `no-unicode`, `overlapping`, `regression`, `set`, `substring`, `unicode`, `utf8`,
+  `word-boundary`, `word-boundary-special`;
+- 3 from `reference/regex-fowler-1.13.0/`: `basic`, `nullsubexpr`, `repetition` (the crate
+  tarball omits them; DECISIONS.md D-002).
+
+`regex-lite.toml` is not part of that suite and is not used.
+
+The format is defined by the `regex-test` crate: `reference/regex-test-0.1.1/lib.rs`, module
+documentation. Each `[[test]]` has `name`, `regex` (a string or a list), `haystack`,
+`matches`, and optional `bounds`, `match-limit`, `compiles`, `anchored`, `case-insensitive`,
+`unescape`, `unicode`, `utf8`, `line-terminator`, `match-kind`, `search-kind`.
+
+### Conversion to JSON
+
+`python3 -I scripts/gen-regex-testdata.py` writes `testdata/regex/<group>.json` (committed;
+`fowler/basic` becomes `fowler-basic.json`). It applies everything `RegexTests::load_slice`
+does, so the Lean side has no defaults or escapes to handle. Each file is a JSON array with
+one test per line:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `name` | string | `<group>/<name>`, for example `crazy/ranges`. Unnamed tests are numbered from 1. |
+| `regexes` | array of strings | The patterns. More than one means a multi-pattern regex; pattern IDs are indices. An empty array is allowed. |
+| `haystack` | string | The haystack bytes in hexadecimal, after unescaping. May be invalid UTF-8. |
+| `bounds` | `[start, end]` | Byte range to search. Defaults to the whole haystack. |
+| `matches` | array of `{"id": n, "spans": [...]}` | Expected matches in order. `spans[0]` is the overall match; later entries are capture groups, `null` for a group that did not participate. |
+| `match_limit` | number or `null` | Stop after this many matches. |
+| `compiles` | bool | `false` means building the regex must fail. |
+| `anchored` | bool | Run an anchored search (match must begin at `bounds[0]`). |
+| `case_insensitive`, `unicode`, `utf8` | bool | Syntax options. `utf8` also means matches, including empty ones, must not split a code point. |
+| `line_terminator` | number | The byte `(?m:^)` and `(?m:$)` treat as the line terminator. |
+| `match_kind` | `"leftmost-first"` or `"all"` | No test uses `"leftmost-longest"`. |
+| `search_kind` | `"leftmost"`, `"earliest"` or `"overlapping"` | |
+
+Counts: 1,175 tests. 1,102 are leftmost-first and 73 are `all`; 1,089 are leftmost searches,
+9 earliest and 77 overlapping; 53 are multi-pattern; 5 have `compiles = false`; 133 have
+`utf8 = false`; 181 have `unicode = false`; 328 are anchored.
+
+Regenerate only when the reference versions change. The script is the single place that
+knows the TOML format; do not parse TOML in Lean.
+
+### Runner design (task P3.1)
+
+Follow `reference/regex-automata-0.4.15/tests/nfa/thompson/pikevm/suite.rs`:
+
+1. **Engine as a value.** An engine is a name plus a function from a test to "skip",
+   "compile error" or a compiled regex. The suite takes a list of engines, so the PikeVM
+   (P3.9) and the `meta` facade (P3.11) are tested by the same code.
+2. **Expansion.** Every test with `compiles = true` is run three times, as `is_match`, `find`
+   and `captures`, and reported as `name/is_match` and so on.
+3. **Configuration from the test.** Syntax: `case_insensitive`, `unicode`, `utf8`, line
+   terminator. NFA: `utf8`, a look-matcher with the line terminator. Engine: match kind.
+   Search: the `bounds` as the input span, anchored or not.
+4. **Comparison**, as `TestRunner::test` in `regex-test` does:
+   - `is_match`: the engine's answer equals "expected `matches` is not empty";
+   - `find`: the list of `(pattern id, start, end)` equals the expected list, taking at most
+     `match_limit` matches from the iterator; an earliest search sets "earliest" on the input;
+   - `captures`: the list of `(pattern id, all group spans)` equals the expected list;
+   - `compiles = false`: the test passes only if building the regex fails.
+5. **Skips**, the same as the Rust PikeVM suite plus our scope:
+   - `match_kind` the engine does not support (none of the data needs leftmost-longest);
+   - `search_kind = "overlapping"`: 77 tests. There is no plan to port
+     `which_overlapping_matches`, because globset is ported without regex sets (D-013). If a
+     later task needs it, these tests come back.
+   - nothing else. In particular `utf8 = false`, `unicode = false`, multi-pattern, earliest,
+     anchored and bounded tests all apply, and `expensive` applies but may be slow.
+6. **Output.** One line per failure with the test name, the pattern, and expected versus
+   actual. Skips are counted per reason and printed in the summary.
+
+Target after P3.10: 1,098 tests in three expansions with 0 failures and 77 skipped.
+
+## 3. Golden data from the reference crates
+
+For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
+
+- `tools/oracle/` (created in task P2.1) is a small Cargo project. It depends on the crates in
+  `reference/` **by path**, so it runs the exact pinned versions and builds offline:
+  `cargo build --offline --locked --manifest-path tools/oracle/Cargo.toml`. (Checked during
+  planning with a throwaway project against `reference/regex-syntax-0.8.11`.)
+- Each subcommand reads a corpus and writes JSON lines to `testdata/golden/<name>.jsonl`. The
+  golden files are committed, so `lake test` needs neither cargo nor `reference/`.
+- Planned subcommands: `syntax` (P2.1: AST and HIR printed forms, error kinds, HIR
+  properties), `unicode-class` (P2.8), `nfa` (P3.7: the NFA's debug listing), `glob` (P7.2).
+  Add a subcommand when a task needs one; say so in PROGRESS.md.
+- Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
+  64-bit hash; the Lean test hashes its own output the same way.
+- A golden file is regenerated only by its subcommand, never edited by hand. If our output
+  disagrees with a golden record, our code is wrong.
+- The helper is test tooling. It is never linked into `leangrep`.
+
+## 4. Differential tests against rg
+
+### Running
+
+```
+lake build
+scripts/difftest.sh                                  # every file in testdata/diff/
+scripts/difftest.sh testdata/diff/core-*.sh          # some files
+scripts/difftest.sh -v testdata/diff/core-search.sh  # also show stdout diffs
+```
+
+Exit code 0 means every case passed, 1 means some failed, 2 means the harness could not run.
+The last line is `difftest: P passed, F failed`. Each failure prints one line: the case file
+and line, the arguments, and what differed.
+
+### What is compared
+
+For each case both binaries run in the same directory with the same arguments:
+
+- **stdout** must be identical byte for byte;
+- the **exit code** must be identical;
+- **stderr** must be empty for both or non-empty for both. The text is not compared
+  (DECISIONS.md D-015).
+
+### How the runs are made repeatable
+
+- **Oracle version.** The script refuses to run unless the oracle is ripgrep 15.2.0. If the
+  system rg is upgraded, build the pinned one and point `RG` at it:
+  `cargo build --release --locked --manifest-path reference/ripgrep/Cargo.toml --target-dir reference/target`,
+  then `RG=reference/target/release/rg scripts/difftest.sh`.
+- **Injected flags.** `-j1 --no-mmap` is put in front of every argument list, for both
+  binaries (DECISIONS.md D-009). With `-j1` rg lists files in the order the OS returns
+  directory entries, which the port must reproduce; both run on the same directory, so the
+  order is the same for both.
+- **Environment.** Both run under `env -i` with `HOME` set to an empty temporary directory and
+  `PATH=/usr/bin:/bin`. So there is no `RIPGREP_CONFIG_PATH`, no user git configuration and
+  no global gitignore.
+- **stdin** is `/dev/null` unless the case uses `t_stdin`. rg searches the current directory
+  rather than stdin in that case, and so must the port (D-014).
+- **Fresh directories.** Each `fixture` or `scratch` call makes a new directory under a
+  temporary root, which is deleted at exit.
+
+### Case files
+
+A case file is a bash script in `testdata/diff/`, sourced by `scripts/difftest.sh`. It calls:
+
+| Command | Effect |
+|---|---|
+| `fixture NAME` | Work in a fresh copy of `testdata/fixtures/NAME`. Every file named `_gitignore` is renamed `.gitignore`, and an empty `.git/` directory is added. |
+| `scratch` | Work in a fresh empty directory, with no `.git/`. |
+| `file PATH TEXT` | Create `PATH` there containing `TEXT` exactly. |
+| `filef PATH FORMAT` | The same, but `FORMAT` goes through `printf %b`, so `\0`, `\xHH`, `\n` work. Use it for NUL bytes, which bash strings cannot hold. |
+| `t ARGS...` | Run both binaries with `ARGS` and compare. |
+| `t_stdin FILE ARGS...` | The same, with stdin read from `FILE` (relative to the work directory). |
+
+Anything else bash offers (`mkdir`, `ln -s`, variables) may be used between those calls; the
+work directory is `$dir`.
+
+Conventions:
+
+- One feature per file, named for it. `core-*.sh` hold core-tier cases and must all pass at
+  task P9.5. `later.sh` holds cases for later-tier flags; a Phase 11 task moves its cases
+  into `later-<feature>.sh`. `rgtest-<file>.sh` hold ported ripgrep tests (section 5).
+- A PLAN.md "done when" line names whole files. So never put a case that needs an unsupported
+  flag into a file that an earlier task requires to pass.
+- Put a comment at the top of each file saying what it covers.
+- A case that fails for a reason outside our scope does not belong in a case file. Record it in
+  the divergence table below instead.
+
+Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
+`core-edge.sh` (30), `later.sh` (6), `rgtest-misc.sh` (3). Total 83.
+
+Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
+`rg 'needle(' README.md` and `rg needle does-not-exist.txt` rg itself prints nothing, writes to
+stderr and exits with 2, which is what the stub always does. Checked the other way too: with
+`LEANGREP` set to rg itself, all 83 pass, three runs in a row.
+
+### The fixture tree: `testdata/fixtures/tree/`
+
+| Path | Purpose |
+|---|---|
+| `_gitignore` (becomes `.gitignore`) | `*.log`, `!keep.log`, `/build/` (anchored), `ignored_dir/` (directory only), a comment, a blank line, `*.bak`. |
+| `src/_gitignore` | Nested: ignores `generated.rs`; `!important.log` re-includes a file the parent ignores. |
+| `src/deep/nested/_gitignore` | Nested again: `/local-only.txt` (anchored), `*.rs`, `!keep.rs`. |
+| `.ignore` | rg's own ignore file: `*.tmp`. |
+| `debug.log`, `keep.log`, `old.bak`, `scratch.tmp`, `build/output.txt`, `ignored_dir/file.txt`, `docs/build/notes.txt` | Ignored or re-included by the rules above. `docs/build/` is not ignored, because `/build/` is anchored. |
+| `src/generated.rs`, `src/important.log`, `src/deep/nested/{local-only.txt,skip.rs,keep.rs}` | The same for the nested rules. |
+| `.hidden.txt`, `.hiddendir/inner.txt` | Hidden file and hidden directory. |
+| `binary.bin` | NUL bytes before the first match. |
+| `binary-after-match.dat` | A matching line, then NUL bytes. |
+| `empty.txt` | Zero bytes. |
+| `blank-lines.txt` | Three empty lines. |
+| `no-trailing-newline.txt` | Last line matches and has no newline. |
+| `crlf.txt` | CRLF line endings. |
+| `unicode.txt` | Accented Latin, Greek in both cases, `ß`, CJK, an emoji, a combining accent next to its precomposed form, the Kelvin sign and long s (both case-fold to ASCII letters). |
+| `invalid-utf8.txt` | Lines with `\xFF\xFE`, a truncated three-byte sequence, and a Latin-1 byte. |
+| `long-line.txt` | One line of about 900 bytes and one short line. |
+| `dir with space/file name.txt`, `ünï-näme.txt` | Paths with spaces and non-ASCII names. |
+| `link-to-readme`, `link-to-src` | Symlinks to a file and to a directory. |
+| `src/deep/loop` | Symlink to `..`: a loop once symlinks are followed. |
+| `README.md`, `src/main.rs`, `src/lib.rs` | Ordinary text. `README.md` has `needle`, `Needle` and `NEEDLE`. |
+
+The word `needle` occurs in almost every file, so `rg needle` exercises all of them.
+
+Rules for fixtures:
+
+- A fixture `.gitignore` must be committed as `_gitignore`. A real `.gitignore` inside the
+  repository would make git ignore the fixture files themselves.
+- `.gitattributes` marks `testdata/fixtures/**` as `-text`, so git never converts line endings.
+- Do not change existing fixture files: cases depend on their bytes. Add new files, or a new
+  fixture directory next to `tree/`.
+- Wanted later: a file larger than the searcher's 64 KB buffer with a NUL byte after the first
+  buffer (add with task P5.6 or P10.6).
+
+## 5. Porting ripgrep's integration tests
+
+`reference/ripgrep/tests/` has 333 `rgtest!` cases: `misc.rs` 95, `feature.rs` 82,
+`regression.rs` 110, `binary.rs` 29, `json.rs` 9, `multiline.rs` 8. Each creates a few files
+in a fresh directory, runs rg, and compares stdout with a string in the test.
+
+**Method.** Port the setup and the command line, not the expected string: real rg is the
+oracle, so the case checks more than the Rust test did (exit code and stderr presence too).
+`testdata/diff/rgtest-misc.sh` holds three examples. For each `rgtest!`:
+
+1. Write `# rgtest!(name)`, then `scratch`.
+2. Translate the setup:
+
+   | Rust | Case file |
+   |---|---|
+   | `dir.create("a/b", "text")` | `file a/b 'text'` |
+   | `dir.create_bytes("f", b"a\x00b")` | `filef f 'a\x00b'` |
+   | `dir.create_dir("d")` | `mkdir -p "$dir/d"` |
+   | `dir.create_size("f", n)` | `truncate -s n "$dir/f"` |
+   | `dir.link_dir("a", "b")`, `dir.link_file("a", "b")` | `ln -s "$dir/a" "$dir/b"` |
+   | `dir.create(".gitignore", ..)` | `file .gitignore '..'` (fine here: the directory is outside the repository) |
+   | `dir.create_dir(".git")` | `mkdir "$dir/.git"` |
+   | `SHERLOCK` (from `tests/hay.rs`) | the `$SHERLOCK` variable defined at the top of the case file |
+
+3. Translate each command into one `t` line with the same arguments in the same order.
+   `cmd.pipe(input)` becomes a `file` plus `t_stdin`. `cmd.current_dir("d")` becomes
+   `(cd "$dir/d" && ...)`: the harness does not support this yet; add a `t_in DIR ARGS...`
+   command when the first test needs it.
+4. Leave out `--path-separator /`, which the Rust harness adds for Windows.
+5. Rust tests that sort output with `sort_lines` do so because rg is multi-threaded there.
+   With `-j1` the order is fixed, so no sorting is needed.
+6. Tests that only run with PCRE2 (`if dir.is_pcre2()`), or that test Windows, are not ported.
+7. A test whose command uses a later-tier or skip-tier flag is not ported in Phase 10. Mark it
+   in the table below; Phase 11 ports it with the feature.
+8. If a ported case fails and the cause is a recorded decision (D-008, D-014, D-015, D-017),
+   remove the case from the file and add a row to the divergence table. Otherwise fix the port.
+
+**Order.** `misc.rs` first (basic behaviour), then `feature.rs`, `regression.rs`, `binary.rs`
+(tasks P10.1 to P10.6); `multiline.rs` and `json.rs` with their features (P11.7, P11.8); the
+sweep P11.13 finishes the rest.
+
+### Status
+
+Update at the end of every Phase 10 and Phase 11 task. Every `rgtest!` must end up in exactly
+one column.
+
+| File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
+|---|---|---|---|---|
+| `misc.rs` | 95 | 0 (3 written as examples) | ? | ? |
+| `feature.rs` | 82 | 0 | ? | ? |
+| `regression.rs` | 110 | 0 | ? | ? |
+| `binary.rs` | 29 | 0 | ? | ? |
+| `multiline.rs` | 8 | 0 | 8 | 0 |
+| `json.rs` | 9 | 0 | 9 | 0 |
+
+### Known divergences
+
+Cases where the port is known to differ from rg, and why. Empty so far.
+
+| Test or command | rg | leangrep | Reason |
+|---|---|---|---|
+| | | | |

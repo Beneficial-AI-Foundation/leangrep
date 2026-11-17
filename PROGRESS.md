@@ -1,0 +1,71 @@
+# PROGRESS
+
+The session log. Read the last three entries at the start of a session; add one at the end.
+
+## Stubs
+
+Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, and
+`scripts/lint.sh` prints those markers. Remove a row when the stub is gone.
+
+| Where | What it does now | Replaced by |
+|---|---|---|
+| `Main.lean` | The whole CLI: prints `leangrep: not implemented` to stderr and exits with 2. | P6.5 (thin slice), then P9.5 |
+| `Tests/RegexSuite.lean`, `run` | Checks that each JSON test file parses and counts every test as skipped. | P3.1 |
+
+## Performance notes
+
+Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts from this list.
+
+- None yet.
+
+## Entry format
+
+```
+## Session <n>: <date>: <task id> <task title>
+- Did: what was implemented, in which files.
+- Tests: each command run and its summary line, copied.
+- Not done / deviations: anything the "done when" line asked for that is missing; any
+  departure from the Rust structure and why.
+- Stubs added or removed. Performance notes added.
+- Next: the next unblocked task.
+```
+
+## Log
+
+### Session 0: 2026-11-17: planning
+
+- Did: no ported logic. Wrote the plan and the scaffolding.
+  - Reference: moved `reference/ripgrep` from master (`178cc02`) to tag 15.2.0 (`e89fff8`) to
+    match the installed rg (D-001). Fetched ten dependency crates, `regex-test`, and the
+    Fowler test files, all checksum-verified, with `scripts/fetch-reference.sh` (D-002).
+  - Lake: pinned Lean v4.35.0 (D-004); library `Leangrep` (empty), executable `leangrep`
+    (stub), test driver `leangrep_test` wired to `lake test`.
+  - Tests: `scripts/gen-regex-testdata.py` and its output `testdata/regex/` (25 files, 1,175
+    tests); `Tests/Harness.lean`, `Tests/RegexSuite.lean` (scaffold), `Tests/Main.lean`;
+    `scripts/difftest.sh`; fixture `testdata/fixtures/tree/`; six case files with 83 cases;
+    `scripts/lint.sh`.
+  - Documents: PLAN.md, SCOPE.md (pending review), PORT_MAP.md, TESTING.md, DECISIONS.md,
+    CLAUDE.md.
+- Tests:
+  - `lake build`: `Build completed successfully`.
+  - `lake test`: `regex: 26 passed, 0 failed, 1175 skipped` (25 files parse, data present).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed`, as expected against the stub. The
+    2 passes are cases where rg itself fails with exit code 2 (TESTING.md section 4).
+  - `LEANGREP=$(command -v rg) scripts/difftest.sh`: `difftest: 83 passed, 0 failed`, three
+    times in a row, so the cases are deterministic.
+  - `scripts/lint.sh`: `lint: ok`. Also run on a throwaway tree with one violation of each
+    rule: each was reported.
+- Measured during planning (details in DECISIONS.md):
+  - An `Array (UInt32 × UInt32)` literal with 4,000 entries does not compile on v4.35.0
+    ("maximum recursion depth"); 800 entries do; `include_str` plus decoding works (D-007).
+  - `readDir` returns a non-UTF-8 file name with U+FFFD in it, and the file cannot then be
+    opened (D-008).
+  - `IO.FS.Metadata` has no device or inode number; `FileType` has only `dir`, `file`,
+    `symlink`, `other`. The stdin and stdout heuristics in D-014 were tried and work on Linux.
+  - A Rust helper with a path dependency on `reference/regex-syntax-0.8.11` builds offline in
+    under two seconds, and `Hir`'s printed form spells out all class ranges (D-012).
+- Not done / deviations: nothing ported, by instruction. The test driver is named
+  `leangrep_test` because Lake rejected `leangrep-test` as a test driver name.
+- Stubs: the two rows above.
+- Open questions for the user: Q-1 to Q-8 in DECISIONS.md.
+- Next: **P1.1** (Memchr). P1.3 is also unblocked.

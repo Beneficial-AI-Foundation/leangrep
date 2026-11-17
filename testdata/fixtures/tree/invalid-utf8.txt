@@ -1,0 +1,4 @@
+valid needle line
+bad ÿþ bytes then needle
+truncated â˜ sequence needle
+latin1 café needle

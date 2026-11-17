@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Mechanical checks for the CLAUDE.md rules that grep can enforce.
+# usage: scripts/lint.sh        exit: 0 clean, 1 violations
+set -uo pipefail
+cd "$(dirname "$0")/.."
+status=0
+
+# Every .lean file of the project (tracked or not; .lake and reference are gitignored).
+files() { git ls-files -co --exclude-standard -- '*.lean' | grep -E "${1:-.}" || true; }
+
+check() { # MESSAGE PATTERN FILE-FILTER [EXCLUDE-LINE-PATTERN]
+  local hits
+  hits=$(files "$3" | xargs -r grep -nE -e "$2" /dev/null | grep -vE -e "${4:-^$}" || true)
+  [ -z "$hits" ] && return
+  echo "lint: $1"
+  echo "$hits" | sed 's/^/  /'
+  status=1
+}
+
+# Modules that may use IO: the CLI layers, the directory walker, tests, and any
+# module named IO.lean or placed under an IO/ directory. Everything else under
+# Leangrep/ is the pure core.
+io_ok='^(Main\.lean|Tests/|Leangrep/(Core|Cli|Walkdir)(/|\.lean)|.*/IO(/|\.lean))'
+pure() { files '^Leangrep(/|\.lean)' | grep -vE "$io_ok" | tr '\n' '|' | sed 's/|$//'; }
+pure_filter="^($(pure))\$"
+
+check "'sorry' is not allowed" '\bsorry\b' .
+check "panic!/unreachable! needs a trailing '-- unreachable: <why>' comment (no placeholder panics)" \
+  '\b(panic|unreachable)!' . '-- unreachable: '
+check "'opaque' is not allowed (no opaque FFI)" '^\s*(private |protected )?opaque\b' '^Leangrep(/|\.lean)'
+check "@[extern] is only allowed in Leangrep/Memchr" '@\[[^]]*\bextern\b' . '^Leangrep/Memchr(/|\.lean)'
+if [ "$pure_filter" != '^()$' ]; then
+  check "IO in a pure-core module (move it to an IO.lean / IO/ module, Leangrep/Core or Leangrep/Cli)" \
+    '\bIO\b' "$pure_filter" ':[0-9]+:\s*(--|/-)'
+  check "implemented_by/unsafe in a pure-core module" '\b(implemented_by|unsafe)\b' "$pure_filter"
+fi
+
+stubs=$(files . | xargs -r grep -nE '\b(STUB|SCAFFOLD)\b' /dev/null || true)
+if [ -n "$stubs" ]; then
+  echo "lint: stubs in the tree (each must be listed in PROGRESS.md):"
+  echo "$stubs" | sed 's/^/  /'
+fi
+[ "$status" -eq 0 ] && echo "lint: ok"
+exit "$status"

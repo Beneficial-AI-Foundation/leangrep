@@ -1,0 +1,6 @@
+[
+{"name": "substring/unicode-word-start", "regexes": ["\\b[0-9]+\\b"], "haystack": "ceb2313233", "bounds": [2, 5], "matches": [], "match_limit": null, "compiles": true, "anchored": false, "case_insensitive": false, "unicode": true, "utf8": true, "line_terminator": 10, "match_kind": "leftmost-first", "search_kind": "leftmost"},
+{"name": "substring/unicode-word-end", "regexes": ["\\b[0-9]+\\b"], "haystack": "313233ceb2", "bounds": [0, 3], "matches": [], "match_limit": null, "compiles": true, "anchored": false, "case_insensitive": false, "unicode": true, "utf8": true, "line_terminator": 10, "match_kind": "leftmost-first", "search_kind": "leftmost"},
+{"name": "substring/ascii-word-start", "regexes": ["\\b[0-9]+\\b"], "haystack": "ceb2313233", "bounds": [2, 5], "matches": [{"id": 0, "spans": [[2, 5]]}], "match_limit": null, "compiles": true, "anchored": false, "case_insensitive": false, "unicode": false, "utf8": true, "line_terminator": 10, "match_kind": "leftmost-first", "search_kind": "leftmost"},
+{"name": "substring/ascii-word-end", "regexes": ["\\b[0-9]+\\b"], "haystack": "313233ceb2", "bounds": [0, 3], "matches": [{"id": 0, "spans": [[0, 3]]}], "match_limit": null, "compiles": true, "anchored": false, "case_insensitive": false, "unicode": false, "utf8": true, "line_terminator": 10, "match_kind": "leftmost-first", "search_kind": "leftmost"}
+]

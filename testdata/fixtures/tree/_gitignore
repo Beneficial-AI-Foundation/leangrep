@@ -1,0 +1,7 @@
+*.log
+!keep.log
+/build/
+ignored_dir/
+# a comment, then a blank line
+
+*.bak

@@ -1,0 +1,128 @@
+# leangrep: working rules
+
+A port of ripgrep 15.2.0 from Rust to Lean 4, done over many sessions. A session starts with
+no memory of earlier ones: everything it needs is in these files.
+
+| File | Holds |
+|---|---|
+| `CLAUDE.md` | These rules and conventions. |
+| `PLAN.md` | The survey, the phases, and every task with its "done when" line. |
+| `PROGRESS.md` | The session log, the stub list, performance notes. |
+| `DECISIONS.md` | Decisions that bind the work, open questions, proposals. |
+| `PORT_MAP.md` | Each Rust file, its Lean module, its status. |
+| `SCOPE.md` | Which rg flags are core, later or skipped. Pending human review. |
+| `TESTING.md` | How every kind of test works and how to add to it. |
+
+## Rules for every session
+
+1. **Start** by reading `CLAUDE.md`, `PLAN.md`, the last three entries of `PROGRESS.md`, and
+   `DECISIONS.md`. Then pick the next unblocked task (PLAN.md says how) and do only that task.
+2. **Never mark a task done unless its tests pass.** Compiling is not done. "Done" means the
+   task's "done when" line in PLAN.md is true, and you ran the commands and saw it.
+3. **No `sorry`, and no panic used as a placeholder, in committed code.** Anything stubbed is
+   marked `STUB` in a comment and listed under "Stubs" in PROGRESS.md.
+4. **Do not silently redesign earlier modules or the plan.** Write the proposal in
+   DECISIONS.md part 3 first. Small fixes to a module's internals are fine; changing an
+   `Api.lean`, a decision, a tier in SCOPE.md, or a "done when" line is a redesign.
+5. **Follow the Rust structure** (same files, same function names, same order) unless there is
+   a Lean-specific reason not to. Log the reason in PROGRESS.md and in the module's header.
+6. **Correctness before performance.** Note performance problems under "Performance notes" in
+   PROGRESS.md instead of optimising. Mark a deliberate shortcut in the code with
+   `-- ponytail: <its limit>, <the upgrade path>`.
+7. **If a task is bigger than one session,** split it in PLAN.md (P2.4 becomes P2.4a, P2.4b,
+   each with its own "done when"), finish a coherent piece, and log the rest.
+8. **Keep `./reference` read-only.** Never edit, build inside, or commit it.
+9. **End** by updating `PORT_MAP.md` (status column) and `PROGRESS.md` (a new entry), then
+   commit. Do not push.
+
+Also:
+
+- Do not weaken a test to make it pass. If a test from the Rust sources or a golden record
+  disagrees with the port, the port is wrong, or the disagreement is a decision to record.
+- A skipped test is not a passing test. Report passed, failed and skipped counts as printed.
+- Before reporting a task done, run all four commands in "Build and test" below.
+- Questions only the user can answer go in DECISIONS.md "Open questions". Carry on with work
+  that does not depend on the answer.
+
+## Facts to know
+
+- **Toolchain:** Lean `v4.35.0` (`lean-toolchain`). No Lake dependencies. Changing either
+  needs a proposal.
+- **Reference:** `./reference` is gitignored. If it is missing, run
+  `scripts/fetch-reference.sh`. Versions are in DECISIONS.md D-001 and D-002.
+- **Oracle:** differential tests compare with real `rg` 15.2.0 and refuse any other version.
+- **The port behaves like `rg -j1 --no-mmap`** (D-009), on Linux only (D-014).
+- **Git:** commit to the branch that is checked out. Branch policy is an open question (Q-5).
+
+## Build and test
+
+Run from the repository root.
+
+| Command | Does |
+|---|---|
+| `lake build` | Builds the library, `leangrep` and the test driver. |
+| `lake test` | Runs every Lean test suite. `lake test -- NAME` runs suites whose name starts with NAME. |
+| `scripts/difftest.sh [-v] [FILE...]` | Runs rg and `leangrep` on the same cases and compares. Default: all of `testdata/diff/*.sh`. |
+| `scripts/lint.sh` | Checks rules 3 and the pure-core fence. Must print `lint: ok`. |
+| `python3 -I scripts/gen-regex-testdata.py` | Regenerates `testdata/regex/` from `reference/`. Only when the reference changes. |
+| `scripts/fetch-reference.sh` | Recreates `./reference`. |
+
+The binary is `.lake/build/bin/leangrep`.
+
+## Layout
+
+```
+Leangrep.lean            library root: import every finished module here
+Leangrep/<Crate>/...     the port, one tree per Rust crate (table below)
+Main.lean                the executable's entry point
+Tests/                   Lean test code; Tests/Main.lean lists the suites
+testdata/regex/          regex test data as JSON (generated, committed)
+testdata/golden/         golden data from the reference crates (generated, committed)
+testdata/fixtures/       directory trees for differential tests
+testdata/diff/           differential test case files
+tools/oracle/            Rust helper that produces golden data (created in task P2.1)
+scripts/                 fetch-reference, gen-regex-testdata, difftest, lint
+reference/               Rust sources, read-only, not committed
+```
+
+| Rust crate | Lean module tree | Pure core? |
+|---|---|---|
+| memchr | `Leangrep.Memchr` (the one module for hot primitives) | yes |
+| bstr | `Leangrep.Bstr.*` | yes |
+| regex-syntax | `Leangrep.RegexSyntax.*` | yes |
+| regex-automata | `Leangrep.RegexAutomata.*` | yes |
+| grep-matcher | `Leangrep.Matcher`, `Leangrep.Matcher.*` | yes |
+| grep-regex | `Leangrep.GrepRegex.*` | yes |
+| grep-searcher | `Leangrep.Searcher.*` | yes, except `Searcher.IO` |
+| grep-printer | `Leangrep.Printer.*` | yes |
+| globset | `Leangrep.Globset`, `Leangrep.Globset.*` | yes |
+| ignore | `Leangrep.Ignore`, `Leangrep.Ignore.*` | yes, except `Ignore.IO.*` |
+| walkdir | `Leangrep.Walkdir` | no |
+| termcolor | `Leangrep.Termcolor` | yes |
+| lexopt | `Leangrep.Lexopt` | yes |
+| grep-cli | `Leangrep.Cli`, `Leangrep.Cli.*` | no |
+| ripgrep core | `Leangrep.Core.*` | no |
+
+## Code conventions
+
+- **Naming.** A Rust file `src/hir/translate.rs` becomes `Hir/Translate.lean` in its crate's
+  tree. Types keep their Rust names (`ClassUnicode`). Functions keep their names in
+  lowerCamelCase (`find_at` becomes `findAt`). Namespaces follow the module path.
+- **Module header.** Each module starts with a doc comment naming the Rust file it ports and
+  any deliberate difference from it.
+- **Pure core and IO.** `IO` may appear only under `Leangrep/Core/`, `Leangrep/Cli/`,
+  `Leangrep/Walkdir*`, in a file named `IO.lean`, or under an `IO/` directory. Pure-core code
+  that needs to read or write is generic over a monad, or works on byte buffers.
+- **Forbidden in the pure core:** `opaque`, `@[extern]` (allowed only in
+  `Leangrep/Memchr.lean`, with a Lean body), `@[implemented_by]`, `unsafe`.
+- **Allowed:** `partial def`. No proofs are required; do not spend sessions on termination
+  proofs.
+- **Panics.** `panic!` and `unreachable!` only for a real invariant, with a trailing comment
+  `-- unreachable: <why>`. Lint rejects any other.
+- **Data.** Haystacks and output are `ByteArray`; patterns and paths are `String` (D-008).
+  Errors are `Except` values, not exceptions, in the pure core.
+- **Boundaries.** Each crate's `Api.lean` is its contract (PLAN.md Phase 1). The crate's last
+  task defines `api : Api` from the real functions.
+- **Big tables** are embedded text decoded at first use, never large literals (D-007).
+- **Tests.** One suite per area in `Tests/`, registered in `Tests/Main.lean`, named as PLAN.md
+  names it. Port Rust tests literally and keep their names (TESTING.md).
