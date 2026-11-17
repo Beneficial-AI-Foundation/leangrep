@@ -6,8 +6,9 @@ Port of `regex-syntax-0.8.11/src/hir/mod.rs`. So far the types with their small 
 (P1.3): `Hir`, `HirKind`, `Literal`, `Class`, `ClassUnicode`, `ClassBytes`, the range types,
 `Look`, `LookSet`, `Repetition`, `Capture`, `Dot`, `Properties`, and the HIR error type; and
 the class operations with the ranges' `Interval` impls (P2.6). Unicode case folding
-(`ClassUnicode::case_fold_simple`, `try_case_fold_simple`, and `Class`'s two) needs the
-case-folding table and comes with P2.7. The smart constructors (P2.9) and the computation of
+(`ClassUnicodeRange`'s `case_fold_simple`, `ClassUnicode::case_fold_simple`,
+`Class::case_fold_simple`) needs `SimpleCaseFolder`, whose module imports this one, so it is
+at the end of `Unicode.lean` (P2.7). The smart constructors (P2.9) and the computation of
 `Properties` (P2.10) come later.
 
 Names: the HIR type is `Leangrep.RegexSyntax.Hir`, and the other types of Rust's `hir`

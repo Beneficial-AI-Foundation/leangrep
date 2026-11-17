@@ -3,6 +3,7 @@ import Tests.Bstr
 import Tests.SyntaxTypes
 import Tests.SyntaxGolden
 import Tests.SyntaxInterval
+import Tests.SyntaxUnicode
 import Tests.AutomataTypes
 import Tests.MatcherTypes
 import Tests.SearcherTypes
@@ -19,6 +20,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("syntax-ast", Tests.SyntaxGolden.runAst),
   ("syntax-hir", Tests.SyntaxGolden.runHir),
   ("syntax-interval", Tests.SyntaxInterval.run),
+  ("syntax-unicode", Tests.SyntaxUnicode.run),
   ("automata-types", Tests.AutomataTypes.run),
   ("matcher-types", Tests.MatcherTypes.run),
   ("searcher-types", Tests.SearcherTypes.run),

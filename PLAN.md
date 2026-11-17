@@ -299,7 +299,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   operations agree with a bitmap model on at least 500 generated interval sets over the
   universe 0 to 63.
 
-### P2.7 `[ ]` Unicode tables A: generator, Perl classes, case folding
+### P2.7 `[x]` Unicode tables A: generator, Perl classes, case folding
 - Depends on: P2.6
 - Rust: `regex-syntax-0.8.11/src/unicode_tables/*.rs`, `src/unicode.rs`
 - Add `scripts/gen-unicode-tables.py` (Rust table sources to compact text files plus a manifest
@@ -320,6 +320,11 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `Interval::case_fold_simple` with `SimpleCaseFolder`), passed to
   `IntervalSet.caseFoldSimple`, and `ClassUnicode.caseFoldSimple` and `Class.caseFoldSimple`
   built on it.
+- Note (session 13): the generator now writes every table regex-syntax compiles by default
+  (one file per Rust module, plus `manifest.txt`), and each module is decoded at its first use
+  (a top-level `Thunk`). `regression_466` needs `ClassQuery::canonicalize`, so the name
+  lookups under it, `symbolic_name_normalize`, `sym_normalize` and `valid_utf8_symbolic` were
+  ported here too.
 
 ### P2.8 `[ ]` Unicode tables B: property lookup
 - Depends on: P2.7, P2.1
@@ -331,6 +336,11 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   and hash, or the error. Output `testdata/golden/unicode-class.jsonl`.
 - Done when: `lake test -- syntax-unicode` passes with 0 failed and 0 skipped over every golden
   query (at least 600), plus the cases of `sym_normalize` and `valid_utf8_symbolic`.
+- Note (session 13): every table is generated and decoded already (`UnicodeTables.lean`), and
+  `Unicode.lean` has `ClassQuery.canonicalize` with the name lookups, `symbolicNameNormalize`,
+  `propertySet`, and the `sym_normalize` and `valid_utf8_symbolic` checks. What remains is
+  `class` and its helpers (`gencat`, `script`, `script_extension`, `bool_property`, `ages`,
+  `gcb`, `wb`, `sb`), and the oracle subcommand with its golden data.
 
 ### P2.9 `[ ]` HIR constructors and printer
 - Depends on: P2.6

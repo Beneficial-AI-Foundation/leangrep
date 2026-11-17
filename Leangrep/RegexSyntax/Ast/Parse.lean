@@ -53,14 +53,14 @@ namespace Ast.Parse
 open Ast
 
 /-- Rust's `char::is_alphabetic`. -/
-def isAlphabetic (c : Char) : Bool := UnicodeTables.contains UnicodeTables.alphabetic c
+def isAlphabetic (c : Char) : Bool := UnicodeTables.contains UnicodeTables.alphabetic.get c
 
 /-- Rust's `char::is_alphanumeric`: alphabetic, or general category `N`. -/
 def isAlphanumeric (c : Char) : Bool :=
-  isAlphabetic c || UnicodeTables.contains UnicodeTables.number c
+  isAlphabetic c || UnicodeTables.contains UnicodeTables.number.get c
 
 /-- Rust's `char::is_whitespace`: the `White_Space` property. -/
-def isWhitespace (c : Char) : Bool := UnicodeTables.contains UnicodeTables.whiteSpace c
+def isWhitespace (c : Char) : Bool := UnicodeTables.contains UnicodeTables.whiteSpace.get c
 
 /-- An expression with no sub-expressions, as the parser produces it before deciding where it
 goes. ASCII classes are not primitives: they only occur inside a bracketed class. -/

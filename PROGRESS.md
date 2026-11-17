@@ -42,6 +42,11 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   number of branches of one alternation. Capture names are searched linearly (marked
   `ponytail:`). Upgrade path: take the top frame out of the state before updating it; a sorted
   name array as in Rust.
+- **Unicode case folding of wide ranges (P2.7).** `ClassUnicodeRange.caseFoldSimple` asks the
+  folder about every scalar value in the range, as Rust does: about 35 ms for a class that
+  spans all scalar values, such as `(?i)[^a]` or `(?i)\W`. Decoding all Unicode tables costs
+  about 9 ms, paid only by the tables a pattern uses. Upgrade path: walk the folding table's
+  keys inside the range instead (same result, since other values have no mapping).
 
 ## Entry format
 
@@ -753,3 +758,76 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none. Performance notes: none added.
 - Next: **P2.7** (Unicode tables A: generator, Perl classes, case folding). P2.13, P3.1, P5.1
   and P5.6 are also unblocked.
+
+### Session 13: 2026-11-17: P2.7 Unicode tables A: generator, Perl classes, case folding
+
+- Did:
+  - `scripts/gen-unicode-tables.py` rewritten: it converts every table regex-syntax compiles
+    with its default features, one text file per Rust module (`@NAME` starts each table of a
+    `BY_NAME` list, in its order), plus `case_folding_simple.txt`, `property_names.txt`,
+    `property_values.txt` and `manifest.txt` (`MODULE NAME COUNT`, 524 tables). It checks
+    that nothing but separators is left once every entry is parsed, and that each `BY_NAME`
+    is sorted. The three per-table files of session 8 are gone; their ranges are unchanged
+    (compared with `diff`), and a second run writes identical files.
+  - `Leangrep/RegexSyntax/UnicodeTables.lean`: each module is a top-level `Thunk`, decoded at
+    its first `get` (measured: the first `propertyBool.get` takes 3.9 ms, the second 0; every
+    table together about 9 ms). `byName` looks a table up by name (`Array.binSearch`).
+    `alphabetic`, `whiteSpace`, `number` are thunks now; `Ast/Parse.lean` forces them.
+  - `Leangrep/RegexSyntax/Unicode.lean` (new): `Error`, `SimpleCaseFolder` (`new`,
+    `mapping`, `overlaps`, `get`), `ClassQuery`, `CanonicalClassQuery`, `canonicalize`,
+    `canonicalBinary`, `canonicalGencat`, `canonicalScript`, `canonicalProp`,
+    `canonicalValue`, `propertyValues`, `propertySet`, `symbolicNameNormalize(Bytes)`,
+    `hirClass`, `perlWord`, `perlSpace`, `perlDigit`, `isWordCharacter`; `isWordByte` of
+    `lib.rs`; and Unicode class folding of `hir/mod.rs`: `ClassUnicodeRange.caseFoldSimple`
+    (the per-range folder handed to `IntervalSet.caseFoldSimple`),
+    `ClassUnicode.caseFoldSimple`, `Class.caseFoldSimple`.
+  - `Tests/SyntaxUnicode.lean`, suite `syntax-unicode`: every manifest entry against the
+    decoded table (524), the order binary search needs in every table, `simple_fold_k`,
+    `simple_fold_a`, `range_contains`, `regression_466`, `sym_normalize`,
+    `valid_utf8_symbolic`, `class_case_fold_unicode`; the folder's in-order fast path
+    against a plain search for every scalar value below U+20000; folding across the surrogate
+    gap and over all scalar values; 14 `ClassQuery` canonicalisations; the Perl classes and
+    `is_word_character`. `class_case_fold_bytes` runs in `syntax-interval` since session 12.
+- Deviations (in the module headers):
+  - Rust's class folding lives in `hir/mod.rs`, but `Hir.lean` cannot import `Unicode.lean`
+    (which imports it), so the three folding functions are at the end of `Unicode.lean`, in
+    the `Hir.*` namespaces. `is_word_byte` is there too (the crate root imports the module).
+  - Errors that only occur with a feature off are not ported: `CaseFoldError`,
+    `UnicodeWordError`, and the `Err` results of the name lookups. So `isWordCharacter`
+    returns `Bool` and no `try_case_fold_simple` exists. `perlWord` and friends keep Rust's
+    `Result` (as `Except Error`) and take a `Unit` argument, so they are functions rather than
+    constants evaluated when the module is initialised.
+  - `regression_466` needs `ClassQuery::canonicalize`, so the name lookups and
+    `symbolic_name_normalize` (planned for P2.8) were ported here; PLAN.md P2.8 notes it.
+- Tests:
+  - `python3 -I scripts/gen-unicode-tables.py`: `manifest.txt: 524 tables`.
+  - `lake build`: `Build completed successfully (89 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13047 of 13047 supported records agree`,
+    `syntax-ast: 13185 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 6 passed, 0 failed, 13047 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 757 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check, one at a time: `overlaps` searching the wrong half (13 failed), no `isc`
+    special case (4), `sc` not excluded from property names (1), folding missing the range's
+    last value (7), non-ASCII bytes kept by the normalizer (1), the first row of each table
+    section dropped (602), hex letters off by one (32), the fast path losing its mapping (7),
+    the search returning the wrong entry (8), surrogates not skipped (1, after adding the
+    surrogate-gap check; before it the mutant only printed panics); reverted. Two survivors
+    are equivalent: `mapping`'s `next` is only a hint, since `get` always searches the whole
+    table; and `is_word_byte` is false above 0x7F whatever bound guards it.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problem: a `panic!` in pure code prints `PANIC` and returns a default value, so a test
+  that reaches one can still pass. Measured: `LEAN_ABORT_ON_PANIC=1` makes the runtime abort
+  instead (exit 134). Running the test driver with it would turn every panic into a failure;
+  that is a change to how `lake test` runs (TESTING.md), left for the user or a later session.
+- Stubs: none. Performance notes: case folding of wide ranges, table decoding cost.
+- Next: **P2.8** (Unicode tables B: property lookup), smaller now (PLAN.md note). P2.9, P2.13,
+  P3.1, P5.1 and P5.6 are also unblocked.

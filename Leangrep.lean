@@ -7,6 +7,7 @@ import Leangrep.RegexSyntax.Hir
 import Leangrep.RegexSyntax.Error
 import Leangrep.RegexSyntax.Api
 import Leangrep.RegexSyntax.UnicodeTables
+import Leangrep.RegexSyntax.Unicode
 import Leangrep.RegexSyntax.Ast.Parse
 import Leangrep.RegexSyntax.Ast.Print
 import Leangrep.RegexAutomata.Util.Primitives
