@@ -190,7 +190,7 @@ stubs. Changing an `Api.lean` later needs a proposal in DECISIONS.md.
   `LineTerminator` (`byte`, `crlf`, `as_bytes`, `is_suffix`) and `ByteSet` (`add`,
   `add_all`, `remove`, `contains`, `full`), taken from their doc comments and definitions.
 
-### P1.6 `[ ]` Signatures: grep-searcher and grep-printer
+### P1.6 `[x]` Signatures: grep-searcher and grep-printer
 - Depends on: P1.5
 - Rust: `ripgrep/crates/searcher/src/sink.rs`, `searcher/mod.rs` (`Config`, `BinaryDetection`),
   `ripgrep/crates/printer/src/standard.rs` and `summary.rs` (their `Config` structs)
@@ -575,8 +575,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 ### P5.7 `[ ]` Reader strategy and the Searcher API; finish grep-searcher (core)
 - Depends on: P5.5, P5.6
 - Rust: `glue.rs` (`ReadByLine`), `ripgrep/crates/searcher/src/searcher/mod.rs`
-- Lean: `Leangrep/Searcher/Searcher.lean` (configuration checks, `searchSlice`,
-  `searchReader`, UTF-8 BOM stripping), `Leangrep/Searcher/IO.lean` (search a path or a file
+- Lean: `Leangrep/Searcher.lean`, the crate root (configuration checks, `searchSlice`,
+  `searchReader`, UTF-8 BOM stripping; not `Searcher/Searcher.lean`, which `Sink.lean`
+  imports, DECISIONS.md D-005), `Leangrep/Searcher/IO.lean` (search a path or a file
   handle). Define `Searcher.api : Api`.
 - Done when: `lake test -- searcher` passes with 0 failed with every test from P5.3 to P5.5
   now also run through the reader strategy at the default and at a minimal buffer capacity;

@@ -1,0 +1,139 @@
+import Leangrep.Searcher.Sink
+
+/-!
+The contract of the grep-printer port (PLAN.md Phase 1): the configurations of the standard
+and summary printers with Rust's defaults, `SummaryKind`, the output buffer, and `Api`.
+Tasks P6.2 to P6.4 define `Printer.api`.
+
+`StandardConfig` and `SummaryConfig` are the crate-private `Config` structs of
+`ripgrep/crates/printer/src/standard.rs` and `summary.rs`, set through their builders'
+setters. ripgrep's command-line defaults are applied by the CLI (P9).
+
+Output (DECISIONS.md D-005): a printer owns an `Output`, the bytes written so far (Rust's
+writer `W`, here termcolor's `NoColor<Vec<u8>>`). Its sinks append to it, and after each search
+the I/O layer takes the bytes (`takeOutput`) and writes them to stdout.
+
+Left out until their tasks, which add them without changing anything here: `colors` in both
+configurations and colour in `Output` (P11.1, `color.rs`), and the `stats()` results of a sink
+(P11.8). `hyperlink` is skipped (SCOPE.md).
+
+`Api` takes the types later tasks define as parameters (D-021): the printers (`Standard`,
+`Summary`) and their sinks, which hold the matcher's type.
+-/
+namespace Leangrep.Printer
+
+/-- What the summary printer prints. -/
+inductive SummaryKind where
+  /-- The number of matching lines, after the path if `path` is set. -/
+  | count
+  /-- The number of matches, counting each match on a line. -/
+  | countMatches
+  /-- The path of a file with a match. -/
+  | pathWithMatch
+  /-- The path of a file without a match. -/
+  | pathWithoutMatch
+  /-- Nothing; the search stops at the first match unless `stats` is set. -/
+  | quietWithMatch
+  /-- Nothing; the search stops at the first file without a match unless `stats` is set. -/
+  | quietWithoutMatch
+  deriving BEq, Repr, Inhabited
+
+namespace SummaryKind
+
+/-- Does this mode need a file path? Without one, every search reports an error. -/
+def requiresPath : SummaryKind → Bool
+  | .pathWithMatch | .pathWithoutMatch => true
+  | .count | .countMatches | .quietWithMatch | .quietWithoutMatch => false
+
+/-- Does this mode compute statistics whether or not they were asked for? -/
+def requiresStats : SummaryKind → Bool
+  | .countMatches => true
+  | .count | .pathWithMatch | .pathWithoutMatch | .quietWithMatch | .quietWithoutMatch => false
+
+/-- Can a printer in this mode stop after the first match? -/
+def quitEarly : SummaryKind → Bool
+  | .pathWithMatch | .quietWithMatch => true
+  | .count | .countMatches | .pathWithoutMatch | .quietWithoutMatch => false
+
+end SummaryKind
+
+/-- The options of `StandardBuilder`, with Rust's defaults. -/
+structure StandardConfig where
+  stats : Bool := false
+  /-- Print the path once above its matches instead of on every line. -/
+  heading : Bool := false
+  /-- Print the path, when the sink has one. -/
+  path : Bool := true
+  onlyMatching : Bool := false
+  /-- One line per match (`--vimgrep`). -/
+  perMatch : Bool := false
+  /-- With `perMatch`, print only the first line of a multi-line match. -/
+  perMatchOneLine : Bool := false
+  /-- Replace each match with this, after capture-group interpolation. -/
+  replacement : Option ByteArray := none
+  /-- Lines longer than this many bytes are elided. -/
+  maxColumns : Option Nat := none
+  maxColumnsPreview : Bool := false
+  column : Bool := false
+  byteOffset : Bool := false
+  trimAscii : Bool := false
+  /-- Printed between the outputs of two searches. -/
+  separatorSearch : Option ByteArray := none
+  /-- Printed between groups of context lines that are not contiguous. -/
+  separatorContext : Option ByteArray := some "--".toUTF8
+  separatorFieldMatch : ByteArray := ":".toUTF8
+  separatorFieldContext : ByteArray := "-".toUTF8
+  /-- Replaces the path separator in printed paths. -/
+  separatorPath : Option UInt8 := none
+  /-- Printed after a path instead of the field separator (`-0`). -/
+  pathTerminator : Option UInt8 := none
+  deriving BEq, Inhabited
+
+/-- The options of `SummaryBuilder`, with Rust's defaults. -/
+structure SummaryConfig where
+  kind : SummaryKind := .count
+  stats : Bool := false
+  /-- Print the path before a count, when the sink has one. -/
+  path : Bool := true
+  /-- Print no count for a search with no match. -/
+  excludeZero : Bool := true
+  separatorField : ByteArray := ":".toUTF8
+  separatorPath : Option UInt8 := none
+  pathTerminator : Option UInt8 := none
+  deriving BEq, Inhabited
+
+-- ponytail: one file's output is held until its search ends, the I/O layer can stream by
+-- wrapping the printer's sink in one that takes and writes the output after every event.
+/-- A printer's output: the bytes written so far, which the I/O layer takes and writes out. -/
+structure Output where
+  bytes : ByteArray := .empty
+  deriving Inhabited
+
+/-- What each printer provides; Rust's `Standard` and `Summary` have the same shape.
+`Printer` is the printer, `PrinterSink M` its sink for a matcher of type `M`. -/
+structure PrinterApi (Config Printer : Type) (PrinterSink : Type → Type) where
+  /-- `build`: a printer writing to `out`. -/
+  build : Config → Output → Printer
+  /-- `sink`: a sink that prints no path. -/
+  sink : {M Caps MErr : Type} → [Matcher M Caps MErr] → Printer → M → PrinterSink M
+  /-- `sink_with_path`: a sink for the search of this path. -/
+  sinkWithPath : {M Caps MErr : Type} → [Matcher M Caps MErr] → Printer → M → String →
+    PrinterSink M
+  /-- `impl Sink for ...Sink`, in any monad. -/
+  sinkImpl : {M Caps MErr : Type} → {m : Type → Type} → [Matcher M Caps MErr] →
+    [ToString MErr] → [Monad m] → Searcher.Sink (PrinterSink M) m
+  /-- `has_match`: did the last search on this sink match? -/
+  hasMatch : {M : Type} → PrinterSink M → Bool
+  /-- The printer back from a sink after its search (the end of Rust's `&mut` borrow). -/
+  ofSink : {M : Type} → PrinterSink M → Printer
+  /-- `has_written`: has any search written output? -/
+  hasWritten : Printer → Bool
+  /-- The output written so far, leaving it empty (Rust writes it to the writer directly). -/
+  takeOutput : Printer → ByteArray × Printer
+
+/-- The printers of grep-printer that the core tier uses. -/
+structure Api (Standard Summary : Type) (StandardSink SummarySink : Type → Type) where
+  standard : PrinterApi StandardConfig Standard StandardSink
+  summary : PrinterApi SummaryConfig Summary SummarySink
+
+end Leangrep.Printer

@@ -177,15 +177,15 @@ Rust paths are relative to `reference/ripgrep/crates/searcher/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `sink.rs` | 338 | `Leangrep/Searcher/Sink.lean` | P1.6 | not started |  |
+| `sink.rs` | 338 | `Leangrep/Searcher/Sink.lean` | P1.6, P5.1 | in progress | Types and `Sink` class done (P1.6); `SinkMatch.lines` needs `LineIter` (P5.1). `SinkError` is `String` (D-005). `sinks` module not ported (rg does not use it). |
 | `lines.rs` | 124 | `Leangrep/Searcher/Lines.lean` | P5.1 | not started |  |
 | `testutil.rs` | 532 | `Tests/SearcherUtil.lean` | P5.2 | not started |  |
 | `searcher/core.rs` | 636 | `Leangrep/Searcher/Core.lean` | P5.3 to P5.5 | not started | Multi-line parts in P11.6. |
 | `searcher/glue.rs` | 293 | `Leangrep/Searcher/Glue.lean` | P5.3, P5.7 | not started | `MultiLine` in P11.6. |
 | `line_buffer.rs` | 284 | `Leangrep/Searcher/LineBuffer.lean` | P5.6 | not started |  |
-| `searcher/mod.rs` | 566 | `Leangrep/Searcher/Searcher.lean`, `Searcher/Api.lean`, `Searcher/IO.lean` | P1.6, P5.7 | not started | Encoding options skipped; UTF-8 BOM stripping kept. |
+| `searcher/mod.rs` | 566 | `Leangrep/Searcher/Searcher.lean`, `Searcher/Api.lean`, `Leangrep/Searcher.lean`, `Searcher/IO.lean` | P1.6, P5.7 | in progress | Types, `Config` and query methods done (P1.6, `Searcher/Searcher.lean`); entry points go in the crate root (D-005, module split). Encoding and mmap options skipped; UTF-8 BOM stripping kept. |
 | `searcher/mmap.rs` | 69 | - | - | skipped | mmap (out of scope). |
-| `lib.rs` | 89 | `Leangrep/Searcher.lean` | P5.7 | not started |  |
+| `lib.rs` | 89 | `Leangrep/Searcher.lean` | P5.7 | not started | Also holds the entry points of `searcher/mod.rs`. |
 | `macros.rs` | 22 | - | - | skipped | Rust macros. |
 
 ## grep-printer (ripgrep/crates/printer)
@@ -197,8 +197,8 @@ Rust paths are relative to `reference/ripgrep/crates/printer/src/`.
 | `util.rs` | 398 | `Leangrep/Printer/Util.lean` | P6.1 | not started | `Replacer` in P11.3. |
 | `path.rs` | 92 | `Leangrep/Printer/Path.lean` | P6.1 | not started |  |
 | `counter.rs` | 74 | `Leangrep/Printer/Counter.lean` | P6.1 | not started |  |
-| `standard.rs` | 1,170 | `Leangrep/Printer/Standard.lean`, `Printer/Api.lean` | P1.6, P6.2, P6.3 | not started | Later-tier options in P11.2 to P11.7. |
-| `summary.rs` | 440 | `Leangrep/Printer/Summary.lean` | P6.4 | not started |  |
+| `standard.rs` | 1,170 | `Leangrep/Printer/Standard.lean`, `Printer/Api.lean` | P1.6, P6.2, P6.3 | in progress | `StandardConfig` done (P1.6; `colors` comes with P11.1). Later-tier options in P11.2 to P11.7. |
+| `summary.rs` | 440 | `Leangrep/Printer/Summary.lean`, `Printer/Api.lean` | P1.6, P6.4 | in progress | `SummaryKind` and `SummaryConfig` done (P1.6). |
 | `color.rs` | 270 | `Leangrep/Printer/Color.lean` | P11.1 | not started |  |
 | `json.rs` | 371 | `Leangrep/Printer/Json.lean` | P11.8 | not started |  |
 | `jsont.rs` | 217 | `Leangrep/Printer/Jsont.lean` | P11.8 | not started |  |

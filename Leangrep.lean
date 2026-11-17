@@ -12,6 +12,10 @@ import Leangrep.RegexAutomata.Util.Search
 import Leangrep.RegexAutomata.Api
 import Leangrep.Matcher
 import Leangrep.GrepRegex.Api
+import Leangrep.Searcher.Searcher
+import Leangrep.Searcher.Sink
+import Leangrep.Searcher.Api
+import Leangrep.Printer.Api
 
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.

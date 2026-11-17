@@ -91,7 +91,32 @@ without `reference/`.
   user wants the pure core separable for later proofs, and a path rule is checkable by grep.
 - Rust code that is generic over `io::Read` / `io::Write` (searcher, printer) becomes Lean
   code generic over a monad, or code that fills a byte buffer. The exact shapes are fixed by
-  the Phase 1 signature tasks (PLAN.md P1.6).
+  the Phase 1 signature tasks (PLAN.md P1.6), as follows (session 5).
+  - **Reader.** `class Searcher.Reader R m` (`Searcher/Api.lean`) with
+    `read : R → Nat → m (Except String (ByteArray × R))`: at most `n` bytes, none at the end
+    of the input. The reader value is threaded through the search like `&mut R`. The I/O layer
+    (P5.7) wraps a file handle in `IO`; tests use an in-memory reader in a pure monad.
+  - **Sink.** `class Searcher.Sink S m [Monad m]` (`Searcher/Sink.lean`). Each method takes
+    the sink value and returns its new value (Rust's `&mut self`) inside the searcher's monad:
+    `matched : S → Searcher → SinkMatch → m (Except SinkError (Bool × S))`. The search returns
+    the sink's final value. Pure sinks (the printers) are instances for every monad, so they
+    run unchanged under a reader in `IO`.
+  - **Errors.** `SinkError` is `String`, the message. Rust's `SinkError` trait and the
+    associated `Error` type are dropped: both impls ripgrep uses (`io::Error`,
+    `Box<dyn Error>`) carry only a message here, and D-015 compares no message text. Rust's
+    semantics are kept: `false` from a sink stops the search and `finish` is still called; an
+    error from a sink, the reader, the matcher (through `ToString`) or the configuration check
+    stops the search at once, `finish` is not called, and the search returns the error.
+  - **Output.** A printer owns a `Printer.Output` (a byte buffer, termcolor's
+    `NoColor<Vec<u8>>`); its sinks append to it, and after each search the I/O layer takes the
+    bytes (`takeOutput`) and writes them to stdout. So one file's output is held in memory
+    until its search ends. If that matters (a long stream on stdin), the I/O layer can wrap the
+    printer's sink in a sink that takes and writes the output after every event; nothing in
+    the pure core changes.
+  - **Module split.** Rust's `sink.rs` and `searcher/mod.rs` import each other. In Lean the
+    types the sink sees (`Config`, `BinaryDetection`, `ConfigError`, `Searcher`) are in
+    `Searcher/Searcher.lean`, which `Sink.lean` imports, and the search entry points (P5.7)
+    go in the crate root `Leangrep/Searcher.lean`, after the search loop.
 
 ### D-006 Regex engine: Thompson NFA + PikeVM first; no DFAs
 
@@ -305,7 +330,11 @@ Made in session 3 (P1.3), for every later module.
   as a projection on the type being defined, so the block is preceded by `open Ast in` and
   leaf types are written unqualified. `deriving Inhabited` fails for mutual types; write the
   instance after the block.
-- `u32` becomes `UInt32` (so the bound stays visible), `usize` becomes `Nat`.
+- `u32` becomes `UInt32` (so the bound stays visible), `usize` becomes `Nat`. `u64` byte
+  offsets, line numbers and counts (searcher, printer) also become `Nat`; nothing relies on
+  their wrapping (session 5).
+- The same rule applies to a crate named after its main type: grep-searcher's `Searcher` is
+  `Leangrep.Searcher`, and its other types are `Searcher.Config`, `Searcher.Sink`, ...
 - Rust associated constants keep their upper-case names (`PatternID.MAX`, `LIMIT`, `ZERO`).
   When a method's name is taken by a constructor of the same type, the method gets a `?`
   suffix (`Anchored::pattern()` is `Anchored.pattern?`).

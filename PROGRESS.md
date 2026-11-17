@@ -23,6 +23,15 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   of matches per buffer. Upgrade path (a proposal, since it changes `Matcher` signatures): a
   slice view `(data, start, stop)` in the `Matcher` methods, and a window in the regex
   engine's `Input` whose ends look-around treats as the haystack's ends.
+- **Per-search allocation and line copies (P1.6).** `Searcher` holds only its `Config`; Rust
+  also keeps its line, decode and multi-line buffers for reuse between searches, so each
+  search here allocates a fresh line buffer. `SinkMatch.bytes` and every `SinkContext.bytes`
+  are copies of a line out of the buffer. Upgrade path: a buffer in `Searcher` reused by the
+  next search, and the slice view of the note above.
+- **Output held per file (P1.6).** The printer's output for a file is written to stdout only
+  after that file's search ends (D-005), so memory grows with one file's output and a long
+  stdin stream prints nothing until its end. Upgrade path in D-005 (a flushing wrapper sink
+  in the I/O layer).
 
 ## Entry format
 
@@ -301,3 +310,61 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   - `scripts/lint.sh`: `lint: ok`.
 - Stubs: unchanged.
 - Next: **P1.6** (Signatures: grep-searcher and grep-printer). P1.7 is also unblocked.
+
+### Session 5: 2026-11-17: P1.6 Signatures: grep-searcher and grep-printer
+
+- Did:
+  - `Leangrep/Searcher/Searcher.lean`: `BinaryDetection` (`none`, `quit`, `convert`,
+    `quitByte`, `convertByte`), `Config` with the defaults of Rust's `Config::default`
+    (`maxContext`, and `build` as `SearcherBuilder::build`, which zeroes context under
+    passthru), `ConfigError` with its messages, and `Searcher` with `new`,
+    `setBinaryDetection` and every query method of `searcher/mod.rs`, including
+    `multiLineWithMatcher`.
+  - `Leangrep/Searcher/Sink.lean`: `SinkError` (= `String`), `SinkFinish`, `SinkMatch` (with
+    `bytes` computed from `buffer` and `bytesRangeInBuffer`), `SinkContextKind`,
+    `SinkContext`, and `class Sink S m [Monad m]` with `matched` required and Rust's defaults
+    for `context`, `contextBreak`, `binaryData`, `begin`, `finish`.
+  - `Leangrep/Searcher/Api.lean`: `class Reader R m` and `Api` (`build`, `searchSlice`,
+    `searchReader`).
+  - `Leangrep/Printer/Api.lean`: `SummaryKind` (`requiresPath`, `requiresStats`,
+    `quitEarly`), `StandardConfig` and `SummaryConfig` with the defaults of Rust's
+    `Default` impls, `Output`, `PrinterApi` (the shape `Standard` and `Summary` share:
+    `build`, `sink`, `sinkWithPath`, `sinkImpl`, `hasMatch`, `ofSink`, `hasWritten`,
+    `takeOutput`) and `Api`.
+  - Decisions recorded in DECISIONS.md D-005 (reader, sink, errors, output, module split)
+    and D-021 (`u64` is `Nat`; `Searcher` takes the crate's namespace).
+  - `Tests/SearcherTypes.lean`, suite `searcher-types`: every default of the three
+    configurations; `BinaryDetection` accessors; the query methods, `build` under passthru
+    and `multiLineWithMatcher` with a toy matcher; `ConfigError` messages; `SummaryKind`'s
+    three methods; a three-line toy `Sink` recording events in `StateM (Array String)`, the
+    other defaults, and a fake search showing D-005's stop and error rules with a sink value
+    threaded through.
+- Deviations (also in the module headers):
+  - `Config`, `BinaryDetection` and `Searcher` are in `Searcher/Searcher.lean`, not in
+    `Searcher/Api.lean` as PLAN.md said: `Sink.lean` needs them and `Api.lean` needs `Sink`
+    (Lean modules cannot import each other). P5.7's entry points move to the crate root
+    `Leangrep/Searcher.lean`; PLAN.md P5.7 and PORT_MAP.md updated.
+  - `SinkError` trait and the sink's associated error type dropped for `String` (D-005).
+  - Left out of the configurations: `encoding`, `mmap` (out of scope), `colors` (P11.1 adds
+    it), `hyperlink` (skipped). `SinkMatch.lines` waits for `LineIter` (P5.1). The `sinks`
+    module (`UTF8`, `Lossy`, `Bytes`) is not ported; `regression_2260` (P5.3) needs a test
+    sink instead.
+  - The printer configurations derive no `Repr` (`ByteArray` has none); tests compare
+    `toList`.
+- Tests:
+  - `lake build`: `Build completed successfully (63 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check: seven mutations (two defaults of each configuration, `quitByte`
+    returning the convert byte, passthru not zeroing `afterContext`, `multiLineWithMatcher`
+    ignoring non-matching bytes, `requiresStats` false for `countMatches`) gave
+    `searcher-types: 72 passed, 9 failed`; reverted.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Stubs: unchanged. Performance notes: two added (per-search allocation and line copies;
+  output held per file).
+- Next: **P1.7** (Signatures: globset, ignore, walker).
