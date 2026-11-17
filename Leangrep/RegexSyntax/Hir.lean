@@ -1,5 +1,6 @@
 import Leangrep.RegexSyntax.Ast
 import Leangrep.RegexSyntax.Hir.Interval
+import Leangrep.Bstr.Utf8
 
 /-!
 Port of `regex-syntax-0.8.11/src/hir/mod.rs`. So far the types with their small methods
@@ -8,8 +9,9 @@ Port of `regex-syntax-0.8.11/src/hir/mod.rs`. So far the types with their small 
 the class operations with the ranges' `Interval` impls (P2.6). Unicode case folding
 (`ClassUnicodeRange`'s `case_fold_simple`, `ClassUnicode::case_fold_simple`,
 `Class::case_fold_simple`) needs `SimpleCaseFolder`, whose module imports this one, so it is
-at the end of `Unicode.lean` (P2.7). The smart constructors (P2.9) and the computation of
-`Properties` (P2.10) come later.
+at the end of `Unicode.lean` (P2.7). The `Properties` constructors and the smart constructors
+with their helpers (`class_chars`, `class_bytes`, `singleton_chars`, `singleton_bytes`,
+`lift_common_prefix`) are at the end (P2.9).
 
 Names: the HIR type is `Leangrep.RegexSyntax.Hir`, and the other types of Rust's `hir`
 module live in its namespace (`Hir.HirKind`, `Hir.Look`, `Hir.ClassUnicode`, ...). Rust names
@@ -23,6 +25,11 @@ Deliberate differences from Rust:
 - `u32` fields are `UInt32`, `usize` fields are `Nat`.
 - Class operations return a new class instead of updating `self` in place; `literal` returns
   a `ByteArray`. No `iter` methods: use `ranges`.
+- The `Properties` constructors come before the smart constructors that call them (Rust has
+  them after). `Properties::literal` is `Properties.ofLiteral`, since `literal` is a field.
+  Lengths and counts saturate at `usizeMax` (2^64 - 1) where Rust's `usize` arithmetic
+  saturates, and become `none` where Rust's `checked_*` does.
+- `lift_common_prefix` returns `Option Hir`: on failure the caller still has the branches.
 - Not ported: the `Drop` impl, `Debug` formats other than `LookSet`'s, `memory_usage`.
 -/
 namespace Leangrep.RegexSyntax
@@ -502,8 +509,6 @@ structure Hir.Capture where
 
 end
 
-instance : Inhabited Hir := ⟨⟨.empty, default⟩⟩
-
 namespace Hir
 
 def properties (self : Hir) : Properties := self.props
@@ -517,6 +522,308 @@ def HirKind.subs : HirKind → Array Hir
 
 /-- The same repetition operator around a different sub-expression. -/
 def Repetition.«with» (self : Repetition) (sub : Hir) : Repetition := { self with sub }
+
+end Hir
+
+/-! ### Properties of each kind of expression (Rust's private `Properties` constructors) -/
+
+namespace Hir.Properties
+
+/-- `usize::MAX` on a 64-bit target: lengths and counts saturate here, as in Rust. -/
+def usizeMax : Nat := 2 ^ 64 - 1
+
+private def satAdd (a b : Nat) : Nat := min (a + b) usizeMax
+private def satMul (a b : Nat) : Nat := min (a * b) usizeMax
+private def checkedAdd (a b : Nat) : Option Nat := if a + b ≤ usizeMax then some (a + b) else none
+private def checkedMul (a b : Nat) : Option Nat := if a * b ≤ usizeMax then some (a * b) else none
+
+/-- The union of the properties of alternatives (Rust `Properties::union`). -/
+def union (props : Array Properties) : Properties := Id.run do
+  let fix := if props.isEmpty then LookSet.empty else LookSet.full
+  let mut out : Properties := {
+    minimumLen := none, maximumLen := none, lookSet := .empty,
+    lookSetPrefix := fix, lookSetSuffix := fix,
+    lookSetPrefixAny := .empty, lookSetSuffixAny := .empty,
+    utf8 := true, explicitCapturesLen := 0,
+    staticExplicitCapturesLen := props[0]?.bind (·.staticExplicitCapturesLen),
+    literal := false, alternationLiteral := true }
+  let mut minPoisoned := false
+  let mut maxPoisoned := false
+  for p in props do
+    out := { out with
+      lookSet := out.lookSet.union p.lookSet
+      lookSetPrefix := out.lookSetPrefix.intersect p.lookSetPrefix
+      lookSetSuffix := out.lookSetSuffix.intersect p.lookSetSuffix
+      lookSetPrefixAny := out.lookSetPrefixAny.union p.lookSetPrefixAny
+      lookSetSuffixAny := out.lookSetSuffixAny.union p.lookSetSuffixAny
+      utf8 := out.utf8 && p.utf8
+      explicitCapturesLen := satAdd out.explicitCapturesLen p.explicitCapturesLen
+      alternationLiteral := out.alternationLiteral && p.literal }
+    if out.staticExplicitCapturesLen != p.staticExplicitCapturesLen then
+      out := { out with staticExplicitCapturesLen := none }
+    if !minPoisoned then
+      match p.minimumLen with
+      | some xmin =>
+        if out.minimumLen.all (xmin < ·) then out := { out with minimumLen := some xmin }
+      | none => out := { out with minimumLen := none }; minPoisoned := true
+    if !maxPoisoned then
+      match p.maximumLen with
+      | some xmax =>
+        if out.maximumLen.all (xmax > ·) then out := { out with maximumLen := some xmax }
+      | none => out := { out with maximumLen := none }; maxPoisoned := true
+  return out
+
+/-- An empty regex. -/
+def empty : Properties := {
+  minimumLen := some 0, maximumLen := some 0, lookSet := .empty, lookSetPrefix := .empty,
+  lookSetSuffix := .empty, lookSetPrefixAny := .empty, lookSetSuffixAny := .empty,
+  utf8 := true, explicitCapturesLen := 0, staticExplicitCapturesLen := some 0,
+  literal := false, alternationLiteral := false }
+
+/-- A literal. Rust's `Properties::literal`; renamed because `literal` is a field here. -/
+def ofLiteral (lit : Literal) : Properties := { empty with
+  minimumLen := some lit.bytes.size, maximumLen := some lit.bytes.size,
+  utf8 := (Bstr.Utf8.validate lit.bytes).isOk, literal := true, alternationLiteral := true }
+
+/-- A character class. -/
+def «class» (cls : Class) : Properties := { empty with
+  minimumLen := cls.minimumLen, maximumLen := cls.maximumLen, utf8 := cls.isUtf8 }
+
+/-- A look-around assertion. -/
+def look (look : Look) : Properties :=
+  let s := LookSet.singleton look
+  { empty with lookSet := s, lookSetPrefix := s, lookSetSuffix := s, lookSetPrefixAny := s,
+               lookSetSuffixAny := s }
+
+/-- A repetition. -/
+def repetition (rep : Repetition) : Properties := Id.run do
+  let p := rep.sub.props
+  let mut out : Properties := {
+    minimumLen := p.minimumLen.map (satMul · rep.min.toNat)
+    maximumLen := rep.max.bind fun repMax => p.maximumLen.bind (checkedMul · repMax.toNat)
+    lookSet := p.lookSet, lookSetPrefix := .empty, lookSetSuffix := .empty,
+    lookSetPrefixAny := p.lookSetPrefixAny, lookSetSuffixAny := p.lookSetSuffixAny,
+    utf8 := p.utf8, explicitCapturesLen := p.explicitCapturesLen,
+    staticExplicitCapturesLen := p.staticExplicitCapturesLen,
+    literal := false, alternationLiteral := false }
+  -- A repetition that can match zero times does not require its sub-expression's looks.
+  if rep.min > 0 then
+    out := { out with lookSetPrefix := p.lookSetPrefix, lookSetSuffix := p.lookSetSuffix }
+  if rep.min == 0 && out.staticExplicitCapturesLen.any (· > 0) then
+    out := { out with staticExplicitCapturesLen := if rep.max == some 0 then some 0 else none }
+  return out
+
+/-- A capture group. -/
+def capture (cap : Capture) : Properties :=
+  let p := cap.sub.props
+  { p with explicitCapturesLen := satAdd p.explicitCapturesLen 1,
+           staticExplicitCapturesLen := p.staticExplicitCapturesLen.map (satAdd · 1),
+           literal := false, alternationLiteral := false }
+
+/-- A concatenation. -/
+def concat (subs : Array Hir) : Properties := Id.run do
+  let mut out : Properties := { empty with literal := true, alternationLiteral := true }
+  for x in subs do
+    let p := x.props
+    out := { out with
+      lookSet := out.lookSet.union p.lookSet
+      utf8 := out.utf8 && p.utf8
+      explicitCapturesLen := satAdd out.explicitCapturesLen p.explicitCapturesLen
+      staticExplicitCapturesLen := do
+        let len1 ← p.staticExplicitCapturesLen
+        let len2 ← out.staticExplicitCapturesLen
+        pure (satAdd len1 len2)
+      literal := out.literal && p.literal
+      alternationLiteral := out.alternationLiteral && p.alternationLiteral }
+    if let some minimumLen := out.minimumLen then
+      out := { out with minimumLen := p.minimumLen.map (satAdd minimumLen ·) }
+    if let some maximumLen := out.maximumLen then
+      out := { out with maximumLen := p.maximumLen.bind (checkedAdd maximumLen ·) }
+  -- The prefix looks: every sub-expression up to the first that can match a non-empty string.
+  for x in subs do
+    out := { out with lookSetPrefix := out.lookSetPrefix.union x.props.lookSetPrefix,
+                      lookSetPrefixAny := out.lookSetPrefixAny.union x.props.lookSetPrefixAny }
+    if x.props.maximumLen.all (· > 0) then break
+  -- The same for the suffix, from the end.
+  for x in subs.reverse do
+    out := { out with lookSetSuffix := out.lookSetSuffix.union x.props.lookSetSuffix,
+                      lookSetSuffixAny := out.lookSetSuffixAny.union x.props.lookSetSuffixAny }
+    if x.props.maximumLen.all (· > 0) then break
+  return out
+
+/-- An alternation. -/
+def alternation (alts : Array Hir) : Properties := union (alts.map (·.props))
+
+end Hir.Properties
+
+/-! ### Smart constructors (Rust `impl Hir`) -/
+
+namespace Hir
+
+/-- The empty regex: matches the empty string, and so everywhere. -/
+def empty : Hir := ⟨.empty, Properties.empty⟩
+
+instance : Inhabited Hir := ⟨empty⟩
+
+/-- A regex that never matches: always the empty byte class. -/
+def fail : Hir :=
+  let cls := Class.bytes ClassBytes.empty
+  ⟨.class cls, Properties.class cls⟩
+
+/-- A literal; the empty literal is `empty`. -/
+def literal (bytes : ByteArray) : Hir :=
+  if bytes.isEmpty then empty
+  else let lit : Literal := ⟨bytes⟩; ⟨.literal lit, Properties.ofLiteral lit⟩
+
+/-- A class. An empty class is `fail`, a one-member class a literal. -/
+def «class» (cls : Class) : Hir :=
+  if cls.isEmpty then fail
+  else match cls.literal with
+    | some bytes => literal bytes
+    | none => ⟨.class cls, Properties.class cls⟩
+
+def look (look : Look) : Hir := ⟨.look look, Properties.look look⟩
+
+/-- A repetition. `e{0}` is `empty`, `e{1}` is `e`, and a sub-expression that only matches
+the empty string is repeated at most once. -/
+def repetition (rep : Repetition) : Hir :=
+  let rep := if rep.sub.props.maximumLen == some 0 then
+      { rep with min := min rep.min 1, max := some (match rep.max with
+                                                      | some n => min n 1
+                                                      | none => 1) }
+    else rep
+  if rep.min == 0 && rep.max == some 0 then empty
+  else if rep.min == 1 && rep.max == some 1 then rep.sub
+  else ⟨.repetition rep, Properties.repetition rep⟩
+
+def capture (cap : Capture) : Hir := ⟨.capture cap, Properties.capture cap⟩
+
+/-- A concatenation: nested concatenations are flattened, adjacent literals merged, empty
+expressions dropped; zero members give `empty`, one gives that member. -/
+def concat (subs : Array Hir) : Hir := Id.run do
+  let mut new : Array Hir := #[]
+  let mut priorLit : Option ByteArray := none
+  for sub in subs do
+    match sub.kind with
+    | .literal ⟨bytes⟩ => priorLit := some ((priorLit.getD .empty) ++ bytes)
+    | .concat subs2 =>
+      for sub2 in subs2 do
+        match sub2.kind with
+        | .literal ⟨bytes⟩ => priorLit := some ((priorLit.getD .empty) ++ bytes)
+        | _ =>
+          if let some prior := priorLit then
+            new := new.push (literal prior)
+            priorLit := none
+          new := new.push sub2
+    | .empty => pure ()
+    | _ =>
+      if let some prior := priorLit then
+        new := new.push (literal prior)
+        priorLit := none
+      new := new.push sub
+  if let some prior := priorLit then
+    new := new.push (literal prior)
+  match new with
+  | #[] => return empty
+  | #[x] => return x
+  | _ => return ⟨.concat new, Properties.concat new⟩
+
+/-- The union of classes, as a Unicode class, if every expression is a Unicode class or an
+ASCII byte class. -/
+def classChars (hirs : Array Hir) : Option Class := do
+  let mut cls := ClassUnicode.new #[]
+  for hir in hirs do
+    match hir.kind with
+    | .class (.unicode cls2) => cls := cls.union cls2
+    | .class (.bytes cls2) => cls := cls.union (← cls2.toUnicodeClass)
+    | _ => failure
+  return .unicode cls
+
+/-- The union of classes, as a byte class, if every expression is a byte class or an ASCII
+Unicode class. -/
+def classBytes (hirs : Array Hir) : Option Class := do
+  let mut cls := ClassBytes.new #[]
+  for hir in hirs do
+    match hir.kind with
+    | .class (.unicode cls2) => cls := cls.union (← cls2.toByteClass)
+    | .class (.bytes cls2) => cls := cls.union cls2
+    | _ => failure
+  return .bytes cls
+
+/-- The scalar values, if every expression is a literal of exactly one scalar value. -/
+def singletonChars (hirs : Array Hir) : Option (Array Char) :=
+  hirs.mapM fun hir => do
+    let .literal ⟨bytes⟩ := hir.kind | failure
+    let (some ch, _) := Bstr.Utf8.decode bytes | failure
+    if bytes.size != ch.utf8Size then failure
+    return ch
+
+/-- The bytes, if every expression is a literal of exactly one byte. -/
+def singletonBytes (hirs : Array Hir) : Option (Array UInt8) :=
+  hirs.mapM fun hir => do
+    let .literal ⟨bytes⟩ := hir.kind | failure
+    if bytes.size != 1 then failure
+    return bytes[0]!
+
+mutual
+
+/-- An alternation: nested alternations are flattened; zero members give `fail`, one gives
+that member; alternations of one-scalar literals, one-byte literals or classes become one
+class; a common prefix of concatenations is factored out. -/
+partial def alternation (subs : Array Hir) : Hir := Id.run do
+  let mut new : Array Hir := #[]
+  for sub in subs do
+    match sub.kind with
+    | .alternation subs2 => new := new ++ subs2
+    | _ => new := new.push sub
+  match new with
+  | #[] => return fail
+  | #[x] => return x
+  | _ => pure ()
+  if let some singletons := singletonChars new then
+    return «class» (.unicode (.new (singletons.map fun ch => ⟨ch, ch⟩)))
+  if let some singletons := singletonBytes new then
+    return «class» (.bytes (.new (singletons.map fun b => ⟨b, b⟩)))
+  if let some cls := classChars new then return «class» cls
+  if let some cls := classBytes new then return «class» cls
+  if let some hir := liftCommonPrefix new then return hir
+  return ⟨.alternation new, Properties.alternation new⟩
+
+/-- If every branch is a concatenation and they share a non-empty prefix, the equivalent
+`prefix(?:suffix1|suffix2|...)`. Rust returns the unchanged branches on failure; here the
+caller still has them, so failure is `none`. -/
+partial def liftCommonPrefix (hirs : Array Hir) : Option Hir := do
+  if hirs.size ≤ 1 then failure
+  let .concat first := hirs[0]!.kind | failure
+  if first.isEmpty then failure
+  let mut len := first.size
+  for h in hirs[1:] do
+    let .concat xs := h.kind | failure
+    let mut common := 0
+    while common < len && common < xs.size && first[common]! == xs[common]! do
+      common := common + 1
+    len := common
+    if len == 0 then failure
+  let suffixAlts := hirs.map fun h => match h.kind with
+    | .concat xs => concat (xs.extract len xs.size)
+    | _ => panic! "lift_common_prefix: not a concat" -- unreachable: every branch was checked above
+  return concat ((first.extract 0 len).push (alternation suffixAlts))
+
+end
+
+/-- The class for a flavour of `.`. -/
+def dot : Dot → Hir
+  | .anyChar => «class» (.unicode (.new #[.new '\x00' (Char.ofNat 0x10FFFF)]))
+  | .anyByte => «class» (.bytes (.new #[.new 0 0xFF]))
+  | .anyCharExcept ch => «class» (.unicode (ClassUnicode.new #[.new ch ch]).negate)
+  | .anyCharExceptLF =>
+    «class» (.unicode (.new #[.new '\x00' '\x09', .new '\x0B' (Char.ofNat 0x10FFFF)]))
+  | .anyCharExceptCRLF =>
+    «class» (.unicode (.new #[.new '\x00' '\x09', .new '\x0B' '\x0C',
+      .new '\x0E' (Char.ofNat 0x10FFFF)]))
+  | .anyByteExcept b => «class» (.bytes (ClassBytes.new #[.new b b]).negate)
+  | .anyByteExceptLF => «class» (.bytes (.new #[.new 0 0x09, .new 0x0B 0xFF]))
+  | .anyByteExceptCRLF => «class» (.bytes (.new #[.new 0 0x09, .new 0x0B 0x0C, .new 0x0E 0xFF]))
 
 end Hir
 

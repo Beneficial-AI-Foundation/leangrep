@@ -342,7 +342,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `class` and its helpers (`gencat`, `script`, `script_extension`, `bool_property`, `ages`,
   `gcb`, `wb`, `sb`), and the oracle subcommand with its golden data.
 
-### P2.9 `[ ]` HIR constructors and printer
+### P2.9 `[x]` HIR constructors and printer
 - Depends on: P2.6
 - Rust: `regex-syntax-0.8.11/src/hir/mod.rs` (constructors), `src/hir/print.rs`
 - Lean: smart constructors in `Hir.lean` (`empty`, `fail`, `literal`, `class`, `look`,
@@ -352,6 +352,8 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- syntax-hir-build` passes with 0 failed and at least 40 checks:
   HIR values built by hand print to the strings expected by the 10 tests in `hir/print.rs`,
   plus one check per simplification rule.
+- Note (session 15): regex-syntax 0.8.11 lifts only a common prefix (`lift_common_prefix`);
+  there is no suffix lifting to port.
 
 ### P2.10 `[ ]` HIR properties
 - Depends on: P2.9
@@ -359,6 +361,11 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   suffix, and the `_any` variants), `utf8`, capture counts, `literal`, `alternation_literal`.
 - Done when: `lake test -- syntax-hir-build` passes with 0 failed and at least 40 more checks,
   one or more per property per constructor.
+- Note (session 15): the smart constructors call the `Properties` constructors (`repetition`
+  reads the sub-expression's `maximum_len`), so all of them (`empty`, `literal` as
+  `ofLiteral`, `class`, `look`, `repetition`, `capture`, `concat`, `alternation`, `union`) were
+  ported in P2.9, with Rust's saturating and checked `usize` arithmetic. What remains is the
+  checks.
 
 ### P2.11 `[ ]` Translator A: everything except classes
 - Depends on: P2.5, P2.7, P2.10

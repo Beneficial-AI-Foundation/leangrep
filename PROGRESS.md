@@ -894,3 +894,53 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
     default value without the variable) made `lake test -- syntax-unicode` exit 134; removed.
   - `scripts/lint.sh`: `lint: ok`.
 - Next: **P2.9** (HIR constructors and printer).
+
+### Session 15: 2026-11-17: P2.9 HIR constructors and printer
+
+- Did:
+  - `Leangrep/RegexSyntax/Hir.lean`: the `Properties` constructors (`union`, `empty`,
+    `ofLiteral` for Rust's `literal`, `class`, `look`, `repetition`, `capture`, `concat`,
+    `alternation`) with Rust's saturating and checked `usize` arithmetic (`usizeMax`), and the
+    smart constructors `empty`, `fail`, `literal`, `class`, `look`, `repetition`, `capture`,
+    `concat`, `alternation`, `dot` with the helpers `classChars`, `classBytes`,
+    `singletonChars`, `singletonBytes`, `liftCommonPrefix`. `Inhabited Hir` is now `Hir.empty`
+    (it had all-zero properties).
+  - `Leangrep/RegexSyntax/Hir/Print.lean` (new): `print` and `ToString Hir` (Rust's `Display`).
+  - `Tests/SyntaxHirBuild.lean`, suite `syntax-hir-build`: the 10 tests of `hir/print.rs` with
+    each pattern's HIR built by hand as the translator will build it (the translator is
+    P2.11), the doc examples of `literal`, `concat`, `alternation`, `dot`, and checks of each
+    simplification (empty literal, empty and one-member classes, `{0}`, `{1}`, repetition of
+    an empty-only expression, concat flattening/merging/dropping, alternation flattening,
+    zero and one branch, singleton chars and bytes, both class unions, prefix lifting, all
+    eight dots) and of byte escaping in the printer.
+- Deviations (in the module headers): the `Properties` constructors precede the smart
+  constructors; `Properties::literal` is `ofLiteral` (a field is named `literal`);
+  `lift_common_prefix` returns `Option Hir`; the printer recurses directly instead of using
+  `hir/visitor.rs`. PLAN.md P2.9 named "common prefix and suffix lifting"; 0.8.11 only lifts
+  prefixes (noted in PLAN.md). The `Properties` code belongs to P2.10 by the plan but the smart
+  constructors need it, so P2.10 is now only its checks (noted in PLAN.md).
+- Tests:
+  - `lake build`: `Build completed successfully (93 jobs).`
+  - `lake test` (exit 0): `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13047 of 13047 supported records agree`,
+    `syntax-ast: 13185 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 6 passed, 0 failed, 13047 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 3370 passed, 0 failed, 0 skipped`;
+    `syntax-hir-build: 121 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check, one at a time: no prefix lifting (3 failed), literals in a nested concat
+    not merged (1), no byte-class union (1), no clamp for empty-only repetition (5), singleton
+    chars without the length check (7), `{m}?` printed lazy (2), literal grouping by bytes
+    instead of chars (3), space and DEL printed raw (survived at first; added byte-escape
+    checks, then 2); reverted.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none added.
+- Next: **P2.10** (HIR properties: the checks only). P2.13, P3.1, P5.1 and P5.6 are also
+  unblocked.
