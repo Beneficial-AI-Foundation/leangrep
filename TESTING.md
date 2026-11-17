@@ -174,6 +174,18 @@ For each case both binaries run in the same directory with the same arguments:
 - **Fresh directories.** Each `fixture` or `scratch` call makes a new directory under a
   temporary root, which is deleted at exit.
 
+### What the harness cannot see
+
+- **Terminal behaviour.** stdout is never a terminal here, so rg's terminal defaults (heading,
+  line numbers, colour) are not exercised. Task P9.4 covers those rules with unit checks. A
+  pseudo-terminal mode (for example through util-linux `script`) can be added if that proves
+  too weak.
+- **Directory order.** Exact comparison relies on the port listing a directory in the same
+  order as rg does with `-j1`, which is the order the OS returns entries. Checked during
+  planning: `System.FilePath.readDir` on Lean v4.35.0 returned the 18 regular files of the
+  fixture root in exactly the order of `rg -j1 --files --hidden --no-ignore --max-depth 1`
+  (on tmpfs). Task P8.5 must keep that order and must not sort.
+
 ### Case files
 
 A case file is a bash script in `testdata/diff/`, sourced by `scripts/difftest.sh`. It calls:
