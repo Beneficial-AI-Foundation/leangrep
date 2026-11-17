@@ -64,6 +64,11 @@ EXTRA += [(p, {}) for p in [
     r"^a|\b^b", r"a$|b\b$", r"\P{any}+", r"a\P{any}", "x(?:ab|cd)",
     "(?:(?:a{4294967295}){4294967295}){4294967295}",
     "(?:a{4294967295}){4294967295}(?:a{4294967295}){4294967295}", "x(?:ab|cd)|ef"]]
+# Translator (P2.11): a non-ASCII line terminator with UTF-8 mode on (`hir_dot` reports
+# `InvalidUtf8` before `InvalidLineTerminator`), and the last ASCII byte escape with Unicode
+# mode off (`ast_literal_to_scalar`'s bound).
+EXTRA += [(p, {"line_terminator": "128"}) for p in [".", "(?s)."]]
+EXTRA += [(r"(?-u)\x7F", {})]
 SIMPLE = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", "0": "\0", "'": "'", '"': '"'}
 
 

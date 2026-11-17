@@ -1,6 +1,8 @@
 import Leangrep.RegexSyntax.Api
 import Leangrep.RegexSyntax.Ast.Parse
 import Leangrep.RegexSyntax.Ast.Print
+import Leangrep.RegexSyntax.Hir.Print
+import Leangrep.RegexSyntax.Hir.Translate
 import Tests.Harness
 import Tests.Golden
 
@@ -10,7 +12,8 @@ Suites `syntax-ast` and `syntax-hir`: the regex-syntax port against
 
 `syntax-ast` compares the AST parser with every record whose `features` it supports
 (`astSupported`) and skips the rest; it also runs the round-trip tests of `ast/print.rs`.
-There is no translator yet, so `syntax-hir` skips every record; P2.11 starts comparing.
+`syntax-hir` translates the AST of every record whose pattern parses and compares the printed
+HIR and its properties, or the error kind and span.
 -/
 namespace Tests.SyntaxGolden
 open Lean (Json)
@@ -264,6 +267,35 @@ def runAst : TestM Unit := do
       (0xFFFFFFFF, "x(?P<n>a)", "CaptureLimitExceeded 1..2"), (0xFFFFFFFF, "(?:a)", "(?:a)")] do
     checkEq s!"syntax-ast/capture_limit {i} {p.quote}" (atIndex i p) want
 
+/-- The Rust name of an HIR error kind, as the oracle records it. -/
+def hirKindName : Hir.ErrorKind → String
+  | .unicodeNotAllowed => "UnicodeNotAllowed"
+  | .invalidUtf8 => "InvalidUtf8"
+  | .invalidLineTerminator => "InvalidLineTerminator"
+  | .unicodePropertyNotFound => "UnicodePropertyNotFound"
+  | .unicodePropertyValueNotFound => "UnicodePropertyValueNotFound"
+  | .unicodePerlClassNotFound => "UnicodePerlClassNotFound"
+  | .unicodeCaseUnavailable => "UnicodeCaseUnavailable"
+
+/-- Compare the translator with one record whose pattern parses: the printed HIR and its
+properties, or the error's kind and span. -/
+def compareHir (r : Record) (want : Except GoldenError (Text × Hir.Properties)) :
+    Option String :=
+  match Ast.parse r.parser r.pattern with
+  | .error e => some s!"parse error {astKindName e.kind}"
+  | .ok ast =>
+    match r.translator.build.translate r.pattern ast, want with
+    | .ok hir, .ok (text, props) =>
+      let printed := toString hir
+      if !text.matches printed then some s!"printed {printed}"
+      else if hir.props != props then some s!"properties {repr hir.props}, want {repr props}"
+      else none
+    | .error e, .error want =>
+      if hirKindName e.kind == want.kind && e.span == want.span then none
+      else s!"error {hirKindName e.kind} at {repr e.span}, want {want.kind} at {repr want.span}"
+    | .ok hir, .error want => s!"translated to {hir}, want error {want.kind}"
+    | .error e, .ok _ => s!"error {hirKindName e.kind} at {repr e.span}"
+
 def runHir : TestM Unit := do
   let records ← load
   IO.println s!"syntax-hir: {records.size} golden records loaded"
@@ -274,7 +306,16 @@ def runHir : TestM Unit := do
   check "syntax-hir/text-hashed" ((Text.hashed 6 0x85944171f73967e8).matches "foobar")
   check "syntax-hir/text-hashed-wrong" (!(Text.hashed 6 0x85944171f73967e8).matches "foobaz")
   check "syntax-hir/text-full" ((Text.full "a").matches "a" && !(Text.full "a").matches "b")
-  -- Nothing to compare yet: P2.11 adds the translator.
-  skip records.size
+  let mut compared := 0
+  let mut agreed := 0
+  for r in records do
+    -- A pattern that does not parse has no HIR; `syntax-ast` checks it.
+    let some want := r.hir | continue
+    compared := compared + 1
+    match compareHir r want with
+    | none => agreed := agreed + 1; pass
+    | some msg => fail s!"syntax-hir/{r.pattern.quote} {r.config.compress}" msg
+  IO.println s!"syntax-hir: {agreed} of {compared} records with an HIR agree"
+  check "syntax-hir/floor" (agreed ≥ 400) s!"only {agreed} records agree; want at least 400"
 
 end Tests.SyntaxGolden

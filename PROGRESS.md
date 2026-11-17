@@ -997,3 +997,58 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   as `syntax-ast` does).
 - Next: **P2.11** (Translator A: everything except classes). P2.13, P3.1, P5.1 and P5.6 are
   also unblocked.
+
+### Session 17: 2026-11-17: P2.11 Translator A
+
+- Did:
+  - `Leangrep/RegexSyntax/Hir/Translate.lean` (new): the whole of `hir/translate.rs`.
+    `Hir.Translator`, `TranslatorConfig.build` (Rust's `TranslatorBuilder`),
+    `Hir.Translate.Flags` (`from_ast`, `merge`, getters), and Rust's `TranslatorI` methods
+    (`ast_literal_to_scalar`, `case_fold_char`, `hir_dot`, `hir_assertion`, `hir_capture`,
+    `hir_repetition`, the Unicode, ASCII and Perl class helpers, `*_fold_and_negate`,
+    `class_literal_byte`, `ascii_class`) in a `StateT Flags (ReaderT Ctx (Except Error))`
+    monad. The classes were included because they are a few short functions over parts
+    already ported (PLAN.md notes on P2.11 and P2.12).
+  - `Tests/SyntaxGolden.lean`: `syntax-hir` translates every record whose pattern parses and
+    compares the printed HIR (or hash) and all 12 properties, or the error kind and span.
+  - `scripts/syntax-corpus.py`: 3 patterns appended to `EXTRA` (12 records) to kill two
+    mutants the corpus missed; earlier records unchanged.
+- Deviations (in the module header): recursion instead of `ast::visit` and the `HirFrame`
+  stack (each frame's job is done by the recursive call; same visiting order, so the same
+  first error); the active flags start from the configuration at every `translate` (Rust's
+  translator keeps flags a pattern left set, but every caller builds a fresh one);
+  `Either` is `Sum Char UInt8`; no `UnicodeCaseUnavailable` paths (folding cannot fail here).
+- Tests:
+  - `scripts/gen-golden.sh syntax`: `testdata/golden/syntax.jsonl: 13209 records`.
+  - `lake build`: `Build completed successfully (95 jobs).`
+  - `lake test` (exit 0): `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13209 of 13209 supported records agree`,
+    `syntax-ast: 13347 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 11717 of 11717 records with an HIR agree`,
+    `syntax-hir: 11724 passed, 0 failed, 0 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 3370 passed, 0 failed, 0 skipped`;
+    `syntax-hir-build: 1010 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check, one at a time, then reverted: group flags not restored (152 failed),
+    `swap_greed` ignored (367), `StartCRLF` as `StartLF` (393), `EndLF` as `EndCRLF` (324),
+    no line-terminator check (1), byte-class negation dropped (173), flag negation ignored
+    (981), capture name dropped (170), negation before case folding (99), no literal merging
+    (2), the binary-op lhs not folded (1), the merge order of `unicode` (9), Unicode item in a
+    byte class ignored (22), the literal UTF-8 check (49). Two survived, and the corpus
+    additions kill them: `hir_dot`'s UTF-8 check without the line-terminator test (2) and the
+    ASCII bound `0x7F` (7). Equivalent survivors: the `overlaps` and ASCII-letter shortcuts of
+    `case_fold_char`, and dropping empty expressions in a concatenation (`Hir.concat` drops
+    them too).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none. Performance notes: none added (`syntax-hir` runs in about 4 s with the
+  rest of the suite build).
+- Next: **P2.12**: only `parser.rs`, `escape`, `escape_into`, `is_meta_character` and
+  `RegexSyntax.api` remain (PLAN.md note). P2.13, P3.1, P5.1 and P5.6 are also unblocked.

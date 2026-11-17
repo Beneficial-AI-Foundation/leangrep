@@ -11,6 +11,7 @@ import Leangrep.RegexSyntax.Unicode
 import Leangrep.RegexSyntax.Ast.Parse
 import Leangrep.RegexSyntax.Ast.Print
 import Leangrep.RegexSyntax.Hir.Print
+import Leangrep.RegexSyntax.Hir.Translate
 import Leangrep.RegexAutomata.Util.Primitives
 import Leangrep.RegexAutomata.Util.Utf8
 import Leangrep.RegexAutomata.Util.Search

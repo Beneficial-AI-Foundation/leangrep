@@ -6,7 +6,7 @@ How this port is tested, what exists today, and what each later task has to add.
 |---|---|---|---|
 | Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | Driver works; one scaffold suite |
 | Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Data converted; runner is task P3.1 |
-| Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` skips until P2.11 |
+| Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on) |
 | Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 83 cases work |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
 
@@ -154,12 +154,13 @@ of whole patterns for error kinds those tests only reach through a sub-parser (f
 parser skips them inside classes and repetitions (session 11; the test modules have almost
 none, and mutations there went unnoticed without them), plus the doc-example patterns of
 `Properties` and a few patterns for properties nothing else reaches (session 16: look sets
-intersected across branches, lengths past `usize::MAX`). Every pattern runs under ten
+intersected across branches, lengths past `usize::MAX`) and for the translator (session 17:
+a non-ASCII line terminator with UTF-8 on, `(?-u)\x7F`). Every pattern runs under ten
 configurations: default; `utf8=false` (rg's own setting); `unicode=false, utf8=false`;
 case-insensitive; multi-line; CRLF with multi-line; ignore-whitespace; octal;
 `dot_matches_new_line` with `swap_greed`; line terminator NUL with `utf8=false`. Patterns from
 `parser_nest_limit`, `parser_empty_min_range`, the line-terminator list and the `x`-mode
-nest-limit list also get one record with those options. 13,197 records.
+nest-limit list also get one record with those options. 13,209 records.
 
 `syntax-hir-build` (`Tests/SyntaxHirBuild.lean`) also reads this file before the translator
 exists: `goldenCases` lists patterns with an HIR built by hand, which must print as the
@@ -174,7 +175,7 @@ repetitions), choose an extra pattern whose *error* shows it: an error span, or 
 | `pattern` | The pattern. |
 | `config` | Options that differ from the builder defaults, named as Rust's builder methods (`utf8`, `nest_limit`, `line_terminator`, ...). `Record.fromJson?` turns them into `ParserConfig` and `TranslatorConfig`. |
 | `ast` or `ast_error` | The AST's `Display` string, or `{"kind": "GroupUnclosed", "span": [offset, line, column, offset, line, column]}` (Rust `ErrorKind` variant name without its payload). |
-| `features` | AST node kinds used: `empty`, `literal`, `dot`, `assertion`, `concat`, `alternation`, `group`, `flags` (any flag item), `repetition`, `class-perl`, `class-unicode`, `class-bracketed` (each also counted inside brackets), `ignore-whitespace` (the configuration, or `x` in any flag group). For a pattern that fails to parse there is no AST, so the list is a conservative guess from the text that holds only the features after `flags`. P2.2 to P2.5 and P2.11 select records by this list. |
+| `features` | AST node kinds used: `empty`, `literal`, `dot`, `assertion`, `concat`, `alternation`, `group`, `flags` (any flag item), `repetition`, `class-perl`, `class-unicode`, `class-bracketed` (each also counted inside brackets), `ignore-whitespace` (the configuration, or `x` in any flag group). For a pattern that fails to parse there is no AST, so the list is a conservative guess from the text that holds only the features after `flags`. P2.2 to P2.5 selected records by this list. |
 | `hir`, or `hir_len` and `hir_hash`, or `hir_error` | Only when the AST parsed. The HIR's `Display` string; when longer than 2,000 bytes, its byte length and FNV-1a hash in 16 hex digits; or the translation error, as for `ast_error`. |
 | `props` | With `hir`: every `Properties` accessor (`minimum_len`, `maximum_len`, `look_set*` as bits, `is_utf8`, `explicit_captures_len`, `static_explicit_captures_len`, `is_literal`, `is_alternation_literal`). |
 

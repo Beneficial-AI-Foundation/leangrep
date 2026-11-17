@@ -370,7 +370,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   code: HIRs built by hand for 66 patterns of `syntax.jsonl` (15 patterns were added to the
   corpus for this task) must print as the record's HIR and match each of its 12 properties.
 
-### P2.11 `[ ]` Translator A: everything except classes
+### P2.11 `[x]` Translator A: everything except classes
 - Depends on: P2.5, P2.7, P2.10
 - Rust: `regex-syntax-0.8.11/src/hir/translate.rs`
 - Lean: `Leangrep/RegexSyntax/Hir/Translate.lean`: flag scoping, literals in Unicode and byte
@@ -380,6 +380,10 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- syntax-hir` passes with 0 failed: every golden record without class
   features has the same HIR string (or hash), the same properties, or the same error kind; at
   least 400 records pass; the rest are skipped.
+- Note (session 17): the class code of `translate.rs` is a few short functions over parts
+  already ported (`Unicode.class`, the Perl and case-folding classes, interval sets), so the
+  whole file was ported at once, and every `syntax.jsonl` record with an HIR agrees, classes
+  included: `syntax-hir` skips nothing.
 
 ### P2.12 `[ ]` Translator B: classes; finish regex-syntax
 - Depends on: P2.11, P2.8
@@ -389,6 +393,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `RegexSyntax.api : Api`.
 - Done when: `lake test -- syntax` passes with 0 failed and **0 skipped** in both `syntax-ast`
   and `syntax-hir`; `RegexSyntax.api` compiles.
+- Note (session 17): the class translation is in `Hir/Translate.lean` since P2.11 and both
+  suites already pass with 0 skipped. What remains is `parser.rs`, `escape`, `escape_into`,
+  `is_meta_character`, and `RegexSyntax.api`.
 
 ### P2.13 `[ ]` UTF-8 sequences
 - Depends on: P1.2
