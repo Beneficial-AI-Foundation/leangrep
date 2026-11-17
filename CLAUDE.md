@@ -66,6 +66,7 @@ Run from the repository root.
 | `scripts/difftest.sh [-v] [FILE...]` | Runs rg and `leangrep` on the same cases and compares. Default: all of `testdata/diff/*.sh`. |
 | `scripts/lint.sh` | Checks rules 3 and the pure-core fence. Must print `lint: ok`. |
 | `python3 -I scripts/gen-regex-testdata.py` | Regenerates `testdata/regex/` from `reference/`. Only when the reference changes. |
+| `python3 -I scripts/gen-unicode-tables.py` | Regenerates `Leangrep/RegexSyntax/UnicodeTables/` from `reference/` and stamps their hash into `UnicodeTables.lean` (Lake does not track `include_str` files). |
 | `scripts/gen-golden.sh [NAME...]` | Rebuilds `tools/oracle` and regenerates `testdata/golden/`. Only when the reference or a corpus changes. |
 | `scripts/fetch-reference.sh` | Recreates `./reference`. |
 
@@ -83,7 +84,8 @@ testdata/golden/         golden data from the reference crates (generated, commi
 testdata/fixtures/       directory trees for differential tests
 testdata/diff/           differential test case files
 tools/oracle/            Rust helper that produces golden data (TESTING.md section 3)
-scripts/                 fetch-reference, gen-regex-testdata, gen-golden, syntax-corpus, difftest, lint
+scripts/                 fetch-reference, gen-regex-testdata, gen-unicode-tables, gen-golden, syntax-corpus,
+                         difftest, lint
 reference/               Rust sources, read-only, not committed
 ```
 

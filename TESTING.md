@@ -6,7 +6,7 @@ How this port is tested, what exists today, and what each later task has to add.
 |---|---|---|---|
 | Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | Driver works; one scaffold suite |
 | Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Data converted; runner is task P3.1 |
-| Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax.jsonl` loaded; comparisons start in P2.2 |
+| Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` skips until P2.11 |
 | Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 83 cases work |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
 
@@ -159,6 +159,13 @@ line-terminator list also get one record with those options. 12,504 records.
 | `features` | AST node kinds used: `empty`, `literal`, `dot`, `assertion`, `concat`, `alternation`, `group`, `flags` (any flag item), `repetition`, `class-perl`, `class-unicode`, `class-bracketed` (each also counted inside brackets), `ignore-whitespace` (the configuration, or `x` in any flag group). For a pattern that fails to parse there is no AST, so the list is a conservative guess from the text that holds only the features after `flags`. P2.2 to P2.5 and P2.11 select records by this list. |
 | `hir`, or `hir_len` and `hir_hash`, or `hir_error` | Only when the AST parsed. The HIR's `Display` string; when longer than 2,000 bytes, its byte length and FNV-1a hash in 16 hex digits; or the translation error, as for `ast_error`. |
 | `props` | With `hir`: every `Properties` accessor (`minimum_len`, `maximum_len`, `look_set*` as bits, `is_utf8`, `explicit_captures_len`, `static_explicit_captures_len`, `is_literal`, `is_alternation_literal`). |
+
+How `syntax-ast` compares (`Tests/SyntaxGolden.lean`): a record whose `features` are all in
+`astSupported` is parsed with its configuration; the printed AST must equal `ast`, or the
+error's kind (`astKindName`) and span must both equal `ast_error`. Other records are skipped.
+A task that adds parser features adds them to `astSupported`. The suite also runs the
+round-trip tests of `ast/print.rs` (`printTests`), each skipped until its features are
+supported.
 
 ## 4. Differential tests against rg
 

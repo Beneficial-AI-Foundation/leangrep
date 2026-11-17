@@ -1,4 +1,6 @@
 import Leangrep.RegexSyntax.Api
+import Leangrep.RegexSyntax.Ast.Parse
+import Leangrep.RegexSyntax.Ast.Print
 import Tests.Harness
 import Tests.Golden
 
@@ -6,9 +8,9 @@ import Tests.Golden
 Suites `syntax-ast` and `syntax-hir`: the regex-syntax port against
 `testdata/golden/syntax.jsonl` (PLAN.md P2.1; record format in TESTING.md section 3).
 
-There is no parser or translator yet, so both suites decode every record and skip it.
-P2.2 starts comparing in `runAst`, P2.11 in `runHir`; each compares only the records whose
-`features` it supports and skips the rest.
+`syntax-ast` compares the AST parser with every record whose `features` it supports
+(`astSupported`) and skips the rest; it also runs the round-trip tests of `ast/print.rs`.
+There is no translator yet, so `syntax-hir` skips every record; P2.11 starts comparing.
 -/
 namespace Tests.SyntaxGolden
 open Lean (Json)
@@ -108,14 +110,114 @@ def load : TestM (Array Record) := do
     | .error e => fail "syntax/decode" s!"{e} in {j.compress}"
   return out
 
+/-- The Rust name of an AST error kind, as the oracle records it. -/
+def astKindName : Ast.ErrorKind → String
+  | .captureLimitExceeded => "CaptureLimitExceeded"
+  | .classEscapeInvalid => "ClassEscapeInvalid"
+  | .classRangeInvalid => "ClassRangeInvalid"
+  | .classRangeLiteral => "ClassRangeLiteral"
+  | .classUnclosed => "ClassUnclosed"
+  | .decimalEmpty => "DecimalEmpty"
+  | .decimalInvalid => "DecimalInvalid"
+  | .escapeHexEmpty => "EscapeHexEmpty"
+  | .escapeHexInvalid => "EscapeHexInvalid"
+  | .escapeHexInvalidDigit => "EscapeHexInvalidDigit"
+  | .escapeUnexpectedEof => "EscapeUnexpectedEof"
+  | .escapeUnrecognized => "EscapeUnrecognized"
+  | .flagDanglingNegation => "FlagDanglingNegation"
+  | .flagDuplicate _ => "FlagDuplicate"
+  | .flagRepeatedNegation _ => "FlagRepeatedNegation"
+  | .flagUnexpectedEof => "FlagUnexpectedEof"
+  | .flagUnrecognized => "FlagUnrecognized"
+  | .groupNameDuplicate _ => "GroupNameDuplicate"
+  | .groupNameEmpty => "GroupNameEmpty"
+  | .groupNameInvalid => "GroupNameInvalid"
+  | .groupNameUnexpectedEof => "GroupNameUnexpectedEof"
+  | .groupUnclosed => "GroupUnclosed"
+  | .groupUnopened => "GroupUnopened"
+  | .nestLimitExceeded _ => "NestLimitExceeded"
+  | .repetitionCountInvalid => "RepetitionCountInvalid"
+  | .repetitionCountDecimalEmpty => "RepetitionCountDecimalEmpty"
+  | .repetitionCountUnclosed => "RepetitionCountUnclosed"
+  | .repetitionMissing => "RepetitionMissing"
+  | .specialWordBoundaryUnclosed => "SpecialWordBoundaryUnclosed"
+  | .specialWordBoundaryUnrecognized => "SpecialWordBoundaryUnrecognized"
+  | .specialWordOrRepetitionUnexpectedEof => "SpecialWordOrRepetitionUnexpectedEof"
+  | .unicodeClassInvalid => "UnicodeClassInvalid"
+  | .unsupportedBackreference => "UnsupportedBackreference"
+  | .unsupportedLookAround => "UnsupportedLookAround"
+
+/-- The AST features the parser handles so far. P2.3 adds `repetition`; P2.4 `class-perl`,
+`class-unicode`, `class-bracketed`; P2.5 `ignore-whitespace`. -/
+def astSupported : List String :=
+  ["empty", "literal", "dot", "assertion", "concat", "alternation", "group", "flags"]
+
+/-- Compare the parser with one record: the printed AST, or the error's kind and span. -/
+def compareAst (r : Record) : Option String :=
+  match Ast.parse r.parser r.pattern, r.ast with
+  | .ok ast, .ok want => if toString ast == want then none else s!"printed {ast}, want {want}"
+  | .error e, .error want =>
+    if astKindName e.kind == want.kind && e.span == want.span then none
+    else s!"error {astKindName e.kind} at {repr e.span}, want {want.kind} at {repr want.span}"
+  | .ok ast, .error want => s!"parsed as {ast}, want error {want.kind}"
+  | .error e, .ok want => s!"error {astKindName e.kind} at {repr e.span}, want {want}"
+
+/-- The tests of `ast/print.rs`: each pattern parses and prints as itself. The parser options
+(octal) and the features each test needs, so it is skipped until the parser has them. -/
+def printTests : List (String × Bool × List String × List String) := [
+  ("print_literal", false, [], ["a", "\\[", "\\x61", "\\x7F", "\\u0061", "\\U00000061",
+    "\\x{61}", "\\x{7F}", "\\u{61}", "\\U{61}", "\\a", "\\f", "\\t", "\\n", "\\r", "\\v",
+    "(?x)\\ "]),
+  ("print_literal", true, [], ["\\141"]),
+  ("print_dot", false, [], ["."]),
+  ("print_concat", false, [], ["ab", "abcde", "a(bcd)ef"]),
+  ("print_alternation", false, [],
+    ["a|b", "a|b|c|d|e", "|a|b|c|d|e", "|a|b|c|d|e|", "a(b|c|d)|e|f"]),
+  ("print_assertion", false, [], ["^", "$", "\\A", "\\z", "\\b", "\\B"]),
+  ("print_repetition", false, ["repetition"], ["a?", "a??", "a*", "a*?", "a+", "a+?", "a{5}",
+    "a{5}?", "a{5,}", "a{5,}?", "a{5,10}", "a{5,10}?"]),
+  ("print_flags", false, [], ["(?i)", "(?-i)", "(?s-i)", "(?-si)", "(?siUmux)"]),
+  ("print_group", false, [], ["(?i:a)", "(?P<foo>a)", "(?<foo>a)", "(a)"]),
+  ("print_class", false, ["class-bracketed", "class-perl", "class-unicode"],
+    ["[abc]", "[a-z]", "[^a-z]", "[a-z0-9]", "[-a-z0-9]", "[-a-z0-9]", "[a-z0-9---]",
+    "[a-z&&m-n]", "[[a-z&&m-n]]", "[a-z--m-n]", "[a-z~~m-n]", "[a-z[0-9]]", "[a-z[^0-9]]",
+    "\\d", "\\D", "\\s", "\\S", "\\w", "\\W",
+    "[[:alnum:]]", "[[:^alnum:]]", "[[:alpha:]]", "[[:^alpha:]]", "[[:ascii:]]",
+    "[[:^ascii:]]", "[[:blank:]]", "[[:^blank:]]", "[[:cntrl:]]", "[[:^cntrl:]]",
+    "[[:digit:]]", "[[:^digit:]]", "[[:graph:]]", "[[:^graph:]]", "[[:lower:]]",
+    "[[:^lower:]]", "[[:print:]]", "[[:^print:]]", "[[:punct:]]", "[[:^punct:]]",
+    "[[:space:]]", "[[:^space:]]", "[[:upper:]]", "[[:^upper:]]", "[[:word:]]",
+    "[[:^word:]]", "[[:xdigit:]]", "[[:^xdigit:]]",
+    "\\pL", "\\PL", "\\p{L}", "\\P{L}", "\\p{X=Y}", "\\P{X=Y}", "\\p{X:Y}", "\\P{X:Y}",
+    "\\p{X!=Y}", "\\P{X!=Y}"])
+]
+
 def runAst : TestM Unit := do
   let records ← load
   IO.println s!"syntax-ast: {records.size} golden records loaded"
   let errors := records.filter (·.ast matches .error _)
   check "syntax-ast/records" (records.size ≥ 2000 && errors.size ≥ 100)
     s!"{records.size} records, {errors.size} parse errors; want at least 2000 and 100"
-  -- Nothing to compare yet: P2.2 adds the parser.
-  skip records.size
+  let mut compared := 0
+  let mut agreed := 0
+  for r in records do
+    if !r.features.all astSupported.contains then
+      skip
+      continue
+    compared := compared + 1
+    match compareAst r with
+    | none => agreed := agreed + 1; pass
+    | some msg => fail s!"syntax-ast/{r.pattern.quote} {r.config.compress}" msg
+  IO.println s!"syntax-ast: {agreed} of {compared} supported records agree"
+  check "syntax-ast/floor" (agreed ≥ 300) s!"only {agreed} records agree; want at least 300"
+  for (test, octal, needs, patterns) in printTests do
+    if !needs.all astSupported.contains then
+      skip patterns.length
+      continue
+    for p in patterns do
+      match Ast.parse { octal } p with
+      | .ok ast => checkEq s!"syntax-ast/{test} {p.quote}" (toString ast) p
+      | .error e => fail s!"syntax-ast/{test} {p.quote}" s!"error {astKindName e.kind}"
 
 def runHir : TestM Unit := do
   let records ← load

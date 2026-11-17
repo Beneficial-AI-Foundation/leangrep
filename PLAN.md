@@ -243,7 +243,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `testdata/golden/syntax.jsonl` has at least 2,000 records, at least 100 of them errors;
   `lake test -- syntax` reports 0 failed and prints the number of records loaded.
 
-### P2.2 `[ ]` Parser A: primitives, groups, flags; AST printer
+### P2.2 `[x]` Parser A: primitives, groups, flags; AST printer
 - Depends on: P2.1
 - Rust: `regex-syntax-0.8.11/src/ast/parse.rs`, `src/ast/print.rs`
 - Lean: `Leangrep/RegexSyntax/Ast/Parse.lean`, `Leangrep/RegexSyntax/Ast/Print.lean`.
@@ -257,6 +257,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   are within {empty, literal, dot, assertion, concat, alternation, group, flags} prints the
   same AST string or reports the same error kind; at least 300 such records pass; records
   with other features are skipped.
+- Note (session 8): the nest limit and `x`-mode spacing were ported here too, since records in
+  this feature set need them; capture names need Rust's `char::is_alphabetic`, so
+  `scripts/gen-unicode-tables.py` and three tables were started here (see P2.7).
 
 ### P2.3 `[ ]` Parser B: repetition
 - Depends on: P2.2
@@ -278,6 +281,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Whitespace and comments under the `x` flag everywhere they may appear, duplicate capture
   names, nest limit exceeded, flag errors, every remaining `ErrorKind`.
 - Done when: `lake test -- syntax-ast` passes with 0 failed and **0 skipped**.
+- Note (session 8): `bump_space`, comments and the nest limit exist since P2.2; adding
+  `ignore-whitespace` to `astSupported` then made all 4,411 records without repetition or
+  classes agree. What remains is checking the `x` paths inside repetition and classes.
 
 ### P2.6 `[ ]` Interval sets and classes
 - Depends on: P1.3
@@ -301,6 +307,11 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   entry count in the manifest; the cases of `simple_fold_k`, `simple_fold_a`,
   `range_contains`, `regression_466` from `unicode.rs`; the case-folding cases of
   `class_case_fold_unicode` and `class_case_fold_bytes` from `hir/mod.rs`; at least 40 checks.
+- Note (session 8): the script and `UnicodeTables.lean` exist with three tables (`ALPHABETIC`,
+  `WHITE_SPACE`, `NUMBER`, one `<file>_<const>.txt` per table, and a hash stamp in the module
+  because Lake does not track `include_str` files); extend its `TABLES` list, add
+  the manifest, and decide whether decoding should wait for first use (now it is at module
+  initialisation).
 
 ### P2.8 `[ ]` Unicode tables B: property lookup
 - Depends on: P2.7, P2.1

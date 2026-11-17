@@ -11,6 +11,8 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 |---|---|---|
 | `Main.lean` | The whole CLI: prints `leangrep: not implemented` to stderr and exits with 2. | P6.5 (thin slice), then P9.5 |
 | `Tests/RegexSuite.lean`, `run` | Checks that each JSON test file parses and counts every test as skipped. | P3.1 |
+| `Leangrep/RegexSyntax/Ast/Parse.lean`, `parseWithComments` | `?`, `*`, `+`, `{` and `[` fail with `RepetitionMissing`. | P2.3 (repetition), P2.4 (`[`) |
+| `Leangrep/RegexSyntax/Ast/Parse.lean`, `parseEscape` | `\p`, `\P`, `\d`, `\s`, `\w`, `\D`, `\S`, `\W` fail with `EscapeUnrecognized`. | P2.4 |
 
 ## Performance notes
 
@@ -37,6 +39,11 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   of `a`'s parents once. The contract (`DirApi.addParents`) returns a new matcher and has no
   such cache, so each root path re-reads its parents. Upgrade path: keep the map in the walk
   and thread it through `addParents`.
+- **AST parser state (P2.2).** Each `|` pushes onto the alternation held in the parser's group
+  stack while the stack still references it, so the branch array is copied: quadratic in the
+  number of branches of one alternation. Capture names are searched linearly (marked
+  `ponytail:`). Upgrade path: take the top frame out of the state before updating it; a sorted
+  name array as in Rust.
 
 ## Entry format
 
@@ -490,3 +497,65 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: unchanged.
 - Next: **P2.2** (Parser A: primitives, groups, flags; AST printer). P2.6, P2.13, P3.1, P5.1
   and P5.6 are also unblocked.
+
+### Session 8: 2026-11-17: P2.2 Parser A: primitives, groups, flags; AST printer
+
+- Did:
+  - `Leangrep/RegexSyntax/Ast/Parse.lean`: the parser of `ast/parse.rs` as a monad
+    `ParserI` (read-only `Env` with the configuration, pattern and its bytes; state `Parser`;
+    errors `Except Ast.Error`). Ported: position and span helpers, `bump`, `bump_if`,
+    `bump_space` with comments, `bump_and_bump_space`, the look-around prefix check, capture
+    index and duplicate-name checks, the group stack (`push_alternate`,
+    `push_or_add_alternation`, `push_group`, `pop_group`, `pop_group_end`), `parse_group`,
+    `parse_capture_name`, `parse_flags`, `parse_flag`, `parse_primitive`, `parse_escape`,
+    `maybe_parse_special_word_boundary`, `parse_octal`, `parse_hex`, `parse_hex_digits`,
+    `parse_hex_brace`, `NestLimiter` (direct recursion in the visitor's pre-order),
+    `parse_with_comments`. Entry points `Ast.parse` and `Ast.parseWithComments`. Also
+    `isMetaCharacter` and `isEscapeableCharacter` from `lib.rs`.
+  - `Leangrep/RegexSyntax/Ast/Print.lean`: the whole printer of `ast/print.rs`, including
+    classes and repetition, and `ToString Ast`.
+  - Capture names need Rust's `char::is_alphabetic` and `is_alphanumeric` (the golden data has
+    `(?P<a¾>)` and `(?P<名字>)`), and `x` mode needs `char::is_whitespace`. Lean's `Char`
+    predicates are ASCII only, so `scripts/gen-unicode-tables.py` (started early, P2.7 extends
+    it) writes `ALPHABETIC`, `WHITE_SPACE` (`property_bool.rs`) and `NUMBER`
+    (`general_category.rs`) to `Leangrep/RegexSyntax/UnicodeTables/*.txt`, and
+    `Leangrep/RegexSyntax/UnicodeTables.lean` embeds and decodes them (`decodeRanges`,
+    `contains`). Range counts 757, 10 and 144, equal to the Rust sources. Lake does not
+    track `include_str` files (measured: a changed table did not rebuild the module), so the
+    script stamps a SHA-256 of the tables into a comment line of `UnicodeTables.lean`.
+  - `Tests/SyntaxGolden.lean`: `syntax-ast` compares every record whose features are in
+    `astSupported` (printed AST, or error kind and span), checks the 300 floor, and runs the
+    `ast/print.rs` round-trip tests (`print_repetition` and `print_class` skipped until P2.3
+    and P2.4). TESTING.md section 3 describes the comparison.
+- Deviations (also in the module headers): Rust's `Cell` state becomes a state monad; no
+  scratch buffer; functions are defined before their callers, so the order differs from
+  Rust's inside groups of related functions; `lib.rs`'s two character predicates live in the
+  parser (the crate root will import it); capture names searched linearly; `NestLimiter` and
+  the printer recurse instead of using `ast/visitor.rs`; `peek`, `peek_space`, the class stack
+  and `parse_decimal` are left to the tasks that use them. The Unicode predicates use
+  regex-syntax's Unicode 16 tables, not the Rust standard library's.
+- Beyond the task: the nest limit (P2.5 lists it) is needed by 8 records in P2.2's set, and
+  `bump_space` is called by functions ported here, so both are complete. Probe: with
+  `ignore-whitespace` added to `astSupported`, 4,411 of 4,411 records agree (reverted; P2.5
+  adds it). Notes added to PLAN.md P2.2, P2.5 and P2.7; no "done when" line changed.
+- Tests:
+  - `lake build`: `Build completed successfully (83 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 3872 of 3872 supported records agree`,
+    `syntax-ast: 3916 passed, 0 failed, 8701 skipped` (8,632 records with other features, 69
+    round-trips of `print_repetition` and `print_class`);
+    `syntax-hir: 6 passed, 0 failed, 12504 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check, one at a time: `\xNN` printed without padding (9 failed), the
+    `GroupNameInvalid` span made empty (81 failed), `is_alphanumeric` without the `NUMBER` table
+    (9 failed), nest limit off by one (4 failed); reverted.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok` (lists the new stubs).
+- Stubs: two added in `Ast/Parse.lean` (repetition and `[`; Perl and Unicode escapes).
+  Performance notes: one added (AST parser state).
+- Next: **P2.3** (Parser B: repetition). P2.6, P2.13, P3.1, P5.1 and P5.6 are also unblocked.
