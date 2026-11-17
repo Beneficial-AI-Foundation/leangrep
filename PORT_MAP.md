@@ -117,12 +117,12 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `util/lazy.rs` | 187 | - | - | skipped | Lazy statics. |
 | `util/int.rs` | 197 | - | - | skipped | Integer conversion helpers. |
 | `util/memchr.rs` | 80 | - | - | skipped | Re-export shim; use `Leangrep/Memchr.lean`. |
-| `util/escape.rs` | 61 | - | - | skipped | Rust `Debug` helpers. |
+| `util/escape.rs` | 61 | - | - | skipped | Rust `Debug` helpers. `DebugByte` is `debugByte` in `Util/Search.lean` (used by `MatchError` and `Transition.toDebug`). |
 | `util/interpolate.rs` | 189 | - | - | skipped | ripgrep uses grep-matcher's own interpolation. |
 | `util/mod.rs` | 53 | - | - | skipped | Module glue. |
-| `nfa/thompson/nfa.rs` | 653 | `Leangrep/RegexAutomata/Nfa/Thompson/Nfa.lean` | P3.5 | not started |  |
-| `nfa/thompson/builder.rs` | 439 | `Leangrep/RegexAutomata/Nfa/Thompson/Builder.lean` | P3.5 | not started |  |
-| `nfa/thompson/error.rs` | 120 | `Leangrep/RegexAutomata/Nfa/Thompson/Error.lean` | P3.5 | not started |  |
+| `nfa/thompson/nfa.rs` | 653 | `Leangrep/RegexAutomata/Nfa/Thompson/Nfa.lean` | P3.5 | done | `Inner` merged into `NFA`; no `Dense`, no byte classes (Debug without that line); `always_match`/`never_match` live in `Builder.lean`; `new`/`new_many` come with P3.6. |
+| `nfa/thompson/builder.rs` | 439 | `Leangrep/RegexAutomata/Nfa/Thompson/Builder.lean` | P3.5 | done | Fallible methods in `BuilderM` (`StateT Builder (Except BuildError)`); byte counts use Rust's 64-bit sizes. |
+| `nfa/thompson/error.rs` | 120 | `Leangrep/RegexAutomata/Nfa/Thompson/Error.lean` | P3.5 | done | No `Word` or `UnsupportedCaptures` kinds. |
 | `nfa/thompson/compiler.rs` | 857 | `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean` | P3.6 to P3.8 | not started | Forward compilation only. |
 | `nfa/thompson/map.rs` | 127 | `Leangrep/RegexAutomata/Nfa/Thompson/Map.lean` | P3.8 | not started |  |
 | `nfa/thompson/pikevm.rs` | 864 | `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` | P3.9, P3.10 | not started |  |

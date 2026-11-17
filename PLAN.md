@@ -459,7 +459,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- automata-captures` passes with 0 failed and at least 50 checks
   ported from the doc examples in `captures.rs`.
 
-### P3.5 `[ ]` NFA and builder
+### P3.5 `[x]` NFA and builder
 - Depends on: P3.4, P3.2
 - Rust: `regex-automata-0.4.15/src/nfa/thompson/nfa.rs`, `builder.rs`, `error.rs`
 - Lean: `Leangrep/RegexAutomata/Nfa/Thompson/Nfa.lean` (states `ByteRange`, `Sparse`, `Look`,

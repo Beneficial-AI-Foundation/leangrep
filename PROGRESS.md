@@ -1371,3 +1371,69 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added or removed. Performance notes: none added (`addExplicitGroup` takes the
   structure apart first so its arrays are updated in place).
 - Next: **P3.5** (NFA and builder). P5.1 and P5.6 are also unblocked.
+
+### Session 24: 2026-11-17: P3.5 NFA and builder
+
+- Did:
+  - `Leangrep/RegexAutomata/Nfa/Thompson/Error.lean` (new): `BuildError` and its kinds,
+    `sizeLimit`, the constructors, Rust's `Display` as `toString`. No `Word` kind (no
+    `UnicodeWordBoundaryError`, `Util/Look.lean`) and no `UnsupportedCaptures` (reverse NFAs
+    only). `syntax` and `given` are Lean keywords (guillemets, D-021).
+  - `Leangrep/RegexAutomata/Nfa/Thompson/Nfa.lean` (new): `Transition`, `SparseTransitions`,
+    `State` (no `Dense`), and `NFA` with the fields of Rust's `Inner` and its methods
+    (`patterns`, `patternLen`, `startPattern`, `state`, `isUtf8`, `isReverse`,
+    `isAlwaysStartAnchored`) plus `Inner`'s (`add`, `setStarts`, `setCaptures`, `remap`,
+    `intoNfa`) and Rust's `Debug` as `toDebug`, without the byte classes line (no
+    `util/alphabet.rs`).
+  - `Leangrep/RegexAutomata/Nfa/Thompson/Builder.lean` (new): `Builder` with every method of
+    `builder.rs`, including empty-state removal in `build` and the size limit, plus
+    `NFA.alwaysMatch` and `NFA.neverMatch` (they need the builder defined first). Fallible
+    `&mut self` methods run in `BuilderM := StateT Builder (Except BuildError)`, written as
+    functions on the builder value so arrays update in place. Byte counts use Rust's 64-bit
+    sizes (state 32, `Transition` 8, `StateID` 4), so `memoryUsage` and size-limit errors match.
+  - `Util/Search.lean`: `debugByte` (Rust's `DebugByte`) moved out of `MatchError` and made
+    public, for `Transition.toDebug`.
+  - `Tests/AutomataNfa.lean` (new suite `automata-nfa`, 99 checks): the NFAs of
+    `always_match`, `never_match` and the three doc examples of `builder.rs` (the duplicate
+    name error included), with dumps and facts (`has_empty`, `has_capture`, look sets, starts,
+    memory usage); plus, not from Rust, every builder state kind's conversion (`extra`), a
+    skipped capture group with two patterns (`gap`), capture index errors, the size limit on
+    add, patch and set, and `clear`. The searches in those Rust tests need the PikeVM and
+    are left to P3.9.
+- Oracle: a throwaway Rust program in the scratchpad, linking
+  `reference/regex-automata-0.4.15` by path (features `std, syntax, nfa-thompson,
+  nfa-pikevm`), ran the same builder calls and printed the NFA `Debug` output, the facts,
+  `memory_usage` and error messages; every expected value in the suite is its output. Not
+  committed (one-off; P3.7 adds an `nfa` subcommand to `tools/oracle`).
+- Deviation worth knowing: a failing builder call leaves the builder unchanged; Rust keeps
+  the pushed state or alternate. Nothing reads a builder after an error (module header).
+- Tests:
+  - `lake build`: `Build completed successfully (119 jobs).`
+  - `lake test` (exit 0): `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 176 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13347 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 11724 passed, 0 failed, 0 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 3370 passed, 0 failed, 0 skipped`;
+    `syntax-hir-build: 1010 passed, 0 failed, 0 skipped`;
+    `syntax-utf8: 495 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `automata-look: 509 passed, 0 failed, 0 skipped`;
+    `automata-captures: 156 passed, 0 failed, 0 skipped`;
+    `automata-nfa: 99 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 25 passed, 0 failed, 1175 skipped` (no engine registered).
+  - Mutation check, one at a time, then reverted; every one caught: two-alternate reverse
+    union in forward order (2 failed), longer reverse union not reversed (1), no remap of
+    the rest of an empty chain (1), state size 24 (6), patch growth not counted (4), capture
+    end slot without `+ 1` (4), a one-transition sparse state kept sparse (1), `hasEmpty` never
+    set (3), `hasCapture` never set (4), no prefix look set (2), no `>` marker (1), patch
+    without its size check (1).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none added or removed. Performance notes: none added.
+- Next: **P3.6** (compiler A). It will want a `BuilderM` helper that runs `build`, like the
+  suite's `build`; lift it into `Builder.lean` then. P5.1 and P5.6 are also unblocked.

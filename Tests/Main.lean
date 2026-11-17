@@ -9,6 +9,7 @@ import Tests.SyntaxUtf8
 import Tests.AutomataTypes
 import Tests.AutomataLook
 import Tests.AutomataCaptures
+import Tests.AutomataNfa
 import Tests.MatcherTypes
 import Tests.SearcherTypes
 import Tests.IgnoreTypes
@@ -30,6 +31,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("automata-types", Tests.AutomataTypes.run),
   ("automata-look", Tests.AutomataLook.run),
   ("automata-captures", Tests.AutomataCaptures.run),
+  ("automata-nfa", Tests.AutomataNfa.run),
   ("matcher-types", Tests.MatcherTypes.run),
   ("searcher-types", Tests.SearcherTypes.run),
   ("ignore-types", Tests.IgnoreTypes.run),

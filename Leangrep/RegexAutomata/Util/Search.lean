@@ -235,17 +235,10 @@ structure MatchError where
   kind : MatchErrorKind
   deriving BEq, Repr, Inhabited
 
-namespace MatchError
-
-def new (kind : MatchErrorKind) : MatchError := { kind }
-def quit (byte : UInt8) (offset : Nat) : MatchError := new (.quit byte offset)
-def gaveUp (offset : Nat) : MatchError := new (.gaveUp offset)
-def haystackTooLong (len : Nat) : MatchError := new (.haystackTooLong len)
-def unsupportedAnchored (mode : Anchored) : MatchError := new (.unsupportedAnchored mode)
-
 /-- A byte as Rust's `DebugByte` shows it: `' '`, an `escape_default` escape with uppercase
-hex digits, or the ASCII character. -/
-private def debugByte (b : UInt8) : String :=
+hex digits, or the ASCII character.
+(`util/escape.rs`, which is otherwise not ported.) -/
+def debugByte (b : UInt8) : String :=
   if b == 0x20 then "' '"
   else if b == 0x09 then "\\t" else if b == 0x0D then "\\r" else if b == 0x0A then "\\n"
   else if b == 0x27 then "\\'" else if b == 0x22 then "\\\"" else if b == 0x5C then "\\\\"
@@ -253,6 +246,14 @@ private def debugByte (b : UInt8) : String :=
   else
     let hex (d : UInt8) : Char := "0123456789ABCDEF".toList[d.toNat]!
     s!"\\x{hex (b >>> 4)}{hex (b &&& 0xF)}"
+
+namespace MatchError
+
+def new (kind : MatchErrorKind) : MatchError := { kind }
+def quit (byte : UInt8) (offset : Nat) : MatchError := new (.quit byte offset)
+def gaveUp (offset : Nat) : MatchError := new (.gaveUp offset)
+def haystackTooLong (len : Nat) : MatchError := new (.haystackTooLong len)
+def unsupportedAnchored (mode : Anchored) : MatchError := new (.unsupportedAnchored mode)
 
 /-- Rust's `Display for MatchError`. -/
 def toString (self : MatchError) : String :=
