@@ -147,11 +147,10 @@ def astKindName : Ast.ErrorKind → String
   | .unsupportedBackreference => "UnsupportedBackreference"
   | .unsupportedLookAround => "UnsupportedLookAround"
 
-/-- The AST features the parser handles so far. P2.4 adds `class-perl`, `class-unicode`,
-`class-bracketed`; P2.5 `ignore-whitespace`. -/
+/-- The AST features the parser handles so far. P2.5 adds `ignore-whitespace`. -/
 def astSupported : List String :=
   ["empty", "literal", "dot", "assertion", "concat", "alternation", "group", "flags",
-    "repetition"]
+    "repetition", "class-perl", "class-unicode", "class-bracketed"]
 
 /-- Compare the parser with one record: the printed AST, or the error's kind and span. -/
 def compareAst (r : Record) : Option String :=
@@ -230,6 +229,28 @@ def runAst : TestM Unit := do
       ("", "DecimalEmpty 0..0"), ("9999999999", "DecimalInvalid 0..10"),
       ("4294967295", "4294967295"), ("4294967296", "DecimalInvalid 0..10")] do
     checkEq s!"syntax-ast/parse_decimal {p.quote}" (decimal p) want
+  -- The successful cases of `parse_unicode_class` in `ast/parse.rs`, on the escape sub-parser.
+  -- The printed AST cannot tell `\p{X!=Y}` from name `X!` with `=`, so these check the kind.
+  -- The last two check the order `!=`, `:`, `=` in which `parse_unicode_class` splits.
+  let named (op : Ast.ClassUnicodeOpKind) (n v : String) := Ast.ClassUnicodeKind.namedValue op n v
+  for (p, negated, kind) in [("\\pN", false, .oneLetter 'N'), ("\\PN", true, .oneLetter 'N'),
+      ("\\p{N}", false, .named "N"), ("\\P{N}", true, .named "N"),
+      ("\\p{Greek}", false, .named "Greek"),
+      ("\\p{scx:Katakana}", false, named .colon "scx" "Katakana"),
+      ("\\p{scx=Katakana}", false, named .equal "scx" "Katakana"),
+      ("\\p{scx!=Katakana}", false, named .notEqual "scx" "Katakana"),
+      ("\\p{:}", false, named .colon "" ""), ("\\p{=}", false, named .equal "" ""),
+      ("\\p{!=}", false, named .notEqual "" ""),
+      ("\\p{a:b!=c}", false, named .notEqual "a:b" "c"),
+      ("\\p{a=b:c}", false, named .colon "a=b" "c")] do
+    let name := s!"syntax-ast/parse_unicode_class {p.quote}"
+    match Ast.Parse.run {} p Ast.Parse.parseEscape with
+    | .ok (.unicode cls) =>
+      check name (cls.negated == negated && cls.kind == kind &&
+        cls.span.start.offset == 0 && cls.span.end.offset == p.utf8ByteSize)
+        s!"got {repr cls}"
+    | .ok _ => fail name "not a Unicode class"
+    | .error e => fail name s!"error {astKindName e.kind}"
 
 def runHir : TestM Unit := do
   let records ← load

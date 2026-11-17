@@ -514,6 +514,8 @@ end
 instance : Inhabited Ast := ⟨.empty default⟩
 instance : Inhabited Ast.ClassSetItem := ⟨.empty default⟩
 instance : Inhabited Ast.ClassSet := ⟨.item default⟩
+instance : Inhabited Ast.ClassSetUnion := ⟨{ span := default, items := #[] }⟩
+instance : Inhabited Ast.ClassBracketed := ⟨{ span := default, negated := false, kind := default }⟩
 
 namespace Ast
 

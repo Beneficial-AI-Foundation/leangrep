@@ -268,7 +268,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- syntax-ast` passes with 0 failed with feature `repetition` added to
   the supported set; at least 500 records pass.
 
-### P2.4 `[ ]` Parser C: character classes
+### P2.4 `[x]` Parser C: character classes
 - Depends on: P2.3
 - Perl classes (`\d \s \w` and negations), Unicode classes (`\pL`, `\p{Greek}`,
   `\p{sc=Greek}`, `\p{gc:L}`, `\p{name!=value}`, `\P`), bracketed classes (ranges, negation,
@@ -284,6 +284,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Note (session 8): `bump_space`, comments and the nest limit exist since P2.2; adding
   `ignore-whitespace` to `astSupported` then made all 4,411 records without repetition or
   classes agree. What remains is checking the `x` paths inside repetition and classes.
+- Note (session 10): with `ignore-whitespace` also in `astSupported` after P2.4, all 12,504
+  records agree and nothing is skipped. `peek_space` (only reached under `x`) is ported with
+  Rust's quirk: `\n` is whitespace, so a comment never ends there.
 
 ### P2.6 `[ ]` Interval sets and classes
 - Depends on: P1.3

@@ -11,8 +11,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 |---|---|---|
 | `Main.lean` | The whole CLI: prints `leangrep: not implemented` to stderr and exits with 2. | P6.5 (thin slice), then P9.5 |
 | `Tests/RegexSuite.lean`, `run` | Checks that each JSON test file parses and counts every test as skipped. | P3.1 |
-| `Leangrep/RegexSyntax/Ast/Parse.lean`, `parseWithComments` | `[` fails with `RepetitionMissing`. | P2.4 |
-| `Leangrep/RegexSyntax/Ast/Parse.lean`, `parseEscape` | `\p`, `\P`, `\d`, `\s`, `\w`, `\D`, `\S`, `\W` fail with `EscapeUnrecognized`. | P2.4 |
 
 ## Performance notes
 
@@ -601,3 +599,48 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: the `parseWithComments` row now covers only `[`. Performance notes: none added.
 - Next: **P2.4** (Parser C: character classes). P2.6, P2.13, P3.1, P5.1 and P5.6 are also
   unblocked.
+
+### Session 10: 2026-11-17: P2.4 Parser C: character classes
+
+- Did:
+  - `Leangrep/RegexSyntax/Ast/Parse.lean`: the class stack (`ClassState`, `stackClass` in the
+    parser state; `pop_class_op`, `pop_class`, `unclosed_class_error`, `push_class_op`,
+    `push_class_open`), `peek`, `peek_space`, `parse_unicode_class`, `parse_perl_class`,
+    `parse_set_class`, `parse_set_class_range`, `parse_set_class_item`,
+    `parse_set_class_open`, `maybe_parse_ascii_class`, and `Primitive`'s
+    `into_class_set_item` and `into_class_literal`. `parse_escape` and `parseWithComments`
+    call them; both stubs are gone.
+  - `Leangrep/RegexSyntax/Ast.lean`: `Inhabited` instances for `ClassSetUnion` and
+    `ClassBracketed` (needed by the two unreachable panics).
+  - `Tests/SyntaxGolden.lean`: `class-perl`, `class-unicode`, `class-bracketed` added to
+    `astSupported` (so `print_class` runs too), and the 11 successful cases of
+    `parse_unicode_class` from `ast/parse.rs` plus two for the `!=`, `:`, `=` split order,
+    checked on the parsed kind: the printed AST cannot tell `\p{X!=Y}` from name `X!` with `=`.
+- Deviations (in the module header): `push_class_open` sits with the bracketed-class functions,
+  after `parse_set_class_open`, which it calls. `peek_space` is ported with Rust's quirk (`\n`
+  is whitespace, so a comment never ends there).
+- Tests:
+  - `lake build`: `Build completed successfully (83 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 11049 of 11049 supported records agree`,
+    `syntax-ast: 11183 passed, 0 failed, 1455 skipped` (the 1,455 records with
+    `ignore-whitespace`);
+    `syntax-hir: 6 passed, 0 failed, 12504 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check, one at a time: ASCII class not backing up on failure (329 failed), range
+    validity ignored (27 failed), leading `]` not a literal (9 failed), set-operator span
+    without its left operand (1 failed), wrong `ClassUnclosed` span after leading `-` (18
+    failed), `!=` not recognised (0 failed against the golden data; 3 failed after the
+    `parse_unicode_class` checks were added); reverted.
+  - Probe for P2.5: with `ignore-whitespace` also in `astSupported`, 12,504 of 12,504 records
+    agree, 0 skipped (reverted; P2.5 adds it). Note added to PLAN.md P2.5.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Stubs: both `Ast/Parse.lean` rows removed. Performance notes: none added.
+- Next: **P2.5** (Parser D: `x` flag, remaining errors), likely small after the probe. P2.6,
+  P2.13, P3.1, P5.1 and P5.6 are also unblocked.

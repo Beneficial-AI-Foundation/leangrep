@@ -5,10 +5,10 @@ import Leangrep.Bstr.Utf8
 /-!
 Port of `regex-syntax-0.8.11/src/ast/parse.rs`: the parser from a pattern string to an `Ast`.
 
-Done so far (P2.2, P2.3): the parser state, every primitive (literals, every escape form,
-`.`, `^`, `$`, `\A`, `\z`, the word boundaries), concatenation, alternation, groups, flags,
-repetition, whitespace and comments under the `x` flag, and the nest limit. STUB: character
-classes, bracketed, Perl and Unicode (P2.4), report an error for now.
+The whole parser (P2.2 to P2.4): the parser state, every primitive (literals, every escape
+form, `.`, `^`, `$`, `\A`, `\z`, the word boundaries), concatenation, alternation, groups,
+flags, repetition, Perl, Unicode, ASCII and bracketed classes with nesting and set operators,
+whitespace and comments under the `x` flag, and the nest limit.
 
 Deliberate differences from Rust:
 - Rust's `Parser` keeps its state in `Cell`s and `ParserI` borrows it with the pattern. Here
@@ -27,7 +27,8 @@ Deliberate differences from Rust:
 - Capture names are kept in order of appearance and searched linearly, not by binary search.
 - `NestLimiter` is a direct recursion instead of the heap-based visitor; the limit bounds the
   depth, and the pre-order is the visitor's, so the same node is reported.
-- `peek`, `peek_space` and the class stack come with the task that uses them (P2.4).
+- `push_class_open` comes after `parse_set_class_open`, which it calls, so it is in the
+  bracketed-class section, not with the other class-stack functions.
 - `parse_decimal` returns its `Result` as a value (`ParserI (Except ..)`) instead of throwing,
   because `parse_counted_repetition` holds the error back while the parser moves on; a
   `tryCatch` would roll the position back.
@@ -100,6 +101,14 @@ inductive GroupState where
   /-- The branches of an alternation seen so far. -/
   | alternation (alt : Alternation)
 
+/-- A frame of the stack of open bracketed classes and set operators. -/
+inductive ClassState where
+  /-- An open class (its `kind` is filled in when it closes), and the union of the
+  enclosing class built before it. -/
+  | «open» (union : ClassSetUnion) (set : ClassBracketed)
+  /-- A set operator and its left operand. -/
+  | op (kind : ClassSetBinaryOpKind) (lhs : ClassSet)
+
 /-- The state that changes while parsing (the `Cell` fields of Rust's `Parser`). -/
 structure Parser where
   pos : Position := ⟨0, 1, 1⟩
@@ -108,6 +117,7 @@ structure Parser where
   ignoreWhitespace : Bool
   comments : Array Comment := #[]
   stackGroup : Array GroupState := #[]
+  stackClass : Array ClassState := #[]
   /-- Every capture name so far, to detect duplicates. -/
   captureNames : Array CaptureName := #[]
 
@@ -221,6 +231,41 @@ def bumpAndBumpSpace : ParserI Bool := do
   bumpSpace
   return !(← isEof)
 
+/-- The character at byte offset `i`, or `none` at the end of the pattern. -/
+def charAt? (i : Nat) : ParserI (Option Char) := do
+  if i ≥ (← read).bytes.size then return none
+  return some (← charAt i)
+
+/-- The character after the current one, without moving. -/
+def peek : ParserI (Option Char) := do
+  if (← isEof) then return none
+  charAt? ((← offset) + (← char).utf8Size)
+
+/-- `peek`, skipping whitespace under the `x` flag. Ported as Rust has it: `\n` counts as
+whitespace before it can end a comment, so after a `#` the next non-space character is
+returned; and if only whitespace follows, the character after the current one is. -/
+def peekSpace : ParserI (Option Char) := do
+  if !(← ignoreWhitespace) then return ← peek
+  if (← isEof) then return none
+  let size := (← read).bytes.size
+  let start := (← offset) + (← char).utf8Size
+  let mut i := start
+  let mut found := start
+  let mut inComment := false
+  while i < size do
+    let c ← charAt i
+    if isWhitespace c then
+      pure ()
+    else if !inComment && c == '#' then
+      inComment := true
+    else if inComment && c == '\n' then
+      inComment := false
+    else
+      found := i
+      break
+    i := i + c.utf8Size
+  charAt? found
+
 /-- An empty span at the current position. -/
 def span : ParserI Span := return Span.splat (← pos)
 
@@ -289,6 +334,49 @@ def popGroupEnd (concat : Concat) : ParserI Ast := do
   | some (.alternation _) =>
     return panic! "two alternations on the group stack" -- unreachable: never pushed twice
   | some (.group _ g _) => fail g.span .groupUnclosed
+
+/-! ### Building a bracketed class with the class stack -/
+
+/-- If an operator is on top of the class stack, pop it and return it applied to its left
+operand and `rhs`; otherwise return `rhs`. -/
+def popClassOp (rhs : ClassSet) : ParserI ClassSet := do
+  let stack := (← get).stackClass
+  match stack.back? with
+  | some (.op kind lhs) =>
+    modify fun p => { p with stackClass := stack.pop }
+    return .binaryOp { span := Span.new lhs.span.start rhs.span.end, kind, lhs, rhs }
+  | _ => return rhs
+
+/-- At `]`: close the innermost class with `nestedUnion` as its last items. Returns the
+enclosing class's union with the closed class added, or the closed class if it is the
+outermost one. -/
+def popClass (nestedUnion : ClassSetUnion) : ParserI (Sum ClassSetUnion ClassBracketed) := do
+  let prevset ← popClassOp (.item nestedUnion.intoItem)
+  let stack := (← get).stackClass
+  match stack.back? with
+  | some (.open union set) =>
+    modify fun p => { p with stackClass := stack.pop }
+    discard bump
+    let set := { set with span := set.span.withEnd (← pos), kind := prevset }
+    if stack.pop.isEmpty then return .inr set
+    return .inl (union.push (.bracketed set))
+  | _ =>
+    -- A `[` started the class parser, and `popClassOp` removed any operator on top.
+    return .inr (panic! "no open class on the class stack") -- unreachable: see above
+
+/-- `ClassUnclosed` at the innermost open class. -/
+def unclosedClassError : ParserI Ast.Error := do
+  match (← get).stackClass.reverse.findSome? fun | .open _ set => some set | _ => none with
+  | some set => error set.span .classUnclosed
+  | none => return panic! "no open class" -- unreachable: called only inside a class
+
+/-- At a set operator (already passed): `nextUnion` becomes its left operand, combined with
+an operator still open to its left. Returns the empty union of the right operand. -/
+def pushClassOp (nextKind : ClassSetBinaryOpKind) (nextUnion : ClassSetUnion) :
+    ParserI ClassSetUnion := do
+  let newLhs ← popClassOp (.item nextUnion.intoItem)
+  modify fun p => { p with stackClass := p.stackClass.push (.op nextKind newLhs) }
+  return { span := (← span), items := #[] }
 
 /-! ### Repetition -/
 
@@ -589,6 +677,52 @@ def parseHex : ParserI Literal := do
   if !(← bumpAndBumpSpace) then fail (← span) .escapeUnexpectedEof
   if (← char) == '{' then parseHexBrace kind else parseHexDigits kind
 
+/-- `s` split at the first `sep`, if it occurs (`str::find` then slicing). -/
+def splitFirst (s sep : String) : Option (String × String) :=
+  match s.splitOn sep with
+  | [] | [_] => none
+  | a :: rest => some (a, sep.intercalate rest)
+
+/-- At the `p` or `P` of `\pN` or `\p{...}`. The name is not checked here. -/
+def parseUnicodeClass : ParserI ClassUnicode := do
+  let negated := (← char) == 'P'
+  if !(← bumpAndBumpSpace) then fail (← span) .escapeUnexpectedEof
+  if (← char) == '{' then
+    let start := (← spanChar).end
+    let mut name := ""
+    repeat
+      if !(← bumpAndBumpSpace) then break
+      let c ← char
+      if c == '}' then break
+      name := name.push c
+    if (← isEof) then fail (← span) .escapeUnexpectedEof
+    discard bump  -- the `}`
+    let kind : ClassUnicodeKind :=
+      match splitFirst name "!=" with
+      | some (n, v) => .namedValue .notEqual n v
+      | none => match splitFirst name ":" with
+        | some (n, v) => .namedValue .colon n v
+        | none => match splitFirst name "=" with
+          | some (n, v) => .namedValue .equal n v
+          | none => .named name
+    return { span := Span.new start (← pos), negated, kind }
+  let start ← pos
+  let c ← char
+  if c == '\\' then fail (← spanChar) .unicodeClassInvalid
+  discard bumpAndBumpSpace
+  return { span := Span.new start (← pos), negated, kind := .oneLetter c }
+
+/-- At the letter of `\d`, `\s`, `\w`, `\D`, `\S` or `\W`. -/
+def parsePerlClass : ParserI ClassPerl := do
+  let c ← char
+  let span ← spanChar
+  discard bump
+  let kind : ClassPerlKind := match c.toLower with
+    | 'd' => .digit
+    | 's' => .space
+    | _ => .word
+  return { span, kind, negated := c.isUpper }
+
 /-- At `\`: an escape sequence. -/
 def parseEscape : ParserI Primitive := do
   let start ← pos
@@ -604,10 +738,12 @@ def parseEscape : ParserI Primitive := do
   if c == 'x' || c == 'u' || c == 'U' then
     let lit ← parseHex
     return .literal { lit with span := lit.span.withStart start }
-  if c == 'p' || c == 'P' || c == 'd' || c == 's' || c == 'w' || c == 'D' || c == 'S'
-    || c == 'W' then
-    -- STUB: Unicode and Perl classes (`parse_unicode_class`, `parse_perl_class`) are P2.4.
-    fail (Span.new start (← spanChar).end) .escapeUnrecognized
+  if c == 'p' || c == 'P' then
+    let cls ← parseUnicodeClass
+    return .unicode { cls with span := cls.span.withStart start }
+  if c == 'd' || c == 's' || c == 'w' || c == 'D' || c == 'S' || c == 'W' then
+    let cls ← parsePerlClass
+    return .perl { cls with span := cls.span.withStart start }
   -- The one-character escapes.
   discard bump
   let span := Span.new start (← pos)
@@ -657,6 +793,135 @@ def parsePrimitive : ParserI Primitive := do
     let ast := Primitive.literal { span := (← spanChar), kind := .verbatim, c }
     discard bump
     return ast
+
+/-! ### Bracketed classes -/
+
+/-- The primitive as an item of a bracketed class; `.` and assertions are not items. -/
+def Primitive.intoClassSetItem : Primitive → ParserI ClassSetItem
+  | .literal x => return .literal x
+  | .perl x => return .perl x
+  | .unicode x => return .unicode x
+  | x => fail x.span .classEscapeInvalid
+
+/-- The primitive as an end of a range, which only a literal can be. -/
+def Primitive.intoClassLiteral : Primitive → ParserI Literal
+  | .literal x => return x
+  | x => fail x.span .classRangeLiteral
+
+/-- One item of a bracketed class: a verbatim character or an escape. -/
+def parseSetClassItem : ParserI Primitive := do
+  if (← char) == '\\' then return ← parseEscape
+  let x := Primitive.literal { span := (← spanChar), kind := .verbatim, c := (← char) }
+  discard bump
+  return x
+
+/-- An item of a bracketed class, or a range `a-z` of two literals. A `-` followed by `]` or
+`-` does not make a range. -/
+def parseSetClassRange : ParserI ClassSetItem := do
+  let prim1 ← parseSetClassItem
+  bumpSpace
+  if (← isEof) then throw (← unclosedClassError)
+  if (← char) != '-' || (← peekSpace) == some ']' || (← peekSpace) == some '-' then
+    return ← prim1.intoClassSetItem
+  if !(← bumpAndBumpSpace) then throw (← unclosedClassError)
+  let prim2 ← parseSetClassItem
+  let range : ClassSetRange := {
+    span := Span.new prim1.span.start prim2.span.end
+    start := ← prim1.intoClassLiteral
+    «end» := ← prim2.intoClassLiteral }
+  if !range.isValid then fail range.span .classRangeInvalid
+  return .range range
+
+/-- At `[`: the opening of a class, `^` if negated, and the leading `-` and `]` that are
+literals there. Returns the class (its `kind` an empty placeholder) and its first items. -/
+def parseSetClassOpen : ParserI (ClassBracketed × ClassSetUnion) := do
+  let start ← pos
+  if !(← bumpAndBumpSpace) then fail (Span.new start (← pos)) .classUnclosed
+  let negated ← if (← char) != '^' then pure false else do
+    if !(← bumpAndBumpSpace) then fail (Span.new start (← pos)) .classUnclosed
+    pure true
+  let mut union : ClassSetUnion := { span := (← span), items := #[] }
+  while (← char) == '-' do
+    union := union.push (.literal { span := (← spanChar), kind := .verbatim, c := '-' })
+    if !(← bumpAndBumpSpace) then fail (Span.new start start) .classUnclosed
+  -- A `]` first is a literal: an empty class cannot be written.
+  if union.items.isEmpty && (← char) == ']' then
+    union := union.push (.literal { span := (← spanChar), kind := .verbatim, c := ']' })
+    if !(← bumpAndBumpSpace) then fail (Span.new start (← pos)) .classUnclosed
+  let set : ClassBracketed := {
+    span := Span.new start (← pos), negated
+    kind := .union { span := Span.splat union.span.start, items := #[] } }
+  return (set, union)
+
+/-- At `[` inside a class: `[:name:]` or `[:^name:]` with a known name. Otherwise `none`,
+with the parser back at the `[` (so `[[:loower:]]` is a nested class). -/
+def maybeParseAsciiClass : ParserI (Option ClassAscii) := do
+  let start ← pos
+  let attempt : ParserI (Option ClassAscii) := do
+    if !(← bump) then return none
+    if (← char) != ':' then return none
+    if !(← bump) then return none
+    let mut negated := false
+    if (← char) == '^' then
+      negated := true
+      if !(← bump) then return none
+    let mut name := ""
+    repeat
+      let c ← char
+      if c == ':' then break
+      name := name.push c
+      if !(← bump) then break
+    if (← isEof) then return none
+    if !(← bumpIf ":]") then return none
+    let some kind := ClassAsciiKind.fromName name | return none
+    return some { span := Span.new start (← pos), kind, negated }
+  let r ← attempt
+  if r.isNone then modify fun p => { p with pos := start }
+  return r
+
+/-- At `[`: open a class, pushing `parentUnion` on the class stack. Returns the new class's
+first items. -/
+def pushClassOpen (parentUnion : ClassSetUnion) : ParserI ClassSetUnion := do
+  let (nestedSet, nestedUnion) ← parseSetClassOpen
+  modify fun p => { p with stackClass := p.stackClass.push (.open parentUnion nestedSet) }
+  return nestedUnion
+
+/-- At `[`: a whole bracketed class, nested classes and set operators included. The parser
+ends after the closing `]`. -/
+def parseSetClass : ParserI ClassBracketed := do
+  let mut union : ClassSetUnion := { span := (← span), items := #[] }
+  repeat
+    bumpSpace
+    if (← isEof) then throw (← unclosedClassError)
+    match (← char) with
+    | '[' =>
+      -- Inside a class, try `[:name:]` first; on failure the parser is back at `[`.
+      if !(← get).stackClass.isEmpty then
+        if let some cls ← maybeParseAsciiClass then
+          union := union.push (.ascii cls)
+          continue
+      union ← pushClassOpen union
+    | ']' =>
+      match ← popClass union with
+      | .inl nestedUnion => union := nestedUnion
+      | .inr cls => return cls
+    | '&' =>
+      if (← peek) == some '&' then
+        discard (bumpIf "&&")
+        union ← pushClassOp .intersection union
+      else union := union.push (← parseSetClassRange)
+    | '-' =>
+      if (← peek) == some '-' then
+        discard (bumpIf "--")
+        union ← pushClassOp .difference union
+      else union := union.push (← parseSetClassRange)
+    | '~' =>
+      if (← peek) == some '~' then
+        discard (bumpIf "~~")
+        union ← pushClassOp .symmetricDifference union
+      else union := union.push (← parseSetClassRange)
+    | _ => union := union.push (← parseSetClassRange)
+  return panic! "class parser loop ended" -- unreachable: it only returns or fails
 
 /-! ### The nest limit -/
 
@@ -713,9 +978,7 @@ def parseWithComments : ParserI WithComments := do
     | '(' => concat ← pushGroup concat
     | ')' => concat ← popGroup concat
     | '|' => concat ← pushAlternate concat
-    | '[' =>
-      -- STUB: bracketed classes (`parse_set_class`) are P2.4.
-      fail (← spanChar) .repetitionMissing
+    | '[' => concat := { concat with asts := concat.asts.push (.classBracketed (← parseSetClass)) }
     | '?' => concat ← parseUncountedRepetition concat .zeroOrOne
     | '*' => concat ← parseUncountedRepetition concat .zeroOrMore
     | '+' => concat ← parseUncountedRepetition concat .oneOrMore
