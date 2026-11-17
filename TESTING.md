@@ -152,12 +152,18 @@ in the test modules of regex-syntax's `ast/parse.rs` and `hir/translate.rs`, and
 of whole patterns for error kinds those tests only reach through a sub-parser (flag errors,
 `InvalidLineTerminator`), plus `(?x)` patterns with whitespace and comments at each place the
 parser skips them inside classes and repetitions (session 11; the test modules have almost
-none, and mutations there went unnoticed without them). Every pattern runs under ten
+none, and mutations there went unnoticed without them), plus the doc-example patterns of
+`Properties` and a few patterns for properties nothing else reaches (session 16: look sets
+intersected across branches, lengths past `usize::MAX`). Every pattern runs under ten
 configurations: default; `utf8=false` (rg's own setting); `unicode=false, utf8=false`;
 case-insensitive; multi-line; CRLF with multi-line; ignore-whitespace; octal;
 `dot_matches_new_line` with `swap_greed`; line terminator NUL with `utf8=false`. Patterns from
 `parser_nest_limit`, `parser_empty_min_range`, the line-terminator list and the `x`-mode
-nest-limit list also get one record with those options. 13,047 records.
+nest-limit list also get one record with those options. 13,197 records.
+
+`syntax-hir-build` (`Tests/SyntaxHirBuild.lean`) also reads this file before the translator
+exists: `goldenCases` lists patterns with an HIR built by hand, which must print as the
+record's `hir`, and whose 12 properties must each equal the record's `props`.
 
 When the printed AST cannot show a difference (a span inside a node, the shape of nested
 repetitions), choose an extra pattern whose *error* shows it: an error span, or a tight

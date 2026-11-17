@@ -1,8 +1,10 @@
 import Leangrep.RegexSyntax.Hir.Print
+import Leangrep.RegexSyntax.Unicode
 import Tests.Harness
+import Tests.SyntaxGolden
 
 /-!
-Suite `syntax-hir-build` (PLAN.md P2.9): HIR values built with the smart constructors.
+Suite `syntax-hir-build` (PLAN.md P2.9, P2.10): HIR values built with the smart constructors.
 
 - The 10 tests of `regex-syntax-0.8.11/src/hir/print.rs`. Most of them parse a pattern
   (`roundtrip`); the translator does not exist yet (P2.11), so each pattern's HIR is built by
@@ -10,6 +12,10 @@ Suite `syntax-hir-build` (PLAN.md P2.9): HIR values built with the smart constru
   too. Rust's check that the printed pattern parses again is left to the golden data (P2.11).
 - The doc examples of `Hir::literal`, `Hir::concat`, `Hir::alternation` and `Hir::dot`.
 - One or more checks per simplification of the smart constructors.
+- Properties (P2.10): the doc examples on `Properties` in `hir/mod.rs` (`is_utf8`,
+  `explicit_captures_len`, `static_explicit_captures_len`, `union`), and HIRs built by hand
+  for patterns of `testdata/golden/syntax.jsonl`: each must print as the record's HIR, and
+  each of its 12 properties must equal the record's, one check per property.
 -/
 namespace Tests.SyntaxHirBuild
 open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
@@ -238,6 +244,179 @@ def simplifications : TestM Unit := do
   checkEq "dot anyByteExceptCRLF" (toString (Hir.dot .anyByteExceptCRLF))
     "(?-u:[\\x00-\\x09\\x0B\\x0C\\x0E-\\xFF])"
 
+/-! ### Properties (P2.10) -/
+
+def look (l : Look) : Hir := Hir.look l
+def cat (hs : List Hir) : Hir := Hir.concat hs.toArray
+def alt (hs : List Hir) : Hir := Hir.alternation hs.toArray
+def star (h : Hir) : Hir := rep 0 none true h
+def plus (h : Hir) : Hir := rep 1 none true h
+def opt (h : Hir) : Hir := rep 0 (some 1) true h
+/-- `(?-u)\w` -/
+def wordBytes : ClassBytes :=
+  .new #[.new 0x30 0x39, .new 0x41 0x5A, .new 0x5F 0x5F, .new 0x61 0x7A]
+
+/-- The doc examples on the `Properties` accessors and `Properties::union`. -/
+def docProperties : TestM Unit := do
+  -- `is_utf8`, default parser
+  let notA := uc [('\x00', '`'), ('b', top)]
+  for (p, h) in [("a", lit "a"), ("[^a]", notA), (".", Hir.dot .anyCharExceptLF),
+      ("\\b", look .wordUnicode), ("\\B", look .wordUnicodeNegate),
+      ("(?-u)\\b", look .wordAscii), ("(?-u)\\B", look .wordAsciiNegate),
+      ("\\xFF", lit "\u00FF")] do
+    check s!"doc is_utf8 {p}" h.props.isUtf8
+  match Unicode.perlWord () with
+  | .ok w => check "doc is_utf8 \\W" (Hir.class (.unicode w.negate)).props.isUtf8
+  | .error e => fail "doc is_utf8 \\W" s!"perlWord: {repr e}"
+  -- `is_utf8`, parser with `utf8(false)`
+  for (p, h) in [("(?-u)[^a]", bc [(0, 0x60), (0x62, 0xFF)]), ("(?-u).", Hir.dot .anyByteExceptLF),
+      ("(?-u)\\W", Hir.class (.bytes wordBytes.negate)), ("(?-u)\\xFF", litB [0xFF])] do
+    check s!"doc is_utf8 utf8(false) {p}" (!h.props.isUtf8)
+  check "doc is_utf8 utf8(false) \\xFF" (lit "\u00FF").props.isUtf8
+  check "doc is_utf8 utf8(false) (?-u)\\xE2\\x98\\x83"
+    (cat [litB [0xE2], litB [0x98], litB [0x83]]).props.isUtf8
+  -- `explicit_captures_len`
+  checkEq "doc explicit_captures_len a" (lit "a").props.explicitCapturesLen 0
+  checkEq "doc explicit_captures_len (a)" (cap 1 none (lit "a")).props.explicitCapturesLen 1
+  -- `static_explicit_captures_len`
+  let c (i : UInt32) (s : String) := cap i none (lit s)
+  for (p, h, want) in [("a", lit "a", some 0), ("(a)", c 1 "a", some 1),
+      ("(a)|(b)", alt [c 1 "a", c 2 "b"], some 1),
+      ("(a)(b)|(c)(d)", alt [cat [c 1 "a", c 2 "b"], cat [c 3 "c", c 4 "d"]], some 2),
+      ("(a)|b", alt [c 1 "a", lit "b"], none), ("a|(b)", alt [lit "a", c 1 "b"], none),
+      ("(b)*", star (c 1 "b"), none), ("(b)+", plus (c 1 "b"), some 1)] do
+    checkEq s!"doc static_explicit_captures_len {p}" h.props.staticExplicitCapturesLen want
+  -- `union`: a member that never matches poisons both lengths ...
+  let hir1 := cat [lit "a", opt (lit "b"), opt (lit "c")]
+  let hir2 := uc []
+  let hir3 := cat [lit "w", lit "x", opt (lit "y"), opt (lit "z")]
+  let lens (h : Hir) := (h.props.minimumLen, h.props.maximumLen)
+  checkEq "doc union ab?c?" (lens hir1) (some 1, some 3)
+  checkEq "doc union [a&&b]" (lens hir2) (none, none)
+  checkEq "doc union wxy?z?" (lens hir3) (some 2, some 4)
+  let u := Properties.union #[hir1.props, hir2.props, hir3.props]
+  checkEq "doc union poisoned" (u.minimumLen, u.maximumLen) (none, none)
+  -- ... and one without an upper bound poisons only the maximum.
+  let hir2 := plus (lit "a")
+  checkEq "doc union a+" (lens hir2) (some 1, none)
+  let u := Properties.union #[hir1.props, hir2.props, hir3.props]
+  checkEq "doc union unbounded" (u.minimumLen, u.maximumLen) (some 1, none)
+
+/-- Each property, one check apiece. -/
+def checkProps (name : String) (got want : Properties) : TestM Unit := do
+  checkEq s!"{name} minimum_len" got.minimumLen want.minimumLen
+  checkEq s!"{name} maximum_len" got.maximumLen want.maximumLen
+  checkEq s!"{name} look_set" got.lookSet want.lookSet
+  checkEq s!"{name} look_set_prefix" got.lookSetPrefix want.lookSetPrefix
+  checkEq s!"{name} look_set_suffix" got.lookSetSuffix want.lookSetSuffix
+  checkEq s!"{name} look_set_prefix_any" got.lookSetPrefixAny want.lookSetPrefixAny
+  checkEq s!"{name} look_set_suffix_any" got.lookSetSuffixAny want.lookSetSuffixAny
+  checkEq s!"{name} is_utf8" got.utf8 want.utf8
+  checkEq s!"{name} explicit_captures_len" got.explicitCapturesLen want.explicitCapturesLen
+  checkEq s!"{name} static_explicit_captures_len" got.staticExplicitCapturesLen
+    want.staticExplicitCapturesLen
+  checkEq s!"{name} is_literal" got.literal want.literal
+  checkEq s!"{name} is_alternation_literal" got.alternationLiteral want.alternationLiteral
+
+def noCfg := "{}"
+def noUtf8 := "{\"utf8\":false}"
+def bytesCfg := "{\"unicode\":false,\"utf8\":false}"
+
+/-- `(pattern, configuration as the golden record stores it, the HIR built by hand)`, grouped
+by the constructor at the top. Each group has, for every property, a case where its value is
+not the one `Properties.empty` gives. -/
+def goldenCases : List (String × String × Hir) :=
+  let a := lit "a"
+  let dot := Hir.dot .anyCharExceptLF
+  let notBang := uc [('\x00', ' '), ('"', top)]
+  let n : UInt32 := 4294967295
+  let an := rep n (some n) true a
+  [ -- empty
+    ("", noCfg, Hir.empty),
+    -- literal: lengths, `is_utf8`, `is_literal`, `is_alternation_literal`
+    ("a", noCfg, a), ("☃", noCfg, lit "☃"), ("\\xFF", bytesCfg, litB [0xFF]),
+    ("(?-u)\\xE2\\x98\\x83", noUtf8, cat [litB [0xE2], litB [0x98], litB [0x83]]),
+    -- class: lengths 1, 1 to 4, 2 to 4, none; `is_utf8` of byte classes
+    ("[a-z]", noCfg, uc [('a', 'z')]), (".", noCfg, dot),
+    ("[^\\x00-\\xFF]", noCfg, uc [('\u0100', top)]), ("\\P{any}", noCfg, uc []),
+    ("(?-u).", noUtf8, Hir.dot .anyByteExceptLF), ("[a-z]", bytesCfg, bc [(0x61, 0x7A)]),
+    -- look: every look set
+    ("^", noCfg, look .start), ("$", noCfg, look .end), ("(?m)$", noCfg, look .endLF),
+    ("\\b", noCfg, look .wordUnicode), ("(?-u)\\B", noCfg, look .wordAsciiNegate),
+    ("\\b{start}", noCfg, look .wordStartUnicode),
+    -- repetition: lengths times the bounds, with saturation and overflow; looks kept only
+    -- when the minimum is not 0; captures; `is_utf8`
+    ("a*", noCfg, star a), ("a?", noCfg, opt a), ("a{5}", noCfg, rep 5 (some 5) true a),
+    ("a{5,}", noCfg, rep 5 none true a),
+    ("((..)|(.)){2}", noCfg,
+      rep 2 (some 2) true (cap 1 none (alt [cap 2 none (cat [dot, dot]), cap 3 none dot]))),
+    ("(abc)+", noCfg, plus (cap 1 none (lit "abc"))),
+    ("(a*)*", noCfg, star (cap 1 none (star a))),
+    ("(?:^$)*", noCfg, star (cat [look .start, look .end])),
+    ("(?:^[a-z])+", noCfg, plus (cat [look .start, uc [('a', 'z')]])),
+    ("(?:(?u:\\b)|(?s-u:.))+", noUtf8, plus (alt [look .wordUnicode, Hir.dot .anyByte])),
+    ("\\W+", bytesCfg, plus (Hir.class (.bytes wordBytes.negate))),
+    ("\\P{any}+", noCfg, plus (uc [])),
+    ("(?:(?:a{4294967295}){4294967295}){4294967295}", noCfg, rep n (some n) true (rep n (some n) true an)),
+    -- capture: everything of the sub-expression except the counts and the literal flags
+    ("(a)", noCfg, cap 1 none a), ("(?P<foo>a)", noCfg, cap 1 (some "foo") a),
+    ("([a&&b])", noCfg, cap 1 none (uc [])),
+    ("(^$)", noCfg, cap 1 none (cat [look .start, look .end])),
+    ("(^|$)", noCfg, cap 1 none (alt [look .start, look .end])),
+    ("((a|a)|a)", noCfg, cap 1 none (alt [cap 2 none (alt [a, a]), a])),
+    ("((?m:$)(?-u:\\B)(?s-u:.)(?-u:\\B)$)", noUtf8, cap 1 none (cat [look .endLF,
+      look .wordAsciiNegate, Hir.dot .anyByte, look .wordAsciiNegate, look .end])),
+    -- concat: sums with saturation and overflow; prefix and suffix looks up to the first
+    -- sub-expression that can match something; captures; the literal flags
+    ("^a", noCfg, cat [look .start, a]), ("a$", noCfg, cat [a, look .end]),
+    ("ab?c?", noCfg, cat [a, opt (lit "b"), opt (lit "c")]),
+    ("wxy?z?", noCfg, cat [lit "w", lit "x", opt (lit "y"), opt (lit "z")]),
+    ("\\B.*", noCfg, cat [look .wordUnicodeNegate, star dot]),
+    ("^\\b$", noCfg, cat [look .start, look .wordUnicode, look .end]),
+    ("((\\b)+())*^", noCfg,
+      cat [star (cap 1 none (cat [plus (cap 2 none (look .wordUnicode)), cap 3 none Hir.empty])),
+        look .start]),
+    ("a*(^a)", noCfg, cat [star a, cap 1 none (cat [look .start, a])]),
+    ("^.+!([^!]+!)([^!]+)$", noCfg, cat [look .start, plus dot, lit "!",
+      cap 1 none (cat [plus notBang, lit "!"]), cap 2 none (plus notBang), look .end]),
+    ("(a)b(c)", noCfg, cat [cap 1 none a, lit "b", cap 2 none (lit "c")]),
+    ("([abc])*d", noCfg, cat [star (cap 1 none (uc [('a', 'c')])), lit "d"]),
+    ("a\\P{any}", noCfg, cat [a, uc []]),
+    ("x(?:ab|cd)", noCfg, cat [lit "x", alt [lit "ab", lit "cd"]]),
+    ("(?:.+)(?-u)(?:.+)", noUtf8, cat [plus dot, plus (Hir.dot .anyByteExceptLF)]),
+    ("(?:a{4294967295}){4294967295}(?:a{4294967295}){4294967295}", noCfg,
+      cat [rep n (some n) true an, rep n (some n) true an]),
+    -- alternation: least minimum and greatest maximum, poisoned by a member without one;
+    -- looks intersected (prefix, suffix) or joined (the rest); captures; the literal flags
+    ("ab|cd", noCfg, alt [lit "ab", lit "cd"]), ("abc|a", noCfg, alt [lit "abc", a]),
+    ("x(?:ab|cd)|ef", noCfg, alt [cat [lit "x", alt [lit "ab", lit "cd"]], lit "ef"]),
+    ("(a)|(b)", noCfg, alt [cap 1 none a, cap 2 none (lit "b")]),
+    ("(a)|b", noCfg, alt [cap 1 none a, lit "b"]), ("a|(b)", noCfg, alt [a, cap 1 none (lit "b")]),
+    ("(a)(b)|(c)(d)", noCfg, alt [cat [cap 1 none a, cap 2 none (lit "b")],
+      cat [cap 3 none (lit "c"), cap 4 none (lit "d")]]),
+    ("(?:^|a+)", noCfg, alt [look .start, plus a]),
+    ("^a|\\b^b", noCfg, alt [cat [look .start, a], cat [look .wordUnicode, look .start, lit "b"]]),
+    ("a$|b\\b$", noCfg, alt [cat [a, look .end], cat [lit "b", look .wordUnicode, look .end]]),
+    (".*[^\\s\\S]A|B", noCfg, alt [cat [star dot, uc [], lit "A"], lit "B"]),
+    ("[Δδ]|(?-u:[\\x90-\\xFF])|[Λλ]", noUtf8,
+      alt [uc [('Δ', 'Δ'), ('δ', 'δ')], bc [(0x90, 0xFF)], uc [('Λ', 'Λ'), ('λ', 'λ')]]),
+    ("^|ddp\\xff\\xffdddddlQd@\\x80", bytesCfg,
+      alt [look .start, litB ("ddp".toUTF8.toList ++ [0xFF, 0xFF] ++ "dddddlQd@".toUTF8.toList ++ [0x80])]),
+    ("(aa|aaa)*|(a|aaaaa)", noCfg,
+      alt [star (cap 1 none (alt [lit "aa", lit "aaa"])), cap 2 none (alt [a, lit "aaaaa"])])
+  ]
+
+def goldenProperties : TestM Unit := do
+  let records ← SyntaxGolden.load
+  for (pat, cfg, hir) in goldenCases do
+    let name := s!"props {pat.quote} {cfg}"
+    match records.find? (fun r => r.pattern == pat && r.config.compress == cfg) with
+    | some { hir := some (.ok (text, props)), .. } =>
+      check s!"{name} printed" (text.matches (toString hir)) s!"printed {hir}"
+      checkProps name hir.props props
+    | some _ => fail name "the golden record has no HIR"
+    | none => fail name "no golden record"
+
 def run : TestM Unit := do
   printLiteral
   printClass
@@ -251,5 +430,7 @@ def run : TestM Unit := do
   regressionAlternationConcat
   docExamples
   simplifications
+  docProperties
+  goldenProperties
 
 end Tests.SyntaxHirBuild

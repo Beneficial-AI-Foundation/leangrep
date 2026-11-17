@@ -3,7 +3,7 @@ import Leangrep.RegexSyntax.Hir.Interval
 import Leangrep.Bstr.Utf8
 
 /-!
-Port of `regex-syntax-0.8.11/src/hir/mod.rs`. So far the types with their small methods
+Port of `regex-syntax-0.8.11/src/hir/mod.rs`: the types with their small methods
 (P1.3): `Hir`, `HirKind`, `Literal`, `Class`, `ClassUnicode`, `ClassBytes`, the range types,
 `Look`, `LookSet`, `Repetition`, `Capture`, `Dot`, `Properties`, and the HIR error type; and
 the class operations with the ranges' `Interval` impls (P2.6). Unicode case folding

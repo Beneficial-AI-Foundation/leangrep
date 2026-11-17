@@ -355,7 +355,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Note (session 15): regex-syntax 0.8.11 lifts only a common prefix (`lift_common_prefix`);
   there is no suffix lifting to port.
 
-### P2.10 `[ ]` HIR properties
+### P2.10 `[x]` HIR properties
 - Depends on: P2.9
 - `Properties` for every constructor: minimum and maximum length, look sets (overall, prefix,
   suffix, and the `_any` variants), `utf8`, capture counts, `literal`, `alternation_literal`.
@@ -366,6 +366,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `ofLiteral`, `class`, `look`, `repetition`, `capture`, `concat`, `alternation`, `union`) were
   ported in P2.9, with Rust's saturating and checked `usize` arithmetic. What remains is the
   checks.
+- Note (session 16): the expected values come from the golden data, not from reading the Rust
+  code: HIRs built by hand for 66 patterns of `syntax.jsonl` (15 patterns were added to the
+  corpus for this task) must print as the record's HIR and match each of its 12 properties.
 
 ### P2.11 `[ ]` Translator A: everything except classes
 - Depends on: P2.5, P2.7, P2.10

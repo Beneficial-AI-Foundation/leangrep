@@ -944,3 +944,56 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none. Performance notes: none added.
 - Next: **P2.10** (HIR properties: the checks only). P2.13, P3.1, P5.1 and P5.6 are also
   unblocked.
+
+### Session 16: 2026-11-17: P2.10 HIR properties
+
+- Did:
+  - `Tests/SyntaxHirBuild.lean`: `docProperties`, the doc examples on `Properties` in
+    `hir/mod.rs` (`is_utf8` with both parser settings, `explicit_captures_len`,
+    `static_explicit_captures_len`, both `union` examples), with hand-built HIRs and the doc's
+    values; `goldenProperties`, 66 patterns with an HIR built by hand. Each HIR must print as
+    the record of `syntax.jsonl` prints it, and each of its 12 properties must equal the
+    record's (`checkProps`, one check per property). The cases are grouped by the constructor
+    at the top, and each group has, for every property, a case whose value differs from
+    `Properties.empty`'s.
+  - `scripts/syntax-corpus.py`: 15 patterns added to the end of `EXTRA`. They are the
+    `Properties` doc-example patterns the corpus lacked, plus cases nothing else reached: look
+    sets intersected across branches with no common prefix (`^a|\b^b`, `a$|b\b$`), a
+    repetition and a concatenation that never match, an alternation literal that is a
+    concatenation (`x(?:ab|cd)`, and as a branch), and lengths past `usize::MAX`
+    (`(?:(?:a{4294967295}){4294967295}){4294967295}` and a concatenation of two such
+    repetitions). `testdata/golden/syntax.jsonl` was regenerated: 150 records appended, the
+    earlier ones unchanged. TESTING.md section 3 notes the additions and the new count.
+  - No change to `Hir.lean` beyond its header (the module is complete; PORT_MAP says done).
+- Tests:
+  - `scripts/gen-golden.sh syntax`: `testdata/golden/syntax.jsonl: 13197 records`.
+  - `lake build`: `Build completed successfully (93 jobs).`
+  - `lake test` (exit 0): `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13197 of 13197 supported records agree`,
+    `syntax-ast: 13335 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 6 passed, 0 failed, 13197 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 3370 passed, 0 failed, 0 skipped`;
+    `syntax-hir-build: 1010 passed, 0 failed, 0 skipped` (889 more than session 15);
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check, one at a time, 46 mutations of the `Properties` constructors (every
+    field of `union`, `empty`, `ofLiteral`, `class`, `look`, `repetition`, `capture`,
+    `concat`: dropped or swapped operations, saturating for checked arithmetic and back, the
+    prefix and suffix loops). All fail the suite (1 to 26 failures each). Two survived the
+    first round: `union` reading `alternation_literal` instead of `literal` from a branch
+    (killed by adding `x(?:ab|cd)|ef`), and the concat prefix loop continuing past a member
+    without a maximum (killed by `a*(^a)`, already in the corpus). Reverted.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done / deviations: none. The `analysis_*` tests of `translate.rs` also check
+  properties, but they parse patterns; their patterns are in the corpus, so P2.11 compares
+  them through the golden data.
+- Stubs: none. Performance notes: none added (`syntax-hir-build` now loads `syntax.jsonl`,
+  as `syntax-ast` does).
+- Next: **P2.11** (Translator A: everything except classes). P2.13, P3.1, P5.1 and P5.6 are
+  also unblocked.

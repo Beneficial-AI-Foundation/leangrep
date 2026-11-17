@@ -54,6 +54,16 @@ EXTRA += [("(?x)" + p, {}) for p in [
 # from a lazy `a*?`; nest limit 2 can (the `(?x)` concatenation is the first level). `a{2} ?`
 # is one lazy repetition.
 EXTRA += [("(?x)" + p, {"nest_limit": "2"}) for p in ["a* ?", "a{2} ?", "a{2}  ?"]]
+# HIR properties (P2.10): the patterns of the doc examples on `Properties` in hir/mod.rs that
+# the corpus lacks, then cases no other pattern reaches: look sets intersected across
+# branches that share no prefix, a repetition and a concatenation that never match, an
+# alternation literal that is a concatenation (alone, and as a branch, which makes the
+# alternation not one), and lengths past `usize::MAX`.
+EXTRA += [(p, {}) for p in [
+    "ab?c?", "wxy?z?", "[a&&b]", "(a)(b)|(c)(d)", "(b)*", "(b)+", r"(?-u)\xE2\x98\x83",
+    r"^a|\b^b", r"a$|b\b$", r"\P{any}+", r"a\P{any}", "x(?:ab|cd)",
+    "(?:(?:a{4294967295}){4294967295}){4294967295}",
+    "(?:a{4294967295}){4294967295}(?:a{4294967295}){4294967295}", "x(?:ab|cd)|ef"]]
 SIMPLE = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", "0": "\0", "'": "'", '"': '"'}
 
 
