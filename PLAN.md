@@ -436,7 +436,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `look_matches_word_start_half_ascii`, `look_matches_word_end_half_ascii`, `look_set`,
   `look_set_iter`.
 
-### P3.3 `[ ]` Look-around B: Unicode word boundaries
+### P3.3 `[x]` Look-around B: Unicode word boundaries
 - Depends on: P3.2, P2.7
 - The 6 Unicode word assertions, using the `perl_word` table and forward and backward UTF-8
   decoding (`util/utf8.rs`).

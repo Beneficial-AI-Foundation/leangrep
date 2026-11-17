@@ -1,5 +1,6 @@
 import Leangrep.RegexSyntax.Hir
 import Leangrep.RegexSyntax.Unicode
+import Leangrep.RegexAutomata.Util.Utf8
 
 /-!
 Port of `regex-automata-0.4.15/src/util/look.rs`: `LookMatcher`, which decides whether a
@@ -19,6 +20,13 @@ Deliberate differences from Rust:
 - The Unicode word assertions return `Bool`, not `Result<bool, UnicodeWordBoundaryError>`: the
   error exists only when the `unicode-word-boundary` feature is off, and here the tables are
   always there. So neither `UnicodeWordBoundaryError` nor `LookSet::available` is ported.
+- Of Rust's four `is_word_char` modules, the one built with regex-syntax's tables is ported
+  (`IsWordChar`, via `RegexSyntax.Unicode.isWordCharacter`); the other three are commented out
+  or apply only to builds without those tables. It comes before `LookMatcher`, since Lean
+  needs a definition before its use.
+- `isWordUnicodeNegate` and the two Unicode half assertions use the scalar value their
+  validity check already decoded, where Rust decodes it a second time through `is_word_char`
+  (its "Ouch" comment). Same answer.
 - Not ported: `LookSet::read_repr` and `write_repr` (DFA serialization), `add_to_byteset` (DFA
   byte classes), the `set_*` in-place variants of the `LookSet` operations.
 - As in Rust, a position past the end of the haystack may panic (`get!`); the end itself never
@@ -33,8 +41,26 @@ structure LookMatcher where
   lineterm : UInt8 := '\n'.toUInt8
   deriving BEq, Repr
 
+-- Rust's `is_word_char`: is there a word scalar value just after (`fwd`) or just before
+-- (`rev`) a position? Invalid UTF-8 is not a word.
+namespace IsWordChar
+open RegexSyntax.Unicode (isWordCharacter)
+
+def fwd (haystack : ByteArray) (pos : Nat) : Bool :=
+  match Utf8.decode haystack pos with
+  | some (.ok ch) => isWordCharacter ch
+  | _ => false
+
+def rev (haystack : ByteArray) (pos : Nat) : Bool :=
+  match Utf8.decodeLast haystack 0 pos with
+  | some (.ok ch) => isWordCharacter ch
+  | _ => false
+
+end IsWordChar
+
 namespace LookMatcher
 open RegexSyntax (isWordByte)
+open RegexSyntax.Unicode (isWordCharacter)
 
 /-- The default matcher: the line terminator is `\n`. -/
 def new : LookMatcher := {}
@@ -83,11 +109,32 @@ def isWordAscii (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
 def isWordAsciiNegate (self : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
   !self.isWordAscii haystack pos
 
-/-- `Look.wordUnicode`. STUB: P3.3 (always false). -/
-def isWordUnicode (_ : LookMatcher) (_ : ByteArray) (_ : Nat) : Bool := false
+/-- `Look.wordUnicode`: exactly one side of `pos` is a Unicode word scalar value. -/
+def isWordUnicode (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  let wordBefore := IsWordChar.rev haystack pos
+  let wordAfter := IsWordChar.fwd haystack pos
+  wordBefore != wordAfter
 
-/-- `Look.wordUnicodeNegate`. STUB: P3.3 (always false). -/
-def isWordUnicodeNegate (_ : LookMatcher) (_ : ByteArray) (_ : Nat) : Bool := false
+/-- `Look.wordUnicodeNegate`: both sides are word scalar values, or neither is. Unlike the
+ASCII case this is not the negation of `isWordUnicode`: it fails wherever a side that is not
+the haystack's edge does not decode, so `\B` never splits a scalar value's encoding and holds
+nowhere inside invalid UTF-8. (`\b` needs no such check: one side must be a word scalar value,
+so the position is a boundary.) -/
+def isWordUnicodeNegate (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  -- `none`: that side does not decode, so `\B` fails (Rust's early `return Ok(false)`).
+  let wordBefore : Option Bool :=
+    if pos == 0 then some false else
+    match Utf8.decodeLast haystack 0 pos with
+    | some (.ok ch) => some (isWordCharacter ch)
+    | _ => none
+  let wordAfter : Option Bool :=
+    if pos ≥ haystack.size then some false else
+    match Utf8.decode haystack pos with
+    | some (.ok ch) => some (isWordCharacter ch)
+    | _ => none
+  match wordBefore, wordAfter with
+  | some b, some a => b == a
+  | _, _ => false
 
 /-- `Look.wordStartAscii`: a non-word byte (or the start) before, a word byte after. -/
 def isWordStartAscii (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
@@ -101,11 +148,17 @@ def isWordEndAscii (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :
   let wordAfter := pos < haystack.size && isWordByte haystack[pos]!
   wordBefore && !wordAfter
 
-/-- `Look.wordStartUnicode`. STUB: P3.3 (always false). -/
-def isWordStartUnicode (_ : LookMatcher) (_ : ByteArray) (_ : Nat) : Bool := false
+/-- `Look.wordStartUnicode`: no word scalar value before `pos`, one after. -/
+def isWordStartUnicode (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  let wordBefore := IsWordChar.rev haystack pos
+  let wordAfter := IsWordChar.fwd haystack pos
+  !wordBefore && wordAfter
 
-/-- `Look.wordEndUnicode`. STUB: P3.3 (always false). -/
-def isWordEndUnicode (_ : LookMatcher) (_ : ByteArray) (_ : Nat) : Bool := false
+/-- `Look.wordEndUnicode`: a word scalar value before `pos`, none after. -/
+def isWordEndUnicode (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  let wordBefore := IsWordChar.rev haystack pos
+  let wordAfter := IsWordChar.fwd haystack pos
+  wordBefore && !wordAfter
 
 /-- `Look.wordStartHalfAscii`: no word byte before `pos`. -/
 def isWordStartHalfAscii (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
@@ -117,11 +170,21 @@ def isWordEndHalfAscii (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bo
   let wordAfter := pos < haystack.size && isWordByte haystack[pos]!
   !wordAfter
 
-/-- `Look.wordStartHalfUnicode`. STUB: P3.3 (always false). -/
-def isWordStartHalfUnicode (_ : LookMatcher) (_ : ByteArray) (_ : Nat) : Bool := false
+/-- `Look.wordStartHalfUnicode`: no word scalar value before `pos`, and the bytes before it
+decode (as in `isWordUnicodeNegate`). -/
+def isWordStartHalfUnicode (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  pos == 0 ||
+    match Utf8.decodeLast haystack 0 pos with
+    | some (.ok ch) => !isWordCharacter ch
+    | _ => false
 
-/-- `Look.wordEndHalfUnicode`. STUB: P3.3 (always false). -/
-def isWordEndHalfUnicode (_ : LookMatcher) (_ : ByteArray) (_ : Nat) : Bool := false
+/-- `Look.wordEndHalfUnicode`: no word scalar value after `pos`, and the bytes after it decode
+(as in `isWordUnicodeNegate`). -/
+def isWordEndHalfUnicode (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  pos ≥ haystack.size ||
+    match Utf8.decode haystack pos with
+    | some (.ok ch) => !isWordCharacter ch
+    | _ => false
 
 /-- Does `look` hold at `pos` in `haystack`? `pos` may be `haystack.size`. -/
 def «matches» (self : LookMatcher) (look : Look) (haystack : ByteArray) (pos : Nat) : Bool :=

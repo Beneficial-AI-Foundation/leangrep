@@ -95,12 +95,12 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 |---|---|---|---|---|---|
 | `util/primitives.rs` | 443 | `Leangrep/RegexAutomata/Util/Primitives.lean` | P1.4 | done | `NonMaxUsize`, byte encodings and iterators not ported. |
 | `util/search.rs` | 529 | `Leangrep/RegexAutomata/Util/Search.lean` | P1.4 | done | Builders and setters merged into `set*`. |
-| `util/look.rs` | 928 | `Leangrep/RegexAutomata/Util/Look.lean` | P3.2, P3.3 | in progress | P3.2: `LookMatcher` (namespace `Util.Look`) with the line terminator, `matches`, `matchesSet` and the 12 non-Unicode assertions. `Look` and `LookSet` are regex-syntax's `Hir.Look` and `Hir.LookSet` (Rust copies them only for builds without regex-syntax). The 6 Unicode word assertions are stubs until P3.3. Not ported: `read_repr`, `write_repr`, `add_to_byteset` (DFA only), `available` and `UnicodeWordBoundaryError` (cannot fail here). |
+| `util/look.rs` | 928 | `Leangrep/RegexAutomata/Util/Look.lean` | P3.2, P3.3 | done | `LookMatcher` (namespace `Util.Look`) with the line terminator, `matches`, `matchesSet` and all 18 assertions. `Look` and `LookSet` are regex-syntax's `Hir.Look` and `Hir.LookSet` (Rust copies them only for builds without regex-syntax). `is_word_char` is the regex-syntax-table variant only (`IsWordChar`, before `LookMatcher`); `\B` and the Unicode half assertions reuse the scalar value they already decoded. Not ported: `read_repr`, `write_repr`, `add_to_byteset` (DFA only), `available` and `UnicodeWordBoundaryError` (cannot fail here). |
 | `util/captures.rs` | 626 | `Leangrep/RegexAutomata/Util/Captures.lean` | P3.4 | not started |  |
 | `util/sparse_set.rs` | 131 | `Leangrep/RegexAutomata/Util/SparseSet.lean` | P3.9 | not started |  |
 | `util/iter.rs` | 321 | `Leangrep/RegexAutomata/Util/Iter.lean` | P3.10 | not started |  |
 | `util/empty.rs` | 203 | `Leangrep/RegexAutomata/Util/Empty.lean` | P3.10 | not started |  |
-| `util/utf8.rs` | 94 | `Leangrep/RegexAutomata/Util/Utf8.lean` | P1.4, P3.3 | in progress | `is_boundary` done (P1.4). Decoding may simply re-export `Leangrep/Bstr/Utf8.lean`. |
+| `util/utf8.rs` | 94 | `Leangrep/RegexAutomata/Util/Utf8.lean` | P1.4, P3.3 | done | `is_boundary`, `decode`, `decode_last` over `bytes[start:stop]`. Not bstr's decoders: `decode_last` does not check that the scalar value ends at `stop` (`"☃\x80"` gives `Ok('☃')`), and look-around shows it. The validity check of `decode` is bstr's `decode` over exactly `len` bytes. `is_word_byte` is regex-syntax's; `next` is commented out in Rust. |
 | `util/syntax.rs` | 187 | `Leangrep/RegexAutomata/Util/Syntax.lean` | P3.11 | not started | Its `Config` is `SyntaxConfig` in `RegexAutomata/Api.lean` (P1.4). |
 | `util/unicode_data/` | 806 | - | - | skipped | Duplicate of regex-syntax's `perl_word` table; reuse that one. |
 | `util/prefilter/mod.rs` | 314 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12 | not started | Performance only. |

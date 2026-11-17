@@ -10,7 +10,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | Where | What it does now | Replaced by |
 |---|---|---|
 | `Main.lean` | The whole CLI: prints `leangrep: not implemented` to stderr and exits with 2. | P6.5 (thin slice), then P9.5 |
-| `Leangrep/RegexAutomata/Util/Look.lean` | The 6 Unicode word assertions (`isWordUnicode`, `isWordUnicodeNegate`, `isWordStartUnicode`, `isWordEndUnicode`, `isWordStartHalfUnicode`, `isWordEndHalfUnicode`) always return `false`. Nothing calls them before the PikeVM (P3.9). | P3.3 |
 
 ## Performance notes
 
@@ -1256,3 +1255,61 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   tests. Performance notes: none added (the `matchesSet` loop is marked `ponytail:` in place).
 - Next: **P3.3** (look-around B: Unicode word boundaries). P3.4, P5.1 and P5.6 are also
   unblocked.
+
+### Session 22: 2026-11-17: P3.3 Look-around B: Unicode word boundaries
+
+- Did:
+  - `Leangrep/RegexAutomata/Util/Utf8.lean`: `decode` and `decodeLast` of `util/utf8.rs`
+    (with private `len` and `isLeadingOrInvalidByte`), over `bytes[start:stop]`, returning
+    `Option (Except UInt8 Char)`. These are deliberately not bstr's decoders: Rust's
+    `decode_last` backs up over at most three continuation bytes and decodes forwards without
+    checking that the scalar value ends at the end, so `"☃\x80"` decodes last as `Ok('☃')`.
+    The validity check of `decode` (Rust: `str::from_utf8` of the first `len` bytes) is bstr's
+    `decode` over exactly those bytes.
+  - `Leangrep/RegexAutomata/Util/Look.lean`: `IsWordChar.fwd` and `rev` (Rust's
+    `is_word_char` module, the variant built on regex-syntax's tables, via
+    `RegexSyntax.Unicode.isWordCharacter`), and the six Unicode assertions in place of the
+    stubs: `isWordUnicode`, `isWordUnicodeNegate`, `isWordStartUnicode`, `isWordEndUnicode`,
+    `isWordStartHalfUnicode`, `isWordEndHalfUnicode`.
+  - `Tests/AutomataLook.lean`: the six Rust tests `look_matches_word_unicode`,
+    `_word_unicode_negate`, `_word_start_unicode`, `_word_end_unicode`,
+    `_word_start_half_unicode`, `_word_end_half_unicode`, every assertion literally. Not from
+    Rust: `utf8Decode` (20 checks of `decode`/`decodeLast`, among them the quirk) and
+    `invalidUtf8` (11 checks: `\xFFabc\xFF` from Rust's comment, a truncated 4-byte sequence,
+    `☃\x80` and `\xE2` plus four continuation bytes, where the quirk is visible through `\B`
+    and the start half).
+- Deviations (module headers): `IsWordChar` comes before `LookMatcher` (Lean needs the
+  definition first); `\B` and the Unicode half assertions use the scalar value their validity
+  check decoded instead of decoding again through `is_word_char` (same answer, Rust's "Ouch").
+- Oracle: four of my hand-derived expectations in `invalidUtf8` were wrong at first (the port
+  was right). A throwaway Rust program in the scratchpad, linking
+  `reference/regex-automata-0.4.15` by path with features `std, syntax, unicode-perl,
+  unicode-word-boundary`, printed `LookMatcher`'s answers at every position; every expected
+  list in `invalidUtf8` is that output. Not committed (one-off).
+- Tests:
+  - `lake build`: `Build completed successfully (107 jobs).`
+  - `lake test` (exit 0): `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 176 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13347 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 11724 passed, 0 failed, 0 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 3370 passed, 0 failed, 0 skipped`;
+    `syntax-hir-build: 1010 passed, 0 failed, 0 skipped`;
+    `syntax-utf8: 495 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `automata-look: 509 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 25 passed, 0 failed, 1175 skipped` (no engine registered).
+  - Mutation check, one at a time, then reverted: `decodeLast` checking that the scalar value
+    ends at `stop` (5 failed), `decode`'s length bound off by one (9), `\B` passing an
+    undecodable side (12), the start half passing one (12), the end half passing one (10),
+    `fwd` ASCII-only (7), word end ignoring the right side (1), back-up bound raised to four
+    steps (2). Survivors: the step count alone or `limit` alone raised; each is equivalent,
+    since the other still caps the back-up at three bytes.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for. `util/look.rs` and `util/utf8.rs` are done.
+- Stubs: removed the 6 Unicode word assertions. Performance notes: none added.
+- Next: **P3.4** (capture groups). P5.1 and P5.6 are also unblocked.
