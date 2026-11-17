@@ -145,11 +145,18 @@ Corpus (`scripts/syntax-corpus.py`): the 659 distinct regexes of `testdata/regex
 literals passed to the test helpers (`parser`, `parser_octal`, `t`, `t_bytes`, `props`, ...)
 in the test modules of regex-syntax's `ast/parse.rs` and `hir/translate.rs`, and a short list
 of whole patterns for error kinds those tests only reach through a sub-parser (flag errors,
-`InvalidLineTerminator`). Every pattern runs under ten configurations: default; `utf8=false`
-(rg's own setting); `unicode=false, utf8=false`; case-insensitive; multi-line; CRLF with
-multi-line; ignore-whitespace; octal; `dot_matches_new_line` with `swap_greed`; line terminator
-NUL with `utf8=false`. Patterns from `parser_nest_limit`, `parser_empty_min_range` and the
-line-terminator list also get one record with those options. 12,504 records.
+`InvalidLineTerminator`), plus `(?x)` patterns with whitespace and comments at each place the
+parser skips them inside classes and repetitions (session 11; the test modules have almost
+none, and mutations there went unnoticed without them). Every pattern runs under ten
+configurations: default; `utf8=false` (rg's own setting); `unicode=false, utf8=false`;
+case-insensitive; multi-line; CRLF with multi-line; ignore-whitespace; octal;
+`dot_matches_new_line` with `swap_greed`; line terminator NUL with `utf8=false`. Patterns from
+`parser_nest_limit`, `parser_empty_min_range`, the line-terminator list and the `x`-mode
+nest-limit list also get one record with those options. 13,047 records.
+
+When the printed AST cannot show a difference (a span inside a node, the shape of nested
+repetitions), choose an extra pattern whose *error* shows it: an error span, or a tight
+`nest_limit`. New patterns go at the end of `EXTRA`, so existing records keep their order.
 
 | Field | Meaning |
 |---|---|
@@ -162,10 +169,12 @@ line-terminator list also get one record with those options. 12,504 records.
 
 How `syntax-ast` compares (`Tests/SyntaxGolden.lean`): a record whose `features` are all in
 `astSupported` is parsed with its configuration; the printed AST must equal `ast`, or the
-error's kind (`astKindName`) and span must both equal `ast_error`. Other records are skipped.
-A task that adds parser features adds them to `astSupported`. The suite also runs the
-round-trip tests of `ast/print.rs` (`printTests`), each skipped until its features are
-supported.
+error's kind (`astKindName`) and span must both equal `ast_error`. Since P2.5 every feature
+is supported and no record is skipped. The suite also runs the round-trip tests of
+`ast/print.rs` (`printTests`), the `parse_decimal` and successful `parse_unicode_class` tests
+of `ast/parse.rs` on the sub-parsers, and `CaptureLimitExceeded` with the parser's capture
+index started at the limit (the two AST error kinds absent from the golden data are
+`DecimalEmpty`, reachable only through the sub-parser, and that one).
 
 ## 4. Differential tests against rg
 

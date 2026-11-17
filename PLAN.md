@@ -276,7 +276,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- syntax-ast` passes with 0 failed with the class features added; at
   least 1,200 records pass.
 
-### P2.5 `[ ]` Parser D: `x` flag, remaining errors
+### P2.5 `[x]` Parser D: `x` flag, remaining errors
 - Depends on: P2.4
 - Whitespace and comments under the `x` flag everywhere they may appear, duplicate capture
   names, nest limit exceeded, flag errors, every remaining `ErrorKind`.

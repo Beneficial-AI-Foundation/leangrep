@@ -644,3 +644,51 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: both `Ast/Parse.lean` rows removed. Performance notes: none added.
 - Next: **P2.5** (Parser D: `x` flag, remaining errors), likely small after the probe. P2.6,
   P2.13, P3.1, P5.1 and P5.6 are also unblocked.
+
+### Session 11: 2026-11-17: P2.5 Parser D: `x` flag, remaining errors
+
+- Did:
+  - No parser change was needed: with `ignore-whitespace` added to `astSupported`
+    (`Tests/SyntaxGolden.lean`), every record agrees and nothing is skipped.
+  - Mutations of the `x`-mode paths inside classes and repetitions went unnoticed (4 of 9), so
+    the golden corpus did not cover them. `scripts/syntax-corpus.py` gained 52 `(?x)`
+    patterns: whitespace and comments at each place the class parser skips them, the
+    `peek_space` comment quirk (`[a-#c\n]`, `[a-#]\n]`), error spans that show whether trailing
+    space belongs to an item (`[\pL -a]`), and three records with `nest_limit` 2 that tell
+    `a* ?` (two repetitions, as Rust parses it) from a lazy `a*?`, and show that `a{2} ?` is
+    one lazy repetition. `testdata/golden/syntax.jsonl` regenerated: 13,047 records (was
+    12,504); the first 12,504 are byte-identical and a second run gives the same file.
+  - Error kinds: the golden data has 32 of the 34 AST kinds. `DecimalEmpty` is checked by the
+    `parse_decimal` tests (session 9). `CaptureLimitExceeded` is now checked by starting the
+    parser with its capture index at `u32::MAX - 1` and `u32::MAX` (expected values read from
+    `next_capture_index`; Rust has no test for it).
+  - TESTING.md section 3: the new corpus part, the record count, how to pick a pattern when the
+    printed AST cannot show a difference, and the checks beyond the golden records.
+- Tests:
+  - `cargo build --offline --locked --manifest-path tools/oracle/Cargo.toml`: `Finished`.
+  - `scripts/gen-golden.sh`: `testdata/golden/syntax.jsonl: 13047 records`.
+  - `lake build`: `Build completed successfully (83 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13047 of 13047 supported records agree`,
+    `syntax-ast: 13185 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 6 passed, 0 failed, 13047 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check against the final data, one at a time: `peek_space` skipping only spaces
+    (10 failed), `peek_space` ignoring comments (10), no `bump_space` at the top of the class
+    loop (70), none after a range's first item (10), none after a range's `-` (91), none after
+    `\pL` (20), `a* ?` read as lazy (1), `a{2} ?` read as two repetitions (2), capture limit
+    off by one (3); reverted. Two mutants cannot change any result and are not tested: the
+    `\n` branch of `peek_space` (dead in Rust too) and its fallback when only whitespace
+    follows.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done / deviations: none. `syntax-hir` now skips 13,047 records (was 12,504) because the
+  golden file grew; P2.11 starts comparing them.
+- Stubs: none. Performance notes: none added.
+- Next: regex-syntax's parser is done. Next unblocked in file order: **P2.6** (interval sets
+  and classes). P2.13, P3.1, P5.1 and P5.6 are also unblocked.

@@ -147,10 +147,10 @@ def astKindName : Ast.ErrorKind → String
   | .unsupportedBackreference => "UnsupportedBackreference"
   | .unsupportedLookAround => "UnsupportedLookAround"
 
-/-- The AST features the parser handles so far. P2.5 adds `ignore-whitespace`. -/
+/-- The AST features the parser handles: all of them since P2.5, so nothing is skipped. -/
 def astSupported : List String :=
   ["empty", "literal", "dot", "assertion", "concat", "alternation", "group", "flags",
-    "repetition", "class-perl", "class-unicode", "class-bracketed"]
+    "repetition", "class-perl", "class-unicode", "class-bracketed", "ignore-whitespace"]
 
 /-- Compare the parser with one record: the printed AST, or the error's kind and span. -/
 def compareAst (r : Record) : Option String :=
@@ -251,6 +251,18 @@ def runAst : TestM Unit := do
         s!"got {repr cls}"
     | .ok _ => fail name "not a Unicode class"
     | .error e => fail name s!"error {astKindName e.kind}"
+  -- `CaptureLimitExceeded` needs 2^32 groups, so the parser starts with its capture index at
+  -- the limit (expected values read from `next_capture_index`; Rust has no test for it).
+  let atIndex (i : UInt32) (p : String) : String :=
+    let m := do
+      modify fun (st : Ast.Parse.Parser) => { st with captureIndex := i }
+      Ast.Parse.parseWithComments
+    match Ast.Parse.run {} p m with
+    | .ok r => toString r.ast
+    | .error e => s!"{astKindName e.kind} {e.span.start.offset}..{e.span.end.offset}"
+  for (i, p, want) in [(0xFFFFFFFE, "(a)", "(a)"), (0xFFFFFFFF, "(a)", "CaptureLimitExceeded 0..1"),
+      (0xFFFFFFFF, "x(?P<n>a)", "CaptureLimitExceeded 1..2"), (0xFFFFFFFF, "(?:a)", "(?:a)")] do
+    checkEq s!"syntax-ast/capture_limit {i} {p.quote}" (atIndex i p) want
 
 def runHir : TestM Unit := do
   let records ← load

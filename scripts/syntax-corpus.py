@@ -37,6 +37,23 @@ EXTRA = [(f"(?{s}", {}) for s in
          ["isU", "isUa:)", "isUi:)", "i-sU-i:)", "-)", "i-)", "iU-)", "a)", "☃)",
           "i)", "m)", "s)", "U)", "u)", "R)", "x)"]]
 EXTRA += [(p, {"line_terminator": "128", "utf8": "false"}) for p in [".", "(?-u).", "(?m)^$"]]
+# Whitespace and comments under `x` at each place the parser skips them inside classes and
+# repetitions (P2.5); the test modules have almost none. `[a-#c\n]` pins `peek_space`'s quirk:
+# `\n` is whitespace, so a comment does not end there.
+EXTRA += [("(?x)" + p, {}) for p in [
+    "[a -c]", "[a- c]", "[a-c d]", "[a - c]", "[[a] b]", "[[a]b ]", "[a&& b]", "[a && b]",
+    "[a-- b]", "[a~~ b]", "[a& &b]", "[[:alpha:] b]", "[[: alpha:]]", "[[:alpha: ]]",
+    "[ [:alpha:]]", "[a-\t]", "[a- ]", "[a -]", "[a- -b]", "[a-#c\n]", "[a-#c\nb]",
+    "[a #c\n b]", "[ ^a]", "[^ a]", "[ - a]", "[- - a]", "[ ]a]", "[] a]", "[^ ] a]",
+    r"[\d -z]", r"[a- \d]", r"[a\ b]", r"[\ -a]", "[a ", "[a- ", "[a #", "[ ", "[^ ",
+    r"\p{ Greek }", r"\p {L}", r"\p L", r"\P{sc = Greek}", r"[\p{ Greek } a]", r"\p{ L",
+    "a* ?", "a{ 2 , 3 } ?", "a + ?",
+    # Seen only in an error span: whether trailing space belongs to the item before `-`.
+    "[a-#]\n]", "[a-#-\nb]", r"[\pL -a]", r"[\p{L} -a]", r"[\PL - a]"]]
+# The printed AST cannot tell `a* ?` (two repetitions: `?` after `*` must follow at once)
+# from a lazy `a*?`; nest limit 2 can (the `(?x)` concatenation is the first level). `a{2} ?`
+# is one lazy repetition.
+EXTRA += [("(?x)" + p, {"nest_limit": "2"}) for p in ["a* ?", "a{2} ?", "a{2}  ?"]]
 SIMPLE = {"n": "\n", "r": "\r", "t": "\t", "\\": "\\", "0": "\0", "'": "'", '"': '"'}
 
 
