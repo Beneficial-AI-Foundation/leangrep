@@ -18,6 +18,7 @@ import Leangrep.RegexSyntax.Utf8
 import Leangrep.RegexAutomata.Util.Primitives
 import Leangrep.RegexAutomata.Util.Utf8
 import Leangrep.RegexAutomata.Util.Search
+import Leangrep.RegexAutomata.Util.Look
 import Leangrep.RegexAutomata.Api
 import Leangrep.Matcher
 import Leangrep.GrepRegex.Api

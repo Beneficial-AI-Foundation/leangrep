@@ -10,6 +10,7 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | Where | What it does now | Replaced by |
 |---|---|---|
 | `Main.lean` | The whole CLI: prints `leangrep: not implemented` to stderr and exits with 2. | P6.5 (thin slice), then P9.5 |
+| `Leangrep/RegexAutomata/Util/Look.lean` | The 6 Unicode word assertions (`isWordUnicode`, `isWordUnicodeNegate`, `isWordStartUnicode`, `isWordEndUnicode`, `isWordStartHalfUnicode`, `isWordEndHalfUnicode`) always return `false`. Nothing calls them before the PikeVM (P3.9). | P3.3 |
 
 ## Performance notes
 
@@ -1196,3 +1197,62 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: removed `Tests/RegexSuite.lean` (scaffold). Performance notes: none added (the suite
   decodes all 25 files in about 0.2 s).
 - Next: **P3.2** (look-around A). P3.4, P5.1 and P5.6 are also unblocked.
+
+### Session 21: 2026-11-17: P3.2 Look-around A: ASCII and line assertions
+
+- Did:
+  - `Leangrep/RegexAutomata/Util/Look.lean` (new): `look.rs`'s `LookMatcher` in namespace
+    `Leangrep.RegexAutomata.Util.Look`: `new`, `setLineTerminator`, `getLineTerminator`,
+    `matches` (`«matches»`, a Lean keyword, D-021), `matchesSet`, and the 12 non-Unicode
+    assertions `isStart`, `isEnd`, `isStartLf`, `isEndLf`, `isStartCrlf`, `isEndCrlf`,
+    `isWordAscii`, `isWordAsciiNegate`, `isWordStartAscii`, `isWordEndAscii`,
+    `isWordStartHalfAscii`, `isWordEndHalfAscii`. Imported by `Leangrep.lean`.
+  - `Tests/AutomataLook.lean` (new suite `automata-look`): the 12 tests the task names
+    (`look_matches_start_line`, `_end_line`, `_start_text`, `_end_text`, `_word_ascii`,
+    `_word_ascii_negate`, `_word_start_ascii`, `_word_end_ascii`, `_word_start_half_ascii`,
+    `_word_end_half_ascii`, `look_set`, `look_set_iter`), every assertion literally, plus
+    `look_set_debug`; and, not from Rust, the `LookMatcher` doc example without the PikeVM
+    (NUL line terminator), the CRLF anchors at every position of one haystack (no Rust test in
+    `look.rs` covers them), and `matchesSet`.
+- Deviations (module header):
+  - regex-automata's `Look` and `LookSet` are regex-syntax's `Hir.Look` and `Hir.LookSet`, under
+    those names. Rust copies the two types only so regex-automata builds without regex-syntax
+    (its "LAMENTATION" comment); both copies have the same variants, bits and methods, so the
+    compiler's `c_look` becomes the identity. An `abbrev` under the automata path was tried
+    and dropped: `Look.start` and `LookSet.empty` do not resolve through it.
+  - `is_word_byte` is `RegexSyntax.isWordByte` (Rust's `util/utf8.rs` copy is the same set).
+  - `matches_inline`/`matches_set_inline` are `matches`/`matchesSet`. `matchesSet` loops over
+    `Hir.Look.all` in bit order instead of Rust's 18 unrolled `if`s (same answer; marked
+    `ponytail:`).
+  - The Unicode assertions will return `Bool`: `UnicodeWordBoundaryError` and
+    `LookSet::available` exist only for builds without the Unicode tables, so are not ported.
+    Also not ported: `read_repr`, `write_repr`, `add_to_byteset` (DFA only).
+- Tests:
+  - `lake build`: `Build completed successfully (107 jobs).`
+  - `lake test` (exit 0): `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 176 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13347 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 11724 passed, 0 failed, 0 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 3370 passed, 0 failed, 0 skipped`;
+    `syntax-hir-build: 1010 passed, 0 failed, 0 skipped`;
+    `syntax-utf8: 495 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `automata-look: 288 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 25 passed, 0 failed, 1175 skipped` (no engine registered).
+  - Mutation check, one at a time, then reverted: `startCRLF` ignoring a following `\n` (1
+    failed), `endCRLF` ignoring a preceding `\r` (1), `startLF` and `endLF` using `\n` instead
+    of the configured terminator (2 each), the half assertions inverted (32 each), `matchesSet`
+    always true (2), word start and word end ignoring one side (1 each). Survivor: `isEnd` with
+    `≥`, equivalent for every allowed position (at most the haystack's length).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok` (it lists the new P3.3 stubs).
+- Not done: nothing the "done when" line asks for.
+- Stubs: added the 6 Unicode word assertions in `Util/Look.lean` (always `false`), replaced by
+  P3.3. `matches` must dispatch on every `Look`, and porting them belongs to P3.3 with its
+  tests. Performance notes: none added (the `matchesSet` loop is marked `ponytail:` in place).
+- Next: **P3.3** (look-around B: Unicode word boundaries). P3.4, P5.1 and P5.6 are also
+  unblocked.

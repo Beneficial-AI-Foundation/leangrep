@@ -424,7 +424,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   hand-written engine that answers three fixed tests proves the comparison catches a wrong
   span, a wrong capture group and a wrong match count (at least 6 checks).
 
-### P3.2 `[ ]` Look-around A: ASCII and line assertions
+### P3.2 `[x]` Look-around A: ASCII and line assertions
 - Depends on: P1.4, P1.2
 - Rust: `regex-automata-0.4.15/src/util/look.rs`
 - Lean: `Leangrep/RegexAutomata/Util/Look.lean`: `LookSet`, `LookMatcher` with a configurable
@@ -444,6 +444,12 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `look_matches_word_unicode`, `look_matches_word_unicode_negate`,
   `look_matches_word_start_unicode`, `look_matches_word_end_unicode`,
   `look_matches_word_start_half_unicode`, `look_matches_word_end_half_unicode` ported.
+- Note (session 21): the six functions exist in `Util/Look.lean` as stubs returning `false`
+  (`isWordUnicode`, `isWordUnicodeNegate`, `isWordStartUnicode`, `isWordEndUnicode`,
+  `isWordStartHalfUnicode`, `isWordEndHalfUnicode`), already dispatched by `matches`; replace
+  their bodies with Rust's, using `RegexSyntax.Unicode.isWordCharacter` and the `decode` and
+  `decode_last` of `util/utf8.rs`. `Look` and `LookSet` are regex-syntax's `Hir.Look` and
+  `Hir.LookSet` (module header).
 
 ### P3.4 `[ ]` Capture groups
 - Depends on: P1.4

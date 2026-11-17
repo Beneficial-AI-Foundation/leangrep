@@ -1,0 +1,159 @@
+import Leangrep.RegexSyntax.Hir
+import Leangrep.RegexSyntax.Unicode
+
+/-!
+Port of `regex-automata-0.4.15/src/util/look.rs`: `LookMatcher`, which decides whether a
+look-around assertion holds at a position of a haystack. The namespace is the module's
+(`Util.Look.LookMatcher`), like `Util.Utf8`.
+
+Deliberate differences from Rust:
+- The module's `Look` and `LookSet` are regex-syntax's `Hir.Look` and `Hir.LookSet`, not
+  copies, and keep those names (an `abbrev` here would break `Look.start`, `LookSet.empty`).
+  Rust copies them only so that regex-automata builds without regex-syntax (the
+  "LAMENTATION" comment at the top of `look.rs`); here regex-syntax is always present. The two
+  Rust types have the same variants, bits, characters and methods, so the compiler's `c_look`
+  conversion becomes the identity.
+- `is_word_byte` is regex-syntax's `isWordByte`; Rust's copy in `util/utf8.rs` is the same set.
+- `matches_inline` and `matches_set_inline` are `matches` and `matchesSet`: Rust's `_inline`
+  variants differ only in an inlining attribute.
+- The Unicode word assertions return `Bool`, not `Result<bool, UnicodeWordBoundaryError>`: the
+  error exists only when the `unicode-word-boundary` feature is off, and here the tables are
+  always there. So neither `UnicodeWordBoundaryError` nor `LookSet::available` is ported.
+- Not ported: `LookSet::read_repr` and `write_repr` (DFA serialization), `add_to_byteset` (DFA
+  byte classes), the `set_*` in-place variants of the `LookSet` operations.
+- As in Rust, a position past the end of the haystack may panic (`get!`); the end itself never
+  does.
+-/
+namespace Leangrep.RegexAutomata.Util.Look
+open RegexSyntax.Hir (Look LookSet)
+
+/-- Decides whether look-around assertions hold. Only `(?m:^)` and `(?m:$)` depend on its
+configuration, the line terminator; the CRLF-aware anchors always use `\r` and `\n`. -/
+structure LookMatcher where
+  lineterm : UInt8 := '\n'.toUInt8
+  deriving BEq, Repr
+
+namespace LookMatcher
+open RegexSyntax (isWordByte)
+
+/-- The default matcher: the line terminator is `\n`. -/
+def new : LookMatcher := {}
+
+/-- Use `byte` instead of `\n` for `(?m:^)` and `(?m:$)`. -/
+def setLineTerminator (self : LookMatcher) (byte : UInt8) : LookMatcher :=
+  { self with lineterm := byte }
+
+def getLineTerminator (self : LookMatcher) : UInt8 := self.lineterm
+
+/-- `Look.start`: `pos` is the start of the haystack. -/
+def isStart (_ : LookMatcher) (_ : ByteArray) (pos : Nat) : Bool := pos == 0
+
+/-- `Look.end`: `pos` is the end of the haystack. -/
+def isEnd (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool := pos == haystack.size
+
+/-- `Look.startLF`: the start, or just after the line terminator. -/
+def isStartLf (self : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  self.isStart haystack pos || haystack[pos - 1]! == self.lineterm
+
+/-- `Look.endLF`: the end, or just before the line terminator. -/
+def isEndLf (self : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  self.isEnd haystack pos || haystack[pos]! == self.lineterm
+
+/-- `Look.startCRLF`: the start, after `\n`, or after a `\r` not followed by `\n`. -/
+def isStartCrlf (self : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  self.isStart haystack pos
+    || haystack[pos - 1]! == '\n'.toUInt8
+    || (haystack[pos - 1]! == '\r'.toUInt8
+        && (pos ≥ haystack.size || haystack[pos]! != '\n'.toUInt8))
+
+/-- `Look.endCRLF`: the end, before `\r`, or before a `\n` not preceded by `\r`. -/
+def isEndCrlf (self : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  self.isEnd haystack pos
+    || haystack[pos]! == '\r'.toUInt8
+    || (haystack[pos]! == '\n'.toUInt8
+        && (pos == 0 || haystack[pos - 1]! != '\r'.toUInt8))
+
+/-- `Look.wordAscii`: exactly one side of `pos` is an ASCII word byte. -/
+def isWordAscii (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  let wordBefore := pos > 0 && isWordByte haystack[pos - 1]!
+  let wordAfter := pos < haystack.size && isWordByte haystack[pos]!
+  wordBefore != wordAfter
+
+/-- `Look.wordAsciiNegate`: not `isWordAscii`. -/
+def isWordAsciiNegate (self : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  !self.isWordAscii haystack pos
+
+/-- `Look.wordUnicode`. STUB: P3.3 (always false). -/
+def isWordUnicode (_ : LookMatcher) (_ : ByteArray) (_ : Nat) : Bool := false
+
+/-- `Look.wordUnicodeNegate`. STUB: P3.3 (always false). -/
+def isWordUnicodeNegate (_ : LookMatcher) (_ : ByteArray) (_ : Nat) : Bool := false
+
+/-- `Look.wordStartAscii`: a non-word byte (or the start) before, a word byte after. -/
+def isWordStartAscii (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  let wordBefore := pos > 0 && isWordByte haystack[pos - 1]!
+  let wordAfter := pos < haystack.size && isWordByte haystack[pos]!
+  !wordBefore && wordAfter
+
+/-- `Look.wordEndAscii`: a word byte before, a non-word byte (or the end) after. -/
+def isWordEndAscii (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  let wordBefore := pos > 0 && isWordByte haystack[pos - 1]!
+  let wordAfter := pos < haystack.size && isWordByte haystack[pos]!
+  wordBefore && !wordAfter
+
+/-- `Look.wordStartUnicode`. STUB: P3.3 (always false). -/
+def isWordStartUnicode (_ : LookMatcher) (_ : ByteArray) (_ : Nat) : Bool := false
+
+/-- `Look.wordEndUnicode`. STUB: P3.3 (always false). -/
+def isWordEndUnicode (_ : LookMatcher) (_ : ByteArray) (_ : Nat) : Bool := false
+
+/-- `Look.wordStartHalfAscii`: no word byte before `pos`. -/
+def isWordStartHalfAscii (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  let wordBefore := pos > 0 && isWordByte haystack[pos - 1]!
+  !wordBefore
+
+/-- `Look.wordEndHalfAscii`: no word byte after `pos`. -/
+def isWordEndHalfAscii (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
+  let wordAfter := pos < haystack.size && isWordByte haystack[pos]!
+  !wordAfter
+
+/-- `Look.wordStartHalfUnicode`. STUB: P3.3 (always false). -/
+def isWordStartHalfUnicode (_ : LookMatcher) (_ : ByteArray) (_ : Nat) : Bool := false
+
+/-- `Look.wordEndHalfUnicode`. STUB: P3.3 (always false). -/
+def isWordEndHalfUnicode (_ : LookMatcher) (_ : ByteArray) (_ : Nat) : Bool := false
+
+/-- Does `look` hold at `pos` in `haystack`? `pos` may be `haystack.size`. -/
+def «matches» (self : LookMatcher) (look : Look) (haystack : ByteArray) (pos : Nat) : Bool :=
+  match look with
+  | .start => self.isStart haystack pos
+  | .end => self.isEnd haystack pos
+  | .startLF => self.isStartLf haystack pos
+  | .endLF => self.isEndLf haystack pos
+  | .startCRLF => self.isStartCrlf haystack pos
+  | .endCRLF => self.isEndCrlf haystack pos
+  | .wordAscii => self.isWordAscii haystack pos
+  | .wordAsciiNegate => self.isWordAsciiNegate haystack pos
+  | .wordUnicode => self.isWordUnicode haystack pos
+  | .wordUnicodeNegate => self.isWordUnicodeNegate haystack pos
+  | .wordStartAscii => self.isWordStartAscii haystack pos
+  | .wordEndAscii => self.isWordEndAscii haystack pos
+  | .wordStartUnicode => self.isWordStartUnicode haystack pos
+  | .wordEndUnicode => self.isWordEndUnicode haystack pos
+  | .wordStartHalfAscii => self.isWordStartHalfAscii haystack pos
+  | .wordEndHalfAscii => self.isWordEndHalfAscii haystack pos
+  | .wordStartHalfUnicode => self.isWordStartHalfUnicode haystack pos
+  | .wordEndHalfUnicode => self.isWordEndHalfUnicode haystack pos
+
+/-- Does every assertion in `set` hold at `pos`? Checked in bit order, as Rust does. -/
+def matchesSet (self : LookMatcher) (set : LookSet) (haystack : ByteArray) (pos : Nat) : Bool :=
+  -- ponytail: walks all 18 assertions per call; Rust unrolls one `if` per assertion for
+  -- speed (same answer). Unroll if the PikeVM's profile shows it.
+  RegexSyntax.Hir.Look.all.all fun look => !set.contains look || self.matches look haystack pos
+
+end LookMatcher
+
+/-- Rust's `Default` is `new`. -/
+instance : Inhabited LookMatcher := ⟨LookMatcher.new⟩
+
+end Leangrep.RegexAutomata.Util.Look
