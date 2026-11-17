@@ -5,7 +5,7 @@ How this port is tested, what exists today, and what each later task has to add.
 | Kind | Command | Checks | State |
 |---|---|---|---|
 | Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | Driver works; one scaffold suite |
-| Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Data converted; runner is task P3.1 |
+| Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and its self-check work (P3.1); no engine registered yet, so every test is skipped |
 | Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
 | Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 83 cases work |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
@@ -85,8 +85,9 @@ one test per line:
 | `search_kind` | `"leftmost"`, `"earliest"` or `"overlapping"` | |
 
 Counts: 1,175 tests. 1,102 are leftmost-first and 73 are `all`; 1,089 are leftmost searches,
-9 earliest and 77 overlapping; 53 are multi-pattern; 5 have `compiles = false`; 133 have
-`utf8 = false`; 181 have `unicode = false`; 328 are anchored.
+9 earliest and 77 overlapping; 53 do not have exactly one pattern (50 have several, 3 have
+none); 5 have `compiles = false`; 133 have `utf8 = false`; 181 have `unicode = false`; 328
+are anchored. The suite checks these counts (`regex/decode/counts`).
 
 Regenerate only when the reference versions change. The script is the single place that
 knows the TOML format; do not parse TOML in Lean.
@@ -120,6 +121,16 @@ Follow `reference/regex-automata-0.4.15/tests/nfa/thompson/pikevm/suite.rs`:
    actual. Skips are counted per reason and printed in the summary.
 
 Target after P3.10: 1,098 tests in three expansions with 0 failures and 77 skipped.
+
+**As built (P3.1).** `Tests/RegexSuite.lean`. To add an engine, write an `Engine` (`name`,
+`compile : RegexTest → Except String CompiledRegex`) and add it to `engines`. `compile`
+returns `.skip reason` for tests it does not run (the overlapping ones, or a name it
+blacklists, as `meta/suite.rs` does for `earliest/`), an error when the regexes fail to
+build, or `.compiled run`, where `run` looks at `additionalName` (`is_match`, `find`,
+`captures`) and returns a `TestResult`. The helpers of regex-automata's `tests/lib.rs`
+(`create_input`, `testify_captures`, `untestify_kind`) need engine types and come with P3.9.
+Skips are counted per expansion, so an overlapping test that compiles counts three times.
+`regex/self/*` checks the comparison with a table engine, and `regex/decode/*` the decoder.
 
 ## 3. Golden data from the reference crates
 

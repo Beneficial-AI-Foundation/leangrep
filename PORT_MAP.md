@@ -322,4 +322,4 @@ Rust paths are relative to `reference/`.
 | `aho-corasick-1.1.4/src/` | 11,449 | - | - | skipped | Only used by fast paths (D-013). |
 | `ripgrep/crates/pcre2/` | 266 | - | - | skipped | PCRE2 (out of scope). |
 | `ripgrep/crates/grep/` | 81 | - | - | skipped | Facade crate. |
-| `regex-test-0.1.1/lib.rs` | 930 | `Tests/RegexSuite.lean`, `scripts/gen-regex-testdata.py` | P3.1 | in progress | Loader half done in Python (planning session); runner in P3.1. |
+| `regex-test-0.1.1/lib.rs` | 930 | `Tests/RegexSuite.lean`, `scripts/gen-regex-testdata.py` | P3.1 | done | Loading and defaults in Python; decoding, expansion and `TestRunner::test` in Lean. No `which` results (overlapping searches are skipped), no `REGEX_TEST` filter. |

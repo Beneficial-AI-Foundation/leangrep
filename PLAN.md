@@ -414,7 +414,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 
 ## Phase 3: regex engine
 
-### P3.1 `[ ]` The TOML suite runner
+### P3.1 `[x]` The TOML suite runner
 - Depends on: P1.4
 - Lean: replace the scaffold in `Tests/RegexSuite.lean` (design in TESTING.md): decode every
   record, expand each test into `is_match`, `find`, `captures` as

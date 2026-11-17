@@ -10,7 +10,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | Where | What it does now | Replaced by |
 |---|---|---|
 | `Main.lean` | The whole CLI: prints `leangrep: not implemented` to stderr and exits with 2. | P6.5 (thin slice), then P9.5 |
-| `Tests/RegexSuite.lean`, `run` | Checks that each JSON test file parses and counts every test as skipped. | P3.1 |
 
 ## Performance notes
 
@@ -1144,3 +1143,56 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   `hir/literal.rs` (Phase 12).
 - Stubs: none. Performance notes: none added.
 - Next: **P3.1** (the TOML suite runner). P3.2, P3.4, P5.1 and P5.6 are also unblocked.
+
+### Session 20: 2026-11-17: P3.1 The TOML suite runner
+
+- Did:
+  - `Tests/RegexSuite.lean`: the scaffold is replaced by a port of the `regex-test` runner
+    (`RegexTest`, `CompiledRegex`, `TestResult`, `Captures`, `Match`, `Span`,
+    `TestRunner::test_iter` and `test`) and of `suite` from regex-automata's `tests/lib.rs`
+    (the 25 groups in its order). Every JSON record is decoded into a `RegexTest`; an `Engine`
+    is a value (`name`, `compile`), and `engines` (empty until P3.9) lists them. Each test
+    that compiles runs as `is_match`, `find` and `captures`; failures print the test name,
+    expected and actual, pattern and haystack; skips are counted per reason.
+  - Self-check (`regex/self/*`): a table engine answering three real tests
+    (`misc/ascii-literal`, `fowler/basic/basic35`, `iter/1`) with answers written out from the
+    TOML passes; wrong span, wrong pattern ID, wrong, missing or extra capture group, too few
+    groups, fewer, more, reordered or no matches, a compile error, a missing compile error,
+    an implementor failure and a skip are each judged as regex-test judges them. Decoder
+    checks (`regex/decode/*`): haystack bytes, line terminator, bounds, anchored, match limit,
+    and the category counts of TESTING.md.
+  - TESTING.md: "53 multi-pattern" corrected to 53 tests without exactly one pattern (50 with
+    several, 3 with none); an "as built" note on how to register an engine.
+- Deviations (module header): compiled once per test, not once per expansion; the one
+  expander is built in; skips carry a reason; not ported: `which` results (overlapping only),
+  the `REGEX_TEST` filter and `blacklist` (an engine skips by name in `compile`), panic
+  capture. `create_input`, `testify_captures` and `untestify_kind` need engine types and
+  come with P3.9.
+- Tests:
+  - `lake build`: `Build completed successfully (103 jobs).`
+  - `lake test` (exit 0): `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 176 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13347 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 11724 passed, 0 failed, 0 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 3370 passed, 0 failed, 0 skipped`;
+    `syntax-hir-build: 1010 passed, 0 failed, 0 skipped`;
+    `syntax-utf8: 495 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 1175 decoded`, `regex: 1175 skipped: no engine registered`,
+    `regex: 25 passed, 0 failed, 1175 skipped`.
+  - Mutation check, one at a time, then reverted: captures comparison always passing (10
+    failed), find comparison (6), `is_match` comparison (1), compile error accepted (1),
+    missing compile error accepted (first survived, since the table engine failed for another
+    reason; the check now uses an engine whose answer would agree, and it fails 1), skip
+    counted as pass (1). With two table engines registered temporarily, the engine loop
+    printed both failures in full and `7027 skipped: table: not in the table`, as expected.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: removed `Tests/RegexSuite.lean` (scaffold). Performance notes: none added (the suite
+  decodes all 25 files in about 0.2 s).
+- Next: **P3.2** (look-around A). P3.4, P5.1 and P5.6 are also unblocked.
