@@ -151,7 +151,7 @@ Rust paths are relative to `reference/ripgrep/crates/matcher/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `src/lib.rs` | 779 | `Leangrep/Matcher.lean` | P1.5, P4.1 | not started |  |
+| `src/lib.rs` | 779 | `Leangrep/Matcher.lean` | P1.5, P4.1 | in progress | Types, `Captures` and `Matcher` classes with overridable defaults done (P1.5); provided methods and `try_find_iter` in P4.1. |
 | `src/interpolate.rs` | 109 | `Leangrep/Matcher/Interpolate.lean` | P4.1 | not started |  |
 | `tests/` | 275 | `Tests/` | P4.1 | not started |  |
 
@@ -161,7 +161,7 @@ Rust paths are relative to `reference/ripgrep/crates/regex/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `config.rs` | 230 | `Leangrep/GrepRegex/Config.lean`, `GrepRegex/Api.lean` | P1.5, P4.2 | not started |  |
+| `config.rs` | 230 | `Leangrep/GrepRegex/Config.lean`, `GrepRegex/Api.lean` | P1.5, P4.2 | in progress | `Config` with defaults in `Api.lean` (P1.5); `ConfiguredHIR` in P4.2. |
 | `ast.rs` | 111 | `Leangrep/GrepRegex/Ast.lean` | P4.2 | not started |  |
 | `strip.rs` | 81 | `Leangrep/GrepRegex/Strip.lean` | P4.2 | not started |  |
 | `ban.rs` | 50 | `Leangrep/GrepRegex/Ban.lean` | P4.2 | not started |  |

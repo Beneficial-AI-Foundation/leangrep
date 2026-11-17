@@ -16,7 +16,13 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts from this list.
 
-- None yet.
+- **Sub-slice copies (P1.5).** Lean has no byte-slice type, so `Matcher` takes whole
+  `ByteArray` haystacks, and where Rust passes `&buf[a..b]` the Lean caller passes
+  `buf.extract a b`. The searcher's fast path calls `find_candidate_line(&buf[pos..])` once
+  per matching line, so copying the rest of the buffer each time is quadratic in the number
+  of matches per buffer. Upgrade path (a proposal, since it changes `Matcher` signatures): a
+  slice view `(data, start, stop)` in the `Matcher` methods, and a window in the regex
+  engine's `Input` whose ends look-around treats as the haystack's ends.
 
 ## Entry format
 
@@ -257,3 +263,41 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   - `scripts/lint.sh`: `lint: ok`.
 - Stubs: unchanged.
 - Next: **P1.5** (Signatures: grep-matcher and grep-regex).
+
+### Session 4: 2026-11-17: P1.5 Signatures: grep-matcher and grep-regex
+
+- Did:
+  - `Leangrep/Matcher.lean`: `Matcher.Match` (`new`, `zero`, `withStart`, `withEnd`,
+    `offset`, `len`, `isEmpty`), `LineTerminator` (`byte`, `crlf`, `isCrlf`, `asByte`,
+    `asBytes`, `isSuffix`), `ByteSet` (`empty`, `full`, `add`, `addAll`, `remove`,
+    `removeAll`, `contains`), class `Captures` (`len`, `get`) with `asMatch` and `isEmpty`,
+    `NoCaptures`, `NoError` (an empty type), `LineMatchKind`, and class
+    `Matcher M Caps Err` with the required `findAt` and `newCaptures` and the methods
+    ripgrep's matchers override, each with Rust's default: `captureCount`, `captureIndex`,
+    `capturesAt`, `shortestMatchAt`, `nonMatchingBytes`, `lineTerminator`,
+    `findCandidateLine`.
+  - `Leangrep/GrepRegex/Api.lean`: `Config` with the defaults of Rust's `Config::default`,
+    and `Api RegexMatcher Error` with `build` and `buildMany`.
+  - D-021: local variables named after Lean keywords get a substitute (`at` is `pos`).
+  - Performance note: sub-slice copies (see "Performance notes").
+  - `Tests/MatcherTypes.lean`, suite `matcher-types`: `Match` (with the doc example),
+    `LineTerminator` and `ByteSet` checks; a toy substring matcher that relies on every class
+    default; the 17 `Config` defaults.
+- Deviations (also in the module headers):
+  - Haystacks are `ByteArray`; callers copy sub-slices (performance note).
+  - `capturesAt` returns `(caps, matched)` instead of filling `caps` in place.
+  - `try_find_iter` is not a class field yet: `RegexMatcher` overrides it, but only the
+    matcher crate's tests call it. P4.1 adds it with the provided methods.
+- Tests:
+  - `lake build`: `Build completed successfully (53 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check: a wrong `ByteSet` bucket and `isSuffix` reading the first byte gave 6
+    failures; reverted.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Stubs: unchanged.
+- Next: **P1.6** (Signatures: grep-searcher and grep-printer). P1.7 is also unblocked.

@@ -177,7 +177,7 @@ stubs. Changing an `Api.lean` later needs a proposal in DECISIONS.md.
   from the doc examples of `Input` (`span`, `range`, `anchored`, `earliest`, `is_done`,
   `is_char_boundary`), `Span`, `Match`, `HalfMatch` and `PatternSet` in `util/search.rs`.
 
-### P1.5 `[ ]` Signatures: grep-matcher and grep-regex
+### P1.5 `[x]` Signatures: grep-matcher and grep-regex
 - Depends on: P1.4
 - Rust: `ripgrep/crates/matcher/src/lib.rs`, `ripgrep/crates/regex/src/config.rs` (the
   `Config` fields), `crates/regex/src/matcher.rs` (the builder's options)

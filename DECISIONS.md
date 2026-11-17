@@ -299,6 +299,8 @@ Made in session 3 (P1.3), for every later module.
   `«end»`, constructors `Look.«end»`, `HirKind.«class»`, `LiteralKind.«meta»`, method
   `Repetition.«with»`. Use sites need no guillemets (`span.end`, `.end`, `.class c`,
   `rep.with sub`), measured on v4.35.0.
+  Local variables are the exception, since every use would need guillemets: Rust's `at`
+  parameter is `pos`.
 - Recursive types are one `mutual` block. Inside it, a leaf type written `Ast.Span` is parsed
   as a projection on the type being defined, so the block is preceded by `open Ast in` and
   leaf types are written unqualified. `deriving Inhabited` fails for mutual types; write the

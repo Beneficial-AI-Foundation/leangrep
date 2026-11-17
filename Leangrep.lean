@@ -10,6 +10,8 @@ import Leangrep.RegexAutomata.Util.Primitives
 import Leangrep.RegexAutomata.Util.Utf8
 import Leangrep.RegexAutomata.Util.Search
 import Leangrep.RegexAutomata.Api
+import Leangrep.Matcher
+import Leangrep.GrepRegex.Api
 
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.

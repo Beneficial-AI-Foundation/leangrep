@@ -2,6 +2,7 @@ import Tests.Harness
 import Tests.Bstr
 import Tests.SyntaxTypes
 import Tests.AutomataTypes
+import Tests.MatcherTypes
 import Tests.Memchr
 import Tests.RegexSuite
 
@@ -12,6 +13,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("bstr", Tests.Bstr.run),
   ("syntax-types", Tests.SyntaxTypes.run),
   ("automata-types", Tests.AutomataTypes.run),
+  ("matcher-types", Tests.MatcherTypes.run),
   ("regex", Tests.RegexSuite.run)
 ]
 
