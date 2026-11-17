@@ -288,7 +288,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   records agree and nothing is skipped. `peek_space` (only reached under `x`) is ported with
   Rust's quirk: `\n` is whitespace, so a comment never ends there.
 
-### P2.6 `[ ]` Interval sets and classes
+### P2.6 `[x]` Interval sets and classes
 - Depends on: P1.3
 - Rust: `regex-syntax-0.8.11/src/hir/interval.rs`, the class methods in `src/hir/mod.rs`
 - Lean: `Leangrep/RegexSyntax/Hir/Interval.lean` (canonicalise, union, intersect, difference,
@@ -315,6 +315,11 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   because Lake does not track `include_str` files); extend its `TABLES` list, add
   the manifest, and decide whether decoding should wait for first use (now it is at module
   initialisation).
+- Note (session 12): `class_case_fold_bytes` already runs in `syntax-interval` (byte folding
+  needs no table). What remains is `ClassUnicodeRange`'s range folder (Rust's
+  `Interval::case_fold_simple` with `SimpleCaseFolder`), passed to
+  `IntervalSet.caseFoldSimple`, and `ClassUnicode.caseFoldSimple` and `Class.caseFoldSimple`
+  built on it.
 
 ### P2.8 `[ ]` Unicode tables B: property lookup
 - Depends on: P2.7, P2.1

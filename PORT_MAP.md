@@ -71,8 +71,8 @@ Rust paths are relative to `reference/regex-syntax-0.8.11/src/`.
 | `ast/parse.rs` | 1,727 | `Leangrep/RegexSyntax/Ast/Parse.lean` | P2.2 to P2.5 | done | P2.2: state, primitives, escapes, groups, flags, `x`-mode spacing and comments, nest limit. P2.3: repetition, `parse_decimal`. P2.4: Perl, Unicode, ASCII and bracketed classes, the class stack, `peek`, `peek_space`. P2.5: no code change; `x`-mode records turned on and `x`-mode class and repetition patterns added to the corpus. Every golden record agrees, none skipped. `is_meta_character` and `is_escapeable_character` of `lib.rs` live here. |
 | `ast/print.rs` | 345 | `Leangrep/RegexSyntax/Ast/Print.lean` | P2.2 | done | Direct recursion in the visitor's order; `Printer`/`PrinterBuilder` have no options and are not ported. Class and repetition printing are checked (`print_repetition`, `print_class`). |
 | `ast/visitor.rs` | 361 | - | - | skipped | Heap-based traversal to avoid stack overflow in Rust. Lean code recurses; the nest limit bounds depth. |
-| `hir/mod.rs` | 1,523 | `Leangrep/RegexSyntax/Hir.lean` | P1.3, P2.6, P2.9, P2.10 | in progress | Types, `Look`, `LookSet` done (P1.3); class operations, smart constructors, properties to do. |
-| `hir/interval.rs` | 361 | `Leangrep/RegexSyntax/Hir/Interval.lean` | P2.6 | in progress | `IntervalSet` type only (P1.3). |
+| `hir/mod.rs` | 1,523 | `Leangrep/RegexSyntax/Hir.lean` | P1.3, P2.6, P2.9, P2.10 | in progress | Types, `Look`, `LookSet` done (P1.3); class operations done except Unicode case folding (P2.6, folding with P2.7); smart constructors, properties to do. |
+| `hir/interval.rs` | 361 | `Leangrep/RegexSyntax/Hir/Interval.lean` | P2.6 | done | Set operations return new sets; the per-range fold function is an argument of `caseFoldSimple`; no `CaseFoldError` (folding cannot fail here). |
 | `hir/translate.rs` | 1,042 | `Leangrep/RegexSyntax/Hir/Translate.lean` | P2.11, P2.12 | not started | Golden data ready: `testdata/golden/syntax.jsonl` (P2.1). |
 | `hir/print.rs` | 256 | `Leangrep/RegexSyntax/Hir/Print.lean` | P2.9 | not started |  |
 | `hir/visitor.rs` | 130 | - | - | skipped | Same reason as `ast/visitor.rs`. |

@@ -2,11 +2,13 @@ import Leangrep.RegexSyntax.Ast
 import Leangrep.RegexSyntax.Hir.Interval
 
 /-!
-Port of `regex-syntax-0.8.11/src/hir/mod.rs`. So far (P1.3) the types with their small
-methods: `Hir`, `HirKind`, `Literal`, `Class`, `ClassUnicode`, `ClassBytes`, the range types,
-`Look`, `LookSet`, `Repetition`, `Capture`, `Dot`, `Properties`, and the HIR error type. The
-class operations (P2.6), the smart constructors (P2.9) and the computation of `Properties`
-(P2.10) come later.
+Port of `regex-syntax-0.8.11/src/hir/mod.rs`. So far the types with their small methods
+(P1.3): `Hir`, `HirKind`, `Literal`, `Class`, `ClassUnicode`, `ClassBytes`, the range types,
+`Look`, `LookSet`, `Repetition`, `Capture`, `Dot`, `Properties`, and the HIR error type; and
+the class operations with the ranges' `Interval` impls (P2.6). Unicode case folding
+(`ClassUnicode::case_fold_simple`, `try_case_fold_simple`, and `Class`'s two) needs the
+case-folding table and comes with P2.7. The smart constructors (P2.9) and the computation of
+`Properties` (P2.10) come later.
 
 Names: the HIR type is `Leangrep.RegexSyntax.Hir`, and the other types of Rust's `hir`
 module live in its namespace (`Hir.HirKind`, `Hir.Look`, `Hir.ClassUnicode`, ...). Rust names
@@ -18,6 +20,8 @@ Deliberate differences from Rust:
   keep the invariants (no `concat` or `alternation` with fewer than two members, and so on).
 - `Properties` is a plain structure; Rust boxes it and exposes it through accessors.
 - `u32` fields are `UInt32`, `usize` fields are `Nat`.
+- Class operations return a new class instead of updating `self` in place; `literal` returns
+  a `ByteArray`. No `iter` methods: use `ranges`.
 - Not ported: the `Drop` impl, `Debug` formats other than `LookSet`'s, `memory_usage`.
 -/
 namespace Leangrep.RegexSyntax
@@ -83,6 +87,8 @@ def new (start «end» : Char) : ClassUnicodeRange :=
 /-- The number of code points in the range. -/
 def len (self : ClassUnicodeRange) : Nat := self.end.toNat - self.start.toNat + 1
 
+instance : Interval ClassUnicodeRange Char := ⟨(·.start), (·.end), fun start «end» => { start, «end» }⟩
+
 end Hir.ClassUnicodeRange
 
 /-- A closed range of bytes; `new` keeps `start ≤ end`. Ordered by start, then end. -/
@@ -98,6 +104,20 @@ def new (start «end» : UInt8) : ClassBytesRange :=
 
 /-- The number of bytes in the range. -/
 def len (self : ClassBytesRange) : Nat := self.end.toNat - self.start.toNat + 1
+
+instance : Interval ClassBytesRange UInt8 := ⟨(·.start), (·.end), fun start «end» => { start, «end» }⟩
+
+/-- Append the ASCII case variants of the range's letters to `ranges` (Rust's
+`Interval::case_fold_simple` for bytes: only `a-z` and `A-Z` are mapped). -/
+def caseFoldSimple (self : ClassBytesRange) (ranges : Array ClassBytesRange) :
+    Array ClassBytesRange :=
+  let ranges :=
+    if !Interval.isIntersectionEmpty (new 'a'.toUInt8 'z'.toUInt8) self then
+      ranges.push (new (max self.start 'a'.toUInt8 - 32) (min self.end 'z'.toUInt8 - 32))
+    else ranges
+  if !Interval.isIntersectionEmpty (new 'A'.toUInt8 'Z'.toUInt8) self then
+    ranges.push (new (max self.start 'A'.toUInt8 + 32) (min self.end 'Z'.toUInt8 + 32))
+  else ranges
 
 end Hir.ClassBytesRange
 
@@ -120,6 +140,115 @@ inductive Hir.Class where
   | unicode (cls : ClassUnicode)
   | bytes (cls : ClassBytes)
   deriving BEq, Repr, Inhabited
+
+namespace Hir.ClassUnicode
+
+/-- A class from ranges in any order, possibly overlapping. -/
+def new (ranges : Array ClassUnicodeRange) : ClassUnicode := ⟨IntervalSet.new ranges⟩
+
+/-- The class with no members; it matches nothing. -/
+def empty : ClassUnicode := new #[]
+
+def push (self : ClassUnicode) (range : ClassUnicodeRange) : ClassUnicode := ⟨self.set.push range⟩
+def negate (self : ClassUnicode) : ClassUnicode := ⟨self.set.negate⟩
+def union (self other : ClassUnicode) : ClassUnicode := ⟨self.set.union other.set⟩
+def intersect (self other : ClassUnicode) : ClassUnicode := ⟨self.set.intersect other.set⟩
+def difference (self other : ClassUnicode) : ClassUnicode := ⟨self.set.difference other.set⟩
+def symmetricDifference (self other : ClassUnicode) : ClassUnicode :=
+  ⟨self.set.symmetricDifference other.set⟩
+
+/-- True if the class is empty or has only ASCII members. -/
+def isAscii (self : ClassUnicode) : Bool := self.ranges.back?.all (·.end.val ≤ 0x7F)
+
+/-- The UTF-8 length of the smallest member; `none` if the class is empty. -/
+def minimumLen (self : ClassUnicode) : Option Nat := self.ranges[0]?.map (·.start.utf8Size)
+
+/-- The UTF-8 length of the largest member; `none` if the class is empty. -/
+def maximumLen (self : ClassUnicode) : Option Nat := self.ranges.back?.map (·.end.utf8Size)
+
+/-- The UTF-8 encoding of the only member, if the class has exactly one. -/
+def literal (self : ClassUnicode) : Option ByteArray :=
+  match self.ranges with
+  | #[r] => if r.start == r.end then some (String.singleton r.start).toUTF8 else none
+  | _ => none
+
+/-- The same class over bytes, if every member is ASCII. -/
+def toByteClass (self : ClassUnicode) : Option ClassBytes :=
+  if !self.isAscii then none
+  else some ⟨IntervalSet.new (self.ranges.map fun r => ⟨r.start.toUInt8, r.end.toUInt8⟩)⟩
+
+end Hir.ClassUnicode
+
+namespace Hir.ClassBytes
+
+/-- A class from ranges in any order, possibly overlapping. -/
+def new (ranges : Array ClassBytesRange) : ClassBytes := ⟨IntervalSet.new ranges⟩
+
+/-- The class with no members; it matches nothing. -/
+def empty : ClassBytes := new #[]
+
+def push (self : ClassBytes) (range : ClassBytesRange) : ClassBytes := ⟨self.set.push range⟩
+
+/-- Add the other case of every ASCII letter in the class. -/
+def caseFoldSimple (self : ClassBytes) : ClassBytes :=
+  ⟨self.set.caseFoldSimple ClassBytesRange.caseFoldSimple⟩
+
+def negate (self : ClassBytes) : ClassBytes := ⟨self.set.negate⟩
+def union (self other : ClassBytes) : ClassBytes := ⟨self.set.union other.set⟩
+def intersect (self other : ClassBytes) : ClassBytes := ⟨self.set.intersect other.set⟩
+def difference (self other : ClassBytes) : ClassBytes := ⟨self.set.difference other.set⟩
+def symmetricDifference (self other : ClassBytes) : ClassBytes :=
+  ⟨self.set.symmetricDifference other.set⟩
+
+/-- True if the class is empty or has only ASCII members. -/
+def isAscii (self : ClassBytes) : Bool := self.ranges.back?.all (·.end ≤ 0x7F)
+
+def minimumLen (self : ClassBytes) : Option Nat := if self.ranges.isEmpty then none else some 1
+def maximumLen (self : ClassBytes) : Option Nat := if self.ranges.isEmpty then none else some 1
+
+/-- The only member, if the class has exactly one. -/
+def literal (self : ClassBytes) : Option ByteArray :=
+  match self.ranges with
+  | #[r] => if r.start == r.end then some ⟨#[r.start]⟩ else none
+  | _ => none
+
+/-- The same class over scalar values, if every member is ASCII. -/
+def toUnicodeClass (self : ClassBytes) : Option ClassUnicode :=
+  if !self.isAscii then none
+  else some (.new (self.ranges.map fun r =>
+    ⟨Char.ofNat r.start.toNat, Char.ofNat r.end.toNat⟩))
+
+end Hir.ClassBytes
+
+namespace Hir.Class
+
+def negate : Class → Class
+  | .unicode x => .unicode x.negate
+  | .bytes x => .bytes x.negate
+
+/-- True if the class only ever matches valid UTF-8. -/
+def isUtf8 : Class → Bool
+  | .unicode _ => true
+  | .bytes x => x.isAscii
+
+def minimumLen : Class → Option Nat
+  | .unicode x => x.minimumLen
+  | .bytes x => x.minimumLen
+
+def maximumLen : Class → Option Nat
+  | .unicode x => x.maximumLen
+  | .bytes x => x.maximumLen
+
+/-- True if the class has no members, so it matches nothing, not even the empty string. -/
+def isEmpty : Class → Bool
+  | .unicode x => x.ranges.isEmpty
+  | .bytes x => x.ranges.isEmpty
+
+def literal : Class → Option ByteArray
+  | .unicode x => x.literal
+  | .bytes x => x.literal
+
+end Hir.Class
 
 /-- A look-around assertion. Each has a distinct bit, given by `asRepr`. -/
 inductive Hir.Look where

@@ -692,3 +692,64 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none. Performance notes: none added.
 - Next: regex-syntax's parser is done. Next unblocked in file order: **P2.6** (interval sets
   and classes). P2.13, P3.1, P5.1 and P5.6 are also unblocked.
+
+### Session 12: 2026-11-17: P2.6 Interval sets and classes
+
+- Did:
+  - `Leangrep/RegexSyntax/Hir/Interval.lean`: the `Bound` trait with its `UInt8` and `Char`
+    instances (`Char` skips the surrogate gap), the `Interval` trait (`create`, `union`,
+    `intersect`, `difference`, `isContiguous`, `isIntersectionEmpty`, `isSubset`, and the
+    derived order as `lt`), and every `IntervalSet` method: `new`, `push`, `intervals`,
+    `caseFoldSimple`, `union`, `intersect`, `difference`, `symmetricDifference`, `negate`,
+    `canonicalize`, `isCanonical`.
+  - `Leangrep/RegexSyntax/Hir.lean`: `Interval` instances for both range types, byte range
+    case folding, and the class methods of `ClassUnicode` (`new`, `empty`, `push`, the four set
+    operations, `negate`, `isAscii`, `minimumLen`, `maximumLen`, `literal`, `toByteClass`),
+    `ClassBytes` (the same plus `caseFoldSimple` and `toUnicodeClass`) and `Class` (`negate`,
+    `isUtf8`, `minimumLen`, `maximumLen`, `isEmpty`, `literal`).
+  - `Tests/SyntaxInterval.lean`, suite `syntax-interval`: the 14 `class_*` tests of
+    `hir/mod.rs` without case folding (94 checks) plus `class_case_fold_bytes` (8); 21 checks of
+    the small class methods (not from Rust); and 1,000 pairs of generated sets (2,000 sets,
+    zero to five intervals each) over a test interval type whose bounds run from 0 to 63,
+    checking `new`, `union`, `intersect`, `difference`, `symmetricDifference`, `negate` and
+    `push` against a `UInt64` bitmap model, and that each result is canonical.
+- Deviations (in the module headers):
+  - Set operations return new sets; Rust's in-place "append, then drain" becomes a separate
+    output array.
+  - `Interval` has no `case_fold_simple`: `IntervalSet.caseFoldSimple` takes the per-range
+    folding function, so the Unicode folder (P2.7) can use the case-folding table without
+    `Interval.lean` importing it. This is the PLAN's "fold table as a parameter until P2.7".
+  - `CaseFoldError` is not ported: it only occurs without the `unicode-case` feature, and this
+    port always has the tables. `Hir.ErrorKind.unicodeCaseUnavailable` stays as a type.
+  - `Bound` compares through `asU32` instead of requiring `Ord`. `increment` and `decrement`
+    wrap where Rust's `checked_*().unwrap()` panics; the canonical invariant keeps both out
+    of reach.
+  - `push` finds its insertion point with a linear `findIdx?` instead of a binary search; the
+    splice after it is linear in Rust too.
+  - Left for P2.7: `ClassUnicode.caseFoldSimple`, `tryCaseFoldSimple`, and `Class`'s two
+    (they need `SimpleCaseFolder`). Not ported: the `iter` methods (use `ranges`) and the
+    `Debug` impls.
+- Tests:
+  - `lake build`: `Build completed successfully (85 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13047 of 13047 supported records agree`,
+    `syntax-ast: 13185 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 6 passed, 0 failed, 13047 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check, one at a time: `Char` increment without the surrogate skip (1 failed),
+    `negate` dropping the tail range (537), `isContiguous` without adjacency (773), `push` not
+    merging its predecessor (250), `canonicalize` sorting without merging (3,310),
+    `difference` dropping the remaining ranges (335); reverted. Two mutants survived and are
+    equivalent: on equal upper bounds, `intersect` advancing the other side and `difference`
+    stopping before moving `b` give the same result, since the next round skips the range.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none added.
+- Next: **P2.7** (Unicode tables A: generator, Perl classes, case folding). P2.13, P3.1, P5.1
+  and P5.6 are also unblocked.
