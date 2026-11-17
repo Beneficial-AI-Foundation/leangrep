@@ -147,7 +147,7 @@ stubs. Changing an `Api.lean` later needs a proposal in DECISIONS.md.
   agrees with `String.fromUTF8?` on the encodings of every scalar value at the 1, 2, 3 and
   4 byte boundaries.
 
-### P1.3 `[ ]` Signatures: regex-syntax
+### P1.3 `[x]` Signatures: regex-syntax
 - Depends on: nothing
 - Rust: `regex-syntax-0.8.11/src/ast/mod.rs` (types), `src/hir/mod.rs` (types),
   `src/error.rs`, builder defaults in `src/ast/parse.rs` and `src/hir/translate.rs`

@@ -67,12 +67,12 @@ Rust paths are relative to `reference/regex-syntax-0.8.11/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `ast/mod.rs` | 1,119 | `Leangrep/RegexSyntax/Ast.lean` | P1.3 | not started |  |
+| `ast/mod.rs` | 1,119 | `Leangrep/RegexSyntax/Ast.lean` | P1.3 | done | All types and methods; `Drop` and `arbitrary` not ported. |
 | `ast/parse.rs` | 1,727 | `Leangrep/RegexSyntax/Ast/Parse.lean` | P2.2 to P2.5 | not started |  |
 | `ast/print.rs` | 345 | `Leangrep/RegexSyntax/Ast/Print.lean` | P2.2 | not started |  |
 | `ast/visitor.rs` | 361 | - | - | skipped | Heap-based traversal to avoid stack overflow in Rust. Lean code recurses; the nest limit bounds depth. |
-| `hir/mod.rs` | 1,523 | `Leangrep/RegexSyntax/Hir.lean` | P1.3, P2.6, P2.9, P2.10 | not started |  |
-| `hir/interval.rs` | 361 | `Leangrep/RegexSyntax/Hir/Interval.lean` | P2.6 | not started |  |
+| `hir/mod.rs` | 1,523 | `Leangrep/RegexSyntax/Hir.lean` | P1.3, P2.6, P2.9, P2.10 | in progress | Types, `Look`, `LookSet` done (P1.3); class operations, smart constructors, properties to do. |
+| `hir/interval.rs` | 361 | `Leangrep/RegexSyntax/Hir/Interval.lean` | P2.6 | in progress | `IntervalSet` type only (P1.3). |
 | `hir/translate.rs` | 1,042 | `Leangrep/RegexSyntax/Hir/Translate.lean` | P2.11, P2.12 | not started |  |
 | `hir/print.rs` | 256 | `Leangrep/RegexSyntax/Hir/Print.lean` | P2.9 | not started |  |
 | `hir/visitor.rs` | 130 | - | - | skipped | Same reason as `ast/visitor.rs`. |
@@ -82,7 +82,7 @@ Rust paths are relative to `reference/regex-syntax-0.8.11/src/`.
 | `utf8.rs` | 295 | `Leangrep/RegexSyntax/Utf8.lean` | P2.13 | not started |  |
 | `parser.rs` | 76 | `Leangrep/RegexSyntax/Parser.lean` | P2.12 | not started |  |
 | `lib.rs` | 206 | `Leangrep/RegexSyntax.lean` | P2.12 | not started | `escape`, `escape_into`, `is_meta_character`, `is_word_byte`. |
-| `error.rs` | 190 | `Leangrep/RegexSyntax/Error.lean` | P1.3 | not started | Error types; the multi-line caret formatting is optional. |
+| `error.rs` | 190 | `Leangrep/RegexSyntax/Error.lean` | P1.3 | done | Error type; `Formatter` (caret lines) not ported, message only. |
 | `rank.rs` | 258 | - | P12 | skipped | Byte frequency ranks for literal heuristics; performance only. |
 | `debug.rs` | 81 | - | - | skipped | Rust `Debug` helpers. |
 | `either.rs` | 5 | - | - | skipped | Rust helper type. |

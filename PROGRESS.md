@@ -166,3 +166,48 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   returns an array here).
 - Stubs: unchanged.
 - Next: **P1.3** (Signatures: regex-syntax). P1.7 is also unblocked now.
+
+### Session 3: 2026-11-17: P1.3 Signatures: regex-syntax
+
+- Did:
+  - `Leangrep/RegexSyntax/Ast.lean`: every type of `ast/mod.rs` (`Position`, `Span` with
+    Rust's orderings, `ErrorKind` with its messages, `Error`, `Comment`, `WithComments`, the
+    literal, class, assertion, repetition, group and flag types, and the mutual block `Ast`,
+    `Alternation`, `Concat`, `Repetition`, `Group`, `ClassBracketed`, `ClassSet`,
+    `ClassSetItem`, `ClassSetUnion`, `ClassSetBinaryOp`) with all their small methods.
+  - `Leangrep/RegexSyntax/Hir.lean`: `ErrorKind` with messages, `Error`, `Literal`, the two
+    range types, `ClassUnicode`, `ClassBytes`, `Class`, `Look` (`asRepr`, `fromRepr`,
+    `reversed`, `asChar`), `LookSet` with every method of `hir/mod.rs`, `Properties`, `Dot`,
+    and the mutual block `Hir`, `HirKind`, `Repetition`, `Capture`.
+    `Leangrep/RegexSyntax/Hir/Interval.lean`: the `IntervalSet` type only (equality ignores
+    `folded`, as in Rust).
+  - `Leangrep/RegexSyntax/Error.lean`: the combined `Error` (parse or translate).
+  - `Leangrep/RegexSyntax/Api.lean`: `ParserConfig` and `TranslatorConfig` with the Rust
+    builder defaults; `Api` with `parseAst`, `translate`, `parse`, `escape`,
+    `isMetaCharacter`, `isWordByte`.
+  - Naming rules for the type-named modules and for keyword names, recorded as D-021.
+  - `Tests/SyntaxTypes.lean`, suite `syntax-types`: 12 config defaults; `asRepr`, `fromRepr`
+    and `reversed` for all 18 `Look` variants plus invalid representations; `Position` and
+    `Span` ordering, `isOneLine`, `isEmpty`; `look_set_iter` and `look_set_debug` from
+    `hir/mod.rs`; `LookSet` methods; AST and HIR small methods and error messages.
+- Deviations:
+  - The PLAN listed Api fields `parse, translate, ...`. `Api` has both `parseAst` (pattern to
+    AST, `ast::parse::Parser::parse`) and `parse` (pattern to HIR, the `parser.rs` combined
+    parser that `error.rs`'s `Error` belongs to), so the contract covers both ways ripgrep
+    and regex-automata call the crate.
+  - `TranslatorConfig` holds the builder's setter values (`unicode : Bool := true`, ...)
+    rather than Rust's private `Flags` of `Option Bool`; the translator (P2.11) converts them
+    exactly as the setters do.
+  - `Error.toString` prints the kind message only; Rust's caret `Formatter` is not ported
+    (stderr text is not compared, D-015). Marked `ponytail:`.
+- Tests:
+  - `lake build`: `Build completed successfully (37 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check: a wrong `Look` bit and `Position` ordered by line gave 9 failures;
+    reverted.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Stubs: unchanged.
+- Next: **P1.4** (Signatures: regex-automata).

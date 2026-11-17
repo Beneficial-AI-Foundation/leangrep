@@ -286,6 +286,25 @@ Mathlib imported were not measured.
   language", so the Mathlib notions cover only part of a specification.
 - Batteries: not worth a dependency. Revisit only if Phase 12 wants its KMP.
 
+### D-021 Lean names for a module's main type, and for Rust names that are Lean keywords
+
+Made in session 3 (P1.3), for every later module.
+
+- When a Rust module is named after its main type (`regex_syntax::ast::Ast`,
+  `regex_syntax::hir::Hir`), the Lean type takes the module's place and the module's other
+  types live in the type's namespace: `Leangrep.RegexSyntax.Ast`, `Ast.Span`, `Ast.Literal`,
+  `Hir.Look`, `Hir.HirKind`. This avoids `Ast.Ast`. Rust's constructor functions
+  (`Ast::literal(e)`) are the inductive's own constructors (`Ast.literal e`).
+- Rust names that are Lean keywords keep their names, declared with guillemets: fields
+  `«end»`, constructors `Look.«end»`, `HirKind.«class»`, `LiteralKind.«meta»`, method
+  `Repetition.«with»`. Use sites need no guillemets (`span.end`, `.end`, `.class c`,
+  `rep.with sub`), measured on v4.35.0.
+- Recursive types are one `mutual` block. Inside it, a leaf type written `Ast.Span` is parsed
+  as a projection on the type being defined, so the block is preceded by `open Ast in` and
+  leaf types are written unqualified. `deriving Inhabited` fails for mutual types; write the
+  instance after the block.
+- `u32` becomes `UInt32` (so the bound stays visible), `usize` becomes `Nat`.
+
 ## 3. Proposals and open questions
 
 ### Answers from the user (2026-11-17)

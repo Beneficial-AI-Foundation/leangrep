@@ -2,6 +2,10 @@ import Leangrep.Memchr
 import Leangrep.Bstr.Utf8
 import Leangrep.Bstr.ByteSlice
 import Leangrep.Bstr.Escape
+import Leangrep.RegexSyntax.Ast
+import Leangrep.RegexSyntax.Hir
+import Leangrep.RegexSyntax.Error
+import Leangrep.RegexSyntax.Api
 
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.
