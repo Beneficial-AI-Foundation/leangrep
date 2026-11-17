@@ -1052,3 +1052,49 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   rest of the suite build).
 - Next: **P2.12**: only `parser.rs`, `escape`, `escape_into`, `is_meta_character` and
   `RegexSyntax.api` remain (PLAN.md note). P2.13, P3.1, P5.1 and P5.6 are also unblocked.
+
+### Session 18: 2026-11-17: P2.12 Translator B: classes; finish regex-syntax
+
+- Did:
+  - `Leangrep/RegexSyntax/Parser.lean` (new): `parser.rs`. `Parser` (Rust's `ParserBuilder`
+    and `Parser` in one structure: the AST and translator configurations), `Parser.parse`
+    (parse, then translate; errors wrapped as `Error.parse` and `Error.translate`), `parse`
+    with the defaults.
+  - `Leangrep/RegexSyntax.lean` (new, the crate root): `escapeInto`, `escape`, and
+    `RegexSyntax.api : Api` from the real functions. Imported by `Leangrep.lean`.
+  - `Tests/SyntaxGolden.lean`: `syntax-hir` now runs `Parser.parse` instead of the two steps,
+    so every record with an HIR goes through `parser.rs`.
+  - `Tests/SyntaxTypes.lean`: `libTests`, the `lib.rs` tests `escape_meta`, `word_byte`,
+    `word_char` and its crate doc example (`parse("a|b")`), through `api`; `escape_into`
+    appending; an escaped string parses to the literal string, with and without `x` mode;
+    each error kind comes from its step. 40 checks.
+  - The class translation itself was done in session 17 (P2.11), so nothing in
+    `Hir/Translate.lean` changed.
+- Deviations (in the module headers): `ParserBuilder` and `Parser` are one structure;
+  `escape_into` returns the extended buffer; `try_is_word_character` is not ported (cannot
+  fail).
+- Tests:
+  - `lake build`: `Build completed successfully (99 jobs).`
+  - `lake test` (exit 0): `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 176 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13209 of 13209 supported records agree`,
+    `syntax-ast: 13347 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 11717 of 11717 records with an HIR agree`,
+    `syntax-hir: 11724 passed, 0 failed, 0 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 3370 passed, 0 failed, 0 skipped`;
+    `syntax-hir-build: 1010 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check, then reverted: `Parser.parse` translating with the default configuration
+    instead of its own (`syntax-hir`: 2227 failed); `escape_into` not backslashing (`syntax-types`:
+    13 failed).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for. regex-syntax is complete except
+  `utf8.rs` (P2.13) and `hir/literal.rs` (Phase 12).
+- Stubs: none. Performance notes: none added.
+- Next: **P2.13** (UTF-8 sequences). P3.1, P3.2, P3.4, P5.1 and P5.6 are also unblocked.

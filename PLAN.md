@@ -385,7 +385,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   whole file was ported at once, and every `syntax.jsonl` record with an HIR agrees, classes
   included: `syntax-hir` skips nothing.
 
-### P2.12 `[ ]` Translator B: classes; finish regex-syntax
+### P2.12 `[x]` Translator B: classes; finish regex-syntax
 - Depends on: P2.11, P2.8
 - Perl, ASCII and Unicode classes in both modes, bracketed classes with nested set operations,
   negation, case folding, the class errors. Also `regex-syntax-0.8.11/src/parser.rs` and the
@@ -396,6 +396,10 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Note (session 17): the class translation is in `Hir/Translate.lean` since P2.11 and both
   suites already pass with 0 skipped. What remains is `parser.rs`, `escape`, `escape_into`,
   `is_meta_character`, and `RegexSyntax.api`.
+- Note (session 18): `parser.rs` is `Leangrep/RegexSyntax/Parser.lean`; `escape`,
+  `escape_into` and `api` are in the crate root `Leangrep/RegexSyntax.lean`
+  (`is_meta_character` was already in `Ast/Parse.lean`). `syntax-hir` now goes through
+  `Parser.parse`, and `syntax-types` runs the `lib.rs` tests through `api`.
 
 ### P2.13 `[ ]` UTF-8 sequences
 - Depends on: P1.2

@@ -1,10 +1,12 @@
-import Leangrep.RegexSyntax.Api
+import Leangrep.RegexSyntax
+import Leangrep.RegexSyntax.Hir.Print
 import Tests.Harness
 
 /-!
 Suite `syntax-types` (PLAN.md P1.3): the regex-syntax configuration defaults, `Look`'s bits,
 `Span` and `Position` ordering, the `look_set_iter` and `look_set_debug` tests of
-`regex-syntax-0.8.11/src/hir/mod.rs`, and the small methods on the AST and HIR types.
+`regex-syntax-0.8.11/src/hir/mod.rs`, the small methods on the AST and HIR types, and the
+tests and crate doc example of `lib.rs`, run through `api` (PLAN.md P2.12).
 -/
 namespace Tests.SyntaxTypes
 open Leangrep.RegexSyntax
@@ -153,6 +155,43 @@ def hirMethods : TestM Unit := do
   checkEq "repetition with" (rep.with e).min 0
   checkEq "hir error message" (toString Hir.ErrorKind.invalidUtf8) "pattern can match invalid UTF-8"
 
+/-- The tests of `lib.rs` (`escape_meta`, `word_byte`, `word_char`) and its crate doc example,
+through `api`; and that an escaped string parses to the literal string. -/
+def libTests : TestM Unit := do
+  checkEq "escape_meta" (api.escape "\\.+*?()|[]{}^$#&-~")
+    "\\\\\\.\\+\\*\\?\\(\\)\\|\\[\\]\\{\\}\\^\\$\\#\\&\\-\\~"
+  checkEq "escape_into appends" (escapeInto "a.b" "x") "xa\\.b"
+  check "word_byte a" (api.isWordByte 'a'.toUInt8)
+  check "word_byte -" (!api.isWordByte '-'.toUInt8)
+  for (c, what) in [('a', "ASCII"), ('à', "Latin-1"), ('β', "Greek"),
+      (Char.ofNat 0x11011, "Brahmi (Unicode 6.0)"), (Char.ofNat 0x11611, "Modi (Unicode 7.0)"),
+      (Char.ofNat 0x11711, "Ahom (Unicode 8.0)"), (Char.ofNat 0x17828, "Tangut (Unicode 9.0)"),
+      (Char.ofNat 0x1B1B1, "Nushu (Unicode 10.0)"),
+      (Char.ofNat 0x16E40, "Medefaidrin (Unicode 11.0)")] do
+    check s!"word_char {what}" (Unicode.isWordCharacter c)
+  check "word_char -" (!Unicode.isWordCharacter '-')
+  check "word_char ☃" (!Unicode.isWordCharacter '☃')
+  for c in ['a', '\\', '.', '#', '&', '-', '~', '<', 'é'] do
+    checkEq s!"is_meta_character {c}" (api.isMetaCharacter c) (isMetaCharacter c)
+  -- Crate doc example: `parse("a|b")` is the alternation of the two literals.
+  let printed (r : Except Error Hir) : String := match r with
+    | .ok hir => toString hir
+    | .error e => toString e
+  checkEq "parse a|b" (printed (parse "a|b"))
+    (toString (Hir.alternation #[Hir.literal "a".toUTF8, Hir.literal "b".toUTF8]))
+  checkEq "api.parse a|b" (printed (api.parse {} {} "a|b")) (printed (parse "a|b"))
+  -- `escape` makes any text match literally, under the `x` flag too.
+  for text in ["\\.+*?()|[]{}^$#&-~", "a b#c", "(?i)x", "\\d", "[^a]", "é.ö"] do
+    let want := toString (Hir.literal text.toUTF8)
+    checkEq s!"parse escape {text}" (printed (parse (escape text))) want
+    let x : Parser := { ast := { ignoreWhitespace := true } }
+    let spaced := (escape text).replace " " "\\ "
+    checkEq s!"parse escape (x) {text}" (printed (x.parse spaced)) want
+  -- The two error kinds come from the two steps.
+  check "parse error from the parser" (match parse "(" with | .error (.parse _) => true | _ => false)
+  check "parse error from the translator"
+    (match parse "\\p{Foo}" with | .error (.translate _) => true | _ => false)
+
 def run : TestM Unit := do
   configDefaults
   lookRepr
@@ -162,5 +201,6 @@ def run : TestM Unit := do
   lookSetMethods
   astMethods
   hirMethods
+  libTests
 
 end Tests.SyntaxTypes

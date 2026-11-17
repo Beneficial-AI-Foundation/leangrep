@@ -3,6 +3,7 @@ import Leangrep.RegexSyntax.Ast.Parse
 import Leangrep.RegexSyntax.Ast.Print
 import Leangrep.RegexSyntax.Hir.Print
 import Leangrep.RegexSyntax.Hir.Translate
+import Leangrep.RegexSyntax.Parser
 import Tests.Harness
 import Tests.Golden
 
@@ -12,8 +13,8 @@ Suites `syntax-ast` and `syntax-hir`: the regex-syntax port against
 
 `syntax-ast` compares the AST parser with every record whose `features` it supports
 (`astSupported`) and skips the rest; it also runs the round-trip tests of `ast/print.rs`.
-`syntax-hir` translates the AST of every record whose pattern parses and compares the printed
-HIR and its properties, or the error kind and span.
+`syntax-hir` runs `Parser.parse` (`parser.rs`: parse, then translate) on every record whose
+pattern parses and compares the printed HIR and its properties, or the error kind and span.
 -/
 namespace Tests.SyntaxGolden
 open Lean (Json)
@@ -277,24 +278,22 @@ def hirKindName : Hir.ErrorKind → String
   | .unicodePerlClassNotFound => "UnicodePerlClassNotFound"
   | .unicodeCaseUnavailable => "UnicodeCaseUnavailable"
 
-/-- Compare the translator with one record whose pattern parses: the printed HIR and its
-properties, or the error's kind and span. -/
+/-- Compare the parser of `parser.rs` (both steps) with one record whose pattern parses: the
+printed HIR and its properties, or the translation error's kind and span. -/
 def compareHir (r : Record) (want : Except GoldenError (Text × Hir.Properties)) :
     Option String :=
-  match Ast.parse r.parser r.pattern with
-  | .error e => some s!"parse error {astKindName e.kind}"
-  | .ok ast =>
-    match r.translator.build.translate r.pattern ast, want with
-    | .ok hir, .ok (text, props) =>
-      let printed := toString hir
-      if !text.matches printed then some s!"printed {printed}"
-      else if hir.props != props then some s!"properties {repr hir.props}, want {repr props}"
-      else none
-    | .error e, .error want =>
-      if hirKindName e.kind == want.kind && e.span == want.span then none
-      else s!"error {hirKindName e.kind} at {repr e.span}, want {want.kind} at {repr want.span}"
-    | .ok hir, .error want => s!"translated to {hir}, want error {want.kind}"
-    | .error e, .ok _ => s!"error {hirKindName e.kind} at {repr e.span}"
+  match ({ ast := r.parser, hir := r.translator } : Parser).parse r.pattern, want with
+  | .error (.parse e), _ => some s!"parse error {astKindName e.kind}"
+  | .ok hir, .ok (text, props) =>
+    let printed := toString hir
+    if !text.matches printed then some s!"printed {printed}"
+    else if hir.props != props then some s!"properties {repr hir.props}, want {repr props}"
+    else none
+  | .error (.translate e), .error want =>
+    if hirKindName e.kind == want.kind && e.span == want.span then none
+    else s!"error {hirKindName e.kind} at {repr e.span}, want {want.kind} at {repr want.span}"
+  | .ok hir, .error want => s!"translated to {hir}, want error {want.kind}"
+  | .error (.translate e), .ok _ => s!"error {hirKindName e.kind} at {repr e.span}"
 
 def runHir : TestM Unit := do
   let records ← load

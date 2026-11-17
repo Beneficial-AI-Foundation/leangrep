@@ -6,7 +6,7 @@ How this port is tested, what exists today, and what each later task has to add.
 |---|---|---|---|
 | Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | Driver works; one scaffold suite |
 | Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Data converted; runner is task P3.1 |
-| Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on) |
+| Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
 | Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 83 cases work |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
 
