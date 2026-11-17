@@ -1098,3 +1098,49 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   `utf8.rs` (P2.13) and `hir/literal.rs` (Phase 12).
 - Stubs: none. Performance notes: none added.
 - Next: **P2.13** (UTF-8 sequences). P3.1, P3.2, P3.4, P5.1 and P5.6 are also unblocked.
+
+### Session 19: 2026-11-17: P2.13 UTF-8 sequences
+
+- Did:
+  - `Leangrep/RegexSyntax/Utf8.lean` (new): all of `utf8.rs`. `Utf8Range`, `Utf8Sequence`
+    (`fromEncodedRange`, `asSlice`, `len`, `reverse`, `matches`), `ScalarRange`,
+    `maxScalarValue`, and the `Utf8Sequences` iterator (`new`, `reset`, `push`, `next`, plus
+    `toArray` for `collect`). `ToString` gives Rust's `Debug` text. Imported by `Leangrep.lean`.
+  - `Tests/SyntaxUtf8.lean` (new suite `syntax-utf8`): the 4 tests of `utf8.rs`
+    (`codepoints_no_surrogates`, `single_codepoint_one_sequence` over every scalar, `bmp`,
+    `reverse`), the doc example on `Utf8Sequences` and the module doc's Cyrillic and
+    all-of-Unicode tables (as `Debug` text), and the property check: for every pair of 23
+    encoding-boundary scalars and 200 fixed-seed random ranges, each probe scalar (ends ±1,
+    every boundary, two random scalars) has an encoding matched by exactly one sequence of the
+    same length when in the range, and by none otherwise.
+- Deviations (module header): the iterator is a value (`next` returns the sequence and the
+  rest); Rust's `continue 'INNER` with a narrowed `r` pushes `r` back and pops it again, so
+  `next` is one recursive function visiting the same ranges in the same order; variants hold
+  separate fields instead of arrays; `reverse` returns a new sequence.
+- Tests:
+  - `lake build`: `Build completed successfully (103 jobs).`
+  - `lake test` (exit 0): `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 176 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13209 of 13209 supported records agree`,
+    `syntax-ast: 13347 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 11717 of 11717 records with an HIR agree`,
+    `syntax-hir: 11724 passed, 0 failed, 0 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 3370 passed, 0 failed, 0 skipped`;
+    `syntax-hir-build: 1010 passed, 0 failed, 0 skipped`;
+    `syntax-utf8: 495 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check, then reverted: start-side continuation split dropped (250 failed),
+    end-side split dropped (140), last continuation width dropped (199), the 2-byte length
+    split skipped (panic in `fromEncodedRange`, suite aborts). Survivor `split` testing
+    `end > 0xDFFF` is equivalent: `new` takes `Char`, so an end above 0xD7FF is ≥ 0xE000.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for. regex-syntax is complete except
+  `hir/literal.rs` (Phase 12).
+- Stubs: none. Performance notes: none added.
+- Next: **P3.1** (the TOML suite runner). P3.2, P3.4, P5.1 and P5.6 are also unblocked.

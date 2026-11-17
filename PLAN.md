@@ -401,7 +401,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   (`is_meta_character` was already in `Ast/Parse.lean`). `syntax-hir` now goes through
   `Parser.parse`, and `syntax-types` runs the `lib.rs` tests through `api`.
 
-### P2.13 `[ ]` UTF-8 sequences
+### P2.13 `[x]` UTF-8 sequences
 - Depends on: P1.2
 - Rust: `regex-syntax-0.8.11/src/utf8.rs`
 - Lean: `Leangrep/RegexSyntax/Utf8.lean` (`Utf8Sequences`, `Utf8Sequence`, `Utf8Range`).

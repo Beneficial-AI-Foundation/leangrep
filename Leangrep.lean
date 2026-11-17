@@ -14,6 +14,7 @@ import Leangrep.RegexSyntax.Hir.Print
 import Leangrep.RegexSyntax.Hir.Translate
 import Leangrep.RegexSyntax.Parser
 import Leangrep.RegexSyntax
+import Leangrep.RegexSyntax.Utf8
 import Leangrep.RegexAutomata.Util.Primitives
 import Leangrep.RegexAutomata.Util.Utf8
 import Leangrep.RegexAutomata.Util.Search
