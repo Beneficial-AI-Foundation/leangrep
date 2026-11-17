@@ -1,4 +1,7 @@
 import Leangrep.Memchr
+import Leangrep.Bstr.Utf8
+import Leangrep.Bstr.ByteSlice
+import Leangrep.Bstr.Escape
 
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.

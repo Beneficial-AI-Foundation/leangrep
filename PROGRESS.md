@@ -121,3 +121,48 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Performance notes: none new; the loops use bounds-checked `hay[i]!`, marked `ponytail:` in
   the module with the Phase 12 upgrade path.
 - Next: **P1.2** (Bstr). P1.3 is also unblocked.
+
+### Session 2: 2026-11-17: P1.2 Bstr: UTF-8 decoding and byte-string helpers
+
+- Did:
+  - `Leangrep/Bstr/Utf8.lean`: Hoehrmann's DFA with bstr's `CLASSES` and `STATES_FORWARD`
+    tables copied literally; `decodeStep`, `decode`, `decodeLossy`, `decodeLast`,
+    `decodeLastLossy` (over `bs[start:stop]`, like Memchr), `validate` with `Utf8Error`,
+    and lossy `chars` / `charIndices` returning arrays.
+  - `Leangrep/Bstr/ByteSlice.lean`: `toStrLossy`, `find`, `rfind`, `findIter`, `findByte`,
+    `rfindByte`, `replace`, `lines`, `linesWithTerminator`, `trim`, `trimStart`, `trimEnd`.
+    `findIter` is extra (not in the P1.2 list) because `replace` is defined through it.
+  - `Leangrep/Bstr/Escape.lean`: `escapeBytes`, `unescapeBytes`.
+  - `Tests/Bstr.lean`, suite `bstr`: `validate_multiple_codepoints`, `validate_errors`,
+    `decode_valid`, `decode_invalid`, `decode_lossy`, `decode_last_valid`,
+    `decode_last_invalid`, `decode_last_lossy`, `chars` (forward, `char_indices`, and reverse
+    via a `decodeLastLossy` loop) and `validate_all_codepoints` from `utf8.rs`;
+    `to_str_lossy` and `lines_iteration` from `ext_slice.rs`; `escape`, `unescape`,
+    `unescape_weird`; the doc examples of every ported function; agreement with
+    `String.fromUTF8?` at the 1 to 4 byte boundaries and on 14 invalid encodings just outside
+    them; decode and decode-last of every scalar value; `validate` against `fromUTF8?` on
+    20,000 random strings of boundary bytes; 7 checks not from Rust (below).
+- Deviations (also in the module headers):
+  - `validate` is Rust's `slow` routine over the whole input; Rust's `fast` path is an ASCII
+    skip plus `slow` on a window, with the same result.
+  - `toStrLossy` builds from `Utf8.chars` rather than looping over `validate`; same output
+    (maximal subparts), pinned by `to_str_lossy`.
+  - `trim*` decode scalar values and test `White_Space` instead of running bstr's
+    precompiled `\s+` DFAs from `unicode/fsm/`.
+  - Functions return copies and arrays where Rust returns sub-slices and iterators.
+- Tests:
+  - `lake build`: `Build completed successfully (25 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation checks: wrong `errorLen`, a too-short back-up in `decodeLast` (the codepoint
+    sweep reported 1,048,576 mismatches), U+3000 missing from `White_Space`, and `\xZ`
+    re-reading `Z` were each caught. The last two were missed by the Rust tests alone, so
+    `extraChecks` was added for them (also: escape of space, escape/unescape round trip of
+    all 256 bytes, trim stopping at invalid UTF-8). All reverted.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not ported: `utf8_chunks` (`Utf8Chunks` is unused by ripgrep); the `count` half of
+  `chars`; the reverse half of `lines_iteration` (Rust's `DoubleEndedIterator`; `lines`
+  returns an array here).
+- Stubs: unchanged.
+- Next: **P1.3** (Signatures: regex-syntax). P1.7 is also unblocked now.

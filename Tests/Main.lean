@@ -1,4 +1,5 @@
 import Tests.Harness
+import Tests.Bstr
 import Tests.Memchr
 import Tests.RegexSuite
 
@@ -6,6 +7,7 @@ import Tests.RegexSuite
 `lake test` runs all; `lake test -- regex` runs those whose name starts with "regex". -/
 def suites : List (String × Tests.TestM Unit) := [
   ("memchr", Tests.Memchr.run),
+  ("bstr", Tests.Bstr.run),
   ("regex", Tests.RegexSuite.run)
 ]
 

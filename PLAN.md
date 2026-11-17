@@ -131,7 +131,7 @@ stubs. Changing an `Api.lean` later needs a proposal in DECISIONS.md.
   64, alphabet of 4 bytes, random sub-ranges), plus empty haystack, empty needle, and needle at
   the first and last position.
 
-### P1.2 `[ ]` Bstr: UTF-8 decoding and byte-string helpers
+### P1.2 `[x]` Bstr: UTF-8 decoding and byte-string helpers
 - Depends on: P1.1
 - Rust: `bstr-1.13.0/src/utf8.rs`, `src/ext_slice.rs` (only the functions ripgrep calls),
   `src/escape_bytes.rs`

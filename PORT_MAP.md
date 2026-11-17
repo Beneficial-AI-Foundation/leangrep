@@ -47,19 +47,19 @@ Rust paths are relative to `reference/bstr-1.13.0/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `utf8.rs` | 777 | `Leangrep/Bstr/Utf8.lean` | P1.2 | not started |  |
-| `ext_slice.rs` | 1,094 | `Leangrep/Bstr/ByteSlice.lean` | P1.2 | not started | Only the functions ripgrep calls (listed in P1.2). |
-| `escape_bytes.rs` | 322 | `Leangrep/Bstr/Escape.lean` | P1.2 | not started |  |
+| `utf8.rs` | 777 | `Leangrep/Bstr/Utf8.lean` | P1.2 | done | `validate` is Rust's `slow` path; `Utf8Chunks` not ported. |
+| `ext_slice.rs` | 1,094 | `Leangrep/Bstr/ByteSlice.lean` | P1.2 | done | Only the functions ripgrep calls (listed in P1.2), plus `find_iter`. Return copies, not sub-slices. |
+| `escape_bytes.rs` | 322 | `Leangrep/Bstr/Escape.lean` | P1.2 | done | Whole-result loops instead of char-at-a-time state machines. |
 | `ext_vec.rs` | 417 | - | - | skipped | `push_str` and friends are `ByteArray` appends in Lean. |
 | `ascii.rs` | 181 | - | - | skipped | ASCII fast paths; performance only. |
 | `byteset/` | 352 | - | - | skipped | Performance only. |
-| `unicode/` | 721 | - | - | skipped | Grapheme, word and sentence segmentation; ripgrep does not use it. |
+| `unicode/` | 721 | - | - | skipped | Grapheme, word and sentence segmentation; ripgrep does not use it. `whitespace.rs` (used by `trim`) is reimplemented in `ByteSlice.lean` by decoding and testing `White_Space`. |
 | `io.rs` | 231 | - | - | skipped | Line reading over `io::BufRead`; the searcher has its own. |
 | `bstr.rs` | 40 | - | - | skipped | Rust type plumbing. |
 | `bstring.rs` | 49 | - | - | skipped | Rust type plumbing. |
 | `impls.rs` | 1,151 | - | - | skipped | Rust trait impls. |
 | `lib.rs` | 383 | - | - | skipped | Module glue. |
-| `tests.rs` | 24 | - | - | skipped | Test data for segmentation. |
+| `tests.rs` | 24 | `Tests/Bstr.lean` | P1.2 | done | `LOSSY_TESTS`, copied into the test suite. |
 
 ## regex-syntax 0.8.11
 
