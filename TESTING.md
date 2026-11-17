@@ -21,6 +21,11 @@ Run everything from the repository root.
 - `Tests/Harness.lean` provides `check name cond msg`, `checkEq name actual expected`, `skip n`
   and the per-suite summary line `NAME: P passed, F failed, S skipped`. The exit code is 1 if
   anything failed.
+- A reached `panic!` fails the run. Without help, a panic in pure code prints `PANIC` and
+  returns a default value, so the test could still pass. The driver therefore runs itself again
+  with `LEAN_ABORT_ON_PANIC=1` (Lake cannot set a variable for it), and the runtime then aborts
+  at the first panic: a message and backtrace on stderr, exit code 134, and no summary line for
+  the suite that was running.
 - `Tests.Rng` (in `Tests/Harness.lean`) is a fixed-seed SplitMix64 generator for property
   tests: `let (x, g) := g.below n`. Same seed, same inputs on every run.
 - A skip is never a pass. PLAN.md says for each task which skips may remain.

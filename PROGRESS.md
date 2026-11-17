@@ -878,5 +878,19 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   - `scripts/lint.sh`: `lint: ok`.
 - Stubs: none. Performance notes: none added (the whole suite runs in 0.3 s).
 - Next: **P2.9** (HIR constructors and printer). P2.13, P3.1, P5.1 and P5.6 are also
-  unblocked. Still open from session 13: running the test driver with
-  `LEAN_ABORT_ON_PANIC=1` so a reached `panic!` fails its test.
+  unblocked.
+
+### Session 14, continued: 2026-11-17: a reached panic fails the tests
+
+- Did: the user asked to close session 13's open problem. `Tests/Main.lean`: when
+  `LEAN_ABORT_ON_PANIC` is unset, the driver runs itself again with it set to `1` (Lake has
+  no setting for a test driver's environment) and returns the child's exit code. A `panic!`
+  now aborts the run with exit code 134 instead of returning a default value. TESTING.md
+  section 1 says so.
+- Tests:
+  - `lake build`: `Build completed successfully (89 jobs).`
+  - `lake test`: every suite as in the entry above, 0 failed; no test reaches a panic.
+  - A temporary check `checkEq "panic probe" ((#[] : Array Nat)[5]!) 0` (passes on the
+    default value without the variable) made `lake test -- syntax-unicode` exit 134; removed.
+  - `scripts/lint.sh`: `lint: ok`.
+- Next: **P2.9** (HIR constructors and printer).

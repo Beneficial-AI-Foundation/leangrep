@@ -28,5 +28,14 @@ def suites : List (String × Tests.TestM Unit) := [
   ("regex", Tests.RegexSuite.run)
 ]
 
-def main (args : List String) : IO UInt32 :=
-  Tests.runSuites suites args
+/-- A panic in pure code only prints `PANIC` and returns a default value, so a test that
+reaches one could still pass. With `LEAN_ABORT_ON_PANIC` set the runtime aborts instead (exit
+code 134), and Lake cannot set a variable for the test driver, so the driver runs itself again
+with it set. -/
+def main (args : List String) : IO UInt32 := do
+  if (← IO.getEnv "LEAN_ABORT_ON_PANIC").isSome then
+    return ← Tests.runSuites suites args
+  let self ← IO.appPath
+  let child ← IO.Process.spawn {
+    cmd := self.toString, args := args.toArray, env := #[("LEAN_ABORT_ON_PANIC", some "1")] }
+  child.wait
