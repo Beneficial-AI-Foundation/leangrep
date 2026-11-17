@@ -651,7 +651,7 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   - No parser change was needed: with `ignore-whitespace` added to `astSupported`
     (`Tests/SyntaxGolden.lean`), every record agrees and nothing is skipped.
   - Mutations of the `x`-mode paths inside classes and repetitions went unnoticed (4 of 9), so
-    the golden corpus did not cover them. `scripts/syntax-corpus.py` gained 52 `(?x)`
+    the golden corpus did not cover them. `scripts/syntax-corpus.py` gained 54 `(?x)`
     patterns: whitespace and comments at each place the class parser skips them, the
     `peek_space` comment quirk (`[a-#c\n]`, `[a-#]\n]`), error spans that show whether trailing
     space belongs to an item (`[\pL -a]`), and three records with `nest_limit` 2 that tell
