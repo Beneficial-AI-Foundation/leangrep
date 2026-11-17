@@ -304,6 +304,14 @@ Made in session 3 (P1.3), for every later module.
   leaf types are written unqualified. `deriving Inhabited` fails for mutual types; write the
   instance after the block.
 - `u32` becomes `UInt32` (so the bound stays visible), `usize` becomes `Nat`.
+- Rust associated constants keep their upper-case names (`PatternID.MAX`, `LIMIT`, `ZERO`).
+  When a method's name is taken by a constructor of the same type, the method gets a `?`
+  suffix (`Anchored::pattern()` is `Anchored.pattern?`).
+- Types Rust re-exports at its crate root (`regex_automata::Input`, `PatternID`) live in the
+  crate's root namespace (`Leangrep.RegexAutomata.Input`), not the module's.
+- An `Api` that mentions types a later task defines takes them as type parameters
+  (`RegexAutomata.Api Regex Captures GroupInfo BuildError`); the task that defines `api`
+  instantiates them. Nothing is stubbed.
 
 ## 3. Proposals and open questions
 

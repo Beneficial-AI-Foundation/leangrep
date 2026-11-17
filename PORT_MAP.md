@@ -93,15 +93,15 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `util/primitives.rs` | 443 | `Leangrep/RegexAutomata/Util/Primitives.lean` | P1.4 | not started |  |
-| `util/search.rs` | 529 | `Leangrep/RegexAutomata/Util/Search.lean` | P1.4 | not started |  |
+| `util/primitives.rs` | 443 | `Leangrep/RegexAutomata/Util/Primitives.lean` | P1.4 | done | `NonMaxUsize`, byte encodings and iterators not ported. |
+| `util/search.rs` | 529 | `Leangrep/RegexAutomata/Util/Search.lean` | P1.4 | done | Builders and setters merged into `set*`. |
 | `util/look.rs` | 928 | `Leangrep/RegexAutomata/Util/Look.lean` | P3.2, P3.3 | not started |  |
 | `util/captures.rs` | 626 | `Leangrep/RegexAutomata/Util/Captures.lean` | P3.4 | not started |  |
 | `util/sparse_set.rs` | 131 | `Leangrep/RegexAutomata/Util/SparseSet.lean` | P3.9 | not started |  |
 | `util/iter.rs` | 321 | `Leangrep/RegexAutomata/Util/Iter.lean` | P3.10 | not started |  |
 | `util/empty.rs` | 203 | `Leangrep/RegexAutomata/Util/Empty.lean` | P3.10 | not started |  |
-| `util/utf8.rs` | 94 | `Leangrep/RegexAutomata/Util/Utf8.lean` | P3.3 | not started | May simply re-export `Leangrep/Bstr/Utf8.lean`. |
-| `util/syntax.rs` | 187 | `Leangrep/RegexAutomata/Util/Syntax.lean` | P3.11 | not started |  |
+| `util/utf8.rs` | 94 | `Leangrep/RegexAutomata/Util/Utf8.lean` | P1.4, P3.3 | in progress | `is_boundary` done (P1.4). Decoding may simply re-export `Leangrep/Bstr/Utf8.lean`. |
+| `util/syntax.rs` | 187 | `Leangrep/RegexAutomata/Util/Syntax.lean` | P3.11 | not started | Its `Config` is `SyntaxConfig` in `RegexAutomata/Api.lean` (P1.4). |
 | `util/unicode_data/` | 806 | - | - | skipped | Duplicate of regex-syntax's `perl_word` table; reuse that one. |
 | `util/prefilter/mod.rs` | 314 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12 | not started | Performance only. |
 | `util/prefilter/memchr.rs` | 168 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12 | not started | Performance only. |
@@ -131,7 +131,7 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `nfa/thompson/literal_trie.rs` | 239 | - | - | skipped | Optimises alternations of literals; same results without it. |
 | `nfa/thompson/mod.rs` | 73 | - | - | skipped | Module glue. |
 | `nfa/mod.rs` | 48 | - | - | skipped | Module glue. |
-| `meta/regex.rs` | 810 | `Leangrep/RegexAutomata/Meta/Regex.lean` | P3.11 | not started | Facade over the PikeVM. |
+| `meta/regex.rs` | 810 | `Leangrep/RegexAutomata/Meta/Regex.lean` | P3.11 | not started | Facade over the PikeVM. Its `Config` is in `RegexAutomata/Api.lean` (P1.4). |
 | `meta/strategy.rs` | 1,494 | `Leangrep/RegexAutomata/Meta/Strategy.lean` | P3.11 | not started | Only the `Core` fallback path; other strategies skipped (D-006). |
 | `meta/error.rs` | 133 | `Leangrep/RegexAutomata/Meta/Error.lean` | P3.11 | not started |  |
 | `meta/wrappers.rs` | 1,103 | - | - | skipped | Wrappers that choose among engines (D-006). |

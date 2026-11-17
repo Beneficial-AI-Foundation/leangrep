@@ -6,6 +6,10 @@ import Leangrep.RegexSyntax.Ast
 import Leangrep.RegexSyntax.Hir
 import Leangrep.RegexSyntax.Error
 import Leangrep.RegexSyntax.Api
+import Leangrep.RegexAutomata.Util.Primitives
+import Leangrep.RegexAutomata.Util.Utf8
+import Leangrep.RegexAutomata.Util.Search
+import Leangrep.RegexAutomata.Api
 
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.

@@ -211,3 +211,49 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   - `scripts/lint.sh`: `lint: ok`.
 - Stubs: unchanged.
 - Next: **P1.4** (Signatures: regex-automata).
+
+### Session 3, continued: 2026-11-17: P1.4 Signatures: regex-automata
+
+- Did:
+  - `Leangrep/RegexAutomata/Util/Primitives.lean`: `SmallIndex`, `PatternID`, `StateID` with
+    `MAX`, `LIMIT`, `ZERO`, `new`, `newUnchecked`, `must`, `asUsize`, `asU32`, `oneMore`, and
+    their error types.
+  - `Leangrep/RegexAutomata/Util/Search.lean`: `Span`, `Anchored`, `Input` (with the bounds
+    check of `set_span`), `HalfMatch`, `Match`, `PatternSet`, `PatternSetInsertError`,
+    `MatchKind` (default `leftmostFirst`), `MatchErrorKind`, `MatchError` with its messages.
+  - `Leangrep/RegexAutomata/Util/Utf8.lean`: `isBoundary` only (needed by
+    `Input.isCharBoundary`); the rest of the file is P3.3.
+  - `Leangrep/RegexAutomata/Api.lean`: `SyntaxConfig` (`util::syntax::Config`) and `Config`
+    (`meta::Config`) with Rust's defaults; `Api Regex Captures GroupInfo BuildError` with
+    `build`, `buildMany`, `buildFromHir`, `buildManyFromHir`, `isMatch`, `find`, `search`,
+    `searchHalf`, `searchCaptures`, `findIter`, `createCaptures`, `patternLen`,
+    `capturesLen`, `groupInfo`.
+  - D-021 extended: upper-case constants, `?` suffix when a constructor takes the method's
+    name, crate-root namespaces, type parameters for types a later task defines.
+  - `Tests/AutomataTypes.lean`, suite `automata-types`: the doc examples of `Input::range`,
+    `set_span`, `set_range`, `set_start`, `set_end`, `set_anchored`, `get_anchored`,
+    `set_earliest`, `get_earliest`, `haystack`, `start`, `end`, `get_span`, `is_done`,
+    `is_char_boundary`, `Anchored::is_anchored`, `Anchored::pattern`, `Match::new`,
+    `Match::must` and `PatternSet`; `Span`, `HalfMatch` and primitive checks; both config
+    defaults; four `MatchError` messages.
+- Deviations (also in the module headers):
+  - Rust's by-value builders and in-place setters of `Input` are both the `set*` functions;
+    ranges are two offsets with an exclusive end.
+  - `Config` holds effective values instead of Rust's `Option`s; DFA and cache knobs are
+    accepted and ignored; `pre` and `which_captures` are left out (ripgrep sets neither).
+  - Searches in `Api` take no `Cache`.
+  - Not ported: `NonMaxUsize`, `from_ne_bytes`/`to_ne_bytes`, `as_u64`, `as_i32`, the
+    crate-internal ID iterators, `which_overlapping_matches` (globset tries each glob, P7.2).
+  - The doc examples of `Input::span`, `Input::anchored`, `Input::earliest` and `MatchKind`
+    need a PikeVM; they are left for P3.9 and later.
+- Tests:
+  - `lake build`: `Build completed successfully (47 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check: `isDone` with `≥` and a wrong boundary byte test gave 3 failures; reverted.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Stubs: unchanged.
+- Next: **P1.5** (Signatures: grep-matcher and grep-regex).

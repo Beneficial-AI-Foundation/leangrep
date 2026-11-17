@@ -163,7 +163,7 @@ stubs. Changing an `Api.lean` later needs a proposal in DECISIONS.md.
   ordering and `Span.isOneLine`.
 - Note: about 600 lines of type definitions. Split into AST and HIR halves if needed.
 
-### P1.4 `[ ]` Signatures: regex-automata
+### P1.4 `[x]` Signatures: regex-automata
 - Depends on: P1.3
 - Rust: `regex-automata-0.4.15/src/util/primitives.rs`, `src/util/search.rs`, the public API of
   `src/meta/regex.rs` that `crates/regex` and `crates/globset` call
