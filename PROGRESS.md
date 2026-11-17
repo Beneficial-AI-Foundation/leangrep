@@ -67,5 +67,24 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done / deviations: nothing ported, by instruction. The test driver is named
   `leangrep_test` because Lake rejected `leangrep-test` as a test driver name.
 - Stubs: the two rows above.
-- Open questions for the user: Q-1 to Q-8 in DECISIONS.md.
+- Open questions for the user: Q-1 to Q-8 in DECISIONS.md (all answered the same day; see
+  the next entry).
+- Next: **P1.1** (Memchr). P1.3 is also unblocked.
+
+### Session 0, continued: 2026-11-17: user answers, library evaluation
+
+- Did: no ported logic.
+  - Recorded the user's answers to Q-1 to Q-8 as A-1 to A-8 in DECISIONS.md. All eight
+    planning assumptions stand. Changes that follow from them: branch `planning` renamed to
+    `main` and sessions commit there (D-019); SCOPE.md is accepted as the starting scope;
+    UTF-16 BOM transcoding and non-UTF-8 file names moved from skip to later, as new tasks
+    P11.14 and P11.15 (the second is blocked on an FFI-policy decision).
+  - Evaluated Mathlib, CsLib and Batteries at their `v4.35.0` versions as possible imports.
+    Result: not imported; they have nothing a byte-level grep can execute, and one regex
+    module costs 730 imported modules. They may help a later proof phase from a separate
+    library. Full reasoning and numbers in DECISIONS.md D-020.
+- Tests: `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` re-run after the
+  document changes; results unchanged from the entry above.
+- Stubs: unchanged.
+- Open questions for the user: none.
 - Next: **P1.1** (Memchr). P1.3 is also unblocked.

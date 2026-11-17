@@ -93,7 +93,7 @@ matches), `util/empty.rs`, `util/sparse_set.rs`, `util/primitives.rs`, `util/syn
 | 9 | CLI. **P9.5 is the first usable version** | 6 | 7 to 9 |
 | 10 | ripgrep's own integration tests, core tier | 6 | 6 to 8 |
 | | **Core tier complete** | **65** | **about 70 to 90** |
-| 11 | Later-tier features | 13 | 15 to 20 |
+| 11 | Later-tier features | 15 | 17 to 23 |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -844,8 +844,20 @@ ported rgtests print `0 failed`, plus the unit tests named.
 - **P11.12 `[ ]` Diagnostics.** `--debug`, `--trace` (`crates/core/logger.rs`), suggestions
   for unrecognised flags (`parse.rs`). Depends on: P9.5.
 - **P11.13 `[ ]` Sweep.** Port every remaining `rgtest!` whose flags are now supported; bring
-  TESTING.md's table to "ported" or "not applicable, reason" for all 333. Depends on: all
-  other Phase 11 tasks.
+  TESTING.md's table to "ported" or "not applicable, reason" for all 333. Depends on: P11.1
+  to P11.12.
+- **P11.14 `[ ]` UTF-16 BOM transcoding.** rg transcodes a file that starts with a UTF-16LE or
+  UTF-16BE BOM to UTF-8 before searching (`crates/searcher/src/searcher/mod.rs`:
+  `slice_needs_transcoding` and the decoder set up in `SearcherBuilder::build`). Add a UTF-16
+  to UTF-8 decoder in front of the reader. `--encoding` stays out of scope. Done when
+  `later-utf16.sh` prints `0 failed` with at least 10 cases: both byte orders, an unpaired
+  surrogate, an odd byte count, a match on the first line, and a UTF-16 file without a BOM
+  (which must still be treated as binary). Depends on: P9.5.
+- **P11.15 `[ ]` File names that are not valid UTF-8.** Blocked: Lean's `readDir` cannot
+  return such names (D-008). It needs a standard-library API that exposes raw bytes, or a
+  small FFI shim outside the pure core, which is a change to the FFI policy. Before starting,
+  write the proposal in DECISIONS.md and get the user's answer. Depends on: P9.5 and that
+  answer.
 
 ---
 
@@ -871,5 +883,6 @@ only noted in PROGRESS.md.
 ## Phase 13: proofs
 
 Not planned. The pure core (D-005) is kept free of IO, `opaque`, `@[implemented_by]` and
-`unsafe` so that this phase stays possible. Likely first targets: interval sets, UTF-8
+`unsafe` so that this phase stays possible. Mathlib and CsLib are not used by the port, but
+this is the phase where they could help, in a separate proof library (D-020). Likely first targets: interval sets, UTF-8
 sequences, the glob translator, gitignore matching.

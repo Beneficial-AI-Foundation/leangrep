@@ -1,7 +1,8 @@
-# SCOPE: PENDING REVIEW
+# SCOPE
 
-**Status: PENDING REVIEW. Not final.** A human has not approved this sorting yet. Sessions
-plan against it, but any move between tiers is the user's call (DECISIONS.md Q-6).
+**Status: accepted by the user on 2026-11-17 as the scope for the starting build**
+(DECISIONS.md A-6). Moving anything between tiers is still the user's call: propose it in
+DECISIONS.md part 3.
 
 Every flag of ripgrep 15.2.0 (104 logical flags in `crates/core/flags/defs.rs`) is in exactly
 one tier:
@@ -12,7 +13,7 @@ one tier:
 
 Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their flag.
 
-## Placements most worth a second look
+## Notes on some placements
 
 1. **`--color` is later, not core.** The first version prints like rg does when piped (no
    colour). On a terminal that is a visible gap. It is deferred because highlighting touches
@@ -38,9 +39,9 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | Defaults that depend on a terminal (heading, line numbers) | core | Default behaviour; colour excepted, see above. |
 | Stripping a UTF-8 BOM | core | Small; affects `^` and offsets on the first line. |
 | Exit codes 0 / 1 / 2 | core | Scripts depend on them. |
-| Transcoding files that start with a UTF-16 BOM | skip | Treated as "non-UTF-8 encodings" (D-017, Q-4). |
+| Transcoding files that start with a UTF-16 BOM | later | UTF-8 only for the first version; the user wants this added later (D-017, PLAN.md P11.14). |
 | `RIPGREP_CONFIG_PATH` configuration file | later | Listed under `--no-config`. |
-| File names or arguments that are not valid UTF-8 | skip | Lean strings cannot hold them (D-008, Q-8). |
+| File names or arguments that are not valid UTF-8 | later | Lean strings cannot hold them, so this needs FFI or a new standard-library API. The user wants it added after the first executable (D-008, PLAN.md P11.15). |
 | Skipping a file that is rg's own stdout | later | Needs the `/proc/self/fd/1` heuristic (D-014). |
 | Windows behaviour (path separators, console colours, drive letters) | skip | Linux only (D-014). |
 | Graceful exit on a closed pipe (`rg ... \| head`) | later | Output is the same; only the exit status differs. |

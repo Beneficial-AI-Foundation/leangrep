@@ -10,7 +10,7 @@ no memory of earlier ones: everything it needs is in these files.
 | `PROGRESS.md` | The session log, the stub list, performance notes. |
 | `DECISIONS.md` | Decisions that bind the work, open questions, proposals. |
 | `PORT_MAP.md` | Each Rust file, its Lean module, its status. |
-| `SCOPE.md` | Which rg flags are core, later or skipped. Pending human review. |
+| `SCOPE.md` | Which rg flags are core, later or skipped. Accepted by the user as the starting scope. |
 | `TESTING.md` | How every kind of test works and how to add to it. |
 
 ## Rules for every session
@@ -46,13 +46,14 @@ Also:
 
 ## Facts to know
 
-- **Toolchain:** Lean `v4.35.0` (`lean-toolchain`). No Lake dependencies. Changing either
-  needs a proposal.
+- **Toolchain:** Lean `v4.35.0` (`lean-toolchain`). No Lake dependencies: Mathlib, CsLib and
+  Batteries were evaluated and rejected for the port (D-020). Changing either needs a proposal.
 - **Reference:** `./reference` is gitignored. If it is missing, run
   `scripts/fetch-reference.sh`. Versions are in DECISIONS.md D-001 and D-002.
 - **Oracle:** differential tests compare with real `rg` 15.2.0 and refuse any other version.
 - **The port behaves like `rg -j1 --no-mmap`** (D-009), on Linux only (D-014).
-- **Git:** commit to the branch that is checked out. Branch policy is an open question (Q-5).
+- **Git:** commit directly to `main`. Do not push and do not create branches; the user will
+  say when to start branching (D-019).
 
 ## Build and test
 

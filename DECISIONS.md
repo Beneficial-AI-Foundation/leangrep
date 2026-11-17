@@ -32,7 +32,7 @@ Decisions that bind every session. Three parts:
   Those commits change `globset` and `ignore` (about 2,800 lines, including a new 1,363-line
   `ignore/src/incremental.rs` and changed hidden-file and worktree rules). The installed `rg`,
   which is the oracle for differential tests, is 15.2.0. Source and oracle must be the same
-  version, so the checkout was moved to the tag. **Awaiting user confirmation (Q-1).**
+  version, so the checkout was moved to the tag. Confirmed by the user (A-1).
 
 ### D-002 Dependency versions
 
@@ -74,9 +74,10 @@ without `reference/`.
 - `lean-toolchain` pins `leanprover/lean4:v4.35.0`, the newest stable release installed.
   elan's default here is `v4.29.0-rc1`; a release candidate is a poor pin for a long project,
   and newer releases have more of the standard library this port needs (`ByteSlice`,
-  `Std.HashMap`, `Std.TreeMap`). **Awaiting user confirmation (Q-2).**
-- No Lake dependencies (no Mathlib, no Batteries). Core Lean plus the bundled `Std` only.
-  Adding a dependency needs a proposal in part 3.
+  `Std.HashMap`, `Std.TreeMap`). Confirmed by the user (A-2).
+- No Lake dependencies. Core Lean plus the bundled `Std` only. Mathlib, CsLib and Batteries
+  were evaluated and rejected for the port itself (D-020). Adding a dependency needs a
+  proposal in part 3.
 - Changing the toolchain is a proposal too: it can change behaviour and build times.
 
 ### D-005 Layout: one library, modules mirror the Rust crates, IO fenced by path
@@ -126,7 +127,8 @@ without `reference/`.
 - Patterns and command-line arguments are `String`.
 - **Known divergence:** file names and arguments that are not valid UTF-8 are unsupported.
   Measured: `System.FilePath.readDir` returns such a name with U+FFFD in place of the bad
-  bytes, and the file can then not be opened. rg handles them. SCOPE.md lists this.
+  bytes, and the file can then not be opened. rg handles them. Accepted by the user for now;
+  to be added after the first usable executable (A-8; SCOPE.md later tier; PLAN.md P11.15).
 
 ### D-009 The port behaves like `rg -j1 --no-mmap`
 
@@ -188,13 +190,14 @@ Lean's `IO.FS.Metadata` has no device or inode number and its `FileType` has onl
 
 All three are Linux-specific. Windows-only code paths in ripgrep are skipped. macOS is not a
 target. An exact port would need `fstat` through FFI, which the FFI policy rules out for now.
+Linux-only is confirmed by the user for now (A-7).
 
 ### D-015 What "output matches" means
 
 stdout must match byte for byte and the exit code must match. For stderr, only "wrote
 something" versus "wrote nothing" must match; the message text is not compared, because Lean's
 IO error strings differ from Rust's. `--help` and `--version` print our own text.
-**Awaiting user confirmation (Q-3).**
+Confirmed by the user, explicitly including the `--version` text (A-3).
 
 ### D-016 Extra lint rules
 
@@ -206,9 +209,10 @@ is how lint tells a real invariant from a placeholder.
 ### D-017 Byte-order marks
 
 rg strips a UTF-8 BOM and, by default and without `--encoding`, transcodes files that start
-with a UTF-16 BOM. Stripping the UTF-8 BOM is in scope (core). UTF-16 transcoding is treated
-as part of "non-UTF-8 encodings" and so is out of scope: such files are seen as binary.
-**Awaiting user confirmation (Q-4).**
+with a UTF-16 BOM. Stripping the UTF-8 BOM is in scope (core). UTF-16 transcoding is not in
+the first version: such files are seen as binary. The user decided UTF-8 only for now, with
+UTF-16 BOM support to be added later (A-4; SCOPE.md later tier; PLAN.md P11.14).
+`--encoding` itself stays out of scope.
 
 ### D-018 Test layout
 
@@ -217,31 +221,91 @@ as part of "non-UTF-8 encodings" and so is out of scope: such files are seen as 
   on case-insensitive file systems).
 - A skipped test is never a pass. PLAN.md "done when" lines say how many skips may remain.
 
-### D-019 This session's commit is on branch `planning`
+### D-019 Sessions commit directly to `main`
 
-`main` had no commits. The planning commit is on a branch named `planning` rather than
-`main`, so the plan can be reviewed before it becomes the default branch.
-**Branch policy for later sessions is open (Q-5).**
+Decided by the user (A-5). Sessions commit to `main`. They do not push and do not create
+branches. The user will say when to start branching. (The planning commits were first made on
+a branch named `planning`, which was renamed to `main` after this answer.)
+
+### D-020 No Mathlib, CsLib or Batteries in the port
+
+The user asked whether importing CsLib or Mathlib would make the port easier, and wanted to
+know whether they would really be used or would be dead imports. Both were read at the tag
+matching our toolchain (`v4.35.0`; CsLib requires Mathlib at that tag), plus Batteries at the
+revision Mathlib pins.
+
+**What they contain that touches this project**
+
+- Mathlib, `Mathlib/Computability/`: `Language α` is `Set (List α)`.
+  `RegularExpression α` has six constructors (`zero`, `epsilon`, `char`, `plus`, `comp`,
+  `star`) and a computable `rmatch` that uses Brzozowski derivatives over a `List α` and
+  answers yes or no for the whole list. `NFA` and `εNFA` have `Set`-valued transitions; `DFA`
+  has a transition function. There are no character classes, captures, anchors, leftmost-first
+  semantics, or searching within a haystack.
+- CsLib, `Cslib/Computability/Automata` and `Languages` (about 5,100 lines): automata as
+  transition relations (`State → Symbol → State → Prop`) with `Set`s of start and accept
+  states; Büchi and Muller acceptance; two-way automata; and closure theorems for regular
+  languages, built on Mathlib's `Language` and `RegularExpression`. These are theorems about
+  automata, not automata to run.
+- Neither has byte-string code (`ByteArray` does not occur anywhere in Mathlib), UTF-8
+  decoding, Unicode property tables or case folding, globs, gitignore rules, path handling or
+  directory walking.
+- Batteries is where the runnable utilities are: a KMP matcher over `Std.Stream`
+  (`Batteries/Data/Array/Match.lean`), heaps, `RBMap`, a few `ByteArray` helpers, ASCII
+  casing. KMP would replace about 15 lines of naive `memmem` and would need a stream adapter
+  for `ByteArray`. Its maps are superseded by `Std.HashMap` and `Std.TreeMap`, which core Lean
+  v4.35.0 already ships along with `ByteSlice`, `Array.binSearch` and `Array.qsort`.
+
+**What importing them costs** (import closures computed from the sources)
+
+| Import | Modules pulled in |
+|---|---|
+| `Mathlib.Computability.RegularExpressions` | 730 (487 Mathlib, 149 `Lean`, 57 Batteries) |
+| `Mathlib.Computability.NFA` | 916 |
+| `Cslib.Computability.Automata.NA.Basic` | 1,729 (1,461 Mathlib) |
+| `Batteries.Data.String.Matcher` | 3 |
+
+A built Mathlib found on this machine occupies 6.9 GB. Mathlib and CsLib each pin an exact Lean
+version, so the toolchain could then only move when they do. Build time and binary size with
+Mathlib imported were not measured.
+
+**Decision**
+
+- `Leangrep`, `Main` and `Tests` import none of them. For code that executes they would be
+  dead imports: nothing in them can be called by a byte-level regex engine, a glob matcher or
+  a directory walker.
+- They could earn a place in Phase 13 (proofs), on the specification side: stating that the
+  HIR denotes a `Language UInt8` and that the engine accepts exactly that language, reusing
+  CsLib's closure theorems, and using Mathlib's order and `Finset` lemmas for interval sets.
+  If that phase happens, the proofs go in a separate Lake library that imports both `Leangrep`
+  and Mathlib, so the executable never depends on them. Nothing in the port has to change now
+  to keep that possible.
+- Two cautions for that phase. A `partial def` cannot be unfolded in a proof, so functions to
+  be verified must first be made total; no import changes that. And ripgrep's semantics
+  (leftmost-first, captures, look-around, bytes) are much richer than "is this list in the
+  language", so the Mathlib notions cover only part of a specification.
+- Batteries: not worth a dependency. Revisit only if Phase 12 wants its KMP.
 
 ## 3. Proposals and open questions
 
+### Answers from the user (2026-11-17)
+
+- **A-1 (D-001).** Port tag 15.2.0. No problem.
+- **A-2 (D-004).** Lean v4.35.0 is fine.
+- **A-3 (D-015).** Yes: stdout and exit code exact, stderr only present or absent. Our own
+  text for `--help`, and for `--version` as well.
+- **A-4 (D-017).** UTF-8 only for now. UTF-16 BOM support can be added later.
+- **A-5 (D-019).** Commit directly to `main` for now. This may change once there is something
+  running; the user will say when to branch.
+- **A-6 (SCOPE.md).** SCOPE.md is fine for a starting build.
+- **A-7 (D-014).** Linux only for now.
+- **A-8 (D-008).** Yes, non-UTF-8 file names may be unsupported for now. Add that later, once
+  there is a starting executable.
+
 ### Open questions for the user
 
-- **Q-1 (D-001).** OK to port tag 15.2.0 rather than master? If you want master, the oracle
-  must be built from source and PORT_MAP.md gains `ignore/src/incremental.rs`.
-- **Q-2 (D-004).** OK to pin Lean v4.35.0 instead of your elan default v4.29.0-rc1?
-- **Q-3 (D-015).** Is "stdout and exit code exact, stderr only present or absent" the right
-  bar? Is our own `--help` text acceptable?
-- **Q-4 (D-017).** Should files with a UTF-16 BOM be transcoded as rg does by default? The
-  decoder itself is small; it was left out only because encodings are out of scope.
-- **Q-5 (D-019).** Should sessions commit straight to `main`, or to a branch per session?
-- **Q-6 (SCOPE.md).** Review the three tiers. The placements most likely to be wrong are
-  listed at the top of SCOPE.md.
-- **Q-7 (D-014).** Is Linux-only acceptable, including the three `/dev/stdin` and
-  `/proc/self/fd` heuristics? The alternative is a small `fstat` FFI shim outside the pure
-  core, which needs a change to the FFI policy.
-- **Q-8 (D-008).** Is it acceptable that files whose names are not valid UTF-8 are skipped
-  with an error?
+None open. Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what
+depends on the answer.` Numbering continues from Q-9.
 
 ### Proposals
 

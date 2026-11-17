@@ -9,7 +9,7 @@ in pure Lean (no FFI), with the regex, glob and gitignore core kept free of IO s
 verified later.
 
 - `PLAN.md`: survey of the Rust code, phases, tasks.
-- `SCOPE.md`: which rg flags are in scope (pending review).
+- `SCOPE.md`: which rg flags are in scope.
 - `DECISIONS.md`: decisions and open questions.
 - `PORT_MAP.md`: Rust file to Lean module, with status.
 - `TESTING.md`: how it is tested.
