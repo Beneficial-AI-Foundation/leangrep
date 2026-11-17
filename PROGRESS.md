@@ -88,3 +88,36 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: unchanged.
 - Open questions for the user: none.
 - Next: **P1.1** (Memchr). P1.3 is also unblocked.
+
+### Session 1: 2026-11-17: P1.1 Memchr: the hot-primitives module
+
+- Did:
+  - `Leangrep/Memchr.lean`: `memchr`, `memchr2`, `memchr3`, `memrchr`, `memrchr2`,
+    `memrchr3`, `memmem.find`, `memmem.rfind`. Plain structural loops (two shared private
+    byte-predicate loops, one naive substring loop each way). Imported from `Leangrep.lean`.
+  - Signature choice (in the module header): each function takes the whole `ByteArray` plus
+    `start` and `stop` (defaults: the whole array) and returns an absolute offset; bounds are
+    clamped rather than panicking. Empty needle: `find` gives `start`, `rfind` gives `stop`,
+    as Rust's `memmem` does at the range ends.
+  - `Tests/Harness.lean`: `Tests.Rng`, a fixed-seed SplitMix64 generator (noted in
+    TESTING.md section 1).
+  - `Tests/Memchr.lean`, suite `memchr`: the 13 doc examples of `memchr.rs` and
+    `memmem/mod.rs`; 31 edge cases (empty haystack, empty needle, needle at first and last
+    position, range bounds, clamping); 3,000 generated inputs (haystack length 0 to 64 over
+    `abcd`, needles also from `e`, ordered sub-ranges up to 2 past the end, memmem needles of
+    length 0 to 4 half cut from the haystack), each checked for all 8 functions against
+    list-based references.
+- Tests:
+  - `lake build`: `Build completed successfully (17 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped` (unchanged scaffold).
+  - Mutation check: an off-by-one in `memmem.rfind` and an early stop in the reverse byte loop
+    gave `memchr: 22945 passed, 1099 failed`; reverted.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done / deviations: no iterators (`memchr_iter` etc.); nothing calls them yet. The Rust
+  searcher selection, Two-Way and Rabin-Karp are Phase 12.
+- Stubs: unchanged.
+- Performance notes: none new; the loops use bounds-checked `hay[i]!`, marked `ponytail:` in
+  the module with the Phase 12 upgrade path.
+- Next: **P1.2** (Bstr). P1.3 is also unblocked.

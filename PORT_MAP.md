@@ -21,9 +21,9 @@ Rust paths are relative to `reference/memchr-2.8.3/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `memchr.rs` | 440 | `Leangrep/Memchr.lean` | P1.1 | not started |  |
-| `arch/all/memchr.rs` | 474 | `Leangrep/Memchr.lean` | P1.1 | not started | Portable fallbacks; the algorithms to follow. |
-| `memmem/` | 957 | `Leangrep/Memchr.lean` | P1.1 | not started | Naive search first; the searcher selection logic is not ported. |
+| `memchr.rs` | 440 | `Leangrep/Memchr.lean` | P1.1 | done | Takes `(hay, start, stop)`, returns absolute offsets, clamps bounds. |
+| `arch/all/memchr.rs` | 474 | `Leangrep/Memchr.lean` | P1.1 | done | Portable fallbacks; the algorithms to follow. |
+| `memmem/` | 957 | `Leangrep/Memchr.lean` | P1.1 | done | Naive search first; the searcher selection logic is not ported. |
 | `arch/all/twoway.rs` | 421 | `Leangrep/Memchr.lean` | P12 | not started | Two-Way substring search; performance only. |
 | `arch/all/rabinkarp.rs` | 209 | - | - | skipped | Performance only; revisit in Phase 12. |
 | `arch/all/shiftor.rs` | 41 | - | - | skipped | Performance only. |

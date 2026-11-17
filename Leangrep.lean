@@ -1,3 +1,5 @@
+import Leangrep.Memchr
+
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.
 

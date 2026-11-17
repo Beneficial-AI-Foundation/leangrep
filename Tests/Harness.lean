@@ -32,6 +32,22 @@ def checkEq [BEq α] [Repr α] (name : String) (actual expected : α) : TestM Un
   if actual == expected then pass
   else fail name s!"expected {repr expected}, got {repr actual}"
 
+/-- Fixed-seed pseudo-random generator for property tests (SplitMix64), so every run sees
+the same inputs. Thread it through a test with `let (x, g) := g.below n`. -/
+structure Rng where
+  state : UInt64 := 0x1EAF6E9
+
+def Rng.next (g : Rng) : UInt64 × Rng :=
+  let s := g.state + 0x9E3779B97F4A7C15
+  let z := (s ^^^ (s >>> 30)) * 0xBF58476D1CE4E5B9
+  let z := (z ^^^ (z >>> 27)) * 0x94D049BB133111EB
+  (z ^^^ (z >>> 31), ⟨s⟩)
+
+/-- A number in `[0, n)`, for `n > 0`. -/
+def Rng.below (g : Rng) (n : Nat) : Nat × Rng :=
+  let (x, g) := g.next
+  (x.toNat % n, g)
+
 /-- Run every suite whose name starts with one of `filters` (all suites when
 `filters` is empty). Returns exit code 1 if any test failed, or if the filters
 selected nothing. -/

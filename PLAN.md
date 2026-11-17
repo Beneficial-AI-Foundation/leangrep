@@ -119,7 +119,7 @@ which only compiles if they have the planned signatures. Other code calls the fu
 directly; the `Api` value exists as a compile-time contract. No `sorry`, no `opaque`, no
 stubs. Changing an `Api.lean` later needs a proposal in DECISIONS.md.
 
-### P1.1 `[ ]` Memchr: the hot-primitives module
+### P1.1 `[x]` Memchr: the hot-primitives module
 - Depends on: nothing
 - Rust: `memchr-2.8.3/src/memchr.rs`, `src/arch/all/memchr.rs`, `src/memmem/mod.rs`
 - Lean: `Leangrep/Memchr.lean`: `memchr`, `memchr2`, `memchr3`, `memrchr`, `memrchr2`,
