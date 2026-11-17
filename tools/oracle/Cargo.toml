@@ -1,0 +1,13 @@
+# Test tooling: dumps the results of the reference crates as golden data (TESTING.md
+# section 3, DECISIONS.md D-012). Never linked into leangrep.
+# Build: cargo build --offline --locked --release --manifest-path tools/oracle/Cargo.toml
+[package]
+name = "oracle"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+regex-syntax = { path = "../../reference/regex-syntax-0.8.11" }
+
+[workspace]

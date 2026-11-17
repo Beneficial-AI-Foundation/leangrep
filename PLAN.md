@@ -227,7 +227,7 @@ stubs. Changing an `Api.lean` later needs a proposal in DECISIONS.md.
 
 Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTING.md).
 
-### P2.1 `[ ]` Oracle helper and golden data for syntax
+### P2.1 `[x]` Oracle helper and golden data for syntax
 - Depends on: P1.3
 - Create `tools/oracle/` (a Cargo project with path dependencies on `reference/` crates) with
   a `syntax` subcommand. Corpus: every regex in `testdata/regex/*.json`, plus the pattern

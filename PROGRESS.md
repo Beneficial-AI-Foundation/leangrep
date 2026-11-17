@@ -432,3 +432,61 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Next: **P2.1** (Oracle helper and golden data for syntax). P2.6, P2.13, P3.1, P5.1 and P5.6
   are also unblocked.
 
+### Session 7: 2026-11-17: P2.1 Oracle helper and golden data for syntax
+
+- Did:
+  - `tools/oracle/` (Cargo project, path dependency on `reference/regex-syntax-0.8.11`, no
+    other dependencies, `Cargo.lock` committed): subcommand `syntax` reads hex-encoded
+    patterns on stdin and writes one JSON record per (pattern, configuration): the AST's
+    `Display` string or error (kind name and full span), the AST features, the HIR's
+    `Display` string (length and FNV-1a hash above 2,000 bytes) or error, and every
+    `Properties` accessor. Ten configurations (TESTING.md section 3 lists them): the seven
+    PLAN.md names plus `utf8=false` alone (rg's own setting), `s`+`U`, and line terminator NUL.
+  - `scripts/syntax-corpus.py`: the corpus. The 659 distinct regexes of `testdata/regex/`, the
+    string literals passed to the test helpers of `ast/parse.rs` and `hir/translate.rs`
+    (decodes Rust normal and raw string literals; keeps `nest_limit` and `empty_min_range`
+    as per-pattern options), and 19 extra whole patterns for error kinds the Rust tests only
+    reach through a sub-parser (`FlagDuplicate`, `FlagRepeatedNegation`,
+    `FlagDanglingNegation`, `FlagUnexpectedEof`, `FlagUnrecognized`, `InvalidLineTerminator`).
+  - `scripts/gen-golden.sh`: builds the helper and regenerates `testdata/golden/<name>.jsonl`.
+  - `testdata/golden/syntax.jsonl`: 12,504 records (5.3 MB); 1,371 AST errors covering 32
+    of the 34 AST error kinds, 462 HIR errors covering 5 of 7; 346 hashed HIR strings.
+    Not reachable, so absent: `CaptureLimitExceeded` (needs 2^32 groups), `DecimalEmpty`
+    (only reachable through a sub-parser), `UnicodePerlClassNotFound` and
+    `UnicodeCaseUnavailable` (need crate features turned off).
+  - `Tests/Golden.lean` (JSON-lines loader, `fnv1a64`, `Text` with `matches`) and
+    `Tests/SyntaxGolden.lean`: `Record` decoded into the real `ParserConfig`,
+    `TranslatorConfig`, `Ast.Span` and `Hir.Properties`; suites `syntax-ast` and
+    `syntax-hir` decode every record, check the record floor and the FNV-1a test vectors, and
+    skip every record. Loading takes well under a second.
+  - Features of a pattern that fails to parse are a conservative guess from its text (there
+    is no AST), listing only repetition, classes and `x`. Documented in TESTING.md and in the
+    oracle.
+  - CLAUDE.md build table and layout, TESTING.md section 3 (record format), PORT_MAP.md notes.
+- Tests:
+  - `cargo build --offline --locked --manifest-path tools/oracle/Cargo.toml`:
+    `Finished \`dev\` profile [unoptimized + debuginfo] target(s) in 1.40s`.
+  - `scripts/gen-golden.sh`: `testdata/golden/syntax.jsonl: 12504 records`; a second run
+    gives a byte-identical file.
+  - Hash check: a scratch build of the helper with no length limit gave the full HIR strings;
+    Python's FNV-1a and length of each agree with all 346 hashed records.
+  - Mutation check: four corrupted records (a bool as a number, a bad hex digit, a 7-number
+    span, an unknown option) gave `syntax-ast: 1 passed, 4 failed, 12500 skipped`; restored.
+  - `lake build`: `Build completed successfully (77 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 12504 golden records loaded`, `syntax-ast: 1 passed, 0 failed, 12504 skipped`;
+    `syntax-hir: 12504 golden records loaded`, `syntax-hir: 6 passed, 0 failed, 12504 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Records each later task may compare (selected by `features`, errors included): P2.2 3,872,
+  P2.3 6,551, P2.4 11,049; P2.11 6,326 parsed records without class features. All above the
+  floors in PLAN.md.
+- Stubs: unchanged.
+- Next: **P2.2** (Parser A: primitives, groups, flags; AST printer). P2.6, P2.13, P3.1, P5.1
+  and P5.6 are also unblocked.

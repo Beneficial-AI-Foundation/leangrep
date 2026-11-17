@@ -1,0 +1,291 @@
+//! Golden-data helper for the Lean tests (TESTING.md section 3, DECISIONS.md D-012).
+//! It links the reference crates by path, so its output is what the pinned versions do.
+//! Regenerate the golden files with `scripts/gen-golden.sh`, never by hand.
+//!
+//! Subcommands:
+//! - `syntax`: reads the corpus of `scripts/syntax-corpus.py` on stdin and writes one JSON
+//!   record per (pattern, configuration) on stdout. Format in TESTING.md section 3.
+
+use std::collections::BTreeSet;
+use std::fmt::Write as _;
+use std::io::{self, BufRead, Write};
+
+use regex_syntax::ast::{self, parse::ParserBuilder, Ast};
+use regex_syntax::hir::translate::TranslatorBuilder;
+
+/// The configurations a plain corpus line runs under, as overrides of the builder defaults:
+/// (option, JSON value). The second is rg's own setting (grep-regex sets `utf8(false)`).
+const CONFIGS: &[&[(&str, &str)]] = &[
+    &[],
+    &[("utf8", "false")],
+    &[("unicode", "false"), ("utf8", "false")],
+    &[("case_insensitive", "true")],
+    &[("multi_line", "true")],
+    &[("crlf", "true"), ("multi_line", "true")],
+    &[("ignore_whitespace", "true")],
+    &[("octal", "true")],
+    &[("dot_matches_new_line", "true"), ("swap_greed", "true")],
+    &[("line_terminator", "0"), ("utf8", "false")],
+];
+
+/// The longest HIR string stored verbatim; a longer one is stored as length and hash.
+const HIR_MAX: usize = 2000;
+
+fn main() {
+    match std::env::args().nth(1).as_deref() {
+        Some("syntax") => syntax(),
+        _ => {
+            eprintln!("usage: oracle syntax < corpus > records");
+            std::process::exit(2);
+        }
+    }
+}
+
+fn syntax() {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        let mut words = line.split(' ');
+        let pattern = String::from_utf8(unhex(words.next().unwrap())).unwrap();
+        let opts: Vec<(&str, &str)> = words.map(|w| w.split_once('=').unwrap()).collect();
+        if opts.is_empty() {
+            for cfg in CONFIGS {
+                writeln!(out, "{}", syntax_record(&pattern, cfg)).unwrap();
+            }
+        } else {
+            writeln!(out, "{}", syntax_record(&pattern, &opts)).unwrap();
+        }
+    }
+}
+
+fn syntax_record(pattern: &str, cfg: &[(&str, &str)]) -> String {
+    let mut pb = ParserBuilder::new();
+    let mut tb = TranslatorBuilder::new();
+    for &(k, v) in cfg {
+        let yes = v == "true";
+        match k {
+            "ignore_whitespace" => drop(pb.ignore_whitespace(yes)),
+            "nest_limit" => drop(pb.nest_limit(v.parse().unwrap())),
+            "octal" => drop(pb.octal(yes)),
+            "empty_min_range" => drop(pb.empty_min_range(yes)),
+            "utf8" => drop(tb.utf8(yes)),
+            "line_terminator" => drop(tb.line_terminator(v.parse().unwrap())),
+            "case_insensitive" => drop(tb.case_insensitive(yes)),
+            "multi_line" => drop(tb.multi_line(yes)),
+            "dot_matches_new_line" => drop(tb.dot_matches_new_line(yes)),
+            "crlf" => drop(tb.crlf(yes)),
+            "swap_greed" => drop(tb.swap_greed(yes)),
+            "unicode" => drop(tb.unicode(yes)),
+            _ => panic!("unknown option {k}"),
+        }
+    }
+    let config: Vec<String> = cfg.iter().map(|(k, v)| format!("\"{k}\":{v}")).collect();
+    let mut r = format!("{{\"pattern\":{},\"config\":{{{}}}", json_str(pattern), config.join(","));
+    let x = cfg.contains(&("ignore_whitespace", "true"));
+    let ast = match pb.build().parse(pattern) {
+        Err(e) => {
+            let features = lexical_features(pattern, x);
+            write!(r, ",\"ast_error\":{}", error(format!("{:?}", e.kind()), e.span())).unwrap();
+            write!(r, ",\"features\":{}}}", json_list(&features)).unwrap();
+            return r;
+        }
+        Ok(ast) => ast,
+    };
+    let mut features = BTreeSet::new();
+    if x {
+        features.insert("ignore-whitespace");
+    }
+    ast_features(&ast, &mut features);
+    write!(r, ",\"ast\":{}", json_str(&ast.to_string())).unwrap();
+    write!(r, ",\"features\":{}", json_list(&features)).unwrap();
+    let hir = match tb.build().translate(pattern, &ast) {
+        Err(e) => {
+            write!(r, ",\"hir_error\":{}}}", error(format!("{:?}", e.kind()), e.span())).unwrap();
+            return r;
+        }
+        Ok(hir) => hir,
+    };
+    let s = hir.to_string();
+    if s.len() <= HIR_MAX {
+        write!(r, ",\"hir\":{}", json_str(&s)).unwrap();
+    } else {
+        write!(r, ",\"hir_len\":{},\"hir_hash\":\"{:016x}\"", s.len(), fnv1a64(s.as_bytes()))
+            .unwrap();
+    }
+    let p = hir.properties();
+    let opt = |n: Option<usize>| n.map_or("null".to_string(), |n| n.to_string());
+    write!(
+        r,
+        ",\"props\":{{\"minimum_len\":{},\"maximum_len\":{},\"look_set\":{},\
+         \"look_set_prefix\":{},\"look_set_suffix\":{},\"look_set_prefix_any\":{},\
+         \"look_set_suffix_any\":{},\"is_utf8\":{},\"explicit_captures_len\":{},\
+         \"static_explicit_captures_len\":{},\"is_literal\":{},\"is_alternation_literal\":{}}}}}",
+        opt(p.minimum_len()),
+        opt(p.maximum_len()),
+        p.look_set().bits,
+        p.look_set_prefix().bits,
+        p.look_set_suffix().bits,
+        p.look_set_prefix_any().bits,
+        p.look_set_suffix_any().bits,
+        p.is_utf8(),
+        p.explicit_captures_len(),
+        opt(p.static_explicit_captures_len()),
+        p.is_literal(),
+        p.is_alternation_literal(),
+    )
+    .unwrap();
+    r
+}
+
+/// `{"kind":"<variant name without payload>","span":[offset,line,column, offset,line,column]}`
+fn error(kind_debug: String, span: &ast::Span) -> String {
+    let end = kind_debug.find(|c: char| !c.is_alphanumeric()).unwrap_or(kind_debug.len());
+    let (s, e) = (span.start, span.end);
+    format!(
+        "{{\"kind\":\"{}\",\"span\":[{},{},{},{},{},{}]}}",
+        &kind_debug[..end],
+        s.offset,
+        s.line,
+        s.column,
+        e.offset,
+        e.line,
+        e.column
+    )
+}
+
+/// The AST node kinds a parsed pattern uses, plus `flags` for any flag item and
+/// `ignore-whitespace` if the `x` flag is ever named or set by the configuration.
+fn ast_features(ast: &Ast, f: &mut BTreeSet<&'static str>) {
+    let name = match ast {
+        Ast::Empty(_) => "empty",
+        Ast::Flags(set) => {
+            flag_features(&set.flags, f);
+            "flags"
+        }
+        Ast::Literal(_) => "literal",
+        Ast::Dot(_) => "dot",
+        Ast::Assertion(_) => "assertion",
+        Ast::ClassUnicode(_) => "class-unicode",
+        Ast::ClassPerl(_) => "class-perl",
+        Ast::ClassBracketed(c) => {
+            class_set_features(&c.kind, f);
+            "class-bracketed"
+        }
+        Ast::Repetition(r) => {
+            ast_features(&r.ast, f);
+            "repetition"
+        }
+        Ast::Group(g) => {
+            if let ast::GroupKind::NonCapturing(flags) = &g.kind {
+                flag_features(flags, f);
+            }
+            ast_features(&g.ast, f);
+            "group"
+        }
+        Ast::Alternation(a) => {
+            a.asts.iter().for_each(|x| ast_features(x, f));
+            "alternation"
+        }
+        Ast::Concat(c) => {
+            c.asts.iter().for_each(|x| ast_features(x, f));
+            "concat"
+        }
+    };
+    f.insert(name);
+}
+
+fn flag_features(flags: &ast::Flags, f: &mut BTreeSet<&'static str>) {
+    if !flags.items.is_empty() {
+        f.insert("flags");
+    }
+    let x = ast::FlagsItemKind::Flag(ast::Flag::IgnoreWhitespace);
+    if flags.items.iter().any(|i| i.kind == x) {
+        f.insert("ignore-whitespace");
+    }
+}
+
+fn class_set_features(set: &ast::ClassSet, f: &mut BTreeSet<&'static str>) {
+    match set {
+        ast::ClassSet::Item(item) => class_item_features(item, f),
+        ast::ClassSet::BinaryOp(op) => {
+            class_set_features(&op.lhs, f);
+            class_set_features(&op.rhs, f);
+        }
+    }
+}
+
+fn class_item_features(item: &ast::ClassSetItem, f: &mut BTreeSet<&'static str>) {
+    match item {
+        ast::ClassSetItem::Unicode(_) => drop(f.insert("class-unicode")),
+        ast::ClassSetItem::Perl(_) => drop(f.insert("class-perl")),
+        ast::ClassSetItem::Bracketed(c) => class_set_features(&c.kind, f),
+        ast::ClassSetItem::Union(u) => u.items.iter().for_each(|i| class_item_features(i, f)),
+        _ => {}
+    }
+}
+
+/// A pattern that fails to parse has no AST. Its features are then a conservative guess from
+/// the text: every feature outside the base set (empty, literal, dot, assertion, concat,
+/// alternation, group, flags) that the parser might meet before the error. Base features are
+/// not listed.
+fn lexical_features(p: &str, x: bool) -> BTreeSet<&'static str> {
+    let mut f = BTreeSet::new();
+    if x {
+        f.insert("ignore-whitespace");
+    }
+    let cs: Vec<char> = p.chars().collect();
+    let (mut i, mut after_open) = (0, false);
+    while i < cs.len() {
+        let c = cs[i];
+        match c {
+            '\\' => {
+                match cs.get(i + 1) {
+                    Some('d' | 's' | 'w' | 'D' | 'S' | 'W') => drop(f.insert("class-perl")),
+                    Some('p' | 'P') => drop(f.insert("class-unicode")),
+                    _ => {}
+                }
+                i += 1;
+            }
+            '[' => drop(f.insert("class-bracketed")),
+            '*' | '+' | '{' => drop(f.insert("repetition")),
+            '?' if !after_open => drop(f.insert("repetition")),
+            '?' => {
+                let flags = cs[i + 1..].iter().take_while(|&&c| c != ')' && c != ':');
+                if flags.clone().any(|&c| c == 'x') {
+                    f.insert("ignore-whitespace");
+                }
+            }
+            _ => {}
+        }
+        after_open = c == '(';
+        i += 1;
+    }
+    f
+}
+
+fn json_list(items: &BTreeSet<&str>) -> String {
+    let items: Vec<String> = items.iter().map(|s| json_str(s)).collect();
+    format!("[{}]", items.join(","))
+}
+
+fn json_str(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            c if (c as u32) < 0x20 => write!(o, "\\u{:04x}", c as u32).unwrap(),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
+fn fnv1a64(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf29ce484222325, |h, &b| (h ^ b as u64).wrapping_mul(0x100000001b3))
+}
+
+fn unhex(s: &str) -> Vec<u8> {
+    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+}

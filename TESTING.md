@@ -6,6 +6,7 @@ How this port is tested, what exists today, and what each later task has to add.
 |---|---|---|---|
 | Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | Driver works; one scaffold suite |
 | Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Data converted; runner is task P3.1 |
+| Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax.jsonl` loaded; comparisons start in P2.2 |
 | Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 83 cases work |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
 
@@ -119,20 +120,45 @@ Target after P3.10: 1,098 tests in three expansions with 0 failures and 77 skipp
 
 For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
 
-- `tools/oracle/` (created in task P2.1) is a small Cargo project. It depends on the crates in
-  `reference/` **by path**, so it runs the exact pinned versions and builds offline:
-  `cargo build --offline --locked --manifest-path tools/oracle/Cargo.toml`. (Checked during
-  planning with a throwaway project against `reference/regex-syntax-0.8.11`.)
-- Each subcommand reads a corpus and writes JSON lines to `testdata/golden/<name>.jsonl`. The
-  golden files are committed, so `lake test` needs neither cargo nor `reference/`.
-- Planned subcommands: `syntax` (P2.1: AST and HIR printed forms, error kinds, HIR
-  properties), `unicode-class` (P2.8), `nfa` (P3.7: the NFA's debug listing), `glob` (P7.2).
-  Add a subcommand when a task needs one; say so in PROGRESS.md.
+- `tools/oracle/` is a small Cargo project. It depends on the crates in `reference/` **by
+  path**, so it runs the exact pinned versions and builds offline:
+  `cargo build --offline --locked --manifest-path tools/oracle/Cargo.toml`. Its `target/` is
+  gitignored.
+- Each subcommand reads a corpus on stdin and writes JSON lines, one record per line.
+  `scripts/gen-golden.sh [NAME...]` builds the helper, feeds each subcommand its corpus and
+  writes `testdata/golden/<name>.jsonl`. The golden files are committed, so `lake test` needs
+  neither cargo nor `reference/`. Output is deterministic: rerunning gives identical files.
+- `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
+  `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
+- Subcommands: `syntax` (P2.1, below). Planned: `unicode-class` (P2.8), `nfa` (P3.7: the
+  NFA's debug listing), `glob` (P7.2). Add a subcommand when a task needs one, add its line to
+  `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
   64-bit hash; the Lean test hashes its own output the same way.
 - A golden file is regenerated only by its subcommand, never edited by hand. If our output
   disagrees with a golden record, our code is wrong.
 - The helper is test tooling. It is never linked into `leangrep`.
+
+### `syntax.jsonl` (suites `syntax-ast`, `syntax-hir`)
+
+Corpus (`scripts/syntax-corpus.py`): the 659 distinct regexes of `testdata/regex/`, the string
+literals passed to the test helpers (`parser`, `parser_octal`, `t`, `t_bytes`, `props`, ...)
+in the test modules of regex-syntax's `ast/parse.rs` and `hir/translate.rs`, and a short list
+of whole patterns for error kinds those tests only reach through a sub-parser (flag errors,
+`InvalidLineTerminator`). Every pattern runs under ten configurations: default; `utf8=false`
+(rg's own setting); `unicode=false, utf8=false`; case-insensitive; multi-line; CRLF with
+multi-line; ignore-whitespace; octal; `dot_matches_new_line` with `swap_greed`; line terminator
+NUL with `utf8=false`. Patterns from `parser_nest_limit`, `parser_empty_min_range` and the
+line-terminator list also get one record with those options. 12,504 records.
+
+| Field | Meaning |
+|---|---|
+| `pattern` | The pattern. |
+| `config` | Options that differ from the builder defaults, named as Rust's builder methods (`utf8`, `nest_limit`, `line_terminator`, ...). `Record.fromJson?` turns them into `ParserConfig` and `TranslatorConfig`. |
+| `ast` or `ast_error` | The AST's `Display` string, or `{"kind": "GroupUnclosed", "span": [offset, line, column, offset, line, column]}` (Rust `ErrorKind` variant name without its payload). |
+| `features` | AST node kinds used: `empty`, `literal`, `dot`, `assertion`, `concat`, `alternation`, `group`, `flags` (any flag item), `repetition`, `class-perl`, `class-unicode`, `class-bracketed` (each also counted inside brackets), `ignore-whitespace` (the configuration, or `x` in any flag group). For a pattern that fails to parse there is no AST, so the list is a conservative guess from the text that holds only the features after `flags`. P2.2 to P2.5 and P2.11 select records by this list. |
+| `hir`, or `hir_len` and `hir_hash`, or `hir_error` | Only when the AST parsed. The HIR's `Display` string; when longer than 2,000 bytes, its byte length and FNV-1a hash in 16 hex digits; or the translation error, as for `ast_error`. |
+| `props` | With `hir`: every `Properties` accessor (`minimum_len`, `maximum_len`, `look_set*` as bits, `is_utf8`, `explicit_captures_len`, `static_explicit_captures_len`, `is_literal`, `is_alternation_literal`). |
 
 ## 4. Differential tests against rg
 
