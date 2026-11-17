@@ -16,6 +16,10 @@ import Leangrep.Searcher.Searcher
 import Leangrep.Searcher.Sink
 import Leangrep.Searcher.Api
 import Leangrep.Printer.Api
+import Leangrep.Globset.Api
+import Leangrep.Ignore
+import Leangrep.Ignore.Api
+import Leangrep.Ignore.IO.Api
 
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.

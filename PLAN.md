@@ -207,7 +207,7 @@ stubs. Changing an `Api.lean` later needs a proposal in DECISIONS.md.
   `BinaryDetection` accessors (`quit_byte`, `convert_byte`); a three-line toy `Sink` instance
   in the test compiles and receives events in a pure state monad.
 
-### P1.7 `[ ]` Signatures: globset, ignore, walker
+### P1.7 `[x]` Signatures: globset, ignore, walker
 - Depends on: P1.2
 - Rust: `ripgrep/crates/globset/src/lib.rs` and `glob.rs` (public API), `crates/ignore/src/lib.rs`
   (`Match`, `Error`), `gitignore.rs`, `overrides.rs`, `types.rs`, `walk.rs` (`WalkBuilder`
@@ -691,9 +691,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 ### P8.3 `[ ]` The directory ignore matcher
 - Depends on: P8.2
 - Rust: `ripgrep/crates/ignore/src/dir.rs`
-- Lean: `Leangrep/Ignore/Dir.lean` (pure: `add_child` receives the contents of the
-  directory's ignore files; `matched` applies rg's precedence), `Leangrep/Ignore/IO/Dir.lean`
-  (reads those files).
+- Lean: `Leangrep/Ignore/Dir.lean` (pure: `add_child` reads the directory's ignore files
+  through the `FileSystem m` class of `Ignore/Api.lean`, D-005; `matched` applies rg's
+  precedence), `Leangrep/Ignore/IO/Dir.lean` (the `FileSystem IO` instance).
 - Done when: `lake test -- ignore-dir` passes with 0 failed with these `dir.rs` tests ported
   over temporary directories: `explicit_ignore`, `git_exclude`, `gitignore`,
   `gitignore_with_jj`, `gitignore_no_git`, `gitignore_allowed_no_git`, `ignore`,
@@ -720,7 +720,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Lean: `Leangrep/Walkdir.lean` (depth-first, directory order as returned by the OS, depth
   limits, no symlink following), `Leangrep/Ignore/IO/Walk.lean` (the builder's core options,
   `DirEntry`, the serial iterator with the ignore stack, roots that are files, `-` for
-  stdin). Define `Ignore.api`.
+  stdin). Define `Ignore.api` and `Ignore.IO.api`.
 - Done when: `lake test -- walk` passes with 0 failed with these `walk.rs` tests ported:
   `no_ignores`, `custom_ignore`, `custom_ignore_exclusive_use`, `gitignore`,
   `explicit_ignore`, `explicit_ignore_exclusive_use`, `gitignore_parent`, `max_depth`,

@@ -4,6 +4,7 @@ import Tests.SyntaxTypes
 import Tests.AutomataTypes
 import Tests.MatcherTypes
 import Tests.SearcherTypes
+import Tests.IgnoreTypes
 import Tests.Memchr
 import Tests.RegexSuite
 
@@ -16,6 +17,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("automata-types", Tests.AutomataTypes.run),
   ("matcher-types", Tests.MatcherTypes.run),
   ("searcher-types", Tests.SearcherTypes.run),
+  ("ignore-types", Tests.IgnoreTypes.run),
   ("regex", Tests.RegexSuite.run)
 ]
 

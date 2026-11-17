@@ -19,8 +19,9 @@ check() { # MESSAGE PATTERN FILE-FILTER [EXCLUDE-LINE-PATTERN]
 
 # Modules that may use IO: the CLI layers, the directory walker, tests, and any
 # module named IO.lean or placed under an IO/ directory. Everything else under
-# Leangrep/ is the pure core.
-io_ok='^(Main\.lean|Tests/|Leangrep/(Core|Cli|Walkdir)(/|\.lean)|.*/IO(/|\.lean))'
+# Leangrep/ is the pure core. The library root Leangrep.lean only imports every
+# module, IO ones included, so it is exempt too.
+io_ok='^(Main\.lean|Leangrep\.lean|Tests/|Leangrep/(Core|Cli|Walkdir)(/|\.lean)|.*/IO(/|\.lean))'
 pure() { files '^Leangrep(/|\.lean)' | grep -vE "$io_ok" | tr '\n' '|' | sed 's/|$//'; }
 pure_filter="^($(pure))\$"
 

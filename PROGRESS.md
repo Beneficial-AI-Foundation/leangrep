@@ -32,6 +32,11 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   after that file's search ends (D-005), so memory grows with one file's output and a long
   stdin stream prints nothing until its end. Upgrade path in D-005 (a flushing wrapper sink
   in the I/O layer).
+- **Parent-matcher cache (P1.7).** dir.rs keeps the compiled matchers of parent directories in
+  a map shared by every clone of the root matcher, so `rg pat a/x a/y` reads the ignore files
+  of `a`'s parents once. The contract (`DirApi.addParents`) returns a new matcher and has no
+  such cache, so each root path re-reads its parents. Upgrade path: keep the map in the walk
+  and thread it through `addParents`.
 
 ## Entry format
 
@@ -368,3 +373,62 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: unchanged. Performance notes: two added (per-search allocation and line copies;
   output held per file).
 - Next: **P1.7** (Signatures: globset, ignore, walker).
+
+### Session 6: 2026-11-17: P1.7 Signatures: globset, ignore, walker
+
+- Did:
+  - `Leangrep/Globset/Api.lean`: `GlobOptions` with the defaults of `GlobOptions::default` on
+    Unix, `ErrorKind` (`description`, `Display`), `Error` (`Display`), `Candidate` (type
+    only: its constructors need `pathutil.rs`, so they are `Api` fields), and
+    `Api Glob GlobMatcher GlobSet` (`build`, `glob`, `regex`, `compileMatcher`, `isMatch`,
+    `isMatchCandidate`, `buildSet`, the `GlobSet` queries, `candidate`,
+    `candidateFromBytes`, `escape`).
+  - `Leangrep/Ignore.lean`: `Error` (nested inductive; `isPartial`, `isIo`, `ioError`,
+    `depth`, `tagged`, `Display`) and `Match` (`isNone`, `isIgnore`, `isWhitelist`,
+    `invert`, `inner`, `map`, `or`).
+  - `Leangrep/Ignore/Api.lean`: `Gitignore.Glob`, `Override.Glob`, `Types.FileTypeDef`,
+    `Types.Glob`, dir.rs `IgnoreMatch`, `IgnoreOptions` with the defaults of
+    `IgnoreBuilder::new`, `IgnoreBuilder`, `FileKind`, `class FileSystem m`, and
+    `Api` made of `GitignoreApi`, `OverrideApi`, `TypesApi` and `DirApi`.
+  - `Leangrep/Ignore/IO/Api.lean`: `DirEntry` (`stdin`, `isDir`), `WalkConfig` with the
+    defaults of `WalkBuilder::empty` plus the `max_depth`, `min_depth` and `standard_filters`
+    setters, and `IO.Api Override Types Walk` (`build`, `next`).
+  - Decisions: how the ignore crate reads files (D-005, new bullet "Ignore files"); two naming
+    notes in D-021; the library root `Leangrep.lean` is exempt from the IO lint (D-005), done
+    in `scripts/lint.sh` because the root now imports the first IO module. Checked that lint
+    still reports `IO` in a pure module.
+  - PLAN.md: P8.3's Lean line now says the pure matcher reads through `FileSystem m` and
+    `IO/Dir.lean` is its instance; P8.5 defines `Ignore.IO.api` as well. No "done when" line
+    changed.
+  - `Tests/IgnoreTypes.lean`, suite `ignore-types`: every `Match` method on all three
+    variants; `Error` predicates, `tagged` and `Display`; the 5 `GlobOptions` defaults and
+    globset error messages; the 8 `IgnoreOptions` and 12 `WalkConfig` defaults; the depth
+    clamping and `standard_filters`; `DirEntry.stdin`, `hasDoublestarPrefix`,
+    `fileTypeDef`.
+- Deviations (also in the module headers):
+  - `Error.io` holds the I/O error's message (as `SinkError`, D-005); `io_error` returns it.
+  - Builders are values; matches return values, not references.
+  - `WalkConfig` has `sortByFileName : Bool` instead of a comparator (rg only sorts by name,
+    ascending), and leaves out `threads`, `same_file_system`, `ino` and `metadata`.
+  - `add_ignore` files are listed in `WalkConfig.ignoreFiles` and read by `build`, which
+    returns their errors in order.
+  - `PartialErrorBuilder` and `from_walkdir` (lib.rs) are left to P8.1 and P8.5, which use them.
+- Tests:
+  - `lake build`: `Build completed successfully (73 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check: `invert` keeping whitelist, `isIo` without the size check,
+    `backslashEscape` false, `setMaxDepth` not clamping gave
+    `ignore-types: 87 passed, 4 failed`; reverted.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Stubs: unchanged. Performance notes: one added (parent-matcher cache).
+- Phase 1 is complete.
+- Next: **P2.1** (Oracle helper and golden data for syntax). P2.6, P2.13, P3.1, P5.1 and P5.6
+  are also unblocked.
+

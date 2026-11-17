@@ -89,6 +89,8 @@ without `reference/`.
   `Leangrep/Cli/`, `Leangrep/Walkdir*`, or is named `IO.lean` or sits under an `IO/`
   directory. Everything else is the pure core. `scripts/lint.sh` enforces this. Reason: the
   user wants the pure core separable for later proofs, and a path rule is checkable by grep.
+  The library root `Leangrep.lean` is exempt: it only imports every module, the IO ones
+  included (session 6, when the first IO module appeared).
 - Rust code that is generic over `io::Read` / `io::Write` (searcher, printer) becomes Lean
   code generic over a monad, or code that fills a byte buffer. The exact shapes are fixed by
   the Phase 1 signature tasks (PLAN.md P1.6), as follows (session 5).
@@ -117,6 +119,15 @@ without `reference/`.
     types the sink sees (`Config`, `BinaryDetection`, `ConfigError`, `Searcher`) are in
     `Searcher/Searcher.lean`, which `Sink.lean` imports, and the search entry points (P5.7)
     go in the crate root `Leangrep/Searcher.lean`, after the search loop.
+  - **Ignore files** (session 6, P1.7). A gitignore builder's `add` takes the file's contents;
+    its caller reads the file. The directory matcher (dir.rs) also probes for `.git` and
+    `.jj`, follows worktree `gitdir:` files and canonicalises paths, so its `add_child` and
+    `add_parents` are generic over a monad with `class Ignore.FileSystem m` (`readFile`,
+    `fileKind`, `canonicalize`), like `Reader`: Rust's logic stays in the pure
+    `Ignore/Dir.lean`, and `Ignore/IO/Dir.lean` is the `IO` instance. The global gitignore
+    (git configuration and environment variables) is read by the I/O layer and handed to the
+    pure matcher already built (`IgnoreBuilder.gitGlobal`). The walker (`Ignore/IO/Api.lean`)
+    is an iterator value whose `next` runs in `IO`.
 
 ### D-006 Regex engine: Thompson NFA + PikeVM first; no DFAs
 
@@ -342,7 +353,11 @@ Made in session 3 (P1.3), for every later module.
   crate's root namespace (`Leangrep.RegexAutomata.Input`), not the module's.
 - An `Api` that mentions types a later task defines takes them as type parameters
   (`RegexAutomata.Api Regex Captures GroupInfo BuildError`); the task that defines `api`
-  instantiates them. Nothing is stubbed.
+  instantiates them. Nothing is stubbed. Such a parameter hides a namespace of the same name
+  inside the structure, so there the namespace is written from one level up
+  (`Ignore.Gitignore.Glob` inside `GitignoreApi Gitignore ...`; session 6).
+- A module named in the plural of its main type follows the same rule: ignore's `overrides`
+  module and its type `Override` give `Ignore.Override.Glob` (session 6).
 
 ## 3. Proposals and open questions
 

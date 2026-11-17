@@ -228,8 +228,8 @@ Rust paths are relative to `reference/ripgrep/crates/globset/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `glob.rs` | 776 | `Leangrep/Globset/Glob.lean`, `Globset/Api.lean` | P1.7, P7.1, P7.2 | not started | Match strategies other than regex in Phase 12 (D-013). |
-| `lib.rs` | 859 | `Leangrep/Globset.lean` | P7.2 | not started | Strategy tables in Phase 12 (D-013). |
+| `glob.rs` | 776 | `Leangrep/Globset/Glob.lean`, `Globset/Api.lean` | P1.7, P7.1, P7.2 | in progress | `GlobOptions` with defaults done (P1.7). Match strategies other than regex in Phase 12 (D-013). |
+| `lib.rs` | 859 | `Leangrep/Globset.lean`, `Globset/Api.lean` | P1.7, P7.2 | in progress | `Error`, `ErrorKind`, `Candidate` (type only) and the `Api` contract done (P1.7). Strategy tables in Phase 12 (D-013). |
 | `pathutil.rs` | 46 | `Leangrep/Globset/Pathutil.lean` | P7.2 | not started |  |
 | `fnv.rs` | 23 | - | - | skipped | Hasher for the strategy tables. |
 | `serde_impl.rs` | 63 | - | - | skipped | Serialisation. |
@@ -240,14 +240,14 @@ Rust paths are relative to `reference/ripgrep/crates/ignore/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `src/lib.rs` | 352 | `Leangrep/Ignore.lean`, `Ignore/Api.lean` | P1.7 | not started |  |
-| `src/gitignore.rs` | 438 | `Leangrep/Ignore/Gitignore.lean`, `Ignore/IO/Gitignore.lean` | P8.1, P8.4 | not started | Global gitignore discovery (IO) in P8.4. |
+| `src/lib.rs` | 352 | `Leangrep/Ignore.lean` | P1.7, P8.1 | in progress | `Match` and `Error` done (P1.7; `Error.io` holds a message). `PartialErrorBuilder` with its first user (P8.1), `from_walkdir` with the walker (P8.5). |
+| `src/gitignore.rs` | 438 | `Leangrep/Ignore/Gitignore.lean`, `Ignore/Api.lean`, `Ignore/IO/Gitignore.lean` | P1.7, P8.1, P8.4 | in progress | `Gitignore.Glob` done (P1.7). `add` takes the file's contents (D-005). Global gitignore discovery (IO) in P8.4. |
 | `src/pathutil.rs` | 91 | `Leangrep/Ignore/Pathutil.lean` | P8.1 | not started |  |
-| `src/overrides.rs` | 86 | `Leangrep/Ignore/Overrides.lean` | P8.2 | not started |  |
-| `src/types.rs` | 344 | `Leangrep/Ignore/Types.lean` | P8.2 | not started |  |
+| `src/overrides.rs` | 86 | `Leangrep/Ignore/Overrides.lean`, `Ignore/Api.lean` | P1.7, P8.2 | in progress | `Override.Glob` done (P1.7). |
+| `src/types.rs` | 344 | `Leangrep/Ignore/Types.lean`, `Ignore/Api.lean` | P1.7, P8.2 | in progress | `Types.FileTypeDef`, `Types.Glob` done (P1.7). |
 | `src/default_types.rs` | 322 | `Leangrep/Ignore/DefaultTypes.lean` | P8.2 | not started |  |
-| `src/dir.rs` | 788 | `Leangrep/Ignore/Dir.lean`, `Ignore/IO/Dir.lean` | P8.3, P8.4 | not started |  |
-| `src/walk.rs` | 1,397 | `Leangrep/Ignore/IO/Walk.lean`, `Ignore/IO/Api.lean` | P1.7, P8.5 | not started | Serial walker only; `WalkParallel` skipped (out of scope). |
+| `src/dir.rs` | 788 | `Leangrep/Ignore/Dir.lean`, `Ignore/Api.lean`, `Ignore/IO/Dir.lean` | P1.7, P8.3, P8.4 | in progress | `IgnoreMatch`, `IgnoreOptions` with defaults, `IgnoreBuilder` done (P1.7). Reads through `FileSystem m` (D-005); `IO/Dir.lean` is its `IO` instance. Parent-matcher cache not ported (performance only). |
+| `src/walk.rs` | 1,397 | `Leangrep/Ignore/IO/Walk.lean`, `Ignore/IO/Api.lean` | P1.7, P8.5 | in progress | `DirEntry`, `WalkConfig` with defaults and the depth and `standard_filters` setters done (P1.7). Serial walker only; `WalkParallel` skipped (out of scope). |
 | `tests/` | 236 | `Tests/`, `testdata/ignore/` | P8.1 | not started |  |
 
 ## walkdir 2.5.0, same-file 1.0.6
