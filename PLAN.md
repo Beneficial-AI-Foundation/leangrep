@@ -261,7 +261,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   this feature set need them; capture names need Rust's `char::is_alphabetic`, so
   `scripts/gen-unicode-tables.py` and three tables were started here (see P2.7).
 
-### P2.3 `[ ]` Parser B: repetition
+### P2.3 `[x]` Parser B: repetition
 - Depends on: P2.2
 - `?`, `*`, `+`, lazy forms, `{n}`, `{n,}`, `{n,m}`, and their errors (missing operand,
   unclosed or invalid counts).

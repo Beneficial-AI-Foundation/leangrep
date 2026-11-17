@@ -5,10 +5,10 @@ import Leangrep.Bstr.Utf8
 /-!
 Port of `regex-syntax-0.8.11/src/ast/parse.rs`: the parser from a pattern string to an `Ast`.
 
-Done so far (P2.2): the parser state, every primitive (literals, every escape form, `.`, `^`,
-`$`, `\A`, `\z`, the word boundaries), concatenation, alternation, groups, flags, whitespace
-and comments under the `x` flag, and the nest limit. STUB: repetition operators (P2.3) and
-character classes, bracketed, Perl and Unicode (P2.4); both report an error for now.
+Done so far (P2.2, P2.3): the parser state, every primitive (literals, every escape form,
+`.`, `^`, `$`, `\A`, `\z`, the word boundaries), concatenation, alternation, groups, flags,
+repetition, whitespace and comments under the `x` flag, and the nest limit. STUB: character
+classes, bracketed, Perl and Unicode (P2.4), report an error for now.
 
 Deliberate differences from Rust:
 - Rust's `Parser` keeps its state in `Cell`s and `ParserI` borrows it with the pattern. Here
@@ -27,7 +27,10 @@ Deliberate differences from Rust:
 - Capture names are kept in order of appearance and searched linearly, not by binary search.
 - `NestLimiter` is a direct recursion instead of the heap-based visitor; the limit bounds the
   depth, and the pre-order is the visitor's, so the same node is reported.
-- `peek`, `peek_space`, the class stack and `parse_decimal` come with the tasks that use them.
+- `peek`, `peek_space` and the class stack come with the task that uses them (P2.4).
+- `parse_decimal` returns its `Result` as a value (`ParserI (Except ..)`) instead of throwing,
+  because `parse_counted_repetition` holds the error back while the parser moves on; a
+  `tryCatch` would roll the position back.
 -/
 namespace Leangrep.RegexSyntax
 
@@ -286,6 +289,104 @@ def popGroupEnd (concat : Concat) : ParserI Ast := do
   | some (.alternation _) =>
     return panic! "two alternations on the group stack" -- unreachable: never pushed twice
   | some (.group _ g _) => fail g.span .groupUnclosed
+
+/-! ### Repetition -/
+
+/-- At the first place a digit may be: skip whitespace (always, not only under `x`), read
+decimal digits, skip whitespace again. Rust returns a `Result` its caller may hold back; so
+does this, with the parser left where it stopped either way. -/
+def parseDecimal : ParserI (Except Ast.Error UInt32) := do
+  let skipWs (step : ParserI Bool) : ParserI Unit := do
+    repeat
+      if (← isEof) then break
+      if !isWhitespace (← char) then break
+      discard step
+  skipWs bump
+  let start ← pos
+  let mut digits := ""
+  repeat
+    if (← isEof) then break
+    let c ← char
+    if !('0' ≤ c && c ≤ '9') then break
+    digits := digits.push c
+    discard bumpAndBumpSpace
+  let span := Span.new start (← pos)
+  skipWs bumpAndBumpSpace
+  if digits.isEmpty then return .error (← error span .decimalEmpty)
+  let n := digits.foldl (fun n c => n * 10 + (c.toNat - '0'.toNat)) 0
+  if n < 2 ^ 32 then return .ok n.toUInt32
+  return .error (← error span .decimalInvalid)
+
+/-- `specialize_err`: change the kind of an error of kind `from` to `to`. -/
+def specializeErr (r : Except Ast.Error α) (from_ to : ErrorKind) : Except Ast.Error α :=
+  match r with
+  | .error e => if e.kind == from_ then .error { e with kind := to } else r
+  | .ok _ => r
+
+/-- Remove the operand of a repetition operator from `concat`. An empty or flags-only operand
+(or none) is `RepetitionMissing`. -/
+def popRepetitionOperand (concat : Concat) : ParserI (Concat × Ast) := do
+  match concat.asts.back? with
+  | none | some (.empty _) | some (.flags _) => fail (← span) .repetitionMissing
+  | some ast => return ({ concat with asts := concat.asts.pop }, ast)
+
+/-- At `?`, `*` or `+`: apply it (and a following `?`, which makes it lazy) to the last
+expression of `concat`. -/
+def parseUncountedRepetition (concat : Concat) (kind : RepetitionKind) : ParserI Concat := do
+  let opStart ← pos
+  let (concat, ast) ← popRepetitionOperand concat
+  let mut greedy := true
+  if (← bump) then
+    if (← char) == '?' then
+      greedy := false
+      discard bump
+  let p ← pos
+  let rep : Repetition :=
+    { span := ast.span.withEnd p, op := { span := Span.new opStart p, kind }, greedy, ast }
+  return { concat with asts := concat.asts.push (.repetition rep) }
+
+/-- At `{`: apply `{m}`, `{m,}` or `{m,n}` (and a following `?`) to the last expression of
+`concat`. -/
+def parseCountedRepetition (concat : Concat) : ParserI Concat := do
+  let start ← pos
+  let (concat, ast) ← popRepetitionOperand concat
+  let unclosed {β} : ParserI β := do fail (Span.new start (← pos)) .repetitionCountUnclosed
+  if !(← bumpAndBumpSpace) then unclosed
+  let countStart :=
+    specializeErr (← parseDecimal) .decimalEmpty .repetitionCountDecimalEmpty
+  if (← isEof) then unclosed
+  let range ← if (← char) == ',' then do
+      if !(← bumpAndBumpSpace) then unclosed
+      if (← char) != '}' then
+        let countStart ← match countStart with
+          | .ok c => pure c
+          | .error e =>
+            if e.kind == .repetitionCountDecimalEmpty && (← read).config.emptyMinRange then
+              pure 0
+            else throw e
+        let countEnd ← liftExcept <|
+          specializeErr (← parseDecimal) .decimalEmpty .repetitionCountDecimalEmpty
+        pure (RepetitionRange.bounded countStart countEnd)
+      else
+        pure (.atLeast (← liftExcept countStart))
+    else
+      pure (.exactly (← liftExcept countStart))
+  if (← isEof) then unclosed
+  if (← char) != '}' then unclosed
+  let mut greedy := true
+  if (← bumpAndBumpSpace) then
+    if (← char) == '?' then
+      greedy := false
+      discard bump
+  let opSpan := Span.new start (← pos)
+  if !range.isValid then fail opSpan .repetitionCountInvalid
+  let rep : Repetition :=
+    { span := ast.span.withEnd (← pos), op := { span := opSpan, kind := .range range }, greedy, ast }
+  return { concat with asts := concat.asts.push (.repetition rep) }
+where
+  liftExcept {β} : Except Ast.Error β → ParserI β
+    | .ok x => pure x
+    | .error e => throw e
 
 /-! ### Groups and flags -/
 
@@ -612,10 +713,13 @@ def parseWithComments : ParserI WithComments := do
     | '(' => concat ← pushGroup concat
     | ')' => concat ← popGroup concat
     | '|' => concat ← pushAlternate concat
-    | '[' | '?' | '*' | '+' | '{' =>
-      -- STUB: repetition (`parse_uncounted_repetition`, `parse_counted_repetition`) is P2.3,
-      -- bracketed classes (`parse_set_class`) P2.4.
+    | '[' =>
+      -- STUB: bracketed classes (`parse_set_class`) are P2.4.
       fail (← spanChar) .repetitionMissing
+    | '?' => concat ← parseUncountedRepetition concat .zeroOrOne
+    | '*' => concat ← parseUncountedRepetition concat .zeroOrMore
+    | '+' => concat ← parseUncountedRepetition concat .oneOrMore
+    | '{' => concat ← parseCountedRepetition concat
     | _ => concat := { concat with asts := concat.asts.push (← parsePrimitive).intoAst }
   let ast ← popGroupEnd concat
   checkNestLimit ast

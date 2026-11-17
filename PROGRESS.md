@@ -11,7 +11,7 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 |---|---|---|
 | `Main.lean` | The whole CLI: prints `leangrep: not implemented` to stderr and exits with 2. | P6.5 (thin slice), then P9.5 |
 | `Tests/RegexSuite.lean`, `run` | Checks that each JSON test file parses and counts every test as skipped. | P3.1 |
-| `Leangrep/RegexSyntax/Ast/Parse.lean`, `parseWithComments` | `?`, `*`, `+`, `{` and `[` fail with `RepetitionMissing`. | P2.3 (repetition), P2.4 (`[`) |
+| `Leangrep/RegexSyntax/Ast/Parse.lean`, `parseWithComments` | `[` fails with `RepetitionMissing`. | P2.4 |
 | `Leangrep/RegexSyntax/Ast/Parse.lean`, `parseEscape` | `\p`, `\P`, `\d`, `\s`, `\w`, `\D`, `\S`, `\W` fail with `EscapeUnrecognized`. | P2.4 |
 
 ## Performance notes
@@ -559,3 +559,45 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: two added in `Ast/Parse.lean` (repetition and `[`; Perl and Unicode escapes).
   Performance notes: one added (AST parser state).
 - Next: **P2.3** (Parser B: repetition). P2.6, P2.13, P3.1, P5.1 and P5.6 are also unblocked.
+
+### Session 9: 2026-11-17: P2.3 Parser B: repetition
+
+- Did:
+  - `Leangrep/RegexSyntax/Ast/Parse.lean`: `parse_decimal`, `specialize_err`,
+    `parse_uncounted_repetition` (`?`, `*`, `+` and their lazy forms) and
+    `parse_counted_repetition` (`{m}`, `{m,}`, `{m,n}`, lazy forms, `empty_min_range`, every
+    error: `RepetitionMissing`, `RepetitionCountUnclosed`, `RepetitionCountDecimalEmpty`,
+    `RepetitionCountInvalid`, `DecimalInvalid`). The shared "pop the operand or fail" part of
+    both is one helper, `popRepetitionOperand`. `parseWithComments` dispatches the four
+    operators; `[` stays a stub (P2.4).
+  - `Tests/SyntaxGolden.lean`: `repetition` added to `astSupported` (so `print_repetition`
+    runs too), and the `parse_decimal` test of `ast/parse.rs` ported on the sub-parser, plus
+    `u32::MAX` and `u32::MAX + 1`.
+- Deviation (in the module header): `parse_decimal` returns its `Result` as a value
+  (`ParserI (Except Ast.Error UInt32)`), because `parse_counted_repetition` holds the error
+  back while the parser keeps moving; `tryCatch` in `StateT` would roll the position back and
+  give a different answer for `a{ ,9}` with `empty_min_range`.
+- Tests:
+  - `lake build`: `Build completed successfully (83 jobs).`
+  - `lake test`: `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 136 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 6551 of 6551 supported records agree`,
+    `syntax-ast: 6615 passed, 0 failed, 6010 skipped` (5,953 records with class or `x`
+    features, 57 round-trips of `print_class`);
+    `syntax-hir: 6 passed, 0 failed, 12504 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 26 passed, 0 failed, 1175 skipped`.
+  - Mutation check, one at a time: `empty_min_range` ignored (1 failed), no whitespace skip
+    before the digits (18 failed), `is_valid` ignored (9 failed), lazy `?` ignored (129
+    failed), u32 bound doubled (0 failed against the golden data, whose only overflow is
+    `9999999999`; 1 failed after the boundary checks were added); reverted.
+  - Probe for P2.5: with `ignore-whitespace` also in `astSupported`, 7,397 of 7,397 records
+    agree (reverted; P2.5 adds it).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Stubs: the `parseWithComments` row now covers only `[`. Performance notes: none added.
+- Next: **P2.4** (Parser C: character classes). P2.6, P2.13, P3.1, P5.1 and P5.6 are also
+  unblocked.

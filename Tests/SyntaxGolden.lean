@@ -147,10 +147,11 @@ def astKindName : Ast.ErrorKind → String
   | .unsupportedBackreference => "UnsupportedBackreference"
   | .unsupportedLookAround => "UnsupportedLookAround"
 
-/-- The AST features the parser handles so far. P2.3 adds `repetition`; P2.4 `class-perl`,
-`class-unicode`, `class-bracketed`; P2.5 `ignore-whitespace`. -/
+/-- The AST features the parser handles so far. P2.4 adds `class-perl`, `class-unicode`,
+`class-bracketed`; P2.5 `ignore-whitespace`. -/
 def astSupported : List String :=
-  ["empty", "literal", "dot", "assertion", "concat", "alternation", "group", "flags"]
+  ["empty", "literal", "dot", "assertion", "concat", "alternation", "group", "flags",
+    "repetition"]
 
 /-- Compare the parser with one record: the printed AST, or the error's kind and span. -/
 def compareAst (r : Record) : Option String :=
@@ -218,6 +219,17 @@ def runAst : TestM Unit := do
       match Ast.parse { octal } p with
       | .ok ast => checkEq s!"syntax-ast/{test} {p.quote}" (toString ast) p
       | .error e => fail s!"syntax-ast/{test} {p.quote}" s!"error {astKindName e.kind}"
+  -- `parse_decimal` of `ast/parse.rs`, run on the sub-parser as the Rust test does, plus the
+  -- two values around `u32::MAX` (the golden data only has a far larger one).
+  let decimal (p : String) : String :=
+    match Ast.Parse.run {} p Ast.Parse.parseDecimal with
+    | .ok (.ok n) => toString n
+    | .ok (.error e) | .error e =>
+      s!"{astKindName e.kind} {e.span.start.offset}..{e.span.end.offset}"
+  for (p, want) in [("123", "123"), ("0", "0"), ("01", "1"), ("-1", "DecimalEmpty 0..0"),
+      ("", "DecimalEmpty 0..0"), ("9999999999", "DecimalInvalid 0..10"),
+      ("4294967295", "4294967295"), ("4294967296", "DecimalInvalid 0..10")] do
+    checkEq s!"syntax-ast/parse_decimal {p.quote}" (decimal p) want
 
 def runHir : TestM Unit := do
   let records ← load
