@@ -1313,3 +1313,61 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing the "done when" line asks for. `util/look.rs` and `util/utf8.rs` are done.
 - Stubs: removed the 6 Unicode word assertions. Performance notes: none added.
 - Next: **P3.4** (capture groups). P5.1 and P5.6 are also unblocked.
+
+### Session 23: 2026-11-17: P3.4 Capture groups
+
+- Did:
+  - `Leangrep/RegexAutomata/Util/Captures.lean` (new): `captures.rs`. `Captures` is
+    `Leangrep.RegexAutomata.Util.Captures` (D-021: the module is named after it), with `all`,
+    `matches` (`«matches»`), `empty`, `isMatch`, `pattern`, `getMatch`, `getGroup`,
+    `getGroupByName`, `iter`, `groupLen`, `clear`, `setPattern`, and the fields `groupInfo`,
+    `pid`, `slots`. In its namespace: `GroupInfoErrorKind`, `GroupInfoError` (Rust's `Display`
+    as `toString`), and `GroupInfo` with `new`, `empty`, `toIndex`, `toName`, `patternNames`,
+    `allNames`, `slot`, `slots`, `patternLen`, `groupLen`, `allGroupLen`, `slotLen`,
+    `implicitSlotLen`, `explicitSlotLen`, and the inner helpers `smallSlotLen`,
+    `addFirstGroup`, `addExplicitGroup`, `fixupSlotRanges`. Imported by `Leangrep.lean`.
+  - `Tests/AutomataCaptures.lean` (new suite `automata-captures`): every assertion of every doc
+    example in `captures.rs` whose function is ported, in file order (131 checks). With no NFA
+    or PikeVM yet, `NFA::new_many(ps).group_info()` is `GroupInfo.new` over each pattern's
+    capture names from `RegexSyntax.parse` (a pre-order walk of the HIR), and a search's
+    result is written by hand from the example's own assertions (`found`, which also checks
+    the slot count the constructor gave: 18 checks). Not from Rust: two error messages and
+    `getGroup`/`iter` through the multi-pattern slot mapping (7 checks).
+- Deviations (module header): `GroupInfo` is `GroupInfoInner` without the `Arc`, so the inner
+  and outer `pattern_len`/`group_len` are one; the bookkeeping `assert_eq!`s of
+  `add_first_group`/`add_explicit_group` are left out (and with them `add_first_group`'s
+  pattern ID); helpers come before `new`; slots are `Option Nat`; iterators are arrays; no
+  `slots_mut` (an engine updates the `slots` field). Not ported: `interpolate_string`,
+  `interpolate_string_into`, `interpolate_bytes`, `interpolate_bytes_into`
+  (`util/interpolate.rs` is skipped), `extract`, `extract_bytes` (unused by ripgrep),
+  `memory_usage`, the `Debug` impls. Their six doc examples are not ported either (listed in
+  the suite's header); they are not counted as skips, since the functions are out of the port.
+- Tests:
+  - `lake build`: `Build completed successfully (111 jobs).`
+  - `lake test` (exit 0): `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 176 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13347 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 11724 passed, 0 failed, 0 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 3370 passed, 0 failed, 0 skipped`;
+    `syntax-hir-build: 1010 passed, 0 failed, 0 skipped`;
+    `syntax-utf8: 495 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `automata-look: 509 passed, 0 failed, 0 skipped`;
+    `automata-captures: 156 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 25 passed, 0 failed, 1175 skipped` (no engine registered).
+  - Mutation check, one at a time, then reverted: explicit slot offset `(i - 1) * 2` as
+    `i * 2` (9 failed), no fixup offset (33), `toIndex` ignoring the pattern (4), no duplicate
+    check (1), `matches` keeping all slots (1), `clear` keeping the pattern (1), `groupLen` off
+    by one (17), a named group 0 accepted (1), implicit slot `2 * pid + 2` (6), `iter` over
+    group 0 only (3). Survivor: `getGroup` without its single-pattern fast path, which is
+    equivalent (Rust's comment says it is only a shortcut).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none added or removed. Performance notes: none added (`addExplicitGroup` takes the
+  structure apart first so its arrays are updated in place).
+- Next: **P3.5** (NFA and builder). P5.1 and P5.6 are also unblocked.

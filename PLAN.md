@@ -451,7 +451,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `decode_last` of `util/utf8.rs`. `Look` and `LookSet` are regex-syntax's `Hir.Look` and
   `Hir.LookSet` (module header).
 
-### P3.4 `[ ]` Capture groups
+### P3.4 `[x]` Capture groups
 - Depends on: P1.4
 - Rust: `regex-automata-0.4.15/src/util/captures.rs`
 - Lean: `Leangrep/RegexAutomata/Util/Captures.lean`: `GroupInfo` (slot layout, name and index
