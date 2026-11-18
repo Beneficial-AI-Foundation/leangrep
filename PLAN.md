@@ -867,7 +867,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- flags` passes with 0 failed with the `defs.rs` test of every core
   flag ported (about 40 tests), and a check that all 104 flag names are known to the parser.
 
-### P9.4 `[ ]` HiArgs
+### P9.4 `[x]` HiArgs
 - Depends on: P9.3, P8.5, P6.4
 - Rust: `ripgrep/crates/core/flags/hiargs.rs`, `ripgrep/crates/cli/src/lib.rs`, `wtr.rs`
 - Lean: `Leangrep/Core/Flags/HiArgs.lean`, `Leangrep/Cli.lean` (stdin and terminal

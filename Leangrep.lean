@@ -82,6 +82,10 @@ import Leangrep.Walkdir
 import Leangrep.Lexopt
 import Leangrep.Core.Flags.Parse
 import Leangrep.Ignore.IO.Walk
+import Leangrep.Cli
+import Leangrep.Cli.Wtr
+import Leangrep.Core.Search
+import Leangrep.Core.Flags.HiArgs
 
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.

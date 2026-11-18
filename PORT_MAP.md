@@ -213,8 +213,8 @@ Rust paths are relative to `reference/ripgrep/crates/cli/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `lib.rs` | 206 | `Leangrep/Cli.lean` | P9.4 | not started | Stdin and terminal detection (D-014). |
-| `wtr.rs` | 96 | `Leangrep/Cli/Wtr.lean` | P9.4 | not started |  |
+| `lib.rs` | 206 | `Leangrep/Cli.lean` | P9.4 | done | `is_readable_stdin` by the D-014 heuristic; terminal detection is `IO.FS.Stream.isTty` at the call sites. Deprecated `is_tty_*` not ported. |
+| `wtr.rs` | 96 | `Leangrep/Cli/Wtr.lean` | P9.4 | done | No colour until P11.1; `StandardStream` names its buffering, `write` flushes when line buffered. |
 | `escape.rs` | 14 | `Leangrep/Cli/Escape.lean` | P11.4 | not started |  |
 | `human.rs` | 78 | `Leangrep/Cli/Human.lean` | P11.9 | not started |  |
 | `pattern.rs` | 87 | `Leangrep/Cli/Pattern.lean` | P11.11 | not started |  |
@@ -282,7 +282,7 @@ Rust paths are relative to `reference/ripgrep/crates/core/`.
 | `flags/parse.rs` | 317 | `Leangrep/Core/Flags/Parse.lean` | P9.2 | partial | `Parser`, `FlagMap`, `FlagInfo`, `parse_low_raw`, `lookup`, `ParseResult` done; `checkSupported` (not in Rust) rejects later/skip-tier flags after parsing (P9.3). `parse`/`parse_low` in P9.4/P9.5; flag-name suggestions and `set_log_levels` in P11.12. |
 | `flags/lowargs.rs` | 412 | `Leangrep/Core/Flags/LowArgs.lean` | P9.2, P9.3 | partial | All types and `LowArgs` except skip-tier fields and `colors`. Separators' `new`, `SortMode::supported`, `to_termcolor` wait for their later-tier flags. |
 | `flags/defs.rs` | 6,549 | `Leangrep/Core/Flags/Defs.lean` | P9.2, P9.3, P11 | partial | All 104 flags with names, docs and tier (P9.2, P9.3); every core flag's `update` and `convert`. Later/skip-tier `update`s do nothing (except `-f`, `--passthru`, `--count-matches`, `--json`) until Phase 11. Long help text is not ported (D-015). |
-| `flags/hiargs.rs` | 1,075 | `Leangrep/Core/Flags/HiArgs.lean` | P9.4 | not started |  |
+| `flags/hiargs.rs` | 1,075 | `Leangrep/Core/Flags/HiArgs.lean` | P9.4 | done | `State` carries the stdin probe (tests); `threads` always 1 (D-009); skip-tier fields dropped; builders return configs (`matcherBuilder`, `searcherConfig`, `printer*Config`, `walkBuilder`). `-f` and JSON stubbed (P11.11, P11.8); `sort`, `SortMode::supported` in P11.9; `haystack_builder`, `search_worker` in P9.5. |
 | `flags/config.rs` | 81 | `Leangrep/Core/Flags/Config.lean` | P11.11 | not started |  |
 | `flags/doc/help.rs` | 203 | `Leangrep/Core/Flags/Doc/Help.lean` | P9.6 | not started | Own text (D-015). |
 | `flags/doc/version.rs` | 111 | `Leangrep/Core/Flags/Doc/Version.lean` | P9.6 | not started | Own text (D-015). |
@@ -290,7 +290,7 @@ Rust paths are relative to `reference/ripgrep/crates/core/`.
 | `flags/doc/mod.rs` | 26 | - | - | skipped | Module glue. |
 | `flags/complete/` | 265 | - | - | skipped | `--generate` (SCOPE.md: skip). |
 | `main.rs` | 338 | `Leangrep/Core/Main.lean`, `Main.lean` | P6.5, P9.5 | stub | `Main.lean` holds the P6.5 thin slice (`[-n] [-c] [-i] PATTERN FILE...`, the exit-code rule of `run`); P9.5 replaces it. `search_parallel` and `files_parallel` skipped (out of scope). |
-| `search.rs` | 319 | `Leangrep/Core/Search.lean` | P9.5 | not started | Preprocessor and decompression paths skipped. |
+| `search.rs` | 319 | `Leangrep/Core/Search.lean` | P9.4, P9.5 | in progress | `PatternMatcher` and `Printer` (no JSON) in P9.4; the worker in P9.5. Preprocessor and decompression paths skipped. |
 | `haystack.rs` | 92 | `Leangrep/Core/Haystack.lean` | P9.5 | not started |  |
 | `messages.rs` | 84 | `Leangrep/Core/Messages.lean` | P9.5 | not started |  |
 | `logger.rs` | 53 | `Leangrep/Core/Logger.lean` | P11.12 | not started |  |

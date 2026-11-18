@@ -1,0 +1,214 @@
+import Leangrep.Core.Flags.Parse
+import Leangrep.Core.Flags.HiArgs
+import Tests.Harness
+
+/-!
+Suite `flags-hiargs` (PLAN.md P9.4): values `HiArgs` derives from combinations of arguments,
+path count and terminal state. Each check names the rule of `ripgrep/crates/core/flags/hiargs.rs`
+it follows. Rust has no unit tests for `hiargs.rs`; these stand in for them.
+
+Paths: `/` is a directory; `nofile-a`, `nofile-b` do not exist, which `Paths` counts as files
+(`!is_dir()`).
+-/
+namespace Tests.HiArgs
+open Leangrep Leangrep.Core.Flags
+
+/-- Parse `args`, then build `HiArgs` with stdout a terminal or not and stdin readable or not. -/
+def hi (args : List String) (tty := false) (readable := false) (set : LowArgs → LowArgs := id) :
+    IO (Except String HiArgs) := do
+  match parseLowRaw args with
+  | .error e => return .error s!"parse: {e}"
+  | .ok low =>
+    let low := set low
+    let state : State := { isTerminalStdout := tty, cwd := "/tmp", readableStdin := pure readable }
+    (HiArgs.fromLowArgs state low).run
+
+/-- Check one derived value. -/
+def derives [BEq α] [Repr α] (rule : String) (args : List String) (field : HiArgs → α)
+    (expected : α) (tty := false) (readable := false) (set : LowArgs → LowArgs := id) :
+    TestM Unit := do
+  let name := s!"{rule} {args} tty={tty} readable={readable}"
+  match ← hi args tty readable set with
+  | .ok h => checkEq name (field h) expected
+  | .error e => fail name s!"unexpected error: {e}"
+
+def errors (rule : String) (args : List String) (readable := false) : TestM Unit := do
+  match ← hi args (readable := readable) with
+  | .ok _ => fail s!"{rule} {args}" "expected an error"
+  | .error _ => pass
+
+-- Later-tier flags parse but their `update` waits for Phase 11, so these set fields directly.
+def vimgrep (l : LowArgs) : LowArgs := { l with vimgrep := true }
+def nullData (l : LowArgs) : LowArgs := { l with nullData := true }
+def crlf (l : LowArgs) : LowArgs := { l with crlf := true }
+
+def bytes? (b : Option ByteArray) : Option (List UInt8) := b.map (·.toList)
+
+def run : TestM Unit := do
+  -- `heading`: default is "stdout is a terminal and not --vimgrep".
+  derives "heading" ["a", "/"] (·.heading) true (tty := true)
+  derives "heading" ["a", "/"] (·.heading) false
+  derives "heading" ["--heading", "a", "/"] (·.heading) true
+  derives "heading" ["--no-heading", "a", "/"] (·.heading) false (tty := true)
+  derives "heading" ["--heading", "a", "/"] (·.heading) false (tty := true) (set := vimgrep)
+
+  -- `color`: `auto` becomes `never` when stdout is not a terminal.
+  derives "color" ["a"] (·.color) .never
+  derives "color" ["a"] (·.color) .auto (tty := true)
+  derives "color" ["a"] (·.color) .always (set := ({ · with color := .always }))
+
+  -- `column`: `low.column.unwrap_or(low.vimgrep)`.
+  derives "column" ["a"] (·.column) false
+  derives "column" ["a"] (·.column) true (set := vimgrep)
+  derives "column" ["--no-column", "a"] (·.column) false (set := vimgrep)
+
+  -- `line_number`: on a terminal for standard search, except when only stdin is searched;
+  -- also with `--column`/`--vimgrep`; never for -q, -l, -L, -c, --count-matches.
+  derives "line_number" ["a", "/"] (·.lineNumber) true (tty := true)
+  derives "line_number" ["a", "/"] (·.lineNumber) false
+  derives "line_number" ["a"] (·.lineNumber) false (tty := true) (readable := true)
+  derives "line_number" ["a"] (·.lineNumber) true (tty := true)
+  derives "line_number" ["a", "-"] (·.lineNumber) false (tty := true)
+  derives "line_number" ["--column", "a", "/"] (·.lineNumber) true
+  derives "line_number" ["a", "/"] (·.lineNumber) true (set := vimgrep)
+  derives "line_number" ["-c", "a", "/"] (·.lineNumber) false (tty := true)
+  derives "line_number" ["-l", "a", "/"] (·.lineNumber) false (tty := true)
+  derives "line_number" ["-q", "a", "/"] (·.lineNumber) false (tty := true)
+  derives "line_number" ["-N", "a", "/"] (·.lineNumber) false (tty := true)
+  derives "line_number" ["-n", "a", "/"] (·.lineNumber) true
+  derives "line_number" ["--json", "a", "/"] (·.lineNumber) true
+
+  -- `Paths::from_low_args`: explicit paths; otherwise stdin if readable in search mode, else ./
+  derives "paths" ["a", "nofile-a", "/"] (·.paths)
+    { paths := #["nofile-a", "/"], hasImplicitPath := false, isOneFile := false }
+  derives "paths" ["a", "nofile-a"] (·.paths)
+    { paths := #["nofile-a"], hasImplicitPath := false, isOneFile := true }
+  derives "paths" ["a", "/"] (·.paths) { paths := #["/"], hasImplicitPath := false, isOneFile := false }
+  derives "paths" ["a", "-"] (·.paths) { paths := #["-"], hasImplicitPath := false, isOneFile := true }
+  derives "paths" ["a"] (·.paths) { paths := #["./"], hasImplicitPath := true, isOneFile := false }
+  derives "paths" ["a"] (·.paths) { paths := #["-"], hasImplicitPath := true, isOneFile := true }
+    (readable := true)
+  derives "paths" ["--files"] (·.paths) { paths := #["./"], hasImplicitPath := true, isOneFile := false }
+    (readable := true)
+  derives "paths" ["--files", "a"] (·.paths.paths) #["a"]
+  derives "is_only_stdin" ["a"] (·.paths.isOnlyStdin) true (readable := true)
+
+  -- `Patterns::from_low_args`: the first positional unless -e; -e patterns deduplicated.
+  derives "patterns" ["a", "b"] (·.patterns.patterns) #["a"]
+  derives "patterns" ["-e", "x", "-e", "y", "-e", "x", "a"] (·.patterns.patterns) #["x", "y"]
+  derives "patterns" ["-e", "x", "a"] (·.paths.paths) #["a"]
+  derives "patterns" ["--files", "a"] (·.patterns.patterns) #[]
+  errors "patterns" []
+  errors "patterns" ["-n"] (readable := true)
+
+  -- `with_filename`: `low.with_filename.unwrap_or(vimgrep || !is_one_file)`.
+  derives "with_filename" ["a", "nofile-a"] (·.withFilename) false
+  derives "with_filename" ["a", "nofile-a", "nofile-b"] (·.withFilename) true
+  derives "with_filename" ["a", "/"] (·.withFilename) true
+  derives "with_filename" ["a"] (·.withFilename) true
+  derives "with_filename" ["a"] (·.withFilename) false (readable := true)
+  derives "with_filename" ["-H", "a", "nofile-a"] (·.withFilename) true
+  derives "with_filename" ["a", "nofile-a"] (·.withFilename) true (set := vimgrep)
+  derives "with_filename" ["-I", "a", "/"] (·.withFilename) false
+
+  -- Mode rewrites: `-v --count-matches` is `--count`; `-o --count` is `--count-matches`.
+  derives "mode" ["-v", "--count-matches", "a"] (·.mode) (.search .count)
+  derives "mode" ["-o", "-c", "a"] (·.mode) (.search .countMatches)
+  derives "mode" ["-c", "a"] (·.mode) (.search .count)
+
+  -- `file_separator`: empty with headings; the context separator with context; else none.
+  derives "file_separator" ["a", "/"] (bytes? ·.fileSeparator) (some []) (tty := true)
+  derives "file_separator" ["a", "/"] (bytes? ·.fileSeparator) none
+  derives "file_separator" ["-A1", "a", "/"] (bytes? ·.fileSeparator) (some "--".toUTF8.toList)
+  derives "file_separator" ["-C0", "a", "/"] (bytes? ·.fileSeparator) none
+  derives "file_separator" ["-A1", "a", "/"] (bytes? ·.fileSeparator) none
+    (set := ({ · with contextSeparator := .disabled }))
+  derives "file_separator" ["--passthru", "a", "/"] (bytes? ·.fileSeparator) none
+  derives "file_separator" ["-l", "a", "/"] (bytes? ·.fileSeparator) none (tty := true)
+  derives "file_separator" ["-A1", "a", "/"] (bytes? ·.printerStandardConfig.separatorSearch)
+    (some "--".toUTF8.toList)
+
+  -- `path_terminator`, `quit_after_match`, `matches_possible`.
+  derives "path_terminator" ["a"] (·.pathTerminator) (some 0) (set := ({ · with null := true }))
+  derives "path_terminator" ["a"] (·.pathTerminator) none
+  derives "path_printer" ["a"] (·.pathPrinterBuilder.terminator) 0 (set := ({ · with null := true }))
+  derives "quit_after_match" ["-q", "a"] (·.quitAfterMatch) true
+  derives "quit_after_match" ["-q", "a"] (·.quitAfterMatch) false (set := ({ · with stats := true }))
+  derives "matches_possible" ["-m0", "a"] (·.matchesPossible) false
+  derives "matches_possible" ["a"] (·.matchesPossible) true
+
+  -- `BinaryDetection::from_low_args`.
+  derives "binary" ["a"] (·.binary) { «explicit» := .convert 0, «implicit» := .quit 0 }
+  derives "binary" ["--binary", "a"] (·.binary) { «explicit» := .convert 0, «implicit» := .convert 0 }
+  derives "binary" ["-a", "a"] (·.binary) { «explicit» := .none, «implicit» := .none }
+  derives "binary" ["a"] (set := nullData) (·.binary) { «explicit» := .none, «implicit» := .none }
+
+  -- `matcher_rust`: NUL banned unless binary detection is off; case and boundary modes.
+  derives "matcher_rust" ["a"] (·.matcherBuilder.config.ban) (some 0)
+  derives "matcher_rust" ["-a", "a"] (·.matcherBuilder.config.ban) none
+  derives "matcher_rust" ["-S", "a"] (·.matcherBuilder.config.caseSmart) true
+  derives "matcher_rust" ["-i", "a"] (·.matcherBuilder.config.caseInsensitive) true
+  derives "matcher_rust" ["-x", "a"] (·.matcherBuilder.config.wholeLine) true
+  derives "matcher_rust" ["-w", "a"] (·.matcherBuilder.config.word) true
+  derives "matcher_rust" ["a"] (·.matcherBuilder.config.lineTerminator) (some (.byte 10))
+  derives "matcher_rust" ["a"] (·.matcherBuilder.config.lineTerminator) (some (.byte 0)) (set := nullData)
+  derives "matcher_rust" ["a"] (·.matcherBuilder.config.lineTerminator) (some .crlf) (set := crlf)
+  derives "matcher_rust" ["a"] (·.matcher.isOk) true
+  derives "suggest_multiline" ["\\n"]
+    (fun h => match h.matcher with
+      | .error e => (e.splitOn "--multiline").length > 1
+      | .ok _ => false) true
+  derives "suggest_text" ["\\x00"]
+    (fun h => match h.matcher with
+      | .error e => (e.splitOn "--text").length > 1
+      | .ok _ => false) true
+
+  -- `searcher`: context, passthru, line terminator.
+  derives "searcher" ["-A2", "-B1", "a"] (fun h => (h.searcherConfig.beforeContext,
+    h.searcherConfig.afterContext)) (1, 2)
+  derives "searcher" ["--passthru", "a"] (·.searcherConfig.passthru) true
+  derives "searcher" ["a"] (·.searcherConfig.lineTerm) (.byte 0) (set := nullData)
+  derives "searcher" ["a"] (·.searcherConfig.lineTerm) .crlf (set := crlf)
+  derives "searcher" ["-m3", "a"] (·.searcherConfig.maxMatches) (some 3)
+
+  -- `printer`: summary kinds by mode, and quiet.
+  let kind (mode : SearchMode) (h : HiArgs) : String :=
+    match h.printer mode {} with
+    | .ok (.summary s) => reprStr s.config.kind
+    | .ok (.standard _) => "standard"
+    | .error _ => "error"
+  derives "printer" ["-l", "a"] (fun h => kind .filesWithMatches h) (reprStr Printer.SummaryKind.pathWithMatch)
+  derives "printer" ["-q", "--files-without-match", "a"] (fun h => kind .filesWithoutMatch h)
+    (reprStr Printer.SummaryKind.quietWithoutMatch)
+  derives "printer" ["-q", "a"] (fun h => kind .standard h) (reprStr Printer.SummaryKind.quietWithMatch)
+  derives "printer" ["a"] (fun h => kind .standard h) "standard"
+  derives "printer_summary" ["-c", "a"] (set := ({ · with includeZero := true })) (·.printerSummaryConfig .count |>.excludeZero) false
+
+  -- `stdout`: line buffered on a terminal, block buffered otherwise, unless asked.
+  derives "stdout" ["a"] (·.stdout) Cli.stdoutBufferedLine (tty := true)
+  derives "stdout" ["a"] (·.stdout) Cli.stdoutBufferedBlock
+  derives "stdout" ["a"] (·.stdout) Cli.stdoutBufferedLine (set := ({ · with buffer := .line }))
+
+  -- `walk_builder`.
+  derives "walk_builder" ["--hidden", "a"] (·.walkBuilder.ignore.hidden) false
+  derives "walk_builder" ["--no-ignore-vcs", "a"] (fun h =>
+    (h.walkBuilder.ignore.gitIgnore, h.walkBuilder.ignore.gitGlobal, h.walkBuilder.ignore.gitExclude))
+    (false, false, false)
+  derives "walk_builder" ["a"] (·.walkBuilder.customIgnoreFilenames) #[".rgignore"]
+  derives "walk_builder" ["--no-ignore-dot", "a"] (·.walkBuilder.customIgnoreFilenames) #[]
+  derives "walk_builder" ["a"] (·.walkBuilder.skipStdout) true
+  derives "walk_builder" ["--files"] (·.walkBuilder.skipStdout) false
+  derives "walk_builder" ["-uu", "a"] (·.walkBuilder.ignore.hidden) false
+  derives "walk_builder" ["--max-depth", "2", "a"] (·.walkBuilder.maxDepth) (some 2)
+  derives "walk_builder" ["a"] (·.walkBuilder.sortByFileName) true
+    (set := ({ · with sort := some { reverse := false, kind := .path } }))
+  derives "walk_builder" ["a"] (·.walkBuilder.sortByFileName) false
+    (set := ({ · with sort := some { reverse := true, kind := .path } }))
+
+  -- `types` and `globs`: errors surface, selections apply.
+  derives "types" ["-trust", "a"] (·.types.len) 1
+  errors "types" ["-tnosuchtype", "a"]
+  derives "globs" ["-g", "*.rs", "a"] (·.globs.numWhitelists) 1
+  errors "globs" ["-g", "a[", "a"]
+
+end Tests.HiArgs

@@ -14,6 +14,8 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable while the searcher refuses multi-line. | P11.7 |
 | `Leangrep/Printer/Standard.lean` (`writeExceededLine`) | `maxColumnsPreview` returns an error (needs grapheme segmentation). | P11.4 |
 | `Leangrep/Printer/Standard.lean` (`StandardSink.replace`) | A `replacement` returns an error. | P11.3 |
+| `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
+| `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8 |
 
 ## Performance notes
 
@@ -2584,3 +2586,42 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing of P9.3. `--hyperlink-format`'s choices are empty (skip tier).
 - Stubs: none added. Performance notes: none.
 - Next: **P9.4** (HiArgs, `Cli.lean`, `Cli/Wtr.lean`).
+
+### Session 56: 2026-11-18: P9.4 HiArgs
+
+- Did:
+  - `Leangrep/Core/Flags/HiArgs.lean` (new, `hiargs.rs`): `State` (`new`, `current_dir`),
+    `Patterns`, `Paths` (with `is_only_stdin`), `BinaryDetection`, `types`, `globs`, `stats`,
+    `HiArgs` and `from_low_args` with every derived default (mode rewrites, color, column,
+    heading, path terminator, quit-after-match, with-filename, file separator, line number);
+    `has_implicit_path`, `matcher` (`matcher_rust` as `matcherBuilder` + `buildMany`,
+    `suggest_multiline`, `suggest_text`), `matches_possible`, `path_printer_builder`,
+    `printer` (+ `printerStandardConfig`, `printerSummaryConfig`), `searcher`
+    (`searcherConfig`), `stdout`, `walk_builder` (a `WalkConfig`).
+  - Lean-specific: `State` carries `readableStdin : IO Bool` so tests choose the terminal and
+    stdin conditions; `threads` is always 1 (D-009), so the search separator always applies.
+    Skip-tier fields dropped; `-f` and JSON are listed stubs (both unreachable behind
+    `checkSupported`); `sort` over haystacks and `SortMode::supported` wait for P11.9;
+    `haystack_builder` and `search_worker` for P9.5.
+  - `Leangrep/Cli.lean` (new, `lib.rs`): `isReadableStdin` (D-014 heuristic).
+    `Leangrep/Cli/Wtr.lean` (new, `wtr.rs`): `StandardStream` without colour.
+    `Leangrep/Core/Search.lean` (new, start of `search.rs`): `PatternMatcher`, `Printer`.
+  - Lean gotcha: inside `namespace Leangrep.Core`, `Printer.X` resolves to the new
+    `Core.Printer`; the printer crate's types are written `Leangrep.Printer.X`.
+  - `Tests/HiArgs.lean` (new, suite `flags-hiargs`): 108 checks of derived values, each
+    naming its `hiargs.rs` rule, over arguments, path count (`/` as a directory, missing
+    names as files), terminal and readable-stdin state. Later-tier flags still parse to
+    nothing (session 55), so those cases set the `LowArgs` field directly.
+- Tests:
+  - `lake build`: `Build completed successfully (265 jobs).`
+  - `lake test` (all 0 failed, skips unchanged): `flags: 1080 passed, 0 failed, 0 skipped`,
+    `flags-hiargs: 108 passed, 0 failed, 0 skipped`.
+  - Mutation checks, then reverted: line numbers on a terminal even for stdin only (2 failed);
+    every single path a file (2 failed); NUL always banned (1 failed).
+  - `scripts/difftest.sh`: `difftest: 66 passed, 53 failed` (unchanged; needs P9.5).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P9.4.
+- Stubs: two added (`-f` patterns, JSON printer). Performance notes: none.
+- Next: **P9.5** (Main: search and `--files`; `Core/Main.lean`, `Search.lean`, `Haystack.lean`,
+  `Messages.lean`; remove the P6.5 slice). `parse_low` must call `checkSupported`; print the
+  `WalkConfig.build` errors as `ignore_message!` does.
