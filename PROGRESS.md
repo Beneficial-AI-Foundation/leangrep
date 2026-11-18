@@ -2358,3 +2358,38 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing the "done when" line asks for. `Ignore.api` waits for P8.5 as planned.
 - Stubs: none added. Performance notes: none.
 - Next: **P8.3** (the directory ignore matcher, `dir.rs`, suite `ignore-dir`).
+
+### Session 50: 2026-11-18: P8.3 The directory ignore matcher
+
+- Did:
+  - `Leangrep/Ignore/Dir.lean` (new, `dir.rs`): `IgnoreInner` (a recursive structure, the
+    parent held by value instead of an `Arc`), `Ignore` (`inner`, `absoluteBase`),
+    `IgnoreBuilder.new` and `build` (`build_with_cwd`; drops the pre-built global gitignore
+    unless `gitGlobal` and `currentDir`), `createGitignore`, `resolveGitCommondir` (linked
+    worktrees), `Ignore.path`/`isRoot`/`parent`/`parents`, `addChildPath`, `addChild`,
+    `hasAnyIgnoreRules`, `matchedIgnore` (both loops, so the absolute-parent half is ready for
+    P8.4), `matched`, `matchedDirEntry`. Also `Pathutil.isHidden` (Unix `is_hidden`, on the
+    path) and `Pathutil.join` (`Path::join`). Reads go through `FileSystem m`.
+  - Not ported (performance only, as Api.lean says): the `compiled` parent cache and
+    `add_child_with_entries`/`IgnoreFilesFound`, so every probe is made.
+  - `Leangrep/Ignore/IO/Dir.lean` (new): `FileSystem IO` (`readBinFile`, `metadata` which
+    follows links, `realPath`).
+  - `Tests/IgnoreDir.lean` (new, suite `ignore-dir`): the 18 `dir.rs` tests the plan names,
+    plus `git_info_exclude_in_linked_worktree` (it exercises `add_child`; P8.4 lists it too),
+    plus extras: precedence against overrides, types and hidden files, `./` stripping,
+    options off, root/parent, and `.ignore` over `.gitignore` inside a repository.
+- Tests:
+  - `lake build`: `Build completed successfully (233 jobs).`
+  - `lake test` (exit 0): every suite as in session 49, plus `ignore-dir: 80 passed, 0 failed,
+    0 skipped`.
+  - Mutation checks, then reverted: `sawGit` never set (1 failed: `stops_at_git_dir`);
+    `.gitignore` above `.ignore` in the final `or` chain (2 failed, only after adding the
+    in-repository extra: Rust's `ignore_over_gitignore` has no `.git`, so it cannot see it);
+    relative commondir not joined (1 failed).
+  - `scripts/difftest.sh`: `difftest: 66 passed, 53 failed` (unchanged; the rest need Phase 9).
+  - `scripts/lint.sh`: `lint: ok`. (The pure-core fence matches the word `IO` on doc-comment
+    continuation lines too, so Dir.lean's header says "I/O half".)
+- Not done: nothing the "done when" line asks for. `add_parents` is P8.4.
+- Stubs: none added. Performance notes: none.
+- Next: **P8.4** (parent directories and global ignore files: `add_parents`, the global
+  gitignore and `parse_excludes_file`, suite `ignore-dir`).

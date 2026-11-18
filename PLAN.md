@@ -796,7 +796,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `overrides.rs`, the 19 `matched!` cases and `test_invalid_defs` of `types.rs`, a check that
   the table has 219 entries, and 10 spot checks of type globs.
 
-### P8.3 `[ ]` The directory ignore matcher
+### P8.3 `[x]` The directory ignore matcher
 - Depends on: P8.2
 - Rust: `ripgrep/crates/ignore/src/dir.rs`
 - Lean: `Leangrep/Ignore/Dir.lean` (pure: `add_child` reads the directory's ignore files
