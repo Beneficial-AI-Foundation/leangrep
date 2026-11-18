@@ -27,7 +27,7 @@ Deliberate differences from the Rust:
   `colors` and `ColorChoice::to_termcolor` (P11.1), `stats` is a `Bool` until `Stats` (P11.8),
   the JSON printer (P11.8), `SortMode::supported` and `sort` over haystacks (P11.9),
   `-f` (`patterns_from_path`, `patterns_from_stdin`: P11.11).
-- `haystack_builder` and `search_worker` come with `Haystack` and `SearchWorker` (P9.5).
+- `search_worker` takes the `StandardStream` the worker writes to (Rust's printer owns it).
   `buffer_writer` is not ported (it is for the parallel searcher).
 - `walk_builder` returns the walk's options; `WalkConfig.build` takes `globs` and `types` and
   returns the `add_ignore` errors for the caller to print (`ignore_message!`).
@@ -332,6 +332,10 @@ Consider enabling text mode with the --text flag (or -a for short). Otherwise,
 binary detection is enabled and matching a NUL byte is impossible."
   else msg
 
+/-- `haystack_builder`. -/
+def haystackBuilder (self : HiArgs) : HaystackBuilder :=
+  { stripDotPrefix := self.paths.hasImplicitPath }
+
 /-- `matcher_rust`'s builder, before `build_many` (separate so tests can inspect it). -/
 def matcherBuilder (self : HiArgs) : GrepRegex.RegexMatcherBuilder := Id.run do
   let mut b := GrepRegex.RegexMatcherBuilder.new
@@ -421,6 +425,12 @@ def searcherConfig (self : HiArgs) : Searcher.Config :=
 
 /-- `searcher`. -/
 def searcher (self : HiArgs) : Searcher := self.searcherConfig.build
+
+/-- `search_worker` (the preprocessor and decompression are skip tier). -/
+def searchWorker (self : HiArgs) (matcher : PatternMatcher) (searcher : Searcher)
+    (printer : Core.Printer) (wtr : Cli.StandardStream) : SearchWorker :=
+  ({ config.binaryExplicit := self.binary.explicit,
+     config.binaryImplicit := self.binary.implicit } : SearchWorkerBuilder).build matcher searcher printer wtr
 
 /-- `stdout`: buffered by line on a terminal, by block otherwise, unless a flag says. -/
 def stdout (self : HiArgs) : Cli.StandardStream :=

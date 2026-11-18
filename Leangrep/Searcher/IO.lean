@@ -3,7 +3,7 @@ import Leangrep.Searcher
 /-!
 The I/O layer of the grep-searcher port: `search_path` and `search_file` of
 `ripgrep/crates/searcher/src/searcher/mod.rs` (`search_file_maybe_path`), and the `Reader`
-instance for a file handle (D-005).
+instances for a file handle and a stream (D-005).
 
 Deliberate differences from Rust:
 - No memory maps (out of scope), so a file is always searched through `searchReader`. Rust's
@@ -14,6 +14,12 @@ Deliberate differences from Rust:
 namespace Leangrep.Searcher
 
 instance : Reader IO.FS.Handle IO where
+  read h n := do
+    try return .ok (← h.read n.toUSize, h)
+    catch e => return .error (toString e)
+
+/-- Stdin and other streams (`search_reader` over `io::stdin()`). -/
+instance : Reader IO.FS.Stream IO where
   read h n := do
     try return .ok (← h.read n.toUSize, h)
     catch e => return .error (toString e)

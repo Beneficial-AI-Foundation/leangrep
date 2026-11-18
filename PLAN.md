@@ -877,7 +877,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   for combinations of arguments, path count and terminal state, each traceable to a rule in
   `hiargs.rs` (named in a comment).
 
-### P9.5 `[ ]` Main: search and `--files`. First usable version
+### P9.5 `[x]` Main: search and `--files`. First usable version
 - Depends on: P9.4
 - Rust: `ripgrep/crates/core/main.rs`, `search.rs`, `haystack.rs`, `messages.rs`
 - Lean: `Leangrep/Core/Main.lean`, `Core/Search.lean`, `Core/Haystack.lean`,

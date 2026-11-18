@@ -9,7 +9,7 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 | Where | What it does now | Replaced by |
 |---|---|---|
-| `Main.lean` | The P6.5 thin slice: only `[-n] [-c] [-i] PATTERN FILE...` (and `-j1 --no-mmap`); anything else exits with 2. | P9.5 |
+| `Leangrep/Core/Main.lean` (`special`) | `-h`/`--help`/`-V`/`--version` print a one-line placeholder and exit 0. | P9.6 |
 | `Leangrep/Searcher.lean` (`searchReader`, `searchSlice`) | A search that needs the multi-line strategy returns an error. | P11.6 |
 | `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable while the searcher refuses multi-line. | P11.7 |
 | `Leangrep/Printer/Standard.lean` (`writeExceededLine`) | `maxColumnsPreview` returns an error (needs grapheme segmentation). | P11.4 |
@@ -2625,3 +2625,42 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Next: **P9.5** (Main: search and `--files`; `Core/Main.lean`, `Search.lean`, `Haystack.lean`,
   `Messages.lean`; remove the P6.5 slice). `parse_low` must call `checkSupported`; print the
   `WalkConfig.build` errors as `ignore_message!` does.
+
+### Session 57: 2026-11-18: P9.5 Main: search and `--files`
+
+- Did:
+  - `Leangrep/Core/Messages.lean` (new, `messages.rs`): the three flags as `IO.Ref`s set at
+    initialisation; `message`, `errMessage`, `ignoreMessage`, `eprintlnLocked` as functions.
+  - `Leangrep/Core/Haystack.lean` (new, `haystack.rs`): `HaystackBuilder` (`build`,
+    `buildFromResult`), `Haystack` (`path` with `./` stripped for implicit paths, `isStdin`,
+    `isDir`/`isExplicit` in `IO`, `isFile`).
+  - `Leangrep/Core/Search.lean`: `SearchWorkerConfig`, `SearchWorkerBuilder`, `SearchResult`,
+    `SearchWorker.search`. Rust's `search_path`/`search_reader` (same body per printer) are one
+    `searchWith` taking the search to run on the sink; after each search the worker writes the
+    printer's output to its `StandardStream`. Preprocessor and decompression skipped.
+  - `Leangrep/Searcher/IO.lean`: a `Reader IO.FS.Stream IO` instance, for stdin.
+  - `HiArgs.lean`: `haystackBuilder`, `searchWorker`. `Parse.lean`: `parse`, `parseLow`
+    (special modes short-circuit, then `checkSupported`; no config file yet), `setLogLevels`
+    (message flags only).
+  - `Leangrep/Core/Main.lean` (new, `main.rs`): `main`, `run` (exit-code rule), `search`,
+    `files`, `types`, `eprintNothingSearched`, `buildWalk` (prints `add_ignore` errors with
+    `ignoreMessage`). `special` is a listed stub until P9.6. `Main.lean` now only calls
+    `Leangrep.Core.main`; the P6.5 slice is gone.
+  - Lean gotcha: in `ExceptT String IO`, `← f` where `f : IO (Except String α)` is taken as an
+    `ExceptT` action (the types unfold to the same thing), so `match ← f` sees `α`. Write
+    `← ExceptT.lift f`.
+- Tests:
+  - `lake build`: `Build completed successfully (271 jobs).`
+  - `lake test` (exit 0, all 0 failed, skips unchanged: `automata-nfa` 3, `searcher-glue` 287,
+    `regex` 462); `flags: 1080 passed`, `flags-hiargs: 108 passed`.
+  - `scripts/difftest.sh testdata/diff/core-*.sh testdata/diff/slice.sh
+    testdata/diff/rgtest-misc.sh`: `difftest: 113 passed, 0 failed`.
+  - `scripts/difftest.sh` (all): `difftest: 113 passed, 6 failed`; the 6 are `later.sh`
+    (later-tier flags, expected to fail until Phase 11).
+  - Checked by hand against rg: stdin search with no path, `-q` on stdin, `-c needle -`, `-n`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: broken-pipe handling (Lean's IO errors carry no kind); a search that fails part
+  way loses that file's already-printed output (D-005 buffering).
+- Stubs: removed the P6.5 slice (`Main.lean`); added `special` in `Core/Main.lean` (P9.6).
+  Performance notes: none.
+- Next: **P9.6** (help and version). Phase 10 tasks are also unblocked.

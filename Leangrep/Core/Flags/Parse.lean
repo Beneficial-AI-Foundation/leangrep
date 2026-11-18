@@ -1,6 +1,8 @@
 import Std.Data.HashMap
 import Leangrep.Lexopt
 import Leangrep.Core.Flags.Defs
+import Leangrep.Core.Flags.HiArgs
+import Leangrep.Core.Messages
 
 /-!
 Port of `ripgrep/crates/core/flags/parse.rs`: command-line arguments to `LowArgs`.
@@ -11,9 +13,10 @@ Deliberate differences from the Rust:
   form (D-015 compares no error text).
 - The parser is a top-level constant, built once like Rust's `OnceLock`.
 - `checkSupported` is not in Rust: see its doc comment.
-- Not yet ported: `parse` and `parse_low` (they read the process arguments and the config
-  file, and build `HiArgs`: P9.4 and P9.5; the config file in P11.11), `set_log_levels`
-  (P11.12), and `suggest`, `find_similar_names`, `jaccard_index`, `ngrams` (the "similar
+- `parse` and `parse_low` take the arguments (Rust reads them from the process) and run in
+  `IO`. `parse_low` does not read `RIPGREP_CONFIG_PATH` yet (the config file is P11.11), and
+  ends with `checkSupported`. `set_log_levels` only sets the message flags (logging is P11.12).
+- Not yet ported: `suggest`, `find_similar_names`, `jaccard_index`, `ngrams` (the "similar
   flags" hint after an unrecognised long flag, P11.12).
 -/
 namespace Leangrep.Core.Flags
@@ -156,6 +159,36 @@ def checkSupported (low : LowArgs) : Except String Unit :=
   match low.unsupported[0]? with
   | some name => throw s!"{name}: flag is not supported"
   | none => pure ()
+
+/-- `set_log_levels`: only the message flags (logging is P11.12). -/
+def setLogLevels (low : LowArgs) : IO Unit := do
+  Messages.setMessages !low.noMessages
+  Messages.setIgnoreMessages !low.noIgnoreMessages
+
+/-- `parse_low`: parse the arguments; a special mode (help, version) short-circuits. -/
+def parseLow (rawargs : List String) : IO (ParseResult LowArgs) := do
+  let low ← match parser.parse rawargs {} with
+    | .ok low => pure low
+    | .error e => return .err e
+  setLogLevels low
+  if let some special := low.special then return .special special
+  -- ponytail: no config file (`RIPGREP_CONFIG_PATH`) yet, P11.11 reads it here.
+  match checkSupported low with
+  | .ok () => return .ok low
+  | .error e => return .err e
+
+/-- `parse`: the arguments to `HiArgs`. -/
+def parse (rawargs : List String) : IO (ParseResult HiArgs) := do
+  match ← parseLow rawargs with
+  | .special mode => return .special mode
+  | .err e => return .err e
+  | .ok low =>
+    let state ← match ← State.new.run with
+      | .ok s => pure s
+      | .error e => return .err e
+    match ← (HiArgs.fromLowArgs state low).run with
+    | .ok hi => return .ok hi
+    | .error e => return .err e
 
 /-- `lookup`: the flag with this long name, alias or negation. -/
 def lookup (name : String) : Option Flag :=

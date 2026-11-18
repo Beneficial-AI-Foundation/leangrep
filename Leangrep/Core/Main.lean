@@ -1,0 +1,120 @@
+import Leangrep.Core.Flags.Parse
+import Leangrep.Core.Flags.HiArgs
+import Leangrep.Core.Messages
+
+/-!
+Port of `ripgrep/crates/core/main.rs`: parse the arguments, then search, list files or list
+types, and choose the exit code.
+
+Deliberate differences from the Rust:
+
+- Single-threaded only (D-009): `search_parallel` and `files_parallel` are not ported.
+- `run` and the modes are in `ExceptT String IO`; an error is printed with `rg: ` and exits 2.
+  Rust's broken-pipe checks (exit 0, or stop writing) are not ported: Lean's stdout reports
+  no error kind to tell a broken pipe apart.
+- `sort` over haystacks waits for P11.9 and `print_stats` for P11.8: `checkSupported` rejects
+  `--sort`, `--sortr` and `--stats` first.
+- `generate` (`--generate`, skip tier) is rejected by `checkSupported` before it is reached.
+-/
+namespace Leangrep.Core
+
+open Leangrep.Core.Flags
+
+/-- `eprint_nothing_searched`. -/
+def eprintNothingSearched : IO Unit :=
+  Messages.errMessage "No files were searched, which means ripgrep probably applied a filter \
+    you didn't expect.\nRunning with --debug will show why files are being skipped."
+
+/-- The walker of `walk_builder()?.build()`, printing the `add_ignore` errors as
+`ignore_message!` does. -/
+def buildWalk (args : HiArgs) : IO Ignore.Walk := do
+  let (walk, errs) ← args.walkBuilder.build args.globs args.types
+  for err in errs do Messages.ignoreMessage (toString err)
+  return walk
+
+/-- `search`: search every haystack the walk yields, in order. -/
+def search (args : HiArgs) (mode : SearchMode) : ExceptT String IO Bool := do
+  let haystackBuilder := args.haystackBuilder
+  let mut walk ← buildWalk args
+  let mut matched := false
+  let mut searched := false
+  let matcher ← ExceptT.mk (pure args.matcher)
+  let printer ← ExceptT.mk (pure (args.printer mode {}))
+  let mut searcher := args.searchWorker matcher args.searcher printer args.stdout
+  repeat
+    let (next, walk') ← walk.next
+    walk := walk'
+    let some result := next | break
+    let some haystack ← haystackBuilder.buildFromResult result | continue
+    searched := true
+    match ← ExceptT.lift (searcher.search haystack) with
+    | .error err =>
+      Messages.errMessage s!"{haystack.path}: {err}"
+      continue
+    | .ok (searchResult, searcher') =>
+      searcher := searcher'
+      matched := matched || searchResult.hasMatch
+    if matched && args.quitAfterMatch then break
+  if args.hasImplicitPath && !searched then eprintNothingSearched
+  return matched
+
+/-- `files`: print every haystack the walk yields. -/
+def files (args : HiArgs) : ExceptT String IO Bool := do
+  let haystackBuilder := args.haystackBuilder
+  let mut walk ← buildWalk args
+  let mut matched := false
+  let pathPrinter := args.pathPrinterBuilder.build {}
+  let wtr := args.stdout
+  repeat
+    let (next, walk') ← walk.next
+    walk := walk'
+    let some result := next | break
+    let some haystack ← haystackBuilder.buildFromResult result | continue
+    matched := true
+    if args.quitAfterMatch then break
+    wtr.write (pathPrinter.write haystack.path).wtr.bytes
+  return matched
+
+/-- `types`: print each file type definition; exit 1 if there are none. -/
+def types (args : HiArgs) : IO UInt32 := do
+  let mut count := 0
+  let wtr := args.stdout
+  for def_ in args.types.definitions do
+    count := count + 1
+    wtr.write s!"{def_.name}: {", ".intercalate def_.globs.toList}\n".toUTF8
+  return if count == 0 then 1 else 0
+
+/-- `special`: help and version.
+STUB (PROGRESS.md; P9.6): prints a placeholder until the help and version text exists. -/
+def special (mode : SpecialMode) : IO UInt32 := do
+  let output := match mode with
+    | .helpShort | .helpLong => "leangrep: help is not written yet (P9.6)"
+    | _ => "leangrep 0.0.0 (ripgrep 15.2.0 port)"
+  (← IO.getStdout).putStrLn output
+  return 0
+
+/-- `run`: the exit code, from the parsed arguments. -/
+def run (result : ParseResult HiArgs) : ExceptT String IO UInt32 := do
+  let args ← match result with
+    | .err err => throw err
+    | .special mode => return ← special mode
+    | .ok args => pure args
+  let matched ← match args.mode with
+    | .search m => if !args.matchesPossible then pure false else search args m
+    | .files => files args
+    | .types => return ← types args
+    | .generate _ => throw "--generate: flag is not supported"
+  let errored ← Messages.errored
+  return if matched && (args.quiet || !errored) then 0 else if errored then 2 else 1
+
+/-- `main`. -/
+def main (argv : List String) : IO UInt32 := do
+  let code ← match ← (run (← parse argv)).run with
+    | .ok code => pure code
+    | .error err =>
+      Messages.eprintlnLocked err
+      pure 2
+  (← IO.getStdout).flush
+  return code
+
+end Leangrep.Core

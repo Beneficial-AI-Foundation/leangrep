@@ -86,6 +86,9 @@ import Leangrep.Cli
 import Leangrep.Cli.Wtr
 import Leangrep.Core.Search
 import Leangrep.Core.Flags.HiArgs
+import Leangrep.Core.Messages
+import Leangrep.Core.Haystack
+import Leangrep.Core.Main
 
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.
