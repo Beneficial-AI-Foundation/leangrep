@@ -2072,3 +2072,33 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   (P11.6). Performance notes: none added (`ReadByLine` copies the buffer per fill, covered by
   "Line buffer copies").
 - Next: **P6.1** (printer plumbing). grep-searcher's core tier is complete.
+
+### Session 41: 2026-11-18: P6.1 Printer plumbing
+
+- Did:
+  - `Leangrep/Printer/Util.lean` (new): `Sunk` (`empty`, `fromSinkMatch`, `fromSinkContext`,
+    `lines`; the field is `«matches»`, a Lean keyword), `PrinterPath` (`new`,
+    `withSeparator`, `asBytes`), `DecimalFormatter.new` (`toString`; Rust hand-rolls it only
+    for speed), `trimAsciiPrefix`, `trimLineTerminator` (returns the removed bytes and the
+    trimmed range), `findIterAtInContext` (any monad, matcher error as its message),
+    `MAX_LOOK_AHEAD` (from `lib.rs`, until P6.4). `Replacer` is P11.3, `NiceDuration` P11.8.
+  - `Leangrep/Printer/Counter.lean` (new): `CounterWriter` over `Output` (Rust's field
+    `total_count` is `priorCount`, the method `totalCount`).
+  - `Leangrep/Printer/Path.lean` (new): `PathPrinterConfig` (the builder) and `PathPrinter`,
+    no colour or hyperlink.
+  - `Tests/PrinterUtil.lean` (new suite `printer-util`): `custom_decimal_format`, and checks
+    on `findIterAtInContext` (`$` and `\b` at a line end with and without a terminator, CRLF,
+    a middle line, multi-line not trimming, matches past the range dropped, the
+    `MAX_LOOK_AHEAD` cap at its boundary, a callback that stops), the trimming functions,
+    paths with a custom separator and terminator, `CounterWriter`, `Sunk`.
+- Tests:
+  - `lake build`: `Build completed successfully (197 jobs).`
+  - `lake test` (exit 0): every suite as in session 40, plus
+    `printer-util: 51 passed, 0 failed, 0 skipped`.
+  - Mutation check, one at a time, then reverted: no terminator trim in the single-line
+    branch (2 failed), `trimAsciiPrefix` ignoring the line terminator (2 failed).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none added or removed. Performance notes: none added.
+- Next: **P6.2** (standard printer A). P6.4 (summary printer) is also unblocked.

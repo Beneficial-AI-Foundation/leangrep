@@ -57,6 +57,9 @@ import Leangrep.Searcher.Glue
 import Leangrep.Searcher
 import Leangrep.Searcher.IO
 import Leangrep.Printer.Api
+import Leangrep.Printer.Util
+import Leangrep.Printer.Counter
+import Leangrep.Printer.Path
 import Leangrep.Globset.Api
 import Leangrep.Ignore
 import Leangrep.Ignore.Api

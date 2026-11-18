@@ -194,9 +194,9 @@ Rust paths are relative to `reference/ripgrep/crates/printer/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `util.rs` | 398 | `Leangrep/Printer/Util.lean` | P6.1 | not started | `Replacer` in P11.3. |
-| `path.rs` | 92 | `Leangrep/Printer/Path.lean` | P6.1 | not started |  |
-| `counter.rs` | 74 | `Leangrep/Printer/Counter.lean` | P6.1 | not started |  |
+| `util.rs` | 398 | `Leangrep/Printer/Util.lean` | P6.1 | done | `Replacer` and `replace_with_captures_in_context` in P11.3, `NiceDuration` in P11.8; no hyperlink. `MAX_LOOK_AHEAD` (lib.rs) lives here until P6.4. |
+| `path.rs` | 92 | `Leangrep/Printer/Path.lean` | P6.1 | done | No colour (P11.1) or hyperlinks; the builder is `PathPrinterConfig`. |
+| `counter.rs` | 74 | `Leangrep/Printer/Counter.lean` | P6.1 | done | Wraps `Output` only (D-005). |
 | `standard.rs` | 1,170 | `Leangrep/Printer/Standard.lean`, `Printer/Api.lean` | P1.6, P6.2, P6.3 | in progress | `StandardConfig` done (P1.6; `colors` comes with P11.1). Later-tier options in P11.2 to P11.7. |
 | `summary.rs` | 440 | `Leangrep/Printer/Summary.lean`, `Printer/Api.lean` | P1.6, P6.4 | in progress | `SummaryKind` and `SummaryConfig` done (P1.6). |
 | `color.rs` | 270 | `Leangrep/Printer/Color.lean` | P11.1 | not started |  |

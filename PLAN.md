@@ -693,7 +693,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 
 ## Phase 6: Printer
 
-### P6.1 `[ ]` Printer plumbing
+### P6.1 `[x]` Printer plumbing
 - Depends on: P1.6, P4.3
 - Rust: `ripgrep/crates/printer/src/util.rs`, `path.rs`, `counter.rs`
 - Lean: `Leangrep/Printer/Util.lean` (`Sunk`, `find_iter_at_in_context`, trimming, decimal
