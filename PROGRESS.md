@@ -2552,3 +2552,35 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   (a check on `LowArgs`, or in HiArgs) instead, or keep `-f` accepted at the low level.
 - Stubs: none added. Performance notes: none.
 - Next: **P9.3** (the remaining core flags, every other flag recognised and rejected).
+
+### Session 55: 2026-11-18: P9.3 The remaining core flags
+
+- Did:
+  - `Leangrep/Core/Flags/Defs.lean`: all 104 flags of Rust's `FLAGS`, in Rust's file order
+    and `FLAGS` order, with names, aliases, negations, doc variable, category, short doc and
+    choices (generated from `defs.rs` by a throwaway script, then checked by the suite). Every
+    core flag's `update` is ported, plus `convert.u64`/`convert.usize` (Rust's integer
+    `parse`: optional `+`, digits, at most `u64::MAX`). `Type` is `type_` (keyword).
+  - Later/skip tier: `Flag.supported := false` (new field, `Flags.lean`); the parser pushes
+    the name as written onto `LowArgs.unsupported` (new field) and `checkSupported`
+    (`Parse.lean`, not in Rust) rejects with "flag is not supported" after parsing. This
+    resolves session 54's open problem: core tests combine core flags with `-f`,
+    `--passthru`, `--json`, `--count-matches`, whose `update`s are ported; the other
+    unsupported `update`s do nothing until Phase 11. P9.5's `parse_low` must call
+    `checkSupported` (exit 2).
+  - `Tests/Flags.lean`: the 30 `defs.rs` tests of the remaining core flags with Rust's names
+    (`test_after_context` ... `test_with_filename_no`, incl. `usize::MAX` and overflow),
+    `all_flags_known` (Rust's 104 long names in order, each found by `lookup`; exactly the
+    40 SCOPE.md core flags are `supported`), `unsupported_rejected` (every name, alias, short
+    and negation of each non-core flag parses and is rejected; of each core flag, accepted;
+    `convert` edge cases).
+- Tests:
+  - `lake build`: `Build completed successfully (255 jobs).`
+  - `lake test` (exit 0, all 0 failed, skips unchanged): `flags: 1080 passed, 0 failed, 0 skipped`.
+  - Mutation checks, then reverted: `-u` limit 4 and `u64` bound 2^65 (4 failed); parser never
+    recording unsupported flags (107 failed).
+  - `scripts/difftest.sh`: `difftest: 66 passed, 53 failed` (unchanged; needs P9.5).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P9.3. `--hyperlink-format`'s choices are empty (skip tier).
+- Stubs: none added. Performance notes: none.
+- Next: **P9.4** (HiArgs, `Cli.lean`, `Cli/Wtr.lean`).

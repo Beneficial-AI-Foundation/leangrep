@@ -6,20 +6,101 @@ Port of `ripgrep/crates/core/flags/defs.rs`: every flag, as a `Flag` value, and 
 Deliberate differences from the Rust:
 
 - Each Rust unit struct and its `impl Flag` is one `def` of type `Flag`, named after the
-  struct in lowerCamelCase (`IgnoreCase` is `ignoreCase`), in Rust's file order.
+  struct in lowerCamelCase (`IgnoreCase` is `ignoreCase`; `Type` is `type_`, a keyword), in
+  Rust's file order.
 - `doc_long` is not ported (D-015). The `#[test]` functions are in `Tests/Flags.lean`.
 - Rust asserts `v.unwrap_switch()` in the `update` of a switch with no negation; the parser
   never gives such a flag `switch false`, so here the value is ignored.
-- `convert::string` is gone: values are already `String` (D-008), so a pattern that is not
-  valid UTF-8 cannot reach `update`.
-
-P9.2 ports `-e -f -s -F -i -v -n -N -x -S -w`; P9.3 adds the rest of the core tier.
-(`-f` is later-tier, but `test_regexp` needs it; its update is two lines.)
+- `convert::string` and `convert::str` are gone: values are already `String` (D-008), so a
+  value that is not valid UTF-8 cannot reach `update`. `convert` comes first (Lean needs it
+  declared before use; Rust has it at the end of the file).
+- Later- and skip-tier flags (SCOPE.md) are all here, so the parser recognises every name,
+  with `supported := false`: the parser records them in `LowArgs.unsupported` and
+  `checkSupported` (Parse.lean) rejects them after parsing. Their `update` does nothing,
+  except for `-f`, `--passthru`, `--count-matches` and `--json`, which core-flag tests of
+  `defs.rs` use; Phase 11 ports the rest with each flag. `--hyperlink-format`'s choices
+  (computed from the printer's aliases in Rust) are left empty: it is skip-tier.
 -/
 namespace Leangrep.Core.Flags.Defs
 open Leangrep.Core.Flags
 
-/-- `-s, --case-sensitive` -/
+namespace convert
+
+/-- Rust's `str::parse::<u64>`: an optional `+`, then at least one ASCII digit, at most
+`u64::MAX`. -/
+def u64 (v : String) : Except String Nat := do
+  let ds := if v.startsWith "+" then v.drop 1 else v
+  unless !ds.isEmpty && ds.all Char.isDigit do throw "value is not a valid number"
+  let n := ds.foldl (fun n c => 10 * n + (c.toNat - '0'.toNat)) 0
+  unless n < 2 ^ 64 do throw "value is not a valid number"
+  return n
+
+/-- Rust's `str::parse::<usize>` on a 64-bit target (D-014: Linux), the same as `u64`. -/
+def usize (v : String) : Except String Nat := u64 v
+
+end convert
+
+/-- `--after-context` -/
+def afterContext : Flag where
+  isSwitch := false
+  nameShort := some 'A'
+  nameLong := "after-context"
+  docVariable := some "NUM"
+  docCategory := .output
+  docShort := "Show NUM lines after each match."
+  update v args := do return { args with context := args.context.setAfter (← convert.usize v.unwrapValue) }
+
+/-- `--auto-hybrid-regex` (later or skip tier: rejected after parsing) -/
+def autoHybridRegex : Flag where
+  isSwitch := true
+  nameLong := "auto-hybrid-regex"
+  nameNegated := some "no-auto-hybrid-regex"
+  docCategory := .search
+  docShort := "(DEPRECATED) Use PCRE2 if appropriate."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--before-context` -/
+def beforeContext : Flag where
+  isSwitch := false
+  nameShort := some 'B'
+  nameLong := "before-context"
+  docVariable := some "NUM"
+  docCategory := .output
+  docShort := "Show NUM lines before each match."
+  update v args := do return { args with context := args.context.setBefore (← convert.usize v.unwrapValue) }
+
+/-- `--binary` -/
+def binary : Flag where
+  isSwitch := true
+  nameLong := "binary"
+  nameNegated := some "no-binary"
+  docCategory := .filter
+  docShort := "Search binary files."
+  update v args := .ok { args with binary := if v.unwrapSwitch then .searchAndSuppress else .auto }
+
+/-- `--block-buffered` (later or skip tier: rejected after parsing) -/
+def blockBuffered : Flag where
+  isSwitch := true
+  nameLong := "block-buffered"
+  nameNegated := some "no-block-buffered"
+  docCategory := .output
+  docShort := "Force block buffering."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--byte-offset` (later or skip tier: rejected after parsing) -/
+def byteOffset : Flag where
+  isSwitch := true
+  nameShort := some 'b'
+  nameLong := "byte-offset"
+  nameNegated := some "no-byte-offset"
+  docCategory := .output
+  docShort := "Print the byte offset for each matching line."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--case-sensitive` -/
 def caseSensitive : Flag where
   isSwitch := true
   nameShort := some 's'
@@ -28,7 +109,148 @@ def caseSensitive : Flag where
   docShort := "Search case sensitively (default)."
   update _ args := .ok { args with case := .sensitive }
 
-/-- `-f, --file` -/
+/-- `--color` (later or skip tier: rejected after parsing) -/
+def color : Flag where
+  isSwitch := false
+  nameLong := "color"
+  docVariable := some "WHEN"
+  docCategory := .output
+  docShort := "When to use color."
+  docChoices := #["never", "auto", "always", "ansi"]
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--colors` (later or skip tier: rejected after parsing) -/
+def colors : Flag where
+  isSwitch := false
+  nameLong := "colors"
+  docVariable := some "COLOR_SPEC"
+  docCategory := .output
+  docShort := "Configure color settings and styles."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--column` -/
+def column : Flag where
+  isSwitch := true
+  nameLong := "column"
+  nameNegated := some "no-column"
+  docCategory := .output
+  docShort := "Show column numbers."
+  update v args := .ok { args with column := some v.unwrapSwitch }
+
+/-- `--context` -/
+def context : Flag where
+  isSwitch := false
+  nameShort := some 'C'
+  nameLong := "context"
+  docVariable := some "NUM"
+  docCategory := .output
+  docShort := "Show NUM lines before and after each match."
+  update v args := do return { args with context := args.context.setBoth (← convert.usize v.unwrapValue) }
+
+/-- `--context-separator` (later or skip tier: rejected after parsing) -/
+def contextSeparator : Flag where
+  isSwitch := false
+  nameLong := "context-separator"
+  nameNegated := some "no-context-separator"
+  docVariable := some "SEPARATOR"
+  docCategory := .output
+  docShort := "Set the separator for contextual chunks."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--count` -/
+def count : Flag where
+  isSwitch := true
+  nameShort := some 'c'
+  nameLong := "count"
+  docCategory := .outputModes
+  docShort := "Show count of matching lines for each file."
+  update _ args := .ok { args with mode := args.mode.update (.search .count) }
+
+/-- `--count-matches` (later or skip tier: rejected after parsing) -/
+def countMatches : Flag where
+  isSwitch := true
+  nameLong := "count-matches"
+  docCategory := .outputModes
+  docShort := "Show count of every match for each file."
+  supported := false
+  update _ args := .ok { args with mode := args.mode.update (.search .countMatches) }
+
+/-- `--crlf` (later or skip tier: rejected after parsing) -/
+def crlf : Flag where
+  isSwitch := true
+  nameLong := "crlf"
+  nameNegated := some "no-crlf"
+  docCategory := .search
+  docShort := "Use CRLF line terminators (nice for Windows)."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--debug` (later or skip tier: rejected after parsing) -/
+def debug : Flag where
+  isSwitch := true
+  nameLong := "debug"
+  docCategory := .logging
+  docShort := "Show debug messages."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--dfa-size-limit` (later or skip tier: rejected after parsing) -/
+def dfaSizeLimit : Flag where
+  isSwitch := false
+  nameLong := "dfa-size-limit"
+  docVariable := some "NUM+SUFFIX?"
+  docCategory := .search
+  docShort := "The upper size limit of the regex DFA."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--encoding` (later or skip tier: rejected after parsing) -/
+def encoding : Flag where
+  isSwitch := false
+  nameShort := some 'E'
+  nameLong := "encoding"
+  nameNegated := some "no-encoding"
+  docVariable := some "ENCODING"
+  docCategory := .search
+  docShort := "Specify the text encoding of files to search."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--engine` (later or skip tier: rejected after parsing) -/
+def engine : Flag where
+  isSwitch := false
+  nameLong := "engine"
+  docVariable := some "ENGINE"
+  docCategory := .search
+  docShort := "Specify which regex engine to use."
+  docChoices := #["default", "pcre2", "auto"]
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--field-context-separator` (later or skip tier: rejected after parsing) -/
+def fieldContextSeparator : Flag where
+  isSwitch := false
+  nameLong := "field-context-separator"
+  docVariable := some "SEPARATOR"
+  docCategory := .output
+  docShort := "Set the field context separator."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--field-match-separator` (later or skip tier: rejected after parsing) -/
+def fieldMatchSeparator : Flag where
+  isSwitch := false
+  nameLong := "field-match-separator"
+  docVariable := some "SEPARATOR"
+  docCategory := .output
+  docShort := "Set the field match separator."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--file` (later or skip tier: rejected after parsing) -/
 def file : Flag where
   isSwitch := false
   nameShort := some 'f'
@@ -36,9 +258,35 @@ def file : Flag where
   docVariable := some "PATTERNFILE"
   docCategory := .input
   docShort := "Search for patterns from the given file."
+  supported := false
   update v args := .ok { args with patterns := args.patterns.push (.file v.unwrapValue) }
 
-/-- `-F, --fixed-strings` -/
+/-- `--files` -/
+def files : Flag where
+  isSwitch := true
+  nameLong := "files"
+  docCategory := .otherBehaviors
+  docShort := "Print each file that would be searched."
+  update _ args := .ok { args with mode := args.mode.update .files }
+
+/-- `--files-with-matches` -/
+def filesWithMatches : Flag where
+  isSwitch := true
+  nameShort := some 'l'
+  nameLong := "files-with-matches"
+  docCategory := .outputModes
+  docShort := "Print the paths with at least one match."
+  update _ args := .ok { args with mode := args.mode.update (.search .filesWithMatches) }
+
+/-- `--files-without-match` -/
+def filesWithoutMatch : Flag where
+  isSwitch := true
+  nameLong := "files-without-match"
+  docCategory := .outputModes
+  docShort := "Print the paths that contain zero matches."
+  update _ args := .ok { args with mode := args.mode.update (.search .filesWithoutMatch) }
+
+/-- `--fixed-strings` -/
 def fixedStrings : Flag where
   isSwitch := true
   nameShort := some 'F'
@@ -48,7 +296,107 @@ def fixedStrings : Flag where
   docShort := "Treat all patterns as literals."
   update v args := .ok { args with fixedStrings := v.unwrapSwitch }
 
-/-- `-i, --ignore-case` -/
+/-- `--follow` (later or skip tier: rejected after parsing) -/
+def follow : Flag where
+  isSwitch := true
+  nameShort := some 'L'
+  nameLong := "follow"
+  nameNegated := some "no-follow"
+  docCategory := .filter
+  docShort := "Follow symbolic links."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--generate` (later or skip tier: rejected after parsing) -/
+def generate : Flag where
+  isSwitch := false
+  nameLong := "generate"
+  docVariable := some "KIND"
+  docCategory := .otherBehaviors
+  docShort := "Generate man pages and completion scripts."
+  docChoices := #["man", "complete-bash", "complete-zsh", "complete-fish", "complete-powershell"]
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--glob` -/
+def glob : Flag where
+  isSwitch := false
+  nameShort := some 'g'
+  nameLong := "glob"
+  docVariable := some "GLOB"
+  docCategory := .filter
+  docShort := "Include or exclude file paths."
+  update v args := .ok { args with globs := args.globs.push v.unwrapValue }
+
+/-- `--glob-case-insensitive` (later or skip tier: rejected after parsing) -/
+def globCaseInsensitive : Flag where
+  isSwitch := true
+  nameLong := "glob-case-insensitive"
+  nameNegated := some "no-glob-case-insensitive"
+  docCategory := .filter
+  docShort := "Process all glob patterns case insensitively."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--heading` -/
+def heading : Flag where
+  isSwitch := true
+  nameLong := "heading"
+  nameNegated := some "no-heading"
+  docCategory := .output
+  docShort := "Print matches grouped by each file."
+  update v args := .ok { args with heading := some v.unwrapSwitch }
+
+/-- `--help` -/
+def help : Flag where
+  isSwitch := true
+  nameShort := some 'h'
+  nameLong := "help"
+  docCategory := .output
+  docShort := "Show help output."
+  update _ args := .ok args -- -h and --help are special cases in the parser
+
+/-- `--hidden` -/
+def hidden : Flag where
+  isSwitch := true
+  nameShort := some '.'
+  nameLong := "hidden"
+  nameNegated := some "no-hidden"
+  docCategory := .filter
+  docShort := "Search hidden files and directories."
+  update v args := .ok { args with hidden := v.unwrapSwitch }
+
+/-- `--hostname-bin` (later or skip tier: rejected after parsing) -/
+def hostnameBin : Flag where
+  isSwitch := false
+  nameLong := "hostname-bin"
+  docVariable := some "COMMAND"
+  docCategory := .output
+  docShort := "Run a program to get this system's hostname."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--hyperlink-format` (later or skip tier: rejected after parsing) -/
+def hyperlinkFormat : Flag where
+  isSwitch := false
+  nameLong := "hyperlink-format"
+  docVariable := some "FORMAT"
+  docCategory := .output
+  docShort := "Set the format of hyperlinks."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--iglob` (later or skip tier: rejected after parsing) -/
+def iglob : Flag where
+  isSwitch := false
+  nameLong := "iglob"
+  docVariable := some "GLOB"
+  docCategory := .filter
+  docShort := "Include/exclude paths case insensitively."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--ignore-case` -/
 def ignoreCase : Flag where
   isSwitch := true
   nameShort := some 'i'
@@ -57,7 +405,37 @@ def ignoreCase : Flag where
   docShort := "Case insensitive search."
   update _ args := .ok { args with case := .insensitive }
 
-/-- `-v, --invert-match` -/
+/-- `--ignore-file` (later or skip tier: rejected after parsing) -/
+def ignoreFile : Flag where
+  isSwitch := false
+  nameLong := "ignore-file"
+  docVariable := some "PATH"
+  docCategory := .filter
+  docShort := "Specify additional ignore files."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--ignore-file-case-insensitive` (later or skip tier: rejected after parsing) -/
+def ignoreFileCaseInsensitive : Flag where
+  isSwitch := true
+  nameLong := "ignore-file-case-insensitive"
+  nameNegated := some "no-ignore-file-case-insensitive"
+  docCategory := .filter
+  docShort := "Process ignore files case insensitively."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--include-zero` (later or skip tier: rejected after parsing) -/
+def includeZero : Flag where
+  isSwitch := true
+  nameLong := "include-zero"
+  nameNegated := some "no-include-zero"
+  docCategory := .output
+  docShort := "Include zero matches in summary output."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--invert-match` -/
 def invertMatch : Flag where
   isSwitch := true
   nameShort := some 'v'
@@ -67,7 +445,31 @@ def invertMatch : Flag where
   docShort := "Invert matching."
   update v args := .ok { args with invertMatch := v.unwrapSwitch }
 
-/-- `-n, --line-number` -/
+/-- `--json` (later or skip tier: rejected after parsing) -/
+def json : Flag where
+  isSwitch := true
+  nameLong := "json"
+  nameNegated := some "no-json"
+  docCategory := .outputModes
+  docShort := "Show search results in a JSON Lines format."
+  supported := false
+  update v args :=
+    if v.unwrapSwitch then .ok { args with mode := args.mode.update (.search .json) }
+    -- --no-json only reverts to the default mode if the mode is JSON.
+    else if args.mode == .search .json then .ok { args with mode := args.mode.update (.search .standard) }
+    else .ok args
+
+/-- `--line-buffered` (later or skip tier: rejected after parsing) -/
+def lineBuffered : Flag where
+  isSwitch := true
+  nameLong := "line-buffered"
+  nameNegated := some "no-line-buffered"
+  docCategory := .output
+  docShort := "Force line buffering."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--line-number` -/
 def lineNumber : Flag where
   isSwitch := true
   nameShort := some 'n'
@@ -76,7 +478,7 @@ def lineNumber : Flag where
   docShort := "Show line numbers."
   update _ args := .ok { args with lineNumber := some true }
 
-/-- `-N, --no-line-number` -/
+/-- `--no-line-number` -/
 def lineNumberNo : Flag where
   isSwitch := true
   nameShort := some 'N'
@@ -85,7 +487,7 @@ def lineNumberNo : Flag where
   docShort := "Suppress line numbers."
   update _ args := .ok { args with lineNumber := some false }
 
-/-- `-x, --line-regexp` -/
+/-- `--line-regexp` -/
 def lineRegexp : Flag where
   isSwitch := true
   nameShort := some 'x'
@@ -94,7 +496,345 @@ def lineRegexp : Flag where
   docShort := "Show matches surrounded by line boundaries."
   update _ args := .ok { args with boundary := some .line }
 
-/-- `-e, --regexp` -/
+/-- `--max-columns` (later or skip tier: rejected after parsing) -/
+def maxColumns : Flag where
+  isSwitch := false
+  nameShort := some 'M'
+  nameLong := "max-columns"
+  docVariable := some "NUM"
+  docCategory := .output
+  docShort := "Omit lines longer than this limit."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--max-columns-preview` (later or skip tier: rejected after parsing) -/
+def maxColumnsPreview : Flag where
+  isSwitch := true
+  nameLong := "max-columns-preview"
+  nameNegated := some "no-max-columns-preview"
+  docCategory := .output
+  docShort := "Show preview for lines exceeding the limit."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--max-count` -/
+def maxCount : Flag where
+  isSwitch := false
+  nameShort := some 'm'
+  nameLong := "max-count"
+  docVariable := some "NUM"
+  docCategory := .search
+  docShort := "Limit the number of matching lines."
+  update v args := do return { args with maxCount := some (← convert.u64 v.unwrapValue) }
+
+/-- `--max-depth` -/
+def maxDepth : Flag where
+  isSwitch := false
+  nameShort := some 'd'
+  nameLong := "max-depth"
+  aliases := #["maxdepth"]
+  docVariable := some "NUM"
+  docCategory := .filter
+  docShort := "Descend at most NUM directories."
+  update v args := do return { args with maxDepth := some (← convert.usize v.unwrapValue) }
+
+/-- `--max-filesize` (later or skip tier: rejected after parsing) -/
+def maxFilesize : Flag where
+  isSwitch := false
+  nameLong := "max-filesize"
+  docVariable := some "NUM+SUFFIX?"
+  docCategory := .filter
+  docShort := "Ignore files larger than NUM in size."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--mmap` -/
+def mmap : Flag where
+  isSwitch := true
+  nameLong := "mmap"
+  nameNegated := some "no-mmap"
+  docCategory := .search
+  docShort := "Search with memory maps when possible."
+  update v args := .ok { args with mmap := if v.unwrapSwitch then .alwaysTryMmap else .never }
+
+/-- `--multiline` (later or skip tier: rejected after parsing) -/
+def multiline : Flag where
+  isSwitch := true
+  nameShort := some 'U'
+  nameLong := "multiline"
+  nameNegated := some "no-multiline"
+  docCategory := .search
+  docShort := "Enable searching across multiple lines."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--multiline-dotall` (later or skip tier: rejected after parsing) -/
+def multilineDotall : Flag where
+  isSwitch := true
+  nameLong := "multiline-dotall"
+  nameNegated := some "no-multiline-dotall"
+  docCategory := .search
+  docShort := "Make '.' match line terminators."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--no-config` (later or skip tier: rejected after parsing) -/
+def noConfig : Flag where
+  isSwitch := true
+  nameLong := "no-config"
+  docCategory := .otherBehaviors
+  docShort := "Never read configuration files."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--no-ignore` -/
+def noIgnore : Flag where
+  isSwitch := true
+  nameLong := "no-ignore"
+  nameNegated := some "ignore"
+  docCategory := .filter
+  docShort := "Don't use ignore files."
+  update v args :=
+    let yes := v.unwrapSwitch
+    .ok { args with noIgnoreDot := yes, noIgnoreExclude := yes, noIgnoreGlobal := yes,
+                    noIgnoreParent := yes, noIgnoreVcs := yes }
+
+/-- `--no-ignore-dot` -/
+def noIgnoreDot : Flag where
+  isSwitch := true
+  nameLong := "no-ignore-dot"
+  nameNegated := some "ignore-dot"
+  docCategory := .filter
+  docShort := "Don't use .ignore or .rgignore files."
+  update v args := .ok { args with noIgnoreDot := v.unwrapSwitch }
+
+/-- `--no-ignore-exclude` (later or skip tier: rejected after parsing) -/
+def noIgnoreExclude : Flag where
+  isSwitch := true
+  nameLong := "no-ignore-exclude"
+  nameNegated := some "ignore-exclude"
+  docCategory := .filter
+  docShort := "Don't use local exclusion files."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--no-ignore-files` (later or skip tier: rejected after parsing) -/
+def noIgnoreFiles : Flag where
+  isSwitch := true
+  nameLong := "no-ignore-files"
+  nameNegated := some "ignore-files"
+  docCategory := .filter
+  docShort := "Don't use --ignore-file arguments."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--no-ignore-global` (later or skip tier: rejected after parsing) -/
+def noIgnoreGlobal : Flag where
+  isSwitch := true
+  nameLong := "no-ignore-global"
+  nameNegated := some "ignore-global"
+  docCategory := .filter
+  docShort := "Don't use global ignore files."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--no-ignore-messages` (later or skip tier: rejected after parsing) -/
+def noIgnoreMessages : Flag where
+  isSwitch := true
+  nameLong := "no-ignore-messages"
+  nameNegated := some "ignore-messages"
+  docCategory := .logging
+  docShort := "Suppress gitignore parse error messages."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--no-ignore-parent` -/
+def noIgnoreParent : Flag where
+  isSwitch := true
+  nameLong := "no-ignore-parent"
+  nameNegated := some "ignore-parent"
+  docCategory := .filter
+  docShort := "Don't use ignore files in parent directories."
+  update v args := .ok { args with noIgnoreParent := v.unwrapSwitch }
+
+/-- `--no-ignore-vcs` -/
+def noIgnoreVcs : Flag where
+  isSwitch := true
+  nameLong := "no-ignore-vcs"
+  nameNegated := some "ignore-vcs"
+  docCategory := .filter
+  docShort := "Don't use ignore files from source control."
+  update v args := .ok { args with noIgnoreVcs := v.unwrapSwitch }
+
+/-- `--no-messages` (later or skip tier: rejected after parsing) -/
+def noMessages : Flag where
+  isSwitch := true
+  nameLong := "no-messages"
+  nameNegated := some "messages"
+  docCategory := .logging
+  docShort := "Suppress some error messages."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--no-pcre2-unicode` (later or skip tier: rejected after parsing) -/
+def noPcre2Unicode : Flag where
+  isSwitch := true
+  nameLong := "no-pcre2-unicode"
+  nameNegated := some "pcre2-unicode"
+  docCategory := .search
+  docShort := "(DEPRECATED) Disable Unicode mode for PCRE2."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--no-require-git` (later or skip tier: rejected after parsing) -/
+def noRequireGit : Flag where
+  isSwitch := true
+  nameLong := "no-require-git"
+  nameNegated := some "require-git"
+  docCategory := .filter
+  docShort := "Use .gitignore outside of git repositories."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--no-unicode` (later or skip tier: rejected after parsing) -/
+def noUnicode : Flag where
+  isSwitch := true
+  nameLong := "no-unicode"
+  nameNegated := some "unicode"
+  docCategory := .search
+  docShort := "Disable Unicode mode."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--null` (later or skip tier: rejected after parsing) -/
+def null : Flag where
+  isSwitch := true
+  nameShort := some '0'
+  nameLong := "null"
+  docCategory := .output
+  docShort := "Print a NUL byte after file paths."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--null-data` (later or skip tier: rejected after parsing) -/
+def nullData : Flag where
+  isSwitch := true
+  nameLong := "null-data"
+  docCategory := .search
+  docShort := "Use NUL as a line terminator."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--one-file-system` (later or skip tier: rejected after parsing) -/
+def oneFileSystem : Flag where
+  isSwitch := true
+  nameLong := "one-file-system"
+  nameNegated := some "no-one-file-system"
+  docCategory := .filter
+  docShort := "Skip directories on other file systems."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--only-matching` -/
+def onlyMatching : Flag where
+  isSwitch := true
+  nameShort := some 'o'
+  nameLong := "only-matching"
+  docCategory := .output
+  docShort := "Print only matched parts of a line."
+  update _ args := .ok { args with onlyMatching := true }
+
+/-- `--path-separator` (later or skip tier: rejected after parsing) -/
+def pathSeparator : Flag where
+  isSwitch := false
+  nameLong := "path-separator"
+  docVariable := some "SEPARATOR"
+  docCategory := .output
+  docShort := "Set the path separator for printing paths."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--passthru` (later or skip tier: rejected after parsing) -/
+def passthru : Flag where
+  isSwitch := true
+  nameLong := "passthru"
+  aliases := #["passthrough"]
+  docCategory := .output
+  docShort := "Print both matching and non-matching lines."
+  supported := false
+  update _ args := .ok { args with context := .passthru }
+
+/-- `--pcre2` (later or skip tier: rejected after parsing) -/
+def pcre2 : Flag where
+  isSwitch := true
+  nameShort := some 'P'
+  nameLong := "pcre2"
+  nameNegated := some "no-pcre2"
+  docCategory := .search
+  docShort := "Enable PCRE2 matching."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--pcre2-version` (later or skip tier: rejected after parsing) -/
+def pcre2Version : Flag where
+  isSwitch := true
+  nameLong := "pcre2-version"
+  docCategory := .otherBehaviors
+  docShort := "Print the version of PCRE2 that ripgrep uses."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--pre` (later or skip tier: rejected after parsing) -/
+def pre : Flag where
+  isSwitch := false
+  nameLong := "pre"
+  nameNegated := some "no-pre"
+  docVariable := some "COMMAND"
+  docCategory := .input
+  docShort := "Search output of COMMAND for each PATH."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--pre-glob` (later or skip tier: rejected after parsing) -/
+def preGlob : Flag where
+  isSwitch := false
+  nameLong := "pre-glob"
+  docVariable := some "GLOB"
+  docCategory := .input
+  docShort := "Include or exclude files from a preprocessor."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--pretty` (later or skip tier: rejected after parsing) -/
+def pretty : Flag where
+  isSwitch := true
+  nameShort := some 'p'
+  nameLong := "pretty"
+  docCategory := .output
+  docShort := "Alias for colors, headings and line numbers."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--quiet` -/
+def quiet : Flag where
+  isSwitch := true
+  nameShort := some 'q'
+  nameLong := "quiet"
+  docCategory := .output
+  docShort := "Do not print anything to stdout."
+  update _ args := .ok { args with quiet := true }
+
+/-- `--regex-size-limit` (later or skip tier: rejected after parsing) -/
+def regexSizeLimit : Flag where
+  isSwitch := false
+  nameLong := "regex-size-limit"
+  docVariable := some "NUM+SUFFIX?"
+  docCategory := .search
+  docShort := "The size limit of the compiled regex."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--regexp` -/
 def regexp : Flag where
   isSwitch := false
   nameShort := some 'e'
@@ -104,7 +844,29 @@ def regexp : Flag where
   docShort := "A pattern to search for."
   update v args := .ok { args with patterns := args.patterns.push (.regexp v.unwrapValue) }
 
-/-- `-S, --smart-case` -/
+/-- `--replace` (later or skip tier: rejected after parsing) -/
+def replace : Flag where
+  isSwitch := false
+  nameShort := some 'r'
+  nameLong := "replace"
+  docVariable := some "REPLACEMENT"
+  docCategory := .output
+  docShort := "Replace matches with the given text."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--search-zip` (later or skip tier: rejected after parsing) -/
+def searchZip : Flag where
+  isSwitch := true
+  nameShort := some 'z'
+  nameLong := "search-zip"
+  nameNegated := some "no-search-zip"
+  docCategory := .input
+  docShort := "Search in compressed files."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--smart-case` -/
 def smartCase : Flag where
   isSwitch := true
   nameShort := some 'S'
@@ -113,7 +875,200 @@ def smartCase : Flag where
   docShort := "Smart case search."
   update _ args := .ok { args with case := .smart }
 
-/-- `-w, --word-regexp` -/
+/-- `--sort-files` (later or skip tier: rejected after parsing) -/
+def sortFiles : Flag where
+  isSwitch := true
+  nameLong := "sort-files"
+  nameNegated := some "no-sort-files"
+  docCategory := .output
+  docShort := "(DEPRECATED) Sort results by file path."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--sort` (later or skip tier: rejected after parsing) -/
+def sort : Flag where
+  isSwitch := false
+  nameLong := "sort"
+  docVariable := some "SORTBY"
+  docCategory := .output
+  docShort := "Sort results in ascending order."
+  docChoices := #["none", "path", "modified", "accessed", "created"]
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--sortr` (later or skip tier: rejected after parsing) -/
+def sortr : Flag where
+  isSwitch := false
+  nameLong := "sortr"
+  docVariable := some "SORTBY"
+  docCategory := .output
+  docShort := "Sort results in descending order."
+  docChoices := #["none", "path", "modified", "accessed", "created"]
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--stats` (later or skip tier: rejected after parsing) -/
+def stats : Flag where
+  isSwitch := true
+  nameLong := "stats"
+  nameNegated := some "no-stats"
+  docCategory := .logging
+  docShort := "Print statistics about the search."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--stop-on-nonmatch` (later or skip tier: rejected after parsing) -/
+def stopOnNonmatch : Flag where
+  isSwitch := true
+  nameLong := "stop-on-nonmatch"
+  docCategory := .search
+  docShort := "Stop searching after a non-match."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--text` -/
+def text : Flag where
+  isSwitch := true
+  nameShort := some 'a'
+  nameLong := "text"
+  nameNegated := some "no-text"
+  docCategory := .search
+  docShort := "Search binary files as if they were text."
+  update v args := .ok { args with binary := if v.unwrapSwitch then .asText else .auto }
+
+/-- `--threads` -/
+def threads : Flag where
+  isSwitch := false
+  nameShort := some 'j'
+  nameLong := "threads"
+  docVariable := some "NUM"
+  docCategory := .search
+  docShort := "Set the approximate number of threads to use."
+  update v args :=
+    do
+    let threads ← convert.usize v.unwrapValue
+    return { args with threads := if threads == 0 then none else some threads }
+
+/-- `--trace` (later or skip tier: rejected after parsing) -/
+def trace : Flag where
+  isSwitch := true
+  nameLong := "trace"
+  docCategory := .logging
+  docShort := "Show trace messages."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--trim` (later or skip tier: rejected after parsing) -/
+def trim : Flag where
+  isSwitch := true
+  nameLong := "trim"
+  nameNegated := some "no-trim"
+  docCategory := .output
+  docShort := "Trim prefix whitespace from matches."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--type` -/
+def type_ : Flag where
+  isSwitch := false
+  nameShort := some 't'
+  nameLong := "type"
+  docVariable := some "TYPE"
+  docCategory := .filter
+  docShort := "Only search files matching TYPE."
+  update v args := .ok { args with typeChanges := args.typeChanges.push (.select v.unwrapValue) }
+
+/-- `--type-add` (later or skip tier: rejected after parsing) -/
+def typeAdd : Flag where
+  isSwitch := false
+  nameLong := "type-add"
+  docVariable := some "TYPESPEC"
+  docCategory := .filter
+  docShort := "Add a new glob for a file type."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--type-clear` (later or skip tier: rejected after parsing) -/
+def typeClear : Flag where
+  isSwitch := false
+  nameLong := "type-clear"
+  docVariable := some "TYPE"
+  docCategory := .filter
+  docShort := "Clear globs for a file type."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--type-not` -/
+def typeNot : Flag where
+  isSwitch := false
+  nameShort := some 'T'
+  nameLong := "type-not"
+  docVariable := some "TYPE"
+  docCategory := .filter
+  docShort := "Do not search files matching TYPE."
+  update v args := .ok { args with typeChanges := args.typeChanges.push (.negate v.unwrapValue) }
+
+/-- `--type-list` (later or skip tier: rejected after parsing) -/
+def typeList : Flag where
+  isSwitch := true
+  nameLong := "type-list"
+  docCategory := .otherBehaviors
+  docShort := "Show all supported file types."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--unrestricted` -/
+def unrestricted : Flag where
+  isSwitch := true
+  nameShort := some 'u'
+  nameLong := "unrestricted"
+  docCategory := .filter
+  docShort := "Reduce the level of \"smart\" filtering."
+  update _ args :=
+    do
+    let args := { args with unrestricted := args.unrestricted + 1 }
+    unless args.unrestricted ≤ 3 do throw "flag can only be repeated up to 3 times"
+    if args.unrestricted == 1 then noIgnore.update (.switch true) args
+    else if args.unrestricted == 2 then hidden.update (.switch true) args
+    else binary.update (.switch true) args
+
+/-- `--version` -/
+def version : Flag where
+  isSwitch := true
+  nameShort := some 'V'
+  nameLong := "version"
+  docCategory := .otherBehaviors
+  docShort := "Print ripgrep's version."
+  update _ args := .ok args -- -V and --version are special cases in the parser
+
+/-- `--vimgrep` (later or skip tier: rejected after parsing) -/
+def vimgrep : Flag where
+  isSwitch := true
+  nameLong := "vimgrep"
+  docCategory := .output
+  docShort := "Print results in a vim compatible format."
+  supported := false
+  update _ args := .ok args -- Phase 11 ports the update with the flag
+
+/-- `--with-filename` -/
+def withFilename : Flag where
+  isSwitch := true
+  nameShort := some 'H'
+  nameLong := "with-filename"
+  docCategory := .output
+  docShort := "Print the file path with each matching line."
+  update _ args := .ok { args with withFilename := some true }
+
+/-- `--no-filename` -/
+def withFilenameNo : Flag where
+  isSwitch := true
+  nameShort := some 'I'
+  nameLong := "no-filename"
+  docCategory := .output
+  docShort := "Never print the path with each matching line."
+  update _ args := .ok { args with withFilename := some false }
+
+/-- `--word-regexp` -/
 def wordRegexp : Flag where
   isSwitch := true
   nameShort := some 'w'
@@ -122,19 +1077,112 @@ def wordRegexp : Flag where
   docShort := "Show matches surrounded by word boundaries."
   update _ args := .ok { args with boundary := some .word }
 
-/-- `FLAGS`, in Rust's order: `-e` and `-f` first, then alphabetical by struct name. -/
+/-- `FLAGS`, in Rust's order: `-e` and `-f` first, then by struct name, deprecated last. -/
 def FLAGS : Array Flag := #[
   regexp,
   file,
+  afterContext,
+  beforeContext,
+  binary,
+  blockBuffered,
+  byteOffset,
   caseSensitive,
+  color,
+  colors,
+  column,
+  context,
+  contextSeparator,
+  count,
+  countMatches,
+  crlf,
+  debug,
+  dfaSizeLimit,
+  encoding,
+  engine,
+  fieldContextSeparator,
+  fieldMatchSeparator,
+  files,
+  filesWithMatches,
+  filesWithoutMatch,
   fixedStrings,
+  follow,
+  generate,
+  glob,
+  globCaseInsensitive,
+  heading,
+  help,
+  hidden,
+  hostnameBin,
+  hyperlinkFormat,
+  iglob,
   ignoreCase,
+  ignoreFile,
+  ignoreFileCaseInsensitive,
+  includeZero,
   invertMatch,
+  json,
+  lineBuffered,
   lineNumber,
   lineNumberNo,
   lineRegexp,
+  maxColumns,
+  maxColumnsPreview,
+  maxCount,
+  maxDepth,
+  maxFilesize,
+  mmap,
+  multiline,
+  multilineDotall,
+  noConfig,
+  noIgnore,
+  noIgnoreDot,
+  noIgnoreExclude,
+  noIgnoreFiles,
+  noIgnoreGlobal,
+  noIgnoreMessages,
+  noIgnoreParent,
+  noIgnoreVcs,
+  noMessages,
+  noRequireGit,
+  noUnicode,
+  null,
+  nullData,
+  oneFileSystem,
+  onlyMatching,
+  pathSeparator,
+  passthru,
+  pcre2,
+  pcre2Version,
+  pre,
+  preGlob,
+  pretty,
+  quiet,
+  regexSizeLimit,
+  replace,
+  searchZip,
   smartCase,
-  wordRegexp
+  sort,
+  sortr,
+  stats,
+  stopOnNonmatch,
+  text,
+  threads,
+  trace,
+  trim,
+  type_,
+  typeNot,
+  typeAdd,
+  typeClear,
+  typeList,
+  unrestricted,
+  version,
+  vimgrep,
+  withFilename,
+  withFilenameNo,
+  wordRegexp,
+  autoHybridRegex,
+  noPcre2Unicode,
+  sortFiles
 ]
 
 end Leangrep.Core.Flags.Defs

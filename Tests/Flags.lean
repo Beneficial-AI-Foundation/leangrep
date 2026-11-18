@@ -2,7 +2,7 @@ import Leangrep.Core.Flags.Parse
 import Tests.Harness
 
 /-!
-Suite `flags` (PLAN.md P9.2): the `#[test]` functions of `ripgrep/crates/core/flags/defs.rs`
+Suite `flags` (PLAN.md P9.2, P9.3): the `#[test]` functions of `ripgrep/crates/core/flags/defs.rs`
 for the flags ported so far, with Rust's names, and the checks of its `mod tests` over
 `FLAGS`. Not ported: `test_regexp`'s invalid-UTF-8 block (arguments are `String`, D-008), and
 `available_shorts` (it only prints).
@@ -106,6 +106,355 @@ def test_word_regexp : TestM Unit := do
   parsesTo n ["-x", "-w"] (·.boundary) (some .word)
   parsesTo n ["-w", "-x"] (·.boundary) (some .line)
 
+/-! P9.3: the `defs.rs` tests of the remaining core flags. -/
+
+def usizeMax : Nat := 2 ^ 64 - 1
+
+/-- The shared shape of `test_after_context`, `test_before_context` and `test_context`. -/
+def contextCases (n long : String) (short : Char) (set : ContextMode → Nat → ContextMode) :
+    TestM Unit := do
+  let mkctx := set default
+  let ctx := (·.context)
+  let s := s!"-{short}"
+  parsesTo n [] ctx default
+  parsesTo n [s!"--{long}", "5"] ctx (mkctx 5)
+  parsesTo n [s!"--{long}=5"] ctx (mkctx 5)
+  parsesTo n [s, "5"] ctx (mkctx 5)
+  parsesTo n [s!"{s}5"] ctx (mkctx 5)
+  parsesTo n [s!"{s}5", s!"{s}10"] ctx (mkctx 10)
+  parsesTo n [s!"{s}5", s!"{s}0"] ctx (mkctx 0)
+  parsesTo n [s!"{s}5", "--passthru"] ctx .passthru
+  parsesTo n ["--passthru", s!"{s}5"] ctx (mkctx 5)
+  parsesTo n [s!"--{long}", toString usizeMax] ctx (mkctx usizeMax)
+  parseErr n [s!"--{long}", toString (usizeMax + 1)]
+
+def test_after_context : TestM Unit :=
+  contextCases "test_after_context" "after-context" 'A' ContextMode.setAfter
+
+def test_before_context : TestM Unit :=
+  contextCases "test_before_context" "before-context" 'B' ContextMode.setBefore
+
+def test_binary : TestM Unit := do
+  let n := "test_binary"
+  let b := (·.binary)
+  parsesTo n [] b .auto
+  parsesTo n ["--binary"] b .searchAndSuppress
+  parsesTo n ["--binary", "--no-binary"] b .auto
+  parsesTo n ["--no-binary", "--binary"] b .searchAndSuppress
+  parsesTo n ["--binary", "-a"] b .asText
+  parsesTo n ["-a", "--binary"] b .searchAndSuppress
+  parsesTo n ["-a", "--no-binary"] b .auto
+
+def test_column : TestM Unit := do
+  let n := "test_column"
+  parsesTo n [] (·.column) none
+  parsesTo n ["--column"] (·.column) (some true)
+  parsesTo n ["--column", "--no-column"] (·.column) (some false)
+  parsesTo n ["--no-column", "--column"] (·.column) (some true)
+
+def test_context : TestM Unit := do
+  let n := "test_context"
+  contextCases n "context" 'C' ContextMode.setBoth
+  -- -A/-B always partially override -C, wherever they appear.
+  let ctx := (·.context)
+  let lim := fun (a : LowArgs) => a.context.getLimited?
+  let d : ContextMode := default
+  parsesTo n ["-A1", "-C5"] ctx ((d.setAfter 1).setBoth 5)
+  parsesTo n ["-A1", "-C5"] lim (some (5, 1))
+  parsesTo n ["-B1", "-C5"] ctx ((d.setBefore 1).setBoth 5)
+  parsesTo n ["-B1", "-C5"] lim (some (1, 5))
+  parsesTo n ["-A1", "-B2", "-C5"] ctx (((d.setBefore 2).setAfter 1).setBoth 5)
+  parsesTo n ["-A1", "-B2", "-C5"] lim (some (2, 1))
+  parsesTo n ["-C5", "-A1"] ctx ((d.setAfter 1).setBoth 5)
+  parsesTo n ["-C5", "-A1"] lim (some (5, 1))
+  parsesTo n ["-C5", "-B1"] ctx ((d.setBefore 1).setBoth 5)
+  parsesTo n ["-C5", "-B1"] lim (some (1, 5))
+  parsesTo n ["-C5", "-A1", "-B2"] ctx (((d.setBefore 2).setAfter 1).setBoth 5)
+  parsesTo n ["-C5", "-A1", "-B2"] lim (some (2, 1))
+
+def test_count : TestM Unit := do
+  let n := "test_count"
+  parsesTo n [] (·.mode) (.search .standard)
+  parsesTo n ["--count"] (·.mode) (.search .count)
+  parsesTo n ["-c"] (·.mode) (.search .count)
+  parsesTo n ["--count-matches", "--count"] (·.mode) (.search .count)
+  parsesTo n ["--count-matches", "-c"] (·.mode) (.search .count)
+
+def test_files : TestM Unit := do
+  let n := "test_files"
+  parsesTo n [] (·.mode) (.search .standard)
+  parsesTo n ["--files"] (·.mode) .files
+
+def test_files_with_matches : TestM Unit := do
+  let n := "test_files_with_matches"
+  parsesTo n [] (·.mode) (.search .standard)
+  parsesTo n ["--files-with-matches"] (·.mode) (.search .filesWithMatches)
+  parsesTo n ["-l"] (·.mode) (.search .filesWithMatches)
+
+def test_files_without_match : TestM Unit := do
+  let n := "test_files_without_match"
+  parsesTo n [] (·.mode) (.search .standard)
+  parsesTo n ["--files-without-match"] (·.mode) (.search .filesWithoutMatch)
+  parsesTo n ["--files-with-matches", "--files-without-match"] (·.mode)
+    (.search .filesWithoutMatch)
+  parsesTo n ["--files-without-match", "--files-with-matches"] (·.mode)
+    (.search .filesWithMatches)
+
+def test_glob : TestM Unit := do
+  let n := "test_glob"
+  let g := (·.globs)
+  parsesTo n [] g #[]
+  parsesTo n ["--glob", "foo"] g #["foo"]
+  parsesTo n ["--glob=foo"] g #["foo"]
+  parsesTo n ["-g", "foo"] g #["foo"]
+  parsesTo n ["-gfoo"] g #["foo"]
+  parsesTo n ["--glob", "-foo"] g #["-foo"]
+  parsesTo n ["--glob=-foo"] g #["-foo"]
+  parsesTo n ["-g", "-foo"] g #["-foo"]
+  parsesTo n ["-g-foo"] g #["-foo"]
+
+def test_heading : TestM Unit := do
+  let n := "test_heading"
+  parsesTo n [] (·.heading) none
+  parsesTo n ["--heading"] (·.heading) (some true)
+  parsesTo n ["--no-heading"] (·.heading) (some false)
+  parsesTo n ["--heading", "--no-heading"] (·.heading) (some false)
+  parsesTo n ["--no-heading", "--heading"] (·.heading) (some true)
+
+def test_help : TestM Unit := do
+  let n := "test_help"
+  parsesTo n [] (·.special) none
+  parsesTo n ["-h"] (·.special) (some .helpShort)
+  parsesTo n ["--help"] (·.special) (some .helpLong)
+  parsesTo n ["-h", "--help"] (·.special) (some .helpLong)
+  parsesTo n ["--help", "-h"] (·.special) (some .helpShort)
+
+def test_hidden : TestM Unit := do
+  let n := "test_hidden"
+  parsesTo n [] (·.hidden) false
+  parsesTo n ["--hidden"] (·.hidden) true
+  parsesTo n ["-."] (·.hidden) true
+  parsesTo n ["-.", "--no-hidden"] (·.hidden) false
+  parsesTo n ["--no-hidden", "-."] (·.hidden) true
+
+def test_max_count : TestM Unit := do
+  let n := "test_max_count"
+  parsesTo n [] (·.maxCount) none
+  parsesTo n ["--max-count", "5"] (·.maxCount) (some 5)
+  parsesTo n ["-m", "5"] (·.maxCount) (some 5)
+  parsesTo n ["-m", "5", "--max-count=10"] (·.maxCount) (some 10)
+  parsesTo n ["-m0"] (·.maxCount) (some 0)
+
+def test_max_depth : TestM Unit := do
+  let n := "test_max_depth"
+  parsesTo n [] (·.maxDepth) none
+  parsesTo n ["--max-depth", "5"] (·.maxDepth) (some 5)
+  parsesTo n ["-d", "5"] (·.maxDepth) (some 5)
+  parsesTo n ["--max-depth", "5", "--max-depth=10"] (·.maxDepth) (some 10)
+  parsesTo n ["--max-depth", "0"] (·.maxDepth) (some 0)
+  parsesTo n ["--maxdepth", "5"] (·.maxDepth) (some 5)
+
+def test_mmap : TestM Unit := do
+  let n := "test_mmap"
+  parsesTo n [] (·.mmap) .auto
+  parsesTo n ["--mmap"] (·.mmap) .alwaysTryMmap
+  parsesTo n ["--no-mmap"] (·.mmap) .never
+  parsesTo n ["--mmap", "--no-mmap"] (·.mmap) .never
+  parsesTo n ["--no-mmap", "--mmap"] (·.mmap) .alwaysTryMmap
+
+def ignores (a : LowArgs) : List Bool :=
+  [a.noIgnoreDot, a.noIgnoreExclude, a.noIgnoreGlobal, a.noIgnoreParent, a.noIgnoreVcs]
+
+def test_no_ignore : TestM Unit := do
+  let n := "test_no_ignore"
+  parsesTo n [] ignores [false, false, false, false, false]
+  parsesTo n ["--no-ignore"] ignores [true, true, true, true, true]
+  parsesTo n ["--no-ignore", "--ignore"] ignores [false, false, false, false, false]
+
+def test_no_ignore_dot : TestM Unit := do
+  let n := "test_no_ignore_dot"
+  parsesTo n [] (·.noIgnoreDot) false
+  parsesTo n ["--no-ignore-dot"] (·.noIgnoreDot) true
+  parsesTo n ["--no-ignore-dot", "--ignore-dot"] (·.noIgnoreDot) false
+
+def test_no_ignore_parent : TestM Unit := do
+  let n := "test_no_ignore_parent"
+  parsesTo n [] (·.noIgnoreParent) false
+  parsesTo n ["--no-ignore-parent"] (·.noIgnoreParent) true
+  parsesTo n ["--no-ignore-parent", "--ignore-parent"] (·.noIgnoreParent) false
+
+def test_no_ignore_vcs : TestM Unit := do
+  let n := "test_no_ignore_vcs"
+  parsesTo n [] (·.noIgnoreVcs) false
+  parsesTo n ["--no-ignore-vcs"] (·.noIgnoreVcs) true
+  parsesTo n ["--no-ignore-vcs", "--ignore-vcs"] (·.noIgnoreVcs) false
+
+def test_only_matching : TestM Unit := do
+  let n := "test_only_matching"
+  parsesTo n [] (·.onlyMatching) false
+  parsesTo n ["--only-matching"] (·.onlyMatching) true
+  parsesTo n ["-o"] (·.onlyMatching) true
+
+def test_quiet : TestM Unit := do
+  let n := "test_quiet"
+  parsesTo n [] (·.quiet) false
+  parsesTo n ["--quiet"] (·.quiet) true
+  parsesTo n ["-q"] (·.quiet) true
+  -- Flags like -l and --json cannot override -q, regardless of order.
+  parsesTo n ["-q", "--json"] (·.quiet) true
+  parsesTo n ["-q", "--files-with-matches"] (·.quiet) true
+  parsesTo n ["-q", "--files-without-match"] (·.quiet) true
+  parsesTo n ["-q", "--count"] (·.quiet) true
+  parsesTo n ["-q", "--count-matches"] (·.quiet) true
+
+def test_text : TestM Unit := do
+  let n := "test_text"
+  let b := (·.binary)
+  parsesTo n [] b .auto
+  parsesTo n ["--text"] b .asText
+  parsesTo n ["-a"] b .asText
+  parsesTo n ["-a", "--no-text"] b .auto
+  parsesTo n ["-a", "--binary"] b .searchAndSuppress
+  parsesTo n ["--binary", "-a"] b .asText
+  parsesTo n ["-a", "--no-binary"] b .auto
+  parsesTo n ["--binary", "--no-text"] b .auto
+
+def test_threads : TestM Unit := do
+  let n := "test_threads"
+  parsesTo n [] (·.threads) none
+  parsesTo n ["--threads", "5"] (·.threads) (some 5)
+  parsesTo n ["-j", "5"] (·.threads) (some 5)
+  parsesTo n ["-j5"] (·.threads) (some 5)
+  parsesTo n ["-j5", "-j10"] (·.threads) (some 10)
+  parsesTo n ["-j5", "-j0"] (·.threads) none
+
+def test_type : TestM Unit := do
+  let n := "test_type"
+  let t := (·.typeChanges)
+  parsesTo n [] t #[]
+  parsesTo n ["--type", "rust"] t #[.select "rust"]
+  parsesTo n ["-t", "rust"] t #[.select "rust"]
+  parsesTo n ["-trust"] t #[.select "rust"]
+  parsesTo n ["-trust", "-tpython"] t #[.select "rust", .select "python"]
+  parsesTo n ["-tabcdefxyz"] t #[.select "abcdefxyz"]
+
+def test_type_not : TestM Unit := do
+  let n := "test_type_not"
+  let t := (·.typeChanges)
+  parsesTo n [] t #[]
+  parsesTo n ["--type-not", "rust"] t #[.negate "rust"]
+  parsesTo n ["-T", "rust"] t #[.negate "rust"]
+  parsesTo n ["-Trust"] t #[.negate "rust"]
+  parsesTo n ["-Trust", "-Tpython"] t #[.negate "rust", .negate "python"]
+  parsesTo n ["-Tabcdefxyz"] t #[.negate "abcdefxyz"]
+  parsesTo n ["-Trust", "-ttoml", "-Tjson"] t #[.negate "rust", .select "toml", .negate "json"]
+
+def test_unrestricted : TestM Unit := do
+  let n := "test_unrestricted"
+  let u := fun (a : LowArgs) => (a.noIgnoreVcs, a.hidden, a.binary)
+  parsesTo n [] u (false, false, .auto)
+  parsesTo n ["--unrestricted"] u (true, false, .auto)
+  parsesTo n ["--unrestricted", "-u"] u (true, true, .auto)
+  parsesTo n ["-uuu"] u (true, true, .searchAndSuppress)
+  parseErr n ["-uuuu"]
+
+def test_version : TestM Unit := do
+  let n := "test_version"
+  parsesTo n [] (·.special) none
+  parsesTo n ["-V"] (·.special) (some .versionShort)
+  parsesTo n ["--version"] (·.special) (some .versionLong)
+  parsesTo n ["-V", "--version"] (·.special) (some .versionLong)
+  parsesTo n ["--version", "-V"] (·.special) (some .versionShort)
+
+def test_with_filename : TestM Unit := do
+  let n := "test_with_filename"
+  parsesTo n [] (·.withFilename) none
+  parsesTo n ["--with-filename"] (·.withFilename) (some true)
+  parsesTo n ["-H"] (·.withFilename) (some true)
+
+def test_with_filename_no : TestM Unit := do
+  let n := "test_with_filename_no"
+  parsesTo n [] (·.withFilename) none
+  parsesTo n ["--no-filename"] (·.withFilename) (some false)
+  parsesTo n ["-I"] (·.withFilename) (some false)
+  parsesTo n ["-I", "-H"] (·.withFilename) (some true)
+  parsesTo n ["-H", "-I"] (·.withFilename) (some false)
+
+/-! P9.3: every flag name is known; later- and skip-tier flags are rejected after parsing. -/
+
+/-- The long names of Rust's `FLAGS`, in its order, copied from `defs.rs`. -/
+def rustLongNames : List String := [
+  "regexp", "file", "after-context", "before-context", "binary", "block-buffered",
+  "byte-offset", "case-sensitive", "color", "colors", "column", "context", "context-separator",
+  "count", "count-matches", "crlf", "debug", "dfa-size-limit", "encoding", "engine",
+  "field-context-separator", "field-match-separator", "files", "files-with-matches",
+  "files-without-match", "fixed-strings", "follow", "generate", "glob", "glob-case-insensitive",
+  "heading", "help", "hidden", "hostname-bin", "hyperlink-format", "iglob", "ignore-case",
+  "ignore-file", "ignore-file-case-insensitive", "include-zero", "invert-match", "json",
+  "line-buffered", "line-number", "no-line-number", "line-regexp", "max-columns",
+  "max-columns-preview", "max-count", "max-depth", "max-filesize", "mmap", "multiline",
+  "multiline-dotall", "no-config", "no-ignore", "no-ignore-dot", "no-ignore-exclude",
+  "no-ignore-files", "no-ignore-global", "no-ignore-messages", "no-ignore-parent",
+  "no-ignore-vcs", "no-messages", "no-require-git", "no-unicode", "null", "null-data",
+  "one-file-system", "only-matching", "path-separator", "passthru", "pcre2", "pcre2-version",
+  "pre", "pre-glob", "pretty", "quiet", "regex-size-limit", "replace", "search-zip",
+  "smart-case", "sort", "sortr", "stats", "stop-on-nonmatch", "text", "threads", "trace", "trim",
+  "type", "type-not", "type-add", "type-clear", "type-list", "unrestricted", "version",
+  "vimgrep", "with-filename", "no-filename", "word-regexp", "auto-hybrid-regex",
+  "no-pcre2-unicode", "sort-files"]
+
+/-- The long names of SCOPE.md's core tier. -/
+def coreLongNames : List String := [
+  "regexp", "ignore-case", "case-sensitive", "smart-case", "fixed-strings", "word-regexp",
+  "line-regexp", "invert-match", "max-count", "text", "binary", "threads", "mmap",
+  "line-number", "no-line-number", "with-filename", "no-filename", "heading", "column",
+  "only-matching", "after-context", "before-context", "context", "quiet", "count",
+  "files-with-matches", "files-without-match", "glob", "type", "type-not", "hidden",
+  "no-ignore", "no-ignore-vcs", "no-ignore-dot", "no-ignore-parent", "unrestricted",
+  "max-depth", "files", "help", "version"]
+
+def accepted (args : List String) : Bool :=
+  match parseLowRaw args >>= checkSupported with
+  | .ok _ => true
+  | .error _ => false
+
+def all_flags_known : TestM Unit := do
+  checkEq "all_flags_known count" rustLongNames.length 104
+  checkEq "all_flags_known FLAGS" (Defs.FLAGS.toList.map (·.nameLong)) rustLongNames
+  for name in rustLongNames do
+    check s!"all_flags_known --{name}" (lookup name).isSome
+  checkEq "core count" coreLongNames.length 40
+  for f in Defs.FLAGS do
+    checkEq s!"tier --{f.nameLong}" f.supported (coreLongNames.contains f.nameLong)
+
+def unsupported_rejected : TestM Unit := do
+  let n := "unsupported_rejected"
+  -- Every name of every flag outside the core tier parses, then is rejected.
+  for f in Defs.FLAGS do
+    if f.supported then continue
+    let value := if f.isSwitch then [] else ["x"]
+    let forms := (f.nameLong :: f.aliases.toList).map (fun l => s!"--{l}" :: value)
+      ++ (f.nameShort.toList.map fun c => s!"-{c}" :: value)
+      ++ (f.nameNegated.toList.map fun l => [s!"--{l}"])
+    for args in forms do
+      check s!"{n} parses {args}" (parseLowRaw args).toBool
+      check s!"{n} rejected {args}" !(accepted args)
+  parsesTo n ["-i", "--json", "-n", "-fx"] (·.unsupported) #["--json", "-f"]
+  -- Every name of every core flag is accepted (-h and -V are special modes).
+  for f in Defs.FLAGS do
+    if !f.supported then continue
+    let value := if f.isSwitch then [] else ["1"]
+    let forms := (f.nameLong :: f.aliases.toList).map (fun l => s!"--{l}" :: value)
+      ++ (f.nameShort.toList.map fun c => s!"-{c}" :: value)
+      ++ (f.nameNegated.toList.map fun l => [s!"--{l}"])
+    for args in forms do
+      check s!"{n} accepted {args}" (accepted args)
+  check s!"{n} -uuu" (accepted ["-uuu"])
+  check s!"{n} convert +5" (accepted ["-m", "+5"])
+  check s!"{n} convert empty" !(accepted ["-m", ""])
+  check s!"{n} convert -1" !(accepted ["-m", "-1"])
+  check s!"{n} convert 1x" !(accepted ["-m", "1x"])
+
 /-! `mod tests` of defs.rs: invariants over `FLAGS`. -/
 
 def isNameChar (c : Char) : Bool := c.isAlphanum || c == '-'
@@ -189,6 +538,38 @@ def run : TestM Unit := do
   test_regexp
   test_smart_case
   test_word_regexp
+  test_after_context
+  test_before_context
+  test_binary
+  test_column
+  test_context
+  test_count
+  test_files
+  test_files_with_matches
+  test_files_without_match
+  test_glob
+  test_heading
+  test_help
+  test_hidden
+  test_max_count
+  test_max_depth
+  test_mmap
+  test_no_ignore
+  test_no_ignore_dot
+  test_no_ignore_parent
+  test_no_ignore_vcs
+  test_only_matching
+  test_quiet
+  test_text
+  test_threads
+  test_type
+  test_type_not
+  test_unrestricted
+  test_version
+  test_with_filename
+  test_with_filename_no
+  all_flags_known
+  unsupported_rejected
   shorts_all_ascii_alphanumeric
   longs_all_ascii_alphanumeric
   shorts_no_duplicates

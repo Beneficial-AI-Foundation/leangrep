@@ -860,7 +860,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `test_fixed_strings`, `test_word_regexp`, `test_line_regexp`, `test_invert_match`,
   `test_line_number`, `test_no_line_number`).
 
-### P9.3 `[ ]` The remaining core flags
+### P9.3 `[x]` The remaining core flags
 - Depends on: P9.2
 - Every other core-tier flag of SCOPE.md. Every later-tier and skip-tier flag is recognised and
   rejected with "flag is not supported" (exit code 2), not "unrecognized flag".

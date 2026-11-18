@@ -279,9 +279,9 @@ Rust paths are relative to `reference/ripgrep/crates/core/`.
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
 | `flags/mod.rs` | 129 | `Leangrep/Core/Flags.lean` | P9.2 | done | `trait Flag` is a `structure Flag`; `doc_long` and `completion_type` not ported (D-015, `--generate` skipped). |
-| `flags/parse.rs` | 317 | `Leangrep/Core/Flags/Parse.lean` | P9.2 | partial | `Parser`, `FlagMap`, `FlagInfo`, `parse_low_raw`, `lookup`, `ParseResult` done. `parse`/`parse_low` in P9.4/P9.5; flag-name suggestions and `set_log_levels` in P11.12. |
+| `flags/parse.rs` | 317 | `Leangrep/Core/Flags/Parse.lean` | P9.2 | partial | `Parser`, `FlagMap`, `FlagInfo`, `parse_low_raw`, `lookup`, `ParseResult` done; `checkSupported` (not in Rust) rejects later/skip-tier flags after parsing (P9.3). `parse`/`parse_low` in P9.4/P9.5; flag-name suggestions and `set_log_levels` in P11.12. |
 | `flags/lowargs.rs` | 412 | `Leangrep/Core/Flags/LowArgs.lean` | P9.2, P9.3 | partial | All types and `LowArgs` except skip-tier fields and `colors`. Separators' `new`, `SortMode::supported`, `to_termcolor` wait for their later-tier flags. |
-| `flags/defs.rs` | 6,549 | `Leangrep/Core/Flags/Defs.lean` | P9.2, P9.3, P11 | partial | P9.2: `-e -f -s -F -i -v -n -N -x -S -w`. Long help text is not ported (D-015). |
+| `flags/defs.rs` | 6,549 | `Leangrep/Core/Flags/Defs.lean` | P9.2, P9.3, P11 | partial | All 104 flags with names, docs and tier (P9.2, P9.3); every core flag's `update` and `convert`. Later/skip-tier `update`s do nothing (except `-f`, `--passthru`, `--count-matches`, `--json`) until Phase 11. Long help text is not ported (D-015). |
 | `flags/hiargs.rs` | 1,075 | `Leangrep/Core/Flags/HiArgs.lean` | P9.4 | not started |  |
 | `flags/config.rs` | 81 | `Leangrep/Core/Flags/Config.lean` | P11.11 | not started |  |
 | `flags/doc/help.rs` | 203 | `Leangrep/Core/Flags/Doc/Help.lean` | P9.6 | not started | Own text (D-015). |

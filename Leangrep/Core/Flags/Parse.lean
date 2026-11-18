@@ -10,6 +10,7 @@ Deliberate differences from the Rust:
 - Errors are `String`. anyhow's `context` is written as `"<context>: <cause>"`, its `{:#}`
   form (D-015 compares no error text).
 - The parser is a top-level constant, built once like Rust's `OnceLock`.
+- `checkSupported` is not in Rust: see its doc comment.
 - Not yet ported: `parse` and `parse_low` (they read the process arguments and the config
   file, and build `HiArgs`: P9.4 and P9.5; the config file in P11.11), `set_log_levels`
   (P11.12), and `suggest`, `find_similar_names`, `jaccard_index`, `ngrams` (the "similar
@@ -133,7 +134,9 @@ where
         | (.ok v, p) => pure (FlagValue.value v, p)
         | (.error e, _) => throw s!"missing value for flag {mat}: {e}"
     match mat.flag.update value args with
-    | .ok args => go p args
+    | .ok args =>
+      go p (if mat.flag.supported then args
+            else { args with unsupported := args.unsupported.push mat.toString })
     | .error e => throw s!"error parsing flag {mat}: {e}"
 
 end Parser
@@ -144,6 +147,15 @@ def parser : Parser := Parser.new
 /-- `parse_low_raw` (test-only in Rust): parse arguments with no config file. -/
 def parseLowRaw (rawargs : List String) : Except String LowArgs :=
   parser.parse rawargs {}
+
+/-- Not in Rust: rejects the later- and skip-tier flags the parser recorded (PLAN.md P9.3).
+`parse_low` (P9.5) calls it after parsing; an error there exits with code 2. Run after
+parsing rather than in each `update`, so the core-flag tests of `defs.rs` that combine a core
+flag with one of these (`-f`, `--passthru`, `--json`, `--count-matches`) still parse. -/
+def checkSupported (low : LowArgs) : Except String Unit :=
+  match low.unsupported[0]? with
+  | some name => throw s!"{name}: flag is not supported"
+  | none => pure ()
 
 /-- `lookup`: the flag with this long name, alias or negation. -/
 def lookup (name : String) : Option Flag :=
