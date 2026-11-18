@@ -730,7 +730,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- printer-summary` passes with 0 failed with the 18 tests of
   `summary.rs` ported, except `quiet_with_stats` (stats, Phase 11).
 
-### P6.5 `[ ]` Thin end-to-end slice (temporary)
+### P6.5 `[x]` Thin end-to-end slice (temporary)
 - Depends on: P6.3, P6.4
 - `Main.lean` accepts exactly `leangrep [-n] [-c] [-i] PATTERN FILE...` plus the harness flags
   `-j1 --no-mmap`, and wires matcher, searcher and printer with rg's defaults for explicit

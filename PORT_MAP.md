@@ -289,7 +289,7 @@ Rust paths are relative to `reference/ripgrep/crates/core/`.
 | `flags/doc/man.rs` | 85 | - | - | skipped | `--generate` (SCOPE.md: skip). |
 | `flags/doc/mod.rs` | 26 | - | - | skipped | Module glue. |
 | `flags/complete/` | 265 | - | - | skipped | `--generate` (SCOPE.md: skip). |
-| `main.rs` | 338 | `Leangrep/Core/Main.lean`, `Main.lean` | P9.5 | not started | `search_parallel` and `files_parallel` skipped (out of scope). |
+| `main.rs` | 338 | `Leangrep/Core/Main.lean`, `Main.lean` | P6.5, P9.5 | stub | `Main.lean` holds the P6.5 thin slice (`[-n] [-c] [-i] PATTERN FILE...`, the exit-code rule of `run`); P9.5 replaces it. `search_parallel` and `files_parallel` skipped (out of scope). |
 | `search.rs` | 319 | `Leangrep/Core/Search.lean` | P9.5 | not started | Preprocessor and decompression paths skipped. |
 | `haystack.rs` | 92 | `Leangrep/Core/Haystack.lean` | P9.5 | not started |  |
 | `messages.rs` | 84 | `Leangrep/Core/Messages.lean` | P9.5 | not started |  |

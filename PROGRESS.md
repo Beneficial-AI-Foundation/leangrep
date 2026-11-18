@@ -9,7 +9,7 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 | Where | What it does now | Replaced by |
 |---|---|---|
-| `Main.lean` | The whole CLI: prints `leangrep: not implemented` to stderr and exits with 2. | P6.5 (thin slice), then P9.5 |
+| `Main.lean` | The P6.5 thin slice: only `[-n] [-c] [-i] PATTERN FILE...` (and `-j1 --no-mmap`); anything else exits with 2. | P9.5 |
 | `Leangrep/Searcher.lean` (`searchReader`, `searchSlice`) | A search that needs the multi-line strategy returns an error. | P11.6 |
 | `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable while the searcher refuses multi-line. | P11.7 |
 | `Leangrep/Printer/Standard.lean` (`writeExceededLine`) | `maxColumnsPreview` returns an error (needs grapheme segmentation). | P11.4 |
@@ -2200,3 +2200,30 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: `quiet_with_stats` (P11.8).
 - Stubs: none added or removed. Performance notes: none added.
 - Next: **P6.5** (thin end-to-end slice).
+
+### Session 45: 2026-11-18: P6.5 Thin end-to-end slice
+
+- Did:
+  - `Main.lean`: the slice. Parses `[-n] [-c] [-i] PATTERN FILE...` (short flags clustered or
+    after the pattern; `-j1`, `--no-mmap` ignored); builds the matcher as `matcher_rust` does
+    for these flags (line terminator `\n`, `multi_line`, `ban_byte(0)`), the searcher with
+    `convert(0)` binary detection (explicit files), and the standard or summary (`count`)
+    printer with paths when there is more than one file. Searches each file with
+    `searchPath`, writes the printer's output after each file, prints `rg: PATH: ERROR` for
+    a file that cannot be read, and exits as `main.rs`'s `run` does (0 matched without
+    errors, 2 errored, 1 otherwise). A bad pattern prints the error and exits 2.
+  - `testdata/diff/slice.sh` (new): 36 cases over the text files of `tree`: one file, several
+    files, `-n`, `-c`, `-i`, CRLF, no trailing newline, Unicode case folding, a non-ASCII and
+    a spaced file name, no match, three bad patterns, missing files mixed with real ones.
+- Tests:
+  - `lake build`: `Build completed successfully (207 jobs).`
+  - `lake test` (exit 0): every suite as in session 44.
+  - `scripts/difftest.sh testdata/diff/slice.sh`: `difftest: 36 passed, 0 failed`.
+    Mutation check, then reverted: paths always printed (17 failed).
+  - `scripts/difftest.sh`: `difftest: 66 passed, 53 failed` (was 2 passed, 81 failed; the
+    rest need the CLI, Phase 9).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for. Stdin, directories and every other flag are
+  rejected (exit 2) until P9.5.
+- Stubs: the `Main.lean` row now describes the slice. Performance notes: none added.
+- Next: **P7.1** (globset), the first task of Phase 7.
