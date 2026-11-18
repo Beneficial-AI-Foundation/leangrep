@@ -501,7 +501,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   with `compile_non_binary_union`, `compile_yes_reverse_unanchored_prefix_with_start_anchor`
   and `compile_no_reverse_unanchored_prefix_with_end_anchor` ported.
 
-### P3.7 `[ ]` Compiler B: repetition
+### P3.7 `[x]` Compiler B: repetition
 - Depends on: P3.6a
 - `c_repetition` and its helpers for every bound, greedy and lazy.
 - Done when: `lake test -- automata-nfa` passes with 0 failed with `compile_repetition` ported,

@@ -1,5 +1,6 @@
 import Leangrep.RegexAutomata.Nfa.Thompson.Compiler
 import Tests.Harness
+import Tests.Golden
 
 /-!
 Suite `automata-nfa` (PLAN.md P3.5 to P3.8): Thompson NFAs and their builder.
@@ -20,9 +21,12 @@ size limit.
 
 P3.6a (`compiler.rs`, `literal_trie.rs`): the Rust tests with their exact state lists, the
 literal trie's `zap` and `maker`, the doc examples that need no search, and `compileOracle`,
-whose dumps were printed by a second throwaway Rust program (PROGRESS.md, session 25). Not
+whose dumps are golden data from the oracle's `nfa` subcommand (TESTING.md section 3). Not
 here: `compile_non_binary_union` and the two reverse prefix tests (reverse NFAs, D-006, PR-1),
 `compile_class_unicode` (P3.8).
+
+P3.7: `compile_repetition` (in `compileBasics`) and the repetition lines of
+`scripts/nfa-corpus.txt` (`compileOracle`).
 -/
 namespace Tests.AutomataNfa
 open Leangrep.RegexAutomata (PatternID StateID SmallIndex)
@@ -540,226 +544,33 @@ def compilerDocs : TestM Unit := do
   checkEq "defaults" (Config.new.getUtf8, Config.new.getWhichCaptures, Config.new.getNfaSizeLimit)
     (true, .all, none)
 
-/-- Not from Rust: NFAs compiled with the default unanchored prefix, as Rust's `Debug` prints
-them (oracle, module header): literal tries with matches inside (chunks), shared prefixes,
-duplicates and multi-byte literals; an alternation with an empty branch (no trie); every
-`WhichCaptures`; several patterns; lazy and bounded repetition. -/
-def oracleCases : List (WhichCaptures × Array String × String) := [
-  (.all, #["sam|samwise"], r#"thompson::NFA(
->000000: binary-union(2, 1)
- 000001: \x00-\xFF => 0
-^000002: capture(pid=0, group=0, slot=0) => 10
- 000003: e => 11
- 000004: s => 3
- 000005: i => 4
- 000006: w => 5
- 000007: binary-union(11, 6)
- 000008: m => 7
- 000009: a => 8
- 000010: s => 9
- 000011: capture(pid=0, group=0, slot=1) => 12
- 000012: MATCH(0)
-
-)
-"#),
-  (.none, #["zapper|z|zap"], r#"thompson::NFA(
->000000: binary-union(10, 1)
- 000001: \x00-\xFF => 0
- 000002: r => 11
- 000003: e => 2
- 000004: p => 3
- 000005: p => 4
- 000006: a => 5
- 000007: p => 11
- 000008: a => 7
- 000009: union(6, 11, 8)
-^000010: z => 9
- 000011: MATCH(0)
-
-)
-"#),
-  (.none, #["bar|baz|foo"], r#"thompson::NFA(
->000000: binary-union(6, 1)
- 000001: \x00-\xFF => 0
- 000002: sparse(r => 7, z => 7)
- 000003: a => 2
- 000004: o => 7
- 000005: o => 4
-^000006: sparse(b => 3, f => 5)
- 000007: MATCH(0)
-
-)
-"#),
-  (.none, #["make|maple|maker"], r#"thompson::NFA(
->000000: binary-union(9, 1)
- 000001: \x00-\xFF => 0
- 000002: r => 10
- 000003: binary-union(10, 2)
- 000004: e => 3
- 000005: e => 10
- 000006: l => 5
- 000007: sparse(k => 4, p => 6)
- 000008: a => 7
-^000009: m => 8
- 000010: MATCH(0)
-
-)
-"#),
-  (.all, #["\\b(sam|samwise)\\b"], r#"thompson::NFA(
->000000: binary-union(2, 1)
- 000001: \x00-\xFF => 0
-^000002: capture(pid=0, group=0, slot=0) => 3
- 000003: WordUnicode => 4
- 000004: capture(pid=0, group=1, slot=2) => 12
- 000005: e => 13
- 000006: s => 5
- 000007: i => 6
- 000008: w => 7
- 000009: binary-union(13, 8)
- 000010: m => 9
- 000011: a => 10
- 000012: s => 11
- 000013: capture(pid=0, group=1, slot=3) => 14
- 000014: WordUnicode => 15
- 000015: capture(pid=0, group=0, slot=1) => 16
- 000016: MATCH(0)
-
-)
-"#),
-  (.implicit, #["abc|ab|a", "a|ab|abc"], r#"thompson::NFA(
->000000: binary-union(18, 1)
- 000001: \x00-\xFF => 0
- 000002: capture(pid=0, group=0, slot=0) => 7
- 000003: c => 8
- 000004: binary-union(3, 8)
- 000005: b => 4
- 000006: binary-union(5, 8)
- 000007: a => 6
- 000008: capture(pid=0, group=0, slot=1) => 9
- 000009: MATCH(0)
- 000010: capture(pid=1, group=0, slot=2) => 15
- 000011: c => 16
- 000012: binary-union(16, 11)
- 000013: b => 12
- 000014: binary-union(16, 13)
- 000015: a => 14
- 000016: capture(pid=1, group=0, slot=3) => 17
- 000017: MATCH(1)
-^000018: binary-union(2, 10)
-
-START(000000): 2
-START(000001): 10
-
-)
-"#),
-  (.all, #["foo|foo|☃x|éy"], r#"thompson::NFA(
->000000: binary-union(2, 1)
- 000001: \x00-\xFF => 0
-^000002: capture(pid=0, group=0, slot=0) => 10
- 000003: o => 11
- 000004: o => 3
- 000005: y => 11
- 000006: \xA9 => 5
- 000007: x => 11
- 000008: \x83 => 7
- 000009: \x98 => 8
- 000010: sparse(f => 4, \xC3 => 6, \xE2 => 9)
- 000011: capture(pid=0, group=0, slot=1) => 12
- 000012: MATCH(0)
-
-)
-"#),
-  (.none, #["ab|cd|"], r#"thompson::NFA(
->000000: binary-union(6, 1)
- 000001: \x00-\xFF => 0
- 000002: a => 3
- 000003: b => 7
- 000004: c => 5
- 000005: d => 7
-^000006: union(2, 4, 7)
- 000007: MATCH(0)
-
-)
-"#),
-  (.all, #["(?P<x>a)|b(c)", "(?i)b+", "^c$", "[a-c]x"], r#"thompson::NFA(
->000000: binary-union(18, 1)
- 000001: \x00-\xFF => 0
- 000002: capture(pid=0, group=0, slot=0) => 10
- 000003: capture(pid=0, group=1, slot=8) => 4
- 000004: a => 5
- 000005: capture(pid=0, group=1, slot=9) => 11
- 000006: b => 7
- 000007: capture(pid=0, group=2, slot=10) => 8
- 000008: c => 9
- 000009: capture(pid=0, group=2, slot=11) => 11
- 000010: binary-union(3, 6)
- 000011: capture(pid=0, group=0, slot=1) => 12
- 000012: MATCH(0)
- 000013: capture(pid=1, group=0, slot=2) => 14
- 000014: sparse(B => 15, b => 15)
- 000015: binary-union(14, 16)
- 000016: capture(pid=1, group=0, slot=3) => 17
- 000017: MATCH(1)
-^000018: union(2, 13, 19, 25)
- 000019: capture(pid=2, group=0, slot=4) => 20
- 000020: Start => 21
- 000021: c => 22
- 000022: End => 23
- 000023: capture(pid=2, group=0, slot=5) => 24
- 000024: MATCH(2)
- 000025: capture(pid=3, group=0, slot=6) => 26
- 000026: a-c => 27
- 000027: x => 28
- 000028: capture(pid=3, group=0, slot=7) => 29
- 000029: MATCH(3)
-
-START(000000): 2
-START(000001): 13
-START(000002): 19
-START(000003): 25
-
-)
-"#),
-  (.all, #["(a*)*?b"], r#"thompson::NFA(
->000000: binary-union(2, 1)
- 000001: \x00-\xFF => 0
-^000002: capture(pid=0, group=0, slot=0) => 8
- 000003: capture(pid=0, group=1, slot=2) => 4
- 000004: binary-union(5, 6)
- 000005: a => 4
- 000006: capture(pid=0, group=1, slot=3) => 7
- 000007: binary-union(9, 3)
- 000008: binary-union(9, 3)
- 000009: b => 10
- 000010: capture(pid=0, group=0, slot=1) => 11
- 000011: MATCH(0)
-
-)
-"#),
-  (.none, #["(?m)^a*?$|x{2,3}"], r#"thompson::NFA(
->000000: binary-union(10, 1)
- 000001: \x00-\xFF => 0
- 000002: StartLF => 3
- 000003: binary-union(5, 4)
- 000004: a => 3
- 000005: EndLF => 11
- 000006: x => 7
- 000007: x => 8
- 000008: binary-union(9, 11)
- 000009: x => 11
-^000010: binary-union(2, 6)
- 000011: MATCH(0)
-
-)
-"#)
-]
-
+/-- Not from Rust: every NFA of `testdata/golden/nfa.jsonl` (corpus `scripts/nfa-corpus.txt`),
+compiled with the default configuration apart from `which_captures`; its `toDebug` must be
+Rust's `Debug` form, or the build must fail with the same message. Session 25's cases (literal
+tries, alternations, captures, several patterns) and P3.7's repetitions, greedy and lazy, of
+every bound. -/
 def compileOracle : TestM Unit := do
-  for (w, patterns, dump) in oracleCases do
-    let name := s!"oracle {w.isAny} {patterns}"
-    match NFA.compiler.configure { whichCaptures := some w } |>.buildMany patterns with
-    | .error e => fail name s!"{e}"
-    | .ok nfa => checkEq name nfa.toDebug dump
+  let records ← Golden.load "nfa"
+  check "oracle records" (records.size ≥ 40) s!"{records.size}"
+  for j in records do
+    let r : Except String _ := do
+      let w ← match ← j.getObjValAs? String "which_captures" with
+        | "all" => pure WhichCaptures.all
+        | "implicit" => pure .implicit
+        | "none" => pure .none
+        | w => throw s!"bad which_captures {w}"
+      let patterns ← j.getObjValAs? (Array String) "patterns"
+      let expected := match j.getObjValAs? String "debug" with
+        | .ok d => d
+        | .error _ => s!"error: {(j.getObjValAs? String "error").toOption.getD ""}"
+      pure (w, patterns, expected)
+    match r with
+    | .error e => fail "oracle record" s!"{e}: {j.compress}"
+    | .ok (w, patterns, expected) =>
+      let actual := match NFA.compiler.configure { whichCaptures := some w } |>.buildMany patterns with
+        | .error e => s!"error: {e}"
+        | .ok nfa => nfa.toDebug
+      checkEq s!"oracle {j.getObjValD "which_captures" |>.compress} {patterns}" actual expected
 
 def run : TestM Unit := do
   alwaysNever

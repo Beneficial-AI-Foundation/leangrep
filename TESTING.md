@@ -146,8 +146,8 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
   neither cargo nor `reference/`. Output is deterministic: rerunning gives identical files.
 - `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
-- Subcommands: `syntax` (P2.1) and `unicode-class` (P2.8), below. Planned: `nfa` (P3.7: the
-  NFA's debug listing), `glob` (P7.2). Add a subcommand when a task needs one, add its line to
+- Subcommands: `syntax` (P2.1), `unicode-class` (P2.8) and `nfa` (P3.7), below. Planned:
+  `glob` (P7.2). Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
   64-bit hash; the Lean test hashes its own output the same way.
@@ -220,6 +220,21 @@ The oracle parses and translates each pattern with default options, so it gets e
 
 The suite parses each pattern with our parser, builds the `ClassQuery` as the translator's
 `hir_unicode_class` does, calls `Unicode.class`, and compares count and hash, or the error.
+
+### `nfa.jsonl` (suite `automata-nfa`)
+
+The oracle links `regex-automata` too (features `std, syntax, nfa-thompson, unicode`; its
+crates.io dependencies are patched to the copies in `reference/`). Corpus:
+`scripts/nfa-corpus.txt`, written by hand, one NFA per line: `all`, `implicit` or `none` (the
+`WhichCaptures`), then each pattern, separated by tabs; `#` lines are comments. New lines go
+at the end. Each line is compiled by `NFA::compiler().configure(..).build_many(..)` with the
+default configuration apart from `which_captures`.
+
+| Field | Meaning |
+|---|---|
+| `which_captures`, `patterns` | The corpus line. |
+| `debug` | The NFA's `Debug` form without its "transition equivalence classes" line (the port has no byte classes); compared with `NFA.toDebug`. |
+| or `error` | The `BuildError`'s message. |
 
 ## 4. Differential tests against rg
 

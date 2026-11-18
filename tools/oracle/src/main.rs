@@ -8,6 +8,8 @@
 //! - `unicode-class`: reads one Unicode class pattern per line (`\p{Greek}`, from
 //!   `scripts/unicode-class-corpus.py`) and writes the class `unicode::class` gives, through
 //!   the parser and translator with default options, or the error. Format in TESTING.md.
+//! - `nfa`: reads `scripts/nfa-corpus.txt` (`<which captures>\t<pattern>\t<pattern>...`)
+//!   and writes the `Debug` form of the Thompson NFA `build_many` compiles, or the error.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -38,8 +40,9 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("syntax") => syntax(),
         Some("unicode-class") => unicode_class(),
+        Some("nfa") => nfa(),
         _ => {
-            eprintln!("usage: oracle syntax|unicode-class < corpus > records");
+            eprintln!("usage: oracle syntax|unicode-class|nfa < corpus > records");
             std::process::exit(2);
         }
     }
@@ -176,6 +179,44 @@ fn unicode_class() {
                 let text: String = ranges.iter().map(|(s, e)| format!("{s:x}-{e:x}\n")).collect();
                 write!(r, ",\"ranges\":{},\"hash\":\"{:016x}\"}}", ranges.len(),
                     fnv1a64(text.as_bytes())).unwrap();
+            }
+        }
+        writeln!(out, "{r}").unwrap();
+    }
+}
+
+/// `{"which_captures":"all","patterns":[..],"debug":D}` with D the NFA's `Debug` form minus
+/// its "transition equivalence classes" line (the port has no byte classes), or `"error"`
+/// with the `BuildError`'s message. Default compiler configuration apart from
+/// `which_captures`. Blank lines and lines starting with `#` are skipped.
+fn nfa() {
+    use regex_automata::nfa::thompson::{WhichCaptures, NFA};
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut fields = line.split('\t');
+        let which = fields.next().unwrap();
+        let patterns: Vec<&str> = fields.collect();
+        let wc = match which {
+            "all" => WhichCaptures::All,
+            "implicit" => WhichCaptures::Implicit,
+            "none" => WhichCaptures::None,
+            w => panic!("{line}: bad which captures {w}"),
+        };
+        let ps: Vec<String> = patterns.iter().map(|p| json_str(p)).collect();
+        let mut r = format!("{{\"which_captures\":\"{which}\",\"patterns\":[{}]", ps.join(","));
+        let config = NFA::config().which_captures(wc);
+        match NFA::compiler().configure(config).build_many(&patterns) {
+            Err(e) => write!(r, ",\"error\":{}}}", json_str(&e.to_string())).unwrap(),
+            Ok(nfa) => {
+                let d = format!("{nfa:?}");
+                let d: String = d.split_inclusive('\n')
+                    .filter(|l| !l.starts_with("transition equivalence classes"))
+                    .collect();
+                write!(r, ",\"debug\":{}}}", json_str(&d)).unwrap();
             }
         }
         writeln!(out, "{r}").unwrap();

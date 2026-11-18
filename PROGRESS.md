@@ -1508,3 +1508,35 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   added.
 - Next: **P3.7** (compiler B: the oracle's `nfa` subcommand and the 12 repetition checks; the
   code is in place). P3.6b waits for Q-10. P5.1 and P5.6 are also unblocked.
+
+### Session 26: 2026-11-18: P3.7 Compiler B: repetition
+
+- Did:
+  - `tools/oracle`: new `nfa` subcommand. It now also links `reference/regex-automata-0.4.15`
+    (features `std, syntax, nfa-thompson, unicode`); `[patch.crates-io]` points its
+    `regex-syntax`, `memchr` and `aho-corasick` at `reference/`, so it still builds offline
+    with no registry cache (memchr and aho-corasick are in the lock file but never built).
+  - `scripts/nfa-corpus.txt` (new, by hand) and `testdata/golden/nfa.jsonl` (42 records,
+    `scripts/gen-golden.sh nfa`): session 25's 11 throwaway-oracle cases, the 12 repetitions
+    of the "done when" line under `all`, and 19 more (lazy bounded, `{0,}`, `{1}`, `{0,1}`,
+    repeated groups and classes, empty-matching subexpressions under `?`, `*`, `+`, `{3,}`,
+    `(?U)`). Regenerating every golden file leaves the other two unchanged.
+  - `Tests/AutomataNfa.lean`: `compileOracle` reads `nfa.jsonl` instead of 200 lines of
+    hard-coded dumps. No change to `Compiler.lean` was needed (repetition was ported in P3.6a).
+  - TESTING.md section 3 documents `nfa.jsonl`.
+- Tests:
+  - `lake build`: `Build completed successfully (123 jobs).`
+  - `lake test` (exit 0): every suite as in session 25 except
+    `automata-nfa: 185 passed, 0 failed, 0 skipped` (153 - 11 inline dumps + 42 records + 1
+    record-count floor); `regex: 25 passed, 0 failed, 1175 skipped` (no engine registered).
+  - Mutation check, one at a time, then reverted: `?` ignoring laziness (2 failed), bounded
+    ignoring laziness (1), `{n,}` looping to the first copy (2), `(x+)?` with `plus` not
+    patched to `empty` (3), `?` alternates swapped (8). Survivors, both equivalent: no `n == 1`
+    case in `cAtLeast` (the extra empty state is removed by `build`) and `cBounded`'s
+    `min == max` shortcut (`cRepetition` sends that case to `cExactly`).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none added or removed. Performance notes: none added.
+- Next: **P3.8** (Unicode classes: `Utf8Compiler`, `map.rs`). P3.6b still waits for Q-10.
+  P5.1 and P5.6 are also unblocked.
