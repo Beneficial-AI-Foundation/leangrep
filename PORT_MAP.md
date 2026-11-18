@@ -289,7 +289,7 @@ Rust paths are relative to `reference/ripgrep/crates/core/`.
 | `flags/doc/man.rs` | 85 | - | - | skipped | `--generate` (SCOPE.md: skip). |
 | `flags/doc/mod.rs` | 26 | - | - | skipped | Module glue. |
 | `flags/complete/` | 265 | - | - | skipped | `--generate` (SCOPE.md: skip). |
-| `main.rs` | 338 | `Leangrep/Core/Main.lean`, `Main.lean` | P6.5, P9.5 | partial | `main`, `run`, `search`, `files`, `types`, `eprint_nothing_searched`. `special` is a stub until P9.6; `print_stats` (P11.8), haystack sorting (P11.9). `search_parallel`, `files_parallel`, `generate` skipped (out of scope). Broken-pipe handling not ported. |
+| `main.rs` | 338 | `Leangrep/Core/Main.lean`, `Main.lean` | P6.5, P9.5, P9.6 | partial | `main`, `run`, `search`, `files`, `types`, `eprint_nothing_searched`, `special`. Not yet: `print_stats` (P11.8), haystack sorting (P11.9). `search_parallel`, `files_parallel`, `generate` skipped (out of scope). Broken-pipe handling not ported. |
 | `search.rs` | 319 | `Leangrep/Core/Search.lean` | P9.4, P9.5 | done | `PatternMatcher`, `Printer` (no JSON until P11.8), `SearchWorker` (`search`; `search_path`/`search_reader` as one `searchWith`), `SearchResult` (no stats until P11.8). Preprocessor and decompression paths skipped. |
 | `haystack.rs` | 92 | `Leangrep/Core/Haystack.lean` | P9.5 | done | `is_dir`/`is_explicit` in `IO`; no debug logging. |
 | `messages.rs` | 84 | `Leangrep/Core/Messages.lean` | P9.5 | done | Globals are `IO.Ref`s; macros are functions. |
