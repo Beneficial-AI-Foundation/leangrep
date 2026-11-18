@@ -284,8 +284,8 @@ Rust paths are relative to `reference/ripgrep/crates/core/`.
 | `flags/defs.rs` | 6,549 | `Leangrep/Core/Flags/Defs.lean` | P9.2, P9.3, P11 | partial | All 104 flags with names, docs and tier (P9.2, P9.3); every core flag's `update` and `convert`. Later/skip-tier `update`s do nothing (except `-f`, `--passthru`, `--count-matches`, `--json`) until Phase 11. Long help text is not ported (D-015). |
 | `flags/hiargs.rs` | 1,075 | `Leangrep/Core/Flags/HiArgs.lean` | P9.4 | done | `State` carries the stdin probe (tests); `threads` always 1 (D-009); skip-tier fields dropped; builders return configs (`matcherBuilder`, `searcherConfig`, `printer*Config`, `walkBuilder`). `-f` and JSON stubbed (P11.11, P11.8); `sort`, `SortMode::supported` in P11.9. `haystack_builder`, `search_worker` added in P9.5. |
 | `flags/config.rs` | 81 | `Leangrep/Core/Flags/Config.lean` | P11.11 | not started |  |
-| `flags/doc/help.rs` | 203 | `Leangrep/Core/Flags/Doc/Help.lean` | P9.6 | not started | Own text (D-015). |
-| `flags/doc/version.rs` | 111 | `Leangrep/Core/Flags/Doc/Version.lean` | P9.6 | not started | Own text (D-015). |
+| `flags/doc/help.rs` | 203 | `Leangrep/Core/Flags/Doc/Help.lean` | P9.6 | done | Own text (D-015): core flags only, Rust's `-h` column layout; `--help` is the same text (no `doc_long`). |
+| `flags/doc/version.rs` | 111 | `Leangrep/Core/Flags/Doc/Version.lean` | P9.6 | done | Own text (D-015): `leangrep 0.1.0 (port of ripgrep 15.2.0)`; no SIMD lines, no PCRE2. |
 | `flags/doc/man.rs` | 85 | - | - | skipped | `--generate` (SCOPE.md: skip). |
 | `flags/doc/mod.rs` | 26 | - | - | skipped | Module glue. |
 | `flags/complete/` | 265 | - | - | skipped | `--generate` (SCOPE.md: skip). |

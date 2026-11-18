@@ -9,7 +9,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 | Where | What it does now | Replaced by |
 |---|---|---|
-| `Leangrep/Core/Main.lean` (`special`) | `-h`/`--help`/`-V`/`--version` print a one-line placeholder and exit 0. | P9.6 |
 | `Leangrep/Searcher.lean` (`searchReader`, `searchSlice`) | A search that needs the multi-line strategy returns an error. | P11.6 |
 | `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable while the searcher refuses multi-line. | P11.7 |
 | `Leangrep/Printer/Standard.lean` (`writeExceededLine`) | `maxColumnsPreview` returns an error (needs grapheme segmentation). | P11.4 |
@@ -2664,3 +2663,33 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: removed the P6.5 slice (`Main.lean`); added `special` in `Core/Main.lean` (P9.6).
   Performance notes: none.
 - Next: **P9.6** (help and version). Phase 10 tasks are also unblocked.
+
+### Session 58: 2026-11-18: P9.6 Help and version
+
+- Did:
+  - `Leangrep/Core/Flags/Doc/Version.lean` (new, `version.rs`): `generateDigits` (`0.1.0`, the
+    Lake version), `generateShort` (`leangrep 0.1.0 (port of ripgrep 15.2.0)`),
+    `generateLong` (adds `features:-pcre2` and the PCRE2 line), `generatePcre2` (never
+    available). No SIMD lines.
+  - `Leangrep/Core/Flags/Doc/Help.lean` (new, `help.rs`): `generateShortFlag` and
+    `formatShortColumns` as in Rust, over supported flags only, under our own template built
+    in code (empty categories left out). `generateLong` is `generateShort`: `doc_long` was
+    never ported, so `--help` prints the `-h` text. D-015/A-3 allow our own text.
+  - `Core/Main.lean`: `special` ported (stdout, trailing whitespace trimmed, `--pcre2-version`
+    exits 1, unreachable while that flag is rejected). Stub removed.
+  - `Tests/Flags.lean`: `help_and_version`: both texts list every core flag by long and short
+    name, no unsupported flag under any name, alias or negation, and nothing else (name
+    count); `-h`, `--help`, `-V`, `--version` (and `-h --json`, `foo -V`) through
+    `Core.main` with stdout and stderr captured: exit 0, the text on stdout, empty stderr.
+- Tests:
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test` (all 0 failed, skips unchanged: `automata-nfa` 3, `regex` 462, `searcher-glue`
+    287): `flags: 1453 passed, 0 failed, 0 skipped`.
+  - Mutation checks, then reverted: listing every flag in the help (152 failed); help on
+    stderr (12 failed).
+  - `scripts/difftest.sh`: `difftest: 113 passed, 6 failed` (unchanged; the 6 are `later.sh`).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P9.6. The help gains each later-tier flag as Phase 11 sets its
+  `supported := true`; nothing else to do there.
+- Stubs: removed `special` (`Core/Main.lean`). Performance notes: none.
+- Next: **P10.1** (`tests/misc.rs`, first 48 of 95).

@@ -1,4 +1,5 @@
 import Leangrep.Core.Flags.Parse
+import Leangrep.Core.Main
 import Tests.Harness
 
 /-!
@@ -527,6 +528,65 @@ def extras : TestM Unit := do
     "[--regexp, -e]"
   checkEq "Category.asStr" Category.outputModes.asStr "output-modes"
 
+/-! Help and version (P9.6, `doc/help.rs`, `doc/version.rs`, `special` in `main.rs`). -/
+
+/-- The flag names the help lists: each `-X, ` and each `--name` up to `=` or a space. -/
+def helpNames (help : String) : List String := Id.run do
+  let mut names := []
+  for line in help.splitOn "\n" do
+    for word in line.splitOn " " do
+      let word := word.trimAsciiEnd.toString
+      let name := (word.splitOn "=").head!
+      if name.startsWith "--" && name.length > 2 then names := name :: names
+      else if name.length == 3 && name.startsWith "-" && name.endsWith "," then
+        names := (name.dropEnd 1).toString :: names
+  return names
+
+/-- Run `Core.main argv` with stdout and stderr captured: exit code, stdout, stderr. -/
+def runCaptured (argv : List String) : IO (UInt32 × String × String) := do
+  let out ← IO.mkRef ({} : IO.FS.Stream.Buffer)
+  let err ← IO.mkRef ({} : IO.FS.Stream.Buffer)
+  let oldOut ← IO.setStdout (IO.FS.Stream.ofBuffer out)
+  let oldErr ← IO.setStderr (IO.FS.Stream.ofBuffer err)
+  let code ← try Leangrep.Core.main argv finally
+    discard <| IO.setStdout oldOut
+    discard <| IO.setStderr oldErr
+  let text (r : IO.Ref IO.FS.Stream.Buffer) : IO String :=
+    return String.fromUTF8! (← r.get).data
+  return (code, ← text out, ← text err)
+
+def help_and_version : TestM Unit := do
+  let n := "help"
+  for help in [Doc.Help.generateShort, Doc.Help.generateLong] do
+    let names := helpNames help
+    -- Every core flag is listed, by long name and by short name.
+    for flag in Defs.FLAGS do
+      let long := s!"--{flag.nameLong}"
+      let short := flag.nameShort.map (s!"-{·}")
+      if flag.supported then
+        check s!"{n} lists {long}" (names.contains long)
+        if let some sh := short then check s!"{n} lists {sh}" (names.contains sh)
+      else
+        -- No unsupported flag is offered, under any of its names.
+        let all := long :: (short.toList ++ flag.aliases.toList.map (s!"--{·}") ++
+          flag.nameNegated.toList.map (s!"--{·}"))
+        for name in all do check s!"{n} omits {name}" (!names.contains name)
+    -- Nothing else is listed: as many names as core flags' long and short names.
+    let core := Defs.FLAGS.filter (·.supported)
+    checkEq s!"{n} name count" names.length
+      (core.size + (core.filter (·.nameShort.isSome)).size)
+  -- -h, --help, -V, --version: exit 0, the text on stdout, nothing on stderr.
+  let cases := [(["-h"], Doc.Help.generateShort), (["--help"], Doc.Help.generateLong),
+    (["-V"], Doc.Version.generateShort), (["--version"], Doc.Version.generateLong),
+    -- Special modes short-circuit: the rest of the line is not parsed further or checked.
+    (["-h", "--json"], Doc.Help.generateShort), (["foo", "-V"], Doc.Version.generateShort)]
+  for (argv, text) in cases do
+    let (code, out, err) ← runCaptured argv
+    checkEq s!"special {argv} exit" code 0
+    checkEq s!"special {argv} stdout" out (text.trimAsciiEnd.toString ++ "\n")
+    checkEq s!"special {argv} stderr" err ""
+  check "version names leangrep" (Doc.Version.generateShort.startsWith "leangrep 0.1.0")
+
 def run : TestM Unit := do
   test_case_sensitive
   test_fixed_strings
@@ -570,6 +630,7 @@ def run : TestM Unit := do
   test_with_filename_no
   all_flags_known
   unsupported_rejected
+  help_and_version
   shorts_all_ascii_alphanumeric
   longs_all_ascii_alphanumeric
   shorts_no_duplicates

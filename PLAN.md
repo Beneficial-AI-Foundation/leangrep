@@ -885,7 +885,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `scripts/difftest.sh testdata/diff/core-*.sh testdata/diff/slice.sh
   testdata/diff/rgtest-misc.sh` prints `0 failed`.
 
-### P9.6 `[ ]` Help and version
+### P9.6 `[x]` Help and version
 - Depends on: P9.5
 - Rust: `ripgrep/crates/core/flags/doc/help.rs`, `doc/version.rs`
 - Lean: `Leangrep/Core/Flags/Doc/Help.lean`, `Doc/Version.lean`. Own text (D-015): usage

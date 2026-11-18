@@ -1,5 +1,6 @@
 import Leangrep.Core.Flags.Parse
 import Leangrep.Core.Flags.HiArgs
+import Leangrep.Core.Flags.Doc.Help
 import Leangrep.Core.Messages
 
 /-!
@@ -84,14 +85,19 @@ def types (args : HiArgs) : IO UInt32 := do
     wtr.write s!"{def_.name}: {", ".intercalate def_.globs.toList}\n".toUTF8
   return if count == 0 then 1 else 0
 
-/-- `special`: help and version.
-STUB (PROGRESS.md; P9.6): prints a placeholder until the help and version text exists. -/
+/-- `special`: help and version, printed to stdout with the trailing whitespace trimmed. -/
 def special (mode : SpecialMode) : IO UInt32 := do
-  let output := match mode with
-    | .helpShort | .helpLong => "leangrep: help is not written yet (P9.6)"
-    | _ => "leangrep 0.0.0 (ripgrep 15.2.0 port)"
-  (← IO.getStdout).putStrLn output
-  return 0
+  let (output, exit) : String × UInt32 := match mode with
+    | .helpShort => (Doc.Help.generateShort, 0)
+    | .helpLong => (Doc.Help.generateLong, 0)
+    | .versionShort => (Doc.Version.generateShort, 0)
+    | .versionLong => (Doc.Version.generateLong, 0)
+    -- --pcre2-version exits 1 when this build has no PCRE2 (always here).
+    | .versionPCRE2 =>
+      let (output, available) := Doc.Version.generatePcre2
+      (output, if available then 0 else 1)
+  (← IO.getStdout).putStrLn output.trimAsciiEnd.toString
+  return exit
 
 /-- `run`: the exit code, from the parsed arguments. -/
 def run (result : ParseResult HiArgs) : ExceptT String IO UInt32 := do
