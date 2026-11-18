@@ -2716,3 +2716,27 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing of P10.1.
 - Stubs: unchanged. Performance notes: none.
 - Next: **P10.2** (`misc.rs`, remaining 47).
+
+### Session 60: 2026-11-18: P10.2 `tests/misc.rs`, remaining 47
+
+- Did:
+  - `testdata/diff/rgtest-misc.sh`: the remaining 47 `rgtest!` cases of `misc.rs`
+    (`max_filesize_parse_no_suffix` to `sortr_accessed`). 24 ported (26 commands: the two
+    multi-root tests run both root orders); 12 wait for later-tier flags (`--max-filesize`,
+    `-L`, `--vimgrep`, `--type-list`, `--sort`/`--sortr`); 11 not applicable (`--pre`, `-z`).
+    The Rust multi-root tests check substrings only; here the whole stdout is compared.
+  - `scripts/difftest.sh`: new `t_in DIR ARGS...` (run inside a subdirectory), for the
+    `cmd.current_dir` tests (parent ignore files, `.git` file stops, symlink no-follow).
+  - All passed on the first run; no port changes were needed.
+  - TESTING.md: status row (56 / 28 / 11 of 95), waiting and not-applicable lists, `t_in`.
+- Tests:
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all suites 0 failed; skips unchanged (`automata-nfa` 3,
+    `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh testdata/diff/rgtest-misc.sh`: `difftest: 58 passed, 0 failed`.
+    Not vacuous: with `LEANGREP=/usr/bin/true`, 57 of 58 fail; with `LEANGREP=rg`, 58 pass.
+  - `scripts/difftest.sh` (all): `difftest: 168 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P10.2.
+- Stubs: unchanged. Performance notes: none.
+- Next: **P10.3** (`tests/feature.rs`, all 82).

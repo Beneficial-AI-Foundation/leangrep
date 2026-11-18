@@ -181,3 +181,175 @@ t -C 1 'world|attached' sherlock
 scratch
 file sherlock "$SHERLOCK"
 t -C 1 -n 'world|attached' sherlock
+
+# P10.2: the remaining 47 rgtest! cases, from max_filesize_parse_no_suffix on.
+# Not ported here (TESTING.md section 5): max_filesize_*, symlink_follow, vimgrep*,
+# type_list, sort_* (later tier); preprocessing*, compressed_* (skip tier).
+
+# rgtest!(ignore_hidden)
+scratch
+file .sherlock "$SHERLOCK"
+t Sherlock
+
+# rgtest!(no_ignore_hidden)
+scratch
+file .sherlock "$SHERLOCK"
+t --hidden Sherlock
+
+# rgtest!(ignore_git)
+scratch
+file sherlock "$SHERLOCK"
+mkdir "$dir/.git"
+file .gitignore 'sherlock
+'
+t Sherlock
+
+# rgtest!(ignore_generic)
+scratch
+file sherlock "$SHERLOCK"
+file .ignore 'sherlock
+'
+t Sherlock
+
+# rgtest!(ignore_ripgrep)
+scratch
+file sherlock "$SHERLOCK"
+file .rgignore 'sherlock
+'
+t Sherlock
+
+# rgtest!(no_ignore)
+scratch
+file sherlock "$SHERLOCK"
+file .gitignore 'sherlock
+'
+t --no-ignore Sherlock
+
+# rgtest!(ignore_git_parent)
+scratch
+mkdir "$dir/.git"
+file .gitignore 'sherlock
+'
+file foo/sherlock "$SHERLOCK"
+t_in foo Sherlock
+
+# rgtest!(ignore_git_parent_stop)
+scratch
+file .gitignore 'sherlock
+'
+mkdir -p "$dir/foo/.git"
+file foo/bar/sherlock "$SHERLOCK"
+t_in foo/bar Sherlock
+
+# rgtest!(ignore_git_parent_stop_file)
+scratch
+file .gitignore 'sherlock
+'
+file foo/.git ''
+file foo/bar/sherlock "$SHERLOCK"
+t_in foo/bar Sherlock
+
+# rgtest!(ignore_ripgrep_parent_no_stop)
+scratch
+file .rgignore 'sherlock
+'
+mkdir -p "$dir/foo/.git"
+file foo/bar/sherlock "$SHERLOCK"
+t_in foo/bar Sherlock
+
+# rgtest!(no_parent_ignore_git)
+scratch
+mkdir "$dir/.git"
+file .gitignore 'sherlock
+'
+file foo/.gitignore 'watson
+'
+file foo/sherlock "$SHERLOCK"
+file foo/watson "$SHERLOCK"
+t_in foo --no-ignore-parent Sherlock
+
+# rgtest!(ignore_git_multi_root_order)
+scratch
+mkdir "$dir/.git"
+file .gitignore 'src/invalid
+'
+file src/invalid 'this
+'
+file src/valid 'this
+'
+file tests/valid 'this
+'
+t --files-with-matches this src tests
+t --files-with-matches this tests src
+
+# rgtest!(ignore_rgignore_multi_root_order)
+scratch
+file .rgignore 'beta/**/*.svg
+'
+file alpha/a.txt 'AWS
+'
+file beta/x.svg 'AWS
+'
+t --files-with-matches AWS alpha beta
+t --files-with-matches AWS beta alpha
+
+# rgtest!(symlink_nofollow)
+scratch
+mkdir -p "$dir/foo/bar"
+ln -s "$dir/foo/baz" "$dir/foo/bar/baz"
+file foo/baz/sherlock "$SHERLOCK"
+t_in foo/bar Sherlock
+
+# rgtest!(unrestricted1)
+scratch
+file sherlock "$SHERLOCK"
+file .gitignore 'sherlock
+'
+t -u Sherlock
+
+# rgtest!(unrestricted2)
+scratch
+file .sherlock "$SHERLOCK"
+t -uu Sherlock
+
+# rgtest!(unrestricted3)
+scratch
+file sherlock "$SHERLOCK"
+filef hay 'foo\0bar\nfoo\0baz\n'
+t -uuu foo
+
+# rgtest!(binary_convert)
+scratch
+filef file 'foo\0bar\nfoo\0baz\n'
+t --no-mmap foo file
+
+# rgtest!(binary_convert_mmap)
+scratch
+filef file 'foo\0bar\nfoo\0baz\n'
+t --mmap foo file
+
+# rgtest!(binary_quit)
+scratch
+filef file 'foo\0bar\nfoo\0baz\n'
+t --no-mmap foo -gfile
+
+# rgtest!(binary_quit_mmap)
+scratch
+filef file 'foo\0bar\nfoo\0baz\n'
+t --mmap foo -gfile
+
+# rgtest!(binary_search_mmap)
+scratch
+filef file 'foo\0bar\nfoo\0baz\n'
+t -a --mmap foo file
+
+# rgtest!(binary_search_no_mmap)
+scratch
+filef file 'foo\0bar\nfoo\0baz\n'
+t -a --no-mmap foo file
+
+# rgtest!(files)
+scratch
+file file ''
+file dir/file ''
+t --files

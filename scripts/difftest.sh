@@ -18,6 +18,7 @@
 #   filef PATH FORMAT   same, but FORMAT goes through printf %b (\0, \xHH, \n ...)
 #   t ARGS...           run both binaries with ARGS and compare
 #   t_stdin FILE ARGS.. same, with stdin read from FILE
+#   t_in SUBDIR ARGS... same as t, but run inside SUBDIR of the work directory
 # See TESTING.md for conventions.
 set -uo pipefail
 
@@ -78,7 +79,7 @@ filef() {
 run_one() {
   local bin=$1 out=$2 stdin=$3
   shift 3
-  (cd "$dir" && env -i HOME="$work/home" PATH=/usr/bin:/bin \
+  (cd "$dir/${cwd:-}" && env -i HOME="$work/home" PATH=/usr/bin:/bin \
     "$bin" "${INJECT[@]}" "$@" <"$stdin" >"$out.stdout" 2>"$out.stderr")
   echo $? >"$out.code"
 }
@@ -112,6 +113,11 @@ compare() { # STDIN ARGS...
 }
 
 t() { compare /dev/null "$@"; }
+t_in() {
+  local cwd=$1
+  shift
+  compare /dev/null "$@"
+}
 t_stdin() {
   local stdin=$dir/$1
   shift

@@ -338,6 +338,7 @@ A case file is a bash script in `testdata/diff/`, sourced by `scripts/difftest.s
 | `filef PATH FORMAT` | The same, but `FORMAT` goes through `printf %b`, so `\0`, `\xHH`, `\n` work. Use it for NUL bytes, which bash strings cannot hold. |
 | `t ARGS...` | Run both binaries with `ARGS` and compare. |
 | `t_stdin FILE ARGS...` | The same, with stdin read from `FILE` (relative to the work directory). |
+| `t_in DIR ARGS...` | Like `t`, but run inside `DIR` (relative to the work directory). |
 
 Anything else bash offers (`mkdir`, `ln -s`, variables) may be used between those calls; the
 work directory is `$dir`.
@@ -354,7 +355,7 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (6), `rgtest-misc.sh` (32 at P10.1). The counts above were
+`core-edge.sh` (30), `later.sh` (6), `rgtest-misc.sh` (58 commands from 56 tests at P10.2). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total.
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
@@ -425,8 +426,7 @@ oracle, so the case checks more than the Rust test did (exit code and stderr pre
 
 3. Translate each command into one `t` line with the same arguments in the same order.
    `cmd.pipe(input)` becomes a `file` plus `t_stdin`. `cmd.current_dir("d")` becomes
-   `(cd "$dir/d" && ...)`: the harness does not support this yet; add a `t_in DIR ARGS...`
-   command when the first test needs it.
+   `t_in d ARGS...` (added in P10.2: like `t`, run inside `$dir/d`).
 4. Leave out `--path-separator /`, which the Rust harness adds for Windows.
 5. Rust tests that sort output with `sort_lines` do so because rg is multi-threaded there.
    With `-j1` the order is fixed, so no sorting is needed.
@@ -447,7 +447,7 @@ one column.
 
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
-| `misc.rs` | 95 | 32 (first 48 done, P10.1) | 16 (first 48) | 0 (first 48) |
+| `misc.rs` | 95 | 56 (P10.1, P10.2) | 28 | 11 |
 | `feature.rs` | 82 | 0 | ? | ? |
 | `regression.rs` | 110 | 0 | ? | ? |
 | `binary.rs` | 29 | 0 | ? | ? |
@@ -465,6 +465,18 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `max_filesize_parse_error_length`, `max_filesize_parse_error_suffix` (`--max-filesize`; they
   only check that stderr is non-empty, which the "flag is not supported" error would pass by
   accident).
+- `misc.rs`, remaining 47 (P10.2): `max_filesize_parse_no_suffix`,
+  `max_filesize_parse_k_suffix`, `max_filesize_parse_m_suffix`, `max_filesize_suffix_overflow`
+  (`--max-filesize`, P11.9); `symlink_follow` (`-L`, P11.9); `vimgrep`, `vimgrep_no_line`,
+  `vimgrep_no_line_no_column` (`--vimgrep`, P11.4); `type_list` (`--type-list`, P11.10);
+  `sort_files`, `sort_accessed`, `sortr_accessed` (`--sort`, `--sortr`, P11.9).
+
+Not applicable (skip-tier flags, SCOPE.md):
+
+- `misc.rs`: `preprocessing`, `preprocessing_glob` (`--pre`); `compressed_gzip`,
+  `compressed_bzip2`, `compressed_xz`, `compressed_lz4`, `compressed_lzma`,
+  `compressed_brotli`, `compressed_zstd`, `compressed_uncompress`, `compressed_failing_gzip`
+  (`-z`).
 
 ### Known divergences
 
