@@ -449,7 +449,7 @@ one column.
 |---|---|---|---|---|
 | `misc.rs` | 95 | 56 (P10.1, P10.2) | 28 | 11 |
 | `feature.rs` | 82 | 18 (P10.3) | 56 | 8 |
-| `regression.rs` | 110 | 0 | ? | ? |
+| `regression.rs` | 110 | 45 (P10.4; first 55 only, rest P10.5) | 10 | 0 |
 | `binary.rs` | 29 | 0 | ? | ? |
 | `multiline.rs` | 8 | 0 | 8 | 0 |
 | `json.rs` | 9 | 0 | 9 | 0 |
@@ -495,6 +495,14 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `stop_on_nonmatch` (`--stop-on-nonmatch`, P11.5); `f411_single_threaded_search_stats`,
   `f411_parallel_search_stats`, `f411_single_threaded_quiet_search_stats`,
   `f411_parallel_quiet_search_stats` (`--stats`, P11.8).
+- `regression.rs`, first 55 (P10.4): `r105_part1` (`--vimgrep`, P11.4); `r210` (a file name
+  that is not valid UTF-8, P11.15); `r228` (`--ignore-file`, P11.10; it only checks the exit
+  code, which the "flag is not supported" error would pass by accident); `r391` (`--follow`,
+  P11.9); `r428_color_context_path` (`--color`, `--colors`, P11.2; also `--hyperlink-format=`,
+  skip tier, so P11.2 must accept its empty value or record a divergence);
+  `r428_unrecognized_style`, `r599` (`--colors`, P11.2); `r568_leading_hyphen_option_args`
+  (`-r`, P11.3; its first command, which uses no later-tier flag, is already in the case file);
+  `r693_context_in_contextless_mode` (`--sort-files`, P11.9); `r900` (`-f`, P11.11).
 
 Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 

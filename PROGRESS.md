@@ -2765,3 +2765,29 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   `RIPGREP_CONFIG_PATH` through `env -i` when P11.11 ports it.
 - Stubs: unchanged. Performance notes: none.
 - Next: **P10.4** (`regression.rs`, first 55 of 110).
+
+### Session 62: 2026-11-18: P10.4 `tests/regression.rs`, first 55
+
+- Did:
+  - `testdata/diff/rgtest-regression.sh` (new): the first 55 `rgtest!` cases of
+    `regression.rs` (`r16` to `r1064`). 45 ported (67 commands: the multi-command tests such as
+    `r2711` and the `r829_*` family run every command, with `t_in` for `current_dir`). 10 wait
+    for later-tier features: `r105_part1` (`--vimgrep`), `r210` (non-UTF-8 file name, P11.15),
+    `r228` (`--ignore-file`), `r391` (`--follow`), `r428_*` and `r599` (colour), `r568` (`-r`;
+    its first command is ported already), `r693` (`--sort-files`), `r900` (`-f`).
+  - All passed on the first run; no port changes were needed.
+  - TESTING.md: status row (45 / 10 / 0 of the first 55) and the waiting list by name.
+    PORT_MAP: `hay.rs` row marked done (it was stale since P10.1).
+- Tests:
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all suites 0 failed; skips unchanged (`automata-nfa` 3,
+    `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh testdata/diff/rgtest-regression.sh`: `difftest: 67 passed, 0 failed`.
+    Not vacuous: with `LEANGREP=/usr/bin/true`, 2 passed, 65 failed; with `LEANGREP` set to
+    rg itself, 67 pass.
+  - `scripts/difftest.sh` (all): `difftest: 253 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P10.4. Note for P11.2: `r428_color_context_path` passes
+  `--hyperlink-format=` (skip tier).
+- Stubs: unchanged. Performance notes: none.
+- Next: **P10.5** (`regression.rs`, remaining 55).

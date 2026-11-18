@@ -909,7 +909,7 @@ and TESTING.md's table accounts for every `rgtest!` in the batch.
 - **P10.1 `[x]`** `tests/misc.rs`, first 48 of 95. Depends on: P9.5.
 - **P10.2 `[x]`** `tests/misc.rs`, remaining 47. Depends on: P10.1.
 - **P10.3 `[x]`** `tests/feature.rs`, all 82 (many need later-tier flags). Depends on: P9.5.
-- **P10.4 `[ ]`** `tests/regression.rs`, first 55 of 110. Depends on: P9.5.
+- **P10.4 `[x]`** `tests/regression.rs`, first 55 of 110. Depends on: P9.5.
 - **P10.5 `[ ]`** `tests/regression.rs`, remaining 55. Depends on: P10.4.
 - **P10.6 `[ ]`** `tests/binary.rs`, all 29. Depends on: P9.5.
 
