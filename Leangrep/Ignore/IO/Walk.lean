@@ -16,7 +16,9 @@ Deliberate differences from Rust:
 - `Error::from_walkdir` (ignore's `lib.rs`) is `Error.fromWalkdir` here, so the pure
   `Ignore.lean` does not import the walker.
 - Skipping stdout compares `realPath`s (D-014): `stdoutHandle` is the `realPath` of
-  `/proc/self/fd/1` when that is a file, and `pathEquals` has no inode shortcut.
+  `/proc/self/fd/1` when that is a file, and `pathEquals` has no inode shortcut. Rust's
+  inode check returns `false` for a dangling or looping symlink without resolving it; here a
+  failed `realPath` means "not stdout" for the same result (P10R.2).
   -- ponytail: one `realPath` per entry when stdout is a file; an inode check needs FFI.
 - An exit event at the root matcher keeps the root, where Rust's `parent().unwrap()` panics.
   It happens only with `min_depth` (which rg never sets) and a root close to `/`.
@@ -113,12 +115,14 @@ def stdoutHandle : IO (Option String) := do
   if md.type != .file then return none
   return (← (IO.FS.realPath fd1).toBaseIO).toOption.map (·.toString)
 
-/-- `path_equals`: is the entry the file `handle`? -/
+/-- `path_equals`: is the entry the file `handle`? A path that does not resolve (a dangling
+or looping symlink) cannot be stdout, so it is `false`, as Rust's inode check makes it; the
+`Except` stays for the contract's shape. -/
 def pathEquals (dent : DirEntry) (handle : String) : IO (Except Error Bool) := do
   if dent.isStdin then return .ok false
   match ← (IO.FS.realPath dent.path).toBaseIO with
   | .ok p => return .ok (p.toString == handle)
-  | .error e => return .error (.withPath dent.path (.withDepth dent.depth (.io (toString e))))
+  | .error _ => return .ok false
 
 /-- `skip_filesize`: is the file larger than `maxFilesize`? Unreadable metadata is not. -/
 def skipFilesize (maxFilesize : Nat) (dent : DirEntry) : IO Bool := do

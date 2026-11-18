@@ -2926,3 +2926,27 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: unchanged. Performance notes: none.
 - Next: **P10R.2** (dangling symlinks when stdout is a file). P10R.3 to P10R.6 are also
   unblocked now.
+
+### Session 67: 2026-11-18: P10R.2 Dangling symlinks when stdout is a file
+
+- Did:
+  - `pathEquals` (`Leangrep/Ignore/IO/Walk.lean`): a failed `realPath` is now `.ok false`
+    ("not stdout"), not an error. Rust's inode check never resolves such a link, so it
+    returns `false` too. Header note updated.
+  - `testdata/diff/core-walk.sh`: a scratch tree with a dangling link at the top, one in
+    `sub/`, and a link to itself; searched with no path, `./`, each link named explicitly,
+    and `--files` (6 cases). With stdout a file, as every difftest case.
+  - `Tests/Walk.lean` `pathEqualsDangling`: dangling and self-loop give `false`, the stdout
+    file itself gives `true`.
+- Tests:
+  - Without the fix (the old `Walk.lean`, rebuilt): `core-walk.sh` 21 passed, 2 failed (no
+    path and `./`: `rg=0 leangrep=2`). With it: 23 passed, 0 failed.
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all suites 0 failed; `walk: 56 passed, 0 failed, 0 skipped`; skips
+    unchanged (`automata-nfa` 3, `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 340 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P10R.2. PORT_MAP.md: `walk.rs` row notes the change (still done).
+- Stubs: unchanged. Performance notes: none.
+- Next: **P10R.3** (line buffer kept between searches; stdin reads). P10R.4 to P10R.6 are
+  also unblocked.

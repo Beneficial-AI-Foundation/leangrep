@@ -249,6 +249,17 @@ def extras : TestM Unit := withTmp fun td => do
   finally
     let _ ← IO.Process.run { cmd := "chmod", args := #["755", j td "locked"] }
 
+/-- P10R.2: a path that does not resolve is never stdout, and is not an error. -/
+def pathEqualsDangling : TestM Unit := withTmp fun td => do
+  wfile (j td "f") "x"
+  symlink (j td "nonexistent") (j td "broken")
+  symlink (j td "self") (j td "self")
+  let ent (p : String) : DirEntry := { path := j td p, fileType := some .symlink, depth := 1 }
+  let stdout := j td "f"
+  check "path_equals dangling" ((← pathEquals (ent "broken") stdout) matches .ok false)
+  check "path_equals self loop" ((← pathEquals (ent "self") stdout) matches .ok false)
+  check "path_equals same file" ((← pathEquals (ent "f") stdout) matches .ok true)
+
 def run : TestM Unit := do
   noIgnores
   customIgnore
@@ -267,5 +278,6 @@ def run : TestM Unit := do
   empty
   fromIter
   extras
+  pathEqualsDangling
 
 end Tests.Walk

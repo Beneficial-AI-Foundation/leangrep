@@ -20,3 +20,17 @@ t needle src/deep/nested
 t needle debug.log
 t -l needle --hidden
 t -l needle --no-ignore
+
+# P10R.2: dangling and self-referential symlinks, with stdout a file (as every case here).
+scratch
+file a.txt 'needle
+'
+ln -s nonexistent "$dir/broken"
+ln -s self "$dir/self"
+mkdir "$dir/sub" && ln -s ../gone "$dir/sub/broken2" && printf 'needle\n' >"$dir/sub/b.txt"
+t needle
+t needle ./
+t needle broken
+t needle self
+t needle sub/broken2 a.txt
+t --files

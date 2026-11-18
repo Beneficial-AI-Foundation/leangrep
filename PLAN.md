@@ -953,7 +953,7 @@ global conditions: no difftest case outside `later.sh` fails.
   `t_head 1` on a big file, `t_closed needle`, `t_closed needle -`) were run by hand and fail
   for the reasons P10R.4 and P10R.6 give; those tasks add them.
 
-### P10R.2 `[ ]` Dangling symlinks when stdout is a file
+### P10R.2 `[x]` Dangling symlinks when stdout is a file
 - Depends on: P10R.1
 - Bug: with stdout a regular file, a dangling or self-referential symlink anywhere in the
   searched tree makes the search fail. Repro in the difftest env:
@@ -973,6 +973,9 @@ global conditions: no difftest case outside `later.sh` fails.
   self-referential symlink, searched with no path, with `./`, with the link named
   explicitly, and with `--files`, all passing; `lake test -- walk` passes with 0 failed and a
   new check that `pathEquals` on a dangling link is `false`.
+- Note (session 67): the six cases are at the end of `core-walk.sh` (a dangling link at the
+  top and in `sub/`, a link to itself); without the fix the no-path and `./` cases fail.
+  `walk` also checks a self-loop and a link to the stdout file itself.
 
 ### P10R.3 `[ ]` Line buffer kept between searches; stdin reads
 - Depends on: P10R.1
