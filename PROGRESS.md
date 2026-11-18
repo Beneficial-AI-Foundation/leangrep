@@ -10,6 +10,7 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | Where | What it does now | Replaced by |
 |---|---|---|
 | `Main.lean` | The whole CLI: prints `leangrep: not implemented` to stderr and exits with 2. | P6.5 (thin slice), then P9.5 |
+| `Leangrep/Searcher.lean` (`searchReader`, `searchSlice`) | A search that needs the multi-line strategy returns an error. | P11.6 |
 
 ## Performance notes
 
@@ -2031,3 +2032,43 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added or removed. Performance notes: "Line buffer copies" added.
 - Next: **P5.7** (reader strategy and the `Searcher` API; uses `LineBufferReader` and the
   test `SliceReader`). P6.1 is also unblocked.
+
+### Session 40: 2026-11-18: P5.7 Reader strategy and the Searcher API
+
+- Did:
+  - `Leangrep/Searcher/Glue.lean`: `ReadByLine` (`new`, `fill`, `run`, `should_binary_quit`;
+    `consume_remaining` inlined), its fill loop a `repeat` (module header).
+  - `Leangrep/Searcher.lean` (new, crate root): `checkConfig`, `sliceNeedsTranscoding`,
+    `sliceHasBom`, `Config.lineBuffer` (heap limit to capacity and allocation limit),
+    `searchReader`, `searchSlice`, `Searcher.api`; `SliceReader` (Rust's `&[u8]` reader) and
+    `BomReader`, which replaces `encoding_rs_io`'s decoder: it peeks 3 bytes like
+    `BomPeeker` and strips a UTF-8 BOM (UTF-16 is not transcoded, D-017, P11.14).
+  - `Leangrep/Searcher/IO.lean` (new): `Reader IO.FS.Handle IO`, `searchFile`, `searchPath`.
+  - `Tests/SearcherGlue.lean`: every test now runs through `searchReader` and `searchSlice`
+    (Rust's order), including the `-heaplimit` configurations, i.e. the minimal buffer
+    capacity; `big_error_one_line`; 3 skips for `multi_line_overlap1`, `multi_line_overlap2`,
+    `big_error_multi_line`.
+  - `Tests/SearcherMod.lean` (new suite `searcher-mod`): `config_error_heap_limit`,
+    `config_error_line_terminator`, `uft8_bom_sniffing`; BOM through the reader (also one byte
+    per read), sniffing off, a short input; the match limit through both strategies; 3 checks
+    on a temporary file (`searchPath`, `searchFile`, a missing file).
+- Bug found on the way: a peek that was only a BOM returned 0 bytes, which the line buffer
+  took as the end of the input. Fixed in `BomReader` (reads on when the peek leaves nothing).
+- Heap limit: ported, so `config_error_heap_limit` and `big_error_one_line` pass, not skip.
+- Tests:
+  - `lake build`: `Build completed successfully (189 jobs).`
+  - `lake test` (exit 0): every suite as in session 39, except
+    `searcher-glue: 536 passed, 0 failed, 287 skipped` (the 284 `multiline-*` reader and
+    slice configurations and the 3 multi-line tests, all P11.6), plus
+    `searcher-mod: 12 passed, 0 failed, 0 skipped`.
+  - Mutation check on `ReadByLine`, one at a time, then reverted: no binary quit after fill
+    (10 failed); no `consume_remaining` (1, the match-limit check; 0 before it was added); the
+    leftover-context quit removed loops forever (stopped). Not caught: ignoring a sink's
+    `false` from `binary_data`, since no test sink returns it (printer tests will, P6).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: added `searchReader` and `searchSlice` returning an error for multi-line searches
+  (P11.6). Performance notes: none added (`ReadByLine` copies the buffer per fill, covered by
+  "Line buffer copies").
+- Next: **P6.1** (printer plumbing). grep-searcher's core tier is complete.

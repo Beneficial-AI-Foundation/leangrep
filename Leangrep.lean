@@ -54,6 +54,8 @@ import Leangrep.Searcher.Api
 import Leangrep.Searcher.LineBuffer
 import Leangrep.Searcher.Core
 import Leangrep.Searcher.Glue
+import Leangrep.Searcher
+import Leangrep.Searcher.IO
 import Leangrep.Printer.Api
 import Leangrep.Globset.Api
 import Leangrep.Ignore

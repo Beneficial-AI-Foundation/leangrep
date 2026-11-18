@@ -1,12 +1,13 @@
-import Leangrep.Searcher.Glue
+import Leangrep.Searcher
 import Leangrep.GrepRegex
 import Tests.SearcherUtil
 
 /-!
 Suite `searcher-glue`: the tests of `ripgrep/crates/searcher/src/searcher/glue.rs`, run through
-`SearcherTester` with the slice strategy (`SliceByLine`). The multi-line configurations of each
-test are skips until the `MultiLine` strategy exists (P11.6); the reader strategies come with
-P5.7. The context and passthru tests (P5.4) were transcribed from `glue.rs` by a script; each
+`SearcherTester` with the reader strategy (`searchReader`, P5.7) and the slice strategy
+(`searchSlice`). The multi-line configurations of each test, and the multi-line tests
+`multi_line_overlap1`, `multi_line_overlap2` and `big_error_multi_line`, are skips until the
+`MultiLine` strategy exists (P11.6). The context and passthru tests (P5.4) were transcribed from `glue.rs` by a script; each
 configuration of a Rust test is named after the comment above it.
 -/
 namespace Tests.SearcherGlue
@@ -15,15 +16,24 @@ open Tests.SearcherUtil
 open Leangrep
 open Leangrep.Searcher
 
-/-- `SliceByLine`, for configurations that do not need the multi-line strategy. -/
+/-- `searchReader` over the haystack's bytes, for configurations that do not need the
+multi-line strategy. -/
+def readerStrategy : Strategy where
+  name := "reader"
+  slice := false
+  search searcher matcher haystack sink :=
+    searcher.searchReader matcher ({ bytes := haystack } : SliceReader) sink (m := Id)
+  handles searcher matcher := !searcher.multiLineWithMatcher matcher
+
+/-- `searchSlice`, for configurations that do not need the multi-line strategy. -/
 def sliceStrategy : Strategy where
   name := "slice"
   slice := true
-  search searcher matcher haystack sink :=
-    (SliceByLine.new searcher matcher haystack sink).run (m := Id)
+  search searcher matcher haystack sink := searcher.searchSlice matcher haystack sink (m := Id)
   handles searcher matcher := !searcher.multiLineWithMatcher matcher
 
-def strategies : List Strategy := [sliceStrategy]
+/-- Rust's order: each configuration through the reader, then the slice. -/
+def strategies : List Strategy := [readerStrategy, sliceStrategy]
 
 /-- Rust's `sinks::UTF8` with a closure that records a match. -/
 structure MatchedSink where
@@ -107,6 +117,12 @@ def run : TestM Unit := do
   let big := "a\n" ++ String.join (List.replicate (4 * (DEFAULT_BUFFER_CAPACITY + 7)) "zzz\n") ++ "a\n"
   let expBig := s!"0:a\n1048690:a\n\nbyte count:{big.utf8ByteSize}\n"
   { t big "a" with lineNumber := false, expectedNoLineNumber := expBig }.test "big1" strategies
+  -- `big_error_one_line`: a heap limit one byte short of the longest line.
+  let r := (({ heapLimit := some 3 } : Config).build.searchReader (RegexMatcher.new "a")
+    ({ bytes := big.toUTF8 } : SliceReader) KitchenSink.new (m := Id))
+  check "big_error_one_line" (r matches .error _)
+  -- `multi_line_overlap1`, `multi_line_overlap2`, `big_error_multi_line`: P11.6.
+  skip 3
 
   -- Binary detection (P5.5).
   { t "\x00a" "a" with
@@ -735,7 +751,7 @@ byte count:307
   | .error e => fail "regression_2260" (toString e)
   | .ok matcher =>
     let searcher := ({ lineNumber := true } : Config).build
-    let r := (SliceByLine.new searcher matcher "GATC\n".toUTF8 ({} : MatchedSink)).run (m := Id)
+    let r := searcher.searchSlice matcher "GATC\n".toUTF8 ({} : MatchedSink) (m := Id)
     checkEq "regression_2260" (r.toOption.map (·.matched)) (some true)
 
 end Tests.SearcherGlue

@@ -180,12 +180,12 @@ Rust paths are relative to `reference/ripgrep/crates/searcher/src/`.
 | `sink.rs` | 338 | `Leangrep/Searcher/Sink.lean` | P1.6, P5.1 | done | Types and `Sink` class (P1.6), `SinkMatch.lines` (P5.1). `SinkContext.lines` is `cfg(test)` in Rust, not ported. `SinkError` is `String` (D-005). `sinks` module not ported (rg does not use it). |
 | `lines.rs` | 124 | `Leangrep/Searcher/Lines.lean` | P5.1 | done | `LineIter`, `LineStep` are values whose `next` returns the advanced iterator; free functions in namespace `Lines`. |
 | `testutil.rs` | 532 | `Tests/SearcherUtil.lean` | P5.2 | done | `SearcherTester.test` takes the strategies to run as a list (none exist yet); `KitchenSink` asserts are sink errors; no `filter`, `print_labels`. |
-| `searcher/core.rs` | 636 | `Leangrep/Searcher/Core.lean` | P5.3 to P5.5, P11.6 | in progress | Whole file ported in P5.3; context and passthru tested (P5.4), binary quit tested (P5.5); `CoreM` state monad; definitions in dependency order. `find`, `matched` (multi-line only) in P11.6. |
-| `searcher/glue.rs` | 293 | `Leangrep/Searcher/Glue.lean` | P5.3, P5.7 | in progress | `SliceByLine` done (P5.3); `ReadByLine` in P5.7, `MultiLine` in P11.6. |
+| `searcher/core.rs` | 636 | `Leangrep/Searcher/Core.lean` | P5.3 to P5.5, P11.6 | in progress | Whole file ported in P5.3; context and passthru tested (P5.4), binary quit tested (P5.5), all through both strategies (P5.7); `CoreM` state monad; definitions in dependency order. `find`, `matched` (multi-line only) in P11.6. |
+| `searcher/glue.rs` | 293 | `Leangrep/Searcher/Glue.lean` | P5.3, P5.7 | in progress | `SliceByLine` (P5.3), `ReadByLine` (P5.7) done; `MultiLine` in P11.6. |
 | `line_buffer.rs` | 284 | `Leangrep/Searcher/LineBuffer.lean` | P5.6 | done | Also holds `DEFAULT_BUFFER_CAPACITY`. Builder is `LineBuffer.Config`; `LineBufferReader` owns its reader and buffer. |
-| `searcher/mod.rs` | 566 | `Leangrep/Searcher/Searcher.lean`, `Searcher/Api.lean`, `Leangrep/Searcher.lean`, `Searcher/IO.lean` | P1.6, P5.7 | in progress | Types, `Config` and query methods done (P1.6, `Searcher/Searcher.lean`); entry points go in the crate root (D-005, module split). Encoding and mmap options skipped; UTF-8 BOM stripping kept. |
+| `searcher/mod.rs` | 566 | `Leangrep/Searcher/Searcher.lean`, `Searcher/Api.lean`, `Leangrep/Searcher.lean`, `Searcher/IO.lean` | P1.6, P5.7, P11.6 | in progress | Types, `Config` and query methods (P1.6); `search_reader`, `search_slice`, `check_config`, `Config::line_buffer` in the crate root, `search_path`, `search_file` in `Searcher/IO.lean` (P5.7). Transcoding replaced by `BomReader` (UTF-8 BOM stripping only); mmap skipped. Multi-line paths and `fill_multi_line_buffer_*` in P11.6 (stubbed as an error). |
 | `searcher/mmap.rs` | 69 | - | - | skipped | mmap (out of scope). |
-| `lib.rs` | 89 | `Leangrep/Searcher.lean` | P5.7 | not started | Also holds the entry points of `searcher/mod.rs`. |
+| `lib.rs` | 89 | `Leangrep/Searcher.lean` | P5.7 | done | Re-exports only; the crate root holds the entry points of `searcher/mod.rs` and `Searcher.api`. |
 | `macros.rs` | 22 | - | - | skipped | Rust macros. |
 
 ## grep-printer (ripgrep/crates/printer)

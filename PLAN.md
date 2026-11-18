@@ -671,7 +671,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- searcher-linebuffer` passes with 0 failed with all 21 tests of
   `line_buffer.rs` ported, over an in-memory reader.
 
-### P5.7 `[ ]` Reader strategy and the Searcher API; finish grep-searcher (core)
+### P5.7 `[x]` Reader strategy and the Searcher API; finish grep-searcher (core)
 - Depends on: P5.5, P5.6
 - Rust: `glue.rs` (`ReadByLine`), `ripgrep/crates/searcher/src/searcher/mod.rs`
 - Lean: `Leangrep/Searcher.lean`, the crate root (configuration checks, `searchSlice`,
@@ -685,6 +685,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   Remaining skips: `multi_line_overlap1`, `multi_line_overlap2`, `big_error_multi_line`
   (multi-line, Phase 11) and `config_error_heap_limit`, `big_error_one_line` if the heap
   limit is left out (say so in PROGRESS.md).
+- Note (session 40): the heap limit is ported, so `config_error_heap_limit` and
+  `big_error_one_line` pass; the only skips are the three multi-line tests and the
+  `multiline-*` configurations (P11.6).
 
 ---
 
