@@ -2288,3 +2288,42 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added. Performance notes: none added (the golden suite's 118k matches run in
   under half a second).
 - Next: **P8.1** (gitignore matcher).
+
+### Session 48: 2026-11-18: P8.1 Gitignore matcher
+
+- Did:
+  - `Leangrep/Ignore/Pathutil.lean` (new): Unix `stripPrefix`, `isFileName`, `fileName`, plus
+    `isCurDir` (`Path == "."` by components) and `parent` (`Path::parent`, textual; marked
+    `ponytail:` for inner `.` components). `is_hidden` waits for its caller (P8.3).
+  - `Leangrep/Ignore.lean`: `PartialErrorBuilder` (an `Array Error` with `pushIgnoreIo`,
+    `maybePush`, `maybePushIgnoreIo`, `intoErrorOption`).
+  - `Leangrep/Ignore/Gitignore.lean` (new): `Gitignore` (`empty`, `path`, `isEmpty`, `len`,
+    `matched`, `matchedPathOrAnyParents`, `matchedStripped`, `strip`) and `GitignoreBuilder`
+    (`new`, `build`, `addLine`, `add` over the file's bytes with BOM skip and Rust's
+    `BufRead::lines` UTF-8 rule, `addStr`, `caseInsensitive`, `allowUnclosedClass`). The
+    builder's flags are fields `isCaseInsensitive`/`allowsUnclosedClass` (the setters' names
+    would clash with projections). `matchedPathOrAnyParents` panics like Rust's `assert!`;
+    `stripUnderRoot` is that check as a value. Global gitignore and git config: P8.4.
+  - `Bstr.ByteSlice.isWhiteSpace` made public (used for `trim_right`).
+  - `testdata/ignore/`: the two `.gitignore` files of `ignore/tests/`, names unchanged (git
+    only interprets files named exactly `.gitignore`).
+  - `Tests/Gitignore.lean` (new suite `gitignore`): the 45 `ignored!` and 22 `not_ignored!`
+    cases (generated from `gitignore.rs`), `regression_106`, `case_insensitive`, the four
+    `matched_path_or_any_parents` tests (160 asserts), `test_path_should_be_under_root`
+    (checks `stripUnderRoot` and Rust's message, since a Lean test cannot catch a panic),
+    `gitignore_skip_bom`, and extras (line splitting, CRLF, counts, `Glob` fields, partial
+    errors with path and line, invalid UTF-8, Unicode trim, `actual` rewriting).
+- Tests:
+  - `lake build`: `Build completed successfully (221 jobs).`
+  - `lake test` (exit 0): every suite as in session 47, plus `gitignore: 245 passed, 0 failed,
+    0 skipped`.
+  - Mutation checks, then reverted: `isOnlyDir` ignored (8 failed), no `./` strip (2 failed),
+    no BOM skip (1 failed), parents walk skipping the path itself (38 failed), no `/**`
+    rewrite (0 failed in Rust's tests, since globset's `foo/**` already rejects `foo`; the
+    `actual` extra check added, then 1 failed).
+  - `scripts/difftest.sh`: `difftest: 66 passed, 53 failed` (unchanged; the rest need Phase 9).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: `parse_excludes_file1` to `5` (P8.4, as PLAN.md says).
+- Stubs: none added. Performance notes: none added.
+- Next: **P8.2** (overrides and file types). Note: P8.2's suite is named `ignore-types`, and a
+  suite `ignore-types` (P1.7's type checks) already exists; P8.2 should extend it or rename.

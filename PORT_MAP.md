@@ -240,15 +240,15 @@ Rust paths are relative to `reference/ripgrep/crates/ignore/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `src/lib.rs` | 352 | `Leangrep/Ignore.lean` | P1.7, P8.1 | in progress | `Match` and `Error` done (P1.7; `Error.io` holds a message). `PartialErrorBuilder` with its first user (P8.1), `from_walkdir` with the walker (P8.5). |
-| `src/gitignore.rs` | 438 | `Leangrep/Ignore/Gitignore.lean`, `Ignore/Api.lean`, `Ignore/IO/Gitignore.lean` | P1.7, P8.1, P8.4 | in progress | `Gitignore.Glob` done (P1.7). `add` takes the file's contents (D-005). Global gitignore discovery (IO) in P8.4. |
-| `src/pathutil.rs` | 91 | `Leangrep/Ignore/Pathutil.lean` | P8.1 | not started |  |
+| `src/lib.rs` | 352 | `Leangrep/Ignore.lean` | P1.7, P8.1 | in progress | `Match` and `Error` done (P1.7; `Error.io` holds a message). `PartialErrorBuilder` (an `Array Error`) done (P8.1). `from_walkdir` with the walker (P8.5). |
+| `src/gitignore.rs` | 438 | `Leangrep/Ignore/Gitignore.lean`, `Ignore/Api.lean`, `Ignore/IO/Gitignore.lean` | P1.7, P8.1, P8.4 | in progress | `Gitignore`, `GitignoreBuilder` done (P8.1). `add` takes the file's contents (D-005). Not yet: `Gitignore::new`, `global`, `build_global` and the git configuration readers (P8.4). |
+| `src/pathutil.rs` | 91 | `Leangrep/Ignore/Pathutil.lean` | P8.1 | in progress | Unix `strip_prefix`, `is_file_name`, `file_name` done, plus the `Path::parent` and `== "."` that gitignore.rs needs. `is_hidden` with its caller (P8.3). |
 | `src/overrides.rs` | 86 | `Leangrep/Ignore/Overrides.lean`, `Ignore/Api.lean` | P1.7, P8.2 | in progress | `Override.Glob` done (P1.7). |
 | `src/types.rs` | 344 | `Leangrep/Ignore/Types.lean`, `Ignore/Api.lean` | P1.7, P8.2 | in progress | `Types.FileTypeDef`, `Types.Glob` done (P1.7). |
 | `src/default_types.rs` | 322 | `Leangrep/Ignore/DefaultTypes.lean` | P8.2 | not started |  |
 | `src/dir.rs` | 788 | `Leangrep/Ignore/Dir.lean`, `Ignore/Api.lean`, `Ignore/IO/Dir.lean` | P1.7, P8.3, P8.4 | in progress | `IgnoreMatch`, `IgnoreOptions` with defaults, `IgnoreBuilder` done (P1.7). Reads through `FileSystem m` (D-005); `IO/Dir.lean` is its `IO` instance. Parent-matcher cache not ported (performance only). |
 | `src/walk.rs` | 1,397 | `Leangrep/Ignore/IO/Walk.lean`, `Ignore/IO/Api.lean` | P1.7, P8.5 | in progress | `DirEntry`, `WalkConfig` with defaults and the depth and `standard_filters` setters done (P1.7). Serial walker only; `WalkParallel` skipped (out of scope). |
-| `tests/` | 236 | `Tests/`, `testdata/ignore/` | P8.1 | not started |  |
+| `tests/` | 236 | `Tests/`, `testdata/ignore/` | P8.1 | done | Both test files ported into suite `gitignore`; their `.gitignore` data files copied to `testdata/ignore/`. |
 
 ## walkdir 2.5.0, same-file 1.0.6
 

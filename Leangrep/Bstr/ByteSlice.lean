@@ -90,7 +90,7 @@ def lines (bs : ByteArray) : Array ByteArray :=
   (linesWithTerminator bs).map trimLastTerminator
 
 /-- The Unicode `White_Space` property (regex-syntax `perl_space::WHITE_SPACE`). -/
-private def isWhiteSpace (c : Char) : Bool :=
+def isWhiteSpace (c : Char) : Bool :=
   let n := c.toNat
   (0x09 ≤ n && n ≤ 0x0D) || n == 0x20 || n == 0x85 || n == 0xA0 || n == 0x1680
     || (0x2000 ≤ n && n ≤ 0x200A) || n == 0x2028 || n == 0x2029 || n == 0x202F

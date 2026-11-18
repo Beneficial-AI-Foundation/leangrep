@@ -69,6 +69,8 @@ import Leangrep.Globset.Pathutil
 import Leangrep.Globset
 import Leangrep.Ignore
 import Leangrep.Ignore.Api
+import Leangrep.Ignore.Pathutil
+import Leangrep.Ignore.Gitignore
 import Leangrep.Ignore.IO.Api
 
 /-!

@@ -6,8 +6,8 @@ Deliberate differences from Rust:
   D-005): stderr text is not compared (D-015), and `is_io` only needs the constructor.
   So `io_error` and `into_io_error` become `ioError`, which returns that message.
 - Paths are `String` (D-008).
-- Not here yet: `PartialErrorBuilder` and `from_walkdir`, crate-internal helpers that the
-  gitignore matcher (P8.1) and the walker (P8.5) add when they need them.
+- `PartialErrorBuilder` is an array of errors with the same methods.
+- Not here yet: `from_walkdir`, added with the walker (P8.5).
 -/
 namespace Leangrep.Ignore
 
@@ -80,6 +80,31 @@ protected partial def toString : Error → String
 instance : ToString Error := ⟨Error.toString⟩
 
 end Error
+
+/-- `PartialErrorBuilder`: errors collected while adding ignore files. -/
+abbrev PartialErrorBuilder := Array Error
+
+namespace PartialErrorBuilder
+
+/-- `push_ignore_io`: keep the error unless it is only an I/O error. -/
+def pushIgnoreIo (errs : PartialErrorBuilder) (err : Error) : PartialErrorBuilder :=
+  if err.isIo then errs else errs.push err
+
+def maybePush (errs : PartialErrorBuilder) : Option Error → PartialErrorBuilder
+  | some err => errs.push err
+  | none => errs
+
+def maybePushIgnoreIo (errs : PartialErrorBuilder) : Option Error → PartialErrorBuilder
+  | some err => errs.pushIgnoreIo err
+  | none => errs
+
+/-- `into_error_option`: none, the one error, or a `partial` error. -/
+def intoErrorOption (errs : PartialErrorBuilder) : Option Error :=
+  if errs.isEmpty then none
+  else if errs.size == 1 then errs[0]?
+  else some (.partial errs)
+
+end PartialErrorBuilder
 
 /-- The result of matching a path against globs. `T` says which glob matched. -/
 inductive Match (T : Type) where

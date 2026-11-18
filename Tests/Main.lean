@@ -25,6 +25,7 @@ import Tests.PrinterStandard
 import Tests.PrinterSummary
 import Tests.Glob
 import Tests.IgnoreTypes
+import Tests.Gitignore
 import Tests.Memchr
 import Tests.RegexSuite
 
@@ -58,6 +59,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("printer-standard", Tests.PrinterStandard.run),
   ("printer-summary", Tests.PrinterSummary.run),
   ("glob", Tests.Glob.run),
+  ("gitignore", Tests.Gitignore.run),
   ("ignore-types", Tests.IgnoreTypes.run),
   ("regex", Tests.RegexSuite.run)
 ]

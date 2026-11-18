@@ -776,7 +776,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 
 ## Phase 8: ignore and walker
 
-### P8.1 `[ ]` Gitignore matcher
+### P8.1 `[x]` Gitignore matcher
 - Depends on: P7.2, P1.7
 - Rust: `ripgrep/crates/ignore/src/gitignore.rs`, `pathutil.rs`, `crates/ignore/tests/`
 - Lean: `Leangrep/Ignore/Gitignore.lean` (pure: takes the root and the file's text),
