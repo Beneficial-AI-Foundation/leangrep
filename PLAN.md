@@ -850,7 +850,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `test_combined`, `test_long`, `test_dash_args`, `test_missing_value`, `test_weird_args`,
   `short_opt_equals_sign`, `multi_values` ported (at least 40 checks).
 
-### P9.2 `[ ]` Flag framework and the first flags
+### P9.2 `[x]` Flag framework and the first flags
 - Depends on: P9.1
 - Rust: `ripgrep/crates/core/flags/mod.rs`, `parse.rs`, `lowargs.rs`, `defs.rs`
 - Lean: `Leangrep/Core/Flags.lean`, `Core/Flags/Parse.lean`, `Core/Flags/LowArgs.lean`,

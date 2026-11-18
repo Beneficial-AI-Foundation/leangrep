@@ -2511,3 +2511,44 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   P11.15) and tests of unported API.
 - Stubs: none added. Performance notes: none.
 - Next: **P9.2** (flag framework and the first flags: `Core/Flags*.lean`, suite `flags`).
+
+### Session 54: 2026-11-18: P9.2 Flag framework and the first flags
+
+- Did:
+  - `Leangrep/Core/Flags/LowArgs.lean` (new, `lowargs.rs`): every type (`SpecialMode`, `Mode`
+    with `update`, `ContextMode` with `set_before`/`set_after`/`set_both`/`get_limited`,
+    `ContextModeLimited.get`, the separators with their defaults, `PatternSource`, `SortMode`,
+    `TypeChange`, ...) and `LowArgs` with Rust's fields and defaults. Left out: the fields of
+    skip-tier flags (`encoding`, `engine`, hyperlinks, `pre`, `search_zip`,
+    `one_file_system`) and `colors`. Not yet: the separators' `new` (needs `unescape_bytes`),
+    `SortMode::supported`, `to_termcolor`. `Mode::update` ported as written: Rust's comment
+    says search modes cannot override `--files`, but both branches assign, so the new mode wins.
+  - `Leangrep/Core/Flags.lean` (new, `mod.rs`): `Category`, `FlagValue` with the two unwraps,
+    and `structure Flag` in place of the trait (no `doc_long`, D-015; no `completion_type`).
+  - `Leangrep/Core/Flags/Defs.lean` (new, `defs.rs`): `-e -f -s -F -i -v -n -N -x -S -w` and
+    `FLAGS` in Rust's order. `-f` is later-tier but `test_regexp` uses it.
+  - `Leangrep/Core/Flags/Parse.lean` (new, `parse.rs`): `ParseResult`, `FlagInfo` (+ display),
+    `FlagMap` (`Std.HashMap`), `FlagLookup`, `Parser.new/parse/findShort/findLong` with the
+    `-h`/`--help`/`-V`/`--version` special cases, `parseLowRaw`, `lookup`. Errors are
+    `"<context>: <cause>"` strings.
+  - Lean gotcha: `` `-e/--regexp` `` inside a doc comment opens a nested comment (`/-`);
+    written `-e, --regexp`.
+  - `Tests/Flags.lean` (new, suite `flags`): the ten tests PLAN.md names, the `mod tests`
+    invariants over `FLAGS` (all but `available_shorts`, which only prints), and parser extras
+    (positionals, `--`, clusters, `-ieabc`, special modes, unknown/non-ASCII shorts, missing
+    values, `--switch=value`, `lookup`, `FlagInfo` display).
+- Tests:
+  - `lake build`: `Build completed successfully (255 jobs).`
+  - `lake test` (exit 0, all 0 failed): every suite as in session 53, plus
+    `flags: 110 passed, 0 failed, 0 skipped`.
+  - Mutation checks, then reverted: negated names given `switch true` (2 failed); negated
+    names not registered (4 failed).
+  - `scripts/difftest.sh`: `difftest: 66 passed, 53 failed` (unchanged; the rest need P9.5).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: `test_regexp`'s invalid-UTF-8 block (D-008); `parse`/`parse_low` (P9.4, P9.5);
+  the "similar flags" suggestion (P11.12).
+- Open problem for P9.3: later-tier flags must be "recognised and rejected". If the rejection
+  is in each flag's `update`, `test_regexp`'s `-fbar` cases fail; reject after parsing
+  (a check on `LowArgs`, or in HiArgs) instead, or keep `-f` accepted at the low level.
+- Stubs: none added. Performance notes: none.
+- Next: **P9.3** (the remaining core flags, every other flag recognised and rejected).

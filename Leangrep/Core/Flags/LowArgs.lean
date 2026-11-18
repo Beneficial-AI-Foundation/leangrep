@@ -1,0 +1,223 @@
+/-!
+Port of `ripgrep/crates/core/flags/lowargs.rs`: the low-level arguments, one field per flag,
+filled in by each flag's `update` (`Defs.lean`) as the parser (`Parse.lean`) meets it.
+
+Deliberate differences from the Rust:
+
+- Positional arguments, patterns and paths are `String` (D-008).
+- Fields of skip-tier flags (SCOPE.md) are left out, since nothing can set them: `encoding`,
+  `engine`, `hostname_bin`, `hyperlink_format`, `one_file_system`, `pre`, `pre_glob`,
+  `search_zip`. So are `EncodingMode` and `EngineChoice`.
+- `colors` (`UserColorSpec`, the printer's colour specs) waits for `--colors` (Phase 11).
+- Not yet ported, with the later-tier flags that use them (Phase 11): the separators' `new`
+  (they need `unescape_bytes`), `SortMode::supported`, `ColorChoice::to_termcolor`.
+-/
+namespace Leangrep.Core.Flags
+
+inductive SpecialMode where
+  | helpShort | helpLong | versionShort | versionLong | versionPCRE2
+  deriving Repr, BEq, Inhabited
+
+inductive SearchMode where
+  | standard | filesWithMatches | filesWithoutMatch | count | countMatches | json
+  deriving Repr, BEq, Inhabited
+
+inductive GenerateMode where
+  | man | completeBash | completeZsh | completeFish | completePowerShell
+  deriving Repr, BEq, Inhabited
+
+inductive Mode where
+  | search (mode : SearchMode)
+  | files
+  | types
+  | generate (mode : GenerateMode)
+  deriving Repr, BEq
+
+instance : Inhabited Mode := ⟨.search .standard⟩
+
+/-- `Mode::update`. Rust's comment says a search mode cannot override a non-search mode, but
+both of its branches assign, so the new mode always wins; ported as written. -/
+def Mode.update (_self new : Mode) : Mode := new
+
+inductive BinaryMode where
+  | auto | searchAndSuppress | asText
+  deriving Repr, BEq, Inhabited
+
+inductive BoundaryMode where
+  | line | word
+  deriving Repr, BEq, Inhabited
+
+inductive BufferMode where
+  | auto | line | block
+  deriving Repr, BEq, Inhabited
+
+inductive CaseMode where
+  | sensitive | insensitive | smart
+  deriving Repr, BEq, Inhabited
+
+inductive ColorChoice where
+  | never | auto | always | ansi
+  deriving Repr, BEq
+
+instance : Inhabited ColorChoice := ⟨.auto⟩
+
+structure ContextModeLimited where
+  before : Option Nat := none
+  after : Option Nat := none
+  both : Option Nat := none
+  deriving Repr, BEq, Inhabited
+
+/-- `ContextModeLimited::get`: `--before` and `--after` always override `--context`,
+wherever they appear. -/
+def ContextModeLimited.get (c : ContextModeLimited) : Nat × Nat :=
+  let (b, a) := (c.both.map fun n => (n, n)).getD (0, 0)
+  (c.before.getD b, c.after.getD a)
+
+inductive ContextMode where
+  | passthru
+  | limited (limited : ContextModeLimited)
+  deriving Repr, BEq
+
+instance : Inhabited ContextMode := ⟨.limited {}⟩
+
+namespace ContextMode
+
+def setBefore (self : ContextMode) (lines : Nat) : ContextMode :=
+  match self with
+  | .passthru => .limited { before := some lines }
+  | .limited l => .limited { l with before := some lines }
+
+def setAfter (self : ContextMode) (lines : Nat) : ContextMode :=
+  match self with
+  | .passthru => .limited { after := some lines }
+  | .limited l => .limited { l with after := some lines }
+
+def setBoth (self : ContextMode) (lines : Nat) : ContextMode :=
+  match self with
+  | .passthru => .limited { both := some lines }
+  | .limited l => .limited { l with both := some lines }
+
+/-- Rust's test-only `get_limited`; `none` for passthru, where Rust panics. -/
+def getLimited? : ContextMode → Option (Nat × Nat)
+  | .passthru => none
+  | .limited l => some l.get
+
+end ContextMode
+
+/-- `none` when disabled (`--no-context-separator`). -/
+structure ContextSeparator where
+  sep : Option ByteArray := some "--".toUTF8
+  deriving Inhabited
+
+def ContextSeparator.disabled : ContextSeparator := { sep := none }
+def ContextSeparator.intoBytes (s : ContextSeparator) : Option ByteArray := s.sep
+
+structure FieldContextSeparator where
+  sep : ByteArray := "-".toUTF8
+  deriving Inhabited
+
+structure FieldMatchSeparator where
+  sep : ByteArray := ":".toUTF8
+  deriving Inhabited
+
+inductive LoggingMode where
+  | debug | trace
+  deriving Repr, BEq, Inhabited
+
+inductive MmapMode where
+  | auto | alwaysTryMmap | never
+  deriving Repr, BEq, Inhabited
+
+inductive PatternSource where
+  | regexp (pattern : String)
+  | file (path : String)
+  deriving Repr, BEq, Inhabited
+
+inductive SortModeKind where
+  | path | lastModified | lastAccessed | created
+  deriving Repr, BEq, Inhabited
+
+structure SortMode where
+  reverse : Bool
+  kind : SortModeKind
+  deriving Repr, BEq, Inhabited
+
+inductive TypeChange where
+  | clear (name : String)
+  | add (def_ : String)
+  | select (name : String)
+  | negate (name : String)
+  deriving Repr, BEq, Inhabited
+
+/-- `LowArgs`: Rust's fields in Rust's order (essential ones first, the rest sorted). -/
+structure LowArgs where
+  -- Essential arguments.
+  special : Option SpecialMode := none
+  mode : Mode := default
+  positional : Array String := #[]
+  patterns : Array PatternSource := #[]
+  -- Everything else, sorted lexicographically.
+  binary : BinaryMode := .auto
+  boundary : Option BoundaryMode := none
+  buffer : BufferMode := .auto
+  byteOffset : Bool := false
+  case : CaseMode := .sensitive
+  color : ColorChoice := .auto
+  column : Option Bool := none
+  context : ContextMode := default
+  contextSeparator : ContextSeparator := {}
+  crlf : Bool := false
+  dfaSizeLimit : Option Nat := none
+  fieldContextSeparator : FieldContextSeparator := {}
+  fieldMatchSeparator : FieldMatchSeparator := {}
+  fixedStrings : Bool := false
+  follow : Bool := false
+  globCaseInsensitive : Bool := false
+  globs : Array String := #[]
+  heading : Option Bool := none
+  hidden : Bool := false
+  iglobs : Array String := #[]
+  ignoreFile : Array String := #[]
+  ignoreFileCaseInsensitive : Bool := false
+  includeZero : Bool := false
+  invertMatch : Bool := false
+  lineNumber : Option Bool := none
+  logging : Option LoggingMode := none
+  maxColumns : Option Nat := none
+  maxColumnsPreview : Bool := false
+  maxCount : Option Nat := none
+  maxDepth : Option Nat := none
+  maxFilesize : Option Nat := none
+  mmap : MmapMode := .auto
+  multiline : Bool := false
+  multilineDotall : Bool := false
+  noConfig : Bool := false
+  noIgnoreDot : Bool := false
+  noIgnoreExclude : Bool := false
+  noIgnoreFiles : Bool := false
+  noIgnoreGlobal : Bool := false
+  noIgnoreMessages : Bool := false
+  noIgnoreParent : Bool := false
+  noIgnoreVcs : Bool := false
+  noMessages : Bool := false
+  noRequireGit : Bool := false
+  noUnicode : Bool := false
+  null : Bool := false
+  nullData : Bool := false
+  onlyMatching : Bool := false
+  pathSeparator : Option UInt8 := none
+  quiet : Bool := false
+  regexSizeLimit : Option Nat := none
+  replace : Option ByteArray := none
+  sort : Option SortMode := none
+  stats : Bool := false
+  stopOnNonmatch : Bool := false
+  threads : Option Nat := none
+  trim : Bool := false
+  typeChanges : Array TypeChange := #[]
+  unrestricted : Nat := 0
+  vimgrep : Bool := false
+  withFilename : Option Bool := none
+  deriving Inhabited
+
+end Leangrep.Core.Flags
