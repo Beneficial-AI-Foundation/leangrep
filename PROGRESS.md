@@ -2227,3 +2227,29 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   rejected (exit 2) until P9.5.
 - Stubs: the `Main.lean` row now describes the slice. Performance notes: none added.
 - Next: **P7.1** (globset), the first task of Phase 7.
+
+### Session 46: 2026-11-18: P7.1 Glob parsing and translation to regex
+
+- Did:
+  - `Leangrep/Globset/Glob.lean` (new): `Token`, `Glob` (Rust's `PartialEq` on text and
+    options), `GlobBuilder` with `build`, `Glob.new`, `Glob.regex`, the parser (`parse`,
+    `parse_star`, `parse_class` with the unclosed-class rollback, alternates, commas,
+    backslash) as a `StateT` over the glob's characters, and `to_regex_with` /
+    `tokens_to_regex` with `char_to_escaped_literal` (non-ASCII bytes as `\xNN`).
+    `is_separator` is `/` only (D-014). Not ported here: `MatchStrategy` and the
+    literal-extraction methods (Phase 12, D-013), `GlobMatcher` (P7.2). Imported in
+    `Leangrep.lean`.
+  - `Tests/Glob.lean` (new, suite `glob`): the 33 `syntax!`, 10 `syntaxerr!` and 50
+    `toregex!` cases, generated from `glob.rs` with Rust's names, plus 8 extra checks (error
+    display, non-ASCII class bounds, `\` with and without `backslash_escape`, dangling
+    escape, empty alternates kept and dropped, `{}`).
+- Tests:
+  - `lake build`: `Build completed successfully (211 jobs).`
+  - `lake test` (exit 0): every suite as in session 45, plus `glob: 101 passed, 0 failed,
+    0 skipped`.
+  - Mutation check, then reverted: `parse_star` not consuming the `/` after `**` (12 failed).
+  - `scripts/difftest.sh`: `difftest: 66 passed, 53 failed` (unchanged; the rest need Phase 9).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for. Stubs: none added. Performance notes: none.
+- Next: **P7.2** (glob matching, sets, `pathutil.rs`, the oracle's `glob` subcommand and
+  `testdata/golden/glob.jsonl`).

@@ -744,7 +744,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 
 ## Phase 7: globset
 
-### P7.1 `[ ]` Glob parsing and translation to regex
+### P7.1 `[x]` Glob parsing and translation to regex
 - Depends on: P1.7, P2.12
 - Rust: `ripgrep/crates/globset/src/glob.rs`
 - Lean: `Leangrep/Globset/Glob.lean`: tokens, the parser with its four options, errors, and

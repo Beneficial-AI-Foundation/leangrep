@@ -228,7 +228,7 @@ Rust paths are relative to `reference/ripgrep/crates/globset/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `glob.rs` | 776 | `Leangrep/Globset/Glob.lean`, `Globset/Api.lean` | P1.7, P7.1, P7.2 | in progress | `GlobOptions` with defaults done (P1.7). Match strategies other than regex in Phase 12 (D-013). |
+| `glob.rs` | 776 | `Leangrep/Globset/Glob.lean`, `Globset/Api.lean` | P1.7, P7.1, P7.2 | in progress | `GlobOptions` with defaults done (P1.7). Tokens, parser, `GlobBuilder.build` and the regex string done (P7.1). `GlobMatcher` in P7.2. `MatchStrategy` and the literal-extraction methods in Phase 12 (D-013). |
 | `lib.rs` | 859 | `Leangrep/Globset.lean`, `Globset/Api.lean` | P1.7, P7.2 | in progress | `Error`, `ErrorKind`, `Candidate` (type only) and the `Api` contract done (P1.7). Strategy tables in Phase 12 (D-013). |
 | `pathutil.rs` | 46 | `Leangrep/Globset/Pathutil.lean` | P7.2 | not started |  |
 | `fnv.rs` | 23 | - | - | skipped | Hasher for the strategy tables. |
