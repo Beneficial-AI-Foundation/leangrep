@@ -114,9 +114,6 @@ the regexes failed to build. -/
 structure Engine where
   name : String
   compile : RegexTest → Except String CompiledRegex
-  /-- Compare only the first expected match (P3.9: one search, no iteration yet). The engine
-  reports at most one match per test. -/
-  firstOnly : Bool := false
 
 /-! ## Decoding the JSON (format in TESTING.md) -/
 
@@ -240,7 +237,6 @@ def expand (t : RegexTest) : Array RegexTest :=
 /-- `TestRunner::test_iter` for one test: each expansion and its outcome. -/
 def testOne (e : Engine) (t : RegexTest) : Array (RegexTest × Outcome) :=
   let compiled := e.compile t
-  let t := if e.firstOnly then { t with «matches» := t.matches.extract 0 1 } else t
   (expand t).map fun x => (x, test x compiled)
 
 /-- The failure text of `RegexTestFailure`'s `Display`, after the test name. -/
@@ -350,39 +346,41 @@ def createInput (t : RegexTest) : Input :=
   (Input.new t.haystack).setRange t.bounds.start t.bounds.end
     |>.setAnchored (if t.anchored then .yes else .no)
 
+/-- `untestify_kind`: the engine's match kind, or `none` for one it does not support. -/
+def untestifyKind : MatchKind → Option Leangrep.RegexAutomata.MatchKind
+  | .all => some .all
+  | .leftmostFirst => some .leftmostFirst
+  | .leftmostLongest => none
+
 /-- The PikeVM, configured as `configure_pikevm_builder` of
 `regex-automata/tests/nfa/thompson/pikevm/suite.rs` does (Rust's `syntax::Config` written as
-the parser options it sets). One search per test (P3.9): only single-pattern, leftmost-first,
-leftmost-search tests run, and only their first expected match is compared. -/
+the parser options it sets), and run as its `run_test` does. Overlapping searches are skipped
+(Rust runs them with `which_overlapping_matches`, not ported: PLAN.md P3.10). -/
 def pikevm : Engine where
   name := "pikevm"
-  firstOnly := true
   compile t := do
-    if t.regexes.size != 1 then return .skip "one search only (P3.10): not one pattern"
-    if t.matchKind != .leftmostFirst then return .skip "one search only (P3.10): match kind"
-    if t.searchKind != .leftmost then return .skip "one search only (P3.10): search kind"
+    let some matchKind := untestifyKind t.matchKind | return .skip "match kind not supported"
+    if t.searchKind == .overlapping then return .skip "overlapping search not ported"
     let lookm := ({} : Leangrep.RegexAutomata.Util.Look.LookMatcher).setLineTerminator t.lineTerminator
     let hir : Leangrep.RegexSyntax.TranslatorConfig := {
       caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8,
       lineTerminator := t.lineTerminator }
     let builder : PikeVM.Builder := {
-      config := { matchKind := some .leftmostFirst }
+      config := { matchKind := some matchKind }
       thompson := {
         parser := { hir := hir }
         config := { utf8 := some t.utf8, lookMatcher := some lookm } } }
     let re ← (builder.buildMany t.regexes).mapError toString
     return .compiled fun t =>
       let input := createInput t
+      let input := if t.searchKind == .earliest then input.setEarliest true else input
       let cache := re.createCache
       match t.additionalName with
       | "is_match" => .matched ((re.isMatch input).run' cache)
-      | "find" => .startEnd <| match (re.find input).run' cache with
-        | some m => #[⟨m.pattern.asUsize, ⟨m.start, m.end⟩⟩]
-        | none => #[]
-      | "captures" => .captures <|
-        match testifyCaptures ((re.captures input re.createCaptures).run' cache) with
-        | some c => #[c]
-        | none => #[]
+      | "find" => .startEnd <| ((re.findIter input).toArray t.matchLimit).run' cache |>.map
+          fun m => ⟨m.pattern.asUsize, ⟨m.start, m.end⟩⟩
+      | "captures" => .captures <| ((re.capturesIter input).toArray t.matchLimit).run' cache
+          |>.filterMap testifyCaptures
       | n => .fail s!"unrecognized test name: {n}"
 
 end Engines

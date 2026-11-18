@@ -216,6 +216,36 @@ def pikevmDocs : TestM Unit := do
     pv "union" (PikeVM.new pat) fun re =>
       checkEq s!"automata-nfa/pikevm/union/{pat}" (run re (re.find (.new "abc".toUTF8)))
         (some (Match.must 0 ⟨0, stop⟩))
+  -- The doc examples of `find_iter` and `captures_iter`.
+  let foos := Input.new "foo1 foo12 foo123".toUTF8
+  pv "find_iter" (PikeVM.new "foo[0-9]+") fun re =>
+    checkEq "automata-nfa/pikevm/find_iter" (run re ((re.findIter foos).toArray))
+      #[Match.must 0 ⟨0, 4⟩, Match.must 0 ⟨5, 10⟩, Match.must 0 ⟨11, 17⟩]
+  pv "captures_iter" (PikeVM.new "foo(?P<numbers>[0-9]+)") fun re =>
+    checkEq "automata-nfa/pikevm/captures_iter"
+      ((run re ((re.capturesIter foos).toArray)).map (·.getGroupByName "numbers"))
+      #[some ⟨3, 4⟩, some ⟨8, 10⟩, some ⟨14, 17⟩]
+  -- `iter::Searcher`: an empty match where the last match ended is skipped, for matches and
+  -- half matches (which the PikeVM's iterators do not use).
+  pv "iter" (PikeVM.new "a*") fun re =>
+    checkEq "automata-nfa/iter/advance" (run re ((re.findIter (.new "aab".toUTF8)).toArray (some 10)))
+      #[Match.must 0 ⟨0, 2⟩, Match.must 0 ⟨3, 3⟩]
+  for (pat, hay, want) in [("a*", "aab", #[2, 3]), ("[a-z]", "ab", #[1, 2])] do
+    pv "iter" (PikeVM.new pat) fun re => do
+      let finder (input : Input) : ExceptT Leangrep.RegexAutomata.MatchError Id
+          (Option Leangrep.RegexAutomata.HalfMatch) :=
+        pure <| (run re (re.find input)).map fun m => .new m.pattern m.end
+      let step := (Leangrep.RegexAutomata.Util.Iter.Searcher.tryAdvanceHalf finder).run
+      -- At most 10 steps, so a broken rule fails instead of looping.
+      let ends := Id.run do
+        let mut it := Leangrep.RegexAutomata.Util.Iter.Searcher.new (.new hay.toUTF8)
+        let mut ends := #[]
+        for _ in [0:10] do
+          match step it with
+          | .ok (some m, it') => ends := ends.push m.offset; it := it'
+          | _ => break
+        return ends
+      checkEq s!"automata-nfa/iter/advance_half/{pat}/{hay}" ends want
 
 /-- The first doc example of `builder.rs`: `[a-z]+` by hand, with group 0. -/
 def docPlus : TestM Unit := do

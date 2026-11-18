@@ -130,13 +130,13 @@ build, or `.compiled run`, where `run` looks at `additionalName` (`is_match`, `f
 `captures`) and returns a `TestResult`. The helpers of regex-automata's `tests/lib.rs`
 (`create_input`, `testify_captures`, `untestify_kind`) need engine types and come with P3.9.
 
-**As built (P3.9).** `createInput`, `testifyCaptures` and the engine `pikevm` (its
-configuration is `configure_pikevm_builder`'s, with Rust's `syntax::Config` written as the
-parser options it sets). Until iteration exists (P3.10) the engine sets `firstOnly`: the
-runner compares `find` and `captures` with the first expected match only, and the engine
-skips multi-pattern tests and the `all` match kind and `earliest` search kind. The summary
-prints `regex: pikevm: N tests run` (unexpanded tests not skipped at compile time). P3.10
-removes `firstOnly` and the three skips except overlapping.
+**As built (P3.9, P3.10).** `createInput`, `testifyCaptures`, `untestifyKind` and the engine
+`pikevm` (its configuration is `configure_pikevm_builder`'s, with Rust's `syntax::Config`
+written as the parser options it sets; `find` and `captures` run `find_iter` and
+`captures_iter`, earliest when the test says so, up to `match_limit`, as `run_test` does). It
+skips `leftmost-longest` tests (none in the suite) and overlapping ones (77; Rust runs them with
+`which_overlapping_matches`, not ported). The summary prints `regex: pikevm: N tests run`
+(unexpanded tests not skipped at compile time): 1,098.
 Skips are counted per expansion, so an overlapping test that compiles counts three times.
 `regex/self/*` checks the comparison with a table engine, and `regex/decode/*` the decoder.
 

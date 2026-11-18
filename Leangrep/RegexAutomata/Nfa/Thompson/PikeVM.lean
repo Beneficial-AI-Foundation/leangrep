@@ -1,6 +1,7 @@
 import Leangrep.RegexAutomata.Nfa.Thompson.Compiler
 import Leangrep.RegexAutomata.Util.SparseSet
 import Leangrep.RegexAutomata.Util.Empty
+import Leangrep.RegexAutomata.Util.Iter
 
 /-!
 Port of `regex-automata-0.4.15/src/nfa/thompson/pikevm.rs`: the PikeVM, a simulation of the
@@ -21,8 +22,12 @@ Deliberate differences from Rust:
 - `Builder.syntax` (it takes `util::syntax::Config`, P3.11) is not ported; set the parser
   options in `Builder.thompson.parser`. `build_from_nfa` does not check that the Unicode word
   data is available: it always is (`Util/Look.lean`).
-- Not ported: `which_overlapping_matches`, `find_iter`, `captures_iter` (P3.10);
-  `memory_usage`; the `instrument!` counters (a debugging feature).
+- `find_iter` and `captures_iter` return iterator values (`FindMatches`, `CapturesMatches`)
+  whose `next` runs in `StateM Cache` and returns the item and the rest; `toArray` collects
+  at most `limit` items (Rust: `.take(limit).collect()`).
+- Not ported: `which_overlapping_matches` and its helpers (overlapping search; nothing in
+  ripgrep uses it, and its suite tests are skipped, PLAN.md P3.10); `memory_usage`; the
+  `instrument!` counters (a debugging feature).
 -/
 namespace Leangrep.RegexAutomata.Nfa.Thompson
 open Util (SparseSet Captures)
@@ -385,6 +390,70 @@ def find (self : PikeVM) (input : Input) : StateM Cache (Option Match) := do
 /-- The leftmost-first match with its capture groups, in `caps`. -/
 def captures (self : PikeVM) (input : Input) (caps : Captures) : StateM Cache Captures :=
   self.search input caps
+
+/-! ### Iteration -/
+
+/-- The iterator of `findIter`: successive non-overlapping matches. -/
+structure FindMatches where
+  re : PikeVM
+  caps : Captures
+  it : Util.Iter.Searcher
+
+/-- The iterator of `capturesIter`: successive non-overlapping matches with their groups. -/
+structure CapturesMatches where
+  re : PikeVM
+  caps : Captures
+  it : Util.Iter.Searcher
+
+/-- One step of either iterator: search from the searcher's input with `caps`, and give the
+match, the searcher after it, and the captures of the last search. -/
+def advance (re : PikeVM) (caps : Captures) (it : Util.Iter.Searcher) :
+    StateM Cache (Option Match × Util.Iter.Searcher × Captures) := do
+  let finder (input : Input) :
+      ExceptT MatchError (StateT Captures (StateM Cache)) (Option Match) := do
+    let caps ← (re.search input (← get) : StateM Cache Captures)
+    set caps
+    return caps.getMatch
+  match ← ((Util.Iter.Searcher.tryAdvance finder).run it).run.run caps with
+  | (.ok (m, it), caps) => return (m, it, caps)
+  | (.error _, _) => panic! "the PikeVM never errors" -- unreachable: `finder` never throws
+
+def findIter (self : PikeVM) (input : Input) : FindMatches :=
+  { re := self, caps := Captures.matches self.nfa.groupInfo, it := .new input }
+
+def capturesIter (self : PikeVM) (input : Input) : CapturesMatches :=
+  { re := self, caps := self.createCaptures, it := .new input }
+
+def FindMatches.next (self : FindMatches) : StateM Cache (Option (Match × FindMatches)) := do
+  let (m, it, caps) ← advance self.re self.caps self.it
+  return m.map fun m => (m, { self with it, caps })
+
+def CapturesMatches.next (self : CapturesMatches) :
+    StateM Cache (Option (Captures × CapturesMatches)) := do
+  let (_, it, caps) ← advance self.re self.caps self.it
+  return if caps.isMatch then some (caps, { self with it, caps }) else none
+
+/-- Up to `limit` matches (all of them by default). -/
+partial def FindMatches.toArray (self : FindMatches) (limit : Option Nat := none) :
+    StateM Cache (Array Match) :=
+  go self #[]
+where
+  go (it : FindMatches) (acc : Array Match) : StateM Cache (Array Match) := do
+    if limit.any (acc.size ≥ ·) then return acc
+    match ← it.next with
+    | none => return acc
+    | some (m, it) => go it (acc.push m)
+
+/-- Up to `limit` matches with their groups (all of them by default). -/
+partial def CapturesMatches.toArray (self : CapturesMatches) (limit : Option Nat := none) :
+    StateM Cache (Array Captures) :=
+  go self #[]
+where
+  go (it : CapturesMatches) (acc : Array Captures) : StateM Cache (Array Captures) := do
+    if limit.any (acc.size ≥ ·) then return acc
+    match ← it.next with
+    | none => return acc
+    | some (c, it) => go it (acc.push c)
 
 end PikeVM
 

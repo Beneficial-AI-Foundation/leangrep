@@ -539,7 +539,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   search in UTF-8 mode needs it; P3.10 only uses it. The engine's `firstOnly` flag and its
   three skip reasons in `Tests/RegexSuite.lean` are what P3.10 removes (TESTING.md, section 2).
 
-### P3.10 `[ ]` PikeVM B: iteration and the remaining search modes
+### P3.10 `[x]` PikeVM B: iteration and the remaining search modes
 - Depends on: P3.9
 - Rust: `regex-automata-0.4.15/src/util/iter.rs`, `src/util/empty.rs`, rest of `pikevm.rs`
 - Lean: `Util/Iter.lean`, `Util/Empty.lean`: iteration past empty matches, the UTF-8 rule for
@@ -548,6 +548,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   that are neither `search-kind = "overlapping"` nor `match-kind = "leftmost-longest"`, in all
   three expansions; the 5 `compiles = false` tests fail to compile; the only skips are those
   two categories (77 tests). A test skipped for run time must be named in PROGRESS.md.
+- Note (session 29): `which_overlapping_matches` was not ported: the line lets overlapping
+  tests stay skipped, and nothing in ripgrep searches for overlapping matches. Port it with
+  `TestResult::which` in the runner if a later task needs it.
 
 ### P3.11 `[ ]` The `meta` facade; finish regex-automata
 - Depends on: P3.10

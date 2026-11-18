@@ -1641,3 +1641,48 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   (`automata-nfa: 309 passed, 0 failed, 3 skipped`); P3.6b became PLAN.md P11.16 (depends on
   P9.5); PR-1 is marked rejected; PORT_MAP.md and `Map.lean` point at P11.16. `lake build`,
   `lake test` (exit 0) and `scripts/lint.sh` (`lint: ok`) rerun after the change.
+
+### Session 29: 2026-11-18: P3.10 PikeVM B: iteration and the remaining search modes
+
+- Did:
+  - `Leangrep/RegexAutomata/Util/Iter.lean` (new): `iter.rs`'s `Searcher` (`new`,
+    `try_advance`, `try_advance_half`, `handle_overlapping_empty_match`,
+    `handle_overlapping_empty_half_match`), in `StateT Searcher` over any monad with
+    `ExceptT MatchError`. The iterator types are not ported (module header).
+  - `PikeVM.lean`: `find_iter` and `captures_iter`, returning `FindMatches` and
+    `CapturesMatches`, values whose `next` runs in `StateM Cache` and gives the item and the
+    rest; `toArray` collects up to a limit. Earliest search, `MatchKind.all` and multiple
+    patterns needed no change: P3.9's search loop already handled them.
+  - `Tests/RegexSuite.lean`: `firstOnly` and the three P3.9 skips removed; `untestifyKind`;
+    the engine now runs as `run_test` of `pikevm/suite.rs` (`find_iter`/`captures_iter`,
+    earliest input for `earliest` tests, `match_limit`). It skips overlapping tests (and
+    `leftmost-longest`, of which there are none).
+  - `Tests/AutomataNfa.lean`: the doc examples of `find_iter` and `captures_iter`, `a*` on
+    `aab` through `find_iter`, and `try_advance_half` on two cases (bounded to 10 steps, so a
+    broken empty-match rule fails instead of looping).
+  - TESTING.md section 2 updated.
+- Not ported: `which_overlapping_matches` (PLAN.md P3.10 note).
+- Tests:
+  - `lake build`: `Build completed successfully (133 jobs).`
+  - `lake test` (exit 0): every suite as in session 28 except
+    `automata-nfa: 314 passed, 0 failed, 3 skipped` (the 3 reverse-NFA skips, A-9) and
+    `regex: 3309 passed, 0 failed, 231 skipped`, with `regex: pikevm: 1098 tests run`. The 231
+    skipped expansions are the 77 overlapping tests, three each. The 5 `compiles = false` tests
+    all run (all leftmost-first, leftmost) and pass by failing to build. No test is skipped
+    for run time; the regex suite runs in about 0.3 s.
+  - Mutation check, one at a time, then reverted: no empty-match rule in `try_advance` (the
+    suite loops forever, which is a failure), `match_limit` ignored (43 failed), earliest
+    ignored (12), match kind forced to leftmost-first (8), the start moved one past the match
+    end (30 in `regex`), `try_advance_half` without the rule (1) or with the wrong start (1),
+    `CapturesMatches.next` not stopping at no match (loops). Survivor, equivalent: applying
+    the empty-match rule to non-empty matches (a non-empty match cannot end where the last
+    one ended, since it starts there or later).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Stubs: none added or removed. Performance notes: none added.
+- Seen during the session: another Claude session ran `lake build` and `lake test` in this
+  repository at the same time (its command edited a `lakefile.lean`, which does not exist
+  here, so it changed nothing). Concurrent sessions in one checkout can clobber each other's
+  builds.
+- Next: **P3.11** (the `meta` facade; `util/syntax.rs`; `RegexAutomata.api`). P5.1 and P5.6
+  are also unblocked.
