@@ -2740,3 +2740,28 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing of P10.2.
 - Stubs: unchanged. Performance notes: none.
 - Next: **P10.3** (`tests/feature.rs`, all 82).
+
+### Session 61: 2026-11-18: P10.3 `tests/feature.rs`, all 82
+
+- Did:
+  - `testdata/diff/rgtest-feature.sh` (new): 18 `rgtest!` cases of `feature.rs` ported
+    (`f20`, `f34` x2, `f68`, `f70`, `f109` x3, `f159` x2, `f243`, `f948` x3,
+    `f1404_nothing_searched_warning`, `f2288` x2, `context_sep_default`). 56 wait for
+    later-tier features (mostly P11.4 printer options, P11.5 search options, `--sort`,
+    `--ignore-file`, `-f`, `--stats`, `-U`, UTF-16 BOM); 8 not applicable (`-E`/`--encoding`,
+    PCRE2-only, 32-bit-only).
+  - All passed on the first run; no port changes were needed.
+  - TESTING.md: status row (18 / 56 / 8 of 82), waiting and not-applicable lists by name.
+- Tests:
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: all suites 0 failed; skips unchanged (`automata-nfa` 3, `searcher-glue` 287,
+    `regex` 462).
+  - `scripts/difftest.sh testdata/diff/rgtest-feature.sh`: `difftest: 18 passed, 0 failed`.
+    Not vacuous: with `LEANGREP=/usr/bin/true`, 0 passed, 18 failed; with `LEANGREP` set to
+    rg itself, 18 pass.
+  - `scripts/difftest.sh` (all): `difftest: 186 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P10.3. Note: `f196_persistent_config` will need the harness to pass
+  `RIPGREP_CONFIG_PATH` through `env -i` when P11.11 ports it.
+- Stubs: unchanged. Performance notes: none.
+- Next: **P10.4** (`regression.rs`, first 55 of 110).

@@ -355,7 +355,7 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (6), `rgtest-misc.sh` (58 commands from 56 tests at P10.2). The counts above were
+`core-edge.sh` (30), `later.sh` (6), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (18 at P10.3). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total.
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
@@ -448,7 +448,7 @@ one column.
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
 | `misc.rs` | 95 | 56 (P10.1, P10.2) | 28 | 11 |
-| `feature.rs` | 82 | 0 | ? | ? |
+| `feature.rs` | 82 | 18 (P10.3) | 56 | 8 |
 | `regression.rs` | 110 | 0 | ? | ? |
 | `binary.rs` | 29 | 0 | ? | ? |
 | `multiline.rs` | 8 | 0 | 8 | 0 |
@@ -470,13 +470,42 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   (`--max-filesize`, P11.9); `symlink_follow` (`-L`, P11.9); `vimgrep`, `vimgrep_no_line`,
   `vimgrep_no_line_no_column` (`--vimgrep`, P11.4); `type_list` (`--type-list`, P11.10);
   `sort_files`, `sort_accessed`, `sortr_accessed` (`--sort`, `--sortr`, P11.9).
+- `feature.rs` (P10.3): `f1_utf16_auto`, `f1207_auto_encoding` (UTF-16 BOM transcoding,
+  P11.14); `f7`, `f7_stdin` (`-f`, P11.11); `f196_persistent_config` (`RIPGREP_CONFIG_PATH`,
+  P11.11; the harness also clears the environment); `f1404_nothing_searched_ignored`
+  (`--no-messages`, P11.11); `f45_relative_cwd`, `f45_precedence_with_others`,
+  `f45_precedence_internal` (`--ignore-file`, P11.10); `f1414_no_require_git`,
+  `f1420_no_ignore_exclude`, `f1466_no_ignore_files`, `f1138_no_ignore_dot` (`--sort` with
+  P11.10's flags; P11.9 and P11.10); `f263_sort_files`, `f263_sort_files_reverse`,
+  `f2361_sort_nested_files` (`--sort-files`, `--sortr`, `--sort`, P11.9); `f89_files_with_matches`,
+  `f89_files_without_match`, `f89_count`, `f89_files`, `f89_match`,
+  `f419_zero_as_shortcut_for_null` (`--null`, `-0`, P11.4); `f275_pathsep`
+  (`--path-separator`, P11.4); `f129_matches`, `f129_context`, `f1078_max_columns_preview1`
+  (`-M`, `--max-columns-preview`, P11.4); `f917_trim`, `f917_trim_match`,
+  `f917_trim_max_columns_normal` (`--trim`, P11.4); `f1842_field_context_separator`,
+  `f1842_field_match_separator`, `no_context_sep`, `no_context_sep_overrides`,
+  `no_context_sep_overridden`, `context_sep`, `context_sep_empty` (separator flags, P11.4);
+  `f129_replace`, `f1078_max_columns_preview2` (`-r` with `-M`, P11.3 and P11.4);
+  `f917_trim_max_columns_matches` (`--color`, `--colors`, P11.2); `f917_trim_multi_standard`,
+  `f917_trim_max_columns_multi_standard`, `f917_trim_max_columns_multi_only_matching`,
+  `f917_trim_max_columns_multi_per_match`, `f416_crlf_multiline` (`-U`, P11.7);
+  `f362_dfa_size_limit`, `f362_exceeds_regex_size_limit` (size limits, P11.5); `f416_crlf`,
+  `f416_crlf_only_matching` (`--crlf`, P11.5); `f740_passthru` (`--passthru`, P11.5);
+  `f993_null_data` (`--null-data`, P11.5); `no_unicode` (`--no-unicode`, P11.5);
+  `stop_on_nonmatch` (`--stop-on-nonmatch`, P11.5); `f411_single_threaded_search_stats`,
+  `f411_parallel_search_stats`, `f411_single_threaded_quiet_search_stats`,
+  `f411_parallel_quiet_search_stats` (`--stats`, P11.8).
 
-Not applicable (skip-tier flags, SCOPE.md):
+Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 
 - `misc.rs`: `preprocessing`, `preprocessing_glob` (`--pre`); `compressed_gzip`,
   `compressed_bzip2`, `compressed_xz`, `compressed_lz4`, `compressed_lzma`,
   `compressed_brotli`, `compressed_zstd`, `compressed_uncompress`, `compressed_failing_gzip`
   (`-z`).
+- `feature.rs`: `f1_sjis`, `f1_utf16_explicit`, `f1_eucjp`, `f1_unknown_encoding`,
+  `f1_replacement_encoding`, `f1207_ignore_encoding` (`-E`/`--encoding`, skip tier);
+  `f1155_auto_hybrid_regex` (runs only with PCRE2); `f362_u64_to_narrow_usize_overflow` (built
+  only for 32-bit targets).
 
 ### Known divergences
 

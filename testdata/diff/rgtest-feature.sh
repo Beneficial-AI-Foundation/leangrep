@@ -1,0 +1,131 @@
+# Ported from reference/ripgrep/tests/feature.rs. One `scratch` block per rgtest!,
+# named in a comment. The expected output is not copied: real rg is the oracle.
+# See TESTING.md ("Porting ripgrep's integration tests").
+SHERLOCK='For the Doctor Watsons of this world, as opposed to the Sherlock
+Holmeses, success in the province of detective work must always
+be, to a very large extent, the result of luck. Sherlock Holmes
+can extract a clew from a wisp of straw or a flake of cigar ash;
+but Doctor Watson has to have it taken out for him and dusted,
+and exhibited clearly, with a label attached.
+'
+
+# rgtest!(f20_no_filename)
+scratch
+file sherlock "$SHERLOCK"
+t --no-filename --no-filename Sherlock
+
+# rgtest!(f34_only_matching)
+scratch
+file sherlock "$SHERLOCK"
+t -o Sherlock
+
+# rgtest!(f34_only_matching_line_column)
+scratch
+file sherlock "$SHERLOCK"
+t -o --column -n Sherlock
+
+# rgtest!(f68_no_ignore_vcs)
+scratch
+mkdir "$dir/.git"
+file .gitignore 'foo'
+file .ignore 'bar'
+file foo 'test'
+file bar 'test'
+t --no-ignore-vcs test
+
+# rgtest!(f70_smart_case)
+scratch
+file sherlock "$SHERLOCK"
+t -S sherlock
+
+# rgtest!(f109_max_depth)
+scratch
+file one/pass 'far'
+file one/too/many 'far'
+t --maxdepth 2 far
+
+# rgtest!(f109_case_sensitive_part1)
+scratch
+file foo 'tEsT'
+t --smart-case --case-sensitive test
+
+# rgtest!(f109_case_sensitive_part2)
+scratch
+file foo 'tEsT'
+t --ignore-case --case-sensitive test
+
+# rgtest!(f159_max_count)
+scratch
+file foo 'test
+test'
+t -m1 test
+
+# rgtest!(f159_max_count_zero)
+scratch
+file foo 'test
+test'
+t -m0 test
+
+# rgtest!(f243_column_line)
+scratch
+file foo 'test'
+t --column test
+
+# rgtest!(f948_exit_code_match)
+scratch
+file sherlock "$SHERLOCK"
+t .
+
+# rgtest!(f948_exit_code_no_match)
+scratch
+file sherlock "$SHERLOCK"
+t NADA
+
+# rgtest!(f948_exit_code_error)
+scratch
+file sherlock "$SHERLOCK"
+t '*'
+
+# rgtest!(f1404_nothing_searched_warning)
+scratch
+file .ignore 'ignored-dir/**'
+file ignored-dir/foo 'needle'
+t needle
+
+# rgtest!(f2288_context_partial_override)
+scratch
+file test '1
+2
+3
+4
+5
+6
+7
+8
+9
+'
+t -C1 -A2 5 test
+
+# rgtest!(f2288_context_partial_override_rev)
+scratch
+file test '1
+2
+3
+4
+5
+6
+7
+8
+9
+'
+t -A2 -C1 5 test
+
+# rgtest!(context_sep_default)
+scratch
+file test 'foo
+ctx
+bar
+ctx
+foo
+ctx'
+t -A1 foo test
