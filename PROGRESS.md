@@ -2135,3 +2135,38 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   P11.4, replacement P11.3). Performance notes: none added.
 - Next: **P6.3** (standard printer B: context, only-matching, binary messages). P6.4 is also
   unblocked.
+
+### Session 43: 2026-11-18: P6.3 Standard printer B: context, only-matching, binary messages
+
+- Did:
+  - No library change: P6.2 had already ported context, `-o`, the match limit and the binary
+    messages. This session adds their tests.
+  - `Tests/PrinterStandard.lean`: `searchSink`/`search` take a haystack and a matcher builder.
+    Ported the 10 tests the line names (`reports_binary`, `context_break`,
+    `context_break_multiple_no_heading`, `context_break_multiple_heading`, `max_matches`,
+    `max_matches_context`, `max_matches_context_invert`, `only_matching`, `invert`,
+    `invert_context`), plus the other core-tier single-line tests:
+    `invert_context_only_matching`, `regression_after_context_with_match`, and the first half
+    of `regression_crlf_preserve` (CRLF without replacement; the matcher and searcher already
+    support it).
+  - Extra checks, not in Rust: both binary messages (quit and convert) after a match, with a
+    NUL past the first buffer fill; expected texts copied from real rg 15.2.0
+    (`rg -j1 --no-mmap abc .` and `... abc f`). Convert and quit with the NUL before any match
+    (convert prints only the message, quit nothing, as rg does). `debugByte` on 10 bytes.
+- Left for Phase 11 (not core tier): `reports_stats`, `reports_stats_multiple` (P11.8);
+  `trim_ascii`, `trim_ascii_with_line_term`, `byte_offset`, `max_columns`,
+  `max_columns_preview`, `max_columns_with_count*` (3), `only_matching_max_columns*` (2),
+  `per_match` (P11.4); `replacement*` (6), `replacement_passthru`, second half of
+  `regression_crlf_preserve` (P11.3); `regression_search_empty_with_crlf` (colour, P11.2);
+  every `*_multi_line` test (P11.7).
+- Tests:
+  - `lake build`: `Build completed successfully (201 jobs).`
+  - `lake test` (exit 0): every suite as in session 42, except
+    `printer-standard: 40 passed, 0 failed, 0 skipped`.
+  - Mutation check, one at a time, then reverted: binary message without a match (2 failed),
+    no convert suppression in `matched` (1 failed).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none added or removed. Performance notes: none added.
+- Next: **P6.4** (summary printer), then P6.5 (thin end-to-end slice).

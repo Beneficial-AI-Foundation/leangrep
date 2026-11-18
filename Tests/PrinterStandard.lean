@@ -12,7 +12,7 @@ open Tests
 open Leangrep
 open Leangrep.Printer
 open Leangrep.Searcher (SliceReader SinkError)
-open Leangrep.GrepRegex (RegexMatcher)
+open Leangrep.GrepRegex (RegexMatcher RegexMatcherBuilder)
 
 def SHERLOCK : String :=
   "For the Doctor Watsons of this world, as opposed to the Sherlock
@@ -25,17 +25,19 @@ and exhibited clearly, with a label attached."
 /-- Search `SHERLOCK` for `pattern` with a sink of `printer` (with `path`, if given), and
 return the sink after the search. -/
 def searchSink (searcher : Searcher.Config) (pattern : String) (printer : Standard)
-    (path : Option String := none) : Except SinkError (StandardSink RegexMatcher) := do
-  let matcher ← (RegexMatcher.new pattern).mapError toString
+    (path : Option String := none) (haystack : String := SHERLOCK)
+    (mb : RegexMatcherBuilder := .new) : Except SinkError (StandardSink RegexMatcher) := do
+  let matcher ← (mb.build pattern).mapError toString
   let sink := match path with
     | some p => printer.sinkWithPath matcher p
     | none => printer.sink matcher
-  Id.run (searcher.build.searchReader matcher ({ bytes := SHERLOCK.toUTF8 } : SliceReader) sink)
+  Id.run (searcher.build.searchReader matcher ({ bytes := haystack.toUTF8 } : SliceReader) sink)
 
 /-- `searchSink`, then the printer back. -/
 def search (searcher : Searcher.Config) (pattern : String) (printer : Standard)
-    (path : Option String := none) : Except SinkError Standard :=
-  (·.standard) <$> searchSink searcher pattern printer path
+    (path : Option String := none) (haystack : String := SHERLOCK)
+    (mb : RegexMatcherBuilder := .new) : Except SinkError Standard :=
+  (·.standard) <$> searchSink searcher pattern printer path haystack mb
 
 /-- `printer_contents`, or the error with `error: ` in front. -/
 def contents (r : Except SinkError Standard) : String :=
@@ -141,7 +143,174 @@ be, to a very large extent, the result of luck. Sherlock Holmes
 12:but Doctor Watson has to have it taken out for him and dusted,
 "
 
-  -- Extra checks, not in Rust: the stubs report an error instead of printing.
+  -- reports_binary
+  checkEq "reports_binary: none"
+    ((searchSink noLineNumber "Sherlock" (build {})).toOption.map (·.binaryByteOffset))
+    (some none)
+  checkEq "reports_binary: quit"
+    ((searchSink { noLineNumber with binary := .quit 0 } ".+" (build {}) (haystack := "abc\x00")
+      ).toOption.map (·.binaryByteOffset))
+    (some (some 3))
+
+  -- context_break
+  let ctx11 : Searcher.Config := { lineNumber := false, beforeContext := 1, afterContext := 1 }
+  checkEq "context_break"
+    (contents (search ctx11 "Watson" (build { separatorContext := some "--abc--".toUTF8 })))
+    "For the Doctor Watsons of this world, as opposed to the Sherlock
+Holmeses, success in the province of detective work must always
+--abc--
+can extract a clew from a wisp of straw or a flake of cigar ash;
+but Doctor Watson has to have it taken out for him and dusted,
+and exhibited clearly, with a label attached.
+"
+
+  -- context_break_multiple_no_heading, context_break_multiple_heading
+  let twice := "For the Doctor Watsons of this world, as opposed to the Sherlock
+Holmeses, success in the province of detective work must always
+--abc--
+can extract a clew from a wisp of straw or a flake of cigar ash;
+but Doctor Watson has to have it taken out for him and dusted,
+and exhibited clearly, with a label attached.
+--xyz--
+For the Doctor Watsons of this world, as opposed to the Sherlock
+Holmeses, success in the province of detective work must always
+--abc--
+can extract a clew from a wisp of straw or a flake of cigar ash;
+but Doctor Watson has to have it taken out for him and dusted,
+and exhibited clearly, with a label attached.
+"
+  for (name, heading) in [("context_break_multiple_no_heading", false),
+      ("context_break_multiple_heading", true)] do
+    let printer := build { heading := heading, separatorSearch := some "--xyz--".toUTF8,
+                           separatorContext := some "--abc--".toUTF8 }
+    checkEq name
+      (contents do
+        let p ← search ctx11 "Watson" printer
+        search ctx11 "Watson" p)
+      twice
+
+  -- max_matches
+  checkEq "max_matches"
+    (contents (search { noLineNumber with maxMatches := some 1 } "Sherlock" (build {})))
+    "For the Doctor Watsons of this world, as opposed to the Sherlock
+"
+
+  -- max_matches_context, max_matches_context_invert: the same four expected texts.
+  let after1 := "For the Doctor Watsons of this world, as opposed to the Sherlock
+Holmeses, success in the province of detective work must always
+"
+  let after4 := "For the Doctor Watsons of this world, as opposed to the Sherlock
+Holmeses, success in the province of detective work must always
+be, to a very large extent, the result of luck. Sherlock Holmes
+can extract a clew from a wisp of straw or a flake of cigar ash;
+but Doctor Watson has to have it taken out for him and dusted,
+"
+  let after1max2 := "For the Doctor Watsons of this world, as opposed to the Sherlock
+Holmeses, success in the province of detective work must always
+--
+but Doctor Watson has to have it taken out for him and dusted,
+and exhibited clearly, with a label attached.
+"
+  let after4max2 := after4 ++ "and exhibited clearly, with a label attached.\n"
+  for (name, invert, p1, p2) in [
+      ("max_matches_context", false, "Doctor Watsons", "Doctor Watsons|but Doctor"),
+      ("max_matches_context_invert", true, "success|extent|clew|dusted|exhibited",
+        "success|extent|clew|exhibited")] do
+    let cfg (m a : Nat) : Searcher.Config :=
+      { invertMatch := invert, maxMatches := some m, lineNumber := false, afterContext := a }
+    checkEq s!"{name}: after 1" (contents (search (cfg 1 1) p1 (build {}))) after1
+    checkEq s!"{name}: after 4" (contents (search (cfg 1 4) p1 (build {}))) after4
+    checkEq s!"{name}: after 1, max 2" (contents (search (cfg 2 1) p2 (build {}))) after1max2
+    checkEq s!"{name}: after 4, max 2" (contents (search (cfg 2 4) p2 (build {}))) after4max2
+
+  -- only_matching
+  checkEq "only_matching"
+    (contents (search { lineNumber := true } "Doctor Watsons|Sherlock"
+      (build { onlyMatching := true, column := true })))
+    "1:9:Doctor Watsons
+1:57:Sherlock
+3:49:Sherlock
+"
+
+  -- invert
+  checkEq "invert"
+    (contents (search { lineNumber := true, invertMatch := true } "Sherlock" (build {})))
+    "2:Holmeses, success in the province of detective work must always
+4:can extract a clew from a wisp of straw or a flake of cigar ash;
+5:but Doctor Watson has to have it taken out for him and dusted,
+6:and exhibited clearly, with a label attached.
+"
+
+  -- invert_context
+  let invCtx : Searcher.Config :=
+    { lineNumber := true, invertMatch := true, beforeContext := 1, afterContext := 1 }
+  checkEq "invert_context"
+    (contents (search invCtx "Sherlock" (build {})))
+    "1-For the Doctor Watsons of this world, as opposed to the Sherlock
+2:Holmeses, success in the province of detective work must always
+3-be, to a very large extent, the result of luck. Sherlock Holmes
+4:can extract a clew from a wisp of straw or a flake of cigar ash;
+5:but Doctor Watson has to have it taken out for him and dusted,
+6:and exhibited clearly, with a label attached.
+"
+
+  -- invert_context_only_matching
+  checkEq "invert_context_only_matching"
+    (contents (search invCtx "Sherlock" (build { onlyMatching := true })))
+    "1-Sherlock
+2:Holmeses, success in the province of detective work must always
+3-Sherlock
+4:can extract a clew from a wisp of straw or a flake of cigar ash;
+5:but Doctor Watson has to have it taken out for him and dusted,
+6:and exhibited clearly, with a label attached.
+"
+
+  -- regression_after_context_with_match
+  checkEq "regression_after_context_with_match"
+    (contents (search { maxMatches := some 1, lineNumber := true, afterContext := 2 } "d"
+      (build {}) (haystack := "a\nb\nc\nd\ne\nd\ne\nd\ne\nd\ne\n")))
+    "4:d\n5-e\n6:d\n"
+
+  -- regression_crlf_preserve, first half (the second needs replacement, P11.3).
+  checkEq "regression_crlf_preserve"
+    (contents (search { lineNumber := false, lineTerm := .crlf } "." (build {})
+      (haystack := "hello\nworld\r\n") (mb := RegexMatcherBuilder.new.crlf true)))
+    "hello\nworld\r\n"
+
+  -- Extra checks, not in Rust: the binary messages written when a search finishes.
+  -- The NUL lies past the first buffer fill, so a match is printed before it is seen. The
+  -- expected texts are real rg's output on this file (`rg -j1 --no-mmap abc .`, which quits,
+  -- and `rg -j1 --no-mmap abc f`, which converts).
+  let big := "abc\n" ++ "".pushn 'a' 70000 ++ "\n\x00\n"
+  checkEq "binary message: quit, after a match"
+    (contents (search { noLineNumber with binary := .quit 0 } "abc" (build {}) "./f"
+      (haystack := big)))
+    "./f:abc
+./f: WARNING: stopped searching binary file after match (found \"\\0\" byte around offset 70005)
+"
+  checkEq "binary message: convert, after a match"
+    (contents (search { noLineNumber with binary := .convert 0 } "abc" (build {})
+      (haystack := big)))
+    "abc
+binary file matches (found \"\\0\" byte around offset 70005)
+"
+  -- Binary data seen before any match: convert stops printing at once (as rg does).
+  checkEq "binary message: convert, before a match"
+    (contents (search { noLineNumber with binary := .convert 0 } "abc" (build {}) "f"
+      (haystack := "abc\nx\x00yz\nabc\n")))
+    "f: binary file matches (found \"\\0\" byte around offset 5)\n"
+  checkEq "binary message: quit, before a match"
+    (contents (search { noLineNumber with binary := .quit 0 } "abc" (build {}) "f"
+      (haystack := "abc\nx\x00yz\nabc\n")))
+    ""
+  checkEq "binary message: none without a match"
+    (contents (search { noLineNumber with binary := .quit 0 } "zzz" (build {}) "f"
+      (haystack := "abc\nx\x00yz\n")))
+    ""
+  checkEq "debugByte" ([0, 9, 10, 13, 0x27, 0x22, 0x5C, 0x61, 0x7F, 0xFF].map debugByte)
+    ["\"\\0\"", "\"\\t\"", "\"\\n\"", "\"\\r\"", "\"\\'\"", "\"\\\"\"", "\"\\\\\"", "\"a\"",
+      "\"\\x7f\"", "\"\\xff\""]
+  -- The stubs report an error instead of printing.
   check "stub: replacement"
     ((search noLineNumber "Watson" (build { replacement := some "x".toUTF8 })) matches .error _)
   -- A search separator between two searches, and none before the first.

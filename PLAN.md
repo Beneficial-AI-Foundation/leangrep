@@ -713,7 +713,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `path_terminator`, `heading`, `no_heading`, `no_heading_multiple`, `heading_multiple`,
   `line_number`, `column_number`.
 
-### P6.3 `[ ]` Standard printer B: context, only-matching, binary messages
+### P6.3 `[x]` Standard printer B: context, only-matching, binary messages
 - Depends on: P6.2
 - Context lines and breaks, `-o`, the interplay with the match limit, and the "binary file
   matches" messages written when a search finishes.
