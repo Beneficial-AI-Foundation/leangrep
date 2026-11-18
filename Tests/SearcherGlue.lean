@@ -108,6 +108,28 @@ def run : TestM Unit := do
   let expBig := s!"0:a\n1048690:a\n\nbyte count:{big.utf8ByteSize}\n"
   { t big "a" with lineNumber := false, expectedNoLineNumber := expBig }.test "big1" strategies
 
+  -- Binary detection (P5.5).
+  { t "\x00a" "a" with
+    binary := .quit 0, lineNumber := false,
+    expectedNoLineNumber := "\nbyte count:0\nbinary offset:0\n" }.test "binary1" strategies
+  { t "a\x00" "a" with
+    binary := .quit 0, lineNumber := false,
+    expectedNoLineNumber := "\nbyte count:0\nbinary offset:1\n" }.test "binary2" strategies
+  let zzz := String.join (List.replicate DEFAULT_BUFFER_CAPACITY "zzz\n")
+  -- The reader strategy checks each whole buffer for binary data before searching it; the
+  -- slice strategy checks only the first chunk, then only matches.
+  { t ("a\n" ++ zzz ++ "a\nzzz\na\x00a\nzzz\na\n") "a" with
+    binary := .quit 0, lineNumber := false, autoHeapLimit := false,
+    expectedNoLineNumber := "0:a\n\nbyte count:262146\nbinary offset:262153\n",
+    expectedSliceNoLineNumber := "0:a\n262146:a\n\nbyte count:262153\nbinary offset:262153\n"
+    }.test "binary3" strategies
+  -- `b\x00b` is no match, so the slice strategy finds the binary data one line later.
+  { t ("a\n" ++ zzz ++ "a\nb\x00b\na\x00a\na\n") "a" with
+    binary := .quit 0, lineNumber := false, autoHeapLimit := false,
+    expectedNoLineNumber := "0:a\n\nbyte count:262146\nbinary offset:262149\n",
+    expectedSliceNoLineNumber := "0:a\n262146:a\n\nbyte count:262153\nbinary offset:262153\n"
+    }.test "binary4" strategies
+
   -- Context and passthru (P5.4), generated from the Rust tests; each Rust test runs
   -- several configurations, named after the comment above each one.
   -- passthru_sherlock1

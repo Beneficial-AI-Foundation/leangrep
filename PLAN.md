@@ -657,7 +657,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `context_code1` to `context_code3`, `passthru_sherlock1`, `passthru_sherlock_invert1`
   through the slice strategy.
 
-### P5.5 `[ ]` Binary detection on slices
+### P5.5 `[x]` Binary detection on slices
 - Depends on: P5.4
 - `BinaryDetection` none, quit and convert in the core; the binary offset in `SinkFinish`.
 - Done when: `lake test -- searcher` passes with 0 failed with `binary1` to `binary4` through

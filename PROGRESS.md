@@ -1976,3 +1976,24 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added or removed. Performance notes: none added.
 - Next: **P5.5** (binary detection on slices: `binary1` to `binary4`). P5.6 and P6.1 are also
   unblocked.
+
+### Session 38: 2026-11-18: P5.5 Binary detection on slices
+
+- Did:
+  - `Tests/SearcherGlue.lean`: `binary1` to `binary4` through the slice strategy, with the
+    Rust expected texts (`binary3` and `binary4` also carry the reader-strategy texts for P5.7).
+  - No change to `Core.lean` or `Glue.lean`: the binary code ported in P5.3 passed on the
+    first run.
+- Tests:
+  - `lake build`: `Build completed successfully (179 jobs).`
+  - `lake test` (exit 0): every suite as in session 37, except
+    `searcher-glue: 268 passed, 0 failed, 142 skipped` (the 6 new skips are `multiline-*`
+    configurations, P11.6).
+  - Mutation check, one at a time, then reverted: quit treated as convert in `detectBinary`
+    (10 failed), no initial-chunk check in `SliceByLine` (4), no binary check on matches (6).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for. `BinaryDetection.convert` has no `glue.rs`
+  test; it is exercised by the line buffer (P5.6) and the printer tests.
+- Stubs: none added or removed. Performance notes: none added.
+- Next: **P5.6** (line buffer). P6.1 is also unblocked.
