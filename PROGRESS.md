@@ -1746,3 +1746,37 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added or removed. Performance notes: added "A new cache per `meta` search".
 - Next: regex-automata is finished (PORT_MAP.md; the reverse compiler stays P11.16). **P4.1**
   (grep-matcher) depends on P3.11 and P1.5, both done. P4.2, P5.1, P5.6 are also unblocked.
+
+### Session 31: 2026-11-18: P4.1 grep-matcher
+
+- Did:
+  - `Leangrep/Matcher/Interpolate.lean` (new): `interpolate.rs` (`interpolate`,
+    `find_cap_ref`, `CaptureRef`, `Ref`, `is_valid_cap_letter`). `append` and `nameToIndex`
+    are pure; `dst` is passed in and returned.
+  - `Leangrep/Matcher.lean`: `Captures::interpolate`, and the provided methods of `Matcher`
+    as functions after the class (`find`, `find_iter(_at)`, `try_find_iter(_at)`,
+    `captures`, `captures_iter(_at)`, `try_captures_iter(_at)`, `replace`,
+    `replace_with_captures(_at)`, `is_match(_at)`, `shortest_match`). Rust's `FnMut`
+    callbacks run in any monad the caller picks; the infallible variants are the `try_` ones
+    with error type `Empty`. Rust's `loop` is a `for` over `size + 2` rounds (each round
+    moves the search position forward), so nothing is `partial`. `try_find_iter` is not a
+    class field: `RegexMatcher`'s override is only faster, with the same matches (module
+    header).
+  - `Tests/Matcher.lean` (new suite `matcher`): the 10 tests of `test_matcher.rs` over test
+    matchers on the `meta` facade (only the methods `tests/util.rs` implements, so the
+    defaults are what is tested), the 13 `find!` and 14 `interp!` cases, and 10 extra checks
+    (empty matches in `find_iter` and `captures_iter`, `find_iter_at` with a start, `is_match`,
+    a missing group in `interpolate`, the `u32` limit of a numbered reference).
+- Tests:
+  - `lake build`: `Build completed successfully (149 jobs).`
+  - `lake test` (exit 0): every suite as in session 30, plus
+    `matcher: 66 passed, 0 failed, 0 skipped`.
+  - Mutation check, one at a time, then reverted: no skip of an empty match after a match in
+    `find_iter` (2 failed) and in `captures_iter` (1; it survived until the `a*` check on
+    `captures_iter` was added), `replace` dropping the text after the last match (1), the
+    position after an empty match moved by 2 (3).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none added or removed. Performance notes: none added.
+- Next: **P4.2** (grep-regex internals), then P4.3. P5.1 and P5.6 are also unblocked.

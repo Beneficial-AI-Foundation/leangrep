@@ -572,7 +572,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 
 ## Phase 4: Matcher
 
-### P4.1 `[ ]` grep-matcher
+### P4.1 `[x]` grep-matcher
 - Depends on: P3.11, P1.5
 - Rust: `ripgrep/crates/matcher/src/lib.rs`, `src/interpolate.rs`, `tests/`
 - Lean: default methods of `Matcher` in `Leangrep/Matcher.lean`,

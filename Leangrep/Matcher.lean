@@ -1,8 +1,9 @@
+import Leangrep.Matcher.Interpolate
+
 /-!
-Port of `ripgrep/crates/matcher/src/lib.rs` (grep-matcher). So far (P1.5) the types, the
-`Captures` class and the `Matcher` class with its required and overridable methods; the
-provided methods built on them (`find`, `find_iter_at`, `captures_iter_at`, `replace`,
-`is_match`, ...) and `Captures::interpolate` come with task P4.1.
+Port of `ripgrep/crates/matcher/src/lib.rs` (grep-matcher). The types, the `Captures` class
+with `interpolate`, the `Matcher` class with its required and overridable methods (P1.5), and
+the provided methods built on them (P4.1).
 
 Names (DECISIONS.md D-021): the class is `Leangrep.Matcher`; the crate's other types live in
 its namespace (`Matcher.Match`, `Matcher.LineTerminator`, `Matcher.Captures`, ...).
@@ -13,8 +14,14 @@ Deliberate differences from Rust:
   anchors and word boundaries. See the performance note in PROGRESS.md.
 - `Matcher`'s associated types are the class's `outParam`s `Caps` and `Err`. Its fields are
   the required methods (`findAt`, `newCaptures`) and the methods ripgrep's matchers override,
-  with Rust's defaults. `try_find_iter`, overridden by `RegexMatcher` but called only by the
-  matcher's own tests, is left to P4.1.
+  with Rust's defaults. The other provided methods are functions after the class, so no
+  matcher can override them. `RegexMatcher` overrides `try_find_iter` in Rust, only for speed
+  (same matches), so here it uses the default.
+- Rust's `FnMut` callbacks run in any monad `m` the caller picks (a state monad where Rust
+  mutates captured variables). A callback that returns `Bool` says whether to go on. The
+  infallible variants are the `try_` ones with the error type `Empty` (Rust: `()` and
+  `unwrap`). The capturing iterations thread `caps` through the search and do not return it.
+- `replace` and `replace_with_captures` take `dst` and return it (Rust's `&mut Vec<u8>`).
 - `captures_at` fills `caps` in place in Rust; here it returns the captures with the Rust
   result (`(caps, matched)`).
 - `ByteSet` operations return the new set instead of mutating.
@@ -138,6 +145,17 @@ def asMatch [Captures C] (caps : C) : Match :=
 
 def isEmpty [Captures C] (caps : C) : Bool := len caps == 0
 
+/-- Append `replacement` to `dst`, each capture reference replaced by the bytes of
+`haystack` its group matched (nothing if it did not match). `haystack` must be the haystack
+these captures came from. -/
+def interpolate [Captures C] (caps : C) (nameToIndex : String → Option Nat)
+    (haystack replacement dst : ByteArray) : ByteArray :=
+  Interpolate.interpolate replacement
+    (fun i dst => match get caps i with
+      | some m => dst ++ haystack.extract m.start m.end
+      | none => dst)
+    nameToIndex dst
+
 end Matcher.Captures
 
 /-- Captures for matchers without capture groups: always empty. -/
@@ -190,5 +208,134 @@ class Matcher (M : Type) (Caps : outParam Type) (Err : outParam Type) where
   /-- A confirmed or candidate matching line, or none (never a false negative). -/
   findCandidateLine : M → ByteArray → Except Err (Option LineMatchKind) :=
     fun m haystack => (shortestMatchAt m haystack 0).map (·.map .confirmed)
+
+namespace Matcher
+
+variable {M Caps Err : Type} [Matcher M Caps Err] {m : Type → Type} [Monad m] {E : Type}
+
+def find (self : M) (haystack : ByteArray) : Except Err (Option Match) := findAt self haystack 0
+
+/-- Call `matched` on each successive non-overlapping match at or after `pos`, until it says
+stop or fails. An empty match right after the previous match is skipped. -/
+def tryFindIterAt (self : M) (haystack : ByteArray) (pos : Nat)
+    (matched : Match → m (Except E Bool)) : m (Except Err (Except E Unit)) := do
+  let mut lastEnd := pos
+  let mut lastMatch : Option Nat := none
+  -- Each round moves `lastEnd` forward, and the loop ends once it passes the haystack's end,
+  -- so `size + 2` rounds are enough (Rust's `loop`).
+  for _ in [0:haystack.size + 2] do
+    if lastEnd > haystack.size then return .ok (.ok ())
+    let m ← match findAt self haystack lastEnd with
+      | .error e => return .error e
+      | .ok none => return .ok (.ok ())
+      | .ok (some m) => pure m
+    if m.start == m.end then
+      -- Empty: the next match starts at least one byte later. Skip an empty match right
+      -- after a match.
+      lastEnd := m.end + 1
+      if lastMatch == some m.end then continue
+    else
+      lastEnd := m.end
+    lastMatch := some m.end
+    match ← matched m with
+    | .ok true => continue
+    | .ok false => return .ok (.ok ())
+    | .error err => return .ok (.error err)
+  return .ok (.ok ())
+
+def tryFindIter (self : M) (haystack : ByteArray) (matched : Match → m (Except E Bool)) :
+    m (Except Err (Except E Unit)) :=
+  tryFindIterAt self haystack 0 matched
+
+/-- `tryFindIterAt` with a callback that cannot fail. -/
+def findIterAt (self : M) (haystack : ByteArray) (pos : Nat) (matched : Match → m Bool) :
+    m (Except Err Unit) := do
+  let r ← tryFindIterAt (E := Empty) self haystack pos fun mat => Except.ok <$> matched mat
+  return r.map fun | .ok () => () | .error e => nomatch e
+
+def findIter (self : M) (haystack : ByteArray) (matched : Match → m Bool) :
+    m (Except Err Unit) :=
+  findIterAt self haystack 0 matched
+
+def captures (self : M) (haystack : ByteArray) (caps : Caps) : Except Err (Caps × Bool) :=
+  capturesAt self haystack 0 caps
+
+/-- `tryFindIterAt` over captures: `matched` sees the captures of each match. Without capture
+support (`capturesAt`'s default) it is never called. -/
+def tryCapturesIterAt [Captures Caps] (self : M) (haystack : ByteArray) (pos : Nat)
+    (caps : Caps) (matched : Caps → m (Except E Bool)) : m (Except Err (Except E Unit)) := do
+  let mut lastEnd := pos
+  let mut lastMatch : Option Nat := none
+  let mut caps := caps
+  for _ in [0:haystack.size + 2] do
+    if lastEnd > haystack.size then return .ok (.ok ())
+    match capturesAt self haystack lastEnd caps with
+    | .error e => return .error e
+    | .ok (_, false) => return .ok (.ok ())
+    | .ok (c, true) => caps := c
+    let m := Captures.asMatch caps
+    if m.start == m.end then
+      lastEnd := m.end + 1
+      if lastMatch == some m.end then continue
+    else
+      lastEnd := m.end
+    lastMatch := some m.end
+    match ← matched caps with
+    | .ok true => continue
+    | .ok false => return .ok (.ok ())
+    | .error err => return .ok (.error err)
+  return .ok (.ok ())
+
+def tryCapturesIter [Captures Caps] (self : M) (haystack : ByteArray) (caps : Caps)
+    (matched : Caps → m (Except E Bool)) : m (Except Err (Except E Unit)) :=
+  tryCapturesIterAt self haystack 0 caps matched
+
+def capturesIterAt [Captures Caps] (self : M) (haystack : ByteArray) (pos : Nat) (caps : Caps)
+    (matched : Caps → m Bool) : m (Except Err Unit) := do
+  let r ← tryCapturesIterAt (E := Empty) self haystack pos caps fun c => Except.ok <$> matched c
+  return r.map fun | .ok () => () | .error e => nomatch e
+
+def capturesIter [Captures Caps] (self : M) (haystack : ByteArray) (caps : Caps)
+    (matched : Caps → m Bool) : m (Except Err Unit) :=
+  capturesIterAt self haystack 0 caps matched
+
+/-- Append `haystack` to `dst` with each match replaced by what `append` writes; once
+`append` says stop, the rest is copied unchanged. -/
+def replace (self : M) (haystack dst : ByteArray)
+    (append : Match → ByteArray → m (Bool × ByteArray)) : m (Except Err ByteArray) := do
+  let step (mat : Match) : StateT (Nat × ByteArray) m Bool := do
+    let (lastMatch, dst) ← get
+    let (goOn, dst) ← append mat (dst ++ haystack.extract lastMatch mat.start)
+    set (mat.end, dst)
+    return goOn
+  let (r, lastMatch, dst) ← (findIter self haystack step).run (0, dst)
+  return r.map fun () => dst ++ haystack.extract lastMatch haystack.size
+
+def replaceWithCapturesAt [Captures Caps] (self : M) (haystack : ByteArray) (pos : Nat)
+    (caps : Caps) (dst : ByteArray) (append : Caps → ByteArray → m (Bool × ByteArray)) :
+    m (Except Err ByteArray) := do
+  let step (c : Caps) : StateT (Nat × ByteArray) m Bool := do
+    let mat := Captures.asMatch c
+    let (lastMatch, dst) ← get
+    let (goOn, dst) ← append c (dst ++ haystack.extract lastMatch mat.start)
+    set (mat.end, dst)
+    return goOn
+  let (r, lastMatch, dst) ← (capturesIterAt self haystack pos caps step).run (pos, dst)
+  return r.map fun () => dst ++ haystack.extract lastMatch haystack.size
+
+def replaceWithCaptures [Captures Caps] (self : M) (haystack : ByteArray) (caps : Caps)
+    (dst : ByteArray) (append : Caps → ByteArray → m (Bool × ByteArray)) :
+    m (Except Err ByteArray) :=
+  replaceWithCapturesAt self haystack 0 caps dst append
+
+def isMatchAt (self : M) (haystack : ByteArray) (pos : Nat) : Except Err Bool :=
+  (shortestMatchAt self haystack pos).map Option.isSome
+
+def isMatch (self : M) (haystack : ByteArray) : Except Err Bool := isMatchAt self haystack 0
+
+def shortestMatch (self : M) (haystack : ByteArray) : Except Err (Option Nat) :=
+  shortestMatchAt self haystack 0
+
+end Matcher
 
 end Leangrep

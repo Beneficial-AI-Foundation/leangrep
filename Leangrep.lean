@@ -37,6 +37,7 @@ import Leangrep.RegexAutomata.Meta.Strategy
 import Leangrep.RegexAutomata.Meta.Regex
 import Leangrep.RegexAutomata
 import Leangrep.Matcher
+import Leangrep.Matcher.Interpolate
 import Leangrep.GrepRegex.Api
 import Leangrep.Searcher.Searcher
 import Leangrep.Searcher.Sink

@@ -151,9 +151,9 @@ Rust paths are relative to `reference/ripgrep/crates/matcher/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `src/lib.rs` | 779 | `Leangrep/Matcher.lean` | P1.5, P4.1 | in progress | Types, `Captures` and `Matcher` classes with overridable defaults done (P1.5); provided methods and `try_find_iter` in P4.1. |
-| `src/interpolate.rs` | 109 | `Leangrep/Matcher/Interpolate.lean` | P4.1 | not started |  |
-| `tests/` | 275 | `Tests/` | P4.1 | not started |  |
+| `src/lib.rs` | 779 | `Leangrep/Matcher.lean` | P1.5, P4.1 | done | Types, `Captures` (with `interpolate`) and `Matcher` classes with overridable defaults (P1.5); the provided methods as functions after the class, with callbacks in any monad (P4.1). `try_find_iter` is not overridable (`RegexMatcher` overrides it only for speed). The `impl Matcher for &M` and `Box<M>` forwarding is not needed. |
+| `src/interpolate.rs` | 109 | `Leangrep/Matcher/Interpolate.lean` | P4.1 | done | `append` and `nameToIndex` are pure functions; `dst` is passed in and returned. |
+| `tests/` | 275 | `Tests/Matcher.lean` | P4.1 | done | All 10 tests; the test matchers run on the `meta` facade instead of the `regex` crate. |
 
 ## grep-regex (ripgrep/crates/regex)
 
