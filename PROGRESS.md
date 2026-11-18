@@ -1863,7 +1863,7 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   - `Leangrep/Searcher/Sink.lean`: `SinkMatch.lines`. `SinkContext::lines` is `cfg(test)` in
     Rust and not ported.
   - `Tests/SearcherLines.lean` (new suite `searcher-lines`): all 10 tests of `lines.rs`, plus
-    14 checks on `without_terminator` (LF, CRLF, bare LF under CRLF, NUL), `preceding`,
+    13 checks on `without_terminator` (LF, CRLF, bare LF under CRLF, NUL), `preceding`,
     `locate` with a NUL terminator, `LineIter` and `SinkMatch.lines`.
 - Tests:
   - `lake build`: `Build completed successfully (171 jobs).`
