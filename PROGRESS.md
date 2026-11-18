@@ -1794,7 +1794,7 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
     `buildMany`; `ConfiguredHIR` (`new`, `to_regex`, `non_matching_bytes`, `line_terminator`,
     `into_whole_line`, `into_word`, the line anchors); `has_line_terminator`.
   - `Tests/GrepRegex.lean` (new suite `grep-regex`): `various` of `ast.rs` (15 patterns, plus 3
-    extra), `strip.rs` and `ban.rs`; `dot`, `literal`, `anchor` of `non_matching.rs`; 58 checks
+    extra), `strip.rs` and `ban.rs`; `dot`, `literal`, `anchor` of `non_matching.rs`; 55 checks
     on `ConfiguredHIR` and `Config` (smart case on and off, fixed strings with meta characters,
     line terminators in patterns, several patterns, word, whole line, `line_terminator`, ban,
     octal, nest and size limits, syntax errors, flags).
