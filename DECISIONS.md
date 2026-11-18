@@ -382,6 +382,18 @@ Made in session 3 (P1.3), for every later module.
   `compile_no_reverse_unanchored_prefix_with_end_anchor` as **skipped** tests (counted and
   named in `automata-nfa`, not deleted), and port the reverse compiler path after the first
   usable version (P9.5). PLAN.md P3.6b moved to P11.16.
+- **A-10 (review of phases 1 to 10, session 65).** Fix every finding of the review before
+  Phase 11: the bugs a user can see, the differences from rg that are not recorded, the spec
+  gaps, the breaches of CLAUDE.md, the missing `ponytail:` markers and imports, the suite
+  names and the code smells. PLAN.md Phase 10R holds the tasks. Changes made with it in
+  session 65 as consequences (the user may still overrule them):
+  - SCOPE.md moves "Skipping a file that is rg's own stdout" and "Graceful exit on a closed
+    pipe" from later to core. The first is already live (P8.5 ported it early) and is the
+    cause of the dangling-symlink bug; the second is the cause of the broken-pipe bug.
+  - The other later-tier walker options P8.5 ported early (link following, loop check,
+    sorting, `max_filesize`) stay; their flags remain rejected until P11.9.
+  - Done-when lines that sessions reinterpreted without a proposal (P5.7, P7.2) are amended
+    by P10R.8 instead of being reopened.
 
 ### Open questions for the user
 

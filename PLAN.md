@@ -6,7 +6,7 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 [phases](#phases) · tasks for phases [1](#phase-1-foundations) [2](#phase-2-regex-syntax)
 [3](#phase-3-regex-engine) [4](#phase-4-matcher) [5](#phase-5-searcher) [6](#phase-6-printer)
 [7](#phase-7-globset) [8](#phase-8-ignore-and-walker) [9](#phase-9-cli)
-[10](#phase-10-ripgreps-integration-tests) [11](#phase-11-later-tier)
+[10](#phase-10-ripgreps-integration-tests) [10R](#phase-10r-fixes-from-the-review) [11](#phase-11-later-tier)
 [12](#phase-12-performance) [13](#phase-13-proofs)
 
 ## How to use this file
@@ -93,6 +93,7 @@ matches), `util/empty.rs`, `util/sparse_set.rs`, `util/primitives.rs`, `util/syn
 | 9 | CLI. **P9.5 is the first usable version** | 6 | 7 to 9 |
 | 10 | ripgrep's own integration tests, core tier | 6 | 6 to 8 |
 | | **Core tier complete** | **65** | **about 70 to 90** |
+| 10R | Fixes from the review of phases 1 to 10 (A-10) | 10 | 8 to 11 |
 | 11 | Later-tier features | 16 | 18 to 24 |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
@@ -912,6 +913,247 @@ and TESTING.md's table accounts for every `rgtest!` in the batch.
 - **P10.4 `[x]`** `tests/regression.rs`, first 55 of 110. Depends on: P9.5.
 - **P10.5 `[x]`** `tests/regression.rs`, remaining 55. Depends on: P10.4.
 - **P10.6 `[x]`** `tests/binary.rs`, all 29. Depends on: P9.5.
+
+---
+
+## Phase 10R: fixes from the review
+
+Session 65 reviewed phases 1 to 10 as a whole: against CLAUDE.md and DECISIONS.md
+(standards), against every "done when" line and SCOPE.md (spec), and against real rg with
+about 40,000 random and hand-written differential runs. The user asked for every finding to
+be fixed or recorded before Phase 11 (DECISIONS.md A-10). The findings, with their
+reproductions, are in the tasks below; the review's scratch files are not kept, so reproduce
+from the commands given. "the difftest env" means the way `scripts/difftest.sh` runs a case:
+same directory, `env -i HOME=<empty dir> PATH=/usr/bin:/bin`, both binaries with
+`-j1 --no-mmap` first, stdin from `/dev/null`, stdout to a file.
+
+Order: the harness first (later tasks add cases to it), then the four bugs a user can see,
+then the records, the spec gaps, and the standards. Each task also requires, besides the
+global conditions: no difftest case outside `later.sh` fails.
+
+### P10R.1 `[ ]` Difftest harness: no pass without a run; new run modes
+- Depends on: P10.6
+- Gap: `scripts/difftest.sh:82-88` (`run_one`). If `cd "$dir/${cwd:-}"` or the `<"$stdin"`
+  redirect fails, neither binary runs, both exit codes are 1, and `compare` reads the
+  previous case's stdout files, so the case passes. No current case triggers it.
+- Fix: a failed setup is a harness error (exit 2, naming the case file and line); remove the
+  previous case's output files before each run.
+- Add the run modes P10R.4 and P10R.6 need, documented in the script header and TESTING.md
+  section 4:
+  - `t_full ARGS...`: stdout to `/dev/full`; compare the exit code and stderr presence.
+  - `t_head N ARGS...`: stdout through `head -n N`; compare head's output, the binary's exit
+    code (`PIPESTATUS`) and stderr presence.
+  - `t_closed ARGS...`: stdin closed (`<&-`) instead of `/dev/null`.
+- Done when: a throwaway case file with `t_in missing-dir foo`, and another with
+  `t_stdin missing-file foo`, each make `scripts/difftest.sh` exit 2 (run them, do not commit
+  them); `scripts/difftest.sh` on the existing files still prints `331 passed, 6 failed`,
+  the 6 in `later.sh`; each new mode has one passing case in `testdata/diff/core-edge.sh`.
+
+### P10R.2 `[ ]` Dangling symlinks when stdout is a file
+- Depends on: P10R.1
+- Bug: with stdout a regular file, a dangling or self-referential symlink anywhere in the
+  searched tree makes the search fail. Repro in the difftest env:
+  `printf 'needle\n' >a.txt; ln -s nonexistent broken; BIN needle >out`: rg exits 0 with
+  stderr empty; leangrep exits 2 with `rg: ./broken: no such file or directory` (stdout is
+  the same). With stdout a pipe, or with `--files`, both agree.
+- Cause: `pathEquals` (`Leangrep/Ignore/IO/Walk.lean:117-121`, called at `:142`) runs
+  `realPath` on every entry and turns its failure into an error. Rust
+  (`ignore/src/walk.rs:2046-2065`) returns `Ok(false)` when the inodes differ, so it never
+  resolves the link. Lean has no inodes (D-014): treat a failed `realPath` as "not stdout",
+  since a path that does not resolve cannot be stdout. Update the header note at
+  `Walk.lean:18-20`, which records only the cost.
+- Scope: `skip_stdout` is one of the later-tier walker options P8.5 ported early (P8.5 note),
+  and it is live through `Leangrep/Core/Flags/HiArgs.lean:449`. SCOPE.md now lists it as core
+  (A-10).
+- Done when: `testdata/diff/core-walk.sh` has a scratch tree with a dangling and a
+  self-referential symlink, searched with no path, with `./`, with the link named
+  explicitly, and with `--files`, all passing; `lake test -- walk` passes with 0 failed and a
+  new check that `pathEquals` on a dangling link is `false`.
+
+### P10R.3 `[ ]` Line buffer kept between searches; stdin reads
+- Depends on: P10R.1
+- Bug A: Rust keeps one `LineBuffer` per `Searcher` (`searcher/mod.rs:619,760`), and
+  `clear()` keeps the grown allocation (`line_buffer.rs:335`). After a line over 64 KiB, later
+  files are read in bigger chunks, so binary detection sees more bytes per fill. The port
+  builds a fresh buffer per search (`Leangrep/Searcher.lean:111`). Repro: `l` = 70000 × `x` +
+  `\n`; `b` = `needle\n` + 40000 × `y\n` + `\0\n`; `needle l b`: rg prints
+  `b: binary file matches (found "\0" byte around offset 80007)`, leangrep prints `b:needle`
+  and so on. Searching a directory that holds such files, rg prints nothing for `b` and
+  leangrep prints its matches and the `WARNING: stopped searching binary file` line.
+- Fix: keep the line buffer across searches as Rust does. If that changes `Searcher`'s
+  `Api.lean`, write the proposal in DECISIONS.md part 3 first (rule 4). Correct the records
+  that call this a performance matter only: PROGRESS.md "Per-search allocation and line
+  copies" and `Leangrep/Searcher/Searcher.lean:17`.
+- Bug B: stdin. `s4` = 4000 × `y\n` + `needle\n` + 150 × `y\n` + `\0\n`; `needle < s4`: rg
+  prints `needle`, then `binary file matches (found "\0" byte around offset 8307)`; leangrep
+  prints only the message. With the NUL at offset 8087 they agree, so rg's first fill from
+  stdin seems to end at 8192 bytes (unverified; perhaps the 8 KiB `BufReader` of Rust's
+  `Stdin`). Find the cause and match it in `Leangrep/Searcher/IO.lean:22`.
+- Done when: `testdata/diff/core-binary.sh` has the two-file case in both orders, the
+  directory case, the `s4` case through `t_stdin`, and the offset-8087 variant, all passing;
+  `lake test -- searcher` passes with 0 failed.
+
+### P10R.4 `[ ]` Write errors on stdout
+- Depends on: P10R.1
+- Bug: `main.rs:43-65` (exit 0 on a broken pipe, otherwise print the error and exit 2) is
+  not ported. `Leangrep/Core/Main.lean:14-15` says Lean "reports no error kind to tell a broken
+  pipe apart", but the uncaught exception names it. Observed:
+  - `BIN line big.txt | head -1`: leangrep writes
+    `uncaught exception: resource vanished (error code: 32, broken pipe)` to stderr; rg writes
+    nothing.
+  - `BIN foo a.txt >/dev/full`: rg exits 0, leangrep 1. `BIN -h >/dev/full`: rg 2,
+    leangrep 1.
+- Fix: catch IO errors at the top as `main.rs` does; recognise a broken pipe from the
+  `IO.Error` value (check which constructor and errno Lean v4.35.0 gives for `EPIPE`). Find
+  in the Rust why a search into `/dev/full` exits 0 and match it. Correct the header claim.
+  SCOPE.md now lists "Graceful exit on a closed pipe" as core (A-10).
+- Done when: `testdata/diff/core-edge.sh` has `t_head 1` and `t_full` cases for a search
+  with many matching lines, `--files`, `-c`, `-l`, `--help` and `--version`, all passing.
+
+### P10R.5 `[ ]` Size limit during repetition compilation
+- Depends on: P10R.1
+- Bug: `-e 'a{4294967295}'`: rg exits 2 in 0.06 s with "compiled regex exceeds size limit";
+  leangrep was still running when killed after 20 s. `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean:399`
+  builds `Array.range n` before compiling; Rust's `c_exactly` takes a lazy iterator, and the
+  size-limit error stops it after a few thousand copies. Check `c_at_least` and `c_bounded`
+  for the same shape.
+- Done when: `testdata/diff/core-edge.sh` has `a{4294967295}` and one large-count case each
+  for `{n,}` and `{n,m}`, all passing in under 1 s each; `lake test -- automata-nfa` passes
+  with 0 failed (3 skipped, A-9) and a new check that compiling `a{4294967295}` returns the
+  size-limit error.
+
+### P10R.6 `[ ]` Closed stdin
+- Depends on: P10R.1
+- Bug: `BIN foo <&-`: rg searches `./` and exits 0; leangrep exits 2 with
+  `rg: <stdin>: invalid argument`. Probably the stdin heuristic of D-014 in
+  `Leangrep/Cli.lean` takes a closed descriptor 0 for a readable one.
+- Fix: a closed stdin is not readable. If Lean cannot tell, record why in D-014 and leave it
+  to P10R.7's divergence table.
+- Done when: a `t_closed` case in `testdata/diff/core-edge.sh` (a search with no path, and
+  with `-`) passes, or the divergence is recorded in D-014 with the reason.
+
+### P10R.7 `[ ]` Record the known divergences
+- Depends on: P10R.6
+- Write each as a row of TESTING.md "Known divergences" (which says "Empty so far") with a
+  command that shows it, and the decision it rests on:
+  1. **Match bounds of `meta`.** rg's `ReverseSuffix` strategy
+     (`regex-automata-0.4.15/src/meta/strategy.rs:1335-1356`) returns the first occurrence of
+     the pattern's suffix literal that matches in reverse, with no fallback to the core
+     engine, so it can report a later, shorter match than leftmost-first. Lines selected
+     are the same; spans differ (`-o`, `--column`; later `-r`, `--json`,
+     `--count-matches`). Repro: `printf 'bar..\n' >f`; `-o -e '(?:\w+\.)?\.' f`: rg prints
+     `.` twice, leangrep `bar..`; with `--column`, rg `1:4:bar..`, leangrep `1:1:bar..`.
+     Also `-o -e '(?:δ(?-u:\w)|(AA)??)_'` on `δ__`. Write it as D-022, correct D-006's
+     reason ("every `meta` strategy returns identical results"), PLAN.md's engine table
+     ("result-equivalent to `meta::Regex`") and the header of
+     `Leangrep/RegexAutomata/Meta/Strategy.lean:10-11`, and add to Phase 12 that matching
+     it needs `ReverseSuffix` (literal extraction and P11.16's reverse NFA).
+  2. **Size limit through the reverse NFA.** `-e '\pL{2600}'` (up to about 5600): rg exits 2
+     with "compiled regex exceeds size limit of 104857600", leangrep exits 1. The forward
+     limits agree (both fail between 5600 and 5800). Same cause as the inverted doc check
+     in `Tests/AutomataMeta.lean:65-73` (P3.11 note); D-006.
+  3. **`--mmap`.** Of the 8 `mmap_*` cases of `tests/binary.rs`, 5 differ from rg
+     (`mmap_match_near_nul`, `mmap_match_count` and `mmap_text_flag` agree). Example:
+     `--mmap -n 'Project Gutenberg EBook' hay`, where leangrep adds `binary file matches
+     (found "\0" byte around offset 77041)`. D-009.
+  4. **Capture names with letters newer than Unicode 16.** `-o -e '(?P<꟎>hello)'` (U+A7CE):
+     rg prints `hello`, leangrep exits 2 ("invalid capture group character").
+     `Leangrep/RegexSyntax/Ast/Parse.lean:56` uses regex-syntax's Unicode 16 `Alphabetic`
+     table for Rust's `char::is_alphabetic`, and the rg binary's std is newer. Recorded in
+     the module header and PROGRESS.md; add a decision.
+  5. **Closed stdin**, if P10R.6 could not fix it.
+- Done when: the rows exist and each command, run in the difftest env, shows the difference
+  stated; D-022 exists; `grep -rnE 'result-equivalent|identical results' PLAN.md
+  DECISIONS.md Leangrep` finds only corrected text.
+
+### P10R.8 `[ ]` Spec gaps: amended lines, weak tests, stale records
+- Depends on: P10R.7
+- Done-when lines changed in practice without a proposal (rule 4). Amend them under A-10,
+  each with a note naming A-10:
+  - P5.7 permits 3 named skips, but `searcher-glue` skips 287: the other 284 are the
+    `multiline-*` configurations of `testutil.rs` (142 × the reader and slice strategies).
+    Name them in P5.7, and make P11.6's line require `searcher-glue` with 0 skipped.
+  - P7.2 asks for "every record of `glob.jsonl` (at least 3,000)"; the file has 876 records
+    and the session counted 118,461 (glob, options, path) checks instead. Restate the floor
+    in checks.
+- Weak tests:
+  - `Tests/SyntaxTypes.lean:175` compares `api.isMetaCharacter c` with `isMetaCharacter c`,
+    the same function: nine checks that cannot fail. Compare with literal expected values.
+  - `Tests/SyntaxGolden.lean:216` still has the P2.2 floor of 300; raise it to P2.4's 1,200.
+  - `hir/print.rs`'s `roundtrip` re-parses each printed HIR. `Tests/SyntaxHirBuild.lean:12`
+    says that is "left to the golden data (P2.11)", but no suite re-parses, and 30 of its 70
+    patterns (for example `[a-z--b-c--x-y]`, `(?U)a{1,5}`) are not in `syntax.jsonl`. Port
+    the round trip literally (parse, translate, print, parse and translate again, compare)
+    and correct the comment.
+  - `buildGlobal`: PROGRESS.md session 51 says "Phase 9 difftests will exercise it"; only
+    `rgtest-regression.sh:548` (`GIT_CONFIG_GLOBAL`) does. Add checks for
+    `~/.gitconfig`'s `core.excludesFile`, `$XDG_CONFIG_HOME/git/ignore` and the default
+    `$HOME/.config/git/ignore`.
+  - `glue.rs`'s `scratch` test (no assertions) is neither ported nor mentioned: mention it.
+- Stale or missing records:
+  - PROGRESS.md session 43 counts `max_columns_with_count*` as 3 tests; there are 4.
+  - Later-tier paths ported without a behavioural test, unreachable from the CLI: `-M`,
+    `--trim`, `-b` and per-match output in `Leangrep/Printer/Standard.lean:152,156,256,284`;
+    `stopOnNonmatch` in `Leangrep/Searcher/Core.lean:71,284,330`. Say so in the module
+    headers, and make sure P11.4 and P11.5 name the tests that will cover them.
+  - The early port of later-tier walker options in P8.5 (link following, loop check,
+    sorting, `max_filesize`, `skip_stdout`): record it under A-10.
+- Done when: `lake test` passes with 0 failed, skips unchanged; `syntax-types` has no check
+  comparing a function with itself; `syntax-hir-build` round-trips all 70 patterns of
+  `roundtrip`; `ignore-dir` (or a difftest with `t_env`) has at least 3 new `buildGlobal`
+  checks, passing; the amended lines carry their A-10 note.
+
+### P10R.9 `[ ]` Standards A: breaches of documented rules
+- Depends on: P10R.8
+- Rule 3: `Leangrep/Core/Flags/Defs.lean:61` to `:1051` has 60 placeholder bodies
+  (`update _ args := .ok args -- Phase 11 ports the update with the flag`) without `STUB`.
+  Mark each with `STUB` and the Phase 11 task that replaces it; one PROGRESS.md "Stubs" row
+  per task.
+- Rule 9: PORT_MAP.md allows four statuses. Rows with `partial` (lines 126, 127, 200, 282,
+  283, 284, 292) and `done (regex path)` (231, 232) get an allowed status, with the detail in
+  Notes.
+- Rule 5: `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` (helpers and
+  `epsilonClosureExplore` before `isMatch`) and `Leangrep/Printer/Standard.lean`
+  (`StandardImpl` helpers before `sink`, `StandardSink` methods last) are reordered from the
+  Rust with no note. Log the reason in each header and in PROGRESS.md, as
+  `Compiler.lean:29`, `Searcher/Core.lean:12` and `Ast/Parse.lean:20` do.
+- Header: `Leangrep/Globset/Glob.lean:18` says `GlobMatcher` and `compile_matcher` are not
+  ported yet; they are, at `:298` and `:304`.
+- D-021: Lean keywords take guillemets: `FlagLookup.match_` (`Core/Flags/Parse.lean:72`) and
+  `type_` (`Core/Flags/Defs.lean:972`). `Leangrep/RegexSyntax/Hir/Translate.lean:80-85`
+  uses primes (`caseInsensitive'` and five more) for names that clash; use D-021's `?`
+  suffix if it is the same kind of clash, otherwise extend D-021 to cover it.
+- Done when: `scripts/lint.sh` prints `lint: ok` and lists the new `STUB` markers, each with
+  a Stubs row; `grep -nE '\| (partial|done \()' PORT_MAP.md` prints nothing; `lake test`
+  passes with 0 failed, counts unchanged.
+
+### P10R.10 `[ ]` Standards B: markers, imports, suite names, smells
+- Depends on: P10R.9
+- `-- ponytail:` markers (rule 6) for shortcuts recorded only in PROGRESS.md "Performance
+  notes": `PikeVM.lean:115-123` (slot copies), `Leangrep/RegexAutomata/Meta/Regex.lean:113-122`
+  (a new cache per search), `Leangrep/Searcher/LineBuffer.lean:97,157` (copies). Check that
+  every other Performance note has its marker too.
+- `Leangrep.lean` must import every finished module. Add `Core.Flags`, `Core.Flags.Defs`,
+  `Core.Flags.LowArgs`, `Core.Flags.Doc.Help`, `Core.Flags.Doc.Version`,
+  `RegexSyntax.Hir.Interval`.
+- Suite names: `searcher-util`, `searcher-mod` and `flags-hiargs` (`Tests/Main.lean`) are not
+  names PLAN.md uses (they run under the prefixes `searcher` and `flags`). Name them in the
+  notes of P5.2, P5.7 and P9.4.
+- Code smells (judgement calls from the review; rule 5 wins where the Rust has the same
+  shape, and then say so in PROGRESS.md):
+  - Duplicated digit folds: decimal at `Ast/Parse.lean:404`, `Matcher/Interpolate.lean:35`,
+    `Core/Flags/Defs.lean:34`; hex at `Ast/Parse.lean:630`, `UnicodeTables.lean:44`. One
+    helper each, in a module all users already import.
+  - `FindMatches.toArray` and `CapturesMatches.toArray` (`PikeVM.lean:440-459`), Lean-only
+    twins: one helper.
+  - The loop `for _ in [0:buf.size + 1] do let some (line, st) := stepper.nextMatch buf |
+    break; stepper := st`, five times in `Leangrep/Searcher/Core.lean` (`:223`, `:235`,
+    `:255`, `:264`, `:318`): one helper.
+  - `PikeVM.lean:328`, `curr := { next with set := next.set }`, updates nothing: write what
+    it means.
+- Done when: `grep -c 'ponytail:'` finds a marker for each Performance note;
+  `lake build` and `lake test` pass with 0 failed and unchanged counts; `scripts/lint.sh`
+  prints `lint: ok`.
 
 ---
 

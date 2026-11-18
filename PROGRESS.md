@@ -2842,3 +2842,33 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing of P10.6. Phase 10 is complete.
 - Stubs: unchanged. Performance notes: none.
 - Next: **P11.1** (Colour A: termcolor's ANSI writer).
+
+### Session 65: 2026-11-18: review of phases 1 to 10; Phase 10R planned
+
+- Did:
+  - Reviewed the whole port at `f3fe93e` on two axes: standards (CLAUDE.md, DECISIONS.md) and
+    spec (every "done when" line of phases 1 to 10, SCOPE.md). Six parallel reviewers read
+    the modules against the Rust sources and ran about 40,000 differential runs against rg
+    15.2.0: random regexes, `.gitignore` files, `-g` globs, flag combinations, large inputs.
+  - Found four bugs a user can see (a dangling symlink fails a search whose stdout is a file;
+    the line buffer is not kept between searches, which changes binary detection, and stdin
+    reads differ; write errors on stdout escape as an uncaught exception; `a{4294967295}`
+    does not hit the size limit), a closed-stdin difference, unrecorded divergences
+    (`meta` match bounds from rg's `ReverseSuffix`, which makes D-006's "identical results"
+    false; the reverse-NFA size limit; `--mmap`; Unicode 16 capture names), spec gaps
+    (done-when lines reinterpreted without a proposal, vacuous checks, a difftest harness
+    hole) and standards breaches (60 unmarked stubs, PORT_MAP statuses, unlogged
+    reordering, D-021 names, missing markers and imports, smells).
+  - The user asked for all of it to be fixed (A-10). PLAN.md: new Phase 10R, tasks P10R.1 to
+    P10R.10, each finding with its reproduction and a "done when" line; phase table and
+    contents. SCOPE.md: two rows moved to core. DECISIONS.md: A-10.
+- Tests (at `f3fe93e`, before planning; no code changed this session):
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all suites 0 failed; skips `automata-nfa` 3, `searcher-glue` 287,
+    `regex` 462.
+  - `scripts/difftest.sh`: `difftest: 331 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: no fixes; they are Phase 10R.
+- Stubs: unchanged (P10R.9 adds the 60 in `Defs.lean`). Performance notes: unchanged
+  (P10R.3 corrects "Per-search allocation and line copies").
+- Next: **P10R.1** (difftest harness).

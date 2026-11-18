@@ -42,9 +42,9 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | Transcoding files that start with a UTF-16 BOM | later | UTF-8 only for the first version; the user wants this added later (D-017, PLAN.md P11.14). |
 | `RIPGREP_CONFIG_PATH` configuration file | later | Listed under `--no-config`. |
 | File names or arguments that are not valid UTF-8 | later | Lean strings cannot hold them, so this needs FFI or a new standard-library API. The user wants it added after the first executable (D-008, PLAN.md P11.15). |
-| Skipping a file that is rg's own stdout | later | Needs the `/proc/self/fd/1` heuristic (D-014). |
+| Skipping a file that is rg's own stdout | core | Ported early with the walker (P8.5) and live; moved to core by A-10 so its bug is fixed now (PLAN.md P10R.2). Uses the `realPath` heuristic (D-014). |
 | Windows behaviour (path separators, console colours, drive letters) | skip | Linux only (D-014). |
-| Graceful exit on a closed pipe (`rg ... \| head`) | later | Output is the same; only the exit status differs. |
+| Graceful exit on a closed pipe (`rg ... \| head`) | core | Moved to core by A-10: without it a closed pipe prints an uncaught exception, and a full disk gives the wrong exit code (PLAN.md P10R.4). |
 
 ## Core
 
