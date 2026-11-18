@@ -60,6 +60,7 @@ import Leangrep.Printer.Api
 import Leangrep.Printer.Util
 import Leangrep.Printer.Counter
 import Leangrep.Printer.Path
+import Leangrep.Printer.Standard
 import Leangrep.Globset.Api
 import Leangrep.Ignore
 import Leangrep.Ignore.Api

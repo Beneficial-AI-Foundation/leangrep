@@ -1,0 +1,390 @@
+import Leangrep.Printer.Util
+import Leangrep.Printer.Counter
+import Leangrep.Printer.Api
+
+/-!
+Port of `ripgrep/crates/printer/src/standard.rs`: `Standard`, `StandardSink`, `StandardImpl`
+and `PreludeWriter`. The builder is `StandardConfig` (`Printer/Api.lean`) with `build`.
+
+Deliberate differences from Rust:
+- No colour (P11.1, P11.2): the writer is termcolor's `NoColor`, so `write_colored_line` is
+  `write_line`, `write_spec` and `write_path` are `write`, and `write_colored_matches`,
+  `start_color_match`, `end_color_match` and the line-highlight functions, used only with
+  colour, by the multi-line paths and by `--max-columns-preview`, are not ported yet.
+- No hyperlinks (SCOPE.md), no stats (P11.8), no replacement (P11.3).
+- STUB: the multi-line sink paths (`sink_fast_multi_line`, `sink_slow_multi_line` and the two
+  after it) return an error; the searcher refuses multi-line searches before any sink call
+  (P11.6, P11.7). `--max-columns-preview` (grapheme segmentation) and `replacement` return an
+  error too (P11.4, P11.3).
+- `StandardImpl`'s writes run in `W`, a state over the printer's `CounterWriter` (Rust's
+  `RefCell`), with `Except` for the matcher's errors and the stubs. A sink event runs one and
+  stores the writer back in the sink's `Standard`.
+- `StandardImpl`'s field `sink` is `printerSink`: its method `sink` takes the name.
+- `u64` offsets and counts are `Nat` (D-021).
+-/
+namespace Leangrep.Printer
+
+open Leangrep.Matcher (Match)
+open Leangrep.Searcher (SinkMatch SinkContext SinkFinish SinkError)
+
+/-- The standard printer: grep-like output with paths, line numbers and context. -/
+structure Standard where
+  config : StandardConfig
+  wtr : CounterWriter
+  «matches» : Array Match := #[]
+  deriving Inhabited
+
+/-- `StandardBuilder::build`. -/
+def StandardConfig.build (config : StandardConfig) (wtr : Output) : Standard :=
+  { config, wtr := CounterWriter.new wtr }
+
+/-- A sink for one search at a time, holding the printer (Rust's `&mut Standard`). -/
+structure StandardSink (M : Type) where
+  matcher : M
+  standard : Standard
+  path : Option PrinterPath
+  matchCount : Nat := 0
+  binaryByteOffset : Option Nat := none
+  needsMatchGranularity : Bool
+
+namespace Standard
+
+/-- Does printing need the position of every match on a line? -/
+def needsMatchGranularity (self : Standard) : Bool :=
+  -- Colour would also need it (P11.2); `stats` too (P11.8).
+  self.config.column || self.config.replacement.isSome || self.config.perMatch
+    || self.config.onlyMatching || self.config.stats
+
+def sink {M : Type} (self : Standard) (matcher : M) : StandardSink M :=
+  { matcher, standard := self, path := none,
+    needsMatchGranularity := self.needsMatchGranularity }
+
+def sinkWithPath {M : Type} (self : Standard) (matcher : M) (path : String) : StandardSink M :=
+  if !self.config.path then self.sink matcher
+  else
+    { matcher, standard := self,
+      path := some ((PrinterPath.new path).withSeparator self.config.separatorPath),
+      needsMatchGranularity := self.needsMatchGranularity }
+
+def hasWritten (self : Standard) : Bool := self.wtr.totalCount > 0
+
+/-- The output written so far, leaving it empty; the counts are kept. -/
+def takeOutput (self : Standard) : ByteArray × Standard :=
+  (self.wtr.wtr.bytes, { self with wtr := { self.wtr with wtr := {} } })
+
+end Standard
+
+/-- The writer's state while printing one event. -/
+abbrev W := StateT CounterWriter (Except String)
+
+/-- `format!("{:?}", [byte].as_bstr())`: the byte in double quotes, escaped as bstr's `Debug`
+does for a one-byte string. -/
+def debugByte (b : UInt8) : String :=
+  let hex (n : UInt8) : Char := if n < 10 then Char.ofUInt8 (0x30 + n) else Char.ofUInt8 (0x57 + n)
+  let body := match b with
+    | 0 => "\\0"
+    | 9 => "\\t" | 10 => "\\n" | 13 => "\\r"
+    | 0x27 => "\\'" | 0x22 => "\\\"" | 0x5C => "\\\\"
+    | _ =>
+      if 0x20 ≤ b && b ≤ 0x7E then (Char.ofUInt8 b).toString
+      else String.ofList ['\\', 'x', hex (b / 16), hex (b % 16)]
+  "\"" ++ body ++ "\""
+
+/-- What `StandardImpl` reads: the searcher, the sink, and the event being printed. -/
+structure StandardImpl (M : Type) where
+  searcher : Searcher
+  printerSink : StandardSink M
+  sunk : Sunk
+
+namespace StandardImpl
+
+variable {M Caps MErr : Type} [Matcher M Caps MErr]
+
+def new (searcher : Searcher) (sink : StandardSink M) : StandardImpl M :=
+  { searcher, printerSink := sink, sunk := Sunk.empty }
+
+def fromMatch (searcher : Searcher) (sink : StandardSink M) (mat : SinkMatch) :
+    StandardImpl M :=
+  { searcher, printerSink := sink, sunk := Sunk.fromSinkMatch mat sink.standard.matches none }
+
+def fromContext (searcher : Searcher) (sink : StandardSink M) (ctx : SinkContext) :
+    StandardImpl M :=
+  { searcher, printerSink := sink, sunk := Sunk.fromSinkContext ctx sink.standard.matches none }
+
+def config (self : StandardImpl M) : StandardConfig := self.printerSink.standard.config
+def path (self : StandardImpl M) : Option PrinterPath := self.printerSink.path
+def isContext (self : StandardImpl M) : Bool := self.sunk.contextKind.isSome
+
+def separatorField (self : StandardImpl M) : ByteArray :=
+  if self.isContext then self.config.separatorFieldContext else self.config.separatorFieldMatch
+
+def exceedsMaxColumns (self : StandardImpl M) (line : ByteArray) : Bool :=
+  match self.config.maxColumns with
+  | some m => line.size > m
+  | none => false
+
+def multiLine (self : StandardImpl M) : Bool :=
+  self.searcher.multiLineWithMatcher self.printerSink.matcher
+
+def hasLineTerminator (self : StandardImpl M) (buf : ByteArray) : Bool :=
+  self.searcher.lineTerminator.isSuffix buf
+
+def write (buf : ByteArray) : W Unit := modify (·.write buf)
+
+def writeLineTerm (self : StandardImpl M) : W Unit := write self.searcher.lineTerminator.asBytes
+
+/-- `write_path_hyperlink` without hyperlinks and colour. -/
+def writePath (path : PrinterPath) : W Unit := write path.asBytes
+
+def writeExceededLine (self : StandardImpl M) : W Unit := do
+  if self.config.maxColumnsPreview then
+    -- STUB: `--max-columns-preview` needs grapheme segmentation (P11.4).
+    throw "--max-columns-preview is not implemented yet"
+  if self.sunk.originalMatches.isEmpty || self.config.onlyMatching then
+    if self.isContext then write "[Omitted long context line]".toUTF8
+    else write "[Omitted long matching line]".toUTF8
+  else
+    write s!"[Omitted long line with {self.sunk.originalMatches.size} matches]".toUTF8
+  self.writeLineTerm
+
+def writeLine (self : StandardImpl M) (line : ByteArray) : W Unit := do
+  let line :=
+    if !self.config.trimAscii then line
+    else
+      let range := trimAsciiPrefix self.searcher.lineTerminator line (Match.new 0 line.size)
+      line.extract range.start range.end
+  if self.exceedsMaxColumns line then
+    self.writeExceededLine
+  else
+    write line
+    if !self.hasLineTerminator line then self.writeLineTerm
+
+/-- Without colour, Rust's `write_colored_line` is `write_line`. -/
+def writeColoredLine (self : StandardImpl M) (_matches : Array Match) (bytes : ByteArray) :
+    W Unit :=
+  self.writeLine bytes
+
+def writePathLine (self : StandardImpl M) : W Unit := do
+  if let some path := self.path then
+    writePath path
+    match self.config.pathTerminator with
+    | some term => write (ByteArray.mk #[term])
+    | none => self.writeLineTerm
+
+def writeSearchPrelude (self : StandardImpl M) : W Unit := do
+  let wtr ← get
+  if wtr.count > 0 then return
+  if let some sep := self.config.separatorSearch then
+    if wtr.totalCount > 0 then
+      write sep
+      self.writeLineTerm
+  if self.config.heading then self.writePathLine
+
+def writeBinaryMessage (self : StandardImpl M) (offset : Nat) : W Unit := do
+  if !(self.printerSink.matchCount > 0) then return
+  let bin := self.searcher.binaryDetection
+  if let some byte := bin.quitByte then
+    if let some path := self.path then
+      writePath path
+      write ": ".toUTF8
+    write (s!"WARNING: stopped searching binary file after match (found {debugByte byte} " ++
+      s!"byte around offset {offset})\n").toUTF8
+  else if let some byte := bin.convertByte then
+    if let some path := self.path then
+      writePath path
+      write ": ".toUTF8
+    write s!"binary file matches (found {debugByte byte} byte around offset {offset})\n".toUTF8
+
+def writeContextSeparator (self : StandardImpl M) : W Unit := do
+  if let some sep := self.config.separatorContext then
+    write sep
+    self.writeLineTerm
+
+/-- Which separator the prelude writes before its next field. -/
+inductive PreludeSeparator where
+  | none
+  | fieldSeparator
+  | pathTerminator
+
+/-- Writes what comes before a line: path, line number, column, byte offset. -/
+structure PreludeWriter (M : Type) where
+  std : StandardImpl M
+  nextSeparator : PreludeSeparator := .none
+  fieldSeparator : ByteArray
+
+namespace PreludeWriter
+
+def new (std : StandardImpl M) : PreludeWriter M := { std, fieldSeparator := std.separatorField }
+
+def config (self : PreludeWriter M) : StandardConfig := self.std.config
+
+def writeSeparator (self : PreludeWriter M) : W (PreludeWriter M) := do
+  match self.nextSeparator with
+  | .none => pure ()
+  | .fieldSeparator => write self.fieldSeparator
+  | .pathTerminator =>
+    if let some term := self.config.pathTerminator then write (ByteArray.mk #[term])
+  return { self with nextSeparator := .none }
+
+/-- Without hyperlinks, `start` does nothing and `end` writes the pending separator. -/
+def «end» (self : PreludeWriter M) : W (PreludeWriter M) := self.writeSeparator
+
+def writePath (self : PreludeWriter M) : W (PreludeWriter M) := do
+  -- With headings, the path is printed above the lines, not before each.
+  if self.config.heading then return self
+  let some path := self.std.path | return self
+  let self ← self.writeSeparator
+  Printer.StandardImpl.writePath path
+  return { self with
+    nextSeparator := if self.config.pathTerminator.isSome then .pathTerminator
+      else .fieldSeparator }
+
+def writeLineNumber (self : PreludeWriter M) (line : Option Nat) : W (PreludeWriter M) := do
+  let some lineNumber := line | return self
+  let self ← self.writeSeparator
+  write (DecimalFormatter.new lineNumber)
+  return { self with nextSeparator := .fieldSeparator }
+
+def writeColumnNumber (self : PreludeWriter M) (column : Option Nat) : W (PreludeWriter M) := do
+  if !self.config.column then return self
+  let some columnNumber := column | return self
+  let self ← self.writeSeparator
+  write (DecimalFormatter.new columnNumber)
+  return { self with nextSeparator := .fieldSeparator }
+
+def writeByteOffset (self : PreludeWriter M) (offset : Nat) : W (PreludeWriter M) := do
+  if !self.config.byteOffset then return self
+  let self ← self.writeSeparator
+  write (DecimalFormatter.new offset)
+  return { self with nextSeparator := .fieldSeparator }
+
+end PreludeWriter
+
+def writePrelude (self : StandardImpl M) (absoluteByteOffset : Nat) (lineNumber : Option Nat)
+    (column : Option Nat) : W Unit := do
+  let prelude := PreludeWriter.new self
+  let prelude ← prelude.writePath
+  let prelude ← prelude.writeLineNumber lineNumber
+  let prelude ← prelude.writeColumnNumber column
+  let prelude ← prelude.writeByteOffset absoluteByteOffset
+  let _ ← prelude.end
+
+def sinkFast (self : StandardImpl M) : W Unit := do
+  self.writePrelude self.sunk.absoluteByteOffset self.sunk.lineNumber none
+  self.writeLine self.sunk.bytes
+
+def sinkSlow (self : StandardImpl M) : W Unit := do
+  let ms := self.sunk.matches
+  if self.config.onlyMatching then
+    for m in ms do
+      self.writePrelude (self.sunk.absoluteByteOffset + m.start) self.sunk.lineNumber
+        (some (m.start + 1))
+      let buf := self.sunk.bytes.extract m.start m.end
+      self.writeColoredLine #[Match.new 0 buf.size] buf
+  else if self.config.perMatch then
+    for m in ms do
+      self.writePrelude (self.sunk.absoluteByteOffset + m.start) self.sunk.lineNumber
+        (some (m.start + 1))
+      self.writeColoredLine #[m] self.sunk.bytes
+  else
+    self.writePrelude self.sunk.absoluteByteOffset self.sunk.lineNumber
+      (ms[0]?.map (·.start + 1))
+    self.writeColoredLine ms self.sunk.bytes
+
+def sink (self : StandardImpl M) : W Unit := do
+  self.writeSearchPrelude
+  if self.multiLine && !self.isContext then
+    -- STUB: the multi-line paths (P11.7); the searcher refuses multi-line searches (P11.6).
+    throw "multi-line printing is not implemented yet"
+  if self.sunk.matches.isEmpty then self.sinkFast else self.sinkSlow
+
+end StandardImpl
+
+namespace StandardSink
+
+variable {M Caps MErr : Type} [Matcher M Caps MErr] [ToString MErr]
+
+def hasMatch (self : StandardSink M) : Bool := self.matchCount > 0
+
+/-- Run `f` on the printer's writer, keeping what it wrote. -/
+def withWriter (self : StandardSink M) (f : W Unit) : Except SinkError (StandardSink M) := do
+  let ((), wtr) ← f.run self.standard.wtr
+  return { self with standard := { self.standard with wtr } }
+
+/-- Store in the printer the matches in `bytes[range]`, relative to the range's start, if
+printing needs them. -/
+def recordMatches (self : StandardSink M) (searcher : Searcher) (bytes : ByteArray)
+    (range : Match) : Except SinkError (StandardSink M) := do
+  let setMatches (ms : Array Match) : StandardSink M :=
+    { self with standard := { self.standard with «matches» := ms } }
+  if !self.needsMatchGranularity then return setMatches #[]
+  let (r, ms) := (findIterAtInContext (m := StateM (Array Match)) searcher self.matcher bytes
+    range fun m => do
+      modify (·.push (Match.new (m.start - range.start) (m.end - range.start)))
+      pure true).run #[] |>.run
+  r
+  -- Don't report empty matches appearing at the end of the bytes.
+  let ms := match ms.back? with
+    | some last => if last.isEmpty && last.start >= range.end then ms.pop else ms
+    | none => ms
+  return setMatches ms
+
+def replace (self : StandardSink M) : Except SinkError Unit :=
+  -- STUB: replacements (P11.3).
+  if self.standard.config.replacement.isSome then .error "--replace is not implemented yet"
+  else .ok ()
+
+def matched (self : StandardSink M) (searcher : Searcher) (mat : SinkMatch) :
+    Except SinkError (Bool × StandardSink M) := do
+  let self := { self with matchCount := self.matchCount + 1 }
+  let self ← self.recordMatches searcher mat.buffer mat.bytesRangeInBuffer
+  self.replace
+  if searcher.binaryDetection.convertByte.isSome && self.binaryByteOffset.isSome then
+    return (false, self)
+  let self ← self.withWriter (StandardImpl.fromMatch searcher self mat).sink
+  return (true, self)
+
+def context (self : StandardSink M) (searcher : Searcher) (ctx : SinkContext) :
+    Except SinkError (Bool × StandardSink M) := do
+  let self := { self with standard := { self.standard with «matches» := #[] } }
+  let self ← if searcher.invertMatch then do
+      let self ← self.recordMatches searcher ctx.bytes (Match.new 0 ctx.bytes.size)
+      self.replace
+      pure self
+    else pure self
+  if searcher.binaryDetection.convertByte.isSome && self.binaryByteOffset.isSome then
+    return (false, self)
+  let self ← self.withWriter (StandardImpl.fromContext searcher self ctx).sink
+  return (true, self)
+
+def contextBreak (self : StandardSink M) (searcher : Searcher) :
+    Except SinkError (Bool × StandardSink M) := do
+  return (true, ← self.withWriter (StandardImpl.new searcher self).writeContextSeparator)
+
+def binaryData (self : StandardSink M) (_searcher : Searcher) (binaryByteOffset : Nat) :
+    Except SinkError (Bool × StandardSink M) :=
+  .ok (true, { self with binaryByteOffset := some binaryByteOffset })
+
+def begin (self : StandardSink M) (_searcher : Searcher) :
+    Except SinkError (Bool × StandardSink M) :=
+  .ok (true, { self with
+    standard := { self.standard with wtr := self.standard.wtr.resetCount },
+    matchCount := 0, binaryByteOffset := none })
+
+def finish (self : StandardSink M) (searcher : Searcher) (_finish : SinkFinish) :
+    Except SinkError (StandardSink M) :=
+  match self.binaryByteOffset with
+  | some offset => self.withWriter ((StandardImpl.new searcher self).writeBinaryMessage offset)
+  | none => .ok self
+
+instance {m : Type → Type} [Monad m] : Searcher.Sink (StandardSink M) m where
+  matched s searcher mat := pure (s.matched searcher mat)
+  context s searcher ctx := pure (s.context searcher ctx)
+  contextBreak s searcher := pure (s.contextBreak searcher)
+  binaryData s searcher off := pure (s.binaryData searcher off)
+  begin s searcher := pure (s.begin searcher)
+  finish s searcher fin := pure (s.finish searcher fin)
+
+end StandardSink
+
+end Leangrep.Printer

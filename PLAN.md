@@ -703,7 +703,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `custom_decimal_format`; `find_iter_at_in_context` with a look-around pattern at a line
   end, with and without a line terminator; trimming functions; path with a custom separator.
 
-### P6.2 `[ ]` Standard printer A: matching lines
+### P6.2 `[x]` Standard printer A: matching lines
 - Depends on: P6.1, P5.7
 - Rust: `ripgrep/crates/printer/src/standard.rs`
 - Lean: `Leangrep/Printer/Standard.lean`: the builder with core options, and the sink for

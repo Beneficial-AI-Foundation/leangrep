@@ -11,6 +11,9 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 |---|---|---|
 | `Main.lean` | The whole CLI: prints `leangrep: not implemented` to stderr and exits with 2. | P6.5 (thin slice), then P9.5 |
 | `Leangrep/Searcher.lean` (`searchReader`, `searchSlice`) | A search that needs the multi-line strategy returns an error. | P11.6 |
+| `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable while the searcher refuses multi-line. | P11.7 |
+| `Leangrep/Printer/Standard.lean` (`writeExceededLine`) | `maxColumnsPreview` returns an error (needs grapheme segmentation). | P11.4 |
+| `Leangrep/Printer/Standard.lean` (`StandardSink.replace`) | A `replacement` returns an error. | P11.3 |
 
 ## Performance notes
 
@@ -2102,3 +2105,33 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing the "done when" line asks for.
 - Stubs: none added or removed. Performance notes: none added.
 - Next: **P6.2** (standard printer A). P6.4 (summary printer) is also unblocked.
+
+### Session 42: 2026-11-18: P6.2 Standard printer A: matching lines
+
+- Did:
+  - `Leangrep/Printer/Standard.lean` (new): `Standard` (`build` from `StandardConfig`, `sink`,
+    `sinkWithPath`, `needsMatchGranularity`, `hasWritten`, `takeOutput`), `StandardSink`
+    (`recordMatches`, `replace`, the `Sink` instance for any monad), `StandardImpl` and
+    `PreludeWriter`, without colour, hyperlinks or stats. Writes run in `W`, a state over the
+    printer's `CounterWriter` with `Except` for matcher errors and stubs. `StandardImpl`'s
+    field `sink` is `printerSink` (the method `sink` takes the name). `debugByte` is bstr's
+    `Debug` for the one-byte string in the binary messages.
+  - Ported beyond the "done when" line, because the sink needs them and they are short:
+    context lines and breaks, `-o`, per-match, `-M` without preview, `--trim`, `-b`, the
+    search separator, the binary messages. P6.3 adds their Rust tests.
+  - `Tests/PrinterStandard.lean` (new suite `printer-standard`): the 11 tests the line names,
+    plus a stub check (replacement) and a search-separator check.
+- Tests:
+  - `lake build`: `Build completed successfully (201 jobs).`
+  - `lake test` (exit 0): every suite as in session 41, plus
+    `printer-standard: 14 passed, 0 failed, 0 skipped`.
+  - Mutation check, one at a time, then reverted: prelude path ignoring `heading` (2 failed),
+    search prelude on every event (3), no path terminator (1), match separator for context (1).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for. Not yet tested: the binary messages
+  (`debugByte` for bytes other than NUL), context, `-o`, `-M` (P6.3, P11.4).
+- Stubs: added three in `Standard.lean` (multi-line paths P11.7, `--max-columns-preview`
+  P11.4, replacement P11.3). Performance notes: none added.
+- Next: **P6.3** (standard printer B: context, only-matching, binary messages). P6.4 is also
+  unblocked.
