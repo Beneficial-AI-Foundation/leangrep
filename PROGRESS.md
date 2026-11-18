@@ -1880,3 +1880,38 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added or removed. Performance notes: none added (`LineIter` copies each line,
   covered by the "Per-search allocation and line copies" note).
 - Next: **P5.2** (searcher test rig). P5.6 and P6.1 are also unblocked.
+
+### Session 35: 2026-11-18: P5.2 Searcher test rig
+
+- Did:
+  - `Tests/SearcherUtil.lean` (new, suite `searcher-util`): port of `testutil.rs`. The test
+    `RegexMatcher` (on the `meta` facade with `multi_line`; settable line terminator and
+    every-line-is-candidate mode), `KitchenSink` (Rust's text format for match, context,
+    context break and finish), and `SearcherTester` with `minimal_heap_limit`, `configs` (the
+    11 Rust labels and their expected texts) and `test`.
+  - Deviation: no search strategy exists yet, so `SearcherTester.test` takes a list of
+    `Strategy` values (label prefix, slice-or-reader expectation, search function). P5.3 passes
+    the slice strategy; P5.7 adds reader strategies (default and minimal buffer capacity).
+    `KitchenSink`'s `assert!`s are sink errors, so a bad searcher fails a check instead of
+    aborting the driver. `filter` and `print_labels` (Rust `dead_code`) are not ported.
+  - Checks: the 6 `empty_line` tests of `testutil.rs`; `find_candidate_line` in both modes;
+    `basic1` of `glue.rs` through a fake searcher that replays fixed sink events (slice and
+    reader); wrong events (offset, missing match, byte count, binary offset, empty match) each
+    fail all 6 configurations; configuration errors; labels, expected texts, line numbers,
+    terminators, candidates and heap limits of every configuration; `str::lines`; the heap
+    limit with and without context and passthru; `KitchenSink` on every event kind.
+- Found: grep-matcher's default `shortest_match_at` is the end of `find_at`'s match, so the
+  test matcher's confirmed candidate for `b+` on `abbb` is 4, not regex's earliest end 2.
+- Tests:
+  - `lake build`: `Build completed successfully (173 jobs).`
+  - `lake test` (exit 0): every suite as in session 34, plus
+    `searcher-util: 72 passed, 0 failed, 0 skipped`.
+  - Mutation check, one at a time, then reverted; each caught: byte offset not advanced per
+    line (1 failed), comparison always passing (4), slice/reader expectation ignored (1, after
+    adding the `reader text` check, which it first survived), line number not advanced (1).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none added or removed. Performance notes: none added.
+- Next: **P5.3** (core search loop on slices; run its tests with
+  `SearcherTester.test name [sliceStrategy]`). P5.6 and P6.1 are also unblocked.

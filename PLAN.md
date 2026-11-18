@@ -624,7 +624,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- searcher-lines` passes with 0 failed with all 10 tests of
   `lines.rs` ported.
 
-### P5.2 `[ ]` Searcher test rig
+### P5.2 `[x]` Searcher test rig
 - Depends on: P1.6, P4.3
 - Rust: `ripgrep/crates/searcher/src/testutil.rs`
 - Lean: `Tests/SearcherUtil.lean`: `KitchenSink` (prints every sink event in the Rust tests'
