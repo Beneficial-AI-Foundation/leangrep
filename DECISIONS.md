@@ -407,8 +407,8 @@ holds this one test and waits for this proposal.
   delete P3.6b. Nothing in the port compiles a reverse NFA: only the DFA strategies use one.
 - **Alternative:** port the reverse path without shrinking: a `reverse` option, reversed
   concatenation and looks, `UnsupportedCaptures`, `c_unicode_class_reverse_with_suffix` and
-  `Utf8SuffixMap` (the other half of `map.rs`, which P3.8 ports anyway). About 100 lines of
-  Lean, never run by `leangrep`; the shrinking path (`range_trie.rs`) would stay skipped.
+  `Utf8SuffixMap` (the other half of `map.rs`; P3.8 ported only `Utf8BoundedMap`). About 130
+  lines of Lean, never run by `leangrep`; the shrinking path (`range_trie.rs`) would stay skipped.
 - Related, done in session 25 without a proposal: the same line's `compile_alternation`
   (`ab|cd`) needs `literal_trie.rs`, which PORT_MAP.md listed as skipped. No decision excludes
   it (D-013 names other fast paths), the "done when" line requires it, and it is the

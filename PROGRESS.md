@@ -10,7 +10,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | Where | What it does now | Replaced by |
 |---|---|---|
 | `Main.lean` | The whole CLI: prints `leangrep: not implemented` to stderr and exits with 2. | P6.5 (thin slice), then P9.5 |
-| `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean` (`cUnicodeClass`) | Compiles a non-ASCII Unicode class to Rust's naive UTF-8 automaton: the right language, many more states than Rust's. | P3.8 (`Utf8Compiler`) |
 
 ## Performance notes
 
@@ -1540,3 +1539,45 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added or removed. Performance notes: none added.
 - Next: **P3.8** (Unicode classes: `Utf8Compiler`, `map.rs`). P3.6b still waits for Q-10.
   P5.1 and P5.6 are also unblocked.
+
+### Session 27: 2026-11-18: P3.8 Compiler C: Unicode classes
+
+- Did:
+  - `Leangrep/RegexAutomata/Nfa/Thompson/Map.lean` (new): `Utf8BoundedMap`, with Rust's FNV-1a
+    hash and 10,000 slots, since which states it shares shows in the NFA. No version counter:
+    each class starts from a new map, which forgets every entry as Rust's `clear` does.
+    `Utf8SuffixMap` is not ported (reverse NFAs only; it belongs to P3.6b if PR-1 is rejected,
+    and DECISIONS.md PR-1's cost line now says so).
+  - `Compiler.lean`: the `Utf8Compiler` (Daciuk's algorithm: `new`, `finish`, `add`,
+    `compile_from`, `compile`, `add_suffix`, `pop_freeze`, `pop_root`, `top_last_freeze`,
+    `Utf8Node::set_last_transition`), with `Utf8State` inlined (Rust keeps it in the
+    `Compiler` only to reuse its allocations). `cUnicodeClass` uses it; the naive-automaton
+    STUB is gone. The `assert!`s are not ported (module header).
+  - `scripts/nfa-corpus.txt`, `testdata/golden/nfa.jsonl` (66 records): 24 Unicode class
+    NFAs: `compile_class_unicode`'s three, `\w`, `\W`, `\pL`, `\w{2}` (big enough for map
+    evictions), `.`, `(?s).`, `[^a]`, `\p{Any}`, scripts, case-folded classes, encoding-length
+    boundaries, a class inside captures and repetition, several patterns.
+  - `Tests/AutomataNfa.lean`: `compile_class_unicode` (all three assertions), the
+    `nfa_size_limit` doc example (`\w{20}` fails at 300,000 bytes, builds at 500,000), and
+    `utf8Automata`: 65 classes (35 patterns, among them `\p{Greek}`, `[α-ω]`, `\w`, `[^a]`, `.`,
+    `\p{Any}`, `\p{Cn}`, `\p{Co}`, set operations; plus 30 random ones, fixed seed), each NFA
+    run by a set simulation on the UTF-8 encoding of every scalar next to a range boundary and
+    2,000 sampled scalars (each encoding length equally likely); it must match exactly when
+    the class holds the scalar. `empty_class_unicode` passed since P3.6a.
+- Tests:
+  - `lake build`: `Build completed successfully (125 jobs).`
+  - `lake test` (exit 0): every suite as in session 26 except
+    `automata-nfa: 281 passed, 0 failed, 0 skipped` (185 + 24 records + 5 Rust checks + 65
+    classes + 2 floors); `regex: 25 passed, 0 failed, 1175 skipped` (no engine registered).
+  - Mutation check, one at a time, then reverted; every one caught: 9,999 map slots (2
+    failed), hash without `next` (10), no key comparison on a hit (11), no cache (19), the
+    shared prefix ignored (65), no `top_last_freeze` (92), a last transition closed with
+    `end = start` (87), `add_suffix` dropping a range (92).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for. The other doc examples of `compiler.rs`
+  search with a PikeVM (P3.9).
+- Stubs: removed `cUnicodeClass`'s naive automaton. Performance notes: none added (the whole
+  suite, `\w{20}` twice and 130,000 simulated scalars included, runs in under 0.3 s).
+- Next: **P3.9** (PikeVM A: one search). P3.6b still waits for Q-10. P5.1 and P5.6 are also
+  unblocked.

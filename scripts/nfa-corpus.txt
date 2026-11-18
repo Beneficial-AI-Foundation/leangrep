@@ -44,3 +44,28 @@ none	(?:^)*
 none	(?:)+
 none	(?:){3,}
 none	(?U)a*b+?
+# P3.8: Unicode classes (the Utf8Compiler and its bounded map).
+none	[α-δ]
+none	[α-δ\u{1F919}-\u{1F91E}]
+none	[a-z☃]
+none	[α-ω]
+none	\p{Greek}
+none	.
+none	(?s).
+none	[^a]
+none	\p{Any}
+none	\w
+none	\W
+none	\d
+none	\s
+none	\pL
+none	(?i)k
+none	(?i)σ
+none	\p{Han}
+none	\p{Emoji}
+none	[\x{80}-\x{10FFFF}]
+none	[\x{7FF}-\x{800}\x{FFFF}-\x{10000}]
+all	(\p{Greek})+x
+none	\w{2}
+none	[\p{Greek}a-z]+|\d
+implicit	é|\p{Cyrillic}	\pN

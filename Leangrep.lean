@@ -24,6 +24,7 @@ import Leangrep.RegexAutomata.Nfa.Thompson.Error
 import Leangrep.RegexAutomata.Nfa.Thompson.Nfa
 import Leangrep.RegexAutomata.Nfa.Thompson.Builder
 import Leangrep.RegexAutomata.Nfa.Thompson.LiteralTrie
+import Leangrep.RegexAutomata.Nfa.Thompson.Map
 import Leangrep.RegexAutomata.Nfa.Thompson.Compiler
 import Leangrep.RegexAutomata.Api
 import Leangrep.Matcher

@@ -2,6 +2,7 @@ import Leangrep.RegexSyntax.Parser
 import Leangrep.RegexSyntax.Utf8
 import Leangrep.RegexAutomata.Nfa.Thompson.Builder
 import Leangrep.RegexAutomata.Nfa.Thompson.LiteralTrie
+import Leangrep.RegexAutomata.Nfa.Thompson.Map
 
 /-!
 Port of `regex-automata-0.4.15/src/nfa/thompson/compiler.rs`: `Config`, `WhichCaptures` and
@@ -24,15 +25,17 @@ Deliberate differences from Rust:
 - `c_concat` and `c_alt_iter` take an array of not-yet-run compilations, run in order: the
   same order of state creation as Rust's lazy iterators.
 - `syntax` (it takes `util::syntax::Config`, P3.11) is not ported yet; set `parser` instead.
-- Order: the leaf compilers come before the recursive `c` and its helpers, and `compile` and
-  the public `build*` functions last, since Lean needs a definition before its use.
-- STUB: a non-ASCII Unicode class is compiled with Rust's commented-out naive UTF-8 automaton
-  (an alternation of byte-range concatenations, one per UTF-8 sequence): the same language,
-  more states. P3.8 replaces it with the `Utf8Compiler`.
-- Not ported: the `debug!` log lines.
+- Order: the leaf compilers (with the `Utf8Compiler`, which Rust puts after `Compiler`) come
+  before the recursive `c` and its helpers, and `compile` and the public `build*` functions
+  last, since Lean needs a definition before its use.
+- The `Utf8Compiler` starts each class from a new `Utf8BoundedMap` instead of clearing one
+  kept in the `Compiler` (`Map.lean`); a cleared map and a new one hold no entries alike.
+- Not ported: the `debug!` log lines, and the `Utf8Compiler`'s `assert!`s (each sequence sorts
+  after the last, which `Utf8Sequences` over sorted class ranges guarantees).
 -/
 namespace Leangrep.RegexAutomata.Nfa.Thompson
 open RegexSyntax (Hir Parser)
+open RegexSyntax.Utf8 (Utf8Range Utf8Sequences)
 open RegexSyntax.Hir (Look ClassBytes ClassUnicode)
 open Util.Look (LookMatcher)
 
@@ -157,8 +160,100 @@ def cByteClass (cls : ClassBytes) : BuilderM ThompsonRef := do
   let trans := cls.ranges.map fun r => { start := r.start, «end» := r.end, next := endId }
   return { start := ← Builder.addSparse trans, «end» := endId }
 
+/-! ### The UTF-8 compiler
+
+Builds an (almost) minimal automaton for lexicographically sorted UTF-8 sequences with
+Daciuk's algorithm: the sequences form a trie whose last branch is still open (`uncompiled`,
+one node per byte position); a branch is compiled, bottom up, once the next sequence leaves it,
+and equal states are shared through a `Utf8BoundedMap`. -/
+
+/-- The last transition of a node, whose target is not known until the node is compiled. -/
+structure Utf8LastTransition where
+  start : UInt8
+  «end» : UInt8
+  deriving Inhabited
+
+/-- A node of the open branch. -/
+structure Utf8Node where
+  trans : Array Transition := #[]
+  last : Option Utf8LastTransition := none
+  deriving Inhabited
+
+/-- Close the last transition, to `next`. -/
+def Utf8Node.setLastTransition (self : Utf8Node) (next : StateID) : Utf8Node :=
+  match self.last with
+  | some last => { trans := self.trans.push { start := last.start, «end» := last.end, next } }
+  | none => self
+
+/-- Rust's `Utf8Compiler` with its `Utf8State` (`compiled`, `uncompiled`) inlined: Rust keeps
+the state in the `Compiler` only to reuse its allocations from one class to the next. -/
+structure Utf8Compiler where
+  compiled : Utf8BoundedMap
+  uncompiled : Array Utf8Node
+  /-- The state every sequence ends at. -/
+  target : StateID
+
+namespace Utf8Compiler
+
+def new : BuilderM Utf8Compiler := do
+  let target ← Builder.addEmpty
+  return { compiled := .new 10_000, uncompiled := #[{}], target }
+
+/-- The state with transitions `node`: a cached one, or a new sparse state. -/
+def compile (self : Utf8Compiler) (node : Array Transition) : BuilderM (StateID × Utf8Compiler) := do
+  let hash := self.compiled.hash node
+  if let some id := self.compiled.get node hash then return (id, self)
+  let id ← Builder.addSparse node
+  return (id, { self with compiled := self.compiled.set node hash id })
+
+/-- Remove the deepest node, closing its last transition to `next`. -/
+def popFreeze (self : Utf8Compiler) (next : StateID) : Array Transition × Utf8Compiler :=
+  ((self.uncompiled.back!.setLastTransition next).trans,
+   { self with uncompiled := self.uncompiled.pop })
+
+def topLastFreeze (self : Utf8Compiler) (next : StateID) : Utf8Compiler :=
+  let uncompiled := self.uncompiled.modify (self.uncompiled.size - 1) (·.setLastTransition next)
+  { self with uncompiled }
+
+/-- Compile the open branch below node `fromIdx`. -/
+def compileFrom (self : Utf8Compiler) (fromIdx : Nat) : BuilderM Utf8Compiler := do
+  let mut self := self
+  let mut next := self.target
+  while fromIdx + 1 < self.uncompiled.size do
+    let (node, s) := self.popFreeze next
+    (next, self) ← s.compile node
+  return self.topLastFreeze next
+
+/-- Open a branch for `ranges` below the deepest node. -/
+def addSuffix (self : Utf8Compiler) (ranges : Subarray Utf8Range) : Utf8Compiler := Id.run do
+  let first := ranges[0]!
+  let mut uncompiled := self.uncompiled.modify (self.uncompiled.size - 1)
+    fun n => { n with last := some { start := first.start, «end» := first.end } }
+  for r in ranges.drop 1 do
+    uncompiled := uncompiled.push { last := some { start := r.start, «end» := r.end } }
+  return { self with uncompiled }
+
+/-- Add the next sequence, which must sort after every sequence added so far. -/
+def add (self : Utf8Compiler) (ranges : Array Utf8Range) : BuilderM Utf8Compiler := do
+  let prefixLen := ((ranges.zip self.uncompiled).takeWhile fun (range, node) =>
+    node.last.any fun t => t.start == range.start && t.end == range.end).size
+  let self ← self.compileFrom prefixLen
+  return self.addSuffix ranges[prefixLen:]
+
+/-- The root's transitions, and the compiler without it. -/
+def popRoot (self : Utf8Compiler) : Array Transition × Utf8Compiler :=
+  (self.uncompiled.back!.trans, { self with uncompiled := self.uncompiled.pop })
+
+def finish (self : Utf8Compiler) : BuilderM ThompsonRef := do
+  let self ← self.compileFrom 0
+  let (node, self) := self.popRoot
+  let (start, self) ← self.compile node
+  return { start, «end» := self.target }
+
+end Utf8Compiler
+
 /-- A Unicode class. An ASCII class (the empty one included) is one sparse state, like a byte
-class. -/
+class; any other goes through the `Utf8Compiler`, one UTF-8 sequence at a time. -/
 def cUnicodeClass (cls : ClassUnicode) : BuilderM ThompsonRef := do
   if cls.isAscii then
     let endId ← Builder.addEmpty
@@ -166,10 +261,11 @@ def cUnicodeClass (cls : ClassUnicode) : BuilderM ThompsonRef := do
       { start := r.start.toNat.toUInt8, «end» := r.end.toNat.toUInt8, next := endId }
     return { start := ← Builder.addSparse trans, «end» := endId }
   else
-    -- STUB: Rust's naive UTF-8 automaton (module header), replaced by the `Utf8Compiler` in
-    -- P3.8.
-    let seqs := cls.ranges.flatMap fun r => (RegexSyntax.Utf8.Utf8Sequences.new r.start r.end).toArray
-    cAltIter (seqs.map fun seq => cConcat (seq.asSlice.map fun r => cRange r.start r.end))
+    let mut utf8c ← Utf8Compiler.new
+    for rng in cls.ranges do
+      for seq in (Utf8Sequences.new rng.start rng.end).toArray do
+        utf8c ← utf8c.add seq.asSlice
+    utf8c.finish
 
 /-- A literal: its bytes one after the other. -/
 def cLiteral (bytes : ByteArray) : BuilderM ThompsonRef :=

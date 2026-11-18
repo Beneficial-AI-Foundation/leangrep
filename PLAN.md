@@ -514,7 +514,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   is the `nfa` subcommand of `tools/oracle` (Rust's `Debug` adds a "transition equivalence
   classes" line that `NFA.toDebug` leaves out: drop it) and the 12 checks.
 
-### P3.8 `[ ]` Compiler C: Unicode classes
+### P3.8 `[x]` Compiler C: Unicode classes
 - Depends on: P3.7, P2.13
 - Rust: the `Utf8Compiler` in `compiler.rs`, `regex-automata-0.4.15/src/nfa/thompson/map.rs`
 - Lean: `Leangrep/RegexAutomata/Nfa/Thompson/Map.lean`; forward UTF-8 automaton construction

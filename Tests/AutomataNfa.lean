@@ -22,11 +22,14 @@ size limit.
 P3.6a (`compiler.rs`, `literal_trie.rs`): the Rust tests with their exact state lists, the
 literal trie's `zap` and `maker`, the doc examples that need no search, and `compileOracle`,
 whose dumps are golden data from the oracle's `nfa` subcommand (TESTING.md section 3). Not
-here: `compile_non_binary_union` and the two reverse prefix tests (reverse NFAs, D-006, PR-1),
-`compile_class_unicode` (P3.8).
+here: `compile_non_binary_union` and the two reverse prefix tests (reverse NFAs, D-006, PR-1).
 
 P3.7: `compile_repetition` (in `compileBasics`) and the repetition lines of
 `scripts/nfa-corpus.txt` (`compileOracle`).
+
+P3.8 (the `Utf8Compiler`, `map.rs`): `compile_class_unicode`, the `nfa_size_limit` doc example,
+the Unicode class lines of `scripts/nfa-corpus.txt`, and `utf8Automata`, which runs each class
+NFA on scalar encodings with a set simulation. `empty_class_unicode` is in `emptyClasses`.
 -/
 namespace Tests.AutomataNfa
 open Leangrep.RegexAutomata (PatternID StateID SmallIndex)
@@ -572,6 +575,115 @@ def compileOracle : TestM Unit := do
         | .ok nfa => nfa.toDebug
       checkEq s!"oracle {j.getObjValD "which_captures" |>.compress} {patterns}" actual expected
 
+/-! ### P3.8: Unicode classes -/
+
+def compileClassUnicode : TestM Unit := do
+  let _ ← checkStates "compile_class_unicode: [α-δ]" (buildPattern "[\\u03B1-\\u03B4]")
+    #[sRange 0xB1 0xB4 2, sByte 0xCE 0, sMatch 0]
+  let _ ← checkStates "compile_class_unicode: [α-δ🤙-🤞]"
+    (buildPattern "[\\u03B1-\\u03B4\\u{1F919}-\\u{1F91E}]")
+    #[sRange 0xB1 0xB4 5, sRange 0x99 0x9E 5, sByte 0xA4 1, sByte 0x9F 2,
+      sSparse [(0xCE, 0xCE, 0), (0xF0, 0xF0, 3)], sMatch 0]
+  let _ ← checkStates "compile_class_unicode: [a-z☃]" (buildPattern "[a-z☃]")
+    #[sByte 0x83 3, sByte 0x98 0, sSparse [(b 'a', b 'z', 3), (0xE2, 0xE2, 1)], sMatch 0]
+  -- The doc example of `nfa_size_limit`.
+  let limited (n : Nat) := NFA.compiler.configure { nfaSizeLimit := some (some n) } |>.build "\\w{20}"
+  checkEq "nfa_size_limit doc: 300KB fails" (msg (limited 300_000))
+    (some "heap usage during NFA compilation exceeded limit of 300000")
+  checkEq "nfa_size_limit doc: 500KB builds" ((limited 500_000).toOption.map (·.patternLen)) (some 1)
+
+/-- The states reachable from `ids` through epsilon transitions, `ids` included. Look states
+are not followed (a class NFA has none). -/
+partial def epsilonClosure (nfa : NFA) (ids : Array StateID) : Array StateID := Id.run do
+  let mut out := #[]
+  let mut stack := ids
+  while let some id := stack.back? do
+    stack := stack.pop
+    if out.contains id then continue
+    out := out.push id
+    match nfa.state id with
+    | .union alts => stack := stack ++ alts
+    | .binaryUnion a1 a2 => stack := stack.push a2 |>.push a1
+    | .capture next .. => stack := stack.push next
+    | _ => pure ()
+  return out
+
+/-- Does the NFA, from its anchored start, match exactly `bytes`? A plain set simulation. -/
+def accepts (nfa : NFA) (bytes : ByteArray) : Bool := Id.run do
+  let mut cur := epsilonClosure nfa #[nfa.startAnchored]
+  for byte in bytes.data do
+    cur := epsilonClosure nfa <| cur.filterMap fun id => match nfa.state id with
+      | .byteRange t => if t.matchesByte byte then some t.next else none
+      | .sparse s => s.matchesByte byte
+      | _ => none
+  return cur.any fun id => match nfa.state id with | .match _ => true | _ => false
+
+/-- A scalar value, picked from one UTF-8 encoding length (each length equally likely), then
+uniformly within it; surrogates move to the next scalar. -/
+def sampleScalar (g : Rng) : Nat × Rng :=
+  let (len, g) := g.below 4
+  let (lo, hi) := [(0, 0x7F), (0x80, 0x7FF), (0x800, 0xFFFF), (0x10000, 0x10FFFF)][len]!
+  let (x, g) := g.below (hi - lo + 1)
+  let n := lo + x
+  (if 0xD800 ≤ n && n ≤ 0xDFFF then 0xE000 else n, g)
+
+def isScalar (n : Nat) : Bool := n ≤ 0x10FFFF && !(0xD800 ≤ n && n ≤ 0xDFFF)
+
+/-- The classes of `utf8Automata` given as patterns (each must translate to a class). -/
+def classPatterns : Array String := #[
+  "\\p{Greek}", "[α-ω]", "\\w", "[^a]", ".", "\\p{Any}", "(?s).", "\\W", "\\d", "\\D", "\\s",
+  "\\S", "\\pL", "\\pN", "\\p{Lu}", "\\p{Ll}", "\\p{Mn}", "\\p{Cn}", "\\p{Co}", "\\p{Sc}",
+  "\\p{Zs}", "\\p{Han}", "\\p{Cyrillic}", "\\p{Arabic}", "\\p{Hiragana}", "\\p{Thai}",
+  "\\p{Emoji}", "(?i)k", "(?i)σ", "[☃-⛄]", "[\\x{80}-\\x{10FFFF}]",
+  "[\\x{7FF}-\\x{800}\\x{FFFF}-\\x{10000}]", "[\\p{Greek}--[α-ω]]", "[^\\pL\\pN]", "[a-zé]"]
+
+/-- Not from Rust (P3.8's "done when" line): for each class, the compiled NFA, run by
+`accepts`, matches a scalar's UTF-8 encoding exactly when the class contains the scalar. Each
+class is checked at every scalar next to a range boundary and at 2,000 sampled scalars. The
+classes are `classPatterns` and 30 random ones (1 to 8 random ranges, fixed seed). -/
+def utf8Automata : TestM Unit := do
+  let c := NFA.compiler.configure { noCaptures with unanchoredPrefix := some false }
+  let mut classes : Array (String × Hir.ClassUnicode) := #[]
+  for p in classPatterns do
+    match Leangrep.RegexSyntax.parse p with
+    | .ok h => match h.kind with
+      | .class (.unicode cls) => classes := classes.push (p, cls)
+      | _ => fail s!"utf8 automaton {p}" "not a Unicode class"
+    | .error e => fail s!"utf8 automaton {p}" s!"{repr e}"
+  let mut g : Rng := {}
+  for i in [0:30] do
+    let (n, g1) := g.below 8
+    g := g1
+    let mut ranges := #[]
+    for _ in [0:n + 1] do
+      let (x, g1) := sampleScalar g
+      let (y, g2) := sampleScalar g1
+      g := g2
+      ranges := ranges.push (Hir.ClassUnicodeRange.new (Char.ofNat x) (Char.ofNat y))
+    classes := classes.push (s!"random {i}", Hir.ClassUnicode.new ranges)
+  check "utf8 automata: at least 50 classes" (classes.size ≥ 50) s!"{classes.size}"
+  let mut total := 0
+  for (name, cls) in classes do
+    let nfa ← match c.buildFromHir (Hir.class (.unicode cls)) with
+      | .ok nfa => pure nfa
+      | .error e => fail s!"utf8 automaton {name}" s!"build failed: {e}"; continue
+    let mut scalars := #[]
+    for r in cls.ranges do
+      let (s, e) := (r.start.toNat, r.end.toNat)
+      scalars := scalars ++ (#[s - 1, s, e, e + 1].filter fun n => isScalar n && (n != s - 1 || s > 0))
+    for _ in [0:2000] do
+      let (x, g1) := sampleScalar g
+      g := g1
+      scalars := scalars.push x
+    let mut wrong := #[]
+    for n in scalars do
+      let inClass := cls.ranges.any fun r => r.start.toNat ≤ n && n ≤ r.end.toNat
+      if accepts nfa (Char.ofNat n).toString.toUTF8 != inClass then wrong := wrong.push n
+    total := total + scalars.size
+    check s!"utf8 automaton {name}" wrong.isEmpty
+      s!"{wrong.size} of {scalars.size} scalars wrong, first {wrong[0]?.map (Nat.toDigits 16)}"
+  check "utf8 automata: scalars checked" (total ≥ 100_000) s!"{total}"
+
 def run : TestM Unit := do
   alwaysNever
   docPlus
@@ -588,5 +700,7 @@ def run : TestM Unit := do
   literalTrie
   compilerDocs
   compileOracle
+  compileClassUnicode
+  utf8Automata
 
 end Tests.AutomataNfa
