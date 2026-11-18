@@ -1,4 +1,5 @@
 import Leangrep.Searcher.Core
+import Leangrep.Searcher.LineBuffer
 
 /-!
 Port of `ripgrep/crates/searcher/src/searcher/glue.rs`: the strategies that drive `Core`.
@@ -6,17 +7,12 @@ So far `SliceByLine` (P5.3); `ReadByLine` comes with P5.7, `MultiLine` with P11.
 
 Deliberate differences from Rust:
 - `run` returns the sink's final value (D-005).
-- `DEFAULT_BUFFER_CAPACITY` is defined here until `line_buffer.rs` is ported (P5.6), which
-  takes it over.
 - The loop over `match_by_line` has fuel `slice.size + 1`: each round that continues moves
   `pos` to the end of the slice.
 -/
 namespace Leangrep.Searcher
 
 open Leangrep.Matcher (Match)
-
-/-- The line buffer's default capacity, 64 KB (`line_buffer.rs`). -/
-def DEFAULT_BUFFER_CAPACITY : Nat := 64 * (1 <<< 10)
 
 /-- Search a whole slice line by line. -/
 structure SliceByLine (M S : Type) where

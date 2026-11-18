@@ -181,8 +181,8 @@ Rust paths are relative to `reference/ripgrep/crates/searcher/src/`.
 | `lines.rs` | 124 | `Leangrep/Searcher/Lines.lean` | P5.1 | done | `LineIter`, `LineStep` are values whose `next` returns the advanced iterator; free functions in namespace `Lines`. |
 | `testutil.rs` | 532 | `Tests/SearcherUtil.lean` | P5.2 | done | `SearcherTester.test` takes the strategies to run as a list (none exist yet); `KitchenSink` asserts are sink errors; no `filter`, `print_labels`. |
 | `searcher/core.rs` | 636 | `Leangrep/Searcher/Core.lean` | P5.3 to P5.5, P11.6 | in progress | Whole file ported in P5.3; context and passthru tested (P5.4), binary quit tested (P5.5); `CoreM` state monad; definitions in dependency order. `find`, `matched` (multi-line only) in P11.6. |
-| `searcher/glue.rs` | 293 | `Leangrep/Searcher/Glue.lean` | P5.3, P5.7 | in progress | `SliceByLine` done (P5.3); `ReadByLine` in P5.7, `MultiLine` in P11.6. Holds `DEFAULT_BUFFER_CAPACITY` until P5.6. |
-| `line_buffer.rs` | 284 | `Leangrep/Searcher/LineBuffer.lean` | P5.6 | not started |  |
+| `searcher/glue.rs` | 293 | `Leangrep/Searcher/Glue.lean` | P5.3, P5.7 | in progress | `SliceByLine` done (P5.3); `ReadByLine` in P5.7, `MultiLine` in P11.6. |
+| `line_buffer.rs` | 284 | `Leangrep/Searcher/LineBuffer.lean` | P5.6 | done | Also holds `DEFAULT_BUFFER_CAPACITY`. Builder is `LineBuffer.Config`; `LineBufferReader` owns its reader and buffer. |
 | `searcher/mod.rs` | 566 | `Leangrep/Searcher/Searcher.lean`, `Searcher/Api.lean`, `Leangrep/Searcher.lean`, `Searcher/IO.lean` | P1.6, P5.7 | in progress | Types, `Config` and query methods done (P1.6, `Searcher/Searcher.lean`); entry points go in the crate root (D-005, module split). Encoding and mmap options skipped; UTF-8 BOM stripping kept. |
 | `searcher/mmap.rs` | 69 | - | - | skipped | mmap (out of scope). |
 | `lib.rs` | 89 | `Leangrep/Searcher.lean` | P5.7 | not started | Also holds the entry points of `searcher/mod.rs`. |

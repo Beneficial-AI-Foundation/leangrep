@@ -18,6 +18,7 @@ import Tests.SearcherTypes
 import Tests.SearcherLines
 import Tests.SearcherUtil
 import Tests.SearcherGlue
+import Tests.SearcherLineBuffer
 import Tests.IgnoreTypes
 import Tests.Memchr
 import Tests.RegexSuite
@@ -46,6 +47,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("searcher-lines", Tests.SearcherLines.run),
   ("searcher-util", Tests.SearcherUtil.run),
   ("searcher-glue", Tests.SearcherGlue.run),
+  ("searcher-linebuffer", Tests.SearcherLineBuffer.run),
   ("ignore-types", Tests.IgnoreTypes.run),
   ("regex", Tests.RegexSuite.run)
 ]

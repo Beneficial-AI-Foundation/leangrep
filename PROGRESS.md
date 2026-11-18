@@ -42,6 +42,11 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   search here allocates a fresh line buffer. `SinkMatch.bytes` and every `SinkContext.bytes`
   are copies of a line out of the buffer. Upgrade path: a buffer in `Searcher` reused by the
   next search, and the slice view of the note above.
+- **Line buffer copies (P5.6).** `LineBuffer.fill` gets each read as a new `ByteArray` from
+  the `Reader` and copies it into the buffer (`copySlice`), and `buffer` returns a copy
+  (`extract`) of the unconsumed lines; Rust reads into the buffer's free space and lends a
+  slice. Upgrade path: a `Reader` method that writes into a given buffer, and the slice view
+  of "Sub-slice copies".
 - **Output held per file (P1.6).** The printer's output for a file is written to stdout only
   after that file's search ends (D-005), so memory grows with one file's output and a long
   stdin stream prints nothing until its end. Upgrade path in D-005 (a flushing wrapper sink
@@ -1997,3 +2002,32 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   test; it is exercised by the line buffer (P5.6) and the printer tests.
 - Stubs: none added or removed. Performance notes: none added.
 - Next: **P5.6** (line buffer). P6.1 is also unblocked.
+
+### Session 39: 2026-11-18: P5.6 Line buffer
+
+- Did:
+  - `Leangrep/Searcher/LineBuffer.lean` (new): all of `line_buffer.rs`: `BufferAllocation`,
+    `allocError`, `LineBuffer.Config` (the builder), `LineBuffer` (`clear`, `buffer`,
+    `consume`, `fill`, `roll`, `ensureCapacity`), `LineBufferReader`, `replaceBytes`, and
+    `DEFAULT_BUFFER_CAPACITY` (moved here from `Glue.lean`). `fill` is generic over the
+    `Reader` class and returns its result with the new buffer and reader, also on an error,
+    since Rust's failed `fill` leaves the buffer changed. Its loop is a `repeat` (module
+    header). `BinaryDetection` is the searcher's type (as decided in P1.6).
+  - `Tests/SearcherLineBuffer.lean` (new suite `searcher-linebuffer`): the 21 tests over an
+    in-memory `SliceReader` in `Id` (Rust's `&[u8]` reader; P5.7 can reuse it), plus 2 extra
+    tests for paths the Rust tests never reach: no reads after a quit, and only the first
+    binary offset recorded across reads.
+- Tests:
+  - `lake build`: `Build completed successfully (183 jobs).`
+  - `lake test` (exit 0): every suite as in session 38, plus
+    `searcher-linebuffer: 128 passed, 0 failed, 0 skipped`.
+  - Mutation check on `LineBuffer.lean`, one at a time, then reverted: allocation limit
+    ignoring bytes already used (4 failed), `roll` resetting `lastLineterm` (4), every
+    converted byte overwriting the binary offset (1, the extra test; 0 before it), reading on
+    after a quit (1, the extra test; 0 before it).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none added or removed. Performance notes: "Line buffer copies" added.
+- Next: **P5.7** (reader strategy and the `Searcher` API; uses `LineBufferReader` and the
+  test `SliceReader`). P6.1 is also unblocked.

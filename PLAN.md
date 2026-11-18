@@ -663,7 +663,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- searcher` passes with 0 failed with `binary1` to `binary4` through
   the slice strategy.
 
-### P5.6 `[ ]` Line buffer
+### P5.6 `[x]` Line buffer
 - Depends on: P1.6
 - Rust: `ripgrep/crates/searcher/src/line_buffer.rs`
 - Lean: `Leangrep/Searcher/LineBuffer.lean`: the rolling buffer, filled through the reader
