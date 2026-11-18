@@ -65,6 +65,8 @@ import Leangrep.Printer.Summary
 import Leangrep.Printer
 import Leangrep.Globset.Api
 import Leangrep.Globset.Glob
+import Leangrep.Globset.Pathutil
+import Leangrep.Globset
 import Leangrep.Ignore
 import Leangrep.Ignore.Api
 import Leangrep.Ignore.IO.Api

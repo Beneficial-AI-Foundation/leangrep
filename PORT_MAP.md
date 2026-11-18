@@ -228,9 +228,9 @@ Rust paths are relative to `reference/ripgrep/crates/globset/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `glob.rs` | 776 | `Leangrep/Globset/Glob.lean`, `Globset/Api.lean` | P1.7, P7.1, P7.2 | in progress | `GlobOptions` with defaults done (P1.7). Tokens, parser, `GlobBuilder.build` and the regex string done (P7.1). `GlobMatcher` in P7.2. `MatchStrategy` and the literal-extraction methods in Phase 12 (D-013). |
-| `lib.rs` | 859 | `Leangrep/Globset.lean`, `Globset/Api.lean` | P1.7, P7.2 | in progress | `Error`, `ErrorKind`, `Candidate` (type only) and the `Api` contract done (P1.7). Strategy tables in Phase 12 (D-013). |
-| `pathutil.rs` | 46 | `Leangrep/Globset/Pathutil.lean` | P7.2 | not started |  |
+| `glob.rs` | 776 | `Leangrep/Globset/Glob.lean`, `Globset/Api.lean` | P1.7, P7.1, P7.2 | done (regex path) | `GlobOptions` with defaults done (P1.7). Tokens, parser, `GlobBuilder.build` and the regex string done (P7.1). `GlobMatcher`, `compile_matcher`, and `new_regex` (moved here from `lib.rs`) done (P7.2). `MatchStrategy`, `GlobStrategic` and the literal-extraction methods in Phase 12 (D-013). |
+| `lib.rs` | 859 | `Leangrep/Globset.lean`, `Globset/Api.lean` | P1.7, P7.2 | done (regex path) | `Error`, `ErrorKind`, `Candidate` and the `Api` contract (P1.7). `GlobSet` (one regex per glob), `GlobSetBuilder`, `Candidate` constructors, `escape`, `api` (P7.2). Strategy tables, `new_regex_set`, `matches_into` in Phase 12 (D-013). |
+| `pathutil.rs` | 46 | `Leangrep/Globset/Pathutil.lean` | P7.2 | done | Unix `normalize_path` only (D-014). |
 | `fnv.rs` | 23 | - | - | skipped | Hasher for the strategy tables. |
 | `serde_impl.rs` | 63 | - | - | skipped | Serialisation. |
 

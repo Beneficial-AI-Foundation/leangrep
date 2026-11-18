@@ -1,10 +1,17 @@
-import Leangrep.Globset.Glob
+import Leangrep.Globset
 import Tests.Harness
+import Tests.Golden
 
 /-!
-Suite `glob`: the `syntax!`, `syntaxerr!` and `toregex!` tests of
-`ripgrep/crates/globset/src/glob.rs` (PLAN.md P7.1), with Rust's names and expected values.
-P7.2 adds the matching tests.
+Suite `glob`: the tests of globset with Rust's names and expected values: `syntax!`,
+`syntaxerr!`, `toregex!` (P7.1), `matches!` and `nmatches!` of `glob.rs`, the `name!`, `ext!`
+and `normalize!` cases of `pathutil.rs`, the tests of `lib.rs` (P7.2), and every record of
+`testdata/golden/glob.jsonl`.
+
+Cases under `#[cfg(not(unix))]` are not ported (D-014): `matchslash2` and `matchslash5` in
+their Windows forms, `matchbackslash8`, and `normal3` and `normal4` in their Windows forms.
+`debug` of `lib.rs` is not ported (no `Debug` forms). `GlobStrategic` is not ported (D-013),
+so `matches!` checks the matcher and a one-glob set.
 -/
 namespace Tests.Glob
 open Tests
@@ -27,6 +34,302 @@ def toregex (name glob re : String) (opts : GlobOptions := {}) : TestM Unit :=
   match GlobBuilder.build { glob, opts } with
   | .ok g => checkEq name g.regex ("(?-u)" ++ re)
   | .error e => fail name s!"unexpected error: {e}"
+
+/-- Build with options, then check the matcher and a one-glob set on `path`. -/
+def matchCase (name glob path : String) (expected : Bool) (opts : GlobOptions) : TestM Unit :=
+  match GlobBuilder.build { glob, opts } with
+  | .error e => fail name s!"unexpected error: {e}"
+  | .ok g => match GlobSetBuilder.build #[g] with
+    | .error e => fail name s!"set: unexpected error: {e}"
+    | .ok set => checkEq name (g.compileMatcher.isMatch path, set.isMatch path) (expected, expected)
+
+/-- `matches!` (`matches` is a Lean keyword). -/
+def matchesOk (name glob path : String) (opts : GlobOptions := {}) : TestM Unit :=
+  matchCase name glob path true opts
+
+/-- `nmatches!`. -/
+def nmatches (name glob path : String) (opts : GlobOptions := {}) : TestM Unit :=
+  matchCase name glob path false opts
+
+def matchTests : TestM Unit := do
+  matchesOk "match1" "a" "a"
+  matchesOk "match2" "a*b" "a_b"
+  matchesOk "match3" "a*b*c" "abc"
+  matchesOk "match4" "a*b*c" "a_b_c"
+  matchesOk "match5" "a*b*c" "a___b___c"
+  matchesOk "match6" "abc*abc*abc" "abcabcabcabcabcabcabc"
+  matchesOk "match7" "a*a*a*a*a*a*a*a*a" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  matchesOk "match8" "a*b[xyz]c*d" "abxcdbxcddd"
+  matchesOk "match9" "*.rs" ".rs"
+  matchesOk "match10" "☃" "☃"
+  matchesOk "matchrec1" "some/**/needle.txt" "some/needle.txt"
+  matchesOk "matchrec2" "some/**/needle.txt" "some/one/needle.txt"
+  matchesOk "matchrec3" "some/**/needle.txt" "some/one/two/needle.txt"
+  matchesOk "matchrec4" "some/**/needle.txt" "some/other/needle.txt"
+  matchesOk "matchrec5" "**" "abcde"
+  matchesOk "matchrec6" "**" ""
+  matchesOk "matchrec7" "**" ".asdf"
+  matchesOk "matchrec8" "**" "/x/.asdf"
+  matchesOk "matchrec9" "some/**/**/needle.txt" "some/needle.txt"
+  matchesOk "matchrec10" "some/**/**/needle.txt" "some/one/needle.txt"
+  matchesOk "matchrec11" "some/**/**/needle.txt" "some/one/two/needle.txt"
+  matchesOk "matchrec12" "some/**/**/needle.txt" "some/other/needle.txt"
+  matchesOk "matchrec13" "**/test" "one/two/test"
+  matchesOk "matchrec14" "**/test" "one/test"
+  matchesOk "matchrec15" "**/test" "test"
+  matchesOk "matchrec16" "/**/test" "/one/two/test"
+  matchesOk "matchrec17" "/**/test" "/one/test"
+  matchesOk "matchrec18" "/**/test" "/test"
+  matchesOk "matchrec19" "**/.*" ".abc"
+  matchesOk "matchrec20" "**/.*" "abc/.abc"
+  matchesOk "matchrec21" "**/foo/bar" "foo/bar"
+  matchesOk "matchrec22" ".*/**" ".abc/abc"
+  matchesOk "matchrec23" "test/**" "test/"
+  matchesOk "matchrec24" "test/**" "test/one"
+  matchesOk "matchrec25" "test/**" "test/one/two"
+  matchesOk "matchrec26" "some/*/needle.txt" "some/one/needle.txt"
+  matchesOk "matchrange1" "a[0-9]b" "a0b"
+  matchesOk "matchrange2" "a[0-9]b" "a9b"
+  matchesOk "matchrange3" "a[!0-9]b" "a_b"
+  matchesOk "matchrange4" "[a-z123]" "1"
+  matchesOk "matchrange5" "[1a-z23]" "1"
+  matchesOk "matchrange6" "[123a-z]" "1"
+  matchesOk "matchrange7" "[abc-]" "-"
+  matchesOk "matchrange8" "[-abc]" "-"
+  matchesOk "matchrange9" "[-a-c]" "b"
+  matchesOk "matchrange10" "[a-c-]" "b"
+  matchesOk "matchrange11" "[-]" "-"
+  matchesOk "matchrange12" "a[^0-9]b" "a_b"
+  matchesOk "matchpat1" "*hello.txt" "hello.txt"
+  matchesOk "matchpat2" "*hello.txt" "gareth_says_hello.txt"
+  matchesOk "matchpat3" "*hello.txt" "some/path/to/hello.txt"
+  matchesOk "matchpat4" "*hello.txt" "some\\path\\to\\hello.txt"
+  matchesOk "matchpat5" "*hello.txt" "/an/absolute/path/to/hello.txt"
+  matchesOk "matchpat6" "*some/path/to/hello.txt" "some/path/to/hello.txt"
+  matchesOk "matchpat7" "*some/path/to/hello.txt" "a/bigger/some/path/to/hello.txt"
+  matchesOk "matchescape" "_[[]_[]]_[?]_[*]_!_" "_[_]_?_*_!_"
+  matchesOk "matchcasei1" "aBcDeFg" "aBcDeFg" { caseInsensitive := true }
+  matchesOk "matchcasei2" "aBcDeFg" "abcdefg" { caseInsensitive := true }
+  matchesOk "matchcasei3" "aBcDeFg" "ABCDEFG" { caseInsensitive := true }
+  matchesOk "matchcasei4" "aBcDeFg" "AbCdEfG" { caseInsensitive := true }
+  matchesOk "matchalt1" "a,b" "a,b"
+  matchesOk "matchalt2" "," ","
+  matchesOk "matchalt3" "{a,b}" "a"
+  matchesOk "matchalt4" "{a,b}" "b"
+  matchesOk "matchalt5" "{**/src/**,foo}" "abc/src/bar"
+  matchesOk "matchalt6" "{**/src/**,foo}" "foo"
+  matchesOk "matchalt7" "{[}],foo}" "}"
+  matchesOk "matchalt8" "{foo}" "foo"
+  matchesOk "matchalt9" "{}" ""
+  matchesOk "matchalt10" "{,}" ""
+  matchesOk "matchalt11" "{*.foo,*.bar,*.wat}" "test.foo"
+  matchesOk "matchalt12" "{*.foo,*.bar,*.wat}" "test.bar"
+  matchesOk "matchalt13" "{*.foo,*.bar,*.wat}" "test.wat"
+  matchesOk "matchalt14" "foo{,.txt}" "foo.txt"
+  nmatches "matchalt15" "foo{,.txt}" "foo"
+  matchesOk "matchalt16" "foo{,.txt}" "foo" { backslashEscape := true, emptyAlternates := true }
+  matchesOk "matchalt17" "{a,b{c,d}}" "bc"
+  matchesOk "matchalt18" "{a,b{c,d}}" "bd"
+  matchesOk "matchalt19" "{a,b{c,d}}" "a"
+  matchesOk "matchslash1" "abc/def" "abc/def" { literalSeparator := true }
+  nmatches "matchslash2" "abc?def" "abc/def" { literalSeparator := true }
+  nmatches "matchslash3" "abc*def" "abc/def" { literalSeparator := true }
+  matchesOk "matchslash4" "abc[/]def" "abc/def" { literalSeparator := true }
+  nmatches "matchslash5" "abc\\def" "abc/def" { literalSeparator := true }
+  matchesOk "matchbackslash1" "\\[" "[" { backslashEscape := true }
+  matchesOk "matchbackslash2" "\\?" "?" { backslashEscape := true }
+  matchesOk "matchbackslash3" "\\*" "*" { backslashEscape := true }
+  matchesOk "matchbackslash4" "\\[a-z]" "\\a" { backslashEscape := false }
+  matchesOk "matchbackslash5" "\\?" "\\a" { backslashEscape := false }
+  matchesOk "matchbackslash6" "\\*" "\\\\" { backslashEscape := false }
+  matchesOk "matchbackslash7" "\\a" "a"
+  nmatches "matchnot1" "a*b*c" "abcd"
+  nmatches "matchnot2" "abc*abc*abc" "abcabcabcabcabcabcabca"
+  nmatches "matchnot3" "some/**/needle.txt" "some/other/notthis.txt"
+  nmatches "matchnot4" "some/**/**/needle.txt" "some/other/notthis.txt"
+  nmatches "matchnot5" "/**/test" "test"
+  nmatches "matchnot6" "/**/test" "/one/notthis"
+  nmatches "matchnot7" "/**/test" "/notthis"
+  nmatches "matchnot8" "**/.*" "ab.c"
+  nmatches "matchnot9" "**/.*" "abc/ab.c"
+  nmatches "matchnot10" ".*/**" "a.bc"
+  nmatches "matchnot11" ".*/**" "abc/a.bc"
+  nmatches "matchnot12" "a[0-9]b" "a_b"
+  nmatches "matchnot13" "a[!0-9]b" "a0b"
+  nmatches "matchnot14" "a[!0-9]b" "a9b"
+  nmatches "matchnot15" "[!-]" "-"
+  nmatches "matchnot16" "*hello.txt" "hello.txt-and-then-some"
+  nmatches "matchnot17" "*hello.txt" "goodbye.txt"
+  nmatches "matchnot18" "*some/path/to/hello.txt" "some/path/to/hello.txt-and-then-some"
+  nmatches "matchnot19" "*some/path/to/hello.txt" "some/other/path/to/hello.txt"
+  nmatches "matchnot20" "a" "foo/a"
+  nmatches "matchnot21" "./foo" "foo"
+  nmatches "matchnot22" "**/foo" "foofoo"
+  nmatches "matchnot23" "**/foo/bar" "foofoo/bar"
+  nmatches "matchnot24" "/*.c" "mozilla-sha1/sha1.c"
+  nmatches "matchnot25" "*.c" "mozilla-sha1/sha1.c" { literalSeparator := true }
+  nmatches "matchnot26" "**/m4/ltoptions.m4" "csharp/src/packages/repositories.config" { literalSeparator := true }
+  nmatches "matchnot27" "a[^0-9]b" "a0b"
+  nmatches "matchnot28" "a[^0-9]b" "a9b"
+  nmatches "matchnot29" "[^-]" "-"
+  nmatches "matchnot30" "some/*/needle.txt" "some/needle.txt"
+  nmatches "matchrec31" "some/*/needle.txt" "some/one/two/needle.txt" { literalSeparator := true }
+  nmatches "matchrec32" "some/*/needle.txt" "some/one/two/three/needle.txt" { literalSeparator := true }
+  nmatches "matchrec33" ".*/**" ".abc"
+  nmatches "matchrec34" "foo/**" "foo"
+
+def pathutilTests : TestM Unit := do
+  let b (s : String) := s.toUTF8
+  let name (n path : String) (e : Option String) :=
+    checkEq n ((Pathutil.fileName (b path)).map (·.toList)) (e.map (b · |>.toList))
+  name "name1" "foo/bar" (some "bar")
+  name "name2" "foo" (some "foo")
+  name "name3" "foo/.." none
+  name "name4" "" none
+  let ext (n fileName : String) (e : Option String) :=
+    checkEq n ((Pathutil.fileNameExt (b fileName)).map (·.toList)) (e.map (b · |>.toList))
+  ext "ext1" "foo.rs" (some ".rs")
+  ext "ext2" ".rs" (some ".rs")
+  ext "ext3" "..rs" (some ".rs")
+  ext "ext4" "" none
+  ext "ext5" "foo" none
+  let normalize (n path e : String) := checkEq n (Pathutil.normalizePath (b path)).toList (b e).toList
+  normalize "normal1" "foo" "foo"
+  normalize "normal2" "foo/bar" "foo/bar"
+  normalize "normal3" "foo\\bar" "foo\\bar"
+  normalize "normal4" "foo\\bar/baz" "foo\\bar/baz"
+
+/-- `build_glob_set`. -/
+def buildGlobSet (globs : Array String) : Except Error GlobSet := do
+  GlobSetBuilder.build (← globs.mapM Glob.new)
+
+def setTest (name : String) (globs : Array String) (body : GlobSet → TestM Unit) : TestM Unit :=
+  match buildGlobSet globs with
+  | .ok set => body set
+  | .error e => fail name s!"unexpected error: {e}"
+
+def libTests : TestM Unit := do
+  setTest "set_works" #["src/**/*.rs", "*.c", "src/lib.rs"] fun set => do
+    check "set_works/1" (set.isMatch "foo.c")
+    check "set_works/2" (set.isMatch "src/foo.c")
+    check "set_works/3" (!set.isMatch "foo.rs")
+    check "set_works/4" (!set.isMatch "tests/foo.rs")
+    check "set_works/5" (set.isMatch "src/foo.rs")
+    check "set_works/6" (set.isMatch "src/grep/src/main.rs")
+    check "set_works/7" (!set.matchesAll "src/lib.rs")
+    check "set_works/8" (!set.matchesAll "src/a/b.c")
+    checkEq "set_works/9" (set.«matches» "src/lib.rs") #[0, 2]
+  setTest "empty_set_works" #[] fun set => do
+    check "empty_set_works/1" (!set.isMatch "")
+    check "empty_set_works/2" (!set.isMatch "a")
+    check "empty_set_works/3" (set.matchesAll "a")
+  setTest "matches_all_literals" #["abc", "def"] fun set => do
+    check "matches_all_literals/1" (!set.matchesAll "abc")
+    check "matches_all_literals/2" (!set.matchesAll "def")
+  setTest "matches_all_literals" #["abc"] fun set =>
+    check "matches_all_literals/3" (set.matchesAll "abc")
+  setTest "matches_all_basename_literals" #["**/abc", "**/a.c"] fun set => do
+    check "matches_all_basename_literals/1" (!set.matchesAll "foo/abc")
+    check "matches_all_basename_literals/2" (!set.matchesAll "foo/a.c")
+  setTest "matches_all_basename_literals" #["**/a.c"] fun set =>
+    check "matches_all_basename_literals/3" (set.matchesAll "foo/a.c")
+  setTest "matches_all_extensions" #["**/*.rs", "**/*.c"] fun set => do
+    check "matches_all_extensions/1" (!set.matchesAll "foo/a.rs")
+    check "matches_all_extensions/2" (!set.matchesAll "foo/a.c")
+  setTest "matches_all_extensions" #["**/*.rs", "*.rs"] fun set =>
+    check "matches_all_extensions/3" (set.matchesAll "foo/a.rs")
+  setTest "matches_all_required_extensions" #["*.rs", "**/m*.rs", "a/*.rs"] fun set => do
+    check "matches_all_required_extensions/1" (set.matchesAll "a/main.rs")
+    check "matches_all_required_extensions/2" (!set.matchesAll "main.rs")
+    check "matches_all_required_extensions/3" (!set.matchesAll "a/lib.rs")
+  setTest "matches_all_prefix" #["a*", "ab*", "ab/c*"] fun set => do
+    check "matches_all_prefix/1" (set.matchesAll "ab/c/def")
+    check "matches_all_prefix/2" (set.matchesAll "ab/cd")
+    check "matches_all_prefix/3" (!set.matchesAll "abc")
+    check "matches_all_prefix/4" (!set.matchesAll "ab/x")
+    check "matches_all_prefix/5" (!set.matchesAll "a")
+  setTest "matches_all_suffix" #["*.rs", "*s", "*/main.rs"] fun set => do
+    check "matches_all_suffix/1" (set.matchesAll "a/b/c/main.rs")
+    check "matches_all_suffix/2" (!set.matchesAll "foo.rs")
+    check "matches_all_suffix/3" (!set.matchesAll "as")
+  match do
+      GlobSet.new #[← GlobBuilder.build { glob := "c*", opts := { caseInsensitive := true } },
+        ← Glob.new "*{rs,c}"] with
+  | .error e => fail "matches_all_regex" s!"unexpected error: {e}"
+  | .ok set => do
+    check "matches_all_regex/1" (set.matchesAll "c/main.rs")
+    check "matches_all_regex/2" (set.matchesAll "C/main.c")
+    check "matches_all_regex/3" (!set.matchesAll "Ca")
+    check "matches_all_regex/4" (!set.matchesAll "foo.c")
+  let set : GlobSet := default
+  check "default_set_is_empty_works/1" (!set.isMatch "")
+  check "default_set_is_empty_works/2" (!set.isMatch "a")
+  checkEq "escape/1" (escape "foo") "foo"
+  checkEq "escape/2" (escape "foo*") "foo[*]"
+  checkEq "escape/3" (escape "[]") "[[][]]"
+  checkEq "escape/4" (escape "*?") "[*][?]"
+  checkEq "escape/5" (escape "src/**/*.rs") "src/[*][*]/[*].rs"
+  checkEq "escape/6" (escape "bar[ab]baz") "bar[[]ab[]]baz"
+  checkEq "escape/7" (escape "bar[!!]!baz") "bar[[]!![]]!baz"
+  setTest "set_does_not_remember" #["*foo*", "*bar*", "*quux*"] fun set => do
+    checkEq "set_does_not_remember/1" (set.«matches» "ZfooZquuxZ") #[0, 2]
+    checkEq "set_does_not_remember/2" (set.«matches» "nada") #[]
+  -- Not in Rust: `len`, candidates from bytes, and `api`.
+  setTest "len" #["a", "b"] fun set => checkEq "len" set.len 2
+  let c := Candidate.fromBytes (ByteArray.mk #[0x61, 0x2f, 0xff, 0x2e, 0x72, 0x73])
+  checkEq "candidate from bytes" (c.basename.toList, c.ext.toList) ([0xff, 0x2e, 0x72, 0x73], [0x2e, 0x72, 0x73])
+  check "candidate with a non-UTF-8 byte" ((Glob.new "a/*.rs").toOption.map (·.compileMatcher.isMatchCandidate c) == some true)
+  check "api" (match api.build {} "*.c" with
+    | .ok g => api.isMatch (api.compileMatcher g) "x.c" && api.regex g == "(?-u)^.*\\.c$"
+    | .error _ => false)
+
+/-- Parse an option list of the golden file (`litsep,casei`). -/
+def goldenOpts (s : String) : Except String GlobOptions :=
+  (s.splitOn ",").foldlM (init := {}) fun o w => match w with
+    | "" => pure o
+    | "litsep" => pure { o with literalSeparator := true }
+    | "casei" => pure { o with caseInsensitive := true }
+    | "nobsesc" => pure { o with backslashEscape := false }
+    | "ealtre" => pure { o with emptyAlternates := true }
+    | w => throw s!"bad option {w}"
+
+/-- Every record of `glob.jsonl`: the error, or the regex and, for each path, whether the
+matcher and a one-glob set match. One check per (glob, options, path). -/
+def goldenTests : TestM Unit := do
+  let records ← Golden.load "glob"
+  let some header := records[0]? | fail "glob.jsonl" "empty"
+  let .ok paths := header.getObjValAs? (Array String) "paths" | fail "glob.jsonl" "no paths"
+  let mut triples := 0
+  for j in records.extract 1 records.size do
+    let r : Except String (String × Nat) := do
+      let glob ← j.getObjValAs? String "glob"
+      let optsText ← j.getObjValAs? String "opts"
+      let opts ← goldenOpts optsText
+      let name := s!"golden {repr glob} [{optsText}]"
+      match GlobBuilder.build { glob, opts }, j.getObjValAs? String "error" with
+      | .error e, .ok msg => return (if toString e == msg then "" else s!"{name}: error {e}, expected {msg}", 1)
+      | .error e, .error _ => return (s!"{name}: unexpected error {e}", 1)
+      | .ok _, .ok msg => return (s!"{name}: built, expected error {msg}", 1)
+      | .ok g, .error _ =>
+        let re ← j.getObjValAs? String "regex"
+        if g.regex != re then return (s!"{name}: regex {g.regex}, expected {re}", 1)
+        let bits := (← j.getObjValAs? String "matches").toList
+        if bits.length != paths.size then throw s!"{name}: {bits.length} bits"
+        let m := g.compileMatcher
+        let set ← (GlobSetBuilder.build #[g]).mapError toString
+        let mut bad := #[]
+        for h : i in [0:paths.size] do
+          let want := bits[i]! == '1'
+          if m.isMatch paths[i] != want || set.isMatch paths[i] != want then
+            bad := bad.push s!"{repr paths[i]} (expected {want})"
+        return (if bad.isEmpty then "" else s!"{name}: wrong on {bad}", paths.size)
+    match r with
+    | .error e => fail "glob.jsonl" e
+    | .ok (msg, n) =>
+      triples := triples + n
+      if msg.isEmpty then pass else fail "glob.jsonl" msg
+  check "glob.jsonl checks (glob, options, path) ≥ 3000" (triples ≥ 3000) s!"{triples}"
+  IO.println s!"glob: glob.jsonl: {records.size - 1} records, {triples} (glob, options, path) checks"
 
 def run : TestM Unit := do
   syntaxOk "literal1" "a" #[.literal 'a']
@@ -132,5 +435,9 @@ def run : TestM Unit := do
   toregex "empty alternates kept" "{,a}" "^(?:|a)$" { emptyAlternates := true }
   toregex "empty alternates dropped" "{,a}" "^(?:a)$"
   toregex "all alternates empty" "x{}" "^x$"
+  matchTests
+  pathutilTests
+  libTests
+  goldenTests
 
 end Tests.Glob

@@ -1,9 +1,10 @@
 import Leangrep.Globset.Api
 import Leangrep.RegexSyntax
+import Leangrep.RegexAutomata.Meta.Regex
 
 /-!
-Port of `ripgrep/crates/globset/src/glob.rs`, first half (PLAN.md P7.1): `Token`, `Glob`,
-`GlobBuilder`, the parser and the translation of tokens to a regex string.
+Port of `ripgrep/crates/globset/src/glob.rs` (PLAN.md P7.1, P7.2): `Token`, `Glob`,
+`GlobBuilder`, the parser, the translation of tokens to a regex string, and `GlobMatcher`.
 
 Deliberate differences from Rust:
 - `GlobBuilder`'s setters are not ported: the options are a `GlobOptions` record (`Api.lean`),
@@ -281,5 +282,37 @@ def Glob.new (glob : String) : Except Error Glob :=
 
 /-- `Glob::regex`. -/
 def Glob.regex (g : Glob) : String := g.re
+
+open RegexAutomata in
+/-- `new_regex` of `lib.rs`: compile a glob's regex as globset does (bytes, `.` matches `\n`,
+empty matches anywhere). -/
+def newRegex (pat : String) : Except Error Meta.Regex :=
+  let syn : SyntaxConfig := { utf8 := false, dotMatchesNewLine := true }
+  let config : Config := {
+    utf8Empty := false, nfaSizeLimit := some (10 * (1 <<< 20)),
+    hybridCacheCapacity := 10 * (1 <<< 20) }
+  (Meta.Regex.builder.«syntax» syn |>.configure config |>.build pat).mapError
+    fun err => { glob := some pat, kind := .regex (toString err) }
+
+/-- A matcher for a single glob. -/
+structure GlobMatcher where
+  pat : Glob
+  re : RegexAutomata.Meta.Regex
+  deriving Inhabited
+
+/-- `Glob::compile_matcher`. -/
+def Glob.compileMatcher (g : Glob) : GlobMatcher :=
+  match newRegex g.re with
+  | .ok re => { pat := g, re }
+  | .error _ =>
+    -- Rust: `expect("regex compilation shouldn't fail")`.
+    panic! "regex compilation shouldn't fail" -- unreachable: a glob's regex always parses
+
+/-- `GlobMatcher::is_match_candidate`. -/
+def GlobMatcher.isMatchCandidate (m : GlobMatcher) (path : Candidate) : Bool :=
+  m.re.isMatch (.new path.path)
+
+/-- `GlobMatcher::glob`. -/
+def GlobMatcher.glob (m : GlobMatcher) : Glob := m.pat
 
 end Leangrep.Globset

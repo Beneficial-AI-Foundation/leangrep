@@ -10,6 +10,9 @@
 //!   the parser and translator with default options, or the error. Format in TESTING.md.
 //! - `nfa`: reads `scripts/nfa-corpus.txt` (`<which captures>\t<pattern>\t<pattern>...`)
 //!   and writes the `Debug` form of the Thompson NFA `build_many` compiles, or the error.
+//! - `glob`: reads the corpus of `scripts/glob-corpus.py` (`path\t<hex>` lines, then
+//!   `glob\t<hex>` lines) and writes the path list, then for each glob under each of
+//!   `GLOB_OPTS` its regex and which paths `GlobMatcher::is_match` accepts, or the error.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -41,8 +44,9 @@ fn main() {
         Some("syntax") => syntax(),
         Some("unicode-class") => unicode_class(),
         Some("nfa") => nfa(),
+        Some("glob") => glob(),
         _ => {
-            eprintln!("usage: oracle syntax|unicode-class|nfa < corpus > records");
+            eprintln!("usage: oracle syntax|unicode-class|nfa|glob < corpus > records");
             std::process::exit(2);
         }
     }
@@ -224,6 +228,53 @@ fn nfa() {
 }
 
 /// `{"kind":"<variant name without payload>","span":[offset,line,column, offset,line,column]}`
+/// The option sets every glob is built with: default, gitignore's (literal separator, and
+/// that plus case insensitivity), and no backslash escape with empty alternates.
+const GLOB_OPTS: &[&str] = &["", "litsep", "litsep,casei", "nobsesc,ealtre"];
+
+fn glob() {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    let (mut paths, mut globs) = (vec![], vec![]);
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        let (kind, hex) = line.split_once('\t').unwrap();
+        let s = String::from_utf8(unhex(hex)).unwrap();
+        match kind {
+            "path" => paths.push(s),
+            "glob" => globs.push(s),
+            _ => panic!("bad corpus line {line}"),
+        }
+    }
+    let quoted: Vec<String> = paths.iter().map(|p| json_str(p)).collect();
+    writeln!(out, "{{\"paths\":[{}]}}", quoted.join(",")).unwrap();
+    for g in &globs {
+        for &opts in GLOB_OPTS {
+            let mut b = globset::GlobBuilder::new(g);
+            for o in opts.split(',').filter(|o| !o.is_empty()) {
+                match o {
+                    "litsep" => drop(b.literal_separator(true)),
+                    "casei" => drop(b.case_insensitive(true)),
+                    "nobsesc" => drop(b.backslash_escape(false)),
+                    "ealtre" => drop(b.empty_alternates(true)),
+                    _ => panic!("unknown glob option {o}"),
+                }
+            }
+            let mut r = format!("{{\"glob\":{},\"opts\":{}", json_str(g), json_str(opts));
+            match b.build() {
+                Err(e) => write!(r, ",\"error\":{}}}", json_str(&e.to_string())).unwrap(),
+                Ok(glob) => {
+                    let m = glob.compile_matcher();
+                    let bits: String =
+                        paths.iter().map(|p| if m.is_match(p) { '1' } else { '0' }).collect();
+                    write!(r, ",\"regex\":{},\"matches\":\"{bits}\"}}", json_str(glob.regex()))
+                        .unwrap();
+                }
+            }
+            writeln!(out, "{r}").unwrap();
+        }
+    }
+}
+
 fn error(kind_debug: String, span: &ast::Span) -> String {
     let end = kind_debug.find(|c: char| !c.is_alphanumeric()).unwrap_or(kind_debug.len());
     let (s, e) = (span.start, span.end);

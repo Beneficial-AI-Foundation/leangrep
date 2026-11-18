@@ -2253,3 +2253,38 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing the "done when" line asks for. Stubs: none added. Performance notes: none.
 - Next: **P7.2** (glob matching, sets, `pathutil.rs`, the oracle's `glob` subcommand and
   `testdata/golden/glob.jsonl`).
+
+### Session 47: 2026-11-18: P7.2 Glob matching and sets; finish globset
+
+- Did:
+  - `Leangrep/Globset/Pathutil.lean` (new): `fileName`, `fileNameExt`, `normalizePath` (Unix:
+    unchanged, D-014).
+  - `Leangrep/Globset/Glob.lean`: `newRegex` (from `lib.rs`; here because `compileMatcher`
+    needs it and the crate root imports this module), `GlobMatcher`, `Glob.compileMatcher`,
+    `GlobMatcher.isMatchCandidate`.
+  - `Leangrep/Globset.lean` (new, `lib.rs`): `Candidate.new`/`fromBytes`, `GlobMatcher.isMatch`,
+    `GlobSet` (one regex per glob, marked `ponytail:`; `matches` needs no sort), `GlobSetBuilder`
+    (an array), `escape`, `Globset.api`. Imported in `Leangrep.lean`.
+  - `tools/oracle`: `glob` subcommand (globset by path, default features off; `bstr` and
+    `regex-automata` patched to `reference/`; builds offline). `scripts/glob-corpus.py` (new)
+    and the `glob` line of `scripts/gen-golden.sh`. `testdata/golden/glob.jsonl`: 219 globs
+    (the `matches!` globs and every gitignore line in ripgrep's tests) × 4 option sets × 136
+    paths; regenerating gives an identical file. Format in TESTING.md section 3.
+  - `Tests/Glob.lean`: the 125 Unix `matches!`/`nmatches!` cases (matcher and one-glob set),
+    the 13 Unix pathutil cases, every `lib.rs` test except `debug` (the five the plan names
+    plus the seven `matches_all_*`), extra checks (`len`, a non-UTF-8 candidate, `api`), and
+    `glob.jsonl`.
+- Tests:
+  - `lake build`: `Build completed successfully (215 jobs).`
+  - `lake test` (exit 0): every suite as in session 46, with `glob: 1167 passed, 0 failed,
+    0 skipped` and `glob.jsonl: 876 records, 118461 (glob, options, path) checks`.
+  - Mutation checks, then reverted: matching the basename instead of the path (235 failed);
+    `.` not matching `\n` (first 0 failed: no path had a newline; two newline paths added to
+    the corpus, then 18 failed).
+  - `scripts/difftest.sh`: `difftest: 66 passed, 53 failed` (unchanged; the rest need Phase 9).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: the `#[cfg(not(unix))]` variants of the Rust tests (D-014; PLAN.md P7.2 note
+  explains the counts). `debug` of `lib.rs` (no `Debug` forms).
+- Stubs: none added. Performance notes: none added (the golden suite's 118k matches run in
+  under half a second).
+- Next: **P8.1** (gitignore matcher).

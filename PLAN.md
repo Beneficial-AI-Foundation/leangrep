@@ -752,7 +752,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- glob` passes with 0 failed with all 33 `syntax!`, 10 `syntaxerr!`
   and 50 `toregex!` cases of `glob.rs` ported.
 
-### P7.2 `[ ]` Glob matching and sets; finish globset
+### P7.2 `[x]` Glob matching and sets; finish globset
 - Depends on: P7.1, P3.11
 - Rust: `glob.rs` (`GlobMatcher`), `ripgrep/crates/globset/src/lib.rs`, `pathutil.rs`
 - Lean: `Leangrep/Globset.lean`, `Leangrep/Globset/Pathutil.lean`. Regex strategy only; a set
@@ -765,6 +765,12 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `nmatches!` cases, the 15 `name!`, `ext!` and `normalize!` cases of `pathutil.rs`, the tests
   `set_works`, `empty_set_works`, `default_set_is_empty_works`, `escape`,
   `set_does_not_remember` of `lib.rs`, and every record of `glob.jsonl` (at least 3,000).
+- Note (session 47): the Rust counts include `#[cfg(not(unix))]` variants, which D-014 rules
+  out: `matchslash2`, `matchslash5` and `normal3`, `normal4` exist in both a Unix and a
+  Windows form, and `matchbackslash8` is Windows only. On Linux that leaves 87 `matches!`, 38
+  `nmatches!` and 13 pathutil cases; all are ported. A `glob.jsonl` record is one (glob,
+  options) pair with one bit per path, so "records" are counted as (glob, options, path)
+  checks: 118,461.
 
 ---
 

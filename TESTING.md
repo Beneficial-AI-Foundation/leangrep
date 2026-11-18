@@ -160,8 +160,8 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
   neither cargo nor `reference/`. Output is deterministic: rerunning gives identical files.
 - `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
-- Subcommands: `syntax` (P2.1), `unicode-class` (P2.8) and `nfa` (P3.7), below. Planned:
-  `glob` (P7.2). Add a subcommand when a task needs one, add its line to
+- Subcommands: `syntax` (P2.1), `unicode-class` (P2.8), `nfa` (P3.7) and `glob` (P7.2),
+  below. Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
   64-bit hash; the Lean test hashes its own output the same way.
@@ -249,6 +249,28 @@ default configuration apart from `which_captures`.
 | `which_captures`, `patterns` | The corpus line. |
 | `debug` | The NFA's `Debug` form without its "transition equivalence classes" line (the port has no byte classes); compared with `NFA.toDebug`. |
 | or `error` | The `BuildError`'s message. |
+
+### `glob.jsonl` (suite `glob`)
+
+The oracle links `ripgrep/crates/globset` by path with default features off (no `log`); `bstr`
+and `regex-automata` are patched to the `reference/` copies. Corpus:
+`scripts/glob-corpus.py`, from `reference/`: `path<TAB><hex>` lines, then `glob<TAB><hex>`
+lines. Globs: every glob of `glob.rs`'s `matches!` and `nmatches!` cases, then every gitignore
+line in ripgrep's tests (`ignored!`/`not_ignored!` of `ignore/src/gitignore.rs`, the files
+`ignore/src/dir.rs` and `tests/*.rs` write whose name contains `ignore` or `exclude`, and
+`ignore/tests/*.gitignore`), without comments, blank lines or duplicates. Paths: those of the
+`matches!` cases, then `EXTRA_PATHS` (separators, hidden files, case, extensions, backslashes,
+non-ASCII, newlines). New paths go at the end of `EXTRA_PATHS`. Every glob is built under the
+four option sets of `GLOB_OPTS` in the oracle: none, `litsep`, `litsep,casei`,
+`nobsesc,ealtre`. 219 globs, 136 paths: 876 records, 118,461 (glob, options, path) checks.
+
+The first record is `{"paths": [...]}`. Every other record:
+
+| Field | Meaning |
+|---|---|
+| `glob`, `opts` | The glob and its option set (comma-separated). |
+| `regex`, `matches` | `Glob::regex`, and one `0` or `1` per path: `compile_matcher().is_match(path)`. The test checks the matcher and a one-glob `GlobSet`. |
+| or `error` | The build error's `Display`. |
 
 ## 4. Differential tests against rg
 

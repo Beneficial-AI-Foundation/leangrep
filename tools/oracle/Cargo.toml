@@ -10,6 +10,7 @@ publish = false
 [dependencies]
 regex-syntax = { path = "../../reference/regex-syntax-0.8.11" }
 regex-automata = { path = "../../reference/regex-automata-0.4.15", default-features = false, features = ["std", "syntax", "nfa-thompson", "unicode"] }
+globset = { path = "../../reference/ripgrep/crates/globset", default-features = false }
 
 # regex-automata's dependencies come from crates.io; use the reference copies (offline). The
 # lock file lists memchr and aho-corasick although the features above never build them.
@@ -17,5 +18,7 @@ regex-automata = { path = "../../reference/regex-automata-0.4.15", default-featu
 regex-syntax = { path = "../../reference/regex-syntax-0.8.11" }
 memchr = { path = "../../reference/memchr-2.8.3" }
 aho-corasick = { path = "../../reference/aho-corasick-1.1.4" }
+bstr = { path = "../../reference/bstr-1.13.0" }
+regex-automata = { path = "../../reference/regex-automata-0.4.15" }
 
 [workspace]

@@ -85,7 +85,7 @@ testdata/fixtures/       directory trees for differential tests
 testdata/diff/           differential test case files
 tools/oracle/            Rust helper that produces golden data (TESTING.md section 3)
 scripts/                 fetch-reference, gen-regex-testdata, gen-unicode-tables, gen-golden, syntax-corpus,
-                         unicode-class-corpus, difftest, lint
+                         unicode-class-corpus, glob-corpus, difftest, lint
 reference/               Rust sources, read-only, not committed
 ```
 
