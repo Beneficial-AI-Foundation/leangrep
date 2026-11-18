@@ -1952,3 +1952,27 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   copies".
 - Next: **P5.4** (context and passthru tests through the slice strategy; the code is in
   `Core.lean`). P5.6 and P6.1 are also unblocked.
+
+### Session 37: 2026-11-18: P5.4 Context and passthru
+
+- Did:
+  - `Tests/SearcherGlue.lean`: `CODE`, and the 13 tests `passthru_sherlock1`,
+    `passthru_sherlock_invert1`, `context_sherlock1` to `context_sherlock6`,
+    `context_sherlock_invert1`, `context_sherlock_invert2`, `context_code1` to `context_code3`
+    through the slice strategy: 35 tester configurations, each named `<test> (<Rust comment>)`.
+    The Lean text was generated from `glue.rs` by a throwaway script (not committed), so the
+    expected strings are the Rust ones verbatim.
+  - No change to `Core.lean`: the context code ported in P5.3 passed on the first run.
+- Tests:
+  - `lake build`: `Build completed successfully (179 jobs).`
+  - `lake test` (exit 0): every suite as in session 36, except
+    `searcher-glue: 254 passed, 0 failed, 136 skipped` (the 92 new skips are the tests'
+    `multiline-*` configurations, P11.6).
+  - Mutation check on `Core.lean`, one at a time, then reverted: context break on a non-gap
+    (149 failed), one line too many of before context (63), passthru ignored (8).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none added or removed. Performance notes: none added.
+- Next: **P5.5** (binary detection on slices: `binary1` to `binary4`). P5.6 and P6.1 are also
+  unblocked.

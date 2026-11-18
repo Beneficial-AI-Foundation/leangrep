@@ -649,7 +649,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `searcher-glue`) until P11.6. All of `core.rs` except the multi-line-only `find` and
   `matched` was ported here, so P5.4 and P5.5 are mostly its tests.
 
-### P5.4 `[ ]` Context and passthru
+### P5.4 `[x]` Context and passthru
 - Depends on: P5.3
 - Before and after context, context breaks, passthru, context under invert.
 - Done when: `lake test -- searcher` passes with 0 failed with `context_sherlock1` to

@@ -6,7 +6,8 @@ import Tests.SearcherUtil
 Suite `searcher-glue`: the tests of `ripgrep/crates/searcher/src/searcher/glue.rs`, run through
 `SearcherTester` with the slice strategy (`SliceByLine`). The multi-line configurations of each
 test are skips until the `MultiLine` strategy exists (P11.6); the reader strategies come with
-P5.7.
+P5.7. The context and passthru tests (P5.4) were transcribed from `glue.rs` by a script; each
+configuration of a Rust test is named after the comment above it.
 -/
 namespace Tests.SearcherGlue
 open Tests
@@ -30,6 +31,23 @@ structure MatchedSink where
 
 instance [Monad n] : Sink MatchedSink n where
   matched _ _ _ := pure (.ok (true, { matched := true }))
+
+/-- `CODE` of the `glue.rs` tests. -/
+def CODE : String := "\
+extern crate snap;
+
+use std::io;
+
+fn main() {
+    let stdin = io::stdin();
+    let stdout = io::stdout();
+
+    // Wrap the stdin reader in a Snappy reader.
+    let mut rdr = snap::Reader::new(stdin.lock());
+    let mut wtr = stdout.lock();
+    io::copy(&mut rdr, &mut wtr).expect(\"I/O operation failed\");
+}
+"
 
 def run : TestM Unit := do
   let t (h p : String) : SearcherTester := SearcherTester.new h p
@@ -89,6 +107,606 @@ def run : TestM Unit := do
   let big := "a\n" ++ String.join (List.replicate (4 * (DEFAULT_BUFFER_CAPACITY + 7)) "zzz\n") ++ "a\n"
   let expBig := s!"0:a\n1048690:a\n\nbyte count:{big.utf8ByteSize}\n"
   { t big "a" with lineNumber := false, expectedNoLineNumber := expBig }.test "big1" strategies
+
+  -- Context and passthru (P5.4), generated from the Rust tests; each Rust test runs
+  -- several configurations, named after the comment above each one.
+  -- passthru_sherlock1
+  { t SHERLOCK "Sherlock" with
+    passthru := true,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65-Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+258-but Doctor Watson has to have it taken out for him and dusted,
+321-and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "passthru_sherlock1 (all)" strategies
+  -- passthru_sherlock_invert1
+  { t SHERLOCK "Sherlock" with
+    passthru := true,
+    lineNumber := false,
+    invertMatch := true,
+    expectedNoLineNumber := "\
+0-For the Doctor Watsons of this world, as opposed to the Sherlock
+65:Holmeses, success in the province of detective work must always
+129-be, to a very large extent, the result of luck. Sherlock Holmes
+193:can extract a clew from a wisp of straw or a flake of cigar ash;
+258:but Doctor Watson has to have it taken out for him and dusted,
+321:and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "passthru_sherlock_invert1 (all)" strategies
+  -- context_sherlock1
+  { t SHERLOCK "Sherlock" with
+    afterContext := 1,
+    beforeContext := 1,
+    lineNumber := true,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65-Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+
+byte count:366
+",
+    expectedWithLineNumber := "\
+1:0:For the Doctor Watsons of this world, as opposed to the Sherlock
+2-65-Holmeses, success in the province of detective work must always
+3:129:be, to a very large extent, the result of luck. Sherlock Holmes
+4-193-can extract a clew from a wisp of straw or a flake of cigar ash;
+
+byte count:366
+" }.test
+    "context_sherlock1 (before and after + line numbers)" strategies
+  { t SHERLOCK "Sherlock" with
+    afterContext := 1,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65-Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+
+byte count:366
+" }.test
+    "context_sherlock1 (after)" strategies
+  { t SHERLOCK "Sherlock" with
+    beforeContext := 1,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65-Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+
+byte count:366
+" }.test
+    "context_sherlock1 (before)" strategies
+  -- context_sherlock_invert1
+  { t SHERLOCK "Sherlock" with
+    afterContext := 1,
+    beforeContext := 1,
+    lineNumber := true,
+    invertMatch := true,
+    expectedNoLineNumber := "\
+0-For the Doctor Watsons of this world, as opposed to the Sherlock
+65:Holmeses, success in the province of detective work must always
+129-be, to a very large extent, the result of luck. Sherlock Holmes
+193:can extract a clew from a wisp of straw or a flake of cigar ash;
+258:but Doctor Watson has to have it taken out for him and dusted,
+321:and exhibited clearly, with a label attached.
+byte count:366
+",
+    expectedWithLineNumber := "\
+1-0-For the Doctor Watsons of this world, as opposed to the Sherlock
+2:65:Holmeses, success in the province of detective work must always
+3-129-be, to a very large extent, the result of luck. Sherlock Holmes
+4:193:can extract a clew from a wisp of straw or a flake of cigar ash;
+5:258:but Doctor Watson has to have it taken out for him and dusted,
+6:321:and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock_invert1 (before and after + line numbers)" strategies
+  { t SHERLOCK "Sherlock" with
+    beforeContext := 1,
+    lineNumber := false,
+    invertMatch := true,
+    expectedNoLineNumber := "\
+0-For the Doctor Watsons of this world, as opposed to the Sherlock
+65:Holmeses, success in the province of detective work must always
+129-be, to a very large extent, the result of luck. Sherlock Holmes
+193:can extract a clew from a wisp of straw or a flake of cigar ash;
+258:but Doctor Watson has to have it taken out for him and dusted,
+321:and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock_invert1 (before)" strategies
+  { t SHERLOCK "Sherlock" with
+    afterContext := 1,
+    lineNumber := false,
+    invertMatch := true,
+    expectedNoLineNumber := "\
+65:Holmeses, success in the province of detective work must always
+129-be, to a very large extent, the result of luck. Sherlock Holmes
+193:can extract a clew from a wisp of straw or a flake of cigar ash;
+258:but Doctor Watson has to have it taken out for him and dusted,
+321:and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock_invert1 (after)" strategies
+  -- context_sherlock2
+  { t SHERLOCK " a " with
+    afterContext := 1,
+    beforeContext := 1,
+    lineNumber := true,
+    expectedNoLineNumber := "\
+65-Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+193:can extract a clew from a wisp of straw or a flake of cigar ash;
+258-but Doctor Watson has to have it taken out for him and dusted,
+321:and exhibited clearly, with a label attached.
+byte count:366
+",
+    expectedWithLineNumber := "\
+2-65-Holmeses, success in the province of detective work must always
+3:129:be, to a very large extent, the result of luck. Sherlock Holmes
+4:193:can extract a clew from a wisp of straw or a flake of cigar ash;
+5-258-but Doctor Watson has to have it taken out for him and dusted,
+6:321:and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock2 (before + after + line numbers)" strategies
+  { t SHERLOCK " a " with
+    beforeContext := 1,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+65-Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+193:can extract a clew from a wisp of straw or a flake of cigar ash;
+258-but Doctor Watson has to have it taken out for him and dusted,
+321:and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock2 (before)" strategies
+  { t SHERLOCK " a " with
+    afterContext := 1,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+193:can extract a clew from a wisp of straw or a flake of cigar ash;
+258-but Doctor Watson has to have it taken out for him and dusted,
+321:and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock2 (after)" strategies
+  -- context_sherlock_invert2
+  { t SHERLOCK " a " with
+    afterContext := 1,
+    beforeContext := 1,
+    lineNumber := true,
+    invertMatch := true,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65:Holmeses, success in the province of detective work must always
+129-be, to a very large extent, the result of luck. Sherlock Holmes
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+258:but Doctor Watson has to have it taken out for him and dusted,
+321-and exhibited clearly, with a label attached.
+byte count:366
+",
+    expectedWithLineNumber := "\
+1:0:For the Doctor Watsons of this world, as opposed to the Sherlock
+2:65:Holmeses, success in the province of detective work must always
+3-129-be, to a very large extent, the result of luck. Sherlock Holmes
+4-193-can extract a clew from a wisp of straw or a flake of cigar ash;
+5:258:but Doctor Watson has to have it taken out for him and dusted,
+6-321-and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock_invert2 (before + after + line numbers)" strategies
+  { t SHERLOCK " a " with
+    beforeContext := 1,
+    lineNumber := false,
+    invertMatch := true,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65:Holmeses, success in the province of detective work must always
+--
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+258:but Doctor Watson has to have it taken out for him and dusted,
+
+byte count:366
+" }.test
+    "context_sherlock_invert2 (before)" strategies
+  { t SHERLOCK " a " with
+    afterContext := 1,
+    lineNumber := false,
+    invertMatch := true,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65:Holmeses, success in the province of detective work must always
+129-be, to a very large extent, the result of luck. Sherlock Holmes
+--
+258:but Doctor Watson has to have it taken out for him and dusted,
+321-and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock_invert2 (after)" strategies
+  -- context_sherlock3
+  { t SHERLOCK "Sherlock" with
+    afterContext := 2,
+    beforeContext := 2,
+    lineNumber := true,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65-Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+258-but Doctor Watson has to have it taken out for him and dusted,
+
+byte count:366
+",
+    expectedWithLineNumber := "\
+1:0:For the Doctor Watsons of this world, as opposed to the Sherlock
+2-65-Holmeses, success in the province of detective work must always
+3:129:be, to a very large extent, the result of luck. Sherlock Holmes
+4-193-can extract a clew from a wisp of straw or a flake of cigar ash;
+5-258-but Doctor Watson has to have it taken out for him and dusted,
+
+byte count:366
+" }.test
+    "context_sherlock3 (before and after + line numbers)" strategies
+  { t SHERLOCK "Sherlock" with
+    afterContext := 2,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65-Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+258-but Doctor Watson has to have it taken out for him and dusted,
+
+byte count:366
+" }.test
+    "context_sherlock3 (after)" strategies
+  { t SHERLOCK "Sherlock" with
+    beforeContext := 2,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65-Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+
+byte count:366
+" }.test
+    "context_sherlock3 (before)" strategies
+  -- context_sherlock4
+  { t SHERLOCK "dusted" with
+    afterContext := 2,
+    beforeContext := 2,
+    lineNumber := true,
+    expectedNoLineNumber := "\
+129-be, to a very large extent, the result of luck. Sherlock Holmes
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+258:but Doctor Watson has to have it taken out for him and dusted,
+321-and exhibited clearly, with a label attached.
+byte count:366
+",
+    expectedWithLineNumber := "\
+3-129-be, to a very large extent, the result of luck. Sherlock Holmes
+4-193-can extract a clew from a wisp of straw or a flake of cigar ash;
+5:258:but Doctor Watson has to have it taken out for him and dusted,
+6-321-and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock4 (before and after + line numbers)" strategies
+  { t SHERLOCK "dusted" with
+    afterContext := 2,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+258:but Doctor Watson has to have it taken out for him and dusted,
+321-and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock4 (after)" strategies
+  { t SHERLOCK "dusted" with
+    beforeContext := 2,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+129-be, to a very large extent, the result of luck. Sherlock Holmes
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+258:but Doctor Watson has to have it taken out for him and dusted,
+
+byte count:366
+" }.test
+    "context_sherlock4 (before)" strategies
+  -- context_sherlock5
+  { t SHERLOCK "success|attached" with
+    afterContext := 2,
+    beforeContext := 2,
+    lineNumber := true,
+    expectedNoLineNumber := "\
+0-For the Doctor Watsons of this world, as opposed to the Sherlock
+65:Holmeses, success in the province of detective work must always
+129-be, to a very large extent, the result of luck. Sherlock Holmes
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+258-but Doctor Watson has to have it taken out for him and dusted,
+321:and exhibited clearly, with a label attached.
+byte count:366
+",
+    expectedWithLineNumber := "\
+1-0-For the Doctor Watsons of this world, as opposed to the Sherlock
+2:65:Holmeses, success in the province of detective work must always
+3-129-be, to a very large extent, the result of luck. Sherlock Holmes
+4-193-can extract a clew from a wisp of straw or a flake of cigar ash;
+5-258-but Doctor Watson has to have it taken out for him and dusted,
+6:321:and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock5 (before and after + line numbers)" strategies
+  { t SHERLOCK "success|attached" with
+    afterContext := 2,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+65:Holmeses, success in the province of detective work must always
+129-be, to a very large extent, the result of luck. Sherlock Holmes
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+--
+321:and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock5 (after)" strategies
+  { t SHERLOCK "success|attached" with
+    beforeContext := 2,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+0-For the Doctor Watsons of this world, as opposed to the Sherlock
+65:Holmeses, success in the province of detective work must always
+--
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+258-but Doctor Watson has to have it taken out for him and dusted,
+321:and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock5 (before)" strategies
+  -- context_sherlock6
+  { t SHERLOCK "Sherlock" with
+    afterContext := 3,
+    beforeContext := 3,
+    lineNumber := true,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65-Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+258-but Doctor Watson has to have it taken out for him and dusted,
+321-and exhibited clearly, with a label attached.
+byte count:366
+",
+    expectedWithLineNumber := "\
+1:0:For the Doctor Watsons of this world, as opposed to the Sherlock
+2-65-Holmeses, success in the province of detective work must always
+3:129:be, to a very large extent, the result of luck. Sherlock Holmes
+4-193-can extract a clew from a wisp of straw or a flake of cigar ash;
+5-258-but Doctor Watson has to have it taken out for him and dusted,
+6-321-and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock6 (before and after + line numbers)" strategies
+  { t SHERLOCK "Sherlock" with
+    afterContext := 3,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65-Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+193-can extract a clew from a wisp of straw or a flake of cigar ash;
+258-but Doctor Watson has to have it taken out for him and dusted,
+321-and exhibited clearly, with a label attached.
+byte count:366
+" }.test
+    "context_sherlock6 (after)" strategies
+  { t SHERLOCK "Sherlock" with
+    beforeContext := 3,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65-Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+
+byte count:366
+" }.test
+    "context_sherlock6 (before)" strategies
+  -- context_code1
+  { t CODE "stdin" with
+    afterContext := 2,
+    beforeContext := 2,
+    lineNumber := true,
+    expectedNoLineNumber := "\
+33-
+34-fn main() {
+46:    let stdin = io::stdin();
+75-    let stdout = io::stdout();
+106-
+107:    // Wrap the stdin reader in a Snappy reader.
+156:    let mut rdr = snap::Reader::new(stdin.lock());
+207-    let mut wtr = stdout.lock();
+240-    io::copy(&mut rdr, &mut wtr).expect(\"I/O operation failed\");
+
+byte count:307
+",
+    expectedWithLineNumber := "\
+4-33-
+5-34-fn main() {
+6:46:    let stdin = io::stdin();
+7-75-    let stdout = io::stdout();
+8-106-
+9:107:    // Wrap the stdin reader in a Snappy reader.
+10:156:    let mut rdr = snap::Reader::new(stdin.lock());
+11-207-    let mut wtr = stdout.lock();
+12-240-    io::copy(&mut rdr, &mut wtr).expect(\"I/O operation failed\");
+
+byte count:307
+" }.test
+    "context_code1 (before and after + line numbers)" strategies
+  { t CODE "stdin" with
+    afterContext := 2,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+46:    let stdin = io::stdin();
+75-    let stdout = io::stdout();
+106-
+107:    // Wrap the stdin reader in a Snappy reader.
+156:    let mut rdr = snap::Reader::new(stdin.lock());
+207-    let mut wtr = stdout.lock();
+240-    io::copy(&mut rdr, &mut wtr).expect(\"I/O operation failed\");
+
+byte count:307
+" }.test
+    "context_code1 (after)" strategies
+  { t CODE "stdin" with
+    beforeContext := 2,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+33-
+34-fn main() {
+46:    let stdin = io::stdin();
+75-    let stdout = io::stdout();
+106-
+107:    // Wrap the stdin reader in a Snappy reader.
+156:    let mut rdr = snap::Reader::new(stdin.lock());
+
+byte count:307
+" }.test
+    "context_code1 (before)" strategies
+  -- context_code2
+  { t CODE "stdout" with
+    afterContext := 2,
+    beforeContext := 2,
+    lineNumber := true,
+    expectedNoLineNumber := "\
+34-fn main() {
+46-    let stdin = io::stdin();
+75:    let stdout = io::stdout();
+106-
+107-    // Wrap the stdin reader in a Snappy reader.
+156-    let mut rdr = snap::Reader::new(stdin.lock());
+207:    let mut wtr = stdout.lock();
+240-    io::copy(&mut rdr, &mut wtr).expect(\"I/O operation failed\");
+305-}
+
+byte count:307
+",
+    expectedWithLineNumber := "\
+5-34-fn main() {
+6-46-    let stdin = io::stdin();
+7:75:    let stdout = io::stdout();
+8-106-
+9-107-    // Wrap the stdin reader in a Snappy reader.
+10-156-    let mut rdr = snap::Reader::new(stdin.lock());
+11:207:    let mut wtr = stdout.lock();
+12-240-    io::copy(&mut rdr, &mut wtr).expect(\"I/O operation failed\");
+13-305-}
+
+byte count:307
+" }.test
+    "context_code2 (before and after + line numbers)" strategies
+  { t CODE "stdout" with
+    afterContext := 2,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+75:    let stdout = io::stdout();
+106-
+107-    // Wrap the stdin reader in a Snappy reader.
+--
+207:    let mut wtr = stdout.lock();
+240-    io::copy(&mut rdr, &mut wtr).expect(\"I/O operation failed\");
+305-}
+
+byte count:307
+" }.test
+    "context_code2 (after)" strategies
+  { t CODE "stdout" with
+    beforeContext := 2,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+34-fn main() {
+46-    let stdin = io::stdin();
+75:    let stdout = io::stdout();
+--
+107-    // Wrap the stdin reader in a Snappy reader.
+156-    let mut rdr = snap::Reader::new(stdin.lock());
+207:    let mut wtr = stdout.lock();
+
+byte count:307
+" }.test
+    "context_code2 (before)" strategies
+  -- context_code3
+  { t CODE "fn main|let mut rdr" with
+    afterContext := 2,
+    beforeContext := 2,
+    lineNumber := true,
+    expectedNoLineNumber := "\
+20-use std::io;
+33-
+34:fn main() {
+46-    let stdin = io::stdin();
+75-    let stdout = io::stdout();
+106-
+107-    // Wrap the stdin reader in a Snappy reader.
+156:    let mut rdr = snap::Reader::new(stdin.lock());
+207-    let mut wtr = stdout.lock();
+240-    io::copy(&mut rdr, &mut wtr).expect(\"I/O operation failed\");
+
+byte count:307
+",
+    expectedWithLineNumber := "\
+3-20-use std::io;
+4-33-
+5:34:fn main() {
+6-46-    let stdin = io::stdin();
+7-75-    let stdout = io::stdout();
+8-106-
+9-107-    // Wrap the stdin reader in a Snappy reader.
+10:156:    let mut rdr = snap::Reader::new(stdin.lock());
+11-207-    let mut wtr = stdout.lock();
+12-240-    io::copy(&mut rdr, &mut wtr).expect(\"I/O operation failed\");
+
+byte count:307
+" }.test
+    "context_code3 (before and after + line numbers)" strategies
+  { t CODE "fn main|let mut rdr" with
+    afterContext := 2,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+34:fn main() {
+46-    let stdin = io::stdin();
+75-    let stdout = io::stdout();
+--
+156:    let mut rdr = snap::Reader::new(stdin.lock());
+207-    let mut wtr = stdout.lock();
+240-    io::copy(&mut rdr, &mut wtr).expect(\"I/O operation failed\");
+
+byte count:307
+" }.test
+    "context_code3 (after)" strategies
+  { t CODE "fn main|let mut rdr" with
+    beforeContext := 2,
+    lineNumber := false,
+    expectedNoLineNumber := "\
+20-use std::io;
+33-
+34:fn main() {
+--
+106-
+107-    // Wrap the stdin reader in a Snappy reader.
+156:    let mut rdr = snap::Reader::new(stdin.lock());
+
+byte count:307
+" }.test
+    "context_code3 (before)" strategies
 
   -- `regression_2260`: grep-regex's matcher with a line terminator, line numbers on.
   match GrepRegex.RegexMatcherBuilder.new.lineTerminator (some '\n'.toUInt8) |>.build "^\\w+$" with
