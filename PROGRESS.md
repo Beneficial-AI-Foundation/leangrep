@@ -34,7 +34,9 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   per matching line, so copying the rest of the buffer each time is quadratic in the number
   of matches per buffer. Upgrade path (a proposal, since it changes `Matcher` signatures): a
   slice view `(data, start, stop)` in the `Matcher` methods, and a window in the regex
-  engine's `Input` whose ends look-around treats as the haystack's ends.
+  engine's `Input` whose ends look-around treats as the haystack's ends. Measured in P5.3:
+  `big1` (1 MB, 262,000 lines) in the every-line-is-candidate configuration makes one such
+  copy per line and takes most of `searcher-glue`'s 4.5 s.
 - **Per-search allocation and line copies (P1.6).** `Searcher` holds only its `Config`; Rust
   also keeps its line, decode and multi-line buffers for reuse between searches, so each
   search here allocates a fresh line buffer. `SinkMatch.bytes` and every `SinkContext.bytes`
@@ -1915,3 +1917,38 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added or removed. Performance notes: none added.
 - Next: **P5.3** (core search loop on slices; run its tests with
   `SearcherTester.test name [sliceStrategy]`). P5.6 and P6.1 are also unblocked.
+
+### Session 36: 2026-11-18: P5.3 Core search loop on slices
+
+- Did:
+  - `Leangrep/Searcher/Core.lean` (new): all of `core.rs` except `find` and `matched`
+    (multi-line only, P11.6): `Core`, its methods in `CoreM` (a `StateT` over the core with
+    `SinkError` exceptions over the searcher's monad), the fast candidate path, the slow
+    line-by-line path, invert, context (before, after, other, breaks), passthru, binary
+    detection, `roll`, match limit, begin and finish. Definitions are in dependency order;
+    Rust's `while` loops are `for` loops with fuel `buf.size + 1` (module header).
+  - `Leangrep/Searcher/Glue.lean` (new): `SliceByLine`, and `DEFAULT_BUFFER_CAPACITY` until
+    P5.6 ports `line_buffer.rs` and takes it over.
+  - `Tests/SearcherUtil.lean`: `Strategy.handles`; configurations a strategy does not handle
+    are counted as skips (`SearcherTester.skipped`).
+  - `Tests/SearcherGlue.lean` (new suite `searcher-glue`): `basic1` to `basic4`, `invert1`,
+    `line_number1`, `line_number_invert1`, `empty_line1` to `empty_line6`, `big1` through the
+    slice strategy, and `regression_2260` with grep-regex's matcher.
+- Skips: the 44 `multiline-*` configurations of those tests need `MultiLine` (P11.6); noted
+  under P5.3 in PLAN.md.
+- Tests:
+  - `lake build`: `Build completed successfully (179 jobs).`
+  - `lake test` (exit 0): every suite as in session 35, plus
+    `searcher-glue: 81 passed, 0 failed, 44 skipped`.
+  - Mutation check on `Core.lean`, one at a time, then reverted: line count off by one (18
+    failed), confirmed match beyond the buffer reported (2), invert ignored on the slow path
+    (5), empty invert range on the fast path (6). The fast path turned off survives: it is an
+    optimisation with the same output.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for. Context and binary code paths exist but are
+  untested until P5.4 and P5.5.
+- Stubs: none added or removed. Performance notes: `big1` measurement added to "Sub-slice
+  copies".
+- Next: **P5.4** (context and passthru tests through the slice strategy; the code is in
+  `Core.lean`). P5.6 and P6.1 are also unblocked.

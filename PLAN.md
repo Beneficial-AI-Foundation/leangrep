@@ -635,7 +635,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `searcher/glue.rs`, and a deliberately wrong event is reported as a failure (at least
   4 checks).
 
-### P5.3 `[ ]` Core search loop on slices
+### P5.3 `[x]` Core search loop on slices
 - Depends on: P5.2, P5.1
 - Rust: `ripgrep/crates/searcher/src/searcher/core.rs`, `glue.rs` (`SliceByLine`)
 - Lean: `Leangrep/Searcher/Core.lean`, `Leangrep/Searcher/Glue.lean`: positions and line
@@ -644,6 +644,10 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- searcher` passes with 0 failed with these `glue.rs` tests through the
   slice strategy: `basic1` to `basic4`, `invert1`, `line_number1`, `line_number_invert1`,
   `empty_line1` to `empty_line6`, `big1`, `regression_2260`.
+- Note (session 36): each test's multi-line configurations (`multiline-*` of `testutil.rs`)
+  need the `MultiLine` strategy, so the slice strategy counts them as skipped (44 in
+  `searcher-glue`) until P11.6. All of `core.rs` except the multi-line-only `find` and
+  `matched` was ported here, so P5.4 and P5.5 are mostly its tests.
 
 ### P5.4 `[ ]` Context and passthru
 - Depends on: P5.3
