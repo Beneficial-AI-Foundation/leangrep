@@ -200,6 +200,10 @@ def build (self : Builder) (startAnchored startUnanchored : StateID) : Except Bu
       | none => break
   return (nfa.remap remap).intoNfa
 
+/-- `build` at the end of a run of builder calls. -/
+def buildM (startAnchored startUnanchored : StateID) : BuilderM NFA := fun self => do
+  return (← self.build startAnchored startUnanchored, self)
+
 /-- Begin a new pattern; returns its ID. -/
 def startPattern : BuilderM PatternID := fun self => do
   if self.patternId.isSome then
@@ -303,7 +307,7 @@ def alwaysMatch : NFA :=
     Builder.patch startId endId
     Builder.patch endId matchId
     let _ ← Builder.finishPattern startId
-    fun b => do return (← b.build startId startId, b)
+    Builder.buildM startId startId
   match m.run' Builder.new with
   | .ok nfa => nfa
   | .error _ => panic! "always_match" -- unreachable: well under every limit
@@ -312,7 +316,7 @@ def alwaysMatch : NFA :=
 def neverMatch : NFA :=
   let m : BuilderM NFA := do
     let sid ← Builder.addFail
-    fun b => do return (← b.build sid sid, b)
+    Builder.buildM sid sid
   match m.run' Builder.new with
   | .ok nfa => nfa
   | .error _ => panic! "never_match" -- unreachable: well under every limit

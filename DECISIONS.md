@@ -377,14 +377,39 @@ Made in session 3 (P1.3), for every later module.
 
 ### Open questions for the user
 
-None open. Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what
-depends on the answer.` Numbering continues from Q-9.
+Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
+the answer.` Numbering continues from Q-11.
+
+- **Q-10 (PR-1, PLAN.md P3.6b).** Accept PR-1 (drop the reverse-NFA test
+  `compile_non_binary_union` from the compiler's tests), or port the reverse compiler path
+  instead? Only P3.6b waits on the answer; nothing else depends on it.
 
 ### Proposals
 
-None yet. Format for a new entry:
+Format for a new entry:
 
 ```
 ### PR-<n> <title>            (<date>, session <n>, status: proposed | accepted | rejected)
 What I want to change, which decision or module it touches, why, and what it costs.
 ```
+
+### PR-1 Drop `compile_non_binary_union` from the compiler's tests   (2026-11-18, session 25, status: proposed)
+
+PLAN.md's P3.6 "done when" line listed `compile_non_binary_union`, a `compiler.rs` test that
+compiles `[က 　]` with `reverse(true)` and `shrink(false)`. D-006 skips the
+reverse NFA, and P3.6's own text says "forward only", so the line contradicts a binding
+decision. Session 25 split P3.6 (rule 7): P3.6a, everything else on the line, is done; P3.6b
+holds this one test and waits for this proposal.
+
+- **Proposal:** list `compile_non_binary_union` (with the other two reverse tests,
+  `compile_yes_reverse_unanchored_prefix_with_start_anchor` and
+  `compile_no_reverse_unanchored_prefix_with_end_anchor`) as not ported because of D-006, and
+  delete P3.6b. Nothing in the port compiles a reverse NFA: only the DFA strategies use one.
+- **Alternative:** port the reverse path without shrinking: a `reverse` option, reversed
+  concatenation and looks, `UnsupportedCaptures`, `c_unicode_class_reverse_with_suffix` and
+  `Utf8SuffixMap` (the other half of `map.rs`, which P3.8 ports anyway). About 100 lines of
+  Lean, never run by `leangrep`; the shrinking path (`range_trie.rs`) would stay skipped.
+- Related, done in session 25 without a proposal: the same line's `compile_alternation`
+  (`ab|cd`) needs `literal_trie.rs`, which PORT_MAP.md listed as skipped. No decision excludes
+  it (D-013 names other fast paths), the "done when" line requires it, and it is the
+  structure `rg -e a -e b` compiles to, so it was ported (PLAN.md P3.6a note).

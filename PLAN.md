@@ -470,7 +470,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   built through the builder list the expected states, following the doc examples in
   `builder.rs` and the `always_match` and `never_match` tests of `nfa.rs`.
 
-### P3.6 `[ ]` Compiler A: literals, classes of bytes, looks, captures, alternation
+### P3.6a `[x]` Compiler A: literals, classes of bytes, looks, captures, alternation
 - Depends on: P3.5, P2.12
 - Rust: `regex-automata-0.4.15/src/nfa/thompson/compiler.rs`
 - Lean: `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean`: configuration (forward only),
@@ -480,17 +480,39 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   ported with their exact expected state lists: `compile_unanchored_prefix`,
   `compile_no_unanchored_prefix_with_start_anchor`,
   `compile_yes_unanchored_prefix_with_end_anchor`, `compile_empty`, `compile_literal`,
-  `compile_class_ascii`, `compile_group`, `compile_alternation`, `compile_non_binary_union`,
+  `compile_class_ascii`, `compile_group`, `compile_alternation`,
   `compile_many_start_pattern`, `empty_class_bytes`, `compile_captures_all`,
   `compile_captures_implicit`, `compile_captures_none`.
+- Note (session 25, split from P3.6 by rule 7): this line's tests need more than the text
+  above says. The unanchored prefix is `c_at_least`, and `compile_group` has `ab+`, so all of
+  `c_repetition` was ported here (P3.7 keeps its checks). `compile_alternation`'s `ab|cd`
+  only gets its expected states from `literal_trie.rs` (all-literal alternations), so
+  `Nfa/Thompson/LiteralTrie.lean` was ported, with its `zap` and `maker` tests; no decision
+  excludes it, and it is what keeps `rg -e a -e b` from one union per pattern. A non-ASCII
+  Unicode class compiles to the naive automaton (a STUB until P3.8). `compile_non_binary_union`
+  compiles a reverse NFA, which D-006 skips: it moved to P3.6b.
+
+### P3.6b `[ ]` Compiler A, reverse: `compile_non_binary_union`
+- Depends on: P3.6a, and the user's answer to PR-1 (DECISIONS.md part 3). Blocked until then.
+- Done when: either PR-1 is accepted as proposed and this task is deleted (the test listed as
+  not ported, with D-006 as the reason), or the reverse, non-shrinking compiler path
+  (`reverse` option, reversed looks and concatenation, `c_unicode_class_reverse_with_suffix`,
+  `Utf8SuffixMap` of `map.rs`) is ported and `lake test -- automata-nfa` passes with 0 failed
+  with `compile_non_binary_union`, `compile_yes_reverse_unanchored_prefix_with_start_anchor`
+  and `compile_no_reverse_unanchored_prefix_with_end_anchor` ported.
 
 ### P3.7 `[ ]` Compiler B: repetition
-- Depends on: P3.6
+- Depends on: P3.6a
 - `c_repetition` and its helpers for every bound, greedy and lazy.
 - Done when: `lake test -- automata-nfa` passes with 0 failed with `compile_repetition` ported,
   plus at least 12 checks of state lists for `a?`, `a??`, `a*`, `a*?`, `a+`, `a+?`, `a{2}`,
   `a{2,}`, `a{2,3}`, `a{0}`, `(?:)*`, `(a*)*`, with expected lists taken from the oracle helper
   (add a `nfa` subcommand printing the NFA's `Debug` form).
+- Note (session 25): `c_repetition`, `c_bounded`, `c_at_least`, `c_zero_or_one` and
+  `c_exactly` are in `Compiler.lean`, and `compile_repetition` passes. Two oracle cases in
+  `compileOracle` cover `a*?`, `x{2,3}` and `(a*)*?`, from a throwaway program. What remains
+  is the `nfa` subcommand of `tools/oracle` (Rust's `Debug` adds a "transition equivalence
+  classes" line that `NFA.toDebug` leaves out: drop it) and the 12 checks.
 
 ### P3.8 `[ ]` Compiler C: Unicode classes
 - Depends on: P3.7, P2.13
@@ -502,6 +524,10 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `\w`, `[^a]`, `.`, `\p{Any}`) a small NFA simulator in the test accepts the UTF-8 encoding
   of a scalar exactly when the scalar is in the class, for every scalar at a range boundary
   and 2,000 sampled scalars.
+- Note (session 25): `empty_class_unicode` already passes (an empty class is a byte class). A
+  non-ASCII class goes through the `STUB` branch of `cUnicodeClass` (Rust's commented-out
+  naive automaton); replace it with the `Utf8Compiler`. The `nfa_size_limit` doc example of
+  `compiler.rs` (`\w{20}` fails at 300,000 bytes, builds at 500,000) needs the real one too.
 
 ### P3.9 `[ ]` PikeVM A: one search
 - Depends on: P3.8, P3.3, P3.1

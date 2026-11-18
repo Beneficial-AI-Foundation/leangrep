@@ -1,0 +1,359 @@
+import Leangrep.RegexSyntax.Parser
+import Leangrep.RegexSyntax.Utf8
+import Leangrep.RegexAutomata.Nfa.Thompson.Builder
+import Leangrep.RegexAutomata.Nfa.Thompson.LiteralTrie
+
+/-!
+Port of `regex-automata-0.4.15/src/nfa/thompson/compiler.rs`: `Config`, `WhichCaptures` and
+`Compiler`, which compiles HIRs to a Thompson NFA with Thompson's construction, plus
+`NFA::new`, `NFA::new_many`, `NFA::config` and `NFA::compiler` from `nfa.rs`.
+
+Deliberate differences from Rust:
+- Forward compilation only (D-006): no `reverse` and no `shrink` option, so none of the
+  reverse paths (`c_concat` in reverse, reversed looks, `UnsupportedCaptures`, the range trie,
+  `c_unicode_class_reverse_with_suffix`).
+- `Config`'s setters are its fields, each an `Option` as in Rust (`{ c with utf8 := some
+  false }`); the getters apply the defaults, and `overwrite` merges as in Rust. The deprecated
+  `captures`/`get_captures` are not ported. `unanchoredPrefix` exists only in Rust's test
+  builds; here it is an ordinary field, for the same tests.
+- `Compiler` holds the regex-syntax `Parser` options and the `Config`. The builder is the state
+  of `BuilderM` (Rust: a `RefCell`), so a compilation starts from a new builder. The compiler
+  methods that need the configuration take the compiler; the others are plain `BuilderM`
+  actions. Rust's one-line wrappers around builder methods (`patch`, `add_empty`, ...) are
+  the `Builder` calls themselves.
+- `c_concat` and `c_alt_iter` take an array of not-yet-run compilations, run in order: the
+  same order of state creation as Rust's lazy iterators.
+- `syntax` (it takes `util::syntax::Config`, P3.11) is not ported yet; set `parser` instead.
+- Order: the leaf compilers come before the recursive `c` and its helpers, and `compile` and
+  the public `build*` functions last, since Lean needs a definition before its use.
+- STUB: a non-ASCII Unicode class is compiled with Rust's commented-out naive UTF-8 automaton
+  (an alternation of byte-range concatenations, one per UTF-8 sequence): the same language,
+  more states. P3.8 replaces it with the `Utf8Compiler`.
+- Not ported: the `debug!` log lines.
+-/
+namespace Leangrep.RegexAutomata.Nfa.Thompson
+open RegexSyntax (Hir Parser)
+open RegexSyntax.Hir (Look ClassBytes ClassUnicode)
+open Util.Look (LookMatcher)
+
+/-- Which capture states to compile. -/
+inductive WhichCaptures where
+  /-- Every group, implicit (the whole match) and explicit. -/
+  | all
+  /-- Only each pattern's implicit group 0. -/
+  | implicit
+  /-- No capture states at all. -/
+  | none
+  deriving BEq, Repr, Inhabited
+
+namespace WhichCaptures
+def isNone : WhichCaptures → Bool
+  | .none => true
+  | _ => false
+def isAny (self : WhichCaptures) : Bool := !self.isNone
+end WhichCaptures
+
+/-- The configuration of a Thompson NFA compiler. `none` means "not set": the getters give
+the default. -/
+structure Config where
+  utf8 : Option Bool := none
+  nfaSizeLimit : Option (Option Nat) := none
+  whichCaptures : Option WhichCaptures := none
+  lookMatcher : Option LookMatcher := none
+  /-- Compile the `(?s-u:.)*?` prefix of unanchored searches (Rust: test builds only). -/
+  unanchoredPrefix : Option Bool := none
+  deriving Inhabited
+
+namespace Config
+
+def new : Config := {}
+
+def getUtf8 (self : Config) : Bool := self.utf8.getD true
+def getNfaSizeLimit (self : Config) : Option Nat := self.nfaSizeLimit.getD none
+def getWhichCaptures (self : Config) : WhichCaptures := self.whichCaptures.getD .all
+def getLookMatcher (self : Config) : LookMatcher := self.lookMatcher.getD {}
+def getUnanchoredPrefix (self : Config) : Bool := self.unanchoredPrefix.getD true
+
+/-- The options set in `o`, and for the others those of `self`. -/
+def overwrite (self o : Config) : Config where
+  utf8 := o.utf8 <|> self.utf8
+  nfaSizeLimit := o.nfaSizeLimit <|> self.nfaSizeLimit
+  whichCaptures := o.whichCaptures <|> self.whichCaptures
+  lookMatcher := o.lookMatcher <|> self.lookMatcher
+  unanchoredPrefix := o.unanchoredPrefix <|> self.unanchoredPrefix
+
+end Config
+
+/-- Compiles HIRs, or patterns through the parser, to a Thompson NFA. -/
+structure Compiler where
+  parser : Parser := {}
+  config : Config := {}
+  deriving Inhabited
+
+namespace Compiler
+
+def new : Compiler := {}
+
+/-- Apply the options set in `config`. -/
+def configure (self : Compiler) (config : Config) : Compiler :=
+  { self with config := self.config.overwrite config }
+
+/-! ### The leaf compilers -/
+
+/-- A state with one unconditional epsilon transition; patch its `end` later. -/
+def cEmpty : BuilderM ThompsonRef := do
+  let id ← Builder.addEmpty
+  return { start := id, «end» := id }
+
+/-- A state that never matches. -/
+def cFail : BuilderM ThompsonRef := do
+  let id ← Builder.addFail
+  return { start := id, «end» := id }
+
+/-- A state with one transition on the bytes `start` to `end`. -/
+def cRange (start «end» : UInt8) : BuilderM ThompsonRef := do
+  let id ← Builder.addRange { start, «end», next := .ZERO }
+  return { start := id, «end» := id }
+
+/-- A look-around assertion. -/
+def cLook (look : Look) : BuilderM ThompsonRef := do
+  let id ← Builder.addLook .ZERO look
+  return { start := id, «end» := id }
+
+/-- The compilations one after the other; `cEmpty` if there are none. -/
+def cConcat (it : Array (BuilderM ThompsonRef)) : BuilderM ThompsonRef := do
+  let some firstM := it[0]? | cEmpty
+  let first ← firstM
+  let mut endId := first.end
+  for m in it[1:] do
+    let compiled ← m
+    Builder.patch endId compiled.start
+    endId := compiled.end
+  return { start := first.start, «end» := endId }
+
+/-- An alternation of the compilations, earlier ones preferred; `cFail` if there are none.
+The first two are compiled before the union state, the others after it, as in Rust. -/
+def cAltIter (it : Array (BuilderM ThompsonRef)) : BuilderM ThompsonRef := do
+  let some firstM := it[0]? | cFail
+  let first ← firstM
+  let some secondM := it[1]? | return first
+  let second ← secondM
+  let union ← Builder.addUnion #[]
+  let endId ← Builder.addEmpty
+  Builder.patch union first.start
+  Builder.patch first.end endId
+  Builder.patch union second.start
+  Builder.patch second.end endId
+  for m in it[2:] do
+    let compiled ← m
+    Builder.patch union compiled.start
+    Builder.patch compiled.end endId
+  return { start := union, «end» := endId }
+
+/-- A byte class as one sparse state (its ranges never overlap, so have no priority); the
+empty class is a fail state. -/
+def cByteClass (cls : ClassBytes) : BuilderM ThompsonRef := do
+  let endId ← Builder.addEmpty
+  let trans := cls.ranges.map fun r => { start := r.start, «end» := r.end, next := endId }
+  return { start := ← Builder.addSparse trans, «end» := endId }
+
+/-- A Unicode class. An ASCII class (the empty one included) is one sparse state, like a byte
+class. -/
+def cUnicodeClass (cls : ClassUnicode) : BuilderM ThompsonRef := do
+  if cls.isAscii then
+    let endId ← Builder.addEmpty
+    let trans := cls.ranges.map fun r =>
+      { start := r.start.toNat.toUInt8, «end» := r.end.toNat.toUInt8, next := endId }
+    return { start := ← Builder.addSparse trans, «end» := endId }
+  else
+    -- STUB: Rust's naive UTF-8 automaton (module header), replaced by the `Utf8Compiler` in
+    -- P3.8.
+    let seqs := cls.ranges.flatMap fun r => (RegexSyntax.Utf8.Utf8Sequences.new r.start r.end).toArray
+    cAltIter (seqs.map fun seq => cConcat (seq.asSlice.map fun r => cRange r.start r.end))
+
+/-- A literal: its bytes one after the other. -/
+def cLiteral (bytes : ByteArray) : BuilderM ThompsonRef :=
+  cConcat (bytes.data.map fun b => cRange b b)
+
+/-! ### Recursive compilation -/
+
+mutual
+
+/-- Compile any HIR. -/
+partial def c (self : Compiler) (expr : Hir) : BuilderM ThompsonRef :=
+  match expr.kind with
+  | .empty => cEmpty
+  | .literal lit => cLiteral lit.bytes
+  | .class (.bytes cls) => cByteClass cls
+  | .class (.unicode cls) => cUnicodeClass cls
+  | .look look => cLook look
+  | .repetition rep => self.cRepetition rep
+  | .capture cap => self.cCap cap.index cap.name cap.sub
+  | .concat subs => cConcat (subs.map self.c)
+  | .alternation subs => self.cAltSlice subs
+
+/-- An alternation of HIRs. When every branch is a literal, they go into a `LiteralTrie`,
+which compiles to far fewer epsilon transitions. -/
+partial def cAltSlice (self : Compiler) (exprs : Array Hir) : BuilderM ThompsonRef := do
+  let literals := exprs.filterMap fun e => match e.kind with
+    | .literal lit => some lit.bytes
+    | _ => none
+  if literals.size ≤ 1 || literals.size < exprs.size then
+    return ← cAltIter (exprs.map self.c)
+  let mut trie := LiteralTrie.forward
+  for lit in literals do
+    trie ← trie.add lit
+  trie.compile
+
+/-- Group `index` around `expr`, with capture states if the configuration wants them. -/
+partial def cCap (self : Compiler) (index : UInt32) (name : Option String) (expr : Hir) :
+    BuilderM ThompsonRef := do
+  match self.config.getWhichCaptures with
+  | .none => return ← self.c expr
+  | .implicit => if index > 0 then return ← self.c expr
+  | .all => pure ()
+  let start ← Builder.addCaptureStart .ZERO index name
+  let inner ← self.c expr
+  let endId ← Builder.addCaptureEnd .ZERO index
+  Builder.patch start inner.start
+  Builder.patch inner.end endId
+  return { start, «end» := endId }
+
+/-- Any repetition, greedy or lazy. -/
+partial def cRepetition (self : Compiler) (rep : Hir.Repetition) : BuilderM ThompsonRef :=
+  match rep.max with
+  | some max =>
+    if rep.min == 0 && max == 1 then self.cZeroOrOne rep.sub rep.greedy
+    else if rep.min == max then self.cExactly rep.sub rep.min
+    else self.cBounded rep.sub rep.greedy rep.min max
+  | none => self.cAtLeast rep.sub rep.greedy rep.min
+
+/-- `expr{min,max}`: `min` copies, then `max - min` optional ones, each of which can skip to
+the end directly (so an epsilon closure stays small). -/
+partial def cBounded (self : Compiler) (expr : Hir) (greedy : Bool) (min max : UInt32) :
+    BuilderM ThompsonRef := do
+  let pre ← self.cExactly expr min
+  if min == max then return pre
+  let empty ← Builder.addEmpty
+  let mut prevEnd := pre.end
+  for _ in [min.toNat:max.toNat] do
+    let union ← if greedy then Builder.addUnion #[] else Builder.addUnionReverse #[]
+    let compiled ← self.c expr
+    Builder.patch prevEnd union
+    Builder.patch union compiled.start
+    Builder.patch union empty
+    prevEnd := compiled.end
+  Builder.patch prevEnd empty
+  return { start := pre.start, «end» := empty }
+
+/-- `expr{n,}`. With `n = 0` and an `expr` that can match the empty string, this is
+`(expr+)?`, which keeps leftmost-first priorities right (rust-lang/regex#779). -/
+partial def cAtLeast (self : Compiler) (expr : Hir) (greedy : Bool) (n : UInt32) :
+    BuilderM ThompsonRef := do
+  let addUnion := if greedy then Builder.addUnion #[] else Builder.addUnionReverse #[]
+  if n == 0 then
+    if expr.properties.minimumLen.any (· > 0) then
+      let union ← addUnion
+      let compiled ← self.c expr
+      Builder.patch union compiled.start
+      Builder.patch compiled.end union
+      return { start := union, «end» := union }
+    let compiled ← self.c expr
+    let plus ← addUnion
+    Builder.patch compiled.end plus
+    Builder.patch plus compiled.start
+    let question ← addUnion
+    let empty ← Builder.addEmpty
+    Builder.patch question compiled.start
+    Builder.patch question empty
+    Builder.patch plus empty
+    return { start := question, «end» := empty }
+  else if n == 1 then
+    let compiled ← self.c expr
+    let union ← addUnion
+    Builder.patch compiled.end union
+    Builder.patch union compiled.start
+    return { start := compiled.start, «end» := union }
+  else
+    let pre ← self.cExactly expr (n - 1)
+    let last ← self.c expr
+    let union ← addUnion
+    Builder.patch pre.end last.start
+    Builder.patch last.end union
+    Builder.patch union last.start
+    return { start := pre.start, «end» := union }
+
+/-- `expr?` or `expr??`. -/
+partial def cZeroOrOne (self : Compiler) (expr : Hir) (greedy : Bool) : BuilderM ThompsonRef := do
+  let union ← if greedy then Builder.addUnion #[] else Builder.addUnionReverse #[]
+  let compiled ← self.c expr
+  let empty ← Builder.addEmpty
+  Builder.patch union compiled.start
+  Builder.patch union empty
+  Builder.patch compiled.end empty
+  return { start := union, «end» := empty }
+
+/-- `expr{n}`. -/
+partial def cExactly (self : Compiler) (expr : Hir) (n : UInt32) : BuilderM ThompsonRef :=
+  cConcat ((Array.range n.toNat).map fun _ => self.c expr)
+
+end
+
+/-! ### Compiling patterns -/
+
+/-- Compile the HIRs, pattern `i` being `exprs[i]`, into one NFA. No HIRs give an NFA that
+never matches. -/
+def compile (self : Compiler) (exprs : Array Hir) : Except BuildError NFA := do
+  if exprs.size > PatternID.LIMIT then throw (BuildError.tooManyPatterns exprs.size)
+  let m : BuilderM NFA := do
+    modify fun b => b.clear.setUtf8 self.config.getUtf8 |>.setLookMatcher self.config.getLookMatcher
+    Builder.setSizeLimit self.config.getNfaSizeLimit
+    -- An unanchored prefix is added unless every pattern is anchored at the start; without
+    -- it, the anchored and unanchored start states are the same.
+    let allAnchored := exprs.all (·.properties.lookSetPrefix.contains .start)
+    let anchored := !self.config.getUnanchoredPrefix || allAnchored
+    let unanchoredPrefix ← if anchored then cEmpty
+      else self.cAtLeast (Hir.dot .anyByte) false 0
+    let compiled ← cAltIter <| exprs.map fun e => do
+      let _ ← Builder.startPattern
+      let one ← self.cCap 0 none e
+      let matchStateId ← Builder.addMatch
+      Builder.patch one.end matchStateId
+      let _ ← Builder.finishPattern one.start
+      return { start := one.start, «end» := matchStateId }
+    Builder.patch unanchoredPrefix.end compiled.start
+    Builder.buildM compiled.start unanchoredPrefix.start
+  m.run' Builder.new
+
+def buildManyFromHir (self : Compiler) (exprs : Array Hir) : Except BuildError NFA :=
+  self.compile exprs
+
+def buildFromHir (self : Compiler) (expr : Hir) : Except BuildError NFA :=
+  self.buildManyFromHir #[expr]
+
+/-- Parse each pattern, then compile them into one NFA. -/
+def buildMany (self : Compiler) (patterns : Array String) : Except BuildError NFA := do
+  let mut hirs := #[]
+  for p in patterns do
+    hirs := hirs.push (← (self.parser.parse p).mapError BuildError.syntax)
+  self.buildManyFromHir hirs
+
+def build (self : Compiler) (pattern : String) : Except BuildError NFA :=
+  self.buildMany #[pattern]
+
+end Compiler
+
+namespace NFA
+
+/-- `NFA::new`: compile one pattern with the default configuration. -/
+def new (pattern : String) : Except BuildError NFA := Compiler.new.build pattern
+
+/-- `NFA::new_many`: compile several patterns into one NFA. -/
+def newMany (patterns : Array String) : Except BuildError NFA := Compiler.new.buildMany patterns
+
+def config : Config := {}
+def compiler : Compiler := {}
+
+end NFA
+
+end Leangrep.RegexAutomata.Nfa.Thompson

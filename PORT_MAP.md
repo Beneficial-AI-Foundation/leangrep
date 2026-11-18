@@ -120,15 +120,15 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `util/escape.rs` | 61 | - | - | skipped | Rust `Debug` helpers. `DebugByte` is `debugByte` in `Util/Search.lean` (used by `MatchError` and `Transition.toDebug`). |
 | `util/interpolate.rs` | 189 | - | - | skipped | ripgrep uses grep-matcher's own interpolation. |
 | `util/mod.rs` | 53 | - | - | skipped | Module glue. |
-| `nfa/thompson/nfa.rs` | 653 | `Leangrep/RegexAutomata/Nfa/Thompson/Nfa.lean` | P3.5 | done | `Inner` merged into `NFA`; no `Dense`, no byte classes (Debug without that line); `always_match`/`never_match` live in `Builder.lean`; `new`/`new_many` come with P3.6. |
+| `nfa/thompson/nfa.rs` | 653 | `Leangrep/RegexAutomata/Nfa/Thompson/Nfa.lean` | P3.5 | done | `Inner` merged into `NFA`; no `Dense`, no byte classes (Debug without that line); `always_match`/`never_match` live in `Builder.lean`; `new`/`new_many`/`config`/`compiler` live in `Compiler.lean`. |
 | `nfa/thompson/builder.rs` | 439 | `Leangrep/RegexAutomata/Nfa/Thompson/Builder.lean` | P3.5 | done | Fallible methods in `BuilderM` (`StateT Builder (Except BuildError)`); byte counts use Rust's 64-bit sizes. |
 | `nfa/thompson/error.rs` | 120 | `Leangrep/RegexAutomata/Nfa/Thompson/Error.lean` | P3.5 | done | No `Word` or `UnsupportedCaptures` kinds. |
-| `nfa/thompson/compiler.rs` | 857 | `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean` | P3.6 to P3.8 | not started | Forward compilation only. |
+| `nfa/thompson/compiler.rs` | 857 | `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean` | P3.6a to P3.8 | partial | Forward compilation only (reverse: P3.6b, PR-1). Everything but the `Utf8Compiler` (P3.8): a non-ASCII class compiles to the naive automaton (STUB). `ThompsonRef` is in `LiteralTrie.lean`. |
 | `nfa/thompson/map.rs` | 127 | `Leangrep/RegexAutomata/Nfa/Thompson/Map.lean` | P3.8 | not started |  |
 | `nfa/thompson/pikevm.rs` | 864 | `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` | P3.9, P3.10 | not started |  |
 | `nfa/thompson/backtrack.rs` | 604 | `Leangrep/RegexAutomata/Nfa/Thompson/Backtrack.lean` | P12 | not started | Performance only (D-006). |
 | `nfa/thompson/range_trie.rs` | 528 | - | - | skipped | Only used to compile reverse NFAs, which only DFAs need. |
-| `nfa/thompson/literal_trie.rs` | 239 | - | - | skipped | Optimises alternations of literals; same results without it. |
+| `nfa/thompson/literal_trie.rs` | 239 | `Leangrep/RegexAutomata/Nfa/Thompson/LiteralTrie.lean` | P3.6a | done | Forward only. Ported because `compile_alternation` expects its states (PLAN.md P3.6a note). `compile_to_hir` is in the test. |
 | `nfa/thompson/mod.rs` | 73 | - | - | skipped | Module glue. |
 | `nfa/mod.rs` | 48 | - | - | skipped | Module glue. |
 | `meta/regex.rs` | 810 | `Leangrep/RegexAutomata/Meta/Regex.lean` | P3.11 | not started | Facade over the PikeVM. Its `Config` is in `RegexAutomata/Api.lean` (P1.4). |

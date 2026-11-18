@@ -10,6 +10,7 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | Where | What it does now | Replaced by |
 |---|---|---|
 | `Main.lean` | The whole CLI: prints `leangrep: not implemented` to stderr and exits with 2. | P6.5 (thin slice), then P9.5 |
+| `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean` (`cUnicodeClass`) | Compiles a non-ASCII Unicode class to Rust's naive UTF-8 automaton: the right language, many more states than Rust's. | P3.8 (`Utf8Compiler`) |
 
 ## Performance notes
 
@@ -1437,3 +1438,73 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added or removed. Performance notes: none added.
 - Next: **P3.6** (compiler A). It will want a `BuilderM` helper that runs `build`, like the
   suite's `build`; lift it into `Builder.lean` then. P5.1 and P5.6 are also unblocked.
+
+### Session 25: 2026-11-18: P3.6a Compiler A (P3.6 split)
+
+- Did:
+  - `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean` (new): `WhichCaptures`, `Config` (its
+    `Option` fields are the setters; getters with Rust's defaults; `overwrite`), `Compiler`
+    (the regex-syntax `Parser` options plus the `Config`), `configure`, every `c_*` function
+    of `compiler.rs` for forward compilation (`c`, `c_concat`, `c_alt_slice`, `c_alt_iter`,
+    `c_cap`, `c_repetition`, `c_bounded`, `c_at_least`, `c_zero_or_one`, `c_exactly`,
+    `c_byte_class`, `c_unicode_class`, `c_look`, `c_literal`, `c_range`, `c_empty`, `c_fail`),
+    `compile`, `build`, `build_many`, `build_from_hir`, `build_many_from_hir`, and `NFA::new`,
+    `new_many`, `config`, `compiler`.
+  - `Leangrep/RegexAutomata/Nfa/Thompson/LiteralTrie.lean` (new): `literal_trie.rs`, forward
+    only, and `ThompsonRef` (the compiler imports this module).
+  - `Builder.lean`: `Builder.buildM`, `build` at the end of a run of builder calls (session
+    24's suggestion), used by `compile`, `alwaysMatch` and `neverMatch`.
+  - `Tests/AutomataNfa.lean`: 54 checks. The `compiler.rs` tests `compile_unanchored_prefix`,
+    `compile_no_unanchored_prefix_with_start_anchor`,
+    `compile_yes_unanchored_prefix_with_end_anchor`, `compile_empty`, `compile_literal`,
+    `compile_class_ascii`, `compile_repetition`, `compile_group`, `compile_alternation`,
+    `compile_many_start_pattern`, `empty_class_bytes`, `empty_class_unicode`,
+    `compile_captures_all`, `compile_captures_implicit`, `compile_captures_none`, every
+    assertion literally; the `literal_trie.rs` tests `zap` and `maker` (with Rust's test-only
+    `compile_to_hir` as `trieToHir` in the suite); the doc examples of `configure` and
+    `syntax`; config defaults and `overwrite`; and 11 NFA dumps with the default unanchored
+    prefix (`compileOracle`: literal tries with matches inside chunks, shared prefixes,
+    duplicates, multi-byte literals, an alternation with an empty branch, all three
+    `WhichCaptures`, four patterns, lazy, bounded and empty-matching repetition).
+- Why the split (PLAN.md P3.6a note, DECISIONS.md PR-1): the "done when" line needed
+  repetition (the unanchored prefix is `c_at_least`), the literal trie (`ab|cd`), and a reverse
+  NFA (`compile_non_binary_union`). The first two were ported; the third contradicts D-006, so
+  it is P3.6b, waiting for the user's answer to PR-1 (Q-10).
+- Oracle: a throwaway Rust program in the scratchpad, linking
+  `reference/regex-automata-0.4.15` (features `std, syntax, nfa-thompson, unicode`; without
+  `unicode`, `(?i)` fails to parse), printed `{:?}` of the NFA `build_many` makes for given
+  patterns and `WhichCaptures`; `compileOracle`'s expected dumps are its output without the
+  "transition equivalence classes" line. Not committed (P3.7 adds an `nfa` subcommand).
+- Tests:
+  - `lake build`: `Build completed successfully (123 jobs).`
+  - `lake test` (exit 0): `memchr: 24044 passed, 0 failed, 0 skipped`;
+    `bstr: 456 passed, 0 failed, 0 skipped`; `syntax-types: 176 passed, 0 failed, 0 skipped`;
+    `syntax-ast: 13347 passed, 0 failed, 0 skipped`;
+    `syntax-hir: 11724 passed, 0 failed, 0 skipped`;
+    `syntax-interval: 7123 passed, 0 failed, 0 skipped`;
+    `syntax-unicode: 3370 passed, 0 failed, 0 skipped`;
+    `syntax-hir-build: 1010 passed, 0 failed, 0 skipped`;
+    `syntax-utf8: 495 passed, 0 failed, 0 skipped`;
+    `automata-types: 98 passed, 0 failed, 0 skipped`;
+    `automata-look: 509 passed, 0 failed, 0 skipped`;
+    `automata-captures: 156 passed, 0 failed, 0 skipped`;
+    `automata-nfa: 153 passed, 0 failed, 0 skipped`;
+    `matcher-types: 71 passed, 0 failed, 0 skipped`;
+    `searcher-types: 81 passed, 0 failed, 0 skipped`;
+    `ignore-types: 91 passed, 0 failed, 0 skipped`;
+    `regex: 25 passed, 0 failed, 1175 skipped` (no engine registered).
+  - Mutation check, one at a time, then reverted: no literal trie (8 failed), no `end`
+    between chunks (5), the trie searching from chunk 0 (2), implicit captures keeping group
+    1 (2), `all_anchored` ignored (2), a greedy unanchored prefix (12), the bounded union's
+    alternates swapped (1), `x*` never as `(x+)?` (1, after adding the `(a*)*?b` case), an
+    alternation of one compiling to fail (32). Survivor: the trie compiling a leaf as its own
+    frame, which is equivalent (it adds a one-alternate union that `build` removes).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok` (it lists the new `Compiler.lean` stub).
+- Not done: `compile_non_binary_union` (P3.6b, blocked on PR-1); `compile_class_unicode` and
+  the `nfa_size_limit` doc example need the `Utf8Compiler` (P3.8); the other doc examples of
+  `compiler.rs` search with a PikeVM (P3.9).
+- Stubs: added `cUnicodeClass`'s non-ASCII branch (table above). Performance notes: none
+  added.
+- Next: **P3.7** (compiler B: the oracle's `nfa` subcommand and the 12 repetition checks; the
+  code is in place). P3.6b waits for Q-10. P5.1 and P5.6 are also unblocked.
