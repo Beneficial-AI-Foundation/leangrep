@@ -355,7 +355,7 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (6), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (18 at P10.3). The counts above were
+`core-edge.sh` (30), `later.sh` (6), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (18 at P10.3), `rgtest-binary.sh` (20 at P10.6). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total.
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
@@ -397,8 +397,8 @@ Rules for fixtures:
 - `.gitattributes` marks `testdata/fixtures/**` as `-text`, so git never converts line endings.
 - Do not change existing fixture files: cases depend on their bytes. Add new files, or a new
   fixture directory next to `tree/`.
-- Wanted later: a file larger than the searcher's 64 KB buffer with a NUL byte after the first
-  buffer (add with task P5.6 or P10.6).
+- `testdata/rgtest-data/sherlock-nul.txt` (ripgrep's `tests/data/sherlock-nul.txt`, 90 KB with
+  a NUL byte after the first 64 KB buffer) is the haystack of `rgtest-binary.sh` (P10.6).
 
 ## 5. Porting ripgrep's integration tests
 
@@ -452,7 +452,7 @@ one column.
 | `misc.rs` | 95 | 56 (P10.1, P10.2) | 28 | 11 |
 | `feature.rs` | 82 | 18 (P10.3) | 56 | 8 |
 | `regression.rs` | 110 | 71 (P10.4, P10.5) | 34 | 5 |
-| `binary.rs` | 29 | 0 | ? | ? |
+| `binary.rs` | 29 | 20 (P10.6) | 1 | 8 |
 | `multiline.rs` | 8 | 0 | 8 | 0 |
 | `json.rs` | 9 | 0 | 9 | 0 |
 
@@ -517,6 +517,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `--passthru`, `--replace`, P11.7); `r2574` (`--no-unicode`, P11.5);
   `r2658_null_data_line_regexp` (`--null-data`, P11.5); `r2944_incorrect_bytes_searched`
   (`--stats`, P11.8); `r3179_global_gitignore_cwd` (`--ignore-file`, P11.10).
+- `binary.rs` (P10.6): `matching_files_inconsistent_with_count` (`--sort`, P11.9).
 
 Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 
@@ -531,6 +532,9 @@ Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 - `regression.rs`: `r1401_look_ahead_only_matching_1`, `r1401_look_ahead_only_matching_2`,
   `r1412_look_behind_no_replacement`, `r1573`, `r3139_multiline_lookahead_files_with_matches`
   (run only with PCRE2).
+- `binary.rs`: `mmap_match_implicit`, `mmap_match_explicit`, `mmap_match_near_nul`,
+  `mmap_match_count`, `mmap_match_multiple`, `mmap_binary_flag`, `mmap_text_flag`,
+  `mmap_after_nul_match` (`--mmap`: the port never memory-maps, D-009).
 
 ### Known divergences
 

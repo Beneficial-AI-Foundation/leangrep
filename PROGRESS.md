@@ -2817,3 +2817,28 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing of P10.5.
 - Stubs: unchanged. Performance notes: none.
 - Next: **P10.6** (`tests/binary.rs`, all 29).
+
+### Session 64: 2026-11-18: P10.6 `tests/binary.rs`, all 29
+
+- Did:
+  - `testdata/rgtest-data/sherlock-nul.txt` (new): ripgrep's `tests/data/sherlock-nul.txt`
+    (90 KB, NUL byte after the first 64 KB buffer), committed since `reference/` is not.
+  - `testdata/diff/rgtest-binary.sh` (new): the 20 `--no-mmap` `rgtest!` cases, each in a fresh
+    directory holding the haystack as `hay` (a local `hay` helper); `after_match1_stdin` uses
+    `t_stdin`. 1 waits (`matching_files_inconsistent_with_count`, `--sort`, P11.9); 8 not
+    applicable (`mmap_*`, D-009).
+  - All passed on the first run; no port changes were needed.
+  - TESTING.md: status row (20 / 1 / 8 of 29), lists by name, fixture note (replaces the
+    "wanted later" 64 KB NUL file). CLAUDE.md layout: `testdata/rgtest-data/`.
+- Tests:
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all suites 0 failed; skips unchanged (`automata-nfa` 3,
+    `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh testdata/diff/rgtest-binary.sh`: `difftest: 20 passed, 0 failed`.
+    Not vacuous: with `LEANGREP=/usr/bin/true`, 1 passed (`-q`), 19 failed; with `LEANGREP` set
+    to rg itself, 20 pass.
+  - `scripts/difftest.sh` (all): `difftest: 331 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P10.6. Phase 10 is complete.
+- Stubs: unchanged. Performance notes: none.
+- Next: **P11.1** (Colour A: termcolor's ANSI writer).

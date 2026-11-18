@@ -304,7 +304,7 @@ Rust paths are relative to `reference/ripgrep/tests/`.
 | `misc.rs` | 906 | `testdata/diff/rgtest-misc.sh` | P10.1, P10.2 | done | All 95 accounted for: 56 ported and passing, 28 wait for later-tier flags, 11 not applicable (skip tier); TESTING.md section 5. |
 | `feature.rs` | 871 | `testdata/diff/rgtest-feature.sh` | P10.3 | done | All 82 accounted for: 18 ported and passing, 56 wait for later-tier features, 8 not applicable; TESTING.md section 5. |
 | `regression.rs` | 1,281 | `testdata/diff/rgtest-regression.sh` | P10.4, P10.5 | done | All 110 accounted for: 71 ported and passing, 34 wait for later-tier features, 5 not applicable (PCRE2 only); TESTING.md section 5. |
-| `binary.rs` | 288 | `testdata/diff/rgtest-binary.sh` | P10.6 | not started |  |
+| `binary.rs` | 288 | `testdata/diff/rgtest-binary.sh`, `testdata/rgtest-data/` | P10.6 | done | All 29 accounted for: 20 ported and passing, 1 waits for `--sort`, 8 not applicable (`--mmap`, D-009); TESTING.md section 5. |
 | `multiline.rs` | 92 | `testdata/diff/rgtest-multiline.sh` | P11.7 | not started |  |
 | `json.rs` | 353 | `testdata/diff/rgtest-json.sh` | P11.8 | not started |  |
 | `hay.rs` | 16 | `testdata/diff/rgtest-*.sh` | P10.1 | done | The `SHERLOCK` text, defined at the top of each case file that needs it. |

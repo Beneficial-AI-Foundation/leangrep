@@ -83,6 +83,7 @@ testdata/regex/          regex test data as JSON (generated, committed)
 testdata/golden/         golden data from the reference crates (generated, committed)
 testdata/fixtures/       directory trees for differential tests
 testdata/diff/           differential test case files
+testdata/rgtest-data/    data files from ripgrep's tests/data/ used by the case files
 tools/oracle/            Rust helper that produces golden data (TESTING.md section 3)
 scripts/                 fetch-reference, gen-regex-testdata, gen-unicode-tables, gen-golden, syntax-corpus,
                          unicode-class-corpus, glob-corpus, difftest, lint
