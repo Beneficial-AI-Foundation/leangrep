@@ -27,6 +27,7 @@ import Tests.Glob
 import Tests.IgnoreTypes
 import Tests.Gitignore
 import Tests.IgnoreDir
+import Tests.Walk
 import Tests.Memchr
 import Tests.RegexSuite
 
@@ -63,6 +64,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("gitignore", Tests.Gitignore.run),
   ("ignore-types", Tests.IgnoreTypes.run),
   ("ignore-dir", Tests.IgnoreDir.run),
+  ("walk", Tests.Walk.run),
   ("regex", Tests.RegexSuite.run)
 ]
 

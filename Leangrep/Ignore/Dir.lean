@@ -344,4 +344,31 @@ def matchedDirEntry (self : Ignore) (path : String) (isDir : Bool) : Match Ignor
 
 end Ignore
 
+/-- The contract of the pure half of the crate (`Ignore/Api.lean`). -/
+def api : Api Gitignore GitignoreBuilder Override OverrideBuilder Types TypesBuilder Ignore where
+  gitignore := {
+    empty := .empty, builderNew := GitignoreBuilder.new,
+    caseInsensitive := GitignoreBuilder.caseInsensitive,
+    allowUnclosedClass := GitignoreBuilder.allowUnclosedClass,
+    addLine := GitignoreBuilder.addLine, add := GitignoreBuilder.add,
+    build := GitignoreBuilder.build, path := Gitignore.path, isEmpty := Gitignore.isEmpty,
+    len := Gitignore.len, numIgnores := Gitignore.numIgnores,
+    numWhitelists := Gitignore.numWhitelists, matched := Gitignore.matched,
+    matchedPathOrAnyParents := Gitignore.matchedPathOrAnyParents }
+  overrides := {
+    empty := .empty, builderNew := OverrideBuilder.new, add := OverrideBuilder.add,
+    caseInsensitive := OverrideBuilder.caseInsensitive,
+    allowUnclosedClass := OverrideBuilder.allowUnclosedClass, build := OverrideBuilder.build,
+    path := Override.path, isEmpty := Override.isEmpty, numIgnores := Override.numIgnores,
+    numWhitelists := Override.numWhitelists, matched := Override.matched }
+  types := {
+    empty := .empty, builderNew := TypesBuilder.new, addDefaults := TypesBuilder.addDefaults,
+    add := TypesBuilder.add, addDef := TypesBuilder.addDef, select := TypesBuilder.select,
+    negate := TypesBuilder.negate, clear := TypesBuilder.clear, build := TypesBuilder.build,
+    isEmpty := Types.isEmpty, len := Types.len, definitions := Types.definitions,
+    matched := Types.matched }
+  dir := {
+    build := IgnoreBuilder.build, addParents := Ignore.addParents, addChild := Ignore.addChild,
+    parent := Ignore.parent, isRoot := Ignore.isRoot, matchedDirEntry := Ignore.matchedDirEntry }
+
 end Leangrep.Ignore

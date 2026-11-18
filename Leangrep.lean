@@ -78,6 +78,8 @@ import Leangrep.Ignore.Dir
 import Leangrep.Ignore.IO.Dir
 import Leangrep.Ignore.IO.Gitignore
 import Leangrep.Ignore.IO.Api
+import Leangrep.Walkdir
+import Leangrep.Ignore.IO.Walk
 
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.

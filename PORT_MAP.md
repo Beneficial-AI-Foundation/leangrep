@@ -240,14 +240,14 @@ Rust paths are relative to `reference/ripgrep/crates/ignore/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `src/lib.rs` | 352 | `Leangrep/Ignore.lean` | P1.7, P8.1 | in progress | `Match` and `Error` done (P1.7; `Error.io` holds a message). `PartialErrorBuilder` (an `Array Error`) done (P8.1). `from_walkdir` with the walker (P8.5). |
+| `src/lib.rs` | 352 | `Leangrep/Ignore.lean`, `Ignore/IO/Walk.lean` | P1.7, P8.1, P8.5 | done | `Match` and `Error` done (P1.7; `Error.io` holds a message). `PartialErrorBuilder` (an `Array Error`) done (P8.1). `from_walkdir` is `Error.fromWalkdir` in `IO/Walk.lean` (P8.5), so the pure root does not import the walker. `Ignore.api` is at the end of `Ignore/Dir.lean`. |
 | `src/gitignore.rs` | 438 | `Leangrep/Ignore/Gitignore.lean`, `Ignore/Api.lean`, `Ignore/IO/Gitignore.lean` | P1.7, P8.1, P8.4 | done | `Gitignore`, `GitignoreBuilder` done (P8.1). `add` takes the file's contents (D-005). P8.4: `parse_excludes_file`/`expand_tilde` pure (home passed in); `Gitignore::new`, `global`, `build_global`, `add(path)` (`addPath`) and the git configuration readers in `IO/Gitignore.lean`; `home_dir` is `$HOME` only. |
 | `src/pathutil.rs` | 91 | `Leangrep/Ignore/Pathutil.lean` | P8.1 | done | Unix `strip_prefix`, `is_file_name`, `file_name` done, plus the `Path::parent` and `== "."` that gitignore.rs needs. `is_hidden` and `Path::join` are in `Ignore/Dir.lean` (P8.3), on the path. |
 | `src/overrides.rs` | 86 | `Leangrep/Ignore/Overrides.lean`, `Ignore/Api.lean` | P1.7, P8.2 | done | `Override.Glob` done (P1.7); `Override`, `OverrideBuilder` (P8.2). `case_insensitive` returns the builder. |
 | `src/types.rs` | 344 | `Leangrep/Ignore/Types.lean`, `Ignore/Api.lean` | P1.7, P8.2 | done | `Types.FileTypeDef`, `Types.Glob` done (P1.7); `Types`, `TypesBuilder`, `Selection` (P8.2). Definitions in a `Std.TreeMap`, so `select all` goes in name order (Rust: hash order). |
 | `src/default_types.rs` | 322 | `Leangrep/Ignore/DefaultTypes.lean` | P8.2 | done | `DEFAULT_TYPES` as a Lean literal (219 entries), generated once from the Rust file. Its two sortedness tests are in `ignore-types`. |
 | `src/dir.rs` | 788 | `Leangrep/Ignore/Dir.lean`, `Ignore/Api.lean`, `Ignore/IO/Dir.lean` | P1.7, P8.3, P8.4 | done | `IgnoreMatch`, `IgnoreOptions` with defaults, `IgnoreBuilder` done (P1.7). Reads through `FileSystem m` (D-005); `IO/Dir.lean` is its `IO` instance. P8.3: `Ignore`, `IgnoreInner` (parent by value), `IgnoreBuilder.new`/`build`, `add_child`, `create_gitignore`, `resolve_git_commondir`, `matched`, `matched_ignore` (absolute-parent half included), `matched_dir_entry`. P8.4: `add_parents`. Parent-matcher cache and `add_child_with_entries` not ported (performance only). |
-| `src/walk.rs` | 1,397 | `Leangrep/Ignore/IO/Walk.lean`, `Ignore/IO/Api.lean` | P1.7, P8.5 | in progress | `DirEntry`, `WalkConfig` with defaults and the depth and `standard_filters` setters done (P1.7). Serial walker only; `WalkParallel` skipped (out of scope). |
+| `src/walk.rs` | 1,397 | `Leangrep/Ignore/IO/Walk.lean`, `Ignore/IO/Api.lean` | P1.7, P8.5 | done | `DirEntry`, `WalkConfig` with defaults and the depth and `standard_filters` setters done (P1.7). P8.5: `build` (with `add_ignore` and the global gitignore of `build_with_cwd`), `Walk.next`, `WalkEventIter`, `skip_entry`, `walkdir_is_dir`, `stdout_handle`/`path_equals` by `realPath` (D-014), `skip_filesize`, `Ignore.IO.api`. An exit at the root matcher stays there (Rust panics; `min_depth` only). Serial walker only; `WalkParallel` skipped (out of scope). |
 | `tests/` | 236 | `Tests/`, `testdata/ignore/` | P8.1 | done | Both test files ported into suite `gitignore`; their `.gitignore` data files copied to `testdata/ignore/`. |
 
 ## walkdir 2.5.0, same-file 1.0.6
@@ -256,11 +256,11 @@ Rust paths are relative to `reference/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `walkdir-2.5.0/src/lib.rs` | 532 | `Leangrep/Walkdir.lean` | P8.5 | not started | Symlink following and sorting in P11.9. |
-| `walkdir-2.5.0/src/dent.rs` | 210 | `Leangrep/Walkdir.lean` | P8.5 | not started |  |
-| `walkdir-2.5.0/src/error.rs` | 126 | `Leangrep/Walkdir.lean` | P8.5 | not started |  |
+| `walkdir-2.5.0/src/lib.rs` | 532 | `Leangrep/Walkdir.lean` | P8.5 | done | `WalkDir`, `IntoIter` (`next`, `skip_current_dir`, `handle_entry`, `push`, `pop`, `follow`, `check_loop` by `realPath`, D-014). Directories read whole at push (no `max_open`). Sorting by file name only. Not ported: `contents_first`, `same_file_system`, `FilterEntry`. |
+| `walkdir-2.5.0/src/dent.rs` | 210 | `Leangrep/Walkdir.lean` | P8.5 | done | File type from `symlinkMetadata`; no `metadata`/`ino`. |
+| `walkdir-2.5.0/src/error.rs` | 126 | `Leangrep/Walkdir.lean` | P8.5 | done | I/O errors hold a message. |
 | `walkdir-2.5.0/src/util.rs` | 20 | - | - | skipped | Device numbers; Lean cannot read them (D-014). |
-| `walkdir-2.5.0/src/tests/` | 1,059 | `Tests/` | P8.5, P11.9 | not started | Source of walker cases. |
+| `walkdir-2.5.0/src/tests/` | 1,059 | `Tests/` | P8.5, P11.9 | in progress | Covered through ignore's `walk.rs` tests in suite `walk` (P8.5); its own cases not ported yet. |
 | `same-file-1.0.6/src/` | 340 | - | - | skipped | Needs device and inode numbers; replaced by `realPath` comparison (D-014). |
 
 ## termcolor 1.4.1, lexopt 0.3.2

@@ -821,7 +821,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   (`absolute_parent_matchers_are_cached_across_roots` tests a cache; port it only if the cache
   is ported.)
 
-### P8.5 `[ ]` Walker
+### P8.5 `[x]` Walker
 - Depends on: P8.4
 - Rust: `walkdir-2.5.0/src/lib.rs`, `dent.rs`; `ripgrep/crates/ignore/src/walk.rs` (serial
   half)
@@ -834,6 +834,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `explicit_ignore`, `explicit_ignore_exclusive_use`, `gitignore_parent`, `max_depth`,
   `min_depth`, `filter`, `empty`. Left for Phase 11: `max_filesize`, `symlinks`,
   `first_path_not_symlink`, `symlink_loop`. Never: `same_file_system`.
+- Note (session 52): walkdir's link following, loop check, sorting, `max_filesize` and
+  `skip_stdout` were small enough to port with the walker, so the four Phase 11 tests (and
+  `from_iter`) already pass in suite `walk`. P11.9 is left with the CLI flags.
 
 ---
 

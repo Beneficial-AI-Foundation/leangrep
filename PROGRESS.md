@@ -19,6 +19,12 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts from this list.
 
+- **Walker stats (P8.5).** `Walkdir.lean` takes each entry's file type from an `lstat`
+  (`symlinkMetadata`) where Rust reads `d_type` from `readdir`, and reads a whole directory
+  when it is pushed. With `skipStdout` and stdout a file, every entry costs a `realPath`
+  (Rust compares inodes first). Upgrade path: `d_type` and `fstat` through FFI (a proposal,
+  D-014).
+
 - **A new cache per `meta` search (P3.11).** `Meta.Regex.isMatch`, `find`, `search` and the
   other searches without `With` build a new `Cache` each call, which allocates the PikeVM's
   two slot tables (states × slots each). Rust takes one from a pool. grep-regex searches line
@@ -2429,3 +2435,47 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added. Performance notes: `add_parents` re-reads every parent's ignore files
   per root (no `compiled` cache); fine for a handful of roots.
 - Next: **P8.5** (the walker: `Walkdir.lean`, `Ignore/IO/Walk.lean`, `Ignore.api`, suite `walk`).
+
+### Session 52: 2026-11-18: P8.5 Walker
+
+- Did:
+  - `Leangrep/Walkdir.lean` (new, walkdir `lib.rs`, `dent.rs`, `error.rs`): `Error`
+    (`ErrorInner.io` holds a message, `loop`), `DirEntry` (type from `symlinkMetadata`),
+    `WalkDir` with `min_depth`/`max_depth` clamping, `followLinks`, `sortByFileName`;
+    `IntoIter` with `next`, `skip_current_dir`, `handle_entry` (root links always followed),
+    `push` (the directory read whole; sorting is stable, errors first), `pop`, `follow`,
+    `check_loop` by `realPath` (D-014). Not ported: `contents_first`, `same_file_system`,
+    `max_open`, `FilterEntry`.
+  - `Leangrep/Ignore/IO/Walk.lean` (new, serial half of `walk.rs`): `WalkConfig.build`
+    (reads the `add_ignore` files and returns their errors; builds the global gitignore as
+    `build_with_cwd` does; a root that is a file gets `follow_links`), `Walk.next`,
+    `WalkEventIter`, `skip_entry`, `should_skip_entry`, `walkdir_is_dir`, `stdout_handle` and
+    `path_equals` by `realPath`, `skip_filesize`, `Error.fromWalkdir`, `DirEntry.newWalkdir`
+    and `fileName`, and `Ignore.IO.api`.
+  - `Leangrep/Ignore/Dir.lean`: `Ignore.api`, the pure contract.
+  - Divergence: on an exit event at the root matcher the walk keeps the root where Rust's
+    `parent().unwrap()` panics. Found by `min_depth` 3 under a temporary directory one level
+    below `/tmp` (Rust's own test uses `/tmp/rust-ignore/N`, one level deeper, which hides it):
+    with `min_depth`, skipped directories still produce exits, which pop into the absolute
+    parents and past them. rg has no `--min-depth` flag, so rg is not affected.
+  - Lean parse gotcha: a multi-line structure instance as a function argument or inside
+    `return (...)` failed to parse ("expected '}'") at the line-ending comma; binding it with
+    `let x : T := { ... }` first works.
+  - `Tests/Walk.lean` (new, suite `walk`): the 11 tests PLAN.md names, plus `from_iter`,
+    `max_filesize`, `symlinks`, `first_path_not_symlink`, `symlink_loop` (so P11.9 only needs
+    its flags), plus extras: sorted order and depths, roots in order with `-` as stdin, a file
+    root, a missing root's error, a symlinked root, a hidden root, overrides, types, a missing
+    `add_ignore` file, an unreadable directory (`no_read_permissions`' point). Serial only.
+- Tests:
+  - `lake build`: `Build completed successfully (241 jobs).`
+  - `lake test` (all 0 failed): every suite as in session 51, plus
+    `walk: 53 passed, 0 failed, 0 skipped`.
+  - Mutation checks, then reverted: skipped directories still descended (1 failed); no loop
+    check (1 failed); roots not exempt from skipping (1 failed, after adding the hidden-root
+    extra; it survived before).
+  - `scripts/difftest.sh`: `difftest: 66 passed, 53 failed` (unchanged; the rest need Phase 9).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: `same_file_system` (never), the parallel walker (out of scope), walkdir's own test
+  cases (ignore's cover the paths rg uses).
+- Stubs: none added. Performance notes: walker stats (above).
+- Next: **P9.1** (the argument lexer, `Leangrep/Lexopt.lean`, suite `lexopt`).
