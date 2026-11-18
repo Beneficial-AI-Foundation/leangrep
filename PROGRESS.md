@@ -9,7 +9,7 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 | Where | What it does now | Replaced by |
 |---|---|---|
-| `Leangrep/Searcher.lean` (`searchReader`, `searchSlice`) | A search that needs the multi-line strategy returns an error. | P11.6 |
+| `Leangrep/Searcher.lean` (`searchReaderWith`, `searchSlice`) | A search that needs the multi-line strategy returns an error. | P11.6 |
 | `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable while the searcher refuses multi-line. | P11.7 |
 | `Leangrep/Printer/Standard.lean` (`writeExceededLine`) | `maxColumnsPreview` returns an error (needs grapheme segmentation). | P11.4 |
 | `Leangrep/Printer/Standard.lean` (`StandardSink.replace`) | A `replacement` returns an error. | P11.3 |
@@ -48,11 +48,13 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   engine's `Input` whose ends look-around treats as the haystack's ends. Measured in P5.3:
   `big1` (1 MB, 262,000 lines) in the every-line-is-candidate configuration makes one such
   copy per line and takes most of `searcher-glue`'s 4.5 s.
-- **Per-search allocation and line copies (P1.6).** `Searcher` holds only its `Config`; Rust
-  also keeps its line, decode and multi-line buffers for reuse between searches, so each
-  search here allocates a fresh line buffer. `SinkMatch.bytes` and every `SinkContext.bytes`
-  are copies of a line out of the buffer. Upgrade path: a buffer in `Searcher` reused by the
-  next search, and the slice view of the note above.
+- **Line copies, and one buffer copy per search (P1.6, P10R.3).** `SinkMatch.bytes` and
+  every `SinkContext.bytes` are copies of a line out of the buffer. The line buffer itself is
+  kept between searches since P10R.3, because its size changes the results (it was listed
+  here as a matter of speed only, which was wrong). What is left is speed: the search worker
+  still holds the buffer while a search writes to it, so the first write of each search
+  copies it whole (64 KiB, or the size a long line grew it to). Upgrade path: take the buffer
+  out of the worker for the search, and the slice view of the note above.
 - **Line buffer copies (P5.6).** `LineBuffer.fill` gets each read as a new `ByteArray` from
   the `Reader` and copies it into the buffer (`copySlice`), and `buffer` returns a copy
   (`extract`) of the unconsumed lines; Rust reads into the buffer's free space and lends a
@@ -2950,3 +2952,60 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: unchanged. Performance notes: none.
 - Next: **P10R.3** (line buffer kept between searches; stdin reads). P10R.4 to P10R.6 are
   also unblocked.
+
+### Session 68: 2026-11-18: P10R.3 Line buffer kept between searches; stdin reads
+
+- Did:
+  - Bug A. `searchReaderWith` (`Leangrep/Searcher.lean`) is `search_reader` with the line
+    buffer as a parameter and a result; `ReadByLine.run` (`Glue.lean`) returns the buffer
+    the search left. `searchPath` and `searchFile` (`Searcher/IO.lean`) pass it through.
+    `Core.SearchWorker` has a `lineBuffer` field, built from the searcher's configuration
+    and replaced after each search. `searchReader` is `searchReaderWith` on a new buffer, so
+    `Searcher/Api.lean` is unchanged and no proposal was needed; the shape is recorded in
+    D-005 ("Line buffer").
+  - Bug B. The cause is the one P10R.3 guessed: Rust's `Stdin` is a process-wide `BufReader`
+    of 8 KiB. The searcher's BOM peek asks for 3 bytes, which fills that buffer with 8192;
+    the line buffer's next read gets the 8189 left, whatever its size; only then do reads of
+    8 KiB or more go straight to the descriptor. `Searcher.Stdin` (`Searcher/IO.lean`) ports
+    `BufReader::read`; its read-ahead is an `initialize`d `IO.Ref`, process-wide as in Rust.
+    That matters: `printf 'a\nb\na\n' | rg -m1 a - -` prints `a` twice, because the second
+    search reads what the first left in the buffer. The `Reader IO.FS.Stream` instance had
+    no other user and is gone.
+  - Records corrected: the header of `Searcher/Searcher.lean` and the Performance note
+    "Per-search allocation and line copies", which both called the kept buffer a matter of
+    speed.
+- Deviations from the Rust structure (rule 5), in the module headers too: the line buffer
+  is not inside `Searcher` (a Lean `Searcher` is the value every sink call receives; and
+  `LineBuffer.lean` imports the module that defines it), so the search worker holds it.
+- Tests:
+  - `testdata/diff/core-binary.sh`, 8 new cases: `needle l b`, `needle b l`, `-c y l b b`,
+    a directory with `l` and `b`, a directory with two files that each have a match, a long
+    line and a NUL (it tells the buffers apart whichever file the walk yields first), `s4`
+    and the offset-8087 variant through `t_stdin`, and `-m1 a - -`.
+    `scripts/difftest.sh testdata/diff/core-binary.sh`: `difftest: 17 passed, 0 failed`.
+    Against the code before the fix: `13 passed, 4 failed` (`needle l b`, both directories,
+    `s4`); the other four are controls and pass either way.
+  - `Tests/SearcherMod.lean`, 6 new checks with expected values worked out from
+    `line_buffer.rs`, `glue.rs` and `BufReader::read`: the buffer is 3 × 64 KiB after a
+    70000-byte line; the next search on it meets the NUL in its first fill and reports
+    nothing; a new buffer reports the match; six reads from `Stdin` return 3, 8189, 100,
+    8092, 3616 and 0 bytes.
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all 35 suites 0 failed; `searcher-mod: 18 passed, 0 failed, 0
+    skipped`; skips unchanged (`automata-nfa` 3, `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 348 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done, open problems:
+  - A search that fails returns no line buffer, so the worker keeps the one from before
+    that search; Rust keeps what the failed search grew. It shows only after a read error
+    that comes later than a line longer than the buffer. Marked `ponytail:` in `Glue.lean`.
+  - On a pipe, `h.read n` waits for `n` bytes or the end, where Rust's `read` returns what
+    the pipe holds. So for piped stdin the pieces, and with them where binary detection
+    stops, can differ from rg, as they can between two runs of rg. The difftests read stdin
+    from a file, where both are exact.
+  - `searchSlice` on a slice with a BOM uses a new line buffer. `leangrep` never calls it.
+- Stubs: none added or removed; the multi-line stub of `searchReader` is now in
+  `searchReaderWith` (row updated). Performance notes: "Per-search allocation and line
+  copies" rewritten as "Line copies, and one buffer copy per search" (marked `ponytail:` in
+  `Core/Search.lean`).
+- Next: **P10R.4** (write errors on stdout). P10R.5 and P10R.6 are also unblocked.

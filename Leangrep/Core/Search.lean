@@ -21,6 +21,8 @@ Deliberate differences from the Rust:
 - `search_path` and `search_reader` (the free functions) are one `searchWith`, which takes the
   search to run on the printer's sink; Rust repeats the same body per printer and reader.
 - `search` returns the updated worker (Rust's `&mut self`), and errors as their message.
+- The worker keeps the searcher's line buffer between searches (`lineBuffer`; in Rust it is
+  inside the `Searcher`, see `Leangrep/Searcher.lean`).
 -/
 namespace Leangrep.Core
 
@@ -53,36 +55,40 @@ structure SearchWorker where
   config : SearchWorkerConfig
   matcher : PatternMatcher
   searcher : Searcher
+  /-- Rust's `Searcher.line_buffer`: it keeps the size one search grew it to for the next. -/
+  lineBuffer : Searcher.LineBuffer
   printer : Printer
   wtr : Cli.StandardStream
 
 /-- `SearchWorkerBuilder::build`. -/
 def SearchWorkerBuilder.build (self : SearchWorkerBuilder) (matcher : PatternMatcher)
     (searcher : Searcher) (printer : Printer) (wtr : Cli.StandardStream) : SearchWorker :=
-  { config := self.config, matcher, searcher, printer, wtr }
+  { config := self.config, matcher, searcher, lineBuffer := searcher.config.lineBuffer, printer,
+    wtr }
 
 namespace SearchWorker
 
 /-- `search_path` / `search_reader`: run `run` on the printer's sink for `path`, write the
-output, and keep the printer's new state. -/
+output, and keep the new state of the printer and the line buffer. -/
 def searchWith (self : SearchWorker) (path : String)
-    (run : {S : Type} → [Searcher.Sink S IO] → S → IO (Except Searcher.SinkError S)) :
+    (run : {S : Type} → [Searcher.Sink S IO] → S →
+      IO (Except Searcher.SinkError (S × Searcher.LineBuffer))) :
     IO (Except String (SearchResult × SearchWorker)) := do
   match self.printer with
   | .standard p =>
     match ← run (p.sinkWithPath self.matcher path) with
     | .error e => return .error e
-    | .ok sink =>
+    | .ok (sink, lineBuffer) =>
       let (bytes, p) := sink.standard.takeOutput
       self.wtr.write bytes
-      return .ok ({ hasMatch := sink.hasMatch }, { self with printer := .standard p })
+      return .ok ({ hasMatch := sink.hasMatch }, { self with printer := .standard p, lineBuffer })
   | .summary p =>
     match ← run (p.sinkWithPath self.matcher path) with
     | .error e => return .error e
-    | .ok sink =>
+    | .ok (sink, lineBuffer) =>
       let (bytes, p) := sink.summary.takeOutput
       self.wtr.write bytes
-      return .ok ({ hasMatch := sink.hasMatch }, { self with printer := .summary p })
+      return .ok ({ hasMatch := sink.hasMatch }, { self with printer := .summary p, lineBuffer })
 
 /-- `search`: binary detection by whether the haystack was given explicitly, then stdin or
 the file. -/
@@ -94,11 +100,14 @@ def search (self : SearchWorker) (haystack : Haystack) :
   let self := { self with searcher := self.searcher.setBinaryDetection bin }
   let searcher := self.searcher
   let matcher := self.matcher
+  -- ponytail: `self` still holds the buffer while the search writes to it, so the first write
+  -- of each search copies it whole; take it out of the worker for the search (Phase 12).
+  let lineBuffer := self.lineBuffer
   if haystack.isStdin then
-    let stdin ← IO.getStdin
-    self.searchWith path fun sink => searcher.searchReader matcher stdin sink
+    self.searchWith path fun sink =>
+      searcher.searchReaderWith matcher Searcher.Stdin.mk sink lineBuffer
   else
-    self.searchWith path fun sink => searcher.searchPath matcher path sink
+    self.searchWith path fun sink => searcher.searchPath matcher path sink lineBuffer
 
 end SearchWorker
 

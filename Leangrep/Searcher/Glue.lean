@@ -6,7 +6,8 @@ Port of `ripgrep/crates/searcher/src/searcher/glue.rs`: the strategies that driv
 `ReadByLine` (P5.7) and `SliceByLine` (P5.3); `MultiLine` comes with P11.6.
 
 Deliberate differences from Rust:
-- `run` returns the sink's final value (D-005).
+- `run` returns the sink's final value (D-005). `ReadByLine.run` also returns the line buffer
+  as the search left it, for the next search (P10R.3; see `searchReaderWith`).
 - `ReadByLine` owns its `LineBufferReader`; its `fill` runs in `CoreM` and returns the new
   reader. Its loop over `fill` is a `repeat`: how many fills a reader needs is unknown.
 - `ReadByLine.fill`'s `assert!` (the core consumed the whole buffer) is not checked.
@@ -54,8 +55,8 @@ private def fill (rdr : LineBufferReader R) : CoreM M S m (Bool × LineBufferRea
     return (false, rdr.consume oldBufLen)
   return (true, rdr)
 
-def run (self : ReadByLine M R S) : m (Except SinkError S) := do
-  let search : CoreM M S m Unit := do
+def run (self : ReadByLine M R S) : m (Except SinkError (S × LineBuffer)) := do
+  let search : CoreM M S m LineBuffer := do
     let mut rdr := self.rdr
     if ← Core.begin then
       repeat
@@ -66,7 +67,12 @@ def run (self : ReadByLine M R S) : m (Except SinkError S) := do
           rdr := rdr.consume (← get).pos
           break
     Core.finish rdr.absoluteByteOffset rdr.binaryByteOffset
-  return (← (search.run self.core).run).map (·.2.sink)
+    return rdr.lineBuffer
+  -- ponytail: a failed search returns no line buffer, so its caller keeps the one from before
+  -- the search, and Rust keeps what the failed search grew (seen only after a read error past
+  -- a line longer than the buffer). Upgrade: return the buffer beside the error, up to
+  -- `SearchWorker.search`.
+  return (← (search.run self.core).run).map fun (lineBuffer, core) => (core.sink, lineBuffer)
 
 end ReadByLine
 

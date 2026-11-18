@@ -8,6 +8,12 @@ file are in `Searcher/Searcher.lean` (D-005, module split); searching a path or 
 is in the I/O module beside this one.
 
 Deliberate differences from Rust:
+- Rust's `Searcher` owns its line buffer and every `search_reader` reuses it. A Lean `Searcher`
+  is its configuration, a value every sink call receives, so the buffer is a parameter:
+  `searchReaderWith` takes the line buffer and returns it, and whoever runs several searches
+  keeps it in between (`Core.SearchWorker`). `searchReader`, the entry point of `Api`, is
+  `searchReaderWith` on a new buffer: the first search of a new Rust searcher. So is
+  `searchSlice` when a BOM sends it to the reader.
 - Transcoding (`encoding_rs_io::DecodeReaderBytes`) is replaced by `BomReader`, which only
   strips a UTF-8 BOM when BOM sniffing is on, which is what Rust's decoder does with
   `utf8_passthru` and no explicit encoding. UTF-16 is not transcoded (D-017, P11.14): such
@@ -100,16 +106,26 @@ def checkConfig (self : Searcher) (matcher : M) : Except ConfigError Unit := do
 def sliceNeedsTranscoding (self : Searcher) (slice : ByteArray) : Bool :=
   self.config.bomSniffing && sliceHasBom slice
 
-/-- Search a reader incrementally and report to the sink. Returns the sink's final value. -/
-def searchReader [Reader R m] (self : Searcher) (matcher : M) (readFrom : R) (writeTo : S) :
-    m (Except SinkError S) := do
+/-- `search_reader` on a line buffer kept from the searcher's last search (at first
+`self.config.lineBuffer`). Returns the sink's final value and the line buffer for the next
+search. The buffer matters to the results, not only to speed: `clear` keeps the size it grew
+to for a long line, a bigger buffer reads more of the next input at once, and binary
+detection looks at what one read brought in. -/
+def searchReaderWith [Reader R m] (self : Searcher) (matcher : M) (readFrom : R) (writeTo : S)
+    (lineBuffer : LineBuffer) : m (Except SinkError (S × LineBuffer)) := do
   if let .error e := self.checkConfig matcher then return .error (toString e)
   -- STUB: the multi-line strategy (P11.6).
   if self.multiLineWithMatcher matcher then
     return .error "multi-line search is not implemented yet"
   let decoder : BomReader R := { rdr := readFrom, stripBom := self.config.bomSniffing }
-  let rdr := LineBufferReader.new decoder self.config.lineBuffer
+  -- `Searcher::set_binary_detection` sets the line buffer's detection too.
+  let rdr := LineBufferReader.new decoder (lineBuffer.setBinaryDetection self.config.binary)
   (ReadByLine.new self matcher rdr writeTo).run
+
+/-- Search a reader incrementally and report to the sink. Returns the sink's final value. -/
+def searchReader [Reader R m] (self : Searcher) (matcher : M) (readFrom : R) (writeTo : S) :
+    m (Except SinkError S) :=
+  (·.map (·.1)) <$> self.searchReaderWith matcher readFrom writeTo self.config.lineBuffer
 
 /-- Search a slice held in memory and report to the sink. Returns the sink's final value. -/
 def searchSlice (self : Searcher) (matcher : M) (slice : ByteArray) (writeTo : S) :

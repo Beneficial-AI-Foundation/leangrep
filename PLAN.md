@@ -977,7 +977,7 @@ global conditions: no difftest case outside `later.sh` fails.
   top and in `sub/`, a link to itself); without the fix the no-path and `./` cases fail.
   `walk` also checks a self-loop and a link to the stdout file itself.
 
-### P10R.3 `[ ]` Line buffer kept between searches; stdin reads
+### P10R.3 `[x]` Line buffer kept between searches; stdin reads
 - Depends on: P10R.1
 - Bug A: Rust keeps one `LineBuffer` per `Searcher` (`searcher/mod.rs:619,760`), and
   `clear()` keeps the grown allocation (`line_buffer.rs:335`). After a line over 64 KiB, later
@@ -999,6 +999,12 @@ global conditions: no difftest case outside `later.sh` fails.
 - Done when: `testdata/diff/core-binary.sh` has the two-file case in both orders, the
   directory case, the `s4` case through `t_stdin`, and the offset-8087 variant, all passing;
   `lake test -- searcher` passes with 0 failed.
+- Note (session 68): `Api.lean` is unchanged. `searchReaderWith` takes the line buffer and
+  returns it, `searchReader` is that on a new buffer, and `Core.SearchWorker` keeps the
+  buffer between searches (D-005, "Line buffer"). Bug B is the 8 KiB `BufReader` of Rust's
+  `Stdin`, confirmed: the searcher's 3-byte BOM read fills it, and the next read gets the
+  8189 bytes left. `Searcher.Stdin` ports it, with the buffer process-wide as in Rust. Open:
+  a search that fails keeps the buffer from before it (`ponytail:` in `Glue.lean`).
 
 ### P10R.4 `[ ]` Write errors on stdout
 - Depends on: P10R.1

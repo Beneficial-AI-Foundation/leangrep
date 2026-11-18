@@ -3,8 +3,10 @@ import Tests.SearcherUtil
 
 /-!
 Suite `searcher-mod`: the tests of `ripgrep/crates/searcher/src/searcher/mod.rs`, extra checks
-on BOM stripping through the reader, and searches of a temporary file through
-`Searcher/IO.lean` (P5.7).
+on BOM stripping through the reader, searches of a temporary file through
+`Searcher/IO.lean` (P5.7), and the line buffer kept between searches and the `Stdin` reader
+(P10R.3). The expected values of the last two follow from `line_buffer.rs`, `glue.rs` and
+`BufReader::read`; `testdata/diff/core-binary.sh` checks the same against rg.
 
 `uft8_bom_sniffing` keeps Rust's spelling. Only its UTF-8 part exists in Rust; UTF-16 is
 P11.14.
@@ -84,13 +86,53 @@ def run : TestM Unit := do
   let exp := "1:0:For the Doctor Watsons of this world, as opposed to the Sherlock\n" ++
     "3:129:be, to a very large extent, the result of luck. Sherlock Holmes\n" ++
     "\nbyte count:366\n"
-  checkEq "io searchPath" (output (← Searcher.new.searchPath sherlock path KitchenSink.new))
-    exp
+  let lb := Searcher.new.config.lineBuffer
+  let sink (r : Except SinkError (KitchenSink × LineBuffer)) := r.map (·.1)
+  checkEq "io searchPath"
+    (output (sink (← Searcher.new.searchPath sherlock path KitchenSink.new lb))) exp
   let file ← IO.FS.Handle.mk path .read
-  checkEq "io searchFile" (output (← Searcher.new.searchFile sherlock file KitchenSink.new))
-    exp
+  checkEq "io searchFile"
+    (output (sink (← Searcher.new.searchFile sherlock file KitchenSink.new lb))) exp
   IO.FS.removeFile path
-  let r ← Searcher.new.searchPath sherlock path KitchenSink.new
+  let r ← Searcher.new.searchPath sherlock path KitchenSink.new lb
   check "io searchPath missing file" (r matches .error _)
+
+  -- The line buffer is kept between searches (P10R.3). A line of 70000 bytes grows it from
+  -- 64 KiB to three times that (`ensure_capacity` adds twice the length), and it stays so.
+  let quit := ({ binary := .quit 0, lineNumber := false } : Config).build
+  let needle := RegexMatcher.new "needle"
+  let long := ("".pushn 'x' 70000 ++ "\n").toUTF8
+  let bin := ("needle\n" ++ String.join (List.replicate 40000 "y\n") ++ "\x00\n").toUTF8
+  let search (haystack : ByteArray) (lb : LineBuffer) :=
+    quit.searchReaderWith needle ({ bytes := haystack } : SliceReader) KitchenSink.new lb (m := Id)
+  let grown ← match search long quit.config.lineBuffer with
+    | .ok (sink, lb) =>
+      checkEq "kept line buffer: long line" sink.asString "\nbyte count:70001\n"
+      pure lb
+    | .error e =>
+      check "kept line buffer: long line" false e
+      pure quit.config.lineBuffer
+  checkEq "kept line buffer: grown" grown.buf.size (3 * DEFAULT_BUFFER_CAPACITY)
+  -- The grown buffer takes the whole next input in one fill, NUL included, so the search
+  -- quits before its first line. A new buffer reads 64 KiB, and the match is reported.
+  checkEq "kept line buffer: binary in the first fill" (output (sink (search bin grown)))
+    "\nbyte count:0\nbinary offset:80007\n"
+  checkEq "new line buffer: match before the binary data"
+    (output (quit.searchReader needle ({ bytes := bin } : SliceReader) KitchenSink.new (m := Id)))
+    "0:needle\n\nbyte count:65535\nbinary offset:80007\n"
+
+  -- `Stdin` (P10R.3): `BufReader::read` with a capacity of 8 KiB. A small read fills the
+  -- buffer, later reads drain it, and a read of at least the capacity on an empty buffer goes
+  -- to the stream.
+  let data : ByteArray := ⟨(Array.range 20000).map (·.toUInt8)⟩
+  let old ← IO.setStdin (IO.FS.Stream.ofBuffer (← IO.mkRef { data }))
+  let mut got : Array ByteArray := #[]
+  for n in [3, 65533, 100, 65536, 65536, 10] do
+    match ← (Reader.read Stdin.mk n : IO _) with
+    | .ok (bytes, _) => got := got.push bytes
+    | .error e => check "stdin read" false e
+  discard <| IO.setStdin old
+  checkEq "stdin read sizes" (got.map (·.size)) #[3, 8189, 100, 8092, 3616, 0]
+  check "stdin read bytes" (got.foldl (· ++ ·) .empty == data)
 
 end Tests.SearcherMod

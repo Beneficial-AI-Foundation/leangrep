@@ -115,6 +115,13 @@ without `reference/`.
     until its search ends. If that matters (a long stream on stdin), the I/O layer can wrap the
     printer's sink in a sink that takes and writes the output after every event; nothing in
     the pure core changes.
+  - **Line buffer** (session 68, P10R.3). Rust's `Searcher` owns one `LineBuffer` and every
+    `search_reader` reuses it; `clear` keeps the size it grew to, which changes how much the
+    next search reads at once and so what binary detection sees. A Lean `Searcher` stays its
+    configuration (every sink call receives it), so the buffer is a parameter:
+    `searchReaderWith` (and `searchPath`, `searchFile`) take the line buffer and return it
+    with the sink, and `Core.SearchWorker` keeps it between searches. `Api.searchReader` is
+    unchanged: `searchReaderWith` on a new buffer.
   - **Module split.** Rust's `sink.rs` and `searcher/mod.rs` import each other. In Lean the
     types the sink sees (`Config`, `BinaryDetection`, `ConfigError`, `Searcher`) are in
     `Searcher/Searcher.lean`, which `Sink.lean` imports, and the search entry points (P5.7)

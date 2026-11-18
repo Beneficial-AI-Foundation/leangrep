@@ -15,7 +15,9 @@ Deliberate differences from Rust:
 - `SearcherBuilder` is `Config` itself: set fields with structure-instance syntax, then call
   `Config.build`.
 - `Searcher` holds only its configuration. Rust also keeps its line, decode and multi-line
-  buffers there for reuse between searches; here each search allocates its own.
+  buffers there for reuse between searches. The line buffer's size changes what a search
+  reads at once, and so its results, so the caller keeps it between searches
+  (`searchReaderWith` in `Leangrep/Searcher.lean`, P10R.3). The other two are not ported.
 - One `BinaryDetection` type serves the searcher and the line buffer (Rust wraps
   `line_buffer::BinaryDetection`, which has the same three cases).
 - Left out as out of scope: `encoding`, `Encoding` and `ConfigError::UnknownEncoding`
