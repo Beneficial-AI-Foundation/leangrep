@@ -1816,3 +1816,38 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing the "done when" line asks for.
 - Stubs: none added or removed. Performance notes: none added.
 - Next: **P4.3** (`RegexMatcher`, `GrepRegex.api`). P5.1 and P5.6 are also unblocked.
+
+### Session 33: 2026-11-18: P4.3 RegexMatcher; finish grep-regex
+
+- Did:
+  - `Leangrep/GrepRegex/Matcher.lean` (new): `RegexMatcherBuilder` (`new`, `build`,
+    `build_many`, `build_literals`, `line_terminator`, `crlf`; the setters that assign one
+    `Config` field are field updates, module header), `RegexMatcher` (`new`,
+    `new_line_matcher`), `RegexCaptures`, and the `Matcher` and `Captures` instances
+    (`find_at`, `new_captures`, `capture_count`, `capture_index`, `captures_at`,
+    `shortest_match_at`, `non_matching_bytes`, `line_terminator`). No `fast_line_regex`
+    (inner literals are Phase 12, marked `ponytail:`), so `find_candidate_line` is the class
+    default, which is Rust's `None` branch.
+  - `Leangrep/GrepRegex.lean` (new): `GrepRegex.api`.
+  - `Tests/GrepRegex.lean`: `word`, `line_terminator`, `line_terminator_error`,
+    `line_terminator_crlf`, `case_smart` of `matcher.rs`, plus 62 checks on the builder's
+    options, the `Matcher` methods and `api`. `candidate_lines` is `#[ignore]` in Rust and
+    not ported.
+- Found (both as in Rust, now tested): a pattern with no meta character skips stripping, so a
+  non-ASCII line terminator is only rejected for patterns that reach the parser; and
+  `shortest_match` reports the leftmost-first end (`search_half` without `earliest`), e.g. 4
+  for `a+` on `baaa`.
+- Tests:
+  - `lake build`: `Build completed successfully (167 jobs).`
+  - `lake test` (exit 0): every suite as in session 32 except
+    `grep-regex: 199 passed, 0 failed, 0 skipped`.
+  - Mutation check, one at a time, then reverted; each caught (1 failure each): line
+    terminator not taken from the configured HIR, `word` checked before `whole_line`,
+    `find_at` ignoring the start, `Captures.len` off by one, no `capture_index`, no
+    `non_matching_bytes`.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none added or removed. Performance notes: none added (the per-search `meta` cache
+  note of P3.11 applies to every `RegexMatcher` search).
+- Next: grep-regex is finished. **P5.1** (Lines) is next; P5.2 and P6.1 are now unblocked too.

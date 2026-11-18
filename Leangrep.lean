@@ -45,6 +45,8 @@ import Leangrep.GrepRegex.Strip
 import Leangrep.GrepRegex.Ban
 import Leangrep.GrepRegex.NonMatching
 import Leangrep.GrepRegex.Config
+import Leangrep.GrepRegex.Matcher
+import Leangrep.GrepRegex
 import Leangrep.Searcher.Searcher
 import Leangrep.Searcher.Sink
 import Leangrep.Searcher.Api

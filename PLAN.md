@@ -599,7 +599,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   that sets it). A one-element class becomes a literal in `Hir.class`, so strip's empty-class
   error is tested on hand-built HIRs.
 
-### P4.3 `[ ]` RegexMatcher; finish grep-regex
+### P4.3 `[x]` RegexMatcher; finish grep-regex
 - Depends on: P4.1, P4.2
 - Rust: `ripgrep/crates/regex/src/matcher.rs`
 - Lean: `Leangrep/GrepRegex/Matcher.lean`: the builder, the `Matcher` and `Captures`
@@ -608,6 +608,10 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- grep-regex` passes with 0 failed: the tests `word`,
   `line_terminator`, `line_terminator_error`, `line_terminator_crlf`, `case_smart` of
   `matcher.rs`, and at least 20 checks across the builder's options.
+- Note (session 33): setters that assign one `Config` field are field updates
+  (`{ config.word := true }`); `line_terminator` and `crlf` are ported. No `fast_line_regex`,
+  so `find_candidate_line` is `Matcher`'s default. `candidate_lines` is `#[ignore]` in Rust
+  (inner literals) and is not ported.
 
 ---
 

@@ -1,10 +1,12 @@
-import Leangrep.GrepRegex.Config
+import Leangrep.GrepRegex
 import Leangrep.RegexSyntax.Hir.Print
 import Tests.Harness
 
 /-!
-Suite `grep-regex` (PLAN.md P4.2): the `various` tests of `ast.rs`, `strip.rs` and `ban.rs`,
-the `dot`, `literal` and `anchor` tests of `non_matching.rs`, and checks on `ConfiguredHIR`.
+Suite `grep-regex` (PLAN.md P4.2, P4.3): the `various` tests of `ast.rs`, `strip.rs` and `ban.rs`,
+the `dot`, `literal` and `anchor` tests of `non_matching.rs`, checks on `ConfiguredHIR`, the
+tests of `matcher.rs` and checks on the builder's options. `candidate_lines` of `matcher.rs`
+is `#[ignore]` in Rust (it needs inner literals, Phase 12) and is not ported.
 -/
 namespace Tests.GrepRegex
 open Tests
@@ -237,6 +239,128 @@ def configured : TestM Unit := do
   checkEq "non_matching_bytes" (((({} : Config).buildMany #["a"]).toOption.get!.nonMatchingBytes).contains
     'a'.toUInt8) false
 
+/-! ## `matcher.rs` -/
+
+open Leangrep.Matcher (Match LineMatchKind NoError)
+
+def B : RegexMatcherBuilder := .new
+
+def okNE : Except NoError α → α
+  | .ok a => a
+  | .error e => nomatch e
+
+/-- Build, then `is_match`; `none` if the build failed. -/
+def isMatchB (b : RegexMatcherBuilder) (pattern haystack : String) : Option Bool :=
+  (b.build pattern).toOption.map fun m => okNE (Leangrep.Matcher.isMatch m haystack.toUTF8)
+
+def built (b : RegexMatcherBuilder) (pattern : String) : RegexMatcher :=
+  match b.build pattern with
+  | .ok m => m
+  | .error e => panic! s!"bad test pattern: {e}" -- unreachable: the test patterns are valid
+
+def matcherWord : TestM Unit := do
+  checkEq "matcher/word 1" (isMatchB { config.word := true } "-2" "abc -2 foo") (some true)
+  checkEq "matcher/word 2" (isMatchB { config.word := false } r"\b-2\b" "abc -2 foo") (some false)
+
+def matcherLineTerminator : TestM Unit := do
+  checkEq "matcher/line_terminator 1" (isMatchB B r"abc\sxyz" "abc\nxyz") (some true)
+  checkEq "matcher/line_terminator 2"
+    (isMatchB (B.lineTerminator (some '\n'.toUInt8)) r"abc\sxyz" "abc\nxyz") (some false)
+
+def matcherLineTerminatorError : TestM Unit :=
+  check "matcher/line_terminator_error" (isErr ((B.lineTerminator (some '\n'.toUInt8)).build r"a\nz"))
+
+def matcherLineTerminatorCrlf : TestM Unit := do
+  checkEq "matcher/line_terminator_crlf 1" (isMatchB { config.multiLine := true } r"abc$" "abc\n") (some true)
+  checkEq "matcher/line_terminator_crlf 2" (isMatchB { config.multiLine := true } r"abc$" "abc\r\n") (some false)
+  checkEq "matcher/line_terminator_crlf 3"
+    (isMatchB (({ config.multiLine := true } : RegexMatcherBuilder).crlf true) r"abc$" "abc\r\n") (some true)
+
+def matcherCaseSmart : TestM Unit := do
+  checkEq "matcher/case_smart 1" (isMatchB { config.caseSmart := true } "abc" "ABC") (some true)
+  checkEq "matcher/case_smart 2" (isMatchB { config.caseSmart := true } "aBc" "ABC") (some false)
+
+def lt (m : RegexMatcher) : Option LineTerminator := Leangrep.Matcher.lineTerminator m
+
+def builderOptions : TestM Unit := do
+  checkEq "builder case_insensitive" (isMatchB { config.caseInsensitive := true } "abc" "xAbC") (some true)
+  checkEq "builder case sensitive" (isMatchB B "abc" "ABC") (some false)
+  checkEq "builder multi_line" (isMatchB { config.multiLine := true } "^b" "a\nb") (some true)
+  checkEq "builder not multi_line" (isMatchB B "^b" "a\nb") (some false)
+  checkEq "builder dot_matches_new_line" (isMatchB { config.dotMatchesNewLine := true } "a.b" "a\nb") (some true)
+  checkEq "builder swap_greed" ((built { config.swapGreed := true } "a+" |> (Leangrep.Matcher.find · "aaa".toUTF8)) |> okNE)
+    (some (Match.new 0 1))
+  checkEq "builder ignore_whitespace" (isMatchB { config.ignoreWhitespace := true } "a b+" "abb") (some true)
+  checkEq "builder unicode off" (isMatchB { config.unicode := false } r"\w" "é") (some false)
+  checkEq "builder unicode on" (isMatchB B r"\w" "é") (some true)
+  checkEq "builder octal" (isMatchB { config.octal := true } r"\141" "a") (some true)
+  check "builder no octal" (isErr (B.build r"\141"))
+  check "builder size_limit" (isErr (({ config.sizeLimit := 100 } : RegexMatcherBuilder).build r"\pL"))
+  check "builder nest_limit" (isErr (({ config.nestLimit := 1 } : RegexMatcherBuilder).build "(a(b))"))
+  checkEq "builder dfa_size_limit ignored" (isMatchB { config.dfaSizeLimit := 1 } "a" "a") (some true)
+  checkEq "builder word no match" (isMatchB { config.word := true } "foo" "foobar") (some false)
+  checkEq "builder word match" (isMatchB { config.word := true } "foo" "a foo.") (some true)
+  checkEq "builder whole_line" (isMatchB { config.wholeLine := true } "abc" "xabc") (some false)
+  checkEq "builder whole_line match" (isMatchB { config.wholeLine := true } "abc" "x\nabc\ny") (some true)
+  checkEq "builder whole_line over word" (isMatchB { config.wholeLine := true, config.word := true } "-2" "-2")
+    (some true)
+  checkEq "builder whole_line over word, no match"
+    (isMatchB { config.wholeLine := true, config.word := true } "abc" "x abc") (some false)
+  checkEq "builder fixed_strings" (isMatchB { config.fixedStrings := true } "a.c" "abc") (some false)
+  checkEq "builder fixed_strings match" (isMatchB { config.fixedStrings := true } "a.c" "xa.c") (some true)
+  checkEq "builder build_many" ((B.buildMany #["foo", "bar"]).toOption.map
+    fun m => okNE (Leangrep.Matcher.find m "xbar".toUTF8)) (some (some (Match.new 1 4)))
+  checkEq "builder build_literals" ((B.buildLiterals #["a.", "b"]).toOption.map
+    fun m => okNE (Leangrep.Matcher.isMatch m "ax".toUTF8)) (some true)
+  checkEq "builder invalid line terminator" (errKind ((B.lineTerminator (some 0x80)).build "a+"))
+    (some (.invalidLineTerminator 0x80))
+  -- As in Rust, a pattern without meta characters skips stripping, so nothing checks the byte.
+  check "builder invalid line terminator, fixed string" (!isErr ((B.lineTerminator (some 0x80)).build "a"))
+  checkEq "builder line terminator kept" (lt (built (B.lineTerminator (some '\n'.toUInt8)) "a"))
+    (some (.byte '\n'.toUInt8))
+  checkEq "builder new_line_matcher" ((RegexMatcher.newLineMatcher "a").toOption.map lt) (some (some (.byte '\n'.toUInt8)))
+  checkEq "builder line terminator none" (lt (built B "a")) none
+  checkEq "builder haystack anchor drops line terminator"
+    (lt (built (B.lineTerminator (some '\n'.toUInt8)) r"\Aa")) none
+  checkEq "builder crlf line terminator" (lt (built (B.crlf true) "a")) (some .crlf)
+  checkEq "builder crlf then no line terminator" (lt (built ((B.crlf true).lineTerminator none) "a")) none
+  checkEq "builder crlf without line terminator still CRLF anchors"
+    (isMatchB ((({ config.multiLine := true } : RegexMatcherBuilder).crlf true).lineTerminator none) r"abc$" "abc\r\n")
+    (some true)
+  checkEq "builder crlf off" (lt (built ((B.crlf true).crlf false) "a")) none
+  check "builder crlf bans \\r" (isErr ((B.crlf true).build r"a\rb"))
+  checkEq "builder ban_byte" (errKind (({ config.ban := some 0 } : RegexMatcherBuilder).build r"a\x00"))
+    (some (.banned 0))
+  -- The `Matcher` methods.
+  let m := built B r"(a)(?P<x>b)"
+  checkEq "matcher capture_count" (Leangrep.Matcher.captureCount m) 3
+  checkEq "matcher capture_index" (Leangrep.Matcher.captureIndex m "x") (some 2)
+  checkEq "matcher capture_index missing" (Leangrep.Matcher.captureIndex m "y") none
+  let caps := okNE (Leangrep.Matcher.newCaptures m)
+  let (caps, found) := okNE (Leangrep.Matcher.captures m "zab".toUTF8 caps)
+  check "matcher captures found" found
+  checkEq "matcher captures len" (Leangrep.Matcher.Captures.len caps) 3
+  checkEq "matcher captures group 2" (Leangrep.Matcher.Captures.get caps 2) (some (Match.new 2 3))
+  let (_, found) := okNE (Leangrep.Matcher.capturesAt m "zab".toUTF8 2 caps)
+  check "matcher captures_at past match" (!found)
+  checkEq "matcher find_at" (okNE (Leangrep.Matcher.findAt (built B "a") "aba".toUTF8 1)) (some (Match.new 2 3))
+  -- Rust's `search_half` without `earliest` reports the leftmost-first end.
+  checkEq "matcher shortest_match" (okNE (Leangrep.Matcher.shortestMatch (built B "a+") "baaa".toUTF8)) (some 4)
+  checkEq "matcher shortest_match_at none" (okNE (Leangrep.Matcher.shortestMatchAt (built B "a") "ab".toUTF8 1)) none
+  let nmb := Leangrep.Matcher.nonMatchingBytes (built B "a")
+  checkEq "matcher non_matching_bytes" (nmb.map fun s => (s.contains 'a'.toUInt8, s.contains 'b'.toUInt8))
+    (some (false, true))
+  checkEq "matcher find_candidate_line" (okNE (Leangrep.Matcher.findCandidateLine (built B "b") "ab\n".toUTF8))
+    (some (LineMatchKind.confirmed 2))
+  checkEq "matcher find_candidate_line none" (okNE (Leangrep.Matcher.findCandidateLine (built B "c") "ab".toUTF8))
+    none
+  -- `api`
+  checkEq "api build" ((api.build { caseInsensitive := true } "A").toOption.map
+    fun m => okNE (Leangrep.Matcher.isMatch m "a".toUTF8)) (some true)
+  checkEq "api build_many" ((api.buildMany {} #["x", "y"]).toOption.map
+    fun m => okNE (Leangrep.Matcher.isMatch m "y".toUTF8)) (some true)
+  check "api error" (isErr (api.build {} "("))
+
 def run : TestM Unit := do
   astVarious
   stripVarious
@@ -245,5 +369,11 @@ def run : TestM Unit := do
   nonMatchingLiteral
   nonMatchingAnchor
   configured
+  matcherWord
+  matcherLineTerminator
+  matcherLineTerminatorError
+  matcherLineTerminatorCrlf
+  matcherCaseSmart
+  builderOptions
 
 end Tests.GrepRegex

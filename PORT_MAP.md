@@ -167,9 +167,9 @@ Rust paths are relative to `reference/ripgrep/crates/regex/src/`.
 | `ban.rs` | 50 | `Leangrep/GrepRegex/Ban.lean` | P4.2 | done |  |
 | `non_matching.rs` | 71 | `Leangrep/GrepRegex/NonMatching.lean` | P4.2 | done |  |
 | `error.rs` | 61 | `Leangrep/GrepRegex/Error.lean` | P4.2 | done | Messages without Rust's caret lines (D-015). |
-| `matcher.rs` | 265 | `Leangrep/GrepRegex/Matcher.lean` | P4.3 | not started |  |
+| `matcher.rs` | 265 | `Leangrep/GrepRegex/Matcher.lean` | P4.3 | done | Single-field setters are `Config` field updates; no `fast_line_regex` (Phase 12), so `find_candidate_line` is the `Matcher` default. |
 | `literal.rs` | 426 | `Leangrep/GrepRegex/Literal.lean` | P12 | not started | Inner-literal line skipping; performance only. |
-| `lib.rs` | 16 | `Leangrep/GrepRegex.lean` | P4.3 | not started |  |
+| `lib.rs` | 16 | `Leangrep/GrepRegex.lean` | P4.3 | done | `GrepRegex.api`. |
 
 ## grep-searcher (ripgrep/crates/searcher)
 
