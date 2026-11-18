@@ -79,6 +79,7 @@ import Leangrep.Ignore.IO.Dir
 import Leangrep.Ignore.IO.Gitignore
 import Leangrep.Ignore.IO.Api
 import Leangrep.Walkdir
+import Leangrep.Lexopt
 import Leangrep.Ignore.IO.Walk
 
 /-!

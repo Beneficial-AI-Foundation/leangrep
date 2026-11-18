@@ -842,7 +842,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 
 ## Phase 9: CLI
 
-### P9.1 `[ ]` Argument lexer
+### P9.1 `[x]` Argument lexer
 - Depends on: P1.2
 - Rust: `lexopt-0.3.2/src/lib.rs`
 - Lean: `Leangrep/Lexopt.lean`.

@@ -2479,3 +2479,35 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   cases (ignore's cover the paths rg uses).
 - Stubs: none added. Performance notes: walker stats (above).
 - Next: **P9.1** (the argument lexer, `Leangrep/Lexopt.lean`, suite `lexopt`).
+
+### Session 53: 2026-11-18: P9.1 Argument lexer
+
+- Did:
+  - `Leangrep/Lexopt.lean` (new, `lexopt-0.3.2/src/lib.rs`): `Parser` (`fromArgs`, `next`,
+    `value`, `values`, `optionalValue`, `setShortEquals`, and the private helpers
+    `rawOptionalValue`, `hasPending`, `nextIsNormal`, `nextIfNormal`, `formatLastOption`,
+    `setLong`), `Arg` with `unexpected`, `Error` with Rust's `Display` text, `ValuesIter`.
+    Arguments are `String` (D-008), so a short chain is an `Array Char` indexed by character
+    and the byte and lossy-decoding paths are gone. Methods return the new parser beside the
+    result (`&mut self`); `ValuesIter.next` takes and returns the parser instead of borrowing
+    it. Not ported (rg uses none): `from_env`, `from_iter`, `bin_name`, `raw_args`,
+    `try_raw_args`, `ValueExt` and the error variants only they make. `debugString` (Rust's
+    `{:?}` in error text) escapes only ASCII, marked `ponytail:` (D-015 compares no stderr text).
+  - `Tests/Lexopt.lean` (new, suite `lexopt`): the eight tests PLAN.md names plus
+    `test_unicode`, without `test_weird_args`'s invalid-UTF-8 block; extras for
+    `Arg.unexpected`, error escaping, rg-shaped `-A3 -B 2 -e=x`, short equals off, and
+    `values` after `--`.
+- Tests:
+  - `lake build`: `Build completed successfully (245 jobs).`
+  - `lake test` (all 0 failed): every suite as in session 52, plus
+    `lexopt: 164 passed, 0 failed, 0 skipped`.
+  - Mutation checks, then reverted: `-a=b` treated as `-=` without the `pos > 1` guard
+    (3 failed); short equals never seen (9 failed); `nextIsNormal` false after `--`
+    (survived, then 2 failed after adding the `values`-after-`--` extra).
+  - `scripts/difftest.sh`: `difftest: 66 passed, 53 failed` (unchanged; the rest need Phase 9).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: the invalid-UTF-8 tests (`test_mixed_invalid`, `test_separate_invalid`,
+  `test_invalid_long_option`, `short_opt_equals_sign_invalid`, `test_lossy_decode`; D-008,
+  P11.15) and tests of unported API.
+- Stubs: none added. Performance notes: none.
+- Next: **P9.2** (flag framework and the first flags: `Core/Flags*.lean`, suite `flags`).

@@ -270,7 +270,7 @@ Rust paths are relative to `reference/`.
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
 | `termcolor-1.4.1/src/lib.rs` | 1,717 | `Leangrep/Termcolor.lean` | P11.1 | not started | ANSI writer and `ColorSpec` only; Windows console and `BufferWriter` skipped. |
-| `lexopt-0.3.2/src/lib.rs` | 576 | `Leangrep/Lexopt.lean` | P9.1 | not started | UTF-8 arguments only (D-008). |
+| `lexopt-0.3.2/src/lib.rs` | 576 | `Leangrep/Lexopt.lean` | P9.1 | done | UTF-8 arguments only (D-008); `from_env`, `raw_args`, `bin_name`, `ValueExt` not ported (rg uses none). |
 
 ## core (ripgrep/crates/core)
 
