@@ -301,7 +301,7 @@ Rust paths are relative to `reference/ripgrep/tests/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `misc.rs` | 906 | `testdata/diff/rgtest-misc.sh` | P10.1, P10.2 | in progress | 3 of 95 ported as format examples. |
+| `misc.rs` | 906 | `testdata/diff/rgtest-misc.sh` | P10.1, P10.2 | in progress | First 48 done (P10.1): 32 ported and passing, 16 wait for later-tier flags (TESTING.md section 5). |
 | `feature.rs` | 871 | `testdata/diff/rgtest-feature.sh` | P10.3 | not started |  |
 | `regression.rs` | 1,281 | `testdata/diff/rgtest-regression.sh` | P10.4, P10.5 | not started |  |
 | `binary.rs` | 288 | `testdata/diff/rgtest-binary.sh` | P10.6 | not started |  |

@@ -2693,3 +2693,26 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   `supported := true`; nothing else to do there.
 - Stubs: removed `special` (`Core/Main.lean`). Performance notes: none.
 - Next: **P10.1** (`tests/misc.rs`, first 48 of 95).
+
+### Session 59: 2026-11-18: P10.1 `tests/misc.rs`, first 48
+
+- Did:
+  - `testdata/diff/rgtest-misc.sh`: the first 48 `rgtest!` cases of `misc.rs` (`single_file`
+    to `max_filesize_parse_error_suffix`). 32 ported (the 3 examples plus 29 new); 16 use
+    later-tier flags and are listed by name in TESTING.md section 5 (`-r`, `--type-add`,
+    `--type-clear`, `--iglob`, `--glob-case-insensitive`, `-b`, `--count-matches`,
+    `--include-zero`, `--max-filesize`).
+  - All 32 passed on the first run; no port changes were needed.
+  - TESTING.md: status row for `misc.rs`, the waiting list, the stale "Total 83" line.
+- Tests:
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: all suites 0 failed; skips unchanged (`automata-nfa` 3, `searcher-glue` 287,
+    `regex` 462).
+  - `scripts/difftest.sh testdata/diff/rgtest-misc.sh`: `difftest: 32 passed, 0 failed`.
+    Not vacuous: with `LEANGREP=/usr/bin/true`, 31 of 32 fail (only `-q` passes); with
+    `LEANGREP=rg`, 32 pass.
+  - `scripts/difftest.sh` (all): `difftest: 142 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P10.1.
+- Stubs: unchanged. Performance notes: none.
+- Next: **P10.2** (`misc.rs`, remaining 47).

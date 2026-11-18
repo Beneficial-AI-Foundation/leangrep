@@ -354,7 +354,8 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (6), `rgtest-misc.sh` (3). Total 83.
+`core-edge.sh` (30), `later.sh` (6), `rgtest-misc.sh` (32 at P10.1). The counts above were
+written at planning; `scripts/difftest.sh` prints the current total.
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
 `rg 'needle(' README.md` and `rg needle does-not-exist.txt` rg itself prints nothing, writes to
@@ -406,7 +407,7 @@ in a fresh directory, runs rg, and compares stdout with a string in the test.
 
 **Method.** Port the setup and the command line, not the expected string: real rg is the
 oracle, so the case checks more than the Rust test did (exit code and stderr presence too).
-`testdata/diff/rgtest-misc.sh` holds three examples. For each `rgtest!`:
+`testdata/diff/rgtest-misc.sh` shows the format. For each `rgtest!`:
 
 1. Write `# rgtest!(name)`, then `scratch`.
 2. Translate the setup:
@@ -446,12 +447,24 @@ one column.
 
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
-| `misc.rs` | 95 | 0 (3 written as examples) | ? | ? |
+| `misc.rs` | 95 | 32 (first 48 done, P10.1) | 16 (first 48) | 0 (first 48) |
 | `feature.rs` | 82 | 0 | ? | ? |
 | `regression.rs` | 110 | 0 | ? | ? |
 | `binary.rs` | 29 | 0 | ? | ? |
 | `multiline.rs` | 8 | 0 | 8 | 0 |
 | `json.rs` | 9 | 0 | 9 | 0 |
+
+Waiting for a later-tier flag, by file (ported with the Phase 11 task for that flag):
+
+- `misc.rs`, first 48: `replace`, `replace_groups`, `replace_named_groups`,
+  `replace_with_only_matching` (`-r`); `file_type_clear`, `file_type_add`,
+  `file_type_add_compose` (`--type-clear`, `--type-add`); `glob_case_insensitive`,
+  `glob_always_case_insensitive` (`--iglob`, `--glob-case-insensitive`);
+  `byte_offset_only_matching` (`-b`); `count_matches`, `count_matches_inverted`
+  (`--count-matches`); `include_zero`, `include_zero_override` (`--include-zero`);
+  `max_filesize_parse_error_length`, `max_filesize_parse_error_suffix` (`--max-filesize`; they
+  only check that stderr is non-empty, which the "flag is not supported" error would pass by
+  accident).
 
 ### Known divergences
 

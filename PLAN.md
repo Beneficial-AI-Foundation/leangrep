@@ -906,7 +906,7 @@ TESTING.md's status table with the reason.
 "Done when" for each: `scripts/difftest.sh testdata/diff/rgtest-<file>.sh` prints `0 failed`,
 and TESTING.md's table accounts for every `rgtest!` in the batch.
 
-- **P10.1 `[ ]`** `tests/misc.rs`, first 48 of 95. Depends on: P9.5.
+- **P10.1 `[x]`** `tests/misc.rs`, first 48 of 95. Depends on: P9.5.
 - **P10.2 `[ ]`** `tests/misc.rs`, remaining 47. Depends on: P10.1.
 - **P10.3 `[ ]`** `tests/feature.rs`, all 82 (many need later-tier flags). Depends on: P9.5.
 - **P10.4 `[ ]`** `tests/regression.rs`, first 55 of 110. Depends on: P9.5.
