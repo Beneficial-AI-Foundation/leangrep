@@ -21,8 +21,9 @@ size limit.
 
 P3.6a (`compiler.rs`, `literal_trie.rs`): the Rust tests with their exact state lists, the
 literal trie's `zap` and `maker`, the doc examples that need no search, and `compileOracle`,
-whose dumps are golden data from the oracle's `nfa` subcommand (TESTING.md section 3). Not
-here: `compile_non_binary_union` and the two reverse prefix tests (reverse NFAs, D-006, PR-1).
+whose dumps are golden data from the oracle's `nfa` subcommand (TESTING.md section 3).
+`compile_non_binary_union` and the two reverse prefix tests need a reverse NFA: they are
+skipped, by name, in `reverseSkipped` until P11.16 (A-9).
 
 P3.7: `compile_repetition` (in `compileBasics`) and the repetition lines of
 `scripts/nfa-corpus.txt` (`compileOracle`).
@@ -745,7 +746,17 @@ def utf8Automata : TestM Unit := do
       s!"{wrong.size} of {scalars.size} scalars wrong, first {wrong[0]?.map (Nat.toDigits 16)}"
   check "utf8 automata: scalars checked" (total ≥ 100_000) s!"{total}"
 
+/-- The reverse-NFA tests of `compiler.rs`, skipped until the reverse compiler is ported
+(PLAN.md P11.16, DECISIONS.md A-9). Replace each skip with its port. -/
+def reverseSkipped : TestM Unit := do
+  let names := ["compile_non_binary_union",
+    "compile_yes_reverse_unanchored_prefix_with_start_anchor",
+    "compile_no_reverse_unanchored_prefix_with_end_anchor"]
+  IO.println s!"automata-nfa: {names.length} skipped: reverse NFA (P11.16): {", ".intercalate names}"
+  skip names.length
+
 def run : TestM Unit := do
+  reverseSkipped
   alwaysNever
   pikevmDocs
   docPlus

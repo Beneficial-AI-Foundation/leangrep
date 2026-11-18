@@ -93,7 +93,7 @@ matches), `util/empty.rs`, `util/sparse_set.rs`, `util/primitives.rs`, `util/syn
 | 9 | CLI. **P9.5 is the first usable version** | 6 | 7 to 9 |
 | 10 | ripgrep's own integration tests, core tier | 6 | 6 to 8 |
 | | **Core tier complete** | **65** | **about 70 to 90** |
-| 11 | Later-tier features | 15 | 17 to 23 |
+| 11 | Later-tier features | 16 | 18 to 24 |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -490,16 +490,12 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `Nfa/Thompson/LiteralTrie.lean` was ported, with its `zap` and `maker` tests; no decision
   excludes it, and it is what keeps `rg -e a -e b` from one union per pattern. A non-ASCII
   Unicode class compiles to the naive automaton (a STUB until P3.8). `compile_non_binary_union`
-  compiles a reverse NFA, which D-006 skips: it moved to P3.6b.
+  compiles a reverse NFA, which D-006 skips: it moved to P3.6b, then to P11.16 (A-9).
 
-### P3.6b `[ ]` Compiler A, reverse: `compile_non_binary_union`
-- Depends on: P3.6a, and the user's answer to PR-1 (DECISIONS.md part 3). Blocked until then.
-- Done when: either PR-1 is accepted as proposed and this task is deleted (the test listed as
-  not ported, with D-006 as the reason), or the reverse, non-shrinking compiler path
-  (`reverse` option, reversed looks and concatenation, `c_unicode_class_reverse_with_suffix`,
-  `Utf8SuffixMap` of `map.rs`) is ported and `lake test -- automata-nfa` passes with 0 failed
-  with `compile_non_binary_union`, `compile_yes_reverse_unanchored_prefix_with_start_anchor`
-  and `compile_no_reverse_unanchored_prefix_with_end_anchor` ported.
+### P3.6b Compiler A, reverse: moved to P11.16
+- The user's answer A-9 (DECISIONS.md): the three reverse tests stay as skipped tests in
+  `automata-nfa` (3 skips allowed there until P11.16), and the reverse compiler path is ported
+  after the first usable version. See P11.16.
 
 ### P3.7 `[x]` Compiler B: repetition
 - Depends on: P3.6a
@@ -944,6 +940,14 @@ ported rgtests print `0 failed`, plus the unit tests named.
   small FFI shim outside the pure core, which is a change to the FFI policy. Before starting,
   write the proposal in DECISIONS.md and get the user's answer. Depends on: P9.5 and that
   answer.
+- **P11.16 `[ ]` Reverse Thompson compiler (was P3.6b; A-9).** The reverse, non-shrinking
+  compiler path of `compiler.rs`: the `reverse` option, reversed concatenation and looks,
+  `UnsupportedCaptures`, `c_unicode_class_reverse_with_suffix`, and `Utf8SuffixMap` of
+  `map.rs` (about 130 lines; `range_trie.rs`, the shrinking path, stays skipped). Done when
+  `lake test -- automata-nfa` passes with 0 failed and 0 skipped, with
+  `compile_non_binary_union`, `compile_yes_reverse_unanchored_prefix_with_start_anchor` and
+  `compile_no_reverse_unanchored_prefix_with_end_anchor` ported in place of the skip in
+  `reverseSkipped`. Depends on: P9.5.
 
 ---
 

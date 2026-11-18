@@ -375,14 +375,20 @@ Made in session 3 (P1.3), for every later module.
 - **A-8 (D-008).** Yes, non-UTF-8 file names may be unsupported for now. Add that later, once
   there is a starting executable.
 
+### Answers from the user (2026-11-18)
+
+- **A-9 (Q-10, PR-1).** Neither as proposed: keep `compile_non_binary_union`,
+  `compile_yes_reverse_unanchored_prefix_with_start_anchor` and
+  `compile_no_reverse_unanchored_prefix_with_end_anchor` as **skipped** tests (counted and
+  named in `automata-nfa`, not deleted), and port the reverse compiler path after the first
+  usable version (P9.5). PLAN.md P3.6b moved to P11.16.
+
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
 the answer.` Numbering continues from Q-11.
 
-- **Q-10 (PR-1, PLAN.md P3.6b).** Accept PR-1 (drop the reverse-NFA test
-  `compile_non_binary_union` from the compiler's tests), or port the reverse compiler path
-  instead? Only P3.6b waits on the answer; nothing else depends on it.
+None open. (Q-10 was answered as A-9.)
 
 ### Proposals
 
@@ -393,13 +399,16 @@ Format for a new entry:
 What I want to change, which decision or module it touches, why, and what it costs.
 ```
 
-### PR-1 Drop `compile_non_binary_union` from the compiler's tests   (2026-11-18, session 25, status: proposed)
+### PR-1 Drop `compile_non_binary_union` from the compiler's tests   (2026-11-18, session 25, status: rejected, replaced by A-9)
 
 PLAN.md's P3.6 "done when" line listed `compile_non_binary_union`, a `compiler.rs` test that
 compiles `[က 　]` with `reverse(true)` and `shrink(false)`. D-006 skips the
 reverse NFA, and P3.6's own text says "forward only", so the line contradicts a binding
 decision. Session 25 split P3.6 (rule 7): P3.6a, everything else on the line, is done; P3.6b
 holds this one test and waits for this proposal.
+
+**Outcome (A-9, session 28):** the tests are not dropped. They stay listed as skipped, and the
+alternative below is ported after the MVP as PLAN.md P11.16.
 
 - **Proposal:** list `compile_non_binary_union` (with the other two reverse tests,
   `compile_yes_reverse_unanchored_prefix_with_start_anchor` and

@@ -1633,5 +1633,11 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing the "done when" line asks for. `find_iter`, `captures_iter` and
   `which_overlapping_matches` are P3.10.
 - Stubs: none added or removed. Performance notes: added "PikeVM slot copies".
-- Next: **P3.10** (iteration, `util/iter.rs`; drop `firstOnly` and the P3.10 skips). P3.6b
-  still waits for Q-10. P5.1 and P5.6 are also unblocked.
+- Next: **P3.10** (iteration, `util/iter.rs`; drop `firstOnly` and the P3.10 skips). P5.1
+  and P5.6 are also unblocked.
+- Addendum (same session), the user's answer to Q-10, recorded as A-9: the three reverse-NFA
+  tests of `compiler.rs` are kept as skipped tests, not dropped, and the reverse compiler is
+  ported after the MVP. `Tests/AutomataNfa.lean` `reverseSkipped` names and counts them
+  (`automata-nfa: 309 passed, 0 failed, 3 skipped`); P3.6b became PLAN.md P11.16 (depends on
+  P9.5); PR-1 is marked rejected; PORT_MAP.md and `Map.lean` point at P11.16. `lake build`,
+  `lake test` (exit 0) and `scripts/lint.sh` (`lint: ok`) rerun after the change.

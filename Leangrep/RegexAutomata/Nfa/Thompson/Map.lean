@@ -13,7 +13,7 @@ Deliberate differences from Rust:
   so it can reuse the allocation; the `Utf8Compiler` here starts from a new map instead, which
   forgets every entry just the same, so there is no version field.
 - A slot is `Option` (Rust: a default entry whose version marks it absent).
-- `Utf8SuffixMap` is not ported: only the reverse compiler uses it (D-006, PR-1).
+- `Utf8SuffixMap` is not ported: only the reverse compiler uses it (D-006; P11.16, A-9).
 -/
 namespace Leangrep.RegexAutomata.Nfa.Thompson
 
