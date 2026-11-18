@@ -15,6 +15,12 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts from this list.
 
+- **PikeVM slot copies (P3.9).** `PikeVM.lean` copies a state's capture slots out of the
+  slot table (`SlotTable.forState`, an `Array.extract`) for every byte transition taken, where
+  Rust passes a slice; the copy is as long as the slots the caller asked for (2 for `find`,
+  all of them for `captures`). `setForState` writes through a `List.range` fold. Upgrade path:
+  pass the table and an offset into `epsilonClosure` and write in place. Not measured as a
+  problem yet: the regex suite's 3,222 checks run in about 0.2 s.
 - **Sub-slice copies (P1.5).** Lean has no byte-slice type, so `Matcher` takes whole
   `ByteArray` haystacks, and where Rust passes `&buf[a..b]` the Lean caller passes
   `buf.extract a b`. The searcher's fast path calls `find_candidate_line(&buf[pos..])` once
@@ -1581,3 +1587,51 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   suite, `\w{20}` twice and 130,000 simulated scalars included, runs in under 0.3 s).
 - Next: **P3.9** (PikeVM A: one search). P3.6b still waits for Q-10. P5.1 and P5.6 are also
   unblocked.
+
+### Session 28: 2026-11-18: P3.9 PikeVM A: one search
+
+- Did:
+  - `Leangrep/RegexAutomata/Util/SparseSet.lean` (new): `sparse_set.rs`'s `SparseSet`.
+  - `Leangrep/RegexAutomata/Util/Empty.lean` (new): `skip_splits` and `skip_splits_fwd` of
+    `empty.rs`, generic over the monad `find` runs in. Planned for P3.10, but a single search
+    in UTF-8 mode (`a*` in `☃`) needs it (PLAN.md P3.9 note).
+  - `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` (new): `Config` (match kind only; no
+    prefilter, Phase 12), `Builder` (`build`, `build_many`, `build_from_nfa`, `configure`,
+    `thompson`; `syntax` waits for `util/syntax.rs`, P3.11), `Cache`, `ActiveStates`,
+    `SlotTable`, `FollowEpsilon`, and the search: `search_imp`, `nexts`, `next`,
+    `epsilon_closure`, `epsilon_closure_explore`, `start_config`, `search_slots_imp`,
+    `search_slots`, `search`, `is_match`, `find`, `captures`, plus `new`, `new_many`,
+    `new_from_nfa`, `always_match`, `never_match`, `create_captures`, `create_cache`. Searches
+    run in `StateM Cache`. Rust's `PikeVM::config()` is `PikeVM.config?` (D-021: the field
+    `config` takes the name).
+  - `Tests/RegexSuite.lean`: `createInput`, `testifyCaptures`, the engine `pikevm`
+    (`configure_pikevm_builder`'s settings), and an `Engine.firstOnly` flag that compares only
+    the first expected match; the summary prints how many tests ran (TESTING.md section 2).
+  - `Tests/AutomataNfa.lean`: the `always_match` and `never_match` tests of `nfa.rs` (12
+    checks), the one-search doc examples of `pikevm.rs` (`is_match` with and without UTF-8,
+    `find`, `captures`, `search` with `Anchored::Pattern` and with a range, `search_slots`),
+    and 6 unions of three or four alternates where a later alternate must win in order.
+- Tests:
+  - `lake build`: `Build completed successfully (131 jobs).`
+  - `lake test` (exit 0): every suite as in session 27 except
+    `automata-nfa: 309 passed, 0 failed, 0 skipped` (281 + 28) and
+    `regex: 3222 passed, 0 failed, 318 skipped`, with `regex: pikevm: 1069 tests run`. The 318
+    skipped expansions are 106 tests: 53 multi-pattern, 37 `match-kind = "all"` and 16
+    `earliest` or overlapping (single-pattern, leftmost-first), all left to P3.10 by the
+    "done when" line.
+  - Mutation check, one at a time, then reverted: `binary-union` alternates swapped (453
+    failed), looks ignored (443), the byte step not advancing the position (1,381), no
+    restore of capture slots (103), no stop after the first match state in leftmost-first
+    (114), no UTF-8 split skipping (17), the start closure re-added in anchored searches (18)
+    and after a match (10), union alternates 1.. pushed in the wrong order (3, in
+    `automata-nfa`; the regex suite missed it, hence the union checks). Survivors, all
+    equivalent: removing the earliest stop (only `is_match` uses it, and its answer is the
+    same), and removing either early exit when no state is active (nothing could be added
+    afterwards).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for. `find_iter`, `captures_iter` and
+  `which_overlapping_matches` are P3.10.
+- Stubs: none added or removed. Performance notes: added "PikeVM slot copies".
+- Next: **P3.10** (iteration, `util/iter.rs`; drop `firstOnly` and the P3.10 skips). P3.6b
+  still waits for Q-10. P5.1 and P5.6 are also unblocked.

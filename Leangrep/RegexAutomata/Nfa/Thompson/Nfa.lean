@@ -27,8 +27,8 @@ Deliberate differences from Rust:
   (P3.6).
 - Not ported: `memory_usage` and `memory_extra` (only the builder's size limit counts bytes),
   `PatternIter` (`patterns` is an array), `matches_unit` (DFA alphabet units), the
-  `state_has_small_size` tests (Rust layout). The `always_match` and `never_match` tests need
-  the PikeVM (P3.9); their NFAs' states are checked in `automata-nfa`.
+  `state_has_small_size` tests (Rust layout). The `always_match` and `never_match` tests,
+  which search with the PikeVM, are in `automata-nfa`.
 -/
 namespace Leangrep.RegexAutomata.Nfa.Thompson
 open RegexSyntax.Hir (Look LookSet)

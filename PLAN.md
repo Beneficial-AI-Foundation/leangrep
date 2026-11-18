@@ -529,7 +529,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   naive automaton); replace it with the `Utf8Compiler`. The `nfa_size_limit` doc example of
   `compiler.rs` (`\w{20}` fails at 300,000 bytes, builds at 500,000) needs the real one too.
 
-### P3.9 `[ ]` PikeVM A: one search
+### P3.9 `[x]` PikeVM A: one search
 - Depends on: P3.8, P3.3, P3.1
 - Rust: `regex-automata-0.4.15/src/nfa/thompson/pikevm.rs`, `src/util/sparse_set.rs`
 - Lean: `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean`, `Util/SparseSet.lean`: the
@@ -539,6 +539,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   (compare `is_match`, and the first match and its captures against the first expected one)
   over every single-pattern, leftmost-first, leftmost-search test; at least 900 tests run;
   other tests are skipped.
+- Note (session 28): `Util/Empty.lean` (`skip_splits_fwd`) was ported here, since a single
+  search in UTF-8 mode needs it; P3.10 only uses it. The engine's `firstOnly` flag and its
+  three skip reasons in `Tests/RegexSuite.lean` are what P3.10 removes (TESTING.md, section 2).
 
 ### P3.10 `[ ]` PikeVM B: iteration and the remaining search modes
 - Depends on: P3.9

@@ -5,7 +5,7 @@ How this port is tested, what exists today, and what each later task has to add.
 | Kind | Command | Checks | State |
 |---|---|---|---|
 | Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | Driver works; one scaffold suite |
-| Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and its self-check work (P3.1); no engine registered yet, so every test is skipped |
+| Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and self-check (P3.1). Engine `pikevm` (P3.9): one search per test, first expected match only; 1,069 tests run, 0 failed |
 | Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
 | Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 83 cases work |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
@@ -129,6 +129,14 @@ blacklists, as `meta/suite.rs` does for `earliest/`), an error when the regexes 
 build, or `.compiled run`, where `run` looks at `additionalName` (`is_match`, `find`,
 `captures`) and returns a `TestResult`. The helpers of regex-automata's `tests/lib.rs`
 (`create_input`, `testify_captures`, `untestify_kind`) need engine types and come with P3.9.
+
+**As built (P3.9).** `createInput`, `testifyCaptures` and the engine `pikevm` (its
+configuration is `configure_pikevm_builder`'s, with Rust's `syntax::Config` written as the
+parser options it sets). Until iteration exists (P3.10) the engine sets `firstOnly`: the
+runner compares `find` and `captures` with the first expected match only, and the engine
+skips multi-pattern tests and the `all` match kind and `earliest` search kind. The summary
+prints `regex: pikevm: N tests run` (unexpanded tests not skipped at compile time). P3.10
+removes `firstOnly` and the three skips except overlapping.
 Skips are counted per expansion, so an overlapping test that compiles counts three times.
 `regex/self/*` checks the comparison with a table engine, and `regex/decode/*` the decoder.
 

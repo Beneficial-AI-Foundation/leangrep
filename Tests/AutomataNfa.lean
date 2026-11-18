@@ -1,4 +1,4 @@
-import Leangrep.RegexAutomata.Nfa.Thompson.Compiler
+import Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
 import Tests.Harness
 import Tests.Golden
 
@@ -154,6 +154,67 @@ def checkNfa (name : String) (r : Except BuildError NFA) (dump : String)
 def alwaysNever : TestM Unit := do
   let _ ← checkNfa "always_match" (.ok NFA.alwaysMatch) dump0 1 true true false true
   let _ ← checkNfa "never_match" (.ok NFA.neverMatch) dump1 0 false false false true
+  -- The `always_match` and `never_match` tests of `nfa.rs`, which search with a PikeVM.
+  for (name, nfa, yes) in [("always_match", NFA.alwaysMatch, true), ("never_match", NFA.neverMatch, false)] do
+    match PikeVM.newFromNfa nfa with
+    | .error e => fail s!"automata-nfa/{name}/pikevm" (toString e)
+    | .ok re =>
+      for (hay, start, stop) in [("", 0, 0), ("a", 0, 1), ("a", 1, 1), ("ab", 0, 2), ("ab", 1, 2), ("ab", 2, 2)] do
+        let input := (Leangrep.RegexAutomata.Input.new hay.toUTF8).setRange start stop
+        let caps := (re.search input re.createCaptures).run' re.createCache
+        checkEq s!"automata-nfa/{name}/{hay}/{start}..{stop}" (caps.getMatch.map (·.end))
+          (if yes then some start else none)
+
+/-- The doc examples of `pikevm.rs` that run one search (`is_match`, `find`, `captures`,
+`search`, `search_slots`), and leftmost-first priority among more than two alternates. -/
+def pikevmRun (re : PikeVM) (m : StateM PikeVM.Cache α) : α := m.run' re.createCache
+
+open Leangrep.RegexAutomata (Input Match) in
+/-- The doc examples of `pikevm.rs` that run one search. -/
+def pikevmDocs : TestM Unit := do
+  let pv (name : String) (r : Except BuildError PikeVM) (k : PikeVM → TestM Unit) : TestM Unit :=
+    match r with
+    | .ok re => k re
+    | .error e => fail s!"automata-nfa/pikevm/{name}" (toString e)
+  let run := @pikevmRun
+  let snow := (Input.new "☃".toUTF8).setSpan ⟨1, 2⟩
+  pv "is_match" (PikeVM.new "a*") fun re =>
+    checkEq "automata-nfa/pikevm/is_match/utf8" (run re (re.isMatch snow)) false
+  pv "is_match" (({ thompson := { config := { utf8 := some false } } } : PikeVM.Builder).build "a*") fun re =>
+    checkEq "automata-nfa/pikevm/is_match/no-utf8" (run re (re.isMatch snow)) true
+  pv "find" (PikeVM.new "foo[0-9]+") fun re =>
+    checkEq "automata-nfa/pikevm/find" (run re (re.find (.new "foo12345".toUTF8))) (some (Match.must 0 ⟨0, 8⟩))
+  pv "find" (PikeVM.new "abc|a") fun re =>
+    checkEq "automata-nfa/pikevm/find/leftmost-first" (run re (re.find (.new "abc".toUTF8))) (some (Match.must 0 ⟨0, 3⟩))
+  pv "captures" (PikeVM.new r"^([0-9]{4})-([0-9]{2})-([0-9]{2})$") fun re => do
+    let caps := run re (re.captures (.new "2010-03-14".toUTF8) re.createCaptures)
+    checkEq "automata-nfa/pikevm/captures"
+      (caps.isMatch, caps.getGroup 1, caps.getGroup 2, caps.getGroup 3)
+      (true, some ⟨0, 4⟩, some ⟨5, 7⟩, some ⟨8, 10⟩)
+  pv "search" (PikeVM.newMany #["[a-z0-9]{6}", "[a-z][a-z0-9]{5}"]) fun re => do
+    let hay := "foo123".toUTF8
+    let caps := run re (re.search (.new hay) re.createCaptures)
+    checkEq "automata-nfa/pikevm/search/any" caps.getMatch (some (Match.must 0 ⟨0, 6⟩))
+    let input := (Input.new hay).setAnchored (.pattern (PatternID.must 1))
+    let caps := run re (re.search input re.createCaptures)
+    checkEq "automata-nfa/pikevm/search/pattern" caps.getMatch (some (Match.must 1 ⟨0, 6⟩))
+  pv "search" (PikeVM.new r"\b[0-9]{3}\b") fun re => do
+    let hay := "foo123bar".toUTF8
+    let caps := run re (re.search (.new (hay.extract 3 6)) re.createCaptures)
+    checkEq "automata-nfa/pikevm/search/sub-slice" caps.getMatch (some (Match.must 0 ⟨0, 3⟩))
+    let caps := run re (re.search ((Input.new hay).setRange 3 6) re.createCaptures)
+    checkEq "automata-nfa/pikevm/search/range" caps.getMatch none
+  pv "search_slots" (PikeVM.newMany #[r"\pL+", r"\d+"]) fun re => do
+    let (pid, slots) := run re (re.searchSlots (.new "!@#123".toUTF8) (Array.replicate 4 none))
+    checkEq "automata-nfa/pikevm/search_slots" (pid, slots[2]!, slots[3]!)
+      (some (PatternID.must 1), some 3, some 6)
+  -- A union of three alternates: the earliest that matches wins, whatever its length.
+  for (pat, stop) in [("[a-z]|[a-z]{2}|[a-z]{3}", 1), ("[a-z]{2}|[a-z]|[a-z]{3}", 2),
+      ("[a-z]{3}|[a-z]|[a-z]{2}", 3), ("x|[a-z]|[a-z]{2}", 1), ("x|[a-z]{2}|[a-z]", 2),
+      ("x|y|[a-z]{3}|[a-z]", 3)] do
+    pv "union" (PikeVM.new pat) fun re =>
+      checkEq s!"automata-nfa/pikevm/union/{pat}" (run re (re.find (.new "abc".toUTF8)))
+        (some (Match.must 0 ⟨0, stop⟩))
 
 /-- The first doc example of `builder.rs`: `[a-z]+` by hand, with group 0. -/
 def docPlus : TestM Unit := do
@@ -686,6 +747,7 @@ def utf8Automata : TestM Unit := do
 
 def run : TestM Unit := do
   alwaysNever
+  pikevmDocs
   docPlus
   docDuplicate
   docTwoPatterns

@@ -20,12 +20,15 @@ import Leangrep.RegexAutomata.Util.Utf8
 import Leangrep.RegexAutomata.Util.Search
 import Leangrep.RegexAutomata.Util.Look
 import Leangrep.RegexAutomata.Util.Captures
+import Leangrep.RegexAutomata.Util.SparseSet
+import Leangrep.RegexAutomata.Util.Empty
 import Leangrep.RegexAutomata.Nfa.Thompson.Error
 import Leangrep.RegexAutomata.Nfa.Thompson.Nfa
 import Leangrep.RegexAutomata.Nfa.Thompson.Builder
 import Leangrep.RegexAutomata.Nfa.Thompson.LiteralTrie
 import Leangrep.RegexAutomata.Nfa.Thompson.Map
 import Leangrep.RegexAutomata.Nfa.Thompson.Compiler
+import Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
 import Leangrep.RegexAutomata.Api
 import Leangrep.Matcher
 import Leangrep.GrepRegex.Api

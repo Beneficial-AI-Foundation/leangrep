@@ -1,6 +1,7 @@
 import Lean.Data.Json
 import Tests.Harness
 import Leangrep.Bstr.Escape
+import Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
 
 /-!
 The regex-automata TOML test suite (TESTING.md section 2), read from the normalized JSON in
@@ -113,6 +114,9 @@ the regexes failed to build. -/
 structure Engine where
   name : String
   compile : RegexTest → Except String CompiledRegex
+  /-- Compare only the first expected match (P3.9: one search, no iteration yet). The engine
+  reports at most one match per test. -/
+  firstOnly : Bool := false
 
 /-! ## Decoding the JSON (format in TESTING.md) -/
 
@@ -236,6 +240,7 @@ def expand (t : RegexTest) : Array RegexTest :=
 /-- `TestRunner::test_iter` for one test: each expansion and its outcome. -/
 def testOne (e : Engine) (t : RegexTest) : Array (RegexTest × Outcome) :=
   let compiled := e.compile t
+  let t := if e.firstOnly then { t with «matches» := t.matches.extract 0 1 } else t
   (expand t).map fun x => (x, test x compiled)
 
 /-- The failure text of `RegexTestFailure`'s `Display`, after the test name. -/
@@ -329,10 +334,63 @@ def selfCheck (tests : Array RegexTest) : TestM Unit := do
       count (!·.utf8), count (!·.unicode), count (·.anchored)]
     [1102, 73, 1089, 9, 77, 53, 5, 133, 181, 328]
 
+/-! ## The engines -/
+
+section Engines
+open Leangrep.RegexAutomata (Input Anchored)
+open Leangrep.RegexAutomata.Nfa.Thompson (PikeVM)
+
+/-- `testify_captures`: the groups of a match, in the suite's terms. -/
+def testifyCaptures (caps : Leangrep.RegexAutomata.Util.Captures) : Option Captures := do
+  let pid ← caps.pattern
+  return ⟨pid.asUsize, caps.iter.map (·.map fun s => ⟨s.start, s.end⟩)⟩
+
+/-- `create_input`: the haystack, the bounds, and the anchored mode. -/
+def createInput (t : RegexTest) : Input :=
+  (Input.new t.haystack).setRange t.bounds.start t.bounds.end
+    |>.setAnchored (if t.anchored then .yes else .no)
+
+/-- The PikeVM, configured as `configure_pikevm_builder` of
+`regex-automata/tests/nfa/thompson/pikevm/suite.rs` does (Rust's `syntax::Config` written as
+the parser options it sets). One search per test (P3.9): only single-pattern, leftmost-first,
+leftmost-search tests run, and only their first expected match is compared. -/
+def pikevm : Engine where
+  name := "pikevm"
+  firstOnly := true
+  compile t := do
+    if t.regexes.size != 1 then return .skip "one search only (P3.10): not one pattern"
+    if t.matchKind != .leftmostFirst then return .skip "one search only (P3.10): match kind"
+    if t.searchKind != .leftmost then return .skip "one search only (P3.10): search kind"
+    let lookm := ({} : Leangrep.RegexAutomata.Util.Look.LookMatcher).setLineTerminator t.lineTerminator
+    let hir : Leangrep.RegexSyntax.TranslatorConfig := {
+      caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8,
+      lineTerminator := t.lineTerminator }
+    let builder : PikeVM.Builder := {
+      config := { matchKind := some .leftmostFirst }
+      thompson := {
+        parser := { hir := hir }
+        config := { utf8 := some t.utf8, lookMatcher := some lookm } } }
+    let re ← (builder.buildMany t.regexes).mapError toString
+    return .compiled fun t =>
+      let input := createInput t
+      let cache := re.createCache
+      match t.additionalName with
+      | "is_match" => .matched ((re.isMatch input).run' cache)
+      | "find" => .startEnd <| match (re.find input).run' cache with
+        | some m => #[⟨m.pattern.asUsize, ⟨m.start, m.end⟩⟩]
+        | none => #[]
+      | "captures" => .captures <|
+        match testifyCaptures ((re.captures input re.createCaptures).run' cache) with
+        | some c => #[c]
+        | none => #[]
+      | n => .fail s!"unrecognized test name: {n}"
+
+end Engines
+
 /-! ## The suite -/
 
-/-- The engines under test. The PikeVM joins in P3.9, the `meta` facade in P3.11. -/
-def engines : List Engine := []
+/-- The engines under test. The `meta` facade joins in P3.11. -/
+def engines : List Engine := [pikevm]
 
 def runTests (tests : Array RegexTest) : TestM Unit := do
   IO.println s!"regex: {tests.size} decoded"
@@ -343,6 +401,8 @@ def runTests (tests : Array RegexTest) : TestM Unit := do
     skip tests.size
     skips := #[("no engine registered", tests.size)]
   for e in engines do
+    let ran := tests.filter fun t => match e.compile t with | .ok (.skip _) => false | _ => true
+    IO.println s!"regex: {e.name}: {ran.size} tests run"
     for t in tests do
       for (x, o) in testOne e t do
         match o with
