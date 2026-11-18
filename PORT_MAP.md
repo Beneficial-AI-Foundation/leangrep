@@ -161,12 +161,12 @@ Rust paths are relative to `reference/ripgrep/crates/regex/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `config.rs` | 230 | `Leangrep/GrepRegex/Config.lean`, `GrepRegex/Api.lean` | P1.5, P4.2 | in progress | `Config` with defaults in `Api.lean` (P1.5); `ConfiguredHIR` in P4.2. |
-| `ast.rs` | 111 | `Leangrep/GrepRegex/Ast.lean` | P4.2 | not started |  |
-| `strip.rs` | 81 | `Leangrep/GrepRegex/Strip.lean` | P4.2 | not started |  |
-| `ban.rs` | 50 | `Leangrep/GrepRegex/Ban.lean` | P4.2 | not started |  |
-| `non_matching.rs` | 71 | `Leangrep/GrepRegex/NonMatching.lean` | P4.2 | not started |  |
-| `error.rs` | 61 | `Leangrep/GrepRegex/Error.lean` | P4.2 | not started |  |
+| `config.rs` | 230 | `Leangrep/GrepRegex/Config.lean`, `GrepRegex/Api.lean` | P1.5, P4.2 | done | `Config` with defaults in `Api.lean` (P1.5); `ConfiguredHIR` in `Config.lean` (P4.2). |
+| `ast.rs` | 111 | `Leangrep/GrepRegex/Ast.lean` | P4.2 | done | `char::is_uppercase` from regex-syntax's `Uppercase` table. |
+| `strip.rs` | 81 | `Leangrep/GrepRegex/Strip.lean` | P4.2 | done |  |
+| `ban.rs` | 50 | `Leangrep/GrepRegex/Ban.lean` | P4.2 | done |  |
+| `non_matching.rs` | 71 | `Leangrep/GrepRegex/NonMatching.lean` | P4.2 | done |  |
+| `error.rs` | 61 | `Leangrep/GrepRegex/Error.lean` | P4.2 | done | Messages without Rust's caret lines (D-015). |
 | `matcher.rs` | 265 | `Leangrep/GrepRegex/Matcher.lean` | P4.3 | not started |  |
 | `literal.rs` | 426 | `Leangrep/GrepRegex/Literal.lean` | P12 | not started | Inner-literal line skipping; performance only. |
 | `lib.rs` | 16 | `Leangrep/GrepRegex.lean` | P4.3 | not started |  |

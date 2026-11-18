@@ -583,7 +583,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `replace`, `replace_with_captures`) over a test matcher built on the `meta` facade, and all
   27 `find!` and `interp!` cases of `interpolate.rs`.
 
-### P4.2 `[ ]` grep-regex internals
+### P4.2 `[x]` grep-regex internals
 - Depends on: P3.11
 - Rust: `ripgrep/crates/regex/src/ast.rs`, `strip.rs`, `ban.rs`, `non_matching.rs`,
   `error.rs`, `config.rs`
@@ -594,6 +594,10 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `ast.rs`, `strip.rs` and `ban.rs` and of `dot`, `literal`, `anchor` in `non_matching.rs`;
   at least 15 checks on `ConfiguredHIR` (smart case on and off, fixed strings with
   metacharacters, a pattern containing the line terminator is an error).
+- Note (session 32): `is_fixed_strings` skips the parser for a pattern with no meta
+  character, so `ignore_whitespace` does not apply to `a b` (Rust does the same; rg has no flag
+  that sets it). A one-element class becomes a literal in `Hir.class`, so strip's empty-class
+  error is tested on hand-built HIRs.
 
 ### P4.3 `[ ]` RegexMatcher; finish grep-regex
 - Depends on: P4.1, P4.2

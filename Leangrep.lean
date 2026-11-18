@@ -39,6 +39,12 @@ import Leangrep.RegexAutomata
 import Leangrep.Matcher
 import Leangrep.Matcher.Interpolate
 import Leangrep.GrepRegex.Api
+import Leangrep.GrepRegex.Error
+import Leangrep.GrepRegex.Ast
+import Leangrep.GrepRegex.Strip
+import Leangrep.GrepRegex.Ban
+import Leangrep.GrepRegex.NonMatching
+import Leangrep.GrepRegex.Config
 import Leangrep.Searcher.Searcher
 import Leangrep.Searcher.Sink
 import Leangrep.Searcher.Api

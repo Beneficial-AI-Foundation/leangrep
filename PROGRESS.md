@@ -1780,3 +1780,39 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing the "done when" line asks for.
 - Stubs: none added or removed. Performance notes: none added.
 - Next: **P4.2** (grep-regex internals), then P4.3. P5.1 and P5.6 are also unblocked.
+
+### Session 32: 2026-11-18: P4.2 grep-regex internals
+
+- Did:
+  - `Leangrep/GrepRegex/Error.lean` (new): `Error`, `ErrorKind`, `new`, `generic` (takes the
+    message), `regex` (size-limit message), `Display`.
+  - `Leangrep/GrepRegex/Ast.lean` (new): `AstAnalysis` (`from_ast`, `from_pattern`, the walk
+    with `done`). `char::is_uppercase` reads regex-syntax's `Uppercase` table, ASCII first.
+  - `Leangrep/GrepRegex/Strip.lean`, `Ban.lean`, `NonMatching.lean` (new): `strip_from_match`
+    (and `_ascii`), `ban::check`, `non_matching_bytes`.
+  - `Leangrep/GrepRegex/Config.lean` (new): `Config.isCaseInsensitive`, `isFixedStrings`,
+    `buildMany`; `ConfiguredHIR` (`new`, `to_regex`, `non_matching_bytes`, `line_terminator`,
+    `into_whole_line`, `into_word`, the line anchors); `has_line_terminator`.
+  - `Tests/GrepRegex.lean` (new suite `grep-regex`): `various` of `ast.rs` (15 patterns, plus 3
+    extra), `strip.rs` and `ban.rs`; `dot`, `literal`, `anchor` of `non_matching.rs`; 58 checks
+    on `ConfiguredHIR` and `Config` (smart case on and off, fixed strings with meta characters,
+    line terminators in patterns, several patterns, word, whole line, `line_terminator`, ban,
+    octal, nest and size limits, syntax errors, flags).
+- Found: a pattern with no meta character skips the parser (`is_fixed_strings`), so
+  `ignore_whitespace` does not apply to `a b`. Rust does the same; kept and tested. rg sets no
+  `ignore_whitespace`, so nothing visible.
+- Tests:
+  - `lake build`: `Build completed successfully (163 jobs).`
+  - `lake test` (exit 0): every suite as in session 31, plus
+    `grep-regex: 137 passed, 0 failed, 0 skipped`.
+  - Mutation check, one at a time, then reverted: ban's one-element test as `≥ 1` (2 failed),
+    smart case without `any_literal` (1), ASCII-only `is_uppercase` (1), `\A`/`\z` not removing
+    `\n` (4), `line_terminator` ignoring haystack anchors (1), `is_fixed_strings` ignoring meta
+    characters (13), strip's empty-class error removed for Unicode (1) and byte classes (1).
+    The last two survived until checks on hand-built HIRs were added: `Hir.class` turns a
+    one-element class into a literal, so no parsed pattern reaches that branch.
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none added or removed. Performance notes: none added.
+- Next: **P4.3** (`RegexMatcher`, `GrepRegex.api`). P5.1 and P5.6 are also unblocked.
