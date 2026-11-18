@@ -2170,3 +2170,33 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Not done: nothing the "done when" line asks for.
 - Stubs: none added or removed. Performance notes: none added.
 - Next: **P6.4** (summary printer), then P6.5 (thin end-to-end slice).
+
+### Session 44: 2026-11-18: P6.4 Summary printer
+
+- Did:
+  - `Leangrep/Printer/Summary.lean` (new): `Summary` (`build` from `SummaryConfig`, `sink`,
+    `sinkWithPath`, `hasWritten`, `takeOutput`), `SummarySink` (`hasMatch`, the path writers,
+    the `Sink` instance for any monad: `matched`, `begin`, `finish`). Writes go straight to
+    the `CounterWriter` (none can fail). `Stats` is not ported (P11.8): the sink's `stats` is
+    an `Option Nat` holding only the match count, `some` exactly when Rust makes a `Stats`, so
+    `CountMatches` and the quit-early rule behave as in Rust. `binary_data` only logs in Rust:
+    not ported (the default does nothing).
+  - `Leangrep/Printer.lean` (new, `lib.rs`): `Printer.api` from both printers.
+    `MAX_LOOK_AHEAD` stays in `Printer/Util.lean` (an import cycle otherwise).
+  - `Tests/PrinterSummary.lean` (new suite `printer-summary`): the 17 `summary.rs` tests other
+    than `quiet_with_stats`, plus: the error message, `quiet` with `stats` set (match count 3,
+    the half of `quiet_with_stats` that needs no `Stats`), `has_match` for the `...Without`
+    kinds, `CountMatches` with several matches per line, the binary-quit squash and convert
+    with the NUL past the first buffer fill (expected from real rg 15.2.0:
+    `rg -j1 --no-mmap -c abc .` prints nothing, `... abc f` prints `1`), `api`.
+- Tests:
+  - `lake build`: `Build completed successfully (207 jobs).`
+  - `lake test` (exit 0): every suite as in session 43, plus
+    `printer-summary: 26 passed, 0 failed, 0 skipped`.
+  - Mutation check, one at a time, then reverted: no quit-early (1 failed), no binary squash
+    (1 failed), `CountMatches` counting lines (2 failed).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: `quiet_with_stats` (P11.8).
+- Stubs: none added or removed. Performance notes: none added.
+- Next: **P6.5** (thin end-to-end slice).

@@ -723,7 +723,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `invert`, `invert_context` ported, plus every other single-line `standard.rs` test whose
   options are core tier (list the ones left for Phase 11 in PROGRESS.md).
 
-### P6.4 `[ ]` Summary printer
+### P6.4 `[x]` Summary printer
 - Depends on: P6.1, P5.7
 - Rust: `ripgrep/crates/printer/src/summary.rs`
 - Lean: `Leangrep/Printer/Summary.lean`. Define `Printer.api : Api`.

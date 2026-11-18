@@ -194,17 +194,17 @@ Rust paths are relative to `reference/ripgrep/crates/printer/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `util.rs` | 398 | `Leangrep/Printer/Util.lean` | P6.1 | done | `Replacer` and `replace_with_captures_in_context` in P11.3, `NiceDuration` in P11.8; no hyperlink. `MAX_LOOK_AHEAD` (lib.rs) lives here until P6.4. |
+| `util.rs` | 398 | `Leangrep/Printer/Util.lean` | P6.1 | done | `Replacer` and `replace_with_captures_in_context` in P11.3, `NiceDuration` in P11.8; no hyperlink. `MAX_LOOK_AHEAD` (lib.rs) lives here. |
 | `path.rs` | 92 | `Leangrep/Printer/Path.lean` | P6.1 | done | No colour (P11.1) or hyperlinks; the builder is `PathPrinterConfig`. |
 | `counter.rs` | 74 | `Leangrep/Printer/Counter.lean` | P6.1 | done | Wraps `Output` only (D-005). |
 | `standard.rs` | 1,170 | `Leangrep/Printer/Standard.lean`, `Printer/Api.lean` | P1.6, P6.2, P6.3 | partial | `StandardConfig` (P1.6). P6.2: the single-line sink with path, line number, column, byte offset, heading, separators, context, `-o`, per-match, `-M` without preview, binary messages; P6.3 tests context, `-o`, binary messages, max matches, invert (every core-tier single-line test). Tests left for Phase 11 in PROGRESS.md session 43. Stubs: multi-line paths (P11.7), `--max-columns-preview` (P11.4), replacement (P11.3). No colour (P11.2), stats (P11.8), hyperlinks (skipped). |
-| `summary.rs` | 440 | `Leangrep/Printer/Summary.lean`, `Printer/Api.lean` | P1.6, P6.4 | in progress | `SummaryKind` and `SummaryConfig` done (P1.6). |
+| `summary.rs` | 440 | `Leangrep/Printer/Summary.lean`, `Printer/Api.lean` | P1.6, P6.4 | done | `SummaryKind` and `SummaryConfig` (P1.6); `Summary`, `SummarySink` (P6.4). `Stats` holds only the match count until P11.8; no colour (P11.1), hyperlinks or logging. |
 | `color.rs` | 270 | `Leangrep/Printer/Color.lean` | P11.1 | not started |  |
 | `json.rs` | 371 | `Leangrep/Printer/Json.lean` | P11.8 | not started |  |
 | `jsont.rs` | 217 | `Leangrep/Printer/Jsont.lean` | P11.8 | not started |  |
 | `stats.rs` | 120 | `Leangrep/Printer/Stats.lean` | P11.8 | not started |  |
 | `hyperlink/` | 653 | - | - | skipped | Terminal hyperlinks (SCOPE.md: skip). |
-| `lib.rs` | 75 | `Leangrep/Printer.lean` | P6.4 | not started |  |
+| `lib.rs` | 75 | `Leangrep/Printer.lean` | P6.4 | done | `api`. `MAX_LOOK_AHEAD` stays in `Printer/Util.lean` (its only user; moving it would make an import cycle). |
 | `macros.rs` | 21 | - | - | skipped | Rust macros. |
 
 ## grep-cli (ripgrep/crates/cli)

@@ -22,6 +22,7 @@ import Tests.SearcherLineBuffer
 import Tests.SearcherMod
 import Tests.PrinterUtil
 import Tests.PrinterStandard
+import Tests.PrinterSummary
 import Tests.IgnoreTypes
 import Tests.Memchr
 import Tests.RegexSuite
@@ -54,6 +55,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("searcher-mod", Tests.SearcherMod.run),
   ("printer-util", Tests.PrinterUtil.run),
   ("printer-standard", Tests.PrinterStandard.run),
+  ("printer-summary", Tests.PrinterSummary.run),
   ("ignore-types", Tests.IgnoreTypes.run),
   ("regex", Tests.RegexSuite.run)
 ]
