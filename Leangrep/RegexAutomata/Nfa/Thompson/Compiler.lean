@@ -1,4 +1,5 @@
 import Leangrep.RegexSyntax.Parser
+import Leangrep.RegexAutomata.Util.Syntax
 import Leangrep.RegexSyntax.Utf8
 import Leangrep.RegexAutomata.Nfa.Thompson.Builder
 import Leangrep.RegexAutomata.Nfa.Thompson.LiteralTrie
@@ -24,7 +25,7 @@ Deliberate differences from Rust:
   the `Builder` calls themselves.
 - `c_concat` and `c_alt_iter` take an array of not-yet-run compilations, run in order: the
   same order of state creation as Rust's lazy iterators.
-- `syntax` (it takes `util::syntax::Config`, P3.11) is not ported yet; set `parser` instead.
+- `syntax` sets `parser` from a `SyntaxConfig` (`Util/Syntax.lean`).
 - Order: the leaf compilers (with the `Utf8Compiler`, which Rust puts after `Compiler`) come
   before the recursive `c` and its helpers, and `compile` and the public `build*` functions
   last, since Lean needs a definition before its use.
@@ -100,6 +101,10 @@ def new : Compiler := {}
 /-- Apply the options set in `config`. -/
 def configure (self : Compiler) (config : Config) : Compiler :=
   { self with config := self.config.overwrite config }
+
+/-- Apply the parser options in `config`. -/
+def «syntax» (self : Compiler) (config : SyntaxConfig) : Compiler :=
+  { self with parser := config.apply self.parser }
 
 /-! ### The leaf compilers -/
 

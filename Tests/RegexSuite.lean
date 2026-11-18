@@ -2,6 +2,7 @@ import Lean.Data.Json
 import Tests.Harness
 import Leangrep.Bstr.Escape
 import Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
+import Leangrep.RegexAutomata.Meta.Regex
 
 /-!
 The regex-automata TOML test suite (TESTING.md section 2), read from the normalized JSON in
@@ -383,12 +384,39 @@ def pikevm : Engine where
           |>.filterMap testifyCaptures
       | n => .fail s!"unrecognized test name: {n}"
 
+/-- The `meta` regex in its default configuration, configured as `configure_meta_builder` of
+`regex-automata/tests/meta/suite.rs` does and run as its `run_test` does. Rust's suite also
+runs it with the DFA, lazy DFA, one-pass and backtracker switched off one by one; those knobs
+are ignored here (D-006), so the four runs would be this one. Rust blacklists the `earliest/`
+group, whose expected offsets only the PikeVM is sure to give; the facade is the PikeVM, so
+they run. Overlapping searches are skipped as for `pikevm`. -/
+def «meta» : Engine where
+  name := "meta"
+  compile t := do
+    let some matchKind := untestifyKind t.matchKind | return .skip "match kind not supported"
+    if t.searchKind == .overlapping then return .skip "overlapping search not ported"
+    let re ← (Leangrep.RegexAutomata.Meta.Regex.builder
+      |>.configure { matchKind, utf8Empty := t.utf8, lineTerminator := t.lineTerminator }
+      |>.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8,
+                  lineTerminator := t.lineTerminator }
+      |>.buildMany t.regexes).mapError toString
+    return .compiled fun t =>
+      let input := createInput t
+      let input := if t.searchKind == .earliest then input.setEarliest true else input
+      match t.additionalName with
+      | "is_match" => .matched (re.isMatch input)
+      | "find" => .startEnd <| (re.findIter input).toArray t.matchLimit |>.map
+          fun m => ⟨m.pattern.asUsize, ⟨m.start, m.end⟩⟩
+      | "captures" => .captures <| (re.capturesIter input).toArray t.matchLimit
+          |>.filterMap testifyCaptures
+      | n => .fail s!"unrecognized test name: {n}"
+
 end Engines
 
 /-! ## The suite -/
 
-/-- The engines under test. The `meta` facade joins in P3.11. -/
-def engines : List Engine := [pikevm]
+/-- The engines under test. -/
+def engines : List Engine := [pikevm, «meta»]
 
 def runTests (tests : Array RegexTest) : TestM Unit := do
   IO.println s!"regex: {tests.size} decoded"

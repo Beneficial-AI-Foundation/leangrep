@@ -552,7 +552,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   tests stay skipped, and nothing in ripgrep searches for overlapping matches. Port it with
   `TestResult::which` in the runner if a later task needs it.
 
-### P3.11 `[ ]` The `meta` facade; finish regex-automata
+### P3.11 `[x]` The `meta` facade; finish regex-automata
 - Depends on: P3.10
 - Rust: `regex-automata-0.4.15/src/meta/regex.rs`, `meta/strategy.rs` (the `Core` path only),
   `meta/error.rs`, `src/util/syntax.rs`
@@ -564,6 +564,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   tests as P3.10 (as `regex-automata/tests/meta/suite.rs` does); `RegexAutomata.api`
   compiles; at least 10 checks from the doc examples of `meta/regex.rs` (`search_half`,
   `utf8_empty`, captures by name).
+- Note (session 30): the doc checks are suite `automata-meta`. The `nfa_size_limit` example
+  (`\pL` fails at 20 KiB) fails in Rust only through the reverse NFA built for the lazy DFA
+  (D-006); the check uses Rust's answer with `hybrid(false).dfa(false)` instead.
 
 ---
 

@@ -19,9 +19,8 @@ Deliberate differences from Rust:
   writes it restores before it returns, so the copy and the slice end up the same. The
   always-absent slots are a new array of `none`s.
 - `Config` has no prefilter (Phase 12, D-013); the search loop's prefilter skip is left out.
-- `Builder.syntax` (it takes `util::syntax::Config`, P3.11) is not ported; set the parser
-  options in `Builder.thompson.parser`. `build_from_nfa` does not check that the Unicode word
-  data is available: it always is (`Util/Look.lean`).
+- `build_from_nfa` does not check that the Unicode word data is available: it always is
+  (`Util/Look.lean`).
 - `find_iter` and `captures_iter` return iterator values (`FindMatches`, `CapturesMatches`)
   whose `next` runs in `StateM Cache` and returns the item and the rest; `toArray` collects
   at most `limit` items (Rust: `.take(limit).collect()`).
@@ -73,6 +72,10 @@ def build (self : Builder) (pattern : String) : Except BuildError PikeVM :=
 
 def configure (self : Builder) (config : Config) : Builder :=
   { self with config := self.config.overwrite config }
+
+/-- Apply the parser options in `config`. -/
+def «syntax» (self : Builder) (config : SyntaxConfig) : Builder :=
+  { self with thompson := self.thompson.syntax config }
 
 /-- Apply the Thompson compiler options set in `config`. -/
 def thompson? (self : Builder) (config : Thompson.Config) : Builder :=

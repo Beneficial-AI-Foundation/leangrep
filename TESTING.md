@@ -137,6 +137,12 @@ written as the parser options it sets; `find` and `captures` run `find_iter` and
 skips `leftmost-longest` tests (none in the suite) and overlapping ones (77; Rust runs them with
 `which_overlapping_matches`, not ported). The summary prints `regex: pikevm: N tests run`
 (unexpanded tests not skipped at compile time): 1,098.
+
+**As built (P3.11).** The engine `meta` is `configure_meta_builder` and `run_test` of
+`tests/meta/suite.rs`, over `Meta.Regex` with fresh caches. Rust runs the meta suite five
+times with DFA engines switched off one by one; those knobs are ignored here (D-006), so one
+run stands for all five. Rust blacklists the `earliest/` group for `meta`; the facade is the
+PikeVM, so it runs them and passes. Same skips as `pikevm`: `regex: meta: 1098 tests run`.
 Skips are counted per expansion, so an overlapping test that compiles counts three times.
 `regex/self/*` checks the comparison with a table engine, and `regex/decode/*` the decoder.
 

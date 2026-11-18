@@ -101,7 +101,7 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `util/iter.rs` | 321 | `Leangrep/RegexAutomata/Util/Iter.lean` | P3.10 | done | `Searcher` (`try_advance`, `try_advance_half`) in `StateT` over any monad with `ExceptT` errors. Iterator types not ported: an engine's iterator is a value with `next` (`PikeVM.FindMatches`). `advance`/`advance_half` (panic on error) left to callers. |
 | `util/empty.rs` | 203 | `Leangrep/RegexAutomata/Util/Empty.lean` | P3.9 | done | Ported early (a single UTF-8 search needs it). `find` runs in a monad with `ExceptT`. `skip_splits_rev` not ported (reverse searches only, D-006). |
 | `util/utf8.rs` | 94 | `Leangrep/RegexAutomata/Util/Utf8.lean` | P1.4, P3.3 | done | `is_boundary`, `decode`, `decode_last` over `bytes[start:stop]`. Not bstr's decoders: `decode_last` does not check that the scalar value ends at `stop` (`"☃\x80"` gives `Ok('☃')`), and look-around shows it. The validity check of `decode` is bstr's `decode` over exactly `len` bytes. `is_word_byte` is regex-syntax's; `next` is commented out in Rust. |
-| `util/syntax.rs` | 187 | `Leangrep/RegexAutomata/Util/Syntax.lean` | P3.11 | not started | Its `Config` is `SyntaxConfig` in `RegexAutomata/Api.lean` (P1.4). |
+| `util/syntax.rs` | 187 | `Leangrep/RegexAutomata/Util/Syntax.lean` | P3.11 | done | Its `Config` is `SyntaxConfig` in `RegexAutomata/Api.lean` (P1.4), so no setters or getters; `apply*` return the updated options. |
 | `util/unicode_data/` | 806 | - | - | skipped | Duplicate of regex-syntax's `perl_word` table; reuse that one. |
 | `util/prefilter/mod.rs` | 314 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12 | not started | Performance only. |
 | `util/prefilter/memchr.rs` | 168 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12 | not started | Performance only. |
@@ -125,16 +125,16 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `nfa/thompson/error.rs` | 120 | `Leangrep/RegexAutomata/Nfa/Thompson/Error.lean` | P3.5 | done | No `Word` or `UnsupportedCaptures` kinds. |
 | `nfa/thompson/compiler.rs` | 857 | `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean` | P3.6a to P3.8 | partial | Forward compilation only (reverse: P11.16, A-9; its three tests are skipped); everything else is done. Repetition and Unicode classes checked against the oracle (P3.7, P3.8). `Utf8State` is inlined into `Utf8Compiler`, new for each class. `ThompsonRef` is in `LiteralTrie.lean`. |
 | `nfa/thompson/map.rs` | 127 | `Leangrep/RegexAutomata/Nfa/Thompson/Map.lean` | P3.8 | partial | `Utf8BoundedMap` done (Rust's hash and slot count, no version counter). `Utf8SuffixMap` not ported: reverse NFAs only (P11.16, A-9). |
-| `nfa/thompson/pikevm.rs` | 864 | `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` | P3.9, P3.10 | done | `Config` (no prefilter), `Builder` (no `syntax`, P3.11), `Cache`, the search loop, `is_match`, `find`, `captures`, `search`, `search_slots`; searches run in `StateM Cache`. `find_iter`/`captures_iter` return values with `next` and `toArray`. Not ported: `which_overlapping_matches` (overlapping search, unused by ripgrep), `memory_usage`. |
+| `nfa/thompson/pikevm.rs` | 864 | `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` | P3.9, P3.10 | done | `Config` (no prefilter), `Builder` (`syntax` since P3.11), `Cache`, the search loop, `is_match`, `find`, `captures`, `search`, `search_slots`; searches run in `StateM Cache`. `find_iter`/`captures_iter` return values with `next` and `toArray`. Not ported: `which_overlapping_matches` (overlapping search, unused by ripgrep), `memory_usage`. |
 | `nfa/thompson/backtrack.rs` | 604 | `Leangrep/RegexAutomata/Nfa/Thompson/Backtrack.lean` | P12 | not started | Performance only (D-006). |
 | `nfa/thompson/range_trie.rs` | 528 | - | - | skipped | Only used to compile reverse NFAs, which only DFAs need. |
 | `nfa/thompson/literal_trie.rs` | 239 | `Leangrep/RegexAutomata/Nfa/Thompson/LiteralTrie.lean` | P3.6a | done | Forward only. Ported because `compile_alternation` expects its states (PLAN.md P3.6a note). `compile_to_hir` is in the test. |
 | `nfa/thompson/mod.rs` | 73 | - | - | skipped | Module glue. |
 | `nfa/mod.rs` | 48 | - | - | skipped | Module glue. |
-| `meta/regex.rs` | 810 | `Leangrep/RegexAutomata/Meta/Regex.lean` | P3.11 | not started | Facade over the PikeVM. Its `Config` is in `RegexAutomata/Api.lean` (P1.4). |
-| `meta/strategy.rs` | 1,494 | `Leangrep/RegexAutomata/Meta/Strategy.lean` | P3.11 | not started | Only the `Core` fallback path; other strategies skipped (D-006). |
-| `meta/error.rs` | 133 | `Leangrep/RegexAutomata/Meta/Error.lean` | P3.11 | not started |  |
-| `meta/wrappers.rs` | 1,103 | - | - | skipped | Wrappers that choose among engines (D-006). |
+| `meta/regex.rs` | 810 | `Leangrep/RegexAutomata/Meta/Regex.lean` | P3.11 | done | Facade over the PikeVM. Its `Config` is in `RegexAutomata/Api.lean` (P1.4); `configure` replaces it. No cache pool: plain searches use a new cache, `*With` ones run in `StateM Cache`. `RegexInfo` and `Cache` are in `Meta/Strategy.lean`. Not ported: `split`, `splitn`, `which_overlapping_matches`, `memory_usage`. |
+| `meta/strategy.rs` | 1,494 | `Leangrep/RegexAutomata/Meta/Strategy.lean` | P3.11 | done | Only `Core` on the PikeVM (no trait); `Pre` and the reverse strategies skipped (D-006, D-013). No reverse NFA, so a pattern whose reverse NFA alone exceeds the size limit builds here and fails in rg (PROGRESS.md session 30). |
+| `meta/error.rs` | 133 | `Leangrep/RegexAutomata/Meta/Error.lean` | P3.11 | done | `ast`/`hir` are one `syntax`; `Retry*` errors not ported (DFA paths only). |
+| `meta/wrappers.rs` | 1,103 | `Leangrep/RegexAutomata/Meta/Strategy.lean` | P3.11 | skipped | Wrappers that choose among engines (D-006); only `PikeVMEngine::new` is ported (`pikevmEngineNew`). |
 | `meta/limited.rs` | 204 | - | - | skipped | Bounded reverse DFA search (D-006). |
 | `meta/stopat.rs` | 184 | - | - | skipped | DFA search helpers (D-006). |
 | `meta/reverse_inner.rs` | 141 | - | - | skipped | Reverse-inner strategy (D-006). |
@@ -142,7 +142,7 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `meta/mod.rs` | 55 | - | - | skipped | Module glue. |
 | `dfa/` | 7,784 | - | - | skipped | Dense, sparse and one-pass DFAs (D-006). |
 | `hybrid/` | 2,448 | - | - | skipped | Lazy DFA (D-006); reconsider in Phase 12. |
-| `lib.rs` | 510 | - | - | skipped | Module glue. |
+| `lib.rs` | 510 | `Leangrep/RegexAutomata.lean` | P3.11 | done | Module glue; the Lean crate root defines `api` (`Api.lean`). |
 | `macros.rs` | 15 | - | - | skipped | Rust macros. |
 
 ## grep-matcher (ripgrep/crates/matcher)

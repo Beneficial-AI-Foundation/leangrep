@@ -31,6 +31,11 @@ import Leangrep.RegexAutomata.Nfa.Thompson.Map
 import Leangrep.RegexAutomata.Nfa.Thompson.Compiler
 import Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
 import Leangrep.RegexAutomata.Api
+import Leangrep.RegexAutomata.Util.Syntax
+import Leangrep.RegexAutomata.Meta.Error
+import Leangrep.RegexAutomata.Meta.Strategy
+import Leangrep.RegexAutomata.Meta.Regex
+import Leangrep.RegexAutomata
 import Leangrep.Matcher
 import Leangrep.GrepRegex.Api
 import Leangrep.Searcher.Searcher

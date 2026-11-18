@@ -15,6 +15,13 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts from this list.
 
+- **A new cache per `meta` search (P3.11).** `Meta.Regex.isMatch`, `find`, `search` and the
+  other searches without `With` build a new `Cache` each call, which allocates the PikeVM's
+  two slot tables (states × slots each). Rust takes one from a pool. grep-regex searches line
+  by line, so this is paid per line. Upgrade path: callers keep a cache and use the `*With`
+  variants (the `Api` would need a cache argument: a proposal), or a smaller lazily grown
+  table.
+
 - **PikeVM slot copies (P3.9).** `PikeVM.lean` copies a state's capture slots out of the
   slot table (`SlotTable.forState`, an `Array.extract`) for every byte transition taken, where
   Rust passes a slice; the copy is as long as the slots the caller asked for (2 for `find`,
@@ -1686,3 +1693,56 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   builds.
 - Next: **P3.11** (the `meta` facade; `util/syntax.rs`; `RegexAutomata.api`). P5.1 and P5.6
   are also unblocked.
+
+### Session 30: 2026-11-18: P3.11 The `meta` facade; finish regex-automata
+
+- Did:
+  - `Leangrep/RegexAutomata/Util/Syntax.lean` (new): `parse`, `parse_many`, `parse_with`,
+    `parse_many_with`, and `apply`, `apply_ast`, `apply_hir` on `SyntaxConfig` (`Api.lean`).
+  - `Leangrep/RegexAutomata/Meta/Error.lean` (new): `BuildError` (`syntax` with the pattern ID,
+    `nfa`), `pattern`, `size_limit`, `syntax_error`, Rust's `Display`.
+  - `Leangrep/RegexAutomata/Meta/Strategy.lean` (new): `RegexInfo` (with `is_impossible`) and
+    `Cache` of `regex.rs` (here because Lean modules cannot import each other), `Core` on the
+    PikeVM (`search_nofail`, `search_half_nofail`, `search_slots_nofail`, `is_match_nofail`,
+    `is_capture_search_needed`, and the strategy methods), `copy_match_to_slots`,
+    `PikeVMEngine::new`, `strategy::new` (always `Core`).
+  - `Leangrep/RegexAutomata/Meta/Regex.lean` (new): `Regex` and `Builder` (`build`,
+    `build_many`, `build_from_hir`, `build_many_from_hir`, `configure`, `syntax`), the searches
+    with and without a cache, `find_iter` and `captures_iter` (iterators own their cache),
+    `create_captures`, `create_cache`, `pattern_len`, `captures_len`, `static_captures_len`,
+    `group_info`, `get_config`.
+  - `Leangrep/RegexAutomata.lean` (new): `RegexAutomata.api`.
+  - `Tests/RegexSuite.lean`: the engine `«meta»` (`meta/suite.rs`'s configuration and
+    `run_test`). `Tests/AutomataMeta.lean` (new suite `automata-meta`): the doc examples of
+    `meta/regex.rs` except `split`, `splitn`, `which_overlapping_matches` and the second half
+    of the `earliest` example; `regression_suffix_literal_count`; 10 `is_impossible` cases
+    checked against the search; a parse error's pattern ID; `api` end to end.
+  - `Compiler.syntax` and `PikeVM.Builder.syntax`, which P3.9 left for `util/syntax.rs`, with
+    one check in `automata-meta`.
+  - TESTING.md section 2, PLAN.md P3.11 note.
+- Deviation found: Rust's `nfa_size_limit` doc example (`\pL` fails at 20 KiB) holds only
+  because meta also compiles a reverse NFA for the lazy DFA and that one is bigger. A
+  throwaway Rust program (`regex-automata` path dependency; with the `hybrid` feature it
+  fails, with `hybrid(false).dfa(false)` it builds; the forward NFA fails at 16 KiB with
+  `size_limit` 16384) gave the expectations the check uses. Consequence for rg: a pattern
+  whose reverse NFA alone exceeds `--regex-size-limit` errors in rg and builds here. Recorded
+  in PORT_MAP.md and the PLAN.md note; not an open question, since D-006 already skips the
+  reverse NFA and P11.16 ports the reverse compiler.
+- Tests:
+  - `lake build`: `Build completed successfully (145 jobs).`
+  - `lake test` (exit 0): every suite as in session 29 except
+    `automata-meta: 69 passed, 0 failed, 0 skipped` (new) and
+    `regex: 6593 passed, 0 failed, 462 skipped`, with `regex: pikevm: 1098 tests run` and
+    `regex: meta: 1098 tests run`; the 462 skips are the 77 overlapping tests, three
+    expansions, for each engine. Rust's blacklist of `earliest/` is not applied: they pass.
+  - Mutation check, one at a time, then reverted; each caught (failures in `automata-meta`,
+    `regex`): `is_impossible` with `≤ minlen` (10, 723), `≥ maxlen` (3, 42), start anchor
+    test `≥ 0` (3, 192), `copy_match_to_slots` writing the start as the end (5, 457),
+    `utf8_empty` ignored (1, 35), line terminator ignored (1, 21), match kind ignored (0, 8),
+    `syntax` not applied to the translator (3, 144) or to the AST parser (1, 0), parse errors
+    all naming pattern 0 (1, 0; the parse-error check was added for this one).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Stubs: none added or removed. Performance notes: added "A new cache per `meta` search".
+- Next: regex-automata is finished (PORT_MAP.md; the reverse compiler stays P11.16). **P4.1**
+  (grep-matcher) depends on P3.11 and P1.5, both done. P4.2, P5.1, P5.6 are also unblocked.
