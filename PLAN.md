@@ -787,7 +787,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `tests/gitignore_skip_bom.rs` (copy their two `.gitignore` data files into
   `testdata/ignore/` under names that git does not interpret).
 
-### P8.2 `[ ]` Overrides and file types
+### P8.2 `[x]` Overrides and file types
 - Depends on: P8.1
 - Rust: `ripgrep/crates/ignore/src/overrides.rs`, `types.rs`, `default_types.rs`
 - Lean: `Leangrep/Ignore/Overrides.lean`, `Leangrep/Ignore/Types.lean`,

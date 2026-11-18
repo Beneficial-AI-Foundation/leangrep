@@ -71,6 +71,9 @@ import Leangrep.Ignore
 import Leangrep.Ignore.Api
 import Leangrep.Ignore.Pathutil
 import Leangrep.Ignore.Gitignore
+import Leangrep.Ignore.Overrides
+import Leangrep.Ignore.DefaultTypes
+import Leangrep.Ignore.Types
 import Leangrep.Ignore.IO.Api
 
 /-!

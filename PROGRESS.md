@@ -2327,3 +2327,34 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added. Performance notes: none added.
 - Next: **P8.2** (overrides and file types). Note: P8.2's suite is named `ignore-types`, and a
   suite `ignore-types` (P1.7's type checks) already exists; P8.2 should extend it or rename.
+
+### Session 49: 2026-11-18: P8.2 Overrides and file types
+
+- Did:
+  - `Leangrep/Ignore/Overrides.lean` (new): `Override` (a `Gitignore` with match and counts
+    inverted, unmatched files ignored when a whitelist glob exists) and `OverrideBuilder`
+    (unclosed classes are errors; `case_insensitive` returns the builder).
+  - `Leangrep/Ignore/Types.lean` (new): `Types.Selection`, `Types` (`matched` on the file name,
+    last matching glob wins), `TypesBuilder` (`add` with Rust's Unicode alphanumeric name check,
+    reusing `RegexSyntax.Ast.Parse.isAlphanumeric`; `add_def` with `include:`; `select`,
+    `negate`, `clear`, `build`, `definitions`, `add_defaults`). Definitions are a
+    `Std.TreeMap`, so `select all`/`negate all` push types in name order where Rust uses hash
+    order (only changes which definition a shared glob reports).
+  - `Leangrep/Ignore/DefaultTypes.lean` (new): `DEFAULT_TYPES`, 219 entries / 594 globs, a Lean
+    literal generated once by a Python one-off from `default_types.rs` (comments stripped;
+    818 strings, same count as the Rust array). Compiles in under a second.
+  - `Tests/IgnoreTypes.lean`: the 9 `overrides.rs` tests, the 19 `matched!` cases,
+    `test_invalid_defs`, the two `default_types.rs` sortedness tests, the table size, 10 glob
+    spot checks, 7 matching checks with the defaults, plus extras (override counts and reported
+    glob, unclosed class, name checks, unknown type, bad glob, `select all`, `clear`, dirs).
+- Tests:
+  - `lake build`: `Build completed successfully (227 jobs).`
+  - `lake test` (exit 0): every suite as in session 48, with `ignore-types: 200 passed,
+    0 failed, 0 skipped`.
+  - Mutation checks, then reverted: override `num_whitelists` not swapped (18 failed); types
+    taking the first matching glob instead of the last (2 failed).
+  - `scripts/difftest.sh`: `difftest: 66 passed, 53 failed` (unchanged; the rest need Phase 9).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for. `Ignore.api` waits for P8.5 as planned.
+- Stubs: none added. Performance notes: none.
+- Next: **P8.3** (the directory ignore matcher, `dir.rs`, suite `ignore-dir`).
