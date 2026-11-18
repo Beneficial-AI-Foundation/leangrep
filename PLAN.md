@@ -617,7 +617,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 
 ## Phase 5: Searcher
 
-### P5.1 `[ ]` Lines
+### P5.1 `[x]` Lines
 - Depends on: P1.5, P1.1
 - Rust: `ripgrep/crates/searcher/src/lines.rs`
 - Lean: `Leangrep/Searcher/Lines.lean`.

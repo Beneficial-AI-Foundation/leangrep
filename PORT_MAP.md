@@ -177,8 +177,8 @@ Rust paths are relative to `reference/ripgrep/crates/searcher/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `sink.rs` | 338 | `Leangrep/Searcher/Sink.lean` | P1.6, P5.1 | in progress | Types and `Sink` class done (P1.6); `SinkMatch.lines` needs `LineIter` (P5.1). `SinkError` is `String` (D-005). `sinks` module not ported (rg does not use it). |
-| `lines.rs` | 124 | `Leangrep/Searcher/Lines.lean` | P5.1 | not started |  |
+| `sink.rs` | 338 | `Leangrep/Searcher/Sink.lean` | P1.6, P5.1 | done | Types and `Sink` class (P1.6), `SinkMatch.lines` (P5.1). `SinkContext.lines` is `cfg(test)` in Rust, not ported. `SinkError` is `String` (D-005). `sinks` module not ported (rg does not use it). |
+| `lines.rs` | 124 | `Leangrep/Searcher/Lines.lean` | P5.1 | done | `LineIter`, `LineStep` are values whose `next` returns the advanced iterator; free functions in namespace `Lines`. |
 | `testutil.rs` | 532 | `Tests/SearcherUtil.lean` | P5.2 | not started |  |
 | `searcher/core.rs` | 636 | `Leangrep/Searcher/Core.lean` | P5.3 to P5.5 | not started | Multi-line parts in P11.6. |
 | `searcher/glue.rs` | 293 | `Leangrep/Searcher/Glue.lean` | P5.3, P5.7 | not started | `MultiLine` in P11.6. |

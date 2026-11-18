@@ -1851,3 +1851,32 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added or removed. Performance notes: none added (the per-search `meta` cache
   note of P3.11 applies to every `RegexMatcher` search).
 - Next: grep-regex is finished. **P5.1** (Lines) is next; P5.2 and P6.1 are now unblocked too.
+
+### Session 34: 2026-11-18: P5.1 Lines
+
+- Did:
+  - `Leangrep/Searcher/Lines.lean` (new): `LineStep` (`new`, `next`, `next_match`),
+    `LineIter` (`new`, `next`, plus `toArray`), and in namespace `Searcher.Lines`: `count`,
+    `without_terminator`, `locate`, `preceding`, `preceding_by_pos`. Iterators are values whose
+    `next` returns the advanced iterator; `preceding_by_pos`'s `loop` is fuel-bounded (each
+    round moves left), so nothing is `partial`.
+  - `Leangrep/Searcher/Sink.lean`: `SinkMatch.lines`. `SinkContext::lines` is `cfg(test)` in
+    Rust and not ported.
+  - `Tests/SearcherLines.lean` (new suite `searcher-lines`): all 10 tests of `lines.rs`, plus
+    14 checks on `without_terminator` (LF, CRLF, bare LF under CRLF, NUL), `preceding`,
+    `locate` with a NUL terminator, `LineIter` and `SinkMatch.lines`.
+- Tests:
+  - `lake build`: `Build completed successfully (171 jobs).`
+  - `lake test` (exit 0): every suite as in session 33, plus
+    `searcher-lines: 130 passed, 0 failed, 0 skipped`.
+  - Mutation check, one at a time, then reverted: `locate` with `≥` (panic, run aborts),
+    `preceding_by_pos` not stepping back over a final terminator (37 failed), `LineStep`
+    yielding an empty last line (15), `count` off (3). Two survivors are equivalent mutants:
+    the `i == 0` early exit (the next `memrchr` over `[0, 0)` gives 0 too) and the size guard
+    in `without_terminator` (Nat subtraction makes the comparison fail anyway).
+  - `scripts/difftest.sh`: `difftest: 2 passed, 81 failed` (unchanged; the CLI is a stub).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing the "done when" line asks for.
+- Stubs: none added or removed. Performance notes: none added (`LineIter` copies each line,
+  covered by the "Per-search allocation and line copies" note).
+- Next: **P5.2** (searcher test rig). P5.6 and P6.1 are also unblocked.

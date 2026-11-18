@@ -48,6 +48,7 @@ import Leangrep.GrepRegex.Config
 import Leangrep.GrepRegex.Matcher
 import Leangrep.GrepRegex
 import Leangrep.Searcher.Searcher
+import Leangrep.Searcher.Lines
 import Leangrep.Searcher.Sink
 import Leangrep.Searcher.Api
 import Leangrep.Printer.Api

@@ -1,4 +1,5 @@
 import Leangrep.Searcher.Searcher
+import Leangrep.Searcher.Lines
 
 /-!
 Port of `ripgrep/crates/searcher/src/sink.rs`: the events a searcher reports and the `Sink`
@@ -20,8 +21,7 @@ How a sink works here (DECISIONS.md D-005):
 Deliberate differences from Rust:
 - `SinkMatch` holds `buffer` and `bytesRangeInBuffer`, and `bytes` is computed from them (a
   copy); Rust slices `bytes` from the same buffer.
-- `SinkMatch::lines` needs `LineIter` and comes with `lines.rs` in task P5.1. `SinkContext`
-  has no `line_term` (Rust keeps it only under `cfg(test)`).
+- `SinkContext` has no `line_term` and no `lines` (Rust keeps them only under `cfg(test)`).
 - `u64` offsets and line numbers are `Nat` (D-021).
 - Not ported: the forwarding impls for `&mut S` and `Box<S>`, and the `sinks` module (`UTF8`,
   `Lossy`, `Bytes`), which rg does not use; searcher tests that use them get a test sink.
@@ -55,6 +55,10 @@ structure SinkMatch where
 /-- The matched lines, with their terminators. -/
 def SinkMatch.bytes (self : SinkMatch) : ByteArray :=
   self.buffer.extract self.bytesRangeInBuffer.start self.bytesRangeInBuffer.end
+
+/-- An iterator over the matched lines, with their terminators. -/
+def SinkMatch.lines (self : SinkMatch) : LineIter :=
+  LineIter.new self.lineTerm.asByte self.bytes
 
 /-- Why a context line is reported. -/
 inductive SinkContextKind where
