@@ -333,3 +333,216 @@ t_in testdir --files-with-matches needle
 scratch
 file input 'abc'
 t 'a(.*c)'
+
+# rgtest!(r1098)
+scratch
+mkdir "$dir/.git"
+file .gitignore 'a**b'
+file afoob 'test'
+t test
+
+# rgtest!(r1130)
+scratch
+file foo 'test'
+t --files-with-matches test foo
+t --files-without-match nada foo
+
+# rgtest!(r1159_invalid_flag)
+scratch
+t --wat
+
+# rgtest!(r1159_exit_status)
+scratch
+file foo 'test'
+t test
+t -q test
+t test no-file
+t -q test foo no-file
+t nada
+t -q nada
+t nada no-file
+t -q nada foo no-file
+
+# rgtest!(r1163)
+scratch
+filef bom.txt '\xef\xbb\xbftest123\ntest123'
+t '^test123'
+
+# rgtest!(r1173)
+scratch
+mkdir "$dir/.git"
+file .gitignore '**'
+file foo 'test'
+t test
+
+# rgtest!(r1174)
+scratch
+mkdir "$dir/.git"
+file .gitignore '**/**/*'
+file a/foo 'test'
+t test
+
+# rgtest!(r1203_reverse_suffix_literal)
+scratch
+file test '153.230000
+'
+t '\d\d\d00' test
+t '\d\d\d000' test
+
+# rgtest!(r1223_no_dir_check_for_default_path)
+scratch
+mkdir "$dir/-"
+file a.json '{}'
+file a.txt 'some text'
+filef stdin 'a.json\na.txt'
+t_stdin stdin a
+
+# rgtest!(r1319)
+scratch
+file input 'CCAGCTACTCGGGAGGCTGAGGCTGGAGGATCGCTTGAGTCCAGGAGTTC'
+t 'TTGAGTCCAGGAG[ATCG]{2}C'
+
+# rgtest!(r1380)
+scratch
+file foo 'a
+b
+c
+d
+e
+d
+e
+d
+e
+d
+e
+'
+t -A2 -m1 d foo
+
+# rgtest!(r1537)
+scratch
+file foo 'abc;de,fg'
+t ';(.*,){1}'
+
+# rgtest!(r1559)
+scratch
+filef foo 'type A struct {\n\tTaskID int `json:"taskID"`\n}\n\ntype B struct {\n\tObjectID string `json:"objectID"`\n\tTaskID   int    `json:"taskID"`\n}\n'
+t 'TaskID +int'
+
+# rgtest!(r1638)
+scratch
+filef foo '\xef\xbb\xbfx'
+t --column x
+
+# rgtest!(f1757)
+scratch
+file .ignore 'rust/target'
+file rust/source.rs 'needle'
+file rust/target/rustdoc-output.html 'needle'
+t --files-with-matches needle rust
+t --files-with-matches needle ./rust
+file .ignore 'rust1/target/onemore'
+file rust1/source.rs 'needle'
+file rust1/target/onemore/rustdoc-output.html 'needle'
+t --files-with-matches needle rust1
+t --files-with-matches needle ./rust1
+
+# rgtest!(r1838_nul_error_with_binary_detection)
+scratch
+file test 'foo
+'
+t 'foo\x00?'
+t -a 'foo\x00?'
+
+# rgtest!(r1891)
+scratch
+file test '
+##
+'
+t -won '' test
+
+# rgtest!(r2236)
+scratch
+file .ignore 'foo\/'
+file foo/bar 'test
+'
+t test
+
+# rgtest!(r2480): the --replace command waits for P11.3.
+scratch
+file file 'FooBar
+'
+t -e '' file
+t -e ')(' file
+t --only-matching -e Foo -e Bar file
+t --only-matching -e '(?i)foo' -e bar file
+t --only-matching -e '(?i)notfoo' -e bar file
+
+# rgtest!(r2770_gitignore_error)
+scratch
+file .git ''
+file .gitignore '**/bar/*'
+file foo/bar/baz 'quux'
+t -l quux
+t_in foo -l quux
+
+# rgtest!(r2990_trip_over_trailing_dot)
+scratch
+file asdf/foo ''
+file asdf./foo ''
+t --files -g '!asdf/'
+t --files -g '!asdf./'
+
+# rgtest!(r3067_gitignore_error)
+scratch
+file .git ''
+file .gitignore 'foobar/debug'
+file foobar/some/debug/flag 'baz'
+file foobar/debug/flag2 'baz'
+t baz
+
+# rgtest!(r3108_files_without_match_quiet_exit)
+scratch
+file yes-match 'abc'
+file non-match 'xyz'
+t -q abc non-match
+t -q abc yes-match
+t --files-with-matches -q abc non-match
+t --files-with-matches -q abc yes-match
+t --files-without-match abc non-match
+t --files-without-match abc yes-match
+t --files-without-match -q abc non-match
+t --files-without-match -q abc yes-match
+
+# rgtest!(r3127_gitignore_allow_unclosed_class)
+scratch
+mkdir "$dir/.git"
+file .gitignore '[abc'
+file '[abc' ''
+file test ''
+t --files
+
+# rgtest!(r3127_glob_flag_not_allow_unclosed_class)
+scratch
+file '[abc' ''
+file test ''
+t --files -g '[abc'
+
+# rgtest!(r3173_hidden_whitelist_only_dot)
+scratch
+file subdir/.foo.txt 'text'
+file .ignore '!.foo.txt'
+t --files
+t --files .
+t --files ./
+t_in subdir --files
+t_in subdir --files .
+t_in subdir --files ./
+
+# rgtest!(r3275_git_global_config_env)
+scratch
+file .git ''
+file foo/foo1 ''
+file foo/foo2 ''
+file global-excludes-nonstandard 'foo2'
+filef global-config-nonstandard "[core]\n\texcludesFile = $dir/global-excludes-nonstandard"
+t_env "GIT_CONFIG_GLOBAL=$dir/global-config-nonstandard" --files foo

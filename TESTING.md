@@ -426,7 +426,9 @@ oracle, so the case checks more than the Rust test did (exit code and stderr pre
 
 3. Translate each command into one `t` line with the same arguments in the same order.
    `cmd.pipe(input)` becomes a `file` plus `t_stdin`. `cmd.current_dir("d")` becomes
-   `t_in d ARGS...` (added in P10.2: like `t`, run inside `$dir/d`).
+   `t_in d ARGS...` (added in P10.2: like `t`, run inside `$dir/d`). `cmd.env("K", v)` becomes
+   `t_env K=v ARGS...` (added in P10.5: like `t`, with one more variable in the empty
+   environment).
 4. Leave out `--path-separator /`, which the Rust harness adds for Windows.
 5. Rust tests that sort output with `sort_lines` do so because rg is multi-threaded there.
    With `-j1` the order is fixed, so no sorting is needed.
@@ -449,7 +451,7 @@ one column.
 |---|---|---|---|---|
 | `misc.rs` | 95 | 56 (P10.1, P10.2) | 28 | 11 |
 | `feature.rs` | 82 | 18 (P10.3) | 56 | 8 |
-| `regression.rs` | 110 | 45 (P10.4; first 55 only, rest P10.5) | 10 | 0 |
+| `regression.rs` | 110 | 71 (P10.4, P10.5) | 34 | 5 |
 | `binary.rs` | 29 | 0 | ? | ? |
 | `multiline.rs` | 8 | 0 | 8 | 0 |
 | `json.rs` | 9 | 0 | 9 | 0 |
@@ -503,6 +505,18 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `r428_unrecognized_style`, `r599` (`--colors`, P11.2); `r568_leading_hyphen_option_args`
   (`-r`, P11.3; its first command, which uses no later-tier flag, is already in the case file);
   `r693_context_in_contextless_mode` (`--sort-files`, P11.9); `r900` (`-f`, P11.11).
+- `regression.rs`, remaining 55 (P10.5): `r1164` (`--ignore-file-case-insensitive`, P11.10);
+  `r1176_literal_file`, `r1176_line_regex`, `r1259_drop_last_byte_nonl`,
+  `r1334_invert_empty_patterns`, `r1334_crazy_literals` (`-f`, P11.11); `r1311_multi_line_term_replace`,
+  `r1878`, `r2095`, `r2208`, `r3180_look_around_panic` (`-U`, some with `-r`, P11.7);
+  `r1739_replacement_lineterm_match` (`-r`, P11.3); `r2480` (`--replace`, P11.3; its other
+  five commands are already in the case file); `r1389_bad_symlinks_no_biscuit`,
+  `r1446_respect_excludes_in_worktree`, `r2198` (`--sort`, P11.9); `r1765` (`--crlf` with
+  `--color`, P11.5 and P11.2); `r1866` (`--multiline` with `--vimgrep`, P11.7 and P11.4);
+  `r1868_context_passthru_override` (`--passthru`, P11.5); `r2094` (`--multiline`,
+  `--passthru`, `--replace`, P11.7); `r2574` (`--no-unicode`, P11.5);
+  `r2658_null_data_line_regexp` (`--null-data`, P11.5); `r2944_incorrect_bytes_searched`
+  (`--stats`, P11.8); `r3179_global_gitignore_cwd` (`--ignore-file`, P11.10).
 
 Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 
@@ -514,6 +528,9 @@ Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
   `f1_replacement_encoding`, `f1207_ignore_encoding` (`-E`/`--encoding`, skip tier);
   `f1155_auto_hybrid_regex` (runs only with PCRE2); `f362_u64_to_narrow_usize_overflow` (built
   only for 32-bit targets).
+- `regression.rs`: `r1401_look_ahead_only_matching_1`, `r1401_look_ahead_only_matching_2`,
+  `r1412_look_behind_no_replacement`, `r1573`, `r3139_multiline_lookahead_files_with_matches`
+  (run only with PCRE2).
 
 ### Known divergences
 

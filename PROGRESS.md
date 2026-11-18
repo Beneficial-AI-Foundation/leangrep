@@ -2791,3 +2791,29 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   `--hyperlink-format=` (skip tier).
 - Stubs: unchanged. Performance notes: none.
 - Next: **P10.5** (`regression.rs`, remaining 55).
+
+### Session 63: 2026-11-18: P10.5 `tests/regression.rs`, remaining 55
+
+- Did:
+  - `testdata/diff/rgtest-regression.sh`: the remaining 55 `rgtest!` cases of `regression.rs`
+    (`r1098` to `r3275_git_global_config_env`). 26 ported (58 commands); 24 wait for later-tier
+    features (`-f`, `-U`, `-r`, `--sort`, `--passthru`, `--null-data`, `--no-unicode`,
+    `--stats`, `--ignore-file*`, `--crlf`/`--color`); 5 not applicable (PCRE2 only).
+    `r2480` is listed as waiting (its `--replace` command), but its five other commands are in.
+  - `scripts/difftest.sh`: new `t_env NAME=VALUE ARGS...` (one extra variable in the `env -i`
+    environment), for `r3275`'s `GIT_CONFIG_GLOBAL`. Checked by hand that the variable changes
+    rg's output there (without it `foo/foo2` is listed).
+  - All passed on the first run; no port changes were needed.
+  - TESTING.md: status row (71 / 34 / 5 of 110), waiting and not-applicable lists, `t_env`.
+- Tests:
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all suites 0 failed; skips unchanged (`automata-nfa` 3,
+    `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh testdata/diff/rgtest-regression.sh`: `difftest: 125 passed, 0 failed`.
+    Not vacuous: with `LEANGREP=/usr/bin/true`, 7 passed, 118 failed; with `LEANGREP` set to
+    rg itself, 125 pass.
+  - `scripts/difftest.sh` (all): `difftest: 311 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P10.5.
+- Stubs: unchanged. Performance notes: none.
+- Next: **P10.6** (`tests/binary.rs`, all 29).

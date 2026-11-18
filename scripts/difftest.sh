@@ -79,7 +79,7 @@ filef() {
 run_one() {
   local bin=$1 out=$2 stdin=$3
   shift 3
-  (cd "$dir/${cwd:-}" && env -i HOME="$work/home" PATH=/usr/bin:/bin \
+  (cd "$dir/${cwd:-}" && env -i HOME="$work/home" PATH=/usr/bin:/bin ${extra_env:+"$extra_env"} \
     "$bin" "${INJECT[@]}" "$@" <"$stdin" >"$out.stdout" 2>"$out.stderr")
   echo $? >"$out.code"
 }
@@ -115,6 +115,11 @@ compare() { # STDIN ARGS...
 t() { compare /dev/null "$@"; }
 t_in() {
   local cwd=$1
+  shift
+  compare /dev/null "$@"
+}
+t_env() { # NAME=VALUE ARGS...: like t, with one more environment variable
+  local extra_env=$1
   shift
   compare /dev/null "$@"
 }
