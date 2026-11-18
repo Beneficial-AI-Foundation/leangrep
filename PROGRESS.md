@@ -2393,3 +2393,39 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: none added. Performance notes: none.
 - Next: **P8.4** (parent directories and global ignore files: `add_parents`, the global
   gitignore and `parse_excludes_file`, suite `ignore-dir`).
+
+### Session 51: 2026-11-18: P8.4 Parent directories and global ignore files
+
+- Did:
+  - `Leangrep/Ignore/Dir.lean`: `Ignore.addParents` (`add_parents`): canonicalizes the path,
+    stacks `add_child_path` of every parent from `/` down, marks them absolute parents, sets
+    `hasGit` from `.git`/`.jj`, carries `absoluteBase`. Placed after `addChildPath` (Lean
+    needs definitions first). The parent cache stays unported, so each call re-reads.
+  - `Leangrep/Ignore/Pathutil.lean`: `parent` of an absolute one-component path is now `/`
+    (was the empty string), as `Path::parent` gives; `add_parents` walks up with it.
+  - `Leangrep/Ignore/Gitignore.lean`: `expandTilde` and `parseExcludesFile` (Rust's regex,
+    `(?im-u)` bytes mode, through our meta `Regex`), the home directory as an argument.
+  - `Leangrep/Ignore/IO/Gitignore.lean` (new): `homeDir` (`$HOME` only, `ponytail:`),
+    the four git config readers, `excludesFileDefault`, `gitconfigExcludesPath`,
+    `GitignoreBuilder.addPath` (Rust's `add(path)`), `buildGlobal`, `Gitignore.new`,
+    `Gitignore.global`.
+  - `Tests/IgnoreDir.lean`: `absolute_parent`, `absolute_parent_anchored`,
+    `multi_root_gitignore_order_independent`, `multi_root_custom_ignore_order_independent`
+    (without the `Arc::ptr_eq` checks: no cache), `parse_excludes_file1` to `5`, plus extras
+    (absolute `parent`, the parent stack's shape and base, missing path, options off,
+    `opts.parents` off, `Gitignore::new`). `git_info_exclude_in_linked_worktree` was already
+    ported in session 50.
+- Tests:
+  - `lake build`: `Build completed successfully (235 jobs).`
+  - `lake test` (exit 0): every suite as in session 50, with `ignore-dir: 139 passed,
+    0 failed, 0 skipped`.
+  - Mutation checks, then reverted: parents not marked absolute (4 failed); parents added
+    child-first (1 failed); parents never `hasGit` (5 failed).
+  - `scripts/difftest.sh`: `difftest: 66 passed, 53 failed` (unchanged; the rest need Phase 9).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: `absolute_parent_matchers_are_cached_across_roots` (tests the unported cache, as
+  PLAN.md allows). `buildGlobal` has no test of its own: Lean has no `setenv` to point
+  `GIT_CONFIG_GLOBAL` at a fixture; Phase 9 difftests will exercise it.
+- Stubs: none added. Performance notes: `add_parents` re-reads every parent's ignore files
+  per root (no `compiled` cache); fine for a handful of roots.
+- Next: **P8.5** (the walker: `Walkdir.lean`, `Ignore/IO/Walk.lean`, `Ignore.api`, suite `walk`).

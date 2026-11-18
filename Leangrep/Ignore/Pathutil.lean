@@ -30,14 +30,16 @@ def isCurDir (s : String) : Bool :=
   | "." :: rest => rest.all (fun c => c.isEmpty || c == ".")
   | _ => false
 
-/-- `Path::parent` for a relative path: drop trailing `/`, then the last component; `none` for
-the empty path. The parent of a one-component path is the empty path.
+/-- `Path::parent`: drop trailing `/`, then the last component; `none` for the empty path and
+for `/`. The parent of a one-component path is the empty path, or `/` if it is absolute.
 -- ponytail: textual; `.` components inside the path are not skipped as `Path::parent` skips
 them (`a/.` has parent `` in Rust, `a` here); normalise first if the walker ever yields them. -/
 def parent (path : String) : Option String :=
   let comps := (path.splitOn "/").reverse.dropWhile String.isEmpty |>.reverse
   match comps.dropLast with
   | [] => if comps.isEmpty then none else some ""
-  | ps => some ("/".intercalate (ps.reverse.dropWhile String.isEmpty |>.reverse))
+  | ps =>
+    let p := "/".intercalate (ps.reverse.dropWhile String.isEmpty |>.reverse)
+    some (if p.isEmpty && path.startsWith "/" then "/" else p)
 
 end Leangrep.Ignore.Pathutil

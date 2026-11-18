@@ -809,7 +809,7 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `ignore_over_gitignore`, `exclude_lowest`, `errored`, `errored_both`, `errored_partial`,
   `errored_partial_and_ignore`, `not_present_empty`, `stops_at_git_dir`.
 
-### P8.4 `[ ]` Parent directories and global ignore files
+### P8.4 `[x]` Parent directories and global ignore files
 - Depends on: P8.3
 - `add_parents` and the absolute-base logic, repository detection (`.git` directory or file,
   linked worktrees, `.jj`), the global gitignore (`core.excludesFile` from the git config

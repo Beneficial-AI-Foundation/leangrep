@@ -1,5 +1,6 @@
 import Leangrep.Ignore.Dir
 import Leangrep.Ignore.IO.Dir
+import Leangrep.Ignore.IO.Gitignore
 import Tests.Harness
 
 /-!
@@ -8,8 +9,11 @@ temporary directories read through the `FileSystem IO` instance.
 
 `explicit_ignore` builds its matcher as `Gitignore::new` does (root = the file's directory,
 then `add`), since `Gitignore::new` reads the file and is I/O (P8.4).
-The tests of `add_parents` belong to P8.4. `git_info_exclude_in_linked_worktree` is ported
-here because `resolve_git_commondir` is part of `add_child`.
+`git_info_exclude_in_linked_worktree` is ported with P8.3 because `resolve_git_commondir` is
+part of `add_child`. The `add_parents` tests (P8.4) leave out Rust's `Arc::ptr_eq` checks: the
+parent cache is not ported, so `absolute_parent_matchers_are_cached_across_roots` is not
+either. `parse_excludes_file1` to `5` of `gitignore.rs` are here too (PLAN.md P8.4), with the
+home directory passed in as `$HOME`.
 -/
 namespace Tests.IgnoreDir
 open Tests
@@ -210,6 +214,166 @@ def gitInfoExcludeInLinkedWorktree : TestM Unit := withTmp fun td => do
   let (_, err) ← add ib (j td "linked-worktree")
   check s!"{name} gitdir garbage" err.isNone
 
+/-- `add_parents`, in `IO`. -/
+def addPar (ig : Ignore) (path : String) : IO (Ignore × Option Error) := ig.addParents path
+
+def absoluteParent : TestM Unit := withTmp fun td => do
+  mkdirp (j td ".git")
+  mkdirp (j td "foo")
+  wfile (j td ".gitignore") "bar"
+  -- Baseline: without the parents, the parent's .gitignore is not seen.
+  let ig0 := IgnoreBuilder.new.build
+  let (ig1, err) ← add ig0 (j td "foo")
+  check "absolute_parent baseline err" err.isNone
+  check "absolute_parent baseline" (ig1.matched "bar" false).isNone
+  let (ig1, err) ← addPar ig0 (j td "foo")
+  check "absolute_parent parents err" err.isNone
+  let (ig2, err) ← add ig1 (j td "foo")
+  check "absolute_parent child err" err.isNone
+  check "absolute_parent bar" (ig2.matched "bar" false).isIgnore
+
+def absoluteParentAnchored : TestM Unit := withTmp fun td => do
+  let name := "absolute_parent_anchored"
+  mkdirp (j td ".git")
+  mkdirp (j td "src/llvm")
+  wfile (j td ".gitignore") "/llvm/\nfoo"
+  let ig0 := IgnoreBuilder.new.build
+  let (ig1, err) ← addPar ig0 (j td "src")
+  check s!"{name} parents err" err.isNone
+  let (ig2, err) ← add ig1 "src"
+  check s!"{name} child err" err.isNone
+  check s!"{name} ig1 llvm" (ig1.matched "llvm" true).isNone
+  check s!"{name} ig2 llvm" (ig2.matched "llvm" true).isNone
+  check s!"{name} ig2 src/llvm" (ig2.matched "src/llvm" true).isNone
+  check s!"{name} ig2 foo" (ig2.matched "foo" false).isIgnore
+  check s!"{name} ig2 src/foo" (ig2.matched "src/foo" false).isIgnore
+
+/-- `td` relative to the current directory if under it, as the CLI's walk gives paths. -/
+def relToCwd (td : String) : TestM String := do
+  let cwd := (← IO.currentDir).toString
+  return (Pathutil.stripPrefix (cwd ++ "/") td).getD td
+
+/-- `add_parents` then `add_child` of `root`. -/
+def parentsThenChild (ig0 : Ignore) (name root : String) : TestM Ignore := do
+  let (parents, err) ← addPar ig0 root
+  check s!"{name} parents err {root}" err.isNone
+  let (ig, err) ← add parents root
+  check s!"{name} child err {root}" err.isNone
+  return ig
+
+def multiRootGitignoreOrderIndependent : TestM Unit := withTmp fun td => do
+  let name := "multi_root_gitignore_order_independent"
+  let root ← relToCwd td
+  let srcRoot := j root "src"
+  let testsRoot := j root "tests"
+  mkdirp (j td ".git")
+  mkdirp (j td "src")
+  mkdirp (j td "tests")
+  wfile (j td ".gitignore") "src/invalid\n"
+  wfile (j td "src/invalid") "x"
+  wfile (j td "src/valid") "x"
+  wfile (j td "tests/valid") "x"
+  -- Historically buggy order: `src` first, then `tests`.
+  let ig0 := IgnoreBuilder.new.build
+  let src ← parentsThenChild ig0 name srcRoot
+  let tests ← parentsThenChild ig0 name testsRoot
+  check s!"{name} bases differ" (src.absoluteBase != tests.absoluteBase && src.absoluteBase.isSome)
+  check s!"{name} src invalid" (src.matched (j srcRoot "invalid") false).isIgnore
+  check s!"{name} src valid" (src.matched (j srcRoot "valid") false).isNone
+  check s!"{name} tests valid" (tests.matched (j testsRoot "valid") false).isNone
+  -- Reverse order.
+  let ig0 := IgnoreBuilder.new.build
+  let tests ← parentsThenChild ig0 name testsRoot
+  let src ← parentsThenChild ig0 name srcRoot
+  check s!"{name} rev src invalid" (src.matched (j srcRoot "invalid") false).isIgnore
+  check s!"{name} rev src valid" (src.matched (j srcRoot "valid") false).isNone
+  check s!"{name} rev tests valid" (tests.matched (j testsRoot "valid") false).isNone
+
+def multiRootCustomIgnoreOrderIndependent : TestM Unit := withTmp fun td => do
+  let name := "multi_root_custom_ignore_order_independent"
+  let root ← relToCwd td
+  let alphaRoot := j root "alpha"
+  let betaRoot := j root "beta"
+  mkdirp (j td "alpha")
+  mkdirp (j td "beta")
+  wfile (j td ".rgignore") "beta/**/*.svg\n"
+  wfile (j td "alpha/a.txt") "x"
+  wfile (j td "beta/x.svg") "x"
+  let ig0 := ({ IgnoreBuilder.new with
+    customIgnoreFilenames := #[".rgignore"],
+    opts.ignore := false, opts.gitIgnore := false, opts.gitGlobal := false,
+    opts.gitExclude := false } : IgnoreBuilder Gitignore Override Types).build
+  let alpha ← parentsThenChild ig0 name alphaRoot
+  let beta ← parentsThenChild ig0 name betaRoot
+  check s!"{name} bases differ" (alpha.absoluteBase != beta.absoluteBase)
+  check s!"{name} alpha a.txt" (alpha.matched (j alphaRoot "a.txt") false).isNone
+  check s!"{name} beta x.svg" (beta.matched (j betaRoot "x.svg") false).isIgnore
+
+/-- `parse_excludes_file1` to `5` of `gitignore.rs`. -/
+def parseExcludesFiles : TestM Unit := do
+  let home ← homeDir
+  let parse (s : String) := parseExcludesFile home s.toUTF8
+  checkEq "parse_excludes_file1" (parse "[core]\nexcludesFile = /foo/bar") (some "/foo/bar")
+  checkEq "parse_excludes_file2" (parse "[core]\nexcludesFile = ~/foo/bar")
+    (some (expandTilde home "~/foo/bar"))
+  checkEq "parse_excludes_file3" (parse "[core]\nexcludeFile = /foo/bar") none
+  checkEq "parse_excludes_file4" (parse "[core]\nexcludesFile = \"~/foo/bar\"")
+    (some (expandTilde home "~/foo/bar"))
+  checkEq "parse_excludes_file5" (parse "[core]\nexcludesFile = \" \"~/foo/bar \" \"") none
+  -- Extras: case-insensitive key, tilde with a known home, spaces and CRLF.
+  checkEq "parse_excludes_file case" (parseExcludesFile none "  EXCLUDESFILE=/x\r\n".toUTF8)
+    (some "/x")
+  checkEq "parse_excludes_file tilde" (parseExcludesFile (some "/h") "excludesfile = ~/i".toUTF8)
+    (some "/h/i")
+  checkEq "parse_excludes_file later line"
+    (parseExcludesFile none "[user]\nname = a\n[core]\n\texcludesfile = /g\n".toUTF8) (some "/g")
+
+/-- Extras for P8.4: `Path::parent` of absolute paths, the parents' matchers, `Gitignore::new`. -/
+def parentsExtras : TestM Unit := withTmp fun td => do
+  checkEq "extras parent /a" (Pathutil.parent "/a") (some "/")
+  checkEq "extras parent /" (Pathutil.parent "/") none
+  checkEq "extras parent /a/b/" (Pathutil.parent "/a/b/") (some "/a")
+  checkEq "extras parent a" (Pathutil.parent "a") (some "")
+  mkdirp (j td "a/b")
+  let (ig, err) ← addPar IgnoreBuilder.new.build (j td "a/b")
+  check "extras add_parents err" err.isNone
+  let canon := (← IO.FS.realPath td).toString
+  -- The innermost parent is `a`; every parent up to `/` is an absolute parent.
+  checkEq "extras add_parents path" ig.path (j canon "a")
+  check "extras add_parents all absolute" (ig.inner :: ig.parents.drop 1 |>.all (·.isAbsoluteParent))
+  checkEq "extras add_parents depth" (ig.parents.length)
+    ((canon.splitOn "/").length + 1 + 1)
+  check "extras add_parents base" (ig.absoluteBase == some (j canon "a/b"))
+  -- Missing path: the matcher comes back unchanged, with no error.
+  let (ig, err) ← addPar IgnoreBuilder.new.build (j td "missing")
+  check "extras add_parents missing" (err.isNone && ig.isRoot && ig.absoluteBase.isNone)
+  -- No option needs the parents: unchanged.
+  let off (b : IgnoreBuilder Gitignore Override Types) : IgnoreBuilder Gitignore Override Types :=
+    { b with opts.parents := false, opts.gitIgnore := false, opts.gitExclude := false,
+             opts.gitGlobal := false }
+  let b := (off IgnoreBuilder.new).build
+  let (ig, _) ← addPar b (j td "a")
+  check "extras add_parents off" (ig.isRoot && ig.absoluteBase.isNone)
+  -- `opts.parents` off: the parents are added but their ignore files are not matched.
+  wfile (j td ".ignore") "zzz"
+  let (ig, _) ← addPar IgnoreBuilder.new.build (j td "a")
+  let (ig, _) ← add ig (j td "a")
+  check "extras parents .ignore" (ig.matched "zzz" false).isIgnore
+  let b := ({ IgnoreBuilder.new with opts.parents := false } :
+    IgnoreBuilder Gitignore Override Types).build
+  let (ig, _) ← addPar b (j td "a")
+  let (ig, _) ← add ig (j td "a")
+  check "extras parents off .ignore" (ig.matched "zzz" false).isNone
+  -- `Gitignore::new`: rooted at the file's directory; a missing file gives an empty matcher
+  -- and no error (`maybe_push_ignore_io` drops I/O errors).
+  wfile (j td "a/gi") "x\n!y"
+  let (gi, err) ← Gitignore.new (j td "a/gi")
+  check "extras Gitignore::new err" err.isNone
+  checkEq "extras Gitignore::new root" gi.path (j td "a")
+  check "extras Gitignore::new x" (gi.matched (j td "a/x") false).isIgnore
+  let (gi, err) ← Gitignore.new (j td "a/nope")
+  check "extras Gitignore::new missing" (err.isNone && gi.isEmpty)
+
 /-- Checks beyond Rust's tests: precedence against overrides, types and hidden files. -/
 def extras : TestM Unit := withTmp fun td => do
   wfile (j td ".ignore") "foo\n!bar"
@@ -271,7 +435,13 @@ def run : TestM Unit := do
   notPresentEmpty
   stopsAtGitDir
   gitInfoExcludeInLinkedWorktree
+  absoluteParent
+  absoluteParentAnchored
+  multiRootGitignoreOrderIndependent
+  multiRootCustomIgnoreOrderIndependent
+  parseExcludesFiles
   extras
   ignoreOverGitignoreInRepo
+  parentsExtras
 
 end Tests.IgnoreDir

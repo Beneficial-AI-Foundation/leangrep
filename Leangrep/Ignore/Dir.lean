@@ -16,8 +16,8 @@ Deliberate differences from Rust:
 - Not ported: the cache of compiled parent matchers (`compiled`; performance only, Api.lean)
   and `add_child_with_entries` / `IgnoreFilesFound` (fewer probes, same matchers). So
   `add_child_path_with_found_ignore_files` is `addChildPath`, with every probe made.
-- `add_parents` is P8.4. `absoluteBase` and the absolute-parent half of `matched_ignore` are
-  ported here because `matched_ignore` is one function.
+- `add_parents` (P8.4) comes after `add_child_path`, which it calls (Lean needs definitions
+  before use; Rust has it first). Without the cache, each call re-reads the parents' files.
 - `IgnoreBuilder` is a structure with defaults (Api.lean), so its setters are field updates;
   `IgnoreBuilder.new` gives the empty matchers. The global gitignore arrives already built
   (`IgnoreBuilder.gitGlobal`, D-005); `build` still drops it unless `gitGlobal` is set and the
@@ -223,6 +223,38 @@ def addChildPath {m : Type → Type} [Monad m] [FileSystem m] (self : Ignore) (d
     dir, parent := some self.inner, isAbsoluteParent := false,
     customIgnoreMatcher := customIgMatcher, ignoreMatcher := igMatcher,
     gitIgnoreMatcher := giMatcher, gitExcludeMatcher := giExcludeMatcher, hasGit }
+  return (ig, errs.intoErrorOption)
+
+/-- `add_parents`: a root matcher stacked with the ignore files of every parent directory of
+`path` (canonicalized), from `/` down. `self` comes back unchanged when no option needs the
+parents or `path` cannot be canonicalized (that error is dropped, as in Rust). -/
+def addParents {m : Type → Type} [Monad m] [FileSystem m] (self : Ignore) (path : String) :
+    m (Ignore × Option Error) := do
+  let opts := self.inner.opts
+  if !opts.parents && !opts.gitIgnore && !opts.gitExclude && !opts.gitGlobal then
+    return (self, none)
+  if !self.isRoot then
+    panic! "Ignore::add_parents called on non-root matcher" -- unreachable: callers pass the root matcher (Rust panics too)
+  let .ok absoluteBase ← FileSystem.canonicalize path | return (self, none)
+  -- The parents, from child to root.
+  let mut parents : Array String := #[]
+  let mut p := absoluteBase
+  for _ in [0:absoluteBase.length] do
+    match Pathutil.parent p with
+    | some q => parents := parents.push q; p := q
+    | none => break
+  let mut errs : PartialErrorBuilder := #[]
+  let mut ig := self
+  for parent in parents.reverse do
+    let (igtmp, err) ← ig.addChildPath parent
+    errs := errs.maybePush err
+    let hasGit ← if opts.requireGit && opts.gitIgnore then do
+        let git := (← FileSystem.fileKind (Pathutil.join parent ".git")).isSome
+        let jj := (← FileSystem.fileKind (Pathutil.join parent ".jj")).isSome
+        pure (git || jj)
+      else pure false
+    ig := { inner := { igtmp with isAbsoluteParent := true, hasGit },
+            absoluteBase := some absoluteBase }
   return (ig, errs.intoErrorOption)
 
 /-- `add_child`: the matcher for the child directory `dir`, reading its ignore files. A
