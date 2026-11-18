@@ -1,5 +1,6 @@
 # Core tier. Awkward inputs: empty files, a missing trailing newline, CRLF, Unicode,
-# invalid UTF-8, long lines, odd file names, stdin.
+# invalid UTF-8, long lines, odd file names, stdin; stdout that cannot be written or
+# is closed early, and a closed stdin.
 fixture tree
 
 t needle empty.txt
@@ -39,3 +40,9 @@ t needle 'ünï-näme.txt'
 t_stdin README.md needle
 t_stdin README.md -n needle -
 t_stdin empty.txt needle
+
+# One case per run mode added by P10R.1. The cases for write errors on stdout come
+# with P10R.4, those for a closed stdin with P10R.6.
+t_full nomatch-zzz README.md
+t_head 2 -n -i needle README.md
+t_closed needle README.md

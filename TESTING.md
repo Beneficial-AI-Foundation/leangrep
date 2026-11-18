@@ -287,6 +287,11 @@ Exit code 0 means every case passed, 1 means some failed, 2 means the harness co
 The last line is `difftest: P passed, F failed`. Each failure prints one line: the case file
 and line, the arguments, and what differed.
 
+A case passes only if both binaries really ran. If a case cannot be set up (the directory of
+`t_in` or the file of `t_stdin` is missing), the script stops with exit code 2 and names the
+case file and line. The output files of one case are deleted before the next runs, so a
+case can never be compared with an earlier case's output (P10R.1).
+
 ### What is compared
 
 For each case both binaries run in the same directory with the same arguments:
@@ -295,6 +300,16 @@ For each case both binaries run in the same directory with the same arguments:
 - the **exit code** must be identical;
 - **stderr** must be empty for both or non-empty for both. The text is not compared
   (DECISIONS.md D-015).
+
+Two run modes change what stdout is:
+
+- `t_full`: stdout is `/dev/full`, where every write fails with "no space left on device".
+  There is no stdout to compare, only the exit code and stderr.
+- `t_head N`: stdout is a pipe to `head -n N`, which closes the pipe after N lines. The
+  stdout compared is head's output, and the exit code is the binary's, not head's. Neither
+  binary depends on the `SIGPIPE` setting it inherits (both ignore the signal and see the
+  failed write; checked with `env --default-signal=PIPE` and `--ignore-signal=PIPE`), so
+  the harness does not set it.
 
 ### How the runs are made repeatable
 
@@ -309,8 +324,9 @@ For each case both binaries run in the same directory with the same arguments:
 - **Environment.** Both run under `env -i` with `HOME` set to an empty temporary directory and
   `PATH=/usr/bin:/bin`. So there is no `RIPGREP_CONFIG_PATH`, no user git configuration and
   no global gitignore.
-- **stdin** is `/dev/null` unless the case uses `t_stdin`. rg searches the current directory
-  rather than stdin in that case, and so must the port (D-014).
+- **stdin** is `/dev/null` unless the case uses `t_stdin` (a file) or `t_closed` (closed, as
+  after `<&-`). With `/dev/null` rg searches the current directory rather than stdin, and so
+  must the port (D-014).
 - **Fresh directories.** Each `fixture` or `scratch` call makes a new directory under a
   temporary root, which is deleted at exit.
 
@@ -339,6 +355,10 @@ A case file is a bash script in `testdata/diff/`, sourced by `scripts/difftest.s
 | `t ARGS...` | Run both binaries with `ARGS` and compare. |
 | `t_stdin FILE ARGS...` | The same, with stdin read from `FILE` (relative to the work directory). |
 | `t_in DIR ARGS...` | Like `t`, but run inside `DIR` (relative to the work directory). |
+| `t_env K=V ARGS...` | Like `t`, with one more variable in the otherwise empty environment. |
+| `t_full ARGS...` | Like `t`, with stdout to `/dev/full`. Compares the exit code and stderr only. |
+| `t_head N ARGS...` | Like `t`, with stdout piped to `head -n N`. Compares head's output, the binary's exit code and stderr. |
+| `t_closed ARGS...` | Like `t`, with stdin closed instead of `/dev/null`. |
 
 Anything else bash offers (`mkdir`, `ln -s`, variables) may be used between those calls; the
 work directory is `$dir`.

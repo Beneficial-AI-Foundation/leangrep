@@ -2872,3 +2872,57 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: unchanged (P10R.9 adds the 60 in `Defs.lean`). Performance notes: unchanged
   (P10R.3 corrects "Per-search allocation and line copies").
 - Next: **P10R.1** (difftest harness).
+
+### Session 66: 2026-11-18: P10R.1 Difftest harness: no pass without a run; new run modes
+
+- Did:
+  - `scripts/difftest.sh`, `run_one`: the last run's `.stdout`, `.stderr` and `.code` are
+    removed first, and `.code` is written only after the binary has run. If `cd` or the
+    stdin redirect fails, `.code` is missing, `run_one` fails, and `compare` stops the
+    script with exit 2, naming the case file and line. Checked the hole first: at `8b49810`
+    a case file with `t_in missing-dir foo` (or `t_stdin missing-file foo`) between two
+    passing cases printed `3 passed, 0 failed`, exit 0.
+  - New run modes: `t_full ARGS...` (stdout to `/dev/full`), `t_head N ARGS...` (stdout
+    through `head -n N`; the exit code is the binary's, from `PIPESTATUS`), `t_closed
+    ARGS...` (stdin closed). The stdout mode is passed like `cwd` and `extra_env`, in a
+    variable (`sink`) local to the `t_*` function.
+  - `testdata/diff/core-edge.sh`: one passing case per mode (30 to 33 cases).
+  - TESTING.md section 4: the rule that a case passes only if both binaries ran; what the
+    two stdout modes compare; `t_closed`; the case-file table (it also lacked `t_env`).
+  - `SIGPIPE`: both binaries behave the same whether they inherit it as default or ignored
+    (`env --default-signal=PIPE` and `--ignore-signal=PIPE`: rg exits 1 with stderr empty,
+    leangrep exits 1 with the uncaught "broken pipe" exception), so the harness does not
+    set it. Lean's runtime ignores the signal as Rust's does.
+- Tests:
+  - Throwaway case files (not committed): `t_in missing-dir foo`: exit 2,
+    `difftest: <file>:4: the case did not run: ...`; `t_stdin missing-file foo`: the same.
+  - The new modes are not vacuous. By hand: `t_full needle a.txt` fails (`exit: rg=0
+    leangrep=1`, leangrep wrote to stderr); `t_full -h` fails (`rg=2 leangrep=1`);
+    `t_head 1 line big.txt` (200,000 lines) fails (leangrep wrote to stderr; both exit 1);
+    `t_closed needle` fails (`rg=0 leangrep=2`); `t_closed needle -` fails (`rg=1
+    leangrep=2`). These are P10R.4's and P10R.6's bugs. The three committed cases: with
+    `LEANGREP=/usr/bin/true`, 0 passed, 3 failed; with `LEANGREP` set to rg itself, 3 pass;
+    40 runs in a row, no failure.
+  - `scripts/difftest.sh` on the case files as they were at `8b49810`:
+    `difftest: 331 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/difftest.sh` (all, now): `difftest: 334 passed, 6 failed`; the 6 are `later.sh`.
+    `scripts/difftest.sh testdata/diff/core-edge.sh`: `difftest: 33 passed, 0 failed`.
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all suites 0 failed; skips unchanged (`automata-nfa` 3,
+    `searcher-glue` 287, `regex` 462).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P10R.1. PORT_MAP.md: no status changed (the `util.rs` row already
+  maps to `scripts/difftest.sh`, done).
+- Notes for the next tasks:
+  - P10R.4: `rg line big.txt | head -n 1` exits **1**, not 0 (`search` in
+    `core/main.rs` breaks out of the loop on a broken pipe before `matched` is set), with
+    stderr empty. `rg line big.txt >/dev/full` (output larger than the buffer) exits 2 with
+    a message, while the small `rg needle a.txt >/dev/full` exits 0.
+  - P10R.6: `rg needle - <&-` exits 1 with stderr empty; leangrep exits 2.
+  - `t_head 2` on the three-line output of the committed case did not break the pipe in 40
+    runs: head's output is cut, but neither binary saw a failed write. Probably each writes
+    a small output in one piece (not verified; no `strace` here). A case that must break
+    the pipe needs more output than a pipe holds (64 KiB), as the 200,000-line file did.
+- Stubs: unchanged. Performance notes: none.
+- Next: **P10R.2** (dangling symlinks when stdout is a file). P10R.3 to P10R.6 are also
+  unblocked now.

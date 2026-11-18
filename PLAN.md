@@ -931,7 +931,7 @@ Order: the harness first (later tasks add cases to it), then the four bugs a use
 then the records, the spec gaps, and the standards. Each task also requires, besides the
 global conditions: no difftest case outside `later.sh` fails.
 
-### P10R.1 `[ ]` Difftest harness: no pass without a run; new run modes
+### P10R.1 `[x]` Difftest harness: no pass without a run; new run modes
 - Depends on: P10.6
 - Gap: `scripts/difftest.sh:82-88` (`run_one`). If `cd "$dir/${cwd:-}"` or the `<"$stdin"`
   redirect fails, neither binary runs, both exit codes are 1, and `compare` reads the
@@ -948,6 +948,10 @@ global conditions: no difftest case outside `later.sh` fails.
   `t_stdin missing-file foo`, each make `scripts/difftest.sh` exit 2 (run them, do not commit
   them); `scripts/difftest.sh` on the existing files still prints `331 passed, 6 failed`,
   the 6 in `later.sh`; each new mode has one passing case in `testdata/diff/core-edge.sh`.
+- Note (session 66): with the three new cases the whole run prints `334 passed, 6 failed`.
+  The cases that still differ from rg under these modes (`t_full needle a.txt`, `t_full -h`,
+  `t_head 1` on a big file, `t_closed needle`, `t_closed needle -`) were run by hand and fail
+  for the reasons P10R.4 and P10R.6 give; those tasks add them.
 
 ### P10R.2 `[ ]` Dangling symlinks when stdout is a file
 - Depends on: P10R.1
