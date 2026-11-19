@@ -487,6 +487,7 @@ A case file is a bash script in `testdata/diff/`, sourced by `scripts/difftest.s
 | `t_full ARGS...` | Like `t`, with stdout to `/dev/full`. Compares the exit code and stderr only. |
 | `t_head N ARGS...` | Like `t`, with stdout piped to `head -n N`. Compares head's output, the binary's exit code and stderr. |
 | `t_closed ARGS...` | Like `t`, with stdin closed instead of `/dev/null`. |
+| `t_timed ARGS...` | **Planned (PLAN.md P11.8a), not in the script yet.** Like `t`, but both stdouts are normalised before they are compared: only the numbers of the `--stats` lines `… seconds spent searching` and `… seconds total`, and the `secs`, `nanos` and `human` values of JSON duration objects, in both key orders (DECISIONS.md D-025). For every case with `--stats` or `--json`. |
 
 Anything else bash offers (`mkdir`, `ln -s`, variables) may be used between those calls; the
 work directory is `$dir`.
@@ -503,8 +504,11 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (3 at P11.4b), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
-written at planning; `scripts/difftest.sh` prints the current total.
+`core-edge.sh` (30), `later.sh` (3 at P11.4b; P11.5 moves two, leaving the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
+written at planning; `scripts/difftest.sh` prints the current total. Planned in session 96
+(PLAN.md P11.5 to P11.8b), not yet written: `later-search.sh` (P11.5), `later-multiline.sh`
+and `rgtest-multiline.sh` (P11.7), `later-stats.sh` (P11.8a), `later-json.sh` and
+`rgtest-json.sh` (P11.8b).
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
 `rg 'needle(' README.md` and `rg needle does-not-exist.txt` rg itself prints nothing, writes to
@@ -585,9 +589,16 @@ oracle, so the case checks more than the Rust test did (exit code and stderr pre
    in the table below; Phase 11 ports it with the feature.
 8. If a ported case fails and the cause is a recorded decision (D-008, D-014, D-015, D-017),
    remove the case from the file and add a row to the divergence table. Otherwise fix the port.
+9. A test that passes `-j2` and prints the matches of several files is ported without `-j2`:
+   rg's order of those files then changes from run to run, and the harness's `-j1` fixes it.
+   Keep `-j2` when the output does not depend on the order (only statistics, a count).
+   (Session 96, D-025: `f411_parallel_search_stats` and `f411_parallel_quiet_search_stats`.)
+10. A test with one command that needs a flag of a later task is ported without that
+   command, and the later task's line in PLAN.md names it (`f740_passthru`'s `-f` command,
+   P11.5 and P11.11).
 
 **Order.** `misc.rs` first (basic behaviour), then `feature.rs`, `regression.rs`, `binary.rs`
-(tasks P10.1 to P10.6); `multiline.rs` and `json.rs` with their features (P11.7, P11.8); the
+(tasks P10.1 to P10.6); `multiline.rs` and `json.rs` with their features (P11.7, P11.8b); the
 sweep P11.13 finishes the rest.
 
 ### Status
@@ -602,7 +613,7 @@ one column.
 | `regression.rs` | 110 | 77 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a) | 27 | 6 |
 | `binary.rs` | 29 | 20 (P10.6) | 1 | 8 |
 | `multiline.rs` | 8 | 0 | 8 | 0 |
-| `json.rs` | 9 | 0 | 9 | 0 |
+| `json.rs` | 9 | 0 | 8 | 1 |
 
 Waiting for a later-tier flag, by file (ported with the Phase 11 task for that flag):
 
@@ -634,7 +645,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `f993_null_data` (`--null-data`, P11.5); `no_unicode` (`--no-unicode`, P11.5);
   `stop_on_nonmatch` (`--stop-on-nonmatch`, P11.5); `f411_single_threaded_search_stats`,
   `f411_parallel_search_stats`, `f411_single_threaded_quiet_search_stats`,
-  `f411_parallel_quiet_search_stats` (`--stats`, P11.8).
+  `f411_parallel_quiet_search_stats` (`--stats`, P11.8a).
 - `regression.rs`, first 55 (P10.4): `r210` (a file name
   that is not valid UTF-8, P11.15); `r228` (`--ignore-file`, P11.10; it only checks the exit
   code, which the "flag is not supported" error would pass by accident); `r391` (`--follow`,
@@ -649,8 +660,12 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `r1868_context_passthru_override` (`--passthru`, P11.5); `r2094` (`--multiline`,
   `--passthru`, `--replace`, P11.7); `r2574` (`--no-unicode`, P11.5);
   `r2658_null_data_line_regexp` (`--null-data`, P11.5); `r2944_incorrect_bytes_searched`
-  (`--stats`, P11.8); `r3179_global_gitignore_cwd` (`--ignore-file`, P11.10).
+  (`--stats`, P11.8a); `r3179_global_gitignore_cwd` (`--ignore-file`, P11.10).
 - `binary.rs` (P10.6): `matching_files_inconsistent_with_count` (`--sort`, P11.9).
+- `multiline.rs`: all 8 (`-U`, P11.7).
+- `json.rs`: `basic`, `replacement`, `quiet_stats`, `notutf8_file`, `crlf`,
+  `r1095_missing_crlf`, `r1095_crlf_empty_match` (`--json`, P11.8b); `notutf8` (a file name
+  that is not valid UTF-8, P11.15).
 
 Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 
@@ -667,6 +682,7 @@ Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
   (run only with PCRE2); `r428_color_context_path` (its command has `--hyperlink-format=`,
   skip tier, which the port rejects whatever the value: DECISIONS.md Q-11. The same command
   without that flag is the last case of `later-color.sh`, P11.2).
+- `json.rs`: `r1412_look_behind_match_missing` (runs only with PCRE2; session 96).
 - `binary.rs`: `mmap_match_implicit`, `mmap_match_explicit`, `mmap_match_near_nul`,
   `mmap_match_count`, `mmap_match_multiple`, `mmap_binary_flag`, `mmap_text_flag`,
   `mmap_after_nul_match` (`--mmap`: the port never memory-maps, D-009).

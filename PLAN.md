@@ -112,7 +112,7 @@ PikeVM only.
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features | 15 (P11.16 became Phase 14; P11.4b is listed in Phase 15) | 18 to 24 |
+| 11 | Later-tier features | 16 (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.8 is P11.8a and P11.8b) | 18 to 24 |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -1809,23 +1809,339 @@ ported rgtests print `0 failed`, plus the unit tests named.
   with bstr's grapheme segmentation. The user chose to read bstr's own DFA (A-12, PR-3
   option A), which Phase 15 makes possible; the task and its "done when" line are there,
   under the same id.
-- **P11.5 `[ ]` Search options.** `--crlf`, `--null-data`, `--passthru`,
+### P11.5 to P11.8: search options, multi-line, JSON and stats
+
+Specified in session 96 at the user's request (DECISIONS.md A-14), from the reference; D-025
+records what was read and checked, and why each choice below was made. They replace four
+one-line tasks of session 0. P11.8 is two tasks, P11.8a and P11.8b (rule 7: four new
+modules, a change to `Printer/Api.lean` and a new harness mode do not fit one session).
+
+What session 96 found already ported, so these tasks do not redo it: `HiArgs` passes every
+option below to the matcher, the searcher and the printers as `hiargs.rs` does
+(`matcher_rust` `:461-514`, `searcher` `:711-747`, `printer` `:561-592`, `printer_summary`
+`:650-667`, the `-v --count-matches` and `-o --count` rewrites `:127-139`, no binary
+detection with `--null-data` `:1160`); grep-regex has `crlf`, `unicode`, `size_limit` and
+`dfa_size_limit`; the searcher has CRLF and NUL terminators, passthru and
+`stop_on_nonmatch` (P5.3, untested), and `multi_line_with_matcher`; the summary printer has
+`CountMatches`, `exclude_zero` and its multi-line match count; `find_iter_at_in_context` has
+its `MAX_LOOK_AHEAD` window for multi-line; the `update`s of `--passthru`,
+`--count-matches` and `--json` exist (the flags are still rejected).
+
+Rust paths in these tasks are under `reference/ripgrep/crates/` unless they name a crate.
+
+### P11.5 `[ ]` Search options
+- Depends on: P9.5
+- Flags: `--crlf`, `--null-data`, `--passthru` (alias `--passthrough`),
   `--stop-on-nonmatch`, `--count-matches`, `--include-zero`, `--no-unicode`,
-  `--regex-size-limit`, `--dfa-size-limit`. At least 35 cases, among them rgtest
-  `stop_on_nonmatch` (`tests/feature.rs`), the only Rust test of the option:
-  `stopOnNonmatch` in `Searcher/Core.lean` was ported in P5.3 and has no test until then
-  (P10R.8). Depends on: P9.5.
-- **P11.6 `[ ]` Multi-line A: searcher.** The `MultiLine` strategy. Done when the multi-line
-  tests of `searcher/glue.rs` pass in `lake test -- searcher`, and `searcher-glue` reports
-  0 skipped (today 287: the three multi-line tests and the 284 `multiline-*` configurations
-  that P5.7 names). Depends on: P9.5.
-- **P11.7 `[ ]` Multi-line B: printer and flags.** `-U`, `--multiline-dotall`; the
-  `*_multi_line*` tests of `standard.rs`; `tests/multiline.rs` (8 cases). Depends on: P11.6.
-- **P11.8 `[ ]` JSON and stats.** `crates/printer/src/json.rs`, `jsont.rs`, `stats.rs`;
-  `--json`, `--stats`; `tests/json.rs` (9 cases). The output contains elapsed times, so this
-  task also adds a normalising comparison to `scripts/difftest.sh`. Depends on: P9.5.
+  `--regex-size-limit`, `--dfa-size-limit`.
+- Rust: `core/flags/defs.rs`, the `update` of `CountMatches` (`:1322`), `Crlf` (`:1382`),
+  `DfaSizeLimit` (`:1506`), `IncludeZero` (`:3330`), `Multiline` (`:4126`, for a test below),
+  `NoPcre2Unicode` (`:4784`, for a test below), `NoUnicode` (`:4886`), `NullData` (`:5014`),
+  `Passthru` (`:5275`), `RegexSizeLimit` (`:5764`), `StopOnNonmatch` (`:6572`), and
+  `convert::human_readable_u64`, `human_readable_usize` (`:7602-7613`); `cli/src/human.rs`
+  (all).
+- Lean:
+  - `Leangrep/Cli/Human.lean` (was planned for P11.9, which uses it for `--max-filesize`):
+    `ParseSizeError` with its three kinds and Rust's `Display` text (`human.rs:44-62`),
+    `parseHumanReadableSize`. The `u64` bounds are explicit, since `Nat` has none: digits
+    worth 2^64 or more are Rust's `InvalidInt` error, a product of 2^64 or more is
+    `Overflow`.
+  - `Core/Flags/Defs.lean`: the seven `STUB` updates (`crlf`, `dfaSizeLimit`, `includeZero`,
+    `noUnicode`, `nullData`, `regexSizeLimit`, `stopOnNonmatch`) as Rust writes them, with
+    `human_readable_usize` (`usize` is 64 bits here, so its "size is too big" branch cannot
+    fire; keep it). `supported := true` for the nine flags. Two more updates, for the
+    `defs.rs` tests below, while their flags stay rejected: `multiline` (Rust's sets
+    `stop_on_nonmatch` to false; `-U` waits for P11.7) and `noPcre2Unicode` (Rust's sets
+    `no_unicode`; the flag is skip tier).
+  - `--dfa-size-limit` is accepted and changes nothing: its value reaches
+    `hybridCacheCapacity`, which no engine reads (D-024). rg's output does not depend on it
+    either (D-025).
+  - `Searcher/Core.lean`: its header loses the note that `stop_on_nonmatch` is untested.
+- Tests:
+  - `lake test -- cli-human` (new suite): the 8 tests of `human.rs`, and two bound checks
+    (`18446744073709551616` and `18014398509481984K`, both errors).
+  - `lake test -- flags`: `test_count_matches`, `test_crlf`, `test_dfa_size_limit`,
+    `test_include_zero`, `test_no_unicode` (with its `--pcre2-unicode` lines),
+    `test_null_data`, `test_passthru`, `test_regex_size_limit`, `test_stop_on_nonmatch` (with
+    its `-U` and `--no-multiline` lines).
+  - `testdata/diff/later-search.sh`, with the two cases of `later.sh` these flags need
+    (`--crlf`, `--no-unicode`; `later.sh` keeps its `-L` case). Every flag alone and with the
+    options it touches:
+    - `--crlf`: `$` before `\r\n` and before a lone `\n`, `^` after `\r\n`, never between
+      `\r` and `\n`; `-o`, `-n`, `-c`, `-v`, `-x`, `-w`, `-r`, `-C1`, `--color always` (the
+      `r1765` path); a file with a lone `\r`; `--crlf --null-data` and the reverse order;
+      `--no-crlf`.
+    - `--null-data`: NUL-separated records with `-n`, `-c`, `-o`, `-v`, `-x` (`r2658`),
+      context; NUL bytes are not binary then; a `\n` inside a record does not end it, but
+      `.` still does not match it (`a.b` against `a\nb`: no match) and `^` still matches
+      after it (`^bar` finds the record `foo\nbar`; both seen on rg in session 96); a file
+      without NUL is one record.
+    - `--passthru` and `--passthrough`: with `-n`, `-o`, `-c`, `-r`, `-v`, `-m1`,
+      `--color always`; its order against `-A`, `-B`, `-C` (`r1868`).
+    - `--stop-on-nonmatch`: the search stops at the first non-matching line after a match;
+      with `-c`, `-v`, `-A1`, several files.
+    - `--count-matches`: several matches on a line, with `-v` (counts lines), `-o -c`
+      (counts matches), `-m1`, `--include-zero`, `-H`, `--no-filename`, an empty pattern,
+      several files.
+    - `--include-zero`: with `-c` over a directory, with `--count-matches`,
+      `--no-include-zero` after it, with `-l` (no effect).
+    - `--no-unicode`: `\w`, `\d`, `\s`, `.` on non-ASCII and on invalid UTF-8; `-i` folds
+      ASCII only (`Δ` against `δ`); `-w`; `\pL` (an error, exit 2); `--unicode` after it.
+    - `--regex-size-limit`: `10K` with `[0-9]\w+` (exit 2); `1M`, `1G`; a pattern at its
+      boundary, the smallest limit at which rg builds it found by bisection and that limit
+      less one, so the two binaries agree at the byte; invalid values (`10T`, `abc`, the
+      empty string, `99999999999999999999`, `9999999999999999G`), each exit 2.
+    - `--dfa-size-limit`: `10` (`f362`), `0`, `9G`, and the same invalid values.
+  - rgtests, 16: `count_matches`, `count_matches_inverted`, `include_zero`,
+    `include_zero_override` (`misc.rs`); `f362_dfa_size_limit`,
+    `f362_exceeds_regex_size_limit`, `f416_crlf`, `f416_crlf_only_matching`, `f740_passthru`
+    (five of its six commands; the one with `-f` waits for P11.11), `f993_null_data`,
+    `no_unicode`, `stop_on_nonmatch` (`feature.rs`, the only Rust test of the option, which
+    P10R.8 asked for); `r1765`, `r1868_context_passthru_override`, `r2574`,
+    `r2658_null_data_line_regexp` (`regression.rs`).
+  - D-022 reaches `--count-matches`, which counts what `-o` prints: rg prints `2` for
+    `--count-matches -e '(?:\w+\.)?\.' f` on `bar..` (checked in session 96), where the port's
+    `-o` finds one match. Run it, and add a row to TESTING.md "Known divergences" with what
+    each binary printed. No case file holds a D-022 pattern.
+- Done when: `later-search.sh` prints `0 failed` with at least 45 cases; the 16 rgtests
+  print `0 failed`; `cli-human` and `flags` pass the tests above; the `STUB` row of
+  PROGRESS.md that names P11.5 is gone; TESTING.md has the `--count-matches` row.
+
+### P11.6 `[ ]` Multi-line A: the searcher's `MultiLine` strategy
+- Depends on: P5.7
+- Rust: `searcher/src/searcher/glue.rs:142-351` (`MultiLine`: `new`, `run`, `sink`,
+  `sink_matched_inverted`, `sink_matched`, `sink_context`, `find`, `advance`,
+  `byte_count`); `searcher/src/searcher/core.rs` `matched` (`:99-105`) and `find`
+  (`:124-139`); `searcher/src/searcher/mod.rs`, the multi-line branches of
+  `search_file_maybe_path` (`:696-708`), `search_reader` (`:746-757`) and `search_slice`
+  (`:788-790`), `fill_multi_line_buffer_from_file` (`:940-969`),
+  `fill_multi_line_buffer_from_reader` (`:975-1033`); `alloc_error`
+  (`searcher/src/line_buffer.rs:37`).
+- Lean:
+  - `Searcher/Core.lean`: `find` (it stops at the match limit and counts the match) and
+    `matched`.
+  - `Searcher/Glue.lean`: `MultiLine`, in Rust's order and written as `SliceByLine` is: a
+    `CoreM` loop with fuel `slice.size + 1`, since every round moves `pos` forward (a match
+    to its end, an empty match one byte further, no match to the end of the slice). Two
+    points of Rust's behaviour to keep (D-025):
+    - `find` searches `slice.extract pos slice.size`, as Rust searches `&slice[pos..]`, not
+      `findAt` on the whole slice: look-around at `pos` sees the start of a haystack, so
+      `^`, `\A` and `\b` can match right after a previous match in the middle of a line.
+      Each search copies the rest of the slice, quadratic in the matches of one file: add
+      this to PROGRESS.md "Sub-slice copies" with a `ponytail:` marker.
+    - Binary detection looks at the first `DEFAULT_BUFFER_CAPACITY` bytes only (`run`): a
+      NUL byte after them is never seen.
+  - `Leangrep/Searcher.lean`: `fillMultiLineBufferFromReader`: without a heap limit, read to
+    the end; with one, Rust's loop (a buffer of `min(DEFAULT_BUFFER_CAPACITY, limit)`,
+    doubled up to the limit, `alloc_error` when a full buffer cannot grow), so an input of
+    exactly `heap_limit` bytes fails, which `big_error_multi_line` and the `1 +` in
+    `minimal_heap_limit` rely on. The multi-line branches of `searchReaderWith` (reading
+    through `BomReader`, Rust's decoder; the line buffer is returned untouched, as Rust does
+    not use it) and `searchSlice`; both `STUB`s and the header's note go. No
+    `multi_line_buffer` field: Rust clears it at every fill, so only its allocation is kept
+    between searches.
+  - `Searcher/IO.lean`: its header says that a file in multi-line mode is read whole through
+    `searchReaderWith`; Rust's `fill_multi_line_buffer_from_file` reads the same bytes into
+    a buffer allocated at the file's size.
+  - `Tests/SearcherGlue.lean`: both strategies take every configuration; ports
+    `multi_line_overlap1`, `multi_line_overlap2`, `big_error_multi_line`.
+- Not reachable from `leangrep`: `-U` stays rejected until P11.7, and nothing else sets
+  `multi_line`.
+- Done when: `lake test -- searcher` passes with 0 failed, and `searcher-glue` with 0 skipped
+  (287 today: the three tests, and 284 pairs of a `multiline-*` configuration of
+  `testutil.rs` with a strategy, `searchReader` or `searchSlice`, the `-heaplimit` ones
+  included);
+  PROGRESS.md records the run time of `searcher-glue` before and after; the `STUB` row of
+  `Leangrep/Searcher.lean` is gone.
+
+### P11.7 `[ ]` Multi-line B: printer and flags
+- Depends on: P11.6, P11.5 (`r2094` needs `--passthru`), P11.4b (two of the tests below need
+  `--max-columns-preview`)
+- Flags: `-U/--multiline`, `--multiline-dotall`.
+- Rust: `printer/src/standard.rs`: `sink` (`:928-943`), `sink_fast_multi_line`
+  (`:969-992`), `sink_slow_multi_line` (`:1029-1062`), `sink_slow_multi_line_only_matching`
+  (`:1064-1113`), `sink_slow_multi_per_match` (`:1115-1174`); `core/flags/defs.rs`
+  `Multiline` (`:4126`), `MultilineDotall` (`:4214`).
+- Lean:
+  - `Printer/Standard.lean`: the four functions in Rust's order, after `sinkFast` and
+    `sinkSlow`; `sink` as Rust's; the `STUB` and its header line go. They call the existing
+    `writeColoredMatches` and `writeExceededLine`, carrying the match index from line to
+    line as Rust carries `&mut midx`.
+  - `Core/Flags/Defs.lean`: `multilineDotall`'s update; `supported := true` for both flags
+    (`multiline`'s update comes with P11.5).
+- Tests:
+  - `lake test -- printer-standard`: the 28 multi-line tests of `standard.rs`:
+    `byte_offset_multi_line`, `column_number_multi_line`, `invert_context_multi_line`,
+    `invert_context_only_matching_multi_line`, `invert_multi_line`,
+    `line_number_multi_line`, `max_columns_multi_line`, `max_columns_multi_line_preview`,
+    `max_matches_multi_line1` to `4`, `only_matching_max_columns_multi_line1` and `2`,
+    `only_matching_max_columns_preview_multi_line1` and `2`, `only_matching_multi_line1`
+    and `2`, `per_match_multi_line1` to `3`, `per_match_multi_line1_only_first_line` to
+    `per_match_multi_line3_only_first_line`, `replacement_multi_line`,
+    `replacement_multi_line_combine_lines`, `replacement_multi_line_diff_line_term`,
+    `trim_ascii_multi_line`. After them only `reports_stats` and `reports_stats_multiple`
+    (P11.8a) are not ported.
+  - `lake test -- flags`: `test_multiline`, `test_multiline_dotall`.
+  - `testdata/diff/later-multiline.sh`: matches over two and three lines; adjacent matches
+    sharing a line (one block, not two); `-n`, `--column`, `-b`, `-o`, `--vimgrep` (first
+    line only, `r1866`), `-r` (also with `$0` holding `\n`), `-v`, `-A`, `-B`, `-C`,
+    `--passthru`, `-m`, `-c`, `--count-matches`, `-l`, `-q`, `--color always` on matches
+    over lines, `-M` with and without `--max-columns-preview`, `--trim`; `--crlf -U` and
+    `--null-data -U` (the matcher has no line terminator then); `--multiline-dotall`, its
+    negation and `(?s)`; `-U` with a pattern that cannot match `\n` (the line strategy runs,
+    `multi_line_with_matcher`); `^` and `\b` right after a previous match in the middle of a
+    line (the sub-slice rule of P11.6); a last line without a newline; an empty match at the
+    end of the file; stdin; `--stop-on-nonmatch -U` and `-U --stop-on-nonmatch` (the last
+    one wins); `-U --no-multiline`; `testdata/rgtest-data/sherlock-nul.txt` with a match
+    after its NUL byte, found in a directory and named as a path (the NUL lies past the
+    first 64 KiB, so rg prints that match); `-U` with `--json` waits for P11.8b.
+  - rgtests, 20: `rgtest-multiline.sh` (new) with all 8 of `tests/multiline.rs`;
+    `f416_crlf_multiline`, `f917_trim_multi_standard`,
+    `f917_trim_max_columns_multi_standard`, `f917_trim_max_columns_multi_only_matching`,
+    `f917_trim_max_columns_multi_per_match` (`feature.rs`); `r1311_multi_line_term_replace`,
+    `r1866`, `r1878` (its `--mmap` commands run, ignored as D-009 says), `r2094`, `r2095`,
+    `r2208`, `r3180_look_around_panic` (`regression.rs`).
+  - D-022 with `-U`: once a match can cross lines, its bounds decide which lines are
+    printed. Run TESTING.md's D-022 commands with `-U`, and one whose `ReverseSuffix` match
+    would start on an earlier line than the leftmost-first one; add a row for each
+    difference.
+- Done when: `later-multiline.sh` prints `0 failed` with at least 45 cases; the 20 rgtests
+  print `0 failed`; `printer-standard` and `flags` pass the tests above; the `STUB` rows of
+  PROGRESS.md that name P11.7 are gone.
+- If it does not fit one session (rule 7): the printer and its 28 tests first, the flags
+  and the case files second.
+
+### P11.8 JSON and stats: split into P11.8a and P11.8b (session 96)
+
+Both read a clock in the printer's sinks, which the pure core could not do: DECISIONS.md
+PR-4, accepted as its option A (A-15), gives the sinks a clock class. The elapsed times
+differ from run to run, so P11.8a adds a comparison mode to `scripts/difftest.sh` that
+normalises them and nothing else.
+
+### P11.8a `[ ]` Stats
+- Depends on: P9.5, P11.7 (one case uses `-U`)
+- Flag: `--stats`.
+- Rust: `printer/src/stats.rs` (all); `printer/src/util.rs:372-388` (`NiceDuration` and its
+  `Display`); the statistics of `standard.rs` (`sink` and `sink_with_path` `:515-575`
+  create a `Stats` when `stats` is set, `stats` `:692`, `matched` `:780-783`, `begin`
+  `:841-847`, `finish` `:849-866`) and of `summary.rs` (`sink` `:390-446`, `stats`
+  `:529`, `matched` `:633-672`, `begin` `:696-708`, and `finish` from `:710`);
+  `core/search.rs` (`SearchResult` `:171-188`, `stats` from each printer's sink
+  `:380-447`); `core/main.rs` `search` (`:107-151`: `started_at`, the sum, `print_stats`)
+  and `print_stats` (`:434-482`, the branch that is not JSON); `core/flags/hiargs.rs`
+  `stats` (`:1250-1258`); `core/flags/defs.rs` `Stats` (`:6516`).
+- Lean:
+  - `Printer/Stats.lean` (new): `Stats` (counts as `Nat`, `elapsed` as a `NiceDuration`),
+    its getters, `add_*`, and `+` (Rust's four `Add` and `AddAssign` impls are one `add`).
+  - `Printer/Util.lean`: `NiceDuration` (nanoseconds) and its `Display`, `{:0.6}s`:
+    seconds and six decimals, rounded to the nearest microsecond. Rust formats the `f64`
+    `secs + nanos / 1e9`, which can round the other way when the seventh decimal is a 5;
+    mark it `ponytail:` (the difftests normalise every time, D-025).
+  - The clock (PR-4 option A, A-15; D-005 "Clock"): `class MonadClock m` with
+    `monoNanosNow : m Nat` in `Printer/Stats.lean`; `instance : MonadClock IO`
+    (`IO.monoNanosNow`) in a new `Printer/IO.lean`; an `Id` instance that returns 0, for the
+    tests that run sinks in `Id`. A sink reads the clock in `begin` (Rust sets `start_time`
+    there in all three sinks; the value it sets when the sink is made is always overwritten
+    before a search) and in `finish`.
+  - `Printer/Standard.lean`, `Printer/Summary.lean`: `stats : Option Stats` in both sinks
+    (the summary sink's `Option Nat` becomes it) with Rust's updates; `stats` getters.
+    `Printer/Api.lean`: `PrinterApi.stats` (announced in its header) and the clock binder
+    on `sinkImpl` (PR-4).
+  - `Core/Flags/HiArgs.lean`: `stats : Option Stats` (Rust's type; a `Bool` today).
+    `Core/Search.lean`: `SearchResult.stats`. `Core/Main.lean`: `started_at` from
+    `IO.monoNanosNow`, the sum over searches, and `print_stats` for the standard and
+    summary modes (an empty line first; both times as `{:0.6}`); its JSON branch is P11.8b.
+    `Core/Flags/Defs.lean`: `stats`'s update, `supported := true`.
+  - `scripts/difftest.sh`: `t_timed ARGS...`, like `t` except that both stdouts go through
+    one normaliser before they are compared. It replaces the number in lines
+    `^[0-9]+\.[0-9]{6} seconds spent searching$` and `^[0-9]+\.[0-9]{6} seconds total$`,
+    and the values of every JSON duration object, in its two key orders:
+    `"secs":<digits>,"nanos":<1 to 9 digits>,"human":"<digits>.<6 digits>s"` (printer
+    messages) and `"human":…,"nanos":…,"secs":…` (the summary, P11.8b). Byte counts, match
+    counts and the shape of every line are still compared exactly. TESTING.md section 4
+    documents it. Check the mode as P10R.1 checked the harness: with `LEANGREP` set to rg,
+    every `t_timed` case passes three runs in a row.
+- Tests:
+  - `printer-standard`: `reports_stats`, `reports_stats_multiple`, run in `IO` (they check
+    that the elapsed time is above zero).
+  - `printer-summary`: `quiet_with_stats`.
+  - `printer-util`: `NiceDuration` of 0, 36,296 ns (`0.000036s`), 1.5 s (`1.500000s`) and
+    61 s plus 1 ns (`61.000000s`).
+  - `flags`: `test_stats`.
+  - `testdata/diff/later-stats.sh`, every case through `t_timed`: `--stats` on one file, on
+    a directory, with `--heading`, `-A2`, `--color always` (colour escapes are not counted
+    in `bytes printed`, `counter.rs`), `-c`, `--count-matches`, `-l`,
+    `--files-without-match`, `-q` (every file is searched: statistics turn off
+    `quit_after_match`), `-m1`, `-v`, a binary file (bytes searched stop at the NUL byte),
+    no match, nothing searched (every file ignored), `--files --stats` (no statistics
+    outside the search modes), `-U`, `--no-stats` after it.
+  - rgtests, 5, through `t_timed`: `f411_single_threaded_search_stats`,
+    `f411_single_threaded_quiet_search_stats`, `f411_parallel_quiet_search_stats` (with its
+    `-j2`: it prints only statistics), `f411_parallel_search_stats` without `-j2` (its two
+    files print in an order that changes between rg runs; D-025),
+    `r2944_incorrect_bytes_searched`.
+- Done when: `later-stats.sh` prints `0 failed` with at least 18 cases; the 5 rgtests
+  print `0 failed`; the unit tests above pass; the `stats` `STUB` row of PROGRESS.md is gone;
+  PROGRESS.md records the time of `-n the reference/ripgrep/crates` before and after (two
+  clock reads per file).
+
+### P11.8b `[ ]` JSON
+- Depends on: P11.8a, P11.7 (`r1095_crlf_empty_match` and the `-U` cases)
+- Flag: `--json`.
+- Rust: `printer/src/json.rs` (all but `pretty`); `printer/src/jsont.rs` (all);
+  `printer/src/util.rs:390-404` (`Serialize` for `NiceDuration`); `printer/src/stats.rs`
+  (`Serialize` for `Stats`); `core/main.rs` `print_stats`'s JSON branch (`:441-459`);
+  `core/flags/hiargs.rs` `printer` and `printer_json` (`:561-605`); `core/search.rs`
+  `Printer::JSON` (`:203`).
+- Lean:
+  - `Printer/Jsont.lean` (new): the four messages, `SubMatch`, `Data` (`text` when the bytes
+    are UTF-8, else `bytes` in base64; a path is always text, D-008), `base64_standard`, and
+    a writer of JSON strings with serde_json's escapes (D-025): `\"`, `\\`, `\b`, `\t`,
+    `\n`, `\f`, `\r`, and `\u00xx` with lower-case hex for every other byte below 0x20;
+    DEL, `/` and non-ASCII are written as they are. Fields in the order of Rust's
+    `serialize_field` calls, `null` for `None`, `replacement` only when there is one.
+  - `Printer/Json.lean` (new): `JSONConfig` (`always_begin_end`, `replacement`; no
+    `pretty`: rg always passes `false`, `hiargs.rs:600`), `JSON`, `JSONSink` with
+    `record_matches` (it drops an empty match at the end of the bytes), `replace`,
+    `write_begin_message`, the `Sink` instance (no `context_break`: the JSON printer prints
+    none), `SubMatches`. The sink's statistics as P11.8a's.
+  - `Printer/Api.lean`, `Printer.lean`: `json` in `Api` (PR-4).
+  - `Core/Search.lean`: `Printer.json`, whose `SearchResult.stats` is always `some`, as
+    Rust's. `Core/Flags/HiArgs.lean`: `printerJson`; the `STUB` goes. `Core/Flags/Defs.lean`:
+    `json` supported.
+  - `Core/Main.lean`: `print_stats`'s JSON branch. `serde_json::json!` builds a map with
+    sorted keys at every level, unlike the printer's messages (seen on rg 15.2.0 in session
+    96), so the line is
+    `{"data":{"elapsed_total":{"human":…,"nanos":…,"secs":…},"stats":{"bytes_printed":…,`
+    `"bytes_searched":…,"elapsed":{"human":…,"nanos":…,"secs":…},"matched_lines":…,`
+    `"matches":…,"searches":…,"searches_with_match":…}},"type":"summary"}` with no spaces.
+- Tests:
+  - `lake test -- printer-json` (new suite): the 6 tests of `json.rs` (`binary_detection`,
+    `max_matches`, `max_matches_after_context`, `no_match`, `always_begin_end_no_match`,
+    `missing_crlf`), `base64_basic` of `jsont.rs`, and the escape of each byte 0x00 to 0x7F
+    against serde_json's table.
+  - `flags`: `test_json`.
+  - `testdata/diff/later-json.sh`, every case through `t_timed`: one file, several files,
+    stdin (path `<stdin>`), no match (only the summary), `-N` (`"line_number":null`),
+    `-C1`, `-v -C1` (only then do context lines carry submatches), `--passthru`, `-m1 -A2`,
+    `-r` (with `$1`, and with an empty replacement), `--crlf`, `--null-data` (`\u0000` in
+    the lines), `-U` with matches over several lines, `a*` (empty matches), invalid UTF-8
+    in a line and in a match (base64 with 0, 1 and 2 bytes left over), a line with a tab,
+    `\x01`, `\x1f`, `"`, `\`, DEL and `é`, a binary file (`binary_offset`), `-a`,
+    `--json -q --stats`, `--json -c` and `-c --json` (the last mode wins), `--json` with
+    `--color always`, `-o`, `--heading` (all ignored), `--json --files`.
+  - rgtests, 7: `rgtest-json.sh` (new) with `basic`, `replacement`, `quiet_stats`,
+    `notutf8_file`, `crlf`, `r1095_missing_crlf`, `r1095_crlf_empty_match`. Not ported:
+    `notutf8` (a file name that is not UTF-8, P11.15) and
+    `r1412_look_behind_match_missing` (PCRE2 only).
+- Done when: `later-json.sh` prints `0 failed` with at least 30 cases; the 7 rgtests print
+  `0 failed`; `printer-json` and `flags` pass the tests above; no `STUB` names P11.8 or
+  P11.8b.
+
+### P11.9 to P11.16
+
 - **P11.9 `[ ]` Walker options.** `-L` with loop detection (D-014), `--max-filesize` with
-  `crates/cli/src/human.rs`, `--sort`, `--sortr`, `--sort-files`, skipping our own stdout.
+  `Cli/Human.lean` (P11.5), `--sort`, `--sortr`, `--sort-files`, skipping our own stdout.
   Plus the four `walk.rs` tests left by P8.5. Depends on: P9.5.
 - **P11.10 `[ ]` Filter options.** `--iglob`, `--glob-case-insensitive`, `--type-add`,
   `--type-clear`, `--type-list`, `--ignore-file`, `--ignore-file-case-insensitive`,
@@ -1836,6 +2152,8 @@ ported rgtests print `0 failed`, plus the unit tests named.
   `--no-ignore-messages`, `--line-buffered`, `--block-buffered`. Depends on: P9.5.
   Note from P14.2: with `-f`, repeat its literal-set size measurement (PROGRESS.md session
   82); command-line `-e` arguments cannot reach either size limit.
+  Note from session 96: also the command of rgtest `f740_passthru` that uses `-f` (P11.5
+  ports its other five).
 - **P11.12 `[ ]` Diagnostics.** `--debug`, `--trace` (`crates/core/logger.rs`), suggestions
   for unrecognised flags (`parse.rs`). Depends on: P9.5.
 - **P11.13 `[ ]` Sweep.** Port every remaining `rgtest!` whose flags are now supported; bring

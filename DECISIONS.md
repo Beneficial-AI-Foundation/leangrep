@@ -133,6 +133,12 @@ without `reference/`.
     types the sink sees (`Config`, `BinaryDetection`, `ConfigError`, `Searcher`) are in
     `Searcher/Searcher.lean`, which `Sink.lean` imports, and the search entry points (P5.7)
     go in the crate root `Leangrep/Searcher.lean`, after the search loop.
+  - **Clock** (session 96, PR-4, A-15). Rust's sinks read `Instant::now()` in `begin` and
+    `finish`, and the JSON sink prints the elapsed time from `finish`. Pure code reads the
+    time through `class MonadClock m` (`monoNanosNow : m Nat`, in `Printer/Stats.lean`), so
+    the printers' sinks are instances for every monad with a clock: `sinkImpl` asks for
+    `[MonadClock m]`. The `IO` instance is in `Printer/IO.lean`; an `Id` instance returns 0
+    for tests that do not look at times (PLAN.md P11.8a).
   - **Ignore files** (session 6, P1.7). A gitignore builder's `add` takes the file's contents;
     its caller reads the file. The directory matcher (dir.rs) also probes for `.git` and
     `.jj`, follows worktree `gitdir:` files and canonicalises paths, so its `add_child` and
@@ -552,6 +558,73 @@ that links the reference crates, as `tools/oracle` does.
   golden data); P16.4 (serialisation and `to_sparse`: without it there is no byte-exact
   check of the builder and no sparse DFA other than bstr's files).
 
+### D-025 Search options, multi-line, JSON and stats: the reference's behaviour to keep
+
+Made in session 96 (planning) from the user's request (A-14), for PLAN.md P11.5 to P11.8b.
+Every fact below was read in `reference/` or seen on rg 15.2.0; serde_json is not in
+`reference/`, and its escape table was read in the Cargo registry's 1.0.142 and 1.0.154
+(identical; ripgrep's `Cargo.lock` pins 1.0.150, between them).
+
+- **Most of the plumbing exists.** `HiArgs`, grep-regex, the searcher and the summary
+  printer already carry every P11.5 option (PLAN.md lists where). P11.5 is the flags,
+  `human.rs` and tests; P11.5 also ports the `update`s of `-U` and `--no-pcre2-unicode`
+  (the flags stay rejected) so that `test_stop_on_nonmatch` and `test_no_unicode` are
+  ported whole.
+- **`--dfa-size-limit` changes no output.** rg passes it to `hybrid_cache_capacity`
+  (`regex/src/config.rs:255`). When the lazy DFA cannot be built with that capacity,
+  `meta` logs and goes on without it (`regex-automata-0.4.15/src/meta/wrappers.rs`,
+  `Hybrid::new`: `debug!`, then `None`). The port has no lazy DFA, so accepting and
+  ignoring the value is exact.
+- **`human.rs` moves from P11.9 to P11.5:** both size-limit flags parse their value with it.
+- **`--count-matches` meets D-022.** It counts what `-o` prints: rg prints `2` for
+  `--count-matches -e '(?:\w+\.)?\.' f` on `bar..`; the port's `-o` finds one match. P11.5
+  records the row under TESTING.md "Known divergences".
+- **Multi-line search searches the rest of the buffer as a new haystack.**
+  `MultiLine::find` calls the matcher on `&slice[pos..]` (`searcher/src/searcher/glue.rs`),
+  so look-around at `pos` sees the start of a haystack: `^`, `\A` and `\b` can match right
+  after the previous match. The port keeps this by searching a copy of the rest of the
+  slice (quadratic in matches per file, a performance note), not with `findAt`, which would
+  see the bytes before `pos`.
+- **Multi-line binary detection reads 64 KiB.** `MultiLine::run` looks for the binary byte
+  in the first `DEFAULT_BUFFER_CAPACITY` bytes only; a NUL byte after them is never seen,
+  and rg prints matches after it (`sherlock-nul.txt` has such a byte).
+- **A heap limit fails at exactly its size.** `fill_multi_line_buffer_from_reader` fails
+  when its buffer is full and cannot grow, before it reads the end of the input; so an input
+  of exactly `heap_limit` bytes fails (`big_error_multi_line` depends on it).
+- **Elapsed times.** All three sinks set `start_time = Instant::now()` in `begin`
+  (`standard.rs:843`, `summary.rs:704`, `json.rs:804`), overwriting the value set when the
+  sink is made, and add the elapsed time in `finish`. The JSON printer writes it into every
+  `end` message, so a clock must be read inside the pure printer: PR-4.
+- **Times are compared after normalisation, nothing else is.** A new harness mode
+  (`t_timed`, P11.8a) replaces only the numbers of the two time lines of `--stats` and of
+  JSON duration objects. Everything that does not depend on the clock stays exact: the
+  `bytes_printed` of an `end` message counts the output before that message, so the varying
+  width of a time never reaches another number.
+- **`NiceDuration` rounds to the microsecond from integers.** Rust formats the `f64`
+  `secs + nanos / 1e9` with `{:0.6}`, which can round the other way when the seventh decimal
+  is a 5. Normalisation hides it; the code carries a `ponytail:` marker.
+- **JSON text is serde_json's.** Printer messages keep the order of the `serialize_field`
+  calls (`jsont.rs`), but `print_stats` builds its summary with `serde_json::json!`, a map
+  with sorted keys, so the summary line's keys are sorted at every level (seen on rg).
+  Strings escape `"`, `\`, `\b`, `\t`, `\n`, `\f`, `\r` by name and every other byte below
+  0x20 as `\u00xx` in lower-case hex (`\u001f`, `\u000b`, seen on rg); DEL, `/` and
+  non-ASCII text are written as they are. Bytes that are not UTF-8 are `{"bytes":…}` in
+  standard base64 with padding (`jsont.rs`). A path is always `{"text":…}`, since the port's
+  paths are valid UTF-8 (D-008).
+- **No pretty JSON.** rg always builds the printer with `pretty(false)` (`hiargs.rs:600`), so
+  neither `JSONBuilder::pretty` nor serde_json's pretty formatter is ported.
+- **`-j2` in two rgtests.** `f411_parallel_search_stats` prints the matches of two files,
+  whose order changes between runs of rg with two threads, so it is ported without `-j2`
+  (the harness's `-j1` applies; the statistics it checks are sums). The quiet variant prints
+  only statistics and keeps `-j2`.
+- **Task lines changed by this decision** (CLAUDE.md rule 4; A-14 asked for them): P11.5's
+  case floor rose from 35 to 45 and its line names its rgtests and unit tests; P11.6 gained
+  its Rust and Lean lists and a run-time record; P11.7 gained a case floor (45), the 28
+  `standard.rs` tests and 20 rgtests by name, and a dependency on P11.5 and P11.4b; P11.8
+  became P11.8a (stats) and P11.8b (JSON), each with its own line and a dependency on P11.7
+  (cases with `-U`).
+  P11.9 no longer ports `human.rs`; P11.11 also ports the `-f` command of `f740_passthru`.
+
 ## 3. Proposals and open questions
 
 ### Answers from the user (2026-11-17)
@@ -613,11 +686,21 @@ that links the reference crates, as `tools/oracle` does.
   - Q-12: "PR-3 option A is fine." A-12's reading stands.
   - The three tasks added beyond the user's list (P14.2, P15.5 as its own task, P16.4):
     "great, fix them whenever possible." They stay in the plan and are done in their turn.
+- **A-14 (session 96, a planning session).** In the user's words: "update the .md files to
+  include new phases, properly specified, that include: 1. P11.5 - search options 2. P11.6 -
+  multi-line A: searcher 3. P11.7 - multi-line B: printer and flags 4. P11.8 - JSON and
+  stats." And again: "Do not guess how to implement them, always check against the
+  reference before proposing how to implement." PLAN.md specifies the four tasks under
+  their ids (P11.8 as P11.8a and P11.8b), in the order the user gave, which is already their
+  file order; D-025 records what was checked. One point needs the user: PR-4 (Q-14).
+- **A-15 (Q-14, PR-4; session 96, after the plan was written).** Option A: the printer's
+  sinks read a clock through a monad class; `sinkImpl` gains the binder. D-005 has the
+  bullet.
 
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-14.
+the answer.` Numbering continues from Q-15.
 
 - **Q-11 (SCOPE.md, `--hyperlink-format`).** Should the port accept `--hyperlink-format`
   with an empty value or `none`? Both turn hyperlinks off, which is the only thing the port
@@ -626,7 +709,7 @@ the answer.` Numbering continues from Q-14.
   as not applicable, and the same command without the flag is in
   `testdata/diff/later-color.sh` (session 77, P11.2). Nothing else waits for the answer.
 
-(Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13.)
+(Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15.)
 
 ### Proposals
 
@@ -713,3 +796,37 @@ so neither its Unicode version nor whether it has rule GB9c is known. PLAN.md P1
 - **Recommendation:** A. The flag's output is compared byte for byte with rg, and only A
   matches bstr by construction; B would need its differences recorded as a known divergence.
 
+
+### PR-4 A clock for the printer's sinks   (2026-11-19, session 96, status: accepted, option A, A-15)
+
+**Outcome (A-15, session 96):** option A. D-005 has the "Clock" bullet; PLAN.md P11.8a ports it.
+
+`--stats` and `--json` report how long each search took. In Rust each sink sets
+`start_time = Instant::now()` in `begin` and adds `start_time.elapsed()` to its `Stats` in
+`finish` (`standard.rs:843`, `:858`; `summary.rs:704`, `:717`; `json.rs:804`, `:821`), and
+the JSON sink writes that time into the `end` message it prints from `finish`. The printers
+are pure core here (D-005): their sinks are instances of `Searcher.Sink S m` for every monad
+(`Printer/Api.lean`, `sinkImpl`), and nothing in that monad can read a clock. PLAN.md P11.8a
+and P11.8b need one.
+
+- **Option A, a clock class (recommended).** `class MonadClock (m : Type → Type)` with
+  `monoNanosNow : m Nat`, in the pure core (`Printer/Stats.lean`). The `IO` instance
+  (`IO.monoNanosNow`) lives in a new `Printer/IO.lean`, which the IO fence allows; an `Id`
+  instance returns 0, so the tests that run sinks in `Id` do not change. `sinkImpl` gains
+  the binder `[MonadClock m]`, and the sinks read the clock in `begin` and `finish`, as
+  Rust does. This is how D-005 already gives pure code the file system
+  (`class Ignore.FileSystem m`, its `IO` instance in `Ignore/IO/Dir.lean`). Cost: one binder
+  in `Printer/Api.lean`, a line in D-005, two small instances. Output is Rust's: each time is
+  read where Rust reads it.
+- **Option B, time measured by the I/O layer.** `Core/Search.lean` reads the clock around
+  each search and adds the time to the `Stats` the sink returns. No change to `sinkImpl`, and
+  right for `--stats`, but the JSON `end` message is written inside `finish`, where the time
+  is still unknown: it would always say 0. The difftests normalise times and would not see
+  it, so it would be a divergence nothing checks. Not recommended.
+- **Option C, the time in `SinkFinish`.** The searcher reads the clock and hands the
+  elapsed time to `finish`. That moves a printer concern into grep-searcher, changes
+  `Searcher/Api.lean`'s `SinkFinish` (Rust's has only the byte count and the binary offset),
+  and still needs a clock in the searcher's monad. Not recommended.
+- Whichever is chosen, P11.8a also adds what `Printer/Api.lean`'s header already announces
+  (a `stats` getter in `PrinterApi`), and P11.8b adds `json` to `Api` beside `standard` and
+  `summary`, with the same `PrinterApi` shape: two additions this proposal asks for too.

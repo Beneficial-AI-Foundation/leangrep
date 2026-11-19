@@ -12,10 +12,10 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | `Leangrep/Searcher.lean` (`searchReaderWith`, `searchSlice`) | A search that needs the multi-line strategy returns an error. | P11.6 |
 | `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable while the searcher refuses multi-line. | P11.7 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
-| `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8 |
+| `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8b |
 | `Leangrep/Core/Flags/Defs.lean` (`crlf`, `dfaSizeLimit`, `includeZero`, `noUnicode`, `nullData`, `regexSizeLimit`, `stopOnNonmatch`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.5 |
 | `Leangrep/Core/Flags/Defs.lean` (`multiline`, `multilineDotall`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.7 |
-| `Leangrep/Core/Flags/Defs.lean` (`stats`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.8 |
+| `Leangrep/Core/Flags/Defs.lean` (`stats`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.8a |
 | `Leangrep/Core/Flags/Defs.lean` (`follow`, `maxFilesize`, `sort`, `sortFiles`, `sortr`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.9 |
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
 | `Leangrep/Core/Flags/Defs.lean` (`blockBuffered`, `lineBuffered`, `noConfig`, `noIgnoreMessages`, `noMessages`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.11 |
@@ -4427,3 +4427,67 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   97 s).
 - Next: **P11.5** (search options), the first open task of Phase 11.
 
+
+### Session 96: 2026-11-19: planning: P11.5 to P11.8b (search options, multi-line, JSON, stats)
+
+- Did (planning only, at the user's request, A-14; no Lean, script, test or test data
+  changed):
+  - PLAN.md: the four one-line tasks of session 0 became full tasks in Phase 11's new
+    section "P11.5 to P11.8": P11.5 search options, P11.6 the searcher's `MultiLine`
+    strategy, P11.7 the multi-line printer and `-U`, `--multiline-dotall`, and P11.8 split
+    by rule 7 into P11.8a (stats, with a difftest mode that normalises times) and P11.8b
+    (JSON). Each names its Rust line ranges, the Lean modules and what goes in them, the
+    unit tests by name, the case files with what they must cover, the rgtests by name, and
+    its "done when". The section says what is already ported, so no task redoes it. P11.9
+    no longer ports `human.rs` (P11.5 does); P11.11 also ports `f740_passthru`'s `-f`
+    command. The remaining bullets sit under "P11.9 to P11.16". Phases table: 16 tasks.
+  - DECISIONS.md: A-14 (the user's words); D-025 (what the reference does that the four
+    tasks must keep, and the task lines it changed); PR-4 (a clock for the printer's sinks,
+    three options, A recommended), asked as Q-14 and answered in the session: option A
+    (A-15), so PR-4 is accepted and D-005 gains a "Clock" bullet.
+  - PORT_MAP.md: `human.rs` moved to P11.5; `json.rs`, `jsont.rs` to P11.8b, `stats.rs` to
+    P11.8a and P11.8b; `util.rs`, `summary.rs`, the printer's `lib.rs`, `hiargs.rs` and
+    `search.rs` go from done to in progress, since a planned task now names them (each
+    had a later task in its notes but not in its Task column); `glue.rs` and `core.rs` gain
+    P11.6 and P11.5; `feature.rs`'s counts corrected to TESTING.md's (42, 32, 8: the row
+    had missed P11.4b).
+  - TESTING.md: `t_timed` (planned), the planned case files, method steps 9 (`-j2`) and 10
+    (a command left for a later task), `json.rs` counted as 8 waiting and 1 not applicable
+    (`r1412_look_behind_match_missing` runs only with PCRE2), waiting lists with the new ids.
+  - SCOPE.md: the reasons of `--json`, `--stats`, `--count-matches`, `--dfa-size-limit` (no
+    tier moved). PROGRESS.md: the two stub rows that said P11.8 say P11.8a and P11.8b.
+    README.md: the status line. CLAUDE.md: read, not changed (P11.5 adds suite `cli-human`
+    and P11.8b `printer-json`, which follow its conventions; `Printer/IO.lean` is allowed by
+    the IO fence as it stands).
+- How the tasks were written (A-14: "do not guess, check against the reference"):
+  - Read: `core/flags/defs.rs` (the eleven flags' updates and tests, `convert`),
+    `core/flags/hiargs.rs` (mode rewrites, `stats`, `printer`, `printer_json`,
+    `printer_standard`, `printer_summary`, `matcher_rust`, `searcher`), `cli/src/human.rs`,
+    `regex/src/config.rs` (`to_regex`), `regex-automata-0.4.15/src/meta/wrappers.rs`
+    (`Hybrid::new`), `searcher/src/searcher/glue.rs` (`MultiLine`, tests),
+    `searcher/src/searcher/core.rs` (`find`, `matched`, `detect_binary`),
+    `searcher/src/searcher/mod.rs` (entry points, `multi_line_with_matcher`, both fills),
+    `searcher/src/testutil.rs` (the multi-line configurations), `printer/src/standard.rs`
+    (the multi-line sink paths, `write_colored_matches`, stats, the tests left),
+    `printer/src/summary.rs` (stats, tests), `printer/src/json.rs`, `jsont.rs`, `stats.rs`,
+    `util.rs` (`NiceDuration`), `core/main.rs` (`search`, `print_stats`), `core/search.rs`,
+    and the rgtests of `tests/json.rs`, `tests/multiline.rs` and every `feature.rs`,
+    `misc.rs`, `regression.rs` test TESTING.md lists for these tasks; serde_json's escape
+    table in the Cargo registry (1.0.142 and 1.0.154, identical; rg pins 1.0.150).
+  - Compared the Lean tree with it: which updates are `STUB`s, what `HiArgs`, the searcher
+    and the printers already carry, which `standard.rs` tests are not ported (the 28
+    multi-line ones, `reports_stats`, `reports_stats_multiple`), which `summary.rs` test
+    (`quiet_with_stats`).
+  - Run on rg 15.2.0: `--json` on UTF-8, invalid UTF-8 and control bytes (field order,
+    base64, `\u001f` and `\u000b` in lower-case hex, DEL and `/` unescaped, the summary's
+    sorted keys); `--count-matches -e '(?:\w+\.)?\.'` on `bar..` prints 2 (D-022);
+    `r2574`'s pattern without `--no-unicode` agrees between rg and leangrep.
+- Tests: none run; only `.md` files changed since session 95, whose entry has the last
+  results.
+- Not done, open problems:
+  - None waits for the user: Q-14 was answered (A-15). Only Q-11 remains open.
+  - Estimates, not measurements: the case floors (45, 45, 18, 30) are set from the lists in
+    each task, which are longer; the time the copies of P11.6 cost is not known (the
+    glue tests have few matches per haystack).
+- Stubs: unchanged (two rows renamed to P11.8a and P11.8b). Performance notes: none added.
+- Next: **P11.5** (search options).

@@ -101,10 +101,10 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | `-r, --replace` | Needs capture-group interpolation in the printer. |
 | `-U, --multiline` | A separate search strategy in the searcher and the printer. |
 | `--multiline-dotall` | Only meaningful with `-U`. |
-| `--json` | A separate printer. |
-| `--stats` | Needs counters across the search; natural with `--json`. |
+| `--json` | A separate printer (PLAN.md P11.8b). Its elapsed times are compared after normalisation (D-025). |
+| `--stats` | Needs counters across the search and a clock in the printer (DECISIONS.md PR-4, A-15); P11.8a. Its times are compared after normalisation (D-025). |
 | `-f, --file` | Patterns from a file; needs pattern-file reading from grep-cli. |
-| `--count-matches` | Same printer as `-c`, but counts individual matches. |
+| `--count-matches` | Same printer as `-c`, but counts individual matches. Inherits D-022's match bounds (D-025). |
 | `--include-zero` | A variation of `-c`. |
 | `-b, --byte-offset` | A prefix field in the printer. |
 | `--vimgrep` | One line per match; a printer mode on top of `--column`. |
@@ -122,7 +122,7 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | `--no-unicode` | ASCII-only classes and case folding; a translator switch that needs its own tests. |
 | `--stop-on-nonmatch` | Small searcher option. |
 | `--regex-size-limit` | Limit on the compiled NFA size; only matters for huge patterns. |
-| `--dfa-size-limit` | In rg it sizes the lazy DFA's cache (`hybrid_cache_capacity`, `crates/regex/src/config.rs:255`). The port has no lazy DFA (D-006, D-024); accept and ignore. |
+| `--dfa-size-limit` | In rg it sizes the lazy DFA's cache (`hybrid_cache_capacity`, `crates/regex/src/config.rs:255`). The port has no lazy DFA (D-006, D-024); accept and ignore. Exact: rg's `meta` goes on without the lazy DFA when the capacity is too small, so no output depends on the value (D-025). |
 | `-L, --follow` | Needs symlink-loop detection through a heuristic (D-014). |
 | `--max-filesize` | Walker filter; needs size parsing from grep-cli. |
 | `--sort` | `path`, `modified`, `accessed` are possible. `created` is not: Lean has no creation time. |
