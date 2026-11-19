@@ -26,6 +26,10 @@ import Leangrep.RegexAutomata.Util.Empty
 import Leangrep.RegexAutomata.Util.Iter
 import Leangrep.RegexAutomata.Util.Wire
 import Leangrep.RegexAutomata.Util.Alphabet
+import Leangrep.RegexAutomata.Util.Start
+import Leangrep.RegexAutomata.Dfa.Special
+import Leangrep.RegexAutomata.Dfa.Start
+import Leangrep.RegexAutomata.Dfa.Dense
 import Leangrep.RegexAutomata.Nfa.Thompson.Error
 import Leangrep.RegexAutomata.Nfa.Thompson.Nfa
 import Leangrep.RegexAutomata.Nfa.Thompson.Builder

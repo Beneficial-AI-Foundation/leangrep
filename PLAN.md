@@ -1385,7 +1385,7 @@ name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
   20 generated class maps, and its error for a class not below the alphabet length; the
   `Debug` form of `ByteClasses` for the singleton map and for the map of `byte_classes`.
 
-### P15.2 `[ ]` Wire readers, special states, start configurations
+### P15.2 `[x]` Wire readers, special states, start configurations
 - Depends on: P15.1
 - Rust: `util/wire.rs` (reading half), `dfa/special.rs`, `util/start.rs`, `dfa/start.rs`,
   `Flags` in `dfa/dense.rs:4700-4747`

@@ -3955,3 +3955,41 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Not done, open problems: none for this task.
 - Stubs: unchanged. Performance notes: none added.
 - Next: **P15.2** (wire readers, special states, start configurations).
+
+### Session 84: 2026-11-19: P15.2 Wire readers, special states, start configurations
+
+- Did:
+  - `Util/Wire.lean`: every `DeserializeError` kind with Rust's `Display` text
+    (`alignmentMismatch` is never made, kept for its text); `readLabel`,
+    `readEndiannessCheck`, `readVersion`, `readU16`, `readU32`, `tryReadU16`, `tryReadU32`,
+    `tryReadU16AsUsize`, `tryReadU32AsUsize`, `readPatternId(Unchecked)`,
+    `tryReadStateId`, `readStateId(Unchecked)`, `mul`, `add`, `shl`, `paddingLen`. `usize`
+    is 64 bits (`shl` fails only for an amount of 64 or more, as `checked_shl`). Readers Rust
+    does not length-check panic through `get!` on a short buffer (module header).
+  - `Dfa/Special.lean` (new): `DEAD`, `Special` with `fromBytes`, `validate` (all 19
+    branches), `validateStateLen`, the six `is*State` predicates, `matchLen`, `«matches»`
+    (a keyword, D-021), `accels`, `starts`. The builder half waits for P16.1/P16.4.
+  - `Util/Start.lean` (new): `Start`, `StartByteMap` (`new`, `get`, `fromBytes`), `Config`
+    (`fromInputForward`, `fromInputReverse`). Lean-specific: the fields are `lookBehind` and
+    `anchored`, so Rust's setters of the same names are `setLookBehind` and `setAnchored`.
+  - `Dfa/Start.lean` (new): `StartKind`. `Dfa/Dense.lean` (new): `Flags` only.
+  - `Tests/AutomataDfa.lean`, suite `automata-dfa`: the four `util/start.rs` tests and
+    `padding`; each reader accepted and a byte short; `read_label` (another label, no NUL in
+    256 bytes, short padding); `read_endianness_check` on `FF FE 00 00` and `00 00 FE FF`;
+    `read_version`; `Special.fromBytes` valid, short, bad ID, and one layout per `validate`
+    branch; `validate_state_len` and the predicates; `StartByteMap.new` for `\n`, `a`, `\r`
+    and its `fromBytes`; `StartKind` 0 to 3; `Flags` for all eight bit patterns. Expected
+    texts read off `wire.rs`, `special.rs`, `primitives.rs`.
+  - PORT_MAP.md (five rows), PLAN.md (P15.2 `[x]`).
+- Tests:
+  - `lake build`: `Build completed successfully (301 jobs).`
+  - `lake test`: exit 0, all suites 0 failed. `automata-dfa: 105 passed, 0 failed,
+    0 skipped`. Other skips unchanged (`searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 638 passed, 4 failed`; the 4 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`, `--max-columns-preview`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutation, then reverted: `readU32`'s top byte shifted by 16, and the "min_match should
+    not be greater than min_start" branch disabled, give `automata-dfa: 93 passed, 12 failed`.
+- Not done, open problems: none for this task.
+- Stubs: unchanged. Performance notes: none added.
+- Next: **P15.3** (sparse DFA: reading).
