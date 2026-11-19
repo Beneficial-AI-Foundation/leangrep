@@ -12,7 +12,7 @@ searcher and the printer together and searches one haystack at a time.
 Deliberate differences from the Rust:
 
 - `PatternMatcher` has one variant (PCRE2 is out of scope), so it is the Rust regex matcher.
-- `Printer` has no `JSON` variant until P11.8b. Rust's writer parameter `W` is gone: a printer
+- Rust's `Printer` writer parameter `W` is gone: a printer
   owns its `Output` (D-005), and the worker holds the `StandardStream` it hands each search's
   output to once the search ends. A search that fails part way loses that file's output.
 - Left out with their skip-tier flags (SCOPE.md): the preprocessor (`--pre`, `--pre-glob`),
@@ -33,6 +33,7 @@ abbrev PatternMatcher := GrepRegex.RegexMatcher
 inductive Printer where
   | standard (p : Leangrep.Printer.Standard)
   | summary (p : Leangrep.Printer.Summary)
+  | json (p : Leangrep.Printer.JSON)
   deriving Inhabited
 
 /-- `Config` of the search worker (binary detection only; see the module header). -/
@@ -93,6 +94,15 @@ def searchWith (self : SearchWorker) (path : String)
       self.wtr.write bytes
       return .ok ({ hasMatch := sink.hasMatch, stats := sink.stats },
         { self with printer := .summary p, lineBuffer })
+  | .json p =>
+    match ← run (p.sinkWithPath self.matcher path) with
+    | .error e => return .error e
+    | .ok (sink, lineBuffer) =>
+      let (bytes, p) := sink.json.takeOutput
+      self.wtr.write bytes
+      -- The JSON printer always keeps statistics.
+      return .ok ({ hasMatch := sink.hasMatch, stats := some sink.stats },
+        { self with printer := .json p, lineBuffer })
 
 /-- `search`: binary detection by whether the haystack was given explicitly, then stdin or
 the file. -/

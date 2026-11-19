@@ -495,6 +495,14 @@ def test_replace : TestM Unit := do
   parsesTo n ["-r", "foo", "-rbar"] r (some "bar")
   parsesTo n ["-r", "foo", "-r", ""] r (some "")
 
+def test_json : TestM Unit := do
+  let n := "test_json"
+  parsesTo n [] (·.mode) (.search .standard)
+  parsesTo n ["--json"] (·.mode) (.search .json)
+  parsesTo n ["--json", "--no-json"] (·.mode) (.search .standard)
+  parsesTo n ["--json", "--files", "--no-json"] (·.mode) .files
+  parsesTo n ["--json", "-l", "--no-json"] (·.mode) (.search .filesWithMatches)
+
 def test_multiline : TestM Unit := do
   let n := "test_multiline"
   parsesTo n [] (·.multiline) false
@@ -643,7 +651,7 @@ def coreLongNames : List String := [
 /-- The long names of the later-tier flags ported so far (Phase 11). -/
 def laterLongNames : List String := ["byte-offset", "color", "colors", "context-separator",
   "count-matches", "crlf", "dfa-size-limit", "field-context-separator", "field-match-separator",
-  "include-zero", "max-columns", "max-columns-preview", "multiline", "multiline-dotall",
+  "include-zero", "json", "max-columns", "max-columns-preview", "multiline", "multiline-dotall",
   "no-unicode", "null", "null-data",
   "passthru", "path-separator", "pretty", "regex-size-limit", "replace", "stats",
   "stop-on-nonmatch", "trim", "vimgrep"]
@@ -675,7 +683,7 @@ def unsupported_rejected : TestM Unit := do
     for args in forms do
       check s!"{n} parses {args}" (parseLowRaw args).toBool
       check s!"{n} rejected {args}" !(accepted args)
-  parsesTo n ["-i", "--json", "-n", "-fx"] (·.unsupported) #["--json", "-f"]
+  parsesTo n ["-i", "--no-config", "-n", "-fx"] (·.unsupported) #["--no-config", "-f"]
   -- Every name of every core flag is accepted (-h and -V are special modes).
   for f in Defs.FLAGS do
     if !f.supported then continue
@@ -878,6 +886,7 @@ def run : TestM Unit := do
   test_pretty
   test_quiet
   test_regex_size_limit
+  test_json
   test_multiline
   test_multiline_dotall
   test_replace

@@ -201,12 +201,21 @@ def run : TestM Unit := do
     match h.printer mode {} with
     | .ok (.summary s) => reprStr s.config.kind
     | .ok (.standard _) => "standard"
+    | .ok (.json _) => "json"
     | .error _ => "error"
   derives "printer" ["-l", "a"] (fun h => kind .filesWithMatches h) (reprStr Printer.SummaryKind.pathWithMatch)
   derives "printer" ["-q", "--files-without-match", "a"] (fun h => kind .filesWithoutMatch h)
     (reprStr Printer.SummaryKind.quietWithoutMatch)
   derives "printer" ["-q", "a"] (fun h => kind .standard h) (reprStr Printer.SummaryKind.quietWithMatch)
   derives "printer" ["a"] (fun h => kind .standard h) "standard"
+  derives "printer" ["--json", "a"] (fun h => kind .json h) "json"
+  derives "printer" ["--json", "-q", "a"] (fun h => kind .json h) (reprStr Printer.SummaryKind.quietWithMatch)
+  derives "printer_json" ["--json", "-r", "x", "a"] (·.printerJsonConfig.replacement.map (·.toList)) (some "x".toUTF8.toList)
+  derives "printer_json" ["--json", "a"] (·.printerJsonConfig.replacement.isNone) true
+  derives "printer_json" ["--json", "a"] (·.printerJsonConfig.alwaysBeginEnd) false
+  -- `--json` always computes statistics, and so never quits after the first match.
+  derives "stats" ["--json", "a"] (·.stats.isSome) true
+  derives "quit_after_match" ["--json", "-q", "a"] (·.quitAfterMatch) false
   derives "printer_summary" ["-c", "a"] (set := ({ · with includeZero := true })) (·.printerSummaryConfig .count |>.excludeZero) false
 
   -- `stdout`: line buffered on a terminal, block buffered otherwise, unless asked.

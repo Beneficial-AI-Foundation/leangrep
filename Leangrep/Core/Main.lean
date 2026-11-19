@@ -15,8 +15,7 @@ Deliberate differences from the Rust:
   and `files` catch it where Rust matches on `BrokenPipe`, and `main` catches the rest, as
   `main.rs` does. Lean reports `EPIPE` as `resourceVanished` with code 32
   (`Cli.isBrokenPipe`).
-- `sort` over haystacks waits for P11.9, and `print_stats`'s JSON branch for P11.8b:
-  `checkSupported` rejects `--sort`, `--sortr` and `--json` first.
+- `sort` over haystacks waits for P11.9: `checkSupported` rejects `--sort` and `--sortr` first.
 - Times come from `IO.monoNanosNow` as nanoseconds (`started_at` is one), and the statistics go to
   the stream the printer writes to (Rust's `searcher.printer().get_mut()`); an error writing
   them is ignored, as Rust's `let _ =` does.
@@ -44,8 +43,9 @@ def printStats (mode : SearchMode) (stats : Printer.Stats) (started : Nat)
     (wtr : Cli.StandardStream) : IO Unit := do
   let elapsed : Printer.NiceDuration := ⟨(← IO.monoNanosNow) - started⟩
   if mode == .json then
-    -- STUB (P11.8b): the JSON summary message; the flag is rejected until then.
-    pure ()
+    -- `serde_json::json!` builds a map with sorted keys at every level (`Jsont.lean`).
+    wtr.write (s!"\{\"data\":\{\"elapsed_total\":".toUTF8 ++ elapsed.toJsonSorted
+      ++ ",\"stats\":".toUTF8 ++ stats.toJsonSorted ++ "},\"type\":\"summary\"}\n".toUTF8)
   else
     wtr.write s!"
 {stats.«matches»} matches

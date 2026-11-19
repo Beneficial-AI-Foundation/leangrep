@@ -2,12 +2,13 @@
 
 A port of [ripgrep](https://github.com/BurntSushi/ripgrep) 15.2.0 from Rust to Lean 4.
 
-**Status (2026-11-19, session 99):** the core tier works (PLAN.md Phases 1 to 10R): the
+**Status (2026-11-19, session 101):** the core tier works (PLAN.md Phases 1 to 10R): the
 `leangrep` binary searches files and directories like `rg -j1 --no-mmap` for the flags
 SCOPE.md lists as core, checked against rg 15.2.0 by `scripts/difftest.sh`. The reverse NFA
 and the DFA engines are ported (Phases 14 to 16). Later-tier flags are being added (Phase 11,
-done up to P11.7: the search options, and `-U`/`--multiline` with its printer). Next: statistics
-and JSON (P11.8a, P11.8b). PROGRESS.md has the state after each session.
+done up to P11.8b: the search options, `-U`/`--multiline` with its printer, `--stats` and
+`--json`). Next: the walker, filter, input and diagnostic flags (P11.9 to P11.12). PROGRESS.md has
+the state after each session.
 
 The goal is a Lean 4 executable whose output matches `rg` for the features in scope, written
 in pure Lean (no FFI), with the regex, glob and gitignore core kept free of IO so it can be

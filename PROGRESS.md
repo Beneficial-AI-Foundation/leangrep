@@ -10,8 +10,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | Where | What it does now | Replaced by |
 |---|---|---|
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
-| `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8b |
-| `Leangrep/Core/Main.lean` (`printStats`) | The JSON branch (`--json`'s summary message) prints nothing (unreachable: `checkSupported` rejects `--json`). | P11.8b |
 | `Leangrep/Core/Flags/Defs.lean` (`follow`, `maxFilesize`, `sort`, `sortFiles`, `sortr`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.9 |
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
 | `Leangrep/Core/Flags/Defs.lean` (`blockBuffered`, `lineBuffered`, `noConfig`, `noIgnoreMessages`, `noMessages`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.11 |
@@ -4743,3 +4741,71 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Stubs: the `stats` row removed; a row for `Core/Main.lean` (`printStats`, JSON branch) added.
   Performance notes: none added.
 - Next: **P11.8b** (JSON; depends on P11.8a and P11.7, both done).
+
+### Session 101: 2026-11-19: P11.8b JSON
+
+- Did:
+  - `Printer/Jsont.lean` (new): `Data` (`text` holds the bytes of a valid UTF-8 string, `ofBytes`
+    is `from_bytes` through `ByteArray.validateUTF8`, `ofPath` is always text), `SubMatch`,
+    `Begin`, `End`, `Match`, `Context`, `Message`, `base64Standard`, and `toBytes` for each, in the
+    order of Rust's `serialize_field` calls with no spaces. `quoted` is serde_json's string
+    escape (D-025). The `Serialize` impls of `NiceDuration` and `Stats` are here too (Rust: `util.rs`,
+    `stats.rs`; `Util` and `Stats` cannot import the writer), each in the printer's field order
+    and in the sorted order `print_stats` has (`toJsonSorted`).
+  - `Printer/Json.lean` (new): `JSON`, `JSONSink` (`matched`, `context`, `begin`, `finish`, and the
+    `Sink` instance reading a `MonadClock`, as the other two), `recordMatches`, `replace`,
+    `writeBeginMessage`, `subMatches` (Rust's `SubMatches`). The sink's `Stats` is not an `Option`.
+    `Printer/Api.lean`: `JSONConfig` (`alwaysBeginEnd`, `replacement`; no `pretty`) and `json` in
+    `Api`, with the type parameters `JSON` and `JSONSink` (PR-4 announced it). `Printer.lean`
+    fills the field; both modules are in the root `Leangrep.lean`.
+  - `Core/Search.lean`: `Printer.json`, and `searchWith`'s branch (its statistics are always
+    `some`). `Core/Flags/HiArgs.lean`: `printerJsonConfig` and the `.json` case of `printer`.
+    `Core/Main.lean`: `printStats`'s JSON branch (the line D-025 gives, built from
+    `toJsonSorted`). `Core/Flags/Defs.lean`: `--json` is supported. The two `STUB` rows are gone.
+  - Tests: `printer-json` (new, 180 checks): the 6 tests of `json.rs` and `base64_basic` under Rust's
+    names; ours: every byte 0x00 to 0x7F against serde_json's table, `Data` for the sequences
+    `from_utf8` rejects (a surrogate, an overlong form, above U+10FFFF) and for 0, 1 and 2 bytes
+    left over, the whole text of the messages with and without a path, line numbers and a
+    replacement, escapes in a line, invalid UTF-8 in a line and a match, context lines with and
+    without `-v`, the statistics, `Stats` and `NiceDuration` in both key orders. `flags`:
+    `test_json`, `json` in the tier list, and the "rejected" example that used `--json` now uses
+    `--no-config`. `flags-hiargs`: the printer for `--json`, with `-q`, `-r`, and `stats`.
+    `testdata/diff/later-json.sh` (new, 100 cases, all through `t_timed`) and
+    `rgtest-json.sh` (new, 7 tests in 9 commands). Every case of the plan's list is in
+    `later-json.sh`; `-U` keeps to patterns on which the two searches agree (D-022).
+  - D-022 shows with `--json`: `-e '(?:\w+\.)?\.'` on `bar..` is one submatch `bar..` in the port
+    and `.` twice in rg, and `"matches"` is 1 against 2. A row in TESTING.md "Known divergences";
+    no case file holds it.
+  - TESTING.md (status table, waiting lists, case-file counts), PORT_MAP.md, PLAN.md (P11.8b `[x]`
+    and a note), SCOPE.md, README.md follow.
+- Tests:
+  - `lake build`: `Build completed successfully (343 jobs).`
+  - `lake test`: exit 0, all 43 suites 0 failed (3 min 38 s). `printer-json: 180 passed, 0 failed,
+    0 skipped`; `flags: 1524 passed, 0 failed, 0 skipped` (1523 before: +5 for `test_json`, and the
+    `--json` forms leave the "rejected" loop for the "accepted" one; the net change of +1 was
+    not itemised);
+    `flags-hiargs: 136`. Skips unchanged: `regex` 2800, `automata-determinize` 46.
+  - `scripts/difftest.sh`: `difftest: 1211 passed, 1 failed` (1102 before: +100 +9); the 1 is the
+    known `later.sh` `-L` case (P11.9). `later-json.sh` alone: `100 passed, 0 failed`;
+    `rgtest-json.sh`: `9 passed, 0 failed`.
+  - The harness, as P10R.1 checked it: with `LEANGREP` set to rg, both files pass three runs in a
+    row; a wrapper that appends `!` to each `bytes_searched` fails 102 of the 109 cases.
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutations, then reverted: `finish` counting one byte too many in `bytes_printed`: 96 cases
+    and 2 checks failed; `matched_lines` always 0: 90 and 3; the `begin` message written every
+    time: 60 and 6; replacements dropped from `submatches`: 12 and 1; hex escapes in upper case:
+    3 and 10; context lines under `-v` without submatches: 5 and 1; popping any empty match at
+    the end: 7 cases. Two mutations survive and cannot be caught (below).
+- Not done, open problems: none for this task. `record_matches`' last step (pop an empty match
+  that starts at or after the end of the bytes) is ported as Rust has it and cannot fire, as in
+  Rust: `find_iter_at_in_context` stops at the first match that starts at `range.end` or later,
+  so a recorded match starts before it, and the check compares that start (relative to the range)
+  with `bytes.len()`, which is at least `range.end`. Replacing the condition with `false`, or
+  `bytes.len()` with `range.end`, changes no output; a line with its terminator keeps its empty
+  match at the end of the text (`x*$` on `plain`: rg and the port both print `start 20, end 20`),
+  one without does not have it (`x*` on `abc`: 3 submatches).
+- Stubs: the two `P11.8b` rows removed; none added. Performance notes: none added. For the
+  record, `-j1 --no-mmap --json the .` in `reference/ripgrep/crates` (136 files, 1.3 MB of JSON) takes
+  0.82, 0.78, 0.78 s against 0.63, 0.64, 0.63 s for `-n the .`; after time normalisation its
+  output has the same md5 as rg's.
+- Next: **P11.9** (walker options; depends on P9.5, done).

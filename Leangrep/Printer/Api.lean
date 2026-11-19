@@ -3,13 +3,13 @@ import Leangrep.Printer.Color
 import Leangrep.Printer.Stats
 
 /-!
-The contract of the grep-printer port (PLAN.md Phase 1): the configurations of the standard
-and summary printers with Rust's defaults, `SummaryKind`, the output buffer, and `Api`.
+The contract of the grep-printer port (PLAN.md Phase 1): the configurations of the standard,
+summary and JSON printers with Rust's defaults, `SummaryKind`, the output buffer, and `Api`.
 Tasks P6.2 to P6.4 define `Printer.api`.
 
-`StandardConfig` and `SummaryConfig` are the crate-private `Config` structs of
-`ripgrep/crates/printer/src/standard.rs` and `summary.rs`, set through their builders'
-setters. ripgrep's command-line defaults are applied by the CLI (P9).
+`StandardConfig`, `SummaryConfig` and `JSONConfig` are the crate-private `Config` structs of
+`ripgrep/crates/printer/src/standard.rs`, `summary.rs` and `json.rs`, set through their
+builders' setters. ripgrep's command-line defaults are applied by the CLI (P9).
 
 Output (DECISIONS.md D-005): a printer owns an `Output`, the bytes written so far (Rust's
 writer `W`: termcolor's `NoColor<Vec<u8>>`, or `Ansi<Vec<u8>>` when `ansi` is set). Its sinks
@@ -21,10 +21,12 @@ and `ansi` in `Output` (P11.2). Changed by proposal: `sinkImpl` asks for
 `[Matcher.Captures Caps]` (P11.3, DECISIONS.md PR-2), the bound Rust's `Matcher` trait carries
 on its `Captures` type; the standard sink reads capture groups for `--replace`; and
 `[MonadClock m]` (P11.8a, PR-4, A-15), since the sinks read the time in `begin` and `finish`.
-`PrinterApi` gains the `stats` getter of a sink (P11.8a). `hyperlink` is skipped (SCOPE.md).
+`PrinterApi` gains the `stats` getter of a sink (P11.8a). `Api` gains `json` (P11.8b, PR-4),
+and with it the type parameters `JSON` and `JSONSink`; `JSONConfig` has no `pretty`, since rg
+always passes `false` (D-025). `hyperlink` is skipped (SCOPE.md).
 
 `Api` takes the types later tasks define as parameters (D-021): the printers (`Standard`,
-`Summary`) and their sinks, which hold the matcher's type.
+`Summary`, `JSON`) and their sinks, which hold the matcher's type.
 -/
 namespace Leangrep.Printer
 
@@ -114,6 +116,15 @@ structure SummaryConfig where
   pathTerminator : Option UInt8 := none
   deriving BEq, Inhabited
 
+/-- The options of `JSONBuilder`, with Rust's defaults. -/
+structure JSONConfig where
+  /-- Write the `begin` and `end` messages even when nothing matched. -/
+  alwaysBeginEnd : Bool := false
+  /-- Replace each match with this, after capture-group interpolation; the replacement goes
+  into each submatch. -/
+  replacement : Option ByteArray := none
+  deriving BEq, Inhabited
+
 -- ponytail: one file's output is held until its search ends, the I/O layer can stream by
 -- wrapping the printer's sink in one that takes and writes the output after every event.
 /-- A printer's output: the bytes written so far, which the I/O layer takes and writes out. -/
@@ -158,9 +169,11 @@ structure PrinterApi (Config Printer : Type) (PrinterSink : Type → Type) where
   /-- The output written so far, leaving it empty (Rust writes it to the writer directly). -/
   takeOutput : Printer → ByteArray × Printer
 
-/-- The printers of grep-printer that the core tier uses. -/
-structure Api (Standard Summary : Type) (StandardSink SummarySink : Type → Type) where
+/-- The printers of grep-printer that ripgrep uses. -/
+structure Api (Standard Summary JSON : Type) (StandardSink SummarySink JSONSink : Type → Type)
+    where
   standard : PrinterApi StandardConfig Standard StandardSink
   summary : PrinterApi SummaryConfig Summary SummarySink
+  json : PrinterApi JSONConfig JSON JSONSink
 
 end Leangrep.Printer

@@ -505,9 +505,8 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `rgtest-multiline.sh` (8 at P11.7), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
-written at planning; `scripts/difftest.sh` prints the current total. Planned in session 96
-(PLAN.md P11.5 to P11.8b), not yet written: `later-json.sh` and `rgtest-json.sh` (P11.8b).
+`core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
+written at planning; `scripts/difftest.sh` prints the current total.
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
 `rg 'needle(' README.md` and `rg needle does-not-exist.txt` rg itself prints nothing, writes to
@@ -613,7 +612,7 @@ one column.
 | `regression.rs` | 110 | 89 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a) | 15 | 6 |
 | `binary.rs` | 29 | 20 (P10.6) | 1 | 8 |
 | `multiline.rs` | 8 | 8 (P11.7) | 0 | 0 |
-| `json.rs` | 9 | 0 | 8 | 1 |
+| `json.rs` | 9 | 7 (P11.8b) | 1 | 1 |
 
 Waiting for a later-tier flag, by file (ported with the Phase 11 task for that flag):
 
@@ -646,9 +645,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `r1446_respect_excludes_in_worktree`, `r2198` (`--sort`, P11.9);
   `r3179_global_gitignore_cwd` (`--ignore-file`, P11.10).
 - `binary.rs` (P10.6): `matching_files_inconsistent_with_count` (`--sort`, P11.9).
-- `json.rs`: `basic`, `replacement`, `quiet_stats`, `notutf8_file`, `crlf`,
-  `r1095_missing_crlf`, `r1095_crlf_empty_match` (`--json`, P11.8b); `notutf8` (a file name
-  that is not valid UTF-8, P11.15).
+- `json.rs`: `notutf8` (a file name that is not valid UTF-8, P11.15).
 
 Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 
@@ -694,6 +691,7 @@ Setup, in an empty directory: `printf 'bar..\n' >f`, `printf 'hello\n' >h`, and
 | `-U -c '(?:\w+\.\n\w+\n)?\.' k` (also `--count-matches`) | `2` | `1` | D-022 with `-U`: two lines printed, and two matches, against one match over three lines. |
 | `-U -v -n '(?:\w+\.\n\w+\n)?\.' k` | `2:bar` | nothing, exit 1 | D-022 with `-U`: the line rg does not print is the one `-v` prints. |
 | `-U --vimgrep '(?:\w+\.\n\w+\n)?\.' k` | `k:1:4:foo.`, `k:3:1:.` | `k:1:1:foo.` | D-022 with `-U`: rg has two matches, the port one. |
+| `--json -e '(?:\w+\.)?\.' f` | one match, two submatches: `.` at 3 to 4 and `.` at 4 to 5; `"matches":2` | one match, one submatch: `bar..` at 0 to 5; `"matches":1` | D-022: the bounds of a match are in `submatches` and its count is in `stats`. Seen in session 101 (P11.8b). |
 | `--regex-size-limit 0 bar f` | `bar..`, exit 0 | exit 2, "compiled regex exceeds size limit of 0" | D-026: for a pattern of exact literals rg searches with a prefilter alone and builds no NFA, so the limit is never checked. Seen in session 97 (P11.5). |
 
 More on each row:
@@ -703,7 +701,7 @@ More on each row:
   match can cross lines and its bounds decide which lines are printed (the four `-U` rows
   above; `later-multiline.sh` holds only patterns on which the two agree). What can differ: `-o`,
   `--column`, the highlighted part under `--color`, `-r`, `--count-matches`, `--vimgrep`,
-  `-b` with `-o`, and once it is ported `--json`. A second pattern, on
+  `-b` with `-o`, and `--json` (the submatches and their count in `stats`). A second pattern, on
   `printf 'δ__\n' >g`: `-o -e '(?:δ(?-u:\w)|(AA)??)_' g` prints `_` twice in rg and `δ__` in
   leangrep; with `--column`, `1:3:δ__` and `1:1:δ__`.
 - **`--mmap`.** Of the 8 `mmap_*` tests of `tests/binary.rs` (listed above as not

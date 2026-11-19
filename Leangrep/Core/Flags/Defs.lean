@@ -18,7 +18,7 @@ Deliberate differences from the Rust:
 - Later- and skip-tier flags (SCOPE.md) are all here, so the parser recognises every name,
   with `supported := false`: the parser records them in `LowArgs.unsupported` and
   `checkSupported` (Parse.lean) rejects them after parsing. Their `update` does nothing,
-  except for `-f`, `--json` and `--no-pcre2-unicode`, which `defs.rs` tests of
+  except for `-f` and `--no-pcre2-unicode`, which `defs.rs` tests of
   supported flags use. The 23 empty later-tier updates are each marked `STUB` with the
   Phase 11 task that ports the flag (PROGRESS.md "Stubs"); the 12 other skip-tier ones are
   not stubs, they stay empty. `--hyperlink-format`'s choices (computed from the printer's aliases in Rust)
@@ -462,14 +462,13 @@ def invertMatch : Flag where
   docShort := "Invert matching."
   update v args := .ok { args with invertMatch := v.unwrapSwitch }
 
-/-- `--json` (later or skip tier: rejected after parsing) -/
+/-- `--json` -/
 def json : Flag where
   isSwitch := true
   nameLong := "json"
   nameNegated := some "no-json"
   docCategory := .outputModes
   docShort := "Show search results in a JSON Lines format."
-  supported := false
   update v args :=
     if v.unwrapSwitch then .ok { args with mode := args.mode.update (.search .json) }
     -- --no-json only reverts to the default mode if the mode is JSON.

@@ -84,6 +84,8 @@ import Leangrep.Printer.Counter
 import Leangrep.Printer.Path
 import Leangrep.Printer.Standard
 import Leangrep.Printer.Summary
+import Leangrep.Printer.Jsont
+import Leangrep.Printer.Json
 import Leangrep.Printer
 import Leangrep.Globset.Api
 import Leangrep.Globset.Glob

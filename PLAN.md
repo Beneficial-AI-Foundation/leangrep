@@ -2115,7 +2115,7 @@ normalises them and nothing else.
   line, and a mutation making it always 1 survived the 28 ported tests). `later-stats.sh` has
   112 cases. `print_stats`'s JSON branch is a `STUB` in `Core/Main.lean` (P11.8b).
 
-### P11.8b `[ ]` JSON
+### P11.8b `[x]` JSON
 - Depends on: P11.8a, P11.7 (`r1095_crlf_empty_match` and the `-U` cases)
 - Flag: `--json`.
 - Rust: `printer/src/json.rs` (all but `pretty`); `printer/src/jsont.rs` (all);
@@ -2167,6 +2167,17 @@ normalises them and nothing else.
 - Done when: `later-json.sh` prints `0 failed` with at least 30 cases; the 7 rgtests print
   `0 failed`; `printer-json` and `flags` pass the tests above; no `STUB` names P11.8 or
   P11.8b.
+- Note (session 101): done as written, with these differences. `JSONConfig` is in
+  `Printer/Api.lean` with the other two configurations, and `Api` took the type parameters
+  `JSON` and `JSONSink` (PR-4 had announced `json` in `Api`). The `Serialize` impls of
+  `NiceDuration` and `Stats` are in `Jsont.lean`, with a second, sorted-key form of each for
+  `print_stats`, because `Util` and `Stats` cannot import the writer. `Data.text` holds
+  bytes, not a `String` (no copy to validate). `printer-json` has 180 checks: the 6 tests, the
+  RFC vectors, one check per byte 0x00 to 0x7F against serde_json's table, `Data` for the
+  sequences `from_utf8` rejects, the text of every message, and the statistics. `later-json.sh`
+  has 100 cases and `rgtest-json.sh` 9 commands from the 7 tests. Rust's pop of an empty match
+  at the end of `record_matches` cannot fire (PROGRESS.md session 101). With `--json`, D-022
+  shows in `submatches` and in `matches`: a row in TESTING.md "Known divergences".
 
 ### P11.9 to P11.16
 

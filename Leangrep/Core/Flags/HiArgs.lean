@@ -24,7 +24,7 @@ Deliberate differences from the Rust:
   `suggest_pcre2`, which is `None` without the `pcre2` feature), `hyperlink_config`, `hostname`,
   `wsl_prefix`, `mmap_choice` (D-009), `one_file_system`, `pre`, `pre_globs`, `search_zip`.
 - Waiting for later-tier tasks, whose flags `checkSupported` rejects before `HiArgs` is built:
-  the JSON printer (P11.8b), `SortMode::supported` and `sort` over haystacks (P11.9),
+  `SortMode::supported` and `sort` over haystacks (P11.9),
   `-f` (`patterns_from_path`, `patterns_from_stdin`: P11.11).
 - `search_worker` takes the `StandardStream` the worker writes to (Rust's printer owns it).
   `buffer_writer` is not ported (it is for the parallel searcher).
@@ -404,6 +404,10 @@ def printerSummaryConfig (self : HiArgs) (kind : Leangrep.Printer.SummaryKind) :
     pathTerminator := self.pathTerminator, separatorField := ":".toUTF8,
     separatorPath := self.pathSeparator, stats := self.stats.isSome }
 
+/-- `printer_json`'s builder (`pretty` and `always_begin_end` are rg's constants). -/
+def printerJsonConfig (self : HiArgs) : Leangrep.Printer.JSONConfig :=
+  { replacement := self.replace }
+
 /-- `printer`: the printer for a search mode. -/
 def printer (self : HiArgs) (searchMode : SearchMode) (wtr : Leangrep.Printer.Output) :
     Except String Core.Printer :=
@@ -418,8 +422,7 @@ def printer (self : HiArgs) (searchMode : SearchMode) (wtr : Leangrep.Printer.Ou
     | .filesWithoutMatch => summary .pathWithoutMatch
     | .count => summary .count
     | .countMatches => summary .countMatches
-    -- STUB (PROGRESS.md; P11.8b): the JSON printer. `checkSupported` rejects `--json` first.
-    | .json => .error "--json: flag is not supported"
+    | .json => .ok (.json (self.printerJsonConfig.build wtr))
     | .standard => .ok (.standard (self.printerStandardConfig.build wtr))
 
 /-- `searcher`'s builder (binary detection is set per haystack by the search worker). -/

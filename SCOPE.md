@@ -101,7 +101,7 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | `-r, --replace` | Needs capture-group interpolation in the printer. |
 | `-U, --multiline` | A separate search strategy in the searcher and the printer. |
 | `--multiline-dotall` | Only meaningful with `-U`. |
-| `--json` | A separate printer (PLAN.md P11.8b). Its elapsed times are compared after normalisation (D-025). |
+| `--json` | A separate printer (PLAN.md P11.8b); done. Its elapsed times are compared after normalisation (D-025). Inherits D-022's match bounds in `submatches`. |
 | `--stats` | Needs counters across the search and a clock in the printer (DECISIONS.md PR-4, A-15); done in P11.8a. Its times are compared after normalisation (D-025). |
 | `-f, --file` | Patterns from a file; needs pattern-file reading from grep-cli. |
 | `--count-matches` | Same printer as `-c`, but counts individual matches. Inherits D-022's match bounds (D-025). |
