@@ -55,8 +55,8 @@ Rust paths are relative to `reference/bstr-1.13.0/src/`.
 | `ext_vec.rs` | 417 | - | - | skipped | `push_str` and friends are `ByteArray` appends in Lean. |
 | `ascii.rs` | 181 | - | - | skipped | ASCII fast paths; performance only. |
 | `byteset/` | 352 | - | - | skipped | Performance only. |
-| `unicode/grapheme.rs` | 143 | `Leangrep/Bstr/Unicode/Grapheme.lean` | P15.5 | not started | Forward only: `decode_grapheme` and `GraphemeIndices::next`, behind `grapheme_indices` of `ext_slice.rs`, which the printer calls for `--max-columns-preview` (the row used to say ripgrep does not use it). Not planned: `decode_last_grapheme`, `Graphemes`. |
-| `unicode/fsm/grapheme_break_fwd.rs` and its `.littleendian.dfa` | 12 | `Leangrep/Bstr/Unicode/Fsm/GraphemeBreakFwd.lean` and a hex text file | P15.5 | not started | A 22,420-byte sparse DFA in regex-automata's wire format, embedded as hex text (D-007) and read by `RegexAutomata/Dfa/Sparse.lean` (D-024). |
+| `unicode/grapheme.rs` | 143 | `Leangrep/Bstr/Unicode/Grapheme.lean` | P15.5 | done | Forward only: `decode_grapheme` and `GraphemeIndices::next`, behind `grapheme_indices` of `ext_slice.rs`, which the printer calls for `--max-columns-preview` (the row used to say ripgrep does not use it). Not planned: `decode_last_grapheme`, `Graphemes`. |
+| `unicode/fsm/grapheme_break_fwd.rs` and its `.littleendian.dfa` | 12 | `Leangrep/Bstr/Unicode/Fsm/GraphemeBreakFwd.lean` and a hex text file | P15.5 | done | A 22,420-byte sparse DFA in regex-automata's wire format, embedded as hex text (D-007) and read by `RegexAutomata/Dfa/Sparse.lean` (D-024). |
 | `unicode/` (the rest) | 566 | - | - | skipped | Word and sentence segmentation and the other seven DFAs; ripgrep does not use them. `whitespace.rs` (used by `trim`) is reimplemented in `ByteSlice.lean` by decoding and testing `White_Space`. Copies of some DFA files are test data (`testdata/dfa/`, P15.3, P16.4). |
 | `io.rs` | 231 | - | - | skipped | Line reading over `io::BufRead`; the searcher has its own. |
 | `bstr.rs` | 40 | - | - | skipped | Rust type plumbing. |

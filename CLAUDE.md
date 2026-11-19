@@ -69,6 +69,7 @@ Run from the repository root.
 | `python3 -I scripts/gen-unicode-tables.py` | Regenerates `Leangrep/RegexSyntax/UnicodeTables/` from `reference/` and stamps their hash into `UnicodeTables.lean` (Lake does not track `include_str` files). |
 | `scripts/gen-golden.sh [NAME...]` | Rebuilds `tools/oracle` and regenerates `testdata/golden/`. Only when the reference or a corpus changes. |
 | `scripts/gen-dfa-testdata.sh` | Copies bstr's serialised DFAs from `reference/` into `testdata/dfa/`. Only when the reference changes. |
+| `python3 -I scripts/gen-bstr-fsm.py` | Writes bstr's grapheme DFA as hex text into `Leangrep/Bstr/Unicode/Fsm/` and stamps its hash into `GraphemeBreakFwd.lean`. Only when the reference changes. |
 | `scripts/fetch-reference.sh` | Recreates `./reference`. |
 
 The binary is `.lake/build/bin/leangrep`.
@@ -88,8 +89,8 @@ testdata/dfa/            serialised DFAs copied from bstr (binary, never edited)
 testdata/rgtest-data/    data files from ripgrep's tests/data/ used by the case files
 tools/oracle/            Rust helper that produces golden data (TESTING.md section 3)
 scripts/                 fetch-reference, gen-regex-testdata, gen-unicode-tables, gen-golden, syntax-corpus,
-                         unicode-class-corpus, glob-corpus, sparse-dfa-corpus, gen-dfa-testdata,
-                         difftest, lint
+                         unicode-class-corpus, glob-corpus, sparse-dfa-corpus, dfa-search-corpus,
+                         grapheme-corpus, gen-dfa-testdata, gen-bstr-fsm, difftest, lint
 reference/               Rust sources, read-only, not committed
 ```
 

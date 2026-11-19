@@ -20,6 +20,8 @@
 //! - `dfa-search`: reads the corpus of `scripts/dfa-search-corpus.py` (a file of
 //!   `testdata/dfa/`, a direction, the anchored mode, earliest, a span and a haystack) and
 //!   writes the half match `try_search_fwd` or `try_search_rev` gives, or the error.
+//! - `graphemes`: reads one haystack in hex per line (from `scripts/grapheme-corpus.py`) and
+//!   writes the end offset of each cluster `bstr::ByteSlice::grapheme_indices` yields.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -54,6 +56,7 @@ fn main() {
         Some("glob") => glob(),
         Some("sparse-dfa") => sparse_dfa(),
         Some("dfa-search") => dfa_search(),
+        Some("graphemes") => graphemes(),
         _ => {
             eprintln!(
                 "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search < corpus > records"
@@ -347,6 +350,16 @@ fn dfa_search() {
         }
         r.push('}');
         writeln!(out, "{r}").unwrap();
+    }
+}
+
+fn graphemes() {
+    use bstr::ByteSlice;
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        let ends: Vec<String> = unhex(&line).grapheme_indices().map(|(_, e, _)| e.to_string()).collect();
+        writeln!(out, "{{\"haystack\":{},\"ends\":[{}]}}", json_str(&line), ends.join(",")).unwrap();
     }
 }
 

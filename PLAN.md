@@ -1491,7 +1491,7 @@ name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
   `earliest`; an unanchored search on these anchored-only DFAs gives Rust's error
   ("unanchored searches are not supported or enabled").
 
-### P15.5 `[ ]` bstr: grapheme clusters
+### P15.5 `[x]` bstr: grapheme clusters
 - Depends on: P15.4
 - Rust: `bstr-1.13.0/src/unicode/grapheme.rs` (`GraphemeIndices` `:122-176`,
   `decode_grapheme` `:195-227`), `src/unicode/fsm/grapheme_break_fwd.rs`,

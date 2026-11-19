@@ -4076,3 +4076,44 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   accelerated states and no empty matches); P16.2's dense DFAs will reach them.
 - Stubs: unchanged. Performance notes: none added.
 - Next: **P15.5** (bstr: grapheme clusters).
+
+### Session 87: 2026-11-19: P15.5 bstr: grapheme clusters
+
+- Did:
+  - `Bstr/Unicode/Fsm/GraphemeBreakFwd.lean` (new): `GRAPHEME_BREAK_FWD`, a `Thunk` of
+    `Sparse.DFA.fromBytes` over the little-endian file embedded as hex text
+    (`grapheme_break_fwd.littleendian.hex`, 64 bytes a line) with `include_str`; `unhex`.
+  - `scripts/gen-bstr-fsm.py` (new): writes the hex file from `reference/` and stamps its
+    sha256 into the module. CLAUDE.md (command table, script list).
+  - `Bstr/Unicode/Grapheme.lean` (new): `decodeGrapheme` (Rust's three branches in order: the
+    ASCII pair shortcut with Rust's `is_ascii_whitespace`, the anchored `trySearchFwd`, the
+    lossy fallback through `Utf8.decodeLossy`) and `graphemeIndices`. Lean-specific, in the
+    header: the functions take the whole array and an offset and return sizes (no `&str`
+    copy); the search runs over `start..size`, so its look-behind byte is the one before
+    `start`, which a Rust sub-slice does not have. It cannot change a result: all six anchored
+    start states of the DFA are the same state, which the suite checks.
+  - Oracle: bstr as a dependency (features `std`, `unicode`), subcommand `graphemes`;
+    corpus `scripts/grapheme-corpus.py` (classes read from the reference's tables); golden
+    `testdata/golden/graphemes.jsonl`, 869 records, regenerated twice identically.
+    TESTING.md section 3 documents it; its "planned" row is gone.
+  - `Tests/BstrGrapheme.lean` (new suite `bstr-grapheme`): every golden haystack; the embedded
+    bytes equal `testdata/dfa/`'s file; the anchored start states are one state; no quit
+    byte; `क्ष` splits at 6 (D-024).
+- Time of the DFA's first use (hex decoding, reading, validating 546 states), printed by the
+  suite: 1661 µs. Under 20 ms: no performance note.
+- Tests:
+  - `lake build`: `Build completed successfully (315 jobs).`
+  - `lake test`: exit 0, all suites 0 failed. `bstr-grapheme: 877 passed, 0 failed,
+    0 skipped`. Other skips unchanged (`searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 638 passed, 4 failed`; the 4 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`, `--max-columns-preview`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutation, then reverted: form feed dropped from the shortcut's whitespace, and the
+    fallback returning 1 instead of the invalid sequence's length, give `bstr-grapheme:
+    869 passed, 8 failed`.
+- Not done, open problems: `graphemeIndices` segments the whole array though the printer
+  takes only the first `-M` clusters; P11.4b can stop early if it matters (a long line is the
+  flag's case).
+- Stubs: unchanged (the two rows naming P11.4b stay until P11.4b). Performance notes: none
+  added.
+- Next: **P11.4b** (printer options B: `--max-columns-preview`).

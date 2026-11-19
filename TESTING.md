@@ -186,7 +186,7 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
 - `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
 - Subcommands: `syntax` (P2.1), `unicode-class` (P2.8), `nfa` (P3.7), `glob` (P7.2) and
-  `sparse-dfa` (P15.3), `dfa-search` (P15.4), below. Add a subcommand when a task needs one, add its line to
+  `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes` (P15.5), below. Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
   64-bit hash; the Lean test hashes its own output the same way.
@@ -335,6 +335,21 @@ records.
 | `match` | `[pattern, offset]` of the half match, or `null`. |
 | or `error` | The `MatchError`'s `Display` (PLAN.md said `Debug`; `Display` is what the port already has, and tells the same). |
 
+### `graphemes.jsonl` (suite `bstr-grapheme`)
+
+Corpus: `scripts/grapheme-corpus.py`, one haystack in hex per line, built from the
+reference's `grapheme_cluster_break.rs` and `EXTENDED_PICTOGRAPHIC` tables (not the port's):
+every ordered pair of 15 categories (the 13 break values, Extended_Pictographic, any other),
+two scalars each, all four combinations; emoji ZWJ sequences, one to five regional
+indicators, Hangul syllable sequences, consonant-virama-consonant (bstr's DFA has no GB9c),
+CR LF; ASCII with whitespace where `decode_grapheme`'s shortcut looks; invalid UTF-8 before,
+inside and after a cluster. 869 records. The oracle links bstr with its `unicode` feature.
+
+| Field | Meaning |
+|---|---|
+| `haystack` | The corpus line. |
+| `ends` | The end offset of each cluster `bstr::ByteSlice::grapheme_indices` yields, in order. |
+
 ### Planned golden files and test data (session 80; PLAN.md Phases 14 to 16)
 
 Nothing in this table exists yet. The task named builds the subcommand, adds its line to
@@ -343,12 +358,10 @@ Nothing in this table exists yet. The task named builds the subcommand, adds its
 | File | Subcommand | Task | Corpus | Compared with |
 |---|---|---|---|---|
 | `nfa.jsonl`, regenerated | `nfa`, no longer dropping the "transition equivalence classes" line | P15.6 | unchanged | `NFA.toDebug`, now with that line: the byte classes of every NFA in the corpus. |
-| `graphemes.jsonl` | `graphemes` | P15.5 | `scripts/grapheme-corpus.py`, from the reference's Unicode tables | `bstr::ByteSlice::grapheme_indices`: the end offset of each cluster. |
 | `dfa.jsonl` | `dfa` | P16.1, extended by P16.2 to P16.4 | `scripts/dfa-corpus.txt`, by hand: options and patterns | The dense DFA's `Debug` form (length and hash), its state length or build error; from P16.4 also the serialised bytes (length and hash) of the dense DFA and of its sparse form. |
 
 The oracle's regex-automata features grow with them: `dfa-search` (P15.3, done), `dfa-build`
-(P16.1). Neither adds a crate (built offline against `reference/` in session 80). bstr's
-`unicode` feature is needed for `graphemes`.
+(P16.1). Neither adds a crate (built offline against `reference/` in session 80).
 
 `testdata/dfa/` (P15.3, done, by `scripts/gen-dfa-testdata.sh`) holds copies of files from
 `reference/bstr-1.13.0/src/unicode/fsm/`: sparse DFAs to read and search

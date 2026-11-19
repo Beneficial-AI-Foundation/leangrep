@@ -2,6 +2,8 @@ import Leangrep.Memchr
 import Leangrep.Bstr.Utf8
 import Leangrep.Bstr.ByteSlice
 import Leangrep.Bstr.Escape
+import Leangrep.Bstr.Unicode.Fsm.GraphemeBreakFwd
+import Leangrep.Bstr.Unicode.Grapheme
 import Leangrep.RegexSyntax.Ast
 import Leangrep.RegexSyntax.Hir
 import Leangrep.RegexSyntax.Hir.Interval

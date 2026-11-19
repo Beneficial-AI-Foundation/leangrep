@@ -11,6 +11,7 @@ publish = false
 regex-syntax = { path = "../../reference/regex-syntax-0.8.11" }
 regex-automata = { path = "../../reference/regex-automata-0.4.15", default-features = false, features = ["std", "syntax", "nfa-thompson", "unicode", "dfa-search"] }
 globset = { path = "../../reference/ripgrep/crates/globset", default-features = false }
+bstr = { path = "../../reference/bstr-1.13.0", default-features = false, features = ["std", "unicode"] }
 
 # regex-automata's dependencies come from crates.io; use the reference copies (offline). The
 # lock file lists memchr and aho-corasick although the features above never build them.

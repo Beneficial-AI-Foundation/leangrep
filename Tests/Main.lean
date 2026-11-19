@@ -1,5 +1,6 @@
 import Tests.Harness
 import Tests.Bstr
+import Tests.BstrGrapheme
 import Tests.SyntaxTypes
 import Tests.SyntaxGolden
 import Tests.SyntaxInterval
@@ -43,6 +44,7 @@ import Tests.RegexSuite
 def suites : List (String × Tests.TestM Unit) := [
   ("memchr", Tests.Memchr.run),
   ("bstr", Tests.Bstr.run),
+  ("bstr-grapheme", Tests.BstrGrapheme.run),
   ("syntax-types", Tests.SyntaxTypes.run),
   ("syntax-ast", Tests.SyntaxGolden.runAst),
   ("syntax-hir", Tests.SyntaxGolden.runHir),
