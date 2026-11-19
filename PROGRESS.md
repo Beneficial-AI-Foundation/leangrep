@@ -3435,7 +3435,7 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
     `defaultColorSpecs`.
   - `Tests/PrinterColor.lean`, suite `printer-color`, 126 checks: termcolor's tests by name
     (19 checks from 12 tests), the doc example of `UserColorSpec` (2), and 105 of ours, of
-    which 49 expect what rg 15.2.0 printed for the same `--colors` values (names start with
+    which 57 expect what rg 15.2.0 printed for the same `--colors` values (names start with
     `rg`). `color.rs` has no unit tests in 15.2.0.
   - `Leangrep.lean` imports both modules; `Tests/Main.lean` registers the suite.
   - Pointers. Headers and PORT_MAP.md notes that said colour comes with P11.1 now say P11.2,
