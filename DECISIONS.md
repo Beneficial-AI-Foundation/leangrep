@@ -625,6 +625,35 @@ Every fact below was read in `reference/` or seen on rg 15.2.0; serde_json is no
   (cases with `-U`).
   P11.9 no longer ports `human.rs`; P11.11 also ports the `-f` command of `f740_passthru`.
 
+### D-026 `--regex-size-limit` applies to every pattern, not only those rg builds an NFA for
+
+Made in session 97 (P11.5), from a difference the case file's probes found; like D-022, a
+strategy of `meta` that the port does not have.
+
+- **What rg does.** `meta`'s `strategy::new` (`regex-automata-0.4.15/src/meta/strategy.rs:77-135`)
+  tries two strategies before it builds any NFA: `Pre::from_prefixes` (`:224-304`), when the
+  prefix literals that `util/prefilter::prefixes` extracts are exact, the regex has one
+  pattern (grep-regex joins all of rg's patterns into one), no explicit capture group, no
+  look-around, leftmost-first semantics, and a prefilter can be built from the literals; and
+  `Pre::from_alternation_literals` (`:314-323`, `meta/literal.rs`), for an alternation of at
+  least 3,000 plain literals. Neither runs when the regex is anchored at the start. When one
+  applies, no NFA is compiled, so `nfa_size_limit`, which is where `--regex-size-limit` goes
+  (`regex/src/config.rs:245`), is never checked.
+- **Seen on rg 15.2.0** (session 97), with `--regex-size-limit 0` on a file holding the lines
+  `foo bar` and `123abc`: `foo`, `-e foo -e bar`, `-i foo`, `-F 'f.o'`, `a|b|c`, `[abc][123]`
+  and `foo(?:bar)` build and search (exit 0 or 1); `^foo`, `foo(bar)`, `foo\b`, `-w foo`,
+  `-x foo`, `fo+` and `\d` fail with exit 2, as in the port.
+- **What the port does.** Every pattern compiles to a forward NFA, and to the reverse NFA when
+  Rust would (P14.2), each under the limit: the boundaries found by bisection agree with rg
+  to the byte (`later-search.sh`).
+- **What differs.** Only whether a pattern of the first kind builds under a limit smaller than
+  its NFA. With the default 100 MiB that needs literal patterns of megabytes, from many `-e`
+  or from `-f` (P11.11) with a long word list.
+- **Decision.** A known divergence (TESTING.md), not matched now: matching it needs the
+  prefix literal extraction of `regex-syntax/src/hir/literal.rs`, `util/prefilter/`'s
+  `prefixes` and `Choice::new`, which are Phase 12 work, as for D-022. No case file uses a
+  pattern of the first kind with `--regex-size-limit`.
+
 ## 3. Proposals and open questions
 
 ### Answers from the user (2026-11-17)

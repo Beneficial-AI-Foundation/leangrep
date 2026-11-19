@@ -471,12 +471,34 @@ file rust1/target/onemore/rustdoc-output.html 'needle'
 t --files-with-matches needle rust1
 t --files-with-matches needle ./rust1
 
+# rgtest!(r1765)
+scratch
+file test '
+'
+t 'x?' --crlf --color always
+
 # rgtest!(r1838_nul_error_with_binary_detection)
 scratch
 file test 'foo
 '
 t 'foo\x00?'
 t -a 'foo\x00?'
+
+# rgtest!(r1868_context_passthru_override)
+scratch
+file test 'foo
+bar
+baz
+quux
+'
+t -C1 bar test
+t --passthru bar test
+t --passthru -C1 bar test
+t -C1 --passthru bar test
+t --passthru -B1 bar test
+t -B1 --passthru bar test
+t --passthru -A1 bar test
+t -A1 --passthru bar test
 
 # rgtest!(r1891)
 scratch
@@ -502,6 +524,18 @@ t --only-matching -e Foo -e Bar file
 t -e 'Fo(oB)a(r)' --replace '${0}_${1}_${2}${3}' file
 t --only-matching -e '(?i)foo' -e bar file
 t --only-matching -e '(?i)notfoo' -e bar file
+
+# rgtest!(r2574)
+scratch
+file haystack 'some.domain.com
+some.domain.com/x
+'
+t --no-filename --no-unicode -w -o '(\w+\.)*domain\.(\w+)'
+
+# rgtest!(r2658_null_data_line_regexp)
+scratch
+filef haystack 'foo\0bar\0quux\0'
+t --null-data --line-regexp bar
 
 # rgtest!(r2770_gitignore_error)
 scratch

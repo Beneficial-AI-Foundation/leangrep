@@ -34,6 +34,7 @@ import Tests.Gitignore
 import Tests.IgnoreDir
 import Tests.Walk
 import Tests.CliEscape
+import Tests.CliHuman
 import Tests.Lexopt
 import Tests.Flags
 import Tests.HiArgs
@@ -80,6 +81,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("ignore-dir", Tests.IgnoreDir.run),
   ("walk", Tests.Walk.run),
   ("cli-escape", Tests.CliEscape.run),
+  ("cli-human", Tests.CliHuman.run),
   ("lexopt", Tests.Lexopt.run),
   ("flags", Tests.Flags.run),
   ("flags-hiargs", Tests.HiArgs.run),

@@ -504,9 +504,9 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (3 at P11.4b; P11.5 moves two, leaving the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
+`core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total. Planned in session 96
-(PLAN.md P11.5 to P11.8b), not yet written: `later-search.sh` (P11.5), `later-multiline.sh`
+(PLAN.md P11.5 to P11.8b), not yet written: `later-multiline.sh`
 and `rgtest-multiline.sh` (P11.7), `later-stats.sh` (P11.8a), `later-json.sh` and
 `rgtest-json.sh` (P11.8b).
 
@@ -608,9 +608,9 @@ one column.
 
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
-| `misc.rs` | 95 | 64 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a) | 20 | 11 |
-| `feature.rs` | 82 | 42 (P10.3; 20 in P11.4a, 4 in P11.4b) | 32 | 8 |
-| `regression.rs` | 110 | 77 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a) | 27 | 6 |
+| `misc.rs` | 95 | 68 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a, 4 in P11.5) | 16 | 11 |
+| `feature.rs` | 82 | 49 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5) | 25 | 8 |
+| `regression.rs` | 110 | 81 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5) | 23 | 6 |
 | `binary.rs` | 29 | 20 (P10.6) | 1 | 8 |
 | `multiline.rs` | 8 | 0 | 8 | 0 |
 | `json.rs` | 9 | 0 | 8 | 1 |
@@ -620,8 +620,6 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
 - `misc.rs`, first 48: `file_type_clear`, `file_type_add`,
   `file_type_add_compose` (`--type-clear`, `--type-add`); `glob_case_insensitive`,
   `glob_always_case_insensitive` (`--iglob`, `--glob-case-insensitive`);
-  `count_matches`, `count_matches_inverted`
-  (`--count-matches`); `include_zero`, `include_zero_override` (`--include-zero`);
   `max_filesize_parse_error_length`, `max_filesize_parse_error_suffix` (`--max-filesize`; they
   only check that stderr is non-empty, which the "flag is not supported" error would pass by
   accident).
@@ -640,10 +638,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `f917_trim_multi_standard`,
   `f917_trim_max_columns_multi_standard`, `f917_trim_max_columns_multi_only_matching`,
   `f917_trim_max_columns_multi_per_match`, `f416_crlf_multiline` (`-U`, P11.7);
-  `f362_dfa_size_limit`, `f362_exceeds_regex_size_limit` (size limits, P11.5); `f416_crlf`,
-  `f416_crlf_only_matching` (`--crlf`, P11.5); `f740_passthru` (`--passthru`, P11.5);
-  `f993_null_data` (`--null-data`, P11.5); `no_unicode` (`--no-unicode`, P11.5);
-  `stop_on_nonmatch` (`--stop-on-nonmatch`, P11.5); `f411_single_threaded_search_stats`,
+  `f411_single_threaded_search_stats`,
   `f411_parallel_search_stats`, `f411_single_threaded_quiet_search_stats`,
   `f411_parallel_quiet_search_stats` (`--stats`, P11.8a).
 - `regression.rs`, first 55 (P10.4): `r210` (a file name
@@ -655,11 +650,9 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `r1334_invert_empty_patterns`, `r1334_crazy_literals` (`-f`, P11.11); `r1311_multi_line_term_replace`,
   `r1878`, `r2095`, `r2208`, `r3180_look_around_panic` (`-U`, some with `-r`, P11.7);
   `r1389_bad_symlinks_no_biscuit`,
-  `r1446_respect_excludes_in_worktree`, `r2198` (`--sort`, P11.9); `r1765` (`--crlf` with
-  `--color`, P11.5; colour itself is ported); `r1866` (`--multiline` with `--vimgrep`, P11.7);
-  `r1868_context_passthru_override` (`--passthru`, P11.5); `r2094` (`--multiline`,
-  `--passthru`, `--replace`, P11.7); `r2574` (`--no-unicode`, P11.5);
-  `r2658_null_data_line_regexp` (`--null-data`, P11.5); `r2944_incorrect_bytes_searched`
+  `r1446_respect_excludes_in_worktree`, `r2198` (`--sort`, P11.9); `r1866` (`--multiline`
+  with `--vimgrep`, P11.7); `r2094` (`--multiline`, `--passthru`, `--replace`, P11.7);
+  `r2944_incorrect_bytes_searched`
   (`--stats`, P11.8a); `r3179_global_gitignore_cwd` (`--ignore-file`, P11.10).
 - `binary.rs` (P10.6): `matching_files_inconsistent_with_count` (`--sort`, P11.9).
 - `multiline.rs`: all 8 (`-U`, P11.7).
@@ -706,14 +699,16 @@ Setup, in an empty directory: `printf 'bar..\n' >f`, `printf 'hello\n' >h`, and
 | `--mmap -n 'Project Gutenberg EBook' hay` (`mmap_match_explicit`) | line 1 | line 1, then `binary file matches (found "\0" byte around offset 77041)` | D-009: `--mmap` is accepted and ignored. |
 | `--color always -e '(?:\w+\.)?\.' f` | `bar`, then `..` in the match colour | `bar..`, all of it in the match colour | D-022. Seen in session 77 (P11.2), when `--color` was ported. |
 | `-o -e '(?P<꟎>hello)' h` (the name is U+A7CE) | `hello`, exit 0 | exit 2, "invalid capture group character" | D-023: capture names are checked with regex-syntax's Unicode 16 tables. |
+| `--count-matches -e '(?:\w+\.)?\.' f` | `2` | `1` | D-022: `--count-matches` counts the matches `-o` prints. Seen in session 97 (P11.5). |
+| `--regex-size-limit 0 bar f` | `bar..`, exit 0 | exit 2, "compiled regex exceeds size limit of 0" | D-026: for a pattern of exact literals rg searches with a prefilter alone and builds no NFA, so the limit is never checked. Seen in session 97 (P11.5). |
 
 More on each row:
 
 - **Match bounds (D-022).** Only the bounds of a match differ, never whether a line has one,
   so the lines printed, `-c`, `-l`, `-v` and the exit code agree (until `-U` lets a match
   cross lines, P11.7). What can differ: `-o`,
-  `--column`, the highlighted part under `--color`, and once they are ported `-r`, `--json`,
-  `--count-matches`, `--vimgrep` and `-b` with `-o`. A second pattern, on
+  `--column`, the highlighted part under `--color`, `-r`, `--count-matches`, `--vimgrep`,
+  `-b` with `-o`, and once it is ported `--json`. A second pattern, on
   `printf 'δ__\n' >g`: `-o -e '(?:δ(?-u:\w)|(AA)??)_' g` prints `_` twice in rg and `δ__` in
   leangrep; with `--column`, `1:3:δ__` and `1:1:δ__`.
 - **`--mmap`.** Of the 8 `mmap_*` tests of `tests/binary.rs` (listed above as not
@@ -722,6 +717,10 @@ More on each row:
   memory-map path prints the matching lines after the NUL byte, or no binary message, and
   leangrep stops at the NUL as the buffered reader does. `mmap_match_near_nul`,
   `mmap_match_count` and `mmap_text_flag` agree.
+- **Size limit (D-026).** It applies when rg's prefix literals are exact, the pattern has
+  no capture group and no look-around, and it is not anchored at the start (`bar`,
+  `-e bar -e foo`, `-i bar`, `-F`, `[abc][123]`). With a capture group, `^`, `-w`, `-x` or a
+  repetition the two agree, to the byte at the boundary (`later-search.sh`).
 - **Capture names.** Classes are not affected: `\pL` and `\w` do not match U+A7CE in either
   binary, and `\p{Cn}` matches it in both.
 - **Closed stdin** (`rg foo <&-`) was a candidate for this table; P10R.6 fixed it instead.

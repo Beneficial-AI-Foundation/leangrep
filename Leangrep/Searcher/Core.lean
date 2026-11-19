@@ -19,9 +19,6 @@ Deliberate differences from Rust:
   (`Lines.lean`), which holds that fuel.
 - Not ported yet: `find` and `matched`, which only the multi-line strategy calls (P11.6).
   `Range` is `Matcher.Match`, as in Rust.
-- Ported but not tested yet, and unreachable from the CLI: `stop_on_nonmatch`
-  (`--stop-on-nonmatch` is later tier). Rust has no unit test of it; P11.5 ports rgtest
-  `stop_on_nonmatch`.
 -/
 namespace Leangrep.Searcher
 

@@ -1,4 +1,5 @@
 import Leangrep.Core.Flags
+import Leangrep.Cli.Human
 
 /-!
 Port of `ripgrep/crates/core/flags/defs.rs`: every flag, as a `Flag` value, and `FLAGS`.
@@ -17,10 +18,10 @@ Deliberate differences from the Rust:
 - Later- and skip-tier flags (SCOPE.md) are all here, so the parser recognises every name,
   with `supported := false`: the parser records them in `LowArgs.unsupported` and
   `checkSupported` (Parse.lean) rejects them after parsing. Their `update` does nothing,
-  except for `-f`, `--passthru`, `--count-matches` and `--json`, which core-flag tests of
-  `defs.rs` use. The 33 empty later-tier updates are each marked `STUB` with the Phase 11
-  task that ports the flag (PROGRESS.md "Stubs"); the 13 skip-tier ones are not stubs, they
-  stay empty. `--hyperlink-format`'s choices (computed from the printer's aliases in Rust)
+  except for `-f`, `--json`, `-U` and `--no-pcre2-unicode`, which `defs.rs` tests of
+  supported flags use. The 25 empty later-tier updates are each marked `STUB` with the
+  Phase 11 task that ports the flag (PROGRESS.md "Stubs"); the 12 other skip-tier ones are
+  not stubs, they stay empty. `--hyperlink-format`'s choices (computed from the printer's aliases in Rust)
   are left empty: it is skip-tier.
 -/
 namespace Leangrep.Core.Flags.Defs
@@ -40,6 +41,17 @@ def u64 (v : String) : Except String Nat := do
 
 /-- Rust's `str::parse::<usize>` on a 64-bit target (D-014: Linux), the same as `u64`. -/
 def usize (v : String) : Except String Nat := u64 v
+
+/-- `parse_human_readable_size`, with anyhow's context "invalid size". -/
+def humanReadableU64 (v : String) : Except String Nat :=
+  (Cli.parseHumanReadableSize v).mapError (s!"invalid size: {·}")
+
+/-- `human_readable_u64`, then a check that the size fits a `usize`. It always does: `usize`
+is 64 bits here (D-014), as in Rust on the same target. -/
+def humanReadableUsize (v : String) : Except String Nat := do
+  let size ← humanReadableU64 v
+  unless size < 2 ^ 64 do throw "size is too big"
+  return size
 
 end convert
 
@@ -180,24 +192,22 @@ def count : Flag where
   docShort := "Show count of matching lines for each file."
   update _ args := .ok { args with mode := args.mode.update (.search .count) }
 
-/-- `--count-matches` (later or skip tier: rejected after parsing) -/
+/-- `--count-matches` -/
 def countMatches : Flag where
   isSwitch := true
   nameLong := "count-matches"
   docCategory := .outputModes
   docShort := "Show count of every match for each file."
-  supported := false
   update _ args := .ok { args with mode := args.mode.update (.search .countMatches) }
 
-/-- `--crlf` (later or skip tier: rejected after parsing) -/
+/-- `--crlf` -/
 def crlf : Flag where
   isSwitch := true
   nameLong := "crlf"
   nameNegated := some "no-crlf"
   docCategory := .search
   docShort := "Use CRLF line terminators (nice for Windows)."
-  supported := false
-  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
+  update v args := .ok { args with crlf := v.unwrapSwitch, nullData := !v.unwrapSwitch && args.nullData }
 
 /-- `--debug` (later or skip tier: rejected after parsing) -/
 def debug : Flag where
@@ -208,15 +218,14 @@ def debug : Flag where
   supported := false
   update _ args := .ok args -- STUB (P11.12): the flag is rejected until then
 
-/-- `--dfa-size-limit` (later or skip tier: rejected after parsing) -/
+/-- `--dfa-size-limit` -/
 def dfaSizeLimit : Flag where
   isSwitch := false
   nameLong := "dfa-size-limit"
   docVariable := some "NUM+SUFFIX?"
   docCategory := .search
   docShort := "The upper size limit of the regex DFA."
-  supported := false
-  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
+  update v args := do return { args with dfaSizeLimit := some (← convert.humanReadableUsize v.unwrapValue) }
 
 /-- `--encoding` (later or skip tier: rejected after parsing) -/
 def encoding : Flag where
@@ -434,15 +443,14 @@ def ignoreFileCaseInsensitive : Flag where
   supported := false
   update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
-/-- `--include-zero` (later or skip tier: rejected after parsing) -/
+/-- `--include-zero` -/
 def includeZero : Flag where
   isSwitch := true
   nameLong := "include-zero"
   nameNegated := some "no-include-zero"
   docCategory := .output
   docShort := "Include zero matches in summary output."
-  supported := false
-  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
+  update v args := .ok { args with includeZero := v.unwrapSwitch }
 
 /-- `--invert-match` -/
 def invertMatch : Flag where
@@ -575,7 +583,8 @@ def multiline : Flag where
   docCategory := .search
   docShort := "Enable searching across multiple lines."
   supported := false
-  update _ args := .ok args -- STUB (P11.7): the flag is rejected until then
+  update v args := .ok { args with
+    multiline := v.unwrapSwitch, stopOnNonmatch := !v.unwrapSwitch && args.stopOnNonmatch }
 
 /-- `--multiline-dotall` (later or skip tier: rejected after parsing) -/
 def multilineDotall : Flag where
@@ -693,7 +702,7 @@ def noPcre2Unicode : Flag where
   docCategory := .search
   docShort := "(DEPRECATED) Disable Unicode mode for PCRE2."
   supported := false
-  update _ args := .ok args -- skip tier (SCOPE.md): never ported
+  update v args := .ok { args with noUnicode := v.unwrapSwitch } -- skip tier (SCOPE.md)
 
 /-- `--no-require-git` (later or skip tier: rejected after parsing) -/
 def noRequireGit : Flag where
@@ -705,17 +714,16 @@ def noRequireGit : Flag where
   supported := false
   update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
-/-- `--no-unicode` (later or skip tier: rejected after parsing) -/
+/-- `--no-unicode` -/
 def noUnicode : Flag where
   isSwitch := true
   nameLong := "no-unicode"
   nameNegated := some "unicode"
   docCategory := .search
   docShort := "Disable Unicode mode."
-  supported := false
-  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
+  update v args := .ok { args with noUnicode := v.unwrapSwitch }
 
-/-- `--null` (later or skip tier: rejected after parsing) -/
+/-- `--null` -/
 def null : Flag where
   isSwitch := true
   nameShort := some '0'
@@ -724,14 +732,13 @@ def null : Flag where
   docShort := "Print a NUL byte after file paths."
   update _ args := .ok { args with null := true }
 
-/-- `--null-data` (later or skip tier: rejected after parsing) -/
+/-- `--null-data` -/
 def nullData : Flag where
   isSwitch := true
   nameLong := "null-data"
   docCategory := .search
   docShort := "Use NUL as a line terminator."
-  supported := false
-  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
+  update _ args := .ok { args with crlf := false, nullData := true }
 
 /-- `--one-file-system` (later or skip tier: rejected after parsing) -/
 def oneFileSystem : Flag where
@@ -769,14 +776,13 @@ def pathSeparator : Flag where
         Use '//' instead."
     return { args with pathSeparator := sep }
 
-/-- `--passthru` (later or skip tier: rejected after parsing) -/
+/-- `--passthru` -/
 def passthru : Flag where
   isSwitch := true
   nameLong := "passthru"
   aliases := #["passthrough"]
   docCategory := .output
   docShort := "Print both matching and non-matching lines."
-  supported := false
   update _ args := .ok { args with context := .passthru }
 
 /-- `--pcre2` (later or skip tier: rejected after parsing) -/
@@ -839,15 +845,14 @@ def quiet : Flag where
   docShort := "Do not print anything to stdout."
   update _ args := .ok { args with quiet := true }
 
-/-- `--regex-size-limit` (later or skip tier: rejected after parsing) -/
+/-- `--regex-size-limit` -/
 def regexSizeLimit : Flag where
   isSwitch := false
   nameLong := "regex-size-limit"
   docVariable := some "NUM+SUFFIX?"
   docCategory := .search
   docShort := "The size limit of the compiled regex."
-  supported := false
-  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
+  update v args := do return { args with regexSizeLimit := some (← convert.humanReadableUsize v.unwrapValue) }
 
 /-- `--regexp` -/
 def regexp : Flag where
@@ -931,14 +936,13 @@ def stats : Flag where
   supported := false
   update _ args := .ok args -- STUB (P11.8): the flag is rejected until then
 
-/-- `--stop-on-nonmatch` (later or skip tier: rejected after parsing) -/
+/-- `--stop-on-nonmatch` -/
 def stopOnNonmatch : Flag where
   isSwitch := true
   nameLong := "stop-on-nonmatch"
   docCategory := .search
   docShort := "Stop searching after a non-match."
-  supported := false
-  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
+  update _ args := .ok { args with stopOnNonmatch := true, multiline := false }
 
 /-- `--text` -/
 def text : Flag where

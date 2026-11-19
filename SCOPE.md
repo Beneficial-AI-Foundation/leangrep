@@ -121,7 +121,7 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | `--crlf` | CRLF as the line terminator. |
 | `--no-unicode` | ASCII-only classes and case folding; a translator switch that needs its own tests. |
 | `--stop-on-nonmatch` | Small searcher option. |
-| `--regex-size-limit` | Limit on the compiled NFA size; only matters for huge patterns. |
+| `--regex-size-limit` | Limit on the compiled NFA size; only matters for huge patterns. rg never checks it for a pattern of exact literals; the port does (D-026). |
 | `--dfa-size-limit` | In rg it sizes the lazy DFA's cache (`hybrid_cache_capacity`, `crates/regex/src/config.rs:255`). The port has no lazy DFA (D-006, D-024); accept and ignore. Exact: rg's `meta` goes on without the lazy DFA when the capacity is too small, so no output depends on the value (D-025). |
 | `-L, --follow` | Needs symlink-loop detection through a heuristic (D-014). |
 | `--max-filesize` | Walker filter; needs size parsing from grep-cli. |

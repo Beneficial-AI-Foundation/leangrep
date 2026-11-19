@@ -229,6 +229,38 @@ def test_count : TestM Unit := do
   parsesTo n ["--count-matches", "--count"] (·.mode) (.search .count)
   parsesTo n ["--count-matches", "-c"] (·.mode) (.search .count)
 
+def test_count_matches : TestM Unit := do
+  let n := "test_count_matches"
+  parsesTo n [] (·.mode) (.search .standard)
+  parsesTo n ["--count-matches"] (·.mode) (.search .countMatches)
+  parsesTo n ["--count", "--count-matches"] (·.mode) (.search .countMatches)
+  parsesTo n ["-c", "--count-matches"] (·.mode) (.search .countMatches)
+
+def test_crlf : TestM Unit := do
+  let n := "test_crlf"
+  let both (l : LowArgs) := (l.crlf, l.nullData)
+  parsesTo n [] (·.crlf) false
+  parsesTo n ["--crlf"] both (true, false)
+  parsesTo n ["--crlf", "--null-data"] both (false, true)
+  parsesTo n ["--null-data", "--crlf"] both (true, false)
+  parsesTo n ["--null-data", "--no-crlf"] both (false, true)
+  parsesTo n ["--null-data", "--crlf", "--no-crlf"] both (false, false)
+
+/-- The shared shape of `test_dfa_size_limit` and `test_regex_size_limit`. -/
+def sizeLimitCases (n long : String) (get : LowArgs → Option Nat) : TestM Unit := do
+  parsesTo n [] get none
+  parsesTo n [s!"--{long}", "9G"] get (some (9 * 2 ^ 30))
+  parsesTo n [s!"--{long}=9G"] get (some (9 * 2 ^ 30))
+  parsesTo n [s!"--{long}=9G", s!"--{long}=0"] get (some 0)
+  parsesTo n [s!"--{long}=0K"] get (some 0)
+  parsesTo n [s!"--{long}=0M"] get (some 0)
+  parsesTo n [s!"--{long}=0G"] get (some 0)
+  parseErr n [s!"--{long}", "9999999999999999999999"]
+  parseErr n [s!"--{long}", "9999999999999999G"]
+
+def test_dfa_size_limit : TestM Unit :=
+  sizeLimitCases "test_dfa_size_limit" "dfa-size-limit" (·.dfaSizeLimit)
+
 def test_field_context_separator : TestM Unit := do
   let n := "test_field_context_separator"
   let get (l : LowArgs) := l.fieldContextSeparator.sep.toList
@@ -310,6 +342,12 @@ def test_hidden : TestM Unit := do
   parsesTo n ["-.", "--no-hidden"] (·.hidden) false
   parsesTo n ["--no-hidden", "-."] (·.hidden) true
 
+def test_include_zero : TestM Unit := do
+  let n := "test_include_zero"
+  parsesTo n [] (·.includeZero) false
+  parsesTo n ["--include-zero"] (·.includeZero) true
+  parsesTo n ["--include-zero", "--no-include-zero"] (·.includeZero) false
+
 def test_max_columns : TestM Unit := do
   let n := "test_max_columns"
   parsesTo n [] (·.maxColumns) none
@@ -376,17 +414,40 @@ def test_no_ignore_vcs : TestM Unit := do
   parsesTo n ["--no-ignore-vcs"] (·.noIgnoreVcs) true
   parsesTo n ["--no-ignore-vcs", "--ignore-vcs"] (·.noIgnoreVcs) false
 
+def test_no_unicode : TestM Unit := do
+  let n := "test_no_unicode"
+  parsesTo n [] (·.noUnicode) false
+  parsesTo n ["--no-unicode"] (·.noUnicode) true
+  parsesTo n ["--no-unicode", "--unicode"] (·.noUnicode) false
+  parsesTo n ["--no-unicode", "--pcre2-unicode"] (·.noUnicode) false
+  parsesTo n ["--no-pcre2-unicode", "--unicode"] (·.noUnicode) false
+
 def test_null : TestM Unit := do
   let n := "test_null"
   parsesTo n [] (·.null) false
   parsesTo n ["--null"] (·.null) true
   parsesTo n ["-0"] (·.null) true
 
+def test_null_data : TestM Unit := do
+  let n := "test_null_data"
+  let both (l : LowArgs) := (l.crlf, l.nullData)
+  parsesTo n [] (·.nullData) false
+  parsesTo n ["--null-data"] (·.nullData) true
+  parsesTo n ["--null-data", "--crlf"] both (true, false)
+  parsesTo n ["--crlf", "--null-data"] both (false, true)
+  parsesTo n ["--null-data", "--no-crlf"] both (false, true)
+
 def test_only_matching : TestM Unit := do
   let n := "test_only_matching"
   parsesTo n [] (·.onlyMatching) false
   parsesTo n ["--only-matching"] (·.onlyMatching) true
   parsesTo n ["-o"] (·.onlyMatching) true
+
+def test_passthru : TestM Unit := do
+  let n := "test_passthru"
+  parsesTo n [] (·.context) default
+  parsesTo n ["--passthru"] (·.context) .passthru
+  parsesTo n ["--passthrough"] (·.context) .passthru
 
 def test_path_separator : TestM Unit := do
   let n := "test_path_separator"
@@ -421,6 +482,9 @@ def test_quiet : TestM Unit := do
   parsesTo n ["-q", "--count"] (·.quiet) true
   parsesTo n ["-q", "--count-matches"] (·.quiet) true
 
+def test_regex_size_limit : TestM Unit :=
+  sizeLimitCases "test_regex_size_limit" "regex-size-limit" (·.regexSizeLimit)
+
 def test_replace : TestM Unit := do
   let n := "test_replace"
   let r (l : LowArgs) := l.replace.map (String.fromUTF8! ·)
@@ -430,6 +494,15 @@ def test_replace : TestM Unit := do
   parsesTo n ["-r", "foo"] r (some "foo")
   parsesTo n ["-r", "foo", "-rbar"] r (some "bar")
   parsesTo n ["-r", "foo", "-r", ""] r (some "")
+
+def test_stop_on_nonmatch : TestM Unit := do
+  let n := "test_stop_on_nonmatch"
+  let both (l : LowArgs) := (l.multiline, l.stopOnNonmatch)
+  parsesTo n [] (·.stopOnNonmatch) false
+  parsesTo n ["--stop-on-nonmatch"] (·.stopOnNonmatch) true
+  parsesTo n ["--stop-on-nonmatch", "-U"] both (true, false)
+  parsesTo n ["-U", "--stop-on-nonmatch"] both (false, true)
+  parsesTo n ["--stop-on-nonmatch", "--no-multiline"] both (false, true)
 
 def test_text : TestM Unit := do
   let n := "test_text"
@@ -550,8 +623,10 @@ def coreLongNames : List String := [
 
 /-- The long names of the later-tier flags ported so far (Phase 11). -/
 def laterLongNames : List String := ["byte-offset", "color", "colors", "context-separator",
-  "field-context-separator", "field-match-separator", "max-columns", "max-columns-preview",
-  "null", "path-separator", "pretty", "replace", "trim", "vimgrep"]
+  "count-matches", "crlf", "dfa-size-limit", "field-context-separator", "field-match-separator",
+  "include-zero", "max-columns", "max-columns-preview", "no-unicode", "null", "null-data",
+  "passthru", "path-separator", "pretty", "regex-size-limit", "replace", "stop-on-nonmatch",
+  "trim", "vimgrep"]
 
 def accepted (args : List String) : Bool :=
   match parseLowRaw args >>= checkSupported with
@@ -752,6 +827,9 @@ def run : TestM Unit := do
   test_context
   test_context_separator
   test_count
+  test_count_matches
+  test_crlf
+  test_dfa_size_limit
   test_field_context_separator
   test_field_match_separator
   test_files
@@ -761,6 +839,7 @@ def run : TestM Unit := do
   test_heading
   test_help
   test_hidden
+  test_include_zero
   test_max_columns
   test_max_columns_preview
   test_max_count
@@ -770,12 +849,17 @@ def run : TestM Unit := do
   test_no_ignore_dot
   test_no_ignore_parent
   test_no_ignore_vcs
+  test_no_unicode
   test_null
+  test_null_data
   test_only_matching
+  test_passthru
   test_path_separator
   test_pretty
   test_quiet
+  test_regex_size_limit
   test_replace
+  test_stop_on_nonmatch
   test_text
   test_threads
   test_trim

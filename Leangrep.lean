@@ -109,6 +109,7 @@ import Leangrep.Core.Flags.Parse
 import Leangrep.Ignore.IO.Walk
 import Leangrep.Cli
 import Leangrep.Cli.Escape
+import Leangrep.Cli.Human
 import Leangrep.Cli.Wtr
 import Leangrep.Core.Search
 import Leangrep.Core.Flags.HiArgs

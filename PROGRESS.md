@@ -13,8 +13,7 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable while the searcher refuses multi-line. | P11.7 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8b |
-| `Leangrep/Core/Flags/Defs.lean` (`crlf`, `dfaSizeLimit`, `includeZero`, `noUnicode`, `nullData`, `regexSizeLimit`, `stopOnNonmatch`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.5 |
-| `Leangrep/Core/Flags/Defs.lean` (`multiline`, `multilineDotall`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.7 |
+| `Leangrep/Core/Flags/Defs.lean` (`multilineDotall`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.7 |
 | `Leangrep/Core/Flags/Defs.lean` (`stats`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.8a |
 | `Leangrep/Core/Flags/Defs.lean` (`follow`, `maxFilesize`, `sort`, `sortFiles`, `sortr`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.9 |
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
@@ -4491,3 +4490,51 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
     glue tests have few matches per haystack).
 - Stubs: unchanged (two rows renamed to P11.8a and P11.8b). Performance notes: none added.
 - Next: **P11.5** (search options).
+
+### Session 97: 2026-11-19: P11.5 Search options
+
+- Did:
+  - `Leangrep/Cli/Human.lean` (new): `ParseSizeError` with its three kinds and Rust's
+    `Display` text, `parseHumanReadableSize`; the `u64` bounds explicit (header).
+  - `Core/Flags/Defs.lean`: `convert.humanReadableU64` and `humanReadableUsize`; the updates
+    of `--crlf`, `--dfa-size-limit`, `--include-zero`, `--no-unicode`, `--null-data`,
+    `--regex-size-limit`, `--stop-on-nonmatch` as Rust writes them; the nine flags are
+    supported; `-U` and `--no-pcre2-unicode` have their updates but stay rejected. The
+    header's counts: 25 `STUB` updates left, 12 skip-tier ones empty. `--null`'s doc comment
+    no longer calls it rejected (a slip of P11.4a).
+  - `Searcher/Core.lean`: the header's note that `stop_on_nonmatch` is untested is gone. No
+    other searcher, matcher or printer code changed: the plumbing of P5.3, P4 and P6 passed
+    every case as ported.
+  - Tests: suite `cli-human` (new, 12 checks: the 8 `human.rs` tests, the two bound errors
+    and the largest values that fit); `flags` gains the 9 `defs.rs` tests and the nine names
+    in `laterLongNames`. `testdata/diff/later-search.sh` (new, 110 cases, 2 moved from
+    `later.sh`, which keeps the `-L` case). 16 rgtests, 27 commands: 4 in `rgtest-misc.sh`,
+    8 in `rgtest-feature.sh` (with `SHERLOCK_CRLF`; `f740_passthru` without its `-f`
+    command), 4 in `rgtest-regression.sh`.
+  - Probes on rg found the `--regex-size-limit` boundary of five patterns by bisection
+    (`[0-9]\w+` 50156, `a(b|c)+d` 448, with `--no-unicode` 416, `-w foo` 368, `-x` 512);
+    the port agrees to the byte, and the case file has each limit and that limit less one.
+  - They also found a divergence: with `--regex-size-limit 0`, rg searches `bar`,
+    `-e bar -e foo`, `-i bar`, `-F`, `[abc][123]`, since its `Pre::from_prefixes` strategy
+    builds no NFA for exact literals; the port fails with exit 2. Recorded as D-026, with a
+    TESTING.md row and a SCOPE.md note; matching it needs literal extraction (Phase 12).
+  - D-022 run as the task asked: `--count-matches -e '(?:\w+\.)?\.' f` on `bar..` prints `2`
+    in rg and `1` in leangrep; TESTING.md row added.
+  - TESTING.md: status table, waiting lists, case-file counts. The `feature.rs` row said 42
+    ported and 32 waiting, but the file held 41 and 33 were waiting (sum 82 either way); it
+    now says 49 and 25.
+- Tests:
+  - `lake build`: `Build completed successfully (333 jobs).`
+  - `lake test`: exit 0, all 42 suites 0 failed (3 min 42 s). `cli-human: 12 passed, 0
+    failed, 0 skipped`; `flags: 1526 passed, 0 failed, 0 skipped`. Skips unchanged:
+    `regex` 2800, `searcher-glue` 287, `automata-determinize` 46.
+  - `scripts/difftest.sh`: `difftest: 797 passed, 1 failed` before the last case was added,
+    then `later-search.sh` alone `110 passed, 0 failed`; the 1 is the known `later.sh`
+    `-L` case (P11.9). The rgtest files: `294 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutations, then reverted: no overflow check in `parseHumanReadableSize`: `cli-human` 2
+    failed; `--crlf` not clearing `--null-data`: `flags` 3 failed.
+- Not done, open problems: none for this task. D-026 waits for Phase 12 with D-022.
+- Stubs: the P11.5 row removed; the P11.7 row names `multilineDotall` only (`-U`'s update is
+  ported, the flag stays rejected). Performance notes: none added.
+- Next: **P11.6** (multi-line A: the searcher's `MultiLine` strategy).

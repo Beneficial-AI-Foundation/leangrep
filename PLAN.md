@@ -1829,7 +1829,7 @@ its `MAX_LOOK_AHEAD` window for multi-line; the `update`s of `--passthru`,
 
 Rust paths in these tasks are under `reference/ripgrep/crates/` unless they name a crate.
 
-### P11.5 `[ ]` Search options
+### P11.5 `[x]` Search options
 - Depends on: P9.5
 - Flags: `--crlf`, `--null-data`, `--passthru` (alias `--passthrough`),
   `--stop-on-nonmatch`, `--count-matches`, `--include-zero`, `--no-unicode`,
@@ -1906,6 +1906,12 @@ Rust paths in these tasks are under `reference/ripgrep/crates/` unless they name
 - Done when: `later-search.sh` prints `0 failed` with at least 45 cases; the 16 rgtests
   print `0 failed`; `cli-human` and `flags` pass the tests above; the `STUB` row of
   PROGRESS.md that names P11.5 is gone; TESTING.md has the `--count-matches` row.
+- Note (session 97): `later-search.sh` has 110 cases (2 moved from `later.sh`), with the
+  `--regex-size-limit` boundary of five patterns found by bisection on rg, which the port
+  meets to the byte. The probes found one more divergence: rg never checks the size limit
+  for a pattern of exact literals, which it searches without an NFA (D-026, a TESTING.md
+  row; no case uses such a pattern with the flag). The 16 rgtests: 27 commands. `cli-human`
+  has the 8 tests and 4 bound checks (the two errors and the largest values that fit).
 
 ### P11.6 `[ ]` Multi-line A: the searcher's `MultiLine` strategy
 - Depends on: P5.7

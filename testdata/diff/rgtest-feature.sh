@@ -8,6 +8,14 @@ can extract a clew from a wisp of straw or a flake of cigar ash;
 but Doctor Watson has to have it taken out for him and dusted,
 and exhibited clearly, with a label attached.
 '
+# SHERLOCK with CRLF line endings, for `filef` (tests/hay.rs SHERLOCK_CRLF).
+SHERLOCK_CRLF='For the Doctor Watsons of this world, as opposed to the Sherlock\r
+Holmeses, success in the province of detective work must always\r
+be, to a very large extent, the result of luck. Sherlock Holmes\r
+can extract a clew from a wisp of straw or a flake of cigar ash;\r
+but Doctor Watson has to have it taken out for him and dusted,\r
+and exhibited clearly, with a label attached.\r
+'
 
 # rgtest!(f20_no_filename)
 scratch
@@ -117,10 +125,48 @@ scratch
 file foo/bar 'test'
 t test --path-separator Z
 
+# rgtest!(f362_dfa_size_limit)
+scratch
+file sherlock "$SHERLOCK"
+t --dfa-size-limit 10 'For\s' sherlock
+
+# rgtest!(f362_exceeds_regex_size_limit)
+scratch
+t --regex-size-limit 10K '[0-9]\w+'
+
+# rgtest!(f416_crlf)
+scratch
+filef sherlock "$SHERLOCK_CRLF"
+t --crlf 'Sherlock$' sherlock
+
+# rgtest!(f416_crlf_only_matching)
+scratch
+filef sherlock "$SHERLOCK_CRLF"
+t --crlf -o 'Sherlock$' sherlock
+
 # rgtest!(f419_zero_as_shortcut_for_null)
 scratch
 file sherlock "$SHERLOCK"
 t -0 --count Sherlock
+
+# rgtest!(f740_passthru)
+# The command with -f waits for P11.11 (TESTING.md section 5, step 10).
+scratch
+file file '
+foo
+bar
+foobar
+
+baz
+'
+file patterns 'foo
+bar
+'
+t -n --passthru foo file
+t -n --passthru -e foo -e bar file
+t -n --passthru -c foo file
+t -n --passthru -o foo file
+t -n --passthru -r wat foo file
 
 # rgtest!(f948_exit_code_match)
 scratch
@@ -156,6 +202,11 @@ t --trim --max-columns-preview -M8 --no-filename abc
 scratch
 file haystack '     0123456789abcdefghijklmnopqrstuvwxyz'
 t --trim --max-columns-preview -M8 --color=always --colors=path:none --no-filename abc
+
+# rgtest!(f993_null_data)
+scratch
+filef test 'foo\x00bar\x00\x00\x00baz\x00'
+t --null-data '.+' test
 
 # rgtest!(f1078_max_columns_preview1)
 scratch
@@ -253,3 +304,17 @@ t -A1 foo test
 scratch
 filef test 'foo\nctx\nbar\nctx\nfoo\nctx'
 t -A1 --context-separator '' foo test
+
+# rgtest!(no_unicode)
+scratch
+file test 'δ'
+t -i --no-unicode Δ
+
+# rgtest!(stop_on_nonmatch)
+scratch
+file test 'line1
+line2
+line3
+line4
+line5'
+t --stop-on-nonmatch '[235]'

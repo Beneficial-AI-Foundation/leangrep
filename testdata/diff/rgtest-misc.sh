@@ -161,10 +161,30 @@ scratch
 file sherlock "$SHERLOCK"
 t --count Sherlock
 
+# rgtest!(count_matches)
+scratch
+file sherlock "$SHERLOCK"
+t --count-matches the
+
+# rgtest!(count_matches_inverted)
+scratch
+file sherlock "$SHERLOCK"
+t --count-matches --invert-match Sherlock
+
 # rgtest!(count_matches_via_only)
 scratch
 file sherlock "$SHERLOCK"
 t --count --only-matching the
+
+# rgtest!(include_zero)
+scratch
+file sherlock "$SHERLOCK"
+t --count --include-zero nada
+
+# rgtest!(include_zero_override)
+scratch
+file sherlock "$SHERLOCK"
+t --count --include-zero --no-include-zero nada
 
 # rgtest!(files_with_matches)
 scratch
