@@ -26,6 +26,12 @@
 #   t_head N ARGS...    same as t, with stdout piped to `head -n N`, which closes the
 #                       pipe after N lines. head's output is the stdout compared.
 #   t_closed ARGS...    same as t, with stdin closed instead of /dev/null
+#   t_timed ARGS...     same as t, except that both stdouts go through one normaliser before
+#                       they are compared: it replaces the number of the two time lines of
+#                       --stats and the values of every JSON duration object (see `normalise`).
+#                       Nothing else is changed: byte counts and the shape of each line are
+#                       still compared exactly.
+#   t_stdin_timed FILE ARGS...   t_timed with stdin read from FILE, as t_stdin
 # See TESTING.md for conventions.
 set -uo pipefail
 
@@ -108,6 +114,19 @@ run_one() {
   [ -e "$out.code" ]
 }
 
+# normalise: stdin to stdout, with every elapsed time replaced by <T>. The times of one run
+# differ from the next, so a case that prints them cannot be compared byte for byte. Three
+# forms exist: the two lines of --stats (`0.000123 seconds spent searching`, `... total`), and
+# the duration object of --json in the key order of the printer's messages
+# (`"secs":0,"nanos":123456,"human":"0.000123s"`) and in the sorted order of the summary
+# (`"human":...,"nanos":...,"secs":...`). LC_ALL=C: the output may hold any bytes.
+normalise() {
+  LC_ALL=C sed -E \
+    -e 's/^[0-9]+\.[0-9]{6} seconds (spent searching|total)$/<T> seconds \1/' \
+    -e 's/"secs":[0-9]+,"nanos":[0-9]{1,9},"human":"[0-9]+\.[0-9]{6}s"/"secs":<T>,"nanos":<T>,"human":"<T>"/g' \
+    -e 's/"human":"[0-9]+\.[0-9]{6}s","nanos":[0-9]{1,9},"secs":[0-9]+/"human":"<T>","nanos":<T>,"secs":<T>/g'
+}
+
 compare() { # STDIN ARGS...
   [ -n "$dir" ] || { echo "difftest: call 'fixture' or 'scratch' before 't'" >&2; exit 2; }
   local stdin=$1 where="${BASH_SOURCE[2]#"$root"/}:${BASH_LINENO[1]}" why=''
@@ -119,7 +138,15 @@ compare() { # STDIN ARGS...
   local rc lc
   rc=$(<"$work/rg.code") lc=$(<"$work/lg.code")
   [ "$rc" = "$lc" ] || why+=" [exit: rg=$rc leangrep=$lc]"
-  cmp -s "$work/rg.stdout" "$work/lg.stdout" || why+=" [stdout differs]"
+  local rgout=$work/rg.stdout lgout=$work/lg.stdout
+  if [ -n "${timed:-}" ]; then
+    normalise <"$rgout" >"$work/rg.norm" && normalise <"$lgout" >"$work/lg.norm" || {
+      echo "difftest: $where: the normaliser failed" >&2
+      exit 2
+    }
+    rgout=$work/rg.norm lgout=$work/lg.norm
+  fi
+  cmp -s "$rgout" "$lgout" || why+=" [stdout differs]"
   if [ -s "$work/rg.stderr" ] && [ ! -s "$work/lg.stderr" ]; then
     why+=" [rg wrote to stderr, leangrep did not]"
   elif [ ! -s "$work/rg.stderr" ] && [ -s "$work/lg.stderr" ]; then
@@ -133,7 +160,7 @@ compare() { # STDIN ARGS...
   echo "FAIL $where: rg ${*@Q}$why"
   if [ "$verbose" = 1 ]; then
     diff -u --label rg --label leangrep \
-      <(cat -v "$work/rg.stdout") <(cat -v "$work/lg.stdout") | head -n 40 | sed 's/^/    /'
+      <(cat -v "$rgout") <(cat -v "$lgout") | head -n 40 | sed 's/^/    /'
     [ -s "$work/lg.stderr" ] && head -n 5 "$work/lg.stderr" | sed 's/^/    leangrep stderr: /'
   fi
 }
@@ -164,6 +191,15 @@ t_head() { # N ARGS...: stdout is a pipe to `head -n N`
   compare /dev/null "$@"
 }
 t_closed() { compare closed "$@"; } # ARGS...: stdin is closed
+t_timed() { # ARGS...: like t, with the elapsed times of both stdouts normalised
+  local timed=1
+  compare /dev/null "$@"
+}
+t_stdin_timed() { # FILE ARGS...: t_timed with stdin read from FILE
+  local timed=1 stdin=$dir/$1
+  shift
+  compare "$stdin" "$@"
+}
 
 if [ $# -eq 0 ]; then
   set -- "$root"/testdata/diff/*.sh

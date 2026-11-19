@@ -24,8 +24,7 @@ Deliberate differences from the Rust:
   `suggest_pcre2`, which is `None` without the `pcre2` feature), `hyperlink_config`, `hostname`,
   `wsl_prefix`, `mmap_choice` (D-009), `one_file_system`, `pre`, `pre_globs`, `search_zip`.
 - Waiting for later-tier tasks, whose flags `checkSupported` rejects before `HiArgs` is built:
-  `stats` is a `Bool` until `Stats` (P11.8),
-  the JSON printer (P11.8), `SortMode::supported` and `sort` over haystacks (P11.9),
+  the JSON printer (P11.8b), `SortMode::supported` and `sort` over haystacks (P11.9),
   `-f` (`patterns_from_path`, `patterns_from_stdin`: P11.11).
 - `search_worker` takes the `StandardStream` the worker writes to (Rust's printer owns it).
   `buffer_writer` is not ported (it is for the parallel searcher).
@@ -164,11 +163,11 @@ def globs (state : State) (low : LowArgs) : Except String Override := do
     builder ← (builder.add glob).mapError (·.toString)
   builder.build.mapError (·.toString)
 
-/-- `stats`: whether statistics are computed (`Option<Stats>` until P11.8). -/
-def stats (low : LowArgs) : Bool :=
+/-- `stats`: a `Stats` to sum the statistics of every search into, if they are computed. -/
+def stats (low : LowArgs) : Option Leangrep.Printer.Stats :=
   match low.mode with
-  | .search m => low.stats || m == .json
-  | _ => false
+  | .search m => if low.stats || m == .json then some Leangrep.Printer.Stats.new else none
+  | _ => none
 
 /-- `take_color_specs`: the default colour specifications, then the user's. -/
 def takeColorSpecs (low : LowArgs) : Leangrep.Printer.ColorSpecs :=
@@ -230,7 +229,7 @@ structure HiArgs where
   regexSizeLimit : Option Nat
   replace : Option ByteArray
   sort : Option SortMode
-  stats : Bool
+  stats : Option Leangrep.Printer.Stats
   stopOnNonmatch : Bool
   threads : Nat
   trim : Bool
@@ -269,7 +268,7 @@ def fromLowArgs (state : State) (low0 : LowArgs) : ExceptT String IO HiArgs := d
     | some false => false
     | some true => !low.vimgrep
   let pathTerminator : Option UInt8 := if low.null then some 0 else none
-  let quitAfterMatch := !stats && low.quiet
+  let quitAfterMatch := stats.isNone && low.quiet
   -- D-009: the port is single-threaded, whatever `-j` says.
   let threads := 1
   let withFilename := low.withFilename.getD (low.vimgrep || !paths.isOneFile)
@@ -396,14 +395,14 @@ def printerStandardConfig (self : HiArgs) : Leangrep.Printer.StandardConfig :=
     replacement := self.replace, separatorContext := self.contextSeparator.intoBytes,
     separatorFieldContext := self.fieldContextSeparator.sep,
     separatorFieldMatch := self.fieldMatchSeparator.sep, separatorPath := self.pathSeparator,
-    stats := self.stats, trimAscii := self.trim,
+    stats := self.stats.isSome, trimAscii := self.trim,
     separatorSearch := if self.threads == 1 then self.fileSeparator else none }
 
 /-- `printer_summary`'s builder. -/
 def printerSummaryConfig (self : HiArgs) (kind : Leangrep.Printer.SummaryKind) : Leangrep.Printer.SummaryConfig :=
   { colors := self.colors, excludeZero := !self.includeZero, kind, path := self.withFilename,
     pathTerminator := self.pathTerminator, separatorField := ":".toUTF8,
-    separatorPath := self.pathSeparator, stats := self.stats }
+    separatorPath := self.pathSeparator, stats := self.stats.isSome }
 
 /-- `printer`: the printer for a search mode. -/
 def printer (self : HiArgs) (searchMode : SearchMode) (wtr : Leangrep.Printer.Output) :
@@ -419,7 +418,7 @@ def printer (self : HiArgs) (searchMode : SearchMode) (wtr : Leangrep.Printer.Ou
     | .filesWithoutMatch => summary .pathWithoutMatch
     | .count => summary .count
     | .countMatches => summary .countMatches
-    -- STUB (PROGRESS.md; P11.8): the JSON printer. `checkSupported` rejects `--json` first.
+    -- STUB (PROGRESS.md; P11.8b): the JSON printer. `checkSupported` rejects `--json` first.
     | .json => .error "--json: flag is not supported"
     | .standard => .ok (.standard (self.printerStandardConfig.build wtr))
 

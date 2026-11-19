@@ -1,5 +1,6 @@
 import Leangrep.GrepRegex
 import Leangrep.Printer.Standard
+import Leangrep.Printer.IO
 import Tests.Harness
 
 /-!
@@ -313,8 +314,69 @@ Holmeses, success in the province of detective work must always
 6:and exhibited clearly, with a label attached.
 "
 
+/-- `reports_stats` and `reports_stats_multiple`. They run in `IO`, since they check that the
+elapsed time is above zero: in `Id` the clock reads 0. -/
+def statsChecks : TestM Unit := do
+  let some matcher := (RegexMatcher.new "Sherlock|opposed").toOption
+    | fail "reports_stats" "the pattern does not compile"
+  let searcher := ({ lineNumber := false } : Searcher.Config).build
+  let sherlock : SliceReader := { bytes := SHERLOCK.toUTF8 }
+  -- reports_stats
+  let r ← searcher.searchReader (m := IO) matcher sherlock ((build { stats := true }).sink matcher)
+  match r with
+  | .error e => fail "reports_stats" e
+  | .ok sink =>
+    let some stats := sink.stats | fail "reports_stats" "no statistics"
+    check "reports_stats: elapsed" (stats.elapsed.nanos > 0)
+    checkEq "reports_stats: searches" stats.searches 1
+    checkEq "reports_stats: searches_with_match" stats.searchesWithMatch 1
+    checkEq "reports_stats: bytes_searched" stats.bytesSearched SHERLOCK.utf8ByteSize
+    checkEq "reports_stats: bytes_printed" stats.bytesPrinted sink.standard.wtr.wtr.bytes.size
+    checkEq "reports_stats: matched_lines" stats.matchedLines 2
+    checkEq "reports_stats: matches" stats.«matches» 3
+  -- reports_stats_multiple: three searches on one sink
+  let zs : SliceReader := { bytes := "zzzzzzzzzz".toUTF8 }
+  let mut sink := (build { stats := true }).sink matcher
+  for rdr in [sherlock, zs, sherlock] do
+    match ← searcher.searchReader (m := IO) matcher rdr sink with
+    | .error e => fail "reports_stats_multiple" e; return
+    | .ok s => sink := s
+  let some stats := sink.stats | fail "reports_stats_multiple" "no statistics"
+  check "reports_stats_multiple: elapsed" (stats.elapsed.nanos > 0)
+  checkEq "reports_stats_multiple: searches" stats.searches 3
+  checkEq "reports_stats_multiple: searches_with_match" stats.searchesWithMatch 2
+  checkEq "reports_stats_multiple: bytes_searched" stats.bytesSearched
+    (10 + 2 * SHERLOCK.utf8ByteSize)
+  checkEq "reports_stats_multiple: bytes_printed" stats.bytesPrinted
+    sink.standard.wtr.wtr.bytes.size
+  checkEq "reports_stats_multiple: matched_lines" stats.matchedLines 4
+  checkEq "reports_stats_multiple: matches" stats.«matches» 6
+  -- ours: no statistics unless asked for
+  checkEq "stats off" ((searchSink noLineNumber "Sherlock" (build {})).toOption.map (·.stats))
+    (some none)
+  -- ours: a sink with a path counts the same; with several matches on a line, `matches` is more
+  -- than `matched_lines`; with context, context lines are not matched lines
+  let ctx : Searcher.Config := { lineNumber := false, afterContext := 1 }
+  let some st := (searchSink ctx "Sherlock" (build { stats := true }) "sherlock").toOption
+    | fail "stats with context" "the search failed"
+  checkEq "stats with context: matched_lines" (st.stats.map (·.matchedLines)) (some 2)
+  checkEq "stats with context: bytes_printed" (st.stats.map (·.bytesPrinted))
+    (some st.standard.wtr.wtr.bytes.size)
+  -- a multi-line match: `matched_lines` counts every line of it, `matches` the match
+  let mlSearcher : Searcher.Config := { lineNumber := false, multiLine := true }
+  let some st := (searchSink mlSearcher "Sherlock\nHolmeses" (build { stats := true })).toOption
+    | fail "stats multi-line" "the search failed"
+  checkEq "stats multi-line: matched_lines" (st.stats.map (·.matchedLines)) (some 2)
+  checkEq "stats multi-line: matches" (st.stats.map (·.«matches»)) (some 1)
+  -- a binary file with `quit`: the bytes searched stop before the line with the NUL byte.
+  -- rg --stats a, in a directory holding `a\nb\0a\n`, says `2 bytes searched`.
+  let some st := (searchSink { noLineNumber with binary := .quit 0 } "a" (build { stats := true })
+    none "a\nb\x00a\n").toOption | fail "stats binary" "the search failed"
+  checkEq "stats binary quit: bytes_searched" (st.stats.map (·.bytesSearched)) (some 2)
+
 def run : TestM Unit := do
   multiLineChecks
+  statsChecks
   -- reports_match
   checkEq "reports_match"
     ((searchSink noLineNumber "Sherlock" (build {})).toOption.map (·.hasMatch)) (some true)

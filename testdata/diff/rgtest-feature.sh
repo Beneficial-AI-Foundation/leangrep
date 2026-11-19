@@ -134,6 +134,32 @@ t --dfa-size-limit 10 'For\s' sherlock
 scratch
 t --regex-size-limit 10K '[0-9]\w+'
 
+# The f411 tests check the statistics with `contains`; here every line is compared, with the
+# times normalised (t_timed, TESTING.md section 4). f411_parallel_search_stats prints the
+# matches of two files, whose order changes between runs of rg with two threads, so it runs
+# without its -j2 (D-025); the quiet variant prints only statistics and keeps it.
+# rgtest!(f411_single_threaded_search_stats)
+scratch
+file sherlock "$SHERLOCK"
+t_timed -j1 --stats Sherlock
+
+# rgtest!(f411_parallel_search_stats)
+scratch
+file sherlock_1 "$SHERLOCK"
+file sherlock_2 "$SHERLOCK"
+t_timed --stats Sherlock
+
+# rgtest!(f411_single_threaded_quiet_search_stats)
+scratch
+file sherlock "$SHERLOCK"
+t_timed --quiet -j1 --stats Sherlock
+
+# rgtest!(f411_parallel_quiet_search_stats)
+scratch
+file sherlock_1 "$SHERLOCK"
+file sherlock_2 "$SHERLOCK"
+t_timed -j2 --quiet --stats Sherlock
+
 # rgtest!(f416_crlf)
 scratch
 filef sherlock "$SHERLOCK_CRLF"

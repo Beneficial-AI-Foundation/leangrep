@@ -92,6 +92,17 @@ def toArray (self : LineIter) : Array ByteArray := Id.run do
     | some (line, it') => out := out.push line; it := it'
   return out
 
+/-- `Iterator::count`: the number of remaining lines, without copying them. -/
+def count (self : LineIter) : Nat := Id.run do
+  let mut n := 0
+  let mut st := self.stepper
+  -- each line is non-empty, so at most `size` lines remain
+  for _ in [0:self.bytes.size + 1] do
+    match st.next self.bytes with
+    | none => break
+    | some (_, st') => n := n + 1; st := st'
+  return n
+
 end LineIter
 
 namespace Lines

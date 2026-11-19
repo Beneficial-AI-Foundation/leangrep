@@ -5,7 +5,7 @@ import Tests.PrinterStandard
 
 /-!
 Suite `printer-summary`: the tests of `ripgrep/crates/printer/src/summary.rs` (PLAN.md P6.4),
-with Rust's names and expected texts, except `quiet_with_stats` (stats, P11.8). Each runs
+with Rust's names and expected texts. Each runs
 `search_reader` over `SHERLOCK`, as the Rust tests do. Rust has no summary test with colour;
 the checks named `color ...` are ours and expect what `rg --color always` printed (P11.2).
 -/
@@ -81,10 +81,39 @@ def run : TestM Unit := do
   checkEq "quiet" (quiet.toOption.map fun s => String.fromUTF8! s.summary.wtr.wtr.bytes)
     (some "")
   checkEq "quiet: match_count" (quiet.toOption.map (·.matchCount)) (some 1)
-  -- quiet_with_stats needs `Stats` (P11.8). Its match count, without the stats themselves:
-  checkEq "quiet with stats set: match_count"
-    ((searchSink { kind := .quietWithMatch, stats := true } "Watson|Sherlock" "sherlock"
-      ).toOption.map (·.matchCount)) (some 3)
+  -- quiet_with_stats: there are 3 matching lines, and Quiet quits after the first unless
+  -- statistics are asked for
+  let quietStats := searchSink { kind := .quietWithMatch, stats := true } "Watson|Sherlock"
+    "sherlock"
+  checkEq "quiet_with_stats" (quietStats.toOption.map fun s =>
+    (String.fromUTF8! s.summary.wtr.wtr.bytes, s.matchCount)) (some ("", 3))
+  -- ours: the statistics of that search (Id's clock reads 0, so `elapsed` is 0)
+  checkEq "quiet_with_stats: stats" (quietStats.toOption.bind (·.stats))
+    (some { searches := 1, searchesWithMatch := 1, bytesSearched := SHERLOCK.utf8ByteSize,
+            bytesPrinted := 0, matchedLines := 3, «matches» := 4 })
+  checkEq "stats off, quiet" ((searchSink { kind := .quietWithMatch } "Watson|Sherlock"
+    "sherlock").toOption.map (·.stats)) (some none)
+  -- `count` does not need statistics; `count_matches` does and always has them
+  checkEq "stats off, count" ((searchSink { kind := .count } "Watson") |>.toOption.map (·.stats))
+    (some none)
+  -- Rust's `finish` counts the bytes printed before it prints: `-c --stats` says 0
+  let counted := searchSink { kind := .count, stats := true } "Watson|Sherlock" "sherlock"
+  checkEq "count with stats: bytes_printed is taken before the count is written"
+    (counted.toOption.bind (·.stats) |>.map (·.bytesPrinted)) (some 0)
+  checkEq "count with stats: output" (counted.toOption.map fun s =>
+    String.fromUTF8! s.summary.wtr.wtr.bytes) (some "sherlock:3\n")
+  -- a multi-line match: `matched_lines` counts every line of it, `matches` the match
+  let ml := searchSink { kind := .count, stats := true } "Sherlock\nHolmeses" none
+    { multiLine := true }
+  checkEq "count with stats, multi-line" (ml.toOption.bind (·.stats) |>.map fun st =>
+    (st.matchedLines, st.«matches»)) (some (2, 1))
+  -- a file squashed by binary detection still counts in the statistics
+  let squashed := searchSink { kind := .count, stats := true } "a" none
+    { binary := .quit 0 } "a\nb\x00a\n"
+  checkEq "count with stats and binary quit: output" (squashed.toOption.map fun s =>
+    String.fromUTF8! s.summary.wtr.wtr.bytes) (some "")
+  checkEq "count with stats and binary quit: searches_with_match"
+    (squashed.toOption.bind (·.stats) |>.map (·.searchesWithMatch)) (some 1)
 
   -- Colour, ours. rg --color always -c -H Sherlock sherlock
   checkEq "color count_path"

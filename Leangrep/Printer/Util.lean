@@ -2,8 +2,8 @@ import Leangrep.Searcher
 
 /-!
 Port of `ripgrep/crates/printer/src/util.rs`: `Replacer`, `Sunk`, `PrinterPath`,
-`DecimalFormatter`, `trim_ascii_prefix`, `find_iter_at_in_context`, `trim_line_terminator`,
-`replace_with_captures_in_context`.
+`NiceDuration`, `DecimalFormatter`, `trim_ascii_prefix`, `find_iter_at_in_context`,
+`trim_line_terminator`, `replace_with_captures_in_context`.
 
 Deliberate differences from Rust:
 - Order: `Replacer` comes after `trim_line_terminator` and
@@ -11,7 +11,8 @@ Deliberate differences from Rust:
 - `Replacer` holds `dst` and `matches` directly, not an `Option<Space>`: the captures value
   is asked of the matcher on each `replace_all` (Rust allocates it once, lazily), so its error
   surfaces at the same call. `fmt::Debug` is not ported.
-- `NiceDuration` comes with stats (P11.8); `PrinterPath`'s hyperlink is skipped (SCOPE.md).
+- `NiceDuration` holds nanoseconds in a `Nat`, not a `Duration`. It has no `Serialize` impl
+  until the JSON printer (P11.8b). `PrinterPath`'s hyperlink is skipped (SCOPE.md).
 - `MAX_LOOK_AHEAD` is from `lib.rs`; it lives here, its only user, until `Printer.lean` (P6.4).
 - `Sunk` holds copies of its bytes and matches (Lean has no borrowed slices).
 - `PrinterPath` holds the path's UTF-8 bytes (paths are `String`, D-008).
@@ -80,6 +81,27 @@ def withSeparator (self : PrinterPath) (sep : Option UInt8) : PrinterPath :=
 def asBytes (self : PrinterPath) : ByteArray := self.bytes
 
 end PrinterPath
+
+/-- `NiceDuration`: a duration in nanoseconds, with a nicer `Display`. -/
+structure NiceDuration where
+  nanos : Nat := 0
+  deriving BEq, Inhabited, Repr
+
+namespace NiceDuration
+
+-- ponytail: rounds to the nearest microsecond from integers, half up. Rust formats the `f64`
+-- `secs + nanos / 1e9` with `{:0.6}`, which can round the other way when the seventh decimal
+-- is a 5. The difftests normalise every time (D-025). Upgrade path: an exact `f64` model.
+/-- `{:0.6}` of the duration's seconds, `as_secs_f64`: `S.UUUUUU`, without the `s`. -/
+def fractionalSeconds (self : NiceDuration) : String :=
+  let micros := (self.nanos + 500) / 1000
+  let frac := toString (micros % 1000000)
+  s!"{micros / 1000000}.{"".pushn '0' (6 - frac.length)}{frac}"
+
+/-- `Display`: `{:0.6}s`. -/
+instance : ToString NiceDuration := ⟨fun d => d.fractionalSeconds ++ "s"⟩
+
+end NiceDuration
 
 /-- `DecimalFormatter::new(n).as_bytes()`: `n` in decimal ASCII. -/
 def DecimalFormatter.new (n : Nat) : ByteArray := (toString n).toUTF8

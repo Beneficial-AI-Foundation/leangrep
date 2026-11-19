@@ -1,12 +1,14 @@
 import Leangrep.GrepRegex
 import Leangrep.Printer.Counter
 import Leangrep.Printer.Path
+import Leangrep.Printer.Stats
 import Tests.Harness
 
 /-!
 Suite `printer-util` (PLAN.md P6.1): `custom_decimal_format` of `util.rs` (its only test),
 and checks on `find_iter_at_in_context`, the trimming functions, `PrinterPath`, `PathPrinter`,
-`CounterWriter` and `Sunk`, which Rust tests only through the printers.
+`CounterWriter` and `Sunk`, which Rust tests only through the printers; and (P11.8a)
+`NiceDuration` and `Stats`, which Rust has no tests for.
 -/
 namespace Tests.PrinterUtil
 open Tests
@@ -32,7 +34,47 @@ def singleLine : Searcher := Searcher.new
 def crlfLine : Searcher := ({ lineTerm := .crlf } : Searcher.Config).build
 def multiLine : Searcher := ({ multiLine := true } : Searcher.Config).build
 
+/-- `NiceDuration`'s `Display` and `{:0.6}`, from the nanoseconds. The expected texts are what
+Rust prints for the same `Duration` (a throwaway program, formatting `secs + nanos / 1e9` with
+`{:0.6}`). None is a tie at the seventh decimal: there Rust's `f64` can round down where ours
+rounds up (500 ns is `0.000000` in Rust and `0.000001` here, 123,456,500 ns `0.123456` and
+`0.123457`), the `ponytail:` in `Util.lean`. -/
+def niceDurationChecks : TestM Unit := do
+  for (nanos, text) in [(0, "0.000000"), (36296, "0.000036"), (1500000000, "1.500000"),
+      (61000000001, "61.000000"), (999999999, "1.000000"), (1, "0.000000"),
+      (499, "0.000000"), (1999999, "0.002000"), (123456789, "0.123457"),
+      (3600000000000, "3600.000000"), (1000000, "0.001000"), (59999999600, "60.000000"),
+      (1500, "0.000002"), (2500, "0.000003"), (1000500, "0.001001")] do
+    checkEq s!"NiceDuration.fractionalSeconds {nanos}"
+      (NiceDuration.fractionalSeconds ⟨nanos⟩) text
+    checkEq s!"NiceDuration display {nanos}" (toString (NiceDuration.mk nanos)) (text ++ "s")
+  -- the cases the plan names: 0, 36,296 ns, 1.5 s, and 61 s plus 1 ns
+  checkEq "NiceDuration: 0" (toString (NiceDuration.mk 0)) "0.000000s"
+  checkEq "NiceDuration: 36,296 ns" (toString (NiceDuration.mk 36296)) "0.000036s"
+  checkEq "NiceDuration: 1.5 s" (toString (NiceDuration.mk 1500000000)) "1.500000s"
+  checkEq "NiceDuration: 61 s + 1 ns" (toString (NiceDuration.mk 61000000001)) "61.000000s"
+
+/-- `Stats`: `new` is all zero, each `add_*` adds to one statistic, and `+` sums them all. -/
+def statsChecks : TestM Unit := do
+  checkEq "Stats::new" Stats.new
+    { elapsed := ⟨0⟩, searches := 0, searchesWithMatch := 0, bytesSearched := 0,
+      bytesPrinted := 0, matchedLines := 0, «matches» := 0 }
+  let s := (((((((Stats.new.addElapsed 5).addSearches 1).addSearchesWithMatch 2).addBytesSearched 3
+    ).addBytesPrinted 4).addMatchedLines 6).addMatches 7)
+  checkEq "Stats add_*" s
+    { elapsed := ⟨5⟩, searches := 1, searchesWithMatch := 2, bytesSearched := 3,
+      bytesPrinted := 4, matchedLines := 6, «matches» := 7 }
+  checkEq "Stats +" (s + s)
+    { elapsed := ⟨10⟩, searches := 2, searchesWithMatch := 4, bytesSearched := 6,
+      bytesPrinted := 8, matchedLines := 12, «matches» := 14 }
+  checkEq "Stats + new" (s + Stats.new) s
+  checkEq "Stats add_ twice" ((Stats.new.addMatches 2).addMatches 3).«matches» 5
+  -- the clock in `Id`: no time passes
+  checkEq "MonadClock Id" (Id.run (MonadClock.monoNanosNow (m := Id))) 0
+
 def run : TestM Unit := do
+  niceDurationChecks
+  statsChecks
   -- custom_decimal_format
   for n in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20, 100, 123, 18446744073709551615] do
     checkEq s!"custom_decimal_format {n}" (String.fromUTF8! (DecimalFormatter.new n)) (toString n)

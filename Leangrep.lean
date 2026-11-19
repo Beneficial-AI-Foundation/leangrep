@@ -78,6 +78,8 @@ import Leangrep.Termcolor
 import Leangrep.Printer.Color
 import Leangrep.Printer.Api
 import Leangrep.Printer.Util
+import Leangrep.Printer.Stats
+import Leangrep.Printer.IO
 import Leangrep.Printer.Counter
 import Leangrep.Printer.Path
 import Leangrep.Printer.Standard

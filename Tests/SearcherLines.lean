@@ -167,6 +167,13 @@ def extra : TestM Unit := do
   checkEq "locate nul" (Lines.locate "a\x00bc\x00d".toUTF8 0 (m 3 3)) (m 2 5)
   let it := LineIter.new nl "x\n\ny".toUTF8
   checkEq "LineIter" (it.toArray.map String.fromUTF8!) #["x\n", "\n", "y"]
+  -- `Iterator::count`, used for `matched_lines` of the statistics
+  checkEq "LineIter.count" it.count 3
+  checkEq "LineIter.count empty" (LineIter.new nl .empty).count 0
+  checkEq "LineIter.count one terminator" (LineIter.new nl "\n".toUTF8).count 1
+  checkEq "LineIter.count no terminator" (LineIter.new nl "abc".toUTF8).count 1
+  checkEq "LineIter.count agrees with toArray" (LineIter.new nl "a\nb\n\n\nc\n".toUTF8).count
+    (LineIter.new nl "a\nb\n\n\nc\n".toUTF8).toArray.size
   let sm : SinkMatch := {
     lineTerm := .byte nl, absoluteByteOffset := 0, lineNumber := none,
     buffer := "zz\nab\ncd\nzz".toUTF8, bytesRangeInBuffer := m 3 9 }

@@ -1,5 +1,6 @@
 import Leangrep.GrepRegex
 import Leangrep.Printer
+import Leangrep.Printer.IO
 import Leangrep.Searcher.IO
 import Leangrep.Cli.Wtr
 import Leangrep.Core.Haystack
@@ -11,13 +12,12 @@ searcher and the printer together and searches one haystack at a time.
 Deliberate differences from the Rust:
 
 - `PatternMatcher` has one variant (PCRE2 is out of scope), so it is the Rust regex matcher.
-- `Printer` has no `JSON` variant until P11.8. Rust's writer parameter `W` is gone: a printer
+- `Printer` has no `JSON` variant until P11.8b. Rust's writer parameter `W` is gone: a printer
   owns its `Output` (D-005), and the worker holds the `StandardStream` it hands each search's
   output to once the search ends. A search that fails part way loses that file's output.
 - Left out with their skip-tier flags (SCOPE.md): the preprocessor (`--pre`, `--pre-glob`),
   decompression (`-z`), and so `CommandReaderBuilder`, `should_preprocess`,
   `search_preprocessor`, `should_decompress`, `search_decompress`.
-- `SearchResult` has no `stats` until P11.8.
 - `search_path` and `search_reader` (the free functions) are one `searchWith`, which takes the
   search to run on the printer's sink; Rust repeats the same body per printer and reader.
 - `search` returns the updated worker (Rust's `&mut self`), and errors as their message.
@@ -48,6 +48,8 @@ structure SearchWorkerBuilder where
 /-- `SearchResult`. -/
 structure SearchResult where
   hasMatch : Bool := false
+  /-- The statistics of this one search, if the printer keeps them (`--stats`). -/
+  stats : Option Leangrep.Printer.Stats := none
   deriving Inhabited
 
 /-- `SearchWorker`. -/
@@ -81,14 +83,16 @@ def searchWith (self : SearchWorker) (path : String)
     | .ok (sink, lineBuffer) =>
       let (bytes, p) := sink.standard.takeOutput
       self.wtr.write bytes
-      return .ok ({ hasMatch := sink.hasMatch }, { self with printer := .standard p, lineBuffer })
+      return .ok ({ hasMatch := sink.hasMatch, stats := sink.stats },
+        { self with printer := .standard p, lineBuffer })
   | .summary p =>
     match ← run (p.sinkWithPath self.matcher path) with
     | .error e => return .error e
     | .ok (sink, lineBuffer) =>
       let (bytes, p) := sink.summary.takeOutput
       self.wtr.write bytes
-      return .ok ({ hasMatch := sink.hasMatch }, { self with printer := .summary p, lineBuffer })
+      return .ok ({ hasMatch := sink.hasMatch, stats := sink.stats },
+        { self with printer := .summary p, lineBuffer })
 
 /-- `search`: binary detection by whether the haystack was given explicitly, then stdin or
 the file. -/

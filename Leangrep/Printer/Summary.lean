@@ -1,4 +1,5 @@
 import Leangrep.Printer.Util
+import Leangrep.Printer.Stats
 import Leangrep.Printer.Counter
 import Leangrep.Printer.Api
 
@@ -8,9 +9,8 @@ Port of `ripgrep/crates/printer/src/summary.rs`: `Summary` and `SummarySink`. Th
 
 Deliberate differences from Rust:
 - No hyperlinks (SCOPE.md): `write_path` only colours the path.
-- No `Stats` yet (P11.8): `stats` holds only the match count, the one statistic this printer
-  prints (`CountMatches`). It is `some` exactly when Rust creates a `Stats`, so the
-  quit-early rule is Rust's.
+- Time: `begin` and `finish` take the time as an argument, and the `Sink` instance reads it from
+  a `MonadClock` (`Printer/Stats.lean`, DECISIONS.md PR-4), where Rust calls `Instant::now()`.
 - The writes go straight to the printer's `CounterWriter` (Rust's `RefCell`): none can fail.
 - `binary_data` only logs in Rust; logging is not ported, so it does nothing.
 - `u64` counts are `Nat` (D-021).
@@ -43,14 +43,16 @@ structure SummarySink (M : Type) where
   path : Option PrinterPath
   matchCount : Nat := 0
   binaryByteOffset : Option Nat := none
-  -- ponytail: only `Stats::matches`, the full `Stats` is P11.8.
-  /-- The number of matches, counting each match on a line; `some` when Rust keeps `Stats`. -/
-  stats : Option Nat
+  /-- When `begin` ran, in nanoseconds on the clock. -/
+  startTime : Nat := 0
+  /-- The statistics of the searches on this sink; `some` when the configuration asks for them
+  or the kind needs them (`CountMatches` reads its count from them). -/
+  stats : Option Stats
 
 namespace Summary
 
-def newStats (self : Summary) : Option Nat :=
-  if self.config.stats || self.config.kind.requiresStats then some 0 else none
+def newStats (self : Summary) : Option Stats :=
+  if self.config.stats || self.config.kind.requiresStats then some Stats.new else none
 
 def sink {M : Type} (self : Summary) (matcher : M) : SummarySink M :=
   { matcher, summary := self, path := none, stats := self.newStats }
@@ -127,21 +129,33 @@ def matched (self : SummarySink M) (searcher : Searcher) (mat : SinkMatch) :
   let self := { self with
     matchCount := self.matchCount + (if isMultiLine then sinkMatchCount else 1) }
   match self.stats with
-  | some n => return (true, { self with stats := some (n + sinkMatchCount) })
+  | some st =>
+    let st := (st.addMatches sinkMatchCount).addMatchedLines mat.lines.count
+    return (true, { self with stats := some st })
   | none => return (!self.summary.config.kind.quitEarly, self)
 
-def begin (self : SummarySink M) (_searcher : Searcher) :
+/-- `begin`, at time `now` of the clock. -/
+def begin (self : SummarySink M) (_searcher : Searcher) (now : Nat) :
     Except SinkError (Bool × SummarySink M) :=
   if self.path.isNone && self.summary.config.kind.requiresPath then
     .error s!"output kind {self.summary.config.kind.debugName} requires a file path"
   else
     .ok (true, { self with
       summary := { self.summary with wtr := self.summary.wtr.resetCount },
-      matchCount := 0, binaryByteOffset := none })
+      startTime := now, matchCount := 0, binaryByteOffset := none })
 
-def finish (self : SummarySink M) (searcher : Searcher) (finish : SinkFinish) :
+/-- `finish`, at time `now` of the clock. -/
+def finish (self : SummarySink M) (searcher : Searcher) (finish : SinkFinish) (now : Nat) :
     Except SinkError (SummarySink M) := do
   let self := { self with binaryByteOffset := finish.binaryByteOffset }
+  -- Statistics first, as Rust does: a file that is squashed below still counts in them.
+  let self := match self.stats with
+    | none => self
+    | some st =>
+      let st := st.addElapsed (now - self.startTime) |>.addSearches 1
+      let st := if self.matchCount > 0 then st.addSearchesWithMatch 1 else st
+      let st := (st.addBytesSearched finish.byteCount).addBytesPrinted self.summary.wtr.count
+      { self with stats := some st }
   -- With binary detection set to quit, a file with binary data prints nothing, as a filter.
   if self.binaryByteOffset.isSome && searcher.binaryDetection.quitByte.isSome then
     return { self with matchCount := 0 }
@@ -153,17 +167,17 @@ def finish (self : SummarySink M) (searcher : Searcher) (finish : SinkFinish) :
       searcher
   | .countMatches =>
     if !showCount then return self
-    let some n := self.stats | unreachable! -- unreachable: CountMatches requires stats
-    return (self.writePathField.write (DecimalFormatter.new n)).writeLineTerm searcher
+    let some st := self.stats | unreachable! -- unreachable: CountMatches requires stats
+    return (self.writePathField.write (DecimalFormatter.new st.«matches»)).writeLineTerm searcher
   | .pathWithMatch => return if self.matchCount > 0 then self.writePathLine searcher else self
   | .pathWithoutMatch =>
     return if self.matchCount == 0 then self.writePathLine searcher else self
   | .quietWithMatch | .quietWithoutMatch => return self
 
-instance {m : Type → Type} [Monad m] : Searcher.Sink (SummarySink M) m where
+instance {m : Type → Type} [Monad m] [MonadClock m] : Searcher.Sink (SummarySink M) m where
   matched s searcher mat := pure (s.matched searcher mat)
-  begin s searcher := pure (s.begin searcher)
-  finish s searcher fin := pure (s.finish searcher fin)
+  begin s searcher := do pure (s.begin searcher (← MonadClock.monoNanosNow))
+  finish s searcher fin := do pure (s.finish searcher fin (← MonadClock.monoNanosNow))
 
 end SummarySink
 

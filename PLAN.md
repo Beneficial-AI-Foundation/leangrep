@@ -2041,7 +2041,7 @@ PR-4, accepted as its option A (A-15), gives the sinks a clock class. The elapse
 differ from run to run, so P11.8a adds a comparison mode to `scripts/difftest.sh` that
 normalises them and nothing else.
 
-### P11.8a `[ ]` Stats
+### P11.8a `[x]` Stats
 - Depends on: P9.5, P11.7 (one case uses `-U`)
 - Flag: `--stats`.
 - Rust: `printer/src/stats.rs` (all); `printer/src/util.rs:372-388` (`NiceDuration` and its
@@ -2107,6 +2107,13 @@ normalises them and nothing else.
   print `0 failed`; the unit tests above pass; the `stats` `STUB` row of PROGRESS.md is gone;
   PROGRESS.md records the time of `-n the reference/ripgrep/crates` before and after (two
   clock reads per file).
+- Note (session 100): done as written, with three additions. `t_stdin_timed FILE ARGS...` (the
+  stdin cases of `later-stats.sh` need it; `t_timed` has no stdin), `LineIter.count` in
+  `Searcher/Lines.lean` (Rust's `mat.lines().count()` without copying each line; 5 checks in
+  `searcher-lines`), and multi-line checks of `matched_lines` in `printer-standard` and
+  `printer-summary` (Rust's tests have none: only a multi-line match counts more than one
+  line, and a mutation making it always 1 survived the 28 ported tests). `later-stats.sh` has
+  112 cases. `print_stats`'s JSON branch is a `STUB` in `Core/Main.lean` (P11.8b).
 
 ### P11.8b `[ ]` JSON
 - Depends on: P11.8a, P11.7 (`r1095_crlf_empty_match` and the `-U` cases)

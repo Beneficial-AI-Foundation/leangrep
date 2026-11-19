@@ -1,5 +1,6 @@
 import Leangrep.Printer.Standard
 import Leangrep.Printer.Summary
+import Leangrep.Printer.Stats
 
 /-!
 The crate root of the grep-printer port (`ripgrep/crates/printer/src/lib.rs`): `api`, the
@@ -16,6 +17,7 @@ def api : Api Standard Summary StandardSink SummarySink where
     sinkWithPath := fun p m path => p.sinkWithPath m path
     sinkImpl := inferInstance
     hasMatch := StandardSink.hasMatch
+    stats := (·.stats)
     ofSink := (·.standard)
     hasWritten := Standard.hasWritten
     takeOutput := Standard.takeOutput }
@@ -25,6 +27,7 @@ def api : Api Standard Summary StandardSink SummarySink where
     sinkWithPath := fun p m path => p.sinkWithPath m path
     sinkImpl := inferInstance
     hasMatch := SummarySink.hasMatch
+    stats := (·.stats)
     ofSink := (·.summary)
     hasWritten := Summary.hasWritten
     takeOutput := Summary.takeOutput }

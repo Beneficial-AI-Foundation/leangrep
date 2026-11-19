@@ -614,6 +614,16 @@ file foo/bar/baz 'quux'
 t -l quux
 t_in foo -l quux
 
+# rgtest!(r2944_incorrect_bytes_searched)
+scratch
+file haystack 'foo1
+foo2
+foo3
+foo4
+foo5
+'
+t_timed --stats -m2 foo .
+
 # rgtest!(r2990_trip_over_trailing_dot)
 scratch
 file asdf/foo ''

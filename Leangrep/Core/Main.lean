@@ -15,8 +15,11 @@ Deliberate differences from the Rust:
   and `files` catch it where Rust matches on `BrokenPipe`, and `main` catches the rest, as
   `main.rs` does. Lean reports `EPIPE` as `resourceVanished` with code 32
   (`Cli.isBrokenPipe`).
-- `sort` over haystacks waits for P11.9 and `print_stats` for P11.8: `checkSupported` rejects
-  `--sort`, `--sortr` and `--stats` first.
+- `sort` over haystacks waits for P11.9, and `print_stats`'s JSON branch for P11.8b:
+  `checkSupported` rejects `--sort`, `--sortr` and `--json` first.
+- Times come from `IO.monoNanosNow` as nanoseconds (`started_at` is one), and the statistics go to
+  the stream the printer writes to (Rust's `searcher.printer().get_mut()`); an error writing
+  them is ignored, as Rust's `let _ =` does.
 - `generate` (`--generate`, skip tier) is rejected by `checkSupported` before it is reached.
 -/
 namespace Leangrep.Core
@@ -35,12 +38,34 @@ def buildWalk (args : HiArgs) : IO Ignore.Walk := do
   for err in errs do Messages.ignoreMessage (toString err)
   return walk
 
+/-- `print_stats`: the statistics as text, or, for `--json`, as one more JSON message. `started`
+is when ripgrep began working, on the monotonic clock. Errors are the caller's to ignore. -/
+def printStats (mode : SearchMode) (stats : Printer.Stats) (started : Nat)
+    (wtr : Cli.StandardStream) : IO Unit := do
+  let elapsed : Printer.NiceDuration := ⟨(← IO.monoNanosNow) - started⟩
+  if mode == .json then
+    -- STUB (P11.8b): the JSON summary message; the flag is rejected until then.
+    pure ()
+  else
+    wtr.write s!"
+{stats.«matches»} matches
+{stats.matchedLines} matched lines
+{stats.searchesWithMatch} files contained matches
+{stats.searches} files searched
+{stats.bytesPrinted} bytes printed
+{stats.bytesSearched} bytes searched
+{stats.elapsed.fractionalSeconds} seconds spent searching
+{elapsed.fractionalSeconds} seconds total
+".toUTF8
+
 /-- `search`: search every haystack the walk yields, in order. -/
 def search (args : HiArgs) (mode : SearchMode) : ExceptT String IO Bool := do
+  let startedAt ← IO.monoNanosNow
   let haystackBuilder := args.haystackBuilder
   let mut walk ← buildWalk args
   let mut matched := false
   let mut searched := false
+  let mut stats := args.stats
   let matcher ← ExceptT.mk (pure args.matcher)
   let wtr ← args.stdout
   let printer ← ExceptT.mk (pure (args.printer mode { ansi := wtr.ansi }))
@@ -65,8 +90,13 @@ def search (args : HiArgs) (mode : SearchMode) : ExceptT String IO Bool := do
     | .ok (.ok (searchResult, searcher')) =>
       searcher := searcher'
       matched := matched || searchResult.hasMatch
+      if let some total := stats then
+        let some one := searchResult.stats | unreachable! -- unreachable: a printer keeps statistics whenever `args.stats` is set
+        stats := some (total + one)
     if matched && args.quitAfterMatch then break
   if args.hasImplicitPath && !searched then eprintNothingSearched
+  if let some total := stats then
+    try printStats mode total startedAt wtr catch _ => pure ()
   return matched
 
 /-- `files`: print every haystack the walk yields. -/

@@ -1,4 +1,5 @@
 import Leangrep.Printer.Util
+import Leangrep.Printer.Stats
 import Leangrep.Printer.Counter
 import Leangrep.Printer.Api
 import Leangrep.Bstr.Unicode.Grapheme
@@ -23,7 +24,10 @@ Deliberate differences from Rust:
 - Rust's `&mut usize` match index, which `write_colored_matches` and `write_exceeded_line`
   advance and the multi-line paths carry from line to line, is a parameter and a result.
 - No hyperlinks (SCOPE.md): `write_path_hyperlink` is `write_path`, and the prelude's `start`
-  does nothing. No stats (P11.8).
+  does nothing.
+- Time: `begin` and `finish` take the time as an argument, and the `Sink` instance reads it from
+  a `MonadClock` (`Printer/Stats.lean`, DECISIONS.md PR-4), where Rust calls `Instant::now()`.
+  `finish` reads it before it writes the binary message, so that time is not counted.
 - `StandardImpl`'s writes run in `W`, a state over the printer's `CounterWriter` (Rust's
   `RefCell`), with `Except` for the matcher's errors and the stubs. A sink event runs one and
   stores the writer back in the sink's `Standard`.
@@ -56,6 +60,10 @@ structure StandardSink (M : Type) where
   binaryByteOffset : Option Nat := none
   needsMatchGranularity : Bool
   replacer : Replacer := Replacer.new
+  /-- When `begin` ran, in nanoseconds on the clock. -/
+  startTime : Nat := 0
+  /-- The statistics of the searches on this sink; `some` if the configuration asks for them. -/
+  stats : Option Stats := none
 
 namespace Standard
 
@@ -68,8 +76,11 @@ def needsMatchGranularity (self : Standard) : Bool :=
     || self.config.column || self.config.replacement.isSome || self.config.perMatch
     || self.config.onlyMatching || self.config.stats
 
+def newStats (self : Standard) : Option Stats :=
+  if self.config.stats then some Stats.new else none
+
 def sink {M : Type} (self : Standard) (matcher : M) : StandardSink M :=
-  { matcher, standard := self, path := none,
+  { matcher, standard := self, path := none, stats := self.newStats,
     needsMatchGranularity := self.needsMatchGranularity }
 
 def sinkWithPath {M : Type} (self : Standard) (matcher : M) (path : String) : StandardSink M :=
@@ -77,7 +88,7 @@ def sinkWithPath {M : Type} (self : Standard) (matcher : M) (path : String) : St
   else
     { matcher, standard := self,
       path := some ((PrinterPath.new path).withSeparator self.config.separatorPath),
-      needsMatchGranularity := self.needsMatchGranularity }
+      stats := self.newStats, needsMatchGranularity := self.needsMatchGranularity }
 
 def hasWritten (self : Standard) : Bool := self.wtr.totalCount > 0
 
@@ -550,6 +561,11 @@ def matched (self : StandardSink M) (searcher : Searcher) (mat : SinkMatch) :
   let self := { self with matchCount := self.matchCount + 1 }
   let self ← self.recordMatches searcher mat.buffer mat.bytesRangeInBuffer
   let self ← self.replace searcher mat.buffer mat.bytesRangeInBuffer
+  let self := match self.stats with
+    | some st =>
+      let st := (st.addMatches self.standard.«matches».size).addMatchedLines mat.lines.count
+      { self with stats := some st }
+    | none => self
   if searcher.binaryDetection.convertByte.isSome && self.binaryByteOffset.isSome then
     return (false, self)
   let self ← self.withWriter (StandardImpl.fromMatch searcher self mat).sink
@@ -576,25 +592,34 @@ def binaryData (self : StandardSink M) (_searcher : Searcher) (binaryByteOffset 
     Except SinkError (Bool × StandardSink M) :=
   .ok (true, { self with binaryByteOffset := some binaryByteOffset })
 
-def begin (self : StandardSink M) (_searcher : Searcher) :
+/-- `begin`, at time `now` of the clock. -/
+def begin (self : StandardSink M) (_searcher : Searcher) (now : Nat) :
     Except SinkError (Bool × StandardSink M) :=
   .ok (true, { self with
     standard := { self.standard with wtr := self.standard.wtr.resetCount },
-    matchCount := 0, binaryByteOffset := none })
+    startTime := now, matchCount := 0, binaryByteOffset := none })
 
-def finish (self : StandardSink M) (searcher : Searcher) (_finish : SinkFinish) :
-    Except SinkError (StandardSink M) :=
-  match self.binaryByteOffset with
-  | some offset => self.withWriter ((StandardImpl.new searcher self).writeBinaryMessage offset)
-  | none => .ok self
+/-- `finish`, at time `now` of the clock. -/
+def finish (self : StandardSink M) (searcher : Searcher) (finish : SinkFinish) (now : Nat) :
+    Except SinkError (StandardSink M) := do
+  let self ← match self.binaryByteOffset with
+    | some offset => self.withWriter ((StandardImpl.new searcher self).writeBinaryMessage offset)
+    | none => pure self
+  match self.stats with
+  | none => return self
+  | some st =>
+    let st := st.addElapsed (now - self.startTime) |>.addSearches 1
+    let st := if self.matchCount > 0 then st.addSearchesWithMatch 1 else st
+    let st := (st.addBytesSearched finish.byteCount).addBytesPrinted self.standard.wtr.count
+    return { self with stats := some st }
 
-instance {m : Type → Type} [Monad m] : Searcher.Sink (StandardSink M) m where
+instance {m : Type → Type} [Monad m] [MonadClock m] : Searcher.Sink (StandardSink M) m where
   matched s searcher mat := pure (s.matched searcher mat)
   context s searcher ctx := pure (s.context searcher ctx)
   contextBreak s searcher := pure (s.contextBreak searcher)
   binaryData s searcher off := pure (s.binaryData searcher off)
-  begin s searcher := pure (s.begin searcher)
-  finish s searcher fin := pure (s.finish searcher fin)
+  begin s searcher := do pure (s.begin searcher (← MonadClock.monoNanosNow))
+  finish s searcher fin := do pure (s.finish searcher fin (← MonadClock.monoNanosNow))
 
 end StandardSink
 

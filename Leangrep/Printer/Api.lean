@@ -1,5 +1,6 @@
 import Leangrep.Searcher.Sink
 import Leangrep.Printer.Color
+import Leangrep.Printer.Stats
 
 /-!
 The contract of the grep-printer port (PLAN.md Phase 1): the configurations of the standard
@@ -18,8 +19,9 @@ them to stdout.
 Added by their tasks, without changing anything else here: `colors` in both configurations
 and `ansi` in `Output` (P11.2). Changed by proposal: `sinkImpl` asks for
 `[Matcher.Captures Caps]` (P11.3, DECISIONS.md PR-2), the bound Rust's `Matcher` trait carries
-on its `Captures` type; the standard sink reads capture groups for `--replace`. Still left out: the `stats()` results of a sink (P11.8).
-`hyperlink` is skipped (SCOPE.md).
+on its `Captures` type; the standard sink reads capture groups for `--replace`; and
+`[MonadClock m]` (P11.8a, PR-4, A-15), since the sinks read the time in `begin` and `finish`.
+`PrinterApi` gains the `stats` getter of a sink (P11.8a). `hyperlink` is skipped (SCOPE.md).
 
 `Api` takes the types later tasks define as parameters (D-021): the printers (`Standard`,
 `Summary`) and their sinks, which hold the matcher's type.
@@ -142,9 +144,13 @@ structure PrinterApi (Config Printer : Type) (PrinterSink : Type → Type) where
     PrinterSink M
   /-- `impl Sink for ...Sink`, in any monad. -/
   sinkImpl : {M Caps MErr : Type} → {m : Type → Type} → [Matcher M Caps MErr] →
-    [Matcher.Captures Caps] → [ToString MErr] → [Monad m] → Searcher.Sink (PrinterSink M) m
+    [Matcher.Captures Caps] → [ToString MErr] → [Monad m] → [MonadClock m] →
+    Searcher.Sink (PrinterSink M) m
   /-- `has_match`: did the last search on this sink match? -/
   hasMatch : {M : Type} → PrinterSink M → Bool
+  /-- `stats`: the statistics of the searches on this sink, if the configuration asked for
+  them (or the summary kind needs them). -/
+  stats : {M : Type} → PrinterSink M → Option Stats
   /-- The printer back from a sink after its search (the end of Rust's `&mut` borrow). -/
   ofSink : {M : Type} → PrinterSink M → Printer
   /-- `has_written`: has any search written output? -/

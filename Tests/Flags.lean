@@ -508,6 +508,12 @@ def test_multiline_dotall : TestM Unit := do
   parsesTo n ["--multiline-dotall"] (·.multilineDotall) true
   parsesTo n ["--multiline-dotall", "--no-multiline-dotall"] (·.multilineDotall) false
 
+def test_stats : TestM Unit := do
+  let n := "test_stats"
+  parsesTo n [] (·.stats) false
+  parsesTo n ["--stats"] (·.stats) true
+  parsesTo n ["--stats", "--no-stats"] (·.stats) false
+
 def test_stop_on_nonmatch : TestM Unit := do
   let n := "test_stop_on_nonmatch"
   let both (l : LowArgs) := (l.multiline, l.stopOnNonmatch)
@@ -639,8 +645,8 @@ def laterLongNames : List String := ["byte-offset", "color", "colors", "context-
   "count-matches", "crlf", "dfa-size-limit", "field-context-separator", "field-match-separator",
   "include-zero", "max-columns", "max-columns-preview", "multiline", "multiline-dotall",
   "no-unicode", "null", "null-data",
-  "passthru", "path-separator", "pretty", "regex-size-limit", "replace", "stop-on-nonmatch",
-  "trim", "vimgrep"]
+  "passthru", "path-separator", "pretty", "regex-size-limit", "replace", "stats",
+  "stop-on-nonmatch", "trim", "vimgrep"]
 
 def accepted (args : List String) : Bool :=
   match parseLowRaw args >>= checkSupported with
@@ -875,6 +881,7 @@ def run : TestM Unit := do
   test_multiline
   test_multiline_dotall
   test_replace
+  test_stats
   test_stop_on_nonmatch
   test_text
   test_threads

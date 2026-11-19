@@ -487,7 +487,8 @@ A case file is a bash script in `testdata/diff/`, sourced by `scripts/difftest.s
 | `t_full ARGS...` | Like `t`, with stdout to `/dev/full`. Compares the exit code and stderr only. |
 | `t_head N ARGS...` | Like `t`, with stdout piped to `head -n N`. Compares head's output, the binary's exit code and stderr. |
 | `t_closed ARGS...` | Like `t`, with stdin closed instead of `/dev/null`. |
-| `t_timed ARGS...` | **Planned (PLAN.md P11.8a), not in the script yet.** Like `t`, but both stdouts are normalised before they are compared: only the numbers of the `--stats` lines `… seconds spent searching` and `… seconds total`, and the `secs`, `nanos` and `human` values of JSON duration objects, in both key orders (DECISIONS.md D-025). For every case with `--stats` or `--json`. |
+| `t_timed ARGS...` | Like `t`, but both stdouts go through one normaliser (`normalise` in the script, a `sed`) before they are compared. It replaces only the numbers of the two `--stats` lines `… seconds spent searching` and `… seconds total`, and the `secs`, `nanos` and `human` values of JSON duration objects, in both key orders (DECISIONS.md D-025); every other byte, such as `bytes printed` and the shape of each line, is still compared exactly. For every case with `--stats` or `--json`. Checked as P10R.1 checked the harness: with `LEANGREP` set to rg, `later-stats.sh` and the rgtest files pass three runs in a row, and a wrapper that appends a character to the `bytes searched` line fails 106 of its 112 cases. |
+| `t_stdin_timed FILE ARGS...` | `t_timed` with stdin read from `FILE`, as `t_stdin`. |
 
 Anything else bash offers (`mkdir`, `ln -s`, variables) may be used between those calls; the
 work directory is `$dir`.
@@ -504,10 +505,9 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `rgtest-multiline.sh` (8 at P11.7), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
+`core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `rgtest-multiline.sh` (8 at P11.7), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total. Planned in session 96
-(PLAN.md P11.5 to P11.8b), not yet written: `later-stats.sh` (P11.8a), `later-json.sh` and
-`rgtest-json.sh` (P11.8b).
+(PLAN.md P11.5 to P11.8b), not yet written: `later-json.sh` and `rgtest-json.sh` (P11.8b).
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
 `rg 'needle(' README.md` and `rg needle does-not-exist.txt` rg itself prints nothing, writes to
@@ -591,7 +591,8 @@ oracle, so the case checks more than the Rust test did (exit code and stderr pre
 9. A test that passes `-j2` and prints the matches of several files is ported without `-j2`:
    rg's order of those files then changes from run to run, and the harness's `-j1` fixes it.
    Keep `-j2` when the output does not depend on the order (only statistics, a count).
-   (Session 96, D-025: `f411_parallel_search_stats` and `f411_parallel_quiet_search_stats`.)
+   (Session 96, D-025: `f411_parallel_search_stats` and `f411_parallel_quiet_search_stats`,
+   ported in P11.8a.)
 10. A test with one command that needs a flag of a later task is ported without that
    command, and the later task's line in PLAN.md names it (`f740_passthru`'s `-f` command,
    P11.5 and P11.11).
@@ -608,8 +609,8 @@ one column.
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
 | `misc.rs` | 95 | 68 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a, 4 in P11.5) | 16 | 11 |
-| `feature.rs` | 82 | 54 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7) | 20 | 8 |
-| `regression.rs` | 110 | 88 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7) | 16 | 6 |
+| `feature.rs` | 82 | 58 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a) | 16 | 8 |
+| `regression.rs` | 110 | 89 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a) | 15 | 6 |
 | `binary.rs` | 29 | 20 (P10.6) | 1 | 8 |
 | `multiline.rs` | 8 | 8 (P11.7) | 0 | 0 |
 | `json.rs` | 9 | 0 | 8 | 1 |
@@ -633,10 +634,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `f45_precedence_internal` (`--ignore-file`, P11.10); `f1414_no_require_git`,
   `f1420_no_ignore_exclude`, `f1466_no_ignore_files`, `f1138_no_ignore_dot` (`--sort` with
   P11.10's flags; P11.9 and P11.10); `f263_sort_files`, `f263_sort_files_reverse`,
-  `f2361_sort_nested_files` (`--sort-files`, `--sortr`, `--sort`, P11.9);
-  `f411_single_threaded_search_stats`,
-  `f411_parallel_search_stats`, `f411_single_threaded_quiet_search_stats`,
-  `f411_parallel_quiet_search_stats` (`--stats`, P11.8a).
+  `f2361_sort_nested_files` (`--sort-files`, `--sortr`, `--sort`, P11.9).
 - `regression.rs`, first 55 (P10.4): `r210` (a file name
   that is not valid UTF-8, P11.15); `r228` (`--ignore-file`, P11.10; it only checks the exit
   code, which the "flag is not supported" error would pass by accident); `r391` (`--follow`,
@@ -646,8 +644,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `r1334_invert_empty_patterns`, `r1334_crazy_literals` (`-f`, P11.11);
   `r1389_bad_symlinks_no_biscuit`,
   `r1446_respect_excludes_in_worktree`, `r2198` (`--sort`, P11.9);
-  `r2944_incorrect_bytes_searched`
-  (`--stats`, P11.8a); `r3179_global_gitignore_cwd` (`--ignore-file`, P11.10).
+  `r3179_global_gitignore_cwd` (`--ignore-file`, P11.10).
 - `binary.rs` (P10.6): `matching_files_inconsistent_with_count` (`--sort`, P11.9).
 - `json.rs`: `basic`, `replacement`, `quiet_stats`, `notutf8_file`, `crlf`,
   `r1095_missing_crlf`, `r1095_crlf_empty_match` (`--json`, P11.8b); `notutf8` (a file name

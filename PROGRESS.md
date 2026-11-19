@@ -11,7 +11,7 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 |---|---|---|
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8b |
-| `Leangrep/Core/Flags/Defs.lean` (`stats`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.8a |
+| `Leangrep/Core/Main.lean` (`printStats`) | The JSON branch (`--json`'s summary message) prints nothing (unreachable: `checkSupported` rejects `--json`). | P11.8b |
 | `Leangrep/Core/Flags/Defs.lean` (`follow`, `maxFilesize`, `sort`, `sortFiles`, `sortr`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.9 |
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
 | `Leangrep/Core/Flags/Defs.lean` (`blockBuffered`, `lineBuffered`, `noConfig`, `noIgnoreMessages`, `noMessages`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.11 |
@@ -4671,3 +4671,75 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   `fn\s+\w+` (rg: 0.01 s), and both print 220 lines in total; the per-match copies of
   "Sub-slice copies" do not show on files of this size.
 - Next: **P11.8a** (stats; depends on P9.5 and P11.7, both done).
+
+### Session 100: 2026-11-19: P11.8a Stats
+
+- Did:
+  - `Printer/Stats.lean` (new): `Stats` (counts as `Nat`, `elapsed` a `NiceDuration`), its
+    `add_*` and `Stats.add` with `Add`, and `class MonadClock m` (`monoNanosNow`) with the `Id`
+    instance (returns 0). `Printer/IO.lean` (new): `instance : MonadClock IO` from
+    `IO.monoNanosNow`. Both are in the root `Leangrep.lean`.
+  - `Printer/Util.lean`: `NiceDuration` (nanoseconds) and its `Display`, `{:0.6}s`, rounded from
+    integers (a `ponytail:` marker: ties at the seventh decimal can round the other way in
+    Rust; a throwaway Rust program gave 500 ns as `0.000000` and 123,456,500 ns as `0.123456`,
+    ours `0.000001` and `0.123457`; no other value tried differs).
+  - `Printer/Standard.lean`, `Printer/Summary.lean`: `stats : Option Stats` and `startTime` in
+    both sinks, with Rust's updates in `matched`, `begin` and `finish` (the standard sink
+    writes the binary message first; the summary sink updates the statistics before it
+    squashes a binary file, so that file still counts). `begin` and `finish` take the time as
+    an argument, and the `Sink` instances read it from `MonadClock`. The summary sink's
+    `Option Nat` is gone: `CountMatches` reads `Stats.matches`. `Printer/Api.lean`:
+    `PrinterApi.stats`, and `[MonadClock m]` on `sinkImpl` (PR-4, A-15); `Printer.lean` fills
+    the field. `Searcher/Lines.lean`: `LineIter.count` (Rust's `mat.lines().count()`).
+  - `Core/Flags/HiArgs.lean`: `stats : Option Stats`. `Core/Search.lean`: `SearchResult.stats`
+    from each sink. `Core/Main.lean`: `startedAt`, the sum over searches, `printStats` (the
+    text form, written to the printer's stream, errors ignored as Rust's `let _ =`; its JSON
+    branch is a `STUB`). `Core/Flags/Defs.lean`: `--stats`/`--no-stats` update and supported;
+    the header counts 23 stub updates.
+  - `scripts/difftest.sh`: `t_timed` and `t_stdin_timed` with a `normalise` function (a `sed`
+    that replaces only the numbers of the two time lines and of JSON duration objects in both
+    key orders). TESTING.md section 4 documents them.
+  - Tests: `printer-util` (`NiceDuration` of the plan's four values and 13 more, `Stats`),
+    `printer-standard` (`reports_stats`, `reports_stats_multiple` in `IO`, and ours: stats off,
+    context, a quit-mode binary file, a multi-line match), `printer-summary` (`quiet_with_stats`
+    whole, ours: the statistics of that search, `-c` with statistics, a squashed binary file, a
+    multi-line match), `flags` (`test_stats`, `stats` in the tier list), `searcher-lines`
+    (`LineIter.count`). `testdata/diff/later-stats.sh` (new, 112 cases), 5 rgtests: 4 in
+    `rgtest-feature.sh`, 1 in `rgtest-regression.sh`.
+  - Probes on rg that the port matches: `-c --stats` prints `0 bytes printed` (the sink takes
+    `bytes_printed` before `finish` writes the count); `-q --stats` searches every file; a
+    quit-mode binary file `a\nb\0a\n` is `2 bytes searched` (`6` when named). Nothing in the
+    port needed changing after the case file ran, except that two cases used flags of later
+    tasks (`-L`, `--type-list`) and were dropped.
+  - TESTING.md (status table, waiting lists, case-file counts), PORT_MAP.md, SCOPE.md (the
+    `--stats` note) follow.
+- Tests:
+  - `lake build`: `Build completed successfully (337 jobs).`
+  - `lake test`: exit 0, all 42 suites 0 failed (not timed). `printer-standard: 120 passed, 0
+    failed, 0 skipped` (100 before); `flags: 1523 passed, 0 failed, 0 skipped` (1524 before:
+    +3 for `test_stats`, and the `--stats` forms leave the "rejected" loop for the "accepted"
+    one; the net change of -1 was not itemised);
+    `printer-util: 94`, `printer-summary: 37`, `searcher-lines: 135`. Skips unchanged: `regex`
+    2800, `automata-determinize` 46. (`lake test` ran before the multi-line checks and the
+    `LineIter.count` checks were added; the suites they touch were run again, as above.)
+  - `scripts/difftest.sh`: `difftest: 1102 passed, 1 failed` (985 before: +112 +4 +1); the 1 is
+    the known `later.sh` `-L` case (P11.9). `later-stats.sh` alone: `112 passed, 0 failed`;
+    `rgtest-feature.sh` and `rgtest-regression.sh`: `226 passed, 0 failed`.
+  - The harness, as P10R.1 checked it: with `LEANGREP` set to rg, `later-stats.sh` and the two
+    rgtest files pass three runs in a row; a wrapper that appends `!` to the `bytes searched`
+    line fails 106 of the 112 cases.
+  - `scripts/lint.sh`: `lint: ok` (it caught `unreachable!` without its trailing comment, and the
+    word `IO` in a pure-core header; both fixed).
+  - Mutations, then reverted: `matched_lines` always 1 in the standard sink: survived the 28
+    ported tests, caught by the new multi-line check (1 failed); the same in the summary sink: 1
+    failed; summary statistics skipped for a binary-squashed file: 1 failed; `bytes_printed`
+    always 0 in the standard sink: 3 failed.
+- Time of `leangrep -j1 --no-mmap -n the .` in `reference/ripgrep/crates` (136 files, three
+  runs each): before this task 0.59, 0.61, 0.60 s; after 0.61, 0.62, 0.64 s, so the two clock
+  reads per file cost about 3 % (the build is the HEAD of session 99, in a throwaway worktree).
+  The output is identical (same md5). With `--stats`: 0.78, 0.78, 0.76 s, since statistics
+  turn on per-match positions (`needs_match_granularity`, as in rg).
+- Not done, open problems: none for this task. `print_stats`'s JSON branch waits for P11.8b.
+- Stubs: the `stats` row removed; a row for `Core/Main.lean` (`printStats`, JSON branch) added.
+  Performance notes: none added.
+- Next: **P11.8b** (JSON; depends on P11.8a and P11.7, both done).
