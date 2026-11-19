@@ -424,6 +424,18 @@ fn dense_dfa() {
                         .unwrap();
                 }
                 write!(r, ",\"state_len\":{state_len}").unwrap();
+                let (buf, pad) = dfa.to_bytes_little_endian();
+                let dense = &buf[pad..];
+                write!(r, ",\"dense_len\":{},\"dense_hash\":\"{:016x}\"", dense.len(), fnv1a64(dense))
+                    .unwrap();
+                match dfa.to_sparse() {
+                    Err(e) => write!(r, ",\"sparse_error\":{}", json_str(&e.to_string())).unwrap(),
+                    Ok(sp) => {
+                        let s = sp.to_bytes_little_endian();
+                        write!(r, ",\"sparse_len\":{},\"sparse_hash\":\"{:016x}\"", s.len(), fnv1a64(&s))
+                            .unwrap();
+                    }
+                }
             }
         }
         r.push('}');

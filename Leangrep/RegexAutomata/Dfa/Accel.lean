@@ -1,4 +1,5 @@
 import Leangrep.Memchr
+import Leangrep.RegexAutomata.Util.Wire
 
 /-!
 Port of `regex-automata-0.4.15/src/dfa/accel.rs:93-127`: the two searches an accelerated
@@ -11,11 +12,12 @@ Deliberate differences from Rust:
 - An `Accel` is its needles (a `ByteArray` of one to three bytes); Rust's eight-byte array
   (the length, the needles, zero padding) is written out only by `Accels.add`.
 - `Accels` is the owned form only, its `u32`s in an `Array` (Rust: `Vec<AccelTy>`), each
-  read as four little-endian bytes (D-024). Its reader, `validate`, `Debug` and `write_to`
-  come with P16.4 if needed.
+  read as four little-endian bytes (D-024). P16.4 added `write_to`; its reader, `validate`
+  and `Debug` are not ported (nothing reads a dense DFA, D-024).
 -/
 namespace Leangrep.RegexAutomata.Dfa.Accel
 open Leangrep.Memchr
+open Leangrep.RegexAutomata.Util.Wire
 
 /-- `ACCEL_CAP`: the bytes an accelerator takes in the table. -/
 def ACCEL_CAP : Nat := 8
@@ -51,6 +53,15 @@ def asBytes (self : Accels) : ByteArray := Id.run do
   return out
 
 def memoryUsage (self : Accels) : Nat := self.accels.size * 4
+
+def writeToLen (self : Accels) : Nat := self.accels.size * 4
+
+/-- `write_to`: the count then the accelerators; both are `asBytes`, little-endian. -/
+def writeTo (self : Accels) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) :=
+  let nwrite := self.writeToLen
+  if dst.size - off < nwrite then .error (.bufferTooSmall "accelerators")
+  else .ok (self.asBytes.copySlice 0 dst off nwrite, nwrite)
 
 /-- `needles`: the needles of accelerator `i`. -/
 def needles (self : Accels) (i : Nat) : ByteArray :=

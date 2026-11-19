@@ -164,8 +164,10 @@ function (`dfaEngine`, the test's own options as a `Dense.Config`). Each is a
   run` for each.
 - Also as built (P16.3): `dfa-minimized_default` and `dfa-minimized_no_byte_class`, the same
   way, with the same skips.
-- Planned: `dfa-sparse_unminimized_default`, `dfa-sparse_serialization_unminimized_default` (P16.4),
-  the same way.
+- Also as built (P16.4): `dfa-sparse_unminimized_default` (both DFAs through `to_sparse`) and
+  `dfa-sparse_serialization_unminimized_default` (then written to bytes and read back by
+  `Sparse.DFA.fromBytes`, once at compile time where Rust reads them again for each test),
+  with the same skips.
 - Not planned: `unminimized_prefilter` and `sparse_unminimized_prefilter` (prefilters, Phase
   12), `unminimized_nfa_shrink` (`range_trie.rs`, D-024), `serialization_unminimized_default`
   (no dense reader, P16.4).
@@ -352,7 +354,9 @@ given. Built by `dense::Builder::build_many` (captures off). P16.1: the patterns
 `nfa-corpus.txt` without a Unicode word boundary, then start kinds, match kinds, `each`, byte
 classes, line anchors and word assertions, quit bytes, edge cases, size limits: 168 records.
 P16.2: 47 lines with `accelerate` (Unicode and byte-level classes, so that normal, match and
-start states loop on all but one to four bytes or a space): 215 records.
+start states loop on all but one to four bytes or a space): 215 records. P16.3: the
+`minimize` lines: 401 records. P16.4: no new lines; every record of a built DFA gains its
+serialised bytes.
 
 | Field | Meaning |
 |---|---|
@@ -360,6 +364,12 @@ start states loop on all but one to four bytes or a space): 215 records.
 | `debug`, or `debug_len` and `debug_hash` | The `{:#?}` form (premultiplied IDs), verbatim up to 2,000 bytes. Compared with `DFA.toDebug (alternate := true)`. |
 | `state_len` | From the `Debug` form. |
 | or `error` | The `BuildError`'s `Display`. |
+| `dense_len`, `dense_hash` | `to_bytes_little_endian` of the DFA, after Rust's alignment padding (P16.4). Compared with `DFA.toBytesLittleEndian`. |
+| `sparse_len`, `sparse_hash`, or `sparse_error` | `to_sparse` then `to_bytes_little_endian`, or the `to_sparse` error. |
+
+`automata-dfa` also compares three DFAs with bstr's files byte for byte (`testdata/dfa/`,
+P16.4): `whitespace_anchored_fwd` and `_rev` (`\s+`), `regional_indicator_rev`
+(`\p{gcb=Regional_Indicator}`, reversed), each built with `minimize` and anchored starts.
 
 ### `graphemes.jsonl` (suite `bstr-grapheme`)
 
@@ -378,12 +388,7 @@ inside and after a cluster. 869 records. The oracle links bstr with its `unicode
 
 ### Planned golden files and test data (session 80; PLAN.md Phases 14 to 16)
 
-Nothing in this table exists yet. The task named builds the subcommand, adds its line to
-`scripts/gen-golden.sh` and replaces its row here with a section like those above.
-
-| File | Subcommand | Task | Corpus | Compared with |
-|---|---|---|---|---|
-| `dfa.jsonl` (exists since P16.1, above) | `dfa` | P16.2 to P16.4 extend it | `scripts/dfa-corpus.txt` | From P16.4 also the serialised bytes (length and hash) of the dense DFA and of its sparse form. |
+None left: P16.4 added the last planned fields to `dfa.jsonl` (above).
 
 The oracle's regex-automata features grow with them: `dfa-search` (P15.3, done), `dfa-build`
 (P16.1, done). Neither adds a crate (built offline against `reference/` in session 80).

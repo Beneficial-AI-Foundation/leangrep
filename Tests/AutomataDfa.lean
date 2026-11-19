@@ -38,6 +38,14 @@ none); `quit_fwd` (its first assertion), `quit_rev` and `unicode_word_implicitly
 P16.3: the corpus lines with `minimize`, among them a minimized twin of every line without
 `accelerate` or `minimize` whose DFA has a match state; `minimize_sets_correct_match_states`
 of `tests/dfa/regression.rs`.
+
+P16.4: every corpus line's dense and sparse serialisations (length and FNV-1a hash) against
+the records; three DFAs built here equal to bstr's files byte for byte; a sparse DFA read
+back from its bytes writes the same bytes; `heuristic_unicode_forward`,
+`heuristic_unicode_reverse` and `regression_start_state_not_match` of `sparse.rs`, and
+`universal_start_search` of `tests/dfa/api.rs`. Not ported (no dense reader, D-024):
+`roundtrip_never_match`, `roundtrip_always_match`, `regression_validation_order` and
+`regression_start_state_not_match` of `dense.rs`.
 -/
 namespace Tests.AutomataDfa
 open Leangrep.RegexAutomata (Input StateID PatternID Anchored)
@@ -510,6 +518,8 @@ def denseGolden : TestM Unit := do
   -- What the agreeing accelerated lines cover: needle counts, and kinds of accelerated state.
   let mut accelKinds : Array String := #[]
   let mut limits : Array String := #[]
+  let mut bytesAgreed := 0
+  let mut builtCount := 0
   for j in records do
     let r : Except String _ := do
       let opts ← j.getObjValAs? String "options"
@@ -522,11 +532,23 @@ def denseGolden : TestM Unit := do
     | .error e => fail "dfa record" s!"{e}: {j.compress}"
     | .ok (opts, patterns, (text, stateLen), builder) =>
       let built := builder.buildMany patterns
+      if built.toBool then builtCount := builtCount + 1
       let (actual, actualLen) := denseOutcome built
       let name := s!"dfa {opts} {patterns}"
       let ok := text.matches actual && actualLen == stateLen
       check name ok s!"got {actualLen} {actual}\nexpected {stateLen} {repr text}"
       if let .ok dfa := built then
+        let dense := dfa.toBytesLittleEndian
+        let sparse := dfa.toSparse.toOption.map (·.toBytesLittleEndian)
+        let hashed (b : ByteArray) := Golden.Text.hashed b.size (Golden.fnv1a64 b)
+        let actualBytes := (hashed dense, sparse.map hashed)
+        match (do pure (← Golden.Text.fromJson? j "dense", ← Golden.Text.fromJson? j "sparse") :
+            Except String _) with
+        | .ok (d, s) =>
+          let ok := actualBytes == (d, some s)
+          check s!"{name}: dense and sparse bytes" ok s!"got {repr actualBytes}"
+          if ok then bytesAgreed := bytesAgreed + 1
+        | .error e => fail s!"{name}: bytes record" e
         let valid := (dfa.special.validate : Except DeserializeError PUnit.{1}).toBool &&
           (dfa.special.validateStateLen dfa.stateLen dfa.stride2 :
             Except DeserializeError PUnit.{1}).toBool
@@ -555,6 +577,8 @@ def denseGolden : TestM Unit := do
             (dfa.accels.len == accelerated.size) s!"{dfa.accels.len} {accelerated.size}"
       if ok && ((opts.splitOn "-size").length > 1) then
         limits := limits.push s!"{(opts.splitOn "=")[0]!} {if stateLen.isNone then "fails" else "builds"}"
+  check "every built line's serialisations agree" (bytesAgreed == builtCount && builtCount ≥ 300)
+    s!"{bytesAgreed} of {builtCount}"
   check "at least 80 lines without acceleration agree" (agreed ≥ 80) s!"{agreed}"
   check "at least 30 lines with acceleration agree" (accelAgreed ≥ 30) s!"{accelAgreed}"
   check "at least 40 lines with minimize agree" (minAgreed ≥ 40) s!"{minAgreed}"
@@ -637,6 +661,92 @@ def denseTests : TestM Unit := do
     (searchWith ((Builder.new.configure { startKind := some .anchored, minimize := some true }).build gcb)
       (trySearchFwd · ((Input.new (bytes [0xE2])).setAnchored .yes))) "null"
 
+/-! ### P16.4: serialisation and the sparse conversion -/
+
+/-- Three DFAs built as bstr built its files (`minimize`, anchored starts, every other option
+at its default), equal to them byte for byte. -/
+def bstrFiles : TestM Unit := do
+  let anchoredMin : Leangrep.RegexAutomata.Dfa.Dense.Config :=
+    { minimize := some true, startKind := some .anchored }
+  for (file, pattern, reverse) in [("whitespace_anchored_fwd", "\\s+", false),
+      ("whitespace_anchored_rev", "\\s+", true),
+      ("regional_indicator_rev", "\\p{gcb=Regional_Indicator}", true)] do
+    let expected ← dfaFile s!"{file}.littleendian.dfa"
+    match ((Builder.new.configure anchoredMin).thompson' { reverse := some reverse }).build pattern with
+    | .error e => fail s!"bstr {file}" s!"build error {e}"
+    | .ok dfa =>
+      let got := dfa.toBytesLittleEndian
+      check s!"bstr {file}: byte for byte ({expected.size} bytes)" (got == expected)
+        s!"got {got.size} bytes"
+
+def sparseTests : TestM Unit := do
+  let searchWith (d : Except Leangrep.RegexAutomata.Dfa.Dense.BuildError Sparse.DFA)
+      (f : Sparse.DFA → Except Leangrep.RegexAutomata.MatchError (Option Leangrep.RegexAutomata.HalfMatch)) :=
+    match d with
+    | .ok d => searchResult (f d)
+    | .error e => s!"build error {e}"
+  -- `heuristic_unicode_forward` and `heuristic_unicode_reverse` of `sparse.rs`: both build
+  -- the reverse DFA, as Rust's do.
+  let heur := ((Builder.new.configure { unicodeWordBoundary := some true }).thompson'
+    { reverse := some true } |>.build "\\b[0-9]+\\b") >>= (·.toSparse)
+  let quitB2 := searchResult (.error (.new (.quit 0xB2 1)))
+  let quitCE := searchResult (.error (.new (.quit 0xCE 3)))
+  let beta123 := (Input.new "β123".toUTF8).setRange 2
+  let n123beta := (Input.new "123β".toUTF8).setRange 0 3
+  checkEq "heuristic_unicode_forward"
+    [searchWith heur (trySearchFwd · beta123), searchWith heur (trySearchFwd · n123beta)]
+    [quitB2, quitCE]
+  checkEq "heuristic_unicode_reverse"
+    [searchWith heur (trySearchRev · beta123), searchWith heur (trySearchRev · n123beta)]
+    [quitB2, quitCE]
+  -- `regression_start_state_not_match` of `sparse.rs`: every start ID set to the first
+  -- match state; reading the bytes back fails.
+  match Dense.DFA.new "abc" >>= (·.toSparse) with
+  | .error e => fail "regression_start_state_not_match" s!"build error {e}"
+  | .ok dfa =>
+    let mut table := dfa.st.table
+    for i in [0:table.size / 4] do
+      table := (writeStateId dfa.special.minMatch table (i * 4)).1
+    let bad := { dfa with st := { dfa.st with table } }.toBytesLittleEndian
+    check "regression_start_state_not_match" (Sparse.DFA.fromBytes bad).toBool.not
+    -- A round trip: read back, the DFA writes the same bytes.
+    let good := dfa.toBytesLittleEndian
+    check "sparse round trip"
+      ((Sparse.DFA.fromBytes good).toOption.map (·.1.toBytesLittleEndian) == some good)
+  -- `universal_start_search` of `tests/dfa/api.rs`, on the dense DFA and its sparse form.
+  let find {A} [Automaton A] (dfa : A) (haystack : ByteArray) : String := Id.run do
+    let some start := Automaton.universalStartState dfa .no | return "no universal start"
+    let mut state := start
+    let mut lastMatch : Option (Nat × Nat) := none
+    for i in [0:haystack.size] do
+      let b := haystack[i]!
+      state := Automaton.nextState dfa state b
+      if Automaton.isSpecialState dfa state then
+        if Automaton.isMatchState dfa state then
+          lastMatch := some ((Automaton.matchPattern dfa state 0).asUsize, i)
+        else if Automaton.isDeadState dfa state then
+          return s!"{lastMatch}"
+        else if Automaton.isQuitState dfa state then
+          if lastMatch.isSome then return s!"{lastMatch}"
+          return s!"quit {b} {i}"
+    state := Automaton.nextEoiState dfa state
+    if Automaton.isMatchState dfa state then
+      lastMatch := some ((Automaton.matchPattern dfa state 0).asUsize, haystack.size)
+    return s!"{lastMatch}"
+  let hay := "123 foobar 4567"
+  for (pats, from_, pat, off) in [(#["[a-z]+"], 0, 0, 10), (#["[0-9]{4}"], 0, 0, 15),
+      (#["[a-z]+", "[0-9]+"], 0, 1, 3), (#["[a-z]+", "[0-9]+"], 3, 0, 7),
+      (#["[a-z]+", "[0-9]+"], 10, 1, 5)] do
+    let h := (hay.toUTF8.extract from_ hay.utf8ByteSize)
+    let expected := s!"{some (pat, off)}"
+    match Dense.DFA.newMany pats with
+    | .error e => fail "universal_start_search" s!"build error {e}"
+    | .ok dfa =>
+      checkEq s!"universal_start_search dense {pats} {from_}" (find dfa h) expected
+      match dfa.toSparse with
+      | .error e => fail "universal_start_search" s!"to_sparse error {e}"
+      | .ok sp => checkEq s!"universal_start_search sparse {pats} {from_}" (find sp h) expected
+
 end Dense
 
 def run : TestM Unit := do
@@ -654,5 +764,7 @@ def run : TestM Unit := do
   accelAndQuit
   denseGolden
   denseTests
+  bstrFiles
+  sparseTests
 
 end Tests.AutomataDfa

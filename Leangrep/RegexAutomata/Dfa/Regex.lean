@@ -1,5 +1,6 @@
 import Leangrep.RegexAutomata.Dfa.Determinize
 import Leangrep.RegexAutomata.Dfa.Search
+import Leangrep.RegexAutomata.Dfa.Sparse
 import Leangrep.RegexAutomata.Util.Iter
 
 /-!
@@ -8,7 +9,7 @@ finds where a match ends and a reverse one, anchored, that finds where it starts
 
 Deliberate differences from Rust:
 - `Regex` is generic over any `Automaton` with no default; `Builder.buildMany` gives dense
-  DFAs. The sparse builders (`new_sparse`, `build_many_sparse`) come with P16.4.
+  DFAs, `Builder.buildManySparse` sparse ones (P16.4).
 - `is_match`, `find` and the iterator turn a search error into a panic in Rust; here they
   return it (`Except MatchError`), as `try_search` does.
 - `find_iter` returns an iterator value whose `next` gives the match and the rest
@@ -96,6 +97,15 @@ def buildMany (self : Regex.Builder) (patterns : Array String) : Except BuildErr
 def build (self : Regex.Builder) (pattern : String) : Except BuildError (Regex DFA) :=
   self.buildMany #[pattern]
 
+/-- `build_many_sparse`: `build_many`, then both DFAs to sparse. -/
+def buildManySparse (self : Regex.Builder) (patterns : Array String) :
+    Except BuildError (Regex Sparse.DFA) := do
+  let re ← self.buildMany patterns
+  return { forward := ← re.forward.toSparse, reverse := ← re.reverse.toSparse }
+
+def buildSparse (self : Regex.Builder) (pattern : String) : Except BuildError (Regex Sparse.DFA) :=
+  self.buildManySparse #[pattern]
+
 def buildFromDfas (_ : Regex.Builder) (forward reverse : A) : Regex A := { forward, reverse }
 
 def «syntax» (self : Regex.Builder) (config : SyntaxConfig) : Regex.Builder :=
@@ -114,6 +124,9 @@ namespace Regex
 def builder : Regex.Builder := .new
 def new (pattern : String) : Except BuildError (Regex DFA) := Builder.new.build pattern
 def newMany (patterns : Array String) : Except BuildError (Regex DFA) := Builder.new.buildMany patterns
+def newSparse (pattern : String) : Except BuildError (Regex Sparse.DFA) := Builder.new.buildSparse pattern
+def newManySparse (patterns : Array String) : Except BuildError (Regex Sparse.DFA) :=
+  Builder.new.buildManySparse patterns
 
 end Regex
 

@@ -7,14 +7,19 @@ import Leangrep.RegexAutomata.Dfa.Dense
 import Leangrep.RegexAutomata.Dfa.Automaton
 
 /-!
-Port of `regex-automata-0.4.15/src/dfa/sparse.rs`, the reading half: a sparse DFA read from
-its serialised bytes (`from_bytes`), its states, its start table, its `Debug` form and the
-methods of its `Automaton` impl that are not searches (`:1119-1247`).
+Port of `regex-automata-0.4.15/src/dfa/sparse.rs`: a sparse DFA read from its serialised
+bytes (`from_bytes`), its states, its start table, its `Debug` form and the methods of its
+`Automaton` impl that are not searches (`:1119-1247`). P16.4: `from_dense` (with
+`StartTable::from_dense_dfa`), dense's `to_sparse`, and the writers (`write_to` of the DFA,
+`Transitions`, `StartTable` and `State`), little-endian only.
 
 Deliberate differences from Rust:
-- Reading only. `from_dense`, `new`, `always_match`, `never_match`, the writers and
-  `StateMut` come with P16.4. The searches are `Dfa/Search.lean`'s, over the `Automaton`
-  instance at the end of this module (Rust's impl repeats the trait's default bodies).
+- `Dense.DFA.toSparse` is defined here (Rust: `dense.rs:1762`), since this module imports
+  the dense one. `new`, `always_match` and `never_match` of the sparse DFA are not ported
+  (each is a dense build then `to_sparse`). `StateMut` is not a type: `fromDense`'s second
+  pass writes each target at the offset `state` decodes.
+- The searches are `Dfa/Search.lean`'s, over the `Automaton` instance at the end of this
+  module (Rust's impl repeats the trait's default bodies).
 - `fromBytes` takes a buffer and an offset (`Util/Wire.lean`). The DFA keeps a copy of the
   transition bytes and of the start table, not a borrowed slice, so `as_ref` and `to_owned`
   are not ported. A state ID is the byte offset of the state in the transition bytes, as in
@@ -86,6 +91,30 @@ def accelerator (self : State) : ByteArray :=
 def writeToLen (self : State) : Nat :=
   2 + self.ntrans * 2 + self.ntrans * 4 + (1 + self.accelLen) +
     (if self.isMatch then 4 + self.patternIdsLen else 0)
+
+/-- `write_to::<LE>`: the transition length (the match bit set), the input ranges, the
+targets, the pattern IDs with their count for a match state, then the accelerator. -/
+def writeTo (self : State) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) := Id.run do
+  let nwrite := self.writeToLen
+  if dst.size - off < nwrite then return .error (.bufferTooSmall "sparse state transitions")
+  let ntrans := if self.isMatch then self.ntrans ||| 0x8000 else self.ntrans
+  let mut dst := writeU16 ntrans.toUInt16 dst off
+  let mut pos := off + 2
+  dst := self.bytes.copySlice self.inputRanges dst pos (self.ntrans * 2)
+  pos := pos + self.ntrans * 2
+  for i in [0:self.ntrans] do
+    (dst, _) := writeStateId (self.nextAt i) dst pos
+    pos := pos + 4
+  if self.isMatch then
+    dst := writeU32 self.patternLen.toUInt32 dst pos
+    pos := pos + 4
+    for i in [0:self.patternLen] do
+      (dst, _) := writePatternId (self.patternId i) dst pos
+      pos := pos + 4
+  dst := dst.set! pos self.accelLen.toUInt8
+  dst := self.bytes.copySlice self.accel dst (pos + 1) self.accelLen
+  return .ok (dst, nwrite)
 
 /-- Rust's `Debug`: the transitions that do not go to `DEAD`. -/
 def toDebug (self : State) : String := Id.run do
@@ -246,6 +275,27 @@ partial def validate (self : Transitions) (sp : Special) : Except DeserializeErr
 
 def memoryUsage (self : Transitions) : Nat := self.sparse.size
 
+def writeToLen (self : Transitions) : Nat := 4 + 4 + self.classes.writeToLen + 4 + self.sparse.size
+
+/-- `write_to`: the state length, the pattern length, the class map, the byte length of the
+states, then each state. -/
+partial def writeTo (self : Transitions) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) := do
+  let nwrite := self.writeToLen
+  if dst.size - off < nwrite then throw (.bufferTooSmall "sparse transition table")
+  let dst := writeU32 self.stateLen.toUInt32 dst off
+  let dst := writeU32 self.patternLen.toUInt32 dst (off + 4)
+  let (dst, n) ← self.classes.writeTo dst (off + 8)
+  let pos := off + 8 + n
+  let dst := writeU32 self.sparse.size.toUInt32 dst pos
+  let mut dst := dst
+  let mut pos := pos + 4
+  for state in self.states do
+    let (d, n) ← state.writeTo dst pos
+    dst := d
+    pos := pos + n
+  return (dst, nwrite)
+
 end Transitions
 
 /-- The start states: `stride` IDs for unanchored searches, `stride` for anchored ones, then
@@ -336,6 +386,46 @@ def start (self : StartTable) (anchored : Anchored) (start : Start) :
 
 def memoryUsage (self : StartTable) : Nat := self.table.size
 
+/-- `from_dense_dfa`: the dense DFA's start table, each ID through `remap` (indexed by the
+dense state's index). -/
+def fromDenseDfa (dfa : Dense.DFA) (remap : Array StateID) : StartTable := Id.run do
+  let startPatternLen := if dfa.startsForEachPattern then some dfa.patternLen else none
+  let stride := Start.len
+  let mut table := ByteArray.mk (Array.replicate ((stride * startPatternLen.getD 0 + stride * 2) * 4) 0)
+  let re (id : StateID) := remap[dfa.toIndex id]!
+  -- `new`, then `set_start` for each start state: the dense table's order is the same.
+  let mut i := 0
+  for (oldId, _, _) in dfa.starts do
+    table := (writeStateId (re oldId) table (i * 4)).1
+    i := i + 1
+  return { table, kind := dfa.startKind, startMap := dfa.st.startMap, stride,
+           patternLen := startPatternLen,
+           universalStartUnanchored := (dfa.universalStartState .no).map re,
+           universalStartAnchored := (dfa.universalStartState .yes).map re }
+
+def writeToLen (self : StartTable) : Nat :=
+  self.kind.writeToLen + self.startMap.writeToLen + 4 * 4 + self.table.size
+
+/-- `write_to`: as the dense start table's, the IDs from `iter`. -/
+def writeTo (self : StartTable) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) := do
+  let nwrite := self.writeToLen
+  if dst.size - off < nwrite then throw (.bufferTooSmall "sparse starting table ids")
+  let (dst, n) ← self.kind.writeTo dst off
+  let mut pos := off + n
+  let (dst, n) ← self.startMap.writeTo dst pos
+  pos := pos + n
+  let opt (id : Option StateID) : UInt32 := id.elim 0xFFFFFFFF (·.asUsize.toUInt32)
+  let mut dst := writeU32 self.stride.toUInt32 dst pos
+  dst := writeU32 (self.patternLen.elim 0xFFFFFFFF (·.toUInt32)) dst (pos + 4)
+  dst := writeU32 (opt self.universalStartUnanchored) dst (pos + 8)
+  dst := writeU32 (opt self.universalStartAnchored) dst (pos + 12)
+  pos := pos + 16
+  for (sid, _, _) in self.iter do
+    dst := writeU32 sid.asUsize.toUInt32 dst pos
+    pos := pos + 4
+  return (dst, nwrite)
+
 end StartTable
 
 /-- A sparse DFA. -/
@@ -377,6 +467,85 @@ def fromBytes (slice : ByteArray) (off : Nat := 0) : Except DeserializeError (DF
   let seen ← dfa.tt.validate dfa.special
   dfa.st.validate dfa.special seen
   return (dfa, nread)
+
+/-- `from_dense`: two passes. The first lays out each state with its targets zeroed and
+records where it went (`remap`, by dense index); the second fills in the targets. -/
+def fromDense (dfa : Dense.DFA) : Except Dense.BuildError DFA := do
+  let mut sparse := ByteArray.emptyWithCapacity (4 * dfa.stateLen)
+  let mut remap : Array StateID := Array.replicate dfa.stateLen DEAD
+  for state in dfa.states do
+    let pos := sparse.size
+    let id ← (StateID.new pos).mapError fun _ => Dense.BuildError.tooManyStates
+    remap := remap.set! (dfa.toIndex state.id) id
+    sparse := sparse.push 0 |>.push 0
+    let mut transitionLen := 0
+    for (unit1, unit2, _) in state.sparseTransitions do
+      match unit1.asU8, unit2.asU8 with
+      | some b1, some b2 =>
+        transitionLen := transitionLen + 1
+        sparse := sparse.push b1 |>.push b2
+      | _, _ => pure () -- the EOI transition, always alone (`sparse_transitions`)
+    -- The EOI transition's place, written whether or not it goes to `DEAD`.
+    transitionLen := transitionLen + 1
+    sparse := sparse.push 0 |>.push 0
+    let isMatch := dfa.isMatchState state.id
+    let ntrans := if isMatch then transitionLen ||| 0x8000 else transitionLen
+    sparse := writeU16 ntrans.toUInt16 sparse pos
+    sparse := sparse ++ ByteArray.mk (Array.replicate (transitionLen * 4) 0)
+    if isMatch then
+      let pids := dfa.ms.patternIdSlice (dfa.matchStateIndex state.id)
+      let mut p := sparse.size
+      sparse := sparse ++ ByteArray.mk (Array.replicate (4 + 4 * pids.size) 0)
+      sparse := writeU32 pids.size.toUInt32 sparse p
+      p := p + 4
+      for pid in pids do
+        (sparse, _) := writePatternId pid sparse p
+        p := p + 4
+    let accel := dfa.accelerator state.id
+    sparse := sparse.push accel.size.toUInt8 ++ accel
+  let tt : Transitions := { sparse, classes := dfa.byteClasses, stateLen := dfa.stateLen,
+                            patternLen := dfa.patternLen }
+  -- The second pass.
+  let mut bytes := tt.sparse
+  for oldState in dfa.states do
+    let newState := tt.state remap[dfa.toIndex oldState.id]!
+    let mut i := 0
+    for (_, _, next) in oldState.sparseTransitions do
+      (bytes, _) := writeStateId remap[dfa.toIndex next]! bytes (newState.nextOff + i * 4)
+      i := i + 1
+  return { tt := { tt with sparse := bytes }, st := StartTable.fromDenseDfa dfa remap,
+           special := dfa.special.remap (remap[dfa.toIndex ·]!), quitset := dfa.quitset,
+           flags := dfa.flags }
+
+/-- `write_to_len`. -/
+def writeToLen (self : DFA) : Nat :=
+  writeLabelLen LABEL + writeEndiannessCheckLen + writeVersionLen + 4 + self.flags.writeToLen +
+    self.tt.writeToLen + self.st.writeToLen + self.special.writeToLen + self.quitset.writeToLen
+
+/-- `write_to::<LE>`: the serialised DFA at `dst[off..]`, and the count written. -/
+def writeTo (self : DFA) (dst : ByteArray) (off : Nat := 0) :
+    Except SerializeError (ByteArray × Nat) := do
+  let mut dst := dst
+  let mut nw := off
+  let step (r : ByteArray × Nat) (nw : Nat) := (r.1, nw + r.2)
+  (dst, nw) := step (← writeLabel LABEL dst nw) nw
+  (dst, nw) := step (← writeEndiannessCheck dst nw) nw
+  (dst, nw) := step (← writeVersion VERSION dst nw) nw
+  -- Unused, for future flexibility.
+  (dst, nw) := (writeU32 0 dst nw, nw + 4)
+  (dst, nw) := step (← self.flags.writeTo dst nw) nw
+  (dst, nw) := step (← self.tt.writeTo dst nw) nw
+  (dst, nw) := step (← self.st.writeTo dst nw) nw
+  (dst, nw) := step (← self.special.writeTo dst nw) nw
+  (dst, nw) := step (← self.quitset.writeTo dst nw) nw
+  return (dst, nw - off)
+
+/-- `to_bytes_little_endian`. -/
+def toBytesLittleEndian (self : DFA) : ByteArray :=
+  let buf := ByteArray.mk (Array.replicate self.writeToLen 0)
+  match self.writeTo buf with
+  | .ok (buf, _) => buf
+  | .error e => panic! s!"{e}" -- unreachable: the buffer is `write_to_len` bytes
 
 def startKind (self : DFA) : StartKind := self.st.kind
 def startsForEachPattern (self : DFA) : Bool := self.st.patternLen.isSome
@@ -478,3 +647,10 @@ def toDebug (self : DFA) : String := Id.run do
 end DFA
 
 end Leangrep.RegexAutomata.Dfa.Sparse
+
+namespace Leangrep.RegexAutomata.Dfa.Dense.DFA
+
+/-- `to_sparse` (`dense.rs:1762`). -/
+def toSparse (self : DFA) : Except BuildError Sparse.DFA := Sparse.DFA.fromDense self
+
+end Leangrep.RegexAutomata.Dfa.Dense.DFA

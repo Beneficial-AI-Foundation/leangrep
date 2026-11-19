@@ -1709,7 +1709,7 @@ PikeVM (D-006). Putting the DFA into `meta` is a Phase 12 candidate.
   several patterns that share match states, and `\w+`, `\s+` and
   `\p{gcb=Regional_Indicator}` forward and reverse. The `minimize` stub is gone.
 
-### P16.4 `[ ]` Serialisation and the sparse conversion
+### P16.4 `[x]` Serialisation and the sparse conversion
 - Depends on: P16.3
 - Rust: `dfa/dense.rs` `write_to` (`:2453`) and each table's `write_to` and `write_to_len`;
   `to_sparse` (`:1762`); `dfa/sparse.rs` `from_dense` (`:226-405`),
@@ -1742,6 +1742,9 @@ PikeVM (D-006). Putting the DFA into `meta` is a Phase 12 candidate.
 - Note: `simple_word_fwd.littleendian.dfa` (sparse, from `\w`) is not a target: the
   reference builder does not reproduce it (session 80; why was not looked into). bstr's
   other sparse files were built from regexes the crate does not contain.
+- Note (session 95): all 389 records of a built DFA agree in both serialisations; the
+  sparse engines run 1,008 tests each. Also ported: a sparse round trip (read back, the DFA
+  writes the same bytes).
 
 ---
 

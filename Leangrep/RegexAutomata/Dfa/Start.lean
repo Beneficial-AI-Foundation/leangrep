@@ -31,6 +31,13 @@ def fromBytes (slice : ByteArray) (off : Nat) : Except DeserializeError (StartKi
 
 def writeToLen (_ : StartKind) : Nat := 4
 
+/-- `write_to`: the `u32` 0, 1 or 2. -/
+def writeTo (self : StartKind) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) :=
+  let n : UInt32 := match self with | .both => 0 | .unanchored => 1 | .anchored => 2
+  if dst.size - off < self.writeToLen then .error (.bufferTooSmall "start kind")
+  else .ok (writeU32 n dst off, self.writeToLen)
+
 def hasUnanchored : StartKind → Bool
   | .both | .unanchored => true
   | .anchored => false

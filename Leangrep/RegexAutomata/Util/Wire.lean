@@ -189,6 +189,57 @@ def tryReadStateId (slice : ByteArray) (off : Nat) (what : String) :
 def readStateIdUnchecked (slice : ByteArray) (off : Nat) : StateID × Nat :=
   (StateID.newUnchecked (readU32 slice off).toNat, 4)
 
+/-! ### Writers (P16.4) -/
+
+/-- `LE::write_u16`: write `n` at `off`. The caller checked the length. -/
+def writeU16 (n : UInt16) (dst : ByteArray) (off : Nat) : ByteArray :=
+  dst.set! off n.toUInt8 |>.set! (off + 1) (n >>> 8).toUInt8
+
+/-- `LE::write_u32`: write `n` at `off`. The caller checked the length. -/
+def writeU32 (n : UInt32) (dst : ByteArray) (off : Nat) : ByteArray :=
+  dst.set! off n.toUInt8 |>.set! (off + 1) (n >>> 8).toUInt8
+    |>.set! (off + 2) (n >>> 16).toUInt8 |>.set! (off + 3) (n >>> 24).toUInt8
+
+/-- `write_label_len`: the label, its NUL, and padding to a multiple of 4. -/
+def writeLabelLen (label : String) : Nat :=
+  let labelLen := label.utf8ByteSize + 1
+  labelLen + paddingLen labelLen
+
+/-- `write_label`: the label then NULs up to `writeLabelLen`. -/
+def writeLabel (label : String) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) := do
+  let nwrite := writeLabelLen label
+  if dst.size - off < nwrite then throw (.bufferTooSmall "label")
+  let bytes := label.toUTF8
+  let mut dst := bytes.copySlice 0 dst off bytes.size
+  for i in [bytes.size:nwrite] do
+    dst := dst.set! (off + i) 0
+  return (dst, nwrite)
+
+def writeEndiannessCheckLen : Nat := 4
+
+/-- `write_endianness_check`: the `u32` `0xFEFF`. -/
+def writeEndiannessCheck (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) :=
+  if dst.size - off < writeEndiannessCheckLen then .error (.bufferTooSmall "endianness check")
+  else .ok (writeU32 0xFEFF dst off, writeEndiannessCheckLen)
+
+def writeVersionLen : Nat := 4
+
+/-- `write_version`. -/
+def writeVersion (version : UInt32) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) :=
+  if dst.size - off < writeVersionLen then .error (.bufferTooSmall "version number")
+  else .ok (writeU32 version dst off, writeVersionLen)
+
+/-- `write_pattern_id`. The caller checked the length. -/
+def writePatternId (pid : PatternID) (dst : ByteArray) (off : Nat) : ByteArray × Nat :=
+  (writeU32 pid.asUsize.toUInt32 dst off, 4)
+
+/-- `write_state_id`. The caller checked the length. -/
+def writeStateId (sid : StateID) (dst : ByteArray) (off : Nat) : ByteArray × Nat :=
+  (writeU32 sid.asUsize.toUInt32 dst off, 4)
+
 /-- One more than the largest 64-bit `usize`. -/
 private def usizeLimit : Nat := 2 ^ 64
 

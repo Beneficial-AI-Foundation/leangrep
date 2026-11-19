@@ -31,7 +31,10 @@ Deliberate differences from Rust:
 - The `assert!`s and the `expect` on `Special.validate` in `shuffle` are left out; the tests
   validate every DFA they build.
 - `minimize` is in `Dfa/Minimize.lean`, which needs this module.
-- Not ported yet: serialisation and its validation (P16.4).
+- Serialisation (P16.4) writes little-endian with no padding in front (`to_bytes` returns
+  only the bytes; a `ByteArray` has no alignment, D-024). Not ported: the reader
+  (`from_bytes`) and each table's `validate`, since nothing here reads a dense file.
+- `to_sparse` is `Sparse.DFA.fromDense`, in `Dfa/Sparse.lean`, which needs this module.
 -/
 namespace Leangrep.RegexAutomata.Dfa
 open Util.Wire
@@ -61,6 +64,14 @@ def fromBytes (slice : ByteArray) (off : Nat) : Except DeserializeError (Flags �
 
 def writeToLen (_ : Flags) : Nat := 4
 
+/-- `write_to`: the bit set. -/
+def writeTo (self : Flags) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) :=
+  let bit (b : Bool) (i : Nat) : UInt32 := if b then 1 <<< i.toUInt32 else 0
+  let bits := bit self.hasEmpty 0 ||| bit self.isUtf8 1 ||| bit self.isAlwaysStartAnchored 2
+  if dst.size - off < self.writeToLen then .error (.bufferTooSmall "flag bitset")
+  else .ok (writeU32 bits dst off, self.writeToLen)
+
 /-- Rust's derived `Debug`. -/
 def toDebug (f : Flags) : String :=
   let b (x : Bool) := if x then "true" else "false"
@@ -71,6 +82,16 @@ end Flags
 
 namespace Dense
 open Util.Alphabet (ByteClasses ByteSet)
+
+def LABEL : String := "rust-regex-automata-dfa-dense"
+def VERSION : UInt32 := 2
+
+/-- Write each ID of `ids` at `off`, four bytes each. -/
+private def writeIds (ids : Array StateID) (dst : ByteArray) (off : Nat) : ByteArray := Id.run do
+  let mut dst := dst
+  for i in [0:ids.size] do
+    dst := (writeStateId ids[i]! dst (off + 4 * i)).1
+  return dst
 open Util.Start (Start StartByteMap)
 open Nfa.Thompson (NFA)
 
@@ -291,6 +312,18 @@ def state (self : TransitionTable) (id : StateID) : State :=
 def states (self : TransitionTable) : Array State :=
   (Array.range self.len).map fun i => self.state (self.toStateId i)
 
+def writeToLen (self : TransitionTable) : Nat := 4 + 4 + self.classes.writeToLen + self.table.size * 4
+
+/-- `write_to`: the state length, `stride2`, the class map, then every slot of the table. -/
+def writeTo (self : TransitionTable) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) := do
+  let nwrite := self.writeToLen
+  if dst.size - off < nwrite then throw (.bufferTooSmall "transition table")
+  let dst := writeU32 self.len.toUInt32 dst off
+  let dst := writeU32 self.stride2.toUInt32 dst (off + 4)
+  let (dst, n) ← self.classes.writeTo dst (off + 8)
+  return (writeIds self.table dst (off + 8 + n), nwrite)
+
 end TransitionTable
 
 /-! ### StartTable -/
@@ -358,6 +391,26 @@ def iter (self : StartTable) : Array (StateID × Anchored × Start) :=
 
 def memoryUsage (self : StartTable) : Nat := self.table.size * 4
 
+def writeToLen (self : StartTable) : Nat :=
+  self.kind.writeToLen + self.startMap.writeToLen + 4 * 4 + self.table.size * 4
+
+/-- `write_to`: the start kind, the start byte map, the stride, the pattern length
+(`0xFFFFFFFF` for none), both universal starts (`u32::MAX` for none), then the table. -/
+def writeTo (self : StartTable) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) := do
+  let nwrite := self.writeToLen
+  if dst.size - off < nwrite then throw (.bufferTooSmall "starting table ids")
+  let (dst, n) ← self.kind.writeTo dst off
+  let mut pos := off + n
+  let (dst, n) ← self.startMap.writeTo dst pos
+  pos := pos + n
+  let opt (id : Option StateID) : UInt32 := id.elim 0xFFFFFFFF (·.asUsize.toUInt32)
+  let dst := writeU32 self.stride.toUInt32 dst pos
+  let dst := writeU32 (self.patternLen.elim 0xFFFFFFFF (·.toUInt32)) dst (pos + 4)
+  let dst := writeU32 (opt self.universalStartUnanchored) dst (pos + 8)
+  let dst := writeU32 (opt self.universalStartAnchored) dst (pos + 12)
+  return (writeIds self.table dst (pos + 16), nwrite)
+
 end StartTable
 
 /-! ### MatchStates -/
@@ -396,6 +449,27 @@ def patternIdSlice (self : MatchStates) (stateIndex : Nat) : Array PatternID :=
 def patternId (self : MatchStates) (stateIndex matchIndex : Nat) : PatternID :=
   (self.patternIdSlice stateIndex)[matchIndex]!
 def memoryUsage (self : MatchStates) : Nat := (self.slices.size + self.patternIds.size) * 4
+
+def writeToLen (self : MatchStates) : Nat := 4 + self.slices.size * 4 + 4 + 4 + self.patternIds.size * 4
+
+/-- `write_to`: the match state length, the slices, the pattern length, the length of the
+pattern IDs, then the pattern IDs. -/
+def writeTo (self : MatchStates) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) := Id.run do
+  let nwrite := self.writeToLen
+  if dst.size - off < nwrite then return .error (.bufferTooSmall "match states")
+  let mut dst := writeU32 self.len.toUInt32 dst off
+  let mut pos := off + 4
+  for n in self.slices do
+    dst := writeU32 n.toUInt32 dst pos
+    pos := pos + 4
+  dst := writeU32 self.patternLen.toUInt32 dst pos
+  dst := writeU32 self.patternIds.size.toUInt32 dst (pos + 4)
+  pos := pos + 8
+  for pid in self.patternIds do
+    (dst, _) := writePatternId pid dst pos
+    pos := pos + 4
+  return .ok (dst, nwrite)
 
 /-- `match_state_id`: the ID of the match state at `index` among the match states. -/
 def matchStateId (minMatch : StateID) (stride2 index : Nat) : StateID :=
@@ -712,6 +786,41 @@ instance : Automaton DFA where
   isUtf8 := fun d => d.flags.isUtf8
   isAlwaysStartAnchored := fun d => d.flags.isAlwaysStartAnchored
   accelerator := accelerator
+
+/-- `write_to_len`. -/
+def writeToLen (self : DFA) : Nat :=
+  writeLabelLen LABEL + writeEndiannessCheckLen + writeVersionLen + 4 + self.flags.writeToLen +
+    self.tt.writeToLen + self.st.writeToLen + self.ms.writeToLen + self.special.writeToLen +
+    self.accels.writeToLen + self.quitset.writeToLen
+
+/-- `write_to::<LE>`: the serialised DFA at `dst[off..]`, and the count written. -/
+def writeTo (self : DFA) (dst : ByteArray) (off : Nat := 0) :
+    Except SerializeError (ByteArray × Nat) := do
+  let nwrite := self.writeToLen
+  if dst.size - off < nwrite then throw (.bufferTooSmall "dense DFA")
+  let mut dst := dst
+  let mut nw := off
+  let step (r : ByteArray × Nat) (nw : Nat) := (r.1, nw + r.2)
+  (dst, nw) := step (← writeLabel LABEL dst nw) nw
+  (dst, nw) := step (← writeEndiannessCheck dst nw) nw
+  (dst, nw) := step (← writeVersion VERSION dst nw) nw
+  -- Unused, for future flexibility.
+  (dst, nw) := (writeU32 0 dst nw, nw + 4)
+  (dst, nw) := step (← self.flags.writeTo dst nw) nw
+  (dst, nw) := step (← self.tt.writeTo dst nw) nw
+  (dst, nw) := step (← self.st.writeTo dst nw) nw
+  (dst, nw) := step (← self.ms.writeTo dst nw) nw
+  (dst, nw) := step (← self.special.writeTo dst nw) nw
+  (dst, nw) := step (← self.accels.writeTo dst nw) nw
+  (dst, nw) := step (← self.quitset.writeTo dst nw) nw
+  return (dst, nw - off)
+
+/-- `to_bytes_little_endian`, without the padding Rust puts in front for alignment. -/
+def toBytesLittleEndian (self : DFA) : ByteArray :=
+  let buf := ByteArray.mk (Array.replicate self.writeToLen 0)
+  match self.writeTo buf with
+  | .ok (buf, _) => buf
+  | .error e => panic! s!"{e}" -- unreachable: the buffer is `write_to_len` bytes
 
 /-- Rust's `{:06?}` of a `usize`. -/
 private def pad6 (n : Nat) : String :=

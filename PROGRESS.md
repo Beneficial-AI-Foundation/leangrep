@@ -40,7 +40,8 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   `automata-dfa` about 30 s in all (40 s after P16.2, 94 s after P16.3, whose minimized
   twins of the P16.1 lines build those DFAs again). The three DFA engines of the regex
   suite (P16.2) build two DFAs per test and take the suite from under a second to about
-  36 s; the two minimized engines (P16.3) take it to about 80 s, and `lake test` to 3 min 14 s. Nothing in `leangrep` builds a dense DFA at run time yet.
+  36 s; the two minimized engines (P16.3) take it to about 80 s, and `lake test` to 3 min 14 s;
+  the two sparse engines (P16.4) to about 97 s. Nothing in `leangrep` builds a dense DFA at run time yet.
   Upgrade path: iterate in place, reuse builders. Marker: `Leangrep/RegexAutomata/Util/Determinize.lean`
   (`next`).
 
@@ -4382,3 +4383,47 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Not done, open problems: none for this task.
 - Stubs: the `minimize` row removed. Performance notes: the determinization note extended.
 - Next: **P16.4** (serialisation and the sparse conversion).
+
+### Session 95: 2026-11-19: P16.4 Serialisation and the sparse conversion
+
+- Did:
+  - `Util/Wire.lean`: the writers (`writeU16`, `writeU32`, `writeLabel` and `writeLabelLen`,
+    `writeEndiannessCheck`, `writeVersion`, `writePatternId`, `writeStateId`).
+  - `writeTo` (with `writeToLen`) for `StartKind`, `StartByteMap`, `Special`, `Accels`,
+    `Flags`, and the dense `TransitionTable`, `StartTable`, `MatchStates` and `DFA`;
+    `Dense.DFA.toBytesLittleEndian` (no padding in front).
+  - `Dfa/Sparse.lean`: `DFA.fromDense` (Rust's two passes), `StartTable.fromDenseDfa`,
+    `writeTo` of `State`, `Transitions`, `StartTable` and `DFA`, `toBytesLittleEndian`;
+    `Dense.DFA.toSparse` at the end of the module (Lean-specific: it needs both modules;
+    in the header).
+  - `Dfa/Regex.lean`: `buildManySparse`, `buildSparse`, `newSparse`, `newManySparse`.
+  - Oracle `dfa`: `dense_len`/`dense_hash` (after Rust's alignment padding) and
+    `sparse_len`/`sparse_hash` (or `sparse_error`); `dfa.jsonl` regenerated twice with the
+    same hash, no other field changed.
+  - `Tests/AutomataDfa.lean`: both serialisations of every built record, bstr's three files
+    byte for byte, `heuristic_unicode_forward`, `heuristic_unicode_reverse`,
+    `regression_start_state_not_match` (of `sparse.rs`), `universal_start_search` (dense and
+    sparse), a sparse round trip. `Tests/RegexSuite.lean`: `dfaEngine` takes a conversion;
+    engines `dfa-sparse_unminimized_default`, `dfa-sparse_serialization_unminimized_default`.
+  - Not ported, as planned (no dense reader, D-024): `roundtrip_never_match`,
+    `roundtrip_always_match`, `regression_validation_order`, `regression_start_state_not_match`
+    of `dense.rs`, and the suite test `serialization_unminimized_default`.
+- Tests:
+  - `lake build`: `Build completed successfully (329 jobs).`
+  - `lake test`: exit 0, all suites 0 failed. `automata-dfa: 2885 passed, 0 failed,
+    0 skipped` (389 built records agree in both serialisations; 12 records are build
+    errors). `regex: 20670 passed, 0 failed, 2800 skipped`; the two sparse engines `1008
+    tests run` each, with the same skips per expansion as the dense ones (154 overlapping,
+    88 `expensive`, 92 Unicode word boundary). Other skips unchanged (`automata-determinize`
+    46, `searcher-glue` 287).
+  - `scripts/difftest.sh`: `difftest: 661 passed, 3 failed`; the 3 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutations, then reverted: dense `stride2` written one too high: 393 failed (every record
+    and bstr's three files); the sparse second pass writing `DEAD` for the first target:
+    389 failed in `automata-dfa`, and the sparse regex engine fails.
+- Not done, open problems: none for this task. Phase 16 is complete.
+- Stubs: unchanged. Performance notes: the determinization note extended (regex suite about
+  97 s).
+- Next: **P11.5** (search options), the first open task of Phase 11.
+

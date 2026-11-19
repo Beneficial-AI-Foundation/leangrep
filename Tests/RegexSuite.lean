@@ -431,8 +431,12 @@ def configSyntax (t : RegexTest) : Leangrep.RegexAutomata.SyntaxConfig :=
 Expansions `is_match` and `find`: Rust's third, `which`, is a skip for every search but an
 overlapping one, and overlapping searches are skipped (as for `pikevm`), as are the names
 Rust blacklists (`expensive`) and a Unicode word boundary in a non-ASCII haystack, as Rust
-skips it. -/
-def dfaEngine (name : String) (dense : Leangrep.RegexAutomata.Dfa.Dense.Config) : Engine where
+skips it. `convert` turns each built dense DFA into the one searched (the sparse engines:
+`to_sparse`, and for `sparse_serialization_*` a round trip through bytes, done once at
+compile time where Rust reads the bytes again for each test). -/
+def dfaEngine [Leangrep.RegexAutomata.Dfa.Automaton A] (name : String)
+    (dense : Leangrep.RegexAutomata.Dfa.Dense.Config)
+    (convert : Leangrep.RegexAutomata.Dfa.Dense.DFA → Except String A) : Engine where
   name := name
   expansions := #["is_match", "find"]
   compile t := do
@@ -452,6 +456,8 @@ def dfaEngine (name : String) (dense : Leangrep.RegexAutomata.Dfa.Dense.Config) 
       |>.dense { startKind := some (if t.anchored then .anchored else .unanchored),
                  matchKind := some matchKind, unicodeWordBoundary := some true }
       |>.buildMany t.regexes).mapError toString
+    let re : Leangrep.RegexAutomata.Dfa.Regex A :=
+      { forward := ← convert re.forward, reverse := ← convert re.reverse }
     return .compiled fun t =>
       let input := createInput t
       match t.additionalName with
@@ -469,12 +475,20 @@ end Engines
 /-! ## The suite -/
 
 /-- The engines under test. The DFA engines are named after Rust's test functions. -/
-def engines : List Engine := [pikevm, «meta»,
-  dfaEngine "dfa-unminimized_default" {},
-  dfaEngine "dfa-unminimized_specialized_start_states" { specializeStartStates := some true },
-  dfaEngine "dfa-unminimized_no_byte_class" { byteClasses := some false },
-  dfaEngine "dfa-minimized_default" { minimize := some true },
-  dfaEngine "dfa-minimized_no_byte_class" { minimize := some true, byteClasses := some false }]
+def engines : List Engine :=
+  let dense (d : Leangrep.RegexAutomata.Dfa.Dense.DFA) : Except String _ := pure d
+  let sparse (d : Leangrep.RegexAutomata.Dfa.Dense.DFA) := d.toSparse.mapError toString
+  let serialized (d : Leangrep.RegexAutomata.Dfa.Dense.DFA) := do
+    let bytes := (← sparse d).toBytesLittleEndian
+    (Leangrep.RegexAutomata.Dfa.Sparse.DFA.fromBytes bytes).map (·.1) |>.mapError toString
+  [pikevm, «meta»,
+  dfaEngine "dfa-unminimized_default" {} dense,
+  dfaEngine "dfa-unminimized_specialized_start_states" { specializeStartStates := some true } dense,
+  dfaEngine "dfa-unminimized_no_byte_class" { byteClasses := some false } dense,
+  dfaEngine "dfa-minimized_default" { minimize := some true } dense,
+  dfaEngine "dfa-minimized_no_byte_class" { minimize := some true, byteClasses := some false } dense,
+  dfaEngine "dfa-sparse_unminimized_default" {} sparse,
+  dfaEngine "dfa-sparse_serialization_unminimized_default" {} serialized]
 
 def runTests (tests : Array RegexTest) : TestM Unit := do
   IO.println s!"regex: {tests.size} decoded"

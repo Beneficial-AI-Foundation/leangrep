@@ -97,6 +97,15 @@ def fromBytes (slice : ByteArray) (off : Nat) : Except DeserializeError (StartBy
 
 def writeToLen (_ : StartByteMap) : Nat := 256
 
+/-- `write_to`: each byte's configuration as one byte. -/
+def writeTo (self : StartByteMap) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) := Id.run do
+  if dst.size - off < self.writeToLen then return .error (.bufferTooSmall "start byte map")
+  let mut dst := dst
+  for i in [0:256] do
+    dst := dst.set! (off + i) self.map[i]!.asU8
+  return .ok (dst, self.writeToLen)
+
 end StartByteMap
 
 /-- The parameters that pick a start state: the look-behind byte and the anchored mode. -/

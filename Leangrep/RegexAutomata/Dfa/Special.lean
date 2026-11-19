@@ -104,6 +104,17 @@ def validate (self : Special) : Except DeserializeError PUnit := do
 /-- `write_to_len`: eight state IDs. -/
 def writeToLen (_ : Special) : Nat := 8 * 4
 
+/-- `write_to`: the eight state IDs. -/
+def writeTo (self : Special) (dst : ByteArray) (off : Nat) :
+    Except SerializeError (ByteArray × Nat) := Id.run do
+  if dst.size - off < self.writeToLen then return .error (.bufferTooSmall "special state ids")
+  let mut dst := dst
+  let ids := #[self.max, self.quitId, self.minMatch, self.maxMatch, self.minAccel,
+    self.maxAccel, self.minStart, self.maxStart]
+  for i in [0:8] do
+    dst := (writeStateId ids[i]! dst (off + 4 * i)).1
+  return .ok (dst, self.writeToLen)
+
 /-- `from_bytes`: eight state IDs at `off`, validated. -/
 def fromBytes (slice : ByteArray) (off : Nat) : Except DeserializeError (Special × Nat) := do
   checkSliceLen slice off (8 * 4) "special states"
