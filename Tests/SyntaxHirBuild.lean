@@ -1,3 +1,4 @@
+import Leangrep.RegexSyntax.Parser
 import Leangrep.RegexSyntax.Hir.Print
 import Leangrep.RegexSyntax.Unicode
 import Tests.Harness
@@ -6,10 +7,11 @@ import Tests.SyntaxGolden
 /-!
 Suite `syntax-hir-build` (PLAN.md P2.9, P2.10): HIR values built with the smart constructors.
 
-- The 10 tests of `regex-syntax-0.8.11/src/hir/print.rs`. Most of them parse a pattern
-  (`roundtrip`); the translator does not exist yet (P2.11), so each pattern's HIR is built by
-  hand as the translator builds it, and printed. The last three build their HIR by hand in Rust
-  too. Rust's check that the printed pattern parses again is left to the golden data (P2.11).
+- The 10 tests of `regex-syntax-0.8.11/src/hir/print.rs`. Seven of them call `roundtrip`
+  (71 calls, 70 patterns): parse a pattern, print its HIR, check that the printed pattern
+  parses again, and compare it with the expected text; `rt` does that (since P10R.8; P2.9
+  had no translator). Each pattern's HIR is also built by hand as the translator builds it,
+  and must print the same. The last three tests build their HIR by hand in Rust too.
 - The doc examples of `Hir::literal`, `Hir::concat`, `Hir::alternation` and `Hir::dot`.
 - One or more checks per simplification of the smart constructors.
 - Properties (P2.10): the doc examples on `Properties` in `hir/mod.rs` (`is_utf8`,
@@ -32,15 +34,26 @@ def cap (index : UInt32) (name : Option String) (sub : Hir) : Hir :=
   Hir.capture { index, name, sub }
 def top : Char := Char.ofNat 0x10FFFF
 
-/-- `roundtrip(given, expected)`, with `given`'s HIR built by hand. -/
-def rt (pat : String) (hir : Hir) (expected : String) : TestM Unit :=
-  checkEq s!"roundtrip {pat}" (toString hir) expected
+/-- `roundtrip_with(given, expected)`: parse `pat` (Rust's `given`), print its HIR, check that
+the printed pattern parses again, and compare it with `expected`. `roundtrip_bytes` is
+`utf8 := false`. `hir` is the pattern's HIR built by hand (P2.9 had no translator); it must
+print the same. -/
+def rt (pat : String) (hir : Hir) (expected : String) (utf8 := true) : TestM Unit := do
+  let name := s!"roundtrip {pat}" ++ (if utf8 then "" else " (bytes)")
+  checkEq s!"{name} by hand" (toString hir) expected
+  let parser : Parser := { hir := { utf8 } }
+  match parser.parse pat with
+  | .error e => fail name s!"{pat.quote} does not parse: {e}"
+  | .ok parsed =>
+    let dst := toString parsed
+    check s!"{name} parses again" (parser.parse dst matches .ok _) s!"{dst.quote} does not parse"
+    checkEq name dst expected
 
 def printLiteral : TestM Unit := do
   rt "a" (lit "a") "a"
   rt "\\xff" (lit "\u00FF") "\u00FF"
-  rt "\\xff (bytes)" (lit "\u00FF") "\u00FF"
-  rt "(?-u)\\xff (bytes)" (litB [0xFF]) "(?-u:\\xFF)"
+  rt "\\xff" (lit "\u00FF") "\u00FF" (utf8 := false)
+  rt "(?-u)\\xff" (litB [0xFF]) "(?-u:\\xFF)" (utf8 := false)
   rt "☃" (lit "☃") "☃"
 
 def printClass : TestM Unit := do
@@ -54,15 +67,15 @@ def printClass : TestM Unit := do
   rt "(?-u)[a]" (bc [(0x61, 0x61)]) "a"
   rt "(?-u)[ab]" (bc [(0x61, 0x62)]) "(?-u:[ab])"
   rt "(?-u)[a-z]" (bc [(0x61, 0x7A)]) "(?-u:[a-z])"
-  rt "(?-u)[a-\\xFF] (bytes)" (bc [(0x61, 0xFF)]) "(?-u:[a-\\xFF])"
+  rt "(?-u)[a-\\xFF]" (bc [(0x61, 0xFF)]) "(?-u:[a-\\xFF])" (utf8 := false)
   rt "[\\[]" (uc [('[', '[')]) "\\["
   rt "[Z-_]" (uc [('Z', '_')]) "[Z-_]"
   rt "[Z-_--Z]" (uc [('[', '_')]) "[\\[-_]"
-  rt "(?-u)[\\[] (bytes)" (bc [(0x5B, 0x5B)]) "\\["
-  rt "(?-u)[Z-_] (bytes)" (bc [(0x5A, 0x5F)]) "(?-u:[Z-_])"
-  rt "(?-u)[Z-_--Z] (bytes)" (bc [(0x5B, 0x5F)]) "(?-u:[\\[-_])"
+  rt "(?-u)[\\[]" (bc [(0x5B, 0x5B)]) "\\[" (utf8 := false)
+  rt "(?-u)[Z-_]" (bc [(0x5A, 0x5F)]) "(?-u:[Z-_])" (utf8 := false)
+  rt "(?-u)[Z-_--Z]" (bc [(0x5B, 0x5F)]) "(?-u:[\\[-_])" (utf8 := false)
   rt "\\P{any}" (uc []) "[a&&b]"
-  rt "(?-u)[^\\x00-\\xFF] (bytes)" (bc []) "[a&&b]"
+  rt "(?-u)[^\\x00-\\xFF]" (bc []) "[a&&b]" (utf8 := false)
 
 def printAnchor : TestM Unit := do
   rt "^" (Hir.look .start) "\\A"
@@ -74,7 +87,7 @@ def printWordBoundary : TestM Unit := do
   rt "\\b" (Hir.look .wordUnicode) "\\b"
   rt "\\B" (Hir.look .wordUnicodeNegate) "\\B"
   rt "(?-u)\\b" (Hir.look .wordAscii) "(?-u:\\b)"
-  rt "(?-u)\\B (bytes)" (Hir.look .wordAsciiNegate) "(?-u:\\B)"
+  rt "(?-u)\\B" (Hir.look .wordAsciiNegate) "(?-u:\\B)" (utf8 := false)
 
 def printRepetition : TestM Unit := do
   let a := lit "a"

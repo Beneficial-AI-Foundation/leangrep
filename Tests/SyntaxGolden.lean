@@ -213,7 +213,7 @@ def runAst : TestM Unit := do
     | none => agreed := agreed + 1; pass
     | some msg => fail s!"syntax-ast/{r.pattern.quote} {r.config.compress}" msg
   IO.println s!"syntax-ast: {agreed} of {compared} supported records agree"
-  check "syntax-ast/floor" (agreed ≥ 300) s!"only {agreed} records agree; want at least 300"
+  check "syntax-ast/floor" (agreed ≥ 1200) s!"only {agreed} records agree; want at least 1200"
   for (test, octal, needs, patterns) in printTests do
     if !needs.all astSupported.contains then
       skip patterns.length

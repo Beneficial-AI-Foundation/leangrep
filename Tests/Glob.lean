@@ -328,7 +328,7 @@ def goldenTests : TestM Unit := do
     | .ok (msg, n) =>
       triples := triples + n
       if msg.isEmpty then pass else fail "glob.jsonl" msg
-  check "glob.jsonl checks (glob, options, path) ≥ 3000" (triples ≥ 3000) s!"{triples}"
+  check "glob.jsonl checks (glob, options, path) ≥ 100000" (triples ≥ 100000) s!"{triples}"
   IO.println s!"glob: glob.jsonl: {records.size - 1} records, {triples} (glob, options, path) checks"
 
 def run : TestM Unit := do

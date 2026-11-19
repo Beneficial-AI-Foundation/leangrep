@@ -2164,7 +2164,8 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
     (convert prints only the message, quit nothing, as rg does). `debugByte` on 10 bytes.
 - Left for Phase 11 (not core tier): `reports_stats`, `reports_stats_multiple` (P11.8);
   `trim_ascii`, `trim_ascii_with_line_term`, `byte_offset`, `max_columns`,
-  `max_columns_preview`, `max_columns_with_count*` (3), `only_matching_max_columns*` (2),
+  `max_columns_preview`, `max_columns_with_count*` (4; corrected in session 73, it said 3),
+  `only_matching_max_columns*` (2),
   `per_match` (P11.4); `replacement*` (6), `replacement_passthru`, second half of
   `regression_crlf_preserve` (P11.3); `regression_search_empty_with_crlf` (colour, P11.2);
   every `*_multi_line` test (P11.7).
@@ -2434,7 +2435,9 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   - `scripts/lint.sh`: `lint: ok`.
 - Not done: `absolute_parent_matchers_are_cached_across_roots` (tests the unported cache, as
   PLAN.md allows). `buildGlobal` has no test of its own: Lean has no `setenv` to point
-  `GIT_CONFIG_GLOBAL` at a fixture; Phase 9 difftests will exercise it.
+  `GIT_CONFIG_GLOBAL` at a fixture; Phase 9 difftests will exercise it. (Session 73: only
+  one did, `r3275_git_global_config_env`; `core-walk.sh` now has 7 cases for the other
+  lookups.)
 - Stubs: none added. Performance notes: `add_parents` re-reads every parent's ignore files
   per root (no `compiled` cache); fine for a handful of roots.
 - Next: **P8.5** (the walker: `Walkdir.lean`, `Ignore/IO/Walk.lean`, `Ignore.api`, suite `walk`).
@@ -3202,3 +3205,62 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   - `char::is_whitespace` (the `x` flag) was not probed for a Unicode difference.
 - Stubs: unchanged. Performance notes: unchanged.
 - Next: **P10R.8** (spec gaps: amended lines, weak tests, stale records).
+
+### Session 73: 2026-11-18: P10R.8 Spec gaps: amended lines, weak tests, stale records
+
+- Did (tests and records; the two `Leangrep/` changes are header comments):
+  - Weak tests:
+    - `Tests/SyntaxTypes.lean`: the nine `is_meta_character` checks compared the function
+      with itself. Now 14 checks against written values: the doc example of
+      `is_meta_character` (9) and five more. The `api.parse` check compared `api.parse`
+      with `parse`; it compares with the expected HIR.
+    - `Tests/SyntaxGolden.lean`: the `syntax-ast` floor is 1,200 (was 300); 13,209 agree.
+    - `Tests/SyntaxHirBuild.lean`: `rt` is `hir/print.rs`'s `roundtrip_with`, literally:
+      parse the pattern (`utf8 := false` for `roundtrip_bytes`), print, check that the
+      printed text parses again, compare with the expected text. The hand-built HIR of each
+      call is kept as a third check. 71 calls, 70 patterns. The eight `roundtrip_bytes` calls
+      had " (bytes)" inside their pattern string; that is now the argument.
+    - `testdata/diff/core-walk.sh`, 7 new `t_env` cases for `buildGlobal`: nothing
+      configured, `core.excludesFile` in `~/.gitconfig` (with `~/`), in
+      `$XDG_CONFIG_HOME/git/config`, the default `$XDG_CONFIG_HOME/git/ignore`, the default
+      `$HOME/.config/git/ignore`, `~/.gitconfig` before the XDG configuration (and
+      replacing the default file), and an excludes file that does not exist. A difftest
+      rather than `ignore-dir`: Lean has no `setenv`, and here rg is the judge.
+    - `Tests/SearcherGlue.lean` header and PORT_MAP.md say `glue.rs`'s `scratch` is not
+      ported (it asserts nothing).
+  - Done-when lines amended under A-10, each with a note: P5.7 names the 284 `multiline-*`
+    skips; P11.6 requires `searcher-glue` with 0 skipped; P7.2's floor is 876 records and
+    at least 100,000 (glob, options, path) checks, and `Tests/Glob.lean` checks 100,000
+    (was 3,000).
+  - Records: session 43's `max_columns_with_count*` count is 4; session 51's "Phase 9
+    difftests will exercise it" has a note. The headers of `Leangrep/Printer/Standard.lean`
+    and `Leangrep/Searcher/Core.lean` say which later-tier paths are ported, untested and
+    unreachable from the CLI; P11.4 names the 12 `standard.rs` tests and P11.5 the rgtest
+    `stop_on_nonmatch` that will cover them. A-10 and the P8.5 note record that P8.5 ported
+    five later-tier walker options without a proposal.
+- Tests:
+  - Mutations, one at a time, then reverted: `rt "a?"` given the pattern `a*`
+    (`syntax-hir-build`: 1 failed); `('<', false)` to `true` (`syntax-types`: 1 failed).
+  - The new `core-walk.sh` cases by hand in the difftest env: the control lists five files
+    and each of the next five cases lists four, a different file missing each time, in rg
+    and in leangrep alike; the last lists five again.
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all suites 0 failed. `syntax-types: 181 passed` (was 176),
+    `syntax-hir-build: 1152 passed` (was 1010), others as before; skips unchanged
+    (`automata-nfa` 3, `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh testdata/diff/core-walk.sh`: `difftest: 30 passed, 0 failed`.
+  - `scripts/difftest.sh`: `difftest: 386 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done, open problems:
+  - The `buildGlobal` cases were not run against a binary with the lookup broken; the
+    evidence that they can fail is the hand run above (each case's output differs from the
+    control's).
+  - Not covered by a case: `$GIT_CONFIG_SYSTEM` and `/etc/gitconfig` (the second depends on
+    the machine), and an unset `$HOME` (`ponytail:` in `Ignore/IO/Gitignore.lean`).
+  - `Tests/SyntaxHirBuild.lean`: `given` cannot be a binder name in Lean v4.35.0 (a parse
+    error), so Rust's `given` parameter is `pat`.
+  - TESTING.md's per-file case counts were written at planning and are stale; the file says
+    so, and they were left alone.
+- Stubs: unchanged. Performance notes: unchanged.
+- Next: **P10R.9** (standards A: `STUB` markers in `Core/Flags/Defs.lean`, PORT_MAP.md
+  statuses, reorder notes, D-021 names).

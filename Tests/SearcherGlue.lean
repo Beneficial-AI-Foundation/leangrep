@@ -7,8 +7,9 @@ Suite `searcher-glue`: the tests of `ripgrep/crates/searcher/src/searcher/glue.r
 `SearcherTester` with the reader strategy (`searchReader`, P5.7) and the slice strategy
 (`searchSlice`). The multi-line configurations of each test, and the multi-line tests
 `multi_line_overlap1`, `multi_line_overlap2` and `big_error_multi_line`, are skips until the
-`MultiLine` strategy exists (P11.6). The context and passthru tests (P5.4) were transcribed from `glue.rs` by a script; each
-configuration of a Rust test is named after the comment above it.
+`MultiLine` strategy exists (P11.6). The context and passthru tests (P5.4) were transcribed
+from `glue.rs` by a script; each configuration of a Rust test is named after the comment
+above it. Not ported: `scratch`, which prints its matches and asserts nothing.
 -/
 namespace Tests.SearcherGlue
 open Tests

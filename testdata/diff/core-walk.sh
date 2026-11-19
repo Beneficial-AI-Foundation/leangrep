@@ -34,3 +34,41 @@ t needle broken
 t needle self
 t needle sub/broken2 a.txt
 t --files
+
+# The global gitignore (`build_global`, P10R.8): each place rg looks for it. The harness
+# runs with an empty HOME, so each case points HOME or XDG_CONFIG_HOME at a directory of
+# its own; they are hidden, so the search does not list them.
+scratch
+file .git ''
+file foo/kept ''
+file foo/by-home-config ''
+file foo/by-xdg-config ''
+file foo/by-xdg-ignore ''
+file foo/by-default ''
+# Nothing configured: all five files.
+t --files foo
+# `core.excludesFile` in ~/.gitconfig, with `~/` expanded.
+filef .home1/.gitconfig '[core]\n\texcludesFile = ~/.excludes\n'
+file .home1/.excludes 'by-home-config'
+t_env "HOME=$dir/.home1" --files foo
+# `core.excludesFile` in $XDG_CONFIG_HOME/git/config.
+filef .xdg1/git/config "[core]\n\texcludesFile = $dir/.xdg1/excludes\n"
+file .xdg1/excludes 'by-xdg-config'
+t_env "XDG_CONFIG_HOME=$dir/.xdg1" --files foo
+# No `core.excludesFile` anywhere: $XDG_CONFIG_HOME/git/ignore.
+file .xdg2/git/ignore 'by-xdg-ignore'
+t_env "XDG_CONFIG_HOME=$dir/.xdg2" --files foo
+# The same default without XDG_CONFIG_HOME: $HOME/.config/git/ignore.
+file .home2/.config/git/ignore 'by-default'
+t_env "HOME=$dir/.home2" --files foo
+# ~/.gitconfig comes before the XDG configuration, and a `core.excludesFile` replaces the
+# default file instead of adding to it.
+filef .home3/.gitconfig '[core]\n\texcludesFile = ~/.excludes\n'
+file .home3/.excludes 'by-home-config'
+filef .home3/.config/git/config "[core]\n\texcludesFile = $dir/.xdg1/excludes\n"
+file .home3/.config/git/ignore 'by-default'
+t_env "HOME=$dir/.home3" --files foo
+# An excludes file that does not exist: no global gitignore.
+filef .home4/.gitconfig '[core]\n\texcludesFile = ~/missing\n'
+file .home4/.config/git/ignore 'by-default'
+t_env "HOME=$dir/.home4" --files foo

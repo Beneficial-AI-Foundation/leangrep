@@ -487,7 +487,12 @@ header.
     pipe" from later to core. The first is already live (P8.5 ported it early) and is the
     cause of the dangling-symlink bug; the second is the cause of the broken-pipe bug.
   - The other later-tier walker options P8.5 ported early (link following, loop check,
-    sorting, `max_filesize`) stay; their flags remain rejected until P11.9.
+    sorting, `max_filesize`) stay; their flags remain rejected until P11.9. So P8.5 ported
+    five later-tier options without a proposal (PLAN.md P8.5 note, session 52). Four stay
+    as library code that no flag reaches until P11.9, tested in suite `walk`
+    (`max_filesize`, `symlinks`, `first_path_not_symlink`, `symlink_loop`, and a check of
+    sorted order); the fifth, `skip_stdout`, is the one moved to core above. (Recorded in
+    session 73, P10R.8.)
   - Done-when lines that sessions reinterpreted without a proposal (P5.7, P7.2) are amended
     by P10R.8 instead of being reopened.
 

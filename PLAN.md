@@ -684,11 +684,15 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `config_error_line_terminator` and the UTF-8 part of `uft8_bom_sniffing` from
   `searcher/mod.rs`; and 3 checks that search a temporary file through `Searcher/IO.lean`.
   Remaining skips: `multi_line_overlap1`, `multi_line_overlap2`, `big_error_multi_line`
-  (multi-line, Phase 11) and `config_error_heap_limit`, `big_error_one_line` if the heap
-  limit is left out (say so in PROGRESS.md).
+  (multi-line, Phase 11); the 284 `multiline-*` configurations of `testutil.rs`'s
+  `SearcherTester` in `searcher-glue` (142 configurations, each through the reader and the
+  slice strategy; P11.6 runs them); and `config_error_heap_limit`, `big_error_one_line` if
+  the heap limit is left out (say so in PROGRESS.md).
 - Note (session 40): the heap limit is ported, so `config_error_heap_limit` and
   `big_error_one_line` pass; the only skips are the three multi-line tests and the
   `multiline-*` configurations (P11.6).
+- Amended (session 73, P10R.8, under A-10): the line allowed 3 named skips and
+  `searcher-glue` has 287. The other 284 are now named in it; P11.6 must end with 0.
 
 ---
 
@@ -765,13 +769,16 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- glob` passes with 0 failed with all 89 `matches!` and 39
   `nmatches!` cases, the 15 `name!`, `ext!` and `normalize!` cases of `pathutil.rs`, the tests
   `set_works`, `empty_set_works`, `default_set_is_empty_works`, `escape`,
-  `set_does_not_remember` of `lib.rs`, and every record of `glob.jsonl` (at least 3,000).
+  `set_does_not_remember` of `lib.rs`, and every record of `glob.jsonl` (876 records; at
+  least 100,000 (glob, options, path) checks).
 - Note (session 47): the Rust counts include `#[cfg(not(unix))]` variants, which D-014 rules
   out: `matchslash2`, `matchslash5` and `normal3`, `normal4` exist in both a Unix and a
   Windows form, and `matchbackslash8` is Windows only. On Linux that leaves 87 `matches!`, 38
   `nmatches!` and 13 pathutil cases; all are ported. A `glob.jsonl` record is one (glob,
   options) pair with one bit per path, so "records" are counted as (glob, options, path)
   checks: 118,461.
+- Amended (session 73, P10R.8, under A-10): the line asked for "at least 3,000" records of a
+  file that has 876. The floor is now in checks, and `Tests/Glob.lean` enforces it.
 
 ---
 
@@ -838,6 +845,8 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Note (session 52): walkdir's link following, loop check, sorting, `max_filesize` and
   `skip_stdout` were small enough to port with the walker, so the four Phase 11 tests (and
   `from_iter`) already pass in suite `walk`. P11.9 is left with the CLI flags.
+- Note (session 73, P10R.8): that early port had no proposal; it is accepted under A-10
+  (DECISIONS.md), which also moves `skip_stdout` to the core tier.
 
 ---
 
@@ -1103,7 +1112,7 @@ global conditions: no difftest case outside `later.sh` fails.
   reference crate confirmed that items 1 and 2 come from the lazy DFA's strategies and its
   reverse NFA (D-022, D-006).
 
-### P10R.8 `[ ]` Spec gaps: amended lines, weak tests, stale records
+### P10R.8 `[x]` Spec gaps: amended lines, weak tests, stale records
 - Depends on: P10R.7
 - Done-when lines changed in practice without a proposal (rule 4). Amend them under A-10,
   each with a note naming A-10:
@@ -1139,6 +1148,12 @@ global conditions: no difftest case outside `later.sh` fails.
   comparing a function with itself; `syntax-hir-build` round-trips all 70 patterns of
   `roundtrip`; `ignore-dir` (or a difftest with `t_env`) has at least 3 new `buildGlobal`
   checks, passing; the amended lines carry their A-10 note.
+- Note (session 73): `roundtrip` has 71 calls on 70 patterns (`\xff` twice, once through
+  `roundtrip_bytes`); each is now three checks. The `buildGlobal` checks are 7 `t_env` cases
+  at the end of `testdata/diff/core-walk.sh`, so rg is the judge. P7.2's floor is 100,000
+  checks (the suite makes 118,461) and `Tests/Glob.lean` enforces it. `syntax-types`'s
+  `api.parse` check compared `api.parse` with `parse`; it now compares with the expected
+  HIR too. The whole difftest run prints `386 passed, 6 failed`, the 6 in `later.sh`.
 
 ### P10R.9 `[ ]` Standards A: breaches of documented rules
 - Depends on: P10R.8
@@ -1211,12 +1226,23 @@ ported rgtests print `0 failed`, plus the unit tests named.
   At least 20 cases. Depends on: P9.5.
 - **P11.4 `[ ]` Printer options.** `-b`, `--vimgrep`, `--trim`, `-M`,
   `--max-columns-preview`, `-0`, the four separator flags, with `crates/cli/src/escape.rs`.
-  At least 40 cases, plus the matching `standard.rs` unit tests. Depends on: P9.5.
+  At least 40 cases, plus the matching `standard.rs` unit tests in `printer-standard`:
+  `trim_ascii`, `trim_ascii_with_line_term`, `byte_offset`, `max_columns`,
+  `max_columns_preview`, `max_columns_with_count`, `max_columns_with_count_preview_no_match`,
+  `max_columns_with_count_preview_one_match`, `max_columns_with_count_preview_two_matches`,
+  `only_matching_max_columns`, `only_matching_max_columns_preview`, `per_match`. The `-M`,
+  `--trim`, `-b` and per-match paths of `Printer/Standard.lean` were ported in P6.2 and have
+  no test until these (P10R.8). Depends on: P9.5.
 - **P11.5 `[ ]` Search options.** `--crlf`, `--null-data`, `--passthru`,
   `--stop-on-nonmatch`, `--count-matches`, `--include-zero`, `--no-unicode`,
-  `--regex-size-limit`, `--dfa-size-limit`. At least 35 cases. Depends on: P9.5.
+  `--regex-size-limit`, `--dfa-size-limit`. At least 35 cases, among them rgtest
+  `stop_on_nonmatch` (`tests/feature.rs`), the only Rust test of the option:
+  `stopOnNonmatch` in `Searcher/Core.lean` was ported in P5.3 and has no test until then
+  (P10R.8). Depends on: P9.5.
 - **P11.6 `[ ]` Multi-line A: searcher.** The `MultiLine` strategy. Done when the multi-line
-  tests of `searcher/glue.rs` pass in `lake test -- searcher`. Depends on: P9.5.
+  tests of `searcher/glue.rs` pass in `lake test -- searcher`, and `searcher-glue` reports
+  0 skipped (today 287: the three multi-line tests and the 284 `multiline-*` configurations
+  that P5.7 names). Depends on: P9.5.
 - **P11.7 `[ ]` Multi-line B: printer and flags.** `-U`, `--multiline-dotall`; the
   `*_multi_line*` tests of `standard.rs`; `tests/multiline.rs` (8 cases). Depends on: P11.6.
 - **P11.8 `[ ]` JSON and stats.** `crates/printer/src/json.rs`, `jsont.rs`, `stats.rs`;

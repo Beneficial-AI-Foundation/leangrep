@@ -20,6 +20,9 @@ Deliberate differences from Rust:
   `RefCell`), with `Except` for the matcher's errors and the stubs. A sink event runs one and
   stores the writer back in the sink's `Standard`.
 - `StandardImpl`'s field `sink` is `printerSink`: its method `sink` takes the name.
+- Ported but not tested yet, and unreachable from the CLI, whose flags for them are later
+  tier: `max_columns` (`-M`), `trim_ascii` (`--trim`), `byte_offset` (`-b`) and `per_match`
+  (`--vimgrep`). P11.4 ports their `standard.rs` tests (PLAN.md names them).
 - `u64` offsets and counts are `Nat` (D-021).
 -/
 namespace Leangrep.Printer

@@ -171,15 +171,18 @@ def libTests : TestM Unit := do
     check s!"word_char {what}" (Unicode.isWordCharacter c)
   check "word_char -" (!Unicode.isWordCharacter '-')
   check "word_char ☃" (!Unicode.isWordCharacter '☃')
-  for c in ['a', '\\', '.', '#', '&', '-', '~', '<', 'é'] do
-    checkEq s!"is_meta_character {c}" (api.isMetaCharacter c) (isMetaCharacter c)
+  -- The doc example of `is_meta_character`, then five more with their values written out.
+  for (c, want) in [('?', true), ('-', true), ('&', true), ('#', true), ('%', false),
+      ('/', false), ('!', false), ('"', false), ('e', false),
+      ('\\', true), ('.', true), ('~', true), ('<', false), ('é', false)] do
+    checkEq s!"is_meta_character {c}" (api.isMetaCharacter c) want
   -- Crate doc example: `parse("a|b")` is the alternation of the two literals.
   let printed (r : Except Error Hir) : String := match r with
     | .ok hir => toString hir
     | .error e => toString e
-  checkEq "parse a|b" (printed (parse "a|b"))
-    (toString (Hir.alternation #[Hir.literal "a".toUTF8, Hir.literal "b".toUTF8]))
-  checkEq "api.parse a|b" (printed (api.parse {} {} "a|b")) (printed (parse "a|b"))
+  let aOrB := toString (Hir.alternation #[Hir.literal "a".toUTF8, Hir.literal "b".toUTF8])
+  checkEq "parse a|b" (printed (parse "a|b")) aOrB
+  checkEq "api.parse a|b" (printed (api.parse {} {} "a|b")) aOrB
   -- `escape` makes any text match literally, under the `x` flag too.
   for text in ["\\.+*?()|[]{}^$#&-~", "a b#c", "(?i)x", "\\d", "[^a]", "é.ö"] do
     let want := toString (Hir.literal text.toUTF8)
