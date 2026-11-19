@@ -141,9 +141,6 @@ structure Strategy where
   name : String
   slice : Bool
   search : Searcher → RegexMatcher → ByteArray → KitchenSink → Except SinkError KitchenSink
-  /-- Whether this strategy runs the configuration; the others are counted as skipped (e.g.
-  multi-line ones, until P11.6). -/
-  handles : Searcher → RegexMatcher → Bool := fun _ _ => true
 
 /-- One configuration to test. -/
 structure TesterConfig where
@@ -272,7 +269,6 @@ def results (self : SearcherTester) (strategies : List Strategy) :
   let mut out := #[]
   for config in configs do
     for strat in strategies do
-      if !strat.handles config.config.build config.matcher then continue
       let label := s!"{strat.name}-{config.label}"
       let expected := if strat.slice then config.expectedSlice else config.expectedReader
       let problem := match strat.search config.config.build config.matcher
@@ -284,19 +280,12 @@ def results (self : SearcherTester) (strategies : List Strategy) :
       out := out.push (label, problem)
   return out
 
-/-- The number of configuration and strategy pairs that `results` leaves out. -/
-def skipped (self : SearcherTester) (strategies : List Strategy) : Nat :=
-  let configs := self.configs (self.expectedNoLineNumber.getD "") (self.expectedWithLineNumber.getD "")
-  (configs.toList.flatMap fun c => strategies.filter fun s => !s.handles c.config.build c.matcher).length
-
-/-- Run the tester, one check per configuration and strategy, named `name/label`; pairs the
-strategy does not handle are skips. -/
+/-- Run the tester, one check per configuration and strategy, named `name/label`. -/
 def test (self : SearcherTester) (name : String) (strategies : List Strategy) : TestM Unit := do
   match self.results strategies with
   | .error msg => fail name msg
   | .ok rs =>
     for (label, problem) in rs do check s!"{name}/{label}" problem.isNone (problem.getD "")
-    skip (self.skipped strategies)
 
 end SearcherTester
 

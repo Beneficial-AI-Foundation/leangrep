@@ -7,8 +7,12 @@ instances for a file handle and for stdin (D-005).
 
 Deliberate differences from Rust:
 - No memory maps (out of scope), so a file is always searched through `searchReaderWith`.
-  Rust's multi-line fast path (read the whole file first) goes there too, and it holds the
-  multi-line stub until P11.6.
+  Rust's multi-line fast path (`fill_multi_line_buffer_from_file`: read the whole file into a
+  buffer allocated at its size) goes there too: it reads the same bytes, by the same loop when
+  there is a heap limit, and it only differs in not pre-allocating. It also skips
+  `check_config`, which `searchReaderWith` runs: a multi-line search of a file whose matcher and
+  searcher disagree on the line terminator, or with a heap limit of 0, fails there with another
+  error message. The command line cannot make either (`HiArgs` sets both from one flag).
 - An I/O error is returned as its message (`SinkError`, D-005), not thrown.
 - `search_path` and `search_file` take the line buffer kept between searches and return it
   (see `searchReaderWith`).

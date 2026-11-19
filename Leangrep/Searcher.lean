@@ -19,7 +19,11 @@ Deliberate differences from Rust:
   `utf8_passthru` and no explicit encoding. UTF-16 is not transcoded (D-017, P11.14): such
   input is searched as it is, and `sliceHasBom` still routes it to the reader, as in Rust.
 - `SliceReader` is Rust's `io::Read` for `&[u8]`.
-- Without the multi-line strategy (P11.6), a search that needs it returns an error. STUB.
+- `fillMultiLineBufferFromReader` returns the buffer it reads, where Rust fills a field of the
+  searcher (`multi_line_buffer`) that it clears at every fill: only its allocation survives
+  between searches, so only that is lost. The multi-line branch of `searchReaderWith` returns
+  the line buffer untouched, as Rust does not use it there. `fill_multi_line_buffer_from_file`
+  is `searchFile`'s business, in the I/O module.
 -/
 namespace Leangrep.Searcher
 
@@ -94,6 +98,39 @@ def Config.lineBuffer (config : Config) : LineBuffer :=
 variable {M Caps MErr R S : Type} {m : Type → Type} [Matcher M Caps MErr] [ToString MErr]
   [Monad m] [Sink S m]
 
+/-- `fill_multi_line_buffer_from_reader`: read everything. With a heap limit the buffer starts
+at `min DEFAULT_BUFFER_CAPACITY limit` and doubles up to the limit, and it is an error when it
+is full and cannot grow: so an input of exactly `limit` bytes fails, before the reader says it
+has ended (`big_error_multi_line` and `minimal_heap_limit`'s `1 +` depend on it). -/
+def fillMultiLineBufferFromReader [Reader R m] (self : Searcher) (readFrom : R) :
+    m (Except String ByteArray) := do
+  let mut rdr := readFrom
+  let mut buf := ByteArray.empty
+  match self.config.heapLimit with
+  | none =>
+    -- std's `read_to_end`
+    repeat
+      match ← Reader.read rdr DEFAULT_BUFFER_CAPACITY with
+      | .error e => return .error e
+      | .ok (bytes, r) =>
+        rdr := r
+        if bytes.isEmpty then return .ok buf
+        buf := buf ++ bytes
+  | some limit =>
+    if limit == 0 then return .error (allocError limit)
+    -- Rust's `buf.len()`: the room it has made, of which `buf.size` is filled.
+    let mut room := min DEFAULT_BUFFER_CAPACITY limit
+    repeat
+      match ← Reader.read rdr (room - buf.size) with
+      | .error e => return .error e
+      | .ok (bytes, r) =>
+        rdr := r
+        if bytes.isEmpty then return .ok buf
+        buf := buf ++ bytes
+        if buf.size ≥ room then
+          if limit - room == 0 then return .error (allocError limit)
+          room := min (2 * room) limit
+
 /-- Check that the configuration and the matcher are consistent. Memory maps are never
 enabled, so a heap limit of 0 leaves no strategy. -/
 def checkConfig (self : Searcher) (matcher : M) : Except ConfigError Unit := do
@@ -114,10 +151,13 @@ detection looks at what one read brought in. -/
 def searchReaderWith [Reader R m] (self : Searcher) (matcher : M) (readFrom : R) (writeTo : S)
     (lineBuffer : LineBuffer) : m (Except SinkError (S × LineBuffer)) := do
   if let .error e := self.checkConfig matcher then return .error (toString e)
-  -- STUB: the multi-line strategy (P11.6).
-  if self.multiLineWithMatcher matcher then
-    return .error "multi-line search is not implemented yet"
   let decoder : BomReader R := { rdr := readFrom, stripBom := self.config.bomSniffing }
+  if self.multiLineWithMatcher matcher then
+    -- The whole input goes to the heap; the line buffer is not used and stays as it was.
+    match ← self.fillMultiLineBufferFromReader decoder with
+    | .error e => return .error e
+    | .ok buf =>
+      return (← (MultiLine.new self matcher buf writeTo).run).map (·, lineBuffer)
   -- `Searcher::set_binary_detection` sets the line buffer's detection too.
   let rdr := LineBufferReader.new decoder (lineBuffer.setBinaryDetection self.config.binary)
   (ReadByLine.new self matcher rdr writeTo).run
@@ -133,10 +173,10 @@ def searchSlice (self : Searcher) (matcher : M) (slice : ByteArray) (writeTo : S
   if let .error e := self.checkConfig matcher then return .error (toString e)
   if self.sliceNeedsTranscoding slice then
     return ← self.searchReader matcher ({ bytes := slice } : SliceReader) writeTo
-  -- STUB: the multi-line strategy (P11.6).
   if self.multiLineWithMatcher matcher then
-    return .error "multi-line search is not implemented yet"
-  (SliceByLine.new self matcher slice writeTo).run
+    (MultiLine.new self matcher slice writeTo).run
+  else
+    (SliceByLine.new self matcher slice writeTo).run
 
 /-- The entry points of grep-searcher, as `Api.lean` planned them. -/
 def api : Api where

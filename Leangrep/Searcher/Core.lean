@@ -17,8 +17,7 @@ Deliberate differences from Rust:
   consumes at least one byte, so the fuel never runs out first, and nothing is `partial`.
   `while let Some(line) = stepper.next_match(buf)` is `for line in stepper.matches buf`
   (`Lines.lean`), which holds that fuel.
-- Not ported yet: `find` and `matched`, which only the multi-line strategy calls (P11.6).
-  `Range` is `Matcher.Match`, as in Rust.
+- `Range` is `Matcher.Match`, as in Rust.
 -/
 namespace Leangrep.Searcher
 
@@ -114,6 +113,15 @@ private def shortestMatch (slice : ByteArray) : CoreM M S m (Option Nat) := do
   if c.hasExceededMatchLimit then return none
   liftMatcher (Matcher.shortestMatch c.matcher slice)
 
+/-- The next match in `slice`, which the multi-line strategy searches: none once the match
+limit is exceeded, and each match found is counted. -/
+def find (slice : ByteArray) : CoreM M S m (Option Match) := do
+  let c ← get
+  if c.hasExceededMatchLimit then return none
+  match ← liftMatcher (Matcher.find c.matcher slice) with
+  | none => return none
+  | some m => incrementCount; return some m
+
 def begin : CoreM M S m Bool := callSink Sink.begin
 
 def finish (byteCount : Nat) (binaryByteOffset : Option Nat) : CoreM M S m Unit := do
@@ -187,6 +195,10 @@ private def sinkMatched (buf : ByteArray) (range : Match) : CoreM M S m Bool := 
   modify fun c => { c with
     lastLineVisited := range.end, afterContextLeft := c.config.afterContext, hasSunk := true }
   return true
+
+/-- Report `range` of `buf` as a match; only the multi-line strategy calls it, the line-by-line
+paths use `sinkMatched` as they go. -/
+def matched (buf : ByteArray) (range : Match) : CoreM M S m Bool := sinkMatched buf range
 
 /-- The part shared by Rust's `sink_before_context`, `sink_after_context` and
 `sink_other_context`. -/

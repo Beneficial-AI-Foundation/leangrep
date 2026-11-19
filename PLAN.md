@@ -1913,7 +1913,7 @@ Rust paths in these tasks are under `reference/ripgrep/crates/` unless they name
   row; no case uses such a pattern with the flag). The 16 rgtests: 27 commands. `cli-human`
   has the 8 tests and 4 bound checks (the two errors and the largest values that fit).
 
-### P11.6 `[ ]` Multi-line A: the searcher's `MultiLine` strategy
+### P11.6 `[x]` Multi-line A: the searcher's `MultiLine` strategy
 - Depends on: P5.7
 - Rust: `searcher/src/searcher/glue.rs:142-351` (`MultiLine`: `new`, `run`, `sink`,
   `sink_matched_inverted`, `sink_matched`, `sink_context`, `find`, `advance`,
@@ -1959,6 +1959,14 @@ Rust paths in these tasks are under `reference/ripgrep/crates/` unless they name
   included);
   PROGRESS.md records the run time of `searcher-glue` before and after; the `STUB` row of
   `Leangrep/Searcher.lean` is gone.
+- Note (session 98): `searcher-glue` ran 536 passed, 287 skipped before and runs 839 passed,
+  0 skipped after: the 284 pairs, the 3 tests (9 checks: two of the overlap tests run 4
+  configuration and strategy pairs each), and 10 checks of its own (the heap limit at the
+  input's size and one more, `\A` right after the previous match, binary detection past 64 KiB
+  in a match and out of one, the size of each report for adjacent and for separate matches).
+  Times: PROGRESS.md. `Strategy.handles` and `SearcherTester.skipped` are gone from
+  `Tests/SearcherUtil.lean`. D-025 gained two facts found on rg (a NUL inside a matched range
+  is seen; a pattern that cannot match `\n` is not searched as multi-line even with `-U`).
 
 ### P11.7 `[ ]` Multi-line B: printer and flags
 - Depends on: P11.6, P11.5 (`r2094` needs `--passthru`), P11.4b (two of the tests below need

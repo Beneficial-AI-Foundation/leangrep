@@ -5,11 +5,11 @@ import Tests.SearcherUtil
 /-!
 Suite `searcher-glue`: the tests of `ripgrep/crates/searcher/src/searcher/glue.rs`, run through
 `SearcherTester` with the reader strategy (`searchReader`, P5.7) and the slice strategy
-(`searchSlice`). The multi-line configurations of each test, and the multi-line tests
-`multi_line_overlap1`, `multi_line_overlap2` and `big_error_multi_line`, are skips until the
-`MultiLine` strategy exists (P11.6). The context and passthru tests (P5.4) were transcribed
-from `glue.rs` by a script; each configuration of a Rust test is named after the comment
-above it. Not ported: `scratch`, which prints its matches and asserts nothing.
+(`searchSlice`), every configuration through both, the multi-line ones (P11.6) included. The
+context and passthru tests (P5.4) were transcribed from `glue.rs` by a script; each
+configuration of a Rust test is named after the comment above it. Not ported: `scratch`,
+which prints its matches and asserts nothing. The checks at the end of `run` named
+`multi-line: ...` are not Rust tests: they pin what D-025 records of the multi-line search.
 -/
 namespace Tests.SearcherGlue
 open Tests
@@ -17,21 +17,18 @@ open Tests.SearcherUtil
 open Leangrep
 open Leangrep.Searcher
 
-/-- `searchReader` over the haystack's bytes, for configurations that do not need the
-multi-line strategy. -/
+/-- `searchReader` over the haystack's bytes. -/
 def readerStrategy : Strategy where
   name := "reader"
   slice := false
   search searcher matcher haystack sink :=
     searcher.searchReader matcher ({ bytes := haystack } : SliceReader) sink (m := Id)
-  handles searcher matcher := !searcher.multiLineWithMatcher matcher
 
-/-- `searchSlice`, for configurations that do not need the multi-line strategy. -/
+/-- `searchSlice`. -/
 def sliceStrategy : Strategy where
   name := "slice"
   slice := true
   search searcher matcher haystack sink := searcher.searchSlice matcher haystack sink (m := Id)
-  handles searcher matcher := !searcher.multiLineWithMatcher matcher
 
 /-- Rust's order: each configuration through the reader, then the slice. -/
 def strategies : List Strategy := [readerStrategy, sliceStrategy]
@@ -42,6 +39,13 @@ structure MatchedSink where
 
 instance [Monad n] : Sink MatchedSink n where
   matched _ _ _ := pure (.ok (true, { matched := true }))
+
+/-- A sink that records the size in bytes of each reported match. -/
+structure SizesSink where
+  sizes : Array Nat := #[]
+
+instance [Monad n] : Sink SizesSink n where
+  matched s _ mat := pure (.ok (true, { sizes := s.sizes.push mat.bytes.size }))
 
 /-- `CODE` of the `glue.rs` tests. -/
 def CODE : String := "\
@@ -122,8 +126,20 @@ def run : TestM Unit := do
   let r := (({ heapLimit := some 3 } : Config).build.searchReader (RegexMatcher.new "a")
     ({ bytes := big.toUTF8 } : SliceReader) KitchenSink.new (m := Id))
   check "big_error_one_line" (r matches .error _)
-  -- `multi_line_overlap1`, `multi_line_overlap2`, `big_error_multi_line`: P11.6.
-  skip 3
+  let overlap (name haystack exp : String) : TestM Unit :=
+    { t haystack "abc\ndef" with
+      byLine := false, lineNumber := false,
+      expectedNoLineNumber := exp ++ s!"\nbyte count:{haystack.utf8ByteSize}\n" }.test
+      name strategies
+  overlap "multi_line_overlap1" "xxx\nabc\ndefxxxabc\ndefxxx\nxxx"
+    "4:abc\n8:defxxxabc\n18:defxxx\n"
+  overlap "multi_line_overlap2" "xxx\nabc\ndefabc\ndefxxx\nxxx" "4:abc\n8:defabc\n15:defxxx\n"
+  -- `big_error_multi_line`: the heap limit is the input's size, and one more byte is needed.
+  let multiLineWith (limit : Option Nat) (haystack : String) (pattern := "a") :=
+    (({ multiLine := true, lineNumber := false, heapLimit := limit } : Config).build.searchReader
+      (RegexMatcher.new pattern) ({ bytes := haystack.toUTF8 } : SliceReader) KitchenSink.new
+      (m := Id))
+  check "big_error_multi_line" (multiLineWith (some big.utf8ByteSize) big matches .error _)
 
   -- Binary detection (P5.5).
   { t "\x00a" "a" with
@@ -146,6 +162,48 @@ def run : TestM Unit := do
     expectedNoLineNumber := "0:a\n\nbyte count:262146\nbinary offset:262149\n",
     expectedSliceNoLineNumber := "0:a\n262146:a\n\nbyte count:262153\nbinary offset:262153\n"
     }.test "binary4" strategies
+
+  -- Multi-line search (P11.6), beyond the Rust tests.
+  -- A limit of `size + 1` is enough though the buffer has to double to get there (`big` is
+  -- 1 MiB, the buffer starts at 64 KiB); a limit of 0 or `size` is not.
+  checkEq "multi-line: heap limit size + 1, doubling"
+    ((multiLineWith (some (big.utf8ByteSize + 1)) big).toOption.map (·.asString))
+    (some s!"0:a\n1048690:a\n\nbyte count:{big.utf8ByteSize}\n")
+  check "multi-line: heap limit 0" (multiLineWith (some 0) "a\n" matches .error _)
+  check "multi-line: heap limit equal to a small input" (multiLineWith (some 2) "a\n" matches .error _)
+  checkEq "multi-line: heap limit one more than a small input"
+    ((multiLineWith (some 3) "a\n").toOption.map (·.asString)) (some "0:a\n\nbyte count:2\n")
+  -- `find` searches the rest of the slice as a haystack of its own, so `\A` matches right
+  -- after the previous match. rg 15.2.0 prints both lines of `printf 'a\nb\n' | rg -U 'a\n|\Ab'`.
+  checkEq "multi-line: the rest of the slice is a new haystack"
+    ((multiLineWith none "a\nb\n" "a\n|\\Ab").toOption.map (·.asString))
+    (some "0:a\n2:b\n\nbyte count:4\n")
+  -- Matches on adjacent lines are reported together (ripgrep's #1311), others apart. The
+  -- `KitchenSink` prints per line, so only the size of each report tells.
+  let sizes (pattern haystack : String) :=
+    ({ multiLine := true, lineNumber := false : Config }.build.searchSlice
+      (RegexMatcher.new pattern) haystack.toUTF8 ({} : SizesSink) (m := Id)).toOption.map (·.sizes)
+  checkEq "multi-line: matches on adjacent lines are one report"
+    (sizes "a\n|b\n" "a\nb\nc\n") (some #[4])
+  checkEq "multi-line: matches with a line between are two reports"
+    (sizes "a\n|c\n" "a\nb\nc\n") (some #[2, 2])
+  -- Binary detection looks at the first 64 KiB only, then at each match: a NUL byte after
+  -- them, in no match, is never seen (rg 15.2.0 prints both lines of
+  -- `rg -U 'a\n'` on this haystack, the second at 262148), ...
+  let mlBinary (haystack : String) :=
+    (({ multiLine := true, lineNumber := false, binary := .quit 0 : Config }.build.searchSlice
+      (RegexMatcher.new "a") haystack.toUTF8 KitchenSink.new (m := Id)).toOption.map (·.asString))
+  let lateNul := "a\n" ++ zzz ++ "\x00\na\n"
+  checkEq "multi-line: binary byte after the first 64 KiB, in no match" (mlBinary lateNul)
+    (some s!"0:a\n262148:a\n\nbyte count:{lateNul.utf8ByteSize}\n")
+  -- ... one inside a match is seen when that match is reported, which it then is not (rg:
+  -- `binary file matches (found "\0" byte around offset 262147)` for `rg -U 'a.a\n'`) ...
+  checkEq "multi-line: binary byte after the first 64 KiB, in a match"
+    (mlBinary ("a\n" ++ zzz ++ "a\x00a\n"))
+    (some "0:a\n\nbyte count:262147\nbinary offset:262147\n")
+  -- ... and one inside the first 64 KiB stops the search before any match.
+  checkEq "multi-line: binary byte in the first 64 KiB" (mlBinary "a\x00a\n")
+    (some "\nbyte count:0\nbinary offset:1\n")
 
   -- Context and passthru (P5.4), generated from the Rust tests; each Rust test runs
   -- several configurations, named after the comment above each one.

@@ -9,8 +9,7 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 | Where | What it does now | Replaced by |
 |---|---|---|
-| `Leangrep/Searcher.lean` (`searchReaderWith`, `searchSlice`) | A search that needs the multi-line strategy returns an error. | P11.6 |
-| `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable while the searcher refuses multi-line. | P11.7 |
+| `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable from `leangrep` while `-U` is rejected (the searcher itself searches multi-line since P11.6). | P11.7 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8b |
 | `Leangrep/Core/Flags/Defs.lean` (`multilineDotall`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.7 |
@@ -66,8 +65,11 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   slice view `(data, start, stop)` in the `Matcher` methods, and a window in the regex
   engine's `Input` whose ends look-around treats as the haystack's ends. Measured in P5.3:
   `big1` (1 MB, 262,000 lines) in the every-line-is-candidate configuration makes one such
-  copy per line and takes most of `searcher-glue`'s 4.5 s. Marker: `Leangrep/Searcher/Core.lean`
-  (`findByLineFast`).
+  copy per line and takes most of `searcher-glue`'s 4.5 s. The multi-line strategy (P11.6) makes
+  the same copy, of `slice[pos..]`, for every `find`: quadratic in the matches of one file,
+  and the rule D-025 keeps (look-around at `pos` sees the start of a haystack), so a slice view
+  must carry that too. Markers: `Leangrep/Searcher/Core.lean` (`findByLineFast`),
+  `Leangrep/Searcher/Glue.lean` (`MultiLine.find`).
 - **Line copies, and one buffer copy per search (P1.6, P10R.3).** `SinkMatch.bytes` and
   every `SinkContext.bytes` are copies of a line out of the buffer. The line buffer itself is
   kept between searches since P10R.3, because its size changes the results (it was listed
@@ -4538,3 +4540,60 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Stubs: the P11.5 row removed; the P11.7 row names `multilineDotall` only (`-U`'s update is
   ported, the flag stays rejected). Performance notes: none added.
 - Next: **P11.6** (multi-line A: the searcher's `MultiLine` strategy).
+
+### Session 98: 2026-11-19: P11.6 Multi-line A: the searcher's `MultiLine` strategy
+
+- Did:
+  - `Searcher/Core.lean`: `find` (none past the match limit, counts each match it finds) and
+    `matched`; the header's "not ported yet" note is gone.
+  - `Searcher/Glue.lean`: `MultiLine` in Rust's order, as a `CoreM` loop with fuel
+    `slice.size + 1` (every round moves `pos` forward). `last_match` is a value `sink` takes
+    and returns, not a field (header). `find` searches `slice.extract pos slice.size`, not
+    `findAt` on the whole slice (D-025, `ponytail:` marker). Binary detection looks at the
+    first 64 KiB only. `SliceByLine.byteCount` is public now and `MultiLine` uses it (Rust
+    has the same function twice).
+  - `Leangrep/Searcher.lean`: `fillMultiLineBufferFromReader` (no limit: read to the end;
+    with one: Rust's loop, so an input of exactly the limit fails); the multi-line branches of
+    `searchReaderWith` (through `BomReader`, line buffer returned untouched) and `searchSlice`;
+    both `STUB`s and the header's note are gone.
+  - `Searcher/IO.lean`: header only. Rust's `fill_multi_line_buffer_from_file` is `searchFile`
+    through `searchReaderWith`; the one difference is that Rust skips `check_config` on that
+    path (a mismatched line terminator or a heap limit of 0 would fail there with another
+    message; the command line cannot make either).
+  - `Printer/Standard.lean`: the two comments on the multi-line `STUB` no longer say the
+    searcher refuses multi-line searches.
+  - Tests: `Tests/SearcherUtil.lean` lost `Strategy.handles` and `SearcherTester.skipped`;
+    `Tests/SearcherGlue.lean` runs every configuration through both strategies and ports
+    `multi_line_overlap1`, `multi_line_overlap2`, `big_error_multi_line`, plus 10 checks of its
+    own (heap limit at `size` and `size + 1` on a 1 MiB input, `0`, and small inputs; `\A` right
+    after the previous match; binary detection past 64 KiB, in a match and out of one, and in
+    the first 64 KiB; the size of each report for adjacent and for separate matches).
+  - Probes on rg 15.2.0, written into D-025: a NUL inside a matched range past 64 KiB is found
+    (`rg -U 'a.a\n'`: `binary file matches (found "\0" byte around offset 262147)`), one in a
+    line no match covers is not (`rg -U 'a\n'` prints both matches); and `rg -U a` is *not*
+    multi-line at all, since `a` cannot match `\n` (`multi_line_with_matcher`), so the case
+    files of P11.7 need patterns that can. `printf 'a\nb\n' | rg -U 'a\n|\Ab'` prints both
+    lines: the rest-of-slice rule, as the port does.
+- Run time of `searcher-glue` (`lake test -- searcher-glue`, nothing to build): before, 536
+  passed, 287 skipped, 9.4 s; after, 839 passed, 0 skipped, 12.2 s. The 2.8 s are the 284
+  pairs and 19 more checks; which of them dominate was not profiled.
+- Tests:
+  - `lake build`: `Build completed successfully (333 jobs).`
+  - `lake test`: exit 0, all 42 suites 0 failed (3 min 36 s). `searcher-glue: 839 passed, 0
+    failed, 0 skipped`; `searcher-util: 72 passed, 0 failed, 0 skipped`. Skips unchanged:
+    `regex` 2800, `automata-determinize` 46; `searcher-glue`'s 287 are gone.
+  - `scripts/difftest.sh`: `difftest: 798 passed, 1 failed`; the 1 is the known `later.sh`
+    `-L` case (P11.9). No case file changed: nothing reaches `MultiLine` from `leangrep`
+    (`-U` is still rejected, and `leangrep -U a f` exits 2).
+  - `scripts/lint.sh`: `lint: ok` (it caught the word `IO` in a pure-core header once; reworded).
+  - Mutations, then reverted: the heap limit never failing when full and unable to grow: 2
+    failed (`big_error_multi_line` and the small-input check); `advance` never stepping past
+    an empty match: 40 failed; adjacent matches not grouped (`>` for `≥`): 1 failed, and 0
+    before the report-size check was added (`KitchenSink` prints per line, so grouping was
+    invisible to it); `find` using `findAt` on the whole slice: 1 failed (the `\A` check).
+- Not done, open problems: none for this task. `Core.find` and `matched` have no test of their
+  own: only `MultiLine` calls them, and its tests cover them.
+- Stubs: the `Searcher.lean` row removed; the `Printer/Standard.lean` row says why it is
+  unreachable now. Performance notes: "Sub-slice copies" names `MultiLine.find`'s copy.
+- Next: **P11.7** (multi-line B: the printer's four multi-line paths, `-U`,
+  `--multiline-dotall`).

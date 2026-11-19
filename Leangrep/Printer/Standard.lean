@@ -21,8 +21,8 @@ Deliberate differences from Rust:
 - No hyperlinks (SCOPE.md): `write_path_hyperlink` is `write_path`, and the prelude's `start`
   does nothing. No stats (P11.8).
 - STUB: the multi-line sink paths (`sink_fast_multi_line`, `sink_slow_multi_line` and the two
-  after it) return an error; the searcher refuses multi-line searches before any sink call
-  (P11.6, P11.7).
+  after it) return an error. The searcher has searched multi-line since P11.6, but `leangrep`
+  rejects `-U` until P11.7, so no search reaches them.
 - `StandardImpl`'s writes run in `W`, a state over the printer's `CounterWriter` (Rust's
   `RefCell`), with `Except` for the matcher's errors and the stubs. A sink event runs one and
   stores the writer back in the sink's `Standard`.
@@ -404,7 +404,7 @@ def sinkSlow (self : StandardImpl M) : W Unit := do
 def sink (self : StandardImpl M) : W Unit := do
   self.writeSearchPrelude
   if self.multiLine && !self.isContext then
-    -- STUB: the multi-line paths (P11.7); the searcher refuses multi-line searches (P11.6).
+    -- STUB: the multi-line paths (P11.7); `-U` is rejected until then, so the CLI never gets here.
     throw "multi-line printing is not implemented yet"
   if self.sunk.matches.isEmpty then self.sinkFast else self.sinkSlow
 

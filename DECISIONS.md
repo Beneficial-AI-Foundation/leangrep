@@ -588,6 +588,14 @@ Every fact below was read in `reference/` or seen on rg 15.2.0; serde_json is no
 - **Multi-line binary detection reads 64 KiB.** `MultiLine::run` looks for the binary byte
   in the first `DEFAULT_BUFFER_CAPACITY` bytes only; a NUL byte after them is never seen,
   and rg prints matches after it (`sherlock-nul.txt` has such a byte).
+  Added in session 98 (P11.6), seen on rg 15.2.0: the range of each match is looked at too,
+  as in every strategy (`Core::sink_matched` calls `detect_binary` on it), so a NUL inside a
+  matched range past those 64 KiB is found when that match is reported (`rg -U 'a.a\n'`
+  prints `binary file matches (found "\0" byte around offset N)`), while one in a line no
+  match covers is never seen (`rg -U 'a\n'` prints both matches). The port does the same.
+  Also: a pattern that cannot match `\n` makes rg search line by line even with `-U`
+  (`multi_line_with_matcher`, through the matcher's non-matching bytes), so a P11.7 case
+  that is to exercise `MultiLine` needs a pattern that can match `\n`.
 - **A heap limit fails at exactly its size.** `fill_multi_line_buffer_from_reader` fails
   when its buffer is full and cannot grow, before it reads the end of the input; so an input
   of exactly `heap_limit` bytes fails (`big_error_multi_line` depends on it).
