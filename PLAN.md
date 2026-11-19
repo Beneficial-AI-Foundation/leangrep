@@ -1417,7 +1417,7 @@ name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
   `StartByteMap.new` for the default terminator and for terminator `a` (the
   `CustomLineTerminator` entry); `StartKind` and `Flags` for each value.
 
-### P15.3 `[ ]` Sparse DFA: reading
+### P15.3 `[x]` Sparse DFA: reading
 - Depends on: P15.2
 - Rust: `dfa/sparse.rs`: `DFA` (`:112`), `from_bytes` and `from_bytes_unchecked` (`:985`,
   `:1037`), `Transitions` (`:1259`: `from_bytes_unchecked`, `validate`, `state`, `try_state`,
@@ -1469,6 +1469,9 @@ name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
   provided ones as functions after the class (as `Matcher.lean` does); `Dfa/Search.lean`;
   `Dfa/Accel.lean` with the two searches over `Leangrep/Memchr.lean`; `skipSplitsRev` in
   `Util/Empty.lean`; the `Automaton` instance of `Sparse.DFA`.
+  - Already there from P15.3: `StartError` and `fmtStateIndicator` in `Dfa/Automaton.lean`
+    (the latter over a structure of predicates: make it take the class), and the sparse
+    DFA's non-search methods as plain functions (the instance wraps them).
   - The four-fold unrolled loop of `find_fwd_imp` and `find_rev_imp` is one step per
     iteration here: same states visited, same result (mark it in the module header).
   - No prefilter: the `pre` branches of `find_fwd` are left out, and `get_prefilter` with

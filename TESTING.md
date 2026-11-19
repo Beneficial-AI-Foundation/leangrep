@@ -185,8 +185,8 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
   neither cargo nor `reference/`. Output is deterministic: rerunning gives identical files.
 - `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
-- Subcommands: `syntax` (P2.1), `unicode-class` (P2.8), `nfa` (P3.7) and `glob` (P7.2),
-  below. Add a subcommand when a task needs one, add its line to
+- Subcommands: `syntax` (P2.1), `unicode-class` (P2.8), `nfa` (P3.7), `glob` (P7.2) and
+  `sparse-dfa` (P15.3), below. Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
   64-bit hash; the Lean test hashes its own output the same way.
@@ -299,6 +299,25 @@ The first record is `{"paths": [...]}`. Every other record:
 | `regex`, `matches` | `Glob::regex`, and one `0` or `1` per path: `compile_matcher().is_match(path)`. The test checks the matcher and a one-glob `GlobSet`. |
 | or `error` | The build error's `Display`. |
 
+### `sparse-dfa.jsonl` (suite `automata-dfa`)
+
+The oracle enables regex-automata's `dfa-search` feature (no new crate). Corpus:
+`scripts/sparse-dfa-corpus.py`, which reads the grapheme file's layout to place its cases. One
+line per case, tab-separated: `file <name>` (a file of `testdata/dfa/`, whole), `prefix <name>
+<len>` (its first `len` bytes), `corrupt <name> <offset> <hex>` (the bytes written at the
+offset). Each is read by `sparse::DFA::from_bytes` in a `catch_unwind` (a panic would be the
+error `"panic"`; none occurs). 4 files, 30 corruptions, 202 prefixes: 236 records. New
+corruptions go at the end of the script's list.
+
+| Field | Meaning |
+|---|---|
+| `kind`, `file`, and `len` or `offset` and `bytes` | The corpus line. |
+| `error` | The `DeserializeError`'s `Display`. |
+| or `nread`, `debug_len`, `debug_hash` | Bytes read; the `Debug` form as length and FNV-1a hash, compared with `DFA.toDebug`. |
+| `state_len`, `pattern_len`, `start_kind`, `alphabet_len` | From the `Debug` form, `pattern_len()`, `start_kind()`, `byte_classes().alphabet_len()`. |
+| `has_empty`, `is_utf8`, `is_always_start_anchored` | The flags. |
+| `universal_unanchored`, `universal_anchored` | `universal_start_state`, or `null`. |
+
 ### Planned golden files and test data (session 80; PLAN.md Phases 14 to 16)
 
 Nothing in this table exists yet. The task named builds the subcommand, adds its line to
@@ -307,16 +326,15 @@ Nothing in this table exists yet. The task named builds the subcommand, adds its
 | File | Subcommand | Task | Corpus | Compared with |
 |---|---|---|---|---|
 | `nfa.jsonl`, regenerated | `nfa`, no longer dropping the "transition equivalence classes" line | P15.6 | unchanged | `NFA.toDebug`, now with that line: the byte classes of every NFA in the corpus. |
-| `sparse-dfa.jsonl` | `sparse-dfa` | P15.3 | the file names of `testdata/dfa/`, and a list of corruptions (offset and bytes) | What `sparse::DFA::from_bytes` reads: `nread`, the `Debug` form (length and hash), state and pattern lengths, start kind, alphabet length, flags, universal starts; the error text or success for each corruption. |
 | `dfa-search.jsonl` | `dfa-search` | P15.4 | `scripts/dfa-search-corpus.py`: file, direction, anchored, earliest, span, haystack | `try_search_fwd` and `try_search_rev`: the half match, none, or the error. |
 | `graphemes.jsonl` | `graphemes` | P15.5 | `scripts/grapheme-corpus.py`, from the reference's Unicode tables | `bstr::ByteSlice::grapheme_indices`: the end offset of each cluster. |
 | `dfa.jsonl` | `dfa` | P16.1, extended by P16.2 to P16.4 | `scripts/dfa-corpus.txt`, by hand: options and patterns | The dense DFA's `Debug` form (length and hash), its state length or build error; from P16.4 also the serialised bytes (length and hash) of the dense DFA and of its sparse form. |
 
-The oracle's regex-automata features grow with them: `dfa-search` (P15.3), `dfa-build`
+The oracle's regex-automata features grow with them: `dfa-search` (P15.3, done), `dfa-build`
 (P16.1). Neither adds a crate (built offline against `reference/` in session 80). bstr's
 `unicode` feature is needed for `graphemes`.
 
-`testdata/dfa/` (P15.3, by `scripts/gen-dfa-testdata.sh`) holds copies of files from
+`testdata/dfa/` (P15.3, done, by `scripts/gen-dfa-testdata.sh`) holds copies of files from
 `reference/bstr-1.13.0/src/unicode/fsm/`: sparse DFAs to read and search
 (`grapheme_break_fwd`, little- and big-endian; `grapheme_break_rev`; `simple_word_fwd`), and
 three dense ones that P16.4 must rebuild byte for byte (`whitespace_anchored_fwd`,

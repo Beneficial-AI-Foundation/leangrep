@@ -1,0 +1,236 @@
+{"kind":"file","file":"grapheme_break_fwd.littleendian.dfa","nread":22420,"debug_len":43404,"debug_hash":"fa1a83a19de08f7f","state_len":546,"pattern_len":1,"start_kind":"anchored","alphabet_len":106,"has_empty":false,"is_utf8":true,"is_always_start_anchored":false,"universal_unanchored":null,"universal_anchored":9600}
+{"kind":"file","file":"grapheme_break_fwd.bigendian.dfa","error":"endianness mismatch: expected 0xFEFF but got 0xFFFE0000. (Are you trying to load an object serialized with a different endianness?)"}
+{"kind":"file","file":"grapheme_break_rev.littleendian.dfa","nread":90997,"debug_len":195464,"debug_hash":"5e141423064e52c4","state_len":733,"pattern_len":1,"start_kind":"anchored","alphabet_len":106,"has_empty":false,"is_utf8":true,"is_always_start_anchored":false,"universal_unanchored":null,"universal_anchored":21504}
+{"kind":"file","file":"simple_word_fwd.littleendian.dfa","nread":11095,"debug_len":21459,"debug_hash":"a9254bfd9a2096db","state_len":311,"pattern_len":1,"start_kind":"anchored","alphabet_len":113,"has_empty":false,"is_utf8":true,"is_always_start_anchored":false,"universal_unanchored":null,"universal_anchored":384}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":0,"bytes":"78","error":"label mismatch: start of serialized object should contain a NUL terminated \"rust-regex-automata-dfa-sparse\" label, but a different label was found"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":32,"bytes":"feff0000","error":"endianness mismatch: expected 0xFEFF but got 0xFFFE. (Are you trying to load an object serialized with a different endianness?)"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":36,"bytes":"03000000","error":"unsupported version: expected version 2 but found version 3"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":40,"bytes":"01000000","nread":22420,"debug_len":43404,"debug_hash":"fa1a83a19de08f7f","state_len":546,"pattern_len":1,"start_kind":"anchored","alphabet_len":106,"has_empty":false,"is_utf8":true,"is_always_start_anchored":false,"universal_unanchored":null,"universal_anchored":9600}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":44,"bytes":"07000000","nread":22420,"debug_len":43402,"debug_hash":"fa7b5b0dfb82387f","state_len":546,"pattern_len":1,"start_kind":"anchored","alphabet_len":106,"has_empty":true,"is_utf8":true,"is_always_start_anchored":true,"universal_unanchored":null,"universal_anchored":9600}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":48,"bytes":"23020000","error":"mismatching sparse state length"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":52,"bytes":"02000000","nread":22420,"debug_len":43404,"debug_hash":"81e5980edd7f2a7c","state_len":546,"pattern_len":2,"start_kind":"anchored","alphabet_len":106,"has_empty":false,"is_utf8":true,"is_always_start_anchored":false,"universal_unanchored":null,"universal_anchored":9600}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":311,"bytes":"ff","nread":22420,"debug_len":43404,"debug_hash":"fa1a83a19de08f7f","state_len":546,"pattern_len":1,"start_kind":"anchored","alphabet_len":257,"has_empty":false,"is_utf8":true,"is_always_start_anchored":false,"universal_unanchored":null,"universal_anchored":9600}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":312,"bytes":"00000000","error":"found invalid starting configuration"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":312,"bytes":"ffffffff","error":"buffer is too small to read sparse states byte length"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":320,"bytes":"01000000","error":"found transition that points to a non-existent state"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":320,"bytes":"09000000","error":"state with EOI transition to quit state is illegal"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":324,"bytes":"04","error":"sparse invalid accelerator length"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":324,"bytes":"01","error":"state in accelerator ID range, but has no accelerators"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":5757,"bytes":"0000","error":"invalid transition length"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":5757,"bytes":"0201","error":"invalid transition length"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":334,"bytes":"0100","error":"state in match ID range but not marked as match state"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":342,"bytes":"00000000","error":"state marked as a match, but pattern length is zero"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":346,"bytes":"ffffff7f","error":"failed to read pattern ID for sparse pattern ID in try_state: failed to create PatternID from 2147483647, which exceeds PatternID(2147483646)"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":5759,"bytes":"ff00","error":"invalid input range"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":22032,"bytes":"03000000","error":"unrecognized start kind"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":22292,"bytes":"07000000","error":"invalid sparse starting table stride"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":22296,"bytes":"ffffff7f","error":"buffer is too small to read sparse start ID table"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":22300,"bytes":"feffffff","error":"failed to read state ID for universal unanchored start: failed to create StateID from 4294967294, which exceeds StateID(2147483646)"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":22304,"bytes":"41150000","nread":22420,"debug_len":43404,"debug_hash":"fa1a83a19de08f7f","state_len":546,"pattern_len":1,"start_kind":"anchored","alphabet_len":106,"has_empty":false,"is_utf8":true,"is_always_start_anchored":false,"universal_unanchored":null,"universal_anchored":5441}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":22332,"bytes":"42150000","error":"found invalid starting state ID"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":22332,"bytes":"12000000","error":"start states cannot be match states"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":22356,"bytes":"94570000","error":"max should not be greater than or equal to sparse bytes"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":22364,"bytes":"ffff0000","error":"min_match should not be greater than max_match"}
+{"kind":"corrupt","file":"grapheme_break_fwd.littleendian.dfa","offset":22388,"bytes":"01","nread":22420,"debug_len":43404,"debug_hash":"fa1a83a19de08f7f","state_len":546,"pattern_len":1,"start_kind":"anchored","alphabet_len":106,"has_empty":false,"is_utf8":true,"is_always_start_anchored":false,"universal_unanchored":null,"universal_anchored":9600}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":0,"error":"could not find NUL terminated label at start of serialized object"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":31,"error":"could not find properly sized label at start of serialized object"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":47,"error":"buffer is too small to read flag bitset"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":116,"error":"buffer is too small to read byte class map"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":232,"error":"buffer is too small to read byte class map"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":315,"error":"buffer is too small to read sparse transitions length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":316,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":348,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":464,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":580,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":696,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":813,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":929,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":1045,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":1161,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":1277,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":1393,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":1510,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":1626,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":1742,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":1858,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":1974,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":2090,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":2207,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":2323,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":2439,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":2555,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":2671,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":2787,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":2904,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":3020,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":3136,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":3252,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":3368,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":3484,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":3600,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":3717,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":3833,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":3949,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":4065,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":4181,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":4297,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":4414,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":4530,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":4646,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":4762,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":4878,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":4994,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":5111,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":5227,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":5343,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":5459,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":5575,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":5691,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":5808,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":5924,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":6040,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":6156,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":6272,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":6388,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":6504,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":6621,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":6737,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":6853,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":6969,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":7085,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":7201,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":7318,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":7434,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":7550,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":7666,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":7782,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":7898,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":8015,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":8131,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":8247,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":8363,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":8479,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":8595,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":8712,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":8828,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":8944,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":9060,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":9176,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":9292,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":9409,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":9525,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":9641,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":9757,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":9873,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":9989,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":10105,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":10222,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":10338,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":10454,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":10570,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":10686,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":10802,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":10919,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":11035,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":11151,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":11267,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":11383,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":11499,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":11616,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":11732,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":11848,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":11964,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":12080,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":12196,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":12313,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":12429,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":12545,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":12661,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":12777,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":12893,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":13009,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":13126,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":13242,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":13358,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":13474,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":13590,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":13706,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":13823,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":13939,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":14055,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":14171,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":14287,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":14403,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":14520,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":14636,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":14752,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":14868,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":14984,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":15100,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":15217,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":15333,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":15449,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":15565,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":15681,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":15797,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":15914,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":16030,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":16146,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":16262,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":16378,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":16494,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":16610,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":16727,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":16843,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":16959,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":17075,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":17191,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":17307,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":17424,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":17540,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":17656,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":17772,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":17888,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":18004,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":18121,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":18237,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":18353,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":18469,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":18585,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":18701,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":18818,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":18934,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":19050,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":19166,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":19282,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":19398,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":19514,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":19631,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":19747,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":19863,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":19979,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":20095,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":20211,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":20328,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":20444,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":20560,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":20676,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":20792,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":20908,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":21025,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":21141,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":21257,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":21373,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":21489,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":21605,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":21722,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":21838,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":21954,"error":"buffer is too small to read sparse states byte length"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":22032,"error":"buffer is too small to read start kind bytes"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":22070,"error":"buffer is too small to read start byte map"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":22186,"error":"buffer is too small to read start byte map"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":22302,"error":"buffer is too small to read universal unanchored start"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":22308,"error":"buffer is too small to read sparse start ID table"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":22356,"error":"buffer is too small to read special states"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":22387,"error":"buffer is too small to read special states"}
+{"kind":"prefix","file":"grapheme_break_fwd.littleendian.dfa","len":22419,"error":"buffer is too small to read byte set"}

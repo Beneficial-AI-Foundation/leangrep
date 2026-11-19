@@ -14,6 +14,9 @@
 //! - `glob`: reads the corpus of `scripts/glob-corpus.py` (`path\t<hex>` lines, then
 //!   `glob\t<hex>` lines) and writes the path list, then for each glob under each of
 //!   `GLOB_OPTS` its regex and which paths `GlobMatcher::is_match` accepts, or the error.
+//! - `sparse-dfa`: reads the corpus of `scripts/sparse-dfa-corpus.py` (a file of
+//!   `testdata/dfa/`, its prefix of some length, or it with bytes written at an offset) and
+//!   writes what `sparse::DFA::from_bytes` reads, or the error.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -46,8 +49,9 @@ fn main() {
         Some("unicode-class") => unicode_class(),
         Some("nfa") => nfa(),
         Some("glob") => glob(),
+        Some("sparse-dfa") => sparse_dfa(),
         _ => {
-            eprintln!("usage: oracle syntax|unicode-class|nfa|glob < corpus > records");
+            eprintln!("usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa < corpus > records");
             std::process::exit(2);
         }
     }
@@ -232,6 +236,73 @@ fn nfa() {
                 write!(r, ",\"debug\":{}}}", json_str(&d)).unwrap();
             }
         }
+        writeln!(out, "{r}").unwrap();
+    }
+}
+
+/// Each corpus line is `file\t<name>`, `prefix\t<name>\t<len>` or
+/// `corrupt\t<name>\t<offset>\t<hex>`, naming a file of `testdata/dfa/`. The record repeats
+/// the line's fields and adds the `DeserializeError`'s text, `"panic"`, or what was read.
+fn sparse_dfa() {
+    use regex_automata::{dfa::{sparse::DFA, Automaton, StartKind}, Anchored};
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    std::panic::set_hook(Box::new(|_| {}));
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        let f: Vec<&str> = line.split('\t').collect();
+        let mut buf = std::fs::read(format!("testdata/dfa/{}", f[1])).unwrap();
+        let mut r = format!("{{\"kind\":{},\"file\":{}", json_str(f[0]), json_str(f[1]));
+        match f[0] {
+            "file" => {}
+            "prefix" => {
+                let n: usize = f[2].parse().unwrap();
+                buf.truncate(n);
+                write!(r, ",\"len\":{n}").unwrap();
+            }
+            "corrupt" => {
+                let off: usize = f[2].parse().unwrap();
+                let bytes = unhex(f[3]);
+                buf[off..off + bytes.len()].copy_from_slice(&bytes);
+                write!(r, ",\"offset\":{off},\"bytes\":{}", json_str(f[3])).unwrap();
+            }
+            k => panic!("{line}: bad kind {k}"),
+        }
+        match std::panic::catch_unwind(|| DFA::from_bytes(&buf).map(|(d, n)| (d.to_owned(), n))) {
+            Err(_) => r.push_str(",\"error\":\"panic\""),
+            Ok(Err(e)) => write!(r, ",\"error\":{}", json_str(&e.to_string())).unwrap(),
+            Ok(Ok((dfa, nread))) => {
+                let d = format!("{dfa:?}");
+                let state_len = d.lines().find_map(|l| l.strip_prefix("state length: ")).unwrap();
+                let kind = match dfa.start_kind() {
+                    StartKind::Both => "both",
+                    StartKind::Unanchored => "unanchored",
+                    StartKind::Anchored => "anchored",
+                };
+                let univ = |m| match dfa.universal_start_state(m) {
+                    None => "null".to_string(),
+                    Some(id) => id.as_usize().to_string(),
+                };
+                write!(
+                    r,
+                    ",\"nread\":{nread},\"debug_len\":{},\"debug_hash\":\"{:016x}\",\
+                     \"state_len\":{state_len},\"pattern_len\":{},\"start_kind\":\"{kind}\",\
+                     \"alphabet_len\":{},\"has_empty\":{},\"is_utf8\":{},\
+                     \"is_always_start_anchored\":{},\"universal_unanchored\":{},\
+                     \"universal_anchored\":{}",
+                    d.len(),
+                    fnv1a64(d.as_bytes()),
+                    dfa.pattern_len(),
+                    dfa.byte_classes().alphabet_len(),
+                    dfa.has_empty(),
+                    dfa.is_utf8(),
+                    dfa.is_always_start_anchored(),
+                    univ(Anchored::No),
+                    univ(Anchored::Yes),
+                )
+                .unwrap();
+            }
+        }
+        r.push('}');
         writeln!(out, "{r}").unwrap();
     }
 }

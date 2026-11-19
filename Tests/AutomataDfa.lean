@@ -2,7 +2,9 @@ import Leangrep.RegexAutomata.Util.Start
 import Leangrep.RegexAutomata.Dfa.Special
 import Leangrep.RegexAutomata.Dfa.Start
 import Leangrep.RegexAutomata.Dfa.Dense
+import Leangrep.RegexAutomata.Dfa.Sparse
 import Tests.Harness
+import Tests.Golden
 
 /-!
 Suite `automata-dfa` (PLAN.md P15.2): the four tests of
@@ -10,6 +12,10 @@ Suite `automata-dfa` (PLAN.md P15.2): the four tests of
 reader on an accepted buffer and on one a byte too short; `Special.fromBytes` on a valid
 layout and on one layout per error branch of `validate`; `StartByteMap`, `StartKind` and
 `Flags`. Error texts are Rust's `Display` strings, read off `wire.rs` and `special.rs`.
+
+P15.3: the sparse DFAs of `testdata/dfa/` read by `Sparse.DFA.fromBytes` against
+`testdata/golden/sparse-dfa.jsonl` (whole files, prefixes, corruptions), and the methods of the
+`Automaton` impl that are not searches on the grapheme DFA.
 -/
 namespace Tests.AutomataDfa
 open Leangrep.RegexAutomata (Input StateID PatternID Anchored)
@@ -229,6 +235,129 @@ def kindAndFlags : TestM Unit := do
   checkEq "Flags short" (res (Flags.fromBytes (bytes [0, 0, 0]) 0))
     "error buffer is too small to read flag bitset"
 
+/-! ### P15.3: sparse DFAs -/
+
+open Leangrep.RegexAutomata.Dfa (StartError)
+open Leangrep.RegexAutomata.Dfa.Sparse (DFA)
+open Lean (Json)
+
+def dfaFile (name : String) : IO ByteArray := IO.FS.readBinFile s!"testdata/dfa/{name}"
+
+def unhex (s : String) : ByteArray :=
+  let d (c : Char) := if c.isDigit then c.toNat - '0'.toNat else c.toNat - 'a'.toNat + 10
+  let cs := s.toList.toArray
+  ⟨(Array.range (cs.size / 2)).map fun i => (d cs[2 * i]! * 16 + d cs[2 * i + 1]!).toUInt8⟩
+
+/-- What the oracle records of a read: the error's text, or the fields below. -/
+def summary : Except DeserializeError (DFA × Nat) → String
+  | .error e => s!"error {e}"
+  | .ok (dfa, nread) =>
+    let d := dfa.toDebug
+    let univ (m : Anchored) := (dfa.universalStartState m).map (·.asUsize)
+    let kind := match dfa.startKind with
+      | .both => "both" | .unanchored => "unanchored" | .anchored => "anchored"
+    s!"nread {nread} debug {d.utf8ByteSize} {Golden.fnv1a64 d.toUTF8} state_len {dfa.tt.stateLen} " ++
+    s!"pattern_len {dfa.patternLen} {kind} alphabet {dfa.byteClasses.alphabetLen} " ++
+    s!"flags {dfa.hasEmpty} {dfa.isUtf8} {dfa.isAlwaysStartAnchored} " ++
+    s!"universal {univ .no} {univ .yes}"
+
+/-- The same fields from a golden record. -/
+def expectedSummary (j : Json) : Except String String := do
+  if let .ok e := j.getObjValAs? String "error" then return s!"error {e}"
+  let n (k : String) : Except String Nat := j.getObjValAs? Nat k
+  let b (k : String) : Except String Bool := j.getObjValAs? Bool k
+  let o (k : String) : Except String (Option Nat) := do
+    let v ← j.getObjVal? k
+    if v.isNull then pure none else some <$> v.getNat?
+  let hash ← Golden.Text.fromJson? j "debug"
+  let .hashed len h := hash | throw "debug stored verbatim"
+  return s!"nread {← n "nread"} debug {len} {h} state_len {← n "state_len"} " ++
+    s!"pattern_len {← n "pattern_len"} {← j.getObjValAs? String "start_kind"} " ++
+    s!"alphabet {← n "alphabet_len"} " ++
+    s!"flags {← b "has_empty"} {← b "is_utf8"} {← b "is_always_start_anchored"} " ++
+    s!"universal {← o "universal_unanchored"} {← o "universal_anchored"}"
+
+/-- Every record of `sparse-dfa.jsonl`: the read gives Rust's result. -/
+def sparseGolden : TestM Unit := do
+  let records ← Golden.load "sparse-dfa"
+  let mut counts : Std.HashMap String Nat := {}
+  for j in records do
+    let r : Except String _ := do
+      let kind ← j.getObjValAs? String "kind"
+      let file ← j.getObjValAs? String "file"
+      pure (kind, file, ← expectedSummary j)
+    match r with
+    | .error e => fail "sparse-dfa record" s!"{e}: {j.compress}"
+    | .ok (kind, file, expected) =>
+      let mut buf ← dfaFile file
+      let mut name := s!"sparse-dfa {kind} {file}"
+      if kind == "prefix" then
+        let n := (j.getObjValAs? Nat "len").toOption.getD 0
+        buf := buf.extract 0 n
+        name := s!"{name} {n}"
+      if kind == "corrupt" then
+        let off := (j.getObjValAs? Nat "offset").toOption.getD 0
+        let hex := (j.getObjValAs? String "bytes").toOption.getD ""
+        let bs := unhex hex
+        for i in [0:bs.size] do buf := buf.set! (off + i) bs[i]!
+        name := s!"{name} {off} {hex}"
+      if kind == "file" && !expected.startsWith "error" then
+        checkEq s!"{name}: nread is the file's length"
+          ((DFA.fromBytes buf).toOption.map (·.2)) (some buf.size)
+      checkEq name (summary (DFA.fromBytes buf)) expected
+      counts := counts.insert kind (counts.getD kind 0 + 1)
+  checkEq "sparse-dfa record counts" (["file", "corrupt", "prefix"].map fun k => decide (counts.getD k 0 ≥ 4))
+    [true, true, true]
+  check "sparse-dfa: at least 12 corruptions" (counts.getD "corrupt" 0 ≥ 12)
+  check "sparse-dfa: at least 200 prefixes" (counts.getD "prefix" 0 ≥ 200)
+
+/-- The methods of the `Automaton` impl that are not searches, on the grapheme DFA (layout
+in `scripts/sparse-dfa-corpus.py`: quit state 9, match states 18 to 5418, start 5441). -/
+def sparseMethods : TestM Unit := do
+  let buf ← dfaFile "grapheme_break_fwd.littleendian.dfa"
+  let .ok (dfa, _) := DFA.fromBytes buf | fail "sparse methods" "grapheme file does not read"
+  let start (c : Config) := match dfa.startState c with
+    | .ok id => s!"ok {id.asUsize}" | .error e => s!"error {e}"
+  checkEq "start_state anchored" (start (Config.new.setAnchored .yes)) "ok 5441"
+  checkEq "start_state anchored after a byte"
+    (start ((Config.new.setAnchored .yes).setLookBehind (some 0x61))) "ok 5441"
+  checkEq "start_state unanchored" (start Config.new)
+    "error error computing start state because unanchored searches are not supported or enabled"
+  checkEq "start_state pattern 0" (start (Config.new.setAnchored (.pattern PatternID.ZERO)))
+    ("error error computing start state because anchored searches for a specific pattern (0) " ++
+     "are not supported or enabled")
+  checkEq "kinds of 0, 9, 18, 5418, 5441"
+    ([0, 9, 18, 5418, 5441].map fun n =>
+      let id := sid n
+      (dfa.isSpecialState id, dfa.isDeadState id, dfa.isQuitState id, dfa.isMatchState id,
+       dfa.isStartState id, dfa.isAccelState id))
+    [(true, true, false, false, false, false), (true, false, true, false, false, false),
+     (true, false, false, true, false, false), (true, false, false, true, false, false),
+     (false, false, false, false, false, false)]
+  checkEq "next_state DEAD" (dfa.nextState DEAD 0x61) DEAD
+  checkEq "next_eoi_state DEAD" (dfa.nextEoiState DEAD) DEAD
+  -- From the start, `a` may still take a combining mark: no match until the end of input.
+  let a := dfa.nextState (sid 5441) 0x61
+  check "next_state start 'a' is not a match" (!dfa.isSpecialState a) s!"{a.asUsize}"
+  check "next_eoi_state after 'a' is a match" (dfa.isMatchState (dfa.nextEoiState a))
+  checkEq "next_state_unchecked" (dfa.nextStateUnchecked (sid 5441) 0x61) a
+  checkEq "match_len, match_pattern" (dfa.matchLen (sid 18), dfa.matchPattern (sid 18) 0)
+    (1, PatternID.ZERO)
+  checkEq "accelerator" (dfa.accelerator (sid 5441)).size 0
+  checkEq "starts_for_each_pattern, memory_usage" (dfa.startsForEachPattern, dfa.memoryUsage)
+    (false, 21716 + 48)
+  -- A quit byte makes the start state an error.
+  let quit := buf.set! 22388 1
+  match DFA.fromBytes quit with
+  | .error e => fail "quit set" s!"{e}"
+  | .ok (q, _) =>
+    checkEq "start_state after a quit byte"
+      (match q.startState ((Config.new.setAnchored .yes).setLookBehind (some 0)) with
+       | .ok id => s!"ok {id.asUsize}" | .error e => s!"error {e}")
+      "error error computing start state because the look-behind byte \\x00 triggered a quit state"
+  checkEq "StartError text" (toString (StartError.unsupportedAnchored .yes))
+    "error computing start state because anchored searches are not supported or enabled"
+
 def run : TestM Unit := do
   startTests
   startByteMapTests
@@ -238,5 +367,7 @@ def run : TestM Unit := do
   arithmetic
   specialTests
   kindAndFlags
+  sparseGolden
+  sparseMethods
 
 end Tests.AutomataDfa

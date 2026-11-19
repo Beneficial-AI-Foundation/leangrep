@@ -51,6 +51,15 @@ def asU8 : Start → UInt8
 
 def asUsize (self : Start) : Nat := self.asU8.toNat
 
+/-- Rust's derived `Debug`: the variant's name. -/
+def toDebug : Start → String
+  | .nonWordByte => "NonWordByte"
+  | .wordByte => "WordByte"
+  | .text => "Text"
+  | .lineLF => "LineLF"
+  | .lineCR => "LineCR"
+  | .customLineTerminator => "CustomLineTerminator"
+
 end Start
 
 /-- The start configuration of each byte. -/

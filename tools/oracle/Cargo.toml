@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 regex-syntax = { path = "../../reference/regex-syntax-0.8.11" }
-regex-automata = { path = "../../reference/regex-automata-0.4.15", default-features = false, features = ["std", "syntax", "nfa-thompson", "unicode"] }
+regex-automata = { path = "../../reference/regex-automata-0.4.15", default-features = false, features = ["std", "syntax", "nfa-thompson", "unicode", "dfa-search"] }
 globset = { path = "../../reference/ripgrep/crates/globset", default-features = false }
 
 # regex-automata's dependencies come from crates.io; use the reference copies (offline). The

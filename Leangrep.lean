@@ -30,6 +30,8 @@ import Leangrep.RegexAutomata.Util.Start
 import Leangrep.RegexAutomata.Dfa.Special
 import Leangrep.RegexAutomata.Dfa.Start
 import Leangrep.RegexAutomata.Dfa.Dense
+import Leangrep.RegexAutomata.Dfa.Automaton
+import Leangrep.RegexAutomata.Dfa.Sparse
 import Leangrep.RegexAutomata.Nfa.Thompson.Error
 import Leangrep.RegexAutomata.Nfa.Thompson.Nfa
 import Leangrep.RegexAutomata.Nfa.Thompson.Builder

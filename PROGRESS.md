@@ -3993,3 +3993,48 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Not done, open problems: none for this task.
 - Stubs: unchanged. Performance notes: none added.
 - Next: **P15.3** (sparse DFA: reading).
+
+### Session 85: 2026-11-19: P15.3 Sparse DFA: reading
+
+- Did:
+  - `scripts/gen-dfa-testdata.sh` (new): copies seven files of
+    `reference/bstr-1.13.0/src/unicode/fsm/` into `testdata/dfa/` (the four sparse ones
+    P15.3 reads, the three dense ones P16.4 rebuilds). CLAUDE.md (command, layout), README.md
+    (bstr credit).
+  - `Dfa/Sparse.lean` (new): `State` (`range`, `nextAt`, `next`, `nextEoi`, `patternId`,
+    `patternLen`, `accelerator`, `writeToLen`, `toDebug`), `Transitions`
+    (`fromBytesUnchecked`, `state`, `tryState`, `states`, `validate`), `StartTable`
+    (`fromBytesUnchecked`, `iter`, `validate`, `start`), `Seen` (a `Std.HashSet`), `DFA`
+    (`fromBytes`, `fromBytesUnchecked`, `startKind`, `startsForEachPattern`, `byteClasses`,
+    `memoryUsage`, the `Automaton` methods that are not searches, `toDebug`). Lean-specific,
+    also in the header: `State`'s field `next` is `nextOff` (the name is the method's); the
+    DFA copies the transition bytes and start table once (no `as_ref`/`to_owned`).
+  - `Dfa/Automaton.lean` (new): `StartError` with Rust's `Display`, `fmtStateIndicator`
+    over a structure of the five predicates (P15.4 makes it take the class; noted in P15.4).
+    `Util/Start.lean`: `Start.toDebug`.
+  - Oracle: feature `dfa-search`, subcommand `sparse-dfa`; corpus
+    `scripts/sparse-dfa-corpus.py` (4 files, 30 corruptions, 202 prefixes); golden
+    `testdata/golden/sparse-dfa.jsonl`, 236 records, regenerated twice identically.
+    TESTING.md section 3 documents it.
+  - `Tests/AutomataDfa.lean`: every golden record (whole files with `nread` = length and the
+    `Debug` hash; prefixes and corruptions with Rust's error text or Rust's summary); the
+    non-search methods on the grapheme DFA (start states, the unanchored and per-pattern
+    errors, the quit-byte error, state kinds, next/EOI transitions, match length/pattern,
+    memory usage).
+- Findings: no corruption of the corpus makes Rust panic. Rust accepts a byte class map whose
+  class for `0xFF` is 255 (alphabet length 257), a pattern count of 2 in a one-pattern DFA,
+  and any universal anchored start: all kept as read. Setting the transitions length to 0
+  fails in the start byte map ("found invalid starting configuration"), as in Rust.
+- Tests:
+  - `lake build`: `Build completed successfully (305 jobs).`
+  - `lake test`: all suites 0 failed. `automata-dfa: 362 passed, 0 failed, 0 skipped`.
+    Other skips unchanged (`searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 638 passed, 4 failed`; the 4 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`, `--max-columns-preview`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - No `PANIC` on stderr during `lake test -- automata-dfa`.
+  - Mutation, then reverted: `tryState` accepting a reversed input range, and `toDebug`
+    without its blank line, give `automata-dfa: 352 passed, 10 failed`.
+- Not done, open problems: none for this task.
+- Stubs: unchanged. Performance notes: none added.
+- Next: **P15.4** (the `Automaton` class and the DFA search).

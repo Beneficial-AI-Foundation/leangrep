@@ -29,4 +29,5 @@ scripts/difftest.sh          # compare with real rg 15.2.0
 
 ripgrep and the regex crates are by Andrew Gallant and contributors, licensed MIT or
 Unlicense (ripgrep) and MIT or Apache-2.0 (regex). `testdata/regex/` is converted from the
-regex crate's test data.
+regex crate's test data. `testdata/dfa/` holds serialised DFAs copied from bstr (by Andrew
+Gallant, MIT or Apache-2.0).
