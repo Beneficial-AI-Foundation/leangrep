@@ -270,6 +270,38 @@ but Doctor Watson has to have it taken out for him and dusted,
 but Doctor Watson has to have it taken out for him and dusted,
 "
 
+  -- max_columns_preview
+  checkEq "max_columns_preview"
+    (contents (search noLineNumber "exhibited|dusted"
+      (build { maxColumns := some 46, maxColumnsPreview := true })))
+    "but Doctor Watson has to have it taken out for [... omitted end of long line]
+and exhibited clearly, with a label attached.
+"
+
+  -- max_columns_with_count_preview_no_match
+  checkEq "max_columns_with_count_preview_no_match"
+    (contents (search noLineNumber "exhibited|has to have it"
+      (build { stats := true, maxColumns := some 46, maxColumnsPreview := true })))
+    "but Doctor Watson has to have it taken out for [... 0 more matches]
+and exhibited clearly, with a label attached.
+"
+
+  -- max_columns_with_count_preview_one_match
+  checkEq "max_columns_with_count_preview_one_match"
+    (contents (search noLineNumber "exhibited|dusted"
+      (build { stats := true, maxColumns := some 46, maxColumnsPreview := true })))
+    "but Doctor Watson has to have it taken out for [... 1 more match]
+and exhibited clearly, with a label attached.
+"
+
+  -- max_columns_with_count_preview_two_matches
+  checkEq "max_columns_with_count_preview_two_matches"
+    (contents (search noLineNumber "exhibited|dusted|has to have it"
+      (build { stats := true, maxColumns := some 46, maxColumnsPreview := true })))
+    "but Doctor Watson has to have it taken out for [... 1 more match]
+and exhibited clearly, with a label attached.
+"
+
   -- reports_binary
   checkEq "reports_binary: none"
     ((searchSink noLineNumber "Sherlock" (build {})).toOption.map (·.binaryByteOffset))
@@ -368,6 +400,16 @@ and exhibited clearly, with a label attached.
 3:49:Sherlock
 "
 
+  -- only_matching_max_columns_preview
+  checkEq "only_matching_max_columns_preview"
+    (contents (search { lineNumber := true } "Doctor Watsons|Sherlock"
+      (build { onlyMatching := true, maxColumns := some 10, maxColumnsPreview := true,
+               column := true })))
+    "1:9:Doctor Wat [... 0 more matches]
+1:57:Sherlock
+3:49:Sherlock
+"
+
   -- per_match
   checkEq "per_match"
     (contents (search { lineNumber := true } "Doctor Watsons|Sherlock"
@@ -378,8 +420,8 @@ and exhibited clearly, with a label attached.
 "
 
   -- replacement_passthru, replacement, replacement_max_columns, replacement_only_matching,
-  -- replacement_per_match. Not ported here: replacement_max_columns_preview1/2
-  -- (`maxColumnsPreview` is a stub, P11.4b) and the three replacement_multi_line* (P11.7).
+  -- replacement_per_match, replacement_max_columns_preview1/2. Not ported here: the three
+  -- replacement_multi_line* (P11.7).
   let doctah : Option ByteArray := some "doctah $1 MD".toUTF8
   let pat := "Sherlock|Doctor (\\w+)"
   checkEq "replacement_passthru"
@@ -404,6 +446,20 @@ and exhibited clearly, with a label attached.
     "1:[Omitted long line with 2 matches]
 3:be, to a very large extent, the result of luck. doctah  MD Holmes
 5:but doctah Watson MD has to have it taken out for him and dusted,
+"
+  checkEq "replacement_max_columns_preview1"
+    (contents (search { lineNumber := true } pat
+      (build { maxColumns := some 67, maxColumnsPreview := true, replacement := doctah })))
+    "1:For the doctah Watsons MD of this world, as opposed to the doctah   [... 0 more matches]
+3:be, to a very large extent, the result of luck. doctah  MD Holmes
+5:but doctah Watson MD has to have it taken out for him and dusted,
+"
+  checkEq "replacement_max_columns_preview2"
+    (contents (search noLineNumber "exhibited|dusted|has to have it"
+      (build { maxColumns := some 43, maxColumnsPreview := true,
+               replacement := some "xxx".toUTF8 })))
+    "but Doctor Watson xxx taken out for him and [... 1 more match]
+and xxx clearly, with a label attached.
 "
   checkEq "replacement_only_matching"
     (contents (search { lineNumber := true } pat

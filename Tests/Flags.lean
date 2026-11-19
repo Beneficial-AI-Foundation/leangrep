@@ -318,6 +318,12 @@ def test_max_columns : TestM Unit := do
   parsesTo n ["-M5"] (·.maxColumns) (some 5)
   parsesTo n ["--max-columns", "5", "-M0"] (·.maxColumns) none
 
+def test_max_columns_preview : TestM Unit := do
+  let n := "test_max_columns_preview"
+  parsesTo n [] (·.maxColumnsPreview) false
+  parsesTo n ["--max-columns-preview"] (·.maxColumnsPreview) true
+  parsesTo n ["--max-columns-preview", "--no-max-columns-preview"] (·.maxColumnsPreview) false
+
 def test_max_count : TestM Unit := do
   let n := "test_max_count"
   parsesTo n [] (·.maxCount) none
@@ -544,8 +550,8 @@ def coreLongNames : List String := [
 
 /-- The long names of the later-tier flags ported so far (Phase 11). -/
 def laterLongNames : List String := ["byte-offset", "color", "colors", "context-separator",
-  "field-context-separator", "field-match-separator", "max-columns", "null", "path-separator",
-  "pretty", "replace", "trim", "vimgrep"]
+  "field-context-separator", "field-match-separator", "max-columns", "max-columns-preview",
+  "null", "path-separator", "pretty", "replace", "trim", "vimgrep"]
 
 def accepted (args : List String) : Bool :=
   match parseLowRaw args >>= checkSupported with
@@ -756,6 +762,7 @@ def run : TestM Unit := do
   test_help
   test_hidden
   test_max_columns
+  test_max_columns_preview
   test_max_count
   test_max_depth
   test_mmap

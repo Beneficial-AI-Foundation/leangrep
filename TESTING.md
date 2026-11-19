@@ -473,7 +473,7 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (4 at P11.4a), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (62 at P11.4a), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (18 at P10.3), `rgtest-binary.sh` (20 at P10.6). The counts above were
+`core-edge.sh` (30), `later.sh` (3 at P11.4b), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total.
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
@@ -568,7 +568,7 @@ one column.
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
 | `misc.rs` | 95 | 64 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a) | 20 | 11 |
-| `feature.rs` | 82 | 38 (P10.3; 20 in P11.4a) | 36 | 8 |
+| `feature.rs` | 82 | 42 (P10.3; 20 in P11.4a, 4 in P11.4b) | 32 | 8 |
 | `regression.rs` | 110 | 77 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a) | 27 | 6 |
 | `binary.rs` | 29 | 20 (P10.6) | 1 | 8 |
 | `multiline.rs` | 8 | 0 | 8 | 0 |
@@ -595,9 +595,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `f45_precedence_internal` (`--ignore-file`, P11.10); `f1414_no_require_git`,
   `f1420_no_ignore_exclude`, `f1466_no_ignore_files`, `f1138_no_ignore_dot` (`--sort` with
   P11.10's flags; P11.9 and P11.10); `f263_sort_files`, `f263_sort_files_reverse`,
-  `f2361_sort_nested_files` (`--sort-files`, `--sortr`, `--sort`, P11.9); `f1078_max_columns_preview1`,
-  `f1078_max_columns_preview2`, `f917_trim_max_columns_normal`, `f917_trim_max_columns_matches`
-  (`--max-columns-preview`, P11.4b; the other flags they use are ported);
+  `f2361_sort_nested_files` (`--sort-files`, `--sortr`, `--sort`, P11.9); 
   `f917_trim_multi_standard`,
   `f917_trim_max_columns_multi_standard`, `f917_trim_max_columns_multi_only_matching`,
   `f917_trim_max_columns_multi_per_match`, `f416_crlf_multiline` (`-U`, P11.7);

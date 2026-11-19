@@ -147,6 +147,26 @@ scratch
 filef sherlock 'zzz\n    For the Doctor Watsons of this world, as opposed to the Sherlock\n  Holmeses, success in the province of detective work must always\n\tbe, to a very large extent, the result of luck. Sherlock Holmes\n     can extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\n and exhibited clearly, with a label attached.\n'
 t -n -B1 -A2 --trim '\s+Holmeses' sherlock
 
+# rgtest!(f917_trim_max_columns_normal)
+scratch
+file haystack '     0123456789abcdefghijklmnopqrstuvwxyz'
+t --trim --max-columns-preview -M8 --no-filename abc
+
+# rgtest!(f917_trim_max_columns_matches)
+scratch
+file haystack '     0123456789abcdefghijklmnopqrstuvwxyz'
+t --trim --max-columns-preview -M8 --color=always --colors=path:none --no-filename abc
+
+# rgtest!(f1078_max_columns_preview1)
+scratch
+file sherlock "$SHERLOCK"
+t -M46 --max-columns-preview 'exhibited|dusted|has to have it'
+
+# rgtest!(f1078_max_columns_preview2)
+scratch
+file sherlock "$SHERLOCK"
+t -M43 --max-columns-preview -rxxx 'exhibited|dusted|has to have it'
+
 # rgtest!(f1404_nothing_searched_warning)
 scratch
 file .ignore 'ignored-dir/**'

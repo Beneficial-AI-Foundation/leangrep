@@ -1524,7 +1524,7 @@ name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
   the DFA is not the current rules, and it is read, not rewritten (PR-3, D-024). The corpus
   must hold this case.
 
-### P11.4b `[ ]` Printer options B (listed here: P15.5 unblocks it)
+### P11.4b `[x]` Printer options B (listed here: P15.5 unblocks it)
 - Depends on: P11.4a, P15.5
 - `--max-columns-preview`: `write_exceeded_line`'s preview branch
   (`ripgrep/crates/printer/src/standard.rs:1290-1326`) in `Printer/Standard.lean`, over
@@ -1540,6 +1540,9 @@ name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
   the two stub rows of PROGRESS.md that name P11.4b are gone. At least one case has a line
   whose cut would fall inside a combining sequence or an emoji ZWJ sequence, and one has
   invalid UTF-8 before the cut.
+- Note (session 88): `later-printer.sh` has 19 more cases (81; one moved from `later.sh`).
+  Also ported: rgtest `f917_trim_max_columns_normal` (same flag). The grapheme loop stops
+  after `-M` clusters instead of segmenting the whole line.
 
 ### P15.6 `[ ]` The NFA's byte classes
 - Depends on: P15.1, P14.1

@@ -1,6 +1,5 @@
-# Later tier (P11.4a): -b, --vimgrep, --trim, -M, -0/--null, --path-separator and the
-# separator flags, alone and with the other output modes. --max-columns-preview is P11.4b
-# (later.sh keeps its case).
+# Later tier (P11.4a, P11.4b): -b, --vimgrep, --trim, -M, --max-columns-preview,
+# -0/--null, --path-separator and the separator flags, alone and with the other output modes.
 SHERLOCK='For the Doctor Watsons of this world, as opposed to the Sherlock
 Holmeses, success in the province of detective work must always
 be, to a very large extent, the result of luck. Sherlock Holmes
@@ -13,6 +12,7 @@ and exhibited clearly, with a label attached.
 fixture tree
 t -o -b 'needle' unicode.txt
 t -M 100 needle long-line.txt
+t -M 100 --max-columns-preview needle long-line.txt
 
 scratch
 file sherlock "$SHERLOCK"
@@ -97,3 +97,29 @@ t -n -b -C1 --field-match-separator '=' --field-context-separator '~' Holmeses
 t --vimgrep --field-match-separator '\t' Watson sherlock
 t -c --field-match-separator '!' Watson
 t -n --field-match-separator '!' --color always Watson sherlock
+
+# --max-columns-preview (P11.4b): match counts, -o, context, colour, -r, the negation, no -M,
+# and cuts that fall inside a combining sequence, an emoji ZWJ sequence, or after invalid UTF-8.
+scratch
+file sherlock "$SHERLOCK"
+filef combining 'abcde\xcc\x81fgh needle tail\nshort\n'
+filef zwj 'ab\xf0\x9f\x91\xa8\xe2\x80\x8d\xf0\x9f\x91\xa9\xe2\x80\x8d\xf0\x9f\x91\xa7cd needle\n'
+filef invalid 'a\xffb\xfe\xc3c needle tail\n'
+t -M 10 --max-columns-preview Watson sherlock
+t -M 46 --max-columns-preview 'exhibited|dusted|has to have it' sherlock
+t -M 20 --max-columns-preview 'Doctor|Sherlock|Watson' sherlock
+t -M 10 --max-columns-preview -o 'Doctor Watsons|Sherlock' sherlock
+t -M 10 --max-columns-preview --column -n 'Doctor Watsons|Sherlock' sherlock
+t -M 30 --max-columns-preview -C1 dusted sherlock
+t -M 30 --max-columns-preview --color always 'Watson|Sherlock' sherlock
+t -M 30 --max-columns-preview -r X 'Watson|Sherlock' sherlock
+t -M 30 --max-columns-preview --vimgrep Watson sherlock
+t -M 30 --max-columns-preview --no-max-columns-preview Watson sherlock
+t --max-columns-preview Watson sherlock
+t -M 5 --max-columns-preview needle combining
+t -M 6 --max-columns-preview needle combining
+t -M 5 --max-columns-preview --color always needle combining
+t -M 3 --max-columns-preview needle zwj
+t -M 4 --max-columns-preview needle zwj
+t -M 3 --max-columns-preview needle invalid
+t -M 5 --max-columns-preview -a needle invalid

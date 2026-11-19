@@ -11,10 +11,8 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 |---|---|---|
 | `Leangrep/Searcher.lean` (`searchReaderWith`, `searchSlice`) | A search that needs the multi-line strategy returns an error. | P11.6 |
 | `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable while the searcher refuses multi-line. | P11.7 |
-| `Leangrep/Printer/Standard.lean` (`writeExceededLine`) | `maxColumnsPreview` returns an error (needs grapheme segmentation). | P11.4b |
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8 |
-| `Leangrep/Core/Flags/Defs.lean` (`maxColumnsPreview`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.4b |
 | `Leangrep/Core/Flags/Defs.lean` (`crlf`, `dfaSizeLimit`, `includeZero`, `noUnicode`, `nullData`, `regexSizeLimit`, `stopOnNonmatch`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.5 |
 | `Leangrep/Core/Flags/Defs.lean` (`multiline`, `multilineDotall`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.7 |
 | `Leangrep/Core/Flags/Defs.lean` (`stats`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.8 |
@@ -4117,3 +4115,36 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Stubs: unchanged (the two rows naming P11.4b stay until P11.4b). Performance notes: none
   added.
 - Next: **P11.4b** (printer options B: `--max-columns-preview`).
+
+### Session 88: 2026-11-19: P11.4b Printer options B (`--max-columns-preview`)
+
+- Did:
+  - `Printer/Standard.lean`: `writeExceededLine` takes Rust's arguments (`bytes`, `line`,
+    `matches`, `match_index`) and has the preview branch: the line is cut after the first
+    `-M` grapheme clusters (`decodeGrapheme` in a loop that stops there, where Rust's
+    `grapheme_indices().take(n).last()` is lazy too), the matches inside are coloured, then
+    ` [... omitted end of long line]` or ` [... N more match(es)]`. `writeLine` passes
+    `sunk.matches` as Rust does. The `STUB` and its header line are gone. The returned match
+    index is dropped (only the multi-line callers, P11.7, use it; in the doc comment).
+  - `Core/Flags/Defs.lean`: `maxColumnsPreview`'s `update`, `supported` (default true).
+    `HiArgs` already carried the field into `StandardConfig`.
+  - Tests: `flags` gains `test_max_columns_preview` and the flag in `laterLongNames`;
+    `printer-standard` gains the seven tests the done-when line names.
+  - `testdata/diff/later-printer.sh`: 19 cases (one moved from `later.sh`): counts, `-o`,
+    `--column`, context, colour, `-r`, `--vimgrep`, the negation, no `-M`, cuts after `é`
+    (`e` + U+0301), after an emoji ZWJ family, and after invalid bytes (checked with `od`
+    that the cut lands where intended). `rgtest-feature.sh`: `f917_trim_max_columns_normal`,
+    `f917_trim_max_columns_matches`, `f1078_max_columns_preview1/2`. TESTING.md counts.
+- Tests:
+  - `lake build`: `Build completed successfully (315 jobs).`
+  - `lake test`: exit 0, all suites 0 failed. `printer-standard: 72 passed`, `flags: 1498
+    passed`. Skips unchanged (`searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 661 passed, 3 failed`; the 3 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutation, then reverted: one byte per "cluster" and the wrong singular give
+    `printer-standard: 69 passed, 3 failed` and `later-printer.sh: 8 failed`.
+- Not done, open problems: none for this task. The `*_preview_multi_line*` tests wait for
+  P11.7.
+- Stubs: the two P11.4b rows removed. Performance notes: none added.
+- Next: **P15.6** (the NFA's byte classes).

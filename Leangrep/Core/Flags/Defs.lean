@@ -18,7 +18,7 @@ Deliberate differences from the Rust:
   with `supported := false`: the parser records them in `LowArgs.unsupported` and
   `checkSupported` (Parse.lean) rejects them after parsing. Their `update` does nothing,
   except for `-f`, `--passthru`, `--count-matches` and `--json`, which core-flag tests of
-  `defs.rs` use. The 34 empty later-tier updates are each marked `STUB` with the Phase 11
+  `defs.rs` use. The 33 empty later-tier updates are each marked `STUB` with the Phase 11
   task that ports the flag (PROGRESS.md "Stubs"); the 13 skip-tier ones are not stubs, they
   stay empty. `--hyperlink-format`'s choices (computed from the printer's aliases in Rust)
   are left empty: it is skip-tier.
@@ -517,15 +517,14 @@ def maxColumns : Flag where
     let max ← convert.u64 v.unwrapValue
     return { args with maxColumns := if max == 0 then none else some max }
 
-/-- `--max-columns-preview` (later or skip tier: rejected after parsing) -/
+/-- `--max-columns-preview` -/
 def maxColumnsPreview : Flag where
   isSwitch := true
   nameLong := "max-columns-preview"
   nameNegated := some "no-max-columns-preview"
   docCategory := .output
   docShort := "Show preview for lines exceeding the limit."
-  supported := false
-  update _ args := .ok args -- STUB (P11.4b): the flag is rejected until then
+  update v args := .ok { args with maxColumnsPreview := v.unwrapSwitch }
 
 /-- `--max-count` -/
 def maxCount : Flag where

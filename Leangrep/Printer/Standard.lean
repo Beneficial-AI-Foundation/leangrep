@@ -1,6 +1,7 @@
 import Leangrep.Printer.Util
 import Leangrep.Printer.Counter
 import Leangrep.Printer.Api
+import Leangrep.Bstr.Unicode.Grapheme
 
 /-!
 Port of `ripgrep/crates/printer/src/standard.rs`: `Standard`, `StandardSink`, `StandardImpl`
@@ -21,8 +22,7 @@ Deliberate differences from Rust:
   does nothing. No stats (P11.8).
 - STUB: the multi-line sink paths (`sink_fast_multi_line`, `sink_slow_multi_line` and the two
   after it) return an error; the searcher refuses multi-line searches before any sink call
-  (P11.6, P11.7). `--max-columns-preview` (grapheme segmentation) returns an error too
-  (P11.4b; the CLI rejects the flag first).
+  (P11.6, P11.7).
 - `StandardImpl`'s writes run in `W`, a state over the printer's `CounterWriter` (Rust's
   `RefCell`), with `Except` for the matcher's errors and the stubs. A sink event runs one and
   stores the writer back in the sink's `Standard`.
@@ -218,10 +218,30 @@ def writeColoredMatches (self : StandardImpl M) (bytes : ByteArray) (line : Matc
   self.endLineHighlight
   return matchIndex
 
-def writeExceededLine (self : StandardImpl M) : W Unit := do
+/-- `write_exceeded_line`. Rust's `&mut usize` match index is unused by its callers here
+(the multi-line ones are P11.7), so the index reached is dropped. -/
+def writeExceededLine (self : StandardImpl M) (bytes : ByteArray) (line : Match)
+    (ms : Array Match) (matchIndex : Nat) : W Unit := do
   if self.config.maxColumnsPreview then
-    -- STUB: `--max-columns-preview` needs grapheme segmentation (P11.4b).
-    throw "--max-columns-preview is not implemented yet"
+    let original := line
+    -- `grapheme_indices().map(end).take(max_columns).last().unwrap_or(0)`, stopping early.
+    let slice := bytes.extract line.start line.end
+    let mut end_ := 0
+    for _ in [0:self.config.maxColumns.getD 0] do
+      let size := Bstr.Unicode.Grapheme.decodeGrapheme slice end_
+      if size == 0 then break
+      end_ := end_ + size
+    let line := line.withEnd (end_ + line.start)
+    let _ ← self.writeColoredMatches bytes line ms matchIndex
+    if ms.isEmpty then
+      write " [... omitted end of long line]".toUTF8
+    else
+      let remaining :=
+        (ms.filter fun m => m.start ≥ line.end && m.start < original.end).size
+      let tense := if remaining == 1 then "match" else "matches"
+      write s!" [... {remaining} more {tense}]".toUTF8
+    self.writeLineTerm
+    return
   if self.sunk.originalMatches.isEmpty || self.config.onlyMatching then
     if self.isContext then write "[Omitted long context line]".toUTF8
     else write "[Omitted long matching line]".toUTF8
@@ -237,7 +257,7 @@ def writeLine (self : StandardImpl M) (line : ByteArray) : W Unit := do
         Printer.trimAsciiPrefix self.searcher.lineTerminator line (Match.new 0 line.size)
       line.extract range.start range.end
   if self.exceedsMaxColumns line then
-    self.writeExceededLine
+    self.writeExceededLine line (Match.new 0 line.size) self.sunk.matches 0
   else
     write line
     if !self.hasLineTerminator line then self.writeLineTerm
@@ -249,7 +269,7 @@ def writeColoredLine (self : StandardImpl M) (ms : Array Match) (bytes : ByteArr
     return ← self.writeLine bytes
   let line := self.trimAsciiPrefix bytes (Match.new 0 bytes.size)
   if self.exceedsMaxColumns bytes then
-    self.writeExceededLine
+    self.writeExceededLine bytes line ms 0
   else
     let _ ← self.writeColoredMatches bytes line ms 0
     self.writeLineTerm

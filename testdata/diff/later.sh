@@ -6,4 +6,3 @@ fixture tree
 t --files -L
 t --crlf 'needle$' crlf.txt
 t --no-unicode -o '\w+' unicode.txt
-t -M 100 --max-columns-preview needle long-line.txt
