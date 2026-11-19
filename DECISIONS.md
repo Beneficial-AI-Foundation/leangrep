@@ -140,11 +140,21 @@ without `reference/`.
 
 - Port the Thompson NFA compiler and the **PikeVM** first. `meta::Regex` is ported as a thin
   facade that always runs the PikeVM.
-- Reason: every `meta` strategy returns identical results (verified in
-  `regex-automata/src/meta/strategy.rs`: each fast path falls back to `search_nofail`, which
-  ends at the PikeVM). The PikeVM is the only engine that supports everything: all look-around
+- Reason: the PikeVM is the only engine that supports everything: all look-around
   assertions including Unicode word boundaries, captures, multiple patterns, anchored and
-  earliest searches, any haystack length.
+  earliest searches, any haystack length. `meta`'s other engines are fast paths in front of
+  it: when one gives up, `search_nofail` ends at the PikeVM
+  (`regex-automata/src/meta/strategy.rs`).
+- **Corrected in session 72 (P10R.7).** This reason used to claim that every `meta` strategy
+  returns the same results as the PikeVM, "verified" from those fallbacks. A fallback only
+  runs when a fast path gives up, and the claim is false in two ways. Both are known
+  divergences (TESTING.md), accepted until Phase 12:
+  - `ReverseSuffix` returns its own match without consulting the core engines, and that
+    match is not always the leftmost-first one (D-022).
+  - `Core::new` (`strategy.rs:493-535`) builds a reverse NFA for the lazy DFA under the same
+    `nfa_size_limit`. For Unicode classes it is bigger than the forward NFA (no shrinking,
+    `Utf8SuffixMap`), so rg rejects `\pL{2448}` to `\pL{5663}` as too big and the port, which
+    builds only the forward NFA, compiles them. The forward limits agree exactly (5664).
 - **Skip:** dense DFA, sparse DFA, lazy DFA (`hybrid`), one-pass DFA, the reverse-suffix,
   reverse-inner and reverse-anchored strategies, and the reverse NFA they need. Together that
   is about 14,000 of regex-automata's 28,000 code lines, and all of it is optimisation.
@@ -185,6 +195,9 @@ without `reference/`.
   (`hiargs.rs`).
 - Consequence: `-j/--threads` and `--mmap/--no-mmap` are core-tier flags that are accepted and
   ignored.
+- So an explicit `--mmap` searches with the buffered reader and its binary detection, and
+  can print something else than rg does: 5 of the 8 `mmap_*` tests of `tests/binary.rs`
+  differ (TESTING.md "Known divergences"; session 72).
 
 ### D-010 The oracle is rg 15.2.0
 
@@ -212,7 +225,8 @@ tests that build ASTs by hand costs far more than comparing printed forms.
 ### D-013 Semantics first, strategies later
 
 Where Rust has a general path plus fast paths with the same results, port the general path
-first and leave the fast paths to Phase 12. This applies to: `meta` strategies (D-006),
+first and leave the fast paths to Phase 12. This applies to: `meta` strategies (D-006; one
+of them, `ReverseSuffix`, turned out not to have the same results, D-022),
 `globset`'s match strategies (literal, basename, extension, prefix, suffix; port the regex
 strategy only), Aho-Corasick (used only by those fast paths, so the whole crate is skipped),
 `grep-regex`'s inner-literal extraction, and `memmem` (naive search first).
@@ -382,6 +396,64 @@ Made in session 3 (P1.3), for every later module.
   (`Ignore.Gitignore.Glob` inside `GitignoreApi Gitignore ...`; session 6).
 - A module named in the plural of its main type follows the same rule: ignore's `overrides`
   module and its type `Override` give `Ignore.Override.Glob` (session 6).
+
+### D-022 Match bounds are leftmost-first, not those of rg's `ReverseSuffix` strategy
+
+Made in session 72 (P10R.7), from a finding of the review (A-10). It corrects D-006.
+
+- **What rg does.** For a pattern that is not anchored at the start, has no fast prefix
+  prefilter, and whose branches share a non-empty suffix literal that gives a fast
+  prefilter, `meta` chooses `ReverseSuffix` (`regex-automata-0.4.15/src/meta/strategy.rs:1116-1208`;
+  tried at `:170`, before `ReverseInner`). Its search (`:1211-1242` and `:1321-1360`) scans
+  for the suffix literal, runs an anchored reverse search from each occurrence, and takes
+  the first occurrence from which the reverse search matches; a forward search from that
+  start gives the end. It asks the core engines only for an anchored search, when a DFA
+  gives up, or when the reverse scan would be quadratic. When a match that starts earlier ends at a later occurrence of
+  the literal, the result is not the leftmost-first match: `(?:\w+\.)?\.` on `bar..` gives
+  `3..4` and then `4..5`; leftmost-first is `0..5`.
+- **Verified** with a Rust program (not kept) linking the reference crate with its default
+  features: `meta::Regex::find_iter` gives `[3..4, 4..5]`, and `[0..5]` with
+  `hybrid(false)`, which leaves no DFA and so no reverse strategy. For
+  `(?:δ(?-u:\w)|(AA)??)_` on `δ__`: `[2..3, 3..4]` and `[0..4]`. Three probes aimed at
+  `ReverseInner` (`(?:\w+,)?abcdef\w*` on `1abcdef,abcdef` and two like it) agreed with
+  leftmost-first; that strategy was not examined further.
+- **What the port does.** Every search runs on the PikeVM (D-006), so every match is the
+  leftmost-first one, which is what the regex crate documents.
+- **What differs.** The bounds of a match, never whether a line has one: `ReverseSuffix`
+  finds a match exactly when one exists, and a match cannot cross a line. So the lines
+  printed, `-c`, `-l`, `-v` and the exit code agree, and the review's random runs found no
+  difference there. `-o` and `--column` can differ, and so will `-r`, `--json`,
+  `--count-matches`, `--vimgrep`, `-b` with `-o` and colour highlighting when they are
+  ported. With `-U` (P11.6, P11.7) a match can cross lines, so there the lines printed
+  follow the bounds and can differ too.
+- **Decision.** A known divergence (TESTING.md), not matched now. Matching it means porting
+  the strategy, not adjusting the PikeVM: suffix literal extraction
+  (`regex-syntax/src/hir/literal.rs`), the prefilter choice and its `is_fast` verdict
+  (`util/prefilter/`), a reverse search on P11.16's reverse NFA, and the conditions under
+  which Rust falls back to the core engines (`meta/limited.rs`'s quadratic guard, a lazy DFA
+  that gives up), since after a fallback rg's result is leftmost-first again. That is Phase
+  12 work (PLAN.md lists it there). Phase 11 tasks whose flags print match bounds must keep
+  such patterns out of their case files.
+- My reading, not checked upstream: this is a bug in regex-automata 0.4.15 rather than
+  intended behaviour. Whether a later version changes it is unknown; D-001 pins this one.
+
+### D-023 Rust's `char` predicates use regex-syntax's Unicode 16 tables
+
+Made in session 72 (P10R.7); the practice dates from P2.2 and was recorded only in a module
+header.
+
+- regex-syntax's AST parser calls the Rust standard library's `char::is_alphabetic` and
+  `is_alphanumeric` (capture names) and `is_whitespace` (the `x` flag). The standard library
+  has its own Unicode tables, at the version of the compiler that built the binary. Its
+  sources are not in `reference/`.
+- The port computes the three predicates from regex-syntax's tables (`ALPHABETIC`, `NUMBER`,
+  `WHITE_SPACE`; Unicode 16.0.0), the only Unicode data it has (D-007).
+- The installed rg was built with a newer Unicode: it accepts U+A7CE, unassigned in Unicode
+  16, in a capture name. So `(?P<꟎>hello)` compiles in rg and is "invalid capture group
+  character" here. Character classes are not affected: both sides take them from
+  regex-syntax's tables. `is_whitespace` was not probed.
+- Decision: accept it as a known divergence (TESTING.md). A second set of tables would
+  follow the compiler of one rg build, not the pinned sources (D-001, D-002).
 
 ## 3. Proposals and open questions
 

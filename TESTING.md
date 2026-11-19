@@ -558,8 +558,45 @@ Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 
 ### Known divergences
 
-Cases where the port is known to differ from rg, and why. Empty so far.
+Cases where the port is known to differ from rg, and why. They are in no case file, because
+a case file must pass whole. Each row was run in session 72 (P10R.7) the way
+`scripts/difftest.sh` runs a case (section 4: `env -i HOME=<empty dir> PATH=/usr/bin:/bin`,
+`-j1 --no-mmap` before the arguments, stdin from `/dev/null`, stdout to a file) and showed
+the difference stated. Run a row again when its reason changes, and remove it when the two
+agree.
+
+Setup, in an empty directory: `printf 'bar..\n' >f`, `printf 'hello\n' >h`, and
+`cp testdata/rgtest-data/sherlock-nul.txt hay`.
 
 | Test or command | rg | leangrep | Reason |
 |---|---|---|---|
-| | | | |
+| `-o -e '(?:\w+\.)?\.' f` | `.` and `.` (two matches) | `bar..` (one match) | D-022: rg's `ReverseSuffix` strategy does not return the leftmost-first match. |
+| `--column -e '(?:\w+\.)?\.' f` | `1:4:bar..` | `1:1:bar..` | D-022. The line is the same, the column is not. |
+| `-e '\pL{2448}' f` (any count from 2448 to 5663) | exit 2, "compiled regex exceeds size limit of 104857600" | exit 1, nothing printed | D-006: rg also builds a reverse NFA under the same limit, and it is the bigger one. |
+| `--mmap -n 'Project Gutenberg EBook' hay` (`mmap_match_explicit`) | line 1 | line 1, then `binary file matches (found "\0" byte around offset 77041)` | D-009: `--mmap` is accepted and ignored. |
+| `-o -e '(?P<꟎>hello)' h` (the name is U+A7CE) | `hello`, exit 0 | exit 2, "invalid capture group character" | D-023: capture names are checked with regex-syntax's Unicode 16 tables. |
+
+More on each row:
+
+- **Match bounds (D-022).** Only the bounds of a match differ, never whether a line has one,
+  so the lines printed, `-c`, `-l`, `-v` and the exit code agree (until `-U` lets a match
+  cross lines, P11.7). What can differ: `-o`,
+  `--column`, and once they are ported `-r`, `--json`, `--count-matches`, `--vimgrep`, `-b`
+  with `-o`, and the highlighted part under `--color`. A second pattern, on
+  `printf 'δ__\n' >g`: `-o -e '(?:δ(?-u:\w)|(AA)??)_' g` prints `_` twice in rg and `δ__` in
+  leangrep; with `--column`, `1:3:δ__` and `1:1:δ__`.
+- **Size limit.** The boundaries are exact: up to `\pL{2447}` both exit 1 (no match in `f`),
+  from `\pL{5664}` both exit 2. A Rust program linking `reference/regex-automata-0.4.15`
+  (not kept) gave the same two numbers: `meta::Regex` with rg's 100 MiB `nfa_size_limit`
+  fails from 2448, and with `hybrid(false)`, which builds no reverse NFA, from 5664. So the
+  forward limits agree. The same cause inverts a doc example in `Tests/AutomataMeta.lean`
+  (`nfa_size_limit`).
+- **`--mmap`.** Of the 8 `mmap_*` tests of `tests/binary.rs` (listed above as not
+  applicable), 5 differ from rg: `mmap_match_implicit`, `mmap_match_explicit`,
+  `mmap_match_multiple`, `mmap_binary_flag` and `mmap_after_nul_match`. In each, rg's
+  memory-map path prints the matching lines after the NUL byte, or no binary message, and
+  leangrep stops at the NUL as the buffered reader does. `mmap_match_near_nul`,
+  `mmap_match_count` and `mmap_text_flag` agree.
+- **Capture names.** Classes are not affected: `\pL` and `\w` do not match U+A7CE in either
+  binary, and `\p{Cn}` matches it in both.
+- **Closed stdin** (`rg foo <&-`) was a candidate for this table; P10R.6 fixed it instead.

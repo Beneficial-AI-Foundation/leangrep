@@ -66,7 +66,7 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 | Engine | Code lines | Verdict | Reason |
 |---|---|---|---|
 | Thompson NFA (`nfa.rs`, `builder.rs`, `compiler.rs`, `map.rs`) | 2,100 | **Port first** | Every engine runs on it. Forward compilation only; the reverse NFA exists for the DFAs. |
-| PikeVM (`pikevm.rs`) | 860 | **Port first** | The only engine that handles everything: all 18 look-around kinds including Unicode word boundaries, captures, multi-pattern, anchored and earliest search, unbounded haystacks. `meta` ends at it on every fallback path, so a facade over it alone is result-equivalent to `meta::Regex`. Linear time, so no pathological patterns. |
+| PikeVM (`pikevm.rs`) | 860 | **Port first** | The only engine that handles everything: all 18 look-around kinds including Unicode word boundaries, captures, multi-pattern, anchored and earliest search, unbounded haystacks. `meta` ends at it on every fallback path, so a facade over it alone gives the leftmost-first results `meta::Regex` documents. Two of rg's fast paths do not: known divergences (D-006 as corrected, D-022). Linear time, so no pathological patterns. |
 | Bounded backtracker (`backtrack.rs`) | 600 | Later (Phase 12) | Faster than the PikeVM on short haystacks, such as a single line. It refuses long haystacks, so it can never be the only engine. |
 | One-pass DFA (`dfa/onepass.rs`) | 1,400 | Skip | Speeds up capture extraction for a subset of anchored regexes. Only `-r` and `-o` would benefit. |
 | Lazy DFA (`hybrid/`) | 2,450 | Skip for now | This is where rg's speed comes from, but it needs determinisation, byte classes, cache eviction, and a reverse DFA to find match starts. Reconsider after profiling in Phase 12. |
@@ -1062,7 +1062,7 @@ global conditions: no difftest case outside `later.sh` fails.
   `core-edge.sh`; closed stdout and stderr were checked by hand only (the harness has no
   mode for them).
 
-### P10R.7 `[ ]` Record the known divergences
+### P10R.7 `[x]` Record the known divergences
 - Depends on: P10R.6
 - Write each as a row of TESTING.md "Known divergences" (which says "Empty so far") with a
   command that shows it, and the decision it rests on:
@@ -1095,6 +1095,13 @@ global conditions: no difftest case outside `later.sh` fails.
 - Done when: the rows exist and each command, run in the difftest env, shows the difference
   stated; D-022 exists; `grep -rnE 'result-equivalent|identical results' PLAN.md
   DECISIONS.md Leangrep` finds only corrected text.
+- Note (session 72): five rows (item 1 has two, `-o` and `--column`; item 5 has none, P10R.6
+  fixed it). The grep now finds only this task's own text, which quotes the two phrases; the
+  corrected places say "leftmost-first" and "the same results". Item 2's range is exact:
+  rg fails from `\pL{2448}`, both from `\pL{5664}`. Item 4's decision is D-023. Also
+  corrected: D-013's list and D-009 (the `--mmap` consequence). A Rust program against the
+  reference crate confirmed that items 1 and 2 come from the lazy DFA's strategies and its
+  reverse NFA (D-022, D-006).
 
 ### P10R.8 `[ ]` Spec gaps: amended lines, weak tests, stale records
 - Depends on: P10R.7
@@ -1269,6 +1276,13 @@ only noted in PROGRESS.md.
   3. The bounded backtracker for short haystacks.
   4. globset's literal, extension, prefix and suffix strategies.
   5. A lazy DFA.
+- Not for speed, but it needs the same pieces: rg's match bounds (D-022). Matching them means
+  porting `meta`'s `ReverseSuffix` strategy: the suffix literals of candidate 1 with the
+  prefilter's `is_fast` verdict, a reverse search on P11.16's reverse NFA, and Rust's
+  fallback conditions (`meta/limited.rs`, a lazy DFA that gives up). Building that reverse
+  NFA under the size limit also removes the `\pL{2448}` divergence (D-006). When either is
+  done, remove its row from TESTING.md "Known divergences" and add the row's command to a
+  case file.
 - Every such task keeps all suites passing and adds a differential test between the fast path
   and the path it replaces.
 

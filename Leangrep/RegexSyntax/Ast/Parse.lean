@@ -23,7 +23,8 @@ Deliberate differences from Rust:
   root, because the crate root (P2.12) will import this module.
 - Rust's `char::is_alphabetic`, `is_alphanumeric` and `is_whitespace` (the Rust standard
   library's Unicode tables) are computed from regex-syntax's Unicode 16.0 tables; they can
-  differ only on characters added in a later Unicode version.
+  differ only on characters added in a later Unicode version (D-023: rg accepts U+A7CE in a
+  capture name, this parser does not).
 - Capture names are kept in order of appearance and searched linearly, not by binary search.
 - `NestLimiter` is a direct recursion instead of the heap-based visitor; the limit bounds the
   depth, and the pre-order is the visitor's, so the same node is reported.

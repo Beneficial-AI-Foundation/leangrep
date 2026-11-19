@@ -7,8 +7,10 @@ Port of `regex-automata-0.4.15/src/meta/strategy.rs`, the `Core` strategy only, 
 PikeVM wrapper of `meta/wrappers.rs`, and `RegexInfo` and `Cache` of `meta/regex.rs`.
 
 `Core` holds a forward NFA and a PikeVM and runs every search on the PikeVM, the path Rust's
-`Core` takes when no DFA, one-pass DFA or backtracker applies. Every other strategy gives the
-same results (D-006, D-013).
+`Core` takes when no DFA, one-pass DFA or backtracker applies. Its matches are leftmost-first.
+Rust differs from that in two known ways (TESTING.md "Known divergences"): `ReverseSuffix`
+can return other match bounds (D-022), and `Core::new` also builds a reverse NFA, which can
+exceed the size limit when the forward NFA does not (D-006).
 
 Deliberate differences from Rust:
 - `RegexInfo` and `Cache` belong to `meta/regex.rs`, which imports this module; Lean modules

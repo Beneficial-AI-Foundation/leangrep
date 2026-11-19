@@ -3150,3 +3150,55 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: unchanged. Performance notes: none (three small reads of `/proc` at startup, one
   more when `isReadableStdin` is asked).
 - Next: **P10R.7** (record the known divergences).
+
+### Session 72: 2026-11-18: P10R.7 Record the known divergences
+
+- Did (records only; the two `.lean` changes are header comments):
+  - Ran every item of P10R.7 against rg 15.2.0 in the difftest env before writing it down.
+    All four reproduce; item 5 (closed stdin) was fixed by P10R.6.
+  - TESTING.md "Known divergences": five rows (match bounds with `-o` and with `--column`,
+    the size limit, `--mmap`, capture names), the setup they need, and a note per row.
+  - DECISIONS.md: **D-022** (match bounds are leftmost-first, not `ReverseSuffix`'s) and
+    **D-023** (Rust's `char` predicates from regex-syntax's Unicode 16 tables). D-006's
+    reason corrected, with the reverse-NFA size limit recorded there; D-013's list and
+    D-009 (`--mmap` consequence) amended.
+  - PLAN.md: the engine table no longer claims equal results; Phase 12 says what matching
+    rg's bounds needs; P10R.7 `[x]` with a note.
+  - Headers of `Leangrep/RegexAutomata/Meta/Strategy.lean` and
+    `Leangrep/RegexSyntax/Ast/Parse.lean`; PORT_MAP.md's `meta/strategy.rs` note.
+- Found while checking (all in the records):
+  - Item 1 is a reverse strategy of `meta`, confirmed with a Rust program (not kept) linking
+    `reference/regex-automata-0.4.15`: default features give `[3..4, 4..5]` for
+    `(?:\w+\.)?\.` on `bar..`; `hybrid(false)` gives `[0..5]`; so does a build without the
+    literal prefilters. rg's `--trace` shows nothing of it (regex-automata's logging is not
+    compiled in). `ReverseSuffix` is tried before `ReverseInner` and its conditions hold;
+    three probes aimed at `ReverseInner` agreed with leftmost-first.
+  - Item 2's range is exact. rg fails from `\pL{2448}`, leangrep from `\pL{5664}`, and the
+    same program gives 2448 with the lazy DFA and 5664 without it. PLAN.md said "about
+    2600 to 5600".
+  - Item 3: the 5 that differ are `mmap_match_implicit`, `mmap_match_explicit`,
+    `mmap_match_multiple`, `mmap_binary_flag`, `mmap_after_nul_match`.
+  - Item 4: U+A7CE is `\p{Cn}` for both binaries and `\pL` for neither, so only the capture
+    name check differs.
+- Tests:
+  - Each row's command, with the rebuilt binary, in the difftest env: the difference stated
+    (the note rows too: `δ__`, and `\pL{2447}`, `{2448}`, `{5663}`, `{5664}`).
+  - `grep -rnE 'result-equivalent|identical results' PLAN.md DECISIONS.md Leangrep`: three
+    hits, all P10R.7's own text quoting the phrases.
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all suites 0 failed; skips unchanged (`automata-nfa` 3,
+    `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 379 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done, open problems:
+  - Nothing checks the table: a row that stops diverging (or a new divergence) is only
+    noticed by running the commands by hand.
+  - D-022 matters more as Phase 11 goes on: `-r`, `--json`, `--count-matches`, `--vimgrep`,
+    `-b` and colour all print match bounds, and with `-U` even the lines printed follow
+    them. Their case files must avoid patterns that rg searches with `ReverseSuffix`; a
+    failing new case with a literal suffix is probably this.
+  - Whether `ReverseInner` can also leave leftmost-first was not settled (three probes
+    only), nor whether the behaviour is a bug fixed in a later regex-automata.
+  - `char::is_whitespace` (the `x` flag) was not probed for a Unicode difference.
+- Stubs: unchanged. Performance notes: unchanged.
+- Next: **P10R.8** (spec gaps: amended lines, weak tests, stale records).
