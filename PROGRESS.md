@@ -15,6 +15,16 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | `Leangrep/Printer/Standard.lean` (`StandardSink.replace`) | A `replacement` returns an error. | P11.3 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8 |
+| `Leangrep/Core/Flags/Defs.lean` (`color`, `colors`, `pretty`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.2 |
+| `Leangrep/Core/Flags/Defs.lean` (`replace`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.3 |
+| `Leangrep/Core/Flags/Defs.lean` (`byteOffset`, `contextSeparator`, `fieldContextSeparator`, `fieldMatchSeparator`, `maxColumns`, `maxColumnsPreview`, `null`, `pathSeparator`, `trim`, `vimgrep`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.4 |
+| `Leangrep/Core/Flags/Defs.lean` (`crlf`, `dfaSizeLimit`, `includeZero`, `noUnicode`, `nullData`, `regexSizeLimit`, `stopOnNonmatch`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.5 |
+| `Leangrep/Core/Flags/Defs.lean` (`multiline`, `multilineDotall`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.7 |
+| `Leangrep/Core/Flags/Defs.lean` (`stats`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.8 |
+| `Leangrep/Core/Flags/Defs.lean` (`follow`, `maxFilesize`, `sort`, `sortFiles`, `sortr`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.9 |
+| `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
+| `Leangrep/Core/Flags/Defs.lean` (`blockBuffered`, `lineBuffered`, `noConfig`, `noIgnoreMessages`, `noMessages`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.11 |
+| `Leangrep/Core/Flags/Defs.lean` (`debug`, `trace`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.12 |
 
 ## Performance notes
 
@@ -3264,3 +3274,70 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: unchanged. Performance notes: unchanged.
 - Next: **P10R.9** (standards A: `STUB` markers in `Core/Flags/Defs.lean`, PORT_MAP.md
   statuses, reorder notes, D-021 names).
+
+### Session 74: 2026-11-18: P10R.9 Standards A: breaches of documented rules
+
+- Did (comments, names and records; no behaviour changes):
+  - Rule 3. `Leangrep/Core/Flags/Defs.lean`: the 60 empty `update` bodies no longer say
+    "Phase 11 ports the update with the flag". 47 are later-tier flags: each is
+    `-- STUB (P11.n): the flag is rejected until then`, and "Stubs" above has one row per
+    task (ten: P11.2, .3, .4, .5, .7, .8, .9, .10, .11, .12). The other 13 are skip-tier
+    flags (SCOPE.md), which no task ports: `-- skip tier (SCOPE.md): never ported`, no
+    `STUB` and no row. The module header says so.
+  - Rule 9. PORT_MAP.md: the seven `partial` rows (`compiler.rs`, `map.rs`, `standard.rs`,
+    `flags/parse.rs`, `flags/lowargs.rs`, `flags/defs.rs`, `main.rs`) are `in progress`,
+    with the Phase 11 tasks that finish them in the Task column (the form the searcher's
+    rows have). The two `done (regex path)` rows of globset are `done`, with "Regex path
+    only (D-013)" in Notes.
+  - Rule 5, reorder notes. Both files are in dependency order because Lean needs a
+    definition before its use; each header now says which parts moved.
+    - `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean`: `PikeVM` before `Builder`;
+      `FollowEpsilon`, `SlotTable`, `ActiveStates`, `Cache` (last in Rust) before the
+      `PikeVM` methods; the private search helpers callee first, then `search_slots` and
+      `search`, then `is_match`, `find`, `captures` (first in Rust), the iterators last.
+    - `Leangrep/Printer/Standard.lean`: `StandardSink`'s methods and `Sink` instance last
+      (`matched` and `context` build a `StandardImpl`); inside `StandardImpl` the getters
+      and `write_*` helpers first, then `PreludeWriter`, then `write_prelude`, `sink_fast`,
+      `sink_slow`, `sink`.
+  - `Leangrep/Globset/Glob.lean` header: `GlobMatcher` and `compile_matcher` are no longer
+    listed as not ported.
+  - D-021 names. `FlagLookup.match_` is `FlagLookup.«match»` (`Core/Flags/Parse.lean`; use
+    sites are `.match`). `Defs.type_` is `Defs.type`. `Hir/Translate.lean`'s
+    `caseInsensitive'`, `multiLine'`, `dotMatchesNewLine'`, `swapGreed'`, `unicode'`, `crlf'`
+    are `caseInsensitive?` and so on. D-021 amended in two places (below).
+- Found:
+  - `type` is not a keyword in Lean v4.35.0: `def type : Flag where` compiles, and so does
+    a bare `type` in the `FLAGS` array. P10R.9 asked for guillemets; the plain name is what
+    D-021 means (keep the Rust name). D-021 records it.
+  - The translator's getters clash with fields, not constructors, which is all D-021
+    named. But `PikeVM.config?`, `PikeVM.Builder.thompson?` and `Meta.Regex.config?`
+    already take `?` for a clash with a field, so it is the same kind of clash in practice.
+    D-021 now says "constructor or field" and that the suffix does not mean `Option`:
+    `flags.unicode?` is the `Bool`, `flags.unicode` the `Option Bool` field.
+  - The parser does run a rejected flag's `update`, and only then records the flag for
+    `checkSupported`. So the stubbed updates are run, with no visible effect; the Stubs
+    rows say that rather than "unreachable".
+- Tests:
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all 35 suites 0 failed. The summary lines before and after the
+    session are identical (`diff` of the two runs); skips unchanged (`automata-nfa` 3,
+    `searcher-glue` 287, `regex` 462).
+  - `scripts/lint.sh`: `lint: ok`. It lists 57 marker lines: the 9 from before, the 47 new
+    ones and the header line of `Defs.lean` that mentions the word.
+  - `grep -nE '\| (partial|done \()' PORT_MAP.md`: prints nothing.
+  - `scripts/difftest.sh`: `difftest: 386 passed, 6 failed`; the 6 are `later.sh`.
+- Not done, open problems:
+  - The 13 skip-tier bodies are not marked `STUB`, where P10R.9 says "mark each". A stub is
+    something a task replaces, and the Stubs table has no way to say "never". If the user
+    wants them listed anyway, it is 13 comments and one row.
+  - Other PORT_MAP.md rows are `done` while their Notes name Phase 11 additions
+    (`printer/util.rs`, `path.rs`, `summary.rs`, `cli/wtr.rs`, `flags/hiargs.rs`,
+    `core/search.rs`). Their Task columns list only finished tasks, so they pass the file's
+    rule as written, and P10R.9 names only the nine rows with a status outside the four.
+    Left alone; each Phase 11 task should add itself to the rows it touches.
+  - Nothing checks that every `STUB` marker has a Stubs row (lint prints the markers and a
+    person compares).
+- Stubs: ten rows added (the 47 later-tier `update`s of `Defs.lean`). Performance notes:
+  unchanged.
+- Next: **P10R.10** (standards B: `ponytail:` markers, imports in `Leangrep.lean`, suite
+  names, code smells).

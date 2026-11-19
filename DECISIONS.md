@@ -374,7 +374,8 @@ Made in session 3 (P1.3), for every later module.
   `Repetition.«with»`. Use sites need no guillemets (`span.end`, `.end`, `.class c`,
   `rep.with sub`), measured on v4.35.0.
   Local variables are the exception, since every use would need guillemets: Rust's `at`
-  parameter is `pos`.
+  parameter is `pos`. A name that only looks like a keyword keeps its plain form: `type` is
+  not reserved in v4.35.0 (`Core.Flags.Defs.type`; session 74).
 - Recursive types are one `mutual` block. Inside it, a leaf type written `Ast.Span` is parsed
   as a projection on the type being defined, so the block is preceded by `open Ast in` and
   leaf types are written unqualified. `deriving Inhabited` fails for mutual types; write the
@@ -385,8 +386,12 @@ Made in session 3 (P1.3), for every later module.
 - The same rule applies to a crate named after its main type: grep-searcher's `Searcher` is
   `Leangrep.Searcher`, and its other types are `Searcher.Config`, `Searcher.Sink`, ...
 - Rust associated constants keep their upper-case names (`PatternID.MAX`, `LIMIT`, `ZERO`).
-  When a method's name is taken by a constructor of the same type, the method gets a `?`
-  suffix (`Anchored::pattern()` is `Anchored.pattern?`).
+  When a method's name is taken by a constructor or a field of the same type, the method
+  gets a `?` suffix (`Anchored::pattern()` is `Anchored.pattern?`; `PikeVM::config()` is
+  `PikeVM.config?` beside the field `config`; the translator's `Flags::unicode()` is
+  `Flags.unicode?` beside the field `unicode`). The suffix marks the clash only: it does not
+  say the result is an `Option`. (Fields added in session 74, P10R.9: the practice since
+  P3.9, and until then `hir/translate.rs`'s six flag getters had primes instead.)
 - Types Rust re-exports at its crate root (`regex_automata::Input`, `PatternID`) live in the
   crate's root namespace (`Leangrep.RegexAutomata.Input`), not the module's.
 - An `Api` that mentions types a later task defines takes them as type parameters

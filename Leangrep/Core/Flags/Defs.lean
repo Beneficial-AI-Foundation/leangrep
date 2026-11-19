@@ -6,8 +6,8 @@ Port of `ripgrep/crates/core/flags/defs.rs`: every flag, as a `Flag` value, and 
 Deliberate differences from the Rust:
 
 - Each Rust unit struct and its `impl Flag` is one `def` of type `Flag`, named after the
-  struct in lowerCamelCase (`IgnoreCase` is `ignoreCase`; `Type` is `type_`, a keyword), in
-  Rust's file order.
+  struct in lowerCamelCase (`IgnoreCase` is `ignoreCase`, `Type` is `type`), in Rust's file
+  order.
 - `doc_long` is not ported (D-015). The `#[test]` functions are in `Tests/Flags.lean`.
 - Rust asserts `v.unwrap_switch()` in the `update` of a switch with no negation; the parser
   never gives such a flag `switch false`, so here the value is ignored.
@@ -18,8 +18,10 @@ Deliberate differences from the Rust:
   with `supported := false`: the parser records them in `LowArgs.unsupported` and
   `checkSupported` (Parse.lean) rejects them after parsing. Their `update` does nothing,
   except for `-f`, `--passthru`, `--count-matches` and `--json`, which core-flag tests of
-  `defs.rs` use; Phase 11 ports the rest with each flag. `--hyperlink-format`'s choices
-  (computed from the printer's aliases in Rust) are left empty: it is skip-tier.
+  `defs.rs` use. The 47 empty later-tier updates are each marked `STUB` with the Phase 11
+  task that ports the flag (PROGRESS.md "Stubs"); the 13 skip-tier ones are not stubs, they
+  stay empty. `--hyperlink-format`'s choices (computed from the printer's aliases in Rust)
+  are left empty: it is skip-tier.
 -/
 namespace Leangrep.Core.Flags.Defs
 open Leangrep.Core.Flags
@@ -58,7 +60,7 @@ def autoHybridRegex : Flag where
   docCategory := .search
   docShort := "(DEPRECATED) Use PCRE2 if appropriate."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--before-context` -/
 def beforeContext : Flag where
@@ -87,7 +89,7 @@ def blockBuffered : Flag where
   docCategory := .output
   docShort := "Force block buffering."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.11): the flag is rejected until then
 
 /-- `--byte-offset` (later or skip tier: rejected after parsing) -/
 def byteOffset : Flag where
@@ -98,7 +100,7 @@ def byteOffset : Flag where
   docCategory := .output
   docShort := "Print the byte offset for each matching line."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
 
 /-- `--case-sensitive` -/
 def caseSensitive : Flag where
@@ -118,7 +120,7 @@ def color : Flag where
   docShort := "When to use color."
   docChoices := #["never", "auto", "always", "ansi"]
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.2): the flag is rejected until then
 
 /-- `--colors` (later or skip tier: rejected after parsing) -/
 def colors : Flag where
@@ -128,7 +130,7 @@ def colors : Flag where
   docCategory := .output
   docShort := "Configure color settings and styles."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.2): the flag is rejected until then
 
 /-- `--column` -/
 def column : Flag where
@@ -158,7 +160,7 @@ def contextSeparator : Flag where
   docCategory := .output
   docShort := "Set the separator for contextual chunks."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
 
 /-- `--count` -/
 def count : Flag where
@@ -186,7 +188,7 @@ def crlf : Flag where
   docCategory := .search
   docShort := "Use CRLF line terminators (nice for Windows)."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
 
 /-- `--debug` (later or skip tier: rejected after parsing) -/
 def debug : Flag where
@@ -195,7 +197,7 @@ def debug : Flag where
   docCategory := .logging
   docShort := "Show debug messages."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.12): the flag is rejected until then
 
 /-- `--dfa-size-limit` (later or skip tier: rejected after parsing) -/
 def dfaSizeLimit : Flag where
@@ -205,7 +207,7 @@ def dfaSizeLimit : Flag where
   docCategory := .search
   docShort := "The upper size limit of the regex DFA."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
 
 /-- `--encoding` (later or skip tier: rejected after parsing) -/
 def encoding : Flag where
@@ -217,7 +219,7 @@ def encoding : Flag where
   docCategory := .search
   docShort := "Specify the text encoding of files to search."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--engine` (later or skip tier: rejected after parsing) -/
 def engine : Flag where
@@ -228,7 +230,7 @@ def engine : Flag where
   docShort := "Specify which regex engine to use."
   docChoices := #["default", "pcre2", "auto"]
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--field-context-separator` (later or skip tier: rejected after parsing) -/
 def fieldContextSeparator : Flag where
@@ -238,7 +240,7 @@ def fieldContextSeparator : Flag where
   docCategory := .output
   docShort := "Set the field context separator."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
 
 /-- `--field-match-separator` (later or skip tier: rejected after parsing) -/
 def fieldMatchSeparator : Flag where
@@ -248,7 +250,7 @@ def fieldMatchSeparator : Flag where
   docCategory := .output
   docShort := "Set the field match separator."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
 
 /-- `--file` (later or skip tier: rejected after parsing) -/
 def file : Flag where
@@ -305,7 +307,7 @@ def follow : Flag where
   docCategory := .filter
   docShort := "Follow symbolic links."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.9): the flag is rejected until then
 
 /-- `--generate` (later or skip tier: rejected after parsing) -/
 def generate : Flag where
@@ -316,7 +318,7 @@ def generate : Flag where
   docShort := "Generate man pages and completion scripts."
   docChoices := #["man", "complete-bash", "complete-zsh", "complete-fish", "complete-powershell"]
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--glob` -/
 def glob : Flag where
@@ -336,7 +338,7 @@ def globCaseInsensitive : Flag where
   docCategory := .filter
   docShort := "Process all glob patterns case insensitively."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
 /-- `--heading` -/
 def heading : Flag where
@@ -374,7 +376,7 @@ def hostnameBin : Flag where
   docCategory := .output
   docShort := "Run a program to get this system's hostname."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--hyperlink-format` (later or skip tier: rejected after parsing) -/
 def hyperlinkFormat : Flag where
@@ -384,7 +386,7 @@ def hyperlinkFormat : Flag where
   docCategory := .output
   docShort := "Set the format of hyperlinks."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--iglob` (later or skip tier: rejected after parsing) -/
 def iglob : Flag where
@@ -394,7 +396,7 @@ def iglob : Flag where
   docCategory := .filter
   docShort := "Include/exclude paths case insensitively."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
 /-- `--ignore-case` -/
 def ignoreCase : Flag where
@@ -413,7 +415,7 @@ def ignoreFile : Flag where
   docCategory := .filter
   docShort := "Specify additional ignore files."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
 /-- `--ignore-file-case-insensitive` (later or skip tier: rejected after parsing) -/
 def ignoreFileCaseInsensitive : Flag where
@@ -423,7 +425,7 @@ def ignoreFileCaseInsensitive : Flag where
   docCategory := .filter
   docShort := "Process ignore files case insensitively."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
 /-- `--include-zero` (later or skip tier: rejected after parsing) -/
 def includeZero : Flag where
@@ -433,7 +435,7 @@ def includeZero : Flag where
   docCategory := .output
   docShort := "Include zero matches in summary output."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
 
 /-- `--invert-match` -/
 def invertMatch : Flag where
@@ -467,7 +469,7 @@ def lineBuffered : Flag where
   docCategory := .output
   docShort := "Force line buffering."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.11): the flag is rejected until then
 
 /-- `--line-number` -/
 def lineNumber : Flag where
@@ -505,7 +507,7 @@ def maxColumns : Flag where
   docCategory := .output
   docShort := "Omit lines longer than this limit."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
 
 /-- `--max-columns-preview` (later or skip tier: rejected after parsing) -/
 def maxColumnsPreview : Flag where
@@ -515,7 +517,7 @@ def maxColumnsPreview : Flag where
   docCategory := .output
   docShort := "Show preview for lines exceeding the limit."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
 
 /-- `--max-count` -/
 def maxCount : Flag where
@@ -546,7 +548,7 @@ def maxFilesize : Flag where
   docCategory := .filter
   docShort := "Ignore files larger than NUM in size."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.9): the flag is rejected until then
 
 /-- `--mmap` -/
 def mmap : Flag where
@@ -566,7 +568,7 @@ def multiline : Flag where
   docCategory := .search
   docShort := "Enable searching across multiple lines."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.7): the flag is rejected until then
 
 /-- `--multiline-dotall` (later or skip tier: rejected after parsing) -/
 def multilineDotall : Flag where
@@ -576,7 +578,7 @@ def multilineDotall : Flag where
   docCategory := .search
   docShort := "Make '.' match line terminators."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.7): the flag is rejected until then
 
 /-- `--no-config` (later or skip tier: rejected after parsing) -/
 def noConfig : Flag where
@@ -585,7 +587,7 @@ def noConfig : Flag where
   docCategory := .otherBehaviors
   docShort := "Never read configuration files."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.11): the flag is rejected until then
 
 /-- `--no-ignore` -/
 def noIgnore : Flag where
@@ -616,7 +618,7 @@ def noIgnoreExclude : Flag where
   docCategory := .filter
   docShort := "Don't use local exclusion files."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
 /-- `--no-ignore-files` (later or skip tier: rejected after parsing) -/
 def noIgnoreFiles : Flag where
@@ -626,7 +628,7 @@ def noIgnoreFiles : Flag where
   docCategory := .filter
   docShort := "Don't use --ignore-file arguments."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
 /-- `--no-ignore-global` (later or skip tier: rejected after parsing) -/
 def noIgnoreGlobal : Flag where
@@ -636,7 +638,7 @@ def noIgnoreGlobal : Flag where
   docCategory := .filter
   docShort := "Don't use global ignore files."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
 /-- `--no-ignore-messages` (later or skip tier: rejected after parsing) -/
 def noIgnoreMessages : Flag where
@@ -646,7 +648,7 @@ def noIgnoreMessages : Flag where
   docCategory := .logging
   docShort := "Suppress gitignore parse error messages."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.11): the flag is rejected until then
 
 /-- `--no-ignore-parent` -/
 def noIgnoreParent : Flag where
@@ -674,7 +676,7 @@ def noMessages : Flag where
   docCategory := .logging
   docShort := "Suppress some error messages."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.11): the flag is rejected until then
 
 /-- `--no-pcre2-unicode` (later or skip tier: rejected after parsing) -/
 def noPcre2Unicode : Flag where
@@ -684,7 +686,7 @@ def noPcre2Unicode : Flag where
   docCategory := .search
   docShort := "(DEPRECATED) Disable Unicode mode for PCRE2."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--no-require-git` (later or skip tier: rejected after parsing) -/
 def noRequireGit : Flag where
@@ -694,7 +696,7 @@ def noRequireGit : Flag where
   docCategory := .filter
   docShort := "Use .gitignore outside of git repositories."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
 /-- `--no-unicode` (later or skip tier: rejected after parsing) -/
 def noUnicode : Flag where
@@ -704,7 +706,7 @@ def noUnicode : Flag where
   docCategory := .search
   docShort := "Disable Unicode mode."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
 
 /-- `--null` (later or skip tier: rejected after parsing) -/
 def null : Flag where
@@ -714,7 +716,7 @@ def null : Flag where
   docCategory := .output
   docShort := "Print a NUL byte after file paths."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
 
 /-- `--null-data` (later or skip tier: rejected after parsing) -/
 def nullData : Flag where
@@ -723,7 +725,7 @@ def nullData : Flag where
   docCategory := .search
   docShort := "Use NUL as a line terminator."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
 
 /-- `--one-file-system` (later or skip tier: rejected after parsing) -/
 def oneFileSystem : Flag where
@@ -733,7 +735,7 @@ def oneFileSystem : Flag where
   docCategory := .filter
   docShort := "Skip directories on other file systems."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--only-matching` -/
 def onlyMatching : Flag where
@@ -752,7 +754,7 @@ def pathSeparator : Flag where
   docCategory := .output
   docShort := "Set the path separator for printing paths."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
 
 /-- `--passthru` (later or skip tier: rejected after parsing) -/
 def passthru : Flag where
@@ -773,7 +775,7 @@ def pcre2 : Flag where
   docCategory := .search
   docShort := "Enable PCRE2 matching."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--pcre2-version` (later or skip tier: rejected after parsing) -/
 def pcre2Version : Flag where
@@ -782,7 +784,7 @@ def pcre2Version : Flag where
   docCategory := .otherBehaviors
   docShort := "Print the version of PCRE2 that ripgrep uses."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--pre` (later or skip tier: rejected after parsing) -/
 def pre : Flag where
@@ -793,7 +795,7 @@ def pre : Flag where
   docCategory := .input
   docShort := "Search output of COMMAND for each PATH."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--pre-glob` (later or skip tier: rejected after parsing) -/
 def preGlob : Flag where
@@ -803,7 +805,7 @@ def preGlob : Flag where
   docCategory := .input
   docShort := "Include or exclude files from a preprocessor."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--pretty` (later or skip tier: rejected after parsing) -/
 def pretty : Flag where
@@ -813,7 +815,7 @@ def pretty : Flag where
   docCategory := .output
   docShort := "Alias for colors, headings and line numbers."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.2): the flag is rejected until then
 
 /-- `--quiet` -/
 def quiet : Flag where
@@ -832,7 +834,7 @@ def regexSizeLimit : Flag where
   docCategory := .search
   docShort := "The size limit of the compiled regex."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
 
 /-- `--regexp` -/
 def regexp : Flag where
@@ -853,7 +855,7 @@ def replace : Flag where
   docCategory := .output
   docShort := "Replace matches with the given text."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.3): the flag is rejected until then
 
 /-- `--search-zip` (later or skip tier: rejected after parsing) -/
 def searchZip : Flag where
@@ -864,7 +866,7 @@ def searchZip : Flag where
   docCategory := .input
   docShort := "Search in compressed files."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
 /-- `--smart-case` -/
 def smartCase : Flag where
@@ -883,7 +885,7 @@ def sortFiles : Flag where
   docCategory := .output
   docShort := "(DEPRECATED) Sort results by file path."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.9): the flag is rejected until then
 
 /-- `--sort` (later or skip tier: rejected after parsing) -/
 def sort : Flag where
@@ -894,7 +896,7 @@ def sort : Flag where
   docShort := "Sort results in ascending order."
   docChoices := #["none", "path", "modified", "accessed", "created"]
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.9): the flag is rejected until then
 
 /-- `--sortr` (later or skip tier: rejected after parsing) -/
 def sortr : Flag where
@@ -905,7 +907,7 @@ def sortr : Flag where
   docShort := "Sort results in descending order."
   docChoices := #["none", "path", "modified", "accessed", "created"]
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.9): the flag is rejected until then
 
 /-- `--stats` (later or skip tier: rejected after parsing) -/
 def stats : Flag where
@@ -915,7 +917,7 @@ def stats : Flag where
   docCategory := .logging
   docShort := "Print statistics about the search."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.8): the flag is rejected until then
 
 /-- `--stop-on-nonmatch` (later or skip tier: rejected after parsing) -/
 def stopOnNonmatch : Flag where
@@ -924,7 +926,7 @@ def stopOnNonmatch : Flag where
   docCategory := .search
   docShort := "Stop searching after a non-match."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.5): the flag is rejected until then
 
 /-- `--text` -/
 def text : Flag where
@@ -956,7 +958,7 @@ def trace : Flag where
   docCategory := .logging
   docShort := "Show trace messages."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.12): the flag is rejected until then
 
 /-- `--trim` (later or skip tier: rejected after parsing) -/
 def trim : Flag where
@@ -966,10 +968,10 @@ def trim : Flag where
   docCategory := .output
   docShort := "Trim prefix whitespace from matches."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
 
 /-- `--type` -/
-def type_ : Flag where
+def type : Flag where
   isSwitch := false
   nameShort := some 't'
   nameLong := "type"
@@ -986,7 +988,7 @@ def typeAdd : Flag where
   docCategory := .filter
   docShort := "Add a new glob for a file type."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
 /-- `--type-clear` (later or skip tier: rejected after parsing) -/
 def typeClear : Flag where
@@ -996,7 +998,7 @@ def typeClear : Flag where
   docCategory := .filter
   docShort := "Clear globs for a file type."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
 /-- `--type-not` -/
 def typeNot : Flag where
@@ -1015,7 +1017,7 @@ def typeList : Flag where
   docCategory := .otherBehaviors
   docShort := "Show all supported file types."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
 /-- `--unrestricted` -/
 def unrestricted : Flag where
@@ -1048,7 +1050,7 @@ def vimgrep : Flag where
   docCategory := .output
   docShort := "Print results in a vim compatible format."
   supported := false
-  update _ args := .ok args -- Phase 11 ports the update with the flag
+  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
 
 /-- `--with-filename` -/
 def withFilename : Flag where
@@ -1169,7 +1171,7 @@ def FLAGS : Array Flag := #[
   threads,
   trace,
   trim,
-  type_,
+  type,
   typeNot,
   typeAdd,
   typeClear,

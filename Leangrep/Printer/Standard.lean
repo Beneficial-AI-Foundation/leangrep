@@ -7,6 +7,12 @@ Port of `ripgrep/crates/printer/src/standard.rs`: `Standard`, `StandardSink`, `S
 and `PreludeWriter`. The builder is `StandardConfig` (`Printer/Api.lean`) with `build`.
 
 Deliberate differences from Rust:
+- Order: Lean needs a definition before its use. `StandardSink`'s methods and its `Sink`
+  instance (before `StandardImpl` in Rust) come last, because `matched` and `context` build
+  a `StandardImpl` and run its `sink`. Inside `StandardImpl`, the getters and `write_*`
+  helpers (last in Rust) come first, then `PreludeWriter` (after `StandardImpl` in Rust),
+  then `write_prelude`, `sink_fast`, `sink_slow` and `sink`, which Rust puts first.
+  `Standard.needs_match_granularity` comes before `sink`, its caller.
 - No colour (P11.1, P11.2): the writer is termcolor's `NoColor`, so `write_colored_line` is
   `write_line`, `write_spec` and `write_path` are `write`, and `write_colored_matches`,
   `start_color_match`, `end_color_match` and the line-highlight functions, used only with

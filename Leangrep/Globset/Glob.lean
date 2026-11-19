@@ -13,9 +13,10 @@ Deliberate differences from Rust:
   `parse_class` rolls back by saving the position instead of cloning the iterator.
 - `is_separator` is `c == '/'` (Linux only, D-014), so the `!backslash_escape` branch of
   `parse_backslash` always pushes a literal `\`.
-- Not yet ported: `MatchStrategy` and the literal-extraction methods (`literal`, `ext`,
-  `required_ext`, `prefix`, `suffix`, `basename_tokens`, `basename_literal`), which only serve
-  the match strategies (Phase 12, D-013); `GlobMatcher` and `compile_matcher` (P7.2).
+- Not yet ported: `MatchStrategy`, `GlobStrategic` and the literal-extraction methods
+  (`literal`, `ext`, `required_ext`, `prefix`, `suffix`, `basename_tokens`,
+  `basename_literal`), which only serve the match strategies (Phase 12, D-013).
+  `GlobMatcher` always matches with the glob's regex.
 -/
 namespace Leangrep.Globset
 

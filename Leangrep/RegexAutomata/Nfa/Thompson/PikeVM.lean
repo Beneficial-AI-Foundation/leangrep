@@ -12,6 +12,14 @@ Names (D-021): the module is named after its main type, so `PikeVM` is
 namespace.
 
 Deliberate differences from Rust:
+- Order: Lean needs a definition before its use, so much of the file runs the other way
+  from `pikevm.rs`. The `PikeVM` structure comes before its `Builder`, whose `build*`
+  methods go callee first (`build_from_nfa`, `build_many`, `build`). `FollowEpsilon`,
+  `SlotTable`, `ActiveStates` and `Cache` (last in Rust) come before the `PikeVM` methods.
+  Of those, the private search helpers come first, callee before caller
+  (`epsilon_closure_explore`, `epsilon_closure`, `next`, `nexts`, `start_config`,
+  `search_imp`, `search_slots_imp`), then `search_slots` and `search`, then `is_match`,
+  `find` and `captures`, which Rust puts first, and the iterators last.
 - The search functions run in `StateM Cache` (Rust: a `&mut Cache` argument). `search_slots`
   takes the slots and returns them filled with the result.
 - `epsilon_closure` takes the slots of the state it starts from as a copy (Rust: a slice into

@@ -23,6 +23,8 @@ Deliberate differences from Rust:
   every `translate`. Rust's `Translator` keeps the flags a pattern left active (`(?i)` at the
   top level) for its next `translate`; every caller (regex-automata's `meta`, grep-regex)
   builds a fresh translator per pattern, so this is not observable.
+- `Flags`' getters (`case_insensitive()`, `unicode()`, ...) have the names of its fields, so
+  they take D-021's `?` suffix: `flags.unicode?` is the `Bool`, `flags.unicode` the field.
 - `TranslatorBuilder` is `TranslatorConfig` (`Api.lean`); `build` is `TranslatorConfig.build`.
 - `Either<char, u8>` is `Sum Char UInt8`.
 - `try_case_fold_simple` cannot fail here (`Unicode.lean`), so the `UnicodeCaseUnavailable`
@@ -77,12 +79,12 @@ def merge (self previous : Flags) : Flags := {
   unicode := self.unicode <|> previous.unicode
   crlf := self.crlf <|> previous.crlf }
 
-def caseInsensitive' (self : Flags) : Bool := self.caseInsensitive.getD false
-def multiLine' (self : Flags) : Bool := self.multiLine.getD false
-def dotMatchesNewLine' (self : Flags) : Bool := self.dotMatchesNewLine.getD false
-def swapGreed' (self : Flags) : Bool := self.swapGreed.getD false
-def unicode' (self : Flags) : Bool := self.unicode.getD true
-def crlf' (self : Flags) : Bool := self.crlf.getD false
+def caseInsensitive? (self : Flags) : Bool := self.caseInsensitive.getD false
+def multiLine? (self : Flags) : Bool := self.multiLine.getD false
+def dotMatchesNewLine? (self : Flags) : Bool := self.dotMatchesNewLine.getD false
+def swapGreed? (self : Flags) : Bool := self.swapGreed.getD false
+def unicode? (self : Flags) : Bool := self.unicode.getD true
+def crlf? (self : Flags) : Bool := self.crlf.getD false
 
 end Flags
 
@@ -108,7 +110,7 @@ def setFlags (astFlags : Ast.Flags) : M Flags := do
 /-- A literal as a scalar value, or as a byte when Unicode mode is off, UTF-8 mode is off,
 and the literal is a non-ASCII byte escape. -/
 def astLiteralToScalar (lit : Ast.Literal) : M (Sum Char UInt8) := do
-  if (← flags).unicode' then return .inl lit.c
+  if (← flags).unicode? then return .inl lit.c
   let some byte := lit.byte | return .inl lit.c
   if byte ≤ 0x7F then return .inl (Char.ofNat byte.toNat)
   if (← read).trans.utf8 then error lit.span .invalidUtf8
@@ -118,8 +120,8 @@ def astLiteralToScalar (lit : Ast.Literal) : M (Sum Char UInt8) := do
 apply to it. -/
 def caseFoldChar (_span : Ast.Span) (c : Char) : M (Option Hir) := do
   let f ← flags
-  if !f.caseInsensitive' then return none
-  if f.unicode' then
+  if !f.caseInsensitive? then return none
+  if f.unicode? then
     -- If case folding won't do anything, then don't bother trying.
     if !Unicode.SimpleCaseFolder.new.overlaps c c then return none
     let cls := (ClassUnicode.new #[.new c c]).caseFoldSimple
@@ -134,22 +136,22 @@ def hirDot (span : Ast.Span) : M Hir := do
   let utf8 := (← read).trans.utf8
   let lineterm := (← read).trans.lineTerminator
   let f ← flags
-  if utf8 && (!f.unicode' || lineterm > 0x7F) then error span .invalidUtf8
-  let dot ← if f.dotMatchesNewLine' then
-      pure (if f.unicode' then Dot.anyChar else Dot.anyByte)
-    else if f.unicode' then
-      if f.crlf' then pure Dot.anyCharExceptCRLF
+  if utf8 && (!f.unicode? || lineterm > 0x7F) then error span .invalidUtf8
+  let dot ← if f.dotMatchesNewLine? then
+      pure (if f.unicode? then Dot.anyChar else Dot.anyByte)
+    else if f.unicode? then
+      if f.crlf? then pure Dot.anyCharExceptCRLF
       else if lineterm > 0x7F then error span .invalidLineTerminator
       else pure (Dot.anyCharExcept (Char.ofNat lineterm.toNat))
-    else if f.crlf' then pure Dot.anyByteExceptCRLF
+    else if f.crlf? then pure Dot.anyByteExceptCRLF
     else pure (Dot.anyByteExcept lineterm)
   return Hir.dot dot
 
 def hirAssertion (asst : Ast.Assertion) : M Hir := do
   let f ← flags
-  let unicode := f.unicode'
-  let multiLine := f.multiLine'
-  let crlf := f.crlf'
+  let unicode := f.unicode?
+  let multiLine := f.multiLine?
+  let crlf := f.crlf?
   return Hir.look <| match asst.kind with
     | .startLine => if multiLine then (if crlf then .startCRLF else .startLF) else .start
     | .endLine => if multiLine then (if crlf then .endCRLF else .endLF) else .end
@@ -179,7 +181,7 @@ def hirRepetition (rep : Ast.Repetition) (expr : Hir) : M Hir := do
     | .range (.exactly m) => (m, some m)
     | .range (.atLeast m) => (m, none)
     | .range (.bounded m n) => (m, some n)
-  let greedy := if (← flags).swapGreed' then !rep.greedy else rep.greedy
+  let greedy := if (← flags).swapGreed? then !rep.greedy else rep.greedy
   return Hir.repetition { min, max, greedy, sub := expr }
 
 /-- `convert_unicode_class_error` -/
@@ -194,18 +196,18 @@ def convertUnicodeClassError (span : Ast.Span) (result : Except Unicode.Error Cl
 /-- Case folding, which must come before negation (`(?i)[^x]`). -/
 def unicodeFoldAndNegate (_span : Ast.Span) (negated : Bool) (cls : ClassUnicode) :
     M ClassUnicode := do
-  let cls := if (← flags).caseInsensitive' then cls.caseFoldSimple else cls
+  let cls := if (← flags).caseInsensitive? then cls.caseFoldSimple else cls
   return if negated then cls.negate else cls
 
 def bytesFoldAndNegate (span : Ast.Span) (negated : Bool) (cls : ClassBytes) :
     M ClassBytes := do
-  let cls := if (← flags).caseInsensitive' then cls.caseFoldSimple else cls
+  let cls := if (← flags).caseInsensitive? then cls.caseFoldSimple else cls
   let cls := if negated then cls.negate else cls
   if (← read).trans.utf8 && !cls.isAscii then error span .invalidUtf8
   return cls
 
 def hirUnicodeClass (astClass : Ast.ClassUnicode) : M ClassUnicode := do
-  if !(← flags).unicode' then error astClass.span .unicodeNotAllowed
+  if !(← flags).unicode? then error astClass.span .unicodeNotAllowed
   let query : Unicode.ClassQuery := match astClass.kind with
     | .oneLetter name => .oneLetter name
     | .named name => .binary name
@@ -281,7 +283,7 @@ partial def classSetUnicode : Ast.ClassSet → M ClassUnicode
   | .binaryOp op => do
     let lhs ← classSetUnicode op.lhs
     let rhs ← classSetUnicode op.rhs
-    let (lhs, rhs) := if (← flags).caseInsensitive' then (lhs.caseFoldSimple, rhs.caseFoldSimple)
+    let (lhs, rhs) := if (← flags).caseInsensitive? then (lhs.caseFoldSimple, rhs.caseFoldSimple)
       else (lhs, rhs)
     return match op.kind with
       | .intersection => lhs.intersect rhs
@@ -311,7 +313,7 @@ partial def classSetBytes : Ast.ClassSet → M ClassBytes
   | .binaryOp op => do
     let lhs ← classSetBytes op.lhs
     let rhs ← classSetBytes op.rhs
-    let (lhs, rhs) := if (← flags).caseInsensitive' then (lhs.caseFoldSimple, rhs.caseFoldSimple)
+    let (lhs, rhs) := if (← flags).caseInsensitive? then (lhs.caseFoldSimple, rhs.caseFoldSimple)
       else (lhs, rhs)
     return match op.kind with
       | .intersection => lhs.intersect rhs
@@ -366,11 +368,11 @@ partial def translatePiece (ast : Ast) : M Piece := do
   | .dot span => return .expr (← hirDot span)
   | .assertion x => return .expr (← hirAssertion x)
   | .classPerl x =>
-    if (← flags).unicode' then return .expr (Hir.class (.unicode (← hirPerlUnicodeClass x)))
+    if (← flags).unicode? then return .expr (Hir.class (.unicode (← hirPerlUnicodeClass x)))
     else return .expr (Hir.class (.bytes (← hirPerlByteClass x)))
   | .classUnicode x => return .expr (Hir.class (.unicode (← hirUnicodeClass x)))
   | .classBracketed x =>
-    if (← flags).unicode' then
+    if (← flags).unicode? then
       let cls ← unicodeFoldAndNegate x.span x.negated (← classSetUnicode x.kind)
       return .expr (Hir.class (.unicode cls))
     else

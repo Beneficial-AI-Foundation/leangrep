@@ -69,7 +69,7 @@ def FlagMap.new (infos : Array FlagInfo) : FlagMap := Id.run do
 def FlagMap.find (m : FlagMap) (name : String) : Option Nat := m.map.get? name
 
 inductive FlagLookup where
-  | match_ (info : FlagInfo)
+  | «match» (info : FlagInfo)
   | unrecognizedShort (ch : Char)
   | unrecognizedLong (name : String)
 
@@ -95,12 +95,12 @@ def new : Parser := Id.run do
 def findShort (self : Parser) (ch : Char) : FlagLookup :=
   if ch.toNat ≥ 0x80 then .unrecognizedShort ch else
   match self.map.find ch.toString with
-  | some i => .match_ self.info[i]!
+  | some i => .match self.info[i]!
   | none => .unrecognizedShort ch
 
 def findLong (self : Parser) (name : String) : FlagLookup :=
   match self.map.find name with
-  | some i => .match_ self.info[i]!
+  | some i => .match self.info[i]!
   | none => .unrecognizedLong name
 
 /-- `Parser::parse`: lex the arguments and apply each flag's `update` in order. -/
@@ -125,7 +125,7 @@ where
       | .long "version" => return ← go p { args with special := some .versionLong }
       | .long name => pure (self.findLong name)
     let mat ← match lookup with
-      | .match_ mat => pure mat
+      | .match mat => pure mat
       | .unrecognizedShort name => throw s!"unrecognized flag -{name}"
       | .unrecognizedLong name => throw s!"unrecognized flag --{name}"
     let (value, p) ←
@@ -193,7 +193,7 @@ def parse (rawargs : List String) : IO (ParseResult HiArgs) := do
 /-- `lookup`: the flag with this long name, alias or negation. -/
 def lookup (name : String) : Option Flag :=
   match parser.findLong name with
-  | .match_ info => some info.flag
+  | .match info => some info.flag
   | _ => none
 
 end Leangrep.Core.Flags

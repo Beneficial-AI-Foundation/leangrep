@@ -1155,7 +1155,7 @@ global conditions: no difftest case outside `later.sh` fails.
   `api.parse` check compared `api.parse` with `parse`; it now compares with the expected
   HIR too. The whole difftest run prints `386 passed, 6 failed`, the 6 in `later.sh`.
 
-### P10R.9 `[ ]` Standards A: breaches of documented rules
+### P10R.9 `[x]` Standards A: breaches of documented rules
 - Depends on: P10R.8
 - Rule 3: `Leangrep/Core/Flags/Defs.lean:61` to `:1051` has 60 placeholder bodies
   (`update _ args := .ok args -- Phase 11 ports the update with the flag`) without `STUB`.
@@ -1178,6 +1178,15 @@ global conditions: no difftest case outside `later.sh` fails.
 - Done when: `scripts/lint.sh` prints `lint: ok` and lists the new `STUB` markers, each with
   a Stubs row; `grep -nE '\| (partial|done \()' PORT_MAP.md` prints nothing; `lake test`
   passes with 0 failed, counts unchanged.
+- Note (session 74): of the 60 bodies, 47 belong to later-tier flags and are `STUB`s (ten
+  Stubs rows, P11.2 to P11.5 and P11.7 to P11.12). The other 13 belong to skip-tier flags,
+  which no task ports: they are not stubs, and their comment now says "skip tier" instead of
+  promising Phase 11. The seven `partial` rows are `in progress` with their open Phase 11
+  tasks added to the Task column, as the searcher's rows already were; the two globset rows
+  are `done`. `type` is not a Lean keyword in v4.35.0, so `type_` became plain `type`;
+  `match_` became `«match»`. The six primed getters of `Translate.lean` take `?`: three
+  getters elsewhere already did for a clash with a field, and D-021 now says "constructor or
+  field".
 
 ### P10R.10 `[ ]` Standards B: markers, imports, suite names, smells
 - Depends on: P10R.9
