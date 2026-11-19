@@ -3819,3 +3819,14 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   added.
 - Next: **P14.1** (the reverse Thompson compiler). Then P14.2, P15.1 to P15.5, P11.4b,
   P15.6 to P15.8, P16.1 to P16.4, and Phase 11 from P11.5.
+
+### Session 80, continued: 2026-11-19: user answers
+
+- Did: recorded the user's answers to the three points session 80 left open, as A-13 in
+  DECISIONS.md. Q-13: Phases 14 to 16 stay before the remaining Phase 11 flags. Q-12: PR-3
+  option A is confirmed. The three added tasks (P14.2, P15.5, P16.4) stay. Q-13 is off the
+  open list; D-024 and two lines of PLAN.md say "confirmed" where they said "to confirm".
+  No task, "done when" line or order changed.
+- Tests: none run; only `.md` files changed.
+- Open: only Q-11 (`--hyperlink-format` with an empty value) remains in the open questions.
+- Next: **P14.1** (the reverse Thompson compiler).

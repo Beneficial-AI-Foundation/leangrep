@@ -116,7 +116,7 @@ PikeVM only.
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
-The rows are in the order of work (DECISIONS.md Q-13): Phases 14 to 16 were planned in
+The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
 
 Dependencies between phases: 1 → 2 → 3 → 4 → 5 → 6; 7 needs 3; 8 needs 7; 9 needs 6 and 8;
@@ -1262,7 +1262,7 @@ global conditions: no difftest case outside `later.sh` fails.
 
 Planned in session 80 at the user's request (DECISIONS.md A-12, D-024), with Phases 15 and 16.
 The three stand before Phase 11 in this file because they run before its remaining tasks
-(Q-13 asks the user to confirm that order).
+(confirmed by the user, A-13).
 
 `meta` compiles a reverse NFA next to the forward one whenever its configuration allows a DFA
 (`regex-automata-0.4.15/src/meta/strategy.rs:493-520`), with `shrink(false)` (`:466`). So the

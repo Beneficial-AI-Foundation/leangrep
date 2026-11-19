@@ -544,8 +544,8 @@ that links the reference crates, as `tools/oracle` does.
   more checks in its "done when" line. P11.4b depends on P15.5 instead of Q-12, and its line
   gains `replacement_max_columns_preview1/2` (which P11.3 left for it) and two cases the
   grapheme rule decides.
-- **Added by session 80 beyond the user's three items,** each for a stated reason, and the
-  user may strike them: P14.2 (it ends a recorded divergence, and PLAN.md's Phase 12 already
+- **Added by session 80 beyond the user's three items,** each for a stated reason, and
+  kept by the user (A-13): P14.2 (it ends a recorded divergence, and PLAN.md's Phase 12 already
   asked for it); P15.5 as a task of its own before P11.4b (bstr's segmentation with its own
   golden data); P16.4 (serialisation and `to_sparse`: without it there is no byte-exact
   check of the builder and no sparse DFA other than bstr's files).
@@ -603,8 +603,14 @@ that links the reference crates, as `tools/oracle` does.
   They are PLAN.md Phases 14 to 16, and D-024 records what was checked.
   - Session 80 reads the second item as the answer to Q-12: "exact graphemes" through "the
     sparse DFA search" is PR-3's option A, reading bstr's own DFA. Option B cannot be exact
-    (D-024). This is a reading, not a quotation; P15.5 is the task to change if it is wrong.
-  - The order of these phases against the rest of Phase 11 was not said: Q-13.
+    (D-024). This was a reading, not a quotation; the user confirmed it (A-13).
+  - The order of these phases against the rest of Phase 11 was not said: Q-13, answered by
+    A-13.
+- **A-13 (Q-13, Q-12, D-024; session 80, after the plan was shown).**
+  - Q-13: yes, the three phases stay before the remaining Phase 11 flags.
+  - Q-12: "PR-3 option A is fine." A-12's reading stands.
+  - The three tasks added beyond the user's list (P14.2, P15.5 as its own task, P16.4):
+    "great, fix them whenever possible." They stay in the plan and are done in their turn.
 
 ### Open questions for the user
 
@@ -618,14 +624,7 @@ the answer.` Numbering continues from Q-14.
   as not applicable, and the same command without the flag is in
   `testdata/diff/later-color.sh` (session 77, P11.2). Nothing else waits for the answer.
 
-- **Q-13 (PLAN.md, order of work).** Should Phases 14 to 16 run before the remaining tasks
-  of Phase 11 (P11.5 to P11.15), as PLAN.md now orders them, or after? Session 80 put them
-  first: the user asked for them now, and P11.4b, which P11.13 waits for, needs Phase 15.
-  Nothing else in Phase 11 depends on them, so the other order costs nothing: start a session
-  with a task's id (`P11.5`) to take it out of turn, or say so and a session moves the three
-  sections behind Phase 11. Nothing waits for the answer.
-
-(Q-10 was answered as A-9, Q-12 as A-12.)
+(Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13.)
 
 ### Proposals
 
