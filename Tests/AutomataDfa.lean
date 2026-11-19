@@ -4,6 +4,7 @@ import Leangrep.RegexAutomata.Dfa.Start
 import Leangrep.RegexAutomata.Dfa.Dense
 import Leangrep.RegexAutomata.Dfa.Sparse
 import Leangrep.RegexAutomata.Dfa.Search
+import Leangrep.RegexAutomata.Dfa.Determinize
 import Tests.Harness
 import Tests.Golden
 
@@ -21,6 +22,12 @@ P15.3: the sparse DFAs of `testdata/dfa/` read by `Sparse.DFA.fromBytes` against
 P15.4: `trySearchFwd` and `trySearchRev` on the three DFAs against
 `testdata/golden/dfa-search.jsonl` (corpus `scripts/dfa-search-corpus.py`); the accelerator
 searches, which these DFAs never run, and the quit error of a start state, directly.
+
+P16.1: dense DFAs built from the lines of `scripts/dfa-corpus.txt`, against
+`testdata/golden/dfa.jsonl`: the `{:#?}` form (premultiplied IDs) and the state length, or
+the error's text. Each DFA built also passes `Special.validate` and `validateStateLen`, which
+Rust asserts in `shuffle`. `errors_with_unicode_word_boundary` of `dense.rs`, and the doc
+examples of `always_match` and `never_match`.
 -/
 namespace Tests.AutomataDfa
 open Leangrep.RegexAutomata (Input StateID PatternID Anchored)
@@ -432,6 +439,106 @@ def accelAndQuit : TestM Unit := do
     checkEq "try_search_fwd, quit byte not looked behind"
       (searchResult (trySearchFwd q (input.setRange 0))) "match 0 1"
 
+/-! ### P16.1: dense DFAs -/
+
+section Dense
+open Leangrep.RegexAutomata.Dfa.Dense (Builder)
+open Leangrep.RegexAutomata.Dfa
+open Leangrep.RegexAutomata.Util.Alphabet (ByteSet)
+open Leangrep.RegexAutomata (SyntaxConfig)
+open Leangrep.RegexAutomata.Nfa.Thompson (WhichCaptures)
+open Lean (Json)
+
+/-- The builder a corpus line's options describe, as the oracle's `dense_dfa` sets it up. -/
+def denseBuilder (opts : String) : Except String Builder := do
+  let mut cfg : Leangrep.RegexAutomata.Dfa.Dense.Config := { accelerate := some false }
+  let mut syn : SyntaxConfig := {}
+  let mut th : Leangrep.RegexAutomata.Nfa.Thompson.Config := {}
+  for o in (opts.splitOn ",").filter (· != "-") do
+    let (k, v) := match o.splitOn "=" with
+      | [k, v] => (k, v)
+      | _ => (o, "")
+    match k with
+    | "minimize" => cfg := { cfg with minimize := some true }
+    | "accelerate" => cfg := { cfg with accelerate := some true }
+    | "anchored" => cfg := { cfg with startKind := some .anchored }
+    | "unanchored" => cfg := { cfg with startKind := some .unanchored }
+    | "both" => cfg := { cfg with startKind := some .both }
+    | "all" => cfg := { cfg with matchKind := some .all }
+    | "each" => cfg := { cfg with startsForEachPattern := some true }
+    | "noclasses" => cfg := { cfg with byteClasses := some false }
+    | "uwb" => cfg := { cfg with unicodeWordBoundary := some true }
+    | "specialize" => cfg := { cfg with specializeStartStates := some true }
+    | "quit" =>
+      cfg := { cfg with quitset := some ((cfg.quitset.getD ByteSet.empty).add v.toNat!.toUInt8) }
+    | "dfa-size" => cfg := { cfg with dfaSizeLimit := some (some v.toNat!) }
+    | "det-size" => cfg := { cfg with determinizeSizeLimit := some (some v.toNat!) }
+    | "reverse" => th := { th with reverse := some true }
+    | "lineterm" =>
+      syn := { syn with lineTerminator := v.toNat!.toUInt8 }
+      th := { th with lookMatcher := some (({} : LookMatcher).setLineTerminator v.toNat!.toUInt8) }
+    | "utf8" =>
+      syn := { syn with utf8 := false }
+      th := { th with utf8 := some false }
+    | _ => throw s!"unknown option {o}"
+  return ((Builder.new.configure cfg).syntax syn).thompson' th
+
+/-- A built Dense.DFA as the oracle records it: its `{:#?}` form and state length, or the error. -/
+def denseOutcome : Except Leangrep.RegexAutomata.Dfa.Dense.BuildError Dense.DFA → String × Option Nat
+  | .ok dfa => (dfa.toDebug (alternate := true), some dfa.stateLen)
+  | .error e => (s!"error: {e}", none)
+
+def denseGolden : TestM Unit := do
+  let records ← Golden.load "dfa"
+  check "dfa records" (records.size ≥ 100) s!"{records.size}"
+  let mut agreed := 0
+  let mut limits : Array String := #[]
+  for j in records do
+    let r : Except String _ := do
+      let opts ← j.getObjValAs? String "options"
+      let patterns ← j.getObjValAs? (Array String) "patterns"
+      let expected ← match j.getObjValAs? String "error" with
+        | .ok e => pure (Golden.Text.full s!"error: {e}", none)
+        | .error _ => pure (← Golden.Text.fromJson? j "debug", some (← j.getObjValAs? Nat "state_len"))
+      return (opts, patterns, expected, ← denseBuilder opts)
+    match r with
+    | .error e => fail "dfa record" s!"{e}: {j.compress}"
+    | .ok (opts, patterns, (text, stateLen), builder) =>
+      let built := builder.buildMany patterns
+      let (actual, actualLen) := denseOutcome built
+      let name := s!"dfa {opts} {patterns}"
+      let ok := text.matches actual && actualLen == stateLen
+      check name ok s!"got {actualLen} {actual}\nexpected {stateLen} {repr text}"
+      if let .ok dfa := built then
+        let valid := (dfa.special.validate : Except DeserializeError PUnit.{1}).toBool &&
+          (dfa.special.validateStateLen dfa.stateLen dfa.stride2 :
+            Except DeserializeError PUnit.{1}).toBool
+        check s!"{name}: special ranges valid" valid
+      if ok && !(opts.splitOn ",").contains "accelerate" then agreed := agreed + 1
+      if ok && ((opts.splitOn "-size").length > 1) then
+        limits := limits.push s!"{(opts.splitOn "=")[0]!} {if stateLen.isNone then "fails" else "builds"}"
+  check "at least 80 lines without acceleration agree" (agreed ≥ 80) s!"{agreed}"
+  for l in ["dfa-size fails", "dfa-size builds", "det-size fails", "det-size builds"] do
+    check s!"two size-limit lines: {l}" ((limits.filter (· == l)).size ≥ 2) s!"{limits}"
+
+def denseTests : TestM Unit := do
+  -- `errors_with_unicode_word_boundary`
+  check "errors_with_unicode_word_boundary" (Builder.new.build "\\b").toBool.not
+  -- The doc examples of `always_match` and `never_match`.
+  let search (d : Except _ Dense.DFA) (hay : String) := match d with
+    | .ok d => searchResult (trySearchFwd d (Input.new hay.toUTF8))
+    | .error e => s!"build error {e}"
+  checkEq "always_match doc" ([search Dense.DFA.alwaysMatch "", search Dense.DFA.alwaysMatch "foo"])
+    ["match 0 0", "match 0 0"]
+  checkEq "never_match doc" ([search Dense.DFA.neverMatch "", search Dense.DFA.neverMatch "foo"])
+    ["null", "null"]
+  -- Acceleration and minimisation are stubs; a Dense.DFA no state of which accelerates builds.
+  check "default config (accelerate) builds a Dense.DFA with no accelerated state"
+    (Dense.DFA.new "(?s:.)*").toBool
+  check "STUB: minimize is an error" (Builder.new.configure { minimize := some true } |>.build "a").toBool.not
+
+end Dense
+
 def run : TestM Unit := do
   startTests
   startByteMapTests
@@ -445,5 +552,7 @@ def run : TestM Unit := do
   sparseMethods
   searchGolden
   accelAndQuit
+  denseGolden
+  denseTests
 
 end Tests.AutomataDfa

@@ -20,6 +20,10 @@
 //! - `dfa-search`: reads the corpus of `scripts/dfa-search-corpus.py` (a file of
 //!   `testdata/dfa/`, a direction, the anchored mode, earliest, a span and a haystack) and
 //!   writes the half match `try_search_fwd` or `try_search_rev` gives, or the error.
+//! - `dfa`: reads `scripts/dfa-corpus.txt` (`<options>\t<pattern>\t<pattern>...`, options
+//!   comma-separated or `-`) and writes the `{:#?}` form of the dense DFA
+//!   `dense::Builder::build_many` builds (verbatim under `HIR_MAX` bytes, else length and
+//!   hash) and its state length, or the error. Acceleration is off unless `accelerate`.
 //! - `graphemes`: reads one haystack in hex per line (from `scripts/grapheme-corpus.py`) and
 //!   writes the end offset of each cluster `bstr::ByteSlice::grapheme_indices` yields.
 
@@ -57,6 +61,7 @@ fn main() {
         Some("sparse-dfa") => sparse_dfa(),
         Some("dfa-search") => dfa_search(),
         Some("graphemes") => graphemes(),
+        Some("dfa") => dense_dfa(),
         _ => {
             eprintln!(
                 "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search < corpus > records"
@@ -343,6 +348,83 @@ fn dfa_search() {
             Ok(None) => r.push_str(",\"match\":null"),
             Ok(Some(hm)) => write!(r, ",\"match\":[{},{}]", hm.pattern().as_usize(), hm.offset()).unwrap(),
             Err(e) => write!(r, ",\"error\":{}", json_str(&e.to_string())).unwrap(),
+        }
+        r.push('}');
+        writeln!(out, "{r}").unwrap();
+    }
+}
+
+fn dense_dfa() {
+    use regex_automata::{
+        dfa::{dense, StartKind},
+        nfa::thompson,
+        util::{look::LookMatcher, syntax},
+        MatchKind,
+    };
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut fields = line.split('\t');
+        let opts = fields.next().unwrap();
+        let patterns: Vec<&str> = fields.collect();
+        let mut cfg = dense::Config::new().accelerate(false);
+        let mut syn = syntax::Config::new();
+        let mut th = thompson::Config::new();
+        for o in opts.split(',').filter(|o| *o != "-") {
+            let (k, v) = o.split_once('=').unwrap_or((o, ""));
+            cfg = match k {
+                "minimize" => cfg.minimize(true),
+                "accelerate" => cfg.accelerate(true),
+                "anchored" => cfg.start_kind(StartKind::Anchored),
+                "unanchored" => cfg.start_kind(StartKind::Unanchored),
+                "both" => cfg.start_kind(StartKind::Both),
+                "all" => cfg.match_kind(MatchKind::All),
+                "each" => cfg.starts_for_each_pattern(true),
+                "noclasses" => cfg.byte_classes(false),
+                "uwb" => cfg.unicode_word_boundary(true),
+                "specialize" => cfg.specialize_start_states(true),
+                "quit" => cfg.quit(v.parse().unwrap(), true),
+                "dfa-size" => cfg.dfa_size_limit(Some(v.parse().unwrap())),
+                "det-size" => cfg.determinize_size_limit(Some(v.parse().unwrap())),
+                "reverse" => {
+                    th = th.reverse(true);
+                    cfg
+                }
+                "lineterm" => {
+                    let b: u8 = v.parse().unwrap();
+                    syn = syn.line_terminator(b);
+                    let mut lm = LookMatcher::new();
+                    lm.set_line_terminator(b);
+                    th = th.look_matcher(lm);
+                    cfg
+                }
+                "utf8" if v == "false" => {
+                    syn = syn.utf8(false);
+                    th = th.utf8(false);
+                    cfg
+                }
+                _ => panic!("{line}: unknown option {o}"),
+            };
+        }
+        let ps: Vec<String> = patterns.iter().map(|p| json_str(p)).collect();
+        let mut r = format!("{{\"options\":{},\"patterns\":[{}]", json_str(opts), ps.join(","));
+        let built = dense::Builder::new().configure(cfg).syntax(syn).thompson(th).build_many(&patterns);
+        match built {
+            Err(e) => write!(r, ",\"error\":{}", json_str(&e.to_string())).unwrap(),
+            Ok(dfa) => {
+                let d = format!("{dfa:#?}");
+                let state_len = d.lines().find_map(|l| l.strip_prefix("state length: ")).unwrap();
+                if d.len() <= HIR_MAX {
+                    write!(r, ",\"debug\":{}", json_str(&d)).unwrap();
+                } else {
+                    write!(r, ",\"debug_len\":{},\"debug_hash\":\"{:016x}\"", d.len(), fnv1a64(d.as_bytes()))
+                        .unwrap();
+                }
+                write!(r, ",\"state_len\":{state_len}").unwrap();
+            }
         }
         r.push('}');
         writeln!(out, "{r}").unwrap();

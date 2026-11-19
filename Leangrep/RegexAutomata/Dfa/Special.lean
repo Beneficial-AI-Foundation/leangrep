@@ -7,10 +7,7 @@ for its dead, quit, match, accelerated and start states, so that one comparison
 `dfa/mod.rs`.
 
 Deliberate differences from Rust:
-- Only the reading half is ported here (`from_bytes`, `validate`, `validate_state_len`, the
-  predicates, `match_len`, `matches`, `accels`, `starts`). The builder half (`new`, `remap`,
-  `set_max`, `set_no_special_start_states`, `accel_len`, `write_to`) comes with P16.1 and
-  P16.4.
+- `write_to` comes with P16.4.
 - `fromBytes` takes a buffer and an offset (`Util/Wire.lean`).
 - `StateID` is compared through `asUsize`.
 -/
@@ -33,6 +30,29 @@ structure Special where
   deriving BEq, Repr, Inhabited
 
 namespace Special
+
+/-- `new`: every range holds only the dead state, which reads as empty. -/
+def new : Special :=
+  { max := DEAD, quitId := DEAD, minMatch := DEAD, maxMatch := DEAD, minAccel := DEAD,
+    maxAccel := DEAD, minStart := DEAD, maxStart := DEAD }
+
+/-- `remap`: every ID through `map`. -/
+def remap (self : Special) (map : StateID → StateID) : Special :=
+  { max := map self.max, quitId := map self.quitId, minMatch := map self.minMatch,
+    maxMatch := map self.maxMatch, minAccel := map self.minAccel,
+    maxAccel := map self.maxAccel, minStart := map self.minStart,
+    maxStart := map self.maxStart }
+
+private def maxId (a b : StateID) : StateID := if a.asUsize ≥ b.asUsize then a else b
+
+/-- `set_max`: `max` is the largest special ID. -/
+def setMax (self : Special) : Special :=
+  { self with max := maxId self.quitId (maxId self.maxMatch (maxId self.maxAccel self.maxStart)) }
+
+/-- `set_no_special_start_states`: start states are no longer special. -/
+def setNoSpecialStartStates (self : Special) : Special :=
+  { self with max := maxId self.quitId (maxId self.maxMatch self.maxAccel),
+              minStart := DEAD, maxStart := DEAD }
 
 def «matches» (self : Special) : Bool := self.minMatch != DEAD
 def accels (self : Special) : Bool := self.minAccel != DEAD
@@ -120,6 +140,10 @@ def isStartState (self : Special) (id : StateID) : Bool :=
 /-- `match_len`: the number of match states, for premultiplied IDs of stride `stride`. -/
 def matchLen (self : Special) (stride : Nat) : Nat :=
   if self.«matches» then (self.maxMatch.asUsize - self.minMatch.asUsize + stride) / stride else 0
+
+/-- `accel_len`: the number of accelerated states, for premultiplied IDs of stride `stride`. -/
+def accelLen (self : Special) (stride : Nat) : Nat :=
+  if self.accels then (self.maxAccel.asUsize - self.minAccel.asUsize + stride) / stride else 0
 
 end Special
 

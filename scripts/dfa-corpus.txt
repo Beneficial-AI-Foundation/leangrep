@@ -1,0 +1,180 @@
+# Corpus of the oracle's `dfa` subcommand (TESTING.md section 3): one dense DFA per line,
+# `<options>` then each pattern, separated by tabs. Options are comma-separated, or `-` for
+# none: minimize, accelerate, anchored, unanchored, both, all, each, noclasses, uwb,
+# specialize, reverse, quit=<byte>, lineterm=<byte>, utf8=false, dfa-size=<n>, det-size=<n>
+# (bytes in decimal). Acceleration is off unless `accelerate` is given. New lines at the end.
+# P16.1: the patterns of nfa-corpus.txt without a Unicode word boundary.
+-	sam|samwise
+-	zapper|z|zap
+-	bar|baz|foo
+-	make|maple|maker
+-	abc|ab|a	a|ab|abc
+-	foo|foo|☃x|éy
+-	ab|cd|
+-	(?P<x>a)|b(c)	(?i)b+	^c$	[a-c]x
+-	(a*)*?b
+-	(?m)^a*?$|x{2,3}
+-	a?
+-	a??
+-	a*
+-	a*?
+-	a+
+-	a+?
+-	a{2}
+-	a{2,}
+-	a{2,3}
+-	a{0}
+-	(?:)*
+-	(a*)*
+-	a{2}?
+-	a{2,}?
+-	a{2,3}?
+-	a{0,}
+-	a{1}
+-	a{0,1}
+-	a{1,}?
+-	a{0,2}
+-	(a|b)+
+-	[ab]{3}
+-	(a){2,3}
+-	(a)*?
+-	(?:a?)*
+-	(?:a+)?
+-	(?:a*)+
+-	(?:^)*
+-	(?:)+
+-	(?:){3,}
+-	(?U)a*b+?
+-	[α-δ]
+-	[α-δ\u{1F919}-\u{1F91E}]
+-	[a-z☃]
+-	[α-ω]
+-	\p{Greek}
+-	.
+-	(?s).
+-	[^a]
+-	\p{Any}
+-	\w
+-	\W
+-	\d
+-	\s
+-	\pL
+-	(?i)k
+-	(?i)σ
+-	\p{Han}
+-	\p{Emoji}
+-	[\x{80}-\x{10FFFF}]
+-	[\x{7FF}-\x{800}\x{FFFF}-\x{10000}]
+-	(\p{Greek})+x
+-	\w{2}
+-	[\p{Greek}a-z]+|\d
+-	é|\p{Cyrillic}	\pN
+reverse	\pL
+reverse	[α-ω]
+reverse	\w
+reverse	.
+reverse	[^a]
+reverse	(?s).
+reverse	[က 　]
+reverse	[α-δ\u{1F919}-\u{1F91E}]
+reverse	[a-z☃]
+reverse	\p{Greek}
+reverse	[a-z]
+reverse	foo
+reverse	☃é
+reverse	a[0-9]+☃
+reverse	foo|bar|baz
+reverse	sam|samwise
+reverse	ab|cd|
+reverse	^a
+reverse	a$
+reverse	^a$
+reverse	(?m)^a
+reverse	(?m)a$
+reverse	(?Rm)^a
+reverse	(?Rm)a$
+reverse	(?-u)\ba
+reverse	(?-u)\Ba
+reverse	(?-u)\<a
+reverse	(?-u)\b{start-half}a
+reverse	ab*c
+reverse	ab*?c
+reverse	a+b?
+reverse	a+?b??
+reverse	(ab){2,3}
+reverse	(ab){2,3}?
+reverse	\w{2}x
+reverse	ab	cd$	^ef
+reverse	foo|bar	\pN+	x
+# P16.1: start kinds, match kinds, starts for each pattern, byte classes.
+anchored	a+b
+unanchored	a+b
+both	a+b
+anchored	(?m)^a$
+unanchored	(?m)^a$
+all	a|ab|abc
+all	a*
+all	foo	foobar	bar
+each	a	b+	c*
+each,anchored	foo	bar	baz
+each,unanchored	foo	bar	baz
+all,each	ab	a	b
+noclasses	a+b
+noclasses	[a-c]x|y
+noclasses,reverse	foo
+reverse	a+b
+reverse,anchored	(?m)^a$
+reverse,all	a|ab|abc
+# Line anchors and word assertions under every start configuration they distinguish.
+-	(?m)^a$
+-	(?mR)^a$
+-	^a$
+-	(?-u)\ba\b
+-	(?-u)\Ba\B
+-	(?-u)\b{start}a\b{end}
+-	(?-u)\b{start-half}a\b{end-half}
+uwb	\ba\b
+uwb	\b\w+\b
+uwb,reverse	\b[0-9]+\b
+lineterm=120	(?m)^a$
+lineterm=120	(?m)^a$|(?-u)\bb
+lineterm=0	(?m)^a$
+lineterm=10	(?m)^a$
+reverse	(?mR)^a$
+reverse,lineterm=120	(?m)^a$
+-	(?m)^$
+-	(?mR)^$
+specialize	(?m)^a$
+specialize	a+b
+specialize,anchored	foo
+# Quit bytes.
+quit=97	ab
+quit=10	(?s).+
+quit=10,quit=13	foo
+quit=255,utf8=false	(?-u)\xFFa
+# Edge cases: no patterns, no possible match, only an empty match.
+-
+reverse
+-	[a&&b]
+-	[a&&b]	[b&&c]
+-	
+-	(?:)
+-	^
+-	$
+-	\A\z
+utf8=false	(?-u:\xFF)
+utf8=false	
+-	\w{2}
+-	[a-zA-Z0-9]+@[a-z]+\.com
+# Size limits: dfa-size counts the tables (exact with Rust), det-size the determinizer.
+dfa-size=1000	\w
+dfa-size=1000000	\w
+dfa-size=150	a+b
+dfa-size=100000	a+b
+det-size=1000	\w
+det-size=1000000	\w
+det-size=200	a+b
+det-size=100000	a+b
+# Unicode word boundary without uwb: an error.
+-	\b
+-	a\B

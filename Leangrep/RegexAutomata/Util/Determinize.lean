@@ -85,6 +85,9 @@ def addNfaStates (nfa : NFA) (set : SparseSet) (builder : StateBuilderNFA) :
 /-- `next`: the DFA state reached from `state` on `unit`, as a finished builder, with the
 scratch space. `sparses` must have the NFA's state count as capacity; `stack` must be empty.
 Under leftmost-first, NFA states after the first match state are dropped. -/
+-- ponytail: allocates an array per DFA state read (`iterNfaStateIds`) and per builder, where
+-- Rust iterates in place; a reverse `\w` dense DFA (1,435 states) takes about 16 s. Iterate
+-- the varints in place and reuse the builders if Phase 12 needs dense DFAs at run time.
 def next (nfa : NFA) (matchKind : MatchKind) (sparses : SparseSets) (stack : Array StateID)
     (state : State) (unit : Alphabet.Unit) (emptyBuilder : StateBuilderEmpty) :
     StateBuilderNFA × SparseSets × Array StateID := Id.run do

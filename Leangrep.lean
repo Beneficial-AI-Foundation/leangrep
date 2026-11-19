@@ -33,7 +33,9 @@ import Leangrep.RegexAutomata.Util.Alphabet
 import Leangrep.RegexAutomata.Util.Start
 import Leangrep.RegexAutomata.Dfa.Special
 import Leangrep.RegexAutomata.Dfa.Start
+import Leangrep.RegexAutomata.Dfa.Remapper
 import Leangrep.RegexAutomata.Dfa.Dense
+import Leangrep.RegexAutomata.Dfa.Determinize
 import Leangrep.RegexAutomata.Dfa.Automaton
 import Leangrep.RegexAutomata.Dfa.Sparse
 import Leangrep.RegexAutomata.Dfa.Accel

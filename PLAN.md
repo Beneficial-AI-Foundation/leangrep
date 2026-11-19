@@ -1624,7 +1624,7 @@ byte for byte (D-024).
 Nothing in `leangrep` runs a dense DFA after this phase: `meta` still searches with the
 PikeVM (D-006). Putting the DFA into `meta` is a Phase 12 candidate.
 
-### P16.1 `[ ]` Dense DFA: tables and determinization
+### P16.1 `[x]` Dense DFA: tables and determinization
 - Depends on: P15.8, P15.6, P15.4
 - Rust: `dfa/dense.rs`: `Config` (`:74`, getters `:953-1040`, `overwrite` `:1043`),
   `Builder` (`:1133`, `build_from_nfa` `:1209-1283`), `DFA` (`:1394`), `initial` (`:1535`),

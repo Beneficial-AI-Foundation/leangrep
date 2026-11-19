@@ -189,7 +189,7 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
 - `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
 - Subcommands: `syntax` (P2.1), `unicode-class` (P2.8), `nfa` (P3.7), `glob` (P7.2) and
-  `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes` (P15.5), below. Add a subcommand when a task needs one, add its line to
+  `dfa` (P16.1), `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes` (P15.5), below. Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
   64-bit hash; the Lean test hashes its own output the same way.
@@ -338,6 +338,25 @@ records.
 | `match` | `[pattern, offset]` of the half match, or `null`. |
 | or `error` | The `MatchError`'s `Display` (PLAN.md said `Debug`; `Display` is what the port already has, and tells the same). |
 
+### `dfa.jsonl` (suite `automata-dfa`)
+
+The oracle enables regex-automata's `dfa-build` feature (no new crate). Corpus:
+`scripts/dfa-corpus.txt`, by hand: one dense DFA per line, the options (comma-separated, or
+`-`) then each pattern, tab-separated. Options: `minimize`, `accelerate`, `anchored`,
+`unanchored`, `both`, `all`, `each`, `noclasses`, `uwb`, `specialize`, `reverse` (Thompson),
+`quit=<byte>`, `lineterm=<byte>` (syntax and look matcher), `utf8=false` (syntax and Thompson),
+`dfa-size=<n>`, `det-size=<n>`; bytes in decimal. Acceleration is off unless `accelerate` is
+given. Built by `dense::Builder::build_many` (captures off). P16.1: the patterns of
+`nfa-corpus.txt` without a Unicode word boundary, then start kinds, match kinds, `each`, byte
+classes, line anchors and word assertions, quit bytes, edge cases, size limits: 168 records.
+
+| Field | Meaning |
+|---|---|
+| `options`, `patterns` | The corpus line. |
+| `debug`, or `debug_len` and `debug_hash` | The `{:#?}` form (premultiplied IDs), verbatim up to 2,000 bytes. Compared with `DFA.toDebug (alternate := true)`. |
+| `state_len` | From the `Debug` form. |
+| or `error` | The `BuildError`'s `Display`. |
+
 ### `graphemes.jsonl` (suite `bstr-grapheme`)
 
 Corpus: `scripts/grapheme-corpus.py`, one haystack in hex per line, built from the
@@ -360,10 +379,10 @@ Nothing in this table exists yet. The task named builds the subcommand, adds its
 
 | File | Subcommand | Task | Corpus | Compared with |
 |---|---|---|---|---|
-| `dfa.jsonl` | `dfa` | P16.1, extended by P16.2 to P16.4 | `scripts/dfa-corpus.txt`, by hand: options and patterns | The dense DFA's `Debug` form (length and hash), its state length or build error; from P16.4 also the serialised bytes (length and hash) of the dense DFA and of its sparse form. |
+| `dfa.jsonl` (exists since P16.1, above) | `dfa` | P16.2 to P16.4 extend it | `scripts/dfa-corpus.txt` | From P16.4 also the serialised bytes (length and hash) of the dense DFA and of its sparse form. |
 
 The oracle's regex-automata features grow with them: `dfa-search` (P15.3, done), `dfa-build`
-(P16.1). Neither adds a crate (built offline against `reference/` in session 80).
+(P16.1, done). Neither adds a crate (built offline against `reference/` in session 80).
 
 `testdata/dfa/` (P15.3, done, by `scripts/gen-dfa-testdata.sh`) holds copies of files from
 `reference/bstr-1.13.0/src/unicode/fsm/`: sparse DFAs to read and search

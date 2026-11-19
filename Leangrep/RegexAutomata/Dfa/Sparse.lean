@@ -465,7 +465,7 @@ def toDebug (self : DFA) : String := Id.run do
       out := out ++ match anchored with
         | .no => "START-GROUP(unanchored)\n"
         | .yes => "START-GROUP(anchored)\n"
-        | .pattern pid => s!"START_GROUP(pattern: {pid.asUsize})\n"
+        | .pattern pid => s!"START_GROUP(pattern: {repr pid})\n"
     out := out ++ s!"  {sty.toDebug} => {pad6 startId.asUsize}\n"
     i := i + 1
   let b (x : Bool) := if x then "true" else "false"

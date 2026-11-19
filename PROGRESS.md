@@ -20,6 +20,8 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
 | `Leangrep/Core/Flags/Defs.lean` (`blockBuffered`, `lineBuffered`, `noConfig`, `noIgnoreMessages`, `noMessages`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.11 |
 | `Leangrep/Core/Flags/Defs.lean` (`debug`, `trace`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.12 |
+| `Leangrep/RegexAutomata/Dfa/Dense.lean` (`DFA.accelerate`) | Returns an error when some state could be accelerated (when none can, Rust changes nothing either). The default `Config` has acceleration on. | P16.2 |
+| `Leangrep/RegexAutomata/Dfa/Determinize.lean` (`Builder.buildFromNfa`) | `minimize` set to true returns an error. | P16.3 |
 
 ## Performance notes
 
@@ -32,6 +34,14 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   when it is pushed. With `skipStdout` and stdout a file, every entry costs a `realPath`
   (Rust compares inodes first). Upgrade path: `d_type` and `fstat` through FFI (a proposal,
   D-014). Markers: the headers of `Leangrep/Walkdir.lean` and `Leangrep/Ignore/IO/Walk.lean`.
+
+- **Determinization allocates (P16.1).** `Util/Determinize.lean`'s `next` decodes each DFA
+  state's NFA state IDs into a fresh array and builds each new state in a fresh buffer; Rust
+  iterates the varints in place and reuses the builder's allocation. Dense DFAs with large
+  states are slow: a reverse `\w` (1,435 states) takes about 16 s, reverse `\pL` 12 s, and
+  `automata-dfa` about 30 s in all. Nothing in `leangrep` builds a dense DFA at run time yet.
+  Upgrade path: iterate in place, reuse builders. Marker: `Leangrep/RegexAutomata/Util/Determinize.lean`
+  (`next`).
 
 - **A new cache per `meta` search (P3.11).** `Meta.Regex.isMatch`, `find`, `search` and the
   other searches without `With` build a new `Cache` each call, which allocates the PikeVM's
@@ -4246,3 +4256,50 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   `try_search` skips the reverse search; all agree.
 - Stubs: unchanged. Performance notes: none added (the suite runs in well under a second).
 - Next: **P16.1** (dense DFA: tables and determinization).
+
+### Session 92: 2026-11-19: P16.1 Dense DFA: tables and determinization
+
+- Did:
+  - `Dfa/Dense.lean`: `Config` (public fields, getters, `overwrite`), `BuildError` with Rust's
+    `Display`, `State` (`transitions`, `sparse_transitions`, `accelerate`, `Debug`),
+    `TransitionTable`, `StartTable`, `MatchStates`, `DFA` with `initial`, the builder methods,
+    `shuffle`, `set_universal_starts`, `Debug` in both forms (`{:?}` indices, `{:#?}`
+    premultiplied IDs), the `Automaton` instance; `Flags.fromNfa` and `Flags.toDebug`.
+  - `Dfa/Determinize.lean`: the runner as a `StateT Runner (Except BuildError)` (fields moved
+    out with `modifyGet` before an update, so tables stay unshared), `Config.run`; the dense
+    `Builder` (`build`, `build_many`, `build_from_nfa`, `configure`, `syntax`, `thompson'`),
+    `DFA.new`, `newMany`, `alwaysMatch`, `neverMatch`. In this file because Rust's `dense.rs`
+    and `determinize.rs` import each other (header).
+  - `Dfa/Remapper.lean`: `Remappable` class, `Remapper` (`new`, `swap`, `remap`).
+  - `Dfa/Special.lean`: the builder half (`new`, `remap`, `setMax`, `setNoSpecialStartStates`,
+    `accelLen`).
+  - `STUB`s: `accelerate` (the default) returns an error only when some state could be
+    accelerated, which keeps `always_match`, `never_match` and DFAs without such states exact;
+    `minimize` returns an error.
+  - Not ported: Rust's `assert!`s and the `expect` on `Special.validate` in `shuffle`; the
+    tests call `validate` and `validateStateLen` on every DFA instead.
+  - Fix in `Dfa/Sparse.lean`: `Debug` printed `START_GROUP(pattern: 0)` where Rust prints
+    `PatternID(0)`; no bstr DFA has per-pattern starts, so no test saw it (P16.4 will).
+  - Oracle: feature `dfa-build` (no new crate, lock file unchanged), subcommand `dfa`;
+    `scripts/dfa-corpus.txt` by hand (the `nfa-corpus.txt` patterns without Unicode word
+    boundaries, then the cases the done-when line names); `testdata/golden/dfa.jsonl`
+    (168 records), regenerated twice with the same hash. TESTING.md has its section.
+  - `Tests/AutomataDfa.lean`: every record (the `{:#?}` form and state length, or the error),
+    `errors_with_unicode_word_boundary`, the `always_match` and `never_match` doc examples,
+    the two stubs.
+- Tests:
+  - `lake build`: `Build completed successfully (325 jobs).`
+  - `lake test`: all suites 0 failed. `automata-dfa: 1794 passed, 0 failed, 0 skipped`
+    (168 records, all agreeing without acceleration; size limits: two fail and two build for
+    each). Skips unchanged (`automata-determinize` 46, `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 661 passed, 3 failed`; the 3 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutations, then reverted: `Remapper.remap` keeping the old ID: 160 failed; start states
+    always split by anchor: 1 failed.
+- Not done, open problems: the determinizer is slow on DFAs with large states (performance
+  note); `reverse \pL+` was dropped from the corpus for that (`reverse \pL` stays).
+  `determinize_size_limit` counts lengths where Rust counts capacities (`ponytail` in
+  `Runner.memoryUsage`); the corpus's `det-size` lines are far from the boundary.
+- Stubs: two rows added (`accelerate`, `minimize`). Performance notes: one added.
+- Next: **P16.2** (acceleration, the two-DFA regex, the regex suite).
