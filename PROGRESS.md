@@ -29,26 +29,29 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 ## Performance notes
 
 Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts from this list.
+Each note ends with the place of its `-- ponytail:` comment in the code; a new note needs one
+(P10R.10).
 
 - **Walker stats (P8.5).** `Walkdir.lean` takes each entry's file type from an `lstat`
   (`symlinkMetadata`) where Rust reads `d_type` from `readdir`, and reads a whole directory
   when it is pushed. With `skipStdout` and stdout a file, every entry costs a `realPath`
   (Rust compares inodes first). Upgrade path: `d_type` and `fstat` through FFI (a proposal,
-  D-014).
+  D-014). Markers: the headers of `Leangrep/Walkdir.lean` and `Leangrep/Ignore/IO/Walk.lean`.
 
 - **A new cache per `meta` search (P3.11).** `Meta.Regex.isMatch`, `find`, `search` and the
   other searches without `With` build a new `Cache` each call, which allocates the PikeVM's
   two slot tables (states × slots each). Rust takes one from a pool. grep-regex searches line
   by line, so this is paid per line. Upgrade path: callers keep a cache and use the `*With`
   variants (the `Api` would need a cache argument: a proposal), or a smaller lazily grown
-  table.
+  table. Marker: `Leangrep/RegexAutomata/Meta/Regex.lean` ("Searches on a fresh cache").
 
 - **PikeVM slot copies (P3.9).** `PikeVM.lean` copies a state's capture slots out of the
   slot table (`SlotTable.forState`, an `Array.extract`) for every byte transition taken, where
   Rust passes a slice; the copy is as long as the slots the caller asked for (2 for `find`,
   all of them for `captures`). `setForState` writes through a `List.range` fold. Upgrade path:
   pass the table and an offset into `epsilonClosure` and write in place. Not measured as a
-  problem yet: the regex suite's 3,222 checks run in about 0.2 s.
+  problem yet: the regex suite's 3,222 checks run in about 0.2 s. Marker:
+  `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` (`SlotTable.forState`).
 - **Sub-slice copies (P1.5).** Lean has no byte-slice type, so `Matcher` takes whole
   `ByteArray` haystacks, and where Rust passes `&buf[a..b]` the Lean caller passes
   `buf.extract a b`. The searcher's fast path calls `find_candidate_line(&buf[pos..])` once
@@ -57,38 +60,42 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   slice view `(data, start, stop)` in the `Matcher` methods, and a window in the regex
   engine's `Input` whose ends look-around treats as the haystack's ends. Measured in P5.3:
   `big1` (1 MB, 262,000 lines) in the every-line-is-candidate configuration makes one such
-  copy per line and takes most of `searcher-glue`'s 4.5 s.
+  copy per line and takes most of `searcher-glue`'s 4.5 s. Marker: `Leangrep/Searcher/Core.lean`
+  (`findByLineFast`).
 - **Line copies, and one buffer copy per search (P1.6, P10R.3).** `SinkMatch.bytes` and
   every `SinkContext.bytes` are copies of a line out of the buffer. The line buffer itself is
   kept between searches since P10R.3, because its size changes the results (it was listed
   here as a matter of speed only, which was wrong). What is left is speed: the search worker
   still holds the buffer while a search writes to it, so the first write of each search
   copies it whole (64 KiB, or the size a long line grew it to). Upgrade path: take the buffer
-  out of the worker for the search, and the slice view of the note above.
+  out of the worker for the search, and the slice view of the note above. Markers:
+  `Leangrep/Searcher/Sink.lean` (`SinkMatch.bytes`), `Leangrep/Core/Search.lean` (`search`).
 - **Line buffer copies (P5.6).** `LineBuffer.fill` gets each read as a new `ByteArray` from
   the `Reader` and copies it into the buffer (`copySlice`), and `buffer` returns a copy
   (`extract`) of the unconsumed lines; Rust reads into the buffer's free space and lends a
   slice. Upgrade path: a `Reader` method that writes into a given buffer, and the slice view
-  of "Sub-slice copies".
+  of "Sub-slice copies". Markers: `Leangrep/Searcher/LineBuffer.lean` (`buffer`, `fill`).
 - **Output held per file (P1.6).** The printer's output for a file is written to stdout only
   after that file's search ends (D-005), so memory grows with one file's output and a long
   stdin stream prints nothing until its end. Upgrade path in D-005 (a flushing wrapper sink
-  in the I/O layer).
+  in the I/O layer). Marker: `Leangrep/Printer/Api.lean` (`Output`).
 - **Parent-matcher cache (P1.7).** dir.rs keeps the compiled matchers of parent directories in
   a map shared by every clone of the root matcher, so `rg pat a/x a/y` reads the ignore files
   of `a`'s parents once. The contract (`DirApi.addParents`) returns a new matcher and has no
   such cache, so each root path re-reads its parents. Upgrade path: keep the map in the walk
-  and thread it through `addParents`.
+  and thread it through `addParents`. Marker: `Leangrep/Ignore/Dir.lean` (`addParents`).
 - **AST parser state (P2.2).** Each `|` pushes onto the alternation held in the parser's group
   stack while the stack still references it, so the branch array is copied: quadratic in the
   number of branches of one alternation. Capture names are searched linearly (marked
   `ponytail:`). Upgrade path: take the top frame out of the state before updating it; a sorted
-  name array as in Rust.
+  name array as in Rust. Markers: `Leangrep/RegexSyntax/Ast/Parse.lean`
+  (`pushOrAddAlternation`, `addCaptureName`).
 - **Unicode case folding of wide ranges (P2.7).** `ClassUnicodeRange.caseFoldSimple` asks the
   folder about every scalar value in the range, as Rust does: about 35 ms for a class that
   spans all scalar values, such as `(?i)[^a]` or `(?i)\W`. Decoding all Unicode tables costs
   about 9 ms, paid only by the tables a pattern uses. Upgrade path: walk the folding table's
-  keys inside the range instead (same result, since other values have no mapping).
+  keys inside the range instead (same result, since other values have no mapping). Marker:
+  `Leangrep/RegexSyntax/Unicode.lean` (`Hir.ClassUnicodeRange.caseFoldSimple`).
 
 ## Entry format
 
@@ -3341,3 +3348,74 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   unchanged.
 - Next: **P10R.10** (standards B: `ponytail:` markers, imports in `Leangrep.lean`, suite
   names, code smells).
+
+### Session 75: 2026-11-18: P10R.10 Standards B: markers, imports, suite names, smells
+
+- Did (no behaviour changes; Phase 10R is complete with this task):
+  - Rule 6, markers. Nine new `-- ponytail:` comments, 26 marker lines under `Leangrep/`
+    (17 before). Every Performance note above now ends with "Marker:" and the place of its
+    comment. New: `Meta/Regex.lean` (a cache per search), `PikeVM.lean` (slot copies),
+    `Searcher/Core.lean` `findByLineFast` (sub-slice copies), `Searcher/Sink.lean`
+    `SinkMatch.bytes` (line copies), `Searcher/LineBuffer.lean` `buffer` and `fill`,
+    `Ignore/Dir.lean` `addParents` (no parent cache), `Ast/Parse.lean`
+    `pushOrAddAlternation` (the branch array is copied), `Unicode.lean`
+    `ClassUnicodeRange.caseFoldSimple`. The walker's two notes, the per-file output, the
+    per-search buffer copy and the capture names had theirs.
+  - `Leangrep.lean` imports the six missing modules: `RegexSyntax.Hir.Interval`,
+    `Core.Flags.LowArgs`, `Core.Flags`, `Core.Flags.Defs`, `Core.Flags.Doc.Help`,
+    `Core.Flags.Doc.Version`.
+  - Suite names: notes in PLAN.md P5.2 (`searcher-util`), P5.7 (`searcher-mod`) and P9.4
+    (`flags-hiargs`).
+  - Smells:
+    - Decimal folds. The three users (`Ast/Parse.lean` `parseDecimal`,
+      `Matcher/Interpolate.lean` `parseU32`, `Core/Flags/Defs.lean` `convert.u64`) import no
+      common project module, so the one helper is the standard library's `String.toNat?`,
+      behind each user's own all-digits check.
+    - Hex folds. `UnicodeTables.hex` reads letters in either case, and `Ast/Parse.lean`'s
+      `hexChar?` calls it.
+    - `toArray` twins. `Util.Iter.collect` (generic over the monad, Lean only) is the body
+      of all four: `PikeVM.FindMatches`, `PikeVM.CapturesMatches`, and the same pair in
+      `Meta/Regex.lean`, which the review did not list (there `m` is `Id`).
+    - The stepper loop. `LineStep.matches` with a `ForIn` instance (`Searcher/Lines.lean`,
+      Lean only): the five loops of `Searcher/Core.lean` are
+      `for line in stepper.matches buf do`, and `Tests/SearcherLines.lean`'s `lineRanges`
+      uses it too.
+    - `PikeVM.lean`: `curr := next` (Rust's `mem::swap`, then `next.set.clear()`).
+- Rule 5: `core.rs` has the stepper loop five times as well
+  (`while let Some(line) = stepper.next_match(buf)`), so the five loops stay where Rust has
+  them. Only the three lines each needed in Lean (fuel, `let some .. | break`, the stepper
+  update) went into the helper, which makes each loop one line as in Rust. Noted in the
+  headers of `Lines.lean` and `Core.lean`.
+- Found: `String.toNat?` in v4.35.0 reads digit separators: `"1_0".toNat?` is `some 10`
+  (probed with `lake env lean`). Rust's `parse::<u32>` and `parse::<u64>` reject them, so
+  the all-digits checks have to stay in front of it; a comment says so at each call. Two
+  new checks hold it: `find_cap_ref digits with underscore` (`$1_0` is the group named
+  `1_0`) in `matcher`, and `convert 1_0` (`-m 1_0` is rejected) in `flags`.
+- Tests:
+  - Baseline: commit `cf258bf` built and tested in a detached worktree (removed after).
+    `lake test` after the five smell changes: output identical to the baseline's (`diff`,
+    47 lines, 35 suites).
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all 35 suites 0 failed. Against the baseline only two lines
+    differ, the two new checks: `matcher: 67 passed, 0 failed, 0 skipped` (was 66) and
+    `flags: 1454 passed, 0 failed, 0 skipped` (was 1453). Skips unchanged (`automata-nfa`
+    3, `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 386 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`, 57 `STUB` marker lines as before.
+  - The library root: comparing `git ls-files 'Leangrep/*.lean'` with the imports of
+    `Leangrep.lean` finds no module missing.
+- Not done, open problems:
+  - "Unchanged counts" holds for the refactor, not for the final tree: the two checks
+    above were added afterwards, on purpose.
+  - Nothing checks that a Performance note has its marker (a person compares the "Marker:"
+    places, as with stubs).
+  - The reverse was not asked and does not hold: five markers describe a speed shortcut
+    without a Performance note. Four are Phase 12 candidates in PLAN.md (`Memchr.lean`
+    twice, `Globset.lean`, `GrepRegex/Matcher.lean`); `Util/Look.lean` `matchesSet` (walks
+    all 18 assertions per call) is in neither list.
+  - Left alone, not in the review's list: the octal fold of `Ast/Parse.lean` (the only
+    one of its base), `LineIter.toArray` (one fuel loop over `LineIter.next`), and the
+    one-character `hex` of `Tests/Bstr.lean`.
+- Stubs: unchanged. Performance notes: no new note; each has its "Marker:" place.
+- Next: **P11.1** (Colour A: termcolor's ANSI writer and `ColorSpecs`), the first task of
+  Phase 11.

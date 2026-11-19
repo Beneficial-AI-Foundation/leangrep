@@ -230,6 +230,9 @@ def addChildPath {m : Type → Type} [Monad m] [FileSystem m] (self : Ignore) (d
 parents or `path` cannot be canonicalized (that error is dropped, as in Rust). -/
 def addParents {m : Type → Type} [Monad m] [FileSystem m] (self : Ignore) (path : String) :
     m (Ignore × Option Error) := do
+  -- ponytail: no cache of the parents' compiled matchers (Rust shares one map between the
+  -- clones of the root matcher), so every root path re-reads its parents' ignore files; keep
+  -- the map in the walk and thread it through here (Phase 12).
   let opts := self.inner.opts
   if !opts.parents && !opts.gitIgnore && !opts.gitExclude && !opts.gitGlobal then
     return (self, none)

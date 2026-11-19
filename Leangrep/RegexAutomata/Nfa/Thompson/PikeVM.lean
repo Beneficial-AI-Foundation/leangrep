@@ -119,6 +119,10 @@ def reset (_ : SlotTable) (re : PikeVM) : SlotTable :=
 def setupSearch (self : SlotTable) (capturesSlotLen : Nat) : SlotTable :=
   { self with slotsForCaptures := capturesSlotLen }
 
+-- ponytail: `forState` copies a state's slots out of the table for every byte transition,
+-- and `setForState` writes them back through a `List.range` fold; Rust passes a slice. Pass
+-- the table and an offset into `epsilonClosure` and write in place (Phase 12).
+
 /-- A copy of the slots of state `sid`. -/
 def forState (self : SlotTable) (sid : StateID) : Array (Option Nat) :=
   let i := sid.asUsize * self.slotsPerState
@@ -333,7 +337,7 @@ def searchImp (self : PikeVM) (input : Input) (slots : Array (Option Nat)) :
     if let some pid := pid then hm := some (HalfMatch.new pid pos)
     if input.getEarliest && hm.isSome then break
     let tmp := curr
-    curr := { next with set := next.set }
+    curr := next
     next := { tmp with set := tmp.set.clear }
     pos := pos + 1
   set ({ stack, curr, next } : Cache)
@@ -445,26 +449,14 @@ def CapturesMatches.next (self : CapturesMatches) :
   return if caps.isMatch then some (caps, { self with it, caps }) else none
 
 /-- Up to `limit` matches (all of them by default). -/
-partial def FindMatches.toArray (self : FindMatches) (limit : Option Nat := none) :
+def FindMatches.toArray (self : FindMatches) (limit : Option Nat := none) :
     StateM Cache (Array Match) :=
-  go self #[]
-where
-  go (it : FindMatches) (acc : Array Match) : StateM Cache (Array Match) := do
-    if limit.any (acc.size ≥ ·) then return acc
-    match ← it.next with
-    | none => return acc
-    | some (m, it) => go it (acc.push m)
+  Util.Iter.collect FindMatches.next self limit
 
 /-- Up to `limit` matches with their groups (all of them by default). -/
-partial def CapturesMatches.toArray (self : CapturesMatches) (limit : Option Nat := none) :
+def CapturesMatches.toArray (self : CapturesMatches) (limit : Option Nat := none) :
     StateM Cache (Array Captures) :=
-  go self #[]
-where
-  go (it : CapturesMatches) (acc : Array Captures) : StateM Cache (Array Captures) := do
-    if limit.any (acc.size ≥ ·) then return acc
-    match ← it.next with
-    | none => return acc
-    | some (c, it) => go it (acc.push c)
+  Util.Iter.collect CapturesMatches.next self limit
 
 end PikeVM
 

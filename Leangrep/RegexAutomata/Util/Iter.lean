@@ -75,4 +75,14 @@ def tryAdvance [Monad m] (finder : Input → ExceptT MatchError m (Option Match)
 
 end Searcher
 
+/-- Up to `limit` items (all of them by default) of an iterator value `it`, whose `next` gives
+an item and the rest of the iterator. Lean only: it stands in for `take` and `collect` on the
+Rust iterator types that are not ported (above), for every engine's `toArray`. -/
+partial def collect [Monad m] (next : ι → m (Option (α × ι))) (it : ι)
+    (limit : Option Nat := none) (acc : Array α := #[]) : m (Array α) := do
+  if limit.any (acc.size ≥ ·) then return acc
+  match ← next it with
+  | none => return acc
+  | some (a, it) => collect next it limit (acc.push a)
+
 end Leangrep.RegexAutomata.Util.Iter

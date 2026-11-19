@@ -38,10 +38,13 @@ def sections (s : String) : Array (String × Array (Array String)) :=
     | #[n] => if n.startsWith "@" then out.push ((n.drop 1).toString, #[]) else out
     | _ => out.modify (out.size - 1) fun (n, rs) => (n, rs.push r)
 
-/-- An upper-case hex number. The generator writes nothing else where a number goes; a bad
-digit decodes wrongly and the manifest and table checks of `syntax-unicode` catch it. -/
+/-- A hex number, its letters in either case (Rust's `from_str_radix(t, 16)` for a `t` of hex
+digits; the AST parser's escapes use it too). The caller passes hex digits only: the
+generator writes nothing else where a number goes, and a bad digit decodes wrongly, which the
+manifest and table checks of `syntax-unicode` catch. -/
 def hex (t : String) : Nat :=
-  t.foldl (init := 0) fun n c => n * 16 + if c.isDigit then c.toNat - 48 else c.toNat - 55
+  t.foldl (init := 0) fun n c =>
+    n * 16 + if c.isDigit then c.toNat - '0'.toNat else (c.toNat ||| 0x20) - 'a'.toNat + 10
 
 def char (t : String) : Char := Char.ofNat (hex t)
 

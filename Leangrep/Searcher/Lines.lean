@@ -9,6 +9,8 @@ Deliberate differences from Rust:
 - `LineIter` and `LineStep` are values: `next` returns the item with the advanced iterator
   (Rust's `&mut self`). `LineIter` yields copies of its lines (`extract`); `LineStep.next`
   returns offsets, as in Rust.
+- `LineStep.matches` is Lean only: a `for` loop over `next_match`, where Rust writes
+  `while let` and mutates the stepper.
 - `count` returns `Nat` (D-021).
 - Rust slices `bytes[..end]` and panics if `end` is past the end; here the byte search clamps.
 -/
@@ -39,6 +41,28 @@ def next (self : LineStep) (bytes : ByteArray) : Option ((Nat × Nat) × LineSte
 /-- Like `next`, as a `Match`. -/
 def nextMatch (self : LineStep) (bytes : ByteArray) : Option (Matcher.Match × LineStep) :=
   (self.next bytes).map fun ((s, e), st) => (Matcher.Match.new s e, st)
+
+/-- The lines `stepper` has left on `bytes`, to loop over. -/
+structure Matches where
+  stepper : LineStep
+  bytes : ByteArray
+
+/-- `for line in stepper.matches bytes do` is Rust's
+`while let Some(line) = stepper.next_match(bytes)`. -/
+def «matches» (self : LineStep) (bytes : ByteArray) : Matches := { stepper := self, bytes }
+
+instance [Monad m] : ForIn m Matches Matcher.Match where
+  forIn it init f := do
+    let mut stepper := it.stepper
+    let mut acc := init
+    -- Each line is non-empty, so the fuel never runs out first.
+    for _ in [0:it.bytes.size + 1] do
+      let some (line, st) := stepper.nextMatch it.bytes | break
+      stepper := st
+      match ← f line acc with
+      | .done a => return a
+      | .yield a => acc := a
+    return acc
 
 end LineStep
 

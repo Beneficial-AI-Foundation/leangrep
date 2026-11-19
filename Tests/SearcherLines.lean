@@ -24,11 +24,7 @@ def m (start «end» : Nat) : Matcher.Match := Matcher.Match.new start «end»
 def lineRanges (text : String) : Array Matcher.Match := Id.run do
   let bytes := text.toUTF8
   let mut out := #[]
-  let mut it := LineStep.new nl 0 bytes.size
-  for _ in [0:bytes.size + 1] do
-    match it.nextMatch bytes with
-    | none => break
-    | some (r, it') => out := out.push r; it := it'
+  for r in (LineStep.new nl 0 bytes.size).matches bytes do out := out.push r
   return out
 
 def lines (text : String) : Array String :=

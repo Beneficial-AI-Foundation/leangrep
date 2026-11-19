@@ -455,6 +455,8 @@ def unsupported_rejected : TestM Unit := do
   check s!"{n} convert empty" !(accepted ["-m", ""])
   check s!"{n} convert -1" !(accepted ["-m", "-1"])
   check s!"{n} convert 1x" !(accepted ["-m", "1x"])
+  -- Lean's `String.toNat?` takes digit separators; Rust's `parse::<u64>` does not.
+  check s!"{n} convert 1_0" !(accepted ["-m", "1_0"])
 
 /-! `mod tests` of defs.rs: invariants over `FLAGS`. -/
 

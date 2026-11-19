@@ -284,6 +284,9 @@ def emptyMatches : TestM Unit := do
     (some { cap := .named "4294967296", «end» := 11 })
   checkEq "find_cap_ref u32 max" (findCapRef (b "$4294967295"))
     (some { cap := .number 4294967295, «end» := 11 })
+  -- Lean's `String.toNat?` takes digit separators; Rust's `parse::<u32>` does not.
+  checkEq "find_cap_ref digits with underscore" (findCapRef (b "$1_0"))
+    (some { cap := .named "1_0", «end» := 4 })
 
 def run : TestM Unit := do
   find

@@ -108,6 +108,9 @@ def isMatchWith (self : Regex) (input : Input) : StateM Cache Bool :=
 
 /-! ### Searches on a fresh cache -/
 
+-- ponytail: a new `Cache` (the PikeVM's two slot tables) for every call, and grep-regex calls
+-- once per line; callers keep a cache and use the `*With` searches (an `Api` proposal).
+
 def createCache (self : Regex) : Cache := self.strat.createCache
 
 def isMatch (self : Regex) (input : Input) : Bool := (self.isMatchWith input).run' self.createCache
@@ -173,25 +176,13 @@ def CapturesMatches.next (self : CapturesMatches) : Option (Captures × Captures
   | ((.error _, _), _) => panic! "the meta regex never errors" -- unreachable: `finder` never throws
 
 /-- Up to `limit` matches (all of them by default). -/
-partial def FindMatches.toArray (self : FindMatches) (limit : Option Nat := none) : Array Match :=
-  go self #[]
-where
-  go (it : FindMatches) (acc : Array Match) : Array Match :=
-    if limit.any (acc.size ≥ ·) then acc else
-    match it.next with
-    | none => acc
-    | some (m, it) => go it (acc.push m)
+def FindMatches.toArray (self : FindMatches) (limit : Option Nat := none) : Array Match :=
+  Util.Iter.collect (m := Id) FindMatches.next self limit
 
 /-- Up to `limit` matches with their groups (all of them by default). -/
-partial def CapturesMatches.toArray (self : CapturesMatches) (limit : Option Nat := none) :
+def CapturesMatches.toArray (self : CapturesMatches) (limit : Option Nat := none) :
     Array Captures :=
-  go self #[]
-where
-  go (it : CapturesMatches) (acc : Array Captures) : Array Captures :=
-    if limit.any (acc.size ≥ ·) then acc else
-    match it.next with
-    | none => acc
-    | some (c, it) => go it (acc.push c)
+  Util.Iter.collect (m := Id) CapturesMatches.next self limit
 
 end Regex
 

@@ -280,6 +280,9 @@ def spanChar : ParserI Span := do
 /-- Add a finished branch to the alternation on top of the stack, or push a new one. -/
 def pushOrAddAlternation (concat : Concat) : ParserI Unit := do
   let p ← pos
+  -- ponytail: the stack still references the alternation while a branch is pushed onto it,
+  -- so the branch array is copied, quadratic in the branches of one alternation; take the
+  -- top frame out of the state before updating it.
   modify fun st => match st.stackGroup.back? with
     | some (.alternation alts) =>
       let alts := { alts with asts := alts.asts.push concat.intoAst }
@@ -402,9 +405,10 @@ def parseDecimal : ParserI (Except Ast.Error UInt32) := do
   let span := Span.new start (← pos)
   skipWs bumpAndBumpSpace
   if digits.isEmpty then return .error (← error span .decimalEmpty)
-  let n := digits.foldl (fun n c => n * 10 + (c.toNat - '0'.toNat)) 0
-  if n < 2 ^ 32 then return .ok n.toUInt32
-  return .error (← error span .decimalInvalid)
+  -- `digits` holds ASCII digits only, so this is `u32::from_str_radix(digits, 10)`.
+  match digits.toNat?.filter (· < 2 ^ 32) with
+  | some n => return .ok n.toUInt32
+  | none => return .error (← error span .decimalInvalid)
 
 /-- `specialize_err`: change the kind of an error of kind `from` to `to`. -/
 def specializeErr (r : Except Ast.Error α) (from_ to : ErrorKind) : Except Ast.Error α :=
@@ -628,8 +632,7 @@ def parseOctal : ParserI Literal := do
 /-- The scalar value with these hex digits, if any (`u32::from_str_radix` then
 `char::from_u32`). -/
 def hexChar? (hex : String) : Option Char :=
-  let n := hex.foldl (fun n c => n * 16 + (if c ≤ '9' then c.toNat - '0'.toNat
-    else (c.toNat ||| 0x20) - 'a'.toNat + 10)) 0
+  let n := UnicodeTables.hex hex
   if n.isValidChar then some (Char.ofNat n) else none
 
 /-- At the first digit of `\xNN`, `\uNNNN` or `\UNNNNNNNN`. -/

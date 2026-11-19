@@ -635,6 +635,8 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   events makes `KitchenSink` produce the expected text of `basic1` in
   `searcher/glue.rs`, and a deliberately wrong event is reported as a failure (at least
   4 checks).
+- Note (session 75, P10R.10): the rig's own checks are suite `searcher-util`
+  (`Tests/Main.lean`), which runs under the prefix `searcher`.
 
 ### P5.3 `[x]` Core search loop on slices
 - Depends on: P5.2, P5.1
@@ -693,6 +695,9 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `multiline-*` configurations (P11.6).
 - Amended (session 73, P10R.8, under A-10): the line allowed 3 named skips and
   `searcher-glue` has 287. The other 284 are now named in it; P11.6 must end with 0.
+- Note (session 75, P10R.10): the `searcher/mod.rs` tests and the three `Searcher/IO.lean`
+  checks are suite `searcher-mod` (`Tests/Main.lean`), which runs under the prefix
+  `searcher`.
 
 ---
 
@@ -886,6 +891,8 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
 - Done when: `lake test -- flags` passes with 0 failed and at least 25 checks of derived values
   for combinations of arguments, path count and terminal state, each traceable to a rule in
   `hiargs.rs` (named in a comment).
+- Note (session 75, P10R.10): those checks are suite `flags-hiargs` (`Tests/Main.lean`),
+  which runs under the prefix `flags`.
 
 ### P9.5 `[x]` Main: search and `--files`. First usable version
 - Depends on: P9.4
@@ -1188,7 +1195,7 @@ global conditions: no difftest case outside `later.sh` fails.
   getters elsewhere already did for a clash with a field, and D-021 now says "constructor or
   field".
 
-### P10R.10 `[ ]` Standards B: markers, imports, suite names, smells
+### P10R.10 `[x]` Standards B: markers, imports, suite names, smells
 - Depends on: P10R.9
 - `-- ponytail:` markers (rule 6) for shortcuts recorded only in PROGRESS.md "Performance
   notes": `PikeVM.lean:115-123` (slot copies), `Leangrep/RegexAutomata/Meta/Regex.lean:113-122`
@@ -1215,6 +1222,15 @@ global conditions: no difftest case outside `later.sh` fails.
 - Done when: `grep -c 'ponytail:'` finds a marker for each Performance note;
   `lake build` and `lake test` pass with 0 failed and unchanged counts; `scripts/lint.sh`
   prints `lint: ok`.
+- Note (session 75): every Performance note now ends with "Marker:" and the place of its
+  `ponytail:` comment; nine were added. The decimal fold has no project module that its
+  three users all import, so the helper is the standard library's `String.toNat?`, behind
+  each user's own all-digits check (alone it also reads `1_000`); the hex helper is
+  `UnicodeTables.hex`. `Meta/Regex.lean` had the same `toArray` twins as `PikeVM.lean`: one
+  `Util.Iter.collect` serves all four. The stepper loop is in Rust five times too, as
+  `while let`; the helper (`LineStep.matches`, a `ForIn`) makes the Lean loop one line like
+  the Rust one. Counts: `lake test` printed the same lines as the commit before, then two
+  checks were added for the `1_0` case (`matcher` 67, `flags` 1454).
 
 ---
 

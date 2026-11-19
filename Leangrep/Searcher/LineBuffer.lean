@@ -93,6 +93,9 @@ def clear (self : LineBuffer) : LineBuffer :=
   { self with pos := 0, lastLineterm := 0, «end» := 0, absoluteByteOffset := 0,
               binaryByteOffset := none }
 
+-- ponytail: a copy of the unconsumed lines for every call, where Rust lends a slice; the
+-- slice view of `Core.lean`'s marker (Phase 12).
+
 /-- The complete lines not yet consumed. -/
 def buffer (self : LineBuffer) : ByteArray := self.buf.extract self.pos self.lastLineterm
 
@@ -154,6 +157,8 @@ def fill {R : Type} {m : Type → Type} [Monad m] [Reader R m] (self : LineBuffe
       self := { self with lastLineterm := self.end }
       return (.ok (self.bufferLen != 0), self, rdr)
     let oldend := self.end
+    -- ponytail: each read arrives as a new `ByteArray` and is copied in; a `Reader` method
+    -- that writes into the buffer's free space, as Rust's `read` does (Phase 12).
     self := { self with buf := bytes.copySlice 0 self.buf oldend readlen, «end» := oldend + readlen }
     -- Binary detection on the bytes just read.
     match self.config.binary with

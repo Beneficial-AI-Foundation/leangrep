@@ -4,6 +4,7 @@ import Leangrep.Bstr.ByteSlice
 import Leangrep.Bstr.Escape
 import Leangrep.RegexSyntax.Ast
 import Leangrep.RegexSyntax.Hir
+import Leangrep.RegexSyntax.Hir.Interval
 import Leangrep.RegexSyntax.Error
 import Leangrep.RegexSyntax.Api
 import Leangrep.RegexSyntax.UnicodeTables
@@ -80,6 +81,11 @@ import Leangrep.Ignore.IO.Gitignore
 import Leangrep.Ignore.IO.Api
 import Leangrep.Walkdir
 import Leangrep.Lexopt
+import Leangrep.Core.Flags.LowArgs
+import Leangrep.Core.Flags
+import Leangrep.Core.Flags.Defs
+import Leangrep.Core.Flags.Doc.Help
+import Leangrep.Core.Flags.Doc.Version
 import Leangrep.Core.Flags.Parse
 import Leangrep.Ignore.IO.Walk
 import Leangrep.Cli

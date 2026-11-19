@@ -31,10 +31,8 @@ def isValidCapLetter (b : UInt8) : Bool :=
 /-- Rust's `str::parse::<u32>` on a non-empty run of capture letters: a number if all are
 digits and the value fits in 32 bits. -/
 private def parseU32 (s : String) : Option Nat :=
-  if s.all Char.isDigit then
-    let n := s.foldl (fun n c => n * 10 + (c.toNat - '0'.toNat)) 0
-    if n < 2 ^ 32 then some n else none
-  else none
+  -- `toNat?` alone also takes `1_0`, which is a group name here.
+  if s.all Char.isDigit then s.toNat?.filter (· < 2 ^ 32) else none
 
 /-- A capture reference at the start of `replacement`, if there is a valid one. -/
 def findCapRef (replacement : ByteArray) : Option CaptureRef := Id.run do

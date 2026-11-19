@@ -52,6 +52,9 @@ structure SinkMatch where
   /-- Where the matched lines are in `buffer`. -/
   bytesRangeInBuffer : Matcher.Match
 
+-- ponytail: a copy of the lines for every match, as every `SinkContext.bytes` is one of its
+-- line; Rust lends slices of the buffer. The slice view of `Core.lean`'s marker (Phase 12).
+
 /-- The matched lines, with their terminators. -/
 def SinkMatch.bytes (self : SinkMatch) : ByteArray :=
   self.buffer.extract self.bytesRangeInBuffer.start self.bytesRangeInBuffer.end

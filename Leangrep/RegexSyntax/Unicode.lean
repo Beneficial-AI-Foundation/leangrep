@@ -305,6 +305,9 @@ def Hir.ClassUnicodeRange.caseFoldSimple (self : ClassUnicodeRange)
   let mut folder := SimpleCaseFolder.new
   if !folder.overlaps self.start self.end then return ranges
   let mut ranges := ranges
+  -- ponytail: asks the folder about every scalar value of the range, as Rust does (about
+  -- 35 ms for a class that spans them all, `(?i)\W`); walk the folding table's keys inside
+  -- the range instead, which gives the same result.
   for cp in [self.start.toNat : self.end.toNat + 1] do
     -- Rust's `filter_map(char::from_u32)`: skip the surrogates.
     if cp.isValidChar then

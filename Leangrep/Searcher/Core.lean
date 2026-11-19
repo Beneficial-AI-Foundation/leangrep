@@ -15,6 +15,8 @@ Deliberate differences from Rust:
   `buf.extract a b`, a copy (PROGRESS.md "Sub-slice copies").
 - Rust's `while` loops over lines become `for` loops with fuel `buf.size + 1`: each round
   consumes at least one byte, so the fuel never runs out first, and nothing is `partial`.
+  `while let Some(line) = stepper.next_match(buf)` is `for line in stepper.matches buf`
+  (`Lines.lean`), which holds that fuel.
 - Not ported yet: `find` and `matched`, which only the multi-line strategy calls (P11.6).
   `Range` is `Matcher.Match`, as in Rust.
 - Ported but not tested yet, and unreachable from the CLI: `stop_on_nonmatch`
@@ -222,10 +224,8 @@ def beforeContextByLine (buf : ByteArray) (upto : Nat) : CoreM M S m Bool := do
   let lineTerm := c.config.lineTerm.asByte
   let start := range.start +
     Lines.preceding (buf.extract range.start range.end) lineTerm (c.config.beforeContext - 1)
-  let mut stepper := LineStep.new lineTerm start range.end
-  for _ in [0:buf.size + 1] do
-    let some (line, st) := stepper.nextMatch buf | break
-    stepper := st
+  let stepper := LineStep.new lineTerm start range.end
+  for line in stepper.matches buf do
     if !(← sinkBreakContext line.start) then return false
     if !(← sinkBeforeContext buf line) then return false
   return true
@@ -234,10 +234,8 @@ def afterContextByLine (buf : ByteArray) (upto : Nat) : CoreM M S m Bool := do
   let c ← get
   if c.afterContextLeft == 0 then return true
   let exceededMatchLimit := c.hasExceededMatchLimit
-  let mut stepper := LineStep.new c.config.lineTerm.asByte c.lastLineVisited upto
-  for _ in [0:buf.size + 1] do
-    let some (line, st) := stepper.nextMatch buf | break
-    stepper := st
+  let stepper := LineStep.new c.config.lineTerm.asByte c.lastLineVisited upto
+  for line in stepper.matches buf do
     -- Past the match limit, a matching line still ends the after context as a match.
     let isMatchLine ← if exceededMatchLimit then
         (· != c.config.invertMatch) <$> isMatch (buf.extract line.start line.end)
@@ -254,19 +252,15 @@ def afterContextByLine (buf : ByteArray) (upto : Nat) : CoreM M S m Bool := do
 
 def otherContextByLine (buf : ByteArray) (upto : Nat) : CoreM M S m Bool := do
   let c ← get
-  let mut stepper := LineStep.new c.config.lineTerm.asByte c.lastLineVisited upto
-  for _ in [0:buf.size + 1] do
-    let some (line, st) := stepper.nextMatch buf | break
-    stepper := st
+  let stepper := LineStep.new c.config.lineTerm.asByte c.lastLineVisited upto
+  for line in stepper.matches buf do
     if !(← sinkOtherContext buf line) then return false
   return true
 
 private def matchByLineSlow (buf : ByteArray) : CoreM M S m Bool := do
   let c ← get
-  let mut stepper := LineStep.new c.config.lineTerm.asByte c.pos buf.size
-  for _ in [0:buf.size + 1] do
-    let some (line, st) := stepper.nextMatch buf | break
-    stepper := st
+  let stepper := LineStep.new c.config.lineTerm.asByte c.pos buf.size
+  for line in stepper.matches buf do
     let c ← get
     if c.hasExceededMatchLimit && !c.config.passthru && c.afterContextLeft == 0 then
       return false
@@ -294,6 +288,9 @@ private def findByLineFast (buf : ByteArray) : CoreM M S m (Option Match) := do
   for _ in [0:buf.size + 1] do
     if pos ≥ buf.size then break
     if c.hasExceededMatchLimit then return none
+    -- ponytail: copies the rest of the buffer for every candidate line, quadratic in the
+    -- matches per buffer (every `buf.extract` given to the matcher is a copy, this one the
+    -- longest); a slice view in the `Matcher` methods (a proposal, Phase 12).
     match ← liftMatcher (Matcher.findCandidateLine c.matcher (buf.extract pos buf.size)) with
     | none => return none
     | some (.confirmed i) =>
@@ -316,11 +313,9 @@ private def matchByLineFastInvert (buf : ByteArray) : CoreM M S m Bool := do
   modify ({ · with hasMatched := true })
   if !(← afterContextByLine buf invertMatch.start) then return false
   if !(← beforeContextByLine buf invertMatch.start) then return false
-  let mut stepper :=
+  let stepper :=
     LineStep.new (← get).config.lineTerm.asByte invertMatch.start invertMatch.end
-  for _ in [0:buf.size + 1] do
-    let some (line, st) := stepper.nextMatch buf | break
-    stepper := st
+  for line in stepper.matches buf do
     incrementCount
     if !(← sinkMatched buf line) then return false
     if (← get).hasExceededMatchLimit then return false

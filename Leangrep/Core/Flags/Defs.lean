@@ -32,8 +32,9 @@ namespace convert
 `u64::MAX`. -/
 def u64 (v : String) : Except String Nat := do
   let ds := if v.startsWith "+" then v.drop 1 else v
-  unless !ds.isEmpty && ds.all Char.isDigit do throw "value is not a valid number"
-  let n := ds.foldl (fun n c => 10 * n + (c.toNat - '0'.toNat)) 0
+  -- `toNat?` alone also takes `1_000`, which Rust rejects.
+  let some n := (if ds.all Char.isDigit then ds.toNat? else none)
+    | throw "value is not a valid number"
   unless n < 2 ^ 64 do throw "value is not a valid number"
   return n
 
