@@ -9,8 +9,6 @@ transitions never move across a chunk boundary (`sam|samwise` becomes `sam(?:|wi
 
 Deliberate differences from Rust:
 - `ThompsonRef` is defined here (Rust: `compiler.rs`): the compiler imports this module.
-- Forward only: no `rev` field and no `LiteralTrie::reverse`, since reverse NFAs are not
-  compiled (D-006).
 - `State::chunks` is `allChunks`, since the field holding the frozen chunks is `chunks`. It
   returns index ranges into `transitions`, the active chunk last, instead of slices. A
   `Frame` holds its state and its position in that state's chunks instead of two iterators.
@@ -88,11 +86,14 @@ end LiteralTrie
 /-- A trie of literals that keeps leftmost-first semantics. -/
 structure LiteralTrie where
   states : Array LiteralTrie.State := #[{}]
+  /-- Add literals back to front (for a reverse NFA). -/
+  rev : Bool := false
   deriving Inhabited
 
 namespace LiteralTrie
 
 def forward : LiteralTrie := {}
+def reverse : LiteralTrie := { rev := true }
 
 /-- The state `byte` leads to from `fromId` in its active chunk; added if there is none. -/
 def getOrAddState (self : LiteralTrie) (fromId : StateID) (byte : UInt8) :
@@ -115,7 +116,7 @@ def getOrAddState (self : LiteralTrie) (fromId : StateID) (byte : UInt8) :
 def add (self : LiteralTrie) (bytes : ByteArray) : Except BuildError LiteralTrie := do
   let mut trie := self
   let mut prev := StateID.ZERO
-  for b in bytes.data do
+  for b in if self.rev then bytes.data.reverse else bytes.data do
     (trie, prev) ← trie.getOrAddState prev b
   return { trie with states := trie.states.modify prev.asUsize State.addMatch }
 

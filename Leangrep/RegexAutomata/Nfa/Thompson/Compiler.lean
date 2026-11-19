@@ -11,9 +11,11 @@ Port of `regex-automata-0.4.15/src/nfa/thompson/compiler.rs`: `Config`, `WhichCa
 `NFA::new`, `NFA::new_many`, `NFA::config` and `NFA::compiler` from `nfa.rs`.
 
 Deliberate differences from Rust:
-- Forward compilation only (D-006): no `reverse` and no `shrink` option, so none of the
-  reverse paths (`c_concat` in reverse, reversed looks, `UnsupportedCaptures`, the range trie,
-  `c_unicode_class_reverse_with_suffix`).
+- No `shrink` option: the port always compiles as `shrink(false)`, which is what `meta` sets
+  (`meta/strategy.rs:466`), so the range trie is not ported (D-024). `reverse` is ported.
+- The leaf compilers that depend on the direction (`cConcat`, `cLook`, `cUnicodeClass`) read
+  it from the builder (`Builder.getReverse`), which `compile` sets from `Config.reverse` as
+  Rust does, instead of from the compiler's configuration: the two are always equal.
 - `Config`'s setters are its fields, each an `Option` as in Rust (`{ c with utf8 := some
   false }`); the getters apply the defaults, and `overwrite` merges as in Rust. The deprecated
   `captures`/`get_captures` are not ported. `unanchoredPrefix` exists only in Rust's test
@@ -31,8 +33,9 @@ Deliberate differences from Rust:
 - Order: the leaf compilers (with the `Utf8Compiler`, which Rust puts after `Compiler`) come
   before the recursive `c` and its helpers, and `compile` and the public `build*` functions
   last, since Lean needs a definition before its use.
-- The `Utf8Compiler` starts each class from a new `Utf8BoundedMap` instead of clearing one
-  kept in the `Compiler` (`Map.lean`); a cleared map and a new one hold no entries alike.
+- The `Utf8Compiler` starts each class from a new `Utf8BoundedMap`, and
+  `cUnicodeClassReverseWithSuffix` from a new `Utf8SuffixMap`, instead of clearing one kept in
+  the `Compiler` (`Map.lean`); a cleared map and a new one hold no entries alike.
 - Not ported: the `debug!` log lines, and the `Utf8Compiler`'s `assert!`s (each sequence sorts
   after the last, which `Utf8Sequences` over sorted class ranges guarantees).
 -/
@@ -68,6 +71,8 @@ structure Config where
   lookMatcher : Option LookMatcher := none
   /-- Compile the `(?s-u:.)*?` prefix of unanchored searches (Rust: test builds only). -/
   unanchoredPrefix : Option Bool := none
+  /-- Compile an NFA that matches the reverse of the patterns' language (no captures). -/
+  reverse : Option Bool := none
   deriving Inhabited
 
 namespace Config
@@ -79,6 +84,7 @@ def getNfaSizeLimit (self : Config) : Option Nat := self.nfaSizeLimit.getD none
 def getWhichCaptures (self : Config) : WhichCaptures := self.whichCaptures.getD .all
 def getLookMatcher (self : Config) : LookMatcher := self.lookMatcher.getD {}
 def getUnanchoredPrefix (self : Config) : Bool := self.unanchoredPrefix.getD true
+def getReverse (self : Config) : Bool := self.reverse.getD false
 
 /-- The options set in `o`, and for the others those of `self`. -/
 def overwrite (self o : Config) : Config where
@@ -87,6 +93,7 @@ def overwrite (self o : Config) : Config where
   whichCaptures := o.whichCaptures <|> self.whichCaptures
   lookMatcher := o.lookMatcher <|> self.lookMatcher
   unanchoredPrefix := o.unanchoredPrefix <|> self.unanchoredPrefix
+  reverse := o.reverse <|> self.reverse
 
 end Config
 
@@ -110,6 +117,9 @@ def «syntax» (self : Compiler) (config : SyntaxConfig) : Compiler :=
 
 /-! ### The leaf compilers -/
 
+/-- Is the NFA being compiled a reverse one? -/
+def isReverse : BuilderM Bool := return (← get).getReverse
+
 /-- A state with one unconditional epsilon transition; patch its `end` later. -/
 def cEmpty : BuilderM ThompsonRef := do
   let id ← Builder.addEmpty
@@ -125,19 +135,21 @@ def cRange (start «end» : UInt8) : BuilderM ThompsonRef := do
   let id ← Builder.addRange { start, «end», next := .ZERO }
   return { start := id, «end» := id }
 
-/-- A look-around assertion. -/
+/-- A look-around assertion, reversed in a reverse NFA (Rust: `add_look`). -/
 def cLook (look : Look) : BuilderM ThompsonRef := do
-  let id ← Builder.addLook .ZERO look
+  let id ← Builder.addLook .ZERO (if ← isReverse then look.reversed else look)
   return { start := id, «end» := id }
 
-/-- The compilations `it 0` to `it (n - 1)` one after the other; `cEmpty` if `n` is 0. Each
-is asked for only when the ones before it have run (Rust: a lazy iterator). -/
+/-- The compilations `it 0` to `it (n - 1)` one after the other, from `it (n - 1)` down in a
+reverse NFA; `cEmpty` if `n` is 0. Each is asked for only when the ones before it have run
+(Rust: a lazy double-ended iterator). -/
 def cConcat (n : Nat) (it : Nat → BuilderM ThompsonRef) : BuilderM ThompsonRef := do
   if n == 0 then return ← cEmpty
-  let first ← it 0
+  let idx := if ← isReverse then (n - 1 - ·) else id
+  let first ← it (idx 0)
   let mut endId := first.end
   for i in [1:n] do
-    let compiled ← it i
+    let compiled ← it (idx i)
     Builder.patch endId compiled.start
     endId := compiled.end
   return { start := first.start, «end» := endId }
@@ -260,14 +272,40 @@ def finish (self : Utf8Compiler) : BuilderM ThompsonRef := do
 
 end Utf8Compiler
 
+/-- A non-ASCII Unicode class in a reverse NFA, without shrinking: a union with one chain of
+range states per UTF-8 sequence, read back to front, where chains share the states of common
+suffixes through a `Utf8SuffixMap` (1,000 slots, `compiler.rs:747`). -/
+def cUnicodeClassReverseWithSuffix (cls : ClassUnicode) : BuilderM ThompsonRef := do
+  let mut cache := Utf8SuffixMap.new 1000
+  let union ← Builder.addUnion #[]
+  let altEnd ← Builder.addEmpty
+  for urng in cls.ranges do
+    for seq in (Utf8Sequences.new urng.start urng.end).toArray do
+      let mut endId := altEnd
+      for brng in seq.asSlice do
+        let key : Utf8SuffixKey := { «from» := endId, start := brng.start, «end» := brng.end }
+        let hash := cache.hash key
+        if let some id := cache.get key hash then
+          endId := id
+          continue
+        let compiled ← cRange brng.start brng.end
+        Builder.patch compiled.end endId
+        endId := compiled.start
+        cache := cache.set key hash endId
+      Builder.patch union endId
+  return { start := union, «end» := altEnd }
+
 /-- A Unicode class. An ASCII class (the empty one included) is one sparse state, like a byte
-class; any other goes through the `Utf8Compiler`, one UTF-8 sequence at a time. -/
+class; any other goes through the `Utf8Compiler`, one UTF-8 sequence at a time, or in a reverse
+NFA through `cUnicodeClassReverseWithSuffix`. -/
 def cUnicodeClass (cls : ClassUnicode) : BuilderM ThompsonRef := do
   if cls.isAscii then
     let endId ← Builder.addEmpty
     let trans := cls.ranges.map fun r =>
       { start := r.start.toNat.toUInt8, «end» := r.end.toNat.toUInt8, next := endId }
     return { start := ← Builder.addSparse trans, «end» := endId }
+  else if ← isReverse then
+    cUnicodeClassReverseWithSuffix cls
   else
     let mut utf8c ← Utf8Compiler.new
     for rng in cls.ranges do
@@ -304,7 +342,7 @@ partial def cAltSlice (self : Compiler) (exprs : Array Hir) : BuilderM ThompsonR
     | _ => none
   if literals.size ≤ 1 || literals.size < exprs.size then
     return ← cAltIter (exprs.map self.c)
-  let mut trie := LiteralTrie.forward
+  let mut trie := if self.config.getReverse then LiteralTrie.reverse else LiteralTrie.forward
   for lit in literals do
     trie ← trie.add lit
   trie.compile
@@ -409,12 +447,17 @@ end
 never matches. -/
 def compile (self : Compiler) (exprs : Array Hir) : Except BuildError NFA := do
   if exprs.size > PatternID.LIMIT then throw (BuildError.tooManyPatterns exprs.size)
+  let reverse := self.config.getReverse
+  if reverse && self.config.getWhichCaptures.isAny then throw BuildError.unsupportedCaptures
   let m : BuilderM NFA := do
-    modify fun b => b.clear.setUtf8 self.config.getUtf8 |>.setLookMatcher self.config.getLookMatcher
+    modify fun b => b.clear.setUtf8 self.config.getUtf8 |>.setReverse reverse
+      |>.setLookMatcher self.config.getLookMatcher
     Builder.setSizeLimit self.config.getNfaSizeLimit
-    -- An unanchored prefix is added unless every pattern is anchored at the start; without
-    -- it, the anchored and unanchored start states are the same.
-    let allAnchored := exprs.all (·.properties.lookSetPrefix.contains .start)
+    -- An unanchored prefix is added unless every pattern is anchored at the start (at the
+    -- end, in reverse); without it, the anchored and unanchored start states are the same.
+    let allAnchored := exprs.all fun e =>
+      if reverse then e.properties.lookSetSuffix.contains .end
+      else e.properties.lookSetPrefix.contains .start
     let anchored := !self.config.getUnanchoredPrefix || allAnchored
     let unanchoredPrefix ← if anchored then cEmpty
       else self.cAtLeast (Hir.dot .anyByte) false 0

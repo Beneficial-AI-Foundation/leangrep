@@ -3830,3 +3830,53 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Tests: none run; only `.md` files changed.
 - Open: only Q-11 (`--hyperlink-format` with an empty value) remains in the open questions.
 - Next: **P14.1** (the reverse Thompson compiler).
+
+### Session 81: 2026-11-19: P14.1 Reverse Thompson compiler
+
+- Did:
+  - `Nfa/Thompson/Compiler.lean`: `Config.reverse` (with `getReverse` and `overwrite`);
+    `compile` fails with `UnsupportedCaptures` when `reverse` is set with any captures (as
+    in Rust, before touching the builder), sets the builder's `reverse`, and takes
+    `all_anchored` from `lookSetSuffix` and `Look.end` in reverse. `cConcat` runs its index
+    function from `n - 1` down in reverse; `cLook` applies `Look.reversed`; `cAltSlice` uses
+    `LiteralTrie.reverse`; `cUnicodeClass` sends non-ASCII classes to the new
+    `cUnicodeClassReverseWithSuffix` (`compiler.rs:1531-1565`). No `shrink` field.
+    Lean-specific: the three leaf compilers read the direction from the builder
+    (`isReverse`, `Builder.getReverse`) rather than from the compiler's configuration, so
+    they stay plain `BuilderM` actions; `compile` sets one from the other, so they agree
+    (module header).
+  - `Nfa/Thompson/Map.lean`: `Utf8SuffixKey` and `Utf8SuffixMap` (`map.rs:190-296`, Rust's
+    FNV-1a over `from`, `start`, `end`); a new map per class instead of `clear`.
+  - `Nfa/Thompson/LiteralTrie.lean`: the `rev` field, `LiteralTrie.reverse`, `add` from the
+    back.
+  - `Nfa/Thompson/Error.lean`: the `unsupportedCaptures` kind and Rust's message.
+  - Oracle: the `nfa` subcommand reads `reverse` as a first field (captures `none`,
+    `reverse(true)`, `shrink(false)`; `shrink(false)` is also set on the other lines, where
+    it is the default) and writes `"which_captures":"none","reverse":true`. 46 `reverse`
+    lines at the end of `scripts/nfa-corpus.txt`; `nfa.jsonl` regenerated: 46 records added,
+    the 66 old ones byte-identical. None of the reverse lines is a build error.
+  - `Tests/AutomataNfa.lean`: `reverseSkipped` replaced by `compileReverse`
+    (`compile_non_binary_union`, `compile_yes_reverse_unanchored_prefix_with_start_anchor`,
+    `compile_no_reverse_unanchored_prefix_with_end_anchor` with their exact state lists;
+    `reverse` with `all`, `implicit` and the default captures failing with Rust's message).
+    `compileOracle` reads `reverse` and checks at least 30 reverse records. `utf8Automata`
+    takes a direction and runs a second time over reverse NFAs of the same 65 classes;
+    `accepts` reads the bytes back to front for a reverse NFA.
+  - TESTING.md (`nfa.jsonl` section, planned-files row removed), PORT_MAP.md (four rows to
+    done), PLAN.md (P14.1 `[x]`).
+- Tests:
+  - `lake build`: `Build completed successfully (285 jobs).`
+  - `lake test`: exit 0, all suites 0 failed. `automata-nfa: 439 passed, 0 failed,
+    0 skipped` (was 318 passed, 3 skipped: +46 records, +1 record count, +67 reverse
+    automaton checks, +7 in `compileReverse`). Other skips unchanged (`searcher-glue` 287,
+    `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 636 passed, 4 failed`; the 4 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`, `--max-columns-preview`). Session 79 printed 635
+    passed; no case file changed since, and the one-case difference was not looked into.
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutation, then reverted: `cConcat` without the reversed index gives
+    `automata-nfa: 406 passed, 33 failed`.
+- Not done, open problems: none for this task. `meta` does not build the reverse NFA yet
+  (P14.2).
+- Stubs: unchanged. Performance notes: none added.
+- Next: **P14.2** (`meta` builds the reverse NFA).

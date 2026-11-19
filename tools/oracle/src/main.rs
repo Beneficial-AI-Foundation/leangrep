@@ -10,6 +10,7 @@
 //!   the parser and translator with default options, or the error. Format in TESTING.md.
 //! - `nfa`: reads `scripts/nfa-corpus.txt` (`<which captures>\t<pattern>\t<pattern>...`)
 //!   and writes the `Debug` form of the Thompson NFA `build_many` compiles, or the error.
+//!   A first field `reverse` compiles a reverse NFA (captures `none`, `shrink(false)`).
 //! - `glob`: reads the corpus of `scripts/glob-corpus.py` (`path\t<hex>` lines, then
 //!   `glob\t<hex>` lines) and writes the path list, then for each glob under each of
 //!   `GLOB_OPTS` its regex and which paths `GlobMatcher::is_match` accepts, or the error.
@@ -192,7 +193,10 @@ fn unicode_class() {
 /// `{"which_captures":"all","patterns":[..],"debug":D}` with D the NFA's `Debug` form minus
 /// its "transition equivalence classes" line (the port has no byte classes), or `"error"`
 /// with the `BuildError`'s message. Default compiler configuration apart from
-/// `which_captures`. Blank lines and lines starting with `#` are skipped.
+/// `which_captures` and `shrink(false)` (the default too). A line whose first field is
+/// `reverse` is compiled with `reverse(true)` and captures `none`, and its record has
+/// `"which_captures":"none","reverse":true`. Blank lines and lines starting with `#` are
+/// skipped.
 fn nfa() {
     use regex_automata::nfa::thompson::{WhichCaptures, NFA};
     let mut out = io::BufWriter::new(io::stdout().lock());
@@ -204,15 +208,20 @@ fn nfa() {
         let mut fields = line.split('\t');
         let which = fields.next().unwrap();
         let patterns: Vec<&str> = fields.collect();
+        let reverse = which == "reverse";
         let wc = match which {
             "all" => WhichCaptures::All,
             "implicit" => WhichCaptures::Implicit,
-            "none" => WhichCaptures::None,
+            "none" | "reverse" => WhichCaptures::None,
             w => panic!("{line}: bad which captures {w}"),
         };
         let ps: Vec<String> = patterns.iter().map(|p| json_str(p)).collect();
-        let mut r = format!("{{\"which_captures\":\"{which}\",\"patterns\":[{}]", ps.join(","));
-        let config = NFA::config().which_captures(wc);
+        let mut r = if reverse {
+            format!("{{\"which_captures\":\"none\",\"reverse\":true,\"patterns\":[{}]", ps.join(","))
+        } else {
+            format!("{{\"which_captures\":\"{which}\",\"patterns\":[{}]", ps.join(","))
+        };
+        let config = NFA::config().which_captures(wc).reverse(reverse).shrink(false);
         match NFA::compiler().configure(config).build_many(&patterns) {
             Err(e) => write!(r, ",\"error\":{}}}", json_str(&e.to_string())).unwrap(),
             Ok(nfa) => {

@@ -1269,7 +1269,7 @@ The three stand before Phase 11 in this file because they run before its remaini
 non-shrinking reverse path is the one rg runs, and the one ported here. The shrinking path
 (`nfa/thompson/range_trie.rs`, reached only with `shrink(true)`) stays skipped (D-024).
 
-### P14.1 `[ ]` Reverse Thompson compiler (was P11.16, before that P3.6b; A-9, A-12)
+### P14.1 `[x]` Reverse Thompson compiler (was P11.16, before that P3.6b; A-9, A-12)
 - Depends on: P3.8
 - Rust, all under `regex-automata-0.4.15/src/nfa/thompson/`: in `compiler.rs` the `reverse`
   option (`:199`, `:475`, `:528`) and every place that reads it: `compile` (`:960-1013`: the

@@ -22,8 +22,11 @@ size limit.
 P3.6a (`compiler.rs`, `literal_trie.rs`): the Rust tests with their exact state lists, the
 literal trie's `zap` and `maker`, the doc examples that need no search, and `compileOracle`,
 whose dumps are golden data from the oracle's `nfa` subcommand (TESTING.md section 3).
-`compile_non_binary_union` and the two reverse prefix tests need a reverse NFA: they are
-skipped, by name, in `reverseSkipped` until P11.16 (A-9).
+
+P14.1 (the reverse compiler): `compile_non_binary_union` and the two reverse prefix tests in
+`compileReverse`, with the `UnsupportedCaptures` error; the `reverse` lines of
+`scripts/nfa-corpus.txt` (`compileOracle`); and `utf8Automata` runs on the reverse NFA of each
+class too, fed each encoding back to front.
 
 P3.7: `compile_repetition` (in `compileBasics`) and the repetition lines of
 `scripts/nfa-corpus.txt` (`compileOracle`).
@@ -655,6 +658,7 @@ def compileOracle : TestM Unit := do
   check "oracle records" (records.size ≥ 40) s!"{records.size}"
   for j in records do
     let r : Except String _ := do
+      let reverse := (j.getObjValAs? Bool "reverse").toOption.getD false
       let w ← match ← j.getObjValAs? String "which_captures" with
         | "all" => pure WhichCaptures.all
         | "implicit" => pure .implicit
@@ -664,14 +668,18 @@ def compileOracle : TestM Unit := do
       let expected := match j.getObjValAs? String "debug" with
         | .ok d => d
         | .error _ => s!"error: {(j.getObjValAs? String "error").toOption.getD ""}"
-      pure (w, patterns, expected)
+      pure (w, reverse, patterns, expected)
     match r with
     | .error e => fail "oracle record" s!"{e}: {j.compress}"
-    | .ok (w, patterns, expected) =>
-      let actual := match NFA.compiler.configure { whichCaptures := some w } |>.buildMany patterns with
+    | .ok (w, reverse, patterns, expected) =>
+      let config := { whichCaptures := some w, reverse := some reverse }
+      let actual := match NFA.compiler.configure config |>.buildMany patterns with
         | .error e => s!"error: {e}"
         | .ok nfa => nfa.toDebug
-      checkEq s!"oracle {j.getObjValD "which_captures" |>.compress} {patterns}" actual expected
+      let kind := if reverse then "reverse" else j.getObjValD "which_captures" |>.compress
+      checkEq s!"oracle {kind} {patterns}" actual expected
+  let reverseLines := records.filter fun j => (j.getObjValAs? Bool "reverse").toOption == some true
+  check "oracle: at least 30 reverse records" (reverseLines.size ≥ 30) s!"{reverseLines.size}"
 
 /-! ### P3.8: Unicode classes -/
 
@@ -706,10 +714,11 @@ partial def epsilonClosure (nfa : NFA) (ids : Array StateID) : Array StateID := 
     | _ => pure ()
   return out
 
-/-- Does the NFA, from its anchored start, match exactly `bytes`? A plain set simulation. -/
+/-- Does the NFA, from its anchored start, match exactly `bytes`? A plain set simulation. A
+reverse NFA reads `bytes` back to front. -/
 def accepts (nfa : NFA) (bytes : ByteArray) : Bool := Id.run do
   let mut cur := epsilonClosure nfa #[nfa.startAnchored]
-  for byte in bytes.data do
+  for byte in if nfa.isReverse then bytes.data.reverse else bytes.data do
     cur := epsilonClosure nfa <| cur.filterMap fun id => match nfa.state id with
       | .byteRange t => if t.matchesByte byte then some t.next else none
       | .sparse s => s.matchesByte byte
@@ -738,9 +747,14 @@ def classPatterns : Array String := #[
 /-- Not from Rust (P3.8's "done when" line): for each class, the compiled NFA, run by
 `accepts`, matches a scalar's UTF-8 encoding exactly when the class contains the scalar. Each
 class is checked at every scalar next to a range boundary and at 2,000 sampled scalars. The
-classes are `classPatterns` and 30 random ones (1 to 8 random ranges, fixed seed). -/
-def utf8Automata : TestM Unit := do
-  let c := NFA.compiler.configure { noCaptures with unanchoredPrefix := some false }
+classes are `classPatterns` and 30 random ones (1 to 8 random ranges, fixed seed). P14.1:
+each class also through its reverse NFA (`reverse` true), on the same scalars. -/
+def utf8Automata (reverse : Bool) : TestM Unit := do
+  let c := NFA.compiler.configure { noCaptures with unanchoredPrefix := some false,
+                                                    reverse := some reverse }
+  let tag := if reverse then "reverse utf8" else "utf8"
+  let fail name msg := fail (name.replace "utf8" tag) msg
+  let check name ok msg := check (name.replace "utf8" tag) ok msg
   let mut classes : Array (String × Hir.ClassUnicode) := #[]
   for p in classPatterns do
     match Leangrep.RegexSyntax.parse p with
@@ -782,17 +796,32 @@ def utf8Automata : TestM Unit := do
       s!"{wrong.size} of {scalars.size} scalars wrong, first {wrong[0]?.map (Nat.toDigits 16)}"
   check "utf8 automata: scalars checked" (total ≥ 100_000) s!"{total}"
 
-/-- The reverse-NFA tests of `compiler.rs`, skipped until the reverse compiler is ported
-(PLAN.md P11.16, DECISIONS.md A-9). Replace each skip with its port. -/
-def reverseSkipped : TestM Unit := do
-  let names := ["compile_non_binary_union",
-    "compile_yes_reverse_unanchored_prefix_with_start_anchor",
-    "compile_no_reverse_unanchored_prefix_with_end_anchor"]
-  IO.println s!"automata-nfa: {names.length} skipped: reverse NFA (P11.16): {", ".intercalate names}"
-  skip names.length
+/-! ### P14.1: the reverse compiler -/
+
+def sUnion (alts : List Nat) : State := .union (alts.toArray.map sid)
+
+/-- The reverse-NFA tests of `compiler.rs`, and `UnsupportedCaptures`. -/
+def compileReverse : TestM Unit := do
+  let rev := NFA.compiler.configure { noCaptures with reverse := some true }
+  let _ ← checkStates "compile_yes_reverse_unanchored_prefix_with_start_anchor" (rev.build "^a")
+    #[sBinUnion 2 1, sRange 0 255 0, sByte (b 'a') 3, sLook .end 4, sMatch 0]
+  let _ ← checkStates "compile_no_reverse_unanchored_prefix_with_end_anchor" (rev.build "a$")
+    #[sLook .start 1, sByte (b 'a') 2, sMatch 0]
+  if let some nfa ← checkStates "compile_non_binary_union"
+      (rev.configure { unanchoredPrefix := some false } |>.build "[\u1000\u2000\u3000]")
+      #[sUnion [3, 6, 9], sByte 0xE1 10, sByte 0x80 1, sByte 0x80 2, sByte 0xE2 10,
+        sByte 0x80 4, sByte 0x80 5, sByte 0xE3 10, sByte 0x80 7, sByte 0x80 8, sMatch 0] then
+    checkEq "compile_non_binary_union: is_reverse" nfa.isReverse true
+  for w in [WhichCaptures.all, .implicit] do
+    checkEq s!"reverse with captures {repr w}"
+      (msg (NFA.compiler.configure { whichCaptures := some w, reverse := some true } |>.build "a"))
+      (some "currently captures must be disabled when compiling a reverse NFA")
+  -- Captures are on by default, so `reverse` alone fails too, as in Rust.
+  checkEq "reverse with default captures"
+    (msg (NFA.compiler.configure { reverse := some true } |>.build "a"))
+    (some "currently captures must be disabled when compiling a reverse NFA")
 
 def run : TestM Unit := do
-  reverseSkipped
   alwaysNever
   pikevmDocs
   docPlus
@@ -810,6 +839,8 @@ def run : TestM Unit := do
   compilerDocs
   compileOracle
   compileClassUnicode
-  utf8Automata
+  utf8Automata false
+  compileReverse
+  utf8Automata true
 
 end Tests.AutomataNfa

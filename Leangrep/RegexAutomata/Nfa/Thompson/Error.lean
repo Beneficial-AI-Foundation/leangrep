@@ -12,8 +12,6 @@ Names: Rust re-exports it as `nfa::thompson::BuildError`, so it lives in the nam
 Deliberate differences from Rust:
 - No `Word` kind: the Unicode word tables are always present, so `UnicodeWordBoundaryError` is
   not ported (`Util/Look.lean`).
-- No `UnsupportedCaptures` kind: it is only raised when compiling a reverse NFA with captures,
-  and reverse compilation is not ported (D-006).
 - `source` is not ported; `kind` is public, so callers match on it.
 -/
 namespace Leangrep.RegexAutomata.Nfa.Thompson
@@ -26,6 +24,7 @@ inductive BuildErrorKind where
   | tooManyStates («given» limit : Nat)
   | exceededSizeLimit (limit : Nat)
   | invalidCaptureIndex (index : UInt32)
+  | unsupportedCaptures
   deriving BEq, Repr, Inhabited
 
 /-- An error from building an NFA. -/
@@ -47,6 +46,7 @@ def tooManyPatterns («given» : Nat) : BuildError := ⟨.tooManyPatterns «give
 def tooManyStates («given» : Nat) : BuildError := ⟨.tooManyStates «given» StateID.LIMIT⟩
 def exceededSizeLimit (limit : Nat) : BuildError := ⟨.exceededSizeLimit limit⟩
 def invalidCaptureIndex (index : UInt32) : BuildError := ⟨.invalidCaptureIndex index⟩
+def unsupportedCaptures : BuildError := ⟨.unsupportedCaptures⟩
 
 /-- Rust's `Display for BuildError`. -/
 def toString (self : BuildError) : String :=
@@ -60,6 +60,7 @@ def toString (self : BuildError) : String :=
   | .exceededSizeLimit limit => s!"heap usage during NFA compilation exceeded limit of {limit}"
   | .invalidCaptureIndex index =>
     s!"capture group index {index} is invalid (too big or discontinuous)"
+  | .unsupportedCaptures => "currently captures must be disabled when compiling a reverse NFA"
 
 instance : ToString BuildError := ⟨toString⟩
 

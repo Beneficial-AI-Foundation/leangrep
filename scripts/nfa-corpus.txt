@@ -69,3 +69,50 @@ all	(\p{Greek})+x
 none	\w{2}
 none	[\p{Greek}a-z]+|\d
 implicit	é|\p{Cyrillic}	\pN
+# P14.1: reverse NFAs (`reverse` first: captures none, reverse(true), shrink(false)).
+reverse	\pL
+reverse	[α-ω]
+reverse	\w
+reverse	.
+reverse	[^a]
+reverse	(?s).
+reverse	[က 　]
+reverse	[α-δ\u{1F919}-\u{1F91E}]
+reverse	[a-z☃]
+reverse	\p{Greek}
+reverse	[a-z]
+reverse	foo
+reverse	☃é
+reverse	a[0-9]+☃
+reverse	foo|bar|baz
+reverse	sam|samwise
+reverse	ab|cd|
+reverse	^a
+reverse	a$
+reverse	^a$
+reverse	(?m)^a
+reverse	(?m)a$
+reverse	(?Rm)^a
+reverse	(?Rm)a$
+reverse	(?-u)\ba
+reverse	(?-u)\Ba
+reverse	\ba
+reverse	\Ba
+reverse	(?-u)\<a
+reverse	(?-u)a\>
+reverse	\<a
+reverse	a\>
+reverse	(?-u)\b{start-half}a
+reverse	(?-u)a\b{end-half}
+reverse	\b{start-half}a
+reverse	a\b{end-half}
+reverse	ab*c
+reverse	ab*?c
+reverse	a+b?
+reverse	a+?b??
+reverse	(ab){2,3}
+reverse	(ab){2,3}?
+reverse	\w{2}x
+reverse	ab	cd$	^ef
+reverse	foo|bar	\pN+	x
+reverse	\b\w+\b

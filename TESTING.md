@@ -265,13 +265,15 @@ The suite parses each pattern with our parser, builds the `ClassQuery` as the tr
 The oracle links `regex-automata` too (features `std, syntax, nfa-thompson, unicode`; its
 crates.io dependencies are patched to the copies in `reference/`). Corpus:
 `scripts/nfa-corpus.txt`, written by hand, one NFA per line: `all`, `implicit` or `none` (the
-`WhichCaptures`), then each pattern, separated by tabs; `#` lines are comments. New lines go
-at the end. Each line is compiled by `NFA::compiler().configure(..).build_many(..)` with the
-default configuration apart from `which_captures`.
+`WhichCaptures`), or `reverse` (P14.1: captures `none`, `reverse(true)`, `shrink(false)`),
+then each pattern, separated by tabs; `#` lines are comments. New lines go at the end. Each
+line is compiled by `NFA::compiler().configure(..).build_many(..)` with the default
+configuration apart from those options.
 
 | Field | Meaning |
 |---|---|
 | `which_captures`, `patterns` | The corpus line. |
+| `reverse` | `true` on a `reverse` line (whose `which_captures` is `none`); absent otherwise. |
 | `debug` | The NFA's `Debug` form without its "transition equivalence classes" line (the port has no byte classes); compared with `NFA.toDebug`. |
 | or `error` | The `BuildError`'s message. |
 
@@ -304,7 +306,6 @@ Nothing in this table exists yet. The task named builds the subcommand, adds its
 
 | File | Subcommand | Task | Corpus | Compared with |
 |---|---|---|---|---|
-| `nfa.jsonl`, more records | `nfa`, with `reverse` as a first field | P14.1 | `reverse` lines at the end of `scripts/nfa-corpus.txt` | `NFA.toDebug` of the reverse NFA. |
 | `nfa.jsonl`, regenerated | `nfa`, no longer dropping the "transition equivalence classes" line | P15.6 | unchanged | `NFA.toDebug`, now with that line: the byte classes of every NFA in the corpus. |
 | `sparse-dfa.jsonl` | `sparse-dfa` | P15.3 | the file names of `testdata/dfa/`, and a list of corruptions (offset and bytes) | What `sparse::DFA::from_bytes` reads: `nread`, the `Debug` form (length and hash), state and pattern lengths, start kind, alphabet length, flags, universal starts; the error text or success for each corruption. |
 | `dfa-search.jsonl` | `dfa-search` | P15.4 | `scripts/dfa-search-corpus.py`: file, direction, anchored, earliest, span, haystack | `try_search_fwd` and `try_search_rev`: the half match, none, or the error. |
