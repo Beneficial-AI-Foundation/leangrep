@@ -1679,9 +1679,10 @@ PikeVM (D-006). Putting the DFA into `meta` is a Phase 12 candidate.
   there; `lake test -- automata-dfa` passes with `quit_fwd` (its first assertion; the second
   is an overlapping search), `quit_rev`, `unicode_word_implicitly_works` of `api.rs` and
   `heuristic_unicode_reverse` of `dense.rs` ported (not `quit_panics`: Rust panics in the
-  `quit` setter, `dense.rs:667-673`, and the Lean configuration is a structure update), and at least 30 more corpus lines of `dfa-corpus.txt` with `accelerate` on (its
-  default) agreeing: states that loop on all but one, two and three bytes, accelerated match
-  states, accelerated start states, and none. The `accelerate` stub is gone.
+  `quit` setter, `dense.rs:667-673`, and the Lean configuration is a structure update), and
+  at least 30 more corpus lines of `dfa-corpus.txt` with `accelerate` on (its default)
+  agreeing: states that loop on all but one, two and three bytes, accelerated match states,
+  accelerated start states, and none. The `accelerate` stub is gone.
 
 ### P16.3 `[ ]` Minimization
 - Depends on: P16.2
