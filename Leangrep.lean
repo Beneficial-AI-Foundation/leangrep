@@ -22,6 +22,7 @@ import Leangrep.RegexAutomata.Util.Primitives
 import Leangrep.RegexAutomata.Util.Utf8
 import Leangrep.RegexAutomata.Util.Search
 import Leangrep.RegexAutomata.Util.Look
+import Leangrep.RegexAutomata.Util.Determinize
 import Leangrep.RegexAutomata.Util.Determinize.State
 import Leangrep.RegexAutomata.Util.Captures
 import Leangrep.RegexAutomata.Util.SparseSet

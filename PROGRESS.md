@@ -4211,3 +4211,38 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Not done, open problems: none for this task.
 - Stubs: unchanged. Performance notes: none added.
 - Next: **P15.8** (determinization: the transition function).
+
+### Session 91: 2026-11-19: P15.8 Determinization: the transition function
+
+- Did:
+  - `Util/Determinize.lean` (new): `epsilonClosure`, `addNfaStates`, `next`,
+    `setLookbehindFromStart`, ported line by line from `util/determinize/mod.rs`. The scratch
+    space (`SparseSets`, the stack) is passed in and returned. Lean-specific, in the header:
+    `next` comes after the two functions it calls; no `Dense` NFA state; no `assert!` on the
+    empty stack (every caller passes back the empty stack it got).
+  - `Util/SparseSet.lean`: `SparseSets` (`new`, `resize`, `clear`, `swap`).
+  - `Nfa/Thompson/Nfa.lean`: `matchesUnit` of `Transition` and `SparseTransitions`.
+  - `Tests/AutomataDeterminize.lean`: the walk (start state as `add_one_start` builds it, one
+    `next` per byte, the byte after the span or EOI, as `find_fwd`/`find_rev` read a DFA;
+    wrapped in `skipSplits` as `try_search_fwd`/`try_search_rev`), over the regex suite with
+    NFAs built as `tests/dfa/suite.rs` builds them (no captures; reverse NFA, `MatchKind.all`,
+    anchored, not earliest). Five hand-written walks: union order (class against literal
+    alternates; the suite never reaches a three-way union where order decides, since the HIR
+    factors common prefixes), Rust's `(?:\b|%)+` on `z%` (first match 0..0), no match.
+- Tests:
+  - `lake build`: `Build completed successfully (321 jobs).`
+  - `lake test`: exit 0, all suites 0 failed. `automata-determinize: 4255 passed, 0 failed,
+    46 skipped`: 1,045 forward walks, 650 reverse walks, 46 skipped by the Unicode word
+    boundary rule (session 80 estimated 1,041 and 50). Other skips unchanged
+    (`searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 661 passed, 3 failed`; the 3 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutations, then reverted: no break after a match under leftmost-first: 240 failed; no
+    `is_from_word`: 116 failed; no `End` at EOI: 113 failed; reverse `LineLF` without half
+    CRLF: 4 failed; union alternates in the wrong order: 2 failed (only the hand-written
+    walks; the suite alone passed it).
+- Not done, open problems: the reverse walk also runs for anchored tests, where Rust's
+  `try_search` skips the reverse search; all agree.
+- Stubs: unchanged. Performance notes: none added (the suite runs in well under a second).
+- Next: **P16.1** (dense DFA: tables and determinization).

@@ -1,8 +1,12 @@
 import Leangrep.RegexAutomata.Util.Determinize.State
 import Tests.Harness
+import Tests.RegexSuite
+import Leangrep.RegexAutomata.Util.Determinize
+import Leangrep.RegexAutomata.Util.Empty
+import Leangrep.RegexAutomata.Nfa.Thompson.Compiler
 
 /-!
-Suite `automata-determinize` (PLAN.md P15.7): the five property tests of
+Suite `automata-determinize` (PLAN.md P15.7, P15.8; the walks are below): the five property tests of
 `regex-automata-0.4.15/src/util/determinize/state.rs` over `Rng` (500 inputs each; IDs drawn
 as Rust's `SmallIndex::arbitrary` does, half of them small so lists repeat IDs and the
 dedup matters), and exact bytes of the state format, worked out by hand from
@@ -155,9 +159,144 @@ def exactBytes : TestM Unit := do
   check "BEq of other bytes" (!(a == State.dead))
   checkEq "clear" (withStates b.intoNfa #[7]).clear.bytes .empty
 
+/-! ## Walking DFA states over the regex suite (P15.8)
+
+Rust tests `util/determinize/mod.rs` only through its DFAs. Until the dense DFA exists, the
+walk below does what a lazy DFA does: the start state as `add_one_start` builds it
+(`dfa/determinize.rs:462-492`), then one `next` per haystack byte and one for the end, read
+as `find_fwd` and `find_rev` read a DFA (`dfa/search.rs`; `Dfa/Search.lean`): a match state
+after the byte at `at` is a match ending at `at` (forward) or starting at `at + 1` (reverse);
+the dead state stops the walk; `earliest` stops at the first match. The forward walk is
+wrapped in `skip_splits_fwd` as `try_search_fwd` does, the reverse walk in `skip_splits_rev`.
+The NFAs and the start configuration are built as `tests/dfa/suite.rs` builds its regexes
+(`configure_regex_builder`, `dense::Builder::build_many`, `regex::Builder::build_many`). -/
+
+section Walk
+open Leangrep.RegexAutomata (Input HalfMatch MatchKind MatchError SyntaxConfig)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA Compiler)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+open Tests.RegexSuite (RegexTest)
+
+/-- One search's walk over DFA states. -/
+def walk (nfa : NFA) (matchKind : MatchKind) (reverse : Bool) (input : Input) :
+    Option HalfMatch := Id.run do
+  if input.isDone then return none
+  let hay := input.haystack
+  let lookBehind := if reverse then hay[input.end]?
+    else if input.start == 0 then none else hay[input.start - 1]?
+  let start := match lookBehind with
+    | none => Start.text
+    | some b => (StartByteMap.new nfa.lookMatcher).get b
+  let nfaStart := if input.getAnchored.isAnchored then nfa.startAnchored else nfa.startUnanchored
+  let b := setLookbehindFromStart nfa start StateBuilderEmpty.new.intoMatches
+  let (stack, set1) := epsilonClosure nfa nfaStart b.lookHave #[] (SparseSet.new nfa.states.size)
+  let mut sid := (addNfaStates nfa set1 b.intoNfa).toState
+  let mut sparses := SparseSets.new nfa.states.size
+  let mut stack := stack
+  let mut mat : Option HalfMatch := none
+  let step (sparses : SparseSets) (stack : Array StateID) (s : State) (u : Leangrep.RegexAutomata.Util.Alphabet.Unit) :=
+    let (bn, sparses, stack) := Leangrep.RegexAutomata.Util.Determinize.next nfa matchKind sparses stack s u .new
+    (bn.toState, sparses, stack)
+  let n := input.end - input.start
+  for k in [0:n] do
+    let pos := if reverse then input.end - 1 - k else input.start + k
+    (sid, sparses, stack) := step sparses stack sid (.u8 hay[pos]!)
+    if sid.isMatch then
+      mat := some (HalfMatch.new (sid.matchPattern 0) (if reverse then pos + 1 else pos))
+      if input.getEarliest then return mat
+    else if sid == State.dead then return mat
+  -- `eoi_fwd` and `eoi_rev`: the byte just outside the span, or the end of input.
+  let outside := if reverse then (if input.start == 0 then none else hay[input.start - 1]?)
+    else hay[input.end]?
+  let u : Leangrep.RegexAutomata.Util.Alphabet.Unit := match outside with | some byte => .u8 byte | none => .eoi 256
+  (sid, sparses, stack) := step sparses stack sid u
+  if sid.isMatch then
+    mat := some (HalfMatch.new (sid.matchPattern 0) (if reverse then input.start else input.end))
+  return mat
+
+/-- `try_search_fwd` or `try_search_rev` over `walk`. -/
+def search (nfa : NFA) (matchKind : MatchKind) (reverse : Bool) (input : Input) :
+    Option HalfMatch :=
+  let find (i : Input) : ExceptT MatchError Id (Option (HalfMatch × Nat)) :=
+    pure ((walk nfa matchKind reverse i).map fun hm => (hm, hm.offset))
+  match walk nfa matchKind reverse input with
+  | none => none
+  | some hm =>
+    if !(nfa.hasEmpty && nfa.isUtf8) then some hm
+    else
+      match (Leangrep.RegexAutomata.Util.Empty.skipSplits (!reverse) input hm hm.offset find).run with
+      | .ok r => r
+      | .error _ => none
+
+def syntaxOf (t : RegexTest) : SyntaxConfig :=
+  { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8,
+    lineTerminator := t.lineTerminator }
+
+/-- The NFA `dense::Builder::build_many` compiles for the test: no captures. -/
+def nfaFor (t : RegexTest) (reverse : Bool) : Except String NFA :=
+  let lookm := ({} : Leangrep.RegexAutomata.Util.Look.LookMatcher).setLineTerminator t.lineTerminator
+  (Compiler.new.syntax (syntaxOf t) |>.configure
+    { utf8 := some t.utf8, lookMatcher := some lookm, whichCaptures := some .none,
+      reverse := some reverse }
+    |>.buildMany t.regexes).mapError toString
+
+/-- Walks the regex suite does not pin: the order of a union's alternates (three, so the
+stack's order matters), and the case of Rust's comment in `add_nfa_states` (`mod.rs:511-540`,
+first match `0..0`, not `1..2`). Expected ends worked out by hand under leftmost-first. -/
+def handWalks : TestM Unit := do
+  for (pat, hay, want) in [("(?:x|[a-c]|ab)", "ab", some 1), ("(?:x|ab|[a-c])", "ab", some 2),
+      ("(?:\\b|%)+", "z%", some 0), ("(?:\\b|%)+", "%", some 1), ("x(?:y|z)", "ab", none)] do
+    match Compiler.new.configure { whichCaptures := some .none } |>.build pat with
+    | .error e => fail s!"walk/hand/{pat}" (toString e)
+    | .ok nfa =>
+      checkEq s!"walk/hand/{pat} on {hay}"
+        ((search nfa .leftmostFirst false (Input.new hay.toUTF8)).map (·.offset)) want
+
+def walks : TestM Unit := do
+  handWalks
+  let tests ← match ← (Tests.RegexSuite.suite.toBaseIO : BaseIO _) with
+    | .ok ts => pure ts
+    | .error e => throw e
+  let mut ran := 0
+  let mut revRan := 0
+  let mut skipped := 0
+  for t in tests do
+    if t.searchKind == .overlapping || t.fullName.startsWith "expensive/" then continue
+    let some matchKind := Tests.RegexSuite.untestifyKind t.matchKind | continue
+    let .ok fwd := nfaFor t false | continue
+    -- `tests/dfa/suite.rs:285-291`: DFAs give up on a Unicode word boundary in non-ASCII text.
+    let hirs := t.regexes.filterMap fun p => (Leangrep.RegexAutomata.Util.Syntax.parseWith p (syntaxOf t)).toOption
+    if !t.haystack.data.all (· < 0x80)
+        && hirs.any (·.properties.lookSet.containsWordUnicode) then
+      skip
+      skipped := skipped + 1
+      continue
+    ran := ran + 1
+    let input := Tests.RegexSuite.createInput t |>.setEarliest (t.searchKind == .earliest)
+    let expected := if t.matchLimit == some 0 then none else t.matches[0]?.map (·.toMatch)
+    let got := search fwd matchKind false input
+    checkEq s!"walk/fwd/{t.fullName}" (got.map fun hm => (hm.pattern.asUsize, hm.offset))
+      (expected.map fun m => (m.id, m.span.end))
+    let some m := expected | continue
+    if m.span.start == m.span.end then continue
+    -- `dfa/regex.rs:474-530`: anchored at the match's end, all matches, not earliest.
+    let .ok rev := nfaFor t true
+      | fail s!"walk/rev/{t.fullName}" "the reverse NFA does not compile"
+    revRan := revRan + 1
+    let revInput := input.setRange t.bounds.start m.span.end |>.setAnchored .yes |>.setEarliest false
+    checkEq s!"walk/rev/{t.fullName}"
+      ((search rev .all true revInput).map fun hm => (hm.pattern.asUsize, hm.offset))
+      (some (m.id, m.span.start))
+  IO.println s!"automata-determinize: forward walks {ran}, reverse walks {revRan}, skipped {skipped} (Unicode word boundary, non-ASCII haystack)"
+  check "walk/forward count" (ran ≥ 1000) s!"only {ran} tests ran"
+
+end Walk
+
 def run : TestM Unit := do
   properties
   varints
   exactBytes
+  walks
 
 end Tests.AutomataDeterminize

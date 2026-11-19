@@ -170,6 +170,9 @@ builds a piece rewrites its paragraph as "As built".
 - Before the dense DFA exists, P15.8 checks the determinizer's transition function on the
   same data with a walk written in the test (`automata-determinize`, not an engine of this
   suite): forward for the end of the first match, backward over a reverse NFA for its start.
+  Session 91: 1,045 forward walks, 650 reverse walks (first match not empty), 46 skipped by
+  the Unicode word boundary rule; five hand-written walks pin the order of a union's
+  alternates, which no suite test reaches (the HIR factors common prefixes).
 
 ## 3. Golden data from the reference crates
 

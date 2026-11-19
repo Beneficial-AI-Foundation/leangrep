@@ -24,8 +24,7 @@ Deliberate differences from Rust:
   needs defined first. `new`, `new_many`, `config` and `compiler` come with the compiler
   (P3.6).
 - Not ported: `memory_usage` and `memory_extra` (only the builder's size limit counts bytes),
-  `PatternIter` (`patterns` is an array), `matches_unit` (DFA alphabet units), the
-  `state_has_small_size` tests (Rust layout). The `always_match` and `never_match` tests,
+  `PatternIter` (`patterns` is an array), the `state_has_small_size` tests (Rust layout). The `always_match` and `never_match` tests,
   which search with the PikeVM, are in `automata-nfa`.
 -/
 namespace Leangrep.RegexAutomata.Nfa.Thompson
@@ -52,6 +51,10 @@ def matchesAt (self : Transition) (haystack : ByteArray) (pos : Nat) : Bool :=
   | some b => self.matchesByte b
   | none => false
 
+/-- Does the alphabet unit fall in the range? Never for end of input. -/
+def matchesUnit (self : Transition) (unit : Util.Alphabet.Unit) : Bool :=
+  unit.asU8.any self.matchesByte
+
 /-- Rust's `Debug for Transition`. -/
 def toDebug (self : Transition) : String :=
   if self.start == self.end then s!"{debugByte self.start} => {self.next.asUsize}"
@@ -76,6 +79,10 @@ def matchesByte (self : SparseTransitions) (byte : UInt8) : Option StateID := Id
 /-- The state the byte at `pos` leads to; `none` past the haystack's end. -/
 def matchesAt (self : SparseTransitions) (haystack : ByteArray) (pos : Nat) : Option StateID :=
   haystack[pos]? >>= self.matchesByte
+
+/-- The state the alphabet unit leads to; `none` for end of input. -/
+def matchesUnit (self : SparseTransitions) (unit : Util.Alphabet.Unit) : Option StateID :=
+  unit.asU8 >>= self.matchesByte
 
 end SparseTransitions
 

@@ -6,8 +6,8 @@ capacity that keeps insertion order, with constant-time insert, membership and c
 
 Deliberate differences from Rust:
 - Methods that change the set return the new set (and `insert` also Rust's `bool`).
-- Not ported: `SparseSets` (a pair used by DFA determinization only), `memory_usage`, the
-  iterator type (`iter` is the array of members in insertion order).
+- Not ported: `memory_usage`, the iterator type (`iter` is the array of members in insertion
+  order).
 -/
 namespace Leangrep.RegexAutomata.Util
 
@@ -54,5 +54,25 @@ def insert (self : SparseSet) (id : StateID) : SparseSet × Bool :=
 def iter (self : SparseSet) : Array StateID := self.dense.extract 0 self.len
 
 end SparseSet
+
+/-- A pair of sparse sets of one capacity, for DFA determinization. -/
+structure SparseSets where
+  set1 : SparseSet
+  set2 : SparseSet
+  deriving Inhabited
+
+namespace SparseSets
+
+def new (capacity : Nat) : SparseSets := ⟨SparseSet.new capacity, SparseSet.new capacity⟩
+
+/-- Empty both sets and give them room for IDs below `newCapacity`. -/
+def resize (self : SparseSets) (newCapacity : Nat) : SparseSets :=
+  ⟨self.set1.resize newCapacity, self.set2.resize newCapacity⟩
+
+def clear (self : SparseSets) : SparseSets := ⟨self.set1.clear, self.set2.clear⟩
+
+def swap (self : SparseSets) : SparseSets := ⟨self.set2, self.set1⟩
+
+end SparseSets
 
 end Leangrep.RegexAutomata.Util

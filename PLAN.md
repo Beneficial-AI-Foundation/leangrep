@@ -1580,7 +1580,7 @@ name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
   match state of pattern 0 alone sets only the match bit; patterns 0 then 1 are written as a
   count and both IDs; each flag setter; `look_have` and `look_need` round trips.
 
-### P15.8 `[ ]` Determinization: the transition function
+### P15.8 `[x]` Determinization: the transition function
 - Depends on: P15.7, P14.1
 - Rust: `util/determinize/mod.rs` (`next`, `epsilon_closure`, `add_nfa_states`,
   `set_lookbehind_from_start`), `util/sparse_set.rs` (`SparseSets`), `matches_unit` of
@@ -1607,6 +1607,9 @@ name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
     `MatchKind.all`, anchored, over the test's span cut at the match's end) ends at the
     match's start, as `dfa::regex::Regex::try_search` computes it (`dfa/regex.rs:474-530`);
   - both walks use the test's match kind, line terminator and UTF-8 mode.
+- Note (session 91): 1,045 forward walks, 650 reverse walks, 46 skipped. The reverse walk
+  also runs for anchored tests, where Rust's `try_search` skips it. Five hand-written walks
+  added (union order, Rust's `(?:\b|%)+` case).
 
 ---
 
