@@ -4181,3 +4181,33 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Not done, open problems: none for this task. No engine reads the classes yet (P16.1).
 - Stubs: unchanged. Performance notes: none added.
 - Next: **P15.7** (determinizer states).
+
+### Session 90: 2026-11-19: P15.7 Determinizer states
+
+- Did:
+  - `Util/Determinize/State.lean` (new): `State` (bytes; `BEq` and `Hashable` of the bytes),
+    `StateBuilderEmpty`, `StateBuilderMatches`, `StateBuilderNFA` with all of Rust's methods,
+    over Rust's byte format; `writeVaru32`, `readVaru32`, `writeVari32`, `readVari32`,
+    `writeU32`. Lean-specific, in the header: Rust's private `Repr` is the namespace
+    `ReprSlice` (a `Repr` namespace clashes with Lean's class), `ReprVec` returns the buffer;
+    the iterators return arrays; `capacity` is the length (D-024); no `Debug` (trace logs
+    only), no `Ord`. `readVaru32` of a truncated varint returns `(0, 0)` as in Rust;
+    `iterNfaStateIds` stops there instead of looping forever as Rust would (never written).
+  - `Util/Look.lean`: `LookSet.readRepr` and `writeRepr`, in `Hir.LookSet`'s namespace.
+  - `Tests/AutomataDeterminize.lean` (new suite `automata-determinize`): the five property
+    tests, 500 inputs each (IDs drawn as `SmallIndex::arbitrary`, half below 64 so dedup
+    matters), the varints also at 0, 1, 127, 128 and the extremes; 40 exact-byte checks
+    worked out by hand from `state.rs:333-385` (dead state, pattern 0 alone, 0 then 1,
+    1 then 0, the open count slot, each flag, look sets, zig-zag deltas, BEq and hash).
+- Tests:
+  - `lake build`: `Build completed successfully (319 jobs).`
+  - `lake test`: exit 0, all suites 0 failed. `automata-determinize: 2554 passed, 0 failed,
+    0 skipped`. Skips unchanged (`searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 661 passed, 3 failed`; the 3 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutation, then reverted: zig-zag without the negation gives `1419 passed, 1135 failed`;
+    `add_match_pattern_id` dropping the implicit pattern 0 fails the property tests.
+- Not done, open problems: none for this task.
+- Stubs: unchanged. Performance notes: none added.
+- Next: **P15.8** (determinization: the transition function).

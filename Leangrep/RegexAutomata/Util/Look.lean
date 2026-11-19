@@ -30,8 +30,10 @@ Deliberate differences from Rust:
   (its "Ouch" comment). Same answer.
 - `add_to_byteset` takes the set and returns it (Rust's `&mut`). Its loop over the runs of
   word and non-word bytes is Rust's, `u16` counters as `Nat`.
-- Not ported: `LookSet::read_repr` and `write_repr` (DFA serialization, P15.7), the `set_*`
-  in-place variants of the `LookSet` operations.
+- `LookSet::read_repr` and `write_repr` (P15.7) are defined at the end, in regex-syntax's
+  `LookSet` namespace so dot notation finds them; they take a buffer and an offset (Rust's
+  `slice[off..]`), little-endian (D-024). Not ported: the `set_*` in-place variants of the
+  `LookSet` operations.
 - As in Rust, a position past the end of the haystack may panic (`get!`); the end itself never
   does.
 -/
@@ -243,5 +245,17 @@ end LookMatcher
 
 /-- Rust's `Default` is `new`. -/
 instance : Inhabited LookMatcher := ⟨LookMatcher.new⟩
+
+/-- `LookSet::read_repr`: the set stored as a `u32` at `off`. The caller checked the length. -/
+def _root_.Leangrep.RegexSyntax.Hir.LookSet.readRepr (slice : ByteArray) (off : Nat) : LookSet :=
+  ⟨Wire.readU32 slice off⟩
+
+/-- `LookSet::write_repr`: the set as a `u32` written over the four bytes at `off`. -/
+def _root_.Leangrep.RegexSyntax.Hir.LookSet.writeRepr (self : LookSet) (slice : ByteArray)
+    (off : Nat) : ByteArray := Id.run do
+  let mut slice := slice
+  for i in [0:4] do
+    slice := slice.set! (off + i) (self.bits >>> (8 * i).toUInt32).toUInt8
+  return slice
 
 end Leangrep.RegexAutomata.Util.Look

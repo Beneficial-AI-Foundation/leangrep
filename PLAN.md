@@ -1558,7 +1558,7 @@ name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
   regenerated file, every record's `debug` now ending in its class line (forward and reverse
   records alike); TESTING.md's `nfa.jsonl` table says so. No engine reads the classes yet.
 
-### P15.7 `[ ]` Determinizer states
+### P15.7 `[x]` Determinizer states
 - Depends on: P15.2
 - Rust: `util/determinize/state.rs`; `LookSet::read_repr` and `write_repr`
   (`util/look.rs`), which the format uses and P3.2 left out
