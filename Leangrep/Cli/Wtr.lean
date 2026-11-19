@@ -4,8 +4,8 @@ buffering.
 
 Deliberate differences from the Rust:
 
-- No colour: termcolor is P11.1, so the constructors take no `ColorChoice` and the
-  `WriteColor` methods are not here.
+- No colour until P11.2: the constructors take no `ColorChoice` and the `WriteColor`
+  methods are not here.
 - The stream is a value naming its buffering; `write` writes to Lean's stdout and, when line
   buffered, flushes. Rust's line buffering flushes up to the last newline of each write; the
   printers hand over whole lines (one file's output at a time, D-005), so flushing the whole

@@ -24,7 +24,7 @@ Deliberate differences from the Rust:
   `suggest_pcre2`, which is `None` without the `pcre2` feature), `hyperlink_config`, `hostname`,
   `wsl_prefix`, `mmap_choice` (D-009), `one_file_system`, `pre`, `pre_globs`, `search_zip`.
 - Waiting for later-tier tasks, whose flags `checkSupported` rejects before `HiArgs` is built:
-  `colors` and `ColorChoice::to_termcolor` (P11.1), `stats` is a `Bool` until `Stats` (P11.8),
+  `colors` and `ColorChoice::to_termcolor` (P11.2), `stats` is a `Bool` until `Stats` (P11.8),
   the JSON printer (P11.8), `SortMode::supported` and `sort` over haystacks (P11.9),
   `-f` (`patterns_from_path`, `patterns_from_stdin`: P11.11).
 - `search_worker` takes the `StandardStream` the worker writes to (Rust's printer owns it).
@@ -371,7 +371,7 @@ def matcher (self : HiArgs) : Except String PatternMatcher :=
 def matchesPossible (self : HiArgs) : Bool :=
   !(self.patterns.patterns.isEmpty && !self.invertMatch) && self.maxCount != some 0
 
-/-- `path_printer_builder` (colour waits for P11.1). -/
+/-- `path_printer_builder` (colour waits for P11.2). -/
 def pathPrinterBuilder (self : HiArgs) : Leangrep.Printer.PathPrinterConfig :=
   { separator := self.pathSeparator, terminator := self.pathTerminator.getD '\n'.toUInt8 }
 

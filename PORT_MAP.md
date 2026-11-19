@@ -195,11 +195,11 @@ Rust paths are relative to `reference/ripgrep/crates/printer/src/`.
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
 | `util.rs` | 398 | `Leangrep/Printer/Util.lean` | P6.1 | done | `Replacer` and `replace_with_captures_in_context` in P11.3, `NiceDuration` in P11.8; no hyperlink. `MAX_LOOK_AHEAD` (lib.rs) lives here. |
-| `path.rs` | 92 | `Leangrep/Printer/Path.lean` | P6.1 | done | No colour (P11.1) or hyperlinks; the builder is `PathPrinterConfig`. |
+| `path.rs` | 92 | `Leangrep/Printer/Path.lean` | P6.1 | done | No colour (P11.2) or hyperlinks; the builder is `PathPrinterConfig`. |
 | `counter.rs` | 74 | `Leangrep/Printer/Counter.lean` | P6.1 | done | Wraps `Output` only (D-005). |
 | `standard.rs` | 1,170 | `Leangrep/Printer/Standard.lean`, `Printer/Api.lean` | P1.6, P6.2, P6.3, P11.2 to P11.4, P11.7, P11.8 | in progress | `StandardConfig` (P1.6). P6.2: the single-line sink with path, line number, column, byte offset, heading, separators, context, `-o`, per-match, `-M` without preview, binary messages; P6.3 tests context, `-o`, binary messages, max matches, invert (every core-tier single-line test). Tests left for Phase 11 in PROGRESS.md session 43. Stubs: multi-line paths (P11.7), `--max-columns-preview` (P11.4), replacement (P11.3). No colour (P11.2), stats (P11.8), hyperlinks (skipped). |
-| `summary.rs` | 440 | `Leangrep/Printer/Summary.lean`, `Printer/Api.lean` | P1.6, P6.4 | done | `SummaryKind` and `SummaryConfig` (P1.6); `Summary`, `SummarySink` (P6.4). `Stats` holds only the match count until P11.8; no colour (P11.1), hyperlinks or logging. |
-| `color.rs` | 270 | `Leangrep/Printer/Color.lean` | P11.1 | not started |  |
+| `summary.rs` | 440 | `Leangrep/Printer/Summary.lean`, `Printer/Api.lean` | P1.6, P6.4 | done | `SummaryKind` and `SummaryConfig` (P1.6); `Summary`, `SummarySink` (P6.4). `Stats` holds only the match count until P11.8; no colour (P11.2), hyperlinks or logging. |
+| `color.rs` | 270 | `Leangrep/Printer/Color.lean` | P11.1 | done | `UserColorSpec` (`fromStr`), `ColorSpecs`, `ColorError`, `default_color_specs` (written out, not parsed; the path is magenta, not Windows). Getters are fields. No printer uses it until P11.2. |
 | `json.rs` | 371 | `Leangrep/Printer/Json.lean` | P11.8 | not started |  |
 | `jsont.rs` | 217 | `Leangrep/Printer/Jsont.lean` | P11.8 | not started |  |
 | `stats.rs` | 120 | `Leangrep/Printer/Stats.lean` | P11.8 | not started |  |
@@ -214,7 +214,7 @@ Rust paths are relative to `reference/ripgrep/crates/cli/src/`.
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
 | `lib.rs` | 206 | `Leangrep/Cli.lean` | P9.4 | done | `is_readable_stdin` by the D-014 heuristic; terminal detection is `IO.FS.Stream.isTty` at the call sites. Deprecated `is_tty_*` not ported. Also holds `sanitize_standard_fds` of Rust's runtime (P10R.6; D-014). |
-| `wtr.rs` | 96 | `Leangrep/Cli/Wtr.lean` | P9.4 | done | No colour until P11.1; `StandardStream` names its buffering, `write` flushes when line buffered; block buffering is Rust's 8 KiB `BufWriter`, process-wide (P10R.4). |
+| `wtr.rs` | 96 | `Leangrep/Cli/Wtr.lean` | P9.4 | done | No colour until P11.2; `StandardStream` names its buffering, `write` flushes when line buffered; block buffering is Rust's 8 KiB `BufWriter`, process-wide (P10R.4). |
 | `escape.rs` | 14 | `Leangrep/Cli/Escape.lean` | P11.4 | not started |  |
 | `human.rs` | 78 | `Leangrep/Cli/Human.lean` | P11.9 | not started |  |
 | `pattern.rs` | 87 | `Leangrep/Cli/Pattern.lean` | P11.11 | not started |  |
@@ -269,7 +269,7 @@ Rust paths are relative to `reference/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `termcolor-1.4.1/src/lib.rs` | 1,717 | `Leangrep/Termcolor.lean` | P11.1 | not started | ANSI writer and `ColorSpec` only; Windows console and `BufferWriter` skipped. |
+| `termcolor-1.4.1/src/lib.rs` | 1,717 | `Leangrep/Termcolor.lean` | P11.1 | done | `Color` (`fromStr`), `ParseColorError`, `ColorSpec`, `WriteColor`, `NoColor`, `Ansi`, `Buffer` (writers over a `ByteArray`), `ColorChoice` (`shouldAttemptColor` takes the values of `TERM` and `NO_COLOR`). Skipped: Windows console, `StandardStream`, `BufferedStandardStream`, `BufferWriter` (stdout is `Cli/Wtr.lean`), hyperlinks (SCOPE.md), `FromStr for ColorChoice`. |
 | `lexopt-0.3.2/src/lib.rs` | 576 | `Leangrep/Lexopt.lean` | P9.1 | done | UTF-8 arguments only (D-008); `from_env`, `raw_args`, `bin_name`, `ValueExt` not ported (rg uses none). |
 
 ## core (ripgrep/crates/core)

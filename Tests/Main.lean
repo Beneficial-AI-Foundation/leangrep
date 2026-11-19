@@ -23,6 +23,7 @@ import Tests.SearcherMod
 import Tests.PrinterUtil
 import Tests.PrinterStandard
 import Tests.PrinterSummary
+import Tests.PrinterColor
 import Tests.Glob
 import Tests.IgnoreTypes
 import Tests.Gitignore
@@ -63,6 +64,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("printer-util", Tests.PrinterUtil.run),
   ("printer-standard", Tests.PrinterStandard.run),
   ("printer-summary", Tests.PrinterSummary.run),
+  ("printer-color", Tests.PrinterColor.run),
   ("glob", Tests.Glob.run),
   ("gitignore", Tests.Gitignore.run),
   ("ignore-types", Tests.IgnoreTypes.run),

@@ -3419,3 +3419,87 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Stubs: unchanged. Performance notes: no new note; each has its "Marker:" place.
 - Next: **P11.1** (Colour A: termcolor's ANSI writer and `ColorSpecs`), the first task of
   Phase 11.
+
+### Session 76: 2026-11-18: P11.1 Colour A
+
+- Did (two new pure-core modules and their suite; nothing calls them yet):
+  - `Leangrep/Termcolor.lean`, from `termcolor-1.4.1/src/lib.rs`: `Color` with `fromStr` and
+    `fromStrNumeric`, `ParseColorError` and its three messages, `ColorSpec` (`isNone`,
+    `clear`), the class `WriteColor` (`write`, `supportsColor`, `setColor`, `reset`),
+    `ColorChoice` (`shouldAttemptColor`, `envAllowsColor`), and the writers `NoColor`,
+    `Ansi` (`writeColor`, `setColor`, `reset`) and `Buffer`. A writer holds a `ByteArray`
+    (D-005), so a write cannot fail and each method returns the new writer.
+  - `Leangrep/Printer/Color.lean`, from `crates/printer/src/color.rs`: `UserColorSpec` with
+    `fromStr` (one `--colors` value), `OutType`, `SpecType`, `Style`, `SpecValue`,
+    `ColorError` and its five messages, `ColorSpecs` (`new`, `defaultWithColor`),
+    `defaultColorSpecs`.
+  - `Tests/PrinterColor.lean`, suite `printer-color`, 126 checks: termcolor's tests by name
+    (19 checks from 12 tests), the doc example of `UserColorSpec` (2), and 105 of ours, of
+    which 49 expect what rg 15.2.0 printed for the same `--colors` values (names start with
+    `rg`). `color.rs` has no unit tests in 15.2.0.
+  - `Leangrep.lean` imports both modules; `Tests/Main.lean` registers the suite.
+  - Pointers. Headers and PORT_MAP.md notes that said colour comes with P11.1 now say P11.2,
+    the task that gives it to the printers and flags: `Printer/Api.lean` (comment only),
+    `Printer/Counter.lean`, `Printer/Standard.lean`, `Printer/Summary.lean`,
+    `Printer/Path.lean`, `Cli/Wtr.lean`, `Core/Flags/HiArgs.lean` (two places), and the
+    PORT_MAP.md rows of `path.rs`, `summary.rs` and `wtr.rs`.
+- Rule 5, departures from the Rust structure (each in its module header):
+  - Order. `Termcolor.lean`: `Color` and `ColorSpec` before `WriteColor`, which mentions
+    `ColorSpec`; `Buffer` last, after the two writers it is made of. `Color.lean`:
+    `default_color_specs` after the types; the three small enums before `SpecValue` and
+    `UserColorSpec`; their `FromStr` before `UserColorSpec`'s.
+  - `ColorSpec`'s getters are its fields (`fg`, `bg` for Rust's private `fg_color`,
+    `bg_color`) and its nine setters are structure updates. `ColorSpecs`' getters are fields.
+  - `ColorChoice.shouldAttemptColor` takes the values of `TERM` and `NO_COLOR` instead of
+    reading the environment, which the pure core cannot do.
+  - `Buffer` is the inductive (`Buffer.noColor {}`, `Buffer.ansi {}`), with no `BufferInner`.
+  - `default_color_specs` is written out, not parsed and unwrapped; a check compares it with
+    the four parsed strings.
+  - `WriteColor` has `write` as a member (Rust: the supertrait `io::Write`). No code is
+    generic over the class yet; it exists because Rust has the trait.
+- Found (all confirmed with rg, and in the suite):
+  - `u8::from_str_radix` takes a leading `+`: `0x+ff` is colour 255 and `+7,0x0,007` is an RGB
+    triple. `0X1F`, `0x`, `-1` and `1_0` are "unrecognized color name", `fff` and the empty
+    value are "unrecognized ansi256 color number".
+  - Rust's `to_lowercase` is Unicode. For a comparison with an ASCII word only one more
+    character matters, U+212A KELVIN SIGN (`k`): rg takes `match:fg:BLACK` as black.
+    `Termcolor.toLowercase` is exact for that use, and both modules use it.
+  - `match:none:whatever` is accepted: `none` ignores a third piece. The output type is
+    checked first, then the attribute, and only then a missing value.
+  - Lean v4.35.0: `String.drop` returns a `String.Slice`; `s.all fun c => ..` does not
+    elaborate (`s.toList.all` does); a structure instance's fields on a continuation line
+    may not start left of its first field; there is no `BEq (Except ε α)` (the suite derives
+    it); `IO.getEnv` gives `some ""` for a variable set to the empty string, which is what
+    `NO_COLOR`'s `is_some` needs in P11.2.
+- Tests:
+  - `lake build`: `Build completed successfully (281 jobs).`
+  - `lake test -- printer-color`: `printer-color: 126 passed, 0 failed, 0 skipped`.
+  - `lake test`: exit 0, all 36 suites 0 failed; the other 35 lines as in session 75. Skips
+    unchanged (`automata-nfa` 3, `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 386 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`, 57 `STUB` marker lines as before.
+  - Against rg, not kept: 3,000 generated command lines with one to four `--colors` values
+    (names, numbers and styles, valid and not, two to four pieces). A Lean script predicted
+    each result from the two modules: the message after "error parsing flag --colors: "
+    (2,298 lines), or the output line of `rg --color always -n -H` on a one-line file (702).
+    `diff` of the two outputs: empty.
+  - Mutations, one at a time, then reverted: the italic code `3` as `5` (2 failed); the `u8`
+    bound 255 as 256 (4 failed); `none` not clearing (2 failed).
+- Not done, open problems:
+  - Not ported from termcolor's tests: `standard_stream_is_send` (`Send` means nothing in
+    Lean) and `test_ansi_hyperlink` (hyperlinks are skip tier).
+  - Not ported from `lib.rs`, each named in the header: the Windows console, the standard
+    streams and `BufferWriter`, hyperlinks, `is_synchronous`, `FromStr for ColorChoice`
+    (ripgrep parses `--color` itself), `Buffer::new`.
+  - The 3,000-case run modelled the standard printer by what eight rg outputs showed (path
+    and line number always between a `set_color` and a reset; the match only when its
+    specification is not none). That was enough to compare the two modules; it is not the
+    printer's rule. P11.2 ports the rule from `standard.rs`.
+  - The Stubs row of `color`, `colors` and `pretty` stays: the flags are still rejected.
+- Stubs: unchanged. Performance notes: none added.
+- Next: **P11.2** (Colour B). What it has to connect, all waiting for it: `Output` needs
+  the colour-or-not choice (`Termcolor.Buffer` has that shape, and `Printer/Api.lean`'s
+  header announces the addition, with `colors : ColorSpecs` in both configurations);
+  `CounterWriter` forwards the `WriteColor` calls; `LowArgs.colors`, `to_termcolor` and
+  `take_color_specs` (defaults first, then the user's); the I/O layer reads `TERM` and
+  `NO_COLOR` for `shouldAttemptColor`. Keep D-022 patterns out of its case file.

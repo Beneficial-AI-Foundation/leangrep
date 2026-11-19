@@ -14,8 +14,9 @@ writer `W`, here termcolor's `NoColor<Vec<u8>>`). Its sinks append to it, and af
 the I/O layer takes the bytes (`takeOutput`) and writes them to stdout.
 
 Left out until their tasks, which add them without changing anything here: `colors` in both
-configurations and colour in `Output` (P11.1, `color.rs`), and the `stats()` results of a sink
-(P11.8). `hyperlink` is skipped (SCOPE.md).
+configurations and colour in `Output` (P11.2, with the types of `Printer/Color.lean` and
+`Termcolor.lean`, ported in P11.1), and the `stats()` results of a sink (P11.8). `hyperlink` is
+skipped (SCOPE.md).
 
 `Api` takes the types later tasks define as parameters (D-021): the printers (`Standard`,
 `Summary`) and their sinks, which hold the matcher's type.

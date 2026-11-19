@@ -57,6 +57,8 @@ import Leangrep.Searcher.Core
 import Leangrep.Searcher.Glue
 import Leangrep.Searcher
 import Leangrep.Searcher.IO
+import Leangrep.Termcolor
+import Leangrep.Printer.Color
 import Leangrep.Printer.Api
 import Leangrep.Printer.Util
 import Leangrep.Printer.Counter

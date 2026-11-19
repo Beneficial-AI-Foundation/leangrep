@@ -6,7 +6,7 @@ bytes written through it.
 
 Deliberate difference from Rust: it wraps the printer's `Output` (D-005) instead of any
 writer, so `write` cannot fail and has no `flush`; colour passes through with `Output` in
-P11.1. `get_mut` and `into_inner` are the field `wtr`.
+P11.2. `get_mut` and `into_inner` are the field `wtr`.
 -/
 namespace Leangrep.Printer
 

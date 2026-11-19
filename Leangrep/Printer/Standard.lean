@@ -13,7 +13,7 @@ Deliberate differences from Rust:
   helpers (last in Rust) come first, then `PreludeWriter` (after `StandardImpl` in Rust),
   then `write_prelude`, `sink_fast`, `sink_slow` and `sink`, which Rust puts first.
   `Standard.needs_match_granularity` comes before `sink`, its caller.
-- No colour (P11.1, P11.2): the writer is termcolor's `NoColor`, so `write_colored_line` is
+- No colour (P11.2): the writer is termcolor's `NoColor`, so `write_colored_line` is
   `write_line`, `write_spec` and `write_path` are `write`, and `write_colored_matches`,
   `start_color_match`, `end_color_match` and the line-highlight functions, used only with
   colour, by the multi-line paths and by `--max-columns-preview`, are not ported yet.

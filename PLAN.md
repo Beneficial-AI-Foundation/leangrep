@@ -1241,10 +1241,14 @@ Ordered by expected value. Each task implements the flags, adds
 `rgtest!` cases that needed those flags. "Done when" for each: its case file and the newly
 ported rgtests print `0 failed`, plus the unit tests named.
 
-- **P11.1 `[ ]` Colour A.** `termcolor-1.4.1/src/lib.rs` (ANSI writer),
+- **P11.1 `[x]` Colour A.** `termcolor-1.4.1/src/lib.rs` (ANSI writer),
   `crates/printer/src/color.rs` (`ColorSpecs`, `--colors` parsing). Done when:
   `lake test -- printer-color` passes with at least 30 checks of spec parsing and escape
   sequences. Depends on: P9.5.
+  Note (session 76): 126 checks. Nothing uses the two modules yet: the printers, `Output` and
+  the flags get colour in P11.2, which is where `Printer/Api.lean` changes (its header
+  announces the additions). `Termcolor.Buffer` is the in-memory writer that is either
+  `NoColor` or `Ansi`, the shape `Output` needs.
 - **P11.2 `[ ]` Colour B.** Colouring in the Standard and Summary printers, `--color`,
   `--colors`, `-p`. At least 25 cases, all with `--color always`. Depends on: P11.1.
 - **P11.3 `[ ]` Replace.** `-r` with capture interpolation, alone, with `-o` and with context.

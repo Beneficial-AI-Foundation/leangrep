@@ -5,7 +5,7 @@ import Leangrep.Printer.Api
 Port of `ripgrep/crates/printer/src/path.rs`: `PathPrinterBuilder` and `PathPrinter`, which
 print paths with a separator and a terminator (rg's `--files`).
 
-Deliberate differences from Rust: no colour (P11.1) and no hyperlinks (skipped, SCOPE.md), so
+Deliberate differences from Rust: no colour (P11.2) and no hyperlinks (skipped, SCOPE.md), so
 `write` is the `supports_color() == false` branch. The builder is the `Config` structure.
 -/
 namespace Leangrep.Printer

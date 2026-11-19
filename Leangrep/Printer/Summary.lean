@@ -7,7 +7,7 @@ Port of `ripgrep/crates/printer/src/summary.rs`: `Summary` and `SummarySink`. Th
 `SummaryConfig` (`Printer/Api.lean`) with `build`; `SummaryKind` is in `Printer/Api.lean` too.
 
 Deliberate differences from Rust:
-- No colour (P11.1): `write_spec` is `write`. No hyperlinks (SCOPE.md).
+- No colour (P11.2): `write_spec` is `write`. No hyperlinks (SCOPE.md).
 - No `Stats` yet (P11.8): `stats` holds only the match count, the one statistic this printer
   prints (`CountMatches`). It is `some` exactly when Rust creates a `Stats`, so the
   quit-early rule is Rust's.
