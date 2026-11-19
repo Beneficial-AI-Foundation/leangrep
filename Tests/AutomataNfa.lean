@@ -8,7 +8,7 @@ Suite `automata-nfa` (PLAN.md P3.5 to P3.8): Thompson NFAs and their builder.
 P3.5 (`nfa.rs`, `builder.rs`, `error.rs`). There is no PikeVM yet (P3.9), so the doc examples
 of `builder.rs` and the `always_match` and `never_match` tests of `nfa.rs`, which search with
 one, are checked through the NFA they build instead: its states as Rust's `Debug` prints them
-(without the byte classes line, `Nfa.lean` header) and the facts the builder computes. The
+and the facts the builder computes. The
 searches themselves are ported with the PikeVM.
 
 Every expected dump, byte count and error message below was printed by a throwaway Rust
@@ -18,6 +18,9 @@ examples: `extra` (sparse states of 0, 1 and 3 transitions, unions of 0, 1, 2 an
 alternates both ways, chains of empty states, look states, escaped bytes), `gap` (a skipped
 capture group, two patterns, a look state as a pattern's start), the error cases and the
 size limit.
+That program dropped the "transition equivalence classes" line. P15.6 (session 89) added it to
+each dump, derived from Rust's `Inner::add` rules (every transition range and look state
+splits the classes); the same rules are checked against Rust on every record of `nfa.jsonl`.
 
 P3.6a (`compiler.rs`, `literal_trie.rs`): the Rust tests with their exact state lists, the
 literal trie's `zap` and `maker`, the doc examples that need no search, and `compileOracle`,
@@ -60,12 +63,14 @@ def dump0 : String := r#"thompson::NFA(
  000001: capture(pid=0, group=0, slot=1) => 2
  000002: MATCH(0)
 
+transition equivalence classes: ByteClasses(0 => [\x00-\xFF], 1 => [EOI])
 )
 "#
 
 def dump1 : String := r#"thompson::NFA(
 ^000000: FAIL
 
+transition equivalence classes: ByteClasses(0 => [\x00-\xFF], 1 => [EOI])
 )
 "#
 
@@ -76,6 +81,7 @@ def dump2 : String := r#"thompson::NFA(
  000003: capture(pid=0, group=0, slot=1) => 4
  000004: MATCH(0)
 
+transition equivalence classes: ByteClasses(0 => [\x00-`], 1 => [a-z], 2 => [{-\xFF], 3 => [EOI])
 )
 "#
 
@@ -99,6 +105,7 @@ def dump3 : String := r#"thompson::NFA(
 START(000000): 3
 START(000001): 9
 
+transition equivalence classes: ByteClasses(0 => [\x00-@], 1 => [A-Z], 2 => [[-`], 3 => [a-z], 4 => [{-\xFF], 5 => [EOI])
 )
 "#
 
@@ -116,6 +123,7 @@ def dump4 : String := r#"thompson::NFA(
  000010: FAIL
  000011: \'-\\ => 7
 
+transition equivalence classes: ByteClasses(0 => [\x00-\t], 1 => [\n], 2 => [\x0B-\x1F], 3 => [' '], 4 => [!-&], 5 => [\'-/], 6 => [0-9], 7 => [:-@], 8 => [A-Z], 9 => [[-\\], 10 => []-^], 11 => [_], 12 => [`], 13 => [a-c], 14 => [d-z], 15 => [{-\x7F], 16 => [\x80-\xFF], 17 => [EOI])
 )
 "#
 
@@ -133,6 +141,7 @@ def dump5 : String := r#"thompson::NFA(
 START(000000): 0
 START(000001): 5
 
+transition equivalence classes: ByteClasses(0 => [\x00-\xFF], 1 => [EOI])
 )
 "#
 
@@ -640,7 +649,7 @@ def compilerDocs : TestM Unit := do
   checkEq "syntax error" (msg (NFA.new "(")) (some "error parsing regex")
   checkEq "NFA.new: pattern_len" ((NFA.new "a").toOption.map (·.patternLen)) (some 1)
   checkEq "NFA.newMany: no patterns" ((NFA.newMany #[]).toOption.map (·.toDebug))
-    (some "thompson::NFA(\n^000000: FAIL\n\n)\n")
+    (some "thompson::NFA(\n^000000: FAIL\n\ntransition equivalence classes: ByteClasses(0 => [\\x00-\\xFF], 1 => [EOI])\n)\n")
   let c : Config := { utf8 := some false }
   checkEq "overwrite keeps unset options" ((c.overwrite { unanchoredPrefix := some false }).getUtf8)
     false

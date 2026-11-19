@@ -203,8 +203,7 @@ fn unicode_class() {
     }
 }
 
-/// `{"which_captures":"all","patterns":[..],"debug":D}` with D the NFA's `Debug` form minus
-/// its "transition equivalence classes" line (the port has no byte classes), or `"error"`
+/// `{"which_captures":"all","patterns":[..],"debug":D}` with D the NFA's `Debug` form, or `"error"`
 /// with the `BuildError`'s message. Default compiler configuration apart from
 /// `which_captures` and `shrink(false)` (the default too). A line whose first field is
 /// `reverse` is compiled with `reverse(true)` and captures `none`, and its record has
@@ -239,9 +238,6 @@ fn nfa() {
             Err(e) => write!(r, ",\"error\":{}}}", json_str(&e.to_string())).unwrap(),
             Ok(nfa) => {
                 let d = format!("{nfa:?}");
-                let d: String = d.split_inclusive('\n')
-                    .filter(|l| !l.starts_with("transition equivalence classes"))
-                    .collect();
                 write!(r, ",\"debug\":{}}}", json_str(&d)).unwrap();
             }
         }

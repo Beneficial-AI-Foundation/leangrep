@@ -3,6 +3,7 @@ import Leangrep.RegexAutomata.Util.Primitives
 import Leangrep.RegexAutomata.Util.Search
 import Leangrep.RegexAutomata.Util.Look
 import Leangrep.RegexAutomata.Util.Captures
+import Leangrep.RegexAutomata.Util.Alphabet
 
 /-!
 Port of `regex-automata-0.4.15/src/nfa/thompson/nfa.rs`: the Thompson `NFA`, its `State`s and
@@ -17,9 +18,6 @@ Deliberate differences from Rust:
   functions on it that return the new value. The field holding every pattern's start state is
   `startPatterns`, since `startPattern` is the method that looks one up.
 - No `Dense` state and no `DenseTransitions`: Rust's builder never makes one.
-- No byte classes (`byte_class_set`, `byte_classes`): `util/alphabet.rs` exists for the DFAs
-  (D-006). So `toDebug` leaves out Rust's "transition equivalence classes" line, and
-  `LookMatcher::add_to_byteset` is not called.
 - `State::Match` is `State.«match»` (a Lean keyword, D-021). `matches` (a Lean keyword) is
   `matchesAt`.
 - `always_match` and `never_match` are in `Builder.lean`: they use the builder, which Lean
@@ -34,6 +32,7 @@ namespace Leangrep.RegexAutomata.Nfa.Thompson
 open RegexSyntax.Hir (Look LookSet)
 open Util.Look (LookMatcher)
 open Util.Captures (GroupInfo GroupInfoError)
+open Util.Alphabet (ByteClassSet ByteClasses)
 
 /-- A transition on the bytes `start` to `end`, both included, to the state `next`. -/
 structure Transition where
@@ -155,6 +154,11 @@ structure NFA where
   /-- The anchored start state of each pattern. -/
   startPatterns : Array StateID := #[]
   groupInfo : GroupInfo := {}
+  /-- The boundaries of the byte equivalence classes, collected as states are added. Two
+  bytes in one class never decide between a match and a non-match. -/
+  byteClassSet : ByteClassSet := {}
+  /-- `byteClassSet` as a map from byte to class, computed by `intoNfa`. -/
+  byteClasses : ByteClasses := ByteClasses.empty
   /-- Is there a capture state? -/
   hasCapture : Bool := false
   /-- Can some pattern match the empty string (is a match state reachable from a pattern's
@@ -183,14 +187,21 @@ def startPattern (self : NFA) (pid : PatternID) : Option StateID :=
 
 def state (self : NFA) (id : StateID) : State := self.states[id.asUsize]!
 
+/-- The boundaries of the byte classes, as a set. -/
+def byteClassSet? (self : NFA) : ByteClassSet := self.byteClassSet
+
+/-- The byte equivalence classes of this NFA's transitions and assertions. -/
+def byteClasses? (self : NFA) : ByteClasses := self.byteClasses
+
 def isUtf8 (self : NFA) : Bool := self.utf8
 def isReverse (self : NFA) : Bool := self.reverse
 def isAlwaysStartAnchored (self : NFA) : Bool := self.startAnchored == self.startUnanchored
 
 -- Rust's `Inner` methods, used by the builder.
 
-/-- Compute `hasEmpty` and `lookSetPrefixAny` once every state is in place. -/
+/-- Compute the byte classes, `hasEmpty` and `lookSetPrefixAny` once every state is in place. -/
 def intoNfa (self : NFA) : NFA := Id.run do
+  let self := { self with byteClasses := self.byteClassSet.byteClasses }
   let mut hasEmpty := self.hasEmpty
   let mut lookSetPrefixAny := self.lookSetPrefixAny
   for startId in self.startPatterns do
@@ -217,7 +228,14 @@ def intoNfa (self : NFA) : NFA := Id.run do
 /-- Append a state, recording what it says about the NFA, and return its ID. -/
 def add (self : NFA) (state : State) : NFA × StateID :=
   let self := match state with
-    | .look lk _ => { self with lookSetAny := self.lookSetAny.insert lk }
+    | .byteRange t => { self with byteClassSet := self.byteClassSet.setRange t.start t.end }
+    | .sparse s =>
+      let set := s.transitions.foldl (fun (acc : ByteClassSet) (t : Transition) => acc.setRange t.start t.end) self.byteClassSet
+      { self with byteClassSet := set }
+    | .look lk _ =>
+      { self with
+        byteClassSet := self.lookMatcher.addToByteset lk self.byteClassSet
+        lookSetAny := self.lookSetAny.insert lk }
     | .capture .. => { self with hasCapture := true }
     | _ => self
   let id := StateID.must self.states.size
@@ -244,7 +262,7 @@ def remap (self : NFA) (oldToNew : Array StateID) : NFA :=
     startUnanchored := r self.startUnanchored
     startPatterns := self.startPatterns.map r }
 
-/-- Rust's `Debug for NFA`, without the byte classes line (module header). -/
+/-- Rust's `Debug for NFA`. -/
 def toDebug (self : NFA) : String := Id.run do
   let pad (n : Nat) : String := "".pushn '0' (6 - (toString n).length) ++ toString n
   let mut out := "thompson::NFA(\n"
@@ -257,7 +275,7 @@ def toDebug (self : NFA) : String := Id.run do
     out := out ++ "\n"
     for h : pid in [0:self.startPatterns.size] do
       out := out ++ s!"START({pad pid}): {self.startPatterns[pid].asUsize}\n"
-  return out ++ "\n)\n"
+  return out ++ s!"\ntransition equivalence classes: {self.byteClasses.toDebug}\n)\n"
 
 end NFA
 

@@ -1,6 +1,7 @@
 import Leangrep.RegexSyntax.Hir
 import Leangrep.RegexSyntax.Unicode
 import Leangrep.RegexAutomata.Util.Utf8
+import Leangrep.RegexAutomata.Util.Alphabet
 
 /-!
 Port of `regex-automata-0.4.15/src/util/look.rs`: `LookMatcher`, which decides whether a
@@ -27,8 +28,10 @@ Deliberate differences from Rust:
 - `isWordUnicodeNegate` and the two Unicode half assertions use the scalar value their
   validity check already decoded, where Rust decodes it a second time through `is_word_char`
   (its "Ouch" comment). Same answer.
-- Not ported: `LookSet::read_repr` and `write_repr` (DFA serialization), `add_to_byteset` (DFA
-  byte classes), the `set_*` in-place variants of the `LookSet` operations.
+- `add_to_byteset` takes the set and returns it (Rust's `&mut`). Its loop over the runs of
+  word and non-word bytes is Rust's, `u16` counters as `Nat`.
+- Not ported: `LookSet::read_repr` and `write_repr` (DFA serialization, P15.7), the `set_*`
+  in-place variants of the `LookSet` operations.
 - As in Rust, a position past the end of the haystack may panic (`get!`); the end itself never
   does.
 -/
@@ -213,6 +216,28 @@ def matchesSet (self : LookMatcher) (set : LookSet) (haystack : ByteArray) (pos 
   -- ponytail: walks all 18 assertions per call; Rust unrolls one `if` per assertion for
   -- speed (same answer). Unroll if the PikeVM's profile shows it.
   RegexSyntax.Hir.Look.all.all fun look => !set.contains look || self.matches look haystack pos
+
+/-- Split the byte classes in `set` so that no class mixes bytes this assertion tells apart.
+Every word assertion splits on the runs of word bytes, as in Rust (which notes this is only
+an approximation for the Unicode ones, which DFAs do not support anyway). -/
+def addToByteset (self : LookMatcher) (look : Look) (set : Alphabet.ByteClassSet) :
+    Alphabet.ByteClassSet := Id.run do
+  match look with
+  | .start | .end => return set
+  | .startLF | .endLF => return set.setRange self.lineterm self.lineterm
+  | .startCRLF | .endCRLF =>
+    return set.setRange '\r'.toUInt8 '\r'.toUInt8 |>.setRange '\n'.toUInt8 '\n'.toUInt8
+  | _ =>
+    let iswb (b : Nat) : Bool := isWordByte b.toUInt8
+    let mut set := set
+    let mut b1 := 0
+    while b1 ≤ 255 do
+      let mut b2 := b1 + 1
+      while b2 ≤ 255 && iswb b1 == iswb b2 do
+        b2 := b2 + 1
+      set := set.setRange b1.toUInt8 (b2 - 1).toUInt8
+      b1 := b2
+    return set
 
 end LookMatcher
 

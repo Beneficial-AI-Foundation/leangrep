@@ -4148,3 +4148,36 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   P11.7.
 - Stubs: the two P11.4b rows removed. Performance notes: none added.
 - Next: **P15.6** (the NFA's byte classes).
+
+### Session 89: 2026-11-19: P15.6 The NFA's byte classes
+
+- Did:
+  - `Nfa/Thompson/Nfa.lean`: fields `byteClassSet` and `byteClasses` (Rust's `Inner`), with
+    accessors `byteClassSet?` and `byteClasses?` (D-021: the names are the fields'); `add`
+    marks the range of every `ByteRange` and `Sparse` transition and calls
+    `LookMatcher.addToByteset` for a look; `intoNfa` computes the classes first; `toDebug`
+    ends with Rust's "transition equivalence classes" line. The header's "no byte classes"
+    paragraph is gone.
+  - `Util/Look.lean`: `addToByteset` (Rust's loop over runs of word bytes for every word
+    assertion; `\r` and `\n` for CRLF; the line terminator for LF), returning the set.
+  - Oracle: the `nfa` subcommand keeps the class line; `testdata/golden/nfa.jsonl`
+    regenerated (112 records, every one ending in its class line, 46 of them reverse),
+    twice with the same result. TESTING.md's `nfa.jsonl` row says so; its "planned" row is
+    gone.
+  - `Tests/AutomataNfa.lean`: the seven hand-written dumps (from session 24's Rust program,
+    which dropped the line) gain their class line, derived from Rust's `add` rules and
+    checked by hand (header note); the golden records check the same rules against Rust.
+- Tests:
+  - `lake build`: `Build completed successfully (315 jobs).`
+  - `lake test`: all suites 0 failed. `automata-nfa: 439 passed, 0 failed, 0 skipped`.
+    Skips unchanged (`searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 661 passed, 3 failed`; the 3 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutation, then reverted: `addToByteset` ignoring word runs and the LF terminator gives
+    `automata-nfa: 422 passed, 17 failed`.
+- Lean-specific: inside `{ self with ... }`, a fold over transitions needs its binder types
+  written out (field notation on `t.end` does not elaborate otherwise).
+- Not done, open problems: none for this task. No engine reads the classes yet (P16.1).
+- Stubs: unchanged. Performance notes: none added.
+- Next: **P15.7** (determinizer states).

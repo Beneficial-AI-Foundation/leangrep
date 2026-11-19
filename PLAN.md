@@ -1544,7 +1544,7 @@ name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
   Also ported: rgtest `f917_trim_max_columns_normal` (same flag). The grapheme loop stops
   after `-M` clusters instead of segmenting the whole line.
 
-### P15.6 `[ ]` The NFA's byte classes
+### P15.6 `[x]` The NFA's byte classes
 - Depends on: P15.1, P14.1
 - Rust: `nfa/thompson/nfa.rs` (`byte_class_set` and `byte_classes` of `Inner`, `:1226`,
   `:1236`; `Inner::add` `:1357-1375`; `into_nfa` `:1273`; the accessors `:563`, `:598`; the

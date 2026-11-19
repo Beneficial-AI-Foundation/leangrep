@@ -274,7 +274,7 @@ configuration apart from those options.
 |---|---|
 | `which_captures`, `patterns` | The corpus line. |
 | `reverse` | `true` on a `reverse` line (whose `which_captures` is `none`); absent otherwise. |
-| `debug` | The NFA's `Debug` form without its "transition equivalence classes" line (the port has no byte classes); compared with `NFA.toDebug`. |
+| `debug` | The NFA's `Debug` form, ending in its "transition equivalence classes" line (since P15.6: the byte classes of every NFA, forward and reverse); compared with `NFA.toDebug`. |
 | or `error` | The `BuildError`'s message. |
 
 ### `glob.jsonl` (suite `glob`)
@@ -357,7 +357,6 @@ Nothing in this table exists yet. The task named builds the subcommand, adds its
 
 | File | Subcommand | Task | Corpus | Compared with |
 |---|---|---|---|---|
-| `nfa.jsonl`, regenerated | `nfa`, no longer dropping the "transition equivalence classes" line | P15.6 | unchanged | `NFA.toDebug`, now with that line: the byte classes of every NFA in the corpus. |
 | `dfa.jsonl` | `dfa` | P16.1, extended by P16.2 to P16.4 | `scripts/dfa-corpus.txt`, by hand: options and patterns | The dense DFA's `Debug` form (length and hash), its state length or build error; from P16.4 also the serialised bytes (length and hash) of the dense DFA and of its sparse form. |
 
 The oracle's regex-automata features grow with them: `dfa-search` (P15.3, done), `dfa-build`
