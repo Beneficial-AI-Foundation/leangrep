@@ -23,8 +23,10 @@ Deliberate differences from Rust:
   methods that need the configuration take the compiler; the others are plain `BuilderM`
   actions. Rust's one-line wrappers around builder methods (`patch`, `add_empty`, ...) are
   the `Builder` calls themselves.
-- `c_concat` and `c_alt_iter` take an array of not-yet-run compilations, run in order: the
-  same order of state creation as Rust's lazy iterators.
+- `c_alt_iter` takes an array of not-yet-run compilations, run in order: the same order of
+  state creation as Rust's lazy iterator. `c_concat` takes a length and a function from the
+  index to the compilation, so nothing as long as the iterator is ever built: `a{4294967295}`
+  must stop at the size limit after the copies that fit, as in Rust (P10R.5).
 - `syntax` sets `parser` from a `SyntaxConfig` (`Util/Syntax.lean`).
 - Order: the leaf compilers (with the `Utf8Compiler`, which Rust puts after `Compiler`) come
   before the recursive `c` and its helpers, and `compile` and the public `build*` functions
@@ -128,13 +130,14 @@ def cLook (look : Look) : BuilderM ThompsonRef := do
   let id ← Builder.addLook .ZERO look
   return { start := id, «end» := id }
 
-/-- The compilations one after the other; `cEmpty` if there are none. -/
-def cConcat (it : Array (BuilderM ThompsonRef)) : BuilderM ThompsonRef := do
-  let some firstM := it[0]? | cEmpty
-  let first ← firstM
+/-- The compilations `it 0` to `it (n - 1)` one after the other; `cEmpty` if `n` is 0. Each
+is asked for only when the ones before it have run (Rust: a lazy iterator). -/
+def cConcat (n : Nat) (it : Nat → BuilderM ThompsonRef) : BuilderM ThompsonRef := do
+  if n == 0 then return ← cEmpty
+  let first ← it 0
   let mut endId := first.end
-  for m in it[1:] do
-    let compiled ← m
+  for i in [1:n] do
+    let compiled ← it i
     Builder.patch endId compiled.start
     endId := compiled.end
   return { start := first.start, «end» := endId }
@@ -274,7 +277,7 @@ def cUnicodeClass (cls : ClassUnicode) : BuilderM ThompsonRef := do
 
 /-- A literal: its bytes one after the other. -/
 def cLiteral (bytes : ByteArray) : BuilderM ThompsonRef :=
-  cConcat (bytes.data.map fun b => cRange b b)
+  cConcat bytes.size fun i => cRange bytes[i]! bytes[i]!
 
 /-! ### Recursive compilation -/
 
@@ -290,7 +293,7 @@ partial def c (self : Compiler) (expr : Hir) : BuilderM ThompsonRef :=
   | .look look => cLook look
   | .repetition rep => self.cRepetition rep
   | .capture cap => self.cCap cap.index cap.name cap.sub
-  | .concat subs => cConcat (subs.map self.c)
+  | .concat subs => cConcat subs.size fun i => self.c subs[i]!
   | .alternation subs => self.cAltSlice subs
 
 /-- An alternation of HIRs. When every branch is a literal, they go into a `LiteralTrie`,
@@ -396,7 +399,7 @@ partial def cZeroOrOne (self : Compiler) (expr : Hir) (greedy : Bool) : BuilderM
 
 /-- `expr{n}`. -/
 partial def cExactly (self : Compiler) (expr : Hir) (n : UInt32) : BuilderM ThompsonRef :=
-  cConcat ((Array.range n.toNat).map fun _ => self.c expr)
+  cConcat n.toNat fun _ => self.c expr
 
 end
 

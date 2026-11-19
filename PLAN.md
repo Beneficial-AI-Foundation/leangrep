@@ -1028,7 +1028,7 @@ global conditions: no difftest case outside `later.sh` fails.
   of the `/dev/full` exit 0 is Rust's 8 KiB `BufWriter`: output that fits is written when it
   is dropped, which ignores errors. `Cli.StandardStream` ports it.
 
-### P10R.5 `[ ]` Size limit during repetition compilation
+### P10R.5 `[x]` Size limit during repetition compilation
 - Depends on: P10R.1
 - Bug: `-e 'a{4294967295}'`: rg exits 2 in 0.06 s with "compiled regex exceeds size limit";
   leangrep was still running when killed after 20 s. `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean:399`
@@ -1039,6 +1039,11 @@ global conditions: no difftest case outside `later.sh` fails.
   for `{n,}` and `{n,m}`, all passing in under 1 s each; `lake test -- automata-nfa` passes
   with 0 failed (3 skipped, A-9) and a new check that compiling `a{4294967295}` returns the
   size-limit error.
+- Note (session 70): only `c_exactly` had the shape; `c_at_least` and `c_bounded` reach it
+  through their `c_exactly` prefix, and `c_bounded`'s own loop was already a lazy range
+  (`a{1,4294967295}` took 0.4 s before the fix too). `cConcat` now takes a length and an index
+  function. The cases take about 0.45 s each in `leangrep` (rg: 0.06 s), the time to make the
+  3.3 million states the 100 MiB limit allows.
 
 ### P10R.6 `[ ]` Closed stdin
 - Depends on: P10R.1

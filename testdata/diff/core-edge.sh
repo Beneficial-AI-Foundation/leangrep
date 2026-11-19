@@ -41,6 +41,16 @@ t_stdin README.md needle
 t_stdin README.md -n needle -
 t_stdin empty.txt needle
 
+# Repetition counts too big to compile (P10R.5). The compiler stops at the size limit
+# (100 MiB, about 3.3 million states) instead of making every copy first. The last two
+# are the largest count that fits and the first that does not.
+t 'a{4294967295}' README.md
+t 'a{4294967295,}' README.md
+t 'a{4294967294,4294967295}' README.md
+t 'a{1,4294967295}' README.md
+t 'a{3276793}' README.md
+t 'a{3276794}' README.md
+
 # One case per run mode added by P10R.1. The cases for a closed stdin come with P10R.6.
 t_full nomatch-zzz README.md
 t_head 2 -n -i needle README.md

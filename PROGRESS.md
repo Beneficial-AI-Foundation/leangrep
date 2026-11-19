@@ -3056,3 +3056,44 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: unchanged. Performance notes: none (the extra copy into `blockBuf` is per file
   output, not per line).
 - Next: **P10R.5** (size limit during repetition compilation). P10R.6 is also unblocked.
+
+### Session 70: 2026-11-18: P10R.5 Size limit during repetition compilation
+
+- Did:
+  - `cConcat` (`Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean`) takes a length and a
+    function from the index to the compilation, instead of an array of compilations, and
+    `cExactly` is `cConcat n fun _ => self.c expr`: no `Array.range n`. Each copy is compiled
+    when the ones before it are, so the builder's size limit stops `a{4294967295}` after the
+    copies that fit, as Rust's lazy `(0..n).map(..)` does. `cLiteral` and the `.concat` case
+    of `c` index their array. Header note updated (rule 5: Rust's iterator argument is a
+    length and an index function).
+  - Checked for the same shape: `cAtLeast` and `cBounded` only reach it through their
+    `cExactly` prefix; `cBounded`'s own loop is `for _ in [min:max]`, already lazy. No other
+    `Array.range`/`List.range`/`replicate` in `Leangrep/` is sized by a number from the
+    pattern.
+- Tests:
+  - Before the fix (old `Compiler.lean` rebuilt, run with `ulimit -v 4000000` and
+    `timeout 5`): `a{4294967295}`, `a{4294967295,}` and `a{4294967294,4294967295}` each die
+    at once with `INTERNAL PANIC: out of memory`, exit 1 (rg: exit 2). Without the memory cap
+    this is the review's "still running after 20 s".
+  - `testdata/diff/core-edge.sh`, 6 new cases: those three, `a{1,4294967295}` (a control: it
+    passed before), and `a{3276793}` / `a{3276794}`, the largest count that compiles under
+    rg's 100 MiB limit and the first that does not; rg and leangrep agree on that boundary
+    exactly (exit 1, exit 2). `scripts/difftest.sh testdata/diff/core-edge.sh`:
+    `difftest: 58 passed, 0 failed`. By hand in the difftest env each of the six takes 0.41
+    to 0.58 s in `leangrep` (rg: 0.06 to 0.17 s).
+  - `Tests/AutomataNfa.lean` (`compilerDocs`), 4 new checks: the four huge counts with
+    `nfaSizeLimit` 10000 return "heap usage during NFA compilation exceeded limit of 10000".
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all suites 0 failed; `automata-nfa: 318 passed, 0 failed, 3 skipped`;
+    skips unchanged (`automata-nfa` 3, `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 373 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done, open problems:
+  - A regression here makes the new cases ask for about 34 GB instead of failing fast; the
+    difftest harness has no timeout or memory cap.
+  - `(?:ab|\w){4294967295}` agrees with rg (exit 2) but takes 2.7 s (rg: 0.4 s): the Unicode
+    class is recompiled for each copy until the limit. Not a case file entry.
+- Stubs: unchanged. Performance notes: none added (the 0.45 s is the builder making 3.3
+  million states; covered by Phase 12's measuring).
+- Next: **P10R.6** (closed stdin).

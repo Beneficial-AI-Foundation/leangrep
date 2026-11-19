@@ -628,6 +628,12 @@ def compilerDocs : TestM Unit := do
   checkEq "size limit through the compiler"
     (msg (NFA.compiler.configure { nfaSizeLimit := some (some 100) } |>.build "abcdef"))
     (some "heap usage during NFA compilation exceeded limit of 100")
+  -- Not from Rust (P10R.5): the copies of a repetition are compiled one at a time, so the
+  -- size limit stops a count that could never be built.
+  for p in ["a{4294967295}", "a{4294967295,}", "a{4294967294,4294967295}", "a{1,4294967295}"] do
+    checkEq s!"size limit stops {p}"
+      (msg (NFA.compiler.configure { nfaSizeLimit := some (some 10_000) } |>.build p))
+      (some "heap usage during NFA compilation exceeded limit of 10000")
   checkEq "syntax error" (msg (NFA.new "(")) (some "error parsing regex")
   checkEq "NFA.new: pattern_len" ((NFA.new "a").toOption.map (·.patternLen)) (some 1)
   checkEq "NFA.newMany: no patterns" ((NFA.newMany #[]).toOption.map (·.toDebug))
