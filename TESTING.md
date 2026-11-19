@@ -612,7 +612,6 @@ Setup, in an empty directory: `printf 'bar..\n' >f`, `printf 'hello\n' >h`, and
 |---|---|---|---|
 | `-o -e '(?:\w+\.)?\.' f` | `.` and `.` (two matches) | `bar..` (one match) | D-022: rg's `ReverseSuffix` strategy does not return the leftmost-first match. |
 | `--column -e '(?:\w+\.)?\.' f` | `1:4:bar..` | `1:1:bar..` | D-022. The line is the same, the column is not. |
-| `-e '\pL{2448}' f` (any count from 2448 to 5663) | exit 2, "compiled regex exceeds size limit of 104857600" | exit 1, nothing printed | D-006: rg also builds a reverse NFA under the same limit, and it is the bigger one. |
 | `--mmap -n 'Project Gutenberg EBook' hay` (`mmap_match_explicit`) | line 1 | line 1, then `binary file matches (found "\0" byte around offset 77041)` | D-009: `--mmap` is accepted and ignored. |
 | `--color always -e '(?:\w+\.)?\.' f` | `bar`, then `..` in the match colour | `bar..`, all of it in the match colour | D-022. Seen in session 77 (P11.2), when `--color` was ported. |
 | `-o -e '(?P<꟎>hello)' h` (the name is U+A7CE) | `hello`, exit 0 | exit 2, "invalid capture group character" | D-023: capture names are checked with regex-syntax's Unicode 16 tables. |
@@ -626,14 +625,6 @@ More on each row:
   `--count-matches`, `--vimgrep` and `-b` with `-o`. A second pattern, on
   `printf 'δ__\n' >g`: `-o -e '(?:δ(?-u:\w)|(AA)??)_' g` prints `_` twice in rg and `δ__` in
   leangrep; with `--column`, `1:3:δ__` and `1:1:δ__`.
-- **Size limit.** The boundaries are exact: up to `\pL{2447}` both exit 1 (no match in `f`),
-  from `\pL{5664}` both exit 2. A Rust program linking `reference/regex-automata-0.4.15`
-  (not kept) gave the same two numbers: `meta::Regex` with rg's 100 MiB `nfa_size_limit`
-  fails from 2448, and with `hybrid(false)`, which builds no reverse NFA, from 5664. So the
-  forward limits agree. The same cause inverts a doc example in `Tests/AutomataMeta.lean`
-  (`nfa_size_limit`). PLAN.md P14.2 (planned in session 80) builds the reverse NFA as rg
-  does; when it is done this row and this bullet go, and both commands join
-  `testdata/diff/core-edge.sh`.
 - **`--mmap`.** Of the 8 `mmap_*` tests of `tests/binary.rs` (listed above as not
   applicable), 5 differ from rg: `mmap_match_implicit`, `mmap_match_explicit`,
   `mmap_match_multiple`, `mmap_binary_flag` and `mmap_after_nul_match`. In each, rg's

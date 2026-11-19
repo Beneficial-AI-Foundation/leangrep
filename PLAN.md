@@ -1306,7 +1306,7 @@ non-shrinking reverse path is the one rg runs, and the one ported here. The shri
   - `reverse` with `WhichCaptures.all` and with `implicit` failing with Rust's message
     ("currently captures must be disabled when compiling a reverse NFA").
 
-### P14.2 `[ ]` `meta` builds the reverse NFA
+### P14.2 `[x]` `meta` builds the reverse NFA
 - Depends on: P14.1
 - Rust: `regex-automata-0.4.15/src/meta/strategy.rs:493-520` (`Core::new`).
 - Lean: `Meta/Strategy.lean`: `Core` gets `nfarev : Option NFA`. It is `none` when the
@@ -1822,6 +1822,8 @@ ported rgtests print `0 failed`, plus the unit tests named.
 - **P11.11 `[ ]` Input and configuration.** `-f` with `crates/cli/src/pattern.rs`; the
   configuration file (`crates/core/flags/config.rs`, `--no-config`); `--no-messages`,
   `--no-ignore-messages`, `--line-buffered`, `--block-buffered`. Depends on: P9.5.
+  Note from P14.2: with `-f`, repeat its literal-set size measurement (PROGRESS.md session
+  82); command-line `-e` arguments cannot reach either size limit.
 - **P11.12 `[ ]` Diagnostics.** `--debug`, `--trace` (`crates/core/logger.rs`), suggestions
   for unrecognised flags (`parse.rs`). Depends on: P9.5.
 - **P11.13 `[ ]` Sweep.** Port every remaining `rgtest!` whose flags are now supported; bring

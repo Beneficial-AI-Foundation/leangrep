@@ -162,6 +162,8 @@ without `reference/`.
     `nfa_size_limit`. For Unicode classes it is bigger than the forward NFA (no shrinking,
     `Utf8SuffixMap`), so rg rejects `\pL{2448}` to `\pL{5663}` as too big and the port, which
     builds only the forward NFA, compiles them. The forward limits agree exactly (5664).
+    **Ended in session 82 (P14.2):** `Core::new` builds the reverse NFA too, and both
+    commands are in `testdata/diff/core-edge.sh`.
 - **Skip:** dense DFA, sparse DFA, lazy DFA (`hybrid`), one-pass DFA, the reverse-suffix,
   reverse-inner and reverse-anchored strategies, and the reverse NFA they need. Together that
   is about 14,000 of regex-automata's 28,000 code lines, and all of it is optimisation.

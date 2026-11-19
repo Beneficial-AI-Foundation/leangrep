@@ -3880,3 +3880,41 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   (P14.2).
 - Stubs: unchanged. Performance notes: none added.
 - Next: **P14.2** (`meta` builds the reverse NFA).
+
+### Session 82: 2026-11-19: P14.2 `meta` builds the reverse NFA
+
+- Did:
+  - `Meta/Strategy.lean`: `Core.nfarev : Option NFA`, built as `strategy.rs:493-520` does:
+    `none` when `hybrid` and `dfa` are both off, otherwise the same HIRs and Thompson
+    configuration with captures `none` and `reverse := true`; its error is the regex's build
+    error. No search reads it. Header updated (one known divergence left, D-022).
+  - `Tests/AutomataMeta.lean`: `nfa_size_limit` is now Rust's doc example as written (`\pL`
+    fails at 20 KiB); `nfa_size_limit/forward` keeps the old values under
+    `hybrid := false, dfa := false` (fails at 16 KiB, builds at 20).
+  - `testdata/diff/core-edge.sh`: `-e '\pL{2447}'` (exit 1 in both) and `-e '\pL{2448}'`
+    (exit 2 in both), on `no-trailing-newline.txt` (the fixture tree has no `f`).
+  - TESTING.md: the `\pL{2448}` row and its "Size limit" bullet removed from "Known
+    divergences". DECISIONS.md D-006: the second bullet says it ended. PORT_MAP.md:
+    `meta/strategy.rs` done. PLAN.md: P14.2 `[x]`, a note on P11.11.
+- The `-F` caution (PLAN.md P14.2): measured with N distinct literals, one `-e` each, rg and
+  leangrep both exit 1 (no error) at 30,000 and 50,000 literals of 9 to 13 bytes, 10,000 of
+  about 100 bytes and 4,000 of about 360 bytes (1.4 MB of literals). `ARG_MAX` is 2 MiB, so
+  the command line cannot reach either size limit; nothing to record under "Known
+  divergences". `-f` is not ported yet (P11.11); the note on P11.11 says to measure again.
+- Timing, `-n the reference/ripgrep/crates` (run from `reference/ripgrep` as `-n the crates`),
+  three runs each: before 0.60, 0.62, 0.62 s; after 0.64, 0.66, 0.65 s. About 6%, under a
+  tenth, so no performance note.
+- Tests:
+  - `lake build`: `Build completed successfully (285 jobs).`
+  - `lake test`: exit 0, all suites 0 failed. `automata-meta: 70 passed, 0 failed,
+    0 skipped` (one check added). `regex: 6593 passed, 0 failed, 462 skipped` (meta 1098
+    run). Other skips unchanged (`searcher-glue` 287).
+  - `scripts/difftest.sh`: `difftest: 638 passed, 4 failed` (+2 new cases); the 4 are the
+    known `later.sh` cases (`-L`, `--crlf`, `--no-unicode`, `--max-columns-preview`).
+  - `scripts/difftest.sh testdata/diff/core-edge.sh`: `66 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+  - The doc-example check fails without the reverse NFA by construction: session 30 and the
+    old test showed the forward NFA alone builds at 20 KiB.
+- Not done, open problems: none for this task.
+- Stubs: unchanged. Performance notes: none added.
+- Next: **P15.1** (alphabet / byte classes).

@@ -62,15 +62,19 @@ def docs : TestM Unit := do
      | .error e => e.pattern.map (·.asUsize) | .ok _ => none) (some 2)
   withRe "new_many/empty" (Regex.newMany #[]) fun re =>
     checkEq "automata-meta/new_many/empty" (re.find (.new (b ""))) none
-  -- Rust's example expects `\pL` to fail at 20 KiB, but only its reverse NFA (built for the
-  -- lazy DFA, D-006) exceeds that. With `hybrid(false).dfa(false)` Rust gives what is checked
-  -- here: the forward NFA fails at 16 KiB and builds at 20 KiB (a throwaway Rust program,
-  -- PROGRESS.md session 30).
+  -- Rust's example: `\pL` fails at 20 KiB, because the reverse NFA (built for the DFAs)
+  -- exceeds it.
+  checkEq "automata-meta/nfa_size_limit"
+    (Regex.builder.configure { nfaSizeLimit := some (20 * 1024) } |>.build r"\pL" |>.isOk) false
+  -- Not from Rust: with `hybrid(false).dfa(false)` no reverse NFA is built, and the forward
+  -- NFA fails at 16 KiB and builds at 20 KiB (a throwaway Rust program, session 30).
   let sizeError (kib : Nat) : Option (Option Nat) :=
-    match Regex.builder.configure { nfaSizeLimit := some (kib * 1024) } |>.build r"\pL" with
+    let cfg : Leangrep.RegexAutomata.Config := { nfaSizeLimit := some (kib * 1024), hybrid := false, dfa := false }
+    match Regex.builder.configure cfg |>.build r"\pL" with
     | .error e => some e.sizeLimit
     | .ok _ => none
-  checkEq "automata-meta/nfa_size_limit" [sizeError 16, sizeError 20] [some (some 16384), none]
+  checkEq "automata-meta/nfa_size_limit/forward" [sizeError 16, sizeError 20]
+    [some (some 16384), none]
   withRe "is_match" (Regex.new "foo[0-9]+bar") fun re =>
     checkEq "automata-meta/is_match" (re.isMatch (.new (b "foo12345bar")), re.isMatch (.new (b "foobar")))
       (true, false)

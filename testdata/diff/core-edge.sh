@@ -96,3 +96,7 @@ t_full -h
 t_full --version
 t_head 0 --version
 t_full -V
+
+# The reverse NFA counts toward the size limit (P14.2): rg rejects \pL{2448} to \pL{5663}.
+t -e '\pL{2447}' no-trailing-newline.txt
+t -e '\pL{2448}' no-trailing-newline.txt

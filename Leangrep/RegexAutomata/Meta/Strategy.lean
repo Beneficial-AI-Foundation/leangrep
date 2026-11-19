@@ -8,16 +8,16 @@ PikeVM wrapper of `meta/wrappers.rs`, and `RegexInfo` and `Cache` of `meta/regex
 
 `Core` holds a forward NFA and a PikeVM and runs every search on the PikeVM, the path Rust's
 `Core` takes when no DFA, one-pass DFA or backtracker applies. Its matches are leftmost-first.
-Rust differs from that in two known ways (TESTING.md "Known divergences"): `ReverseSuffix`
-can return other match bounds (D-022), and `Core::new` also builds a reverse NFA, which can
-exceed the size limit when the forward NFA does not (D-006).
+Rust differs from that in one known way (TESTING.md "Known divergences"): `ReverseSuffix`
+can return other match bounds (D-022). `Core::new` builds the reverse NFA as Rust does
+(`strategy.rs:493-520`), so its size limit applies, but no search uses it yet (D-024).
 
 Deliberate differences from Rust:
 - `RegexInfo` and `Cache` belong to `meta/regex.rs`, which imports this module; Lean modules
   cannot import each other, so they are defined here, before `Core`.
 - `Strategy` is not a trait: `Core` is the only strategy, so `new` returns it and its methods
   are plain functions. Not ported: `Pre` (literal prefilters, Phase 12), `ReverseAnchored`,
-  `ReverseSuffix`, `ReverseInner` (D-006); in `Core`, the reverse NFA, the DFA, lazy DFA,
+  `ReverseSuffix`, `ReverseInner` (D-006); in `Core`, the DFA, lazy DFA,
   one-pass and backtracker wrappers, so the `try_search_mayfail` branches always fall through.
 - `Cache` holds the PikeVM's cache and the captures `search_nofail` uses; searches run in
   `StateM Cache`. `search_slots` returns the slots filled (as `PikeVM.searchSlots`).
@@ -82,6 +82,8 @@ def pikevmEngineNew (info : RegexInfo) (nfa : NFA) : Except BuildError PikeVM :=
 structure Core where
   info : RegexInfo
   nfa : NFA
+  /-- For the DFAs; `none` when `hybrid` and `dfa` are both off. No search reads it yet. -/
+  nfarev : Option NFA
   pikevm : PikeVM
   deriving Inhabited
 
@@ -102,7 +104,11 @@ def new (info : RegexInfo) (hirs : Array RegexSyntax.Hir) : Except BuildError Co
     lookMatcher := some lookm }
   let nfa ← (Nfa.Thompson.Compiler.new.configure thompsonConfig |>.buildManyFromHir hirs).mapError .nfa
   let pikevm ← pikevmEngineNew info nfa
-  return { info, nfa, pikevm }
+  let nfarev ← if !info.config.hybrid && !info.config.dfa then pure none else
+    some <$> (Nfa.Thompson.Compiler.new.configure
+      { thompsonConfig with whichCaptures := some .none, reverse := some true }
+      |>.buildManyFromHir hirs).mapError .nfa
+  return { info, nfa, nfarev, pikevm }
 
 /-- The search no DFA can fail: the overall match, through all of `capmatches`' slots. -/
 def searchNofail (self : Core) (input : Input) : StateM Cache (Option Match) := do
