@@ -11,8 +11,10 @@ Deliberate differences from the Rust:
 
 - Single-threaded only (D-009): `search_parallel` and `files_parallel` are not ported.
 - `run` and the modes are in `ExceptT String IO`; an error is printed with `rg: ` and exits 2.
-  Rust's broken-pipe checks (exit 0, or stop writing) are not ported: Lean's stdout reports
-  no error kind to tell a broken pipe apart.
+  A write error on stdout is an `IO.Error` thrown by `Cli.StandardStream.write`; `search`
+  and `files` catch it where Rust matches on `BrokenPipe`, and `main` catches the rest, as
+  `main.rs` does. Lean reports `EPIPE` as `resourceVanished` with code 32
+  (`Cli.isBrokenPipe`).
 - `sort` over haystacks waits for P11.9 and `print_stats` for P11.8: `checkSupported` rejects
   `--sort`, `--sortr` and `--stats` first.
 - `generate` (`--generate`, skip tier) is rejected by `checkSupported` before it is reached.
@@ -48,11 +50,18 @@ def search (args : HiArgs) (mode : SearchMode) : ExceptT String IO Bool := do
     let some result := next | break
     let some haystack ← haystackBuilder.buildFromResult result | continue
     searched := true
-    match ← ExceptT.lift (searcher.search haystack) with
-    | .error err =>
+    let result ← ExceptT.lift <|
+      try (Except.ok <$> searcher.search haystack) catch e => pure (.error e)
+    match result with
+    -- A broken pipe means graceful termination.
+    | .error e =>
+      if Cli.isBrokenPipe e then break
+      Messages.errMessage s!"{haystack.path}: {e}"
+      continue
+    | .ok (.error err) =>
       Messages.errMessage s!"{haystack.path}: {err}"
       continue
-    | .ok (searchResult, searcher') =>
+    | .ok (.ok (searchResult, searcher')) =>
       searcher := searcher'
       matched := matched || searchResult.hasMatch
     if matched && args.quitAfterMatch then break
@@ -73,7 +82,12 @@ def files (args : HiArgs) : ExceptT String IO Bool := do
     let some haystack ← haystackBuilder.buildFromResult result | continue
     matched := true
     if args.quitAfterMatch then break
-    wtr.write (pathPrinter.write haystack.path).wtr.bytes
+    try wtr.write (pathPrinter.write haystack.path).wtr.bytes
+    catch e =>
+      -- A broken pipe means graceful termination. Any other error writing to stdout is
+      -- bubbled up.
+      if Cli.isBrokenPipe e then break
+      throw (toString e)
   return matched
 
 /-- `types`: print each file type definition; exit 1 if there are none. -/
@@ -96,7 +110,10 @@ def special (mode : SpecialMode) : IO UInt32 := do
     | .versionPCRE2 =>
       let (output, available) := Doc.Version.generatePcre2
       (output, if available then 0 else 1)
-  (← IO.getStdout).putStrLn output.trimAsciiEnd.toString
+  -- Rust writes through `io::stdout()`, which is line buffered: a write error is seen here.
+  let out ← IO.getStdout
+  out.putStrLn output.trimAsciiEnd.toString
+  out.flush
   return exit
 
 /-- `run`: the exit code, from the parsed arguments. -/
@@ -113,14 +130,21 @@ def run (result : ParseResult HiArgs) : ExceptT String IO UInt32 := do
   let errored ← Messages.errored
   return if matched && (args.quiet || !errored) then 0 else if errored then 2 else 1
 
-/-- `main`. -/
+/-- `main`: on a broken pipe, exit 0; on any other error, print it and exit 2. Then flush
+what is left of stdout, ignoring errors, as Rust does when the program ends. -/
 def main (argv : List String) : IO UInt32 := do
-  let code ← match ← (run (← parse argv)).run with
-    | .ok code => pure code
-    | .error err =>
-      Messages.eprintlnLocked err
-      pure 2
-  (← IO.getStdout).flush
+  let code ← try
+      match ← (run (← parse argv)).run with
+      | .ok code => pure code
+      | .error err =>
+        Messages.eprintlnLocked err
+        pure 2
+    catch e =>
+      if Cli.isBrokenPipe e then pure 0
+      else
+        Messages.eprintlnLocked (toString e)
+        pure 2
+  Cli.finish
   return code
 
 end Leangrep.Core

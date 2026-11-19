@@ -1006,7 +1006,7 @@ global conditions: no difftest case outside `later.sh` fails.
   8189 bytes left. `Searcher.Stdin` ports it, with the buffer process-wide as in Rust. Open:
   a search that fails keeps the buffer from before it (`ponytail:` in `Glue.lean`).
 
-### P10R.4 `[ ]` Write errors on stdout
+### P10R.4 `[x]` Write errors on stdout
 - Depends on: P10R.1
 - Bug: `main.rs:43-65` (exit 0 on a broken pipe, otherwise print the error and exit 2) is
   not ported. `Leangrep/Core/Main.lean:14-15` says Lean "reports no error kind to tell a broken
@@ -1022,6 +1022,11 @@ global conditions: no difftest case outside `later.sh` fails.
   SCOPE.md now lists "Graceful exit on a closed pipe" as core (A-10).
 - Done when: `testdata/diff/core-edge.sh` has `t_head 1` and `t_full` cases for a search
   with many matching lines, `--files`, `-c`, `-l`, `--help` and `--version`, all passing.
+- Note (session 69): `--help` and `--version` are cut with `t_head 0`, not `t_head 1`: their
+  first line is our own text (D-015), so `t_head 1` can never match; at 0 lines only the
+  exit code and stderr are compared, and the case still fails on the old binary. The cause
+  of the `/dev/full` exit 0 is Rust's 8 KiB `BufWriter`: output that fits is written when it
+  is dropped, which ignores errors. `Cli.StandardStream` ports it.
 
 ### P10R.5 `[ ]` Size limit during repetition compilation
 - Depends on: P10R.1

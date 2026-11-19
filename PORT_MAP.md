@@ -214,7 +214,7 @@ Rust paths are relative to `reference/ripgrep/crates/cli/src/`.
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
 | `lib.rs` | 206 | `Leangrep/Cli.lean` | P9.4 | done | `is_readable_stdin` by the D-014 heuristic; terminal detection is `IO.FS.Stream.isTty` at the call sites. Deprecated `is_tty_*` not ported. |
-| `wtr.rs` | 96 | `Leangrep/Cli/Wtr.lean` | P9.4 | done | No colour until P11.1; `StandardStream` names its buffering, `write` flushes when line buffered. |
+| `wtr.rs` | 96 | `Leangrep/Cli/Wtr.lean` | P9.4 | done | No colour until P11.1; `StandardStream` names its buffering, `write` flushes when line buffered; block buffering is Rust's 8 KiB `BufWriter`, process-wide (P10R.4). |
 | `escape.rs` | 14 | `Leangrep/Cli/Escape.lean` | P11.4 | not started |  |
 | `human.rs` | 78 | `Leangrep/Cli/Human.lean` | P11.9 | not started |  |
 | `pattern.rs` | 87 | `Leangrep/Cli/Pattern.lean` | P11.11 | not started |  |
@@ -289,7 +289,7 @@ Rust paths are relative to `reference/ripgrep/crates/core/`.
 | `flags/doc/man.rs` | 85 | - | - | skipped | `--generate` (SCOPE.md: skip). |
 | `flags/doc/mod.rs` | 26 | - | - | skipped | Module glue. |
 | `flags/complete/` | 265 | - | - | skipped | `--generate` (SCOPE.md: skip). |
-| `main.rs` | 338 | `Leangrep/Core/Main.lean`, `Main.lean` | P6.5, P9.5, P9.6 | partial | `main`, `run`, `search`, `files`, `types`, `eprint_nothing_searched`, `special`. Not yet: `print_stats` (P11.8), haystack sorting (P11.9). `search_parallel`, `files_parallel`, `generate` skipped (out of scope). Broken-pipe handling not ported. |
+| `main.rs` | 338 | `Leangrep/Core/Main.lean`, `Main.lean` | P6.5, P9.5, P9.6 | partial | `main`, `run`, `search`, `files`, `types`, `eprint_nothing_searched`, `special`. Not yet: `print_stats` (P11.8), haystack sorting (P11.9). `search_parallel`, `files_parallel`, `generate` skipped (out of scope). Broken pipe and other stdout write errors as `main.rs` (P10R.4). |
 | `search.rs` | 319 | `Leangrep/Core/Search.lean` | P9.4, P9.5 | done | `PatternMatcher`, `Printer` (no JSON until P11.8), `SearchWorker` (`search`; `search_path`/`search_reader` as one `searchWith`), `SearchResult` (no stats until P11.8). The worker keeps the searcher's line buffer between searches (P10R.3). Preprocessor and decompression paths skipped. |
 | `haystack.rs` | 92 | `Leangrep/Core/Haystack.lean` | P9.5 | done | `is_dir`/`is_explicit` in `IO`; no debug logging. |
 | `messages.rs` | 84 | `Leangrep/Core/Messages.lean` | P9.5 | done | Globals are `IO.Ref`s; macros are functions. |

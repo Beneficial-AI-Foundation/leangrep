@@ -41,8 +41,39 @@ t_stdin README.md needle
 t_stdin README.md -n needle -
 t_stdin empty.txt needle
 
-# One case per run mode added by P10R.1. The cases for write errors on stdout come
-# with P10R.4, those for a closed stdin with P10R.6.
+# One case per run mode added by P10R.1. The cases for a closed stdin come with P10R.6.
 t_full nomatch-zzz README.md
 t_head 2 -n -i needle README.md
 t_closed needle README.md
+
+# Write errors on stdout (P10R.4). Stdout is buffered by 8 KiB blocks, so output that
+# fits is written only at exit, where errors are ignored (exit 0); output that does not
+# fit fails at the first write past the buffer: a broken pipe ends the run quietly, any
+# other error is reported. big.txt and the 1500 small files make more than 8 KiB of
+# output for every mode below; a.txt makes less. --help and --version go through a
+# line-buffered stdout and fail at once. Their text is our own (D-015), so they are cut
+# at 0 lines, not 1, where only the exit code and stderr are compared.
+scratch
+file big.txt "$(seq -f 'line %.0f' 200000)"
+for i in $(seq 1500); do printf 'line %s\n' "$i" >"$dir/f$i.txt"; done
+file a.txt 'needle
+'
+t_full line big.txt
+t_head 1 line big.txt
+t_full -c line big.txt
+t_head 1 -c line big.txt
+t_full -c line
+t_head 1 -c line
+t_full -l line
+t_head 1 -l line
+t_full --files
+t_head 1 --files
+t_full needle a.txt
+t_head 1 needle a.txt
+t_full -l needle
+t_full --help
+t_head 0 --help
+t_full -h
+t_full --version
+t_head 0 --version
+t_full -V

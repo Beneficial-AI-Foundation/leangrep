@@ -3009,3 +3009,50 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
   copies" rewritten as "Line copies, and one buffer copy per search" (marked `ponytail:` in
   `Core/Search.lean`).
 - Next: **P10R.4** (write errors on stdout). P10R.5 and P10R.6 are also unblocked.
+
+### Session 69: 2026-11-18: P10R.4 Write errors on stdout
+
+- Did:
+  - Why rg exits 0 into `/dev/full`: block-buffered stdout is termcolor's
+    `BufWriter<Stdout>`, 8 KiB. Output that fits is written only when the writer is dropped,
+    and drop ignores errors. Output that does not fit fails at the first write past the
+    buffer, and `BufWriter` keeps the unwritten bytes, so every later write fails too (one
+    `err_message` per file after that). `--help`/`--version` write through `io::stdout()`,
+    line buffered, so they fail at once (exit 2, or 0 on a broken pipe).
+  - `Leangrep/Cli/Wtr.lean`: block buffering is that `BufWriter` (`blockBuf`, an
+    `initialize`d `IO.Ref`, process-wide); each spill is flushed through Lean's stdout so its
+    error is raised there and not in libc's buffer. `finish` (flush at exit, errors ignored)
+    and `isBrokenPipe` (Lean gives `EPIPE` as `resourceVanished` with code 32).
+  - `Leangrep/Core/Main.lean`: `search` catches the `IO.Error` of a search (broken pipe:
+    break; other: `err_message` with the path, continue); `files` breaks on a broken pipe and
+    bubbles up other errors; `special` flushes; `main` catches every `IO.Error` (broken pipe:
+    exit 0; other: print, exit 2) and calls `Cli.finish`. Header claim corrected.
+  - Side effect: an `IO.Error` from anywhere (argument parsing included) is now
+    `rg: <error>`, exit 2, as in Rust, instead of Lean's "uncaught exception", exit 1.
+- Tests:
+  - `testdata/diff/core-edge.sh`, 19 new cases in a scratch tree (200,000-line `big.txt`,
+    1500 one-line files, `a.txt`): `t_full` and `t_head 1` for `line big.txt`,
+    `-c line big.txt`, `-c line`, `-l line`, `--files`, `needle a.txt`; `t_full -l needle`;
+    `t_full` for `--help`, `-h`, `--version`, `-V`; `t_head 0` for `--help`, `--version`
+    (PLAN note: their text is ours, D-015). By hand, the first file reported in the
+    `-c line`/`-l line` `/dev/full` runs is the same as rg's (`f2318.txt`, `f2181.txt` in a
+    3000-file tree), so the 8 KiB boundary is exact.
+  - Against the binary before the fix: `35 passed, 17 failed`; the two that pass are the
+    small-output `t_head 1` controls. `core-edge.sh` with the fix: `52 passed, 0 failed`,
+    5 runs in a row.
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all suites 0 failed; skips unchanged (`automata-nfa` 3,
+    `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 367 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done, open problems:
+  - The line-buffered (terminal) path still flushes each write whole; not reachable from the
+    difftests.
+  - A search whose output write fails returns no new worker, so the printer and line buffer
+    are those from before it. Only matters if a later write succeeds, which `EPIPE` and
+    `ENOSPC` never allow.
+  - IO error text differs from Rust's (`resource exhausted (error code: 28, ...)` vs
+    `No space left on device (os error 28)`), as D-015 allows.
+- Stubs: unchanged. Performance notes: none (the extra copy into `blockBuf` is per file
+  output, not per line).
+- Next: **P10R.5** (size limit during repetition compilation). P10R.6 is also unblocked.
