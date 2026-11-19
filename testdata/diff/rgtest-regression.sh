@@ -96,6 +96,11 @@ file foo2 'zzz'
 file bar 'test'
 t -j1 --heading test
 
+# rgtest!(r105_part1)
+scratch
+file foo 'zztest'
+t --vimgrep test
+
 # rgtest!(r105_part2)
 scratch
 file foo 'zztest'

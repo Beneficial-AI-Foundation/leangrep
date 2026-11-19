@@ -18,7 +18,7 @@ Deliberate differences from the Rust:
   with `supported := false`: the parser records them in `LowArgs.unsupported` and
   `checkSupported` (Parse.lean) rejects them after parsing. Their `update` does nothing,
   except for `-f`, `--passthru`, `--count-matches` and `--json`, which core-flag tests of
-  `defs.rs` use. The 43 empty later-tier updates are each marked `STUB` with the Phase 11
+  `defs.rs` use. The 34 empty later-tier updates are each marked `STUB` with the Phase 11
   task that ports the flag (PROGRESS.md "Stubs"); the 13 skip-tier ones are not stubs, they
   stay empty. `--hyperlink-format`'s choices (computed from the printer's aliases in Rust)
   are left empty: it is skip-tier.
@@ -100,8 +100,7 @@ def byteOffset : Flag where
   nameNegated := some "no-byte-offset"
   docCategory := .output
   docShort := "Print the byte offset for each matching line."
-  supported := false
-  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
+  update v args := .ok { args with byteOffset := v.unwrapSwitch }
 
 /-- `--case-sensitive` -/
 def caseSensitive : Flag where
@@ -167,8 +166,10 @@ def contextSeparator : Flag where
   docVariable := some "SEPARATOR"
   docCategory := .output
   docShort := "Set the separator for contextual chunks."
-  supported := false
-  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
+  update v args := .ok { args with contextSeparator := match v with
+    | .switch true => panic! "flag can only be disabled" -- unreachable: the parser gives a value flag only `switch false`, from its negation
+    | .switch false => .disabled
+    | .value s => .new s }
 
 /-- `--count` -/
 def count : Flag where
@@ -247,8 +248,7 @@ def fieldContextSeparator : Flag where
   docVariable := some "SEPARATOR"
   docCategory := .output
   docShort := "Set the field context separator."
-  supported := false
-  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
+  update v args := .ok { args with fieldContextSeparator := .new v.unwrapValue }
 
 /-- `--field-match-separator` (later or skip tier: rejected after parsing) -/
 def fieldMatchSeparator : Flag where
@@ -257,8 +257,7 @@ def fieldMatchSeparator : Flag where
   docVariable := some "SEPARATOR"
   docCategory := .output
   docShort := "Set the field match separator."
-  supported := false
-  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
+  update v args := .ok { args with fieldMatchSeparator := .new v.unwrapValue }
 
 /-- `--file` (later or skip tier: rejected after parsing) -/
 def file : Flag where
@@ -514,8 +513,9 @@ def maxColumns : Flag where
   docVariable := some "NUM"
   docCategory := .output
   docShort := "Omit lines longer than this limit."
-  supported := false
-  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
+  update v args := do
+    let max ← convert.u64 v.unwrapValue
+    return { args with maxColumns := if max == 0 then none else some max }
 
 /-- `--max-columns-preview` (later or skip tier: rejected after parsing) -/
 def maxColumnsPreview : Flag where
@@ -525,7 +525,7 @@ def maxColumnsPreview : Flag where
   docCategory := .output
   docShort := "Show preview for lines exceeding the limit."
   supported := false
-  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
+  update _ args := .ok args -- STUB (P11.4b): the flag is rejected until then
 
 /-- `--max-count` -/
 def maxCount : Flag where
@@ -723,8 +723,7 @@ def null : Flag where
   nameLong := "null"
   docCategory := .output
   docShort := "Print a NUL byte after file paths."
-  supported := false
-  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
+  update _ args := .ok { args with null := true }
 
 /-- `--null-data` (later or skip tier: rejected after parsing) -/
 def nullData : Flag where
@@ -761,8 +760,15 @@ def pathSeparator : Flag where
   docVariable := some "SEPARATOR"
   docCategory := .output
   docShort := "Set the path separator for printing paths."
-  supported := false
-  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
+  update v args := do
+    let s := v.unwrapValue
+    let raw := Cli.unescape s
+    let sep ← if raw.isEmpty then pure none
+      else if raw.size == 1 then pure (some raw[0]!)
+      else throw s!"A path separator must be exactly one byte, but the given separator is \
+        {raw.size} bytes: {s}\nIn some shells on Windows '/' is automatically expanded. \
+        Use '//' instead."
+    return { args with pathSeparator := sep }
 
 /-- `--passthru` (later or skip tier: rejected after parsing) -/
 def passthru : Flag where
@@ -974,8 +980,7 @@ def trim : Flag where
   nameNegated := some "no-trim"
   docCategory := .output
   docShort := "Trim prefix whitespace from matches."
-  supported := false
-  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
+  update v args := .ok { args with trim := v.unwrapSwitch }
 
 /-- `--type` -/
 def type : Flag where
@@ -1056,8 +1061,7 @@ def vimgrep : Flag where
   nameLong := "vimgrep"
   docCategory := .output
   docShort := "Print results in a vim compatible format."
-  supported := false
-  update _ args := .ok args -- STUB (P11.4): the flag is rejected until then
+  update _ args := .ok { args with vimgrep := true }
 
 /-- `--with-filename` -/
 def withFilename : Flag where

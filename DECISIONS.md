@@ -516,7 +516,7 @@ header.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-11.
+the answer.` Numbering continues from Q-12.
 
 - **Q-11 (SCOPE.md, `--hyperlink-format`).** Should the port accept `--hyperlink-format`
   with an empty value or `none`? Both turn hyperlinks off, which is the only thing the port
@@ -524,6 +524,11 @@ the answer.` Numbering continues from Q-11.
   `r428_color_context_path` passes `--hyperlink-format=`; until this is answered it counts
   as not applicable, and the same command without the flag is in
   `testdata/diff/later-color.sh` (session 77, P11.2). Nothing else waits for the answer.
+
+- **Q-12 (PR-3, grapheme segmentation).** Which way should P11.4b get bstr's grapheme
+  clusters for `--max-columns-preview`: port a reader for bstr's precompiled DFA, or write the
+  UAX #29 rules over tables the port already has? PR-3 has both. P11.4b waits for the answer;
+  nothing else does.
 
 (Q-10 was answered as A-9.)
 
@@ -576,3 +581,31 @@ without the bound, so code that reads captures asks for both instances, as `capt
   shape. It changes the matcher crate's central class and its five instances, and gives a
   second path to the same instance. Later code reading captures (the JSON printer, P11.8)
   writes the second binder instead.
+
+### PR-3 Grapheme clusters for `--max-columns-preview`   (2026-11-19, session 79, status: proposed)
+
+`--max-columns-preview` prints the first `-M` grapheme clusters of a long line
+(`standard.rs`, `write_exceeded_line`, through bstr's `grapheme_indices`). bstr finds a
+cluster's end with a precompiled, minimised sparse DFA
+(`bstr-1.13.0/src/unicode/fsm/grapheme_break_fwd.{littleendian,bigendian}.dfa`, 22 KB,
+regex-automata's wire format, run anchored with `try_search_fwd`), and falls back to one
+UTF-8 character when it finds none. The regex the DFA was built from is not in the crate,
+so neither its Unicode version nor whether it has rule GB9c is known. PLAN.md P11.4 was split
+(rule 7): P11.4a is done without the flag; P11.4b waits for this.
+
+- **Option A, read bstr's DFA.** Port only what reading and running that one DFA needs:
+  `dfa/sparse.rs`'s `from_bytes` (header, endianness, version, flags, transitions, start
+  table, special states) and an anchored forward search, with bstr's `decode_grapheme`
+  around it. The bytes are embedded as hex text decoded at first use (D-007). Exact by
+  construction. It amends D-006 ("no DFAs") to "no DFA is built; one prebuilt DFA is read",
+  and is perhaps 300 to 400 lines in `Leangrep/Bstr/`.
+- **Option B, the UAX #29 rules.** Write GB1 to GB13 over the `grapheme_cluster_break` table
+  and `Extended_Pictographic` from `Leangrep/RegexSyntax/UnicodeTables/` (Unicode 16, D-023).
+  About 150 lines and no new data, but it may disagree with bstr's DFA on input that the
+  Unicode versions or GB9c treat differently.
+- Either way the check is the same: golden data from `bstr::ByteSlice::grapheme_indices` on a
+  corpus covering every pair of break classes, produced by `tools/oracle` (bstr is already a
+  dependency there), plus rg on the P11.4b cases.
+- **Recommendation:** A. The flag's output is compared byte for byte with rg, and only A
+  matches bstr by construction; B would need its differences recorded as a known divergence.
+

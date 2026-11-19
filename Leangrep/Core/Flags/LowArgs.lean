@@ -1,4 +1,5 @@
 import Leangrep.Printer.Color
+import Leangrep.Cli.Escape
 
 /-!
 Port of `ripgrep/crates/core/flags/lowargs.rs`: the low-level arguments, one field per flag,
@@ -10,8 +11,9 @@ Deliberate differences from the Rust:
 - Fields of skip-tier flags (SCOPE.md) are left out, since nothing can set them: `encoding`,
   `engine`, `hostname_bin`, `hyperlink_format`, `one_file_system`, `pre`, `pre_glob`,
   `search_zip`. So are `EncodingMode` and `EngineChoice`.
-- Not yet ported, with the later-tier flags that use them (Phase 11): the separators' `new`
-  (they need `unescape_bytes`), `SortMode::supported`.
+- The separators' `new` cannot fail: Rust's "separator must be valid UTF-8" error is for an
+  `OsStr` that is not, and the value here is a `String` (D-008, A-8).
+- Not yet ported, with the later-tier flag that uses it (P11.9): `SortMode::supported`.
 -/
 namespace Leangrep.Core.Flags
 
@@ -117,6 +119,8 @@ structure ContextSeparator where
   sep : Option ByteArray := some "--".toUTF8
   deriving Inhabited
 
+/-- The separator `s`, with its escape sequences unescaped. -/
+def ContextSeparator.new (s : String) : ContextSeparator := { sep := some (Cli.unescape s) }
 def ContextSeparator.disabled : ContextSeparator := { sep := none }
 def ContextSeparator.intoBytes (s : ContextSeparator) : Option ByteArray := s.sep
 
@@ -127,6 +131,9 @@ structure FieldContextSeparator where
 structure FieldMatchSeparator where
   sep : ByteArray := ":".toUTF8
   deriving Inhabited
+
+def FieldContextSeparator.new (s : String) : FieldContextSeparator := { sep := Cli.unescape s }
+def FieldMatchSeparator.new (s : String) : FieldMatchSeparator := { sep := Cli.unescape s }
 
 inductive LoggingMode where
   | debug | trace

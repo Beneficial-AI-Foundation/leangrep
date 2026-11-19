@@ -146,6 +146,14 @@ def test_binary : TestM Unit := do
   parsesTo n ["-a", "--binary"] b .searchAndSuppress
   parsesTo n ["-a", "--no-binary"] b .auto
 
+def test_byte_offset : TestM Unit := do
+  let n := "test_byte_offset"
+  parsesTo n [] (·.byteOffset) false
+  parsesTo n ["--byte-offset"] (·.byteOffset) true
+  parsesTo n ["-b"] (·.byteOffset) true
+  parsesTo n ["--byte-offset", "--no-byte-offset"] (·.byteOffset) false
+  parsesTo n ["--no-byte-offset", "-b"] (·.byteOffset) true
+
 def test_color : TestM Unit := do
   let n := "test_color"
   parsesTo n [] (·.color) .auto
@@ -200,6 +208,19 @@ def test_context : TestM Unit := do
   parsesTo n ["-C5", "-A1", "-B2"] ctx (((d.setBefore 2).setAfter 1).setBoth 5)
   parsesTo n ["-C5", "-A1", "-B2"] lim (some (2, 1))
 
+/-- Rust's last check of the three separator tests passes a value that is not valid UTF-8 and
+expects an error. Arguments are `String` here (D-008), so that value cannot be written. -/
+def test_context_separator : TestM Unit := do
+  let n := "test_context_separator"
+  let get (l : LowArgs) := l.contextSeparator.intoBytes.map (·.toList)
+  parsesTo n [] get (some "--".toUTF8.toList)
+  parsesTo n ["--context-separator", "XYZ"] get (some "XYZ".toUTF8.toList)
+  parsesTo n ["--no-context-separator"] get none
+  parsesTo n ["--context-separator", "XYZ", "--no-context-separator"] get none
+  parsesTo n ["--no-context-separator", "--context-separator", "XYZ"] get
+    (some "XYZ".toUTF8.toList)
+  parsesTo n ["--context-separator", r"\xFF"] get (some [0xFF])
+
 def test_count : TestM Unit := do
   let n := "test_count"
   parsesTo n [] (·.mode) (.search .standard)
@@ -207,6 +228,30 @@ def test_count : TestM Unit := do
   parsesTo n ["-c"] (·.mode) (.search .count)
   parsesTo n ["--count-matches", "--count"] (·.mode) (.search .count)
   parsesTo n ["--count-matches", "-c"] (·.mode) (.search .count)
+
+def test_field_context_separator : TestM Unit := do
+  let n := "test_field_context_separator"
+  let get (l : LowArgs) := l.fieldContextSeparator.sep.toList
+  parsesTo n [] get "-".toUTF8.toList
+  parsesTo n ["--field-context-separator", "XYZ"] get "XYZ".toUTF8.toList
+  parsesTo n ["--field-context-separator=XYZ"] get "XYZ".toUTF8.toList
+  parsesTo n ["--field-context-separator", "XYZ", "--field-context-separator", "ABC"] get
+    "ABC".toUTF8.toList
+  parsesTo n ["--field-context-separator", r"\t"] get "\t".toUTF8.toList
+  parsesTo n ["--field-context-separator", r"\x00"] get [0]
+  parsesTo n ["--field-context-separator", r"\xFF"] get [0xFF]
+
+def test_field_match_separator : TestM Unit := do
+  let n := "test_field_match_separator"
+  let get (l : LowArgs) := l.fieldMatchSeparator.sep.toList
+  parsesTo n [] get ":".toUTF8.toList
+  parsesTo n ["--field-match-separator", "XYZ"] get "XYZ".toUTF8.toList
+  parsesTo n ["--field-match-separator=XYZ"] get "XYZ".toUTF8.toList
+  parsesTo n ["--field-match-separator", "XYZ", "--field-match-separator", "ABC"] get
+    "ABC".toUTF8.toList
+  parsesTo n ["--field-match-separator", r"\t"] get "\t".toUTF8.toList
+  parsesTo n ["--field-match-separator", r"\x00"] get [0]
+  parsesTo n ["--field-match-separator", r"\xFF"] get [0xFF]
 
 def test_files : TestM Unit := do
   let n := "test_files"
@@ -265,6 +310,14 @@ def test_hidden : TestM Unit := do
   parsesTo n ["-.", "--no-hidden"] (·.hidden) false
   parsesTo n ["--no-hidden", "-."] (·.hidden) true
 
+def test_max_columns : TestM Unit := do
+  let n := "test_max_columns"
+  parsesTo n [] (·.maxColumns) none
+  parsesTo n ["--max-columns", "5"] (·.maxColumns) (some 5)
+  parsesTo n ["-M", "5"] (·.maxColumns) (some 5)
+  parsesTo n ["-M5"] (·.maxColumns) (some 5)
+  parsesTo n ["--max-columns", "5", "-M0"] (·.maxColumns) none
+
 def test_max_count : TestM Unit := do
   let n := "test_max_count"
   parsesTo n [] (·.maxCount) none
@@ -317,11 +370,31 @@ def test_no_ignore_vcs : TestM Unit := do
   parsesTo n ["--no-ignore-vcs"] (·.noIgnoreVcs) true
   parsesTo n ["--no-ignore-vcs", "--ignore-vcs"] (·.noIgnoreVcs) false
 
+def test_null : TestM Unit := do
+  let n := "test_null"
+  parsesTo n [] (·.null) false
+  parsesTo n ["--null"] (·.null) true
+  parsesTo n ["-0"] (·.null) true
+
 def test_only_matching : TestM Unit := do
   let n := "test_only_matching"
   parsesTo n [] (·.onlyMatching) false
   parsesTo n ["--only-matching"] (·.onlyMatching) true
   parsesTo n ["-o"] (·.onlyMatching) true
+
+def test_path_separator : TestM Unit := do
+  let n := "test_path_separator"
+  parsesTo n [] (·.pathSeparator) none
+  parsesTo n ["--path-separator", "/"] (·.pathSeparator) (some '/'.toUInt8)
+  parsesTo n ["--path-separator", r"\"] (·.pathSeparator) (some '\\'.toUInt8)
+  parsesTo n ["--path-separator", r"\x00"] (·.pathSeparator) (some 0)
+  parsesTo n ["--path-separator", r"\0"] (·.pathSeparator) (some 0)
+  parsesTo n ["--path-separator", "\x00"] (·.pathSeparator) (some 0)
+  parsesTo n ["--path-separator", "\u0000"] (·.pathSeparator) (some 0)
+  parsesTo n ["--path-separator", r"\x00", "--path-separator=/"] (·.pathSeparator)
+    (some '/'.toUInt8)
+  parseErr n ["--path-separator", "foo"]
+  parseErr n ["--path-separator", r"\\x00"]
 
 def test_pretty : TestM Unit := do
   let n := "test_pretty"
@@ -373,6 +446,12 @@ def test_threads : TestM Unit := do
   parsesTo n ["-j5", "-j10"] (·.threads) (some 10)
   parsesTo n ["-j5", "-j0"] (·.threads) none
 
+def test_trim : TestM Unit := do
+  let n := "test_trim"
+  parsesTo n [] (·.trim) false
+  parsesTo n ["--trim"] (·.trim) true
+  parsesTo n ["--trim", "--no-trim"] (·.trim) false
+
 def test_type : TestM Unit := do
   let n := "test_type"
   let t := (·.typeChanges)
@@ -410,6 +489,11 @@ def test_version : TestM Unit := do
   parsesTo n ["--version"] (·.special) (some .versionLong)
   parsesTo n ["-V", "--version"] (·.special) (some .versionLong)
   parsesTo n ["--version", "-V"] (·.special) (some .versionShort)
+
+def test_vimgrep : TestM Unit := do
+  let n := "test_vimgrep"
+  parsesTo n [] (·.vimgrep) false
+  parsesTo n ["--vimgrep"] (·.vimgrep) true
 
 def test_with_filename : TestM Unit := do
   let n := "test_with_filename"
@@ -459,7 +543,9 @@ def coreLongNames : List String := [
   "max-depth", "files", "help", "version"]
 
 /-- The long names of the later-tier flags ported so far (Phase 11). -/
-def laterLongNames : List String := ["color", "colors", "pretty", "replace"]
+def laterLongNames : List String := ["byte-offset", "color", "colors", "context-separator",
+  "field-context-separator", "field-match-separator", "max-columns", "null", "path-separator",
+  "pretty", "replace", "trim", "vimgrep"]
 
 def accepted (args : List String) : Bool :=
   match parseLowRaw args >>= checkSupported with
@@ -653,11 +739,15 @@ def run : TestM Unit := do
   test_after_context
   test_before_context
   test_binary
+  test_byte_offset
   test_color
   test_colors
   test_column
   test_context
+  test_context_separator
   test_count
+  test_field_context_separator
+  test_field_match_separator
   test_files
   test_files_with_matches
   test_files_without_match
@@ -665,6 +755,7 @@ def run : TestM Unit := do
   test_heading
   test_help
   test_hidden
+  test_max_columns
   test_max_count
   test_max_depth
   test_mmap
@@ -672,16 +763,20 @@ def run : TestM Unit := do
   test_no_ignore_dot
   test_no_ignore_parent
   test_no_ignore_vcs
+  test_null
   test_only_matching
+  test_path_separator
   test_pretty
   test_quiet
   test_replace
   test_text
   test_threads
+  test_trim
   test_type
   test_type_not
   test_unrestricted
   test_version
+  test_vimgrep
   test_with_filename
   test_with_filename_no
   all_flags_known

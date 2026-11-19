@@ -11,10 +11,10 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 |---|---|---|
 | `Leangrep/Searcher.lean` (`searchReaderWith`, `searchSlice`) | A search that needs the multi-line strategy returns an error. | P11.6 |
 | `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable while the searcher refuses multi-line. | P11.7 |
-| `Leangrep/Printer/Standard.lean` (`writeExceededLine`) | `maxColumnsPreview` returns an error (needs grapheme segmentation). | P11.4 |
+| `Leangrep/Printer/Standard.lean` (`writeExceededLine`) | `maxColumnsPreview` returns an error (needs grapheme segmentation). | P11.4b |
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8 |
-| `Leangrep/Core/Flags/Defs.lean` (`byteOffset`, `contextSeparator`, `fieldContextSeparator`, `fieldMatchSeparator`, `maxColumns`, `maxColumnsPreview`, `null`, `pathSeparator`, `trim`, `vimgrep`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.4 |
+| `Leangrep/Core/Flags/Defs.lean` (`maxColumnsPreview`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.4b |
 | `Leangrep/Core/Flags/Defs.lean` (`crlf`, `dfaSizeLimit`, `includeZero`, `noUnicode`, `nullData`, `regexSizeLimit`, `stopOnNonmatch`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.5 |
 | `Leangrep/Core/Flags/Defs.lean` (`multiline`, `multilineDotall`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.7 |
 | `Leangrep/Core/Flags/Defs.lean` (`stats`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.8 |
@@ -3652,3 +3652,67 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Stubs: the two P11.3 rows removed. Performance notes: none added.
 - Next: **P11.4** (Printer options: `-b`, `--vimgrep`, `--trim`, `-M`,
   `--max-columns-preview`, `-0`, the separator flags, `escape.rs`).
+
+### Session 79: 2026-11-19: P11.4a Printer options A
+
+- Split (rule 7): P11.4 became P11.4a and P11.4b in PLAN.md. `--max-columns-preview` needs
+  bstr's grapheme segmentation, which bstr runs on a precompiled sparse DFA whose source regex
+  is not in the crate. The user chose to decide the approach later: DECISIONS.md PR-3 has two
+  options (read bstr's DFA, or the UAX #29 rules over the tables the port has) and Q-12 asks.
+  The original "at least 40 cases" and 12 `standard.rs` tests are shared out between the two;
+  P11.4b also takes `test_max_columns_preview` and three rgtests.
+- Did (`-b`, `--vimgrep`, `--trim`, `-M`, `-0`/`--null`, `--path-separator`,
+  `--context-separator`/`--no-context-separator`, `--field-context-separator`,
+  `--field-match-separator` work):
+  - `Leangrep/Cli/Escape.lean` (new), from `crates/cli/src/escape.rs`: `escape` and `unescape`
+    over `Bstr/Escape.lean`. `escape_os` and `unescape_os` not ported (D-008).
+  - `Leangrep/Core/Flags/LowArgs.lean`: `ContextSeparator.new`, `FieldContextSeparator.new`,
+    `FieldMatchSeparator.new`. Rust's "separator must be valid UTF-8" error cannot happen for
+    a `String` value; the header says so.
+  - `Leangrep/Core/Flags/Defs.lean`: the nine `update`s, as Rust has them, and the nine flags
+    supported. `--path-separator`'s error text is Rust's. `maxColumnsPreview` stays a stub,
+    now labelled P11.4b. The header's count of empty later-tier updates: 34 (was 43).
+  - No printer code changed: `HiArgs` already passed every field to the printers, and the
+    `-M`, `--trim`, `-b` and per-match paths ported in P6.2 passed their tests as written.
+  - Tests: suite `cli-escape` (escape.rs's 11 tests, 27 checks); `defs.rs`'s
+    `test_byte_offset`, `test_context_separator`, `test_field_context_separator`,
+    `test_field_match_separator`, `test_max_columns`, `test_null`, `test_path_separator`,
+    `test_trim`, `test_vimgrep` in `flags`; `standard.rs`'s `trim_ascii`,
+    `trim_ascii_with_line_term`, `byte_offset`, `max_columns`, `max_columns_with_count`,
+    `only_matching_max_columns`, `per_match` in `printer-standard`;
+    `testdata/diff/later-printer.sh` (62 cases, the `-o -b` and `-M 100` cases moved from
+    `later.sh`); 25 rgtests (PLAN.md P11.4a note names them), in Rust's file order.
+- Tests changed, and why (none weakened): `flags`' `laterLongNames` gains the nine flags (the
+  tier check), and `unsupported_rejected` now accepts them with the value `1`. The separator
+  tests' last check in Rust passes a value that is not valid UTF-8 and expects an error; a
+  `String` cannot hold it, so it is not ported (comment on `test_context_separator`).
+- Found:
+  - `byte_offset_only_matching` (`misc.rs`) waited on `-b` too; TESTING.md listed it without
+    a task, and the session plan had missed it. Found by a sweep of `tests/*.rs` for the nine
+    flags, and ported.
+  - PORT_MAP.md's rows for `misc.rs`, `feature.rs` and `regression.rs` had counts from Phase 10;
+    they now match TESTING.md's table.
+  - `-M -1`: rg's message adds Rust's parse error ("invalid digit found in string"); ours does
+    not. Only stderr's presence is compared (D-015).
+- Tests:
+  - `lake build`: `Build completed successfully (285 jobs).`
+  - `lake test`: exit 0, all 37 suites 0 failed. Against session 78: new `cli-escape` 27;
+    `printer-standard` 65 (was 58), `flags` 1499 (1472). Skips unchanged (`automata-nfa` 3,
+    `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh testdata/diff/later-printer.sh testdata/diff/rgtest-misc.sh
+    testdata/diff/rgtest-feature.sh testdata/diff/rgtest-regression.sh`:
+    `difftest: 305 passed, 0 failed`.
+  - `scripts/difftest.sh`: `difftest: 635 passed, 4 failed`; the 4 are `later.sh` (`-L`,
+    `--crlf`, `--no-unicode`, `--max-columns-preview`).
+  - `scripts/lint.sh`: `lint: ok`, 43 `STUB` marker lines (52 less the nine flags).
+  - Mutations, one at a time, then reverted: `exceedsMaxColumns` with `≥` (`printer-standard`
+    2 failed, difftest 3 failed); a tab not trimmed by `trimAsciiPrefix` (difftest 6 failed;
+    no unit test has a tab).
+- Not done, open problems:
+  - P11.4b waits for Q-12.
+  - `r1866` (`-U` with `--vimgrep`) now waits only for P11.7.
+- Stubs: the P11.4 flag row shrinks to `maxColumnsPreview` (P11.4b); the `writeExceededLine`
+  row says P11.4b. Performance notes: none added.
+- Next: **P11.5** (Search options: `--crlf`, `--null-data`, `--passthru`,
+  `--stop-on-nonmatch`, `--count-matches`, `--include-zero`, `--no-unicode`, the size limits).
+  P11.4b is blocked on the user.

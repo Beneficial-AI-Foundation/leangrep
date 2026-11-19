@@ -151,6 +151,11 @@ file file1.HTML 'Sherlock'
 file file2.html 'Sherlock'
 t --glob '*.html' Sherlock
 
+# rgtest!(byte_offset_only_matching)
+scratch
+file sherlock "$SHERLOCK"
+t -b -o Sherlock
+
 # rgtest!(count)
 scratch
 file sherlock "$SHERLOCK"
@@ -337,6 +342,21 @@ scratch
 file sherlock "$SHERLOCK"
 filef hay 'foo\0bar\nfoo\0baz\n'
 t -uuu foo
+
+# rgtest!(vimgrep)
+scratch
+file sherlock "$SHERLOCK"
+t --vimgrep 'Sherlock|Watson'
+
+# rgtest!(vimgrep_no_line)
+scratch
+file sherlock "$SHERLOCK"
+t --vimgrep -N 'Sherlock|Watson'
+
+# rgtest!(vimgrep_no_line_no_column)
+scratch
+file sherlock "$SHERLOCK"
+t --vimgrep -N --no-column 'Sherlock|Watson'
 
 # rgtest!(binary_convert)
 scratch

@@ -22,14 +22,11 @@ Deliberate differences from Rust:
 - STUB: the multi-line sink paths (`sink_fast_multi_line`, `sink_slow_multi_line` and the two
   after it) return an error; the searcher refuses multi-line searches before any sink call
   (P11.6, P11.7). `--max-columns-preview` (grapheme segmentation) returns an error too
-  (P11.4).
+  (P11.4b; the CLI rejects the flag first).
 - `StandardImpl`'s writes run in `W`, a state over the printer's `CounterWriter` (Rust's
   `RefCell`), with `Except` for the matcher's errors and the stubs. A sink event runs one and
   stores the writer back in the sink's `Standard`.
 - `StandardImpl`'s field `sink` is `printerSink`: its method `sink` takes the name.
-- Ported but not tested yet, and unreachable from the CLI, whose flags for them are later
-  tier: `max_columns` (`-M`), `trim_ascii` (`--trim`), `byte_offset` (`-b`) and `per_match`
-  (`--vimgrep`). P11.4 ports their `standard.rs` tests (PLAN.md names them).
 - `u64` offsets and counts are `Nat` (D-021).
 -/
 namespace Leangrep.Printer
@@ -223,7 +220,7 @@ def writeColoredMatches (self : StandardImpl M) (bytes : ByteArray) (line : Matc
 
 def writeExceededLine (self : StandardImpl M) : W Unit := do
   if self.config.maxColumnsPreview then
-    -- STUB: `--max-columns-preview` needs grapheme segmentation (P11.4).
+    -- STUB: `--max-columns-preview` needs grapheme segmentation (P11.4b).
     throw "--max-columns-preview is not implemented yet"
   if self.sunk.originalMatches.isEmpty || self.config.onlyMatching then
     if self.isContext then write "[Omitted long context line]".toUTF8

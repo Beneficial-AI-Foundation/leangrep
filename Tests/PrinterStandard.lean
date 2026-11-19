@@ -222,6 +222,20 @@ For the Doctor Watsons of this world, as opposed to the Sherlock
 be, to a very large extent, the result of luck. Sherlock Holmes
 "
 
+  -- trim_ascii
+  checkEq "trim_ascii"
+    (contents (search noLineNumber "Watson" (build { trimAscii := true }) (haystack := "   Watson")))
+    "Watson
+"
+
+  -- trim_ascii_with_line_term
+  checkEq "trim_ascii_with_line_term"
+    (contents (search { lineNumber := true, beforeContext := 1 } "Watson"
+      (build { trimAscii := true }) (haystack := "\n   Watson")))
+    "1-
+2:Watson
+"
+
   -- line_number
   checkEq "line_number" (contents (search { lineNumber := true } "Watson" (build {})))
     "1:For the Doctor Watsons of this world, as opposed to the Sherlock
@@ -232,6 +246,28 @@ be, to a very large extent, the result of luck. Sherlock Holmes
   checkEq "column_number" (contents (search noLineNumber "Watson" (build { column := true })))
     "16:For the Doctor Watsons of this world, as opposed to the Sherlock
 12:but Doctor Watson has to have it taken out for him and dusted,
+"
+
+  -- byte_offset
+  checkEq "byte_offset"
+    (contents (search noLineNumber "Watson" (build { byteOffset := true })))
+    "0:For the Doctor Watsons of this world, as opposed to the Sherlock
+258:but Doctor Watson has to have it taken out for him and dusted,
+"
+
+  -- max_columns
+  checkEq "max_columns"
+    (contents (search noLineNumber "ash|dusted" (build { maxColumns := some 63 })))
+    "[Omitted long matching line]
+but Doctor Watson has to have it taken out for him and dusted,
+"
+
+  -- max_columns_with_count
+  checkEq "max_columns_with_count"
+    (contents (search noLineNumber "cigar|ash|dusted"
+      (build { stats := true, maxColumns := some 63 })))
+    "[Omitted long line with 2 matches]
+but Doctor Watson has to have it taken out for him and dusted,
 "
 
   -- reports_binary
@@ -323,9 +359,27 @@ and exhibited clearly, with a label attached.
 3:49:Sherlock
 "
 
+  -- only_matching_max_columns
+  checkEq "only_matching_max_columns"
+    (contents (search { lineNumber := true } "Doctor Watsons|Sherlock"
+      (build { onlyMatching := true, maxColumns := some 10, column := true })))
+    "1:9:[Omitted long matching line]
+1:57:Sherlock
+3:49:Sherlock
+"
+
+  -- per_match
+  checkEq "per_match"
+    (contents (search { lineNumber := true } "Doctor Watsons|Sherlock"
+      (build { perMatch := true, column := true })))
+    "1:9:For the Doctor Watsons of this world, as opposed to the Sherlock
+1:57:For the Doctor Watsons of this world, as opposed to the Sherlock
+3:49:be, to a very large extent, the result of luck. Sherlock Holmes
+"
+
   -- replacement_passthru, replacement, replacement_max_columns, replacement_only_matching,
   -- replacement_per_match. Not ported here: replacement_max_columns_preview1/2
-  -- (`maxColumnsPreview` is a stub, P11.4) and the three replacement_multi_line* (P11.7).
+  -- (`maxColumnsPreview` is a stub, P11.4b) and the three replacement_multi_line* (P11.7).
   let doctah : Option ByteArray := some "doctah $1 MD".toUTF8
   let pat := "Sherlock|Doctor (\\w+)"
   checkEq "replacement_passthru"

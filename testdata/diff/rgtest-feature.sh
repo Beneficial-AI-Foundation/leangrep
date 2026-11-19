@@ -38,6 +38,32 @@ scratch
 file sherlock "$SHERLOCK"
 t -S sherlock
 
+# rgtest!(f89_files_with_matches)
+scratch
+file sherlock "$SHERLOCK"
+t --null --files-with-matches Sherlock
+
+# rgtest!(f89_files_without_match)
+scratch
+file sherlock "$SHERLOCK"
+file file.py 'foo'
+t --null --files-without-match Sherlock
+
+# rgtest!(f89_count)
+scratch
+file sherlock "$SHERLOCK"
+t --null --count Sherlock
+
+# rgtest!(f89_files)
+scratch
+file sherlock "$SHERLOCK"
+t --null --files
+
+# rgtest!(f89_match)
+scratch
+file sherlock "$SHERLOCK"
+t --null -C1 Sherlock
+
 # rgtest!(f109_max_depth)
 scratch
 file one/pass 'far'
@@ -53,6 +79,21 @@ t --smart-case --case-sensitive test
 scratch
 file foo 'tEsT'
 t --ignore-case --case-sensitive test
+
+# rgtest!(f129_matches)
+scratch
+filef foo 'test\ntest abcdefghijklmnopqrstuvwxyz test'
+t -M26 test
+
+# rgtest!(f129_context)
+scratch
+filef foo 'test\nabcdefghijklmnopqrstuvwxyz'
+t -M20 -C1 test
+
+# rgtest!(f129_replace)
+scratch
+filef foo 'test\ntest abcdefghijklmnopqrstuvwxyz test'
+t -M26 -rfoo test
 
 # rgtest!(f159_max_count)
 scratch
@@ -71,6 +112,16 @@ scratch
 file foo 'test'
 t --column test
 
+# rgtest!(f275_pathsep)
+scratch
+file foo/bar 'test'
+t test --path-separator Z
+
+# rgtest!(f419_zero_as_shortcut_for_null)
+scratch
+file sherlock "$SHERLOCK"
+t -0 --count Sherlock
+
 # rgtest!(f948_exit_code_match)
 scratch
 file sherlock "$SHERLOCK"
@@ -86,11 +137,39 @@ scratch
 file sherlock "$SHERLOCK"
 t '*'
 
+# rgtest!(f917_trim)
+scratch
+filef sherlock 'zzz\n    For the Doctor Watsons of this world, as opposed to the Sherlock\n  Holmeses, success in the province of detective work must always\n\tbe, to a very large extent, the result of luck. Sherlock Holmes\n     can extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\n and exhibited clearly, with a label attached.\n'
+t -n -B1 -A2 --trim Holmeses sherlock
+
+# rgtest!(f917_trim_match)
+scratch
+filef sherlock 'zzz\n    For the Doctor Watsons of this world, as opposed to the Sherlock\n  Holmeses, success in the province of detective work must always\n\tbe, to a very large extent, the result of luck. Sherlock Holmes\n     can extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\n and exhibited clearly, with a label attached.\n'
+t -n -B1 -A2 --trim '\s+Holmeses' sherlock
+
 # rgtest!(f1404_nothing_searched_warning)
 scratch
 file .ignore 'ignored-dir/**'
 file ignored-dir/foo 'needle'
 t needle
+
+# rgtest!(f1842_field_context_separator)
+scratch
+file sherlock "$SHERLOCK"
+t -n -A1 'Doctor Watsons' sherlock
+t --field-context-separator '!' -n -A1 'Doctor Watsons' sherlock
+t --field-context-separator '!!' -n -A1 'Doctor Watsons' sherlock
+t --field-context-separator '\x7F' -n -A1 'Doctor Watsons' sherlock
+t --field-context-separator '' -n -A1 'Doctor Watsons' sherlock
+
+# rgtest!(f1842_field_match_separator)
+scratch
+file sherlock "$SHERLOCK"
+t -n 'Doctor Watsons' sherlock
+t --field-match-separator '!' -n 'Doctor Watsons' sherlock
+t --field-match-separator '!!' -n 'Doctor Watsons' sherlock
+t --field-match-separator '\x7F' -n 'Doctor Watsons' sherlock
+t --field-match-separator '' -n 'Doctor Watsons' sherlock
 
 # rgtest!(f2288_context_partial_override)
 scratch
@@ -120,6 +199,26 @@ file test '1
 '
 t -A2 -C1 5 test
 
+# rgtest!(no_context_sep)
+scratch
+filef test 'foo\nctx\nbar\nctx\nfoo\nctx'
+t -A1 --no-context-separator foo test
+
+# rgtest!(no_context_sep_overrides)
+scratch
+filef test 'foo\nctx\nbar\nctx\nfoo\nctx'
+t -A1 --context-separator AAA --no-context-separator foo test
+
+# rgtest!(no_context_sep_overridden)
+scratch
+filef test 'foo\nctx\nbar\nctx\nfoo\nctx'
+t -A1 --no-context-separator --context-separator AAA foo test
+
+# rgtest!(context_sep)
+scratch
+filef test 'foo\nctx\nbar\nctx\nfoo\nctx'
+t -A1 --context-separator AAA foo test
+
 # rgtest!(context_sep_default)
 scratch
 file test 'foo
@@ -129,3 +228,8 @@ ctx
 foo
 ctx'
 t -A1 foo test
+
+# rgtest!(context_sep_empty)
+scratch
+filef test 'foo\nctx\nbar\nctx\nfoo\nctx'
+t -A1 --context-separator '' foo test

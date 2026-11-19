@@ -1271,15 +1271,32 @@ ported rgtests print `0 failed`, plus the unit tests named.
   second half of `regression_crlf_preserve`; `replacement_max_columns_preview1/2` wait for
   P11.4 and `replacement_multi_line*` for P11.7. `Printer/Api.lean`'s `sinkImpl` gained
   `[Matcher.Captures Caps]` (DECISIONS.md PR-2, A-11). `later.sh` had no replace case.
-- **P11.4 `[ ]` Printer options.** `-b`, `--vimgrep`, `--trim`, `-M`,
-  `--max-columns-preview`, `-0`, the four separator flags, with `crates/cli/src/escape.rs`.
-  At least 40 cases, plus the matching `standard.rs` unit tests in `printer-standard`:
-  `trim_ascii`, `trim_ascii_with_line_term`, `byte_offset`, `max_columns`,
-  `max_columns_preview`, `max_columns_with_count`, `max_columns_with_count_preview_no_match`,
+- **P11.4 Printer options.** Split in session 79 into P11.4a and P11.4b:
+  `--max-columns-preview` needs bstr's grapheme segmentation, which bstr runs on a precompiled
+  DFA (DECISIONS.md PR-3). The original line asked for at least 40 cases and the 12
+  `standard.rs` tests below; the two parts share them out. The `-M`, `--trim`, `-b` and
+  per-match paths of `Printer/Standard.lean` were ported in P6.2 and have no test until these
+  (P10R.8).
+- **P11.4a `[x]` Printer options A.** `-b`, `--vimgrep`, `--trim`, `-M`, `-0`, the four
+  separator flags (`--context-separator`, `--field-context-separator`,
+  `--field-match-separator`, `--path-separator`), with `crates/cli/src/escape.rs`. Done when:
+  `testdata/diff/later-printer.sh` has at least 35 cases and prints `0 failed`, the rgtests
+  of these flags print `0 failed`, `lake test -- cli-escape` passes `escape.rs`'s tests, `flags`
+  passes the `defs.rs` tests of the nine flags, and `printer-standard` passes `trim_ascii`,
+  `trim_ascii_with_line_term`, `byte_offset`, `max_columns`, `max_columns_with_count`,
+  `only_matching_max_columns`, `per_match`. Depends on: P9.5.
+  Note (session 79): `testdata/diff/later-printer.sh` has 62 cases (2 moved from `later.sh`).
+  Ported rgtests: 25 (`byte_offset_only_matching`, the three `vimgrep*`, the five `f89_*`,
+  `f129_matches`, `f129_context`, `f129_replace`, `f275_pathsep`,
+  `f419_zero_as_shortcut_for_null`, `f917_trim`, `f917_trim_match`, the two `f1842_*`, the five
+  `*context_sep*` but `context_sep_default`, `r105_part1`). `cli-escape` has escape.rs's 11
+  tests (27 checks). No printer code changed: the P6.2 paths passed as ported.
+- **P11.4b `[ ]` Printer options B.** `--max-columns-preview` with grapheme segmentation.
+  At least 5 cases with the flag, `defs.rs`'s `test_max_columns_preview`, the rgtests
+  `f1078_max_columns_preview1`, `f1078_max_columns_preview2`, `f917_trim_max_columns_matches`,
+  and in `printer-standard`: `max_columns_preview`, `max_columns_with_count_preview_no_match`,
   `max_columns_with_count_preview_one_match`, `max_columns_with_count_preview_two_matches`,
-  `only_matching_max_columns`, `only_matching_max_columns_preview`, `per_match`. The `-M`,
-  `--trim`, `-b` and per-match paths of `Printer/Standard.lean` were ported in P6.2 and have
-  no test until these (P10R.8). Depends on: P9.5.
+  `only_matching_max_columns_preview`. Depends on: P11.4a, and the user's answer to Q-12.
 - **P11.5 `[ ]` Search options.** `--crlf`, `--null-data`, `--passthru`,
   `--stop-on-nonmatch`, `--count-matches`, `--include-zero`, `--no-unicode`,
   `--regex-size-limit`, `--dfa-size-limit`. At least 35 cases, among them rgtest

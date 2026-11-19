@@ -375,7 +375,7 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (6), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (18 at P10.3), `rgtest-binary.sh` (20 at P10.6). The counts above were
+`core-edge.sh` (30), `later.sh` (4 at P11.4a), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (62 at P11.4a), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (18 at P10.3), `rgtest-binary.sh` (20 at P10.6). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total.
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
@@ -469,9 +469,9 @@ one column.
 
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
-| `misc.rs` | 95 | 60 (P10.1, P10.2; 4 in P11.3) | 24 | 11 |
-| `feature.rs` | 82 | 18 (P10.3) | 56 | 8 |
-| `regression.rs` | 110 | 76 (P10.4, P10.5; 2 in P11.2, 3 in P11.3) | 28 | 6 |
+| `misc.rs` | 95 | 64 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a) | 20 | 11 |
+| `feature.rs` | 82 | 38 (P10.3; 20 in P11.4a) | 36 | 8 |
+| `regression.rs` | 110 | 77 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a) | 27 | 6 |
 | `binary.rs` | 29 | 20 (P10.6) | 1 | 8 |
 | `multiline.rs` | 8 | 0 | 8 | 0 |
 | `json.rs` | 9 | 0 | 9 | 0 |
@@ -481,15 +481,14 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
 - `misc.rs`, first 48: `file_type_clear`, `file_type_add`,
   `file_type_add_compose` (`--type-clear`, `--type-add`); `glob_case_insensitive`,
   `glob_always_case_insensitive` (`--iglob`, `--glob-case-insensitive`);
-  `byte_offset_only_matching` (`-b`); `count_matches`, `count_matches_inverted`
+  `count_matches`, `count_matches_inverted`
   (`--count-matches`); `include_zero`, `include_zero_override` (`--include-zero`);
   `max_filesize_parse_error_length`, `max_filesize_parse_error_suffix` (`--max-filesize`; they
   only check that stderr is non-empty, which the "flag is not supported" error would pass by
   accident).
 - `misc.rs`, remaining 47 (P10.2): `max_filesize_parse_no_suffix`,
   `max_filesize_parse_k_suffix`, `max_filesize_parse_m_suffix`, `max_filesize_suffix_overflow`
-  (`--max-filesize`, P11.9); `symlink_follow` (`-L`, P11.9); `vimgrep`, `vimgrep_no_line`,
-  `vimgrep_no_line_no_column` (`--vimgrep`, P11.4); `type_list` (`--type-list`, P11.10);
+  (`--max-filesize`, P11.9); `symlink_follow` (`-L`, P11.9); `type_list` (`--type-list`, P11.10);
   `sort_files`, `sort_accessed`, `sortr_accessed` (`--sort`, `--sortr`, P11.9).
 - `feature.rs` (P10.3): `f1_utf16_auto`, `f1207_auto_encoding` (UTF-16 BOM transcoding,
   P11.14); `f7`, `f7_stdin` (`-f`, P11.11); `f196_persistent_config` (`RIPGREP_CONFIG_PATH`,
@@ -498,17 +497,10 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `f45_precedence_internal` (`--ignore-file`, P11.10); `f1414_no_require_git`,
   `f1420_no_ignore_exclude`, `f1466_no_ignore_files`, `f1138_no_ignore_dot` (`--sort` with
   P11.10's flags; P11.9 and P11.10); `f263_sort_files`, `f263_sort_files_reverse`,
-  `f2361_sort_nested_files` (`--sort-files`, `--sortr`, `--sort`, P11.9); `f89_files_with_matches`,
-  `f89_files_without_match`, `f89_count`, `f89_files`, `f89_match`,
-  `f419_zero_as_shortcut_for_null` (`--null`, `-0`, P11.4); `f275_pathsep`
-  (`--path-separator`, P11.4); `f129_matches`, `f129_context`, `f1078_max_columns_preview1`
-  (`-M`, `--max-columns-preview`, P11.4); `f917_trim`, `f917_trim_match`,
-  `f917_trim_max_columns_normal` (`--trim`, P11.4); `f1842_field_context_separator`,
-  `f1842_field_match_separator`, `no_context_sep`, `no_context_sep_overrides`,
-  `no_context_sep_overridden`, `context_sep`, `context_sep_empty` (separator flags, P11.4);
-  `f129_replace`, `f1078_max_columns_preview2` (`-r` with `-M`; `-r` is ported, P11.3, `-M` waits for P11.4);
-  `f917_trim_max_columns_matches` (`--trim`, `-M` and `--max-columns-preview` with `--color`,
-  P11.4; colour itself is ported); `f917_trim_multi_standard`,
+  `f2361_sort_nested_files` (`--sort-files`, `--sortr`, `--sort`, P11.9); `f1078_max_columns_preview1`,
+  `f1078_max_columns_preview2`, `f917_trim_max_columns_normal`, `f917_trim_max_columns_matches`
+  (`--max-columns-preview`, P11.4b; the other flags they use are ported);
+  `f917_trim_multi_standard`,
   `f917_trim_max_columns_multi_standard`, `f917_trim_max_columns_multi_only_matching`,
   `f917_trim_max_columns_multi_per_match`, `f416_crlf_multiline` (`-U`, P11.7);
   `f362_dfa_size_limit`, `f362_exceeds_regex_size_limit` (size limits, P11.5); `f416_crlf`,
@@ -517,7 +509,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `stop_on_nonmatch` (`--stop-on-nonmatch`, P11.5); `f411_single_threaded_search_stats`,
   `f411_parallel_search_stats`, `f411_single_threaded_quiet_search_stats`,
   `f411_parallel_quiet_search_stats` (`--stats`, P11.8).
-- `regression.rs`, first 55 (P10.4): `r105_part1` (`--vimgrep`, P11.4); `r210` (a file name
+- `regression.rs`, first 55 (P10.4): `r210` (a file name
   that is not valid UTF-8, P11.15); `r228` (`--ignore-file`, P11.10; it only checks the exit
   code, which the "flag is not supported" error would pass by accident); `r391` (`--follow`,
   P11.9); `r693_context_in_contextless_mode` (`--sort-files`, P11.9); `r900` (`-f`, P11.11).
@@ -527,7 +519,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `r1878`, `r2095`, `r2208`, `r3180_look_around_panic` (`-U`, some with `-r`, P11.7);
   `r1389_bad_symlinks_no_biscuit`,
   `r1446_respect_excludes_in_worktree`, `r2198` (`--sort`, P11.9); `r1765` (`--crlf` with
-  `--color`, P11.5; colour itself is ported); `r1866` (`--multiline` with `--vimgrep`, P11.7 and P11.4);
+  `--color`, P11.5; colour itself is ported); `r1866` (`--multiline` with `--vimgrep`, P11.7);
   `r1868_context_passthru_override` (`--passthru`, P11.5); `r2094` (`--multiline`,
   `--passthru`, `--replace`, P11.7); `r2574` (`--no-unicode`, P11.5);
   `r2658_null_data_line_regexp` (`--null-data`, P11.5); `r2944_incorrect_bytes_searched`
