@@ -186,7 +186,7 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
 - `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
 - Subcommands: `syntax` (P2.1), `unicode-class` (P2.8), `nfa` (P3.7), `glob` (P7.2) and
-  `sparse-dfa` (P15.3), below. Add a subcommand when a task needs one, add its line to
+  `sparse-dfa` (P15.3), `dfa-search` (P15.4), below. Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
   64-bit hash; the Lean test hashes its own output the same way.
@@ -318,6 +318,23 @@ corruptions go at the end of the script's list.
 | `has_empty`, `is_utf8`, `is_always_start_anchored` | The flags. |
 | `universal_unanchored`, `universal_anchored` | `universal_start_state`, or `null`. |
 
+### `dfa-search.jsonl` (suite `automata-dfa`)
+
+Corpus: `scripts/dfa-search-corpus.py`. One line per search, tab-separated: a file of
+`testdata/dfa/`, `fwd` or `rev`, the anchored mode `yes` or `no`, earliest `0` or `1`, the span's
+start and end, the haystack in hex. 23 haystacks (ASCII, multi-byte scalars, combining marks,
+regional indicators, CRLF, Hangul, a ZWJ sequence, invalid UTF-8 at the start, middle and end,
+empty), each on the forward grapheme and word DFAs (`try_search_fwd`) and the reverse grapheme
+DFA (`try_search_rev`), anchored, over the whole haystack, every start to the end, 0 to every
+end, and `1..len-1`, with earliest on every other span; then 9 unanchored searches. 1083
+records.
+
+| Field | Meaning |
+|---|---|
+| `file`, `dir`, `anchored`, `earliest`, `start`, `end`, `haystack` | The corpus line. |
+| `match` | `[pattern, offset]` of the half match, or `null`. |
+| or `error` | The `MatchError`'s `Display` (PLAN.md said `Debug`; `Display` is what the port already has, and tells the same). |
+
 ### Planned golden files and test data (session 80; PLAN.md Phases 14 to 16)
 
 Nothing in this table exists yet. The task named builds the subcommand, adds its line to
@@ -326,7 +343,6 @@ Nothing in this table exists yet. The task named builds the subcommand, adds its
 | File | Subcommand | Task | Corpus | Compared with |
 |---|---|---|---|---|
 | `nfa.jsonl`, regenerated | `nfa`, no longer dropping the "transition equivalence classes" line | P15.6 | unchanged | `NFA.toDebug`, now with that line: the byte classes of every NFA in the corpus. |
-| `dfa-search.jsonl` | `dfa-search` | P15.4 | `scripts/dfa-search-corpus.py`: file, direction, anchored, earliest, span, haystack | `try_search_fwd` and `try_search_rev`: the half match, none, or the error. |
 | `graphemes.jsonl` | `graphemes` | P15.5 | `scripts/grapheme-corpus.py`, from the reference's Unicode tables | `bstr::ByteSlice::grapheme_indices`: the end offset of each cluster. |
 | `dfa.jsonl` | `dfa` | P16.1, extended by P16.2 to P16.4 | `scripts/dfa-corpus.txt`, by hand: options and patterns | The dense DFA's `Debug` form (length and hash), its state length or build error; from P16.4 also the serialised bytes (length and hash) of the dense DFA and of its sparse form. |
 

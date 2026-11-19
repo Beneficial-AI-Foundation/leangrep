@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate golden data with tools/oracle (TESTING.md section 3). Needs ./reference and cargo.
 # Usage: scripts/gen-golden.sh [NAME...]   (default: all; names: syntax, unicode-class, nfa, glob,
-#        sparse-dfa)
+#        sparse-dfa, dfa-search)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -9,7 +9,7 @@ cargo build --quiet --offline --locked --release --manifest-path tools/oracle/Ca
 oracle=tools/oracle/target/release/oracle
 
 names=("$@")
-[ $# -gt 0 ] || names=(syntax unicode-class nfa glob sparse-dfa)
+[ $# -gt 0 ] || names=(syntax unicode-class nfa glob sparse-dfa dfa-search)
 for name in "${names[@]}"; do
   case $name in
     syntax) python3 -I scripts/syntax-corpus.py | "$oracle" syntax > testdata/golden/syntax.jsonl ;;
@@ -19,6 +19,8 @@ for name in "${names[@]}"; do
     glob) python3 -I scripts/glob-corpus.py | "$oracle" glob > testdata/golden/glob.jsonl ;;
     sparse-dfa) python3 -I scripts/sparse-dfa-corpus.py | "$oracle" sparse-dfa \
       > testdata/golden/sparse-dfa.jsonl ;;
+    dfa-search) python3 -I scripts/dfa-search-corpus.py | "$oracle" dfa-search \
+      > testdata/golden/dfa-search.jsonl ;;
     *) echo "gen-golden: unknown name: $name" >&2; exit 2 ;;
   esac
   echo "testdata/golden/$name.jsonl: $(wc -l < "testdata/golden/$name.jsonl") records"

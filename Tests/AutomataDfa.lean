@@ -3,6 +3,7 @@ import Leangrep.RegexAutomata.Dfa.Special
 import Leangrep.RegexAutomata.Dfa.Start
 import Leangrep.RegexAutomata.Dfa.Dense
 import Leangrep.RegexAutomata.Dfa.Sparse
+import Leangrep.RegexAutomata.Dfa.Search
 import Tests.Harness
 import Tests.Golden
 
@@ -16,6 +17,10 @@ layout and on one layout per error branch of `validate`; `StartByteMap`, `StartK
 P15.3: the sparse DFAs of `testdata/dfa/` read by `Sparse.DFA.fromBytes` against
 `testdata/golden/sparse-dfa.jsonl` (whole files, prefixes, corruptions), and the methods of the
 `Automaton` impl that are not searches on the grapheme DFA.
+
+P15.4: `trySearchFwd` and `trySearchRev` on the three DFAs against
+`testdata/golden/dfa-search.jsonl` (corpus `scripts/dfa-search-corpus.py`); the accelerator
+searches, which these DFAs never run, and the quit error of a start state, directly.
 -/
 namespace Tests.AutomataDfa
 open Leangrep.RegexAutomata (Input StateID PatternID Anchored)
@@ -358,6 +363,75 @@ def sparseMethods : TestM Unit := do
   checkEq "StartError text" (toString (StartError.unsupportedAnchored .yes))
     "error computing start state because anchored searches are not supported or enabled"
 
+open Leangrep.RegexAutomata.Dfa (Automaton)
+open Leangrep.RegexAutomata.Dfa.Accel (findFwd findRev)
+open Leangrep.RegexAutomata.Dfa.Automaton (trySearchFwd trySearchRev)
+
+/-- A search result as the golden file writes it. -/
+def searchResult : Except Leangrep.RegexAutomata.MatchError (Option Leangrep.RegexAutomata.HalfMatch) → String
+  | .ok none => "null"
+  | .ok (some hm) => s!"match {hm.pattern.asUsize} {hm.offset}"
+  | .error e => s!"error {e}"
+
+/-- The same from a golden record. -/
+def expectedSearch (j : Json) : Except String String := do
+  if let .ok e := j.getObjValAs? String "error" then return s!"error {e}"
+  let m ← j.getObjVal? "match"
+  if m.isNull then return "null"
+  let #[p, o] ← m.getArr? | throw "bad match"
+  return s!"match {← p.getNat?} {← o.getNat?}"
+
+/-- Every record of `dfa-search.jsonl`: the search gives Rust's result. -/
+def searchGolden : TestM Unit := do
+  let records ← Golden.load "dfa-search"
+  let mut dfas : Std.HashMap String DFA := {}
+  let mut n := 0
+  let mut unanchored := 0
+  for j in records do
+    let r : Except String _ := do
+      pure (← j.getObjValAs? String "file", ← j.getObjValAs? String "dir",
+        ← j.getObjValAs? String "anchored", ← j.getObjValAs? Bool "earliest",
+        ← j.getObjValAs? Nat "start", ← j.getObjValAs? Nat "end",
+        ← j.getObjValAs? String "haystack", ← expectedSearch j)
+    let .ok (file, dir, anchored, earliest, start, «end», hex, expected) := r
+      | fail "dfa-search record" j.compress
+    let dfa ← match dfas[file]? with
+      | some d => pure d
+      | none =>
+        let .ok (d, _) := DFA.fromBytes (← dfaFile file) | do
+          fail "dfa-search" s!"{file} does not read"; continue
+        dfas := dfas.insert file d
+        pure d
+    let input := (((Input.new (unhex hex)).setRange start «end»).setAnchored
+      (if anchored == "yes" then .yes else .no)).setEarliest earliest
+    let got := if dir == "fwd" then trySearchFwd dfa input else trySearchRev dfa input
+    checkEq s!"dfa-search {file} {dir} {anchored} {earliest} {start}..{«end»} {hex}"
+      (searchResult got) expected
+    n := n + 1
+    if anchored == "no" then unanchored := unanchored + 1
+  check s!"dfa-search: at least 600 searches ({n})" (n ≥ 600)
+  check s!"dfa-search: unanchored searches ({unanchored})" (unanchored ≥ 3)
+
+/-- The accelerator searches (`dfa/accel.rs`), and a start state's quit error. -/
+def accelAndQuit : TestM Unit := do
+  let hay := "abcabc".toUTF8
+  checkEq "accel find_fwd" ([bytes [0x63], bytes [0x63, 0x62], bytes [0x7A, 0x79, 0x63]].map
+    (findFwd · hay 3)) [some 5, some 4, some 5]
+  checkEq "accel find_fwd none" (findFwd (bytes [0x7A]) hay 0) none
+  checkEq "accel find_rev" ([bytes [0x61], bytes [0x63, 0x62], bytes [0x7A, 0x79, 0x61]].map
+    (findRev · hay 3)) [some 0, some 2, some 0]
+  checkEq "accel find_rev none" (findRev (bytes [0x61]) hay 0) none
+  let buf ← dfaFile "grapheme_break_fwd.littleendian.dfa"
+  match DFA.fromBytes (buf.set! 22388 1) with
+  | .error e => fail "quit set" s!"{e}"
+  | .ok (q, _) =>
+    let input := ((Input.new (bytes [0x61, 0, 0x62])).setRange 2).setAnchored .yes
+    checkEq "try_search_fwd after a quit byte"
+      (searchResult (trySearchFwd q input))
+      "error quit search after observing byte \\x00 at offset 1"
+    checkEq "try_search_fwd, quit byte not looked behind"
+      (searchResult (trySearchFwd q (input.setRange 0))) "match 0 1"
+
 def run : TestM Unit := do
   startTests
   startByteMapTests
@@ -369,5 +443,7 @@ def run : TestM Unit := do
   kindAndFlags
   sparseGolden
   sparseMethods
+  searchGolden
+  accelAndQuit
 
 end Tests.AutomataDfa

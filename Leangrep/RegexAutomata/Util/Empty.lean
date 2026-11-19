@@ -13,8 +13,7 @@ point in UTF-8 mode, so moving the start forward by one byte cannot skip a real 
 Deliberate differences from Rust:
 - The search `find` runs in a monad `m` (Rust: an `FnMut` closure owning the engine's
   cache), with errors through `ExceptT`.
-- `skip_splits_rev` is not ported: only reverse searches use it, and there are none (D-006).
-  `skipSplits` keeps Rust's `forward` flag.
+- `skip_splits_rev` came with P15.4, for the DFA's reverse search.
 -/
 namespace Leangrep.RegexAutomata.Util.Empty
 
@@ -49,5 +48,11 @@ def skipSplitsFwd [Monad m] (input : Input) (initValue : T) (matchOffset : Nat)
     (find : Input → ExceptT MatchError m (Option (T × Nat))) :
     ExceptT MatchError m (Option T) :=
   skipSplits true input initValue matchOffset find
+
+/-- `skipSplits` for a reverse search, where `matchOffset` is the start of the match. -/
+def skipSplitsRev [Monad m] (input : Input) (initValue : T) (matchOffset : Nat)
+    (find : Input → ExceptT MatchError m (Option (T × Nat))) :
+    ExceptT MatchError m (Option T) :=
+  skipSplits false input initValue matchOffset find
 
 end Leangrep.RegexAutomata.Util.Empty

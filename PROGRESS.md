@@ -4038,3 +4038,41 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Not done, open problems: none for this task.
 - Stubs: unchanged. Performance notes: none added.
 - Next: **P15.4** (the `Automaton` class and the DFA search).
+
+### Session 86: 2026-11-19: P15.4 The `Automaton` class and the DFA search
+
+- Did:
+  - `Dfa/Automaton.lean`: `class Automaton` (the required methods; `universalStartState`
+    and `accelerator` as fields with Rust's defaults), `startStateForward`,
+    `startStateReverse`; `fmtStateIndicator` now takes the class (`StateKinds` removed).
+  - `Dfa/Search.lean` (new): `initFwd`, `initRev`, `eoiFwd`, `eoiRev`, `findFwd(Imp)`,
+    `findRev(Imp)`, and `Automaton.trySearchFwd`/`trySearchRev`. Lean-specific, in the
+    header: the two `try_search_*` live here (they need `find_fwd`, and `Automaton.lean`
+    cannot import `Search.lean`); one step per loop iteration instead of four; no prefilter
+    branches; Rust's `at` is `«at»` (a keyword).
+  - `Dfa/Accel.lean` (new): `findFwd`, `findRev` over `Leangrep/Memchr.lean`.
+  - `Util/Empty.lean`: `skipSplitsRev`.
+  - `Dfa/Sparse.lean`: `instance : Automaton DFA`; `toDebug` passes the DFA to
+    `fmtStateIndicator`.
+  - Oracle: subcommand `dfa-search`, corpus `scripts/dfa-search-corpus.py`, golden
+    `testdata/golden/dfa-search.jsonl` (1083 records, 530 matches, 9 errors; regenerated
+    twice identically). TESTING.md section 3 documents it. Errors are recorded with
+    `MatchError`'s `Display`, not `Debug` as PLAN.md said: the port has `Display` and the
+    done-when line quotes it.
+  - `Tests/AutomataDfa.lean`: every golden search; the accelerator searches directly (none
+    of these DFAs has an accelerated state, so the golden searches never run them); a start
+    state's quit error through `trySearchFwd` (Rust's text, offset `start - 1`).
+- Tests:
+  - `lake build`: `Build completed successfully (309 jobs).`
+  - `lake test`: exit 0, all suites 0 failed. `automata-dfa: 1453 passed, 0 failed,
+    0 skipped`. Other skips unchanged (`searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 638 passed, 4 failed`; the 4 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`, `--max-columns-preview`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutation, then reverted: `eoiFwd` reporting `end + 1`, and `findRevImp` reporting `at`
+    instead of `at + 1`, give `automata-dfa: 1251 passed, 202 failed`.
+- Not done, open problems: the accelerated-state branches of `findFwdImp`/`findRevImp` and
+  the UTF-8 empty-match skipping are not reached by any golden search (these DFAs have no
+  accelerated states and no empty matches); P16.2's dense DFAs will reach them.
+- Stubs: unchanged. Performance notes: none added.
+- Next: **P15.5** (bstr: grapheme clusters).

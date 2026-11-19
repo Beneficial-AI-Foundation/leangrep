@@ -17,6 +17,9 @@
 //! - `sparse-dfa`: reads the corpus of `scripts/sparse-dfa-corpus.py` (a file of
 //!   `testdata/dfa/`, its prefix of some length, or it with bytes written at an offset) and
 //!   writes what `sparse::DFA::from_bytes` reads, or the error.
+//! - `dfa-search`: reads the corpus of `scripts/dfa-search-corpus.py` (a file of
+//!   `testdata/dfa/`, a direction, the anchored mode, earliest, a span and a haystack) and
+//!   writes the half match `try_search_fwd` or `try_search_rev` gives, or the error.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -50,8 +53,11 @@ fn main() {
         Some("nfa") => nfa(),
         Some("glob") => glob(),
         Some("sparse-dfa") => sparse_dfa(),
+        Some("dfa-search") => dfa_search(),
         _ => {
-            eprintln!("usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa < corpus > records");
+            eprintln!(
+                "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search < corpus > records"
+            );
             std::process::exit(2);
         }
     }
@@ -301,6 +307,43 @@ fn sparse_dfa() {
                 )
                 .unwrap();
             }
+        }
+        r.push('}');
+        writeln!(out, "{r}").unwrap();
+    }
+}
+
+/// Each corpus line is `<file>\t<fwd|rev>\t<yes|no>\t<0|1>\t<start>\t<end>\t<hex>`: a sparse
+/// DFA of `testdata/dfa/`, the direction, anchored or not, earliest or not, the span and the
+/// haystack. The record repeats the fields and adds `"match":[pattern,offset]`, `"match":null`
+/// or the `MatchError`'s `Display` text.
+fn dfa_search() {
+    use regex_automata::{dfa::{sparse::DFA, Automaton}, Anchored, Input};
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    let mut files: std::collections::HashMap<String, Vec<u8>> = Default::default();
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        let f: Vec<&str> = line.split('\t').collect();
+        let bytes = files
+            .entry(f[0].to_string())
+            .or_insert_with(|| std::fs::read(format!("testdata/dfa/{}", f[0])).unwrap());
+        let dfa = DFA::from_bytes(bytes).unwrap().0;
+        let (start, end): (usize, usize) = (f[4].parse().unwrap(), f[5].parse().unwrap());
+        let hay = unhex(f[6]);
+        let input = Input::new(&hay)
+            .range(start..end)
+            .anchored(if f[2] == "yes" { Anchored::Yes } else { Anchored::No })
+            .earliest(f[3] == "1");
+        let got = if f[1] == "fwd" { dfa.try_search_fwd(&input) } else { dfa.try_search_rev(&input) };
+        let mut r = format!(
+            "{{\"file\":{},\"dir\":{},\"anchored\":{},\"earliest\":{},\"start\":{start},\
+             \"end\":{end},\"haystack\":{}",
+            json_str(f[0]), json_str(f[1]), json_str(f[2]), f[3] == "1", json_str(f[6])
+        );
+        match got {
+            Ok(None) => r.push_str(",\"match\":null"),
+            Ok(Some(hm)) => write!(r, ",\"match\":[{},{}]", hm.pattern().as_usize(), hm.offset()).unwrap(),
+            Err(e) => write!(r, ",\"error\":{}", json_str(&e.to_string())).unwrap(),
         }
         r.push('}');
         writeln!(out, "{r}").unwrap();

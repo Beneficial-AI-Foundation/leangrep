@@ -1458,7 +1458,7 @@ name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
     set to 0 and to 258, an accelerator length of 4, a start ID that is no state, and a
     start ID moved to a match state.
 
-### P15.4 `[ ]` The `Automaton` class and the DFA search
+### P15.4 `[x]` The `Automaton` class and the DFA search
 - Depends on: P15.3
 - Rust: `dfa/automaton.rs` (the trait `:108`, `start_state_forward` and
   `start_state_reverse` `:281-330`, `try_search_fwd` `:1297`, `try_search_rev` `:1486`,

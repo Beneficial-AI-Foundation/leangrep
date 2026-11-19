@@ -13,7 +13,8 @@ methods of its `Automaton` impl that are not searches (`:1119-1247`).
 
 Deliberate differences from Rust:
 - Reading only. `from_dense`, `new`, `always_match`, `never_match`, the writers and
-  `StateMut` come with P16.4; the searches with P15.4.
+  `StateMut` come with P16.4. The searches are `Dfa/Search.lean`'s, over the `Automaton`
+  instance at the end of this module (Rust's impl repeats the trait's default bodies).
 - `fromBytes` takes a buffer and an offset (`Util/Wire.lean`). The DFA keeps a copy of the
   transition bytes and of the start table, not a borrowed slice, so `as_ref` and `to_owned`
   are not ported. A state ID is the byte offset of the state in the transition bytes, as in
@@ -426,6 +427,26 @@ def universalStartState (self : DFA) : Anchored → Option StateID
 
 def accelerator (self : DFA) (id : StateID) : ByteArray := (self.tt.state id).accelerator
 
+instance : Automaton DFA where
+  nextState := nextState
+  nextStateUnchecked := nextStateUnchecked
+  nextEoiState := nextEoiState
+  startState := startState
+  universalStartState := universalStartState
+  isSpecialState := isSpecialState
+  isDeadState := isDeadState
+  isQuitState := isQuitState
+  isMatchState := isMatchState
+  isStartState := isStartState
+  isAccelState := isAccelState
+  patternLen := patternLen
+  matchLen := matchLen
+  matchPattern := matchPattern
+  hasEmpty := hasEmpty
+  isUtf8 := isUtf8
+  isAlwaysStartAnchored := isAlwaysStartAnchored
+  accelerator := accelerator
+
 /-- Rust's `{:06?}` of a `usize`. -/
 private def pad6 (n : Nat) : String :=
   let s := toString n
@@ -433,11 +454,9 @@ private def pad6 (n : Nat) : String :=
 
 /-- Rust's `Debug`. -/
 def toDebug (self : DFA) : String := Id.run do
-  let kinds : StateKinds :=
-    ⟨self.isDeadState, self.isQuitState, self.isStartState, self.isAccelState, self.isMatchState⟩
   let mut out := "sparse::DFA(\n"
   for state in self.tt.states do
-    out := out ++ fmtStateIndicator kinds state.id ++
+    out := out ++ fmtStateIndicator self state.id ++
       s!"{pad6 state.id.asUsize}: {state.toDebug}\n"
   out := out ++ "\n"
   let mut i := 0
