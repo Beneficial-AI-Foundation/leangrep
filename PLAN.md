@@ -1247,10 +1247,19 @@ ported rgtests print `0 failed`, plus the unit tests named.
   sequences. Depends on: P9.5.
   Note (session 76): 126 checks. Nothing uses the two modules yet: the printers, `Output` and
   the flags get colour in P11.2, which is where `Printer/Api.lean` changes (its header
-  announces the additions). `Termcolor.Buffer` is the in-memory writer that is either
-  `NoColor` or `Ansi`, the shape `Output` needs.
-- **P11.2 `[ ]` Colour B.** Colouring in the Standard and Summary printers, `--color`,
+  announces the additions).
+  Note (session 77): session 76 also ported termcolor's `Buffer`, expecting `Output` to
+  need it. It did not (a field in `Output` was the smaller, additive change, and rg uses
+  `Buffer` only in its parallel search), so P11.2 removed it with its 4 checks: 122.
+- **P11.2 `[x]` Colour B.** Colouring in the Standard and Summary printers, `--color`,
   `--colors`, `-p`. At least 25 cases, all with `--color always`. Depends on: P11.1.
+  Note (session 77): `testdata/diff/later-color.sh` has 107 cases, 79 of them with
+  `--color always` (the others use `ansi`, `-p`, `never`, `auto`, or are errors). The path
+  printer (`--files`) is coloured too. Ported rgtests: `r428_unrecognized_style` and `r599`.
+  `r428_color_context_path` needs skip-tier `--hyperlink-format=` (Q-11), and
+  `f917_trim_max_columns_matches` needs P11.4's flags. `later.sh` had no colour case to
+  move. `Printer/Api.lean` gained `colors` in both configurations and `ansi` in `Output`,
+  as its header announced. The multi-line colour paths come with P11.7.
 - **P11.3 `[ ]` Replace.** `-r` with capture interpolation, alone, with `-o` and with context.
   At least 20 cases. Depends on: P9.5.
 - **P11.4 `[ ]` Printer options.** `-b`, `--vimgrep`, `--trim`, `-M`,

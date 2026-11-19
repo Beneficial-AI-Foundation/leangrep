@@ -18,7 +18,7 @@ Deliberate differences from the Rust:
   with `supported := false`: the parser records them in `LowArgs.unsupported` and
   `checkSupported` (Parse.lean) rejects them after parsing. Their `update` does nothing,
   except for `-f`, `--passthru`, `--count-matches` and `--json`, which core-flag tests of
-  `defs.rs` use. The 47 empty later-tier updates are each marked `STUB` with the Phase 11
+  `defs.rs` use. The 44 empty later-tier updates are each marked `STUB` with the Phase 11
   task that ports the flag (PROGRESS.md "Stubs"); the 13 skip-tier ones are not stubs, they
   stay empty. `--hyperlink-format`'s choices (computed from the printer's aliases in Rust)
   are left empty: it is skip-tier.
@@ -112,7 +112,7 @@ def caseSensitive : Flag where
   docShort := "Search case sensitively (default)."
   update _ args := .ok { args with case := .sensitive }
 
-/-- `--color` (later or skip tier: rejected after parsing) -/
+/-- `--color` -/
 def color : Flag where
   isSwitch := false
   nameLong := "color"
@@ -120,18 +120,25 @@ def color : Flag where
   docCategory := .output
   docShort := "When to use color."
   docChoices := #["never", "auto", "always", "ansi"]
-  supported := false
-  update _ args := .ok args -- STUB (P11.2): the flag is rejected until then
+  update v args := do
+    let color ← match v.unwrapValue with
+      | "never" => pure ColorChoice.never
+      | "auto" => pure .auto
+      | "always" => pure .always
+      | "ansi" => pure .ansi
+      | unk => throw s!"choice '{unk}' is unrecognized"
+    return { args with color }
 
-/-- `--colors` (later or skip tier: rejected after parsing) -/
+/-- `--colors` -/
 def colors : Flag where
   isSwitch := false
   nameLong := "colors"
   docVariable := some "COLOR_SPEC"
   docCategory := .output
   docShort := "Configure color settings and styles."
-  supported := false
-  update _ args := .ok args -- STUB (P11.2): the flag is rejected until then
+  update v args := do
+    let spec ← (Printer.UserColorSpec.fromStr v.unwrapValue).mapError toString
+    return { args with colors := args.colors.push spec }
 
 /-- `--column` -/
 def column : Flag where
@@ -808,15 +815,15 @@ def preGlob : Flag where
   supported := false
   update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
-/-- `--pretty` (later or skip tier: rejected after parsing) -/
+/-- `--pretty` -/
 def pretty : Flag where
   isSwitch := true
   nameShort := some 'p'
   nameLong := "pretty"
   docCategory := .output
   docShort := "Alias for colors, headings and line numbers."
-  supported := false
-  update _ args := .ok args -- STUB (P11.2): the flag is rejected until then
+  update _ args :=
+    .ok { args with color := .always, heading := some true, lineNumber := some true }
 
 /-- `--quiet` -/
 def quiet : Flag where

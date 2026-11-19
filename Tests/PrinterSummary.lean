@@ -6,7 +6,8 @@ import Tests.PrinterStandard
 /-!
 Suite `printer-summary`: the tests of `ripgrep/crates/printer/src/summary.rs` (PLAN.md P6.4),
 with Rust's names and expected texts, except `quiet_with_stats` (stats, P11.8). Each runs
-`search_reader` over `SHERLOCK`, as the Rust tests do.
+`search_reader` over `SHERLOCK`, as the Rust tests do. Rust has no summary test with colour;
+the checks named `color ...` are ours and expect what `rg --color always` printed (P11.2).
 -/
 namespace Tests.PrinterSummary
 open Tests
@@ -19,10 +20,10 @@ open Tests.PrinterStandard (SHERLOCK)
 /-- Search `SHERLOCK` for `pattern` with a sink of a summary printer built from `config`
 (with `path`, if given), and return the sink after the search. -/
 def searchSink (config : SummaryConfig) (pattern : String) (path : Option String := none)
-    (searcher : Searcher.Config := {}) (haystack : String := SHERLOCK) :
+    (searcher : Searcher.Config := {}) (haystack : String := SHERLOCK) (ansi := false) :
     Except SinkError (SummarySink RegexMatcher) := do
   let matcher ← (RegexMatcherBuilder.new.build pattern).mapError toString
-  let printer := config.build {}
+  let printer := config.build { ansi }
   let sink := match path with
     | some p => printer.sinkWithPath matcher p
     | none => printer.sink matcher
@@ -30,8 +31,8 @@ def searchSink (config : SummaryConfig) (pattern : String) (path : Option String
 
 /-- `printer_contents` after the search, or the error with `error: ` in front. -/
 def contents (config : SummaryConfig) (pattern : String) (path : Option String := none)
-    (searcher : Searcher.Config := {}) (haystack : String := SHERLOCK) : String :=
-  match searchSink config pattern path searcher haystack with
+    (searcher : Searcher.Config := {}) (haystack : String := SHERLOCK) (ansi := false) : String :=
+  match searchSink config pattern path searcher haystack ansi with
   | .ok s => String.fromUTF8! s.summary.wtr.wtr.bytes
   | .error e => s!"error: {e}"
 
@@ -84,6 +85,21 @@ def run : TestM Unit := do
   checkEq "quiet with stats set: match_count"
     ((searchSink { kind := .quietWithMatch, stats := true } "Watson|Sherlock" "sherlock"
       ).toOption.map (·.matchCount)) (some 3)
+
+  -- Colour, ours. rg --color always -c -H Sherlock sherlock
+  checkEq "color count_path"
+    (contents { kind := .count, colors := .defaultWithColor } "Sherlock" "sherlock"
+      (ansi := true))
+    "\x1B[0m\x1B[35msherlock\x1B[0m:2\n"
+  -- rg --color always -l Sherlock sherlock
+  checkEq "color path_with_match"
+    (contents { kind := .pathWithMatch, colors := .defaultWithColor } "Sherlock" "sherlock"
+      (ansi := true))
+    "\x1B[0m\x1B[35msherlock\x1B[0m\n"
+  -- A writer that takes no colour ignores the specifications.
+  checkEq "color specs, no colour writer"
+    (contents { kind := .count, colors := .defaultWithColor } "Sherlock" "sherlock")
+    "sherlock:2\n"
 
   -- Not in Rust: has_match, binary data, the API value.
   checkEq "has_match: path_without_match"

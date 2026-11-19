@@ -115,6 +115,13 @@ without `reference/`.
     until its search ends. If that matters (a long stream on stdin), the I/O layer can wrap the
     printer's sink in a sink that takes and writes the output after every event; nothing in
     the pure core changes.
+  - **Colour** (session 77, P11.2). Rust's printers are generic over a `WriteColor` writer,
+    and rg gives them its stdout stream, which is termcolor's `Ansi` or `NoColor` writer
+    around stdout. Here the two halves are apart: `Printer.Output` has a field `ansi`, and
+    its `WriteColor` instance writes a colour setting into the bytes as an escape sequence
+    when it is set and drops it when not. `Cli.StandardStream` decides once, as termcolor
+    does (`--color`, then `TERM` and `NO_COLOR` for `auto`), and `Core/Main.lean` builds
+    each printer's `Output` with the stream's answer. `takeOutput` keeps the field.
   - **Line buffer** (session 68, P10R.3). Rust's `Searcher` owns one `LineBuffer` and every
     `search_reader` reuses it; `clear` keeps the size it grew to, which changes how much the
     next search reads at once and so what binary detection sees. A Lean `Searcher` stays its
@@ -506,7 +513,14 @@ header.
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
 the answer.` Numbering continues from Q-11.
 
-None open. (Q-10 was answered as A-9.)
+- **Q-11 (SCOPE.md, `--hyperlink-format`).** Should the port accept `--hyperlink-format`
+  with an empty value or `none`? Both turn hyperlinks off, which is the only thing the port
+  does, but the flag is skip tier and is rejected whatever its value. rgtest
+  `r428_color_context_path` passes `--hyperlink-format=`; until this is answered it counts
+  as not applicable, and the same command without the flag is in
+  `testdata/diff/later-color.sh` (session 77, P11.2). Nothing else waits for the answer.
+
+(Q-10 was answered as A-9.)
 
 ### Proposals
 

@@ -7,7 +7,7 @@ Port of `ripgrep/crates/printer/src/summary.rs`: `Summary` and `SummarySink`. Th
 `SummaryConfig` (`Printer/Api.lean`) with `build`; `SummaryKind` is in `Printer/Api.lean` too.
 
 Deliberate differences from Rust:
-- No colour (P11.2): `write_spec` is `write`. No hyperlinks (SCOPE.md).
+- No hyperlinks (SCOPE.md): `write_path` only colours the path.
 - No `Stats` yet (P11.8): `stats` holds only the match count, the one statistic this printer
   prints (`CountMatches`). It is `some` exactly when Rust creates a `Stats`, so the
   quit-early rule is Rust's.
@@ -18,6 +18,7 @@ Deliberate differences from Rust:
 namespace Leangrep.Printer
 
 open Leangrep.Searcher (SinkMatch SinkFinish SinkError)
+open Leangrep.Termcolor (WriteColor ColorSpec)
 
 /-- `{:?}` of a `SummaryKind`, for the error message. -/
 def SummaryKind.debugName : SummaryKind → String
@@ -64,7 +65,8 @@ def hasWritten (self : Summary) : Bool := self.wtr.totalCount > 0
 
 /-- The output written so far, leaving it empty; the counts are kept. -/
 def takeOutput (self : Summary) : ByteArray × Summary :=
-  (self.wtr.wtr.bytes, { self with wtr := { self.wtr with wtr := {} } })
+  let (bytes, wtr) := self.wtr.takeOutput
+  (bytes, { self with wtr })
 
 end Summary
 
@@ -87,9 +89,14 @@ def write (self : SummarySink M) (buf : ByteArray) : SummarySink M :=
 def writeLineTerm (self : SummarySink M) (searcher : Searcher) : SummarySink M :=
   self.write searcher.lineTerminator.asBytes
 
+/-- Write `buf` in the style `spec`. -/
+def writeSpec (self : SummarySink M) (spec : ColorSpec) (buf : ByteArray) : SummarySink M :=
+  { self with summary := { self.summary with
+      wtr := WriteColor.reset ((WriteColor.setColor self.summary.wtr spec).write buf) } }
+
 def writePath (self : SummarySink M) : SummarySink M :=
   match self.path with
-  | some p => self.write p.asBytes
+  | some p => self.writeSpec self.summary.config.colors.path p.asBytes
   | none => self
 
 def writePathLine (self : SummarySink M) (searcher : Searcher) : SummarySink M :=

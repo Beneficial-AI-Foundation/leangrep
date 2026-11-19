@@ -13,11 +13,12 @@ Deliberate differences from Rust:
   helpers (last in Rust) come first, then `PreludeWriter` (after `StandardImpl` in Rust),
   then `write_prelude`, `sink_fast`, `sink_slow` and `sink`, which Rust puts first.
   `Standard.needs_match_granularity` comes before `sink`, its caller.
-- No colour (P11.2): the writer is termcolor's `NoColor`, so `write_colored_line` is
-  `write_line`, `write_spec` and `write_path` are `write`, and `write_colored_matches`,
-  `start_color_match`, `end_color_match` and the line-highlight functions, used only with
-  colour, by the multi-line paths and by `--max-columns-preview`, are not ported yet.
-- No hyperlinks (SCOPE.md), no stats (P11.8), no replacement (P11.3).
+- Colour: Rust's cell `in_color_match` is a local of `write_colored_matches`, handed to
+  `start_color_match` and `end_color_match`, which return its new value. It is false whenever
+  `write_colored_matches` returns, and no other ported function reads it (the multi-line
+  paths that call the two directly are P11.7).
+- No hyperlinks (SCOPE.md): `write_path_hyperlink` is `write_path`, and the prelude's `start`
+  does nothing. No stats (P11.8), no replacement (P11.3).
 - STUB: the multi-line sink paths (`sink_fast_multi_line`, `sink_slow_multi_line` and the two
   after it) return an error; the searcher refuses multi-line searches before any sink call
   (P11.6, P11.7). `--max-columns-preview` (grapheme segmentation) and `replacement` return an
@@ -35,6 +36,7 @@ namespace Leangrep.Printer
 
 open Leangrep.Matcher (Match)
 open Leangrep.Searcher (SinkMatch SinkContext SinkFinish SinkError)
+open Leangrep.Termcolor (WriteColor ColorSpec)
 
 /-- The standard printer: grep-like output with paths, line numbers and context. -/
 structure Standard where
@@ -60,8 +62,11 @@ namespace Standard
 
 /-- Does printing need the position of every match on a line? -/
 def needsMatchGranularity (self : Standard) : Bool :=
-  -- Colour would also need it (P11.2); `stats` too (P11.8).
-  self.config.column || self.config.replacement.isSome || self.config.perMatch
+  let supportsColor := WriteColor.supportsColor self.wtr
+  let matchColored := !self.config.colors.matched.isNone
+  -- Colouring requires identifying each individual match.
+  (supportsColor && matchColored)
+    || self.config.column || self.config.replacement.isSome || self.config.perMatch
     || self.config.onlyMatching || self.config.stats
 
 def sink {M : Type} (self : Standard) (matcher : M) : StandardSink M :=
@@ -79,7 +84,8 @@ def hasWritten (self : Standard) : Bool := self.wtr.totalCount > 0
 
 /-- The output written so far, leaving it empty; the counts are kept. -/
 def takeOutput (self : Standard) : ByteArray × Standard :=
-  (self.wtr.wtr.bytes, { self with wtr := { self.wtr with wtr := {} } })
+  let (bytes, wtr) := self.wtr.takeOutput
+  (bytes, { self with wtr })
 
 end Standard
 
@@ -142,8 +148,75 @@ def write (buf : ByteArray) : W Unit := modify (·.write buf)
 
 def writeLineTerm (self : StandardImpl M) : W Unit := write self.searcher.lineTerminator.asBytes
 
-/-- `write_path_hyperlink` without hyperlinks and colour. -/
-def writePath (path : PrinterPath) : W Unit := write path.asBytes
+def writeSpec (spec : ColorSpec) (buf : ByteArray) : W Unit :=
+  modify fun wtr => WriteColor.reset ((WriteColor.setColor wtr spec).write buf)
+
+/-- `write_path`, and `write_path_hyperlink`, which only adds the hyperlink. -/
+def writePath (self : StandardImpl M) (path : PrinterPath) : W Unit :=
+  writeSpec self.config.colors.path path.asBytes
+
+/-- `trim_ascii_prefix`: `range` without its leading ASCII spaces, if trimming is on. -/
+def trimAsciiPrefix (self : StandardImpl M) (slice : ByteArray) (range : Match) : Match :=
+  if !self.config.trimAscii then range
+  else Printer.trimAsciiPrefix self.searcher.lineTerminator slice range
+
+def highlightOn (self : StandardImpl M) : Bool :=
+  !self.config.colors.highlight.isNone && !self.isContext
+
+def startLineHighlight (self : StandardImpl M) : W Unit := do
+  if self.highlightOn then modify (WriteColor.setColor · self.config.colors.highlight)
+
+def endLineHighlight (self : StandardImpl M) : W Unit := do
+  if self.highlightOn then modify WriteColor.reset
+
+/-- `start_color_match`: `inColorMatch` is Rust's cell, and the result its new value. -/
+def startColorMatch (self : StandardImpl M) (inColorMatch : Bool) : W Bool := do
+  if inColorMatch then return true
+  modify (WriteColor.setColor · self.config.colors.matched)
+  return true
+
+/-- `end_color_match`: `inColorMatch` is Rust's cell, and the result its new value. -/
+def endColorMatch (self : StandardImpl M) (inColorMatch : Bool) : W Bool := do
+  if !inColorMatch then return false
+  if self.highlightOn then modify (WriteColor.setColor · self.config.colors.highlight)
+  else modify WriteColor.reset
+  return false
+
+/-- Write `bytes[line]` with each of `ms` coloured, starting at match `matchIndex`, and
+return the index reached (Rust's `&mut usize`). Never writes a line terminator; a match that
+goes past `line` is coloured up to its end. -/
+def writeColoredMatches (self : StandardImpl M) (bytes : ByteArray) (line : Match)
+    (ms : Array Match) (matchIndex : Nat) : W Nat := do
+  let mut line := (trimLineTerminator self.searcher bytes line).2
+  if ms.isEmpty then
+    write (bytes.extract line.start line.end)
+    return matchIndex
+  self.startLineHighlight
+  let mut matchIndex := matchIndex
+  let mut inColorMatch := false
+  while !line.isEmpty do
+    if ms[matchIndex]!.end ≤ line.start then
+      if matchIndex + 1 < ms.size then
+        matchIndex := matchIndex + 1
+        continue
+      else
+        inColorMatch ← self.endColorMatch inColorMatch
+        write (bytes.extract line.start line.end)
+        break
+    let m := ms[matchIndex]!
+    if line.start < m.start then
+      let upto := min line.end m.start
+      inColorMatch ← self.endColorMatch inColorMatch
+      write (bytes.extract line.start upto)
+      line := line.withStart upto
+    else
+      let upto := min line.end m.end
+      inColorMatch ← self.startColorMatch inColorMatch
+      write (bytes.extract line.start upto)
+      line := line.withStart upto
+  let _ ← self.endColorMatch inColorMatch
+  self.endLineHighlight
+  return matchIndex
 
 def writeExceededLine (self : StandardImpl M) : W Unit := do
   if self.config.maxColumnsPreview then
@@ -160,7 +233,8 @@ def writeLine (self : StandardImpl M) (line : ByteArray) : W Unit := do
   let line :=
     if !self.config.trimAscii then line
     else
-      let range := trimAsciiPrefix self.searcher.lineTerminator line (Match.new 0 line.size)
+      let range :=
+        Printer.trimAsciiPrefix self.searcher.lineTerminator line (Match.new 0 line.size)
       line.extract range.start range.end
   if self.exceedsMaxColumns line then
     self.writeExceededLine
@@ -168,14 +242,21 @@ def writeLine (self : StandardImpl M) (line : ByteArray) : W Unit := do
     write line
     if !self.hasLineTerminator line then self.writeLineTerm
 
-/-- Without colour, Rust's `write_colored_line` is `write_line`. -/
-def writeColoredLine (self : StandardImpl M) (_matches : Array Match) (bytes : ByteArray) :
-    W Unit :=
-  self.writeLine bytes
+def writeColoredLine (self : StandardImpl M) (ms : Array Match) (bytes : ByteArray) :
+    W Unit := do
+  -- If we know we aren't going to emit colour, then we can go faster.
+  if !WriteColor.supportsColor (← get) || self.config.colors.matched.isNone then
+    return ← self.writeLine bytes
+  let line := self.trimAsciiPrefix bytes (Match.new 0 bytes.size)
+  if self.exceedsMaxColumns bytes then
+    self.writeExceededLine
+  else
+    let _ ← self.writeColoredMatches bytes line ms 0
+    self.writeLineTerm
 
 def writePathLine (self : StandardImpl M) : W Unit := do
   if let some path := self.path then
-    writePath path
+    self.writePath path
     match self.config.pathTerminator with
     | some term => write (ByteArray.mk #[term])
     | none => self.writeLineTerm
@@ -194,13 +275,13 @@ def writeBinaryMessage (self : StandardImpl M) (offset : Nat) : W Unit := do
   let bin := self.searcher.binaryDetection
   if let some byte := bin.quitByte then
     if let some path := self.path then
-      writePath path
+      self.writePath path
       write ": ".toUTF8
     write (s!"WARNING: stopped searching binary file after match (found {debugByte byte} " ++
       s!"byte around offset {offset})\n").toUTF8
   else if let some byte := bin.convertByte then
     if let some path := self.path then
-      writePath path
+      self.writePath path
       write ": ".toUTF8
     write s!"binary file matches (found {debugByte byte} byte around offset {offset})\n".toUTF8
 
@@ -243,7 +324,7 @@ def writePath (self : PreludeWriter M) : W (PreludeWriter M) := do
   if self.config.heading then return self
   let some path := self.std.path | return self
   let self ← self.writeSeparator
-  Printer.StandardImpl.writePath path
+  self.std.writePath path
   return { self with
     nextSeparator := if self.config.pathTerminator.isSome then .pathTerminator
       else .fieldSeparator }
@@ -251,20 +332,20 @@ def writePath (self : PreludeWriter M) : W (PreludeWriter M) := do
 def writeLineNumber (self : PreludeWriter M) (line : Option Nat) : W (PreludeWriter M) := do
   let some lineNumber := line | return self
   let self ← self.writeSeparator
-  write (DecimalFormatter.new lineNumber)
+  writeSpec self.config.colors.line (DecimalFormatter.new lineNumber)
   return { self with nextSeparator := .fieldSeparator }
 
 def writeColumnNumber (self : PreludeWriter M) (column : Option Nat) : W (PreludeWriter M) := do
   if !self.config.column then return self
   let some columnNumber := column | return self
   let self ← self.writeSeparator
-  write (DecimalFormatter.new columnNumber)
+  writeSpec self.config.colors.column (DecimalFormatter.new columnNumber)
   return { self with nextSeparator := .fieldSeparator }
 
 def writeByteOffset (self : PreludeWriter M) (offset : Nat) : W (PreludeWriter M) := do
   if !self.config.byteOffset then return self
   let self ← self.writeSeparator
-  write (DecimalFormatter.new offset)
+  writeSpec self.config.colors.column (DecimalFormatter.new offset)
   return { self with nextSeparator := .fieldSeparator }
 
 end PreludeWriter

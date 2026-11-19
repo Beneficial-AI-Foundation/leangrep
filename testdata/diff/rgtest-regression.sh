@@ -205,6 +205,11 @@ file foo/bar/file1.txt 'test'
 file bar/foo/file2.txt 'test'
 t -g '!/foo/**' test
 
+# rgtest!(r428_unrecognized_style)
+scratch
+file file.txt 'Sherlock'
+t --colors=match:style: Sherlock
+
 # rgtest!(r451_only_matching_as_in_issue)
 scratch
 file digits.txt '1 2 3
@@ -257,6 +262,14 @@ scratch
 file file 'foo bar -baz
 '
 t -e-baz -e -baz file
+
+# rgtest!(r599)
+scratch
+file input.txt '
+
+test
+'
+t --color ansi --colors path:none --colors line:none --colors match:fg:red --colors match:style:nobold --line-number '^$' input.txt
 
 # rgtest!(r807)
 scratch

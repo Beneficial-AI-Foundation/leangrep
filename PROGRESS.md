@@ -15,7 +15,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | `Leangrep/Printer/Standard.lean` (`StandardSink.replace`) | A `replacement` returns an error. | P11.3 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8 |
-| `Leangrep/Core/Flags/Defs.lean` (`color`, `colors`, `pretty`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.2 |
 | `Leangrep/Core/Flags/Defs.lean` (`replace`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.3 |
 | `Leangrep/Core/Flags/Defs.lean` (`byteOffset`, `contextSeparator`, `fieldContextSeparator`, `fieldMatchSeparator`, `maxColumns`, `maxColumnsPreview`, `null`, `pathSeparator`, `trim`, `vimgrep`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.4 |
 | `Leangrep/Core/Flags/Defs.lean` (`crlf`, `dfaSizeLimit`, `includeZero`, `noUnicode`, `nullData`, `regexSizeLimit`, `stopOnNonmatch`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.5 |
@@ -3503,3 +3502,99 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   `CounterWriter` forwards the `WriteColor` calls; `LowArgs.colors`, `to_termcolor` and
   `take_color_specs` (defaults first, then the user's); the I/O layer reads `TERM` and
   `NO_COLOR` for `shouldAttemptColor`. Keep D-022 patterns out of its case file.
+
+### Session 77: 2026-11-18: P11.2 Colour B
+
+- Did (`--color`, `--colors` and `-p` work; the three printers colour their output):
+  - `Leangrep/Printer/Api.lean`, the additions its header announced: `colors : ColorSpecs`
+    in `StandardConfig` and `SummaryConfig`, `ansi : Bool` in `Output`, and `Output`'s
+    `WriteColor` instance (a colour setting becomes an escape sequence in the bytes when
+    `ansi` is set, and nothing when not). Nothing else in the file changed.
+  - `Leangrep/Printer/Counter.lean`: `WriteColor` passes through to the output, uncounted as
+    in Rust; `takeOutput` (Lean only), which keeps `ansi`.
+  - `Leangrep/Printer/Standard.lean`: `needs_match_granularity` with colour; `write_spec`,
+    `write_path`, `write_colored_line`, `write_colored_matches`, `start_color_match`,
+    `end_color_match`, `highlight_on`, `start_line_highlight`, `end_line_highlight`,
+    `trim_ascii_prefix`; the prelude writes line, column and byte offset through
+    `write_spec`; the path of a heading and of a binary message is coloured.
+  - `Leangrep/Printer/Summary.lean` (`write_spec`, the path coloured) and
+    `Leangrep/Printer/Path.lean` (`colors` in the configuration, the coloured branch of
+    `write`).
+  - `Leangrep/Cli/Wtr.lean`: `StandardStream.ansi`; the three constructors take termcolor's
+    `ColorChoice` and are in `IO`, reading `TERM` and `NO_COLOR`.
+  - `Leangrep/Core/Flags/LowArgs.lean` (`colors`, `ColorChoice.toTermcolor`),
+    `Defs.lean` (the `update` of `color`, `colors`, `pretty`; the three are supported),
+    `HiArgs.lean` (`colors`, `takeColorSpecs`, the three printer configurations, `stdout` in
+    `IO`), `Core/Main.lean` (each printer's `Output` gets the stream's `ansi`).
+  - `Leangrep/Termcolor.lean`: `Buffer` removed (below).
+  - Tests: `testdata/diff/later-color.sh`, 107 cases; rgtests `r428_unrecognized_style` and
+    `r599` in `rgtest-regression.sh`; `defs.rs`'s `test_color`, `test_colors`, `test_pretty`
+    in `flags`; `standard.rs`'s `regression_search_empty_with_crlf` in `printer-standard`,
+    with 12 checks of ours whose expected text is rg's output; 3 in `printer-summary`, 3 in
+    `printer-util` (path printer), 14 in `flags-hiargs` (`colors`, `-p`, `stdout`).
+- Design (DECISIONS.md D-005, "Colour"): Rust hands the printer its stdout stream, which is
+  termcolor's `Ansi` or `NoColor` writer. Here the printer writes to an `Output` and the
+  stream writes bytes, so the choice is one `Bool` made by the stream and copied into the
+  `Output`.
+- Corrected from session 76: `Termcolor.Buffer` is gone, with its 4 checks
+  (`printer-color` 126 to 122). That session ported it expecting `Output` to be built on it.
+  A field in `Output` is the additive change `Api.lean` announced, it leaves every existing
+  test and call as written, and rg uses `Buffer` only in its parallel search (D-009), like
+  `BufferWriter`, which was already skipped. PLAN.md P11.1 has the note.
+- Rule 5: `in_color_match` (a `Cell` of `StandardImpl`) is a local of
+  `write_colored_matches`, passed to and returned by the two functions that set it; it is
+  false whenever that function returns. `write_path_hyperlink` is `write_path`.
+- Tests changed, and why (none weakened):
+  - `flags`, `all_flags_known`: a flag is supported if it is in `coreLongNames` or in the
+    new `laterLongNames` (`color`, `colors`, `pretty`).
+  - `flags`, `unsupported_rejected`: every supported flag was tried with the value `1`.
+    `--color` and `--colors` check their value while parsing, as in rg, so they get
+    `always` and `match:none`.
+  - `flags-hiargs`, `stdout`: the three buffering checks read `lineBuffered` from the `IO`
+    value instead of comparing with a constructor.
+- Found:
+  - rg writes a set-colour and a reset around the path and around each number even when
+    the specification is `none` (`\x1B[0m1\x1B[0m`), but nothing around a match whose
+    specification is `none`: `write_colored_line` takes the plain path first.
+  - With `match:none` a `highlight` specification has no effect, for the same reason.
+  - `TERM=` (set, empty) counts as a terminal that takes colour; only unset and `dumb` do
+    not. `NO_COLOR=` (set, empty) turns colour off.
+  - D-022 shows under colour, as expected: `--color always -e '(?:\w+\.)?\.'` on `bar..`
+    colours `..` in rg and `bar..` here. Added to TESTING.md "Known divergences".
+- Tests:
+  - `lake build`: `Build completed successfully (281 jobs).`
+  - `lake test`: exit 0, all 36 suites 0 failed. Against session 76 six lines differ:
+    `printer-util` 54 (was 51), `printer-standard` 53 (40), `printer-summary` 29 (26),
+    `printer-color` 122 (126), `flags` 1468 (1454), `flags-hiargs` 129 (115). Skips
+    unchanged (`automata-nfa` 3, `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh testdata/diff/later-color.sh testdata/diff/rgtest-regression.sh`:
+    `difftest: 234 passed, 0 failed`.
+  - `scripts/difftest.sh`: `difftest: 495 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`, 54 `STUB` marker lines (57 less the three flags).
+  - Random runs through the harness, not kept: 7,500 command lines (two seeds) with
+    `--color=always`, `--color=ansi` or `-p`, up to four other flags, up to three
+    `--colors` values, 34 patterns and 17 path sets of the fixture tree: 0 failed.
+  - On a pseudo-terminal (`script -qec`, by hand): 6 environments (`TERM=xterm`, `dumb`,
+    empty, unset; `NO_COLOR=1` and empty) by 4 command lines, both binaries: the same
+    bytes in all 24, with colour exactly where rg has it.
+  - Mutations, one at a time, then reverted: `end_color_match` ignoring the highlight
+    (`printer-standard` 1 failed, `later-color.sh` 7 failed); `takeOutput` dropping `ansi`
+    (1 and 25 failed).
+  - Time, `-n the reference/ripgrep/crates` (4,730 lines): 0.60 s without colour (0.59 s
+    before this session), 0.77 s with `--color=always`, which finds every match.
+- Not done, open problems:
+  - `r428_color_context_path` is not ported: it passes `--hyperlink-format=`, and the flag
+    is skip tier. DECISIONS.md Q-11 asks whether an empty value should be accepted. The
+    same command without it is the last case of `later-color.sh`.
+  - `f917_trim_max_columns_matches` waits for P11.4 (`--trim`, `-M`,
+    `--max-columns-preview`) and `r1765` for P11.5 (`--crlf`); TESTING.md says so.
+  - Colour in the paths not reachable yet has no test: with `--trim` and `-M` (P11.4,
+    where `write_exceeded_line` gets its arguments), with replacement (P11.3), and the
+    multi-line functions that call `start_color_match` directly (P11.7).
+  - The harness never has a terminal, so `--color auto` choosing colour is covered by the
+    unit checks of `should_attempt_color` and by the hand run above, not by a case file.
+  - `--help` now lists the three flags (it lists every supported flag); its text is ours
+    (D-015).
+- Stubs: the row of `color`, `colors`, `pretty` removed. Performance notes: none added.
+- Next: **P11.3** (Replace: `-r` with capture interpolation, alone, with `-o` and with
+  context). Its patterns must stay clear of D-022 too.

@@ -1,3 +1,5 @@
+import Leangrep.Printer.Color
+
 /-!
 Port of `ripgrep/crates/core/flags/lowargs.rs`: the low-level arguments, one field per flag,
 filled in by each flag's `update` (`Defs.lean`) as the parser (`Parse.lean`) meets it.
@@ -8,9 +10,8 @@ Deliberate differences from the Rust:
 - Fields of skip-tier flags (SCOPE.md) are left out, since nothing can set them: `encoding`,
   `engine`, `hostname_bin`, `hyperlink_format`, `one_file_system`, `pre`, `pre_glob`,
   `search_zip`. So are `EncodingMode` and `EngineChoice`.
-- `colors` (`UserColorSpec`, the printer's colour specs) waits for `--colors` (Phase 11).
 - Not yet ported, with the later-tier flags that use them (Phase 11): the separators' `new`
-  (they need `unescape_bytes`), `SortMode::supported`, `ColorChoice::to_termcolor`.
+  (they need `unescape_bytes`), `SortMode::supported`.
 -/
 namespace Leangrep.Core.Flags
 
@@ -60,6 +61,13 @@ inductive ColorChoice where
   deriving Repr, BEq
 
 instance : Inhabited ColorChoice := ⟨.auto⟩
+
+/-- `to_termcolor`. -/
+def ColorChoice.toTermcolor : ColorChoice → Termcolor.ColorChoice
+  | .never => .never
+  | .auto => .auto
+  | .always => .always
+  | .ansi => .alwaysAnsi
 
 structure ContextModeLimited where
   before : Option Nat := none
@@ -163,6 +171,7 @@ structure LowArgs where
   byteOffset : Bool := false
   case : CaseMode := .sensitive
   color : ColorChoice := .auto
+  colors : Array Printer.UserColorSpec := #[]
   column : Option Bool := none
   context : ContextMode := default
   contextSeparator : ContextSeparator := {}

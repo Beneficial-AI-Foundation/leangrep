@@ -32,6 +32,14 @@ def derives [BEq α] [Repr α] (rule : String) (args : List String) (field : HiA
   | .ok h => checkEq name (field h) expected
   | .error e => fail name s!"unexpected error: {e}"
 
+/-- `derives` for a value made in `IO`. -/
+def derivesIO [BEq α] [Repr α] (rule : String) (args : List String) (field : HiArgs → IO α)
+    (expected : α) (tty := false) (set : LowArgs → LowArgs := id) : TestM Unit := do
+  let name := s!"{rule} {args} tty={tty}"
+  match ← hi args tty (set := set) with
+  | .ok h => checkEq name (← field h) expected
+  | .error e => fail name s!"unexpected error: {e}"
+
 def errors (rule : String) (args : List String) (readable := false) : TestM Unit := do
   match ← hi args (readable := readable) with
   | .ok _ => fail s!"{rule} {args}" "expected an error"
@@ -56,6 +64,23 @@ def run : TestM Unit := do
   derives "color" ["a"] (·.color) .never
   derives "color" ["a"] (·.color) .auto (tty := true)
   derives "color" ["a"] (·.color) .always (set := ({ · with color := .always }))
+  derives "color" ["--color=always", "a"] (·.color) .always
+  derives "color" ["--color=ansi", "a"] (·.color) .ansi
+  derives "color" ["--color=never", "a"] (·.color) .never (tty := true)
+  -- `-p` is `--color=always --heading --line-number`.
+  derives "pretty" ["-p", "a"] (fun h => (h.color, h.heading, h.lineNumber)) (.always, true, true)
+
+  -- `colors` (`take_color_specs`): the default specifications, then the user's, and every
+  -- printer gets them.
+  derives "colors" ["a"] (·.colors) Printer.ColorSpecs.defaultWithColor
+  let userColors := ["--colors", "match:none", "--colors", "path:fg:blue", "--colors",
+    "column:style:bold", "a"]
+  let merged : Printer.ColorSpecs := {
+    path := { fg := some .blue }, line := { fg := some .green }, column := { bold := true } }
+  derives "colors" userColors (·.colors) merged
+  derives "printer_standard colors" userColors (·.printerStandardConfig.colors) merged
+  derives "printer_summary colors" userColors (·.printerSummaryConfig .count |>.colors) merged
+  derives "path_printer_builder colors" userColors (·.pathPrinterBuilder.colors) merged
 
   -- `column`: `low.column.unwrap_or(low.vimgrep)`.
   derives "column" ["a"] (·.column) false
@@ -185,9 +210,18 @@ def run : TestM Unit := do
   derives "printer_summary" ["-c", "a"] (set := ({ · with includeZero := true })) (·.printerSummaryConfig .count |>.excludeZero) false
 
   -- `stdout`: line buffered on a terminal, block buffered otherwise, unless asked.
-  derives "stdout" ["a"] (·.stdout) Cli.stdoutBufferedLine (tty := true)
-  derives "stdout" ["a"] (·.stdout) Cli.stdoutBufferedBlock
-  derives "stdout" ["a"] (·.stdout) Cli.stdoutBufferedLine (set := ({ · with buffer := .line }))
+  let lineBuffered (h : HiArgs) : IO Bool := (·.lineBuffered) <$> h.stdout
+  derivesIO "stdout" ["a"] lineBuffered true (tty := true)
+  derivesIO "stdout" ["a"] lineBuffered false
+  derivesIO "stdout" ["a"] lineBuffered true (set := ({ · with buffer := .line }))
+  -- It takes colour as `--color` says. (`auto` on a terminal asks the environment, which
+  -- suite `printer-color` covers: `should_attempt_color`.)
+  let ansi (h : HiArgs) : IO Bool := (·.ansi) <$> h.stdout
+  derivesIO "stdout colour" ["a"] ansi false
+  derivesIO "stdout colour" ["--color=never", "a"] ansi false (tty := true)
+  derivesIO "stdout colour" ["--color=always", "a"] ansi true
+  derivesIO "stdout colour" ["--color=ansi", "a"] ansi true
+  derivesIO "stdout colour" ["-p", "a"] ansi true
 
   -- `walk_builder`.
   derives "walk_builder" ["--hidden", "a"] (·.walkBuilder.ignore.hidden) false

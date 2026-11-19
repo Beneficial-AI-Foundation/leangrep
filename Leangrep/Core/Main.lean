@@ -42,8 +42,9 @@ def search (args : HiArgs) (mode : SearchMode) : ExceptT String IO Bool := do
   let mut matched := false
   let mut searched := false
   let matcher ← ExceptT.mk (pure args.matcher)
-  let printer ← ExceptT.mk (pure (args.printer mode {}))
-  let mut searcher := args.searchWorker matcher args.searcher printer args.stdout
+  let wtr ← args.stdout
+  let printer ← ExceptT.mk (pure (args.printer mode { ansi := wtr.ansi }))
+  let mut searcher := args.searchWorker matcher args.searcher printer wtr
   repeat
     let (next, walk') ← walk.next
     walk := walk'
@@ -73,8 +74,8 @@ def files (args : HiArgs) : ExceptT String IO Bool := do
   let haystackBuilder := args.haystackBuilder
   let mut walk ← buildWalk args
   let mut matched := false
-  let pathPrinter := args.pathPrinterBuilder.build {}
-  let wtr := args.stdout
+  let wtr ← args.stdout
+  let pathPrinter := args.pathPrinterBuilder.build { ansi := wtr.ansi }
   repeat
     let (next, walk') ← walk.next
     walk := walk'
@@ -93,7 +94,7 @@ def files (args : HiArgs) : ExceptT String IO Bool := do
 /-- `types`: print each file type definition; exit 1 if there are none. -/
 def types (args : HiArgs) : IO UInt32 := do
   let mut count := 0
-  let wtr := args.stdout
+  let wtr ← args.stdout
   for def_ in args.types.definitions do
     count := count + 1
     wtr.write s!"{def_.name}: {", ".intercalate def_.globs.toList}\n".toUTF8

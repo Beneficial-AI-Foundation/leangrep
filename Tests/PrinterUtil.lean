@@ -110,6 +110,15 @@ def run : TestM Unit := do
   checkEq "path printer default" ((pp.write "a/b").write "c").wtr.bytes (b "a/b\nc\n")
   let pp := ({ separator := some '+'.toUInt8, terminator := 0 } : PathPrinterConfig).build {}
   checkEq "path printer separator and terminator" (pp.write "./a/b").wtr.bytes (b ".+a+b\x00")
+  -- With colour (P11.2): `rg --color always --files` prints the first; with no path colour
+  -- the resets are still written.
+  let pp := ({ colors := .defaultWithColor } : PathPrinterConfig).build { ansi := true }
+  checkEq "path printer colour" (pp.write "sherlock").wtr.bytes
+    (b "\x1B[0m\x1B[35msherlock\x1B[0m\n")
+  let pp := ({} : PathPrinterConfig).build { ansi := true }
+  checkEq "path printer colour, no specs" (pp.write "a").wtr.bytes (b "\x1B[0ma\x1B[0m\n")
+  let pp := ({ colors := .defaultWithColor } : PathPrinterConfig).build {}
+  checkEq "path printer colour specs, no colour writer" (pp.write "a").wtr.bytes (b "a\n")
 
   -- CounterWriter
   let w := (CounterWriter.new {}).write (b "abc")

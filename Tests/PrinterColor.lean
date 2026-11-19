@@ -133,7 +133,7 @@ def termcolorExtras : TestM Unit := do
   checkEq "Ansi reset" (out (WriteColor.reset (ansi.writeStr "a"))) "a\x1B[0m"
   check "Ansi supports_color" (WriteColor.supportsColor ansi)
 
-  -- `NoColor` and `Buffer`: the same calls on each writer.
+  -- `NoColor` and `Ansi`: the same calls on each writer.
   let spec : ColorSpec := { fg := some .red, bold := true }
   let calls {W : Type} [WriteColor W] (w : W) : W :=
     WriteColor.reset (WriteColor.write (WriteColor.setColor (WriteColor.write w "a".toUTF8) spec)
@@ -142,13 +142,6 @@ def termcolorExtras : TestM Unit := do
   checkEq "NoColor" (String.fromUTF8! (calls (NoColor.new .empty)).wtr) "ab"
   check "NoColor supports_color" (!WriteColor.supportsColor (NoColor.new .empty))
   checkEq "Ansi calls" (out (calls ansi)) colored
-  checkEq "Buffer no_color" (String.fromUTF8! (calls (Buffer.noColor {})).intoInner) "ab"
-  checkEq "Buffer ansi" (String.fromUTF8! (calls (Buffer.ansi {})).intoInner) colored
-  check "Buffer supports_color" (WriteColor.supportsColor (Buffer.ansi {}) &&
-    !WriteColor.supportsColor (Buffer.noColor {}))
-  let cleared := (calls (Buffer.ansi {})).clear
-  check "Buffer clear" (cleared.intoInner.isEmpty && WriteColor.supportsColor cleared &&
-    !WriteColor.supportsColor (calls (Buffer.noColor {})).clear)
 
   -- `ColorChoice::should_attempt_color` on the values of `TERM` and `NO_COLOR`.
   let attempt (choice : ColorChoice) :=

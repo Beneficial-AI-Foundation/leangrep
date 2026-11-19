@@ -24,11 +24,14 @@ Deliberate differences from the Rust:
   `suggest_pcre2`, which is `None` without the `pcre2` feature), `hyperlink_config`, `hostname`,
   `wsl_prefix`, `mmap_choice` (D-009), `one_file_system`, `pre`, `pre_globs`, `search_zip`.
 - Waiting for later-tier tasks, whose flags `checkSupported` rejects before `HiArgs` is built:
-  `colors` and `ColorChoice::to_termcolor` (P11.2), `stats` is a `Bool` until `Stats` (P11.8),
+  `stats` is a `Bool` until `Stats` (P11.8),
   the JSON printer (P11.8), `SortMode::supported` and `sort` over haystacks (P11.9),
   `-f` (`patterns_from_path`, `patterns_from_stdin`: P11.11).
 - `search_worker` takes the `StandardStream` the worker writes to (Rust's printer owns it).
   `buffer_writer` is not ported (it is for the parallel searcher).
+- `stdout` is in `IO`: the stream's constructors read the environment to decide on colour,
+  as termcolor's do. A printer is built on an `Output` with the stream's `ansi`
+  (`Core/Main.lean`), where Rust hands the stream itself to the printer.
 - `walk_builder` returns the walk's options; `WalkConfig.build` takes `globs` and `types` and
   returns the `add_ignore` errors for the caller to print (`ignore_message!`).
 -/
@@ -167,6 +170,10 @@ def stats (low : LowArgs) : Bool :=
   | .search m => low.stats || m == .json
   | _ => false
 
+/-- `take_color_specs`: the default colour specifications, then the user's. -/
+def takeColorSpecs (low : LowArgs) : Leangrep.Printer.ColorSpecs :=
+  .new (Leangrep.Printer.defaultColorSpecs ++ low.colors)
+
 /-- `HiArgs`: Rust's fields, less those listed in the module header. -/
 structure HiArgs where
   binary : BinaryDetection
@@ -175,6 +182,7 @@ structure HiArgs where
   byteOffset : Bool
   case : CaseMode
   color : ColorChoice
+  colors : Leangrep.Printer.ColorSpecs
   column : Bool
   context : ContextMode
   contextSeparator : ContextSeparator
@@ -247,6 +255,7 @@ def fromLowArgs (state : State) (low0 : LowArgs) : ExceptT String IO HiArgs := d
   let (paths, low) ← Paths.fromLowArgs state patterns low
 
   let binary := BinaryDetection.fromLowArgs state low
+  let colors := takeColorSpecs low
   let stats := Flags.stats low
   let types ← liftExcept (Flags.types low)
   let globs ← liftExcept (Flags.globs state low)
@@ -289,7 +298,8 @@ def fromLowArgs (state : State) (low0 : LowArgs) : ExceptT String IO HiArgs := d
 
   return {
     mode := low.mode, patterns, paths, binary, boundary := low.boundary, buffer := low.buffer,
-    byteOffset := low.byteOffset, case := low.case, color, column, context := low.context,
+    byteOffset := low.byteOffset, case := low.case, color, colors, column,
+    context := low.context,
     contextSeparator := low.contextSeparator, crlf := low.crlf, cwd := state.cwd,
     dfaSizeLimit := low.dfaSizeLimit, fieldContextSeparator := low.fieldContextSeparator,
     fieldMatchSeparator := low.fieldMatchSeparator, fileSeparator,
@@ -371,13 +381,15 @@ def matcher (self : HiArgs) : Except String PatternMatcher :=
 def matchesPossible (self : HiArgs) : Bool :=
   !(self.patterns.patterns.isEmpty && !self.invertMatch) && self.maxCount != some 0
 
-/-- `path_printer_builder` (colour waits for P11.2). -/
+/-- `path_printer_builder`. -/
 def pathPrinterBuilder (self : HiArgs) : Leangrep.Printer.PathPrinterConfig :=
-  { separator := self.pathSeparator, terminator := self.pathTerminator.getD '\n'.toUInt8 }
+  { colors := self.colors, separator := self.pathSeparator,
+    terminator := self.pathTerminator.getD '\n'.toUInt8 }
 
 /-- `printer_standard`'s builder. -/
 def printerStandardConfig (self : HiArgs) : Leangrep.Printer.StandardConfig :=
-  { byteOffset := self.byteOffset, column := self.column, heading := self.heading,
+  { byteOffset := self.byteOffset, colors := self.colors, column := self.column,
+    heading := self.heading,
     maxColumnsPreview := self.maxColumnsPreview, maxColumns := self.maxColumns,
     onlyMatching := self.onlyMatching, path := self.withFilename,
     pathTerminator := self.pathTerminator, perMatchOneLine := true, perMatch := self.vimgrep,
@@ -389,7 +401,7 @@ def printerStandardConfig (self : HiArgs) : Leangrep.Printer.StandardConfig :=
 
 /-- `printer_summary`'s builder. -/
 def printerSummaryConfig (self : HiArgs) (kind : Leangrep.Printer.SummaryKind) : Leangrep.Printer.SummaryConfig :=
-  { excludeZero := !self.includeZero, kind, path := self.withFilename,
+  { colors := self.colors, excludeZero := !self.includeZero, kind, path := self.withFilename,
     pathTerminator := self.pathTerminator, separatorField := ":".toUTF8,
     separatorPath := self.pathSeparator, stats := self.stats }
 
@@ -432,12 +444,16 @@ def searchWorker (self : HiArgs) (matcher : PatternMatcher) (searcher : Searcher
   ({ config.binaryExplicit := self.binary.explicit,
      config.binaryImplicit := self.binary.implicit } : SearchWorkerBuilder).build matcher searcher printer wtr
 
-/-- `stdout`: buffered by line on a terminal, by block otherwise, unless a flag says. -/
-def stdout (self : HiArgs) : Cli.StandardStream :=
+/-- `stdout`: a writer for stdout that takes colour or not, buffered by line on a terminal
+and by block otherwise, unless a flag says. -/
+def stdout (self : HiArgs) : IO Cli.StandardStream :=
+  let color := self.color.toTermcolor
   match self.buffer with
-  | .auto => if self.isTerminalStdout then Cli.stdoutBufferedLine else Cli.stdoutBufferedBlock
-  | .line => Cli.stdoutBufferedLine
-  | .block => Cli.stdoutBufferedBlock
+  | .auto =>
+    if self.isTerminalStdout then Cli.stdoutBufferedLine color
+    else Cli.stdoutBufferedBlock color
+  | .line => Cli.stdoutBufferedLine color
+  | .block => Cli.stdoutBufferedBlock color
 
 /-- `walk_builder`: the walk's options; build it with `globs` and `types`. -/
 def walkBuilder (self : HiArgs) : WalkConfig := Id.run do

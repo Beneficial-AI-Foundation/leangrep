@@ -375,7 +375,7 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (6), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (18 at P10.3), `rgtest-binary.sh` (20 at P10.6). The counts above were
+`core-edge.sh` (30), `later.sh` (6), `later-color.sh` (107 at P11.2), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (18 at P10.3), `rgtest-binary.sh` (20 at P10.6). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total.
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
@@ -471,7 +471,7 @@ one column.
 |---|---|---|---|---|
 | `misc.rs` | 95 | 56 (P10.1, P10.2) | 28 | 11 |
 | `feature.rs` | 82 | 18 (P10.3) | 56 | 8 |
-| `regression.rs` | 110 | 71 (P10.4, P10.5) | 34 | 5 |
+| `regression.rs` | 110 | 73 (P10.4, P10.5; 2 in P11.2) | 31 | 6 |
 | `binary.rs` | 29 | 20 (P10.6) | 1 | 8 |
 | `multiline.rs` | 8 | 0 | 8 | 0 |
 | `json.rs` | 9 | 0 | 9 | 0 |
@@ -508,7 +508,8 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `f1842_field_match_separator`, `no_context_sep`, `no_context_sep_overrides`,
   `no_context_sep_overridden`, `context_sep`, `context_sep_empty` (separator flags, P11.4);
   `f129_replace`, `f1078_max_columns_preview2` (`-r` with `-M`, P11.3 and P11.4);
-  `f917_trim_max_columns_matches` (`--color`, `--colors`, P11.2); `f917_trim_multi_standard`,
+  `f917_trim_max_columns_matches` (`--trim`, `-M` and `--max-columns-preview` with `--color`,
+  P11.4; colour itself is ported); `f917_trim_multi_standard`,
   `f917_trim_max_columns_multi_standard`, `f917_trim_max_columns_multi_only_matching`,
   `f917_trim_max_columns_multi_per_match`, `f416_crlf_multiline` (`-U`, P11.7);
   `f362_dfa_size_limit`, `f362_exceeds_regex_size_limit` (size limits, P11.5); `f416_crlf`,
@@ -520,9 +521,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
 - `regression.rs`, first 55 (P10.4): `r105_part1` (`--vimgrep`, P11.4); `r210` (a file name
   that is not valid UTF-8, P11.15); `r228` (`--ignore-file`, P11.10; it only checks the exit
   code, which the "flag is not supported" error would pass by accident); `r391` (`--follow`,
-  P11.9); `r428_color_context_path` (`--color`, `--colors`, P11.2; also `--hyperlink-format=`,
-  skip tier, so P11.2 must accept its empty value or record a divergence);
-  `r428_unrecognized_style`, `r599` (`--colors`, P11.2); `r568_leading_hyphen_option_args`
+  P11.9); `r568_leading_hyphen_option_args`
   (`-r`, P11.3; its first command, which uses no later-tier flag, is already in the case file);
   `r693_context_in_contextless_mode` (`--sort-files`, P11.9); `r900` (`-f`, P11.11).
 - `regression.rs`, remaining 55 (P10.5): `r1164` (`--ignore-file-case-insensitive`, P11.10);
@@ -532,7 +531,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   `r1739_replacement_lineterm_match` (`-r`, P11.3); `r2480` (`--replace`, P11.3; its other
   five commands are already in the case file); `r1389_bad_symlinks_no_biscuit`,
   `r1446_respect_excludes_in_worktree`, `r2198` (`--sort`, P11.9); `r1765` (`--crlf` with
-  `--color`, P11.5 and P11.2); `r1866` (`--multiline` with `--vimgrep`, P11.7 and P11.4);
+  `--color`, P11.5; colour itself is ported); `r1866` (`--multiline` with `--vimgrep`, P11.7 and P11.4);
   `r1868_context_passthru_override` (`--passthru`, P11.5); `r2094` (`--multiline`,
   `--passthru`, `--replace`, P11.7); `r2574` (`--no-unicode`, P11.5);
   `r2658_null_data_line_regexp` (`--null-data`, P11.5); `r2944_incorrect_bytes_searched`
@@ -551,7 +550,9 @@ Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
   only for 32-bit targets).
 - `regression.rs`: `r1401_look_ahead_only_matching_1`, `r1401_look_ahead_only_matching_2`,
   `r1412_look_behind_no_replacement`, `r1573`, `r3139_multiline_lookahead_files_with_matches`
-  (run only with PCRE2).
+  (run only with PCRE2); `r428_color_context_path` (its command has `--hyperlink-format=`,
+  skip tier, which the port rejects whatever the value: DECISIONS.md Q-11. The same command
+  without that flag is the last case of `later-color.sh`, P11.2).
 - `binary.rs`: `mmap_match_implicit`, `mmap_match_explicit`, `mmap_match_near_nul`,
   `mmap_match_count`, `mmap_match_multiple`, `mmap_binary_flag`, `mmap_text_flag`,
   `mmap_after_nul_match` (`--mmap`: the port never memory-maps, D-009).
@@ -574,6 +575,7 @@ Setup, in an empty directory: `printf 'bar..\n' >f`, `printf 'hello\n' >h`, and
 | `--column -e '(?:\w+\.)?\.' f` | `1:4:bar..` | `1:1:bar..` | D-022. The line is the same, the column is not. |
 | `-e '\pL{2448}' f` (any count from 2448 to 5663) | exit 2, "compiled regex exceeds size limit of 104857600" | exit 1, nothing printed | D-006: rg also builds a reverse NFA under the same limit, and it is the bigger one. |
 | `--mmap -n 'Project Gutenberg EBook' hay` (`mmap_match_explicit`) | line 1 | line 1, then `binary file matches (found "\0" byte around offset 77041)` | D-009: `--mmap` is accepted and ignored. |
+| `--color always -e '(?:\w+\.)?\.' f` | `bar`, then `..` in the match colour | `bar..`, all of it in the match colour | D-022. Seen in session 77 (P11.2), when `--color` was ported. |
 | `-o -e '(?P<꟎>hello)' h` (the name is U+A7CE) | `hello`, exit 0 | exit 2, "invalid capture group character" | D-023: capture names are checked with regex-syntax's Unicode 16 tables. |
 
 More on each row:
@@ -581,8 +583,8 @@ More on each row:
 - **Match bounds (D-022).** Only the bounds of a match differ, never whether a line has one,
   so the lines printed, `-c`, `-l`, `-v` and the exit code agree (until `-U` lets a match
   cross lines, P11.7). What can differ: `-o`,
-  `--column`, and once they are ported `-r`, `--json`, `--count-matches`, `--vimgrep`, `-b`
-  with `-o`, and the highlighted part under `--color`. A second pattern, on
+  `--column`, the highlighted part under `--color`, and once they are ported `-r`, `--json`,
+  `--count-matches`, `--vimgrep` and `-b` with `-o`. A second pattern, on
   `printf 'δ__\n' >g`: `-o -e '(?:δ(?-u:\w)|(AA)??)_' g` prints `_` twice in rg and `δ__` in
   leangrep; with `--column`, `1:3:δ__` and `1:1:δ__`.
 - **Size limit.** The boundaries are exact: up to `\pL{2447}` both exit 1 (no match in `f`),

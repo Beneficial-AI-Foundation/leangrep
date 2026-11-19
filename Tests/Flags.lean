@@ -146,6 +146,33 @@ def test_binary : TestM Unit := do
   parsesTo n ["-a", "--binary"] b .searchAndSuppress
   parsesTo n ["-a", "--no-binary"] b .auto
 
+def test_color : TestM Unit := do
+  let n := "test_color"
+  parsesTo n [] (·.color) .auto
+  parsesTo n ["--color", "never"] (·.color) .never
+  parsesTo n ["--color", "auto"] (·.color) .auto
+  parsesTo n ["--color", "always"] (·.color) .always
+  parsesTo n ["--color", "ansi"] (·.color) .ansi
+  parsesTo n ["--color=never"] (·.color) .never
+  parsesTo n ["--color", "always", "--color", "never"] (·.color) .never
+  parsesTo n ["--color", "never", "--color", "always"] (·.color) .always
+  parseErr n ["--color", "foofoo"]
+  parseErr n ["--color", "Always"]
+
+def test_colors : TestM Unit := do
+  let n := "test_colors"
+  -- `"...".parse().unwrap()` of each. A string that did not parse would be left out here,
+  -- and would be an "unexpected error" of `parsesTo`.
+  let specs (ss : List String) : Array Leangrep.Printer.UserColorSpec :=
+    (ss.filterMap fun s => (Leangrep.Printer.UserColorSpec.fromStr s).toOption).toArray
+  parsesTo n [] (·.colors) #[]
+  parsesTo n ["--colors", "match:fg:magenta"] (·.colors) (specs ["match:fg:magenta"])
+  parsesTo n ["--colors", "match:fg:magenta", "--colors", "line:bg:yellow"] (·.colors)
+    (specs ["match:fg:magenta", "line:bg:yellow"])
+  parsesTo n ["--colors", "highlight:bg:240"] (·.colors) (specs ["highlight:bg:240"])
+  parsesTo n ["--colors", "match:fg:magenta", "--colors", "highlight:bg:blue"] (·.colors)
+    (specs ["match:fg:magenta", "highlight:bg:blue"])
+
 def test_column : TestM Unit := do
   let n := "test_column"
   parsesTo n [] (·.column) none
@@ -296,6 +323,13 @@ def test_only_matching : TestM Unit := do
   parsesTo n ["--only-matching"] (·.onlyMatching) true
   parsesTo n ["-o"] (·.onlyMatching) true
 
+def test_pretty : TestM Unit := do
+  let n := "test_pretty"
+  let fields (l : LowArgs) := (l.color, l.heading, l.lineNumber)
+  parsesTo n [] fields (.auto, none, none)
+  parsesTo n ["--pretty"] fields (.always, some true, some true)
+  parsesTo n ["-p"] fields (.always, some true, some true)
+
 def test_quiet : TestM Unit := do
   let n := "test_quiet"
   parsesTo n [] (·.quiet) false
@@ -414,6 +448,9 @@ def coreLongNames : List String := [
   "no-ignore", "no-ignore-vcs", "no-ignore-dot", "no-ignore-parent", "unrestricted",
   "max-depth", "files", "help", "version"]
 
+/-- The long names of the later-tier flags ported so far (Phase 11). -/
+def laterLongNames : List String := ["color", "colors", "pretty"]
+
 def accepted (args : List String) : Bool :=
   match parseLowRaw args >>= checkSupported with
   | .ok _ => true
@@ -426,7 +463,8 @@ def all_flags_known : TestM Unit := do
     check s!"all_flags_known --{name}" (lookup name).isSome
   checkEq "core count" coreLongNames.length 40
   for f in Defs.FLAGS do
-    checkEq s!"tier --{f.nameLong}" f.supported (coreLongNames.contains f.nameLong)
+    checkEq s!"tier --{f.nameLong}" f.supported
+      (coreLongNames.contains f.nameLong || laterLongNames.contains f.nameLong)
 
 def unsupported_rejected : TestM Unit := do
   let n := "unsupported_rejected"
@@ -444,7 +482,9 @@ def unsupported_rejected : TestM Unit := do
   -- Every name of every core flag is accepted (-h and -V are special modes).
   for f in Defs.FLAGS do
     if !f.supported then continue
-    let value := if f.isSwitch then [] else ["1"]
+    -- A value every flag takes, but for the two that check theirs while parsing.
+    let value := if f.isSwitch then [] else
+      [match f.nameLong with | "color" => "always" | "colors" => "match:none" | _ => "1"]
     let forms := (f.nameLong :: f.aliases.toList).map (fun l => s!"--{l}" :: value)
       ++ (f.nameShort.toList.map fun c => s!"-{c}" :: value)
       ++ (f.nameNegated.toList.map fun l => [s!"--{l}"])
@@ -603,6 +643,8 @@ def run : TestM Unit := do
   test_after_context
   test_before_context
   test_binary
+  test_color
+  test_colors
   test_column
   test_context
   test_count
@@ -621,6 +663,7 @@ def run : TestM Unit := do
   test_no_ignore_parent
   test_no_ignore_vcs
   test_only_matching
+  test_pretty
   test_quiet
   test_text
   test_threads

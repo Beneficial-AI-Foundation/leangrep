@@ -6,6 +6,10 @@ import Tests.Harness
 Suite `printer-standard`: the tests of `ripgrep/crates/printer/src/standard.rs` (PLAN.md P6.2,
 P6.3), with Rust's names and expected texts. Each runs `search_reader` over `SHERLOCK`, as the
 Rust tests do.
+
+Colour (P11.2): Rust has one test with an ANSI writer, `regression_search_empty_with_crlf`.
+The checks named `color ...` are ours; each expects what `rg --color always` printed for the
+same search of a file `sherlock` holding `SHERLOCK` (the command is in the check's comment).
 -/
 namespace Tests.PrinterStandard
 open Tests
@@ -47,7 +51,94 @@ def contents (r : Except SinkError Standard) : String :=
 
 def build (config : StandardConfig) : Standard := config.build {}
 
+/-- A printer on termcolor's `Ansi` writer, with rg's default colours unless given. -/
+def buildAnsi (config : StandardConfig) (colors : ColorSpecs := .defaultWithColor) : Standard :=
+  { config with colors }.build { ansi := true }
+
+/-- rg's `ColorSpecs` for these `--colors` values: after the defaults. -/
+def userColors (specs : List String) : ColorSpecs :=
+  .new (defaultColorSpecs ++ (specs.filterMap fun s => (UserColorSpec.fromStr s).toOption))
+
 def noLineNumber : Searcher.Config := { lineNumber := false }
+
+/-- Ours: colour, against rg's output. -/
+def colorChecks : TestM Unit := do
+  -- rg --color always -n -I Sherlock sherlock
+  checkEq "color match"
+    (contents (search {} "Sherlock" (buildAnsi {})))
+    ("\x1B[0m\x1B[32m1\x1B[0m:For the Doctor Watsons of this world, as opposed to the " ++
+      "\x1B[0m\x1B[1m\x1B[31mSherlock\x1B[0m\n" ++
+      "\x1B[0m\x1B[32m3\x1B[0m:be, to a very large extent, the result of luck. " ++
+      "\x1B[0m\x1B[1m\x1B[31mSherlock\x1B[0m Holmes\n")
+  -- rg --color always -n --column -H Watson sherlock
+  checkEq "color prelude"
+    (contents (search {} "Watson" (buildAnsi { column := true }) "sherlock"))
+    ("\x1B[0m\x1B[35msherlock\x1B[0m:\x1B[0m\x1B[32m1\x1B[0m:\x1B[0m16\x1B[0m:For the Doctor " ++
+      "\x1B[0m\x1B[1m\x1B[31mWatson\x1B[0ms of this world, as opposed to the Sherlock\n" ++
+      "\x1B[0m\x1B[35msherlock\x1B[0m:\x1B[0m\x1B[32m5\x1B[0m:\x1B[0m12\x1B[0m:but Doctor " ++
+      "\x1B[0m\x1B[1m\x1B[31mWatson\x1B[0m has to have it taken out for him and dusted,\n")
+  -- rg --color always --heading -H -n Sherlock sherlock
+  checkEq "color heading"
+    (contents (search {} "Sherlock" (buildAnsi { heading := true }) "sherlock"))
+    ("\x1B[0m\x1B[35msherlock\x1B[0m\n" ++
+      "\x1B[0m\x1B[32m1\x1B[0m:For the Doctor Watsons of this world, as opposed to the " ++
+      "\x1B[0m\x1B[1m\x1B[31mSherlock\x1B[0m\n" ++
+      "\x1B[0m\x1B[32m3\x1B[0m:be, to a very large extent, the result of luck. " ++
+      "\x1B[0m\x1B[1m\x1B[31mSherlock\x1B[0m Holmes\n")
+  -- rg --color always -N -I -C1 --colors highlight:bg:blue 'Holmeses|success' sherlock
+  -- The matching line is highlighted between its matches; context lines are not.
+  checkEq "color highlight"
+    (contents (search { lineNumber := false, beforeContext := 1, afterContext := 1 }
+      "Holmeses|success" (buildAnsi {} (userColors ["highlight:bg:blue"]))))
+    ("For the Doctor Watsons of this world, as opposed to the Sherlock\n" ++
+      "\x1B[0m\x1B[44m\x1B[0m\x1B[1m\x1B[31mHolmeses\x1B[0m\x1B[44m, " ++
+      "\x1B[0m\x1B[1m\x1B[31msuccess\x1B[0m\x1B[44m in the province of detective work must " ++
+      "always\x1B[0m\n" ++
+      "be, to a very large extent, the result of luck. Sherlock Holmes\n")
+  -- rg --color always -N -I -o 'Sherlock\s\w+|Doctor' sherlock
+  checkEq "color only matching"
+    (contents (search noLineNumber "Sherlock\\s\\w+|Doctor" (buildAnsi { onlyMatching := true })))
+    ("\x1B[0m\x1B[1m\x1B[31mDoctor\x1B[0m\n" ++
+      "\x1B[0m\x1B[1m\x1B[31mSherlock Holmes\x1B[0m\n" ++
+      "\x1B[0m\x1B[1m\x1B[31mDoctor\x1B[0m\n")
+  -- rg --color always -n -H --colors match:none Sherlock sherlock
+  -- Without a match colour the line is written whole, as without colour.
+  checkEq "color match none"
+    (contents (search {} "Sherlock" (buildAnsi {} (userColors ["match:none"])) "sherlock"))
+    ("\x1B[0m\x1B[35msherlock\x1B[0m:\x1B[0m\x1B[32m1\x1B[0m:For the Doctor Watsons of this " ++
+      "world, as opposed to the Sherlock\n" ++
+      "\x1B[0m\x1B[35msherlock\x1B[0m:\x1B[0m\x1B[32m3\x1B[0m:be, to a very large extent, the " ++
+      "result of luck. Sherlock Holmes\n")
+  -- rg --color always -N -I 'attached\.$' sherlock: the last line has no terminator.
+  checkEq "color last line"
+    (contents (search noLineNumber "attached\\.$" (buildAnsi {})))
+    "and exhibited clearly, with a label \x1B[0m\x1B[1m\x1B[31mattached.\x1B[0m\n"
+  -- The path of a binary message is coloured: rg --color always abc ./ on the file `f` of
+  -- "binary message: quit, after a match" below.
+  let big := "abc\n" ++ "".pushn 'a' 70000 ++ "\n\x00\n"
+  checkEq "color binary message"
+    (contents (search { noLineNumber with binary := .quit 0 } "abc" (buildAnsi {}) "./f"
+      (haystack := big)))
+    ("\x1B[0m\x1B[35m./f\x1B[0m:\x1B[0m\x1B[1m\x1B[31mabc\x1B[0m\n" ++
+      "\x1B[0m\x1B[35m./f\x1B[0m: WARNING: stopped searching binary file after match " ++
+      "(found \"\\0\" byte around offset 70005)\n")
+  -- A writer that takes no colour ignores the specifications (termcolor's `NoColor`).
+  checkEq "color specs, no colour writer"
+    (contents (search {} "Watson" (build { column := true, colors := .defaultWithColor })
+      "sherlock"))
+    (contents (search {} "Watson" (build { column := true }) "sherlock"))
+  -- Escape sequences are not counted: nothing but a colour setting is "nothing written".
+  let p := buildAnsi {}
+  let wtr := Termcolor.WriteColor.reset (Termcolor.WriteColor.setColor p.wtr p.config.colors.path)
+  checkEq "color bytes are not counted" (wtr.count, wtr.wtr.bytes.size) (0, 13)
+  -- Taking the output keeps the writer's kind.
+  check "takeOutput keeps ansi" (p.takeOutput.2.wtr.wtr.ansi && !(build {}).takeOutput.2.wtr.wtr.ansi)
+  -- Colour makes the printer ask for each match.
+  checkEq "needs_match_granularity"
+    [(buildAnsi {}).needsMatchGranularity, (build {}).needsMatchGranularity,
+      (buildAnsi {} (userColors ["match:none"])).needsMatchGranularity,
+      (build { colors := .defaultWithColor }).needsMatchGranularity]
+    [true, false, false, false]
 
 def run : TestM Unit := do
   -- reports_match
@@ -265,6 +356,11 @@ and exhibited clearly, with a label attached.
 6:and exhibited clearly, with a label attached.
 "
 
+  -- regression_search_empty_with_crlf
+  check "regression_search_empty_with_crlf"
+    (contents (search { lineTerm := .crlf } "x?" (buildAnsi {}) (haystack := "\n")
+      (mb := RegexMatcherBuilder.new.crlf true)) != "")
+
   -- regression_after_context_with_match
   checkEq "regression_after_context_with_match"
     (contents (search { maxMatches := some 1, lineNumber := true, afterContext := 2 } "d"
@@ -307,6 +403,8 @@ binary file matches (found \"\\0\" byte around offset 70005)
     (contents (search { noLineNumber with binary := .quit 0 } "zzz" (build {}) "f"
       (haystack := "abc\nx\x00yz\n")))
     ""
+  colorChecks
+
   checkEq "debugByte" ([0, 9, 10, 13, 0x27, 0x22, 0x5C, 0x61, 0x7F, 0xFF].map debugByte)
     ["\"\\0\"", "\"\\t\"", "\"\\n\"", "\"\\r\"", "\"\\'\"", "\"\\\"\"", "\"\\\\\"", "\"a\"",
       "\"\\x7f\"", "\"\\xff\""]

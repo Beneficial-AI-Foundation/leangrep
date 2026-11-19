@@ -1,12 +1,12 @@
 /-!
 Port of `termcolor-1.4.1/src/lib.rs`: `Color`, `ColorSpec`, `ColorChoice`, the `WriteColor`
-trait, and the in-memory writers `NoColor`, `Ansi` and `Buffer`.
+trait, and the in-memory writers `NoColor` and `Ansi`.
 
 Deliberate differences from the Rust:
 
 - Order: Lean needs a definition before its use. Rust has `WriteColor`, `ColorChoice`,
-  `Buffer`, `NoColor`, `Ansi`, `ColorSpec`, `Color`; here `Color` and `ColorSpec` come first
-  (the trait mentions `ColorSpec`), and `Buffer`, made of the other two writers, last.
+  `NoColor`, `Ansi`, `ColorSpec`, `Color`; here `Color` and `ColorSpec` come first (the trait
+  mentions `ColorSpec`).
 - A writer holds its bytes (Rust's `W` is always `Vec<u8>` here: a printer writes to a byte
   buffer, D-005). So a write cannot fail, nothing is flushed, and a `&mut self` method returns
   the new writer. `into_inner`, `get_ref` and `get_mut` are the field `wtr`.
@@ -15,15 +15,14 @@ Deliberate differences from the Rust:
   and its setters are structure updates (`{ spec with bold := true }`).
 - `ColorChoice::should_attempt_color` reads `TERM` and `NO_COLOR` from the environment; here
   the caller reads them and passes the values, which keeps this module in the pure core.
-- `Buffer` is the inductive itself, not a struct around `BufferInner`: Rust's
-  `Buffer::no_color()` is `Buffer.noColor {}` and `Buffer::ansi()` is `Buffer.ansi {}`.
-  `as_slice` is `intoInner`; `len` and `is_empty` are its `size` and `isEmpty`.
 - Not ported: the Windows console (`WindowsBuffer`, `should_ansi`, `to_windows`,
   `write_console`, `is_synchronous`, which is true only there); the standard streams
-  (`StandardStream`, `BufferedStandardStream`, `BufferWriter`, with the private `Buffer::new`
-  and `WriterInner`: stdout is `Cli/Wtr.lean`); hyperlinks (`HyperlinkSpec`, `set_hyperlink`,
-  `supports_hyperlinks`; SCOPE.md: skip); `FromStr for ColorChoice` (ripgrep parses `--color`
-  itself); the `WriteColor` impls for `&mut T`, `Box<T>` and `io::Sink`.
+  (`StandardStream`, `BufferedStandardStream`: stdout is `Cli/Wtr.lean`, and their choice
+  between `NoColor` and `Ansi`, `WriterInner`, is the `WriteColor` instance of the printers'
+  `Output`, `Printer/Api.lean`); `BufferWriter` and `Buffer`, which only rg's parallel search
+  uses (D-009); hyperlinks (`HyperlinkSpec`, `set_hyperlink`, `supports_hyperlinks`; SCOPE.md:
+  skip); `FromStr for ColorChoice` (ripgrep parses `--color` itself); the `WriteColor` impls
+  for `&mut T`, `Box<T>` and `io::Sink`.
 -/
 namespace Leangrep.Termcolor
 
@@ -272,40 +271,5 @@ instance : WriteColor Ansi where
   reset := reset
 
 end Ansi
-
-/-- An in-memory buffer that either drops colour settings or writes them as ANSI escape
-sequences. -/
-inductive Buffer where
-  | noColor (w : NoColor)
-  | ansi (w : Ansi)
-  deriving Inhabited
-
-namespace Buffer
-
-/-- The bytes written so far. -/
-def intoInner : Buffer → ByteArray
-  | .noColor w => w.wtr
-  | .ansi w => w.wtr
-
-/-- Remove the bytes written so far. -/
-def clear : Buffer → Buffer
-  | .noColor _ => .noColor {}
-  | .ansi _ => .ansi {}
-
-instance : WriteColor Buffer where
-  write
-    | .noColor w, buf => .noColor (w.write buf)
-    | .ansi w, buf => .ansi (w.write buf)
-  supportsColor
-    | .noColor _ => false
-    | .ansi _ => true
-  setColor
-    | .noColor w, spec => .noColor (WriteColor.setColor w spec)
-    | .ansi w, spec => .ansi (w.setColor spec)
-  reset
-    | .noColor w => .noColor (WriteColor.reset w)
-    | .ansi w => .ansi w.reset
-
-end Buffer
 
 end Leangrep.Termcolor

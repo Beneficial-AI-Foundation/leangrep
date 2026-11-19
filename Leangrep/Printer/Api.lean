@@ -1,4 +1,5 @@
 import Leangrep.Searcher.Sink
+import Leangrep.Printer.Color
 
 /-!
 The contract of the grep-printer port (PLAN.md Phase 1): the configurations of the standard
@@ -10,18 +11,20 @@ Tasks P6.2 to P6.4 define `Printer.api`.
 setters. ripgrep's command-line defaults are applied by the CLI (P9).
 
 Output (DECISIONS.md D-005): a printer owns an `Output`, the bytes written so far (Rust's
-writer `W`, here termcolor's `NoColor<Vec<u8>>`). Its sinks append to it, and after each search
-the I/O layer takes the bytes (`takeOutput`) and writes them to stdout.
+writer `W`: termcolor's `NoColor<Vec<u8>>`, or `Ansi<Vec<u8>>` when `ansi` is set). Its sinks
+append to it, and after each search the I/O layer takes the bytes (`takeOutput`) and writes
+them to stdout.
 
-Left out until their tasks, which add them without changing anything here: `colors` in both
-configurations and colour in `Output` (P11.2, with the types of `Printer/Color.lean` and
-`Termcolor.lean`, ported in P11.1), and the `stats()` results of a sink (P11.8). `hyperlink` is
-skipped (SCOPE.md).
+Added by their tasks, without changing anything else here: `colors` in both configurations
+and `ansi` in `Output` (P11.2). Still left out: the `stats()` results of a sink (P11.8).
+`hyperlink` is skipped (SCOPE.md).
 
 `Api` takes the types later tasks define as parameters (D-021): the printers (`Standard`,
 `Summary`) and their sinks, which hold the matcher's type.
 -/
 namespace Leangrep.Printer
+
+open Leangrep.Termcolor (WriteColor Ansi)
 
 /-- What the summary printer prints. -/
 inductive SummaryKind where
@@ -60,6 +63,8 @@ end SummaryKind
 
 /-- The options of `StandardBuilder`, with Rust's defaults. -/
 structure StandardConfig where
+  /-- How each part of the output is coloured, if the output takes colour. -/
+  colors : ColorSpecs := {}
   stats : Bool := false
   /-- Print the path once above its matches instead of on every line. -/
   heading : Bool := false
@@ -93,6 +98,8 @@ structure StandardConfig where
 /-- The options of `SummaryBuilder`, with Rust's defaults. -/
 structure SummaryConfig where
   kind : SummaryKind := .count
+  /-- How the path is coloured, if the output takes colour. -/
+  colors : ColorSpecs := {}
   stats : Bool := false
   /-- Print the path before a count, when the sink has one. -/
   path : Bool := true
@@ -108,7 +115,18 @@ structure SummaryConfig where
 /-- A printer's output: the bytes written so far, which the I/O layer takes and writes out. -/
 structure Output where
   bytes : ByteArray := .empty
+  /-- Colour settings are written as ANSI escape sequences (termcolor's `Ansi`); when not
+  set, they are dropped (`NoColor`). -/
+  ansi : Bool := false
   deriving Inhabited
+
+/-- The two writers a termcolor stream on Unix chooses between (`WriterInner`). -/
+instance : WriteColor Output where
+  write out buf := { out with bytes := out.bytes ++ buf }
+  supportsColor out := out.ansi
+  setColor out spec :=
+    if out.ansi then { out with bytes := ((Ansi.new out.bytes).setColor spec).wtr } else out
+  reset out := if out.ansi then { out with bytes := (Ansi.new out.bytes).reset.wtr } else out
 
 /-- What each printer provides; Rust's `Standard` and `Summary` have the same shape.
 `Printer` is the printer, `PrinterSink M` its sink for a matcher of type `M`. -/
