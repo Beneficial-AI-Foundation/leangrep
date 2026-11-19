@@ -169,6 +169,13 @@ without `reference/`.
   faster on short haystacks, needs the PikeVM as its fallback anyway), literal prefilters, and
   inner-literal line skipping. A lazy DFA is the realistic route to good throughput but is a
   large port; decide after profiling.
+- **Amended in session 80 (A-12, D-024).** The user asked for part of the skip list: the
+  reverse NFA (PLAN.md Phase 14), the search of a sparse DFA (Phase 15) and the dense DFA
+  with determinization and minimization (Phase 16). What this decision still says after
+  that: `meta` runs the PikeVM for every search, so D-022 and the leftmost-first results
+  stand; the lazy DFA, the one-pass DFA and the three reverse strategies stay skipped. What
+  changes for `meta`: it builds the reverse NFA under the size limit as Rust does (P14.2),
+  which ends the `\pL{2448}` divergence of the second bullet above when that task is done.
 
 ### D-007 Unicode tables are embedded text, not Lean literals
 
@@ -467,6 +474,82 @@ header.
 - Decision: accept it as a known divergence (TESTING.md). A second set of tables would
   follow the compiler of one rg build, not the pinned sources (D-001, D-002).
 
+### D-024 DFA engines: what is ported, in what order, and how it is checked
+
+Made in session 80 (planning) from the user's request (A-12). It amends D-006. Every fact
+below was read in `reference/` or measured on it with a throwaway Rust program (not kept)
+that links the reference crates, as `tools/oracle` does.
+
+- **Ported** (PLAN.md Phases 14 to 16):
+  - the reverse path of the Thompson compiler without shrinking, and `meta` building the
+    reverse NFA next to the forward one (`meta/strategy.rs:493-520`);
+  - byte classes (`util/alphabet.rs`), reading a serialised sparse DFA (`dfa/sparse.rs`,
+    `from_bytes`) and searching it (`dfa/automaton.rs`, `dfa/search.rs`);
+  - bstr's forward grapheme segmentation on its own precompiled DFA, for
+    `--max-columns-preview` (PR-3, option A);
+  - the determinizer: its states and transition function (`util/determinize/`), then the
+    worklist that fills a dense DFA (`dfa/determinize.rs`);
+  - the dense DFA (`dfa/dense.rs`) with acceleration, minimization (`dfa/minimize.rs`),
+    serialisation, and the conversion to a sparse DFA.
+- **Still skipped:** the lazy DFA (`hybrid/`); the one-pass DFA; `range_trie.rs` and the
+  compiler's `shrink` option; prefilters inside the DFA search; overlapping searches; reading
+  a dense DFA from bytes; alignment and big-endian data; and any use of a DFA by `meta`
+  (PLAN.md Phase 12 lists it as a candidate). So nothing `leangrep` prints changes with these
+  phases except through P14.2 (a size-limit error rg also gives) and P11.4b (the new flag).
+- **Order.** The user's: reverse NFA; then byte classes, determinization and the sparse DFA
+  search; then the dense DFA and minimization. Inside the second phase the reader and the
+  search come first, because they are all P11.4b needs. Rust's determinizer is two modules,
+  and only `util/determinize/` can be ported before the dense table exists; it is tested by
+  walking its states directly, as a lazy DFA would (PLAN.md P15.8). A sparse DFA can only be
+  read in Phase 15; building one needs the dense DFA (P16.4).
+- **Why bstr's DFA is read and the UAX #29 rules are not written.** The DFA
+  (`bstr-1.13.0/src/unicode/fsm/grapheme_break_fwd.littleendian.dfa`, 22,420 bytes, 546
+  states, anchored, no accelerated state) is not the current rules: it has no GB9c (the
+  reference splits `क्ष`, U+0915 U+094D U+0937, into 0..6 and 6..9, which Unicode 15.1 and
+  later keep together), and the Unicode version of its classes is unknown, so rules written
+  over the port's Unicode 16 tables (D-023) could differ on any scalar whose class changed.
+  Only the DFA gives rg's output by construction.
+- **`range_trie.rs` is not needed.** rg never sets `shrink(true)` (`meta/strategy.rs:466`).
+  The reference builds byte-identical minimised DFAs with and without it (`\s+` and
+  `\p{gcb=Regional_Indicator}` reversed, `\w+` reversed); only unminimised reverse DFAs
+  differ (`\w+` reversed: 308,708 and 302,564 bytes). What is lost is Rust's suite test
+  `unminimized_nfa_shrink`.
+- **Exact targets for the dense builder.** The reference builder, with `minimize`, anchored
+  starts and every other option at its default, reproduces byte for byte three files bstr
+  ships: `whitespace_anchored_fwd` (`\s+`), `whitespace_anchored_rev` (`\s+`, reversed) and
+  `regional_indicator_rev` (`\p{gcb=Regional_Indicator}`, reversed). P16.4 must do the
+  same. `simple_word_fwd` (sparse, `\w`) is not reproduced by the reference (its `\w` is
+  not the reference's; the cause was not looked into), and bstr's other sparse files come
+  from regexes the crate does not hold.
+- **Kept exactly as Rust has them,** because bytes and limits are compared: the wire formats;
+  dense state IDs premultiplied by the stride; the byte format of a determinizer state (its
+  length is the memory the size limits count); the order in which the determinizer finds
+  states, `shuffle` moves them and the minimizer numbers them.
+- **Little-endian only.** Rust reads and writes native-endian and bstr picks the file by
+  `target_endian`; Lean runs on little-endian Linux (D-014). A big-endian file fails the
+  endianness check, as it does in Rust on such a machine.
+- **Two quirks of the reference, kept:**
+  - `ByteSet::from_bytes` (`util/alphabet.rs:808-822`) reads both halves of the set from
+    the same offset. A DFA whose quit bytes are `0x80..=0xFF` (the Unicode word boundary
+    heuristic) loses them on a round trip through bytes: built, it fails with a quit error
+    on `β123` from offset 2; read back, it matches. The quit transitions themselves survive
+    (they are in the table); only the look-behind check of `start_state` is affected.
+  - The grapheme file's "universal anchored start" field is 9600 while its start table says
+    5441. `from_bytes` does not validate the field and a search reads it only with a
+    prefilter. The file's header says it was generated by `regex-cli 0.0.1`.
+- **One approximation.** `determinize_size_limit` counts the capacity of two Rust `Vec`s
+  (`dfa/determinize.rs`, `Runner::memory_usage`); the port counts lengths (P16.1). The limit
+  can so trip at a slightly different pattern. `dfa_size_limit` is exact.
+- **Task lines changed by this decision.** P11.16 became P14.1, with golden data and two
+  more checks in its "done when" line. P11.4b depends on P15.5 instead of Q-12, and its line
+  gains `replacement_max_columns_preview1/2` (which P11.3 left for it) and two cases the
+  grapheme rule decides.
+- **Added by session 80 beyond the user's three items,** each for a stated reason, and the
+  user may strike them: P14.2 (it ends a recorded divergence, and PLAN.md's Phase 12 already
+  asked for it); P15.5 as a task of its own before P11.4b (bstr's segmentation with its own
+  golden data); P16.4 (serialisation and `to_sparse`: without it there is no byte-exact
+  check of the builder and no sparse DFA other than bstr's files).
+
 ## 3. Proposals and open questions
 
 ### Answers from the user (2026-11-17)
@@ -512,11 +595,21 @@ header.
 
 - **A-11 (PR-2).** Option A: add `[Matcher.Captures Caps]` to `sinkImpl` in
   `Printer/Api.lean`.
+- **A-12 (D-006, Q-12, PR-3; session 80, a planning session).** New phases, in the user's
+  words: "1. Reverse NFA (P11.16, already planned, but without proper description of the
+  task) 2. Byte classes, determinization and the sparse DFA search. That unblocks P11.4b
+  with exact graphemes early. 3. Dense DFA build and minimization." And: "Do not guess how
+  to implement them, always check against the reference before proposing how to implement."
+  They are PLAN.md Phases 14 to 16, and D-024 records what was checked.
+  - Session 80 reads the second item as the answer to Q-12: "exact graphemes" through "the
+    sparse DFA search" is PR-3's option A, reading bstr's own DFA. Option B cannot be exact
+    (D-024). This is a reading, not a quotation; P15.5 is the task to change if it is wrong.
+  - The order of these phases against the rest of Phase 11 was not said: Q-13.
 
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-12.
+the answer.` Numbering continues from Q-14.
 
 - **Q-11 (SCOPE.md, `--hyperlink-format`).** Should the port accept `--hyperlink-format`
   with an empty value or `none`? Both turn hyperlinks off, which is the only thing the port
@@ -525,12 +618,14 @@ the answer.` Numbering continues from Q-12.
   as not applicable, and the same command without the flag is in
   `testdata/diff/later-color.sh` (session 77, P11.2). Nothing else waits for the answer.
 
-- **Q-12 (PR-3, grapheme segmentation).** Which way should P11.4b get bstr's grapheme
-  clusters for `--max-columns-preview`: port a reader for bstr's precompiled DFA, or write the
-  UAX #29 rules over tables the port already has? PR-3 has both. P11.4b waits for the answer;
-  nothing else does.
+- **Q-13 (PLAN.md, order of work).** Should Phases 14 to 16 run before the remaining tasks
+  of Phase 11 (P11.5 to P11.15), as PLAN.md now orders them, or after? Session 80 put them
+  first: the user asked for them now, and P11.4b, which P11.13 waits for, needs Phase 15.
+  Nothing else in Phase 11 depends on them, so the other order costs nothing: start a session
+  with a task's id (`P11.5`) to take it out of turn, or say so and a session moves the three
+  sections behind Phase 11. Nothing waits for the answer.
 
-(Q-10 was answered as A-9.)
+(Q-10 was answered as A-9, Q-12 as A-12.)
 
 ### Proposals
 
@@ -582,7 +677,15 @@ without the bound, so code that reads captures asks for both instances, as `capt
   second path to the same instance. Later code reading captures (the JSON printer, P11.8)
   writes the second binder instead.
 
-### PR-3 Grapheme clusters for `--max-columns-preview`   (2026-11-19, session 79, status: proposed)
+### PR-3 Grapheme clusters for `--max-columns-preview`   (2026-11-19, session 79, status: accepted, option A, by A-12)
+
+**Outcome (A-12, session 80):** option A, and more than it proposed: the reader and the search
+are ported as regex-automata's own modules in PLAN.md Phase 15 (`dfa/sparse.rs`,
+`dfa/automaton.rs`, `dfa/search.rs`, under `Leangrep/RegexAutomata/Dfa/`, not a reader
+inside `Leangrep/Bstr/`), and bstr's part is P15.5. Session 80 settled the two unknowns
+below as far as they matter: the DFA has no rule GB9c, so it is not the rules of Unicode
+15.1 or later (D-024); its Unicode version stays unknown, which only option B had to know.
+
 
 `--max-columns-preview` prints the first `-M` grapheme clusters of a long line
 (`standard.rs`, `write_exceeded_line`, through bstr's `grapheme_indices`). bstr finds a

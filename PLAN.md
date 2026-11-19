@@ -6,7 +6,9 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 [phases](#phases) · tasks for phases [1](#phase-1-foundations) [2](#phase-2-regex-syntax)
 [3](#phase-3-regex-engine) [4](#phase-4-matcher) [5](#phase-5-searcher) [6](#phase-6-printer)
 [7](#phase-7-globset) [8](#phase-8-ignore-and-walker) [9](#phase-9-cli)
-[10](#phase-10-ripgreps-integration-tests) [10R](#phase-10r-fixes-from-the-review) [11](#phase-11-later-tier)
+[10](#phase-10-ripgreps-integration-tests) [10R](#phase-10r-fixes-from-the-review)
+[14](#phase-14-reverse-nfa) [15](#phase-15-byte-classes-the-sparse-dfa-search-determinization)
+[16](#phase-16-dense-dfa-determinization-into-it-minimization) [11](#phase-11-later-tier)
 [12](#phase-12-performance) [13](#phase-13-proofs)
 
 ## How to use this file
@@ -15,6 +17,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 - Status markers: `[ ]` not started, `[~]` in progress, `[x]` done. Only the session that makes
   the "done when" line true may write `[x]`.
 - **Next task** = the first `[ ]` or `[~]` task, in file order, whose dependencies are all `[x]`.
+  File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
+  before Phase 11, and P11.4b stands inside Phase 15, after the task that unblocks it.
 - "Done when" always also requires: `lake build` succeeds, `scripts/lint.sh` prints `lint: ok`,
   and no test suite that passed before now fails.
 - `lake test -- NAME` runs the suites whose name starts with NAME (register new suites in
@@ -77,6 +81,17 @@ Supporting pieces to port with the PikeVM: `util/look.rs` (930 lines), `util/cap
 (630), `util/search.rs` (530), `util/iter.rs` (320, the rules for iterating past empty
 matches), `util/empty.rs`, `util/sparse_set.rs`, `util/primitives.rs`, `util/syntax.rs`.
 
+**Amended in session 80 (DECISIONS.md A-12, D-024).** The survey above is the plan of session
+0. Since then the user asked for three more pieces, planned as Phases 14 to 16: the reverse
+NFA (the table's first row said "forward compilation only"), the search of a sparse DFA with
+byte classes and the shared half of the determinizer, and the dense DFA with determinization
+and minimization (the "Dense and sparse DFAs" row said "Skip"). Of the skip list in the
+regex-automata row above, `util/alphabet.rs`, `determinize/`, `wire.rs` and most of `dfa/`
+are now planned; the lazy DFA (`hybrid/`), the one-pass DFA, `range_trie.rs`, `pool.rs`,
+`lazy.rs` and the prefilters are still skipped. bstr's grapheme segmentation, which the bstr
+row skips, is ported for `--max-columns-preview` (P15.5). `meta` still searches with the
+PikeVM only.
+
 ## Phases
 
 | Phase | Content | Tasks | Sessions (estimate) |
@@ -94,12 +109,20 @@ matches), `util/empty.rs`, `util/sparse_set.rs`, `util/primitives.rs`, `util/syn
 | 10 | ripgrep's own integration tests, core tier | 6 | 6 to 8 |
 | | **Core tier complete** | **65** | **about 70 to 90** |
 | 10R | Fixes from the review of phases 1 to 10 (A-10) | 10 | 8 to 11 |
-| 11 | Later-tier features | 16 | 18 to 24 |
+| 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
+| 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
+| 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
+| 11 | Later-tier features | 15 (P11.16 became Phase 14; P11.4b is listed in Phase 15) | 18 to 24 |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
+The rows are in the order of work (DECISIONS.md Q-13): Phases 14 to 16 were planned in
+session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
+
 Dependencies between phases: 1 → 2 → 3 → 4 → 5 → 6; 7 needs 3; 8 needs 7; 9 needs 6 and 8;
 10 needs 9. Phase 7 and 8 tasks may be done before Phase 5 and 6 if a session is blocked.
+14 needs 3; 15 needs 3, and its last task needs 14; 16 needs 15. The remaining Phase 11
+tasks need none of the three, except P11.4b (needs P15.5).
 
 ---
 
@@ -493,10 +516,11 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   Unicode class compiles to the naive automaton (a STUB until P3.8). `compile_non_binary_union`
   compiles a reverse NFA, which D-006 skips: it moved to P3.6b, then to P11.16 (A-9).
 
-### P3.6b Compiler A, reverse: moved to P11.16
+### P3.6b Compiler A, reverse: moved to P11.16, then to P14.1
 - The user's answer A-9 (DECISIONS.md): the three reverse tests stay as skipped tests in
-  `automata-nfa` (3 skips allowed there until P11.16), and the reverse compiler path is ported
-  after the first usable version. See P11.16.
+  `automata-nfa` (3 skips allowed there until then), and the reverse compiler path is ported
+  after the first usable version. Session 80 made P11.16 the first task of Phase 14 (A-12):
+  see P14.1. Older notes, PROGRESS.md entries and code comments that say P11.16 mean P14.1.
 
 ### P3.7 `[x]` Compiler B: repetition
 - Depends on: P3.6a
@@ -1234,6 +1258,483 @@ global conditions: no difftest case outside `later.sh` fails.
 
 ---
 
+## Phase 14: reverse NFA
+
+Planned in session 80 at the user's request (DECISIONS.md A-12, D-024), with Phases 15 and 16.
+The three stand before Phase 11 in this file because they run before its remaining tasks
+(Q-13 asks the user to confirm that order).
+
+`meta` compiles a reverse NFA next to the forward one whenever its configuration allows a DFA
+(`regex-automata-0.4.15/src/meta/strategy.rs:493-520`), with `shrink(false)` (`:466`). So the
+non-shrinking reverse path is the one rg runs, and the one ported here. The shrinking path
+(`nfa/thompson/range_trie.rs`, reached only with `shrink(true)`) stays skipped (D-024).
+
+### P14.1 `[ ]` Reverse Thompson compiler (was P11.16, before that P3.6b; A-9, A-12)
+- Depends on: P3.8
+- Rust, all under `regex-automata-0.4.15/src/nfa/thompson/`: in `compiler.rs` the `reverse`
+  option (`:199`, `:475`, `:528`) and every place that reads it: `compile` (`:960-1013`: the
+  `UnsupportedCaptures` error, `set_reverse`, and `all_anchored` taken from
+  `look_set_suffix` and `Look::End`), `c_concat` (`:1041-1061`), `c_alt_slice` (`:1082-1086`),
+  `c_unicode_class` (`:1416-1423`), `c_unicode_class_reverse_with_suffix` (`:1531-1565`),
+  `add_look` (`:1670-1675`). `map.rs:190-296` (`Utf8SuffixMap`, `Utf8SuffixKey`).
+  `literal_trie.rs:100-117` (`LiteralTrie::reverse`, `add` from the back). `error.rs:75`,
+  `:127`, `:175` (`UnsupportedCaptures` and its message).
+- Lean:
+  - `Nfa/Thompson/Compiler.lean`: `Config.reverse` (an `Option Bool` like its other fields).
+    No `shrink` field: the port always behaves as `shrink(false)`. `cConcat` already takes a
+    length and an index function (P10R.5), so in reverse it counts the index from the end.
+    `cUnicodeClassReverseWithSuffix`, with a suffix cache of capacity 1000 (`compiler.rs:747`)
+    cleared for each class. `addLook` applies `Hir.Look.reversed`, which exists.
+  - `Nfa/Thompson/Map.lean`: `Utf8SuffixMap` with Rust's hash (`map.rs:254-269`), next to
+    `Utf8BoundedMap`.
+  - `Nfa/Thompson/LiteralTrie.lean`: the `rev` flag and `LiteralTrie.reverse`.
+  - `Nfa/Thompson/Error.lean`: the `UnsupportedCaptures` kind.
+- Oracle: the `nfa` subcommand takes `reverse` as a corpus line's first field (captures
+  `none`, `reverse(true)`, `shrink(false)`) and writes `"reverse": true` in the record.
+  Reverse lines go at the end of `scripts/nfa-corpus.txt`.
+- Done when: `lake test -- automata-nfa` passes with 0 failed and 0 skipped, with
+  - `compile_non_binary_union`, `compile_yes_reverse_unanchored_prefix_with_start_anchor` and
+    `compile_no_reverse_unanchored_prefix_with_end_anchor` ported with their exact state
+    lists, in place of the skip in `reverseSkipped`;
+  - at least 30 `reverse` corpus lines whose `NFA.toDebug` equals the golden record: classes
+    that are not ASCII (`\pL`, `[α-ω]`, `\w`, `.`, `[^a]`), an ASCII class, a literal, a
+    concatenation of three different pieces, an alternation of literals (the reverse trie),
+    one line for each of the 18 look kinds, greedy and lazy repetitions, several patterns on
+    one line, a pattern anchored at its end and one anchored at its start;
+  - the scalar-by-scalar simulation of P3.8 (`utf8Automata`) run on the reverse NFAs of the
+    same classes, fed each encoding back to front;
+  - `reverse` with `WhichCaptures.all` and with `implicit` failing with Rust's message
+    ("currently captures must be disabled when compiling a reverse NFA").
+
+### P14.2 `[ ]` `meta` builds the reverse NFA
+- Depends on: P14.1
+- Rust: `regex-automata-0.4.15/src/meta/strategy.rs:493-520` (`Core::new`).
+- Lean: `Meta/Strategy.lean`: `Core` gets `nfarev : Option NFA`. It is `none` when the
+  configuration has both `hybrid` and `dfa` off (the two fields exist in
+  `RegexAutomata/Api.lean` and are on by default, as in rg); otherwise it is compiled from
+  the same HIRs and Thompson configuration with captures `none` and `reverse := true`, and
+  its build error is the regex's build error. No search uses it yet.
+- Why now: it removes a known divergence. rg rejects `\pL{2448}` to `\pL{5663}` because this
+  second NFA exceeds the size limit (D-006, TESTING.md "Known divergences").
+- Caution: Rust builds no NFA at all when a pattern breaks down to a literal search
+  (`strategy.rs:78-100`: the `Pre` strategy returns before `Core::new`). The port has no
+  `Pre` and always builds `Core`, so a set of literals big enough to pass the size limit
+  fails here and not in rg; with a second NFA that point comes sooner. Measure it (`-F` with
+  a generated pattern list, growing until either binary fails) and record the result: under
+  "Known divergences" if a size below the limit of either NFA separates the two.
+- Done when:
+  - `testdata/diff/core-edge.sh` has `-e '\pL{2447}' f` (exit 1 in both) and
+    `-e '\pL{2448}' f` (exit 2 in both) and prints `0 failed`; the row is removed from
+    TESTING.md "Known divergences" and D-006's second bullet says so;
+  - `automata-meta`'s `nfa_size_limit` check is Rust's doc example as written
+    (`meta/regex.rs:409-420`: `\pL` fails with a 20 KiB limit), and a second check keeps
+    today's values under `hybrid := false, dfa := false` (fails at 16 KiB, builds at 20);
+  - `lake test -- regex` still reports 0 failed for engine `meta`;
+  - PROGRESS.md records the time of `-n the reference/ripgrep/crates` before and after (every
+    regex is now compiled twice); if it grows by more than a tenth, add a performance note.
+
+---
+
+## Phase 15: byte classes, the sparse DFA search, determinization
+
+What a DFA search needs when the DFA already exists, then the half of the determinizer that
+needs no DFA to write into (DECISIONS.md D-024). The order serves P11.4b: reading and running
+a serialised sparse DFA comes first (P15.1 to P15.4), because bstr's grapheme segmentation is
+exactly that (P15.5). P11.4b is listed here, after P15.5, and keeps its id. Determinization
+follows (P15.6 to P15.8).
+
+How Rust divides the work, which these tasks follow:
+
+- A sparse DFA is only ever made from a dense one (`sparse::DFA::from_dense`,
+  `dfa/sparse.rs:226`) or read from bytes (`from_bytes`, `:985`). This phase ports the reader
+  and the search; the conversion comes with the dense DFA (P16.4).
+- The determinizer is two modules. `util/determinize/` holds what the lazy DFA and the dense
+  DFA share: the representation of a state (a set of NFA states, its match patterns and its
+  look-behind facts) and the transition function over such states. `dfa/determinize.rs` is
+  the worklist that writes them into a dense table, so it cannot be ported before the table
+  (P16.1).
+- Serialised integers are little-endian here: Lean runs on little-endian Linux (D-014), and
+  Rust reads native-endian. A big-endian file fails the endianness check, as it does in Rust
+  on such a machine.
+
+All Rust paths in this phase and the next are under `regex-automata-0.4.15/src/` unless they
+name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
+`Leangrep/RegexAutomata/Util/`.
+
+### P15.1 `[ ]` Alphabet: units, byte classes, byte sets
+- Depends on: P1.4
+- Rust: `util/alphabet.rs`
+- Lean: `Util/Alphabet.lean`: `Unit` (`u8`, `eoi`, `as_u8`, `as_eoi`, `as_usize`, `is_byte`,
+  `is_eoi`, `is_word_byte`, `Debug`); `ByteClasses` (`empty`, `singletons`, `from_bytes`,
+  `write_to`, `set`, `get`, `get_by_unit`, `eoi`, `alphabet_len`, `stride2`, `is_singleton`,
+  `iter`, `representatives`, `elements`, `element_ranges`, `Debug`); `ByteClassSet` (`empty`,
+  `set_range`, `add_set`, `byte_classes`); `ByteSet` (`empty`, `add`, `remove`, `contains`,
+  `contains_range`, `iter`, `iter_ranges`, `is_empty`, `from_bytes`, `write_to`). Iterators
+  are arrays, as elsewhere in the port. The two `from_bytes` need three readers of
+  `util/wire.rs` (`check_slice_len`, `try_read_u128`, the error type): start `Util/Wire.lean`
+  with them, P15.2 fills in the rest.
+- Port as Rust has it: `ByteSet::from_bytes` (`alphabet.rs:808-822`) reads both 128-bit
+  halves from the same offset, so a set read back has its high half equal to its low half
+  (confirmed on the reference in session 80: a DFA with quit bytes `0x80..=0xFF` forgets them
+  on a round trip). A check pins it.
+- Done when: `lake test -- automata-alphabet` passes with 0 failed and at least 40 checks:
+  the six tests of `alphabet.rs` ported (`byte_classes`, `full_byte_classes`,
+  `elements_typical`, `elements_singletons`, `elements_empty`, `representatives`); `ByteSet`
+  against a 256-entry `Array Bool` model on 500 generated add and remove sequences, with
+  `iter_ranges` giving the maximal runs; `ByteClasses.fromBytes` of `write_to`'s output for
+  20 generated class maps, and its error for a class not below the alphabet length; the
+  `Debug` form of `ByteClasses` for the singleton map and for the map of `byte_classes`.
+
+### P15.2 `[ ]` Wire readers, special states, start configurations
+- Depends on: P15.1
+- Rust: `util/wire.rs` (reading half), `dfa/special.rs`, `util/start.rs`, `dfa/start.rs`,
+  `Flags` in `dfa/dense.rs:4700-4747`
+- Lean:
+  - `Util/Wire.lean`: `DeserializeError` with every kind and its `Display` text;
+    `read_label`, `read_endianness_check`, `read_version`, `try_read_u16`, `try_read_u32`,
+    `try_read_u16_as_usize`, `try_read_u32_as_usize`, `read_u16`, `read_u32`,
+    `read_pattern_id`, `read_pattern_id_unchecked`, `try_read_state_id`, `read_state_id`,
+    `read_state_id_unchecked`, `mul`, `add`, `shl`, `padding_len`. Each reads at an offset of
+    a `ByteArray` and returns the value with the count read, as Rust does. Not ported:
+    alignment (`AlignAs`, `check_alignment`, `skip_initial_padding`, `alloc_aligned_buffer`,
+    `u32s_to_*`), which a `ByteArray` does not have. The writers come with P16.4.
+  - `Dfa/Special.lean`: `Special` with `from_bytes`, `validate`, `validate_state_len` and
+    the six `is_*_state` predicates. Its builder half (`new`, `remap`, `set_max`,
+    `set_no_special_start_states`, `write_to`) comes with P16.1 and P16.4.
+  - `Util/Start.lean`: `Start`, `StartByteMap` (`new` from a `LookMatcher`, `get`,
+    `from_bytes`), `Config` (`from_input_forward`, `from_input_reverse`).
+  - `Dfa/Start.lean`: `StartKind` (`from_bytes`, `has_unanchored`, `has_anchored`).
+  - `Dfa/Dense.lean`, started here with `Flags` only (`from_bytes`), because Rust defines it
+    there and the sparse DFA uses it.
+- Done when: `lake test -- automata-dfa` passes with 0 failed and at least 45 checks: the
+  four tests of `util/start.rs` (`start_fwd_done_range`, `start_rev_done_range`, `start_fwd`,
+  `start_rev`) and `padding` of `wire.rs` ported; every reader on a buffer it accepts and on
+  one a byte too short (the error's text is Rust's); `read_label` with another label and with
+  no NUL in 256 bytes; `read_endianness_check` on `FF FE 00 00` and on `00 00 FE FF` (Rust:
+  "endianness mismatch: expected 0xFEFF but got 0xFFFE0000. (Are you trying to load an object
+  serialized with a different endianness?)"); `read_version` on another version;
+  `Special.fromBytes` on a valid layout and one check per `err!` branch of `validate`;
+  `StartByteMap.new` for the default terminator and for terminator `a` (the
+  `CustomLineTerminator` entry); `StartKind` and `Flags` for each value.
+
+### P15.3 `[ ]` Sparse DFA: reading
+- Depends on: P15.2
+- Rust: `dfa/sparse.rs`: `DFA` (`:112`), `from_bytes` and `from_bytes_unchecked` (`:985`,
+  `:1037`), `Transitions` (`:1259`: `from_bytes_unchecked`, `validate`, `state`, `try_state`,
+  `states`), `StartTable` (`:1776`: `from_bytes_unchecked`, `validate`, `start`, `iter`),
+  `State` (`:2261`: `next`, `next_eoi`, `range`, `next_at`, `pattern_id`, `pattern_len`,
+  `accelerator`, `write_to_len`), `Seen`, the three `Debug` impls, and the methods of the
+  `Automaton` impl that are not searches (`:1119-1247`).
+- Lean: `Dfa/Sparse.lean`. A state ID is the byte offset of the state in the transition
+  bytes. `State` holds offsets into that one `ByteArray` (no copy per transition). The DFA
+  has no prefilter field (a deserialised DFA never has one, `:1071`). `toDebug` is Rust's
+  `Debug`, with `fmt_state_indicator` of `dfa/automaton.rs:2207`.
+- Test data (D-003): a new `scripts/gen-dfa-testdata.sh` copies from
+  `reference/bstr-1.13.0/src/unicode/fsm/` into `testdata/dfa/`:
+  `grapheme_break_fwd.littleendian.dfa`, `grapheme_break_fwd.bigendian.dfa`,
+  `grapheme_break_rev.littleendian.dfa`, `simple_word_fwd.littleendian.dfa` (and, for P16.4,
+  the three dense files named there). Add the script to CLAUDE.md's command table and
+  `testdata/dfa/` to its layout; credit bstr in README.md.
+- Oracle: `tools/oracle` enables regex-automata's `dfa-search` feature (no new crate) and
+  gets a `sparse-dfa` subcommand: for each file name on stdin, `nread`, the `Debug` form's
+  length and FNV-1a hash, state length, pattern length, the start kind, the alphabet length,
+  the three flags and both universal start states. Golden file
+  `testdata/golden/sparse-dfa.jsonl`.
+- Known about `grapheme_break_fwd.littleendian.dfa` (session 80, read by the reference):
+  22,420 bytes, all read; 546 states of which 73 match and none is accelerated; one pattern;
+  anchored starts only; alphabet length 106; flags `has_empty: false, is_utf8: true,
+  is_always_start_anchored: false`. Its universal anchored start field holds 9600 while its
+  start table says 5441: the file was written by an older regex-automata, `from_bytes` does
+  not validate the field, and no search without a prefilter reads it. Keep the value as read.
+- Done when: `lake test -- automata-dfa` passes with 0 failed and
+  - each of the three little-endian files reads with `nread` equal to its length and agrees
+    with its golden record in every field, the `Debug` hash included;
+  - the big-endian file fails with the endianness error;
+  - every one of 200 prefixes of the grapheme file (lengths spread over the whole file,
+    among them 0, 31, 47 and the length less one) fails with an error and no panic;
+  - at least 12 corruptions of the grapheme file give what Rust gives, the error's text or
+    success (each an offset and the bytes written there, listed in the oracle's corpus and
+    answered in its record), among them the label, the version, a state's transition count
+    set to 0 and to 258, an accelerator length of 4, a start ID that is no state, and a
+    start ID moved to a match state.
+
+### P15.4 `[ ]` The `Automaton` class and the DFA search
+- Depends on: P15.3
+- Rust: `dfa/automaton.rs` (the trait `:108`, `start_state_forward` and
+  `start_state_reverse` `:281-330`, `try_search_fwd` `:1297`, `try_search_rev` `:1486`,
+  `StartError` `:2092`), `dfa/search.rs` (`find_fwd`, `find_rev`, `init_fwd`, `init_rev`,
+  `eoi_fwd`, `eoi_rev`), `dfa/accel.rs:93-127` (`find_fwd`, `find_rev`), `util/empty.rs:175`
+  (`skip_splits_rev`)
+- Lean: `Dfa/Automaton.lean`: `class Automaton A` with the required methods and the
+  provided ones as functions after the class (as `Matcher.lean` does); `Dfa/Search.lean`;
+  `Dfa/Accel.lean` with the two searches over `Leangrep/Memchr.lean`; `skipSplitsRev` in
+  `Util/Empty.lean`; the `Automaton` instance of `Sparse.DFA`.
+  - The four-fold unrolled loop of `find_fwd_imp` and `find_rev_imp` is one step per
+    iteration here: same states visited, same result (mark it in the module header).
+  - No prefilter: the `pre` branches of `find_fwd` are left out, and `get_prefilter` with
+    them, until Phase 12.
+  - Not ported: the overlapping searches (`try_search_overlapping_*`,
+    `try_which_overlapping_matches`, `OverlappingState`), as for the PikeVM (P3.10).
+- Oracle: a `dfa-search` subcommand. Each corpus line names a file of `testdata/dfa/`, the
+  direction, anchored or not, earliest or not, a span and a haystack in hex; the record adds
+  the half match (pattern and offset), `null`, or the `MatchError`'s `Debug` text. Golden
+  file `testdata/golden/dfa-search.jsonl`; corpus from a new `scripts/dfa-search-corpus.py`.
+- Done when: `lake test -- automata-dfa` passes with 0 failed and at least 600 golden
+  searches agree: `try_search_fwd` on the grapheme and the word DFA and `try_search_rev` on
+  the reverse grapheme DFA, over ASCII, multi-byte scalars, combining sequences, flags (runs
+  of regional indicators), CRLF, Hangul syllables, invalid UTF-8 at the start, in the middle
+  and at the end, and the empty haystack; each also with a span that is not the whole
+  haystack (so the look-behind byte and `eoi_fwd`'s `Some` branch are used) and with
+  `earliest`; an unanchored search on these anchored-only DFAs gives Rust's error
+  ("unanchored searches are not supported or enabled").
+
+### P15.5 `[ ]` bstr: grapheme clusters
+- Depends on: P15.4
+- Rust: `bstr-1.13.0/src/unicode/grapheme.rs` (`GraphemeIndices` `:122-176`,
+  `decode_grapheme` `:195-227`), `src/unicode/fsm/grapheme_break_fwd.rs`,
+  `src/ext_slice.rs` (`grapheme_indices`)
+- Lean: `Leangrep/Bstr/Unicode/Grapheme.lean`: `decodeGrapheme` with its three branches in
+  Rust's order (the ASCII pair shortcut, the anchored `try_search_fwd`, the lossy fallback
+  through `Bstr.Utf8`'s `decode_lossy`) and `graphemeIndices` (forward only).
+  `Leangrep/Bstr/Unicode/Fsm/GraphemeBreakFwd.lean`: the DFA, read once (a `Thunk`, as the
+  Unicode tables) from the little-endian file embedded as hex text with `include_str`
+  (D-007; Lean has no `include_bytes`). A new `scripts/gen-bstr-fsm.py` writes the hex file
+  from `reference/` and stamps its hash into the module, as `gen-unicode-tables.py` does
+  (Lake does not track `include_str` files). Add it to CLAUDE.md's command table.
+- Not ported: `decode_last_grapheme`, `Graphemes`, the reverse and regional-indicator DFAs,
+  words and sentences (ripgrep calls only `grapheme_indices().map(..)`,
+  `crates/printer/src/standard.rs:1300`).
+- Oracle: a `graphemes` subcommand (bstr with its `unicode` feature): one haystack in hex
+  per line, the record lists each cluster's end offset. Corpus from a new
+  `scripts/grapheme-corpus.py`, read from `reference/` (the class of each scalar from
+  regex-syntax's `grapheme_cluster_break.rs` and the `Extended_Pictographic` table): every
+  ordered pair of the 13 Grapheme_Cluster_Break values, Extended_Pictographic and "any
+  other", two scalars for each; the triples that have their own rule (emoji ZWJ sequences,
+  one to five regional indicators, Hangul L V T, a consonant, virama, consonant conjunct);
+  ASCII with whitespace at each place the shortcut tests; invalid bytes before, inside and
+  after a cluster. Golden file `testdata/golden/graphemes.jsonl`.
+- Done when: `lake test -- bstr-grapheme` passes with 0 failed and at least 500 golden
+  haystacks agree in every offset. PROGRESS.md records the time of the DFA's first use (the
+  hex decoding and the validation of 546 states); above 20 ms it gets a performance note.
+- Note (session 80): bstr's DFA has no rule GB9c. The reference gives `क्ष` (U+0915, U+094D,
+  U+0937) the clusters 0..6 and 6..9, where Unicode 15.1 and later make it one cluster. So
+  the DFA is not the current rules, and it is read, not rewritten (PR-3, D-024). The corpus
+  must hold this case.
+
+### P11.4b `[ ]` Printer options B (listed here: P15.5 unblocks it)
+- Depends on: P11.4a, P15.5
+- `--max-columns-preview`: `write_exceeded_line`'s preview branch
+  (`ripgrep/crates/printer/src/standard.rs:1290-1326`) in `Printer/Standard.lean`, over
+  `graphemeIndices`; the flag's `update` in `Core/Flags/Defs.lean`.
+- Done when: `testdata/diff/later-printer.sh` has at least 5 more cases with the flag (the
+  one left in `later.sh` moves there) and prints `0 failed`; `flags` passes `defs.rs`'s
+  `test_max_columns_preview`; the rgtests `f1078_max_columns_preview1`,
+  `f1078_max_columns_preview2` and `f917_trim_max_columns_matches` print `0 failed`;
+  `printer-standard` passes `max_columns_preview`, `max_columns_with_count_preview_no_match`,
+  `max_columns_with_count_preview_one_match`, `max_columns_with_count_preview_two_matches`,
+  `only_matching_max_columns_preview`, `replacement_max_columns_preview1` and
+  `replacement_max_columns_preview2` (the two `*_preview_multi_line*` tests wait for P11.7);
+  the two stub rows of PROGRESS.md that name P11.4b are gone. At least one case has a line
+  whose cut would fall inside a combining sequence or an emoji ZWJ sequence, and one has
+  invalid UTF-8 before the cut.
+
+### P15.6 `[ ]` The NFA's byte classes
+- Depends on: P15.1, P14.1
+- Rust: `nfa/thompson/nfa.rs` (`byte_class_set` and `byte_classes` of `Inner`, `:1226`,
+  `:1236`; `Inner::add` `:1357-1375`; `into_nfa` `:1273`; the accessors `:563`, `:598`; the
+  last line of `Debug`, `:1483-1487`), `util/look.rs:837-897` (`add_to_byteset`)
+- Lean: `Nfa/Thompson/Nfa.lean`: the two fields; `add` marks the range of every `ByteRange`
+  and `Sparse` transition and calls `LookMatcher.addToByteset` for a look; `intoNfa` computes
+  the classes; `toDebug` ends with Rust's "transition equivalence classes" line.
+  `Util/Look.lean`: `addToByteset`.
+- Oracle: the `nfa` subcommand stops removing that line; regenerate `nfa.jsonl`.
+- Done when: `lake test -- automata-nfa` passes with 0 failed and 0 skipped against the
+  regenerated file, every record's `debug` now ending in its class line (forward and reverse
+  records alike); TESTING.md's `nfa.jsonl` table says so. No engine reads the classes yet.
+
+### P15.7 `[ ]` Determinizer states
+- Depends on: P15.2
+- Rust: `util/determinize/state.rs`; `LookSet::read_repr` and `write_repr`
+  (`util/look.rs`), which the format uses and P3.2 left out
+- Lean: `Util/Determinize/State.lean`: `State`, `StateBuilderEmpty`, `StateBuilderMatches`,
+  `StateBuilderNFA` and their methods, over Rust's byte format (`state.rs:333-385`: one flag
+  byte, `look_have` and `look_need` as four bytes each, an optional count and list of
+  pattern IDs, then the NFA state IDs as zig-zag varint deltas), with `write_vari32`,
+  `read_vari32`, `write_varu32`, `read_varu32`. Keep the format, although nothing serialises
+  it: a state's byte length is its `memory_usage`, which the size limits of P16.1 count, and
+  the bytes are the key of the determinizer's state cache. The three builder types stay
+  three types (each a wrapper of the bytes); `Hashable` and `BEq` on `State` are those of its
+  bytes.
+- Done when: `lake test -- automata-determinize` passes with 0 failed: the five property
+  tests of `state.rs` ported over `Tests.Rng` with 500 inputs each
+  (`prop_state_read_write_nfa_state_ids`, `prop_state_read_write_pattern_ids`,
+  `prop_state_read_write_nfa_state_and_pattern_ids`, `prop_read_write_varu32`,
+  `prop_read_write_vari32`, the last two also at 0, 1, 127, 128, the largest and the
+  smallest value); at least 15 checks of exact bytes: `State.dead` is nine zero bytes; a
+  match state of pattern 0 alone sets only the match bit; patterns 0 then 1 are written as a
+  count and both IDs; each flag setter; `look_have` and `look_need` round trips.
+
+### P15.8 `[ ]` Determinization: the transition function
+- Depends on: P15.7, P14.1
+- Rust: `util/determinize/mod.rs` (`next`, `epsilon_closure`, `add_nfa_states`,
+  `set_lookbehind_from_start`), `util/sparse_set.rs` (`SparseSets`), `matches_unit` of
+  `Transition` and `SparseTransitions` (`nfa/thompson/nfa.rs:1820`, `:1986`)
+- Lean: `Util/Determinize.lean`, the four functions with Rust's signatures (the sets and
+  the stack are passed in and returned); `SparseSets` in `Util/SparseSet.lean`; the two
+  `matchesUnit` in `Nfa.lean`. No `Dense` NFA state (the port has none, P3.5).
+- Test: Rust tests these functions only through its DFAs. Until P16.1 has one, the suite
+  walks the states directly, which is what a lazy DFA does: from the start state of the
+  search's configuration (`set_lookbehind_from_start`, `epsilon_closure`, `add_nfa_states`),
+  one `next` per haystack byte, then one for the end of input. A state that `is_match`
+  after the byte at index `i` means a match ending at `i` (matches are delayed by one byte);
+  the walk keeps the last one, stops at the dead state (no NFA states), and stops at the
+  first one for an `earliest` test. About 40 lines in `Tests/AutomataDeterminize.lean`, with
+  a mirror image over a reverse NFA.
+- Done when: `lake test -- automata-determinize` passes with 0 failed and
+  - the forward walk gives the pattern and the end of the first expected match (or none)
+    for every test of `testdata/regex/` that is not overlapping and not in `expensive`, and
+    whose patterns compile; a test is skipped, and counted, when a pattern has a Unicode
+    word boundary and the haystack is not ASCII (the rule of `tests/dfa/suite.rs:285-291`);
+    at least 1,000 tests run (session 80 estimates that 1,041 run and 50 are skipped by
+    that rule);
+  - for each of those tests whose first match is not empty, the reverse walk (reverse NFA,
+    `MatchKind.all`, anchored, over the test's span cut at the match's end) ends at the
+    match's start, as `dfa::regex::Regex::try_search` computes it (`dfa/regex.rs:474-530`);
+  - both walks use the test's match kind, line terminator and UTF-8 mode.
+
+---
+
+## Phase 16: dense DFA, determinization into it, minimization
+
+`dfa/dense.rs` is 2,140 code lines, much of it serialisation and its validation. The tasks
+cut it by what can be tested: P16.1 builds a DFA and compares its printed form with the
+reference; P16.2 searches with it over the regex suite; P16.3 minimises; P16.4 writes DFAs
+out and converts them to sparse ones, which makes three files that bstr ships reproducible
+byte for byte (D-024).
+
+Nothing in `leangrep` runs a dense DFA after this phase: `meta` still searches with the
+PikeVM (D-006). Putting the DFA into `meta` is a Phase 12 candidate.
+
+### P16.1 `[ ]` Dense DFA: tables and determinization
+- Depends on: P15.8, P15.6, P15.4
+- Rust: `dfa/dense.rs`: `Config` (`:74`, getters `:953-1040`, `overwrite` `:1043`),
+  `Builder` (`:1133`, `build_from_nfa` `:1209-1283`), `DFA` (`:1394`), `initial` (`:1535`),
+  the builder methods (`:2501-2600`), `shuffle` (`:2823`), `set_universal_starts` (`:2928`),
+  the accessors (`:2966-3100`), `Debug` (`:3102`), the `Automaton` impl (`:3163`),
+  `TransitionTable` (`:3309`), `StartTable` (`:3875`), `MatchStates` (`:4364`),
+  `Flags::from_nfa`, `State` and its two iterators (`:4806-4980`), `BuildError` (`:4986`).
+  `dfa/determinize.rs` (all). `dfa/remapper.rs` (all). `dfa/special.rs`'s builder half.
+- Lean: `Dfa/Dense.lean`, `Dfa/Determinize.lean`, `Dfa/Remapper.lean`, `Dfa/Special.lean`.
+  - A state ID is premultiplied as in Rust (index shifted left by `stride2`), so IDs printed
+    with `{:#?}`, special ranges and serialised tables agree.
+  - `Config` fields are `Option`s with Rust's defaults: `accelerate` true, `minimize` false,
+    `match_kind` leftmost-first, `start_kind` both, `starts_for_each_pattern` false,
+    `byte_classes` true, `unicode_word_boundary` false, `specialize_start_states` false, no
+    quit bytes, no size limits. No `prefilter` field (Phase 12).
+  - The determinizer's cache is a `Std.HashMap` from state to ID; it is only looked up,
+    never iterated, so the order of states is the order of discovery, as in Rust. The
+    frontier is a stack. The match map is ordered by state ID (`BTreeMap` in Rust).
+  - `dfa_size_limit` counts table lengths (`dense.rs:1731`) and is exact with Rust's sizes.
+    `determinize_size_limit` also counts the capacity of two `Vec`s
+    (`determinize.rs`, `Runner::memory_usage`), which a Lean array does not have: count
+    their lengths, mark it `ponytail:`, and keep the corpus's lines for that limit away from
+    its boundary.
+  - `STUB` until P16.2 and P16.3: `accelerate` and `minimize` set to true return an error.
+- Oracle: regex-automata's `dfa-build` feature, and a `dfa` subcommand. A corpus line has
+  options (`minimize`, `accelerate`, `anchored`, `unanchored`, `both`, `all`, `each`,
+  `noclasses`, `uwb`, `specialize`, `reverse`, `quit=<byte>`, `lineterm=<byte>`,
+  `utf8=false`, `dfa-size=<n>`, `det-size=<n>`) and tab-separated patterns; the record has
+  the `Debug` form's length and FNV-1a hash (verbatim when under 2,000 bytes), the state
+  length, or the build error's text. Corpus `scripts/dfa-corpus.txt`, written by hand; new
+  lines at the end. Golden file `testdata/golden/dfa.jsonl`.
+- Done when: `lake test -- automata-dfa` passes with 0 failed and
+  - at least 80 corpus lines with `accelerate` off agree with their records: the patterns of
+    `nfa-corpus.txt` that have no Unicode word boundary; each start kind; `all`; `each` with
+    three patterns; `noclasses`; `reverse`; each line anchor and word assertion under every
+    start configuration it distinguishes (`(?m)^a$`, `(?mR)^a$`, `\ba\b` with `uwb`,
+    `(?-u)\ba\b`, a line terminator that is a word byte); `quit`; an empty pattern list;
+    `[a&&b]` (it cannot match: only dead states); a pattern whose only match is empty;
+  - `errors_with_unicode_word_boundary` of `dense.rs` ported, and at least 4 size-limit lines
+    (two that fail and two that build, for each limit) agreeing with Rust's error text;
+  - `DFA.alwaysMatch` and `DFA.neverMatch` search as their doc examples say.
+
+### P16.2 `[ ]` Dense DFA: acceleration, the two-DFA regex, the regex suite
+- Depends on: P16.1
+- Rust: `dfa/dense.rs` `accelerate` (`:2604-2820`) and `State::accelerate` (`:4851`);
+  `dfa/accel.rs` (`Accels`, `Accel`); `dfa/regex.rs` (`Regex`, `Builder`, `try_search`
+  `:474`, `FindMatches`); `tests/dfa/suite.rs`, `tests/dfa/api.rs`
+- Lean: the rest of `Dfa/Accel.lean` and of `Dfa/Dense.lean`'s `accelerate`;
+  `Dfa/Regex.lean` (a forward DFA and a reverse one built as `Builder::build_many` does,
+  `regex.rs:729-747`: the reverse DFA anchored, `MatchKind.all`, no specialised starts, from
+  the reverse NFA); the iterator over `Util/Iter.lean`.
+- Regex suite: `Tests/RegexSuite.lean` gets engines named after the Rust tests, each built as
+  `tests/dfa/suite.rs` builds it (`configure_regex_builder`, `:342-375`; expansions `is_match`
+  and `find`): `dfa-unminimized_default`, `dfa-unminimized_specialized_start_states`,
+  `dfa-unminimized_no_byte_class`. Skips, each counted: overlapping tests (as for the
+  PikeVM), tests named `expensive`, and the Unicode word boundary rule of P15.8.
+  Not ported: the two `*_prefilter` tests (prefilters, Phase 12), `unminimized_nfa_shrink`
+  (`range_trie.rs`, D-024), and `which` (overlapping only).
+- Done when: `lake test -- regex` passes with 0 failed for the three engines, each running
+  at least 1,000 tests, the counts in PROGRESS.md; a test left out for run time is named
+  there; `lake test -- automata-dfa` passes with `quit_fwd` (its first assertion; the second
+  is an overlapping search), `quit_rev`, `unicode_word_implicitly_works` of `api.rs` and
+  `heuristic_unicode_reverse` of `dense.rs` ported (not `quit_panics`: Rust panics in the
+  `quit` setter, `dense.rs:667-673`, and the Lean configuration is a structure update), and at least 30 more corpus lines of `dfa-corpus.txt` with `accelerate` on (its
+  default) agreeing: states that loop on all but one, two and three bytes, accelerated match
+  states, accelerated start states, and none. The `accelerate` stub is gone.
+
+### P16.3 `[ ]` Minimization
+- Depends on: P16.2
+- Rust: `dfa/minimize.rs`; `tests/dfa/regression.rs`
+- Lean: `Dfa/Minimize.lean`: Hopcroft's algorithm as Rust writes it. `StateSet` is a sorted
+  `Array StateID` with value semantics: Rust shares sets through `Rc<RefCell<..>>`, but only
+  ever mutates a set nobody else holds, and `find_waiting` compares contents. Keep Rust's
+  order of everything (the initial partitions from an ordered map of pattern lists, then the
+  non-matching states, then the quit state; `waiting` as a stack; the smaller half pushed):
+  the numbering of the minimal states follows from it, and P16.4 compares bytes.
+- Done when: `lake test -- regex` passes with 0 failed for engines `dfa-minimized_default`
+  and `dfa-minimized_no_byte_class` (at least 1,000 tests each); `automata-dfa` passes with
+  `minimize_sets_correct_match_states` of `regression.rs` ported and at least 40 `minimize`
+  lines of `dfa-corpus.txt` agreeing, among them every line of P16.1 that has a match state,
+  several patterns that share match states, and `\w+`, `\s+` and
+  `\p{gcb=Regional_Indicator}` forward and reverse. The `minimize` stub is gone.
+
+### P16.4 `[ ]` Serialisation and the sparse conversion
+- Depends on: P16.3
+- Rust: `dfa/dense.rs` `write_to` (`:2453`) and each table's `write_to` and `write_to_len`;
+  `to_sparse` (`:1762`); `dfa/sparse.rs` `from_dense` (`:226-405`),
+  `StartTable::from_dense_dfa` (`:1845`), `write_to` (`:786`) with `Transitions`,
+  `StartTable` and `State`; the writers of `util/wire.rs`, `util/alphabet.rs`,
+  `util/start.rs`, `dfa/special.rs`, `dfa/start.rs`, `dfa/accel.rs`, `Flags`
+- Lean: `toBytes` for both DFAs (little-endian; no padding in front, a `ByteArray` has no
+  alignment), `Dense.DFA.toSparse`, `Dfa/Regex.lean`'s `buildManySparse`.
+- Not ported: the dense reader (`dense::DFA::from_bytes` and each table's `validate`):
+  nothing here reads a dense file. So `roundtrip_never_match`, `roundtrip_always_match`,
+  `regression_validation_order`, `regression_start_state_not_match` of `dense.rs` and the
+  suite test `serialization_unminimized_default` are not ported; say so in PROGRESS.md.
+- Done when:
+  - `lake test -- automata-dfa` passes with 0 failed, and three DFAs built here equal, byte
+    for byte, the files bstr ships (copied to `testdata/dfa/` by P15.3's script), each with
+    `minimize`, anchored starts and every other option at its default:
+    `whitespace_anchored_fwd.littleendian.dfa` from `\s+`,
+    `whitespace_anchored_rev.littleendian.dfa` from `\s+` in reverse, and
+    `regional_indicator_rev.littleendian.dfa` from `\p{gcb=Regional_Indicator}` in reverse
+    (the reference builder reproduces all three, session 80);
+  - the oracle's `dfa` records gain the length and hash of `to_bytes_little_endian` for the
+    dense DFA (after its padding) and for its sparse form, and every line of
+    `dfa-corpus.txt` agrees in both;
+  - `heuristic_unicode_forward`, `heuristic_unicode_reverse` and
+    `regression_start_state_not_match` of `sparse.rs` and `universal_start_search` of
+    `api.rs` ported;
+  - `lake test -- regex` passes with 0 failed for engines `dfa-sparse_unminimized_default`
+    and `dfa-sparse_serialization_unminimized_default` (the latter through P15.3's
+    `from_bytes`), at least 1,000 tests each.
+- Note: `simple_word_fwd.littleendian.dfa` (sparse, from `\w`) is not a target: the
+  reference builder does not reproduce it (session 80; why was not looked into). bstr's
+  other sparse files were built from regexes the crate does not contain.
+
+---
+
 ## Phase 11: later tier
 
 Ordered by expected value. Each task implements the flags, adds
@@ -1291,12 +1792,10 @@ ported rgtests print `0 failed`, plus the unit tests named.
   `f419_zero_as_shortcut_for_null`, `f917_trim`, `f917_trim_match`, the two `f1842_*`, the five
   `*context_sep*` but `context_sep_default`, `r105_part1`). `cli-escape` has escape.rs's 11
   tests (27 checks). No printer code changed: the P6.2 paths passed as ported.
-- **P11.4b `[ ]` Printer options B.** `--max-columns-preview` with grapheme segmentation.
-  At least 5 cases with the flag, `defs.rs`'s `test_max_columns_preview`, the rgtests
-  `f1078_max_columns_preview1`, `f1078_max_columns_preview2`, `f917_trim_max_columns_matches`,
-  and in `printer-standard`: `max_columns_preview`, `max_columns_with_count_preview_no_match`,
-  `max_columns_with_count_preview_one_match`, `max_columns_with_count_preview_two_matches`,
-  `only_matching_max_columns_preview`. Depends on: P11.4a, and the user's answer to Q-12.
+- **P11.4b Printer options B: listed in Phase 15, after P15.5.** `--max-columns-preview`
+  with bstr's grapheme segmentation. The user chose to read bstr's own DFA (A-12, PR-3
+  option A), which Phase 15 makes possible; the task and its "done when" line are there,
+  under the same id.
 - **P11.5 `[ ]` Search options.** `--crlf`, `--null-data`, `--passthru`,
   `--stop-on-nonmatch`, `--count-matches`, `--include-zero`, `--no-unicode`,
   `--regex-size-limit`, `--dfa-size-limit`. At least 35 cases, among them rgtest
@@ -1339,14 +1838,8 @@ ported rgtests print `0 failed`, plus the unit tests named.
   small FFI shim outside the pure core, which is a change to the FFI policy. Before starting,
   write the proposal in DECISIONS.md and get the user's answer. Depends on: P9.5 and that
   answer.
-- **P11.16 `[ ]` Reverse Thompson compiler (was P3.6b; A-9).** The reverse, non-shrinking
-  compiler path of `compiler.rs`: the `reverse` option, reversed concatenation and looks,
-  `UnsupportedCaptures`, `c_unicode_class_reverse_with_suffix`, and `Utf8SuffixMap` of
-  `map.rs` (about 130 lines; `range_trie.rs`, the shrinking path, stays skipped). Done when
-  `lake test -- automata-nfa` passes with 0 failed and 0 skipped, with
-  `compile_non_binary_union`, `compile_yes_reverse_unanchored_prefix_with_start_anchor` and
-  `compile_no_reverse_unanchored_prefix_with_end_anchor` ported in place of the skip in
-  `reverseSkipped`. Depends on: P9.5.
+- **P11.16 Reverse Thompson compiler: moved to P14.1 (session 80, A-12).** It was P3.6b
+  before (A-9). Phase 14 has the task, with a full description and a second task, P14.2.
 
 ---
 
@@ -1366,13 +1859,20 @@ only noted in PROGRESS.md.
   3. The bounded backtracker for short haystacks.
   4. globset's literal, extension, prefix and suffix strategies.
   5. A lazy DFA.
+  6. The full DFA inside `meta` (`meta/wrappers.rs`, `DFA` and `ReverseDFA`), once Phase 16
+     is done. rg allows it more than the survey assumed: `crates/regex/src/config.rs:253-254`
+     sets `dfa_size_limit` to 1 MiB and `dfa_state_limit` to 1,000 NFA states (the crate's
+     defaults are far smaller). The `Core` strategy falls back to the other engines when a
+     DFA gives up, so the results should be the PikeVM's; read `wrappers.rs` and
+     `strategy.rs` before relying on that (D-006 was wrong once about such a claim). It
+     needs `meta/stopat.rs`.
 - Not for speed, but it needs the same pieces: rg's match bounds (D-022). Matching them means
   porting `meta`'s `ReverseSuffix` strategy: the suffix literals of candidate 1 with the
-  prefilter's `is_fast` verdict, a reverse search on P11.16's reverse NFA, and Rust's
-  fallback conditions (`meta/limited.rs`, a lazy DFA that gives up). Building that reverse
-  NFA under the size limit also removes the `\pL{2448}` divergence (D-006). When either is
-  done, remove its row from TESTING.md "Known divergences" and add the row's command to a
-  case file.
+  prefilter's `is_fast` verdict, a reverse search on P14.1's reverse NFA (through a DFA of
+  Phase 16, or the lazy DFA), and Rust's fallback conditions (`meta/limited.rs`, a lazy DFA
+  that gives up). When it is done, remove its rows from TESTING.md "Known divergences" and
+  add their commands to a case file. (The `\pL{2448}` divergence, once listed here, goes
+  with P14.2.)
 - Every such task keeps all suites passing and adds a differential test between the fast path
   and the path it replaces.
 

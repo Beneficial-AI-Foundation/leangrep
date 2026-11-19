@@ -109,7 +109,7 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | `-b, --byte-offset` | A prefix field in the printer. |
 | `--vimgrep` | One line per match; a printer mode on top of `--column`. |
 | `-M, --max-columns` | Line elision in the printer. |
-| `--max-columns-preview` | Follows `-M`. |
+| `--max-columns-preview` | Follows `-M`. Needs bstr's grapheme clusters, which run on a precompiled DFA (PLAN.md P15.5, then P11.4b). |
 | `--trim` | Small printer option. |
 | `--passthru` | A context mode in the searcher. |
 | `--context-separator` | Printer option; needs grep-cli's unescaping. |
@@ -122,7 +122,7 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | `--no-unicode` | ASCII-only classes and case folding; a translator switch that needs its own tests. |
 | `--stop-on-nonmatch` | Small searcher option. |
 | `--regex-size-limit` | Limit on the compiled NFA size; only matters for huge patterns. |
-| `--dfa-size-limit` | No DFA in this port (D-006); accept and ignore. |
+| `--dfa-size-limit` | In rg it sizes the lazy DFA's cache (`hybrid_cache_capacity`, `crates/regex/src/config.rs:255`). The port has no lazy DFA (D-006, D-024); accept and ignore. |
 | `-L, --follow` | Needs symlink-loop detection through a heuristic (D-014). |
 | `--max-filesize` | Walker filter; needs size parsing from grep-cli. |
 | `--sort` | `path`, `modified`, `accessed` are possible. `created` is not: Lean has no creation time. |

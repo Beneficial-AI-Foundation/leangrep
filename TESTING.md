@@ -146,6 +146,31 @@ PikeVM, so it runs them and passes. Same skips as `pikevm`: `regex: meta: 1098 t
 Skips are counted per expansion, so an overlapping test that compiles counts three times.
 `regex/self/*` checks the comparison with a table engine, and `regex/decode/*` the decoder.
 
+**Planned (session 80; PLAN.md P15.8 and Phase 16).** Nothing below exists yet; the task that
+builds a piece rewrites its paragraph as "As built".
+
+- DFA engines follow `reference/regex-automata-0.4.15/tests/dfa/suite.rs`. Each Rust test
+  there becomes one engine named `dfa-<test name>`: `dfa-unminimized_default`,
+  `dfa-unminimized_specialized_start_states`, `dfa-unminimized_no_byte_class` (P16.2),
+  `dfa-minimized_default`, `dfa-minimized_no_byte_class` (P16.3),
+  `dfa-sparse_unminimized_default`, `dfa-sparse_serialization_unminimized_default` (P16.4).
+  Each is a `dfa::regex::Regex` (a forward and a reverse DFA) configured by
+  `configure_regex_builder` (`suite.rs:342-375`): start kind from the test's `anchored`, the
+  test's match kind, `unicode_word_boundary(true)`.
+- Expansions: `is_match` and `find` only. A DFA has no captures, and Rust's third expansion,
+  `which`, runs only for overlapping tests.
+- Skips, each counted and printed: overlapping tests (as for `pikevm`); tests whose name
+  contains `expensive` (Rust's `.blacklist("expensive")`; 2 tests); and a test with a
+  non-ASCII haystack and a pattern whose HIR has a Unicode word boundary (`suite.rs:285-291`:
+  the DFA would stop at a quit byte). Session 80 estimates 1,041 tests run and 50 fall under
+  the last rule; the "done when" lines ask for at least 1,000.
+- Not planned: `unminimized_prefilter` and `sparse_unminimized_prefilter` (prefilters, Phase
+  12), `unminimized_nfa_shrink` (`range_trie.rs`, D-024), `serialization_unminimized_default`
+  (no dense reader, P16.4).
+- Before the dense DFA exists, P15.8 checks the determinizer's transition function on the
+  same data with a walk written in the test (`automata-determinize`, not an engine of this
+  suite): forward for the end of the first match, backward over a reverse NFA for its start.
+
 ## 3. Golden data from the reference crates
 
 For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
@@ -271,6 +296,31 @@ The first record is `{"paths": [...]}`. Every other record:
 | `glob`, `opts` | The glob and its option set (comma-separated). |
 | `regex`, `matches` | `Glob::regex`, and one `0` or `1` per path: `compile_matcher().is_match(path)`. The test checks the matcher and a one-glob `GlobSet`. |
 | or `error` | The build error's `Display`. |
+
+### Planned golden files and test data (session 80; PLAN.md Phases 14 to 16)
+
+Nothing in this table exists yet. The task named builds the subcommand, adds its line to
+`scripts/gen-golden.sh` and replaces its row here with a section like those above.
+
+| File | Subcommand | Task | Corpus | Compared with |
+|---|---|---|---|---|
+| `nfa.jsonl`, more records | `nfa`, with `reverse` as a first field | P14.1 | `reverse` lines at the end of `scripts/nfa-corpus.txt` | `NFA.toDebug` of the reverse NFA. |
+| `nfa.jsonl`, regenerated | `nfa`, no longer dropping the "transition equivalence classes" line | P15.6 | unchanged | `NFA.toDebug`, now with that line: the byte classes of every NFA in the corpus. |
+| `sparse-dfa.jsonl` | `sparse-dfa` | P15.3 | the file names of `testdata/dfa/`, and a list of corruptions (offset and bytes) | What `sparse::DFA::from_bytes` reads: `nread`, the `Debug` form (length and hash), state and pattern lengths, start kind, alphabet length, flags, universal starts; the error text or success for each corruption. |
+| `dfa-search.jsonl` | `dfa-search` | P15.4 | `scripts/dfa-search-corpus.py`: file, direction, anchored, earliest, span, haystack | `try_search_fwd` and `try_search_rev`: the half match, none, or the error. |
+| `graphemes.jsonl` | `graphemes` | P15.5 | `scripts/grapheme-corpus.py`, from the reference's Unicode tables | `bstr::ByteSlice::grapheme_indices`: the end offset of each cluster. |
+| `dfa.jsonl` | `dfa` | P16.1, extended by P16.2 to P16.4 | `scripts/dfa-corpus.txt`, by hand: options and patterns | The dense DFA's `Debug` form (length and hash), its state length or build error; from P16.4 also the serialised bytes (length and hash) of the dense DFA and of its sparse form. |
+
+The oracle's regex-automata features grow with them: `dfa-search` (P15.3), `dfa-build`
+(P16.1). Neither adds a crate (built offline against `reference/` in session 80). bstr's
+`unicode` feature is needed for `graphemes`.
+
+`testdata/dfa/` (P15.3, by `scripts/gen-dfa-testdata.sh`) holds copies of files from
+`reference/bstr-1.13.0/src/unicode/fsm/`: sparse DFAs to read and search
+(`grapheme_break_fwd`, little- and big-endian; `grapheme_break_rev`; `simple_word_fwd`), and
+three dense ones that P16.4 must rebuild byte for byte (`whitespace_anchored_fwd`,
+`whitespace_anchored_rev`, `regional_indicator_rev`; DECISIONS.md D-024). They are binary
+and never edited.
 
 ## 4. Differential tests against rg
 
@@ -580,7 +630,9 @@ More on each row:
   (not kept) gave the same two numbers: `meta::Regex` with rg's 100 MiB `nfa_size_limit`
   fails from 2448, and with `hybrid(false)`, which builds no reverse NFA, from 5664. So the
   forward limits agree. The same cause inverts a doc example in `Tests/AutomataMeta.lean`
-  (`nfa_size_limit`).
+  (`nfa_size_limit`). PLAN.md P14.2 (planned in session 80) builds the reverse NFA as rg
+  does; when it is done this row and this bullet go, and both commands join
+  `testdata/diff/core-edge.sh`.
 - **`--mmap`.** Of the 8 `mmap_*` tests of `tests/binary.rs` (listed above as not
   applicable), 5 differ from rg: `mmap_match_implicit`, `mmap_match_explicit`,
   `mmap_match_multiple`, `mmap_binary_flag` and `mmap_after_nul_match`. In each, rg's

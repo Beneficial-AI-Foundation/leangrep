@@ -3716,3 +3716,106 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Next: **P11.5** (Search options: `--crlf`, `--null-data`, `--passthru`,
   `--stop-on-nonmatch`, `--count-matches`, `--include-zero`, `--no-unicode`, the size limits).
   P11.4b is blocked on the user.
+
+### Session 80: 2026-11-19: planning: Phases 14 to 16 (reverse NFA, DFA search, dense DFA)
+
+- Did (planning only, at the user's request, A-12; no Lean, script, test or test data
+  changed):
+  - PLAN.md: three new phases with 14 tasks, written from the reference. Phase 14, reverse
+    NFA: P14.1 (the reverse compiler, which was P11.16) and P14.2 (`meta` builds the reverse
+    NFA, which ends the `\pL{2448}` divergence). Phase 15: P15.1 alphabet, P15.2 wire
+    readers, special states and start configurations, P15.3 sparse DFA reading, P15.4 the
+    `Automaton` class and the search, P15.5 bstr's grapheme clusters, then P11.4b (moved
+    there, same id), P15.6 the NFA's byte classes, P15.7 determinizer states, P15.8 the
+    determinizer's transition function. Phase 16: P16.1 dense tables and determinization,
+    P16.2 acceleration, `dfa::regex` and the regex suite, P16.3 minimization, P16.4
+    serialisation and `to_sparse`. Also: the three sections stand before Phase 11 (file
+    order is the order of work, and the "Next task" bullet says so); pointers at P3.6b,
+    P11.4b and P11.16; an amendment under the survey's engine table; the Phases table;
+    Phase 12 gets candidate 6 (the full DFA inside `meta`) and loses the `\pL{2448}` item.
+  - DECISIONS.md: A-12 (the user's words, and the reading of them as the answer to Q-12);
+    D-024 (what is ported, what stays skipped, the order, the checks, two quirks of the
+    reference that are kept, one approximation, the task lines it changed, and the three
+    tasks added beyond the user's list); D-006 amended; PR-3 accepted as option A; Q-12
+    closed; Q-13 opened (do these phases run before the rest of Phase 11?).
+  - PORT_MAP.md: the `dfa/` row became 15 rows; bstr's `unicode/` row became 3; new tasks on
+    the rows of `util/alphabet.rs`, `util/determinize/`, `util/start.rs`, `util/wire.rs`,
+    `util/look.rs`, `util/sparse_set.rs`, `util/empty.rs`, `nfa.rs`, `error.rs`,
+    `compiler.rs`, `map.rs`, `literal_trie.rs`, `meta/strategy.rs` (seven of them go from
+    done to in progress, since a task was added); `range_trie.rs` keeps "skipped" with the
+    reason found today.
+  - TESTING.md: the planned DFA engines of the regex suite, the planned golden files and
+    `testdata/dfa/`, each marked as not existing yet; a pointer to P14.2 under "Known
+    divergences".
+  - SCOPE.md: the reasons of `--dfa-size-limit` and `--max-columns-preview` (no tier moved).
+  - README.md: the status line, which still said that nothing was ported.
+  - CLAUDE.md: read, not changed. P15.3 and P15.5 each say which row they add to its
+    command table and layout.
+- How the tasks were written (the user: "do not guess, check against the reference"):
+  - Read in `reference/regex-automata-0.4.15/src/`: the reverse paths of
+    `nfa/thompson/compiler.rs`, `map.rs`, `literal_trie.rs`, `error.rs`; `util/alphabet.rs`;
+    `util/start.rs`; `util/wire.rs` (outline, tests); `util/determinize/mod.rs` (all) and
+    `state.rs` (format, pattern IDs, tests); `dfa/sparse.rs` (`from_dense`, `from_bytes`,
+    validation, state decoding, start table, `Debug`, tests); `dfa/automaton.rs` (the trait,
+    start states, the two searches); `dfa/search.rs`; `dfa/special.rs`; `dfa/accel.rs`
+    (searches); `dfa/determinize.rs` (all); `dfa/minimize.rs` (all); `dfa/dense.rs`
+    (configuration, `build_from_nfa`, `shuffle`, `accelerate`, `set_universal_starts`,
+    serialisation order, `Debug`, `Flags`, tests); `dfa/regex.rs` (`try_search`,
+    `build_many`); `meta/strategy.rs:486-540`; `tests/dfa/` (all three files). In
+    `reference/bstr-1.13.0/`: `src/unicode/grapheme.rs`, the generated `fsm/*.rs` headers.
+    In ripgrep: `printer/src/standard.rs:1290-1326`, `regex/src/config.rs:245-256`.
+  - A throwaway Rust program in the session's scratch directory, linking the reference
+    crates by path with regex-automata's `dfa-build` and `dfa-search` features (built
+    offline in 3 s, so the oracle can do the same). Not kept. What it showed:
+    1. `dense::Builder` with `minimize(true)`, `start_kind(Anchored)` and defaults rebuilds
+       three files bstr ships, byte for byte: `whitespace_anchored_fwd` and
+       `whitespace_anchored_rev` (`\s+`), `regional_indicator_rev`
+       (`\p{gcb=Regional_Indicator}`); also the big-endian whitespace file.
+    2. With `shrink(true)` or `shrink(false)` those minimised DFAs, and `\w+` reversed
+       (300,516 bytes), are identical. Unminimised, `\w+` reversed is 308,708 against
+       302,564 bytes. So `range_trie.rs` stays skipped.
+    3. `simple_word_fwd` (sparse, from `\w`) is not rebuilt by the reference; the cause was
+       not looked into, and it is no target.
+    4. `grapheme_break_fwd.littleendian.dfa`: `from_bytes` reads all 22,420 bytes; 546
+       states, 73 match states, none accelerated, one pattern, anchored starts only,
+       alphabet length 106; its universal anchored start field is 9600 and its start table
+       says 5441. An unanchored search fails ("unanchored searches are not supported or
+       enabled"); `\xFFa` and the empty haystack give no match; the big-endian file fails
+       the endianness check; a 1,000-byte prefix fails with "buffer is too small".
+    5. The DFA has no rule GB9c: `क्ष` (U+0915 U+094D U+0937) splits at 6. `a` + U+0300 +
+       `b` ends at 3, three regional indicators at 8, CRLF at 2, U+0600 + `a` at 3.
+    6. `ByteSet::from_bytes` reads its high half from the low half's bytes: a sparse DFA
+       with quit bytes `0x80..=0xFF`, written and read back, matches `β123` from offset 2
+       where the built one returns a quit error.
+    7. The `Debug` form of a dense and of a sparse DFA, which the planned golden records
+       hash.
+  - Counted with a script over `testdata/regex/`: 1,175 tests; 2 in `expensive`; 77
+    overlapping; 5 with `compiles = false`; about 50 with a non-ASCII haystack and a `\b`,
+    `\B`, `\<` or `\>` in a Unicode pattern; about 1,041 left for a DFA engine.
+- Tests:
+  - `lake build`: `Build completed successfully (285 jobs).`
+  - `scripts/lint.sh`: `lint: ok`.
+  - `lake test` and `scripts/difftest.sh`: not run. Only `.md` files changed since session
+    79, whose entry has their last results.
+- Not done, open problems:
+  - Q-13: the user did not say whether these phases come before the rest of Phase 11. They
+    do in PLAN.md now. Nothing in Phase 11 but P11.4b depends on them.
+  - A-12 as the answer to Q-12 is this session's reading of "exact graphemes".
+  - The three tasks beyond the user's list (P14.2, P15.5 as its own task, P16.4) are in
+    D-024 for the user to keep or strike.
+  - Estimates, not measurements: the 1,041 and 50 above come from a text search, not from
+    each pattern's HIR, so the "done when" lines ask for "at least 1,000" and for the real
+    counts in PROGRESS.md. The session counts of the Phases table are guesses.
+  - Not known: how long Lean takes to build dense DFAs for the whole regex suite. P16.2 lets
+    a session name tests it leaves out for run time, as P3.10 did.
+  - P16.1 is the largest task (tables, builder, determinization, `shuffle`, `Debug`, a new
+    oracle subcommand). Split it by rule 7 if it does not fit: the tables with `Debug` and
+    hand-built DFAs first, determinization second.
+  - Noticed, not touched: TESTING.md's first table has old "State" cells ("one scaffold
+    suite", "83 cases"). Comments that say P11.16 (`Tests/AutomataNfa.lean`,
+    `Nfa/Thompson/Map.lean`) are for P14.1 to update; PLAN.md's P3.6b pointer says that
+    P11.16 means P14.1.
+- Stubs: unchanged; the two rows that name P11.4b keep that id. Performance notes: none
+  added.
+- Next: **P14.1** (the reverse Thompson compiler). Then P14.2, P15.1 to P15.5, P11.4b,
+  P15.6 to P15.8, P16.1 to P16.4, and Phase 11 from P11.5.
