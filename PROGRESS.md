@@ -3918,3 +3918,40 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Not done, open problems: none for this task.
 - Stubs: unchanged. Performance notes: none added.
 - Next: **P15.1** (alphabet / byte classes).
+
+### Session 83: 2026-11-19: P15.1 Alphabet: units, byte classes, byte sets
+
+- Did:
+  - `Util/Alphabet.lean` (new, namespace `Util.Alphabet`): `Unit` (inductive with Rust's
+    constructors `u8` and `eoi`; `asU8`, `asEoi`, `asUsize`, `isByte`, `isEoi`,
+    `isWordByte`, `toDebug`), `ByteClasses` (every method PLAN.md lists, `toDebug` for
+    Rust's `Debug`), `ByteSet`, `ByteClassSet`. Lean-specific reasons, also in the module
+    header: the module's namespace keeps `Unit` apart from Lean's `Unit`; Rust's parameter
+    `class` is `cls` (a keyword, D-021); `ByteSet` is one 256-bit `Nat` rather than two
+    `u128`s (Lean has no `UInt128`); `representatives` takes the first byte and the
+    optional end instead of a `RangeBounds`. `ByteSet.fromBytes` reads both buckets at the
+    same offset, as Rust does (D-024).
+  - `Util/Wire.lean` (new): `SerializeError`, `DeserializeError` with the two kinds used so
+    far, `checkSliceLen`, `readU128`, `tryReadU128`, `writeU128`. Readers and writers take
+    a buffer and an offset. `SerializeError` came now, not with P16.4, because the two
+    `write_to` of `alphabet.rs` need it.
+  - `Tests/AutomataAlphabet.lean`, suite `automata-alphabet`: the six Rust tests; `ByteSet`
+    against an `Array Bool` model on 500 generated sequences (contains, iter, iter_ranges as
+    maximal runs, is_empty, contains_range); `ByteSet` write/read bytes and the quirk
+    (`0x80..=0xFF` reads back empty); 20 generated `ByteClasses` round trips; the reader's
+    three errors with Rust's text; `Debug` of the singletons and four maps. The expected
+    `Debug` strings were printed by the reference with a throwaway program
+    (`NFA::new(p).byte_classes()` for `[a-z]`, `[\x00-\x02\x04-\x06]`, `[ -~]`, `\xFF`), not
+    kept.
+- Tests:
+  - `lake build`: `Build completed successfully (291 jobs).`
+  - `lake test`: exit 0, all suites 0 failed. `automata-alphabet: 2630 passed, 0 failed,
+    0 skipped`. Other skips unchanged (`searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 638 passed, 4 failed`; the 4 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`, `--max-columns-preview`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutation, then reverted: `ByteSet.fromBytes` reading the high bucket at `off + 16`, and
+    `iterRanges` taking every byte as a start, give `automata-alphabet: 2127 passed, 503 failed`.
+- Not done, open problems: none for this task.
+- Stubs: unchanged. Performance notes: none added.
+- Next: **P15.2** (wire readers, special states, start configurations).

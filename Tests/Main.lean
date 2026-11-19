@@ -11,6 +11,7 @@ import Tests.AutomataLook
 import Tests.AutomataCaptures
 import Tests.AutomataNfa
 import Tests.AutomataMeta
+import Tests.AutomataAlphabet
 import Tests.MatcherTypes
 import Tests.Matcher
 import Tests.GrepRegex
@@ -53,6 +54,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("automata-captures", Tests.AutomataCaptures.run),
   ("automata-nfa", Tests.AutomataNfa.run),
   ("automata-meta", Tests.AutomataMeta.run),
+  ("automata-alphabet", Tests.AutomataAlphabet.run),
   ("matcher-types", Tests.MatcherTypes.run),
   ("matcher", Tests.Matcher.run),
   ("grep-regex", Tests.GrepRegex.run),

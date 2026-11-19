@@ -1361,7 +1361,7 @@ All Rust paths in this phase and the next are under `regex-automata-0.4.15/src/`
 name another crate. New Lean modules go under `Leangrep/RegexAutomata/Dfa/` and
 `Leangrep/RegexAutomata/Util/`.
 
-### P15.1 `[ ]` Alphabet: units, byte classes, byte sets
+### P15.1 `[x]` Alphabet: units, byte classes, byte sets
 - Depends on: P1.4
 - Rust: `util/alphabet.rs`
 - Lean: `Util/Alphabet.lean`: `Unit` (`u8`, `eoi`, `as_u8`, `as_eoi`, `as_usize`, `is_byte`,
