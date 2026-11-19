@@ -323,6 +323,51 @@ and exhibited clearly, with a label attached.
 3:49:Sherlock
 "
 
+  -- replacement_passthru, replacement, replacement_max_columns, replacement_only_matching,
+  -- replacement_per_match. Not ported here: replacement_max_columns_preview1/2
+  -- (`maxColumnsPreview` is a stub, P11.4) and the three replacement_multi_line* (P11.7).
+  let doctah : Option ByteArray := some "doctah $1 MD".toUTF8
+  let pat := "Sherlock|Doctor (\\w+)"
+  checkEq "replacement_passthru"
+    (contents (search { lineNumber := true, passthru := true } pat
+      (build { replacement := doctah })))
+    "1:For the doctah Watsons MD of this world, as opposed to the doctah  MD
+2-Holmeses, success in the province of detective work must always
+3:be, to a very large extent, the result of luck. doctah  MD Holmes
+4-can extract a clew from a wisp of straw or a flake of cigar ash;
+5:but doctah Watson MD has to have it taken out for him and dusted,
+6-and exhibited clearly, with a label attached.
+"
+  checkEq "replacement"
+    (contents (search { lineNumber := true } pat (build { replacement := doctah })))
+    "1:For the doctah Watsons MD of this world, as opposed to the doctah  MD
+3:be, to a very large extent, the result of luck. doctah  MD Holmes
+5:but doctah Watson MD has to have it taken out for him and dusted,
+"
+  checkEq "replacement_max_columns"
+    (contents (search { lineNumber := true } pat
+      (build { maxColumns := some 67, replacement := doctah })))
+    "1:[Omitted long line with 2 matches]
+3:be, to a very large extent, the result of luck. doctah  MD Holmes
+5:but doctah Watson MD has to have it taken out for him and dusted,
+"
+  checkEq "replacement_only_matching"
+    (contents (search { lineNumber := true } pat
+      (build { onlyMatching := true, replacement := doctah })))
+    "1:doctah Watsons MD
+1:doctah  MD
+3:doctah  MD
+5:doctah Watson MD
+"
+  checkEq "replacement_per_match"
+    (contents (search { lineNumber := true } pat
+      (build { perMatch := true, replacement := doctah })))
+    "1:For the doctah Watsons MD of this world, as opposed to the doctah  MD
+1:For the doctah Watsons MD of this world, as opposed to the doctah  MD
+3:be, to a very large extent, the result of luck. doctah  MD Holmes
+5:but doctah Watson MD has to have it taken out for him and dusted,
+"
+
   -- invert
   checkEq "invert"
     (contents (search { lineNumber := true, invertMatch := true } "Sherlock" (build {})))
@@ -367,11 +412,13 @@ and exhibited clearly, with a label attached.
       (build {}) (haystack := "a\nb\nc\nd\ne\nd\ne\nd\ne\nd\ne\n")))
     "4:d\n5-e\n6:d\n"
 
-  -- regression_crlf_preserve, first half (the second needs replacement, P11.3).
-  checkEq "regression_crlf_preserve"
-    (contents (search { lineNumber := false, lineTerm := .crlf } "." (build {})
-      (haystack := "hello\nworld\r\n") (mb := RegexMatcherBuilder.new.crlf true)))
-    "hello\nworld\r\n"
+  -- regression_crlf_preserve: the same search without and with the replacement `$0`.
+  for (name, replacement) in [("regression_crlf_preserve", none),
+      ("regression_crlf_preserve $0", some "$0".toUTF8)] do
+    checkEq name
+      (contents (search { lineNumber := false, lineTerm := .crlf } "." (build { replacement })
+        (haystack := "hello\nworld\r\n") (mb := RegexMatcherBuilder.new.crlf true)))
+      "hello\nworld\r\n"
 
   -- Extra checks, not in Rust: the binary messages written when a search finishes.
   -- The NUL lies past the first buffer fill, so a match is printed before it is seen. The
@@ -408,9 +455,6 @@ binary file matches (found \"\\0\" byte around offset 70005)
   checkEq "debugByte" ([0, 9, 10, 13, 0x27, 0x22, 0x5C, 0x61, 0x7F, 0xFF].map debugByte)
     ["\"\\0\"", "\"\\t\"", "\"\\n\"", "\"\\r\"", "\"\\'\"", "\"\\\"\"", "\"\\\\\"", "\"a\"",
       "\"\\x7f\"", "\"\\xff\""]
-  -- The stubs report an error instead of printing.
-  check "stub: replacement"
-    ((search noLineNumber "Watson" (build { replacement := some "x".toUTF8 })) matches .error _)
   -- A search separator between two searches, and none before the first.
   checkEq "separator_search"
     (contents do

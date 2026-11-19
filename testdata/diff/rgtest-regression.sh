@@ -256,12 +256,13 @@ file sherlock "$SHERLOCK"
 t -C 1 'world|attached' sherlock
 t -C 1 'world|attached' sherlock -C 0
 
-# rgtest!(r568_leading_hyphen_option_args): only the first command; the other two use
-# `-r` and wait for P11.3, so the test counts as waiting in TESTING.md.
+# rgtest!(r568_leading_hyphen_option_args)
 scratch
 file file 'foo bar -baz
 '
 t -e-baz -e -baz file
+t -rni bar file
+t -r -n -i bar file
 
 # rgtest!(r599)
 scratch
@@ -446,6 +447,12 @@ scratch
 filef foo '\xef\xbb\xbfx'
 t --column x
 
+# rgtest!(r1739_replacement_lineterm_match)
+scratch
+file test 'a
+'
+t '-r${0}f' '.*' test
+
 # rgtest!(f1757)
 scratch
 file .ignore 'rust/target'
@@ -480,13 +487,14 @@ file foo/bar 'test
 '
 t test
 
-# rgtest!(r2480): the --replace command waits for P11.3.
+# rgtest!(r2480)
 scratch
 file file 'FooBar
 '
 t -e '' file
 t -e ')(' file
 t --only-matching -e Foo -e Bar file
+t -e 'Fo(oB)a(r)' --replace '${0}_${1}_${2}${3}' file
 t --only-matching -e '(?i)foo' -e bar file
 t --only-matching -e '(?i)notfoo' -e bar file
 

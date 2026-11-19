@@ -342,6 +342,16 @@ def test_quiet : TestM Unit := do
   parsesTo n ["-q", "--count"] (·.quiet) true
   parsesTo n ["-q", "--count-matches"] (·.quiet) true
 
+def test_replace : TestM Unit := do
+  let n := "test_replace"
+  let r (l : LowArgs) := l.replace.map (String.fromUTF8! ·)
+  parsesTo n [] r none
+  parsesTo n ["--replace", "foo"] r (some "foo")
+  parsesTo n ["--replace", "-foo"] r (some "-foo")
+  parsesTo n ["-r", "foo"] r (some "foo")
+  parsesTo n ["-r", "foo", "-rbar"] r (some "bar")
+  parsesTo n ["-r", "foo", "-r", ""] r (some "")
+
 def test_text : TestM Unit := do
   let n := "test_text"
   let b := (·.binary)
@@ -449,7 +459,7 @@ def coreLongNames : List String := [
   "max-depth", "files", "help", "version"]
 
 /-- The long names of the later-tier flags ported so far (Phase 11). -/
-def laterLongNames : List String := ["color", "colors", "pretty"]
+def laterLongNames : List String := ["color", "colors", "pretty", "replace"]
 
 def accepted (args : List String) : Bool :=
   match parseLowRaw args >>= checkSupported with
@@ -665,6 +675,7 @@ def run : TestM Unit := do
   test_only_matching
   test_pretty
   test_quiet
+  test_replace
   test_text
   test_threads
   test_type

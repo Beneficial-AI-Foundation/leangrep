@@ -16,7 +16,9 @@ append to it, and after each search the I/O layer takes the bytes (`takeOutput`)
 them to stdout.
 
 Added by their tasks, without changing anything else here: `colors` in both configurations
-and `ansi` in `Output` (P11.2). Still left out: the `stats()` results of a sink (P11.8).
+and `ansi` in `Output` (P11.2). Changed by proposal: `sinkImpl` asks for
+`[Matcher.Captures Caps]` (P11.3, DECISIONS.md PR-2), the bound Rust's `Matcher` trait carries
+on its `Captures` type; the standard sink reads capture groups for `--replace`. Still left out: the `stats()` results of a sink (P11.8).
 `hyperlink` is skipped (SCOPE.md).
 
 `Api` takes the types later tasks define as parameters (D-021): the printers (`Standard`,
@@ -140,7 +142,7 @@ structure PrinterApi (Config Printer : Type) (PrinterSink : Type → Type) where
     PrinterSink M
   /-- `impl Sink for ...Sink`, in any monad. -/
   sinkImpl : {M Caps MErr : Type} → {m : Type → Type} → [Matcher M Caps MErr] →
-    [ToString MErr] → [Monad m] → Searcher.Sink (PrinterSink M) m
+    [Matcher.Captures Caps] → [ToString MErr] → [Monad m] → Searcher.Sink (PrinterSink M) m
   /-- `has_match`: did the last search on this sink match? -/
   hasMatch : {M : Type} → PrinterSink M → Bool
   /-- The printer back from a sink after its search (the end of Rust's `&mut` borrow). -/

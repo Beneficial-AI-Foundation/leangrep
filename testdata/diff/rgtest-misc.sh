@@ -86,6 +86,26 @@ scratch
 file sherlock "$SHERLOCK"
 t -q Sherlock sherlock
 
+# rgtest!(replace)
+scratch
+file sherlock "$SHERLOCK"
+t -r FooBar Sherlock sherlock
+
+# rgtest!(replace_groups)
+scratch
+file sherlock "$SHERLOCK"
+t -r '$2, $1' '([A-Z][a-z]+) ([A-Z][a-z]+)' sherlock
+
+# rgtest!(replace_named_groups)
+scratch
+file sherlock "$SHERLOCK"
+t -r '$last, $first' '(?P<first>[A-Z][a-z]+) (?P<last>[A-Z][a-z]+)' sherlock
+
+# rgtest!(replace_with_only_matching)
+scratch
+file sherlock "$SHERLOCK"
+t -o -r '$1' 'of (\w+)' sherlock
+
 # rgtest!(file_types)
 scratch
 file sherlock "$SHERLOCK"

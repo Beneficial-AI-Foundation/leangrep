@@ -18,11 +18,11 @@ Deliberate differences from Rust:
   `write_colored_matches` returns, and no other ported function reads it (the multi-line
   paths that call the two directly are P11.7).
 - No hyperlinks (SCOPE.md): `write_path_hyperlink` is `write_path`, and the prelude's `start`
-  does nothing. No stats (P11.8), no replacement (P11.3).
+  does nothing. No stats (P11.8).
 - STUB: the multi-line sink paths (`sink_fast_multi_line`, `sink_slow_multi_line` and the two
   after it) return an error; the searcher refuses multi-line searches before any sink call
-  (P11.6, P11.7). `--max-columns-preview` (grapheme segmentation) and `replacement` return an
-  error too (P11.4, P11.3).
+  (P11.6, P11.7). `--max-columns-preview` (grapheme segmentation) returns an error too
+  (P11.4).
 - `StandardImpl`'s writes run in `W`, a state over the printer's `CounterWriter` (Rust's
   `RefCell`), with `Except` for the matcher's errors and the stubs. A sink event runs one and
   stores the writer back in the sink's `Standard`.
@@ -57,6 +57,7 @@ structure StandardSink (M : Type) where
   matchCount : Nat := 0
   binaryByteOffset : Option Nat := none
   needsMatchGranularity : Bool
+  replacer : Replacer := Replacer.new
 
 namespace Standard
 
@@ -120,11 +121,13 @@ def new (searcher : Searcher) (sink : StandardSink M) : StandardImpl M :=
 
 def fromMatch (searcher : Searcher) (sink : StandardSink M) (mat : SinkMatch) :
     StandardImpl M :=
-  { searcher, printerSink := sink, sunk := Sunk.fromSinkMatch mat sink.standard.matches none }
+  { searcher, printerSink := sink, sunk := (Sunk.fromSinkMatch mat sink.standard.matches
+    sink.replacer.replacement) }
 
 def fromContext (searcher : Searcher) (sink : StandardSink M) (ctx : SinkContext) :
     StandardImpl M :=
-  { searcher, printerSink := sink, sunk := Sunk.fromSinkContext ctx sink.standard.matches none }
+  { searcher, printerSink := sink, sunk := (Sunk.fromSinkContext ctx sink.standard.matches
+    sink.replacer.replacement) }
 
 def config (self : StandardImpl M) : StandardConfig := self.printerSink.standard.config
 def path (self : StandardImpl M) : Option PrinterPath := self.printerSink.path
@@ -392,7 +395,7 @@ end StandardImpl
 
 namespace StandardSink
 
-variable {M Caps MErr : Type} [Matcher M Caps MErr] [ToString MErr]
+variable {M Caps MErr : Type} [Matcher M Caps MErr] [Matcher.Captures Caps] [ToString MErr]
 
 def hasMatch (self : StandardSink M) : Bool := self.matchCount > 0
 
@@ -419,16 +422,22 @@ def recordMatches (self : StandardSink M) (searcher : Searcher) (bytes : ByteArr
     | none => ms
   return setMatches ms
 
-def replace (self : StandardSink M) : Except SinkError Unit :=
-  -- STUB: replacements (P11.3).
-  if self.standard.config.replacement.isSome then .error "--replace is not implemented yet"
-  else .ok ()
+/-- Replace the matches in `bytes[range]`, if the configuration asks for it; the result is
+read with `replacer.replacement`. -/
+def replace (self : StandardSink M) (searcher : Searcher) (bytes : ByteArray) (range : Match) :
+    Except SinkError (StandardSink M) := do
+  let self := { self with replacer := self.replacer.clear }
+  match self.standard.config.replacement with
+  | none => return self
+  | some replacement =>
+    return { self with
+      replacer := ← self.replacer.replaceAll searcher self.matcher bytes range replacement }
 
 def matched (self : StandardSink M) (searcher : Searcher) (mat : SinkMatch) :
     Except SinkError (Bool × StandardSink M) := do
   let self := { self with matchCount := self.matchCount + 1 }
   let self ← self.recordMatches searcher mat.buffer mat.bytesRangeInBuffer
-  self.replace
+  let self ← self.replace searcher mat.buffer mat.bytesRangeInBuffer
   if searcher.binaryDetection.convertByte.isSome && self.binaryByteOffset.isSome then
     return (false, self)
   let self ← self.withWriter (StandardImpl.fromMatch searcher self mat).sink
@@ -436,11 +445,11 @@ def matched (self : StandardSink M) (searcher : Searcher) (mat : SinkMatch) :
 
 def context (self : StandardSink M) (searcher : Searcher) (ctx : SinkContext) :
     Except SinkError (Bool × StandardSink M) := do
-  let self := { self with standard := { self.standard with «matches» := #[] } }
+  let self := { self with standard := { self.standard with «matches» := #[] },
+                          replacer := self.replacer.clear }
   let self ← if searcher.invertMatch then do
       let self ← self.recordMatches searcher ctx.bytes (Match.new 0 ctx.bytes.size)
-      self.replace
-      pure self
+      self.replace searcher ctx.bytes (Match.new 0 ctx.bytes.size)
     else pure self
   if searcher.binaryDetection.convertByte.isSome && self.binaryByteOffset.isSome then
     return (false, self)

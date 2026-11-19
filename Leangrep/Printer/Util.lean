@@ -1,12 +1,17 @@
 import Leangrep.Searcher
 
 /-!
-Port of `ripgrep/crates/printer/src/util.rs`: `Sunk`, `PrinterPath`, `DecimalFormatter`,
-`trim_ascii_prefix`, `find_iter_at_in_context`, `trim_line_terminator`.
+Port of `ripgrep/crates/printer/src/util.rs`: `Replacer`, `Sunk`, `PrinterPath`,
+`DecimalFormatter`, `trim_ascii_prefix`, `find_iter_at_in_context`, `trim_line_terminator`,
+`replace_with_captures_in_context`.
 
 Deliberate differences from Rust:
-- `Replacer` and `replace_with_captures_in_context` come with replacements (P11.3);
-  `NiceDuration` with stats (P11.8); `PrinterPath`'s hyperlink is skipped (SCOPE.md).
+- Order: `Replacer` comes after `trim_line_terminator` and
+  `replace_with_captures_in_context`, which it calls (first in Rust).
+- `Replacer` holds `dst` and `matches` directly, not an `Option<Space>`: the captures value
+  is asked of the matcher on each `replace_all` (Rust allocates it once, lazily), so its error
+  surfaces at the same call. `fmt::Debug` is not ported.
+- `NiceDuration` comes with stats (P11.8); `PrinterPath`'s hyperlink is skipped (SCOPE.md).
 - `MAX_LOOK_AHEAD` is from `lib.rs`; it lives here, its only user, until `Printer.lean` (P6.4).
 - `Sunk` holds copies of its bytes and matches (Lean has no borrowed slices).
 - `PrinterPath` holds the path's UTF-8 bytes (paths are `String`, D-008).
@@ -120,5 +125,73 @@ def findIterAtInContext {M Caps Err : Type} [Matcher M Caps Err] [ToString Err]
   let r ← Matcher.findIterAt matcher bytes range.start fun m =>
     if m.start >= range.end then pure false else matched m
   return r.mapError toString
+
+/-- Like `Matcher.replaceWithCapturesAt`, but with an end bound: matches starting at or after
+`range.end` are not replaced, and `lineTerminator` is appended at the end. `append` writes
+one replacement and says whether to go on. -/
+def replaceWithCapturesInContext {M Caps Err : Type} [Matcher M Caps Err]
+    [Matcher.Captures Caps] {m : Type → Type} [Monad m] (matcher : M)
+    (bytes lineTerminator : ByteArray) (range : Match) (caps : Caps) (dst : ByteArray)
+    (append : Caps → ByteArray → m (Bool × ByteArray)) : m (Except Err ByteArray) := do
+  let step (caps : Caps) : StateT (Nat × ByteArray) m Bool := do
+    let mat := Matcher.Captures.asMatch caps
+    if mat.start >= range.end then return false
+    let (lastMatch, dst) ← get
+    let (goOn, dst) ← append caps (dst ++ bytes.extract lastMatch mat.start)
+    set (mat.end, dst)
+    return goOn
+  let (r, lastMatch, dst) ←
+    (Matcher.capturesIterAt matcher bytes range.start caps step).run (range.start, dst)
+  return r.map fun () =>
+    let «end» := if lastMatch > range.end then bytes.size else min bytes.size range.end
+    -- Add back any line terminator.
+    dst ++ bytes.extract lastMatch «end» ++ lineTerminator
+
+/-- The result of the last replacement: the replaced bytes, and where each replacement
+occurrence is in them. -/
+structure Replacer where
+  dst : ByteArray := .empty
+  «matches» : Array Match := #[]
+  deriving Inhabited
+
+namespace Replacer
+
+def new : Replacer := {}
+
+/-- Replace every match in `haystack[range]` with `replacement`, capture references
+interpolated. The result is read with `replacement`. Fails if the matcher does. -/
+def replaceAll {M Caps Err : Type} [Matcher M Caps Err] [Matcher.Captures Caps] [ToString Err]
+    (_self : Replacer) (searcher : Searcher) (matcher : M) (haystack : ByteArray) (range : Match)
+    (replacement : ByteArray) : Except String Replacer := do
+  -- See `findIterAtInContext` for why the haystack is cut.
+  let (haystack, lineTerminator) :=
+    if searcher.multiLineWithMatcher matcher then
+      let h := if haystack.size - range.end >= MAX_LOOK_AHEAD then
+          haystack.extract 0 (range.end + MAX_LOOK_AHEAD)
+        else haystack
+      (h, ByteArray.empty)
+    else
+      -- A single line is searched without its line terminator, or look-around could see it.
+      let (lineTerminator, m) := trimLineTerminator searcher haystack (Match.new 0 range.end)
+      (haystack.extract 0 m.end, lineTerminator)
+  let caps ← (Matcher.newCaptures matcher).mapError toString
+  let append (caps : Caps) (dst : ByteArray) : StateM (Array Match) (Bool × ByteArray) := do
+    let start := dst.size
+    let dst := Matcher.Captures.interpolate caps (Matcher.captureIndex matcher) haystack
+      replacement dst
+    modify (·.push (Match.new start dst.size))
+    return (true, dst)
+  let (r, «matches») := (replaceWithCapturesInContext matcher haystack lineTerminator range
+    caps .empty append).run #[] |>.run
+  return { dst := ← r.mapError toString, «matches» }
+
+/-- The last replacement and its occurrences; `none` if it replaced nothing. -/
+def replacement (self : Replacer) : Option (ByteArray × Array Match) :=
+  if self.matches.isEmpty then none else some (self.dst, self.matches)
+
+/-- Forget the last replacement. -/
+def clear (_self : Replacer) : Replacer := {}
+
+end Replacer
 
 end Leangrep.Printer

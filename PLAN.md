@@ -1260,8 +1260,17 @@ ported rgtests print `0 failed`, plus the unit tests named.
   `f917_trim_max_columns_matches` needs P11.4's flags. `later.sh` had no colour case to
   move. `Printer/Api.lean` gained `colors` in both configurations and `ansi` in `Output`,
   as its header announced. The multi-line colour paths come with P11.7.
-- **P11.3 `[ ]` Replace.** `-r` with capture interpolation, alone, with `-o` and with context.
+- **P11.3 `[x]` Replace.** `-r` with capture interpolation, alone, with `-o` and with context.
   At least 20 cases. Depends on: P9.5.
+  Note (session 78): `testdata/diff/later-replace.sh` has 39 cases. Ported rgtests: `replace`,
+  `replace_groups`, `replace_named_groups`, `replace_with_only_matching`,
+  `r568_leading_hyphen_option_args` (all three commands), `r1739_replacement_lineterm_match`,
+  and `r2480`'s `--replace` command. `f129_replace` and `f1078_max_columns_preview2` also
+  need `-M` (P11.4). `standard.rs` tests: `replacement`, `replacement_passthru`,
+  `replacement_max_columns`, `replacement_only_matching`, `replacement_per_match`, and the
+  second half of `regression_crlf_preserve`; `replacement_max_columns_preview1/2` wait for
+  P11.4 and `replacement_multi_line*` for P11.7. `Printer/Api.lean`'s `sinkImpl` gained
+  `[Matcher.Captures Caps]` (DECISIONS.md PR-2, A-11). `later.sh` had no replace case.
 - **P11.4 `[ ]` Printer options.** `-b`, `--vimgrep`, `--trim`, `-M`,
   `--max-columns-preview`, `-0`, the four separator flags, with `crates/cli/src/escape.rs`.
   At least 40 cases, plus the matching `standard.rs` unit tests in `printer-standard`:

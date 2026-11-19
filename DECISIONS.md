@@ -508,6 +508,11 @@ header.
   - Done-when lines that sessions reinterpreted without a proposal (P5.7, P7.2) are amended
     by P10R.8 instead of being reopened.
 
+### Answers from the user (2026-11-19)
+
+- **A-11 (PR-2).** Option A: add `[Matcher.Captures Caps]` to `sinkImpl` in
+  `Printer/Api.lean`.
+
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
@@ -554,3 +559,20 @@ alternative below is ported after the MVP as PLAN.md P11.16.
   (`ab|cd`) needs `literal_trie.rs`, which PORT_MAP.md listed as skipped. No decision excludes
   it (D-013 names other fast paths), the "done when" line requires it, and it is the
   structure `rg -e a -e b` compiles to, so it was ported (PLAN.md P3.6a note).
+
+### PR-2 `sinkImpl` asks for `Matcher.Captures Caps`   (2026-11-19, session 78, status: accepted, A-11)
+
+`--replace` (P11.3) makes the standard sink read capture groups (`Replacer` in
+`Printer/Util.lean`), which in Lean needs `[Matcher.Captures Caps]`. Rust gets it from the
+trait (`type Captures: Captures`); the Lean `Matcher` class names `Caps` as an output parameter
+without the bound, so code that reads captures asks for both instances, as `capturesIterAt` and
+`replaceWithCapturesAt` already do. `Printer/Api.lean`'s `sinkImpl` promised a sink for any
+`[Matcher M Caps MErr]`, which the standard sink could no longer keep.
+
+- **Change:** one binder, `[Matcher.Captures Caps]`, in `sinkImpl`. Every matcher in the tree
+  already has the instance (`RegexCaptures`, `NoCaptures`), so no caller changes. The summary
+  sink does not use it.
+- **Alternative not taken:** `class Matcher ... extends Matcher.Captures Caps`, Rust's exact
+  shape. It changes the matcher crate's central class and its five instances, and gives a
+  second path to the same instance. Later code reading captures (the JSON printer, P11.8)
+  writes the second binder instead.

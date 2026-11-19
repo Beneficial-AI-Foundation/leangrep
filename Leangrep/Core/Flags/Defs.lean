@@ -18,7 +18,7 @@ Deliberate differences from the Rust:
   with `supported := false`: the parser records them in `LowArgs.unsupported` and
   `checkSupported` (Parse.lean) rejects them after parsing. Their `update` does nothing,
   except for `-f`, `--passthru`, `--count-matches` and `--json`, which core-flag tests of
-  `defs.rs` use. The 44 empty later-tier updates are each marked `STUB` with the Phase 11
+  `defs.rs` use. The 43 empty later-tier updates are each marked `STUB` with the Phase 11
   task that ports the flag (PROGRESS.md "Stubs"); the 13 skip-tier ones are not stubs, they
   stay empty. `--hyperlink-format`'s choices (computed from the printer's aliases in Rust)
   are left empty: it is skip-tier.
@@ -854,7 +854,7 @@ def regexp : Flag where
   docShort := "A pattern to search for."
   update v args := .ok { args with patterns := args.patterns.push (.regexp v.unwrapValue) }
 
-/-- `--replace` (later or skip tier: rejected after parsing) -/
+/-- `--replace` -/
 def replace : Flag where
   isSwitch := false
   nameShort := some 'r'
@@ -862,8 +862,7 @@ def replace : Flag where
   docVariable := some "REPLACEMENT"
   docCategory := .output
   docShort := "Replace matches with the given text."
-  supported := false
-  update _ args := .ok args -- STUB (P11.3): the flag is rejected until then
+  update v args := .ok { args with replace := some v.unwrapValue.toUTF8 }
 
 /-- `--search-zip` (later or skip tier: rejected after parsing) -/
 def searchZip : Flag where

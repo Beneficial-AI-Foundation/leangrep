@@ -12,10 +12,8 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | `Leangrep/Searcher.lean` (`searchReaderWith`, `searchSlice`) | A search that needs the multi-line strategy returns an error. | P11.6 |
 | `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable while the searcher refuses multi-line. | P11.7 |
 | `Leangrep/Printer/Standard.lean` (`writeExceededLine`) | `maxColumnsPreview` returns an error (needs grapheme segmentation). | P11.4 |
-| `Leangrep/Printer/Standard.lean` (`StandardSink.replace`) | A `replacement` returns an error. | P11.3 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8 |
-| `Leangrep/Core/Flags/Defs.lean` (`replace`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.3 |
 | `Leangrep/Core/Flags/Defs.lean` (`byteOffset`, `contextSeparator`, `fieldContextSeparator`, `fieldMatchSeparator`, `maxColumns`, `maxColumnsPreview`, `null`, `pathSeparator`, `trim`, `vimgrep`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.4 |
 | `Leangrep/Core/Flags/Defs.lean` (`crlf`, `dfaSizeLimit`, `includeZero`, `noUnicode`, `nullData`, `regexSizeLimit`, `stopOnNonmatch`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.5 |
 | `Leangrep/Core/Flags/Defs.lean` (`multiline`, `multilineDotall`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.7 |
@@ -3598,3 +3596,59 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Stubs: the row of `color`, `colors`, `pretty` removed. Performance notes: none added.
 - Next: **P11.3** (Replace: `-r` with capture interpolation, alone, with `-o` and with
   context). Its patterns must stay clear of D-022 too.
+
+### Session 78: 2026-11-19: P11.3 Replace
+
+- Did (`-r`/`--replace` works, alone, with `-o`, context, `-v`, colour and the other modes):
+  - `Leangrep/Printer/Util.lean`: `replace_with_captures_in_context` (generic over a monad;
+    its `append` returns the go-on flag and the new buffer) and `Replacer` (`new`,
+    `replace_all`, `replacement`, `clear`).
+  - `Leangrep/Printer/Standard.lean`: the sink's `replacer`; `replace` (cleared, then run when
+    the configuration has a replacement); `matched` and, for inverted context lines,
+    `context` call it; `from_match` and `from_context` hand `replacer.replacement` to `Sunk`.
+    The two P11.3 stubs are gone.
+  - `Leangrep/Printer/Api.lean`: `sinkImpl` asks for `[Matcher.Captures Caps]`
+    (DECISIONS.md PR-2, accepted by the user as A-11). Rust's `Matcher` trait carries the
+    bound on its `Captures` type; the Lean class does not, so the sink, which now reads
+    capture groups, needs it stated. Every matcher in the tree has the instance; no caller
+    changed. Option B (`Matcher extends Captures`) was offered and not taken.
+  - `Leangrep/Core/Flags/Defs.lean`: `replace` is supported; its `update` stores the value.
+  - Tests: `defs.rs`'s `test_replace` in `flags`; 5 `standard.rs` tests and the second half
+    of `regression_crlf_preserve` in `printer-standard` (the stub check removed);
+    `testdata/diff/later-replace.sh` (39 cases); rgtests `replace`, `replace_groups`,
+    `replace_named_groups`, `replace_with_only_matching` (`rgtest-misc.sh`),
+    `r568_leading_hyphen_option_args`'s two `-r` commands, `r1739_replacement_lineterm_match`,
+    `r2480`'s `--replace` command (`rgtest-regression.sh`).
+- Rule 5: `Replacer` holds `dst` and `matches` directly, not `Option<Space>`; it asks the
+  matcher for a captures value on each `replace_all` (Rust allocates once, lazily), so an
+  error comes from the same call. Order in `Util.lean`: `Replacer` after the two functions it
+  calls (first in Rust). Both in the module header.
+- Ported as Rust has it: `replace_with_captures_in_context` copies to the end of the haystack,
+  not to `range.end`, when the last match ended past `range.end`.
+- Found:
+  - Re-adding the line terminator only shows with `--crlf` (P11.5): without it the terminator
+    trimmed is `\n`, and the printer adds a missing `\n` itself. The mutation that drops it
+    fails only `regression_crlf_preserve $0`, no difftest case.
+- Tests:
+  - `lake build`: `Build completed successfully (281 jobs).`
+  - `lake test`: exit 0, all 36 suites 0 failed. Against session 77 two lines differ:
+    `printer-standard` 58 (was 53: +5 ports, +1 `$0`, -1 stub check), `flags` 1472 (1468: +6
+    `test_replace`; `unsupported_rejected` has 4 rejection checks fewer for `--replace` and
+    `-r`, and 2 acceptance checks more). Skips unchanged (`automata-nfa` 3, `searcher-glue`
+    287, `regex` 462).
+  - `scripts/difftest.sh testdata/diff/later-replace.sh testdata/diff/rgtest-misc.sh
+    testdata/diff/rgtest-regression.sh`: `difftest: 232 passed, 0 failed`.
+  - `scripts/difftest.sh`: `difftest: 542 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`, 52 `STUB` marker lines (54 less the two P11.3 stubs).
+  - Mutations, one at a time, then reverted: no line terminator re-appended
+    (`printer-standard` 1 failed); named groups never resolved (2 difftest cases failed:
+    `replace_named_groups` and `${first}-${2}`).
+- Not done, open problems:
+  - `f129_replace`, `f1078_max_columns_preview2` and `replacement_max_columns_preview1/2`
+    wait for P11.4; `replacement_multi_line*`, `r1311_multi_line_term_replace` and `r2094`
+    for P11.7. The JSON printer's replacement comes with P11.8, and will need the same
+    `[Matcher.Captures Caps]` binder.
+  - Colour with replacement is tested only through difftest (2 cases); no unit check.
+- Stubs: the two P11.3 rows removed. Performance notes: none added.
+- Next: **P11.4** (Printer options: `-b`, `--vimgrep`, `--trim`, `-M`,
+  `--max-columns-preview`, `-0`, the separator flags, `escape.rs`).
