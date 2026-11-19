@@ -7,6 +7,8 @@ import Leangrep.RegexAutomata.Dfa.Special
 import Leangrep.RegexAutomata.Dfa.Start
 import Leangrep.RegexAutomata.Dfa.Automaton
 import Leangrep.RegexAutomata.Dfa.Remapper
+import Leangrep.RegexAutomata.Dfa.Accel
+import Std.Data.TreeMap
 
 /-!
 Port of `regex-automata-0.4.15/src/dfa/dense.rs`: the dense DFA, a table of `stride` state
@@ -24,14 +26,12 @@ Deliberate differences from Rust:
 - Tables are `Array`s of IDs (Rust: `Vec<u32>`), and methods that change the DFA return it.
 - `Config` has public fields and getters, as the Thompson `Config` (no setters). No
   `prefilter` field and no `pre` in the DFA (Phase 12).
-- `accels` is Rust's empty `Accels` (one `u32`, the count 0), counted by `memory_usage`; the
-  accelerator tables come with P16.2. `STUB`: `accelerate` returns an error when a state
-  could be accelerated (when none can, Rust's `accelerate` changes nothing, nor does this).
+- `accelerate` keeps Rust's maps (`BTreeMap`) as `Std.TreeMap`s keyed by the premultiplied
+  ID, so it iterates in Rust's order; its `assert!`s are left out as `shuffle`'s are.
 - The `assert!`s and the `expect` on `Special.validate` in `shuffle` are left out; the tests
   validate every DFA they build.
 - Not ported yet: `minimize` (P16.3), serialisation and its validation (P16.4), `remap_state`
-  and `truncate_states` (their callers come with P16.2 and P16.3), the reading half of
-  `pattern_map` (`to_map`).
+  and `truncate_states` (their caller comes with P16.3).
 -/
 namespace Leangrep.RegexAutomata.Dfa
 open Util.Wire
@@ -385,6 +385,18 @@ def patternId (self : MatchStates) (stateIndex matchIndex : Nat) : PatternID :=
   (self.patternIdSlice stateIndex)[matchIndex]!
 def memoryUsage (self : MatchStates) : Nat := (self.slices.size + self.patternIds.size) * 4
 
+/-- `match_state_id`: the ID of the match state at `index` among the match states. -/
+def matchStateId (minMatch : StateID) (stride2 index : Nat) : StateID :=
+  StateID.newUnchecked (minMatch.asUsize + (index <<< stride2))
+
+/-- `to_map`: each match state's patterns, keyed by the state's ID. -/
+def toMap (self : MatchStates) (minMatch : StateID) (stride2 : Nat) :
+    Std.TreeMap Nat (Array PatternID) := Id.run do
+  let mut map := {}
+  for i in [0:self.len] do
+    map := map.insert (matchStateId minMatch stride2 i).asUsize (self.patternIdSlice i)
+  return map
+
 end MatchStates
 
 /-! ### DFA -/
@@ -395,8 +407,7 @@ structure DFA where
   st : StartTable
   ms : MatchStates
   special : Special
-  /-- Rust's `Accels` as its `u32`s: the count, then the accelerators (P16.2). -/
-  accels : Array UInt32
+  accels : Accel.Accels
   quitset : ByteSet
   flags : Flags
   deriving Inhabited
@@ -410,7 +421,7 @@ def initial (classes : ByteClasses) (patternLen : Nat) (starts : StartKind) (loo
   let startPatternLen := if startsForEachPattern then some patternLen else none
   return { tt := TransitionTable.minimal classes,
            st := ← StartTable.dead starts lookm startPatternLen,
-           ms := MatchStates.empty patternLen, special := Special.new, accels := #[0],
+           ms := MatchStates.empty patternLen, special := Special.new, accels := Accel.Accels.empty,
            quitset, flags }
 
 def stride2 (self : DFA) : Nat := self.tt.stride2
@@ -419,7 +430,7 @@ def byteClasses (self : DFA) : ByteClasses := self.tt.classes
 def startKind (self : DFA) : StartKind := self.st.kind
 def startsForEachPattern (self : DFA) : Bool := self.st.patternLen.isSome
 def memoryUsage (self : DFA) : Nat :=
-  self.tt.memoryUsage + self.st.memoryUsage + self.ms.memoryUsage + self.accels.size * 4
+  self.tt.memoryUsage + self.st.memoryUsage + self.ms.memoryUsage + self.accels.memoryUsage
 
 def states (self : DFA) : Array State := self.tt.states
 def stateLen (self : DFA) : Nat := self.tt.len
@@ -445,7 +456,7 @@ def matchPatternLen (self : DFA) (id : StateID) : Nat :=
 
 /-- `match_state_id`: the ID of the match state at `index` among the match states. -/
 def matchStateId (self : DFA) (index : Nat) : StateID :=
-  StateID.newUnchecked (self.special.minMatch.asUsize + (index <<< self.stride2))
+  MatchStates.matchStateId self.special.minMatch self.stride2 index
 
 -- The builder's methods.
 
@@ -476,12 +487,98 @@ instance : Remappable DFA where
   swapStates := swapStates
   remap := remap
 
-/-- `accelerate`. `STUB` (P16.2): an error when some state could be accelerated; when none
-can, Rust changes nothing either. -/
-def accelerate (self : DFA) : Except BuildError DFA :=
-  if self.stateLen ≤ 2 then .ok self
-  else if self.states.all fun s => (s.accelerate self.byteClasses).isNone then .ok self
-  else .error (.unsupported "acceleration is not ported yet (P16.2)")
+/-- `accelerate`: find the states with one to three bytes that leave them, and move them
+into one contiguous range: accelerated match states to the end of the match states,
+accelerated normal states between the match and start states, accelerated start states to
+the start of the start states. -/
+def accelerate (self : DFA) : Except BuildError DFA := do
+  if self.stateLen ≤ 2 then return self
+  let mut accels : Std.TreeMap Nat ByteArray := {}
+  let mut cmatch := 0
+  let mut cstart := 0
+  let mut cnormal := 0
+  for state in self.states do
+    if let some accel := state.accelerate self.byteClasses then
+      accels := accels.insert state.id.asUsize accel
+      if self.isMatchState state.id then cmatch := cmatch + 1
+      else if self.isStartState state.id then cstart := cstart + 1
+      else cnormal := cnormal + 1
+  if accels.isEmpty then return self
+  let mut dfa := self
+  let mut remapper := Remapper.new dfa
+  let mut newMatches := dfa.ms.toMap dfa.special.minMatch dfa.stride2
+  let mut special := { dfa.special with minAccel := StateID.MAX, maxAccel := StateID.ZERO }
+  let updateSpecialAccel (special : Special) (accelId : StateID) : Special :=
+    { special with
+      minAccel := if accelId.asUsize < special.minAccel.asUsize then accelId else special.minAccel
+      maxAccel := if accelId.asUsize > special.maxAccel.asUsize then accelId else special.maxAccel }
+  -- Accelerated match states go to the end of the match states.
+  if cmatch > 0 && special.«matches» then
+    let mut nextId := special.maxMatch
+    let mut curId := nextId
+    while curId.asUsize ≥ special.minMatch.asUsize do
+      if let some accel := accels.get? curId.asUsize then
+        accels := accels.erase curId.asUsize |>.insert nextId.asUsize accel
+        special := updateSpecialAccel special nextId
+        if curId != nextId then
+          (remapper, dfa) := remapper.swap dfa curId nextId
+          let curPids := newMatches.get! curId.asUsize
+          let nextPids := newMatches.get! nextId.asUsize
+          newMatches := newMatches.insert curId.asUsize nextPids |>.insert nextId.asUsize curPids
+        nextId := dfa.tt.prevStateId nextId
+      curId := dfa.tt.prevStateId curId
+  -- Accelerated normal states go between the match states and the start states: each is
+  -- swapped with the first start state, which is swapped with the first normal state.
+  if cnormal > 0 then
+    let mut nextStartId := special.minStart
+    let mut curId := dfa.toStateId (dfa.stateLen - 1)
+    let mut nextNormId := dfa.tt.nextStateId special.maxStart
+    while curId.asUsize ≥ nextNormId.asUsize do
+      if let some accel := accels.get? curId.asUsize then
+        accels := accels.erase curId.asUsize
+        (remapper, dfa) := remapper.swap dfa nextStartId curId
+        (remapper, dfa) := remapper.swap dfa nextNormId curId
+        if let some accel2 := accels.get? nextNormId.asUsize then
+          accels := accels.erase nextNormId.asUsize |>.insert curId.asUsize accel2
+        if let some accel2 := accels.get? nextStartId.asUsize then
+          accels := accels.erase nextStartId.asUsize |>.insert nextNormId.asUsize accel2
+        accels := accels.insert nextStartId.asUsize accel
+        special := updateSpecialAccel special nextStartId
+        special := { special with minStart := dfa.tt.nextStateId special.minStart,
+                                  maxStart := dfa.tt.nextStateId special.maxStart }
+        nextStartId := dfa.tt.nextStateId nextStartId
+        nextNormId := dfa.tt.nextStateId nextNormId
+      -- When the state swapped into `curId` is accelerated too, look at it again.
+      if !accels.contains curId.asUsize then
+        curId := dfa.tt.prevStateId curId
+  -- Accelerated start states go to the start of the start states.
+  if cstart > 0 then
+    let mut nextId := special.minStart
+    let mut curId := nextId
+    while curId.asUsize ≤ special.maxStart.asUsize do
+      if let some accel := accels.get? curId.asUsize then
+        accels := accels.erase curId.asUsize
+        (remapper, dfa) := remapper.swap dfa curId nextId
+        accels := accels.insert nextId.asUsize accel
+        special := updateSpecialAccel special nextId
+        nextId := dfa.tt.nextStateId nextId
+      curId := dfa.tt.nextStateId curId
+  dfa := remapper.remap { dfa with special }
+  dfa ← dfa.setPatternMap (newMatches.toArray.map fun (id, pids) => (StateID.newUnchecked id, pids))
+  dfa := { dfa with special := dfa.special.setMax }
+  let mut table := dfa.accels
+  for (_, accel) in accels do
+    table := table.add accel
+  return { dfa with accels := table }
+
+/-- `accelerator_index`: accelerated states are contiguous from `min_accel`. -/
+def acceleratorIndex (self : DFA) (id : StateID) : Nat :=
+  self.toIndex (StateID.newUnchecked (id.asUsize - self.special.minAccel.asUsize))
+
+/-- `accelerator`: the needles of an accelerated state, none for any other. -/
+def accelerator (self : DFA) (id : StateID) : ByteArray :=
+  if !self.isAccelState id then ByteArray.empty
+  else self.accels.needles (self.acceleratorIndex id)
 
 /-- An ordered set of state IDs (Rust's `BTreeSet`). -/
 private def insertSorted (set : Array StateID) (id : StateID) : Array StateID :=
@@ -595,6 +692,7 @@ instance : Automaton DFA where
   hasEmpty := fun d => d.flags.hasEmpty
   isUtf8 := fun d => d.flags.isUtf8
   isAlwaysStartAnchored := fun d => d.flags.isAlwaysStartAnchored
+  accelerator := accelerator
 
 /-- Rust's `{:06?}` of a `usize`. -/
 private def pad6 (n : Nat) : String :=

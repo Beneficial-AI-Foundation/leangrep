@@ -20,7 +20,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
 | `Leangrep/Core/Flags/Defs.lean` (`blockBuffered`, `lineBuffered`, `noConfig`, `noIgnoreMessages`, `noMessages`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.11 |
 | `Leangrep/Core/Flags/Defs.lean` (`debug`, `trace`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.12 |
-| `Leangrep/RegexAutomata/Dfa/Dense.lean` (`DFA.accelerate`) | Returns an error when some state could be accelerated (when none can, Rust changes nothing either). The default `Config` has acceleration on. | P16.2 |
 | `Leangrep/RegexAutomata/Dfa/Determinize.lean` (`Builder.buildFromNfa`) | `minimize` set to true returns an error. | P16.3 |
 
 ## Performance notes
@@ -39,7 +38,9 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   state's NFA state IDs into a fresh array and builds each new state in a fresh buffer; Rust
   iterates the varints in place and reuses the builder's allocation. Dense DFAs with large
   states are slow: a reverse `\w` (1,435 states) takes about 16 s, reverse `\pL` 12 s, and
-  `automata-dfa` about 30 s in all. Nothing in `leangrep` builds a dense DFA at run time yet.
+  `automata-dfa` about 30 s in all (40 s after P16.2). The three DFA engines of the regex
+  suite (P16.2) build two DFAs per test and take the suite from under a second to about
+  36 s. Nothing in `leangrep` builds a dense DFA at run time yet.
   Upgrade path: iterate in place, reuse builders. Marker: `Leangrep/RegexAutomata/Util/Determinize.lean`
   (`next`).
 
@@ -4303,3 +4304,46 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   `Runner.memoryUsage`); the corpus's `det-size` lines are far from the boundary.
 - Stubs: two rows added (`accelerate`, `minimize`). Performance notes: one added.
 - Next: **P16.2** (acceleration, the two-DFA regex, the regex suite).
+
+### Session 93: 2026-11-19: P16.2 Dense DFA: acceleration, the two-DFA regex, the regex suite
+
+- Did:
+  - `Dfa/Accel.lean`: `Accels` (owned: `empty`, `add`, `len`, `needles`, `asBytes`,
+    `memoryUsage`); an `Accel` is its needles.
+  - `Dfa/Dense.lean`: `accelerate` ported line by line (Rust's `BTreeMap`s as `Std.TreeMap`s
+    keyed by premultiplied ID, so the same order); `acceleratorIndex`, `accelerator` (in the
+    `Automaton` instance); `MatchStates.toMap` and `matchStateId`. The `accelerate` stub is
+    gone. Rust's `assert!`s left out, as in `shuffle` (the tests validate every DFA).
+  - `Dfa/Regex.lean` (new): `Regex A` over any `Automaton`, `trySearch`, `isMatch`, `find`,
+    `findIter` (an iterator value over `Util.Iter`), `Builder` (`buildMany` as
+    `regex.rs:729-747`). Searches return their `MatchError` where Rust's convenience methods
+    panic; the `expect` that the reverse search matches is a panic as in Rust.
+  - `Tests/RegexSuite.lean`: `Engine.expansions` (default the NFA engines' three);
+    `dfaEngine` and engines `dfa-unminimized_default`, `dfa-unminimized_specialized_start_states`,
+    `dfa-unminimized_no_byte_class`; each test compiled once per engine (it was twice).
+  - `Tests/AutomataDfa.lean`: accelerated corpus lines with a coverage check, `quit_fwd`,
+    `quit_rev`, `unicode_word_implicitly_works`, `heuristic_unicode_reverse`, an accelerated
+    search. `scripts/dfa-corpus.txt`: 47 `accelerate` lines; `testdata/golden/dfa.jsonl`
+    215 records, regenerated twice with the same hash.
+  - TESTING.md: the DFA engines' paragraph is "As built".
+- Tests:
+  - `lake build`: `Build completed successfully (327 jobs).`
+  - `lake test`: all suites 0 failed. `regex: 12626 passed, 0 failed, 1464 skipped`;
+    each DFA engine `1008 tests run`, skips per expansion: 154 overlapping, 88 `expensive`,
+    92 Unicode word boundary in a non-ASCII haystack. `automata-dfa: 1948 passed, 0 failed,
+    0 skipped` (all 215 records agree; 47 with acceleration). Other skips unchanged
+    (`automata-determinize` 46, `searcher-glue` 287).
+  - `scripts/difftest.sh`: `difftest: 661 passed, 3 failed`; the 3 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutations, then reverted: no shuffle of accelerated normal states: 4 failed in
+    `automata-dfa`; `accelerator` giving only the first needle: 2 failed there, and the regex
+    suite aborts on the reverse search's `expect` (the forward DFA skipped past a match).
+- Corrections to the plan: Rust's blacklist is a substring of the full name, so `expensive`
+  skips 44 tests (fowler's 42 `repetition-expensive*` too), not the 2 TESTING.md planned.
+  No test was left out for run time.
+- Not done, open problems: none for this task.
+- Stubs: the `accelerate` row removed. Performance notes: the determinization note extended
+  (the regex suite now takes about 36 s).
+- Next: **P16.3** (minimization).
+

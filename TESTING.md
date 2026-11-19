@@ -146,24 +146,25 @@ PikeVM, so it runs them and passes. Same skips as `pikevm`: `regex: meta: 1098 t
 Skips are counted per expansion, so an overlapping test that compiles counts three times.
 `regex/self/*` checks the comparison with a table engine, and `regex/decode/*` the decoder.
 
-**Planned (session 80; PLAN.md P15.8 and Phase 16).** Nothing below exists yet; the task that
-builds a piece rewrites its paragraph as "As built".
+**As built (P16.2).** The engines `dfa-unminimized_default`,
+`dfa-unminimized_specialized_start_states` and `dfa-unminimized_no_byte_class` are the Rust
+tests of the same names in `reference/regex-automata-0.4.15/tests/dfa/suite.rs`, through one
+function (`dfaEngine`, the test's own options as a `Dense.Config`). Each is a
+`Dfa.Regex` (a forward and a reverse dense DFA) configured by `configure_regex_builder`
+(`suite.rs:342-375`): start kind from the test's `anchored`, the test's match kind,
+`unicode_word_boundary(true)`; `is_match` and `find` as its `run_test` runs them.
 
-- DFA engines follow `reference/regex-automata-0.4.15/tests/dfa/suite.rs`. Each Rust test
-  there becomes one engine named `dfa-<test name>`: `dfa-unminimized_default`,
-  `dfa-unminimized_specialized_start_states`, `dfa-unminimized_no_byte_class` (P16.2),
-  `dfa-minimized_default`, `dfa-minimized_no_byte_class` (P16.3),
-  `dfa-sparse_unminimized_default`, `dfa-sparse_serialization_unminimized_default` (P16.4).
-  Each is a `dfa::regex::Regex` (a forward and a reverse DFA) configured by
-  `configure_regex_builder` (`suite.rs:342-375`): start kind from the test's `anchored`, the
-  test's match kind, `unicode_word_boundary(true)`.
-- Expansions: `is_match` and `find` only. A DFA has no captures, and Rust's third expansion,
-  `which`, runs only for overlapping tests.
-- Skips, each counted and printed: overlapping tests (as for `pikevm`); tests whose name
-  contains `expensive` (Rust's `.blacklist("expensive")`; 2 tests); and a test with a
-  non-ASCII haystack and a pattern whose HIR has a Unicode word boundary (`suite.rs:285-291`:
-  the DFA would stop at a quit byte). Session 80 estimates 1,041 tests run and 50 fall under
-  the last rule; the "done when" lines ask for at least 1,000.
+- Expansions: `is_match` and `find` only (`Engine.expansions`). A DFA has no captures, and
+  Rust's third expansion, `which`, is a skip except for overlapping tests.
+- Skips, each counted and printed, per expansion: overlapping tests (as for `pikevm`; 154);
+  names containing `expensive` (Rust's `.blacklist("expensive")`, a substring of the full
+  name: 44 tests, the 2 of `expensive/` and fowler's 42 `repetition-expensive*`; 88); a
+  test with a non-ASCII haystack and a pattern whose HIR has a Unicode word boundary
+  (`suite.rs:285-291`: the DFA would stop at a quit byte; 92). `regex: dfa-...: 1008 tests
+  run` for each.
+- Planned: `dfa-minimized_default`, `dfa-minimized_no_byte_class` (P16.3),
+  `dfa-sparse_unminimized_default`, `dfa-sparse_serialization_unminimized_default` (P16.4),
+  the same way.
 - Not planned: `unminimized_prefilter` and `sparse_unminimized_prefilter` (prefilters, Phase
   12), `unminimized_nfa_shrink` (`range_trie.rs`, D-024), `serialization_unminimized_default`
   (no dense reader, P16.4).
@@ -349,6 +350,8 @@ The oracle enables regex-automata's `dfa-build` feature (no new crate). Corpus:
 given. Built by `dense::Builder::build_many` (captures off). P16.1: the patterns of
 `nfa-corpus.txt` without a Unicode word boundary, then start kinds, match kinds, `each`, byte
 classes, line anchors and word assertions, quit bytes, edge cases, size limits: 168 records.
+P16.2: 47 lines with `accelerate` (Unicode and byte-level classes, so that normal, match and
+start states loop on all but one to four bytes or a space): 215 records.
 
 | Field | Meaning |
 |---|---|

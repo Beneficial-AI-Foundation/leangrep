@@ -28,6 +28,12 @@ P16.1: dense DFAs built from the lines of `scripts/dfa-corpus.txt`, against
 the error's text. Each DFA built also passes `Special.validate` and `validateStateLen`, which
 Rust asserts in `shuffle`. `errors_with_unicode_word_boundary` of `dense.rs`, and the doc
 examples of `always_match` and `never_match`.
+
+P16.2: the corpus lines with `accelerate` (Rust's default), with a check of what they cover
+(states with one, two and three needles, accelerated match, start and normal states, and
+none); `quit_fwd` (its first assertion), `quit_rev` and `unicode_word_implicitly_works` of
+`tests/dfa/api.rs`; `heuristic_unicode_reverse` of `dense.rs`. Not ported: `quit_panics`
+(Rust panics in the `quit` setter; the Lean configuration is a structure update).
 -/
 namespace Tests.AutomataDfa
 open Leangrep.RegexAutomata (Input StateID PatternID Anchored)
@@ -492,6 +498,9 @@ def denseGolden : TestM Unit := do
   let records ← Golden.load "dfa"
   check "dfa records" (records.size ≥ 100) s!"{records.size}"
   let mut agreed := 0
+  let mut accelAgreed := 0
+  -- What the agreeing accelerated lines cover: needle counts, and kinds of accelerated state.
+  let mut accelKinds : Array String := #[]
   let mut limits : Array String := #[]
   for j in records do
     let r : Except String _ := do
@@ -515,9 +524,25 @@ def denseGolden : TestM Unit := do
             Except DeserializeError PUnit.{1}).toBool
         check s!"{name}: special ranges valid" valid
       if ok && !(opts.splitOn ",").contains "accelerate" then agreed := agreed + 1
+      if ok && (opts.splitOn ",").contains "accelerate" then
+        accelAgreed := accelAgreed + 1
+        if let .ok dfa := built then
+          let starts := dfa.starts.map (·.1)
+          let accelerated := dfa.states.filter (dfa.isAccelState ·.id)
+          if accelerated.isEmpty then accelKinds := accelKinds.push "none"
+          for st in accelerated do
+            accelKinds := accelKinds.push s!"needles {(dfa.accelerator st.id).size}"
+            if dfa.isMatchState st.id then accelKinds := accelKinds.push "match"
+            else if starts.contains st.id then accelKinds := accelKinds.push "start"
+            else accelKinds := accelKinds.push "normal"
+          check s!"{name}: one accelerator per accelerated state"
+            (dfa.accels.len == accelerated.size) s!"{dfa.accels.len} {accelerated.size}"
       if ok && ((opts.splitOn "-size").length > 1) then
         limits := limits.push s!"{(opts.splitOn "=")[0]!} {if stateLen.isNone then "fails" else "builds"}"
   check "at least 80 lines without acceleration agree" (agreed ≥ 80) s!"{agreed}"
+  check "at least 30 lines with acceleration agree" (accelAgreed ≥ 30) s!"{accelAgreed}"
+  for k in ["none", "needles 1", "needles 2", "needles 3", "match", "start", "normal"] do
+    check s!"accelerated lines cover: {k}" (accelKinds.contains k)
   for l in ["dfa-size fails", "dfa-size builds", "det-size fails", "det-size builds"] do
     check s!"two size-limit lines: {l}" ((limits.filter (· == l)).size ≥ 2) s!"{limits}"
 
@@ -532,9 +557,37 @@ def denseTests : TestM Unit := do
     ["match 0 0", "match 0 0"]
   checkEq "never_match doc" ([search Dense.DFA.neverMatch "", search Dense.DFA.neverMatch "foo"])
     ["null", "null"]
-  -- Acceleration and minimisation are stubs; a Dense.DFA no state of which accelerates builds.
-  check "default config (accelerate) builds a Dense.DFA with no accelerated state"
-    (Dense.DFA.new "(?s:.)*").toBool
+  -- `quit_fwd` of `tests/dfa/api.rs` (its first assertion; the second is an overlapping search).
+  let quitX : Leangrep.RegexAutomata.Dfa.Dense.Config :=
+    { quitset := some (ByteSet.empty.add 'x'.toUInt8) }
+  let searchWith (d : Except Leangrep.RegexAutomata.Dfa.Dense.BuildError Dense.DFA)
+      (f : Dense.DFA → Except Leangrep.RegexAutomata.MatchError (Option Leangrep.RegexAutomata.HalfMatch)) :=
+    match d with
+    | .ok d => searchResult (f d)
+    | .error e => s!"build error {e}"
+  let abcxyz := Input.new "abcxyz".toUTF8
+  checkEq "quit_fwd" (searchWith ((Builder.new.configure quitX).build "[[:word:]]+$")
+    (trySearchFwd · abcxyz)) (searchResult (.error (.new (.quit 0x78 3))))
+  -- `quit_rev`
+  checkEq "quit_rev" (searchWith (((Builder.new.configure quitX).thompson' { reverse := some true }).build
+      "^[[:word:]]+") (trySearchRev · abcxyz)) (searchResult (.error (.new (.quit 0x78 3))))
+  -- `unicode_word_implicitly_works`
+  let allHigh := (List.range 128).foldl (fun s b => s.add (b + 0x80).toUInt8) ByteSet.empty
+  checkEq "unicode_word_implicitly_works"
+    (searchWith ((Builder.new.configure { quitset := some allHigh }).build "\\b")
+      (trySearchFwd · (Input.new " a".toUTF8))) "match 0 1"
+  -- `heuristic_unicode_reverse` of `dense.rs`
+  let heur := (Builder.new.configure { unicodeWordBoundary := some true }).thompson'
+    { reverse := some true } |>.build "\\b[0-9]+\\b"
+  checkEq "heuristic_unicode_reverse 1"
+    (searchWith heur (trySearchRev · ((Input.new "β123".toUTF8).setRange 2)))
+    (searchResult (.error (.new (.quit 0xB2 1))))
+  checkEq "heuristic_unicode_reverse 2"
+    (searchWith heur (trySearchRev · ((Input.new "123β".toUTF8).setRange 0 3)))
+    (searchResult (.error (.new (.quit 0xCE 3))))
+  -- Acceleration on a search: `a[^b]*b` jumps from `a` to the next `b`.
+  checkEq "accelerated search" (searchWith (Dense.DFA.new "a[^b]*b")
+    (trySearchFwd · (Input.new "xxaxxxxxxxxbxx".toUTF8))) "match 0 12"
   check "STUB: minimize is an error" (Builder.new.configure { minimize := some true } |>.build "a").toBool.not
 
 end Dense

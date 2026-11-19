@@ -3,6 +3,7 @@ import Tests.Harness
 import Leangrep.Bstr.Escape
 import Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
 import Leangrep.RegexAutomata.Meta.Regex
+import Leangrep.RegexAutomata.Dfa.Regex
 
 /-!
 The regex-automata TOML test suite (TESTING.md section 2), read from the normalized JSON in
@@ -17,12 +18,15 @@ Deviations from regex-test:
 - `CompiledRegex` holds a pure function; Rust's is an `FnMut` closure that owns a search cache.
 - Rust compiles once per expanded test; here once per test, and every expansion uses it (the
   same result: compiling depends only on the test's options).
-- The one expander every regex-automata suite uses (`is_match`, `find`, `captures` for a test
-  that compiles) is built in (`expand`); `TestRunner::expand` is not ported.
+- An engine names its expansions (`Engine.expansions`: `is_match`, `find`, `captures` for
+  the NFA engines, `is_match` and `find` for the DFA ones), applied to a test that
+  compiles (`expand`); `TestRunner::expand` is not ported.
+- Rust's `blacklist` is the engine's own skip (the DFA engines skip names containing
+  `expensive`).
 - A skip carries a reason, so the summary counts skips per reason.
 - Not ported: `TestResult::which` and `RegexTest::which_matches` (only overlapping searches
   use them, and no engine runs those, TESTING.md); the `REGEX_TEST` filter and `blacklist`
-  (an engine skips by name in its `compile`); catching panics (`safe`): a reached panic aborts
+  (an engine skips by name in its `compile`, as above); catching panics (`safe`): a reached panic aborts
   the driver (TESTING.md section 1).
 -/
 namespace Tests.RegexSuite
@@ -114,6 +118,8 @@ inductive CompiledRegex where
 the regexes failed to build. -/
 structure Engine where
   name : String
+  /-- The names a test that compiles is expanded into (`TestRunner::expand`). -/
+  expansions : Array String := #["is_match", "find", "captures"]
   compile : RegexTest → Except String CompiledRegex
 
 /-! ## Decoding the JSON (format in TESTING.md) -/
@@ -227,18 +233,21 @@ def test (t : RegexTest) (compiled : Except String CompiledRegex) : Outcome :=
     | .skip reason => .skip reason
     | .fail why => .fail s!"failed by implementor because: {why}"
 
-/-- The expander of every regex-automata suite: a test that compiles runs as `is_match`, `find`
-and `captures`; one that does not runs once. -/
-def expand (t : RegexTest) : Array RegexTest :=
+/-- The expander: a test that compiles runs once per name in `expansions`; one that does not
+runs once. -/
+def expand (expansions : Array String) (t : RegexTest) : Array RegexTest :=
   if t.compiles then
-    #["is_match", "find", "captures"].map fun n =>
+    expansions.map fun n =>
       { t with additionalName := n, fullName := s!"{t.fullName}/{n}" }
   else #[t]
 
-/-- `TestRunner::test_iter` for one test: each expansion and its outcome. -/
+/-- `TestRunner::test_iter` for one test, compiled once: each expansion and its outcome. -/
+def testCompiled (e : Engine) (t : RegexTest) (compiled : Except String CompiledRegex) :
+    Array (RegexTest × Outcome) :=
+  (expand e.expansions t).map fun x => (x, test x compiled)
+
 def testOne (e : Engine) (t : RegexTest) : Array (RegexTest × Outcome) :=
-  let compiled := e.compile t
-  (expand t).map fun x => (x, test x compiled)
+  testCompiled e t (e.compile t)
 
 /-- The failure text of `RegexTestFailure`'s `Display`, after the test name. -/
 def failure (t : RegexTest) (why : String) : String :=
@@ -411,12 +420,59 @@ def «meta» : Engine where
           |>.filterMap testifyCaptures
       | n => .fail s!"unrecognized test name: {n}"
 
+/-- `config_syntax` of `tests/dfa/suite.rs`. -/
+def configSyntax (t : RegexTest) : Leangrep.RegexAutomata.SyntaxConfig :=
+  { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8,
+    lineTerminator := t.lineTerminator }
+
+/-- A DFA regex (`dfa::regex::Regex`, dense, not minimised) built as `compiler` and
+`configure_regex_builder` of `regex-automata/tests/dfa/suite.rs` build it, from `dense`
+(the test function's options) and the test's own, and run as its `run_test` runs it.
+Expansions `is_match` and `find`: Rust's third, `which`, is a skip for every search but an
+overlapping one, and overlapping searches are skipped (as for `pikevm`), as are the names
+Rust blacklists (`expensive`) and a Unicode word boundary in a non-ASCII haystack, as Rust
+skips it. -/
+def dfaEngine (name : String) (dense : Leangrep.RegexAutomata.Dfa.Dense.Config) : Engine where
+  name := name
+  expansions := #["is_match", "find"]
+  compile t := do
+    if (t.fullName.splitOn "expensive").length > 1 then return .skip "blacklisted: expensive"
+    let syn := configSyntax t
+    let hirs ← t.regexes.mapM fun p =>
+      (Leangrep.RegexAutomata.Util.Syntax.parseWith p syn).mapError toString
+    let some matchKind := untestifyKind t.matchKind | return .skip "match kind not supported"
+    if !t.haystack.data.all (· < 0x80) && hirs.any (·.properties.lookSet.containsWordUnicode) then
+      return .skip "Unicode word boundary in a non-ASCII haystack"
+    if t.searchKind == .overlapping then return .skip "overlapping search not ported"
+    let lookm := ({} : Leangrep.RegexAutomata.Util.Look.LookMatcher).setLineTerminator t.lineTerminator
+    let re ← (Leangrep.RegexAutomata.Dfa.Regex.builder
+      |>.dense dense
+      |>.syntax syn
+      |>.thompson { utf8 := some t.utf8, lookMatcher := some lookm }
+      |>.dense { startKind := some (if t.anchored then .anchored else .unanchored),
+                 matchKind := some matchKind, unicodeWordBoundary := some true }
+      |>.buildMany t.regexes).mapError toString
+    return .compiled fun t =>
+      let input := createInput t
+      match t.additionalName with
+      | "is_match" => match re.isMatch (input.setEarliest true) with
+        | .ok yes => .matched yes
+        | .error e => .fail s!"search error: {repr e}"
+      | "find" =>
+        match (re.findIter (input.setEarliest (t.searchKind == .earliest))).toArray t.matchLimit with
+        | .ok ms => .startEnd (ms.map fun m => ⟨m.pattern.asUsize, ⟨m.start, m.end⟩⟩)
+        | .error e => .fail s!"search error: {repr e}"
+      | n => .fail s!"unrecognized test name: {n}"
+
 end Engines
 
 /-! ## The suite -/
 
-/-- The engines under test. -/
-def engines : List Engine := [pikevm, «meta»]
+/-- The engines under test. The DFA engines are named after Rust's test functions. -/
+def engines : List Engine := [pikevm, «meta»,
+  dfaEngine "dfa-unminimized_default" {},
+  dfaEngine "dfa-unminimized_specialized_start_states" { specializeStartStates := some true },
+  dfaEngine "dfa-unminimized_no_byte_class" { byteClasses := some false }]
 
 def runTests (tests : Array RegexTest) : TestM Unit := do
   IO.println s!"regex: {tests.size} decoded"
@@ -427,10 +483,11 @@ def runTests (tests : Array RegexTest) : TestM Unit := do
     skip tests.size
     skips := #[("no engine registered", tests.size)]
   for e in engines do
-    let ran := tests.filter fun t => match e.compile t with | .ok (.skip _) => false | _ => true
-    IO.println s!"regex: {e.name}: {ran.size} tests run"
+    let mut ran := 0
     for t in tests do
-      for (x, o) in testOne e t do
+      let compiled := e.compile t
+      if !(compiled matches .ok (.skip _)) then ran := ran + 1
+      for (x, o) in testCompiled e t compiled do
         match o with
         | .pass => pass
         | .fail why => fail s!"{e.name}/{x.fullName}" (failure x why)
@@ -440,6 +497,7 @@ def runTests (tests : Array RegexTest) : TestM Unit := do
           skips := match skips.findIdx? (·.1 == r) with
             | some i => skips.modify i fun (r, n) => (r, n + 1)
             | none => skips.push (r, 1)
+    IO.println s!"regex: {e.name}: {ran} tests run"
   for (r, n) in skips do
     IO.println s!"regex: {n} skipped: {r}"
 

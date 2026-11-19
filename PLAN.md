@@ -1667,7 +1667,7 @@ PikeVM (D-006). Putting the DFA into `meta` is a Phase 12 candidate.
     (two that fail and two that build, for each limit) agreeing with Rust's error text;
   - `DFA.alwaysMatch` and `DFA.neverMatch` search as their doc examples say.
 
-### P16.2 `[ ]` Dense DFA: acceleration, the two-DFA regex, the regex suite
+### P16.2 `[x]` Dense DFA: acceleration, the two-DFA regex, the regex suite
 - Depends on: P16.1
 - Rust: `dfa/dense.rs` `accelerate` (`:2604-2820`) and `State::accelerate` (`:4851`);
   `dfa/accel.rs` (`Accels`, `Accel`); `dfa/regex.rs` (`Regex`, `Builder`, `try_search`

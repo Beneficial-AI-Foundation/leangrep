@@ -178,3 +178,53 @@ det-size=100000	a+b
 # Unicode word boundary without uwb: an error.
 -	\b
 -	a\B
+# P16.2: acceleration (Rust's default). States that loop on all but one, two, three bytes
+# (accelerated), four bytes or a space (not); accelerated match and start states; none.
+accelerate	a[^b]*b
+accelerate	a[^bc]*[bc]
+accelerate	a[^bcd]*[bcd]
+accelerate	a[^bcde]*[bcde]
+accelerate	a[^ ]* 
+accelerate	a[^x]*
+accelerate,all	a[^x]*
+accelerate	abc
+accelerate,specialize	abc
+accelerate,anchored	abc
+accelerate,unanchored	abc
+accelerate	foo|bar
+accelerate	foo|bar|baz
+accelerate	foo|bar|quux|zap
+accelerate	(?s).*
+accelerate	(?s)a.*b
+accelerate	[a-z]+
+accelerate	\w+
+accelerate	(?-u)\w+
+accelerate	"[^"]*"
+accelerate,all	"[^"]*"
+accelerate	/\*[^*]*\*/
+accelerate	(?m)^abc$
+accelerate	(?m)^[^\n]*x$
+accelerate,reverse	abc
+accelerate,reverse	a[^b]*b
+accelerate,reverse,all	[^x]*x
+accelerate,each	foo	bar	baz
+accelerate,all	a[^x]*	b[^y]*
+accelerate	[^a]*a
+accelerate,all	[^a]*
+accelerate,noclasses	a[^b]*b
+accelerate,noclasses	abc
+accelerate,specialize	a[^b]*b
+accelerate,specialize,all	x[^y]*	[^z]*
+accelerate,quit=10	a[^b]*b
+accelerate,utf8=false	(?-u)\xFFa[^b]*
+accelerate	\d+
+accelerate	(?i)hello
+accelerate	
+accelerate	[a&&b]
+# Byte-level classes, so a normal state loops on all but one to four bytes.
+accelerate,utf8=false	(?-u)a[^b]*b
+accelerate,utf8=false	(?-u)a[^bc]*[bc]
+accelerate,utf8=false	(?-u)a[^bcd]*[bcd]
+accelerate,utf8=false	(?-u)a[^bcde]*[bcde]
+accelerate,utf8=false,all	(?-u)a[^x]*
+accelerate	foo|bar|quux
