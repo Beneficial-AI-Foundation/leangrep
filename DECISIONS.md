@@ -217,7 +217,7 @@ first and leave the fast paths to Phase 12. This applies to: `meta` strategies (
 strategy only), Aho-Corasick (used only by those fast paths, so the whole crate is skipped),
 `grep-regex`'s inner-literal extraction, and `memmem` (naive search first).
 
-### D-014 Linux only, and three heuristics forced by the standard library
+### D-014 Linux only, and the heuristics forced by the standard library
 
 Lean's `IO.FS.Metadata` has no device or inode number and its `FileType` has only `dir`,
 `file`, `symlink`, `other`. Measured on Linux with v4.35.0:
@@ -231,7 +231,24 @@ Lean's `IO.FS.Metadata` has no device or inode number and its `FileType` has onl
 - **Symlink loops** (`-L`): compare `realPath` of a directory with those of its ancestors,
   instead of walkdir's device and inode comparison.
 
-All three are Linux-specific. Windows-only code paths in ripgrep are skipped. macOS is not a
+A fourth, found in session 71 (P10R.6):
+
+- **Closed standard descriptors.** Rust's runtime polls descriptors 0 to 2 before `main` and
+  opens `/dev/null` on each that is closed (`sanitize_standard_fds`), so `rg foo <&-`
+  searches `./` and `rg foo - <&-` reads an empty input. Lean has no code before its runtime
+  and no `dup2`. Measured on v4.35.0: when a standard descriptor is closed, the runtime's
+  libuv handles take it before `main` (descriptor 0 becomes the epoll handle, 1 an io_uring
+  handle), and reading or writing it fails with `EINVAL`. Those handles are close-on-exec,
+  which an inherited descriptor cannot be, and `/proc/self/fdinfo/<fd>` shows the flag
+  (`flags:` in octal, `O_CLOEXEC` is `0o2000000`): `02000002` for the closed case, `00` for a
+  pipe, `02` for a socket, `0100000` for a file or `/dev/null`. Rule
+  (`Cli.closedAtStart`): a standard descriptor was closed at startup if its `fdinfo` has the
+  flag or cannot be read. `Cli.sanitizeStandardFds`, first in `main`, then replaces the
+  stream (`IO.setStdin`, `setStdout`, `setStderr`) with one on `/dev/null`, and
+  `isReadableStdin` is false. This rests on the runtime taking the descriptor before `main`;
+  check it again when the toolchain changes.
+
+All four are Linux-specific. Windows-only code paths in ripgrep are skipped. macOS is not a
 target. An exact port would need `fstat` through FFI, which the FFI policy rules out for now.
 Linux-only is confirmed by the user for now (A-7).
 

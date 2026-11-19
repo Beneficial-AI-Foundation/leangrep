@@ -1045,7 +1045,7 @@ global conditions: no difftest case outside `later.sh` fails.
   function. The cases take about 0.45 s each in `leangrep` (rg: 0.06 s), the time to make the
   3.3 million states the 100 MiB limit allows.
 
-### P10R.6 `[ ]` Closed stdin
+### P10R.6 `[x]` Closed stdin
 - Depends on: P10R.1
 - Bug: `BIN foo <&-`: rg searches `./` and exits 0; leangrep exits 2 with
   `rg: <stdin>: invalid argument`. Probably the stdin heuristic of D-014 in
@@ -1054,6 +1054,13 @@ global conditions: no difftest case outside `later.sh` fails.
   to P10R.7's divergence table.
 - Done when: a `t_closed` case in `testdata/diff/core-edge.sh` (a search with no path, and
   with `-`) passes, or the divergence is recorded in D-014 with the reason.
+- Note (session 71): fixed, so P10R.7 item 5 has nothing to record. The cause is not the
+  D-014 heuristic itself: Rust's runtime opens `/dev/null` on a standard descriptor that is
+  closed at startup (`sanitize_standard_fds`), and Lean's runtime instead takes descriptor 0
+  for libuv's epoll handle, which the heuristic took for a pipe. `Cli.sanitizeStandardFds`
+  ports it for all three descriptors (D-014, "Closed standard descriptors"). Six cases in
+  `core-edge.sh`; closed stdout and stderr were checked by hand only (the harness has no
+  mode for them).
 
 ### P10R.7 `[ ]` Record the known divergences
 - Depends on: P10R.6

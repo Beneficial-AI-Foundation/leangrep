@@ -211,4 +211,15 @@ def run : TestM Unit := do
   derives "globs" ["-g", "*.rs", "a"] (·.globs.numWhitelists) 1
   errors "globs" ["-g", "a[", "a"]
 
+  -- `Cli.closeOnExec` (P10R.6) on `/proc/self/fdinfo/0` as measured for each kind of stdin.
+  -- Only the first, a descriptor the runtime opened because stdin was closed, has the flag.
+  for (kind, flags, expected) in [("closed (libuv's epoll)", "02000002", true),
+      ("pipe", "00", false), ("socket", "02", false), ("file or /dev/null", "0100000", false),
+      ("file, append", "0502001", false)] do
+    checkEq s!"closeOnExec {kind}"
+      (Cli.closeOnExec s!"pos:\t0\nflags:\t{flags}\nmnt_id:\t19\nino:\t1087\n") expected
+  checkEq "closeOnExec no flags line" (Cli.closeOnExec "pos:\t0\n") false
+  -- The test driver's own stdin is inherited, whatever it is.
+  checkEq "closedAtStart 0" (← Cli.closedAtStart 0) false
+
 end Tests.HiArgs

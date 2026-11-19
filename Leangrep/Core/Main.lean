@@ -130,9 +130,11 @@ def run (result : ParseResult HiArgs) : ExceptT String IO UInt32 := do
   let errored ← Messages.errored
   return if matched && (args.quiet || !errored) then 0 else if errored then 2 else 1
 
-/-- `main`: on a broken pipe, exit 0; on any other error, print it and exit 2. Then flush
-what is left of stdout, ignoring errors, as Rust does when the program ends. -/
+/-- `main`: first what Rust's runtime does before `main` (`Cli.sanitizeStandardFds`). Then,
+on a broken pipe, exit 0; on any other error, print it and exit 2. Then flush what is left
+of stdout, ignoring errors, as Rust does when the program ends. -/
 def main (argv : List String) : IO UInt32 := do
+  Cli.sanitizeStandardFds
   let code ← try
       match ← (run (← parse argv)).run with
       | .ok code => pure code

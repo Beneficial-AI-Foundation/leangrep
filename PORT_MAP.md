@@ -213,7 +213,7 @@ Rust paths are relative to `reference/ripgrep/crates/cli/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `lib.rs` | 206 | `Leangrep/Cli.lean` | P9.4 | done | `is_readable_stdin` by the D-014 heuristic; terminal detection is `IO.FS.Stream.isTty` at the call sites. Deprecated `is_tty_*` not ported. |
+| `lib.rs` | 206 | `Leangrep/Cli.lean` | P9.4 | done | `is_readable_stdin` by the D-014 heuristic; terminal detection is `IO.FS.Stream.isTty` at the call sites. Deprecated `is_tty_*` not ported. Also holds `sanitize_standard_fds` of Rust's runtime (P10R.6; D-014). |
 | `wtr.rs` | 96 | `Leangrep/Cli/Wtr.lean` | P9.4 | done | No colour until P11.1; `StandardStream` names its buffering, `write` flushes when line buffered; block buffering is Rust's 8 KiB `BufWriter`, process-wide (P10R.4). |
 | `escape.rs` | 14 | `Leangrep/Cli/Escape.lean` | P11.4 | not started |  |
 | `human.rs` | 78 | `Leangrep/Cli/Human.lean` | P11.9 | not started |  |

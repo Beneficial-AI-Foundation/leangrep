@@ -51,10 +51,19 @@ t 'a{1,4294967295}' README.md
 t 'a{3276793}' README.md
 t 'a{3276794}' README.md
 
-# One case per run mode added by P10R.1. The cases for a closed stdin come with P10R.6.
+# One case per run mode added by P10R.1.
 t_full nomatch-zzz README.md
 t_head 2 -n -i needle README.md
 t_closed needle README.md
+
+# A closed stdin (P10R.6). Rust's runtime opens /dev/null on a standard descriptor that is
+# closed at startup, so rg searches ./ when given no path, and `-` is an empty input.
+t_closed needle
+t_closed -c needle
+t_closed needle -
+t_closed needle - README.md
+t_closed -c needle - -
+t_closed --files
 
 # Write errors on stdout (P10R.4). Stdout is buffered by 8 KiB blocks, so output that
 # fits is written only at exit, where errors are ignored (exit 0); output that does not

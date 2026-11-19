@@ -3097,3 +3097,56 @@ Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts 
 - Stubs: unchanged. Performance notes: none added (the 0.45 s is the builder making 3.3
   million states; covered by Phase 12's measuring).
 - Next: **P10R.6** (closed stdin).
+
+### Session 71: 2026-11-18: P10R.6 Closed stdin
+
+- Did:
+  - Cause. Not the D-014 stdin heuristic as P10R.6 guessed, but what is on descriptor 0.
+    Rust's runtime, before `main`, opens `/dev/null` on each of descriptors 0 to 2 that is
+    closed (`std/src/sys/pal/unix/mod.rs`, `sanitize_standard_fds`; std is not in
+    `reference/`, so confirmed with `strace rg needle - <&-`: `poll` reports `POLLNVAL` for
+    descriptor 0, then `openat("/dev/null", O_RDWR) = 0`), so rg sees a character device: no
+    path means `./`, and `-` is an empty input. Lean's runtime instead lets libuv
+    take the free descriptor (0 becomes its epoll handle), which looks like a pipe to the
+    heuristic (`other`, `realPath` fails) and fails with `EINVAL` when read.
+  - `Leangrep/Cli.lean`: `closeOnExec` (pure: the `flags:` line of `/proc/self/fdinfo/<fd>`
+    has `O_CLOEXEC`), `closedAtStart fd` (the flag is set, or there is no `fdinfo`: an
+    inherited descriptor is never close-on-exec, the runtime's handles always are) and
+    `sanitizeStandardFds` (replaces the stdin, stdout or stderr stream with `/dev/null`;
+    Lean has no `dup2`, and every read and write of the port goes through `IO.getStdin`,
+    `getStdout`, `getStderr`). `isReadableStdin` is false for a stdin closed at startup.
+    `Core.main` calls `sanitizeStandardFds` first. Recorded in D-014 as a fourth heuristic
+    (its title no longer says "three").
+  - Rule 5: Rust's function belongs to std, not to grep-cli; it is in `Cli.lean` because
+    `isReadableStdin` needs the same check (module header).
+  - Closed stdout is the same cause and the same function, so it is fixed too:
+    `line big.txt >&-` (20,000 matching lines) was exit 2 with `rg: big.txt: invalid
+    argument`, rg exits 0; output under 8 KiB already agreed (the buffer is flushed at exit,
+    errors ignored). Closed stderr already agreed.
+- Tests:
+  - `testdata/diff/core-edge.sh`, 6 new `t_closed` cases: `needle`, `-c needle`,
+    `needle -`, `needle - README.md`, `-c needle - -`, `--files`. Against the binary before
+    the fix: `59 passed, 5 failed` (`--files` is a control). With the fix:
+    `difftest: 64 passed, 0 failed`.
+  - `Tests/HiArgs.lean` (`flags-hiargs`), 7 new checks: `closeOnExec` on the `fdinfo` text
+    measured for a closed stdin, a pipe, a socket, a file and an appended file, and on text
+    with no `flags:` line; `closedAtStart 0` is false in the test driver.
+  - By hand in the difftest env, same exit code, stdout and stderr presence as rg: a pipe,
+    a file, `/dev/null` and a socket as stdin; `needle a.txt >&-`, `needle >&-`,
+    `line big.txt >&-`, `line big.txt <&- >&-`, `needle a.txt nosuch 2>&-`, and
+    `needle a.txt <&- >&- 2>&-`.
+  - `lake build`: `Build completed successfully (275 jobs).`
+  - `lake test`: exit 0, all suites 0 failed; `flags-hiargs: 115 passed, 0 failed, 0
+    skipped`; skips unchanged (`automata-nfa` 3, `searcher-glue` 287, `regex` 462).
+  - `scripts/difftest.sh`: `difftest: 379 passed, 6 failed`; the 6 are `later.sh`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done, open problems:
+  - No committed case closes stdout or stderr: the harness has no such mode, and with
+    stdout closed only the exit code and stderr could be compared. Checked by hand (above).
+  - The rule rests on Lean v4.35.0's runtime taking a closed standard descriptor before
+    `main`, with close-on-exec set. If a later toolchain left it free, the port's first
+    `open` would land on it. Check when the toolchain changes (D-014).
+  - P10R.7 item 5 ("Closed stdin, if P10R.6 could not fix it") has nothing to record.
+- Stubs: unchanged. Performance notes: none (three small reads of `/proc` at startup, one
+  more when `isReadableStdin` is asked).
+- Next: **P10R.7** (record the known divergences).
