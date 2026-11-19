@@ -162,8 +162,9 @@ function (`dfaEngine`, the test's own options as a `Dense.Config`). Each is a
   test with a non-ASCII haystack and a pattern whose HIR has a Unicode word boundary
   (`suite.rs:285-291`: the DFA would stop at a quit byte; 92). `regex: dfa-...: 1008 tests
   run` for each.
-- Planned: `dfa-minimized_default`, `dfa-minimized_no_byte_class` (P16.3),
-  `dfa-sparse_unminimized_default`, `dfa-sparse_serialization_unminimized_default` (P16.4),
+- Also as built (P16.3): `dfa-minimized_default` and `dfa-minimized_no_byte_class`, the same
+  way, with the same skips.
+- Planned: `dfa-sparse_unminimized_default`, `dfa-sparse_serialization_unminimized_default` (P16.4),
   the same way.
 - Not planned: `unminimized_prefilter` and `sparse_unminimized_prefilter` (prefilters, Phase
   12), `unminimized_nfa_shrink` (`range_trie.rs`, D-024), `serialization_unminimized_default`

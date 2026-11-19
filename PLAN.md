@@ -1693,7 +1693,7 @@ PikeVM (D-006). Putting the DFA into `meta` is a Phase 12 candidate.
   agreeing: states that loop on all but one, two and three bytes, accelerated match states,
   accelerated start states, and none. The `accelerate` stub is gone.
 
-### P16.3 `[ ]` Minimization
+### P16.3 `[x]` Minimization
 - Depends on: P16.2
 - Rust: `dfa/minimize.rs`; `tests/dfa/regression.rs`
 - Lean: `Dfa/Minimize.lean`: Hopcroft's algorithm as Rust writes it. `StateSet` is a sorted

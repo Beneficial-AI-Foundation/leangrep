@@ -1,5 +1,6 @@
 import Std.Data.HashMap
 import Leangrep.RegexAutomata.Dfa.Dense
+import Leangrep.RegexAutomata.Dfa.Minimize
 import Leangrep.RegexAutomata.Util.Determinize
 import Leangrep.RegexAutomata.Nfa.Thompson.Compiler
 import Leangrep.RegexAutomata.Nfa.Thompson.Builder
@@ -16,7 +17,6 @@ Deliberate differences from Rust:
   states are numbered in the order they are found, as in Rust.
 - `memory_usage` counts the stack's length and the scratch builder's length where Rust
   counts their capacities (a Lean array has none). See the `ponytail` note there.
-- `STUB` (P16.3): `minimize` set to true makes `build_from_nfa` return an error.
 - No `Builder::build_from_nfa` logging.
 -/
 namespace Leangrep.RegexAutomata.Dfa
@@ -249,8 +249,7 @@ def buildFromNfa (self : Builder) (nfa : NFA) : Except BuildError DFA := do
                    determinizeSizeLimit := self.config.getDeterminizeSizeLimit } :
                   Determinize.Config).run nfa dfa
   if self.config.getMinimize then
-    -- STUB (P16.3): minimization.
-    throw (.unsupported "minimization is not ported yet (P16.3)")
+    dfa ← dfa.minimize
   if self.config.getAccelerate then
     dfa ← dfa.accelerate
   if !self.config.getSpecializeStartStates then

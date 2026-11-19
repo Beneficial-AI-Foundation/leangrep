@@ -30,8 +30,8 @@ Deliberate differences from Rust:
   ID, so it iterates in Rust's order; its `assert!`s are left out as `shuffle`'s are.
 - The `assert!`s and the `expect` on `Special.validate` in `shuffle` are left out; the tests
   validate every DFA they build.
-- Not ported yet: `minimize` (P16.3), serialisation and its validation (P16.4), `remap_state`
-  and `truncate_states` (their caller comes with P16.3).
+- `minimize` is in `Dfa/Minimize.lean`, which needs this module.
+- Not ported yet: serialisation and its validation (P16.4).
 -/
 namespace Leangrep.RegexAutomata.Dfa
 open Util.Wire
@@ -272,6 +272,18 @@ def swap (self : TransitionTable) (id1 id2 : StateID) : TransitionTable := Id.ru
     table := table.swapIfInBounds (id1.asUsize + b) (id2.asUsize + b)
   return { self with table }
 
+/-- `remap`: one state's transitions through `map`. -/
+def remap (self : TransitionTable) (id : StateID) (map : StateID → StateID) : TransitionTable :=
+  Id.run do
+  let mut table := self.table
+  for b in [0:self.alphabetLen] do
+    table := table.modify (id.asUsize + b) map
+  return { self with table }
+
+/-- `truncate`: keep the first `len` states. -/
+def truncate (self : TransitionTable) (len : Nat) : TransitionTable :=
+  { self with table := self.table.extract 0 (len <<< self.stride2) }
+
 def state (self : TransitionTable) (id : StateID) : State :=
   let i := id.asUsize
   { id, stride2 := self.stride2, transitions := self.table.extract i (i + self.alphabetLen) }
@@ -476,6 +488,13 @@ def swapStates (self : DFA) (id1 id2 : StateID) : DFA := { self with tt := self.
 def remap (self : DFA) (map : StateID → StateID) : DFA :=
   { self with tt := { self.tt with table := self.tt.table.map map },
               st := { self.st with table := self.st.table.map map } }
+
+/-- `remap_state`: one state's transitions through `map`. -/
+def remapState (self : DFA) (id : StateID) (map : StateID → StateID) : DFA :=
+  { self with tt := self.tt.remap id map }
+
+/-- `truncate_states`: keep the first `len` states. -/
+def truncateStates (self : DFA) (len : Nat) : DFA := { self with tt := self.tt.truncate len }
 
 def setPatternMap (self : DFA) (map : Array (StateID × Array PatternID)) :
     Except BuildError DFA := do

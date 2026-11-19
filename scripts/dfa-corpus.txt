@@ -228,3 +228,192 @@ accelerate,utf8=false	(?-u)a[^bcd]*[bcd]
 accelerate,utf8=false	(?-u)a[^bcde]*[bcde]
 accelerate,utf8=false,all	(?-u)a[^x]*
 accelerate	foo|bar|quux
+# P16.3: every P16.1 line again, minimized.
+minimize	sam|samwise
+minimize	zapper|z|zap
+minimize	bar|baz|foo
+minimize	make|maple|maker
+minimize	abc|ab|a	a|ab|abc
+minimize	foo|foo|☃x|éy
+minimize	ab|cd|
+minimize	(?P<x>a)|b(c)	(?i)b+	^c$	[a-c]x
+minimize	(a*)*?b
+minimize	(?m)^a*?$|x{2,3}
+minimize	a?
+minimize	a??
+minimize	a*
+minimize	a*?
+minimize	a+
+minimize	a+?
+minimize	a{2}
+minimize	a{2,}
+minimize	a{2,3}
+minimize	a{0}
+minimize	(?:)*
+minimize	(a*)*
+minimize	a{2}?
+minimize	a{2,}?
+minimize	a{2,3}?
+minimize	a{0,}
+minimize	a{1}
+minimize	a{0,1}
+minimize	a{1,}?
+minimize	a{0,2}
+minimize	(a|b)+
+minimize	[ab]{3}
+minimize	(a){2,3}
+minimize	(a)*?
+minimize	(?:a?)*
+minimize	(?:a+)?
+minimize	(?:a*)+
+minimize	(?:^)*
+minimize	(?:)+
+minimize	(?:){3,}
+minimize	(?U)a*b+?
+minimize	[α-δ]
+minimize	[α-δ\u{1F919}-\u{1F91E}]
+minimize	[a-z☃]
+minimize	[α-ω]
+minimize	\p{Greek}
+minimize	.
+minimize	(?s).
+minimize	[^a]
+minimize	\p{Any}
+minimize	\w
+minimize	\W
+minimize	\d
+minimize	\s
+minimize	\pL
+minimize	(?i)k
+minimize	(?i)σ
+minimize	\p{Han}
+minimize	\p{Emoji}
+minimize	[\x{80}-\x{10FFFF}]
+minimize	[\x{7FF}-\x{800}\x{FFFF}-\x{10000}]
+minimize	(\p{Greek})+x
+minimize	\w{2}
+minimize	[\p{Greek}a-z]+|\d
+minimize	é|\p{Cyrillic}	\pN
+minimize,reverse	\pL
+minimize,reverse	[α-ω]
+minimize,reverse	\w
+minimize,reverse	.
+minimize,reverse	[^a]
+minimize,reverse	(?s).
+minimize,reverse	[က 　]
+minimize,reverse	[α-δ\u{1F919}-\u{1F91E}]
+minimize,reverse	[a-z☃]
+minimize,reverse	\p{Greek}
+minimize,reverse	[a-z]
+minimize,reverse	foo
+minimize,reverse	☃é
+minimize,reverse	a[0-9]+☃
+minimize,reverse	foo|bar|baz
+minimize,reverse	sam|samwise
+minimize,reverse	ab|cd|
+minimize,reverse	^a
+minimize,reverse	a$
+minimize,reverse	^a$
+minimize,reverse	(?m)^a
+minimize,reverse	(?m)a$
+minimize,reverse	(?Rm)^a
+minimize,reverse	(?Rm)a$
+minimize,reverse	(?-u)\ba
+minimize,reverse	(?-u)\Ba
+minimize,reverse	(?-u)\<a
+minimize,reverse	(?-u)\b{start-half}a
+minimize,reverse	ab*c
+minimize,reverse	ab*?c
+minimize,reverse	a+b?
+minimize,reverse	a+?b??
+minimize,reverse	(ab){2,3}
+minimize,reverse	(ab){2,3}?
+minimize,reverse	\w{2}x
+minimize,reverse	ab	cd$	^ef
+minimize,reverse	foo|bar	\pN+	x
+minimize,anchored	a+b
+minimize,unanchored	a+b
+minimize,both	a+b
+minimize,anchored	(?m)^a$
+minimize,unanchored	(?m)^a$
+minimize,all	a|ab|abc
+minimize,all	a*
+minimize,all	foo	foobar	bar
+minimize,each	a	b+	c*
+minimize,each,anchored	foo	bar	baz
+minimize,each,unanchored	foo	bar	baz
+minimize,all,each	ab	a	b
+minimize,noclasses	a+b
+minimize,noclasses	[a-c]x|y
+minimize,noclasses,reverse	foo
+minimize,reverse	a+b
+minimize,reverse,anchored	(?m)^a$
+minimize,reverse,all	a|ab|abc
+minimize	(?m)^a$
+minimize	(?mR)^a$
+minimize	^a$
+minimize	(?-u)\ba\b
+minimize	(?-u)\Ba\B
+minimize	(?-u)\b{start}a\b{end}
+minimize	(?-u)\b{start-half}a\b{end-half}
+minimize,uwb	\ba\b
+minimize,uwb	\b\w+\b
+minimize,uwb,reverse	\b[0-9]+\b
+minimize,lineterm=120	(?m)^a$
+minimize,lineterm=120	(?m)^a$|(?-u)\bb
+minimize,lineterm=0	(?m)^a$
+minimize,lineterm=10	(?m)^a$
+minimize,reverse	(?mR)^a$
+minimize,reverse,lineterm=120	(?m)^a$
+minimize	(?m)^$
+minimize	(?mR)^$
+minimize,specialize	(?m)^a$
+minimize,specialize	a+b
+minimize,specialize,anchored	foo
+minimize,quit=97	ab
+minimize,quit=10	(?s).+
+minimize,quit=10,quit=13	foo
+minimize,quit=255,utf8=false	(?-u)\xFFa
+minimize
+minimize,reverse
+minimize	[a&&b]
+minimize	[a&&b]	[b&&c]
+minimize	
+minimize	(?:)
+minimize	^
+minimize	$
+minimize	\A\z
+minimize,utf8=false	(?-u:\xFF)
+minimize,utf8=false	
+minimize	\w{2}
+minimize	[a-zA-Z0-9]+@[a-z]+\.com
+minimize,dfa-size=1000	\w
+minimize,dfa-size=1000000	\w
+minimize,dfa-size=150	a+b
+minimize,dfa-size=100000	a+b
+minimize,det-size=1000	\w
+minimize,det-size=1000000	\w
+minimize,det-size=200	a+b
+minimize,det-size=100000	a+b
+minimize	\b
+minimize	a\B
+# Minimized: patterns that share match states, \w+, \s+ and Regional_Indicator both ways,
+# acceleration after minimization, and the three files bstr ships (P16.4).
+minimize	abc|xbc
+minimize	[a-z]+x|[0-9]+x
+minimize,all	ab	cb
+minimize,all	a	a
+minimize,all	foo	foo|bar	bar
+minimize	ab	cb	db
+minimize	\w+
+minimize,reverse	\w+
+minimize	\s+
+minimize,reverse	\s+
+minimize	\p{gcb=Regional_Indicator}
+minimize,reverse	\p{gcb=Regional_Indicator}
+minimize,accelerate	a[^b]*b
+minimize,accelerate	\w+
+minimize,accelerate,all	foo	foo|bar	bar
+minimize,accelerate,anchored	\s+
+minimize,accelerate,anchored,reverse	\s+
+minimize,accelerate,anchored,reverse	\p{gcb=Regional_Indicator}

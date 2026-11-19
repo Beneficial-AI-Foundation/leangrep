@@ -472,7 +472,9 @@ end Engines
 def engines : List Engine := [pikevm, «meta»,
   dfaEngine "dfa-unminimized_default" {},
   dfaEngine "dfa-unminimized_specialized_start_states" { specializeStartStates := some true },
-  dfaEngine "dfa-unminimized_no_byte_class" { byteClasses := some false }]
+  dfaEngine "dfa-unminimized_no_byte_class" { byteClasses := some false },
+  dfaEngine "dfa-minimized_default" { minimize := some true },
+  dfaEngine "dfa-minimized_no_byte_class" { minimize := some true, byteClasses := some false }]
 
 def runTests (tests : Array RegexTest) : TestM Unit := do
   IO.println s!"regex: {tests.size} decoded"

@@ -34,6 +34,10 @@ P16.2: the corpus lines with `accelerate` (Rust's default), with a check of what
 none); `quit_fwd` (its first assertion), `quit_rev` and `unicode_word_implicitly_works` of
 `tests/dfa/api.rs`; `heuristic_unicode_reverse` of `dense.rs`. Not ported: `quit_panics`
 (Rust panics in the `quit` setter; the Lean configuration is a structure update).
+
+P16.3: the corpus lines with `minimize`, among them a minimized twin of every line without
+`accelerate` or `minimize` whose DFA has a match state; `minimize_sets_correct_match_states`
+of `tests/dfa/regression.rs`.
 -/
 namespace Tests.AutomataDfa
 open Leangrep.RegexAutomata (Input StateID PatternID Anchored)
@@ -499,6 +503,10 @@ def denseGolden : TestM Unit := do
   check "dfa records" (records.size ≥ 100) s!"{records.size}"
   let mut agreed := 0
   let mut accelAgreed := 0
+  let mut minAgreed := 0
+  -- Lines (options without `minimize`, patterns) that agree minimized, and those that need to.
+  let mut minimizedOk : Array (String × Array String) := #[]
+  let mut needMinimized : Array (String × Array String) := #[]
   -- What the agreeing accelerated lines cover: needle counts, and kinds of accelerated state.
   let mut accelKinds : Array String := #[]
   let mut limits : Array String := #[]
@@ -523,6 +531,14 @@ def denseGolden : TestM Unit := do
           (dfa.special.validateStateLen dfa.stateLen dfa.stride2 :
             Except DeserializeError PUnit.{1}).toBool
         check s!"{name}: special ranges valid" valid
+      let optList := opts.splitOn ","
+      if ok && optList.contains "minimize" then
+        minAgreed := minAgreed + 1
+        let rest := optList.filter (· != "minimize")
+        minimizedOk := minimizedOk.push (if rest.isEmpty then "-" else ",".intercalate rest, patterns)
+      if !optList.contains "minimize" && !optList.contains "accelerate" then
+        if let .ok dfa := built then
+          if dfa.special.«matches» then needMinimized := needMinimized.push (opts, patterns)
       if ok && !(opts.splitOn ",").contains "accelerate" then agreed := agreed + 1
       if ok && (opts.splitOn ",").contains "accelerate" then
         accelAgreed := accelAgreed + 1
@@ -541,6 +557,10 @@ def denseGolden : TestM Unit := do
         limits := limits.push s!"{(opts.splitOn "=")[0]!} {if stateLen.isNone then "fails" else "builds"}"
   check "at least 80 lines without acceleration agree" (agreed ≥ 80) s!"{agreed}"
   check "at least 30 lines with acceleration agree" (accelAgreed ≥ 30) s!"{accelAgreed}"
+  check "at least 40 lines with minimize agree" (minAgreed ≥ 40) s!"{minAgreed}"
+  check "lines with a match state checked minimized" (needMinimized.size ≥ 80) s!"{needMinimized.size}"
+  for k in needMinimized do
+    check s!"minimized twin agrees: {k.1} {k.2}" (minimizedOk.contains k)
   for k in ["none", "needles 1", "needles 2", "needles 3", "match", "start", "normal"] do
     check s!"accelerated lines cover: {k}" (accelKinds.contains k)
   for l in ["dfa-size fails", "dfa-size builds", "det-size fails", "det-size builds"] do
@@ -588,7 +608,34 @@ def denseTests : TestM Unit := do
   -- Acceleration on a search: `a[^b]*b` jumps from `a` to the next `b`.
   checkEq "accelerated search" (searchWith (Dense.DFA.new "a[^b]*b")
     (trySearchFwd · (Input.new "xxaxxxxxxxxbxx".toUTF8))) "match 0 12"
-  check "STUB: minimize is an error" (Builder.new.configure { minimize := some true } |>.build "a").toBool.not
+  -- `minimize_sets_correct_match_states` of `tests/dfa/regression.rs`
+  let gcb := "(?x)
+            (?:
+                \\p{gcb=Prepend}*
+                (?:
+                    (?:
+                        (?:
+                            \\p{gcb=L}*
+                            (?:\\p{gcb=V}+|\\p{gcb=LV}\\p{gcb=V}*|\\p{gcb=LVT})
+                            \\p{gcb=T}*
+                        )
+                        |
+                        \\p{gcb=L}+
+                        |
+                        \\p{gcb=T}+
+                    )
+                    |
+                    \\p{Extended_Pictographic}
+                    (?:\\p{gcb=Extend}*\\p{gcb=ZWJ}\\p{Extended_Pictographic})*
+                    |
+                    [^\\p{gcb=Control}\\p{gcb=CR}\\p{gcb=LF}]
+                )
+                [\\p{gcb=Extend}\\p{gcb=ZWJ}\\p{gcb=SpacingMark}]*
+            )
+        "
+  checkEq "minimize_sets_correct_match_states"
+    (searchWith ((Builder.new.configure { startKind := some .anchored, minimize := some true }).build gcb)
+      (trySearchFwd · ((Input.new (bytes [0xE2])).setAnchored .yes))) "null"
 
 end Dense
 

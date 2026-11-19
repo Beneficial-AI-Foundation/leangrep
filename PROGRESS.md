@@ -20,7 +20,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
 | `Leangrep/Core/Flags/Defs.lean` (`blockBuffered`, `lineBuffered`, `noConfig`, `noIgnoreMessages`, `noMessages`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.11 |
 | `Leangrep/Core/Flags/Defs.lean` (`debug`, `trace`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.12 |
-| `Leangrep/RegexAutomata/Dfa/Determinize.lean` (`Builder.buildFromNfa`) | `minimize` set to true returns an error. | P16.3 |
 
 ## Performance notes
 
@@ -38,9 +37,10 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   state's NFA state IDs into a fresh array and builds each new state in a fresh buffer; Rust
   iterates the varints in place and reuses the builder's allocation. Dense DFAs with large
   states are slow: a reverse `\w` (1,435 states) takes about 16 s, reverse `\pL` 12 s, and
-  `automata-dfa` about 30 s in all (40 s after P16.2). The three DFA engines of the regex
+  `automata-dfa` about 30 s in all (40 s after P16.2, 94 s after P16.3, whose minimized
+  twins of the P16.1 lines build those DFAs again). The three DFA engines of the regex
   suite (P16.2) build two DFAs per test and take the suite from under a second to about
-  36 s. Nothing in `leangrep` builds a dense DFA at run time yet.
+  36 s; the two minimized engines (P16.3) take it to about 80 s, and `lake test` to 3 min 14 s. Nothing in `leangrep` builds a dense DFA at run time yet.
   Upgrade path: iterate in place, reuse builders. Marker: `Leangrep/RegexAutomata/Util/Determinize.lean`
   (`next`).
 
@@ -4347,3 +4347,38 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   (the regex suite now takes about 36 s).
 - Next: **P16.3** (minimization).
 
+### Session 94: 2026-11-19: P16.3 Minimization
+
+- Did:
+  - `Dfa/Minimize.lean` (new): `StateSet` (sorted `Array StateID`, value semantics),
+    `Minimizer` (`new`, `run`, `find_waiting`, `find_incoming_to`, `initial_partitions`,
+    `incoming_transitions`) ported line by line; `Dense.DFA.minimize`. Lean-specific, in the
+    header: `run` returns the DFA and the error of `set_pattern_map` (Rust unwraps it);
+    `intersection` and `subtract` are written as plain merges (same results); no `Debug`.
+  - `Dfa/Dense.lean`: `TransitionTable.remap` (one state) and `truncate`; `DFA.remapState`,
+    `truncateStates`. `Dfa/Determinize.lean`: `build_from_nfa` minimizes; the stub is gone.
+  - `scripts/dfa-corpus.txt`: 189 `minimize` lines (every P16.1 line again, then shared match
+    states, `\w+`, `\s+`, `\p{gcb=Regional_Indicator}` both ways, minimize with accelerate,
+    and P16.4's three anchored targets); `testdata/golden/dfa.jsonl` 401 records,
+    regenerated twice with the same hash.
+  - `Tests/AutomataDfa.lean`: a count of agreeing `minimize` lines, a check that every line
+    without `accelerate` whose DFA has a match state has an agreeing minimized twin,
+    `minimize_sets_correct_match_states` of `tests/dfa/regression.rs`.
+  - `Tests/RegexSuite.lean`: engines `dfa-minimized_default`, `dfa-minimized_no_byte_class`.
+- Tests:
+  - `lake build`: `Build completed successfully (329 jobs).`
+  - `lake test`: all suites 0 failed. `automata-dfa: 2478 passed, 0 failed, 0 skipped`
+    (all 401 records agree). `regex: 16648 passed, 0 failed, 2132 skipped`; each minimized
+    engine `1008 tests run`, with the same skips per expansion as the unminimized ones (154
+    overlapping, 88 `expensive`, 92 Unicode word boundary). Other skips unchanged
+    (`automata-determinize` 46, `searcher-glue` 287).
+  - `scripts/difftest.sh`: `difftest: 661 passed, 3 failed`; the 3 are the known `later.sh`
+    cases (`-L`, `--crlf`, `--no-unicode`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutations, then reverted: start states not remapped: 108 failed; the end-of-input class
+    never splitting: 14 failed. Pushing the larger half instead of the smaller passes, as it
+    should: the numbering depends only on the final partition (states in order, each
+    partition named by its smallest member), not on the order of the work.
+- Not done, open problems: none for this task.
+- Stubs: the `minimize` row removed. Performance notes: the determinization note extended.
+- Next: **P16.4** (serialisation and the sparse conversion).
