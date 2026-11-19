@@ -1968,7 +1968,7 @@ Rust paths in these tasks are under `reference/ripgrep/crates/` unless they name
   `Tests/SearcherUtil.lean`. D-025 gained two facts found on rg (a NUL inside a matched range
   is seen; a pattern that cannot match `\n` is not searched as multi-line even with `-U`).
 
-### P11.7 `[ ]` Multi-line B: printer and flags
+### P11.7 `[x]` Multi-line B: printer and flags
 - Depends on: P11.6, P11.5 (`r2094` needs `--passthru`), P11.4b (two of the tests below need
   `--max-columns-preview`)
 - Flags: `-U/--multiline`, `--multiline-dotall`.
@@ -2024,6 +2024,15 @@ Rust paths in these tasks are under `reference/ripgrep/crates/` unless they name
   PROGRESS.md that name P11.7 are gone.
 - If it does not fit one session (rule 7): the printer and its 28 tests first, the flags
   and the case files second.
+- Note (session 99): it fitted one session. `later-multiline.sh` has 162 cases, the rgtest
+  files 20 (8 in the new `rgtest-multiline.sh`, 5 in `rgtest-feature.sh`, 7 in
+  `rgtest-regression.sh`), and `printer-standard` runs 100 checks, the 28 included. The D-022
+  commands with `-U` agree with the single-line rows already in TESTING.md (`-o` and
+  `--column`), and a pattern whose reverse-search match starts on a *later* line than the
+  leftmost-first one (the direction `ReverseSuffix` allows; the task line said earlier) makes
+  rg print other lines: four new rows in TESTING.md "Known divergences", none in a case file.
+  `write_exceeded_line` returns the match index, since `sink_slow_multi_line` carries it from
+  line to line.
 
 ### P11.8 JSON and stats: split into P11.8a and P11.8b (session 96)
 

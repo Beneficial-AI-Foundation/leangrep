@@ -18,8 +18,8 @@ Deliberate differences from the Rust:
 - Later- and skip-tier flags (SCOPE.md) are all here, so the parser recognises every name,
   with `supported := false`: the parser records them in `LowArgs.unsupported` and
   `checkSupported` (Parse.lean) rejects them after parsing. Their `update` does nothing,
-  except for `-f`, `--json`, `-U` and `--no-pcre2-unicode`, which `defs.rs` tests of
-  supported flags use. The 25 empty later-tier updates are each marked `STUB` with the
+  except for `-f`, `--json` and `--no-pcre2-unicode`, which `defs.rs` tests of
+  supported flags use. The 24 empty later-tier updates are each marked `STUB` with the
   Phase 11 task that ports the flag (PROGRESS.md "Stubs"); the 12 other skip-tier ones are
   not stubs, they stay empty. `--hyperlink-format`'s choices (computed from the printer's aliases in Rust)
   are left empty: it is skip-tier.
@@ -574,7 +574,7 @@ def mmap : Flag where
   docShort := "Search with memory maps when possible."
   update v args := .ok { args with mmap := if v.unwrapSwitch then .alwaysTryMmap else .never }
 
-/-- `--multiline` (later or skip tier: rejected after parsing) -/
+/-- `--multiline` -/
 def multiline : Flag where
   isSwitch := true
   nameShort := some 'U'
@@ -582,19 +582,17 @@ def multiline : Flag where
   nameNegated := some "no-multiline"
   docCategory := .search
   docShort := "Enable searching across multiple lines."
-  supported := false
   update v args := .ok { args with
     multiline := v.unwrapSwitch, stopOnNonmatch := !v.unwrapSwitch && args.stopOnNonmatch }
 
-/-- `--multiline-dotall` (later or skip tier: rejected after parsing) -/
+/-- `--multiline-dotall` -/
 def multilineDotall : Flag where
   isSwitch := true
   nameLong := "multiline-dotall"
   nameNegated := some "no-multiline-dotall"
   docCategory := .search
   docShort := "Make '.' match line terminators."
-  supported := false
-  update _ args := .ok args -- STUB (P11.7): the flag is rejected until then
+  update v args := .ok { args with multilineDotall := v.unwrapSwitch }
 
 /-- `--no-config` (later or skip tier: rejected after parsing) -/
 def noConfig : Flag where

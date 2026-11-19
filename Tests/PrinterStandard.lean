@@ -140,7 +140,181 @@ def colorChecks : TestM Unit := do
       (build { colors := .defaultWithColor }).needsMatchGranularity]
     [true, false, false, false]
 
+/-- The 28 multi-line tests of `standard.rs` (P11.7), under Rust's names. -/
+def multiLineChecks : TestM Unit := do
+  let ml : Searcher.Config := { multiLine := true }
+  let mlNoNum : Searcher.Config := { multiLine := true, lineNumber := false }
+  let dotZero := "(?s:.{0})"
+  checkEq "trim_ascii_multi_line"
+    (contents (search mlNoNum (dotZero ++ "Watson") (build { trimAscii := true, stats := true })
+      (haystack := "   Watson")))
+    "Watson\n"
+  checkEq "line_number_multi_line"
+    (contents (search ml "(?s)Watson.+Watson" (build {})))
+    "1:For the Doctor Watsons of this world, as opposed to the Sherlock
+2:Holmeses, success in the province of detective work must always
+3:be, to a very large extent, the result of luck. Sherlock Holmes
+4:can extract a clew from a wisp of straw or a flake of cigar ash;
+5:but Doctor Watson has to have it taken out for him and dusted,
+"
+  checkEq "column_number_multi_line"
+    (contents (search mlNoNum "(?s)Watson.+Watson" (build { column := true })))
+    "16:For the Doctor Watsons of this world, as opposed to the Sherlock
+16:Holmeses, success in the province of detective work must always
+16:be, to a very large extent, the result of luck. Sherlock Holmes
+16:can extract a clew from a wisp of straw or a flake of cigar ash;
+16:but Doctor Watson has to have it taken out for him and dusted,
+"
+  checkEq "byte_offset_multi_line"
+    (contents (search mlNoNum "(?s)Watson.+Watson" (build { byteOffset := true })))
+    "0:For the Doctor Watsons of this world, as opposed to the Sherlock
+65:Holmeses, success in the province of detective work must always
+129:be, to a very large extent, the result of luck. Sherlock Holmes
+193:can extract a clew from a wisp of straw or a flake of cigar ash;
+258:but Doctor Watson has to have it taken out for him and dusted,
+"
+  checkEq "max_columns_multi_line"
+    (contents (search mlNoNum "(?s)ash.+dusted" (build { maxColumns := some 63 })))
+    "[Omitted long matching line]
+but Doctor Watson has to have it taken out for him and dusted,
+"
+  checkEq "max_columns_multi_line_preview"
+    (contents (search mlNoNum "(?s)clew|cigar ash.+have it|exhibited"
+      (build { stats := true, maxColumns := some 46, maxColumnsPreview := true })))
+    "can extract a clew from a wisp of straw or a f [... 1 more match]
+but Doctor Watson has to have it taken out for [... 0 more matches]
+and exhibited clearly, with a label attached.
+"
+  checkEq "max_matches_multi_line1"
+    (contents (search { mlNoNum with maxMatches := some 1 } (dotZero ++ "Sherlock") (build {})))
+    "For the Doctor Watsons of this world, as opposed to the Sherlock\n"
+  checkEq "max_matches_multi_line2"
+    (contents (search { mlNoNum with maxMatches := some 1 } "(?s)Watson.+?(Holmeses|clearly)"
+      (build {})))
+    "For the Doctor Watsons of this world, as opposed to the Sherlock
+Holmeses, success in the province of detective work must always
+"
+  checkEq "max_matches_multi_line3"
+    (contents (search { mlNoNum with maxMatches := some 1 } "line 2\\nline 3" (build {})
+      (haystack := "line 2\nline 3 x\nline 2\nline 3\n")))
+    "line 2\nline 3 x\n"
+  checkEq "max_matches_multi_line4"
+    (contents (search { mlNoNum with maxMatches := some 1 } "line 2\\nline 3|x\\nline 2\\n"
+      (build {}) (haystack := "line 2\nline 3 x\nline 2\nline 3 x\n")))
+    "line 2\nline 3 x\n"
+  checkEq "only_matching_multi_line1"
+    (contents (search ml (dotZero ++ "(Doctor Watsons|Sherlock)")
+      (build { onlyMatching := true, column := true })))
+    "1:9:Doctor Watsons\n1:57:Sherlock\n3:49:Sherlock\n"
+  checkEq "only_matching_multi_line2"
+    (contents (search ml "(?s)Watson.+?(Holmeses|clearly)"
+      (build { onlyMatching := true, column := true })))
+    "1:16:Watsons of this world, as opposed to the Sherlock
+2:16:Holmeses
+5:12:Watson has to have it taken out for him and dusted,
+6:12:and exhibited clearly
+"
+  checkEq "only_matching_max_columns_multi_line1"
+    (contents (search ml (dotZero ++ "(Doctor Watsons|Sherlock)")
+      (build { onlyMatching := true, maxColumns := some 10, column := true })))
+    "1:9:[Omitted long matching line]\n1:57:Sherlock\n3:49:Sherlock\n"
+  checkEq "only_matching_max_columns_preview_multi_line1"
+    (contents (search ml (dotZero ++ "(Doctor Watsons|Sherlock)")
+      (build { onlyMatching := true, maxColumns := some 10, maxColumnsPreview := true,
+               column := true })))
+    "1:9:Doctor Wat [... 0 more matches]\n1:57:Sherlock\n3:49:Sherlock\n"
+  checkEq "only_matching_max_columns_multi_line2"
+    (contents (search ml "(?s)Watson.+?(Holmeses|clearly)"
+      (build { onlyMatching := true, maxColumns := some 50, column := true })))
+    "1:16:Watsons of this world, as opposed to the Sherlock
+2:16:Holmeses
+5:12:[Omitted long matching line]
+6:12:and exhibited clearly
+"
+  checkEq "only_matching_max_columns_preview_multi_line2"
+    (contents (search ml "(?s)Watson.+?(Holmeses|clearly)"
+      (build { onlyMatching := true, maxColumns := some 50, maxColumnsPreview := true,
+               column := true })))
+    "1:16:Watsons of this world, as opposed to the Sherlock
+2:16:Holmeses
+5:12:Watson has to have it taken out for him and dusted [... 0 more matches]
+6:12:and exhibited clearly
+"
+  let perMatch1 := "1:9:For the Doctor Watsons of this world, as opposed to the Sherlock
+1:57:For the Doctor Watsons of this world, as opposed to the Sherlock
+3:49:be, to a very large extent, the result of luck. Sherlock Holmes
+"
+  let perMatch2 := "1:16:For the Doctor Watsons of this world, as opposed to the Sherlock
+2:1:Holmeses, success in the province of detective work must always
+5:12:but Doctor Watson has to have it taken out for him and dusted,
+6:1:and exhibited clearly, with a label attached.
+"
+  let perMatch3 := "1:16:For the Doctor Watsons of this world, as opposed to the Sherlock
+2:1:Holmeses, success in the province of detective work must always
+2:58:Holmeses, success in the province of detective work must always
+3:1:be, to a very large extent, the result of luck. Sherlock Holmes
+"
+  let pm := build { perMatch := true, column := true }
+  checkEq "per_match_multi_line1"
+    (contents (search ml (dotZero ++ "(Doctor Watsons|Sherlock)") pm)) perMatch1
+  checkEq "per_match_multi_line2"
+    (contents (search ml "(?s)Watson.+?(Holmeses|clearly)" pm)) perMatch2
+  checkEq "per_match_multi_line3"
+    (contents (search ml "(?s)Watson.+?Holmeses|always.+?be" pm)) perMatch3
+  let pm1 := build { perMatch := true, perMatchOneLine := true, column := true }
+  checkEq "per_match_multi_line1_only_first_line"
+    (contents (search ml (dotZero ++ "(Doctor Watsons|Sherlock)") pm1)) perMatch1
+  checkEq "per_match_multi_line2_only_first_line"
+    (contents (search ml "(?s)Watson.+?(Holmeses|clearly)" pm1))
+    "1:16:For the Doctor Watsons of this world, as opposed to the Sherlock
+5:12:but Doctor Watson has to have it taken out for him and dusted,
+"
+  checkEq "per_match_multi_line3_only_first_line"
+    (contents (search ml "(?s)Watson.+?Holmeses|always.+?be" pm1))
+    "1:16:For the Doctor Watsons of this world, as opposed to the Sherlock
+2:58:Holmeses, success in the province of detective work must always
+"
+  let repl (r : String) : Standard := build { replacement := some r.toUTF8 }
+  checkEq "replacement_multi_line"
+    (contents (search ml "\\n" (repl "?") (haystack := "hello\nworld\n")))
+    "1:hello?world?\n"
+  checkEq "replacement_multi_line_diff_line_term"
+    (contents (search { ml with lineTerm := .byte 0 } "\\n" (repl "?")
+      (haystack := "hello\nworld\n") (mb := RegexMatcherBuilder.new.lineTerminator (some 0))))
+    "1:hello?world?\x00"
+  checkEq "replacement_multi_line_combine_lines"
+    (contents (search ml "\\n(.)?" (repl "?$1") (haystack := "hello\nworld\n")))
+    "1:hello?world?\n"
+  let inv : Searcher.Config := { ml with invertMatch := true }
+  let invCtx : Searcher.Config := { inv with beforeContext := 1, afterContext := 1 }
+  checkEq "invert_multi_line"
+    (contents (search inv (dotZero ++ "Sherlock") (build {})))
+    "2:Holmeses, success in the province of detective work must always
+4:can extract a clew from a wisp of straw or a flake of cigar ash;
+5:but Doctor Watson has to have it taken out for him and dusted,
+6:and exhibited clearly, with a label attached.
+"
+  checkEq "invert_context_multi_line"
+    (contents (search invCtx (dotZero ++ "Sherlock") (build {})))
+    "1-For the Doctor Watsons of this world, as opposed to the Sherlock
+2:Holmeses, success in the province of detective work must always
+3-be, to a very large extent, the result of luck. Sherlock Holmes
+4:can extract a clew from a wisp of straw or a flake of cigar ash;
+5:but Doctor Watson has to have it taken out for him and dusted,
+6:and exhibited clearly, with a label attached.
+"
+  checkEq "invert_context_only_matching_multi_line"
+    (contents (search invCtx (dotZero ++ "Sherlock") (build { onlyMatching := true })))
+    "1-Sherlock
+2:Holmeses, success in the province of detective work must always
+3-Sherlock
+4:can extract a clew from a wisp of straw or a flake of cigar ash;
+5:but Doctor Watson has to have it taken out for him and dusted,
+6:and exhibited clearly, with a label attached.
+"
+
 def run : TestM Unit := do
+  multiLineChecks
   -- reports_match
   checkEq "reports_match"
     ((searchSink noLineNumber "Sherlock" (build {})).toOption.map (·.hasMatch)) (some true)
@@ -420,8 +594,8 @@ and exhibited clearly, with a label attached.
 "
 
   -- replacement_passthru, replacement, replacement_max_columns, replacement_only_matching,
-  -- replacement_per_match, replacement_max_columns_preview1/2. Not ported here: the three
-  -- replacement_multi_line* (P11.7).
+  -- replacement_per_match, replacement_max_columns_preview1/2. The three
+  -- replacement_multi_line* are in `multiLineChecks`.
   let doctah : Option ByteArray := some "doctah $1 MD".toUTF8
   let pat := "Sherlock|Doctor (\\w+)"
   checkEq "replacement_passthru"

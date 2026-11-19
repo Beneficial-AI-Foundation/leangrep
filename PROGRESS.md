@@ -9,10 +9,8 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 | Where | What it does now | Replaced by |
 |---|---|---|
-| `Leangrep/Printer/Standard.lean` (`StandardImpl.sink`) | A multi-line match (not context) returns an error instead of printing; unreachable from `leangrep` while `-U` is rejected (the searcher itself searches multi-line since P11.6). | P11.7 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
 | `Leangrep/Core/Flags/HiArgs.lean` (`printer`) | The JSON search mode returns an error (unreachable: `checkSupported` rejects `--json`). | P11.8b |
-| `Leangrep/Core/Flags/Defs.lean` (`multilineDotall`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.7 |
 | `Leangrep/Core/Flags/Defs.lean` (`stats`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.8a |
 | `Leangrep/Core/Flags/Defs.lean` (`follow`, `maxFilesize`, `sort`, `sortFiles`, `sortr`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.9 |
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
@@ -4597,3 +4595,79 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   unreachable now. Performance notes: "Sub-slice copies" names `MultiLine.find`'s copy.
 - Next: **P11.7** (multi-line B: the printer's four multi-line paths, `-U`,
   `--multiline-dotall`).
+
+### Session 99: 2026-11-19: P11.7 Multi-line B: printer and flags
+
+- Did:
+  - `Printer/Standard.lean`: the four multi-line sink paths in Rust's order (`sinkFastMultiLine`,
+    then `sinkSlowMultiLineOnlyMatching` and `sinkSlowMultiPerMatch`, which Lean needs before
+    `sinkSlowMultiLine`, their caller), and `sink` as Rust's (`multi && !isContext`, then the
+    fast or slow path). `writeExceededLine` now returns the match index it reached (Rust's
+    `&mut usize`), since `sinkSlowMultiLine` and the only-matching path carry it from line to
+    line; the other callers drop it. The `STUB` and its header lines are gone; the header says
+    why the index is a result and where the two helpers sit.
+  - `Core/Flags/Defs.lean`: `multilineDotall`'s update; `-U` and `--multiline-dotall` are
+    supported (the flags' `supported := false` went). Header: 24 `STUB` updates left, `-U` no
+    longer in the list of updates of rejected flags.
+  - Tests: `printer-standard` ports the 28 multi-line tests of `standard.rs` under Rust's names
+    (`multiLineChecks`); `flags` gains `test_multiline` and `test_multiline_dotall`, and both
+    names in `laterLongNames`. `testdata/diff/later-multiline.sh` (new, 162 cases),
+    `rgtest-multiline.sh` (new, the 8 tests of `multiline.rs`), and 12 rgtests in the files of
+    their Rust source, in source order: 5 in `rgtest-feature.sh` (`f416_crlf_multiline`,
+    `f917_trim_multi_standard`, `f917_trim_max_columns_multi_standard`,
+    `f917_trim_max_columns_multi_only_matching`, `f917_trim_max_columns_multi_per_match`), 7 in
+    `rgtest-regression.sh` (`r1311_multi_line_term_replace`, `r1866`, `r1878` with its
+    `--mmap` commands, `r2094`, `r2095`, `r2208`, `r3180_look_around_panic`). That is 20.
+  - `later-multiline.sh` covers what the task listed: matches over two and three lines,
+    adjacent matches sharing a line (one block), `-n`, `--column`, `-b`, `-o`, `--vimgrep`,
+    `-r` (with `$0` holding `\n`), `-v`, `-A`/`-B`/`-C`, `--passthru`, `-m`, `-c`,
+    `--count-matches`, `-l`, `-q`, `--color always`, `-M` with and without the preview,
+    `--trim`, `--crlf -U`, `--null-data -U`, `--multiline-dotall` and its negation and `(?s)`,
+    `-U` with a pattern that cannot match `\n`, `^`/`\A`/`\b` right after a previous match in
+    the middle of a line, a last line without a newline, empty matches at the end of the file,
+    stdin, `--stop-on-nonmatch` in both orders, `-U --no-multiline`, and `sherlock-nul.txt`
+    with a match after its NUL (in a directory, named as a path, `-a`, `--binary`, a match
+    over the NUL itself). `-U` with `--json` waits for P11.8b.
+  - D-022 with `-U`, as the task asked: the commands of TESTING.md's rows agree with the
+    single-line rows (`-U -o`, `-U --column` print what they printed without `-U`). A pattern
+    whose reverse-search match starts on a *later* line than the leftmost-first one
+    (`printf 'foo.\nbar\n.\n'`, `-U '(?:\w+\.\n\w+\n)?\.'`) makes rg print other lines: rg finds
+    two matches and never prints line 2, the port prints all three lines. Four rows in TESTING.md
+    "Known divergences" (`-n`, `-c` and `--count-matches`, `-v`, `--vimgrep`), a sentence in
+    D-022, and the match-bounds bullet of TESTING.md corrected ("the lines agree" was true only
+    without `-U`). The task line said "would start on an earlier line"; the reverse search can
+    only start later than leftmost-first (its match is a match, and leftmost-first starts at
+    the smallest start). No case file holds a pattern on which they differ: the last block of
+    `later-multiline.sh` keeps three near it that agree.
+  - TESTING.md: status table (`multiline.rs` 8 of 8, `feature.rs` 54, `regression.rs` 88),
+    waiting lists, case-file counts. PORT_MAP.md: `standard.rs`, `flags/defs.rs`,
+    `multiline.rs`, and the counts of `misc.rs`, `feature.rs`, `regression.rs`, which had not
+    followed TESTING.md since P11.5 (`misc.rs` said 64 ported, TESTING.md said 68).
+- Tests:
+  - `lake build`: `Build completed successfully (333 jobs).`
+  - `lake test`: exit 0, all 42 suites 0 failed (3 min 31 s). `printer-standard: 100 passed, 0
+    failed, 0 skipped` (72 before); `flags: 1524 passed, 0 failed, 0 skipped` (1526 before: +7
+    new checks, -10 "rejected" and +5 "accepted" checks for the two flags, and -4 in
+    `help_and_version`, which now lists both flags in each help text instead of omitting
+    them). Skips unchanged: `regex` 2800, `automata-determinize` 46.
+  - `scripts/difftest.sh`: `difftest: 985 passed, 1 failed` (798 before: +162 cases of
+    `later-multiline.sh`, +8, +5 and +12 commands of the rgtests); the 1 is the known `later.sh`
+    `-L` case (P11.9). `later-multiline.sh` alone: `162 passed, 0 failed`;
+    `rgtest-multiline.sh`: `8 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutations, then reverted: no `per_match_one_line` break: 2 failed; line numbers of
+    `sinkFastMultiLine` not advanced: 1 failed; `count` of the only-matching path not
+    advanced: 3 failed; per-match column from `m.start` instead of its offset in the line: 3
+    failed; `sink` never taking a multi-line path: at least 6 failed (the output was cut at six). One mutation survives
+    and cannot be caught: `sinkSlowMultiLine` passing `0` instead of the carried match index to
+    `writeColoredMatches` changes no output, since that function skips the matches that ended
+    before the line anyway (the carry saves time only), as in Rust.
+- Not done, open problems: the four `-U` rows of D-022 wait for Phase 12 with the others. The
+  difference between a pattern's lines with and without `-U` is a new kind of D-022 symptom, and
+  any later case file with `-U` must keep to patterns on which the two agree.
+- Stubs: the `Standard.lean` row and the `multilineDotall` row removed; none added.
+  Performance notes: none added. For the record, `-U -c 'fn\s+\w+\(\n'` on
+  `reference/ripgrep/crates` (136 files) takes 0.65 s against 0.68 s for the line search of
+  `fn\s+\w+` (rg: 0.01 s), and both print 220 lines in total; the per-match copies of
+  "Sub-slice copies" do not show on files of this size.
+- Next: **P11.8a** (stats; depends on P9.5 and P11.7, both done).

@@ -416,6 +416,11 @@ file a.txt 'some text'
 filef stdin 'a.json\na.txt'
 t_stdin stdin a
 
+# rgtest!(r1311_multi_line_term_replace)
+scratch
+filef input 'hello\nworld\n'
+t -U -r'?' -n '\n' input
+
 # rgtest!(r1319)
 scratch
 file input 'CCAGCTACTCGGGAGGCTGAGGCTGGAGGATCGCTTGAGTCCAGGAGTTC'
@@ -484,6 +489,11 @@ file test 'foo
 t 'foo\x00?'
 t -a 'foo\x00?'
 
+# rgtest!(r1866)
+scratch
+filef test 'foobar\nfoobar\nfoo quux'
+t --multiline --vimgrep 'foobar\nfoobar\nfoo|quux' test
+
 # rgtest!(r1868_context_passthru_override)
 scratch
 file test 'foo
@@ -500,12 +510,71 @@ t -B1 --passthru bar test
 t --passthru -A1 bar test
 t -A1 --passthru bar test
 
+# rgtest!(r1878)
+scratch
+filef test 'a\nbaz\nabc\n'
+t -U --no-mmap '^baz' test
+t -U --mmap '^baz' test
+t -U --no-mmap '(?-m)^baz' test
+t -U --mmap '(?-m)^baz' test
+t -U --no-mmap '\Abaz' test
+t -U --mmap '\Abaz' test
+
 # rgtest!(r1891)
 scratch
 file test '
 ##
 '
 t -won '' test
+
+# rgtest!(r2094)
+scratch
+filef haystack 'a\nb\nc\na\nb\nc'
+t --no-line-number --no-filename --multiline --max-count=1 --passthru --replace=B b haystack
+
+# rgtest!(r2095)
+scratch
+file test $'#!/usr/bin/env bash
+
+zero=one
+
+a=one
+
+if true; then
+\ta=(
+\t\ta
+\t\tb
+\t\tc
+\t)
+\ttrue
+fi
+
+a=two
+
+b=one
+});
+'
+t --line-number --multiline --only-matching --replace '${value}' '^(?P<indent>\s*)a=(?P<value>(?ms:[(].*?[)])|.*?)$' test
+
+# rgtest!(r2208)
+scratch
+file test '# Compile requirements.txt files from all found or specified requirements.in files (compile).
+# Use -h to include hashes, -u dep1,dep2... to upgrade specific dependencies, and -U to upgrade all.
+pipc () {  # [-h] [-U|-u <pkgspec>[,<pkgspec>...]] [<reqs-in>...] [-- <pip-compile-arg>...]
+    emulate -L zsh
+    unset REPLY
+    if [[ $1 == --help ]] { zpy $0; return }
+    [[ $ZPY_PROCS ]] || return
+
+    local gen_hashes upgrade upgrade_csv
+    while [[ $1 == -[hUu] ]] {
+        if [[ $1 == -h ]] { gen_hashes=--generate-hashes; shift   }
+        if [[ $1 == -U ]] { upgrade=1;                    shift   }
+        if [[ $1 == -u ]] { upgrade=1; upgrade_csv=$2;    shift 2 }
+    }
+}
+'
+t -N -U -r '$usage' '^(?P<predoc>\n?(# .*\n)*)(alias (?P<aname>pipc)="[^"]+"|(?P<fname>pipc) \(\) \{)(  #(?P<usage> .+))?' test
 
 # rgtest!(r2236)
 scratch
@@ -597,6 +666,11 @@ t --files ./
 t_in subdir --files
 t_in subdir --files .
 t_in subdir --files ./
+
+# rgtest!(r3180_look_around_panic)
+scratch
+filef haystack ' b b b b b b b b\nc\n'
+t '(^|[^a-z])((([a-z]+)?)\s)?b(\s([a-z]+)?)($|[^a-z])' haystack -U -rx
 
 # rgtest!(r3275_git_global_config_env)
 scratch

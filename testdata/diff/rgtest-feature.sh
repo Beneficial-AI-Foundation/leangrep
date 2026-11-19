@@ -139,6 +139,11 @@ scratch
 filef sherlock "$SHERLOCK_CRLF"
 t --crlf 'Sherlock$' sherlock
 
+# rgtest!(f416_crlf_multiline)
+scratch
+filef sherlock "$SHERLOCK_CRLF"
+t --crlf -U 'Sherlock$' sherlock
+
 # rgtest!(f416_crlf_only_matching)
 scratch
 filef sherlock "$SHERLOCK_CRLF"
@@ -193,6 +198,11 @@ scratch
 filef sherlock 'zzz\n    For the Doctor Watsons of this world, as opposed to the Sherlock\n  Holmeses, success in the province of detective work must always\n\tbe, to a very large extent, the result of luck. Sherlock Holmes\n     can extract a clew from a wisp of straw or a flake of cigar ash;\nbut Doctor Watson has to have it taken out for him and dusted,\n and exhibited clearly, with a label attached.\n'
 t -n -B1 -A2 --trim '\s+Holmeses' sherlock
 
+# rgtest!(f917_trim_multi_standard)
+scratch
+file haystack '     0123456789abcdefghijklmnopqrstuvwxyz'
+t --multiline --trim -r'$0' --no-filename 'a\n?bc'
+
 # rgtest!(f917_trim_max_columns_normal)
 scratch
 file haystack '     0123456789abcdefghijklmnopqrstuvwxyz'
@@ -202,6 +212,22 @@ t --trim --max-columns-preview -M8 --no-filename abc
 scratch
 file haystack '     0123456789abcdefghijklmnopqrstuvwxyz'
 t --trim --max-columns-preview -M8 --color=always --colors=path:none --no-filename abc
+
+# rgtest!(f917_trim_max_columns_multi_standard)
+scratch
+file haystack '     0123456789abcdefghijklmnopqrstuvwxyz'
+# --color=always forces the "slow" printing path without putting colors in the output.
+t --multiline --trim --max-columns-preview -M8 --color=always --colors=path:none --no-filename 'a\n?bc'
+
+# rgtest!(f917_trim_max_columns_multi_only_matching)
+scratch
+file haystack '     0123456789abcdefghijklmnopqrstuvwxyz'
+t --multiline --trim --max-columns-preview -M8 --only-matching --no-filename '.*a\n?bc.*'
+
+# rgtest!(f917_trim_max_columns_multi_per_match)
+scratch
+file haystack '     0123456789abcdefghijklmnopqrstuvwxyz'
+t --multiline --trim --max-columns-preview -M8 --vimgrep --no-filename '.*a\n?bc.*'
 
 # rgtest!(f993_null_data)
 scratch

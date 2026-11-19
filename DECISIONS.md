@@ -452,7 +452,11 @@ Made in session 72 (P10R.7), from a finding of the review (A-10). It corrects D-
   difference there. `-o` and `--column` can differ, and so will `-r`, `--json`,
   `--count-matches`, `--vimgrep`, `-b` with `-o` and colour highlighting when they are
   ported. With `-U` (P11.6, P11.7) a match can cross lines, so there the lines printed
-  follow the bounds and can differ too.
+  follow the bounds and can differ too. Seen in session 99 (P11.7), on rg 15.2.0:
+  `printf 'foo.\nbar\n.\n'` with `-U -n '(?:\w+\.\n\w+\n)?\.'` prints lines 1 and 3 in rg and
+  all three in the port (TESTING.md has the four rows: `-n`, `-c`, `-v`, `--vimgrep`). The
+  direction is the one the reverse search allows: its match can start later than the
+  leftmost-first one, never earlier.
 - **Decision.** A known divergence (TESTING.md), not matched now. Matching it means porting
   the strategy, not adjusting the PikeVM: suffix literal extraction
   (`regex-syntax/src/hir/literal.rs`), the prefilter choice and its `is_fast` verdict

@@ -495,6 +495,19 @@ def test_replace : TestM Unit := do
   parsesTo n ["-r", "foo", "-rbar"] r (some "bar")
   parsesTo n ["-r", "foo", "-r", ""] r (some "")
 
+def test_multiline : TestM Unit := do
+  let n := "test_multiline"
+  parsesTo n [] (·.multiline) false
+  parsesTo n ["--multiline"] (·.multiline) true
+  parsesTo n ["-U"] (·.multiline) true
+  parsesTo n ["-U", "--no-multiline"] (·.multiline) false
+
+def test_multiline_dotall : TestM Unit := do
+  let n := "test_multiline_dotall"
+  parsesTo n [] (·.multilineDotall) false
+  parsesTo n ["--multiline-dotall"] (·.multilineDotall) true
+  parsesTo n ["--multiline-dotall", "--no-multiline-dotall"] (·.multilineDotall) false
+
 def test_stop_on_nonmatch : TestM Unit := do
   let n := "test_stop_on_nonmatch"
   let both (l : LowArgs) := (l.multiline, l.stopOnNonmatch)
@@ -624,7 +637,8 @@ def coreLongNames : List String := [
 /-- The long names of the later-tier flags ported so far (Phase 11). -/
 def laterLongNames : List String := ["byte-offset", "color", "colors", "context-separator",
   "count-matches", "crlf", "dfa-size-limit", "field-context-separator", "field-match-separator",
-  "include-zero", "max-columns", "max-columns-preview", "no-unicode", "null", "null-data",
+  "include-zero", "max-columns", "max-columns-preview", "multiline", "multiline-dotall",
+  "no-unicode", "null", "null-data",
   "passthru", "path-separator", "pretty", "regex-size-limit", "replace", "stop-on-nonmatch",
   "trim", "vimgrep"]
 
@@ -858,6 +872,8 @@ def run : TestM Unit := do
   test_pretty
   test_quiet
   test_regex_size_limit
+  test_multiline
+  test_multiline_dotall
   test_replace
   test_stop_on_nonmatch
   test_text
