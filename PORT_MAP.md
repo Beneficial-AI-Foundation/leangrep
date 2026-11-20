@@ -278,7 +278,7 @@ Rust paths are relative to `reference/`.
 | `walkdir-2.5.0/src/dent.rs` | 210 | `Leangrep/Walkdir.lean` | P8.5 | done | File type from `symlinkMetadata`; no `metadata`/`ino`. |
 | `walkdir-2.5.0/src/error.rs` | 126 | `Leangrep/Walkdir.lean` | P8.5 | done | I/O errors hold a message. |
 | `walkdir-2.5.0/src/util.rs` | 20 | - | - | skipped | Device numbers; Lean cannot read them (D-014). |
-| `walkdir-2.5.0/src/tests/` | 1,059 | `Tests/Walkdir.lean` | P8.5, P11.9b | in progress | Covered through ignore's `walk.rs` tests in suite `walk` (P8.5). P11.9b ports 37 of `recursive.rs`'s 48 tests into suite `walkdir`; the other 11 test options not ported (`max_open`, `contents_first`, `same_file_system`, `filter_entry`, `sort_by`, `follow_root_links(false)`) or Rust traits (D-027). |
+| `walkdir-2.5.0/src/tests/` | 1,059 | `Tests/Walkdir.lean` | P8.5, P11.9b | done | Covered through ignore's `walk.rs` tests in suite `walk` (P8.5). P11.9b: 37 of `recursive.rs`'s 48 tests in suite `walkdir` (201 checks) with `util.rs`'s helpers; no `metadata()` assertion (`DirEntry::metadata` is not ported). The other 11 test options not ported (`max_open`, `contents_first`, `same_file_system`, `filter_entry`, `sort_by`, `follow_root_links(false)`) or Rust traits (D-027); the suite's header lists them. |
 | `same-file-1.0.6/src/` | 340 | - | - | skipped | Needs device and inode numbers; replaced by `realPath` comparison (D-014). |
 
 ## termcolor 1.4.1, lexopt 0.3.2

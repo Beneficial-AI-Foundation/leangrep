@@ -2342,7 +2342,7 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
   files prints `0 failed` (the `later.sh` failure is gone with the file); the TESTING.md row
   exists; the P11.9 `STUB` row of PROGRESS.md is gone.
 
-### P11.9b `[ ]` walkdir's own tests
+### P11.9b `[x]` walkdir's own tests
 - Depends on: P8.5 (done). It tests `Leangrep/Walkdir.lean` directly, so it needs nothing of
   P11.9a and may run beside it.
 - Rust: `walkdir-2.5.0/src/tests/recursive.rs` (48 tests), `src/tests/util.rs` (`Dir`:
@@ -2378,6 +2378,21 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
 - Done when: `lake test -- walkdir` passes with 0 failed, 0 skipped and at least 150 checks
   (the 37 tests hold 195 assertions besides the `metadata()` ones), the 37 tests by name;
   PORT_MAP.md's `walkdir-2.5.0/src/tests/` row is `done`.
+- Note (session 103): done as written; every test passed on the first run, so
+  `Walkdir.lean` is unchanged. `walkdir` has 201 checks: one per Rust assertion of the 37
+  tests (197, counting `broken_sym_root_dir_root_is_always_followed`'s two assertions once
+  per `follow_links` value, which the 195 above did not), 3 more in
+  `regression_skip_current_dir` (Rust's test asserts nothing: they check that the walk
+  goes on after the two skips and that a third skip on a finished walk changes nothing), and
+  one that the list holds 37 tests. `sorted_ents` orders by `Path::cmp`, component by
+  component (`d/a/zzz` before `d/a-link`), not by bytes: `sym_dir_nofollow` and
+  `sym_dir_follow` depend on it (a byte sort fails 15 checks in them). `read_link` runs
+  `readlink` (Lean has no call). Checked by mutation, then reverted: no loop check fails
+  5 checks of `sym_loop_detect`; `skipCurrentDir` doing nothing fails `skip_current_dir`; a
+  root link not descended fails 5 in two tests. (`regression_skip_current_dir` cannot tell a
+  skip that does nothing from a real one: on its tree the entries left are the same.) The
+  suite's `Tests/Main.lean` lines follow `walk`'s, not the end of the lists (the last
+  suite line has no comma to add, which every parallel task would conflict on).
 
 ### P11.10 `[ ]` Filter options
 - Depends on: P9.5 (done).
