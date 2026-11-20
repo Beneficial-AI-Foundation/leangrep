@@ -2341,7 +2341,7 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
   `0 failed`; `flags` and `flags-hiargs` pass the tests above; `scripts/difftest.sh` over all
   files prints `0 failed` (the `later.sh` failure is gone with the file); the TESTING.md row
   exists; the P11.9 `STUB` row of PROGRESS.md is gone.
-- Note (session 103, run in a parallel worktree, A-16): `later-walk.sh` has 179 cases. The
+- Note (session 105, run in a parallel worktree, A-16): `later-walk.sh` has 179 cases. The
   plan's `-L --no-messages` case is not in it: the flag is P11.11b's, which this worktree does
   not have; it stays in P11.13's `later-sweep.sh`, where it is already listed, and a comment in
   `later-walk.sh` says so. `HiArgs.sort` is `sortHaystacks` (a structure field is called
@@ -2385,7 +2385,7 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
 - Done when: `lake test -- walkdir` passes with 0 failed, 0 skipped and at least 150 checks
   (the 37 tests hold 195 assertions besides the `metadata()` ones), the 37 tests by name;
   PORT_MAP.md's `walkdir-2.5.0/src/tests/` row is `done`.
-- Note (session 103): done as written; every test passed on the first run, so
+- Note (session 106): done as written; every test passed on the first run, so
   `Walkdir.lean` is unchanged. `walkdir` has 201 checks: one per Rust assertion of the 37
   tests (197, counting `broken_sym_root_dir_root_is_always_followed`'s two assertions once
   per `follow_links` value, which the 195 above did not), 3 more in
@@ -2481,7 +2481,7 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
     The four `feature.rs` tests that also need `--sort` wait for P11.13.
 - Done when: `later-filter.sh` prints `0 failed` with at least 45 cases; the 12 rgtests print
   `0 failed`; `flags` passes the eleven tests; the P11.10 `STUB` row of PROGRESS.md is gone.
-- Note (session 103, in a parallel worktree): done as written; no module but `Defs.lean` and the
+- Note (session 107, in a parallel worktree): done as written; no module but `Defs.lean` and the
   test files changed, as the plan expected (every case passed at its first run but for one
   that used P11.11b's `--no-messages`, which was left out). `later-filter.sh` has 115 cases
   and the 12 rgtests are 15 commands. `--iglob` with a bare directory name (`--iglob dir`,
@@ -2559,7 +2559,7 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
 - Done when: `later-patterns.sh` prints `0 failed` with at least 30 cases; the 8 rgtests and
   the `f740_passthru` command print `0 failed`; `cli-pattern` and `flags` pass the tests above;
   PROGRESS.md has the measurement; the `-f` `STUB` row of PROGRESS.md is gone.
-- Note (session 103): done as written, with these differences. `patternsFromPath` and
+- Note (session 108): done as written, with these differences. `patternsFromPath` and
   `patternsFromStdin` return `IO (Except String (Array String))` (the error is the message
   Rust's `io::Error` carries). `cli-pattern` has 53 checks: `bytes`, the 14 cases of
   `lines_without_terminator`, the errors of a line that is not UTF-8, and, beyond the plan,
@@ -2567,7 +2567,7 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
   stdin, and the `-f` branch of `Patterns.fromLowArgs` (order, deduplication, `-f -` once, an empty
   file taking no positional argument as pattern); the last is here because `Tests/HiArgs.lean`
   belongs to P11.9a. `later-patterns.sh` has 91 cases. The measurement found no size limit up to
-  200,000 literals (PROGRESS.md session 103), so no row in "Known divergences". Deduplication
+  200,000 literals (PROGRESS.md session 108), so no row in "Known divergences". Deduplication
   cannot be seen in any output, so only the unit test catches its removal.
 
 ### P11.11b `[x]` Configuration file, messages and buffering
