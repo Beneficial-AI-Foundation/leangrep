@@ -5572,3 +5572,111 @@ Run alone on `main` from b918ca8 (the six tasks of sessions 103 to 108, merged).
 - Next: **P11.14a**. P11.14b after it. The P11.15 track starts when the user answers Q-16, and
   may run beside the P11.14 track in its own worktree (PLAN.md "Parallelism (P11.14 and
   P11.15)").
+
+### Session 111: 2026-11-20: P11.15a Arguments that are not UTF-8 (parallel worktree `semaraugusto/p11-15`)
+
+Run in a worktree on its own branch beside the P11.14 track (CLAUDE.md A-16, PLAN.md "Parallelism
+(P11.14 and P11.15)"), from dd2841f. The user answered Q-16 (2026-11-20, relayed by the
+coordinator): part 1 option A (the C shim), part 2 option 2a (an escape inside `String` paths).
+
+- Did:
+  - **A-18 recorded and applied** (DECISIONS.md): A-18 under the answers of 2026-11-20; part 1's
+    FFI policy has a dated amendment (one module, `Leangrep/Os/IO.lean`, may declare `@[extern]`
+    over `c/leangrep_os.c`, outside the pure core, for I/O modules only; the original text is
+    kept); D-008 is amended (OS strings, the escape, `toStr?`; the names divergence is kept,
+    narrowed to P11.15c and P11.15d); PR-6 is `accepted`, with an outcome paragraph; Q-16 left
+    the open questions (the "answered as" line names A-18); D-027's configuration bullet and
+    D-025's JSON path line say what changed; D-028's P11.15 bullet notes the answer. D-030 is
+    unused (PR-6 says all that was decided); the last merge may write its "reserved, not needed"
+    line.
+  - `Leangrep/Os.lean` (new, pure): `decode : ByteArray → String` (one scalar at a time with
+    `Bstr.Utf8.decode`, so the strict decoder is bstr's; a failure, or a scalar in U+10FF80 to
+    U+10FFFF, escapes one byte as U+10FF00 + byte and goes on at the next), `encode`, `toStr?`
+    (`String.fromUTF8? (encode s)`). The header states the escape and its three properties.
+  - `Leangrep/Os/IO.lean` (new): `argsOs`, from `/proc/self/cmdline` (split on NUL with no piece
+    dropped, so an empty argument survives; `argv[0]` dropped), or `main`'s list `decode`d from
+    its UTF-8 when the file cannot be read or has another number of arguments. The root
+    `Main.lean` calls it and passes the result to `Core.main`; `Core.main` is unchanged.
+  - `Core/Flags/Defs.lean`: `convert.str`, `convert.string` (`value is not valid UTF-8`) return
+    the text, not the value; `u64`, `usize` and `humanReadableU64` (so `humanReadableUsize`) call
+    `str` first; each flag that calls them in Rust does (`--color`, `--colors`, `-g`,
+    `--iglob`, `-e`, `-r`, `--sort`, `--sortr`, `--path-separator`, `-t`, `-T`, `--type-add`,
+    `--type-clear`, the number and size flags); `-f` and `--ignore-file` keep the OS string, as
+    Rust's `PathBuf`s. The skip-tier flags `--encoding`, `--engine`, `--generate`,
+    `--hyperlink-format` and `--pre-glob` keep their empty `update`: they are rejected after
+    parsing, so exit 2 either way (said in the header). `Core/Flags/LowArgs.lean`: the three
+    separators' `new` return `Except` and fail with Rust's message. `Core/Flags/HiArgs.lean`: the
+    positional pattern through `Os.toStr?` (`pattern given is not valid UTF-8`).
+    `Core/Flags/Config.lean`: every line is `decode`d and kept, so `parseReader` reports nothing
+    (it still returns the error array, Rust's type); `Bstr.Utf8` is no longer imported there.
+    Headers of all four say so.
+  - Tests: suite `os` (new, 111 checks): `encode (decode b) = b` and `decode b = fromUTF8! b`
+    for every one of the 16,843,009 byte strings of up to 3 bytes (one result each), the round
+    trip and a plain model (`decode` written with `ByteArray.validateUTF8`) on 10,000 random byte
+    strings of up to 64 bytes, drawn mostly from bytes of 0x80 and above; 23 byte shapes (mostly 4-byte) by
+    hand (overlong, above U+10FFFF, `F5`, truncated, valid astral, the edges of the escaped
+    range, surrogates, overlong 2-byte); every scalar value decodes to itself below U+10FF80 and
+    each of the 128 above to its escaped 4 bytes; `encode` over `++` on 5,000 pairs; `toStr?`
+    (a valid U+10FFFF argument gives one character, a raw U+10FFFF in a `String` gives none);
+    `argsOs`'s fallback. `flags-config`: config.rs's Unix `error` test in place of the non-Unix
+    one (its comparison is on `Os.encode`), and the `extras` that had a bad line reported now keep
+    it. `flags`: `test_regexp`'s invalid-UTF-8 block, `test_convert` (`convert.str`/`string` and
+    the number and size converters on an escaped value) and `test_not_utf8` (each converting
+    flag, in its `--flag=value` form too, and the text a valid U+10FFFF argument becomes).
+  - `testdata/diff/later-nonutf8.sh` (new, 82 cases): every command was run on rg 15.2.0 before it
+    was written (exit 2 for each argument holding byte 0xFF: the pattern, `-e`, `-g`, `--iglob`,
+    `-r`, `-t`, `-T`, `--type-add`, `--type-clear`, `--colors`, `--color`, `--sort`,
+    `--sortr`, `--path-separator`, `-m`, `-A`, `-B`, `-C`, `-M`, `-d`, `-j`, the three size
+    flags, the three separators; the configuration lines of TESTING.md's row and three more;
+    `-e '' -e $'a\377'`, which only fails if empty arguments survive the split of the command
+    line; paths that do not exist; valid arguments with U+10FFFF and with U+10FF7F, in a pattern,
+    `-F`, `-w`, `-i`, `-v`, `-o -r`, the separators, `-g`, `--iglob` and the configuration file).
+  - TESTING.md: the three "Known divergences" rows of session 110 (the configuration line, the
+    pattern, `-e` and `-g`) are removed after both binaries agreed on each command (they are
+    cases of the new file); a note for `later-nonutf8.sh` and `os`; the paragraph that said P11.15
+    waits for Q-16 now says A-18. The status table did not change. PORT_MAP.md: the rows of
+    `lowargs.rs`, `defs.rs`, `hiargs.rs`, `config.rs`, `main.rs` name P11.15a; a new row for
+    `Leangrep/Os.lean` and `Os/IO.lean` (in progress, until P11.15b); the `regression.rs` and
+    `json.rs` rows lose "not applicable under Q-16's option C". SCOPE.md: the file-name row says
+    the user chose A and 2a, and stays `later` (no tier moved). PLAN.md: P11.15a `[x]` with a note,
+    the Phases row and the Q-16 sentences. README.md and CLAUDE.md are untouched (the last merge
+    and P11.15b own them).
+- Checks that the tests test (not part of the deliverable):
+  - With `LEANGREP` set to main's binary from before this task, `later-nonutf8.sh` gave `58
+    passed, 24 failed` (the failures are the cases above that need rg's errors, and the
+    configuration lines).
+  - A mutation of `decode` (escape every scalar of U+10000 and above, so a valid astral
+    character is escaped): suite `os` printed `100 passed, 11 failed`, and with it undone `111
+    passed, 0 failed`. The mutation passes the round trip, as any such mutation does; the model,
+    the valid-name and the scalar-value checks catch it.
+- Tests (the final tree, before the PROGRESS commit; only `.md` files changed after it):
+  - `lake test`: exit 0, 48 suites, no `FAIL` line; 101,158 passed, 0 failed, 2,846 skipped in
+    all. `os: 111 passed, 0 failed, 0 skipped`; `flags: 1809 passed, 0 failed, 0 skipped` (1731
+    before); `flags-hiargs: 208`; `flags-config: 21` (18 before); `flags-parse: 101`. Skips
+    unchanged: `regex: 20670 passed, 0 failed, 2800 skipped`, `automata-determinize: 4255 passed,
+    0 failed, 46 skipped`.
+  - `scripts/difftest.sh`: `difftest: 2096 passed, 0 failed` (2014 before, +82
+    `later-nonutf8.sh`). `later-nonutf8.sh` alone: `difftest: 82 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`. (The first run rejected the word "IO" in `Os.lean`'s doc
+    comment, which lint reads as IO in a pure-core module; the comment now says "file
+    functions".)
+  - `lake build`: `Build completed successfully (363 jobs).`
+- Not done, open problems:
+  - A path argument with a code point from U+10FF80 to U+10FFFF in it (a valid name that
+    PR-6's escape makes four escape characters) now fails to open, where it opened before this
+    task. That is the state PLAN.md names for P11.15a ("paths keep their escapes and still fail
+    to open until P11.15c"); P11.15b's `openRead` and P11.15c fix it. No file name or case in the
+    suites uses such a code point (noncharacters and private use).
+  - An error message that prints an OS string with escape characters writes them as the four
+    UTF-8 bytes of each (stderr text is not compared, D-015). P11.15c's printer work covers
+    stdout.
+  - `RIPGREP_CONFIG_PATH` is still read with `IO.getEnv` (P11.15c).
+- Stubs: none. Performance notes: none added (`decode`, `encode` run on arguments and, from
+  P11.15d on, on names; the suite `os` takes about 9 s because of the 16.8 million strings).
+  No decision beyond A-18's application, tier or "done when" line was changed.
+- Merge notes for whoever merges with the P11.14 track: shared lines are the Phases row of
+  PLAN.md and `Tests/Main.lean` and `Leangrep.lean` (new lines at the end of each list: keep
+  both). This entry takes the number 111; renumber it if the P11.14 track also used 111.
+- Next: **P11.15b** (the OS layer: `c/leangrep_os.c`, `lakefile.lean`, `readDir`, `openRead`,
+  `metadata`, `symlinkMetadata`, `realPath`; option A as PLAN.md says), then P11.15c and
+  P11.15d. P11.14a and P11.14b are the other track. Q-11 and Q-15 are still open.

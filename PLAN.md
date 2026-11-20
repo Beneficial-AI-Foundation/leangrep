@@ -3147,6 +3147,18 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
   `0 failed` with at least 15 cases; TESTING.md's "Known divergences" has no row for the
   configuration line, the pattern, `-e` or `-g`; and the four commands pass. Under option C,
   also the extra items above.
+- **Done in session 111** (A-18: option A, part 2a, so none of the option C items). Every clause
+  held: `lake test -- os flags flags-config` print 0 failed (`os` 111, `flags` 1809,
+  `flags-hiargs` 208, `flags-config` 21, `flags-parse` 101, no skips); `later-nonutf8.sh`
+  prints `82 passed, 0 failed`; the three rows are gone from TESTING.md; `scripts/difftest.sh`
+  prints `2096 passed, 0 failed` (2014 + 82). Differences from the text above: `convert.str`
+  and `convert.string` return the text (`Os.toStr?`), not the value, so that a valid argument
+  with U+10FFFF is one character; `parseReader` still returns an error array, always empty on
+  Unix (Rust's type); the number converters and `convert.humanReadableU64` call `str` first, as
+  Rust does (the plan named only `u64` and `usize`); the five skip-tier flags that convert in
+  Rust keep an empty `update` (they are rejected after parsing anyway); `Tests/HiArgs.lean` is
+  unchanged, and the positional pattern is covered by `later-nonutf8.sh`. See PROGRESS.md
+  session 111.
 
 ### P11.15b `[ ]` The OS layer: listing and opening by bytes (option A or B)
 - Depends on: P11.15a, and Q-16 answered A or B.
