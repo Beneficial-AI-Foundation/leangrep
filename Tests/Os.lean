@@ -18,6 +18,13 @@ here is a Rust test: the module ports no Rust file. The properties are the three
 
 `argsOs` itself reads `/proc/self/cmdline`, which for a test is the driver's own command line,
 so only its fallback is tested here; `testdata/diff/later-nonutf8.sh` runs the real thing.
+
+P11.15b adds the OS layer's file functions (`Os.IO.readDir`, `openRead`, `metadata`,
+`symlinkMetadata`, `realPath`, over the C shim `c/leangrep_os.c`), tested on a temporary
+directory that a shell script fills with names the standard library cannot create: `foo\xffbar`,
+a directory `d\x80`, a link to it, and a file whose name is U+10FFFF (four escape characters).
+Wherever the standard library can do the same on an ordinary name (`ok`), it is the oracle:
+`metadata`, `symlinkMetadata`, `realPath` and the names `readDir` lists must agree with it.
 -/
 namespace Tests.Os
 open Tests
@@ -243,6 +250,223 @@ def argsFallback : TestM Unit := do
     (got.take 4) ["é", ((ch 0xFFFD)), "a" ++ escs [0xF4, 0x8F, 0xBF, 0xBF], ""]
   checkEq "argsOs fallback keeps the count" got.length argv.length
 
+/-! ### The OS layer's file functions (P11.15b) -/
+
+def nameFoo : String := Os.decode (bytes [0x66, 0x6F, 0x6F, 0xFF, 0x62, 0x61, 0x72])  -- foo\xffbar
+def nameD : String := Os.decode (bytes [0x64, 0x80])                                  -- d\x80
+def nameAstral : String := Os.decode (bytes [0xF4, 0x8F, 0xBF, 0xBF])                 -- U+10FFFF
+
+/-- The fixture, made by `/bin/sh` (`printf` octal escapes make the bytes; `sh`'s command
+substitution only strips trailing newlines, and none of the names ends in one). -/
+def fixtureScript : String := String.intercalate "\n" [
+  "set -e",
+  "cd \"$1\"",
+  "printf 'foo\\n' > \"$(printf 'foo\\377bar')\"",
+  "printf 'ok\\n' > ok",
+  "mkdir \"$(printf 'd\\200')\"",
+  "printf 'inner\\n' > \"$(printf 'd\\200')/in\"",
+  "ln -s \"$(printf 'd\\200')\" lnk",
+  "printf 'astral\\n' > \"$(printf '\\364\\217\\277\\277')\"",
+  "ln -s ok oklink",
+  "ln -s nowhere dangling",
+  "mkdir big empty",
+  "i=0; while [ $i -lt 1000 ]; do : > \"big/a-long-file-name-that-fills-the-buffer-$i\"; i=$((i+1)); done"]
+
+def sh (script dir : String) : IO Unit := do
+  let _ ← IO.Process.run { cmd := "/bin/sh", args := #["-c", script, "sh", dir] }
+
+def withFixture (k : String → TestM Unit) : TestM Unit := do
+  let dir := (← IO.FS.createTempDir).toString
+  try
+    sh fixtureScript dir
+    k dir
+  finally
+    -- `removeDirAll` cannot unlink the names that are not UTF-8.
+    sh "rm -rf -- \"$1\"" dir
+
+def at_ (dir name : String) : String := dir ++ "/" ++ name
+
+def sortedByName (a : Array (String × IO.FS.FileType)) : Array (String × IO.FS.FileType) :=
+  a.qsort fun x y => x.1 < y.1
+
+def failsWith (act : IO α) (p : IO.Error → Bool) : IO Bool := do
+  match ← act.toBaseIO with
+  | .ok _ => return false
+  | .error e => return p e
+
+def isNoEnt : IO.Error → Bool
+  | .noFileOrDirectory .. => true
+  | _ => false
+
+def isInvalid : IO.Error → Bool
+  | .invalidArgument .. => true
+  | _ => false
+
+def anyError (_ : IO.Error) : Bool := true
+
+def sameMeta (a b : IO.FS.Metadata) : Bool :=
+  a.accessed == b.accessed && a.modified == b.modified && a.byteSize == b.byteSize &&
+    a.type == b.type && a.numLinks == b.numLinks
+
+def readAll (h : IO.FS.Handle) : IO String := h.readToEnd
+
+def listing (dir : String) : TestM Unit := do
+  let got ← Os.IO.readDir dir
+  let expected : Array (String × IO.FS.FileType) := #[
+    (nameFoo, .file), ("ok", .file), (nameD, .dir), ("lnk", .symlink), (nameAstral, .file),
+    ("oklink", .symlink), ("dangling", .symlink), ("big", .dir), ("empty", .dir)]
+  checkEq "readDir lists every name with its type, links not followed"
+    (sortedByName got) (sortedByName expected)
+  -- The names are the OS strings of the bytes the shell wrote, so `encode` gives them back.
+  let names := got.map (·.1)
+  check "readDir: foo\\xffbar is listed, escaped" (names.contains nameFoo) s!"{repr names}"
+  checkBytes "encode of the listed foo\\xffbar" (Os.encode nameFoo)
+    (bytes [0x66, 0x6F, 0x6F, 0xFF, 0x62, 0x61, 0x72])
+  checkBytes "encode of the listed d\\x80" (Os.encode nameD) (bytes [0x64, 0x80])
+  checkBytes "encode of the listed U+10FFFF name" (Os.encode nameAstral) (bytes [0xF4, 0x8F, 0xBF, 0xBF])
+  checkEq "the U+10FFFF name is four escape characters" nameAstral (escs [0xF4, 0x8F, 0xBF, 0xBF])
+  checkEq "foo\\xffbar is 3 characters, 1 escape, 3 characters" nameFoo ("foo" ++ escs [0xFF] ++ "bar")
+  -- Through the link to a directory whose name is not UTF-8, and through that directory.
+  checkEq "readDir through a link to d\\x80" (← Os.IO.readDir (at_ dir "lnk")) #[("in", .file)]
+  checkEq "readDir of d\\x80 itself" (← Os.IO.readDir (at_ dir nameD)) #[("in", .file)]
+  checkEq "readDir of an empty directory" (← Os.IO.readDir (at_ dir "empty")) #[]
+  -- 1,000 names of 40 bytes each: more than the C buffer's first 4,096 bytes.
+  let big ← Os.IO.readDir (at_ dir "big")
+  let wanted := (List.range 1000).map fun i => s!"a-long-file-name-that-fills-the-buffer-{i}"
+  checkEq "readDir of a directory of 1,000 files: the names"
+    (big.toList.map (·.1) |>.toArray.qsort (· < ·)) (wanted.toArray.qsort (· < ·))
+  check "readDir of a directory of 1,000 files: all are files" (big.all (·.2 == .file)) ""
+  -- The standard library as the oracle, on the names it can read: the same set, and the type
+  -- `readDir` gives is the one `lstat` gives (`symlinkMetadata`).
+  let std ← System.FilePath.readDir dir
+  let stdNames := (std.map (·.fileName)).filter (fun n => !n.any fun c => c.toNat == 0xFFFD || Os.isEscape c)
+  checkEq "readDir agrees with the standard library on the names it reads"
+    (names.filter (fun n => !n.any Os.isEscape) |>.qsort (· < ·)) (stdNames.qsort (· < ·))
+  for (n, t) in got do
+    if !n.any Os.isEscape then
+      let md ← (at_ dir n : System.FilePath).symlinkMetadata
+      check s!"readDir's type of {n} is lstat's" (md.type == t) s!"{repr t} {repr md.type}"
+  -- Errors: a name that is not there (with and without escapes), a file, a NUL.
+  check "readDir of a missing directory is no such file or directory"
+    (← failsWith (Os.IO.readDir (at_ dir "missing")) isNoEnt) ""
+  check "readDir of a missing directory with an escaped name"
+    (← failsWith (Os.IO.readDir (at_ dir (Os.decode (bytes [0x6D, 0xFF])))) isNoEnt) ""
+  check "readDir of a file is an error" (← failsWith (Os.IO.readDir (at_ dir "ok")) anyError) ""
+  check "readDir of a path with a NUL is invalid, not cut short"
+    (← failsWith (Os.IO.readDir (at_ dir "big\x00x")) isInvalid) ""
+
+def opening (dir : String) : TestM Unit := do
+  checkEq "openRead foo\\xffbar" (← readAll (← Os.IO.openRead (at_ dir nameFoo))) "foo\n"
+  checkEq "openRead ok (an ordinary name: the standard library)" (← readAll (← Os.IO.openRead (at_ dir "ok"))) "ok\n"
+  checkEq "openReadShim ok (the shim on an ordinary name)" (← readAll (← Os.IO.openReadShim (at_ dir "ok"))) "ok\n"
+  checkEq "openRead the file named U+10FFFF" (← readAll (← Os.IO.openRead (at_ dir nameAstral))) "astral\n"
+  checkEq "openRead through a directory that is not UTF-8" (← readAll (← Os.IO.openRead (at_ (at_ dir nameD) "in"))) "inner\n"
+  checkEq "openRead through a link to it" (← readAll (← Os.IO.openRead (at_ (at_ dir "lnk") "in"))) "inner\n"
+  checkEq "openRead through a link to a file" (← readAll (← Os.IO.openRead (at_ dir "oklink"))) "ok\n"
+  -- Every listed file opens, and holds its own name's text.
+  let mut allOpen := true
+  for (n, t) in ← Os.IO.readDir dir do
+    if t == .file then
+      match ← (Os.IO.openRead (at_ dir n)).toBaseIO with
+      | .ok h => if (← readAll h).isEmpty then allOpen := false
+      | .error _ => allOpen := false
+  check "every file readDir lists opens" allOpen ""
+  -- The handle is an ordinary one: `read` in pieces, then the end of the file.
+  let h ← Os.IO.openRead (at_ dir nameFoo)
+  let a ← h.read 2
+  let b ← h.read 100
+  let c ← h.read 100
+  checkEq "the handle reads in pieces" (a.size, b.size, c.size) (2, 2, 0)
+  -- The shim's descriptor is closed: the descriptors this process holds are the same after
+  -- 200 opens as before (counted in `/proc/self/fd`, so the limit on descriptors, which is
+  -- large on some systems, does not matter). Every listing of it holds the descriptor of its own
+  -- `opendir`, so both counts include one.
+  let before := (← Os.IO.readDir "/proc/self/fd").size
+  for _ in [0:200] do
+    let _ ← Os.IO.openReadShim (at_ dir nameFoo)
+  let after := (← Os.IO.readDir "/proc/self/fd").size
+  checkEq "200 opens through the shim leave no descriptor open" after before
+  -- A directory opens (as it does for Rust's `File::open`) and fails on the first read, by the
+  -- shim and by the standard library alike.
+  for p in [at_ dir "empty", at_ dir nameD] do
+    check s!"reading an opened directory is an error ({repr p})"
+      (← failsWith (do let h ← Os.IO.openRead p; let _ ← h.read 10) anyError) ""
+  -- Errors.
+  check "openRead of a missing file (ordinary name)" (← failsWith (Os.IO.openRead (at_ dir "missing")) isNoEnt) ""
+  check "openRead of a missing file (escaped name)"
+    (← failsWith (Os.IO.openRead (at_ dir (Os.decode (bytes [0x6D, 0xFF])))) isNoEnt) ""
+  check "openRead of a missing file in a directory that is not UTF-8"
+    (← failsWith (Os.IO.openRead (at_ (at_ dir nameD) "missing")) isNoEnt) ""
+  check "openRead of a path with a NUL is invalid, not cut short"
+    (← failsWith (Os.IO.openRead (at_ dir "ok\x00x")) isInvalid) ""
+  check "openReadShim of a path with a NUL" (← failsWith (Os.IO.openReadShim (at_ dir "ok\x00x")) isInvalid) ""
+
+def metadataTests (dir : String) : TestM Unit := do
+  -- The standard library as the oracle on ordinary names, field by field.
+  for n in ["ok", "oklink", "big", "empty", "lnk"] do
+    let p := at_ dir n
+    check s!"metadata {n} = std metadata" (sameMeta (← Os.IO.metadata p) (← (p : System.FilePath).metadata)) ""
+  for n in ["ok", "oklink", "big", "empty", "dangling", "lnk"] do
+    let p := at_ dir n
+    check s!"symlinkMetadata {n} = std symlinkMetadata"
+      (sameMeta (← Os.IO.symlinkMetadata p) (← (p : System.FilePath).symlinkMetadata)) ""
+  -- The names that are not UTF-8.
+  let foo ← Os.IO.metadata (at_ dir nameFoo)
+  checkEq "metadata foo\\xffbar: a file of 4 bytes" (foo.type, foo.byteSize, foo.numLinks) (.file, (4 : UInt64), (1 : UInt64))
+  let d ← Os.IO.metadata (at_ dir nameD)
+  checkEq "metadata d\\x80: a directory" d.type .dir
+  checkEq "metadata of the file named U+10FFFF: a file of 7 bytes"
+    ((← Os.IO.metadata (at_ dir nameAstral)).type, (← Os.IO.metadata (at_ dir nameAstral)).byteSize) (.file, (7 : UInt64))
+  checkEq "metadata through the link to d\\x80 is a directory" (← Os.IO.metadata (at_ dir "lnk")).type .dir
+  checkEq "symlinkMetadata of the link to d\\x80 is a symlink" (← Os.IO.symlinkMetadata (at_ dir "lnk")).type .symlink
+  checkEq "symlinkMetadata of d\\x80 is a directory" (← Os.IO.symlinkMetadata (at_ dir nameD)).type .dir
+  checkEq "symlinkMetadata of foo\\xffbar is a file" (← Os.IO.symlinkMetadata (at_ dir nameFoo)).type .file
+  checkEq "metadata of a link to a file is a file" (← Os.IO.metadata (at_ dir "oklink")).type .file
+  checkEq "symlinkMetadata of a link to a file is a symlink" (← Os.IO.symlinkMetadata (at_ dir "oklink")).type .symlink
+  checkEq "symlinkMetadata of a dangling link is a symlink" (← Os.IO.symlinkMetadata (at_ dir "dangling")).type .symlink
+  checkEq "metadata of a file in d\\x80 (through the link)" (← Os.IO.metadata (at_ (at_ dir "lnk") "in")).byteSize (6 : UInt64)
+  -- A link is 2 bytes long ("ok" is its target) when it is not followed.
+  checkEq "symlinkMetadata byteSize of oklink is its target's length" (← Os.IO.symlinkMetadata (at_ dir "oklink")).byteSize (2 : UInt64)
+  -- Times are the file's own: two stats of one file agree, and a file made just now is recent.
+  let t1 := (← Os.IO.metadata (at_ dir nameFoo)).modified
+  let t2 := (← Os.IO.metadata (at_ dir nameFoo)).modified
+  check "modified is stable" (t1 == t2) ""
+  check "modified is after 2020" (t1.sec > 1577836800) s!"{repr t1}"
+  -- Errors.
+  check "metadata of a dangling link is no such file or directory"
+    (← failsWith (Os.IO.metadata (at_ dir "dangling")) isNoEnt) ""
+  check "metadata of a missing name (escaped)"
+    (← failsWith (Os.IO.metadata (at_ dir (Os.decode (bytes [0x6D, 0xFF])))) isNoEnt) ""
+  check "symlinkMetadata of a missing name" (← failsWith (Os.IO.symlinkMetadata (at_ dir "missing")) isNoEnt) ""
+  check "metadata of a path with a NUL" (← failsWith (Os.IO.metadata (at_ dir "ok\x00x")) isInvalid) ""
+  check "symlinkMetadata of a path with a NUL" (← failsWith (Os.IO.symlinkMetadata (at_ dir "ok\x00x")) isInvalid) ""
+
+def realPathTests (dir : String) : TestM Unit := do
+  let root := (← IO.FS.realPath dir).toString
+  -- (not `lnk`: the standard library gives its target's name with U+FFFD.)
+  for n in ["ok", "oklink", "big"] do
+    let p := at_ dir n
+    checkEq s!"realPath {n} = std realPath" (← Os.IO.realPath p) (← IO.FS.realPath p).toString
+  checkEq "realPath of the link to d\\x80 is d\\x80" (← Os.IO.realPath (at_ dir "lnk")) (at_ root nameD)
+  checkEq "realPath through the link to d\\x80" (← Os.IO.realPath (at_ (at_ dir "lnk") "in")) (at_ (at_ root nameD) "in")
+  checkEq "realPath of foo\\xffbar" (← Os.IO.realPath (at_ dir nameFoo)) (at_ root nameFoo)
+  checkEq "realPath of the file named U+10FFFF" (← Os.IO.realPath (at_ dir nameAstral)) (at_ root nameAstral)
+  checkEq "realPath of oklink is ok" (← Os.IO.realPath (at_ dir "oklink")) (at_ root "ok")
+  checkEq "realPath with .. and ." (← Os.IO.realPath (at_ (at_ (at_ dir nameD) "..") "./ok")) (at_ root "ok")
+  checkBytes "encode of a realPath through d\\x80" (Os.encode (← Os.IO.realPath (at_ dir "lnk")))
+    ((Os.encode root) ++ bytes [0x2F, 0x64, 0x80])
+  check "realPath of a dangling link" (← failsWith (Os.IO.realPath (at_ dir "dangling")) isNoEnt) ""
+  check "realPath of a missing name (escaped)"
+    (← failsWith (Os.IO.realPath (at_ dir (Os.decode (bytes [0x6D, 0xFF])))) isNoEnt) ""
+  check "realPath of a path with a NUL" (← failsWith (Os.IO.realPath (at_ dir "ok\x00x")) isInvalid) ""
+
+def osLayer : TestM Unit := do
+  withFixture fun dir => do
+    listing dir
+    opening dir
+    metadataTests dir
+    realPathTests dir
+
 def run : TestM Unit := do
   roundTripTests
   fourByteForms
@@ -251,5 +475,6 @@ def run : TestM Unit := do
   concat
   toStr
   argsFallback
+  osLayer
 
 end Tests.Os

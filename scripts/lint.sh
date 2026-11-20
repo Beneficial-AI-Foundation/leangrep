@@ -28,8 +28,12 @@ pure_filter="^($(pure))\$"
 check "'sorry' is not allowed" '\bsorry\b' .
 check "panic!/unreachable! needs a trailing '-- unreachable: <why>' comment (no placeholder panics)" \
   '\b(panic|unreachable)!' . '-- unreachable: '
-check "'opaque' is not allowed (no opaque FFI)" '^\s*(private |protected )?opaque\b' '^Leangrep(/|\.lean)'
-check "@[extern] is only allowed in Leangrep/Memchr" '@\[[^]]*\bextern\b' . '^Leangrep/Memchr(/|\.lean)'
+# Leangrep/Os/IO.lean is the one module with a C shim and no Lean body for its `@[extern]`
+# declarations, so it may use both `@[extern]` and `opaque` (DECISIONS.md A-18, P11.15b).
+check "'opaque' is not allowed (no opaque FFI)" '^\s*(private |protected )?opaque\b' '^Leangrep(/|\.lean)' \
+  '^Leangrep/Os/IO\.lean:'
+check "@[extern] is only allowed in Leangrep/Memchr and Leangrep/Os/IO" '@\[[^]]*\bextern\b' . \
+  '^Leangrep/(Memchr(/|\.lean)|Os/IO\.lean:)'
 if [ "$pure_filter" != '^()$' ]; then
   check "IO in a pure-core module (move it to an IO.lean / IO/ module, Leangrep/Core or Leangrep/Cli)" \
     '\bIO\b' "$pure_filter" ':[0-9]+:\s*(--|/-)'

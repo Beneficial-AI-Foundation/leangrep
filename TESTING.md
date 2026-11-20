@@ -539,6 +539,16 @@ byte that is not UTF-8 is written `$'...\377'`) and the suite `os` (111 checks; 
 byte strings of up to 3 bytes are one check). P11.15c and P11.15d add cases to the file: the
 files they need exist only under names that are not UTF-8.
 
+P11.15b (session 112) took the suite `os` to 194 checks: the file functions of `Os.IO` (listing,
+opening, both metadata, `realPath`, over the C shim) on a temporary directory that `/bin/sh` fills
+(`foo\xffbar`, `d\x80`, a link to it, a file named U+10FFFF, a directory of 1,000 files), with
+the standard library as the oracle wherever it can read the name, and `rm -rf` to remove it
+(`removeDirAll` cannot unlink those names). It leaves no row of the status table changed. Two
+checks worth copying: a descriptor leak is found by counting `/proc/self/fd`, not by opening more
+files than the limit (the limit is 524,288 on some machines); and `DT_UNKNOWN`'s `fstatat`
+fallback, which no common file system reaches, was checked by forcing it for every entry and
+running the suite unchanged.
+
 The files and suites planned in session 102 all exist: `later-walk.sh`, `later-filter.sh`,
 `later-patterns.sh`, `later-config.sh`, `later-diagnostics.sh`, `later-sweep.sh`, and the suites
 `walkdir` (P11.9b), `cli-pattern` (P11.11a), `flags-config` (P11.11b), `flags-parse` (P11.12).

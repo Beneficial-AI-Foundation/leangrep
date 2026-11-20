@@ -900,6 +900,45 @@ compiled probes (not committed) on a directory holding `foo\xffbar`:
 P11.15)"). New decisions get numbers reserved per track, so a merge never renumbers a decision
 cited in a module header: D-029 for P11.14's track, D-030 for P11.15's.
 
+### D-030 The OS layer: how the C shim is built and used
+
+Made in session 112 (P11.15b), under A-18 (option A). This is what the shim is, so that
+P11.15c and P11.15d (and a later merge) use it as built.
+
+- **One C file, flat bytes.** `c/leangrep_os.c` has five functions (`open`, `close`, `stat`
+  and `lstat` as one with a flag, `realpath`, `read_dir`), each one libc call plus its error
+  handling. Paths come in as `ByteArray`s (`Os.encode`). Results that hold several values are
+  one `ByteArray` of fixed layout (stat: seven 8-byte little-endian words; read_dir: kind byte,
+  name, NUL, per entry), and `Leangrep/Os/IO.lean` builds `IO.FS.Metadata`, `SystemTime` and
+  the entry array from them, so no Lean object layout is written in C (a layout change in a
+  toolchain would otherwise break it silently).
+- **The ABI of Lean v4.35.0** (read from the C that Lean emits, and proved by a probe that
+  linked and ran before the shim was written): an `IO` extern takes no world argument
+  (`lean_io_metadata(lean_object*)`); `@&` arguments are borrowed; `Bool` is `uint8_t`,
+  `UInt32` `uint32_t`; an `IO UInt32` is `lean_io_result_mk_ok(lean_box_uint32(n))`; a failure
+  is `lean_io_result_mk_error(lean_decode_io_error(errno, file name))`, with the file name a
+  `String` made by `lean_mk_string_from_bytes` (U+FFFD for bytes that are not UTF-8). Lake
+  v5.0.0 still takes `extern_lib` (its README calls it deprecated for `moreLinkObjs`; it builds
+  without a warning, so the plan's form stays). Its `lean_lib`s need nothing: the static
+  library is linked into an executable only when its code calls a shim function, so `leangrep`
+  has the symbols from P11.15c on and the test driver has them now.
+- **Which calls go through the shim.** `readDir`, `metadata`, `symlinkMetadata` and `realPath`
+  always do (one code path, which `Tests/Os.lean` compares with the standard library field by
+  field; `d_type` gives `readDir` its file types with no `lstat` per entry, falling back to
+  `fstatat` for `DT_UNKNOWN`, as walkdir's `file_type` does). `openRead` uses
+  `IO.FS.Handle.mk` for a path with no escape character and no NUL, so an ordinary file costs
+  no extra `open`/`close` and needs no `/proc`; a path with an escape goes to the shim, whose
+  descriptor `openRead` opens as `/proc/self/fd/<n>` and closes (Linux only, D-014). A NUL in a
+  path is `invalid argument` from every function, never a truncated path (Rust: `InvalidInput`).
+- **The lint rules.** `scripts/lint.sh` lets `Leangrep/Os/IO.lean` use `@[extern]` and `opaque`
+  (its externs have no Lean body: nothing in pure Lean lists a directory by bytes). Every other
+  file stays under the old rules, so the pure core still has no FFI.
+- **One known limit, ponytail.** A `DT_UNKNOWN` entry whose `lstat` fails fails the whole
+  listing; walkdir reports that entry only. It needs a file system that leaves `d_type`
+  unknown and a vanished or unsearchable entry; the upgrade is a per-entry error kind in the
+  buffer. The fallback itself was checked by forcing it for every entry (the suite `os` passes
+  unchanged).
+
 ## 3. Proposals and open questions
 
 ### Answers from the user (2026-11-17)

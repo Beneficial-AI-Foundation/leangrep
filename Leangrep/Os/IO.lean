@@ -2,10 +2,27 @@ import Leangrep.Os
 
 /-!
 `Leangrep.Os.IO`: the operating system's side of `Leangrep.Os` (DECISIONS.md A-18). It ports no
-Rust file; Rust's `std::env::args_os()` is `argsOs`.
+Rust file. Rust's `std::env::args_os()` is `argsOs`; the functions Rust gets from `std::fs` and
+`walkdir` on an `OsStr` path (`read_dir`, `File::open`, `metadata`, `symlink_metadata`,
+`canonicalize`) are `readDir`, `openRead`, `metadata`, `symlinkMetadata` and `realPath`.
 
-P11.15a has `argsOs` only. P11.15b adds listing and opening by bytes (`readDir`, `openRead`,
-`metadata`, `symlinkMetadata`, `realPath`), through the C shim of option A.
+Every path here is an OS string (`Os.decode` of its bytes), and every result that carries a name
+or a path is one too. Lean v4.35.0 cannot list or open a file whose name is not UTF-8 (D-028),
+so the file functions are the C shim `c/leangrep_os.c` (option A, the only C in the port, and
+`@[extern]` is allowed in this module only: scripts/lint.sh), which takes the path as bytes
+(`Os.encode`). The shim returns flat bytes and this module builds the Lean values, so no Lean
+object layout is written in C.
+
+Deliberate differences from Rust and from the standard library:
+- `readDir` always goes through the shim, so that `d_type` gives the file type without a `stat`
+  per entry (walkdir's own source of it); Lean's `readDir` has no type.
+- `metadata`, `symlinkMetadata` and `realPath` go through the shim too, for one code path that
+  the tests compare with the standard library's (`Tests/Os.lean`). `openRead` is the exception:
+  a path without escape characters is opened by `IO.FS.Handle.mk`, so ordinary files do not pay
+  an extra `open`, `close` and `/proc` lookup (and do not need `/proc`); a path with one is
+  opened by the shim.
+- A path with a NUL byte in it is an `invalid argument` error from every function, never a
+  truncated path (Rust: `InvalidInput`).
 -/
 namespace Leangrep.Os.IO
 
@@ -39,5 +56,86 @@ def argsOs (argv : List String) : IO (List String) := do
   let args := pieces.toList.drop 1
   if args.length != argv.length then return fallback
   return args.map Os.decode
+
+/-! ### The shim (`c/leangrep_os.c`)
+
+Paths go in as bytes. The results that hold several values are flat bytes, laid out as the C
+file's header says. -/
+
+@[extern "leangrep_os_open"] private opaque sysOpen (path : @& ByteArray) : IO UInt32
+@[extern "leangrep_os_close"] private opaque sysClose (fd : UInt32) : IO Unit
+@[extern "leangrep_os_stat"] private opaque sysStat (path : @& ByteArray) (follow : Bool) : IO ByteArray
+@[extern "leangrep_os_realpath"] private opaque sysRealPath (path : @& ByteArray) : IO ByteArray
+@[extern "leangrep_os_read_dir"] private opaque sysReadDir (path : @& ByteArray) : IO ByteArray
+
+/-- The kind byte of the shim (0 directory, 1 file, 2 symlink, anything else other). -/
+private def fileType (kind : Nat) : IO.FS.FileType :=
+  match kind with
+  | 0 => .dir
+  | 1 => .file
+  | 2 => .symlink
+  | _ => .other
+
+/-- The 8-byte little-endian word of `b` at byte `i`. -/
+private def word (b : ByteArray) (i : Nat) : UInt64 :=
+  (List.range 8).foldl (fun acc k => acc ||| (b[i + k]!.toUInt64 <<< (8 * k).toUInt64)) 0
+
+/-- A word holding a signed 64-bit number. -/
+private def signed (w : UInt64) : Int :=
+  if w >>> 63 == 1 then (w.toNat : Int) - 2 ^ 64 else w.toNat
+
+/-- `IO.FS.Metadata` from the shim's seven words of `stat`. -/
+private def parseMetadata (b : ByteArray) : IO.FS.Metadata where
+  accessed := ⟨signed (word b 0), (word b 8).toUInt32⟩
+  modified := ⟨signed (word b 16), (word b 24).toUInt32⟩
+  byteSize := word b 32
+  numLinks := word b 40
+  type := fileType (word b 48).toNat
+
+/-- `std::fs::read_dir` as walkdir uses it: the entries of the directory `path`, in the order
+the operating system gives them (`.` and `..` left out), each with its name and its file type
+without following a link (walkdir's `DirEntry::file_type`). Not sorted. -/
+def readDir (path : String) : IO (Array (String × IO.FS.FileType)) := do
+  let raw ← sysReadDir (Os.encode path)
+  -- Each entry is a kind byte, the name, a NUL; a name has no NUL in it.
+  let mut out := #[]
+  let mut i := 0
+  while i < raw.size do
+    let start := i + 1
+    let mut j := start
+    while j < raw.size && raw[j]! != 0 do j := j + 1
+    out := out.push (Os.decode (raw.extract start j), fileType raw[i]!.toNat)
+    i := j + 1
+  return out
+
+/-- `File::open(path)` read-only, always through the shim: `open` in C, then the standard
+library opens `/proc/self/fd/<n>` (Linux only, D-014) and the descriptor is closed. Lean has
+no handle of a descriptor, and this gives a handle that `Handle.read` and `getLine` use as
+for any file. `openRead` is the one to call; this is its second half, public for the tests. -/
+def openReadShim (path : String) : IO IO.FS.Handle := do
+  let fd ← sysOpen (Os.encode path)
+  try IO.FS.Handle.mk s!"/proc/self/fd/{fd}" .read
+  finally sysClose fd
+
+/-- `File::open(path)`, read-only. A path with no escape character is a valid UTF-8 path, which
+the standard library opens as it did before this module existed; one with a NUL goes to the
+shim, which refuses it (the standard library would cut the path at the NUL). -/
+def openRead (path : String) : IO IO.FS.Handle :=
+  if path.any fun c => Os.isEscape c || c == '\x00' then openReadShim path
+  else IO.FS.Handle.mk path .read
+
+/-- `std::fs::metadata`: the metadata of the file `path` names, following links, so the type is
+never `.symlink`. -/
+def metadata (path : String) : IO IO.FS.Metadata :=
+  return parseMetadata (← sysStat (Os.encode path) true)
+
+/-- `std::fs::symlink_metadata`: as `metadata`, without following a link in the last
+component. -/
+def symlinkMetadata (path : String) : IO IO.FS.Metadata :=
+  return parseMetadata (← sysStat (Os.encode path) false)
+
+/-- `std::fs::canonicalize`: the absolute path with every link resolved, as an OS string. -/
+def realPath (path : String) : IO String :=
+  return Os.decode (← sysRealPath (Os.encode path))
 
 end Leangrep.Os.IO

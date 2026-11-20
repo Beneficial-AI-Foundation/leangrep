@@ -1,0 +1,35 @@
+import Lake
+
+open System Lake DSL
+
+/-!
+The build, as `lakefile.toml` had it (P11.15b turned it into this file because the TOML format
+cannot build C, D-028), plus the one C file of the port: `c/leangrep_os.c`, the C side of
+`Leangrep/Os/IO.lean` (DECISIONS.md A-18). It is built with the system C compiler (`cc`, with
+libc headers: the toolchain's own clang has none, D-028) and linked into every executable by
+the `extern_lib`.
+-/
+
+package leangrep where
+  testDriver := "leangrep_test"
+  version := v!"0.1.0"
+
+-- The port itself. Module layout: CLAUDE.md and PORT_MAP.md.
+lean_lib Leangrep
+
+-- Test code (unit tests and the regex TOML suite). Run with `lake test`.
+lean_lib Tests where globs := #[`Tests.+]
+
+@[default_target] lean_exe leangrep where root := `Main
+
+@[default_target] lean_exe leangrep_test where root := `Tests.Main
+
+target leangrep_os.o pkg : FilePath := do
+  let oFile := pkg.buildDir / "c" / "leangrep_os.o"
+  let srcJob ← inputTextFile <| pkg.dir / "c" / "leangrep_os.c"
+  let weakArgs := #["-I", (← getLeanIncludeDir).toString]
+  buildO oFile srcJob weakArgs #["-fPIC", "-O2"] "cc"
+
+extern_lib leangrep_os pkg := do
+  let o ← leangrep_os.o.fetch
+  buildStaticLib (pkg.staticLibDir / nameToStaticLib "leangrep_os") #[o]
