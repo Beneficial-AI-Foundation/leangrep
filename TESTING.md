@@ -9,7 +9,7 @@ How this port is tested, what exists today, and what each later task has to add.
 | Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
 | Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,562 cases (the 26 case files of `testdata/diff/`), all passing against rg 15.2.0 (the merge of P11.14 and P11.15) |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
-| Benchmark | `scripts/bench.sh` | Wall time of the binary against rg 15.2.0, and a CPU profile (section 6) | 26 cases; baseline of session 118 in PROGRESS.md. Not a test |
+| Benchmark | `scripts/bench.sh` | Wall time of the binary against rg 15.2.0, and a CPU profile (section 6) | 27 cases; baseline of session 118 in PROGRESS.md. Not a test |
 
 Run everything from the repository root.
 
@@ -892,7 +892,7 @@ scripts/bench.sh -n 1 -p one_dense  # also a CPU profile of leangrep on that cas
 - **Cases** follow ripgrep's `benchsuite` (`reference/ripgrep/benchsuite/benchsuite`):
   `tree_*` for its Linux-tree cases, `one_*` for its one-big-file (subtitles) cases, with words
   of this corpus; plus cases for the port's known costs (`one_dense`, `one_invert`,
-  `one_only_matching`, `one_multiline`, `tree_type`, `*_pipe`) and `start_*`, a pattern on an
+  `one_every_line` (`-c ''`: every line a match), `one_only_matching`, `one_multiline`, `tree_type`, `*_pipe`) and `start_*`, a pattern on an
   empty file (compile time without search).
 - **Profiles.** `perf` cannot open events on this machine (`perf_event_paranoid` is 2, and
   even `cpu-clock:u` fails); gperftools' sampling profiler works. `-p` runs leangrep once with

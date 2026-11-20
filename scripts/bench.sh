@@ -61,8 +61,8 @@ if [ ! -d "$tree" ]; then
   rm -rf "$bench" && mkdir -p "$tree" || exit 2
   tar -C "$root/reference" --exclude=./target --exclude='./*/target' -cf - . | tar -C "$tree" -xf - || exit 2
   (cd "$tree" || exit 2
-    "$RG" -j1 --files | LC_ALL=C sort > "$bench/files"
-    "$RG" -j1 -a -l '\x00' | LC_ALL=C sort > "$bench/binary"
+    "$RG" -j1 --files </dev/null | LC_ALL=C sort > "$bench/files"
+    "$RG" -j1 -a -l '\x00' </dev/null | LC_ALL=C sort > "$bench/binary"
     LC_ALL=C comm -23 "$bench/files" "$bench/binary" | tr '\n' '\0' | xargs -0 cat > "$one") || exit 2
   [ "$("$RG" -a -c '\x00' "$one")" = "" ] || { echo "bench: one.txt holds a NUL" >&2; exit 2; }
 fi
@@ -70,7 +70,7 @@ fi
 mkdir -p "$bench/home" "$bench/out" "$bench/prof"
 
 stats() { # DIR PATH...: rg's "files searched" and "bytes searched" for a search of PATH...
-  (cd "$1" && shift && env -i PATH=/usr/bin:/bin "$RG" "${INJECT[@]}" --stats -c zzzzqqqq "$@") |
+  (cd "$1" && shift && env -i PATH=/usr/bin:/bin "$RG" "${INJECT[@]}" --stats -c zzzzqqqq "$@" </dev/null) |
     awk '/files searched|bytes searched/ { printf "%s %s %s  ", $1, $2, $3 }'
 }
 echo "rg: $RG"
@@ -170,6 +170,7 @@ bench one_surrounding_words   one -n '\w+\s+Error\s+\w+'
 bench one_no_literal          one -n "$nolit"
 bench one_dense               one -n fn
 bench one_invert              one -n -v zzzzqqqq
+bench one_every_line          one -c ''
 bench one_only_matching       one -o -r '[$1]' '(\w+)Error'
 bench one_multiline           one -U -c 'Error\n\s*\}'
 bench start_literal           empty "$lit"

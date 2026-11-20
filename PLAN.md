@@ -3411,7 +3411,7 @@ that names a case means that script's line for it, `-n 1` unless it says otherwi
 - **P12.1 `[x]` Measure.** A benchmark script comparing wall time with rg on a fixed corpus
   (for example `reference/`), and a profile. Record the baseline in PROGRESS.md and write the
   following tasks from what the profile shows.
-  - **Done in session 118.** `scripts/bench.sh`: 26 cases shaped like ripgrep's own
+  - **Done in session 118.** `scripts/bench.sh`: 27 cases shaped like ripgrep's own
     benchsuite, on a tree of 746 files (15.7 MB searched) made from `reference/` and on one
     15.6 MB file; every output agrees with rg. Baseline: each search is 161 to 1,168 times
     rg's time, `one_invert` 2,332 times (172.6 s); `--files` 11 times; compile time 4 to 6
@@ -3438,10 +3438,12 @@ that names a case means that script's line for it, `-n 1` unless it says otherwi
     4. **`-w` adds 1.6 to 1.7 s**: the Unicode word-boundary looks evaluated at every position
        (`isWordStartHalfUnicode` 18% of `tree_word`, with its table search and UTF-8 decoding).
        Rust avoids them on most lines through grep-regex's inner literals. P12.6.
-    5. **Not seen** (each under 2.5% of every profile): `Leangrep.Memchr` (`findByte` 1.4% of
-       `one_literal`), the searcher's sub-slice and line copies (`one_dense`, 10,296 matching
-       lines, profiles like `one_literal`), the cache made per `meta` search, the parent-matcher
-       cache. The walk (`tree_files`, 0.09 s against 0.009 s) spends 60% of its samples in the
+    5. **Small, or seen only when most lines match.** `Leangrep.Memchr` (`findByte` 1.4% of
+       `one_literal`) and the parent-matcher cache are under 2.5% everywhere. The searcher's
+       sub-slice copy (`findByLineFast`) and the cache made per `meta` search grow with the
+       share of matching lines: under 2.5% in `one_dense` (1.3% of the lines match), 2.3% and
+       0.3% with `-c e` (24%), 20% and 3.5% in `one_every_line` (`-c ''`, every line; 1.83 s
+       against 0.030 s). The walk (`tree_files`, 0.09 s against 0.009 s) spends 60% of its samples in the
        PikeVM matching gitignore globs, and compile time (`start_unicode`, 61 ms against 10 ms)
        is spread over the NFA compilers. These wait for P12.8.
 - **Candidates of session 0**, in the order they were expected to pay off (kept as written;
@@ -3471,8 +3473,8 @@ that names a case means that script's line for it, `-n 1` unless it says otherwi
   and the path it replaces.
 - Every task below also records, in its PROGRESS.md entry, `scripts/bench.sh -n 1` of the cases
   its "done when" names before and after, and updates the "Performance notes" it touches.
-  No task below changes an `Api.lean`; one that turns out to need it stops and writes a
-  proposal (DECISIONS.md part 3).
+  No task below changes what an `Api.lean` defines (P12.5 corrects one doc comment); one that
+  turns out to need a change stops and writes a proposal (DECISIONS.md part 3).
 
 ### P12.2 `[ ]` Printers: one copy of the output per sink call
 
@@ -3499,11 +3501,13 @@ with a profile; fix every place that shows the copy. Outputs do not change.
 
 Finding 3 of P12.1, and the PROGRESS.md note "PikeVM slot copies". Rust's `search_imp`,
 `nexts`, `next`, `epsilon_closure` and `epsilon_closure_explore`
-(`regex-automata-0.4.15/src/nfa/thompson/pikevm.rs`) allocate nothing per byte: the start
-closure gets `next.slot_table.all_absent()` (a reserved row of the table, not a new array),
-`next` hands `epsilon_closure` the slots of `curr`'s row for `sid` as a mutable slice that the
-closure changes and restores through the stack, `set_for_state` is a `copy_from_slice`, and
-`SparseSet::iter` borrows. The port allocates in each of those places (P12.1's attribution:
+(`regex-automata-0.4.15/src/nfa/thompson/pikevm.rs:1224`, `:1467`, `:1541`, `:1611`, `:1664`)
+allocate nothing per byte: the start closure gets `next.slot_table.all_absent()` (`:1363`; a
+reserved row of the table, `:2156`, not a new array); `next` hands `epsilon_closure` the
+slots of `curr`'s row for `sid` (`for_state`, `:2147`, called at `:1559`, `:1571`, `:1583`) as
+a mutable slice that the closure changes and restores through the stack; a state's slots are
+stored with `copy_from_slice` (`:1692`) and a match's with another (`:1484`); and
+`SparseSet::iter` borrows (`util/sparse_set.rs:208`). The port allocates in each of those places (P12.1's attribution:
 closure 32%, `nexts` 25%, `setForState` 8%, `forState` 5%, `SparseSet.iter` 5%,
 `Array.replicate` 4% of the allocator's samples), and also boxes every `some pos` slot and
 returns a tuple from each step.
@@ -3561,8 +3565,11 @@ Candidate 1, the search side. Read before planning the code: `util/prefilter/mod
 (`Prefilter::new`, `from_choice`, `find`, `prefix`, `max_needle_len`, `is_fast`, `Choice::new`,
 `prefixes`, `suffixes`), `memchr.rs`, `memmem.rs`, `byteset.rs`; `teddy.rs` and
 `aho_corasick.rs` are ported as Rust has them without the feature
-`perf-literal-multisubstring`: their `new` returns none (so an alternation of four or more
-literals, and most `-i` literals, get no prefilter; P12.8 decides whether to do better).
+`perf-literal-multisubstring` (`teddy.rs:43`, `aho_corasick.rs:19`): their `new` returns none.
+So only one literal (memchr if it is one byte, `memchr.rs:20`, else memmem, `memmem.rs:25`), two
+or three single bytes (memchr2, memchr3) or any number of single bytes (byteset) get a
+prefilter; a set of two or more literals of which one is longer than a byte gets none (`-e foo
+-e bar`, most `-i` literals, `tree_alternates`). P12.8 decides whether to do better.
 `meta/strategy.rs`: `strategy::new`'s choice of prefilter (`Config.autoPrefilter` of
 `RegexAutomata/Api.lean`, today documented as ignored), `Pre` with `Pre::from_prefixes`
 (`from_alternation_literals` needs `meta/literal.rs` and Aho-Corasick: it stays skipped and
@@ -3572,7 +3579,15 @@ the PikeVM's `Config.prefilter` and its use in `search_imp` (`pikevm.rs:1255-130
 
 - Files: `Leangrep/RegexAutomata/Util/Prefilter.lean` (new), `Meta/Strategy.lean`,
   `Meta/Regex.lean`, `Nfa/Thompson/PikeVM.lean`; `Leangrep/Memchr.lean`'s `memmem.find` stays
-  naive (P12.7).
+  naive (P12.7). `RegexAutomata/Api.lean`'s doc comment on `autoPrefilter` ("Ignored") changes
+  to say what the field does: a comment, not a change of the contract.
+- Decisions this task updates, as they foresee: D-006 says `meta::Regex` is "a thin facade that
+  always runs the PikeVM" (its session-80 amendment: "`meta` runs the PikeVM for every search";
+  the survey's amendment above: "`meta` still searches with the PikeVM only") and lists literal
+  prefilters under "Later, only for speed (PLAN.md Phase 12)"; D-013 leaves `meta`'s strategies
+  to Phase 12. Add an amendment to D-006 saying `Pre` and the prefilters exist and that results
+  stay the PikeVM's leftmost-first ones (D-022 is unchanged: `ReverseSuffix` is still not
+  ported). Not a redesign, so no proposal.
 - D-026 shrinks: with `Pre`, a pattern whose prefixes are one exact literal (memmem) or up to
   three exact bytes (memchr, memchr2, memchr3) builds no NFA, as in rg, so
   `--regex-size-limit 0` accepts `foo`, `-F 'f.o'`, `a|b|c`, `foo(?:bar)`. Add those to
@@ -3625,7 +3640,9 @@ differential-tested against it). At P12.1 it is not one (`findByte` 1.4%).
   `arch/all/rabinkarp.rs`) into `Leangrep/Memchr.lean`, then give `memchr`, `memchr2`,
   `memchr3`, `memrchr` and `memmem.find` `@[extern]` C bodies in a new `c/leangrep_memchr.c`
   (the lakefile builds it as it builds the OS shim), each keeping its Lean definition as the
-  body; `scripts/lint.sh` already allows `@[extern]` in that module.
+  body; `scripts/lint.sh` already allows `@[extern]` in that module. The FFI policy names this
+  module as the place for such primitives, so no proposal; CLAUDE.md's "It is the only C in the
+  port" and D-030's scope sentence gain the second file.
 - Done when (second branch): suite `memchr` compares each C function with its Lean body on at
   least 10,000 fixed-seed random cases, and Two-Way with the naive search on as many; the 5
   Two-Way tests pass; `one_literal` is faster than after P12.6.
@@ -3642,8 +3659,9 @@ tasks here. What P12.1 says about each remaining candidate, as a starting point:
   D-013): `tree_alternates`, `one_alternate` and the `-i` literal cases get no prefilter from
   P12.5. Porting part of Aho-Corasick would amend D-013: a proposal first.
 - **The searcher's copies** (sub-slice, line and line-buffer copies) and **a cache per `meta`
-  search**: not visible at P12.1, under the PikeVM's cost. Each needs an `Api.lean` change
-  (a slice view in `Matcher`, a cache argument), so a proposal first, if a profile shows them.
+  search**: at P12.1 they show only when most lines match (20% and 3.5% of `one_every_line`),
+  and their share grows as P12.3 to P12.6 shrink the PikeVM's. Each needs an `Api.lean` change
+  (a slice view in `Matcher`, a cache argument), so a proposal first.
 - **The bounded backtracker** (candidate 3): `one_only_matching` (`-o -r` with a capture
   group) is 10.8 s at P12.1, all PikeVM; after P12.6 the captures run only on candidate lines.
 - **globset's strategies** (candidate 4): 60% of `tree_files`' 0.09 s is the PikeVM matching

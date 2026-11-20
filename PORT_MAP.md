@@ -11,8 +11,10 @@ status column at the end of every session (CLAUDE.md rule 9).
   planning time. A directory row sums its files. The rows session 80 added by splitting a
   directory row (`dfa/`, bstr's `unicode/`) were counted by a small script; its sums come out
   a few percent below the directory rows they replace (`dfa/`: 7,242 against 7,784).
-- **Task** `P12.n` is a task of the performance phase (PLAN.md Phase 12, planned by P12.1 in session
-  118). A `done` row whose notes name a P12 task keeps its status: the task changes how it runs, not what it ports.
+- **Task** `P12.n` is a task of the performance phase (PLAN.md Phase 12, planned by P12.1 in
+  session 118). A row lists the P12 tasks that port parts of its file not ported yet, and is
+  `in progress` until they are done; a P12 task that only makes ported code faster (P12.2,
+  P12.3) is named in the row's notes and leaves its status alone.
 - A Lean path here is the planned location. If a session needs a different split, it logs the
   reason in PROGRESS.md and updates this file (CLAUDE.md rule 5).
 
@@ -130,14 +132,14 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `nfa/thompson/error.rs` | 120 | `Leangrep/RegexAutomata/Nfa/Thompson/Error.lean` | P3.5, P14.1 | done | No `Word` kind. `UnsupportedCaptures` since P14.1. |
 | `nfa/thompson/compiler.rs` | 857 | `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean` | P3.6a to P3.8, P14.1 | done | Forward and reverse (P14.1); no `shrink` option, the port always compiles as `shrink(false)` (D-024). The direction-dependent leaf compilers read `reverse` from the builder. Repetition and Unicode classes checked against the oracle (P3.7, P3.8). `Utf8State` is inlined into `Utf8Compiler`, new for each class. `ThompsonRef` is in `LiteralTrie.lean`. `c_concat` takes a length and an index function, so a huge repetition count stops at the size limit (P10R.5). |
 | `nfa/thompson/map.rs` | 127 | `Leangrep/RegexAutomata/Nfa/Thompson/Map.lean` | P3.8, P14.1 | done | `Utf8BoundedMap` and `Utf8SuffixMap` (Rust's hashes and slot counts, no version counter: a new map per class). |
-| `nfa/thompson/pikevm.rs` | 864 | `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` | P3.9, P3.10 | done | `Config` (no prefilter), `Builder` (`syntax` since P3.11), `Cache`, the search loop, `is_match`, `find`, `captures`, `search`, `search_slots`; searches run in `StateM Cache`. `find_iter`/`captures_iter` return values with `next` and `toArray`. Not ported: `which_overlapping_matches` (overlapping search, unused by ripgrep), `memory_usage`. Phase 12: P12.3 (no allocation per byte), P12.5 (the prefilter). |
+| `nfa/thompson/pikevm.rs` | 864 | `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` | P3.9, P3.10, P12.5 | in progress | `Config` (no prefilter), `Builder` (`syntax` since P3.11), `Cache`, the search loop, `is_match`, `find`, `captures`, `search`, `search_slots`; searches run in `StateM Cache`. `find_iter`/`captures_iter` return values with `next` and `toArray`. Not ported: `which_overlapping_matches` (overlapping search, unused by ripgrep), `memory_usage`. P12.5 ports the prefilter (`Config::prefilter` and its use in `search_imp`); P12.3 makes the search allocate nothing per byte. |
 | `nfa/thompson/backtrack.rs` | 604 | `Leangrep/RegexAutomata/Nfa/Thompson/Backtrack.lean` | P12.8 | not started | Performance only (D-006); P12.8 decides whether it comes next. |
 | `nfa/thompson/range_trie.rs` | 528 | - | - | skipped | Only reached with `shrink(true)` in a reverse compilation, which rg never sets; minimised DFAs come out the same without it (D-024). |
 | `nfa/thompson/literal_trie.rs` | 239 | `Leangrep/RegexAutomata/Nfa/Thompson/LiteralTrie.lean` | P3.6a, P14.1 | done | Forward and reverse. Ported because `compile_alternation` expects its states (PLAN.md P3.6a note). `compile_to_hir` is in the test. |
 | `nfa/thompson/mod.rs` | 73 | - | - | skipped | Module glue. |
 | `nfa/mod.rs` | 48 | - | - | skipped | Module glue. |
 | `meta/regex.rs` | 810 | `Leangrep/RegexAutomata/Meta/Regex.lean` | P3.11 | done | Facade over the PikeVM. Its `Config` is in `RegexAutomata/Api.lean` (P1.4); `configure` replaces it. No cache pool: plain searches use a new cache, `*With` ones run in `StateM Cache`. `RegexInfo` and `Cache` are in `Meta/Strategy.lean`. Not ported: `split`, `splitn`, `which_overlapping_matches`, `memory_usage`. |
-| `meta/strategy.rs` | 1,494 | `Leangrep/RegexAutomata/Meta/Strategy.lean` | P3.11, P14.2 | done | Only `Core` on the PikeVM (no trait); `Pre` and the reverse strategies skipped (D-006, D-013). `Core::new` builds the reverse NFA as Rust does (P14.2), unused by any search. One known divergence (TESTING.md): match bounds where rg uses `ReverseSuffix` (D-022). Phase 12: P12.5 (`Pre`, the prefilter choice). |
+| `meta/strategy.rs` | 1,494 | `Leangrep/RegexAutomata/Meta/Strategy.lean` | P3.11, P14.2, P12.5 | in progress | Only `Core` on the PikeVM (no trait); `Pre` and the reverse strategies skipped (D-006, D-013). `Core::new` builds the reverse NFA as Rust does (P14.2), unused by any search. One known divergence (TESTING.md): match bounds where rg uses `ReverseSuffix` (D-022). P12.5 ports `Pre`, the prefilter choice of `strategy::new` and `is_accelerated`. |
 | `meta/error.rs` | 133 | `Leangrep/RegexAutomata/Meta/Error.lean` | P3.11 | done | `ast`/`hir` are one `syntax`; `Retry*` errors not ported (DFA paths only). |
 | `meta/wrappers.rs` | 1,103 | `Leangrep/RegexAutomata/Meta/Strategy.lean` | P3.11 | skipped | Wrappers that choose among engines (D-006); only `PikeVMEngine::new` is ported (`pikevmEngineNew`). |
 | `meta/limited.rs` | 204 | - | - | skipped | Bounded reverse DFA search (D-006). |
@@ -186,7 +188,7 @@ Rust paths are relative to `reference/ripgrep/crates/regex/src/`.
 | `ban.rs` | 50 | `Leangrep/GrepRegex/Ban.lean` | P4.2 | done |  |
 | `non_matching.rs` | 71 | `Leangrep/GrepRegex/NonMatching.lean` | P4.2 | done |  |
 | `error.rs` | 61 | `Leangrep/GrepRegex/Error.lean` | P4.2 | done | Messages without Rust's caret lines (D-015). |
-| `matcher.rs` | 265 | `Leangrep/GrepRegex/Matcher.lean` | P4.3 | done | Single-field setters are `Config` field updates; no `fast_line_regex` (Phase 12), so `find_candidate_line` is the `Matcher` default. Phase 12: P12.6 (`fast_line_regex`). |
+| `matcher.rs` | 265 | `Leangrep/GrepRegex/Matcher.lean` | P4.3, P12.6 | in progress | Single-field setters are `Config` field updates; no `fast_line_regex` (Phase 12), so `find_candidate_line` is the `Matcher` default. P12.6 ports `fast_line_regex` and the `Some` branch of `find_candidate_line`. |
 | `literal.rs` | 426 | `Leangrep/GrepRegex/Literal.lean` | P12.6 | not started | Inner-literal line skipping; performance only. |
 | `lib.rs` | 16 | `Leangrep/GrepRegex.lean` | P4.3 | done | `GrepRegex.api`. |
 

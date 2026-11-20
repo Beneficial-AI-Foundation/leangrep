@@ -60,9 +60,9 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   by line, so this is paid per line. Upgrade path: callers keep a cache and use the `*With`
   variants (the `Api` would need a cache argument: a proposal), or a smaller lazily grown
   table. Marker: `Leangrep/RegexAutomata/Meta/Regex.lean` ("Searches on a fresh cache").
-  P12.1: not visible (the searcher's fast path makes one search per buffer, not per line;
-  `lean_mk_array`, which also counts the PikeVM's per-position `Array.replicate`, is 2.4% of
-  `one_literal`). PLAN.md P12.8.
+  P12.1: the fast path makes one search per matching line, so the cost follows the share of
+  matching lines: 0.3% of the samples with `-c e` (24% of the lines), 3.5% in `one_every_line`
+  (`-c ''`, every line; `createCache`), not visible in the other cases. PLAN.md P12.8.
 
 - **PikeVM slot copies (P3.9).** `PikeVM.lean` copies a state's capture slots out of the
   slot table (`SlotTable.forState`, an `Array.extract`) for every byte transition taken, where
@@ -88,8 +88,9 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   and the rule D-025 keeps (look-around at `pos` sees the start of a haystack), so a slice view
   must carry that too. Markers: `Leangrep/Searcher/Core.lean` (`findByLineFast`),
   `Leangrep/Searcher/Glue.lean` (`MultiLine.find`).
-  P12.1: not visible yet: `one_dense` (10,296 matching lines in one 15.6 MB file) and
-  `one_multiline` profile like `one_literal`, with `extract` under 2.5%; the PikeVM hides it.
+  P12.1: it follows the share of matching lines: `one_dense` (1.3% of the lines) and
+  `one_multiline` profile like `one_literal` (`extract` under 2.5%), `-c e` (24%) spends 2.3% of
+  its samples in this copy's `memcpy`, and `one_every_line` (`-c ''`, every line; 1.83 s) 20%.
   PLAN.md P12.8 (a proposal, since it changes `Matcher`).
 - **Line copies, and one buffer copy per search (P1.6, P10R.3).** `SinkMatch.bytes` and
   every `SinkContext.bytes` are copies of a line out of the buffer. The line buffer itself is
@@ -6324,13 +6325,13 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 
 - Did:
   - **`scripts/bench.sh`** (new; TESTING.md section 6, CLAUDE.md's command table): times rg
-    15.2.0 and `leangrep` on 26 cases, the fastest of `-n RUNS` (default 3), with
+    15.2.0 and `leangrep` on 27 cases, the fastest of `-n RUNS` (default 3), with
     `-j1 --no-mmap`, an empty environment and stdout to a file, as `scripts/difftest.sh` runs
     them; says `ok` only when stdouts and exit codes agree, and exits 1 on a `DIFF`. `-p`
     profiles one leangrep run per case. The cases follow ripgrep's benchsuite
     (`reference/ripgrep/benchsuite/benchsuite`): `tree_*` in place of its Linux tree, `one_*`
     in place of its subtitles file, plus the port's suspects (`one_dense`, `one_invert`,
-    `one_only_matching`, `one_multiline`, `tree_type`, two `_pipe` cases) and three compile-time
+    `one_every_line`, `one_only_matching`, `one_multiline`, `tree_type`, two `_pipe` cases) and three compile-time
     cases on an empty file. The corpus is made once in `.lake/bench/`: `tree/` is `reference/`
     without `target/` directories (746 files, 15,658,615 bytes searched), `one.txt` the files of
     it that hold no NUL byte, concatenated (15,593,146 bytes).
@@ -6380,6 +6381,7 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   | `one_no_literal` | 0.036 | 11.477 | 318x |
   | `one_dense` (`-n fn`, 10,296 lines) | 0.008 | 5.461 | 682x |
   | `one_invert` (`-n -v`, every line) | 0.074 | 172.612 | 2332x |
+  | `one_every_line` (`-c ''`; added after the run, `-n 3`) | 0.030 | 1.827 | 60x |
   | `one_only_matching` (`-o -r '[$1]' '(\w+)Error'`) | 0.014 | 10.876 | 776x |
   | `one_multiline` (`-U -c`) | 0.011 | 5.425 | 493x |
   | `start_literal` (empty file) | 0.003 | 0.012 | 4x |
@@ -6394,8 +6396,10 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   order of the tasks): the printers' quadratic copy (`-n -v` and `--json -v` on a 2 MB slice:
   58% and 71.5% `lean_copy_sarray`; 4 times the input, 7.4 and 9.5 times the time); the PikeVM
   is 97 to 99.7% of every search; allocation and reference counting about 45% of every search
-  (attributed in `one_literal`); `-w`'s Unicode looks 18% of `tree_word`; nothing of
-  `Memchr`, the searcher's copies or the per-search cache above 2.5%.
+  (attributed in `one_literal`); `-w`'s Unicode looks 18% of `tree_word`; `Memchr` under
+  2.5%; the searcher's sub-slice copy and the per-search cache under 2.5% except when most lines
+  match (20% and 3.5% of `one_every_line`). The last case was added after the advisor's review
+  asked for a case where most lines match: none of the first 26 had one.
 - Found, not changed: **`reference/regex-syntax-0.8.11/target/`** (52 MB of cargo output from
   2026-11-17, a breach of rule 8 by an early session; `scripts/fetch-reference.sh` neither makes
   nor removes it). Left in place (reference is read-only); the bench corpus leaves out every
@@ -6404,6 +6408,18 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Not a case: `--json`. Its output holds elapsed times, so stdouts never agree byte for byte; P12.2's
   "done when" measures JSON by a scaling check instead. A full bench run (`-n 1`) takes about
   6 minutes at this baseline, `one_invert` 3 of them.
+- A second commit, after the advisor's review of the first (3aa4cb9): the case `one_every_line`
+  and what its profile changed (above, PLAN.md finding 5, two performance notes, P12.8); the
+  Rust line numbers behind P12.3; P12.5 corrected (which literal sets get a prefilter: not
+  "four or more literals" but any set of two or more with one longer than a byte), and told
+  which decisions it amends (D-006's "always runs the PikeVM", the `autoPrefilter` doc comment
+  in `RegexAutomata/Api.lean`) and why that needs no proposal; P12.7 names CLAUDE.md's "only C"
+  sentence; PORT_MAP.md rows `pikevm.rs`, `meta/strategy.rs` and `matcher.rs` list P12.5 or
+  P12.6 and are `in progress` (they gain parts not ported before), with the header saying so;
+  README.md's status line. And a bug of the script: the rg calls that give no path (the header's
+  file and byte counts, the corpus listing) inherited the caller's stdin, so rg read it when it
+  was a file or a pipe and the script hung; they read `/dev/null` now (checked with stdin a file,
+  and the corpus rebuilt from scratch is byte for byte the same).
 - Tests (the code change is two comments; nothing else in `Leangrep/` or `Tests/` changed):
   - `lake build`: `Build completed successfully (378 jobs).`
   - `lake test`: exit 0, 50 suites, no `FAIL` line; 169,696 passed, 0 failed, 2,846 skipped
