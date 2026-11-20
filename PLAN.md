@@ -112,7 +112,7 @@ PikeVM only.
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features | 16 (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.8 is P11.8a and P11.8b) | 18 to 24 |
+| 11 | Later-tier features | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9 and P11.11 are two tasks each, a and b) | 18 to 24 |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -122,7 +122,9 @@ session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks
 Dependencies between phases: 1 → 2 → 3 → 4 → 5 → 6; 7 needs 3; 8 needs 7; 9 needs 6 and 8;
 10 needs 9. Phase 7 and 8 tasks may be done before Phase 5 and 6 if a session is blocked.
 14 needs 3; 15 needs 3, and its last task needs 14; 16 needs 15. The remaining Phase 11
-tasks need none of the three, except P11.4b (needs P15.5).
+tasks need none of the three, except P11.4b (needs P15.5). P11.9a to P11.12 may run at the
+same time in separate worktrees as their "Parallelism" table says (session 102); P11.13 runs
+after all of them.
 
 ---
 
@@ -873,7 +875,8 @@ Tested mainly against golden data from the real crate (DECISIONS.md D-012, TESTI
   `first_path_not_symlink`, `symlink_loop`. Never: `same_file_system`.
 - Note (session 52): walkdir's link following, loop check, sorting, `max_filesize` and
   `skip_stdout` were small enough to port with the walker, so the four Phase 11 tests (and
-  `from_iter`) already pass in suite `walk`. P11.9 is left with the CLI flags.
+  `from_iter`) already pass in suite `walk`. P11.9 is left with the CLI flags (P11.9a since
+  session 102, which also gave walkdir's own tests a task, P11.9b).
 - Note (session 73, P10R.8): that early port had no proposal; it is accepted under A-10
   (DECISIONS.md), which also moves `skip_stdout` to the core tier.
 
@@ -1210,7 +1213,8 @@ global conditions: no difftest case outside `later.sh` fails.
   a Stubs row; `grep -nE '\| (partial|done \()' PORT_MAP.md` prints nothing; `lake test`
   passes with 0 failed, counts unchanged.
 - Note (session 74): of the 60 bodies, 47 belong to later-tier flags and are `STUB`s (ten
-  Stubs rows, P11.2 to P11.5 and P11.7 to P11.12). The other 13 belong to skip-tier flags,
+  Stubs rows, P11.2 to P11.5 and P11.7 to P11.12; session 102 split P11.9 and P11.11 into a
+  and b, and the rows name the new ids). The other 13 belong to skip-tier flags,
   which no task ports: they are not stubs, and their comment now says "skip tier" instead of
   promising Phase 11. The seven `partial` rows are `in progress` with their open Phase 11
   tasks added to the Task column, as the searcher's rows already were; the two globset rows
@@ -1841,7 +1845,8 @@ Rust paths in these tasks are under `reference/ripgrep/crates/` unless they name
   `convert::human_readable_u64`, `human_readable_usize` (`:7602-7613`); `cli/src/human.rs`
   (all).
 - Lean:
-  - `Leangrep/Cli/Human.lean` (was planned for P11.9, which uses it for `--max-filesize`):
+  - `Leangrep/Cli/Human.lean` (was planned for P11.9, now P11.9a, which uses it for
+    `--max-filesize`):
     `ParseSizeError` with its three kinds and Rust's `Display` text (`human.rs:44-62`),
     `parseHumanReadableSize`. The `u64` bounds are explicit, since `Nat` has none: digits
     worth 2^64 or more are Rust's `InvalidInt` error, a product of 2^64 or more is
@@ -1895,7 +1900,7 @@ Rust paths in these tasks are under `reference/ripgrep/crates/` unless they name
   - rgtests, 16: `count_matches`, `count_matches_inverted`, `include_zero`,
     `include_zero_override` (`misc.rs`); `f362_dfa_size_limit`,
     `f362_exceeds_regex_size_limit`, `f416_crlf`, `f416_crlf_only_matching`, `f740_passthru`
-    (five of its six commands; the one with `-f` waits for P11.11), `f993_null_data`,
+    (five of its six commands; the one with `-f` waits for P11.11, now P11.11a), `f993_null_data`,
     `no_unicode`, `stop_on_nonmatch` (`feature.rs`, the only Rust test of the option, which
     P10R.8 asked for); `r1765`, `r1868_context_passthru_override`, `r2574`,
     `r2658_null_data_line_regexp` (`regression.rs`).
@@ -2179,27 +2184,598 @@ normalises them and nothing else.
   at the end of `record_matches` cannot fire (PROGRESS.md session 101). With `--json`, D-022
   shows in `submatches` and in `matches`: a row in TESTING.md "Known divergences".
 
-### P11.9 to P11.16
+### P11.9 to P11.13: walker, filter, input, configuration and diagnostic flags
 
-- **P11.9 `[ ]` Walker options.** `-L` with loop detection (D-014), `--max-filesize` with
-  `Cli/Human.lean` (P11.5), `--sort`, `--sortr`, `--sort-files`, skipping our own stdout.
-  Plus the four `walk.rs` tests left by P8.5. Depends on: P9.5.
-- **P11.10 `[ ]` Filter options.** `--iglob`, `--glob-case-insensitive`, `--type-add`,
-  `--type-clear`, `--type-list`, `--ignore-file`, `--ignore-file-case-insensitive`,
-  `--no-ignore-files`, `--no-ignore-global`, `--no-ignore-exclude`, `--no-require-git`.
-  Depends on: P9.5.
-- **P11.11 `[ ]` Input and configuration.** `-f` with `crates/cli/src/pattern.rs`; the
-  configuration file (`crates/core/flags/config.rs`, `--no-config`); `--no-messages`,
-  `--no-ignore-messages`, `--line-buffered`, `--block-buffered`. Depends on: P9.5.
-  Note from P14.2: with `-f`, repeat its literal-set size measurement (PROGRESS.md session
-  82); command-line `-e` arguments cannot reach either size limit.
-  Note from session 96: also the command of rgtest `f740_passthru` that uses `-f` (P11.5
-  ports its other five).
-- **P11.12 `[ ]` Diagnostics.** `--debug`, `--trace` (`crates/core/logger.rs`), suggestions
-  for unrecognised flags (`parse.rs`). Depends on: P9.5.
-- **P11.13 `[ ]` Sweep.** Port every remaining `rgtest!` whose flags are now supported; bring
-  TESTING.md's table to "ported" or "not applicable, reason" for all 333. Depends on: P11.1
-  to P11.12.
+Specified in session 102 at the user's request (DECISIONS.md A-16), from the reference and from
+rg 15.2.0; D-027 records what was read and seen, and why each choice below was made. They
+replace five one-line tasks of session 0. P11.9 and P11.11 are two tasks each (rule 7, and so
+that more of the work can run in parallel worktrees): P11.9a and P11.9b, P11.11a and P11.11b.
+"Parallelism" at the end of this section says which tasks may run at the same time and how to
+merge them.
+
+What session 102 found already ported, so these tasks do not redo it:
+
+- The walker has every option these flags set: `followLinks` with the loop check by
+  `realPath` (D-014), `maxFilesize`, `sortByFileName`, `ignoreFiles` (`add_ignore`),
+  `skipStdout`, and the `IgnoreOptions` `gitGlobal`, `gitExclude`, `requireGit`,
+  `ignoreCaseInsensitive` (P8.5; `Leangrep/Walkdir.lean`, `Leangrep/Ignore/IO/Walk.lean`).
+  The four `walk.rs` tests the old P11.9 line named (`max_filesize`, `symlinks`,
+  `first_path_not_symlink`, `symlink_loop`) already pass in suite `walk` (P8.5 note).
+- `HiArgs` already reads every field of these flags: `walkBuilder` (`hiargs.rs:874-919`),
+  `types` (`:1186`), `globs` (`:1210`, with `--iglob` and `--glob-case-insensitive`),
+  `stdout` (`:831`, line or block buffering), `Paths.fromLowArgs` (stdin already consumed).
+  `Core/Main.lean` has `types` (`--type-list`'s mode); `Core/Messages.lean` has `message!`,
+  `err_message!`, `ignore_message!`, and `setLogLevels` sets the two message flags.
+- `LowArgs` has every field (`follow`, `maxFilesize`, `sort`, `iglobs`, `typeChanges`,
+  `ignoreFile`, `logging`, `buffer`, `noConfig`, ...). `-f`'s `update` is ported (P9.3), and
+  `Cli/Human.lean` parses sizes (P11.5).
+- So most of these tasks are each flag's `update` as `defs.rs` writes it, `supported := true`,
+  the `defs.rs` tests, and the case files. The new code is: sorting haystacks and
+  `SortMode::supported` (P11.9a), `pattern.rs` (P11.11a), `config.rs` and `parse_low`'s
+  configuration step (P11.11b), `logger.rs`, the log lines and the flag-name suggestions
+  (P11.12).
+
+Rust paths in these tasks are under `reference/ripgrep/crates/` unless they name a crate.
+Every task also: removes its `STUB` markers (the comments in the code still say P11.9 and
+P11.11; PROGRESS.md "Stubs" maps each to its new task) and its row of PROGRESS.md "Stubs"; adds each flag
+it ports to `laterLongNames` in `Tests/Flags.lean` (its names on one new line of their own,
+just before the closing `]`, with a comment naming the task); keeps every case file that passed
+before passing. Every "seen on rg" below was run in session 102 the way `scripts/difftest.sh`
+runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless stated).
+
+### P11.9a `[ ]` Walker options: `-L`, `--max-filesize`, `--sort`, `--sortr`, `--sort-files`
+- Depends on: P9.5 (done). Nothing else: the walker options exist (P8.5).
+- Flags: `-L/--follow` (`--no-follow`), `--max-filesize`, `--sort`, `--sortr`, `--sort-files`
+  (`--no-sort-files`).
+- Rust: `core/flags/defs.rs`: `Follow` (`:2343`, test `:2380`), `MaxFilesize` (`:4008`, test
+  `:4045`), `SortFiles` (`:6215`, test `:6255`), `Sort` (`:6303`, test `:6377`), `Sortr`
+  (`:6404`, test `:6479`); `core/flags/lowargs.rs` `SortMode::supported` (`:674-709`);
+  `core/flags/hiargs.rs` `from_low_args` (`:121-123`, the `supported()` check before
+  anything else) and `sort` (`:750-815`); `core/main.rs` `search` (`:107-151`) and `files`
+  (`:235-261`), which pass the walk through `args.sort(...)`. Read, already ported:
+  `hiargs.rs` `walk_builder` (`:874-919`), `ignore/src/walk.rs` `skip_entry` (`:1095`: roots
+  are never skipped) and `skip_filesize` (`:1986`).
+- Lean:
+  - `Core/Flags/Defs.lean`: the five updates as Rust writes them. `--sort` and `--sortr` take
+    `none`, `path`, `modified`, `accessed`, `created`, else the error
+    `choice '{unk}' is unrecognized`; `none` clears `sort`; `--sortr` sets `reverse`.
+    `--sort-files` sets `{ reverse := false, kind := .path }`, its negation clears `sort`.
+    `--max-filesize` parses through `convert.humanReadableU64`. `supported := true` for the
+    five; the `STUB` markers go. Do not edit the header's count of `STUB` updates (P11.13
+    does; see "Parallelism").
+  - `Core/Flags/LowArgs.lean`: `SortMode.supported : SortMode → IO (Except String Unit)`.
+    `path`: ok. `modified`, `accessed`: read the metadata of `IO.appPath`, as Rust reads
+    `current_exe()`'s; an error gives Rust's text (`sorting by last modified isn't supported:
+    {err}`). `created`: always `sorting by creation time isn't supported: ...`, since
+    `IO.FS.Metadata` has no creation time; this is Rust's own branch for a system without one
+    (D-027). The header's "Not yet ported" line goes.
+  - `Core/Flags/HiArgs.lean`: in `fromLowArgs`, `sort.supported` first, where Rust has it.
+    `HiArgs.sort` as Rust's: no sort, or `path` ascending, leaves the walk as it is (the
+    walker sorts each directory's entries); any other mode collects every haystack first (so
+    every walk error is printed before the first search), then sorts:
+    - `path` descending: Rust's `h1.path().cmp(h2.path()).reverse()`, where `Path::cmp`
+      compares the sequences of components, not the bytes: components split on `/`, repeated
+      `/` and every `.` but a leading one dropped, `RootDir < CurDir < ParentDir < Normal`,
+      `Normal` components compared as bytes. Seen on rg: `--sortr path` prints `b/c`, `a+`,
+      `a/b`, `Z` (component order; byte order would put `a/b` before `a+`). Write the
+      comparison as a pure function and test it (below).
+    - `modified`, `accessed`: the time from `System.FilePath.metadata` of `haystack.path`
+      (follows links, as Rust's `Path::metadata`); `IO.FS.SystemTime` compares seconds then
+      nanoseconds. A haystack whose metadata cannot be read (stdin, path `<stdin>`) comes after
+      every other in ascending order and before in descending (Rust reverses the whole
+      ordering). Seen: `--sort modified hit - Z` prints `Z:hit` then `<stdin>:hit`, `--sortr`
+      the reverse.
+    - Rust's `sort_by` is stable, so equal times keep the walk's order in both directions. Use
+      a stable sort (`List.mergeSort`, as `Walkdir.lean`'s `push` does), not `Array.qsort`.
+    - `created` never reaches `sort`: `supported` rejected it.
+    The header's "Waiting for later-tier tasks" bullet loses its P11.9 half.
+  - `Core/Main.lean`: `search` and `files` go through `sort` as Rust's do; the header's
+    `sort` bullet goes.
+- Facts seen on rg 15.2.0 (session 102; D-027):
+  - `-L` reports a loop (`File system loop found: ...`), a self link (`Too many levels of
+    symbolic links`) and a dangling link as errors and exits 2, after printing every match;
+    `--no-messages` hides them, the exit code stays 2. Only symbolic links are checked against
+    the open directories (walkdir's `follow`), so with `alink -> a/b` and
+    `a/b/c/loop -> ../..`, rg prints `alink/c/loop/b/c/f` before it reports the loop at
+    `alink/c/loop/b/c/loop`.
+  - `--max-filesize N` skips walked files larger than N bytes; a file of exactly N is kept;
+    an explicit path is searched whatever its size (`skip_entry` never skips a root).
+    `45k`, `''`, `1T`: exit 2 (`invalid format for size`).
+  - `--sort path` with several explicit roots keeps them in the order given (`--sort path hit
+    b a` prints `b/c` before `a/b`); inside a directory the walker sorts names bytewise
+    (`Z` before `a`, and `a/b` before `a+`, since `a` is listed before `a+`).
+  - `--sort created` sorts on tmpfs (statx gives a birth time); the port exits 2 (D-027).
+  - `/tmp` is mounted `noatime` here, so atimes do not move when rg reads a file. On a
+    `relatime` mount they do, unless the atime is later than the file's mtime and ctime and
+    less than a day old. The harness runs both binaries in the same directory one after the
+    other, so a case that sorts by access time sets each atime explicitly to a distinct date
+    in the future (`touch -a -d 2099-01-0N FILE`), which no read moves.
+- Tests:
+  - `lake test -- flags`: `test_follow`, `test_max_filesize`, `test_sort`, `test_sortr`,
+    `test_sort_files`; the five names in `laterLongNames`. `unsupported_rejected`'s
+    "accepted" loop gives every flag that takes a value the value `1`, which `--sort` and
+    `--sortr` reject: give them `path`.
+  - `lake test -- flags-hiargs`: the path comparison (`a+` against `a/b` both ways, `./b`
+    against `a`, `a//b` equal to `a/b`, `a/./b` equal to `a/b`, a leading `/`, a byte above
+    0x7F), and `SortMode.supported` (ok for `path`, `modified`, `accessed`; the error for
+    `created`).
+  - `testdata/diff/later-walk.sh` (new), with the one case of `later.sh` (`--files -L` on the
+    fixture tree); `later.sh` is then empty and is deleted. Cases:
+    - `-L`: the fixture tree (`link-to-readme`, `link-to-src`, the loop `src/deep/loop`) with
+      `--files`, a search and `-c`; `-L --no-follow` and `--no-follow -L`; a scratch tree with
+      a link to an ancestor, a self link, a dangling link, the two-level loop above, a link
+      to a file; an explicit path that is a link to a directory, with and without `-L`;
+      `-L --no-messages`; `-L -q`; `-L --max-filesize`.
+    - `--max-filesize`: `0`, a file's exact size and one less, `1K`, `2K`, `1M`, with
+      `--files` and with a search, an explicit file larger than the limit, a directory given
+      explicitly, a later value overriding an earlier one, and the invalid values `45k`, `''`,
+      `1T`, `44444444444444444444`, `34359738368G` (exit 2).
+    - `--sort path` over nested directories with `a+` beside `a/`, upper-case names, several
+      explicit roots, with `--files`, `-l`, `-c`, `--count-matches`, `-n`, `--heading`, `-L`.
+      `--sortr path` over the same tree. `--sort-files`, `--no-sort-files` after it,
+      `--sort none`, `--sortr none --sort path`, `--sort created --sort-files`,
+      `--sort-files --sortr path`; `--sort bogus` (exit 2).
+    - `--sort modified` and `--sortr modified` with times set by `touch -m -d`: distinct
+      times, two equal times (walk order kept in both directions), stdin among the paths
+      (`t_stdin`), `--files`.
+    - `--sort accessed` and `--sortr accessed` with future atimes, as above.
+    - No case uses `--sort created` (D-027; TESTING.md row instead).
+  - rgtests, 19, each in the case file of its Rust source at its source position:
+    `rgtest-misc.sh`: `max_filesize_parse_error_length`, `max_filesize_parse_error_suffix`,
+    `max_filesize_parse_no_suffix`, `max_filesize_parse_k_suffix`,
+    `max_filesize_parse_m_suffix`, `max_filesize_suffix_overflow`, `symlink_follow`,
+    `sort_files`, `sort_accessed`, `sortr_accessed` (10); `rgtest-feature.sh`:
+    `f263_sort_files`, `f263_sort_files_reverse`, `f2361_sort_nested_files` (3);
+    `rgtest-regression.sh`: `r391`, `r693_context_in_contextless_mode`,
+    `r1389_bad_symlinks_no_biscuit`, `r1446_respect_excludes_in_worktree`, `r2198` (5);
+    `rgtest-binary.sh`: `matching_files_inconsistent_with_count`, all its commands (1). The
+    sleeps of `sort_setup` (`misc.rs:1155`) and `f2361` become `sleep 0.1` and `sleep 0.2`;
+    `sort_accessed` and `sortr_accessed`, which read the files they sort, also set their
+    atimes as above (say so in a comment: a deviation from the Rust setup, for the harness);
+    `f2361_sort_nested_files` lists files without reading them and stays as Rust's.
+    `dir.create_size` is `truncate -s`. The 150,000-line file of
+    `matching_files_inconsistent_with_count` is written with a bash loop or `yes | head`.
+  - TESTING.md "Known divergences": a row for `--sort created --files` (rg: sorted by birth
+    time, exit 0; leangrep: nothing, exit 2), run as the table says.
+- Done when: `later-walk.sh` prints `0 failed` with at least 45 cases; the 19 rgtests print
+  `0 failed`; `flags` and `flags-hiargs` pass the tests above; `scripts/difftest.sh` over all
+  files prints `0 failed` (the `later.sh` failure is gone with the file); the TESTING.md row
+  exists; the P11.9 `STUB` row of PROGRESS.md is gone.
+
+### P11.9b `[ ]` walkdir's own tests
+- Depends on: P8.5 (done). It tests `Leangrep/Walkdir.lean` directly, so it needs nothing of
+  P11.9a and may run beside it.
+- Rust: `walkdir-2.5.0/src/tests/recursive.rs` (48 tests), `src/tests/util.rs` (`Dir`:
+  `tmp`, `mkdirp`, `touch`, `symlink_file`, `symlink_dir`, `run_recursive`;
+  `RecursiveResults`: `ents`, `errs`, `paths`, `sorted_paths`, `sorted_ents`,
+  `assert_no_errors`).
+- Lean: `Tests/Walkdir.lean` (new), suite `walkdir`, registered in `Tests/Main.lean`. Helpers
+  as `util.rs`'s, over a temporary directory (as `Tests/Walk.lean`'s `withTmp`), driving
+  `Walkdir.WalkDir` and `IntoIter.next` / `skipCurrentDir`. Port these 37 tests under Rust's
+  names, in Rust's order: `empty`, `empty_follow`, `empty_file`, `empty_file_follow`,
+  `one_dir`, `one_file`, `one_dir_one_file`, `many_files`, `many_dirs`, `many_mixed`,
+  `nested`, `siblings`, `sym_root_file_nofollow`, `sym_root_file_follow`,
+  `broken_sym_root_dir_root_is_always_followed`, `sym_root_dir_nofollow_root_follow`,
+  `sym_root_dir_follow`, `sym_file_nofollow`, `sym_file_follow`, `sym_dir_nofollow`,
+  `sym_dir_follow`, `sym_noloop`, `sym_loop_detect`, `sym_self_loop_no_error`,
+  `sym_file_self_loop_io_error`, `sym_dir_self_loop_io_error`, `min_depth_1`, `min_depth_2`,
+  `max_depth_0`, `max_depth_1`, `max_depth_2`, `min_max_depth_diff_nada`,
+  `min_max_depth_diff_0`, `min_max_depth_diff_1`, `skip_current_dir`, `sort_by_file_name`,
+  `regression_skip_current_dir` (without its `max_open(1)`: it checks that two
+  `skip_current_dir` calls in a row are harmless).
+  - Leave out each `metadata()` assertion (`DirEntry::metadata` is not ported) and say so in
+    the suite's header; keep every other assertion.
+  - Not ported, 11, listed in the header with the reason: `send_sync_traits` (Rust traits);
+    `nested_small_max_open`, `sort_max_open` (`max_open`: the Lean walker reads a directory
+    whole); `contents_first`; `same_file_system` (D-014); `filter_entry` (`FilterEntry`);
+    `sort_by`, `sort_by_key` (only `sort_by_file_name` is ported);
+    `broken_sym_root_dir_nofollow_and_root_nofollow`,
+    `broken_sym_root_dir_follow_and_root_nofollow`, `sym_root_dir_nofollow_root_nofollow`
+    (`follow_root_links(false)`: always on in the port).
+- If a test fails, the walker is wrong (CLAUDE.md): fix `Walkdir.lean` (a fix to its
+  internals) and log it. P11.9a does not edit `Walkdir.lean`.
+- Note: `lake test -- walk` now runs `walk` and `walkdir` (the prefix matches both).
+- Done when: `lake test -- walkdir` passes with 0 failed, 0 skipped and at least 150 checks
+  (the 37 tests hold 195 assertions besides the `metadata()` ones), the 37 tests by name;
+  PORT_MAP.md's `walkdir-2.5.0/src/tests/` row is `done`.
+
+### P11.10 `[ ]` Filter options
+- Depends on: P9.5 (done).
+- Flags: `--iglob`, `--glob-case-insensitive` (`--no-glob-case-insensitive`), `--type-add`,
+  `--type-clear`, `--type-list`, `--ignore-file`, `--ignore-file-case-insensitive`
+  (`--no-ignore-file-case-insensitive`), `--no-ignore-files` (`--ignore-files`),
+  `--no-ignore-global` (`--ignore-global`), `--no-ignore-exclude` (`--ignore-exclude`),
+  `--no-require-git` (`--require-git`).
+- Rust: `core/flags/defs.rs`: `GlobCaseInsensitive` (`:2596`, test `:2627`), `IGlob`
+  (`:3093`, `:3129`), `IgnoreFile` (`:3211`, `:3255`), `IgnoreFileCaseInsensitive` (`:3274`,
+  `:3306`), `NoIgnoreExclude` (`:4444`, `:4475`), `NoIgnoreFiles` (`:4491`, `:4522`),
+  `NoIgnoreGlobal` (`:4537`, `:4569`), `NoRequireGit` (`:4834`, `:4873`), `TypeAdd` (`:6940`,
+  `:7003`), `TypeClear` (`:7027`, `:7064`), `TypeList` (`:7169`, `:7200`). Read, already
+  ported, to be checked and not rewritten: `hiargs.rs` `types` (`:1186`), `globs` (`:1210`),
+  `walk_builder` (`:874-919`); `main.rs` `types` (`:329-348`); `ignore/src/walk.rs`
+  `add_ignore` (`:745-766`); `ignore/src/types.rs` `definitions` (`:367-376`), `clear`
+  (`:407`), `add_def` (`:442`).
+- Lean:
+  - `Core/Flags/Defs.lean`: the eleven updates as Rust writes them (`--type-list` sets
+    `mode := args.mode.update .types`; `--type-add`, `--type-clear` push `TypeChange.add`,
+    `.clear`; `--iglob` pushes onto `iglobs`; `--ignore-file` onto `ignoreFile`; the switches
+    set their `Bool`); `supported := true`; the `STUB` markers go.
+  - Nothing else is expected to change (session 102 read the modules listed above). If a case
+    shows otherwise, fix the module's internals (rule 4) and log it.
+- Facts seen on rg 15.2.0 (session 102; D-027):
+  - `--ignore-file-case-insensitive` applies to `.gitignore`, `.ignore`, `.rgignore` and the
+    global gitignore, not to `--ignore-file` files: `add_ignore` builds its matcher with a
+    plain `GitignoreBuilder::new(cwd)` (`walk.rs:754`). Seen: an `--ignore-file` holding `SUB`
+    leaves `sub/d.txt` in with the flag, while `.gitignore`'s `myfile` drops `MYFILE`.
+  - `--no-ignore` does not turn `--ignore-file` off; `--no-ignore-files` does.
+  - A missing `--ignore-file`: a message on stderr (`ignore_message!`), exit 0 when something
+    matched.
+  - `--type-add foo`, `--type-add ':*.x'`, `--type-add 'a b:*.x'`,
+    `--type-add 'foo:include:nope'`: `invalid definition ...`, exit 2.
+    `--type-clear md -t md`: `unrecognized file type: md`, exit 2. `--type-clear nope` is no
+    error. `-t foo --type-add 'foo:*.x'` works in either order (selections are checked when
+    the matcher is built). `--type-add 'rust:*.x'` adds to the existing type.
+  - `--type-list` lists the definitions sorted by name, each with its globs sorted:
+    `--type-add 'zz:*.zz' --type-add 'zz:*.aa' --type-add 'zz:*.bb'` lists
+    `zz: *.aa, *.bb, *.zz`.
+  - `--glob-case-insensitive` makes every `-g` glob case-insensitive, before or after it;
+    `--iglob` globs always are.
+- Tests:
+  - `lake test -- flags`: `test_glob_case_insensitive`, `test_iglob`, `test_ignore_file`,
+    `test_ignore_file_case_insensitive`, `test_no_ignore_exclude`, `test_no_ignore_files`,
+    `test_no_ignore_global`, `test_no_require_git`, `test_type_add`, `test_type_clear`,
+    `test_type_list`; the eleven names in `laterLongNames`.
+  - `testdata/diff/later-filter.sh` (new). Cases:
+    - `--iglob`: alone, negated (`!*.HTML`), with `-g` before and after it, a directory glob,
+      `--files`.
+    - `--glob-case-insensitive` before and after `-g`; `--no-glob-case-insensitive` after it.
+    - `--type-add`: a new type with `-t` and with `-T`, two globs for one type, `include:`
+      (`combo:include:wat,py`), adding to a default type, `-t` before `--type-add`, the four
+      invalid definitions above (exit 2).
+    - `--type-clear`: a default type then `-t` it (exit 2), cleared then added again, an
+      unknown name, with `--type-list`.
+    - `--type-list`: alone, after `--type-add` (several globs, unsorted) and `--type-clear`,
+      with a pattern and a path given.
+    - `--ignore-file`: one file, two (the later one wins: `f45_precedence_internal`), a
+      relative path from another directory (`t_in`), a missing file, a directory (`r228`),
+      re-included by `.ignore` (`f45_precedence_with_others`), with `--no-ignore`,
+      `--no-ignore-files` and `--ignore-files` after it.
+    - `--ignore-file-case-insensitive`: `.gitignore` (`r1164`), `.ignore`, `.rgignore`, the
+      global gitignore (found through `t_env XDG_CONFIG_HOME=...`, as `core-walk.sh` does), and
+      an `--ignore-file` (unaffected); its negation after it.
+    - `--no-ignore-global`: the global gitignore through `HOME` and through
+      `XDG_CONFIG_HOME`; `--ignore-global` after it; with `--no-ignore-vcs`.
+    - `--no-ignore-exclude`: `.git/info/exclude` in a directory with `.git/`;
+      `--ignore-exclude` after it; with `--no-ignore-vcs`.
+    - `--no-require-git`: a `.gitignore` in a `scratch` directory (no `.git`), nested
+      directories, `--require-git` after it.
+  - rgtests, 12, each in the case file of its Rust source at its source position:
+    `rgtest-misc.sh`: `file_type_clear`, `file_type_add`, `file_type_add_compose`,
+    `glob_case_insensitive`, `glob_always_case_insensitive`, `type_list` (6);
+    `rgtest-feature.sh`: `f45_relative_cwd`, `f45_precedence_with_others`,
+    `f45_precedence_internal` (3); `rgtest-regression.sh`: `r228`, `r1164`,
+    `r3179_global_gitignore_cwd` (3; its paths are absolute and canonical:
+    `t_in a/b/c --files --ignore-file "$(realpath "$dir")/.test.gitignore" "$(realpath "$dir")"`).
+    The four `feature.rs` tests that also need `--sort` wait for P11.13.
+- Done when: `later-filter.sh` prints `0 failed` with at least 45 cases; the 12 rgtests print
+  `0 failed`; `flags` passes the eleven tests; the P11.10 `STUB` row of PROGRESS.md is gone.
+
+### P11.11a `[ ]` `-f/--file`: patterns from files and stdin
+- Depends on: P9.5 (done).
+- Flag: `-f/--file`. Its `update` is ported (P9.3); the flag is still rejected.
+- Rust: `cli/src/pattern.rs` (all): `InvalidPatternError` (`:12`, `Display` `:27`),
+  `pattern_from_bytes` (`:67`), `patterns_from_path` (`:82`), `patterns_from_stdin`
+  (`:104`), `patterns_from_reader` (`:141`), tests `bytes` (`:165`) and `os` (`:173`);
+  `bstr-1.13.0/src/io.rs` `for_byte_line` (`:139`) and `trim_line_slice` (`:421-429`): lines
+  end at `\n`, a `\r` before it goes too, a last line without `\n` counts, an empty input
+  has no line; `core/flags/hiargs.rs` `Patterns::from_low_args` (`:980`), its
+  `PatternSource::File` branch; `core/flags/defs.rs` `File` (`:1989`, test `:2037`).
+- Lean:
+  - `Leangrep/Cli/Pattern.lean` (new; import it in `Leangrep.lean`): `InvalidPatternError`
+    (`original`, `validUpTo`) with Rust's `Display` text, `original` escaped with
+    `Cli.escape`; `patternFromBytes`; `patternsFromReader` as a pure function over the bytes
+    read, splitting with `Bstr.ByteSlice.lines` (the same lines as `for_byte_line`) and
+    stopping at the first line that is not UTF-8 with Rust's `"{line_number}: {err}"`;
+    `patternsFromPath` (Rust's `"{path}: {err}"` when the file cannot be opened,
+    `"{path}:{err}"`, no space, when reading or decoding fails) and `patternsFromStdin`
+    (`"<stdin>:{err}"`), which read the whole input. Not ported: `pattern_from_os` (arguments
+    are `String`, D-008). Error text is not compared (D-015); keep Rust's anyway.
+  - `Core/Flags/HiArgs.lean`: the `.file` branch of `Patterns.fromLowArgs` as Rust's: `-`
+    reads stdin once and sets `stdinConsumed` (a second `-f -` is the error
+    `error reading -f/--file from stdin: stdin has already been consumed`); any other path
+    goes through `patternsFromPath`; every pattern joins the `-e` ones in command-line order
+    and is deduplicated. The `STUB`, its PROGRESS.md row and the header's `-f` half of the
+    "Waiting for later-tier tasks" bullet go. `Paths.fromLowArgs` already refuses `-` after
+    stdin was consumed and searches `./` when no path is given.
+  - `Core/Flags/Defs.lean`: `file`: `supported := true` (its doc comment no longer says it is
+    rejected).
+- Facts seen on rg 15.2.0 (session 102; D-027):
+  - An empty pattern file gives no pattern: nothing can match, rg searches nothing and exits 1
+    (`matches_possible`); with `-v` every line is printed. An empty line is the empty pattern,
+    which matches every line.
+  - CRLF lines work (the `\r` is stripped). A last line without `\n` is a pattern (`r1259`).
+  - A line that is not UTF-8: exit 2 (`bad:2: found invalid UTF-8 in pattern at byte offset 2:
+    ...`). A missing file: exit 2. A directory: exit 2 (`d:Is a directory (os error 21)`).
+  - `-f -` with no path searches `./` (stdin is used up); `-f - -` and `-f - -f -`: exit 2.
+- Tests:
+  - `lake test -- cli-pattern` (new suite, `Tests/CliPattern.lean`): `bytes` (`os` is not
+    ported, D-008); the cases of bstr's `lines_without_terminator` (`io.rs:477`) run through
+    `patternsFromReader`; an invalid line's error (line number, `validUpTo`, text).
+  - `lake test -- flags`: `test_file` without its `#[cfg(unix)]` block (arguments that are
+    not UTF-8, D-008); `file` in `laterLongNames`. `unsupported_rejected` uses `-f` and
+    `--no-config` as its example of rejected flags: replace that line with exactly
+    `  parsesTo n ["-i", "--pre=x", "-n", "-z"] (·.unsupported) #["--pre", "-z"]`
+    (P11.11b writes the same line, so the two merge cleanly).
+  - `testdata/diff/later-patterns.sh` (new). Cases: `-f FILE`, `-fFILE`, `--file=FILE`, two
+    `-f`, `-f` with `-e` in both orders and with a pattern repeated (deduplicated), an empty
+    file (exit 1) and with `-v`, a file of one empty line and with `-v`, CRLF lines, a last
+    line without `\n`, `-F -f` with metacharacters, `-x -f`, `-w -f`, `-i -f`, `-o`, `-c`,
+    `-l`, `--count-matches`, `-r` with several patterns; `-f -` with a path (`t_stdin`), and
+    without one (the stdin file under a hidden name, so the search of `./` does not list it),
+    `-f - -`, `-f - -f -`; a missing file, a directory, a line that is not UTF-8, a pattern
+    that does not compile (each exit 2).
+  - rgtests, 8 and one command, each at its source position: `rgtest-feature.sh`: `f7`,
+    `f7_stdin` (`t_stdin`), and `f740_passthru`'s `-f` command (its comment goes);
+    `rgtest-regression.sh`: `r900`, `r1176_literal_file`, `r1176_line_regex`,
+    `r1259_drop_last_byte_nonl`, `r1334_invert_empty_patterns` (four commands),
+    `r1334_crazy_literals`.
+  - The size measurement P14.2 asked for (PROGRESS.md session 82; D-026): with a pattern file
+    of N distinct literals of 9 to 13 bytes, N = 10,000, 50,000, 100,000 and 200,000, run
+    `-F -f` and `-f` with both binaries; record exit codes and times in PROGRESS.md. Where rg
+    searches and leangrep stops at the size limit, add a TESTING.md "Known divergences" row
+    with the smallest such N (D-026). A run of leangrep over a minute is a "Performance notes"
+    entry. No case file holds such a file.
+- Done when: `later-patterns.sh` prints `0 failed` with at least 30 cases; the 8 rgtests and
+  the `f740_passthru` command print `0 failed`; `cli-pattern` and `flags` pass the tests above;
+  PROGRESS.md has the measurement; the `-f` `STUB` row of PROGRESS.md is gone.
+
+### P11.11b `[ ]` Configuration file, messages and buffering
+- Depends on: P9.5 (done).
+- Flags: `--no-config`, `--no-messages` (`--messages`), `--no-ignore-messages`
+  (`--ignore-messages`), `--line-buffered` (`--no-line-buffered`), `--block-buffered`
+  (`--no-block-buffered`); the variable `RIPGREP_CONFIG_PATH`.
+- Rust: `core/flags/config.rs` (all): `args` (`:16`), `parse` (`:63`), `parse_reader`
+  (`:84`), tests `basic` (`:116`), `error` (Unix `:139`, other systems `:164`);
+  `core/flags/parse.rs` `parse_low` (`:64-114`: parse, `set_log_levels`, special mode,
+  `--no-config`, the configuration's arguments, parse again over them followed by the command
+  line, `set_log_levels` again); `core/flags/defs.rs`: `BlockBuffered` (`:520`, test `:561`),
+  `LineBuffered` (`:3539`, `:3584`), `NoConfig` (`:4278`, `:4311`), `NoIgnoreMessages`
+  (`:4585`, `:4618`), `NoMessages` (`:4739`, `:4771`). Read, already ported:
+  `core/messages.rs` (`Core/Messages.lean`), `HiArgs.stdout` (`hiargs.rs:831`).
+- Lean:
+  - `Leangrep/Core/Flags/Config.lean` (new; import it in `Leangrep.lean`): `args`
+    (`RIPGREP_CONFIG_PATH` unset or empty: no arguments; a file that cannot be read: Rust's
+    `message!` and no arguments; each line error: `message!("{path}:{err}")`), `parse`, and
+    `parseReader` as a pure function over the file's bytes: `linesWithTerminator`, `trim`,
+    skip empty lines and lines starting with `#`. A line that is not UTF-8 cannot be a
+    `String` argument (D-008): it becomes the error `"{line_number}: {err}"` and is left out,
+    which is Rust's branch for systems whose arguments must be Unicode (`config.rs:164`;
+    D-027). Its `log::debug!` lines are P11.12's.
+  - `Core/Flags/Parse.lean`: `parseLow` as Rust's `parse_low`, then `checkSupported` on the
+    final arguments (not in Rust; P9.3). The header's config sentence and the `ponytail:` line
+    go. `setLogLevels` stays as it is (its logging half is P11.12's).
+  - `Core/Flags/Defs.lean`: the five updates as Rust writes them (`--no-config` sets
+    `noConfig := true`; `--line-buffered` and `--block-buffered` set `buffer` to `.line` or
+    `.block`, their negations to `.auto`); `supported := true`; the `STUB` markers go.
+- Facts seen on rg 15.2.0 (session 102; D-027), with `t_env RIPGREP_CONFIG_PATH=...`:
+  - `#` lines and blank lines are skipped, lines are trimmed (indented lines and CRLF lines
+    work), and the file's arguments come before the command line's: `-N` on the command line
+    overrides `-n` in the file. `--no-config` on the command line skips the file.
+  - A missing file and a directory: a message (`failed to read the file specified in
+    RIPGREP_CONFIG_PATH: ...`), then the search goes on (exit 0 when it matches).
+    `--no-messages` on the command line hides the message. An empty variable: no message.
+  - A pattern in the file is the first positional: `foo` in the file makes `hay` the path.
+    `-e bar` in the file makes both command-line words paths.
+  - A bad flag value in the file exits 2, as on the command line.
+  - `--no-messages` in the file hides later messages (a missing path), exit stays 2.
+  - `--help` in the file: rg panics (`hiargs.rs:116`, exit 101); the port exits 2 with an
+    error (`HiArgs.fromLowArgs`). A TESTING.md row, no case (D-027).
+  - A line that is not UTF-8 (`ab\xffc`): rg keeps it as an argument (here a pattern, so
+    `pattern given is not valid UTF-8`, exit 2); the port drops it with a message and goes
+    on. A TESTING.md row, no case (D-027).
+  - `--no-messages`: an error still exits 2, only its message goes (`err_message!` sets
+    `errored` before it looks at the flag).
+  - `--no-ignore-messages`: a bad glob in `.ignore` (`{b`) prints
+    `./.ignore: line 2: error parsing glob '{b': ...` in both binaries; the flag hides it, so
+    does `--no-messages`; `--ignore-messages` after it brings it back.
+- Tests:
+  - `lake test -- flags-config` (new suite, `Tests/FlagsConfig.lean`): `basic`; `error` as
+    Rust's non-Unix version (one error, the arguments `quux` and `baz`), with a comment on
+    D-027.
+  - `lake test -- flags`: `test_no_config`, `test_no_messages`, `test_no_ignore_messages`,
+    `test_line_buffered`, `test_block_buffered`; the five names in `laterLongNames`;
+    `unsupported_rejected`'s example line replaced exactly as P11.11a says.
+  - `testdata/diff/later-config.sh` (new). Cases: every fact above that has a case; a file
+    holding `--line-buffered`, `--block-buffered`, `--no-messages`, `--no-ignore-messages`;
+    a bad flag value in the file (`-m` then `x`); `--no-config` given twice; `--no-messages`
+    with a missing path, with `-q`, `--messages` after it; `--no-ignore-messages` with a bad
+    `.ignore`, and `--ignore-messages` after it; `--line-buffered`, `--block-buffered` in both
+    orders and negated, with `t_head 1`. No case uses a flag of P11.9a, P11.10 or P11.11a
+    (P11.13 combines them).
+  - rgtests, 2: `rgtest-feature.sh`: `f196_persistent_config` (`t_env
+    RIPGREP_CONFIG_PATH=.ripgreprc`), `f1404_nothing_searched_ignored`.
+  - TESTING.md "Known divergences": the two rows above (`--help` in the file; a line that is
+    not UTF-8), run as the table says.
+- Done when: `later-config.sh` prints `0 failed` with at least 30 cases; the 2 rgtests print
+  `0 failed`; `flags-config` and `flags` pass the tests above; the two TESTING.md rows exist;
+  the P11.11 `STUB` row of PROGRESS.md (`blockBuffered`, ...) is gone.
+
+### P11.12 `[ ]` Diagnostics: `--debug`, `--trace`, flag suggestions
+- Depends on: P11.11b. Its first log lines are in `Config.lean` and in the configuration step
+  of `parseLow`, which P11.11b writes, and both tasks edit `parseLow` and `setLogLevels`.
+- Flags: `--debug`, `--trace`.
+- Rust: `core/logger.rs` (all); `core/flags/parse.rs`: `set_log_levels` (`:116`, the
+  `log::set_max_level` half), the two `log::debug!` of `parse_low` (`:89`, `:97`), the
+  `UnrecognizedLong` branch of `Parser::parse` (`:265`), `suggest` (`:404`),
+  `find_similar_names` (`:418`), `jaccard_index` (`:454`), `ngrams` (`:466`);
+  `core/flags/defs.rs`: `Debug` (`:1458`, test `:1493`), `Trace` (`:6773`, test `:6803`);
+  the log lines of the `core` crate: `flags/config.rs:19` and `:47`, `flags/hiargs.rs:175`,
+  `:954`, `:1092`, `:1103`, `:1117`, `:1127`, `:1130` (the others in `hiargs.rs` are for PCRE2
+  and hyperlinks, skip tier), `haystack.rs:70`, `search.rs:255` (`log::trace!`).
+- Lean:
+  - `Leangrep/Core/Logger.lean` (new; import it in `Leangrep.lean`): the level as an
+    `IO.Ref` (Rust's `log::set_max_level`: warn, debug, trace; warn by default, and nothing in
+    the port logs at warn), `debug` and `trace` taking Rust's target, file and line, and a
+    pure `format` that writes Rust's `"{LEVEL}|{target}|{file}:{line}: {msg}"`, printed through
+    `Messages.eprintlnLocked` (so with `rg: ` first). Seen on rg: `rg: DEBUG|rg::flags::config|
+    crates/core/flags/config.rs:19: RIPGREP_CONFIG_PATH environment variable is not set,
+    therefore not reading any config file`. Targets and files are Rust's (`rg::flags::hiargs`,
+    `crates/core/flags/hiargs.rs`), lines are Rust's line numbers, written as constants.
+  - `Core/Flags/Parse.lean`: `setLogLevels` sets the level from `logging`; the two `debug`
+    lines of `parseLow`; `suggest`, `findSimilarNames`, `jaccardIndex`, `ngrams` in Rust's
+    order, and the "similar flags" text after `unrecognized flag --NAME`. `THRESHOLD` is
+    `0.4` against an `f64` quotient of two small counts: compare `5 * intersection ≥
+    2 * union` in `Nat`, which gives the same answer (a quotient other than 2/5 is at least
+    `1/(5 * union)` away from 0.4, far above `f64` rounding); say so in a comment. The
+    header's two "not yet" sentences go.
+  - `Core/Flags/Config.lean`, `Core/Flags/HiArgs.lean`, `Core/Haystack.lean`,
+    `Core/Search.lean`: the log lines listed above, at Rust's places, with Rust's text.
+    `Haystack.lean`'s header sentence on the dropped `log::debug!` goes.
+  - `Core/Flags/Defs.lean`: `debug` and `trace` set `logging` (`.debug`, `.trace`);
+    `supported := true`; the `STUB` markers go.
+  - Not ported (D-027): the log lines of every other crate (grep-cli's `is_readable_stdin`,
+    ignore's walker and gitignore reader, globset, the searcher, the printers, grep-regex,
+    regex-automata). The pure core cannot write to stderr (D-005); the IO modules of other
+    crates would need a logging facade below `core`, Rust's `log` crate (DECISIONS.md PR-5,
+    asked as Q-15; this task does not wait for the answer). stderr text is not compared
+    (D-015), and whether stderr is empty is decided by `core`'s lines: every run that gets
+    past the special modes logs from `config.rs` or `parse.rs` first.
+- Facts seen on rg 15.2.0 (session 102; D-027):
+  - `--debug --version` and `--debug -h` write nothing to stderr (the special mode returns
+    before anything is logged). `--debug PAT FILE` writes 9 lines, `--trace PAT FILE` 15,
+    `--debug --files` 10, `--debug PAT` with no match 9 (exit 1), `--debug 'a(' f` 12 (exit 2),
+    `--debug` alone 4 (exit 2). `--debug --sort bogus` writes only the parse error (it comes
+    before `set_log_levels`). `--debug --no-messages` still logs.
+  - Suggestions (`similar flags that are available: ...` after an empty line): `--colour`:
+    `--color`; `--no-ignor`: `--no-ignore, --ignore, --no-ignore-dot, --no-ignore-exclude,
+    --no-ignore-files, --no-ignore-global, --no-ignore-parent, --no-ignore-vcs`; `--sortt`:
+    `--sort, --sortr`; `--null-dat`: `--null-data`; `--hidde`: `--hidden, --no-hidden`;
+    `--type-ad`: `--type, --type-add`; `--context-sep`: `--context, --context-separator,
+    --no-context-separator, --field-context-separator`; `--no-file-name`: `--no-filename`.
+    None for `--debgu`, `--fles`, `--ab`, `--zzzzzz`, `--line`.
+  - `--x` and `--i` are not unrecognised: `FlagMap` keys short names (one byte) and long
+    names in one map, so `--x` is `-x`. The port's `FlagMap` does the same.
+- Tests:
+  - `lake test -- flags-parse` (new suite, `Tests/FlagsParse.lean`): `findSimilarNames` and
+    `suggest` for every name above, exactly as rg printed them; `ngrams` of names of 0, 1, 2
+    and 3 bytes; `jaccardIndex` at the threshold (2 of 5: similar) and just under it; the
+    logger's `format` for both levels.
+  - `lake test -- flags`: `test_debug`, `test_trace`; both names in `laterLongNames`.
+  - `testdata/diff/later-diagnostics.sh` (new). Only stdout, the exit code and whether stderr
+    is empty are compared, so each case checks that `--debug` or `--trace` changes nothing
+    else: a search, `-c`, `-l`, `--files`, `-q`, `--json` (`t_timed`), `--no-messages`,
+    `--no-config`, no match, a pattern error, a missing path, no pattern, a configuration file
+    (`t_env`) and `--debug` inside it, `--debug --version`, `--debug -h`, `--debug --help`,
+    `--trace --debug`, `--debug --trace`; unrecognised flags with and without suggestions
+    (exit 2), `--x`. Only flags supported once P11.11b is done (P11.13 combines the rest).
+- Done when: `later-diagnostics.sh` prints `0 failed` with at least 20 cases; `flags-parse`
+  and `flags` pass the tests above; the P11.12 `STUB` row of PROGRESS.md is gone.
+
+### P11.13 `[ ]` Sweep
+- Depends on: P11.9a, P11.9b, P11.10, P11.11a, P11.11b, P11.12, all merged into `main`. It
+  runs after every one of them, alone.
+- What it does:
+  - Ports the four `feature.rs` rgtests that need flags of two tasks (`--sort path`, P11.9a,
+    with a P11.10 flag), into `rgtest-feature.sh` at their source positions:
+    `f1138_no_ignore_dot`, `f1414_no_require_git`, `f1420_no_ignore_exclude`,
+    `f1466_no_ignore_files`.
+  - `testdata/diff/later-sweep.sh` (new): the flags of different tasks together. A
+    configuration file holding `--sort path`, `--type-add`, `-L`, `--max-filesize`,
+    `--ignore-file` (relative to the working directory), `-f` and `--debug`; `-f` with
+    `--iglob`, `-t` and `--sort path`; `--sort path --files` with `--ignore-file` and
+    `--no-require-git`; `--sortr modified` with `-f -`; `-L --no-messages` over a loop (exit
+    2, nothing on stderr); `--no-ignore-messages` with a missing `--ignore-file`; `--debug`
+    with `--sort`, `--type-list`, `-L`; `--type-list` with a configuration file.
+  - TESTING.md section 5: every `rgtest!` ported or not applicable, but the four that wait for
+    P11.14 and P11.15 (`f1_utf16_auto`, `f1207_auto_encoding`, `r210`, `json.rs`'s `notutf8`),
+    named in the waiting list. The status table then reads: `misc.rs` 84 / 0 / 11,
+    `feature.rs` 72 / 2 / 8, `regression.rs` 103 / 1 / 6, `binary.rs` 21 / 0 / 8,
+    `multiline.rs` 8 / 0 / 0, `json.rs` 7 / 1 / 1 (ported / waiting / not applicable).
+  - The rows left to it ("Parallelism"): PORT_MAP.md `flags/defs.rs`, `flags/hiargs.rs`,
+    `misc.rs`, `feature.rs`, `regression.rs` (notes and status, from the six PROGRESS.md
+    entries); the header of `Core/Flags/Defs.lean` (its count of `STUB` updates: none left
+    for the later tier); README.md's status line; this section's Phases table row.
+  - `Tests/Flags.lean`: `laterLongNames` holds the 51 later-tier names of SCOPE.md, one check
+    that it has 51 entries, and the 13 skip-tier flags are still rejected
+    (`unsupported_rejected`).
+- Done when: `scripts/difftest.sh` over all files prints `0 failed`; `lake test` passes with
+  every suite at 0 failed; `later-sweep.sh` prints `0 failed` with at least 20 cases; the four
+  rgtests print `0 failed`; TESTING.md's table is as above; `grep -rn 'STUB (P11\.\(9\|1[012]\)'
+  Leangrep` prints nothing and PROGRESS.md "Stubs" has no row for P11.9 to P11.12;
+  `scripts/lint.sh` prints `lint: ok`.
+
+### Parallelism (P11.9a to P11.13)
+
+```
+P11.9a ─┐
+P11.9b ─┤
+P11.10 ─┼──────────────────────────► P11.13 (after all six are merged)
+P11.11a ┤
+P11.11b ┴─► P11.12 ─────────────────┘
+```
+
+| Task | Depends on (why) | Files only it edits | Shared files it edits |
+|---|---|---|---|
+| P11.9a | P9.5, done | `Core/Flags/LowArgs.lean`, `Core/Main.lean`, `Tests/HiArgs.lean`, `rgtest-binary.sh`, `testdata/diff/later-walk.sh` (new), `testdata/diff/later.sh` (deleted) | `Core/Flags/Defs.lean`, `Core/Flags/HiArgs.lean` (`fromLowArgs`, `sort`, header), `Tests/Flags.lean`, `rgtest-misc.sh`, `rgtest-feature.sh`, `rgtest-regression.sh` |
+| P11.9b | P8.5, done | `Tests/Walkdir.lean` (new); `Leangrep/Walkdir.lean` only if a test finds a bug | `Tests/Main.lean` |
+| P11.10 | P9.5, done | `testdata/diff/later-filter.sh` (new) | `Core/Flags/Defs.lean`, `Tests/Flags.lean`, `rgtest-misc.sh`, `rgtest-feature.sh`, `rgtest-regression.sh` |
+| P11.11a | P9.5, done | `Cli/Pattern.lean` (new), `Tests/CliPattern.lean` (new), `testdata/diff/later-patterns.sh` (new) | `Core/Flags/Defs.lean`, `Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`, header), `Tests/Flags.lean`, `Tests/Main.lean`, `Leangrep.lean`, `rgtest-feature.sh`, `rgtest-regression.sh` |
+| P11.11b | P9.5, done | `Core/Flags/Config.lean` (new), `Tests/FlagsConfig.lean` (new), `testdata/diff/later-config.sh` (new) | `Core/Flags/Defs.lean`, `Core/Flags/Parse.lean`, `Tests/Flags.lean`, `Tests/Main.lean`, `Leangrep.lean`, `rgtest-feature.sh` |
+| P11.12 | P11.11b (`Config.lean`, `parseLow`) | `Core/Logger.lean` (new), `Tests/FlagsParse.lean` (new), `Core/Haystack.lean`, `Core/Search.lean`, `testdata/diff/later-diagnostics.sh` (new) | `Core/Flags/Defs.lean`, `Core/Flags/Parse.lean`, `Core/Flags/Config.lean`, `Core/Flags/HiArgs.lean` (`State.new`, `Paths.fromLowArgs`, `fromLowArgs`'s threads line), `Tests/Flags.lean`, `Tests/Main.lean`, `Leangrep.lean` |
+| P11.13 | all six | `testdata/diff/later-sweep.sh` (new) | `rgtest-feature.sh`, `Tests/Flags.lean`, `Core/Flags/Defs.lean` (header), every `.md` file |
+
+Every task also edits `PLAN.md` (its own `[ ]` and a note under its own task),
+`PROGRESS.md`, `TESTING.md` and `PORT_MAP.md`; all of these are shared.
+
+In a parallel run each implementer works in its own git worktree, on that worktree's branch
+made from `main` by the coordinator: it commits there, does not push and makes no other
+branch, and the coordinator merges into `main` (D-019 as amended by A-16). Every "done when"
+is checked in the worktree, so it holds without the other tasks.
+
+- **May run at the same time, each in its own worktree:** P11.9a, P11.9b, P11.10, P11.11a,
+  P11.11b. P11.12 starts when P11.11b is merged (it may then run beside any of the others
+  still open). P11.13 starts when all six are merged, and runs alone.
+- **How to keep the merges mechanical** (an implementer in a parallel run follows these; the
+  person merging resolves each conflict as stated):
+  - `Core/Flags/Defs.lean`: change only the `def`s of your own flags (each sits at its own
+    place in Rust's order). Do not touch the header's count of `STUB` updates or of
+    supported flags; P11.13 rewrites it.
+  - Lists that every task adds to (`Tests/Main.lean`'s imports and suite list,
+    `Leangrep.lean`'s imports, `laterLongNames`, the calls in `Tests/Flags.lean`'s `run`):
+    add your entries as new lines of their own, at the end of the list (or before its
+    closing `]`), never by re-wrapping existing lines. Conflict: keep both sides.
+  - New test functions in `Tests/Flags.lean`: one block per task, after the last existing
+    test of the same kind, with a comment `-- P11.N: ...`. Conflict: keep both blocks.
+  - `unsupported_rejected`'s example line: P11.11a and P11.11b write the identical new line
+    given in their tasks, so git merges it without a conflict.
+  - `Core/Flags/HiArgs.lean`'s header bullet "Waiting for later-tier tasks" names P11.9 and
+    P11.11: each task deletes only its own half; when both are merged, the bullet goes.
+  - `rgtest-*.sh`: put each test at its Rust source position (as P11.5 to P11.8b did). Two
+    tasks inserting at the same place: keep both, in source order.
+  - `PROGRESS.md`: append one entry at the end; number it as the next session in your
+    worktree. Conflict: keep both entries in merge order and renumber the later one. Delete
+    only your own "Stubs" row; adjacent deletions that conflict: apply both. Your entry lists
+    the deltas you made to TESTING.md's status table and case-file counts, and what the shared
+    PORT_MAP.md rows should now say.
+  - `TESTING.md`: the status table and the "Current files" line hold counts several tasks
+    change. Conflict: start from the base and apply each side's delta (from the PROGRESS.md
+    entries). Rows added to "Known divergences" and names removed from the waiting lists:
+    keep both sides' changes.
+  - `PORT_MAP.md`: edit only the rows that are yours alone: P11.9a `flags/lowargs.rs`,
+    `main.rs`; P11.9b `walkdir-2.5.0/src/tests/`; P11.11a `pattern.rs`; P11.11b
+    `flags/config.rs`, `flags/parse.rs`; P11.12 `logger.rs`, `haystack.rs`, `search.rs`,
+    and after P11.11b `flags/config.rs`, `flags/parse.rs`; `binary.rs` (P11.9a). The rows
+    several tasks share (`flags/defs.rs`, `flags/hiargs.rs`, `misc.rs`, `feature.rs`,
+    `regression.rs`) keep the status they have (`in progress` for the first two, `done` for
+    the test files, whose every test is already accounted for) and are rewritten by P11.13.
+    `flags/config.rs` and `flags/parse.rs` are edited by P11.11b and then by P11.12, never at
+    the same time.
+  - `DECISIONS.md`: a new decision takes the next free D-number in your worktree. Two merged
+    tasks with the same number: the later merge renumbers its own.
+  - `SCOPE.md`, `README.md`: only P11.13 edits them.
+
+### P11.14 to P11.16
+
 - **P11.14 `[ ]` UTF-16 BOM transcoding.** rg transcodes a file that starts with a UTF-16LE or
   UTF-16BE BOM to UTF-8 before searching (`crates/searcher/src/searcher/mod.rs`:
   `slice_needs_transcoding` and the decoder set up in `SearcherBuilder::build`). Add a UTF-16

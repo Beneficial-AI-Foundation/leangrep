@@ -53,7 +53,9 @@ Also:
 - **Oracle:** differential tests compare with real `rg` 15.2.0 and refuse any other version.
 - **The port behaves like `rg -j1 --no-mmap`** (D-009), on Linux only (D-014).
 - **Git:** commit directly to `main`. Do not push and do not create branches; the user will
-  say when to start branching (D-019).
+  say when to start branching (D-019). Exception (A-16): in a parallel run the coordinator
+  gives each implementer a git worktree on its own branch; commit on that branch, and follow
+  PLAN.md "Parallelism" (P11.9a to P11.13) for the files several tasks share.
 
 ## Build and test
 

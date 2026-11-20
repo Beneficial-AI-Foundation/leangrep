@@ -457,6 +457,12 @@ Two run modes change what stdout is:
   must the port (D-014).
 - **Fresh directories.** Each `fixture` or `scratch` call makes a new directory under a
   temporary root, which is deleted at exit.
+- **Access times** (session 102, D-027). Both binaries run in the same directory, one after
+  the other. On a `relatime` mount a read moves a file's atime unless the atime is later than
+  its mtime and ctime and less than a day old, so the first binary's reads could change what
+  `--sort accessed` sees for the second. A case that sorts by access time sets each atime to
+  a distinct future date (`touch -a -d 2099-01-0N FILE`), which no read moves. (`/tmp` on the
+  planning machine is `noatime`, where the problem cannot show.)
 
 ### What the harness cannot see
 
@@ -507,6 +513,12 @@ Conventions:
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
 `core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total.
+
+Planned in session 102 (PLAN.md P11.9a to P11.13): `later-walk.sh` (P11.9a, which moves
+`later.sh`'s one case into it and deletes `later.sh`), `later-filter.sh` (P11.10),
+`later-patterns.sh` (P11.11a), `later-config.sh` (P11.11b), `later-diagnostics.sh` (P11.12),
+`later-sweep.sh` (P11.13). New suites: `walkdir` (P11.9b), `cli-pattern` (P11.11a),
+`flags-config` (P11.11b), `flags-parse` (P11.12).
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
 `rg 'needle(' README.md` and `rg needle does-not-exist.txt` rg itself prints nothing, writes to
@@ -594,11 +606,16 @@ oracle, so the case checks more than the Rust test did (exit code and stderr pre
    ported in P11.8a.)
 10. A test with one command that needs a flag of a later task is ported without that
    command, and the later task's line in PLAN.md names it (`f740_passthru`'s `-f` command,
-   P11.5 and P11.11).
+   P11.5 and P11.11a).
+11. A test that searches files sorted by access time (`sort_accessed`, `sortr_accessed`)
+   also sets each atime to a future date with `touch -a -d`, and says so in a comment
+   (section 4, "Access times"; session 102, D-027). One that only lists them
+   (`f2361_sort_nested_files`, `--files`) reads no file and needs nothing.
 
 **Order.** `misc.rs` first (basic behaviour), then `feature.rs`, `regression.rs`, `binary.rs`
 (tasks P10.1 to P10.6); `multiline.rs` and `json.rs` with their features (P11.7, P11.8b); the
-sweep P11.13 finishes the rest.
+walker, filter, input and configuration tests with P11.9a to P11.11b; the sweep P11.13
+finishes the rest (the four tests that need flags of two tasks).
 
 ### Status
 
@@ -614,38 +631,46 @@ one column.
 | `multiline.rs` | 8 | 8 (P11.7) | 0 | 0 |
 | `json.rs` | 9 | 7 (P11.8b) | 1 | 1 |
 
-Waiting for a later-tier flag, by file (ported with the Phase 11 task for that flag):
+Waiting for a later-tier flag, by file (ported with the Phase 11 task for that flag; session
+102 gave each one a task, PLAN.md P11.9a to P11.13):
 
 - `misc.rs`, first 48: `file_type_clear`, `file_type_add`,
-  `file_type_add_compose` (`--type-clear`, `--type-add`); `glob_case_insensitive`,
-  `glob_always_case_insensitive` (`--iglob`, `--glob-case-insensitive`);
-  `max_filesize_parse_error_length`, `max_filesize_parse_error_suffix` (`--max-filesize`; they
-  only check that stderr is non-empty, which the "flag is not supported" error would pass by
-  accident).
+  `file_type_add_compose` (`--type-clear`, `--type-add`, P11.10); `glob_case_insensitive`,
+  `glob_always_case_insensitive` (`--iglob`, `--glob-case-insensitive`, P11.10);
+  `max_filesize_parse_error_length`, `max_filesize_parse_error_suffix` (`--max-filesize`,
+  P11.9a; they only check that stderr is non-empty, which the "flag is not supported" error
+  would pass by accident).
 - `misc.rs`, remaining 47 (P10.2): `max_filesize_parse_no_suffix`,
   `max_filesize_parse_k_suffix`, `max_filesize_parse_m_suffix`, `max_filesize_suffix_overflow`
-  (`--max-filesize`, P11.9); `symlink_follow` (`-L`, P11.9); `type_list` (`--type-list`, P11.10);
-  `sort_files`, `sort_accessed`, `sortr_accessed` (`--sort`, `--sortr`, P11.9).
+  (`--max-filesize`, P11.9a); `symlink_follow` (`-L`, P11.9a); `type_list` (`--type-list`,
+  P11.10); `sort_files`, `sort_accessed`, `sortr_accessed` (`--sort`, `--sortr`, P11.9a).
 - `feature.rs` (P10.3): `f1_utf16_auto`, `f1207_auto_encoding` (UTF-16 BOM transcoding,
-  P11.14); `f7`, `f7_stdin` (`-f`, P11.11); `f196_persistent_config` (`RIPGREP_CONFIG_PATH`,
-  P11.11; the harness also clears the environment); `f1404_nothing_searched_ignored`
-  (`--no-messages`, P11.11); `f45_relative_cwd`, `f45_precedence_with_others`,
-  `f45_precedence_internal` (`--ignore-file`, P11.10); `f1414_no_require_git`,
-  `f1420_no_ignore_exclude`, `f1466_no_ignore_files`, `f1138_no_ignore_dot` (`--sort` with
-  P11.10's flags; P11.9 and P11.10); `f263_sort_files`, `f263_sort_files_reverse`,
-  `f2361_sort_nested_files` (`--sort-files`, `--sortr`, `--sort`, P11.9).
+  P11.14); `f7`, `f7_stdin` (`-f`, P11.11a); `f196_persistent_config` (`RIPGREP_CONFIG_PATH`,
+  P11.11b; the harness clears the environment, so the case uses `t_env`);
+  `f1404_nothing_searched_ignored` (`--no-messages`, P11.11b); `f45_relative_cwd`,
+  `f45_precedence_with_others`, `f45_precedence_internal` (`--ignore-file`, P11.10);
+  `f1414_no_require_git`, `f1420_no_ignore_exclude`, `f1466_no_ignore_files`,
+  `f1138_no_ignore_dot` (`--sort` with P11.10's flags: P11.13, after P11.9a and P11.10);
+  `f263_sort_files`, `f263_sort_files_reverse`, `f2361_sort_nested_files` (`--sort-files`,
+  `--sortr`, `--sort`, P11.9a).
 - `regression.rs`, first 55 (P10.4): `r210` (a file name
   that is not valid UTF-8, P11.15); `r228` (`--ignore-file`, P11.10; it only checks the exit
   code, which the "flag is not supported" error would pass by accident); `r391` (`--follow`,
-  P11.9); `r693_context_in_contextless_mode` (`--sort-files`, P11.9); `r900` (`-f`, P11.11).
+  P11.9a); `r693_context_in_contextless_mode` (`--sort-files`, P11.9a); `r900` (`-f`,
+  P11.11a).
 - `regression.rs`, remaining 55 (P10.5): `r1164` (`--ignore-file-case-insensitive`, P11.10);
   `r1176_literal_file`, `r1176_line_regex`, `r1259_drop_last_byte_nonl`,
-  `r1334_invert_empty_patterns`, `r1334_crazy_literals` (`-f`, P11.11);
+  `r1334_invert_empty_patterns`, `r1334_crazy_literals` (`-f`, P11.11a);
   `r1389_bad_symlinks_no_biscuit`,
-  `r1446_respect_excludes_in_worktree`, `r2198` (`--sort`, P11.9);
+  `r1446_respect_excludes_in_worktree`, `r2198` (`--sort`, P11.9a);
   `r3179_global_gitignore_cwd` (`--ignore-file`, P11.10).
-- `binary.rs` (P10.6): `matching_files_inconsistent_with_count` (`--sort`, P11.9).
+- `binary.rs` (P10.6): `matching_files_inconsistent_with_count` (`--sort`, P11.9a).
 - `json.rs`: `notutf8` (a file name that is not valid UTF-8, P11.15).
+
+By task (session 102): P11.9a 19 (`misc.rs` 10, `feature.rs` 3, `regression.rs` 5,
+`binary.rs` 1), P11.10 12 (6, 3, 3), P11.11a 8 (`feature.rs` 2, `regression.rs` 6, and
+`f740_passthru`'s `-f` command), P11.11b 2 (`feature.rs`), P11.13 4 (`feature.rs`). After
+them only the 4 tests of P11.14 and P11.15 wait.
 
 Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 

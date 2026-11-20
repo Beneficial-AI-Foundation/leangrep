@@ -9,10 +9,10 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 | Where | What it does now | Replaced by |
 |---|---|---|
-| `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11 |
-| `Leangrep/Core/Flags/Defs.lean` (`follow`, `maxFilesize`, `sort`, `sortFiles`, `sortr`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.9 |
+| `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11a |
+| `Leangrep/Core/Flags/Defs.lean` (`follow`, `maxFilesize`, `sort`, `sortFiles`, `sortr`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.9a |
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
-| `Leangrep/Core/Flags/Defs.lean` (`blockBuffered`, `lineBuffered`, `noConfig`, `noIgnoreMessages`, `noMessages`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.11 |
+| `Leangrep/Core/Flags/Defs.lean` (`blockBuffered`, `lineBuffered`, `noConfig`, `noIgnoreMessages`, `noMessages`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.11b |
 | `Leangrep/Core/Flags/Defs.lean` (`debug`, `trace`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.12 |
 
 ## Performance notes
@@ -4809,3 +4809,70 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   0.82, 0.78, 0.78 s against 0.63, 0.64, 0.63 s for `-n the .`; after time normalisation its
   output has the same md5 as rg's.
 - Next: **P11.9** (walker options; depends on P9.5, done).
+
+### Session 102: 2026-11-19: planning: P11.9 to P11.13 (walker, filter, input, configuration, diagnostics)
+
+- Did (planning only, at the user's request, A-16; no Lean, script, test or test data
+  changed):
+  - PLAN.md: the five one-line tasks of session 0 became seven full tasks in Phase 11's new
+    section "P11.9 to P11.13": P11.9a walker options (`-L`, `--max-filesize`, `--sort`,
+    `--sortr`, `--sort-files`), P11.9b walkdir's own tests (suite `walkdir`), P11.10 filter
+    options (eleven flags), P11.11a `-f` (`pattern.rs`), P11.11b the configuration file,
+    `--no-messages`, `--no-ignore-messages`, `--line-buffered`, `--block-buffered`, P11.12
+    `--debug`, `--trace` and flag suggestions, P11.13 the sweep. Each names its Rust line
+    ranges, the Lean modules and what goes in them, the facts seen on rg, the unit tests by
+    name, the case file with what it must cover, the rgtests by name, and its "done when". A
+    "Parallelism" table gives each task's dependencies and files, and the merge rules for the
+    files several tasks share. P11.14 to P11.16 are unchanged under their own heading. Also
+    updated: the Phases table row, the P8.5, P10R.9 and P11.5 notes that named P11.9 or P11.11,
+    and the dependency paragraph.
+  - DECISIONS.md: A-16 (the user's words); D-027 (what was read and seen, the choices, the task
+    lines changed); D-019 amended (an implementer in a coordinator's worktree commits on that
+    worktree's branch); Q-15 and PR-5 (a logging facade so `--debug` can show the walker's
+    reasons; not blocking).
+  - PORT_MAP.md: `pattern.rs` (P11.11a), `flags/config.rs` (P11.11b, P11.12), `logger.rs`,
+    `walkdir-2.5.0/src/tests/` (P11.9b, suite `walkdir`), the task ids of `flags/parse.rs`,
+    `lowargs.rs`, `defs.rs`, `hiargs.rs`, `main.rs`; `haystack.rs` goes from done to in
+    progress and `search.rs` gains P11.12 (their log lines); bstr's `io.rs` says what replaces
+    `for_byte_line`; `human.rs` names P11.9a.
+  - TESTING.md: every waiting rgtest now names its task (P11.9a 19, P11.10 12, P11.11a 8 and
+    a command, P11.11b 2, P11.13 4; 4 stay for P11.14 and P11.15), method step 11 and a
+    section 4 bullet on access times, the planned case files and suites.
+  - PROGRESS.md: the "Stubs" rows name P11.9a, P11.11a and P11.11b (the `STUB` comments in the
+    code still say P11.9 and P11.11; each task removes its own). CLAUDE.md: the Git line names
+    the worktree exception (A-16). README.md: the status line. SCOPE.md: read, not changed (no
+    tier moves; the `--sort` row already says `created` is not possible).
+- How the tasks were written (A-16: "do not guess, check against the reference"):
+  - Read: `core/flags/defs.rs` (the 24 flags' updates and tests), `lowargs.rs`,
+    `hiargs.rs`, `parse.rs`, `config.rs`, `logger.rs`, `messages.rs`, `main.rs`,
+    `haystack.rs`, `search.rs`; `cli/src/pattern.rs`; `ignore/src/walk.rs`, `types.rs`;
+    `walkdir-2.5.0/src/tests/recursive.rs` and `util.rs`; bstr's `io.rs`; every waiting
+    rgtest; every `log::` call in the ripgrep crates. Compared with the Lean tree: `HiArgs`,
+    `LowArgs`, `Parse`, `Main`, `Haystack`, `Messages`, `Walkdir`, `Ignore/IO/Walk`,
+    `Ignore/Types`, `Tests/Flags`, `Tests/Walk`. Most of the plumbing exists (PLAN.md lists it).
+  - Run on rg 15.2.0 (as the harness runs a case): `-L` with loops, self links, dangling
+    links and a loop seen only at the second level; `--max-filesize` limits and invalid
+    values; `--sort`/`--sortr` by path (component order: `--sortr path` lists `a+` before
+    `a/b`), by time (stdin last ascending, first descending), several roots, `--sort created`
+    (sorts on tmpfs; the port cannot, D-027); `--type-add`/`--type-clear`/`--type-list`,
+    `--iglob`, `--ignore-file` (never case-insensitive; `--no-ignore` keeps it); `-f` edge
+    cases (empty file, empty line, CRLF, invalid UTF-8, stdin twice, a directory); the
+    configuration file (comments, trimming, order, `--no-config`, missing file, bad value,
+    `--help` in it: exit 101, an invalid UTF-8 line); `--no-ignore-messages` with a bad
+    `.ignore` glob (leangrep prints the same message today); `--debug`/`--trace` stderr per
+    mode; the similar-flag suggestions of 15 names.
+  - `/tmp` is `noatime` on this machine, so atimes do not move on reads here; the case files
+    set future atimes so they hold on `relatime` too (TESTING.md section 4).
+- Tests: none changed. For the record: `lake build`: `Build completed successfully (343
+  jobs).`; `scripts/lint.sh`: `lint: ok`; `scripts/difftest.sh testdata/diff/later.sh`:
+  `difftest: 0 passed, 1 failed` (the `-L` case, P11.9a). `lake test` was not run: nothing but
+  `.md` files changed since session 101, whose entry has its results.
+- Not done, open problems:
+  - Q-15 (PR-5) is open; no task waits for it.
+  - Estimates, not measurements: the case floors (45, 45, 30, 30, 20, 20) and the `walkdir`
+    floor of 150 checks (the 37 tests hold 195 assertions besides the `metadata()` ones).
+  - The size of P11.11a's `-f` measurement (100,000 and more literals) may make leangrep slow;
+    the task says to record it, not to fix it.
+- Stubs: unchanged but for the renamed rows. Performance notes: none added.
+- Next: **P11.9a**. In a parallel run, P11.9a, P11.9b, P11.10, P11.11a and P11.11b may start
+  at once in separate worktrees; P11.12 after P11.11b; P11.13 last (PLAN.md "Parallelism").

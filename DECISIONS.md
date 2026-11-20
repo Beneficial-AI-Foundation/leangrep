@@ -322,6 +322,11 @@ UTF-16 BOM support to be added later (A-4; SCOPE.md later tier; PLAN.md P11.14).
 Decided by the user (A-5). Sessions commit to `main`. They do not push and do not create
 branches. The user will say when to start branching. (The planning commits were first made on
 a branch named `planning`, which was renamed to `main` after this answer.)
+- **Amended in session 102 (A-16).** The user's request for P11.9 to P11.13 says implementer
+  agents will run them in separate git worktrees that branch from the committed `main`. In
+  such a run an implementer commits on the branch of its worktree (it still does not push or
+  make other branches), and the coordinator merges into `main`; PLAN.md "Parallelism" says
+  how. A session outside such a run still commits directly to `main`.
 
 ### D-020 No Mathlib, CsLib or Batteries in the port
 
@@ -660,11 +665,92 @@ strategy of `meta` that the port does not have.
   to the byte (`later-search.sh`).
 - **What differs.** Only whether a pattern of the first kind builds under a limit smaller than
   its NFA. With the default 100 MiB that needs literal patterns of megabytes, from many `-e`
-  or from `-f` (P11.11) with a long word list.
+  or from `-f` (P11.11a, which measures it) with a long word list.
 - **Decision.** A known divergence (TESTING.md), not matched now: matching it needs the
   prefix literal extraction of `regex-syntax/src/hir/literal.rs`, `util/prefilter/`'s
   `prefixes` and `Choice::new`, which are Phase 12 work, as for D-022. No case file uses a
   pattern of the first kind with `--regex-size-limit`.
+
+### D-027 Walker, filter, input, configuration and diagnostic flags: what to keep, what differs
+
+Made in session 102 (planning) from the user's request (A-16), for PLAN.md P11.9a to P11.13.
+Every fact below was read in `reference/` or seen on rg 15.2.0, run as `scripts/difftest.sh`
+runs a case. Read: `core/flags/defs.rs` (the 24 flags' updates and tests), `lowargs.rs`
+(`SortMode`, `supported`), `hiargs.rs` (`from_low_args`, `sort`, `walk_builder`, `State`,
+`Patterns`, `Paths`, `types`, `globs`, the log lines), `parse.rs` (all), `config.rs`,
+`logger.rs`, `messages.rs`, `main.rs` (`search`, `files`, `types`), `haystack.rs`,
+`search.rs`; `cli/src/pattern.rs`; `ignore/src/walk.rs` (`add_ignore`, `skip_entry`,
+`skip_filesize`), `types.rs` (`definitions`, `clear`, `add_def`); `walkdir-2.5.0/src/tests/`;
+bstr's `io.rs` (`for_byte_line`); the rgtests TESTING.md lists for these tasks; every
+`log::` call in the ripgrep crates. Compared with the Lean tree: what `HiArgs`, the walker,
+`Messages` and `Types` already carry (PLAN.md lists it).
+
+- **Most of the plumbing exists.** P8.5 ported the walker options and P9.4 the `HiArgs`
+  fields, so P11.10 is the eleven `update`s and tests, and P11.9a adds only `sort`,
+  `SortMode::supported` and the five `update`s.
+- **`--sort created` is "not supported" in the port.** Lean's `IO.FS.Metadata` has no creation
+  time (SCOPE.md already says so). Rust's `SortMode::supported` returns "sorting by creation
+  time isn't supported" when `created()` fails; the port always takes that branch, so
+  `--sort created` exits 2. rg on Linux reads a birth time through `statx` and sorts (seen on
+  tmpfs). A known divergence (a TESTING.md row in P11.9a), not matched: it needs `statx`
+  through FFI (D-014's kind of gap).
+- **`--sortr path` compares components.** `HiArgs::sort` reverses `Path::cmp`, which compares
+  component sequences, not bytes: rg lists `a+` before `a/b` with `--sortr path`. Ascending
+  `path` is the walker's per-directory name sort, which is bytewise. Both sorts are stable;
+  a haystack without metadata (stdin) sorts last ascending and first descending.
+- **Access times in the harness.** Both binaries run in the same directory one after the
+  other. On a `relatime` mount the first one's reads can move atimes the second sorts by, so
+  the case files set each atime to a future date, which `relatime` never moves. The two
+  rgtests that search files sorted by access time (`sort_accessed`, `sortr_accessed`) get the
+  same lines added to their setup (a deviation from Rust's setup, for the harness only).
+- **walkdir's own tests get a task (P11.9b).** PORT_MAP.md listed them for P11.9 without a
+  "done when". 37 of the 48 test what the port has; 11 test options not ported (`max_open`,
+  `contents_first`, `same_file_system`, `filter_entry`, `sort_by`, `follow_root_links(false)`)
+  or Rust traits. They are the direct check of `-L`'s loop detection by `realPath` (D-014).
+- **`--ignore-file` is never case-insensitive.** `add_ignore` builds its matcher without the
+  builder's `ignore_case_insensitive` (`walk.rs:754`), and the port's `addIgnore` does the
+  same. `--no-ignore` leaves `--ignore-file` on; `--no-ignore-files` turns it off.
+- **`-f`.** Lines as bstr's `for_byte_line` gives them (`\n` and `\r\n` stripped, a last line
+  without a newline counts); the empty file means no pattern (exit 1), an empty line the
+  empty pattern (every line matches). `pattern_from_os` is not ported (D-008).
+- **A configuration line that is not UTF-8 is reported and left out.** On Unix rg keeps it as
+  an `OsString` argument; the port's arguments are `String` (D-008, A-8). Rust has the other
+  behaviour too, for systems whose arguments must be Unicode (`config.rs:164`, the non-Unix
+  `error` test), and the port takes it. A known divergence (a TESTING.md row in P11.11b); it
+  belongs with P11.15 (arguments that are not UTF-8).
+- **`--help` in the configuration file.** rg's second parse sets the special mode, and
+  `HiArgs::from_low_args` then panics on its `assert_eq!` (exit 101). The port's
+  `fromLowArgs` already returns that as an error (exit 2). A known divergence (a TESTING.md
+  row in P11.11b), not matched: a panic is not a placeholder for behaviour to copy.
+- **Logging: the `core` crate's lines only.** rg's `--debug` and `--trace` go through the
+  `log` crate, a global facade every crate calls. The port logs the lines of `core`
+  (`config.rs`, `parse.rs`, `hiargs.rs` but its PCRE2 and hyperlink lines, `haystack.rs`,
+  `search.rs`) through a new `Core/Logger.lean`. The other crates' lines are not ported: in
+  the pure core they cannot be (D-005), and the IO modules of other crates would need a
+  facade below `core`. This is enough for D-015, which compares only whether stderr is
+  empty: every run that gets past the special modes logs from `config.rs` or `parse.rs`
+  first, and `--debug --version` logs nothing in both. Extending it is PR-5, asked as Q-15.
+- **Suggestions.** `find_similar_names` compares a Jaccard index with `0.4` in `f64`; the port
+  compares `5 * intersection ≥ 2 * union` in `Nat`, which decides the same for every pair of
+  counts (only 2/5 is that close to 0.4). The expected lists in P11.12 were printed by rg.
+- **Splits (rule 7).** P11.9 became P11.9a (flags, sorting) and P11.9b (walkdir's tests);
+  P11.11 became P11.11a (`-f`, `pattern.rs`) and P11.11b (`config.rs`, messages, buffering).
+  Each half is one Rust area with its own suite and case file, and the halves can run in
+  parallel. P11.12 depends on P11.11b, whose `parseLow` and `Config.lean` it logs from.
+- **The four rgtests that need two tasks** (`f1138_no_ignore_dot`, `f1414_no_require_git`,
+  `f1420_no_ignore_exclude`, `f1466_no_ignore_files`: `--sort path` with a P11.10 flag) move
+  to P11.13, so P11.9a and P11.10 do not depend on each other.
+- **Parallel runs.** The coordinator may run P11.9a, P11.9b, P11.10, P11.11a and P11.11b in
+  separate worktrees. To keep merges mechanical, rows several tasks would share (PORT_MAP.md
+  `flags/defs.rs`, `flags/hiargs.rs`, the `misc.rs`, `feature.rs`, `regression.rs` rows,
+  and `Defs.lean`'s header counts) are left as they are by those tasks and rewritten by
+  P11.13 from their PROGRESS.md entries. Rule 9 still holds: their status does not change
+  until P11.13 (the two flag rows stay `in progress`, the test-file rows `done`).
+- **Task lines changed by this decision** (CLAUDE.md rule 4; A-16 asked for them): the
+  one-line P11.9 to P11.13 of session 0 became PLAN.md's P11.9a, P11.9b, P11.10, P11.11a,
+  P11.11b, P11.12 and P11.13, each with its own "done when". P11.9 no longer names the four
+  `walk.rs` tests (P8.5 ported them). P11.13's line now names the four rgtests above and the
+  four that stay waiting for P11.14 and P11.15.
 
 ## 3. Proposals and open questions
 
@@ -737,11 +823,21 @@ strategy of `meta` that the port does not have.
 - **A-15 (Q-14, PR-4; session 96, after the plan was written).** Option A: the printer's
   sinks read a clock through a monad class; `sinkImpl` gains the binder. D-005 has the
   bullet.
+- **A-16 (session 102, a planning session).** In the user's words: "update the .md files to
+  include new phases, properly specified, that includes P11.9 until P11.13", and again: "Do
+  not guess how to implement them, always check against the reference before proposing how to
+  implement." P11.14 and P11.15 were out of the request and are unchanged. PLAN.md specifies
+  the five tasks as seven (P11.9a, P11.9b, P11.10, P11.11a, P11.11b, P11.12, P11.13; rule 7),
+  with a "Parallelism" table for running them in separate worktrees; D-027 records what was
+  read and seen. Nothing in them waits for the user: Q-15 asks about an extension only.
+  The same request says the tasks will be run by implementer agents in separate git
+  worktrees branched from the committed `main`: the branching D-019 left to the user (D-019
+  amended).
 
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-15.
+the answer.` Numbering continues from Q-16.
 
 - **Q-11 (SCOPE.md, `--hyperlink-format`).** Should the port accept `--hyperlink-format`
   with an empty value or `none`? Both turn hyperlinks off, which is the only thing the port
@@ -749,6 +845,13 @@ the answer.` Numbering continues from Q-15.
   `r428_color_context_path` passes `--hyperlink-format=`; until this is answered it counts
   as not applicable, and the same command without the flag is in
   `testdata/diff/later-color.sh` (session 77, P11.2). Nothing else waits for the answer.
+- **Q-15 (D-027, PR-5, `--debug`).** P11.12 ports the `--debug` and `--trace` lines of rg's
+  `core` crate only. rg also logs from the walker (`ignoring PATH: ...`, the reason a file is
+  skipped, which rg's "No files were searched" message points users to), the gitignore
+  reader, the searcher and the regex engine. Should the port add the IO-side ones (walker,
+  gitignore reader, stdin probe) through a small logging module below `core`, as PR-5
+  proposes? Nothing waits for the answer: P11.12 is complete without it, and the output the
+  difftests compare is the same either way (D-015).
 
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15.)
 
@@ -871,3 +974,23 @@ and P11.8b need one.
 - Whichever is chosen, P11.8a also adds what `Printer/Api.lean`'s header already announces
   (a `stats` getter in `PrinterApi`), and P11.8b adds `json` to `Api` beside `standard` and
   `summary`, with the same `PrinterApi` shape: two additions this proposal asks for too.
+
+### PR-5 A logging facade below the crates, for `--debug`   (2026-11-19, session 102, status: proposed, asked as Q-15)
+
+rg's `--debug` and `--trace` print through the `log` crate, which every ripgrep crate calls.
+PLAN.md P11.12 ports only the `core` crate's lines (D-027): a `Core/Logger.lean` that the
+other crates cannot import without depending on `core`. The most useful lines it leaves out
+are the walker's (`ignore/src/walk.rs:1998`, `:2011`, `:2014`: why a file was skipped,
+which `eprint_nothing_searched` tells users to look for with `--debug`).
+
+- **Option A, a facade module (proposed).** A small module below every crate, for example
+  `Leangrep/Log/IO.lean` (the IO fence of D-005 allows a file under an `IO/` directory),
+  holding the level and `debug`/`trace` as `IO` functions; `Core/Logger.lean` sets the level
+  and the format, and the IO modules of other crates log through it: `Ignore/IO/Walk.lean`
+  (`skip_filesize`, `should_skip_entry`), `Ignore/IO/Gitignore.lean` (`gitignore.rs:409`),
+  `Leangrep/Cli.lean` (`is_readable_stdin`, `cli/src/lib.rs:184-245`), `Searcher/IO.lean`
+  (`searcher/mod.rs:697`, `:711`). The pure core still logs nothing. Cost: one module (not in
+  CLAUDE.md's crate table, which would gain a row), about 15 call sites, no change to any
+  `Api.lean`. It would be a task after P11.12, or part of P11.13.
+- **Option B, as planned.** `core`'s lines only. stderr text is not compared (D-015), so no
+  test tells the two apart.
