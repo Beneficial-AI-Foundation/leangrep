@@ -5,7 +5,9 @@ Port of `regex-automata-0.4.15/src/util/sparse_set.rs`: a set of state IDs below
 capacity that keeps insertion order, with constant-time insert, membership and clear.
 
 Deliberate differences from Rust:
-- Methods that change the set return the new set (and `insert` also Rust's `bool`).
+- Methods that change the set return the new set (and `insert` also Rust's `bool`). `add` is
+  the second half of `insert`, after its `contains` test, for a caller that tests first and
+  so allocates no pair (the PikeVM, P12.3).
 - Not ported: `memory_usage`, the iterator type (`iter` is the array of members in insertion
   order).
 -/
@@ -36,19 +38,22 @@ def new (capacity : Nat) : SparseSet := ({ len := 0, dense := #[], sparse := #[]
 def capacity (self : SparseSet) : Nat := self.dense.size
 def isEmpty (self : SparseSet) : Bool := self.len == 0
 
-def contains (self : SparseSet) (id : StateID) : Bool :=
+@[inline] def contains (self : SparseSet) (id : StateID) : Bool :=
   let index := self.sparse[id.asUsize]!
   index.asUsize < self.len && self.dense[index.asUsize]! == id
 
+/-- Add `id`, which is not a member: Rust's `insert` after its `contains` test. For a caller
+that tests first, since a pair (`insert`) is a heap cell in Lean. -/
+@[inline] def add (self : SparseSet) (id : StateID) : SparseSet :=
+  let i := self.len
+  if i < self.capacity then
+    { len := i + 1, dense := self.dense.set! i id,
+      sparse := self.sparse.set! id.asUsize (StateID.newUnchecked i) }
+  else panic! s!"{i} exceeds capacity of {self.capacity} when inserting {repr id}" -- unreachable: the set is sized to the NFA's state count
+
 /-- Insert `id`; the `Bool` says whether it was new. -/
 def insert (self : SparseSet) (id : StateID) : SparseSet × Bool :=
-  if self.contains id then (self, false)
-  else
-    let i := self.len
-    if i < self.capacity then
-      ({ len := i + 1, dense := self.dense.set! i id,
-         sparse := self.sparse.set! id.asUsize (StateID.newUnchecked i) }, true)
-    else panic! s!"{i} exceeds capacity of {self.capacity} when inserting {repr id}" -- unreachable: the set is sized to the NFA's state count
+  if self.contains id then (self, false) else (self.add id, true)
 
 /-- The members in insertion order. -/
 def iter (self : SparseSet) : Array StateID := self.dense.extract 0 self.len

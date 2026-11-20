@@ -15,17 +15,35 @@ Deliberate differences from Rust:
 - Order: Lean needs a definition before its use, so much of the file runs the other way
   from `pikevm.rs`. The `PikeVM` structure comes before its `Builder`, whose `build*`
   methods go callee first (`build_from_nfa`, `build_many`, `build`). `FollowEpsilon`,
-  `SlotTable`, `ActiveStates` and `Cache` (last in Rust) come before the `PikeVM` methods.
+  `SlotTable`, `ActiveStates` and `Cache` (last in Rust) come before the `PikeVM` methods,
+  with this port's `Slot` and `SearchState` (below).
   Of those, the private search helpers come first, callee before caller
   (`epsilon_closure_explore`, `epsilon_closure`, `next`, `nexts`, `start_config`,
   `search_imp`, `search_slots_imp`), then `search_slots` and `search`, then `is_match`,
   `find` and `captures`, which Rust puts first, and the iterators last.
 - The search functions run in `StateM Cache` (Rust: a `&mut Cache` argument). `search_slots`
   takes the slots and returns them filled with the result.
-- `epsilon_closure` takes the slots of the state it starts from as a copy (Rust: a slice into
-  the current slot table, or the always-absent tail of the next one). Every slot the closure
-  writes it restores before it returns, so the copy and the slice end up the same. The
-  always-absent slots are a new array of `none`s.
+- The search allocates nothing per byte (P12.3; the Unicode word-boundary assertions of
+  `Util/Look.lean` still do), which shapes its helpers; Rust writes through `&mut`
+  references and slices, where Lean returns new values:
+  - `search_imp` takes the cache apart into one flat `SearchState` that every helper takes
+    and returns (a tuple of results would be a new heap cell per call), and puts it back
+    together at the end. Its loop is `searchLoop`, and `nexts` loops in `nexts.go`.
+  - Each helper updates the state once per path and reads it through borrowing, non-inlined
+    tests (`nextContains`, `currIsEmpty`, `matched`) before it branches: otherwise Lean
+    allocates the updated state instead of reusing it.
+  - Slots inside the PikeVM are numbers, 0 for none and the offset plus one for some offset
+    (`Slot`), and the closure's stack frames are numbers too (`FollowEpsilon`): `Option Nat`
+    and a frame constructor would be heap cells. The caller's slots are written once, when
+    the search ends with a match, from the copy `nexts` keeps in `matchSlots` (Rust copies
+    them at every match it sees, which gives the same result).
+  - Rust's slot slices are offsets into the tables (`for_state` is `sid * slotsPerState`,
+    `all_absent` the last `slotsForCaptures` slots). The closure always reads `currTable`
+    and adds to `next`; the start closure, which Rust adds to `curr` from `next`'s
+    always-absent slots, runs between two swaps of `curr` and `next`. `nexts` walks the
+    occupied prefix of `curr`'s `dense` array where Rust iterates the set.
+  - A sparse transition is looked up by `sparseMatchesAt`, which gives a number, not an
+    `Option StateID`; `SparseSet.add` inserts without returning a pair.
 - `Config` has no prefilter (Phase 12, D-013); the search loop's prefilter skip is left out.
 - `build_from_nfa` does not check that the Unicode word data is available: it always is
   (`Util/Look.lean`).
@@ -91,19 +109,39 @@ def thompson? (self : Builder) (config : Thompson.Config) : Builder :=
 
 end PikeVM.Builder
 
-/-- A frame of the explicit stack of the epsilon closure. -/
-inductive PikeVM.FollowEpsilon where
-  /-- Explore the epsilon transitions of this state. -/
-  | explore (sid : StateID)
-  /-- Put `offset` back into capture slot `slot`. -/
-  | restoreCapture (slot : Nat) (offset : Option Nat)
-  deriving Inhabited
+namespace PikeVM.FollowEpsilon
 
-/-- The capture slots of every active state, `slotsPerState` per state, followed by room for
-one more set of slots (the always-absent ones). Only the first `slotsForCaptures` slots of
-each state are used in a search: as many as the caller asked for. -/
+/-- A frame of the explicit stack of the epsilon closure is a number: a constructor with a
+field is a heap cell in Lean, and the closure pushes a frame for every alternative.
+`explore sid` (explore the epsilon transitions of `sid`) is `2 * sid`. -/
+@[inline] def explore (sid : StateID) : Nat := 2 * sid.asUsize
+
+/-- `restoreCapture slot offset` (put `offset` back into capture slot `slot`) is two entries:
+the offset as the slot table holds it (`Slot`), under `2 * slot + 1`. -/
+@[inline] def restoreCapture (slot : Nat) : Nat := 2 * slot + 1
+
+end PikeVM.FollowEpsilon
+
+namespace PikeVM.Slot
+
+/-- A capture slot as the slot table holds it: `0` for none and `offset + 1` for
+`some offset`, the trick of Rust's `Option<NonMaxUsize>`. In Lean `some offset` is a heap
+cell, and the closure writes an offset at every capture transition. -/
+@[inline] def encode : Option Nat → Nat
+  | none => 0
+  | some offset => offset + 1
+
+@[inline] def decode (slot : Nat) : Option Nat := if slot == 0 then none else some (slot - 1)
+
+end PikeVM.Slot
+
+/-- The capture slots of every active state (`Slot`s), `slotsPerState` per state, followed by
+room for one more set of slots (the always-absent ones). Only the first `slotsForCaptures`
+slots of each state are used in a search: as many as the caller asked for. Rust's `for_state`
+and `all_absent` are slices; here a search computes where they start: `sid * slotsPerState`,
+and the last `slotsForCaptures` slots, which no state's slots reach. -/
 structure PikeVM.SlotTable where
-  table : Array (Option Nat) := #[]
+  table : Array Nat := #[]
   slotsPerState : Nat := 0
   slotsForCaptures : Nat := 0
   deriving Inhabited
@@ -114,25 +152,10 @@ def reset (_ : SlotTable) (re : PikeVM) : SlotTable :=
   let slotsPerState := re.nfa.groupInfo.slotLen
   let slotsForCaptures := max slotsPerState (re.nfa.patternLen * 2)
   let len := re.nfa.states.size * slotsPerState + slotsForCaptures
-  { table := Array.replicate len none, slotsPerState, slotsForCaptures }
+  { table := Array.replicate len 0, slotsPerState, slotsForCaptures }
 
 def setupSearch (self : SlotTable) (capturesSlotLen : Nat) : SlotTable :=
   { self with slotsForCaptures := capturesSlotLen }
-
--- ponytail: `forState` copies a state's slots out of the table for every byte transition,
--- and `setForState` writes them back through a `List.range` fold; Rust passes a slice. Pass
--- the table and an offset into `epsilonClosure` and write in place (Phase 12).
-
-/-- A copy of the slots of state `sid`. -/
-def forState (self : SlotTable) (sid : StateID) : Array (Option Nat) :=
-  let i := sid.asUsize * self.slotsPerState
-  self.table.extract i (i + self.slotsForCaptures)
-
-/-- Overwrite the slots of state `sid` with `slots` (Rust: `copy_from_slice`). -/
-def setForState (self : SlotTable) (sid : StateID) (slots : Array (Option Nat)) : SlotTable :=
-  let i := sid.asUsize * self.slotsPerState
-  let table := (List.range self.slotsForCaptures).foldl (fun t j => t.set! (i + j) slots[j]!) self.table
-  { self with table }
 
 end PikeVM.SlotTable
 
@@ -155,10 +178,10 @@ def setupSearch (self : ActiveStates) (capturesSlotLen : Nat) : ActiveStates :=
 
 end PikeVM.ActiveStates
 
-/-- The mutable state of a search: the closure's stack and the current and next active
-states. A cache must come from the PikeVM it is used with. -/
+/-- The mutable state of a search: the closure's stack (of `FollowEpsilon` frames) and the
+current and next active states. A cache must come from the PikeVM it is used with. -/
 structure PikeVM.Cache where
-  stack : Array FollowEpsilon
+  stack : Array Nat
   curr : ActiveStates
   next : ActiveStates
   deriving Inhabited
@@ -170,11 +193,53 @@ def new (re : PikeVM) : Cache := { stack := #[], curr := .new re, next := .new r
 def reset (self : Cache) (re : PikeVM) : Cache :=
   { self with curr := self.curr.reset re, next := self.next.reset re }
 
+/-- Empties the stack (keeping its room, as Rust's `clear`) and the active states. -/
 def setupSearch (self : Cache) (capturesSlotLen : Nat) : Cache :=
-  { stack := #[], curr := self.curr.setupSearch capturesSlotLen,
+  { stack := self.stack.shrink 0, curr := self.curr.setupSearch capturesSlotLen,
     next := self.next.setupSearch capturesSlotLen }
 
 end PikeVM.Cache
+
+/-- The cache taken apart for one search (Rust destructures `Cache` the same way), with the
+match `nexts` saw. Every search helper takes it and gives it back: Lean gives several
+results as a tuple, a new heap cell for every call, where a structure that only its user
+holds is updated where it stands. `curr` and `next` are flattened so that the closure can
+change one table while it writes the other. The closure always reads `currTable` and adds
+to `next`; the start closure, which Rust adds to `curr`, runs between two `swap`s. -/
+structure PikeVM.SearchState where
+  stack : Array Nat
+  currSet : SparseSet
+  currTable : Array Nat
+  nextSet : SparseSet
+  nextTable : Array Nat
+  /-- The pattern of the last match `nexts` saw at this position, plus one; 0 for none (Rust:
+  its return value). -/
+  pid : Nat
+  /-- The slots of the last match seen (Rust: `nexts` copies them into the caller's slots;
+  here they are decoded into those once, when the search ends with a match). -/
+  matchSlots : Array Nat
+
+namespace PikeVM.SearchState
+
+/-- Whether `next` holds `sid`. This and the next two read `st` without taking it apart (not
+inlined, `st` borrowed): a function that gives `st` back unchanged on one path and updates
+it on another must not take it apart before it branches, or Lean allocates the update
+instead of reusing `st`. -/
+@[noinline] def nextContains (st : @& SearchState) (sid : StateID) : Bool :=
+  st.nextSet.contains sid
+
+/-- Whether `curr` is empty. -/
+@[noinline] def currIsEmpty (st : @& SearchState) : Bool := st.currSet.isEmpty
+
+/-- `pid`. -/
+@[noinline] def matched (st : @& SearchState) : Nat := st.pid
+
+end PikeVM.SearchState
+
+/-- `curr` and `next` change places (Rust: `mem::swap`). -/
+@[inline] def PikeVM.SearchState.swap (st : SearchState) : SearchState :=
+  { st with currSet := st.nextSet, currTable := st.nextTable,
+            nextSet := st.currSet, nextTable := st.currTable }
 
 namespace PikeVM
 
@@ -196,104 +261,126 @@ def getNfa (self : PikeVM) : NFA := self.nfa
 
 /-! ### The search -/
 
+/-- `dst[dstOff + j] := src[srcOff + j]` for `j < n` (Rust: `copy_from_slice`). -/
+def copySlots (src : @& Array Nat) (srcOff : Nat) (dst : Array Nat) (dstOff : Nat) :
+    Nat → Array Nat
+  | 0 => dst
+  | j + 1 => copySlots src srcOff (dst.set! (dstOff + j) src[srcOff + j]!) dstOff j
+
+/-- Push an `explore` frame for each of `alternates[1:i]`, the last first (Rust:
+`stack.extend(alternates[1..].iter().rev()...)`, with `i` the length). -/
+def pushAlternates (alternates : @& Array StateID) (stack : Array Nat) : Nat → Array Nat
+  | 0 | 1 => stack
+  | i + 1 => pushAlternates alternates (stack.push (FollowEpsilon.explore alternates[i]!)) i
+
+/-- `SparseTransitions.matchesAt`, giving the target state's ID plus one, or 0: an
+`Option StateID` would be a heap cell for every byte that moves a thread. -/
+def sparseMatchesAt (sparse : @& SparseTransitions) (haystack : @& ByteArray) (pos : Nat) :
+    Nat :=
+  if h : pos < haystack.size then go haystack[pos] 0 else 0
+where
+  go (byte : UInt8) (i : Nat) : Nat :=
+    if h : i < sparse.transitions.size then
+      let t := sparse.transitions[i]
+      if t.start > byte then 0
+      else if t.matchesByte byte then t.next.asUsize + 1
+      else go byte (i + 1)
+    else 0
+
 /-- The epsilon transitions out of `sid`, one path at a time, adding every state reached to
-`next` (once) with the slots it was reached with. The paths not taken are pushed on the
-stack, the preferred one last, so they are explored in priority order. -/
-def epsilonClosureExplore (self : PikeVM) (stack : Array FollowEpsilon)
-    (currSlots : Array (Option Nat)) (next : ActiveStates) (input : Input) (pos : Nat)
-    (sid : StateID) : Array FollowEpsilon × Array (Option Nat) × ActiveStates := Id.run do
-  let mut stack := stack
-  let mut currSlots := currSlots
-  let mut next := next
-  let mut sid := sid
-  repeat
-    let (set, inserted) := next.set.insert sid
-    next := { next with set }
-    if !inserted then break
-    match self.nfa.state sid with
-    | .fail | .match _ | .byteRange _ | .sparse _ =>
-      next := { next with slotTable := next.slotTable.setForState sid currSlots }
-      break
-    | .look look n =>
-      if !self.nfa.lookMatcher.matches look input.haystack pos then break
-      sid := n
-    | .union alternates =>
-      match alternates[0]? with
-      | none => break
-      | some first =>
-        sid := first
-        for i in [1:alternates.size] do
-          stack := stack.push (.explore alternates[alternates.size - i]!)
-    | .binaryUnion alt1 alt2 =>
-      sid := alt1
-      stack := stack.push (.explore alt2)
-    | .capture n _ _ slot =>
-      let slot := slot.asUsize
-      if slot < currSlots.size then
-        stack := stack.push (.restoreCapture slot currSlots[slot]!)
-        currSlots := currSlots.set! slot (some pos)
-      sid := n
-  return (stack, currSlots, next)
+`next` (once) with the slots it was reached with: those at `currTable[off:off + n]`
+(`n` = `slotsForCaptures`, `sps` = `slotsPerState`). The paths not taken are pushed on the
+stack, the preferred one last, so they are explored in priority order. Each branch updates
+`st` once, `sid`'s insertion included (Rust inserts before it looks at the state): an update
+built on an earlier one in the same function makes Lean allocate a new structure instead of
+reusing the old one. -/
+partial def epsilonClosureExplore (self : PikeVM) (input : Input) (pos off n sps : Nat)
+    (st : SearchState) (sid : StateID) : SearchState :=
+  if st.nextContains sid then st else
+  match self.nfa.state sid with
+  | .fail | .match _ | .byteRange _ | .sparse _ =>
+    { st with
+      nextSet := st.nextSet.add sid
+      nextTable := copySlots st.currTable off st.nextTable (sid.asUsize * sps) n }
+  | .look look next =>
+    let st := { st with nextSet := st.nextSet.add sid }
+    if !self.nfa.lookMatcher.matches look input.haystack pos then st
+    else self.epsilonClosureExplore input pos off n sps st next
+  | .union alternates =>
+    if h : 0 < alternates.size then
+      let st := { st with
+        nextSet := st.nextSet.add sid
+        stack := pushAlternates alternates st.stack alternates.size }
+      self.epsilonClosureExplore input pos off n sps st alternates[0]
+    else { st with nextSet := st.nextSet.add sid }
+  | .binaryUnion alt1 alt2 =>
+    let st := { st with
+      nextSet := st.nextSet.add sid
+      stack := st.stack.push (FollowEpsilon.explore alt2) }
+    self.epsilonClosureExplore input pos off n sps st alt1
+  | .capture next _ _ slot =>
+    let slot := slot.asUsize
+    let st := if slot < n then
+        { st with
+          nextSet := st.nextSet.add sid
+          stack := (st.stack.push st.currTable[off + slot]!).push (FollowEpsilon.restoreCapture slot)
+          currTable := st.currTable.set! (off + slot) (Slot.encode (some pos)) }
+      else { st with nextSet := st.nextSet.add sid }
+    self.epsilonClosureExplore input pos off n sps st next
 
 /-- Add every state reachable from `sid` by epsilon transitions at `pos` to `next`, in
-priority order, each with its capture slots. `currSlots` comes back as it was given. -/
-def epsilonClosure (self : PikeVM) (stack : Array FollowEpsilon)
-    (currSlots : Array (Option Nat)) (next : ActiveStates) (input : Input) (pos : Nat)
-    (sid : StateID) : Array FollowEpsilon × Array (Option Nat) × ActiveStates := Id.run do
-  let mut stack := stack.push (.explore sid)
-  let mut currSlots := currSlots
-  let mut next := next
-  repeat
-    match stack.back? with
-    | none => break
-    | some frame =>
-      stack := stack.pop
-      match frame with
-      | .restoreCapture slot offset => currSlots := currSlots.set! slot offset
-      | .explore sid =>
-        (stack, currSlots, next) := self.epsilonClosureExplore stack currSlots next input pos sid
-  return (stack, currSlots, next)
+priority order, each with its capture slots, starting from those at `currTable[off:off + n]`,
+which come back as they were. -/
+partial def epsilonClosure (self : PikeVM) (input : Input) (pos off n sps : Nat)
+    (st : SearchState) (sid : StateID) : SearchState :=
+  go { st with stack := st.stack.push (FollowEpsilon.explore sid) }
+where
+  go (st : SearchState) : SearchState :=
+    let size := st.stack.size
+    if size == 0 then st else
+    let frame := st.stack[size - 1]!
+    if frame % 2 == 1 then
+      let offset := st.stack[size - 2]!
+      go { st with stack := st.stack.pop.pop, currTable := st.currTable.set! (off + frame / 2) offset }
+    else
+      let st := { st with stack := st.stack.pop }
+      go (self.epsilonClosureExplore input pos off n sps st (StateID.newUnchecked (frame / 2)))
 
 /-- Step the active state `sid` over the byte at `pos`: if it matches, follow the epsilon
-closure of its target into `next` at `pos + 1`. A match state gives its pattern. -/
-def next (self : PikeVM) (stack : Array FollowEpsilon) (currSlotTable : SlotTable)
-    (next : ActiveStates) (input : Input) (pos : Nat) (sid : StateID) :
-    Option PatternID × Array FollowEpsilon × ActiveStates :=
-  let follow (target : StateID) :=
-    let (stack, _, next) :=
-      self.epsilonClosure stack (currSlotTable.forState sid) next input (pos + 1) target
-    (none, stack, next)
+closure of its target into `next` at `pos + 1`, from the slots of `sid` in `currTable`. A
+match state gives its pattern. -/
+@[inline] def next (self : PikeVM) (input : Input) (pos n sps : Nat) (st : SearchState)
+    (sid : StateID) : Option PatternID × SearchState :=
+  let off := sid.asUsize * sps
   match self.nfa.state sid with
-  | .fail | .look .. | .union _ | .binaryUnion .. | .capture .. => (none, stack, next)
+  | .fail | .look .. | .union _ | .binaryUnion .. | .capture .. => (none, st)
   | .byteRange trans =>
-    if trans.matchesAt input.haystack pos then follow trans.next else (none, stack, next)
+    if trans.matchesAt input.haystack pos then
+      (none, self.epsilonClosure input (pos + 1) off n sps st trans.next)
+    else (none, st)
   | .sparse sparse =>
-    match sparse.matchesAt input.haystack pos with
-    | some nextSid => follow nextSid
-    | none => (none, stack, next)
-  | .match pid => (some pid, stack, next)
+    let target := sparseMatchesAt sparse input.haystack pos
+    if target == 0 then (none, st)
+    else (none, self.epsilonClosure input (pos + 1) off n sps st (StateID.newUnchecked (target - 1)))
+  | .match pid => (some pid, st)
 
-/-- Step every active state of `curr`, in priority order, into `next`. On a match, copy the
-matching state's slots into `slots`; with leftmost-first semantics, the states after it
-have lower priority and are dropped. -/
-def nexts (self : PikeVM) (stack : Array FollowEpsilon) (curr : ActiveStates)
-    (next : ActiveStates) (input : Input) (pos : Nat) (slots : Array (Option Nat)) :
-    Option PatternID × Array FollowEpsilon × ActiveStates × Array (Option Nat) := Id.run do
-  let mut pid := none
-  let mut stack := stack
-  let mut next := next
-  let mut slots := slots
-  for sid in curr.set.iter do
-    let (p, stack', next') := self.next stack curr.slotTable next input pos sid
-    stack := stack'
-    next := next'
-    match p with
-    | none => continue
-    | some p =>
-      pid := some p
-      slots := curr.slotTable.forState sid
-      if !self.config.getMatchKind.continuePastFirstMatch then break
-  return (pid, stack, next, slots)
+/-- Step every active state of `curr`, in priority order, into `next`. On a match, record its
+pattern and copy the matching state's slots into `matchSlots`; with leftmost-first
+semantics, the states after it have lower priority and are dropped. -/
+partial def nexts (self : PikeVM) (input : Input) (pos n sps : Nat) (st : SearchState) :
+    SearchState :=
+  go 0 { st with pid := 0 }
+where
+  go (i : Nat) (st : SearchState) : SearchState :=
+    if i ≥ st.currSet.len then st else
+    let sid := st.currSet.dense[i]!
+    match self.next input pos n sps st sid with
+    | (none, st) => go (i + 1) st
+    | (some pid, st) =>
+      let st := { st with
+        pid := pid.asUsize + 1
+        matchSlots := copySlots st.currTable (sid.asUsize * sps) st.matchSlots 0 n }
+      if self.config.getMatchKind.continuePastFirstMatch then go (i + 1) st else st
 
 /-- Whether the search is anchored, and the state it starts from; `none` if the anchored
 pattern does not exist. -/
@@ -303,45 +390,59 @@ def startConfig (self : PikeVM) (input : Input) : Option (Bool × StateID) :=
   | .yes => some (true, self.nfa.startAnchored)
   | .pattern pid => (true, ·) <$> self.nfa.startPattern pid
 
+/-- The loop of `searchImp`, from `pos`; the last match is `hmPid` (its pattern plus one, 0
+for none) at `hmAt`. `absent` is where the always-absent slots start. -/
+partial def searchLoop (self : PikeVM) (input : Input) (anchored allmatches : Bool)
+    (startId : StateID) (n sps absent pos hmPid hmAt : Nat) (st : SearchState) :
+    Option HalfMatch × SearchState :=
+  let done := fun (st : SearchState) =>
+    (if hmPid == 0 then none else some (HalfMatch.new (PatternID.newUnchecked (hmPid - 1)) hmAt), st)
+  if pos > input.end then done st else
+  if st.currIsEmpty && ((hmPid != 0 && !allmatches) || (anchored && pos > input.start)) then
+    done st else
+  let st := if (hmPid == 0 || allmatches) && (!anchored || pos == input.start) then
+      -- Into `curr`, from the always-absent slots of `next`'s table.
+      (self.epsilonClosure input pos absent n sps st.swap startId).swap
+    else st
+  let st := self.nexts input pos n sps st
+  let pid := st.matched
+  let hmAt := if pid != 0 then pos else hmAt
+  let hmPid := if pid != 0 then pid else hmPid
+  if input.getEarliest && hmPid != 0 then
+    (some (HalfMatch.new (PatternID.newUnchecked (hmPid - 1)) hmAt), st) else
+  let st := st.swap
+  self.searchLoop input anchored allmatches startId n sps absent (pos + 1) hmPid hmAt
+    { st with nextSet := st.nextSet.clear }
+
+/-- `slots[j] := row[j]` for `j < n`, decoded (`Slot`). -/
+def decodeSlots (row : @& Array Nat) (slots : Array (Option Nat)) : Nat → Array (Option Nat)
+  | 0 => slots
+  | j + 1 => decodeSlots row (slots.set! j (Slot.decode row[j]!)) j
+
 /-- The search loop. Matches are seen one byte late, so the loop runs to `input.end`
 inclusive. An unanchored search simulates the `(?s-u:.)*?` prefix by adding the anchored
-start state's closure at every position until there is a match. -/
+start state's closure at every position until there is a match. `slots` is written only when
+there is a match. -/
 def searchImp (self : PikeVM) (input : Input) (slots : Array (Option Nat)) :
     StateM Cache (Option HalfMatch × Array (Option Nat)) := do
-  let cache := (← get).setupSearch slots.size
-  set cache
-  if input.isDone then return (none, slots)
+  -- Take the cache out of the state, so that this search holds it alone.
+  let cache := (← modifyGet fun c => (c, default)).setupSearch slots.size
+  if input.isDone then set cache; return (none, slots)
   let allmatches := self.config.getMatchKind.continuePastFirstMatch
-  let some (anchored, startId) := self.startConfig input | return (none, slots)
-  let { stack, curr, next } := cache
-  set ({ stack := #[], curr := default, next := default } : Cache)
-  let mut stack := stack
-  let mut curr := curr
-  let mut next := next
-  let mut slots := slots
-  let mut hm := none
-  let mut pos := input.start
-  while pos ≤ input.end do
-    if curr.set.isEmpty then
-      if hm.isSome && !allmatches then break
-      if anchored && pos > input.start then break
-    if (hm.isNone || allmatches) && (!anchored || pos == input.start) then
-      let absent := Array.replicate slots.size none
-      let (stack', _, curr') := self.epsilonClosure stack absent curr input pos startId
-      stack := stack'
-      curr := curr'
-    let (pid, stack', next', slots') := self.nexts stack curr next input pos slots
-    stack := stack'
-    next := next'
-    slots := slots'
-    if let some pid := pid then hm := some (HalfMatch.new pid pos)
-    if input.getEarliest && hm.isSome then break
-    let tmp := curr
-    curr := next
-    next := { tmp with set := tmp.set.clear }
-    pos := pos + 1
-  set ({ stack, curr, next } : Cache)
-  return (hm, slots)
+  let some (anchored, startId) := self.startConfig input | set cache; return (none, slots)
+  let { stack, curr := { set := currSet, slotTable := currSlots },
+        next := { set := nextSet, slotTable := nextSlots } } := cache
+  let { table := currTable, slotsPerState := sps, slotsForCaptures := n } := currSlots
+  let { table := nextTable, .. } := nextSlots
+  let absent := currTable.size - n -- Rust: `all_absent`
+  let st : SearchState :=
+    { stack, currSet, currTable, nextSet, nextTable, pid := 0, matchSlots := Array.replicate n 0 }
+  let (hm, st) := self.searchLoop input anchored allmatches startId n sps absent input.start 0 0 st
+  let { stack, currSet, currTable, nextSet, nextTable, matchSlots, .. } := st
+  let slotTable (table : Array Nat) : SlotTable := { table, slotsPerState := sps, slotsForCaptures := n }
+  set ({ stack, curr := { set := currSet, slotTable := slotTable currTable },
+         next := { set := nextSet, slotTable := slotTable nextTable } } : Cache)
+  return (hm, if hm.isSome then decodeSlots matchSlots slots n else slots)
 
 /-- `searchImp`, and in UTF-8 mode, for a regex that can match the empty string, skip
 matches that end inside a code point (`Util/Empty.lean`). -/

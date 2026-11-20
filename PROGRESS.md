@@ -54,18 +54,14 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   P12.1: the fast path makes one search per matching line, so the cost follows the share of
   matching lines: 0.3% of the samples with `-c e` (24% of the lines), 3.5% in `one_every_line`
   (`-c ''`, every line; `createCache`), not visible in the other cases. PLAN.md P12.8.
+  P12.3 (session 122) found a second cost on the same path: `Meta.Core.searchNofail`,
+  `searchSlotsNofail` and `isMatchNofail` (`Meta/Strategy.lean`) read the cache with `get`
+  and keep it while the PikeVM runs, so the PikeVM's arrays are shared and its first write
+  copies each of them, once per search: 19 of `tree_no_literal`'s 2,955 samples after P12.3
+  (`lean_copy_expand_array` under `searchNofail`). Upgrade path: take the PikeVM cache out
+  of the state before the search (`modifyGet`), as `PikeVM.searchImp` does. Marker:
+  `Leangrep/RegexAutomata/Meta/Strategy.lean` (above `searchNofail`).
 
-- **PikeVM slot copies (P3.9).** `PikeVM.lean` copies a state's capture slots out of the
-  slot table (`SlotTable.forState`, an `Array.extract`) for every byte transition taken, where
-  Rust passes a slice; the copy is as long as the slots the caller asked for (2 for `find`,
-  all of them for `captures`). `setForState` writes through a `List.range` fold. Upgrade path:
-  pass the table and an offset into `epsilonClosure` and write in place. Not measured as a
-  problem yet: the regex suite's 3,222 checks run in about 0.2 s. Marker:
-  `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` (`SlotTable.forState`).
-  P12.1 measured it, and more: allocation and reference counting are about 45% of the samples
-  of every search case, all inside the PikeVM (the epsilon closure 32% of them, `nexts` 25%,
-  `setForState` 8%, `forState` 5%, `SparseSet.iter` 5%, the `Array.replicate` of each position
-  4%), and the PikeVM is 97 to 99.7% of every search. PLAN.md P12.3.
 - **Sub-slice copies (P1.5).** Lean has no byte-slice type, so `Matcher` takes whole
   `ByteArray` haystacks, and where Rust passes `&buf[a..b]` the Lean caller passes
   `buf.extract a b`. The searcher's fast path calls `find_candidate_line(&buf[pos..])` once
@@ -6605,3 +6601,113 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   the dense-search measurements.
 - Verification: `git diff --check` passed for the documentation changes.
 - Next: **P12.3** (PikeVM: reuse storage in the per-byte loop).
+
+### Session 122: 2026-11-20: P12.3 PikeVM: reuse storage in the per-byte loop
+
+- Did (`Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean`, `Util/SparseSet.lean`; the module
+  header has the design):
+  - **Read the generated C first** (`.lake/build/ir/.../PikeVM.c`), as P12.3 asks. HEAD
+    allocated in every iteration of the closure's `repeat` loops (four constructors in its
+    body: the loop state and its `ForInStep`), every `some pos` slot, every
+    `FollowEpsilon` frame, the `extract` of `forState` and `SparseSet.iter`, the
+    `List.range` of `setForState`, the all-absent `Array.replicate` at every position,
+    every `(set, inserted)` pair, every result tuple, and three cells in each hit of
+    `SparseTransitions.matchesByte`. The new code:
+    - `searchImp` takes the cache out of the state (`modifyGet`), takes it apart into one
+      flat `SearchState` (stack, `curr` and `next` sets and tables, the match's pattern and
+      slots), and runs the tail-recursive `searchLoop`. `epsilonClosure`, its `go`,
+      `epsilonClosureExplore`, `next` (inlined) and `nexts` take and return that state, so
+      no helper returns a tuple. The cache is put back together at the end.
+    - Slots are `Nat` (`Slot`: 0 for none, offset + 1), and stack frames are `Nat`s
+      (`FollowEpsilon.explore` is `2 * sid`; `restoreCapture` pushes the offset under
+      `2 * slot + 1`). The caller's `Array (Option Nat)` is written once, when the search
+      ends with a match, from `matchSlots` (Rust copies at every match `nexts` sees; same
+      result). The stack keeps its room across searches (`shrink 0`, Rust's `clear`).
+    - The start closure reads `next`'s always-absent slots (Rust's `all_absent`) between
+      two swaps of `curr` and `next`. Before, it read a new array of `none`s at every
+      position.
+    - `sparseMatchesAt` gives the target as a number. `SparseSet.add` is `insert` after
+      its `contains` test, without the pair. `insert` keeps its signature for the
+      determinizer.
+  - **Two Lean behaviours found on the way**, recorded in the header because they shape
+    the code. First, a structure update built on an earlier update in the same function is
+    allocated, not reused: Lean folds the earlier update's projections into the original
+    fields, so nothing takes it apart. Each `epsilonClosureExplore` branch therefore makes
+    one combined update, `sid`'s insertion included. Second, Lean takes a structure apart
+    at its first projection. A function that returns `st` unchanged on one path and
+    updates it on another then increments every field and allocates the update. The tests
+    before such a branch are therefore non-inlined and borrow `st` (`nextContains`,
+    `currIsEmpty`, `matched`). Objects per byte, measured by the test below: 48 at HEAD,
+    10 after the rewrite, 6 after one update per branch, 2 after `nextContains`, 0 after
+    the last two.
+  - **Tests.** `automata-nfa` gains `pikevmAllocs`. It counts heartbeats (the runtime's
+    count of constructor cells; `IO.getNumHeartbeats`) around a search on a used cache,
+    for a haystack and one 16 times as long, on five patterns: `find`, `captures` and
+    `is_match`, through byte-range, sparse and capture transitions, never matching. It
+    showed growth at HEAD first (48,042 objects for 1,000 bytes and 768,042 for 16,000);
+    now 9 or 10 for both. The counter does not see arrays (a calibration showed neither an
+    array of 100,000 nor its copy counted), so the test also checks that the cache's seven
+    arrays keep their addresses (`ptrAddrUnsafe`; `unsafe` is allowed in `Tests/`). That
+    check failed at HEAD on the stack, which `setupSearch` replaced with `#[]` every search.
+    The regex suite gains the engine `pikevm-reused` (TESTING.md). It runs every expansion
+    on a new cache and on one that searches of widths 0, 2 and all used first, on another
+    haystack and then on its own. The results must agree with each other and with the
+    expected ones. A mutation that skipped the capture restore failed 109 of its expansions
+    and 105 of `pikevm`'s.
+- Measured. Binaries: before = HEAD `812ea07` built, after = this session's code; the
+  script labels both `812ea07`. Corpus as session 118 (746 files / 15,658,615 bytes;
+  15,593,146 bytes), every line `ok`.
+  - `scripts/bench.sh -n 3 -t 300 one_literal tree_no_literal` (fastest of 3, seconds):
+
+    | case | rg | before | after | P12.1 | P12.1 / after |
+    |---|---|---|---|---|---|
+    | `tree_no_literal` | 0.040 | 10.891 | 2.941 | 11.171 | 3.8 |
+    | `one_literal` | 0.005 | 5.252 | 1.303 | 5.311 | 4.1 |
+    | `one_literal_casei` | 0.006 | 5.492 | 1.389 | 5.415 | 3.9 |
+    | `one_literal_word` | 0.006 | 7.032 | 2.720 | 7.010 | 2.6 |
+
+  - The whole matrix, `-n 1 -t 300`, one run each (before / after): `tree_files` 0.093 /
+    0.047, `tree_literal` 5.635 / 1.487, `tree_word` 7.479 / 2.993, `tree_unicode_greek`
+    5.833 / 1.515, `tree_unicode_word` 7.405 / 1.995, `tree_alternates_casei` 12.965 /
+    4.031, `tree_type` 4.515 / 1.175, `one_alternate` 5.710 / 1.483,
+    `one_surrounding_words` 8.458 / 2.244, `one_no_literal` 10.944 / 2.851, `one_dense`
+    5.454 / 1.346, `one_invert` 6.359 / 2.038, `one_every_line` 1.855 / 1.513,
+    `one_only_matching` 11.195 / 3.046, `one_multiline` 5.567 / 1.290; the `start_*` cases
+    unchanged (0.013 to 0.065). Every case `ok` in both runs.
+  - Profiles (gperftools, 1,000 samples a second, fresh, each with its own binary; one
+    run per case). Allocation and RC, P12.1's five symbols (`lean_alloc_small_object_core`,
+    `mi_free`, `lean_dec_ref_cold`, `lean_free_object`, `mi_malloc`), flat samples:
+
+    | case | before | after |
+    |---|---|---|
+    | `one_literal` (14.9 MiB) | 2,381 of 5,439 (43.8%; 160.1 per MiB) | 1 of 1,284 (0.1%; 0.1 per MiB) |
+    | `tree_no_literal` (14.9 MiB) | 4,530 of 10,881 (41.6%; 303.4 per MiB) | 36 of 2,955 (1.2%; 2.4 per MiB) |
+
+    After, `one_literal` is the closure (`epsilonClosureExplore` 21.3% flat,
+    `epsilonClosure.go` 18.6%), `nexts.go` 16.0%, `copySlots` 8.0%, `NFA.state` 7.5% and
+    `nextContains` 7.4%. In `tree_no_literal`, `lean_copy_expand_array` has 21 samples, 19
+    of them under `Meta.Core.searchNofail`. It holds the meta cache while the PikeVM runs,
+    so the PikeVM's arrays are copied once per search. That is constant per search and in
+    `Meta/Strategy.lean`, outside this task: logged under "A new cache per meta search",
+    with a `ponytail:` marker.
+- Tests:
+  - `lake build`: `Build completed successfully (378 jobs).`
+  - `lake test`: 50 suites, 173,006 passed, 0 failed, 3,077 skipped, no `FAIL` line
+    (session 120: 169,696 and 2,846). `regex: 23954 passed, 0 failed, 3031 skipped`
+    (+3,284 passed and +231 skipped, all from `pikevm-reused`: its overlapping searches);
+    `automata-nfa: 465 passed` (+26, `pikevmAllocs`). The other automata suites are
+    unchanged: `automata-meta` 70, `automata-dfa` 2,885, `automata-determinize` 4,255
+    with 46 skipped.
+  - `scripts/difftest.sh`: `difftest: 2562 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done, open problems:
+  - The Unicode word-boundary assertions still allocate per position (`Util/Look.lean`'s
+    `Utf8.decodeLast` returns an `Option (Except ...)`). That is P12.8's "Unicode
+    assertions" item, and `pikevmAllocs` keeps them out of its patterns.
+  - `Meta/Strategy.lean`'s per-search copy (above). Outside P12.3's file list; the note
+    gives the upgrade path.
+- Stubs: none. Performance notes: "PikeVM slot copies" removed (fixed, with its marker);
+  "A new cache per meta search" gained the per-search copy and a marker in
+  `Meta/Strategy.lean`.
+- Next: **P12.4a** (literal extraction A: `Literal`, `Seq`, `rank`). Q-11 and Q-15 are still
+  open.

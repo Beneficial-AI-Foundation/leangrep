@@ -110,6 +110,9 @@ def new (info : RegexInfo) (hirs : Array RegexSyntax.Hir) : Except BuildError Co
       |>.buildManyFromHir hirs).mapError .nfa
   return { info, nfa, nfarev, pikevm }
 
+-- ponytail: these three keep the cache (`get`) while the PikeVM runs, so its arrays are shared
+-- and copied once per search; take the PikeVM cache out of the state first (`modifyGet`).
+
 /-- The search no DFA can fail: the overall match, through all of `capmatches`' slots. -/
 def searchNofail (self : Core) (input : Input) : StateM Cache (Option Match) := do
   let cache ← get

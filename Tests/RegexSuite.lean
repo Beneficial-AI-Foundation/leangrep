@@ -16,6 +16,7 @@ Ports the runner of the `regex-test` crate (`reference/regex-test-0.1.1/lib.rs`:
 
 Deviations from regex-test:
 - `CompiledRegex` holds a pure function; Rust's is an `FnMut` closure that owns a search cache.
+  The engine `pikevm-reused` (P12.3) runs every search on a cache other searches used first.
 - Rust compiles once per expanded test; here once per test, and every expansion uses it (the
   same result: compiling depends only on the test's options).
 - An engine names its expansions (`Engine.expansions`: `is_match`, `find`, `captures` for
@@ -107,6 +108,7 @@ inductive TestResult where
   | captures (caps : Array Captures)
   | skip (reason : String)
   | fail (why : String)
+  deriving BEq
 
 /-- What compiling a test's regexes gave: a search to run for each expansion of the test, or a
 skip of all of them. -/
@@ -365,9 +367,14 @@ def untestifyKind : MatchKind → Option Leangrep.RegexAutomata.MatchKind
 /-- The PikeVM, configured as `configure_pikevm_builder` of
 `regex-automata/tests/nfa/thompson/pikevm/suite.rs` does (Rust's `syntax::Config` written as
 the parser options it sets), and run as its `run_test` does. Overlapping searches are skipped
-(Rust runs them with `which_overlapping_matches`, not ported: PLAN.md P3.10). -/
-def pikevm : Engine where
-  name := "pikevm"
+(Rust runs them with `which_overlapping_matches`, not ported: PLAN.md P3.10).
+
+Each expansion runs on a new cache. With `reuse` (the engine `pikevm-reused`, not a Rust
+engine: P12.3), it also runs on a cache that searches of every slot width have used first,
+0, 2 and all on another haystack, then all, 2 and 0 on its own (Rust's closure owns one
+cache for all its searches), and fails if the two results differ. -/
+def pikevmEngine (name : String) (reuse : Bool) : Engine where
+  name := name
   compile t := do
     let some matchKind := untestifyKind t.matchKind | return .skip "match kind not supported"
     if t.searchKind == .overlapping then return .skip "overlapping search not ported"
@@ -384,14 +391,27 @@ def pikevm : Engine where
     return .compiled fun t =>
       let input := createInput t
       let input := if t.searchKind == .earliest then input.setEarliest true else input
-      let cache := re.createCache
-      match t.additionalName with
-      | "is_match" => .matched ((re.isMatch input).run' cache)
-      | "find" => .startEnd <| ((re.findIter input).toArray t.matchLimit).run' cache |>.map
-          fun m => ⟨m.pattern.asUsize, ⟨m.start, m.end⟩⟩
-      | "captures" => .captures <| ((re.capturesIter input).toArray t.matchLimit).run' cache
-          |>.filterMap testifyCaptures
-      | n => .fail s!"unrecognized test name: {n}"
+      let search : StateM PikeVM.Cache TestResult := match t.additionalName with
+        | "is_match" => .matched <$> re.isMatch input
+        | "find" => (fun ms => .startEnd <| ms.map fun m => ⟨m.pattern.asUsize, ⟨m.start, m.end⟩⟩)
+            <$> (re.findIter input).toArray t.matchLimit
+        | "captures" => (fun cs => .captures <| cs.filterMap testifyCaptures)
+            <$> (re.capturesIter input).toArray t.matchLimit
+        | n => pure (.fail s!"unrecognized test name: {n}")
+      let fresh : TestResult := search.run' re.createCache
+      if !reuse then fresh else
+      let other := Input.new "ab 12 \u2603_\r\nZz".toUTF8
+      let used : StateM PikeVM.Cache Unit := do
+        discard <| re.isMatch other
+        discard <| re.find other
+        discard <| re.captures (other.setAnchored .yes) re.createCaptures
+        discard <| re.captures input re.createCaptures
+        discard <| re.find input
+        discard <| re.isMatch input
+      let reused : TestResult := (used *> search).run' re.createCache
+      if reused == fresh then reused else .fail "a used cache and a new one give different results"
+
+def pikevm : Engine := pikevmEngine "pikevm" false
 
 /-- The `meta` regex in its default configuration, configured as `configure_meta_builder` of
 `regex-automata/tests/meta/suite.rs` does and run as its `run_test` does. Rust's suite also
@@ -481,7 +501,7 @@ def engines : List Engine :=
   let serialized (d : Leangrep.RegexAutomata.Dfa.Dense.DFA) := do
     let bytes := (← sparse d).toBytesLittleEndian
     (Leangrep.RegexAutomata.Dfa.Sparse.DFA.fromBytes bytes).map (·.1) |>.mapError toString
-  [pikevm, «meta»,
+  [pikevm, pikevmEngine "pikevm-reused" true, «meta»,
   dfaEngine "dfa-unminimized_default" {} dense,
   dfaEngine "dfa-unminimized_specialized_start_states" { specializeStartStates := some true } dense,
   dfaEngine "dfa-unminimized_no_byte_class" { byteClasses := some false } dense,

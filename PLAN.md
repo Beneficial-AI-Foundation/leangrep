@@ -3517,7 +3517,7 @@ live. Both can copy the accumulated output on the first append of each event.
   (`--json -v`); outputs agree with rg (JSON normalised); `lean_copy_sarray` is 0.2% of
   `one_invert`'s profile, so the original line (under 2%) holds too.
 
-### P12.3 `[ ]` PikeVM: reuse storage in the per-byte loop
+### P12.3 `[x]` PikeVM: reuse storage in the per-byte loop
 
 Finding 3 of P12.1 and PROGRESS.md's PikeVM slot-copy note. In the reference
 `nfa/thompson/pikevm.rs`, `search_imp` gives the start closure an `all_absent` row, `next`
@@ -3539,6 +3539,18 @@ builds a `List.range`, and the start closure allocates a fresh all-absent array.
   samples per MiB and their share on the CLI workloads. The old 25% share is a diagnostic.
   The regex and automata suites and difftests pass. Check reused-cache searches against
   fresh caches on capture restoration, anchored spans and UTF-8 empty matches.
+- **Done in session 122** (2026-11-20; PROGRESS.md has the numbers). A search takes the
+  cache apart into one flat `SearchState` that every helper takes and gives back; slots
+  and the closure's stack frames are numbers; the start closure reads `next`'s
+  always-absent slots; the stack keeps its room. `one_literal` 5.252 s to 1.303 s and
+  `tree_no_literal` 10.891 s to 2.941 s (`bench.sh -n 3 -t 300` against HEAD built before,
+  all `ok`): 4.1x and 3.8x the P12.1 times. Allocation and RC samples (P12.1's five
+  symbols) went from 43.8% to 0.1% of `one_literal` (160 to 0.1 per MiB) and from 41.6% to
+  1.2% of `tree_no_literal` (303 to 2.4 per MiB). `automata-nfa`'s `pikevmAllocs` counts
+  9 or 10 objects per search on a used cache for 1,000 and 16,000 bytes alike (48,042 and
+  768,042 before) on five patterns, with capture transitions among them. It also checks
+  that the cache's arrays keep their addresses, since Lean's counter does not see arrays.
+  The regex suite's new engine `pikevm-reused` checks used caches against new ones.
 
 ### P12.4a `[ ]` Literal extraction A: `Literal`, `Seq`, `rank`
 

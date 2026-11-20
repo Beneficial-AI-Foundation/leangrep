@@ -5,7 +5,7 @@ How this port is tested, what exists today, and what each later task has to add.
 | Kind | Command | Checks | State |
 |---|---|---|---|
 | Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | 50 suites, one per area (`Tests/Main.lean`); 169,696 passed, 0 failed, after the merge of P11.14 and P11.15. The only skips are `regex` 2,800 and `automata-determinize` 46 |
-| Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and self-check (P3.1). Nine engine configurations run (`pikevm`, `meta`, seven `dfa-*` variants): `20670 passed, 0 failed, 2800 skipped` (session 109; the skips are overlapping searches, Unicode word boundaries on non-ASCII haystacks and the expensive tests) |
+| Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and self-check (P3.1). Ten engine configurations run (`pikevm`, `pikevm-reused`, `meta`, seven `dfa-*` variants): `23954 passed, 0 failed, 3031 skipped` (session 122; the skips are overlapping searches, Unicode word boundaries on non-ASCII haystacks and the expensive tests) |
 | Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
 | Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,562 cases (the 26 case files of `testdata/diff/`), all passing against rg 15.2.0 (the merge of P11.14 and P11.15) |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
@@ -146,6 +146,15 @@ run stands for all five. Rust blacklists the `earliest/` group for `meta`; the f
 PikeVM, so it runs them and passes. Same skips as `pikevm`: `regex: meta: 1098 tests run`.
 Skips are counted per expansion, so an overlapping test that compiles counts three times.
 `regex/self/*` checks the comparison with a table engine, and `regex/decode/*` the decoder.
+
+**As built (P12.3).** The engine `pikevm-reused` is `pikevm` with a used cache, not a Rust
+engine. It runs each expansion on a new cache and again on one that six searches used first:
+`is_match`, `find` and `captures` (anchored) on another haystack, then `captures`, `find` and
+`is_match` on the test's own, so that the slot width changes in both directions. The two
+results must agree, and must be the expected ones. Rust's closure owns one cache for all its
+searches; `pikevm` and `meta` start each expansion on a new one. Same skips as `pikevm`:
+`regex: pikevm-reused: 1098 tests run`. A mutation that left capture slots unrestored failed
+109 of its expansions and 105 of `pikevm`'s.
 
 **As built (P16.2).** The engines `dfa-unminimized_default`,
 `dfa-unminimized_specialized_start_states` and `dfa-unminimized_no_byte_class` are the Rust

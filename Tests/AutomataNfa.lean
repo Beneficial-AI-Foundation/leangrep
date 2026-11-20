@@ -37,6 +37,9 @@ P3.7: `compile_repetition` (in `compileBasics`) and the repetition lines of
 P3.8 (the `Utf8Compiler`, `map.rs`): `compile_class_unicode`, the `nfa_size_limit` doc example,
 the Unicode class lines of `scripts/nfa-corpus.txt`, and `utf8Automata`, which runs each class
 NFA on scalar encodings with a set simulation. `empty_class_unicode` is in `emptyClasses`.
+
+P12.3 (not Rust tests): `pikevmAllocs`, a search on a used cache allocates as many objects
+for a haystack as for one 16 times as long, and leaves the cache's arrays where they were.
 -/
 namespace Tests.AutomataNfa
 open Leangrep.RegexAutomata (PatternID StateID SmallIndex)
@@ -830,9 +833,73 @@ def compileReverse : TestM Unit := do
     (msg (NFA.compiler.configure { reverse := some true } |>.build "a"))
     (some "currently captures must be disabled when compiling a reverse NFA")
 
+/-- The heap objects Lean allocates while `f` runs on `a` (the runtime counts each allocation
+as a heartbeat), and what `f` gave. `a` goes through a reference, taken out after the first
+reading, and the result is stored before the second, so the work cannot move out of the
+window; and `f` owns `a` (a value still held by the reference would be shared, and copied by
+its first update). -/
+def allocsOf [Inhabited α] (a : α) (f : α → β) : IO (Nat × β) := do
+  let ref ← IO.mkRef a
+  let h0 ← IO.getNumHeartbeats
+  let a ← ref.swap default
+  let out ← IO.mkRef (f a)
+  let h1 ← IO.getNumHeartbeats
+  return (h1 - h0, ← out.get)
+
+unsafe def cacheArraysImpl (c : PikeVM.Cache) : Array USize :=
+  #[ptrAddrUnsafe c.stack, ptrAddrUnsafe c.curr.set.dense, ptrAddrUnsafe c.curr.set.sparse,
+    ptrAddrUnsafe c.curr.slotTable.table, ptrAddrUnsafe c.next.set.dense,
+    ptrAddrUnsafe c.next.set.sparse, ptrAddrUnsafe c.next.slotTable.table].qsort (· < ·)
+
+/-- The addresses of the arrays a PikeVM cache owns, sorted (a search may leave `curr` and
+`next` swapped). -/
+@[implemented_by cacheArraysImpl] def cacheArrays (_ : PikeVM.Cache) : Array USize := #[]
+
+open Leangrep.RegexAutomata (Input Match) in
+/-- Not a Rust test (P12.3): on a reused cache, the objects a search allocates do not grow with
+the haystack, and the cache's arrays are updated where they stand. Each pattern keeps threads
+alive at every position of a haystack it never matches, through capture, byte-range and sparse
+transitions; each search runs on a cache that already ran it once, then on a haystack 16 times
+as long. The counter sees constructor cells (checked first: a list) but no array, so the
+arrays are checked by address: a copy of one, once or at every byte, would change it. -/
+def pikevmAllocs : TestM Unit := do
+  let name := "automata-nfa/pikevm/allocs"
+  let (d, _) ← allocsOf 100000 fun n => (List.replicate n ()).length
+  check s!"{name}/counter" (d ≥ 100000) s!"{d} for 100000 list cells"
+  let cases : List (String × String × String) := [
+    ("find", "[a-z]+[0-9]", "abcdefghij"),
+    ("find", "(?:ab|cd|ef)+z", "abcdef"),
+    ("captures", "(a+)(b+)z", "aabbab"),
+    ("captures", "([a-c]+)([d-f]+)([0-9])", "abcdef"),
+    ("is_match", "(?:ab|cd|ef)+z", "abcdef")]
+  for (kind, pat, unit) in cases do
+    match PikeVM.new pat with
+    | .error e => fail s!"{name}/{pat}" (toString e)
+    | .ok re =>
+      let hay (n : Nat) := ByteArray.mk ((List.replicate n unit.toUTF8.toList).flatten.toArray)
+      let search (cache : PikeVM.Cache) (hay : ByteArray) : Bool × PikeVM.Cache :=
+        let input := Input.new hay
+        match kind with
+        | "find" => let (m, c) := (re.find input).run cache; (m.isSome, c)
+        | "captures" => let (caps, c) := (re.captures input re.createCaptures).run cache; (caps.isMatch, c)
+        | _ => (re.isMatch input).run cache
+      let mut cache := re.createCache
+      let mut counts := #[]
+      for n in [100, 1600] do
+        (_, cache) := search cache (hay n)
+        let before ← IO.mkRef (cacheArrays cache)
+        let (d, (found, c)) ← allocsOf (cache, hay n) fun (c, h) => search c h
+        cache := c
+        check s!"{name}/{kind}/{pat}/no-match" (!found)
+        checkEq s!"{name}/{kind}/{pat}/in-place/{n}" (cacheArrays cache) (← before.get)
+        counts := counts.push d
+      check s!"{name}/{kind}/{pat}" (counts[0]! == counts[1]!)
+        s!"{counts[0]!} objects for {100 * unit.length} bytes, {counts[1]!} for {1600 * unit.length}"
+
 def run : TestM Unit := do
   alwaysNever
   pikevmDocs
+  pikevmAllocs
   docPlus
   docDuplicate
   docTwoPatterns
