@@ -6,6 +6,7 @@ import Leangrep.Cli.Wtr
 import Leangrep.Cli.Pattern
 import Leangrep.Searcher
 import Leangrep.Ignore.IO.Walk
+import Leangrep.Os
 
 /-!
 Port of `ripgrep/crates/core/flags/hiargs.rs`: `HiArgs`, built from `LowArgs` once parsing is
@@ -14,6 +15,10 @@ terminal) and the builders of the matcher, searcher, printers and walker.
 
 Deliberate differences from the Rust:
 
+- The positional arguments are OS strings (`Leangrep.Os`: D-008 as amended by A-18). The first
+  one, when it is the pattern, goes through `Os.toStr?` as Rust's `into_string` does
+  (`hiargs.rs:1002`, "pattern given is not valid UTF-8"); the paths stay OS strings until
+  P11.15c and P11.15d make the walker and the searcher open them by bytes.
 - `State` also holds `readableStdin`, the `is_readable_stdin` probe that `Paths` runs when no
   path is given. `State.new` sets it to `Cli.isReadableStdin`; tests build a `State` by hand to
   choose the terminal and stdin conditions, which a test process cannot set up for real.
@@ -78,8 +83,11 @@ def Patterns.fromLowArgs (state : State) (low : LowArgs) :
   -- The only way to get patterns is in search mode; otherwise this would steal a path.
   unless low.mode matches .search _ do return (⟨#[]⟩, state, low)
   if low.patterns.isEmpty then
-    let some pat := low.positional[0]?
+    let some ospat := low.positional[0]?
       | throw "ripgrep requires at least one pattern to execute a search"
+    -- `into_string`: the text, which is not the OS string when it holds U+10FF80 to U+10FFFF.
+    let some pat := Os.toStr? ospat
+      | throw "pattern given is not valid UTF-8"
     return (⟨#[pat]⟩, state, { low with positional := low.positional.extract 1 })
   let mut state := state
   let mut seen : Std.HashSet String := {}

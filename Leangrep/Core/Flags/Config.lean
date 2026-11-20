@@ -1,5 +1,5 @@
 import Leangrep.Bstr.ByteSlice
-import Leangrep.Bstr.Utf8
+import Leangrep.Os
 import Leangrep.Core.Messages
 import Leangrep.Core.Logger
 
@@ -11,11 +11,12 @@ Deliberate differences from the Rust:
 
 - `parse_reader` is a pure function over the bytes of the file (`parseReader`); `parse` reads
   the whole file first, then calls it. A read error gives no argument in either.
-- A line that is not UTF-8 cannot be a `String` argument (D-008), so it is the error
-  `"{line_number}: {err}"` and is left out. This is the branch Rust has for systems whose
-  arguments must be Unicode (`config.rs:164`, the non-Unix `error` test), and it is a known
-  divergence on Unix, where rg keeps the line as an `OsString` (D-027; TESTING.md "Known
-  divergences"). It belongs with P11.15 (arguments that are not UTF-8).
+- Arguments are OS strings (`Leangrep.Os`: D-008 as amended by A-18). A line that is not UTF-8
+  is `decode`d and kept, as Rust's Unix branch keeps it as an `OsString` (`line.to_os_str()`
+  never fails there), so `parseReader` returns no error. It still returns the array of errors,
+  which is Rust's type and the one `args` reports; Rust's non-Unix branch (`config.rs:164`,
+  `"{line_number}: {err}"`) is not built. Every line is `decode`d, not only a bad one: a line
+  that holds U+10FF80 to U+10FFFF would otherwise be taken for escapes.
 - `RIPGREP_CONFIG_PATH` is read with `IO.getEnv`, which gives a `String`.
 - The two `log::debug!` lines of `args` (`config.rs:19` and `:47`) are `Logger.debug` calls with
   Rust's target, file, line and text (P11.12). The arguments are written as `{:?}` writes a
@@ -23,7 +24,7 @@ Deliberate differences from the Rust:
 -/
 namespace Leangrep.Core.Flags.Config
 
-/-- `parse_reader`: the arguments, in order, and one error per line that could not be one. Each
+/-- `parse_reader`: the arguments, in order, and the errors (none on Unix, see the header). Each
 line is trimmed (so an indented line and a CRLF line work); an empty line and a line that starts
 with `#` are skipped. -/
 def parseReader (bytes : ByteArray) : Array String × Array String := Id.run do
@@ -34,10 +35,7 @@ def parseReader (bytes : ByteArray) : Array String × Array String := Id.run do
     lineNumber := lineNumber + 1
     let line := Bstr.ByteSlice.trim line
     if line.isEmpty || line[0]! == '#'.toUInt8 then continue
-    match Bstr.Utf8.validate line with
-    | .ok () => args := args.push (Bstr.ByteSlice.toStrLossy line)
-    | .error err =>
-      errs := errs.push s!"{lineNumber}: invalid UTF-8 found at byte offset {err.validUpTo}"
+    args := args.push (Os.decode line)
   return (args, errs)
 
 /-- `parse`: read the file and `parseReader` it. Rust's errors: `"{path}: {err}"` when the file

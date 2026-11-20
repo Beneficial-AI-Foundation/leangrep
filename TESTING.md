@@ -534,6 +534,11 @@ Planned in session 110: `later-utf16.sh` (P11.14b, at least 40 cases) and `later
 builds it in a loop and converts it with `iconv -f UTF-8 -t UTF-16LE` after `printf '\xff\xfe'`;
 a file name or argument that is not UTF-8 is written `"$(printf 'foo\377bar')"`.
 
+P11.15a (session 111) made `later-nonutf8.sh` (82 cases: every argument is run on rg first; a
+byte that is not UTF-8 is written `$'...\377'`) and the suite `os` (111 checks; the 16,843,009
+byte strings of up to 3 bytes are one check). P11.15c and P11.15d add cases to the file: the
+files they need exist only under names that are not UTF-8.
+
 The files and suites planned in session 102 all exist: `later-walk.sh`, `later-filter.sh`,
 `later-patterns.sh`, `later-config.sh`, `later-diagnostics.sh`, `later-sweep.sh`, and the suites
 `walkdir` (P11.9b), `cli-pattern` (P11.11a), `flags-config` (P11.11b), `flags-parse` (P11.12).
@@ -667,8 +672,9 @@ P11.14b, P11.15c and P11.15d (PLAN.md):
 - `json.rs`: `notutf8` (a file name that is not valid UTF-8, found by the walker and printed
   as JSON `bytes`: P11.15d).
 
-P11.15 waits for the user's answer to DECISIONS.md Q-16. Under its option C, `r210` and
-`notutf8` move to "not applicable" (P11.15a does it; PLAN.md "P11.15").
+DECISIONS.md Q-16 was answered as A-18 (the C shim, and an escape inside `String` paths), so
+`r210` and `notutf8` stay waiting: they need the shim, P11.15c and P11.15d (PLAN.md "P11.15").
+P11.15a changed no row of the table below.
 
 By task (planned in session 102, done in sessions 103 to 109): P11.9a 19 (`misc.rs` 10,
 `feature.rs` 3, `regression.rs` 5, `binary.rs` 1), P11.10 12, P11.11a 8 (`feature.rs` 2,
@@ -723,10 +729,7 @@ Setup, in an empty directory: `printf 'bar..\n' >f`, `printf 'hello\n' >h`, and
 | `--json -e '(?:\w+\.)?\.' f` | one match, two submatches: `.` at 3 to 4 and `.` at 4 to 5; `"matches":2` | one match, one submatch: `bar..` at 0 to 5; `"matches":1` | D-022: the bounds of a match are in `submatches` and its count is in `stats`. Seen in session 101 (P11.8b). |
 | `--regex-size-limit 0 bar f` | `bar..`, exit 0 | exit 2, "compiled regex exceeds size limit of 0" | D-026: for a pattern of exact literals rg searches with a prefilter alone and builds no NFA, so the limit is never checked. Seen in session 97 (P11.5). |
 | `RIPGREP_CONFIG_PATH=c hello h`, where `c` is the one line `--help` | exit 101: rg panics at `hiargs.rs:116` (`special mode demands short-circuiting`) | `rg: special mode demands short-circuiting`, exit 2 | D-027: rg's second parse sets the special mode and `HiArgs::from_low_args` asserts on it; the port's `fromLowArgs` returns that as an error. A panic is not behaviour to copy. Seen in session 103 (P11.11b). |
-| `RIPGREP_CONFIG_PATH=u hello h`, where `u` is the one line `ab\xffc` | `rg: pattern given is not valid UTF-8`, exit 2 | `rg: u:1: invalid UTF-8 found at byte offset 2`, then `hello`, exit 0 | D-008, D-027: rg keeps a configuration line that is not UTF-8 as an `OsString` argument (here the pattern); the port's arguments are `String`s, so it reports the line and leaves it out, which is Rust's branch for systems whose arguments must be Unicode (`config.rs:164`). P11.15a removes it (it keeps the line, decoded, as Rust's Unix branch does). Seen in session 103 (P11.11b). |
 | `--sort created --files h f` (also `--sortr created`, and a search with either) | `f`, `h` (by birth time, though the arguments say `h f`), exit 0; `--sortr created` prints `h`, `f` | nothing on stdout, exit 2, "sorting by creation time isn't supported" | D-027: Lean's `IO.FS.Metadata` has no creation time, so `SortMode.supported` always rejects `created`, which is Rust's own branch for a system without one. rg reads a birth time through `statx`. Seen in session 105 (P11.9a), with `f` made before `h` (setup above). |
-| `"$(printf 'a\377')" h` (a pattern that is not UTF-8) | `rg: pattern given is not valid UTF-8`, exit 2 | nothing, exit 1 (it searched for `a` and U+FFFD) | D-008: `main`'s arguments arrive with U+FFFD in place of the byte (measured, D-028); rg checks the pattern (`hiargs.rs:1002`). P11.15a reads the arguments from `/proc/self/cmdline` and removes this row. Seen in session 110. |
-| `-e "$(printf 'a\377')" h`; `--files -g "$(printf '*\377*')" h` | `rg: error parsing flag -e: value is not valid UTF-8` (`-g` the same), exit 2 | nothing, exit 1; for `-g`, `h`, exit 0 | D-008, as above: rg's `convert::str` and `convert::string` (`defs.rs:7580-7592`). P11.15a. Seen in session 110. |
 
 More on each row:
 

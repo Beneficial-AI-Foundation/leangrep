@@ -1,0 +1,69 @@
+import Leangrep.Bstr.Utf8
+
+/-!
+`Leangrep.Os`: how the port carries an `OsStr` (a Unix argument, path or file name: any byte
+string) inside a `String` (DECISIONS.md D-008 as amended by A-18, PR-6 part 2a). It ports no
+Rust file. Rust's `OsStr::as_bytes` is `encode`, `OsStr::to_str` is `toStr?`, and the bytes the
+operating system hands over become a value by `decode`.
+
+An *OS string* is the `decode` of raw bytes. *Text* is what `toStr?` returns for it. The
+port's arguments, configuration lines and (from P11.15b on) paths are OS strings; a pattern, a
+glob, a flag value is text, and the code turns the one into the other where Rust calls `to_str`
+or `into_string`.
+
+The escape: `decode` keeps every valid UTF-8 scalar value as itself, except U+10FF80 to
+U+10FFFF, and writes every other byte `b` (each byte of an invalid sequence, and each of the
+four bytes of a scalar in that range) as the character U+10FF00 + `b`. `encode` maps U+10FF80
+to U+10FFFF back to the byte `b` and every other character to its UTF-8. So:
+
+1. `encode (decode b) = b` for every byte string `b`;
+2. `decode b = String.fromUTF8! b` when `b` is valid UTF-8 without U+10FF80 to U+10FFFF (those
+   are noncharacters and private use, which no file name needs), so a valid name keeps working
+   with `System.FilePath` and the standard library;
+3. `encode (s ++ t) = encode s ++ encode t`, so `/` joins keep working.
+
+Lean-specific reason against Rust's structure (CLAUDE.md rule 5): Lean's `System.FilePath` and
+all its file functions take `String`, so valid paths keep the standard library and no `Api.lean` changes.
+-/
+namespace Leangrep.Os
+
+/-- The escape of the byte `b` (at least 0x80) is the character U+10FF00 + `b`. -/
+def escapeBase : Nat := 0x10FF00
+
+/-- Is `c` one of the 128 escape characters, U+10FF80 to U+10FFFF? -/
+@[inline] def isEscape (c : Char) : Bool := 0x10FF80 ≤ c.toNat
+
+/-- The OS string of the bytes `bs`: every valid scalar value except U+10FF80 to U+10FFFF as
+itself, and each other byte as its escape. One scalar at a time, with bstr's strict decoder
+(`Bstr.Utf8.decode`); a failure, or a scalar in the escaped range, escapes one byte and goes on
+at the next, so the continuation bytes behind it fail in turn and are escaped too. -/
+def decode (bs : ByteArray) : String := Id.run do
+  let mut out := ""
+  let mut i := 0
+  while i < bs.size do
+    match Bstr.Utf8.decode bs i with
+    | (some c, n) =>
+      if isEscape c then
+        out := out.push (Char.ofNat (escapeBase + bs[i]!.toNat))
+        i := i + 1
+      else
+        out := out.push c
+        i := i + n
+    | (none, _) =>
+      out := out.push (Char.ofNat (escapeBase + bs[i]!.toNat))
+      i := i + 1
+  return out
+
+/-- The bytes of the OS string `s` (`OsStr::as_bytes`): the inverse of `decode`. -/
+def encode (s : String) : ByteArray :=
+  if !s.any isEscape then s.toUTF8
+  else s.foldl (init := ByteArray.empty) fun out c =>
+    if isEscape c then out.push (c.toNat - escapeBase).toUInt8
+    else out ++ (String.singleton c).toUTF8
+
+/-- `OsStr::to_str`: the text the OS string `s` holds, or `none` when its bytes are not UTF-8.
+This is not `s` itself: a valid argument with U+10FFFF in it is four escape characters in `s`,
+and one character in the result. -/
+def toStr? (s : String) : Option String := String.fromUTF8? (encode s)
+
+end Leangrep.Os

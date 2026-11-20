@@ -1,15 +1,18 @@
 import Leangrep.Core.Flags.Parse
 import Leangrep.Core.Main
+import Leangrep.Os
 import Tests.Harness
 
 /-!
 Suite `flags` (PLAN.md P9.2, P9.3): the `#[test]` functions of `ripgrep/crates/core/flags/defs.rs`
 for the flags ported so far, with Rust's names, and the checks of its `mod tests` over
-`FLAGS`. Not ported: `test_regexp`'s invalid-UTF-8 block (arguments are `String`, D-008), and
-`available_shorts` (it only prints).
+`FLAGS`. Not ported: `available_shorts` (it only prints). `test_regexp`'s invalid-UTF-8 block
+is ported (P11.15a): an argument is an OS string, `Os.decode` of its bytes (A-18). `test_convert`
+and `test_not_utf8` are not Rust's; they check `convert::str` and `convert::string` and each
+flag that calls them.
 -/
 namespace Tests.Flags
-open Leangrep.Core.Flags
+open Leangrep Leangrep.Core.Flags
 
 /-- `parse_low_raw(args).unwrap()`, then check one field. -/
 def parsesTo [BEq α] [Repr α] (n : String) (args : List String) (field : LowArgs → α)
@@ -85,6 +88,8 @@ def test_regexp : TestM Unit := do
   parsesTo n ["-e", "-foo"] pats #[.regexp "-foo"]
   parsesTo n ["-e-foo"] pats #[.regexp "-foo"]
   parsesTo n ["--regexp=foo", "--regexp", "bar"] pats #[.regexp "foo", .regexp "bar"]
+  -- While we support invalid UTF-8 arguments in general, patterns must be valid UTF-8.
+  parseErr n ["-e", Os.decode (ByteArray.mk #[0x41, 0xFF, 0x5A])]
   -- Combining -e/--regexp and -f/--file.
   parsesTo n ["-efoo", "-fbar"] pats #[.regexp "foo", .file "bar"]
   parsesTo n ["-efoo", "-fbar", "-equux"] pats #[.regexp "foo", .file "bar", .regexp "quux"]
@@ -949,6 +954,93 @@ def unsupported_rejected : TestM Unit := do
   -- Lean's `String.toNat?` takes digit separators; Rust's `parse::<u64>` does not.
   check s!"{n} convert 1_0" !(accepted ["-m", "1_0"])
 
+/-! Arguments that are not UTF-8 (P11.15a, A-18). -/
+
+/-- `A\xFFZ` as the argument arrives: the OS string of those bytes. -/
+def badArg : String := Os.decode (ByteArray.mk #[0x41, 0xFF, 0x5A])
+
+/-- `a`, U+10FFFF, `b`: the text. -/
+def astralText : String := "a" ++ String.singleton (Char.ofNat 0x10FFFF) ++ "b"
+
+/-- That text as the argument arrives: four escape characters between the letters. -/
+def astralArg : String := Os.decode astralText.toUTF8
+
+def parseErrText (n : String) (args : List String) (suffix : String) : TestM Unit :=
+  match parseLowRaw args with
+  | .ok _ => fail s!"{n} {args}" "expected an error"
+  | .error e => check s!"{n} {args} error text" (e.endsWith suffix) e
+
+/-- Not Rust's: `convert::str` and `convert::string` give the text of an OS string, or the error
+`value is not valid UTF-8`, and the number converters call `str` first. -/
+def test_convert : TestM Unit := do
+  let n := "convert"
+  let msg := "value is not valid UTF-8"
+  let errOf {α : Type} : Except String α → Option String
+    | .error e => some e
+    | .ok _ => none
+  checkEq s!"{n} str ascii" (Defs.convert.str "abc").toOption (some "abc")
+  checkEq s!"{n} str é" (Defs.convert.str "é").toOption (some "é")
+  checkEq s!"{n} str not UTF-8" (errOf (Defs.convert.str badArg)) (some msg)
+  checkEq s!"{n} string not UTF-8" (errOf (Defs.convert.string badArg)) (some msg)
+  checkEq s!"{n} string ascii" (Defs.convert.string "abc").toOption (some "abc")
+  -- The result is the text, not the value: U+10FFFF is one character in it, four in the value.
+  checkEq s!"{n} str of U+10FFFF" (Defs.convert.str astralArg).toOption (some astralText)
+  checkEq s!"{n} string of U+10FFFF" (Defs.convert.string astralArg).toOption (some astralText)
+  check s!"{n} value is not text" (astralArg != astralText)
+  -- `u64`, `usize` and the size converters call `str` first, so the error is the UTF-8 one.
+  let five := Os.decode (ByteArray.mk #[0x35, 0xFF])
+  checkEq s!"{n} u64" (errOf (Defs.convert.u64 five)) (some msg)
+  checkEq s!"{n} usize" (errOf (Defs.convert.usize five)) (some msg)
+  checkEq s!"{n} humanReadableU64" (errOf (Defs.convert.humanReadableU64 five)) (some msg)
+  checkEq s!"{n} humanReadableUsize" (errOf (Defs.convert.humanReadableUsize five)) (some msg)
+  checkEq s!"{n} u64 valid" (Defs.convert.u64 "5").toOption (some 5)
+  checkEq s!"{n} u64 not a number" (errOf (Defs.convert.u64 "x")) (some "value is not a valid number")
+
+/-- Not Rust's: every flag that calls `convert::str` or `convert::string` in `defs.rs` fails on
+an OS string that is not UTF-8, and takes the text of one that is (`astralArg`). The flags that
+take a path (`-f`, `--ignore-file`) and the positional arguments keep the OS string. -/
+def test_not_utf8 : TestM Unit := do
+  let n := "not_utf8"
+  let suffix := "value is not valid UTF-8"
+  -- The long form with `=` too: the value is cut from the argument by characters.
+  for flag in ["-e", "-g", "--iglob", "-r", "-t", "-T", "--type-add", "--type-clear", "--type-not",
+      "--path-separator", "--sort", "--sortr", "--color", "--colors", "-m", "-A", "-B", "-C",
+      "-M", "-d", "-j", "--max-filesize", "--dfa-size-limit", "--regex-size-limit"] do
+    parseErrText n [flag, badArg] suffix
+  for flag in ["--regexp", "--glob", "--iglob", "--replace", "--type", "--type-not", "--sort",
+      "--color", "--max-count", "--max-depth", "--threads", "--context", "--after-context"] do
+    parseErrText n [s!"{flag}={badArg}"] suffix
+  -- The separators' own message.
+  let sepMsg := "separator must be valid UTF-8 (use escape sequences to provide a separator that is not valid UTF-8)"
+  for flag in ["--context-separator", "--field-context-separator", "--field-match-separator"] do
+    parseErrText n [flag, badArg] sepMsg
+    parseErrText n [s!"{flag}={badArg}"] sepMsg
+  -- A path, or a positional argument, is not converted.
+  parsesTo n ["-f", badArg] (·.patterns) #[.file badArg]
+  parsesTo n ["--file", badArg] (·.patterns) #[.file badArg]
+  parsesTo n ["--ignore-file", badArg] (·.ignoreFile) #[badArg]
+  parsesTo n [badArg] (·.positional) #[badArg]
+  parsesTo n ["foo", badArg] (·.positional) #["foo", badArg]
+  -- The text of a valid argument with U+10FFFF in it is what the flag stores.
+  let text := astralText
+  parsesTo n ["-e", astralArg] (·.patterns) #[.regexp text]
+  parsesTo n [s!"--regexp={astralArg}"] (·.patterns) #[.regexp text]
+  parsesTo n ["-g", astralArg] (·.globs) #[text]
+  parsesTo n ["--iglob", astralArg] (·.iglobs) #[text]
+  parsesTo n ["-r", astralArg] (·.replace.map (·.toList)) (some text.toUTF8.toList)
+  parsesTo n ["-t", astralArg] (·.typeChanges) #[.select text]
+  parsesTo n ["-T", astralArg] (·.typeChanges) #[.negate text]
+  parsesTo n ["--type-add", astralArg] (·.typeChanges) #[.add text]
+  parsesTo n ["--type-clear", astralArg] (·.typeChanges) #[.clear text]
+  parsesTo n ["--field-match-separator", astralArg] (·.fieldMatchSeparator.sep.toList) text.toUTF8.toList
+  parsesTo n ["--field-context-separator", astralArg] (·.fieldContextSeparator.sep.toList) text.toUTF8.toList
+  parsesTo n ["--context-separator", astralArg] (·.contextSeparator.sep.map (·.toList)) (some text.toUTF8.toList)
+  -- A value `-e` takes in a cluster: `-ie` then the pattern, cut by characters.
+  parsesTo n [s!"-ie{astralArg}"] (·.patterns) #[.regexp text]
+  parseErrText n [s!"-ie{badArg}"] suffix
+  -- `--path-separator` converts first, then counts bytes of the unescaped text.
+  parseErrText n ["--path-separator", badArg] suffix
+
 /-! `mod tests` of defs.rs: invariants over `FLAGS`. -/
 
 def isNameChar (c : Char) : Bool := c.isAlphanum || c == '-'
@@ -1177,6 +1269,8 @@ def run : TestM Unit := do
   switches_have_no_choices
   choices_ascii_alphanumeric
   extras
+  test_convert
+  test_not_utf8
   -- P11.11b
   test_block_buffered
   test_line_buffered

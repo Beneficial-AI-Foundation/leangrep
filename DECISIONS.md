@@ -18,6 +18,15 @@ Decisions that bind every session. Three parts:
   may get an `@[extern]` C implementation, provided it keeps the pure-Lean definition as its
   logical body and is differential-tested against it. No `opaque` FFI in the pure core (regex,
   glob, ignore, searcher, printer).
+  - **Amended 2026-11-20 (A-18, Q-16 option A).** One module is allowed a small C shim: the OS
+    layer `Leangrep/Os/IO.lean` (PLAN.md P11.15b) may declare `@[extern]` functions, and the
+    repository gains `c/leangrep_os.c`, so that the I/O modules can list a directory, open,
+    `stat`, `lstat` and `realpath` a file by its bytes. This is for names that are not UTF-8,
+    which the standard library cannot reach (D-028). It stays outside the pure core (which
+    still has no FFI), it is used only by the I/O modules, and a path without such bytes may
+    keep going through the standard library. Everything else in this policy stands, and
+    building now needs a system C compiler with libc headers (P11.15b records that in
+    CLAUDE.md).
 - **Out of scope.** PCRE2 (`-P` / `--pcre2`), mmap, SIMD, non-UTF-8 encodings (`--encoding`),
   parallel directory walking (single-threaded walker only), and compressed-file search (`-z`).
 - **Correctness before performance.** A slow but correct engine is fine.
@@ -216,7 +225,27 @@ without `reference/`.
   to be added after the first usable executable (A-8; SCOPE.md later tier; PLAN.md P11.15).
 - **Session 110:** PR-6 proposes how (asked as Q-16): bytes from `/proc/self/cmdline` for
   arguments, a C shim (or subprocesses) for listing and opening, and an escape that carries
-  such bytes inside `String` paths. Until Q-16 is answered this decision stands as written.
+  such bytes inside `String` paths.
+- **Amended 2026-11-20 (A-18, PR-6 accepted: option A, part 2a).** Arguments, configuration
+  lines and (from P11.15b on) paths and file names are *OS strings*: `Os.decode` of their raw
+  bytes, a `String` in which every byte that is not part of a valid UTF-8 sequence is the
+  character U+10FF00 + the byte (so U+10FF80 to U+10FFFF; a valid scalar value in that range is
+  escaped too, byte by byte). `Os.encode` is the inverse, so `encode (decode b) = b` for every
+  byte string; a valid name without those 128 code points is its own `String`, so the standard
+  library still serves it; and `encode` distributes over `++`. Where Rust takes the bytes of an
+  `OsStr` the port calls `encode`, and where Rust calls `to_str` or `into_string` it calls
+  `Os.toStr?`, which returns the text (not the OS string: U+10FFFF is four characters in the
+  one and one in the other). `Leangrep/Os.lean` has the module header with the three
+  properties. No `Api.lean` changes. Haystacks, file contents and output stay `ByteArray`,
+  as the first bullet says.
+  - **Done by P11.15a (arguments):** `main` passes `Os.IO.argsOs` (the arguments of
+    `/proc/self/cmdline`, Linux only, D-014) to `Core.main`; flag values, positional patterns and
+    the separators are checked where Rust checks them (`convert::str`, `convert::string`,
+    `hiargs.rs:1002`, `lowargs.rs`); a configuration line is kept as an argument. Paths given
+    as arguments keep their escapes and still fail to open.
+  - **Still a divergence until P11.15c and P11.15d:** a file or directory whose name is not
+    UTF-8, given as a path (P11.15c) or found by the walker (P11.15d). TESTING.md "Known
+    divergences" no longer has rows for arguments; PLAN.md's two tasks end the rest.
 
 ### D-009 The port behaves like `rg -j1 --no-mmap`
 
@@ -643,7 +672,7 @@ Every fact below was read in `reference/` or seen on rg 15.2.0; serde_json is no
   0x20 as `\u00xx` in lower-case hex (`\u001f`, `\u000b`, seen on rg); DEL, `/` and
   non-ASCII text are written as they are. Bytes that are not UTF-8 are `{"bytes":…}` in
   standard base64 with padding (`jsont.rs`). A path is always `{"text":…}`, since the port's
-  paths are valid UTF-8 (D-008).
+  paths are valid UTF-8 (D-008; P11.15c changes this, A-18).
 - **No pretty JSON.** rg always builds the printer with `pretty(false)` (`hiargs.rs:600`), so
   neither `JSONBuilder::pretty` nor serde_json's pretty formatter is ported.
 - **`-j2` in two rgtests.** `f411_parallel_search_stats` prints the matches of two files,
@@ -729,11 +758,12 @@ bstr's `io.rs` (`for_byte_line`); the rgtests TESTING.md lists for these tasks; 
 - **`-f`.** Lines as bstr's `for_byte_line` gives them (`\n` and `\r\n` stripped, a last line
   without a newline counts); the empty file means no pattern (exit 1), an empty line the
   empty pattern (every line matches). `pattern_from_os` is not ported (D-008).
-- **A configuration line that is not UTF-8 is reported and left out.** On Unix rg keeps it as
-  an `OsString` argument; the port's arguments are `String` (D-008, A-8). Rust has the other
-  behaviour too, for systems whose arguments must be Unicode (`config.rs:164`, the non-Unix
-  `error` test), and the port takes it. A known divergence (a TESTING.md row in P11.11b); it
-  belongs with P11.15 (arguments that are not UTF-8).
+- **A configuration line that is not UTF-8 is kept as an argument (P11.15a, A-18).** On Unix
+  rg keeps it as an `OsString`. P11.11b, whose arguments were `String`s (D-008, A-8), took
+  Rust's other behaviour, for systems whose arguments must be Unicode (`config.rs:164`, the
+  non-Unix `error` test): the line was reported and left out, a known divergence. P11.15a
+  `decode`s every line (D-008 as amended), so `parseReader` reports nothing, as Rust's Unix
+  branch does, and its test is Rust's Unix `error`.
 - **`--help` in the configuration file.** rg's second parse sets the special mode, and
   `HiArgs::from_low_args` then panics on its `assert_eq!` (exit 101). The port's
   `fromLowArgs` already returns that as an error (exit 2). A known divergence (a TESTING.md
@@ -863,7 +893,8 @@ compiled probes (not committed) on a directory holding `foo\xffbar`:
   programs to read files; so only the user can choose (PR-6, Q-16). Carrying the bytes inside the port
   touches the signatures of `Ignore/Api.lean`, `Printer/Api.lean` and the walker if paths
   become `ByteArray`, and none if they stay `String` with an escape (PR-6 part 2). PLAN.md
-  specifies the tasks for every option; none starts before Q-16 is answered.
+  specifies the tasks for every option; none starts before Q-16 is answered. (It was, as A-18:
+  option A and part 2a, so P11.15a to P11.15d are the tasks.)
 
 **Parallel runs.** P11.14 and P11.15 share no Lean module (PLAN.md "Parallelism (P11.14 and
 P11.15)"). New decisions get numbers reserved per track, so a merge never renumbers a decision
@@ -964,6 +995,14 @@ cited in a module header: D-029 for P11.14's track, D-030 for P11.15's.
   specifies P11.14 as P11.14a and P11.14b, and P11.15 as P11.15a to P11.15d (or one task under
   option C); D-028 records what was read and seen; PR-6 and Q-16 hold the FFI question. D-002
   is amended (three crates fetched) and D-017 points to the new tasks.
+- **A-18 (session 111, P11.15a; Q-16, PR-6).** The user's answer to Q-16, relayed by the
+  coordinator of an orchestrated run: part 1, **option A, the small C shim**, outside the pure
+  core and used only by the I/O modules; part 2, **2a, `String` paths with the round-tripping
+  escape** (a byte that is not part of valid UTF-8 is the character U+10FF00 + the byte, so
+  U+10FF80 to U+10FFFF), with no `Api.lean` changes. P11.15a applied it: part 1's FFI policy has
+  its exception (an amendment under it), D-008 is amended, PR-6 is accepted and Q-16 is closed;
+  PR-6's text of option A and of part 2a is the specification of P11.15b to P11.15d, which
+  follow in order. D-030 stays unused (PR-6 says all that was decided).
 
 ### Open questions for the user
 
@@ -983,31 +1022,7 @@ the answer.` Numbering continues from Q-17.
   gitignore reader, stdin probe) through a small logging module below `core`, as PR-5
   proposes? Nothing waits for the answer: P11.12 is complete without it, and the output the
   difftests compare is the same either way (D-015).
-- **Q-16 (part 1 "FFI policy", D-008, PR-6; PLAN.md P11.15).** rg searches and prints file
-  names that are not valid UTF-8 (`foo\xffbar`). Lean v4.35.0's standard library cannot list
-  or open them: `readDir` turns the bad byte into U+FFFD and opening that name fails; no API
-  takes a path as bytes (measured, D-028). Arguments are fine: `/proc/self/cmdline` has their
-  bytes. Which way should the port list and open such files?
-  - **A (recommended): a small C shim**, outside the pure core: about five libc wrappers
-    (`readdir`, `open`, `stat`, `lstat`, `realpath`) taking and returning bytes, used only by
-    the I/O modules. Exact. Costs: part 1's "file and directory IO uses Lean's standard
-    library only" gets an exception for one module, `lakefile.toml` becomes `lakefile.lean`,
-    and building needs a system C compiler with libc headers (the toolchain's clang has none).
-  - **B: no FFI, subprocesses**: `find` lists a directory whose listing shows U+FFFD, and
-    `sh` with `cat`, `stat` and `realpath` reach a file whose name has such bytes. Stays
-    within the policy, but costs a process per such directory and file, needs those programs
-    installed, and is the most fragile. Tested in session 110: listing with `find` and reading
-    with `sh`/`cat` work; `stat` and `realpath` by subprocess were not tried.
-  - **C: leave them unsupported.** `r210` and `json.rs`'s `notutf8` become "not applicable",
-    and SCOPE.md moves the row from later to skip tier. Arguments that are not UTF-8 still get
-    rg's errors (P11.15a, no FFI).
-  Under A or B, the port carries such bytes inside its `String` paths by an escape that
-  round-trips exactly, which changes no `Api.lean` (PR-6 part 2; D-008 amended). Say if you
-  would rather have paths become `ByteArray` through the crates' `Api.lean` files instead
-  (Rust's structure, about two more sessions). P11.15a to P11.15d (or P11.15 under C) wait for
-  this answer; P11.14 does not.
-
-(Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15.)
+(Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15, Q-16 as A-18.)
 
 ### Proposals
 
@@ -1149,7 +1164,7 @@ which `eprint_nothing_searched` tells users to look for with `--debug`).
 - **Option B, as planned.** `core`'s lines only. stderr text is not compared (D-015), so no
   test tells the two apart.
 
-### PR-6 File names and arguments that are not UTF-8   (2026-11-20, session 110, status: proposed, asked as Q-16)
+### PR-6 File names and arguments that are not UTF-8   (2026-11-20, session 110, status: accepted, option A and part 2a, answered as A-18)
 
 rg handles paths as `OsStr`, which on Unix is any byte string. The port's paths are `String`
 (D-008), and Lean v4.35.0 gives no way to list or open a file whose name is not UTF-8 (D-028
@@ -1216,3 +1231,7 @@ directory, opening, `stat`, `lstat` and `realpath` are the problem.
 and C if 2a is accepted), P11.15b (the OS layer, A or B), P11.15c (paths given on the command
 line, `r210`) and P11.15d (names read from directories, `notutf8`), or under C one task,
 "P11.15 (option C)". Under 2b, P11.15c and P11.15d each split again (rule 7) before they start.
+
+**Outcome (A-18, session 111):** accepted as proposed: part 1 option A (the C shim) and part 2
+2a (an escape inside `String`). Options B and C and part 2b are rejected. P11.15a applied the
+amendments to D-008 and to part 1's FFI policy; P11.15b to P11.15d are the tasks that follow.

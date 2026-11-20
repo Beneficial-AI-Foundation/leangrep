@@ -118,7 +118,7 @@ encoding stays out of scope (`--encoding`).
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14a and P11.14b open; P11.15a to P11.15d wait for Q-16 | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d, or P11.15a alone under Q-16's option C) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
+| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14a and P11.14b open; P11.15a done, P11.15b to P11.15d open (Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -130,8 +130,8 @@ Dependencies between phases: 1 → 2 → 3 → 4 → 5 → 6; 7 needs 3; 8 needs
 14 needs 3; 15 needs 3, and its last task needs 14; 16 needs 15. The remaining Phase 11
 tasks need none of the three, except P11.4b (needs P15.5). P11.9a to P11.12 may run at the
 same time in separate worktrees as their "Parallelism" table says (session 102); P11.13 runs
-after all of them. P11.14a then P11.14b, and P11.15a to P11.15d in order once the user has
-answered DECISIONS.md Q-16; the two tracks may run at the same time (session 110, "Parallelism
+after all of them. P11.14a then P11.14b, and P11.15a to P11.15d in order (the user answered
+DECISIONS.md Q-16 as A-18); the two tracks may run at the same time (session 110, "Parallelism
 (P11.14 and P11.15)").
 
 ---
@@ -3083,7 +3083,11 @@ case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless stated).
 
 ### P11.15: file names and arguments that are not UTF-8
 
-Waits for the user: DECISIONS.md Q-16 (FFI policy) and PR-6. Lean v4.35.0 decodes `main`'s
+**Answered 2026-11-20 (DECISIONS.md A-18, session 111): option A (the C shim) and part 2a (the
+escape inside `String` paths).** Read P11.15b to P11.15d as option A: their option B paragraphs
+and the "Under option C" paragraph below do not apply, and no task splits for part 2b. PR-6 is
+accepted and Q-16 closed. P11.15a applied the answer: part 1's FFI policy has its exception,
+D-008 is amended. What follows is the text written before the answer. Lean v4.35.0 decodes `main`'s
 arguments and `readDir`'s names lossily and has no byte-path API (D-028). PR-6 proposes:
 arguments from `/proc/self/cmdline` (no FFI); listing and opening by a C shim (option A,
 recommended) or subprocesses (B), or not at all (C); and an escape that carries such bytes in
@@ -3101,7 +3105,7 @@ waiting list to "not applicable" in TESTING.md (reason: D-008, A-18), so the tab
 records `-H test foo\xffbar` (rg prints the match, leangrep exits 2) under "Known divergences";
 and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
 
-### P11.15a `[ ]` Arguments that are not UTF-8
+### P11.15a `[x]` Arguments that are not UTF-8
 - Depends on: P9.5 (done) and Q-16's answer (any option, with PR-6 part 2a).
 - Rust: `core/flags/defs.rs` `convert::str` and `convert::string` (`:7580-7592`; `usize` and
   `u64` call `str` first, `:7594-7600`) and every call of them (`grep -n

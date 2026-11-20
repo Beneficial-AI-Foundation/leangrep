@@ -1,5 +1,6 @@
 import Leangrep.Core.Flags
 import Leangrep.Cli.Human
+import Leangrep.Os
 
 /-!
 Port of `ripgrep/crates/core/flags/defs.rs`: every flag, as a `Flag` value, and `FLAGS`.
@@ -12,9 +13,16 @@ Deliberate differences from the Rust:
 - `doc_long` is not ported (D-015). The `#[test]` functions are in `Tests/Flags.lean`.
 - Rust asserts `v.unwrap_switch()` in the `update` of a switch with no negation; the parser
   never gives such a flag `switch false`, so here the value is ignored.
-- `convert::string` and `convert::str` are gone: values are already `String` (D-008), so a
-  value that is not valid UTF-8 cannot reach `update`. `convert` comes first (Lean needs it
-  declared before use; Rust has it at the end of the file).
+- A flag value is an OS string (`Leangrep.Os`: D-008 as amended by A-18), as Rust's is an
+  `OsString`. `convert.str` and `convert.string` are `OsStr::to_str` and `into_string`: they
+  return the text (`Os.toStr?`), not the value, or Rust's error `value is not valid UTF-8`.
+  Both are one function here (Rust's takes ownership). Every flag calls them where Rust does,
+  and `convert.u64`, `convert.usize` and the two size converters call `convert.str` first.
+  `--file` and `--ignore-file` take paths in Rust (`PathBuf`) and keep the OS string. The five
+  skip-tier flags that convert in Rust (`--encoding`, `--engine`, `--generate`,
+  `--hyperlink-format`, `--pre-glob`) have an `update` that does nothing, so a value that is not
+  UTF-8 is rejected with the others, after parsing, whatever its text. `convert` comes first
+  (Lean needs it declared before use; Rust has it at the end of the file).
 - The 13 skip-tier flags (SCOPE.md) are all here too, so the parser recognises every name, with
   `supported := false`: the parser records them in `LowArgs.unsupported` and `checkSupported`
   (Parse.lean) rejects them after parsing. Twelve have an `update` that does nothing; the
@@ -30,9 +38,19 @@ open Leangrep.Core.Flags
 
 namespace convert
 
-/-- Rust's `str::parse::<u64>`: an optional `+`, then at least one ASCII digit, at most
-`u64::MAX`. -/
+/-- `convert::str`: the text of the OS string `v`, or an error when its bytes are not UTF-8. -/
+def str (v : String) : Except String String :=
+  match Os.toStr? v with
+  | some s => .ok s
+  | none => .error "value is not valid UTF-8"
+
+/-- `convert::string`: `convert::str` where Rust takes the value by ownership. -/
+def string (v : String) : Except String String := str v
+
+/-- Rust's `str::parse::<u64>` of `str(v)`: an optional `+`, then at least one ASCII digit, at
+most `u64::MAX`. -/
 def u64 (v : String) : Except String Nat := do
+  let v ← str v
   let ds := if v.startsWith "+" then v.drop 1 else v
   -- `toNat?` alone also takes `1_000`, which Rust rejects.
   let some n := (if ds.all Char.isDigit then ds.toNat? else none)
@@ -43,8 +61,9 @@ def u64 (v : String) : Except String Nat := do
 /-- Rust's `str::parse::<usize>` on a 64-bit target (D-014: Linux), the same as `u64`. -/
 def usize (v : String) : Except String Nat := u64 v
 
-/-- `parse_human_readable_size`, with anyhow's context "invalid size". -/
-def humanReadableU64 (v : String) : Except String Nat :=
+/-- `parse_human_readable_size` of `str(v)`, with anyhow's context "invalid size". -/
+def humanReadableU64 (v : String) : Except String Nat := do
+  let v ← str v
   (Cli.parseHumanReadableSize v).mapError (s!"invalid size: {·}")
 
 /-- `human_readable_u64`, then a check that the size fits a `usize`. It always does: `usize`
@@ -132,7 +151,7 @@ def color : Flag where
   docShort := "When to use color."
   docChoices := #["never", "auto", "always", "ansi"]
   update v args := do
-    let color ← match v.unwrapValue with
+    let color ← match ← convert.str v.unwrapValue with
       | "never" => pure ColorChoice.never
       | "auto" => pure .auto
       | "always" => pure .always
@@ -148,7 +167,7 @@ def colors : Flag where
   docCategory := .output
   docShort := "Configure color settings and styles."
   update v args := do
-    let spec ← (Printer.UserColorSpec.fromStr v.unwrapValue).mapError toString
+    let spec ← (Printer.UserColorSpec.fromStr (← convert.str v.unwrapValue)).mapError toString
     return { args with colors := args.colors.push spec }
 
 /-- `--column` -/
@@ -178,10 +197,12 @@ def contextSeparator : Flag where
   docVariable := some "SEPARATOR"
   docCategory := .output
   docShort := "Set the separator for contextual chunks."
-  update v args := .ok { args with contextSeparator := match v with
-    | .switch true => panic! "flag can only be disabled" -- unreachable: the parser gives a value flag only `switch false`, from its negation
-    | .switch false => .disabled
-    | .value s => .new s }
+  update v args := do
+    let contextSeparator ← match v with
+      | .switch true => panic! "flag can only be disabled" -- unreachable: the parser gives a value flag only `switch false`, from its negation
+      | .switch false => pure .disabled
+      | .value s => ContextSeparator.new s
+    return { args with contextSeparator }
 
 /-- `--count` -/
 def count : Flag where
@@ -256,7 +277,7 @@ def fieldContextSeparator : Flag where
   docVariable := some "SEPARATOR"
   docCategory := .output
   docShort := "Set the field context separator."
-  update v args := .ok { args with fieldContextSeparator := .new v.unwrapValue }
+  update v args := do return { args with fieldContextSeparator := ← FieldContextSeparator.new v.unwrapValue }
 
 /-- `--field-match-separator` -/
 def fieldMatchSeparator : Flag where
@@ -265,7 +286,7 @@ def fieldMatchSeparator : Flag where
   docVariable := some "SEPARATOR"
   docCategory := .output
   docShort := "Set the field match separator."
-  update v args := .ok { args with fieldMatchSeparator := .new v.unwrapValue }
+  update v args := do return { args with fieldMatchSeparator := ← FieldMatchSeparator.new v.unwrapValue }
 
 /-- `--file` -/
 def file : Flag where
@@ -341,7 +362,7 @@ def glob : Flag where
   docVariable := some "GLOB"
   docCategory := .filter
   docShort := "Include or exclude file paths."
-  update v args := .ok { args with globs := args.globs.push v.unwrapValue }
+  update v args := do return { args with globs := args.globs.push (← convert.string v.unwrapValue) }
 
 /-- `--glob-case-insensitive` -/
 def globCaseInsensitive : Flag where
@@ -407,7 +428,7 @@ def iglob : Flag where
   docVariable := some "GLOB"
   docCategory := .filter
   docShort := "Include/exclude paths case insensitively."
-  update v args := .ok { args with iglobs := args.iglobs.push v.unwrapValue }
+  update v args := do return { args with iglobs := args.iglobs.push (← convert.string v.unwrapValue) }
 
 /-- `--ignore-case` -/
 def ignoreCase : Flag where
@@ -748,7 +769,7 @@ def pathSeparator : Flag where
   docCategory := .output
   docShort := "Set the path separator for printing paths."
   update v args := do
-    let s := v.unwrapValue
+    let s ← convert.string v.unwrapValue
     let raw := Cli.unescape s
     let sep ← if raw.isEmpty then pure none
       else if raw.size == 1 then pure (some raw[0]!)
@@ -843,7 +864,7 @@ def regexp : Flag where
   docVariable := some "PATTERN"
   docCategory := .input
   docShort := "A pattern to search for."
-  update v args := .ok { args with patterns := args.patterns.push (.regexp v.unwrapValue) }
+  update v args := do return { args with patterns := args.patterns.push (.regexp (← convert.string v.unwrapValue)) }
 
 /-- `--replace` -/
 def replace : Flag where
@@ -853,7 +874,7 @@ def replace : Flag where
   docVariable := some "REPLACEMENT"
   docCategory := .output
   docShort := "Replace matches with the given text."
-  update v args := .ok { args with replace := some v.unwrapValue.toUTF8 }
+  update v args := do return { args with replace := some (← convert.string v.unwrapValue).toUTF8 }
 
 /-- `--search-zip` (skip tier: rejected after parsing) -/
 def searchZip : Flag where
@@ -905,7 +926,7 @@ def sort : Flag where
   docShort := "Sort results in ascending order."
   docChoices := #["none", "path", "modified", "accessed", "created"]
   update v args := do
-    let kind ← sortModeKind v.unwrapValue
+    let kind ← sortModeKind (← convert.str v.unwrapValue)
     return { args with sort := kind.map fun kind => { reverse := false, kind } }
 
 /-- `--sortr` -/
@@ -917,7 +938,7 @@ def sortr : Flag where
   docShort := "Sort results in descending order."
   docChoices := #["none", "path", "modified", "accessed", "created"]
   update v args := do
-    let kind ← sortModeKind v.unwrapValue
+    let kind ← sortModeKind (← convert.str v.unwrapValue)
     return { args with sort := kind.map fun kind => { reverse := true, kind } }
 
 /-- `--stats` -/
@@ -985,7 +1006,7 @@ def type : Flag where
   docVariable := some "TYPE"
   docCategory := .filter
   docShort := "Only search files matching TYPE."
-  update v args := .ok { args with typeChanges := args.typeChanges.push (.select v.unwrapValue) }
+  update v args := do return { args with typeChanges := args.typeChanges.push (.select (← convert.string v.unwrapValue)) }
 
 /-- `--type-add` -/
 def typeAdd : Flag where
@@ -994,7 +1015,7 @@ def typeAdd : Flag where
   docVariable := some "TYPESPEC"
   docCategory := .filter
   docShort := "Add a new glob for a file type."
-  update v args := .ok { args with typeChanges := args.typeChanges.push (.add v.unwrapValue) }
+  update v args := do return { args with typeChanges := args.typeChanges.push (.add (← convert.string v.unwrapValue)) }
 
 /-- `--type-clear` -/
 def typeClear : Flag where
@@ -1003,7 +1024,7 @@ def typeClear : Flag where
   docVariable := some "TYPE"
   docCategory := .filter
   docShort := "Clear globs for a file type."
-  update v args := .ok { args with typeChanges := args.typeChanges.push (.clear v.unwrapValue) }
+  update v args := do return { args with typeChanges := args.typeChanges.push (.clear (← convert.string v.unwrapValue)) }
 
 /-- `--type-not` -/
 def typeNot : Flag where
@@ -1013,7 +1034,7 @@ def typeNot : Flag where
   docVariable := some "TYPE"
   docCategory := .filter
   docShort := "Do not search files matching TYPE."
-  update v args := .ok { args with typeChanges := args.typeChanges.push (.negate v.unwrapValue) }
+  update v args := do return { args with typeChanges := args.typeChanges.push (.negate (← convert.string v.unwrapValue)) }
 
 /-- `--type-list` -/
 def typeList : Flag where
