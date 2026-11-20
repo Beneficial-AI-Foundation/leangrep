@@ -12,14 +12,18 @@ regex-syntax = { path = "../../reference/regex-syntax-0.8.11" }
 regex-automata = { path = "../../reference/regex-automata-0.4.15", default-features = false, features = ["std", "syntax", "nfa-thompson", "unicode", "dfa-search", "dfa-build"] }
 globset = { path = "../../reference/ripgrep/crates/globset", default-features = false }
 bstr = { path = "../../reference/bstr-1.13.0", default-features = false, features = ["std", "unicode"] }
+encoding_rs = { path = "../../reference/encoding_rs-0.8.35" }
 
 # regex-automata's dependencies come from crates.io; use the reference copies (offline). The
 # lock file lists memchr and aho-corasick although the features above never build them.
+# encoding_rs (P11.14a) needs cfg-if.
 [patch.crates-io]
 regex-syntax = { path = "../../reference/regex-syntax-0.8.11" }
 memchr = { path = "../../reference/memchr-2.8.3" }
 aho-corasick = { path = "../../reference/aho-corasick-1.1.4" }
 bstr = { path = "../../reference/bstr-1.13.0" }
 regex-automata = { path = "../../reference/regex-automata-0.4.15" }
+encoding_rs = { path = "../../reference/encoding_rs-0.8.35" }
+cfg-if = { path = "../../reference/cfg-if-1.0.4" }
 
 [workspace]

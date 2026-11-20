@@ -118,7 +118,7 @@ encoding stays out of scope (`--encoding`).
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14a and P11.14b open; P11.15a to P11.15d wait for Q-16 | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d, or P11.15a alone under Q-16's option C) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
+| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14a done, P11.14b open; P11.15a to P11.15d wait for Q-16 | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d, or P11.15a alone under Q-16's option C) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -2886,7 +2886,7 @@ for the two crates P11.14a fetches (D-002 as amended), under `reference/ripgrep/
 otherwise. Every "seen on rg" below was run in session 110 the way `scripts/difftest.sh` runs a
 case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless stated).
 
-### P11.14a `[ ]` encoding_rs: the UTF-16 decoder
+### P11.14a `[x]` encoding_rs: the UTF-16 decoder
 - Depends on: P9.5 (done). Nothing else.
 - First, the reference (D-002 as amended): add `encoding_rs`, `encoding_rs_io` and `cfg-if` to
   `LOCKED_CRATES` in `scripts/fetch-reference.sh` (versions and sha256 come from ripgrep's
@@ -2972,6 +2972,20 @@ case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless stated).
   tests and every `decode` record of `utf16.jsonl` (at least 2,000 calls); `scripts/gen-golden.sh
   utf16` writes the committed file unchanged; the oracle builds with `--offline --locked`; and
   the four commands of CLAUDE.md "Build and test" pass as usual.
+
+- Note (session 111, run in a parallel worktree, A-16): done as written, with these differences.
+  A call takes a stop offset as well as the start one (D-029: P11.14b decodes `buf[pos..buflen]`).
+  `Encoding.newDecoderWithBomRemoval` is an `Option` (`none` for `UTF_8`). `..._after_two_potential_bom_bytes`
+  is not ported (only a UTF-8 decoder reaches it). The two panics a corpus
+  could hit are listed in D-029: a call after the decoder finished, and a call of room under 4
+  right after a lone first BOM byte; the corpus avoids both. `utf16.jsonl` has 6,422 `decode`
+  records and 23,589 calls (3.1 MB; the floor was 2,000 calls), with and without replacement
+  (`decode_to_utf8` and `decode_to_utf8_without_replacement`), each driven by a cursor over the
+  input; `lake test -- encoding-rs` prints `23872 passed, 0 failed, 0 skipped` (13 API checks, 248
+  split-point checks of `test_utf_16_decode`, 20 of the two `near_end` tests, 23,589 calls, the
+  count check and a throughput check: 574 KiB in 8 KiB pieces take 11 to 13 ms). `Cargo.lock` gained `cfg-if` and `encoding_rs` and a line in `oracle`'s
+  dependencies; `encoding_rs_io` joins it in P11.14b. Seven mutations of the port were each
+  caught (192, 55, 155, 925 and 157 failures, and two aborts on the decoder-finished panic).
 
 ### P11.14b `[ ]` encoding_rs_io: the BOM-sniffing reader, and rg's UTF-16 search
 - Depends on: P11.14a.

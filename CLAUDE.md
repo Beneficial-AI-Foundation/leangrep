@@ -93,7 +93,7 @@ testdata/rgtest-data/    data files from ripgrep's tests/data/ used by the case 
 tools/oracle/            Rust helper that produces golden data (TESTING.md section 3)
 scripts/                 fetch-reference, gen-regex-testdata, gen-unicode-tables, gen-golden, syntax-corpus,
                          unicode-class-corpus, glob-corpus, sparse-dfa-corpus, dfa-search-corpus,
-                         grapheme-corpus, gen-dfa-testdata, gen-bstr-fsm, difftest, lint
+                         grapheme-corpus, utf16-corpus, gen-dfa-testdata, gen-bstr-fsm, difftest, lint
 reference/               Rust sources, read-only, not committed
 ```
 
@@ -110,6 +110,7 @@ reference/               Rust sources, read-only, not committed
 | globset | `Leangrep.Globset`, `Leangrep.Globset.*` | yes |
 | ignore | `Leangrep.Ignore`, `Leangrep.Ignore.*` | yes, except `Ignore.IO.*` |
 | walkdir | `Leangrep.Walkdir` | no |
+| encoding_rs | `Leangrep.EncodingRs`, `Leangrep.EncodingRs.*` | yes |
 | termcolor | `Leangrep.Termcolor` | yes |
 | lexopt | `Leangrep.Lexopt` | yes |
 | grep-cli | `Leangrep.Cli`, `Leangrep.Cli.*` | no |

@@ -19,6 +19,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cfg-if"
+version = "1.0.4"
+
+[[package]]
+name = "encoding_rs"
+version = "0.8.35"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
 name = "globset"
 version = "0.4.19"
 dependencies = [
@@ -37,6 +48,7 @@ name = "oracle"
 version = "0.0.0"
 dependencies = [
  "bstr",
+ "encoding_rs",
  "globset",
  "regex-automata",
  "regex-syntax",

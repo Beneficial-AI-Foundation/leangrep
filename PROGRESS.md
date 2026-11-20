@@ -5572,3 +5572,84 @@ Run alone on `main` from b918ca8 (the six tasks of sessions 103 to 108, merged).
 - Next: **P11.14a**. P11.14b after it. The P11.15 track starts when the user answers Q-16, and
   may run beside the P11.14 track in its own worktree (PLAN.md "Parallelism (P11.14 and
   P11.15)").
+
+### Session 111: 2026-11-20: P11.14a encoding_rs: the UTF-16 decoder (parallel worktree, branch `semaraugusto/p11-14`, A-16)
+
+Run in a worktree of `main` at dd2841f, beside a possible P11.15 track; shared files touched as
+PLAN.md "Parallelism (P11.14 and P11.15)" says (below, "For the merge").
+
+- Did:
+  - Reference: `scripts/fetch-reference.sh` has `encoding_rs`, `encoding_rs_io` and `cfg-if` in
+    `LOCKED_CRATES`; it printed `fetched encoding_rs-0.8.35`, `fetched encoding_rs_io-0.1.7`,
+    `fetched cfg-if-1.0.4` (sha256 from ripgrep's `Cargo.lock`, checked by the script). `reference`
+    is a link to `main`'s in this worktree, so the three directories are there now: only added.
+  - `tools/oracle`: `encoding_rs` by path and `[patch.crates-io]` entries for it and `cfg-if`;
+    `Cargo.lock` gained `cfg-if`, `encoding_rs` and the dependency line of `oracle` (12 lines,
+    nothing else); `cargo build --offline --locked --release` passes (exit 0, run without a pipe).
+    `encoding_rs_io` is not a dependency yet (P11.14b). The new subcommand `utf16`
+    (`tools/oracle/src/main.rs`) drives one `new_decoder_with_bom_removal` decoder through steps
+    `feed:room:last` with a cursor, with `decode_to_utf8` or `decode_to_utf8_without_replacement`.
+  - `scripts/utf16-corpus.py` (SplitMix64 seed, so it is the same on every run) and
+    `scripts/gen-golden.sh utf16` write `testdata/golden/utf16.jsonl`: 6,422 records, 23,589 calls,
+    3.1 MB (TESTING.md section 3 has the format). Its inputs include `utf_16.rs`'s own
+    `long_le` and `long_be` (cut as the test cuts them) and the inputs of the eight tests that
+    decode to UTF-16.
+  - Lean: `Leangrep/EncodingRs/Handles.lean` (`ByteSource`, `Utf8Destination`,
+    `copy_utf16_from`, `convert_unaligned_utf16_to_utf8`, the portable ASCII copy,
+    `UnalignedU16Slice`, `DecoderResult`, `CoderResult`, the `Decoded` result),
+    `Leangrep/EncodingRs/Utf16.lean` (`Utf16Decoder`, `decoder_functions!` written out once),
+    `Leangrep/EncodingRs.lean` (`Encoding`, `forBom`, `VariantDecoder`, `DecoderLifeCycle`,
+    `Decoder`, `newDecoderWithBomRemoval`, `maxUtf8BufferLength`,
+    `decodeToUtf8WithoutReplacement` with its BOM helpers, `decodeToUtf8`). `Leangrep.lean`
+    imports the three.
+  - `Tests/EncodingRs.lean`, suite `encoding-rs`, in `Tests/Main.lean`.
+  - Docs: D-029 (the shape of a call, the two panics); PLAN.md P11.14a `[x]` with a note and the
+    Phases row; PORT_MAP.md (the six encoding_rs rows `done`, a `cfg-if` row); TESTING.md (the top
+    table: 48 suites; section 3 documents `utf16.jsonl` and the subcommand; the planned list);
+    CLAUDE.md (the crate-table row after `walkdir`'s, `utf16-corpus` in the scripts list).
+- How the port was checked beyond the suite passing:
+  - Seven mutations of the Lean port, each rebuilt and run: `dst < 3` for `dst < 4` in the
+    converter (192 failures); `check_space_astral` with 2 for 3 (the run aborts on the
+    decoder-finished panic, which the replay hits when the port diverges); the end-of-input
+    `Malformed(3, 0)` as `(2, 0)` (55); no `trim_last` (abort); "overwrite, don't add" turned into
+    an add (155); the offset left out of `read` after a BOM (925); the pending BMP unit's
+    `lead_surrogate` not cleared (157). The tree was restored from copies and rebuilt.
+  - The golden file is reproducible: a second `scripts/gen-golden.sh utf16` wrote the same bytes
+    (below).
+- Tests (the final tree: after the last edit of any `.lean` file):
+  - `cargo build --offline --locked --release --manifest-path tools/oracle/Cargo.toml`: exit 0.
+  - `lake build`: `Build completed successfully (365 jobs).`
+  - `lake test`: exit 0, 48 suites, no `FAIL` line. `encoding-rs: 23872 passed, 0 failed, 0 skipped`; `flags: 1731`, `walkdir: 201` and every other suite unchanged. Skips unchanged: `regex: 20670 passed, 0 failed, 2800 skipped`, `automata-determinize: 4255 passed, 0 failed, 46 skipped`; every other suite 0 skipped.
+  - `lake test -- encoding-rs`: `encoding-rs: 23872 passed, 0 failed, 0 skipped` (13 API checks;
+    248 split-point checks of `test_utf_16_decode`, 20 of the two `near_end` tests; 23,589 golden
+    calls and the count check; the throughput check). It prints `decoded 574 KiB of UTF-16LE in
+    11 ms` (8 KiB of input at a time, rooms of 4 KiB).
+  - `scripts/difftest.sh`: `difftest: 2014 passed, 0 failed` (the baseline of `main`; no case file changed).
+  - `scripts/lint.sh`: `lint: ok`.
+  - `scripts/gen-golden.sh utf16` again on the tree that was committed: `testdata/golden/utf16.jsonl: 6422 records`, and `cmp` with the file the suite had read printed nothing (sha256 `1fd015c5…`).
+- Not done / deviations (PLAN.md P11.14a has them as a note; D-029):
+  - A call takes a stop offset as well as the start one; `Encoding.newDecoderWithBomRemoval` is an
+    `Option`; `decode_to_utf8_after_two_potential_bom_bytes` and `BomHandling` are not ported (only
+    a UTF-8 or sniffing decoder reaches them); `max_utf8_buffer_length` is a `Nat`.
+  - Not ported, each named in its header: the encoder and every other encoding, `utf_8.rs`,
+    `decode_to_utf16*`, `decode_to_str`, `decode_to_string`, `mem.rs`, `new_decoder`, five life-cycle
+    states. `test_utf_16_decode`'s two calls with the other byte order's BOM (they sniff),
+    `test_utf_16_encode`, and the eight UTF-16-output tests: not ported, as the plan lists. The
+    `near_end` tests' checks on untouched `dst` bytes have no counterpart.
+  - Two Rust panics (a decoder that has finished; room under 4 right after a lone first BOM byte)
+    stay panics with `-- unreachable:`. The corpus avoids both. P11.14b must never reach them:
+    its decode buffer is at least 4 bytes (`TinyTranscoder`'s is 7).
+  - The Rust quirks that the golden data pins and the port copies: the flush at the end and a
+    pending BMP unit return `OutputFull` with `read` and `written` 0 even when earlier output of
+    that call was written; a call with room under 4 and input left returns `OutputFull` with nothing
+    read, forever, so a caller must not loop on it.
+  - `UnalignedU16Slice.at` reads in native order, taken as little-endian (the oracle's host); on a
+    big-endian host it would be wrong. Linux x86-64 and aarch64 only (D-014).
+- Stubs: none. Performance notes: none added (574 KiB in 11 to 13 ms, about 45 MiB/s, in the
+  shape P11.14b will use).
+- For the merge: `Tests/Main.lean` (one import and one suite line, at the end), `Leangrep.lean`
+  (three import lines, at the end), CLAUDE.md (one row, one name in the scripts list), D-029
+  (this track's number), PORT_MAP.md (the encoding rows only), TESTING.md (the top table's suite
+  count: 48 here, 49 if the P11.15 track also added a suite; section 3 and the planned list).
+  TESTING.md's status table has no delta (no rgtest moved).
+- Next: **P11.14b** (encoding_rs_io's reader, `Searcher` and `later-utf16.sh`).

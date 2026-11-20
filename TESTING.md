@@ -4,7 +4,7 @@ How this port is tested, what exists today, and what each later task has to add.
 
 | Kind | Command | Checks | State |
 |---|---|---|---|
-| Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | 47 suites, one per area (`Tests/Main.lean`); all pass (session 109). The only skips are `regex` 2,800 and `automata-determinize` 46 |
+| Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | 48 suites, one per area (`Tests/Main.lean`); all pass (session 111). The only skips are `regex` 2,800 and `automata-determinize` 46 |
 | Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and self-check (P3.1). Nine engine configurations run (`pikevm`, `meta`, seven `dfa-*` variants): `20670 passed, 0 failed, 2800 skipped` (session 109; the skips are overlapping searches, Unicode word boundaries on non-ASCII haystacks and the expensive tests) |
 | Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
 | Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,014 cases (the 24 case files of `testdata/diff/`), all passing against rg 15.2.0 (session 109) |
@@ -193,7 +193,8 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
 - `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
 - Subcommands: `syntax` (P2.1), `unicode-class` (P2.8), `nfa` (P3.7), `glob` (P7.2) and
-  `dfa` (P16.1), `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes` (P15.5), below. Add a subcommand when a task needs one, add its line to
+  `dfa` (P16.1), `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes` (P15.5) and `utf16`
+  (P11.14a), below. Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
   64-bit hash; the Lean test hashes its own output the same way.
@@ -386,6 +387,38 @@ inside and after a cluster. 869 records. The oracle links bstr with its `unicode
 | `haystack` | The corpus line. |
 | `ends` | The end offset of each cluster `bstr::ByteSlice::grapheme_indices` yields, in order. |
 
+### `utf16.jsonl` (suite `encoding-rs`)
+
+Corpus: `scripts/utf16-corpus.py` (the header says what it covers; seeded by its own SplitMix64,
+so it is the same on every run). One line per decoder: byte order, replacement flag, the input in
+hex (`-` for none) and steps `feed:room:last`. The oracle builds `new_decoder_with_bom_removal`
+for the byte order and runs the steps with a cursor: step `i` gives the decoder up to `feed`
+bytes of what is left of the input, a destination of `room` bytes and `last`, and the cursor
+moves by the call's `read`. With the flag set it calls `decode_to_utf8`, without it
+`decode_to_utf8_without_replacement`. A record ends after the call that finishes the decoder,
+because encoding_rs panics on a decoder that has finished; the corpus keeps the room of a call
+that follows a lone first BOM byte at 4 or more, because encoding_rs panics there too (D-029).
+6,422 records, 23,589 calls. The schedules: the whole input in each room 0 to 8, 16, 4096 and
+8192 (0, 4, 7, 8, 4096 and 8192 for inputs over 40 bytes); `last` with the first call; draining
+with a room of 4 or 5; one byte and three bytes at a time (chunks of 7 and 33 bytes for the long
+runs); every split point of inputs up to 12 bytes, and of inputs up to 52 bytes with the room
+`max_utf8_buffer_length` gives (the helper of `testing.rs`); and 300 random inputs and
+schedules.
+
+| Field | Meaning |
+|---|---|
+| `kind` | `decode`. P11.14b adds `reader`. |
+| `enc` | `le` or `be`. |
+| `replace` | `true`: `decode_to_utf8`; `false`: `decode_to_utf8_without_replacement`. |
+| `input` | The whole input, hex (`-`: empty). |
+| `calls` | One object per call that ran, in order (below). |
+
+A call: `feed` (bytes given, after clamping to what was left), `room`, `last`, `result`
+(`input_empty`, `output_full`, or `malformed:<len>:<after>` without replacement), `read`,
+`written`, `had_errors` (with replacement only) and `out`, the written bytes in hex. The Lean
+test replays each call with `src[start:stop]` and compares every field. `Tests/EncodingRs.lean`
+also runs the three ported tests of `utf_16.rs`.
+
 ### Planned golden files and test data (session 80; PLAN.md Phases 14 to 16)
 
 None left: P16.4 added the last planned fields to `dfa.jsonl` (above).
@@ -393,7 +426,7 @@ None left: P16.4 added the last planned fields to `dfa.jsonl` (above).
 ### Planned in session 110 (PLAN.md P11.14a, P11.14b)
 
 - `utf16.jsonl` (suites `encoding-rs`, `encoding-rs-io`), from a new subcommand `utf16` fed by
-  `scripts/utf16-corpus.py`. P11.14a writes its `decode` records: one encoding_rs decoder made by
+  `scripts/utf16-corpus.py`. P11.14a wrote its `decode` records (done, documented above): one encoding_rs decoder made by
   `new_decoder_with_bom_removal` driven through a list of `decode_to_utf8` calls (a slice of
   the input, the room left in `dst`, `last`), each call's result, read, written,
   `had_errors` and output bytes. P11.14b adds `reader` records: encoding_rs_io's
@@ -529,7 +562,7 @@ Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh
 task finished; `scripts/difftest.sh` prints the current total (2,014 passed, 0 failed at P11.13).
 
 Planned in session 110: `later-utf16.sh` (P11.14b, at least 40 cases) and `later-nonutf8.sh`
-(P11.15a, P11.15c, P11.15d: 15, 30, then 45 cases), and the suites `encoding-rs` (P11.14a),
+(P11.15a, P11.15c, P11.15d: 15, 30, then 45 cases), and the suites `encoding-rs` (P11.14a, done),
 `encoding-rs-io` (P11.14b) and `os` (P11.15a, P11.15b). A case file that needs a big UTF-16 file
 builds it in a loop and converts it with `iconv -f UTF-8 -t UTF-16LE` after `printf '\xff\xfe'`;
 a file name or argument that is not UTF-8 is written `"$(printf 'foo\377bar')"`.

@@ -869,6 +869,38 @@ compiled probes (not committed) on a directory holding `foo\xffbar`:
 P11.15)"). New decisions get numbers reserved per track, so a merge never renumbers a decision
 cited in a module header: D-029 for P11.14's track, D-030 for P11.15's.
 
+### D-029 The encoding_rs port: the shape of a call, and the two panics
+
+Made in session 111 (P11.14a). The number is the P11.14 track's (PLAN.md "Parallelism (P11.14
+and P11.15)"); P11.14b adds its bullets here. Binds `Leangrep/EncodingRs.lean` and what calls it.
+
+- **A call.** `Decoder.decodeToUtf8 dec src room last (start := 0) (stop := src.size)` and
+  `decodeToUtf8WithoutReplacement` (same arguments) return `Decoded`: the result, `read` (counted
+  from `start`), the written bytes (`written` is their count), `hadErrors` (only `decodeToUtf8`)
+  and the decoder's new state. Rust writes into the caller's `dst` and mutates `self`; a Lean
+  call cannot, so the caller copies `bytes` where it wants them. `stop` goes beyond the PLAN
+  line (a start offset): encoding_rs_io decodes `buf[pos..buflen]` of its fixed 8 KiB buffer,
+  and a stop offset spares P11.14b a copy of that slice on every `read`.
+- **Encodings.** `Encoding` has `UTF_8`, `UTF_16LE`, `UTF_16BE`, because `for_bom` returns the
+  UTF-8 BOM too. `Encoding.newDecoderWithBomRemoval .UTF_8` is `none`: rg never builds a UTF-8
+  decoder (`utf8_passthru`, D-028), so `VariantDecoder` has only its `Utf16` arm and
+  `DecoderLifeCycle` the six states a UTF-16 removing decoder reaches.
+- **Two panics stay panics.** encoding_rs panics on a decoder that has finished (a call after
+  `last` returned `InputEmpty`), and when a call that starts after a lone first BOM byte
+  (`FF` for UTF-16LE, `FE` for UTF-16BE) has less than 4 bytes of room, with input or `last`
+  (`decode_to_utf8_after_one_potential_bom_byte` decodes that byte alone and its `OutputFull`
+  arm is a `panic!`). Both are caller errors in Rust, and the port keeps them as `panic!` with
+  `-- unreachable:`; P11.14b must not reach them (its decode buffer is always at least 4
+  bytes). The golden corpus reaches neither: the oracle ends a record after the call that
+  finishes the decoder, and `scripts/utf16-corpus.py` raises the room of the call after a lone
+  first byte to 4 (the oracle stops with a message if it did not).
+- **Golden data.** `utf16.jsonl` records are one decoder driven through steps `feed:room:last`;
+  the oracle keeps a cursor, feeds `input[pos..pos+feed]`, and moves it by each call's `read`
+  (TESTING.md section 3). The records pin `read`, `written` and the bytes of every call,
+  including `OutputFull` rooms from 0, which a caller must not loop on.
+- **Not an `Option`.** `max_utf8_buffer_length` returns a `Nat`: Rust's `None` is `usize`
+  overflow.
+
 ## 3. Proposals and open questions
 
 ### Answers from the user (2026-11-17)
