@@ -118,7 +118,7 @@ encoding stays out of scope (`--encoding`).
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14a and P11.14b open; P11.15a to P11.15c done, P11.15d open (Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
+| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14a and P11.14b open; P11.15a to P11.15d done (Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -3253,7 +3253,7 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
     directory through the shim (with `d_type`), the byte order of `sort_by_file_name` and
     `pathCmp`, and the `DT_UNKNOWN` limit of D-030. See PROGRESS.md session 113.
 
-### P11.15d `[ ]` Names read from directories (option A or B)
+### P11.15d `[x]` Names read from directories (option A or B)
 - Depends on: P11.15c.
 - Rust: walkdir's `read_dir` loop and its sort by file name (`OsStr` order); `ignore/src/walk.rs`
   (`skip_entry`, the stdout check, `skip_filesize`); `ignore/src/dir.rs` (reading the ignore
@@ -3273,6 +3273,34 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
   cases; TESTING.md's table reads `json.rs` 8 / 0 / 1 and its waiting list is empty; D-008 has
   no "known divergence" left for names; SCOPE.md's row is marked done; and the four commands
   pass.
+- **Done in session 114** (option A). Every clause held: `scripts/difftest.sh
+  testdata/diff/rgtest-json.sh` prints `10 passed, 0 failed` with `notutf8` before `notutf8_file`;
+  `later-nonutf8.sh` prints `448 passed, 0 failed` (232 + 216 new, 206 of them in the section
+  "P11.15d", every one run on rg first; the plan asked for 15 more and 45 in all); TESTING.md's
+  table reads `json.rs` 9 / 8 / 0 / 1 (that is, 8 ported, 0 waiting, 1 not applicable) and the
+  P11.15 track leaves nothing on the waiting list (the two tests of `feature.rs` that remain wait
+  for P11.14b, the other track); D-008's "known divergence" is struck out and its "still a
+  divergence" bullet is replaced by what P11.15d did; SCOPE.md's row says done; the four commands
+  pass (see PROGRESS.md session 114 for the counts; `scripts/difftest.sh` prints `2464 passed, 0
+  failed`). Differences from the text above:
+  - `Walkdir.lean` lists every directory with `Os.IO.readDirEntries` and takes the types from
+    `d_type`; `Os.IO` gained `readDirEntries`, `parseDirEntries`, `resolveEntries`, `currentDirOs`
+    and the pure `Os.cmp`; the shim reports kind 4 for `DT_UNKNOWN` and Lean `lstat`s that entry,
+    so a failure is the error of that entry (walkdir's behaviour; the limit of D-030 is gone and
+    the C no longer calls `fstatat`). `Globset.lean`, `Ignore/IO/Dir.lean` and the `realPath`s of
+    `Ignore/IO/Walk.lean` were done by P11.15c (it moved their wiring there); this task did not
+    touch `Globset.lean` or `Ignore/IO/Dir.lean`.
+  - Not in the plan's list and edited: `Ignore/IO/Gitignore.lean` and `Ignore/Gitignore.lean` (the
+    environment and git-configuration paths: `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`,
+    `GIT_CONFIG_SYSTEM`, read through `getEnvOs`; the config files and the `core.excludesFile`
+    check through `Os.IO`; `expand_tilde`'s lossy home; the brief of this task asked for them),
+    and `currentDirOs` replacing `IO.currentDir` in `HiArgs.currentDir`, `WalkConfig.build` and
+    `Gitignore.global`: a probe found that a working directory with such a name and a global
+    gitignore, with an absolute path given, listed files rg ignored (the case file has it), and
+    `SortMode.supported` reading `/proc/self/exe` (`Core/Flags/LowArgs.lean`: `IO.appPath` made
+    `--sort modified` fail for a binary at a path that is not UTF-8). The
+    `Os.lean`/`Os/IO.lean`/`c/leangrep_os.c` edits are the listing and the sort. D-030 lists all
+    of it.
 
 - **P11.16 Reverse Thompson compiler: moved to P14.1 (session 80, A-12).** It was P3.6b
   before (A-9). Phase 14 has the task, with a full description and a second task, P14.2. Done.

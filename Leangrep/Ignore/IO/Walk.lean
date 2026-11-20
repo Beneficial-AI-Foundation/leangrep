@@ -219,7 +219,7 @@ def WalkConfig.build (c : WalkConfig) (overrides : Override) (tys : Types) :
     IO (Walk × Array Error) := do
   let cwd ← match c.currentDir with
     | some d => pure (some d)
-    | none => pure ((← IO.currentDir.toBaseIO).toOption.map (·.toString))
+    | none => pure (← Os.IO.currentDirOs.toBaseIO).toOption
   let mut explicitIgnores := #[]
   let mut errs := #[]
   for path in c.ignoreFiles do

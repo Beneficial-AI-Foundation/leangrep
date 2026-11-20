@@ -383,10 +383,12 @@ def opening (dir : String) : TestM Unit := do
   -- 200 opens as before (counted in `/proc/self/fd`, so the limit on descriptors, which is
   -- large on some systems, does not matter). Every listing of it holds the descriptor of its own
   -- `opendir`, so both counts include one.
-  let before := (← Os.IO.readDir "/proc/self/fd").size
+  -- (`readDirEntries`, not `readDir`: the entry of the listing's own descriptor is gone by the
+  -- time an unknown `d_type` would be `lstat`ed, and that is an error of that entry alone.)
+  let before := (← Os.IO.readDirEntries "/proc/self/fd").size
   for _ in [0:200] do
     let _ ← Os.IO.openReadShim (at_ dir nameFoo)
-  let after := (← Os.IO.readDir "/proc/self/fd").size
+  let after := (← Os.IO.readDirEntries "/proc/self/fd").size
   checkEq "200 opens through the shim leave no descriptor open" after before
   -- A directory opens (as it does for Rust's `File::open`) and fails on the first read, by the
   -- shim and by the standard library alike.
@@ -528,6 +530,111 @@ def getEnvOsTests : TestM Unit := do
       if s.all (fun (c : Char) => c.toNat < 128) then checkEq s!"getEnvOs {name} = IO.getEnv" os (some s)
       else check s!"getEnvOs {name} is set" os.isSome ""
 
+/-! ### Names read from directories (P11.15d) -/
+
+/-- The order of two byte strings, written out: the first byte that differs, else the shorter
+first (`OsStr`'s `Ord`). -/
+def byteOrder (a b : ByteArray) : Ordering := Id.run do
+  for i in [0:min a.size b.size] do
+    if a[i]! != b[i]! then return compare a[i]! b[i]!
+  return compare a.size b.size
+
+/-- `Os.cmp` is the order of the bytes, not `String`'s order. The pairs are the ones where the two
+differ: the escape of 0x80 is above `é` as a character and below it as a byte (0x80 < 0xC3). -/
+def cmpTests : TestM Unit := do
+  let e80 := escs [0x80]
+  let pairs : List (String × String × Ordering) := [
+    ("x" ++ e80, "xé", .lt), ("xé", "x" ++ e80, .gt),
+    -- U+10FFFF is F4 8F BF BF: below the byte 0xFF, above 0xF0 alone (a prefix of F0 9F 98 80).
+    (escs [0xF4, 0x8F, 0xBF, 0xBF], escs [0xFF], .lt), (escs [0xFF], escs [0xF4, 0x8F, 0xBF, 0xBF], .gt),
+    (escs [0xF0], "😀", .lt), ("😀", escs [0xF0], .gt), (escs [0xF1], "😀", .gt),
+    (escs [0xF0], escs [0xF0, 0x9F], .lt), (escs [0xFF], "z", .gt), ("z", escs [0xFF], .lt),
+    (e80, "\x7f", .gt), (e80, "", .gt), ("", e80, .lt), (e80 ++ "a", e80, .gt), (e80, e80, .eq),
+    -- No escape on either side: `String`'s own order, which is the bytes' order.
+    ("a", "b", .lt), ("é", "z", .gt), ("é", "é", .eq), ("😀", "é", .gt), ("", "", .eq),
+    ("ab", "a", .gt)]
+  for (a, b, want) in pairs do
+    checkEq s!"Os.cmp {repr a} {repr b}" (Os.cmp a b) want
+  -- A random pair of byte strings: the order of their OS strings is the order of the bytes.
+  let mut g : Rng := ⟨1115⟩
+  let mut bad : Option String := none
+  for _ in [0:5000] do
+    let (x, g1) := drawBytes g 6
+    let (y, g2) := drawBytes g1 6
+    g := g2
+    if bad.isNone && Os.cmp (Os.decode x) (Os.decode y) != byteOrder x y then
+      bad := some s!"{hex x} | {hex y}"
+  check "Os.cmp is the byte order, 5,000 random pairs of up to 6 bytes" bad.isNone s!"first failure: {bad}"
+  -- Sorting names: `x\x80`, `xé` and `x<U+10FFFF>` by bytes.
+  let names := #["x" ++ escs [0xFF], "xé", "x" ++ escs [0xF4, 0x8F, 0xBF, 0xBF], "x" ++ e80, "xa"]
+  checkEq "sorting names with Os.cmp gives the byte order"
+    (names.qsort fun a b => Os.cmp a b == .lt)
+    #["xa", "x" ++ e80, "xé", "x" ++ escs [0xF4, 0x8F, 0xBF, 0xBF], "x" ++ escs [0xFF]]
+
+/-- `parseDirEntries`: each entry is a kind byte, the name, a NUL. -/
+def parseTests : TestM Unit := do
+  checkEq "parseDirEntries of nothing" (Os.IO.parseDirEntries .empty) #[]
+  let raw := bytes [1, 0x61, 0, 4, 0x62, 0xFF, 0, 2, 0xF4, 0x8F, 0xBF, 0xBF, 0, 0, 0x64, 0x80, 0, 3, 0]
+  checkEq "parseDirEntries: kinds and names, bytes escaped, an empty name"
+    (Os.IO.parseDirEntries raw)
+    #[("a", 1), ("b" ++ escs [0xFF], 4), (escs [0xF4, 0x8F, 0xBF, 0xBF], 2), ("d" ++ escs [0x80], 0), ("", 3)]
+
+/-- `resolveEntries`: a kind other than 4 is the file type as it stands, and a 4 (`d_type` unknown) is
+`lstat` of the entry: the type of a link, not its target's, and an entry that cannot be `lstat`ed is
+an error of that entry alone. The shim reports 4 only for a file system that leaves `d_type`
+unknown, which this machine's does not, so the branch is driven by hand here. -/
+def resolveTests (dir : String) : TestM Unit := do
+  let isErr (r : Except IO.Error IO.FS.FileType) (p : IO.Error → Bool) : Bool :=
+    match r with | .error e => p e | .ok _ => false
+  let isTy (r : Except IO.Error IO.FS.FileType) (t : IO.FS.FileType) : Bool :=
+    match r with | .ok x => x == t | .error _ => false
+  let entries := #[("ok", 4), (nameD, 4), ("lnk", 4), ("dangling", 4), (nameFoo, 4), (nameAstral, 4),
+    ("missing", 4), (nameMissing, 4), ("ok", 0), ("nothere", 1), ("nothere", 2), ("nothere", 3)]
+  let got ← Os.IO.resolveEntries dir entries
+  checkEq "resolveEntries keeps the names and their order" (got.map (·.1)) (entries.map (·.1))
+  let ty (i : Nat) := got[i]!.2
+  check "resolveEntries: unknown, a file" (isTy (ty 0) .file) ""
+  check "resolveEntries: unknown, a directory with an escaped name" (isTy (ty 1) .dir) ""
+  check "resolveEntries: unknown, a link to a directory is a link" (isTy (ty 2) .symlink) ""
+  check "resolveEntries: unknown, a dangling link is a link" (isTy (ty 3) .symlink) ""
+  check "resolveEntries: unknown, foo\\xffbar" (isTy (ty 4) .file) ""
+  check "resolveEntries: unknown, a file named U+10FFFF" (isTy (ty 5) .file) ""
+  check "resolveEntries: unknown, a name that vanished is that entry's error" (isErr (ty 6) isNoEnt) ""
+  check "resolveEntries: unknown, a vanished escaped name" (isErr (ty 7) isNoEnt) ""
+  check "resolveEntries: kind 0 is a directory, whatever the name" (isTy (ty 8) .dir) ""
+  check "resolveEntries: kind 1 is a file with no lstat (the name is not there)" (isTy (ty 9) .file) ""
+  check "resolveEntries: kind 2 is a link with no lstat" (isTy (ty 10) .symlink) ""
+  check "resolveEntries: kind 3 is other with no lstat" (isTy (ty 11) .other) ""
+  -- A directory path that ends in `/` is joined as Rust's `Path::join` does.
+  let slash ← Os.IO.resolveEntries (dir ++ "/") #[("ok", 4)]
+  check "resolveEntries: a directory path ending in a slash" (isTy slash[0]!.2 .file) ""
+  -- The error is the one `lstat` gives: the vanished entry's `IO.Error` names its path.
+  match (got[6]!).2 with
+  | .error e => check "resolveEntries: the error names the entry's path" ((toString e).contains "missing") (toString e)
+  | .ok _ => check "resolveEntries: the error names the entry's path" false ""
+
+/-- `readDirEntries` over the fixture: the same names and types as `readDir`, every type found. -/
+def entriesTests (dir : String) : TestM Unit := do
+  let entries ← Os.IO.readDirEntries dir
+  let plain ← Os.IO.readDir dir
+  checkEq "readDirEntries: the same names, in the same order, as readDir"
+    (entries.map (·.1)) (plain.map (·.1))
+  check "readDirEntries: every type found, the types of readDir"
+    (entries.zip plain |>.all fun ((_, a), (_, b)) => match a with | .ok t => t == b | .error _ => false) ""
+  check "readDirEntries of a missing directory fails as a whole"
+    (← failsWith (Os.IO.readDirEntries (at_ dir "missing")) isNoEnt) ""
+  checkEq "readDirEntries of a directory whose name is not UTF-8"
+    (← Os.IO.readDirEntries (at_ dir nameD)).size 1
+
+/-- `currentDirOs` is `getcwd`'s directory, here one with an ordinary name: the same string as
+`IO.currentDir` (the difference is a name with a byte that is not UTF-8, which
+`later-nonutf8.sh` runs in). -/
+def currentDirTests : TestM Unit := do
+  let std := (← IO.currentDir).toString
+  checkEq "currentDirOs is IO.currentDir for an ordinary name" (← Os.IO.currentDirOs) std
+  check "currentDirOs is absolute" ((← Os.IO.currentDirOs).startsWith "/") ""
+
+
 def run : TestM Unit := do
   roundTripTests
   fourByteForms
@@ -539,5 +646,11 @@ def run : TestM Unit := do
   osLayer
   environLookupTests
   getEnvOsTests
+  cmpTests
+  parseTests
+  withFixture fun dir => do
+    entriesTests dir
+    resolveTests dir
+  currentDirTests
 
 end Tests.Os

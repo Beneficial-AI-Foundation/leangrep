@@ -2,6 +2,7 @@ import Leangrep.Ignore.Api
 import Leangrep.Ignore.Pathutil
 import Leangrep.Globset
 import Leangrep.Bstr.ByteSlice
+import Leangrep.Os
 import Leangrep.RegexAutomata.Meta.Regex
 
 /-!
@@ -15,7 +16,9 @@ Deliberate differences from Rust:
 - `Gitignore::new`, `Gitignore::global`, `build_global` and the git configuration readers
   (`gitconfig_excludes_path`, ...) read files and the environment: they are in the I/O half
   of the crate (P8.4). `parse_excludes_file` and `expand_tilde` stay here and take the home
-  directory as an argument instead of reading `$HOME`.
+  directory as an argument instead of reading `$HOME`. The home directory is an OS string
+  (D-008, A-18) and `expand_tilde` takes its `to_string_lossy` (U+FFFD for bytes that are not
+  UTF-8); the path `parse_excludes_file` returns is text, so it is made an OS string again.
 - `case_insensitive` returns the builder, not a `Result` (Rust's own TODO says it should).
 - The pool of match vectors is not ported: `GlobSet.matchesCandidate` returns a fresh array.
 - `matched_path_or_any_parents` panics, as Rust's `assert!` does, on a path that is not under
@@ -204,11 +207,12 @@ def allowUnclosedClass (self : GitignoreBuilder) (yes : Bool) : GitignoreBuilder
 
 end GitignoreBuilder
 
-/-- `expand_tilde`: replace every `~` in `path` by the home directory, if one is known. -/
+/-- `expand_tilde`: replace every `~` in `path` by the home directory, if one is known. `home`
+is an OS string, and Rust takes its `to_string_lossy`. -/
 def expandTilde (home : Option String) (path : String) : String :=
   match home with
   | none => path
-  | some home => path.replace "~" home
+  | some home => path.replace "~" (Bstr.ByteSlice.toStrLossy (Os.encode home))
 
 open RegexAutomata in
 /-- The regex of `parse_excludes_file`, built once. `none` cannot happen (Rust `unwrap`s). -/
@@ -226,6 +230,6 @@ def parseExcludesFile (home : Option String) (data : ByteArray) : Option String 
   let caps := re.captures (Input.new data) re.createCaptures
   let span ← caps.getGroup 1
   let candidate ← String.fromUTF8? (data.extract span.start span.end)
-  return expandTilde home candidate
+  return Os.decode (expandTilde home candidate).toUTF8
 
 end Leangrep.Ignore

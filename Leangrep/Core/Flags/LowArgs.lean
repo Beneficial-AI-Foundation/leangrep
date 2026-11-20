@@ -1,6 +1,7 @@
 import Leangrep.Printer.Color
 import Leangrep.Cli.Escape
 import Leangrep.Os
+import Leangrep.Os.IO
 
 /-!
 Port of `ripgrep/crates/core/flags/lowargs.rs`: the low-level arguments, one field per flag,
@@ -16,7 +17,9 @@ Deliberate differences from the Rust:
   with "separator must be valid UTF-8 (use escape sequences to provide a separator that is not
   valid UTF-8)", for a value `Os.toStr?` rejects.
 - `SortMode::supported` is in `IO` and returns its error as an `Except` value. It reads the
-  metadata of `IO.appPath` where Rust reads `current_exe()`'s. Lean's `IO.FS.Metadata` has no
+  metadata of `/proc/self/exe` (Linux only, D-014; by bytes, through `Os.IO`, so an executable at
+  a path that is not UTF-8 works: `IO.appPath` is lossy) where Rust reads `current_exe()`'s, which
+  is that link's target (a deleted executable is the one case that differs). Lean's `IO.FS.Metadata` has no
   creation time, so `created` always takes Rust's own branch for a system without one (D-027).
 -/
 namespace Leangrep.Core.Flags
@@ -179,9 +182,10 @@ structure SortMode where
 /-- `SortMode::supported`: whether this system can sort by the chosen criterion; if not, the
 error says why. The times are read from the metadata of the running executable, as a check
 that the file system keeps them. -/
-def SortMode.supported (self : SortMode) : IO (Except String Unit) := do
+def SortMode.supported (self : SortMode) (exe : String := "/proc/self/exe") :
+    IO (Except String Unit) := do
   let probe (what : String) : IO (Except String Unit) := do
-    match ← (do let _ ← (← IO.appPath).metadata : IO Unit).toBaseIO with
+    match ← (do let _ ← Os.IO.metadata exe : IO Unit).toBaseIO with
     | .ok () => return .ok ()
     | .error err => return .error s!"sorting by {what} isn't supported: {err}"
   match self.kind with

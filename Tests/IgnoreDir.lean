@@ -325,6 +325,24 @@ def parseExcludesFiles : TestM Unit := do
     (some "/x")
   checkEq "parse_excludes_file tilde" (parseExcludesFile (some "/h") "excludesfile = ~/i".toUTF8)
     (some "/h/i")
+  -- P11.15d: the home directory is an OS string. A byte that is not UTF-8 in it becomes U+FFFD in
+  -- `expand_tilde` (`to_string_lossy`), a valid U+10FFFF (four escapes) is the character, and the
+  -- path `parse_excludes_file` returns is an OS string again (the character, four escapes).
+  let bad := Leangrep.Os.decode ⟨#[0x2F, 0x68, 0xFF]⟩  -- /h\xff
+  checkEq "expand_tilde: a home that is not UTF-8 is lossy" (expandTilde (some bad) "~/x")
+    ("/h" ++ String.singleton (Char.ofNat 0xFFFD) ++ "/x")
+  let astral := Leangrep.Os.decode ⟨#[0x2F, 0x68, 0xF4, 0x8F, 0xBF, 0xBF]⟩  -- /h<U+10FFFF>
+  checkEq "expand_tilde: a home with U+10FFFF is the character" (expandTilde (some astral) "~/x")
+    ("/h" ++ String.singleton (Char.ofNat 0x10FFFF) ++ "/x")
+  checkEq "parse_excludes_file: U+10FFFF in the home comes back as an OS string"
+    (parseExcludesFile (some astral) "excludesfile = ~/i".toUTF8) (some (astral ++ "/i"))
+  checkEq "parse_excludes_file: the lossy home is text, U+FFFD" (parseExcludesFile (some bad) "excludesfile = ~/i".toUTF8)
+    (some ("/h" ++ String.singleton (Char.ofNat 0xFFFD) ++ "/i"))
+  checkEq "parse_excludes_file: a path with U+10FFFF is an OS string"
+    (parseExcludesFile none ("excludesfile = /p" ++ String.singleton (Char.ofNat 0x10FFFF)).toUTF8)
+    (some (Leangrep.Os.decode ("/p" ++ String.singleton (Char.ofNat 0x10FFFF)).toUTF8))
+  checkEq "parse_excludes_file: a path that is not UTF-8 is none"
+    (parseExcludesFile none (ByteArray.mk #[0x65, 0x78, 0x63, 0x6C, 0x75, 0x64, 0x65, 0x73, 0x66, 0x69, 0x6C, 0x65, 0x3D, 0x2F, 0xFF])) none
   checkEq "parse_excludes_file later line"
     (parseExcludesFile none "[user]\nname = a\n[core]\n\texcludesfile = /g\n".toUTF8) (some "/g")
 

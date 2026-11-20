@@ -10,23 +10,26 @@ git's configuration that find `core.excludesFile`. The parser of that setting
 Deliberate differences from Rust:
 - `GitignoreBuilder.addPath` is Rust's `add(path)`: it reads the file, then calls the pure
   `add` on its contents.
-- `addPath` opens the file through `Os.IO.openRead` (P11.15c), so a path that is not UTF-8
-  (`--ignore-file`) works; the other reads of this file still use Lean's (P11.15d).
+- Paths are OS strings (D-008, A-18). `addPath` opens the file through `Os.IO.openRead`
+  (P11.15c), so a path that is not UTF-8 (`--ignore-file`) works; the git configuration files
+  (`readContents`), the check that `core.excludesFile` is a file (`buildGlobal`) and the
+  environment variables that name a path (`HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`,
+  `GIT_CONFIG_SYSTEM`: `Os.IO.getEnvOs`, `var_os`) do the same since P11.15d.
 - `home_dir` is `$HOME` only.
   -- ponytail: no `getpwuid` fallback when `$HOME` is unset (needs FFI); `none` then.
 -/
 namespace Leangrep.Ignore
 
 /-- `home_dir`: `$HOME`, if set. -/
-def homeDir : IO (Option String) := IO.getEnv "HOME"
+def homeDir : IO (Option String) := Os.IO.getEnvOs "HOME"
 
 /-- The contents of a file, or `none` if it cannot be read. -/
 private def readContents (path : String) : IO (Option ByteArray) := do
-  try return some (← IO.FS.readBinFile path) catch _ => return none
+  try return some (← (← Os.IO.openRead path).readBinToEnd) catch _ => return none
 
 /-- An environment variable's value as a path, unless unset or empty. -/
 private def envPath (name : String) : IO (Option String) := do
-  return (← IO.getEnv name).filter (!·.isEmpty)
+  return (← Os.IO.getEnvOs name).filter (!·.isEmpty)
 
 /-- `gitconfig_global_env_contents`: the file `$GIT_CONFIG_GLOBAL` names. -/
 def gitconfigGlobalEnvContents : IO (Option ByteArray) := do
@@ -86,7 +89,7 @@ private def buildKeeping (self : GitignoreBuilder) (errs : PartialErrorBuilder) 
 /-- `build_global`: the matcher of git's global excludes file, empty if there is none. -/
 def buildGlobal (self : GitignoreBuilder) : IO (Gitignore × Option Error) := do
   let some path ← gitconfigExcludesPath | return (.empty, none)
-  let isFile := (← (System.FilePath.metadata path).toBaseIO) matches .ok { type := .file, .. }
+  let isFile := (← (Os.IO.metadata path).toBaseIO) matches .ok { type := .file, .. }
   if !isFile then return (.empty, none)
   let (b, err) ← self.addPath path
   return b.buildKeeping (PartialErrorBuilder.maybePushIgnoreIo #[] err)
@@ -102,7 +105,7 @@ def new (path : String) : IO (Gitignore × Option Error) := do
 
 /-- `Gitignore::global`: `build_global` rooted at the current directory. -/
 def global : IO (Gitignore × Option Error) := do
-  (GitignoreBuilder.new (← IO.currentDir).toString).buildGlobal
+  (GitignoreBuilder.new (← Os.IO.currentDirOs)).buildGlobal
 
 end Gitignore
 

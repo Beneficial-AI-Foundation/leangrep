@@ -18,8 +18,10 @@ Deliberate differences from the Rust:
 
 - The positional arguments are OS strings (`Leangrep.Os`: D-008 as amended by A-18). The first
   one, when it is the pattern, goes through `Os.toStr?` as Rust's `into_string` does
-  (`hiargs.rs:1002`, "pattern given is not valid UTF-8"); the paths stay OS strings until
-  P11.15c and P11.15d make the walker and the searcher open them by bytes.
+  (`hiargs.rs:1002`, "pattern given is not valid UTF-8"); the paths stay OS strings, which the
+  walker, the searcher and `Os.IO` open and stat by bytes (P11.15c and P11.15d). The working
+  directory is an OS string too (`Os.IO.currentDirOs`), and `pathCmp` compares the bytes of a
+  component (`Os.cmp`).
 - `State` also holds `readableStdin`, the `is_readable_stdin` probe that `Paths` runs when no
   path is given. `State.new` sets it to `Cli.isReadableStdin`; tests build a `State` by hand to
   choose the terminal and stdin conditions, which a test process cannot set up for real.
@@ -57,10 +59,10 @@ structure State where
 
 /-- `current_dir`: the working directory, else `$PWD`. -/
 def currentDir : ExceptT String IO String := do
-  match ← IO.currentDir.toBaseIO with
-  | .ok cwd => return cwd.toString
+  match ← Os.IO.currentDirOs.toBaseIO with
+  | .ok cwd => return cwd
   | .error err =>
-    if let some cwd ← IO.getEnv "PWD" then
+    if let some cwd ← Os.IO.getEnvOs "PWD" then
       if !cwd.isEmpty then return cwd
     throw s!"failed to get current working directory: {err}\ndid your CWD get deleted?"
 
@@ -552,7 +554,7 @@ def pathComponents (p : String) : List PathComponent :=
     | name => some (.normal name)
 
 /-- `Path::cmp`: the sequences of components compared one by one, `RootDir < CurDir <
-ParentDir < Normal`, `Normal` by bytes (a `String`'s order is its UTF-8 bytes' order), a
+ParentDir < Normal`, `Normal` by bytes (`Os.cmp`: the OS string's, not `String`'s order), a
 sequence before every longer one it begins. Not the order of the path's bytes: `a/b` comes
 before `a+`. -/
 def pathCmp (a b : String) : Ordering :=
@@ -566,7 +568,7 @@ where
     | _ :: _, [] => .gt
     | x :: xs, y :: ys =>
       let o := match x, y with
-        | .normal m, .normal n => compare m n
+        | .normal m, .normal n => Os.cmp m n
         | _, _ => compare (rank x) (rank y)
       if o == .eq then go xs ys else o
 

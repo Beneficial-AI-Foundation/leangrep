@@ -22,8 +22,12 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   (Rust compares inodes first). Upgrade path: `d_type` and `fstat` through FFI (a proposal,
   D-014). Markers: the headers of `Leangrep/Walkdir.lean` and `Leangrep/Ignore/IO/Walk.lean`.
   Since P11.15b the FFI exists: `Os.IO.readDir` (the shim, D-030) returns each entry's type from
-  `d_type`, and `Os.IO.metadata` is `stat` without Lean's own call. P11.15d moves the walker onto
-  them, which removes the per-entry `lstat`; the stdout `realPath` per entry stays.
+  `d_type`, and `Os.IO.metadata` is `stat` without Lean's own call. P11.15d (session 114) moved
+  the walker onto them: the per-entry `lstat` is gone (it remains for an entry whose `d_type` is
+  unknown, and for a root and a followed link). It did not move the clock: `--files reference/`
+  (768 files) took 0.10 s before and after, and a search of `reference/` 5.6 s both ways, so the
+  `lstat` was never the cost there. The stdout `realPath` per entry stays. The marker in
+  `Walkdir.lean`'s header is gone with it.
 
 - **Determinization allocates (P16.1).** `Util/Determinize.lean`'s `next` decodes each DFA
   state's NFA state IDs into a fresh array and builds each new state in a fresh buffer; Rust
@@ -5935,3 +5939,136 @@ Run in the same worktree and branch as sessions 111 and 112, from 6487bf5, besid
   `pathCmp`, rgtest `notutf8`, and the cases that were left out here: names that are not UTF-8
   found by the walker). The `realPath`s, `Globset.Candidate.new` and `Ignore/IO/Dir.lean` of its
   list are done. P11.14a and P11.14b are the other track. Q-11 and Q-15 are still open.
+
+### Session 114: 2026-11-20: P11.15d Names read from directories (parallel worktree `semaraugusto/p11-15`)
+
+Run in the same worktree and branch as sessions 111 to 113, from 422d59c, beside the P11.14 track
+(CLAUDE.md A-16, PLAN.md "Parallelism (P11.14 and P11.15)"). Option A and part 2a as A-18 says. The
+coordinator's brief added two items to the plan's text: the `DT_UNKNOWN` limit of D-030 (fix it here,
+since the listing is this task's) and the git-configuration and environment paths that session 113
+left (`HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_*`).
+
+- Did:
+  - **`c/leangrep_os.c`**: for a `d_type` of `DT_UNKNOWN` the shim reports kind 4 and no longer calls
+    `fstatat` (the `ponytail:` limit is gone). **`Os/IO.lean`**: `parseDirEntries` (the flat bytes
+    to names and kinds), `resolveEntries` (`lstat` for kind 4; its failure is that entry's
+    `Except` error), `readDirEntries` (the walker's call), `readDir` (types only, fails on the first
+    entry error: only the tests use it now), `currentDirOs`. **`Os.lean`**: `Os.cmp`, the byte
+    order of OS strings (a fast path through `compare` when neither string has an escape).
+  - **`Walkdir.lean`**: `push` lists every directory with `readDirEntries`, takes the type from
+    `d_type` (no `lstat` per entry; walkdir's `from_entry`, `dent.rs:199-216`; an entry's error is
+    its own, `:206-208`) and sorts names with `Os.cmp`. Lean's `readDir` is no longer called. The
+    header says so; `Globset.Candidate.new`, `Ignore/IO/Dir.lean` and the `realPath`s of
+    `Ignore/IO/Walk.lean` were done in session 113 and need nothing.
+  - **`HiArgs.pathCmp`** compares a `Normal` component with `Os.cmp`.
+  - **Found by a probe, not by the plan** (the same class as session 113's regression: a `String`
+    from the standard library that is not the OS string): the working directory. With the current
+    directory named `cw<U+10FFFF>` or `cw\377`, a global gitignore (`XDG_CONFIG_HOME/git/ignore`
+    with `/a.txt`) and an absolute path given (`--files /…/cw\377`), rg ignored `a.txt` and the
+    port listed it, because the global matcher's root came from `IO.currentDir` (lossy: U+FFFD, or
+    one character where the path argument has four escapes). `Os.IO.currentDirOs` (`/proc/self/cwd`
+    resolved by the shim; `IO.currentDir` when that fails) replaces it in `HiArgs.currentDir`,
+    `WalkConfig.build` and `Gitignore.global`; `PWD`'s fallback uses `getEnvOs`.
+  - **Git configuration and the environment** (the brief's second item): `Ignore/IO/Gitignore.lean`
+    reads `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` with `getEnvOs`, the
+    config files with `Os.IO.openRead`, and `core.excludesFile`'s file check with `Os.IO.metadata`;
+    `Ignore/Gitignore.lean`: `expand_tilde` takes `$HOME`'s lossy text (Rust's `to_string_lossy`:
+    U+FFFD) and `parse_excludes_file` returns an OS string (`Os.decode` of the UTF-8 it checked; a
+    value that is not UTF-8 is `none`, Rust's `from_utf8`).
+  - **The running executable's path** (found by the same kind of probe, after the first full run):
+    `SortMode::supported` read `IO.appPath`'s metadata, which is lossy, so `--sort modified` and
+    `--sortr accessed` failed ("sorting by last modified isn't supported") when the binary was
+    installed at a path that is not UTF-8, where rg sorts. It reads `/proc/self/exe` through
+    `Os.IO.metadata` now (the path is a parameter with that default, so a test can give another);
+    checked by hand with copies of both binaries in a directory named `bin\377` (the harness always runs
+    `$LEANGREP`, so there is no case file for it; the Lean check `supported ... at a path that is
+    not UTF-8` is the guard). The one difference from `current_exe()`: a deleted executable.
+  - Docs: D-008 (the divergence struck out; the P11.15d bullet), D-030 (kind 4, the new bullet,
+    the stale statements: the `fstatat` fallback, the "one known limit", `getEnvOs` for one
+    variable), TESTING.md (table, waiting list, totals, a paragraph), SCOPE.md (the row says done),
+    PORT_MAP.md rows (walkdir, `dent.rs`, `hiargs.rs`, `gitignore.rs`, `walk.rs`, `json.rs`, `Os`),
+    PLAN.md (`[x]`, a note, the Phases row), this entry. README.md and CLAUDE.md are untouched
+    (README: whoever merges last).
+- Tests added:
+  - `testdata/diff/rgtest-json.sh`: `notutf8` before `notutf8_file`. `later-nonutf8.sh`: 216
+    cases (448 in all): ten walk the directory that holds `d\200` (the cases of session 113 that
+    named it as a root now also reach it from its parent), and 206 are the new section: the plan's
+    walk (`ok`, `foo\377bar`, `sub/a\200.txt`) under every printer, sort, glob (`-g`, `--iglob`, `?`,
+    `[]`, a type), `--max-filesize`, `-L`; names that sort differently as bytes and as escaped
+    strings, as files and as directories; ignore files naming such names (`.gitignore`, `.ignore`,
+    `.rgignore`, `--ignore-file`, `.git/info/exclude`, nested and global ones, a non-UTF-8 line);
+    `-L` over links, a loop and a dangling link; an unreadable directory; a name with U+10FFFF
+    beside bytes; the environment and git-configuration paths; a working directory with such a
+    name. Every command ran on rg 15.2.0 first through the `RG` wrapper that logs each rg
+    invocation's exit code and output size: 205 exit 0 with output; 10 exit 2 on purpose (6 `-L`
+    loops, 4 unreadable directory) with the rest of the walk printed; 1 control that prints nothing
+    and exits 1 (`--max-filesize 1 --files`). Three of my first guesses printed nothing
+    (`--max-filesize 8` filtered every file, `-g 'in/**'`, `-g 'a??b.txt'`) and were changed.
+  - Lean (81 new checks): `os` 224 to 270 (`Os.cmp`: 22 pairs and 5,000 random pairs against a
+    byte model, and the sort of five names; `parseDirEntries`; `resolveEntries` with hand-built kind-4
+    entries: a file, a directory, a link and a dangling link not followed, `foo\xffbar`,
+    U+10FFFF, two vanished names are the entry's own error, and kinds 0 to 3 pass through; the
+    directory path with a trailing slash; `readDirEntries` against `readDir`; `currentDirOs`),
+    `walkdir` 215 to 233 (`non_utf8_names`: the walk of `Tests.Os`'s fixture, links not followed
+    and followed, the dangling link as one error; `sort_by_file_name_bytes`: depth-first byte
+    order over names and directories where the two orders disagree), `flags-hiargs` 208 to 219
+    (`pathCmp` on the escaped names; `SortMode.supported` with an executable at a path that is not UTF-8
+    and a missing one), `ignore-dir` 139 to 145 (`expand_tilde` with an escaped home,
+    `parse_excludes_file`'s OS string and its non-UTF-8 value).
+- Checks that the tests test (each change undone afterwards; the suites passed again):
+  - The binary of 422d59c on the new cases: `rgtest-json.sh` 1 failure (`notutf8`) and
+    `later-nonutf8.sh` 194 failures of 448 (184 of the 206 of the new section, all 10 of the
+    parent walks of `d\200`; the 22 that pass are controls, the unreadable-directory cases, which
+    exit 2 either way, and the relative-path cwd cases; only the absolute-path cwd cases fail).
+  - The walker's sort on `String`'s `compare`: `walkdir` 232 passed, 1 failed, and 8 cases;
+    `pathCmp` on `compare`: `flags-hiargs` 211 passed, 4 failed, and 8 cases.
+  - **Every entry forced to kind 4** (`switch (DT_UNKNOWN)` in the shim): `os` 270, `walk` 66 and
+    `walkdir` 233 passed and the whole `scripts/difftest.sh` printed `2464 passed, 0 failed`. The
+    first attempt of this check *crashed* the `os` suite with `no such file or directory: /proc/self/fd/11`:
+    the test counted descriptors with `readDir "/proc/self/fd"`, one of whose entries is the
+    descriptor of that listing's own `opendir`, so its `lstat` after `closedir` is ENOENT. That is
+    the right behaviour (an error of that entry, as walkdir has it) and a test mistake; it uses
+    `readDirEntries` now (`readDir` fails on the first entry error, by design).
+  - A mistake of mine, kept here because it fooled a check for one round: I restored the mutated
+    C file with `git checkout`, which also discarded my uncommitted change of it, so the next
+    "unmutated" and "mutated" builds were of the old shim (the suites passed: the old shim handles
+    `DT_UNKNOWN` itself). I noticed because the first mutated run had crashed and the second did
+    not, found the old `fstatat` code in the file, redid the edit, and ran the check again from a
+    saved copy.
+- Tests (the final tree, before the PROGRESS commit; only `.md` files changed after the code):
+  - `lake test`: exit 0, 48 suites, no `FAIL` line; 101,397 passed, 0 failed, 2,846 skipped
+    (101,316 before: +81). `os: 270 passed, 0 failed, 0 skipped`; `walkdir: 233`; `flags-hiargs: 219`;
+    `ignore-dir: 145`; `walk: 66`; `gitignore: 245`; `glob: 1170`; `flags: 1809`; `flags-config: 24`;
+    `cli-pattern: 57`; `searcher-mod: 22`; `printer-util: 97`; `printer-json: 184` (each 0 failed, 0
+    skipped). Skips unchanged: `regex: 20670 passed, 0 failed, 2800 skipped`,
+    `automata-determinize: 4255 passed, 0 failed, 46 skipped`.
+  - `scripts/difftest.sh`: `difftest: 2464 passed, 0 failed` (2247 + 216 + 1; `later-nonutf8.sh`
+    alone `448 passed, 0 failed`; `rgtest-json.sh` `10 passed, 0 failed`; `rgtest-regression.sh`
+    `177 passed, 0 failed`).
+  - `scripts/lint.sh`: `lint: ok`. `lake build`: `Build completed successfully (366 jobs).`
+- Not done, open problems:
+  - The `TERM` and `NO_COLOR` reads are lossy strings too; neither is a path. Error messages that
+    print an OS string write four bytes per escape (stderr text is not compared, D-015).
+  - `getEnvOs` returns the environment the process started with (`/proc/self/environ`): all Lean can
+    have (it has no `setenv`).
+  - `Os.IO.readDir` (types only) has no caller outside the tests; kept because `Tests/Os.lean`
+    compares it with the standard library field by field and its error behaviour is part of D-030.
+  - `.github/workflows/lean_action_ci.yml` was not run (nothing is pushed), as in sessions 112 and 113.
+- Stubs: none. Performance notes: the "Walker stats" note is updated (the per-entry `lstat` is
+  gone; no change in time). No decision, tier or "done when" line was changed; D-008 and D-030
+  were updated as the plan's text for this task said, and the files outside the plan's list
+  (`Os.lean`, `Os/IO.lean`, `c/leangrep_os.c`, `Ignore/Gitignore.lean`, `Ignore/IO/Gitignore.lean`,
+  `Core/Flags/LowArgs.lean`, `HiArgs.currentDir` and `Walk.lean`'s `cwd` fallback) are recorded in
+  PLAN.md and D-030.
+- Merge notes for whoever merges with the P11.14 track: shared lines are the Phases row of PLAN.md
+  (edited in sessions 111 to 114 and by the other track), TESTING.md's status table (this task's
+  delta: `json.rs` 9 / 8 / 0 / 1; the totals line says 297 ported and 2 waiting before P11.14b,
+  so a merge with P11.14b's `feature.rs` delta makes it 299 and none waiting), its waiting list
+  (loses `notutf8`; `feature.rs`' two stay until P11.14b) and "Current files" counts, SCOPE.md (this
+  track's row; P11.14b's UTF-16 row is the other), D-008 (struck divergence) and D-030 (this track's;
+  D-029 is the other's), README.md (not touched here: whoever merges last says P11.14 and P11.15
+  are done). `Tests/Main.lean` and `Leangrep.lean`: this task added no module. The `searcher/mod.rs`
+  PORT_MAP row was left alone, as session 113 did. This entry takes the number 114; renumber it if
+  the P11.14 track also used 114.
+- Next: nothing in the P11.15 track (P11.15a to P11.15d are done). Phase 11 has P11.14a and P11.14b
+  left (the other track); then Phase 12 (performance). Q-11 and Q-15 are still open.

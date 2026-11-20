@@ -62,6 +62,23 @@ def encode (s : String) : ByteArray :=
     if isEscape c then out.push (c.toNat - escapeBase).toUInt8
     else out ++ (String.singleton c).toUTF8
 
+/-- The order of two OS strings is that of their bytes (`OsStr`'s `Ord`: the order of
+`sort_by_file_name` and of `Path::cmp` on a normal component). It is `String`'s own order, by
+code point, only while no escape is involved: an escape (U+10FF80 and up) is above every other
+character, but the byte it stands for sorts among the others (the byte 0x80 is below `é`, whose
+first byte is 0xC3). -/
+def cmp (a b : String) : Ordering :=
+  if !a.any isEscape && !b.any isEscape then compare a b
+  else
+    let x := encode a
+    let y := encode b
+    let n := min x.size y.size
+    Id.run do
+      for i in [0:n] do
+        let o := compare x[i]! y[i]!
+        if o != .eq then return o
+      return compare x.size y.size
+
 /-- `OsStr::to_str`: the text the OS string `s` holds, or `none` when its bytes are not UTF-8.
 This is not `s` itself: a valid argument with U+10FFFF in it is four escape characters in `s`,
 and one character in the result. -/

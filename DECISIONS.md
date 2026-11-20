@@ -219,10 +219,12 @@ without `reference/`.
 - Haystacks, file contents and printer output are `ByteArray` (with offsets, or `ByteSlice`).
   They are not assumed to be UTF-8, exactly as in ripgrep.
 - Patterns and command-line arguments are `String`.
-- **Known divergence:** file names and arguments that are not valid UTF-8 are unsupported.
+- ~~**Known divergence:** file names and arguments that are not valid UTF-8 are unsupported.~~
   Measured: `System.FilePath.readDir` returns such a name with U+FFFD in place of the bad
   bytes, and the file can then not be opened. rg handles them. Accepted by the user for now;
   to be added after the first usable executable (A-8; SCOPE.md later tier; PLAN.md P11.15).
+  **Ended by P11.15a to P11.15d** (sessions 111 to 114; see the amendment below): the port
+  handles such arguments, paths and names, and no divergence for them is left.
 - **Session 110:** PR-6 proposes how (asked as Q-16): bytes from `/proc/self/cmdline` for
   arguments, a C shim (or subprocesses) for listing and opening, and an escape that carries
   such bytes inside `String` paths.
@@ -248,12 +250,16 @@ without `reference/`.
     or `RIPGREP_CONFIG_PATH` (read by `Os.IO.getEnvOs` from `/proc/self/environ`), and printed:
     `PrinterPath.new` writes `Os.encode path` and `Data.ofPath` is `text` when those bytes are
     UTF-8 and `bytes` when not (rgtest `r210`). The callers use `Os.IO`; see D-030.
-  - **Still a divergence until P11.15d:** a name that is not UTF-8 *found by the walker* in a
-    directory read by Lean's `readDir` (the entry is an error: the name arrives with U+FFFD), and
-    the byte order of `--sort path`/`--sortr path` and `sort_by_file_name` over names whose
-    escapes and bytes compare differently. Everything else the walker does with a path (globs,
-    ignore files, `-L`'s loop check, `--max-filesize`, the stdout check) reads its bytes since
-    P11.15c. TESTING.md "Known divergences" has no row for names; PLAN.md's last task ends them.
+  - **Done by P11.15d (names read from directories):** `Walkdir.push` lists every directory with
+    `Os.IO.readDirEntries` (the shim: names as bytes, the file type from `d_type`), so a name that
+    is not UTF-8 is found, printed, matched by globs and ignore files, `-L`'s loop check and
+    `--max-filesize`, and sorted on its bytes: `sort_by_file_name` and `--sortr path`'s `pathCmp`
+    compare with `Os.cmp`, the order of the bytes (`String`'s order differs once an escape is
+    involved: the escape of 0x80 is above `é` as a character and below it as a byte). rgtest
+    `notutf8` passes. Also OS strings from P11.15d on: the working directory (`Os.IO.currentDirOs`, from
+    `/proc/self/cwd` through the shim, not the lossy `IO.currentDir`), `HOME`, `XDG_CONFIG_HOME`,
+    `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` (`getEnvOs`) and the files they name; `expand_tilde`
+    takes the lossy text of `$HOME` as Rust does. **No known divergence for names is left.**
 
 ### D-009 The port behaves like `rg -j1 --no-mmap`
 
@@ -917,8 +923,8 @@ P11.15c and P11.15d (and a later merge) use it as built.
 - **One C file, flat bytes.** `c/leangrep_os.c` has five functions (`open`, `close`, `stat`
   and `lstat` as one with a flag, `realpath`, `read_dir`), each one libc call plus its error
   handling. Paths come in as `ByteArray`s (`Os.encode`). Results that hold several values are
-  one `ByteArray` of fixed layout (stat: seven 8-byte little-endian words; read_dir: kind byte,
-  name, NUL, per entry), and `Leangrep/Os/IO.lean` builds `IO.FS.Metadata`, `SystemTime` and
+  one `ByteArray` of fixed layout (stat: seven 8-byte little-endian words; read_dir: kind byte
+  (0 to 3, or 4 for `d_type` unknown: P11.15d), name, NUL, per entry), and `Leangrep/Os/IO.lean` builds `IO.FS.Metadata`, `SystemTime` and
   the entry array from them, so no Lean object layout is written in C (a layout change in a
   toolchain would otherwise break it silently).
 - **The ABI of Lean v4.35.0** (read from the C that Lean emits, and proved by a probe that
@@ -933,8 +939,9 @@ P11.15c and P11.15d (and a later merge) use it as built.
   has the symbols from P11.15c on and the test driver has them now.
 - **Which calls go through the shim.** `readDir`, `metadata`, `symlinkMetadata` and `realPath`
   always do (one code path, which `Tests/Os.lean` compares with the standard library field by
-  field; `d_type` gives `readDir` its file types with no `lstat` per entry, falling back to
-  `fstatat` for `DT_UNKNOWN`, as walkdir's `file_type` does). `openRead` uses
+  field; `d_type` gives `readDir` its file types with no `lstat` per entry, and for `DT_UNKNOWN`
+  the shim reports kind 4 and Lean `lstat`s the entry, as walkdir's `file_type` does: P11.15d).
+  `openRead` uses
   `IO.FS.Handle.mk` for a path with no escape character and no NUL, so an ordinary file costs
   no extra `open`/`close` and needs no `/proc`; a path with an escape goes to the shim, whose
   descriptor `openRead` opens as `/proc/self/fd/<n>` and closes (Linux only, D-014). A NUL in a
@@ -958,21 +965,44 @@ P11.15c and P11.15d (and a later merge) use it as built.
   `metadata`, `symlinkMetadata` or the new `Os.IO.isDir` (`Path::is_dir`). A name is read from
   an environment variable by `Os.IO.getEnvOs` (the first `NAME=` entry of `/proc/self/environ`
   by the pure `Os.environLookup`, `decode`d; `IO.getEnv`'s value `decode`d when that file cannot
-  be read), used for `RIPGREP_CONFIG_PATH` only (`HOME`, `XDG_CONFIG_HOME` and the git
-  variables stay `IO.getEnv`: a path in them that is not UTF-8 is not a case P11.15 names).
-  `Walkdir.push` is the one place that chooses: a directory whose path has an escape character
-  is listed by `Os.IO.readDir` (names only; the entries' types still come from `lstat`), any
-  other by Lean's `readDir`, whose names it makes OS strings. The plan said a root's UTF-8
-  children are listed "by the standard library until P11.15d"; Lean's `readDir` cannot open such
-  a root (D-028), so this is the smallest change that lets one be a root. P11.15d makes it
-  uniform (every directory by `Os.IO.readDir`, `d_type` for the types, names sorted on bytes).
-- **One known limit, ponytail.** A `DT_UNKNOWN` entry whose `lstat` fails fails the whole
-  listing; walkdir reports that entry only. It needs a file system that leaves `d_type`
-  unknown and a vanished or unsearchable entry; the upgrade is a per-entry error kind in the
-  buffer. It is for P11.15d, which lists every directory through the shim (P11.15c does so
-  only for a directory whose path has an escape character, and ordinary walks cannot reach
-  the limit). The fallback itself was checked by forcing it for every entry (the suite `os`
-  passes unchanged).
+  be read), used for `RIPGREP_CONFIG_PATH` here, and from P11.15d on for `HOME`,
+  `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and `PWD` too (see the P11.15d bullet).
+  `Walkdir.push` chose, in P11.15c, between the shim (a directory whose path has an escape
+  character; names only, types from `lstat`) and Lean's `readDir` (any other, whose names it made
+  OS strings): Lean's `readDir` cannot open such a root (D-028). P11.15d made it uniform; see the
+  next bullet.
+- **What P11.15d changed (session 114).**
+  - *Listing.* `Walkdir.push` lists every directory with `Os.IO.readDirEntries`: the names as
+    bytes, and the file type of each entry from `d_type` (no `lstat` per entry; the root and a
+    followed link are still `lstat`ed and `stat`ed by `DirEntry.fromPath`). Lean's `readDir` is
+    no longer called anywhere.
+  - *`DT_UNKNOWN`, the known limit of P11.15b, is gone.* The shim no longer calls `fstatat`: it
+    reports kind 4 for a `d_type` of `DT_UNKNOWN`, and `Os.IO.resolveEntries` `lstat`s that entry in
+    Lean (`symlinkMetadata`). If that fails, the entry is an `Except` error of its own and the walk
+    goes on, as walkdir's `DirEntry::from_entry` does (`dent.rs:206-208`); `Os.IO.readDir` (the
+    version that returns types only) fails on the first such entry, the one place that still fails
+    whole, and nothing in the port calls it but the tests. The Lean side is tested with
+    hand-built kind-4 entries (existing, a link, a vanished name), and the shim's part by forcing
+    kind 4 for every entry and running the suites and every case file unchanged. The old branch
+    could not report a failure without writing an `IO.Error` in C.
+  - *Order.* A name's order is that of its bytes (`Os.cmp`), in `sort_by_file_name` and in
+    `pathCmp`: not `String`'s order once an escape is involved.
+  - *Other strings that name a path.* `Os.IO.currentDirOs` (`std::env::current_dir`: resolve
+    `/proc/self/cwd` through the shim, `IO.currentDir` when that fails) replaces the lossy
+    `IO.currentDir` in `HiArgs.currentDir`, `WalkConfig.build` and `Gitignore.global`: a working
+    directory with a byte that is not UTF-8 or a valid U+10FFFF in its name, a global gitignore
+    rooted there and an absolute path given to rg differed from rg (rg ignored the file the
+    port listed; found by a probe, case file `later-nonutf8.sh`). `HOME`, `XDG_CONFIG_HOME`,
+    `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` and `PWD` are read by `getEnvOs`; git's configuration
+    files and the `core.excludesFile` check are read and stat'ed through `Os.IO`; a
+    `core.excludesFile` value must be UTF-8 (Rust's `from_utf8`) and is made an OS string, and
+    `expand_tilde` takes `$HOME`'s lossy text (Rust's `to_string_lossy`). Files outside the plan's
+    list for this task were edited for these (`Os.lean`, `Os/IO.lean`, `c/leangrep_os.c`,
+    `Ignore/Gitignore.lean`, `Ignore/IO/Gitignore.lean`, `Core/Flags/HiArgs.lean` for `currentDir`);
+    PLAN.md's note for P11.15d lists them.
+  - *The running executable.* `SortMode::supported` reads `/proc/self/exe` through `Os.IO.metadata`
+    (`IO.appPath` is lossy: `--sort modified` failed for a binary at a path that is not UTF-8,
+    where rg sorts), `Core/Flags/LowArgs.lean`.
 
 ## 3. Proposals and open questions
 

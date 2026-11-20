@@ -2,7 +2,8 @@ import Leangrep.Os
 
 /-!
 `Leangrep.Os.IO`: the operating system's side of `Leangrep.Os` (DECISIONS.md A-18). It ports no
-Rust file. Rust's `std::env::args_os()` is `argsOs` and `std::env::var_os` is `getEnvOs`; the
+Rust file. Rust's `std::env::args_os()` is `argsOs`, `std::env::var_os` is `getEnvOs` and
+`std::env::current_dir` is `currentDirOs`; the
 functions Rust gets from `std::fs` and `walkdir` on an `OsStr` path (`read_dir`, `File::open`,
 `metadata`, `symlink_metadata`, `canonicalize`, `Path::is_dir`) are `readDir`, `openRead`,
 `metadata`, `symlinkMetadata`, `realPath` and `isDir`.
@@ -15,8 +16,10 @@ so the file functions are the C shim `c/leangrep_os.c` (option A, the only C in 
 object layout is written in C.
 
 Deliberate differences from Rust and from the standard library:
-- `readDir` always goes through the shim, so that `d_type` gives the file type without a `stat`
-  per entry (walkdir's own source of it); Lean's `readDir` has no type.
+- `readDir` and `readDirEntries` always go through the shim, so that `d_type` gives the file type
+  without a `stat` per entry (walkdir's own source of it); Lean's `readDir` has no type. A
+  `DT_UNKNOWN` entry is `lstat`ed here, in Lean, and its failure is the error of that entry
+  (`readDirEntries`), as walkdir's `DirEntry::from_entry` has it; `readDir` fails on the first.
 - `metadata`, `symlinkMetadata` and `realPath` go through the shim too, for one code path that
   the tests compare with the standard library's (`Tests/Os.lean`). `openRead` is the exception:
   a path without escape characters is opened by `IO.FS.Handle.mk`, so ordinary files do not pay
@@ -80,7 +83,8 @@ file's header says. -/
 @[extern "leangrep_os_realpath"] private opaque sysRealPath (path : @& ByteArray) : IO ByteArray
 @[extern "leangrep_os_read_dir"] private opaque sysReadDir (path : @& ByteArray) : IO ByteArray
 
-/-- The kind byte of the shim (0 directory, 1 file, 2 symlink, anything else other). -/
+/-- The kind byte of the shim (0 directory, 1 file, 2 symlink, 4 unknown, anything else other).
+An unknown one never gets here: `resolveEntries` `lstat`s it first. -/
 private def fileType (kind : Nat) : IO.FS.FileType :=
   match kind with
   | 0 => .dir
@@ -103,22 +107,6 @@ private def parseMetadata (b : ByteArray) : IO.FS.Metadata where
   byteSize := word b 32
   numLinks := word b 40
   type := fileType (word b 48).toNat
-
-/-- `std::fs::read_dir` as walkdir uses it: the entries of the directory `path`, in the order
-the operating system gives them (`.` and `..` left out), each with its name and its file type
-without following a link (walkdir's `DirEntry::file_type`). Not sorted. -/
-def readDir (path : String) : IO (Array (String × IO.FS.FileType)) := do
-  let raw ← sysReadDir (Os.encode path)
-  -- Each entry is a kind byte, the name, a NUL; a name has no NUL in it.
-  let mut out := #[]
-  let mut i := 0
-  while i < raw.size do
-    let start := i + 1
-    let mut j := start
-    while j < raw.size && raw[j]! != 0 do j := j + 1
-    out := out.push (Os.decode (raw.extract start j), fileType raw[i]!.toNat)
-    i := j + 1
-  return out
 
 /-- `File::open(path)` read-only, always through the shim: `open` in C, then the standard
 library opens `/proc/self/fd/<n>` (Linux only, D-014) and the descriptor is closed. Lean has
@@ -152,8 +140,62 @@ component. -/
 def symlinkMetadata (path : String) : IO IO.FS.Metadata :=
   return parseMetadata (← sysStat (Os.encode path) false)
 
+/-- The entries of the shim's `read_dir` bytes: each name and its kind byte, in the order the
+shim wrote them (each entry is a kind byte, the name, a NUL; a name has no NUL in it). Public
+for the tests. -/
+def parseDirEntries (raw : ByteArray) : Array (String × Nat) := Id.run do
+  let mut out := #[]
+  let mut i := 0
+  while i < raw.size do
+    let start := i + 1
+    let mut j := start
+    while j < raw.size && raw[j]! != 0 do j := j + 1
+    out := out.push (Os.decode (raw.extract start j), raw[i]!.toNat)
+    i := j + 1
+  return out
+
+/-- `Path::join` of a directory and an entry name, as walkdir builds `ent.path()`. -/
+private def joinName (dir name : String) : String :=
+  if dir.endsWith "/" then dir ++ name else dir ++ "/" ++ name
+
+/-- The file type of each entry: the shim's `d_type`, or, for kind 4 (the file system leaves
+`d_type` unknown), `lstat` of the entry, whose failure is the error of that entry alone. Public
+for the tests. -/
+def resolveEntries (dir : String) (entries : Array (String × Nat)) :
+    IO (Array (String × Except IO.Error IO.FS.FileType)) :=
+  entries.mapM fun (name, kind) => do
+    if kind != 4 then return (name, .ok (fileType kind))
+    match ← (symlinkMetadata (joinName dir name)).toBaseIO with
+    | .ok md => return (name, .ok md.type)
+    | .error e => return (name, .error e)
+
+/-- `std::fs::read_dir` as walkdir uses it: the entries of the directory `path`, in the order
+the operating system gives them (`.` and `..` left out), each with its name and its file type
+without following a link (walkdir's `DirEntry::file_type`), or the error that finding the type
+gave. Not sorted. Failing to open or read the directory is an error of the whole call. -/
+def readDirEntries (path : String) : IO (Array (String × Except IO.Error IO.FS.FileType)) := do
+  resolveEntries path (parseDirEntries (← sysReadDir (Os.encode path)))
+
+/-- `readDirEntries`, failing on the first entry whose type cannot be found. -/
+def readDir (path : String) : IO (Array (String × IO.FS.FileType)) := do
+  (← readDirEntries path).mapM fun (name, ty) => do
+    match ty with
+    | .ok ty => return (name, ty)
+    | .error e => throw e
+
 /-- `std::fs::canonicalize`: the absolute path with every link resolved, as an OS string. -/
 def realPath (path : String) : IO String :=
   return Os.decode (← sysRealPath (Os.encode path))
+
+/-- `std::env::current_dir()` as an OS string. `IO.currentDir` decodes the name lossily (a byte
+that is not UTF-8 becomes U+FFFD, and a valid U+10FFFF is one character, not the four escapes
+of an OS string), so a path built from it never equals the same directory's path from an
+argument. `/proc/self/cwd` resolved by the shim is the directory `getcwd` names, with its
+bytes (Linux only, D-014); `IO.currentDir` is the fallback when it cannot be resolved (a
+deleted directory, where `getcwd` fails too), and its failure is this one's. -/
+def currentDirOs : IO String := do
+  match ← (realPath "/proc/self/cwd").toBaseIO with
+  | .ok cwd => return cwd
+  | .error _ => return Os.decode (← IO.currentDir).toString.toUTF8
 
 end Leangrep.Os.IO

@@ -18,7 +18,10 @@
  *             (signed), mtime nsec, size, number of links, kind (0 dir, 1 file, 2 symlink,
  *             3 other);
  *   read_dir: for each entry, in readdir order, `.` and `..` left out: one kind byte (as
- *             above), the name's bytes, a NUL.
+ *             above, or 4 when the file system leaves `d_type` unknown), the name's bytes, a
+ *             NUL. Lean resolves a 4 with `lstat` of the entry, so that an entry whose `lstat`
+ *             fails is an error of that entry (walkdir's `DirEntry::from_entry`), not of the
+ *             listing, and the error is a Lean `IO.Error` that needs no layout written here.
  */
 #define _GNU_SOURCE
 #include <lean/lean.h>
@@ -129,8 +132,8 @@ LEAN_EXPORT lean_obj_res leangrep_os_realpath(b_lean_obj_arg path) {
     return res;
 }
 
-/* The entries of a directory, as described above. The kind is `d_type`, and `lstat` of the
- * entry when the file system leaves it unknown, as walkdir's `DirEntry::file_type` does. */
+/* The entries of a directory, as described above. The kind is `d_type`; 4 when the file system
+ * leaves it unknown (walkdir's `DirEntry::file_type` then `lstat`s the entry: Lean does). */
 LEAN_EXPORT lean_obj_res leangrep_os_read_dir(b_lean_obj_arg path) {
     char *c = c_path(path);
     if (c == NULL) return PATH_ERROR(path, errno);
@@ -159,18 +162,7 @@ LEAN_EXPORT lean_obj_res leangrep_os_read_dir(b_lean_obj_arg path) {
         case DT_DIR: kind = 0; break;
         case DT_REG: kind = 1; break;
         case DT_LNK: kind = 2; break;
-        case DT_UNKNOWN: {
-            struct stat st;
-            /* ponytail: an entry whose lstat fails (it vanished, or the directory has no
-             * search permission) fails the whole listing; walkdir reports that entry only.
-             * The upgrade is a per-entry error kind in this buffer. */
-            if (fstatat(dirfd(d), name, &st, AT_SYMLINK_NOFOLLOW) != 0) {
-                err = errno;
-                goto done;
-            }
-            kind = kind_of_mode(st.st_mode);
-            break;
-        }
+        case DT_UNKNOWN: kind = 4; break;
         default: kind = 3; break;
         }
         size_t nlen = strlen(name);

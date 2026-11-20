@@ -7,24 +7,20 @@ loop detection. The serial walker of the ignore crate (`Ignore/IO/Walk.lean`) dr
 
 Deliberate differences from Rust:
 - The iterator is a value: `next` returns the next result and the iterator's new value.
-- A directory is read whole when it is pushed (Lean's `readDir` returns an array), so every
+- A directory is read whole when it is pushed (`Os.IO.readDirEntries` returns an array), so every
   `DirList` is "closed" and `max_open` has nothing to do; it is not ported.
-- An entry's file type comes from `symlinkMetadata` (`lstat`), not from `d_type`.
-  -- ponytail: one `lstat` per entry; read `d_type` through FFI if walking is ever the bottleneck.
+- An entry's file type is the `d_type` of the listing (`Os.IO.readDirEntries`, which `lstat`s the
+  entries whose `d_type` is unknown), as `DirEntry::from_entry`'s `file_type` is; the failure of
+  that `lstat` is the error of that entry, as in Rust (`dent.rs:206-208`). A root's type, and the
+  type of a followed link, come from `lstat` and `stat` (`DirEntry.fromPath`).
 - Loop detection compares `realPath`s instead of device and inode numbers (D-014).
 - Not ported: `contents_first`, `same_file_system` (D-014), `sort_by` with an arbitrary
   comparator (rg sorts only by file name, so it is the flag `sortByFileName`), `FilterEntry`
   (the ignore walker filters itself), `DirEntry::metadata` and `ino`.
-- Paths are OS strings (D-008, A-18). An entry's `lstat` (`DirEntry.fromPath`) and a root
-  link's `stat` go through `Os.IO`, which takes the bytes, so a path with an escape character
-  (a name that is not UTF-8) works; `push` lists a directory whose path has one through
-  `Os.IO.readDir` (Lean's `readDir` cannot open it) and any other through Lean's, whose names
-  `push` turns into OS strings (a valid name holding U+10FF80 to U+10FFFF is four escapes).
-  `checkLoop` resolves by `Os.IO.realPath`.
-  -- ponytail: a name read from an ordinary directory arrives from Lean's `readDir` with U+FFFD
-  -- for a byte that is not UTF-8, so such an entry is an error; `push` should list every
-  -- directory through `Os.IO.readDir` (which also gives `d_type`) and sort names on their
-  -- `Os.encode`d bytes (P11.15d).
+- Paths are OS strings (D-008, A-18): a name that is not UTF-8 is a path with escape characters,
+  and every directory is listed, and every path stat'ed or resolved, through `Os.IO`, which takes
+  the bytes (Lean's standard library cannot open such a path). The names of a directory are
+  sorted by their bytes (`Os.cmp`), as `OsStr`'s order is (P11.15d).
 -/
 namespace Leangrep.Walkdir
 
@@ -175,22 +171,19 @@ def skipCurrentDir (it : IntoIter) : IntoIter :=
   if it.stackList.isEmpty then it else it.pop
 
 /-- `push`: read the directory's entries and make it the current one. A read error is the
-directory's only entry. -/
+directory's only entry; an entry whose file type cannot be found is an error entry of its own. -/
 def push (it : IntoIter) (dent : DirEntry) : IO IntoIter := do
-  -- A name from Lean's `readDir` is a raw `String`: a valid one holding U+10FF80 to U+10FFFF
-  -- (noncharacters) must become the OS string it is (four escapes), or `Os.encode` would turn the
-  -- character into one byte. `decode` is the identity for every other valid name.
-  let osName (n : String) := if n.any Os.isEscape then Os.decode n.toUTF8 else n
-  let names ← (if dent.path.any Os.isEscape then (·.map (·.1)) <$> Os.IO.readDir dent.path
-    else (·.map (osName ·.fileName)) <$> System.FilePath.readDir dent.path).toBaseIO
-  let list ← match names with
+  let list : List (Except Error DirEntry) ← match ← (Os.IO.readDirEntries dent.path).toBaseIO with
     | .error e => pure [.error (.fromPath it.depth dent.path e)]
-    | .ok names => names.toList.mapM fun name =>
-        DirEntry.fromPath (it.depth + 1) (join dent.path name) false
+    | .ok entries => pure <| entries.toList.map fun (name, ty) =>
+        let path := join dent.path name
+        match ty with
+        | .ok ty => .ok { path, ty, followLink := false, depth := it.depth + 1 }
+        | .error e => .error (.fromPath (it.depth + 1) path e)
   let list := if !it.opts.sortByFileName then list else
-    -- Errors first, then entries by name, as Rust's comparator; the sort is stable.
+    -- Errors first, then entries by name's bytes, as Rust's comparator; the sort is stable.
     list.mergeSort fun
-      | .ok a, .ok b => compare a.fileName b.fileName != .gt
+      | .ok a, .ok b => Os.cmp a.fileName b.fileName != .gt
       | .error _, _ => true
       | .ok _, .error _ => false
   return { it with
