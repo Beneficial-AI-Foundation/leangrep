@@ -213,6 +213,27 @@ def gitInfoExcludeInLinkedWorktree : TestM Unit := withTmp fun td => do
   wfile (j td "linked-worktree/.git") "gitdir: garbage"
   let (_, err) ← add ib (j td "linked-worktree")
   check s!"{name} gitdir garbage" err.isNone
+  -- P11.15d: a git directory whose name holds U+10FFFF (valid text; four escapes as an OS string).
+  -- The line of the `.git` file and the `commondir` file are paths, so the escape must not turn
+  -- into the byte 0xFF (it did, and the exclude file was never found).
+  let wild := j td ("g" ++ String.singleton (Char.ofNat 0x10FFFF))
+  mkdirp (j wild "info")
+  wfile (j wild "info/exclude") "ignore_me"
+  mkdirp (j wild "worktrees/lw")
+  mkdirp (j td "lw2")
+  wfile (j td "lw2/.git") s!"gitdir: {j wild "worktrees/lw"}"
+  wfile (j wild "worktrees/lw/commondir") "../.."
+  let (ig, err) ← add ib (j td "lw2")
+  check s!"{name} U+10FFFF relative err" err.isNone
+  check s!"{name} U+10FFFF relative" (ig.matched "ignore_me" false).isIgnore
+  wfile (j wild "worktrees/lw/commondir") wild
+  let (ig, err) ← add ib (j td "lw2")
+  check s!"{name} U+10FFFF absolute err" err.isNone
+  check s!"{name} U+10FFFF absolute" (ig.matched "ignore_me" false).isIgnore
+  -- A first line that is not UTF-8 is the I/O error of Rust's `lines()`.
+  IO.FS.writeBinFile (j td "lw2/.git") (⟨#[0x67, 0x69, 0x74, 0x64, 0x69, 0x72, 0x3A, 0x20, 0xFF]⟩ : ByteArray)
+  let (_, err) ← add ib (j td "lw2")
+  check s!"{name} a first line that is not UTF-8 is an error" err.isSome
 
 /-- `add_parents`, in `IO`. -/
 def addPar (ig : Ignore) (path : String) : IO (Ignore × Option Error) := ig.addParents path

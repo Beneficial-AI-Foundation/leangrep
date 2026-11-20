@@ -1000,6 +1000,10 @@ P11.15c and P11.15d (and a later merge) use it as built.
     list for this task were edited for these (`Os.lean`, `Os/IO.lean`, `c/leangrep_os.c`,
     `Ignore/Gitignore.lean`, `Ignore/IO/Gitignore.lean`, `Core/Flags/HiArgs.lean` for `currentDir`);
     PLAN.md's note for P11.15d lists them.
+  - *A linked worktree's `.git` file.* `firstLine` of `Ignore/Dir.lean` (the first line of `.git`
+    and of `commondir`, which `resolve_git_commondir` uses as paths) returns an OS string
+    (`Os.decode` of the validated bytes): a valid U+10FFFF in the git directory's name was the byte
+    0xFF, and its `info/exclude` was never read.
   - *The running executable.* `SortMode::supported` reads `/proc/self/exe` through `Os.IO.metadata`
     (`IO.appPath` is lossy: `--sort modified` failed for a binary at a path that is not UTF-8,
     where rg sorts), `Core/Flags/LowArgs.lean`.

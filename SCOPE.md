@@ -94,10 +94,10 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 ## Later
 
 All 51 flags below are ported (Phase 11, P11.1 to P11.13). No tier moved in session 109. Where
-the port differs from rg, TESTING.md "Known divergences" lists the command. Two later-tier
-behaviours that are not flags are still open: UTF-16 BOM transcoding (P11.14a, P11.14b) and file
-names and arguments that are not valid UTF-8 (done, P11.15a to P11.15d, sessions 111 to 114, with
-the C shim the user chose in A-18). Session 110 planned both and moved no tier.
+the port differs from rg, TESTING.md "Known divergences" lists the command. One later-tier
+behaviour that is not a flag is still open: UTF-16 BOM transcoding (P11.14a, P11.14b). The other,
+file names and arguments that are not valid UTF-8, is done (P11.15a to P11.15d, sessions 111 to
+114, with the C shim the user chose in A-18). Session 110 planned both and moved no tier.
 
 | Flag | Reason |
 |---|---|

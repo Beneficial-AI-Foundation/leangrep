@@ -7,7 +7,7 @@ How this port is tested, what exists today, and what each later task has to add.
 | Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | 47 suites, one per area (`Tests/Main.lean`); all pass (session 109). The only skips are `regex` 2,800 and `automata-determinize` 46 |
 | Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and self-check (P3.1). Nine engine configurations run (`pikevm`, `meta`, seven `dfa-*` variants): `20670 passed, 0 failed, 2800 skipped` (session 109; the skips are overlapping searches, Unicode word boundaries on non-ASCII haystacks and the expensive tests) |
 | Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
-| Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,464 cases (the 25 case files of `testdata/diff/`), all passing against rg 15.2.0 (session 114) |
+| Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,473 cases (the 25 case files of `testdata/diff/`), all passing against rg 15.2.0 (session 114) |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
 
 Run everything from the repository root.
@@ -526,11 +526,11 @@ Conventions:
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
 `core-edge.sh` (30), `later-walk.sh` (179 at P11.9a; it holds the `-L` case `later.sh` had), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-filter.sh` (115 at P11.10), `later-patterns.sh` (91 at P11.11a), `later-config.sh` (83 at P11.11b), `later-diagnostics.sh` (103 at P11.12), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (10 commands from 8 tests after P11.15d), `rgtest-misc.sh` (86 commands after P11.10), `later-sweep.sh` (163 at P11.13), `rgtest-feature.sh` (99 after P11.13), `rgtest-regression.sh` (177 after P11.15c: `r210`'s command), `rgtest-binary.sh` (24 at P11.9a, 4 of them from its test). Each count is what the file held when its
-task finished; `scripts/difftest.sh` prints the current total (2,464 passed, 0 failed at P11.15d;
-2,247 at P11.15c, 2,014 at P11.13). `later-nonutf8.sh` is 448 cases at P11.15d (232 at P11.15c).
+task finished; `scripts/difftest.sh` prints the current total (2,473 passed, 0 failed at P11.15d;
+2,247 at P11.15c, 2,014 at P11.13). `later-nonutf8.sh` is 457 cases at P11.15d (232 at P11.15c).
 
 Planned in session 110: `later-utf16.sh` (P11.14b, at least 40 cases) and `later-nonutf8.sh`
-(P11.15a, P11.15c, P11.15d: 15, 30, then 45 cases; it holds 448 at the end), and the suites `encoding-rs` (P11.14a),
+(P11.15a, P11.15c, P11.15d: 15, 30, then 45 cases; it holds 457 at the end), and the suites `encoding-rs` (P11.14a),
 `encoding-rs-io` (P11.14b) and `os` (P11.15a, P11.15b). A case file that needs a big UTF-16 file
 builds it in a loop and converts it with `iconv -f UTF-8 -t UTF-16LE` after `printf '\xff\xfe'`;
 a file name or argument that is not UTF-8 is written `"$(printf 'foo\377bar')"`.
@@ -570,8 +570,8 @@ files than the limit (the limit is 524,288 on some machines); and `DT_UNKNOWN`'s
 fallback, which no common file system reaches, was checked by forcing it for every entry and
 running the suite unchanged.
 
-P11.15d (session 114) added 216 cases to `later-nonutf8.sh` (448: ten walk the directory that holds
-`d\200`, 206 are the section "P11.15d") and ported `notutf8` (`rgtest-json.sh`, before
+P11.15d (session 114) added 225 cases to `later-nonutf8.sh` (457: ten walk the directory that holds
+`d\200`, 215 are the section "P11.15d", the last nine a linked worktree) and ported `notutf8` (`rgtest-json.sh`, before
 `notutf8_file`). The section runs, on rg first through the `RG` wrapper that logs each invocation's
 exit code and output size, the walk of the plan (`ok`, `foo\377bar`, `sub/a\200.txt`) with every
 printer and filter, names that sort differently as bytes and as escaped strings (`--sort path`,
@@ -580,17 +580,20 @@ printer and filter, names that sort differently as bytes and as escaped strings 
 directory that is not UTF-8), `-L` through links and a loop, `--max-filesize`, a directory that
 cannot be read, a name with U+10FFFF, the environment and git configuration paths (`HOME`,
 `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM`, `core.excludesFile` with `~`), and a
-working directory with such a name. Of the 216 cases, 205 exit 0 with output, 10 exit 2 on purpose
+working directory with such a name, and a linked worktree whose git directory is named with U+10FFFF
+or a byte that is not UTF-8. Of the 225 cases, 214 exit 0 with output, 10 exit 2 on purpose
 (a link loop, an unreadable directory: the harness compares whether stderr is empty, not its
 text, and the rest of the walk is still printed) and one is a control that prints nothing and
-exits 1 (`--max-filesize 1 --files`). The `os` suite
-went to 270 checks (`Os.cmp`, `parseDirEntries`, `resolveEntries`, `readDirEntries`,
-`currentDirOs`), `walkdir` to 233, `flags-hiargs` to 215 and `ignore-dir` to 145. Checks that the tests
-test: with the binary of the task before, 194 of the new cases fail (the old binary reports an error
-entry for the name, or ignores a pattern); with the walker's sort on `String`'s `compare`, 8 cases
+exits 1 (`--max-filesize 1 --files`). The `os` suite went to 270 checks (`Os.cmp`, `parseDirEntries`,
+`resolveEntries`, `readDirEntries`, `currentDirOs`), `walkdir` to 233, `flags-hiargs` to 219 (also
+`SortMode.supported` with an executable at a path that is not UTF-8: a binary installed at such a
+path could not `--sort modified`; no case file can cover it, the harness always runs `$LEANGREP`) and
+`ignore-dir` to 150 (`expand_tilde`, `parse_excludes_file`, a linked worktree's `gitdir:`). Checks
+that the tests test: with the binary of the task before, 200 of the 457 cases fail (the old binary
+reports an error entry for the name, or ignores a pattern, or looks for the byte 0xFF); with the walker's sort on `String`'s `compare`, 8 cases
 and one `walkdir` check fail, and with `pathCmp`'s, 8 cases and 4 `flags-hiargs` checks; with
 every entry forced down the `DT_UNKNOWN` path (the shim reports kind 4 for all of them) the suites
-`os`, `walk` and `walkdir` and all 2,464 cases pass, as they should. One test needed a change for
+`os`, `walk` and `walkdir` and all 2,464 cases of that run pass, as they should. One test needed a change for
 that: it counted the descriptors in `/proc/self/fd` with `readDir`, and an entry whose `d_type` is
 unknown is `lstat`ed after the listing has closed its own descriptor, so `readDir` failed on the
 vanished entry (an error of that entry, which is right); it uses `readDirEntries` now.

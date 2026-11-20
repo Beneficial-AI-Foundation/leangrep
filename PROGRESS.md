@@ -5975,6 +5975,13 @@ left (`HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_*`).
     `Ignore/Gitignore.lean`: `expand_tilde` takes `$HOME`'s lossy text (Rust's `to_string_lossy`:
     U+FFFD) and `parse_excludes_file` returns an OS string (`Os.decode` of the UTF-8 it checked; a
     value that is not UTF-8 is `none`, Rust's `from_utf8`).
+  - **A linked worktree's `gitdir:` line** (found by the probe the advisor asked for, after the first
+    full run): `resolveGitCommondir` reads the first line of a `.git` file and of `commondir` as text
+    (`BufRead::lines`) and uses it as a path, so a valid U+10FFFF in the git directory's name must
+    become four escapes: `firstLine` (`Ignore/Dir.lean`) returns `Os.decode` of the bytes it
+    validated. With a `.git` file pointing at `g<U+10FFFF>/wt1` and an exclude file under it, rg
+    hid `a.txt` and the port listed it (relative and absolute `commondir`); a byte that is not
+    UTF-8 in the line is rg's I/O error and the port's already. 9 cases and 5 checks (see below).
   - **The running executable's path** (found by the same kind of probe, after the first full run):
     `SortMode::supported` read `IO.appPath`'s metadata, which is lossy, so `--sort modified` and
     `--sortr accessed` failed ("sorting by last modified isn't supported") when the binary was
@@ -5986,13 +5993,15 @@ left (`HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_*`).
   - Docs: D-008 (the divergence struck out; the P11.15d bullet), D-030 (kind 4, the new bullet,
     the stale statements: the `fstatat` fallback, the "one known limit", `getEnvOs` for one
     variable), TESTING.md (table, waiting list, totals, a paragraph), SCOPE.md (the row says done),
-    PORT_MAP.md rows (walkdir, `dent.rs`, `hiargs.rs`, `gitignore.rs`, `walk.rs`, `json.rs`, `Os`),
+    PORT_MAP.md rows (walkdir, `dent.rs`, `hiargs.rs`, `lowargs.rs`, `gitignore.rs`, `dir.rs`,
+    `walk.rs`, `json.rs`, `Os`),
     PLAN.md (`[x]`, a note, the Phases row), this entry. README.md and CLAUDE.md are untouched
     (README: whoever merges last).
 - Tests added:
-  - `testdata/diff/rgtest-json.sh`: `notutf8` before `notutf8_file`. `later-nonutf8.sh`: 216
-    cases (448 in all): ten walk the directory that holds `d\200` (the cases of session 113 that
-    named it as a root now also reach it from its parent), and 206 are the new section: the plan's
+  - `testdata/diff/rgtest-json.sh`: `notutf8` before `notutf8_file`. `later-nonutf8.sh`: 225
+    cases (457 in all): ten walk the directory that holds `d\200` (the cases of session 113 that
+    named it as a root now also reach it from its parent), and 215 are the new section (the last
+    nine are the linked worktree): the plan's
     walk (`ok`, `foo\377bar`, `sub/a\200.txt`) under every printer, sort, glob (`-g`, `--iglob`, `?`,
     `[]`, a type), `--max-filesize`, `-L`; names that sort differently as bytes and as escaped
     strings, as files and as directories; ignore files naming such names (`.gitignore`, `.ignore`,
@@ -6000,11 +6009,11 @@ left (`HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_*`).
     `-L` over links, a loop and a dangling link; an unreadable directory; a name with U+10FFFF
     beside bytes; the environment and git-configuration paths; a working directory with such a
     name. Every command ran on rg 15.2.0 first through the `RG` wrapper that logs each rg
-    invocation's exit code and output size: 205 exit 0 with output; 10 exit 2 on purpose (6 `-L`
+    invocation's exit code and output size: 214 exit 0 with output; 10 exit 2 on purpose (6 `-L`
     loops, 4 unreadable directory) with the rest of the walk printed; 1 control that prints nothing
     and exits 1 (`--max-filesize 1 --files`). Three of my first guesses printed nothing
     (`--max-filesize 8` filtered every file, `-g 'in/**'`, `-g 'a??b.txt'`) and were changed.
-  - Lean (81 new checks): `os` 224 to 270 (`Os.cmp`: 22 pairs and 5,000 random pairs against a
+  - Lean (86 new checks): `os` 224 to 270 (`Os.cmp`: 21 pairs and 5,000 random pairs against a
     byte model, and the sort of five names; `parseDirEntries`; `resolveEntries` with hand-built kind-4
     entries: a file, a directory, a link and a dangling link not followed, `foo\xffbar`,
     U+10FFFF, two vanished names are the entry's own error, and kinds 0 to 3 pass through; the
@@ -6013,13 +6022,18 @@ left (`HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_*`).
     and followed, the dangling link as one error; `sort_by_file_name_bytes`: depth-first byte
     order over names and directories where the two orders disagree), `flags-hiargs` 208 to 219
     (`pathCmp` on the escaped names; `SortMode.supported` with an executable at a path that is not UTF-8
-    and a missing one), `ignore-dir` 139 to 145 (`expand_tilde` with an escaped home,
-    `parse_excludes_file`'s OS string and its non-UTF-8 value).
+    and a missing one), `ignore-dir` 139 to 150 (`expand_tilde` with an escaped home,
+    `parse_excludes_file`'s OS string and its non-UTF-8 value, and a linked worktree whose git
+    directory has U+10FFFF in its name, with a relative and an absolute `commondir`, and a `.git` line
+    that is not UTF-8).
 - Checks that the tests test (each change undone afterwards; the suites passed again):
   - The binary of 422d59c on the new cases: `rgtest-json.sh` 1 failure (`notutf8`) and
-    `later-nonutf8.sh` 194 failures of 448 (184 of the 206 of the new section, all 10 of the
-    parent walks of `d\200`; the 22 that pass are controls, the unreadable-directory cases, which
-    exit 2 either way, and the relative-path cwd cases; only the absolute-path cwd cases fail).
+    `later-nonutf8.sh` 200 failures of 457 (190 of the 215 of the new section, and all 10 parent
+    walks of `d\200`). The 25 new cases that pass on it are controls: the 4 unreadable-directory
+    cases (exit 2 either way), 18 cwd cases that do not depend on the root of the global
+    gitignore (relative paths, paths below the working directory, `--no-ignore-global`: only the
+    absolute path to the working directory fails), and the 3 worktree cases that turn the
+    exclude file off (`--no-ignore-exclude`, `--no-ignore`, `--no-ignore-vcs`).
   - The walker's sort on `String`'s `compare`: `walkdir` 232 passed, 1 failed, and 8 cases;
     `pathCmp` on `compare`: `flags-hiargs` 211 passed, 4 failed, and 8 cases.
   - **Every entry forced to kind 4** (`switch (DT_UNKNOWN)` in the shim): `os` 270, `walk` 66 and
@@ -6036,14 +6050,14 @@ left (`HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_*`).
     not, found the old `fstatat` code in the file, redid the edit, and ran the check again from a
     saved copy.
 - Tests (the final tree, before the PROGRESS commit; only `.md` files changed after the code):
-  - `lake test`: exit 0, 48 suites, no `FAIL` line; 101,397 passed, 0 failed, 2,846 skipped
-    (101,316 before: +81). `os: 270 passed, 0 failed, 0 skipped`; `walkdir: 233`; `flags-hiargs: 219`;
-    `ignore-dir: 145`; `walk: 66`; `gitignore: 245`; `glob: 1170`; `flags: 1809`; `flags-config: 24`;
+  - `lake test`: exit 0, 48 suites, no `FAIL` line; 101,402 passed, 0 failed, 2,846 skipped
+    (101,316 before: +86). `os: 270 passed, 0 failed, 0 skipped`; `walkdir: 233`; `flags-hiargs: 219`;
+    `ignore-dir: 150`; `walk: 66`; `gitignore: 245`; `glob: 1170`; `flags: 1809`; `flags-config: 24`;
     `cli-pattern: 57`; `searcher-mod: 22`; `printer-util: 97`; `printer-json: 184` (each 0 failed, 0
     skipped). Skips unchanged: `regex: 20670 passed, 0 failed, 2800 skipped`,
     `automata-determinize: 4255 passed, 0 failed, 46 skipped`.
-  - `scripts/difftest.sh`: `difftest: 2464 passed, 0 failed` (2247 + 216 + 1; `later-nonutf8.sh`
-    alone `448 passed, 0 failed`; `rgtest-json.sh` `10 passed, 0 failed`; `rgtest-regression.sh`
+  - `scripts/difftest.sh`: `difftest: 2473 passed, 0 failed` (2247 + 225 + 1; `later-nonutf8.sh`
+    alone `457 passed, 0 failed`; `rgtest-json.sh` `10 passed, 0 failed`; `rgtest-regression.sh`
     `177 passed, 0 failed`).
   - `scripts/lint.sh`: `lint: ok`. `lake build`: `Build completed successfully (366 jobs).`
 - Not done, open problems:

@@ -3275,13 +3275,13 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
   pass.
 - **Done in session 114** (option A). Every clause held: `scripts/difftest.sh
   testdata/diff/rgtest-json.sh` prints `10 passed, 0 failed` with `notutf8` before `notutf8_file`;
-  `later-nonutf8.sh` prints `448 passed, 0 failed` (232 + 216 new, 206 of them in the section
+  `later-nonutf8.sh` prints `457 passed, 0 failed` (232 + 225 new, 215 of them in the section
   "P11.15d", every one run on rg first; the plan asked for 15 more and 45 in all); TESTING.md's
   table reads `json.rs` 9 / 8 / 0 / 1 (that is, 8 ported, 0 waiting, 1 not applicable) and the
   P11.15 track leaves nothing on the waiting list (the two tests of `feature.rs` that remain wait
   for P11.14b, the other track); D-008's "known divergence" is struck out and its "still a
   divergence" bullet is replaced by what P11.15d did; SCOPE.md's row says done; the four commands
-  pass (see PROGRESS.md session 114 for the counts; `scripts/difftest.sh` prints `2464 passed, 0
+  pass (see PROGRESS.md session 114 for the counts; `scripts/difftest.sh` prints `2473 passed, 0
   failed`). Differences from the text above:
   - `Walkdir.lean` lists every directory with `Os.IO.readDirEntries` and takes the types from
     `d_type`; `Os.IO` gained `readDirEntries`, `parseDirEntries`, `resolveEntries`, `currentDirOs`
@@ -3298,7 +3298,8 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
     `Gitignore.global`: a probe found that a working directory with such a name and a global
     gitignore, with an absolute path given, listed files rg ignored (the case file has it), and
     `SortMode.supported` reading `/proc/self/exe` (`Core/Flags/LowArgs.lean`: `IO.appPath` made
-    `--sort modified` fail for a binary at a path that is not UTF-8). The
+    `--sort modified` fail for a binary at a path that is not UTF-8), and `Ignore/Dir.lean`
+    (`firstLine`, the `gitdir:` and `commondir` lines of a linked worktree, which are paths). The
     `Os.lean`/`Os/IO.lean`/`c/leangrep_os.c` edits are the listing and the sort. D-030 lists all
     of it.
 

@@ -912,3 +912,49 @@ for c in "$CB" "$CA"; do
   t_timed --json hello "$dir/$c"
 done
 unset cwd
+
+# A linked worktree (`.git` is a file) whose git directory has a name that is not plain text:
+# `resolve_git_commondir` reads the `gitdir:` line of `.git` and the `commondir` file as text
+# (`BufRead::lines`: a byte that is not UTF-8 is an I/O error, the rest of the walk goes on), and
+# the path they give is an OS string. U+10FFFF is valid text and four escapes as an OS string; a
+# port that kept the one character would look for the byte 0xFF and never find `info/exclude`.
+# Found by a probe (the line was `String`, not an OS string); the case file has the absolute and
+# the relative `commondir`, and the error.
+G=$'g\364\217\277\277'
+scratch
+mkdir -p "$dir/$G/wt1" "$dir/$G/common/info"
+file a.txt 'hello a
+'
+file b.txt 'hello b
+'
+file "$G/common/info/exclude" 'a.txt
+'
+file "$G/wt1/commondir" '../common
+'
+file .git "gitdir: $dir/$G/wt1
+"
+t --files
+t hello
+t --no-ignore-exclude --files
+t --no-ignore --files
+file "$G/wt1/commondir" "$dir/$G/common
+"
+t --files
+t hello
+t --no-ignore-vcs --files
+H=$'h\377'
+scratch
+mkdir -p "$dir/$H/wt1" "$dir/$H/common/info"
+file a.txt 'hello a
+'
+file b.txt 'hello b
+'
+file "$H/common/info/exclude" 'a.txt
+'
+file "$H/wt1/commondir" '../common
+'
+file .git "gitdir: $dir/$H/wt1
+"
+# The first line of `.git` is not UTF-8: an error message on stderr, and nothing is excluded.
+t --files
+t hello
