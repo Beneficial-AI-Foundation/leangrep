@@ -1419,3 +1419,37 @@ line, `r210`) and P11.15d (names read from directories, `notutf8`), or under C o
 **Outcome (A-18, session 113):** accepted as proposed: part 1 option A (the C shim) and part 2
 2a (an escape inside `String`). Options B and C and part 2b are rejected. P11.15a applied the
 amendments to D-008 and to part 1's FFI policy; P11.15b to P11.15d are the tasks that follow.
+
+### PR-7 Phase 12 measurement and acceptance criteria (2026-11-20, session 119, status: proposed)
+
+- Keep session 118 as the historical baseline. Supplement it with a dense multiline count,
+  a sparse miss, and output-heavy cases with controlled input sizes. A valid comparison
+  requires matching output and exit status. A performance claim needs repeated timings and
+  enough samples for the attribution. See PROGRESS.md session 119.
+- Update the P12.2 to P12.8 criteria in PLAN.md. Keep the existing end-to-end speed floors
+  for P12.2, P12.3, P12.5 and P12.6. Use allocation counts and call-site evidence for P12.2
+  and P12.3, and an enabled/disabled comparison to isolate inner literals in P12.6. In
+  P12.7, use absolute cost and an affected workload to select and assess each primitive
+  before deciding whether it qualifies for the existing FFI policy.
+- P12.5 uses the reference's scalar byte-set implementation alongside the one-needle
+  and two- or three-byte strategies. The reference gates the scalar byte set behind the
+  same feature as Teddy and Aho-Corasick. The port can enable the scalar choice separately.
+  Require direct tests for `Pre` and confirm the resulting D-026 cases on the pinned rg.
+- This proposal covers the plan and its checks. Changes to the matcher and engine contracts,
+  the skipped strategies or the FFI policy have their own decision path.
+
+### PR-8 Searcher haystack windows (2026-11-20, session 119, status: proposed)
+
+`findByLineFast` and `MultiLine.find` materialize the remaining haystack on each call.
+The latter copies the rest of the entire file for each match. Session 119's dense count
+profile exercises that path without printer output proportional to the file.
+
+- Prototype a bounded haystack view for the candidate-line and multiline search entry
+  points. Preserve the existing whole-array entry points and let generic matchers use the
+  copying fallback. Use a backing array plus the logical haystack boundaries and a search
+  span. A search span on today's `Input` still exposes the backing array to look-around.
+- Match offsets at the matcher boundary must agree with those from a materialized slice.
+  Test fresh haystack anchors and word boundaries after a previous match (D-025), invalid
+  UTF-8 at view edges, CRLF, binary detection and the offset translation through the sink.
+  Measure the dense multiline and every-line cases before adding wider reader or sink
+  changes. Cache reuse is a separate experiment.

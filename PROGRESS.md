@@ -92,6 +92,9 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   `one_multiline` profile like `one_literal` (`extract` under 2.5%), `-c e` (24%) spends 2.3% of
   its samples in this copy's `memcpy`, and `one_every_line` (`-c ''`, every line; 1.83 s) 20%.
   PLAN.md P12.8 (a proposal, since it changes `Matcher`).
+  Session 119: the original `one_multiline` has no matches. On dense multiline input
+  `MultiLine.find` spends 9,845 of 14,526 samples copying the unsearched suffix at 4 MiB.
+  PR-8 describes the logical haystack bounds a view would need to preserve.
 - **Line copies, and one buffer copy per search (P1.6, P10R.3).** `SinkMatch.bytes` and
   every `SinkContext.bytes` are copies of a line out of the buffer. The line buffer itself is
   kept between searches since P10R.3, because its size changes the results (it was listed
@@ -6439,3 +6442,46 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   tier, `Api.lean` or existing "done when" line changed; Phase 12's tasks are new, as P12.1 asked.
 - Next: **P12.2** (printers: one output copy per sink call), then P12.3; the two touch different
   files and may run at the same time (PLAN.md). Q-11 and Q-15 are still open.
+
+### Session 119: 2026-11-20: Review of Phase 12 and the baseline profiles
+
+- Opened all 17 saved gperftools profiles against the existing optimized build at
+  `bc8a510`. `PikeVM.searchImp` has 5,381 of 5,423 samples in `one_literal` and
+  10,763 of 10,990 in `tree_no_literal`. In `one_every_line` it has 613 of 1,844.
+  In that case 387 samples are under the byte-slice copy in `findByLineFast` and
+  65 under `Core.createCache`. In `one_only_matching`, 10,498 of 10,696 samples
+  are under `Meta.Regex.searchHalf` and 75 under `Meta.Regex.searchCaptures`.
+  The capture-heavy command chiefly measures candidate discovery at this baseline.
+  `tree_files` and `start_unicode` have 84 and 55 samples respectively.
+- Added a dense multiline probe. The old `one_multiline` exits 1 on this corpus
+  without any matches. For the probe, repeat `b'a' * 14 + b'x\n'` 65,536 and
+  262,144 times and run `-j1 --no-mmap -U -c 'x\n' FILE` with both binaries.
+  Counts and exit status agree. The timed pair took 1.79 s and 14.54 s in leangrep
+  (about 8.1x for 4x the input). The 4 MiB CPU run has 9,848 of 14,526 samples
+  under `lean_byte_array_copy_slice`, with 9,845 of those in `MultiLine.find`.
+  These are single warm-cache timings. The profiles and inputs are scratch files
+  under `/tmp/leangrep-p12-review.DnujDo`.
+- Fresh 2 MB inverted-output profiles to `/dev/null` reproduced the printer copy.
+  `lean_copy_sarray` accounted for 1,175 of 1,955 samples for Standard and 16,100
+  of 18,100 for JSON. Each used an explicit scratch-file path. The JSON fraction
+  varied from session 118, whose 2 MB sample is kept as the historical baseline.
+- The existing bench corpora still report 746 files and 15,658,615 searched bytes
+  on the tree and 15,593,146 bytes on the single file. A smoke run printed `ok`
+  on both file-list cases and `one_every_line`. A separate `-n 1 -t 1 one_literal`
+  run printed three timeouts and exited 0. In the script, the fastest time can
+  also come from a different repetition than the compared stdout, and profile
+  files are reused by name. PLAN.md specifies the fixes for the verification run.
+- Checked the extractor, `Pre`, the PikeVM prefilter, and inner literals against
+  the pinned Rust sources. `byteset.rs` gates even the scalar byte set behind
+  `perf-literal-multisubstring`. rg accepted `[abcd]` with `--regex-size-limit 0`.
+  P12.5 now names the scalar branch and requires the tests to exercise it.
+- Revised each P12 task and logged the criteria changes in PR-7. P12.8 now includes
+  the dense multiline probe, the haystack-view proposal PR-8, and smaller
+  experiments for implicit capture slots, scalar prefix filtering and ASCII
+  classification in Unicode assertions. PORT_MAP.md's affected rows point to
+  the revised work.
+- Verification: `lake build` passed (378 jobs). `lake test` reported 169,696 passed,
+  0 failed and 2,846 skipped across 50 suites. `scripts/difftest.sh` reported
+  2,562 passed and 0 failed. `scripts/lint.sh` printed `lint: ok`.
+  `bash -n scripts/bench.sh` and `git diff --check` passed.
+- Next: P12.2 and P12.3. No Phase 12 implementation task was closed in this review.
