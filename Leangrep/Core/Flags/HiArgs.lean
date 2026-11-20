@@ -58,6 +58,8 @@ def currentDir : ExceptT String IO String := do
 /-- `State::new`. -/
 def State.new : ExceptT String IO State := do
   let cwd ← currentDir
+  Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 954
+    s!"read CWD from environment: {cwd}"
   return { isTerminalStdout := ← (← IO.getStdout).isTty, cwd }
 
 /-- `Patterns`. -/
@@ -99,6 +101,19 @@ structure Paths where
   isOneFile : Bool
   deriving Repr, BEq, Inhabited
 
+/-- Rust's `{:?}` of a `Mode`, for the log line of `Paths.fromLowArgs`: `Search(Standard)`,
+`Files`, `Types`, `Generate(Man)`. -/
+private def debugMode : Mode → String
+  | .search m => "Search(" ++ (match m with
+    | .standard => "Standard" | .filesWithMatches => "FilesWithMatches"
+    | .filesWithoutMatch => "FilesWithoutMatch" | .count => "Count"
+    | .countMatches => "CountMatches" | .json => "Json") ++ ")"
+  | .files => "Files"
+  | .types => "Types"
+  | .generate g => "Generate(" ++ (match g with
+    | .man => "Man" | .completeBash => "CompleteBash" | .completeZsh => "CompleteZsh"
+    | .completeFish => "CompleteFish" | .completePowerShell => "CompletePowerShell") ++ ")"
+
 /-- `Paths::from_low_args`: the remaining positional arguments, or else `./` or `-` by the
 stdin heuristic. -/
 def Paths.fromLowArgs (state : State) (_ : Patterns) (low : LowArgs) :
@@ -109,12 +124,27 @@ def Paths.fromLowArgs (state : State) (_ : Patterns) (low : LowArgs) :
       throw "error: attempted to read patterns from stdin while also searching stdin"
     paths := paths.push path
   let low := { low with positional := #[] }
+  Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 1092
+    s!"number of paths given to search: {paths.size}"
   if !paths.isEmpty then
     let isOneFile := paths.size == 1 && (paths[0]! == "-" || !(← System.FilePath.isDir paths[0]!))
+    Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 1103
+      s!"is_one_file? {isOneFile}"
     return ({ paths, hasImplicitPath := false, isOneFile }, low)
   let isReadableStdin ← state.readableStdin
   let useCwd := !isReadableStdin || state.stdinConsumed || !(low.mode matches .search _)
-  let (path, isOneFile) := if useCwd then ("./", false) else ("-", true)
+  Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 1117
+    s!"using heuristics to determine whether to read from stdin or search ./ \
+       (is_readable_stdin={isReadableStdin}, stdin_consumed={state.stdinConsumed}, \
+       mode={debugMode low.mode})"
+  let (path, isOneFile) ← if useCwd then do
+      Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 1127
+        "heuristic chose to search ./"
+      pure ("./", false)
+    else do
+      Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 1130
+        "heuristic chose to search stdin"
+      pure ("-", true)
   return ({ paths := #[path], hasImplicitPath := true, isOneFile }, low)
 
 /-- `is_only_stdin`. -/
@@ -271,6 +301,7 @@ def fromLowArgs (state : State) (low0 : LowArgs) : ExceptT String IO HiArgs := d
   let quitAfterMatch := stats.isNone && low.quiet
   -- D-009: the port is single-threaded, whatever `-j` says.
   let threads := 1
+  Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 175 s!"using {threads} thread(s)"
   let withFilename := low.withFilename.getD (low.vimgrep || !paths.isOneFile)
 
   let fileSeparator := match low.mode with

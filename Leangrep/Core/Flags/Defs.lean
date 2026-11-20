@@ -208,14 +208,13 @@ def crlf : Flag where
   docShort := "Use CRLF line terminators (nice for Windows)."
   update v args := .ok { args with crlf := v.unwrapSwitch, nullData := !v.unwrapSwitch && args.nullData }
 
-/-- `--debug` (later or skip tier: rejected after parsing) -/
+/-- `--debug` -/
 def debug : Flag where
   isSwitch := true
   nameLong := "debug"
   docCategory := .logging
   docShort := "Show debug messages."
-  supported := false
-  update _ args := .ok args -- STUB (P11.12): the flag is rejected until then
+  update _ args := .ok { args with logging := some .debug }
 
 /-- `--dfa-size-limit` -/
 def dfaSizeLimit : Flag where
@@ -958,14 +957,13 @@ def threads : Flag where
     let threads ← convert.usize v.unwrapValue
     return { args with threads := if threads == 0 then none else some threads }
 
-/-- `--trace` (later or skip tier: rejected after parsing) -/
+/-- `--trace` -/
 def trace : Flag where
   isSwitch := true
   nameLong := "trace"
   docCategory := .logging
   docShort := "Show trace messages."
-  supported := false
-  update _ args := .ok args -- STUB (P11.12): the flag is rejected until then
+  update _ args := .ok { args with logging := some .trace }
 
 /-- `--trim` (later or skip tier: rejected after parsing) -/
 def trim : Flag where

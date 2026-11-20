@@ -511,14 +511,13 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-config.sh` (83 at P11.11b), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (73 at P11.11b), `rgtest-binary.sh` (20 at P10.6). The counts above were
+`core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-config.sh` (83 at P11.11b), `later-diagnostics.sh` (103 at P11.12), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (73 at P11.11b), `rgtest-binary.sh` (20 at P10.6). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total.
 
 Planned in session 102 (PLAN.md P11.9a to P11.13): `later-walk.sh` (P11.9a, which moves
 `later.sh`'s one case into it and deletes `later.sh`), `later-filter.sh` (P11.10),
-`later-patterns.sh` (P11.11a), `later-diagnostics.sh` (P11.12),
-`later-sweep.sh` (P11.13). New suites: `walkdir` (P11.9b), `cli-pattern` (P11.11a),
-`flags-parse` (P11.12).
+`later-patterns.sh` (P11.11a),
+`later-sweep.sh` (P11.13). New suites: `walkdir` (P11.9b), `cli-pattern` (P11.11a).
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
 `rg 'needle(' README.md` and `rg needle does-not-exist.txt` rg itself prints nothing, writes to

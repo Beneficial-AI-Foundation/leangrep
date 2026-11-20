@@ -1,6 +1,7 @@
 import Leangrep.Bstr.ByteSlice
 import Leangrep.Bstr.Utf8
 import Leangrep.Core.Messages
+import Leangrep.Core.Logger
 
 /-!
 Port of `ripgrep/crates/core/flags/config.rs`: reading ripgrep's configuration ("rc") file, the
@@ -16,7 +17,9 @@ Deliberate differences from the Rust:
   divergence on Unix, where rg keeps the line as an `OsString` (D-027; TESTING.md "Known
   divergences"). It belongs with P11.15 (arguments that are not UTF-8).
 - `RIPGREP_CONFIG_PATH` is read with `IO.getEnv`, which gives a `String`.
-- The two `log::debug!` lines of `args` and the one after parsing are P11.12's (`--debug`).
+- The two `log::debug!` lines of `args` (`config.rs:19` and `:47`) are `Logger.debug` calls with
+  Rust's target, file, line and text (P11.12). The arguments are written as `{:?}` writes a
+  `Vec<OsString>`, by `Logger.debugStrs`.
 -/
 namespace Leangrep.Core.Flags.Config
 
@@ -50,7 +53,13 @@ def parse (path : String) : IO (Except String (Array String × Array String)) :=
 /-- `args`: the arguments of the configuration file `RIPGREP_CONFIG_PATH` names. None when the
 variable is unset or empty; a file that cannot be read is a message and none. -/
 def args : IO (Array String) := do
-  let some path ← IO.getEnv "RIPGREP_CONFIG_PATH" | return #[]
+  let path ← match ← IO.getEnv "RIPGREP_CONFIG_PATH" with
+    | none =>
+      Logger.debug "rg::flags::config" "crates/core/flags/config.rs" 19
+        "RIPGREP_CONFIG_PATH environment variable is not set, \
+         therefore not reading any config file"
+      return #[]
+    | some path => pure path
   if path.isEmpty then return #[]
   match ← parse path with
   | .error err =>
@@ -58,6 +67,8 @@ def args : IO (Array String) := do
     return #[]
   | .ok (args, errs) =>
     for err in errs do Messages.message s!"{path}:{err}"
+    Logger.debug "rg::flags::config" "crates/core/flags/config.rs" 47
+      s!"{path}: arguments loaded from config file: {Logger.debugStrs args}"
     return args
 
 end Leangrep.Core.Flags.Config

@@ -2609,7 +2609,7 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
   at the end of "Known divergences". The shared files (`Defs.lean`'s header, the shared
   PORT_MAP.md rows) are left to P11.13, as "Parallelism" says.
 
-### P11.12 `[ ]` Diagnostics: `--debug`, `--trace`, flag suggestions
+### P11.12 `[x]` Diagnostics: `--debug`, `--trace`, flag suggestions
 - Depends on: P11.11b. Its first log lines are in `Config.lean` and in the configuration step
   of `parseLow`, which P11.11b writes, and both tasks edit `parseLow` and `setLogLevels`.
 - Flags: `--debug`, `--trace`.
@@ -2679,6 +2679,21 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
     (exit 2), `--x`. Only flags supported once P11.11b is done (P11.13 combines the rest).
 - Done when: `later-diagnostics.sh` prints `0 failed` with at least 20 cases; `flags-parse`
   and `flags` pass the tests above; the P11.12 `STUB` row of PROGRESS.md is gone.
+- Note (session 104, a parallel run): done as written, with these differences. `Logger.format`
+  is Rust's `"{LEVEL}|{target}|{file}:{line}: {msg}"`; `Logger.enabled` lets a caller skip building
+  a message (`search.rs:255`'s is built for every haystack otherwise). The `haystack.rs:70` line
+  ends with `metadata: not shown`: `DirEntry::metadata` is not ported (`Ignore/IO/Api.lean`), so
+  only that stderr text differs from rg's. `later-diagnostics.sh` has 103 cases; the special
+  modes (`--version`, `-h`, `--help`: their text is our own, D-015) are cut with `t_head 0` and
+  `t_full`, as `core-edge.sh` does, and `sink=head:0 t_env` (`t_env` has no `head` form).
+  `flags-parse` has 101 checks: besides the tests above, `unrecognized` (the error text of the
+  parser), the level (`setLogLevels`), and `log_lines`, which runs `Core.main` with stderr
+  captured and compares the exact lines `--debug` and `--trace` write for one file (with
+  `--no-config`, so the environment's `RIPGREP_CONFIG_PATH` does not matter). Those lines, and
+  the suggestions, were also compared with rg's stderr (filtered to the `rg::` lines, without the
+  hyperlink lines) over 23 invocations and 15 names: the same but for `metadata`. The shared
+  files (`Defs.lean`'s header, the shared PORT_MAP.md rows) are left to P11.13, as
+  "Parallelism" says.
 
 ### P11.13 `[ ]` Sweep
 - Depends on: P11.9a, P11.9b, P11.10, P11.11a, P11.11b, P11.12, all merged into `main`. It

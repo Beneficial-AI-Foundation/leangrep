@@ -12,7 +12,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11a |
 | `Leangrep/Core/Flags/Defs.lean` (`follow`, `maxFilesize`, `sort`, `sortFiles`, `sortr`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.9a |
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
-| `Leangrep/Core/Flags/Defs.lean` (`debug`, `trace`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.12 |
 
 ## Performance notes
 
@@ -4985,3 +4984,111 @@ at 54faadc. Only the files PLAN.md "Parallelism" lists for P11.11b were edited.
 - Stubs: the P11.11b row removed (the five flags); none added. Performance notes: none added.
 - Next: **P11.12** (diagnostics; depends on P11.11b, which is now done in this branch). The other
   open tasks of the parallel run: P11.9a, P11.9b, P11.10, P11.11a; then P11.13.
+
+### Session 104: 2026-11-19: P11.12 Diagnostics: `--debug`, `--trace`, flag suggestions
+
+Done in a parallel run (A-16): worktree `p11-12`, branch `semaraugusto/p11-12`, made from the branch
+of P11.11b at 958c3c5 (`main` at 54faadc plus session 103). Only the files PLAN.md "Parallelism"
+lists for P11.12 were edited.
+
+- Did:
+  - `Core/Logger.lean` (new, in the root `Leangrep.lean`): the level as an `IO.Ref` (`Level`:
+    `warn`, `debug`, `trace`; `setMaxLevel`, `maxLevel`, `enabled`), `format` (Rust's
+    `"{LEVEL}|{target}|{file}:{line}: {msg}"`), `debug` and `trace` taking Rust's target, file and
+    line as constants, printed with `Messages.eprintlnLocked` (so `rg: ` first, and
+    `--no-messages` does not hide them, as in rg). `debugStr` and `debugStrs` write Rust's `{:?}`
+    of strings for the configuration's arguments.
+  - `Core/Flags/Parse.lean`: `setLogLevels` sets the level from `logging`; the two `debug` lines
+    of `parseLow` (`parse.rs:89`, `:97`); `ngrams`, `jaccardIndex`, `similarEnough`,
+    `findSimilarNames` and `suggest` (before `Parser`, where Rust has them after it: Lean needs
+    the definition first), and the hint after `unrecognized flag --NAME`. `jaccardIndex` returns
+    the two counts and `similarEnough` compares `2 * union ≤ 5 * intersection` in `Nat` for
+    `THRESHOLD = 0.4` (D-027; the comment says why it decides the same). The header's two "not
+    yet" sentences are gone.
+  - `Core/Flags/Config.lean`: `config.rs:19` (variable unset; not the empty case) and `:47`.
+    `Core/Flags/HiArgs.lean`: `State.new` (`:954`), `Paths.fromLowArgs` (`:1092`, `:1103`,
+    `:1117`, `:1127`, `:1130`, with `mode` as Rust's `{:?}`, in a private `debugMode`) and the
+    threads line (`:175`); no signature changed, no import added (`Logger` arrives through
+    `Core/Search`), the header untouched. `Core/Haystack.lean`: `:70`. `Core/Search.lean`: `:255`
+    (`log::trace!`), behind `Logger.enabled`. `Haystack.lean`'s sentence on the dropped line is
+    replaced by what the line shows.
+  - `Core/Flags/Defs.lean`: `debug` and `trace` set `logging`; supported; the `STUB`s are gone.
+    The header's counts are untouched (P11.13 rewrites them).
+  - `Tests/FlagsParse.lean` (new suite `flags-parse`, 101 checks): `ngrams` of names of 0, 1, 2,
+    3, 4 bytes, repeats and non-ASCII; `jaccardIndex` at 2 of 5 (similar) and 2 of 6 (not), equal
+    and disjoint bags, and `similarEnough` on both sides of the threshold; `findSimilarNames` and
+    `suggest` for the 13 names of PLAN.md exactly as rg printed them; the parser's error text
+    (`--colour` with its hint, `--zzzzzz` without, a short flag, `--x` as `-x`, `--i` as `-i`);
+    `format` for both levels; the level and `setLogLevels` (the level and the message flags are put
+    back); `log_lines`: `Core.main` with stderr captured, the exact lines of `--debug` and
+    `--trace` for a search of one file, the special modes (nothing), a parse error before
+    `set_log_levels` (only the error), and the hint (`--no-config` in each, so the environment's
+    `RIPGREP_CONFIG_PATH` does not matter). `Tests/Flags.lean`: a `-- P11.12` block with
+    `test_debug` and `test_trace`; the two names in `laterLongNames` on a line of their own, before
+    the closing `]`; the two calls after `test_no_messages` in `run`. `Tests/Main.lean`: the
+    import and the `flags-parse` entry, after `flags-config`.
+  - `testdata/diff/later-diagnostics.sh` (new, 103 cases): `--debug` and `--trace` over a search,
+    `-c`, `-l`, `-q`, `-n`, `-o`, `--count-matches`, `--files`, `--stats`, `--json`, no match, a bad
+    pattern, a missing path, no pattern, a bad value (`-m x`, an error before `set_log_levels`),
+    `--no-messages` and the other message flags, no path (`./` and the stdin heuristic with a file
+    on stdin), symbolic links that are skipped (the `haystack.rs:70` line), the configuration
+    file (`--debug` or `--trace` in it and on the line, an empty file, a missing file, a
+    directory, an empty variable, `--no-messages` in it), `--no-config`, the special modes (cut
+    with `t_head 0`, and `t_full`; `sink=head:0 t_env` for the ones with a file), parse errors,
+    13 unrecognised names and `-@`, `--x` and `--i`. No case uses a flag of P11.9a, P11.10 or
+    P11.11a.
+  - PLAN.md: P11.12 `[x]` and a note. PORT_MAP.md: `logger.rs`, `haystack.rs`, `search.rs`,
+    `flags/config.rs`, `flags/parse.rs` (each is `done`: every task in its Task column is `[x]`).
+    TESTING.md: see the deltas below.
+- Seen on rg 15.2.0 (the way `scripts/difftest.sh` runs a case; text is not compared by the
+  harness, so each was compared by hand): `--debug`/`--trace` stderr, filtered to the `rg::` lines
+  without `hiargs.rs:1278` and `:1288` (the hyperlink lines, skip tier), diffed with the port's over
+  23 invocations (a search, `--trace`, `--files`, no pattern, `--no-config`, `--no-messages`,
+  no match, a bad pattern, a missing path, `-c`, `-l`, `--json`, each of `RIPGREP_CONFIG_PATH`
+  unset, empty, missing, a file, a file with `--debug` in it, an empty file, `--version`, `-h`,
+  both orders of the two flags) and, with a pipe on stdin, 3 more (the stdin heuristic lines): the
+  same lines in the same order, and the same trace-versus-debug gating. The one difference is the
+  tail of the `haystack.rs:70` line: rg shows `metadata: Ok(Metadata { ... })`, the port
+  `metadata: not shown` (`DirEntry::metadata` is not ported), a stderr text only (D-015). The full
+  stderr of 13 unrecognised names and `--x`, `--i` (hint included) is byte-identical to rg's. Also
+  seen: `--debug PAT FILE` writes 9 lines on rg and 6 on the port, `--trace` 15 and 7: the other
+  crates' lines are not ported (D-027, PR-5), which is the one thing a reader of `--debug` loses.
+- Tests:
+  - `lake build`: `Build completed successfully (351 jobs).`
+  - `lake test`: exit 0, all 45 suites 0 failed. `flags-parse: 101 passed, 0 failed, 0 skipped`
+    (new); `flags: 1527 passed, 0 failed, 0 skipped` (1523 in session 103: +6 for `test_debug` and
+    `test_trace`, +2 where the two names moved to the "accepted" loop of `unsupported_rejected`,
+    -4 where they left the "rejected" loop, which checks each form twice); `flags-config: 18`;
+    `flags-hiargs: 136`. Skips unchanged: `regex` 2800, `automata-determinize` 46.
+  - `scripts/difftest.sh`: `difftest: 1400 passed, 1 failed` (1297 before: +103); the 1 is the
+    known `later.sh` `-L` case (`later.sh:6`, P11.9a). `later-diagnostics.sh` alone:
+    `difftest: 103 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+  - Mutations, then reverted: the level never set from `logging`: 53 of the 103 cases failed; no
+    second `setLogLevels` after the configuration: 3; one log line's number changed (`1103` to
+    `1104`): 4 checks of `flags-parse` (`log_lines`).
+- Not done, open problems: none for this task. Not matched, on purpose: the log lines of the other
+  crates (D-027; PR-5 and Q-15 are still open) and the `metadata` of the `haystack.rs:70` line.
+  For the merge:
+  - **TESTING.md deltas** (start from the base and add these): "Current files": `later-diagnostics.sh`
+    (103 at P11.12) is added after `later-config.sh (83 at P11.11b)`; in the "Planned in session
+    102" sentence `later-diagnostics.sh` and `flags-parse` are removed. The status table and
+    "Known divergences": no change (the `metadata` text is stderr text only, D-015).
+  - **PORT_MAP.md shared rows** (P11.13 rewrites them; this task left them as they were):
+    `flags/defs.rs`: `--debug` and `--trace` are ported (P11.12). `flags/hiargs.rs`: P11.12 added
+    the `log::debug!` lines of `State::new` (`:954`), `Paths::from_low_args` (`:1092`, `:1103`,
+    `:1117`, `:1127`, `:1130`) and the threads line (`:175`); the other `log::debug!` lines of the
+    file are PCRE2 and hyperlink code (skip tier). `misc.rs`, `feature.rs`, `regression.rs`:
+    nothing from P11.12.
+  - **Files with expected conflicts** and how they were written: `Core/Flags/Defs.lean` (only the
+    `debug` and `trace` defs, which are not adjacent to another task's), `Tests/Flags.lean` (one
+    `-- P11.12` block after `test_no_messages`; two names on a line of their own before the `]`
+    of `laterLongNames`; two calls at the end of `run`), `Tests/Main.lean` (the import after
+    `Tests.FlagsConfig`, the suite after `flags-config`), `Leangrep.lean` (the import after
+    `Leangrep.Core.Flags.Config`), `Core/Flags/HiArgs.lean` (`State.new`, a private `debugMode` and
+    `Paths.fromLowArgs`, and one line after `let threads := 1`), `Core/Flags/Parse.lean` and
+    `Config.lean` (P11.11b is already in the base), PROGRESS.md (this entry; the P11.12 "Stubs"
+    row deleted), PLAN.md (P11.12's heading and note), TESTING.md, PORT_MAP.md.
+- Stubs: the P11.12 row removed (`debug`, `trace`); none added. Performance notes: none added
+  (`Logger.enabled` is one `IO.Ref` read per haystack).
+- Next: the open tasks of the parallel run (P11.9a, P11.9b, P11.10, P11.11a); then **P11.13**.
