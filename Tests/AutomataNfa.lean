@@ -857,25 +857,30 @@ unsafe def cacheArraysImpl (c : PikeVM.Cache) : Array USize :=
 
 open Leangrep.RegexAutomata (Input Match) in
 /-- Not a Rust test (P12.3): on a reused cache, the objects a search allocates do not grow with
-the haystack, and the cache's arrays are updated where they stand. Each pattern keeps threads
-alive at every position of a haystack it never matches, through capture, byte-range and sparse
-transitions; each search runs on a cache that already ran it once, then on a haystack 16 times
-as long. The counter sees constructor cells (checked first: a list) but no array, so the
+the haystack, and the cache's arrays are updated where they stand. The first five patterns
+keep threads alive at every position of a haystack they never match, through capture,
+byte-range and sparse transitions; the last two match, and see a match at every position.
+Each search runs on a cache that already ran it once, then on a haystack 16 times as long. The counter sees constructor cells (checked first: a list) but no array, so the
 arrays are checked by address: a copy of one, once or at every byte, would change it. -/
 def pikevmAllocs : TestM Unit := do
   let name := "automata-nfa/pikevm/allocs"
   let (d, _) ← allocsOf 100000 fun n => (List.replicate n ()).length
   check s!"{name}/counter" (d ≥ 100000) s!"{d} for 100000 list cells"
-  let cases : List (String × String × String) := [
-    ("find", "[a-z]+[0-9]", "abcdefghij"),
-    ("find", "(?:ab|cd|ef)+z", "abcdef"),
-    ("captures", "(a+)(b+)z", "aabbab"),
-    ("captures", "([a-c]+)([d-f]+)([0-9])", "abcdef"),
-    ("is_match", "(?:ab|cd|ef)+z", "abcdef")]
-  for (kind, pat, unit) in cases do
+  let cases : List (String × String × String × Bool) := [
+    ("find", "[a-z]+[0-9]", "abcdefghij", false),
+    ("find", "(?:ab|cd|ef)+z", "abcdef", false),
+    ("captures", "(a+)(b+)z", "aabbab", false),
+    ("captures", "([a-c]+)([d-f]+)([0-9])", "abcdef", false),
+    ("is_match", "(?:ab|cd|ef)+z", "abcdef", false),
+    -- A match at every position, which `nexts` records each time.
+    ("find", "[a-z]+", "abcdefghij", true),
+    ("captures", "([a-z]+)([a-z])", "abcdefghij", true)]
+  for (kind, pat, unit, wantMatch) in cases do
     match PikeVM.new pat with
     | .error e => fail s!"{name}/{pat}" (toString e)
     | .ok re =>
+      if pat == "(?:ab|cd|ef)+z" then
+        check s!"{name}/{pat}/has-sparse" (re.nfa.states.any (· matches .sparse _))
       let hay (n : Nat) := ByteArray.mk ((List.replicate n unit.toUTF8.toList).flatten.toArray)
       let search (cache : PikeVM.Cache) (hay : ByteArray) : Bool × PikeVM.Cache :=
         let input := Input.new hay
@@ -890,7 +895,7 @@ def pikevmAllocs : TestM Unit := do
         let before ← IO.mkRef (cacheArrays cache)
         let (d, (found, c)) ← allocsOf (cache, hay n) fun (c, h) => search c h
         cache := c
-        check s!"{name}/{kind}/{pat}/no-match" (!found)
+        check s!"{name}/{kind}/{pat}/match" (found == wantMatch)
         checkEq s!"{name}/{kind}/{pat}/in-place/{n}" (cacheArrays cache) (← before.get)
         counts := counts.push d
       check s!"{name}/{kind}/{pat}" (counts[0]! == counts[1]!)

@@ -3548,7 +3548,8 @@ builds a `List.range`, and the start closure allocates a fresh all-absent array.
   symbols) went from 43.8% to 0.1% of `one_literal` (160 to 0.1 per MiB) and from 41.6% to
   1.2% of `tree_no_literal` (303 to 2.4 per MiB). `automata-nfa`'s `pikevmAllocs` counts
   9 or 10 objects per search on a used cache for 1,000 and 16,000 bytes alike (48,042 and
-  768,042 before) on five patterns, with capture transitions among them. It also checks
+  768,042 before) on seven patterns, with capture transitions among them, two of them
+  matching at every position. It also checks
   that the cache's arrays keep their addresses, since Lean's counter does not see arrays.
   The regex suite's new engine `pikevm-reused` checks used caches against new ones.
 

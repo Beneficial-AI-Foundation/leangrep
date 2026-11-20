@@ -6642,10 +6642,11 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     the last two.
   - **Tests.** `automata-nfa` gains `pikevmAllocs`. It counts heartbeats (the runtime's
     count of constructor cells; `IO.getNumHeartbeats`) around a search on a used cache,
-    for a haystack and one 16 times as long, on five patterns: `find`, `captures` and
-    `is_match`, through byte-range, sparse and capture transitions, never matching. It
-    showed growth at HEAD first (48,042 objects for 1,000 bytes and 768,042 for 16,000);
-    now 9 or 10 for both. The counter does not see arrays (a calibration showed neither an
+    for a haystack and one 16 times as long, on seven patterns: `find`, `captures` and
+    `is_match` through byte-range, sparse (checked in the NFA) and capture transitions,
+    five never matching and two (`[a-z]+`, `([a-z]+)([a-z])`) seeing a match at every
+    position. It showed growth at HEAD first (48,042 objects for 1,000 bytes and 768,042
+    for 16,000); now 9 or 10 for both lengths, matching or not. The counter does not see arrays (a calibration showed neither an
     array of 100,000 nor its copy counted), so the test also checks that the cache's seven
     arrays keep their addresses (`ptrAddrUnsafe`; `unsafe` is allowed in `Tests/`). That
     check failed at HEAD on the stack, which `setupSearch` replaced with `#[]` every search.
@@ -6675,7 +6676,9 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     `one_only_matching` 11.195 / 3.046, `one_multiline` 5.567 / 1.290; the `start_*` cases
     unchanged (0.013 to 0.065). Every case `ok` in both runs.
   - Profiles (gperftools, 1,000 samples a second, fresh, each with its own binary; one
-    run per case). Allocation and RC, P12.1's five symbols (`lean_alloc_small_object_core`,
+    run per case). `.lake/bench/prof/` now holds this session's after-profiles of
+    `one_literal`, `one_literal_casei`, `one_literal_word` and `tree_no_literal`, not
+    P12.1's; the before-binary and its profiles were scratch files and are gone. Allocation and RC, P12.1's five symbols (`lean_alloc_small_object_core`,
     `mi_free`, `lean_dec_ref_cold`, `lean_free_object`, `mi_malloc`), flat samples:
 
     | case | before | after |
@@ -6692,10 +6695,10 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     with a `ponytail:` marker.
 - Tests:
   - `lake build`: `Build completed successfully (378 jobs).`
-  - `lake test`: 50 suites, 173,006 passed, 0 failed, 3,077 skipped, no `FAIL` line
+  - `lake test`: 50 suites, 173,018 passed, 0 failed, 3,077 skipped, no `FAIL` line
     (session 120: 169,696 and 2,846). `regex: 23954 passed, 0 failed, 3031 skipped`
     (+3,284 passed and +231 skipped, all from `pikevm-reused`: its overlapping searches);
-    `automata-nfa: 465 passed` (+26, `pikevmAllocs`). The other automata suites are
+    `automata-nfa: 477 passed` (+38, `pikevmAllocs`). The other automata suites are
     unchanged: `automata-meta` 70, `automata-dfa` 2,885, `automata-determinize` 4,255
     with 46 skipped.
   - `scripts/difftest.sh`: `difftest: 2562 passed, 0 failed`.
