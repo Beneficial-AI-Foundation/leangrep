@@ -5698,7 +5698,7 @@ A-16, PLAN.md "Parallelism (P11.14 and P11.15)"). Option A as A-18 says.
     would have compiled and then crashed); `lean_decode_io_error(errno, file name)` takes the
     name as a borrowed `String`; `stat`, `lstat`, `fstatat`, `realpath`, `opendir` and `readdir`
     all link with the toolchain's linker against the system headers.
-  - `c/leangrep_os.c` (new, about 170 lines): `leangrep_os_open` (`O_RDONLY | O_CLOEXEC`, retried
+  - `c/leangrep_os.c` (new, 200 lines): `leangrep_os_open` (`O_RDONLY | O_CLOEXEC`, retried
     on `EINTR`), `leangrep_os_close`, `leangrep_os_stat` (one function, `follow` picks `stat` or
     `lstat`), `leangrep_os_realpath`, `leangrep_os_read_dir` (`d_type`, `fstatat` with
     `AT_SYMLINK_NOFOLLOW` for `DT_UNKNOWN`, `.` and `..` left out, `errno` cleared before each
