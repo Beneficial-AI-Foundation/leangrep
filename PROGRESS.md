@@ -14,7 +14,17 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 Problems noticed but deliberately not fixed (CLAUDE.md rule 6). Phase 12 starts from this list.
 Each note ends with the place of its `-- ponytail:` comment in the code; a new note needs one
-(P10R.10).
+(P10R.10). P12.1 (session 118) measured them: each note says what its profiles showed and
+which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that script.
+
+- **Printer output copied per sink call (P6.1, P11.8b; found by P12.1).** The standard
+  printer's `withWriter` runs a `StandardImpl` that holds the sink on the sink's own writer,
+  and the JSON sink writes through `{ self with json := self.json.writeMessage msg }`; either
+  way the output `ByteArray` is shared during the write, so each sink call copies all the
+  output of the file so far. Quadratic in one file's output: `one_invert` (`-n -v` over 15.6
+  MB) took 172.6 s against rg's 0.074 s; on a 2 MB slice `lean_copy_sarray` was 58% (`-n -v`)
+  and 71.5% (`--json -v`) of the samples. PLAN.md P12.2. Markers:
+  `Leangrep/Printer/Standard.lean` (`withWriter`), `Leangrep/Printer/Json.lean` (`writeMessage`).
 
 - **Walker stats (P8.5).** `Walkdir.lean` takes each entry's file type from an `lstat`
   (`symlinkMetadata`) where Rust reads `d_type` from `readdir`, and reads a whole directory
@@ -28,6 +38,9 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   (768 files) took 0.10 s before and after, and a search of `reference/` 5.6 s both ways, so the
   `lstat` was never the cost there. The stdout `realPath` per entry stays. The marker in
   `Walkdir.lean`'s header is gone with it.
+  P12.1: `tree_files` takes 0.09 to 0.10 s (rg 0.009 s), to a file or to a pipe alike, and 60%
+  of its samples are the PikeVM matching gitignore globs (globset's regex strategy), so neither
+  the walk nor the stdout `realPath` shows. PLAN.md P12.8 (globset's strategies).
 
 - **Determinization allocates (P16.1).** `Util/Determinize.lean`'s `next` decodes each DFA
   state's NFA state IDs into a fresh array and builds each new state in a fresh buffer; Rust
@@ -47,6 +60,9 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   by line, so this is paid per line. Upgrade path: callers keep a cache and use the `*With`
   variants (the `Api` would need a cache argument: a proposal), or a smaller lazily grown
   table. Marker: `Leangrep/RegexAutomata/Meta/Regex.lean` ("Searches on a fresh cache").
+  P12.1: not visible (the searcher's fast path makes one search per buffer, not per line;
+  `lean_mk_array`, which also counts the PikeVM's per-position `Array.replicate`, is 2.4% of
+  `one_literal`). PLAN.md P12.8.
 
 - **PikeVM slot copies (P3.9).** `PikeVM.lean` copies a state's capture slots out of the
   slot table (`SlotTable.forState`, an `Array.extract`) for every byte transition taken, where
@@ -55,6 +71,10 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   pass the table and an offset into `epsilonClosure` and write in place. Not measured as a
   problem yet: the regex suite's 3,222 checks run in about 0.2 s. Marker:
   `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` (`SlotTable.forState`).
+  P12.1 measured it, and more: allocation and reference counting are about 45% of the samples
+  of every search case, all inside the PikeVM (the epsilon closure 32% of them, `nexts` 25%,
+  `setForState` 8%, `forState` 5%, `SparseSet.iter` 5%, the `Array.replicate` of each position
+  4%), and the PikeVM is 97 to 99.7% of every search. PLAN.md P12.3.
 - **Sub-slice copies (P1.5).** Lean has no byte-slice type, so `Matcher` takes whole
   `ByteArray` haystacks, and where Rust passes `&buf[a..b]` the Lean caller passes
   `buf.extract a b`. The searcher's fast path calls `find_candidate_line(&buf[pos..])` once
@@ -68,6 +88,9 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   and the rule D-025 keeps (look-around at `pos` sees the start of a haystack), so a slice view
   must carry that too. Markers: `Leangrep/Searcher/Core.lean` (`findByLineFast`),
   `Leangrep/Searcher/Glue.lean` (`MultiLine.find`).
+  P12.1: not visible yet: `one_dense` (10,296 matching lines in one 15.6 MB file) and
+  `one_multiline` profile like `one_literal`, with `extract` under 2.5%; the PikeVM hides it.
+  PLAN.md P12.8 (a proposal, since it changes `Matcher`).
 - **Line copies, and one buffer copy per search (P1.6, P10R.3).** `SinkMatch.bytes` and
   every `SinkContext.bytes` are copies of a line out of the buffer. The line buffer itself is
   kept between searches since P10R.3, because its size changes the results (it was listed
@@ -76,11 +99,13 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   copies it whole (64 KiB, or the size a long line grew it to). Upgrade path: take the buffer
   out of the worker for the search, and the slice view of the note above. Markers:
   `Leangrep/Searcher/Sink.lean` (`SinkMatch.bytes`), `Leangrep/Core/Search.lean` (`search`).
+  P12.1: not visible (as the note above). PLAN.md P12.8.
 - **Line buffer copies (P5.6).** `LineBuffer.fill` gets each read as a new `ByteArray` from
   the `Reader` and copies it into the buffer (`copySlice`), and `buffer` returns a copy
   (`extract`) of the unconsumed lines; Rust reads into the buffer's free space and lends a
   slice. Upgrade path: a `Reader` method that writes into a given buffer, and the slice view
   of "Sub-slice copies". Markers: `Leangrep/Searcher/LineBuffer.lean` (`buffer`, `fill`).
+  P12.1: not visible. PLAN.md P12.8.
 - **Output held per file (P1.6).** The printer's output for a file is written to stdout only
   after that file's search ends (D-005), so memory grows with one file's output and a long
   stdin stream prints nothing until its end. Upgrade path in D-005 (a flushing wrapper sink
@@ -90,6 +115,7 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   of `a`'s parents once. The contract (`DirApi.addParents`) returns a new matcher and has no
   such cache, so each root path re-reads its parents. Upgrade path: keep the map in the walk
   and thread it through `addParents`. Marker: `Leangrep/Ignore/Dir.lean` (`addParents`).
+  P12.1: not visible (the bench gives one root).
 - **AST parser state (P2.2).** Each `|` pushes onto the alternation held in the parser's group
   stack while the stack still references it, so the branch array is copied: quadratic in the
   number of branches of one alternation. Capture names are searched linearly (marked
@@ -102,6 +128,9 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   about 9 ms, paid only by the tables a pattern uses. Upgrade path: walk the folding table's
   keys inside the range instead (same result, since other values have no mapping). Marker:
   `Leangrep/RegexSyntax/Unicode.lean` (`Hir.ClassUnicodeRange.caseFoldSimple`).
+  P12.1: compile time is 12 ms for a literal and 61 to 63 ms for `\w{5}\s+...` with and
+  without `-i` (rg 3 to 10 ms); its 55 samples are spread over the forward and reverse NFA
+  compilers and UTF-8 sequences, none of them case folding. PLAN.md P12.8.
 
 ## Entry format
 
@@ -6290,3 +6319,107 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   (2014 + 89 + 459); `scripts/lint.sh` `lint: ok`.
 - Stubs: none. Next: Phase 12 (performance). Q-11 and Q-15 are still open.
 
+
+### Session 118: 2026-11-20: P12.1 Measure
+
+- Did:
+  - **`scripts/bench.sh`** (new; TESTING.md section 6, CLAUDE.md's command table): times rg
+    15.2.0 and `leangrep` on 26 cases, the fastest of `-n RUNS` (default 3), with
+    `-j1 --no-mmap`, an empty environment and stdout to a file, as `scripts/difftest.sh` runs
+    them; says `ok` only when stdouts and exit codes agree, and exits 1 on a `DIFF`. `-p`
+    profiles one leangrep run per case. The cases follow ripgrep's benchsuite
+    (`reference/ripgrep/benchsuite/benchsuite`): `tree_*` in place of its Linux tree, `one_*`
+    in place of its subtitles file, plus the port's suspects (`one_dense`, `one_invert`,
+    `one_only_matching`, `one_multiline`, `tree_type`, two `_pipe` cases) and three compile-time
+    cases on an empty file. The corpus is made once in `.lake/bench/`: `tree/` is `reference/`
+    without `target/` directories (746 files, 15,658,615 bytes searched), `one.txt` the files of
+    it that hold no NUL byte, concatenated (15,593,146 bytes).
+  - **Profiler.** `perf` cannot open any event on this machine (`perf_event_paranoid` 2; even
+    `cpu-clock:u` fails, inside the sandbox or not). gperftools' `libprofiler.so` (`LD_PRELOAD`,
+    `CPUPROFILE`) works and `jeprof` reads it, symbols included; `go tool pprof` does not resolve
+    them. A libc symbol shows up as `_dl_mcount_wrapper@GLIBC_2.2.5` (an exported neighbour):
+    under `--focus` it is `lean_copy_sarray`'s `memcpy`.
+  - **The release build was checked first**: Lake compiles the generated C with `-O3 -DNDEBUG`
+    (the traces in `.lake/build/ir/`).
+  - **PLAN.md Phase 12 written from the profiles**: P12.1's findings, and P12.2 (printer output
+    copies), P12.3 (PikeVM allocation), P12.4a and P12.4b (literal extraction), P12.5
+    (prefilters, `Pre`, the PikeVM's prefilter; narrows D-026), P12.6 (grep-regex inner
+    literals), P12.7 (memchr: measured gate, then Two-Way and C), P12.8 (measure again; what
+    P12.1 says about the remaining candidates). The reference was read for each: line ranges and
+    code-line counts of `hir/literal.rs` (296 for `Extractor`, 592 for `Seq` and the rest, 762 of
+    tests), `rank.rs` (needed after all: `literal.rs:1886`, `:2152`), `prefilter/mod.rs`'s
+    `Choice::new` (Teddy and Aho-Corasick return none without `perf-literal-multisubstring`),
+    `strategy::new` and `Pre::from_prefixes`, `pikevm.rs:1255-1300`, `InnerLiterals::new`
+    (`is_accelerated`, `contains_word_unicode`, `is_alternation_literal`, the last two already
+    ported), `find_candidate_line`. PORT_MAP.md rows carry the task ids; `rank.rs` moves from
+    skipped to P12.4a; a row for the benchsuite.
+  - Two `-- ponytail:` markers (comments only) for the new "Printer output copied per sink call"
+    performance note: `Printer/Standard.lean` (`withWriter`), `Printer/Json.lean` (`writeMessage`).
+- Baseline (`scripts/bench.sh -n 1 -t 300`, commit 793bffe, rg at `/usr/bin/rg`; seconds):
+
+  | case | rg | leangrep | ratio |
+  |---|---|---|---|
+  | `tree_files` (`--files`) | 0.009 | 0.101 | 11x |
+  | `tree_files_pipe` | 0.009 | 0.096 | 10x |
+  | `tree_literal` (`-n Utf8Sequences`) | 0.015 | 5.692 | 379x |
+  | `tree_literal_pipe` | 0.014 | 5.528 | 394x |
+  | `tree_literal_casei` | 0.015 | 5.774 | 384x |
+  | `tree_re_literal_suffix` (`[A-Z]+Error`) | 0.015 | 5.690 | 379x |
+  | `tree_word` | 0.014 | 7.265 | 518x |
+  | `tree_unicode_greek` (`\p{Greek}`) | 0.035 | 5.651 | 161x |
+  | `tree_unicode_word` (`\wAh`) | 0.018 | 7.288 | 404x |
+  | `tree_no_literal` (`\w{5}\s+` x5) | 0.042 | 11.171 | 265x |
+  | `tree_alternates` (4 words) | 0.016 | 5.659 | 353x |
+  | `tree_alternates_casei` | 0.018 | 12.391 | 688x |
+  | `tree_type` (`-t rust`) | 0.012 | 4.210 | 350x |
+  | `one_literal` | 0.005 | 5.311 | 1062x |
+  | `one_literal_casei` | 0.007 | 5.415 | 773x |
+  | `one_literal_word` | 0.006 | 7.010 | 1168x |
+  | `one_alternate` | 0.008 | 5.460 | 682x |
+  | `one_surrounding_words` (`\w+\s+Error\s+\w+`) | 0.010 | 8.358 | 835x |
+  | `one_no_literal` | 0.036 | 11.477 | 318x |
+  | `one_dense` (`-n fn`, 10,296 lines) | 0.008 | 5.461 | 682x |
+  | `one_invert` (`-n -v`, every line) | 0.074 | 172.612 | 2332x |
+  | `one_only_matching` (`-o -r '[$1]' '(\w+)Error'`) | 0.014 | 10.876 | 776x |
+  | `one_multiline` (`-U -c`) | 0.011 | 5.425 | 493x |
+  | `start_literal` (empty file) | 0.003 | 0.012 | 4x |
+  | `start_unicode` | 0.010 | 0.060 | 6x |
+  | `start_unicode_casei` | 0.010 | 0.062 | 6x |
+
+  Every case printed `ok`. A second run (`-n 1 -p`, 14 of the cases) gave the searches within
+  5% of these and `tree_files` 0.090 s (11% less).
+  rg's times are near the clock's resolution (1 ms) and a cold cache was not measured: the
+  ratios are for a warm page cache.
+- Profiles (kept in `.lake/bench/prof/`, not committed; PLAN.md P12.1 has the findings in the
+  order of the tasks): the printers' quadratic copy (`-n -v` and `--json -v` on a 2 MB slice:
+  58% and 71.5% `lean_copy_sarray`; 4 times the input, 7.4 and 9.5 times the time); the PikeVM
+  is 97 to 99.7% of every search; allocation and reference counting about 45% of every search
+  (attributed in `one_literal`); `-w`'s Unicode looks 18% of `tree_word`; nothing of
+  `Memchr`, the searcher's copies or the per-search cache above 2.5%.
+- Found, not changed: **`reference/regex-syntax-0.8.11/target/`** (52 MB of cargo output from
+  2026-11-17, a breach of rule 8 by an early session; `scripts/fetch-reference.sh` neither makes
+  nor removes it). Left in place (reference is read-only); the bench corpus leaves out every
+  `target/`. It changes nothing in the tests: no script reads it, and the search cost of its
+  binary files was 0.01 s.
+- Not a case: `--json`. Its output holds elapsed times, so stdouts never agree byte for byte; P12.2's
+  "done when" measures JSON by a scaling check instead. A full bench run (`-n 1`) takes about
+  6 minutes at this baseline, `one_invert` 3 of them.
+- Tests (the code change is two comments; nothing else in `Leangrep/` or `Tests/` changed):
+  - `lake build`: `Build completed successfully (378 jobs).`
+  - `lake test`: exit 0, 50 suites, no `FAIL` line; 169,696 passed, 0 failed, 2,846 skipped
+    (`regex: 20670 passed, 0 failed, 2800 skipped`, `automata-determinize: 4255 passed, 0
+    failed, 46 skipped`), the same as session 117.
+  - `scripts/difftest.sh`: `difftest: 2562 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+  - `scripts/bench.sh`: the baseline above (every case `ok`); `bash -n` clean.
+- Not done, open problems:
+  - The "done when" numbers of P12.2 to P12.7 are floors set from this baseline and a guess of
+    what each change can give; a task that meets its work but not its number records why
+    rather than weakening the line (rule 4).
+  - The corpus depends on the local `reference/`; another machine's numbers are comparable only
+    when its header shows the same file and byte counts.
+- Stubs: none. Performance notes: one added ("Printer output copied per sink call", with two
+  markers); every other note gained what P12.1 measured and the task that takes it. No decision,
+  tier, `Api.lean` or existing "done when" line changed; Phase 12's tasks are new, as P12.1 asked.
+- Next: **P12.2** (printers: one output copy per sink call), then P12.3; the two touch different
+  files and may run at the same time (PLAN.md). Q-11 and Q-15 are still open.

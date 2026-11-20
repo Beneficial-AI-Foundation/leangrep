@@ -58,6 +58,9 @@ def sink {M : Type} (self : JSON) (matcher : M) : JSONSink M :=
 def sinkWithPath {M : Type} (self : JSON) (matcher : M) (path : String) : JSONSink M :=
   { matcher, json := self, path := some path }
 
+-- ponytail: callers write `{ self with json := self.json.writeMessage msg }`, so the writer
+-- is shared during the write and the whole output so far is copied per message: quadratic in
+-- one file's output (P12.1). Take the `JSON` value out of the sink first (P12.2).
 /-- `write_message`: the message, then a line break. -/
 def writeMessage (self : JSON) (message : Jsont.Message) : JSON :=
   { self with wtr := self.wtr.write (message.toBytes.push '\n'.toUInt8) }

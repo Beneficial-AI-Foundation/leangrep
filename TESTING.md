@@ -9,6 +9,7 @@ How this port is tested, what exists today, and what each later task has to add.
 | Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
 | Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,562 cases (the 26 case files of `testdata/diff/`), all passing against rg 15.2.0 (the merge of P11.14 and P11.15) |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
+| Benchmark | `scripts/bench.sh` | Wall time of the binary against rg 15.2.0, and a CPU profile (section 6) | 26 cases; baseline of session 118 in PROGRESS.md. Not a test |
 
 Run everything from the repository root.
 
@@ -865,3 +866,43 @@ More on each row:
 - **`--sort created`.** Of the five `--sort` and `--sortr` choices only this one differs (D-027).
   No case file uses it: `later-walk.sh` leaves it out and says so.
 - **Closed stdin** (`rg foo <&-`) was a candidate for this table; P10R.6 fixed it instead.
+
+## 6. Benchmarks (Phase 12)
+
+`scripts/bench.sh` times rg 15.2.0 and `leangrep` on the same commands and prints, per case,
+the fastest of `-n RUNS` wall times (default 3), the ratio, and whether the two stdouts and
+exit codes agree (`ok`; `DIFF` makes the script exit 1, since a time for a wrong answer
+measures nothing). It is not a test: nothing fails on a slow time.
+
+```
+scripts/bench.sh                    # every case, 3 runs each
+scripts/bench.sh -n 1 tree_ one_    # one run of the cases whose names start so
+scripts/bench.sh -n 1 -p one_dense  # also a CPU profile of leangrep on that case
+```
+
+- **Runs** as `scripts/difftest.sh` does: `-j1 --no-mmap` first (D-009), an empty environment,
+  stdout to a file (the `_pipe` cases to a pipe). A leangrep run that takes longer than `-t`
+  seconds (default 120) is killed and shown as `> N`.
+- **Corpus**, made once in `.lake/bench/` (delete it to rebuild): `tree/` is `reference/`
+  without its `target/` directories (cargo output, which `scripts/fetch-reference.sh` does not
+  make: `reference/regex-syntax-0.8.11/target/` is one, 52 MB, from an early session), and
+  `one.txt` is every file rg searches in `tree/` that holds no NUL byte, concatenated in path
+  order. The header prints rg's `--stats` file and byte counts of both (746 files and
+  15,658,615 bytes searched; 15,593,146 bytes), so a run on another corpus shows.
+- **Cases** follow ripgrep's `benchsuite` (`reference/ripgrep/benchsuite/benchsuite`):
+  `tree_*` for its Linux-tree cases, `one_*` for its one-big-file (subtitles) cases, with words
+  of this corpus; plus cases for the port's known costs (`one_dense`, `one_invert`,
+  `one_only_matching`, `one_multiline`, `tree_type`, `*_pipe`) and `start_*`, a pattern on an
+  empty file (compile time without search).
+- **Profiles.** `perf` cannot open events on this machine (`perf_event_paranoid` is 2, and
+  even `cpu-clock:u` fails); gperftools' sampling profiler works. `-p` runs leangrep once with
+  `LD_PRELOAD=libprofiler.so CPUPROFILE=.lake/bench/prof/CASE.prof` (1,000 samples a second)
+  and prints the top of `jeprof --text` (or `pprof`). Further views of a kept profile:
+  `jeprof --text --cum BIN PROF` (by inclusive time), `jeprof --text --focus=REGEX BIN PROF`
+  (only the samples under a function: `--cum` with `--focus=lean_alloc_small_object_core`
+  lists who allocates). `--lines` prints `??:?`: the generated C has no debug lines. A libc
+  function without an exported symbol is shown under a neighbour's name (`memcpy` as
+  `_dl_mcount_wrapper@GLIBC_2.2.5`); `--focus` on it shows its callers. `go tool pprof` reads
+  the file but did not resolve symbols.
+- The baseline and its profiles are in PROGRESS.md (session 118); PLAN.md Phase 12 says
+  which case each task should move.

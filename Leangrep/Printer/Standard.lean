@@ -522,6 +522,9 @@ variable {M Caps MErr : Type} [Matcher M Caps MErr] [Matcher.Captures Caps] [ToS
 
 def hasMatch (self : StandardSink M) : Bool := self.matchCount > 0
 
+-- ponytail: `f` is built from `self`, so the writer is shared while it runs and its first
+-- write copies all of the file's output so far: quadratic in one file's output (P12.1
+-- measured 172.6 s for `-n -v` over 15 MB). Take the writer out of `self` first (P12.2).
 /-- Run `f` on the printer's writer, keeping what it wrote. -/
 def withWriter (self : StandardSink M) (f : W Unit) : Except SinkError (StandardSink M) := do
   let ((), wtr) ← f.run self.standard.wtr
