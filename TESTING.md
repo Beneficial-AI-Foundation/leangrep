@@ -4,7 +4,7 @@ How this port is tested, what exists today, and what each later task has to add.
 
 | Kind | Command | Checks | State |
 |---|---|---|---|
-| Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | 49 suites, one per area (`Tests/Main.lean`); all pass (session 112). The only skips are `regex` 2,800 and `automata-determinize` 46 |
+| Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | 50 suites, one per area (`Tests/Main.lean`); 169,696 passed, 0 failed, after the merge of P11.14 and P11.15. The only skips are `regex` 2,800 and `automata-determinize` 46 |
 | Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and self-check (P3.1). Nine engine configurations run (`pikevm`, `meta`, seven `dfa-*` variants): `20670 passed, 0 failed, 2800 skipped` (session 109; the skips are overlapping searches, Unicode word boundaries on non-ASCII haystacks and the expensive tests) |
 | Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
 | Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,562 cases (the 26 case files of `testdata/diff/`), all passing against rg 15.2.0 (the merge of P11.14 and P11.15) |

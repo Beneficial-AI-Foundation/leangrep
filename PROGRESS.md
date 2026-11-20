@@ -6263,3 +6263,30 @@ left (`HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_*`).
   (the P11.14 track used 111 and 112).
 - Next: nothing in the P11.15 track (P11.15a to P11.15d are done). Phase 11 has P11.14a and P11.14b
   left (the other track); then Phase 12 (performance). Q-11 and Q-15 are still open.
+
+### Session 117: 2026-11-20: Merge of P11.14 (sessions 111, 112) and P11.15 (sessions 113 to 116)
+
+Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and then
+`semaraugusto/p11-15` (bd8e56f) into `main` with `git merge --no-ff`.
+
+- Conflicts, all in shared files, all "keep both": `Leangrep.lean` and `Tests/Main.lean` (import
+  lines and the suite list: `encoding-rs`, `encoding-rs-io`, `os`); SCOPE.md (the Later paragraph:
+  both done); PORT_MAP.md (`feature.rs` row from P11.14b, `regression.rs` from P11.15c; the
+  `searcher/mod.rs` row gained P11.15c's note and task id, as PLAN.md says whoever merges second
+  does); PLAN.md (the Phase 11 row: P11.1 to P11.15 done); DECISIONS.md (D-029 and D-030 kept, A-18
+  is the user's answer); TESTING.md (the difftest total, "Current files", the status table with
+  both deltas: `feature.rs` 74 / 0 / 8, `regression.rs` 104 / 0 / 6, `json.rs` 8 / 0 / 1, and the
+  waiting list, which is empty); PROGRESS.md.
+- Renumbering: P11.15's sessions 111 to 114 are now 113 to 116, in PROGRESS.md (headings, the
+  "takes the number N" sentences) and in the PLAN.md, DECISIONS.md, TESTING.md and SCOPE.md notes
+  that cite them. P11.14's sessions 111 and 112 are unchanged. README.md's status line now says
+  Phase 11 is done (299 ported, 34 not applicable, 0 waiting) and mentions the C shim.
+- No code needed a fix: `Searcher.lean` (P11.14b, the decoding reader) and `Searcher/IO.lean`
+  (P11.15c, the byte-path open) merged without a conflict, and `grep -rn BomReader Leangrep Tests`
+  prints nothing.
+- The four commands: `lake build` completed (378 jobs); `lake test` 50 suites, 169,696 passed,
+  0 failed, 2,846 skipped (P11.15's 101,402 plus P11.14's 68,294: `encoding-rs` 23,872,
+  `encoding-rs-io` 44,412, `searcher-mod` +10); `scripts/difftest.sh` 2562 passed, 0 failed
+  (2014 + 89 + 459); `scripts/lint.sh` `lint: ok`.
+- Stubs: none. Next: Phase 12 (performance). Q-11 and Q-15 are still open.
+
