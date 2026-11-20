@@ -5,9 +5,9 @@ How this port is tested, what exists today, and what each later task has to add.
 | Kind | Command | Checks | State |
 |---|---|---|---|
 | Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | 47 suites, one per area (`Tests/Main.lean`); all pass (session 109). The only skips are `regex` 2,800 and `automata-determinize` 46 |
-| Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and self-check (P3.1). Engine `pikevm` (P3.9): one search per test, first expected match only; 1,069 tests run, 0 failed |
+| Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and self-check (P3.1). Nine engine configurations run (`pikevm`, `meta`, seven `dfa-*` variants): `20670 passed, 0 failed, 2800 skipped` (session 109; the skips are overlapping searches, Unicode word boundaries on non-ASCII haystacks and the expensive tests) |
 | Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
-| Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,012 cases (the 24 case files of `testdata/diff/`), all passing against rg 15.2.0 (session 109) |
+| Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,014 cases (the 24 case files of `testdata/diff/`), all passing against rg 15.2.0 (session 109) |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
 
 Run everything from the repository root.
@@ -511,16 +511,16 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later-walk.sh` (179 at P11.9a; it holds the `-L` case `later.sh` had), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-filter.sh` (115 at P11.10), `later-patterns.sh` (91 at P11.11a), `later-config.sh` (83 at P11.11b), `later-diagnostics.sh` (103 at P11.12), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (86 commands after P11.10), `later-sweep.sh` (161 at P11.13), `rgtest-feature.sh` (99 after P11.13), `rgtest-regression.sh` (176 after P11.11a), `rgtest-binary.sh` (24 at P11.9a, 4 of them from its test). Each count is what the file held when its
-task finished; `scripts/difftest.sh` prints the current total (2,012 passed, 0 failed at P11.13).
+`core-edge.sh` (30), `later-walk.sh` (179 at P11.9a; it holds the `-L` case `later.sh` had), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-filter.sh` (115 at P11.10), `later-patterns.sh` (91 at P11.11a), `later-config.sh` (83 at P11.11b), `later-diagnostics.sh` (103 at P11.12), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (86 commands after P11.10), `later-sweep.sh` (163 at P11.13), `rgtest-feature.sh` (99 after P11.13), `rgtest-regression.sh` (176 after P11.11a), `rgtest-binary.sh` (24 at P11.9a, 4 of them from its test). Each count is what the file held when its
+task finished; `scripts/difftest.sh` prints the current total (2,014 passed, 0 failed at P11.13).
 
 The files and suites planned in session 102 all exist: `later-walk.sh`, `later-filter.sh`,
 `later-patterns.sh`, `later-config.sh`, `later-diagnostics.sh`, `later-sweep.sh`, and the suites
 `walkdir` (P11.9b), `cli-pattern` (P11.11a), `flags-config` (P11.11b), `flags-parse` (P11.12).
 
 How P11.13 checked `later-sweep.sh` (the checks of P10R.1, as `later-config.sh` did): with `LEANGREP`
-set to rg itself, all 161 cases pass, three runs in a row; and a wrapper that drops one flag before
-running `leangrep` fails cases for every flag it combines: ignoring the configuration file, 43;
+set to rg itself, all 163 cases pass, three runs in a row; and a wrapper that drops one flag before
+running `leangrep` fails cases for every flag it combines: ignoring the configuration file, 45;
 `-L`, 31; `--no-messages`, 12; `--no-ignore-messages`, 9; `--sort`/`--sortr`, 75;
 `--no-require-git`, 6; `--max-filesize`, 7; `--ignore-file`, 24; `-f`, 33; `--iglob`, 8;
 `--type-add`, 7; `--debug`/`--trace`, 25 (the empty-stderr check). The harness runs both binaries

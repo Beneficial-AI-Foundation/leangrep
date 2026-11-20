@@ -2769,14 +2769,14 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
   Leangrep` prints nothing and PROGRESS.md "Stubs" has no row for P11.9 to P11.12;
   `scripts/lint.sh` prints `lint: ok`.
 - Note (session 109, run alone on `main`): done as written, with these differences.
-  `later-sweep.sh` has 161 cases (floor 20): every group the plan lists, over a tree with a link
+  `later-sweep.sh` has 163 cases (floor 20): every group the plan lists, over a tree with a link
   to a directory, a file over 1 KiB, an ignore file and a pattern file (all hidden), and over a
   small loop. The four rgtests are 14 commands. `laterLongNames` was already the 51 names;
   the task added `skipLongNames`, the 51 and 13 counts, a check that every flag is in exactly one
   tier, and that the unsupported flags are the 13. The final tally was counted by a script:
   333 = 295 ported + 4 waiting + 34 not applicable. The four that wait (`f1_utf16_auto`,
   `f1207_auto_encoding`, `r210`, `notutf8`) stay in the waiting list, as above: P11.14 and
-  P11.15 own them. `scripts/difftest.sh` prints `2012 passed, 0 failed` (1837 + 161 + 14).
+  P11.15 own them. `scripts/difftest.sh` prints `2014 passed, 0 failed` (1837 + 163 + 14).
 
 ### Parallelism (P11.9a to P11.13)
 

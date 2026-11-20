@@ -54,7 +54,7 @@ structure Flag where
   docCategory : Category
   docShort : String
   docChoices : Array String := #[]
-  /-- Not in Rust: `false` for a later- or skip-tier flag (SCOPE.md), which the parser
+  /-- Not in Rust: `false` for a skip-tier flag (SCOPE.md), which the parser
   recognises and `checkSupported` rejects. -/
   supported : Bool := true
   update : FlagValue → LowArgs → Except String LowArgs

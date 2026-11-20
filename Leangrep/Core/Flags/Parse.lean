@@ -211,10 +211,10 @@ def parser : Parser := Parser.new
 def parseLowRaw (rawargs : List String) : Except String LowArgs :=
   parser.parse rawargs {}
 
-/-- Not in Rust: rejects the later- and skip-tier flags the parser recorded (PLAN.md P9.3).
-`parse_low` (P9.5) calls it after parsing; an error there exits with code 2. Run after
-parsing rather than in each `update`, so the core-flag tests of `defs.rs` that combine a core
-flag with one of these (`-f`, `--passthru`, `--json`, `--count-matches`) still parse. -/
+/-- Not in Rust: rejects the skip-tier flags the parser recorded (PLAN.md P9.3; every later-tier
+flag has been supported since P11.12). `parse_low` (P9.5) calls it after parsing; an error there
+exits with code 2. Run after parsing rather than in each `update`, so the tests of `defs.rs` that
+mix a skip-tier flag with others (`--no-pcre2-unicode --unicode`) still parse. -/
 def checkSupported (low : LowArgs) : Except String Unit :=
   match low.unsupported[0]? with
   | some name => throw s!"{name}: flag is not supported"

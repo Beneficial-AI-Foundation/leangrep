@@ -5429,10 +5429,12 @@ Run alone on `main` from b918ca8 (the six tasks of sessions 103 to 108, merged).
     of the one before (the same `cmd` builder); the commands here do too. Checked by hand that
     rg prints Rust's expected strings (`quux`; `bar quux`; `bar`; `bar foo`, `foo`, `bar foo`,
     `foo`, `foo`; ...) and that leangrep agrees.
-  - `testdata/diff/later-sweep.sh` (new, 161 cases): the configuration file with `--sort`,
+  - `testdata/diff/later-sweep.sh` (new, 163 cases): the configuration file with `--sort`,
     `--type-add`, `-L`, `--max-filesize`, `--ignore-file` (relative to the working directory),
-    `-f` and `--debug`, and the command line over it (the file's options overridden, each of the
-    seven turned off or changed); `--type-list` with a configuration file; `-f` with `--iglob`,
+    `-f` and `--debug`, and the command line over it (the file's `--sort`, `--max-filesize`,
+    `--ignore-file`, `-f` and `--type-add` overridden or turned off, and `--no-config`; `-L` and
+    `--debug` have no negation case); the same options in a file in another directory (`.cfg/rc`),
+    which pins "relative to the working directory, not to the file"; `--type-list` with a configuration file; `-f` with `--iglob`,
     `-t`, `--sort path` and the other walker flags; `--sort path --files` with `--ignore-file` and
     `--no-require-git` (with and without `.git`, `--require-git`, `--no-ignore-files`,
     `--no-ignore-vcs`, `-u`); `--sortr modified` and `--sort modified` with `-f -`; `-L
@@ -5447,6 +5449,10 @@ Run alone on `main` from b918ca8 (the six tasks of sessions 103 to 108, merged).
     `unsupported_rejected` checks that the unsupported flags are exactly the 13 skip-tier names
     and that each is rejected by its long name. `flags`: 1585 checks before, 1731 now (+146:
     104 + 2 + 1 + 13 + 13 + 13). Two stale comments fixed.
+  - Lean doc comments that still said "later- and skip-tier" (`Core/Flags.lean` `supported`,
+    `LowArgs.lean` `unsupported`, `Parse.lean` `checkSupported`, whose reason named four
+    now-supported flags) say "skip-tier"; a follow-up commit, after all four commands were run
+    again.
   - `Core/Flags/Defs.lean`: the header's count of `STUB` updates is gone: it now says 13
     skip-tier flags (12 empty updates, `--no-pcre2-unicode` sets `no_unicode`) and 91 supported.
     The doc comment "(later or skip tier: rejected after parsing)" was on 21 flags, 8 of them
@@ -5457,7 +5463,7 @@ Run alone on `main` from b918ca8 (the six tasks of sessions 103 to 108, merged).
     `feature.rs`, `regression.rs` notes and counts (`feature.rs` task column gains P11.13);
     `flags/parse.rs` note ("rejects the skip-tier flags"). TESTING.md: status table, final tally
     paragraph, waiting list, "By task", "Current files", the planned-files and stub-binary
-    paragraphs, and the three stale "State" cells of its top table. SCOPE.md: notes only, no tier
+    paragraphs, and the three stale "State" cells of its top table (suites, regex suite, difftest). SCOPE.md: notes only, no tier
     moved (`-f`, `--no-config`, `--debug`, `--trace`, `RIPGREP_CONFIG_PATH`, `--sort created`).
     README.md: the status line. PLAN.md: P11.13 `[x]`, a note, the Phases table row.
     `rgtest-misc.sh`: its header comment listed tests as not ported that session 107 ported.
@@ -5475,19 +5481,19 @@ Run alone on `main` from b918ca8 (the six tasks of sessions 103 to 108, merged).
     `flags-hiargs: 208`; `flags-config: 18`; `flags-parse: 101`; `walkdir: 201`; `cli-pattern: 53`.
     Skips unchanged: `regex: 20670 passed, 0 failed, 2800 skipped`, `automata-determinize: 4255
     passed, 0 failed, 46 skipped` (2846).
-  - `scripts/difftest.sh`: `difftest: 2012 passed, 0 failed` (1837 before, +161 `later-sweep.sh`,
-    +14 `rgtest-feature.sh`). `later-sweep.sh` alone: `161 passed, 0 failed`; `rgtest-feature.sh`
+  - `scripts/difftest.sh`: `difftest: 2014 passed, 0 failed` (1837 before, +163 `later-sweep.sh`,
+    +14 `rgtest-feature.sh`). `later-sweep.sh` alone: `163 passed, 0 failed`; `rgtest-feature.sh`
     alone: `99 passed, 0 failed`.
   - `scripts/lint.sh`: `lint: ok` (it lists no `STUB` line now).
   - `grep -rn 'STUB (P11\.\(9\|1[012]\)' Leangrep`: nothing. "Stubs" above has no row.
-  - The harness: with `LEANGREP` set to rg, `later-sweep.sh` passes 3 runs in a row (161). With a
+  - The harness: with `LEANGREP` set to rg, `later-sweep.sh` passes 3 runs in a row (163). With a
     wrapper that drops one flag (its mutation written into its own file, because the harness runs
     the binary in an empty environment: my first wrappers took the flags from variables, which
-    never arrived, and every mutation "passed"): the configuration file ignored 43 failures;
+    never arrived, and every mutation "passed"): the configuration file ignored 45 failures;
     `-L` 31; `--no-messages` 12; `--no-ignore-messages` 9; `--sort`/`--sortr` 75;
     `--no-require-git` 6; `--max-filesize` 7; `--ignore-file` 24; `-f` 33; `--iglob` 8;
     `--type-add` 7; `--debug`/`--trace` 25.
-- Not done, open problems: none for this task. A divergence found: none (all 175 new commands
+- Not done, open problems: none for this task. A divergence found: none (all 177 new commands
   agreed with rg at their first run).
 - Stubs: none (the table is empty). Performance notes: none added. No decision, tier or "done
   when" line was changed.

@@ -254,7 +254,7 @@ structure LowArgs where
   unrestricted : Nat := 0
   vimgrep : Bool := false
   withFilename : Option Bool := none
-  /-- Not in Rust: each later- or skip-tier flag given, as written (`--json`, `-f`), in
+  /-- Not in Rust: each skip-tier flag given, as written (`--pre`, `-z`), in
   order. `checkSupported` (Parse.lean) rejects a non-empty list. -/
   unsupported : Array String := #[]
   deriving Inhabited

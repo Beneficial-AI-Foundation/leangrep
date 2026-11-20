@@ -94,6 +94,17 @@ t_env RIPGREP_CONFIG_PATH=.rc-web
 t_env RIPGREP_CONFIG_PATH=.rc-web needle
 t_env RIPGREP_CONFIG_PATH=.rc-web -t txt needle
 t_env RIPGREP_CONFIG_PATH=.rc-web --files
+# Paths inside the file are relative to the working directory, not to the file: `.ig` and `.pats`
+# are found here though the file is in `.cfg/`. (If `.ig` were looked for next to the file, `c/`
+# would not be ignored.)
+mkdir -p "$dir/.cfg"
+file .cfg/rc '--ignore-file=.ig
+--sort=path
+-f
+.pats
+'
+t_env RIPGREP_CONFIG_PATH=.cfg/rc
+t_env RIPGREP_CONFIG_PATH=.cfg/rc --files
 
 # --type-list with a configuration file: the file's --type-add and --type-clear show up.
 scratch
