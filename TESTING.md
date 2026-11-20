@@ -645,7 +645,7 @@ Update at the end of every Phase 10 and Phase 11 task. Every `rgtest!` must end 
 one column. Final state after P11.13 (session 109), counted by a script that reads the `rgtest!`
 names of `reference/ripgrep/tests/*.rs` (multi-line declarations included) against the
 `# rgtest!(name)` markers of `testdata/diff/rgtest-*.sh` and the lists below: 333 tests, 295 ported
-and passing, 4 waiting (P11.14 and P11.15), 34 not applicable; none missing, none twice.
+and passing, 4 waiting (P11.14b, P11.15c, P11.15d), 34 not applicable; none missing, none twice.
 
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
@@ -657,8 +657,8 @@ and passing, 4 waiting (P11.14 and P11.15), 34 not applicable; none missing, non
 | `json.rs` | 9 | 7 (P11.8b) | 1 | 1 |
 
 Waiting, by file. The tests that needed a later-tier flag were ported with the Phase 11 task for
-that flag (P11.9a to P11.13); these four need a feature that is not a flag, and wait for P11.14
-and P11.15 (PLAN.md):
+that flag (P11.9a to P11.13); these four need a feature that is not a flag, and wait for
+P11.14b, P11.15c and P11.15d (PLAN.md):
 
 - `feature.rs` (P10.3): `f1_utf16_auto`, `f1207_auto_encoding` (UTF-16 BOM transcoding,
   P11.14b). Neither passes `--encoding` (DECISIONS.md D-028).

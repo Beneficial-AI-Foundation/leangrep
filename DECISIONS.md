@@ -789,11 +789,14 @@ them from those copies. D-002 is amended so that P11.14a fetches them, with cfg-
   `new_decoder_with_bom_removal` removes a BOM of its own byte order at the start of what it is
   given, so after `BomPeeker` has stripped the first BOM, a second one of the same order goes
   too (`FF FE FF FE` gives nothing), and one of the other order stays as U+FFFE.
-- **What decides the read sizes.** `DecodeReaderBytes::read` returns what one `decode_to_utf8`
-  call writes from an internal buffer of 8 KiB (`SearcherBuilder::build` passes
-  `vec![0; 8 * (1 << 10)]`). `BomPeeker` reads 3 bytes first and, with a UTF-16 BOM, hands the
-  third byte out alone, so the first read gives nothing and the next ones about 4 KiB of ASCII
-  output each. A caller buffer under 4 bytes goes through `TinyTranscoder` (7 bytes).
+- **What decides the read sizes.** `DecodeReaderBytes::read` (`transcode`) decodes from an
+  internal buffer of 8 KiB (`SearcherBuilder::build` passes `vec![0; 8 * (1 << 10)]`) and
+  returns as soon as one `decode_to_utf8` call has written something: when a call writes
+  nothing it refills the buffer with one underlying read and tries again, and at the end of
+  the input it flushes. `BomPeeker` reads 3 bytes first and, with a UTF-16 BOM, hands the
+  third byte out alone, so the first fill holds one byte, which decodes to nothing; the same
+  `read` then refills with 8 KiB and returns about 4 KiB of ASCII output, and so does each
+  later read. A caller buffer under 4 bytes goes through `TinyTranscoder` (7 bytes).
   encoding_rs needs 3 free bytes for a BMP unit and 4 for an astral one, and its fast path
   needs 4 bytes of room before it writes anything (`handles.rs:285`, `:946`, `:954`).
 - **The read sizes are visible.** Seen on rg 15.2.0: a UTF-16LE file of 17,896 bytes with
@@ -991,9 +994,10 @@ the answer.` Numbering continues from Q-17.
     library only" gets an exception for one module, `lakefile.toml` becomes `lakefile.lean`,
     and building needs a system C compiler with libc headers (the toolchain's clang has none).
   - **B: no FFI, subprocesses**: `find` lists a directory whose listing shows U+FFFD, and
-    `sh`/`cat` open a file whose name has such bytes. Works (tested), stays within the policy,
-    but costs a process per such directory and file, needs `find`, `sh` and `cat` installed,
-    and is the most fragile.
+    `sh` with `cat`, `stat` and `realpath` reach a file whose name has such bytes. Stays
+    within the policy, but costs a process per such directory and file, needs those programs
+    installed, and is the most fragile. Tested in session 110: listing with `find` and reading
+    with `sh`/`cat` work; `stat` and `realpath` by subprocess were not tried.
   - **C: leave them unsupported.** `r210` and `json.rs`'s `notutf8` become "not applicable",
     and SCOPE.md moves the row from later to skip tier. Arguments that are not UTF-8 still get
     rg's errors (P11.15a, no FFI).
@@ -1173,7 +1177,8 @@ directory, opening, `stat`, `lstat` and `realpath` are the problem.
   -maxdepth 1 -printf '%y %s %T@ %A@ %f\0'` when `readDir` gave a name with U+FFFD (a real
   U+FFFD also triggers it, harmlessly), and `/bin/sh -c` with every byte of the name
   octal-escaped to `cat`, `stat` or `realpath -z` such a file. No policy change, no build
-  change. Costs: a process per such directory and per such file; `find`, `sh`, `cat`, `stat`
+  change (listing and reading were tested in session 110, `stat -c` and `realpath -z` were
+  not). Costs: a process per such directory and per such file; `find`, `sh`, `cat`, `stat`
   and `realpath` must exist at those paths; a file read through a pipe, which Lean's
   `Handle.read` reads to the size asked like a file (`Searcher/IO.lean` header), so read sizes
   stay; the most code to get right.
