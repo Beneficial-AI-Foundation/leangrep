@@ -615,6 +615,39 @@ def test_with_filename_no : TestM Unit := do
   parsesTo n ["-I", "-H"] (·.withFilename) (some true)
   parsesTo n ["-H", "-I"] (·.withFilename) (some false)
 
+-- P11.11b: configuration file, messages and buffering.
+
+def test_block_buffered : TestM Unit := do
+  let n := "test_block_buffered"
+  parsesTo n [] (·.buffer) .auto
+  parsesTo n ["--block-buffered"] (·.buffer) .block
+  parsesTo n ["--block-buffered", "--no-block-buffered"] (·.buffer) .auto
+  parsesTo n ["--block-buffered", "--line-buffered"] (·.buffer) .line
+
+def test_line_buffered : TestM Unit := do
+  let n := "test_line_buffered"
+  parsesTo n [] (·.buffer) .auto
+  parsesTo n ["--line-buffered"] (·.buffer) .line
+  parsesTo n ["--line-buffered", "--no-line-buffered"] (·.buffer) .auto
+  parsesTo n ["--line-buffered", "--block-buffered"] (·.buffer) .block
+
+def test_no_config : TestM Unit := do
+  let n := "test_no_config"
+  parsesTo n [] (·.noConfig) false
+  parsesTo n ["--no-config"] (·.noConfig) true
+
+def test_no_ignore_messages : TestM Unit := do
+  let n := "test_no_ignore_messages"
+  parsesTo n [] (·.noIgnoreMessages) false
+  parsesTo n ["--no-ignore-messages"] (·.noIgnoreMessages) true
+  parsesTo n ["--no-ignore-messages", "--ignore-messages"] (·.noIgnoreMessages) false
+
+def test_no_messages : TestM Unit := do
+  let n := "test_no_messages"
+  parsesTo n [] (·.noMessages) false
+  parsesTo n ["--no-messages"] (·.noMessages) true
+  parsesTo n ["--no-messages", "--messages"] (·.noMessages) false
+
 /-! P9.3: every flag name is known; later- and skip-tier flags are rejected after parsing. -/
 
 /-- The long names of Rust's `FLAGS`, in its order, copied from `defs.rs`. -/
@@ -654,7 +687,10 @@ def laterLongNames : List String := ["byte-offset", "color", "colors", "context-
   "include-zero", "json", "max-columns", "max-columns-preview", "multiline", "multiline-dotall",
   "no-unicode", "null", "null-data",
   "passthru", "path-separator", "pretty", "regex-size-limit", "replace", "stats",
-  "stop-on-nonmatch", "trim", "vimgrep"]
+  "stop-on-nonmatch", "trim", "vimgrep",
+  -- P11.11b
+  "block-buffered", "line-buffered", "no-config", "no-ignore-messages", "no-messages",
+]
 
 def accepted (args : List String) : Bool :=
   match parseLowRaw args >>= checkSupported with
@@ -683,7 +719,7 @@ def unsupported_rejected : TestM Unit := do
     for args in forms do
       check s!"{n} parses {args}" (parseLowRaw args).toBool
       check s!"{n} rejected {args}" !(accepted args)
-  parsesTo n ["-i", "--no-config", "-n", "-fx"] (·.unsupported) #["--no-config", "-f"]
+  parsesTo n ["-i", "--pre=x", "-n", "-z"] (·.unsupported) #["--pre", "-z"]
   -- Every name of every core flag is accepted (-h and -V are special modes).
   for f in Defs.FLAGS do
     if !f.supported then continue
@@ -913,5 +949,11 @@ def run : TestM Unit := do
   switches_have_no_choices
   choices_ascii_alphanumeric
   extras
+  -- P11.11b
+  test_block_buffered
+  test_line_buffered
+  test_no_config
+  test_no_ignore_messages
+  test_no_messages
 
 end Tests.Flags

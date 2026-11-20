@@ -2529,7 +2529,7 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
   the `f740_passthru` command print `0 failed`; `cli-pattern` and `flags` pass the tests above;
   PROGRESS.md has the measurement; the `-f` `STUB` row of PROGRESS.md is gone.
 
-### P11.11b `[ ]` Configuration file, messages and buffering
+### P11.11b `[x]` Configuration file, messages and buffering
 - Depends on: P9.5 (done).
 - Flags: `--no-config`, `--no-messages` (`--messages`), `--no-ignore-messages`
   (`--ignore-messages`), `--line-buffered` (`--no-line-buffered`), `--block-buffered`
@@ -2599,6 +2599,15 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
 - Done when: `later-config.sh` prints `0 failed` with at least 30 cases; the 2 rgtests print
   `0 failed`; `flags-config` and `flags` pass the tests above; the two TESTING.md rows exist;
   the P11.11 `STUB` row of PROGRESS.md (`blockBuffered`, ...) is gone.
+- Note (session 103, a parallel run): done as written, with these differences. `parseLow`
+  reads the file with `Config.args` before it parses again; the first `setLogLevels` is what
+  lets `--no-messages` on the command line hide the message about a missing file, as in
+  Rust. `later-config.sh` has 83 cases. Its `t_head` cases read a 100,000-line file: with a
+  few lines the exit code of the writer depends on whether `head` has closed the pipe yet
+  (rg exits 1 on a broken pipe before a match is counted). `flags-config` has 18 checks:
+  `basic`, `error` and the shapes of PROGRESS.md session 103. The two TESTING.md rows are
+  at the end of "Known divergences". The shared files (`Defs.lean`'s header, the shared
+  PORT_MAP.md rows) are left to P11.13, as "Parallelism" says.
 
 ### P11.12 `[ ]` Diagnostics: `--debug`, `--trace`, flag suggestions
 - Depends on: P11.11b. Its first log lines are in `Config.lean` and in the configuration step

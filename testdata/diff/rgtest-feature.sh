@@ -115,6 +115,13 @@ file foo 'test
 test'
 t -m0 test
 
+# rgtest!(f196_persistent_config)
+scratch
+file sherlock "$SHERLOCK"
+t sherlock sherlock
+file .ripgreprc '--ignore-case'
+t_env RIPGREP_CONFIG_PATH=.ripgreprc sherlock sherlock
+
 # rgtest!(f243_column_line)
 scratch
 file foo 'test'
@@ -275,6 +282,12 @@ scratch
 file .ignore 'ignored-dir/**'
 file ignored-dir/foo 'needle'
 t needle
+
+# rgtest!(f1404_nothing_searched_ignored)
+scratch
+file .ignore 'ignored-dir/**'
+file ignored-dir/foo 'needle'
+t --no-messages needle
 
 # rgtest!(f1842_field_context_separator)
 scratch
