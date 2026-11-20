@@ -692,10 +692,11 @@ transcoding. Two tests are left, for P11.15c and P11.15d (below; PLAN.md, sessio
 ### Status
 
 Update at the end of every Phase 10 and Phase 11 task. Every `rgtest!` must end up in exactly
-one column. Final state after P11.14b (session 112), counted by a script that reads the `rgtest!`
+one column. Final state after P11.14b (session 112): session 109's script counted the `rgtest!`
 names of `reference/ripgrep/tests/*.rs` (multi-line declarations included) against the
-`# rgtest!(name)` markers of `testdata/diff/rgtest-*.sh` and the lists below: 333 tests, 297 ported
-and passing, 2 waiting (P11.15c, P11.15d), 34 not applicable; none missing, none twice.
+`# rgtest!(name)` markers of `testdata/diff/rgtest-*.sh` and the lists below; session 112 counted
+the markers again (74 in `rgtest-feature.sh`, 297 in all) and moved the two tests it ported out of
+the waiting list: 333 tests, 297 ported and passing, 2 waiting (P11.15c, P11.15d), 34 not applicable; none missing, none twice.
 
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|

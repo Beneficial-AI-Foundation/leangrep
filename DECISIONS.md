@@ -925,8 +925,8 @@ and P11.15)"); P11.14b added its bullet (the reader, below). Binds `Leangrep/Enc
     that asks for fewer than 3 bytes at a time gets only that many bytes of a U+FFFD that ends
     the input, and the rest is dropped (a call of 3 or more gets all 3 bytes). The golden
     records with caller sizes 1 and 2 pin it, and `Tests/EncodingRsIo.lean`'s `D-029
-    preconditions` check states it. rg itself reads with the line buffer's sizes (65,536 or
-    close), so the quirk is not visible in its output.
+    preconditions` check states it. No case against rg shows it (rg's line buffer asks for its
+    free space, 64 KiB at first); a literal port matches rg whatever the sizes.
   - *The two panics above are not reached.* A decoder is called again only while the reader is
     not `exhausted`: `fill` sets it when the underlying reader returns nothing, `transcode`
     checks it first, and the flush with `last`, the call that finishes the decoder, is the last

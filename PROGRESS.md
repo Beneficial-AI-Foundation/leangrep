@@ -5711,7 +5711,11 @@ files touched as PLAN.md "Parallelism (P11.14 and P11.15)" says (below, "For the
     (the main checkout's, only run) it fails 69 of 87; with `LEANGREP` set to rg itself it passes 87.
 - Tests (the final tree: after the last edit of any `.lean` file, then no more):
   - `lake build`: `Build completed successfully (369 jobs).`
-  - `lake test`: see the summary line below (filled in after the run).
+  - `lake test`: exit 0, 49 suites, no `FAIL` line. `encoding-rs: 23872 passed, 0 failed, 0 skipped`;
+    `encoding-rs-io: 44412 passed, 0 failed, 0 skipped`; `searcher-mod: 28 passed, 0 failed, 0 skipped`;
+    `flags: 1731`, `walkdir: 201` and every other suite unchanged. Skips unchanged: `regex: 20670
+    passed, 0 failed, 2800 skipped`, `automata-determinize: 4255 passed, 0 failed, 46 skipped`; every
+    other suite 0 skipped.
   - `lake test -- encoding-rs`: `encoding-rs: 23872 passed, 0 failed, 0 skipped` and
     `encoding-rs-io: 44412 passed, 0 failed, 0 skipped` (the filter is a prefix, so both run);
     `lake test -- searcher`: `searcher-mod: 28 passed, 0 failed, 0 skipped` and the other five
@@ -5719,15 +5723,18 @@ files touched as PLAN.md "Parallelism (P11.14 and P11.15)" says (below, "For the
   - `scripts/difftest.sh`: `difftest: 2103 passed, 0 failed` (2014 + 87 `later-utf16.sh` + 2
     `rgtest-feature.sh`); `rgtest-feature.sh` alone `101 passed, 0 failed`; `later-utf16.sh` alone
     `87 passed, 0 failed`.
-  - `scripts/lint.sh`: `lint: ok`. `grep -rn BomReader Leangrep Tests`: nothing.
+  - `scripts/lint.sh`: `lint: ok`. `grep -rn BomReader Leangrep Tests`: nothing. The rgtest tally
+    (TESTING.md): 74 `# rgtest!(` markers in `rgtest-feature.sh`, 297 in all `rgtest-*.sh`;
+    `f1_utf16_auto` and `f1207_auto_encoding` have one each, `r210` and `notutf8` none.
 - Not done / deviations: none against the "done when" line. Differences from the plan, all in the
   PLAN.md note: `BomPeeker` has a `Reader` instance; a read of 0 bytes asks nothing of the
   underlying reader; `sliceHasBom` is `Encoding.forBom`. Findings: with BOM sniffing off the decoder
   still reads 3 bytes first (`BomPeeker::with_bom` peeks), unlike the old `BomReader`
   (`max matches reader` passed unchanged); and Rust's `transcode` checks `exhausted` before the tiny
   transcoder, so a caller asking for under 3 bytes at a time loses the tail of a final U+FFFD (kept,
-  pinned by the golden records, invisible in rg's output where the line buffer asks for about 64
-  KiB).
+  pinned by the golden records; no case against rg shows it: the line buffer asks for its free
+  space, 64 KiB at first, but a partial line nearly filling it could leave 1 or 2 bytes, and the
+  literal port would then match rg either way).
 - Stubs: none. Performance notes: none added. A 15.9 MB text of 400,001 lines takes 5.9 s to search
   for a word as UTF-16 (31.8 MB) and 5.6 s as UTF-8 (measured while `lake test` ran beside it), so
   the transcoding is a small part of the search's cost; the search itself is Phase 12's.
