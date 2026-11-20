@@ -7,7 +7,7 @@ How this port is tested, what exists today, and what each later task has to add.
 | Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | 47 suites, one per area (`Tests/Main.lean`); all pass (session 109). The only skips are `regex` 2,800 and `automata-determinize` 46 |
 | Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and self-check (P3.1). Nine engine configurations run (`pikevm`, `meta`, seven `dfa-*` variants): `20670 passed, 0 failed, 2800 skipped` (session 109; the skips are overlapping searches, Unicode word boundaries on non-ASCII haystacks and the expensive tests) |
 | Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
-| Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,187 cases (the 25 case files of `testdata/diff/`), all passing against rg 15.2.0 (session 113) |
+| Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,247 cases (the 25 case files of `testdata/diff/`), all passing against rg 15.2.0 (session 113) |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
 
 Run everything from the repository root.
@@ -526,8 +526,8 @@ Conventions:
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
 `core-edge.sh` (30), `later-walk.sh` (179 at P11.9a; it holds the `-L` case `later.sh` had), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-filter.sh` (115 at P11.10), `later-patterns.sh` (91 at P11.11a), `later-config.sh` (83 at P11.11b), `later-diagnostics.sh` (103 at P11.12), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (86 commands after P11.10), `later-sweep.sh` (163 at P11.13), `rgtest-feature.sh` (99 after P11.13), `rgtest-regression.sh` (177 after P11.15c: `r210`'s command), `rgtest-binary.sh` (24 at P11.9a, 4 of them from its test). Each count is what the file held when its
-task finished; `scripts/difftest.sh` prints the current total (2,187 passed, 0 failed at P11.15c;
-2,014 at P11.13). `later-nonutf8.sh` is 172 cases at P11.15c.
+task finished; `scripts/difftest.sh` prints the current total (2,247 passed, 0 failed at P11.15c;
+2,014 at P11.13). `later-nonutf8.sh` is 232 cases at P11.15c.
 
 Planned in session 110: `later-utf16.sh` (P11.14b, at least 40 cases) and `later-nonutf8.sh`
 (P11.15a, P11.15c, P11.15d: 15, 30, then 45 cases), and the suites `encoding-rs` (P11.14a),
@@ -540,7 +540,7 @@ byte that is not UTF-8 is written `$'...\377'`) and the suite `os` (111 checks; 
 byte strings of up to 3 bytes are one check). P11.15c and P11.15d add cases to the file: the
 files they need exist only under names that are not UTF-8.
 
-P11.15c (session 113) added 90 cases (172) and took `os` to 224 checks. The cases give files and
+P11.15c (session 113) added 150 cases (232) and took `os` to 224 checks. The cases give files and
 directories whose names are not UTF-8 (`$'foo\377bar'`, `$'d\200'`) or hold U+10FFFF as paths,
 run on rg first, for the printers (`-H`, `--files`, `-l`, `-c`, `--json`, `--vimgrep`, `--color
 always`, `--null`, `--heading`, ...), `-f`, `--ignore-file`, `RIPGREP_CONFIG_PATH`, `--sort
@@ -552,8 +552,9 @@ that passed with the binary of the task before was either a control or an accide
 `pat\377`'s escape is the same string as the valid name `pat` plus U+10FFFF, which the old
 code opened, so `-f pat\377 -c h` agreed by chance until `h` held a second `world`. The walker
 cases give explicit paths only: a name that is not UTF-8 found by the walker in a directory read
-by Lean's `readDir` is P11.15d's. The suites `os`, `walk`, `walkdir`, `cli-pattern`,
-`flags-config`, `searcher-mod`, `printer-util` and `printer-json` each have checks for a path that
+by Lean's `readDir` is P11.15d's, except a valid name with U+10FFFF (a section of the file
+guards it: its first version broke it, see PROGRESS.md session 113). The suites `os`, `walk`, `walkdir`, `cli-pattern`,
+`flags-config`, `searcher-mod`, `glob`, `printer-util` and `printer-json` each have checks for a path that
 is not UTF-8 (on `Tests/Os.lean`'s fixture, `Tests.Os.withFixture`); each was seen to fail with
 the change undone.
 

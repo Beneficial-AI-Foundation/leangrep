@@ -18,11 +18,13 @@ Deliberate differences from Rust:
 - Paths are OS strings (D-008, A-18). An entry's `lstat` (`DirEntry.fromPath`) and a root
   link's `stat` go through `Os.IO`, which takes the bytes, so a path with an escape character
   (a name that is not UTF-8) works; `push` lists a directory whose path has one through
-  `Os.IO.readDir` (Lean's `readDir` cannot open it) and any other through Lean's.
-  -- ponytail: the other half of P11.15d is still to do: a name read from an ordinary directory
-  -- arrives from Lean's `readDir` with U+FFFD for a byte that is not UTF-8, so such an entry is
-  -- an error; `push` should list every directory through `Os.IO.readDir` (which also gives
-  -- `d_type`), sort names on their `Os.encode`d bytes, and `checkLoop` should use `Os.IO.realPath`.
+  `Os.IO.readDir` (Lean's `readDir` cannot open it) and any other through Lean's, whose names
+  `push` turns into OS strings (a valid name holding U+10FF80 to U+10FFFF is four escapes).
+  `checkLoop` resolves by `Os.IO.realPath`.
+  -- ponytail: a name read from an ordinary directory arrives from Lean's `readDir` with U+FFFD
+  -- for a byte that is not UTF-8, so such an entry is an error; `push` should list every
+  -- directory through `Os.IO.readDir` (which also gives `d_type`) and sort names on their
+  -- `Os.encode`d bytes (P11.15d).
 -/
 namespace Leangrep.Walkdir
 
@@ -175,8 +177,12 @@ def skipCurrentDir (it : IntoIter) : IntoIter :=
 /-- `push`: read the directory's entries and make it the current one. A read error is the
 directory's only entry. -/
 def push (it : IntoIter) (dent : DirEntry) : IO IntoIter := do
+  -- A name from Lean's `readDir` is a raw `String`: a valid one holding U+10FF80 to U+10FFFF
+  -- (noncharacters) must become the OS string it is (four escapes), or `Os.encode` would turn the
+  -- character into one byte. `decode` is the identity for every other valid name.
+  let osName (n : String) := if n.any Os.isEscape then Os.decode n.toUTF8 else n
   let names ← (if dent.path.any Os.isEscape then (·.map (·.1)) <$> Os.IO.readDir dent.path
-    else (·.map (·.fileName)) <$> System.FilePath.readDir dent.path).toBaseIO
+    else (·.map (osName ·.fileName)) <$> System.FilePath.readDir dent.path).toBaseIO
   let list ← match names with
     | .error e => pure [.error (.fromPath it.depth dent.path e)]
     | .ok names => names.toList.mapM fun name =>
@@ -193,7 +199,7 @@ def push (it : IntoIter) (dent : DirEntry) : IO IntoIter := do
 
 /-- `check_loop`: is `child` one of the open directories? -/
 def checkLoop (it : IntoIter) (child : String) : IO (Except Error Unit) := do
-  let rp (p : String) := do return (← IO.FS.realPath p).toString
+  let rp (p : String) := Os.IO.realPath p
   match ← (rp child).toBaseIO with
   | .error e => return .error (.fromIo it.depth e)
   | .ok hchild =>

@@ -3226,14 +3226,21 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
   cases; TESTING.md's table reads `regression.rs` 104 / 0 / 6; and the four commands pass.
 - **Done in session 113** (option A). Every clause held: `scripts/difftest.sh
   testdata/diff/rgtest-regression.sh` prints `177 passed, 0 failed` with `r210` at its place
-  (the binary of session 112 gave `176 passed, 1 failed`); `later-nonutf8.sh` prints `172 passed,
-  0 failed` (82 + 90 new, run on rg first); TESTING.md's table reads `regression.rs` 104 / 0 / 6;
-  the four commands pass (`lake test` 101,309 passed, 0 failed, 2,846 skipped; `scripts/difftest.sh`
-  `2187 passed, 0 failed`; `scripts/lint.sh` `lint: ok`). Differences from the text above, and
-  what else was wired (the text under-listed the call sites; D-030 lists them all):
+  (the binary of session 112 gave `176 passed, 1 failed`); `later-nonutf8.sh` prints `232 passed,
+  0 failed` (82 + 150 new, every one run on rg first); TESTING.md's table reads `regression.rs`
+  104 / 0 / 6; the four commands pass (see PROGRESS.md session 113 for the counts). Differences
+  from the text above, and what else was wired (the text under-listed the call sites; D-030 lists
+  them all):
+  - Every caller that stats, resolves or reads a path goes through `Os.IO`, the walker's included
+    (plan: P11.15d), because a path can now hold an escape and a *valid* name with U+10FFFF is one:
+    `Walkdir.push` makes the names of Lean's `readDir` OS strings, and a consumer left on the
+    standard library or `toUTF8` broke that name (found by a check after the first version of this
+    task; guarded by the new cases `later-nonutf8.sh` "A valid name with U+10FFFF ... found by the
+    walker"): `Globset.Candidate.new` (`Os.encode`), `skipFilesize`, `pathEquals`, `stdoutHandle`,
+    `checkLoop` and `Ignore/IO/Dir.lean`'s `FileSystem` instance.
   - `Walkdir.push` lists a directory whose path has an escape character through `Os.IO.readDir`,
     and every other directory as before: the plan's "its UTF-8 children are listed by the standard
-    library" cannot hold, since Lean's `readDir` cannot open such a root. P11.15d makes it uniform.
+    library" cannot hold, since Lean's `readDir` cannot open such a root.
   - Also through `Os.IO`: `Walkdir.DirEntry.fromPath` (every entry's `lstat`), `HiArgs`'
     `is_one_file` (without it a lone directory root counts as one file and prints no names) and
     the mtime of `--sort modified`, `Haystack.isDir`, `walkdirIsDir`, `Walk.next`'s `is_dir`,
@@ -3241,10 +3248,10 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
     instead of editing `addIgnore` alone. `Os.IO` gained `getEnvOs` (with the pure
     `Os.environLookup`) and `isDir`.
   - `Data.ofPath` is `Data.ofBytes (Os.encode path)`, which is `from_path`'s `to_str`-else-bytes.
-  - Left for P11.15d (not touched): names read by Lean's `readDir` from an ordinary directory, the
-    byte order of the walker's sort and of `pathCmp`, `Globset.Candidate`, the ignore files of a
-    directory with such a name (`Ignore/IO/Dir.lean`), `-L`'s `checkLoop`, `skipFilesize`,
-    `pathEquals`, `stdoutHandle`, and the `DT_UNKNOWN` limit of D-030. See PROGRESS.md session 113.
+  - Left for P11.15d: names read by Lean's `readDir` from an ordinary directory when they hold a
+    byte that is not UTF-8 (the walker still reports an error for such an entry), listing every
+    directory through the shim (with `d_type`), the byte order of `sort_by_file_name` and
+    `pathCmp`, and the `DT_UNKNOWN` limit of D-030. See PROGRESS.md session 113.
 
 ### P11.15d `[ ]` Names read from directories (option A or B)
 - Depends on: P11.15c.

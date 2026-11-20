@@ -279,6 +279,14 @@ def libTests : TestM Unit := do
   let c := Candidate.fromBytes (ByteArray.mk #[0x61, 0x2f, 0xff, 0x2e, 0x72, 0x73])
   checkEq "candidate from bytes" (c.basename.toList, c.ext.toList) ([0xff, 0x2e, 0x72, 0x73], [0x2e, 0x72, 0x73])
   check "candidate with a non-UTF-8 byte" ((Glob.new "a/*.rs").toOption.map (·.compileMatcher.isMatchCandidate c) == some true)
+  -- P11.15c: `Candidate.new` of an OS string is the path's bytes (`Os.encode`): the bytes of a name
+  -- that is not UTF-8, and the four bytes of a valid U+10FFFF (four escapes in the string).
+  let osc (bs : List UInt8) := Candidate.new (Leangrep.Os.decode (ByteArray.mk bs.toArray))
+  checkEq "candidate new, name not UTF-8" (osc [0x61, 0x2f, 0xff, 0x62]).path.toList [0x61, 0x2f, 0xff, 0x62]
+  checkEq "candidate new, U+10FFFF" (osc [0x61, 0xf4, 0x8f, 0xbf, 0xbf]).path.toList [0x61, 0xf4, 0x8f, 0xbf, 0xbf]
+  check "candidate new, glob over a U+10FFFF name"
+    ((Glob.new ("*" ++ (Char.ofNat 0x10FFFF).toString ++ "*")).toOption.map
+      (·.compileMatcher.isMatchCandidate (osc [0x61, 0xf4, 0x8f, 0xbf, 0xbf])) == some true)
   check "api" (match api.build {} "*.c" with
     | .ok g => api.isMatch (api.compileMatcher g) "x.c" && api.regex g == "(?-u)^.*\\.c$"
     | .error _ => false)

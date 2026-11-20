@@ -249,12 +249,11 @@ without `reference/`.
     `PrinterPath.new` writes `Os.encode path` and `Data.ofPath` is `text` when those bytes are
     UTF-8 and `bytes` when not (rgtest `r210`). The callers use `Os.IO`; see D-030.
   - **Still a divergence until P11.15d:** a name that is not UTF-8 *found by the walker* in a
-    directory read by Lean's `readDir` (the entry is an error); and the walker's own uses of such
-    a name: the byte order of `--sort path`/`--sortr path` and `sort_by_file_name`, globs
-    (`Globset.Candidate`), the ignore files of, or above, a directory with such a name, `-L`'s
-    loop check, `--max-filesize` and the stdout check on a name read from a directory that
-    has an escape. TESTING.md "Known divergences" has no row for names; PLAN.md's last task
-    ends them.
+    directory read by Lean's `readDir` (the entry is an error: the name arrives with U+FFFD), and
+    the byte order of `--sort path`/`--sortr path` and `sort_by_file_name` over names whose
+    escapes and bytes compare differently. Everything else the walker does with a path (globs,
+    ignore files, `-L`'s loop check, `--max-filesize`, the stdout check) reads its bytes since
+    P11.15c. TESTING.md "Known divergences" has no row for names; PLAN.md's last task ends them.
 
 ### D-009 The port behaves like `rg -j1 --no-mmap`
 
@@ -943,8 +942,15 @@ P11.15c and P11.15d (and a later merge) use it as built.
 - **The lint rules.** `scripts/lint.sh` lets `Leangrep/Os/IO.lean` use `@[extern]` and `opaque`
   (its externs have no Lean body: nothing in pure Lean lists a directory by bytes). Every other
   file stays under the old rules, so the pure core still has no FFI.
-- **What P11.15c wired (session 113).** The callers that take a path an argument names go
-  through `Os.IO`: `Searcher.searchPath` and `Cli.patternsFromPath`, `Config.parse` and
+- **What P11.15c wired (session 113).** Every caller that stats, resolves or reads a path goes
+  through `Os.IO`, the walker's included, since a path may now hold an escape, and a *valid* name
+  holding U+10FFFF is one (Lean's `readDir` gives it as the one character; `Walkdir.push`
+  turns it into the OS string, four escapes, and a consumer that sent it to the standard library
+  or to `toUTF8` would use the byte 0xFF or four wrong bytes: the first version of this task did,
+  and glob, `.gitignore`, `--max-filesize`, `-L` and ignore-file reads failed on such a name until
+  they were routed: `Globset.Candidate.new` is `Os.encode`; `skipFilesize`, `pathEquals`,
+  `stdoutHandle`, `checkLoop` and the `FileSystem IO` instance of `Ignore/IO/Dir.lean` use
+  `Os.IO`). The callers that take a path an argument names: `Searcher.searchPath` and `Cli.patternsFromPath`, `Config.parse` and
   `GitignoreBuilder.addPath` (which `--ignore-file` reaches) through `openRead`;
   `Walkdir.DirEntry.fromPath` (an entry's `lstat` or `stat`, for the root and for every child),
   `Walkdir`'s root-link `stat`, `walkdirIsDir`, `Walk.next`'s `is_dir` and `build`'s `is_file`,
@@ -956,11 +962,10 @@ P11.15c and P11.15d (and a later merge) use it as built.
   variables stay `IO.getEnv`: a path in them that is not UTF-8 is not a case P11.15 names).
   `Walkdir.push` is the one place that chooses: a directory whose path has an escape character
   is listed by `Os.IO.readDir` (names only; the entries' types still come from `lstat`), any
-  other by Lean's `readDir`, so the walks of ordinary paths are as they were. The plan said a
-  root's UTF-8 children are listed "by the standard library until P11.15d"; Lean's `readDir`
-  cannot open such a root (D-028), so this is the smallest change that lets one be a root.
-  P11.15d makes it uniform (every directory by `Os.IO.readDir`, `d_type` for the types, names
-  sorted on bytes, `checkLoop` on `Os.IO.realPath`).
+  other by Lean's `readDir`, whose names it makes OS strings. The plan said a root's UTF-8
+  children are listed "by the standard library until P11.15d"; Lean's `readDir` cannot open such
+  a root (D-028), so this is the smallest change that lets one be a root. P11.15d makes it
+  uniform (every directory by `Os.IO.readDir`, `d_type` for the types, names sorted on bytes).
 - **One known limit, ponytail.** A `DT_UNKNOWN` entry whose `lstat` fails fails the whole
   listing; walkdir reports that entry only. It needs a file system that leaves `d_type`
   unknown and a vanished or unsearchable entry; the upgrade is a per-entry error kind in the

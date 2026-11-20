@@ -1,5 +1,6 @@
 import Leangrep.Globset.Glob
 import Leangrep.Globset.Pathutil
+import Leangrep.Os
 
 /-!
 The crate root of the globset port, `ripgrep/crates/globset/src/lib.rs` (PLAN.md P7.2):
@@ -11,6 +12,7 @@ Deliberate differences from Rust:
   `matches` is the indices in order without sorting. `MatchStrategy`, the literal, basename,
   extension, prefix, suffix and required-extension strategies and `new_regex_set` are Phase 12.
 - `GlobSetBuilder` is an array of globs (`Api.lean`).
+- `Candidate.new` takes the bytes of an OS string path with `Os.encode` (P11.15c; D-008, A-18).
 - `Error`, `ErrorKind` and `Candidate` are in `Api.lean`; `new_regex` is in `Glob.lean`.
 - Not ported: `matches_into` and `matches_candidate_into` (the `matches` forms return a fresh
   array), the `Debug` forms, `Candidate::path_prefix` and `path_suffix` (strategies only).
@@ -27,8 +29,9 @@ def fromCow (path : ByteArray) : Candidate :=
   let ext := (Pathutil.fileNameExt basename).getD .empty
   { path, basename, ext }
 
-/-- `Candidate::new`. Paths are `String` (D-008), so `from_path_lossy` is `toUTF8`. -/
-def new (path : String) : Candidate := fromCow path.toUTF8
+/-- `Candidate::new`. Paths are OS strings (D-008, A-18), so `from_path_lossy` is `Os.encode`: the
+bytes of the path, as Rust matches them (`toUTF8` for a path with no escape character). -/
+def new (path : String) : Candidate := fromCow (Os.encode path)
 
 /-- `Candidate::from_bytes`. -/
 def fromBytes (path : ByteArray) : Candidate := fromCow path

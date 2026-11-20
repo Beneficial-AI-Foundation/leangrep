@@ -626,6 +626,23 @@ def nonUtf8Roots : TestM Unit := Tests.Os.withFixture fun dir => do
   r.assertNoErrors t
   ckEq t "link: paths" r.sortedPaths [Tests.Os.at_ dir "lnk", Tests.Os.at_ dir "lnk/in"]
   ckEq t "link: the root says it is a symlink" (r.ents[0]!.ty) .symlink
+  -- A directory read by Lean's `readDir` (no escape in its path) that holds a valid name with
+  -- U+10FFFF: the listing gives the one character, the walker the OS string (four escapes), and
+  -- the entry's `lstat` finds the file (it did, before the OS layer: a regression guard).
+  let wd ← IO.FS.createTempDir
+  try
+    IO.FS.writeFile (wd.toString ++ "/a" ++ (Char.ofNat 0x10FFFF).toString ++ "b") ""
+    IO.FS.writeFile (wd.toString ++ "/plain") ""
+    let r ← runRecursive (WalkDir.new wd.toString)
+    r.assertNoErrors t
+    ckEq t "U+10FFFF name: three entries" r.ents.size 3
+    let want := (wd.toString ++ "/a").toUTF8 ++ ByteArray.mk #[0xF4, 0x8F, 0xBF, 0xBF, 0x62]
+    -- The path is the OS string (four escapes), not the one character Lean's `readDir` gave.
+    ck t "U+10FFFF name: the entry's path is its OS string"
+      (r.ents.any fun e => e.path != wd.toString ++ "/a" ++ (Char.ofNat 0x10FFFF).toString ++ "b"
+        && Leangrep.Os.encode e.path == want)
+    ck t "U+10FFFF name: it is a file" (r.ents.any fun e => e.ty == .file && Leangrep.Os.encode e.path == want)
+  finally IO.FS.removeDirAll wd
   let r ← runRecursive (WalkDir.new (Tests.Os.at_ dir Tests.Os.nameFoo))
   r.assertNoErrors t
   ckEq t "file: one entry" (r.ents.map (·.ty)).toList [.file]

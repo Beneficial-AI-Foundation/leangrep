@@ -311,3 +311,124 @@ t_env $'RIPGREP_CONFIG_PATH=rc\364\217\277\277' hello h src/a.txt
 t_env $'RIPGREP_CONFIG_PATH=nofile\377' hello h
 t_env $'RIPGREP_CONFIG_PATH=nofile\364\217\277\277' hello h
 t_env RIPGREP_CONFIG_PATH= hello h
+
+# A valid name with U+10FFFF in it found by the walker (not given as a path). It is four escape
+# characters in an OS string, but Lean's `readDir` hands it over as the one character, so the
+# walker turns it into the OS string (`Walkdir.push`) and every consumer reads its bytes: this
+# worked before the OS layer, and the cases guard that it still does (the glob, the ignore
+# files, `--max-filesize`, `-L`'s loop check, the sort). The scratch directory holds only valid
+# UTF-8 names, so no case reaches P11.15d's part of the walk.
+AST=$'a\364\217\277\277b.txt'
+ASTBIG=$'big\364\217\277\277.txt'
+ASTDIR=$'d\364\217\277\277'
+scratch
+file "sub/$AST" 'hello astral
+'
+file sub/plain.txt 'hello plain
+'
+file "sub/$ASTBIG" 'hello big
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+'
+file "$ASTDIR/ignored.txt" 'hello ignored
+'
+file "$ASTDIR/kept.txt" 'hello kept
+'
+file "$ASTDIR/.gitignore" 'ignored.txt
+'
+file "$ASTDIR/inner/$AST" 'hello inner astral
+'
+ln -s sub "$dir/"$'l\364\217\277\277'
+ln -s "sub/$AST" "$dir/"$'f\364\217\277\277'
+t hello sub
+t -H hello sub
+t --files sub
+t_timed --json hello sub
+t -c hello sub
+t -l hello sub
+t --vimgrep hello sub
+t --null -l hello sub
+t --path-separator '#' hello sub
+t --sort path hello sub
+t --sortr path hello sub
+t --sort path --files sub
+t --sortr path --files sub
+t -g $'*\364\217\277\277*' --files sub
+t -g $'!*\364\217\277\277*' --files sub
+t -g "$AST" --files sub
+t -g "sub/$AST" --files sub
+t --iglob $'*\364\217\277\277B*' --files sub
+t -g '*.txt' hello sub
+t -t all hello sub
+t --max-filesize 30 hello sub
+t --max-filesize 30 --files sub
+t hello "$ASTDIR"
+t --files "$ASTDIR"
+t --files --no-ignore "$ASTDIR"
+t -L hello sub "$ASTDIR"
+t hello
+t --files
+t -L --files
+t_timed --json hello
+t --sort path --files
+t -g $'*\364\217\277\277*' --files
+t hello $'l\364\217\277\277'
+t -L hello $'l\364\217\277\277'
+t hello $'f\364\217\277\277'
+t -H hello $'f\364\217\277\277'
+t --hidden hello "$ASTDIR"
+file .gitignore "$AST
+"
+mkdir "$dir/.git"
+t --files
+t --files sub
+t hello
+file .gitignore $'*\364\217\277\277*\n'
+t --files
+t --files sub "$ASTDIR"
+t hello
+
+# A directory with a name that is not UTF-8, given as a root, in a repository: the ignore files
+# above it (`.gitignore` of the directory that holds it: `addParents`' `canonicalize`) and inside
+# it (`addChild`), `-L` through a link inside it and through a link to it (`checkLoop`),
+# `--sort`/`--sortr` over its UTF-8 children, `--max-filesize` and globs. `t --files` with no path
+# is not here: it walks the directory that holds `d\200`, a name that Lean's `readDir` reads as
+# U+FFFD (P11.15d).
+DIR=$'d\200'
+scratch
+mkdir "$dir/.git" "$dir/$DIR" "$dir/$DIR/sub"
+file .gitignore '*.log
+'
+file "$DIR/a.txt" 'hello a
+'
+file "$DIR/b.log" 'hello b
+'
+file "$DIR/c.txt" 'hello c
+'
+file "$DIR/.gitignore" 'c.txt
+'
+file "$DIR/sub/d.txt" 'hello d
+'
+file "$DIR/sub/e.log" 'hello e
+'
+file "$DIR/big.txt" 'hello big
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+'
+ln -s sub "$dir/$DIR/lnk"
+ln -s "$DIR" "$dir/"$'l\200'
+t hello "$DIR"
+t --files "$DIR"
+t --no-ignore --files "$DIR"
+t --no-ignore-parent --files "$DIR"
+t --no-ignore-vcs --files "$DIR"
+t -L --files "$DIR"
+t -L hello "$DIR"
+t -L --files $'l\200'
+t --files $'l\200'
+t --sort path --files "$DIR"
+t --sortr path --files "$DIR"
+t --max-filesize 20 --files "$DIR"
+t --max-filesize 20 hello "$DIR"
+t -g '*.txt' --files "$DIR"
+t -g '**/d.txt' --files "$DIR"
+t -g 'a*' --files "$DIR"
+t -L -g '*.txt' --files "$DIR"

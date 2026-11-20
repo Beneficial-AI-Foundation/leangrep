@@ -5800,103 +5800,121 @@ Run in the same worktree and branch as sessions 111 and 112, from 6487bf5, besid
 (CLAUDE.md A-16, PLAN.md "Parallelism (P11.14 and P11.15)"). Option A and part 2a as A-18 says.
 
 - Did:
-  - **Followed a root path through the port** and routed every call that takes the path an
-    argument names to `Os.IO` (D-030's new bullet lists them; PLAN.md's Lean paragraph named
-    fewer): `Searcher.searchPath`, `Cli.patternsFromPath`, `Core/Flags/Config.parse` and
-    `GitignoreBuilder.addPath` through `openRead` (the last is where `--ignore-file` is read, so
-    `addIgnore` needed no change of its own); `Walkdir.DirEntry.fromPath` (every entry's `lstat`,
-    the root's included), the root-link `stat` in `handleEntry`, `walkdirIsDir`, `Walk.next`'s
-    `is_dir` and `build`'s `is_file`; `HiArgs`' `is_one_file` and the mtime of `--sort modified`;
-    `Haystack.isDir`. Not in the plan's list and needed: without `is_one_file` a lone directory
-    root counts as one file and prints no names; without `Haystack.isDir` a link to such a
-    directory is not one.
+  - **Followed a root path through the port** and routed every call that stats, resolves or
+    reads a path to `Os.IO` (D-030's new bullet lists them; PLAN.md's Lean paragraph named
+    fewer). The callers that take a path an argument names: `Searcher.searchPath`,
+    `Cli.patternsFromPath`, `Core/Flags/Config.parse` and `GitignoreBuilder.addPath` through
+    `openRead` (the last is where `--ignore-file` is read, so `addIgnore` needed no change of its
+    own); `Walkdir.DirEntry.fromPath` (every entry's `lstat`, the root's included), the root-link
+    `stat` in `handleEntry`, `walkdirIsDir`, `Walk.next`'s `is_dir` and `build`'s `is_file`;
+    `HiArgs`' `is_one_file` and the mtime of `--sort modified`; `Haystack.isDir`. Not in the plan's
+    list and needed: without `is_one_file` a lone directory root counts as one file and prints no
+    names; without `Haystack.isDir` a link to such a directory is not one.
+  - **A regression, found and fixed before the commit was reported** (the first commit, 35b1c52,
+    had it; this one's changes fix it). A directory read by Lean's `readDir` gives a valid name
+    holding U+10FFFF as the one character, which is the escape of the byte 0xFF: `fromPath`,
+    `openRead` and `PrinterPath.new` now `Os.encode` it to that byte, so `rg hello sub` over
+    `sub/a<U+10FFFF>b.txt` reported ENOENT where session 112's binary printed the match. Every
+    case of the first version gave such a name as an explicit path, so none saw it. Fix:
+    `Walkdir.push` turns the names of Lean's `readDir` into OS strings (`Os.decode` when a name
+    has a character from U+10FF80), and the walker's other consumers of a path were routed too, as
+    listed next: `Globset.Candidate.new` is `Os.encode path` (globs and every gitignore match went
+    wrong on such a name: 12 cases), `skipFilesize`, `pathEquals`, `stdoutHandle` and `checkLoop`
+    use `Os.IO`, and the `FileSystem IO` instance of `Ignore/IO/Dir.lean` reads, stats and
+    resolves through `Os.IO` (ignore files in or above a directory with such a name, 3 cases;
+    `addParents`' `canonicalize` is the same instance). All of this was P11.15d's list
+    (`Globset`, `Ignore/IO/Dir.lean`, the `realPath`s); it moved here because this task's change
+    breaks a name that worked. 43 cases guard it (the section "A valid name with U+10FFFF ... found
+    by the walker"; the old binary passes the ones that only walk).
   - `Os.IO.getEnvOs` (`var_os`): `RIPGREP_CONFIG_PATH` from `/proc/self/environ` through the new
     pure `Os.environLookup` (first `NAME=` entry, value `decode`d), `IO.getEnv`'s value `decode`d
     when the file cannot be read; and `Os.IO.isDir` (`Path::is_dir`). `Config.args` calls the first.
   - `PrinterPath.new` is `Os.encode path`; `Data.ofPath` is `ofBytes (Os.encode path)`: `text` when
     the bytes are UTF-8 (U+10FFFF is one character there), `bytes` when not (rg's `{"bytes":...}`).
     Headers of every touched module say what changed.
-  - **`Walkdir.push` is the one place that chooses.** The plan said a root's UTF-8 children are
-    "listed by the standard library until P11.15d". I checked first: Lean's `readDir` cannot open
-    a directory whose path has an escape (the stat of that string is `ENOENT`, as in D-028), so
-    that sentence cannot hold and a directory with such a name could not be a root. `push` lists a
-    directory whose path has an escape character through `Os.IO.readDir` (names only; the types
-    still come from `lstat`) and every other directory as before, so no ordinary walk changed.
-    This is a piece of P11.15d's list ("`Walkdir.lean` lists through `Os.IO.readDir`") pulled
-    forward for one case; D-030 and PLAN.md's note say so; P11.15d makes it uniform. Walking a
-    big tree (`--files reference/`, 854 files): 0.11 s before and after.
-  - `later-nonutf8.sh`: 90 cases (172 in all). `r210` is in `rgtest-regression.sh` at its place.
-    Docs: D-008's and D-025's lines, D-030, PLAN.md, TESTING.md (the table, the waiting list, a
+  - **`Walkdir.push` chooses how to list.** The plan said a root's UTF-8 children are "listed by
+    the standard library until P11.15d". I checked first: Lean's `readDir` cannot open a directory
+    whose path has an escape (the stat of that string is `ENOENT`, as in D-028), so that sentence
+    cannot hold and a directory with such a name could not be a root. `push` lists a directory
+    whose path has an escape character through `Os.IO.readDir` (names only; the types still come
+    from `lstat`) and every other directory as before. That piece of P11.15d's list
+    ("`Walkdir.lean` lists through `Os.IO.readDir`") is pulled forward for one case; P11.15d makes
+    it uniform. Walking a big tree (`--files reference/`, 854 files): 0.11 s before and after.
+  - Docs: D-008's and D-025's lines, D-030, PLAN.md, TESTING.md (the table, the waiting list, a
     paragraph), PORT_MAP.md rows, this entry. SCOPE.md and README.md are untouched (P11.15d marks
     the SCOPE row done).
 - Tests added:
-  - `testdata/diff/rgtest-regression.sh`: `r210` (`-H test foo\xffbar`). The new
-    `later-nonutf8.sh` section: the file `foo\xffbar` as a path with `-H`, `-n`, `-l`, `-c`,
-    `--count`, `--json`, `--vimgrep`, `--color always` (also with `--heading`), `--heading`,
-    `--null`, `-b -o`, `--files` (also `--null`), `-r`, `-g`, `--stats`, with a second path and
-    twice, `-L`, `--no-ignore`, `--hidden`, no match, `--sort path`; the same with a valid name
-    holding U+10FFFF (JSON `text`, printed as four bytes); `--sort`/`--sortr` `modified` and
-    `accessed` over files with chosen mtimes; directories `d\x80` and `d<U+10FFFF>` as roots (with
-    `-H`, `-c`, `-l`, `-L`, `--files`, `--json`, `--path-separator`, `--heading`, `--color`,
-    `--null`, `-g`, `-t`, `--max-depth`, a subdirectory, a file inside, three roots at once);
-    links with such names to a file and to a directory; `-f`, `--file=`, `--ignore-file` and
-    `RIPGREP_CONFIG_PATH` with a path that is not UTF-8 and with U+10FFFF, a missing one, an empty
-    value. Every command was run on rg 15.2.0 first through an `RG` wrapper that logged its exit
-    code and output size: 87 of the 90 exit 0 with output; the three exit 1 are two no-match cases
-    and `--files` with both ignore files ignoring everything.
-  - Lean (68 new checks): `Os.environLookup` (12), `getEnvOs` (4) and `Os.IO.isDir` (14) in suite
+  - `testdata/diff/rgtest-regression.sh`: `r210` (`-H test foo\xffbar`). `later-nonutf8.sh`, 150 new
+    cases (232 in all), in four sections: the file `foo\xffbar` and a valid U+10FFFF name as paths
+    with `-H`, `-n`, `-l`, `-c`, `--json`, `--vimgrep`, `--color always`, `--heading`, `--null`,
+    `-b -o`, `--files`, `-r`, `-g`, `--stats`, a second path, `-L`, no match, `--sort path`, and
+    `--sort`/`--sortr` `modified` and `accessed` over files with chosen mtimes; directories
+    `d\x80` and `d<U+10FFFF>` as roots (also with `.gitignore` files above and inside, `-L`
+    through a link inside and a link to the root, `--sort`/`--sortr`, `--max-filesize`, `-g`);
+    links with such names; `-f`, `--ignore-file` and `RIPGREP_CONFIG_PATH` with a path that is
+    not UTF-8 and with U+10FFFF, a missing one, an empty value; and the walked valid names with
+    U+10FFFF (the regression guard). Every command was run on rg 15.2.0 first through an `RG`
+    wrapper that logged its exit code and output size: 147 of the 150 new cases exit 0 with
+    output; the other three exit 1 on purpose (two no-match, one where both ignore files ignore
+    everything).
+  - Lean (75 new checks): `Os.environLookup` (12), `getEnvOs` (4) and `Os.IO.isDir` (14) in suite
     `os` (194 to 224); a path that is not UTF-8, one with U+10FFFF and a missing one in `walk`
     (`nonUtf8Roots`: roots, a link root, two roots, types, a missing root, `add_ignore`; 56 to 66),
-    `walkdir` (`non_utf8_root`, 201 to 211), `cli-pattern` (53 to 57), `flags-config` (21 to 24),
-    `searcher-mod` (18 to 22); and `PrinterPath` and `Data.ofPath` over OS strings in
+    `walkdir` (`non_utf8_root`, and a walked U+10FFFF name through Lean's `readDir`; 201 to 215),
+    `cli-pattern` (53 to 57), `flags-config` (21 to 24), `searcher-mod` (18 to 22), `glob`
+    (`Candidate.new` of an OS string, 3); and `PrinterPath` and `Data.ofPath` over OS strings in
     `printer-util` (94 to 97) and `printer-json` (180 to 184). They use `Tests.Os.withFixture`.
 - Checks that the tests test (each change undone afterwards; the suites passed again):
-  - The binary of session 112 on the whole file: `later-nonutf8.sh` printed `88 passed, 84
-    failed` (the first run of the new cases, before `h` held a second `world`, gave 83 failed;
-    see below), and `rgtest-regression.sh` `176 passed, 1 failed` (`r210`). The 6 new cases that
+  - The binary of session 112 on the first 172 cases (the first version of the file): 84 of the 90
+    new ones failed, and `rgtest-regression.sh` gave `176 passed, 1 failed` (`r210`). The 6 that
     pass on both are controls: `--no-config`, a missing config file (two names), an empty value,
     and the two with a valid U+10FFFF name in `RIPGREP_CONFIG_PATH`, which the standard library
     already opened (`IO.getEnv` gives one character).
-  - One case passed by accident with the old binary, and is worth remembering: `-f
-    pat\377 -c h` agreed with rg because the old code turned `\xff` into U+10FFFF, which is
-    `pat<U+10FFFF>`, the other file of the case, holding `world`, and `h` held one `hello` and one
-    `world`. With a second `world` in `h` the case fails on the old binary (84 failed). The escape
-    of `\xff` is the string of the valid name U+10FFFF: that is the design (an OS string
-    that decodes to four escapes for a valid name), not a bug.
-  - `searchPath` back to `Handle.mk`: `searcher-mod` 3 failed. `fromPath` back to the standard
-    library: `walkdir` and `walk` failed (empty walks). `PrinterPath.new` back to `toUTF8`:
-    `printer-util` 3 failed. `Data.ofPath` back to `text`: `printer-json` 3 failed.
+  - One case passed by accident with the old binary: `-f pat\377 -c h` agreed with rg because the
+    old code turned `\xff` into U+10FFFF, which is `pat<U+10FFFF>`, the other file of the case,
+    holding `world`, and `h` held one `hello` and one `world`. With a second `world` in `h` it
+    fails. The escape of `\xff` is the string of the valid name U+10FFFF: that is the design (a
+    valid name decodes to four escapes), not a bug.
+  - `later-nonutf8.sh` with one routing undone: `push` without the OS string 35 failed;
+    `Candidate.new` back to `toUTF8` 12; `skipFilesize` on the standard library 2; the
+    `FileSystem` instance's reads on the standard library 3 (14 with `fileKind` and
+    `canonicalize` too); `checkLoop` on the standard library 2 (6 once the directory cases
+    made a real link). Lean: `searchPath` back to `Handle.mk`, `fromPath` back to the standard
+    library, `PrinterPath.new` back to `toUTF8`, `Data.ofPath` back to `text`, `push` without the
+    OS string, `Candidate.new` back to `toUTF8`: each made its suite fail (3 to 4 checks).
 - Tests (the final tree):
-  - `scripts/difftest.sh`: `difftest: 2187 passed, 0 failed` (2096 + 90 + 1). `later-nonutf8.sh`
-    alone: `172 passed, 0 failed`; `rgtest-regression.sh`: `177 passed, 0 failed`.
-  - `lake test`: exit 0, 48 suites, no `FAIL` line; 101,309 passed, 0 failed, 2,846 skipped (101,241
-    before: +68). `os: 224 passed, 0 failed, 0 skipped`; `walk: 66`; `walkdir: 211`;
+  - `scripts/difftest.sh`: `difftest: 2247 passed, 0 failed` (2096 + 150 + 1; `later-nonutf8.sh`
+    alone `232 passed, 0 failed`; `rgtest-regression.sh` `177 passed, 0 failed`).
+  - `lake test`: exit 0, 48 suites, no `FAIL` line; 101,316 passed, 0 failed, 2,846 skipped (101,241
+    before: +75). `os: 224 passed, 0 failed, 0 skipped`; `walk: 66`; `walkdir: 215`; `glob: 1170`;
     `flags-config: 24`; `cli-pattern: 57`; `searcher-mod: 22`; `printer-util: 97`;
-    `printer-json: 184` (each with 0 failed, 0 skipped); `flags: 1809`; `flags-hiargs: 208`;
-    `flags-parse: 101`.
-    Skips unchanged: `regex: 20670 passed, 0 failed, 2800 skipped`, `automata-determinize: 4255
-    passed, 0 failed, 46 skipped`.
+    `printer-json: 184` (each with 0 failed, 0 skipped); `flags: 1809`. Skips unchanged:
+    `regex: 20670 passed, 0 failed, 2800 skipped`, `automata-determinize: 4255 passed, 0 failed,
+    46 skipped`.
   - `scripts/lint.sh`: `lint: ok`. `lake build`: `Build completed successfully (366 jobs).`
-- Not done, open problems (all P11.15d's, none a regression: each was already so):
+- DT_UNKNOWN (the brief asked what rg does): walkdir's `DirEntry::from_entry` for Unix
+  (`reference/walkdir-2.5.0/src/dent.rs:199-216`) takes the type with `ent.file_type()` and, on
+  failure, makes an `Error::from_path(depth, ent.path(), err)` for that entry only (`:206-208`);
+  `DirList::next` (`lib.rs:1019-1031`) turns each `ReadDir` item into its own `Result`, so the
+  walk goes on with the next entry. Whether `std` stats on `DT_UNKNOWN` was not read (it is std,
+  not in `reference/`). The shim fails the whole listing instead (D-030, a `ponytail:` in the C
+  file); the fix is a per-entry error kind in its buffer, for P11.15d, which lists every
+  directory through the shim. P11.15c's `push` uses only the names the shim returns and
+  `lstat`s each entry itself, so only a directory with an escape in its path, on a file system
+  that leaves `d_type` unknown, reaches the limit.
+- Not done, open problems:
   - A name that is not UTF-8 found by the walker in a directory listed by Lean's `readDir` is an
-    error entry (the name arrives with U+FFFD). Inside a directory *given as a root with an escape*
-    the shim lists it, so such a name works there (seen: `d\x80/b\xff.txt` printed as rg does),
-    and nowhere else: the asymmetry ends with P11.15d.
-  - The byte order of `--sort path`/`--sortr path` (`pathCmp`) and of `sort_by_file_name`,
-    `Globset.Candidate.new`, the ignore files read from, or above, a directory with such a name
-    (`Ignore/IO/Dir.lean`'s `FileSystem` instance and `addParents`' `canonicalize`: a failure there
-    is silent, as Rust's), `-L`'s `checkLoop` (`IO.FS.realPath`), `skipFilesize`, `pathEquals` and
-    `stdoutHandle`. The cases of this task avoid them (explicit paths, no `-L` through a link, no
-    ignore file in or above a directory with such a name).
-  - The `DT_UNKNOWN` limit of D-030 (a failed `lstat` fails the whole listing) is unchanged: it
-    needs a file system that leaves `d_type` unknown, and `push` reaches the shim only for a
-    directory with an escape. P11.15d, which lists every directory through the shim, should
-    either give that entry an error of its own (walkdir reports the entry, D-030) or note it
-    again. Whether rg's walker stats such an entry at all was not checked.
-  - `HOME`, `XDG_CONFIG_HOME` and the git variables are still read with `IO.getEnv` (a path in
-    them that is not UTF-8 is not a case the plan names); `IO.currentDir` is lossy too: a walk
-    from a working directory named `cwd\xff` was checked on both binaries and agrees with rg
-    (`hello`, `--files`, an `.ignore` file), so it needs no work now.
+    error entry (the name arrives with U+FFFD; unchanged by this task). Inside a directory *given
+    as a root with an escape* the shim lists it, so such a name works there (seen: `d\x80/b\xff.txt`
+    printed as rg does) and nowhere else: the asymmetry ends with P11.15d, as does the byte order
+    of `--sort path`/`--sortr path` and of `sort_by_file_name` where escapes and bytes compare
+    differently (checked on valid names only: they agree).
+  - The paths read from git's configuration and the environment (`core.excludesFile`, `HOME`,
+    `XDG_CONFIG_HOME`, `GIT_CONFIG_*`) are `IO.getEnv` strings and `readContents`/`buildGlobal` use
+    the standard library: a global excludes path holding U+10FF80 or above, or bytes that are not
+    UTF-8, is not read. The plan does not name them; noted for P11.15d or later.
+  - `IO.currentDir` is lossy too: a walk from a working directory named `cwd\xff` was checked on
+    both binaries and agrees with rg (`hello`, `--files`, an `.ignore` file), so it needs no work.
   - An error message that prints an OS string with escapes writes four bytes for each (stderr
     text is not compared, D-015).
   - `.github/workflows/lean_action_ci.yml` was not run (nothing is pushed), as in session 112.
@@ -5913,7 +5931,7 @@ Run in the same worktree and branch as sessions 111 and 112, from 6487bf5, besid
   `Os.IO.openRead` (a path that is not UTF-8). This entry takes the number 113; renumber it if the
   P11.14 track also used 113.
 - Next: **P11.15d** (names read from directories: `Walkdir.lean` lists every directory through
-  `Os.IO.readDir`, takes types from `d_type` and the loop check's `realPath` from `Os.IO`, and
-  sorts on bytes; `Ignore/IO/Walk.lean` and `Ignore/IO/Dir.lean`, `Globset.Candidate.new`,
-  `pathCmp`; rgtest `notutf8`; the cases that were left out here). P11.14a and P11.14b are the
-  other track. Q-11 and Q-15 are still open.
+  `Os.IO.readDir`, takes types from `d_type` and sorts on bytes, `Core/Flags/HiArgs.lean`'s
+  `pathCmp`, rgtest `notutf8`, and the cases that were left out here: names that are not UTF-8
+  found by the walker). The `realPath`s, `Globset.Candidate.new` and `Ignore/IO/Dir.lean` of its
+  list are done. P11.14a and P11.14b are the other track. Q-11 and Q-15 are still open.
