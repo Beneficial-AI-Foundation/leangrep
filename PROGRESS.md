@@ -5695,7 +5695,7 @@ A-16, PLAN.md "Parallelism (P11.14 and P11.15)"). Option A as A-18 says.
     executable and ran. What it showed, and what D-030 records: Lean v4.35.0's runtime IO externs
     take **no world argument** (the C Lean emits calls `lean_io_metadata(lean_object*)`; D-028's
     and PLAN.md's wording did not say so, and a shim written with the old `(args, world)` shape
-    would have compiled and then crashed); `lean_decode_io_error(errno, file name)` takes the
+    would not match the ABI); `lean_decode_io_error(errno, file name)` takes the
     name as a borrowed `String`; `stat`, `lstat`, `fstatat`, `realpath`, `opendir` and `readdir`
     all link with the toolchain's linker against the system headers.
   - `c/leangrep_os.c` (new, 200 lines): `leangrep_os_open` (`O_RDONLY | O_CLOEXEC`, retried
@@ -5778,6 +5778,9 @@ A-16, PLAN.md "Parallelism (P11.14 and P11.15)"). Option A as A-18 says.
     reaches it.
   - `/proc/self/fd` is needed for the shim's open (Linux only, D-014). An escape-free path never
     uses it.
+  - `.github/workflows/lean_action_ci.yml` (`leanprover/lean-action` on `ubuntu-latest`) was not run
+    (nothing is pushed). That image has `cc` and libc headers, so the shim should build there; a
+    runner without them fails at `leangrep_os.o` (CLAUDE.md now names the dependency).
 - Stubs: none. Performance notes: the "Walker stats" note says the FFI now exists and P11.15d
   moves the walker onto `d_type`. No decision beyond A-18's application (D-030), tier or "done
   when" line was changed.
