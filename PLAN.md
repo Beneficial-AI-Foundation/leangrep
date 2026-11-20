@@ -112,7 +112,7 @@ PikeVM only.
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9 and P11.11 are two tasks each, a and b) | 18 to 24 |
+| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14 and P11.15 open | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9 and P11.11 are two tasks each, a and b) | 18 to 24 |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -2736,7 +2736,7 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
   files (`Defs.lean`'s header, the shared PORT_MAP.md rows) are left to P11.13, as
   "Parallelism" says.
 
-### P11.13 `[ ]` Sweep
+### P11.13 `[x]` Sweep
 - Depends on: P11.9a, P11.9b, P11.10, P11.11a, P11.11b, P11.12, all merged into `main`. It
   runs after every one of them, alone.
 - What it does:
@@ -2768,6 +2768,15 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
   rgtests print `0 failed`; TESTING.md's table is as above; `grep -rn 'STUB (P11\.\(9\|1[012]\)'
   Leangrep` prints nothing and PROGRESS.md "Stubs" has no row for P11.9 to P11.12;
   `scripts/lint.sh` prints `lint: ok`.
+- Note (session 109, run alone on `main`): done as written, with these differences.
+  `later-sweep.sh` has 161 cases (floor 20): every group the plan lists, over a tree with a link
+  to a directory, a file over 1 KiB, an ignore file and a pattern file (all hidden), and over a
+  small loop. The four rgtests are 14 commands. `laterLongNames` was already the 51 names;
+  the task added `skipLongNames`, the 51 and 13 counts, a check that every flag is in exactly one
+  tier, and that the unsupported flags are the 13. The final tally was counted by a script:
+  333 = 295 ported + 4 waiting + 34 not applicable. The four that wait (`f1_utf16_auto`,
+  `f1207_auto_encoding`, `r210`, `notutf8`) stay in the waiting list, as above: P11.14 and
+  P11.15 own them. `scripts/difftest.sh` prints `2012 passed, 0 failed` (1837 + 161 + 14).
 
 ### Parallelism (P11.9a to P11.13)
 

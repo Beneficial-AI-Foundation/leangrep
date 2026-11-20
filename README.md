@@ -2,14 +2,15 @@
 
 A port of [ripgrep](https://github.com/BurntSushi/ripgrep) 15.2.0 from Rust to Lean 4.
 
-**Status (2026-11-19, session 101):** the core tier works (PLAN.md Phases 1 to 10R): the
-`leangrep` binary searches files and directories like `rg -j1 --no-mmap` for the flags
-SCOPE.md lists as core, checked against rg 15.2.0 by `scripts/difftest.sh`. The reverse NFA
-and the DFA engines are ported (Phases 14 to 16). Later-tier flags are being added (Phase 11,
-done up to P11.8b: the search options, `-U`/`--multiline` with its printer, `--stats` and
-`--json`). Next: the walker, filter, input, configuration and diagnostic flags, planned in
-session 102 as P11.9a to P11.13, several of which can run at the same time (PLAN.md
-"Parallelism"). PROGRESS.md has the state after each session.
+**Status (2026-11-19, session 109):** the core tier works (PLAN.md Phases 1 to 10R) and so does
+every later-tier flag of SCOPE.md (Phase 11, P11.1 to P11.13): the `leangrep` binary searches
+files and directories like `rg -j1 --no-mmap` for the 91 core and later flags, checked against
+rg 15.2.0 by `scripts/difftest.sh`. The 13 skip-tier flags (PCRE2, `--encoding`, `-z`, `--pre`,
+`--one-file-system`, hyperlinks, `--generate`) are recognised and rejected. The reverse NFA and
+the DFA engines are ported (Phases 14 to 16). All 333 of ripgrep's `rgtest!` cases are accounted
+for (TESTING.md section 5): 295 ported, 34 not applicable, 4 waiting. What is left in Phase 11:
+UTF-16 BOM transcoding (P11.14) and file names that are not valid UTF-8 (P11.15, blocked on a
+decision). Then Phase 12 (performance). PROGRESS.md has the state after each session.
 
 The goal is a Lean 4 executable whose output matches `rg` for the features in scope, written
 in pure Lean (no FFI), with the regex, glob and gitignore core kept free of IO so it can be

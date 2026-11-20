@@ -5416,3 +5416,80 @@ Run in a parallel worktree (A-16), branch `semaraugusto/p11-11a`, from `main` at
 - Stubs: the P11.11a row removed; none added. Performance notes: none added.
 - Next: P11.11b (configuration file), P11.9a, P11.9b, P11.10 in parallel; P11.12 after P11.11b;
   P11.13 last.
+
+### Session 109: 2026-11-19: P11.13 Sweep
+
+Run alone on `main` from b918ca8 (the six tasks of sessions 103 to 108, merged). No branch.
+
+- Did:
+  - `testdata/diff/rgtest-feature.sh`: the four rgtests that need flags of two tasks, at their
+    Rust positions (after `f1078_max_columns_preview2`, before `f2361_sort_nested_files`):
+    `f1138_no_ignore_dot` (3 commands), `f1414_no_require_git` (3), `f1420_no_ignore_exclude`
+    (2), `f1466_no_ignore_files` (6). 14 commands. In Rust each command repeats the arguments
+    of the one before (the same `cmd` builder); the commands here do too. Checked by hand that
+    rg prints Rust's expected strings (`quux`; `bar quux`; `bar`; `bar foo`, `foo`, `bar foo`,
+    `foo`, `foo`; ...) and that leangrep agrees.
+  - `testdata/diff/later-sweep.sh` (new, 161 cases): the configuration file with `--sort`,
+    `--type-add`, `-L`, `--max-filesize`, `--ignore-file` (relative to the working directory),
+    `-f` and `--debug`, and the command line over it (the file's options overridden, each of the
+    seven turned off or changed); `--type-list` with a configuration file; `-f` with `--iglob`,
+    `-t`, `--sort path` and the other walker flags; `--sort path --files` with `--ignore-file` and
+    `--no-require-git` (with and without `.git`, `--require-git`, `--no-ignore-files`,
+    `--no-ignore-vcs`, `-u`); `--sortr modified` and `--sort modified` with `-f -`; `-L
+    --no-messages` over a loop (the case P11.9a and P11.10 left out: exit 2, nothing on stderr),
+    also from a file, with `-q`, `-c`, `--sort`, `t_full`; `--no-ignore-messages` with a missing
+    `--ignore-file` (and `--no-messages`, from a file, the order of the negations); `--debug` and
+    `--trace` with `--sort`, `--type-list`, `-L` (and over a loop). `--sort created` is left out
+    (TESTING.md "Known divergences").
+  - `Tests/Flags.lean`: `laterLongNames` is the 51 later-tier names of SCOPE.md (checked against
+    SCOPE.md's table by a script: no name missing or extra); `skipLongNames` (13); `all_flags_known`
+    checks 51 and 13 entries and that every one of the 104 names is in exactly one tier;
+    `unsupported_rejected` checks that the unsupported flags are exactly the 13 skip-tier names
+    and that each is rejected by its long name. `flags`: 1585 checks before, 1731 now (+146:
+    104 + 2 + 1 + 13 + 13 + 13). Two stale comments fixed.
+  - `Core/Flags/Defs.lean`: the header's count of `STUB` updates is gone: it now says 13
+    skip-tier flags (12 empty updates, `--no-pcre2-unicode` sets `no_unicode`) and 91 supported.
+    The doc comment "(later or skip tier: rejected after parsing)" was on 21 flags, 8 of them
+    supported since P11.4a (`--byte-offset`, `--context-separator`, `--field-context-separator`,
+    `--field-match-separator`, `--max-columns`, `--path-separator`, `--trim`, `--vimgrep`):
+    those lose it, the 13 skip-tier ones say "(skip tier: rejected after parsing)".
+  - PORT_MAP.md: `flags/defs.rs` and `flags/hiargs.rs` rewritten and `done`; `misc.rs`,
+    `feature.rs`, `regression.rs` notes and counts (`feature.rs` task column gains P11.13);
+    `flags/parse.rs` note ("rejects the skip-tier flags"). TESTING.md: status table, final tally
+    paragraph, waiting list, "By task", "Current files", the planned-files and stub-binary
+    paragraphs, and the three stale "State" cells of its top table. SCOPE.md: notes only, no tier
+    moved (`-f`, `--no-config`, `--debug`, `--trace`, `RIPGREP_CONFIG_PATH`, `--sort created`).
+    README.md: the status line. PLAN.md: P11.13 `[x]`, a note, the Phases table row.
+    `rgtest-misc.sh`: its header comment listed tests as not ported that session 107 ported.
+- The rgtest tally (a script reads every `rgtest!` name of `reference/ripgrep/tests/*.rs`,
+  multi-line declarations included, against the `# rgtest!(name)` markers of `rgtest-*.sh` and
+  TESTING.md's lists): 333 = 295 ported + 4 waiting + 34 not applicable; none missing, none twice,
+  none in two columns. Per file (ported / waiting / not applicable): `misc.rs` 84 / 0 / 11,
+  `feature.rs` 72 / 2 / 8, `regression.rs` 103 / 1 / 6, `binary.rs` 21 / 0 / 8, `multiline.rs`
+  8 / 0 / 0, `json.rs` 7 / 1 / 1, as PLAN.md says. The 4 waiting (`f1_utf16_auto`,
+  `f1207_auto_encoding`, `r210`, `notutf8`) are P11.14 and P11.15: they need a feature that is not
+  a flag, so they are named in the waiting list, as the plan says, not marked "not applicable".
+- Tests (the final tree, after the last edit):
+  - `lake build`: `Build completed successfully (357 jobs).`
+  - `lake test`: exit 0, 47 suites, no `FAIL` line. `flags: 1731 passed, 0 failed, 0 skipped`;
+    `flags-hiargs: 208`; `flags-config: 18`; `flags-parse: 101`; `walkdir: 201`; `cli-pattern: 53`.
+    Skips unchanged: `regex: 20670 passed, 0 failed, 2800 skipped`, `automata-determinize: 4255
+    passed, 0 failed, 46 skipped` (2846).
+  - `scripts/difftest.sh`: `difftest: 2012 passed, 0 failed` (1837 before, +161 `later-sweep.sh`,
+    +14 `rgtest-feature.sh`). `later-sweep.sh` alone: `161 passed, 0 failed`; `rgtest-feature.sh`
+    alone: `99 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok` (it lists no `STUB` line now).
+  - `grep -rn 'STUB (P11\.\(9\|1[012]\)' Leangrep`: nothing. "Stubs" above has no row.
+  - The harness: with `LEANGREP` set to rg, `later-sweep.sh` passes 3 runs in a row (161). With a
+    wrapper that drops one flag (its mutation written into its own file, because the harness runs
+    the binary in an empty environment: my first wrappers took the flags from variables, which
+    never arrived, and every mutation "passed"): the configuration file ignored 43 failures;
+    `-L` 31; `--no-messages` 12; `--no-ignore-messages` 9; `--sort`/`--sortr` 75;
+    `--no-require-git` 6; `--max-filesize` 7; `--ignore-file` 24; `-f` 33; `--iglob` 8;
+    `--type-add` 7; `--debug`/`--trace` 25.
+- Not done, open problems: none for this task. A divergence found: none (all 175 new commands
+  agreed with rg at their first run).
+- Stubs: none (the table is empty). Performance notes: none added. No decision, tier or "done
+  when" line was changed.
+- Next: **P11.14** (UTF-16 BOM transcoding). P11.15 waits for the user's answer on the FFI
+  policy (DECISIONS.md, D-008). Q-15 (PR-5, a logging facade for `--debug`) is still open.

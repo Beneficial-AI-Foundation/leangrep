@@ -341,6 +341,53 @@ scratch
 file sherlock "$SHERLOCK"
 t -M43 --max-columns-preview -rxxx 'exhibited|dusted|has to have it'
 
+# rgtest!(f1138_no_ignore_dot)
+# Needs `--sort path` (P11.9a) and `--no-ignore-dot`, `--ignore-file` (P11.10), so P11.13 ports
+# it. In Rust each command repeats the arguments of the one before: `cmd` is the same builder.
+scratch
+mkdir "$dir/.git"
+file .gitignore foo
+file .ignore bar
+file .fzf-ignore quux
+file foo ''
+file bar ''
+file quux ''
+t --sort path --files
+t --sort path --files --no-ignore-dot
+t --sort path --files --no-ignore-dot --ignore-file .fzf-ignore
+
+# rgtest!(f1414_no_require_git)
+scratch
+file .gitignore foo
+file foo ''
+file bar ''
+t --sort path --files
+t --sort path --files --sort path --files --no-require-git
+t --sort path --files --sort path --files --no-require-git --sort path --files --no-require-git --require-git
+
+# rgtest!(f1420_no_ignore_exclude)
+scratch
+mkdir -p "$dir/.git/info"
+file .git/info/exclude foo
+file bar ''
+file foo ''
+t --sort path --files
+t --sort path --files --no-ignore-exclude
+
+# rgtest!(f1466_no_ignore_files)
+# Test that --no-ignore-files disables --ignore-file, and that --ignore-files overrides
+# --no-ignore-files; then that -u does not disable --ignore-file (a new command in Rust).
+scratch
+file .myignore bar
+file bar ''
+file foo ''
+t --sort path --files
+t --sort path --files --ignore-file .myignore
+t --sort path --files --ignore-file .myignore --no-ignore-files
+t --sort path --files --ignore-file .myignore --no-ignore-files --ignore-files
+t --sort path --files --ignore-file .myignore
+t --sort path --files --ignore-file .myignore -u
+
 # rgtest!(f2361_sort_nested_files)
 # Lists files without reading them, so it needs no atimes set. In Rust the second command
 # repeats the first one's arguments: `cmd` is the same builder.

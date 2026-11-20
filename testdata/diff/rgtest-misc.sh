@@ -263,8 +263,9 @@ file sherlock "$SHERLOCK"
 t -C 1 -n 'world|attached' sherlock
 
 # P10.2: the remaining 47 rgtest! cases, from max_filesize_parse_no_suffix on.
-# Not ported here (TESTING.md section 5): max_filesize_*, symlink_follow, vimgrep*,
-# type_list, sort_* (later tier); preprocessing*, compressed_* (skip tier).
+# Not ported here (TESTING.md section 5): preprocessing*, compressed_* (skip tier, not
+# applicable). Every other test of misc.rs is in this file, at its Rust position; the ones that
+# needed a later-tier flag were added by the Phase 11 task that ported it.
 
 # rgtest!(max_filesize_parse_error_length)
 scratch

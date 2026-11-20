@@ -15,14 +15,15 @@ Deliberate differences from the Rust:
 - `convert::string` and `convert::str` are gone: values are already `String` (D-008), so a
   value that is not valid UTF-8 cannot reach `update`. `convert` comes first (Lean needs it
   declared before use; Rust has it at the end of the file).
-- Later- and skip-tier flags (SCOPE.md) are all here, so the parser recognises every name,
-  with `supported := false`: the parser records them in `LowArgs.unsupported` and
-  `checkSupported` (Parse.lean) rejects them after parsing. Their `update` does nothing,
-  except for `-f` and `--no-pcre2-unicode`, which `defs.rs` tests of
-  supported flags use. The 23 empty later-tier updates are each marked `STUB` with the
-  Phase 11 task that ports the flag (PROGRESS.md "Stubs"); the 12 other skip-tier ones are
-  not stubs, they stay empty. `--hyperlink-format`'s choices (computed from the printer's aliases in Rust)
-  are left empty: it is skip-tier.
+- The 13 skip-tier flags (SCOPE.md) are all here too, so the parser recognises every name, with
+  `supported := false`: the parser records them in `LowArgs.unsupported` and `checkSupported`
+  (Parse.lean) rejects them after parsing. Twelve have an `update` that does nothing; the
+  thirteenth, `--no-pcre2-unicode`, sets `no_unicode` as Rust does, because `defs.rs`'s tests of
+  `--no-unicode` use it. None is a stub: SCOPE.md says they are not planned. The other 91 flags (40
+  core, 51 later; P11.12 ported the last of them) are `supported` and their `update`s are Rust's;
+  no marker for unfinished work is left in this file, and PROGRESS.md "Stubs" has no row for it.
+  `--hyperlink-format`'s choices (computed from the printer's aliases in Rust) are left empty: it
+  is skip-tier.
 -/
 namespace Leangrep.Core.Flags.Defs
 open Leangrep.Core.Flags
@@ -65,7 +66,7 @@ def afterContext : Flag where
   docShort := "Show NUM lines after each match."
   update v args := do return { args with context := args.context.setAfter (← convert.usize v.unwrapValue) }
 
-/-- `--auto-hybrid-regex` (later or skip tier: rejected after parsing) -/
+/-- `--auto-hybrid-regex` (skip tier: rejected after parsing) -/
 def autoHybridRegex : Flag where
   isSwitch := true
   nameLong := "auto-hybrid-regex"
@@ -103,7 +104,7 @@ def blockBuffered : Flag where
   docShort := "Force block buffering."
   update v args := .ok { args with buffer := if v.unwrapSwitch then .block else .auto }
 
-/-- `--byte-offset` (later or skip tier: rejected after parsing) -/
+/-- `--byte-offset` -/
 def byteOffset : Flag where
   isSwitch := true
   nameShort := some 'b'
@@ -169,7 +170,7 @@ def context : Flag where
   docShort := "Show NUM lines before and after each match."
   update v args := do return { args with context := args.context.setBoth (← convert.usize v.unwrapValue) }
 
-/-- `--context-separator` (later or skip tier: rejected after parsing) -/
+/-- `--context-separator` -/
 def contextSeparator : Flag where
   isSwitch := false
   nameLong := "context-separator"
@@ -225,7 +226,7 @@ def dfaSizeLimit : Flag where
   docShort := "The upper size limit of the regex DFA."
   update v args := do return { args with dfaSizeLimit := some (← convert.humanReadableUsize v.unwrapValue) }
 
-/-- `--encoding` (later or skip tier: rejected after parsing) -/
+/-- `--encoding` (skip tier: rejected after parsing) -/
 def encoding : Flag where
   isSwitch := false
   nameShort := some 'E'
@@ -237,7 +238,7 @@ def encoding : Flag where
   supported := false
   update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
-/-- `--engine` (later or skip tier: rejected after parsing) -/
+/-- `--engine` (skip tier: rejected after parsing) -/
 def engine : Flag where
   isSwitch := false
   nameLong := "engine"
@@ -248,7 +249,7 @@ def engine : Flag where
   supported := false
   update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
-/-- `--field-context-separator` (later or skip tier: rejected after parsing) -/
+/-- `--field-context-separator` -/
 def fieldContextSeparator : Flag where
   isSwitch := false
   nameLong := "field-context-separator"
@@ -257,7 +258,7 @@ def fieldContextSeparator : Flag where
   docShort := "Set the field context separator."
   update v args := .ok { args with fieldContextSeparator := .new v.unwrapValue }
 
-/-- `--field-match-separator` (later or skip tier: rejected after parsing) -/
+/-- `--field-match-separator` -/
 def fieldMatchSeparator : Flag where
   isSwitch := false
   nameLong := "field-match-separator"
@@ -321,7 +322,7 @@ def follow : Flag where
   docShort := "Follow symbolic links."
   update v args := .ok { args with follow := v.unwrapSwitch }
 
-/-- `--generate` (later or skip tier: rejected after parsing) -/
+/-- `--generate` (skip tier: rejected after parsing) -/
 def generate : Flag where
   isSwitch := false
   nameLong := "generate"
@@ -379,7 +380,7 @@ def hidden : Flag where
   docShort := "Search hidden files and directories."
   update v args := .ok { args with hidden := v.unwrapSwitch }
 
-/-- `--hostname-bin` (later or skip tier: rejected after parsing) -/
+/-- `--hostname-bin` (skip tier: rejected after parsing) -/
 def hostnameBin : Flag where
   isSwitch := false
   nameLong := "hostname-bin"
@@ -389,7 +390,7 @@ def hostnameBin : Flag where
   supported := false
   update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
-/-- `--hyperlink-format` (later or skip tier: rejected after parsing) -/
+/-- `--hyperlink-format` (skip tier: rejected after parsing) -/
 def hyperlinkFormat : Flag where
   isSwitch := false
   nameLong := "hyperlink-format"
@@ -503,7 +504,7 @@ def lineRegexp : Flag where
   docShort := "Show matches surrounded by line boundaries."
   update _ args := .ok { args with boundary := some .line }
 
-/-- `--max-columns` (later or skip tier: rejected after parsing) -/
+/-- `--max-columns` -/
 def maxColumns : Flag where
   isSwitch := false
   nameShort := some 'M'
@@ -675,7 +676,7 @@ def noMessages : Flag where
   docShort := "Suppress some error messages."
   update v args := .ok { args with noMessages := v.unwrapSwitch }
 
-/-- `--no-pcre2-unicode` (later or skip tier: rejected after parsing) -/
+/-- `--no-pcre2-unicode` (skip tier: rejected after parsing) -/
 def noPcre2Unicode : Flag where
   isSwitch := true
   nameLong := "no-pcre2-unicode"
@@ -720,7 +721,7 @@ def nullData : Flag where
   docShort := "Use NUL as a line terminator."
   update _ args := .ok { args with crlf := false, nullData := true }
 
-/-- `--one-file-system` (later or skip tier: rejected after parsing) -/
+/-- `--one-file-system` (skip tier: rejected after parsing) -/
 def oneFileSystem : Flag where
   isSwitch := true
   nameLong := "one-file-system"
@@ -739,7 +740,7 @@ def onlyMatching : Flag where
   docShort := "Print only matched parts of a line."
   update _ args := .ok { args with onlyMatching := true }
 
-/-- `--path-separator` (later or skip tier: rejected after parsing) -/
+/-- `--path-separator` -/
 def pathSeparator : Flag where
   isSwitch := false
   nameLong := "path-separator"
@@ -765,7 +766,7 @@ def passthru : Flag where
   docShort := "Print both matching and non-matching lines."
   update _ args := .ok { args with context := .passthru }
 
-/-- `--pcre2` (later or skip tier: rejected after parsing) -/
+/-- `--pcre2` (skip tier: rejected after parsing) -/
 def pcre2 : Flag where
   isSwitch := true
   nameShort := some 'P'
@@ -776,7 +777,7 @@ def pcre2 : Flag where
   supported := false
   update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
-/-- `--pcre2-version` (later or skip tier: rejected after parsing) -/
+/-- `--pcre2-version` (skip tier: rejected after parsing) -/
 def pcre2Version : Flag where
   isSwitch := true
   nameLong := "pcre2-version"
@@ -785,7 +786,7 @@ def pcre2Version : Flag where
   supported := false
   update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
-/-- `--pre` (later or skip tier: rejected after parsing) -/
+/-- `--pre` (skip tier: rejected after parsing) -/
 def pre : Flag where
   isSwitch := false
   nameLong := "pre"
@@ -796,7 +797,7 @@ def pre : Flag where
   supported := false
   update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
-/-- `--pre-glob` (later or skip tier: rejected after parsing) -/
+/-- `--pre-glob` (skip tier: rejected after parsing) -/
 def preGlob : Flag where
   isSwitch := false
   nameLong := "pre-glob"
@@ -854,7 +855,7 @@ def replace : Flag where
   docShort := "Replace matches with the given text."
   update v args := .ok { args with replace := some v.unwrapValue.toUTF8 }
 
-/-- `--search-zip` (later or skip tier: rejected after parsing) -/
+/-- `--search-zip` (skip tier: rejected after parsing) -/
 def searchZip : Flag where
   isSwitch := true
   nameShort := some 'z'
@@ -967,7 +968,7 @@ def trace : Flag where
   docShort := "Show trace messages."
   update _ args := .ok { args with logging := some .trace }
 
-/-- `--trim` (later or skip tier: rejected after parsing) -/
+/-- `--trim` -/
 def trim : Flag where
   isSwitch := true
   nameLong := "trim"
@@ -1046,7 +1047,7 @@ def version : Flag where
   docShort := "Print ripgrep's version."
   update _ args := .ok args -- -V and --version are special cases in the parser
 
-/-- `--vimgrep` (later or skip tier: rejected after parsing) -/
+/-- `--vimgrep` -/
 def vimgrep : Flag where
   isSwitch := true
   nameLong := "vimgrep"

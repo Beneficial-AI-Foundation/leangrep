@@ -822,7 +822,8 @@ def test_file : TestM Unit := do
   parsesTo n ["-f-foo"] pats #[.file "-foo"]
   parsesTo n ["--file=foo", "--file", "bar"] pats #[.file "foo", .file "bar"]
 
-/-! P9.3: every flag name is known; later- and skip-tier flags are rejected after parsing. -/
+/-! P9.3: every flag name is known; skip-tier flags are rejected after parsing (before P11.13's
+sweep the later tier was rejected too, one task at a time; `laterLongNames` is now all 51). -/
 
 /-- The long names of Rust's `FLAGS`, in its order, copied from `defs.rs`. -/
 def rustLongNames : List String := [
@@ -855,7 +856,8 @@ def coreLongNames : List String := [
   "no-ignore", "no-ignore-vcs", "no-ignore-dot", "no-ignore-parent", "unrestricted",
   "max-depth", "files", "help", "version"]
 
-/-- The long names of the later-tier flags ported so far (Phase 11). -/
+/-- The long names of SCOPE.md's later tier: all 51 are ported (Phase 11, P11.1 to P11.12), each
+under the task named in the comments. -/
 def laterLongNames : List String := ["byte-offset", "color", "colors", "context-separator",
   "count-matches", "crlf", "dfa-size-limit", "field-context-separator", "field-match-separator",
   "include-zero", "json", "max-columns", "max-columns-preview", "multiline", "multiline-dotall",
@@ -873,8 +875,13 @@ def laterLongNames : List String := ["byte-offset", "color", "colors", "context-
   "no-ignore-exclude", "no-ignore-files", "no-ignore-global", "no-require-git", "type-add",
   "type-clear", "type-list",
   -- P11.11a
-  "file",
-]
+  "file"]
+
+/-- The long names of SCOPE.md's skip tier: the parser knows them, `checkSupported` rejects them. -/
+def skipLongNames : List String := [
+  "pcre2", "pcre2-version", "engine", "auto-hybrid-regex", "no-pcre2-unicode", "encoding",
+  "search-zip", "pre", "pre-glob", "one-file-system", "hyperlink-format", "hostname-bin",
+  "generate"]
 
 def accepted (args : List String) : Bool :=
   match parseLowRaw args >>= checkSupported with
@@ -887,6 +894,12 @@ def all_flags_known : TestM Unit := do
   for name in rustLongNames do
     check s!"all_flags_known --{name}" (lookup name).isSome
   checkEq "core count" coreLongNames.length 40
+  -- P11.13: the three tiers of SCOPE.md hold every flag once (40 + 51 + 13 = 104).
+  checkEq "later count" laterLongNames.length 51
+  checkEq "skip count" skipLongNames.length 13
+  for name in rustLongNames do
+    let tiers := [coreLongNames, laterLongNames, skipLongNames].filter (·.contains name)
+    checkEq s!"one tier --{name}" tiers.length 1
   for f in Defs.FLAGS do
     checkEq s!"tier --{f.nameLong}" f.supported
       (coreLongNames.contains f.nameLong || laterLongNames.contains f.nameLong)
@@ -904,6 +917,18 @@ def unsupported_rejected : TestM Unit := do
       check s!"{n} parses {args}" (parseLowRaw args).toBool
       check s!"{n} rejected {args}" !(accepted args)
   parsesTo n ["-i", "--pre=x", "-n", "-z"] (·.unsupported) #["--pre", "-z"]
+  -- P11.13: the 13 skip-tier flags of SCOPE.md are the flags that are still rejected, and
+  -- each is rejected by its long name (with a value, if it takes one).
+  let rejected := (Defs.FLAGS.toList.filter (!·.supported)).map (·.nameLong)
+  checkEq s!"{n} unsupported count" rejected.length 13
+  for name in rejected do
+    check s!"{n} unsupported --{name} is skip tier" (skipLongNames.contains name)
+  for name in skipLongNames do
+    check s!"{n} skip-tier --{name} is unsupported" (rejected.contains name)
+  for name in skipLongNames do
+    let some f := lookup name | check s!"{n} --{name} known" false
+    let value := if f.isSwitch then [] else ["x"]
+    check s!"{n} skip-tier --{name} rejected" !(accepted (s!"--{name}" :: value))
   -- Every name of every core flag is accepted (-h and -V are special modes).
   for f in Defs.FLAGS do
     if !f.supported then continue

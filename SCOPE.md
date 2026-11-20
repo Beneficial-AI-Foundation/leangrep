@@ -40,7 +40,7 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | Stripping a UTF-8 BOM | core | Small; affects `^` and offsets on the first line. |
 | Exit codes 0 / 1 / 2 | core | Scripts depend on them. |
 | Transcoding files that start with a UTF-16 BOM | later | UTF-8 only for the first version; the user wants this added later (D-017, PLAN.md P11.14). |
-| `RIPGREP_CONFIG_PATH` configuration file | later | Listed under `--no-config`. |
+| `RIPGREP_CONFIG_PATH` configuration file | later | Listed under `--no-config`. Done in P11.11b. |
 | File names or arguments that are not valid UTF-8 | later | Lean strings cannot hold them, so this needs FFI or a new standard-library API. The user wants it added after the first executable (D-008, PLAN.md P11.15). |
 | Skipping a file that is rg's own stdout | core | Ported early with the walker (P8.5) and live; moved to core by A-10 so its bug is fixed now (PLAN.md P10R.2). Uses the `realPath` heuristic (D-014). |
 | Windows behaviour (path separators, console colours, drive letters) | skip | Linux only (D-014). |
@@ -93,6 +93,11 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 
 ## Later
 
+All 51 flags below are ported (Phase 11, P11.1 to P11.13). No tier moved in session 109. Where
+the port differs from rg, TESTING.md "Known divergences" lists the command. Two later-tier
+behaviours that are not flags are still open: UTF-16 BOM transcoding (P11.14) and file names that
+are not valid UTF-8 (P11.15).
+
 | Flag | Reason |
 |---|---|
 | `--color` | Useful on a terminal, but touches the whole standard printer. First item of Phase 11. |
@@ -103,7 +108,7 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | `--multiline-dotall` | Only meaningful with `-U`. |
 | `--json` | A separate printer (PLAN.md P11.8b); done. Its elapsed times are compared after normalisation (D-025). Inherits D-022's match bounds in `submatches`. |
 | `--stats` | Needs counters across the search and a clock in the printer (DECISIONS.md PR-4, A-15); done in P11.8a. Its times are compared after normalisation (D-025). |
-| `-f, --file` | Patterns from a file; needs pattern-file reading from grep-cli. |
+| `-f, --file` | Patterns from a file; needs pattern-file reading from grep-cli. Done in P11.11a (`Cli/Pattern.lean`). |
 | `--count-matches` | Same printer as `-c`, but counts individual matches. Inherits D-022's match bounds (D-025). |
 | `--include-zero` | A variation of `-c`. |
 | `-b, --byte-offset` | A prefix field in the printer. |
@@ -125,7 +130,7 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | `--dfa-size-limit` | In rg it sizes the lazy DFA's cache (`hybrid_cache_capacity`, `crates/regex/src/config.rs:255`). The port has no lazy DFA (D-006, D-024); accept and ignore. Exact: rg's `meta` goes on without the lazy DFA when the capacity is too small, so no output depends on the value (D-025). |
 | `-L, --follow` | Needs symlink-loop detection through a heuristic (D-014). |
 | `--max-filesize` | Walker filter; needs size parsing from grep-cli. |
-| `--sort` | `path`, `modified`, `accessed` are possible. `created` is not: Lean has no creation time. |
+| `--sort` | `path`, `modified`, `accessed` are possible. `created` is not: Lean has no creation time, so `--sort created` exits 2 where rg sorts (D-027). |
 | `--sortr` | Same as `--sort`. |
 | `--sort-files` | Deprecated alias for `--sort path`. |
 | `--iglob` | Case-insensitive globs. |
@@ -139,11 +144,11 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | `--no-ignore-global` | Switch for the global gitignore. |
 | `--no-ignore-exclude` | Switch for `.git/info/exclude`. |
 | `--no-require-git` | Apply `.gitignore` outside git repositories. |
-| `--no-config` | Only meaningful once the configuration file is read. |
+| `--no-config` | Only meaningful once the configuration file is read; done in P11.11b. |
 | `--no-messages` | Suppresses file-open errors on stderr. |
 | `--no-ignore-messages` | Suppresses ignore-file parse errors on stderr. |
-| `--debug` | Diagnostic output; text will not match rg's. |
-| `--trace` | Diagnostic output; text will not match rg's. |
+| `--debug` | Diagnostic output. Done in P11.12 for the `core` crate's log lines, with rg's text, target and line numbers; the other crates' lines are not ported (D-027, PR-5, Q-15). stderr text is not compared (D-015). |
+| `--trace` | Diagnostic output; the same as `--debug` (P11.12, D-027). |
 | `--line-buffered` | No effect on content; accept and flush per line. |
 | `--block-buffered` | No effect on content; accept. |
 

@@ -4,10 +4,10 @@ How this port is tested, what exists today, and what each later task has to add.
 
 | Kind | Command | Checks | State |
 |---|---|---|---|
-| Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | Driver works; one scaffold suite |
+| Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | 47 suites, one per area (`Tests/Main.lean`); all pass (session 109). The only skips are `regex` 2,800 and `automata-determinize` 46 |
 | Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and self-check (P3.1). Engine `pikevm` (P3.9): one search per test, first expected match only; 1,069 tests run, 0 failed |
 | Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
-| Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 83 cases work |
+| Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,012 cases (the 24 case files of `testdata/diff/`), all passing against rg 15.2.0 (session 109) |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
 
 Run everything from the repository root.
@@ -511,17 +511,20 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later-walk.sh` (179 at P11.9a; it holds the `-L` case `later.sh` had), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-filter.sh` (115 at P11.10), `later-patterns.sh` (91 at P11.11a), `later-config.sh` (83 at P11.11b), `later-diagnostics.sh` (103 at P11.12), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (86 commands after P11.10), `rgtest-feature.sh` (85 after P11.11a), `rgtest-regression.sh` (176 after P11.11a), `rgtest-binary.sh` (24 at P11.9a, 4 of them from its test). The counts above were
-written at planning; `scripts/difftest.sh` prints the current total.
+`core-edge.sh` (30), `later-walk.sh` (179 at P11.9a; it holds the `-L` case `later.sh` had), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-filter.sh` (115 at P11.10), `later-patterns.sh` (91 at P11.11a), `later-config.sh` (83 at P11.11b), `later-diagnostics.sh` (103 at P11.12), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (86 commands after P11.10), `later-sweep.sh` (161 at P11.13), `rgtest-feature.sh` (99 after P11.13), `rgtest-regression.sh` (176 after P11.11a), `rgtest-binary.sh` (24 at P11.9a, 4 of them from its test). Each count is what the file held when its
+task finished; `scripts/difftest.sh` prints the current total (2,012 passed, 0 failed at P11.13).
 
-Planned in session 102 (PLAN.md P11.9a to P11.13): `later-walk.sh` (P11.9a, done in session 105),
-`later-patterns.sh` (P11.11a, done in session 108),
-`later-sweep.sh` (P11.13). New suites: `walkdir` (P11.9b), `cli-pattern` (P11.11a).
+The files and suites planned in session 102 all exist: `later-walk.sh`, `later-filter.sh`,
+`later-patterns.sh`, `later-config.sh`, `later-diagnostics.sh`, `later-sweep.sh`, and the suites
+`walkdir` (P11.9b), `cli-pattern` (P11.11a), `flags-config` (P11.11b), `flags-parse` (P11.12).
 
-Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
-`rg 'needle(' README.md` and `rg needle does-not-exist.txt` rg itself prints nothing, writes to
-stderr and exits with 2, which is what the stub always does. Checked the other way too: with
-`LEANGREP` set to rg itself, all 83 pass, three runs in a row.
+How P11.13 checked `later-sweep.sh` (the checks of P10R.1, as `later-config.sh` did): with `LEANGREP`
+set to rg itself, all 161 cases pass, three runs in a row; and a wrapper that drops one flag before
+running `leangrep` fails cases for every flag it combines: ignoring the configuration file, 43;
+`-L`, 31; `--no-messages`, 12; `--no-ignore-messages`, 9; `--sort`/`--sortr`, 75;
+`--no-require-git`, 6; `--max-filesize`, 7; `--ignore-file`, 24; `-f`, 33; `--iglob`, 8;
+`--type-add`, 7; `--debug`/`--trace`, 25 (the empty-stderr check). The harness runs both binaries
+in an empty environment, so such a wrapper has its mutation written into its own file.
 
 ### The fixture tree: `testdata/fixtures/tree/`
 
@@ -613,37 +616,41 @@ oracle, so the case checks more than the Rust test did (exit code and stderr pre
 **Order.** `misc.rs` first (basic behaviour), then `feature.rs`, `regression.rs`, `binary.rs`
 (tasks P10.1 to P10.6); `multiline.rs` and `json.rs` with their features (P11.7, P11.8b); the
 walker, filter, input and configuration tests with P11.9a to P11.11b; the sweep P11.13
-finishes the rest (the four tests that need flags of two tasks).
+ported the last four that run, the tests that need flags of two tasks. Four tests are left,
+for P11.14 and P11.15 (below).
 
 ### Status
 
 Update at the end of every Phase 10 and Phase 11 task. Every `rgtest!` must end up in exactly
-one column.
+one column. Final state after P11.13 (session 109), counted by a script that reads the `rgtest!`
+names of `reference/ripgrep/tests/*.rs` (multi-line declarations included) against the
+`# rgtest!(name)` markers of `testdata/diff/rgtest-*.sh` and the lists below: 333 tests, 295 ported
+and passing, 4 waiting (P11.14 and P11.15), 34 not applicable; none missing, none twice.
 
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
 | `misc.rs` | 95 | 84 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a, 4 in P11.5, 10 in P11.9a, 6 in P11.10) | 0 | 11 |
-| `feature.rs` | 82 | 68 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a, 2 in P11.11b, 3 in P11.9a, 3 in P11.10, 2 in P11.11a) | 6 | 8 |
+| `feature.rs` | 82 | 72 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a, 2 in P11.11b, 3 in P11.9a, 3 in P11.10, 2 in P11.11a, 4 in P11.13) | 2 | 8 |
 | `regression.rs` | 110 | 103 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a, 5 in P11.9a, 3 in P11.10, 6 in P11.11a) | 1 | 6 |
 | `binary.rs` | 29 | 21 (P10.6, 1 in P11.9a) | 0 | 8 |
 | `multiline.rs` | 8 | 8 (P11.7) | 0 | 0 |
 | `json.rs` | 9 | 7 (P11.8b) | 1 | 1 |
 
-Waiting for a later-tier flag, by file (ported with the Phase 11 task for that flag; session
-102 gave each one a task, PLAN.md P11.9a to P11.13):
+Waiting, by file. The tests that needed a later-tier flag were ported with the Phase 11 task for
+that flag (P11.9a to P11.13); these four need a feature that is not a flag, and wait for P11.14
+and P11.15 (PLAN.md):
 
 - `feature.rs` (P10.3): `f1_utf16_auto`, `f1207_auto_encoding` (UTF-16 BOM transcoding,
-  P11.14);
-  `f1414_no_require_git`, `f1420_no_ignore_exclude`, `f1466_no_ignore_files`,
-  `f1138_no_ignore_dot` (`--sort` with P11.10's flags: P11.13, after P11.9a and P11.10).
+  P11.14).
 - `regression.rs`, first 55 (P10.4): `r210` (a file name
   that is not valid UTF-8, P11.15).
 - `json.rs`: `notutf8` (a file name that is not valid UTF-8, P11.15).
 
-By task (session 102): P11.9a 19 (`misc.rs` 10, `feature.rs` 3, `regression.rs` 5,
-`binary.rs` 1), P11.10 12 (done), P11.11a 8 (`feature.rs` 2, `regression.rs` 6, and
-`f740_passthru`'s `-f` command), P11.11b 2 (`feature.rs`), P11.13 4 (`feature.rs`). After
-them only the 4 tests of P11.14 and P11.15 wait.
+By task (planned in session 102, done in sessions 103 to 109): P11.9a 19 (`misc.rs` 10,
+`feature.rs` 3, `regression.rs` 5, `binary.rs` 1), P11.10 12, P11.11a 8 (`feature.rs` 2,
+`regression.rs` 6, and `f740_passthru`'s `-f` command), P11.11b 2 (`feature.rs`), P11.13 4
+(`feature.rs`: `f1138_no_ignore_dot`, `f1414_no_require_git`, `f1420_no_ignore_exclude`,
+`f1466_no_ignore_files`, 14 commands). Only the 4 tests of P11.14 and P11.15 wait.
 
 Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 
