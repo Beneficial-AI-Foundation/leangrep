@@ -21,6 +21,9 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
   when it is pushed. With `skipStdout` and stdout a file, every entry costs a `realPath`
   (Rust compares inodes first). Upgrade path: `d_type` and `fstat` through FFI (a proposal,
   D-014). Markers: the headers of `Leangrep/Walkdir.lean` and `Leangrep/Ignore/IO/Walk.lean`.
+  Since P11.15b the FFI exists: `Os.IO.readDir` (the shim, D-030) returns each entry's type from
+  `d_type`, and `Os.IO.metadata` is `stat` without Lean's own call. P11.15d moves the walker onto
+  them, which removes the per-entry `lstat`; the stdout `realPath` per entry stays.
 
 - **Determinization allocates (P16.1).** `Util/Determinize.lean`'s `next` decodes each DFA
   state's NFA state IDs into a fresh array and builds each new state in a fresh buffer; Rust
@@ -5679,4 +5682,111 @@ coordinator): part 1 option A (the C shim), part 2 option 2a (an escape inside `
   both). This entry takes the number 111; renumber it if the P11.14 track also used 111.
 - Next: **P11.15b** (the OS layer: `c/leangrep_os.c`, `lakefile.lean`, `readDir`, `openRead`,
   `metadata`, `symlinkMetadata`, `realPath`; option A as PLAN.md says), then P11.15c and
+  P11.15d. P11.14a and P11.14b are the other track. Q-11 and Q-15 are still open.
+
+### Session 112: 2026-11-20: P11.15b The OS layer: listing and opening by bytes (parallel worktree `semaraugusto/p11-15`)
+
+Run in the same worktree and branch as session 111, from ccb614e, beside the P11.14 track (CLAUDE.md
+A-16, PLAN.md "Parallelism (P11.14 and P11.15)"). Option A as A-18 says.
+
+- Did:
+  - **Proved the ABI before writing the shim.** A scratch project (not committed) with the real
+    `lakefile.lean` form, the C file and five `@[extern]` declarations compiled, linked into an
+    executable and ran. What it showed, and what D-030 records: Lean v4.35.0's runtime IO externs
+    take **no world argument** (the C Lean emits calls `lean_io_metadata(lean_object*)`; D-028's
+    and PLAN.md's wording did not say so, and a shim written with the old `(args, world)` shape
+    would have compiled and then crashed); `lean_decode_io_error(errno, file name)` takes the
+    name as a borrowed `String`; `stat`, `lstat`, `fstatat`, `realpath`, `opendir` and `readdir`
+    all link with the toolchain's linker against the system headers.
+  - `c/leangrep_os.c` (new, about 170 lines): `leangrep_os_open` (`O_RDONLY | O_CLOEXEC`, retried
+    on `EINTR`), `leangrep_os_close`, `leangrep_os_stat` (one function, `follow` picks `stat` or
+    `lstat`), `leangrep_os_realpath`, `leangrep_os_read_dir` (`d_type`, `fstatat` with
+    `AT_SYMLINK_NOFOLLOW` for `DT_UNKNOWN`, `.` and `..` left out, `errno` cleared before each
+    `readdir`, `closedir` on every path). Paths are copied with a NUL; a NUL inside one is
+    `EINVAL`. Results are flat bytes (layout in the file's header), so no Lean object layout is
+    written in C. `cc -Wall -Wextra` is clean.
+  - `lakefile.lean` replaces `lakefile.toml` (`git rm`): `lake translate-config lean` gave the base
+    (same package, default targets `leangrep` and `leangrep_test`, test driver, `Tests.+` glob),
+    plus `target leangrep_os.o` (`buildO ... "cc"`, `-I` the Lean include dir as a weak argument,
+    `-fPIC -O2`) and `extern_lib leangrep_os`. Lake v5.0.0's README calls `extern_lib`
+    deprecated; it builds without a warning, so the plan's form stayed. Module traces did not
+    change, so the first build after it reused every Lean artifact.
+  - `Leangrep/Os/IO.lean`: `readDir` (names `Os.decode`d, types without following links),
+    `openRead`, `openReadShim`, `metadata`, `symlinkMetadata`, `realPath`; the header lists the
+    differences. `openRead` opens a path with no escape character and no NUL by `IO.FS.Handle.mk`
+    (an ordinary file costs no extra `open`/`close` and needs no `/proc`), and anything else by
+    the shim, whose descriptor it opens as `/proc/self/fd/<n>` and closes in a `finally`. The
+    other four always use the shim (one code path, compared with the standard library by the
+    tests).
+  - `scripts/lint.sh`: `Leangrep/Os/IO.lean` may use `@[extern]` (as PLAN.md says) and also
+    `opaque`: the externs have no Lean body, so the `opaque` rule needed the same exemption.
+    The rule's text names the module. `Version.lean`'s comment says `lakefile.lean`.
+    CLAUDE.md: the build file, the C compiler as a build dependency, `c/` and `lakefile.lean`
+    in the layout, the `@[extern]` rule. DECISIONS.md: D-030 (the reserved number of this track),
+    after D-028's "Parallel runs" paragraph. PORT_MAP.md: the `Os` row is `done` and names the
+    shim. TESTING.md: a paragraph on the suite `os`. PLAN.md: P11.15b `[x]` with a note, the
+    Phases row.
+  - Suite `os` (194 checks, 83 new, `Tests/Os.lean`): a temporary directory that `/bin/sh` fills
+    (`foo\xffbar`, `ok`, a directory `d\x80` with `in`, a link `lnk` to it, a file named U+10FFFF,
+    `oklink`, `dangling`, an empty directory, a directory of 1,000 files with 40-byte names that
+    overflows the C buffer's first 4,096 bytes), removed with `rm -rf` (`removeDirAll` cannot
+    unlink those names). Listing: the exact set with types (links not followed); names re-encode
+    to the bytes the shell wrote; listing through `lnk` and through `d\x80`; an empty directory;
+    the 1,000 names; the standard library's names and `symlinkMetadata` types as the oracle on
+    the ordinary ones; four error cases. Opening: contents of every named file, through
+    `d\x80/in` and `lnk/in`, a link to a file, every listed file opens, the handle reads in pieces,
+    a directory opens and fails on `read` by either branch, and the descriptors held (counted in
+    `/proc/self/fd`) are the same after 200 shim opens. Metadata: field-by-field equality with the
+    standard library on ordinary names, then types and sizes on the escaped ones, a link followed
+    and not, a dangling link, times. `realPath`: the standard library on ordinary names, `lnk`
+    resolving to `d\x80` (compared on bytes too), `..` and `.`. ENOENT on ordinary and escaped
+    names, and a NUL, for every function.
+- Checks that the tests test (not part of the deliverable; each change was undone, and the suite
+  printed `194 passed, 0 failed` again afterwards):
+  - `stat`'s `follow` inverted in C: `metadata`/`symlinkMetadata` checks failed, then the suite
+    stopped on the dangling link's uncaught error (a failure either way).
+  - A NUL no longer refused in C: 6 failures (every function's NUL check, `openRead` included).
+  - The descriptor never closed: my first leak check (3,000 opens, under the default limit of
+    1,024 it would fail) **passed**, because this machine's limit is 524,288. It is now a count of
+    `/proc/self/fd` before and after 200 opens; with the mutation it printed `expected 19, got
+    219`.
+  - Every entry sent down the `DT_UNKNOWN` branch (`fstatat` instead of `d_type`): the suite
+    passed unchanged, so the fallback gives the same kinds. No common file system reaches that
+    branch, so this is the only check it has.
+- Tests (the committed tree 08d1fa0 in the worktree, and again in a fresh clone of it with no
+  `.lake`, which is the done-when clause for the shim):
+  - `lake build` in the fresh clone: `Built leangrep/leangrep_os.o`, `Built
+    leangrep/leangrep_os.static`, `Build completed successfully (366 jobs).` (31 s on 32 cores);
+    `nm` finds the five `leangrep_os_*` symbols in `leangrep_test` and none in `leangrep` (the
+    static library is linked only when code calls it: P11.15c makes `leangrep` call it). In the
+    worktree: `Build completed successfully (366 jobs).`
+  - `lake test` (both trees): exit 0, 48 suites, no `FAIL` line; 101,241 passed, 0 failed, 2,846
+    skipped in all (101,158 before, +83). `os: 194 passed, 0 failed, 0 skipped`; `flags: 1809`,
+    `flags-hiargs: 208`, `flags-config: 21`, `flags-parse: 101`, `walkdir: 201`. Skips unchanged:
+    `regex: 20670 passed, 0 failed, 2800 skipped`, `automata-determinize: 4255 passed, 0 failed,
+    46 skipped`.
+  - `scripts/difftest.sh` (both trees): `difftest: 2096 passed, 0 failed` (as before: nothing calls
+    the new functions yet, so this shows only that the new build left every behaviour alone).
+  - `scripts/lint.sh` (both trees): `lint: ok`.
+- Not done, open problems:
+  - A path argument with a code point from U+10FF80 to U+10FFFF in it still fails to open until
+    P11.15c: the walker and the searcher open by `IO.FS.Handle.mk` and this task wired nothing
+    (PLAN.md: P11.15b changes no caller). `Os.IO.openRead` opens such a path now (tested with the
+    file named U+10FFFF).
+  - Known limit in the shim (D-030, `-- ponytail:` in the C file): a `DT_UNKNOWN` entry whose
+    `lstat` fails fails the whole listing, where walkdir fails that entry. Nothing on this machine
+    reaches it.
+  - `/proc/self/fd` is needed for the shim's open (Linux only, D-014). An escape-free path never
+    uses it.
+- Stubs: none. Performance notes: the "Walker stats" note says the FFI now exists and P11.15d
+  moves the walker onto `d_type`. No decision beyond A-18's application (D-030), tier or "done
+  when" line was changed.
+- Merge notes for whoever merges with the P11.14 track: shared lines are the Phases row of PLAN.md
+  (also edited in session 111), and `DECISIONS.md` after D-028's "Parallel runs" paragraph (this
+  entry's D-030 sits where the other track's D-029 will: keep both). This entry takes the number
+  112; renumber it if the P11.14 track also used 112. Nothing in P11.14 touches `lakefile.lean`; a
+  merge brings `lakefile.lean` and the C compiler requirement into that worktree. The checked-in
+  `lakefile.toml` is deleted, so a merge that edits it conflicts: P11.14 does not.
+- Next: **P11.15c** (paths given on the command line: `searchPath`, a root's metadata,
+  `patternsFromPath`, `RIPGREP_CONFIG_PATH`, the printers' path bytes; rgtest `r210`), then
   P11.15d. P11.14a and P11.14b are the other track. Q-11 and Q-15 are still open.

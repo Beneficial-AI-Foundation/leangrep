@@ -118,7 +118,7 @@ encoding stays out of scope (`--encoding`).
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14a and P11.14b open; P11.15a done, P11.15b to P11.15d open (Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
+| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14a and P11.14b open; P11.15a and P11.15b done, P11.15c and P11.15d open (Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -3160,7 +3160,7 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
   unchanged, and the positional pattern is covered by `later-nonutf8.sh`. See PROGRESS.md
   session 111.
 
-### P11.15b `[ ]` The OS layer: listing and opening by bytes (option A or B)
+### P11.15b `[x]` The OS layer: listing and opening by bytes (option A or B)
 - Depends on: P11.15a, and Q-16 answered A or B.
 - What `Leangrep/Os/IO.lean` gains (the same signatures under A and B; every path is an
   escaped `String`, and a path without escapes may go to the standard library):
@@ -3189,6 +3189,18 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
   `realPath`, and the escaped names round-tripping.
 - Done when: `lake test -- os` prints 0 failed with those checks; `lake build` builds the shim
   under option A from a clean `.lake`; and the four commands pass.
+- **Done in session 112** (option A). Every clause held: `lake test -- os` prints `os: 194
+  passed, 0 failed, 0 skipped` (111 before, 83 new); `lake build` from a fresh clone of the
+  commit (no `.lake`) builds `leangrep_os.o` and the static library and prints `Build completed
+  successfully (366 jobs).`; the four commands pass (`scripts/difftest.sh` prints `2096 passed,
+  0 failed`: nothing calls the new functions yet). Differences from the text above: `openRead`
+  opens a path with no escape character (and no NUL) with `IO.FS.Handle.mk`, so an ordinary file
+  costs no extra `open` and needs no `/proc`; `readDir`, `metadata`, `symlinkMetadata` and
+  `realPath` always use the shim (one code path, compared with the standard library by the
+  tests); `openReadShim` is public for the tests; the shim has `close` (Lean opens `/proc/self/fd/<n>` itself, so the
+  descriptor outlives `open`) and one `stat` with a `follow` flag for `stat` and `lstat`; the shim returns flat bytes and Lean builds `Metadata` (no Lean
+  object layout in C); a NUL in a path is `invalid argument`; lint also lets `Os/IO.lean` use
+  `opaque`. The ABI facts and these choices are D-030. See PROGRESS.md session 112.
 
 ### P11.15c `[ ]` Paths given on the command line (option A or B)
 - Depends on: P11.15b.
