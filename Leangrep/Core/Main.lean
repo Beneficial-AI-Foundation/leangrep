@@ -15,7 +15,9 @@ Deliberate differences from the Rust:
   and `files` catch it where Rust matches on `BrokenPipe`, and `main` catches the rest, as
   `main.rs` does. Lean reports `EPIPE` as `resourceVanished` with code 32
   (`Cli.isBrokenPipe`).
-- `sort` over haystacks waits for P11.9: `checkSupported` rejects `--sort` and `--sortr` first.
+- The walk's haystacks are a `Haystacks` value that `next` steps, where Rust has an iterator
+  (`filter_map` over the walk, then `args.sort(...)`): `Haystacks.new` collects and sorts the
+  walk first when `HiArgs.sortCollects` says so, as `sort` does, and otherwise streams it.
 - Times come from `IO.monoNanosNow` as nanoseconds (`started_at` is one), and the statistics go to
   the stream the printer writes to (Rust's `searcher.printer().get_mut()`); an error writing
   them is ignored, as Rust's `let _ =` does.
@@ -58,11 +60,45 @@ def printStats (mode : SearchMode) (stats : Printer.Stats) (started : Nat)
 {elapsed.fractionalSeconds} seconds total
 ".toUTF8
 
+/-- What `args.walk_builder()?.build().filter_map(build_from_result)` and then `args.sort(..)`
+give: the haystacks to search, in order. The walk's errors are printed as they are met, so
+for a sorted walk, all of them before the first haystack. -/
+inductive Haystacks where
+  | walk (walk : Ignore.Walk) (builder : HaystackBuilder)
+  | sorted (rest : List Haystack)
+
+namespace Haystacks
+
+/-- `Iterator::next`. -/
+partial def next : Haystacks → IO (Option Haystack × Haystacks)
+  | .sorted [] => return (none, .sorted [])
+  | .sorted (h :: rest) => return (some h, .sorted rest)
+  | .walk w builder => do
+    let (result, w) ← w.next
+    let some result := result | return (none, .walk w builder)
+    match ← builder.buildFromResult result with
+    | some h => return (some h, .walk w builder)
+    | none => next (.walk w builder)
+
+/-- The walk, collected and sorted if `sort` reorders it. -/
+def new (args : HiArgs) : IO Haystacks := do
+  let builder := args.haystackBuilder
+  let mut haystacks := Haystacks.walk (← buildWalk args) builder
+  unless args.sortCollects do return haystacks
+  let mut all := #[]
+  repeat
+    let (next, rest) ← haystacks.next
+    haystacks := rest
+    let some h := next | break
+    all := all.push h
+  return .sorted (← args.sortHaystacks all).toList
+
+end Haystacks
+
 /-- `search`: search every haystack the walk yields, in order. -/
 def search (args : HiArgs) (mode : SearchMode) : ExceptT String IO Bool := do
   let startedAt ← IO.monoNanosNow
-  let haystackBuilder := args.haystackBuilder
-  let mut walk ← buildWalk args
+  let mut haystacks ← Haystacks.new args
   let mut matched := false
   let mut searched := false
   let mut stats := args.stats
@@ -71,10 +107,9 @@ def search (args : HiArgs) (mode : SearchMode) : ExceptT String IO Bool := do
   let printer ← ExceptT.mk (pure (args.printer mode { ansi := wtr.ansi }))
   let mut searcher := args.searchWorker matcher args.searcher printer wtr
   repeat
-    let (next, walk') ← walk.next
-    walk := walk'
-    let some result := next | break
-    let some haystack ← haystackBuilder.buildFromResult result | continue
+    let (next, haystacks') ← haystacks.next
+    haystacks := haystacks'
+    let some haystack := next | break
     searched := true
     let result ← ExceptT.lift <|
       try (Except.ok <$> searcher.search haystack) catch e => pure (.error e)
@@ -101,16 +136,14 @@ def search (args : HiArgs) (mode : SearchMode) : ExceptT String IO Bool := do
 
 /-- `files`: print every haystack the walk yields. -/
 def files (args : HiArgs) : ExceptT String IO Bool := do
-  let haystackBuilder := args.haystackBuilder
-  let mut walk ← buildWalk args
+  let mut haystacks ← Haystacks.new args
   let mut matched := false
   let wtr ← args.stdout
   let pathPrinter := args.pathPrinterBuilder.build { ansi := wtr.ansi }
   repeat
-    let (next, walk') ← walk.next
-    walk := walk'
-    let some result := next | break
-    let some haystack ← haystackBuilder.buildFromResult result | continue
+    let (next, haystacks') ← haystacks.next
+    haystacks := haystacks'
+    let some haystack := next | break
     matched := true
     if args.quitAfterMatch then break
     try wtr.write (pathPrinter.write haystack.path).wtr.bytes

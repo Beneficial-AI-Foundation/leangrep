@@ -204,6 +204,15 @@ scratch
 file foo 'test'
 t -q test
 
+# rgtest!(r391)
+scratch
+mkdir "$dir/.git"
+file lock ''
+file bar.py ''
+file .git/packed-refs ''
+file .git/description ''
+t --no-ignore --hidden --follow --files --glob '!{.git,node_modules,plugged}/**' --glob '*.{js,json,php,md,styl,scss,sass,pug,html,config,py,cpp,c,go,hs}'
+
 # rgtest!(r405)
 scratch
 file foo/bar/file1.txt 'test'
@@ -276,6 +285,14 @@ file input.txt '
 test
 '
 t --color ansi --colors path:none --colors line:none --colors match:fg:red --colors match:style:nobold --line-number '^$' input.txt
+
+# rgtest!(r693_context_in_contextless_mode)
+scratch
+file foo 'xyz
+'
+file bar 'xyz
+'
+t -C1 -c --sort-files xyz
 
 # rgtest!(r807)
 scratch
@@ -442,6 +459,22 @@ e
 '
 t -A2 -m1 d foo
 
+# rgtest!(r1389_bad_symlinks_no_biscuit)
+scratch
+mkdir "$dir/mydir"
+file mydir/file.txt test
+ln -s "$dir/mydir" "$dir/mylink"
+t test --no-ignore --sort path mylink
+
+# rgtest!(r1446_respect_excludes_in_worktree)
+scratch
+file repo/.git/info/exclude ignored
+file repo/.git/worktrees/repotree/commondir ../..
+file repotree/.git 'gitdir: repo/.git/worktrees/repotree'
+file repotree/ignored ''
+file repotree/not-ignored ''
+t --sort path --files repotree
+
 # rgtest!(r1537)
 scratch
 file foo 'abc;de,fg'
@@ -555,6 +588,16 @@ b=one
 });
 '
 t --line-number --multiline --only-matching --replace '${value}' '^(?P<indent>\s*)a=(?P<value>(?ms:[(].*?[)])|.*?)$' test
+
+# rgtest!(r2198)
+scratch
+file .ignore a
+file .rgignore b
+file a ''
+file b ''
+file c ''
+t --files --sort path
+t --files --sort path --no-ignore-dot
 
 # rgtest!(r2208)
 scratch

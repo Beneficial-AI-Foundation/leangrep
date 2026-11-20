@@ -312,7 +312,7 @@ def fixedStrings : Flag where
   docShort := "Treat all patterns as literals."
   update v args := .ok { args with fixedStrings := v.unwrapSwitch }
 
-/-- `--follow` (later or skip tier: rejected after parsing) -/
+/-- `--follow` -/
 def follow : Flag where
   isSwitch := true
   nameShort := some 'L'
@@ -320,8 +320,7 @@ def follow : Flag where
   nameNegated := some "no-follow"
   docCategory := .filter
   docShort := "Follow symbolic links."
-  supported := false
-  update _ args := .ok args -- STUB (P11.9): the flag is rejected until then
+  update v args := .ok { args with follow := v.unwrapSwitch }
 
 /-- `--generate` (later or skip tier: rejected after parsing) -/
 def generate : Flag where
@@ -551,15 +550,14 @@ def maxDepth : Flag where
   docShort := "Descend at most NUM directories."
   update v args := do return { args with maxDepth := some (← convert.usize v.unwrapValue) }
 
-/-- `--max-filesize` (later or skip tier: rejected after parsing) -/
+/-- `--max-filesize` -/
 def maxFilesize : Flag where
   isSwitch := false
   nameLong := "max-filesize"
   docVariable := some "NUM+SUFFIX?"
   docCategory := .filter
   docShort := "Ignore files larger than NUM in size."
-  supported := false
-  update _ args := .ok args -- STUB (P11.9): the flag is rejected until then
+  update v args := do return { args with maxFilesize := some (← convert.humanReadableU64 v.unwrapValue) }
 
 /-- `--mmap` -/
 def mmap : Flag where
@@ -885,17 +883,28 @@ def smartCase : Flag where
   docShort := "Smart case search."
   update _ args := .ok { args with case := .smart }
 
-/-- `--sort-files` (later or skip tier: rejected after parsing) -/
+/-- `--sort-files` -/
 def sortFiles : Flag where
   isSwitch := true
   nameLong := "sort-files"
   nameNegated := some "no-sort-files"
   docCategory := .output
   docShort := "(DEPRECATED) Sort results by file path."
-  supported := false
-  update _ args := .ok args -- STUB (P11.9): the flag is rejected until then
+  update v args :=
+    .ok { args with sort := if v.unwrapSwitch then some { reverse := false, kind := .path } else none }
 
-/-- `--sort` (later or skip tier: rejected after parsing) -/
+/-- The `match` that `Sort::update` and `Sortr::update` each write out: `none` for the choice
+`none` (it clears the sort), else the kind. Rust has it twice; here it is one function. -/
+def sortModeKind (choice : String) : Except String (Option SortModeKind) :=
+  match choice with
+  | "none" => .ok none
+  | "path" => .ok (some .path)
+  | "modified" => .ok (some .lastModified)
+  | "accessed" => .ok (some .lastAccessed)
+  | "created" => .ok (some .created)
+  | unk => .error s!"choice '{unk}' is unrecognized"
+
+/-- `--sort` -/
 def sort : Flag where
   isSwitch := false
   nameLong := "sort"
@@ -903,10 +912,11 @@ def sort : Flag where
   docCategory := .output
   docShort := "Sort results in ascending order."
   docChoices := #["none", "path", "modified", "accessed", "created"]
-  supported := false
-  update _ args := .ok args -- STUB (P11.9): the flag is rejected until then
+  update v args := do
+    let kind ← sortModeKind v.unwrapValue
+    return { args with sort := kind.map fun kind => { reverse := false, kind } }
 
-/-- `--sortr` (later or skip tier: rejected after parsing) -/
+/-- `--sortr` -/
 def sortr : Flag where
   isSwitch := false
   nameLong := "sortr"
@@ -914,8 +924,9 @@ def sortr : Flag where
   docCategory := .output
   docShort := "Sort results in descending order."
   docChoices := #["none", "path", "modified", "accessed", "created"]
-  supported := false
-  update _ args := .ok args -- STUB (P11.9): the flag is rejected until then
+  update v args := do
+    let kind ← sortModeKind v.unwrapValue
+    return { args with sort := kind.map fun kind => { reverse := true, kind } }
 
 /-- `--stats` -/
 def stats : Flag where

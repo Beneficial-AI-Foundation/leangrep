@@ -2223,7 +2223,7 @@ just before the closing `]`, with a comment naming the task); keeps every case f
 before passing. Every "seen on rg" below was run in session 102 the way `scripts/difftest.sh`
 runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless stated).
 
-### P11.9a `[ ]` Walker options: `-L`, `--max-filesize`, `--sort`, `--sortr`, `--sort-files`
+### P11.9a `[x]` Walker options: `-L`, `--max-filesize`, `--sort`, `--sortr`, `--sort-files`
 - Depends on: P9.5 (done). Nothing else: the walker options exist (P8.5).
 - Flags: `-L/--follow` (`--no-follow`), `--max-filesize`, `--sort`, `--sortr`, `--sort-files`
   (`--no-sort-files`).
@@ -2341,6 +2341,13 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
   `0 failed`; `flags` and `flags-hiargs` pass the tests above; `scripts/difftest.sh` over all
   files prints `0 failed` (the `later.sh` failure is gone with the file); the TESTING.md row
   exists; the P11.9 `STUB` row of PROGRESS.md is gone.
+- Note (session 103, run in a parallel worktree, A-16): `later-walk.sh` has 179 cases. The
+  plan's `-L --no-messages` case is not in it: the flag is P11.11b's, which this worktree does
+  not have; it stays in P11.13's `later-sweep.sh`, where it is already listed, and a comment in
+  `later-walk.sh` says so. `HiArgs.sort` is `sortHaystacks` (a structure field is called
+  `sort`), with `sortCollects` and the pure `pathCmp`; `Core/Main.lean` gets a `Haystacks` value
+  that `next` steps, where Rust has an iterator. All 19 rgtests are ported at their source
+  positions (24 commands: `misc.rs` 10, `feature.rs` 4, `regression.rs` 6, `binary.rs` 4).
 
 ### P11.9b `[ ]` walkdir's own tests
 - Depends on: P8.5 (done). It tests `Leangrep/Walkdir.lean` directly, so it needs nothing of

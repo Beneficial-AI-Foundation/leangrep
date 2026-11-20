@@ -662,6 +662,72 @@ def test_trace : TestM Unit := do
   parsesTo n ["--trace"] (·.logging) (some .trace)
   parsesTo n ["--debug", "--trace"] (·.logging) (some .trace)
 
+-- P11.9a: `-L`, `--max-filesize`, `--sort-files`, `--sort`, `--sortr`, with Rust's tests.
+
+def test_follow : TestM Unit := do
+  let n := "test_follow"
+  parsesTo n [] (·.follow) false
+  parsesTo n ["--follow"] (·.follow) true
+  parsesTo n ["-L"] (·.follow) true
+  parsesTo n ["-L", "--no-follow"] (·.follow) false
+  parsesTo n ["--no-follow", "-L"] (·.follow) true
+
+def test_max_filesize : TestM Unit := do
+  let n := "test_max_filesize"
+  parsesTo n [] (·.maxFilesize) none
+  parsesTo n ["--max-filesize", "1024"] (·.maxFilesize) (some 1024)
+  parsesTo n ["--max-filesize", "1K"] (·.maxFilesize) (some 1024)
+  parsesTo n ["--max-filesize", "1K", "--max-filesize=1M"] (·.maxFilesize) (some (1024 * 1024))
+  -- Ours: the sizes rg 15.2.0 accepts and rejects (PLAN.md P11.9a).
+  parsesTo n ["--max-filesize", "0"] (·.maxFilesize) (some 0)
+  parsesTo n ["--max-filesize", "2G"] (·.maxFilesize) (some (2 * 1024 ^ 3))
+  parsesTo n ["--max-filesize", "18446744073709551615"] (·.maxFilesize) (some (2 ^ 64 - 1))
+  for bad in ["45k", "", "1T", "K", "-1", "44444444444444444444", "34359738368G", "1 K"] do
+    parseErr n ["--max-filesize", bad]
+
+def test_sort_files : TestM Unit := do
+  let n := "test_sort_files"
+  let sort (reverse : Bool) (kind : SortModeKind) : Option SortMode := some { reverse, kind }
+  parsesTo n [] (·.sort) none
+  parsesTo n ["--sort-files"] (·.sort) (sort false .path)
+  parsesTo n ["--sort-files", "--no-sort-files"] (·.sort) none
+  parsesTo n ["--sort", "created", "--sort-files"] (·.sort) (sort false .path)
+  parsesTo n ["--sort-files", "--sort", "created"] (·.sort) (sort false .created)
+  parsesTo n ["--sortr", "created", "--sort-files"] (·.sort) (sort false .path)
+  parsesTo n ["--sort-files", "--sortr", "created"] (·.sort) (sort true .created)
+  parsesTo n ["--sort=path", "--no-sort-files"] (·.sort) none
+  parsesTo n ["--sortr=path", "--no-sort-files"] (·.sort) none
+
+def test_sort : TestM Unit := do
+  let n := "test_sort"
+  let sort (kind : SortModeKind) : Option SortMode := some { reverse := false, kind }
+  parsesTo n [] (·.sort) none
+  parsesTo n ["--sort", "path"] (·.sort) (sort .path)
+  parsesTo n ["--sort", "path", "--sort=created"] (·.sort) (sort .created)
+  parsesTo n ["--sort=none"] (·.sort) none
+  parsesTo n ["--sort", "path", "--sort=none"] (·.sort) none
+  -- Ours: every choice, and the ones that are not.
+  parsesTo n ["--sort", "modified"] (·.sort) (sort .lastModified)
+  parsesTo n ["--sort", "accessed"] (·.sort) (sort .lastAccessed)
+  for bad in ["bogus", "Path", "", "path ", "none,path"] do
+    parseErr n ["--sort", bad]
+
+def test_sortr : TestM Unit := do
+  let n := "test_sortr"
+  let sort (reverse : Bool) (kind : SortModeKind) : Option SortMode := some { reverse, kind }
+  parsesTo n [] (·.sort) none
+  parsesTo n ["--sortr", "path"] (·.sort) (sort true .path)
+  parsesTo n ["--sortr", "path", "--sortr=created"] (·.sort) (sort true .created)
+  parsesTo n ["--sortr=none"] (·.sort) none
+  parsesTo n ["--sortr", "path", "--sortr=none"] (·.sort) none
+  parsesTo n ["--sort=path", "--sortr=path"] (·.sort) (sort true .path)
+  parsesTo n ["--sortr=path", "--sort=path"] (·.sort) (sort false .path)
+  -- Ours: every choice, and the ones that are not.
+  parsesTo n ["--sortr", "modified"] (·.sort) (sort true .lastModified)
+  parsesTo n ["--sortr", "accessed"] (·.sort) (sort true .lastAccessed)
+  for bad in ["bogus", "Path", "", "path ", "none,path"] do
+    parseErr n ["--sortr", bad]
+
 /-! P9.3: every flag name is known; later- and skip-tier flags are rejected after parsing. -/
 
 /-- The long names of Rust's `FLAGS`, in its order, copied from `defs.rs`. -/
@@ -706,6 +772,8 @@ def laterLongNames : List String := ["byte-offset", "color", "colors", "context-
   "block-buffered", "line-buffered", "no-config", "no-ignore-messages", "no-messages",
   -- P11.12
   "debug", "trace",
+  -- P11.9a
+  "follow", "max-filesize", "sort", "sort-files", "sortr",
 ]
 
 def accepted (args : List String) : Bool :=
@@ -739,9 +807,10 @@ def unsupported_rejected : TestM Unit := do
   -- Every name of every core flag is accepted (-h and -V are special modes).
   for f in Defs.FLAGS do
     if !f.supported then continue
-    -- A value every flag takes, but for the two that check theirs while parsing.
-    let value := if f.isSwitch then [] else
-      [match f.nameLong with | "color" => "always" | "colors" => "match:none" | _ => "1"]
+    -- A value every flag takes, but for those that check theirs while parsing.
+    let pick : String → String
+      | "color" => "always" | "colors" => "match:none" | "sort" | "sortr" => "path" | _ => "1"
+    let value := if f.isSwitch then [] else [pick f.nameLong]
     let forms := (f.nameLong :: f.aliases.toList).map (fun l => s!"--{l}" :: value)
       ++ (f.nameShort.toList.map fun c => s!"-{c}" :: value)
       ++ (f.nameNegated.toList.map fun l => [s!"--{l}"])
@@ -954,6 +1023,11 @@ def run : TestM Unit := do
   test_vimgrep
   test_with_filename
   test_with_filename_no
+  test_follow
+  test_max_filesize
+  test_sort_files
+  test_sort
+  test_sortr
   all_flags_known
   unsupported_rejected
   help_and_version
