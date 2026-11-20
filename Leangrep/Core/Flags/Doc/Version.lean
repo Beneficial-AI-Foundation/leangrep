@@ -11,7 +11,7 @@ Deliberate differences from the Rust (D-015, A-3: our own `--version` text):
 -/
 namespace Leangrep.Core.Flags.Doc.Version
 
-/-- `generate_digits`: the numerical part of the version. Keep in step with `lakefile.toml`. -/
+/-- `generate_digits`: the numerical part of the version. Keep in step with `lakefile.lean`. -/
 def generateDigits : String := "0.1.0"
 
 /-- `generate_short`. -/

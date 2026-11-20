@@ -2,6 +2,7 @@ import Leangrep.GrepRegex
 import Leangrep.Printer.Counter
 import Leangrep.Printer.Path
 import Leangrep.Printer.Stats
+import Leangrep.Os
 import Tests.Harness
 
 /-!
@@ -148,6 +149,16 @@ def run : TestM Unit := do
   checkEq "path no separator" ((PrinterPath.new "a/b/c").withSeparator none).asBytes (b "a/b/c")
   checkEq "path custom separator"
     ((PrinterPath.new "a/b\\c").withSeparator (some '\\'.toUInt8)).asBytes (b "a\\b\\c")
+  -- P11.15c: the path is an OS string and the printer writes its bytes (`as_bytes`): a name that
+  -- is not UTF-8 comes out as the bytes it has, a valid U+10FFFF as its four bytes.
+  checkEq "path bytes not UTF-8"
+    (PrinterPath.new (Os.decode (ByteArray.mk #[0x66, 0xFF, 0x2F, 0x80, 0x62]))).asBytes
+    (ByteArray.mk #[0x66, 0xFF, 0x2F, 0x80, 0x62])
+  checkEq "path bytes U+10FFFF" (PrinterPath.new (Os.decode (ByteArray.mk #[0x61, 0xF4, 0x8F, 0xBF, 0xBF]))).asBytes
+    (ByteArray.mk #[0x61, 0xF4, 0x8F, 0xBF, 0xBF])
+  checkEq "path bytes separator over bytes not UTF-8"
+    ((PrinterPath.new (Os.decode (ByteArray.mk #[0x66, 0xFF, 0x2F, 0x62]))).withSeparator
+      (some '#'.toUInt8)).asBytes (ByteArray.mk #[0x66, 0xFF, 0x23, 0x62])
   let pp := ({} : PathPrinterConfig).build {}
   checkEq "path printer default" ((pp.write "a/b").write "c").wtr.bytes (b "a/b\nc\n")
   let pp := ({ separator := some '+'.toUInt8, terminator := 0 } : PathPrinterConfig).build {}

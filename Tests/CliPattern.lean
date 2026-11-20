@@ -1,6 +1,7 @@
 import Leangrep.Cli.Pattern
 import Leangrep.Core.Flags.Parse
 import Tests.Harness
+import Tests.Os
 
 /-!
 Suite `cli-pattern` (PLAN.md P11.11a): the tests of `ripgrep/crates/cli/src/pattern.rs`
@@ -197,11 +198,25 @@ def patterns_from_low_args : TestM Unit := do
     | .ok (pats, _, _) => checkEq s!"{n} not a search" pats.patterns #[]
     | .error e => fail s!"{n} not a search" e
 
+/-- P11.15c: `patterns_from_path` of a path that is not UTF-8 (an OS string), and of one with
+U+10FFFF in it; the fixture of `Tests/Os.lean` holds `foo` and `astral` in them. -/
+def patterns_from_path_os : TestM Unit := do
+  let n := "patterns_from_path_os"
+  Tests.Os.withFixture fun dir => do
+    let p (name : String) := Tests.Os.at_ dir name
+    checkEq s!"{n} foo\\xffbar" (← patternsFromPath (p Tests.Os.nameFoo)) (.ok #["foo"])
+    checkEq s!"{n} U+10FFFF" (← patternsFromPath (p Tests.Os.nameAstral)) (.ok #["astral"])
+    checkEq s!"{n} in d\\x80" (← patternsFromPath (p (Tests.Os.nameD ++ "/in"))) (.ok #["inner"])
+    match ← patternsFromPath (p Tests.Os.nameMissing) with
+    | .ok _ => fail s!"{n} missing" "expected an error"
+    | .error e => check s!"{n} missing" (e.startsWith s!"{p Tests.Os.nameMissing}: ") e
+
 def run : TestM Unit := do
   test_bytes
   lines_without_terminator
   invalid_line
   patterns_from_path
+  patterns_from_path_os
   patterns_from_stdin
   patterns_from_low_args
 

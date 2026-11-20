@@ -127,6 +127,8 @@ import Leangrep.EncodingRs.Handles
 import Leangrep.EncodingRs.Utf16
 import Leangrep.EncodingRs
 import Leangrep.EncodingRsIo
+import Leangrep.Os
+import Leangrep.Os.IO
 
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.

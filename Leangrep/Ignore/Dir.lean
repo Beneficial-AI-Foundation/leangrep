@@ -2,6 +2,7 @@ import Leangrep.Ignore.Api
 import Leangrep.Ignore.Gitignore
 import Leangrep.Ignore.Overrides
 import Leangrep.Ignore.Types
+import Leangrep.Os
 
 /-!
 Port of `ripgrep/crates/ignore/src/dir.rs` (PLAN.md P8.3): `Ignore`, the matcher that stacks
@@ -24,6 +25,10 @@ Deliberate differences from Rust:
   current directory is known, as `build_with_cwd` does.
 - `matched_dir_entry` takes the entry's path and `is_dir` (the `DirEntry` type is in the I/O
   half). `is_hidden` (pathutil.rs, Unix) is `isHidden` here, on the path.
+- Paths are OS strings (D-008, A-18). The first line of a `.git` file or of `commondir` is text
+  (`BufRead::lines`: a line that is not UTF-8 is an error) that becomes a path, so `firstLine`
+  returns its OS string (`Os.decode`): a valid U+10FFFF in it is four escapes, as in a path from
+  an argument, and `Os.encode` gives the bytes back (P11.15d).
 -/
 namespace Leangrep.Ignore
 
@@ -101,7 +106,8 @@ def createGitignore {m : Type → Type} [Monad m] [FileSystem m] (dir dirForIgno
   return (gi, errs.intoErrorOption)
 
 /-- The first line of a file, as `BufRead::lines().next()`: without its `\n` or `\r\n`;
-`none` for an empty file; an I/O error if it is not UTF-8. -/
+`none` for an empty file; an I/O error if it is not UTF-8. The line is a path in both callers
+(`gitdir:` and `commondir`), so it is returned as an OS string. -/
 private def firstLine (bytes : ByteArray) : Except String (Option String) :=
   if bytes.isEmpty then .ok none
   else
@@ -109,7 +115,7 @@ private def firstLine (bytes : ByteArray) : Except String (Option String) :=
     -- A `\r` is dropped only before a `\n`.
     let n := if n < bytes.size && n > 0 && bytes[n - 1]! == 13 then n - 1 else n
     match String.fromUTF8? (bytes.extract 0 n) with
-    | some s => .ok (some s)
+    | some _ => .ok (some (Os.decode (bytes.extract 0 n)))
     | none => .error "stream did not contain valid UTF-8"
 
 /-- `resolve_git_commondir`: the directory holding `info/exclude` for `dir`, which is `.git`

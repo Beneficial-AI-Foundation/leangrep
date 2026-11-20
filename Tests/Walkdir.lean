@@ -1,5 +1,6 @@
 import Leangrep.Walkdir
 import Tests.Harness
+import Tests.Os
 
 /-!
 Suite `walkdir`: the tests of `walkdir-2.5.0/src/tests/recursive.rs` that the port can run
@@ -611,9 +612,108 @@ def tests : List (String × (String → TestM Unit)) := [
   ("regression_skip_current_dir", regressionSkipCurrentDir)
 ]
 
+/-- P11.15c (not a Rust test): a root with a name that is not UTF-8. `DirEntry.fromPath` takes
+its `lstat` by bytes, a directory with such a name is listed by the shim, and a root that is a
+link is followed. The fixture is `Tests/Os.lean`'s. -/
+def nonUtf8Roots : TestM Unit := Tests.Os.withFixture fun dir => do
+  let t := "non_utf8_root"
+  let d := Tests.Os.at_ dir Tests.Os.nameD
+  let r ← runRecursive (WalkDir.new d)
+  r.assertNoErrors t
+  ckEq t "d\\x80 paths" r.sortedPaths [d, d ++ "/in"]
+  ckEq t "d\\x80 types" (r.ents.map (·.ty)).toList [.dir, .file]
+  let r ← runRecursive (WalkDir.new (Tests.Os.at_ dir "lnk"))
+  r.assertNoErrors t
+  ckEq t "link: paths" r.sortedPaths [Tests.Os.at_ dir "lnk", Tests.Os.at_ dir "lnk/in"]
+  ckEq t "link: the root says it is a symlink" (r.ents[0]!.ty) .symlink
+  -- A directory with no escape in its path that holds a valid name with U+10FFFF: the walker gives
+  -- the OS string (four escapes), and the file is found (a regression guard from P11.15c, when
+  -- Lean's `readDir` still listed such a directory and its one-character name had to be turned
+  -- into the OS string).
+  let wd ← IO.FS.createTempDir
+  try
+    IO.FS.writeFile (wd.toString ++ "/a" ++ (Char.ofNat 0x10FFFF).toString ++ "b") ""
+    IO.FS.writeFile (wd.toString ++ "/plain") ""
+    let r ← runRecursive (WalkDir.new wd.toString)
+    r.assertNoErrors t
+    ckEq t "U+10FFFF name: three entries" r.ents.size 3
+    let want := (wd.toString ++ "/a").toUTF8 ++ ByteArray.mk #[0xF4, 0x8F, 0xBF, 0xBF, 0x62]
+    -- The path is the OS string (four escapes), not the one character Lean's `readDir` gave.
+    ck t "U+10FFFF name: the entry's path is its OS string"
+      (r.ents.any fun e => e.path != wd.toString ++ "/a" ++ (Char.ofNat 0x10FFFF).toString ++ "b"
+        && Leangrep.Os.encode e.path == want)
+    ck t "U+10FFFF name: it is a file" (r.ents.any fun e => e.ty == .file && Leangrep.Os.encode e.path == want)
+  finally IO.FS.removeDirAll wd
+  let r ← runRecursive (WalkDir.new (Tests.Os.at_ dir Tests.Os.nameFoo))
+  r.assertNoErrors t
+  ckEq t "file: one entry" (r.ents.map (·.ty)).toList [.file]
+  ckEq t "file: its path" r.paths [Tests.Os.at_ dir Tests.Os.nameFoo]
+  let r ← runRecursive (WalkDir.new (Tests.Os.at_ dir Tests.Os.nameMissing))
+  checkEq (t ++ ": missing") (r.ents.size, r.errs.size) (0, 1)
+
+/-- The names the walker finds in a directory it lists itself (P11.15d), where Lean's `readDir`
+gave a name with U+FFFD and the entry was an error. The first fixture is `Tests/Os.lean`'s. -/
+def nonUtf8Names : TestM Unit := Tests.Os.withFixture fun dir => do
+  let t := "non_utf8_names"
+  let at_ := Tests.Os.at_
+  let r ← runRecursive (WalkDir.new dir)
+  r.assertNoErrors t
+  -- The root, the nine names, `d\x80/in`, and the 1,000 files of `big`.
+  ckEq t "entries" r.ents.size (1 + 9 + 1 + 1000)
+  let ty (p : String) := (r.ents.find? (·.path == at_ dir p)).map (·.ty)
+  ckEq t "foo\\xffbar is a file" (ty Tests.Os.nameFoo) (some .file)
+  ckEq t "d\\x80 is a directory" (ty Tests.Os.nameD) (some .dir)
+  ckEq t "d\\x80/in is a file, found inside it" (ty (Tests.Os.nameD ++ "/in")) (some .file)
+  ckEq t "a link is a link (d_type, not followed)" (ty "lnk") (some .symlink)
+  ckEq t "a link to a file" (ty "oklink") (some .symlink)
+  ckEq t "a dangling link" (ty "dangling") (some .symlink)
+  ckEq t "the name U+10FFFF is a file" (ty Tests.Os.nameAstral) (some .file)
+  ckEq t "a directory" (ty "empty") (some .dir)
+  -- The same names with links followed: `lnk` is a directory and its child is found; the dangling
+  -- link is an error of its own, and the walk goes on.
+  let r ← runRecursive ((WalkDir.new dir).followLinks true)
+  ckEq t "follow: one error (the dangling link)" r.errs.size 1
+  ckEq t "follow: the error is the entry's path"
+    (r.errs.map (·.path)) #[some (at_ dir "dangling")]
+  ck t "follow: lnk/in is found" (r.ents.any (·.path == at_ dir "lnk/in"))
+  ckEq t "follow: lnk is a directory now" ((r.ents.find? (·.path == at_ dir "lnk")).map (·.ty)) (some .dir)
+  ckEq t "follow: foo\\xffbar is still found" (r.ents.any (·.path == at_ dir Tests.Os.nameFoo)) true
+
+/-- Sorted by file name the walker orders each directory's names by their bytes: `x\x80` is below
+`xé` (C3 A9), below `x<U+10FFFF>` (F4 8F BF BF), below `x\xff`, and `xa` is below all of them,
+where the escaped strings would put `xé` first. -/
+def sortByBytes : TestM Unit := do
+  let t := "sort_by_file_name_bytes"
+  let b := Tests.Os.bytes
+  let nm (l : List UInt8) := Leangrep.Os.decode (b l)
+  let names := [nm [0x78, 0x61], nm [0x78, 0x80], nm [0x78, 0xC3, 0xA9], nm [0x78, 0xF4, 0x8F, 0xBF, 0xBF],
+    nm [0x78, 0xFF], nm [0x64, 0x80], nm [0x64, 0xC3, 0xA9]]
+  let wd ← IO.FS.createTempDir
+  let dir := wd.toString
+  try
+    Tests.Os.sh "cd \"$1\"; for n in 'xa' 'x\\200' 'x\\303\\251' 'x\\364\\217\\277\\277' 'x\\377'; do : > \"$(printf \"$n\")\"; done; for n in 'd\\200' 'd\\303\\251'; do mkdir \"$(printf \"$n\")\"; : > \"$(printf \"$n\")/a\"; : > \"$(printf \"$n\")/b\"; done" dir
+    let r ← runRecursive ((WalkDir.new dir).sortByFileName true)
+    r.assertNoErrors t
+    -- Depth first, each directory in byte order: the root, `d\x80` and its children, `dé` and its
+    -- children, then `xa`, `x\x80`, `xé`, `x<U+10FFFF>`, `x\xff`.
+    let j := Tests.Os.at_
+    ckEq t "order of the walk" r.paths
+      [dir, j dir (names[5]!), j (j dir names[5]!) "a", j (j dir names[5]!) "b",
+       j dir (names[6]!), j (j dir names[6]!) "a", j (j dir names[6]!) "b",
+       j dir names[0]!, j dir names[1]!, j dir names[2]!, j dir names[3]!, j dir names[4]!]
+    -- Not sorted, the same entries.
+    let u ← runRecursive (WalkDir.new dir)
+    ckEq t "the unsorted walk finds the same entries"
+      (u.paths.toArray.qsort (Leangrep.Os.cmp · · == .lt)) (r.paths.toArray.qsort (Leangrep.Os.cmp · · == .lt))
+  finally Tests.Os.sh "rm -rf -- \"$1\"" dir
+
+
 def run : TestM Unit := do
   for (name, test) in tests do
     test name
   ckEq "walkdir" "tests ported" tests.length 37
+  nonUtf8Roots
+  nonUtf8Names
+  sortByBytes
 
 end Tests.Walkdir

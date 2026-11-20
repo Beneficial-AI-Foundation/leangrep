@@ -170,6 +170,13 @@ scratch
 file foo/bar.txt 'test'
 t test -g '*.txt'
 
+# rgtest!(r210)
+# The name `foo\xffbar` is not UTF-8 (Rust: `OsStr::from_bytes`); the argument and the file
+# are the same bytes, and rg prints them back (P11.15c).
+scratch
+file $'foo\377bar' 'test'
+t -H test $'foo\377bar'
+
 # rgtest!(r228)
 scratch
 mkdir "$dir/foo"

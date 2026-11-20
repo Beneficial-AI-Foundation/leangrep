@@ -1,5 +1,7 @@
 import Leangrep.Printer.Color
 import Leangrep.Cli.Escape
+import Leangrep.Os
+import Leangrep.Os.IO
 
 /-!
 Port of `ripgrep/crates/core/flags/lowargs.rs`: the low-level arguments, one field per flag,
@@ -7,14 +9,17 @@ filled in by each flag's `update` (`Defs.lean`) as the parser (`Parse.lean`) mee
 
 Deliberate differences from the Rust:
 
-- Positional arguments, patterns and paths are `String` (D-008).
 - Fields of skip-tier flags (SCOPE.md) are left out, since nothing can set them: `encoding`,
   `engine`, `hostname_bin`, `hyperlink_format`, `one_file_system`, `pre`, `pre_glob`,
   `search_zip`. So are `EncodingMode` and `EngineChoice`.
-- The separators' `new` cannot fail: Rust's "separator must be valid UTF-8" error is for an
-  `OsStr` that is not, and the value here is a `String` (D-008, A-8).
+- Positional arguments, flag values and the separators' input are OS strings (`Leangrep.Os`:
+  D-008 as amended by A-18), as Rust's are `OsStr`s. The separators' `new` fails as Rust's does,
+  with "separator must be valid UTF-8 (use escape sequences to provide a separator that is not
+  valid UTF-8)", for a value `Os.toStr?` rejects.
 - `SortMode::supported` is in `IO` and returns its error as an `Except` value. It reads the
-  metadata of `IO.appPath` where Rust reads `current_exe()`'s. Lean's `IO.FS.Metadata` has no
+  metadata of `/proc/self/exe` (Linux only, D-014; by bytes, through `Os.IO`, so an executable at
+  a path that is not UTF-8 works: `IO.appPath` is lossy) where Rust reads `current_exe()`'s, which
+  is that link's target (a deleted executable is the one case that differs). Lean's `IO.FS.Metadata` has no
   creation time, so `created` always takes Rust's own branch for a system without one (D-027).
 -/
 namespace Leangrep.Core.Flags
@@ -121,8 +126,16 @@ structure ContextSeparator where
   sep : Option ByteArray := some "--".toUTF8
   deriving Inhabited
 
-/-- The separator `s`, with its escape sequences unescaped. -/
-def ContextSeparator.new (s : String) : ContextSeparator := { sep := some (Cli.unescape s) }
+/-- The message of the three separators' `new` for a value that is not UTF-8. -/
+def separatorNotUtf8 : String :=
+  "separator must be valid UTF-8 (use escape sequences to provide a separator that is not \
+   valid UTF-8)"
+
+/-- The separator `os`, with its escape sequences unescaped. -/
+def ContextSeparator.new (os : String) : Except String ContextSeparator :=
+  match Os.toStr? os with
+  | some s => .ok { sep := some (Cli.unescape s) }
+  | none => .error separatorNotUtf8
 def ContextSeparator.disabled : ContextSeparator := { sep := none }
 def ContextSeparator.intoBytes (s : ContextSeparator) : Option ByteArray := s.sep
 
@@ -134,8 +147,15 @@ structure FieldMatchSeparator where
   sep : ByteArray := ":".toUTF8
   deriving Inhabited
 
-def FieldContextSeparator.new (s : String) : FieldContextSeparator := { sep := Cli.unescape s }
-def FieldMatchSeparator.new (s : String) : FieldMatchSeparator := { sep := Cli.unescape s }
+def FieldContextSeparator.new (os : String) : Except String FieldContextSeparator :=
+  match Os.toStr? os with
+  | some s => .ok { sep := Cli.unescape s }
+  | none => .error separatorNotUtf8
+
+def FieldMatchSeparator.new (os : String) : Except String FieldMatchSeparator :=
+  match Os.toStr? os with
+  | some s => .ok { sep := Cli.unescape s }
+  | none => .error separatorNotUtf8
 
 inductive LoggingMode where
   | debug | trace
@@ -162,9 +182,10 @@ structure SortMode where
 /-- `SortMode::supported`: whether this system can sort by the chosen criterion; if not, the
 error says why. The times are read from the metadata of the running executable, as a check
 that the file system keeps them. -/
-def SortMode.supported (self : SortMode) : IO (Except String Unit) := do
+def SortMode.supported (self : SortMode) (exe : String := "/proc/self/exe") :
+    IO (Except String Unit) := do
   let probe (what : String) : IO (Except String Unit) := do
-    match ← (do let _ ← (← IO.appPath).metadata : IO Unit).toBaseIO with
+    match ← (do let _ ← Os.IO.metadata exe : IO Unit).toBaseIO with
     | .ok () => return .ok ()
     | .error err => return .error s!"sorting by {what} isn't supported: {err}"
   match self.kind with

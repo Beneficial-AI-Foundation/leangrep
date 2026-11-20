@@ -118,7 +118,7 @@ encoding stays out of scope (`--encoding`).
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features. P11.1 to P11.14 done (every later-tier flag and UTF-16 transcoding); P11.15a to P11.15d wait for Q-16 | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d, or P11.15a alone under Q-16's option C) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
+| 11 | Later-tier features. P11.1 to P11.15 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -130,8 +130,8 @@ Dependencies between phases: 1 → 2 → 3 → 4 → 5 → 6; 7 needs 3; 8 needs
 14 needs 3; 15 needs 3, and its last task needs 14; 16 needs 15. The remaining Phase 11
 tasks need none of the three, except P11.4b (needs P15.5). P11.9a to P11.12 may run at the
 same time in separate worktrees as their "Parallelism" table says (session 102); P11.13 runs
-after all of them. P11.14a then P11.14b, and P11.15a to P11.15d in order once the user has
-answered DECISIONS.md Q-16; the two tracks may run at the same time (session 110, "Parallelism
+after all of them. P11.14a then P11.14b, and P11.15a to P11.15d in order (the user answered
+DECISIONS.md Q-16 as A-18); the two tracks may run at the same time (session 110, "Parallelism
 (P11.14 and P11.15)").
 
 ---
@@ -3117,7 +3117,11 @@ case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless stated).
 
 ### P11.15: file names and arguments that are not UTF-8
 
-Waits for the user: DECISIONS.md Q-16 (FFI policy) and PR-6. Lean v4.35.0 decodes `main`'s
+**Answered 2026-11-20 (DECISIONS.md A-18, session 113): option A (the C shim) and part 2a (the
+escape inside `String` paths).** Read P11.15b to P11.15d as option A: their option B paragraphs
+and the "Under option C" paragraph below do not apply, and no task splits for part 2b. PR-6 is
+accepted and Q-16 closed. P11.15a applied the answer: part 1's FFI policy has its exception,
+D-008 is amended. What follows is the text written before the answer. Lean v4.35.0 decodes `main`'s
 arguments and `readDir`'s names lossily and has no byte-path API (D-028). PR-6 proposes:
 arguments from `/proc/self/cmdline` (no FFI); listing and opening by a C shim (option A,
 recommended) or subprocesses (B), or not at all (C); and an escape that carries such bytes in
@@ -3135,7 +3139,7 @@ waiting list to "not applicable" in TESTING.md (reason: D-008, A-18), so the tab
 records `-H test foo\xffbar` (rg prints the match, leangrep exits 2) under "Known divergences";
 and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
 
-### P11.15a `[ ]` Arguments that are not UTF-8
+### P11.15a `[x]` Arguments that are not UTF-8
 - Depends on: P9.5 (done) and Q-16's answer (any option, with PR-6 part 2a).
 - Rust: `core/flags/defs.rs` `convert::str` and `convert::string` (`:7580-7592`; `usize` and
   `u64` call `str` first, `:7594-7600`) and every call of them (`grep -n
@@ -3177,8 +3181,20 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
   `0 failed` with at least 15 cases; TESTING.md's "Known divergences" has no row for the
   configuration line, the pattern, `-e` or `-g`; and the four commands pass. Under option C,
   also the extra items above.
+- **Done in session 113** (A-18: option A, part 2a, so none of the option C items). Every clause
+  held: `lake test -- os flags flags-config` print 0 failed (`os` 111, `flags` 1809,
+  `flags-hiargs` 208, `flags-config` 21, `flags-parse` 101, no skips); `later-nonutf8.sh`
+  prints `82 passed, 0 failed`; the three rows are gone from TESTING.md; `scripts/difftest.sh`
+  prints `2096 passed, 0 failed` (2014 + 82). Differences from the text above: `convert.str`
+  and `convert.string` return the text (`Os.toStr?`), not the value, so that a valid argument
+  with U+10FFFF is one character; `parseReader` still returns an error array, always empty on
+  Unix (Rust's type); the number converters and `convert.humanReadableU64` call `str` first, as
+  Rust does (the plan named only `u64` and `usize`); the five skip-tier flags that convert in
+  Rust keep an empty `update` (they are rejected after parsing anyway); `Tests/HiArgs.lean` is
+  unchanged, and the positional pattern is covered by `later-nonutf8.sh`. See PROGRESS.md
+  session 113.
 
-### P11.15b `[ ]` The OS layer: listing and opening by bytes (option A or B)
+### P11.15b `[x]` The OS layer: listing and opening by bytes (option A or B)
 - Depends on: P11.15a, and Q-16 answered A or B.
 - What `Leangrep/Os/IO.lean` gains (the same signatures under A and B; every path is an
   escaped `String`, and a path without escapes may go to the standard library):
@@ -3207,8 +3223,20 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
   `realPath`, and the escaped names round-tripping.
 - Done when: `lake test -- os` prints 0 failed with those checks; `lake build` builds the shim
   under option A from a clean `.lake`; and the four commands pass.
+- **Done in session 114** (option A). Every clause held: `lake test -- os` prints `os: 194
+  passed, 0 failed, 0 skipped` (111 before, 83 new); `lake build` from a fresh clone of the
+  commit (no `.lake`) builds `leangrep_os.o` and the static library and prints `Build completed
+  successfully (366 jobs).`; the four commands pass (`scripts/difftest.sh` prints `2096 passed,
+  0 failed`: nothing calls the new functions yet). Differences from the text above: `openRead`
+  opens a path with no escape character (and no NUL) with `IO.FS.Handle.mk`, so an ordinary file
+  costs no extra `open` and needs no `/proc`; `readDir`, `metadata`, `symlinkMetadata` and
+  `realPath` always use the shim (one code path, compared with the standard library by the
+  tests); `openReadShim` is public for the tests; the shim has `close` (Lean opens `/proc/self/fd/<n>` itself, so the
+  descriptor outlives `open`) and one `stat` with a `follow` flag for `stat` and `lstat`; the shim returns flat bytes and Lean builds `Metadata` (no Lean
+  object layout in C); a NUL in a path is `invalid argument`; lint also lets `Os/IO.lean` use
+  `opaque`. The ABI facts and these choices are D-030. See PROGRESS.md session 114.
 
-### P11.15c `[ ]` Paths given on the command line (option A or B)
+### P11.15c `[x]` Paths given on the command line (option A or B)
 - Depends on: P11.15b.
 - Rust: the places that take a path argument's bytes: `searcher/src/searcher/mod.rs`
   `search_path`; `ignore/src/walk.rs` (a root's metadata, `add_ignore`); `cli/src/pattern.rs`
@@ -3230,8 +3258,36 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
   given as a root (its UTF-8 children are listed by the standard library until P11.15d).
 - Done when: `r210` prints `0 failed`; `later-nonutf8.sh` prints `0 failed` with at least 30
   cases; TESTING.md's table reads `regression.rs` 104 / 0 / 6; and the four commands pass.
+- **Done in session 115** (option A). Every clause held: `scripts/difftest.sh
+  testdata/diff/rgtest-regression.sh` prints `177 passed, 0 failed` with `r210` at its place
+  (the binary of session 114 gave `176 passed, 1 failed`); `later-nonutf8.sh` prints `232 passed,
+  0 failed` (82 + 150 new, every one run on rg first); TESTING.md's table reads `regression.rs`
+  104 / 0 / 6; the four commands pass (see PROGRESS.md session 115 for the counts). Differences
+  from the text above, and what else was wired (the text under-listed the call sites; D-030 lists
+  them all):
+  - Every caller that stats, resolves or reads a path goes through `Os.IO`, the walker's included
+    (plan: P11.15d), because a path can now hold an escape and a *valid* name with U+10FFFF is one:
+    `Walkdir.push` makes the names of Lean's `readDir` OS strings, and a consumer left on the
+    standard library or `toUTF8` broke that name (found by a check after the first version of this
+    task; guarded by the new cases `later-nonutf8.sh` "A valid name with U+10FFFF ... found by the
+    walker"): `Globset.Candidate.new` (`Os.encode`), `skipFilesize`, `pathEquals`, `stdoutHandle`,
+    `checkLoop` and `Ignore/IO/Dir.lean`'s `FileSystem` instance.
+  - `Walkdir.push` lists a directory whose path has an escape character through `Os.IO.readDir`,
+    and every other directory as before: the plan's "its UTF-8 children are listed by the standard
+    library" cannot hold, since Lean's `readDir` cannot open such a root.
+  - Also through `Os.IO`: `Walkdir.DirEntry.fromPath` (every entry's `lstat`), `HiArgs`'
+    `is_one_file` (without it a lone directory root counts as one file and prints no names) and
+    the mtime of `--sort modified`, `Haystack.isDir`, `walkdirIsDir`, `Walk.next`'s `is_dir`,
+    `build`'s `is_file`, and `GitignoreBuilder.addPath` (the reader `--ignore-file` goes through)
+    instead of editing `addIgnore` alone. `Os.IO` gained `getEnvOs` (with the pure
+    `Os.environLookup`) and `isDir`.
+  - `Data.ofPath` is `Data.ofBytes (Os.encode path)`, which is `from_path`'s `to_str`-else-bytes.
+  - Left for P11.15d: names read by Lean's `readDir` from an ordinary directory when they hold a
+    byte that is not UTF-8 (the walker still reports an error for such an entry), listing every
+    directory through the shim (with `d_type`), the byte order of `sort_by_file_name` and
+    `pathCmp`, and the `DT_UNKNOWN` limit of D-030. See PROGRESS.md session 115.
 
-### P11.15d `[ ]` Names read from directories (option A or B)
+### P11.15d `[x]` Names read from directories (option A or B)
 - Depends on: P11.15c.
 - Rust: walkdir's `read_dir` loop and its sort by file name (`OsStr` order); `ignore/src/walk.rs`
   (`skip_entry`, the stdout check, `skip_filesize`); `ignore/src/dir.rs` (reading the ignore
@@ -3251,6 +3307,35 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
   cases; TESTING.md's table reads `json.rs` 8 / 0 / 1 and its waiting list is empty; D-008 has
   no "known divergence" left for names; SCOPE.md's row is marked done; and the four commands
   pass.
+- **Done in session 116** (option A). Every clause held: `scripts/difftest.sh
+  testdata/diff/rgtest-json.sh` prints `10 passed, 0 failed` with `notutf8` before `notutf8_file`;
+  `later-nonutf8.sh` prints `457 passed, 0 failed` (232 + 225 new, 215 of them in the section
+  "P11.15d", every one run on rg first; the plan asked for 15 more and 45 in all); TESTING.md's
+  table reads `json.rs` 9 / 8 / 0 / 1 (that is, 8 ported, 0 waiting, 1 not applicable) and the
+  P11.15 track leaves nothing on the waiting list (the two tests of `feature.rs` that remain wait
+  for P11.14b, the other track); D-008's "known divergence" is struck out and its "still a
+  divergence" bullet is replaced by what P11.15d did; SCOPE.md's row says done; the four commands
+  pass (see PROGRESS.md session 116 for the counts; `scripts/difftest.sh` prints `2473 passed, 0
+  failed`). Differences from the text above:
+  - `Walkdir.lean` lists every directory with `Os.IO.readDirEntries` and takes the types from
+    `d_type`; `Os.IO` gained `readDirEntries`, `parseDirEntries`, `resolveEntries`, `currentDirOs`
+    and the pure `Os.cmp`; the shim reports kind 4 for `DT_UNKNOWN` and Lean `lstat`s that entry,
+    so a failure is the error of that entry (walkdir's behaviour; the limit of D-030 is gone and
+    the C no longer calls `fstatat`). `Globset.lean`, `Ignore/IO/Dir.lean` and the `realPath`s of
+    `Ignore/IO/Walk.lean` were done by P11.15c (it moved their wiring there); this task did not
+    touch `Globset.lean` or `Ignore/IO/Dir.lean`.
+  - Not in the plan's list and edited: `Ignore/IO/Gitignore.lean` and `Ignore/Gitignore.lean` (the
+    environment and git-configuration paths: `HOME`, `XDG_CONFIG_HOME`, `GIT_CONFIG_GLOBAL`,
+    `GIT_CONFIG_SYSTEM`, read through `getEnvOs`; the config files and the `core.excludesFile`
+    check through `Os.IO`; `expand_tilde`'s lossy home; the brief of this task asked for them),
+    and `currentDirOs` replacing `IO.currentDir` in `HiArgs.currentDir`, `WalkConfig.build` and
+    `Gitignore.global`: a probe found that a working directory with such a name and a global
+    gitignore, with an absolute path given, listed files rg ignored (the case file has it), and
+    `SortMode.supported` reading `/proc/self/exe` (`Core/Flags/LowArgs.lean`: `IO.appPath` made
+    `--sort modified` fail for a binary at a path that is not UTF-8), and `Ignore/Dir.lean`
+    (`firstLine`, the `gitdir:` and `commondir` lines of a linked worktree, which are paths). The
+    `Os.lean`/`Os/IO.lean`/`c/leangrep_os.c` edits are the listing and the sort. D-030 lists all
+    of it.
 
 - **P11.16 Reverse Thompson compiler: moved to P14.1 (session 80, A-12).** It was P3.6b
   before (A-9). Phase 14 has the task, with a full description and a second task, P14.2. Done.

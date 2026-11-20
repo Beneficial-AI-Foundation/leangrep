@@ -1,5 +1,6 @@
 import Leangrep.Ignore.IO.Walk
 import Tests.Harness
+import Tests.Os
 
 /-!
 Suite `walk`: the tests of `ripgrep/crates/ignore/src/walk.rs`, with Rust's names, over
@@ -9,6 +10,9 @@ out of scope). Besides the eleven PLAN.md P8.5 names, the walker options are por
 Not ported: `same_file_system` (never, D-014) and `no_read_permissions` (needs an unreadable
 `/root`, and its check is that `/root` itself is yielded, which `extras` covers with a
 directory made unreadable).
+
+P11.15c adds `nonUtf8Roots` (not a Rust test): roots and an explicit ignore file whose names
+are not UTF-8, made by the fixture of `Tests/Os.lean`.
 -/
 namespace Tests.Walk
 open Tests
@@ -260,6 +264,45 @@ def pathEqualsDangling : TestM Unit := withTmp fun td => do
   check "path_equals self loop" ((← pathEquals (ent "self") stdout) matches .ok false)
   check "path_equals same file" ((← pathEquals (ent "f") stdout) matches .ok true)
 
+/-- P11.15c: a root, and an `add_ignore` file, with a name that is not UTF-8 (`Os.decode`d
+bytes). The walk finds the root's children by their own names, a root that is a link is
+followed, and the ignore file is read: `foo\xffbar` of the fixture holds `foo`. -/
+def nonUtf8Roots : TestM Unit := Tests.Os.withFixture fun dir => do
+  let d := Tests.Os.at_ dir Tests.Os.nameD
+  -- A directory `d\x80`, listed through the shim because Lean's `readDir` cannot open it.
+  assertPaths "non-UTF-8 root: d\\x80" dir (builder d) [Tests.Os.nameD, j Tests.Os.nameD "in"]
+  -- The link `lnk` to it: the root is followed, and its children found through the link.
+  assertPaths "non-UTF-8 root: link to d\\x80" dir (builder (Tests.Os.at_ dir "lnk"))
+    ["lnk", "lnk/in"]
+  -- A file with such a name is one entry.
+  assertPaths "non-UTF-8 root: file foo\\xffbar" dir (builder (Tests.Os.at_ dir Tests.Os.nameFoo))
+    [Tests.Os.nameFoo]
+  assertPaths "non-UTF-8 root: file U+10FFFF" dir (builder (Tests.Os.at_ dir Tests.Os.nameAstral))
+    [Tests.Os.nameAstral]
+  -- Two roots at once, the second a directory.
+  assertPaths "non-UTF-8 roots: two" dir
+    { builder (Tests.Os.at_ dir Tests.Os.nameFoo) with paths := #[Tests.Os.at_ dir Tests.Os.nameFoo, d] }
+    [Tests.Os.nameFoo, Tests.Os.nameD, j Tests.Os.nameD "in"]
+  -- The entries are directories or files as the file system says.
+  let ents ← walkEntries (builder d)
+  checkEq "non-UTF-8 root: types" (ents.map (·.isDir)).toList [true, false]
+  -- A missing root with such a name is an error entry, not a crash.
+  let (w, _) ← IO.api.build (builder (Tests.Os.at_ dir Tests.Os.nameMissing)) .empty .empty
+  match ← IO.api.next w with
+  | (some (.error _), _) => pass
+  | _ => fail "non-UTF-8 root: missing" "expected an error"
+  -- `add_ignore` of a file whose name is not UTF-8.
+  withTmp fun td => do
+    fooBarTree td ".unused"
+    let ig := Tests.Os.at_ dir Tests.Os.nameFoo
+    let c := { builder td with ignoreFiles := #[ig] }
+    let (_, errs) ← IO.api.build c .empty .empty
+    check "non-UTF-8 add_ignore: no error" errs.isEmpty
+    assertPaths "non-UTF-8 add_ignore" td c ["bar", "a", "a/bar"]
+    let c := { builder td with ignoreFiles := #[Tests.Os.at_ dir Tests.Os.nameMissing] }
+    let (_, errs) ← IO.api.build c .empty .empty
+    checkEq "non-UTF-8 add_ignore: a missing file is one error" errs.size 1
+
 def run : TestM Unit := do
   noIgnores
   customIgnore
@@ -279,5 +322,6 @@ def run : TestM Unit := do
   fromIter
   extras
   pathEqualsDangling
+  nonUtf8Roots
 
 end Tests.Walk

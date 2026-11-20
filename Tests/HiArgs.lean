@@ -1,6 +1,7 @@
 import Leangrep.Core.Flags.Parse
 import Leangrep.Core.Flags.HiArgs
 import Tests.Harness
+import Tests.Os
 
 /-!
 Suite `flags-hiargs` (PLAN.md P9.4): values `HiArgs` derives from combinations of arguments,
@@ -98,6 +99,16 @@ def runSort : TestM Unit := do
   cmp ".." "..." .lt  -- `...` is an ordinary name
   cmp "" "" .eq
   cmp "" "a" .lt
+  -- P11.15d: a `Normal` component is compared by its bytes, which are not those of the escaped
+  -- string: the byte 0x80 (U+10FF80) is below `é` (C3 A9) as a byte and above it as a character.
+  let e (l : List UInt8) := Leangrep.Os.decode ⟨l.toArray⟩
+  cmp (e [0x78, 0x80]) "xé" .lt
+  cmp "xé" (e [0x78, 0x80]) .gt
+  cmp (e [0x78, 0x80] ++ "/n") "xé/n" .lt
+  cmp (e [0x78, 0xF4, 0x8F, 0xBF, 0xBF]) (e [0x78, 0xFF]) .lt  -- U+10FFFF is below the byte 0xFF
+  cmp (e [0x78, 0xF0]) "x😀" .lt  -- 0xF0 alone is a prefix of F0 9F 98 80
+  cmp (e [0x78, 0x80] ++ "/z") (e [0x78, 0x80, 0x61] ++ "/a") .lt  -- a component, not a prefix
+  cmp "a/b" (e [0x61, 0x80] ++ "/a") .lt
   cmp "." "" .gt
   cmp "." "./" .eq
   cmp "./." "." .eq
@@ -115,6 +126,15 @@ def runSort : TestM Unit := do
   -- `SortMode::supported`: `created` is never available (D-027).
   for kind in [SortModeKind.path, .lastModified, .lastAccessed] do
     checkEq s!"supported {repr kind}" (← ({ reverse := false, kind } : SortMode).supported).toBool true
+  -- P11.15d: the executable's metadata is read by bytes, so one at a path that is not UTF-8 is fine
+  -- (`foo\xffbar` of `Tests.Os`'s fixture stands for it), and one that is missing is the error.
+  Tests.Os.withFixture fun dir => do
+    for kind in [SortModeKind.lastModified, .lastAccessed] do
+      checkEq s!"supported {repr kind}, the executable at a path that is not UTF-8"
+        (← ({ reverse := false, kind } : SortMode).supported (Tests.Os.at_ dir Tests.Os.nameFoo)).toBool true
+      match ← ({ reverse := false, kind } : SortMode).supported (Tests.Os.at_ dir Tests.Os.nameMissing) with
+      | .ok () => fail s!"supported {repr kind}, a missing executable" "expected an error"
+      | .error e => check s!"supported {repr kind}, a missing executable" (e.startsWith "sorting by ") e
   match ← ({ reverse := false, kind := .created } : SortMode).supported with
   | .ok () => fail "supported created" "expected an error"
   | .error e => check "supported created" (e.startsWith "sorting by creation time isn't supported: ") e

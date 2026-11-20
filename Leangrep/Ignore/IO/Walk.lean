@@ -1,6 +1,7 @@
 import Leangrep.Ignore.IO.Api
 import Leangrep.Ignore.IO.Dir
 import Leangrep.Ignore.IO.Gitignore
+import Leangrep.Os.IO
 import Leangrep.Walkdir
 
 /-!
@@ -22,6 +23,11 @@ Deliberate differences from Rust:
   -- ponytail: one `realPath` per entry when stdout is a file; an inode check needs FFI.
 - An exit event at the root matcher keeps the root, where Rust's `parent().unwrap()` panics.
   It happens only with `min_depth` (which rg never sets) and a root close to `/`.
+- Every path the walker stats, resolves or reads goes through `Os.IO` (P11.15c; paths are OS
+  strings, D-008, A-18): a root's metadata (`walkdirIsDir`, `Walk.next`'s `is_dir`, `build`'s
+  `is_file`), `skip_filesize`, `path_equals`, `stdout_handle`, and the ignore files (`IO/Dir.lean`).
+  A path holding an escape character, a name that is not UTF-8 or one holding U+10FFFF, cannot go
+  to Lean's standard library.
 - `DirEntry::new_raw`, `WalkParallel` and `same_file_system` are not ported (out of scope).
 -/
 namespace Leangrep.Ignore
@@ -59,9 +65,7 @@ inductive WalkEvent where
 def walkdirIsDir (dent : Walkdir.DirEntry) : IO Bool := do
   if dent.ty == .dir then return true
   if dent.ty != .symlink || dent.depth > 0 then return false
-  match ← (System.FilePath.metadata dent.path).toBaseIO with
-  | .ok md => return md.type == .dir
-  | .error _ => return false
+  Os.IO.isDir dent.path
 
 /-- `WalkEventIter`: walkdir's entries, with an `exit` event after each directory's contents. -/
 structure WalkEventIter where
@@ -110,24 +114,24 @@ structure Walk where
 
 /-- `stdout_handle`: the file stdout is redirected to, if it is one. -/
 def stdoutHandle : IO (Option String) := do
-  let fd1 : System.FilePath := "/proc/self/fd/1"
-  let .ok md ← fd1.metadata.toBaseIO | return none
+  let fd1 := "/proc/self/fd/1"
+  let .ok md ← (Os.IO.metadata fd1).toBaseIO | return none
   if md.type != .file then return none
-  return (← (IO.FS.realPath fd1).toBaseIO).toOption.map (·.toString)
+  return (← (Os.IO.realPath fd1).toBaseIO).toOption
 
 /-- `path_equals`: is the entry the file `handle`? A path that does not resolve (a dangling
 or looping symlink) cannot be stdout, so it is `false`, as Rust's inode check makes it; the
 `Except` stays for the contract's shape. -/
 def pathEquals (dent : DirEntry) (handle : String) : IO (Except Error Bool) := do
   if dent.isStdin then return .ok false
-  match ← (IO.FS.realPath dent.path).toBaseIO with
-  | .ok p => return .ok (p.toString == handle)
+  match ← (Os.IO.realPath dent.path).toBaseIO with
+  | .ok p => return .ok (p == handle)
   | .error _ => return .ok false
 
 /-- `skip_filesize`: is the file larger than `maxFilesize`? Unreadable metadata is not. -/
 def skipFilesize (maxFilesize : Nat) (dent : DirEntry) : IO Bool := do
-  let fp : System.FilePath := dent.path
-  let md ← (if dent.fileType == some .symlink then fp.symlinkMetadata else fp.metadata).toBaseIO
+  let md ← (if dent.fileType == some .symlink then Os.IO.symlinkMetadata dent.path
+    else Os.IO.metadata dent.path).toBaseIO
   return match md with
     | .ok md => md.byteSize.toNat > maxFilesize
     | .error _ => false
@@ -167,7 +171,7 @@ partial def next (self : Walk) : IO (Option (Except Error DirEntry) × Walk) := 
     | (_, none) :: rest => return (some (.ok .stdin), { self with its := rest, it := none })
     | (path, some it) :: rest =>
       let self := { self with its := rest, it := some it }
-      if ← System.FilePath.isDir path then
+      if ← Os.IO.isDir path then
         let (ig, err) ← self.igRoot.addParents path
         let self := { self with ig }
         if let some err := err then return (some (.error err), self)
@@ -215,7 +219,7 @@ def WalkConfig.build (c : WalkConfig) (overrides : Override) (tys : Types) :
     IO (Walk × Array Error) := do
   let cwd ← match c.currentDir with
     | some d => pure (some d)
-    | none => pure ((← IO.currentDir.toBaseIO).toOption.map (·.toString))
+    | none => pure (← Os.IO.currentDirOs.toBaseIO).toOption
   let mut explicitIgnores := #[]
   let mut errs := #[]
   for path in c.ignoreFiles do
@@ -236,7 +240,7 @@ def WalkConfig.build (c : WalkConfig) (overrides : Override) (tys : Types) :
   for p in c.paths.toList.reverse do
     if p == "-" then its := (p, none) :: its
     else
-      let isFile := (← (System.FilePath.metadata p).toBaseIO) matches .ok { type := .file, .. }
+      let isFile := (← (Os.IO.metadata p).toBaseIO) matches .ok { type := .file, .. }
       let mut wd := (Walkdir.WalkDir.new p).followLinks (c.followLinks || isFile)
         |>.sortByFileName c.sortByFileName
       if let some d := c.maxDepth then wd := wd.maxDepth d

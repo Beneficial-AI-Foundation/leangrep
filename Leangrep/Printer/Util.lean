@@ -1,4 +1,5 @@
 import Leangrep.Searcher
+import Leangrep.Os
 
 /-!
 Port of `ripgrep/crates/printer/src/util.rs`: `Replacer`, `Sunk`, `PrinterPath`,
@@ -15,7 +16,8 @@ Deliberate differences from Rust:
   until the JSON printer (P11.8b). `PrinterPath`'s hyperlink is skipped (SCOPE.md).
 - `MAX_LOOK_AHEAD` is from `lib.rs`; it lives here, its only user, until `Printer.lean` (P6.4).
 - `Sunk` holds copies of its bytes and matches (Lean has no borrowed slices).
-- `PrinterPath` holds the path's UTF-8 bytes (paths are `String`, D-008).
+- `PrinterPath` holds the path's bytes, `Os.encode` of the OS string that is the path (D-008,
+  A-18: Rust's `as_bytes`), so a name that is not UTF-8 is printed as the bytes it has.
 - `DecimalFormatter` is `toString`: Rust hand-rolls it only to skip its formatting machinery.
 - `findIterAtInContext` runs its callback in any monad, and returns the matcher's error as its
   message (Rust's `io::Error::error_message`). `trimLineTerminator` returns the trimmed range
@@ -70,7 +72,7 @@ structure PrinterPath where
 
 namespace PrinterPath
 
-def new (path : String) : PrinterPath := { bytes := path.toUTF8 }
+def new (path : String) : PrinterPath := { bytes := Os.encode path }
 
 /-- Replace every `/` with `sep`, if given (Linux only, D-014: `\` is not a separator). -/
 def withSeparator (self : PrinterPath) (sep : Option UInt8) : PrinterPath :=

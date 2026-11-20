@@ -48,6 +48,11 @@ Also:
 
 - **Toolchain:** Lean `v4.35.0` (`lean-toolchain`). No Lake dependencies: Mathlib, CsLib and
   Batteries were evaluated and rejected for the port (D-020). Changing either needs a proposal.
+  The build file is `lakefile.lean` (not TOML: it builds C).
+- **A C compiler is a build dependency.** `c/leangrep_os.c`, the C side of `Leangrep/Os/IO.lean`
+  (listing, opening and `stat` by bytes: A-18, D-030), is built with the system `cc` and libc
+  headers (the toolchain's own clang has none, D-028). It is the only C in the port, and the
+  pure core has none.
 - **Reference:** `./reference` is gitignored. If it is missing, run
   `scripts/fetch-reference.sh`. Versions are in DECISIONS.md D-001 and D-002.
 - **Oracle:** differential tests compare with real `rg` 15.2.0 and refuse any other version.
@@ -64,7 +69,7 @@ Run from the repository root.
 
 | Command | Does |
 |---|---|
-| `lake build` | Builds the library, `leangrep` and the test driver. |
+| `lake build` | Builds the library, the C shim, `leangrep` and the test driver. |
 | `lake test` | Runs every Lean test suite. `lake test -- NAME` runs suites whose name starts with NAME. |
 | `scripts/difftest.sh [-v] [FILE...]` | Runs rg and `leangrep` on the same cases and compares. Default: all of `testdata/diff/*.sh`. |
 | `scripts/lint.sh` | Checks rules 3 and the pure-core fence. Must print `lint: ok`. |
@@ -80,9 +85,11 @@ The binary is `.lake/build/bin/leangrep`.
 ## Layout
 
 ```
+lakefile.lean            the build: the library, the executables, the C shim
 Leangrep.lean            library root: import every finished module here
 Leangrep/<Crate>/...     the port, one tree per Rust crate (table below)
 Main.lean                the executable's entry point
+c/                       C code: leangrep_os.c, the shim behind Leangrep/Os/IO.lean (A-18)
 Tests/                   Lean test code; Tests/Main.lean lists the suites
 testdata/regex/          regex test data as JSON (generated, committed)
 testdata/golden/         golden data from the reference crates (generated, committed)
@@ -128,7 +135,8 @@ reference/               Rust sources, read-only, not committed
   `Leangrep/Walkdir*`, in a file named `IO.lean`, or under an `IO/` directory. Pure-core code
   that needs to read or write is generic over a monad, or works on byte buffers.
 - **Forbidden in the pure core:** `opaque`, `@[extern]` (allowed only in
-  `Leangrep/Memchr.lean`, with a Lean body), `@[implemented_by]`, `unsafe`.
+  `Leangrep/Memchr.lean`, with a Lean body, and in `Leangrep/Os/IO.lean`, whose C is
+  `c/leangrep_os.c`: A-18), `@[implemented_by]`, `unsafe`.
 - **Allowed:** `partial def`. No proofs are required; do not spend sessions on termination
   proofs.
 - **Panics.** `panic!` and `unreachable!` only for a real invariant, with a trailing comment

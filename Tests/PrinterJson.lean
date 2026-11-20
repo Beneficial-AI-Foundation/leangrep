@@ -1,5 +1,6 @@
 import Leangrep.GrepRegex
 import Leangrep.Printer
+import Leangrep.Os
 import Tests.Harness
 
 /-!
@@ -134,6 +135,15 @@ and exhibited clearly, with a label attached."
   checkEq "data bytes, 0 left over" (data [0xFF, 0xFE, 0xFD]) "{\"bytes\":\"//79\"}"
   checkEq "data bytes, 2 left over" (data [0xFF, 0xFE]) "{\"bytes\":\"//4=\"}"
   checkEq "data path" (String.fromUTF8! (Jsont.Data.ofPath "a/b").toBytes) "{\"text\":\"a/b\"}"
+  -- P11.15c: `Data::from_path` over an OS string: text when its bytes are UTF-8 (U+10FFFF is four
+  -- escape characters in the path and one character in the text), `bytes` when they are not.
+  let path (bs : List UInt8) := String.fromUTF8! (Jsont.Data.ofPath (Os.decode (ByteArray.mk bs.toArray))).toBytes
+  checkEq "data path U+10FFFF" (path [0xF4, 0x8F, 0xBF, 0xBF])
+    ("{\"text\":\"" ++ (Char.ofNat 0x10FFFF).toString ++ "\"}")
+  checkEq "data path foo\\xffbar" (path [0x66, 0x6F, 0x6F, 0xFF, 0x62, 0x61, 0x72])
+    "{\"bytes\":\"Zm9v/2Jhcg==\"}"
+  checkEq "data path d\\x80/a" (path [0x64, 0x80, 0x2F, 0x61]) "{\"bytes\":\"ZIAvYQ==\"}"
+  checkEq "data path é" (path [0xC3, 0xA9]) "{\"text\":\"é\"}"
 
   -- Ours: the text of each message, in the order of Rust's `serialize_field` calls.
   checkEq "messages with a path"
