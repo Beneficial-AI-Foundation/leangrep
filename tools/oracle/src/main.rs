@@ -26,6 +26,14 @@
 //!   hash) and its state length, or the error. Acceleration is off unless `accelerate`.
 //! - `graphemes`: reads one haystack in hex per line (from `scripts/grapheme-corpus.py`) and
 //!   writes the end offset of each cluster `bstr::ByteSlice::grapheme_indices` yields.
+//! - `utf16`: reads the corpus of `scripts/utf16-corpus.py` (`<le|be>\t<1|0>\t<input hex or
+//!   ->\t<feed:room:last,...>`) and writes, for one `new_decoder_with_bom_removal` decoder driven
+//!   through the steps, what each `decode_to_utf8` (1) or `decode_to_utf8_without_replacement`
+//!   (0) call returned. Format in TESTING.md section 3. A line that starts with `reader` instead
+//!   (`reader\t<strip>\t<sniff>\t<buffer size>\t<input hex or ->\t<size>,<size>,...`) drives an
+//!   `encoding_rs_io::DecodeReaderBytes` (UTF-8 pass-through on, as `SearcherBuilder::build`
+//!   sets it) over the input as an `io::Read` of `&[u8]`, with caller buffers of those sizes in
+//!   turn (the list repeats) until a read returns 0 and twice more, and writes each read's bytes.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -61,10 +69,11 @@ fn main() {
         Some("sparse-dfa") => sparse_dfa(),
         Some("dfa-search") => dfa_search(),
         Some("graphemes") => graphemes(),
+        Some("utf16") => utf16(),
         Some("dfa") => dense_dfa(),
         _ => {
             eprintln!(
-                "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search < corpus > records"
+                "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search|dfa|graphemes|utf16 < corpus > records"
             );
             std::process::exit(2);
         }
@@ -451,6 +460,151 @@ fn graphemes() {
         let ends: Vec<String> = unhex(&line).grapheme_indices().map(|(_, e, _)| e.to_string()).collect();
         writeln!(out, "{{\"haystack\":{},\"ends\":[{}]}}", json_str(&line), ends.join(",")).unwrap();
     }
+}
+
+/// One encoding_rs decoder per corpus line (P11.14a). A step is `feed:room:last`: the decoder
+/// gets up to `feed` bytes of what is left of the input (a cursor that moves by what each call
+/// read), a destination of `room` bytes, and `last`; the record keeps what the call returned and
+/// the bytes it wrote. A record ends after the call that finishes the decoder (`last` and
+/// `InputEmpty`), because encoding_rs panics on a decoder that has finished.
+///
+/// encoding_rs panics in one more place the corpus must avoid: a call that starts after the
+/// first byte of a BOM was the whole of the first call (`SeenUtf16*First`), with less than 4
+/// bytes of room, and with input or `last`, decodes that byte alone into the room and panics on
+/// `OutputFull` (`decode_to_utf8_after_one_potential_bom_byte`). The corpus script keeps such
+/// rooms at 4 or more; this function stops with a message if it did not.
+fn utf16() {
+    use encoding_rs::{CoderResult, DecoderResult, UTF_16BE, UTF_16LE};
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        let f: Vec<&str> = line.split('\t').collect();
+        if f[0] == "reader" {
+            utf16_reader(&f, &line, &mut out);
+            continue;
+        }
+        assert_eq!(f.len(), 4, "bad corpus line {line}");
+        let (enc, first_bom) = match f[0] {
+            "le" => (UTF_16LE, 0xFFu8),
+            "be" => (UTF_16BE, 0xFEu8),
+            _ => panic!("bad encoding in corpus line {line}"),
+        };
+        let replace = f[1] == "1";
+        let input = if f[2] == "-" { vec![] } else { unhex(f[2]) };
+        let mut dec = enc.new_decoder_with_bom_removal();
+        let (mut pos, mut started, mut seen_first) = (0usize, false, false);
+        let mut calls = vec![];
+        for step in f[3].split(',').filter(|s| !s.is_empty()) {
+            let p: Vec<&str> = step.split(':').collect();
+            let feed = p[0].parse::<usize>().unwrap().min(input.len() - pos);
+            let room = p[1].parse::<usize>().unwrap();
+            let last = p[2] == "1";
+            let src = &input[pos..pos + feed];
+            let mut starts_seen_first = false;
+            if seen_first {
+                if feed > 0 || last {
+                    assert!(room >= 4, "corpus step {step} would panic encoding_rs: {line}");
+                    seen_first = false;
+                }
+            } else if !started && feed == 1 && !last && src[0] == first_bom {
+                starts_seen_first = true;
+            }
+            if feed > 0 || last {
+                started = true;
+            }
+            let mut dst = vec![0xAAu8; room];
+            let (result, read, written, had_errors, finished) = if replace {
+                let (r, read, written, had) = dec.decode_to_utf8(src, &mut dst, last);
+                let name = match r {
+                    CoderResult::InputEmpty => "input_empty",
+                    CoderResult::OutputFull => "output_full",
+                };
+                (name.to_string(), read, written, Some(had), last && r == CoderResult::InputEmpty)
+            } else {
+                let (r, read, written) = dec.decode_to_utf8_without_replacement(src, &mut dst, last);
+                let name = match r {
+                    DecoderResult::InputEmpty => "input_empty".to_string(),
+                    DecoderResult::OutputFull => "output_full".to_string(),
+                    DecoderResult::Malformed(a, b) => format!("malformed:{a}:{b}"),
+                };
+                (name, read, written, None, last && r == DecoderResult::InputEmpty)
+            };
+            if starts_seen_first {
+                seen_first = true;
+            }
+            pos += read;
+            let mut rec = format!(
+                "{{\"feed\":{feed},\"room\":{room},\"last\":{last},\"result\":\"{result}\",\"read\":{read},\"written\":{written}"
+            );
+            if let Some(h) = had_errors {
+                write!(rec, ",\"had_errors\":{h}").unwrap();
+            }
+            let hex: String = dst[..written].iter().map(|b| format!("{b:02x}")).collect();
+            write!(rec, ",\"out\":\"{hex}\"}}").unwrap();
+            calls.push(rec);
+            if finished {
+                break;
+            }
+        }
+        writeln!(
+            out,
+            "{{\"kind\":\"decode\",\"enc\":\"{}\",\"replace\":{},\"input\":{},\"calls\":[{}]}}",
+            f[0],
+            replace,
+            json_str(f[2]),
+            calls.join(",")
+        )
+        .unwrap();
+    }
+}
+
+/// One `reader` line of the `utf16` corpus: a `DecodeReaderBytes` built the way
+/// `SearcherBuilder::build` builds it (UTF-8 pass-through, no encoding, `bom_override`) with the
+/// line's `strip_bom` and `bom_sniffing` and an internal buffer of the line's size, over the
+/// input as a slice (every underlying read returns what is asked, up to the end). It is read with
+/// caller buffers of the listed sizes in turn, cyclically, until a read returns 0, and twice
+/// more. The record has each read's size and the bytes it returned.
+fn utf16_reader(f: &[&str], line: &str, out: &mut impl Write) {
+    use encoding_rs_io::DecodeReaderBytesBuilder;
+    use std::io::Read;
+    assert_eq!(f.len(), 6, "bad reader line {line}");
+    let (strip, sniff) = (f[1] == "1", f[2] == "1");
+    let bufsize: usize = f[3].parse().unwrap();
+    let input = if f[4] == "-" { vec![] } else { unhex(f[4]) };
+    let sizes: Vec<usize> = f[5].split(',').map(|s| s.parse().unwrap()).collect();
+    assert!(sizes.iter().all(|&n| n > 0), "reader sizes must be positive: {line}");
+    let mut rdr = DecodeReaderBytesBuilder::new()
+        .encoding(None)
+        .utf8_passthru(true)
+        .strip_bom(strip)
+        .bom_override(true)
+        .bom_sniffing(sniff)
+        .build_with_buffer(&input[..], vec![0u8; bufsize])
+        .unwrap();
+    let mut reads = vec![];
+    let mut after_end = 0;
+    for i in 0.. {
+        assert!(i < 400_000, "reader line never ends: {line}");
+        let size = sizes[i % sizes.len()];
+        let mut buf = vec![0xAAu8; size];
+        let n = rdr.read(&mut buf).unwrap();
+        let hex: String = buf[..n].iter().map(|b| format!("{b:02x}")).collect();
+        reads.push(format!("{{\"size\":{size},\"out\":\"{hex}\"}}"));
+        if n == 0 {
+            after_end += 1;
+            if after_end == 3 {
+                break;
+            }
+        }
+    }
+    writeln!(
+        out,
+        "{{\"kind\":\"reader\",\"strip\":{strip},\"sniff\":{sniff},\"bufsize\":{bufsize},\"input\":{},\"sizes\":[{}],\"reads\":[{}]}}",
+        json_str(f[4]),
+        f[5],
+        reads.join(",")
+    )
+    .unwrap();
 }
 
 /// `{"kind":"<variant name without payload>","span":[offset,line,column, offset,line,column]}`

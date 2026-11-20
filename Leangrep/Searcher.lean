@@ -1,4 +1,5 @@
 import Leangrep.Searcher.Glue
+import Leangrep.EncodingRsIo
 
 /-!
 The crate root of the grep-searcher port: the search entry points of
@@ -14,10 +15,15 @@ Deliberate differences from Rust:
   keeps it in between (`Core.SearchWorker`). `searchReader`, the entry point of `Api`, is
   `searchReaderWith` on a new buffer: the first search of a new Rust searcher. So is
   `searchSlice` when a BOM sends it to the reader.
-- Transcoding (`encoding_rs_io::DecodeReaderBytes`) is replaced by `BomReader`, which only
-  strips a UTF-8 BOM when BOM sniffing is on, which is what Rust's decoder does with
-  `utf8_passthru` and no explicit encoding. UTF-16 is not transcoded (D-017, P11.14): such
-  input is searched as it is, and `sliceHasBom` still routes it to the reader, as in Rust.
+- Transcoding is `encoding_rs_io::DecodeReaderBytes` (`Leangrep.EncodingRsIo`), built in
+  `searchReaderWith` as `SearcherBuilder::build` configures it: no encoding, UTF-8
+  pass-through, `strip_bom` and `bom_sniffing` set from `Config.bomSniffing`, an internal buffer
+  of 8 KiB. A file that starts with a UTF-16 BOM is read as UTF-8, one that starts with a UTF-8
+  BOM loses the BOM, and every other input passes through (P11.14b, D-028). Rust builds the
+  decoder with `build_with_buffer` over the searcher's own `decode_buffer`, of which only the
+  allocation survives from one search to the next, so a new buffer is the same.
+  `Config.encoding` (`--encoding`) does not exist: `slice_needs_transcoding` has no
+  `encoding.is_some()` term.
 - `SliceReader` is Rust's `io::Read` for `&[u8]`.
 - `fillMultiLineBufferFromReader` returns the buffer it reads, where Rust fills a field of the
   searcher (`multi_line_buffer`) that it clears at every fill: only its allocation survives
@@ -26,6 +32,7 @@ Deliberate differences from Rust:
   is `searchFile`'s business, in the I/O module.
 -/
 namespace Leangrep.Searcher
+open Leangrep.EncodingRs (Encoding)
 
 /-- Rust's `io::Read` for a byte slice. -/
 structure SliceReader where
@@ -37,52 +44,14 @@ instance [Monad m] : Reader SliceReader m where
     let stop := min r.bytes.size (r.pos + n)
     pure (.ok (r.bytes.extract r.pos stop, { r with pos := stop }))
 
-/-- The UTF-8 byte-order mark. -/
-def UTF8_BOM : ByteArray := ⟨#[0xEF, 0xBB, 0xBF]⟩
+/-- The size of the internal buffer of the decoder `SearcherBuilder::build` configures:
+`vec![0; 8 * (1 << 10)]`. -/
+def DECODE_BUFFER_SIZE : Nat := 8 * 1024
 
-/-- A reader that drops a UTF-8 BOM at the start of its input when `stripBom` is set.
-`peeked` is `none` until the first read peeks, then the bytes read ahead and not yet
-returned. -/
-structure BomReader (R : Type) where
-  rdr : R
-  stripBom : Bool
-  peeked : Option ByteArray := none
-
-/-- Read 3 bytes, or up to the end of the input, as Rust's `BomPeeker` does, and drop a UTF-8
-BOM from them. -/
-private def BomReader.peek [Monad m] [Reader R m] (r : BomReader R) :
-    m (Except String (BomReader R)) := do
-  let mut buf := ByteArray.empty
-  let mut rdr := r.rdr
-  for _ in [0:3] do
-    match ← Reader.read rdr (3 - buf.size) with
-    | .error e => return .error e
-    | .ok (b, rdr') =>
-      rdr := rdr'
-      if b.isEmpty then break
-      buf := buf ++ b
-  if buf.extract 0 3 == UTF8_BOM then buf := buf.extract 3 buf.size
-  return .ok { r with rdr, peeked := some buf }
-
-instance [Monad m] [Reader R m] : Reader (BomReader R) m where
-  read r n := do
-    let r ← match r.peeked, r.stripBom with
-      | none, true => match ← r.peek with
-        | .error e => return .error e
-        | .ok r => pure r
-      | _, _ => pure r
-    match r.peeked with
-    | some peeked =>
-      if !peeked.isEmpty then
-        return .ok (peeked.extract 0 n, { r with peeked := some (peeked.extract n peeked.size) })
-    | none => pure ()
-    -- Nothing read ahead (left): read on. An empty peek must not look like the end.
-    return (← Reader.read r.rdr n).map fun (b, rdr) => (b, { r with rdr })
-
-/-- Does `slice` start with a UTF-8 or UTF-16 BOM? -/
+/-- Does `slice` start with a UTF-8 or UTF-16 BOM? (`Encoding::for_bom` only knows those
+three, so Rust's check of the encoding against the list of the three is always true.) -/
 def sliceHasBom (slice : ByteArray) : Bool :=
-  slice.extract 0 3 == UTF8_BOM || slice.extract 0 2 == ⟨#[0xFF, 0xFE]⟩ ||
-    slice.extract 0 2 == ⟨#[0xFE, 0xFF]⟩
+  (Encoding.forBom slice).isSome
 
 /-- `Config::line_buffer`: a heap limit caps the capacity and how far the buffer may grow. -/
 def Config.lineBuffer (config : Config) : LineBuffer :=
@@ -139,7 +108,7 @@ def checkConfig (self : Searcher) (matcher : M) : Except ConfigError Unit := do
     if lineTerm != self.config.lineTerm then
       throw (.mismatchedLineTerminators lineTerm self.config.lineTerm)
 
-/-- Does `slice` need the reader path (here: to strip a BOM)? -/
+/-- Does `slice` need the reader path (to strip a BOM or transcode UTF-16)? -/
 def sliceNeedsTranscoding (self : Searcher) (slice : ByteArray) : Bool :=
   self.config.bomSniffing && sliceHasBom slice
 
@@ -151,7 +120,11 @@ detection looks at what one read brought in. -/
 def searchReaderWith [Reader R m] (self : Searcher) (matcher : M) (readFrom : R) (writeTo : S)
     (lineBuffer : LineBuffer) : m (Except SinkError (S × LineBuffer)) := do
   if let .error e := self.checkConfig matcher then return .error (toString e)
-  let decoder : BomReader R := { rdr := readFrom, stripBom := self.config.bomSniffing }
+  let decodeBuilder : EncodingRsIo.DecodeReaderBytesBuilder :=
+    { stripBom := self.config.bomSniffing, bomSniffing := self.config.bomSniffing }
+  let decoder ← match decodeBuilder.buildWithBuffer readFrom DECODE_BUFFER_SIZE with
+    | .error e => return .error e
+    | .ok decoder => pure decoder
   if self.multiLineWithMatcher matcher then
     -- The whole input goes to the heap; the line buffer is not used and stays as it was.
     match ← self.fillMultiLineBufferFromReader decoder with

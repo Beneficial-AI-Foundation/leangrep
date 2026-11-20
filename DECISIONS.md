@@ -318,13 +318,16 @@ is how lint tells a real invariant from a placeholder.
 ### D-017 Byte-order marks
 
 rg strips a UTF-8 BOM and, by default and without `--encoding`, transcodes files that start
-with a UTF-16 BOM. Stripping the UTF-8 BOM is in scope (core). UTF-16 transcoding is not in
-the first version: such files are seen as binary. The user decided UTF-8 only for now, with
-UTF-16 BOM support to be added later (A-4; SCOPE.md later tier; PLAN.md P11.14).
+with a UTF-16 BOM. Both are done. Stripping the UTF-8 BOM was in scope from the start (core);
+UTF-16 transcoding was left out of the first version (A-4) and is ported by P11.14a and
+P11.14b: a file or stdin that starts with a UTF-16LE or UTF-16BE BOM is read as UTF-8, the
+line numbers, byte offsets, counts and binary detection are those of the UTF-8 text, and a
+file of UTF-16 without a BOM is not transcoded and stays binary, as in rg (D-028, D-029).
 `--encoding` itself stays out of scope.
-- **Amended in session 110 (A-17, D-028).** P11.14a and P11.14b port the transcoding, from
-  encoding_rs and encoding_rs_io (D-002 as amended); P11.14b rewrites this decision when it is
-  done. None of the four tests that wait for it needs `--encoding`.
+- **Rewritten in session 112 (P11.14b).** It said UTF-16 files were seen as binary. They are
+  transcoded now, by `Leangrep.EncodingRsIo` over `Leangrep.EncodingRs`; none of the four
+  rgtests that waited for it needs `--encoding` (`f1_utf16_auto` and `f1207_auto_encoding` are
+  ported; `r210` and `notutf8` are P11.15).
 
 ### D-018 Test layout
 
@@ -868,6 +871,79 @@ compiled probes (not committed) on a directory holding `foo\xffbar`:
 **Parallel runs.** P11.14 and P11.15 share no Lean module (PLAN.md "Parallelism (P11.14 and
 P11.15)"). New decisions get numbers reserved per track, so a merge never renumbers a decision
 cited in a module header: D-029 for P11.14's track, D-030 for P11.15's.
+
+### D-029 The encoding_rs port: the shape of a call, the two panics, and the reader
+
+Made in session 111 (P11.14a). The number is the P11.14 track's (PLAN.md "Parallelism (P11.14
+and P11.15)"); P11.14b added its bullet (the reader, below). Binds `Leangrep/EncodingRs.lean`, `Leangrep/EncodingRsIo.lean` and what calls them.
+
+- **A call.** `Decoder.decodeToUtf8 dec src room last (start := 0) (stop := src.size)` and
+  `decodeToUtf8WithoutReplacement` (same arguments) return `Decoded`: the result, `read` (counted
+  from `start`), the written bytes (`written` is their count), `hadErrors` (only `decodeToUtf8`)
+  and the decoder's new state. Rust writes into the caller's `dst` and mutates `self`; a Lean
+  call cannot, so the caller copies `bytes` where it wants them. `stop` goes beyond the PLAN
+  line (a start offset): encoding_rs_io decodes `buf[pos..buflen]` of its fixed 8 KiB buffer,
+  and a stop offset spares P11.14b a copy of that slice on every `read`.
+- **Encodings.** `Encoding` has `UTF_8`, `UTF_16LE`, `UTF_16BE`, because `for_bom` returns the
+  UTF-8 BOM too. `Encoding.newDecoderWithBomRemoval .UTF_8` is `none`: rg never builds a UTF-8
+  decoder (`utf8_passthru`, D-028), so `VariantDecoder` has only its `Utf16` arm and
+  `DecoderLifeCycle` the six states a UTF-16 removing decoder reaches.
+- **Two panics stay panics.** encoding_rs panics on a decoder that has finished (a call after
+  `last` returned `InputEmpty`), and when a call that starts after a lone first BOM byte
+  (`FF` for UTF-16LE, `FE` for UTF-16BE) has less than 4 bytes of room, with input or `last`
+  (`decode_to_utf8_after_one_potential_bom_byte` decodes that byte alone and its `OutputFull`
+  arm is a `panic!`). Both are caller errors in Rust, and the port keeps them as `panic!` with
+  `-- unreachable:`; the reader does not reach them (its decode room is always at least 4
+  bytes, below). The golden corpus reaches neither: the oracle ends a record after the call that
+  finishes the decoder, and `scripts/utf16-corpus.py` raises the room of the call after a lone
+  first byte to 4 (the oracle stops with a message if it did not).
+- **Golden data.** `utf16.jsonl` records are one decoder driven through steps `feed:room:last`;
+  the oracle keeps a cursor, feeds `input[pos..pos+feed]`, and moves it by each call's `read`
+  (TESTING.md section 3). The records pin `read`, `written` and the bytes of every call,
+  including `OutputFull` rooms from 0, which a caller must not loop on.
+- **Not an `Option`.** `max_utf8_buffer_length` returns a `Nat`: Rust's `None` is `usize`
+  overflow.
+- **The reader (P11.14b, session 112).** `Leangrep/EncodingRsIo.lean` ports encoding_rs_io's
+  `util.rs` and `lib.rs` as one module, on top of the decoder above.
+  - *Shape.* A reader is a value (`Searcher.Reader`): `read r n` returns the bytes and the new
+    reader, in `ExceptT String m`; an error loses the reader, so Rust's empty-BOM care after a
+    failed peek is not ported. A read of `n = 0` returns nothing without asking the underlying
+    reader (the class says `n > 0`; Rust's `&[u8]` and `File` return 0 for an empty buffer).
+    The internal buffer is `buf` (Rust's `buf[..buflen]`, so `buflen` is `buf.size`) with a fixed
+    `bufCapacity`; a decode call reads `buf[pos..buflen]` through the start and stop offsets
+    above.
+  - *Builder.* `stripBom` and `bomSniffing` only; `utf8_passthru` is always on, `encoding` and
+    `bom_override` are left out (D-028). `searchReaderWith` builds it as `SearcherBuilder::build`
+    does: `stripBom` and `bomSniffing` both `Config.bomSniffing`, an 8 KiB buffer.
+    `DecodeReaderBytes.new` is the default builder (`stripBom` false), with pass-through on.
+  - *The read sizes are Rust's.* `BomPeeker` peeks 3 bytes and hands them out as a read of
+    their own even with `strip` off, so `bomSniffing := false` still cuts the first read at 3
+    bytes (the old `BomReader` did not). `transcode` returns as soon as one decode call wrote
+    bytes and flushes with `last` only after a refill returned nothing. The golden `reader`
+    records and the `late` and `vlate` cases of `later-utf16.sh` check it.
+  - *A quirk kept.* `transcode` checks `exhausted` before it reads the tiny transcoder: a caller
+    that asks for fewer than 3 bytes at a time gets only that many bytes of a U+FFFD that ends
+    the input, and the rest is dropped (a call of 3 or more gets all 3 bytes). The golden
+    records with caller sizes 1 and 2 pin it, and `Tests/EncodingRsIo.lean`'s `D-029
+    preconditions` check states it. No case against rg shows it (rg's line buffer asks for its
+    free space, 64 KiB at first); a literal port matches rg whatever the sizes.
+  - *The two panics above are not reached.* A decoder is called again only while the reader is
+    not `exhausted`: `fill` sets it when the underlying reader returns nothing, `transcode`
+    checks it first, and the flush with `last`, the call that finishes the decoder, is the last
+    one. Every decode call has room for at least 4 bytes: the caller's buffer when it has 4 or
+    more, `TinyTranscoder`'s 7 otherwise. The reader corpus puts every input of the `decode`
+    corpus (so also the lone first BOM byte and the doubled BOM) behind each BOM, the UTF-8 BOM
+    and nothing, and reads it at 1, 2, 3, 4 and 65,536 bytes and in a cycle, with an internal
+    buffer of 8 KiB and, for the short ones, of 4, 5 and 7 bytes; `Tests/EncodingRsIo.lean`
+    also reads with one byte per underlying read (`D-029 preconditions`). The driver runs with
+    `LEAN_ABORT_ON_PANIC`, so a panic would abort it. Two mutants of the port survive, and both
+    are equivalent: `fill` keeping no unread tail (`pos < buflen`), which Rust says no test
+    reaches either, because a decode with room for 4 bytes either consumes its input or writes
+    bytes; and `detect` with the pass-through test negated, because a UTF-8 BOM has no decoder
+    to build (`newDecoderWithBomRemoval` is `none` for `UTF_8`).
+  - *Golden `reader` records.* `scripts/utf16-corpus.py` and `tools/oracle utf16` (TESTING.md
+    section 3). The corpus reads the `late` file at the sizes `LineBuffer` asks for (`[65536,
+    65521, 65520]`, measured by the suite with a logging reader).
 
 ## 3. Proposals and open questions
 

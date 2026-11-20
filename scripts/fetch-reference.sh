@@ -8,7 +8,8 @@ set -euo pipefail
 RIPGREP_TAG=15.2.0
 RIPGREP_COMMIT=e89fff89ac9af12e8d4ce9d5fd07beb408ca730f
 # Crates whose version + checksum come from ripgrep's Cargo.lock.
-LOCKED_CRATES=(regex regex-syntax regex-automata memchr aho-corasick bstr walkdir same-file termcolor lexopt)
+LOCKED_CRATES=(regex regex-syntax regex-automata memchr aho-corasick bstr walkdir same-file termcolor lexopt
+  encoding_rs encoding_rs_io cfg-if)
 # Not in ripgrep's Cargo.lock (it is a dev-dependency of the regex crates):
 # name version sha256. Documents the TOML test-data format.
 EXTRA_CRATES=("regex-test 0.1.1 da40f0939bc4c598b4326abdbb363a8987aa43d0526e5624aefcf3ed90344e62")
