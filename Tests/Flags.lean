@@ -615,6 +615,22 @@ def test_with_filename_no : TestM Unit := do
   parsesTo n ["-I", "-H"] (·.withFilename) (some true)
   parsesTo n ["-H", "-I"] (·.withFilename) (some false)
 
+-- P11.11a: `-f/--file` (`File`, `defs.rs:2037`). Without its `#[cfg(unix)]` block: arguments
+-- that are not UTF-8 cannot be written (D-008).
+def test_file : TestM Unit := do
+  let n := "test_file"
+  let pats (l : LowArgs) := l.patterns
+  parsesTo n [] pats #[]
+  parsesTo n ["--file", "foo"] pats #[.file "foo"]
+  parsesTo n ["--file=foo"] pats #[.file "foo"]
+  parsesTo n ["-f", "foo"] pats #[.file "foo"]
+  parsesTo n ["-ffoo"] pats #[.file "foo"]
+  parsesTo n ["--file", "-foo"] pats #[.file "-foo"]
+  parsesTo n ["--file=-foo"] pats #[.file "-foo"]
+  parsesTo n ["-f", "-foo"] pats #[.file "-foo"]
+  parsesTo n ["-f-foo"] pats #[.file "-foo"]
+  parsesTo n ["--file=foo", "--file", "bar"] pats #[.file "foo", .file "bar"]
+
 /-! P9.3: every flag name is known; later- and skip-tier flags are rejected after parsing. -/
 
 /-- The long names of Rust's `FLAGS`, in its order, copied from `defs.rs`. -/
@@ -654,7 +670,9 @@ def laterLongNames : List String := ["byte-offset", "color", "colors", "context-
   "include-zero", "json", "max-columns", "max-columns-preview", "multiline", "multiline-dotall",
   "no-unicode", "null", "null-data",
   "passthru", "path-separator", "pretty", "regex-size-limit", "replace", "stats",
-  "stop-on-nonmatch", "trim", "vimgrep"]
+  "stop-on-nonmatch", "trim", "vimgrep",
+  -- P11.11a
+  "file"]
 
 def accepted (args : List String) : Bool :=
   match parseLowRaw args >>= checkSupported with
@@ -683,7 +701,7 @@ def unsupported_rejected : TestM Unit := do
     for args in forms do
       check s!"{n} parses {args}" (parseLowRaw args).toBool
       check s!"{n} rejected {args}" !(accepted args)
-  parsesTo n ["-i", "--no-config", "-n", "-fx"] (·.unsupported) #["--no-config", "-f"]
+  parsesTo n ["-i", "--pre=x", "-n", "-z"] (·.unsupported) #["--pre", "-z"]
   -- Every name of every core flag is accepted (-h and -V are special modes).
   for f in Defs.FLAGS do
     if !f.supported then continue
@@ -913,5 +931,6 @@ def run : TestM Unit := do
   switches_have_no_choices
   choices_ascii_alphanumeric
   extras
+  test_file
 
 end Tests.Flags

@@ -511,7 +511,7 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
+`core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-patterns.sh` (91 at P11.11a), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total.
 
 Planned in session 102 (PLAN.md P11.9a to P11.13): `later-walk.sh` (P11.9a, which moves
@@ -625,8 +625,8 @@ one column.
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
 | `misc.rs` | 95 | 68 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a, 4 in P11.5) | 16 | 11 |
-| `feature.rs` | 82 | 58 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a) | 16 | 8 |
-| `regression.rs` | 110 | 89 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a) | 15 | 6 |
+| `feature.rs` | 82 | 60 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a, 2 in P11.11a) | 14 | 8 |
+| `regression.rs` | 110 | 95 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a, 6 in P11.11a) | 9 | 6 |
 | `binary.rs` | 29 | 20 (P10.6) | 1 | 8 |
 | `multiline.rs` | 8 | 8 (P11.7) | 0 | 0 |
 | `json.rs` | 9 | 7 (P11.8b) | 1 | 1 |
@@ -645,7 +645,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   (`--max-filesize`, P11.9a); `symlink_follow` (`-L`, P11.9a); `type_list` (`--type-list`,
   P11.10); `sort_files`, `sort_accessed`, `sortr_accessed` (`--sort`, `--sortr`, P11.9a).
 - `feature.rs` (P10.3): `f1_utf16_auto`, `f1207_auto_encoding` (UTF-16 BOM transcoding,
-  P11.14); `f7`, `f7_stdin` (`-f`, P11.11a); `f196_persistent_config` (`RIPGREP_CONFIG_PATH`,
+  P11.14); `f196_persistent_config` (`RIPGREP_CONFIG_PATH`,
   P11.11b; the harness clears the environment, so the case uses `t_env`);
   `f1404_nothing_searched_ignored` (`--no-messages`, P11.11b); `f45_relative_cwd`,
   `f45_precedence_with_others`, `f45_precedence_internal` (`--ignore-file`, P11.10);
@@ -656,11 +656,8 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
 - `regression.rs`, first 55 (P10.4): `r210` (a file name
   that is not valid UTF-8, P11.15); `r228` (`--ignore-file`, P11.10; it only checks the exit
   code, which the "flag is not supported" error would pass by accident); `r391` (`--follow`,
-  P11.9a); `r693_context_in_contextless_mode` (`--sort-files`, P11.9a); `r900` (`-f`,
-  P11.11a).
+  P11.9a); `r693_context_in_contextless_mode` (`--sort-files`, P11.9a).
 - `regression.rs`, remaining 55 (P10.5): `r1164` (`--ignore-file-case-insensitive`, P11.10);
-  `r1176_literal_file`, `r1176_line_regex`, `r1259_drop_last_byte_nonl`,
-  `r1334_invert_empty_patterns`, `r1334_crazy_literals` (`-f`, P11.11a);
   `r1389_bad_symlinks_no_biscuit`,
   `r1446_respect_excludes_in_worktree`, `r2198` (`--sort`, P11.9a);
   `r3179_global_gitignore_cwd` (`--ignore-file`, P11.10).

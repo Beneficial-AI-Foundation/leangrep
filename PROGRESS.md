@@ -9,7 +9,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 
 | Where | What it does now | Replaced by |
 |---|---|---|
-| `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11a |
 | `Leangrep/Core/Flags/Defs.lean` (`follow`, `maxFilesize`, `sort`, `sortFiles`, `sortr`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.9a |
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
 | `Leangrep/Core/Flags/Defs.lean` (`blockBuffered`, `lineBuffered`, `noConfig`, `noIgnoreMessages`, `noMessages`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.11b |
@@ -4876,3 +4875,100 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Stubs: unchanged but for the renamed rows. Performance notes: none added.
 - Next: **P11.9a**. In a parallel run, P11.9a, P11.9b, P11.10, P11.11a and P11.11b may start
   at once in separate worktrees; P11.12 after P11.11b; P11.13 last (PLAN.md "Parallelism").
+
+### Session 103: 2026-11-19: P11.11a `-f/--file`: patterns from files and stdin
+
+Run in a parallel worktree (A-16), branch `semaraugusto/p11-11a`, from `main` at 54faadc.
+
+- Did:
+  - `Cli/Pattern.lean` (new; imported in `Leangrep.lean`): `InvalidPatternError` (`original`,
+    `validUpTo`; `ToString` is Rust's `Display`, `original` escaped with `Cli.escape`),
+    `patternFromBytes` (`String.fromUTF8?`, the offset from `Bstr.Utf8.validate`; checked on
+    13 byte strings that the two agree on what is valid), `patternsFromReader` (pure over the
+    bytes, `ByteSlice.lines`, `"{line_number}: {err}"` at the first line that is not UTF-8),
+    `patternsFromPath` and `patternsFromStdin` (read to the end; `"{path}: {err}"` when the
+    file cannot be opened, `"{path}:{err}"` when reading or decoding fails, `"<stdin>:{err}"`).
+    `pattern_from_os` is not ported (D-008). They return `IO (Except String (Array String))`.
+  - `Core/Flags/HiArgs.lean`: the `.file` branch of `Patterns.fromLowArgs`: `-` reads stdin
+    once and sets `stdinConsumed` (a second `-f -` is `error reading -f/--file from stdin:
+    stdin has already been consumed`), other paths go through `patternsFromPath`, every pattern
+    joins the `-e` ones in command-line order, deduplicated. The `STUB`, its row in "Stubs"
+    and the `-f` line of the header's "Waiting for later-tier tasks" bullet are gone (only
+    that line: the P11.9 line above it still ends in a comma until P11.9a deletes it).
+    `Core/Flags/Defs.lean`: `file` is supported (only its `def`; the header is untouched).
+  - Tests: `cli-pattern` (new, 53 checks, `Tests/CliPattern.lean`, registered in
+    `Tests/Main.lean`): `bytes`, the 14 cases of `lines_without_terminator` through
+    `patternsFromReader`, the errors of a bad line (number, offset, text), `patternsFromPath` on
+    real files (the three error prefixes, a directory), `patternsFromStdin` on a replaced
+    stdin (also 20,000 lines, more than one read), and the `-f` branch of `Patterns.fromLowArgs`
+    (order, deduplication, `-f -` once and twice, stdin already consumed, an empty file taking
+    no positional argument, a missing file, not a search). `flags`: `test_file` (10 checks,
+    `File`'s test without its `#[cfg(unix)]` block), `file` in `laterLongNames`, and
+    `unsupported_rejected`'s example line replaced by the one PLAN.md gives.
+  - `testdata/diff/later-patterns.sh` (new, 91 cases): every case PLAN.md lists, and more
+    (`-n`, `--column`, `-C1`, `--passthru`, `--files -f missing`, `-f` with a directory search,
+    `-f -` with `-c`, `-l`, `-e`, `-f`; invalid UTF-8 first, last and cut short; `-F` with a
+    bad file and a bad regex).
+  - rgtests at their Rust positions: `rgtest-feature.sh` `f7`, `f7_stdin` (stdin file `.stdin`,
+    hidden so the search of `./` does not list it), and `f740_passthru`'s `-f` command (its
+    comment gone); `rgtest-regression.sh` `r900`, `r1176_literal_file`, `r1176_line_regex`,
+    `r1259_drop_last_byte_nonl` (2 commands), `r1334_invert_empty_patterns` (4),
+    `r1334_crazy_literals` (the 40 repeated lines built in a loop).
+  - PLAN.md: P11.11a `[x]` and a note. PORT_MAP.md: `pattern.rs` done. TESTING.md: the waiting
+    lists, the status table and the "Current files" line (deltas below).
+- Tests (run in this worktree):
+  - `lake build`: `Build completed successfully (347 jobs).`
+  - `lake test`: exit 0, every suite 0 failed (about 3.5 min). `cli-pattern: 53 passed, 0 failed,
+    0 skipped`; `flags: 1532 passed, 0 failed, 0 skipped` (1524 at session 101: +10 `test_file`,
+    +2 for the two `-f` forms moving from the "rejected" loop (4 checks) to the "accepted" one
+    (2), net +8); `flags-hiargs: 136`. `regex: 20670 passed, 0 failed, 2800 skipped`, the skips
+    unchanged.
+  - `scripts/difftest.sh`: `difftest: 1315 passed, 1 failed` (1211 + 1 at session 101, +91
+    later-patterns, +3 feature, +10 regression); the 1 is `later.sh:6` `--files -L`, P11.9a's.
+    `later-patterns.sh`: `91 passed, 0 failed`. `rgtest-feature.sh` 73 (70 before),
+    `rgtest-regression.sh` 166 (156 before): `239 passed, 0 failed` together.
+  - `scripts/lint.sh`: `lint: ok` (it lists the remaining `STUB` lines first: all are other
+    tasks' flags, none names `-f`).
+  - Mutations, then reverted: `stdinConsumed` never set: 10 case-file failures and 2 `cli-pattern`;
+    `-e`/`-f` deduplication off: 0 case-file failures (the output cannot tell) and 2 `cli-pattern`
+    checks; lines kept with their terminator (CRLF not trimmed): 73 cases and 23 checks; line
+    number off by one: 0 cases (error text is not compared) and 6 checks; `validUpTo` + 1: 0
+    cases and 12 checks.
+- The size measurement (PLAN.md P11.11a; D-026): N distinct random literals of 9 to 13 bytes
+  (`[a-z0-9]`), one per line, a five-line haystack with three of them, run as
+  `env -i rg|leangrep -j1 --no-mmap [-F] -f pats N hay`, stdin `/dev/null`. Every run exits 0
+  with the same three lines, byte for byte, in both binaries (one md5 per N over all four
+  outputs). Times in seconds (one run each):
+
+  | N | pattern file | rg `-F -f` | leangrep `-F -f` | rg `-f` | leangrep `-f` |
+  |---|---|---|---|---|---|
+  | 10,000 | 120 KB | 0.02 | 0.17 | 0.02 | 0.17 |
+  | 50,000 | 600 KB | 0.11 | 0.86 | 0.09 | 0.81 |
+  | 100,000 | 1.2 MB | 0.26 | 1.74 | 0.26 | 1.72 |
+  | 200,000 | 2.4 MB | 0.63 | 3.54 | 0.63 | 3.44 |
+
+  leangrep stops at no size limit up to 200,000 (2.4 MB of literals), so there is no row
+  for "Known divergences" (D-026's divergence is still real, only not reached by these sizes).
+  No run is near a minute (the slowest is 3.5 s, about 5.6 times rg, linear in N), so no
+  "Performance notes" entry.
+- For the merge (PLAN.md "Parallelism"):
+  - TESTING.md deltas: status table `feature.rs` 58 -> 60 ported, 16 -> 14 waiting (`f7`,
+    `f7_stdin`); `regression.rs` 89 -> 95 ported, 15 -> 9 waiting (`r900`, `r1176_literal_file`,
+    `r1176_line_regex`, `r1259_drop_last_byte_nonl`, `r1334_invert_empty_patterns`,
+    `r1334_crazy_literals`); `f740_passthru` was already counted, only its `-f` command is new.
+    Those 8 names left the waiting lists. "Current files": `later-patterns.sh` (91 at P11.11a)
+    added after `later-json.sh`. The "By task (session 102)" paragraph and the "Planned in
+    session 102" one are not touched. No "Known divergences" row.
+  - The shared PORT_MAP.md rows keep their status. `flags/defs.rs` should say `-f` is ported
+    (P11.11a: `file` supported, its `update` is P9.3's); `flags/hiargs.rs`: `Patterns.fromLowArgs`
+    reads `-f` through `Cli.patternsFromPath` and `patternsFromStdin` (P11.11a), the `-f` stub
+    is gone; `feature.rs` +2 tests and `f740_passthru`'s `-f` command; `regression.rs` +6.
+  - Expected conflicts, each "keep both": `Tests/Main.lean` (import after `Tests.RegexSuite`,
+    suite after `regex`, whose line gains a comma), `Leangrep.lean` (import after
+    `Leangrep.Core.Main`), `Tests/Flags.lean` (the `test_file` block before the "P9.3" comment,
+    `"file"` after `"vimgrep"` in `laterLongNames`, `test_file` after `extras` in `run`),
+    `TESTING.md`, `PROGRESS.md`. `unsupported_rejected`'s line is PLAN.md's exact one.
+- Not done, open problems: none for this task.
+- Stubs: the P11.11a row removed; none added. Performance notes: none added.
+- Next: P11.11b (configuration file), P11.9a, P11.9b, P11.10 in parallel; P11.12 after P11.11b;
+  P11.13 last.

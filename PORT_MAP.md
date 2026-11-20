@@ -235,7 +235,7 @@ Rust paths are relative to `reference/ripgrep/crates/cli/src/`.
 | `wtr.rs` | 96 | `Leangrep/Cli/Wtr.lean` | P9.4, P11.2 | done | `StandardStream` names its buffering and whether it takes colour (`ansi`, decided by the constructors from the `ColorChoice`, `TERM` and `NO_COLOR`; P11.2), `write` flushes when line buffered; block buffering is Rust's 8 KiB `BufWriter`, process-wide (P10R.4). |
 | `escape.rs` | 14 | `Leangrep/Cli/Escape.lean` | P11.4a | done | `escape`, `unescape` over bstr's (`Bstr/Escape.lean`); its 11 tests in `cli-escape`. `escape_os`, `unescape_os` not ported (D-008). |
 | `human.rs` | 78 | `Leangrep/Cli/Human.lean` | P11.5 | done | Moved from P11.9 (D-025): both size-limit flags parse with it; P11.9a's `--max-filesize` reuses it. `u64` bounds explicit; `From<ParseSizeError> for io::Error` not ported. Suite `cli-human`. |
-| `pattern.rs` | 87 | `Leangrep/Cli/Pattern.lean` | P11.11a | not started | Planned (session 102): everything but `pattern_from_os` (D-008); `patterns_from_reader` pure over the bytes read. Suite `cli-pattern`. |
+| `pattern.rs` | 87 | `Leangrep/Cli/Pattern.lean` | P11.11a | done | Everything but `pattern_from_os` (D-008): `InvalidPatternError`, `patternFromBytes`, `patternsFromReader` (pure over the bytes read, split with `ByteSlice.lines`), `patternsFromPath`, `patternsFromStdin` (read the whole input, `IO (Except String _)`). Its test `bytes` and bstr's `lines_without_terminator` are in suite `cli-pattern` (53 checks), with the `-f` branch of `Patterns.fromLowArgs`. |
 | `decompress.rs` | 283 | - | - | skipped | Compressed files (out of scope). |
 | `process.rs` | 178 | - | - | skipped | Child processes for `--pre` and `-z` (SCOPE.md: skip). |
 | `hostname.rs` | 45 | - | - | skipped | Only used by hyperlinks. |

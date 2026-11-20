@@ -268,7 +268,7 @@ def fieldMatchSeparator : Flag where
   docShort := "Set the field match separator."
   update v args := .ok { args with fieldMatchSeparator := .new v.unwrapValue }
 
-/-- `--file` (later or skip tier: rejected after parsing) -/
+/-- `--file` -/
 def file : Flag where
   isSwitch := false
   nameShort := some 'f'
@@ -276,7 +276,6 @@ def file : Flag where
   docVariable := some "PATTERNFILE"
   docCategory := .input
   docShort := "Search for patterns from the given file."
-  supported := false
   update v args := .ok { args with patterns := args.patterns.push (.file v.unwrapValue) }
 
 /-- `--files` -/

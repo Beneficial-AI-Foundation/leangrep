@@ -348,6 +348,12 @@ file .ignore '/testdir/sub/sub2/'
 file testdir/sub/sub2/testfile 'needle'
 t_in testdir --files-with-matches needle
 
+# rgtest!(r900)
+scratch
+file sherlock "$SHERLOCK"
+file pat ''
+t -fpat sherlock
+
 # rgtest!(r1064)
 scratch
 file input 'abc'
@@ -401,6 +407,23 @@ file .gitignore '**/**/*'
 file a/foo 'test'
 t test
 
+# rgtest!(r1176_literal_file)
+scratch
+file patterns 'foo(bar
+'
+file test 'foo(bar'
+t -F -f patterns test
+
+# rgtest!(r1176_line_regex)
+scratch
+file patterns 'foo
+'
+file test 'foobar
+foo
+barfoo
+'
+t -x -f patterns test
+
 # rgtest!(r1203_reverse_suffix_literal)
 scratch
 file test '153.230000
@@ -416,6 +439,15 @@ file a.txt 'some text'
 filef stdin 'a.json\na.txt'
 t_stdin stdin a
 
+# rgtest!(r1259_drop_last_byte_nonl)
+scratch
+file patterns-nonl '[foo]'
+file patterns-nl '[foo]
+'
+file test 'fz'
+t -f patterns-nonl test
+t -f patterns-nl test
+
 # rgtest!(r1311_multi_line_term_replace)
 scratch
 filef input 'hello\nworld\n'
@@ -425,6 +457,29 @@ t -U -r'?' -n '\n' input
 scratch
 file input 'CCAGCTACTCGGGAGGCTGAGGCTGGAGGATCGCTTGAGTCCAGGAGTTC'
 t 'TTGAGTCCAGGAG[ATCG]{2}C'
+
+# rgtest!(r1334_invert_empty_patterns)
+scratch
+file zero-patterns ''
+file one-pattern '
+'
+file haystack 'one
+two
+three
+'
+t -f zero-patterns haystack
+t -f one-pattern haystack
+t -vf zero-patterns haystack
+t -vf one-pattern haystack
+
+# rgtest!(r1334_crazy_literals)
+scratch
+pats=''
+for _ in $(seq 40); do pats+='1.208.0.0/12\n'; done
+filef patterns "$pats"
+file corpus '1.208.0.0/12
+'
+t -Ff patterns corpus
 
 # rgtest!(r1380)
 scratch

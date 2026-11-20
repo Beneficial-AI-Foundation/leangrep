@@ -17,6 +17,20 @@ but Doctor Watson has to have it taken out for him and dusted,\r
 and exhibited clearly, with a label attached.\r
 '
 
+# rgtest!(f7)
+scratch
+file sherlock "$SHERLOCK"
+file pat 'Sherlock
+Holmes'
+t -fpat sherlock
+
+# rgtest!(f7_stdin)
+# The stdin file has a hidden name, so the search of ./ (stdin is used up) does not list it.
+scratch
+file sherlock "$SHERLOCK"
+file .stdin 'Sherlock'
+t_stdin .stdin -f-
+
 # rgtest!(f20_no_filename)
 scratch
 file sherlock "$SHERLOCK"
@@ -181,7 +195,6 @@ file sherlock "$SHERLOCK"
 t -0 --count Sherlock
 
 # rgtest!(f740_passthru)
-# The command with -f waits for P11.11 (TESTING.md section 5, step 10).
 scratch
 file file '
 foo
@@ -195,6 +208,7 @@ bar
 '
 t -n --passthru foo file
 t -n --passthru -e foo -e bar file
+t -n --passthru -f patterns file
 t -n --passthru -c foo file
 t -n --passthru -o foo file
 t -n --passthru -r wat foo file
