@@ -131,6 +131,29 @@ file sherlock "$SHERLOCK"
 file file.py 'Sherlock'
 t -T all Sherlock
 
+# rgtest!(file_type_clear)
+scratch
+file sherlock "$SHERLOCK"
+file file.py 'Sherlock'
+file file.rs 'Sherlock'
+t --type-clear rust -t rust Sherlock
+
+# rgtest!(file_type_add)
+scratch
+file sherlock "$SHERLOCK"
+file file.py 'Sherlock'
+file file.rs 'Sherlock'
+file file.wat 'Sherlock'
+t --type-add 'wat:*.wat' -t wat Sherlock
+
+# rgtest!(file_type_add_compose)
+scratch
+file sherlock "$SHERLOCK"
+file file.py 'Sherlock'
+file file.rs 'Sherlock'
+file file.wat 'Sherlock'
+t --type-add 'wat:*.wat' --type-add 'combo:include:wat,py' -t combo Sherlock
+
 # rgtest!(glob)
 scratch
 file sherlock "$SHERLOCK"
@@ -144,12 +167,24 @@ file file.py 'Sherlock'
 file file.rs 'Sherlock'
 t -g '!*.rs' Sherlock
 
+# rgtest!(glob_case_insensitive)
+scratch
+file sherlock "$SHERLOCK"
+file file.HTML 'Sherlock'
+t --iglob '*.html' Sherlock
+
 # rgtest!(glob_case_sensitive)
 scratch
 file sherlock "$SHERLOCK"
 file file1.HTML 'Sherlock'
 file file2.html 'Sherlock'
 t --glob '*.html' Sherlock
+
+# rgtest!(glob_always_case_insensitive)
+scratch
+file sherlock "$SHERLOCK"
+file file.HTML 'Sherlock'
+t --glob-case-insensitive --glob '*.html' Sherlock
 
 # rgtest!(byte_offset_only_matching)
 scratch
@@ -413,3 +448,7 @@ scratch
 file file ''
 file dir/file ''
 t --files
+
+# rgtest!(type_list)
+scratch
+t --type-list

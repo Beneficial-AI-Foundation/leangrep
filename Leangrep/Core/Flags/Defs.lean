@@ -346,15 +346,14 @@ def glob : Flag where
   docShort := "Include or exclude file paths."
   update v args := .ok { args with globs := args.globs.push v.unwrapValue }
 
-/-- `--glob-case-insensitive` (later or skip tier: rejected after parsing) -/
+/-- `--glob-case-insensitive` -/
 def globCaseInsensitive : Flag where
   isSwitch := true
   nameLong := "glob-case-insensitive"
   nameNegated := some "no-glob-case-insensitive"
   docCategory := .filter
   docShort := "Process all glob patterns case insensitively."
-  supported := false
-  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
+  update v args := .ok { args with globCaseInsensitive := v.unwrapSwitch }
 
 /-- `--heading` -/
 def heading : Flag where
@@ -404,15 +403,14 @@ def hyperlinkFormat : Flag where
   supported := false
   update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
-/-- `--iglob` (later or skip tier: rejected after parsing) -/
+/-- `--iglob` -/
 def iglob : Flag where
   isSwitch := false
   nameLong := "iglob"
   docVariable := some "GLOB"
   docCategory := .filter
   docShort := "Include/exclude paths case insensitively."
-  supported := false
-  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
+  update v args := .ok { args with iglobs := args.iglobs.push v.unwrapValue }
 
 /-- `--ignore-case` -/
 def ignoreCase : Flag where
@@ -423,25 +421,23 @@ def ignoreCase : Flag where
   docShort := "Case insensitive search."
   update _ args := .ok { args with case := .insensitive }
 
-/-- `--ignore-file` (later or skip tier: rejected after parsing) -/
+/-- `--ignore-file` -/
 def ignoreFile : Flag where
   isSwitch := false
   nameLong := "ignore-file"
   docVariable := some "PATH"
   docCategory := .filter
   docShort := "Specify additional ignore files."
-  supported := false
-  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
+  update v args := .ok { args with ignoreFile := args.ignoreFile.push v.unwrapValue }
 
-/-- `--ignore-file-case-insensitive` (later or skip tier: rejected after parsing) -/
+/-- `--ignore-file-case-insensitive` -/
 def ignoreFileCaseInsensitive : Flag where
   isSwitch := true
   nameLong := "ignore-file-case-insensitive"
   nameNegated := some "no-ignore-file-case-insensitive"
   docCategory := .filter
   docShort := "Process ignore files case insensitively."
-  supported := false
-  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
+  update v args := .ok { args with ignoreFileCaseInsensitive := v.unwrapSwitch }
 
 /-- `--include-zero` -/
 def includeZero : Flag where
@@ -623,35 +619,32 @@ def noIgnoreDot : Flag where
   docShort := "Don't use .ignore or .rgignore files."
   update v args := .ok { args with noIgnoreDot := v.unwrapSwitch }
 
-/-- `--no-ignore-exclude` (later or skip tier: rejected after parsing) -/
+/-- `--no-ignore-exclude` -/
 def noIgnoreExclude : Flag where
   isSwitch := true
   nameLong := "no-ignore-exclude"
   nameNegated := some "ignore-exclude"
   docCategory := .filter
   docShort := "Don't use local exclusion files."
-  supported := false
-  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
+  update v args := .ok { args with noIgnoreExclude := v.unwrapSwitch }
 
-/-- `--no-ignore-files` (later or skip tier: rejected after parsing) -/
+/-- `--no-ignore-files` -/
 def noIgnoreFiles : Flag where
   isSwitch := true
   nameLong := "no-ignore-files"
   nameNegated := some "ignore-files"
   docCategory := .filter
   docShort := "Don't use --ignore-file arguments."
-  supported := false
-  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
+  update v args := .ok { args with noIgnoreFiles := v.unwrapSwitch }
 
-/-- `--no-ignore-global` (later or skip tier: rejected after parsing) -/
+/-- `--no-ignore-global` -/
 def noIgnoreGlobal : Flag where
   isSwitch := true
   nameLong := "no-ignore-global"
   nameNegated := some "ignore-global"
   docCategory := .filter
   docShort := "Don't use global ignore files."
-  supported := false
-  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
+  update v args := .ok { args with noIgnoreGlobal := v.unwrapSwitch }
 
 /-- `--no-ignore-messages` (later or skip tier: rejected after parsing) -/
 def noIgnoreMessages : Flag where
@@ -701,15 +694,14 @@ def noPcre2Unicode : Flag where
   supported := false
   update v args := .ok { args with noUnicode := v.unwrapSwitch } -- skip tier (SCOPE.md)
 
-/-- `--no-require-git` (later or skip tier: rejected after parsing) -/
+/-- `--no-require-git` -/
 def noRequireGit : Flag where
   isSwitch := true
   nameLong := "no-require-git"
   nameNegated := some "require-git"
   docCategory := .filter
   docShort := "Use .gitignore outside of git repositories."
-  supported := false
-  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
+  update v args := .ok { args with noRequireGit := v.unwrapSwitch }
 
 /-- `--no-unicode` -/
 def noUnicode : Flag where
@@ -991,25 +983,23 @@ def type : Flag where
   docShort := "Only search files matching TYPE."
   update v args := .ok { args with typeChanges := args.typeChanges.push (.select v.unwrapValue) }
 
-/-- `--type-add` (later or skip tier: rejected after parsing) -/
+/-- `--type-add` -/
 def typeAdd : Flag where
   isSwitch := false
   nameLong := "type-add"
   docVariable := some "TYPESPEC"
   docCategory := .filter
   docShort := "Add a new glob for a file type."
-  supported := false
-  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
+  update v args := .ok { args with typeChanges := args.typeChanges.push (.add v.unwrapValue) }
 
-/-- `--type-clear` (later or skip tier: rejected after parsing) -/
+/-- `--type-clear` -/
 def typeClear : Flag where
   isSwitch := false
   nameLong := "type-clear"
   docVariable := some "TYPE"
   docCategory := .filter
   docShort := "Clear globs for a file type."
-  supported := false
-  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
+  update v args := .ok { args with typeChanges := args.typeChanges.push (.clear v.unwrapValue) }
 
 /-- `--type-not` -/
 def typeNot : Flag where
@@ -1021,14 +1011,13 @@ def typeNot : Flag where
   docShort := "Do not search files matching TYPE."
   update v args := .ok { args with typeChanges := args.typeChanges.push (.negate v.unwrapValue) }
 
-/-- `--type-list` (later or skip tier: rejected after parsing) -/
+/-- `--type-list` -/
 def typeList : Flag where
   isSwitch := true
   nameLong := "type-list"
   docCategory := .otherBehaviors
   docShort := "Show all supported file types."
-  supported := false
-  update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
+  update _ args := .ok { args with mode := args.mode.update .types }
 
 /-- `--unrestricted` -/
 def unrestricted : Flag where

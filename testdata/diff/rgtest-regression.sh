@@ -170,6 +170,11 @@ scratch
 file foo/bar.txt 'test'
 t test -g '*.txt'
 
+# rgtest!(r228)
+scratch
+mkdir "$dir/foo"
+t --ignore-file foo test
+
 # rgtest!(r229)
 scratch
 file foo 'economie'
@@ -386,6 +391,15 @@ t -q nada foo no-file
 scratch
 filef bom.txt '\xef\xbb\xbftest123\ntest123'
 t '^test123'
+
+# rgtest!(r1164)
+scratch
+mkdir "$dir/.git"
+file .gitignore 'myfile'
+file MYFILE 'test'
+t --ignore-file-case-insensitive test
+# Rust appends the flag to the same command.
+t --ignore-file-case-insensitive test --no-ignore-file-case-insensitive
 
 # rgtest!(r1173)
 scratch
@@ -676,6 +690,14 @@ t --files ./
 t_in subdir --files
 t_in subdir --files .
 t_in subdir --files ./
+
+# rgtest!(r3179_global_gitignore_cwd)
+scratch
+mkdir -p "$dir/a/b/c"
+file a/b/c/haystack ''
+file .test.gitignore '/haystack'
+# Rust canonicalizes the directory (macOS /var is a link to /private/var); so does this.
+t_in a/b/c --files --ignore-file "$(realpath "$dir")/.test.gitignore" "$(realpath "$dir")"
 
 # rgtest!(r3180_look_around_panic)
 scratch

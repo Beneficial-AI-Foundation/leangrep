@@ -2379,7 +2379,7 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
   (the 37 tests hold 195 assertions besides the `metadata()` ones), the 37 tests by name;
   PORT_MAP.md's `walkdir-2.5.0/src/tests/` row is `done`.
 
-### P11.10 `[ ]` Filter options
+### P11.10 `[x]` Filter options
 - Depends on: P9.5 (done).
 - Flags: `--iglob`, `--glob-case-insensitive` (`--no-glob-case-insensitive`), `--type-add`,
   `--type-clear`, `--type-list`, `--ignore-file`, `--ignore-file-case-insensitive`
@@ -2459,6 +2459,15 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
     The four `feature.rs` tests that also need `--sort` wait for P11.13.
 - Done when: `later-filter.sh` prints `0 failed` with at least 45 cases; the 12 rgtests print
   `0 failed`; `flags` passes the eleven tests; the P11.10 `STUB` row of PROGRESS.md is gone.
+- Note (session 103, in a parallel worktree): done as written; no module but `Defs.lean` and the
+  test files changed, as the plan expected (every case passed at its first run but for one
+  that used P11.11b's `--no-messages`, which was left out). `later-filter.sh` has 115 cases
+  and the 12 rgtests are 15 commands. `--iglob` with a bare directory name (`--iglob dir`,
+  `DIR/`) whitelists the directory and no file in it: rg exits 2 ("No files were searched"),
+  as the port does; the case file also has `DIR/**`, which does select the files. One fix in
+  `Tests/Flags.lean`: `helpNames` read `--ignore-file` out of the description of
+  `--no-ignore-files` ("Don't use --ignore-file arguments.") and counted it as a listed flag;
+  it now reads the flag column only (a test helper, no check weakened).
 
 ### P11.11a `[ ]` `-f/--file`: patterns from files and stdin
 - Depends on: P9.5 (done).
