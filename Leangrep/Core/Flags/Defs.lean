@@ -94,15 +94,14 @@ def binary : Flag where
   docShort := "Search binary files."
   update v args := .ok { args with binary := if v.unwrapSwitch then .searchAndSuppress else .auto }
 
-/-- `--block-buffered` (later or skip tier: rejected after parsing) -/
+/-- `--block-buffered` -/
 def blockBuffered : Flag where
   isSwitch := true
   nameLong := "block-buffered"
   nameNegated := some "no-block-buffered"
   docCategory := .output
   docShort := "Force block buffering."
-  supported := false
-  update _ args := .ok args -- STUB (P11.11): the flag is rejected until then
+  update v args := .ok { args with buffer := if v.unwrapSwitch then .block else .auto }
 
 /-- `--byte-offset` (later or skip tier: rejected after parsing) -/
 def byteOffset : Flag where
@@ -475,15 +474,14 @@ def json : Flag where
     else if args.mode == .search .json then .ok { args with mode := args.mode.update (.search .standard) }
     else .ok args
 
-/-- `--line-buffered` (later or skip tier: rejected after parsing) -/
+/-- `--line-buffered` -/
 def lineBuffered : Flag where
   isSwitch := true
   nameLong := "line-buffered"
   nameNegated := some "no-line-buffered"
   docCategory := .output
   docShort := "Force line buffering."
-  supported := false
-  update _ args := .ok args -- STUB (P11.11): the flag is rejected until then
+  update v args := .ok { args with buffer := if v.unwrapSwitch then .line else .auto }
 
 /-- `--line-number` -/
 def lineNumber : Flag where
@@ -593,14 +591,13 @@ def multilineDotall : Flag where
   docShort := "Make '.' match line terminators."
   update v args := .ok { args with multilineDotall := v.unwrapSwitch }
 
-/-- `--no-config` (later or skip tier: rejected after parsing) -/
+/-- `--no-config` -/
 def noConfig : Flag where
   isSwitch := true
   nameLong := "no-config"
   docCategory := .otherBehaviors
   docShort := "Never read configuration files."
-  supported := false
-  update _ args := .ok args -- STUB (P11.11): the flag is rejected until then
+  update _ args := .ok { args with noConfig := true }
 
 /-- `--no-ignore` -/
 def noIgnore : Flag where
@@ -653,15 +650,14 @@ def noIgnoreGlobal : Flag where
   supported := false
   update _ args := .ok args -- STUB (P11.10): the flag is rejected until then
 
-/-- `--no-ignore-messages` (later or skip tier: rejected after parsing) -/
+/-- `--no-ignore-messages` -/
 def noIgnoreMessages : Flag where
   isSwitch := true
   nameLong := "no-ignore-messages"
   nameNegated := some "ignore-messages"
   docCategory := .logging
   docShort := "Suppress gitignore parse error messages."
-  supported := false
-  update _ args := .ok args -- STUB (P11.11): the flag is rejected until then
+  update v args := .ok { args with noIgnoreMessages := v.unwrapSwitch }
 
 /-- `--no-ignore-parent` -/
 def noIgnoreParent : Flag where
@@ -681,15 +677,14 @@ def noIgnoreVcs : Flag where
   docShort := "Don't use ignore files from source control."
   update v args := .ok { args with noIgnoreVcs := v.unwrapSwitch }
 
-/-- `--no-messages` (later or skip tier: rejected after parsing) -/
+/-- `--no-messages` -/
 def noMessages : Flag where
   isSwitch := true
   nameLong := "no-messages"
   nameNegated := some "messages"
   docCategory := .logging
   docShort := "Suppress some error messages."
-  supported := false
-  update _ args := .ok args -- STUB (P11.11): the flag is rejected until then
+  update v args := .ok { args with noMessages := v.unwrapSwitch }
 
 /-- `--no-pcre2-unicode` (later or skip tier: rejected after parsing) -/
 def noPcre2Unicode : Flag where

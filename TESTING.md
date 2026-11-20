@@ -511,14 +511,14 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
+`core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-config.sh` (83 at P11.11b), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (73 at P11.11b), `rgtest-binary.sh` (20 at P10.6). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total.
 
 Planned in session 102 (PLAN.md P11.9a to P11.13): `later-walk.sh` (P11.9a, which moves
 `later.sh`'s one case into it and deletes `later.sh`), `later-filter.sh` (P11.10),
-`later-patterns.sh` (P11.11a), `later-config.sh` (P11.11b), `later-diagnostics.sh` (P11.12),
+`later-patterns.sh` (P11.11a), `later-diagnostics.sh` (P11.12),
 `later-sweep.sh` (P11.13). New suites: `walkdir` (P11.9b), `cli-pattern` (P11.11a),
-`flags-config` (P11.11b), `flags-parse` (P11.12).
+`flags-parse` (P11.12).
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
 `rg 'needle(' README.md` and `rg needle does-not-exist.txt` rg itself prints nothing, writes to
@@ -625,7 +625,7 @@ one column.
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
 | `misc.rs` | 95 | 68 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a, 4 in P11.5) | 16 | 11 |
-| `feature.rs` | 82 | 58 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a) | 16 | 8 |
+| `feature.rs` | 82 | 60 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a, 2 in P11.11b) | 14 | 8 |
 | `regression.rs` | 110 | 89 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a) | 15 | 6 |
 | `binary.rs` | 29 | 20 (P10.6) | 1 | 8 |
 | `multiline.rs` | 8 | 8 (P11.7) | 0 | 0 |
@@ -645,9 +645,7 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
   (`--max-filesize`, P11.9a); `symlink_follow` (`-L`, P11.9a); `type_list` (`--type-list`,
   P11.10); `sort_files`, `sort_accessed`, `sortr_accessed` (`--sort`, `--sortr`, P11.9a).
 - `feature.rs` (P10.3): `f1_utf16_auto`, `f1207_auto_encoding` (UTF-16 BOM transcoding,
-  P11.14); `f7`, `f7_stdin` (`-f`, P11.11a); `f196_persistent_config` (`RIPGREP_CONFIG_PATH`,
-  P11.11b; the harness clears the environment, so the case uses `t_env`);
-  `f1404_nothing_searched_ignored` (`--no-messages`, P11.11b); `f45_relative_cwd`,
+  P11.14); `f7`, `f7_stdin` (`-f`, P11.11a); `f45_relative_cwd`,
   `f45_precedence_with_others`, `f45_precedence_internal` (`--ignore-file`, P11.10);
   `f1414_no_require_git`, `f1420_no_ignore_exclude`, `f1466_no_ignore_files`,
   `f1138_no_ignore_dot` (`--sort` with P11.10's flags: P11.13, after P11.9a and P11.10);
@@ -718,6 +716,8 @@ Setup, in an empty directory: `printf 'bar..\n' >f`, `printf 'hello\n' >h`, and
 | `-U --vimgrep '(?:\w+\.\n\w+\n)?\.' k` | `k:1:4:foo.`, `k:3:1:.` | `k:1:1:foo.` | D-022 with `-U`: rg has two matches, the port one. |
 | `--json -e '(?:\w+\.)?\.' f` | one match, two submatches: `.` at 3 to 4 and `.` at 4 to 5; `"matches":2` | one match, one submatch: `bar..` at 0 to 5; `"matches":1` | D-022: the bounds of a match are in `submatches` and its count is in `stats`. Seen in session 101 (P11.8b). |
 | `--regex-size-limit 0 bar f` | `bar..`, exit 0 | exit 2, "compiled regex exceeds size limit of 0" | D-026: for a pattern of exact literals rg searches with a prefilter alone and builds no NFA, so the limit is never checked. Seen in session 97 (P11.5). |
+| `RIPGREP_CONFIG_PATH=c hello h`, where `c` is the one line `--help` | exit 101: rg panics at `hiargs.rs:116` (`special mode demands short-circuiting`) | `rg: special mode demands short-circuiting`, exit 2 | D-027: rg's second parse sets the special mode and `HiArgs::from_low_args` asserts on it; the port's `fromLowArgs` returns that as an error. A panic is not behaviour to copy. Seen in session 103 (P11.11b). |
+| `RIPGREP_CONFIG_PATH=u hello h`, where `u` is the one line `ab\xffc` | `rg: pattern given is not valid UTF-8`, exit 2 | `rg: u:1: invalid UTF-8 found at byte offset 2`, then `hello`, exit 0 | D-008, D-027: rg keeps a configuration line that is not UTF-8 as an `OsString` argument (here the pattern); the port's arguments are `String`s, so it reports the line and leaves it out, which is Rust's branch for systems whose arguments must be Unicode (`config.rs:164`). Belongs with P11.15. Seen in session 103 (P11.11b). |
 
 More on each row:
 

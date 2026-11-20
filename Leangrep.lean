@@ -120,6 +120,7 @@ import Leangrep.Core.Flags.HiArgs
 import Leangrep.Core.Messages
 import Leangrep.Core.Haystack
 import Leangrep.Core.Main
+import Leangrep.Core.Flags.Config
 
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.

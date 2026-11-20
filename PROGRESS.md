@@ -12,7 +12,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11a |
 | `Leangrep/Core/Flags/Defs.lean` (`follow`, `maxFilesize`, `sort`, `sortFiles`, `sortr`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.9a |
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
-| `Leangrep/Core/Flags/Defs.lean` (`blockBuffered`, `lineBuffered`, `noConfig`, `noIgnoreMessages`, `noMessages`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.11b |
 | `Leangrep/Core/Flags/Defs.lean` (`debug`, `trace`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.12 |
 
 ## Performance notes
@@ -4876,3 +4875,113 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Stubs: unchanged but for the renamed rows. Performance notes: none added.
 - Next: **P11.9a**. In a parallel run, P11.9a, P11.9b, P11.10, P11.11a and P11.11b may start
   at once in separate worktrees; P11.12 after P11.11b; P11.13 last (PLAN.md "Parallelism").
+
+### Session 103: 2026-11-19: P11.11b Configuration file, messages and buffering
+
+Done in a parallel run (A-16): worktree `p11-11b`, branch `semaraugusto/p11-11b`, made from `main`
+at 54faadc. Only the files PLAN.md "Parallelism" lists for P11.11b were edited.
+
+- Did:
+  - `Core/Flags/Config.lean` (new, in the root `Leangrep.lean`): `parseReader` (Rust's
+    `parse_reader`, a pure function over the file's bytes: `linesWithTerminator`, `trim`, skip an
+    empty line and a line that starts with `#`), `parse` (opens the file, reads it whole; Rust's
+    `"{path}: {err}"` when it cannot be opened, the bare error when it cannot be read: a
+    directory opens and then fails), and `args` (`RIPGREP_CONFIG_PATH` unset or empty: none; a
+    file that cannot be read: `message!` and none; each line error: `message!("{path}:{err}")`).
+    A line that is not UTF-8 is the error `"{line_number}: invalid UTF-8 found at byte offset
+    {n}"` (bstr's text, the offset in the trimmed line) and is left out: Rust's non-Unix branch
+    (`config.rs:164`; D-027). Its `log::debug!` lines are P11.12's.
+  - `Core/Flags/Parse.lean`: `parseLow` as Rust's `parse_low`: parse, `setLogLevels`, return a
+    special mode, return on `--no-config`, read the file's arguments (none: return), parse
+    `config ++ command line` again, `setLogLevels` again; `checkSupported` on whatever it
+    returns. The header's config sentence and the `ponytail:` line are gone. `setLogLevels` is
+    as it was.
+  - `Core/Flags/Defs.lean`: the five `update`s as Rust writes them, `supported := true`, no
+    `STUB`: `blockBuffered` and `lineBuffered` (`buffer` to `.block` or `.line`, the negation
+    `.auto`), `noConfig` (`noConfig := true`), `noIgnoreMessages`, `noMessages`. The header's
+    counts are untouched (P11.13 rewrites them).
+  - `Tests/FlagsConfig.lean` (new suite `flags-config`, 18 checks): `basic`; `error` as Rust's
+    non-Unix version (one error; `quux` and `baz`), with a comment on D-027 and the error's
+    text; ours: an empty file, only skipped lines, no final newline, CRLF, Unicode whitespace
+    (`trim` takes all of `White_Space`), a `#` inside a line, a value on its own line, line
+    numbers that count skipped lines, two errors, and `parse` on a real file, a missing one
+    (`{path}: ` first) and a directory (no path first). `Tests/Flags.lean`: a `-- P11.11b` block
+    with `test_block_buffered`, `test_line_buffered`, `test_no_config`, `test_no_ignore_messages`,
+    `test_no_messages`; the five names in `laterLongNames` (on lines of their own, the closing
+    `]` on a line of its own); `unsupported_rejected`'s example line replaced with exactly
+    `parsesTo n ["-i", "--pre=x", "-n", "-z"] (·.unsupported) #["--pre", "-z"]`. `Tests/Main.lean`:
+    the import and the `flags-config` entry.
+  - `testdata/diff/later-config.sh` (new, 83 cases): every "seen on rg" fact of PLAN.md that has
+    a case, and the cases PLAN.md lists: the file's format (comments, blank lines, indented and
+    CRLF lines, no final newline, `--max-count=1`, a value on its own line, an absolute path);
+    the command line after the file's arguments (`-N`, `-s`, `-m2`, `-c`); `--no-config` before
+    and after the words, twice, with a missing file, and inside the file; a missing file and a
+    directory, with `--no-messages`, `--no-messages --messages`, and an empty variable; a pattern
+    in the file, `-e` in the file with two or one path words; a bad value, an unknown flag and a
+    flag with no value in the file; `--no-messages` in the file with a missing path, with
+    `--messages`, with `-q`; each flag of this task in a file and all four; `--no-messages` with a
+    missing path, `-q`, `--messages`; a bad `.ignore` glob with `--no-ignore-messages`,
+    `--no-messages`, and their negations in every order, and from a file; `--line-buffered` and
+    `--block-buffered` in both orders, negated, with `t_head 1` and `t_head 3`, with `-n`, `-c`,
+    `--files`, and from a file. No case uses a flag of P11.9a, P11.10 or P11.11a. The `t_head`
+    cases read a file of 100,000 lines: with ten lines the writer can finish before `head`
+    closes the pipe, and rg's exit code (1 on a broken pipe, before a match is counted) then
+    depends on the race (it did, once, in a mutation run).
+  - `rgtest-feature.sh`: `f196_persistent_config` (2 commands, `t_env RIPGREP_CONFIG_PATH=.ripgreprc`)
+    and `f1404_nothing_searched_ignored`, each at its source position.
+  - TESTING.md: the status table, the waiting list, "Current files", the planned-files sentence,
+    and two rows of "Known divergences" (`--help` in the file; a line that is not UTF-8), each
+    run as the table says. PORT_MAP.md: `flags/config.rs` (`in progress`; P11.12 adds its log
+    lines) and `flags/parse.rs`. PLAN.md: P11.11b `[x]` and a note.
+- Seen on rg 15.2.0 (the way `scripts/difftest.sh` runs a case; the two divergences):
+  - `RIPGREP_CONFIG_PATH=c hello h`, `c` holding `--help`: rg exits 101 (`panicked at
+    crates/core/flags/hiargs.rs:116:9: ... special mode demands short-circuiting`); the port
+    prints `rg: special mode demands short-circuiting` and exits 2.
+  - `RIPGREP_CONFIG_PATH=u hello h`, `u` holding `ab\xffc`: rg exits 2 (`rg: pattern given is not
+    valid UTF-8`); the port prints `rg: u:1: invalid UTF-8 found at byte offset 2`, then `hello`,
+    exit 0.
+  - Messages differ in wording where the OS error is in them (`No such file or directory (os
+    error 2)` against Lean's `no such file or directory (error code: 2)`); text is not compared
+    (D-015).
+- Tests:
+  - `lake build`: `Build completed successfully (347 jobs).`
+  - `lake test`: exit 0, all 44 suites 0 failed (3 min 50 s). `flags-config: 18 passed, 0 failed,
+    0 skipped`; `flags: 1523 passed, 0 failed, 0 skipped` (1524 in session 101: the five tests
+    add checks, and the five names move from the "rejected" loop of `unsupported_rejected`,
+    which checks each form twice, to the "accepted" loop, which checks it once; the net change
+    of -1 was not itemised); `flags-hiargs: 136 passed, 0 failed, 0 skipped`. Skips unchanged:
+    `regex` 2800, `automata-determinize` 46.
+  - `scripts/difftest.sh`: `difftest: 1297 passed, 1 failed` (1211 before: +83 +3); the 1 is the
+    known `later.sh` `-L` case (P11.9a). `later-config.sh` alone: `difftest: 83 passed, 0 failed`
+    (three runs in a row); `rgtest-feature.sh`: `difftest: 73 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+  - The harness, as P10R.1 checked it: with `LEANGREP` set to rg, `later-config.sh` passes (83);
+    a wrapper that unsets `RIPGREP_CONFIG_PATH` fails 29 of the 83.
+  - Mutations, then reverted (`later-config.sh` and `rgtest-feature.sh`, 156 cases): the file's
+    arguments after the command line: 9 failed; no trim at the end of a line: 14; `#` lines kept:
+    8; no second `setLogLevels`: 4; `--no-config` ignored: 4; `--no-messages` ignoring its
+    negation: 6.
+- Not done, open problems: none for this task. For the merge:
+  - **TESTING.md deltas** (start from the base and add these): status table, `feature.rs`: ported
+    58 to 60 (`2 in P11.11b`), waiting 16 to 14; the waiting list loses `f196_persistent_config`
+    and `f1404_nothing_searched_ignored` (the `feature.rs` bullet); "Current files": `later-config.sh`
+    (83 at P11.11b) is added after `later-json.sh`, and `rgtest-feature.sh` was 70 commands before
+    this task and is 73 now (+3: two for `f196`, one for `f1404`) — its text said `22 at P11.4b`
+    and is now `73 at P11.11b`; in the "Planned in session 102" sentence `later-config.sh` and
+    `flags-config` are removed; "Known divergences": two rows added at the end of the table.
+  - **PORT_MAP.md shared rows** (P11.13 rewrites them; this task left them as they were):
+    `flags/defs.rs`: `--block-buffered`, `--line-buffered`, `--no-config`, `--no-ignore-messages`
+    and `--no-messages` are ported (P11.11b). `flags/hiargs.rs`: nothing from P11.11b.
+    `feature.rs`: 60 ported (`2 in P11.11b`), 14 waiting; `misc.rs` and `regression.rs`: nothing.
+  - **Files with expected conflicts** and how they were written: `Core/Flags/Defs.lean` (only the
+    five `def`s; header untouched), `Tests/Flags.lean` (one `-- P11.11b` block after
+    `test_with_filename_no`; `laterLongNames` now has `,` after `"vimgrep"`, a `-- P11.11b`
+    line, the five names with a trailing comma (Lean allows one), and `]` on its own line, so each
+    task's names go on lines of their own before the `]` and no line of another task changes; the `run` calls after `extras`; `unsupported_rejected`'s line is the exact
+    text P11.11a writes), `Tests/Main.lean` (the import after `Tests.RegexSuite`, the suite entry
+    after `flags-hiargs`, before `regex`, which stays last), `Leangrep.lean` (the import after
+    `Leangrep.Core.Main`), `rgtest-feature.sh` (two blocks at their source positions),
+    PROGRESS.md (this entry; the P11.11b "Stubs" row deleted), TESTING.md, PORT_MAP.md.
+- Stubs: the P11.11b row removed (the five flags); none added. Performance notes: none added.
+- Next: **P11.12** (diagnostics; depends on P11.11b, which is now done in this branch). The other
+  open tasks of the parallel run: P11.9a, P11.9b, P11.10, P11.11a; then P11.13.

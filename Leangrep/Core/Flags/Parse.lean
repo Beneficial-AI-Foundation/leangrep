@@ -2,6 +2,7 @@ import Std.Data.HashMap
 import Leangrep.Lexopt
 import Leangrep.Core.Flags.Defs
 import Leangrep.Core.Flags.HiArgs
+import Leangrep.Core.Flags.Config
 import Leangrep.Core.Messages
 
 /-!
@@ -14,8 +15,8 @@ Deliberate differences from the Rust:
 - The parser is a top-level constant, built once like Rust's `OnceLock`.
 - `checkSupported` is not in Rust: see its doc comment.
 - `parse` and `parse_low` take the arguments (Rust reads them from the process) and run in
-  `IO`. `parse_low` does not read `RIPGREP_CONFIG_PATH` yet (the config file is P11.11), and
-  ends with `checkSupported`. `set_log_levels` only sets the message flags (logging is P11.12).
+  `IO`. `parse_low` ends with `checkSupported`. `set_log_levels` only sets the message flags
+  (logging is P11.12).
 - Not yet ported: `suggest`, `find_similar_names`, `jaccard_index`, `ngrams` (the "similar
   flags" hint after an unrecognised long flag, P11.12).
 -/
@@ -165,17 +166,36 @@ def setLogLevels (low : LowArgs) : IO Unit := do
   Messages.setMessages !low.noMessages
   Messages.setIgnoreMessages !low.noIgnoreMessages
 
-/-- `parse_low`: parse the arguments; a special mode (help, version) short-circuits. -/
+/-- `parse_low`: parse the arguments, then the configuration file's arguments followed by them.
+A special mode (help, version) short-circuits before the file is read. `checkSupported` is run
+on the final arguments (not in Rust). -/
 def parseLow (rawargs : List String) : IO (ParseResult LowArgs) := do
+  let finish (low : LowArgs) : ParseResult LowArgs :=
+    match checkSupported low with
+    | .ok () => .ok low
+    | .error e => .err e
   let low ← match parser.parse rawargs {} with
     | .ok low => pure low
     | .error e => return .err e
+  -- Even though the configuration is not parsed yet, the command line sets the message flags
+  -- (and, in Rust, the log level), so `--no-messages` hides what reading the file reports.
   setLogLevels low
+  -- Before the configuration is taken into account, bail early if a special mode was
+  -- enabled: version and help output are not changed by it.
   if let some special := low.special then return .special special
-  -- ponytail: no config file (`RIPGREP_CONFIG_PATH`) yet, P11.11 reads it here.
-  match checkSupported low with
-  | .ok () => return .ok low
-  | .error e => return .err e
+  -- If the end user says no config, then respect it.
+  if low.noConfig then return finish low
+  -- If the file gave nothing (it is empty, or `RIPGREP_CONFIG_PATH` is not set), there is no
+  -- need to parse again.
+  let configArgs ← Config.args
+  if configArgs.isEmpty then return finish low
+  -- The final arguments are the command line's, after the configuration's.
+  let low ← match parser.parse (configArgs.toList ++ rawargs) {} with
+    | .ok low => pure low
+    | .error e => return .err e
+  -- Reset the message flags, since the configuration could have changed them.
+  setLogLevels low
+  return finish low
 
 /-- `parse`: the arguments to `HiArgs`. -/
 def parse (rawargs : List String) : IO (ParseResult HiArgs) := do
