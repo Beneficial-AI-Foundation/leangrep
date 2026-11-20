@@ -1,6 +1,0 @@
-# Cases that need later-tier flags (SCOPE.md). They are expected to fail until the
-# matching Phase 11 task is done; that task moves its cases into a file named after
-# the feature (for example later-crlf.sh) and requires that file to pass.
-fixture tree
-
-t --files -L

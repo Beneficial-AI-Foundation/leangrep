@@ -120,6 +120,22 @@ scratch
 file foo 'test'
 t --column test
 
+# rgtest!(f263_sort_files)
+scratch
+file foo test
+file abc test
+file zoo test
+file bar test
+t --sort-files test
+
+# rgtest!(f263_sort_files_reverse)
+scratch
+file foo test
+file abc test
+file zoo test
+file bar test
+t --sortr=path test
+
 # rgtest!(f275_pathsep)
 scratch
 file foo/bar 'test'
@@ -269,6 +285,22 @@ t -M46 --max-columns-preview 'exhibited|dusted|has to have it'
 scratch
 file sherlock "$SHERLOCK"
 t -M43 --max-columns-preview -rxxx 'exhibited|dusted|has to have it'
+
+# rgtest!(f2361_sort_nested_files)
+# Lists files without reading them, so it needs no atimes set. In Rust the second command
+# repeats the first one's arguments: `cmd` is the same builder.
+scratch
+file foo 1
+sleep 0.2
+mkdir -p "$dir/dir"
+sleep 0.2
+file dir/bar 1
+t --sort accessed --files
+file foo 2
+sleep 0.2
+file dir/bar 2
+sleep 0.2
+t --sort accessed --files --sort accessed --files
 
 # rgtest!(f1404_nothing_searched_warning)
 scratch

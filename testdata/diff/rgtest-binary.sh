@@ -89,3 +89,13 @@ t --no-mmap -n 'a medical student' hay
 # rgtest!(before_match2_implicit_text)
 hay
 t --no-mmap -n --text 'a medical student' -g hay
+
+# rgtest!(matching_files_inconsistent_with_count)
+# file1.txt: `cat here`, 150,000 padding lines, then a NUL byte (Rust's loop, as a pipeline).
+scratch
+{ printf 'cat here\n'; yes 'padding line' | head -n 150000; printf '\0'; } >"$dir/file1.txt"
+file file2.txt 'cat here'
+t --sort=path -l cat
+t --sort=path -c cat
+t --sort=path -c cat --binary
+t --sort=path -c cat --text

@@ -13,7 +13,9 @@ Deliberate differences from the Rust:
   `search_zip`. So are `EncodingMode` and `EngineChoice`.
 - The separators' `new` cannot fail: Rust's "separator must be valid UTF-8" error is for an
   `OsStr` that is not, and the value here is a `String` (D-008, A-8).
-- Not yet ported, with the later-tier flag that uses it (P11.9): `SortMode::supported`.
+- `SortMode::supported` is in `IO` and returns its error as an `Except` value. It reads the
+  metadata of `IO.appPath` where Rust reads `current_exe()`'s. Lean's `IO.FS.Metadata` has no
+  creation time, so `created` always takes Rust's own branch for a system without one (D-027).
 -/
 namespace Leangrep.Core.Flags
 
@@ -156,6 +158,24 @@ structure SortMode where
   reverse : Bool
   kind : SortModeKind
   deriving Repr, BEq, Inhabited
+
+/-- `SortMode::supported`: whether this system can sort by the chosen criterion; if not, the
+error says why. The times are read from the metadata of the running executable, as a check
+that the file system keeps them. -/
+def SortMode.supported (self : SortMode) : IO (Except String Unit) := do
+  let probe (what : String) : IO (Except String Unit) := do
+    match ← (do let _ ← (← IO.appPath).metadata : IO Unit).toBaseIO with
+    | .ok () => return .ok ()
+    | .error err => return .error s!"sorting by {what} isn't supported: {err}"
+  match self.kind with
+  | .path => return .ok ()
+  | .lastModified => probe "last modified"
+  | .lastAccessed => probe "last accessed"
+  -- ponytail: `IO.FS.Metadata` has no creation time, so this never succeeds; `statx` through
+  -- FFI would give one (D-027, a TESTING.md "Known divergences" row).
+  | .created =>
+    return .error "sorting by creation time isn't supported: creation time is not available on \
+      this platform currently"
 
 inductive TypeChange where
   | clear (name : String)

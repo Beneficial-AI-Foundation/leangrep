@@ -52,6 +52,143 @@ def crlf (l : LowArgs) : LowArgs := { l with crlf := true }
 
 def bytes? (b : Option ByteArray) : Option (List UInt8) := b.map (·.toList)
 
+/-! P11.9a: `Path::cmp`, `SortMode::supported` and `HiArgs::sort`. -/
+
+open Leangrep.Core (Haystack)
+
+def hay (path : String) : Haystack :=
+  { dent := { path, fileType := some .file, depth := 1 }, stripDotPrefix := false }
+
+def stdinHay : Haystack := { dent := .stdin, stripDotPrefix := false }
+
+/-- `HiArgs` for `--sort`/`--sortr` `kind`, over `/` (a directory, so nothing is read from stdin). -/
+def hiSorted (flag kind : String) : IO HiArgs := do
+  match ← hi [flag, kind, "a", "/"] with
+  | .ok h => return h
+  | .error e => throw (IO.userError s!"hiSorted {flag} {kind}: {e}")
+
+def touch (path : String) (flag : String) (secs : Nat) : IO Unit := do
+  discard <| IO.Process.run { cmd := "touch", args := #[flag, "-d", s!"@{secs}", path] }
+
+def sortedPaths (h : HiArgs) (hs : List Haystack) : IO (List String) :=
+  return (← h.sortHaystacks hs.toArray).toList.map (·.path)
+
+def runSort : TestM Unit := do
+  -- `pathCmp` is `Path::cmp`: the order of components, not of bytes.
+  let cmp (a b : String) (expected : Ordering) : TestM Unit :=
+    checkEq s!"pathCmp {repr a} {repr b}" (pathCmp a b) expected
+  cmp "a+" "a/b" .gt  -- the bytes would say `lt`: `+` is 0x2B and `/` is 0x2F
+  cmp "a/b" "a+" .lt
+  cmp "a" "a+" .lt
+  cmp "a" "a/b" .lt
+  cmp "a/b" "a" .gt
+  cmp "Z" "a" .lt
+  cmp "./b" "a" .lt  -- `CurDir` is before every `Normal`
+  cmp "./a" "a" .lt
+  cmp "a//b" "a/b" .eq
+  cmp "a/./b" "a/b" .eq
+  cmp "a/b/" "a/b" .eq
+  cmp "a/b/." "a/b" .eq
+  cmp "/a" "//a" .eq
+  cmp "/./a" "/a" .eq
+  cmp "/a" "a" .lt  -- `RootDir` first
+  cmp "/a" "./a" .lt
+  cmp "./a" "../a" .lt
+  cmp "../a" "a" .lt
+  cmp ".." "..." .lt  -- `...` is an ordinary name
+  cmp "" "" .eq
+  cmp "" "a" .lt
+  cmp "." "" .gt
+  cmp "." "./" .eq
+  cmp "./." "." .eq
+  cmp "é" "z" .gt  -- a byte above 0x7F
+  cmp "é" "\u00FF" .lt
+  cmp "\u00FF" "\u0100" .lt
+  cmp "\u0100" "\u00FF" .gt
+  cmp "<stdin>" "a" .lt
+  checkEq "pathComponents" (pathComponents "/a//./b/../c/") [.rootDir, .normal "a", .normal "b",
+    .parentDir, .normal "c"]
+  checkEq "pathComponents ./" (pathComponents "./a/.") [.curDir, .normal "a"]
+  checkEq "pathComponents a/./b" (pathComponents "a/./b") [.normal "a", .normal "b"]
+  checkEq "pathComponents empty" (pathComponents "") []
+
+  -- `SortMode::supported`: `created` is never available (D-027).
+  for kind in [SortModeKind.path, .lastModified, .lastAccessed] do
+    checkEq s!"supported {repr kind}" (← ({ reverse := false, kind } : SortMode).supported).toBool true
+  match ← ({ reverse := false, kind := .created } : SortMode).supported with
+  | .ok () => fail "supported created" "expected an error"
+  | .error e => check "supported created" (e.startsWith "sorting by creation time isn't supported: ") e
+  -- `from_low_args` checks it before anything else; `--sort path` and the times pass.
+  errors "supported" ["--sort", "created", "a", "/"]
+  errors "supported" ["--sortr", "created", "a", "/"]
+  errors "supported" ["--sort-files", "--sort", "created", "a", "/"]
+  for flag in ["--sort", "--sortr"] do
+    for kind in ["path", "modified", "accessed", "none"] do
+      match ← hi [flag, kind, "a", "/"] with
+      | .ok _ => pass
+      | .error e => fail s!"{flag} {kind}" s!"unexpected error: {e}"
+  match ← hi ["--sort", "created", "a", "/"] with
+  | .error e => check "supported text" (e.startsWith "sorting by creation time isn't supported") e
+  | .ok _ => fail "supported text" "expected an error"
+
+  -- `sortCollects`: only a sort that reorders the walk collects it.
+  for (args, expected) in [(["a", "/"], false), (["--sort", "none", "a", "/"], false),
+      (["--sort", "path", "a", "/"], false), (["--sort-files", "a", "/"], false),
+      (["--sortr", "path", "a", "/"], true), (["--sort", "modified", "a", "/"], true),
+      (["--sortr", "modified", "a", "/"], true), (["--sort", "accessed", "a", "/"], true),
+      (["--sortr", "accessed", "a", "/"], true)] do
+    derives "sortCollects" args (·.sortCollects) expected
+
+  -- `sortHaystacks`.
+  let names := ["Z", "a/b", "a+", "b/c"]
+  checkEq "sort none" (← sortedPaths (← hiSorted "--sort" "none") (names.map hay)) names
+  checkEq "sort path ascending leaves the walk's order"
+    (← sortedPaths (← hiSorted "--sort" "path") (names.map hay)) names
+  checkEq "sortr path" (← sortedPaths (← hiSorted "--sortr" "path") (names.map hay))
+    ["b/c", "a+", "a/b", "Z"]
+  -- Equal under `Path::cmp`, so stable: the walk's order stays.
+  checkEq "sortr path ties" (← sortedPaths (← hiSorted "--sortr" "path")
+    (["a//b", "a/b", "b", "a/./b"].map hay)) ["b", "a//b", "a/b", "a/./b"]
+  let td ← IO.FS.createTempDir
+  try
+    let f (n : String) : String := (td / n).toString
+    for n in ["a", "b", "c", "d", "e"] do IO.FS.writeFile (f n) "x\n"
+    let times := [("a", 300), ("b", 100), ("c", 200), ("d", 100), ("e", 200)]
+    for (n, t) in times do
+      touch (f n) "-m" t
+      touch (f n) "-a" (1000 - t)
+    let walk := ["a", "b", "c", "d", "e"].map (hay <| f ·)
+    let back (ps : List String) : List String := ps.map fun p => (p.drop (td.toString.length + 1)).toString
+    let order (flag kind : String) (hs : List Haystack) : IO (List String) := do
+      return back (← sortedPaths (← hiSorted flag kind) hs)
+    -- Ascending: by time, ties in the walk's order, what has no metadata last.
+    checkEq "sort modified"
+      ((← order "--sort" "modified" (walk ++ [stdinHay, hay (f "none")])).take 5)
+      ["b", "d", "c", "e", "a"]
+    checkEq "sort modified, no metadata last"
+      ((← sortedPaths (← hiSorted "--sort" "modified") (walk ++ [stdinHay, hay (f "none")])).drop 5)
+      ["<stdin>", f "none"]
+    -- Descending reverses the whole ordering, but not the order of ties.
+    checkEq "sortr modified, no metadata first"
+      ((← sortedPaths (← hiSorted "--sortr" "modified") (walk ++ [stdinHay, hay (f "none")])).take 2)
+      ["<stdin>", f "none"]
+    checkEq "sortr modified"
+      (← order "--sortr" "modified" walk) ["a", "c", "e", "b", "d"]
+    -- `accessed` was set to `1000 - t`: the reverse of the modification order.
+    checkEq "sort accessed" (← order "--sort" "accessed" walk) ["a", "c", "e", "b", "d"]
+    checkEq "sortr accessed" (← order "--sortr" "accessed" walk) ["b", "d", "c", "e", "a"]
+    checkEq "sort accessed, stdin" (← sortedPaths (← hiSorted "--sort" "accessed") [stdinHay, hay (f "a")])
+      [f "a", "<stdin>"]
+    checkEq "sortr accessed, stdin" (← sortedPaths (← hiSorted "--sortr" "accessed") [hay (f "a"), stdinHay])
+      ["<stdin>", f "a"]
+    -- A link is followed, as `Path::metadata` does.
+    let _ ← IO.Process.run { cmd := "ln", args := #["-s", f "b", f "link"] }
+    checkEq "sort modified follows links" (← order "--sort" "modified" [hay (f "a"), hay (f "link")])
+      ["link", "a"]
+    -- An empty walk.
+    checkEq "sort modified of nothing" (← order "--sort" "modified" []) []
+  finally IO.FS.removeDirAll td
+
 def run : TestM Unit := do
   -- `heading`: default is "stdout is a terminal and not --vimgrep".
   derives "heading" ["a", "/"] (·.heading) true (tty := true)
@@ -264,5 +401,8 @@ def run : TestM Unit := do
   checkEq "closeOnExec no flags line" (Cli.closeOnExec "pos:\t0\n") false
   -- The test driver's own stdin is inherited, whatever it is.
   checkEq "closedAtStart 0" (← Cli.closedAtStart 0) false
+
+  -- P11.9a.
+  runSort
 
 end Tests.HiArgs

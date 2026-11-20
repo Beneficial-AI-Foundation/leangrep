@@ -10,7 +10,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | Where | What it does now | Replaced by |
 |---|---|---|
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11a |
-| `Leangrep/Core/Flags/Defs.lean` (`follow`, `maxFilesize`, `sort`, `sortFiles`, `sortr`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.9a |
 | `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
 | `Leangrep/Core/Flags/Defs.lean` (`blockBuffered`, `lineBuffered`, `noConfig`, `noIgnoreMessages`, `noMessages`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.11b |
 | `Leangrep/Core/Flags/Defs.lean` (`debug`, `trace`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.12 |
@@ -4876,3 +4875,109 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 - Stubs: unchanged but for the renamed rows. Performance notes: none added.
 - Next: **P11.9a**. In a parallel run, P11.9a, P11.9b, P11.10, P11.11a and P11.11b may start
   at once in separate worktrees; P11.12 after P11.11b; P11.13 last (PLAN.md "Parallelism").
+
+### Session 103: 2026-11-19: P11.9a Walker options (`-L`, `--max-filesize`, `--sort`, `--sortr`, `--sort-files`)
+
+Run in a parallel worktree on branch `semaraugusto/p11-9a` (A-16), made from `main` at 54faadc.
+
+- Did:
+  - `Core/Flags/Defs.lean`: the five updates as `defs.rs` writes them; `supported` is true for
+    each and their `STUB` markers are gone. `--sort` and `--sortr` share `sortModeKind` (the
+    `match` Rust writes twice): `none` clears `sort`, an unknown choice is `choice '{unk}' is
+    unrecognized`. `--max-filesize` goes through `convert.humanReadableU64`. The header's count
+    of `STUB` updates is untouched (P11.13).
+  - `Core/Flags/LowArgs.lean`: `SortMode.supported : SortMode -> IO (Except String Unit)`. `path`
+    is ok; `modified` and `accessed` read the metadata of `IO.appPath` (Rust: `current_exe()`)
+    and give Rust's text on an error; `created` always fails with "sorting by creation time isn't
+    supported: ..." since `IO.FS.Metadata` has no creation time (D-027; a `ponytail:` comment
+    names `statx` through FFI as the upgrade).
+  - `Core/Flags/HiArgs.lean`: `fromLowArgs` runs `sort.supported` first, where Rust does.
+    `pathComponents` and `pathCmp` are `Path::components` and `Path::cmp` on Unix (the leading
+    `/` is `RootDir`, repeated `/` and every `.` but a leading one go, `RootDir < CurDir <
+    ParentDir < Normal`, `Normal` by bytes). `HiArgs.sortHaystacks` is Rust's `sort`: no sort or
+    `path` ascending leaves the haystacks alone; `path` descending sorts by `pathCmp` reversed;
+    `modified` and `accessed` read `System.FilePath.metadata` of `haystack.path`, a haystack
+    without metadata (stdin) goes last ascending and first descending. All sorts are
+    `List.mergeSort`, which is stable, so equal keys keep the walk's order in both directions.
+    `sortCollects` says when the walk must be collected first. The header's P11.9 half of
+    "Waiting for later-tier tasks" is gone, and a new bullet gives the two Lean-specific
+    differences below.
+  - `Core/Main.lean`: `Haystacks`, a value `next` steps: the walk filtered through
+    `buildFromResult`, or, when `sortCollects`, the whole walk collected (so every walk error is
+    printed before the first search) and sorted. `search` and `files` use it. The header's `sort`
+    bullet is replaced.
+  - Differences from Rust, for Lean (rule 5): `sort` is `sortHaystacks` because `sort` is a field
+    of `HiArgs`; it takes an `Array Haystack` and `sortCollects` is the caller's cue to collect,
+    because the walk is a value threaded through `IO`, with no lazy iterator to wrap.
+  - Tests: `flags`: `test_follow`, `test_max_filesize`, `test_sort_files`, `test_sort`,
+    `test_sortr` (Rust's checks, then ours: the five-name list, `0`, `2G`, `u64::MAX`, the
+    rejected sizes and choices); the five names in `laterLongNames`; `unsupported_rejected`'s
+    "accepted" loop gives `--sort` and `--sortr` the value `path`. `flags-hiargs`: `pathCmp`
+    (29 cases: `a+` against `a/b` both ways, `./b` against `a`, `a//b`, `a/./b`, `a/b/`, a leading
+    `/`, `..`, `...`, the empty path, a byte above 0x7F), `pathComponents`, `SortMode.supported`
+    (ok for `path`, `modified`, `accessed`, the error for `created`; `fromLowArgs` rejects
+    `created` first), `sortCollects`, and `sortHaystacks` over real files with their times set
+    by `touch` (ascending and descending, ties, stdin and a missing path, `accessed`, a link).
+  - `testdata/diff/later-walk.sh` (new, 179 cases) holds every group the plan lists but one:
+    `-L` (the fixture tree, a link to an ancestor, a self link, a dangling link, the two-level
+    loop of D-027, a link to a file, an explicit link to a directory, `-q`, `--max-filesize`),
+    `--max-filesize` (limits at, below and above a size, `K`, `M`, `G`, explicit files and
+    directories, the last value, eight invalid values), `--sort path` and `--sortr path`
+    (`a+` beside `a/`, upper case, a non-ASCII name, several roots, every output mode, the ways
+    to turn a sort off), `modified` and `accessed` (distinct and equal times, stdin, a missing
+    path). **Left out: `-L --no-messages`**, whose flag is P11.11b's and is rejected in this
+    worktree; P11.13's `later-sweep.sh` already lists it, and a comment in the file says so.
+    `testdata/diff/later.sh` is deleted (its one case is the first of `later-walk.sh`).
+  - The 19 rgtests, at their Rust positions: `rgtest-misc.sh` (the six `max_filesize_*` before
+    `ignore_hidden`, `symlink_follow` after `symlink_nofollow`, `sort_files`, `sort_accessed`
+    and `sortr_accessed` at the end, with `sort_setup` and a `sort_atimes` that sets future atimes
+    for the two that read files), `rgtest-feature.sh` (`f263_sort_files`,
+    `f263_sort_files_reverse`, `f2361_sort_nested_files`), `rgtest-regression.sh` (`r391`,
+    `r693_context_in_contextless_mode`, `r1389_bad_symlinks_no_biscuit`,
+    `r1446_respect_excludes_in_worktree`, `r2198`), `rgtest-binary.sh`
+    (`matching_files_inconsistent_with_count`, its four commands, the 150,000-line file made with
+    `yes | head`).
+  - TESTING.md, PORT_MAP.md and PLAN.md: see "Merging" below.
+- Tests (all from this worktree, run after the last code change):
+  - `lake build`: `Build completed successfully (343 jobs).`
+  - `lake test`: exit 0; all 43 suites 0 failed. `flags: 1567 passed, 0 failed, 0 skipped` (1524
+    before: +43); `flags-hiargs: 208 passed, 0 failed, 0 skipped` (136 before: +72). Skips
+    unchanged: `regex: 20670 passed, 0 failed, 2800 skipped`, `automata-determinize: 4255 passed, 0
+    failed, 46 skipped`.
+  - `scripts/difftest.sh`: `difftest: 1414 passed, 0 failed` (1211 passed and 1 failed before; the
+    failure was `later.sh`). `later-walk.sh` alone: `179 passed, 0 failed`; `rgtest-misc.sh` 80,
+    `rgtest-feature.sh` 74, `rgtest-regression.sh` 162, `rgtest-binary.sh` 24, each `0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+  - The harness: with `LEANGREP` set to rg, `later-walk.sh` and the four rgtest files (519 cases)
+    pass three runs in a row.
+  - Mutations, then reverted: `sortr path` by bytes: 14 cases failed; unstable ties: 29; metadata
+    comparisons reversed (stdin first when ascending): 10; `sortCollects` always false: 57.
+- Not done, open problems:
+  - `-L --no-messages` waits for P11.11b (P11.13's `later-sweep.sh` has it).
+  - `--sort created` exits 2 where rg sorts (D-027; TESTING.md "Known divergences", run as the table
+    says: rg `f`, `h`; leangrep exit 2).
+- Merging (what the person merging needs):
+  - Files this task edits that others edit: `Defs.lean` (only the five `def`s and one new function,
+    `sortModeKind`, between `sortFiles` and `sort`); `HiArgs.lean` (header: one bullet line deleted
+    and one bullet added at the end of the list; `fromLowArgs`: the comment line before `let low`
+    became a four-line check; a new block, `pathComponents` to `sortHaystacks`, at the end of the
+    file); `Tests/Flags.lean` (one block `-- P11.9a` after `test_with_filename_no`, five calls after
+    it in `run`, the names in `laterLongNames` on a new line before `]` with the line before it
+    ending in a comma, and the "accepted" loop of `unsupported_rejected`, where `let value ...` is
+    now `let pick ...` and `let value ...`: no other task edits those lines); `rgtest-*.sh`
+    (each test at its Rust position); `TESTING.md`; `PLAN.md`; `PROGRESS.md`.
+  - TESTING.md deltas: status table `misc.rs` ported 68 to 78 and waiting 16 to 6; `feature.rs`
+    58 to 61 and 16 to 13; `regression.rs` 89 to 94 and 15 to 10; `binary.rs` 20 to 21 and 1 to 0;
+    "Known divergences": one row (`--sort created --files h f`) and a bullet; the 19 names are
+    removed from the waiting lists; "Current files": `later.sh` (1) gone, `later-walk.sh` (179) new,
+    `rgtest-misc.sh` +10 commands, `rgtest-feature.sh` +4, `rgtest-regression.sh` +6,
+    `rgtest-binary.sh` +4 (the line's absolute numbers are mine; start from the base).
+  - PORT_MAP.md: I edited my own rows: `flags/lowargs.rs` and `main.rs` are `done`, `binary.rs`
+    says 21 ported. The shared rows should say, when P11.13 rewrites them: `flags/defs.rs`: `-L`,
+    `--max-filesize`, `--sort`, `--sortr`, `--sort-files` ported (P11.9a); `flags/hiargs.rs`:
+    `sort` as `sortHaystacks` with `sortCollects` and `pathCmp`, and `from_low_args`'s `supported`
+    check (P11.9a); `misc.rs` 10, `feature.rs` 3, `regression.rs` 5 more tests ported (P11.9a).
+- Stubs: the P11.9a row of the "Stubs" table is removed; none added. Performance notes: none
+  added (a sorted run collects the whole walk, as Rust's does).
+- Next: P11.9b, P11.10, P11.11a and P11.11b may run beside each other; P11.12 after P11.11b;
+  P11.13 last.

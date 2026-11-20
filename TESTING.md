@@ -502,8 +502,8 @@ work directory is `$dir`.
 Conventions:
 
 - One feature per file, named for it. `core-*.sh` hold core-tier cases and must all pass at
-  task P9.5. `later.sh` holds cases for later-tier flags; a Phase 11 task moves its cases
-  into `later-<feature>.sh`. `rgtest-<file>.sh` hold ported ripgrep tests (section 5).
+  task P9.5. `later.sh` held cases for later-tier flags until P11.9a moved the last one into
+  `later-walk.sh` and deleted it; a Phase 11 task puts its cases in `later-<feature>.sh`. `rgtest-<file>.sh` hold ported ripgrep tests (section 5).
 - A PLAN.md "done when" line names whole files. So never put a case that needs an unsupported
   flag into a file that an earlier task requires to pass.
 - Put a comment at the top of each file saying what it covers.
@@ -511,11 +511,11 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later.sh` (1 at P11.5: the `-L` case), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (58 commands from 56 tests at P10.2), `rgtest-feature.sh` (22 at P11.4b), `rgtest-binary.sh` (20 at P10.6). The counts above were
+`core-edge.sh` (30), `later-walk.sh` (179 at P11.9a; it holds the `-L` case `later.sh` had), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (80 commands at P11.9a, 10 of them from its tests), `rgtest-feature.sh` (74 at P11.9a, 4 of them from its tests), `rgtest-regression.sh` (162 at P11.9a, 6 of them from its tests), `rgtest-binary.sh` (24 at P11.9a, 4 of them from its test). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total.
 
-Planned in session 102 (PLAN.md P11.9a to P11.13): `later-walk.sh` (P11.9a, which moves
-`later.sh`'s one case into it and deletes `later.sh`), `later-filter.sh` (P11.10),
+Planned in session 102 (PLAN.md P11.9a to P11.13): `later-walk.sh` (P11.9a, done in session 103),
+`later-filter.sh` (P11.10),
 `later-patterns.sh` (P11.11a), `later-config.sh` (P11.11b), `later-diagnostics.sh` (P11.12),
 `later-sweep.sh` (P11.13). New suites: `walkdir` (P11.9b), `cli-pattern` (P11.11a),
 `flags-config` (P11.11b), `flags-parse` (P11.12).
@@ -624,10 +624,10 @@ one column.
 
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
-| `misc.rs` | 95 | 68 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a, 4 in P11.5) | 16 | 11 |
-| `feature.rs` | 82 | 58 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a) | 16 | 8 |
-| `regression.rs` | 110 | 89 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a) | 15 | 6 |
-| `binary.rs` | 29 | 20 (P10.6) | 1 | 8 |
+| `misc.rs` | 95 | 78 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a, 4 in P11.5, 10 in P11.9a) | 6 | 11 |
+| `feature.rs` | 82 | 61 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a, 3 in P11.9a) | 13 | 8 |
+| `regression.rs` | 110 | 94 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a, 5 in P11.9a) | 10 | 6 |
+| `binary.rs` | 29 | 21 (P10.6, 1 in P11.9a) | 0 | 8 |
 | `multiline.rs` | 8 | 8 (P11.7) | 0 | 0 |
 | `json.rs` | 9 | 7 (P11.8b) | 1 | 1 |
 
@@ -636,35 +636,23 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
 
 - `misc.rs`, first 48: `file_type_clear`, `file_type_add`,
   `file_type_add_compose` (`--type-clear`, `--type-add`, P11.10); `glob_case_insensitive`,
-  `glob_always_case_insensitive` (`--iglob`, `--glob-case-insensitive`, P11.10);
-  `max_filesize_parse_error_length`, `max_filesize_parse_error_suffix` (`--max-filesize`,
-  P11.9a; they only check that stderr is non-empty, which the "flag is not supported" error
-  would pass by accident).
-- `misc.rs`, remaining 47 (P10.2): `max_filesize_parse_no_suffix`,
-  `max_filesize_parse_k_suffix`, `max_filesize_parse_m_suffix`, `max_filesize_suffix_overflow`
-  (`--max-filesize`, P11.9a); `symlink_follow` (`-L`, P11.9a); `type_list` (`--type-list`,
-  P11.10); `sort_files`, `sort_accessed`, `sortr_accessed` (`--sort`, `--sortr`, P11.9a).
+  `glob_always_case_insensitive` (`--iglob`, `--glob-case-insensitive`, P11.10).
+- `misc.rs`, remaining 47 (P10.2): `type_list` (`--type-list`, P11.10).
 - `feature.rs` (P10.3): `f1_utf16_auto`, `f1207_auto_encoding` (UTF-16 BOM transcoding,
   P11.14); `f7`, `f7_stdin` (`-f`, P11.11a); `f196_persistent_config` (`RIPGREP_CONFIG_PATH`,
   P11.11b; the harness clears the environment, so the case uses `t_env`);
   `f1404_nothing_searched_ignored` (`--no-messages`, P11.11b); `f45_relative_cwd`,
   `f45_precedence_with_others`, `f45_precedence_internal` (`--ignore-file`, P11.10);
   `f1414_no_require_git`, `f1420_no_ignore_exclude`, `f1466_no_ignore_files`,
-  `f1138_no_ignore_dot` (`--sort` with P11.10's flags: P11.13, after P11.9a and P11.10);
-  `f263_sort_files`, `f263_sort_files_reverse`, `f2361_sort_nested_files` (`--sort-files`,
-  `--sortr`, `--sort`, P11.9a).
+  `f1138_no_ignore_dot` (`--sort` with P11.10's flags: P11.13, after P11.9a and P11.10).
 - `regression.rs`, first 55 (P10.4): `r210` (a file name
   that is not valid UTF-8, P11.15); `r228` (`--ignore-file`, P11.10; it only checks the exit
-  code, which the "flag is not supported" error would pass by accident); `r391` (`--follow`,
-  P11.9a); `r693_context_in_contextless_mode` (`--sort-files`, P11.9a); `r900` (`-f`,
+  code, which the "flag is not supported" error would pass by accident); `r900` (`-f`,
   P11.11a).
 - `regression.rs`, remaining 55 (P10.5): `r1164` (`--ignore-file-case-insensitive`, P11.10);
   `r1176_literal_file`, `r1176_line_regex`, `r1259_drop_last_byte_nonl`,
   `r1334_invert_empty_patterns`, `r1334_crazy_literals` (`-f`, P11.11a);
-  `r1389_bad_symlinks_no_biscuit`,
-  `r1446_respect_excludes_in_worktree`, `r2198` (`--sort`, P11.9a);
   `r3179_global_gitignore_cwd` (`--ignore-file`, P11.10).
-- `binary.rs` (P10.6): `matching_files_inconsistent_with_count` (`--sort`, P11.9a).
 - `json.rs`: `notutf8` (a file name that is not valid UTF-8, P11.15).
 
 By task (session 102): P11.9a 19 (`misc.rs` 10, `feature.rs` 3, `regression.rs` 5,
@@ -718,6 +706,7 @@ Setup, in an empty directory: `printf 'bar..\n' >f`, `printf 'hello\n' >h`, and
 | `-U --vimgrep '(?:\w+\.\n\w+\n)?\.' k` | `k:1:4:foo.`, `k:3:1:.` | `k:1:1:foo.` | D-022 with `-U`: rg has two matches, the port one. |
 | `--json -e '(?:\w+\.)?\.' f` | one match, two submatches: `.` at 3 to 4 and `.` at 4 to 5; `"matches":2` | one match, one submatch: `bar..` at 0 to 5; `"matches":1` | D-022: the bounds of a match are in `submatches` and its count is in `stats`. Seen in session 101 (P11.8b). |
 | `--regex-size-limit 0 bar f` | `bar..`, exit 0 | exit 2, "compiled regex exceeds size limit of 0" | D-026: for a pattern of exact literals rg searches with a prefilter alone and builds no NFA, so the limit is never checked. Seen in session 97 (P11.5). |
+| `--sort created --files h f` (also `--sortr created`, and a search with either) | `f`, `h` (by birth time, though the arguments say `h f`), exit 0; `--sortr created` prints `h`, `f` | nothing on stdout, exit 2, "sorting by creation time isn't supported" | D-027: Lean's `IO.FS.Metadata` has no creation time, so `SortMode.supported` always rejects `created`, which is Rust's own branch for a system without one. rg reads a birth time through `statx`. Seen in session 103 (P11.9a), with `f` made before `h` (setup above). |
 
 More on each row:
 
@@ -741,4 +730,6 @@ More on each row:
   repetition the two agree, to the byte at the boundary (`later-search.sh`).
 - **Capture names.** Classes are not affected: `\pL` and `\w` do not match U+A7CE in either
   binary, and `\p{Cn}` matches it in both.
+- **`--sort created`.** Of the five `--sort` and `--sortr` choices only this one differs (D-027).
+  No case file uses it: `later-walk.sh` leaves it out and says so.
 - **Closed stdin** (`rg foo <&-`) was a candidate for this table; P10R.6 fixed it instead.

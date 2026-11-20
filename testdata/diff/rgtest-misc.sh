@@ -231,6 +231,37 @@ t -C 1 -n 'world|attached' sherlock
 # Not ported here (TESTING.md section 5): max_filesize_*, symlink_follow, vimgrep*,
 # type_list, sort_* (later tier); preprocessing*, compressed_* (skip tier).
 
+# rgtest!(max_filesize_parse_error_length)
+scratch
+t --max-filesize 44444444444444444444
+
+# rgtest!(max_filesize_parse_error_suffix)
+scratch
+t --max-filesize 45k
+
+# rgtest!(max_filesize_parse_no_suffix)
+scratch
+truncate -s 40 "$dir/foo"
+truncate -s 60 "$dir/bar"
+t --max-filesize 50 --files
+
+# rgtest!(max_filesize_parse_k_suffix)
+scratch
+truncate -s 3048 "$dir/foo"
+truncate -s 4100 "$dir/bar"
+t --max-filesize 4K --files
+
+# rgtest!(max_filesize_parse_m_suffix)
+scratch
+truncate -s 1000000 "$dir/foo"
+truncate -s 1400000 "$dir/bar"
+t --max-filesize 1M --files
+
+# rgtest!(max_filesize_suffix_overflow)
+scratch
+truncate -s 1000000 "$dir/foo"
+t --max-filesize 34359738368G --files
+
 # rgtest!(ignore_hidden)
 scratch
 file .sherlock "$SHERLOCK"
@@ -345,6 +376,13 @@ ln -s "$dir/foo/baz" "$dir/foo/bar/baz"
 file foo/baz/sherlock "$SHERLOCK"
 t_in foo/bar Sherlock
 
+# rgtest!(symlink_follow)
+scratch
+mkdir -p "$dir/foo/bar" "$dir/foo/baz"
+file foo/baz/sherlock "$SHERLOCK"
+ln -s "$dir/foo/baz" "$dir/foo/bar/baz"
+t_in foo/bar -L Sherlock
+
 # rgtest!(unrestricted1)
 scratch
 file sherlock "$SHERLOCK"
@@ -413,3 +451,42 @@ scratch
 file file ''
 file dir/file ''
 t --files
+
+# P11.9a: `sort_setup` of misc.rs, and the three tests that use it. The sleeps are Rust's.
+sort_setup() {
+  scratch
+  file a test
+  sleep 0.1
+  mkdir -p "$dir/dir"
+  sleep 0.1
+  file dir/c test
+  sleep 0.1
+  file b test
+  sleep 0.1
+  file dir/d test
+}
+
+# A deviation from the Rust setup, for the harness only (TESTING.md section 4, "Access times"):
+# both binaries run in this directory one after the other, and on a `relatime` mount the first
+# one's reads can move the atimes the second sorts by. So each atime is set, in the order the
+# files were made, to a distinct date in the future, which no read moves.
+sort_atimes() {
+  touch -a -d 2099-01-01 "$dir/a"
+  touch -a -d 2099-01-02 "$dir/dir/c"
+  touch -a -d 2099-01-03 "$dir/b"
+  touch -a -d 2099-01-04 "$dir/dir/d"
+}
+
+# rgtest!(sort_files)
+sort_setup
+t --sort path test
+
+# rgtest!(sort_accessed)
+sort_setup
+sort_atimes
+t --sort accessed test
+
+# rgtest!(sortr_accessed)
+sort_setup
+sort_atimes
+t --sortr accessed test

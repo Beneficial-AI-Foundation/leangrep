@@ -24,7 +24,6 @@ Deliberate differences from the Rust:
   `suggest_pcre2`, which is `None` without the `pcre2` feature), `hyperlink_config`, `hostname`,
   `wsl_prefix`, `mmap_choice` (D-009), `one_file_system`, `pre`, `pre_globs`, `search_zip`.
 - Waiting for later-tier tasks, whose flags `checkSupported` rejects before `HiArgs` is built:
-  `SortMode::supported` and `sort` over haystacks (P11.9),
   `-f` (`patterns_from_path`, `patterns_from_stdin`: P11.11).
 - `search_worker` takes the `StandardStream` the worker writes to (Rust's printer owns it).
   `buffer_writer` is not ported (it is for the parallel searcher).
@@ -33,6 +32,11 @@ Deliberate differences from the Rust:
   (`Core/Main.lean`), where Rust hands the stream itself to the printer.
 - `walk_builder` returns the walk's options; `WalkConfig.build` takes `globs` and `types` and
   returns the `add_ignore` errors for the caller to print (`ignore_message!`).
+- `sort` is `sortHaystacks` (a structure field has the name `sort`). It takes and returns an
+  `Array Haystack`, not an iterator, and `sortCollects` says whether the caller must collect the
+  walk first (Rust's `sort` decides that by returning its argument untouched): Lean's walk is a
+  value threaded through `IO`, with no lazy iterator to wrap.
+  `Path::cmp` is `pathCmp`, a pure function so that it can be tested.
 -/
 namespace Leangrep.Core.Flags
 
@@ -243,7 +247,11 @@ namespace HiArgs
 def fromLowArgs (state : State) (low0 : LowArgs) : ExceptT String IO HiArgs := do
   -- Callers must not convert low-level arguments when a special mode is present.
   if low0.special.isSome then throw "special mode demands short-circuiting"
-  -- `sort.supported()` is checked with `--sort` (P11.9).
+  -- If the sorting mode isn't supported, bail loudly, before anything else.
+  if let some sort := low0.sort then
+    match ← ExceptT.lift sort.supported with
+    | .error err => throw err
+    | .ok () => pure ()
   let low := match low0.mode with
     -- treat `-v --count-matches` as `-v --count`
     | .search .countMatches => if low0.invertMatch then { low0 with mode := .search .count } else low0
@@ -478,6 +486,87 @@ def walkBuilder (self : HiArgs) : WalkConfig := Id.run do
     -- Sorting implies one thread, which always holds here (D-009).
     if !sort.reverse && sort.kind == .path then b := { b with sortByFileName := true }
   return b
+
+end HiArgs
+
+/-- A component of a path, as `std::path::Component` has them on Unix. The constructors are in
+the order `Component`'s derived `Ord` gives. -/
+inductive PathComponent where
+  | rootDir | curDir | parentDir | normal (name : String)
+  deriving BEq, Repr
+
+/-- `Path::components` on Unix: a leading `/` is `RootDir` (repeated ones count once); empty
+components and every `.` are dropped, except a `.` at the very start of a path with no root,
+which is `CurDir`; `..` is `ParentDir`. -/
+def pathComponents (p : String) : List PathComponent :=
+  let parts := p.splitOn "/"
+  let lead : List PathComponent :=
+    if p.startsWith "/" then [.rootDir] else if parts.head? == some "." then [.curDir] else []
+  lead ++ parts.filterMap fun
+    | "" | "." => none
+    | ".." => some .parentDir
+    | name => some (.normal name)
+
+/-- `Path::cmp`: the sequences of components compared one by one, `RootDir < CurDir <
+ParentDir < Normal`, `Normal` by bytes (a `String`'s order is its UTF-8 bytes' order), a
+sequence before every longer one it begins. Not the order of the path's bytes: `a/b` comes
+before `a+`. -/
+def pathCmp (a b : String) : Ordering :=
+  go (pathComponents a) (pathComponents b)
+where
+  rank : PathComponent → Nat
+    | .rootDir => 0 | .curDir => 1 | .parentDir => 2 | .normal _ => 3
+  go : List PathComponent → List PathComponent → Ordering
+    | [], [] => .eq
+    | [], _ :: _ => .lt
+    | _ :: _, [] => .gt
+    | x :: xs, y :: ys =>
+      let o := match x, y with
+        | .normal m, .normal n => compare m n
+        | _, _ => compare (rank x) (rank y)
+      if o == .eq then go xs ys else o
+
+namespace HiArgs
+
+/-- Whether `sort` reorders the haystacks, so that the walk must be collected first (and every
+walk error printed before the first search). Not for no sort, nor `path` ascending, which the
+walker already does directory by directory. -/
+def sortCollects (self : HiArgs) : Bool :=
+  match self.sort with
+  | none => false
+  | some sort => sort.reverse || sort.kind != .path
+
+/-- `sort` (named `sortHaystacks`: `sort` is the field): the haystacks in the order asked for. `path` descending compares with `pathCmp`;
+a time is read from the metadata of `haystack.path` (following links), and a haystack
+without one (stdin) comes last ascending and first descending. The sort is stable, so equal
+keys keep the walk's order in both directions. `created` never gets here (`supported`
+rejected it). -/
+def sortHaystacks (self : HiArgs) (haystacks : Array Haystack) : IO (Array Haystack) := do
+  let some sort := self.sort | return haystacks
+  let attach (get : IO.FS.Metadata → IO.FS.SystemTime) :
+      IO (List (Haystack × Option IO.FS.SystemTime)) :=
+    haystacks.toList.mapM fun h => do
+      let time ← try pure (some (get (← System.FilePath.metadata h.path))) catch _ => pure none
+      return (h, time)
+  -- `List.mergeSort` is stable; the comparison is reversed as a whole, as Rust reverses its.
+  let byOrdering {α} (cmp : α → α → Ordering) (xs : List α) : List α :=
+    xs.mergeSort fun x y => (if sort.reverse then cmp y x else cmp x y) != .gt
+  let timed (get : IO.FS.Metadata → IO.FS.SystemTime) : IO (Array Haystack) := do
+    let cmp : Haystack × Option IO.FS.SystemTime → Haystack × Option IO.FS.SystemTime → Ordering
+      | (_, some t1), (_, some t2) => compare t1 t2
+      | (_, some _), (_, none) => .lt
+      | (_, none), (_, some _) => .gt
+      | (_, none), (_, none) => .eq
+    return ((byOrdering cmp (← attach get)).map (·.1)).toArray
+  match sort.kind with
+  | .path =>
+    if sort.reverse then
+      return (byOrdering (fun h1 h2 => pathCmp h1.path h2.path) haystacks.toList).toArray
+    else return haystacks
+  | .lastModified => timed (·.modified)
+  | .lastAccessed => timed (·.accessed)
+  -- Not reached: `supported` always rejects `created` (D-027).
+  | .created => throw (IO.userError "sorting by creation time isn't supported")
 
 end HiArgs
 
