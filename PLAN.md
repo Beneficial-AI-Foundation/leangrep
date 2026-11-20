@@ -3405,8 +3405,9 @@ files (P11.15a and P11.15b `Os/IO.lean` and `Tests/Os.lean`; P11.15a, P11.15c an
 ## Phase 12: performance
 
 P12.1 established the baseline (PROGRESS.md session 118). Session 119 re-read the saved
-profiles, exercised workloads the original matrix missed, and revised the checks (DECISIONS.md
-PR-7 and PR-8).
+profiles, exercised workloads the original matrix missed, and revised the checks. The user
+approved the revised criteria and the haystack-window prototype (DECISIONS.md A-19, PR-7
+and PR-8).
 
 - **P12.1 `[x]` Measure.** A benchmark script comparing wall time with rg on a fixed corpus
   (for example `reference/`), and a profile. Record the baseline in PROGRESS.md and write the
@@ -3670,8 +3671,9 @@ to P12.1. Extend the matrix with the following controls before using it to rank 
   repeated 16-byte lines (`aaaaaaaaaaaaaax` followed by LF). Keep `one_every_line`
   for the line path. The original `one_multiline` finds no match on this corpus.
   Session 119's dense count took 1.79 s and 14.54 s. At 4 MiB, 9,845 of 14,526
-  samples were under the copy in `MultiLine.find`. Retest scaling and prioritize
-  PR-8 if it persists. Compare the bounded view and copying path on output,
+  samples were under the copy in `MultiLine.find`. Retest scaling and prototype
+  the approved PR-8 bounded view if repeated copying remains a major cost.
+  Compare the bounded view and copying path on output,
   look-around and offsets before extending it to reader or sink buffers.
 - **Misses and output.** A case-sensitive miss with no output isolates skipping.
   Keep the two-size Standard and JSON output tests, record peak RSS, and normalize

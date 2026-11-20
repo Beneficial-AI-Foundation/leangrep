@@ -6597,3 +6597,11 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   "Output held per file" gained the RSS numbers.
 - Next: **P12.3** (PikeVM: reuse storage in the per-byte loop). Q-11 and Q-15 are still open;
   PR-7 and PR-8 await the user.
+
+### Session 121: 2026-11-20: Phase 12 proposal approval
+
+- Recorded the user's approval of PR-7 and PR-8 as A-19 in DECISIONS.md. PLAN.md points to
+  the approved criteria and places the bounded haystack-view prototype in P12.8, gated by
+  the dense-search measurements.
+- Verification: `git diff --check` passed for the documentation changes.
+- Next: **P12.3** (PikeVM: reuse storage in the per-byte loop).

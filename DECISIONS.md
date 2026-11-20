@@ -1188,6 +1188,11 @@ P11.15c and P11.15d (and a later merge) use it as built.
   PR-6's text of option A and of part 2a is the specification of P11.15b to P11.15d, which
   follow in order. D-030 stays unused (PR-6 says all that was decided).
 
+- **A-19 (session 121, PR-7 and PR-8).** The user approved the Phase 12 measurement and
+  acceptance criteria and the searcher haystack-window proposal. The revised PLAN.md
+  criteria apply. P12.8 will remeasure dense searches and prototype the bounded view if
+  repeated copying remains a major cost, using the compatibility and parity checks in PR-8.
+
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
@@ -1420,7 +1425,7 @@ line, `r210`) and P11.15d (names read from directories, `notutf8`), or under C o
 2a (an escape inside `String`). Options B and C and part 2b are rejected. P11.15a applied the
 amendments to D-008 and to part 1's FFI policy; P11.15b to P11.15d are the tasks that follow.
 
-### PR-7 Phase 12 measurement and acceptance criteria (2026-11-20, session 119, status: proposed)
+### PR-7 Phase 12 measurement and acceptance criteria (2026-11-20, session 119, status: accepted, A-19)
 
 - Keep session 118 as the historical baseline. Supplement it with a dense multiline count,
   a sparse miss, and output-heavy cases with controlled input sizes. A valid comparison
@@ -1438,7 +1443,7 @@ amendments to D-008 and to part 1's FFI policy; P11.15b to P11.15d are the tasks
 - This proposal covers the plan and its checks. Changes to the matcher and engine contracts,
   the skipped strategies or the FFI policy have their own decision path.
 
-### PR-8 Searcher haystack windows (2026-11-20, session 119, status: proposed)
+### PR-8 Searcher haystack windows (2026-11-20, session 119, status: accepted, A-19)
 
 `findByLineFast` and `MultiLine.find` materialize the remaining haystack on each call.
 The latter copies the rest of the entire file for each match. Session 119's dense count
