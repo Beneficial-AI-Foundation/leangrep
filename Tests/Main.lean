@@ -42,6 +42,7 @@ import Tests.HiArgs
 import Tests.Memchr
 import Tests.RegexSuite
 import Tests.FlagsConfig
+import Tests.FlagsParse
 
 /-- Every test suite, by name. Add new suites here.
 `lake test` runs all; `lake test -- regex` runs those whose name starts with "regex". -/
@@ -89,6 +90,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("flags", Tests.Flags.run),
   ("flags-hiargs", Tests.HiArgs.run),
   ("flags-config", Tests.FlagsConfig.run),
+  ("flags-parse", Tests.FlagsParse.run),
   ("regex", Tests.RegexSuite.run)
 ]
 

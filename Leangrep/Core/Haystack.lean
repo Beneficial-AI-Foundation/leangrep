@@ -1,13 +1,19 @@
 import Leangrep.Ignore.IO.Walk
 import Leangrep.Core.Messages
+import Leangrep.Core.Logger
 
 /-!
 Port of `ripgrep/crates/core/haystack.rs`: a walked entry plus the rule for whether it is
 searched (explicit paths and files are; directories and other kinds are not).
 
-Deliberate differences from the Rust: `is_dir` and `is_explicit` are in `IO`, because a
-symbolic link's target is checked with `System.FilePath.isDir`. The `log::debug!` for a
-skipped entry is dropped (logging is P11.12).
+Deliberate differences from the Rust:
+
+- `is_dir` and `is_explicit` are in `IO`, because a symbolic link's target is checked with
+  `System.FilePath.isDir`.
+- The `log::debug!` for a skipped entry (`haystack.rs:70`) is `Logger.debug` with Rust's text
+  (P11.12), except that it does not show the entry's `metadata`: `DirEntry::metadata` is not
+  ported (`Ignore/IO/Api.lean`), so the line ends with `metadata: not shown`. Only that
+  stderr text differs (D-015 compares none).
 -/
 namespace Leangrep.Core
 
@@ -55,12 +61,25 @@ end Haystack
 
 namespace HaystackBuilder
 
+/-- Rust's `{:?}` of `DirEntry::file_type()`: `Some(FileType { is_file: .., .. })`, or `None`
+for stdin. -/
+private def debugFileType : Option IO.FS.FileType → String
+  | none => "None"
+  | some ft =>
+    s!"Some(FileType \{ is_file: {ft == .file}, is_dir: {ft == .dir}, is_symlink: {ft == .symlink}, .. })"
+
 /-- `build`. -/
 def build (self : HaystackBuilder) (dent : DirEntry) : IO (Option Haystack) := do
   let hay : Haystack := { dent, stripDotPrefix := self.stripDotPrefix }
   if let some err := hay.dent.err then Messages.ignoreMessage (toString err)
   if ← hay.isExplicit then return some hay
   if hay.isFile then return some hay
+  -- We got nothing. Emit a debug message, but only if this isn't a directory. Otherwise,
+  -- emitting messages for directories is just noisy.
+  unless ← hay.isDir do
+    Logger.debug "rg::haystack" "crates/core/haystack.rs" 70
+      s!"ignoring {hay.dent.path}: failed to pass haystack filter: \
+         file type: {debugFileType hay.dent.fileType}, metadata: not shown"
   return none
 
 /-- `build_from_result`: a walk error is reported and skipped. -/

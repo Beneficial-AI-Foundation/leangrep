@@ -648,6 +648,20 @@ def test_no_messages : TestM Unit := do
   parsesTo n ["--no-messages"] (·.noMessages) true
   parsesTo n ["--no-messages", "--messages"] (·.noMessages) false
 
+-- P11.12: diagnostics.
+
+def test_debug : TestM Unit := do
+  let n := "test_debug"
+  parsesTo n [] (·.logging) none
+  parsesTo n ["--debug"] (·.logging) (some .debug)
+  parsesTo n ["--trace", "--debug"] (·.logging) (some .debug)
+
+def test_trace : TestM Unit := do
+  let n := "test_trace"
+  parsesTo n [] (·.logging) none
+  parsesTo n ["--trace"] (·.logging) (some .trace)
+  parsesTo n ["--debug", "--trace"] (·.logging) (some .trace)
+
 /-! P9.3: every flag name is known; later- and skip-tier flags are rejected after parsing. -/
 
 /-- The long names of Rust's `FLAGS`, in its order, copied from `defs.rs`. -/
@@ -690,6 +704,8 @@ def laterLongNames : List String := ["byte-offset", "color", "colors", "context-
   "stop-on-nonmatch", "trim", "vimgrep",
   -- P11.11b
   "block-buffered", "line-buffered", "no-config", "no-ignore-messages", "no-messages",
+  -- P11.12
+  "debug", "trace",
 ]
 
 def accepted (args : List String) : Bool :=
@@ -955,5 +971,8 @@ def run : TestM Unit := do
   test_no_config
   test_no_ignore_messages
   test_no_messages
+  -- P11.12
+  test_debug
+  test_trace
 
 end Tests.Flags

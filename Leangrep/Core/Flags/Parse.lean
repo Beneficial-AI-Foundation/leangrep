@@ -4,6 +4,7 @@ import Leangrep.Core.Flags.Defs
 import Leangrep.Core.Flags.HiArgs
 import Leangrep.Core.Flags.Config
 import Leangrep.Core.Messages
+import Leangrep.Core.Logger
 
 /-!
 Port of `ripgrep/crates/core/flags/parse.rs`: command-line arguments to `LowArgs`.
@@ -15,10 +16,13 @@ Deliberate differences from the Rust:
 - The parser is a top-level constant, built once like Rust's `OnceLock`.
 - `checkSupported` is not in Rust: see its doc comment.
 - `parse` and `parse_low` take the arguments (Rust reads them from the process) and run in
-  `IO`. `parse_low` ends with `checkSupported`. `set_log_levels` only sets the message flags
-  (logging is P11.12).
-- Not yet ported: `suggest`, `find_similar_names`, `jaccard_index`, `ngrams` (the "similar
-  flags" hint after an unrecognised long flag, P11.12).
+  `IO`. `parse_low` ends with `checkSupported`.
+- `suggest`, `find_similar_names`, `jaccard_index` and `ngrams` come before `Parser`, where
+  Rust has them after it: Lean needs a definition before its use, and `Parser.parse` calls
+  `suggest`. `jaccard_index` returns the two counts of the quotient, and the threshold is
+  compared on them in `Nat` (see `similarEnough`).
+- `set_log_levels` sets the level of `Core/Logger.lean`, the port's `log::set_max_level`. The
+  `log::debug!` lines are `Logger.debug` calls with Rust's target, file and line.
 -/
 namespace Leangrep.Core.Flags
 
@@ -74,6 +78,57 @@ inductive FlagLookup where
   | unrecognizedShort (ch : Char)
   | unrecognizedLong (name : String)
 
+/-- `BagOfWords`: a set of 3-grams. A 3-gram is its three bytes read as one number (Rust's
+`BTreeSet` of byte slices; only the sizes of the sets matter, so the order does not). -/
+abbrev BagOfWords := Std.HashSet Nat
+
+/-- `ngrams`: all 3-grams of the name's bytes. A name of fewer than three bytes has one 3-gram,
+made by padding it with `!`, a byte that never appears in a flag name. -/
+def ngrams (flagName : String) : BagOfWords :=
+  let bytes := flagName.toUTF8
+  let gram (a b c : UInt8) : Nat := a.toNat * 65536 + b.toNat * 256 + c.toNat
+  let pad : UInt8 := '!'.toNat.toUInt8
+  Std.HashSet.ofList <|
+    match bytes.size with
+    | 0 => [gram pad pad pad]
+    | 1 => [gram bytes[0]! pad pad]
+    | 2 => [gram bytes[0]! bytes[1]! pad]
+    | n => (List.range (n - 2)).map fun i => gram bytes[i]! bytes[i + 1]! bytes[i + 2]!
+
+/-- `jaccard_index`: the size of the intersection and of the union of two bags. Rust divides
+them as `f64`s; `similarEnough` compares them instead. Neither bag is empty (`ngrams` always
+gives at least one 3-gram), so the union is not 0. -/
+def jaccardIndex (ngrams1 ngrams2 : BagOfWords) : Nat × Nat :=
+  let intersection := ngrams1.fold (fun n g => if ngrams2.contains g then n + 1 else n) 0
+  (intersection, ngrams1.size + ngrams2.size - intersection)
+
+/-- `jaccard_index(..) >= THRESHOLD`, where Rust's `THRESHOLD` is `0.4` and the index an `f64`
+quotient of two small counts. This compares `5 * intersection ≥ 2 * union` in `Nat` instead,
+which decides the same: `0.4` is 2/5, and a quotient of two counts that is not 2/5 is at least
+`1 / (5 * union)` away from it, far more than `f64` rounding. -/
+def similarEnough (index : Nat × Nat) : Bool := 2 * index.2 ≤ 5 * index.1
+
+/-- `find_similar_names`: every long name, negation and alias of every flag, in `FLAGS` order
+(the flag's long name, then its negation, then its aliases), that is similar to the one given. -/
+def findSimilarNames (unrecognized : String) : Array String := Id.run do
+  let bowGiven := ngrams unrecognized
+  let similar (name : String) : Bool := similarEnough (jaccardIndex bowGiven (ngrams name))
+  let mut out := #[]
+  for flag in Defs.FLAGS do
+    if similar flag.nameLong then out := out.push flag.nameLong
+    if let some name := flag.nameNegated then
+      if similar name then out := out.push name
+    for name in flag.aliases do
+      if similar name then out := out.push name
+  return out
+
+/-- `suggest`: a message listing the flags similar in name to the unrecognised one given
+(without its leading dashes), if there are any. -/
+def suggest (unrecognized : String) : Option String :=
+  let similars := findSimilarNames unrecognized
+  if similars.isEmpty then none
+  else some s!"similar flags that are available: {", ".intercalate (similars.toList.map (s!"--{·}"))}"
+
 structure Parser where
   map : FlagMap
   info : Array FlagInfo
@@ -128,7 +183,11 @@ where
     let mat ← match lookup with
       | .match mat => pure mat
       | .unrecognizedShort name => throw s!"unrecognized flag -{name}"
-      | .unrecognizedLong name => throw s!"unrecognized flag --{name}"
+      | .unrecognizedLong name =>
+        let msg := s!"unrecognized flag --{name}"
+        match suggest name with
+        | some suggestMsg => throw s!"{msg}\n\n{suggestMsg}"
+        | none => throw msg
     let (value, p) ←
       -- Negated flags are always switches, even if the flag itself takes a value.
       if mat.kind == .negated then pure (FlagValue.switch false, p)
@@ -161,10 +220,14 @@ def checkSupported (low : LowArgs) : Except String Unit :=
   | some name => throw s!"{name}: flag is not supported"
   | none => pure ()
 
-/-- `set_log_levels`: only the message flags (logging is P11.12). -/
+/-- `set_log_levels`: the message flags and the log level. -/
 def setLogLevels (low : LowArgs) : IO Unit := do
   Messages.setMessages !low.noMessages
   Messages.setIgnoreMessages !low.noIgnoreMessages
+  match low.logging with
+  | some .trace => Logger.setMaxLevel .trace
+  | some .debug => Logger.setMaxLevel .debug
+  | none => Logger.setMaxLevel .warn
 
 /-- `parse_low`: parse the arguments, then the configuration file's arguments followed by them.
 A special mode (help, version) short-circuits before the file is read. `checkSupported` is run
@@ -184,11 +247,17 @@ def parseLow (rawargs : List String) : IO (ParseResult LowArgs) := do
   -- enabled: version and help output are not changed by it.
   if let some special := low.special then return .special special
   -- If the end user says no config, then respect it.
-  if low.noConfig then return finish low
+  if low.noConfig then
+    Logger.debug "rg::flags::parse" "crates/core/flags/parse.rs" 89
+      "not reading config files because --no-config is present"
+    return finish low
   -- If the file gave nothing (it is empty, or `RIPGREP_CONFIG_PATH` is not set), there is no
   -- need to parse again.
   let configArgs ← Config.args
-  if configArgs.isEmpty then return finish low
+  if configArgs.isEmpty then
+    Logger.debug "rg::flags::parse" "crates/core/flags/parse.rs" 97
+      "no extra arguments found from configuration file"
+    return finish low
   -- The final arguments are the command line's, after the configuration's.
   let low ← match parser.parse (configArgs.toList ++ rawargs) {} with
     | .ok low => pure low

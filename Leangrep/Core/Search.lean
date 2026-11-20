@@ -104,6 +104,12 @@ def searchWith (self : SearchWorker) (path : String)
       return .ok ({ hasMatch := sink.hasMatch, stats := some sink.stats },
         { self with printer := .json p, lineBuffer })
 
+/-- Rust's `{:?}` of the searcher's `BinaryDetection`: `BinaryDetection(Convert(0))`. -/
+private def debugBinaryDetection : Searcher.BinaryDetection → String
+  | .none => "BinaryDetection(None)"
+  | .quit b => s!"BinaryDetection(Quit({b}))"
+  | .convert b => s!"BinaryDetection(Convert({b}))"
+
 /-- `search`: binary detection by whether the haystack was given explicitly, then stdin or
 the file. -/
 def search (self : SearchWorker) (haystack : Haystack) :
@@ -111,6 +117,10 @@ def search (self : SearchWorker) (haystack : Haystack) :
   let bin := if ← haystack.isExplicit then self.config.binaryExplicit
     else self.config.binaryImplicit
   let path := haystack.path
+  -- `enabled` first: the message is built for every haystack otherwise.
+  if ← Logger.enabled .trace then
+    Logger.trace "rg::search" "crates/core/search.rs" 255
+      s!"{path}: binary detection: {debugBinaryDetection bin}"
   let self := { self with searcher := self.searcher.setBinaryDetection bin }
   let searcher := self.searcher
   let matcher := self.matcher
