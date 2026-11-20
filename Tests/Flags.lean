@@ -806,6 +806,22 @@ def test_type_list : TestM Unit := do
   parsesTo n [] (·.mode) (.search .standard)
   parsesTo n ["--type-list"] (·.mode) .types
 
+-- P11.11a: `-f/--file` (`File`, `defs.rs:2037`). Without its `#[cfg(unix)]` block: arguments
+-- that are not UTF-8 cannot be written (D-008).
+def test_file : TestM Unit := do
+  let n := "test_file"
+  let pats (l : LowArgs) := l.patterns
+  parsesTo n [] pats #[]
+  parsesTo n ["--file", "foo"] pats #[.file "foo"]
+  parsesTo n ["--file=foo"] pats #[.file "foo"]
+  parsesTo n ["-f", "foo"] pats #[.file "foo"]
+  parsesTo n ["-ffoo"] pats #[.file "foo"]
+  parsesTo n ["--file", "-foo"] pats #[.file "-foo"]
+  parsesTo n ["--file=-foo"] pats #[.file "-foo"]
+  parsesTo n ["-f", "-foo"] pats #[.file "-foo"]
+  parsesTo n ["-f-foo"] pats #[.file "-foo"]
+  parsesTo n ["--file=foo", "--file", "bar"] pats #[.file "foo", .file "bar"]
+
 /-! P9.3: every flag name is known; later- and skip-tier flags are rejected after parsing. -/
 
 /-- The long names of Rust's `FLAGS`, in its order, copied from `defs.rs`. -/
@@ -856,6 +872,8 @@ def laterLongNames : List String := ["byte-offset", "color", "colors", "context-
   "glob-case-insensitive", "iglob", "ignore-file", "ignore-file-case-insensitive",
   "no-ignore-exclude", "no-ignore-files", "no-ignore-global", "no-require-git", "type-add",
   "type-clear", "type-list",
+  -- P11.11a
+  "file",
 ]
 
 def accepted (args : List String) : Bool :=
@@ -1143,5 +1161,6 @@ def run : TestM Unit := do
   -- P11.12
   test_debug
   test_trace
+  test_file
 
 end Tests.Flags

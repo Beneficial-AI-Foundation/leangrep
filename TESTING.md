@@ -511,11 +511,11 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later-walk.sh` (179 at P11.9a; it holds the `-L` case `later.sh` had), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-filter.sh` (115 at P11.10), `later-config.sh` (83 at P11.11b), `later-diagnostics.sh` (103 at P11.12), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (80 commands at P11.9a, 10 of them from its tests), `rgtest-feature.sh` (77 after P11.9a and P11.11b, 4 and 3 of them from their tests), `rgtest-regression.sh` (162 at P11.9a, 6 of them from its tests), `rgtest-binary.sh` (24 at P11.9a, 4 of them from its test). The counts above were
+`core-edge.sh` (30), `later-walk.sh` (179 at P11.9a; it holds the `-L` case `later.sh` had), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-filter.sh` (115 at P11.10), `later-patterns.sh` (91 at P11.11a), `later-config.sh` (83 at P11.11b), `later-diagnostics.sh` (103 at P11.12), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (80 commands at P11.9a, 10 of them from its tests), `rgtest-feature.sh` (77 after P11.9a and P11.11b, 4 and 3 of them from their tests), `rgtest-regression.sh` (162 at P11.9a, 6 of them from its tests), `rgtest-binary.sh` (24 at P11.9a, 4 of them from its test). The counts above were
 written at planning; `scripts/difftest.sh` prints the current total.
 
 Planned in session 102 (PLAN.md P11.9a to P11.13): `later-walk.sh` (P11.9a, done in session 105),
-`later-patterns.sh` (P11.11a),
+`later-patterns.sh` (P11.11a, done in session 108),
 `later-sweep.sh` (P11.13). New suites: `walkdir` (P11.9b), `cli-pattern` (P11.11a).
 
 Against today's stub binary 81 fail and 2 pass. The two passes are accidental: for
@@ -623,8 +623,8 @@ one column.
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
 | `misc.rs` | 95 | 84 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a, 4 in P11.5, 10 in P11.9a, 6 in P11.10) | 0 | 11 |
-| `feature.rs` | 82 | 66 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a, 2 in P11.11b, 3 in P11.9a, 3 in P11.10) | 8 | 8 |
-| `regression.rs` | 110 | 97 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a, 5 in P11.9a, 3 in P11.10) | 7 | 6 |
+| `feature.rs` | 82 | 68 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a, 2 in P11.11b, 3 in P11.9a, 3 in P11.10, 2 in P11.11a) | 6 | 8 |
+| `regression.rs` | 110 | 103 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a, 5 in P11.9a, 3 in P11.10, 6 in P11.11a) | 1 | 6 |
 | `binary.rs` | 29 | 21 (P10.6, 1 in P11.9a) | 0 | 8 |
 | `multiline.rs` | 8 | 8 (P11.7) | 0 | 0 |
 | `json.rs` | 9 | 7 (P11.8b) | 1 | 1 |
@@ -633,14 +633,11 @@ Waiting for a later-tier flag, by file (ported with the Phase 11 task for that f
 102 gave each one a task, PLAN.md P11.9a to P11.13):
 
 - `feature.rs` (P10.3): `f1_utf16_auto`, `f1207_auto_encoding` (UTF-16 BOM transcoding,
-  P11.14); `f7`, `f7_stdin` (`-f`, P11.11a);
+  P11.14);
   `f1414_no_require_git`, `f1420_no_ignore_exclude`, `f1466_no_ignore_files`,
   `f1138_no_ignore_dot` (`--sort` with P11.10's flags: P11.13, after P11.9a and P11.10).
 - `regression.rs`, first 55 (P10.4): `r210` (a file name
-  that is not valid UTF-8, P11.15); `r900` (`-f`,
-  P11.11a).
-- `regression.rs`, remaining 55 (P10.5): `r1176_literal_file`, `r1176_line_regex`, `r1259_drop_last_byte_nonl`,
-  `r1334_invert_empty_patterns`, `r1334_crazy_literals` (`-f`, P11.11a).
+  that is not valid UTF-8, P11.15).
 - `json.rs`: `notutf8` (a file name that is not valid UTF-8, P11.15).
 
 By task (session 102): P11.9a 19 (`misc.rs` 10, `feature.rs` 3, `regression.rs` 5,

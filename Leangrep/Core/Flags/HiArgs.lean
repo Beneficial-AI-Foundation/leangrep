@@ -3,6 +3,7 @@ import Leangrep.Core.Search
 import Leangrep.Printer.Path
 import Leangrep.Cli
 import Leangrep.Cli.Wtr
+import Leangrep.Cli.Pattern
 import Leangrep.Searcher
 import Leangrep.Ignore.IO.Walk
 
@@ -23,8 +24,6 @@ Deliberate differences from the Rust:
 - Left out with the skip-tier flags (SCOPE.md): `encoding`, `engine` (and `matcher_pcre2`,
   `suggest_pcre2`, which is `None` without the `pcre2` feature), `hyperlink_config`, `hostname`,
   `wsl_prefix`, `mmap_choice` (D-009), `one_file_system`, `pre`, `pre_globs`, `search_zip`.
-- Waiting for later-tier tasks, whose flags `checkSupported` rejects before `HiArgs` is built:
-  `-f` (`patterns_from_path`, `patterns_from_stdin`: P11.11).
 - `search_worker` takes the `StandardStream` the worker writes to (Rust's printer owns it).
   `buffer_writer` is not ported (it is for the parallel searcher).
 - `stdout` is in `IO`: the stream's constructors read the environment to decide on colour,
@@ -71,9 +70,9 @@ structure Patterns where
   patterns : Array String
   deriving Repr, Inhabited
 
-/-- `Patterns::from_low_args`: the patterns from `-e` (and `-f`), deduplicated in order, or
-else the first positional argument, which it removes. Returns the updated state and `LowArgs`
-(Rust's `&mut`). -/
+/-- `Patterns::from_low_args`: the patterns from `-e` and `-f`, deduplicated in order, or
+else the first positional argument, which it removes. Returns the updated state (`-f -` uses
+up stdin) and `LowArgs` (Rust's `&mut`). -/
 def Patterns.fromLowArgs (state : State) (low : LowArgs) :
     ExceptT String IO (Patterns × State × LowArgs) := do
   -- The only way to get patterns is in search mode; otherwise this would steal a path.
@@ -82,18 +81,23 @@ def Patterns.fromLowArgs (state : State) (low : LowArgs) :
     let some pat := low.positional[0]?
       | throw "ripgrep requires at least one pattern to execute a search"
     return (⟨#[pat]⟩, state, { low with positional := low.positional.extract 1 })
+  let mut state := state
   let mut seen : Std.HashSet String := {}
   let mut patterns := #[]
   for source in low.patterns do
-    match source with
-    | .regexp pat =>
+    let sourced ← match source with
+      | .regexp pat => pure #[pat]
+      | .file "-" =>
+        if state.stdinConsumed then
+          throw "error reading -f/--file from stdin: stdin has already been consumed"
+        let pats ← ExceptT.mk Cli.patternsFromStdin
+        state := { state with stdinConsumed := true }
+        pure pats
+      | .file path => ExceptT.mk (Cli.patternsFromPath path)
+    for pat in sourced do
       unless seen.contains pat do
         seen := seen.insert pat
         patterns := patterns.push pat
-    | .file path =>
-      -- STUB (PROGRESS.md; P11.11): `patterns_from_path` and `patterns_from_stdin`.
-      -- Unreachable from the CLI: `checkSupported` rejects `-f` first.
-      throw s!"{path}: -f/--file is not supported"
   return (⟨patterns⟩, state, { low with patterns := #[] })
 
 /-- `Paths`. -/

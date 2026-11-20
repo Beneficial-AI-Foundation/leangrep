@@ -122,6 +122,7 @@ import Leangrep.Core.Haystack
 import Leangrep.Core.Main
 import Leangrep.Core.Flags.Config
 import Leangrep.Core.Logger
+import Leangrep.Cli.Pattern
 
 /-!
 Root of the `Leangrep` library: a port of ripgrep to Lean 4.

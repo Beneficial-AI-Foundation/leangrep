@@ -2491,7 +2491,7 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
   `--no-ignore-files` ("Don't use --ignore-file arguments.") and counted it as a listed flag;
   it now reads the flag column only (a test helper, no check weakened).
 
-### P11.11a `[ ]` `-f/--file`: patterns from files and stdin
+### P11.11a `[x]` `-f/--file`: patterns from files and stdin
 - Depends on: P9.5 (done).
 - Flag: `-f/--file`. Its `update` is ported (P9.3); the flag is still rejected.
 - Rust: `cli/src/pattern.rs` (all): `InvalidPatternError` (`:12`, `Display` `:27`),
@@ -2559,6 +2559,16 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
 - Done when: `later-patterns.sh` prints `0 failed` with at least 30 cases; the 8 rgtests and
   the `f740_passthru` command print `0 failed`; `cli-pattern` and `flags` pass the tests above;
   PROGRESS.md has the measurement; the `-f` `STUB` row of PROGRESS.md is gone.
+- Note (session 103): done as written, with these differences. `patternsFromPath` and
+  `patternsFromStdin` return `IO (Except String (Array String))` (the error is the message
+  Rust's `io::Error` carries). `cli-pattern` has 53 checks: `bytes`, the 14 cases of
+  `lines_without_terminator`, the errors of a line that is not UTF-8, and, beyond the plan,
+  `patternsFromPath` on real files (the three error prefixes), `patternsFromStdin` on a replaced
+  stdin, and the `-f` branch of `Patterns.fromLowArgs` (order, deduplication, `-f -` once, an empty
+  file taking no positional argument as pattern); the last is here because `Tests/HiArgs.lean`
+  belongs to P11.9a. `later-patterns.sh` has 91 cases. The measurement found no size limit up to
+  200,000 literals (PROGRESS.md session 103), so no row in "Known divergences". Deduplication
+  cannot be seen in any output, so only the unit test catches its removal.
 
 ### P11.11b `[x]` Configuration file, messages and buffering
 - Depends on: P9.5 (done).
