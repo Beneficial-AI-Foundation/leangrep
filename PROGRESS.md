@@ -5552,6 +5552,13 @@ Run alone on `main` from b918ca8 (the six tasks of sessions 103 to 108, merged).
     subprocesses work; a C shim builds from a `lakefile.lean` with the system `cc` and an
     `extern_lib`, not from `lakefile.toml` and not with the toolchain's clang (no libc
     headers). D-028 has the details.
+  - `tools/oracle` on a scratch copy pointing at the three crates: `cargo build --offline`
+    added exactly `cfg-if`, `encoding_rs` and `encoding_rs_io` to its lock file, and the build
+    with `--offline --locked` then passed. P11.14a's steps say so.
+  - A follow-up commit after review fixed: the reader's loop (a `read` decodes until a call
+    writes bytes, so the first read after a UTF-16 BOM returns about 4 KiB, not nothing),
+    `test_utf_16_decode`'s count (18 of 20 calls), `argsOs` called from the root `Main.lean`
+    (tests call `Core.main` with their own lists), and option B's untested parts.
 - Tests: none changed. For the record: `lake build`: `Build completed successfully (357
   jobs).`; `scripts/lint.sh`: `lint: ok`. `lake test` and `scripts/difftest.sh` were not run:
   only `.md` files changed since session 109, whose entry has their results.
