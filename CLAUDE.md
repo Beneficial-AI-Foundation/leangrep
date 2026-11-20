@@ -55,7 +55,8 @@ Also:
 - **Git:** commit directly to `main`. Do not push and do not create branches; the user will
   say when to start branching (D-019). Exception (A-16): in a parallel run the coordinator
   gives each implementer a git worktree on its own branch; commit on that branch, and follow
-  PLAN.md "Parallelism" (P11.9a to P11.13) for the files several tasks share.
+  the PLAN.md "Parallelism" section of your tasks ("P11.9a to P11.13", or "P11.14 and P11.15")
+  for the files several tasks share.
 
 ## Build and test
 

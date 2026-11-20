@@ -59,6 +59,16 @@ Not in ripgrep's lockfile, pinned by hash in the fetch script:
   `rust-lang/regex` repository at tag `1.13.0`. The regex crate tarball leaves them out, but
   regex-automata's test suite loads them.
 
+**Amended in session 110 (A-17, D-028).** Three more crates of ripgrep's lockfile join the
+list; `scripts/fetch-reference.sh` fetches them from P11.14a on (that task adds them to its
+`LOCKED_CRATES`, which verifies each against the lockfile's sha256):
+
+| Crate | Version | In `reference/` as | Why fetched |
+|---|---|---|---|
+| encoding_rs | 0.8.35 | `encoding_rs-0.8.35` | the UTF-16 decoder rg runs on a file with a UTF-16 BOM (P11.14a) |
+| encoding_rs_io | 0.1.7 | `encoding_rs_io-0.1.7` | `DecodeReaderBytes`, the BOM-sniffing reader grep-searcher wraps every input in (P11.14b) |
+| cfg-if | 1.0.4 | `cfg-if-1.0.4` | a dependency of encoding_rs, only so `tools/oracle` builds offline |
+
 Master's lockfile has regex 1.13.1, regex-automata 0.4.18 and aho-corasick 1.1.5; those are
 not used because of D-001.
 
@@ -204,6 +214,9 @@ without `reference/`.
   Measured: `System.FilePath.readDir` returns such a name with U+FFFD in place of the bad
   bytes, and the file can then not be opened. rg handles them. Accepted by the user for now;
   to be added after the first usable executable (A-8; SCOPE.md later tier; PLAN.md P11.15).
+- **Session 110:** PR-6 proposes how (asked as Q-16): bytes from `/proc/self/cmdline` for
+  arguments, a C shim (or subprocesses) for listing and opening, and an escape that carries
+  such bytes inside `String` paths. Until Q-16 is answered this decision stands as written.
 
 ### D-009 The port behaves like `rg -j1 --no-mmap`
 
@@ -309,6 +322,9 @@ with a UTF-16 BOM. Stripping the UTF-8 BOM is in scope (core). UTF-16 transcodin
 the first version: such files are seen as binary. The user decided UTF-8 only for now, with
 UTF-16 BOM support to be added later (A-4; SCOPE.md later tier; PLAN.md P11.14).
 `--encoding` itself stays out of scope.
+- **Amended in session 110 (A-17, D-028).** P11.14a and P11.14b port the transcoding, from
+  encoding_rs and encoding_rs_io (D-002 as amended); P11.14b rewrites this decision when it is
+  done. None of the four tests that wait for it needs `--encoding`.
 
 ### D-018 Test layout
 
@@ -752,6 +768,104 @@ bstr's `io.rs` (`for_byte_line`); the rgtests TESTING.md lists for these tasks; 
   `walk.rs` tests (P8.5 ported them). P11.13's line now names the four rgtests above and the
   four that stay waiting for P11.14 and P11.15.
 
+### D-028 UTF-16 transcoding and names that are not UTF-8: where the behaviour comes from
+
+Made in session 110 (planning) from the user's request (A-17), for PLAN.md P11.14a, P11.14b and
+P11.15a to P11.15d. Every fact below was read in a source or seen on a binary in that session.
+
+**P11.14: the decoder is in two crates that were not in `reference/`.** grep-searcher wraps
+every input in `encoding_rs_io::DecodeReaderBytes` (`searcher/mod.rs:322-328`, `:740-743`,
+`:946-949`), which runs `encoding_rs`'s UTF-16 decoder. Neither crate was fetched (D-002), and
+the PLAN line of session 0 named only `searcher/mod.rs`. Both are in ripgrep's lockfile:
+encoding_rs 0.8.35 (sha256 `75030f3c…`, found in the local cargo cache), encoding_rs_io 0.1.7
+(`1cc3c565…`, downloaded from crates.io), each checked against `Cargo.lock`; session 110 read
+them from those copies. D-002 is amended so that P11.14a fetches them, with cfg-if 1.0.4
+(encoding_rs's one dependency) so that `tools/oracle` can build them offline.
+
+- **What decides the bytes.** encoding_rs's UTF-16 decoder is the WHATWG one: an unpaired high
+  surrogate followed by a non-surrogate unit gives U+FFFD and the unit is decoded; a lone low
+  surrogate gives U+FFFD; at the end of input a pending high surrogate, a pending odd byte, or
+  both together give one U+FFFD (`utf_16.rs`, `Malformed(3, 0)` for the pair).
+  `new_decoder_with_bom_removal` removes a BOM of its own byte order at the start of what it is
+  given, so after `BomPeeker` has stripped the first BOM, a second one of the same order goes
+  too (`FF FE FF FE` gives nothing), and one of the other order stays as U+FFFE.
+- **What decides the read sizes.** `DecodeReaderBytes::read` returns what one `decode_to_utf8`
+  call writes from an internal buffer of 8 KiB (`SearcherBuilder::build` passes
+  `vec![0; 8 * (1 << 10)]`). `BomPeeker` reads 3 bytes first and, with a UTF-16 BOM, hands the
+  third byte out alone, so the first read gives nothing and the next ones about 4 KiB of ASCII
+  output each. A caller buffer under 4 bytes goes through `TinyTranscoder` (7 bytes).
+  encoding_rs needs 3 free bytes for a BMP unit and 4 for an astral one, and its fast path
+  needs 4 bytes of room before it writes anything (`handles.rs:285`, `:946`, `:954`).
+- **The read sizes are visible.** Seen on rg 15.2.0: a UTF-16LE file of 17,896 bytes with
+  `foo first` on line 1 and a U+0000 at offset 8,303 of the transcoded text prints `1:foo
+  first`, then `binary file matches (found "\0" byte around offset 8303)`; the UTF-8 file with
+  the same text prints only the message (its first 64 KiB read holds the NUL). Walked rather
+  than named, the UTF-16 file prints its match and `WARNING: stopped searching binary file
+  after match`, the UTF-8 one nothing. On stdin the two agree (stdin is already read in pieces
+  of 8 KiB, P10R.3). A port that decodes the whole file, or 64 KiB at a time, passes every
+  small case and fails these. So P11.14 ports `read`, `transcode`, `tiny_transcode`, `fill`,
+  `BomPeeker` and the decoder's space checks literally, and checks them against golden data
+  from the two crates (TESTING.md section 3).
+- **Offsets and counts are of the transcoded bytes.** Line numbers, `-b`, `--column`, JSON
+  `absolute_offset`, `bytes_searched` and the binary offset all count UTF-8 output: on
+  `foo bar\nbaz\nquux foo\n` in UTF-16LE (44 bytes with the BOM) rg prints `-b -o foo` as `0:foo`,
+  `17:foo` and reports `"bytes_searched":21`. A U+0000 code unit becomes a NUL byte, so binary
+  detection sees it (`offset 1` for `a`, U+0000). A UTF-16 file without a BOM is not
+  transcoded and stays binary.
+- **What is not ported.** The encoder, every other encoding, encoding_rs's UTF-8 decoder (rg sets
+  `utf8_passthru(true)`, so a UTF-8 BOM never builds one), the lifecycle states only a sniffing
+  or UTF-8 decoder reaches, and the builder's `encoding` and `bom_override` (they matter only
+  with `--encoding`, which stays out of scope). The tests that need them are listed, not
+  ported (PLAN.md P11.14a, P11.14b).
+- **No `--encoding`.** `f1_utf16_auto` passes only a pattern; `f1207_auto_encoding` passes `-a`
+  and asserts exit 1. `f1_utf16_explicit` and `f1207_ignore_encoding` use `-E` and stay not
+  applicable. SCOPE.md does not change.
+- **Split (rule 7).** P11.14a is encoding_rs's decoder with its tests and golden data; P11.14b is
+  encoding_rs_io's reader, the searcher's use of it, the case file and the two rgtests. Each
+  half is one crate.
+
+**P11.15: what Lean v4.35.0 can and cannot do with bytes that are not UTF-8.** Measured with
+compiled probes (not committed) on a directory holding `foo\xffbar`:
+
+- `main`'s arguments: a byte that is not UTF-8 arrives as U+FFFD (`a\xffb` is `61 EF BF BD
+  62`). `/proc/self/cmdline` holds the raw bytes (`61 FF 62`), readable with
+  `IO.FS.readBinFile`: no FFI needed for arguments (Linux only, as D-014 already is).
+- `System.FilePath.readDir`: `foo\xffbar` arrives as `foo�bar` (D-008), and opening or
+  `lstat`-ing that name fails (`no such file or directory`). `IO.FS.DirEntry.fileName` is a
+  `String`, and nothing in `Init/System/IO.lean` or `Std/Internal/UV/` takes or returns a path
+  as bytes.
+- Lean opens and stats `/proc/self/fd/N` for a descriptor N that refers to such a file; its
+  `realPath` comes back with U+FFFD again.
+- A subprocess works without FFI: `find DIR -mindepth 1 -maxdepth 1 -printf '%y %f\0'` read
+  through a piped `IO.Process.spawn` gives the raw names, and
+  `sh -c "v=\$(printf '…\\377…X'); exec cat -- \"\${v%X}\""` (every byte octal-escaped, `X`
+  against command substitution's newline stripping) streams the file's bytes.
+- A C shim builds, but not from `lakefile.toml`: Lake's TOML loader knows only `lean_lib`,
+  `lean_exe`, `input_file` and `input_dir`. In a scratch project with a `lakefile.lean`, a
+  `target` built by `buildO … "cc"` and an `extern_lib`, a ten-line `readdir` wrapper returned
+  `66 6F 6F FF 62 61 72`. The toolchain's own clang cannot compile it (`dirent.h` not found: it
+  runs with `-nostdinc` and the toolchain as sysroot), so the system C compiler and libc
+  headers become a build dependency (here GCC 16.2.1).
+- rg's behaviour (seen): it prints such names as raw bytes (walked, `--files`, and given as an
+  argument, `r210`); its JSON gives `{"bytes":"Zm9v/2Jhcg=="}` for the path (`notutf8`);
+  `--sort path` orders bytes (`foo\xffbar` before `ok`). A pattern argument that is not UTF-8
+  exits 2 (`pattern given is not valid UTF-8`, `hiargs.rs:1002`), as do `-e` and `-g` values
+  (`value is not valid UTF-8`, `defs.rs:7580-7592`, `convert::str` and `convert::string`);
+  leangrep searches for U+FFFD instead (exit 1) or takes the glob (exit 0). TESTING.md "Known
+  divergences" has these rows now.
+- So P11.15 is three pieces. Arguments (`r210`'s name, the pattern and `-g` cases, the
+  configuration line of TESTING.md) need only `/proc/self/cmdline` and a way to carry the
+  bytes. Listing and opening need FFI, which part 1's policy rules out for file IO, or
+  subprocesses, which keep to its letter (`IO.Process` is standard library) but run other
+  programs to read files; so only the user can choose (PR-6, Q-16). Carrying the bytes inside the port
+  touches the signatures of `Ignore/Api.lean`, `Printer/Api.lean` and the walker if paths
+  become `ByteArray`, and none if they stay `String` with an escape (PR-6 part 2). PLAN.md
+  specifies the tasks for every option; none starts before Q-16 is answered.
+
+**Parallel runs.** P11.14 and P11.15 share no Lean module (PLAN.md "Parallelism (P11.14 and
+P11.15)"). New decisions get numbers reserved per track, so a merge never renumbers a decision
+cited in a module header: D-029 for P11.14's track, D-030 for P11.15's.
+
 ## 3. Proposals and open questions
 
 ### Answers from the user (2026-11-17)
@@ -834,10 +948,24 @@ bstr's `io.rs` (`for_byte_line`); the rgtests TESTING.md lists for these tasks; 
   worktrees branched from the committed `main`: the branching D-019 left to the user (D-019
   amended).
 
+### Answers from the user (2026-11-20)
+
+- **A-17 (session 110, a planning session).** In the user's words, relayed by the coordinator
+  of an orchestrated run: "This session is another planning only session. I want you to
+  update the .md files to include new phases, properly specified, that includes P11.14 until
+  P11.16", and again: "Do not guess how to implement them, always check against the reference
+  before proposing how to implement." The coordinator added: P11.16 already moved
+  to P14.1 and is done, so no new P11.16; P11.15 needs an FFI-policy decision that only the
+  user can make, so write the proposal and the open question and do not decide it; the tasks
+  will be run by implementer agents, one per task, possibly in separate worktrees. PLAN.md
+  specifies P11.14 as P11.14a and P11.14b, and P11.15 as P11.15a to P11.15d (or one task under
+  option C); D-028 records what was read and seen; PR-6 and Q-16 hold the FFI question. D-002
+  is amended (three crates fetched) and D-017 points to the new tasks.
+
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-16.
+the answer.` Numbering continues from Q-17.
 
 - **Q-11 (SCOPE.md, `--hyperlink-format`).** Should the port accept `--hyperlink-format`
   with an empty value or `none`? Both turn hyperlinks off, which is the only thing the port
@@ -852,6 +980,28 @@ the answer.` Numbering continues from Q-16.
   gitignore reader, stdin probe) through a small logging module below `core`, as PR-5
   proposes? Nothing waits for the answer: P11.12 is complete without it, and the output the
   difftests compare is the same either way (D-015).
+- **Q-16 (part 1 "FFI policy", D-008, PR-6; PLAN.md P11.15).** rg searches and prints file
+  names that are not valid UTF-8 (`foo\xffbar`). Lean v4.35.0's standard library cannot list
+  or open them: `readDir` turns the bad byte into U+FFFD and opening that name fails; no API
+  takes a path as bytes (measured, D-028). Arguments are fine: `/proc/self/cmdline` has their
+  bytes. Which way should the port list and open such files?
+  - **A (recommended): a small C shim**, outside the pure core: about five libc wrappers
+    (`readdir`, `open`, `stat`, `lstat`, `realpath`) taking and returning bytes, used only by
+    the I/O modules. Exact. Costs: part 1's "file and directory IO uses Lean's standard
+    library only" gets an exception for one module, `lakefile.toml` becomes `lakefile.lean`,
+    and building needs a system C compiler with libc headers (the toolchain's clang has none).
+  - **B: no FFI, subprocesses**: `find` lists a directory whose listing shows U+FFFD, and
+    `sh`/`cat` open a file whose name has such bytes. Works (tested), stays within the policy,
+    but costs a process per such directory and file, needs `find`, `sh` and `cat` installed,
+    and is the most fragile.
+  - **C: leave them unsupported.** `r210` and `json.rs`'s `notutf8` become "not applicable",
+    and SCOPE.md moves the row from later to skip tier. Arguments that are not UTF-8 still get
+    rg's errors (P11.15a, no FFI).
+  Under A or B, the port carries such bytes inside its `String` paths by an escape that
+  round-trips exactly, which changes no `Api.lean` (PR-6 part 2; D-008 amended). Say if you
+  would rather have paths become `ByteArray` through the crates' `Api.lean` files instead
+  (Rust's structure, about two more sessions). P11.15a to P11.15d (or P11.15 under C) wait for
+  this answer; P11.14 does not.
 
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15.)
 
@@ -994,3 +1144,70 @@ which `eprint_nothing_searched` tells users to look for with `--debug`).
   `Api.lean`. It would be a task after P11.12, or part of P11.13.
 - **Option B, as planned.** `core`'s lines only. stderr text is not compared (D-015), so no
   test tells the two apart.
+
+### PR-6 File names and arguments that are not UTF-8   (2026-11-20, session 110, status: proposed, asked as Q-16)
+
+rg handles paths as `OsStr`, which on Unix is any byte string. The port's paths are `String`
+(D-008), and Lean v4.35.0 gives no way to list or open a file whose name is not UTF-8 (D-028
+has the measurements). P11.15 needs two choices: how to reach such files (part 1, which
+touches the user's FFI policy) and how to carry their names through the port (part 2).
+
+**Part 1: reaching the files.** Arguments need nothing new: `/proc/self/cmdline` holds them as
+bytes (D-028), read with `IO.FS.readBinFile` like the other `/proc` files of D-014. Listing a
+directory, opening, `stat`, `lstat` and `realpath` are the problem.
+
+- **Option A, a C shim (recommended).** `c/leangrep_os.c` (new, about 100 lines): `readdir`
+  returning each name as bytes with its `d_type`; `open` of a byte path returning a
+  descriptor, which Lean then opens as `/proc/self/fd/<n>` with `IO.FS.Handle.mk` (checked:
+  that works for `foo\xffbar`) before the shim closes it; `stat` and `lstat` returning the
+  fields of `IO.FS.Metadata`; `realpath` returning bytes. `Leangrep/Os/IO.lean` (new) holds
+  the `@[extern]` declarations and wrappers; a path without escapes (part 2) may keep using the
+  standard library. Files: `lakefile.toml` becomes `lakefile.lean` (the TOML format cannot
+  build C: D-028), with a `target` built by `buildO … "cc"` and an `extern_lib`;
+  `scripts/lint.sh` (its `@[extern]` rule also allows `Leangrep/Os/IO.lean`); CLAUDE.md (the
+  build needs a system C compiler with libc headers; `c/` in the layout); DECISIONS.md part 1
+  (an exception for that one module, as the user's answer). The pure core is untouched, so
+  Phase 13 is not affected. Upgrade path it opens: the walker's file types from `d_type`
+  (PROGRESS.md "Performance notes").
+- **Option B, subprocesses.** `Leangrep/Os/IO.lean` (new) runs `/usr/bin/find DIR -mindepth 1
+  -maxdepth 1 -printf '%y %s %T@ %A@ %f\0'` when `readDir` gave a name with U+FFFD (a real
+  U+FFFD also triggers it, harmlessly), and `/bin/sh -c` with every byte of the name
+  octal-escaped to `cat`, `stat` or `realpath -z` such a file. No policy change, no build
+  change. Costs: a process per such directory and per such file; `find`, `sh`, `cat`, `stat`
+  and `realpath` must exist at those paths; a file read through a pipe, which Lean's
+  `Handle.read` reads to the size asked like a file (`Searcher/IO.lean` header), so read sizes
+  stay; the most code to get right.
+- **Option C, unsupported.** No shim, no subprocess. `r210` and `notutf8` are listed as not
+  applicable (D-008), SCOPE.md's row moves from later to skip tier. P11.15a (arguments) is still
+  worth doing: it turns three silent differences into rg's own errors.
+
+**Part 2: carrying the names.** Whichever of A or B:
+
+- **2a, an escape inside `String` (recommended).** `Leangrep/Os.lean` (new, pure):
+  `decode : ByteArray → String` keeps every valid UTF-8 scalar value except U+10FF80 to
+  U+10FFFF, and writes each other byte `b` (every byte of an invalid sequence, and each of the
+  four bytes of a scalar in that range) as the character U+10FF00 + `b`; `encode : String →
+  ByteArray` maps U+10FF80 to U+10FFFF back to the byte and every other character to its
+  UTF-8. So `encode (decode b) = b` for every byte string, `decode` is `String.fromUTF8` on
+  every valid name without those 128 code points (noncharacters and private use), and `encode`
+  distributes over `++`, so joining with `/` keeps working. Every place where Rust takes the
+  bytes of an `OsStr` calls `encode`: the OS calls, `PrinterPath.new`, `Jsont.Data.ofPath`
+  (text when `encode p` is valid UTF-8, else bytes, as `Data::from_path`), Globset's
+  `Candidate.new`, the walker's name sort and `pathCmp`, and the `to_str` checks (`convert.str`,
+  `convert.string`, the pattern in `hiargs.rs:1002`, the separators in `lowargs.rs`). Every
+  place where bytes come from the OS calls `decode`: arguments, the environment variable
+  `RIPGREP_CONFIG_PATH`, configuration lines, directory entries, `realpath`. No `Api.lean`
+  changes, and output is exact. Lean-specific reason against Rust's structure (rule 5): Lean's
+  `System.FilePath` and all its IO take `String`, so valid paths keep the standard library and
+  no contract changes. D-008 is amended to say so.
+- **2b, `ByteArray` paths.** Rust's structure: `Walkdir.DirEntry.path`, the `matched` of
+  `Ignore/Dir.lean`, `Gitignore.lean`, `Overrides.lean`, `Types.lean`, the `FileSystem` class
+  (`Ignore/Api.lean`), the walker's `DirEntry` (`Ignore/IO/Api.lean`), `sinkWithPath` of the
+  three printers (`Printer/Api.lean`), `LowArgs.positional`, `Haystack`, `HiArgs`' paths. Three
+  `Api.lean` files change, each a rule-4 redesign, and the work is about two sessions more than
+  2a. Exact as well.
+
+**What follows from the answer.** PLAN.md specifies P11.15a (arguments; the same under A, B
+and C if 2a is accepted), P11.15b (the OS layer, A or B), P11.15c (paths given on the command
+line, `r210`) and P11.15d (names read from directories, `notutf8`), or under C one task,
+"P11.15 (option C)". Under 2b, P11.15c and P11.15d each split again (rule 7) before they start.

@@ -390,6 +390,20 @@ inside and after a cluster. 869 records. The oracle links bstr with its `unicode
 
 None left: P16.4 added the last planned fields to `dfa.jsonl` (above).
 
+### Planned in session 110 (PLAN.md P11.14a, P11.14b)
+
+- `utf16.jsonl` (suites `encoding-rs`, `encoding-rs-io`), from a new subcommand `utf16` fed by
+  `scripts/utf16-corpus.py`. P11.14a writes its `decode` records: one encoding_rs decoder made by
+  `new_decoder_with_bom_removal` driven through a list of `decode_to_utf8` calls (a slice of
+  the input, the room left in `dst`, `last`), each call's result, read, written,
+  `had_errors` and output bytes. P11.14b adds `reader` records: encoding_rs_io's
+  `DecodeReaderBytes`, built as grep-searcher builds it, read with a cycle of caller sizes;
+  each read's length and bytes. They pin the read sizes, which rg's output shows (DECISIONS.md
+  D-028).
+- For it the oracle depends on `reference/encoding_rs-0.8.35` and
+  `reference/encoding_rs_io-0.1.7`, with `cfg-if-1.0.4` patched in, all fetched by
+  `scripts/fetch-reference.sh` from P11.14a on (D-002 as amended), so it still builds offline.
+
 The oracle's regex-automata features grow with them: `dfa-search` (P15.3, done), `dfa-build`
 (P16.1, done). Neither adds a crate (built offline against `reference/` in session 80).
 
@@ -514,6 +528,12 @@ Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh
 `core-edge.sh` (30), `later-walk.sh` (179 at P11.9a; it holds the `-L` case `later.sh` had), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-filter.sh` (115 at P11.10), `later-patterns.sh` (91 at P11.11a), `later-config.sh` (83 at P11.11b), `later-diagnostics.sh` (103 at P11.12), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (86 commands after P11.10), `later-sweep.sh` (163 at P11.13), `rgtest-feature.sh` (99 after P11.13), `rgtest-regression.sh` (176 after P11.11a), `rgtest-binary.sh` (24 at P11.9a, 4 of them from its test). Each count is what the file held when its
 task finished; `scripts/difftest.sh` prints the current total (2,014 passed, 0 failed at P11.13).
 
+Planned in session 110: `later-utf16.sh` (P11.14b, at least 40 cases) and `later-nonutf8.sh`
+(P11.15a, P11.15c, P11.15d: 15, 30, then 45 cases), and the suites `encoding-rs` (P11.14a),
+`encoding-rs-io` (P11.14b) and `os` (P11.15a, P11.15b). A case file that needs a big UTF-16 file
+builds it in a loop and converts it with `iconv -f UTF-8 -t UTF-16LE` after `printf '\xff\xfe'`;
+a file name or argument that is not UTF-8 is written `"$(printf 'foo\377bar')"`.
+
 The files and suites planned in session 102 all exist: `later-walk.sh`, `later-filter.sh`,
 `later-patterns.sh`, `later-config.sh`, `later-diagnostics.sh`, `later-sweep.sh`, and the suites
 `walkdir` (P11.9b), `cli-pattern` (P11.11a), `flags-config` (P11.11b), `flags-parse` (P11.12).
@@ -617,7 +637,7 @@ oracle, so the case checks more than the Rust test did (exit code and stderr pre
 (tasks P10.1 to P10.6); `multiline.rs` and `json.rs` with their features (P11.7, P11.8b); the
 walker, filter, input and configuration tests with P11.9a to P11.11b; the sweep P11.13
 ported the last four that run, the tests that need flags of two tasks. Four tests are left,
-for P11.14 and P11.15 (below).
+for P11.14b, P11.15c and P11.15d (below; PLAN.md, session 110).
 
 ### Status
 
@@ -641,16 +661,20 @@ that flag (P11.9a to P11.13); these four need a feature that is not a flag, and 
 and P11.15 (PLAN.md):
 
 - `feature.rs` (P10.3): `f1_utf16_auto`, `f1207_auto_encoding` (UTF-16 BOM transcoding,
-  P11.14).
-- `regression.rs`, first 55 (P10.4): `r210` (a file name
-  that is not valid UTF-8, P11.15).
-- `json.rs`: `notutf8` (a file name that is not valid UTF-8, P11.15).
+  P11.14b). Neither passes `--encoding` (DECISIONS.md D-028).
+- `regression.rs`, first 55 (P10.4): `r210` (a file name that is not valid UTF-8, given as
+  an argument: P11.15c).
+- `json.rs`: `notutf8` (a file name that is not valid UTF-8, found by the walker and printed
+  as JSON `bytes`: P11.15d).
+
+P11.15 waits for the user's answer to DECISIONS.md Q-16. Under its option C, `r210` and
+`notutf8` move to "not applicable" (P11.15a does it; PLAN.md "P11.15").
 
 By task (planned in session 102, done in sessions 103 to 109): P11.9a 19 (`misc.rs` 10,
 `feature.rs` 3, `regression.rs` 5, `binary.rs` 1), P11.10 12, P11.11a 8 (`feature.rs` 2,
 `regression.rs` 6, and `f740_passthru`'s `-f` command), P11.11b 2 (`feature.rs`), P11.13 4
 (`feature.rs`: `f1138_no_ignore_dot`, `f1414_no_require_git`, `f1420_no_ignore_exclude`,
-`f1466_no_ignore_files`, 14 commands). Only the 4 tests of P11.14 and P11.15 wait.
+`f1466_no_ignore_files`, 14 commands). Only the 4 tests of P11.14b, P11.15c and P11.15d wait.
 
 Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 
@@ -699,8 +723,10 @@ Setup, in an empty directory: `printf 'bar..\n' >f`, `printf 'hello\n' >h`, and
 | `--json -e '(?:\w+\.)?\.' f` | one match, two submatches: `.` at 3 to 4 and `.` at 4 to 5; `"matches":2` | one match, one submatch: `bar..` at 0 to 5; `"matches":1` | D-022: the bounds of a match are in `submatches` and its count is in `stats`. Seen in session 101 (P11.8b). |
 | `--regex-size-limit 0 bar f` | `bar..`, exit 0 | exit 2, "compiled regex exceeds size limit of 0" | D-026: for a pattern of exact literals rg searches with a prefilter alone and builds no NFA, so the limit is never checked. Seen in session 97 (P11.5). |
 | `RIPGREP_CONFIG_PATH=c hello h`, where `c` is the one line `--help` | exit 101: rg panics at `hiargs.rs:116` (`special mode demands short-circuiting`) | `rg: special mode demands short-circuiting`, exit 2 | D-027: rg's second parse sets the special mode and `HiArgs::from_low_args` asserts on it; the port's `fromLowArgs` returns that as an error. A panic is not behaviour to copy. Seen in session 103 (P11.11b). |
-| `RIPGREP_CONFIG_PATH=u hello h`, where `u` is the one line `ab\xffc` | `rg: pattern given is not valid UTF-8`, exit 2 | `rg: u:1: invalid UTF-8 found at byte offset 2`, then `hello`, exit 0 | D-008, D-027: rg keeps a configuration line that is not UTF-8 as an `OsString` argument (here the pattern); the port's arguments are `String`s, so it reports the line and leaves it out, which is Rust's branch for systems whose arguments must be Unicode (`config.rs:164`). Belongs with P11.15. Seen in session 103 (P11.11b). |
+| `RIPGREP_CONFIG_PATH=u hello h`, where `u` is the one line `ab\xffc` | `rg: pattern given is not valid UTF-8`, exit 2 | `rg: u:1: invalid UTF-8 found at byte offset 2`, then `hello`, exit 0 | D-008, D-027: rg keeps a configuration line that is not UTF-8 as an `OsString` argument (here the pattern); the port's arguments are `String`s, so it reports the line and leaves it out, which is Rust's branch for systems whose arguments must be Unicode (`config.rs:164`). P11.15a removes it (it keeps the line, decoded, as Rust's Unix branch does). Seen in session 103 (P11.11b). |
 | `--sort created --files h f` (also `--sortr created`, and a search with either) | `f`, `h` (by birth time, though the arguments say `h f`), exit 0; `--sortr created` prints `h`, `f` | nothing on stdout, exit 2, "sorting by creation time isn't supported" | D-027: Lean's `IO.FS.Metadata` has no creation time, so `SortMode.supported` always rejects `created`, which is Rust's own branch for a system without one. rg reads a birth time through `statx`. Seen in session 105 (P11.9a), with `f` made before `h` (setup above). |
+| `"$(printf 'a\377')" h` (a pattern that is not UTF-8) | `rg: pattern given is not valid UTF-8`, exit 2 | nothing, exit 1 (it searched for `a` and U+FFFD) | D-008: `main`'s arguments arrive with U+FFFD in place of the byte (measured, D-028); rg checks the pattern (`hiargs.rs:1002`). P11.15a reads the arguments from `/proc/self/cmdline` and removes this row. Seen in session 110. |
+| `-e "$(printf 'a\377')" h`; `--files -g "$(printf '*\377*')" h` | `rg: error parsing flag -e: value is not valid UTF-8` (`-g` the same), exit 2 | nothing, exit 1; for `-g`, `h`, exit 0 | D-008, as above: rg's `convert::str` and `convert::string` (`defs.rs:7580-7592`). P11.15a. Seen in session 110. |
 
 More on each row:
 

@@ -39,9 +39,9 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 | Defaults that depend on a terminal (heading, line numbers) | core | Default behaviour; colour excepted, see above. |
 | Stripping a UTF-8 BOM | core | Small; affects `^` and offsets on the first line. |
 | Exit codes 0 / 1 / 2 | core | Scripts depend on them. |
-| Transcoding files that start with a UTF-16 BOM | later | UTF-8 only for the first version; the user wants this added later (D-017, PLAN.md P11.14). |
+| Transcoding files that start with a UTF-16 BOM | later | UTF-8 only for the first version; the user wants this added later (D-017, PLAN.md P11.14). Planned in session 110 as P11.14a and P11.14b, from encoding_rs and encoding_rs_io (D-028); `--encoding` stays skip tier. |
 | `RIPGREP_CONFIG_PATH` configuration file | later | Listed under `--no-config`. Done in P11.11b. |
-| File names or arguments that are not valid UTF-8 | later | Lean strings cannot hold them, so this needs FFI or a new standard-library API. The user wants it added after the first executable (D-008, PLAN.md P11.15). |
+| File names or arguments that are not valid UTF-8 | later | Lean's standard library cannot list or open such names; arguments can be read raw from `/proc/self/cmdline` (D-028). The user wants it added after the first executable (D-008, PLAN.md P11.15). How waits for Q-16 (PR-6); its option C would move this row to skip. |
 | Skipping a file that is rg's own stdout | core | Ported early with the walker (P8.5) and live; moved to core by A-10 so its bug is fixed now (PLAN.md P10R.2). Uses the `realPath` heuristic (D-014). |
 | Windows behaviour (path separators, console colours, drive letters) | skip | Linux only (D-014). |
 | Graceful exit on a closed pipe (`rg ... \| head`) | core | Moved to core by A-10: without it a closed pipe prints an uncaught exception, and a full disk gives the wrong exit code (PLAN.md P10R.4). |
@@ -95,8 +95,9 @@ Negated forms (`--no-heading`, `--ignore`, ...) belong to the same tier as their
 
 All 51 flags below are ported (Phase 11, P11.1 to P11.13). No tier moved in session 109. Where
 the port differs from rg, TESTING.md "Known divergences" lists the command. Two later-tier
-behaviours that are not flags are still open: UTF-16 BOM transcoding (P11.14) and file names that
-are not valid UTF-8 (P11.15).
+behaviours that are not flags are still open: UTF-16 BOM transcoding (P11.14a, P11.14b) and file
+names and arguments that are not valid UTF-8 (P11.15a to P11.15d, waiting for DECISIONS.md Q-16).
+Session 110 planned both and moved no tier.
 
 | Flag | Reason |
 |---|---|

@@ -5499,3 +5499,69 @@ Run alone on `main` from b918ca8 (the six tasks of sessions 103 to 108, merged).
   when" line was changed.
 - Next: **P11.14** (UTF-16 BOM transcoding). P11.15 waits for the user's answer on the FFI
   policy (DECISIONS.md, D-008). Q-15 (PR-5, a logging facade for `--debug`) is still open.
+
+### Session 110: 2026-11-20: planning: P11.14 to P11.16 (UTF-16 transcoding, names and arguments that are not UTF-8)
+
+- Did (planning only, at the user's request relayed by the coordinator of an orchestrated run,
+  A-17; no Lean, script, test or test data changed):
+  - PLAN.md: the one-line P11.14 and P11.15 of session 0 became full tasks in the section
+    "P11.14 to P11.16": P11.14a (encoding_rs's UTF-16 decoder, suite `encoding-rs`, golden
+    `utf16.jsonl`), P11.14b (encoding_rs_io's `DecodeReaderBytes` in place of `BomReader`,
+    suite `encoding-rs-io`, `later-utf16.sh`, rgtests `f1_utf16_auto` and
+    `f1207_auto_encoding`), and, waiting for Q-16, P11.15a (arguments from
+    `/proc/self/cmdline`, rg's "not valid UTF-8" errors, suite `os`), P11.15b (listing and
+    opening by bytes: C shim or subprocesses), P11.15c (paths given as arguments, `r210`),
+    P11.15d (names from directories, `notutf8`), or P11.15a alone under option C. Each names its
+    Rust line ranges, the Lean modules, the facts seen on rg, the tests by name and its "done
+    when". P11.16 stays a pointer to P14.1 (done). A "Parallelism (P11.14 and P11.15)" table,
+    the Phases table row, the dependency paragraph and an amendment to the survey.
+  - DECISIONS.md: A-17 (the request); D-028 (what was read and measured, and why); D-002
+    amended (encoding_rs 0.8.35, encoding_rs_io 0.1.7, cfg-if 1.0.4 to be fetched, from
+    P11.14a on); D-017 and D-008 point to the new tasks; PR-6 (how to reach and carry names
+    that are not UTF-8: options A, B, C, and an escape inside `String` paths) asked as Q-16.
+  - TESTING.md: the waiting list names P11.14b, P11.15c and P11.15d; two "Known divergences"
+    rows (a pattern, and `-e`/`-g` values, that are not UTF-8: rg exits 2, leangrep 1 or 0);
+    the configuration-line row now names P11.15a; the planned golden file, case files and
+    suites. PORT_MAP.md: a section for encoding_rs and encoding_rs_io (all `not started`);
+    `searcher/mod.rs` gains P11.14b and goes from done to in progress; the `feature.rs`,
+    `regression.rs` and `json.rs` notes name the new task ids. SCOPE.md: notes on the two rows,
+    no tier moved. CLAUDE.md: the Git line names both "Parallelism" sections. README.md: the
+    status line.
+- How the tasks were written (A-17: "do not guess, check against the reference"):
+  - `reference/` did not hold the decoder: grep-searcher calls encoding_rs_io, which calls
+    encoding_rs, and neither had been fetched. Both are in ripgrep's `Cargo.lock`; encoding_rs
+    0.8.35 was read from the local cargo cache and encoding_rs_io 0.1.7 downloaded from
+    crates.io, both into the session's scratch directory, with sha256 equal to the lockfile's.
+    Read: encoding_rs `lib.rs` (`for_bom`, `Decoder`, `decode_to_utf8`), `macros.rs`
+    (`decoder_function!`, `public_decode_function!`), `utf_16.rs`, `handles.rs` (space checks,
+    `copy_utf16_from`, `convert_unaligned_utf16_to_utf8`), `testing.rs`; encoding_rs_io
+    `lib.rs` and `util.rs` with their tests; `searcher/mod.rs`; the four waiting rgtests;
+    `defs.rs` `convert`, `hiargs.rs:1002`, `lowargs.rs`'s separators, `config.rs`'s tests;
+    the port's `Searcher.lean`, `Searcher/IO.lean`, `Searcher/Searcher.lean`,
+    `Searcher/LineBuffer.lean`, and where it turns paths into bytes.
+  - Run on rg 15.2.0 (as the harness runs a case): UTF-16LE and BE files with every malformed
+    shape, BOM-only and doubled BOMs, NUL code units, a file without a BOM, offsets (`-b`,
+    `--column`, JSON, `--stats`), `-U`, `--crlf`, stdin; files of 18 KB and 131 KB with a NUL
+    after the decoder's first 8 KiB, named, walked and on stdin, against the same text in
+    UTF-8: the read sizes show in the output (D-028), so P11.14b must port them literally.
+    Names and arguments with byte 0xFF: walked, `--files`, `--sort path`, JSON, `r210`'s
+    command, a pattern, `-e`, `-g`; and leangrep on the same.
+  - Measured on Lean v4.35.0 with compiled probes (scratch directory, not committed): `main`'s
+    arguments and `readDir`'s names are lossy and such a name cannot be opened; raw arguments
+    are in `/proc/self/cmdline`; Lean opens `/proc/self/fd/N`; `find` and `sh`/`cat`
+    subprocesses work; a C shim builds from a `lakefile.lean` with the system `cc` and an
+    `extern_lib`, not from `lakefile.toml` and not with the toolchain's clang (no libc
+    headers). D-028 has the details.
+- Tests: none changed. For the record: `lake build`: `Build completed successfully (357
+  jobs).`; `scripts/lint.sh`: `lint: ok`. `lake test` and `scripts/difftest.sh` were not run:
+  only `.md` files changed since session 109, whose entry has their results.
+- Not done, open problems:
+  - Q-16 (PR-6) is open; P11.15a to P11.15d wait for it. Q-11 and Q-15 are still open.
+  - Estimates, not measurements: the case floors (40 for `later-utf16.sh`; 15, 30, 45 for
+    `later-nonutf8.sh`) and the golden floors (2,000 decode calls, 300 reader records).
+  - P11.14a must fetch three crates into `reference/` and update `tools/oracle/Cargo.lock`
+    offline; this session did neither (planning sessions change only `.md` files).
+- Stubs: none. Performance notes: none added.
+- Next: **P11.14a**. P11.14b after it. The P11.15 track starts when the user answers Q-16, and
+  may run beside the P11.14 track in its own worktree (PLAN.md "Parallelism (P11.14 and
+  P11.15)").

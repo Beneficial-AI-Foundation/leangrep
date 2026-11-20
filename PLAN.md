@@ -92,6 +92,12 @@ are now planned; the lazy DFA (`hybrid/`), the one-pass DFA, `range_trie.rs`, `p
 row skips, is ported for `--max-columns-preview` (P15.5). `meta` still searches with the
 PikeVM only.
 
+**Amended in session 110 (DECISIONS.md A-17, D-028).** The `encoding_rs` row's "All" no
+longer holds for two crates: encoding_rs's UTF-16 decoder (P11.14a) and encoding_rs_io's
+`DecodeReaderBytes` (P11.14b) are ported, because rg transcodes every file that starts with a
+UTF-16 BOM; the grep-searcher row's "encoding transcoding" skip goes with them. Every other
+encoding stays out of scope (`--encoding`).
+
 ## Phases
 
 | Phase | Content | Tasks | Sessions (estimate) |
@@ -112,7 +118,7 @@ PikeVM only.
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14 and P11.15 open | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9 and P11.11 are two tasks each, a and b) | 18 to 24 |
+| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14a and P11.14b open; P11.15a to P11.15d wait for Q-16 | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d, or P11.15a alone under Q-16's option C) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -124,7 +130,9 @@ Dependencies between phases: 1 → 2 → 3 → 4 → 5 → 6; 7 needs 3; 8 needs
 14 needs 3; 15 needs 3, and its last task needs 14; 16 needs 15. The remaining Phase 11
 tasks need none of the three, except P11.4b (needs P15.5). P11.9a to P11.12 may run at the
 same time in separate worktrees as their "Parallelism" table says (session 102); P11.13 runs
-after all of them.
+after all of them. P11.14a then P11.14b, and P11.15a to P11.15d in order once the user has
+answered DECISIONS.md Q-16; the two tracks may run at the same time (session 110, "Parallelism
+(P11.14 and P11.15)").
 
 ---
 
@@ -2848,22 +2856,415 @@ is checked in the worktree, so it holds without the other tasks.
     tasks with the same number: the later merge renumbers its own.
   - `SCOPE.md`, `README.md`: only P11.13 edits them.
 
-### P11.14 to P11.16
+### P11.14 to P11.16: UTF-16 transcoding, names and arguments that are not UTF-8
 
-- **P11.14 `[ ]` UTF-16 BOM transcoding.** rg transcodes a file that starts with a UTF-16LE or
-  UTF-16BE BOM to UTF-8 before searching (`crates/searcher/src/searcher/mod.rs`:
-  `slice_needs_transcoding` and the decoder set up in `SearcherBuilder::build`). Add a UTF-16
-  to UTF-8 decoder in front of the reader. `--encoding` stays out of scope. Done when
-  `later-utf16.sh` prints `0 failed` with at least 10 cases: both byte orders, an unpaired
-  surrogate, an odd byte count, a match on the first line, and a UTF-16 file without a BOM
-  (which must still be treated as binary). Depends on: P9.5.
-- **P11.15 `[ ]` File names that are not valid UTF-8.** Blocked: Lean's `readDir` cannot
-  return such names (D-008). It needs a standard-library API that exposes raw bytes, or a
-  small FFI shim outside the pure core, which is a change to the FFI policy. Before starting,
-  write the proposal in DECISIONS.md and get the user's answer. Depends on: P9.5 and that
-  answer.
+Specified in session 110 at the user's request (DECISIONS.md A-17), from the reference and from
+rg 15.2.0; D-028 records what was read and seen, and why each choice below was made. They
+replace the one-line P11.14 and P11.15 of session 0. P11.14 is two tasks, one per Rust crate
+(rule 7): P11.14a and P11.14b. P11.15 waits for the user (DECISIONS.md Q-16, PR-6): under
+PR-6's options A and B it is four tasks, P11.15a to P11.15d; under option C it is P11.15a
+alone. P11.16 moved to P14.1 in session 80 and is done; there is no new P11.16.
+"Parallelism (P11.14 and P11.15)" at the end of this section says which tasks may run at the
+same time and how to merge them.
+
+What session 110 found already ported, so these tasks do not redo it:
+
+- `Leangrep/Searcher.lean` has `BomReader`: encoding_rs_io's `BomPeeker` with `strip_bom`, for
+  the UTF-8 BOM only. It reads 3 bytes first, as Rust does, and `Searcher/IO.lean`'s `Stdin`
+  depends on that. Also `sliceHasBom` (Rust's `slice_has_bom`: the three BOMs `for_bom` knows),
+  `sliceNeedsTranscoding`, and `Config.bomSniffing` (default `true`; `HiArgs` never turns it
+  off, which only `-E none` does, out of scope). `searchSlice` already sends a slice with a BOM
+  to the reader path, and `searchReaderWith` already wraps the reader in both its branches
+  (line buffer and multi-line). So P11.14b replaces one reader with another in one function.
+- `Tests/SearcherMod.lean` has `uft8_bom_sniffing` and two `BomReader` checks.
+- For P11.15: `Globset.Candidate` already holds bytes (`Candidate.new` is `path.toUTF8`, Rust's
+  `from_path_lossy`), and so does the printers' `PrinterPath` (`PrinterPath.new` is
+  `path.toUTF8`). Every other path is a `String`. Nothing reads raw arguments.
+
+Rust paths: under `reference/encoding_rs-0.8.35/src/` and `reference/encoding_rs_io-0.1.7/src/`
+for the two crates P11.14a fetches (D-002 as amended), under `reference/ripgrep/crates/`
+otherwise. Every "seen on rg" below was run in session 110 the way `scripts/difftest.sh` runs a
+case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless stated).
+
+### P11.14a `[ ]` encoding_rs: the UTF-16 decoder
+- Depends on: P9.5 (done). Nothing else.
+- First, the reference (D-002 as amended): add `encoding_rs`, `encoding_rs_io` and `cfg-if` to
+  `LOCKED_CRATES` in `scripts/fetch-reference.sh` (versions and sha256 come from ripgrep's
+  `Cargo.lock`: 0.8.35, 0.1.7, 1.0.4) and run it. In a worktree whose `reference` links to
+  `main`'s, this adds the three directories there, which is harmless. `tools/oracle`: depend on
+  `encoding_rs` by path, add `[patch.crates-io]` entries for `encoding_rs` and `cfg-if` to
+  their reference paths, update `tools/oracle/Cargo.lock` without network, check that its diff
+  only adds those two packages, and check that `cargo build --offline --locked --release
+  --manifest-path tools/oracle/Cargo.toml` succeeds.
+- Rust (under `reference/encoding_rs-0.8.35/src/`):
+  - `lib.rs`: `Encoding::for_bom` (`:2891`), `new_decoder_with_bom_removal` (`:3380`),
+    `DecoderLifeCycle` (`:3536`), `BomHandling` (`:3565`), `CoderResult`, `DecoderResult`,
+    `impl Decoder` (`:3734`; `Decoder::new` starts a UTF-16 decoder with `BomHandling::Remove`
+    in `AtUtf16LeStart` or `AtUtf16BeStart`, `:3745-3748`), `max_utf8_buffer_length`, and
+    `decode_to_utf8` (`:3960`: the replacement loop; each `Malformed` writes `EF BF BD`).
+  - `macros.rs`: `public_decode_function!` (`:1283`), which writes
+    `decode_to_utf8_without_replacement` and the BOM life cycle
+    (`decode_to_utf8_after_one_potential_bom_byte`, `..._after_two_potential_bom_bytes`,
+    `..._checking_end`, `..._checking_end_with_offset`); `decoder_function!` (`:10`) and
+    `decoder_functions!` (`:73`), the loop every variant decoder runs.
+  - `utf_16.rs`: `Utf16Decoder` (`:14-195`) and the four blocks it hands to
+    `decoder_functions!` (pending BMP unit, fast path, end of input, one byte), and
+    `max_utf8_buffer_length` (`:52`).
+  - `handles.rs`: `ByteSource`, `Utf8Destination` (`check_space_bmp` `:946`: 3 bytes of room;
+    `check_space_astral` `:954`: 4; the write handles), `Utf8Destination::copy_utf16_from`
+    (`:1124`), `convert_unaligned_utf16_to_utf8` (`:285`: does nothing with less than 4 bytes
+    of room; copies ASCII while there is room; holds back a high surrogate that ends the
+    source), `copy_unaligned_basic_latin_to_ascii` (port the portable `_alu` one, `:209`; the
+    SIMD one, `:240`, gives the same counts), `UnalignedU16Slice`.
+  - `variant.rs`: only the `Utf16` arm of `VariantDecoder`.
+- Lean (pure core; names as D-021 says):
+  - `Leangrep/EncodingRs.lean`: `Encoding` with the three values rg can meet without
+    `--encoding` (`UTF_8`, `UTF_16LE`, `UTF_16BE`) and `forBom`; `newDecoderWithBomRemoval`
+    (for the two UTF-16 encodings: rg never builds a UTF-8 decoder, D-028); `Decoder` (life
+    cycle, variant, encoding); `CoderResult`, `DecoderResult`;
+    `decodeToUtf8WithoutReplacement`, `decodeToUtf8`, `maxUtf8BufferLength`. Lean-specific:
+    Rust writes into the caller's `dst`; a Lean call takes the source (`ByteArray` and a start
+    offset, so that callers do not copy), the room `dst` has (`Nat`) and `last`, and returns
+    the result, `read`, `written`, `hadErrors`, the written bytes (`written` of them) and the
+    decoder's new state.
+  - `Leangrep/EncodingRs/Utf16.lean`: `Utf16Decoder`, with the macros written out once as
+    functions.
+  - `Leangrep/EncodingRs/Handles.lean`: the `handles.rs` pieces above.
+  - Left out, each named in its module's header: the encoder; every other variant and
+    `utf_8.rs`; the life-cycle states that only a sniffing (`new_decoder`) or UTF-8 decoder
+    reaches (`AtStart`, `AtUtf8Start`, `SeenUtf8First`, `SeenUtf8Second`,
+    `ConvertingWithPendingBB`); `decode_to_utf16` and every UTF-16 destination; `mem.rs`.
+  - `Leangrep.lean` imports the modules. CLAUDE.md's crate table gains the row
+    `encoding_rs | Leangrep.EncodingRs, Leangrep.EncodingRs.* | yes`.
+- Tests:
+  - Suite `encoding-rs` (new, `Tests/EncodingRs.lean`), ported from `utf_16.rs`'s tests:
+    - `test_utf_16_decode`, 20 of its 22 calls. Its helper `decode_without_padding`
+      (`testing.rs:34`) runs `decode_to_utf8` with every split point of the input
+      (`decode_to_utf8_impl` `:142`, `decode_to_utf8_with_boundary` `:154`, room
+      `max_utf8_buffer_length`), then `decode_to_utf16` and `decode_to_string`: port the
+      `decode_to_utf8` part. The helper builds `new_decoder()`, which sniffs; on these 20
+      inputs (none starts with the other byte order's BOM or with `EF`) a removing decoder
+      takes the same path, so the port uses `newDecoderWithBomRemoval` and says so. The two
+      calls with the other byte order's BOM (`decode_utf_16le(b"\xFE\xFF\x00\x61\x00\x62", ..)`
+      and its BE twin) need sniffing: not ported.
+    - `test_utf_16le_decode_near_end` and `test_utf_16be_decode_near_end`, which call
+      `decode_to_utf8` with 4 bytes of room: literally, with the removing decoder (no BOM in
+      their input).
+    - Not ported, listed in the suite's header: `test_utf_16_encode` (no encoder); the eight
+      tests that decode to UTF-16 (`test_utf_16{be,le}_decode_one_by_one`,
+      `..._three_at_a_time`, `..._bom_prefixed_split_byte_pair`, `..._bom_prefix`). The golden
+      data below feeds their inputs the same ways, to UTF-8.
+  - Golden data: a new `tools/oracle` subcommand `utf16` and corpus `scripts/utf16-corpus.py`
+    (`scripts/gen-golden.sh utf16`, `testdata/golden/utf16.jsonl`, TESTING.md section 3).
+    A `decode` record runs one decoder from `new_decoder_with_bom_removal` (LE or BE) through a
+    list of calls, each with a slice of the input, a room and `last`, and records each call's
+    result, read, written, `had_errors` and output bytes (hex). The corpus covers: no BOM, each
+    BOM, a doubled BOM, the other order's BOM after one, a BOM cut after its first byte, a BOM
+    alone; every surrogate case (a pair, high then BMP, high then high, lone low, high at the
+    end, high and an odd byte at the end); an odd trailing byte; U+0000; runs of ASCII, of 2-
+    and 3-byte BMP and of astral characters; the inputs of the eight tests not ported, fed one
+    byte and three bytes at a time; rooms 0 to 8, 16, 4096 and 8192; for inputs up to 12 bytes
+    every split point; and random inputs and splits from a fixed seed. At least 2,000 calls.
+- Done when: `lake test -- encoding-rs` prints 0 failed and 0 skipped, with the three ported
+  tests and every `decode` record of `utf16.jsonl` (at least 2,000 calls); `scripts/gen-golden.sh
+  utf16` writes the committed file unchanged; the oracle builds with `--offline --locked`; and
+  the four commands of CLAUDE.md "Build and test" pass as usual.
+
+### P11.14b `[ ]` encoding_rs_io: the BOM-sniffing reader, and rg's UTF-16 search
+- Depends on: P11.14a.
+- Rust:
+  - `reference/encoding_rs_io-0.1.7/src/lib.rs`: `DecodeReaderBytesBuilder` (`:104`,
+    `build_with_buffer` `:149`: an error below 4 bytes of buffer, and `has_detected`),
+    `DecodeReaderBytes` (`:355`) and its `read` (`:384`), `transcode` (`:427`),
+    `tiny_transcode` (`:474`), `detect` (`:502`), `fill` (`:526`).
+  - `reference/encoding_rs_io-0.1.7/src/util.rs`: `TinyTranscoder` (`:26`, 7 bytes;
+    `transcode` `:58`), `BomPeeker` (`:107`, `peek_bom` `:134`, `read` `:150`), `PossibleBom`
+    (`:180`; `as_slice` `:195` strips 2 bytes for either UTF-16 BOM and 3 for UTF-8;
+    `encoding` `:210` needs 3 bytes read, so a file of exactly `FF FE` gets no decoder but
+    still loses the BOM), `read_full` (`:225`).
+  - `searcher/src/searcher/mod.rs`: `SearcherBuilder::build` (`:322-328`: no encoding,
+    `utf8_passthru(true)`, `strip_bom`, `bom_override(true)` and `bom_sniffing` set to
+    `bom_sniffing`, an 8 KiB buffer `:333`), `search_reader` (`:740-761`), and
+    `fill_multi_line_buffer_from_file` (`:946-949`), which decodes too.
+- Lean:
+  - `Leangrep/EncodingRsIo.lean` (new, pure core): `DecodeReaderBytesBuilder` with
+    `stripBom` and `bomSniffing`; `utf8Passthru` is always on and `encoding` and
+    `bomOverride` are left out (D-028: rg passes no encoding, and without one `bom_override`
+    changes nothing), said in the header. `buildWithBuffer` takes the buffer's size.
+    `DecodeReaderBytes R` with a `Reader` instance (`Searcher.Reader`, from
+    `Searcher/Api.lean`, which this module imports: it is the port's `io::Read`), and
+    `TinyTranscoder`, `BomPeeker R`, `PossibleBom`, `readFull`. A literal port: one
+    `decodeToUtf8` per `read`, the 8 KiB internal buffer with `pos` and `buflen`, `fill`
+    moving the unread tail to the front (its `assert!` is a `panic!` with `-- unreachable:`,
+    as Rust asserts it), the tiny path when the caller asks for fewer than 4 bytes. The read
+    sizes are visible in rg's output (D-028), so do not decode more, or less, per call than
+    Rust does.
+  - `Leangrep/Searcher.lean`: `BomReader` and `UTF8_BOM` go; `searchReaderWith` builds a
+    `DecodeReaderBytes` as `SearcherBuilder::build` configures it, with a buffer of
+    `8 * 1024`, in place of the `BomReader`. The header's "Transcoding ... is replaced by
+    `BomReader`" bullet goes. `Searcher/Searcher.lean`: `bomSniffing`'s comment.
+  - `Leangrep.lean` imports the module. CLAUDE.md's crate table gains `encoding_rs_io |
+    Leangrep.EncodingRsIo | yes`.
+- Facts seen on rg 15.2.0 (session 110; D-028). `le`/`be` below mean the text in UTF-16LE or
+  BE after its BOM; `t` is `foo bar\nbaz\nquux foo\n`.
+  - `-n foo` on `le(t)` and `be(t)`: lines 1 and 3. `-b -o foo`: `0:foo`, `17:foo`. `-b -n
+    baz` on `be(t)`: `2:8:baz`. `--column -n foo`: `1:1:foo bar`, `3:6:quux foo`. `--json
+    baz`: `"absolute_offset":8`, `"bytes_searched":21`; `--stats -c foo`: `21 bytes searched`.
+    `-U -n 'bar\nbaz'`: lines 1 and 2. `--crlf -n 'foo$'` on `le("a\r\nfoo\r\n")`: `2:foo\r\n`;
+    without `--crlf`, exit 1. `-o -b` of U+1F600 after `x `: `2:😀`. Stdin (`-n foo -`):
+    the same as the file.
+  - Malformed input (bytes after an `FF FE` BOM): `a`, U+D800, `b`, `\n` gives `1:a�b`;
+    a lone U+DC00 the same; `a b \n c` with an odd byte `c` at the end gives `1:ab` and
+    `2:�`; U+D800 at the end gives `2:�`; U+D800 and an odd byte at the end give one
+    `�`. A file `FF FE` alone: nothing, exit 1. `FF FE 61`: `1:�`. `FF FE FF FE`
+    then `foo\n`: `1:foo`. `FF FE FE FF` then `foo\n`: `1:￾foo`.
+  - Binary detection runs on the transcoded bytes: `a`, U+0000, `b` prints `binary file
+    matches (found "\0" byte around offset 1)`; with `-a`, `1:a\0b`. A UTF-16LE file without
+    a BOM (`f\0o\0o\0\n\0`): `-n f` gives the binary message at offset 1, `-n foo` exit 1.
+  - Read sizes: a file (`late`) of `foo first\n`, 400 lines `line N filler text\n`, `x\0y\n`,
+    then 50 lines `foo after N\n`, in UTF-16LE with a BOM (17,896 bytes): named, `-n foo`
+    prints `1:foo first` and `binary file matches (found "\0" byte around offset 8303)`;
+    walked, `late.txt:1:foo first` and `late.txt: WARNING: stopped searching binary file
+    after match (found "\0" byte around offset 8303)`; on stdin, the match and the binary
+    message, as for the UTF-8 text on stdin (stdin is read 8 KiB at a time, P10R.3). The UTF-8
+    text as a named file prints only the message, walked nothing. With 3,000 filler lines
+    (`vlate`, 131,098 bytes; the NUL at 64,904 of the output) the same: the UTF-16 file prints
+    `1:foo first` and the message, named or on stdin; the UTF-8 file named only the message.
+- Tests:
+  - Suite `encoding-rs-io` (new, `Tests/EncodingRsIo.lean`). From `util.rs`:
+    `tiny_utf16_normal`, `tiny_utf16_invalid`, `peeker_empty`, `peeker_one`, `peeker_two`,
+    `peeker_three`, `peeker_four`, `peeker_one_at_a_time`, `peeker_without_bom`,
+    `peeker_without_bom_nobom`. From `lib.rs`: `trans_utf16_bom` (all but its third block,
+    which needs a UTF-8 decoder: `utf8_passthru` off with a UTF-8 BOM), `trans_utf16_basic`,
+    `trans_utf16_basic_without_bom`, `trans_utf16_smallbuf`, `trans_utf16_incomplete`,
+    `trans_utf16_minimal_buffer_normal_caller_buffer`, `trans_utf16_minimal_buffers`,
+    `trans_utf16_byte_api`, `trans_utf16_no_sniffing`, `trans_utf16_no_sniffing_strip_bom`,
+    `trans_utf16_minimal_buffer_byte_api`, `buffer_too_small`, `trans_simple_auto` (an
+    unknown label is no encoding). Rust's `bytes()` is reading one byte at a time. Not ported,
+    listed in the header (each sets an encoding, which only `--encoding` does):
+    `trans_utf16_bom_override`, `trans_utf16_no_sniffing_encoding_override`,
+    `trans_utf16_no_sniffing_encoding_override_strip_bom`, and the ten other
+    `test_trans_simple!` cases.
+  - Golden data: `utf16` gains `reader` records (P11.14a's subcommand and corpus): a
+    `DecodeReaderBytes` built as `SearcherBuilder::build` builds it (8 KiB buffer) over an input
+    read like a file (each underlying read returns what is asked, up to the end), read with a
+    cycle of caller sizes (1, 2, 3, 4, 7, 100, 4096, 65536, and the sizes `LineBuffer` asks
+    for on the `late` file) until it returns 0; each read's length and bytes are recorded.
+    Inputs: the `decode` corpus with each BOM in front, the UTF-8 BOM, no BOM, and the `late`
+    file. At least 300 records.
+  - Suite `searcher`: `Tests/SearcherMod.lean`'s two `BomReader` checks test
+    `DecodeReaderBytes` instead (same names); add `searchSlice` and `searchReader` on a
+    UTF-16LE and a UTF-16BE slice (lines and byte counts as rg reports them above).
+  - `testdata/diff/later-utf16.sh` (new), at least 40 cases, each group below at least once:
+    every fact above (both byte orders, `-n`, `-c`, `-o`, `-b`, `--column`, `-v`, `-C1`,
+    `--passthru`, `-l`, `--count-matches`, `--json` and `--stats` through `t_timed`, `-U`,
+    `--crlf`, an astral character); every malformed input above; binary detection with and
+    without `-a`, and a file without a BOM; the read-size files `late` and `vlate` named,
+    walked and on stdin (`t_stdin`), in both byte orders, and with `-c` and `-U`; a UTF-8 BOM
+    file of the same size (the pass-through path). Build the big files in the case file with a
+    loop and `iconv -f UTF-8 -t UTF-16LE` (or BE) after `printf '\xff\xfe'`.
+  - rgtests at their source positions in `rgtest-feature.sh`: `f1_utf16_auto` (after
+    `f1_sjis`'s place) and `f1207_auto_encoding` (`feature.rs:858`; it asserts only exit
+    code 1, which the harness compares with the rest).
+- Done when: `lake test -- encoding-rs-io` prints 0 failed and 0 skipped with the 23 tests
+  named and every `reader` record; `lake test -- encoding-rs searcher` pass; `later-utf16.sh`
+  prints `0 failed` with at least 40 cases covering every group above; the two rgtests print
+  `0 failed`; TESTING.md's status table reads `feature.rs` 74 / 0 / 8; `grep -rn BomReader
+  Leangrep Tests` prints nothing; DECISIONS.md D-017 says UTF-16 BOM files are transcoded;
+  SCOPE.md's row is marked done; and the four commands of CLAUDE.md "Build and test" pass.
+
+### P11.15: file names and arguments that are not UTF-8
+
+Waits for the user: DECISIONS.md Q-16 (FFI policy) and PR-6. Lean v4.35.0 decodes `main`'s
+arguments and `readDir`'s names lossily and has no byte-path API (D-028). PR-6 proposes:
+arguments from `/proc/self/cmdline` (no FFI); listing and opening by a C shim (option A,
+recommended) or subprocesses (B), or not at all (C); and an escape that carries such bytes in
+the port's `String` paths (part 2a, recommended), which changes no `Api.lean`. The tasks below
+assume part 2a. Under part 2b (paths as `ByteArray`), P11.15c and P11.15d change three
+`Api.lean` files and each splits again (rule 7) before it starts.
+
+The session that starts the first P11.15 task records the user's answer as A-18 in
+DECISIONS.md, applies it (part 1's FFI policy under A; D-008 amended under 2a; SCOPE.md's row
+under C) and sets PR-6's status.
+
+Under option C, P11.15a is the only task, and it also: moves `r210` and `notutf8` from the
+waiting list to "not applicable" in TESTING.md (reason: D-008, A-18), so the table reads
+`regression.rs` 103 / 0 / 7 and `json.rs` 7 / 0 / 2; moves SCOPE.md's row to the skip tier;
+records `-H test foo\xffbar` (rg prints the match, leangrep exits 2) under "Known divergences";
+and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
+
+### P11.15a `[ ]` Arguments that are not UTF-8
+- Depends on: P9.5 (done) and Q-16's answer (any option, with PR-6 part 2a).
+- Rust: `core/flags/defs.rs` `convert::str` and `convert::string` (`:7580-7592`; `usize` and
+  `u64` call `str` first, `:7594-7600`) and every call of them (`grep -n
+  'convert::str\|convert::string' defs.rs`: about 25); `hiargs.rs:1002` (`pattern given is not
+  valid UTF-8`); `lowargs.rs:484`, `:562`, `:596` (the three separators); `config.rs`
+  (`parse_reader`: on Unix a line that is not UTF-8 is kept as an `OsString`, `:137-160` is its
+  test `error`); `main.rs`/`flags/parse.rs` take `std::env::args_os()`.
+- Lean:
+  - `Leangrep/Os.lean` (new, pure): PR-6 part 2a's `decode`, `encode`, and `toStr?`
+    (`OsStr::to_str`: `String.fromUTF8? (encode s)`). The module header states the escape and
+    its three properties.
+  - `Leangrep/Os/IO.lean` (new): `argsOs : List String → IO (List String)`, the arguments from
+    `/proc/self/cmdline` (split on NUL, `argv[0]` dropped, each `decode`d), or the list
+    `main` got when that file cannot be read or holds a different number of arguments. Core's
+    `main` uses it (`Leangrep/Core/Main.lean`).
+  - `Core/Flags/Defs.lean`: `convert.str` and `convert.string` (`value is not valid UTF-8`),
+    called where Rust calls them, and first in `convert.u64` and `convert.usize`.
+    `Core/Flags/HiArgs.lean`: positional patterns through `Os.toStr?` (`pattern given is not
+    valid UTF-8`). `Core/Flags/LowArgs.lean`: the three separators as Rust converts them.
+    `Core/Flags/Config.lean`: a line that is not UTF-8 is `decode`d and kept (Rust's Unix
+    branch), no longer reported and dropped; its header and D-027's bullet say so.
+  - Paths given as arguments keep their escapes and still fail to open until P11.15c.
+- Tests:
+  - Suite `os` (new, `Tests/Os.lean`): `encode (decode b) = b` for every byte string up to 3
+    bytes and 10,000 random ones up to 64 bytes (fixed seed); `decode b = String.fromUTF8! b`
+    for valid UTF-8 without U+10FF80 to U+10FFFF; each of those 128 code points escaped as its
+    4 bytes; `encode` over `++`; `toStr?`.
+  - `flags-config`: config.rs's Unix `error` test (`quux`, `foo\xFFbar`, `baz`, no error) in
+    place of the non-Unix one.
+  - `flags`: `convert.str` and `convert.string` on an escaped value.
+  - `testdata/diff/later-nonutf8.sh` (new), at least 15 cases now: a positional pattern, `-e`,
+    `-g`, `--iglob`, `-t` after `--type-add`, `-r`, `--colors`, a separator flag, `-m` and
+    `-A` with a byte that is not UTF-8 (each exit 2 in rg; check each before writing it), the
+    configuration line of TESTING.md's row (`RIPGREP_CONFIG_PATH=u hello h`), a valid argument
+    with U+10FFFF in it.
+- Done when: `lake test -- os flags flags-config` print 0 failed; `later-nonutf8.sh` prints
+  `0 failed` with at least 15 cases; TESTING.md's "Known divergences" has no row for the
+  configuration line, the pattern, `-e` or `-g`; and the four commands pass. Under option C,
+  also the extra items above.
+
+### P11.15b `[ ]` The OS layer: listing and opening by bytes (option A or B)
+- Depends on: P11.15a, and Q-16 answered A or B.
+- What `Leangrep/Os/IO.lean` gains (the same signatures under A and B; every path is an
+  escaped `String`, and a path without escapes may go to the standard library):
+  `readDir : String → IO (Array (String × IO.FS.FileType))` (names `decode`d; the file type
+  without following links, as walkdir's), `openRead : String → IO IO.FS.Handle`, `metadata`
+  and `symlinkMetadata : String → IO IO.FS.Metadata`, `realPath : String → IO String`.
+- Option A: `c/leangrep_os.c` (new): `readdir` (names as bytes, `d_type`, falling back to
+  `lstat` for `DT_UNKNOWN`), `open` (`O_RDONLY | O_CLOEXEC`, returning the descriptor, which
+  `openRead` opens as `/proc/self/fd/<n>` with `IO.FS.Handle.mk` before the shim closes it),
+  `stat`, `lstat` (the fields of `IO.FS.Metadata`), `realpath` (bytes). Errors come back as
+  `IO.Error`s built from `errno` with `lean_decode_io_error` (exported by `lean/lean.h`, as
+  the runtime's own file functions do; stderr text is not compared, D-015). `lakefile.toml` becomes `lakefile.lean` with the same targets plus a
+  `target` that builds `c/leangrep_os.c` with `buildO … "cc"` and the Lean include directory,
+  and an `extern_lib` (the scratch project of D-028 is the pattern). `scripts/lint.sh`: the
+  `@[extern]` rule also allows `Leangrep/Os/IO.lean`. CLAUDE.md: the build needs a C compiler
+  with libc headers; `c/` in the layout.
+- Option B: the same functions by subprocess, with absolute program paths: `readDir` calls the
+  standard library and, when a name has U+FFFD, `/usr/bin/find DIR -mindepth 1 -maxdepth 1
+  -printf '%y %f\0'` through a piped `IO.Process.spawn`; for a path with escapes, `openRead`
+  streams `/bin/sh -c 'exec /usr/bin/cat -- "$(printf ...)X"'` (every byte octal-escaped, the
+  `X` trick of D-028), `metadata` and `symlinkMetadata` parse `/usr/bin/stat -c` (with and
+  without `-L`), `realPath` `/usr/bin/realpath -z`. CLAUDE.md: those programs are needed at run
+  time for such names.
+- Tests: suite `os` gains a temporary directory with `foo\xffbar`, `ok`, a directory named
+  `d\x80`, a link to it and a file with U+10FFFF in its name: listing, opening, both metadata,
+  `realPath`, and the escaped names round-tripping.
+- Done when: `lake test -- os` prints 0 failed with those checks; `lake build` builds the shim
+  under option A from a clean `.lake`; and the four commands pass.
+
+### P11.15c `[ ]` Paths given on the command line (option A or B)
+- Depends on: P11.15b.
+- Rust: the places that take a path argument's bytes: `searcher/src/searcher/mod.rs`
+  `search_path`; `ignore/src/walk.rs` (a root's metadata, `add_ignore`); `cli/src/pattern.rs`
+  `patterns_from_path`; `core/flags/config.rs` (`RIPGREP_CONFIG_PATH` through `var_os`);
+  `printer/src/util.rs` `PrinterPath::new` (`as_bytes`); `printer/src/jsont.rs`
+  `Data::from_path` (`to_str`, else bytes).
+- Lean: `Searcher/IO.lean` `searchPath` opens through `Os.IO.openRead`; `Walkdir.lean` a root's
+  metadata through `Os.IO`; `Ignore/IO/Walk.lean` `addIgnore` and `Cli/Pattern.lean`
+  `patternsFromPath` read through it; `Core/Flags/Config.lean` reads `RIPGREP_CONFIG_PATH` from
+  `/proc/self/environ` (`decode`d; `IO.getEnv` when that file cannot be read);
+  `Printer/Util.lean` `PrinterPath.new` and `Printer/Jsont.lean` `Data.ofPath` use `Os.encode`
+  (`ofPath`: text when `Os.toStr?` succeeds, else bytes).
+- Tests: rgtest `r210` at its position in `rgtest-regression.sh` (`-H test foo\xffbar`, rg prints
+  `foo\xffbar:test`); `later-nonutf8.sh` gains at least 15 cases: such a path with `-H`,
+  `--files`, `-l`, `-c`, `--json` (the path as `bytes`), `--vimgrep`, `--color always`,
+  `--null`; as `-f` and `--ignore-file`; as `RIPGREP_CONFIG_PATH`; a directory with such a name
+  given as a root (its UTF-8 children are listed by the standard library until P11.15d).
+- Done when: `r210` prints `0 failed`; `later-nonutf8.sh` prints `0 failed` with at least 30
+  cases; TESTING.md's table reads `regression.rs` 104 / 0 / 6; and the four commands pass.
+
+### P11.15d `[ ]` Names read from directories (option A or B)
+- Depends on: P11.15c.
+- Rust: walkdir's `read_dir` loop and its sort by file name (`OsStr` order); `ignore/src/walk.rs`
+  (`skip_entry`, the stdout check, `skip_filesize`); `ignore/src/dir.rs` (reading the ignore
+  files of a directory); `globset/src/lib.rs` `Candidate::new` (path bytes); `hiargs.rs` `sort`
+  (`Path::cmp` on bytes).
+- Lean: `Walkdir.lean` lists through `Os.IO.readDir`, takes file types and the loop check's
+  `realPath` from `Os.IO`, and sorts names on their `Os.encode`d bytes; `Ignore/IO/Walk.lean`
+  and `Ignore/IO/Dir.lean` (`FileSystem`'s `IO` instance) go through `Os.IO`; `Globset.lean`
+  `Candidate.new` uses `Os.encode`; `Core/Flags/HiArgs.lean` `pathCmp` compares encoded bytes.
+- Tests: rgtest `notutf8` at its position in `rgtest-json.sh`; `later-nonutf8.sh` gains at least
+  15 cases: a walk over `ok`, `foo\xffbar`, `sub/a\x80.txt` (default order, `--sort path`,
+  `--sortr path`, `--files`, `--json`), `-g '*.txt'` and `-g 'foo*'` matching such names, a
+  `.gitignore` naming one (`printf` the bytes into it), `-L` through a link with such a name,
+  `--max-filesize`, a name with U+10FFFF.
+- Done when: `notutf8` prints `0 failed`; `later-nonutf8.sh` prints `0 failed` with at least 45
+  cases; TESTING.md's table reads `json.rs` 8 / 0 / 1 and its waiting list is empty; D-008 has
+  no "known divergence" left for names; SCOPE.md's row is marked done; and the four commands
+  pass.
+
 - **P11.16 Reverse Thompson compiler: moved to P14.1 (session 80, A-12).** It was P3.6b
-  before (A-9). Phase 14 has the task, with a full description and a second task, P14.2.
+  before (A-9). Phase 14 has the task, with a full description and a second task, P14.2. Done.
+
+### Parallelism (P11.14 and P11.15)
+
+```
+P11.14a ──► P11.14b
+Q-16 ──► P11.15a ──► P11.15b ──► P11.15c ──► P11.15d      (A or B)
+Q-16 ──► P11.15a                                          (C: the only task)
+```
+
+| Task | Depends on (why) | Files only it edits | Shared files it edits |
+|---|---|---|---|
+| P11.14a | P9.5, done | `scripts/fetch-reference.sh`, `tools/oracle/` (`Cargo.toml`, `Cargo.lock`, `src/main.rs`), `scripts/gen-golden.sh`, `scripts/utf16-corpus.py` (new), `testdata/golden/utf16.jsonl` (new), `Leangrep/EncodingRs.lean`, `Leangrep/EncodingRs/` (new), `Tests/EncodingRs.lean` (new) | `Tests/Main.lean`, `Leangrep.lean`, CLAUDE.md (crate table row) |
+| P11.14b | P11.14a (the decoder, the oracle subcommand) | `Leangrep/EncodingRsIo.lean` (new), `Tests/EncodingRsIo.lean` (new), `Leangrep/Searcher.lean`, `Leangrep/Searcher/Searcher.lean`, `Tests/SearcherMod.lean`, `testdata/diff/later-utf16.sh` (new), `rgtest-feature.sh`, and P11.14a's oracle, corpus and golden files | `Tests/Main.lean`, `Leangrep.lean`, CLAUDE.md (crate table row) |
+| P11.15a | Q-16 | `Leangrep/Os.lean` (new), `Leangrep/Os/IO.lean` (new), `Tests/Os.lean` (new), `Core/Main.lean`, `Core/Flags/Defs.lean`, `Core/Flags/HiArgs.lean`, `Core/Flags/LowArgs.lean`, `Core/Flags/Config.lean`, `Tests/Flags.lean`, `Tests/FlagsConfig.lean`, `testdata/diff/later-nonutf8.sh` (new) | `Tests/Main.lean`, `Leangrep.lean` |
+| P11.15b | P11.15a, Q-16 = A or B | `Leangrep/Os/IO.lean`, `Tests/Os.lean`; under A also `c/leangrep_os.c` (new), `lakefile.toml` → `lakefile.lean`, `scripts/lint.sh` | CLAUDE.md (build facts, layout) |
+| P11.15c | P11.15b | `Leangrep/Searcher/IO.lean`, `Walkdir.lean`, `Ignore/IO/Walk.lean`, `Cli/Pattern.lean`, `Core/Flags/Config.lean`, `Printer/Util.lean`, `Printer/Jsont.lean`, `rgtest-regression.sh`, `later-nonutf8.sh` | none in code |
+| P11.15d | P11.15c | `Walkdir.lean`, `Ignore/IO/Walk.lean`, `Ignore/IO/Dir.lean`, `Globset.lean`, `Core/Flags/HiArgs.lean`, `rgtest-json.sh`, `later-nonutf8.sh` | none in code |
+
+Every task also edits `PLAN.md` (its own `[ ]` and a note under its own task), `PROGRESS.md`,
+`TESTING.md` and `PORT_MAP.md`; all of these are shared.
+
+"Files only it edits" means no task of the other track edits them. Tasks of one track do share
+files (P11.15a and P11.15b `Os/IO.lean` and `Tests/Os.lean`; P11.15a, P11.15c and P11.15d
+`later-nonutf8.sh`, `Config.lean` or `HiArgs.lean`; P11.15c and P11.15d `Walkdir.lean` and
+`Ignore/IO/Walk.lean`), which is why a track runs in order.
+
+- **May run at the same time, each in its own worktree:** the P11.14 track and the P11.15
+  track. Within a track the tasks run in order. No Lean module is edited by both tracks:
+  P11.14b edits `Leangrep/Searcher.lean`, P11.15c `Leangrep/Searcher/IO.lean`. The P11.14
+  track can start now; the P11.15 track starts when Q-16 is answered.
+- **Order constraints across the tracks:** none in code. If P11.15b (option A) is merged
+  first, the P11.14 worktree builds with `lakefile.lean` after its next merge from `main`;
+  nothing in P11.14 touches the lakefile.
+- **How to keep the merges mechanical** (the rules of "Parallelism (P11.9a to P11.13)" hold;
+  these are the additions):
+  - `Tests/Main.lean`, `Leangrep.lean`: new lines of their own at the end of the lists.
+    Conflict: keep both.
+  - CLAUDE.md's crate table: P11.14a and P11.14b add their rows after `walkdir`'s; P11.15
+    adds no row (`Leangrep.Os` is not a Rust crate: its module headers say what it is).
+    Conflict: keep both.
+  - DECISIONS.md: numbers are reserved per track, so that a merge never renumbers a decision
+    that module headers cite: D-029 for the P11.14 track, D-030 for the P11.15 track (one
+    decision per track; a later task of the track adds bullets to it). A track that needs none
+    leaves its number unused, and the last merge writes `D-0nn: reserved for P11.1x, not
+    needed` in its place. A-18 is the user's answer to Q-16 (P11.15 track only).
+  - PROGRESS.md: each entry takes the next session number in its worktree; on a conflict keep
+    both entries in merge order and renumber the later one (its heading and its PLAN note), as
+    in session 109's merge. The entry lists its deltas to TESTING.md's status table and its
+    PORT_MAP.md rows.
+  - TESTING.md: the status table: apply each side's delta to the base (P11.14b: `feature.rs`;
+    P11.15c: `regression.rs`; P11.15d: `json.rs`). Names leaving the waiting list, new
+    planned files and suites: keep both sides.
+  - PORT_MAP.md: P11.14 edits the new encoding section and the `searcher/mod.rs` and
+    `feature.rs` rows; P11.15 edits every other row it touches. `searcher/mod.rs` is the one
+    row both may touch (P11.15c changes `Searcher/IO.lean`): P11.15c leaves it alone and puts
+    its note in its PROGRESS.md entry; whoever merges second adds it.
+  - SCOPE.md: P11.14b its UTF-16 row, P11.15 its file-name row. README.md: whoever merges
+    last.
 
 ---
 
