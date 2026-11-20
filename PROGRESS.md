@@ -10,7 +10,6 @@ Every stub in the tree. A stub is also marked `STUB` or `SCAFFOLD` in its file, 
 | Where | What it does now | Replaced by |
 |---|---|---|
 | `Leangrep/Core/Flags/HiArgs.lean` (`Patterns.fromLowArgs`) | A `-f` pattern source returns an error (unreachable: `checkSupported` rejects `-f`). | P11.11a |
-| `Leangrep/Core/Flags/Defs.lean` (`globCaseInsensitive`, `iglob`, `ignoreFile`, `ignoreFileCaseInsensitive`, `noIgnoreExclude`, `noIgnoreFiles`, `noIgnoreGlobal`, `noRequireGit`, `typeAdd`, `typeClear`, `typeList`) | The `update` does nothing. The parser runs it and `checkSupported` then rejects the command line, so no search sees the result. | P11.10 |
 
 ## Performance notes
 
@@ -5257,3 +5256,67 @@ Run in a parallel worktree on branch `semaraugusto/p11-9a` (A-16), made from `ma
     conflict with other tasks' lines at the end of the lists is resolved by keeping both.
 - Stubs: none added, none removed (P11.9b had no row). Performance notes: none added.
 - Next: P11.13 waits for all six tasks to be merged.
+
+### Session 107: 2026-11-19: P11.10 filter options (parallel worktree `semaraugusto/p11-10`)
+
+- Did:
+  - `Core/Flags/Defs.lean`: the eleven `update`s as `defs.rs` writes them: `--glob-case-insensitive`,
+    `--ignore-file-case-insensitive`, `--no-ignore-exclude`, `--no-ignore-files`,
+    `--no-ignore-global`, `--no-require-git` set their `Bool`; `--iglob` and `--ignore-file` push
+    onto `iglobs` and `ignoreFile`; `--type-add` and `--type-clear` push `TypeChange.add` and
+    `.clear`; `--type-list` sets `mode := args.mode.update .types`. `supported := true` for all
+    eleven, their `STUB` markers and the "(later or skip tier ...)" doc words are gone. The
+    header's counts are untouched (P11.13).
+  - Nothing else changed in the port: `HiArgs` (`types`, `globs`, `walkBuilder`), `Main` (`types`),
+    the walker's `addIgnore` and `Ignore/Types` already did what rg does (session 102 had read
+    them), and every case agreed with rg at its first run.
+  - Tests: `Tests/Flags.lean` has one block `-- P11.10` with the eleven `defs.rs` tests under
+    Rust's names (`test_glob_case_insensitive` ... `test_type_list`), their calls in `run`, and the
+    eleven names on one new line of `laterLongNames`. `helpNames` (the help test's scanner) now
+    reads only the flag column: the description of `--no-ignore-files` contains `--ignore-file`,
+    which it counted as a listed flag (114 expected, 115 got). `testdata/diff/later-filter.sh`
+    (new, 115 cases) covers every case PLAN.md lists. 12 rgtests, 15 commands, each at its Rust
+    position: `rgtest-misc.sh` `file_type_clear`, `file_type_add`, `file_type_add_compose`,
+    `glob_case_insensitive`, `glob_always_case_insensitive`, `type_list`; `rgtest-feature.sh`
+    `f45_relative_cwd` (3 commands, as Rust appends flags to one command), `f45_precedence_with_others`,
+    `f45_precedence_internal`; `rgtest-regression.sh` `r228`, `r1164` (2), `r3179_global_gitignore_cwd`.
+  - Left out of `later-filter.sh`: the case `--ignore-file ig --no-messages --ignore-file missing`
+    (`--no-messages` is P11.11b's flag; P11.13's `later-sweep.sh` holds `--no-ignore-messages` with a
+    missing `--ignore-file`).
+- Tests (all run in this worktree, from a copy of the main checkout's `.lake`):
+  - `lake build`: `Build completed successfully (343 jobs).`
+  - `lake test`: exit 0, all 43 suites 0 failed. `flags: 1531 passed, 0 failed, 0 skipped` (1524
+    before: +36 checks in the eleven tests, -17 for the eleven flags' forms leaving the
+    "rejected" loop for the shorter "accepted" one, -12 in the help test, whose "omits"
+    checks for them became "lists" checks: +7); `flags-hiargs: 136 passed`. Skips unchanged:
+    `regex` 2800, `automata-determinize` 46.
+  - `scripts/difftest.sh`: `difftest: 1341 passed, 1 failed` (1211 before: +115 +15); the 1 is the
+    `later.sh` `-L` case, P11.9a's, not caused by this task. `later-filter.sh` alone: `115 passed,
+    0 failed`; `rgtest-misc.sh`: `76 passed, 0 failed`; `rgtest-feature.sh` with
+    `rgtest-regression.sh`: `235 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+  - The cases discriminate: run through a wrapper that records rg's exit code and output size,
+    the pairs with and without a flag differ in what rg prints (for example `--no-ignore-global`
+    3 lines against 2, `--ignore-file-case-insensitive` 1 against 2), and the invalid
+    `--type-add` and `--type-clear md -t md` cases exit 2 in both binaries.
+- Not done, open problems: none for this task.
+- Stubs: the P11.10 row removed; none added. Performance notes: none added.
+- For the merge (PLAN.md "Parallelism"; P11.13 rewrites the shared rows from these deltas):
+  - TESTING.md status table: `misc.rs` ported 68 to 74 (+6 in P11.10), waiting 16 to 10;
+    `feature.rs` 58 to 61 (+3), waiting 16 to 13; `regression.rs` 89 to 92 (+3), waiting 15 to
+    12. The 12 names left the waiting lists; "By task" says `P11.10 12 (done)`. "Current files":
+    `later-filter.sh` (115 at P11.10) added, and removed from the planned list. No row added to
+    "Known divergences".
+  - PORT_MAP.md: P11.10 owns no row, so none was edited. Shared rows for P11.13: `flags/defs.rs`
+    gains "the eleven filter flags `--iglob`, `--glob-case-insensitive`, `--ignore-file`,
+    `--ignore-file-case-insensitive`, `--no-ignore-exclude`, `--no-ignore-files`,
+    `--no-ignore-global`, `--no-require-git`, `--type-add`, `--type-clear`, `--type-list` (P11.10)",
+    and "the other 23 are STUBs" falls by 11 (from this task); `misc.rs` "68 ported" becomes
+    74 (6 in P11.10) and "16 wait" 10; `feature.rs` 58 to 61 and 16 to 13; `regression.rs` 89 to
+    92 and 15 to 12. `rgtest-misc.sh`'s header comment ("Not ported here: ... type_list ...")
+    was already out of date and was not touched, to keep the merge mechanical; P11.13 may fix it.
+  - Expected conflicts: `Tests/Flags.lean` (`laterLongNames`, the calls in `run`, and the
+    last-test block, all adjacent to other tasks' additions: keep both), `Core/Flags/Defs.lean`
+    (none expected: only the eleven `def`s changed), the three `rgtest-*.sh` (only if another task
+    inserts at the same source position: keep both), TESTING.md and PROGRESS.md (as the rules say).
+- Next: P11.9a, P11.9b, P11.11a, P11.11b (any order or together), then P11.12 and P11.13.

@@ -32,6 +32,40 @@ scratch
 file sherlock "$SHERLOCK"
 t -o --column -n Sherlock
 
+# rgtest!(f45_relative_cwd)
+scratch
+filef .not-an-ignore 'foo\n/bar'
+mkdir -p "$dir/bar" "$dir/baz/bar" "$dir/baz/baz/bar"
+file bar/test 'test'
+file baz/bar/test 'test'
+file baz/baz/bar/test 'test'
+file baz/foo 'test'
+file baz/test 'test'
+file foo 'test'
+file test 'test'
+# First, a baseline without applying ignore rules.
+t -l test
+# Now again with the ignore file activated (Rust appends the flag to the same command).
+t -l test --ignore-file .not-an-ignore
+# Now inside the baz directory: the ignore file is interpreted relative to the cwd.
+t_in baz --ignore-file ../.not-an-ignore -l test
+
+# rgtest!(f45_precedence_with_others)
+scratch
+file .not-an-ignore '*.log'
+file .ignore '!imp.log'
+file imp.log 'test'
+file wat.log 'test'
+t --ignore-file .not-an-ignore test
+
+# rgtest!(f45_precedence_internal)
+scratch
+file .not-an-ignore1 '*.log'
+file .not-an-ignore2 '!imp.log'
+file imp.log 'test'
+file wat.log 'test'
+t --ignore-file .not-an-ignore1 --ignore-file .not-an-ignore2 test
+
 # rgtest!(f68_no_ignore_vcs)
 scratch
 mkdir "$dir/.git"

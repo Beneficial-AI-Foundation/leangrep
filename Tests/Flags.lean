@@ -728,6 +728,84 @@ def test_sortr : TestM Unit := do
   for bad in ["bogus", "Path", "", "path ", "none,path"] do
     parseErr n ["--sortr", bad]
 
+-- P11.10: the filter flags (`--iglob`, the ignore switches, `--type-add`, `--type-clear`,
+-- `--type-list`).
+
+def test_glob_case_insensitive : TestM Unit := do
+  let n := "test_glob_case_insensitive"
+  let g := (·.globCaseInsensitive)
+  parsesTo n [] g false
+  parsesTo n ["--glob-case-insensitive"] g true
+  parsesTo n ["--glob-case-insensitive", "--no-glob-case-insensitive"] g false
+  parsesTo n ["--no-glob-case-insensitive", "--glob-case-insensitive"] g true
+
+def test_iglob : TestM Unit := do
+  let n := "test_iglob"
+  let g := (·.iglobs)
+  parsesTo n [] g #[]
+  parsesTo n ["--iglob", "foo"] g #["foo"]
+  parsesTo n ["--iglob=foo"] g #["foo"]
+  parsesTo n ["--iglob", "-foo"] g #["-foo"]
+  parsesTo n ["--iglob=-foo"] g #["-foo"]
+
+def test_ignore_file : TestM Unit := do
+  let n := "test_ignore_file"
+  let f := (·.ignoreFile)
+  parsesTo n [] f #[]
+  parsesTo n ["--ignore-file", "foo"] f #["foo"]
+  parsesTo n ["--ignore-file", "foo", "--ignore-file", "bar"] f #["foo", "bar"]
+
+def test_ignore_file_case_insensitive : TestM Unit := do
+  let n := "test_ignore_file_case_insensitive"
+  let g := (·.ignoreFileCaseInsensitive)
+  parsesTo n [] g false
+  parsesTo n ["--ignore-file-case-insensitive"] g true
+  parsesTo n ["--ignore-file-case-insensitive", "--no-ignore-file-case-insensitive"] g false
+  parsesTo n ["--no-ignore-file-case-insensitive", "--ignore-file-case-insensitive"] g true
+
+def test_no_ignore_exclude : TestM Unit := do
+  let n := "test_no_ignore_exclude"
+  parsesTo n [] (·.noIgnoreExclude) false
+  parsesTo n ["--no-ignore-exclude"] (·.noIgnoreExclude) true
+  parsesTo n ["--no-ignore-exclude", "--ignore-exclude"] (·.noIgnoreExclude) false
+
+def test_no_ignore_files : TestM Unit := do
+  let n := "test_no_ignore_files"
+  parsesTo n [] (·.noIgnoreFiles) false
+  parsesTo n ["--no-ignore-files"] (·.noIgnoreFiles) true
+  parsesTo n ["--no-ignore-files", "--ignore-files"] (·.noIgnoreFiles) false
+
+def test_no_ignore_global : TestM Unit := do
+  let n := "test_no_ignore_global"
+  parsesTo n [] (·.noIgnoreGlobal) false
+  parsesTo n ["--no-ignore-global"] (·.noIgnoreGlobal) true
+  parsesTo n ["--no-ignore-global", "--ignore-global"] (·.noIgnoreGlobal) false
+
+def test_no_require_git : TestM Unit := do
+  let n := "test_no_require_git"
+  parsesTo n [] (·.noRequireGit) false
+  parsesTo n ["--no-require-git"] (·.noRequireGit) true
+  parsesTo n ["--no-require-git", "--require-git"] (·.noRequireGit) false
+
+def test_type_add : TestM Unit := do
+  let n := "test_type_add"
+  let t := (·.typeChanges)
+  parsesTo n [] t #[]
+  parsesTo n ["--type-add", "foo"] t #[.add "foo"]
+  parsesTo n ["--type-add", "foo", "--type-add=bar"] t #[.add "foo", .add "bar"]
+
+def test_type_clear : TestM Unit := do
+  let n := "test_type_clear"
+  let t := (·.typeChanges)
+  parsesTo n [] t #[]
+  parsesTo n ["--type-clear", "foo"] t #[.clear "foo"]
+  parsesTo n ["--type-clear", "foo", "--type-clear=bar"] t #[.clear "foo", .clear "bar"]
+
+def test_type_list : TestM Unit := do
+  let n := "test_type_list"
+  parsesTo n [] (·.mode) (.search .standard)
+  parsesTo n ["--type-list"] (·.mode) .types
+
 /-! P9.3: every flag name is known; later- and skip-tier flags are rejected after parsing. -/
 
 /-- The long names of Rust's `FLAGS`, in its order, copied from `defs.rs`. -/
@@ -774,6 +852,10 @@ def laterLongNames : List String := ["byte-offset", "color", "colors", "context-
   "debug", "trace",
   -- P11.9a
   "follow", "max-filesize", "sort", "sort-files", "sortr",
+  -- P11.10
+  "glob-case-insensitive", "iglob", "ignore-file", "ignore-file-case-insensitive",
+  "no-ignore-exclude", "no-ignore-files", "no-ignore-global", "no-require-git", "type-add",
+  "type-clear", "type-list",
 ]
 
 def accepted (args : List String) : Bool :=
@@ -898,11 +980,13 @@ def extras : TestM Unit := do
 
 /-! Help and version (P9.6, `doc/help.rs`, `doc/version.rs`, `special` in `main.rs`). -/
 
-/-- The flag names the help lists: each `-X, ` and each `--name` up to `=` or a space. -/
+/-- The flag names the help lists: each `-X, ` and each `--name` up to `=` or a space, read from
+the flag column only (a description may name a flag: "Don't use --ignore-file arguments."). -/
 def helpNames (help : String) : List String := Id.run do
   let mut names := []
   for line in help.splitOn "\n" do
-    for word in line.splitOn " " do
+    if !line.startsWith "  " then continue
+    for word in ((line.drop 2).toString.splitOn "  ").head!.splitOn " " do
       let word := word.trimAsciiEnd.toString
       let name := (word.splitOn "=").head!
       if name.startsWith "--" && name.length > 2 then names := name :: names
@@ -1028,6 +1112,17 @@ def run : TestM Unit := do
   test_sort_files
   test_sort
   test_sortr
+  test_glob_case_insensitive
+  test_iglob
+  test_ignore_file
+  test_ignore_file_case_insensitive
+  test_no_ignore_exclude
+  test_no_ignore_files
+  test_no_ignore_global
+  test_no_require_git
+  test_type_add
+  test_type_clear
+  test_type_list
   all_flags_known
   unsupported_rejected
   help_and_version
