@@ -17,6 +17,13 @@ but Doctor Watson has to have it taken out for him and dusted,\r
 and exhibited clearly, with a label attached.\r
 '
 
+# rgtest!(f1_utf16_auto)
+# After f1_sjis's place (not applicable: -E). A UTF-16LE file with a BOM is transcoded, which
+# needs no flag (P11.14b). Its text is "Шерлок Холмс".
+scratch
+filef foo '\xff\xfe(\x045\x04@\x04;\x04>\x04:\x04 \x00%\x04>\x04;\x04<\x04A\x04'
+t 'Шерлок Холмс'
+
 # rgtest!(f7)
 scratch
 file sherlock "$SHERLOCK"
@@ -355,6 +362,13 @@ file quux ''
 t --sort path --files
 t --sort path --files --no-ignore-dot
 t --sort path --files --no-ignore-dot --ignore-file .fzf-ignore
+
+# rgtest!(f1207_auto_encoding)
+# The BOM is detected without `-E none`, so the NUL of the second code unit is not in the text
+# (it is U+6200): `\x00` finds nothing even with -a (the test asserts exit code 1).
+scratch
+filef foo '\xFF\xFE\x00\x62'
+t -a '\x00' foo
 
 # rgtest!(f1414_no_require_git)
 scratch

@@ -46,6 +46,7 @@ import Tests.FlagsConfig
 import Tests.FlagsParse
 import Tests.CliPattern
 import Tests.EncodingRs
+import Tests.EncodingRsIo
 
 /-- Every test suite, by name. Add new suites here.
 `lake test` runs all; `lake test -- regex` runs those whose name starts with "regex". -/
@@ -97,7 +98,8 @@ def suites : List (String × Tests.TestM Unit) := [
   ("flags-parse", Tests.FlagsParse.run),
   ("regex", Tests.RegexSuite.run),
   ("cli-pattern", Tests.CliPattern.run),
-  ("encoding-rs", Tests.EncodingRs.run)
+  ("encoding-rs", Tests.EncodingRs.run),
+  ("encoding-rs-io", Tests.EncodingRsIo.run)
 ]
 
 /-- A panic in pure code only prints `PANIC` and returns a default value, so a test that

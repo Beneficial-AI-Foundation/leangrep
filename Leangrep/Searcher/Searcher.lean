@@ -68,7 +68,8 @@ structure Searcher.Config where
   heapLimit : Option Nat := none
   binary : BinaryDetection := .none
   multiLine : Bool := false
-  /-- Strip a UTF-8 BOM (D-017). -/
+  /-- BOM sniffing: strip a UTF-8 BOM and transcode a UTF-16 file to UTF-8 (D-017, D-028;
+  `SearcherBuilder::build` passes it to the decoder as `strip_bom` and `bom_sniffing`). -/
   bomSniffing : Bool := true
   /-- Stop at the first non-matching line after a matching one. -/
   stopOnNonmatch : Bool := false

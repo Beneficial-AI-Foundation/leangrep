@@ -118,7 +118,7 @@ encoding stays out of scope (`--encoding`).
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14a done, P11.14b open; P11.15a to P11.15d wait for Q-16 | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d, or P11.15a alone under Q-16's option C) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
+| 11 | Later-tier features. P11.1 to P11.14 done (every later-tier flag and UTF-16 transcoding); P11.15a to P11.15d wait for Q-16 | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d, or P11.15a alone under Q-16's option C) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -2987,7 +2987,7 @@ case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless stated).
   dependencies; `encoding_rs_io` joins it in P11.14b. Seven mutations of the port were each
   caught (192, 55, 155, 925 and 157 failures, and two aborts on the decoder-finished panic).
 
-### P11.14b `[ ]` encoding_rs_io: the BOM-sniffing reader, and rg's UTF-16 search
+### P11.14b `[x]` encoding_rs_io: the BOM-sniffing reader, and rg's UTF-16 search
 - Depends on: P11.14a.
 - Rust:
   - `reference/encoding_rs_io-0.1.7/src/lib.rs`: `DecodeReaderBytesBuilder` (`:104`,
@@ -3094,6 +3094,26 @@ case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless stated).
   `0 failed`; TESTING.md's status table reads `feature.rs` 74 / 0 / 8; `grep -rn BomReader
   Leangrep Tests` prints nothing; DECISIONS.md D-017 says UTF-16 BOM files are transcoded;
   SCOPE.md's row is marked done; and the four commands of CLAUDE.md "Build and test" pass.
+
+- Note (session 112, run in a parallel worktree, A-16): done as written, with these differences.
+  `BomPeeker` also has a `Reader` instance (Rust's `io::Read for BomPeeker`); a read of 0 bytes
+  returns nothing without asking the underlying reader (the class says `n > 0`); `readFull`,
+  `peekBom` and `read` run in `ExceptT String m`. `sliceHasBom` is `Encoding.forBom` (Rust's own
+  body), so `UTF8_BOM` and `sliceHasBom`'s three comparisons went with `BomReader`. The reader
+  records: `utf16.jsonl` has 4,439 `reader` records and 44,298 reads beside the 6,422 `decode`
+  records (which are byte-identical to P11.14a's: `git diff --numstat` shows 4,439 lines added,
+  0 deleted); `scripts/gen-golden.sh utf16` writes the committed file unchanged; `Cargo.lock`
+  gained only `encoding_rs_io`. `LATE_ASKS` of the corpus is what `LineBuffer` asks on `late`
+  (`[65536, 65521, 65520]`, measured by the suite with a logging reader; the suite checks that a
+  record reads at those sizes). `lake test -- encoding-rs-io` prints `44412 passed, 0 failed, 0
+  skipped` (23 named tests, 36 `D-029 preconditions` checks, 44,298 golden reads and the count
+  checks). The first golden run matched: no divergence between the port and the crates was
+  found. 11 mutations of the port: nine were caught (162 to 29,616 failures, one run aborted on a
+  decoder panic); two survive and are equivalent (DECISIONS.md D-029). `later-utf16.sh` has 87
+  cases and passes against rg; run against the binary from before this task it fails 69 of
+  them. The `max matches reader` test of `searcher-mod` passed unchanged: with BOM sniffing off
+  the decoder still reads 3 bytes first (`BomPeeker::with_bom` peeks), unlike the old
+  `BomReader`, and the search stops in the first buffer all the same; its comment says so.
 
 ### P11.15: file names and arguments that are not UTF-8
 

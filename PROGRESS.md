@@ -5653,3 +5653,91 @@ PLAN.md "Parallelism (P11.14 and P11.15)" says (below, "For the merge").
   count: 48 here, 49 if the P11.15 track also added a suite; section 3 and the planned list).
   TESTING.md's status table has no delta (no rgtest moved).
 - Next: **P11.14b** (encoding_rs_io's reader, `Searcher` and `later-utf16.sh`).
+
+### Session 112: 2026-11-20: P11.14b encoding_rs_io: the BOM-sniffing reader, and rg's UTF-16 search (parallel worktree, branch `semaraugusto/p11-14`, A-16)
+
+Run in the worktree of session 111 (on top of P11.14a, 022dcf9), beside a possible P11.15 track; shared
+files touched as PLAN.md "Parallelism (P11.14 and P11.15)" says (below, "For the merge").
+
+- Did:
+  - `tools/oracle`: `encoding_rs_io` by path in `Cargo.toml`; `Cargo.lock` gained exactly
+    `encoding_rs_io` and its line in `oracle`'s dependencies (8 lines); `cargo build --offline
+    --locked --release` passes. The `utf16` subcommand reads a second kind of corpus line,
+    `reader\t<strip>\t<sniff>\t<buffer size>\t<input hex>\t<sizes>`, and drives a real
+    `DecodeReaderBytes` built as `SearcherBuilder::build` builds it (`utf8_passthru(true)`,
+    `bom_override(true)`, strip and sniff from the line, `build_with_buffer`) over a `&[u8]`,
+    with caller buffers of those sizes in turn until a read returns 0 and twice more.
+  - `scripts/utf16-corpus.py`: `reader_lines()`, after the `decode` lines and from its own seed:
+    every `inputs()` entry behind its BOM, the UTF-8 BOM and nothing, at 1, 2, 3, 4 and 65,536 bytes
+    and a cycle; internal buffers of 4, 5 and 7 and the other builder settings for the short
+    ones; 250 random cases; `late`, `vlate` and a run across 8 KiB. `LATE_ASKS` is what `LineBuffer`
+    asks on `late`. `testdata/golden/utf16.jsonl`: 4,439 `reader` records and 44,298 reads added
+    (6.9 MB in all); the 6,422 `decode` records are byte-identical (`git diff --numstat`: 4,439
+    added, 0 deleted); a second `scripts/gen-golden.sh utf16` wrote the same bytes.
+  - `Leangrep/EncodingRsIo.lean` (new, pure core, imported by `Leangrep.lean`): `readFull`,
+    `TinyTranscoder`, `PossibleBom`, `BomPeeker`, `DecodeReaderBytesBuilder`, `DecodeReaderBytes`
+    (`read`, `transcode`, `tinyTranscode`, `detect`, `fill`) and `Reader` instances for the peeker and
+    the decoder. A literal port of the loops (D-029's reader bullet has the shape and the
+    differences; the header lists them).
+  - `Leangrep/Searcher.lean`: `BomReader` and `UTF8_BOM` removed; `searchReaderWith` builds a
+    `DecodeReaderBytes` with `stripBom` and `bomSniffing` set from `Config.bomSniffing` and an 8 KiB
+    buffer (`DECODE_BUFFER_SIZE`); `sliceHasBom` is `Encoding.forBom`; the header's transcoding
+    bullet rewritten. `Searcher/Searcher.lean`: `bomSniffing`'s comment.
+  - `Tests/EncodingRsIo.lean`, suite `encoding-rs-io` (in `Tests/Main.lean`): the 23 ported tests
+    (names in its header, with the ones not ported), the `reader` records, `D-029 preconditions` (a
+    reader that returns one byte per read, over the lone-first-byte and doubled-BOM inputs, at sizes
+    1 to 5 and 8192), and a check that `LineBuffer` asks the decoder `[65536, 65521, 65520]` on `late`
+    (a logging reader around the port's line buffer) and that a golden record reads at those sizes.
+    `Tests/SearcherMod.lean`: comments; new `utf16 ...` checks (slice and reader, both byte orders,
+    a byte per read, sniffing off, an astral character, malformed input).
+  - `testdata/diff/later-utf16.sh` (new, 87 cases): every group of PLAN.md P11.14b; the
+    `rgtest-feature.sh` ports of `f1_utf16_auto` and `f1207_auto_encoding` at their Rust positions.
+  - Docs: D-017 rewritten; D-029 gained the reader bullet (and its title); SCOPE.md's row done;
+    PLAN.md P11.14b `[x]` with a note and the Phases row; PORT_MAP.md (the two `encoding_rs_io` rows
+    and `searcher/mod.rs` `done`, the `feature.rs` row); TESTING.md (49 suites, 2,103 cases, the
+    status table `feature.rs` 74 / 0 / 8, the `reader` record format, the waiting list); CLAUDE.md
+    (the crate-table row); README.md (status line).
+- How the port was checked beyond the suites passing:
+  - The first run of the suite against the golden `reader` records passed: no divergence between the
+    port and the crates (every read's bytes agree, at every size of the schedules).
+  - 11 mutations of `EncodingRsIo.lean`, each rebuilt and run (`encoding-rs-io`): `exhausted` checked
+    after the tiny read (187 failures); the UTF-16 BOM stripped as 3 bytes (16,551); the tiny path
+    for `n < 3` (the run aborted on a decoder panic); the peek reading 2 bytes (29,616); `nread`
+    counting 1 per peeked read (5,844); no flush with `last` in `tinyTranscode` (206) and in
+    `transcode` (162); `hasDetected` ignoring sniffing (900); `withBom` and `withoutBom` swapped
+    (10,617). Two survive, both equivalent (DECISIONS.md D-029): `fill` dropping the unread tail, and
+    `detect`'s pass-through test negated. The file was restored (`cmp` with a copy).
+  - `later-utf16.sh` passes against rg; with `LEANGREP` set to the binary built before this task
+    (the main checkout's, only run) it fails 69 of 87; with `LEANGREP` set to rg itself it passes 87.
+- Tests (the final tree: after the last edit of any `.lean` file, then no more):
+  - `lake build`: `Build completed successfully (369 jobs).`
+  - `lake test`: see the summary line below (filled in after the run).
+  - `lake test -- encoding-rs`: `encoding-rs: 23872 passed, 0 failed, 0 skipped` and
+    `encoding-rs-io: 44412 passed, 0 failed, 0 skipped` (the filter is a prefix, so both run);
+    `lake test -- searcher`: `searcher-mod: 28 passed, 0 failed, 0 skipped` and the other five
+    `searcher-*` suites 0 failed.
+  - `scripts/difftest.sh`: `difftest: 2103 passed, 0 failed` (2014 + 87 `later-utf16.sh` + 2
+    `rgtest-feature.sh`); `rgtest-feature.sh` alone `101 passed, 0 failed`; `later-utf16.sh` alone
+    `87 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`. `grep -rn BomReader Leangrep Tests`: nothing.
+- Not done / deviations: none against the "done when" line. Differences from the plan, all in the
+  PLAN.md note: `BomPeeker` has a `Reader` instance; a read of 0 bytes asks nothing of the
+  underlying reader; `sliceHasBom` is `Encoding.forBom`. Findings: with BOM sniffing off the decoder
+  still reads 3 bytes first (`BomPeeker::with_bom` peeks), unlike the old `BomReader`
+  (`max matches reader` passed unchanged); and Rust's `transcode` checks `exhausted` before the tiny
+  transcoder, so a caller asking for under 3 bytes at a time loses the tail of a final U+FFFD (kept,
+  pinned by the golden records, invisible in rg's output where the line buffer asks for about 64
+  KiB).
+- Stubs: none. Performance notes: none added. A 15.9 MB text of 400,001 lines takes 5.9 s to search
+  for a word as UTF-16 (31.8 MB) and 5.6 s as UTF-8 (measured while `lake test` ran beside it), so
+  the transcoding is a small part of the search's cost; the search itself is Phase 12's.
+- For the merge: `Tests/Main.lean` (one import line, one suite line, at the end), `Leangrep.lean`
+  (one import line, at the end), CLAUDE.md (one row), D-029 (the reader bullet and its title),
+  PORT_MAP.md (the encoding rows, `searcher/mod.rs`, the `feature.rs` row), TESTING.md (the top
+  table: 49 suites here, 50 if the P11.15 track also added a suite; the difftest total 2,103 here:
+  add the other track's cases; the status table's `feature.rs` row and totals: 297 ported, 2
+  waiting; section 3; the case-file list), SCOPE.md's UTF-16 row, README.md's status line,
+  `Searcher.lean` and `Searcher/Searcher.lean` (P11.15c edits `Searcher/IO.lean` instead).
+- Next: **P11.15a** to **P11.15d**, in the P11.15 track's worktree. This worktree's DECISIONS.md
+  still lists Q-16 as open: the coordinator's brief says the user answered it (option A, recorded as
+  A-18 by the P11.15 track), and that track owns the entry.

@@ -8,11 +8,10 @@ files and directories like `rg -j1 --no-mmap` for the 91 core and later flags, c
 rg 15.2.0 by `scripts/difftest.sh`. The 13 skip-tier flags (PCRE2, `--encoding`, `-z`, `--pre`,
 `--one-file-system`, hyperlinks, `--generate`) are recognised and rejected. The reverse NFA and
 the DFA engines are ported (Phases 14 to 16). All 333 of ripgrep's `rgtest!` cases are accounted
-for (TESTING.md section 5): 295 ported, 34 not applicable, 4 waiting. What is left in Phase 11:
-UTF-16 BOM transcoding (P11.14a, P11.14b, specified in session 110) and file names and
-arguments that are not valid UTF-8 (P11.15a to P11.15d, waiting for the user's answer to
-DECISIONS.md Q-16 on FFI). Then Phase 12 (performance). PROGRESS.md has the state after each
-session.
+for (TESTING.md section 5): 297 ported, 34 not applicable, 2 waiting. What is left in Phase 11:
+file names and arguments that are not valid UTF-8 (P11.15a to P11.15d, waiting for the user's
+answer to DECISIONS.md Q-16 on FFI); UTF-16 BOM transcoding is done (P11.14a, P11.14b). Then
+Phase 12 (performance). PROGRESS.md has the state after each session.
 
 The goal is a Lean 4 executable whose output matches `rg` for the features in scope, written
 in pure Lean (no FFI), with the regex, glob and gitignore core kept free of IO so it can be

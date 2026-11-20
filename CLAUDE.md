@@ -111,6 +111,7 @@ reference/               Rust sources, read-only, not committed
 | ignore | `Leangrep.Ignore`, `Leangrep.Ignore.*` | yes, except `Ignore.IO.*` |
 | walkdir | `Leangrep.Walkdir` | no |
 | encoding_rs | `Leangrep.EncodingRs`, `Leangrep.EncodingRs.*` | yes |
+| encoding_rs_io | `Leangrep.EncodingRsIo` | yes |
 | termcolor | `Leangrep.Termcolor` | yes |
 | lexopt | `Leangrep.Lexopt` | yes |
 | grep-cli | `Leangrep.Cli`, `Leangrep.Cli.*` | no |

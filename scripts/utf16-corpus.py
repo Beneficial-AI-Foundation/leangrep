@@ -22,6 +22,20 @@ encoding_rs panics in two places, and a record must not reach either:
   - on a call that starts after the first byte of a BOM was the whole of the first call
     (`SeenUtf16LeFirst` or `SeenUtf16BeFirst`), with room under 4, and with input or `last`.
     `fix_rooms` raises such a room to 4, and the oracle stops with a message if it was missed.
+Reader lines (P11.14b), after all of those, one per `encoding_rs_io::DecodeReaderBytes`:
+  reader\t<strip 1|0>\t<sniff 1|0>\t<buffer size>\t<input in hex, or ->\t<size>,<size>,...
+The reader is built as `SearcherBuilder::build` builds it (UTF-8 pass-through on, no encoding,
+`bom_override`) with those `strip_bom` and `bom_sniffing` values and an internal buffer of that
+size, over the input as an `io::Read` of a slice. The oracle reads it with caller buffers of the
+listed sizes in turn (the list repeats) until a read returns 0, and twice more. The inputs: each
+`inputs()` entry with its byte order's BOM, the UTF-8 BOM and nothing in front of it, in
+constant-size schedules (1, 2, 3 and 4 bytes, which take `TinyTranscoder` and the 4-byte edge,
+and 64 KiB) and a cycle of sizes; the same at internal buffers of 4, 5 and 7 bytes and with the
+other builder settings for the short ones; random inputs, buffers and sizes from a seed of their
+own (so the `decode` lines above are the same as before the reader lines existed); and the
+`late` and `vlate` files of PLAN.md P11.14b (a match, 8 KiB of text, a NUL, more matches) in
+both byte orders, in UTF-8 with and without a BOM, and in UTF-16 without a BOM, read at the
+sizes `LineBuffer` asks for on `late` (`LATE_ASKS`); `late` also at 4096, 7 and 65536 and in the cycle.
 Run with `python3 -I`; the output is the same on every run.
 """
 
@@ -211,6 +225,95 @@ def line(be, replace, inp, steps):
     return "\t".join(["be" if be else "le", "1" if replace else "0", inp.hex() or "-", fmt(steps)])
 
 
+# What `LineBuffer` asks `read` for, one value per fill, on the `late` file read through the
+# decoder in a search that quits at a NUL: 64 KiB, then 64 KiB less the part of a line it kept.
+# `Tests/EncodingRsIo.lean` measures this with a logging reader around the port's line buffer
+# (a literal port of rg's) and checks that a golden record uses it. The oracle's reader serves
+# any list of sizes.
+LATE_ASKS = [65536, 65521, 65520]
+CYCLE = [1, 2, 3, 4, 7, 100, 4096, 65536]
+UTF8_BOM = b"\xef\xbb\xbf"
+
+
+def late_text(fillers, nul=True):
+    """`foo first`, `fillers` lines of filler, a line with a NUL, 50 lines that match again."""
+    return ("foo first\n" + "".join(f"line {i} filler text\n" for i in range(1, fillers + 1))
+            + ("x\0y\n" if nul else "x y\n") + "".join(f"foo after {i}\n" for i in range(1, 51)))
+
+
+def reader_line(strip, sniff, bufsize, inp, sizes):
+    return "\t".join(["reader", "1" if strip else "0", "1" if sniff else "0", str(bufsize),
+                      inp.hex() or "-", ",".join(str(n) for n in sizes)])
+
+
+def reader_lines():
+    lines = []
+    seen = set()
+
+    def add(strip, sniff, bufsize, inp, sizes):
+        key = (strip, sniff, bufsize, inp, tuple(sizes))
+        if key not in seen:
+            seen.add(key)
+            lines.append(reader_line(strip, sniff, bufsize, inp, sizes))
+
+    rng = Rng(0x2EAD3)
+    for be in (False, True):
+        own = units([0xFEFF], be)
+        for name, inp in inputs(be):
+            for prefix in (own, UTF8_BOM, b""):
+                data = prefix + inp
+                n = len(data)
+                # `SearcherBuilder::build`: strip the BOM, sniff, an 8 KiB buffer.
+                add(True, True, 8192, data, CYCLE)
+                add(True, True, 8192, data, [65536])
+                add(True, True, 8192, data, [4])
+                if n <= 300:
+                    for k in (1, 2, 3):
+                        add(True, True, 8192, data, [k])
+                if n <= 24:
+                    # The other builder settings, and a minimal internal buffer.
+                    for strip, sniff in ((False, True), (False, False), (True, False)):
+                        add(strip, sniff, 8192, data, CYCLE)
+                    add(True, True, 4, data, [1, 4, 5])
+                    add(True, True, 4, data, [65536])
+                    add(True, True, 5, data, CYCLE)
+                    add(True, True, 7, data, [3, 4])
+    # Random inputs, buffer sizes and read sizes.
+    alphabet = [0x61, 0x7F, 0x80, 0xE4, 0x7FF, 0x800, 0x2603, 0xFFFD, 0xFEFF, 0xFFFE, 0, 0xD7FF,
+                0xD800, 0xD83D, 0xDBFF, 0xDC00, 0xDCA9, 0xDFFF, 0xE000, 0x0A]
+    for _ in range(250):
+        be = rng.below(2) == 1
+        us = [rng.pick(alphabet) for _ in range(rng.below(40))]
+        inp = units(us, be)
+        if rng.below(3) == 0:
+            inp = inp[: len(inp) - rng.below(2)] + (b"\x41" if rng.below(2) else b"")
+        prefix = rng.pick([units([0xFEFF], be), units([0xFEFF], be), units([0xFEFF], not be),
+                           UTF8_BOM, b"", units([0xFEFF], be)[:1]])
+        sizes = [rng.pick([1, 2, 3, 4, 5, 7, 8, 100, 4096, 65536]) for _ in range(1 + rng.below(5))]
+        add(rng.below(5) != 0, rng.below(6) != 0, rng.pick([4, 5, 6, 7, 8, 9, 12, 16, 64, 8192, 8192, 8192]),
+            prefix + inp, sizes)
+    # The files of PLAN.md P11.14b: `late` (NUL after 8,303 bytes of text) and `vlate` (after
+    # 64,904), the big one with fewer schedules to keep the file small.
+    for fillers, schedules in ((400, (LATE_ASKS, CYCLE, [4096], [65536], [7])), (3000, (LATE_ASKS,))):
+        text = late_text(fillers)
+        for be in (False, True):
+            u16 = units([0xFEFF], be) + utf16(text, be)
+            for sizes in schedules:
+                add(True, True, 8192, u16, sizes)
+            if fillers == 400:
+                add(True, True, 8192, utf16(text, be), LATE_ASKS)  # no BOM: passed through
+        for body in (UTF8_BOM + text.encode(), text.encode())[: 2 if fillers == 400 else 1]:
+            add(True, True, 8192, body, LATE_ASKS)
+            if fillers == 400:
+                add(True, True, 8192, body, [65536])
+    # A run that crosses the internal buffer's size, at sizes around the `fill` edge.
+    for be in (False, True):
+        big = units([0xFEFF], be) + utf16("é日😀 ab" * 700, be)
+        for sizes in ([4], [8191], [8193], CYCLE):
+            add(True, True, 8192, big, sizes)
+    return lines
+
+
 def main():
     lines = []
     rng = Rng(0x1EAF6E9)
@@ -274,6 +377,7 @@ def main():
             steps.append((rng.pick(feeds), rng.pick(ROOMS), rng.below(8) == 0))
         steps += [(REST, 4096, False)] * 2 + [(REST, 4096, True)] * 3
         lines.append(line(be, rng.below(3) != 0, inp, steps))
+    lines += reader_lines()
     sys.stdout.write("\n".join(lines) + "\n")
 
 

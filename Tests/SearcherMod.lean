@@ -3,13 +3,16 @@ import Tests.SearcherUtil
 
 /-!
 Suite `searcher-mod`: the tests of `ripgrep/crates/searcher/src/searcher/mod.rs`, extra checks
-on BOM stripping through the reader, searches of a temporary file through
-`Searcher/IO.lean` (P5.7), and the line buffer kept between searches and the `Stdin` reader
-(P10R.3). The expected values of the last two follow from `line_buffer.rs`, `glue.rs` and
-`BufReader::read`; `testdata/diff/core-binary.sh` checks the same against rg.
+on BOM stripping and UTF-16 transcoding through the reader (`DecodeReaderBytes`, P11.14b),
+searches of a temporary file through `Searcher/IO.lean` (P5.7), and the line buffer kept between
+searches and the `Stdin` reader (P10R.3). The expected values of the last two follow from
+`line_buffer.rs`, `glue.rs` and `BufReader::read`; `testdata/diff/core-binary.sh` checks the
+same against rg.
 
-`uft8_bom_sniffing` keeps Rust's spelling. Only its UTF-8 part exists in Rust; UTF-16 is
-P11.14.
+`uft8_bom_sniffing` keeps Rust's spelling. Only its UTF-8 part exists in Rust. The UTF-16
+checks (`utf16 ...`) are not Rust tests: their expected lines, offsets and byte counts are what
+rg 15.2.0 prints for the same text (PLAN.md P11.14b; `testdata/diff/later-utf16.sh` runs them
+against rg).
 -/
 namespace Tests.SearcherMod
 open Tests
@@ -18,7 +21,7 @@ open Leangrep
 open Leangrep.Searcher
 open Leangrep.Matcher (LineTerminator)
 
-/-- A reader that returns one byte per read, to exercise `BomReader`'s peeking. -/
+/-- A reader that returns one byte per read, to exercise `DecodeReaderBytes`' peeking. -/
 structure ByteReader where
   bytes : ByteArray
   pos : Nat := 0
@@ -50,7 +53,8 @@ def run : TestM Unit := do
     (output (Searcher.new.searchSlice foo haystack KitchenSink.new (m := Id)))
     ("1:0:foo\nbyte count:3\n")
 
-  -- BOM stripping through the reader, also when the BOM arrives one byte per read.
+  -- BOM stripping through the reader (`DecodeReaderBytes`), also when the BOM arrives one byte
+  -- per read.
   checkEq "bom reader"
     (output (Searcher.new.searchReader foo ({ bytes := haystack } : SliceReader)
       KitchenSink.new (m := Id)))
@@ -68,9 +72,53 @@ def run : TestM Unit := do
       KitchenSink.new (m := Id)))
     ("1:0:o\nbyte count:1\n")
 
+  -- UTF-16 (P11.14b): a file with a BOM is transcoded, so the lines, offsets and byte count are
+  -- those of the UTF-8 text (`foo bar\nbaz\nquux foo\n`: 21 bytes, the third line at 12), through
+  -- the slice and the reader entry points, in both byte orders and with the BOM arriving one
+  -- byte per read. `searchSlice` sends a slice with a BOM through the reader.
+  let utf16 (be : Bool) (text : String) : ByteArray := Id.run do
+    let mut out : ByteArray := if be then ⟨#[0xFE, 0xFF]⟩ else ⟨#[0xFF, 0xFE]⟩
+    for c in text.toList do
+      let n := c.toNat
+      let units := if n < 0x10000 then [n] else [0xD800 + (n - 0x10000) / 1024, 0xDC00 + (n - 0x10000) % 1024]
+      for u in units do
+        out := if be then (out.push (u / 256).toUInt8).push (u % 256).toUInt8
+          else (out.push (u % 256).toUInt8).push (u / 256).toUInt8
+    return out
+  let text := "foo bar\nbaz\nquux foo\n"
+  let expect := "1:0:foo bar\n3:12:quux foo\n\nbyte count:21\n"
+  for (name, be) in [("le", false), ("be", true)] do
+    let hay := utf16 be text
+    checkEq s!"utf16 {name} searchSlice"
+      (output (Searcher.new.searchSlice foo hay KitchenSink.new (m := Id))) expect
+    checkEq s!"utf16 {name} searchReader"
+      (output (Searcher.new.searchReader foo ({ bytes := hay } : SliceReader) KitchenSink.new
+        (m := Id))) expect
+    checkEq s!"utf16 {name} searchReader, a byte per read"
+      (output (Searcher.new.searchReader foo ({ bytes := hay } : ByteReader) KitchenSink.new
+        (m := Id))) expect
+    -- Without BOM sniffing the same bytes are searched as they are: no match of `foo` (its
+    -- letters are separated by NULs), and all 44 bytes are searched.
+    checkEq s!"utf16 {name} sniffing off"
+      (output (({ bomSniffing := false } : Config).build.searchSlice foo hay
+        KitchenSink.new (m := Id)))
+      "\nbyte count:44\n"
+  -- An astral character is a surrogate pair, one 4-byte sequence of UTF-8; a lone surrogate
+  -- and an odd byte at the end are U+FFFD.
+  let smile := String.singleton (Char.ofNat 0x1F600)
+  checkEq "utf16 astral"
+    (output (Searcher.new.searchSlice (RegexMatcher.new smile) (utf16 false s!"x {smile}\n")
+      KitchenSink.new (m := Id)))
+    s!"1:0:x {smile}\n\nbyte count:7\n"
+  let malformed : ByteArray := ⟨#[0xFF, 0xFE, 0x61, 0x00, 0x00, 0xD8, 0x62, 0x00, 0x0A, 0x00, 0x63]⟩
+  checkEq "utf16 malformed"
+    (output (Searcher.new.searchSlice (RegexMatcher.new ".") malformed KitchenSink.new (m := Id)))
+    "1:0:a\uFFFDb\n2:6:\uFFFD\nbyte count:9\n"
+
   -- A search stopped by the match limit counts the bytes up to the end of the last line
-  -- searched (`ReadByLine::consume_remaining`), like the slice strategy. BOM sniffing is off
-  -- so the reader's first read is not cut at 3 bytes and the search stops in the first buffer.
+  -- searched (`ReadByLine::consume_remaining`), like the slice strategy. The decoder reads 3
+  -- bytes first even when BOM sniffing is off (`BomPeeker::with_bom` still peeks), and the search
+  -- stops in the first buffer all the same.
   let limited := ({ maxMatches := some 1, lineNumber := false, bomSniffing := false } : Config).build
   let exp := "0:a\n\nbyte count:2\n"
   checkEq "max matches reader" (output (limited.searchReader (RegexMatcher.new "a")
