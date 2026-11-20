@@ -34,6 +34,7 @@ import Tests.IgnoreTypes
 import Tests.Gitignore
 import Tests.IgnoreDir
 import Tests.Walk
+import Tests.Walkdir
 import Tests.CliEscape
 import Tests.CliHuman
 import Tests.Lexopt
@@ -84,6 +85,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("ignore-types", Tests.IgnoreTypes.run),
   ("ignore-dir", Tests.IgnoreDir.run),
   ("walk", Tests.Walk.run),
+  ("walkdir", Tests.Walkdir.run),
   ("cli-escape", Tests.CliEscape.run),
   ("cli-human", Tests.CliHuman.run),
   ("lexopt", Tests.Lexopt.run),

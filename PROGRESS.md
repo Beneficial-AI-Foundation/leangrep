@@ -5197,3 +5197,63 @@ Run in a parallel worktree on branch `semaraugusto/p11-9a` (A-16), made from `ma
   added (a sorted run collects the whole walk, as Rust's does).
 - Next: P11.9b, P11.10, P11.11a and P11.11b may run beside each other; P11.12 after P11.11b;
   P11.13 last.
+
+### Session 106: 2026-11-19: P11.9b walkdir's own tests (parallel run, branch `semaraugusto/p11-9b`)
+
+- Did:
+  - `Tests/Walkdir.lean` (new, suite `walkdir`): 37 of the 48 tests of `walkdir-2.5.0/src/tests/recursive.rs`
+    under Rust's names, in Rust's order, as a list `tests` of (name, function) that `run`
+    walks, so every check is named `<rust test>: <what>`. Helpers as `util.rs`'s: `Dir`
+    (`join`, `mkdirp`, `touch`, `touchAll`, `symlink`), `withDir` (`Dir::tmp` and the removal of
+    `TempDir`'s `Drop`), `RecursiveResults` (`paths`, `sortedPaths`, `sortedEnts`,
+    `assertNoErrors`), `runRecursive`. The header lists the 11 tests not ported with their
+    reasons, and says that every `metadata()` assertion is left out.
+  - `Tests/Main.lean`: the import and the suite line, after `walk`'s (not at the end of the
+    lists: the last suite line has no trailing comma, so adding after it means editing a line
+    that P11.11a and P11.11b edit too).
+  - `Leangrep/Walkdir.lean` is not changed: every test passed on the first run.
+  - PLAN.md: P11.9b `[x]` and its note. PORT_MAP.md: the `walkdir-2.5.0/src/tests/` row is
+    `done`.
+- Details worth knowing:
+  - `sorted_ents` sorts by `Path::cmp` (component by component), not by bytes: `d/a/zzz`
+    sorts before `d/a-link`. `sym_dir_nofollow` and `sym_dir_follow` index into the sorted list
+    and depend on it (a byte sort fails 15 checks in them).
+  - `read_link` runs `readlink` (Lean has no call); it returns `""` for a path that is not a
+    link, so a wrong entry fails a check and does not stop the suite on an exception (found
+    by the byte-sort mutation above, where the first version aborted the run).
+  - 201 checks: 197 for the Rust assertions (`broken_sym_root_dir_root_is_always_followed`
+    counts its loop's two assertions once per `follow_links` value, 4; PLAN.md's 195 counted
+    them once), 3 added to `regression_skip_current_dir` (Rust's asserts nothing; the checks
+    say what "harmless" means: the walk yields the other branch of `foo`, depths 2 and 3, and
+    ends, and a skip on a finished walk changes nothing), 1 that the list holds 37 tests.
+  - Mutations of `Walkdir.lean`, each reverted: loop check removed: 5 checks fail, all in
+    `sym_loop_detect`; `skipCurrentDir` a no-op: `skip_current_dir` fails (1); a root that is a
+    link not descended: 5 fail in `broken_sym_root_dir_root_is_always_followed` and
+    `sym_root_dir_nofollow_root_follow`. `regression_skip_current_dir` survives a no-op
+    `skipCurrentDir`: on its tree the entries left are the same either way.
+- Tests (final tree, run from the worktree root; outputs copied):
+  - `lake build`: `Build completed successfully (345 jobs).`
+  - `lake test`: exit 0, 43 summary lines; `walkdir: 201 passed, 0 failed, 0 skipped`;
+    `walk: 56 passed, 0 failed, 0 skipped`; `flags: 1524 passed, 0 failed, 0 skipped`;
+    `flags-hiargs: 136 passed, 0 failed, 0 skipped`; every line sums to 100020 passed, 0
+    failed, 2846 skipped (the skips are the old ones: `regex` 2800, `automata-determinize`
+    46; `walkdir` has none). `lake test -- walkdir` alone: `walkdir: 201 passed, 0 failed, 0
+    skipped`. `lake test -- walk` runs `walk` and `walkdir`, as the plan says.
+  - `scripts/difftest.sh`: `difftest: 1211 passed, 1 failed`; the 1 is
+    `testdata/diff/later.sh:6: rg '--files' '-L' [stdout differs]`, the known `-L` case of
+    P11.9a (the same count as before this task: 1102 at session 100, +100 `later-json.sh`,
+    +9 `rgtest-json.sh` at session 101). This task changes no binary code.
+  - `scripts/lint.sh`: `lint: ok` (it also lists the `STUB` markers, all in `Defs.lean` and
+    `HiArgs.lean`, all in "Stubs" below).
+- Not done, open problems: none for this task. The failing `later.sh` case waits for P11.9a.
+- Shared files, for the person merging:
+  - TESTING.md: no delta. Its status table and case-file counts are about rgtests and case
+    files, which this task does not touch; its line "New suites: `walkdir` (P11.9b)" is still
+    true (the suite now exists) and is left for P11.13.
+  - PORT_MAP.md: only the row `walkdir-2.5.0/src/tests/` (`done`). The shared rows
+    (`flags/defs.rs`, `flags/hiargs.rs`, `misc.rs`, `feature.rs`, `regression.rs`) need
+    nothing from this task.
+  - `Tests/Main.lean`: two lines added after `walk`'s (the import, the suite entry); a
+    conflict with other tasks' lines at the end of the lists is resolved by keeping both.
+- Stubs: none added, none removed (P11.9b had no row). Performance notes: none added.
+- Next: P11.13 waits for all six tasks to be merged.

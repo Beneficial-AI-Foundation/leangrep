@@ -1,0 +1,619 @@
+import Leangrep.Walkdir
+import Tests.Harness
+
+/-!
+Suite `walkdir`: the tests of `walkdir-2.5.0/src/tests/recursive.rs` that the port can run
+(PLAN.md P11.9b), with Rust's names, in Rust's order, over temporary directories. The helpers
+are `src/tests/util.rs`'s: `Dir` (`tmp`, `mkdirp`, `touch`, `touch_all`, `symlink_file`,
+`symlink_dir`), `RecursiveResults` (`ents`, `errs`, `paths`, `sorted_paths`, `sorted_ents`,
+`assert_no_errors`) and `run_recursive`. Every check is named `<rust test>: <what>`.
+
+Each Rust `assert!` and `assert_eq!` is one check, with these differences:
+- Every `metadata()` assertion is left out: `DirEntry::metadata` is not ported
+  (`Leangrep/Walkdir.lean` header). The other assertions of the same test stay.
+- `sorted_ents` orders by `Path::cmp`, which compares component by component (so `d/a/zzz`
+  sorts before `d/a-link`, where a byte sort would put it after); `sortedEnts` does the same.
+- `symlink_file` and `symlink_dir` are one function: on Unix Rust makes both with `symlink`.
+  Rust has no `readlink` helper in util.rs; `read_link` runs `readlink`, as Lean has no call.
+- `nested`'s expected paths are the prefixes of its path, built by a loop instead of written
+  out as 26 literals; the values are the same.
+- `regression_skip_current_dir` has no `max_open(1)` (the port reads a directory whole), and
+  Rust's version asserts nothing, since its failure was a panic. This one also checks that the
+  walk goes on after the two `skip_current_dir` calls (it yields the other branch, at depths
+  2 then 3, then ends) and that a third call on the finished walk changes nothing.
+
+Not ported, 11 of the 48 tests, each for a reason in `Leangrep/Walkdir.lean`'s header or
+D-027:
+- `send_sync_traits`: Rust traits (`Send`, `Sync`).
+- `nested_small_max_open`, `sort_max_open`: `max_open`; the Lean walker reads a directory whole.
+- `contents_first`: not ported.
+- `same_file_system`: never (D-014: Lean cannot read device numbers).
+- `filter_entry`: `FilterEntry` (the ignore walker filters itself).
+- `sort_by`, `sort_by_key`: only `sort_by_file_name` is ported.
+- `broken_sym_root_dir_nofollow_and_root_nofollow`, `broken_sym_root_dir_follow_and_root_nofollow`,
+  `sym_root_dir_nofollow_root_nofollow`: `follow_root_links(false)`; the port always follows a
+  root that is a link.
+-/
+namespace Tests.Walkdir
+open Tests
+open Leangrep.Walkdir
+
+/-- util.rs `Dir`: a fresh temporary directory; paths given to its functions are relative to it. -/
+structure Dir where
+  path : String
+  /-- `path`'s last component, from the standard library, for the `file_name` checks. -/
+  name : String
+
+namespace Dir
+
+/-- `Dir::join`. -/
+def join (d : Dir) (p : String) : String := d.path ++ "/" ++ p
+
+def mkdirp (d : Dir) (p : String) : IO Unit := IO.FS.createDirAll (d.join p)
+
+def touch (d : Dir) (p : String) : IO Unit := IO.FS.writeFile (d.join p) ""
+
+def touchAll (d : Dir) (ps : List String) : IO Unit := ps.forM d.touch
+
+/-- `symlink_file` and `symlink_dir`: both paths are joined to the directory, so the link holds
+an absolute target (`src` need not exist). -/
+def symlink (d : Dir) (src linkName : String) : IO Unit := do
+  let _ ← IO.Process.run { cmd := "ln", args := #["-s", d.join src, d.join linkName] }
+
+end Dir
+
+/-- `Dir::tmp`, and the removal that `TempDir`'s `Drop` does. -/
+def withDir (body : Dir → TestM Unit) : TestM Unit := do
+  let td ← IO.FS.createTempDir
+  try body ⟨(← IO.FS.realPath td).toString, td.fileName.getD ""⟩ finally IO.FS.removeDirAll td
+
+/-- `fs::read_link`. A path that is not a link gives `""` (and `readlink`'s status is not
+looked at), so the check that uses it fails instead of the whole suite stopping on an exception. -/
+def readLink (path : String) : IO String := do
+  return (← IO.Process.output { cmd := "readlink", args := #[path] }).stdout.trimAscii.toString
+
+/-- `Path::cmp`: compare component by component. -/
+def pathLt (a b : String) : Bool :=
+  let components (p : String) := (p.splitOn "/").filter (!·.isEmpty)
+  decide (components a < components b)
+
+/-- util.rs `RecursiveResults`. -/
+structure RecursiveResults where
+  ents : Array DirEntry := #[]
+  errs : Array Error := #[]
+
+namespace RecursiveResults
+
+/-- `assert_no_errors`. -/
+def assertNoErrors (r : RecursiveResults) (t : String) : TestM Unit :=
+  check s!"{t}: assert_no_errors" r.errs.isEmpty s!"expected to find no errors, but found: {repr r.errs}"
+
+def paths (r : RecursiveResults) : List String := (r.ents.map (·.path)).toList
+
+/-- `sorted_ents`: by full path, as `Path::cmp`. -/
+def sortedEnts (r : RecursiveResults) : Array DirEntry :=
+  (r.ents.toList.mergeSort fun a b => !pathLt b.path a.path).toArray
+
+def sortedPaths (r : RecursiveResults) : List String := (r.sortedEnts.map (·.path)).toList
+
+end RecursiveResults
+
+/-- `run_recursive`: drain a walk into its entries and its errors. -/
+partial def runRecursive (w : WalkDir) : IO RecursiveResults := go w.intoIter {}
+where
+  go (it : IntoIter) (r : RecursiveResults) : IO RecursiveResults := do
+    match ← it.next with
+    | (none, _) => return r
+    | (some (.ok e), it) => go it { r with ents := r.ents.push e }
+    | (some (.error e), it) => go it { r with errs := r.errs.push e }
+
+def ck (t what : String) (ok : Bool) : TestM Unit := check s!"{t}: {what}" ok
+
+def ckEq [BEq α] [Repr α] (t what : String) (actual expected : α) : TestM Unit :=
+  checkEq s!"{t}: {what}" actual expected
+
+/-- `ents[i]`. Rust panics on a missing one; here the test fails and goes on with a default. -/
+def entAt (t : String) (ents : Array DirEntry) (i : Nat) : TestM DirEntry := do
+  match ents[i]? with
+  | some e => return e
+  | none => fail s!"{t}: ents[{i}]" s!"missing, {ents.size} entries"; return default
+
+/-- `file_type().is_symlink()`, `.is_file()` and `.is_dir()`, each expected as given. -/
+def fileType (t : String) (e : DirEntry) (sym file dir : Bool) : TestM Unit := do
+  ckEq t "file_type is_symlink" (e.ty == .symlink) sym
+  ckEq t "file_type is_file" (e.ty == .file) file
+  ckEq t "file_type is_dir" (e.ty == .dir) dir
+
+/-- `Error::io_error().is_some()`. -/
+def isIoError (e : Error) : Bool := match e.inner with | .io .. => true | .loop .. => false
+
+/-- The path and the names of `nested` and the tests like it. -/
+def nestedPath : String := "a/b/c/d/e/f/g/h/i/j/k/l/m/n/o/p/q/r/s/t/u/v/w/x/y/z"
+
+def empty (t : String) : TestM Unit := withDir fun dir => do
+  let r ← runRecursive (WalkDir.new dir.path)
+  r.assertNoErrors t
+  ckEq t "len" r.ents.size 1
+  let ent ← entAt t r.ents 0
+  ck t "file_type is_dir" (ent.ty == .dir)
+  ck t "!path_is_symlink" (!ent.pathIsSymlink)
+  ckEq t "depth" ent.depth 0
+  ckEq t "path" ent.path dir.path
+  ckEq t "file_name" ent.fileName dir.name
+
+def emptyFollow (t : String) : TestM Unit := withDir fun dir => do
+  let r ← runRecursive ((WalkDir.new dir.path).followLinks true)
+  r.assertNoErrors t
+  ckEq t "len" r.ents.size 1
+  let ent ← entAt t r.ents 0
+  ck t "file_type is_dir" (ent.ty == .dir)
+  ck t "!path_is_symlink" (!ent.pathIsSymlink)
+  ckEq t "depth" ent.depth 0
+  ckEq t "path" ent.path dir.path
+  ckEq t "file_name" ent.fileName dir.name
+
+def emptyFile (t : String) : TestM Unit := withDir fun dir => do
+  dir.touch "a"
+  let r ← runRecursive (WalkDir.new (dir.join "a"))
+  r.assertNoErrors t
+  ckEq t "len" r.ents.size 1
+  let ent ← entAt t r.ents 0
+  ck t "file_type is_file" (ent.ty == .file)
+  ck t "!path_is_symlink" (!ent.pathIsSymlink)
+  ckEq t "depth" ent.depth 0
+  ckEq t "path" ent.path (dir.join "a")
+  ckEq t "file_name" ent.fileName "a"
+
+def emptyFileFollow (t : String) : TestM Unit := withDir fun dir => do
+  dir.touch "a"
+  let r ← runRecursive ((WalkDir.new (dir.join "a")).followLinks true)
+  r.assertNoErrors t
+  ckEq t "len" r.ents.size 1
+  let ent ← entAt t r.ents 0
+  ck t "file_type is_file" (ent.ty == .file)
+  ck t "!path_is_symlink" (!ent.pathIsSymlink)
+  ckEq t "depth" ent.depth 0
+  ckEq t "path" ent.path (dir.join "a")
+  ckEq t "file_name" ent.fileName "a"
+
+def oneDir (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a"
+  let r ← runRecursive (WalkDir.new dir.path)
+  r.assertNoErrors t
+  ckEq t "len" r.ents.size 2
+  let ent ← entAt t r.ents 1
+  ckEq t "path" ent.path (dir.join "a")
+  ckEq t "depth" ent.depth 1
+  ckEq t "file_name" ent.fileName "a"
+  ck t "file_type is_dir" (ent.ty == .dir)
+
+def oneFile (t : String) : TestM Unit := withDir fun dir => do
+  dir.touch "a"
+  let r ← runRecursive (WalkDir.new dir.path)
+  r.assertNoErrors t
+  ckEq t "len" r.ents.size 2
+  let ent ← entAt t r.ents 1
+  ckEq t "path" ent.path (dir.join "a")
+  ckEq t "depth" ent.depth 1
+  ckEq t "file_name" ent.fileName "a"
+  ck t "file_type is_file" (ent.ty == .file)
+
+def oneDirOneFile (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "foo"
+  dir.touch "foo/a"
+  let r ← runRecursive (WalkDir.new dir.path)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths [dir.path, dir.join "foo", dir.join "foo/a"]
+
+def manyFiles (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "foo"
+  dir.touchAll ["foo/a", "foo/b", "foo/c"]
+  let r ← runRecursive (WalkDir.new dir.path)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths
+    [dir.path, dir.join "foo", dir.join "foo/a", dir.join "foo/b", dir.join "foo/c"]
+
+def manyDirs (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "foo/a"
+  dir.mkdirp "foo/b"
+  dir.mkdirp "foo/c"
+  let r ← runRecursive (WalkDir.new dir.path)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths
+    [dir.path, dir.join "foo", dir.join "foo/a", dir.join "foo/b", dir.join "foo/c"]
+
+def manyMixed (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "foo/a"
+  dir.mkdirp "foo/c"
+  dir.mkdirp "foo/e"
+  dir.touchAll ["foo/b", "foo/d", "foo/f"]
+  let r ← runRecursive (WalkDir.new dir.path)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths
+    [dir.path, dir.join "foo", dir.join "foo/a", dir.join "foo/b", dir.join "foo/c",
+     dir.join "foo/d", dir.join "foo/e", dir.join "foo/f"]
+
+/-- Every prefix of `nestedPath` that ends at a component: `a`, `a/b`, ... -/
+def nestedPrefixes : List String :=
+  (nestedPath.splitOn "/").foldl (fun acc c =>
+    acc ++ [match acc.getLast? with | some p => p ++ "/" ++ c | none => c]) []
+
+def nested (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp nestedPath
+  dir.touch (nestedPath ++ "/A")
+  let r ← runRecursive (WalkDir.new dir.path)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths
+    ([dir.path] ++ nestedPrefixes.map dir.join ++ [dir.join (nestedPath ++ "/A")])
+
+def siblings (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "foo"
+  dir.mkdirp "bar"
+  dir.touchAll ["foo/a", "foo/b"]
+  dir.touchAll ["bar/a", "bar/b"]
+  let r ← runRecursive (WalkDir.new dir.path)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths
+    [dir.path, dir.join "bar", dir.join "bar/a", dir.join "bar/b",
+     dir.join "foo", dir.join "foo/a", dir.join "foo/b"]
+
+def symRootFileNofollow (t : String) : TestM Unit := withDir fun dir => do
+  dir.touch "a"
+  dir.symlink "a" "a-link"
+  let r ← runRecursive (WalkDir.new (dir.join "a-link"))
+  r.assertNoErrors t
+  let ents := r.sortedEnts
+  ckEq t "len" ents.size 1
+  let link ← entAt t ents 0
+  ckEq t "path" link.path (dir.join "a-link")
+  ck t "path_is_symlink" link.pathIsSymlink
+  ckEq t "read_link" (← readLink link.path) (dir.join "a")
+  ckEq t "depth" link.depth 0
+  fileType t link true false false
+
+def symRootFileFollow (t : String) : TestM Unit := withDir fun dir => do
+  dir.touch "a"
+  dir.symlink "a" "a-link"
+  let r ← runRecursive ((WalkDir.new (dir.join "a-link")).followLinks true)
+  r.assertNoErrors t
+  let ents := r.sortedEnts
+  let link ← entAt t ents 0
+  ckEq t "path" link.path (dir.join "a-link")
+  ck t "path_is_symlink" link.pathIsSymlink
+  ckEq t "read_link" (← readLink link.path) (dir.join "a")
+  ckEq t "depth" link.depth 0
+  fileType t link false true false
+
+def brokenSymRootDirRootIsAlwaysFollowed (t : String) : TestM Unit := withDir fun dir => do
+  dir.symlink "broken" "a-link"
+  for followSymlinks in [true, false] do
+    let r ← runRecursive ((WalkDir.new (dir.join "a-link")).followLinks followSymlinks)
+    ck t s!"sorted_ents is_empty (follow_links {followSymlinks})" r.sortedEnts.isEmpty
+    ckEq t s!"errs len, a broken symlink in roots cannot be traversed, they are always followed (follow_links {followSymlinks})"
+      r.errs.size 1
+
+def symRootDirNofollowRootFollow (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a"
+  dir.symlink "a" "a-link"
+  dir.touch "a/zzz"
+  let r ← runRecursive (WalkDir.new (dir.join "a-link"))
+  r.assertNoErrors t
+  let ents := r.sortedEnts
+  ckEq t "len" ents.size 2
+  let link ← entAt t ents 0
+  ckEq t "path" link.path (dir.join "a-link")
+  ck t "path_is_symlink" link.pathIsSymlink
+  ckEq t "read_link" (← readLink link.path) (dir.join "a")
+  ckEq t "depth" link.depth 0
+  fileType t link true false false
+  let linkZzz ← entAt t ents 1
+  ckEq t "link_zzz path" linkZzz.path (dir.join "a-link/zzz")
+  ck t "!link_zzz path_is_symlink" (!linkZzz.pathIsSymlink)
+
+def symRootDirFollow (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a"
+  dir.symlink "a" "a-link"
+  dir.touch "a/zzz"
+  let r ← runRecursive ((WalkDir.new (dir.join "a-link")).followLinks true)
+  r.assertNoErrors t
+  let ents := r.sortedEnts
+  ckEq t "len" ents.size 2
+  let link ← entAt t ents 0
+  ckEq t "path" link.path (dir.join "a-link")
+  ck t "path_is_symlink" link.pathIsSymlink
+  ckEq t "read_link" (← readLink link.path) (dir.join "a")
+  ckEq t "depth" link.depth 0
+  fileType t link false false true
+  let linkZzz ← entAt t ents 1
+  ckEq t "link_zzz path" linkZzz.path (dir.join "a-link/zzz")
+  ck t "!link_zzz path_is_symlink" (!linkZzz.pathIsSymlink)
+
+def symFileNofollow (t : String) : TestM Unit := withDir fun dir => do
+  dir.touch "a"
+  dir.symlink "a" "a-link"
+  let r ← runRecursive (WalkDir.new dir.path)
+  r.assertNoErrors t
+  let ents := r.sortedEnts
+  ckEq t "len" ents.size 3
+  let src ← entAt t ents 1
+  let link ← entAt t ents 2
+  ckEq t "src path" src.path (dir.join "a")
+  ckEq t "link path" link.path (dir.join "a-link")
+  ck t "!src path_is_symlink" (!src.pathIsSymlink)
+  ck t "link path_is_symlink" link.pathIsSymlink
+  ckEq t "read_link" (← readLink link.path) (dir.join "a")
+  ckEq t "src depth" src.depth 1
+  ckEq t "link depth" link.depth 1
+  ck t "src file_type is_file" (src.ty == .file)
+  fileType t link true false false
+
+def symFileFollow (t : String) : TestM Unit := withDir fun dir => do
+  dir.touch "a"
+  dir.symlink "a" "a-link"
+  let r ← runRecursive ((WalkDir.new dir.path).followLinks true)
+  r.assertNoErrors t
+  let ents := r.sortedEnts
+  ckEq t "len" ents.size 3
+  let src ← entAt t ents 1
+  let link ← entAt t ents 2
+  ckEq t "src path" src.path (dir.join "a")
+  ckEq t "link path" link.path (dir.join "a-link")
+  ck t "!src path_is_symlink" (!src.pathIsSymlink)
+  ck t "link path_is_symlink" link.pathIsSymlink
+  ckEq t "read_link" (← readLink link.path) (dir.join "a")
+  ckEq t "src depth" src.depth 1
+  ckEq t "link depth" link.depth 1
+  ck t "src file_type is_file" (src.ty == .file)
+  fileType t link false true false
+
+def symDirNofollow (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a"
+  dir.symlink "a" "a-link"
+  dir.touch "a/zzz"
+  let r ← runRecursive (WalkDir.new dir.path)
+  r.assertNoErrors t
+  let ents := r.sortedEnts
+  ckEq t "len" ents.size 4
+  let src ← entAt t ents 1
+  let link ← entAt t ents 3
+  ckEq t "src path" src.path (dir.join "a")
+  ckEq t "link path" link.path (dir.join "a-link")
+  ck t "!src path_is_symlink" (!src.pathIsSymlink)
+  ck t "link path_is_symlink" link.pathIsSymlink
+  ckEq t "read_link" (← readLink link.path) (dir.join "a")
+  ckEq t "src depth" src.depth 1
+  ckEq t "link depth" link.depth 1
+  ck t "src file_type is_dir" (src.ty == .dir)
+  fileType t link true false false
+
+def symDirFollow (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a"
+  dir.symlink "a" "a-link"
+  dir.touch "a/zzz"
+  let r ← runRecursive ((WalkDir.new dir.path).followLinks true)
+  r.assertNoErrors t
+  let ents := r.sortedEnts
+  ckEq t "len" ents.size 5
+  let src ← entAt t ents 1
+  let link ← entAt t ents 3
+  ckEq t "src path" src.path (dir.join "a")
+  ckEq t "link path" link.path (dir.join "a-link")
+  ck t "!src path_is_symlink" (!src.pathIsSymlink)
+  ck t "link path_is_symlink" link.pathIsSymlink
+  ckEq t "read_link" (← readLink link.path) (dir.join "a")
+  ckEq t "src depth" src.depth 1
+  ckEq t "link depth" link.depth 1
+  ck t "src file_type is_dir" (src.ty == .dir)
+  fileType t link false false true
+  let srcZzz ← entAt t ents 2
+  let linkZzz ← entAt t ents 4
+  ckEq t "src_zzz path" srcZzz.path (dir.join "a/zzz")
+  ckEq t "link_zzz path" linkZzz.path (dir.join "a-link/zzz")
+  ck t "!src_zzz path_is_symlink" (!srcZzz.pathIsSymlink)
+  ck t "!link_zzz path_is_symlink" (!linkZzz.pathIsSymlink)
+
+def symNoloop (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a/b/c"
+  dir.symlink "a" "a/b/c/a-link"
+  let r ← runRecursive (WalkDir.new dir.path)
+  -- There's no loop if we aren't following symlinks.
+  r.assertNoErrors t
+  ckEq t "len" r.ents.size 5
+
+def symLoopDetect (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a/b/c"
+  dir.symlink "a" "a/b/c/a-link"
+  let r ← runRecursive ((WalkDir.new dir.path).followLinks true)
+  ckEq t "ents len" r.sortedEnts.size 4
+  ckEq t "errs len" r.errs.size 1
+  match r.errs[0]? with
+  | none => fail s!"{t}: errs[0]" "missing"
+  | some err =>
+    ckEq t "err path" err.path (some (dir.join "a/b/c/a-link"))
+    ckEq t "err loop_ancestor" err.loopAncestor (some (dir.join "a"))
+    ckEq t "err depth" err.depth 4
+    ck t "err io_error is_none" (!isIoError err)
+
+def symSelfLoopNoError (t : String) : TestM Unit := withDir fun dir => do
+  dir.symlink "a" "a"
+  let r ← runRecursive (WalkDir.new dir.path)
+  -- No errors occur because even though the symlink points to nowhere, it
+  -- is never followed, and thus no error occurs.
+  r.assertNoErrors t
+  ckEq t "len" r.ents.size 2
+  let ent ← entAt t r.ents 1
+  ckEq t "path" ent.path (dir.join "a")
+  ck t "path_is_symlink" ent.pathIsSymlink
+  fileType t ent true false false
+
+def symFileSelfLoopIoError (t : String) : TestM Unit := withDir fun dir => do
+  dir.symlink "a" "a"
+  let r ← runRecursive ((WalkDir.new dir.path).followLinks true)
+  ckEq t "ents len" r.sortedEnts.size 1
+  ckEq t "errs len" r.errs.size 1
+  match r.errs[0]? with
+  | none => fail s!"{t}: errs[0]" "missing"
+  | some err =>
+    ckEq t "err path" err.path (some (dir.join "a"))
+    ckEq t "err depth" err.depth 1
+    ck t "err loop_ancestor is_none" err.loopAncestor.isNone
+    ck t "err io_error is_some" (isIoError err)
+
+def symDirSelfLoopIoError (t : String) : TestM Unit := withDir fun dir => do
+  dir.symlink "a" "a"
+  let r ← runRecursive ((WalkDir.new dir.path).followLinks true)
+  ckEq t "ents len" r.sortedEnts.size 1
+  ckEq t "errs len" r.errs.size 1
+  match r.errs[0]? with
+  | none => fail s!"{t}: errs[0]" "missing"
+  | some err =>
+    ckEq t "err path" err.path (some (dir.join "a"))
+    ckEq t "err depth" err.depth 1
+    ck t "err loop_ancestor is_none" err.loopAncestor.isNone
+    ck t "err io_error is_some" (isIoError err)
+
+def minDepth1 (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a/b"
+  let r ← runRecursive ((WalkDir.new dir.path).minDepth 1)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths [dir.join "a", dir.join "a/b"]
+
+def minDepth2 (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a/b"
+  let r ← runRecursive ((WalkDir.new dir.path).minDepth 2)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths [dir.join "a/b"]
+
+def maxDepth0 (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a/b"
+  let r ← runRecursive ((WalkDir.new dir.path).maxDepth 0)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths [dir.path]
+
+def maxDepth1 (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a/b"
+  let r ← runRecursive ((WalkDir.new dir.path).maxDepth 1)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths [dir.path, dir.join "a"]
+
+def maxDepth2 (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a/b"
+  let r ← runRecursive ((WalkDir.new dir.path).maxDepth 2)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths [dir.path, dir.join "a", dir.join "a/b"]
+
+-- FIXME (Rust's comment): This test seems wrong. It should return nothing!
+def minMaxDepthDiffNada (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a/b/c"
+  let r ← runRecursive (((WalkDir.new dir.path).minDepth 3).maxDepth 2)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths [dir.join "a/b/c"]
+
+def minMaxDepthDiff0 (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a/b/c"
+  let r ← runRecursive (((WalkDir.new dir.path).minDepth 2).maxDepth 2)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths [dir.join "a/b"]
+
+def minMaxDepthDiff1 (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "a/b/c"
+  let r ← runRecursive (((WalkDir.new dir.path).minDepth 1).maxDepth 2)
+  r.assertNoErrors t
+  ckEq t "sorted_paths" r.sortedPaths [dir.join "a", dir.join "a/b"]
+
+def skipCurrentDir (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "foo/bar/baz"
+  dir.mkdirp "quux"
+  let mut paths : Array String := #[]
+  let mut it := (WalkDir.new dir.path).intoIter
+  repeat
+    let (r, it') ← it.next
+    it := it'
+    match r with
+    | none => break
+    | some (.error e) => fail s!"{t}: unwrap" s!"{e}"
+    | some (.ok ent) =>
+      paths := paths.push ent.path
+      if ent.fileName == "bar" then it := it.skipCurrentDir
+  let sorted := paths.toList.mergeSort fun a b => !pathLt b a
+  ckEq t "paths" sorted [dir.path, dir.join "foo", dir.join "foo/bar", dir.join "quux"]
+
+def sortByFileName (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "foo/bar/baz/abc"
+  dir.mkdirp "quux"
+  let r ← runRecursive ((WalkDir.new dir.path).sortByFileName true)
+  r.assertNoErrors t
+  ckEq t "paths" r.paths
+    [dir.path, dir.join "foo", dir.join "foo/bar", dir.join "foo/bar/baz",
+     dir.join "foo/bar/baz/abc", dir.join "quux"]
+
+def regressionSkipCurrentDir (t : String) : TestM Unit := withDir fun dir => do
+  dir.mkdirp "foo/a/b"
+  dir.mkdirp "foo/1/2"
+  let mut wd := (WalkDir.new dir.path).intoIter
+  for _ in [0:4] do
+    wd := (← wd.next).2
+  wd := wd.skipCurrentDir
+  wd := wd.skipCurrentDir
+  -- Rust's test ends here, at `wd.next()`. What it means by "harmless", as checks: the walk
+  -- yields the other branch of `foo` (depths 2, 3) and ends; a skip on a finished walk is a no-op.
+  let mut depths : Array Nat := #[]
+  let mut errs := 0
+  repeat
+    let (r, wd') ← wd.next
+    wd := wd'
+    match r with
+    | none => break
+    | some (.error _) => errs := errs + 1
+    | some (.ok ent) => depths := depths.push ent.depth
+  ckEq t "depths after the skips" depths.toList [2, 3]
+  ckEq t "errors after the skips" errs 0
+  ck t "skip_current_dir on a finished walk" (← wd.skipCurrentDir.next).1.isNone
+
+/-- Rust's tests, by name, in Rust's order. Each is run with its name, which prefixes its checks. -/
+def tests : List (String × (String → TestM Unit)) := [
+  ("empty", empty),
+  ("empty_follow", emptyFollow),
+  ("empty_file", emptyFile),
+  ("empty_file_follow", emptyFileFollow),
+  ("one_dir", oneDir),
+  ("one_file", oneFile),
+  ("one_dir_one_file", oneDirOneFile),
+  ("many_files", manyFiles),
+  ("many_dirs", manyDirs),
+  ("many_mixed", manyMixed),
+  ("nested", nested),
+  ("siblings", siblings),
+  ("sym_root_file_nofollow", symRootFileNofollow),
+  ("sym_root_file_follow", symRootFileFollow),
+  ("broken_sym_root_dir_root_is_always_followed", brokenSymRootDirRootIsAlwaysFollowed),
+  ("sym_root_dir_nofollow_root_follow", symRootDirNofollowRootFollow),
+  ("sym_root_dir_follow", symRootDirFollow),
+  ("sym_file_nofollow", symFileNofollow),
+  ("sym_file_follow", symFileFollow),
+  ("sym_dir_nofollow", symDirNofollow),
+  ("sym_dir_follow", symDirFollow),
+  ("sym_noloop", symNoloop),
+  ("sym_loop_detect", symLoopDetect),
+  ("sym_self_loop_no_error", symSelfLoopNoError),
+  ("sym_file_self_loop_io_error", symFileSelfLoopIoError),
+  ("sym_dir_self_loop_io_error", symDirSelfLoopIoError),
+  ("min_depth_1", minDepth1),
+  ("min_depth_2", minDepth2),
+  ("max_depth_0", maxDepth0),
+  ("max_depth_1", maxDepth1),
+  ("max_depth_2", maxDepth2),
+  ("min_max_depth_diff_nada", minMaxDepthDiffNada),
+  ("min_max_depth_diff_0", minMaxDepthDiff0),
+  ("min_max_depth_diff_1", minMaxDepthDiff1),
+  ("skip_current_dir", skipCurrentDir),
+  ("sort_by_file_name", sortByFileName),
+  ("regression_skip_current_dir", regressionSkipCurrentDir)
+]
+
+def run : TestM Unit := do
+  for (name, test) in tests do
+    test name
+  ckEq "walkdir" "tests ported" tests.length 37
+
+end Tests.Walkdir
