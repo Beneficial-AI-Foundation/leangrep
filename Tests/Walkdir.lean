@@ -1,5 +1,6 @@
 import Leangrep.Walkdir
 import Tests.Harness
+import Tests.Os
 
 /-!
 Suite `walkdir`: the tests of `walkdir-2.5.0/src/tests/recursive.rs` that the port can run
@@ -611,9 +612,31 @@ def tests : List (String × (String → TestM Unit)) := [
   ("regression_skip_current_dir", regressionSkipCurrentDir)
 ]
 
+/-- P11.15c (not a Rust test): a root with a name that is not UTF-8. `DirEntry.fromPath` takes
+its `lstat` by bytes, a directory with such a name is listed by the shim, and a root that is a
+link is followed. The fixture is `Tests/Os.lean`'s. -/
+def nonUtf8Roots : TestM Unit := Tests.Os.withFixture fun dir => do
+  let t := "non_utf8_root"
+  let d := Tests.Os.at_ dir Tests.Os.nameD
+  let r ← runRecursive (WalkDir.new d)
+  r.assertNoErrors t
+  ckEq t "d\\x80 paths" r.sortedPaths [d, d ++ "/in"]
+  ckEq t "d\\x80 types" (r.ents.map (·.ty)).toList [.dir, .file]
+  let r ← runRecursive (WalkDir.new (Tests.Os.at_ dir "lnk"))
+  r.assertNoErrors t
+  ckEq t "link: paths" r.sortedPaths [Tests.Os.at_ dir "lnk", Tests.Os.at_ dir "lnk/in"]
+  ckEq t "link: the root says it is a symlink" (r.ents[0]!.ty) .symlink
+  let r ← runRecursive (WalkDir.new (Tests.Os.at_ dir Tests.Os.nameFoo))
+  r.assertNoErrors t
+  ckEq t "file: one entry" (r.ents.map (·.ty)).toList [.file]
+  ckEq t "file: its path" r.paths [Tests.Os.at_ dir Tests.Os.nameFoo]
+  let r ← runRecursive (WalkDir.new (Tests.Os.at_ dir Tests.Os.nameMissing))
+  checkEq (t ++ ": missing") (r.ents.size, r.errs.size) (0, 1)
+
 def run : TestM Unit := do
   for (name, test) in tests do
     test name
   ckEq "walkdir" "tests ported" tests.length 37
+  nonUtf8Roots
 
 end Tests.Walkdir

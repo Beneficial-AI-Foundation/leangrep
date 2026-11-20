@@ -1,4 +1,5 @@
 import Leangrep.Ignore.IO.Walk
+import Leangrep.Os.IO
 import Leangrep.Core.Messages
 import Leangrep.Core.Logger
 
@@ -9,7 +10,7 @@ searched (explicit paths and files are; directories and other kinds are not).
 Deliberate differences from the Rust:
 
 - `is_dir` and `is_explicit` are in `IO`, because a symbolic link's target is checked with
-  `System.FilePath.isDir`.
+  `Os.IO.isDir` (`Path::is_dir`, over OS strings: P11.15c).
 - The `log::debug!` for a skipped entry (`haystack.rs:70`) is `Logger.debug` with Rust's text
   (P11.12), except that it does not show the entry's `metadata`: `DirEntry::metadata` is not
   ported (`Ignore/IO/Api.lean`), so the line ends with `metadata: not shown`. Only that
@@ -47,7 +48,7 @@ def isStdin (self : Haystack) : Bool := self.dent.isStdin
 def isDir (self : Haystack) : IO Bool := do
   let some ft := self.dent.fileType | return false
   if ft == .dir then return true
-  return self.dent.pathIsSymlink && (← System.FilePath.isDir self.dent.path)
+  return self.dent.pathIsSymlink && (← Os.IO.isDir self.dent.path)
 
 /-- `is_file`. -/
 def isFile (self : Haystack) : Bool := self.dent.fileType == some .file

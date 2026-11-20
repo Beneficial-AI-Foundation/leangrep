@@ -2,9 +2,10 @@ import Leangrep.Os
 
 /-!
 `Leangrep.Os.IO`: the operating system's side of `Leangrep.Os` (DECISIONS.md A-18). It ports no
-Rust file. Rust's `std::env::args_os()` is `argsOs`; the functions Rust gets from `std::fs` and
-`walkdir` on an `OsStr` path (`read_dir`, `File::open`, `metadata`, `symlink_metadata`,
-`canonicalize`) are `readDir`, `openRead`, `metadata`, `symlinkMetadata` and `realPath`.
+Rust file. Rust's `std::env::args_os()` is `argsOs` and `std::env::var_os` is `getEnvOs`; the
+functions Rust gets from `std::fs` and `walkdir` on an `OsStr` path (`read_dir`, `File::open`,
+`metadata`, `symlink_metadata`, `canonicalize`, `Path::is_dir`) are `readDir`, `openRead`,
+`metadata`, `symlinkMetadata`, `realPath` and `isDir`.
 
 Every path here is an OS string (`Os.decode` of its bytes), and every result that carries a name
 or a path is one too. Lean v4.35.0 cannot list or open a file whose name is not UTF-8 (D-028),
@@ -56,6 +57,17 @@ def argsOs (argv : List String) : IO (List String) := do
   let args := pieces.toList.drop 1
   if args.length != argv.length then return fallback
   return args.map Os.decode
+
+/-- `std::env::var_os(name)`: the value of an environment variable as an OS string. `main`'s
+`IO.getEnv` decodes the value lossily like the arguments (a byte that is not UTF-8 becomes
+U+FFFD, D-028), so it comes from `/proc/self/environ` instead (Linux only, D-014), the
+environment the process started with, which is all Lean can have (it has no `setenv`).
+`IO.getEnv` is the fallback when that file cannot be read; its UTF-8 is then `decode`d, so the
+result is an OS string in both cases. -/
+def getEnvOs (name : String) : IO (Option String) := do
+  match ← (IO.FS.readBinFile "/proc/self/environ").toBaseIO with
+  | .ok environ => return Os.environLookup environ name
+  | .error _ => return (← IO.getEnv name).map fun s => Os.decode s.toUTF8
 
 /-! ### The shim (`c/leangrep_os.c`)
 
@@ -128,6 +140,12 @@ def openRead (path : String) : IO IO.FS.Handle :=
 never `.symlink`. -/
 def metadata (path : String) : IO IO.FS.Metadata :=
   return parseMetadata (← sysStat (Os.encode path) true)
+
+/-- `Path::is_dir`: does `path` name a directory, following links? Any error is `false`. -/
+def isDir (path : String) : IO Bool := do
+  match ← (metadata path).toBaseIO with
+  | .ok md => return md.type == .dir
+  | .error _ => return false
 
 /-- `std::fs::symlink_metadata`: as `metadata`, without following a link in the last
 component. -/

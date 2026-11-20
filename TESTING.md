@@ -7,7 +7,7 @@ How this port is tested, what exists today, and what each later task has to add.
 | Unit and suite tests (Lean) | `lake test`, or `lake test -- NAME` | The pure core, against tests ported from Rust and golden data | 47 suites, one per area (`Tests/Main.lean`); all pass (session 109). The only skips are `regex` 2,800 and `automata-determinize` 46 |
 | Regex TOML suite | `lake test -- regex` | The regex engine against regex-automata's own test data | Runner and self-check (P3.1). Nine engine configurations run (`pikevm`, `meta`, seven `dfa-*` variants): `20670 passed, 0 failed, 2800 skipped` (session 109; the skips are overlapping searches, Unicode word boundaries on non-ASCII haystacks and the expensive tests) |
 | Golden data | `lake test -- syntax` | The pure core against records dumped by `tools/oracle` (section 3) | `syntax-ast` compares the parser (P2.2 on); `syntax-hir` the translator (P2.11 on), through the combined `Parser.parse` of `parser.rs` (P2.12 on) |
-| Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,014 cases (the 24 case files of `testdata/diff/`), all passing against rg 15.2.0 (session 109) |
+| Differential tests | `scripts/difftest.sh` | The binary against real rg 15.2.0 | Script, fixture and 2,187 cases (the 25 case files of `testdata/diff/`), all passing against rg 15.2.0 (session 113) |
 | Rule lint | `scripts/lint.sh` | CLAUDE.md rules that grep can check | Works |
 
 Run everything from the repository root.
@@ -525,8 +525,9 @@ Conventions:
   the divergence table below instead.
 
 Current files: `core-search.sh` (18 cases), `core-walk.sh` (17), `core-binary.sh` (9),
-`core-edge.sh` (30), `later-walk.sh` (179 at P11.9a; it holds the `-L` case `later.sh` had), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-filter.sh` (115 at P11.10), `later-patterns.sh` (91 at P11.11a), `later-config.sh` (83 at P11.11b), `later-diagnostics.sh` (103 at P11.12), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (86 commands after P11.10), `later-sweep.sh` (163 at P11.13), `rgtest-feature.sh` (99 after P11.13), `rgtest-regression.sh` (176 after P11.11a), `rgtest-binary.sh` (24 at P11.9a, 4 of them from its test). Each count is what the file held when its
-task finished; `scripts/difftest.sh` prints the current total (2,014 passed, 0 failed at P11.13).
+`core-edge.sh` (30), `later-walk.sh` (179 at P11.9a; it holds the `-L` case `later.sh` had), `later-color.sh` (107 at P11.2), `later-replace.sh` (39 at P11.3), `later-printer.sh` (81 at P11.4b), `later-search.sh` (110 at P11.5), `later-multiline.sh` (162 at P11.7), `later-stats.sh` (112 at P11.8a), `later-json.sh` (100 at P11.8b), `later-filter.sh` (115 at P11.10), `later-patterns.sh` (91 at P11.11a), `later-config.sh` (83 at P11.11b), `later-diagnostics.sh` (103 at P11.12), `rgtest-multiline.sh` (8 at P11.7), `rgtest-json.sh` (9 commands from 7 tests at P11.8b), `rgtest-misc.sh` (86 commands after P11.10), `later-sweep.sh` (163 at P11.13), `rgtest-feature.sh` (99 after P11.13), `rgtest-regression.sh` (177 after P11.15c: `r210`'s command), `rgtest-binary.sh` (24 at P11.9a, 4 of them from its test). Each count is what the file held when its
+task finished; `scripts/difftest.sh` prints the current total (2,187 passed, 0 failed at P11.15c;
+2,014 at P11.13). `later-nonutf8.sh` is 172 cases at P11.15c.
 
 Planned in session 110: `later-utf16.sh` (P11.14b, at least 40 cases) and `later-nonutf8.sh`
 (P11.15a, P11.15c, P11.15d: 15, 30, then 45 cases), and the suites `encoding-rs` (P11.14a),
@@ -538,6 +539,23 @@ P11.15a (session 111) made `later-nonutf8.sh` (82 cases: every argument is run o
 byte that is not UTF-8 is written `$'...\377'`) and the suite `os` (111 checks; the 16,843,009
 byte strings of up to 3 bytes are one check). P11.15c and P11.15d add cases to the file: the
 files they need exist only under names that are not UTF-8.
+
+P11.15c (session 113) added 90 cases (172) and took `os` to 224 checks. The cases give files and
+directories whose names are not UTF-8 (`$'foo\377bar'`, `$'d\200'`) or hold U+10FFFF as paths,
+run on rg first, for the printers (`-H`, `--files`, `-l`, `-c`, `--json`, `--vimgrep`, `--color
+always`, `--null`, `--heading`, ...), `-f`, `--ignore-file`, `RIPGREP_CONFIG_PATH`, `--sort
+modified`, links as roots, and directories as roots. Two lessons: a command's output can hide a
+test that proves nothing, so the harness was run with an `RG` wrapper that logs each rg
+invocation's exit code and output size (every new case printed output, except three that must
+not); and `--json`, `--stats` need `t_timed` (the elapsed times differ between runs). A case
+that passed with the binary of the task before was either a control or an accident: a file
+`pat\377`'s escape is the same string as the valid name `pat` plus U+10FFFF, which the old
+code opened, so `-f pat\377 -c h` agreed by chance until `h` held a second `world`. The walker
+cases give explicit paths only: a name that is not UTF-8 found by the walker in a directory read
+by Lean's `readDir` is P11.15d's. The suites `os`, `walk`, `walkdir`, `cli-pattern`,
+`flags-config`, `searcher-mod`, `printer-util` and `printer-json` each have checks for a path that
+is not UTF-8 (on `Tests/Os.lean`'s fixture, `Tests.Os.withFixture`); each was seen to fail with
+the change undone.
 
 P11.15b (session 112) took the suite `os` to 194 checks: the file functions of `Os.IO` (listing,
 opening, both metadata, `realPath`, over the C shim) on a temporary directory that `/bin/sh` fills
@@ -661,36 +679,35 @@ one column. Final state after P11.13 (session 109), counted by a script that rea
 names of `reference/ripgrep/tests/*.rs` (multi-line declarations included) against the
 `# rgtest!(name)` markers of `testdata/diff/rgtest-*.sh` and the lists below: 333 tests, 295 ported
 and passing, 4 waiting (P11.14b, P11.15c, P11.15d), 34 not applicable; none missing, none twice.
+P11.15c (session 113) ported `r210`: 296 ported and passing, 3 waiting (P11.14b, P11.15d).
 
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
 | `misc.rs` | 95 | 84 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a, 4 in P11.5, 10 in P11.9a, 6 in P11.10) | 0 | 11 |
 | `feature.rs` | 82 | 72 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a, 2 in P11.11b, 3 in P11.9a, 3 in P11.10, 2 in P11.11a, 4 in P11.13) | 2 | 8 |
-| `regression.rs` | 110 | 103 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a, 5 in P11.9a, 3 in P11.10, 6 in P11.11a) | 1 | 6 |
+| `regression.rs` | 110 | 104 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a, 5 in P11.9a, 3 in P11.10, 6 in P11.11a, 1 in P11.15c) | 0 | 6 |
 | `binary.rs` | 29 | 21 (P10.6, 1 in P11.9a) | 0 | 8 |
 | `multiline.rs` | 8 | 8 (P11.7) | 0 | 0 |
 | `json.rs` | 9 | 7 (P11.8b) | 1 | 1 |
 
 Waiting, by file. The tests that needed a later-tier flag were ported with the Phase 11 task for
-that flag (P11.9a to P11.13); these four need a feature that is not a flag, and wait for
-P11.14b, P11.15c and P11.15d (PLAN.md):
+that flag (P11.9a to P11.13); these three need a feature that is not a flag, and wait for
+P11.14b and P11.15d (PLAN.md; `r210` was the fourth, ported by P11.15c):
 
 - `feature.rs` (P10.3): `f1_utf16_auto`, `f1207_auto_encoding` (UTF-16 BOM transcoding,
   P11.14b). Neither passes `--encoding` (DECISIONS.md D-028).
-- `regression.rs`, first 55 (P10.4): `r210` (a file name that is not valid UTF-8, given as
-  an argument: P11.15c).
 - `json.rs`: `notutf8` (a file name that is not valid UTF-8, found by the walker and printed
   as JSON `bytes`: P11.15d).
 
 DECISIONS.md Q-16 was answered as A-18 (the C shim, and an escape inside `String` paths), so
-`r210` and `notutf8` stay waiting: they need the shim, P11.15c and P11.15d (PLAN.md "P11.15").
-P11.15a changed no row of the table below.
+`r210` and `notutf8` needed the shim: `r210` is ported (P11.15c, session 113: the `regression.rs`
+row), `notutf8` waits for P11.15d (PLAN.md "P11.15"). P11.15a and P11.15b changed no row.
 
 By task (planned in session 102, done in sessions 103 to 109): P11.9a 19 (`misc.rs` 10,
 `feature.rs` 3, `regression.rs` 5, `binary.rs` 1), P11.10 12, P11.11a 8 (`feature.rs` 2,
 `regression.rs` 6, and `f740_passthru`'s `-f` command), P11.11b 2 (`feature.rs`), P11.13 4
 (`feature.rs`: `f1138_no_ignore_dot`, `f1414_no_require_git`, `f1420_no_ignore_exclude`,
-`f1466_no_ignore_files`, 14 commands). Only the 4 tests of P11.14b, P11.15c and P11.15d wait.
+`f1466_no_ignore_files`, 14 commands). Only the 3 tests of P11.14b and P11.15d wait (`r210` of P11.15c is ported).
 
 Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 

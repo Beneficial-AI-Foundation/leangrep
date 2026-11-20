@@ -12,9 +12,11 @@
 # F4 8F BF BF, which the escape of `Os.decode` treats as four escaped bytes) must still be the
 # one character it is.
 #
-# Not here: a file that exists under a name that is not UTF-8, given as a path or found by the
-# walker (P11.15c and P11.15d add those cases to this file). The paths below do not exist, so
-# both binaries fail on them whatever they are called.
+# The cases down to the section "P11.15c" below use paths that do not exist, so both binaries
+# fail on them whatever they are called. The section P11.15c adds files that exist under a name
+# that is not UTF-8, given as a path; every one of them gives its path to rg and the port, and
+# none lets the walker find such a name in a directory read by Lean's `readDir` (P11.15d adds
+# those cases).
 
 HAY='hello
 world
@@ -143,3 +145,169 @@ filef uastral 'a\xf4\x8f\xbf\xbfb\n'
 filef uastral2 '-e\na\xf4\x8f\xbf\xbfb\n'
 t_env RIPGREP_CONFIG_PATH=uastral astral
 t_env RIPGREP_CONFIG_PATH=uastral2 astral
+
+# ---- P11.15c: paths given on the command line (PLAN.md P11.15c, DECISIONS.md A-18, D-030) ----
+# A file whose name is not UTF-8, given as an argument. Every command below was run on rg 15.2.0
+# before it was written here, and printed what is compared (exit 0 or 1 and, except for the
+# failures kept on purpose, real output). The names:
+#   foo\377bar        one byte that is not UTF-8 (rgtest `r210`)
+#   a<U+10FFFF>b.txt  a valid name with U+10FFFF in it (four escape characters in an OS string)
+# No case here lets the walker find such a name in a directory listed by Lean's `readDir`:
+# explicit paths only, and directories that are themselves given as roots (UTF-8 children).
+BAD=$'foo\377bar'
+AST=$'a\364\217\277\277b.txt'
+scratch
+file "$BAD" 'hello bad
+world
+'
+file "$AST" 'hello astral
+world
+'
+file ok 'hello ok
+'
+t hello "$BAD"
+t -H hello "$BAD"
+t -n hello "$BAD"
+t -l hello "$BAD"
+t -c hello "$BAD"
+t -H -c hello "$BAD"
+t --count --with-filename hello "$BAD"
+t_timed --json hello "$BAD"
+t --vimgrep hello "$BAD"
+t --color always -H hello "$BAD"
+t --color always -H -n --heading hello "$BAD"
+t -H --heading hello "$BAD"
+t --null -H hello "$BAD"
+t --null -l hello "$BAD"
+t -H -b -o hello "$BAD"
+t --files "$BAD"
+t --files --null "$BAD"
+t -H -r X hello "$BAD"
+t -H -g '*bar' hello "$BAD"
+t_timed --stats -H hello "$BAD"
+t -H hello "$BAD" ok
+t -H hello ok "$BAD" ok "$BAD"
+t -c hello "$BAD" ok
+t -L -H hello "$BAD"
+t --no-ignore -H hello "$BAD"
+t --hidden -H hello "$BAD"
+t -H nomatch "$BAD"
+t_timed -H --json nomatch "$BAD"
+t_timed --json -A1 hello "$BAD" ok
+t --sort path -H hello "$BAD" ok
+
+# The same with U+10FFFF in the name: valid UTF-8, so the JSON path is `text`, and the printed
+# bytes are the four bytes of the character.
+t hello "$AST"
+t -H hello "$AST"
+t -l hello "$AST"
+t_timed --json hello "$AST"
+t --vimgrep hello "$AST"
+t --files "$AST"
+t --null -H hello "$AST" "$BAD"
+t_timed --json hello "$AST" "$BAD"
+t -c hello "$AST" ok
+t --color always -H hello "$AST"
+t -L -H hello "$AST"
+
+# Times come from the metadata of the path: the file with the bad name is the older of the two,
+# so `--sort modified` lists it first and `--sortr modified` last.
+scratch
+file "$BAD" 'hello bad
+'
+file ok 'hello ok
+'
+touch -d @1000000000 "$dir/$BAD"
+touch -d @2000000000 "$dir/ok"
+t --sort modified -H hello "$BAD" ok
+t --sortr modified -H hello "$BAD" ok
+t --sort accessed -H hello "$BAD" ok
+t --sortr accessed -H hello "$BAD" ok
+t_timed --sort modified --json hello "$BAD" ok
+
+# A directory with such a name given as a root. Its children are listed (by `Os.IO.readDir`,
+# because Lean's `readDir` cannot open the directory) and found by their own UTF-8 names.
+DIR=$'d\200'
+ASTDIR=$'d\364\217\277\277'
+scratch
+mkdir "$dir/$DIR" "$dir/$DIR/sub" "$dir/$ASTDIR"
+file "$DIR/a.txt" 'hello a
+'
+file "$DIR/b.txt" 'nothing
+'
+file "$DIR/sub/c.txt" 'hello c
+'
+file "$ASTDIR/x.txt" 'hello x
+'
+t hello "$DIR"
+t -H hello "$DIR"
+t -c hello "$DIR"
+t -l hello "$DIR"
+t -L hello "$DIR"
+t --files "$DIR"
+t_timed --json hello "$DIR"
+t --path-separator '#' hello "$DIR"
+t -n --heading hello "$DIR"
+t --color always hello "$DIR"
+t --null -l hello "$DIR"
+t -g '*.txt' hello "$DIR"
+t -t all hello "$DIR"
+t --max-depth 1 hello "$DIR"
+t --hidden --no-ignore hello "$DIR"
+t hello "$DIR/sub"
+t hello "$DIR/a.txt"
+t hello "$ASTDIR"
+t --files "$ASTDIR"
+t_timed --json hello "$ASTDIR"
+t hello "$DIR" "$ASTDIR" "$DIR/a.txt"
+
+# A link with such a name, to a file and to a directory, as a root: roots are followed.
+scratch
+mkdir "$dir/$DIR"
+file "$DIR/a.txt" 'hello a
+'
+file ok 'hello ok
+'
+ln -s ok "$dir/"$'lf\200'
+ln -s "$DIR" "$dir/"$'ld\200'
+t hello $'lf\200'
+t -H hello $'lf\200'
+t_timed --json hello $'lf\200'
+t hello $'ld\200'
+t --files $'ld\200'
+t hello $'ld\200' ok
+
+# `-f` and `--ignore-file` with a path of that kind, and the configuration file. The ignore
+# files apply to the walk of `src`, whose name is UTF-8 (explicit file paths are never ignored).
+scratch
+file h 'hello
+world
+world
+'
+file src/a.txt 'hello a
+'
+file src/b.log 'hello b
+'
+filef $'pat\377' 'hello\n'
+filef $'pat\364\217\277\277' 'world\n'
+filef $'ign\377' '*.txt\n'
+filef $'ign\364\217\277\277' '*.log\n'
+filef $'rc\377' '--count\n'
+filef $'rc\364\217\277\277' '-n\n--no-heading\n'
+t -f $'pat\377' h
+t -f $'pat\364\217\277\277' h
+t -f $'pat\377' -f $'pat\364\217\277\277' h
+t -f $'pat\377' -c h
+t --file=$'pat\377' h
+t --ignore-file $'ign\377' hello src
+t --ignore-file $'ign\377' --files src
+t --ignore-file $'ign\364\217\277\277' hello src
+t --ignore-file $'ign\377' --ignore-file $'ign\364\217\277\277' --files src
+t_env $'RIPGREP_CONFIG_PATH=rc\377' hello h
+t_env $'RIPGREP_CONFIG_PATH=rc\377' hello h src/a.txt
+t_env $'RIPGREP_CONFIG_PATH=rc\377' --no-config hello h
+t_env $'RIPGREP_CONFIG_PATH=rc\364\217\277\277' hello h
+t_env $'RIPGREP_CONFIG_PATH=rc\364\217\277\277' hello h src/a.txt
+t_env $'RIPGREP_CONFIG_PATH=nofile\377' hello h
+t_env $'RIPGREP_CONFIG_PATH=nofile\364\217\277\277' hello h
+t_env RIPGREP_CONFIG_PATH= hello h

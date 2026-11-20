@@ -1,4 +1,5 @@
 import Leangrep.Ignore.Dir
+import Leangrep.Os.IO
 
 /-!
 The I/O half of `ripgrep/crates/ignore/src/gitignore.rs` (D-005, PLAN.md P8.4):
@@ -9,6 +10,8 @@ git's configuration that find `core.excludesFile`. The parser of that setting
 Deliberate differences from Rust:
 - `GitignoreBuilder.addPath` is Rust's `add(path)`: it reads the file, then calls the pure
   `add` on its contents.
+- `addPath` opens the file through `Os.IO.openRead` (P11.15c), so a path that is not UTF-8
+  (`--ignore-file`) works; the other reads of this file still use Lean's (P11.15d).
 - `home_dir` is `$HOME` only.
   -- ponytail: no `getpwuid` fallback when `$HOME` is unset (needs FFI); `none` then.
 -/
@@ -69,7 +72,7 @@ namespace GitignoreBuilder
 /-- `add(path)`: read the gitignore file at `path` and add its globs. -/
 def addPath (self : GitignoreBuilder) (path : String) : IO (GitignoreBuilder × Option Error) := do
   try
-    let contents ← IO.FS.readBinFile path
+    let contents ← (← Os.IO.openRead path).readBinToEnd
     return self.add path contents
   catch e => return (self, some (.withPath path (.io (toString e))))
 

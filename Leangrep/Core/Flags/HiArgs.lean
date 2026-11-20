@@ -7,6 +7,7 @@ import Leangrep.Cli.Pattern
 import Leangrep.Searcher
 import Leangrep.Ignore.IO.Walk
 import Leangrep.Os
+import Leangrep.Os.IO
 
 /-!
 Port of `ripgrep/crates/core/flags/hiargs.rs`: `HiArgs`, built from `LowArgs` once parsing is
@@ -143,7 +144,7 @@ def Paths.fromLowArgs (state : State) (_ : Patterns) (low : LowArgs) :
   Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 1092
     s!"number of paths given to search: {paths.size}"
   if !paths.isEmpty then
-    let isOneFile := paths.size == 1 && (paths[0]! == "-" || !(← System.FilePath.isDir paths[0]!))
+    let isOneFile := paths.size == 1 && (paths[0]! == "-" || !(← Os.IO.isDir paths[0]!))
     Logger.debug "rg::flags::hiargs" "crates/core/flags/hiargs.rs" 1103
       s!"is_one_file? {isOneFile}"
     return ({ paths, hasImplicitPath := false, isOneFile }, low)
@@ -589,7 +590,7 @@ def sortHaystacks (self : HiArgs) (haystacks : Array Haystack) : IO (Array Hayst
   let attach (get : IO.FS.Metadata → IO.FS.SystemTime) :
       IO (List (Haystack × Option IO.FS.SystemTime)) :=
     haystacks.toList.mapM fun h => do
-      let time ← try pure (some (get (← System.FilePath.metadata h.path))) catch _ => pure none
+      let time ← try pure (some (get (← Os.IO.metadata h.path))) catch _ => pure none
       return (h, time)
   -- `List.mergeSort` is stable; the comparison is reversed as a whole, as Rust reverses its.
   let byOrdering {α} (cmp : α → α → Ordering) (xs : List α) : List α :=

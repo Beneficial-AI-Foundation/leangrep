@@ -1,6 +1,7 @@
 import Leangrep.Core.Flags.Config
 import Leangrep.Os
 import Tests.Harness
+import Tests.Os
 
 /-!
 Suite `flags-config` (PLAN.md P11.11b): the `#[test]` functions of
@@ -80,10 +81,25 @@ def parseFile : TestM Unit := do
   | .ok _ => fail "parse directory" "expected an error"
   | .error e => check "parse directory" (!e.startsWith "/") e
 
+/-- P11.15c: `parse` of a file whose name is not UTF-8, and of one with U+10FFFF in its name
+(`Tests/Os.lean`'s fixture holds `foo` and `astral`, one line each), and its error text. -/
+def parseOsPath : TestM Unit := do
+  Tests.Os.withFixture fun dir => do
+    let p (name : String) := Tests.Os.at_ dir name
+    for (what, name, arg) in [("foo\\xffbar", Tests.Os.nameFoo, "foo"), ("U+10FFFF", Tests.Os.nameAstral, "astral")] do
+      match ← Config.parse (p name) with
+      | .ok r => checkEq s!"parse {what}" r (#[arg], #[])
+      | .error e => fail s!"parse {what}" s!"unexpected error: {e}"
+    let missing := p Tests.Os.nameMissing
+    match ← Config.parse missing with
+    | .ok _ => fail "parse missing (escaped)" "expected an error"
+    | .error e => check "parse missing (escaped)" (e.startsWith s!"{missing}: ") e
+
 def run : TestM Unit := do
   basic
   error
   extras
   parseFile
+  parseOsPath
 
 end Tests.FlagsConfig

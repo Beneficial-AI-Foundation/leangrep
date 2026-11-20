@@ -1,3 +1,5 @@
+import Leangrep.Os.IO
+
 /-!
 Port of `walkdir-2.5.0/src/lib.rs`, `dent.rs` and `error.rs` (PLAN.md P8.5): a depth-first
 directory iterator with depth limits, sorting by file name, and symbolic link following with
@@ -13,7 +15,14 @@ Deliberate differences from Rust:
 - Not ported: `contents_first`, `same_file_system` (D-014), `sort_by` with an arbitrary
   comparator (rg sorts only by file name, so it is the flag `sortByFileName`), `FilterEntry`
   (the ignore walker filters itself), `DirEntry::metadata` and `ino`.
-- Paths are `String` (D-008).
+- Paths are OS strings (D-008, A-18). An entry's `lstat` (`DirEntry.fromPath`) and a root
+  link's `stat` go through `Os.IO`, which takes the bytes, so a path with an escape character
+  (a name that is not UTF-8) works; `push` lists a directory whose path has one through
+  `Os.IO.readDir` (Lean's `readDir` cannot open it) and any other through Lean's.
+  -- ponytail: the other half of P11.15d is still to do: a name read from an ordinary directory
+  -- arrives from Lean's `readDir` with U+FFFD for a byte that is not UTF-8, so such an entry is
+  -- an error; `push` should list every directory through `Os.IO.readDir` (which also gives
+  -- `d_type`), sort names on their `Os.encode`d bytes, and `checkLoop` should use `Os.IO.realPath`.
 -/
 namespace Leangrep.Walkdir
 
@@ -88,8 +97,7 @@ def fileName (d : DirEntry) : String :=
 
 /-- `from_path`: stat the path, following a symbolic link if `follow`. -/
 def fromPath (depth : Nat) (path : String) (follow : Bool) : IO (Except Error DirEntry) := do
-  let fp : System.FilePath := path
-  match ← (if follow then fp.metadata else fp.symlinkMetadata).toBaseIO with
+  match ← (if follow then Os.IO.metadata path else Os.IO.symlinkMetadata path).toBaseIO with
   | .ok md => return .ok { path, ty := md.type, followLink := follow, depth }
   | .error e => return .error (.fromPath depth path e)
 
@@ -167,10 +175,12 @@ def skipCurrentDir (it : IntoIter) : IntoIter :=
 /-- `push`: read the directory's entries and make it the current one. A read error is the
 directory's only entry. -/
 def push (it : IntoIter) (dent : DirEntry) : IO IntoIter := do
-  let list ← match ← (System.FilePath.readDir dent.path).toBaseIO with
+  let names ← (if dent.path.any Os.isEscape then (·.map (·.1)) <$> Os.IO.readDir dent.path
+    else (·.map (·.fileName)) <$> System.FilePath.readDir dent.path).toBaseIO
+  let list ← match names with
     | .error e => pure [.error (.fromPath it.depth dent.path e)]
-    | .ok ents => ents.toList.mapM fun ent =>
-        DirEntry.fromPath (it.depth + 1) (join dent.path ent.fileName) false
+    | .ok names => names.toList.mapM fun name =>
+        DirEntry.fromPath (it.depth + 1) (join dent.path name) false
   let list := if !it.opts.sortByFileName then list else
     -- Errors first, then entries by name, as Rust's comparator; the sort is stable.
     list.mergeSort fun
@@ -217,7 +227,7 @@ def handleEntry (it : IntoIter) (dent : DirEntry) :
   else if dent.depth == 0 && dent.ty == .symlink then
     -- A root that is a symbolic link is always followed (`follow_root_links`), but its entry
     -- still says it is a link.
-    match ← (System.FilePath.metadata dent.path).toBaseIO with
+    match ← (Os.IO.metadata dent.path).toBaseIO with
     | .error e => return (some (.error (.fromPath dent.depth dent.path e)), it)
     | .ok md => if md.type == .dir then it ← it.push dent
   return (if it.skippable then none else some (.ok dent), it)

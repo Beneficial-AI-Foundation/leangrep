@@ -1,4 +1,5 @@
 import Leangrep.Searcher
+import Leangrep.Os.IO
 
 /-!
 The I/O layer of the grep-searcher port: `search_path` and `search_file` of
@@ -14,6 +15,9 @@ Deliberate differences from Rust:
   searcher disagree on the line terminator, or with a heap limit of 0, fails there with another
   error message. The command line cannot make either (`HiArgs` sets both from one flag).
 - An I/O error is returned as its message (`SinkError`, D-005), not thrown.
+- `search_path` opens its file with `Os.IO.openRead`: the path is an OS string (D-008, A-18),
+  and one with an escape character (a name that is not UTF-8) cannot be opened by Lean's
+  `IO.FS.Handle.mk` (P11.15c).
 - `search_path` and `search_file` take the line buffer kept between searches and return it
   (see `searchReaderWith`).
 - `Stdin` ports the part of Rust's standard library that decides how much of stdin one read
@@ -66,7 +70,7 @@ def searchFile (self : Searcher) (matcher : M) (file : IO.FS.Handle) (writeTo : 
 /-- Open and search the file at `path`. -/
 def searchPath (self : Searcher) (matcher : M) (path : System.FilePath) (writeTo : S)
     (lineBuffer : LineBuffer) : IO (Except SinkError (S × LineBuffer)) := do
-  let file ← try IO.FS.Handle.mk path .read
+  let file ← try Os.IO.openRead path.toString
     catch e => return .error (toString e)
   self.searchFile matcher file writeTo lineBuffer
 

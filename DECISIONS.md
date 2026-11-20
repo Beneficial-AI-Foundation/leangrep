@@ -243,9 +243,18 @@ without `reference/`.
     the separators are checked where Rust checks them (`convert::str`, `convert::string`,
     `hiargs.rs:1002`, `lowargs.rs`); a configuration line is kept as an argument. Paths given
     as arguments keep their escapes and still fail to open.
-  - **Still a divergence until P11.15c and P11.15d:** a file or directory whose name is not
-    UTF-8, given as a path (P11.15c) or found by the walker (P11.15d). TESTING.md "Known
-    divergences" no longer has rows for arguments; PLAN.md's two tasks end the rest.
+  - **Done by P11.15c (paths given as arguments):** a file or directory whose name is not UTF-8,
+    given as a path, is searched (`searchPath`), walked as a root, read as `-f`, `--ignore-file`
+    or `RIPGREP_CONFIG_PATH` (read by `Os.IO.getEnvOs` from `/proc/self/environ`), and printed:
+    `PrinterPath.new` writes `Os.encode path` and `Data.ofPath` is `text` when those bytes are
+    UTF-8 and `bytes` when not (rgtest `r210`). The callers use `Os.IO`; see D-030.
+  - **Still a divergence until P11.15d:** a name that is not UTF-8 *found by the walker* in a
+    directory read by Lean's `readDir` (the entry is an error); and the walker's own uses of such
+    a name: the byte order of `--sort path`/`--sortr path` and `sort_by_file_name`, globs
+    (`Globset.Candidate`), the ignore files of, or above, a directory with such a name, `-L`'s
+    loop check, `--max-filesize` and the stdout check on a name read from a directory that
+    has an escape. TESTING.md "Known divergences" has no row for names; PLAN.md's last task
+    ends them.
 
 ### D-009 The port behaves like `rg -j1 --no-mmap`
 
@@ -671,8 +680,9 @@ Every fact below was read in `reference/` or seen on rg 15.2.0; serde_json is no
   Strings escape `"`, `\`, `\b`, `\t`, `\n`, `\f`, `\r` by name and every other byte below
   0x20 as `\u00xx` in lower-case hex (`\u001f`, `\u000b`, seen on rg); DEL, `/` and
   non-ASCII text are written as they are. Bytes that are not UTF-8 are `{"bytes":…}` in
-  standard base64 with padding (`jsont.rs`). A path is always `{"text":…}`, since the port's
-  paths are valid UTF-8 (D-008; P11.15c changes this, A-18).
+  standard base64 with padding (`jsont.rs`). A path is `{"text":…}` when its bytes are UTF-8 and
+  `{"bytes":…}` when they are not (`Data::from_path`; the port's paths are OS strings, D-008, and
+  P11.15c made `Data.ofPath` follow Rust: it was always `text` before, A-18).
 - **No pretty JSON.** rg always builds the printer with `pretty(false)` (`hiargs.rs:600`), so
   neither `JSONBuilder::pretty` nor serde_json's pretty formatter is ported.
 - **`-j2` in two rgtests.** `f411_parallel_search_stats` prints the matches of two files,
@@ -933,11 +943,31 @@ P11.15c and P11.15d (and a later merge) use it as built.
 - **The lint rules.** `scripts/lint.sh` lets `Leangrep/Os/IO.lean` use `@[extern]` and `opaque`
   (its externs have no Lean body: nothing in pure Lean lists a directory by bytes). Every other
   file stays under the old rules, so the pure core still has no FFI.
+- **What P11.15c wired (session 113).** The callers that take a path an argument names go
+  through `Os.IO`: `Searcher.searchPath` and `Cli.patternsFromPath`, `Config.parse` and
+  `GitignoreBuilder.addPath` (which `--ignore-file` reaches) through `openRead`;
+  `Walkdir.DirEntry.fromPath` (an entry's `lstat` or `stat`, for the root and for every child),
+  `Walkdir`'s root-link `stat`, `walkdirIsDir`, `Walk.next`'s `is_dir` and `build`'s `is_file`,
+  `HiArgs`' `is_one_file` and the mtime of `--sort modified`, and `Haystack.isDir` through
+  `metadata`, `symlinkMetadata` or the new `Os.IO.isDir` (`Path::is_dir`). A name is read from
+  an environment variable by `Os.IO.getEnvOs` (the first `NAME=` entry of `/proc/self/environ`
+  by the pure `Os.environLookup`, `decode`d; `IO.getEnv`'s value `decode`d when that file cannot
+  be read), used for `RIPGREP_CONFIG_PATH` only (`HOME`, `XDG_CONFIG_HOME` and the git
+  variables stay `IO.getEnv`: a path in them that is not UTF-8 is not a case P11.15 names).
+  `Walkdir.push` is the one place that chooses: a directory whose path has an escape character
+  is listed by `Os.IO.readDir` (names only; the entries' types still come from `lstat`), any
+  other by Lean's `readDir`, so the walks of ordinary paths are as they were. The plan said a
+  root's UTF-8 children are listed "by the standard library until P11.15d"; Lean's `readDir`
+  cannot open such a root (D-028), so this is the smallest change that lets one be a root.
+  P11.15d makes it uniform (every directory by `Os.IO.readDir`, `d_type` for the types, names
+  sorted on bytes, `checkLoop` on `Os.IO.realPath`).
 - **One known limit, ponytail.** A `DT_UNKNOWN` entry whose `lstat` fails fails the whole
   listing; walkdir reports that entry only. It needs a file system that leaves `d_type`
   unknown and a vanished or unsearchable entry; the upgrade is a per-entry error kind in the
-  buffer. The fallback itself was checked by forcing it for every entry (the suite `os` passes
-  unchanged).
+  buffer. It is for P11.15d, which lists every directory through the shim (P11.15c does so
+  only for a directory whose path has an escape character, and ordinary walks cannot reach
+  the limit). The fallback itself was checked by forcing it for every entry (the suite `os`
+  passes unchanged).
 
 ## 3. Proposals and open questions
 

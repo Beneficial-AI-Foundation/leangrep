@@ -1,4 +1,5 @@
 import Leangrep.Printer.Stats
+import Leangrep.Os
 
 /-!
 Port of `ripgrep/crates/printer/src/jsont.rs`: the messages of the JSON printer and how each
@@ -15,7 +16,8 @@ Deliberate differences from Rust:
   sequence, so escaping byte by byte is exact.
 - `Data.text` holds the bytes of a valid UTF-8 string (Rust's `Cow<str>`), not a `String`,
   so a line is not copied to be validated and then copied back. `Data.ofBytes` is `from_bytes`.
-  A path is always text (`Data.ofPath`): the port's paths are `String` (D-008).
+  A path (`Data.ofPath`) is text when its bytes (`Os.encode`: paths are OS strings, D-008, A-18)
+  are valid UTF-8, and `bytes` when they are not, as Rust's `Data::from_path` does.
 - `NiceDuration`'s and `Stats`'s `Serialize` impls (in `util.rs` and `stats.rs` in Rust) are
   here, since the writers are: `Stats` cannot import this module. `toJsonSorted` is the same
   value as `serde_json::json!` builds it for `print_stats`, a map with sorted keys at every level
@@ -79,8 +81,9 @@ namespace Data
 def ofBytes (bytes : ByteArray) : Data :=
   if bytes.validateUTF8 then .text bytes else .bytes bytes
 
-/-- `Data::from_path`: the port's paths are always valid UTF-8 (D-008). -/
-def ofPath (path : String) : Data := .text path.toUTF8
+/-- `Data::from_path`: `to_str` when it succeeds, else the bytes: the bytes of the OS string
+`path`, as `ofBytes` takes them. -/
+def ofPath (path : String) : Data := ofBytes (Os.encode path)
 
 def toBytes : Data → ByteArray
   | .text t => lit "{\"text\":" ++ quoted t ++ lit "}"

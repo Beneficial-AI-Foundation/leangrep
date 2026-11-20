@@ -118,7 +118,7 @@ encoding stays out of scope (`--encoding`).
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14a and P11.14b open; P11.15a and P11.15b done, P11.15c and P11.15d open (Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
+| 11 | Later-tier features. P11.1 to P11.13 done (every later-tier flag); P11.14a and P11.14b open; P11.15a to P11.15c done, P11.15d open (Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12 | Performance | open | 10 or more |
 | 13 | Proofs | not planned | - |
 
@@ -3202,7 +3202,7 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
   object layout in C); a NUL in a path is `invalid argument`; lint also lets `Os/IO.lean` use
   `opaque`. The ABI facts and these choices are D-030. See PROGRESS.md session 112.
 
-### P11.15c `[ ]` Paths given on the command line (option A or B)
+### P11.15c `[x]` Paths given on the command line (option A or B)
 - Depends on: P11.15b.
 - Rust: the places that take a path argument's bytes: `searcher/src/searcher/mod.rs`
   `search_path`; `ignore/src/walk.rs` (a root's metadata, `add_ignore`); `cli/src/pattern.rs`
@@ -3224,6 +3224,27 @@ and updates PORT_MAP.md's `regression.rs` and `json.rs` rows.
   given as a root (its UTF-8 children are listed by the standard library until P11.15d).
 - Done when: `r210` prints `0 failed`; `later-nonutf8.sh` prints `0 failed` with at least 30
   cases; TESTING.md's table reads `regression.rs` 104 / 0 / 6; and the four commands pass.
+- **Done in session 113** (option A). Every clause held: `scripts/difftest.sh
+  testdata/diff/rgtest-regression.sh` prints `177 passed, 0 failed` with `r210` at its place
+  (the binary of session 112 gave `176 passed, 1 failed`); `later-nonutf8.sh` prints `172 passed,
+  0 failed` (82 + 90 new, run on rg first); TESTING.md's table reads `regression.rs` 104 / 0 / 6;
+  the four commands pass (`lake test` 101,309 passed, 0 failed, 2,846 skipped; `scripts/difftest.sh`
+  `2187 passed, 0 failed`; `scripts/lint.sh` `lint: ok`). Differences from the text above, and
+  what else was wired (the text under-listed the call sites; D-030 lists them all):
+  - `Walkdir.push` lists a directory whose path has an escape character through `Os.IO.readDir`,
+    and every other directory as before: the plan's "its UTF-8 children are listed by the standard
+    library" cannot hold, since Lean's `readDir` cannot open such a root. P11.15d makes it uniform.
+  - Also through `Os.IO`: `Walkdir.DirEntry.fromPath` (every entry's `lstat`), `HiArgs`'
+    `is_one_file` (without it a lone directory root counts as one file and prints no names) and
+    the mtime of `--sort modified`, `Haystack.isDir`, `walkdirIsDir`, `Walk.next`'s `is_dir`,
+    `build`'s `is_file`, and `GitignoreBuilder.addPath` (the reader `--ignore-file` goes through)
+    instead of editing `addIgnore` alone. `Os.IO` gained `getEnvOs` (with the pure
+    `Os.environLookup`) and `isDir`.
+  - `Data.ofPath` is `Data.ofBytes (Os.encode path)`, which is `from_path`'s `to_str`-else-bytes.
+  - Left for P11.15d (not touched): names read by Lean's `readDir` from an ordinary directory, the
+    byte order of the walker's sort and of `pathCmp`, `Globset.Candidate`, the ignore files of a
+    directory with such a name (`Ignore/IO/Dir.lean`), `-L`'s `checkLoop`, `skipFilesize`,
+    `pathEquals`, `stdoutHandle`, and the `DT_UNKNOWN` limit of D-030. See PROGRESS.md session 113.
 
 ### P11.15d `[ ]` Names read from directories (option A or B)
 - Depends on: P11.15c.

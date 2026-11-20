@@ -1,5 +1,6 @@
 import Leangrep.Bstr.ByteSlice
 import Leangrep.Os
+import Leangrep.Os.IO
 import Leangrep.Core.Messages
 import Leangrep.Core.Logger
 
@@ -17,7 +18,9 @@ Deliberate differences from the Rust:
   which is Rust's type and the one `args` reports; Rust's non-Unix branch (`config.rs:164`,
   `"{line_number}: {err}"`) is not built. Every line is `decode`d, not only a bad one: a line
   that holds U+10FF80 to U+10FFFF would otherwise be taken for escapes.
-- `RIPGREP_CONFIG_PATH` is read with `IO.getEnv`, which gives a `String`.
+- `RIPGREP_CONFIG_PATH` is read with `Os.IO.getEnvOs` (`var_os`: `/proc/self/environ`, an OS
+  string, so a path that is not UTF-8 survives) and the file is opened with `Os.IO.openRead`
+  (P11.15c).
 - The two `log::debug!` lines of `args` (`config.rs:19` and `:47`) are `Logger.debug` calls with
   Rust's target, file, line and text (P11.12). The arguments are written as `{:?}` writes a
   `Vec<OsString>`, by `Logger.debugStrs`.
@@ -41,7 +44,7 @@ def parseReader (bytes : ByteArray) : Array String × Array String := Id.run do
 /-- `parse`: read the file and `parseReader` it. Rust's errors: `"{path}: {err}"` when the file
 cannot be opened, the bare error when it cannot be read (a directory opens, then fails to read). -/
 def parse (path : String) : IO (Except String (Array String × Array String)) := do
-  let handle ← match ← (IO.FS.Handle.mk path .read).toBaseIO with
+  let handle ← match ← (Os.IO.openRead path).toBaseIO with
     | .ok h => pure h
     | .error err => return .error s!"{path}: {err}"
   match ← handle.readBinToEnd.toBaseIO with
@@ -51,7 +54,7 @@ def parse (path : String) : IO (Except String (Array String × Array String)) :=
 /-- `args`: the arguments of the configuration file `RIPGREP_CONFIG_PATH` names. None when the
 variable is unset or empty; a file that cannot be read is a message and none. -/
 def args : IO (Array String) := do
-  let path ← match ← IO.getEnv "RIPGREP_CONFIG_PATH" with
+  let path ← match ← Os.IO.getEnvOs "RIPGREP_CONFIG_PATH" with
     | none =>
       Logger.debug "rg::flags::config" "crates/core/flags/config.rs" 19
         "RIPGREP_CONFIG_PATH environment variable is not set, \

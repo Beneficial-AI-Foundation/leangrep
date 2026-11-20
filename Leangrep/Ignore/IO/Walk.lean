@@ -1,6 +1,7 @@
 import Leangrep.Ignore.IO.Api
 import Leangrep.Ignore.IO.Dir
 import Leangrep.Ignore.IO.Gitignore
+import Leangrep.Os.IO
 import Leangrep.Walkdir
 
 /-!
@@ -22,6 +23,10 @@ Deliberate differences from Rust:
   -- ponytail: one `realPath` per entry when stdout is a file; an inode check needs FFI.
 - An exit event at the root matcher keeps the root, where Rust's `parent().unwrap()` panics.
   It happens only with `min_depth` (which rg never sets) and a root close to `/`.
+- A root's metadata (`walkdirIsDir`, `Walk.next`'s `is_dir`, the `is_file` of `build`) goes
+  through `Os.IO`, so a root whose name is not UTF-8 works (P11.15c); `skip_filesize`,
+  `path_equals`, `stdout_handle` and the ignore files of a directory still use Lean's
+  functions (P11.15d).
 - `DirEntry::new_raw`, `WalkParallel` and `same_file_system` are not ported (out of scope).
 -/
 namespace Leangrep.Ignore
@@ -59,9 +64,7 @@ inductive WalkEvent where
 def walkdirIsDir (dent : Walkdir.DirEntry) : IO Bool := do
   if dent.ty == .dir then return true
   if dent.ty != .symlink || dent.depth > 0 then return false
-  match ← (System.FilePath.metadata dent.path).toBaseIO with
-  | .ok md => return md.type == .dir
-  | .error _ => return false
+  Os.IO.isDir dent.path
 
 /-- `WalkEventIter`: walkdir's entries, with an `exit` event after each directory's contents. -/
 structure WalkEventIter where
@@ -167,7 +170,7 @@ partial def next (self : Walk) : IO (Option (Except Error DirEntry) × Walk) := 
     | (_, none) :: rest => return (some (.ok .stdin), { self with its := rest, it := none })
     | (path, some it) :: rest =>
       let self := { self with its := rest, it := some it }
-      if ← System.FilePath.isDir path then
+      if ← Os.IO.isDir path then
         let (ig, err) ← self.igRoot.addParents path
         let self := { self with ig }
         if let some err := err then return (some (.error err), self)
@@ -236,7 +239,7 @@ def WalkConfig.build (c : WalkConfig) (overrides : Override) (tys : Types) :
   for p in c.paths.toList.reverse do
     if p == "-" then its := (p, none) :: its
     else
-      let isFile := (← (System.FilePath.metadata p).toBaseIO) matches .ok { type := .file, .. }
+      let isFile := (← (Os.IO.metadata p).toBaseIO) matches .ok { type := .file, .. }
       let mut wd := (Walkdir.WalkDir.new p).followLinks (c.followLinks || isFile)
         |>.sortByFileName c.sortByFileName
       if let some d := c.maxDepth then wd := wd.maxDepth d

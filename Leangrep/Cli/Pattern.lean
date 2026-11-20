@@ -1,6 +1,7 @@
 import Leangrep.Bstr.Utf8
 import Leangrep.Bstr.ByteSlice
 import Leangrep.Cli.Escape
+import Leangrep.Os.IO
 
 /-!
 Port of `ripgrep/crates/cli/src/pattern.rs`: patterns from bytes, files and stdin, as `-f` (`--file`)
@@ -8,13 +9,16 @@ reads them.
 
 Deliberate differences from the Rust:
 
-- `pattern_from_os` and its test `os` are not ported: arguments and paths are `String` (D-008).
+- `pattern_from_os` and its test `os` are not ported: arguments and paths are `String` (D-008),
+  and a pattern that is not UTF-8 is refused where `HiArgs` reads it (P11.15a).
 - `patterns_from_reader` takes the bytes already read (it is pure, like the rest of the core)
   and splits them with `Bstr.ByteSlice.lines`, which gives the lines of bstr's `for_byte_line`
   (`\n` ends a line, a `\r` before it goes too, a last line without `\n` counts, an empty
   input has no line; the cases of its test `lines_without_terminator` are in suite
   `cli-pattern`). Rust stops reading at the first line that is not UTF-8; reading all of the
   input first changes nothing but how much is read before the error.
+- `patterns_from_path` opens its file with `Os.IO.openRead`, so a path that is not UTF-8 (an
+  OS string, A-18) works (P11.15c).
 - `patterns_from_path` and `patterns_from_stdin` return `Except String` in `IO`, the error
   being the `io::Error`'s message. Lean's I/O error texts differ from Rust's (D-015: error text
   is not compared); the prefixes and the order (`"{path}: {err}"` when the file cannot be
@@ -71,7 +75,7 @@ private partial def readToEnd (read : USize → IO ByteArray) (acc : ByteArray :
 
 /-- `patterns_from_path`: the patterns of a file, one per line. -/
 def patternsFromPath (path : String) : IO (Except String (Array String)) := do
-  match ← (IO.FS.Handle.mk path .read).toBaseIO with
+  match ← (Os.IO.openRead path).toBaseIO with
   | .error err => return .error s!"{path}: {err}"
   | .ok file =>
     match ← (readToEnd file.read).toBaseIO with

@@ -7,7 +7,8 @@ Rust file. Rust's `OsStr::as_bytes` is `encode`, `OsStr::to_str` is `toStr?`, an
 operating system hands over become a value by `decode`.
 
 An *OS string* is the `decode` of raw bytes. *Text* is what `toStr?` returns for it. The
-port's arguments, configuration lines and (from P11.15b on) paths are OS strings; a pattern, a
+port's arguments, configuration lines, environment variables that name a path (P11.15c) and
+(from P11.15b on) paths are OS strings; a pattern, a
 glob, a flag value is text, and the code turns the one into the other where Rust calls `to_str`
 or `into_string`.
 
@@ -65,5 +66,20 @@ def encode (s : String) : ByteArray :=
 This is not `s` itself: a valid argument with U+10FFFF in it is four escape characters in `s`,
 and one character in the result. -/
 def toStr? (s : String) : Option String := String.fromUTF8? (encode s)
+
+/-- `std::env::var_os(name)`, over the bytes of a process's environment block (the contents of
+`/proc/self/environ`: `NAME=value` entries, each ended by a NUL): the value of the first entry
+named `name`, as an OS string. `getenv` returns the first of two entries with one name, and so
+does this. An entry with no `=` is never a match. -/
+def environLookup (environ : ByteArray) (name : String) : Option String := Id.run do
+  let key := (encode name).push '='.toNat.toUInt8
+  let mut i := 0
+  while i < environ.size do
+    let mut j := i
+    while j < environ.size && environ[j]! != 0 do j := j + 1
+    if key.size ≤ j - i && environ.extract i (i + key.size) == key then
+      return some (decode (environ.extract (i + key.size) j))
+    i := j + 1
+  return none
 
 end Leangrep.Os

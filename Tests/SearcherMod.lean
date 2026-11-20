@@ -1,5 +1,6 @@
 import Leangrep.Searcher.IO
 import Tests.SearcherUtil
+import Tests.Os
 
 /-!
 Suite `searcher-mod`: the tests of `ripgrep/crates/searcher/src/searcher/mod.rs`, extra checks
@@ -96,6 +97,20 @@ def run : TestM Unit := do
   IO.FS.removeFile path
   let r ← Searcher.new.searchPath sherlock path KitchenSink.new lb
   check "io searchPath missing file" (r matches .error _)
+
+  -- P11.15c: a path that is not UTF-8 (an OS string), and one with U+10FFFF in it, are opened
+  -- through `Os.IO.openRead` (`Tests/Os.lean`'s fixture holds `foo` and `astral`).
+  Tests.Os.withFixture fun dir => do
+    let foo := RegexMatcher.new "foo"
+    let astral := RegexMatcher.new "astral"
+    for (what, name, m, exp) in [("foo\\xffbar", Tests.Os.nameFoo, foo, "1:0:foo\n\nbyte count:4\n"),
+        ("U+10FFFF", Tests.Os.nameAstral, astral, "1:0:astral\n\nbyte count:7\n"),
+        ("in d\\x80", Tests.Os.nameD ++ "/in", RegexMatcher.new "inner", "1:0:inner\n\nbyte count:6\n")] do
+      checkEq s!"io searchPath {what}"
+        (output (sink (← Searcher.new.searchPath m (Tests.Os.at_ dir name) KitchenSink.new lb))) exp
+    let r ← Searcher.new.searchPath foo (Tests.Os.at_ dir Tests.Os.nameMissing)
+      KitchenSink.new lb
+    check "io searchPath missing file (escaped)" (r matches .error _)
 
   -- The line buffer is kept between searches (P10R.3). A line of 70000 bytes grows it from
   -- 64 KiB to three times that (`ensure_capacity` adds twice the length), and it stays so.

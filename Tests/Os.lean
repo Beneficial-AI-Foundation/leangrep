@@ -255,6 +255,8 @@ def argsFallback : TestM Unit := do
 def nameFoo : String := Os.decode (bytes [0x66, 0x6F, 0x6F, 0xFF, 0x62, 0x61, 0x72])  -- foo\xffbar
 def nameD : String := Os.decode (bytes [0x64, 0x80])                                  -- d\x80
 def nameAstral : String := Os.decode (bytes [0xF4, 0x8F, 0xBF, 0xBF])                 -- U+10FFFF
+/-- A name the fixture does not hold (`m\xff`). -/
+def nameMissing : String := Os.decode (bytes [0x6D, 0xFF])
 
 /-- The fixture, made by `/bin/sh` (`printf` octal escapes make the bytes; `sh`'s command
 substitution only strips trailing newlines, and none of the names ends in one). -/
@@ -350,7 +352,7 @@ def listing (dir : String) : TestM Unit := do
   check "readDir of a missing directory is no such file or directory"
     (← failsWith (Os.IO.readDir (at_ dir "missing")) isNoEnt) ""
   check "readDir of a missing directory with an escaped name"
-    (← failsWith (Os.IO.readDir (at_ dir (Os.decode (bytes [0x6D, 0xFF])))) isNoEnt) ""
+    (← failsWith (Os.IO.readDir (at_ dir nameMissing)) isNoEnt) ""
   check "readDir of a file is an error" (← failsWith (Os.IO.readDir (at_ dir "ok")) anyError) ""
   check "readDir of a path with a NUL is invalid, not cut short"
     (← failsWith (Os.IO.readDir (at_ dir "big\x00x")) isInvalid) ""
@@ -394,7 +396,7 @@ def opening (dir : String) : TestM Unit := do
   -- Errors.
   check "openRead of a missing file (ordinary name)" (← failsWith (Os.IO.openRead (at_ dir "missing")) isNoEnt) ""
   check "openRead of a missing file (escaped name)"
-    (← failsWith (Os.IO.openRead (at_ dir (Os.decode (bytes [0x6D, 0xFF])))) isNoEnt) ""
+    (← failsWith (Os.IO.openRead (at_ dir nameMissing)) isNoEnt) ""
   check "openRead of a missing file in a directory that is not UTF-8"
     (← failsWith (Os.IO.openRead (at_ (at_ dir nameD) "missing")) isNoEnt) ""
   check "openRead of a path with a NUL is invalid, not cut short"
@@ -436,7 +438,7 @@ def metadataTests (dir : String) : TestM Unit := do
   check "metadata of a dangling link is no such file or directory"
     (← failsWith (Os.IO.metadata (at_ dir "dangling")) isNoEnt) ""
   check "metadata of a missing name (escaped)"
-    (← failsWith (Os.IO.metadata (at_ dir (Os.decode (bytes [0x6D, 0xFF])))) isNoEnt) ""
+    (← failsWith (Os.IO.metadata (at_ dir nameMissing)) isNoEnt) ""
   check "symlinkMetadata of a missing name" (← failsWith (Os.IO.symlinkMetadata (at_ dir "missing")) isNoEnt) ""
   check "metadata of a path with a NUL" (← failsWith (Os.IO.metadata (at_ dir "ok\x00x")) isInvalid) ""
   check "symlinkMetadata of a path with a NUL" (← failsWith (Os.IO.symlinkMetadata (at_ dir "ok\x00x")) isInvalid) ""
@@ -457,8 +459,20 @@ def realPathTests (dir : String) : TestM Unit := do
     ((Os.encode root) ++ bytes [0x2F, 0x64, 0x80])
   check "realPath of a dangling link" (← failsWith (Os.IO.realPath (at_ dir "dangling")) isNoEnt) ""
   check "realPath of a missing name (escaped)"
-    (← failsWith (Os.IO.realPath (at_ dir (Os.decode (bytes [0x6D, 0xFF])))) isNoEnt) ""
+    (← failsWith (Os.IO.realPath (at_ dir nameMissing)) isNoEnt) ""
   check "realPath of a path with a NUL" (← failsWith (Os.IO.realPath (at_ dir "ok\x00x")) isInvalid) ""
+
+/-- `Path::is_dir`: true for a directory and for a link to one, whatever the name; false for a
+file, a dangling link, a missing name and the empty path. -/
+def isDirTests (dir : String) : TestM Unit := do
+  for (n, expected) in [(nameD, true), ("lnk", true), ("big", true), ("empty", true),
+      ("ok", false), (nameFoo, false), (nameAstral, false), ("oklink", false),
+      ("dangling", false), ("missing", false), ("", false)] do
+    let p := if n.isEmpty then "" else at_ dir n
+    checkEq s!"isDir {repr n}" (← Os.IO.isDir p) expected
+  checkEq "isDir through the link to d\\x80" (← Os.IO.isDir (at_ (at_ dir "lnk") "in")) false
+  checkEq "isDir of a path with a NUL" (← Os.IO.isDir (at_ dir "big\x00x")) false
+  checkEq "isDir of a missing name (escaped)" (← Os.IO.isDir (at_ dir nameMissing)) false
 
 def osLayer : TestM Unit := do
   withFixture fun dir => do
@@ -466,6 +480,53 @@ def osLayer : TestM Unit := do
     opening dir
     metadataTests dir
     realPathTests dir
+    isDirTests dir
+
+/-! ### Environment variables as OS strings (P11.15c) -/
+
+/-- An environment block: the entries, each ended by a NUL. -/
+def environ (entries : List ByteArray) : ByteArray :=
+  entries.foldl (fun acc e => acc ++ e ++ bytes [0]) .empty
+
+/-- `Os.environLookup`: the first entry of the name, its value as an OS string, `=` required, the
+name matched whole, and a last entry that has no NUL. -/
+def environLookupTests : TestM Unit := do
+  let n := "RIPGREP_CONFIG_PATH"
+  let e := fun (s : String) => s.toUTF8
+  let env := environ [e "A=1", e "RIPGREP_CONFIG_PATHX=nope", e "RIPGREP_CONFIG_PATH",
+    e "XRIPGREP_CONFIG_PATH=nope", e "B=", bytes ([0x52, 0x49, 0x50, 0x47, 0x52, 0x45, 0x50]),
+    e (n ++ "=a") ++ bytes [0xFF, 0x62], e (n ++ "=second")]
+  checkEq "environLookup: the first entry of the name, bytes escaped" (Os.environLookup env n)
+    (some ("a" ++ escs [0xFF] ++ "b"))
+  checkEq "environLookup: an empty value is some empty" (Os.environLookup env "B") (some "")
+  checkEq "environLookup: a name with no entry" (Os.environLookup env "C") none
+  checkEq "environLookup: a name that is only a prefix" (Os.environLookup env "RIPGREP_CONFIG") none
+  checkEq "environLookup: an entry with no `=`" (Os.environLookup (environ [e "NOEQ"]) "NOEQ") none
+  checkEq "environLookup: an entry that is the name and `=` only"
+    (Os.environLookup (environ [e "X="]) "X") (some "")
+  checkEq "environLookup: last entry without a NUL" (Os.environLookup (e "A=1\x00B=22") "B") (some "22")
+  checkEq "environLookup: an empty block" (Os.environLookup .empty "A") none
+  checkEq "environLookup: empty entries between NULs" (Os.environLookup (e "\x00\x00A=3\x00") "A") (some "3")
+  -- A value holding U+10FFFF as UTF-8 is four escapes (an OS string), as `decode` makes it.
+  checkEq "environLookup: valid U+10FFFF is four escapes"
+    (Os.environLookup (environ [e "P=" ++ bytes [0xF4, 0x8F, 0xBF, 0xBF]]) "P")
+    (some (escs [0xF4, 0x8F, 0xBF, 0xBF]))
+  -- `=` inside the value belongs to the value; a later duplicate is not seen.
+  checkEq "environLookup: `=` in the value" (Os.environLookup (environ [e "K=a=b"]) "K") (some "a=b")
+  checkEq "environLookup: a duplicate gives the first"
+    (Os.environLookup (environ [e "K=1", e "K=2"]) "K") (some "1")
+
+/-- `getEnvOs` reads `/proc/self/environ`, which for a test is the driver's own environment:
+ASCII values agree with `IO.getEnv`, and an unset name is `none`. -/
+def getEnvOsTests : TestM Unit := do
+  for name in ["PATH", "HOME", "LEANGREP_SURELY_UNSET_VARIABLE", "PWD"] do
+    let os : Option String ← Os.IO.getEnvOs name
+    match ← IO.getEnv name with
+    | none => checkEq s!"getEnvOs {name} (unset)" os (none : Option String)
+    | some s =>
+      -- A value that is not ASCII could differ in U+FFFD; the ones here are paths of this machine.
+      if s.all (fun (c : Char) => c.toNat < 128) then checkEq s!"getEnvOs {name} = IO.getEnv" os (some s)
+      else check s!"getEnvOs {name} is set" os.isSome ""
 
 def run : TestM Unit := do
   roundTripTests
@@ -476,5 +537,7 @@ def run : TestM Unit := do
   toStr
   argsFallback
   osLayer
+  environLookupTests
+  getEnvOsTests
 
 end Tests.Os
