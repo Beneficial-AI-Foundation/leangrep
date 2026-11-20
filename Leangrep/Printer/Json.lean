@@ -13,6 +13,9 @@ Deliberate differences from Rust:
 - Time: `begin` and `finish` take the time as an argument, and the `Sink` instance reads it from
   a `MonadClock` (`Printer/Stats.lean`, DECISIONS.md PR-4), where Rust calls `Instant::now()`.
 - The writes go straight to the printer's `CounterWriter` (Rust's `io::Write`): none can fail.
+  A write updates the sink as `{ self with json := self.json.writeMessage msg }`, which the
+  compiler does in place while the sink is unique (the searcher's `callSink` sees to that), so
+  the output so far is not copied (P12.2).
 - `SubMatches` (an enum that avoids an allocation for one match) is an `Array Jsont.SubMatch`.
 - `binary_data` only logs in Rust; logging is not ported, so it does nothing. `finish` reads the
   binary offset from its argument, as Rust's does.
@@ -58,9 +61,6 @@ def sink {M : Type} (self : JSON) (matcher : M) : JSONSink M :=
 def sinkWithPath {M : Type} (self : JSON) (matcher : M) (path : String) : JSONSink M :=
   { matcher, json := self, path := some path }
 
--- ponytail: callers write `{ self with json := self.json.writeMessage msg }`, so the writer
--- is shared during the write and the whole output so far is copied per message: quadratic in
--- one file's output (P12.1). Take the `JSON` value out of the sink first (P12.2).
 /-- `write_message`: the message, then a line break. -/
 def writeMessage (self : JSON) (message : Jsont.Message) : JSON :=
   { self with wtr := self.wtr.write (message.toBytes.push '\n'.toUInt8) }

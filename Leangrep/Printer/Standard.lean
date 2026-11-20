@@ -30,7 +30,9 @@ Deliberate differences from Rust:
   `finish` reads it before it writes the binary message, so that time is not counted.
 - `StandardImpl`'s writes run in `W`, a state over the printer's `CounterWriter` (Rust's
   `RefCell`), with `Except` for the matcher's errors and the stubs. A sink event runs one and
-  stores the writer back in the sink's `Standard`.
+  stores the writer back in the sink's `Standard`. `withWriter` takes the writer out of the
+  sink before it builds the `StandardImpl`, so that the output so far is not shared, and so not
+  copied, while the event writes (P12.2).
 - `StandardImpl`'s field `sink` is `printerSink`: its method `sink` takes the name.
 - `u64` offsets and counts are `Nat` (D-021).
 -/
@@ -522,12 +524,14 @@ variable {M Caps MErr : Type} [Matcher M Caps MErr] [Matcher.Captures Caps] [ToS
 
 def hasMatch (self : StandardSink M) : Bool := self.matchCount > 0
 
--- ponytail: `f` is built from `self`, so the writer is shared while it runs and its first
--- write copies all of the file's output so far: quadratic in one file's output (P12.1
--- measured 172.6 s for `-n -v` over 15 MB). Take the writer out of `self` first (P12.2).
-/-- Run `f` on the printer's writer, keeping what it wrote. -/
-def withWriter (self : StandardSink M) (f : W Unit) : Except SinkError (StandardSink M) := do
-  let ((), wtr) ← f.run self.standard.wtr
+/-- Run `f` on the printer's writer, keeping what it wrote. `f` gets the sink with the writer
+taken out, so the writer is not shared while `f` writes (it would copy all of the file's output
+so far otherwise; P12.2). -/
+def withWriter (self : StandardSink M) (f : StandardSink M → W Unit) :
+    Except SinkError (StandardSink M) := do
+  let wtr := self.standard.wtr
+  let self := { self with standard := { self.standard with wtr := default } }
+  let ((), wtr) ← (f self).run wtr
   return { self with standard := { self.standard with wtr } }
 
 /-- Store in the printer the matches in `bytes[range]`, relative to the range's start, if
@@ -571,7 +575,7 @@ def matched (self : StandardSink M) (searcher : Searcher) (mat : SinkMatch) :
     | none => self
   if searcher.binaryDetection.convertByte.isSome && self.binaryByteOffset.isSome then
     return (false, self)
-  let self ← self.withWriter (StandardImpl.fromMatch searcher self mat).sink
+  let self ← self.withWriter fun s => (StandardImpl.fromMatch searcher s mat).sink
   return (true, self)
 
 def context (self : StandardSink M) (searcher : Searcher) (ctx : SinkContext) :
@@ -584,12 +588,12 @@ def context (self : StandardSink M) (searcher : Searcher) (ctx : SinkContext) :
     else pure self
   if searcher.binaryDetection.convertByte.isSome && self.binaryByteOffset.isSome then
     return (false, self)
-  let self ← self.withWriter (StandardImpl.fromContext searcher self ctx).sink
+  let self ← self.withWriter fun s => (StandardImpl.fromContext searcher s ctx).sink
   return (true, self)
 
 def contextBreak (self : StandardSink M) (searcher : Searcher) :
     Except SinkError (Bool × StandardSink M) := do
-  return (true, ← self.withWriter (StandardImpl.new searcher self).writeContextSeparator)
+  return (true, ← self.withWriter fun s => (StandardImpl.new searcher s).writeContextSeparator)
 
 def binaryData (self : StandardSink M) (_searcher : Searcher) (binaryByteOffset : Nat) :
     Except SinkError (Bool × StandardSink M) :=
@@ -606,7 +610,8 @@ def begin (self : StandardSink M) (_searcher : Searcher) (now : Nat) :
 def finish (self : StandardSink M) (searcher : Searcher) (finish : SinkFinish) (now : Nat) :
     Except SinkError (StandardSink M) := do
   let self ← match self.binaryByteOffset with
-    | some offset => self.withWriter ((StandardImpl.new searcher self).writeBinaryMessage offset)
+    | some offset =>
+      self.withWriter fun s => (StandardImpl.new searcher s).writeBinaryMessage offset
     | none => pure self
   match self.stats with
   | none => return self

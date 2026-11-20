@@ -3481,7 +3481,7 @@ PR-7 and PR-8).
   Repeat or batch short cases before ranking their hot functions. A timeout, profiler error or
   output mismatch leaves the measurement incomplete.
 
-### P12.2 `[ ]` Printers: append without copying the output so far
+### P12.2 `[x]` Printers: append without copying the output so far
 
 Finding 1 of P12.1. `StandardSink.withWriter` runs an action built from the same sink that
 owns the writer. `JSONSink` writes through record updates that keep the original JSON printer
@@ -3505,6 +3505,16 @@ live. Both can copy the accumulated output on the first append of each event.
   The scaling check covers writer growth. Record peak RSS
   because D-005 buffers each file's output. Printer suites and difftests pass, including
   colour, context, binary messages, replacement and stats.
+- **Done in session 120** (2026-11-20; PROGRESS.md has the numbers). A second cause, which the
+  text above misses, was in the searcher: `Searcher/Core.lean`'s `callSink` and `finish` kept
+  the core, and so the sink, live while the sink method ran, so every printer's output was
+  shared at every event. `callSink` now takes the core apart first; with only that fixed, JSON
+  was already linear, so its writer is not threaded (its in-place `{ self with json := ... }`
+  is enough). `withWriter` takes the writer out before it builds the `StandardImpl`. Summary is
+  unchanged (it writes once per file). `one_invert` 179.8 s before and 6.2 s after
+  (`bench.sh -n 3 -t 300`, both `ok`); the 8 MB / 2 MB ratios are 4.3 (`-n -v`) and 4.5
+  (`--json -v`); outputs agree with rg (JSON normalised); `lean_copy_sarray` is 0.2% of
+  `one_invert`'s profile, so the original line (under 2%) holds too.
 
 ### P12.3 `[ ]` PikeVM: reuse storage in the per-byte loop
 

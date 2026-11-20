@@ -2,7 +2,7 @@
 
 A port of [ripgrep](https://github.com/BurntSushi/ripgrep) 15.2.0 from Rust to Lean 4.
 
-**Status (2026-11-20, P12.1):** the core tier works (PLAN.md Phases 1 to 10R)
+**Status (2026-11-20, P12.2):** the core tier works (PLAN.md Phases 1 to 10R)
 and so does every later-tier feature of SCOPE.md (Phase 11, P11.1 to P11.15): the `leangrep`
 binary searches files and directories like `rg -j1 --no-mmap` for the 91 core and later flags,
 including UTF-16 BOM transcoding and file names and arguments that are not valid UTF-8, checked
@@ -11,7 +11,8 @@ against rg 15.2.0 by `scripts/difftest.sh`. The 13 skip-tier flags (PCRE2, `--en
 NFA and the DFA engines are ported (Phases 14 to 16). All 333 of ripgrep's `rgtest!` cases are
 accounted for (TESTING.md section 5): 299 ported, 34 not applicable, 0 waiting. Phase 11 is done.
 Phase 12 (performance) has started: on a 15.6 MB corpus a search takes 160 to 1,200 times rg's
-time (P12.1, `scripts/bench.sh`), and PLAN.md lists the tasks its profiles call for. PROGRESS.md
+time (P12.1, `scripts/bench.sh`), and PLAN.md lists the tasks its profiles call for. P12.2 made
+printing linear in the output (`-n -v` over 15.6 MB: 180 s before, 6.2 s after). PROGRESS.md
 has the state after each session.
 
 The goal is a Lean 4 executable whose output matches `rg` for the features in scope, written

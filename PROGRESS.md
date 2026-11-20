@@ -17,15 +17,6 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 (P10R.10). P12.1 (session 118) measured them: each note says what its profiles showed and
 which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that script.
 
-- **Printer output copied per sink call (P6.1, P11.8b; found by P12.1).** The standard
-  printer's `withWriter` runs a `StandardImpl` that holds the sink on the sink's own writer,
-  and the JSON sink writes through `{ self with json := self.json.writeMessage msg }`; either
-  way the output `ByteArray` is shared during the write, so each sink call copies all the
-  output of the file so far. Quadratic in one file's output: `one_invert` (`-n -v` over 15.6
-  MB) took 172.6 s against rg's 0.074 s; on a 2 MB slice `lean_copy_sarray` was 58% (`-n -v`)
-  and 71.5% (`--json -v`) of the samples. PLAN.md P12.2. Markers:
-  `Leangrep/Printer/Standard.lean` (`withWriter`), `Leangrep/Printer/Json.lean` (`writeMessage`).
-
 - **Walker stats (P8.5).** `Walkdir.lean` takes each entry's file type from an `lstat`
   (`symlinkMetadata`) where Rust reads `d_type` from `readdir`, and reads a whole directory
   when it is pushed. With `skipStdout` and stdout a file, every entry costs a `realPath`
@@ -114,6 +105,11 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   after that file's search ends (D-005), so memory grows with one file's output and a long
   stdin stream prints nothing until its end. Upgrade path in D-005 (a flushing wrapper sink
   in the I/O layer). Marker: `Leangrep/Printer/Api.lean` (`Output`).
+  P12.2 (session 120) measured peak RSS (`/usr/bin/time -f %M`) on the first 2,000,000 and
+  8,000,000 bytes of `.lake/bench/one.txt` with the pattern `zzzzqqqq`: `-n -v` 26.5 and
+  34.7 MB (2.3 and 12.0 MB printed), `--json -v` 54.6 and 308.7 MB (15.4 and 147.1 MB
+  printed), `--json --passthru` 55.6 and 445.3 MB (15.5 and 148.3 MB printed). So about 2 to
+  3 times one file's output, from the buffer's doubling growth and the copy made when it grows.
 - **Parent-matcher cache (P1.7).** dir.rs keeps the compiled matchers of parent directories in
   a map shared by every clone of the root matcher, so `rg pat a/x a/y` reads the ignore files
   of `a`'s parents once. The contract (`DirApi.addParents`) returns a new matcher and has no
@@ -6485,3 +6481,111 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   2,562 passed and 0 failed. `scripts/lint.sh` printed `lint: ok`.
   `bash -n scripts/bench.sh` and `git diff --check` passed.
 - Next: P12.2 and P12.3. No Phase 12 implementation task was closed in this review.
+
+
+### Session 120: 2026-11-20: P12.2 Printers: append without copying the output so far
+
+- Did:
+  - **Two causes, one more than PLAN.md named.** The generated C showed that the compiler
+    already updates a structure in place (`{ s with f := g s.f }` projects every field, then
+    reuses the cell when it is unique: `CounterWriter.write` in `.lake/build/ir/`), so a copy
+    needs a real second holder. There were two:
+    1. **The searcher held the sink during every sink call** (`Leangrep/Searcher/Core.lean`,
+       not on P12.2's Files line). `callSink` read the core with `get` and kept it to store the
+       new sink after the call, so the old core, and the sink and printer output in it, was
+       live while the sink ran; `finish` did the same. That alone made JSON quadratic: with it
+       fixed and nothing else changed, `--json -v` on 2 MB went from 10.27 s to 1.73 s and
+       scaled 4.5 times for 4 times the input. Now `callSink` takes the core apart by its 14
+       fields before the call and rebuilds it after (`S` has no `Inhabited`, so no default can
+       be left in place), and `finish` goes through it. A `let c ← get` kept past a sink call
+       re-creates the alias, so `sinkMatched` and `sinkContext` build the `SinkMatch` and
+       `SinkContext` before the closure (it captured `c`), `afterContextByLine` reads
+       `invertMatch` before its loop, `matchByLineSlow`'s last test reads `(← get)`, and
+       `detectBinary` reads the quit flag before `binaryData`. The module header says why.
+       This is internal to the searcher (rule 4 allows it); no signature changed.
+    2. **`StandardSink.withWriter`** ran an action built from the sink that owned the writer.
+       It now takes `StandardSink M → W Unit`, takes the writer out (leaving `default`),
+       builds the action from the emptied sink, and puts the writer back. Its four callers
+       (`matched`, `context`, `contextBreak`, `finish`'s binary message) pass a function.
+       Nothing under `StandardImpl` reads the sink's writer (checked with grep): it writes
+       through the `W` state.
+  - **JSON needed no threading of its writer** (P12.2 asks for it as the means; the aim is
+    exclusive ownership). With the searcher fixed, `JSONSink`'s
+    `{ self with json := self.json.writeMessage msg }` updates in place; the profile below
+    shows no copy of the output at a message boundary. Its `ponytail:` marker is gone and its
+    header says why the update is safe. JSON's byte count is still read before the end message.
+  - **Summary unchanged**: it writes only in `finish`, once per file, and `-c -v` scaled 4.0
+    times at P12.1 and 4.0 times now (0.751 s and 3.016 s).
+  - The two `ponytail:` markers of the note are removed, and the note "Printer output copied per
+    sink call" with them. "Output held per file" gained the peak RSS.
+- Measured. Binaries: before = `3fb9d98` (the code of P12.1), after = this commit's code;
+  inputs: the first 2,000,000 and 8,000,000 bytes of `.lake/bench/one.txt` (`head -c`),
+  stdout to `/dev/null`, `env -i`, `-j1 --no-mmap`, one run each, pattern `zzzzqqqq`:
+
+  | flags | before 2 MB | before 8 MB | after 2 MB | after 8 MB | after ratio |
+  |---|---|---|---|---|---|
+  | `-n -v` | 1.909 | 66.098 | 0.784 | 3.381 | 4.31 |
+  | `--json -v` | 10.275 | killed after ~8 min | 1.726 | 7.850 | 4.55 |
+  | `-n --passthru` (context events) | | | 0.825 | 3.216 | 3.90 |
+  | `--json --passthru` | | | 0.886 | 3.783 | 4.27 |
+  | `-c -v` (summary) | | | 0.751 | 3.016 | 4.02 |
+
+  (`--json -v` with only the searcher fixed: 1.726 and 7.850; `-n -v` with only the searcher
+  fixed: 1.954 and 71.130, which is how the two causes were told apart.)
+  Output: for each of the four printing commands on both sizes, rg and leangrep agree on
+  stdout and exit code, the JSON ones after difftest's `normalise` (copied into a scratch
+  script). Peak RSS in PROGRESS.md "Output held per file".
+- Profiles (fresh, this binary, 1,000 samples a second):
+  - `scripts/bench.sh -n 1 -p one_invert`: 6,262 samples (6.29 s); `lean_copy_sarray` 15
+    cumulative (0.2%), `lean_byte_array_copy_slice` 40 (0.6%), memcpy (shown as
+    `_dl_mcount_wrapper`) 21 (0.3%). The printer is 6.5% (`StandardSink.matched` 409); the
+    PikeVM is the rest (P12.3).
+  - `-n -v` on 8 MB: 3,343 samples, `lean_copy_sarray` 11 (0.3%).
+  - `--json -v` on 8 MB: 7,629 samples; `lean_copy_sarray` 163 (2.1%), of which 40 under
+    `CounterWriter.write` (capacity growth when the output doubles) and the rest building each
+    message (`Jsont.Message.toBytes`, `pathBytes`); `lean_byte_array_copy_slice` 742 (9.7%),
+    of which 581 under `recordMatches` / `findIterAtInContext` (the per-line sub-slice copies,
+    PR-8) and 54 under `CounterWriter.write` (the append itself). Nothing copies the output
+    so far per message: that would be quadratic, and the scaling is 4.5.
+- `scripts/bench.sh -n 3 -t 300` (fastest of 3; corpus 746 files / 15,658,615 bytes and
+  15,593,146 bytes, as session 118; every line `ok`). The script labels both binaries with
+  `git` HEAD (`3fb9d98`): "before" is that commit built, "after" is this commit's code built
+  on it. Case prefixes `one_invert one_every_line one_dense one_literal tree_literal`:
+
+  | case | rg | before | after | after / before |
+  |---|---|---|---|---|
+  | `one_invert` | 0.074 | 179.828 | 6.174 | 0.034 |
+  | `one_every_line` | 0.031 | 1.876 | 1.812 | 0.97 |
+  | `one_dense` | 0.008 | 5.318 | 5.436 | 1.02 |
+  | `one_literal` | 0.005 | 5.321 | 5.378 | 1.01 |
+  | `one_literal_casei` | 0.006 | 5.514 | 5.667 | 1.03 |
+  | `one_literal_word` | 0.006 | 7.282 | 7.092 | 0.97 |
+  | `tree_literal` | 0.015 | 5.372 | 5.596 | 1.04 |
+  | `tree_literal_pipe` | 0.013 | 5.510 | 5.772 | 1.05 |
+  | `tree_literal_casei` | 0.015 | 5.715 | 5.832 | 1.02 |
+
+  Only `one_invert` prints much; the rest are PikeVM-bound with few sink calls and move by
+  -3% to +5%, in both directions, which is the spread of repeated runs of one binary seen in
+  session 118 (within 5%). The core's rebuild after a sink call (14 fields) is in `callSink`'s
+  own time: 2 of `one_invert`'s 6,262 samples, where every line is a sink call.
+- Tests:
+  - `lake build`: `Build completed successfully (378 jobs).`
+  - `lake test`: 50 suites, 169,696 passed, 0 failed, 2,846 skipped (as session 119), no
+    `FAIL` line; `printer-standard: 120 passed`, `printer-json: 184 passed`,
+    `printer-summary: 37 passed`, `printer-color: 122 passed`, `searcher-mod: 32 passed`.
+  - `scripts/difftest.sh`: `difftest: 2562 passed, 0 failed` (colour, context, binary,
+    replacement, stats and JSON cases included).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done / deviations:
+  - `Leangrep/Searcher/Core.lean` changed though P12.2's Files line does not name it: it was
+    the cause the task's text missed (PLAN.md P12.2's note says so). JSON's writer is not
+    threaded through begin, match, context and end, as P12.2's text suggests: the profile shows
+    it is not needed.
+  - P12.2's "done when" was rewritten by session 119 under PR-7, which is still `proposed`.
+    Both the original line (session 118) and the rewritten one are met: the original's
+    `lean_copy_sarray` under 2% of `one_invert` (0.2%) and the rewritten one's output check,
+    RSS and `-n 3` timing.
+- Stubs: none. Performance notes: "Printer output copied per sink call" removed (fixed);
+  "Output held per file" gained the RSS numbers.
+- Next: **P12.3** (PikeVM: reuse storage in the per-byte loop). Q-11 and Q-15 are still open;
+  PR-7 and PR-8 await the user.

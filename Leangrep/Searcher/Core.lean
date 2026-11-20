@@ -18,6 +18,10 @@ Deliberate differences from Rust:
   `while let Some(line) = stepper.next_match(buf)` is `for line in stepper.matches buf`
   (`Lines.lean`), which holds that fuel.
 - `Range` is `Matcher.Match`, as in Rust.
+- Rust lends the sink as `&mut`; here it is a value in the core, and a sink call must be its
+  only holder, or the printer's output it carries is copied whole on every call (P12.2).
+  So `callSink` takes the core apart before the call, and no `let c ← get` is kept past a
+  call that reaches the sink: what a sink event needs is read into a value first.
 -/
 namespace Leangrep.Searcher
 
@@ -81,14 +85,17 @@ def isLineByLineFast (self : Core M S) : Bool := Id.run do
     if nonMatching.contains self.config.lineTerm.asByte then return true
   return false
 
-/-- Call a sink method and keep the sink's new value. -/
-private def callSink (f : S → Searcher → m (Except SinkError (Bool × S))) :
-    CoreM M S m Bool := do
-  let c ← get
-  let r : Except SinkError (Bool × S) ← monadLift (f c.sink c.searcher)
-  match r with
-  | .ok (keepGoing, sink) => modify ({ · with sink }); pure keepGoing
-  | .error e => throw e
+/-- Call a sink method and keep the sink's new value. The core is taken apart first, so that
+nothing else holds the sink while the method runs: a printer's sink would otherwise copy all of
+its output on every call. -/
+private def callSink (f : S → Searcher → m (Except SinkError (α × S))) : CoreM M S m α :=
+  fun c => match c with
+  | { searcher, matcher, sink, binary, pos, absoluteByteOffset, binaryByteOffset, lineNumber,
+      lastLineCounted, lastLineVisited, afterContextLeft, hasSunk, hasMatched, count } =>
+    (ExceptT.mk (f sink searcher)).map fun (a, sink) =>
+      (a, { searcher, matcher, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
+            lineNumber, lastLineCounted, lastLineVisited, afterContextLeft, hasSunk, hasMatched,
+            count })
 
 /-- A matcher result, its error turned into a message. -/
 private def liftMatcher (r : Except MErr α) : CoreM M S m α :=
@@ -124,13 +131,9 @@ def find (slice : ByteArray) : CoreM M S m (Option Match) := do
 
 def begin : CoreM M S m Bool := callSink Sink.begin
 
-def finish (byteCount : Nat) (binaryByteOffset : Option Nat) : CoreM M S m Unit := do
-  let c ← get
-  let r : Except SinkError S ←
-    monadLift (Sink.finish c.sink c.searcher { byteCount, binaryByteOffset } : m _)
-  match r with
-  | .ok sink => set { c with sink }
-  | .error e => throw e
+def finish (byteCount : Nat) (binaryByteOffset : Option Nat) : CoreM M S m Unit :=
+  callSink fun s se =>
+    (·.map ((), ·)) <$> (Sink.finish s se { byteCount, binaryByteOffset } : m _)
 
 private def countLines (buf : ByteArray) (upto : Nat) : CoreM M S m Unit := modify fun c =>
   match c.lineNumber with
@@ -168,9 +171,11 @@ def detectBinary (buf : ByteArray) (range : Match) : CoreM M S m Bool := do
   match memchr binaryByte buf range.start range.end with
   | none => return false
   | some offset =>
+    -- Read before the sink call, so that `c` does not hold the sink during it.
+    let quit := c.config.binary.quitByte.isSome
     modify ({ · with binaryByteOffset := some offset })
     if !(← binaryData offset) then return true
-    return c.config.binary.quitByte.isSome
+    return quit
 
 /-- Rust's `self.binary && self.detect_binary(buf, range)?`, short-circuiting. -/
 private def binaryStop (buf : ByteArray) (range : Match) : CoreM M S m Bool := do
@@ -188,9 +193,10 @@ private def sinkMatched (buf : ByteArray) (range : Match) : CoreM M S m Bool := 
   if !(← sinkBreakContext range.start) then return false
   countLines buf range.start
   let c ← get
-  let keepGoing ← callSink fun s se => Sink.matched s se {
+  let mat : SinkMatch := {
     lineTerm := c.config.lineTerm, absoluteByteOffset := c.absoluteByteOffset + range.start,
     lineNumber := c.lineNumber, buffer := buf, bytesRangeInBuffer := range }
+  let keepGoing ← callSink fun s se => Sink.matched s se mat
   if !keepGoing then return false
   modify fun c => { c with
     lastLineVisited := range.end, afterContextLeft := c.config.afterContext, hasSunk := true }
@@ -207,9 +213,10 @@ private def sinkContext (buf : ByteArray) (range : Match) (kind : SinkContextKin
   if ← binaryStop buf range then return false
   countLines buf range.start
   let c ← get
-  let keepGoing ← callSink fun s se => Sink.context s se {
+  let ctx : SinkContext := {
     bytes := buf.extract range.start range.end, kind,
     absoluteByteOffset := c.absoluteByteOffset + range.start, lineNumber := c.lineNumber }
+  let keepGoing ← callSink fun s se => Sink.context s se ctx
   if !keepGoing then return false
   modify fun c => { c with lastLineVisited := range.end, hasSunk := true }
   return true
@@ -243,11 +250,12 @@ def afterContextByLine (buf : ByteArray) (upto : Nat) : CoreM M S m Bool := do
   let c ← get
   if c.afterContextLeft == 0 then return true
   let exceededMatchLimit := c.hasExceededMatchLimit
+  let invertMatch := c.config.invertMatch
   let stepper := LineStep.new c.config.lineTerm.asByte c.lastLineVisited upto
   for line in stepper.matches buf do
     -- Past the match limit, a matching line still ends the after context as a match.
     let isMatchLine ← if exceededMatchLimit then
-        (· != c.config.invertMatch) <$> isMatch (buf.extract line.start line.end)
+        (· != invertMatch) <$> isMatch (buf.extract line.start line.end)
       else pure false
     if isMatchLine then
       let afterContextLeft := (← get).afterContextLeft
@@ -287,7 +295,8 @@ private def matchByLineSlow (buf : ByteArray) : CoreM M S m Bool := do
       if !(← sinkAfterContext buf line) then return false
     else if c.config.passthru then
       if !(← sinkOtherContext buf line) then return false
-    if c.config.stopOnNonmatch && !success && (← get).hasMatched then return false
+    -- `(← get)`, not `c`: holding `c` past the sink calls above would share the sink.
+    if (← get).config.stopOnNonmatch && !success && (← get).hasMatched then return false
   return true
 
 private def findByLineFast (buf : ByteArray) : CoreM M S m (Option Match) := do
