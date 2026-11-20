@@ -106,10 +106,11 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   stdin stream prints nothing until its end. Upgrade path in D-005 (a flushing wrapper sink
   in the I/O layer). Marker: `Leangrep/Printer/Api.lean` (`Output`).
   P12.2 (session 120) measured peak RSS (`/usr/bin/time -f %M`) on the first 2,000,000 and
-  8,000,000 bytes of `.lake/bench/one.txt` with the pattern `zzzzqqqq`: `-n -v` 26.5 and
-  34.7 MB (2.3 and 12.0 MB printed), `--json -v` 54.6 and 308.7 MB (15.4 and 147.1 MB
-  printed), `--json --passthru` 55.6 and 445.3 MB (15.5 and 148.3 MB printed). So about 2 to
-  3 times one file's output, from the buffer's doubling growth and the copy made when it grows.
+  8,000,000 bytes of `.lake/bench/one.txt` with the pattern `zzzzqqqq`: `-n -v` 26,584 and
+  34,676 KiB (2,333,199 and 12,025,630 bytes printed), `--json -v` 54,572 and 308,744 KiB
+  (15,399,667 and 147,116,278 bytes), `--json --passthru` 55,640 and 445,336 KiB (15,514,427
+  and 148,298,192 bytes). So about 2 to 3 times one file's output on the large slice, from the
+  buffer's doubling growth and the copy made when it grows.
 - **Parent-matcher cache (P1.7).** dir.rs keeps the compiled matchers of parent directories in
   a map shared by every clone of the root matcher, so `rg pat a/x a/y` reads the ignore files
   of `a`'s parents once. The contract (`DirApi.addParents`) returns a new matcher and has no
@@ -6520,21 +6521,28 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     sink call" with them. "Output held per file" gained the peak RSS.
 - Measured. Binaries: before = `3fb9d98` (the code of P12.1), after = this commit's code;
   inputs: the first 2,000,000 and 8,000,000 bytes of `.lake/bench/one.txt` (`head -c`),
-  stdout to `/dev/null`, `env -i`, `-j1 --no-mmap`, one run each, pattern `zzzzqqqq`:
+  stdout to `/dev/null`, `env -i`, `-j1 --no-mmap`, pattern `zzzzqqqq` unless the row says
+  otherwise. "After" is the committed binary, fastest of 3 runs for the first three rows and
+  one run for the others; "before" is one run (the 8 MB JSON run was killed after about 8
+  minutes), except the `-C1` row, fastest of 3:
 
   | flags | before 2 MB | before 8 MB | after 2 MB | after 8 MB | after ratio |
   |---|---|---|---|---|---|
-  | `-n -v` | 1.909 | 66.098 | 0.784 | 3.381 | 4.31 |
-  | `--json -v` | 10.275 | killed after ~8 min | 1.726 | 7.850 | 4.55 |
+  | `-n -v` | 1.909 | 66.098 | 0.762 | 3.294 | 4.32 |
+  | `--json -v` | 10.275 | > 480 | 1.697 | 7.650 | 4.51 |
+  | `-n -C1 e` (matches, context, `--` breaks) | 1.107 | 6.862 | 0.508 | 2.209 | 4.35 |
   | `-n --passthru` (context events) | | | 0.825 | 3.216 | 3.90 |
   | `--json --passthru` | | | 0.886 | 3.783 | 4.27 |
   | `-c -v` (summary) | | | 0.751 | 3.016 | 4.02 |
 
-  (`--json -v` with only the searcher fixed: 1.726 and 7.850; `-n -v` with only the searcher
-  fixed: 1.954 and 71.130, which is how the two causes were told apart.)
-  Output: for each of the four printing commands on both sizes, rg and leangrep agree on
-  stdout and exit code, the JSON ones after difftest's `normalise` (copied into a scratch
-  script). Peak RSS in PROGRESS.md "Output held per file".
+  `--json -v`'s output grows 9.6 times between the slices (15.4 to 147.1 MB) against 4 times
+  the input, which is why it scales a little more than the others. With only the searcher
+  fixed, one run each: `--json -v` 1.726 and 7.850, `-n -v` 1.954 and 71.130, which is how the
+  two causes were told apart. The `-C1` case goes through `afterContextByLine`,
+  `beforeContextByLine` and `sinkBreakContext` (4,410 separators on 8 MB).
+  Output: for `-n -v`, `--json -v`, `-n --passthru`, `--json --passthru` and `-n -C1 e` on
+  both sizes, rg and leangrep agree on stdout and exit code, the JSON ones after difftest's
+  `normalise` (copied into a scratch script). Peak RSS in PROGRESS.md "Output held per file".
 - Profiles (fresh, this binary, 1,000 samples a second):
   - `scripts/bench.sh -n 1 -p one_invert`: 6,262 samples (6.29 s); `lean_copy_sarray` 15
     cumulative (0.2%), `lean_byte_array_copy_slice` 40 (0.6%), memcpy (shown as
