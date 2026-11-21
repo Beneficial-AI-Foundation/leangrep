@@ -12,8 +12,9 @@ Suite `syntax-literal` (PLAN.md P12.4a): `Seq`, `Literal` and `rank` of
 - `optimize`: the `optimize` test of the module's tests, which builds sequences by hand.
 - `extra`: cross-product order, preference minimization with shared prefixes and suffixes,
   truncation, sort order with exactness, the infinite / empty / exact-empty states and more
-  optimization paths. Their expected values were printed by the reference crate (session
-  123, a scratch program linking `reference/regex-syntax-0.8.11`).
+  optimization paths. The reference crate printed the expected values (session 123, a
+  scratch program linking `reference/regex-syntax-0.8.11`), except for `max_literal_len`,
+  `empty is_empty`, `empty != exact-empty` and `ofByte`, which follow from the definitions.
 - `rankTable`: every entry of `rank` against `testdata/golden/rank.jsonl`.
 
 P12.4b adds the `Extractor` tests (`holmes`, ...) and the golden extraction records here.
