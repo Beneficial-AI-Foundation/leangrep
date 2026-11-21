@@ -3639,8 +3639,8 @@ Needs P12.4b. Use `util/prefilter/mod.rs`, `memchr.rs`, `memmem.rs`, `byteset.rs
   (`Choice` with memchr, memchr2, memchr3, memmem and the byte set; `prefixes`,
   `suffixes`); `Meta/Strategy.lean`'s `Strategy` is `Pre` or `Core`; the PikeVM's
   `Config.pre` and its skip in `searchLoop`; `Meta.Regex.isAccelerated`.
-  `automata-prefilter`: 2,441 passed, 0 failed, 0 skipped, of which 2,400 comparisons
-  (840 `Pre`, 604 prefiltered `Core`, 956 plain `Core`). `one_literal` 0.109 s and
+  `automata-prefilter`: 2,443 passed, 0 failed, 0 skipped, of which 2,400 comparisons
+  (632 `Pre`, 732 prefiltered `Core`, 1,036 plain `Core`; a fifth `MatchKind.all`). `one_literal` 0.109 s and
   `tree_literal` 0.230 s (`bench.sh -n 3 -t 300`, both `ok`): 48.7x and 24.7x the P12.1
   times. Profiles of a rare and an absent literal: `Memchr.memmem.find` 73% and 80% of the
   samples, no PikeVM. D-026 narrowed to several needles longer than a byte (Teddy,

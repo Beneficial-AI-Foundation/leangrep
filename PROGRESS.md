@@ -6838,11 +6838,14 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     `find`/`prefix` bounds, the strategy chosen for 18 regexes, `isAccelerated`, size limits
     (D-026: `Pre` builds under `nfaSizeLimit 0`, the NFA shapes and `autoPrefilter := false` do
     not), and 2,400 fixed-seed comparisons against the same patterns built with
-    `autoPrefilter := false` (840 `Pre`, 604 prefiltered `Core`, 956 plain `Core`; a quarter
-    with two patterns): `find`, `searchHalf`, `isMatch`, `searchCaptures`, `searchSlots` with 0,
-    2, 4 and all slots, `findIter`, `capturesIter`, over random spans, anchored (`yes` and valid
+    `autoPrefilter := false` (632 `Pre`, 732 prefiltered `Core`, 1,036 plain `Core`; a quarter
+    of the regexes with two patterns, a fifth with `MatchKind.all`; floors asserted for each
+    strategy, for 99 unanchored two-pattern prefiltered comparisons and for 272 prefiltered
+    `MatchKind.all` ones): `find`, `searchHalf`, `isMatch`, `searchCaptures`, `searchSlots`
+    with 0, 1, 2 and all slots, `findIter`, `capturesIter`, over random spans, anchored (`yes` and valid
     pattern IDs), earliest, `é`, `0xFF`, `\n` and repeated prefixes. Mutations: skipping to the
-    candidate plus one failed 105 comparisons; `Pre` ignoring anchoring failed 85.
+    candidate plus one failed 105 comparisons; `Pre` ignoring anchoring failed 85 (both before
+    `MatchKind.all` was added); skipping while threads are alive under `allmatches` failed 40.
   - `Tests/GrepRegex.lean`'s Lean-original "size limit" check (P4.2) expected `foo` to fail
     under a 10-byte limit, which is D-026's divergence, not rg's behaviour. It now checks the
     error on `fo+` and, in a new check, that `foo` builds, as on rg.
@@ -6852,8 +6855,10 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     `-w foo`, `fo+`). TESTING.md's D-026 row narrowed to the Teddy shapes (rerun: still differ).
     D-006, D-013 and D-026 amended.
 - Measured (binary: this session's code; corpus as session 118, every line `ok`):
-  - `scripts/bench.sh -n 3 -t 300` (fastest of 3, seconds; before = session 122, the last
-    binary change of the search path):
+  - `scripts/bench.sh -n 3 -t 300` (fastest of 3, seconds). "Before" is session 122's
+    binary (the last change to the search path): its `-n 3` time for `one_literal`, its
+    one-run matrix for the other three, so that column is indicative only; the acceptance is
+    against P12.1:
 
     | case | rg | before | after | P12.1 | P12.1 / after |
     |---|---|---|---|---|---|
@@ -6873,15 +6878,21 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Tests:
   - `lake build`: `Build completed successfully (388 jobs).`
   - `lake test`: 52 suites, 187,213 passed, 0 failed, 3,077 skipped (session 124: 51 suites,
-    184,771 and 3,077); `automata-prefilter: 2441 passed, 0 failed, 0 skipped`, `grep-regex`
+    184,771 and 3,077; the first run, before the `MatchKind.all` comparisons);
+    `automata-prefilter: 2441 passed, 0 failed, 0 skipped`, `grep-regex`
     200 (+2), `regex` 23,954 and 3,031 skipped (unchanged), `automata-nfa` 477 (`pikevmAllocs`
     still flat).
   - `scripts/difftest.sh`: `difftest: 2572 passed, 0 failed` (+10, `later-search.sh`).
   - `scripts/lint.sh`: `lint: ok`.
-  - After those runs only a comment changed (the `ponytail:` marker in `Util/Prefilter.lean`);
-    rebuilt, and lint and `automata-prefilter` run again.
+  - Rerun at the final tree (after the `ponytail:` marker and the `MatchKind.all`
+    comparisons): `Build completed successfully (388 jobs).`; `lake test` 52 suites,
+    187,215 passed, 0 failed, 3,077 skipped (`automata-prefilter: 2443 passed, 0 failed,
+    0 skipped`); `difftest: 2572 passed, 0 failed`; `lint: ok`.
 - Not done: nothing of P12.5. `Pre::from_alternation_literals`, Teddy and Aho-Corasick stay
   skipped (D-013).
 - Stubs: none. Performance notes: new "No prefilter for several longer needles", with its
   marker.
-- Next: **P12.6** (grep-regex inner literals). Q-11 and Q-15 are still open.
+- Next: **P12.6** (grep-regex inner literals). For it: `isAccelerated` is false here for
+  several needles of three or more bytes, where rg's Teddy says true (`teddy.rs`: fast when
+  every needle has 3 or more bytes); check grep-regex's use of it against the reference before
+  relying on it. Q-11 and Q-15 are still open.

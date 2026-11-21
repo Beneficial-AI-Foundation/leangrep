@@ -198,7 +198,12 @@ def compare : TestM Unit := do
       let (p, g') := genPattern g
       pats := pats.push p
       g := g'
-    let (.ok re, .ok plain) := (build pats, build pats { autoPrefilter := false }) | continue
+    -- A fifth of the regexes use `MatchKind.all`: `Core` with a prefilter, never `Pre`.
+    let (mk, g1) := g.below 5
+    g := g1
+    let cfg : Config := { matchKind := if mk == 0 then .all else .leftmostFirst }
+    let (.ok re, .ok plain) := (build pats cfg, build pats { cfg with autoPrefilter := false })
+      | continue
     let k := kind re
     if kind plain != "core" then
       fail "automata-prefilter/compare/plain" s!"{pats}: autoPrefilter false gave {kind plain}"
@@ -208,6 +213,11 @@ def compare : TestM Unit := do
       g := g'
       compared := compared + 1
       counts := counts.insert k (counts.getD k 0 + 1)
+      -- Where pattern IDs meet the prefilter's skip, and where `allmatches` does.
+      if k == "core-pre" && npats == 2 && !input.anchored.isAnchored then
+        counts := counts.insert "multi" (counts.getD "multi" 0 + 1)
+      if k == "core-pre" && mk == 0 then
+        counts := counts.insert "all" (counts.getD "all" 0 + 1)
       let (r1, r2) := (results re input, results plain input)
       if r1 == r2 then pass else
         failures := failures + 1
@@ -216,8 +226,8 @@ def compare : TestM Unit := do
             s!"{pats} ({k}) on {repr hay.data} span {repr input.span} anchored {repr input.anchored} earliest {input.earliest}:\n  {r1}\n  {r2}"
         else modify fun c => { c with failed := c.failed + 1 }
   check "automata-prefilter/compare/count" (compared ≥ 2000) s!"only {compared} comparisons"
-  for k in ["pre", "core-pre", "core"] do
-    check s!"automata-prefilter/compare/strategy/{k}" (counts.getD k 0 ≥ 300)
+  for (k, floor) in [("pre", 300), ("core-pre", 300), ("core", 300), ("multi", 50), ("all", 100)] do
+    check s!"automata-prefilter/compare/strategy/{k}" (counts.getD k 0 ≥ floor)
       s!"{counts.getD k 0} comparisons used {k}"
 
 def run : TestM Unit := do
