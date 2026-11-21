@@ -1,9 +1,10 @@
+import Leangrep.RegexSyntax.Hir
 import Leangrep.RegexSyntax.Rank
 
 /-!
-Port of `regex-syntax-0.8.11/src/hir/literal.rs`, lines 669 to 2322 (P12.4a): `Seq`,
-`Literal`, `PreferenceTrie` and `rank`. The `Extractor` and `ExtractKind` (lines 1 to 668)
-are P12.4b.
+Port of `regex-syntax-0.8.11/src/hir/literal.rs`: `Seq`, `Literal`, `PreferenceTrie` and
+`rank` (lines 669 to 2322, P12.4a), and `Extractor` and `ExtractKind` (lines 1 to 668,
+P12.4b).
 
 Names. Rust's `hir::literal::Literal` and `hir::literal::Seq` live in the namespace
 `Leangrep.RegexSyntax.Hir.Literal`, the module's path. That is also the namespace of the HIR
@@ -29,8 +30,14 @@ Deliberate differences from Rust:
   the definition of a common prefix, and a pure function has nowhere to report it.
 - `optimize_by_preference`'s `prefix` parameter is `forPrefix` (`prefix` is a Lean keyword;
   the trie's field `matches` is written `«matches»` where it is declared, D-021).
-- Declarations run `rank`, `Literal`, `PreferenceTrie`, `Seq`, the reverse of Rust's order,
-  because Lean needs each defined before use.
+- Declarations run `rank`, `Literal`, `PreferenceTrie`, `Seq`, `ExtractKind`, `Extractor`,
+  the reverse of Rust's order, because Lean needs each defined before use.
+- `Extractor` is a structure whose field defaults are `Extractor::new()`; Rust's setters
+  (`kind`, `limit_class`, ...) are its fields. `ExtractKind::Prefix` is `ExtractKind.«prefix»`
+  (D-021). The `assert!`s in `cross` and `union` (the result has at most `limit_total`
+  literals) are not checked, as in `optimize_by_preference`. `class_over_limit_*` sums the
+  range lengths without Rust's early exit (same result). A Unicode class's literals skip the
+  surrogates, as Rust's `char` range does; its length counts them, as Rust's does.
 - `PreferenceTrie.insert` finds a transition by a linear scan of the sorted transitions,
   where Rust binary-searches; the insertion point and result are the same.
 
@@ -417,5 +424,135 @@ def optimizeForPrefixByPreference (self : Seq) : Seq := self.optimizeByPreferenc
 def optimizeForSuffixByPreference (self : Seq) : Seq := self.optimizeByPreference false
 
 end Seq
+
+/-- `ExtractKind`: extract prefix or suffix literals. -/
+inductive ExtractKind where
+  | «prefix»
+  | suffix
+  deriving BEq, Repr, Inhabited
+
+def ExtractKind.isPrefix (self : ExtractKind) : Bool := self == .prefix
+def ExtractKind.isSuffix (self : ExtractKind) : Bool := self == .suffix
+
+/-- `Extractor`: pulls a `Seq` of prefix or suffix literals out of an `Hir`, within limits on
+class size, repetition, literal length and the number of literals. -/
+structure Extractor where
+  kind : ExtractKind := .prefix
+  limitClass : Nat := 10
+  limitRepeat : Nat := 10
+  limitLiteralLen : Nat := 100
+  limitTotal : Nat := 250
+  deriving Repr, Inhabited
+
+namespace Extractor
+
+def new : Extractor := {}
+
+def enforceLiteralLen (self : Extractor) (seq : Seq) : Seq :=
+  match self.kind with
+  | .prefix => seq.keepFirstBytes self.limitLiteralLen
+  | .suffix => seq.keepLastBytes self.limitLiteralLen
+
+def cross (self : Extractor) (seq1 seq2 : Seq) : Seq :=
+  let seq2 := if (seq1.maxCrossLen seq2).any (· > self.limitTotal) then seq2.makeInfinite
+    else seq2
+  let seq1 := match self.kind with
+    | .suffix => seq1.crossReverse seq2
+    | .prefix => seq1.crossForward seq2
+  self.enforceLiteralLen seq1
+
+def union (self : Extractor) (seq1 seq2 : Seq) : Seq := Id.run do
+  let mut seq1 := seq1
+  let mut seq2 := seq2
+  if (seq1.maxUnionLen seq2).any (· > self.limitTotal) then
+    -- Trim to 4 bytes (Teddy's longest literal) to make room before giving up.
+    match self.kind with
+    | .prefix =>
+      seq1 := seq1.keepFirstBytes 4
+      seq2 := seq2.keepFirstBytes 4
+    | .suffix =>
+      seq1 := seq1.keepLastBytes 4
+      seq2 := seq2.keepLastBytes 4
+    seq1 := seq1.dedup
+    seq2 := seq2.dedup
+    if (seq1.maxUnionLen seq2).any (· > self.limitTotal) then
+      seq2 := seq2.makeInfinite
+  return seq1.union seq2
+
+def classOverLimitUnicode (self : Extractor) (cls : Hir.ClassUnicode) : Bool :=
+  cls.ranges.foldl (· + ·.len) 0 > self.limitClass
+
+def classOverLimitBytes (self : Extractor) (cls : Hir.ClassBytes) : Bool :=
+  cls.ranges.foldl (· + ·.len) 0 > self.limitClass
+
+def extractClassUnicode (self : Extractor) (cls : Hir.ClassUnicode) : Seq := Id.run do
+  if self.classOverLimitUnicode cls then return Seq.infinite
+  let mut seq := Seq.empty
+  for r in cls.ranges do
+    for c in [r.start.toNat:r.end.toNat + 1] do
+      if c < 0xD800 || 0xDFFF < c then
+        seq := seq.push (Literal.ofChar (Char.ofNat c))
+  return self.enforceLiteralLen seq
+
+def extractClassBytes (self : Extractor) (cls : Hir.ClassBytes) : Seq := Id.run do
+  if self.classOverLimitBytes cls then return Seq.infinite
+  let mut seq := Seq.empty
+  for r in cls.ranges do
+    for b in [r.start.toNat:r.end.toNat + 1] do
+      seq := seq.push (Literal.ofByte b.toUInt8)
+  return self.enforceLiteralLen seq
+
+mutual
+
+/-- `Extractor::extract`. -/
+partial def extract (self : Extractor) (hir : Hir) : Seq :=
+  match hir.kind with
+  | .empty | .look _ => Seq.singleton (Literal.exact? .empty)
+  | .literal lit => self.enforceLiteralLen (Seq.singleton (Literal.exact? lit.bytes))
+  | .class (.unicode cls) => self.extractClassUnicode cls
+  | .class (.bytes cls) => self.extractClassBytes cls
+  | .repetition rep => self.extractRepetition rep
+  | .capture cap => self.extract cap.sub
+  | .concat hirs => match self.kind with
+    | .prefix => self.extractConcat hirs
+    | .suffix => self.extractConcat hirs.reverse
+  -- Alternation unions from the first branch in both directions: it is the most preferred.
+  | .alternation hirs => self.extractAlternation hirs
+
+partial def extractConcat (self : Extractor) (hirs : Array Hir) : Seq := Id.run do
+  let mut seq := Seq.singleton (Literal.exact? .empty)
+  for hir in hirs do
+    -- An all-inexact (or infinite) sequence cannot grow by a cross product.
+    if seq.isInexact then break
+    seq := self.cross seq (self.extract hir)
+  return seq
+
+partial def extractAlternation (self : Extractor) (hirs : Array Hir) : Seq := Id.run do
+  let mut seq := Seq.empty
+  for hir in hirs do
+    -- A union with an infinite sequence stays infinite.
+    if !seq.isFinite then break
+    seq := self.union seq (self.extract hir)
+  return seq
+
+partial def extractRepetition (self : Extractor) (rep : Hir.Repetition) : Seq := Id.run do
+  let subseq := self.extract rep.sub
+  if rep.min == 0 then
+    -- `a?` is `a|` and `a??` is `|a`, so `max = 1` keeps exactness.
+    let subseq := if rep.max != some 1 then subseq.makeInexact else subseq
+    let empty := Seq.singleton (Literal.exact? .empty)
+    return if rep.greedy then self.union subseq empty else self.union empty subseq
+  -- `u32::try_from(self.limit_repeat).unwrap_or(u32::MAX)`
+  let limit := min self.limitRepeat (UInt32.size - 1)
+  let mut seq := Seq.singleton (Literal.exact? .empty)
+  for _ in [0:min rep.min.toNat limit] do
+    if seq.isInexact then break
+    seq := self.cross seq subseq
+  if rep.max == some rep.min && rep.min.toNat ≤ limit then return seq
+  return seq.makeInexact
+
+end
+
+end Extractor
 
 end Leangrep.RegexSyntax.Hir.Literal

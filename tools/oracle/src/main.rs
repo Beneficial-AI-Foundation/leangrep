@@ -35,6 +35,10 @@
 //!   sets it) over the input as an `io::Read` of `&[u8]`, with caller buffers of those sizes in
 //!   turn (the list repeats) until a read returns 0 and twice more, and writes each read's bytes.
 //! - `rank`: reads nothing and writes `hir::literal::rank` of every byte, one record per byte.
+//! - `literal`: reads the corpus of `scripts/syntax-corpus.py`, as `syntax` does, and for each
+//!   (pattern, configuration) that translates writes the default `Extractor`'s prefix and
+//!   suffix sequences, before and after `optimize_for_{prefix,suffix}_by_preference`. Format
+//!   in TESTING.md section 3.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -73,9 +77,10 @@ fn main() {
         Some("utf16") => utf16(),
         Some("dfa") => dense_dfa(),
         Some("rank") => rank(),
+        Some("literal") => literal(),
         _ => {
             eprintln!(
-                "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search|dfa|graphemes|utf16|rank < corpus > records"
+                "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search|dfa|graphemes|utf16|rank|literal < corpus > records"
             );
             std::process::exit(2);
         }
@@ -90,23 +95,69 @@ fn rank() {
 }
 
 fn syntax() {
+    syntax_corpus(|pattern, cfg| Some(syntax_record(pattern, cfg)));
+}
+
+/// Read the syntax corpus on stdin and write `record` of each (pattern, configuration) it
+/// gives a record for.
+fn syntax_corpus(record: impl Fn(&str, &[(&str, &str)]) -> Option<String>) {
     let mut out = io::BufWriter::new(io::stdout().lock());
     for line in io::stdin().lock().lines() {
         let line = line.unwrap();
         let mut words = line.split(' ');
         let pattern = String::from_utf8(unhex(words.next().unwrap())).unwrap();
         let opts: Vec<(&str, &str)> = words.map(|w| w.split_once('=').unwrap()).collect();
-        if opts.is_empty() {
-            for cfg in CONFIGS {
-                writeln!(out, "{}", syntax_record(&pattern, cfg)).unwrap();
+        let cfgs: Vec<&[(&str, &str)]> =
+            if opts.is_empty() { CONFIGS.to_vec() } else { vec![&opts[..]] };
+        for cfg in cfgs {
+            if let Some(r) = record(&pattern, cfg) {
+                writeln!(out, "{r}").unwrap();
             }
-        } else {
-            writeln!(out, "{}", syntax_record(&pattern, &opts)).unwrap();
         }
     }
 }
 
-fn syntax_record(pattern: &str, cfg: &[(&str, &str)]) -> String {
+/// `{"pattern":..,"config":{..},"prefix":S,"prefix_opt":S,"suffix":S,"suffix_opt":S}`, or
+/// nothing when the pattern does not parse or translate. S is `null` for an infinite
+/// sequence, else its literals in order as `["<hex bytes>",<exact>]`.
+fn literal_record(pattern: &str, cfg: &[(&str, &str)]) -> Option<String> {
+    use regex_syntax::hir::literal::{ExtractKind, Extractor, Seq};
+    let (pb, tb) = builders(cfg);
+    let ast = pb.build().parse(pattern).ok()?;
+    let hir = tb.build().translate(pattern, &ast).ok()?;
+    let seq_json = |s: &Seq| match s.literals() {
+        None => "null".to_string(),
+        Some(lits) => {
+            let items: Vec<String> = lits
+                .iter()
+                .map(|l| format!("[\"{}\",{}]", l.as_bytes().iter().map(|b| format!("{b:02x}")).collect::<String>(), l.is_exact()))
+                .collect();
+            format!("[{}]", items.join(","))
+        }
+    };
+    let pre = Extractor::new().kind(ExtractKind::Prefix).extract(&hir);
+    let suf = Extractor::new().kind(ExtractKind::Suffix).extract(&hir);
+    let (mut pre_opt, mut suf_opt) = (pre.clone(), suf.clone());
+    pre_opt.optimize_for_prefix_by_preference();
+    suf_opt.optimize_for_suffix_by_preference();
+    let config: Vec<String> = cfg.iter().map(|(k, v)| format!("\"{k}\":{v}")).collect();
+    Some(format!(
+        "{{\"pattern\":{},\"config\":{{{}}},\"prefix\":{},\"prefix_opt\":{},\"suffix\":{},\"suffix_opt\":{}}}",
+        json_str(pattern),
+        config.join(","),
+        seq_json(&pre),
+        seq_json(&pre_opt),
+        seq_json(&suf),
+        seq_json(&suf_opt),
+    ))
+}
+
+fn literal() {
+    syntax_corpus(literal_record);
+}
+
+/// The AST parser and translator builders for a configuration, as overrides of the defaults.
+fn builders(cfg: &[(&str, &str)]) -> (ParserBuilder, TranslatorBuilder) {
     let mut pb = ParserBuilder::new();
     let mut tb = TranslatorBuilder::new();
     for &(k, v) in cfg {
@@ -127,6 +178,11 @@ fn syntax_record(pattern: &str, cfg: &[(&str, &str)]) -> String {
             _ => panic!("unknown option {k}"),
         }
     }
+    (pb, tb)
+}
+
+fn syntax_record(pattern: &str, cfg: &[(&str, &str)]) -> String {
+    let (pb, tb) = builders(cfg);
     let config: Vec<String> = cfg.iter().map(|(k, v)| format!("\"{k}\":{v}")).collect();
     let mut r = format!("{{\"pattern\":{},\"config\":{{{}}}", json_str(pattern), config.join(","));
     let x = cfg.contains(&("ignore_whitespace", "true"));

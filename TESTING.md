@@ -204,7 +204,7 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
 - Subcommands: `syntax` (P2.1), `unicode-class` (P2.8), `nfa` (P3.7), `glob` (P7.2) and
   `dfa` (P16.1), `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes` (P15.5), `utf16`
-  (P11.14a) and `rank` (P12.4a), below. Add a subcommand when a task needs one, add its line to
+  (P11.14a), `rank` (P12.4a) and `literal` (P12.4b), below. Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
   64-bit hash; the Lean test hashes its own output the same way.
@@ -406,6 +406,22 @@ No corpus: the subcommand `rank` writes `regex_syntax::hir::literal::rank` of ev
 |---|---|
 | `byte` | The byte, 0 to 255. |
 | `rank` | Its rank (0 = rarest, 255 = most common). |
+
+### `literal.jsonl` (suite `syntax-literal`)
+
+Corpus: `scripts/syntax-corpus.py`, read as `syntax` reads it (the same configurations). One
+record per (pattern, configuration) that parses and translates; none for an error, so the
+Lean side fails on a record whose pattern does not translate. Each record holds the default
+`Extractor`'s sequences (limits 10, 10, 100, 250).
+
+| Field | Meaning |
+|---|---|
+| `pattern`, `config` | As in `syntax.jsonl`; the Lean side reads `config` with `SyntaxGolden.setOption`. |
+| `prefix`, `suffix` | `Extractor::new().kind(Prefix)` / `kind(Suffix)` of the HIR. |
+| `prefix_opt`, `suffix_opt` | The same after `optimize_for_prefix_by_preference` / `optimize_for_suffix_by_preference`. |
+
+Each sequence is `null` when infinite, else its literals in order as `["<bytes in lower-case
+hex>", <exact>]`; `[]` is the empty (finite) sequence.
 
 ### `utf16.jsonl` (suites `encoding-rs`, `encoding-rs-io`)
 
