@@ -203,8 +203,8 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
 - `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
 - Subcommands: `syntax` (P2.1), `unicode-class` (P2.8), `nfa` (P3.7), `glob` (P7.2) and
-  `dfa` (P16.1), `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes` (P15.5) and `utf16`
-  (P11.14a), below. Add a subcommand when a task needs one, add its line to
+  `dfa` (P16.1), `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes` (P15.5), `utf16`
+  (P11.14a) and `rank` (P12.4a), below. Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
   64-bit hash; the Lean test hashes its own output the same way.
@@ -396,6 +396,16 @@ inside and after a cluster. 869 records. The oracle links bstr with its `unicode
 |---|---|
 | `haystack` | The corpus line. |
 | `ends` | The end offset of each cluster `bstr::ByteSlice::grapheme_indices` yields, in order. |
+
+### `rank.jsonl` (suite `syntax-literal`)
+
+No corpus: the subcommand `rank` writes `regex_syntax::hir::literal::rank` of every byte.
+256 records, one per byte in order.
+
+| Field | Meaning |
+|---|---|
+| `byte` | The byte, 0 to 255. |
+| `rank` | Its rank (0 = rarest, 255 = most common). |
 
 ### `utf16.jsonl` (suites `encoding-rs`, `encoding-rs-io`)
 

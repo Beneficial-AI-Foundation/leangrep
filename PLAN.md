@@ -119,7 +119,7 @@ encoding stays out of scope (`--encoding`).
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
 | 11 | Later-tier features. P11.1 to P11.15 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
-| 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120) | 9 (P12.4 is two, a and b) | 9 to 12, and more after P12.8 |
+| 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123) | 9 (P12.4 is two, a and b) | 9 to 12, and more after P12.8 |
 | 13 | Proofs | not planned | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -3553,7 +3553,7 @@ builds a `List.range`, and the start closure allocates a fresh all-absent array.
   that the cache's arrays keep their addresses, since Lean's counter does not see arrays.
   The regex suite's new engine `pikevm-reused` checks used caches against new ones.
 
-### P12.4a `[ ]` Literal extraction A: `Literal`, `Seq`, `rank`
+### P12.4a `[x]` Literal extraction A: `Literal`, `Seq`, `rank`
 
 Candidate 1, first half. Port `regex-syntax-0.8.11/src/hir/literal.rs` lines 669 to 2322
 (`Seq`, `Literal`, `PreferenceTrie`) and `src/rank.rs` to `Leangrep/RegexSyntax/Hir/Literal.lean`
@@ -3568,6 +3568,11 @@ and `Leangrep/RegexSyntax/Rank.lean`. A 256-element table fits under D-007.
   sequences by hand. Check all 256 rank entries against the reference. List the entry points
   used by P12.4b, `util/prefilter`, `meta/strategy.rs` and grep-regex's `literal.rs` in the
   module header.
+- **Done in session 123** (2026-11-21). `syntax-literal`: 347 passed, 0 failed, 0 skipped:
+  the `Seq` doc examples, the `optimize` test, 44 further cases whose expected values the
+  reference crate printed, and all 256 ranks against `testdata/golden/rank.jsonl` (new
+  oracle subcommand `rank`). Operations return the new sequence; the drain of `other` is not
+  modelled, since no caller reads it (module header).
 
 ### P12.4b `[ ]` Literal extraction B: the `Extractor`
 

@@ -6714,3 +6714,47 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   `Meta/Strategy.lean`.
 - Next: **P12.4a** (literal extraction A: `Literal`, `Seq`, `rank`). Q-11 and Q-15 are still
   open.
+
+### Session 123: 2026-11-21: P12.4a Literal extraction A: `Literal`, `Seq`, `rank`
+
+- Did:
+  - `Leangrep/RegexSyntax/Rank.lean` (`rank.rs`): `BYTE_FREQUENCIES` as a 256-entry
+    `ByteArray` literal (small enough under D-007).
+  - `Leangrep/RegexSyntax/Hir/Literal.lean` (`hir/literal.rs` lines 669 to 2322): `Literal`,
+    `Seq` with every public method, `PreferenceTrie`, `rank`. The module header has the
+    naming (the types live in `Hir.Literal`, the HIR node's namespace, so the extracted
+    literal is `Hir.Literal.Literal` from outside; `Literal::exact` is `Literal.exact?` by
+    D-021, the field being `exact`), the differences, and the entry points P12.4b,
+    `util/prefilter`, `meta/strategy.rs` / `reverse_inner.rs` and grep-regex's `literal.rs`
+    use (from a scan of the reference).
+  - Differences from Rust (module header): operations return the new value; the drain of
+    `other` by the crosses and unions is not modelled, since neither the `Extractor` nor the
+    users read `other` afterwards (checked in the reference). The `assert_eq!` inside
+    `optimize_by_preference` is not checked. `PreferenceTrie.insert` scans the sorted
+    transitions linearly where Rust binary-searches (same result; a `ponytail:` marker).
+    `prefix` and `matches` are Lean keywords: the parameter is `forPrefix`, the trie's
+    field `«matches»`.
+  - `tools/oracle` gained the subcommand `rank` (`scripts/gen-golden.sh rank` writes
+    `testdata/golden/rank.jsonl`, 256 records; format in TESTING.md section 3).
+  - Suite `syntax-literal` (`Tests/SyntaxLiteral.lean`): the `Seq` doc examples in file order
+    (without their checks that `other` is drained), the `optimize` test, 44 further cases
+    (cross-product order both ways, an empty `other` dropping inexact literals in
+    `cross_reverse`, minimization with shared prefixes and suffixes, truncation, sort order
+    with exactness, `push`'s exactness rule, the infinite / empty / exact-empty states, more
+    optimization paths: rare-byte prefix, long common prefix, 80 literals, poison), and the
+    256 ranks against the golden file. The 44 cases' expected values were printed by the
+    reference crate from a scratch program (not committed). Two mutations (dedup keeping
+    exactness with `||`; `cross_reverse` keeping inexact literals on every pass) failed 6
+    checks.
+- Tests:
+  - `lake build`: `Build completed successfully (384 jobs).`
+  - `lake test`: 51 suites, 173,365 passed, 0 failed, 3,077 skipped, no `FAIL` line
+    (session 122: 50 suites, 173,018 and 3,077); `syntax-literal: 347 passed, 0 failed,
+    0 skipped`.
+  - `scripts/difftest.sh`: `difftest: 2562 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P12.4a. Nothing in the binary uses the module yet (P12.5 will), so no
+  timing was taken.
+- Stubs: none. Performance notes: none new.
+- Next: **P12.4b** (the `Extractor`, its 16 tests, `testdata/golden/literal.jsonl`). Q-11 and
+  Q-15 are still open.

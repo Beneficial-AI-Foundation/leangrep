@@ -34,6 +34,7 @@
 //!   `encoding_rs_io::DecodeReaderBytes` (UTF-8 pass-through on, as `SearcherBuilder::build`
 //!   sets it) over the input as an `io::Read` of `&[u8]`, with caller buffers of those sizes in
 //!   turn (the list repeats) until a read returns 0 and twice more, and writes each read's bytes.
+//! - `rank`: reads nothing and writes `hir::literal::rank` of every byte, one record per byte.
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
@@ -71,12 +72,20 @@ fn main() {
         Some("graphemes") => graphemes(),
         Some("utf16") => utf16(),
         Some("dfa") => dense_dfa(),
+        Some("rank") => rank(),
         _ => {
             eprintln!(
-                "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search|dfa|graphemes|utf16 < corpus > records"
+                "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search|dfa|graphemes|utf16|rank < corpus > records"
             );
             std::process::exit(2);
         }
+    }
+}
+
+fn rank() {
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for b in 0..=255u8 {
+        writeln!(out, "{{\"byte\":{b},\"rank\":{}}}", regex_syntax::hir::literal::rank(b)).unwrap();
     }
 }
 

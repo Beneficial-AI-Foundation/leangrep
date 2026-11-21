@@ -7,6 +7,7 @@ import Tests.SyntaxInterval
 import Tests.SyntaxUnicode
 import Tests.SyntaxHirBuild
 import Tests.SyntaxUtf8
+import Tests.SyntaxLiteral
 import Tests.AutomataTypes
 import Tests.AutomataLook
 import Tests.AutomataCaptures
@@ -62,6 +63,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("syntax-unicode", Tests.SyntaxUnicode.run),
   ("syntax-hir-build", Tests.SyntaxHirBuild.run),
   ("syntax-utf8", Tests.SyntaxUtf8.run),
+  ("syntax-literal", Tests.SyntaxLiteral.run),
   ("automata-types", Tests.AutomataTypes.run),
   ("automata-look", Tests.AutomataLook.run),
   ("automata-captures", Tests.AutomataCaptures.run),

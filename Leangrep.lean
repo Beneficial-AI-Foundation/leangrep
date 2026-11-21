@@ -18,6 +18,8 @@ import Leangrep.RegexSyntax.Hir.Translate
 import Leangrep.RegexSyntax.Parser
 import Leangrep.RegexSyntax
 import Leangrep.RegexSyntax.Utf8
+import Leangrep.RegexSyntax.Rank
+import Leangrep.RegexSyntax.Hir.Literal
 import Leangrep.RegexAutomata.Util.Primitives
 import Leangrep.RegexAutomata.Util.Utf8
 import Leangrep.RegexAutomata.Util.Search
