@@ -16,8 +16,10 @@ read by `is_exact`), so by D-021 it is `Literal.exact?`; `Literal::inexact` is
 
 Deliberate differences from Rust:
 - Every operation returns the new value instead of updating `self` in place. Rust's
-  `cross_forward`, `cross_reverse`, `union` and `union_into_empty` also drain `other`, which
-  no caller reads afterwards (the `Extractor` and the users below pass a temporary), so here
+  `cross_forward`, `cross_reverse`, `union` and `union_into_empty` also drain `other`, whose
+  literals no caller reads afterwards (checked at each call in `hir/literal.rs`,
+  `util/prefilter/mod.rs`, `meta/reverse_inner.rs` and grep-regex's `literal.rs`; the last
+  reads only its own `TSeq.prefix` flag of `other` after `union`), so here
   `other` is an ordinary argument and the drain is not modelled; the doc examples' checks
   that `other` is empty afterwards are not ported. `cross_preamble` returns the finished
   sequence or both literal arrays.
@@ -27,6 +29,8 @@ Deliberate differences from Rust:
   the definition of a common prefix, and a pure function has nowhere to report it.
 - `optimize_by_preference`'s `prefix` parameter is `forPrefix` (`prefix` is a Lean keyword;
   the trie's field `matches` is written `«matches»` where it is declared, D-021).
+- Declarations run `rank`, `Literal`, `PreferenceTrie`, `Seq`, the reverse of Rust's order,
+  because Lean needs each defined before use.
 - `PreferenceTrie.insert` finds a transition by a linear scan of the sorted transitions,
   where Rust binary-searches; the insertion point and result are the same.
 
@@ -162,7 +166,8 @@ def insert (self : PreferenceTrie) (bytes : ByteArray) : Except Nat Nat × Prefe
   if let some idx := trie.matches[prev]! then return (.error idx, trie)
   for b in bytes do
     let trans := trie.states[prev]!
-    -- ponytail: linear scan where Rust binary-searches; same result, tries here are small
+    -- ponytail: linear scan where Rust binary-searches, O(fan-out) per byte; binary-search
+    -- `trans` by byte if a profile ever shows it (extraction limits keep tries small)
     match trans.findIdx? (·.1 ≥ b) with
     | some i =>
       if trans[i]!.1 == b then

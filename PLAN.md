@@ -3569,8 +3569,8 @@ and `Leangrep/RegexSyntax/Rank.lean`. A 256-element table fits under D-007.
   used by P12.4b, `util/prefilter`, `meta/strategy.rs` and grep-regex's `literal.rs` in the
   module header.
 - **Done in session 123** (2026-11-21). `syntax-literal`: 347 passed, 0 failed, 0 skipped:
-  the `Seq` doc examples, the `optimize` test, 44 further cases whose expected values the
-  reference crate printed, and all 256 ranks against `testdata/golden/rank.jsonl` (new
+  the `Seq` doc examples, the `optimize` test, 43 further cases (39 with expected values the
+  reference crate printed), and all 256 ranks against `testdata/golden/rank.jsonl` (new
   oracle subcommand `rank`). Operations return the new sequence; the drain of `other` is not
   modelled, since no caller reads it (module header).
 

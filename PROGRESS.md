@@ -6729,21 +6729,29 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     use (from a scan of the reference).
   - Differences from Rust (module header): operations return the new value; the drain of
     `other` by the crosses and unions is not modelled, since neither the `Extractor` nor the
-    users read `other` afterwards (checked in the reference). The `assert_eq!` inside
-    `optimize_by_preference` is not checked. `PreferenceTrie.insert` scans the sorted
-    transitions linearly where Rust binary-searches (same result; a `ponytail:` marker).
+    users read its literals afterwards (checked at each call site in the reference;
+    grep-regex's `union` reads only its `TSeq.prefix` flag of `other` afterwards, which P12.6
+    keeps as a separate field). The `assert_eq!` inside
+    `optimize_by_preference` is not checked. Declarations are in the reverse of Rust's order
+    (define before use). `PreferenceTrie.insert` scans the sorted transitions linearly where
+    Rust binary-searches (same result; a `ponytail:` marker with the upgrade path; no
+    Performance note, since nothing calls it per byte of input and extraction's limits keep
+    tries small).
     `prefix` and `matches` are Lean keywords: the parameter is `forPrefix`, the trie's
     field `«matches»`.
   - `tools/oracle` gained the subcommand `rank` (`scripts/gen-golden.sh rank` writes
     `testdata/golden/rank.jsonl`, 256 records; format in TESTING.md section 3).
   - Suite `syntax-literal` (`Tests/SyntaxLiteral.lean`): the `Seq` doc examples in file order
-    (without their checks that `other` is drained), the `optimize` test, 44 further cases
+    (without their checks that `other` is drained: the drain is not modelled, so those
+    assertions are not ported), the `optimize` test, 43 further cases
     (cross-product order both ways, an empty `other` dropping inexact literals in
     `cross_reverse`, minimization with shared prefixes and suffixes, truncation, sort order
     with exactness, `push`'s exactness rule, the infinite / empty / exact-empty states, more
     optimization paths: rare-byte prefix, long common prefix, 80 literals, poison), and the
-    256 ranks against the golden file. The 44 cases' expected values were printed by the
-    reference crate from a scratch program (not committed). Two mutations (dedup keeping
+    256 ranks against the golden file. The expected values of 39 of the 43 were printed by
+    the reference crate from a scratch program (not committed); the other four
+    (`max_literal_len`, `empty is_empty`, `empty != exact-empty`, `ofByte`) follow directly
+    from the Rust definitions. Two mutations (dedup keeping
     exactness with `||`; `cross_reverse` keeping inexact literals on every pass) failed 6
     checks.
 - Tests:
