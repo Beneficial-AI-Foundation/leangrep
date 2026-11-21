@@ -6,7 +6,7 @@ import Tests.Golden
 import Tests.SyntaxGolden
 
 /-!
-Suite `syntax-literal` (PLAN.md P12.4a): `Seq`, `Literal` and `rank` of
+Suite `syntax-literal` (PLAN.md P12.4a and P12.4b): `Seq`, `Literal` and `rank` of
 `regex-syntax-0.8.11/src/hir/literal.rs`.
 
 - `docExamples`: the executable doc examples of `Seq` (lines 669 to 2012), in file order.
@@ -20,7 +20,8 @@ Suite `syntax-literal` (PLAN.md P12.4a): `Seq`, `Literal` and `rank` of
   `empty is_empty`, `empty != exact-empty` and `ofByte`, which follow from the definitions.
 - `rankTable`: every entry of `rank` against `testdata/golden/rank.jsonl`.
 - `extractorTests` (P12.4b): the module's other 15 tests, `literal` to `huge`, under their
-  Rust names, with the Rust helpers `e`, `exact`, `inexact`, `infinite` and `seq` (patterns
+  Rust names (`literalTest` and `classTest` are Rust's `literal` and `class`, names Lean
+  takes; their check labels keep the Rust names), with the Rust helpers `e`, `exact`, `inexact`, `infinite` and `seq` (patterns
   parsed with `utf8(false)`). `huge`'s pattern is copied byte for byte from the reference.
   `extractorExtra` adds three edges the reference printed.
 - `literalGolden` (P12.4b): every record of `testdata/golden/literal.jsonl`: the default
