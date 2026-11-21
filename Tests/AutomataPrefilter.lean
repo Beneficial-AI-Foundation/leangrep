@@ -1,0 +1,229 @@
+import Leangrep.RegexAutomata
+import Tests.Harness
+
+/-!
+Suite `automata-prefilter` (PLAN.md P12.5): the prefilters of `Util/Prefilter.lean`, the
+strategy `meta::Regex` picks (`Pre`, `Core` with a prefilter, `Core` without), and fixed-seed
+comparisons of every search against the same regex built with `autoPrefilter := false`, which
+is always a plain `Core`.
+
+Not from Rust (regex-automata has no tests of these private types); the expected strategies
+follow `strategy.rs` and `util/prefilter/mod.rs`. The comparisons keep `Anchored.pattern` to
+valid pattern IDs: Rust's `Pre` ignores which pattern is asked for.
+-/
+namespace Tests.AutomataPrefilter
+open Tests
+open Leangrep.RegexAutomata (Input Span Anchored PatternID Config)
+open Leangrep.RegexAutomata.Meta (Regex Strategy)
+open Leangrep.RegexAutomata.Util (Prefilter)
+open Leangrep.RegexAutomata.Util.Prefilter (Choice)
+
+def b (s : String) : ByteArray := s.toUTF8
+
+/-- The strategy of a regex: `pre`, `core-pre` (a prefilter in the PikeVM) or `core`. -/
+def kind (re : Regex) : String :=
+  match re.strat with
+  | .pre _ => "pre"
+  | .core c => if c.pre.isSome then "core-pre" else "core"
+
+def choiceName : Option Choice → String
+  | some (.memchr _) => "memchr" | some (.memchr2 ..) => "memchr2"
+  | some (.memchr3 ..) => "memchr3" | some (.memmem _) => "memmem"
+  | some (.byteSet _) => "byteset" | none => "none"
+
+def choices : TestM Unit := do
+  let c (name : String) (needles : Array String) (exp : String) :=
+    checkEq s!"automata-prefilter/choice/{name}" (choiceName (Choice.new .leftmostFirst (needles.map b))) exp
+  c "empty-set" #[] "none"
+  c "empty-needle" #["a", ""] "none"
+  c "one-byte" #["a"] "memchr"
+  c "two-bytes" #["a", "b"] "memchr2"
+  c "three-bytes" #["a", "b", "c"] "memchr3"
+  c "four-bytes" #["a", "b", "c", "d"] "byteset"
+  c "one-needle" #["foo"] "memmem"
+  c "two-needles" #["foo", "bar"] "none"
+  c "mixed-lengths" #["a", "bc"] "none"
+  c "one-multibyte-char" #["é"] "memmem"
+  checkEq "automata-prefilter/is_fast"
+    (#[#["a"], #["a", "b"], #["a", "b", "c"], #["ab"], #["a", "b", "c", "d"]].map fun n =>
+      (Prefilter.new .leftmostFirst (n.map b)).map (·.isFast))
+    #[some true, some true, some true, some true, some false]
+  checkEq "automata-prefilter/max_needle_len"
+    ((Prefilter.new .leftmostFirst #[b "abc"]).map (·.maxNeedleLen)) (some 3)
+  -- find: absolute offsets, bounded by the span.
+  let hay := b "xxabcab"
+  let f (needles : Array String) (sp : Span) :=
+    (Prefilter.new .leftmostFirst (needles.map b)).bind (·.find hay sp)
+  checkEq "automata-prefilter/find"
+    #[f #["a"] ⟨0, 7⟩, f #["a"] ⟨3, 7⟩, f #["a"] ⟨3, 5⟩, f #["c", "b"] ⟨0, 7⟩,
+      f #["x", "y", "c"] ⟨2, 7⟩, f #["ab"] ⟨3, 7⟩, f #["ab"] ⟨3, 6⟩, f #["d", "c", "b", "q"] ⟨4, 7⟩,
+      f #["d", "e", "f", "g"] ⟨0, 7⟩]
+    #[some ⟨2, 3⟩, some ⟨5, 6⟩, none, some ⟨3, 4⟩, some ⟨4, 5⟩, some ⟨5, 7⟩, none,
+      some ⟨4, 5⟩, none]
+  let p (needles : Array String) (sp : Span) :=
+    (Prefilter.new .leftmostFirst (needles.map b)).bind (·.«prefix» hay sp)
+  checkEq "automata-prefilter/prefix"
+    #[p #["a"] ⟨2, 7⟩, p #["a"] ⟨1, 7⟩, p #["a"] ⟨2, 2⟩, p #["ab"] ⟨2, 4⟩, p #["ab"] ⟨2, 3⟩,
+      p #["d", "c", "b", "a"] ⟨2, 3⟩, p #["d", "c", "b", "e"] ⟨2, 3⟩, p #["a"] ⟨7, 7⟩]
+    #[some ⟨2, 3⟩, none, none, some ⟨2, 4⟩, none, some ⟨2, 3⟩, none, none]
+
+def build (pats : Array String) (config : Config := {}) : Except String Regex :=
+  (Regex.builder.configure config |>.buildMany pats).mapError toString
+
+def strategies : TestM Unit := do
+  let k (pats : Array String) (exp : String) (config : Config := {}) :=
+    checkEq s!"automata-prefilter/strategy/{pats}" ((build pats config).map kind |>.toOption) (some exp)
+  k #["foo"] "pre"
+  k #["a|b|c"] "pre"
+  k #["[abcd]"] "pre"
+  k #["foo(?:bar)"] "pre"
+  k #["[abc][123]"] "core" -- nine needles of two bytes: Teddy in Rust, none here
+  k #["foo|bar"] "core"
+  k #["(?i)foo"] "core"
+  k #["foo(bar)"] "core-pre"
+  k #[r"foo\b"] "core-pre"
+  k #[r"\bfoo"] "core-pre"
+  k #[r"foo\w+"] "core-pre"
+  k #["^foo"] "core"
+  k #["a*"] "core"
+  k #["a", "b"] "core-pre"
+  k #["foo", "foo"] "core-pre"
+  k #["foo"] "core-pre" { matchKind := .all }
+  k #["foo"] "core" { autoPrefilter := false }
+  k #["foo(bar)"] "core" { autoPrefilter := false }
+  checkEq "automata-prefilter/is_accelerated"
+    (#["foo", "a|b", "[abcd]", "[abcd]\\w+", "foo(bar)", "foo|bar", "^foo"].map fun p =>
+      (build #[p]).map Regex.isAccelerated |>.toOption)
+    #[some true, some true, some false, some false, some true, some false, some false]
+
+/-- D-026: `Pre` builds no NFA, so the size limit does not apply to it. -/
+def sizeLimits : TestM Unit := do
+  let ok (p : String) (config : Config) := (build #[p] config).toOption.isSome
+  let zero : Config := { nfaSizeLimit := some 0 }
+  checkEq "automata-prefilter/size_limit/pre"
+    (#["foo", "a|b|c", "[abcd]", "foo(?:bar)", "é"].map (ok · zero)) #[true, true, true, true, true]
+  checkEq "automata-prefilter/size_limit/core"
+    (#["^foo", "foo(bar)", r"foo\b", "fo+", r"\d", "foo|bar", "(?i)foo", "[abc][123]"].map
+      (ok · zero)) #[false, false, false, false, false, false, false, false]
+  checkEq "automata-prefilter/size_limit/no-auto-prefilter"
+    (ok "foo" { zero with autoPrefilter := false }) false
+  checkEq "automata-prefilter/size_limit/all" (ok "foo" { zero with matchKind := .all }) false
+
+/-! ### Fixed-seed comparisons -/
+
+def pick (g : Rng) (xs : Array α) [Inhabited α] : α × Rng :=
+  let (i, g) := g.below xs.size
+  (xs[i]!, g)
+
+def litAtoms : Array String := #["a", "b", "c", "ab", "abc", "aab", "é", "bé", "x"]
+def byteAlts : Array String := #["a|b|c", "a|b", "[abcd]", "[ab]", "[a-c]", "a|b|c|x", "[aé]"]
+def tails : Array String :=
+  #[r"\w+", "(b)", r"\b", "b*c", "[a-c]+", "$", "(?:x|c)*", "(a|b)c", r"\B", "é?", "."]
+def coreOnly : Array String :=
+  #["a*", "(?:ab)?", "^ab", "ab|cd", "(?i)ab", "a+", "(?m)^b", r"\bé", "", "[ab]*c?"]
+
+/-- A pattern biased toward each strategy: a plain literal or byte alternation (`Pre`), a
+literal followed by something the literals cannot express (prefiltered `Core`), or a shape
+with no usable prefixes (plain `Core`). -/
+def genPattern (g : Rng) : String × Rng := Id.run do
+  let (shape, g) := g.below 6
+  match shape with
+  | 0 | 1 =>
+    let (n, g) := g.below 3
+    let mut g := g
+    let mut s := ""
+    for _ in [0:n + 1] do
+      let (a, g') := pick g litAtoms
+      s := s ++ a
+      g := g'
+    return (s, g)
+  | 2 => pick g byteAlts
+  | 3 | 4 =>
+    let (a, g) := pick g (litAtoms ++ byteAlts.map (s!"(?:{·})"))
+    let (t, g) := pick g tails
+    return (a ++ t, g)
+  | _ => pick g coreOnly
+
+/-- Bytes with multi-byte UTF-8 (`é`), an invalid byte, a line terminator and repeats. -/
+def genHaystack (g : Rng) : ByteArray × Rng := Id.run do
+  let parts : Array ByteArray := #[b "a", b "b", b "c", b "x", b " ", b "é", ⟨#[0xFF]⟩, b "\n", b "ab", b "aab"]
+  let (n, g) := g.below 14
+  let mut g := g
+  let mut hay := ByteArray.empty
+  for _ in [0:n] do
+    let (p, g') := pick g parts
+    hay := hay ++ p
+    g := g'
+  return (hay, g)
+
+def genInput (g : Rng) (hay : ByteArray) (patterns : Nat) : Input × Rng :=
+  let (s, g) := g.below (hay.size + 1)
+  let (e, g) := g.below (hay.size + 1)
+  let (whole, g) := g.below 3
+  let span : Span := if whole == 0 then ⟨0, hay.size⟩ else ⟨min s e, max s e⟩
+  let (a, g) := g.below 4
+  let (pid, g) := g.below patterns
+  let anchored : Anchored := match a with
+    | 0 => .yes | 1 => .pattern (PatternID.must pid) | _ => .no
+  let (earliest, g) := g.below 4
+  ({ haystack := hay, span, anchored, earliest := earliest == 0 }, g)
+
+/-- Everything a search reports, from both builds, in one comparable value. -/
+def results (re : Regex) (input : Input) : String :=
+  let pid (p : Option PatternID) := p.map (·.asUsize)
+  let caps := re.searchCaptures input re.createCaptures
+  let slots (n : Nat) := re.searchSlots input (Array.replicate n none)
+  let iter := (re.findIter input).toArray.map fun m => (m.pattern.asUsize, m.start, m.end)
+  let citer := (re.capturesIter input).toArray.map fun c => (pid c.pid, c.slots)
+  toString (repr (re.find input |>.map fun m => (m.pattern.asUsize, m.start, m.end))) ++ " | " ++
+  toString (repr (re.searchHalf input |>.map fun h => (h.pattern.asUsize, h.offset))) ++ " | " ++
+  toString (re.isMatch input) ++ " | " ++
+  toString (repr (pid caps.pid, caps.slots)) ++ " | " ++
+  toString (repr ((#[0, 1, 2, caps.slots.size].map slots).map fun (p, s) => (pid p, s))) ++ " | " ++
+  toString (repr iter) ++ " | " ++ toString (repr citer)
+
+def compare : TestM Unit := do
+  let mut g : Rng := { state := 0x5EED12 }
+  let mut counts : Std.HashMap String Nat := {}
+  let mut compared := 0
+  let mut failures := 0
+  let mut tries := 0
+  while compared < 2400 && tries < 20000 do
+    tries := tries + 1
+    let (npats, g1) := g.below 4
+    g := g1
+    let npats := if npats == 0 then 2 else 1 -- a quarter of the regexes have two patterns
+    let mut pats := #[]
+    for _ in [0:npats] do
+      let (p, g') := genPattern g
+      pats := pats.push p
+      g := g'
+    let (.ok re, .ok plain) := (build pats, build pats { autoPrefilter := false }) | continue
+    let k := kind re
+    if kind plain != "core" then
+      fail "automata-prefilter/compare/plain" s!"{pats}: autoPrefilter false gave {kind plain}"
+    for _ in [0:4] do
+      let (hay, g') := genHaystack g
+      let (input, g') := genInput g' hay npats
+      g := g'
+      compared := compared + 1
+      counts := counts.insert k (counts.getD k 0 + 1)
+      let (r1, r2) := (results re input, results plain input)
+      if r1 == r2 then pass else
+        failures := failures + 1
+        if failures ≤ 10 then
+          fail "automata-prefilter/compare"
+            s!"{pats} ({k}) on {repr hay.data} span {repr input.span} anchored {repr input.anchored} earliest {input.earliest}:\n  {r1}\n  {r2}"
+        else modify fun c => { c with failed := c.failed + 1 }
+  check "automata-prefilter/compare/count" (compared ≥ 2000) s!"only {compared} comparisons"
+  for k in ["pre", "core-pre", "core"] do
+    check s!"automata-prefilter/compare/strategy/{k}" (counts.getD k 0 ≥ 300)
+      s!"{counts.getD k 0} comparisons used {k}"
+
+def run : TestM Unit := do
+  choices
+  strategies
+  sizeLimits
+  compare
+
+end Tests.AutomataPrefilter

@@ -1,0 +1,173 @@
+import Leangrep.RegexSyntax.Hir.Literal
+import Leangrep.RegexAutomata.Util.Search
+import Leangrep.Memchr
+
+/-!
+Port of `regex-automata-0.4.15/src/util/prefilter/mod.rs` with `memchr.rs`, `memmem.rs` and
+`byteset.rs`: a prefilter finds candidate spans where a regex could match, by searching for
+the literals extracted from it (`Hir/Literal.lean`).
+
+Deliberate differences from Rust:
+- `PrefilterI` is not a trait and the prefilters are not separate types: `Choice` has one
+  constructor per prefilter, holding what Rust's struct holds, and `find`, `prefix` and
+  `isFast` match on it. `Prefilter` holds a `Choice` where Rust holds an `Arc<dyn PrefilterI>`.
+- Teddy and Aho-Corasick are not ported (D-013: the whole `aho-corasick` crate is skipped),
+  so `Choice.new` skips them. `ByteSet` is enabled on its own (in Rust it shares the
+  `perf-literal-multisubstring` feature with Teddy, and rg's build has both). A set of four
+  or more single bytes therefore gets a `ByteSet` where rg gets Teddy: the same spans, and
+  `isFast` is false for both (Teddy is fast only when every needle has 3 or more bytes).
+  Several needles with any longer than a byte get no prefilter, where rg gets Teddy or
+  Aho-Corasick: the regex engine then scans every byte, with the same results.
+- `prefix` of the single-byte prefilters also checks that the span is not empty. Rust reads
+  `haystack.get(span.start)` and ignores `span.end`; `meta::Regex` never asks with a span
+  shorter than the needle (`RegexInfo.isImpossible`), so only direct calls can tell.
+- `prefix` is a Lean keyword, so the method is `«prefix»` (D-021).
+- `memmem` is `Memchr.memmem.find`, the naive search (P12.7 decides whether to change it).
+- Not ported: `Prefilter::new`'s public builder from `Hir`s (`from_hir_prefix`,
+  `from_hirs_prefix`; nothing in ripgrep uses them) and `memory_usage`.
+-/
+namespace Leangrep.RegexAutomata.Util
+
+namespace Prefilter
+
+/-- The prefilter chosen for a set of needles. -/
+inductive Choice where
+  /-- `Memchr`: one needle of one byte. -/
+  | memchr (b1 : UInt8)
+  /-- `Memchr2`: two needles of one byte. -/
+  | memchr2 (b1 b2 : UInt8)
+  /-- `Memchr3`: three needles of one byte. -/
+  | memchr3 (b1 b2 b3 : UInt8)
+  /-- `Memmem`: one needle. -/
+  | memmem (needle : ByteArray)
+  /-- `ByteSet`: any number of needles of one byte; `set[b]` is 1 for each needle byte. -/
+  | byteSet (set : ByteArray)
+  deriving Inhabited
+
+namespace Choice
+
+def memchrNew (needles : Array ByteArray) : Option Choice := do
+  guard (needles.size == 1 && needles[0]!.size == 1)
+  return .memchr needles[0]![0]!
+
+def memchr2New (needles : Array ByteArray) : Option Choice := do
+  guard (needles.size == 2 && needles.all (·.size == 1))
+  return .memchr2 needles[0]![0]! needles[1]![0]!
+
+def memchr3New (needles : Array ByteArray) : Option Choice := do
+  guard (needles.size == 3 && needles.all (·.size == 1))
+  return .memchr3 needles[0]![0]! needles[1]![0]! needles[2]![0]!
+
+def memmemNew (needles : Array ByteArray) : Option Choice := do
+  guard (needles.size == 1)
+  return .memmem needles[0]!
+
+def byteSetNew (needles : Array ByteArray) : Option Choice := do
+  guard (needles.all (·.size == 1))
+  return .byteSet (needles.foldl (fun set n => set.set! n[0]!.toNat 1) (ByteArray.mk (.replicate 256 0)))
+
+-- ponytail: no Teddy or Aho-Corasick, so several needles longer than a byte (`-i foo`,
+-- `a|bc`) get no prefilter and the PikeVM scans every byte; a pure-Lean Teddy or a
+-- multi-needle memmem if P12.8 ranks those cases high.
+
+/-- `Choice::new`: the first prefilter that applies, in Rust's order; `none` for no needles
+or an empty needle. The match kind is unused, as in every prefilter Rust tries here. -/
+def new (_kind : MatchKind) (needles : Array ByteArray) : Option Choice :=
+  if needles.isEmpty || needles.any (·.isEmpty) then none else
+  memchrNew needles <|> memchr2New needles <|> memchr3New needles <|> memmemNew needles
+    <|> byteSetNew needles
+
+/-- The first byte in `hay[start:stop]` that is in `set`. -/
+def byteSetFind (set hay : @& ByteArray) (start stop : Nat) : Option Nat :=
+  if start < stop then
+    if set[hay[start]!.toNat]! != 0 then some start else byteSetFind set hay (start + 1) stop
+  else none
+termination_by stop - start
+
+/-- A candidate span in `span` of `haystack`: the leftmost occurrence of a needle. -/
+def find (self : Choice) (haystack : ByteArray) (span : Span) : Option Span :=
+  let one (i : Option Nat) := i.map fun start => ⟨start, start + 1⟩
+  match self with
+  | .memchr b1 => one (Memchr.memchr b1 haystack span.start span.end)
+  | .memchr2 b1 b2 => one (Memchr.memchr2 b1 b2 haystack span.start span.end)
+  | .memchr3 b1 b2 b3 => one (Memchr.memchr3 b1 b2 b3 haystack span.start span.end)
+  | .memmem needle =>
+    (Memchr.memmem.find haystack needle span.start span.end).map fun start =>
+      ⟨start, start + needle.size⟩
+  | .byteSet set => one (byteSetFind set haystack span.start (min span.end haystack.size))
+
+/-- A needle at the start of `span`, as a span. -/
+def «prefix» (self : Choice) (haystack : ByteArray) (span : Span) : Option Span :=
+  let one (p : UInt8 → Bool) : Option Span :=
+    if span.start < span.end && span.start < haystack.size && p haystack[span.start]! then
+      some ⟨span.start, span.start + 1⟩
+    else none
+  match self with
+  | .memchr b1 => one (· == b1)
+  | .memchr2 b1 b2 => one fun b => b == b1 || b == b2
+  | .memchr3 b1 b2 b3 => one fun b => b == b1 || b == b2 || b == b3
+  | .byteSet set => one fun b => set[b.toNat]! != 0
+  | .memmem needle =>
+    let stop := span.start + needle.size
+    if stop ≤ span.end && stop ≤ haystack.size &&
+        (needle.size.all fun j _ => haystack[span.start + j]! == needle[j]!) then
+      some ⟨span.start, stop⟩
+    else none
+
+/-- Is this prefilter expected to be fast? `ByteSet` is a plain loop over every byte. -/
+def isFast : Choice → Bool
+  | .byteSet _ => false
+  | _ => true
+
+end Choice
+
+end Prefilter
+
+/-- A prefilter: the chosen literal search, whether it is fast, and its longest needle. -/
+structure Prefilter where
+  pre : Prefilter.Choice
+  isFast : Bool
+  maxNeedleLen : Nat
+  deriving Inhabited
+
+namespace Prefilter
+open RegexSyntax.Hir.Literal (Seq Extractor ExtractKind)
+
+def fromChoice (choice : Choice) (maxNeedleLen : Nat) : Prefilter :=
+  { pre := choice, isFast := choice.isFast, maxNeedleLen }
+
+/-- `Prefilter::new`: a prefilter for the needles, if one applies. -/
+def new (kind : MatchKind) (needles : Array ByteArray) : Option Prefilter :=
+  (Choice.new kind needles).map fun choice =>
+    fromChoice choice (needles.foldl (fun m n => max m n.size) 0)
+
+def find (self : Prefilter) (haystack : ByteArray) (span : Span) : Option Span :=
+  self.pre.find haystack span
+
+def «prefix» (self : Prefilter) (haystack : ByteArray) (span : Span) : Option Span :=
+  self.pre.«prefix» haystack span
+
+/-- The literals of a sequence as byte arrays (Rust: `Seq::literals` given to `Prefilter::new`). -/
+def needles (lits : Array RegexSyntax.Hir.Literal.Literal) : Array ByteArray :=
+  lits.map (·.asBytes)
+
+/-- `prefixes`: the prefix literals of all the patterns, unioned, then sorted and deduplicated
+(`MatchKind.all`) or optimized by preference (leftmost-first). -/
+def prefixes (kind : MatchKind) (hirs : Array RegexSyntax.Hir) : Seq :=
+  let extractor : Extractor := { kind := .«prefix» }
+  let seq := hirs.foldl (fun seq hir => seq.union (extractor.extract hir)) Seq.empty
+  match kind with
+  | .all => seq.sort.dedup
+  | .leftmostFirst => seq.optimizeForPrefixByPreference
+
+/-- `suffixes`: as `prefixes`, from the end of the patterns. -/
+def suffixes (kind : MatchKind) (hirs : Array RegexSyntax.Hir) : Seq :=
+  let extractor : Extractor := { kind := .suffix }
+  let seq := hirs.foldl (fun seq hir => seq.union (extractor.extract hir)) Seq.empty
+  match kind with
+  | .all => seq.sort.dedup
+  | .leftmostFirst => seq.optimizeForSuffixByPreference
+
+end Prefilter
+
+end Leangrep.RegexAutomata.Util

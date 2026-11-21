@@ -30,6 +30,7 @@ import Leangrep.RegexAutomata.Util.Captures
 import Leangrep.RegexAutomata.Util.SparseSet
 import Leangrep.RegexAutomata.Util.Empty
 import Leangrep.RegexAutomata.Util.Iter
+import Leangrep.RegexAutomata.Util.Prefilter
 import Leangrep.RegexAutomata.Util.Wire
 import Leangrep.RegexAutomata.Util.Alphabet
 import Leangrep.RegexAutomata.Util.Start

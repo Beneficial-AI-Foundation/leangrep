@@ -2,6 +2,7 @@ import Leangrep.RegexAutomata.Nfa.Thompson.Compiler
 import Leangrep.RegexAutomata.Util.SparseSet
 import Leangrep.RegexAutomata.Util.Empty
 import Leangrep.RegexAutomata.Util.Iter
+import Leangrep.RegexAutomata.Util.Prefilter
 
 /-!
 Port of `regex-automata-0.4.15/src/nfa/thompson/pikevm.rs`: the PikeVM, a simulation of the
@@ -44,7 +45,8 @@ Deliberate differences from Rust:
     occupied prefix of `curr`'s `dense` array where Rust iterates the set.
   - A sparse transition is looked up by `sparseMatchesAt`, which gives a number, not an
     `Option StateID`; `SparseSet.add` inserts without returning a pair.
-- `Config` has no prefilter (Phase 12, D-013); the search loop's prefilter skip is left out.
+- The prefilter skip of the search loop (P12.5) moves `pos` to the prefilter's candidate,
+  and past `input.end` when there is none, where Rust assigns `at` or breaks.
 - `build_from_nfa` does not check that the Unicode word data is available: it always is
   (`Util/Look.lean`).
 - `find_iter` and `captures_iter` return iterator values (`FindMatches`, `CapturesMatches`)
@@ -60,14 +62,18 @@ open Util (SparseSet Captures)
 /-- The configuration of a PikeVM; `none` means "not set" (the getter gives the default). -/
 structure PikeVM.Config where
   matchKind : Option MatchKind := none
+  /-- The prefilter; `some none` sets "no prefilter". -/
+  pre : Option (Option Util.Prefilter) := none
   deriving Inhabited
 
 namespace PikeVM.Config
 
 def new : Config := {}
 def getMatchKind (self : Config) : MatchKind := self.matchKind.getD .leftmostFirst
+def getPrefilter (self : Config) : Option Util.Prefilter := self.pre.getD none
 /-- The options set in `o`, and for the others those of `self`. -/
-def overwrite (self o : Config) : Config := { matchKind := o.matchKind <|> self.matchKind }
+def overwrite (self o : Config) : Config :=
+  { matchKind := o.matchKind <|> self.matchKind, pre := o.pre <|> self.pre }
 
 end PikeVM.Config
 
@@ -393,6 +399,7 @@ def startConfig (self : PikeVM) (input : Input) : Option (Bool × StateID) :=
 /-- The loop of `searchImp`, from `pos`; the last match is `hmPid` (its pattern plus one, 0
 for none) at `hmAt`. `absent` is where the always-absent slots start. -/
 partial def searchLoop (self : PikeVM) (input : Input) (anchored allmatches : Bool)
+    (pre : Option Util.Prefilter)
     (startId : StateID) (n sps absent pos hmPid hmAt : Nat) (st : SearchState) :
     Option HalfMatch × SearchState :=
   let done := fun (st : SearchState) =>
@@ -400,6 +407,16 @@ partial def searchLoop (self : PikeVM) (input : Input) (anchored allmatches : Bo
   if pos > input.end then done st else
   if st.currIsEmpty && ((hmPid != 0 && !allmatches) || (anchored && pos > input.start)) then
     done st else
+  -- With no thread alive, skip to the prefilter's next candidate (past the end if none).
+  let pos := match pre with
+    | some pre =>
+      if st.currIsEmpty then
+        match pre.find input.haystack ⟨pos, input.end⟩ with
+        | some sp => sp.start
+        | none => input.end + 1
+      else pos
+    | none => pos
+  if pos > input.end then done st else
   let st := if (hmPid == 0 || allmatches) && (!anchored || pos == input.start) then
       -- Into `curr`, from the always-absent slots of `next`'s table.
       (self.epsilonClosure input pos absent n sps st.swap startId).swap
@@ -411,7 +428,7 @@ partial def searchLoop (self : PikeVM) (input : Input) (anchored allmatches : Bo
   if input.getEarliest && hmPid != 0 then
     (some (HalfMatch.new (PatternID.newUnchecked (hmPid - 1)) hmAt), st) else
   let st := st.swap
-  self.searchLoop input anchored allmatches startId n sps absent (pos + 1) hmPid hmAt
+  self.searchLoop input anchored allmatches pre startId n sps absent (pos + 1) hmPid hmAt
     { st with nextSet := st.nextSet.clear }
 
 /-- `slots[j] := row[j]` for `j < n`, decoded (`Slot`). -/
@@ -437,7 +454,8 @@ def searchImp (self : PikeVM) (input : Input) (slots : Array (Option Nat)) :
   let absent := currTable.size - n -- Rust: `all_absent`
   let st : SearchState :=
     { stack, currSet, currTable, nextSet, nextTable, pid := 0, matchSlots := Array.replicate n 0 }
-  let (hm, st) := self.searchLoop input anchored allmatches startId n sps absent input.start 0 0 st
+  let pre := if anchored then none else self.config.getPrefilter
+  let (hm, st) := self.searchLoop input anchored allmatches pre startId n sps absent input.start 0 0 st
   let { stack, currSet, currTable, nextSet, nextTable, matchSlots, .. } := st
   let slotTable (table : Array Nat) : SlotTable := { table, slotsPerState := sps, slotsForCaptures := n }
   set ({ stack, curr := { set := currSet, slotTable := slotTable currTable },

@@ -3,7 +3,8 @@ import Leangrep.RegexAutomata.Util.Syntax
 
 /-!
 Port of `regex-automata-0.4.15/src/meta/regex.rs`: `meta::Regex`, the regex engine ripgrep
-uses, and its `Builder`. Here a facade over the PikeVM (`Meta/Strategy.lean`, D-006).
+uses, and its `Builder`. Its strategies are `Pre`, a literal search alone, and `Core`, the PikeVM with an optional
+prefilter (`Meta/Strategy.lean`, D-006).
 
 Names (D-021): the module is named after its main type, so `Regex` is
 `Leangrep.RegexAutomata.Meta.Regex`, with `Builder`, `FindMatches` and `CapturesMatches` in
@@ -21,7 +22,7 @@ Deliberate differences from Rust:
 - `search_slots` returns the slots filled; `search_captures` and `captures` return the
   captures.
 - Not ported: `split`, `splitn` (ripgrep does not use them), `which_overlapping_matches`
-  (overlapping search, PLAN.md P3.10), `memory_usage`, `is_accelerated`, `count` on the
+  (overlapping search, PLAN.md P3.10), `memory_usage`, `count` on the
   iterators (the default count gives the same number).
 -/
 namespace Leangrep.RegexAutomata.Meta
@@ -30,7 +31,7 @@ open Util.Captures (GroupInfo)
 
 /-- A compiled regex: the strategy that searches and what is known about the patterns. -/
 structure Regex where
-  strat : Core
+  strat : Strategy
   info : RegexInfo
   deriving Inhabited
 
@@ -136,6 +137,8 @@ def capturesLen (self : Regex) : Nat :=
 def staticCapturesLen (self : Regex) : Option Nat :=
   self.info.propsUnion.staticExplicitCapturesLen.map (· + 1)
 def getConfig (self : Regex) : Config := self.info.config
+/-- Whether a search can skip input with a fast literal search (P12.6 reads it). -/
+def isAccelerated (self : Regex) : Bool := self.strat.isAccelerated
 
 /-! ### Iteration -/
 

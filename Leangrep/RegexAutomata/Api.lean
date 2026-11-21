@@ -45,7 +45,8 @@ structure Config where
   matchKind : MatchKind := .leftmostFirst
   /-- Forbid empty matches that split a UTF-8 encoded code point. -/
   utf8Empty : Bool := true
-  /-- Ignored (prefilters are Phase 12). -/
+  /-- Extract prefix literals for a prefilter, or for the `Pre` strategy when they are the
+  whole regex (P12.5). -/
   autoPrefilter : Bool := true
   /-- Maximum NFA size in bytes; `none` for no limit. -/
   nfaSizeLimit : Option Nat := some (10 * (1 <<< 20))

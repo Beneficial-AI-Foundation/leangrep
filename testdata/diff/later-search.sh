@@ -1,7 +1,8 @@
 # Later tier (P11.5): --crlf, --null-data, --passthru/--passthrough, --stop-on-nonmatch,
 # --count-matches, --include-zero, --no-unicode, --regex-size-limit, --dfa-size-limit,
 # alone and with the options they touch. No pattern here has rg's ReverseSuffix bounds
-# (D-022), and no --regex-size-limit case uses a pattern rg searches without an NFA (D-026).
+# (D-022). The --regex-size-limit cases with a pattern rg searches without an NFA (D-026) are
+# those `meta`'s `Pre` strategy answers with memchr, memmem or a byte set (P12.5).
 
 # Moved from later.sh.
 fixture tree
@@ -172,3 +173,21 @@ t --dfa-size-limit abc 'x' r
 t --dfa-size-limit '' 'x' r
 t --dfa-size-limit 99999999999999999999 'x' r
 t --dfa-size-limit 9999999999999999G 'x' r
+
+# D-026 (P12.5): a pattern whose prefix literals are the whole regex, one needle or single
+# bytes, is searched by `meta`'s `Pre` strategy and builds no NFA, so no limit applies.
+# Look-around, anchoring and explicit captures need the NFA, and fail.
+file d 'foo bar
+123abc
+foobar
+'
+t --regex-size-limit 0 foo d
+t --regex-size-limit 0 -F 'f.o' d
+t --regex-size-limit 0 'a|b|c' d
+t --regex-size-limit 0 '[abcd]' d
+t --regex-size-limit 0 'foo(?:bar)' d
+t --regex-size-limit 0 '^foo' d
+t --regex-size-limit 0 'foo(bar)' d
+t --regex-size-limit 0 'foo\b' d
+t --regex-size-limit 0 -w foo d
+t --regex-size-limit 0 'fo+' d

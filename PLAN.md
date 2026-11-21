@@ -119,7 +119,7 @@ encoding stays out of scope (`--encoding`).
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
 | 11 | Later-tier features. P11.1 to P11.15 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
-| 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124) | 9 (P12.4 is two, a and b) | 9 to 12, and more after P12.8 |
+| 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125) | 9 (P12.4 is two, a and b) | 9 to 12, and more after P12.8 |
 | 13 | Proofs | not planned | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -3595,7 +3595,7 @@ literal can still require the engine to check assertions.
   11,239 records of `testdata/golden/literal.jsonl` (new oracle subcommand `literal`).
 
 
-### P12.5 `[ ]` Prefilters, `meta`'s `Pre` strategy, the PikeVM's prefilter
+### P12.5 `[x]` Prefilters, `meta`'s `Pre` strategy, the PikeVM's prefilter
 
 Needs P12.4b. Use `util/prefilter/mod.rs`, `memchr.rs`, `memmem.rs`, `byteset.rs`,
 `meta/strategy.rs` and `nfa/thompson/pikevm.rs` as the reference.
@@ -3635,6 +3635,16 @@ Needs P12.4b. Use `util/prefilter/mod.rs`, `memchr.rs`, `memmem.rs`, `byteset.rs
   in P12.1 (5.311 s and 5.692 s). Profile a rare literal and an absent one to show
   the scan actually takes the literal path. Record `one_dense` and
   `tree_alternates_casei` as regression controls.
+- **Done in session 125** (2026-11-21; PROGRESS.md has the numbers). `Util/Prefilter.lean`
+  (`Choice` with memchr, memchr2, memchr3, memmem and the byte set; `prefixes`,
+  `suffixes`); `Meta/Strategy.lean`'s `Strategy` is `Pre` or `Core`; the PikeVM's
+  `Config.pre` and its skip in `searchLoop`; `Meta.Regex.isAccelerated`.
+  `automata-prefilter`: 2,441 passed, 0 failed, 0 skipped, of which 2,400 comparisons
+  (840 `Pre`, 604 prefiltered `Core`, 956 plain `Core`). `one_literal` 0.109 s and
+  `tree_literal` 0.230 s (`bench.sh -n 3 -t 300`, both `ok`): 48.7x and 24.7x the P12.1
+  times. Profiles of a rare and an absent literal: `Memchr.memmem.find` 73% and 80% of the
+  samples, no PikeVM. D-026 narrowed to several needles longer than a byte (Teddy,
+  Aho-Corasick); its five shapes are in `later-search.sh`.
 
 ### P12.6 `[ ]` grep-regex inner literals
 

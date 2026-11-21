@@ -13,6 +13,7 @@ import Tests.AutomataLook
 import Tests.AutomataCaptures
 import Tests.AutomataNfa
 import Tests.AutomataMeta
+import Tests.AutomataPrefilter
 import Tests.AutomataAlphabet
 import Tests.AutomataDfa
 import Tests.AutomataDeterminize
@@ -69,6 +70,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("automata-captures", Tests.AutomataCaptures.run),
   ("automata-nfa", Tests.AutomataNfa.run),
   ("automata-meta", Tests.AutomataMeta.run),
+  ("automata-prefilter", Tests.AutomataPrefilter.run),
   ("automata-alphabet", Tests.AutomataAlphabet.run),
   ("automata-dfa", Tests.AutomataDfa.run),
   ("automata-determinize", Tests.AutomataDeterminize.run),

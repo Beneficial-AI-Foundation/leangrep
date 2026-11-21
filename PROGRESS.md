@@ -62,6 +62,14 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   of the state before the search (`modifyGet`), as `PikeVM.searchImp` does. Marker:
   `Leangrep/RegexAutomata/Meta/Strategy.lean` (above `searchNofail`).
 
+- **No prefilter for several longer needles (P12.5).** `Util/Prefilter.lean`'s `Choice.new`
+  has no Teddy or Aho-Corasick, so a regex whose prefix literals are several needles with one
+  longer than a byte (`-i lit`, `foo|bar`, `[abc][123]`) gets neither `Pre` nor a
+  prefilter, and the PikeVM scans every byte. Session 125: `one_literal_casei` 1.286 s and
+  `tree_alternates_casei` 3.612 s, against 0.109 s for `one_literal`. Upgrade path: a
+  pure-Lean Teddy (or a multi-needle memmem) if P12.8 ranks these cases. Marker:
+  `Leangrep/RegexAutomata/Util/Prefilter.lean` (above `Choice.new`).
+
 - **Sub-slice copies (P1.5).** Lean has no byte-slice type, so `Matcher` takes whole
   `ByteArray` haystacks, and where Rust passes `&buf[a..b]` the Lean caller passes
   `buf.extract a b`. The searcher's fast path calls `find_candidate_line(&buf[pos..])` once
@@ -6804,3 +6812,76 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: none new.
 - Next: **P12.5** (prefilters, `meta`'s `Pre` strategy, the PikeVM's prefilter). Q-11 and
   Q-15 are still open.
+
+### Session 125: 2026-11-21: P12.5 Prefilters, `meta`'s `Pre` strategy, the PikeVM's prefilter
+
+- Did:
+  - `Leangrep/RegexAutomata/Util/Prefilter.lean` (new; `util/prefilter/mod.rs`, `memchr.rs`,
+    `memmem.rs`, `byteset.rs`): `Choice` (an inductive with one constructor per prefilter, in
+    place of the trait objects), `Choice.new` in Rust's order (empty set or empty needle
+    rejected; memchr, memchr2, memchr3, memmem, byte set), `find` and `«prefix»` with absolute
+    offsets, `isFast`, `Prefilter` (`isFast`, `maxNeedleLen`), `prefixes`, `suffixes`. Teddy and
+    Aho-Corasick are skipped and the byte set enabled on its own (same spans; `isFast` false for
+    both, as Teddy with one-byte needles). `prefix` of the one-byte prefilters also checks the
+    span is not empty (Rust ignores `span.end`; `meta` never asks with a shorter span).
+  - `Meta/Strategy.lean`: `Strategy` is `Pre` or `Core`. `strategyNew` follows `strategy::new`:
+    no prefilter when always anchored at the start; with `autoPrefilter`, `Pre.fromPrefixes`
+    (exact prefixes, one pattern, no explicit captures, no look-around, leftmost-first, a
+    `Choice`), else `Core` with `Prefilter.new` of the prefixes. `Pre`'s cache has a default
+    PikeVM cache (Rust's `PikeVMCache::none()`); `isAccelerated` on both and on `Meta.Regex`.
+  - `Nfa/Thompson/PikeVM.lean`: `Config.pre` (`Option (Option Prefilter)`, carried by
+    `overwrite`), `getPrefilter`. `searchLoop` skips, when no thread is alive and after both
+    of Rust's break checks, to the prefilter's next candidate in `[pos, input.end)` of the
+    original haystack, past `input.end` when there is none; unanchored searches only.
+  - `Api.lean`: only `autoPrefilter`'s doc comment (no new `Api` field).
+  - Suite `automata-prefilter` (`Tests/AutomataPrefilter.lean`): `Choice` selection, `isFast`,
+    `find`/`prefix` bounds, the strategy chosen for 18 regexes, `isAccelerated`, size limits
+    (D-026: `Pre` builds under `nfaSizeLimit 0`, the NFA shapes and `autoPrefilter := false` do
+    not), and 2,400 fixed-seed comparisons against the same patterns built with
+    `autoPrefilter := false` (840 `Pre`, 604 prefiltered `Core`, 956 plain `Core`; a quarter
+    with two patterns): `find`, `searchHalf`, `isMatch`, `searchCaptures`, `searchSlots` with 0,
+    2, 4 and all slots, `findIter`, `capturesIter`, over random spans, anchored (`yes` and valid
+    pattern IDs), earliest, `é`, `0xFF`, `\n` and repeated prefixes. Mutations: skipping to the
+    candidate plus one failed 105 comparisons; `Pre` ignoring anchoring failed 85.
+  - `Tests/GrepRegex.lean`'s Lean-original "size limit" check (P4.2) expected `foo` to fail
+    under a 10-byte limit, which is D-026's divergence, not rg's behaviour. It now checks the
+    error on `fo+` and, in a new check, that `foo` builds, as on rg.
+  - D-026 checked on rg 15.2.0 first (`--regex-size-limit 0`: `foo`, `-F 'f.o'`, `a|b|c`,
+    `[abcd]`, `foo(?:bar)` build; `-e foo -e bar`, `-i foo`, `[abc][123]` build too, through
+    Teddy). `later-search.sh` gains those five and five that fail (`^foo`, `foo(bar)`, `foo\b`,
+    `-w foo`, `fo+`). TESTING.md's D-026 row narrowed to the Teddy shapes (rerun: still differ).
+    D-006, D-013 and D-026 amended.
+- Measured (binary: this session's code; corpus as session 118, every line `ok`):
+  - `scripts/bench.sh -n 3 -t 300` (fastest of 3, seconds; before = session 122, the last
+    binary change of the search path):
+
+    | case | rg | before | after | P12.1 | P12.1 / after |
+    |---|---|---|---|---|---|
+    | `one_literal` | 0.005 | 1.303 | 0.109 | 5.311 | 48.7 |
+    | `tree_literal` | 0.013 | 1.487 | 0.230 | 5.692 | 24.7 |
+    | `one_dense` (control) | 0.007 | 1.346 | 0.139 | | |
+    | `tree_alternates_casei` (control) | 0.017 | 4.031 | 3.612 | | |
+
+  - Whole matrix, `-n 1 -t 300`, all 27 `ok`: `tree_word` 0.234, `one_literal_word` 0.119
+    (prefiltered `Core`), `one_multiline` 0.098, `one_invert` 0.835; the shapes without a
+    prefilter unchanged (`tree_no_literal` 2.772, `one_literal_casei` 1.287,
+    `one_surrounding_words` 2.034, `one_only_matching` 2.838).
+  - Profiles (gperftools, 1,000 Hz, `.lake/bench/prof/p125_*.prof`): a rare literal
+    (`Utf8Sequences`, 105 samples) and an absent one (`zzzzqqqq`, 104) on `one.txt`:
+    `Memchr.memmem.find` 73% and 80% (inclusive), `Searcher.replaceBytes` 16% and 11%, no
+    PikeVM symbol. The naive memmem is now the hot primitive: P12.7.
+- Tests:
+  - `lake build`: `Build completed successfully (388 jobs).`
+  - `lake test`: 52 suites, 187,213 passed, 0 failed, 3,077 skipped (session 124: 51 suites,
+    184,771 and 3,077); `automata-prefilter: 2441 passed, 0 failed, 0 skipped`, `grep-regex`
+    200 (+2), `regex` 23,954 and 3,031 skipped (unchanged), `automata-nfa` 477 (`pikevmAllocs`
+    still flat).
+  - `scripts/difftest.sh`: `difftest: 2572 passed, 0 failed` (+10, `later-search.sh`).
+  - `scripts/lint.sh`: `lint: ok`.
+  - After those runs only a comment changed (the `ponytail:` marker in `Util/Prefilter.lean`);
+    rebuilt, and lint and `automata-prefilter` run again.
+- Not done: nothing of P12.5. `Pre::from_alternation_literals`, Teddy and Aho-Corasick stay
+  skipped (D-013).
+- Stubs: none. Performance notes: new "No prefilter for several longer needles", with its
+  marker.
+- Next: **P12.6** (grep-regex inner literals). Q-11 and Q-15 are still open.

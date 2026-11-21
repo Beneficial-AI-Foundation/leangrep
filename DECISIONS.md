@@ -203,6 +203,14 @@ without `reference/`.
   stand; the lazy DFA, the one-pass DFA and the three reverse strategies stay skipped. What
   changes for `meta`: it builds the reverse NFA under the size limit as Rust does (P14.2),
   which ends the `\pL{2448}` divergence of the second bullet above when that task is done.
+- **Amended in session 125 (P12.5).** `meta` has two strategies: `Pre`, which answers a
+  search with a prefilter alone (memchr, memchr2, memchr3, memmem or a byte set) when the
+  prefix literals are the whole regex (Rust's `Pre::from_prefixes` conditions), and `Core`,
+  the PikeVM, now given a prefilter from the prefix literals that it runs while no thread is
+  alive. Both return the PikeVM's results: `Pre` only applies to one needle or to single
+  bytes, where the leftmost literal is the leftmost-first match (`automata-prefilter`
+  compares them). `Pre::from_alternation_literals`, Teddy and Aho-Corasick stay skipped
+  (D-013), so several longer needles get no prefilter.
 
 ### D-007 Unicode tables are embedded text, not Lean literals
 
@@ -308,6 +316,9 @@ of them, `ReverseSuffix`, turned out not to have the same results, D-022),
 `globset`'s match strategies (literal, basename, extension, prefix, suffix; port the regex
 strategy only), Aho-Corasick (used only by those fast paths, so the whole crate is skipped),
 `grep-regex`'s inner-literal extraction, and `memmem` (naive search first).
+- **Amended in session 125 (P12.5).** `meta`'s `Pre` strategy and the PikeVM's prefilter are
+  ported (D-006's amendment). Aho-Corasick and Teddy are still skipped, so the prefilter
+  choice skips them and the byte set is enabled on its own (`Util/Prefilter.lean`).
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 
@@ -733,6 +744,12 @@ strategy of `meta` that the port does not have.
   prefix literal extraction of `regex-syntax/src/hir/literal.rs`, `util/prefilter/`'s
   `prefixes` and `Choice::new`, which are Phase 12 work, as for D-022. No case file uses a
   pattern of the first kind with `--regex-size-limit`.
+- **Narrowed in session 125 (P12.5).** `Pre::from_prefixes` is ported, so the port builds no
+  NFA for a pattern of the first kind whose literals are one needle or single bytes (`foo`,
+  `-F 'f.o'`, `a|b|c`, `[abcd]`, `foo(?:bar)`; checked on rg again and now in
+  `later-search.sh`). The divergence is left for several needles longer than a byte, which
+  rg answers with Teddy or Aho-Corasick (`-e foo -e bar`, `-i foo`, `[abc][123]`), and for
+  `Pre::from_alternation_literals`.
 
 ### D-027 Walker, filter, input, configuration and diagnostic flags: what to keep, what differs
 

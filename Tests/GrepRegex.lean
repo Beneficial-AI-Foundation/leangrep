@@ -226,9 +226,13 @@ def configured : TestM Unit := do
   check "octal off" ((errKind (({} : Config).buildMany #[r"\141"])).isSome)
   check "nest limit" ((errKind ({ nestLimit := 1 : Config }.buildMany #["((a))"])).isSome)
   check "size limit"
-    (match ({ sizeLimit := 10 : Config }.buildMany #["foo"]) >>= (·.toRegex) with
+    (match ({ sizeLimit := 10 : Config }.buildMany #["fo+"]) >>= (·.toRegex) with
      | .error e => e.toString.startsWith "compiled regex exceeds size limit of 10"
      | .ok _ => false)
+  -- D-026 (P12.5): a plain literal is searched by `meta`'s `Pre` strategy, which builds no
+  -- NFA, so the limit does not apply (rg 15.2.0 searches `foo` with `--regex-size-limit 0`).
+  check "size limit: literal"
+    (({ sizeLimit := 10 : Config }.buildMany #["foo"]) >>= (·.toRegex)).toOption.isSome
   check "syntax error" (match errKind (({} : Config).buildMany #["("]) with
     | some (.regex _) => true | _ => false)
   -- As in Rust, a pattern without meta characters skips the parser, so `x` does not apply.
