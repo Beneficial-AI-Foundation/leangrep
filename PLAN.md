@@ -9,7 +9,7 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 [10](#phase-10-ripgreps-integration-tests) [10R](#phase-10r-fixes-from-the-review)
 [14](#phase-14-reverse-nfa) [15](#phase-15-byte-classes-the-sparse-dfa-search-determinization)
 [16](#phase-16-dense-dfa-determinization-into-it-minimization) [11](#phase-11-later-tier)
-[12](#phase-12-performance) [13](#phase-13-proofs)
+[12R](#phase-12r-review-follow-up) [12](#phase-12-performance) [13](#phase-13-proofs)
 
 ## How to use this file
 
@@ -119,6 +119,7 @@ encoding stays out of scope (`--encoding`).
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
 | 11 | Later-tier features. P11.1 to P11.15 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18). P11.17 (`--hyperlink-format` empty or `none`) and P11.18 (logging facade) added in session 129 (A-20) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
+| 12R | Review of the project at `e88ffef`. Differential harness, live input and output, DFA windows, stdout identity, Unicode documentation and two optimizations | 11 | 11 |
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 13 | Proofs | not planned | - |
 
@@ -3451,6 +3452,142 @@ too. The pure core still logs nothing (D-005).
   test style P11.12 used for `core`'s lines; the difftests' empty-stderr checks unchanged.
 - Done when: those tests pass; D-027 amended; PROGRESS.md's notes on the dropped log lines
   updated.
+
+---
+
+## Phase 12R: review follow-up
+
+Each subtask below addresses one finding from the review of `e88ffef`. Start with the two
+harness fixes so later sessions can rely on a passing differential test. P12R.2a adds the
+live-pipe test that P12R.2b, P12R.2c and P12R.2d reuse. P12R.3 through P12R.6b each
+address a separate code path or documentation change and have no dependency on the pipe work.
+
+Use rg 15.2.0 with `-j1 --no-mmap` as the CLI oracle. Run timing-sensitive cases against
+each binary separately. Synchronize on input written, output received or process exit,
+with a bounded timeout and cleanup of children and descriptors on failure.
+
+### P12R.1a `[ ]` Resolve differential-test executables before entering a fixture
+
+- In `scripts/difftest.sh`, resolve `RG` and `LEANGREP` once from the invocation directory.
+  Use those paths for the version check and all launches, including `t_in` and pipe cases.
+  Make a failed launch a harness error, even when both commands produce the same shell status.
+- **Done when** a harness regression runs a positive search with both overrides set to
+  relative symlinks and verifies the expected match actually ran. Exercise the relative
+  oracle path documented in TESTING.md. A missing executable or an executable with a
+  missing interpreter exits 2 at the harness level and cannot count as a pass. A search
+  that launches successfully and returns rg's normal error status 2 still compares normally.
+
+### P12R.1b `[ ]` Stop the differential suite on failed fixture setup
+
+- Extend the harness regressions in P12R.1a. Check failures in temporary directory creation,
+  fixture copying, `_gitignore` renames, `.git` creation, `scratch`, `file` and `filef`.
+  Propagate the failing operation and path from sourced cases to the harness.
+- **Done when** a case containing `scratch`, `file a plain`, `file a/b child` and then
+  `t needle a/b` exits 2 at the failed setup and never runs the search. Cover a failed fixture
+  copy or rename as well. Valid fixtures and an actual output mismatch still produce their
+  usual suite exit codes of 0 and 1 respectively.
+
+### P12R.2a `[ ]` Let a quiet stdin search finish while the producer is still open
+
+- In `Leangrep/Searcher/IO.lean`, make the stdin refill return bytes as soon as the kernel
+  supplies them. Keep the shared read-ahead buffer for repeated `-` arguments and the BOM
+  probe used by the decoder. Keep one owner of the descriptor's buffered bytes. If a syscall
+  is needed, put the short-read operation in the existing Linux OS shim and record its
+  extension to D-030. Handle interrupted reads, EOF and the sanitized closed-stdin case.
+- Add a live-pipe regression alongside the CLI differential cases. Integrate it into the
+  regular test run so later sessions can exercise the same producer/consumer sequence.
+- **Done when** writing and flushing `hit\n` to `-q hit -` yields exit 0 and empty output
+  before the producer closes. Also compare no match at EOF, a BOM split across writes,
+  and repeated stdin arguments against rg. Run the existing binary-offset and closed-fd cases.
+
+### P12R.2b `[ ]` Select a named FIFO on stdin as the implicit haystack
+
+- Follow `ripgrep/crates/cli/src/lib.rs::is_readable_stdin` in `Leangrep/Cli.lean`. Check the
+  actual descriptor type for a regular file, FIFO or socket after the terminal and closed-fd
+  checks. Expose the needed metadata via `Leangrep/Os/IO.lean` and its C shim. Record the
+  replacement of the D-014 stdin heuristic and the corresponding D-030 interface.
+- **Done when** a directory containing file `f` with `dir foo\n` and a FIFO supplying
+  `stdin foo\n` gives exactly `stdin foo\n`, exit 0, for `BIN foo <fifo`. Check a regular
+  file, anonymous pipe, socket, terminal, `/dev/null` and closed stdin against rg as well.
+  Reuse P12R.2a's process handling for inputs that require a live peer.
+
+### P12R.2c `[ ]` Emit line-buffered search output at printer events
+
+- Use the IO sink wrapper described in D-005 at `Core/Search.lean::SearchWorker.searchWith`.
+  Drain completed printer output to `Cli.StandardStream` as events occur, including finish.
+  Preserve printer state across drains, including headings, separators, colour and byte
+  counters. Route write failures through the existing broken-pipe and other output-error paths.
+- **Done when** P12R.2a's live producer sends a matching line followed by 300 KB of
+  nonmatching lines, keeps the pipe open, and the test receives the matching line from
+  `--line-buffered hit -` before closing stdin. Compare final output with rg and exercise
+  context, multiple files, timed JSON/stats, block buffering, a closed consumer and `/dev/full`.
+
+### P12R.2d `[ ]` Validate each pattern line as it arrives
+
+- Follow `ripgrep/crates/cli/src/pattern.rs::patterns_from_reader` in `Leangrep/Cli/Pattern.lean`.
+  Share byte-line parsing between `-f -` and `-f PATH`. Validate each complete line, retain
+  the unfinished bytes across short reads and process a final unterminated line at EOF.
+  Reuse P12R.2a's short-read handling where needed, including for a named pattern FIFO.
+- **Done when** a producer writes bytes `FF 0A` and stays open, and `BIN -f - hay` reports
+  the line-1 pattern error and exits 2 before EOF, like rg. Repeat with `-f fifo`. Check
+  valid multibyte UTF-8 and CRLF split across writes, blank lines, and a valid final line
+  without a newline in the `cli-pattern` suite.
+
+### P12R.3 `[ ]` Honor the logical haystack start in reverse DFA searches
+
+- In `Leangrep/RegexAutomata/Dfa/Search.lean`, compare the span start with
+  `Input.haystackStart` in `eoiRev`. At the logical boundary take the end-of-input transition
+  and report the absolute offset of that boundary. Inside the window, use the preceding
+  byte. Check that reverse acceleration also respects the search range. Update the window
+  contract in `Util/Search.lean` to describe the supported DFA behavior.
+- **Done when** `automata-dfa` tests a reverse DFA for `\Aabc` on `xabc` with search start
+  and logical start both 1. It must report offset 1, corresponding to offset 0 on a copied
+  `abc`. The same range with logical start 0 must miss. Compare dense and sparse searches
+  with copied slices for empty windows, interior starts, word boundaries and accelerated states.
+
+### P12R.4 `[ ]` Recognize hard links to the file receiving stdout
+
+- Follow `ripgrep/crates/ignore/src/walk.rs` (`stdout_handle`, `path_equals`) in
+  `Leangrep/Ignore/IO/Walk.lean`. Capture the identity of regular-file stdout from its
+  descriptor once. Compare device and inode for walked candidates using OS-string paths.
+  Keep the explicit-root rule and rg's treatment of dangling links and metadata errors.
+  Record the change to the D-014 stdout heuristic and the shim interface in D-030.
+- **Done when** each binary starts with its own fresh directory containing `out` with
+  `hit\n` and a hard link `alias`. Running `BIN -l hit . >>out` exits 1 with no diagnostic
+  and `out` still contains exactly `hit\n`. A distinct matching file is still listed.
+  Run the existing redirected-stdout, symlink and non-UTF-8 path cases.
+
+### P12R.5 `[ ]` Document the Unicode-version difference for smart case and type names
+
+- Extend TESTING.md's known-divergences table under D-023. In `-S`, U+A7CE affects
+  grep-regex's uppercase check. In `--type-add`, it affects ignore's alphanumeric check.
+  Record the oracle build used for the examples since Rust's predicates follow its toolchain.
+- **Done when** the documented commands reproduce both differences on the reviewed oracle.
+  Searching `꟎A\n` for `-S '꟎a'` gives rg exit 1 and leangrep exit 0 with the line printed.
+  With `--type-add '꟎:*.x' --type-list`, rg lists the new type and exits 0, and leangrep
+  reports an invalid definition and exits 2. Keep D-023's Unicode 16 table choice.
+
+### P12R.6a `[ ]` Defer enumeration of unsorted directories until descent
+
+- In `Leangrep/Walkdir.lean`, give `IntoIter` a pending directory that `skipCurrentDir` can
+  discard before `Os.IO.readDirEntries` enumerates its children. Follow walkdir 2.5.0's
+  `IntoIter::push` for sorted traversal, depth limits, read errors and symlink-loop handling.
+  Keep the ignore matcher's directory entry and exit events paired.
+- **Done when** a test or syscall trace shows that an unsorted `--files .` skips the children
+  of a hidden directory and of a directory excluded by an ignore rule. Exercise a visible
+  sibling, sorted traversal and `-L` with the `walkdir` suite and differential cases. Record
+  before/after medians on the review fixture with one visible file and 12,000 hidden-directory
+  entries, checking the same file list against rg each time.
+
+### P12R.6b `[ ]` Pass byte lengths to the printer's column-limit check
+
+- Change `exceedsMaxColumns` in `Leangrep/Printer/Standard.lean` to take a byte count. Pass
+  `size` for an existing byte array and `end - start` for a range. Use the same trimmed or
+  terminated span each caller currently measures.
+- **Done when** the three multiline paths (only-matching, per-match and standard) perform
+  the column check without extracting a byte array. Verify the generated C or an allocation
+  profile. Compare output with rg for `-U` with the default limit, at and just over `-M`,
+  and with `--max-columns-preview`, including a multibyte line. Run `printer-standard`.
 
 ---
 
