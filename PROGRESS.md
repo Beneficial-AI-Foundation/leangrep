@@ -7374,3 +7374,49 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   P12.10b, P12.11, P12.13, the phase table and dependency paragraph.
 - Next: **P11.17**, then P11.18 (first in file order), then P12.9, P12.10a, P12.11, P12.10b,
   P12.12, P12.13. No open questions.
+
+### Session 130: 2026-11-22: P12.9 ASCII paths for Unicode predicates
+
+- Picked P12.9 at session start (then the next unblocked task). A concurrent planning session
+  ("Session 129, continued", A-20) committed `e88ffef` while this one worked; its commit swept
+  in this session's uncommitted source and test changes (`Util/Look.lean`, `Unicode.lean`,
+  `Ast/Parse.lean`, `Tests/AutomataLook.lean`, `Tests/SyntaxUnicode.lean`). The content is this
+  session's, unchanged; history was not rewritten. This commit adds the docs.
+- Did:
+  - `RegexSyntax/Ast/Parse.lean`: `isAlphabetic` and `isAlphanumeric` take the Rust standard
+    library's own ASCII path (`c.isAlpha`, `c.isAlphanum` below 0x80), so `TypesBuilder.add`'s
+    checks of the default type names decode no table. `RegexSyntax/Unicode.lean`:
+    `isWordCharacter` answers ASCII with `isWordByte` alone (Rust searches the table for
+    non-word ASCII; same answer).
+  - `RegexAutomata/Util/Look.lean`: `IsWordChar.after`/`before` return a `UInt8` (word, not a
+    word or the edge, does not decode); an ASCII byte next to the position is tested without
+    decoding (`decode`/`decodeLast` return it as it is). They serve `fwd`, `rev`,
+    `isWordUnicodeNegate` and the two Unicode half assertions. Header bullet added.
+  - Tests: `syntax-unicode` `asciiPaths`: the three predicates against the tables alone for
+    all 128 ASCII scalars and nine above. `automata-look` `asciiByteChecks`: the six Unicode word
+    assertions against a copy of the decoding code (`Decoding`, tables only) at every position
+    of 800 fixed-seed haystacks (ASCII, 0x7F, `é`, `𝛃`, `☃`, truncated leads, stray
+    continuations, 0x80, 0xFF), from start 0 and from a random start; at least 10,000
+    positions asserted. Mutations: `before` ignoring `start`, 2,202 failures; `after` taking
+    0x80 as ASCII, 603.
+- Measured (`scripts/bench.sh -n 3 -t 300`; baseline `928df9f`'s binary, sha256
+  `0cd14bc5767a6083`, and this one, `556b93232da2c5b0`, both in `.lake/bench/p130/`; corpus
+  hashes as session 129; back to back): `start_literal` 0.012 to 0.007 s (rg 0.004),
+  `one_unicode_boundary` 4.282 to 2.342 s (rg 0.145); all `ok`. Full matrix with the new
+  binary (`.lake/bench/p130/matrix.txt`): all 44 cases `ok`, exit 0; `start_literal` 0.008,
+  `one_unicode_boundary` 2.358, `one_miss` 0.018 (0.023), `one_literal` 0.018 (0.024),
+  `tree_word` 0.083, `walk_ignore_strategies` 2.273. Its PikeVM-only cases read 5 to 25% above
+  session 128 (`one_alternate` 1.726); two back-to-back rounds against the baseline show no
+  change from P12.9 (`one_alternate` 1.659/1.497 before, 1.477/1.486 after; `one_literal_casei`
+  1.459/1.462 and 1.481/1.465; `tree_alternates` 1.582/1.576 and 1.564/1.542; `one_no_literal`
+  2.810/2.834 and 2.820/2.845): machine noise on top of session 129's regression note.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (390 jobs).`
+  - `lake test`: exit 0, 52 suites, 453,129 passed, 0 failed, 3,077 skipped (session 129:
+    386,470); `automata-look: 66756 passed`, `syntax-unicode: 3782 passed`.
+  - `scripts/difftest.sh`: `difftest: 2601 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P12.9. `isWhitespace` (the `x` flag only) keeps its table search.
+- Stubs: none. Performance notes: none new.
+- Next: **P11.17** (as session 129's continuation planned), then P11.18, P12.10a, P12.11,
+  P12.10b, P12.12, P12.13. No open questions.

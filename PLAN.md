@@ -3880,7 +3880,7 @@ copy under `findByLineFast`; `one_dense_captures` 17.7%.
   The printer's per-match copy (`findIterAtInContext`, a window with an end) is left: 13.5% of
   `one_dense_captures`, a candidate task in the "Sub-slice copies" note.
 
-### P12.9 `[ ]` ASCII paths for Unicode predicates: startup and word boundaries
+### P12.9 `[x]` ASCII paths for Unicode predicates: startup and word boundaries
 
 Session 128: `start_literal` (a literal on an empty file) 13 ms against rg's 4 ms; 30 summed
 runs, 224 samples, 174 (77.7%) under `RegexSyntax.Ast.Parse.isAlphanumeric`, called by
@@ -3898,6 +3898,13 @@ invocation pays it. `one_unicode_boundary` (`-c '\b\w{12}\b'`, no selective lite
   malformed) against the old code (at least 10,000 positions); the difftests.
 - Done when: `start_literal` at most 0.009 s and `one_unicode_boundary` at most 3.4 s
   (`bench.sh -n 3`, `ok`), and the tests pass.
+- **Done in session 130** (2026-11-22). `isAlphabetic`, `isAlphanumeric` (the standard
+  library's own ASCII path) and `isWordCharacter` answer ASCII without a table;
+  `Util/Look.lean`'s `IsWordChar.after`/`before` test an ASCII byte next to the position
+  without decoding and serve all six Unicode word assertions. `start_literal` 0.012 to
+  0.007 s, `one_unicode_boundary` 4.282 to 2.342 s (back to back, both `ok`); `asciiPaths` in
+  `syntax-unicode` and `asciiByteChecks` in `automata-look` (10,000+ positions against the
+  decoding code).
 
 ### P12.10a `[ ]` globset's match strategies
 
