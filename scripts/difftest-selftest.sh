@@ -46,30 +46,45 @@ t needle a
 saw_needle needle
 t_in d needle b
 saw_needle needle
+t_head 1 needle a
+saw_needle needle
+t_stdin a needle
+saw_needle needle
+t_full needle a
 t needle missing
+EOF
+# The pipe mode, whose exit code is read from PIPESTATUS, alone.
+cat >cases/head.sh <<'EOF'
+scratch
+file a 'needle
+'
+t_head 1 needle a
 EOF
 
 pass=0 fail=0
-check() { # NAME WANT-EXIT WANT-SUMMARY RG LEANGREP
+check() { # NAME WANT-EXIT WANT-TEXT RG LEANGREP [CASEFILE]: the output must hold WANT-TEXT,
+  # and an exit 2 must print no summary (so nothing counted as a pass)
   local out code
-  out=$(RG=$4 LEANGREP=$5 "$root/scripts/difftest.sh" cases/positive.sh 2>&1)
+  out=$(RG=$4 LEANGREP=$5 "$root/scripts/difftest.sh" "${6:-cases/positive.sh}" 2>&1)
   code=$?
-  if [ "$code" = "$2" ] && { [ -z "$3" ] || grep -qxF "$3" <<<"$out"; } &&
-    { [ -n "$3" ] || ! grep -q passed <<<"$out"; }; then
+  if [ "$code" = "$2" ] && grep -qF "$3" <<<"$out" &&
+    { [ "$2" != 2 ] || ! grep -q '^difftest: .* passed' <<<"$out"; }; then
     pass=$((pass + 1))
   else
     fail=$((fail + 1))
-    echo "selftest FAIL $1: exit $code (want $2)"
+    echo "selftest FAIL $1: exit $code (want $2 and '$3')"
     sed 's/^/    /' <<<"$out" | head -n 8
   fi
 }
 
-check relative-links 0 'difftest: 3 passed, 0 failed' reference/target/release/rg bin/leangrep
-check missing-leangrep 2 '' reference/target/release/rg bin/missing
-check missing-rg 2 '' bin/missing bin/leangrep
-check nointerp-leangrep 2 '' reference/target/release/rg bin/nointerp
-check nointerp-rg 2 '' bin/nointerp bin/leangrep
-check both-fail-alike 2 '' bin/halfrg bin/halfrg
+nf='not found or not executable' nl='could not be launched'
+check relative-links 0 'difftest: 6 passed, 0 failed' reference/target/release/rg bin/leangrep
+check missing-leangrep 2 "$nf" reference/target/release/rg bin/missing
+check missing-rg 2 "$nf" bin/missing bin/leangrep
+check nointerp-leangrep 2 "lg $nl (exit 127)" reference/target/release/rg bin/nointerp
+check nointerp-rg 2 'is not ripgrep' bin/nointerp bin/leangrep
+check both-fail-alike 2 "rg $nl (exit 127)" bin/halfrg bin/halfrg
+check both-fail-alike-head 2 "rg $nl (exit 127)" bin/halfrg bin/halfrg cases/head.sh
 
 echo "difftest-selftest: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

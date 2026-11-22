@@ -7544,9 +7544,19 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Tests (final tree):
   - `lake build`: `Build completed successfully (392 jobs).`
   - `lake test`: exit 0, 52 suites, 453,154 passed, 0 failed, 3,077 skipped (unchanged).
-  - `scripts/difftest.sh`: `difftest-selftest: 6 passed, 0 failed`, then
+  - `scripts/difftest.sh`: `difftest-selftest: 6 passed, 0 failed` (7 after the follow-up), then
     `difftest: 2612 passed, 0 failed`.
   - `scripts/lint.sh`: `lint: ok`.
 - Not done: nothing of P12R.1a. Fixture set-up failures (P12R.1b) still go unchecked.
 - Stubs: none. Performance notes: none new.
 - Next: **P12R.1b** (extends `difftest-selftest.sh`), then P12R.2a onwards.
+- Follow-up after the advisor's review: the self-test's positive case file also runs `t_head 1`,
+  `t_stdin` (each checked for `needle`) and `t_full` (`6 passed, 0 failed`), and a seventh
+  check runs a `t_head`-only case with both sides failing to start, so the `PIPESTATUS` path
+  meets a 127. Each exit-2 check now also requires its reason in the output (`not found or not
+  executable`, `could not be launched (exit 127)`, `is not ripgrep`). On the old
+  `difftest.sh` 6 of the 7 checks fail. Behaviour change to note: a slashless `LEANGREP` is
+  now looked up on `PATH` (as `RG` always was), not in the current directory.
+  Final tree: `difftest-selftest: 7 passed, 0 failed`, `difftest: 2612 passed, 0 failed`,
+  exit 0 (captured this time); `lint: ok`; no Lean file changed, so `lake build` and
+  `lake test` stand as above.
