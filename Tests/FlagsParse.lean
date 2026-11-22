@@ -10,7 +10,7 @@ Suite `flags-parse` (PLAN.md P11.12): the flag-name suggestions of `core/flags/p
 printed for each name (PLAN.md P11.12, D-027), so a flag added to or missing from `Defs.lean`
 shows up here.
 
-The logger's level is a global (`Logger.maxLevelRef`): every test that sets it puts it back
+The logger's level is a global (`Log.maxLevelRef`): every test that sets it puts it back
 to `warn`, so no later suite logs to stderr.
 -/
 namespace Tests.FlagsParse
@@ -199,23 +199,27 @@ def test_log_lines : TestM Unit := do
     ++ line "DEBUG" "flags::hiargs" "flags/hiargs.rs" 1092 "number of paths given to search: 1"
     ++ line "DEBUG" "flags::hiargs" "flags/hiargs.rs" 1103 "is_one_file? true"
     ++ line "DEBUG" "flags::hiargs" "flags/hiargs.rs" 175 "using 1 thread(s)"
-  let (code, out, err) ← capture ["--debug", "--no-config", "hello", p]
+  -- `--no-ignore-global`: the global excludes file, if the machine has one, would add its
+  -- `gitignore.rs:409` line (P11.18).
+  let (code, out, err) ← capture ["--debug", "--no-config", "--no-ignore-global", "hello", p]
   checkEq "--debug exit" code 0
   checkEq "--debug stdout" out "hello\n"
   checkEq "--debug stderr" err common
-  let (code, out, err) ← capture ["--trace", "--no-config", "hello", p]
+  let (code, out, err) ← capture ["--trace", "--no-config", "--no-ignore-global", "hello", p]
   checkEq "--trace exit" code 0
   checkEq "--trace stdout" out "hello\n"
   checkEq "--trace stderr" err
     (common ++ line "TRACE" "search" "search.rs" 255
-      s!"{p}: binary detection: BinaryDetection(Convert(0))")
+      s!"{p}: binary detection: BinaryDetection(Convert(0))"
+    ++ s!"rg: TRACE|grep_searcher::searcher|crates/searcher/src/searcher/mod.rs:711: \
+      Some({Logger.debugStr p}): searching using generic reader\n")
   -- `--debug` after `--trace` lowers the level: no trace line.
-  let (_, _, err) ← capture ["--trace", "--debug", "--no-config", "hello", p]
+  let (_, _, err) ← capture ["--trace", "--debug", "--no-config", "--no-ignore-global", "hello", p]
   checkEq "--trace --debug stderr" err common
   -- Without either flag nothing is logged. `--no-messages` does not hide the log.
   let (_, _, err) ← capture ["--no-config", "hello", p]
   checkEq "no flag stderr" err ""
-  let (_, _, err) ← capture ["--debug", "--no-messages", "--no-config", "hello", p]
+  let (_, _, err) ← capture ["--debug", "--no-messages", "--no-config", "--no-ignore-global", "hello", p]
   checkEq "--debug --no-messages stderr" err common
   -- A special mode returns before anything is logged.
   for argv in [["--debug", "--version"], ["--debug", "-h"], ["--debug", "--help"],
@@ -237,6 +241,110 @@ def test_log_lines : TestM Unit := do
   -- Put the level back: `main` set it from the last line it parsed.
   Logger.setMaxLevel .warn
 
+/-- The log lines of the crates below `core` (P11.18: the walker, the gitignore reader, the
+searcher), through `Core.main` in a fixture directory: what rg 15.2.0 printed for the same
+arguments and files (session 132; run with `--no-mmap --sort path -j1`, stdin `/dev/null`),
+keeping only the lines of the ported targets. rg also logs globset, grep-regex, `dir.rs`,
+`hiargs.rs:1278`/`:1288` and the pure searcher's lines (`mod.rs:762`, `core.rs:67`), which the
+port does not (D-027). `./` is given as the path so that stdin is not looked at. -/
+def test_facade_log_lines : TestM Unit := do
+  let td ← IO.FS.createTempDir
+  let write (rel contents : String) : IO Unit := IO.FS.writeFile (td / rel) contents
+  IO.FS.createDirAll (td / ".hid")
+  IO.FS.createDirAll (td / "sub")
+  write "a.txt" "hit\n"
+  write "big.txt" "hit\nhit\n"
+  write "x.log" "hit\n"
+  write "keep.log" "hit\n"
+  write "m.rs" "hit\n"
+  write ".hid/f" "hit\n"
+  write ".ignore" "*.log\n!keep.log\n[z-a]\n"
+  write "sub/.ignore" "sub/\n"
+  write "sub/s.txt" "hit\n"
+  let cwd ← IO.currentDir
+  IO.Process.setCurrentDir td
+  let run (args : List String) : IO String := do
+    let (_, _, err) ← capture (["--no-config", "--no-ignore-global", "--sort", "path"] ++ args)
+    let keep (l : String) :=
+      ["|grep_cli|", "|ignore::", "|grep_searcher"].any fun t => (l.splitOn t).length > 1
+    return "\n".intercalate ((err.splitOn "\n").filter keep)
+  let walk (line : Nat) (what path m : String) : String :=
+    s!"rg: DEBUG|ignore::walk|crates/ignore/src/walk.rs:{line}: {what} ./{path}: {m}"
+  let ign (path m : String) := walk 2011 "ignoring" path s!"Ignore(IgnoreMatch({m}))"
+  let wl (path m : String) := walk 2014 "whitelisting" path s!"Whitelist(IgnoreMatch({m}))"
+  let opened (path : String) :=
+    s!"rg: DEBUG|ignore::gitignore|crates/ignore/src/gitignore.rs:409: opened gitignore file: ./{path}"
+  let gi (orig act : String) (wl : Bool) :=
+    s!"Gitignore(Glob \{ from: Some(\"./.ignore\"), original: \"{orig}\", actual: \"{act}\", \
+      is_whitelist: {wl}, is_only_dir: false })"
+  let xlog := ign "x.log" (gi "*.log" "**/*.log" false)
+  try
+    -- An ignored file, a whitelisted one, hidden ones, a file over `--max-filesize`, and an
+    -- ignore file with an invalid glob (still opened and logged).
+    checkEq "--max-filesize" (← run ["--debug", "--max-filesize", "5", "hit", "./"]) <| "\n".intercalate [
+      opened ".ignore",
+      ign ".hid" "Hidden",
+      ign ".ignore" "Hidden",
+      "rg: DEBUG|ignore::walk|crates/ignore/src/walk.rs:1998: ignoring ./big.txt: 8 bytes",
+      wl "keep.log" (gi "!keep.log" "**/keep.log" true),
+      opened "sub/.ignore",
+      ign "sub/.ignore" "Hidden",
+      xlog]
+    -- File types: a match, and the unmatched entries a selection ignores.
+    let un := "Types(Glob(UnmatchedIgnore))"
+    checkEq "-trust" (← run ["--debug", "-trust", "hit", "./"]) <| "\n".intercalate [
+      opened ".ignore",
+      ign ".hid" "Hidden", ign ".ignore" un, ign "a.txt" un, ign "big.txt" un,
+      ign "keep.log" un,
+      wl "m.rs" "Types(Glob(Matched { def: FileTypeDef { name: \"rust\", globs: [\"*.rs\"] } }))",
+      opened "sub/.ignore",
+      ign "sub/.ignore" un, ign "sub/s.txt" un, xlog]
+    -- Overrides: a match, a negated match, and the unmatched entries.
+    let un := "Override(Glob(UnmatchedIgnore))"
+    let ov (orig act : String) (wl : Bool) :=
+      s!"Override(Glob(Matched(Glob \{ from: None, original: \"{orig}\", actual: \"{act}\", \
+        is_whitelist: {wl}, is_only_dir: false })))"
+    checkEq "-g" (← run ["--debug", "-g", "m.rs", "-g", "!a.txt", "hit", "./"]) <| "\n".intercalate [
+      opened ".ignore",
+      ign ".hid" "Hidden", ign ".ignore" un, ign "a.txt" (ov "!a.txt" "**/a.txt" true),
+      ign "big.txt" un, ign "keep.log" un, wl "m.rs" (ov "m.rs" "**/m.rs" false),
+      opened "sub/.ignore",
+      ign "sub/.ignore" un, ign "sub/s.txt" un, ign "x.log" un]
+    -- The searcher: a file read by the generic reader, and a multi-line search.
+    let mod (line : Nat) (msg : String) :=
+      s!"rg: TRACE|grep_searcher::searcher|crates/searcher/src/searcher/mod.rs:{line}: \
+        Some(\"a.txt\"): {msg}"
+    checkEq "--trace a.txt" (← run ["--trace", "hit", "a.txt"])
+      (mod 711 "searching using generic reader")
+    checkEq "--trace -U a.txt" (← run ["--trace", "-U", "hit\\n", "a.txt"]) <| "\n".intercalate [
+      mod 697 "reading entire file on to heap for multiline",
+      mod 702 "searching via multiline strategy"]
+    -- `--trace` only: `--debug` shows no searcher line.
+    checkEq "--debug a.txt" (← run ["--debug", "hit", "a.txt"]) ""
+  finally
+    IO.Process.setCurrentDir cwd
+    IO.FS.removeDirAll td
+    Logger.setMaxLevel .warn
+
+/-- `is_readable_stdin`'s line (`cli/src/lib.rs:209`) for a pipe and for `/dev/null`, as rg
+15.2.0 prints it (session 132). The test driver runs itself with `LEANGREP_TEST_STDIN_LOG` set
+(`Tests/Main.lean`), which only calls `Cli.isReadableStdin` at `--debug`. A regular file, a
+closed stdin and a terminal were compared by hand (PROGRESS.md session 132). -/
+def test_stdin_log_line : TestM Unit := do
+  let line (fifo : Bool) :=
+    s!"rg: DEBUG|grep_cli|crates/cli/src/lib.rs:209: for heuristic stdin detection on Unix, \
+      found that is_file=false, is_fifo={fifo} and is_socket=false, and thus concluded that \
+      is_stdin_readable={fifo}\n"
+  for (name, stdin, fifo) in [("pipe", IO.Process.Stdio.piped, true), ("/dev/null", .null, false)] do
+    let child ← IO.Process.spawn {
+      cmd := (← IO.appPath).toString, stdin, stderr := .piped,
+      env := #[("LEANGREP_TEST_STDIN_LOG", some "1")] }
+    let (_, child) ← child.takeStdin
+    let err ← child.stderr.readToEnd
+    let code ← child.wait
+    checkEq s!"{name} exit" code 0
+    checkEq s!"{name} stderr" err (line fifo)
+
 def run : TestM Unit := do
   test_ngrams
   test_jaccard_index
@@ -246,5 +354,7 @@ def run : TestM Unit := do
   test_logger_format
   test_logger_level
   test_log_lines
+  test_facade_log_lines
+  test_stdin_log_line
 
 end Tests.FlagsParse

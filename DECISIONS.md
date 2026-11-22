@@ -826,6 +826,14 @@ bstr's `io.rs` (`for_byte_line`); the rgtests TESTING.md lists for these tasks; 
   facade below `core`. This is enough for D-015, which compares only whether stderr is
   empty: every run that gets past the special modes logs from `config.rs` or `parse.rs`
   first, and `--debug --version` logs nothing in both. Extending it is PR-5, asked as Q-15.
+  Amended by P11.18 (session 132; PR-5 option A, A-20): the facade is `Leangrep/Log/IO.lean`
+  (level and installed logger; `Core/Logger.lean`'s `init` installs rg's format). The IO
+  modules of other crates log through it: `walk.rs:1998`, `:2011`, `:2014`,
+  `gitignore.rs:409` (also for the ignore files `Dir.lean` reads: its `FileSystem IO` instance
+  logs, telling the `.git` and `commondir` reads apart by name), `cli/src/lib.rs:209` (with the
+  D-014 heuristic, a socket is logged as a FIFO until P12R.2b), `searcher/mod.rs:697`, `:702`,
+  `:711`. Lines Rust logs from code the port keeps pure (globset, grep-regex, regex-automata,
+  the searcher's strategy lines, `dir.rs`) stay unported, as do `hiargs.rs:1278`/`:1288`.
 - **Suggestions.** `find_similar_names` compares a Jaccard index with `0.4` in `f64`; the port
   compares `5 * intersection ≥ 2 * union` in `Nat`, which decides the same for every pair of
   counts (only 2/5 is that close to 0.4). The expected lists in P11.12 were printed by rg.

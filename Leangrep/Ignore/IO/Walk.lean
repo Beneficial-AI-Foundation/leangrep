@@ -1,6 +1,7 @@
 import Leangrep.Ignore.IO.Api
 import Leangrep.Ignore.IO.Dir
 import Leangrep.Ignore.IO.Gitignore
+import Leangrep.Log.IO
 import Leangrep.Os.IO
 import Leangrep.Walkdir
 
@@ -28,6 +29,10 @@ Deliberate differences from Rust:
   `is_file`), `skip_filesize`, `path_equals`, `stdout_handle`, and the ignore files (`IO/Dir.lean`).
   A path holding an escape character, a name that is not UTF-8 or one holding U+10FFFF, cannot go
   to Lean's standard library.
+- `skip_filesize` and `should_skip_entry` log their reasons (`walk.rs:1998`, `:2011`, `:2014`)
+  through the facade (`Log/IO.lean`, P11.18). `debugMatch` writes the `{:?}` of the match that
+  rg prints; `should_skip_entry` is `IO` for it. The path is written as the port holds it
+  (Rust's `display()` replaces bytes that are not UTF-8 by U+FFFD).
 - `DirEntry::new_raw`, `WalkParallel` and `same_file_system` are not ported (out of scope).
 -/
 namespace Leangrep.Ignore
@@ -132,20 +137,61 @@ def pathEquals (dent : DirEntry) (handle : String) : IO (Except Error Bool) := d
 def skipFilesize (maxFilesize : Nat) (dent : DirEntry) : IO Bool := do
   let md ← (if dent.fileType == some .symlink then Os.IO.symlinkMetadata dent.path
     else Os.IO.metadata dent.path).toBaseIO
-  return match md with
-    | .ok md => md.byteSize.toNat > maxFilesize
-    | .error _ => false
+  match md with
+  | .ok md =>
+    let fs := md.byteSize.toNat
+    if fs > maxFilesize then
+      Log.debug "ignore::walk" "crates/ignore/src/walk.rs" 1998 s!"ignoring {dent.path}: {fs} bytes"
+      return true
+    return false
+  | .error _ => return false
+
+/-- Rust's `{:?}` of a gitignore `Glob`. -/
+def debugGitignoreGlob (g : Gitignore.Glob) : String :=
+  let from_ := match g.«from» with
+    | some p => s!"Some({Log.debugStr p})"
+    | none => "None"
+  s!"Glob \{ from: {from_}, original: {Log.debugStr g.original}, \
+    actual: {Log.debugStr g.actual}, is_whitelist: {g.isWhitelist}, is_only_dir: {g.isOnlyDir} }"
+
+/-- Rust's `{:?}` of a `Match<IgnoreMatch>`, as `should_skip_entry` logs it. -/
+def debugMatch (m : Match IgnoreMatch) : String :=
+  let inner : IgnoreMatch → String
+    | .override .unmatchedIgnore => "Override(Glob(UnmatchedIgnore))"
+    | .override (.matched g) => s!"Override(Glob(Matched({debugGitignoreGlob g})))"
+    | .gitignore g => s!"Gitignore({debugGitignoreGlob g})"
+    | .types .unmatchedIgnore => "Types(Glob(UnmatchedIgnore))"
+    | .types (.matched d) =>
+      s!"Types(Glob(Matched \{ def: FileTypeDef \{ name: {Log.debugStr d.name}, \
+        globs: {Log.debugStrs d.globs} } }))"
+    | .hidden => "Hidden"
+  match m with
+  | .none => "None"
+  | .ignore t => s!"Ignore(IgnoreMatch({inner t}))"
+  | .whitelist t => s!"Whitelist(IgnoreMatch({inner t}))"
 
 /-- `should_skip_entry`: do the ignore rules ignore the entry? -/
-def shouldSkipEntry (ig : Ignore) (dent : DirEntry) : Bool :=
-  (ig.matchedDirEntry dent.path dent.isDir).isIgnore
+def shouldSkipEntry (ig : Ignore) (dent : DirEntry) : IO Bool := do
+  let m := ig.matchedDirEntry dent.path dent.isDir
+  match m with
+  | .ignore _ =>
+    if ← Log.enabled .debug then
+      Log.debug "ignore::walk" "crates/ignore/src/walk.rs" 2011
+        s!"ignoring {dent.path}: {debugMatch m}"
+    return true
+  | .whitelist _ =>
+    if ← Log.enabled .debug then
+      Log.debug "ignore::walk" "crates/ignore/src/walk.rs" 2014
+        s!"whitelisting {dent.path}: {debugMatch m}"
+    return false
+  | .none => return false
 
 namespace Walk
 
 /-- `skip_entry`: should the walk leave this entry out? Roots never are. -/
 def skipEntry (self : Walk) (ent : DirEntry) : IO (Except Error Bool) := do
   if ent.depth == 0 then return .ok false
-  if shouldSkipEntry self.ig ent then return .ok true
+  if ← shouldSkipEntry self.ig ent then return .ok true
   if let some stdout := self.skipPath then
     match ← pathEquals ent stdout with
     | .error e => return .error e

@@ -5156,6 +5156,8 @@ lists for P11.12 were edited.
   stderr of 13 unrecognised names and `--x`, `--i` (hint included) is byte-identical to rg's. Also
   seen: `--debug PAT FILE` writes 9 lines on rg and 6 on the port, `--trace` 15 and 7: the other
   crates' lines are not ported (D-027, PR-5), which is the one thing a reader of `--debug` loses.
+  (Session 132, P11.18: the walker's, gitignore's, `is_readable_stdin`'s and the searcher's file
+  lines are ported through `Log/IO.lean`; those from pure code are still not.)
 - Tests:
   - `lake build`: `Build completed successfully (351 jobs).`
   - `lake test`: exit 0, all 45 suites 0 failed. `flags-parse: 101 passed, 0 failed, 0 skipped`
@@ -5172,6 +5174,7 @@ lists for P11.12 were edited.
     `1104`): 4 checks of `flags-parse` (`log_lines`).
 - Not done, open problems: none for this task. Not matched, on purpose: the log lines of the other
   crates (D-027; PR-5 and Q-15 are still open) and the `metadata` of the `haystack.rs:70` line.
+  (PR-5 was accepted as A-20; P11.18, session 132, ported the IO modules' lines.)
   For the merge:
   - **TESTING.md deltas** (start from the base and add these): "Current files": `later-diagnostics.sh`
     (103 at P11.12) is added after `later-config.sh (83 at P11.11b)`; in the "Planned in session
@@ -7460,3 +7463,50 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   other formats when they would print no link?); README.md and `LowArgs.lean`'s header updated.
 - Next: **P11.18** (logging facade), then Phase 12R (P12R.1a first), then P12.10a onwards.
   Q-19 is open; nothing waits on it.
+
+### Session 132: 2026-11-22: P11.18 A logging facade below the crates (PR-5 option A)
+
+- Picked P11.18 (first unblocked in file order).
+- Did:
+  - New `Leangrep/Log/IO.lean`, the `log` crate's facade: `Level`, the maximum level and the
+    installed logger (`IO.Ref`s; `setMaxLevel`, `setLogger`, `enabled`, `log`, `debug`,
+    `trace`), `debugStr`/`debugStrs` (moved from `Core/Logger.lean`). Imported in
+    `Leangrep.lean`; CLAUDE.md's crate table has its row.
+  - `Core/Logger.lean`: `init` (`Logger::init`) installs `log` (`format` printed by
+    `eprintlnLocked`); `parseLow` calls it first, as `parse_low` does. The other names are the
+    facade's, so no `core` call site changed.
+  - Call sites, with Rust's text, target and line: `Ignore/IO/Walk.lean` `skipFilesize`
+    (`walk.rs:1998`) and `shouldSkipEntry` (now `IO`; `:2011`, `:2014`, with `debugMatch`, the
+    `{:?}` of `Match<IgnoreMatch>` in all its shapes); `Ignore/IO/Gitignore.lean` `addPath` and
+    `Ignore/IO/Dir.lean`'s `readFile` (`gitignore.rs:409`; the instance skips the `.git` and
+    `commondir` reads by name, a `ponytail:` note, since `FileSystem` is in `Api.lean`);
+    `Cli.lean` `isReadableStdin` (`lib.rs:209`, also for a closed stdin as rg logs `/dev/null`;
+    `:196` when `metadata` fails; a socket logs as a FIFO until P12R.2b, `ponytail:`);
+    `Searcher/IO.lean` `searchFileMaybePath` (`mod.rs:697`, `:702`, `:711`; `searchFile` passes
+    `None`, `searchPath` the path). Headers say what is logged where.
+  - Tests (suite `flags-parse`): `test_log_lines` adds `--no-ignore-global` (the machine's global
+    excludes file would add a 409 line) and expects the `:711` line under `--trace`;
+    `test_facade_log_lines`: `Core.main` in a fixture directory (an ignored file, a whitelisted
+    one, hidden entries, a file over `--max-filesize`, an `.ignore` holding the invalid glob
+    `[z-a]`, a subdirectory's `.ignore`, `-trust`, `-g`, `-U`), the ported targets' lines equal
+    to what rg 15.2.0 printed for the same arguments; `test_stdin_log_line`: the test driver runs
+    itself with `LEANGREP_TEST_STDIN_LOG` set (a 5-line branch in `Tests/Main.lean`) with stdin a
+    pipe and `/dev/null`. Mutation: the FIFO flag forced to false, 1 failure. Compared by hand
+    with rg: stdin a regular file (`is_file=true`) and closed (all false).
+- Seen on rg 15.2.0: with the fixture and `--no-mmap --sort path`, the stderr lines of the ported
+  targets are identical to the port's for six argument lists; rg also prints `mod.rs:762` and
+  `core.rs:67` (pure searcher), globset, grep-regex and `hiargs.rs:1278`/`:1288` lines, not ported.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: exit 0, 52 suites, 453,154 passed, 0 failed, 3,077 skipped (session 131:
+    453,144); `flags-parse: 111 passed, 0 failed, 0 skipped` (was 101).
+  - `scripts/difftest.sh`: `difftest: 2612 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P11.18. Not ported: the log lines Rust writes from code the port keeps
+  pure (D-027 as amended). Paths in log lines are written as the port holds them (escape
+  characters for bytes that are not UTF-8; Rust's `display()` writes U+FFFD), as the `core`
+  lines already did.
+- Stubs: none. Performance notes: none new (`shouldSkipEntry` builds its message only at
+  `--debug`).
+- Next: **P12R.1a** (Phase 12R, first in file order), then the rest of Phase 12R, then P12.10a
+  onwards. Q-19 is open; nothing waits on it.

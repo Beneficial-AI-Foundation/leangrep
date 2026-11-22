@@ -113,6 +113,12 @@ reaches one could still pass. With `LEAN_ABORT_ON_PANIC` set the runtime aborts 
 code 134), and Lake cannot set a variable for the test driver, so the driver runs itself again
 with it set. -/
 def main (args : List String) : IO UInt32 := do
+  -- `flags-parse`'s `test_stdin_log_line`: log `is_readable_stdin` for the stdin it was given.
+  if (← IO.getEnv "LEANGREP_TEST_STDIN_LOG").isSome then
+    Leangrep.Core.Logger.init
+    Leangrep.Log.setMaxLevel .debug
+    discard Leangrep.Cli.isReadableStdin
+    return 0
   if (← IO.getEnv "LEAN_ABORT_ON_PANIC").isSome then
     return ← Tests.runSuites suites args
   let self ← IO.appPath

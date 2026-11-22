@@ -148,7 +148,7 @@ shim the user chose in A-18). Session 110 planned both and moved no tier; neithe
 | `--no-config` | Only meaningful once the configuration file is read; done in P11.11b. |
 | `--no-messages` | Suppresses file-open errors on stderr. |
 | `--no-ignore-messages` | Suppresses ignore-file parse errors on stderr. |
-| `--debug` | Diagnostic output. Done in P11.12 for the `core` crate's log lines, with rg's text, target and line numbers; the other crates' lines are P11.18 (D-027; PR-5 accepted as A-20). stderr text is not compared (D-015). |
+| `--debug` | Diagnostic output. Done in P11.12 for the `core` crate's log lines, with rg's text, target and line numbers; P11.18 added the lines of the walker (`walk.rs:1998`, `:2011`, `:2014`), the gitignore reader (`gitignore.rs:409`), `is_readable_stdin` (`cli/src/lib.rs:209`) and the searcher's file path (`searcher/mod.rs:697`, `:702`, `:711`) through the facade `Log/IO.lean` (D-027; PR-5 accepted as A-20). Lines logged from pure code in Rust (globset, grep-regex, the searcher's strategies) are not ported. stderr text is not compared (D-015). |
 | `--trace` | Diagnostic output; the same as `--debug` (P11.12, D-027). |
 | `--line-buffered` | No effect on content; accept and flush per line. |
 | `--block-buffered` | No effect on content; accept. |

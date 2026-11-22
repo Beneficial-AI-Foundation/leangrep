@@ -1,4 +1,5 @@
 import Leangrep.Ignore.Dir
+import Leangrep.Log.IO
 import Leangrep.Os.IO
 
 /-!
@@ -9,7 +10,8 @@ git's configuration that find `core.excludesFile`. The parser of that setting
 
 Deliberate differences from Rust:
 - `GitignoreBuilder.addPath` is Rust's `add(path)`: it reads the file, then calls the pure
-  `add` on its contents.
+  `add` on its contents. Between opening and reading it logs `gitignore.rs:409` through the
+  facade (`Log/IO.lean`, P11.18), as Rust does.
 - Paths are OS strings (D-008, A-18). `addPath` opens the file through `Os.IO.openRead`
   (P11.15c), so a path that is not UTF-8 (`--ignore-file`) works; the git configuration files
   (`readContents`), the check that `core.excludesFile` is a file (`buildGlobal`) and the
@@ -75,8 +77,10 @@ namespace GitignoreBuilder
 /-- `add(path)`: read the gitignore file at `path` and add its globs. -/
 def addPath (self : GitignoreBuilder) (path : String) : IO (GitignoreBuilder × Option Error) := do
   try
-    let contents ← (← Os.IO.openRead path).readBinToEnd
-    return self.add path contents
+    let file ← Os.IO.openRead path
+    Log.debug "ignore::gitignore" "crates/ignore/src/gitignore.rs" 409
+      s!"opened gitignore file: {path}"
+    return self.add path (← file.readBinToEnd)
   catch e => return (self, some (.withPath path (.io (toString e))))
 
 /-- Build, keeping partial errors; on failure an empty matcher and every error. -/

@@ -3435,7 +3435,7 @@ hyperlinks off, the only state the port has.
   colour is on and a path is printed, which is then a hyperlink), so "`default` exits 2" holds for the port only: that case is a row of TESTING.md's
   known divergences, not a difftest case. `None` is in `later-color.sh` (exit 2 both).
 
-### P11.18 `[ ]` A logging facade below the crates (PR-5 option A)
+### P11.18 `[x]` A logging facade below the crates (PR-5 option A)
 
 P11.12 ported the `core` crate's `--debug` and `--trace` lines only (D-027). A-20 accepts
 PR-5 option A: a small facade module below every crate, so the IO modules of other crates log
@@ -3455,6 +3455,9 @@ too. The pure core still logs nothing (D-005).
   test style P11.12 used for `core`'s lines; the difftests' empty-stderr checks unchanged.
 - Done when: those tests pass; D-027 amended; PROGRESS.md's notes on the dropped log lines
   updated.
+- Session 132: done. Also `mod.rs:702` (the line after `:697`, same branch). Tests in suite
+  `flags-parse` (`test_facade_log_lines`, `test_stdin_log_line`); the stdin probe runs the test
+  driver again with `LEANGREP_TEST_STDIN_LOG` set (`Tests/Main.lean`).
 
 ---
 

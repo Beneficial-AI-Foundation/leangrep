@@ -1,4 +1,5 @@
 import Leangrep.Searcher
+import Leangrep.Log.IO
 import Leangrep.Os.IO
 
 /-!
@@ -14,6 +15,10 @@ Deliberate differences from Rust:
   `check_config`, which `searchReaderWith` runs: a multi-line search of a file whose matcher and
   searcher disagree on the line terminator, or with a heap limit of 0, fails there with another
   error message. The command line cannot make either (`HiArgs` sets both from one flag).
+- `search_file_maybe_path`'s `log::trace!` lines (`mod.rs:697`, `:702`, `:711`) are logged
+  through the facade (`Log/IO.lean`, P11.18), the path as `{:?}` of an `Option<&Path>`. The
+  lines of `search_reader` and `search_slice` (`:747` to `:792`) and of `core.rs` are in the
+  pure searcher and are not logged (D-005).
 - An I/O error is returned as its message (`SinkError`, D-005), not thrown.
 - `search_path` opens its file with `Os.IO.openRead`: the path is an OS string (D-008, A-18),
   and one with an escape character (a name that is not UTF-8) cannot be opened by Lean's
@@ -62,16 +67,33 @@ instance : Reader Stdin IO where
 
 variable {M Caps MErr S : Type} [Matcher M Caps MErr] [ToString MErr] [Sink S IO]
 
+/-- `search_file_maybe_path`: search an open file; `path` is only logged. -/
+def searchFileMaybePath (self : Searcher) (matcher : M) (path : Option System.FilePath)
+    (file : IO.FS.Handle) (writeTo : S) (lineBuffer : LineBuffer) :
+    IO (Except SinkError (S × LineBuffer)) := do
+  if ← Log.enabled .trace then
+    let p := match path with
+      | some p => s!"Some({Log.debugStr p.toString})"
+      | none => "None"
+    let trace (line : Nat) (msg : String) :=
+      Log.trace "grep_searcher::searcher" "crates/searcher/src/searcher/mod.rs" line s!"{p}: {msg}"
+    if self.multiLineWithMatcher matcher then
+      trace 697 "reading entire file on to heap for multiline"
+      trace 702 "searching via multiline strategy"
+    else
+      trace 711 "searching using generic reader"
+  self.searchReaderWith matcher file writeTo lineBuffer
+
 /-- Search an open file and report to the sink. -/
 def searchFile (self : Searcher) (matcher : M) (file : IO.FS.Handle) (writeTo : S)
     (lineBuffer : LineBuffer) : IO (Except SinkError (S × LineBuffer)) :=
-  self.searchReaderWith matcher file writeTo lineBuffer
+  self.searchFileMaybePath matcher none file writeTo lineBuffer
 
 /-- Open and search the file at `path`. -/
 def searchPath (self : Searcher) (matcher : M) (path : System.FilePath) (writeTo : S)
     (lineBuffer : LineBuffer) : IO (Except SinkError (S × LineBuffer)) := do
   let file ← try Os.IO.openRead path.toString
     catch e => return .error (toString e)
-  self.searchFile matcher file writeTo lineBuffer
+  self.searchFileMaybePath matcher (some path) file writeTo lineBuffer
 
 end Leangrep.Searcher

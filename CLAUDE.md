@@ -119,6 +119,7 @@ reference/               Rust sources, read-only, not committed
 | globset | `Leangrep.Globset`, `Leangrep.Globset.*` | yes |
 | ignore | `Leangrep.Ignore`, `Leangrep.Ignore.*` | yes, except `Ignore.IO.*` |
 | walkdir | `Leangrep.Walkdir` | no |
+| log (the facade, PR-5) | `Leangrep.Log.IO` | no |
 | encoding_rs | `Leangrep.EncodingRs`, `Leangrep.EncodingRs.*` | yes |
 | encoding_rs_io | `Leangrep.EncodingRsIo` | yes |
 | termcolor | `Leangrep.Termcolor` | yes |

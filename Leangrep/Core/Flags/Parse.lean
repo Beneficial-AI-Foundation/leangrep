@@ -237,6 +237,7 @@ def parseLow (rawargs : List String) : IO (ParseResult LowArgs) := do
     match checkSupported low with
     | .ok () => .ok low
     | .error e => .err e
+  Logger.init
   let low ← match parser.parse rawargs {} with
     | .ok low => pure low
     | .error e => return .err e

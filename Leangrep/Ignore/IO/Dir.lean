@@ -1,4 +1,5 @@
 import Leangrep.Ignore.Dir
+import Leangrep.Log.IO
 import Leangrep.Os.IO
 
 /-!
@@ -7,12 +8,28 @@ The `FileSystem IO` instance for the directory matcher of `ripgrep/crates/ignore
 strings, D-008, A-18: a path with an escape character, a name that is not UTF-8 or one holding
 U+10FFFF, cannot go to Lean's standard library). `fileKind` follows symbolic links, as Rust's `fs::metadata` and
 `Path::exists` do.
+
+`readFile` logs `gitignore.rs:409` ("opened gitignore file", P11.18) for the ignore files that
+`create_gitignore` reads, where Rust's `GitignoreBuilder::add` logs it: `Ignore/Dir.lean` is
+pure (D-005), so its IO instance logs, between opening and reading as Rust does. The two other
+reads of `Dir.lean`, the `.git` file and `commondir` (`resolve_git_commondir`), are told apart
+by their names, since the `FileSystem` class (`Api.lean`) does not say why a file is read.
+-- ponytail: an ignore file named `.git` or `commondir` would not be logged; rg names only
+`.gitignore`, `.ignore` and `.rgignore`. A `FileSystem` method for ignore files (an `Api.lean`
+change) if that ever matters.
 -/
 namespace Leangrep.Ignore
 
 instance : FileSystem IO where
   readFile p := do
-    try return .ok (← (← Os.IO.openRead p).readBinToEnd) catch e => return .error (toString e)
+    try
+      let file ← Os.IO.openRead p
+      let name := (p.splitOn "/").getLast!
+      if name != ".git" && name != "commondir" then
+        Log.debug "ignore::gitignore" "crates/ignore/src/gitignore.rs" 409
+          s!"opened gitignore file: {p}"
+      return .ok (← file.readBinToEnd)
+    catch e => return .error (toString e)
   fileKind p := do
     try
       let md ← Os.IO.metadata p
