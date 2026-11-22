@@ -22,7 +22,8 @@ Deliberate differences from Rust:
   `haystack.get(span.start)` and ignores `span.end`; `meta::Regex` never asks with a span
   shorter than the needle (`RegexInfo.isImpossible`), so only direct calls can tell.
 - `prefix` is a Lean keyword, so the method is `«prefix»` (D-021).
-- `memmem` is `Memchr.memmem.find`, the naive search (P12.7 decides whether to change it).
+- `Memmem` holds a `Memchr.memmem.Finder` (Two-Way behind the packed-pair prefilter, P12.7),
+  built once in `Choice.new`, as Rust's `memmem::Finder`.
 - Not ported: `Prefilter::new`'s public builder from `Hir`s (`from_hir_prefix`,
   `from_hirs_prefix`; nothing in ripgrep uses them) and `memory_usage`.
 -/
@@ -39,7 +40,7 @@ inductive Choice where
   /-- `Memchr3`: three needles of one byte. -/
   | memchr3 (b1 b2 b3 : UInt8)
   /-- `Memmem`: one needle. -/
-  | memmem (needle : ByteArray)
+  | memmem (finder : Memchr.memmem.Finder)
   /-- `ByteSet`: any number of needles of one byte; `set[b]` is 1 for each needle byte. -/
   | byteSet (set : ByteArray)
   deriving Inhabited
@@ -60,7 +61,7 @@ def memchr3New (needles : Array ByteArray) : Option Choice := do
 
 def memmemNew (needles : Array ByteArray) : Option Choice := do
   guard (needles.size == 1)
-  return .memmem needles[0]!
+  return .memmem (.new needles[0]!)
 
 def byteSetNew (needles : Array ByteArray) : Option Choice := do
   guard (needles.all (·.size == 1))
@@ -91,9 +92,9 @@ def find (self : Choice) (haystack : ByteArray) (span : Span) : Option Span :=
   | .memchr b1 => one (Memchr.memchr b1 haystack span.start span.end)
   | .memchr2 b1 b2 => one (Memchr.memchr2 b1 b2 haystack span.start span.end)
   | .memchr3 b1 b2 b3 => one (Memchr.memchr3 b1 b2 b3 haystack span.start span.end)
-  | .memmem needle =>
-    (Memchr.memmem.find haystack needle span.start span.end).map fun start =>
-      ⟨start, start + needle.size⟩
+  | .memmem finder =>
+    (finder.find haystack span.start span.end).map fun start =>
+      ⟨start, start + finder.needle.size⟩
   | .byteSet set => one (byteSetFind set haystack span.start (min span.end haystack.size))
 
 /-- A needle at the start of `span`, as a span. -/
@@ -107,7 +108,8 @@ def «prefix» (self : Choice) (haystack : ByteArray) (span : Span) : Option Spa
   | .memchr2 b1 b2 => one fun b => b == b1 || b == b2
   | .memchr3 b1 b2 b3 => one fun b => b == b1 || b == b2 || b == b3
   | .byteSet set => one fun b => set[b.toNat]! != 0
-  | .memmem needle =>
+  | .memmem finder =>
+    let needle := finder.needle
     let stop := span.start + needle.size
     if stop ≤ span.end && stop ≤ haystack.size &&
         (needle.size.all fun j _ => haystack[span.start + j]! == needle[j]!) then

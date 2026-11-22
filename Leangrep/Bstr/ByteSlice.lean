@@ -35,12 +35,13 @@ def rfind (bs needle : ByteArray) : Option Nat := memmem.rfind bs needle
 /-- The starts of the non-overlapping occurrences of `needle`, left to right. An empty needle
 matches at every position, including `bs.size`. -/
 def findIter (bs needle : ByteArray) : Array Nat := Id.run do
+  let finder := memmem.Finder.new needle
   let mut out := #[]
   let mut pos := 0
   -- Each match advances `pos` by at least one, so `bs.size + 1` steps suffice.
   for _ in [0:bs.size + 1] do
     if bs.size < pos then break
-    match memmem.find bs needle pos with
+    match finder.find bs pos with
     | none => break
     | some i =>
       out := out.push i

@@ -119,7 +119,7 @@ encoding stays out of scope (`--encoding`).
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
 | 11 | Later-tier features. P11.1 to P11.15 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
-| 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125) | 9 (P12.4 is two, a and b) | 9 to 12, and more after P12.8 |
+| 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127) | 9 (P12.4 is two, a and b) | 9 to 12, and more after P12.8 |
 | 13 | Proofs | not planned | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -3678,7 +3678,7 @@ measure the extra scan and compile cost before using it on that shape.
   the same off (P12.5's prefilter). `LEANGREP_NO_INNER_LITERALS=1` turns the regex off
   (TESTING.md section 6).
 
-### P12.7 `[ ]` memchr and memmem: measure each primitive before changing it
+### P12.7 `[x]` memchr and memmem: measure each primitive before changing it
 
 Candidate 2, subject to the FFI policy (DECISIONS.md part 1). Before P12.5, `findByte`
 is about 1.4% of `one_literal`. Reprofile after P12.6 on a rare hit, a complete miss,
@@ -3701,6 +3701,17 @@ near misses as well as the short needles from the benchmark.
   pure Lean body. Use at least 10,000 fixed-seed cases per changed primitive with
   explicit periodic inputs, boundary positions, empty or overlong needles where
   applicable, and out-of-range bounds. Run the `memchr` suite and difftests.
+
+- **Done in session 127** (2026-11-22; PROGRESS.md has the numbers). The naive memmem
+  was 73% of a miss, through a closure call per byte. `Memchr.lean`: first-order `USize` byte
+  loops; memmem's portable path (`Finder`/`FinderRev`, Two-Way forward and reverse, the scalar
+  packed-pair prefilter and `PrefilterState`; no Rabin-Karp, same answers); the naive search
+  kept as `findNaive`/`rfindNaive`. `Choice.memmem` and `ByteSlice.findIter` build the finder
+  once; `replaceBytes` goes through `memchr` as Rust's does. Suite `memchr`: twoway.rs's five
+  tests and 10,000 fixed-seed cases per primitive; `searcher-linebuffer`: 10,000 for
+  `replaceBytes`. `one_literal` 0.114 s to 0.023 s, `one_dense` 0.141 s to 0.052 s, a 16 MiB
+  near-miss count 982 ms to 24 ms. No C: the remaining scan is about 9 ms per 15.6 MB
+  (Performance note "Byte-at-a-time memchr").
 
 ### P12.8 `[ ]` Measure again; plan what is left
 

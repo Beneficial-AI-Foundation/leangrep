@@ -26,14 +26,14 @@ Rust paths are relative to `reference/memchr-2.8.3/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `memchr.rs` | 440 | `Leangrep/Memchr.lean` | P1.1 | done | Takes `(hay, start, stop)`, returns absolute offsets, clamps bounds. |
+| `memchr.rs` | 440 | `Leangrep/Memchr.lean` | P1.1, P12.7 | done | Takes `(hay, start, stop)`, returns absolute offsets, clamps bounds. P12.7: first-order `USize` loops (`uget`). |
 | `arch/all/memchr.rs` | 474 | `Leangrep/Memchr.lean` | P1.1 | done | Portable fallbacks; the algorithms to follow. |
-| `memmem/` | 957 | `Leangrep/Memchr.lean` | P1.1 | done | Naive search first; the searcher selection logic is not ported. |
-| `arch/all/twoway.rs` | 421 | `Leangrep/Memchr.lean` | P12.7 | not started | Two-Way substring search; performance only. P12.7 gates it on measured substring cost after P12.6. |
-| `arch/all/rabinkarp.rs` | 209 | - | - | skipped | Performance only; revisit in Phase 12. |
+| `memmem/` | 957 | `Leangrep/Memchr.lean` | P1.1, P12.7 | done | `find`, `rfind`, `Finder`, `FinderRev`, the portable `Searcher`/`SearcherRev` selection (empty, one byte, Two-Way with the fallback `Prefilter` and `PrefilterState`). The naive search of P1.1 stays as `findNaive`/`rfindNaive`, the test oracle. No iterators, builder or `PrefilterConfig` (session 127). |
+| `arch/all/twoway.rs` | 421 | `Leangrep/Memchr.lean` | P12.7 | done | `TwoWay.forward`/`reverse` (`Finder::new`, `FinderRev::new`), the small and large searches, `Suffix`, `Shift`, `ApproximateByteSet`; its five tests in suite `memchr` (session 127). |
+| `arch/all/rabinkarp.rs` | 209 | - | - | skipped | Performance only: Rust uses it under 64 (or 16) bytes of haystack for its quicker setup; same answers as Two-Way, which the port always uses (P12.7, module header). |
 | `arch/all/shiftor.rs` | 41 | - | - | skipped | Performance only. |
-| `arch/all/packedpair/` | 398 | - | - | skipped | SIMD prefilter heuristics (out of scope). |
-| `arch/all/mod.rs` | 61 | - | - | skipped | Small helpers (`is_prefix`, `is_suffix`); inline where needed. |
+| `arch/all/packedpair/` | 398 | `Leangrep/Memchr.lean` | P12.7 | done | The scalar pair finder (`Pair.new`, `Prefilter.find`); not SIMD. `default_rank.rs` is regex-syntax's identical `BYTE_FREQUENCIES` (`RegexSyntax/Rank.lean`). |
+| `arch/all/mod.rs` | 61 | - | - | skipped | Small helpers; `is_suffix` and `is_prefix` are inlined in `Shift.forward`/`reverse` (`forwardPeriodic`, `reversePeriodic`). |
 | `arch/x86_64/` | 1,412 | - | - | skipped | SIMD (out of scope). |
 | `arch/aarch64/` | 596 | - | - | skipped | SIMD (out of scope). |
 | `arch/wasm32/` | 573 | - | - | skipped | SIMD (out of scope). |
@@ -112,7 +112,7 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `util/unicode_data/` | 806 | - | - | skipped | Duplicate of regex-syntax's `perl_word` table; reuse that one. |
 | `util/prefilter/mod.rs` | 314 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12.5 | done | `Prefilter`, `Choice` (an inductive in place of the trait objects), `prefixes`, `suffixes` (session 125). `Choice::new` skips Teddy and Aho-Corasick and enables `ByteSet` on its own (module header, D-013). Not ported: `from_hir_prefix`, `from_hirs_prefix`, `memory_usage`. |
 | `util/prefilter/memchr.rs` | 168 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12.5 | done | `Choice.memchr`, `memchr2`, `memchr3`; `prefix` also checks the span is not empty (module header). |
-| `util/prefilter/memmem.rs` | 82 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12.5 | done | `Choice.memmem`, over the naive `Memchr.memmem.find` (P12.7). |
+| `util/prefilter/memmem.rs` | 82 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12.5, P12.7 | done | `Choice.memmem` holds a `Memchr.memmem.Finder` built once (P12.7). |
 | `util/prefilter/byteset.rs` | 52 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12.5 | done | `Choice.byteSet`, a 256-byte table. |
 | `util/prefilter/aho_corasick.rs` | 100 | - | - | skipped | Aho-Corasick is not ported (D-013); `Choice.new` skips it, as Rust does without `perf-literal-multisubstring`. |
 | `util/prefilter/teddy.rs` | 103 | - | - | skipped | SIMD (out of scope); `Choice.new` skips it, as Rust does without `perf-literal-multisubstring`. |
@@ -203,7 +203,7 @@ Rust paths are relative to `reference/ripgrep/crates/searcher/src/`.
 | `testutil.rs` | 532 | `Tests/SearcherUtil.lean` | P5.2 | done | `SearcherTester.test` takes the strategies to run as a list; `KitchenSink` asserts are sink errors; no `filter`, `print_labels`. Every strategy runs every configuration since P11.6 (`Strategy.handles` is gone). |
 | `searcher/core.rs` | 636 | `Leangrep/Searcher/Core.lean` | P5.3 to P5.5, P11.5, P11.6 | done | Whole file ported in P5.3; context and passthru tested (P5.4), binary quit tested (P5.5), all through both strategies (P5.7); `CoreM` state monad; definitions in dependency order. `find`, `matched` (the multi-line strategy's calls) in P11.6. `stop_on_nonmatch` tested through `--stop-on-nonmatch` (P11.5). P12.2 (session 120): `callSink` takes the core apart before a sink call and `finish` goes through it, so the sink (and a printer's output) is not shared during the call. |
 | `searcher/glue.rs` | 293 | `Leangrep/Searcher/Glue.lean` | P5.3, P5.7, P11.6 | done | `SliceByLine` (P5.3), `ReadByLine` (P5.7), `MultiLine` (P11.6; `last_match` is passed and returned, `find` searches a copy of the rest of the slice, D-025). `ReadByLine.run` also returns the line buffer (P10R.3). All the tests but `scratch` (no assertions) are ported, each through both strategies. P12.8 measures the copy in dense multi-line scans (PR-8). |
-| `line_buffer.rs` | 284 | `Leangrep/Searcher/LineBuffer.lean` | P5.6 | done | Also holds `DEFAULT_BUFFER_CAPACITY`. Builder is `LineBuffer.Config`; `LineBufferReader` owns its reader and buffer. |
+| `line_buffer.rs` | 284 | `Leangrep/Searcher/LineBuffer.lean` | P5.6, P12.7 | done | Also holds `DEFAULT_BUFFER_CAPACITY`. Builder is `LineBuffer.Config`; `LineBufferReader` owns its reader and buffer. `replaceBytes` uses `memchr` as Rust's does (P12.7). |
 | `searcher/mod.rs` | 566 | `Leangrep/Searcher/Searcher.lean`, `Searcher/Api.lean`, `Leangrep/Searcher.lean`, `Searcher/IO.lean` | P1.6, P5.7, P11.6, P11.14b, P11.15c | done | Types, `Config` and query methods (P1.6); `search_reader`, `search_slice`, `check_config`, `Config::line_buffer` in the crate root, `search_path`, `search_file` in `Searcher/IO.lean` (P5.7). The line buffer is not in `Searcher`: `searchReaderWith`, `searchPath` and `searchFile` take it and return it, and the caller keeps it between searches (P10R.3, D-005). `Searcher.Stdin` in `Searcher/IO.lean` ports the 8 KiB `BufReader` of Rust's `Stdin` (P10R.3). Transcoding is encoding_rs_io's `DecodeReaderBytes` (`Leangrep/EncodingRsIo.lean`), built in `searchReaderWith` as `SearcherBuilder::build` does, in place of the `BomReader` of earlier tasks (P11.14b, D-028, D-029); `slice_has_bom` is `Encoding::for_bom`; mmap skipped. The multi-line branches of `search_reader` and `search_slice` and `fill_multi_line_buffer_from_reader` (`fillMultiLineBufferFromReader`) in P11.6; `fill_multi_line_buffer_from_file` is `searchFile` through `searchReaderWith`, which differs only in running `check_config` (`Searcher/IO.lean` header). `searchPath` opens its file through `Os.IO.openRead` (bytes, a name that is not valid UTF-8), and the reader built from that file is the P11.14b one (P11.15c, A-18, D-030). |
 | `searcher/mmap.rs` | 69 | - | - | skipped | mmap (out of scope). |
 | `lib.rs` | 89 | `Leangrep/Searcher.lean` | P5.7 | done | Re-exports only; the crate root holds the entry points of `searcher/mod.rs` and `Searcher.api`. |

@@ -2,9 +2,10 @@ import Leangrep.Memchr
 import Tests.Harness
 
 /-!
-Suite `memchr` (PLAN.md P1.1): the doc examples of `memchr-2.8.3/src/memchr.rs` and
-`src/memmem/mod.rs`, edge cases, and agreement of all eight functions with naive list-based
-references on generated inputs.
+Suite `memchr` (PLAN.md P1.1, P12.7): the doc examples of `memchr-2.8.3/src/memchr.rs` and
+`src/memmem/mod.rs`, edge cases, the five tests of `src/arch/all/twoway.rs` (`forward` and
+`reverse` over `src/tests/substring/mod.rs`'s seeds) with its maximal-suffix property, and
+agreement of every primitive with naive references on 10,000 generated inputs each.
 -/
 namespace Tests.Memchr
 open Leangrep.Memchr
@@ -88,39 +89,253 @@ def edgeCases : TestM Unit := do
   checkEq "clamp start past stop" (memchr x h 4 2) none
   checkEq "clamp empty needle" (memmem.find h e 4 2) (some 2)
 
-/-- Inputs per run; PLAN.md asks for at least 2,000. -/
-def iterations : Nat := 3000
+/-! ### `arch/all/twoway.rs`'s tests -/
+
+/-- `tests/substring/mod.rs`'s `SEEDS`: needle, haystack, forward and reverse answers. -/
+def SEEDS : List (String × String × Option Nat × Option Nat) := [
+  ("", "", some 0, some 0),
+  ("", "a", some 0, some 1),
+  ("", "ab", some 0, some 2),
+  ("", "abc", some 0, some 3),
+  ("a", "", none, none),
+  ("a", "a", some 0, some 0),
+  ("a", "aa", some 0, some 1),
+  ("a", "ba", some 1, some 1),
+  ("a", "bba", some 2, some 2),
+  ("a", "bbba", some 3, some 3),
+  ("a", "bbbab", some 3, some 3),
+  ("a", "bbbabb", some 3, some 3),
+  ("a", "bbbabbb", some 3, some 3),
+  ("a", "bbbbbb", none, none),
+  ("ab", "", none, none),
+  ("ab", "a", none, none),
+  ("ab", "b", none, none),
+  ("ab", "ab", some 0, some 0),
+  ("ab", "aab", some 1, some 1),
+  ("ab", "aaab", some 2, some 2),
+  ("ab", "abaab", some 0, some 3),
+  ("ab", "baaab", some 3, some 3),
+  ("ab", "acb", none, none),
+  ("ab", "abba", some 0, some 0),
+  ("abc", "ab", none, none),
+  ("abc", "abc", some 0, some 0),
+  ("abc", "abcz", some 0, some 0),
+  ("abc", "abczz", some 0, some 0),
+  ("abc", "zabc", some 1, some 1),
+  ("abc", "zzabc", some 2, some 2),
+  ("abc", "azbc", none, none),
+  ("abc", "abzc", none, none),
+  ("abczdef", "abczdefzzzzzzzzzzzzzzzzzzzz", some 0, some 0),
+  ("abczdef", "zzzzzzzzzzzzzzzzzzzzabczdef", some 20, some 20),
+  ("xyz", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaxyz", some 32, some 32),
+  ("\u0000\u0015", "\u0000\u0015\u0015\u0000", some 0, some 0),
+  ("\u0000\u001e", "\u001e\u0000", none, none)]
+
+/-- `Seed::generate`: each seed with 0 to 34 `#` before it, then 1 to 34 after it. -/
+def seedTests : List (String × String × Option Nat × Option Nat) :=
+  SEEDS.flatMap fun (needle, hay, fwd, rev) =>
+    let pre := (List.range 35).map fun pad =>
+      let h := "".pushn '#' pad ++ hay
+      (needle, h, (if needle.isEmpty then some 0 else fwd.map (pad + ·)),
+        (if needle.isEmpty then some h.utf8ByteSize else rev.map (pad + ·)))
+    let post := (List.range' 1 34).map fun pad =>
+      let h := hay.pushn '#' pad
+      (needle, h, (if needle.isEmpty then some 0 else fwd),
+        (if needle.isEmpty then some h.utf8ByteSize else rev))
+    pre ++ post
+
+def twowayForward : TestM Unit := do
+  for (needle, hay, fwd, _) in seedTests do
+    let (h, n) := (bytes hay, bytes needle)
+    checkEq s!"forward {repr needle} in {repr hay}"
+      ((memmem.TwoWay.forward n).find none h n 0 h.size) fwd
+
+def twowayReverse : TestM Unit := do
+  for (needle, hay, _, rev) in seedTests do
+    let (h, n) := (bytes hay, bytes needle)
+    checkEq s!"reverse {repr needle} in {repr hay}"
+      ((memmem.TwoWay.reverse n).rfind h n 0 h.size) rev
+
+/-- `get_suffix_forward`: the suffix and its period. -/
+def suffixForward (needle : String) (kind : memmem.SuffixKind) : String × Nat :=
+  let s := memmem.Suffix.forward (bytes needle) kind
+  (String.fromUTF8! ((bytes needle).extract s.pos needle.utf8ByteSize), s.period)
+
+def suffixReverse (needle : String) (kind : memmem.SuffixKind) : String × Nat :=
+  let s := memmem.Suffix.reverse (bytes needle) kind
+  (String.fromUTF8! ((bytes needle).extract 0 s.pos), s.period)
+
+def suffixForwardTest : TestM Unit := do
+  let mn (g e : String) (p : Nat) := checkEq s!"suffix_forward min {g}" (suffixForward g .minimal) (e, p)
+  let mx (g e : String) (p : Nat) := checkEq s!"suffix_forward max {g}" (suffixForward g .maximal) (e, p)
+  mn "a" "a" 1; mx "a" "a" 1
+  mn "ab" "ab" 2; mx "ab" "b" 1
+  mn "ba" "a" 1; mx "ba" "ba" 2
+  mn "abc" "abc" 3; mx "abc" "c" 1
+  mn "acb" "acb" 3; mx "acb" "cb" 2
+  mn "cba" "a" 1; mx "cba" "cba" 3
+  mn "abcabc" "abcabc" 3; mx "abcabc" "cabc" 3
+  mn "abcabcabc" "abcabcabc" 3; mx "abcabcabc" "cabcabc" 3
+  mn "abczz" "abczz" 5; mx "abczz" "zz" 1
+  mn "zzabc" "abc" 3; mx "zzabc" "zzabc" 5
+  mn "aaa" "aaa" 1; mx "aaa" "aaa" 1
+  mn "foobar" "ar" 2; mx "foobar" "r" 1
+
+def suffixReverseTest : TestM Unit := do
+  let mn (g e : String) (p : Nat) := checkEq s!"suffix_reverse min {g}" (suffixReverse g .minimal) (e, p)
+  let mx (g e : String) (p : Nat) := checkEq s!"suffix_reverse max {g}" (suffixReverse g .maximal) (e, p)
+  mn "a" "a" 1; mx "a" "a" 1
+  mn "ab" "a" 1; mx "ab" "ab" 2
+  mn "ba" "ba" 2; mx "ba" "b" 1
+  mn "abc" "a" 1; mx "abc" "abc" 3
+  mn "acb" "a" 1; mx "acb" "ac" 2
+  mn "cba" "cba" 3; mx "cba" "c" 1
+  mn "abcabc" "abca" 3; mx "abcabc" "abcabc" 3
+  mn "abcabcabc" "abcabca" 3; mx "abcabcabc" "abcabcabc" 3
+  mn "abczz" "a" 1; mx "abczz" "abczz" 5
+  mn "zzabc" "zza" 3; mx "zzabc" "zz" 1
+  mn "aaa" "aaa" 1; mx "aaa" "aaa" 1
+
+def regressionRevSmallPeriod : TestM Unit := do
+  let (h, n) := (bytes "ababaz", bytes "abab")
+  checkEq "regression_rev_small_period" ((memmem.TwoWay.reverse n).rfind h n 0 h.size) (some 0)
+
+/-- Lexicographic order on bytes. -/
+def bytesLt (a b : ByteArray) : Bool := a.toList < b.toList
+
+/-- `naive_maximal_suffix_forward`: the greatest suffix. -/
+def naiveMaxSuffixForward (b : ByteArray) : ByteArray :=
+  (List.range b.size).foldl (fun best i =>
+    let s := b.extract i b.size; if bytesLt best s then s else best) ByteArray.empty
+
+def reverseBytes (b : ByteArray) : ByteArray := ⟨b.data.reverse⟩
+
+/-- `qc_suffix_forward_maximal` and `qc_suffix_reverse_maximal` on 2,000 fixed-seed inputs. -/
+def suffixMaximalProps : TestM Unit := do
+  let mut g : Rng := { state := 0x5EED5 }
+  for iter in [0:2000] do
+    let (len, g1) := g.below 20; g := g1
+    let (k, g1) := g.below 4; g := g1
+    let mut b := ByteArray.empty
+    for _ in [0:len + 1] do
+      let (x, g1) := g.below (k + 2); g := g1
+      b := b.push x.toUInt8
+    let s := memmem.Suffix.forward b .maximal
+    checkEq s!"qc_suffix_forward_maximal #{iter} {b.toList}" (b.extract s.pos b.size).toList
+      (naiveMaxSuffixForward b).toList
+    let s := memmem.Suffix.reverse b .maximal
+    checkEq s!"qc_suffix_reverse_maximal #{iter} {b.toList}" (b.extract 0 s.pos).toList
+      (reverseBytes (naiveMaxSuffixForward (reverseBytes b))).toList
+
+/-! ### Units of the prefilter -/
+
+def prefilterUnits : TestM Unit := do
+  -- `Pair`: the two rarest bytes by rank, the rarer first (`q` then `U`, computed from
+  -- `default_rank.rs` by `Pair::with_ranker`'s loop).
+  checkEq "pair Utf8Sequences" ((memmem.Pair.new (bytes "Utf8Sequences")).map fun p => (p.index1, p.index2))
+    (some (6, 0))
+  checkEq "pair one byte" (memmem.Pair.new (bytes "a")) none
+  -- `fallback`: none when the rarest byte ranks above 250 (space 255, `e` 253).
+  checkEq "fallback common" ((memmem.Pair.new (bytes " e e")).bind (memmem.Prefilter.fallback · (bytes " e e"))).isSome false
+  checkEq "fallback rare" ((memmem.Pair.new (bytes "zq")).bind (memmem.Prefilter.fallback · (bytes "zq"))).isSome true
+  -- `PrefilterState`: `skips` starts at 1 and `skips()` is one less, so the prefilter is
+  -- effective while it has run fewer than 50 times, then only while it skips 8 bytes a time.
+  let st := (List.range 49).foldl (fun (st : memmem.PrefilterState) _ => st.update 0) {}
+  checkEq "state 49 skips effective" st.isEffective.1 true
+  let st := st.update 0
+  checkEq "state 50 short skips ineffective" st.isEffective.1 false
+  checkEq "state switched off" st.isEffective.2.isEffective.1 false
+  let st := (List.range 51).foldl (fun (st : memmem.PrefilterState) _ => st.update 8) {}
+  checkEq "state long skips effective" st.isEffective.1 true
+  -- A candidate whose rare byte is in range but whose start is before `pos` is skipped.
+  let p : memmem.Prefilter := ⟨'b'.toUInt8, 'c'.toUInt8, 1, 2⟩
+  checkEq "prefilter before pos" (p.find (bytes "abcabc") 1 6) (some 3)
+  checkEq "prefilter second byte past stop" (p.find (bytes "abcabc") 0 5) (some 0)
+  checkEq "prefilter second byte at stop" (p.find (bytes "abcab") 1 5) none
+  -- A search long enough for the prefilter to switch itself off, still right.
+  let hay := (List.range 400).foldl (fun h _ => h ++ bytes "zab") ByteArray.empty ++ bytes "zabzq"
+  let n := bytes "abzq"
+  let f := memmem.Finder.new n
+  checkEq "prefilter switches off" (f.find hay) (memmem.findNaive hay n)
+  checkEq "prefilter switches off, found" (f.find hay) (some (hay.size - 4))
+
+/-! ### Generated inputs -/
+
+/-- Inputs per run: P12.7 asks for at least 10,000 per changed primitive. -/
+def iterations : Nat := 10000
+
+/-- The reference of `Prefilter.find`: the first `a ≥ pos` with both rare bytes in place. -/
+def refPrefilter (p : memmem.Prefilter) (hay : ByteArray) (pos stop : Nat) : Option Nat :=
+  (List.range' pos (stop - min pos stop)).find? fun a =>
+    a + p.index1 < stop && hay[a + p.index1]! == p.byte1 &&
+    a + p.index2 < stop && hay[a + p.index2]! == p.byte2
+
+/-- One generated input. Most are short and random; one in four is periodic (a random unit
+repeated, with a few bytes changed) with a needle cut from it and changed near its end, so
+Two-Way meets repeated near misses; one in twenty is long (up to 3,000 bytes) so the
+prefilter's state runs past `MIN_SKIPS`. The alphabet is `abcd` (with a prefilter) or
+`" e"` (every byte ranked above 250: Two-Way alone), with `0x00` and `0xFF` sometimes. -/
+def genInput (g : Rng) : (ByteArray × ByteArray × Nat × Nat) × Rng := Id.run do
+  let mut g := g
+  let (mode, g1) := g.below 20; g := g1
+  let (alpha, g1) := g.below 3; g := g1
+  let letters : Array UInt8 := match alpha with
+    | 0 => #[32, 101] | 1 => #[97, 98, 99, 100] | _ => #[97, 98, 0, 255]
+  let pick (g : Rng) : UInt8 × Rng := let (i, g) := g.below letters.size; (letters[i]!, g)
+  let maxLen := if mode == 0 then 3000 else if mode < 6 then 400 else 64
+  let (len, g1) := g.below (maxLen + 1); g := g1
+  let mut hay := ByteArray.empty
+  if mode < 6 then
+    let (ulen, g1) := g.below 6; g := g1
+    let mut unit := ByteArray.empty
+    for _ in [0:ulen + 1] do
+      let (b, g1) := pick g; g := g1
+      unit := unit.push b
+    for i in [0:len] do hay := hay.push unit[i % unit.size]!
+    let (muts, g1) := g.below 4; g := g1
+    for _ in [0:muts] do
+      if len > 0 then
+        let (i, g1) := g.below len; g := g1
+        let (b, g1) := pick g; g := g1
+        hay := hay.set! i b
+  else
+    for _ in [0:len] do
+      let (b, g1) := pick g; g := g1
+      hay := hay.push b
+  -- Range: ordered, up to 2 past the end so clamping is exercised too.
+  let (x, g1) := g.below (len + 3); g := g1
+  let (y, g1) := g.below (len + 3); g := g1
+  -- Needle: up to 40 bytes from a periodic haystack, else up to 6; cut from the haystack
+  -- half the time, then sometimes changed in its last two bytes (a near miss).
+  let (nlen, g1) := g.below (if mode < 6 then 41 else 7); g := g1
+  let (cut, g1) := g.below 2; g := g1
+  let mut needle := ByteArray.empty
+  if cut == 0 && nlen ≤ len then
+    let (at_, g1) := g.below (len - nlen + 1); g := g1
+    needle := hay.extract at_ (at_ + nlen)
+    let (miss, g1) := g.below 3; g := g1
+    if miss == 0 && nlen > 0 then
+      let (k, g1) := g.below (min 2 nlen); g := g1
+      let (b, g1) := pick g; g := g1
+      needle := needle.set! (nlen - 1 - k) b
+  else
+    for _ in [0:nlen] do
+      let (b, g1) := pick g; g := g1
+      needle := needle.push b
+  return ((hay, needle, min x y, max x y), g)
 
 def generated : TestM Unit := do
   let mut g : Rng := {}
+  let mut prefiltered := 0
   for iter in [0:iterations] do
-    -- Haystack: length 0 to 64 over the alphabet `abcd`; needles also use `e`, never in it.
-    let (len, g1) := g.below 65; g := g1
-    let mut hay := ByteArray.empty
-    for _ in [0:len] do
-      let (b, g1) := g.below 4; g := g1
-      hay := hay.push (97 + b.toUInt8)
-    -- Range: ordered, up to 2 past the end so clamping is exercised too.
-    let (x, g1) := g.below (len + 3); g := g1
-    let (y, g1) := g.below (len + 3); g := g1
-    let (start, stop) := (min x y, max x y)
-    let (b1, g1) := g.below 5; g := g1
-    let (b2, g1) := g.below 5; g := g1
-    let (b3, g1) := g.below 5; g := g1
-    let (n1, n2, n3) := (97 + b1.toUInt8, 97 + b2.toUInt8, 97 + b3.toUInt8)
-    -- Needle: length 0 to 4, half the time cut from the haystack so it occurs.
-    let (nlen, g1) := g.below 5; g := g1
-    let (cut, g1) := g.below 2; g := g1
-    let mut needle := ByteArray.empty
-    if cut == 0 && nlen ≤ len then
-      let (at_, g1) := g.below (len - nlen + 1); g := g1
-      needle := hay.extract at_ (at_ + nlen)
-    else
-      for _ in [0:nlen] do
-        let (b, g1) := g.below 5; g := g1
-        needle := needle.push (97 + b.toUInt8)
-    let ctx := s!"#{iter} hay={String.fromUTF8! hay} [{start},{stop}) \
-      n={Char.ofUInt8 n1}{Char.ofUInt8 n2}{Char.ofUInt8 n3} needle={String.fromUTF8! needle}"
+    let ((hay, needle, start, stop), g1) := genInput g; g := g1
+    let (b1, g1) := g.below 256; g := g1
+    let (b2, g1) := g.below 256; g := g1
+    let (b3, g1) := g.below 256; g := g1
+    -- The byte needles: from the haystack when it has bytes, so they occur.
+    let byteAt (k : Nat) : UInt8 := if hay.size == 0 then k.toUInt8 else hay[k % hay.size]!
+    let (n1, n2, n3) := (byteAt b1, byteAt b2, if b3 % 7 == 0 then b3.toUInt8 else byteAt b3)
+    let ctx := s!"#{iter} hay={hay.toList} [{start},{stop}) n={n1},{n2},{n3} needle={needle.toList}"
     let p1 := (· == n1)
     let p2 := fun b => b == n1 || b == n2
     let p3 := fun b => b == n1 || b == n2 || b == n3
@@ -130,13 +345,43 @@ def generated : TestM Unit := do
     checkEq s!"memrchr2 {ctx}" (memrchr2 n1 n2 hay start stop) (refLast p2 hay start stop)
     checkEq s!"memchr3 {ctx}" (memchr3 n1 n2 n3 hay start stop) (refFirst p3 hay start stop)
     checkEq s!"memrchr3 {ctx}" (memrchr3 n1 n2 n3 hay start stop) (refLast p3 hay start stop)
+    let fwd := memmem.findNaive hay needle start stop
+    let rev := memmem.rfindNaive hay needle start stop
+    checkEq s!"find {ctx}" (memmem.find hay needle start stop) fwd
+    checkEq s!"rfind {ctx}" (memmem.rfind hay needle start stop) rev
+    -- Two-Way alone, without the prefilter, on the clamped range.
+    let (cs, ce) := (min start (min stop hay.size), min stop hay.size)
+    if needle.size ≤ ce - cs then
+      checkEq s!"two-way {ctx}" ((memmem.TwoWay.forward needle).find none hay needle cs ce) fwd
+      checkEq s!"two-way rev {ctx}" ((memmem.TwoWay.reverse needle).rfind hay needle cs ce) rev
+    -- One finder, several searches.
+    let f := memmem.Finder.new needle
+    let fr := memmem.FinderRev.new needle
+    if let .twoWay _ (some _) := f.kind then prefiltered := prefiltered + 1
+    for s in [start, start / 2, start + 1] do
+      checkEq s!"finder from {s} {ctx}" (f.find hay s stop) (memmem.findNaive hay needle s stop)
+      checkEq s!"finder rev from {s} {ctx}" (fr.rfind hay s stop) (memmem.rfindNaive hay needle s stop)
+    -- The prefilter alone.
+    if let some pair := memmem.Pair.new needle then
+      let p := memmem.Prefilter.mk needle[pair.index1]! needle[pair.index2]! pair.index1 pair.index2
+      let (ps, pe) := (min start ce, ce)
+      checkEq s!"prefilter {ctx}" (p.find hay ps pe) (refPrefilter p hay ps pe)
+    -- The naive search itself, against the list reference.
     let ms := refMatches hay needle start stop
-    checkEq s!"find {ctx}" (memmem.find hay needle start stop) ms.head?
-    checkEq s!"rfind {ctx}" (memmem.rfind hay needle start stop) ms.getLast?
+    checkEq s!"naive {ctx}" fwd ms.head?
+    checkEq s!"naive rev {ctx}" rev ms.getLast?
+  check "prefiltered finders" (prefiltered ≥ 2000) s!"only {prefiltered}"
 
 def run : TestM Unit := do
   docExamples
   edgeCases
+  twowayForward
+  twowayReverse
+  suffixForwardTest
+  suffixReverseTest
+  regressionRevSmallPeriod
+  suffixMaximalProps
+  prefilterUnits
   generated
 
 end Tests.Memchr

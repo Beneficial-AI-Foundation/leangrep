@@ -104,6 +104,38 @@ def basics (name bytes : String) (first : String) : TestM Unit :=
     fillIs true; bstrIs first; consumeAll
     fillIs false; absIs bytes.utf8ByteSize; binIs none
 
+/-- `replaceBytes` before P12.7, a plain byte loop: the reference for the `memchr` version. -/
+def replaceBytesRef (bytes : ByteArray) (src replacement : UInt8) (start stop : Nat) :
+    ByteArray × Option Nat := Id.run do
+  if src == replacement then return (bytes, none)
+  let mut bytes := bytes
+  let mut first := none
+  for i in [start:min stop bytes.size] do
+    if bytes[i]! == src then
+      bytes := bytes.set! i replacement
+      if first.isNone then first := some (i - start)
+  return (bytes, first)
+
+/-- 10,000 fixed-seed comparisons with the plain loop (P12.7): runs of the byte, bytes at both
+ends of the range, ranges past the end, `src == replacement`. -/
+def replaceGenerated : TestM Unit := do
+  let mut g : Rng := { state := 0x12E7 }
+  for iter in [0:10000] do
+    let (len, g1) := g.below 80; g := g1
+    let (dense, g1) := g.below 4; g := g1
+    let mut bytes := ByteArray.empty
+    for _ in [0:len] do
+      let (b, g1) := g.below (dense + 2); g := g1
+      bytes := bytes.push b.toUInt8
+    let (x, g1) := g.below (len + 3); g := g1
+    let (y, g1) := g.below (len + 3); g := g1
+    let (src, g1) := g.below 3; g := g1
+    let (rep, g1) := g.below 3; g := g1
+    let (start, stop) := (min x y, max x y)
+    checkEq s!"replace #{iter} {bytes.toList} {src}->{rep} [{start},{stop})"
+      ((fun (b, r) => (b.toList, r)) (replaceBytes bytes src.toUInt8 rep.toUInt8 start stop))
+      ((fun (b, r) => (b.toList, r)) (replaceBytesRef bytes src.toUInt8 rep.toUInt8 start stop))
+
 def bufferBasics1 : TestM Unit :=
   let bytes := "homer\nlisa\nmaggie"
   runTest "buffer_basics1" bytes {} do
@@ -251,6 +283,7 @@ def extraConvertFirstOffset : TestM Unit :=
 
 def run : TestM Unit := do
   replace
+  replaceGenerated
   bufferBasics1
   basics "buffer_basics2" "homer\nlisa\nmaggie\n" "homer\nlisa\nmaggie\n"
   basics "buffer_basics3" "\n" "\n"

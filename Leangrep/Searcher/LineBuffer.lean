@@ -17,8 +17,7 @@ Deliberate differences from Rust:
   when it fails (`buffer_limited_capacity1`).
 - `fill`'s loop is a `repeat`: each read either ends the input or adds at least one byte, but
   how many reads that takes is unknown, so it has no fuel bound.
-- `replaceBytes` works on a range of a buffer and is a plain byte loop; Rust's switch to a
-  byte-at-a-time scan inside runs of the binary byte is an optimisation with the same result.
+- `replaceBytes` works on a range `[start, stop)` of a buffer instead of a sub-slice.
 - The `assert!`s of `consume` and `ensure_capacity` are not checked: they guard invariants the
   callers keep.
 - `u64` offsets are `Nat` (D-021).
@@ -70,19 +69,29 @@ def LineBuffer.Config.build (config : LineBuffer.Config) : LineBuffer :=
   { config, buf := ⟨Array.replicate config.capacity 0⟩, pos := 0, lastLineterm := 0, «end» := 0,
     absoluteByteOffset := 0, binaryByteOffset := none }
 
+/-- `replace_bytes`'s loop from a found `src` at `i`: replace it and the run of `src` after it
+byte by byte, then look for the next one with `memchr`. -/
+private partial def replaceBytesFrom (bytes : ByteArray) (src replacement : UInt8) (i stop : Nat) :
+    ByteArray :=
+  let bytes := bytes.set! i replacement
+  let rec run (bytes : ByteArray) (pos : Nat) : ByteArray × Nat :=
+    if pos < stop && bytes[pos]! == src then run (bytes.set! pos replacement) (pos + 1)
+    else (bytes, pos)
+  let (bytes, pos) := run bytes (i + 1)
+  match memchr src bytes pos stop with
+  | some i => replaceBytesFrom bytes src replacement i stop
+  | none => bytes
+
 /-- Replace every `src` in `bytes[start:stop]` with `replacement`. Returns the new bytes and
 the position of the first replacement relative to `start`, or `none` if there was none (and
 always when `src == replacement`). -/
 def replaceBytes (bytes : ByteArray) (src replacement : UInt8) (start : Nat := 0)
-    (stop : Nat := bytes.size) : ByteArray × Option Nat := Id.run do
-  if src == replacement then return (bytes, none)
-  let mut bytes := bytes
-  let mut first := none
-  for i in [start:min stop bytes.size] do
-    if bytes[i]! == src then
-      bytes := bytes.set! i replacement
-      if first.isNone then first := some (i - start)
-  return (bytes, first)
+    (stop : Nat := bytes.size) : ByteArray × Option Nat :=
+  if src == replacement then (bytes, none) else
+  let stop := min stop bytes.size
+  match memchr src bytes start stop with
+  | none => (bytes, none)
+  | some first => (replaceBytesFrom bytes src replacement first stop, some (first - start))
 
 namespace LineBuffer
 

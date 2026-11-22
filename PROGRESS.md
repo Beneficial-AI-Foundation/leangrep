@@ -70,6 +70,16 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   pure-Lean Teddy (or a multi-needle memmem) if P12.8 ranks these cases. Marker:
   `Leangrep/RegexAutomata/Util/Prefilter.lean` (above `Choice.new`).
 
+- **Byte-at-a-time memchr (P1.1, P12.7).** `Memchr.lean`'s six byte searches are one-byte
+  `USize` loops with no SIMD or word-at-a-time tricks; memmem's packed-pair prefilter and
+  `replaceBytes` spend their time in them. Session 127, after P12.7, on `one.txt` (15.6 MB)
+  with `-c zzzzqqqq` (a miss): 21.0 ms wall, 11.2 ms of it startup, `memchr` 9 of 19 samples
+  (two scans, about 3.4 GB/s). A C `memchr` would save at most about 7 ms per 15.6 MB, so
+  P12.7 did not add one. Upgrade path: an `@[extern]` over libc's `memchr`/`memrchr` with the
+  Lean loop as its body (FFI policy), if P12.8 or a larger corpus ranks the scan; libc's
+  versions use SIMD, which DECISIONS.md part 1 lists as out of scope, so ask first. Marker:
+  `Leangrep/Memchr.lean` (above `memchr`).
+
 - **Sub-slice copies (P1.5).** Lean has no byte-slice type, so `Matcher` takes whole
   `ByteArray` haystacks, and where Rust passes `&buf[a..b]` the Lean caller passes
   `buf.extract a b`. The searcher's fast path calls `find_candidate_line(&buf[pos..])` once
@@ -6969,3 +6979,99 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   `meta` cache: the existing "A new cache per `meta` search" note).
 - Next: **P12.7** (memchr and memmem: memmem is now the hot primitive of every literal case).
   Q-11 and Q-15 are still open.
+
+### Session 127: 2026-11-22: P12.7 memchr and memmem
+
+- Measured first (binary of `2d5fb07`, kept as `.lake/bench/p127/leangrep-2d5fb07`; hyperfine,
+  10 runs, `-c PATTERN one.txt`): a miss (`zzzzqqqq`) 112.7 ms, a rare hit (`Utf8Sequences`)
+  112.3 ms, a dense hit (`fn`) 128.9 ms, the no-prefilter control (`-i Utf8Sequences`) all
+  PikeVM (1,475 samples, no memchr symbol). Profiles (gperftools, 1,000 Hz,
+  `.lake/bench/prof/p127_*.prof`): the miss 113 samples, 83 (73.5%) under `memmem.find`, 69 of
+  them in the `Nat.all` closure loop of the naive `matchesAt`; `replaceBytes` (the searcher's
+  NUL replacement, a `for` loop) 21. The generated C showed every `memchr`-family loop calling
+  its predicate through `lean_apply_1` per byte (the predicate was not specialized).
+- Did:
+  - `Leangrep/Memchr.lean`: the byte loops are first-order (`@[specialize]`) `USize` loops with
+    `uget` (one bounds check per call, a small proof per loop). memmem is the portable path of
+    `memmem/searcher.rs`: `Finder`/`FinderRev` (empty, one byte through `memchr`/`memrchr`,
+    Two-Way), Two-Way from `arch/all/twoway.rs` (forward and reverse, small and large shifts),
+    the scalar packed-pair prefilter (`Pair.new`, `Prefilter.fallback`, `Prefilter.find`) with
+    `PrefilterState`'s switch-off. Rabin-Karp skipped (same answers; Rust uses it under 64 bytes
+    for setup latency). The naive searches stay as `findNaive`/`rfindNaive`, the oracles. The
+    rank table is `RegexSyntax/Rank.lean`'s (identical to `default_rank.rs`, checked by `diff`).
+    `memmem.find`/`rfind` keep their signatures and build a finder per call.
+  - `Util/Prefilter.lean`: `Choice.memmem` holds a `Finder` built in `Choice.new`.
+    `Bstr/ByteSlice.lean`: `findIter` builds its finder once.
+  - `Searcher/LineBuffer.lean`: `replaceBytes` follows Rust's `replace_bytes` (`memchr` to the
+    next byte, then the run after it byte by byte); its header bullet updated.
+  - Suite `memchr`: twoway.rs's five tests (`forward` and `reverse` over the 37 seeds of
+    `tests/substring/mod.rs` with 0 to 34 pads before and 1 to 34 after; `suffix_forward`,
+    `suffix_reverse`, `regression_rev_small_period`), the two maximal-suffix quickchecks on
+    2,000 fixed-seed inputs, prefilter units (`Pair`, `fallback`, `PrefilterState`, a candidate
+    before `pos`, a second byte at `stop`, a search long enough to switch the prefilter off),
+    and 10,000 fixed-seed inputs: each of the six byte searches, `find`/`rfind` against the
+    naive search, Two-Way without the prefilter, one `Finder`/`FinderRev` over three ranges, the
+    prefilter alone against a reference, the naive search against a list reference. Inputs:
+    short random, periodic with mutations and near-miss needles up to 40 bytes, long (up to
+    3,000 bytes); alphabets `abcd`, `" e"` (every byte ranked above 250: no prefilter) and
+    `a b 0x00 0xFF`; ranges past the end. A floor asserts 2,000 prefiltered finders.
+  - Suite `searcher-linebuffer`: `replaceBytes` against the old loop on 10,000 inputs.
+  - The tests found a bug before the first commit: memchr's `is_suffix(haystack, needle)` and
+    `is_prefix` take the haystack first, and `Shift.forward`/`reverse` first had the arguments
+    swapped, so periodic needles (`e e e`) got the large shift and missed matches (131
+    failures of 192,452). Two expectations of my own unit checks were wrong and were corrected
+    from the reference: `Pair` of `Utf8Sequences` is `(6, 0)` (`q`, `U`; computed from
+    `default_rank.rs` by `with_ranker`'s loop), and `PrefilterState` is effective for 49
+    updates, not 50 (`skips` starts at 1). Mutations: a prefilter candidate before `pos`
+    accepted, 1,292 failures; `replaceBytes`' run loop skipping a byte, 2,541.
+- Measured (`scripts/bench.sh -n 3 -t 300`, fastest of 3 in seconds, both binaries back to back
+  on the session-118 corpus, all 27 cases `ok` for both; "before" is `2d5fb07`'s binary,
+  "after" this session's code before the marker-comment edit):
+
+  | case | rg | before | after | before / after |
+  |---|---|---|---|---|
+  | `one_literal` (rare hit) | 0.005 | 0.114 | 0.023 | 5.0 |
+  | `one_literal_word` | 0.006 | 0.120 | 0.029 | 4.1 |
+  | `one_dense` (dense hit, `fn`) | 0.008 | 0.141 | 0.052 | 2.7 |
+  | `one_multiline` | 0.010 | 0.101 | 0.027 | 3.7 |
+  | `one_surrounding_words` | 0.011 | 0.173 | 0.078 | 2.2 |
+  | `one_only_matching` | 0.011 | 0.246 | 0.148 | 1.7 |
+  | `tree_literal` | 0.013 | 0.236 | 0.085 | 2.8 |
+  | `tree_word` | 0.014 | 0.233 | 0.086 | 2.7 |
+  | `tree_re_literal_suffix` | 0.015 | 0.260 | 0.112 | 2.3 |
+  | `tree_unicode_word` | 0.018 | 0.249 | 0.102 | 2.4 |
+  | `tree_type` | 0.011 | 0.188 | 0.075 | 2.5 |
+  | `one_invert` | 0.076 | 0.860 | 0.689 | 1.2 |
+  | `one_every_line` | 0.030 | 1.539 | 1.423 | 1.1 |
+  | `one_literal_casei` (no prefilter) | 0.007 | 1.473 | 1.378 | 1.1 |
+  | `tree_alternates_casei` (no prefilter) | 0.018 | 3.719 | 3.739 | 1.0 |
+  | `tree_no_literal` | 0.043 | 3.069 | 2.880 | 1.1 |
+  | `start_literal` | 0.003 | 0.012 | 0.011 | 1.1 |
+
+  The PikeVM-only cases gain 5 to 10% from `replaceBytes`; `tree_files` 0.048/0.047.
+  One-file counts (hyperfine, 10 to 15 runs, `-c PATTERN one.txt`), by step: naive 112.7 /
+  112.3 / 128.9 ms (miss / rare / `fn`); Two-Way with the prefilter over the `Nat` loops 53.0 /
+  53.8 / 71.0; plus `replaceBytes` over `memchr` 43.4 / 42.7 / 57.6; plus the `USize` loops
+  21.0 / 21.3 / 38.5. Startup (`-c` on an empty file) 11.2 ms.
+- Near misses (`.lake/bench/p127/`, made by a Python one-liner: 16 MiB of lines of 16 copies of
+  `a`×62 `b`, needle `a`×63 `b`; and the same with ` `×62 `e`, needle ` `×63 `e`, whose bytes all
+  rank above 250 so Two-Way runs with no prefilter; `-c`, count 0, the same as rg): before
+  982 ms and 985 ms, after 23.7 ms and 41.8 ms; rg 2.9 and 3.4 ms.
+- Profiles after (`p127_usize_*.prof`): the miss 19 samples, `memchr` 9 (two scans of 15.6 MB:
+  the NUL check and the prefilter's rare byte); `fn` 32 samples, `memchr` 6, the rest spread
+  (allocation, output). Decision: no C. The scan is about 9 ms per 15.6 MB against 11 ms of
+  startup; a libc `memchr` would save at most about 7 ms here, and libc's versions are SIMD,
+  which DECISIONS.md part 1 puts out of scope. New Performance note "Byte-at-a-time memchr".
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (390 jobs).`
+  - `lake test`: 52 suites, 365,922 passed, 0 failed, 3,077 skipped, no `FAIL` line (session
+    126: 187,514 and 3,077); `memchr: 192452 passed, 0 failed, 0 skipped`,
+    `searcher-linebuffer: 10128 passed, 0 failed, 0 skipped`, `automata-prefilter` 2,443 and
+    `grep-regex` 499 (unchanged).
+  - `scripts/difftest.sh`: `difftest: 2601 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P12.7. Not ported, as before: Rabin-Karp, Shift-Or, the SIMD searchers,
+  memmem's iterators and builder.
+- Stubs: none. Performance notes: new "Byte-at-a-time memchr" (the C decision and its path).
+- Next: **P12.8** (measure again, extend the matrix, plan what is left). Q-11 and Q-15 are
+  still open.
