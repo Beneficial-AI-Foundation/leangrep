@@ -19,6 +19,8 @@ t_live close '\xEF\xBB' -- -c '' -
 # Repeated stdin: the first search reads to the end, the second finds nothing.
 t_live close 'hit 1\n' 'hit 2\n' -- hit - -
 t_live close 'a\n' 'hit\n' -- -c hit - -
-# Pieces of a line in several writes, and binary data after a match.
+# Pieces of a line in several writes.
 t_live close 'h' 'it\nno' '\n' -- -n hit -
-t_live close 'hit\n' '\x00\n' -- hit -
+# Not here: a NUL written after a match (`'hit\n' '\x00\n'`), whose output depends on
+# whether the first read sees the second write. P12R.2c can add it synchronised on the output
+# of `--line-buffered`.

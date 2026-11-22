@@ -23,7 +23,7 @@
  *             fails is an error of that entry (walkdir's `DirEntry::from_entry`), not of the
  *             listing, and the error is a Lean `IO.Error` that needs no layout written here.
  *
- * `leangrep_os_read` is the one function that takes a descriptor instead of a path: one
+ * `leangrep_os_read` is, with `close`, the one that takes a descriptor instead of a path: one
  * `read(2)` of standard input, which returns what the pipe holds (P12R.2a). Lean's handle
  * reads go through `fread`, which waits for the whole count or the end of the input.
  */

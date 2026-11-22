@@ -7617,7 +7617,8 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     `Os.IO.stdinRaw` is on, else reads the `IO.getStdin` stream. `Cli.sanitizeStandardFds`
     switches it on only when descriptor 0 was inherited: when it was closed at start the
     runtime owns descriptor 0 and the stream is the `/dev/null` put in its place. Off by
-    default, so in-process code that never ran sanitize reads the stream as before.
+    default; in the test driver the first in-process `Core.main` (which runs sanitize) turns it
+    on for good.
   - `Searcher.Stdin`: only its two `stdin.read` calls changed to `Os.IO.readStdin`; the 8 KiB
     `stdinBuf` read-ahead (repeated `-`, the BOM probe) is as it was.
   - `scripts/difftest.sh`: `t_live open|close CHUNK... -- ARGS...` (stdin an anonymous pipe
@@ -7647,3 +7648,17 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: none new.
 - Next: **P12R.2b** (named FIFO on stdin; reuse `t_live`), then P12R.2c, P12R.2d, P12R.3 to
   P12R.6b. Q-19 is open; nothing waits on it.
+- Follow-up after the advisor's review: dropped the NUL-after-match case (its output depends on
+  whether the first read sees the second write; P12R.2c can add it back synchronised on
+  `--line-buffered` output), so the file has 13 cases, of which the old binary fails 4 (the
+  held-open ones). `compare` now treats `timeout`'s 124 or 137 on a live run as a harness
+  error from rg and a failure from leangrep: before, both timing out alike compared equal and
+  passed. `DIFFTEST_LIVE_TIMEOUT` (default 10 s) bounds a live run; the self-test sets 1 for two
+  new checks (a stand-in that never reads stdin as both binaries: exit 2, no summary; as
+  `LEANGREP` only: exit 1). Comment fixes in `run_one` and the C header.
+  Final tree: `difftest-selftest: 22 passed, 0 failed`, `difftest: 2625 passed, 0 failed`,
+  exit 0; `lint: ok`; no Lean file changed, so `lake build` and `lake test` stand as above.
+  Note for P12R.2d: the test driver's `stdinRaw` is on after the first in-process `Core.main`,
+  so if `patternsFromStdin` moves to `readStdin`, the `withStdin` checks of
+  `Tests/CliPattern.lean` (which replace the stream) would read the driver's real descriptor 0:
+  they need the flag off around them, or another way in.

@@ -38,7 +38,9 @@ printf '#!/bin/sh\n[ "$1" = --version ] && exec %q --version\ncat >%q\nexec %q "
   "$lg" "$t/drained" "$lg" "$t/drained" >bin/drainlg
 printf '#!/bin/sh\n[ "$1" = --version ] && exec %q --version\ncat >%q\nexec %q "$@" <%q\n' \
   "$rg" "$t/drained" "$rg" "$t/drained" >bin/drainrg
-chmod +x bin/nointerp bin/halfrg bin/markrg bin/wrong bin/drainlg bin/drainrg
+# Passes the version check, then never reads stdin or exits: killed by the live timeout.
+printf '#!/bin/sh\n[ "$1" = --version ] && exec %q --version\nexec sleep 30\n' "$rg" >bin/hang
+chmod +x bin/nointerp bin/halfrg bin/markrg bin/wrong bin/drainlg bin/drainrg bin/hang
 
 # A second root for fixture set-up (P12R.1b): difftest.sh finds its fixtures from its own
 # path, so a symlink to it in fake/scripts/ reads fake/testdata/fixtures/. Each set-up failure
@@ -94,6 +96,10 @@ t_live open 'needle\n' -- -q needle -
 t_live close 'nee' 'dle\n' -- needle -
 [ "$(<"$work/rg.stdout")" = needle ] && [ "$(<"$work/lg.stdout")" = needle ] ||
   { echo "selftest: the live search did not print 'needle'" >&2; exit 3; }
+EOF
+cat >cases/live-close.sh <<'EOF'
+scratch
+t_live close 'needle\n' -- needle -
 EOF
 
 # Set-up that fails (P12R.1b). Each must stop the run before the search: the marker line
@@ -164,6 +170,9 @@ check good-fixture 0 'difftest: 1 passed, 0 failed' $m $l cases/good.sh "$fake"
 check live 0 'difftest: 2 passed, 0 failed' $m $l cases/live.sh
 check live-drain-leangrep 1 'leangrep did not exit while stdin was held open' $m bin/drainlg cases/live.sh
 check live-drain-rg 2 'rg did not exit while stdin was held open' bin/drainrg $l cases/live.sh
+lt=DIFFTEST_LIVE_TIMEOUT=1
+check live-hang-both 2 'rg timed out on a live pipe' bin/hang bin/hang cases/live-close.sh '' $lt
+check live-hang-leangrep 1 'leangrep timed out (exit 124)' $m bin/hang cases/live-close.sh '' $lt
 
 echo "difftest-selftest: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -3508,7 +3508,7 @@ with a bounded timeout and cleanup of children and descriptors on failure.
   before the producer closes. Also compare no match at EOF, a BOM split across writes,
   and repeated stdin arguments against rg. Run the existing binary-offset and closed-fd cases.
 - Session 135: done. Shim function `read` (D-030), `Os.IO.readStdin`; the harness's `t_live`
-  and case file `testdata/diff/core-stdin-live.sh` (14 cases); 3 self-test checks.
+  and case file `testdata/diff/core-stdin-live.sh` (13 cases); 5 self-test checks.
 
 ### P12R.2b `[ ]` Select a named FIFO on stdin as the implicit haystack
 

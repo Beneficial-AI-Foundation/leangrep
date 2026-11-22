@@ -9,6 +9,8 @@
 #       LEANGREP  binary under test   (default: .lake/build/bin/leangrep)
 #       Both are resolved once, before any case runs: a name without a slash on PATH, a
 #       relative path from the directory this script was started in.
+#       DIFFTEST_LIVE_TIMEOUT  seconds a t_live run may take (default 10; the self-test
+#       shortens it)
 # exit: 0 all cases pass, 1 some case fails, 2 the harness itself cannot run, or a
 #       case could not be set up (a failed fixture, scratch, file or filef stops the run
 #       at once, naming the line and the operation), or a binary could not be launched
@@ -43,7 +45,8 @@
 #                       them. MODE `close` then closes the pipe. MODE `open` keeps it open
 #                       and requires each binary to exit before it is closed: rg not doing so
 #                       is a harness error (exit 2), leangrep not doing so a failure. Every
-#                       run is bounded by `timeout`, so a binary that hangs fails the case.
+#                       run is bounded by `timeout`: rg timing out is a harness error, and
+#                       leangrep timing out a failure, even when both time out alike.
 # See TESTING.md for conventions.
 set -uo pipefail
 
@@ -127,7 +130,7 @@ filef() {
 
 # run_one BIN OUT STDIN ARGS...: empty environment, so no RIPGREP_CONFIG_PATH and
 # no user-level git config or global gitignore can leak into either run.
-# STDIN is a file, or the word `closed`. The caller's `sink` says where stdout goes:
+# STDIN is a file, or the word `closed` or `live` (see live_feed). The caller's `sink` says where stdout goes:
 # unset (a file), `full` or `head:N`.
 # OUT.code is written only after the binary has run, and the last run's files are
 # removed first. So if the directory or stdin cannot be set up, nothing stale is
@@ -158,10 +161,11 @@ run_one() {
 # MODE `open`, CMD exited while the pipe was still open. SIGPIPE is ignored here, after CMD
 # started, so that a write after CMD exited fails instead of killing the shell, and CMD does
 # not inherit the ignored signal. Every wait is bounded: `timeout` kills a CMD that hangs.
+live_timeout=${DIFFTEST_LIVE_TIMEOUT:-10}
 live_feed() {
   local out=$1 i open=no chunk
   shift
-  exec 3> >(timeout -k 1 10 "$@" >"$out.stdout" 2>"$out.stderr"
+  exec 3> >(timeout -k 1 "$live_timeout" "$@" >"$out.stdout" 2>"$out.stderr"
     echo $? >"$out.tmp" && mv "$out.tmp" "$out.code")
   trap '' PIPE
   for chunk in "${live_chunks[@]}"; do
@@ -176,7 +180,7 @@ live_feed() {
   fi
   echo "$open" >"$out.open"
   exec 3>&-
-  for ((i = 0; i < 750; i++)); do
+  for ((i = 0; i < (live_timeout + 5) * 50; i++)); do
     [ -e "$out.code" ] && return 0
     sleep 0.02
   done
@@ -217,6 +221,14 @@ compare() { # STDIN ARGS...
       exit 2 ;;
     esac
   done
+  if [ -n "${live_mode:-}" ]; then
+    # timeout's 124, or 137 after its -k: the run was killed, so it is not a result.
+    case $rc in 124 | 137)
+      echo "difftest: $where: rg timed out on a live pipe (exit $rc)" >&2
+      exit 2 ;;
+    esac
+    case $lc in 124 | 137) why+=" [leangrep timed out (exit $lc)]" ;; esac
+  fi
   if [ "${live_mode:-}" = open ]; then
     [ "$(<"$work/rg.open")" = yes ] || {
       echo "difftest: $where: rg did not exit while stdin was held open (exit $rc)" >&2
