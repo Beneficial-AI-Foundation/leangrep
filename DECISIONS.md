@@ -319,6 +319,11 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
 - **Amended in session 125 (P12.5).** `meta`'s `Pre` strategy and the PikeVM's prefilter are
   ported (D-006's amendment). Aho-Corasick and Teddy are still skipped, so the prefilter
   choice skips them and the byte set is enabled on its own (`Util/Prefilter.lean`).
+- **Amended in session 126 (P12.6).** grep-regex's inner literals are ported
+  (`GrepRegex/Literal.lean`). `InnerLiterals::new` skips a regex that `is_accelerated`; without
+  Teddy that is false for several needles longer than a byte, so the port also extracts for
+  shapes rg leaves to the regex engine (`-i foo`). Candidates are confirmed, so output is the
+  same; PROGRESS.md session 126 has the on/off timings.
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 

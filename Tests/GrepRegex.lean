@@ -1,12 +1,18 @@
 import Leangrep.GrepRegex
 import Leangrep.RegexSyntax.Hir.Print
+import Leangrep.RegexSyntax.Parser
+import Leangrep.Searcher
 import Tests.Harness
+import Tests.SearcherUtil
 
 /-!
 Suite `grep-regex` (PLAN.md P4.2, P4.3): the `various` tests of `ast.rs`, `strip.rs` and `ban.rs`,
 the `dot`, `literal` and `anchor` tests of `non_matching.rs`, checks on `ConfiguredHIR`, the
-tests of `matcher.rs` and checks on the builder's options. `candidate_lines` of `matcher.rs`
-is `#[ignore]` in Rust (it needs inner literals, Phase 12) and is not ported.
+tests of `matcher.rs` and checks on the builder's options, and (P12.6) the 14 tests of
+`literal.rs`, the two assertions of `matcher.rs`'s `candidate_lines` (`#[ignore]` in Rust,
+"once inner literal extraction works"; it passes here), and searches through
+`Searcher.searchSlice` with the inner-literal regex on and forced off (`inner ...`, not Rust
+tests: each asserts whether the regex exists, so the candidate path is known to run).
 -/
 namespace Tests.GrepRegex
 open Tests
@@ -365,6 +371,278 @@ def builderOptions : TestM Unit := do
     fun m => okNE (Leangrep.Matcher.isMatch m "y".toUTF8)) (some true)
   check "api error" (isErr (api.build {} "("))
 
+/-! ## `literal.rs` -/
+
+section LiteralTests
+open Leangrep.RegexSyntax.Hir.Literal (Literal Seq)
+
+/-- `e`: the inner literals of `pattern`, parsed with `utf8(false)`. -/
+def e (pattern : String) : Seq :=
+  match ({ hir := { utf8 := false } } : RegexSyntax.Parser).parse pattern with
+  | .ok hir => Extractor.new.extractUntagged hir
+  | .error err => panic! s!"bad test pattern: {err}" -- unreachable: the test patterns are valid
+
+def E (x : String) : Literal := Literal.exact? x.toUTF8
+def I (x : String) : Literal := Literal.inexact x.toUTF8
+def seq (lits : List Literal) : Seq := Seq.fromIter lits.toArray
+def inexact (lits : List Literal) : Seq := Seq.fromIter lits.toArray
+def exact (xs : List String) : Seq := Seq.new (xs.map String.toUTF8).toArray
+def inf : Seq := Seq.infinite
+
+/-- Rust's `assert_eq!(expected, e(pattern))`, named after the test and the pattern. -/
+def lit (test pattern : String) (expected : Seq) : TestM Unit :=
+  checkEq s!"literal/{test} {pattern}" (e pattern) expected
+
+def literalVarious : TestM Unit := do
+  lit "various" r"foo" (seq [E "foo"])
+  lit "various" r"[a-z]foo[a-z]" (seq [I "foo"])
+  lit "various" r"[a-z](foo)(bar)[a-z]" (seq [I "foobar"])
+  lit "various" r"[a-z]([a-z]foo)(bar[a-z])[a-z]" (seq [I "foo"])
+  lit "various" r"[a-z]([a-z]foo)([a-z]foo)[a-z]" (seq [I "foo"])
+  lit "various" r"(\d{1,3}\.){3}\d{1,3}" (seq [I "."])
+  lit "various" r"[a-z]([a-z]foo){3}[a-z]" (seq [I "foo"])
+  lit "various" r"[a-z](foo[a-z]){3}[a-z]" (seq [I "foo"])
+  lit "various" r"[a-z]([a-z]foo[a-z]){3}[a-z]" (seq [I "foo"])
+  lit "various" r"[a-z]([a-z]foo){3}(bar[a-z]){3}[a-z]" (seq [I "foo"])
+
+def literalHeuristics : TestM Unit := do
+  lit "heuristics" r"[a-z]+(ab|cd|ef)[a-z]+hiya[a-z]+" (seq [I "hiya"])
+  lit "heuristics" r"[a-z]+(abc|def|ghi)[a-z]+hiya[a-z]+" (seq [I "abc", I "def", I "ghi"])
+
+def literalLiteral : TestM Unit := do
+  lit "literal" "a" (exact ["a"])
+  lit "literal" "aaaaa" (exact ["aaaaa"])
+  lit "literal" "(?i-u)a" (exact ["A", "a"])
+  lit "literal" "(?i-u)ab" (exact ["AB", "Ab", "aB", "ab"])
+  lit "literal" "ab(?i-u)c" (exact ["abC", "abc"])
+  lit "literal" r"(?-u:\xFF)" inf
+  lit "literal" r"Z" (exact ["Z"])
+  lit "literal" "☃" (exact ["☃"])
+  lit "literal" "(?i)☃" (exact ["☃"])
+  lit "literal" "☃☃☃☃☃" (exact ["☃☃☃☃☃"])
+  lit "literal" "Δ" (exact ["Δ"])
+  lit "literal" "δ" (exact ["δ"])
+  lit "literal" "(?i)Δ" (exact ["Δ", "δ"])
+  lit "literal" "(?i)δ" (exact ["Δ", "δ"])
+  lit "literal" "(?i)S" (exact ["S", "s", "ſ"])
+  lit "literal" "(?i)s" (exact ["S", "s", "ſ"])
+  lit "literal" "(?i)ſ" (exact ["S", "s", "ſ"])
+  let letters := "ͱͳͷΐάέήίΰαβγδεζηθικλμνξοπρςστυφχψωϊϋ"
+  lit "literal" letters (exact [letters])
+
+def literalClass : TestM Unit := do
+  lit "class" "[abc]" (exact ["a", "b", "c"])
+  lit "class" "a[123]b" (exact ["a1b", "a2b", "a3b"])
+  lit "class" "[εδ]" (exact ["δ", "ε"])
+  lit "class" r"(?i)[εδ]" (exact ["Δ", "Ε", "δ", "ε", "ϵ"])
+
+def literalLook : TestM Unit := do
+  for p in [r"a\Ab", r"a\zb", r"a(?m:^)b", r"a(?m:$)b", r"a\bb", r"a\Bb", r"a(?-u:\b)b",
+            r"a(?-u:\B)b", r"^ab", r"$ab", r"(?m:^)ab", r"(?m:$)ab", r"\bab", r"\Bab",
+            r"(?-u:\b)ab", r"(?-u:\B)ab", r"ab^", r"ab$", r"ab(?m:^)", r"ab(?m:$)", r"ab\b",
+            r"ab\B", r"ab(?-u:\b)", r"ab(?-u:\B)"] do
+    lit "look" p (exact ["ab"])
+  lit "look" r"^aZ*b" (seq [I "aZ", E "ab"])
+
+def literalRepetition : TestM Unit := do
+  lit "repetition" r"a?" inf
+  lit "repetition" r"a??" inf
+  lit "repetition" r"a*" inf
+  lit "repetition" r"a*?" inf
+  lit "repetition" r"a+" (inexact [I "a"])
+  lit "repetition" r"(a+)+" (inexact [I "a"])
+  lit "repetition" r"aZ{0}b" (exact ["ab"])
+  lit "repetition" r"aZ?b" (exact ["aZb", "ab"])
+  lit "repetition" r"aZ??b" (exact ["ab", "aZb"])
+  lit "repetition" r"aZ*b" (inexact [I "aZ", E "ab"])
+  lit "repetition" r"aZ*?b" (inexact [E "ab", I "aZ"])
+  lit "repetition" r"aZ+b" (inexact [I "aZ"])
+  lit "repetition" r"aZ+?b" (inexact [I "aZ"])
+  lit "repetition" r"aZ{2}b" (exact ["aZZb"])
+  lit "repetition" r"aZ{2,3}b" (inexact [I "aZZ"])
+  lit "repetition" r"(abc)?" inf
+  lit "repetition" r"(abc)??" inf
+  lit "repetition" r"a*b" (inexact [I "a", E "b"])
+  lit "repetition" r"a*?b" (inexact [E "b", I "a"])
+  lit "repetition" r"ab+" (inexact [I "ab"])
+  lit "repetition" r"a*b+" (inexact [I "a", I "b"])
+  lit "repetition" r"a*b*c" (inexact [I "a", I "b", E "c"])
+  lit "repetition" r"(a+)?(b+)?c" (inexact [I "a", I "b", E "c"])
+  lit "repetition" r"(a+|)(b+|)c" (inexact [I "a", I "b", E "c"])
+  lit "repetition" r"a*b*c*" inf
+  lit "repetition" r"a*b*c+" (inexact [I "a", I "b", I "c"])
+  lit "repetition" r"a*b+c" (inexact [I "a", I "b"])
+  lit "repetition" r"a*b+c*" (inexact [I "a", I "b"])
+  lit "repetition" r"ab*" (inexact [I "ab", E "a"])
+  lit "repetition" r"ab*c" (inexact [I "ab", E "ac"])
+  lit "repetition" r"ab+" (inexact [I "ab"])
+  lit "repetition" r"ab+c" (inexact [I "ab"])
+  lit "repetition" r"z*azb" (inexact [I "z", E "azb"])
+  lit "repetition" r"[ab]{3}" (exact ["aaa", "aab", "aba", "abb", "baa", "bab", "bba", "bbb"])
+  lit "repetition" r"[ab]{3,4}"
+    (inexact [I "aaa", I "aab", I "aba", I "abb", I "baa", I "bab", I "bba", I "bbb"])
+
+def literalConcat : TestM Unit := do
+  lit "concat" r"abc()xyz" (exact ["abcxyz"])
+  lit "concat" r"(abc)(xyz)" (exact ["abcxyz"])
+  lit "concat" r"abc()mno()xyz" (exact ["abcmnoxyz"])
+  lit "concat" r"abc[a&&b]xyz" inf
+  lit "concat" r"abc[a&&b]*xyz" (exact ["abcxyz"])
+
+def literalAlternation : TestM Unit := do
+  lit "alternation" r"abc|mno|xyz" (exact ["abc", "mno", "xyz"])
+  lit "alternation" r"abc|mZ*o|xyz" (inexact [E "abc", I "mZ", E "mo", E "xyz"])
+  lit "alternation" r"abc|M[a&&b]N|xyz" (exact ["abc", "xyz"])
+  lit "alternation" r"abc|M[a&&b]*N|xyz" (exact ["abc", "MN", "xyz"])
+  lit "alternation" r"(?:|aa)aaa" (exact ["aaa"])
+  lit "alternation" r"(?:|aa)(?:aaa)*" inf
+  lit "alternation" r"(?:|aa)(?:aaa)*?" inf
+  lit "alternation" r"a|b*" inf
+  lit "alternation" r"a|b+" (inexact [E "a", I "b"])
+  lit "alternation" r"a*b|c" (inexact [I "a", E "b", E "c"])
+  lit "alternation" r"a|(?:b|c*)" inf
+  lit "alternation" r"(a|b)*c|(a|ab)*c" (inexact [I "a", I "b", E "c"])
+  lit "alternation" r"(ab|cd)(ef|gh)" (exact ["abef", "abgh", "cdef", "cdgh"])
+  lit "alternation" r"(ab|cd)(ef|gh)(ij|kl)"
+    (exact ["abefij", "abefkl", "abghij", "abghkl", "cdefij", "cdefkl", "cdghij", "cdghkl"])
+
+def literalImpossible : TestM Unit := do
+  lit "impossible" r"[a&&b]" inf
+  lit "impossible" r"a[a&&b]" inf
+  lit "impossible" r"[a&&b]b" inf
+  lit "impossible" r"a[a&&b]b" inf
+  lit "impossible" r"a|[a&&b]|b" (exact ["a", "b"])
+  lit "impossible" r"a|c[a&&b]|b" (exact ["a", "b"])
+  lit "impossible" r"a|[a&&b]d|b" (exact ["a", "b"])
+  lit "impossible" r"a|c[a&&b]d|b" (exact ["a", "b"])
+  lit "impossible" r"[a&&b]*" inf
+  lit "impossible" r"M[a&&b]*N" (exact ["MN"])
+
+def literalAnything : TestM Unit := do
+  for p in [r".", r"(?s).", r"[A-Za-z]", r"[A-Z]", r"[A-Z]{0}", r"[A-Z]?", r"[A-Z]*",
+            r"[A-Z]+"] do
+    lit "anything" p inf
+  lit "anything" r"1[A-Z]" (seq [I "1"])
+  lit "anything" r"1[A-Z]2" (seq [I "1"])
+  lit "anything" r"[A-Z]+123" (seq [I "123"])
+  lit "anything" r"[A-Z]+123[A-Z]+" (seq [I "123"])
+  lit "anything" r"1|[A-Z]|3" inf
+  lit "anything" r"1|2[A-Z]|3" (seq [E "1", I "2", E "3"])
+  lit "anything" r"1|[A-Z]2[A-Z]|3" (seq [E "1", I "2", E "3"])
+  lit "anything" r"1|[A-Z]2|3" (seq [E "1", I "2", E "3"])
+  lit "anything" r"1|2[A-Z]3|4" (seq [E "1", I "2", E "4"])
+  lit "anything" r"(?:|1)[A-Z]2" (seq [I "2"])
+  lit "anything" r"a.z" (inexact [I "a"])
+
+def literalEmpty : TestM Unit := do
+  for p in [r"", r"^", r"$", r"(?m:^)", r"(?m:$)", r"\b", r"\B", r"(?-u:\b)", r"(?-u:\B)"] do
+    lit "empty" p inf
+
+def literalCrazyRepeats : TestM Unit := do
+  lit "crazy_repeats" r"(?:){4294967295}" inf
+  lit "crazy_repeats" r"(?:){64}{64}{64}{64}{64}{64}" inf
+  lit "crazy_repeats" r"x{0}{4294967295}" inf
+  lit "crazy_repeats" r"(?:|){4294967295}" inf
+  lit "crazy_repeats" r"(?:){8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}" inf
+  lit "crazy_repeats" r"a{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}{8}"
+    (inexact [I (String.ofList (List.replicate 100 'a'))])
+
+def literalOptimize : TestM Unit := do
+  lit "optimize" r"foobarfoobar|foobar|foobarzfoobar|foobarfoobar" (seq [I "foobar"])
+  lit "optimize" r"abba|akka|abccba" (exact ["abba", "akka", "abccba"])
+  lit "optimize" r"sam|samwise" (seq [E "sam"])
+  lit "optimize" r"foobarfoo|foo||foozfoo|foofoo" inf
+  lit "optimize" r"foobarfoo|foo| |foofoo" inf
+
+def literalCaseInsensitiveAlternation : TestM Unit :=
+  lit "case_insensitive_alternation" r"(?i:e.x|ex)" (seq [I "X", I "x"])
+
+end LiteralTests
+
+/-! ## `matcher.rs`'s `candidate_lines` and the inner-literal regex in a search -/
+
+def isConfirmed : Option LineMatchKind → Bool
+  | some (.confirmed _) => true
+  | _ => false
+
+def isCandidate : Option LineMatchKind → Bool
+  | some (.candidate _) => true
+  | _ => false
+
+def matcherCandidateLines : TestM Unit := do
+  let m := built B r"\wfoo\s"
+  check "matcher/candidate_lines 1"
+    (isConfirmed (okNE (Leangrep.Matcher.findCandidateLine m "afoo ".toUTF8)))
+  let m := built (B.lineTerminator (some '\n'.toUInt8)) r"\wfoo\s"
+  check "matcher/candidate_lines 2"
+    (isCandidate (okNE (Leangrep.Matcher.findCandidateLine m "afoo ".toUTF8)))
+
+/-- The searcher's output through `KitchenSink`, or the error. -/
+def searchOut (cfg : Searcher.Config) (m : RegexMatcher) (haystack : ByteArray) : String :=
+  match cfg.build.searchSlice m haystack Tests.SearcherUtil.KitchenSink.new (m := Id) with
+  | .ok sink => String.fromUTF8? sink.out |>.getD s!"{sink.out.data}"
+  | .error err => s!"error: {err}"
+
+/-- Search `haystack` with the inner-literal regex on and forced off, under several searcher
+configurations, and require the same output. `fast` says whether the regex must exist. -/
+def innerCompare (name : String) (b : RegexMatcherBuilder) (pattern : String) (fast : Bool)
+    (haystack : ByteArray) : TestM Unit := do
+  let on := built b pattern
+  checkEq s!"inner {name}: fast line regex exists" on.fastLineRegex.isSome fast
+  let off := { on with fastLineRegex := none }
+  let lineTerm := (Leangrep.Matcher.lineTerminator on).getD default
+  let cfgs : List (String × Searcher.Config) := [
+    ("plain", { lineTerm }),
+    ("invert", { lineTerm, invertMatch := true }),
+    ("context", { lineTerm, beforeContext := 1, afterContext := 1 }),
+    ("max 1", { lineTerm, maxMatches := some 1 }),
+    ("passthru", { lineTerm, passthru := true }),
+    ("multi-line", { lineTerm, multiLine := true })]
+  for (cname, cfg) in cfgs do
+    checkEq s!"inner {name} ({cname})" (searchOut cfg on haystack) (searchOut cfg off haystack)
+
+def innerLiterals : TestM Unit := do
+  let nl := B.lineTerminator (some '\n'.toUInt8)
+  let bs (s : String) := s.toUTF8
+  -- The bench patterns (PLAN.md P12.1) and their shapes.
+  let text := bs "x Error y\nfoo Error\n  Error  \nError bar baz\nnone here\nError\nErrors are\n\
+    a\tError\tb Error c\nUtf8Sequences and LookMatcher\nfooError\n"
+  innerCompare "surrounding words" nl r"\w+\s+Error\s+\w+" true text
+  innerCompare "suffix" nl r"[A-Z]+Error" true text
+  innerCompare "only matching" nl r"(\w+)Error" true text
+  innerCompare "word" { nl with config.word := true } "Error" true text
+  innerCompare "word, accelerated literal" { nl with config.word := true } "Utf8Sequences" true text
+  innerCompare "no literal" nl r"\w{5}\s+\w{5}" false text
+  innerCompare "literal (Pre)" nl "Error" false text
+  innerCompare "alternation of literals" nl "Utf8Sequences|LookMatcher" false text
+  innerCompare "case insensitive" { nl with config.caseInsensitive := true } "error" true text
+  -- False candidates: the literal without the rest, on most lines.
+  let falseCands := bs "afoo\nfoo \n foo\nxfoo \nfoofoo\nafoo b\n"
+  innerCompare "false candidates" nl r"\wfoo\s" true falseCands
+  -- Several candidates on one line, the match after the first.
+  innerCompare "several on a line" nl r"\wfoo\s" true (bs "foo foo afoo afoo x\nfoo\n")
+  -- An unterminated last line, and one with only a candidate.
+  innerCompare "unterminated" nl r"\wfoo\s" true (bs "zzz\nafoo b")
+  innerCompare "unterminated candidate" nl r"\wfoo\s" true (bs "afoo b\nafoo")
+  -- A lone CR is not a line terminator: the candidate's line spans it.
+  innerCompare "lone CR" nl r"\wfoo\s" true (bs "a\rbfoo \rc\nfoo\r\n")
+  -- CRLF: `\s` cannot match `\r` or `\n` there.
+  innerCompare "crlf" (B.crlf true) r"\wfoo\s" true (bs "afoo\r\nbfoo x\r\nafoo\rx\r\n")
+  -- Invalid UTF-8 around and inside candidate lines.
+  innerCompare "invalid UTF-8" nl r"\wfoo\s" true
+    (ByteArray.mk #[0xFF, 0x61, 0x66, 0x6F, 0x6F, 0x20, 0x0A, 0xC3, 0x66, 0x6F, 0x6F, 0x20, 0x0A,
+      0x62, 0x66, 0x6F, 0x6F, 0xFE, 0x0A])
+  -- An empty haystack and a haystack of terminators.
+  innerCompare "empty" nl r"\wfoo\s" true ByteArray.empty
+  innerCompare "terminators" nl r"\wfoo\s" true (bs "\n\n\n")
+  -- Without a line terminator (as rg's `-U`), there is no inner-literal regex.
+  innerCompare "no line terminator" B r"\wfoo\s" false (bs "afoo \nb")
+  -- The inner-literal regex reports offsets relative to the haystack it is given.
+  let m := built nl r"\wfoo\s"
+  checkEq "inner candidate offset"
+    (okNE (Leangrep.Matcher.findCandidateLine m (bs "zz\nafoo\n")))
+    (some (LineMatchKind.candidate 7))
+
 def run : TestM Unit := do
   astVarious
   stripVarious
@@ -379,5 +657,21 @@ def run : TestM Unit := do
   matcherLineTerminatorCrlf
   matcherCaseSmart
   builderOptions
+  literalVarious
+  literalHeuristics
+  literalLiteral
+  literalClass
+  literalLook
+  literalRepetition
+  literalConcat
+  literalAlternation
+  literalImpossible
+  literalAnything
+  literalEmpty
+  literalCrazyRepeats
+  literalOptimize
+  literalCaseInsensitiveAlternation
+  matcherCandidateLines
+  innerLiterals
 
 end Tests.GrepRegex

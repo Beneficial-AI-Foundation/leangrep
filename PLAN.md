@@ -3646,7 +3646,7 @@ Needs P12.4b. Use `util/prefilter/mod.rs`, `memchr.rs`, `memmem.rs`, `byteset.rs
   samples, no PikeVM. D-026 narrowed to several needles longer than a byte (Teddy,
   Aho-Corasick); its five shapes are in `later-search.sh`.
 
-### P12.6 `[ ]` grep-regex inner literals
+### P12.6 `[x]` grep-regex inner literals
 
 Needs P12.4b and P12.5. Port `ripgrep/crates/regex/src/literal.rs` and the
 `fast_line_regex` path in `matcher.rs` to `Leangrep/GrepRegex/Literal.lean` and
@@ -3669,6 +3669,14 @@ measure the extra scan and compile cost before using it on that shape.
   Show that it reduces confirmation work and wall time for an inner-literal case
   such as `one_surrounding_words`. P12.5 can already skip most bytes for `-w`; keep
   its gains and measure any remaining benefit from the extra scan.
+- **Done in session 126** (2026-11-22; PROGRESS.md has the numbers).
+  `GrepRegex/Literal.lean` (`InnerLiterals`, grep-regex's own `Extractor`, `TSeq`);
+  `RegexMatcher.fastLineRegex` and `findCandidateLine`'s candidate branch. `grep-regex`:
+  the 14 `literal.rs` tests, `candidate_lines`, and searches with the regex on and forced
+  off. `testdata/diff/later-inner.sh` (26 cases). `one_surrounding_words` 0.168 s (49.8x
+  P12.1), 2.114 s off; `tree_word` 0.223 s (32.6x) and `one_literal_word` 0.115 s (61.0x),
+  the same off (P12.5's prefilter). `LEANGREP_NO_INNER_LITERALS=1` turns the regex off
+  (TESTING.md section 6).
 
 ### P12.7 `[ ]` memchr and memmem: measure each primitive before changing it
 

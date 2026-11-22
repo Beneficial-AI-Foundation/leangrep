@@ -188,8 +188,8 @@ Rust paths are relative to `reference/ripgrep/crates/regex/src/`.
 | `ban.rs` | 50 | `Leangrep/GrepRegex/Ban.lean` | P4.2 | done |  |
 | `non_matching.rs` | 71 | `Leangrep/GrepRegex/NonMatching.lean` | P4.2 | done |  |
 | `error.rs` | 61 | `Leangrep/GrepRegex/Error.lean` | P4.2 | done | Messages without Rust's caret lines (D-015). |
-| `matcher.rs` | 265 | `Leangrep/GrepRegex/Matcher.lean` | P4.3, P12.6 | in progress | Single-field setters are `Config` field updates; no `fast_line_regex` (Phase 12), so `find_candidate_line` is the `Matcher` default. P12.6 ports `fast_line_regex` and the `Some` branch of `find_candidate_line`. |
-| `literal.rs` | 426 | `Leangrep/GrepRegex/Literal.lean` | P12.6 | not started | Inner-literal line skipping; performance only. |
+| `matcher.rs` | 265 | `Leangrep/GrepRegex/Matcher.lean` | P4.3, P12.6 | done | Single-field setters are `Config` field updates. `fast_line_regex` and both branches of `find_candidate_line` (P12.6, session 126); `candidate_lines` (ignored in Rust) passes. |
+| `literal.rs` | 426 | `Leangrep/GrepRegex/Literal.lean` | P12.6 | done | `InnerLiterals`, grep-regex's own `Extractor` and `TSeq` (session 126); its 14 tests in `grep-regex`. Extraction also runs where rg's Teddy would call the regex accelerated (module header, D-013). |
 | `lib.rs` | 16 | `Leangrep/GrepRegex.lean` | P4.3 | done | `GrepRegex.api`. |
 
 ## grep-searcher (ripgrep/crates/searcher)

@@ -92,7 +92,7 @@ time_one() {
   esac
   (
     cd "$dir" || exit 2
-    cmd=(timeout "$timeout" env -i HOME="$bench/home" PATH=/usr/bin:/bin "${extra_env[@]}"
+    cmd=(timeout "$timeout" env -i HOME="$bench/home" PATH=/usr/bin:/bin "${pass_env[@]}" "${extra_env[@]}"
       "$bin" "${INJECT[@]}" "$@" "${paths[@]}")
     t0=$(date +%s%N)
     if [ "$where" = pipe ]; then "${cmd[@]}" 2>/dev/null </dev/null | cat > "$out"; code=${PIPESTATUS[0]}
@@ -116,6 +116,8 @@ fastest() {
 secs() { printf '%d.%03d' $(($1 / 1000)) $(($1 % 1000)); }
 
 failures=0 extra_env=()
+# Kept through the empty environment: leangrep's switch for its inner literals (TESTING.md 6).
+pass_env=(${LEANGREP_NO_INNER_LITERALS+LEANGREP_NO_INNER_LITERALS=1})
 bench() { # NAME WHERE ARGS...
   local name=$1 where=$2; shift 2
   if [ ${#prefixes[@]} -gt 0 ]; then

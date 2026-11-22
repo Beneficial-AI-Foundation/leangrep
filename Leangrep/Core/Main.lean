@@ -103,6 +103,10 @@ def search (args : HiArgs) (mode : SearchMode) : ExceptT String IO Bool := do
   let mut searched := false
   let mut stats := args.stats
   let matcher ← ExceptT.mk (pure args.matcher)
+  -- Not rg's: a benchmarking switch that turns off grep-regex's inner literals (TESTING.md
+  -- section 6). Candidates are confirmed, so the output is the same either way.
+  let matcher := if (← IO.getEnv "LEANGREP_NO_INNER_LITERALS").isSome
+    then { matcher with fastLineRegex := none } else matcher
   let wtr ← args.stdout
   let printer ← ExceptT.mk (pure (args.printer mode { ansi := wtr.ansi }))
   let mut searcher := args.searchWorker matcher args.searcher printer wtr

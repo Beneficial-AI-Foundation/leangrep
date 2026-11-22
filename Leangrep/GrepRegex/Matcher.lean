@@ -1,4 +1,5 @@
 import Leangrep.GrepRegex.Config
+import Leangrep.GrepRegex.Literal
 import Leangrep.Matcher
 
 /-!
@@ -9,9 +10,6 @@ Deliberate differences from Rust:
 - The builder's setters that only assign one field of `Config` are not ported: set the field
   (`{ b with config.word := true }`). `line_terminator` (it wraps the byte) and `crlf` (it sets
   two fields) are ported.
-- No `fast_line_regex`: inner-literal extraction (`literal.rs`) is Phase 12 (D-013), and Rust
-  builds none for most patterns either. So `find_candidate_line` always takes Rust's `None`
-  branch, which is `Matcher`'s default (a confirmed match from `shortest_match`).
 - `try_find_iter` is not overridden: Rust's override is only faster (`Matcher.lean` header).
 - The `log::trace!` call is dropped.
 -/
@@ -25,6 +23,8 @@ structure RegexMatcher where
   /-- The configuration, with the line terminator the configured HIR supports. -/
   config : Config
   regex : RegexAutomata.Meta.Regex
+  /-- A regex for inner literals that finds candidate lines (`literal.rs`), if any. -/
+  fastLineRegex : Option RegexAutomata.Meta.Regex
   /-- Bytes that never appear in a match. -/
   nonMatchingBytes : ByteSet
   deriving Inhabited
@@ -49,10 +49,13 @@ def buildMany (self : RegexMatcherBuilder) (patterns : Array String) :
   if chir.config.wholeLine then chir := chir.intoWholeLine
   else if chir.config.word then chir := chir.intoWord
   let regex ← chir.toRegex
-  -- ponytail: no `fast_line_regex` (InnerLiterals), add with literal.rs in Phase 12.
+  let nonMatchingBytes := chir.nonMatchingBytes
+  -- With a line terminator, a regex for the inner literals finds candidate lines, which the
+  -- searcher confirms with `regex` (for `\w+foo\w+`, look for `foo`).
+  let fastLineRegex ← (InnerLiterals.new chir regex).oneRegex
   -- The configured HIR may not support the line terminator.
   let config := { self.config with lineTerminator := chir.lineTerminator }
-  return { config, regex, nonMatchingBytes := chir.nonMatchingBytes }
+  return { config, regex, fastLineRegex, nonMatchingBytes }
 
 def build (self : RegexMatcherBuilder) (pattern : String) : Except Error RegexMatcher :=
   self.buildMany #[pattern]
@@ -101,5 +104,8 @@ instance : Matcher RegexMatcher RegexCaptures NoError where
     .ok ((m.regex.searchHalf (RegexMatcher.input haystack pos)).map (·.offset))
   nonMatchingBytes m := some m.nonMatchingBytes
   lineTerminator m := m.config.lineTerminator
+  findCandidateLine m haystack := .ok <| match m.fastLineRegex with
+    | some re => (re.searchHalf (Input.new haystack)).map (.candidate ·.offset)
+    | none => (m.regex.searchHalf (Input.new haystack)).map (.confirmed ·.offset)
 
 end Leangrep.GrepRegex

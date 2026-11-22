@@ -939,5 +939,9 @@ scripts/bench.sh -n 1 -p one_dense  # also a CPU profile of leangrep on that cas
   function without an exported symbol is shown under a neighbour's name (`memcpy` as
   `_dl_mcount_wrapper@GLIBC_2.2.5`); `--focus` on it shows its callers. `go tool pprof` reads
   the file but did not resolve symbols.
+- **Inner literals off.** `LEANGREP_NO_INNER_LITERALS=1 scripts/bench.sh ...` runs leangrep
+  without grep-regex's inner-literal regex (P12.6): `Core/Main.lean` drops `fastLineRegex`
+  when the variable is set, and `bench.sh` keeps it through its empty environment. Not an rg
+  feature; the output is the same either way, so it only compares speed on one build.
 - The baseline and its profiles are in PROGRESS.md (session 118); PLAN.md Phase 12 says
   which case each task should move.

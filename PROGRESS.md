@@ -6896,3 +6896,68 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   several needles of three or more bytes, where rg's Teddy says true (`teddy.rs`: fast when
   every needle has 3 or more bytes); check grep-regex's use of it against the reference before
   relying on it. Q-11 and Q-15 are still open.
+
+### Session 126: 2026-11-22: P12.6 grep-regex inner literals
+
+- Did:
+  - `Leangrep/GrepRegex/Literal.lean` (new; `ripgrep/crates/regex/src/literal.rs`):
+    `isPoisonous`, `TSeq` (`choose`, `isGood`, `isReallyGood`, `makeNotPrefix`), grep-regex's
+    own `Extractor` (prefix only, total limit 64, the concatenation's `prev`/`choose`, `cross`
+    that chooses for a non-prefix `seq2`, `union` that ANDs the prefix flags, `a{n,}` without a
+    cross loop), `extractUntagged`, `InnerLiterals.new` and `oneRegex` (built with only
+    `utf8Empty := false`, as Rust). Differences in the module header: operations return new
+    values; asserts not checked; extraction also runs where rg's Teddy would make the main regex
+    accelerated (several needles longer than a byte), since `isAccelerated` is false here.
+  - `GrepRegex/Matcher.lean`: `RegexMatcher.fastLineRegex`; `findCandidateLine` reports
+    `.candidate` from it, else `.confirmed` (Rust's `None` branch). The `ponytail:` marker and
+    the header bullet for the missing regex are gone. The searcher's candidate path
+    (`Searcher/Core.lean`'s `findByLineFast`) already existed and is unchanged.
+  - `Core/Main.lean`: `LEANGREP_NO_INNER_LITERALS` drops the regex (a benchmarking switch, not
+    rg's); `scripts/bench.sh` passes it through its empty environment; TESTING.md section 6.
+  - `Tests/GrepRegex.lean`: the 14 `literal.rs` tests under their names (`various` to
+    `case_insensitive_alternation`), `candidate_lines`' two assertions, a candidate's offset,
+    and 20 `inner ...` comparisons of `Searcher.searchSlice` with the regex on and forced off,
+    each under six searcher configurations (plain, invert, context, max 1, passthru,
+    multi-line), each asserting whether the regex exists: the bench shapes, false candidates,
+    several on a line, unterminated last lines, lone CR, CRLF, invalid UTF-8, empty, no line
+    terminator. Mutations: crossing a non-prefix `seq2` failed 1, `isReallyGood` at 4 bytes
+    failed 1, reporting the candidate as confirmed failed 46.
+  - `testdata/diff/later-inner.sh` (26 cases, the same shapes through rg).
+  - D-013 amended; PORT_MAP `literal.rs` and `matcher.rs` done.
+- Strategies (main regex / inner regex), bench patterns with `\n` as terminator:
+  `Utf8Sequences` Pre / none; `-i Utf8Sequences` Core / Core without prefilter (rg: Teddy, no
+  extraction); `[A-Z]+Error`, `\wAh`, `\w+\s+Error\s+\w+`, `(\w+)Error` Core / Pre; `-w
+  Utf8Sequences` prefiltered Core / Pre (Unicode word boundary); `\p{Greek}`, the no-literal
+  pattern, the alternates (also `-i`) Core / none.
+- Measured (`bench.sh -n 3 -t 300`, same build, all `ok`; "off" is
+  `LEANGREP_NO_INNER_LITERALS=1`), seconds:
+
+  | case | rg | on | off | P12.1 | P12.1 / on |
+  |---|---|---|---|---|---|
+  | `one_surrounding_words` | 0.011 | 0.168 | 2.114 | 8.358 | 49.8 |
+  | `tree_word` | 0.013 | 0.223 | 0.225 | 7.265 | 32.6 |
+  | `one_literal_word` | 0.006 | 0.115 | 0.115 | 7.010 | 61.0 |
+  | `tree_re_literal_suffix` | 0.014 | 0.260 | 1.472 | | |
+  | `tree_unicode_word` | 0.017 | 0.247 | 1.904 | | |
+  | `one_only_matching` | 0.010 | 0.234 | 2.920 | | |
+  | `one_literal_casei` (control) | 0.006 | 1.429 | 1.513 | | |
+  | `tree_literal_casei` (control) | 0.015 | 1.553 | 1.648 | | |
+  | `tree_alternates_casei` (control) | 0.018 | 3.567 | 3.574 | | |
+  | `one_dense` (control) | 0.007 | 0.135 | 0.137 | | |
+
+  The unprefiltered inner regex of `-i` is no slower than the main regex, so it is kept. The
+  `-w` cases gain nothing from the extra scan: P12.5's prefilter already skips to the literal.
+- Profile of `one_surrounding_words` (gperftools, `.lake/bench/prof/one_surrounding_words.prof`,
+  165 samples): `Memchr.memmem.find` 46.7% inclusive (the inner `Pre`), confirming candidate
+  lines (`isMatch`, PikeVM) 26%, `findByLineFast` 76% in all. Off, the PikeVM scans every byte.
+- Tests:
+  - `lake build`: `Build completed successfully (390 jobs).`
+  - `lake test`: 52 suites, 187,514 passed, 0 failed, 3,077 skipped, no `FAIL` line (session
+    125: 187,215 and 3,077); `grep-regex: 499 passed, 0 failed, 0 skipped` (was 200).
+  - `scripts/difftest.sh`: `difftest: 2598 passed, 0 failed` (+26, `later-inner.sh`).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P12.6.
+- Stubs: none. Performance notes: none new (each confirmed candidate line builds a fresh
+  `meta` cache: the existing "A new cache per `meta` search" note).
+- Next: **P12.7** (memchr and memmem: memmem is now the hot primitive of every literal case).
+  Q-11 and Q-15 are still open.
