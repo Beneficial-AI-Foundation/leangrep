@@ -108,7 +108,8 @@ EOF
 pass=0 fail=0
 check() { # NAME WANT-EXIT WANT-TEXT RG LEANGREP [CASEFILE [SCRIPT [VAR=VALUE...]]]: the
   # output must hold WANT-TEXT; an exit 2 must print no summary (so nothing counted as a
-  # pass), never reach a set-up case's marker line, and never search
+  # pass), never reach a set-up case's marker line, and never search; any other exit with
+  # bin/markrg as RG must have searched (so the marker is known to work)
   local out code
   rm -f "$t/searched"
   out=$(env RG="$4" LEANGREP="$5" "${@:8}" "${7:-$root/scripts/difftest.sh}" \
@@ -116,7 +117,8 @@ check() { # NAME WANT-EXIT WANT-TEXT RG LEANGREP [CASEFILE [SCRIPT [VAR=VALUE...
   code=$?
   if [ "$code" = "$2" ] && grep -qF "$3" <<<"$out" &&
     { [ "$2" != 2 ] || { ! grep -q '^difftest: .* passed' <<<"$out" &&
-      ! grep -q selftest-marker <<<"$out" && [ ! -e "$t/searched" ]; }; }; then
+      ! grep -q selftest-marker <<<"$out" && [ ! -e "$t/searched" ]; }; } &&
+    { [ "$2" = 2 ] || [ "$4" != bin/markrg ] || [ -e "$t/searched" ]; }; then
     pass=$((pass + 1))
   else
     fail=$((fail + 1))
@@ -140,9 +142,9 @@ check file-under-file 2 "cases/file-under-file.sh:3: $sf file a/b" $m $l cases/f
 check filef-under-file 2 "cases/filef-under-file.sh:3: $sf filef a/b" $m $l cases/filef-under-file.sh
 check file-first 2 "cases/file-first.sh:1: $sf file a: call" $m $l cases/file-first.sh
 check scratch-taken 2 "cases/scratch-taken.sh:2: $sf scratch: cannot create" $m $l cases/scratch-taken.sh
-check copy-taken 2 "$sf fixture good: cannot copy" $m $l cases/copy-taken.sh "$fake"
-check bad-rename 2 "$sf fixture badrename: cannot rename" $m $l cases/bad-rename.sh "$fake"
-check has-git 2 "$sf fixture hasgit: cannot create" $m $l cases/has-git.sh "$fake"
+check copy-taken 2 "cases/copy-taken.sh:2: $sf fixture good: cannot copy" $m $l cases/copy-taken.sh "$fake"
+check bad-rename 2 "cases/bad-rename.sh:1: $sf fixture badrename: cannot rename" $m $l cases/bad-rename.sh "$fake"
+check has-git 2 "cases/has-git.sh:1: $sf fixture hasgit: cannot create" $m $l cases/has-git.sh "$fake"
 check good-fixture 0 'difftest: 1 passed, 0 failed' $m $l cases/good.sh "$fake"
 
 echo "difftest-selftest: $pass passed, $fail failed"

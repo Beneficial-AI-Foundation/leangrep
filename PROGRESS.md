@@ -7592,9 +7592,15 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   - `scripts/difftest.sh`: exit 0; `difftest-selftest: 17 passed, 0 failed`, then
     `difftest: 2612 passed, 0 failed` (no real case file had a silently failing set-up).
   - `scripts/lint.sh`: `lint: ok`.
-- Not done: set-up a case file does itself, outside the helpers (116 lines with `mkdir`,
-  `ln -s`, `chmod` or a redirect into `$dir` across `testdata/diff/*.sh`), is still unchecked;
-  outside the task's list.
+- Not done: set-up a case file does itself, outside the helpers (101 statements across
+  `testdata/diff/*.sh`: 64 `mkdir`, 33 `ln -s`, 2 `chmod`, 2 `printf` redirects), is still
+  unchecked; outside the task's list.
 - Stubs: none. Performance notes: none new.
 - Next: **P12R.2a** (live-pipe stdin), then P12R.2b to P12R.6b, then P12.10a onwards. Q-19 is
   open; nothing waits on it.
+- Follow-up after the advisor's review: `check` now also requires the search marker to exist
+  when `bin/markrg` is `RG` and the run is not an exit 2 (`mismatch`, `good-fixture`), so its
+  absence elsewhere means something; the three fixture checks also pin the case file's line.
+  The count of hand-made set-up was recounted by statement (it was 116 matching lines,
+  comments and `t` arguments included). `difftest-selftest: 17 passed, 0 failed`,
+  `difftest: 2612 passed, 0 failed`, exit 0; `lint: ok`.

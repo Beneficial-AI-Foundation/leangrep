@@ -535,7 +535,7 @@ A set-up helper that fails (`fixture`'s copy, `_gitignore` rename or `.git/`, `s
 `file`, `filef`, or `file` before any `fixture` or `scratch`) stops the whole run with exit
 code 2 and a line `difftest: FILE:LINE: set-up failed: OPERATION`, before the next case runs;
 so does a failure to create the script's temporary directory (P12R.1b). Set-up a case file
-does by hand (`mkdir`, `ln -s`, `chmod`, redirects into `$dir`) is not checked.
+does by hand (`mkdir`, `ln -s`, `chmod`, `printf` into `$dir`) is not checked.
 
 With no case file named, `scripts/difftest.sh` first runs `scripts/difftest-selftest.sh`, the
 harness's own regressions, and stops with exit code 2 if it fails. The self-test runs the
