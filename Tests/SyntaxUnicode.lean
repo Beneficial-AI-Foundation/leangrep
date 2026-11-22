@@ -188,6 +188,21 @@ def perlClasses : TestM Unit := do
     checkEq s!"is_word_byte {b}" (isWordByte b.toUInt8)
       (UnicodeTables.contains UnicodeTables.perlWord.get (c b))
 
+/-- P12.9: the ASCII paths of `isWordCharacter`, `isAlphabetic` and `isAlphanumeric` against
+the tables alone (`\w`; `Alphabetic`; `Alphabetic` or general category `N`) for all 128 ASCII
+scalar values, and the table path above them. -/
+def asciiPaths : TestM Unit := do
+  let tbl (t : Ranges) (ch : Char) := UnicodeTables.contains t ch
+  let num := (propertySet UnicodeTables.generalCategory.get "Number").getD #[]
+  check "general category Number found" (!num.isEmpty)
+  for n in (List.range 128) ++ [0x80, 0xAA, 0xB2, 0xBD, 0xE9, 0x3B2, 0x660, 0x2028, 0x1E900] do
+    let ch := c n
+    checkEq s!"isWordCharacter {n}" (isWordCharacter ch) (tbl UnicodeTables.perlWord.get ch)
+    checkEq s!"isAlphabetic {n}" (Ast.Parse.isAlphabetic ch)
+      (tbl UnicodeTables.alphabetic.get ch)
+    checkEq s!"isAlphanumeric {n}" (Ast.Parse.isAlphanumeric ch)
+      (tbl UnicodeTables.alphabetic.get ch || tbl num ch)
+
 /-- The query the translator hands `class` for a parsed `\p` class (`hir_unicode_class`). -/
 def queryOf : Ast.ClassUnicodeKind → ClassQuery
   | .oneLetter ch => .oneLetter ch
@@ -245,5 +260,6 @@ def run : TestM Unit := do
   symNormalize
   classCaseFoldUnicode
   perlClasses
+  asciiPaths
 
 end Tests.SyntaxUnicode

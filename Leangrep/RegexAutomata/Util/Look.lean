@@ -28,6 +28,11 @@ Deliberate differences from Rust:
 - `isWordUnicodeNegate` and the two Unicode half assertions use the scalar value their
   validity check already decoded, where Rust decodes it a second time through `is_word_char`
   (its "Ouch" comment). Same answer.
+- `IsWordChar.after` and `before` (P12.9) answer all the Unicode word assertions: a word, not a
+  word, or not decodable, as a `UInt8` (no allocation). An ASCII byte next to `pos` is tested
+  with `isWordByte` without decoding; Rust decodes it (same answer: `decode` and `decodeLast`
+  return an ASCII byte as it is, whatever surrounds it). Suite `automata-look` compares them
+  with the decoding code at every position of fixed-seed haystacks.
 - `add_to_byteset` takes the set and returns it (Rust's `&mut`). Its loop over the runs of
   word and non-word bytes is Rust's, `u16` counters as `Nat`.
 - `LookSet::read_repr` and `write_repr` (P15.7) are defined at the end, in regex-syntax's
@@ -53,23 +58,41 @@ structure LookMatcher where
 -- Rust's `is_word_char`: is there a word scalar value just after (`fwd`) or just before
 -- (`rev`) a position? Invalid UTF-8 is not a word.
 namespace IsWordChar
+open RegexSyntax (isWordByte)
 open RegexSyntax.Unicode (isWordCharacter)
 
-def fwd (haystack : ByteArray) (pos : Nat) : Bool :=
-  match Utf8.decode haystack pos with
-  | some (.ok ch) => isWordCharacter ch
-  | _ => false
+/-- The scalar value just after `pos`: 1 a word, 0 not a word or the end, 2 it does not decode.
+An ASCII byte is answered without decoding (`decode` returns it as it is). Not Rust's: shared
+by `fwd` and the assertions that inline Rust's `utf8::decode` (P12.9). -/
+@[inline] def after (haystack : ByteArray) (pos : Nat) : UInt8 :=
+  if h : pos < haystack.size then
+    let b := haystack[pos]
+    if b < 0x80 then (if isWordByte b then 1 else 0) else
+    match Utf8.decode haystack pos with
+    | some (.ok ch) => if isWordCharacter ch then 1 else 0
+    | _ => 2
+  else 0
+
+/-- The scalar value just before `pos`, as `after`: 0 also at `start`. An ASCII byte before
+`pos` is answered without decoding (`decodeLast` stops at it, since it is not a continuation
+byte). -/
+@[inline] def before (haystack : ByteArray) (pos : Nat) (start : Nat := 0) : UInt8 :=
+  if pos == start then 0
+  else if pos > start && pos ≤ haystack.size && haystack[pos - 1]! < 0x80 then
+    if isWordByte haystack[pos - 1]! then 1 else 0
+  else match Utf8.decodeLast haystack start pos with
+    | some (.ok ch) => if isWordCharacter ch then 1 else 0
+    | _ => 2
+
+def fwd (haystack : ByteArray) (pos : Nat) : Bool := after haystack pos == 1
 
 def rev (haystack : ByteArray) (pos : Nat) (start : Nat := 0) : Bool :=
-  match Utf8.decodeLast haystack start pos with
-  | some (.ok ch) => isWordCharacter ch
-  | _ => false
+  before haystack pos start == 1
 
 end IsWordChar
 
 namespace LookMatcher
 open RegexSyntax (isWordByte)
-open RegexSyntax.Unicode (isWordCharacter)
 
 /-- The default matcher: the line terminator is `\n`. -/
 def new : LookMatcher := {}
@@ -132,20 +155,10 @@ nowhere inside invalid UTF-8. (`\b` needs no such check: one side must be a word
 so the position is a boundary.) -/
 def isWordUnicodeNegate (_ : LookMatcher) (haystack : ByteArray) (pos : Nat)
     (start : Nat := 0) : Bool :=
-  -- `none`: that side does not decode, so `\B` fails (Rust's early `return Ok(false)`).
-  let wordBefore : Option Bool :=
-    if pos == start then some false else
-    match Utf8.decodeLast haystack start pos with
-    | some (.ok ch) => some (isWordCharacter ch)
-    | _ => none
-  let wordAfter : Option Bool :=
-    if pos ≥ haystack.size then some false else
-    match Utf8.decode haystack pos with
-    | some (.ok ch) => some (isWordCharacter ch)
-    | _ => none
-  match wordBefore, wordAfter with
-  | some b, some a => b == a
-  | _, _ => false
+  -- 2: that side does not decode, so `\B` fails (Rust's early `return Ok(false)`).
+  let wordBefore := IsWordChar.before haystack pos start
+  let wordAfter := IsWordChar.after haystack pos
+  wordBefore != 2 && wordAfter != 2 && wordBefore == wordAfter
 
 /-- `Look.wordStartAscii`: a non-word byte (or the start) before, a word byte after. -/
 def isWordStartAscii (_ : LookMatcher) (haystack : ByteArray) (pos : Nat)
@@ -189,18 +202,12 @@ def isWordEndHalfAscii (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bo
 decode (as in `isWordUnicodeNegate`). -/
 def isWordStartHalfUnicode (_ : LookMatcher) (haystack : ByteArray) (pos : Nat)
     (start : Nat := 0) : Bool :=
-  pos == start ||
-    match Utf8.decodeLast haystack start pos with
-    | some (.ok ch) => !isWordCharacter ch
-    | _ => false
+  IsWordChar.before haystack pos start == 0
 
 /-- `Look.wordEndHalfUnicode`: no word scalar value after `pos`, and the bytes after it decode
 (as in `isWordUnicodeNegate`). -/
 def isWordEndHalfUnicode (_ : LookMatcher) (haystack : ByteArray) (pos : Nat) : Bool :=
-  pos ≥ haystack.size ||
-    match Utf8.decode haystack pos with
-    | some (.ok ch) => !isWordCharacter ch
-    | _ => false
+  IsWordChar.after haystack pos == 0
 
 /-- Does `look` hold at `pos` in `haystack`? `pos` may be `haystack.size`. -/
 def «matches» (self : LookMatcher) (look : Look) (haystack : ByteArray) (pos : Nat)

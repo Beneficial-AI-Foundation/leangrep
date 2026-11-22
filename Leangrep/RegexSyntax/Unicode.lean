@@ -216,9 +216,10 @@ def perlDigit (_ : Unit := ()) : Except Error ClassUnicode :=
   | some r => .ok (hirClass r)
   | none => .error .perlClassNotFound
 
-/-- Whether `c` is in the class of `\w`. -/
+/-- Whether `c` is in the class of `\w`. ASCII is answered by `isWordByte` alone; Rust searches
+the table for non-word ASCII too (same answer, checked for all 128 by suite `syntax-unicode`). -/
 def isWordCharacter (c : Char) : Bool :=
-  (c.val < 0x80 && isWordByte c.toUInt8) || contains UnicodeTables.perlWord.get c
+  if c.val < 0x80 then isWordByte c.toUInt8 else contains UnicodeTables.perlWord.get c
 
 /-- The canonical ages, oldest first (`age::BY_NAME` is sorted by name instead). -/
 def AGES : Array String := #["V1_1", "V2_0", "V2_1", "V3_0", "V3_1", "V3_2", "V4_0", "V4_1",

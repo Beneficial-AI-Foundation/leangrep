@@ -840,7 +840,7 @@ Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
 - `regression.rs`: `r1401_look_ahead_only_matching_1`, `r1401_look_ahead_only_matching_2`,
   `r1412_look_behind_no_replacement`, `r1573`, `r3139_multiline_lookahead_files_with_matches`
   (run only with PCRE2); `r428_color_context_path` (its command has `--hyperlink-format=`,
-  skip tier, which the port rejects whatever the value: DECISIONS.md Q-11. The same command
+  skip tier, which the port rejects whatever the value: DECISIONS.md Q-11, answered as A-20 (P11.17 accepts it). The same command
   without that flag is the last case of `later-color.sh`, P11.2).
 - `json.rs`: `r1412_look_behind_match_missing` (runs only with PCRE2; session 96).
 - `binary.rs`: `mmap_match_implicit`, `mmap_match_explicit`, `mmap_match_near_nul`,

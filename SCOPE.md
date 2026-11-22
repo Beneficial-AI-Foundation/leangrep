@@ -148,7 +148,7 @@ shim the user chose in A-18). Session 110 planned both and moved no tier; neithe
 | `--no-config` | Only meaningful once the configuration file is read; done in P11.11b. |
 | `--no-messages` | Suppresses file-open errors on stderr. |
 | `--no-ignore-messages` | Suppresses ignore-file parse errors on stderr. |
-| `--debug` | Diagnostic output. Done in P11.12 for the `core` crate's log lines, with rg's text, target and line numbers; the other crates' lines are not ported (D-027, PR-5, Q-15). stderr text is not compared (D-015). |
+| `--debug` | Diagnostic output. Done in P11.12 for the `core` crate's log lines, with rg's text, target and line numbers; the other crates' lines are P11.18 (D-027; PR-5 accepted as A-20). stderr text is not compared (D-015). |
 | `--trace` | Diagnostic output; the same as `--debug` (P11.12, D-027). |
 | `--line-buffered` | No effect on content; accept and flush per line. |
 | `--block-buffered` | No effect on content; accept. |
@@ -167,6 +167,6 @@ shim the user chose in A-18). Session 110 planned both and moved no tier; neithe
 | `--pre` | Runs a preprocessor command per file; rarely used. |
 | `--pre-glob` | Only meaningful with `--pre`. |
 | `--one-file-system` | Needs device numbers, which Lean's standard library does not expose (D-014). |
-| `--hyperlink-format` | Terminal hyperlinks; niche, and about 650 lines of printer code. |
+| `--hyperlink-format` | Terminal hyperlinks; niche, and about 650 lines of printer code. An empty value and `none` (both turn hyperlinks off) are accepted (DECISIONS.md A-20, PLAN.md P11.17). |
 | `--hostname-bin` | Only used by hyperlinks. |
 | `--generate` | Man page and shell completions for rg itself. |

@@ -118,8 +118,8 @@ encoding stays out of scope (`--encoding`).
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features. P11.1 to P11.15 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
-| 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13) | 15 (P12.4 and P12.8 are two each) | 15 |
+| 11 | Later-tier features. P11.1 to P11.15 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18). P11.17 (`--hyperlink-format` empty or `none`) and P11.18 (logging facade) added in session 129 (A-20) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
+| 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 13 | Proofs | not planned | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -135,7 +135,9 @@ DECISIONS.md Q-16 as A-18); the two tracks may run at the same time (session 110
 (P11.14 and P11.15)"). Phase 12 (session 118): P12.2 and P12.3 need nothing and touch different
 files; P12.4a, P12.4b, P12.5, P12.6, P12.7 and P12.8a run in that order (P12.5 needs P12.4b, P12.6
 needs P12.5). Session 128: P12.8b to P12.13 in file order; P12.11 waits for PR-9 and P12.13 for
-PR-10 (DECISIONS.md part 3).
+PR-10 (DECISIONS.md part 3). Session 129 (A-20): PR-9 and PR-10 accepted; P12.10 split into
+P12.10a and P12.10b, which stands after P12.11 and needs it; P11.17 and P11.18 added at the end
+of Phase 11 (they need nothing and come first in file order).
 
 ---
 
@@ -3401,6 +3403,55 @@ files (P11.15a and P11.15b `Os/IO.lean` and `Tests/Os.lean`; P11.15a, P11.15c an
   - SCOPE.md: P11.14b its UTF-16 row, P11.15 its file-name row. README.md: whoever merges
     last.
 
+### P11.17 and P11.18: the user's answers of session 129 (A-20)
+
+Written in session 129 from DECISIONS.md A-20 (Q-11 and Q-15). Each is one session; neither
+needs the other or Phase 12. In file order they stand before Phase 12's remaining tasks.
+
+### P11.17 `[ ]` `--hyperlink-format` with an empty value or `none`
+
+The flag is skip tier and rejected whatever its value. A-20: accept the two values that turn
+hyperlinks off, the only state the port has.
+
+- Rust: `printer/src/hyperlink/mod.rs` (`HyperlinkFormat::from_str`: an alias is looked up
+  first, `none`'s format is empty, and an empty format is valid and `is_empty`) and
+  `hyperlink/aliases.rs` (`none`, case sensitive). `core/flags/defs.rs` `HyperlinkFormat`.
+- Port: `Core/Flags/Defs.lean`'s `hyperlinkFormat` (now an `update` that does nothing) and
+  the skip-tier rejection: an empty value or `none` is accepted and changes nothing; any
+  other value is rejected as before (exit 2, the skip-tier message). Seen on rg 15.2.0
+  (session 129): `--hyperlink-format=` and `--hyperlink-format=none` print exactly as without
+  the flag and exit 0; `None` is rg's parse error (exit 2), and so is the port's rejection.
+  `default` and the other aliases stay rejected (A-20 names only the empty value and `none`).
+  `--hostname-bin` stays skip tier.
+- Tests: rgtest `r428_color_context_path` with its `--hyperlink-format=` (TESTING.md's "not
+  applicable" row goes; `testdata/diff/later-color.sh`'s variant without the flag stays);
+  cases for `=`, `none`, `--hyperlink-format none` (separate value), with `--color always`
+  and `--vimgrep`, and in a configuration file; one case each for `None` and `default`
+  (both exit 2).
+- Done when: those cases pass in `scripts/difftest.sh`; SCOPE.md's row says what is accepted
+  (A-20 already added the sentence); TESTING.md updated.
+
+### P11.18 `[ ]` A logging facade below the crates (PR-5 option A)
+
+P11.12 ported the `core` crate's `--debug` and `--trace` lines only (D-027). A-20 accepts
+PR-5 option A: a small facade module below every crate, so the IO modules of other crates log
+too. The pure core still logs nothing (D-005).
+
+- Port: a module under an `IO/` directory (PR-5 suggests `Leangrep/Log/IO.lean`; CLAUDE.md's
+  crate table gains a row) holding the level (`IO.Ref`) and `debug`/`trace` with Rust's
+  target, file and line; `Core/Logger.lean` sets the level and the format through it, and the
+  `core` lines keep their text. New call sites, with Rust's text and at Rust's places:
+  `ignore/src/walk.rs` (`skip_filesize`, `should_skip_entry`: `:1998`, `:2011`, `:2014`, the
+  reasons a file is skipped), `ignore/src/gitignore.rs:409`, grep-cli's `is_readable_stdin`
+  (`cli/src/lib.rs:184-245`), `searcher/src/searcher/mod.rs:697` and `:711`. Read each line
+  in `reference/` first; where the Rust call is in code the port keeps pure, log from its IO
+  caller and say so in the module header.
+- Tests: a check of each new line's text and level against rg 15.2.0 on a fixture (an ignored
+  file, a file over `--max-filesize`, a gitignore with an invalid glob, stdin), in the
+  test style P11.12 used for `core`'s lines; the difftests' empty-stderr checks unchanged.
+- Done when: those tests pass; D-027 amended; PROGRESS.md's notes on the dropped log lines
+  updated.
+
 ---
 
 ## Phase 12: performance
@@ -3848,7 +3899,10 @@ invocation pays it. `one_unicode_boundary` (`-c '\b\w{12}\b'`, no selective lite
 - Done when: `start_literal` at most 0.009 s and `one_unicode_boundary` at most 3.4 s
   (`bench.sh -n 3`, `ok`), and the tests pass.
 
-### P12.10 `[ ]` globset's match strategies
+### P12.10a `[ ]` globset's match strategies
+
+Split in session 129 (A-20): P12.10a is the task as written in session 128, P12.10b (after
+P12.11) moves the prefix and suffix strategies onto P12.11's packed Rabin-Karp.
 
 D-013 candidate 4. `GlobSet` (`Leangrep/Globset.lean`, marker "one regex per glob") runs one
 `meta` regex per glob for every path. Session 128: `walk_ignore_rules` (`--files` with 1,000
@@ -3868,7 +3922,7 @@ rg 0.010 s.
   `RegexSetStrategy`, with `Glob`'s `literal`, `basename_literal`, `ext`, `required_ext`,
   `prefix`, `suffix` (glob.rs). `Std.HashMap` stands in for Rust's maps. Rust's prefix and
   suffix strategies use Aho-Corasick, which D-013 skips: loop over the prefixes and suffixes
-  (a `ponytail:` marker), or use P12.11's matcher if PR-9 is accepted first.
+  (a `ponytail:` marker naming P12.10b).
   `RegexSetStrategy` is one multi-pattern regex with `which_overlapping_matches`; the port's
   PikeVM has no overlapping search, so port `which_overlapping_imp` (pikevm.rs) or keep one
   regex per remaining glob with a marker, and say which.
@@ -3880,7 +3934,7 @@ rg 0.010 s.
   1.0 s with a multi-pattern set (`bench.sh -n 3`, `ok`); `tree_files` recorded; the tests
   pass; D-013 amended; the `ponytail:` marker gone or narrowed.
 
-### P12.11 `[ ]` A prefilter for several needles (waits for PR-9)
+### P12.11 `[ ]` A prefilter for several needles (PR-9 option A, accepted as A-20)
 
 Session 128: shapes whose prefix literals are several needles, one longer than a byte, get no
 prefilter (Performance note "No prefilter for several longer needles"), and the PikeVM is 95
@@ -3889,7 +3943,9 @@ to 99% of their samples: `tree_alternates` 1.443 s (rg 0.015), `one_alternate` 1
 `tree_alternates_casei` 3.676, `one_alternate_casei` 3.571. One needle (`one_literal`) takes
 0.024 s.
 
-- As PR-9 is answered. What the extractor gives (session 128, `Prefilter.prefixes`,
+- PR-9 option A: aho-corasick 1.1.4's `packed/rabinkarp.rs` and the `Patterns` it reads, as
+  a new `Choice` in `Util/Prefilter.lean`. Keep its buckets and verification reachable on
+  their own: P12.10b uses them for globset. What the extractor gives (session 128, `Prefilter.prefixes`,
   leftmost-first): the alternation 4 exact needles of 9 to 13 bytes; `-i Utf8Sequences` 8
   inexact needles of 4 bytes (2,188 occurrences of `(?i)utf8` in `one.txt`'s 15.6 MB);
   `-i` alternation 34 inexact needles of 3 bytes (25,681 occurrences). First measure the
@@ -3902,6 +3958,32 @@ to 99% of their samples: `tree_alternates` 1.443 s (rg 0.015), `one_alternate` 1
   session that measures otherwise records why and proposes the number): `one_alternate` and
   `one_literal_casei` at most 0.3 s, `tree_alternates_casei` at most 0.8 s (`bench.sh -n 3`,
   `ok`); the tests pass; D-013 amended.
+
+### P12.10b `[ ]` globset's prefix and suffix strategies on the packed Rabin-Karp (A-20)
+
+Depends on: P12.10a, P12.11. A-20 asked for this part of P12.10 once PR-9 was accepted.
+Rust's `PrefixStrategy` and `SuffixStrategy` (`globset/src/lib.rs`) run an Aho-Corasick
+automaton with `find_overlapping_iter` over `path_prefix(longest)` (`path_suffix`) and keep
+the matches that start at 0 (end at the path's end); `matches_into` sorts and deduplicates at
+the end (`GlobSet::matches_candidate_into`), so only the set of patterns counts. P12.11's
+module is leftmost-first and not overlapping, so its search loop does not fit; its buckets
+and verification do.
+
+- Prefixes: bucket each prefix by the hash of its first `minLen` bytes (the shortest prefix's
+  length), look up the path's first `minLen` bytes, verify each candidate as a prefix.
+  Suffixes: the same on the last `minLen` bytes. Paths shorter than `minLen` match nothing.
+  Every pattern that starts at 0 (ends at the end) is found, which is what the overlapping
+  iteration gives Rust. P12.10a's loop stays as the test oracle; its `ponytail:` marker goes.
+- Workload: first find which globs reach these strategies in rg's use (gitignore globs have
+  `literal_separator`, under which `prefix()`/`suffix()` give `None` for a plain `*`: check
+  `-g` overrides, `--type-add` and `--iglob` in `ignore/src/overrides.rs` and `types.rs`), and
+  add a bench case of 400 of them to `.lake/bench/gen/`.
+- Tests: both strategies against P12.10a's loop on at least 10,000 fixed-seed glob sets and
+  paths (shared prefixes, a prefix equal to the path, paths shorter than every prefix,
+  `is_match`, `matches_all`, `matches_into`); globset's own tests; the difftests.
+- Done when: the tests pass; the new bench case is `ok` and no slower than P12.10a's loop
+  (`bench.sh -n 3`, the numbers recorded, the target set from them as in P12.11); D-013
+  amended.
 
 ### P12.12 `[ ]` No selective literal: measure a DFA before choosing one
 
@@ -3919,14 +4001,15 @@ Session 128: `tree_no_literal` 2.864 s (rg 0.043), `one_no_literal` 2.713 (rg 0.
 - Done when: the measurements are in PROGRESS.md and a proposal (dense DFA in `meta`, or a
   lazy DFA port; D-006, D-024) is in DECISIONS.md part 3 with the expected gain from them.
 
-### P12.13 `[ ]` The parent-matcher cache (waits for PR-10)
+### P12.13 `[ ]` The parent-matcher cache (PR-10, accepted as A-20)
 
 Session 128: `walk_many_roots` (`--files` with the 42 directories two levels under the tree as
 roots) 0.080 s against rg's 0.009 s; `Ignore.addParents` 52.8% of 1,481 samples (20 runs),
 `GlobSet.new` 41.6% (each root rebuilds its parents' gitignores). Performance note
 "Parent-matcher cache".
 
-- As PR-10 is answered: keep dir.rs's map of compiled parent matchers in the walk.
+- PR-10: keep dir.rs's map of compiled parent matchers in the walk; `DirApi.addParents`
+  (`Leangrep/Ignore/Api.lean`) takes the map and returns it (the accepted `Api.lean` change).
 - Done when: `walk_many_roots` at most 0.045 s (`bench.sh -n 3`, `ok`); a test that two roots
   under one parent read its ignore files once and match as before; the difftests.
 

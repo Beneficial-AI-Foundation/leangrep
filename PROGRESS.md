@@ -7354,3 +7354,23 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   "PikeVM 1 to 12% slower since P12.8b".
 - Next: **P12.9** (ASCII paths for Unicode predicates). P12.11 and P12.13 wait for PR-9 and
   PR-10 (Q-17, Q-18); Q-11 and Q-15 are still open.
+
+### Session 129, continued: 2026-11-22: the user's answers (A-20); planning
+
+- The user answered Q-17, Q-18, Q-15 and Q-11 (DECISIONS.md A-20, quoted). No code changed.
+  - PR-9 option A accepted (P12.11 unblocked). "Make sure create a new part of the plan in
+    P12.10": P12.10 split into P12.10a (as written; prefixes and suffixes by a loop) and
+    P12.10b, after P12.11, which bucket globset's prefixes and suffixes with P12.11's
+    Rabin-Karp hashes. Rust's prefix and suffix strategies need every pattern that starts at 0
+    (ends at the end), from an overlapping Aho-Corasick search, and `matches_into` sorts and
+    deduplicates, so a bucket lookup at one position gives the same set; P12.11's leftmost-first
+    search loop would not. If "a new part" meant something else, P12.10b is the place to change.
+  - PR-10 accepted (P12.13 unblocked; `DirApi.addParents` gains the map).
+  - PR-5 option A accepted: new P11.18 (a logging facade below the crates).
+  - Q-11: new P11.17 (`--hyperlink-format` with an empty value or `none`). Seen on rg 15.2.0:
+    `=` and `none` print as without the flag and exit 0; `None` is an error.
+- Docs: DECISIONS.md A-20, open questions emptied, PR-5/PR-9/PR-10 accepted; SCOPE.md
+  hyperlink and `--debug` rows; TESTING.md's `r428` row; PLAN.md P11.17, P11.18, P12.10a,
+  P12.10b, P12.11, P12.13, the phase table and dependency paragraph.
+- Next: **P11.17**, then P11.18 (first in file order), then P12.9, P12.10a, P12.11, P12.10b,
+  P12.12, P12.13. No open questions.

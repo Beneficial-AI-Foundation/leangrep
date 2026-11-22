@@ -1222,32 +1222,28 @@ P11.15c and P11.15d (and a later merge) use it as built.
   acceptance criteria and the searcher haystack-window proposal. The revised PLAN.md
   criteria apply. P12.8 will remeasure dense searches and prototype the bounded view if
   repeated copying remains a major cost, using the compatibility and parity checks in PR-8.
+- **A-20 (session 129, after P12.8b; Q-11, Q-15, Q-17, Q-18).** In the user's words: "on
+  PR-9/Q-17 - yes it makes sense. make sure create a new part of the plan in P12.10. on Q-18 -
+  sure go ahead and use the proposed solution on Q-15 - we can use the proposed solution as
+  well. on Q-11, sure we can accept empty/none as values in the --hyperlink-format tags."
+  - Q-17: PR-9 option A is accepted (aho-corasick's packed Rabin-Karp as a prefilter
+    `Choice`, P12.11). "A new part of the plan in P12.10" is read as: P12.10 splits into
+    P12.10a (the strategies, prefixes and suffixes by a loop) and P12.10b, after P12.11,
+    which puts globset's prefix and suffix strategies on P12.11's module.
+  - Q-18: PR-10 is accepted (`DirApi.addParents` threads the parents' matcher map; P12.13).
+  - Q-15: PR-5 option A is accepted (a logging facade below the crates; P11.18).
+  - Q-11: `--hyperlink-format` with an empty value or `none` is accepted and changes nothing
+    (hyperlinks stay off); any other value is still rejected as skip tier (SCOPE.md; P11.17).
+    rg 15.2.0, seen in session 129: `--hyperlink-format=` and `none` print as without the
+    flag and exit 0; `None` is an error (aliases are case sensitive).
 
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
 the answer.` Numbering continues from Q-19.
 
-- **Q-11 (SCOPE.md, `--hyperlink-format`).** Should the port accept `--hyperlink-format`
-  with an empty value or `none`? Both turn hyperlinks off, which is the only thing the port
-  does, but the flag is skip tier and is rejected whatever its value. rgtest
-  `r428_color_context_path` passes `--hyperlink-format=`; until this is answered it counts
-  as not applicable, and the same command without the flag is in
-  `testdata/diff/later-color.sh` (session 77, P11.2). Nothing else waits for the answer.
-- **Q-15 (D-027, PR-5, `--debug`).** P11.12 ports the `--debug` and `--trace` lines of rg's
-  `core` crate only. rg also logs from the walker (`ignoring PATH: ...`, the reason a file is
-  skipped, which rg's "No files were searched" message points users to), the gitignore
-  reader, the searcher and the regex engine. Should the port add the IO-side ones (walker,
-  gitignore reader, stdin probe) through a small logging module below `core`, as PR-5
-  proposes? Nothing waits for the answer: P11.12 is complete without it, and the output the
-  difftests compare is the same either way (D-015).
-- **Q-17 (PR-9, D-013).** May the port take aho-corasick's packed Rabin-Karp (Option A of
-  PR-9, one module) as the prefilter for several needles? PLAN.md P12.11 waits for it; six
-  bench cases take 1.3 to 3.7 s without one. P12.8b to P12.10 and P12.12 do not wait.
-- **Q-18 (PR-10, `DirApi.addParents`).** May the ignore walk keep the parents' compiled
-  matchers across roots (an `Api.lean` change)? PLAN.md P12.13 waits for it; it saves about
-  1 ms per root.
-(Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15, Q-16 as A-18.)
+None open. (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
+Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20.)
 
 ### Proposals
 
@@ -1369,7 +1365,7 @@ and P11.8b need one.
   (a `stats` getter in `PrinterApi`), and P11.8b adds `json` to `Api` beside `standard` and
   `summary`, with the same `PrinterApi` shape: two additions this proposal asks for too.
 
-### PR-5 A logging facade below the crates, for `--debug`   (2026-11-19, session 102, status: proposed, asked as Q-15)
+### PR-5 A logging facade below the crates, for `--debug`   (2026-11-19, session 102, status: accepted, option A, A-20)
 
 rg's `--debug` and `--trace` print through the `log` crate, which every ripgrep crate calls.
 PLAN.md P11.12 ports only the `core` crate's lines (D-027): a `Core/Logger.lean` that the
@@ -1497,7 +1493,7 @@ profile exercises that path without printer output proportional to the file.
 - Done in P12.8b (session 129): the logical start only (`Input.haystackStart`), since both
   callers search to the end of the buffer; the end stays the backing array's.
 
-### PR-9 A prefilter for several needles: aho-corasick's packed Rabin-Karp (2026-11-22, session 128, status: proposed, asked as Q-17)
+### PR-9 A prefilter for several needles: aho-corasick's packed Rabin-Karp (2026-11-22, session 128, status: accepted, option A, A-20)
 
 D-013 skips Aho-Corasick and Teddy, so a regex whose prefix literals are several needles with
 one longer than a byte (`foo|bar`, `-i foo`, `[abc][123]`) gets no prefilter and the PikeVM
@@ -1520,7 +1516,7 @@ for one needle, with the PikeVM 95 to 99% of their samples (PLAN.md P12.11).
 - **Option C.** Keep D-013 as it is: these shapes stay PikeVM-bound.
 - Touches D-013 (amended, not replaced) and `Util/Prefilter.lean`; no `Api.lean` changes.
 
-### PR-10 Keep the parents' compiled matchers across roots (2026-11-22, session 128, status: proposed, asked as Q-18)
+### PR-10 Keep the parents' compiled matchers across roots (2026-11-22, session 128, status: accepted, A-20)
 
 ignore's `dir.rs` shares one map of compiled parent-directory matchers between every clone of
 the root matcher, so `rg pat a/x a/y` reads and compiles `a`'s ignore files once. The port's

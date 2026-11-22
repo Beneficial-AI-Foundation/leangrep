@@ -53,12 +53,16 @@ def isEscapeableCharacter (c : Char) : Bool :=
 namespace Ast.Parse
 open Ast
 
-/-- Rust's `char::is_alphabetic`. -/
-def isAlphabetic (c : Char) : Bool := UnicodeTables.contains UnicodeTables.alphabetic.get c
+/-- Rust's `char::is_alphabetic`: ASCII letters, or above 0x7F the `Alphabetic` property (the
+standard library's own ASCII path, so ASCII never decodes a table). -/
+def isAlphabetic (c : Char) : Bool :=
+  if c.val < 0x80 then c.isAlpha else UnicodeTables.contains UnicodeTables.alphabetic.get c
 
-/-- Rust's `char::is_alphanumeric`: alphabetic, or general category `N`. -/
+/-- Rust's `char::is_alphanumeric`: alphabetic, or numeric (ASCII digits, or above 0x7F the
+general category `N`). -/
 def isAlphanumeric (c : Char) : Bool :=
-  isAlphabetic c || UnicodeTables.contains UnicodeTables.number.get c
+  if c.val < 0x80 then c.isAlphanum
+  else isAlphabetic c || UnicodeTables.contains UnicodeTables.number.get c
 
 /-- Rust's `char::is_whitespace`: the `White_Space` property. -/
 def isWhitespace (c : Char) : Bool := UnicodeTables.contains UnicodeTables.whiteSpace.get c

@@ -314,6 +314,88 @@ def invalidUtf8 : TestM Unit := do
   let atE (look : Look) := (List.range 6).filter fun i => m.matches look e i
   checkEq "\\b{start-half} in \\xE2\\x80x4" (atE .wordStartHalfUnicode) [0, 3, 4]
 
+namespace Decoding
+open Leangrep.RegexAutomata.Util
+open Leangrep.RegexSyntax
+
+/-- The Unicode word assertions as they were before P12.9's ASCII byte checks: every side
+decoded, and the `\w` table searched for every scalar value. The oracle of `asciiByteChecks`. -/
+def word (ch : Char) : Bool := UnicodeTables.contains UnicodeTables.perlWord.get ch
+
+def fwd (h : ByteArray) (pos : Nat) : Bool :=
+  match Utf8.decode h pos with
+  | some (.ok ch) => word ch
+  | _ => false
+
+def rev (h : ByteArray) (pos start : Nat) : Bool :=
+  match Utf8.decodeLast h start pos with
+  | some (.ok ch) => word ch
+  | _ => false
+
+def «matches» (look : Look) (h : ByteArray) (pos start : Nat) : Bool :=
+  match look with
+  | .wordUnicode => rev h pos start != fwd h pos
+  | .wordStartUnicode => !rev h pos start && fwd h pos
+  | .wordEndUnicode => rev h pos start && !fwd h pos
+  | .wordUnicodeNegate =>
+    let b : Option Bool :=
+      if pos == start then some false else
+      match Utf8.decodeLast h start pos with
+      | some (.ok ch) => some (word ch)
+      | _ => none
+    let a : Option Bool :=
+      if pos ≥ h.size then some false else
+      match Utf8.decode h pos with
+      | some (.ok ch) => some (word ch)
+      | _ => none
+    match b, a with
+    | some b, some a => b == a
+    | _, _ => false
+  | .wordStartHalfUnicode =>
+    pos == start ||
+      match Utf8.decodeLast h start pos with
+      | some (.ok ch) => !word ch
+      | _ => false
+  | .wordEndHalfUnicode =>
+    pos ≥ h.size ||
+      match Utf8.decode h pos with
+      | some (.ok ch) => !word ch
+      | _ => false
+  | _ => false  -- unreachable in the test: only the six Unicode word assertions are asked
+
+end Decoding
+
+/-- The pieces of `asciiByteChecks`' haystacks: ASCII word and non-word bytes, 0x7F, `é` and
+`𝛃` (words), `☃` (not), their bytes alone (truncated leads, stray continuations), 0x80, 0xFF. -/
+def lookPieces : Array (Array UInt8) := #[
+  #[0x61], #[0x5A], #[0x30], #[0x5F], #[0x20], #[0x2D], #[0x0A], #[0x7F], #[0x00],
+  #[0xC3, 0xA9], #[0xF0, 0x9D, 0x9B, 0x83], #[0xE2, 0x98, 0x83],
+  #[0xC3], #[0xA9], #[0xF0, 0x9D], #[0xE2, 0x98], #[0x9B, 0x83], #[0x80], #[0xFF]]
+
+/-- P12.9: the six Unicode word assertions through `LookMatcher.matches` against `Decoding` at
+every position (the end included) of 800 fixed-seed haystacks, from start 0 and from a random
+start (a word byte may sit just before it). -/
+def asciiByteChecks : TestM Unit := do
+  let looks : List Look := [.wordUnicode, .wordUnicodeNegate, .wordStartUnicode,
+    .wordEndUnicode, .wordStartHalfUnicode, .wordEndHalfUnicode]
+  let m := LookMatcher.new
+  let mut g : Rng := ⟨1299⟩
+  let mut positions := 0
+  for _ in [0:800] do
+    let (n, g1) := g.below 12; g := g1
+    let mut h := ByteArray.empty
+    for _ in [0:n] do
+      let (i, g2) := g.below lookPieces.size; g := g2
+      h := lookPieces[i]!.foldl ByteArray.push h
+    let (r, g3) := g.below (h.size + 1); g := g3
+    for start in [0, r] do
+      for pos in [start:h.size + 1] do
+        positions := positions + 1
+        for look in looks do
+          checkEq s!"{repr look} {h.toList} start {start} pos {pos}"
+            (m.matches look h pos start) (Decoding.matches look h pos start)
+  check s!"asciiByteChecks: at least 10,000 positions ({positions})" (positions ≥ 10000)
+
 def run : TestM Unit := do
   lookMatchesStartLine
   lookMatchesEndLine
@@ -338,5 +420,6 @@ def run : TestM Unit := do
   crlfAndSets
   utf8Decode
   invalidUtf8
+  asciiByteChecks
 
 end Tests.AutomataLook
