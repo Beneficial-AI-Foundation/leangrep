@@ -14,7 +14,7 @@ Deliberate differences from the Rust:
   writes those bytes.
 - The stream is a value naming its buffering; `write` writes to Lean's stdout and, when line
   buffered, flushes. Rust's line buffering flushes up to the last newline of each write; the
-  printers hand over whole lines (one file's output at a time, D-005), so flushing the whole
+  printers' events (`Core.DrainSink`, D-005) each end at a line end, so flushing the whole
   write is the same.
 - Block buffering is Rust's `BufWriter` (8 KiB) ported, in `blockBuf`, so a write error on
   stdout (a broken pipe, a full disk) surfaces at the write where rg sees it: the first one

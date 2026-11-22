@@ -22,8 +22,25 @@ t_live close 'a\n' 'hit\n' -- -c hit - -
 # Pieces of a line in several writes.
 t_live close 'h' 'it\nno' '\n' -- -n hit -
 # Not here: a NUL written after a match (`'hit\n' '\x00\n'`), whose output depends on
-# whether the first read sees the second write. P12R.2c can add it synchronised on the output
-# of `--line-buffered`.
+# whether the first read sees the second write. The `early` cases below can hold the second
+# write until the first line of output has arrived.
+
+# --- P12R.2c: output reaches stdout as the printer makes it. A match, then 300 KB that does not
+# match, the pipe held open: with --line-buffered the match is out before the pipe is closed.
+big=$(yes miss | head -n 60000)
+t_live early 'hit\n' "$big\n" -- --line-buffered hit -
+t_live early 'hit\n' "$big\n" -- --line-buffered -n hit -
+t_live early 'miss\nhit\nmiss\n' "$big\n" -- --line-buffered -C1 hit -
+t_live early 'hit\n' "$big\n" -- --line-buffered --heading hit -
+# The elapsed times of --json and --stats differ run to run: normalise them as t_timed does.
+timed=1
+t_live early 'hit\n' "$big\n" -- --line-buffered --json hit -
+t_live early 'hit\n' "$big\n" -- --line-buffered --stats hit -
+unset timed
+# Block buffered (no --line-buffered), several inputs, and output to the end only.
+t_live close 'hit\n' "$big\n" -- hit -
+t_live close 'hit\n' "$big\n" -- -n -A1 --heading hit - -
+t_live close 'hit\n' "$big\n" -- -c hit -
 
 # --- P12R.2b: which stdin is searched when no path is given (`is_readable_stdin`).
 # A directory with `f` ("dir foo") and a stdin ("stdin foo") of each kind: a file, a FIFO

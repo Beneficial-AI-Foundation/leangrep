@@ -71,38 +71,84 @@ def SearchWorkerBuilder.build (self : SearchWorkerBuilder) (matcher : PatternMat
 
 namespace SearchWorker
 
-/-- `search_path` / `search_reader`: run `run` on the printer's sink for `path`, write the
-output, and keep the new state of the printer and the line buffer. -/
+/-- Rust's printer writes into stdout as each event happens. Ours builds the bytes in its own
+`Output` (D-005), so this wraps a printer's sink: after every event it takes what the printer
+has built (`take`) and writes it to stdout (`write`). Counts and the rest of the printer's
+state stay in `inner`. A write error is an `IO` error thrown out of the search, where Rust's is
+the error `search` returns. -/
+structure DrainSink (S : Type) where
+  inner : S
+  take : S → ByteArray × S
+  write : ByteArray → IO Unit
+
+namespace DrainSink
+
+private def drain {S : Type} (self : DrainSink S) (inner : S) : IO (DrainSink S) := do
+  let (bytes, inner) := self.take inner
+  unless bytes.isEmpty do self.write bytes
+  return { self with inner }
+
+/-- Run the event on the inner sink, then write the output it made. -/
+private def step {S : Type} (self : DrainSink S)
+    (ev : IO (Except Searcher.SinkError (Bool × S))) :
+    IO (Except Searcher.SinkError (Bool × DrainSink S)) := do
+  match ← ev with
+  | .error e => return .error e
+  | .ok (more, inner) => return .ok (more, ← self.drain inner)
+
+instance {S : Type} [Searcher.Sink S IO] : Searcher.Sink (DrainSink S) IO where
+  matched s searcher mat := s.step (Searcher.Sink.matched s.inner searcher mat)
+  context s searcher ctx := s.step (Searcher.Sink.context s.inner searcher ctx)
+  contextBreak s searcher := s.step (Searcher.Sink.contextBreak s.inner searcher)
+  binaryData s searcher off := s.step (Searcher.Sink.binaryData s.inner searcher off)
+  begin s searcher := s.step (Searcher.Sink.begin s.inner searcher)
+  finish s searcher fin := do
+    match ← Searcher.Sink.finish s.inner searcher fin with
+    | .error e => return .error e
+    | .ok inner => return .ok (← s.drain inner)
+
+end DrainSink
+
+/-- `search_path` / `search_reader`: run `run` on the printer's sink for `path`, writing the
+output to `wtr` as the search produces it, and keep the new state of the printer and the line
+buffer. -/
 def searchWith (self : SearchWorker) (path : String)
     (run : {S : Type} → [Searcher.Sink S IO] → S →
       IO (Except Searcher.SinkError (S × Searcher.LineBuffer))) :
     IO (Except String (SearchResult × SearchWorker)) := do
+  let write := self.wtr.write
   match self.printer with
   | .standard p =>
-    match ← run (p.sinkWithPath self.matcher path) with
+    let take := fun sink : Leangrep.Printer.StandardSink PatternMatcher =>
+      let (bytes, std) := sink.standard.takeOutput
+      (bytes, { sink with standard := std })
+    match ← run (DrainSink.mk (p.sinkWithPath self.matcher path) take write) with
     | .error e => return .error e
     | .ok (sink, lineBuffer) =>
-      let (bytes, p) := sink.standard.takeOutput
-      self.wtr.write bytes
+      let sink := sink.inner
       return .ok ({ hasMatch := sink.hasMatch, stats := sink.stats },
-        { self with printer := .standard p, lineBuffer })
+        { self with printer := .standard sink.standard, lineBuffer })
   | .summary p =>
-    match ← run (p.sinkWithPath self.matcher path) with
+    let take := fun sink : Leangrep.Printer.SummarySink PatternMatcher =>
+      let (bytes, summary) := sink.summary.takeOutput
+      (bytes, { sink with summary })
+    match ← run (DrainSink.mk (p.sinkWithPath self.matcher path) take write) with
     | .error e => return .error e
     | .ok (sink, lineBuffer) =>
-      let (bytes, p) := sink.summary.takeOutput
-      self.wtr.write bytes
+      let sink := sink.inner
       return .ok ({ hasMatch := sink.hasMatch, stats := sink.stats },
-        { self with printer := .summary p, lineBuffer })
+        { self with printer := .summary sink.summary, lineBuffer })
   | .json p =>
-    match ← run (p.sinkWithPath self.matcher path) with
+    let take := fun sink : Leangrep.Printer.JSONSink PatternMatcher =>
+      let (bytes, json) := sink.json.takeOutput
+      (bytes, { sink with json })
+    match ← run (DrainSink.mk (p.sinkWithPath self.matcher path) take write) with
     | .error e => return .error e
     | .ok (sink, lineBuffer) =>
-      let (bytes, p) := sink.json.takeOutput
-      self.wtr.write bytes
+      let sink := sink.inner
       -- The JSON printer always keeps statistics.
       return .ok ({ hasMatch := sink.hasMatch, stats := some sink.stats },
-        { self with printer := .json p, lineBuffer })
+        { self with printer := .json sink.json, lineBuffer })
 
 /-- Rust's `{:?}` of the searcher's `BinaryDetection`: `BinaryDetection(Convert(0))`. -/
 private def debugBinaryDetection : Searcher.BinaryDetection → String

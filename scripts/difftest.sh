@@ -141,7 +141,7 @@ filef() {
 run_one() {
   local bin=$1 out=$2 stdin=$3
   shift 3
-  rm -f "$out.stdout" "$out.stderr" "$out.code" "$out.open"
+  rm -f "$out.stdout" "$out.stderr" "$out.code" "$out.open" "$out.early"
   (
     cd "$dir/${cwd:-}" || exit
     cmd=(env -i HOME="$work/home" PATH=/usr/bin:/bin ${extra_env:+"$extra_env"}
@@ -204,6 +204,14 @@ live_feed() {
     done
   fi
   echo "$open" >"$out.open"
+  if [ "$live_mode" = early ]; then
+    # Wait for the first line of output while the pipe is still open, and keep it.
+    for ((i = 0; i < 250; i++)); do
+      [ "$(wc -l <"$out.stdout")" -gt 0 ] && break
+      sleep 0.02
+    done
+    head -n 1 "$out.stdout" >"$out.early"
+  fi
   exec 3>&-
   for ((i = 0; i < (live_timeout + 5) * 50; i++)); do
     [ -e "$out.code" ] && return 0
@@ -253,6 +261,15 @@ compare() { # STDIN ARGS...
       exit 2 ;;
     esac
     case $lc in 124 | 137) why+=" [leangrep timed out (exit $lc)]" ;; esac
+  fi
+  if [ "${live_mode:-}" = early ]; then
+    # What each binary had printed (its first line) before the pipe was closed.
+    [ -s "$work/rg.early" ] || {
+      echo "difftest: $where: rg printed nothing while stdin was held open" >&2
+      exit 2
+    }
+    cmp -s "$work/rg.early" "$work/lg.early" ||
+      why+=" [leangrep's first line while stdin was held open differs from rg's]"
   fi
   if [ "${live_mode:-}" = open ]; then
     [ "$(<"$work/rg.open")" = yes ] || {
@@ -331,8 +348,8 @@ t_live() { # MODE CHUNK... -- ARGS...: stdin is a pipe written by this script
   local live_mode=$1 live_chunks=()
   shift
   while [ $# -gt 0 ] && [ "$1" != -- ]; do live_chunks+=("$1"); shift; done
-  [ $# -gt 0 ] && [[ $live_mode = open || $live_mode = close ]] || {
-    echo "difftest: t_live: usage: t_live open|close CHUNK... -- ARGS..." >&2
+  [ $# -gt 0 ] && [[ $live_mode = open || $live_mode = close || $live_mode = early ]] || {
+    echo "difftest: t_live: usage: t_live open|close|early CHUNK... -- ARGS..." >&2
     exit 2
   }
   shift

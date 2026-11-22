@@ -7694,3 +7694,40 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: none.
 - Next: **P12R.2c** (line-buffered output at printer events; reuse `t_live`), then P12R.2d,
   P12R.3 to P12R.6b. Q-19 is open; nothing waits on it.
+
+### Session 137: 2026-11-22: P12R.2c Emit line-buffered search output at printer events
+
+- Picked P12R.2c (first unblocked in file order).
+- Found: `SearchWorker.searchWith` took the printer's output only once the search ended, so
+  `printf 'hit\n'; 300 KB; sleep` into `--line-buffered hit -` printed nothing until EOF.
+- Did:
+  - `Leangrep/Core/Search.lean`: `DrainSink S` (the inner sink, a `take`, the stream's `write`)
+    with a `Sink S IO` instance that, after each of `begin`, `matched`, `context`,
+    `contextBreak`, `binaryData` and `finish`, takes the printer's output (`takeOutput`, which
+    keeps counts, headings and separators state) and writes it through `StandardStream.write`.
+    `searchWith` wraps the standard, summary and JSON sinks with it. Both buffering modes drain
+    per event (Rust's printer writes into stdout either way); block buffering still goes through
+    `blockBuf`, so which write fails is unchanged. Write errors are `IO` errors thrown from the
+    search, reaching `Core.search`'s existing broken-pipe and `path: error` handling.
+  - Docs: module header of `Core/Search.lean`, `Wtr.lean` header, the comment in
+    `Printer/Api.lean`, D-005's Output bullet.
+  - `scripts/difftest.sh`: `t_live early`; `testdata/diff/core-stdin-live.sh` gets 5 early cases
+    (plain, `-n`, `-C1`, `--heading`, timed `--json` and `--stats`) and 3 block-buffered closed
+    ones (`-n -A1 --heading hit - -`, `-c`, plain). Self-test: 3 checks (a stand-in that holds
+    its output back fails as `LEANGREP`, stops the run as `RG`).
+- Checked: with `Core/Search.lean` reverted, 6 of the 39 cases fail (all `early`). `/dev/full`
+  with `--line-buffered` exits 2 and block buffered exits 0, as rg does. Closed consumer
+  (`t_head`) and `t_full` cases in the existing files pass.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: exit 0, 52 suites, 453,154 passed, 0 failed, 3,077 skipped (unchanged).
+  - `scripts/difftest.sh`: exit 0; `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2651 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: a write error mid-search loses that file's printer counts (Rust keeps them), so
+  after a failed write, a later file's `--` separator state can differ; only reachable when stdout
+  keeps failing. `bench.sh -n 3` ran: `json_invert_8m` 2.2 s (session 128: 2.1 s), no clear change.
+  The early cases wait up to 5 s each only when leangrep fails them.
+- Stubs: none. Performance notes: none new.
+- Next: **P12R.2d** (validate each pattern line as it arrives; see the note in session 135 about
+  `stdinRaw` and `Tests/CliPattern.lean`), then P12R.3 to P12R.6b. Q-19 is open; nothing waits on it.

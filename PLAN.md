@@ -3523,7 +3523,7 @@ with a bounded timeout and cleanup of children and descriptors on failure.
 - Session 136: done. Shim function `fd_kind`, `Os.IO.stdinKind`; harness `t_fifo`, `t_socket`,
   `t_tty`; 17 cases appended to `testdata/diff/core-stdin-live.sh` (30 in all); 1 self-test check.
 
-### P12R.2c `[ ]` Emit line-buffered search output at printer events
+### P12R.2c `[x]` Emit line-buffered search output at printer events
 
 - Use the IO sink wrapper described in D-005 at `Core/Search.lean::SearchWorker.searchWith`.
   Drain completed printer output to `Cli.StandardStream` as events occur, including finish.
@@ -3533,6 +3533,8 @@ with a bounded timeout and cleanup of children and descriptors on failure.
   nonmatching lines, keeps the pipe open, and the test receives the matching line from
   `--line-buffered hit -` before closing stdin. Compare final output with rg and exercise
   context, multiple files, timed JSON/stats, block buffering, a closed consumer and `/dev/full`.
+- Session 137: done. `Core.DrainSink` in `Core/Search.lean`; harness mode `t_live early`; 5 early
+  cases and 3 block-buffered cases appended to `core-stdin-live.sh` (39 in all); 3 self-test checks.
 
 ### P12R.2d `[ ]` Validate each pattern line as it arrives
 

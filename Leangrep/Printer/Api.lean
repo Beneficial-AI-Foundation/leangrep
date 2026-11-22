@@ -125,8 +125,8 @@ structure JSONConfig where
   replacement : Option ByteArray := none
   deriving BEq, Inhabited
 
--- ponytail: one file's output is held until its search ends, the I/O layer can stream by
--- wrapping the printer's sink in one that takes and writes the output after every event.
+-- The I/O layer (`Core/Search.lean`, `DrainSink`) takes and writes the output after every
+-- event, as Rust's printer writes into stdout.
 /-- A printer's output: the bytes written so far, which the I/O layer takes and writes out. -/
 structure Output where
   bytes : ByteArray := .empty

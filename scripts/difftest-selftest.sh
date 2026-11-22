@@ -40,7 +40,13 @@ printf '#!/bin/sh\n[ "$1" = --version ] && exec %q --version\ncat >%q\nexec %q "
   "$rg" "$t/drained" "$rg" "$t/drained" >bin/drainrg
 # Passes the version check, then never reads stdin or exits: killed by the live timeout.
 printf '#!/bin/sh\n[ "$1" = --version ] && exec %q --version\nexec sleep 30\n' "$rg" >bin/hang
-chmod +x bin/nointerp bin/halfrg bin/markrg bin/wrong bin/drainlg bin/drainrg bin/hang
+# Searches properly but holds all its output back until it exits: no output while stdin is
+# open (P12R.2c).
+printf '#!/bin/sh\n[ "$1" = --version ] && exec %q --version\n%q "$@" >%q; r=$?\ncat %q; exit $r\n' \
+  "$lg" "$lg" "$t/held" "$t/held" >bin/holdlg
+printf '#!/bin/sh\n[ "$1" = --version ] && exec %q --version\n%q "$@" >%q; r=$?\ncat %q; exit $r\n' \
+  "$rg" "$rg" "$t/held" "$t/held" >bin/holdrg
+chmod +x bin/nointerp bin/halfrg bin/markrg bin/wrong bin/drainlg bin/drainrg bin/hang bin/holdlg bin/holdrg
 
 # A second root for fixture set-up (P12R.1b): difftest.sh finds its fixtures from its own
 # path, so a symlink to it in fake/scripts/ reads fake/testdata/fixtures/. Each set-up failure
@@ -96,6 +102,10 @@ t_live open 'needle\n' -- -q needle -
 t_live close 'nee' 'dle\n' -- needle -
 [ "$(<"$work/rg.stdout")" = needle ] && [ "$(<"$work/lg.stdout")" = needle ] ||
   { echo "selftest: the live search did not print 'needle'" >&2; exit 3; }
+EOF
+cat >cases/live-early.sh <<'EOF'
+scratch
+t_live early 'needle\n' -- --line-buffered needle -
 EOF
 cat >cases/live-close.sh <<'EOF'
 scratch
@@ -189,6 +199,9 @@ check stdin-kinds 0 'difftest: 3 passed, 0 failed' $m $l cases/stdin-kinds.sh
 check live 0 'difftest: 2 passed, 0 failed' $m $l cases/live.sh
 check live-drain-leangrep 1 'leangrep did not exit while stdin was held open' $m bin/drainlg cases/live.sh
 check live-drain-rg 2 'rg did not exit while stdin was held open' bin/drainrg $l cases/live.sh
+check live-early 0 'difftest: 1 passed, 0 failed' $m $l cases/live-early.sh
+check live-early-hold-leangrep 1 "first line while stdin was held open differs" $m bin/holdlg cases/live-early.sh
+check live-early-hold-rg 2 'rg printed nothing while stdin was held open' bin/holdrg $l cases/live-early.sh
 lt=DIFFTEST_LIVE_TIMEOUT=1
 check live-hang-both 2 'rg timed out on a live pipe' bin/hang bin/hang cases/live-close.sh '' $lt
 check live-hang-leangrep 1 'leangrep timed out (exit 124)' $m bin/hang cases/live-close.sh '' $lt

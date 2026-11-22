@@ -130,10 +130,12 @@ without `reference/`.
     stops the search at once, `finish` is not called, and the search returns the error.
   - **Output.** A printer owns a `Printer.Output` (a byte buffer, termcolor's
     `NoColor<Vec<u8>>`); its sinks append to it, and after each search the I/O layer takes the
-    bytes (`takeOutput`) and writes them to stdout. So one file's output is held in memory
-    until its search ends. If that matters (a long stream on stdin), the I/O layer can wrap the
-    printer's sink in a sink that takes and writes the output after every event; nothing in
-    the pure core changes.
+    bytes (`takeOutput`) and writes them to stdout. Since P12R.2c (session 137) the I/O layer
+    wraps the printer's sink in `Core.DrainSink`, which takes and writes the output after every
+    event (`begin`, `matched`, `context`, `contextBreak`, `binaryData`, `finish`), as Rust's
+    printer writes into stdout as it goes; nothing in the pure core changed. A write error is
+    an `IO` error thrown from inside the search; the printer's counts for that file are lost
+    (Rust keeps them).
   - **Colour** (session 77, P11.2). Rust's printers are generic over a `WriteColor` writer,
     and rg gives them its stdout stream, which is termcolor's `Ansi` or `NoColor` writer
     around stdout. Here the two halves are apart: `Printer.Output` has a field `ansi`, and
