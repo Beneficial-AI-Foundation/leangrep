@@ -1224,7 +1224,7 @@ P11.15c and P11.15d (and a later merge) use it as built.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-17.
+the answer.` Numbering continues from Q-19.
 
 - **Q-11 (SCOPE.md, `--hyperlink-format`).** Should the port accept `--hyperlink-format`
   with an empty value or `none`? Both turn hyperlinks off, which is the only thing the port
@@ -1239,6 +1239,12 @@ the answer.` Numbering continues from Q-17.
   gitignore reader, stdin probe) through a small logging module below `core`, as PR-5
   proposes? Nothing waits for the answer: P11.12 is complete without it, and the output the
   difftests compare is the same either way (D-015).
+- **Q-17 (PR-9, D-013).** May the port take aho-corasick's packed Rabin-Karp (Option A of
+  PR-9, one module) as the prefilter for several needles? PLAN.md P12.11 waits for it; six
+  bench cases take 1.3 to 3.7 s without one. P12.8b to P12.10 and P12.12 do not wait.
+- **Q-18 (PR-10, `DirApi.addParents`).** May the ignore walk keep the parents' compiled
+  matchers across roots (an `Api.lean` change)? PLAN.md P12.13 waits for it; it saves about
+  1 ms per root.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15, Q-16 as A-18.)
 
 ### Proposals
@@ -1487,7 +1493,7 @@ profile exercises that path without printer output proportional to the file.
   Measure the dense multiline and every-line cases before adding wider reader or sink
   changes. Cache reuse is a separate experiment.
 
-### PR-9 A prefilter for several needles: aho-corasick's packed Rabin-Karp (2026-11-22, session 128, status: proposed)
+### PR-9 A prefilter for several needles: aho-corasick's packed Rabin-Karp (2026-11-22, session 128, status: proposed, asked as Q-17)
 
 D-013 skips Aho-Corasick and Teddy, so a regex whose prefix literals are several needles with
 one longer than a byte (`foo|bar`, `-i foo`, `[abc][123]`) gets no prefilter and the PikeVM
@@ -1500,12 +1506,17 @@ for one needle, with the PikeVM 95 to 99% of their samples (PLAN.md P12.11).
   Rust's `Choice::new` would pick Teddy or Aho-Corasick. Same spans (leftmost-first over the
   needles, as `packed::Searcher` reports), `isFast` false as for the byte set. Pure Lean, no
   new crate tree beyond one module. Cost: one session (P12.11).
+- **Why Rabin-Karp can work here.** Its window is the shortest needle. The extractor gives
+  (session 128): `Utf8Sequences|LookMatcher|ByteClasses|SparseSet` 4 exact needles of 9 to 13
+  bytes; `-i Utf8Sequences` 8 inexact needles of 4 bytes, which occur 2,188 times in the
+  15.6 MB `one.txt` (one candidate per 7 KB); the `-i` alternation 34 inexact needles of 3
+  bytes, 25,681 times (one per 600 bytes). Each candidate is confirmed by the PikeVM.
 - **Option B.** Port the whole Aho-Corasick crate's NFA/DFA automaton (about 10,000 lines):
   also usable by globset's prefix and suffix strategies (P12.10), but several sessions.
 - **Option C.** Keep D-013 as it is: these shapes stay PikeVM-bound.
 - Touches D-013 (amended, not replaced) and `Util/Prefilter.lean`; no `Api.lean` changes.
 
-### PR-10 Keep the parents' compiled matchers across roots (2026-11-22, session 128, status: proposed)
+### PR-10 Keep the parents' compiled matchers across roots (2026-11-22, session 128, status: proposed, asked as Q-18)
 
 ignore's `dir.rs` shares one map of compiled parent-directory matchers between every clone of
 the root matcher, so `rg pat a/x a/y` reads and compiles `a`'s ignore files once. The port's

@@ -7197,7 +7197,7 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   5 for the middle ones, 20 for short ones (30 for `start_literal`); every profile complete:
   - `ml_dense_4m` (9,451 samples): `lean_byte_array_copy_slice` under `MultiLine.find` 95.4%.
     `one_every_line` (1,398): the same copy under `findByLineFast` 27.3%, `createCache` 4.1%.
-    `one_dense_captures` (3,569 over 5): printer 67%, `Replacer.replaceAll` 35.8%, the copy
+    `one_dense_captures` (3,569 over 20): printer 67%, `Replacer.replaceAll` 35.8%, the copy
     17.7%. P12.8b.
   - `walk_ignore_rules` (5,345): `GlobSet.matchesCandidate` 97.8%, all of it one `meta` regex
     per glob on the PikeVM. `tree_files` (859 over 20): 45.1% there. P12.10.
@@ -7239,3 +7239,26 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: no new note; nine gained session 128's numbers.
 - Next: **P12.8b** (searcher haystack windows). PR-9 and PR-10 wait for the user; Q-11 and
   Q-15 are still open.
+- Follow-up commit, after the advisor's review of the first:
+  - Six cases had matched none of the three profile groups; profiled now (`-P 20`, all
+    complete): `tree_word` 1,705 samples (`Walk.next` 51.5%, `GlobSet.matchesCandidate` 26.0%,
+    `PikeVM.searchImp` 22.5%, `TypesBuilder.add` 7.2%), `tree_type` 1,455 (globs 29.4%),
+    `one_multiline` 471 (`MultiLine.find` 29.1%, its copy 21.0%, `TypesBuilder.add` 26.5%),
+    `out_invert_2m` 1,241, `json_invert_2m` 4,109, `compile_words_100` 198
+    (`TypesBuilder.add` 62.1%). With them, every case of the matrix has a valid profile.
+  - P12.10's first target (0.5 s) assumed every rule leaves the regex set. Under gitignore's
+    `literal_separator`, glob.rs's `prefix()` and `suffix()` return `None` for a plain `*`, so
+    only names and extensions do. Each shape timed alone (200 rules, one run): names 0.894 s,
+    extensions 1.518, `x*` 0.890, `*x` 1.467, `**/x/*.[ch]` 0.881 (rg 10 to 13 ms). New case
+    `walk_ignore_strategies` (the 400 names and extensions; `gen/` remade, the other files
+    byte for byte the same, checked by sha256): 2.303 s, rg 0.010 s (`walk_ignore_rules` in the
+    same run 5.471 s). P12.10's "done when" is now set from these.
+  - What the extractor gives for P12.11's cases (a scratch `lake env lean --run` script over
+    `Prefilter.prefixes`): the alternation 4 exact needles of 9 to 13 bytes, `-i
+    Utf8Sequences` 8 inexact of 4 bytes, the `-i` alternation 34 inexact of 3 bytes;
+    occurrences in `one.txt` 2,188 and 25,681 (rg `-o -i`). In PR-9 and P12.11, whose
+    targets are marked provisional. PR-9 and PR-10 asked as Q-17 and Q-18.
+  - `one_dense_captures`' first profile was 20 runs, not 5 (the `one_dense` prefix of the
+    short group re-made it). CLAUDE.md's `bench.sh` row names `-t` and `-P`. The timeout paths
+    rechecked at the committed script: `-t 1 tree_alternates_casei` and `-t 0.002 one_miss`
+    print `TIMEOUT` and exit 1.

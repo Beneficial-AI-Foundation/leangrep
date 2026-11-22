@@ -91,6 +91,9 @@ if [ ! -e "$gen/done" ]; then # the controls of P12.8a, all made from one.txt or
     # name, an extension, a prefix, a suffix, and a general glob.
     awk 'NR % 18 == 2 && n < 200 { n++; print $0; print "*." $0; print $0 "*"; print "*" $0; print "**/" $0 "/*.[ch]" }' \
       words > ignore.txt
+    # the 400 of them that globset matches without a regex under gitignore's
+    # literal_separator (a name, an extension)
+    awk 'NR % 5 == 1 || NR % 5 == 2' ignore.txt > ignore_strategies.txt
     # every directory two levels under tree/, the roots of the many-root walk
     (cd "$tree" && find . -mindepth 2 -maxdepth 2 -type d | LC_ALL=C sort) > roots.txt
     touch done) || exit 2
@@ -286,6 +289,7 @@ bench one_unicode_boundary    one -c '\b\w{12}\b'
 # Walk and compile: many roots, many ignore rules, and -F -f word lists on an empty file.
 bench walk_many_roots         tree --files $(cat "$gen/roots.txt")
 bench walk_ignore_rules       tree --files --ignore-file "$gen/ignore.txt"
+bench walk_ignore_strategies  tree --files --ignore-file "$gen/ignore_strategies.txt"
 bench compile_words_100       empty -F -f "$gen/words100.txt"
 bench compile_words_1k        empty -F -f "$gen/words1k.txt"
 bench compile_words_10k       empty -F -f "$gen/words10k.txt"

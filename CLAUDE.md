@@ -73,7 +73,7 @@ Run from the repository root.
 | `lake test` | Runs every Lean test suite. `lake test -- NAME` runs suites whose name starts with NAME. |
 | `scripts/difftest.sh [-v] [FILE...]` | Runs rg and `leangrep` on the same cases and compares. Default: all of `testdata/diff/*.sh`. |
 | `scripts/lint.sh` | Checks rules 3 and the pure-core fence. Must print `lint: ok`. |
-| `scripts/bench.sh [-n RUNS] [-p] [CASE...]` | Times rg and `leangrep` on a fixed corpus; `-p` profiles (TESTING.md section 6). Not a test; Phase 12 records its numbers. |
+| `scripts/bench.sh [-n RUNS] [-t SECS] [-p \| -P N] [CASE...]` | Times rg and `leangrep` on a fixed corpus, checking every run's output; `-p` profiles, `-P N` sums N profiled runs (TESTING.md section 6). Not a test; Phase 12 records its numbers. |
 | `python3 -I scripts/gen-regex-testdata.py` | Regenerates `testdata/regex/` from `reference/`. Only when the reference changes. |
 | `python3 -I scripts/gen-unicode-tables.py` | Regenerates `Leangrep/RegexSyntax/UnicodeTables/` from `reference/` and stamps their hash into `UnicodeTables.lean` (Lake does not track `include_str` files). |
 | `scripts/gen-golden.sh [NAME...]` | Rebuilds `tools/oracle` and regenerates `testdata/golden/`. Only when the reference or a corpus changes. |

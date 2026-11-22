@@ -3846,7 +3846,14 @@ D-013 candidate 4. `GlobSet` (`Leangrep/Globset.lean`, marker "one regex per glo
 `meta` regex per glob for every path. Session 128: `walk_ignore_rules` (`--files` with 1,000
 rules in an `--ignore-file`, `.lake/bench/gen/ignore.txt`: 200 each of a name, `*.x`, `x*`,
 `*x` and `**/x/*.[ch]`) 5.26 s against rg's 0.025 s, 97.8% of 5,345 samples under
-`GlobSet.matchesCandidate`; `tree_files` 0.048 s against 0.009 s, 45.1% of 859 samples there.
+`GlobSet.matchesCandidate`; `tree_files` 0.048 s against 0.009 s, 45.1% of 859 samples there
+(`tree_word` 26.0%, `tree_type` 29.4%, 20 runs each). Gitignore globs have
+`literal_separator`, under which glob.rs's `prefix()` and `suffix()` return `None` for a
+`*` that is not a recursive `**`: so of the five shapes only the names (basename literals)
+and the extensions leave the regex set. Each shape alone (200 rules, one run): names 0.894 s,
+extensions 1.518 s, `x*` 0.890 s, `*x` 1.467 s, `**/x/*.[ch]` 0.881 s (rg 10 to 13 ms each).
+`walk_ignore_strategies` (the 400 names and extensions, `gen/ignore_strategies.txt`) 2.303 s,
+rg 0.010 s.
 
 - Port `GlobSetBuilder::build`'s split (lib.rs): `LiteralStrategy`, `BasenameLiteralStrategy`,
   `ExtensionStrategy`, `PrefixStrategy`, `SuffixStrategy`, `RequiredExtensionStrategy`,
@@ -3860,8 +3867,10 @@ rules in an `--ignore-file`, `.lake/bench/gen/ignore.txt`: 200 each of a name, `
 - Tests: globset's own strategy tests in lib.rs and glob.rs under their names; every strategy
   against the one-regex-per-glob path on fixed-seed globs and paths (at least 10,000 pairs,
   `matches`, `matchesInto` order, gitignore's last-match rule); the difftests.
-- Done when: `walk_ignore_rules` at most 0.5 s and `tree_files` at most 0.035 s (`bench.sh -n
-  3`, `ok`); the tests pass; D-013 amended; the `ponytail:` marker gone or narrowed.
+- Done when: `walk_ignore_strategies` at most 0.1 s, and `walk_ignore_rules` at most 3.5 s
+  with one regex per remaining glob (the three regex shapes alone took 3.24 s) or at most
+  1.0 s with a multi-pattern set (`bench.sh -n 3`, `ok`); `tree_files` recorded; the tests
+  pass; D-013 amended; the `ponytail:` marker gone or narrowed.
 
 ### P12.11 `[ ]` A prefilter for several needles (waits for PR-9)
 
@@ -3872,13 +3881,19 @@ to 99% of their samples: `tree_alternates` 1.443 s (rg 0.015), `one_alternate` 1
 `tree_alternates_casei` 3.676, `one_alternate_casei` 3.571. One needle (`one_literal`) takes
 0.024 s.
 
-- As PR-9 is answered. First measure the false-candidate density of the chosen scan on these
-  six cases and on a prefix-sharing set, and compare with the plain PikeVM.
+- As PR-9 is answered. What the extractor gives (session 128, `Prefilter.prefixes`,
+  leftmost-first): the alternation 4 exact needles of 9 to 13 bytes; `-i Utf8Sequences` 8
+  inexact needles of 4 bytes (2,188 occurrences of `(?i)utf8` in `one.txt`'s 15.6 MB);
+  `-i` alternation 34 inexact needles of 3 bytes (25,681 occurrences). First measure the
+  false-candidate density of the chosen scan on these six cases and on a prefix-sharing set,
+  and compare with the plain PikeVM.
 - Tests: the prefilter against a naive multi-needle search (at least 10,000 fixed-seed cases,
   overlapping and prefix-sharing needles, out-of-range spans); `automata-prefilter`'s
   comparisons extended to the new `Choice`; the difftests.
-- Done when: `one_alternate` and `one_literal_casei` at most 0.3 s, `tree_alternates_casei`
-  at most 0.8 s (`bench.sh -n 3`, `ok`); the tests pass; D-013 amended.
+- Done when (provisional: set from the one-needle cases before the density is measured; a
+  session that measures otherwise records why and proposes the number): `one_alternate` and
+  `one_literal_casei` at most 0.3 s, `tree_alternates_casei` at most 0.8 s (`bench.sh -n 3`,
+  `ok`); the tests pass; D-013 amended.
 
 ### P12.12 `[ ]` No selective literal: measure a DFA before choosing one
 

@@ -937,7 +937,8 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   holds the controls (P12.8a), made once from `one.txt` or by count: `ml1.txt` and `ml4.txt`
   (1 and 4 MiB of `aaaaaaaaaaaaaax` lines), `slice2.txt` and `slice8.txt` (the first 2,000,000
   and 8,000,000 bytes of `one.txt`), `words100.txt`, `words1k.txt`, `words10k.txt` (identifiers
-  of `one.txt`), `ignore.txt` (1,000 rules of five glob shapes) and `roots.txt` (the
+  of `one.txt`), `ignore.txt` (1,000 rules of five glob shapes), `ignore_strategies.txt` (its 400 names and
+  extensions, which globset matches without a regex) and `roots.txt` (the
   directories two levels under `tree/`). Delete `gen/` to remake only those.
 - **Cases** follow ripgrep's `benchsuite` (`reference/ripgrep/benchsuite/benchsuite`):
   `tree_*` for its Linux-tree cases, `one_*` for its one-big-file (subtitles) cases, with words
