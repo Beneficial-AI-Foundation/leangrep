@@ -25,6 +25,8 @@ Deliberate differences from Rust:
   library's Unicode tables) are computed from regex-syntax's Unicode 16.0 tables; they can
   differ only on characters added in a later Unicode version (D-023: rg accepts U+A7CE in a
   capture name, this parser does not).
+  P12.9: `isAlphabetic` and `isAlphanumeric` answer ASCII directly, as the standard library
+  does, and reach the tables only above 0x7F (same answers; suite `syntax-unicode`).
 - Capture names are kept in order of appearance and searched linearly, not by binary search.
 - `NestLimiter` is a direct recursion instead of the heap-based visitor; the limit bounds the
   depth, and the pre-order is the visitor's, so the same node is reported.

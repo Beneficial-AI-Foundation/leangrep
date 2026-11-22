@@ -568,6 +568,8 @@ header.
   sources are not in `reference/`.
 - The port computes the three predicates from regex-syntax's tables (`ALPHABETIC`, `NUMBER`,
   `WHITE_SPACE`; Unicode 16.0.0), the only Unicode data it has (D-007).
+  Amended in session 130 (P12.9): `is_alphabetic` and `is_alphanumeric` answer ASCII
+  directly, as the standard library does; same answers (suite `syntax-unicode`).
 - The installed rg was built with a newer Unicode: it accepts U+A7CE, unassigned in Unicode
   16, in a capture name. So `(?P<꟎>hello)` compiles in rg and is "invalid capture group
   character" here. Character classes are not affected: both sides take them from
