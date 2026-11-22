@@ -31,9 +31,9 @@ Deliberate differences from Rust:
   returns: `std::io::Stdin` is a process-wide `BufReader` of 8 KiB over the descriptor. The
   searcher first reads 3 bytes to look for a BOM, which fills that buffer, so its next read
   gets only the 8189 bytes left there, however big the line buffer is, and binary detection
-  sees no further (P10R.3). `h.read n` waits for `n` bytes or the end of the input where
-  Rust's `read` returns what a pipe holds, so on a pipe the pieces can still differ, as they
-  do between two runs of rg.
+  sees no further (P10R.3). Each read is one `read(2)` of descriptor 0 (`Os.IO.readStdin`),
+  which returns what a pipe holds, as Rust's does, so a search that stops early (`-q`, `-m`)
+  ends while the writer is still open (P12R.2a). Lean's `h.read n` would wait for `n` bytes.
 -/
 namespace Leangrep.Searcher
 
@@ -57,12 +57,11 @@ structure Stdin
 instance : Reader Stdin IO where
   read r n := do
     try
-      let stdin ← IO.getStdin
       let mut buf ← stdinBuf.get
       if buf.isEmpty then
         -- Nothing read ahead: a read of at least the capacity goes past the buffer.
-        if n ≥ STDIN_BUF_SIZE then return .ok (← stdin.read n.toUSize, r)
-        buf ← stdin.read STDIN_BUF_SIZE.toUSize
+        if n ≥ STDIN_BUF_SIZE then return .ok (← Os.IO.readStdin n, r)
+        buf ← Os.IO.readStdin STDIN_BUF_SIZE
       stdinBuf.set (buf.extract n buf.size)
       return .ok (buf.extract 0 n, r)
     catch e => return .error (toString e)

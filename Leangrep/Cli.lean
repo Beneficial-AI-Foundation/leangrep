@@ -1,4 +1,5 @@
 import Leangrep.Log.IO
+import Leangrep.Os.IO
 
 /-!
 Port of `ripgrep/crates/cli/src/lib.rs`: `is_readable_stdin`. Also here, because
@@ -22,7 +23,9 @@ Deliberate differences from the Rust:
   that was closed. Those are close-on-exec, which an inherited descriptor never is, so
   `closedAtStart` reads that flag from `/proc/self/fdinfo`. Lean cannot reopen a descriptor
   either (no `dup2`), so the streams `IO.getStdin` and the others return are replaced; every
-  read and write of the port goes through them. Linux only (D-014).
+  write of the port goes through them. A search of stdin reads descriptor 0 itself
+  (`Os.IO.readStdin`, P12R.2a), so it is switched on here only when descriptor 0 was
+  inherited; otherwise it reads the replaced stream. Linux only (D-014).
 - The deprecated `is_tty_*` functions are not ported (rg calls `IsTerminal` directly; here
   `IO.FS.Stream.isTty`). The re-exports of the other modules (decompression, processes,
   hostname: out of scope; `escape`, `human`, `pattern`: Phase 11) are not here.
@@ -51,6 +54,7 @@ def closedAtStart (fd : Nat) : IO Bool := do
 def sanitizeStandardFds : IO Unit := do
   let null (mode : IO.FS.Mode) := IO.FS.Stream.ofHandle <$> IO.FS.Handle.mk "/dev/null" mode
   if ← closedAtStart 0 then discard <| IO.setStdin (← null .read)
+  else Os.IO.stdinRaw.set true
   if ← closedAtStart 1 then discard <| IO.setStdout (← null .write)
   if ← closedAtStart 2 then discard <| IO.setStderr (← null .write)
 

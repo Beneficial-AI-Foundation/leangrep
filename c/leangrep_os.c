@@ -22,6 +22,10 @@
  *             NUL. Lean resolves a 4 with `lstat` of the entry, so that an entry whose `lstat`
  *             fails is an error of that entry (walkdir's `DirEntry::from_entry`), not of the
  *             listing, and the error is a Lean `IO.Error` that needs no layout written here.
+ *
+ * `leangrep_os_read` is the one function that takes a descriptor instead of a path: one
+ * `read(2)` of standard input, which returns what the pipe holds (P12R.2a). Lean's handle
+ * reads go through `fread`, which waits for the whole count or the end of the input.
  */
 #define _GNU_SOURCE
 #include <lean/lean.h>
@@ -189,4 +193,22 @@ done:
     lean_obj_res res = bytes_result(buf, len);
     free(buf);
     return res;
+}
+
+/* One `read(2)` of at most `n` bytes from `fd`, retried when interrupted: what the descriptor
+ * has now, or no bytes at the end of the input (Rust's `Read::read` on a `File`). */
+LEAN_EXPORT lean_obj_res leangrep_os_read(uint32_t fd, size_t n) {
+    lean_object *r = lean_alloc_sarray(1, 0, n);
+    ssize_t k;
+    do {
+        k = read((int)fd, lean_sarray_cptr(r), n);
+    } while (k < 0 && errno == EINTR);
+    if (k < 0) {
+        int err = errno;
+        lean_dec(r);
+        static const uint8_t name[] = "<stdin>";
+        return io_error(err, name, sizeof name - 1);
+    }
+    lean_sarray_set_size(r, (size_t)k);
+    return lean_io_result_mk_ok(r);
 }

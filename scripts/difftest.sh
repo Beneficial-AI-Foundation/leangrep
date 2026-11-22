@@ -37,6 +37,13 @@
 #                       Nothing else is changed: byte counts and the shape of each line are
 #                       still compared exactly.
 #   t_stdin_timed FILE ARGS...   t_timed with stdin read from FILE, as t_stdin
+#   t_live MODE CHUNK... -- ARGS...
+#                       same as t, with stdin an anonymous pipe that this script writes:
+#                       each CHUNK in turn (printf %b), flushed, with a short pause between
+#                       them. MODE `close` then closes the pipe. MODE `open` keeps it open
+#                       and requires each binary to exit before it is closed: rg not doing so
+#                       is a harness error (exit 2), leangrep not doing so a failure. Every
+#                       run is bounded by `timeout`, so a binary that hangs fails the case.
 # See TESTING.md for conventions.
 set -uo pipefail
 
@@ -128,12 +135,13 @@ filef() {
 run_one() {
   local bin=$1 out=$2 stdin=$3
   shift 3
-  rm -f "$out.stdout" "$out.stderr" "$out.code"
+  rm -f "$out.stdout" "$out.stderr" "$out.code" "$out.open"
   (
     cd "$dir/${cwd:-}" || exit
-    if [ "$stdin" = closed ]; then exec <&-; else exec <"$stdin" || exit; fi
     cmd=(env -i HOME="$work/home" PATH=/usr/bin:/bin ${extra_env:+"$extra_env"}
       "$bin" "${INJECT[@]}" "$@")
+    if [ "$stdin" = live ]; then live_feed "$out" "${cmd[@]}"; exit; fi
+    if [ "$stdin" = closed ]; then exec <&-; else exec <"$stdin" || exit; fi
     case ${sink:-file} in
       file) "${cmd[@]}" >"$out.stdout" 2>"$out.stderr"; echo $? >"$out.code" ;;
       full) : >"$out.stdout"; "${cmd[@]}" >/dev/full 2>"$out.stderr"; echo $? >"$out.code" ;;
@@ -143,6 +151,36 @@ run_one() {
     esac
   )
   [ -e "$out.code" ]
+}
+
+# live_feed OUT CMD...: run CMD with stdin the read end of a pipe whose write end only this
+# shell holds (fd 3), and write `live_chunks` to it (see t_live). OUT.open is `yes` when, in
+# MODE `open`, CMD exited while the pipe was still open. SIGPIPE is ignored here, after CMD
+# started, so that a write after CMD exited fails instead of killing the shell, and CMD does
+# not inherit the ignored signal. Every wait is bounded: `timeout` kills a CMD that hangs.
+live_feed() {
+  local out=$1 i open=no chunk
+  shift
+  exec 3> >(timeout -k 1 10 "$@" >"$out.stdout" 2>"$out.stderr"
+    echo $? >"$out.tmp" && mv "$out.tmp" "$out.code")
+  trap '' PIPE
+  for chunk in "${live_chunks[@]}"; do
+    printf '%b' "$chunk" >&3 2>/dev/null || break
+    sleep 0.05
+  done
+  if [ "$live_mode" = open ]; then
+    for ((i = 0; i < 250; i++)); do
+      [ -e "$out.code" ] && { open=yes; break; }
+      sleep 0.02
+    done
+  fi
+  echo "$open" >"$out.open"
+  exec 3>&-
+  for ((i = 0; i < 750; i++)); do
+    [ -e "$out.code" ] && return 0
+    sleep 0.02
+  done
+  return 1
 }
 
 # normalise: stdin to stdout, with every elapsed time replaced by <T>. The times of one run
@@ -179,6 +217,13 @@ compare() { # STDIN ARGS...
       exit 2 ;;
     esac
   done
+  if [ "${live_mode:-}" = open ]; then
+    [ "$(<"$work/rg.open")" = yes ] || {
+      echo "difftest: $where: rg did not exit while stdin was held open (exit $rc)" >&2
+      exit 2
+    }
+    [ "$(<"$work/lg.open")" = yes ] || why+=" [leangrep did not exit while stdin was held open]"
+  fi
   [ "$rc" = "$lc" ] || why+=" [exit: rg=$rc leangrep=$lc]"
   local rgout=$work/rg.stdout lgout=$work/lg.stdout
   if [ -n "${timed:-}" ]; then
@@ -241,6 +286,17 @@ t_stdin_timed() { # FILE ARGS...: t_timed with stdin read from FILE
   local timed=1 stdin=$dir/$1
   shift
   compare "$stdin" "$@"
+}
+t_live() { # MODE CHUNK... -- ARGS...: stdin is a pipe written by this script
+  local live_mode=$1 live_chunks=()
+  shift
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do live_chunks+=("$1"); shift; done
+  [ $# -gt 0 ] && [[ $live_mode = open || $live_mode = close ]] || {
+    echo "difftest: t_live: usage: t_live open|close CHUNK... -- ARGS..." >&2
+    exit 2
+  }
+  shift
+  compare live "$@"
 }
 
 if [ $# -eq 0 ]; then

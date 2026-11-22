@@ -27,6 +27,8 @@ Deliberate differences from Rust and from the standard library:
   opened by the shim.
 - A path with a NUL byte in it is an `invalid argument` error from every function, never a
   truncated path (Rust: `InvalidInput`).
+- `readStdin` is `read(2)` on descriptor 0 (the one shim function that takes no path), for
+  Rust's `Stdin` (`Searcher/IO.lean`): Lean's stream waits for a full read.
 -/
 namespace Leangrep.Os.IO
 
@@ -82,6 +84,19 @@ file's header says. -/
 @[extern "leangrep_os_stat"] private opaque sysStat (path : @& ByteArray) (follow : Bool) : IO ByteArray
 @[extern "leangrep_os_realpath"] private opaque sysRealPath (path : @& ByteArray) : IO ByteArray
 @[extern "leangrep_os_read_dir"] private opaque sysReadDir (path : @& ByteArray) : IO ByteArray
+@[extern "leangrep_os_read"] private opaque sysRead (fd : UInt32) (n : USize) : IO ByteArray
+
+/-- Whether `readStdin` reads descriptor 0 itself. Off until `Cli.sanitizeStandardFds` finds that
+descriptor 0 was inherited: when it was closed at start, the runtime owns what is there now and
+only the stream `IO.getStdin` returns was replaced (`Cli.lean`'s header). -/
+initialize stdinRaw : IO.Ref Bool ← IO.mkRef false
+
+/-- `read` on stdin's descriptor: at most `n` bytes, as many as are there now (fewer than `n`
+while a pipe's writer is still open), none at the end of the input. Lean's `Handle.read` waits
+for all `n` bytes (`fread`), so a search of a pipe that is held open would never end (P12R.2a).
+Through the stream `IO.getStdin` returns when `stdinRaw` is off. -/
+def readStdin (n : Nat) : IO ByteArray := do
+  if ← stdinRaw.get then sysRead 0 n.toUSize else (← IO.getStdin).read n.toUSize
 
 /-- The kind byte of the shim (0 directory, 1 file, 2 symlink, 4 unknown, anything else other).
 An unknown one never gets here: `resolveEntries` `lstat`s it first. -/

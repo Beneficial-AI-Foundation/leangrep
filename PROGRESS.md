@@ -7604,3 +7604,46 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   The count of hand-made set-up was recounted by statement (it was 116 matching lines,
   comments and `t` arguments included). `difftest-selftest: 17 passed, 0 failed`,
   `difftest: 2612 passed, 0 failed`, exit 0; `lint: ok`.
+
+### Session 135: 2026-11-22: P12R.2a Let a quiet stdin search finish while the producer is still open
+
+- Picked P12R.2a (first unblocked in file order).
+- Found: `(printf 'hit\n'; sleep 3) | timeout 2 leangrep -q hit -` gave 124 (rg: 0). Lean's
+  stream reads with `fread`, which waits for the whole 8 KiB (or the end), so `Searcher.Stdin`
+  never got `hit\n` while the writer was open.
+- Did:
+  - `c/leangrep_os.c`: sixth function `leangrep_os_read` (one `read(2)`, `EINTR` retried, the
+    bytes it got; an error names `<stdin>`). `Os.IO.readStdin n` calls it on descriptor 0 when
+    `Os.IO.stdinRaw` is on, else reads the `IO.getStdin` stream. `Cli.sanitizeStandardFds`
+    switches it on only when descriptor 0 was inherited: when it was closed at start the
+    runtime owns descriptor 0 and the stream is the `/dev/null` put in its place. Off by
+    default, so in-process code that never ran sanitize reads the stream as before.
+  - `Searcher.Stdin`: only its two `stdin.read` calls changed to `Os.IO.readStdin`; the 8 KiB
+    `stdinBuf` read-ahead (repeated `-`, the BOM probe) is as it was.
+  - `scripts/difftest.sh`: `t_live open|close CHUNK... -- ARGS...` (stdin an anonymous pipe
+    only the script holds; chunks by `printf %b`, 50 ms apart; SIGPIPE ignored by the producer
+    only, after the binary started; every run under `timeout -k 1 10`; `open` requires each
+    binary to exit before the pipe closes: rg not doing so is exit 2, leangrep a failure).
+    New case file `testdata/diff/core-stdin-live.sh` (14 cases: the done-when `-q hit -` held
+    open, `-m1`/`-l` held open, no match at EOF, BOMs split across writes (UTF-8 in 2 and 3
+    pieces, UTF-16LE), repeated `-` read to the end, a line in pieces, a NUL after a match).
+    On the old binary 5 of 14 fail (the 4 held-open cases, and the NUL case: `fread` saw the
+    NUL in the same read as `hit`, so nothing was printed; rg prints `hit`).
+  - `scripts/difftest-selftest.sh`: 3 checks (a live search that must print what came in two
+    writes; a stand-in that drains stdin before searching fails as `LEANGREP`, exit 1, and stops
+    the run as `RG`, exit 2). TESTING.md section 4, D-030 (new bullet and the function count),
+    headers of `Searcher/IO.lean`, `Os/IO.lean`, `Cli.lean`, the C file.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: exit 0, 52 suites, 453,154 passed, 0 failed, 3,077 skipped (unchanged).
+  - `scripts/difftest.sh`: exit 0; `difftest-selftest: 20 passed, 0 failed`, then
+    `difftest: 2626 passed, 0 failed` (2612 + 14; the 7 `t_closed` cases of `core-edge.sh` and
+    the binary-offset cases among them). The live file passed 5 runs in a row.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: the live cases with several chunks rely on a 50 ms pause to make a split
+  likely; their outputs do not depend on the split except the NUL case (a NUL in rg's first
+  read would also hide `hit` for rg, so a slow machine fails it on both sides alike or on one;
+  watch for flakes). `Cli.patternsFromStdin` still reads the Lean stream (P12R.2d).
+- Stubs: none. Performance notes: none new.
+- Next: **P12R.2b** (named FIFO on stdin; reuse `t_live`), then P12R.2c, P12R.2d, P12R.3 to
+  P12R.6b. Q-19 is open; nothing waits on it.

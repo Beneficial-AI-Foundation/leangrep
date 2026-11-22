@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Harness regressions for scripts/difftest.sh (PLAN.md P12R.1a, P12R.1b): runs difftest.sh on small
+# Harness regressions for scripts/difftest.sh (PLAN.md P12R.1a, P12R.1b, P12R.2a): runs difftest.sh on small
 # case files and checks its exit code and summary. difftest.sh runs this first when it is
 # given no case files.
 #
@@ -33,7 +33,12 @@ printf '#!/bin/sh\n[ "$1" = --version ] && exec %q --version\nexec /nonexistent/
 printf '#!/bin/sh\n[ "$1" = --version ] || : >%q\nexec %q "$@"\n' "$t/searched" "$rg" >bin/markrg
 # Starts, and prints something rg does not: a real mismatch.
 printf '#!/bin/sh\necho wrong\n' >bin/wrong
-chmod +x bin/nointerp bin/halfrg bin/markrg bin/wrong
+# Reads all of stdin before it searches: never done while a pipe is held open (P12R.2a).
+printf '#!/bin/sh\n[ "$1" = --version ] && exec %q --version\ncat >%q\nexec %q "$@" <%q\n' \
+  "$lg" "$t/drained" "$lg" "$t/drained" >bin/drainlg
+printf '#!/bin/sh\n[ "$1" = --version ] && exec %q --version\ncat >%q\nexec %q "$@" <%q\n' \
+  "$rg" "$t/drained" "$rg" "$t/drained" >bin/drainrg
+chmod +x bin/nointerp bin/halfrg bin/markrg bin/wrong bin/drainlg bin/drainrg
 
 # A second root for fixture set-up (P12R.1b): difftest.sh finds its fixtures from its own
 # path, so a symlink to it in fake/scripts/ reads fake/testdata/fixtures/. Each set-up failure
@@ -79,6 +84,16 @@ scratch
 file a 'needle
 '
 t_head 1 needle a
+EOF
+
+# Live pipes (P12R.2a): a search that ends while stdin is held open, and one whose input
+# comes in two writes and must reach both binaries whole.
+cat >cases/live.sh <<'EOF'
+scratch
+t_live open 'needle\n' -- -q needle -
+t_live close 'nee' 'dle\n' -- needle -
+[ "$(<"$work/rg.stdout")" = needle ] && [ "$(<"$work/lg.stdout")" = needle ] ||
+  { echo "selftest: the live search did not print 'needle'" >&2; exit 3; }
 EOF
 
 # Set-up that fails (P12R.1b). Each must stop the run before the search: the marker line
@@ -146,6 +161,9 @@ check copy-taken 2 "cases/copy-taken.sh:2: $sf fixture good: cannot copy" $m $l 
 check bad-rename 2 "cases/bad-rename.sh:1: $sf fixture badrename: cannot rename" $m $l cases/bad-rename.sh "$fake"
 check has-git 2 "cases/has-git.sh:1: $sf fixture hasgit: cannot create" $m $l cases/has-git.sh "$fake"
 check good-fixture 0 'difftest: 1 passed, 0 failed' $m $l cases/good.sh "$fake"
+check live 0 'difftest: 2 passed, 0 failed' $m $l cases/live.sh
+check live-drain-leangrep 1 'leangrep did not exit while stdin was held open' $m bin/drainlg cases/live.sh
+check live-drain-rg 2 'rg did not exit while stdin was held open' bin/drainrg $l cases/live.sh
 
 echo "difftest-selftest: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

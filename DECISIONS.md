@@ -1038,7 +1038,8 @@ P11.15c and P11.15d (and a later merge) use it as built.
 
 - **One C file, flat bytes.** `c/leangrep_os.c` has five functions (`open`, `close`, `stat`
   and `lstat` as one with a flag, `realpath`, `read_dir`), each one libc call plus its error
-  handling. Paths come in as `ByteArray`s (`Os.encode`). Results that hold several values are
+  handling. P12R.2a (session 135) added a sixth, `read` (one `read(2)` of a descriptor,
+  retried on `EINTR`, the bytes it got; `Os.IO.readStdin`, see the last bullet). Paths come in as `ByteArray`s (`Os.encode`). Results that hold several values are
   one `ByteArray` of fixed layout (stat: seven 8-byte little-endian words; read_dir: kind byte
   (0 to 3, or 4 for `d_type` unknown: P11.15d), name, NUL, per entry), and `Leangrep/Os/IO.lean` builds `IO.FS.Metadata`, `SystemTime` and
   the entry array from them, so no Lean object layout is written in C (a layout change in a
@@ -1123,6 +1124,15 @@ P11.15c and P11.15d (and a later merge) use it as built.
   - *The running executable.* `SortMode::supported` reads `/proc/self/exe` through `Os.IO.metadata`
     (`IO.appPath` is lossy: `--sort modified` failed for a binary at a path that is not UTF-8,
     where rg sorts), `Core/Flags/LowArgs.lean`.
+- **What P12R.2a added (session 135): short reads of stdin.** Lean's stream reads through
+  `fread`, which waits for the whole count or the end of the input, so a search of a pipe held
+  open never ended, even after `-q` had its match. `Searcher.Stdin` (Rust's 8 KiB `BufReader`,
+  kept as it was) now fills from `Os.IO.readStdin`: `read(2)` of descriptor 0 through the shim.
+  Only when `Cli.sanitizeStandardFds` found descriptor 0 inherited does it read the descriptor
+  (`Os.IO.stdinRaw`, off by default); when stdin was closed at start the runtime owns
+  descriptor 0, and it reads the `/dev/null` stream put in its place. `Cli.patternsFromStdin`
+  still reads the stream to the end (P12R.2d moves it); it leaves nothing buffered there, so
+  the descriptor's bytes have one owner.
 
 ## 3. Proposals and open questions
 
