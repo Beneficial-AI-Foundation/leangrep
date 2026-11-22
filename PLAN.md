@@ -119,7 +119,7 @@ encoding stays out of scope (`--encoding`).
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
 | 11 | Later-tier features. P11.1 to P11.15 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
-| 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127) | 9 (P12.4 is two, a and b) | 9 to 12, and more after P12.8 |
+| 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13) | 15 (P12.4 and P12.8 are two each) | 15 |
 | 13 | Proofs | not planned | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -133,8 +133,9 @@ same time in separate worktrees as their "Parallelism" table says (session 102);
 after all of them. P11.14a then P11.14b, and P11.15a to P11.15d in order (the user answered
 DECISIONS.md Q-16 as A-18); the two tracks may run at the same time (session 110, "Parallelism
 (P11.14 and P11.15)"). Phase 12 (session 118): P12.2 and P12.3 need nothing and touch different
-files; P12.4a, P12.4b, P12.5, P12.6, P12.7 and P12.8 run in that order (P12.5 needs P12.4b, P12.6
-needs P12.5).
+files; P12.4a, P12.4b, P12.5, P12.6, P12.7 and P12.8a run in that order (P12.5 needs P12.4b, P12.6
+needs P12.5). Session 128: P12.8b to P12.13 in file order; P12.11 waits for PR-9 and P12.13 for
+PR-10 (DECISIONS.md part 3).
 
 ---
 
@@ -3714,7 +3715,12 @@ near misses as well as the short needles from the benchmark.
   (Performance note "Byte-at-a-time memchr"). Finder setup (about 200 ns) measured separately;
   no caller in the binary builds one per search, so Rabin-Karp stays skipped.
 
-### P12.8 `[ ]` Measure again; plan what is left
+### P12.8 Measure again; plan what is left: split into P12.8a and P12.8b (session 128)
+
+The text below is the task as written in session 119; P12.8a did the measuring and planning,
+P12.8b takes the bounded view ("prototype the approved PR-8 bounded view"), and P12.9 to
+P12.13 are the next tasks P12.8a wrote.
+
 
 Rerun and profile the P12.1 matrix. Compare each case to the preceding revision and
 to P12.1. Extend the matrix with the following controls before using it to rank work.
@@ -3773,6 +3779,133 @@ case against rg, using the existing timed-output normalization for JSON.
 - Done when: the expanded matrix has matching outputs and statuses and valid profiles,
   with the before/after timings and remaining hot paths recorded in PROGRESS.md.
   Write the next tasks with their specific workload and expected measurable gain.
+
+### P12.8a `[x]` Measure the expanded matrix; write the next tasks
+
+- Done when: the expanded matrix has matching outputs and statuses and valid profiles,
+  with the before/after timings and remaining hot paths recorded in PROGRESS.md.
+  Write the next tasks with their specific workload and expected measurable gain.
+- **Done in session 128** (2026-11-22; PROGRESS.md has the tables). `scripts/bench.sh`: both
+  binaries under the timeout, every run (profiled ones too) checked against rg's first run,
+  incomplete runs make it exit 1, raw times, peak RSS, binary and corpus hashes, `-P N`
+  summed profiles with ASLR off, `json_*` cases normalised, 16 control cases on fixtures in
+  `.lake/bench/gen/`. All 43 cases `ok` for this binary and for `2d5fb07`'s. Hot paths, by
+  case: the multiline copy (95.4% of `ml_dense_4m`, 9.43 s, 14.2 times `ml_dense_1m` for 4
+  times the input); globs matched one PikeVM at a time (97.8% of `walk_ignore_rules`, 5.26 s;
+  45% of `tree_files`); several needles with no prefilter (`tree_alternates` 1.44 s,
+  `one_alternate_casei` 3.57 s; PikeVM 95 to 99%); Unicode tables in `isAlphanumeric` at
+  startup (78% of `start_literal`'s CPU) and in word boundaries (32% of
+  `one_unicode_boundary`, 4.28 s); no selective literal (`tree_no_literal` 2.86 s, PikeVM 97%);
+  parents' ignore files re-read per root (53% of `walk_many_roots`).
+
+### P12.8b `[ ]` Searcher haystack windows (PR-8's bounded view)
+
+The approved PR-8 (A-19). `MultiLine.find` (`Searcher/Glue.lean`) copies the rest of the
+buffer for every match, and `findByLineFast` (`Searcher/Core.lean`) the rest of the buffer for
+every candidate line. Session 128: `ml_dense_4m` (`-U -c 'x\n'`, 4 MiB of 16-byte lines) 9.43 s
+with 95.4% of 9,451 samples in `lean_byte_array_copy_slice` under `MultiLine.find`, and 14.2
+times `ml_dense_1m`'s 0.666 s; `one_every_line` 1.382 s with 27.3% of 1,398 samples in the same
+copy under `findByLineFast`; `one_dense_captures` 17.7%.
+
+- Read PR-8 first. A view is a backing array plus the logical haystack's bounds and a search
+  span; the whole-array entry points stay, and a generic matcher keeps the copying fallback.
+  The `Matcher` change is the "Sub-slice copies" note's upgrade path: say in the module
+  headers what changed and why; a change to an `Api.lean` needs its own proposal first.
+- Tests: offsets at the matcher boundary equal those from a materialised slice; anchors and
+  word boundaries at a fresh haystack after a previous match (D-025); invalid UTF-8 at view
+  edges; CRLF; binary detection; offset translation through the sink. A fixed-seed comparison
+  of the view and the copying path (at least 2,000 cases over the searcher configurations of
+  P12.6's `inner ...` checks), and the difftests.
+- Done when: those tests pass; `ml_dense_4m` takes at most 1.0 s and at most 5 times
+  `ml_dense_1m` (`scripts/bench.sh -n 3 ml_dense`, both `ok`); `one_every_line` at most
+  1.10 s; every bench case `ok`. Cache reuse is not part of it (4.1% of `one_every_line` is
+  `createCache`; not planned).
+
+### P12.9 `[ ]` ASCII paths for Unicode predicates: startup and word boundaries
+
+Session 128: `start_literal` (a literal on an empty file) 13 ms against rg's 4 ms; 30 summed
+runs, 224 samples, 174 (77.7%) under `RegexSyntax.Ast.Parse.isAlphanumeric`, called by
+`Ignore.TypesBuilder.add` on every default type name: its first call decodes the alphabetic
+and numeric tables (`UnicodeTables.sections`, `splitOnAux`), about 5.8 ms per run. Every
+invocation pays it. `one_unicode_boundary` (`-c '\b\w{12}\b'`, no selective literal) 4.28 s:
+`LookMatcher.matches` 51.5% and `UnicodeTables.contains` 32.2% of 4,289 samples
+(`Utf8.decodeLast` 8.3%).
+
+- `isAlphanumeric` and `Unicode.isWordCharacter` answer ASCII from a byte test and reach the
+  tables only above 0x7F; then, if decoding is still hot, an ASCII check on the byte before
+  decoding in `Util/Look.lean`'s word-boundary looks. Malformed UTF-8 keeps its answer.
+- Tests: the ASCII path against the tables for all 128 ASCII scalars, both predicates; the
+  look-around answers at every position of fixed-seed byte strings (ASCII, multi-byte,
+  malformed) against the old code (at least 10,000 positions); the difftests.
+- Done when: `start_literal` at most 0.009 s and `one_unicode_boundary` at most 3.4 s
+  (`bench.sh -n 3`, `ok`), and the tests pass.
+
+### P12.10 `[ ]` globset's match strategies
+
+D-013 candidate 4. `GlobSet` (`Leangrep/Globset.lean`, marker "one regex per glob") runs one
+`meta` regex per glob for every path. Session 128: `walk_ignore_rules` (`--files` with 1,000
+rules in an `--ignore-file`, `.lake/bench/gen/ignore.txt`: 200 each of a name, `*.x`, `x*`,
+`*x` and `**/x/*.[ch]`) 5.26 s against rg's 0.025 s, 97.8% of 5,345 samples under
+`GlobSet.matchesCandidate`; `tree_files` 0.048 s against 0.009 s, 45.1% of 859 samples there.
+
+- Port `GlobSetBuilder::build`'s split (lib.rs): `LiteralStrategy`, `BasenameLiteralStrategy`,
+  `ExtensionStrategy`, `PrefixStrategy`, `SuffixStrategy`, `RequiredExtensionStrategy`,
+  `RegexSetStrategy`, with `Glob`'s `literal`, `basename_literal`, `ext`, `required_ext`,
+  `prefix`, `suffix` (glob.rs). `Std.HashMap` stands in for Rust's maps. Rust's prefix and
+  suffix strategies use Aho-Corasick, which D-013 skips: loop over the prefixes and suffixes
+  (a `ponytail:` marker), or use P12.11's matcher if PR-9 is accepted first.
+  `RegexSetStrategy` is one multi-pattern regex with `which_overlapping_matches`; the port's
+  PikeVM has no overlapping search, so port `which_overlapping_imp` (pikevm.rs) or keep one
+  regex per remaining glob with a marker, and say which.
+- Tests: globset's own strategy tests in lib.rs and glob.rs under their names; every strategy
+  against the one-regex-per-glob path on fixed-seed globs and paths (at least 10,000 pairs,
+  `matches`, `matchesInto` order, gitignore's last-match rule); the difftests.
+- Done when: `walk_ignore_rules` at most 0.5 s and `tree_files` at most 0.035 s (`bench.sh -n
+  3`, `ok`); the tests pass; D-013 amended; the `ponytail:` marker gone or narrowed.
+
+### P12.11 `[ ]` A prefilter for several needles (waits for PR-9)
+
+Session 128: shapes whose prefix literals are several needles, one longer than a byte, get no
+prefilter (Performance note "No prefilter for several longer needles"), and the PikeVM is 95
+to 99% of their samples: `tree_alternates` 1.443 s (rg 0.015), `one_alternate` 1.381,
+`one_literal_casei` 1.345 (26,550 samples over 20 runs), `tree_literal_casei` 1.431,
+`tree_alternates_casei` 3.676, `one_alternate_casei` 3.571. One needle (`one_literal`) takes
+0.024 s.
+
+- As PR-9 is answered. First measure the false-candidate density of the chosen scan on these
+  six cases and on a prefix-sharing set, and compare with the plain PikeVM.
+- Tests: the prefilter against a naive multi-needle search (at least 10,000 fixed-seed cases,
+  overlapping and prefix-sharing needles, out-of-range spans); `automata-prefilter`'s
+  comparisons extended to the new `Choice`; the difftests.
+- Done when: `one_alternate` and `one_literal_casei` at most 0.3 s, `tree_alternates_casei`
+  at most 0.8 s (`bench.sh -n 3`, `ok`); the tests pass; D-013 amended.
+
+### P12.12 `[ ]` No selective literal: measure a DFA before choosing one
+
+Session 128: `tree_no_literal` 2.864 s (rg 0.043), `one_no_literal` 2.713 (rg 0.034),
+`tree_unicode_greek` 1.365 (rg 0.036); `PikeVM.searchImp` 94.7 to 97% of each (2,958, 2,733,
+1,361 samples), the epsilon closure about 60%. rg runs these on its lazy DFA.
+
+- An experiment, not a strategy: build the forward dense DFA (Phase 16) of each pattern with
+  rg's limits (`crates/regex/src/config.rs`: `dfa_size_limit` 1 MiB, `dfa_state_limit` 1,000
+  NFA states) and record build time, memory, state count, whether it gives up, and the search
+  time of a forward half search over `one.txt` against the PikeVM's. Unicode word boundaries
+  make Rust's DFAs quit on non-ASCII; record how often that happens on the corpus. Read
+  `meta/wrappers.rs`, `strategy.rs` and `stopat.rs` for what a `Core` with a DFA needs, and
+  `hybrid/` for the lazy DFA's size.
+- Done when: the measurements are in PROGRESS.md and a proposal (dense DFA in `meta`, or a
+  lazy DFA port; D-006, D-024) is in DECISIONS.md part 3 with the expected gain from them.
+
+### P12.13 `[ ]` The parent-matcher cache (waits for PR-10)
+
+Session 128: `walk_many_roots` (`--files` with the 42 directories two levels under the tree as
+roots) 0.080 s against rg's 0.009 s; `Ignore.addParents` 52.8% of 1,481 samples (20 runs),
+`GlobSet.new` 41.6% (each root rebuilds its parents' gitignores). Performance note
+"Parent-matcher cache".
+
+- As PR-10 is answered: keep dir.rs's map of compiled parent matchers in the walk.
+- Done when: `walk_many_roots` at most 0.045 s (`bench.sh -n 3`, `ok`); a test that two roots
+  under one parent read its ignore files once and match as before; the difftests.
 
 
 ## Phase 13: proofs

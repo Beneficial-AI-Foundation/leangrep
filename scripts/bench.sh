@@ -1,29 +1,35 @@
 #!/usr/bin/env bash
-# Benchmark: wall time of rg and leangrep on a fixed corpus (PLAN.md P12.1), and an
-# optional CPU profile of leangrep. The cases follow ripgrep's own benchsuite
+# Benchmark: wall time of rg and leangrep on a fixed corpus (PLAN.md P12.1, P12.8a), and
+# an optional CPU profile of leangrep. The cases follow ripgrep's own benchsuite
 # (reference/ripgrep/benchsuite/benchsuite): a tree of many files in place of its
-# Linux checkout, one big text file in place of its subtitles.
+# Linux checkout, one big text file in place of its subtitles; then the controls of P12.8a.
 #
-# usage: scripts/bench.sh [-n RUNS] [-t SECONDS] [-p] [CASE-PREFIX...]
+# usage: scripts/bench.sh [-n RUNS] [-t SECONDS] [-p | -P N] [CASE-PREFIX...]
 #   -n RUNS     runs per binary and case, the fastest is reported (default 3)
-#   -t SECONDS  timeout of one leangrep run (default 120); a run that hits it prints "> N"
+#   -t SECONDS  timeout of one run of either binary (default 120)
 #   -p          also profile one leangrep run of each case with gperftools' libprofiler.so
 #               and print its top functions; the profile is kept in .lake/bench/prof/
+#   -P N        the same with N profiled runs, summed (short cases need several)
 #   CASE-PREFIX only the cases whose name starts with one of these (default: all)
 # env:  RG        oracle binary       (default: rg on PATH; must be $RG_VERSION)
 #       LEANGREP  binary under test   (default: .lake/build/bin/leangrep)
 #       PPROF     profile reader      (default: the first of pprof, google-pprof, jeprof)
 #
 # Both binaries run as in scripts/difftest.sh: `-j1 --no-mmap` first (D-009), an empty
-# environment (no config file, no global gitignore), stdout to a file. A case says "ok"
-# when the two stdouts and exit codes are the same, "DIFF" when not: a number for a
-# wrong answer is not a measurement.
+# environment (no config file, no global gitignore), stdout to a file. Every run of both
+# binaries, the profiled ones included, is checked against the first rg run: same exit code
+# and same stdout (the json_* cases after difftest.sh's `normalise` of elapsed times). A case
+# says "ok" when all agree, "DIFF" when one does not (a number for a wrong answer is not a
+# measurement), "TIMEOUT" or "PROFILE FAILED" when a run did not complete. Any of the last
+# three makes the script exit 1 once every case has run.
 #
 # The corpus is made once, in .lake/bench/, from reference/ (scripts/fetch-reference.sh
 # pins it): tree/ is reference/ without any `target/` directory (cargo's output, not
 # part of what the fetch script makes); one.txt is every file rg searches in tree/ that
-# holds no NUL byte, concatenated in path order. Delete .lake/bench/ to rebuild it.
-# The header prints rg's file and byte counts of both, so runs on another corpus show.
+# holds no NUL byte, concatenated in path order; gen/ holds the controls made from one.txt.
+# Delete .lake/bench/ (or gen/) to rebuild. The header prints rg's file and byte counts and
+# content hashes of the corpus, and the hashes of both binaries, so runs on another corpus
+# or binary show.
 set -uo pipefail
 
 RG_VERSION=15.2.0 # must match DECISIONS.md D-001
@@ -31,12 +37,13 @@ INJECT=(-j1 --no-mmap)
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 runs=3 timeout=120 profile=0
-while getopts n:t:p opt; do
+while getopts n:t:pP: opt; do
   case $opt in
     n) runs=$OPTARG ;;
     t) timeout=$OPTARG ;;
     p) profile=1 ;;
-    *) echo "usage: $0 [-n RUNS] [-t SECONDS] [-p] [CASE-PREFIX...]" >&2; exit 2 ;;
+    P) profile=$OPTARG ;;
+    *) echo "usage: $0 [-n RUNS] [-t SECONDS] [-p | -P N] [CASE-PREFIX...]" >&2; exit 2 ;;
   esac
 done
 shift $((OPTIND - 1))
@@ -45,17 +52,19 @@ prefixes=("$@")
 RG=$(command -v "${RG:-rg}") || { echo "bench: oracle rg not found (set RG)" >&2; exit 2; }
 LEANGREP=${LEANGREP:-$root/.lake/build/bin/leangrep}
 [ -x "$LEANGREP" ] || { echo "bench: $LEANGREP not found; run 'lake build'" >&2; exit 2; }
+LEANGREP=$(realpath -s "$LEANGREP") # the runs change directory
+[ -x /usr/bin/time ] || { echo "bench: needs GNU time at /usr/bin/time (peak RSS)" >&2; exit 2; }
 [ "$("$RG" --version | head -n1 | cut -d' ' -f1-2)" = "ripgrep $RG_VERSION" ] ||
   { echo "bench: $RG is not ripgrep $RG_VERSION (see scripts/difftest.sh)" >&2; exit 2; }
 [ -d "$root/reference/ripgrep" ] || { echo "bench: no reference/; run scripts/fetch-reference.sh" >&2; exit 2; }
-if [ $profile = 1 ]; then
+if [ "$profile" != 0 ]; then
   lib=$(ls /usr/lib/libprofiler.so /usr/lib64/libprofiler.so /usr/lib/x86_64-linux-gnu/libprofiler.so 2>/dev/null | head -n1)
   PPROF=${PPROF:-$(command -v pprof google-pprof jeprof | head -n1)}
   [ -n "$lib" ] && [ -n "$PPROF" ] || { echo "bench: -p needs gperftools (libprofiler.so) and pprof or jeprof" >&2; exit 2; }
 fi
 
 bench=$root/.lake/bench
-tree=$bench/tree one=$bench/one.txt
+tree=$bench/tree one=$bench/one.txt gen=$bench/gen
 if [ ! -d "$tree" ]; then
   echo "bench: making the corpus in $bench" >&2
   rm -rf "$bench" && mkdir -p "$tree" || exit 2
@@ -66,6 +75,26 @@ if [ ! -d "$tree" ]; then
     LC_ALL=C comm -23 "$bench/files" "$bench/binary" | tr '\n' '\0' | xargs -0 cat > "$one") || exit 2
   [ "$("$RG" -a -c '\x00' "$one")" = "" ] || { echo "bench: one.txt holds a NUL" >&2; exit 2; }
 fi
+if [ ! -e "$gen/done" ]; then # the controls of P12.8a, all made from one.txt or by count
+  echo "bench: making the controls in $gen" >&2
+  rm -rf "$gen" && mkdir -p "$gen" || exit 2
+  (cd "$gen" || exit 2
+    yes aaaaaaaaaaaaaax | head -n 65536 > ml1.txt   # 1 MiB of 16-byte lines
+    yes aaaaaaaaaaaaaax | head -n 262144 > ml4.txt  # 4 MiB
+    head -c 2000000 "$one" > slice2.txt
+    head -c 8000000 "$one" > slice8.txt
+    "$RG" -o -N -w '[A-Za-z_][A-Za-z0-9_]{5,}' "$one" </dev/null | LC_ALL=C sort -u > words
+    awk 'NR % 181 == 1' words > words100.txt
+    awk 'NR % 18 == 1' words > words1k.txt
+    head -n 10000 words > words10k.txt
+    # 1,000 ignore rules of five shapes globset sorts into different strategies: a literal
+    # name, an extension, a prefix, a suffix, and a general glob.
+    awk 'NR % 18 == 2 && n < 200 { n++; print $0; print "*." $0; print $0 "*"; print "*" $0; print "**/" $0 "/*.[ch]" }' \
+      words > ignore.txt
+    # every directory two levels under tree/, the roots of the many-root walk
+    (cd "$tree" && find . -mindepth 2 -maxdepth 2 -type d | LC_ALL=C sort) > roots.txt
+    touch done) || exit 2
+fi
 : > "$bench/empty.txt"
 mkdir -p "$bench/home" "$bench/out" "$bench/prof"
 
@@ -73,76 +102,134 @@ stats() { # DIR PATH...: rg's "files searched" and "bytes searched" for a search
   (cd "$1" && shift && env -i PATH=/usr/bin:/bin "$RG" "${INJECT[@]}" --stats -c zzzzqqqq "$@" </dev/null) |
     awk '/files searched|bytes searched/ { printf "%s %s %s  ", $1, $2, $3 }'
 }
-echo "rg: $RG"
-echo "leangrep: $LEANGREP ($(git -C "$root" rev-parse --short HEAD 2>/dev/null))"
-echo "tree: $(stats "$tree")"
-echo "one:  $(stats "$bench" one.txt)"
-echo "runs: $runs, fastest shown; times in seconds"
-printf '%-28s %10s %10s %8s  %s\n' case rg leangrep ratio output
+hash() { sha256sum | cut -c1-16; } # stdin
+treehash() { # DIR: a hash of every file's path and contents under DIR
+  (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | hash)
+}
+dirty=$(git -C "$root" status --porcelain -- Leangrep Main.lean c lakefile.lean 2>/dev/null | head -c1)
+echo "rg: $RG (sha256 $(hash < "$RG"))"
+echo "leangrep: $LEANGREP (sha256 $(hash < "$LEANGREP"); tree HEAD $(git -C "$root" rev-parse --short HEAD 2>/dev/null)${dirty:++changes})"
+echo "tree: $(stats "$tree")sha256 $(treehash "$tree")"
+echo "one:  $(stats "$bench" one.txt)sha256 $(hash < "$one")"
+echo "gen:  sha256 $(treehash "$gen")"
+echo "runs: $runs, fastest shown, all listed below each case; times in seconds; peak RSS in MB"
+printf '%-28s %8s %9s %7s %6s %6s  %s\n' case rg leangrep ratio rg-MB lg-MB output
 
-# time_one WHERE BIN OUT ARGS...: run BIN once; print "MILLISECONDS EXITCODE". WHERE is
-# tree (inside tree/, no path: as the benchsuite runs in the Linux checkout), pipe (the
-# same, stdout through a pipe instead of a file), one (one.txt) or empty (an empty file).
+# normalise: stdin to stdout with every elapsed time of --json replaced by <T>, as in
+# scripts/difftest.sh (the two orders of the duration object).
+normalise() {
+  LC_ALL=C sed -E \
+    -e 's/"secs":[0-9]+,"nanos":[0-9]{1,9},"human":"[0-9]+\.[0-9]{6}s"/"secs":<T>,"nanos":<T>,"human":"<T>"/g' \
+    -e 's/"human":"[0-9]+\.[0-9]{6}s","nanos":[0-9]{1,9},"secs":[0-9]+/"human":"<T>","nanos":<T>,"secs":<T>/g'
+}
+
+# time_one WHERE BIN OUT ARGS...: run BIN once; print "MILLISECONDS EXITCODE PEAK-RSS-KB".
+# WHERE is tree (inside tree/, no path: as the benchsuite runs in the Linux checkout), pipe
+# (the same, stdout through a pipe instead of a file), one (one.txt), empty (an empty file)
+# or gen:FILE (a file of gen/). The time includes GNU time's and env's own start (under 1 ms).
 time_one() {
   local where=$1 bin=$2 out=$3; shift 3
   local dir=$tree paths=()
   case $where in
     one) dir=$bench paths=(one.txt) ;;
     empty) dir=$bench paths=(empty.txt) ;;
+    gen:*) dir=$gen paths=("${where#gen:}") ;;
   esac
   (
     cd "$dir" || exit 2
-    cmd=(timeout "$timeout" env -i HOME="$bench/home" PATH=/usr/bin:/bin "${pass_env[@]}" "${extra_env[@]}"
+    rm -f "$out.rss"
+    cmd=(timeout "$timeout" /usr/bin/time -o "$out.rss" -f %M "${wrap[@]}"
+      env -i HOME="$bench/home" PATH=/usr/bin:/bin "${pass_env[@]}" "${extra_env[@]}"
       "$bin" "${INJECT[@]}" "$@" "${paths[@]}")
     t0=$(date +%s%N)
     if [ "$where" = pipe ]; then "${cmd[@]}" 2>/dev/null </dev/null | cat > "$out"; code=${PIPESTATUS[0]}
     else "${cmd[@]}" > "$out" 2>/dev/null </dev/null; code=$?; fi
     t1=$(date +%s%N)
-    echo "$(( (t1 - t0) / 1000000 )) $code"
+    echo "$(( (t1 - t0) / 1000000 )) $code $(tail -n1 "$out.rss" 2>/dev/null || echo 0)"
   )
 }
 
-# fastest WHERE BIN OUT ARGS...: the fastest of $runs runs, as "MILLISECONDS EXITCODE".
-fastest() {
-  local best='' r ms code
+# check OUT CODE: is this run's output the reference's? The first call of a case (rg's first
+# run) makes the reference.
+check() {
+  local ref=$bench/out/ref
+  [ -n "$norm" ] && { normalise < "$1" > "$1.n" && mv "$1.n" "$1"; }
+  if [ ! -e "$ref.code" ]; then cp "$1" "$ref" && echo "$2" > "$ref.code"; return; fi
+  [ "$2" = "$(<"$ref.code")" ] && cmp -s "$1" "$ref"
+}
+
+# reps WHERE BIN OUT ARGS...: $runs checked runs; prints "BEST-MS VERDICT PEAK-KB MS,MS,...
+# LAST-EXIT", VERDICT ok, diff or timeout (a timeout ends the runs).
+reps() {
+  local best='' all='' kb=0 verdict=ok r ms code k
   for ((r = 0; r < runs; r++)); do
-    read -r ms code < <(time_one "$@")
-    [ "$code" = 124 ] && { echo "timeout 124"; return; }
+    read -r ms code k < <(time_one "$@")
+    all+=${all:+,}$ms
+    [ "$code" = 124 ] && { verdict=timeout; break; }
+    check "$3" "$code" || verdict=diff
     { [ -z "$best" ] || [ "$ms" -lt "$best" ]; } && best=$ms
+    [ "$k" -gt "$kb" ] && kb=$k
   done
-  echo "$best $code"
+  echo "${best:-0} $verdict $kb $all $code"
 }
 
 secs() { printf '%d.%03d' $(($1 / 1000)) $(($1 % 1000)); }
+mb() { printf '%d.%d' $(($1 / 1024)) $(($1 % 1024 * 10 / 1024)); }
 
-failures=0 extra_env=()
+failures=0 incomplete=0 extra_env=() wrap=() norm=''
 # Kept through the empty environment: leangrep's switch for its inner literals (TESTING.md 6).
 pass_env=(${LEANGREP_NO_INNER_LITERALS+LEANGREP_NO_INNER_LITERALS=1})
-bench() { # NAME WHERE ARGS...
+bench() { # NAME WHERE ARGS...; json_* cases compare after `normalise`
   local name=$1 where=$2; shift 2
   if [ ${#prefixes[@]} -gt 0 ]; then
     local p hit=0
     for p in "${prefixes[@]}"; do [[ $name == "$p"* ]] && hit=1; done
     [ $hit = 1 ] || return 0
   fi
-  local rg_ms rg_code lg_ms lg_code verdict ratio lg_shown
-  read -r rg_ms rg_code < <(fastest "$where" "$RG" "$bench/out/rg" "$@")
-  read -r lg_ms lg_code < <(fastest "$where" "$LEANGREP" "$bench/out/lg" "$@")
-  if [ "$lg_ms" = timeout ]; then
-    verdict=timeout lg_shown="> $timeout" ratio=-
-  else
-    lg_shown=$(secs "$lg_ms")
-    ratio=$(( lg_ms / (rg_ms > 0 ? rg_ms : 1) ))x
-    if [ "$rg_code" = "$lg_code" ] && cmp -s "$bench/out/rg" "$bench/out/lg"; then verdict=ok
-    else verdict="DIFF (exit $rg_code/$lg_code)"; failures=$((failures + 1)); fi
-  fi
-  printf '%-28s %10s %10s %8s  %s\n' "$name" "$(secs "$rg_ms")" "$lg_shown" "$ratio" "$verdict"
-  if [ $profile = 1 ]; then
-    extra_env=(LD_PRELOAD="$lib" CPUPROFILE="$bench/prof/$name.prof" CPUPROFILE_FREQUENCY=1000)
-    time_one "$where" "$LEANGREP" "$bench/out/lg" "$@" > /dev/null
-    extra_env=()
-    "$PPROF" --text "$LEANGREP" "$bench/prof/$name.prof" 2>/dev/null | sed -n '1,26p' | sed 's/^/    /'
-  fi
+  norm=''; [[ $name == json_* ]] && norm=1
+  rm -f "$bench/out/ref" "$bench/out/ref.code"
+  local rg_ms rg_v rg_kb rg_all rg_code lg_ms lg_v lg_kb lg_all lg_code verdict ratio
+  read -r rg_ms rg_v rg_kb rg_all rg_code < <(reps "$where" "$RG" "$bench/out/rg" "$@")
+  if [ "$rg_v" = ok ]; then
+    read -r lg_ms lg_v lg_kb lg_all lg_code < <(reps "$where" "$LEANGREP" "$bench/out/lg" "$@")
+  else lg_ms=0 lg_v=skipped lg_kb=0 lg_all=- lg_code=-; fi
+  ratio=$(( lg_ms / (rg_ms > 0 ? rg_ms : 1) ))x
+  [ "$lg_v" = ok ] || ratio=-
+  case $rg_v/$lg_v in
+    ok/ok) verdict=ok ;;
+    timeout/*) verdict="TIMEOUT (rg > $timeout s)"; incomplete=$((incomplete + 1)) ;;
+    */timeout) verdict="TIMEOUT (leangrep > $timeout s)"; incomplete=$((incomplete + 1)) ;;
+    diff/*) verdict="DIFF (rg's own runs differ)"; failures=$((failures + 1)) ;;
+    *) verdict="DIFF (exit $rg_code/$lg_code)"; failures=$((failures + 1)) ;;
+  esac
+  printf '%-28s %8s %9s %7s %6s %6s  %s\n' "$name" "$(secs "$rg_ms")" "$(secs "$lg_ms")" "$ratio" \
+    "$(mb "$rg_kb")" "$(mb "$lg_kb")" "$verdict"
+  echo "    ms: rg $rg_all; leangrep $lg_all"
+  [ "$profile" != 0 ] && [ "$verdict" = ok ] && prof "$name" "$where" "$@"
+}
+
+# prof NAME WHERE ARGS...: $profile profiled runs of leangrep, each checked like the timed
+# ones, summed by the reader. Old profiles of the case are removed first. Address-space
+# randomisation is off for these runs (setarch -R), so that the reader can put the samples
+# of several runs under the same symbols.
+prof() {
+  local name=$1 where=$2; shift 2
+  local i ms code k files=() report=$bench/prof/$name.txt why=''
+  rm -f "$bench/prof/$name".*prof "$report"
+  for ((i = 1; i <= profile; i++)); do
+    files+=("$bench/prof/$name.$i.prof")
+    extra_env=(LD_PRELOAD="$lib" CPUPROFILE="${files[-1]}" CPUPROFILE_FREQUENCY=1000)
+    wrap=(setarch "$(uname -m)" -R)
+    read -r ms code k < <(time_one "$where" "$LEANGREP" "$bench/out/lg" "$@")
+    extra_env=() wrap=()
+    [ "$code" = 124 ] && { why="run $i timed out"; break; }
+    check "$bench/out/lg" "$code" || { why="run $i: output or exit code differs"; break; }
+    [ -s "${files[-1]}" ] || { why="run $i wrote no profile"; break; }
+  done
+  [ -z "$why" ] && { "$PPROF" --text "$LEANGREP" "${files[@]}" > "$report" 2>/dev/null &&
+    grep -q '^Total: [0-9]* samples' "$report" || why="the reader failed"; }
+  if [ -z "$why" ]; then sed -n '1,26p' "$report" | sed 's/^/    /'
+  else echo "    PROFILE FAILED ($why)"; incomplete=$((incomplete + 1)); fi
 }
 
 # Patterns: Utf8Sequences is a rare literal (as PM_RESUME in the Linux tree), and the
@@ -179,4 +266,30 @@ bench start_literal           empty "$lit"
 bench start_unicode           empty "$nolit"
 bench start_unicode_casei     empty -i "$nolit"
 
-[ $failures = 0 ] || { echo "bench: $failures case(s) differ from rg" >&2; exit 1; }
+# The controls of P12.8a (PLAN.md), by question.
+# Dense multiline count: does the work grow with the square of the input?
+bench ml_dense_1m             gen:ml1.txt -U -c 'x\n'
+bench ml_dense_4m             gen:ml4.txt -U -c 'x\n'
+# Skipping alone: a miss, nothing printed. Output: two sizes each of Standard and JSON.
+bench one_miss                one -c zzzzqqqq
+bench out_invert_2m           gen:slice2.txt -n -v zzzzqqqq
+bench out_invert_8m           gen:slice8.txt -n -v zzzzqqqq
+bench json_invert_2m          gen:slice2.txt --json -v zzzzqqqq
+bench json_invert_8m          gen:slice8.txt --json -v zzzzqqqq
+# Captures: the same pattern counted; and dense explicit captures.
+bench one_only_matching_count one -c '(\w+)Error'
+bench one_dense_captures      one -o -r '$1' '(f)n\b'
+# Alternations and case-insensitive literals.
+bench one_alternate_casei     one -n -i "$alt"
+# Unicode word boundaries with no selective literal.
+bench one_unicode_boundary    one -c '\b\w{12}\b'
+# Walk and compile: many roots, many ignore rules, and -F -f word lists on an empty file.
+bench walk_many_roots         tree --files $(cat "$gen/roots.txt")
+bench walk_ignore_rules       tree --files --ignore-file "$gen/ignore.txt"
+bench compile_words_100       empty -F -f "$gen/words100.txt"
+bench compile_words_1k        empty -F -f "$gen/words1k.txt"
+bench compile_words_10k       empty -F -f "$gen/words10k.txt"
+
+[ $failures = 0 ] || echo "bench: $failures case(s) differ from rg" >&2
+[ $incomplete = 0 ] || echo "bench: $incomplete case(s) did not complete (timeout or profiler)" >&2
+[ $failures = 0 ] && [ $incomplete = 0 ]

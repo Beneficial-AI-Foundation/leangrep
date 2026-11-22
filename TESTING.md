@@ -905,34 +905,60 @@ More on each row:
 ## 6. Benchmarks (Phase 12)
 
 `scripts/bench.sh` times rg 15.2.0 and `leangrep` on the same commands and prints, per case,
-the fastest of `-n RUNS` wall times (default 3), the ratio, and whether the two stdouts and
-exit codes agree (`ok`; `DIFF` makes the script exit 1, since a time for a wrong answer
-measures nothing). It is not a test: nothing fails on a slow time.
+the fastest of `-n RUNS` wall times (default 3) with every run's time on the line below, the
+ratio, both peak RSS (GNU `time`'s `%M`), and whether every run agrees with rg's first run on
+stdout and exit code (`ok`). `DIFF` (a wrong answer), `TIMEOUT` (either binary over `-t`) and
+`PROFILE FAILED` make the script exit 1 after the last case: a time for a wrong or unfinished
+run measures nothing. It is not a test: nothing fails on a slow time.
 
 ```
 scripts/bench.sh                    # every case, 3 runs each
 scripts/bench.sh -n 1 tree_ one_    # one run of the cases whose names start so
 scripts/bench.sh -n 1 -p one_dense  # also a CPU profile of leangrep on that case
+scripts/bench.sh -n 1 -P 20 one_miss # 20 profiled runs, summed (short cases)
+LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
 ```
 
 - **Runs** as `scripts/difftest.sh` does: `-j1 --no-mmap` first (D-009), an empty environment,
-  stdout to a file (the `_pipe` cases to a pipe). A leangrep run that takes longer than `-t`
-  seconds (default 120) is killed and shown as `> N`.
+  stdout to a file (the `_pipe` cases to a pipe). A run of either binary that takes longer than
+  `-t` seconds (default 120) is killed and the case is `TIMEOUT`. Times include GNU `time`'s
+  and `env`'s own start (under 1 ms). The `json_*` cases are compared after difftest.sh's
+  `normalise` of elapsed times.
+- **Identity.** The header prints a hash (sha256, 16 hex digits) of both binaries, the
+  commit the tree is at (`+changes` when `Leangrep/`, `Main.lean`, `c/` or the lakefile differ
+  from it: the binary's hash, not the commit, says what ran), and content hashes of `tree/`,
+  `one.txt` and `gen/`.
 - **Corpus**, made once in `.lake/bench/` (delete it to rebuild): `tree/` is `reference/`
   without its `target/` directories (cargo output, which `scripts/fetch-reference.sh` does not
   make: `reference/regex-syntax-0.8.11/target/` is one, 52 MB, from an early session), and
   `one.txt` is every file rg searches in `tree/` that holds no NUL byte, concatenated in path
   order. The header prints rg's `--stats` file and byte counts of both (746 files and
-  15,658,615 bytes searched; 15,593,146 bytes), so a run on another corpus shows.
+  15,658,615 bytes searched; 15,593,146 bytes), so a run on another corpus shows. `gen/`
+  holds the controls (P12.8a), made once from `one.txt` or by count: `ml1.txt` and `ml4.txt`
+  (1 and 4 MiB of `aaaaaaaaaaaaaax` lines), `slice2.txt` and `slice8.txt` (the first 2,000,000
+  and 8,000,000 bytes of `one.txt`), `words100.txt`, `words1k.txt`, `words10k.txt` (identifiers
+  of `one.txt`), `ignore.txt` (1,000 rules of five glob shapes) and `roots.txt` (the
+  directories two levels under `tree/`). Delete `gen/` to remake only those.
 - **Cases** follow ripgrep's `benchsuite` (`reference/ripgrep/benchsuite/benchsuite`):
   `tree_*` for its Linux-tree cases, `one_*` for its one-big-file (subtitles) cases, with words
   of this corpus; plus cases for the port's known costs (`one_dense`, `one_invert`,
   `one_every_line` (`-c ''`: every line a match), `one_only_matching`, `one_multiline`, `tree_type`, `*_pipe`) and `start_*`, a pattern on an
-  empty file (compile time without search).
+  empty file (compile time without search). The controls of P12.8a follow, by question:
+  `ml_dense_*` (dense `-U` counts at two sizes: scaling), `one_miss`, `out_invert_*` and
+  `json_invert_*` (two sizes each of Standard and JSON output), `one_only_matching_count`
+  and `one_dense_captures`, `one_alternate_casei`, `one_unicode_boundary`, and `walk_*` and
+  `compile_words_*` (many roots, many ignore rules, `-F -f` lists on an empty file).
 - **Profiles.** `perf` cannot open events on this machine (`perf_event_paranoid` is 2, and
   even `cpu-clock:u` fails); gperftools' sampling profiler works. `-p` runs leangrep once with
-  `LD_PRELOAD=libprofiler.so CPUPROFILE=.lake/bench/prof/CASE.prof` (1,000 samples a second)
-  and prints the top of `jeprof --text` (or `pprof`). Further views of a kept profile:
+  `LD_PRELOAD=libprofiler.so CPUPROFILE=.lake/bench/prof/CASE.1.prof` (1,000 samples a
+  second) and prints the top of `jeprof --text` (or `pprof`), kept as `prof/CASE.txt`; `-P N`
+  makes N runs, `CASE.1.prof` to `CASE.N.prof`, which the reader sums. A case of 20 ms gives
+  about 20 samples a run: sum enough runs to rank its functions, and give the sample count
+  with any fraction. Profiled runs have address-space randomisation off (`setarch -R`), or
+  the reader cannot put the samples of several runs under one symbol; they are checked
+  against rg's output like the timed runs, and a run that wrote no profile, or a reader that
+  fails or prints no `Total:` line, is `PROFILE FAILED`. Old profiles of a case are removed
+  first. Give the reader the binary at the path the runs used. Further views of a kept profile:
   `jeprof --text --cum BIN PROF` (by inclusive time), `jeprof --text --focus=REGEX BIN PROF`
   (only the samples under a function: `--cum` with `--focus=lean_alloc_small_object_core`
   lists who allocates). `--lines` prints `??:?`: the generated C has no debug lines. A libc
@@ -943,5 +969,5 @@ scripts/bench.sh -n 1 -p one_dense  # also a CPU profile of leangrep on that cas
   without grep-regex's inner-literal regex (P12.6): `Core/Main.lean` drops `fastLineRegex`
   when the variable is set, and `bench.sh` keeps it through its empty environment. Not an rg
   feature; the output is the same either way, so it only compares speed on one build.
-- The baseline and its profiles are in PROGRESS.md (session 118); PLAN.md Phase 12 says
-  which case each task should move.
+- The baseline and its profiles are in PROGRESS.md (session 118), the expanded matrix in
+  session 128; PLAN.md Phase 12 says which case each task should move.

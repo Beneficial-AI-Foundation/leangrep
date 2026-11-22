@@ -1486,3 +1486,34 @@ profile exercises that path without printer output proportional to the file.
   UTF-8 at view edges, CRLF, binary detection and the offset translation through the sink.
   Measure the dense multiline and every-line cases before adding wider reader or sink
   changes. Cache reuse is a separate experiment.
+
+### PR-9 A prefilter for several needles: aho-corasick's packed Rabin-Karp (2026-11-22, session 128, status: proposed)
+
+D-013 skips Aho-Corasick and Teddy, so a regex whose prefix literals are several needles with
+one longer than a byte (`foo|bar`, `-i foo`, `[abc][123]`) gets no prefilter and the PikeVM
+scans every byte. Session 128 measured six such bench cases at 1.3 to 3.7 s, against 0.024 s
+for one needle, with the PikeVM 95 to 99% of their samples (PLAN.md P12.11).
+
+- **Option A (proposed).** Port aho-corasick 1.1.4's `packed/rabinkarp.rs` (95 code lines:
+  rolling hash, 64 buckets, verify on hash hit; plus the `Patterns` it reads), which is the scalar fallback Teddy
+  itself uses for short haystacks, as a new `Choice` in `Util/Prefilter.lean`, enabled where
+  Rust's `Choice::new` would pick Teddy or Aho-Corasick. Same spans (leftmost-first over the
+  needles, as `packed::Searcher` reports), `isFast` false as for the byte set. Pure Lean, no
+  new crate tree beyond one module. Cost: one session (P12.11).
+- **Option B.** Port the whole Aho-Corasick crate's NFA/DFA automaton (about 10,000 lines):
+  also usable by globset's prefix and suffix strategies (P12.10), but several sessions.
+- **Option C.** Keep D-013 as it is: these shapes stay PikeVM-bound.
+- Touches D-013 (amended, not replaced) and `Util/Prefilter.lean`; no `Api.lean` changes.
+
+### PR-10 Keep the parents' compiled matchers across roots (2026-11-22, session 128, status: proposed)
+
+ignore's `dir.rs` shares one map of compiled parent-directory matchers between every clone of
+the root matcher, so `rg pat a/x a/y` reads and compiles `a`'s ignore files once. The port's
+contract `DirApi.addParents` (`Leangrep/Ignore/Api.lean`) returns a new matcher and has no such
+map (Performance note "Parent-matcher cache"). Session 128: with 42 roots, 52.8% of the walk is
+`addParents` re-reading and re-compiling the same parents (`walk_many_roots` 0.080 s, rg
+0.009 s; PLAN.md P12.13). The answers are unchanged either way.
+
+- **Proposed.** Add the map to the walk's state and thread it through `addParents`
+  (`DirApi.addParents` gains the map as argument and result). Cost: half a session.
+- **Or** leave it: the cost is about 1 ms per root, visible only with many roots.

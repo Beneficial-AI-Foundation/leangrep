@@ -32,6 +32,9 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   P12.1: `tree_files` takes 0.09 to 0.10 s (rg 0.009 s), to a file or to a pipe alike, and 60%
   of its samples are the PikeVM matching gitignore globs (globset's regex strategy), so neither
   the walk nor the stdout `realPath` shows. PLAN.md P12.8 (globset's strategies).
+  Session 128: `tree_files` 0.048 s (rg 0.009), 45.1% of 859 samples (20 runs) under
+  `GlobSet.matchesCandidate`; with 1,000 ignore rules (`walk_ignore_rules`) 5.26 s and 97.8%.
+  PLAN.md P12.10.
 
 - **Determinization allocates (P16.1).** `Util/Determinize.lean`'s `next` decodes each DFA
   state's NFA state IDs into a fresh array and builds each new state in a fresh buffer; Rust
@@ -54,6 +57,8 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   P12.1: the fast path makes one search per matching line, so the cost follows the share of
   matching lines: 0.3% of the samples with `-c e` (24% of the lines), 3.5% in `one_every_line`
   (`-c ''`, every line; `createCache`), not visible in the other cases. PLAN.md P12.8.
+  Session 128: `createCache` 57 of 1,398 samples (4.1%) of `one_every_line`, under 0.5%
+  elsewhere: not planned (P12.8b leaves it out).
   P12.3 (session 122) found a second cost on the same path: `Meta.Core.searchNofail`,
   `searchSlotsNofail` and `isMatchNofail` (`Meta/Strategy.lean`) read the cache with `get`
   and keep it while the PikeVM runs, so the PikeVM's arrays are shared and its first write
@@ -67,7 +72,8 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   longer than a byte (`-i lit`, `foo|bar`, `[abc][123]`) gets neither `Pre` nor a
   prefilter, and the PikeVM scans every byte. Session 125: `one_literal_casei` 1.286 s and
   `tree_alternates_casei` 3.612 s, against 0.109 s for `one_literal`. Upgrade path: a
-  pure-Lean Teddy (or a multi-needle memmem) if P12.8 ranks these cases. Marker:
+  pure-Lean Teddy (or a multi-needle memmem) if P12.8 ranks these cases. Session 128 ranks
+  them: six cases at 1.3 to 3.7 s, PikeVM 95 to 99%; PLAN.md P12.11, waiting for PR-9. Marker:
   `Leangrep/RegexAutomata/Util/Prefilter.lean` (above `Choice.new`).
 
 - **Byte-at-a-time memchr (P1.1, P12.7).** `Memchr.lean`'s six byte searches are one-byte
@@ -77,7 +83,9 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   (two scans). A C `memchr` would save at most the other 10 ms per 15.6 MB, so P12.7 did not
   add one. Upgrade path: an `@[extern]` over libc's `memchr`/`memrchr` with the
   Lean loop as its body (FFI policy), if P12.8 or a larger corpus ranks the scan; libc's
-  versions use SIMD, which DECISIONS.md part 1 lists as out of scope, so ask first. Marker:
+  versions use SIMD, which DECISIONS.md part 1 lists as out of scope, so ask first. Session
+  128: `one_miss` 0.023 s, `memchr` 140 of 353 samples over 20 runs (about 7 ms a run);
+  startup is 13 ms of it (P12.9). Not planned. Marker:
   `Leangrep/Memchr.lean` (above `memchr`).
 
 - **Sub-slice copies (P1.5).** Lean has no byte-slice type, so `Matcher` takes whole
@@ -100,6 +108,8 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   Session 119: the original `one_multiline` has no matches. On dense multiline input
   `MultiLine.find` spends 9,845 of 14,526 samples copying the unsearched suffix at 4 MiB.
   PR-8 describes the logical haystack bounds a view would need to preserve.
+  Session 128: `ml_dense_4m` 9.43 s, 95.4% of 9,451 samples in the copy, 14.2 times
+  `ml_dense_1m`; `one_every_line` 27.3% of 1,398; `one_dense_captures` 17.7%. PLAN.md P12.8b.
 - **Line copies, and one buffer copy per search (P1.6, P10R.3).** `SinkMatch.bytes` and
   every `SinkContext.bytes` are copies of a line out of the buffer. The line buffer itself is
   kept between searches since P10R.3, because its size changes the results (it was listed
@@ -108,13 +118,14 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   copies it whole (64 KiB, or the size a long line grew it to). Upgrade path: take the buffer
   out of the worker for the search, and the slice view of the note above. Markers:
   `Leangrep/Searcher/Sink.lean` (`SinkMatch.bytes`), `Leangrep/Core/Search.lean` (`search`).
-  P12.1: not visible (as the note above). PLAN.md P12.8.
+  P12.1: not visible (as the note above). PLAN.md P12.8. Session 128: still not visible
+  apart from the note above's copy; P12.8b.
 - **Line buffer copies (P5.6).** `LineBuffer.fill` gets each read as a new `ByteArray` from
   the `Reader` and copies it into the buffer (`copySlice`), and `buffer` returns a copy
   (`extract`) of the unconsumed lines; Rust reads into the buffer's free space and lends a
   slice. Upgrade path: a `Reader` method that writes into a given buffer, and the slice view
   of "Sub-slice copies". Markers: `Leangrep/Searcher/LineBuffer.lean` (`buffer`, `fill`).
-  P12.1: not visible. PLAN.md P12.8.
+  P12.1: not visible. PLAN.md P12.8. Session 128: not visible; P12.8b.
 - **Output held per file (P1.6).** The printer's output for a file is written to stdout only
   after that file's search ends (D-005), so memory grows with one file's output and a long
   stdin stream prints nothing until its end. Upgrade path in D-005 (a flushing wrapper sink
@@ -125,12 +136,18 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   (15,399,667 and 147,116,278 bytes), `--json --passthru` 55,640 and 445,336 KiB (15,514,427
   and 148,298,192 bytes). So about 2 to 3 times one file's output on the large slice, from the
   buffer's doubling growth and the copy made when it grows.
+  Session 128 (`bench.sh`): `json_invert_8m` 280 MB peak against rg's 5.6 MB, `one_invert`
+  68 MB; the time follows the output (`json_invert_*` 4.0 and 4.2 times rg at both sizes;
+  `out_invert_*` linear in lines printed: 57,383 and 590,961 lines in 0.065 and 0.517 s).
+  Memory, not time: the I/O sink wrapper is not planned.
 - **Parent-matcher cache (P1.7).** dir.rs keeps the compiled matchers of parent directories in
   a map shared by every clone of the root matcher, so `rg pat a/x a/y` reads the ignore files
   of `a`'s parents once. The contract (`DirApi.addParents`) returns a new matcher and has no
   such cache, so each root path re-reads its parents. Upgrade path: keep the map in the walk
   and thread it through `addParents`. Marker: `Leangrep/Ignore/Dir.lean` (`addParents`).
-  P12.1: not visible (the bench gives one root).
+  P12.1: not visible (the bench gives one root). Session 128: `walk_many_roots` (42 roots)
+  0.080 s against rg's 0.009 s, `addParents` 52.8% of 1,481 samples (20 runs). PLAN.md P12.13,
+  waiting for PR-10.
 - **AST parser state (P2.2).** Each `|` pushes onto the alternation held in the parser's group
   stack while the stack still references it, so the branch array is copied: quadratic in the
   number of branches of one alternation. Capture names are searched linearly (marked
@@ -146,6 +163,10 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   P12.1: compile time is 12 ms for a literal and 61 to 63 ms for `\w{5}\s+...` with and
   without `-i` (rg 3 to 10 ms); its 55 samples are spread over the forward and reverse NFA
   compilers and UTF-8 sequences, none of them case folding. PLAN.md P12.8.
+  Session 128 (`start_unicode` 0.060 s, rg 0.012; 1,080 samples over 20 runs): the forward and
+  reverse compilers 80%, `cUnicodeClass` 46.6%, `ByteClassSet.setRange` 25.8%, still no case
+  folding. `compile_words_10k` (`-F -f`, 10,000 words) 0.110 s against 0.016 s, linear from
+  1,000 words (0.028 s). Not planned.
 
 ## Entry format
 
@@ -7086,3 +7107,135 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: new "Byte-at-a-time memchr" (the C decision and its path).
 - Next: **P12.8** (measure again, extend the matrix, plan what is left). Q-11 and Q-15 are
   still open.
+
+### Session 128: 2026-11-22: P12.8a Measure the expanded matrix; write the next tasks
+
+- Split P12.8 (rule 7): P12.8a measures and plans (this session, the original "done when"
+  line kept), P12.8b is PR-8's bounded view, which A-19 put in P12.8 and which the
+  measurement below calls for. No code under `Leangrep/` changed.
+- Did, `scripts/bench.sh` (the fixes PLAN.md P12.8 asked for before trusting it):
+  - Both binaries run under `-t`; a timeout of either is `TIMEOUT` (rg's used to reach
+    `secs timeout`), and the case is not compared. Every run of both, the profiled ones too,
+    is checked against rg's first run (exit code and stdout); the fastest time no longer comes
+    from a run whose output went unchecked. `DIFF`, `TIMEOUT` and `PROFILE FAILED` make it
+    exit 1 after the last case (session 119's `-t 1` run printed timeouts and exited 0).
+  - Every run's time on a line under the case; peak RSS of both (GNU `time` `%M`); header
+    hashes of both binaries, `tree/`, `one.txt` and `gen/`, and `+changes` when the source
+    differs from HEAD (session 126's header named the wrong commit). `LEANGREP` made absolute
+    (the runs change directory; a relative path made every case `DIFF`, caught on the first
+    try).
+  - Profiles: old ones of the case removed first; each profiled run checked like the timed
+    ones and must write a profile; the reader must exit 0 and print `Total:`. `-P N` sums N
+    runs, with `setarch -R` (without it the summed runs' addresses differ and nothing resolves
+    to a symbol, as the first try showed).
+  - `json_*` cases compared after difftest.sh's `normalise`; `gen:FILE` inputs; 16 control
+    cases on fixtures made once in `.lake/bench/gen/` (TESTING.md section 6).
+  - Checked by making each path fail: `-t 1` on `tree_alternates_casei` and `one_literal_casei`
+    (`TIMEOUT (leangrep > 1 s)`, exit 1); `-t 0.002` (`TIMEOUT (rg ...)`, exit 1);
+    `LEANGREP=/bin/false` (`DIFF (exit 0/1)`, exit 1); `PPROF=/bin/false` (`PROFILE FAILED
+    (the reader failed)`, exit 1); a planted `start_literal.9.prof` removed by the next `-P`.
+- Measured (`scripts/bench.sh -n 3 -t 300`, back to back: this binary, sha256
+  `d20f9ba48c8a5354` = `87d98d4`'s build, copied to `.lake/bench/p128/`; then `2d5fb07`'s,
+  `86671a6ebe45d6be`, the binary before P12.7; corpus `tree` 746 files 15,658,615 bytes
+  `5bdb3c50483d491f`, `one.txt` 15,593,146 bytes `dd9456a5b10d200f`, `gen` `0a8a316f58d9d90e`;
+  every case `ok` for both, both runs exit 0; P12.1 from session 118, one run; fastest of 3 in
+  seconds; peak RSS in MB; raw times in `.lake/bench/p128/matrix-*.txt`, not committed):
+
+  | case | rg | P12.1 | `2d5fb07` | this | rg MB | this MB |
+  |---|---|---|---|---|---|---|
+  | `tree_files` | 0.009 | 0.101 | 0.046 | 0.048 | 5.7 | 20.4 |
+  | `tree_files_pipe` | 0.008 | 0.096 | 0.048 | 0.050 | 5.7 | 20.1 |
+  | `tree_literal` | 0.016 | 5.692 | 0.230 | 0.088 | 6.0 | 22.2 |
+  | `tree_literal_pipe` | 0.015 | 5.528 | 0.225 | 0.080 | 6.1 | 22.1 |
+  | `tree_literal_casei` | 0.017 | 5.774 | 1.606 | 1.431 | 6.1 | 22.3 |
+  | `tree_re_literal_suffix` | 0.015 | 5.690 | 0.259 | 0.111 | 6.1 | 22.4 |
+  | `tree_word` | 0.014 | 7.265 | 0.234 | 0.086 | 6.0 | 22.6 |
+  | `tree_unicode_greek` | 0.036 | 5.651 | 1.529 | 1.365 | 6.0 | 22.2 |
+  | `tree_unicode_word` | 0.019 | 7.288 | 0.246 | 0.103 | 6.3 | 22.5 |
+  | `tree_no_literal` | 0.043 | 11.171 | 2.972 | 2.864 | 8.9 | 30.3 |
+  | `tree_alternates` | 0.015 | 5.659 | 1.626 | 1.443 | 6.1 | 22.2 |
+  | `tree_alternates_casei` | 0.019 | 12.391 | 3.698 | 3.676 | 6.3 | 22.2 |
+  | `tree_type` | 0.013 | 4.210 | 0.196 | 0.074 | 6.0 | 20.3 |
+  | `one_literal` | 0.006 | 5.311 | 0.113 | 0.024 | 5.7 | 20.2 |
+  | `one_literal_casei` | 0.007 | 5.415 | 1.473 | 1.345 | 6.0 | 22.2 |
+  | `one_literal_word` | 0.007 | 7.010 | 0.119 | 0.029 | 5.7 | 20.6 |
+  | `one_alternate` | 0.007 | 5.460 | 1.499 | 1.381 | 5.8 | 22.2 |
+  | `one_surrounding_words` | 0.011 | 8.358 | 0.173 | 0.078 | 6.3 | 22.4 |
+  | `one_no_literal` | 0.034 | 11.477 | 2.811 | 2.713 | 9.2 | 26.2 |
+  | `one_dense` | 0.008 | 5.461 | 0.139 | 0.051 | 5.8 | 26.1 |
+  | `one_invert` | 0.075 | 172.612 | 0.860 | 0.685 | 5.8 | 68.2 |
+  | `one_every_line` | 0.033 | 1.827 | 1.521 | 1.382 | 5.7 | 20.3 |
+  | `one_only_matching` | 0.012 | 10.876 | 0.247 | 0.150 | 6.2 | 24.5 |
+  | `one_multiline` | 0.012 | 5.425 | 0.101 | 0.028 | 20.6 | 70.7 |
+  | `start_literal` | 0.004 | 0.012 | 0.013 | 0.013 | 5.7 | 20.2 |
+  | `start_unicode` | 0.012 | 0.060 | 0.061 | 0.060 | 9.0 | 26.4 |
+  | `start_unicode_casei` | 0.010 | 0.062 | 0.060 | 0.060 | 9.0 | 26.3 |
+  | `ml_dense_1m` | 0.007 |  | 0.674 | 0.666 | 6.7 | 49.8 |
+  | `ml_dense_4m` | 0.015 |  | 9.421 | 9.430 | 9.8 | 135.4 |
+  | `one_miss` | 0.006 |  | 0.113 | 0.023 | 5.5 | 20.4 |
+  | `out_invert_2m` | 0.011 |  | 0.087 | 0.065 | 5.7 | 28.2 |
+  | `out_invert_8m` | 0.051 |  | 0.607 | 0.517 | 5.7 | 44.2 |
+  | `json_invert_2m` | 0.052 |  | 0.251 | 0.208 | 5.7 | 54.1 |
+  | `json_invert_8m` | 0.453 |  | 2.125 | 1.921 | 5.6 | 280.1 |
+  | `one_only_matching_count` | 0.011 |  | 0.174 | 0.075 | 6.0 | 24.4 |
+  | `one_dense_captures` | 0.010 |  | 0.276 | 0.182 | 5.8 | 24.1 |
+  | `one_alternate_casei` | 0.010 |  | 3.556 | 3.571 | 6.1 | 21.0 |
+  | `one_unicode_boundary` | 0.147 |  | 4.368 | 4.279 | 10.8 | 28.4 |
+  | `walk_many_roots` | 0.009 |  | 0.078 | 0.080 | 6.0 | 18.2 |
+  | `walk_ignore_rules` | 0.025 |  | 5.200 | 5.259 | 11.7 | 22.2 |
+  | `compile_words_100` | 0.006 |  | 0.015 | 0.015 | 7.0 | 20.6 |
+  | `compile_words_1k` | 0.008 |  | 0.028 | 0.028 | 7.9 | 28.5 |
+  | `compile_words_10k` | 0.016 |  | 0.112 | 0.110 | 11.6 | 46.4 |
+
+  The cases in session 127's after-column agree with it within 3 ms under 0.2 s and within 3%
+  above. The PikeVM-only cases are 0 to 11% faster than `2d5fb07` (`replaceBytes`, P12.7;
+  `one_alternate_casei` 0.4% slower, within noise).
+  `json_invert_*` scale with output (4.0 and 4.2 times rg); `out_invert_*` with the lines
+  printed (57,383 and 590,961). `ml_dense_4m` is 14.2 times `ml_dense_1m` for 4 times the input.
+- Profiles (gperftools, 1,000 Hz, ASLR off, `.lake/bench/prof/CASE.N.prof` and `CASE.txt`;
+  inclusive views by `.lake/bench/p128/cum.sh`, not committed). One run for cases over 1 s,
+  5 for the middle ones, 20 for short ones (30 for `start_literal`); every profile complete:
+  - `ml_dense_4m` (9,451 samples): `lean_byte_array_copy_slice` under `MultiLine.find` 95.4%.
+    `one_every_line` (1,398): the same copy under `findByLineFast` 27.3%, `createCache` 4.1%.
+    `one_dense_captures` (3,569 over 5): printer 67%, `Replacer.replaceAll` 35.8%, the copy
+    17.7%. P12.8b.
+  - `walk_ignore_rules` (5,345): `GlobSet.matchesCandidate` 97.8%, all of it one `meta` regex
+    per glob on the PikeVM. `tree_files` (859 over 20): 45.1% there. P12.10.
+  - `start_literal` (224 over 30): `TypesBuilder.add` → `Ast.Parse.isAlphanumeric` 77.7%, the
+    first call decoding the alphabetic and numeric tables; about 5.8 ms of every invocation.
+    `one_miss` (353 over 20): the same 33%, `memchr` 39.7%. `one_unicode_boundary` (4,289):
+    `LookMatcher.matches` 51.5%, `UnicodeTables.contains` 32.2%. P12.9.
+  - `tree_alternates` (1,453), `one_literal_casei` (26,550 over 20), `one_alternate_casei`
+    (3,586): PikeVM 95 to 99%, epsilon closure about 60%, `copySlots` 6%. P12.11, PR-9.
+  - `tree_no_literal` (2,958), `one_no_literal` (2,733), `tree_unicode_greek` (1,361): PikeVM 95
+    to 97%. P12.12.
+  - `walk_many_roots` (1,481 over 20): `addParents` 52.8%, `GlobSet.new` 41.6%. P12.13, PR-10.
+  - `one_only_matching` (733 over 5): printer 48.3%, `searchHalf` 37.2%, `searchCaptures`
+    19.9%; its count-only twin 0.075 s against 0.150 s. No bounded backtracker planned.
+  - `json_invert_8m` (1,835): `JSONSink.matched` 86.7%, `findIterAtInContext` 42.3%.
+    `out_invert_8m` (2,491 over 5): printer, allocation and reference counting. Not planned.
+  - `compile_words_10k` (530 over 5) and `start_unicode` (1,080 over 20): the NFA compiler 82%
+    and 80%, `ByteClassSet.setRange` 24% and 26%. Not planned.
+- Planned (PLAN.md, each with its workload, sample evidence and a numeric "done when"):
+  P12.8b bounded view, P12.9 ASCII paths for Unicode predicates, P12.10 globset strategies,
+  P12.11 a prefilter for several needles (waits for PR-9), P12.12 a DFA experiment for
+  patterns with no selective literal, P12.13 the parent-matcher cache (waits for PR-10).
+  DECISIONS.md: PR-9 (aho-corasick's packed Rabin-Karp as a `Choice`; D-013) and PR-10
+  (`DirApi.addParents` keeps a map), both proposed. Not planned, with the reason in the
+  Performance notes: meta cache reuse, a C `memchr`, the I/O sink wrapper, the bounded
+  backtracker (PORT_MAP), compile time.
+- Docs: TESTING.md section 6, the Performance notes (session 128 lines), PORT_MAP (globset
+  `glob.rs` and `lib.rs`, ignore `dir.rs` back to `in progress` for P12.10 and P12.13, as the
+  file's rule for P12 tasks says; `backtrack.rs`, `hybrid/`, aho-corasick, the benchsuite).
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (390 jobs).`
+  - `lake test`: exit 0, 52 suites, 365,922 passed, 0 failed, 3,077 skipped, no `FAIL` line
+    (session 127: the same).
+  - `scripts/difftest.sh`: `difftest: 2601 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`. `bash -n scripts/bench.sh` and `git diff --check` clean.
+- Not done: P12.8b (the bounded view). The capture-slot and scalar-prefix experiments of
+  P12.8's text: slots are 6% of the PikeVM-bound cases (not worth one alone); the
+  multi-needle question is P12.11 behind PR-9.
+- Stubs: none. Performance notes: no new note; nine gained session 128's numbers.
+- Next: **P12.8b** (searcher haystack windows). PR-9 and PR-10 wait for the user; Q-11 and
+  Q-15 are still open.
