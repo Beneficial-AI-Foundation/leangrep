@@ -3431,8 +3431,8 @@ hyperlinks off, the only state the port has.
   (both exit 2).
 - Done when: those cases pass in `scripts/difftest.sh`; SCOPE.md's row says what is accepted
   (A-20 already added the sentence); TESTING.md updated.
-- Session 131: done. rg 15.2.0 accepts `default` (exit 0; it prints a hyperlink only with
-  colour), so "`default` exits 2" holds for the port only: that case is a row of TESTING.md's
+- Session 131: done. rg 15.2.0 accepts `default` (exit 0; output as without the flag unless
+  colour is on and a path is printed, which is then a hyperlink), so "`default` exits 2" holds for the port only: that case is a row of TESTING.md's
   known divergences, not a difftest case. `None` is in `later-color.sh` (exit 2 both).
 
 ### P11.18 `[ ]` A logging facade below the crates (PR-5 option A)

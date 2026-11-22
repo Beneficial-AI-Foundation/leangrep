@@ -11,7 +11,8 @@ Deliberate differences from the Rust:
 
 - Fields of skip-tier flags (SCOPE.md) are left out, since nothing can set them: `encoding`,
   `engine`, `hostname_bin`, `hyperlink_format`, `one_file_system`, `pre`, `pre_glob`,
-  `search_zip`. So are `EncodingMode` and `EngineChoice`.
+  `search_zip`. So are `EncodingMode` and `EngineChoice`. `--hyperlink-format`'s two accepted
+  values (A-20) are both Rust's empty format, the default, so its field is not needed either.
 - Positional arguments, flag values and the separators' input are OS strings (`Leangrep.Os`:
   D-008 as amended by A-18), as Rust's are `OsStr`s. The separators' `new` fails as Rust's does,
   with "separator must be valid UTF-8 (use escape sequences to provide a separator that is not

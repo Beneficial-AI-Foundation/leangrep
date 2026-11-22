@@ -1238,13 +1238,25 @@ P11.15c and P11.15d (and a later merge) use it as built.
     (hyperlinks stay off); any other value is still rejected as skip tier (SCOPE.md; P11.17).
     rg 15.2.0, seen in session 129: `--hyperlink-format=` and `none` print as without the
     flag and exit 0; `None` is an error (aliases are case sensitive).
+    Session 131 (P11.17 done): rg 15.2.0 also accepts `default` (exit 0). Its output is the
+    same as without the flag unless colour is on and a path is printed (then an OSC 8
+    hyperlink). The port rejects it, so a configuration file holding
+    `--hyperlink-format=default` makes the port exit 2 where rg works: TESTING.md's known
+    divergences, and Q-19.
 
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
 the answer.` Numbering continues from Q-19.
 
-None open. (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
+- **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
+  and formats) and prints exactly as without the flag when colour is off or no path is
+  printed; the port rejects every value but the empty one and `none`. Should the port also
+  accept those values when they would produce no hyperlink, or accept `default` always and
+  print no link (a difference in coloured output only), or keep rejecting? Nothing waits on
+  the answer.
+
+(Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20.)
 
 ### Proposals

@@ -7,9 +7,10 @@ and so does every later-tier feature of SCOPE.md (Phase 11, P11.1 to P11.15): th
 binary searches files and directories like `rg -j1 --no-mmap` for the 91 core and later flags,
 including UTF-16 BOM transcoding and file names and arguments that are not valid UTF-8, checked
 against rg 15.2.0 by `scripts/difftest.sh`. The 13 skip-tier flags (PCRE2, `--encoding`, `-z`,
-`--pre`, `--one-file-system`, hyperlinks, `--generate`) are recognised and rejected. The reverse
+`--pre`, `--one-file-system`, hyperlinks, `--generate`) are recognised and rejected, except
+`--hyperlink-format` with an empty value or `none`, which is accepted and changes nothing. The reverse
 NFA and the DFA engines are ported (Phases 14 to 16). All 333 of ripgrep's `rgtest!` cases are
-accounted for (TESTING.md section 5): 299 ported, 34 not applicable, 0 waiting. Phase 11 is done.
+accounted for (TESTING.md section 5): 300 ported, 33 not applicable, 0 waiting. Phase 11 is done.
 Phase 12 (performance) has started: on a 15.6 MB corpus a search takes 160 to 1,200 times rg's
 time (P12.1, `scripts/bench.sh`), and PLAN.md lists the tasks its profiles call for. P12.2 made
 printing linear in the output (`-n -v` over 15.6 MB: 180 s before, 6.2 s after). PROGRESS.md

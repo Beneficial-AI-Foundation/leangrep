@@ -7454,5 +7454,9 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   - `scripts/lint.sh`: `lint: ok`.
 - Not done: nothing of P11.17. `--hostname-bin` stays skip tier.
 - Stubs: none. Performance notes: none new.
+- Follow-up after the advisor's review: the TESTING.md row re-run as its preamble says (rg
+  prints `hello` for `default hello h`, with or without colour; a link appears only with colour
+  and a printed path); A-20 gets a session-131 note; new **Q-19** (accept `default` and the
+  other formats when they would print no link?); README.md and `LowArgs.lean`'s header updated.
 - Next: **P11.18** (logging facade), then Phase 12R (P12R.1a first), then P12.10a onwards.
-  No open questions.
+  Q-19 is open; nothing waits on it.
