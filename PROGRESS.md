@@ -7560,3 +7560,41 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   Final tree: `difftest-selftest: 7 passed, 0 failed`, `difftest: 2612 passed, 0 failed`,
   exit 0 (captured this time); `lint: ok`; no Lean file changed, so `lake build` and
   `lake test` stand as above.
+
+### Session 134: 2026-11-22: P12R.1b Stop the differential suite on failed fixture setup
+
+- Picked P12R.1b (first unblocked in file order).
+- Did:
+  - `scripts/difftest.sh`: `setup_failed` prints `difftest: FILE:LINE: set-up failed:
+    OPERATION` (the case file's line) and exits 2. Called when `fixture`'s `cp -a`, its
+    `_gitignore` listing or rename, or its `mkdir .git` fails; when `scratch`'s `mkdir` fails;
+    when `file`/`filef` cannot write, or run before any `fixture`/`scratch` (it wrote to `/PATH`
+    before). The rename is now a checked `mv -T` per file: `find -execdir mv {} .gitignore \;`
+    ignored `mv`'s status, and without `-T` a `.gitignore` directory swallowed the file.
+    `mktemp -d` and `mkdir home` are checked too. Case files are sourced, so the exit ends the
+    suite.
+  - `scripts/difftest-selftest.sh`, 10 new checks: the done-when case (`scratch`, `file a
+    plain`, `file a/b child`, `t needle a/b`) and its `filef` twin, `file` first, a taken
+    `scratch` directory, a taken fixture copy target, a failing rename (`.gitignore/` a
+    non-empty directory in the fixture), a fixture holding `.git`, `TMPDIR` missing: each exits
+    2 naming the line and operation, never prints the marker line placed after the failure,
+    and never searches (an `RG` wrapper touches a file on any non-`--version` call). Also a
+    valid fixture with two `_gitignore` files whose rules must apply (exit 0), and a real
+    stdout mismatch (exit 1, `0 passed, 1 failed`). Fixtures for these live in a fake root
+    reached through a symlink to `difftest.sh`, so no knob was added. Failures are made with a
+    file where a directory must go, so they do not depend on permissions (root included).
+  - On the old `difftest.sh` 8 of the 17 checks fail (the done-when case exits 0 there: both
+    sides' status 2 compared equal). TESTING.md section 4 and PORT_MAP.md's `util.rs` row say so.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: exit 0, 52 suites, 453,154 passed, 0 failed, 3,077 skipped (unchanged; no
+    Lean file changed).
+  - `scripts/difftest.sh`: exit 0; `difftest-selftest: 17 passed, 0 failed`, then
+    `difftest: 2612 passed, 0 failed` (no real case file had a silently failing set-up).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: set-up a case file does itself, outside the helpers (116 lines with `mkdir`,
+  `ln -s`, `chmod` or a redirect into `$dir` across `testdata/diff/*.sh`), is still unchecked;
+  outside the task's list.
+- Stubs: none. Performance notes: none new.
+- Next: **P12R.2a** (live-pipe stdin), then P12R.2b to P12R.6b, then P12.10a onwards. Q-19 is
+  open; nothing waits on it.

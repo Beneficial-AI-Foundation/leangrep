@@ -10,8 +10,9 @@
 #       Both are resolved once, before any case runs: a name without a slash on PATH, a
 #       relative path from the directory this script was started in.
 # exit: 0 all cases pass, 1 some case fails, 2 the harness itself cannot run, or a
-#       case could not be set up, or a binary could not be launched (env's 126 or 127):
-#       a case passes only if both binaries really ran
+#       case could not be set up (a failed fixture, scratch, file or filef stops the run
+#       at once, naming the line and the operation), or a binary could not be launched
+#       (env's 126 or 127): a case passes only if both binaries really ran
 # With no CASEFILE, scripts/difftest-selftest.sh (the harness's own regressions) runs first.
 #
 # A case file is bash, sourced by this script. It may call:
@@ -74,30 +75,47 @@ if [ "$("$RG" --version | head -n1 | cut -d' ' -f1-2)" != "ripgrep $RG_VERSION" 
   exit 2
 fi
 
-work=$(mktemp -d)
+work=$(mktemp -d) || { echo "difftest: cannot create a temporary directory" >&2; exit 2; }
 trap 'rm -rf "$work"' EXIT
-mkdir "$work/home"
+mkdir "$work/home" || { echo "difftest: cannot create '$work/home'" >&2; exit 2; }
 dir='' sections=0 pass=0 fail=0
+
+# setup_failed WHAT: a set-up helper (fixture, scratch, file, filef) failed. Stop the whole
+# run with exit 2, naming the case file's line and the operation, so no case runs on a
+# half-built directory. The helpers run in this shell (case files are sourced), so the exit
+# ends the suite.
+setup_failed() {
+  echo "difftest: ${BASH_SOURCE[2]#"$root"/}:${BASH_LINENO[1]}: set-up failed: $1" >&2
+  exit 2
+}
 
 fixture() {
   [ -d "$root/testdata/fixtures/$1" ] || { echo "difftest: no fixture '$1'" >&2; exit 2; }
   sections=$((sections + 1)) dir=$work/s$sections
-  cp -a "$root/testdata/fixtures/$1" "$dir"
-  find "$dir" -name _gitignore -execdir mv {} .gitignore \;
-  mkdir "$dir/.git"
+  cp -a "$root/testdata/fixtures/$1" "$dir" || setup_failed "fixture $1: cannot copy it to '$dir'"
+  # find ignores the status of -exec ... \;, so the list is read first and each mv checked.
+  local g gs
+  gs=$(find "$dir" -name _gitignore) || setup_failed "fixture $1: cannot list its _gitignore files"
+  while IFS= read -r g; do
+    [ -n "$g" ] || continue
+    mv -T "$g" "${g%_gitignore}.gitignore" || setup_failed "fixture $1: cannot rename '$g' to .gitignore"
+  done <<<"$gs"
+  mkdir "$dir/.git" || setup_failed "fixture $1: cannot create '$dir/.git'"
 }
 
 scratch() {
   sections=$((sections + 1)) dir=$work/s$sections
-  mkdir "$dir"
+  mkdir "$dir" || setup_failed "scratch: cannot create '$dir'"
 }
 
 file() {
-  mkdir -p "$(dirname "$dir/$1")" && printf '%s' "$2" >"$dir/$1"
+  [ -n "$dir" ] || setup_failed "file $1: call 'fixture' or 'scratch' first"
+  mkdir -p "$(dirname "$dir/$1")" && printf '%s' "$2" >"$dir/$1" || setup_failed "file $1: cannot write it"
 }
 
 filef() {
-  mkdir -p "$(dirname "$dir/$1")" && printf '%b' "$2" >"$dir/$1"
+  [ -n "$dir" ] || setup_failed "filef $1: call 'fixture' or 'scratch' first"
+  mkdir -p "$(dirname "$dir/$1")" && printf '%b' "$2" >"$dir/$1" || setup_failed "filef $1: cannot write it"
 }
 
 # run_one BIN OUT STDIN ARGS...: empty environment, so no RIPGREP_CONFIG_PATH and

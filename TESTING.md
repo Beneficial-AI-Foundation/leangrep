@@ -531,11 +531,21 @@ found, not executable, or a missing interpreter or loader), the script stops wit
 even when both sides failed alike. A binary that starts and exits 2 (rg's error status) is a
 normal result and is compared (P12R.1a).
 
+A set-up helper that fails (`fixture`'s copy, `_gitignore` rename or `.git/`, `scratch`,
+`file`, `filef`, or `file` before any `fixture` or `scratch`) stops the whole run with exit
+code 2 and a line `difftest: FILE:LINE: set-up failed: OPERATION`, before the next case runs;
+so does a failure to create the script's temporary directory (P12R.1b). Set-up a case file
+does by hand (`mkdir`, `ln -s`, `chmod`, redirects into `$dir`) is not checked.
+
 With no case file named, `scripts/difftest.sh` first runs `scripts/difftest-selftest.sh`, the
 harness's own regressions, and stops with exit code 2 if it fails. The self-test runs the
 harness on small case files of its own: relative symlinks as `RG` and `LEANGREP` (the
 documented oracle path above among them) with a search whose output it checks, a missing
-binary, a missing interpreter, and both sides failing to start alike. Its last line is
+binary, a missing interpreter, both sides failing to start alike, a real stdout mismatch
+(exit 1), a valid fixture whose `.gitignore` rules must apply (through a symlink to the
+script in a fake root with fixtures of its own), and one failing case per set-up operation,
+each of which must exit 2 without reaching the case's next line or starting a search. Its
+last line is
 `difftest-selftest: P passed, F failed`. Add a check there when the harness changes.
 
 ### What is compared

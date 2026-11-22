@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Harness regressions for scripts/difftest.sh (PLAN.md P12R.1a): runs difftest.sh on small
+# Harness regressions for scripts/difftest.sh (PLAN.md P12R.1a, P12R.1b): runs difftest.sh on small
 # case files and checks its exit code and summary. difftest.sh runs this first when it is
 # given no case files.
 #
@@ -14,7 +14,7 @@ rg=$(command -v "${RG:-rg}") || { echo "selftest: oracle rg not found (set RG)" 
 lg=${LEANGREP:-$root/.lake/build/bin/leangrep}
 [[ $lg == /* ]] || lg=$PWD/$lg
 
-t=$(mktemp -d)
+t=$(mktemp -d) || { echo "selftest: cannot create a temporary directory" >&2; exit 2; }
 trap 'rm -rf "$t"' EXIT
 cd "$t" || exit 2
 # The documented relative oracle path, and a relative link for the port, each a relative
@@ -28,7 +28,27 @@ printf '#!/nonexistent/interpreter\n' >bin/nointerp
 # Passes the version check, then cannot start its search (exit 127 from the shell).
 printf '#!/bin/sh\n[ "$1" = --version ] && exec %q --version\nexec /nonexistent/rg "$@"\n' \
   "$rg" >bin/halfrg
-chmod +x bin/nointerp bin/halfrg
+# Writes a marker on every search (not on the version check), so a check can tell that no
+# search ran.
+printf '#!/bin/sh\n[ "$1" = --version ] || : >%q\nexec %q "$@"\n' "$t/searched" "$rg" >bin/markrg
+# Starts, and prints something rg does not: a real mismatch.
+printf '#!/bin/sh\necho wrong\n' >bin/wrong
+chmod +x bin/nointerp bin/halfrg bin/markrg bin/wrong
+
+# A second root for fixture set-up (P12R.1b): difftest.sh finds its fixtures from its own
+# path, so a symlink to it in fake/scripts/ reads fake/testdata/fixtures/. Each set-up failure
+# is a file where a directory must go, so it fails whatever the user's permissions.
+mkdir -p fake/scripts fake/testdata/fixtures/{good/sub,badrename/.gitignore/x,hasgit}
+ln -s "$root/scripts/difftest.sh" fake/scripts/difftest.sh
+printf 'ignored\n' >fake/testdata/fixtures/good/_gitignore
+printf 'deep\n' >fake/testdata/fixtures/good/sub/_gitignore
+printf 'needle\n' >fake/testdata/fixtures/good/ignored
+printf 'needle\n' >fake/testdata/fixtures/good/sub/deep
+printf 'needle\n' >fake/testdata/fixtures/good/kept
+printf 'x\n' >fake/testdata/fixtures/badrename/_gitignore
+: >fake/testdata/fixtures/badrename/.gitignore/x/y
+: >fake/testdata/fixtures/hasgit/.git
+fake=fake/scripts/difftest.sh
 
 # A positive search, run in the work directory and in a subdirectory, that checks the
 # match was really printed by both; and rg's own error status 2, which compares normally.
@@ -61,14 +81,42 @@ file a 'needle
 t_head 1 needle a
 EOF
 
+# Set-up that fails (P12R.1b). Each must stop the run before the search: the marker line
+# after the failure must not print, and bin/markrg must not be asked to search.
+setup_case() { # NAME LINES...: cases/NAME.sh, the lines, then a search that must not run
+  local n=$1
+  shift
+  printf '%s\n' "$@" 'echo selftest-marker: still running' 't needle a/b' >"cases/$n.sh"
+}
+setup_case file-under-file scratch 'file a plain' 'file a/b child'
+setup_case filef-under-file scratch 'filef a plain' 'filef a/b child'
+setup_case file-first 'file a plain'
+setup_case scratch-taken ': >"$work/s$((sections + 1))"' scratch
+setup_case copy-taken ': >"$work/s$((sections + 1))"' 'fixture good'
+setup_case bad-rename 'fixture badrename'
+setup_case has-git 'fixture hasgit'
+# A valid fixture: passes only if both _gitignore files became .gitignore and .git/ exists.
+cat >cases/good.sh <<'EOF'
+fixture good
+[ -f "$dir/.gitignore" ] && [ -f "$dir/sub/.gitignore" ] && [ -d "$dir/.git" ] &&
+  [ ! -e "$dir/_gitignore" ] || { echo "selftest: the fixture was not set up" >&2; exit 3; }
+t needle
+[ "$(<"$work/rg.stdout")" = kept:needle ] && [ "$(<"$work/lg.stdout")" = kept:needle ] ||
+  { echo "selftest: the ignore rules were not applied" >&2; exit 3; }
+EOF
+
 pass=0 fail=0
-check() { # NAME WANT-EXIT WANT-TEXT RG LEANGREP [CASEFILE]: the output must hold WANT-TEXT,
-  # and an exit 2 must print no summary (so nothing counted as a pass)
+check() { # NAME WANT-EXIT WANT-TEXT RG LEANGREP [CASEFILE [SCRIPT [VAR=VALUE...]]]: the
+  # output must hold WANT-TEXT; an exit 2 must print no summary (so nothing counted as a
+  # pass), never reach a set-up case's marker line, and never search
   local out code
-  out=$(RG=$4 LEANGREP=$5 "$root/scripts/difftest.sh" "${6:-cases/positive.sh}" 2>&1)
+  rm -f "$t/searched"
+  out=$(env RG="$4" LEANGREP="$5" "${@:8}" "${7:-$root/scripts/difftest.sh}" \
+    "${6:-cases/positive.sh}" 2>&1)
   code=$?
   if [ "$code" = "$2" ] && grep -qF "$3" <<<"$out" &&
-    { [ "$2" != 2 ] || ! grep -q '^difftest: .* passed' <<<"$out"; }; then
+    { [ "$2" != 2 ] || { ! grep -q '^difftest: .* passed' <<<"$out" &&
+      ! grep -q selftest-marker <<<"$out" && [ ! -e "$t/searched" ]; }; }; then
     pass=$((pass + 1))
   else
     fail=$((fail + 1))
@@ -85,6 +133,17 @@ check nointerp-leangrep 2 "lg $nl (exit 127)" reference/target/release/rg bin/no
 check nointerp-rg 2 'is not ripgrep' bin/nointerp bin/leangrep
 check both-fail-alike 2 "rg $nl (exit 127)" bin/halfrg bin/halfrg
 check both-fail-alike-head 2 "rg $nl (exit 127)" bin/halfrg bin/halfrg cases/head.sh
+check mismatch 1 'difftest: 0 passed, 1 failed' bin/markrg bin/wrong cases/head.sh
+sf='set-up failed:' m=bin/markrg l=bin/leangrep
+check tmpdir 2 'cannot create a temporary directory' $m $l cases/head.sh '' TMPDIR="$t/none"
+check file-under-file 2 "cases/file-under-file.sh:3: $sf file a/b" $m $l cases/file-under-file.sh
+check filef-under-file 2 "cases/filef-under-file.sh:3: $sf filef a/b" $m $l cases/filef-under-file.sh
+check file-first 2 "cases/file-first.sh:1: $sf file a: call" $m $l cases/file-first.sh
+check scratch-taken 2 "cases/scratch-taken.sh:2: $sf scratch: cannot create" $m $l cases/scratch-taken.sh
+check copy-taken 2 "$sf fixture good: cannot copy" $m $l cases/copy-taken.sh "$fake"
+check bad-rename 2 "$sf fixture badrename: cannot rename" $m $l cases/bad-rename.sh "$fake"
+check has-git 2 "$sf fixture hasgit: cannot create" $m $l cases/has-git.sh "$fake"
+check good-fixture 0 'difftest: 1 passed, 0 failed' $m $l cases/good.sh "$fake"
 
 echo "difftest-selftest: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

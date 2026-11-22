@@ -3484,7 +3484,7 @@ with a bounded timeout and cleanup of children and descriptors on failure.
   missing interpreter exits 2 at the harness level and cannot count as a pass. A search
   that launches successfully and returns rg's normal error status 2 still compares normally.
 
-### P12R.1b `[ ]` Stop the differential suite on failed fixture setup
+### P12R.1b `[x]` Stop the differential suite on failed fixture setup
 
 - Extend the harness regressions in P12R.1a. Check failures in temporary directory creation,
   fixture copying, `_gitignore` renames, `.git` creation, `scratch`, `file` and `filef`.
@@ -3493,6 +3493,7 @@ with a bounded timeout and cleanup of children and descriptors on failure.
   `t needle a/b` exits 2 at the failed setup and never runs the search. Cover a failed fixture
   copy or rename as well. Valid fixtures and an actual output mismatch still produce their
   usual suite exit codes of 0 and 1 respectively.
+- Session 134: done. Checks in `scripts/difftest-selftest.sh` (17 in all, 10 new).
 
 ### P12R.2a `[ ]` Let a quiet stdin search finish while the producer is still open
 

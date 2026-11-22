@@ -351,7 +351,7 @@ Rust paths are relative to `reference/ripgrep/tests/`.
 | `multiline.rs` | 92 | `testdata/diff/rgtest-multiline.sh` | P11.7 | done | All 8 ported and passing. |
 | `json.rs` | 353 | `testdata/diff/rgtest-json.sh` | P11.8b, P11.15d | done | 8 of 9 ported and passing (10 commands); `notutf8` was ported by P11.15d; `r1412_look_behind_match_missing` runs only with PCRE2. TESTING.md section 5. |
 | `hay.rs` | 16 | `testdata/diff/rgtest-*.sh` | P10.1 | done | The `SHERLOCK` text, defined at the top of each case file that needs it. |
-| `util.rs` | 358 | `scripts/difftest.sh` | - | done | Its role (set up a directory, run, compare) is played by the difftest script; `scripts/difftest-selftest.sh` tests the harness itself (P12R.1a). |
+| `util.rs` | 358 | `scripts/difftest.sh` | - | done | Its role (set up a directory, run, compare) is played by the difftest script; `scripts/difftest-selftest.sh` tests the harness itself (P12R.1a, P12R.1b). |
 | `macros.rs` | 54 | - | - | skipped | Rust macros. |
 | `tests.rs` | 10 | - | - | skipped | Module glue. |
 
