@@ -46,3 +46,10 @@ filef u '\xffafoo \n\xc3foo \nbfoo\xfe\n\xe9foo x\n'
 t -n -a '\wfoo\s' u
 t -c -a '\wfoo\s' u
 t -n -a --no-unicode '\wfoo\s' u
+
+# -U: no line terminator in the matcher, so no inner-literal regex; matches span lines.
+scratch
+filef m 'afoo\nb\nxfoo y\nzfoo\n\n\nw\n'
+t -U '\wfoo\s+\w' m
+t -U -c '\wfoo\s+\w' m
+t -U -o '\wfoo\s+\w' m

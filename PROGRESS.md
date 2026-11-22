@@ -6916,20 +6916,22 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     rg's); `scripts/bench.sh` passes it through its empty environment; TESTING.md section 6.
   - `Tests/GrepRegex.lean`: the 14 `literal.rs` tests under their names (`various` to
     `case_insensitive_alternation`), `candidate_lines`' two assertions, a candidate's offset,
-    and 20 `inner ...` comparisons of `Searcher.searchSlice` with the regex on and forced off,
+    and 19 `inner ...` comparisons of `Searcher.searchSlice` with the regex on and forced off,
     each under six searcher configurations (plain, invert, context, max 1, passthru,
     multi-line), each asserting whether the regex exists: the bench shapes, false candidates,
     several on a line, unterminated last lines, lone CR, CRLF, invalid UTF-8, empty, no line
     terminator. Mutations: crossing a non-prefix `seq2` failed 1, `isReallyGood` at 4 bytes
     failed 1, reporting the candidate as confirmed failed 46.
-  - `testdata/diff/later-inner.sh` (26 cases, the same shapes through rg).
+  - `testdata/diff/later-inner.sh` (29 cases, the same shapes through rg, and `-U` matches
+    that span `\n`, where the matcher has no line terminator and so no inner regex).
   - D-013 amended; PORT_MAP `literal.rs` and `matcher.rs` done.
 - Strategies (main regex / inner regex), bench patterns with `\n` as terminator:
   `Utf8Sequences` Pre / none; `-i Utf8Sequences` Core / Core without prefilter (rg: Teddy, no
   extraction); `[A-Z]+Error`, `\wAh`, `\w+\s+Error\s+\w+`, `(\w+)Error` Core / Pre; `-w
   Utf8Sequences` prefiltered Core / Pre (Unicode word boundary); `\p{Greek}`, the no-literal
   pattern, the alternates (also `-i`) Core / none.
-- Measured (`bench.sh -n 3 -t 300`, same build, all `ok`; "off" is
+- Measured (`bench.sh -n 3 -t 300`, the binary of commit `c165fcb`'s tree, built before the
+  commit, so the header printed `35ea092`; same build, all `ok`; "off" is
   `LEANGREP_NO_INNER_LITERALS=1`), seconds:
 
   | case | rg | on | off | P12.1 | P12.1 / on |
@@ -6949,12 +6951,18 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   `-w` cases gain nothing from the extra scan: P12.5's prefilter already skips to the literal.
 - Profile of `one_surrounding_words` (gperftools, `.lake/bench/prof/one_surrounding_words.prof`,
   165 samples): `Memchr.memmem.find` 46.7% inclusive (the inner `Pre`), confirming candidate
-  lines (`isMatch`, PikeVM) 26%, `findByLineFast` 76% in all. Off, the PikeVM scans every byte.
+  lines (`isMatch`, PikeVM) 26% (`PikeVM.searchImp` 33 samples), `findByLineFast` 76% in all.
+  Off (2.188 s): 2,152 samples, 2,100 (97.6%) under `PikeVM.searchImp`.
+- Dense candidates (not bench cases; `-n` on `one.txt`, fastest of 3, output equal to rg):
+  `\w+\.\w+` (inner regex `.`; 88,822 candidate lines of 797,435, 41,250 matching) 1.298 s on,
+  2.226 s off; `\w+\(\w*\)` (`(`; 138,341 candidate lines, 37,991 matching) 1.603 s on, 2.277 s
+  off. The rest-of-buffer copy and fresh cache per candidate do not make it slower than off.
 - Tests:
   - `lake build`: `Build completed successfully (390 jobs).`
   - `lake test`: 52 suites, 187,514 passed, 0 failed, 3,077 skipped, no `FAIL` line (session
     125: 187,215 and 3,077); `grep-regex: 499 passed, 0 failed, 0 skipped` (was 200).
-  - `scripts/difftest.sh`: `difftest: 2598 passed, 0 failed` (+26, `later-inner.sh`).
+  - `scripts/difftest.sh`: `difftest: 2598 passed, 0 failed` (+26, `later-inner.sh`); after
+    the follow-up commit, `difftest: 2601 passed, 0 failed`; `lake test` and `lint` unchanged.
   - `scripts/lint.sh`: `lint: ok`.
 - Not done: nothing of P12.6.
 - Stubs: none. Performance notes: none new (each confirmed candidate line builds a fresh

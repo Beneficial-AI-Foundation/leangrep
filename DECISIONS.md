@@ -323,7 +323,8 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
   (`GrepRegex/Literal.lean`). `InnerLiterals::new` skips a regex that `is_accelerated`; without
   Teddy that is false for several needles longer than a byte, so the port also extracts for
   shapes rg leaves to the regex engine (`-i foo`). Candidates are confirmed, so output is the
-  same; PROGRESS.md session 126 has the on/off timings.
+  same; PROGRESS.md session 126 has the on/off timings, taken on one build with
+  `LEANGREP_NO_INNER_LITERALS=1` (a benchmarking switch, TESTING.md section 6).
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 

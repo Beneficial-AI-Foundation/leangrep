@@ -19,6 +19,8 @@ Deliberate differences from Rust:
 - `InnerLiterals.new` runs here as in Rust, but `isAccelerated` is false for several needles
   longer than a byte (no Teddy, D-013), so extraction also runs for shapes rg leaves to the
   regex engine (`-i foo`, `foo|bar`); the candidates are confirmed, so only the speed differs.
+- Declarations run `isPoisonous`, `TSeq`, `Extractor`, `InnerLiterals`, the reverse of Rust's
+  order, because Lean needs each defined before use.
 - The `log::trace!` and `log::debug!` calls are dropped.
 -/
 namespace Leangrep.GrepRegex

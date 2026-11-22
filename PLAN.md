@@ -3673,7 +3673,7 @@ measure the extra scan and compile cost before using it on that shape.
   `GrepRegex/Literal.lean` (`InnerLiterals`, grep-regex's own `Extractor`, `TSeq`);
   `RegexMatcher.fastLineRegex` and `findCandidateLine`'s candidate branch. `grep-regex`:
   the 14 `literal.rs` tests, `candidate_lines`, and searches with the regex on and forced
-  off. `testdata/diff/later-inner.sh` (26 cases). `one_surrounding_words` 0.168 s (49.8x
+  off. `testdata/diff/later-inner.sh` (29 cases). `one_surrounding_words` 0.168 s (49.8x
   P12.1), 2.114 s off; `tree_word` 0.223 s (32.6x) and `one_literal_word` 0.115 s (61.0x),
   the same off (P12.5's prefilter). `LEANGREP_NO_INNER_LITERALS=1` turns the regex off
   (TESTING.md section 6).
