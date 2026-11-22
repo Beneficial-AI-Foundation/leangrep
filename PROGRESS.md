@@ -7518,3 +7518,35 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   `--debug`).
 - Next: **P12R.1a** (Phase 12R, first in file order), then the rest of Phase 12R, then P12.10a
   onwards. Q-19 is open; nothing waits on it.
+
+### Session 133: 2026-11-22: P12R.1a Resolve differential-test executables before entering a fixture
+
+- Picked P12R.1a (first unblocked in file order).
+- Did:
+  - `scripts/difftest.sh`: `resolve` turns `RG` and `LEANGREP` into absolute paths once, before
+    the version check (a bare name through `PATH`, a relative path from the invocation
+    directory; must be an executable regular file). Before, `LEANGREP=bin/x` or
+    `RG=reference/target/release/rg` (TESTING.md's documented form) broke after every case's
+    `cd`. `compare` now stops with exit 2 when either side's status is 126 or 127 (`env` could
+    not start it: not found, not executable, missing interpreter or loader), even when both
+    sides failed alike; before, two 127s compared equal and counted as a pass. A binary that
+    starts and exits 2 is still compared.
+  - New `scripts/difftest-selftest.sh`, the harness regressions: in a temporary directory,
+    relative symlinks (to links naming the real binaries) as `RG=reference/target/release/rg`
+    and `LEANGREP=bin/leangrep`, on a case file running `t needle a`, `t_in d needle b` (each
+    followed by a check, inside the case file, that both stdouts are `needle`) and `t needle
+    missing` (rg's status 2, compared normally): exit 0, `3 passed, 0 failed`. Missing
+    `LEANGREP`, missing `RG`, a `#!/nonexistent/interpreter` script as each, and a wrapper that
+    passes the version check and then exits 127 as both: exit 2 with no summary line. On the
+    old `difftest.sh` 3 of the 6 checks fail (relative links, missing interpreter, both alike).
+  - `difftest.sh` with no case file runs the self-test first (exit 2 if it fails), so the
+    regular run covers it. TESTING.md section 4 and CLAUDE.md's command table say so.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: exit 0, 52 suites, 453,154 passed, 0 failed, 3,077 skipped (unchanged).
+  - `scripts/difftest.sh`: `difftest-selftest: 6 passed, 0 failed`, then
+    `difftest: 2612 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P12R.1a. Fixture set-up failures (P12R.1b) still go unchecked.
+- Stubs: none. Performance notes: none new.
+- Next: **P12R.1b** (extends `difftest-selftest.sh`), then P12R.2a onwards.

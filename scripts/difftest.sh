@@ -7,8 +7,12 @@
 #   -v   for each failing case, also show a diff of the two stdouts
 # env:  RG        oracle binary       (default: rg on PATH; must be $RG_VERSION)
 #       LEANGREP  binary under test   (default: .lake/build/bin/leangrep)
+#       Both are resolved once, before any case runs: a name without a slash on PATH, a
+#       relative path from the directory this script was started in.
 # exit: 0 all cases pass, 1 some case fails, 2 the harness itself cannot run, or a
-#       case could not be set up (a case passes only if both binaries really ran)
+#       case could not be set up, or a binary could not be launched (env's 126 or 127):
+#       a case passes only if both binaries really ran
+# With no CASEFILE, scripts/difftest-selftest.sh (the harness's own regressions) runs first.
 #
 # A case file is bash, sourced by this script. It may call:
 #   fixture NAME        work in a fresh copy of testdata/fixtures/NAME. Every file
@@ -51,9 +55,18 @@ while getopts v opt; do
 done
 shift $((OPTIND - 1))
 
-RG=$(command -v "${RG:-rg}") || { echo "difftest: oracle rg not found (set RG)" >&2; exit 2; }
-LEANGREP=${LEANGREP:-$root/.lake/build/bin/leangrep}
-[ -x "$LEANGREP" ] || { echo "difftest: $LEANGREP not found; run 'lake build'" >&2; exit 2; }
+# resolve NAME: NAME as an absolute path to an executable, looked up on PATH when it has no
+# slash, otherwise relative to the directory the script was started from. Done once, here,
+# because every run happens after a `cd` into the work directory.
+resolve() {
+  local p
+  p=$(command -v -- "$1") && [ -f "$p" ] || return
+  [[ $p == /* ]] || p=$PWD/$p
+  printf '%s\n' "$p"
+}
+RG=$(resolve "${RG:-rg}") || { echo "difftest: oracle ${RG:-rg} not found or not executable (set RG)" >&2; exit 2; }
+LEANGREP=$(resolve "${LEANGREP:-$root/.lake/build/bin/leangrep}") ||
+  { echo "difftest: ${LEANGREP:-leangrep} not found or not executable; run 'lake build'" >&2; exit 2; }
 if [ "$("$RG" --version | head -n1 | cut -d' ' -f1-2)" != "ripgrep $RG_VERSION" ]; then
   echo "difftest: $RG is not ripgrep $RG_VERSION, the version this port follows." >&2
   echo "  Build the pinned oracle and point RG at it (see TESTING.md):" >&2
@@ -137,6 +150,17 @@ compare() { # STDIN ARGS...
   }
   local rc lc
   rc=$(<"$work/rg.code") lc=$(<"$work/lg.code")
+  # env exits 126 or 127 when it cannot start the binary (not found, not executable, or a
+  # missing interpreter or loader); neither rg nor leangrep exits with either code itself.
+  # That is a broken harness, not a result, even if both sides failed the same way.
+  local side
+  for side in rg:"$rc" lg:"$lc"; do
+    case ${side#*:} in 126 | 127)
+      echo "difftest: $where: ${side%%:*} could not be launched (exit ${side#*:}):" >&2
+      head -n 3 "$work/${side%%:*}.stderr" >&2
+      exit 2 ;;
+    esac
+  done
   [ "$rc" = "$lc" ] || why+=" [exit: rg=$rc leangrep=$lc]"
   local rgout=$work/rg.stdout lgout=$work/lg.stdout
   if [ -n "${timed:-}" ]; then
@@ -202,6 +226,7 @@ t_stdin_timed() { # FILE ARGS...: t_timed with stdin read from FILE
 }
 
 if [ $# -eq 0 ]; then
+  "$root/scripts/difftest-selftest.sh" || { echo "difftest: the harness's self-test failed" >&2; exit 2; }
   set -- "$root"/testdata/diff/*.sh
 fi
 for casefile in "$@"; do

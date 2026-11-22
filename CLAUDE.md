@@ -71,7 +71,7 @@ Run from the repository root.
 |---|---|
 | `lake build` | Builds the library, the C shim, `leangrep` and the test driver. |
 | `lake test` | Runs every Lean test suite. `lake test -- NAME` runs suites whose name starts with NAME. |
-| `scripts/difftest.sh [-v] [FILE...]` | Runs rg and `leangrep` on the same cases and compares. Default: all of `testdata/diff/*.sh`. |
+| `scripts/difftest.sh [-v] [FILE...]` | Runs rg and `leangrep` on the same cases and compares. Default: `scripts/difftest-selftest.sh`, then all of `testdata/diff/*.sh`. |
 | `scripts/lint.sh` | Checks rules 3 and the pure-core fence. Must print `lint: ok`. |
 | `scripts/bench.sh [-n RUNS] [-t SECS] [-p \| -P N] [CASE...]` | Times rg and `leangrep` on a fixed corpus, checking every run's output; `-p` profiles, `-P N` sums N profiled runs (TESTING.md section 6). Not a test; Phase 12 records its numbers. |
 | `python3 -I scripts/gen-regex-testdata.py` | Regenerates `testdata/regex/` from `reference/`. Only when the reference changes. |
@@ -99,7 +99,7 @@ testdata/diff/           differential test case files
 testdata/dfa/            serialised DFAs copied from bstr (binary, never edited)
 testdata/rgtest-data/    data files from ripgrep's tests/data/ used by the case files
 tools/oracle/            Rust helper that produces golden data (TESTING.md section 3)
-scripts/                 fetch-reference, gen-regex-testdata, gen-unicode-tables, gen-golden, syntax-corpus,
+scripts/                 fetch-reference, difftest-selftest, gen-regex-testdata, gen-unicode-tables, gen-golden, syntax-corpus,
                          unicode-class-corpus, glob-corpus, sparse-dfa-corpus, dfa-search-corpus,
                          grapheme-corpus, utf16-corpus, gen-dfa-testdata, gen-bstr-fsm, difftest, lint,
                          bench

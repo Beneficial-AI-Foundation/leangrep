@@ -3473,7 +3473,7 @@ Use rg 15.2.0 with `-j1 --no-mmap` as the CLI oracle. Run timing-sensitive cases
 each binary separately. Synchronize on input written, output received or process exit,
 with a bounded timeout and cleanup of children and descriptors on failure.
 
-### P12R.1a `[ ]` Resolve differential-test executables before entering a fixture
+### P12R.1a `[x]` Resolve differential-test executables before entering a fixture
 
 - In `scripts/difftest.sh`, resolve `RG` and `LEANGREP` once from the invocation directory.
   Use those paths for the version check and all launches, including `t_in` and pipe cases.

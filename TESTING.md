@@ -524,6 +524,20 @@ A case passes only if both binaries really ran. If a case cannot be set up (the 
 case file and line. The output files of one case are deleted before the next runs, so a
 case can never be compared with an earlier case's output (P10R.1).
 
+`RG` and `LEANGREP` are resolved to absolute paths once, from the directory the script was
+started in, before any case changes directory; so `RG=reference/target/release/rg` works
+for `t_in` and every other mode. If `env` cannot start either binary (exit 126 or 127: not
+found, not executable, or a missing interpreter or loader), the script stops with exit code 2,
+even when both sides failed alike. A binary that starts and exits 2 (rg's error status) is a
+normal result and is compared (P12R.1a).
+
+With no case file named, `scripts/difftest.sh` first runs `scripts/difftest-selftest.sh`, the
+harness's own regressions, and stops with exit code 2 if it fails. The self-test runs the
+harness on small case files of its own: relative symlinks as `RG` and `LEANGREP` (the
+documented oracle path above among them) with a search whose output it checks, a missing
+binary, a missing interpreter, and both sides failing to start alike. Its last line is
+`difftest-selftest: P passed, F failed`. Add a check there when the harness changes.
+
 ### What is compared
 
 For each case both binaries run in the same directory with the same arguments:
