@@ -3825,7 +3825,9 @@ copy under `findByLineFast`; `one_dense_captures` 17.7%.
   `RegexMatcher`; the searcher's two per-match copies replaced. Only the start is windowed
   (both callers search to the buffer's end). `ml_dense_1m` 0.086 s, `ml_dense_4m` 0.301 s,
   `one_every_line` 0.998 s, all 44 cases `ok`; 20,548 new checks in `grep-regex`. PikeVM-bound
-  cases with no look state became 8 to 10% slower (PROGRESS.md Performance notes).
+  cases became 1 to 12% slower, code placement by `perf stat` (PROGRESS.md Performance notes).
+  The printer's per-match copy (`findIterAtInContext`, a window with an end) is left: 13.5% of
+  `one_dense_captures`, a candidate task in the "Sub-slice copies" note.
 
 ### P12.9 `[ ]` ASCII paths for Unicode predicates: startup and word boundaries
 

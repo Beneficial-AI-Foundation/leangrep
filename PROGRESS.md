@@ -99,8 +99,9 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   copy per line and takes most of `searcher-glue`'s 4.5 s. The multi-line strategy (P11.6) makes
   the same copy, of `slice[pos..]`, for every `find`: quadratic in the matches of one file,
   and the rule D-025 keeps (look-around at `pos` sees the start of a haystack), so a slice view
-  must carry that too. Markers: `Leangrep/Searcher/Core.lean` (`findByLineFast`),
-  `Leangrep/Searcher/Glue.lean` (`MultiLine.find`).
+  must carry that too. Markers (until session 129, which removed them):
+  `Leangrep/Searcher/Core.lean` (`findByLineFast`), `Leangrep/Searcher/Glue.lean`
+  (`MultiLine.find`).
   P12.1: it follows the share of matching lines: `one_dense` (1.3% of the lines) and
   `one_multiline` profile like `one_literal` (`extract` under 2.5%), `-c e` (24%) spends 2.3% of
   its samples in this copy's `memcpy`, and `one_every_line` (`-c ''`, every line; 1.83 s) 20%.
@@ -112,11 +113,19 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   `ml_dense_1m`; `one_every_line` 27.3% of 1,398; `one_dense_captures` 17.7%. PLAN.md P12.8b.
   **Session 129 (P12.8b): the two per-match copies are gone.** `Matcher.findWindow` and
   `findCandidateLineWindow` search `buf[pos..]` through `Input.haystackStart`;
-  `ml_dense_4m` 0.301 s (3.5 times `ml_dense_1m`'s 0.086), `one_every_line` 0.998 s. The
-  remaining copies are of one line (`isMatch`, the slow path, context lines) or once per
-  buffer, the notes below. Only the window's start moves; a window with its own end (a
-  matcher call on `buf[a..b]` with `b` short of the end) would need `Input` to carry it too.
-- **PikeVM 8 to 10% slower since P12.8b (session 129).** Passing `input.haystackStart` to
+  `ml_dense_4m` 0.301 s (3.5 times `ml_dense_1m`'s 0.086), `one_every_line` 0.998 s. Only
+  the window's start moves. **Still copied per match, in the printer:**
+  `Printer/Util.lean`'s `findIterAtInContext` searches `bytes.extract 0 (range.end +
+  MAX_LOOK_AHEAD)` (Rust's `&bytes[..range.end + MAX_LOOK_AHEAD]`, a window with its own end)
+  and `trimLineTerminator` extracts the line to test its last byte. Session 129 profile of
+  `one_dense_captures` (0.181 s, unchanged by P12.8b; `-P 20`, 3,441 samples):
+  `lean_byte_array_copy_slice` 465 (13.5%), all under `StandardSink.matched`:
+  `Replacer.replaceAll` 235 (`trimLineTerminator` 226), `recordMatches` →
+  `findIterAtInContext` 198. `json_invert_8m`'s `findIterAtInContext` share (session 128,
+  42.3%) is likely the same copy. Upgrade path (a candidate task, not planned yet): an end
+  bound in `Input` beside `haystackStart` and a `Matcher` window with an end, for
+  `findIterAtInContext`; `trimLineTerminator` needs no copy at all (it reads one byte).
+- **PikeVM 1 to 12% slower since P12.8b (session 129).** Passing `input.haystackStart` to
   `LookMatcher.matches` in `epsilonClosureExplore` slows PikeVM-bound cases with no look state
   at all (hyperfine, 8 runs, `-c -i Utf8Sequences one.txt`): 1.371 s before, 1.540 s with the
   argument, 1.366 s with the same source but the call as before, 1.512 s with the call moved
@@ -126,7 +135,12 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   (look states everywhere) unchanged, 4.337/4.268 against 4.352/4.238. The generated C of
   `epsilonClosureExplore` is the same but for the call, and a perf profile has the same shape
   (`copySlots`, untouched, 7% to 10%), so it looks like code placement in the C compiler's
-  output rather than work added. Not chased further (rule 6). Upgrade path: read the hot
+  output rather than work added: `perf stat` on the same command, before / after,
+  26,414,848,274 / 26,485,460,235 instructions (+0.27%), 6,053,355,694 / 6,591,976,149 cycles
+  (+8.9%), 5,616,277 / 5,502,331 branch misses. Two more rounds back to back:
+  `tree_literal_casei` 1.470/1.429 against 1.516/1.565, `tree_unicode_greek` 1.358/1.371
+  against 1.483/1.448, `tree_no_literal` 2.884/2.921 against 2.927/2.954 (the matrix's 3.302
+  for it was noise). Not chased further (rule 6). Upgrade path: read the hot
   loop's machine code, or keep a second `epsilonClosureExplore` for `haystackStart = 0`; P12.11
   and P12.12 replace most of these cases' PikeVM time anyway. Marker: none (no shortcut).
 - **Line copies, and one buffer copy per search (P1.6, P10R.3).** `SinkMatch.bytes` and
@@ -7320,18 +7334,23 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   0.301 s (9.430; 3.5 times `ml_dense_1m`), `one_every_line` 0.998 s (1.382),
   `one_dense_captures` 0.181 (0.182), `one_dense` 0.046 (0.051), `one_multiline` 0.026 (0.028).
   A first run of the three target cases alone: 0.085, 0.296, 0.968 s.
-- Regression: PikeVM-bound cases with no look state are 8 to 10% slower (new Performance note,
-  with back-to-back numbers and the variants tried: same C but for the call, so code placement
-  is the likely cause). Kept: correctness first (rule 6).
+- Regression: PikeVM-bound cases are 1 to 12% slower, look states or not (new Performance
+  note, with back-to-back numbers and the variants tried; `perf stat`: +0.27% instructions,
+  +8.9% cycles, so code placement, not added work). Kept: correctness first (rule 6).
+- Follow-up after the advisor's review: `one_dense_captures` did not move (0.181 s); its copy
+  (13.5% of 3,441 samples) is the printer's per-match `findIterAtInContext` window with an end
+  and `trimLineTerminator`, now in the "Sub-slice copies" note as a candidate task. D-025
+  amended (the multi-line `find` is a window now).
 - Tests (final tree, the binary above):
   - `lake build`: `Build completed successfully (390 jobs).`
   - `lake test`: exit 0, 52 suites, 386,470 passed, 0 failed, 3,077 skipped, no `FAIL` line
     (session 128: 365,922); `grep-regex: 21047 passed, 0 failed, 0 skipped` (was 499).
   - `scripts/difftest.sh`: `difftest: 2601 passed, 0 failed`.
   - `scripts/lint.sh`: `lint: ok`.
-- Not done: nothing of P12.8b. Not windowed (not hot): the per-line copies, the line buffer's
-  copies, the window's end.
+- Not done: nothing of P12.8b. Not windowed: the per-line copies and the line buffer's copies
+  (not hot), and a window's end, which the printer's per-match copy needs (13.5% of
+  `one_dense_captures`; a candidate task, "Sub-slice copies").
 - Stubs: none. Performance notes: "Sub-slice copies" closed for the two per-match copies; new
-  "PikeVM 8 to 10% slower since P12.8b".
+  "PikeVM 1 to 12% slower since P12.8b".
 - Next: **P12.9** (ASCII paths for Unicode predicates). P12.11 and P12.13 wait for PR-9 and
   PR-10 (Q-17, Q-18); Q-11 and Q-15 are still open.

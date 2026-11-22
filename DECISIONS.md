@@ -677,7 +677,9 @@ Every fact below was read in `reference/` or seen on rg 15.2.0; serde_json is no
   so look-around at `pos` sees the start of a haystack: `^`, `\A` and `\b` can match right
   after the previous match. The port keeps this by searching a copy of the rest of the
   slice (quadratic in matches per file, a performance note), not with `findAt`, which would
-  see the bytes before `pos`.
+  see the bytes before `pos`. Amended in P12.8b (session 129, PR-8): it searches the window
+  `slice[pos..]` (`Matcher.findWindow`, `Input.haystackStart`) with the same answers, and no
+  copy.
 - **Multi-line binary detection reads 64 KiB.** `MultiLine::run` looks for the binary byte
   in the first `DEFAULT_BUFFER_CAPACITY` bytes only; a NUL byte after them is never seen,
   and rg prints matches after it (`sherlock-nul.txt` has such a byte).
