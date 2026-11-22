@@ -3510,7 +3510,7 @@ with a bounded timeout and cleanup of children and descriptors on failure.
 - Session 135: done. Shim function `read` (D-030), `Os.IO.readStdin`; the harness's `t_live`
   and case file `testdata/diff/core-stdin-live.sh` (13 cases); 5 self-test checks.
 
-### P12R.2b `[ ]` Select a named FIFO on stdin as the implicit haystack
+### P12R.2b `[x]` Select a named FIFO on stdin as the implicit haystack
 
 - Follow `ripgrep/crates/cli/src/lib.rs::is_readable_stdin` in `Leangrep/Cli.lean`. Check the
   actual descriptor type for a regular file, FIFO or socket after the terminal and closed-fd
@@ -3520,6 +3520,8 @@ with a bounded timeout and cleanup of children and descriptors on failure.
   `stdin foo\n` gives exactly `stdin foo\n`, exit 0, for `BIN foo <fifo`. Check a regular
   file, anonymous pipe, socket, terminal, `/dev/null` and closed stdin against rg as well.
   Reuse P12R.2a's process handling for inputs that require a live peer.
+- Session 136: done. Shim function `fd_kind`, `Os.IO.stdinKind`; harness `t_fifo`, `t_socket`,
+  `t_tty`; 17 cases appended to `testdata/diff/core-stdin-live.sh` (30 in all); 1 self-test check.
 
 ### P12R.2c `[ ]` Emit line-buffered search output at printer events
 

@@ -26,6 +26,7 @@
  * `leangrep_os_read` is, with `close`, the one that takes a descriptor instead of a path: one
  * `read(2)` of standard input, which returns what the pipe holds (P12R.2a). Lean's handle
  * reads go through `fread`, which waits for the whole count or the end of the input.
+ * `leangrep_os_fd_kind` is `fstat` of a descriptor, for `is_readable_stdin` (P12R.2b).
  */
 #define _GNU_SOURCE
 #include <lean/lean.h>
@@ -193,6 +194,19 @@ done:
     lean_obj_res res = bytes_result(buf, len);
     free(buf);
     return res;
+}
+
+/* `fstat` of `fd`: its file type as one number, 0 directory, 1 regular file, 3 any other kind
+ * (a terminal, `/dev/null`), 5 FIFO, 6 socket (P12R.2b: `is_readable_stdin`). */
+LEAN_EXPORT lean_obj_res leangrep_os_fd_kind(uint32_t fd) {
+    struct stat st;
+    if (fstat((int)fd, &st) != 0) {
+        int err = errno;
+        static const uint8_t name[] = "<stdin>";
+        return io_error(err, name, sizeof name - 1);
+    }
+    uint32_t k = S_ISFIFO(st.st_mode) ? 5 : S_ISSOCK(st.st_mode) ? 6 : kind_of_mode(st.st_mode);
+    return lean_io_result_mk_ok(lean_box_uint32(k));
 }
 
 /* One `read(2)` of at most `n` bytes from `fd`, retried when interrupted: what the descriptor

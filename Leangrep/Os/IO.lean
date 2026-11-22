@@ -85,6 +85,21 @@ file's header says. -/
 @[extern "leangrep_os_realpath"] private opaque sysRealPath (path : @& ByteArray) : IO ByteArray
 @[extern "leangrep_os_read_dir"] private opaque sysReadDir (path : @& ByteArray) : IO ByteArray
 @[extern "leangrep_os_read"] private opaque sysRead (fd : UInt32) (n : USize) : IO ByteArray
+@[extern "leangrep_os_fd_kind"] private opaque sysFdKind (fd : UInt32) : IO UInt32
+
+/-- What `fstat` says a descriptor is (Rust's `FileType::is_file`, `is_fifo`, `is_socket`). -/
+inductive FdKind where
+  | file | fifo | socket | other
+  deriving BEq, Repr
+
+/-- `fstat` of standard input (descriptor 0) by its file type, which Lean's `IO.FS.Metadata`
+cannot tell (P12R.2b). Only for the real descriptor 0: the caller handles a closed stdin. -/
+def stdinKind : IO FdKind := do
+  match ← sysFdKind 0 with
+  | 1 => return .file
+  | 5 => return .fifo
+  | 6 => return .socket
+  | _ => return .other
 
 /-- Whether `readStdin` reads descriptor 0 itself. Off until `Cli.sanitizeStandardFds` finds that
 descriptor 0 was inherited: when it was closed at start, the runtime owns what is there now and

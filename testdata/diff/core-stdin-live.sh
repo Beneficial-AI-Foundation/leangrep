@@ -24,3 +24,29 @@ t_live close 'h' 'it\nno' '\n' -- -n hit -
 # Not here: a NUL written after a match (`'hit\n' '\x00\n'`), whose output depends on
 # whether the first read sees the second write. P12R.2c can add it synchronised on the output
 # of `--line-buffered`.
+
+# --- P12R.2b: which stdin is searched when no path is given (`is_readable_stdin`).
+# A directory with `f` ("dir foo") and a stdin ("stdin foo") of each kind: a file, a FIFO
+# or socket or pipe is searched instead of `./`; /dev/null, a terminal and a closed stdin are not.
+scratch
+file f $'dir foo\n'
+file in $'stdin foo\n'
+t_fifo 'stdin foo\n' foo
+t_fifo 'stdin foo\n' -c foo
+t_fifo 'stdin foo\n' foo -
+t_fifo '' foo
+t_socket 'stdin foo\n' foo
+t_socket 'stdin foo\n' -c foo
+t_stdin in foo
+t_live close 'stdin foo\n' -- foo
+t foo
+t_tty foo
+t_closed foo
+# A FIFO or socket is not searched when a path is named, or for --files.
+t_fifo 'stdin foo\n' foo f
+t_socket 'stdin foo\n' foo f
+t_fifo 'stdin foo\n' --files
+t_socket 'stdin foo\n' --files
+# --debug: the stdin line (log text on stderr: compared as empty or not only).
+t_fifo 'stdin foo\n' --debug foo
+t_socket 'stdin foo\n' --debug foo

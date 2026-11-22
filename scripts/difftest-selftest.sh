@@ -102,6 +102,24 @@ scratch
 t_live close 'needle\n' -- needle -
 EOF
 
+# Stdin of each kind (P12R.2b): a FIFO and a socket hold the line that must be searched, a
+# terminal makes both search the directory instead.
+cat >cases/stdin-kinds.sh <<'EOF'
+want() { # TEXT: both binaries printed it
+  [ "$(<"$work/rg.stdout")" = "$1" ] && [ "$(<"$work/lg.stdout")" = "$1" ] ||
+    { echo "selftest: the search did not print '$1'" >&2; exit 3; }
+}
+scratch
+file d 'dir needle
+'
+t_fifo 'stdin needle\n' needle
+want 'stdin needle'
+t_socket 'stdin needle\n' needle
+want 'stdin needle'
+t_tty needle
+want 'd:dir needle'
+EOF
+
 # Set-up that fails (P12R.1b). Each must stop the run before the search: the marker line
 # after the failure must not print, and bin/markrg must not be asked to search.
 setup_case() { # NAME LINES...: cases/NAME.sh, the lines, then a search that must not run
@@ -167,6 +185,7 @@ check copy-taken 2 "cases/copy-taken.sh:2: $sf fixture good: cannot copy" $m $l 
 check bad-rename 2 "cases/bad-rename.sh:1: $sf fixture badrename: cannot rename" $m $l cases/bad-rename.sh "$fake"
 check has-git 2 "cases/has-git.sh:1: $sf fixture hasgit: cannot create" $m $l cases/has-git.sh "$fake"
 check good-fixture 0 'difftest: 1 passed, 0 failed' $m $l cases/good.sh "$fake"
+check stdin-kinds 0 'difftest: 3 passed, 0 failed' $m $l cases/stdin-kinds.sh
 check live 0 'difftest: 2 passed, 0 failed' $m $l cases/live.sh
 check live-drain-leangrep 1 'leangrep did not exit while stdin was held open' $m bin/drainlg cases/live.sh
 check live-drain-rg 2 'rg did not exit while stdin was held open' bin/drainrg $l cases/live.sh

@@ -130,7 +130,10 @@ filef() {
 
 # run_one BIN OUT STDIN ARGS...: empty environment, so no RIPGREP_CONFIG_PATH and
 # no user-level git config or global gitignore can leak into either run.
-# STDIN is a file, or the word `closed` or `live` (see live_feed). The caller's `sink` says where stdout goes:
+# STDIN is a file, or the word `closed`, `live` (see live_feed), `fifo` (a named FIFO that a
+# background writer fills with `$fifo_data`, as `printf %b`), or `socket` or `tty` (a socket pair's
+# end holding `$fifo_data`, or a pty's slave, made by a python wrapper: see t_fifo, t_socket,
+# t_tty). The caller's `sink` says where stdout goes:
 # unset (a file), `full` or `head:N`.
 # OUT.code is written only after the binary has run, and the last run's files are
 # removed first. So if the directory or stdin cannot be set up, nothing stale is
@@ -144,7 +147,29 @@ run_one() {
     cmd=(env -i HOME="$work/home" PATH=/usr/bin:/bin ${extra_env:+"$extra_env"}
       "$bin" "${INJECT[@]}" "$@")
     if [ "$stdin" = live ]; then live_feed "$out" "${cmd[@]}"; exit; fi
-    if [ "$stdin" = closed ]; then exec <&-; else exec <"$stdin" || exit; fi
+    case $stdin in
+      closed) exec <&- ;;
+      fifo)
+        mkfifo "$out.fifo" || exit
+        printf '%b' "$fifo_data" >"$out.fifo" & # opens when the binary does
+        trap 'kill $! 2>/dev/null; rm -f "$out.fifo"' EXIT
+        exec <"$out.fifo" || exit ;;
+      socket | tty)
+        # Not a file: the wrapper makes the descriptor and execs the command with it as stdin.
+        cmd=(python3 -I -c 'import os, sys
+kind, data = sys.argv[1], sys.argv[2].encode().decode("unicode_escape").encode("latin-1")
+if kind == "socket":
+    import socket
+    a, b = socket.socketpair()
+    b.sendall(data)
+    b.close()
+    fd = a.fileno()
+else:
+    fd = os.openpty()[1]
+os.dup2(fd, 0)
+os.execvp(sys.argv[3], sys.argv[3:])' "$stdin" "$fifo_data" "${cmd[@]}") ;;
+      *) exec <"$stdin" || exit ;;
+    esac
     case ${sink:-file} in
       file) "${cmd[@]}" >"$out.stdout" 2>"$out.stderr"; echo $? >"$out.code" ;;
       full) : >"$out.stdout"; "${cmd[@]}" >/dev/full 2>"$out.stderr"; echo $? >"$out.code" ;;
@@ -290,6 +315,9 @@ t_head() { # N ARGS...: stdout is a pipe to `head -n N`
   compare /dev/null "$@"
 }
 t_closed() { compare closed "$@"; } # ARGS...: stdin is closed
+t_fifo() { local fifo_data=$1; shift; compare fifo "$@"; } # DATA ARGS...: stdin is a named FIFO
+t_socket() { local fifo_data=$1; shift; compare socket "$@"; } # DATA ARGS...: stdin is a socket
+t_tty() { local fifo_data=''; compare tty "$@"; } # ARGS...: stdin is a terminal (a pty)
 t_timed() { # ARGS...: like t, with the elapsed times of both stdouts normalised
   local timed=1
   compare /dev/null "$@"

@@ -336,8 +336,8 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
 Lean's `IO.FS.Metadata` has no device or inode number and its `FileType` has only `dir`,
 `file`, `symlink`, `other`. Measured on Linux with v4.35.0:
 
-- **Is stdin readable?** (rg searches stdin instead of `./` when stdin is a file, FIFO or
-  socket.) `metadata "/dev/stdin"` gives `file` for a file and `other` for both a pipe and
+- **Is stdin readable?** *Replaced by P12R.2b (session 136): `fstat` of descriptor 0 through the
+  shim (D-030).* (rg searches stdin instead of `./` when stdin is a file, FIFO or socket.) `metadata "/dev/stdin"` gives `file` for a file and `other` for both a pipe and
   `/dev/null`. `IO.FS.realPath "/dev/stdin"` fails for a pipe and returns `/dev/null` for
   `/dev/null`. Rule: readable if `file`, or if `other` and `realPath` fails.
 - **Is this file our own stdout?** (rg skips it.) Compare `realPath "/proc/self/fd/1"` with
@@ -830,8 +830,8 @@ bstr's `io.rs` (`for_byte_line`); the rgtests TESTING.md lists for these tasks; 
   (level and installed logger; `Core/Logger.lean`'s `init` installs rg's format). The IO
   modules of other crates log through it: `walk.rs:1998`, `:2011`, `:2014`,
   `gitignore.rs:409` (also for the ignore files `Dir.lean` reads: its `FileSystem IO` instance
-  logs, telling the `.git` and `commondir` reads apart by name), `cli/src/lib.rs:209` (with the
-  D-014 heuristic, a socket is logged as a FIFO until P12R.2b), `searcher/mod.rs:697`, `:702`,
+  logs, telling the `.git` and `commondir` reads apart by name), `cli/src/lib.rs:209` (with
+  `is_file`, `is_fifo` and `is_socket` from `fstat` since P12R.2b), `searcher/mod.rs:697`, `:702`,
   `:711`. Lines Rust logs from code the port keeps pure (globset, grep-regex, regex-automata,
   the searcher's strategy lines, `dir.rs`) stay unported, as do `hiargs.rs:1278`/`:1288`.
 - **Suggestions.** `find_similar_names` compares a Jaccard index with `0.4` in `f64`; the port
@@ -1039,7 +1039,7 @@ P11.15c and P11.15d (and a later merge) use it as built.
 - **One C file, flat bytes.** `c/leangrep_os.c` has five functions (`open`, `close`, `stat`
   and `lstat` as one with a flag, `realpath`, `read_dir`), each one libc call plus its error
   handling. P12R.2a (session 135) added a sixth, `read` (one `read(2)` of a descriptor,
-  retried on `EINTR`, the bytes it got; `Os.IO.readStdin`, see the last bullet). Paths come in as `ByteArray`s (`Os.encode`). Results that hold several values are
+  retried on `EINTR`, the bytes it got; `Os.IO.readStdin`, see the last bullet). P12R.2b (session 136) added a seventh, `fd_kind` (`fstat` of a descriptor: file, FIFO, socket or other; `Os.IO.stdinKind`), which replaces the D-014 stdin heuristic in `Cli.isReadableStdin`. Paths come in as `ByteArray`s (`Os.encode`). Results that hold several values are
   one `ByteArray` of fixed layout (stat: seven 8-byte little-endian words; read_dir: kind byte
   (0 to 3, or 4 for `d_type` unknown: P11.15d), name, NUL, per entry), and `Leangrep/Os/IO.lean` builds `IO.FS.Metadata`, `SystemTime` and
   the entry array from them, so no Lean object layout is written in C (a layout change in a

@@ -7662,3 +7662,35 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   so if `patternsFromStdin` moves to `readStdin`, the `withStdin` checks of
   `Tests/CliPattern.lean` (which replace the stream) would read the driver's real descriptor 0:
   they need the flag off around them, or another way in.
+
+### Session 136: 2026-11-22: P12R.2b Select a named FIFO on stdin as the implicit haystack
+
+- Picked P12R.2b (first unblocked in file order).
+- Found: the D-014 heuristic (`/dev/stdin` metadata `other` and `realPath` failing) happened to
+  call a pipe readable but logged a socket as a FIFO, and it is not what rg asks (`fstat`).
+- Did:
+  - `c/leangrep_os.c`: seventh function `leangrep_os_fd_kind` (`fstat` of a descriptor: 1 file,
+    5 FIFO, 6 socket, else the kind of `stat`). `Os.IO.stdinKind` maps it to `FdKind`.
+  - `Cli.isReadableStdin` (`Leangrep/Cli.lean`): closed-at-start and terminal checks as before,
+    then `stdinKind`; the `lib.rs:209` line now carries the real `is_socket`; an `fstat` error
+    logs `:196`. Header updated. D-014's stdin bullet marked replaced; D-030 gets the function.
+  - `scripts/difftest.sh`: stdin modes `fifo`, `socket`, `tty` (`t_fifo DATA`, `t_socket DATA`,
+    `t_tty`): a FIFO filled by a background writer; the socket pair and the pty slave come from a
+    `python3 -I` wrapper that `exec`s the command. 17 cases appended to
+    `testdata/diff/core-stdin-live.sh` (FIFO, socket, file, pipe, `/dev/null`, tty, closed stdin,
+    a named path, `--files`, `--debug`, all against rg). Self-test: 1 check (3 cases).
+- Checked: with the shim and Lean changes stashed, 5 of the 30 cases in that file fail (FIFO and
+  socket searches, the `--debug` line). The `--debug` stderr of a FIFO and a socket was compared
+  with rg's by hand: identical for `lib.rs:209`.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: exit 0, 52 suites, 453,154 passed, 0 failed, 3,077 skipped (unchanged).
+  - `scripts/difftest.sh`: exit 0; `difftest-selftest: 23 passed, 0 failed`, then
+    `difftest: 2642 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: the harness now needs `python3` and `mkfifo` for the new modes (python3 was
+  already needed by the generator scripts). `--debug` cases compare only whether stderr is empty
+  (D-015); the line text is covered by `test_stdin_log_line` for a pipe and `/dev/null` only.
+- Stubs: none. Performance notes: none.
+- Next: **P12R.2c** (line-buffered output at printer events; reuse `t_live`), then P12R.2d,
+  P12R.3 to P12R.6b. Q-19 is open; nothing waits on it.

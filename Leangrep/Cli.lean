@@ -8,15 +8,13 @@ Port of `ripgrep/crates/cli/src/lib.rs`: `is_readable_stdin`. Also here, because
 
 Deliberate differences from the Rust:
 
-- `is_readable_stdin` cannot ask for stdin's file type (Lean's metadata has no FIFO or socket
-  kind), so it uses the D-014 heuristic: readable if `/dev/stdin` is a `file`, or if it is
-  `other` and `realPath` fails on it (a pipe or socket; `/dev/null` and other devices resolve).
-  Linux only (D-014).
+- `is_readable_stdin` asks `fstat` of descriptor 0 for its file type (`Os.IO.stdinKind`, the
+  shim's `leangrep_os_fd_kind`, P12R.2b), as Rust does; Lean's metadata has no FIFO or socket
+  kind, which is why D-014's `/dev/stdin` heuristic stood before. Linux only (D-014).
 - Its `log::debug!` (`lib.rs:209`) is logged through the facade (`Log/IO.lean`, P11.18) with
-  what the heuristic found: `is_fifo` is true for a pipe or a socket, `is_socket` never.
-  -- ponytail: a socket is logged as a FIFO; P12R.2b's real file type fixes it.
+  the three flags found.
   Of Rust's two failure lines, `:184` (cloning the descriptor) has no counterpart, since the
-  heuristic clones nothing; `:196` (its metadata) is logged when `metadata` of `/dev/stdin`
+  heuristic clones nothing; `:196` (its metadata) is logged when `fstat` of descriptor 0
   fails. A terminal logs nothing, as in Rust (`imp` is not called).
 - `sanitize_standard_fds` cannot poll the descriptors before the runtime starts: by the time
   `main` runs, Lean's runtime (libuv) has put its own handles on every standard descriptor
@@ -61,26 +59,22 @@ def sanitizeStandardFds : IO Unit := do
 /-- `is_readable_stdin`: stdin is not a terminal and is a file, a FIFO or a socket, so rg
 searches it instead of `./` when given no paths. -/
 def isReadableStdin : IO Bool := do
-  let found (isFile isFifo : Bool) : IO Bool := do
-    let isReadable := isFile || isFifo
+  let found (isFile isFifo isSocket : Bool) : IO Bool := do
+    let isReadable := isFile || isFifo || isSocket
     Log.debug "grep_cli" "crates/cli/src/lib.rs" 209
       s!"for heuristic stdin detection on Unix, found that is_file={isFile}, \
-         is_fifo={isFifo} and is_socket=false, and thus concluded that \
+         is_fifo={isFifo} and is_socket={isSocket}, and thus concluded that \
          is_stdin_readable={isReadable}"
     return isReadable
   -- Rust sees the `/dev/null` of `sanitize_standard_fds`, a character device.
-  if ← closedAtStart 0 then return ← found false false
+  if ← closedAtStart 0 then return ← found false false false
   if ← (← IO.getStdin).isTty then return false
-  match ← (System.FilePath.metadata "/dev/stdin").toBaseIO with
+  match ← (Os.IO.stdinKind).toBaseIO with
   | .error err =>
     Log.debug "grep_cli" "crates/cli/src/lib.rs" 196
       s!"for heuristic stdin detection on Unix, could not get file metadata for stdin \
          (thus assuming stdin is not readable): {err}"
     return false
-  | .ok { type := .file, .. } => found true false
-  | .ok { type := .other, .. } =>
-    let resolved ← (IO.FS.realPath "/dev/stdin").toBaseIO
-    found false (resolved matches .error _)
-  | .ok _ => found false false
+  | .ok kind => found (kind == .file) (kind == .fifo) (kind == .socket)
 
 end Leangrep.Cli

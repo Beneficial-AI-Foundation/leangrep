@@ -547,7 +547,7 @@ script in a fake root with fixtures of its own), and one failing case per set-up
 each of which must exit 2 without reaching the case's next line or starting a search, and
 the live pipes of `t_live` (a search that must print what came in two writes; a stand-in that
 reads all of stdin before searching, which must fail as `LEANGREP` and stop the run with exit 2
-as `RG`). Its last line is
+as `RG`), and the stdin kinds of `t_fifo`, `t_socket` and `t_tty`. Its last line is
 `difftest-selftest: P passed, F failed`. Add a check there when the harness changes.
 
 ### What is compared
@@ -625,7 +625,8 @@ A case file is a bash script in `testdata/diff/`, sourced by `scripts/difftest.s
 | `t_closed ARGS...` | Like `t`, with stdin closed instead of `/dev/null`. |
 | `t_timed ARGS...` | Like `t`, but both stdouts go through one normaliser (`normalise` in the script, a `sed`) before they are compared. It replaces only the numbers of the two `--stats` lines `… seconds spent searching` and `… seconds total`, and the `secs`, `nanos` and `human` values of JSON duration objects, in both key orders (DECISIONS.md D-025); every other byte, such as `bytes printed` and the shape of each line, is still compared exactly. For every case with `--stats` or `--json`. Checked as P10R.1 checked the harness: with `LEANGREP` set to rg, `later-stats.sh` and the rgtest files pass three runs in a row, and a wrapper that appends a character to the `bytes searched` line fails 106 of its 112 cases. |
 | `t_stdin_timed FILE ARGS...` | `t_timed` with stdin read from `FILE`, as `t_stdin`. |
-| `t_live MODE CHUNK... -- ARGS...` | Like `t`, with stdin an anonymous pipe whose write end only the script holds (P12R.2a). It writes each `CHUNK` (`printf %b`) with a 50 ms pause between them. `close` then closes the pipe; `open` keeps it open and requires each binary to exit first: rg not doing so is a harness error (exit 2), leangrep not doing so a failure. Each run is bounded by `timeout 10`; stdout is a file. The pause only makes a split likelier: choose cases whose output does not depend on how the kernel joins the writes (or say why it is safe, as `core-stdin-live.sh` does). P12R.2b to P12R.2d reuse it. |
+| `t_live MODE CHUNK... -- ARGS...` | Like `t`, with stdin an anonymous pipe whose write end only the script holds (P12R.2a). It writes each `CHUNK` (`printf %b`) with a 50 ms pause between them. `close` then closes the pipe; `open` keeps it open and requires each binary to exit first: rg not doing so is a harness error (exit 2), leangrep not doing so a failure. Each run is bounded by `timeout 10`; stdout is a file. The pause only makes a split likelier: choose cases whose output does not depend on how the kernel joins the writes (or say why it is safe, as `core-stdin-live.sh` does). P12R.2c and P12R.2d reuse it. |
+| `t_fifo DATA ARGS...`, `t_socket DATA ARGS...`, `t_tty ARGS...` | Like `t`, with stdin a named FIFO filled by a background writer with `DATA` (`printf %b`), one end of a socket pair holding `DATA` (already closed at the other end), or a pty slave (P12R.2b). The socket and the pty are made by a `python3 -I` wrapper that `exec`s the command, since bash has neither. They decide whether `is_readable_stdin` searches stdin or `./`. |
 
 Anything else bash offers (`mkdir`, `ln -s`, variables) may be used between those calls; the
 work directory is `$dir`.
