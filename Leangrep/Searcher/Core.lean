@@ -12,7 +12,9 @@ Deliberate differences from Rust:
 - Definitions come in dependency order, not Rust's order: Lean needs a definition before its
   use.
 - Rust slices `&buf[a..b]` before calling the matcher or `lines`; here those calls get
-  `buf.extract a b`, a copy (PROGRESS.md "Sub-slice copies").
+  `buf.extract a b`, a copy (PROGRESS.md "Sub-slice copies"), except the two once per match,
+  `&buf[pos..]` in `findByLineFast` and `find`, which use the matcher's windows
+  (`findCandidateLineWindow`, `findWindow`; P12.8b) and get positions in `buf`.
 - Rust's `while` loops over lines become `for` loops with fuel `buf.size + 1`: each round
   consumes at least one byte, so the fuel never runs out first, and nothing is `partial`.
   `while let Some(line) = stepper.next_match(buf)` is `for line in stepper.matches buf`
@@ -120,12 +122,13 @@ private def shortestMatch (slice : ByteArray) : CoreM M S m (Option Nat) := do
   if c.hasExceededMatchLimit then return none
   liftMatcher (Matcher.shortestMatch c.matcher slice)
 
-/-- The next match in `slice`, which the multi-line strategy searches: none once the match
-limit is exceeded, and each match found is counted. -/
-def find (slice : ByteArray) : CoreM M S m (Option Match) := do
+/-- The next match in `slice[start..]`, searched as a haystack of its own (Rust passes
+`&slice[start..]`), as a range of `slice`: none once the match limit is exceeded, and each
+match found is counted. Only the multi-line strategy calls it. -/
+def find (slice : ByteArray) (start : Nat) : CoreM M S m (Option Match) := do
   let c ← get
   if c.hasExceededMatchLimit then return none
-  match ← liftMatcher (Matcher.find c.matcher slice) with
+  match ← liftMatcher (Matcher.findWindow c.matcher slice start) with
   | none => return none
   | some m => incrementCount; return some m
 
@@ -306,18 +309,16 @@ private def findByLineFast (buf : ByteArray) : CoreM M S m (Option Match) := do
   for _ in [0:buf.size + 1] do
     if pos ≥ buf.size then break
     if c.hasExceededMatchLimit then return none
-    -- ponytail: copies the rest of the buffer for every candidate line, quadratic in the
-    -- matches per buffer (every `buf.extract` given to the matcher is a copy, this one the
-    -- longest); a slice view in the `Matcher` methods (a proposal, Phase 12).
-    match ← liftMatcher (Matcher.findCandidateLine c.matcher (buf.extract pos buf.size)) with
+    -- Rust's `find_candidate_line(&buf[pos..])`, on a window: no copy of the rest.
+    match ← liftMatcher (Matcher.findCandidateLineWindow c.matcher buf pos) with
     | none => return none
     | some (.confirmed i) =>
-      let line := Lines.locate buf lineTerm ((Match.zero i).offset pos)
+      let line := Lines.locate buf lineTerm (Match.zero i)
       -- A match beyond the end of the buffer is not reported.
       if line.start == buf.size then pos := buf.size
       else return some line
     | some (.candidate i) =>
-      let line := Lines.locate buf lineTerm ((Match.zero i).offset pos)
+      let line := Lines.locate buf lineTerm (Match.zero i)
       if ← isMatch (buf.extract line.start line.end) then return some line
       pos := line.end
   return none

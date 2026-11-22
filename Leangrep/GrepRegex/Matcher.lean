@@ -12,6 +12,8 @@ Deliberate differences from Rust:
   two fields) are ported.
 - `try_find_iter` is not overridden: Rust's override is only faster (`Matcher.lean` header).
 - The `log::trace!` call is dropped.
+- `findWindow` and `findCandidateLineWindow` (not Rust's: `Matcher.lean` header) search with
+  `Input.haystackStart`, so look-around sees the window's start as the haystack's.
 -/
 namespace Leangrep.GrepRegex
 
@@ -85,6 +87,15 @@ def newLineMatcher (pattern : String) : Except Error RegexMatcher :=
 
 private def input (haystack : ByteArray) (pos : Nat) : Input := (Input.new haystack).setRange pos
 
+/-- The search of `haystack[start..]` as a haystack of its own, with offsets in `haystack`. -/
+private def window (haystack : ByteArray) (start : Nat) : Input :=
+  { (Input.new haystack).setRange start with haystackStart := start }
+
+private def candidateLine (m : RegexMatcher) (input : Input) : Option Matcher.LineMatchKind :=
+  match m.fastLineRegex with
+  | some re => (re.searchHalf input).map (.candidate ·.offset)
+  | none => (m.regex.searchHalf input).map (.confirmed ·.offset)
+
 end RegexMatcher
 
 instance : Matcher.Captures RegexCaptures where
@@ -104,8 +115,10 @@ instance : Matcher RegexMatcher RegexCaptures NoError where
     .ok ((m.regex.searchHalf (RegexMatcher.input haystack pos)).map (·.offset))
   nonMatchingBytes m := some m.nonMatchingBytes
   lineTerminator m := m.config.lineTerminator
-  findCandidateLine m haystack := .ok <| match m.fastLineRegex with
-    | some re => (re.searchHalf (Input.new haystack)).map (.candidate ·.offset)
-    | none => (m.regex.searchHalf (Input.new haystack)).map (.confirmed ·.offset)
+  findCandidateLine m haystack := .ok (m.candidateLine (Input.new haystack))
+  findWindow m haystack start :=
+    .ok ((m.regex.find (RegexMatcher.window haystack start)).map fun x => Match.new x.start x.end)
+  findCandidateLineWindow m haystack start :=
+    .ok (m.candidateLine (RegexMatcher.window haystack start))
 
 end Leangrep.GrepRegex

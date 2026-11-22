@@ -16,9 +16,10 @@ Deliberate differences from Rust:
   moves `pos` forward (a match to its end, an empty match one byte further, no match to the end
   of the slice).
 - `MultiLine`'s `last_match` is a value that `sink` takes and returns, not a field it mutates.
-- `MultiLine::find` searches a copy of `slice[pos..]`, as Rust searches `&slice[pos..]`, and
-  not `findAt` on the whole slice, which would see the bytes before `pos`: `^`, `\A` and `\b`
-  can match right after the previous match (D-025).
+- `MultiLine::find` searches the window `slice[pos..]` (`Matcher.findWindow`, P12.8b), as
+  Rust searches `&slice[pos..]`, and not `findAt` on the whole slice, which would see the
+  bytes before `pos`: `^`, `\A` and `\b` can match right after the previous match (D-025).
+  Until P12.8b it searched a copy, quadratic in the matches of one slice.
 -/
 namespace Leangrep.Searcher
 
@@ -147,10 +148,7 @@ private def sinkMatched (slice : ByteArray) (range : Match) : CoreM M S m Bool :
 
 /-- The next match in the rest of the slice, as a range of the whole slice. -/
 private def find (slice : ByteArray) : CoreM M S m (Option Match) := do
-  let pos := (← get).pos
-  -- ponytail: copies the rest of the slice for every search, quadratic in the matches of one
-  -- slice (PROGRESS.md "Sub-slice copies"); a slice view in the `Matcher` methods (Phase 12).
-  return (← Core.find (slice.extract pos slice.size)).map (·.offset pos)
+  Core.find slice (← get).pos
 
 /-- Advance the search position past `range`; one byte further if it is empty. -/
 private def advance (slice : ByteArray) (range : Match) : CoreM M S m Unit := do

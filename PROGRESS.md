@@ -110,6 +110,25 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   PR-8 describes the logical haystack bounds a view would need to preserve.
   Session 128: `ml_dense_4m` 9.43 s, 95.4% of 9,451 samples in the copy, 14.2 times
   `ml_dense_1m`; `one_every_line` 27.3% of 1,398; `one_dense_captures` 17.7%. PLAN.md P12.8b.
+  **Session 129 (P12.8b): the two per-match copies are gone.** `Matcher.findWindow` and
+  `findCandidateLineWindow` search `buf[pos..]` through `Input.haystackStart`;
+  `ml_dense_4m` 0.301 s (3.5 times `ml_dense_1m`'s 0.086), `one_every_line` 0.998 s. The
+  remaining copies are of one line (`isMatch`, the slow path, context lines) or once per
+  buffer, the notes below. Only the window's start moves; a window with its own end (a
+  matcher call on `buf[a..b]` with `b` short of the end) would need `Input` to carry it too.
+- **PikeVM 8 to 10% slower since P12.8b (session 129).** Passing `input.haystackStart` to
+  `LookMatcher.matches` in `epsilonClosureExplore` slows PikeVM-bound cases with no look state
+  at all (hyperfine, 8 runs, `-c -i Utf8Sequences one.txt`): 1.371 s before, 1.540 s with the
+  argument, 1.366 s with the same source but the call as before, 1.512 s with the call moved
+  into a `@[noinline]` helper. Back to back with `bench.sh` (two rounds each):
+  `tree_alternates` 1.467/1.410 before against 1.585/1.541, `one_literal_casei` 1.361/1.323
+  against 1.471/1.439, `one_no_literal` 2.764/2.664 against 2.853/2.817; `one_unicode_boundary`
+  (look states everywhere) unchanged, 4.337/4.268 against 4.352/4.238. The generated C of
+  `epsilonClosureExplore` is the same but for the call, and a perf profile has the same shape
+  (`copySlots`, untouched, 7% to 10%), so it looks like code placement in the C compiler's
+  output rather than work added. Not chased further (rule 6). Upgrade path: read the hot
+  loop's machine code, or keep a second `epsilonClosureExplore` for `haystackStart = 0`; P12.11
+  and P12.12 replace most of these cases' PikeVM time anyway. Marker: none (no shortcut).
 - **Line copies, and one buffer copy per search (P1.6, P10R.3).** `SinkMatch.bytes` and
   every `SinkContext.bytes` are copies of a line out of the buffer. The line buffer itself is
   kept between searches since P10R.3, because its size changes the results (it was listed
@@ -119,13 +138,14 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   out of the worker for the search, and the slice view of the note above. Markers:
   `Leangrep/Searcher/Sink.lean` (`SinkMatch.bytes`), `Leangrep/Core/Search.lean` (`search`).
   P12.1: not visible (as the note above). PLAN.md P12.8. Session 128: still not visible
-  apart from the note above's copy; P12.8b.
+  apart from the note above's copy; P12.8b. Session 129: unchanged by P12.8b, not planned.
 - **Line buffer copies (P5.6).** `LineBuffer.fill` gets each read as a new `ByteArray` from
   the `Reader` and copies it into the buffer (`copySlice`), and `buffer` returns a copy
   (`extract`) of the unconsumed lines; Rust reads into the buffer's free space and lends a
   slice. Upgrade path: a `Reader` method that writes into a given buffer, and the slice view
   of "Sub-slice copies". Markers: `Leangrep/Searcher/LineBuffer.lean` (`buffer`, `fill`).
-  P12.1: not visible. PLAN.md P12.8. Session 128: not visible; P12.8b.
+  P12.1: not visible. PLAN.md P12.8. Session 128: not visible; P12.8b. Session 129:
+  unchanged by P12.8b (the reader's buffer is the haystack the windows index), not planned.
 - **Output held per file (P1.6).** The printer's output for a file is written to stdout only
   after that file's search ends (D-005), so memory grows with one file's output and a long
   stdin stream prints nothing until its end. Upgrade path in D-005 (a flushing wrapper sink
@@ -7262,3 +7282,56 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     short group re-made it). CLAUDE.md's `bench.sh` row names `-t` and `-P`. The timeout paths
     rechecked at the committed script: `-t 1 tree_alternates_casei` and `-t 0.002 one_miss`
     print `TIMEOUT` and exit 1.
+
+### Session 129: 2026-11-22: P12.8b Searcher haystack windows (PR-8's bounded view)
+
+- Did:
+  - `RegexAutomata/Util/Search.lean`: `Input.haystackStart` (default 0), the logical
+    haystack's start; offsets stay those of the backing array. `Util/Look.lean`: the
+    assertions that look back take `start` (default 0): `pos == start`, `pos > start`,
+    `decodeLast haystack start pos`. Read by the PikeVM's look test, `Start.Config.
+    fromInputForward` and `RegexInfo.isImpossible` (`input.start > haystackStart`); the DFA
+    searches assume 0 (header). The end is not windowed: both callers search to the end of
+    the buffer (PR-8 asked for bounds; recorded in the "Sub-slice copies" note).
+  - `Matcher.lean`: `findWindow` and `findCandidateLineWindow`, not Rust's, search
+    `haystack[start..]` as a haystack of its own with offsets in `haystack`; their defaults
+    copy, so other matchers answer as before. `GrepRegex/Matcher.lean` overrides both with
+    `Input.haystackStart`. No `Api.lean` changed.
+  - `Searcher/Core.lean`: `findByLineFast` calls `findCandidateLineWindow buf pos`, `find`
+    takes `(slice, start)` and calls `findWindow`; `Searcher/Glue.lean`'s `MultiLine.find`
+    passes the position. Both `ponytail:` markers gone; headers say what changed.
+  - Tests (suite `grep-regex`): `windowFresh`, 16 explicit checks (`\A`, `^`, `\b`, ASCII
+    `\b`, `\B`, `-w`, `$` at a window's start against `findAt` from the same position, D-025;
+    offsets; the end; `\b` with `é` split at the window's edge; a candidate and a confirmed
+    line). `windowBoundary`: 12 fixed-seed haystacks × 29 matchers × every start, both window
+    methods against `CopyMatcher` (the class's copying defaults). `windowSearches`: 40
+    haystacks × 29 matchers × 9 searcher configurations (P12.6's six, multi-line invert with
+    context, binary quit, binary convert multi-line without line numbers) = 10,440
+    `KitchenSink` outputs (offsets printed per line) against `CopyMatcher`. Haystacks are made
+    of ASCII, `\n`, `\r\n`, lone `\r`, `é`, its bytes alone, `0xFF` and NUL; matchers with a
+    line terminator, without one (multi-line), CRLF, `-w`. My own expected candidate offset
+    was wrong once (11, not 10: the half match ends after `foo`). Mutations: a window built
+    with `haystackStart := 0`, 1,282 failures; `decodeLast` from 0 in the three Unicode looks,
+    174.
+- Measured (`scripts/bench.sh -n 3 -t 300`, binary sha256 `0cd14bc5767a6083`, copied to
+  `.lake/bench/p129/leangrep-new`; corpus hashes as session 128, `gen` `9c05e78d0fa59f49` since
+  session 128's follow-up; all 44 cases `ok`, exit 0; raw times in
+  `.lake/bench/p129/matrix.txt`): `ml_dense_1m` 0.086 s (session 128: 0.666), `ml_dense_4m`
+  0.301 s (9.430; 3.5 times `ml_dense_1m`), `one_every_line` 0.998 s (1.382),
+  `one_dense_captures` 0.181 (0.182), `one_dense` 0.046 (0.051), `one_multiline` 0.026 (0.028).
+  A first run of the three target cases alone: 0.085, 0.296, 0.968 s.
+- Regression: PikeVM-bound cases with no look state are 8 to 10% slower (new Performance note,
+  with back-to-back numbers and the variants tried: same C but for the call, so code placement
+  is the likely cause). Kept: correctness first (rule 6).
+- Tests (final tree, the binary above):
+  - `lake build`: `Build completed successfully (390 jobs).`
+  - `lake test`: exit 0, 52 suites, 386,470 passed, 0 failed, 3,077 skipped, no `FAIL` line
+    (session 128: 365,922); `grep-regex: 21047 passed, 0 failed, 0 skipped` (was 499).
+  - `scripts/difftest.sh`: `difftest: 2601 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P12.8b. Not windowed (not hot): the per-line copies, the line buffer's
+  copies, the window's end.
+- Stubs: none. Performance notes: "Sub-slice copies" closed for the two per-match copies; new
+  "PikeVM 8 to 10% slower since P12.8b".
+- Next: **P12.9** (ASCII paths for Unicode predicates). P12.11 and P12.13 wait for PR-9 and
+  PR-10 (Q-17, Q-18); Q-11 and Q-15 are still open.

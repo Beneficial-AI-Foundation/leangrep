@@ -120,7 +120,8 @@ def new : Config := {}
 
 /-- `from_input_forward`: the byte just before the search, if any. -/
 def fromInputForward (input : Input) : Config :=
-  let lookBehind := if input.start == 0 then none else input.haystack[input.start - 1]?
+  let lookBehind :=
+    if input.start == input.haystackStart then none else input.haystack[input.start - 1]?
   { lookBehind, anchored := input.getAnchored }
 
 /-- `from_input_reverse`: the byte just after the search, if any. -/

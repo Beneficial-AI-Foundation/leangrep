@@ -578,7 +578,8 @@ def matcherCandidateLines : TestM Unit := do
     (isCandidate (okNE (Leangrep.Matcher.findCandidateLine m "afoo ".toUTF8)))
 
 /-- The searcher's output through `KitchenSink`, or the error. -/
-def searchOut (cfg : Searcher.Config) (m : RegexMatcher) (haystack : ByteArray) : String :=
+def searchOut {Mt Ct Et : Type} [Leangrep.Matcher Mt Ct Et] [ToString Et]
+    (cfg : Searcher.Config) (m : Mt) (haystack : ByteArray) : String :=
   match cfg.build.searchSlice m haystack Tests.SearcherUtil.KitchenSink.new (m := Id) with
   | .ok sink => String.fromUTF8? sink.out |>.getD s!"{sink.out.data}"
   | .error err => s!"error: {err}"
@@ -643,6 +644,138 @@ def innerLiterals : TestM Unit := do
     (okNE (Leangrep.Matcher.findCandidateLine m (bs "zz\nafoo\n")))
     (some (LineMatchKind.candidate 7))
 
+/-! ## Haystack windows (P12.8b)
+
+`findWindow` and `findCandidateLineWindow` search `haystack[start..]` as a haystack of its own
+without copying it. Each is compared with the `Matcher` class's copying default, through
+`CopyMatcher`, at the matcher boundary and through whole searches. -/
+
+/-- `RegexMatcher` with the class's copying defaults for the two window methods. -/
+structure CopyMatcher where
+  inner : RegexMatcher
+
+instance : Leangrep.Matcher CopyMatcher RegexCaptures NoError where
+  findAt m := Leangrep.Matcher.findAt m.inner
+  newCaptures m := Leangrep.Matcher.newCaptures m.inner
+  captureCount m := Leangrep.Matcher.captureCount m.inner
+  captureIndex m := Leangrep.Matcher.captureIndex m.inner
+  capturesAt m := Leangrep.Matcher.capturesAt m.inner
+  shortestMatchAt m := Leangrep.Matcher.shortestMatchAt m.inner
+  nonMatchingBytes m := Leangrep.Matcher.nonMatchingBytes m.inner
+  lineTerminator m := Leangrep.Matcher.lineTerminator m.inner
+  findCandidateLine m := Leangrep.Matcher.findCandidateLine m.inner
+
+def windowFind (m : RegexMatcher) (h : String) (start : Nat) : Option (Nat × Nat) :=
+  (okNE (Leangrep.Matcher.findWindow m h.toUTF8 start)).map fun x => (x.start, x.end)
+
+def windowFindAt (m : RegexMatcher) (h : String) (pos : Nat) : Option (Nat × Nat) :=
+  (okNE (Leangrep.Matcher.findAt m h.toUTF8 pos)).map fun x => (x.start, x.end)
+
+/-- Anchors and word boundaries see the window's start as the haystack's (D-025), where
+`findAt` from the same position sees the bytes before it. -/
+def windowFresh : TestM Unit := do
+  let nl := B.lineTerminator (some '\n'.toUInt8)
+  checkEq "window \\A" (windowFind (built B r"\Aa") "ba" 1) (some (1, 2))
+  checkEq "window \\A findAt" (windowFindAt (built B r"\Aa") "ba" 1) none
+  checkEq "window ^" (windowFind (built B "^a") "ba" 1) (some (1, 2))
+  checkEq "window \\b" (windowFind (built B r"\ba") "ba" 1) (some (1, 2))
+  checkEq "window \\b findAt" (windowFindAt (built B r"\ba") "ba" 1) none
+  checkEq "window ascii \\b" (windowFind (built B r"(?-u:\b)a") "ba" 1) (some (1, 2))
+  checkEq "window \\B" (windowFind (built B r"\Ba") "ba" 1) none
+  checkEq "window \\B findAt" (windowFindAt (built B r"\Ba") "ba" 1) (some (1, 2))
+  checkEq "window word" (windowFind (built { config.word := true } "a") "ba" 1) (some (1, 2))
+  checkEq "window $" (windowFind (built B "a$") "aa" 1) (some (1, 2))
+  checkEq "window offsets" (windowFind (built B "b") "abab" 2) (some (3, 4))
+  checkEq "window at the end" (windowFind (built B "") "ab" 2) (some (2, 2))
+  checkEq "window none" (windowFind (built B "a") "ab" 1) none
+  -- The Unicode `\b` decodes nothing before the window: `é` split at its second byte.
+  checkEq "window split scalar"
+    ((okNE (Leangrep.Matcher.findWindow (built B r"\b") (ByteArray.mk #[0xC3, 0xA9, 0x61]) 1)).map
+      fun x => (x.start, x.end))
+    (some (2, 2))
+  checkEq "window candidate line"
+    (okNE (Leangrep.Matcher.findCandidateLineWindow (built nl r"\wfoo\s") "afoo \nafoo\n".toUTF8 6))
+    (some (LineMatchKind.candidate 10))
+  checkEq "window confirmed line"
+    (okNE (Leangrep.Matcher.findCandidateLineWindow (built nl "foo") "foo\nfoo".toUTF8 4))
+    (some (LineMatchKind.confirmed 7))
+
+/-- The pieces fixed-seed haystacks are made of: ASCII, line terminators, `é`, its bytes
+alone, an invalid byte, and NUL (the binary byte). -/
+def windowPieces : Array ByteArray :=
+  #["f".toUTF8, "o".toUTF8, "foo".toUTF8, " ".toUTF8, "\n".toUTF8, "\r\n".toUTF8, "\r".toUTF8,
+    "é".toUTF8, ByteArray.mk #[0xC3], ByteArray.mk #[0xA9], ByteArray.mk #[0xFF], "x".toUTF8,
+    "afoo ".toUTF8, ByteArray.mk #[0]]
+
+def windowHaystack (g : Rng) : ByteArray × Rng := Id.run do
+  let (n, g) := g.below 16
+  let mut g := g
+  let mut h := ByteArray.empty
+  for _ in [0:n] do
+    let (i, g') := g.below windowPieces.size
+    g := g'
+    h := h ++ windowPieces[i]!
+  return (h, g)
+
+/-- Matchers with a line terminator (the candidate-line path), without one (the multi-line
+path), with CRLF, and `-w`. -/
+def windowMatchers : Array (String × RegexMatcher) := Id.run do
+  let nl := B.lineTerminator (some '\n'.toUInt8)
+  let mut ms := #[]
+  for p in [r"\wfoo\s", "foo", "^foo", r"\Afoo", r"\bfo", r"\Bo", "o$", r"(?-u:\b)f",
+      r"é\b", r"\w+", "", "(?m)^$", r"\b\w{2}\b"] do
+    ms := ms.push (s!"nl {p}", built nl p)
+  for p in ["foo\n", "\n^f", r"\A.", r"\b\w", "o\nf", "(?s).", "^", r"\B", "x?", r"\s+$",
+      r"(?-u:\B)"] do
+    ms := ms.push (s!"no terminator {p}", built B p)
+  for p in ["^f", "o$", r"\wfoo\s"] do
+    ms := ms.push (s!"crlf {p}", built (B.crlf true) p)
+  for p in ["foo", "é"] do
+    ms := ms.push (s!"word {p}", built { nl with config.word := true } p)
+  return ms
+
+/-- At every start of fixed-seed haystacks, both window methods against the copying ones. -/
+def windowBoundary : TestM Unit := do
+  let mut g : Rng := ⟨8128⟩
+  for _ in [0:12] do
+    let (h, g') := windowHaystack g
+    g := g'
+    for (name, m) in windowMatchers do
+      let c : CopyMatcher := ⟨m⟩
+      for start in [0:h.size + 1] do
+        checkEq s!"window find {name} {h.data} {start}"
+          (okNE (Leangrep.Matcher.findWindow m h start))
+          (okNE (Leangrep.Matcher.findWindow c h start))
+        checkEq s!"window candidate {name} {h.data} {start}"
+          (okNE (Leangrep.Matcher.findCandidateLineWindow m h start))
+          (okNE (Leangrep.Matcher.findCandidateLineWindow c h start))
+
+/-- Whole searches with the windows and with copies: P12.6's six configurations, binary
+detection (quit and convert, NUL is a piece), and line numbers off. The sink prints every
+line with its absolute offset, so offsets are compared through the sink too. -/
+def windowSearches : TestM Unit := do
+  let mut g : Rng := ⟨4096⟩
+  for _ in [0:40] do
+    let (h, g') := windowHaystack g
+    g := g'
+    for (name, m) in windowMatchers do
+      let lineTerm := (Leangrep.Matcher.lineTerminator m).getD default
+      let cfgs : List (String × Searcher.Config) := [
+        ("plain", { lineTerm }),
+        ("invert", { lineTerm, invertMatch := true }),
+        ("context", { lineTerm, beforeContext := 1, afterContext := 1 }),
+        ("max 1", { lineTerm, maxMatches := some 1 }),
+        ("passthru", { lineTerm, passthru := true }),
+        ("multi-line", { lineTerm, multiLine := true }),
+        ("multi-line invert context",
+          { lineTerm, multiLine := true, invertMatch := true, afterContext := 1 }),
+        ("binary quit", { lineTerm, binary := .quit 0 }),
+        ("binary convert multi-line",
+          { lineTerm, multiLine := true, binary := .convert 0, lineNumber := false })]
+      for (cname, cfg) in cfgs do
+        checkEq s!"window search {name} ({cname}) {h.data}"
+          (searchOut cfg m h) (searchOut cfg (CopyMatcher.mk m) h)
+
 def run : TestM Unit := do
   astVarious
   stripVarious
@@ -673,5 +806,8 @@ def run : TestM Unit := do
   literalCaseInsensitiveAlternation
   matcherCandidateLines
   innerLiterals
+  windowFresh
+  windowBoundary
+  windowSearches
 
 end Tests.GrepRegex

@@ -12,6 +12,12 @@ Deliberate differences from Rust:
 - Haystacks are `ByteArray`s and play the role of Rust's `&[u8]`: a caller that searches a
   sub-slice passes a copy (`extract`), because the slice's ends are the haystack's ends for
   anchors and word boundaries. See the performance note in PROGRESS.md.
+- Two methods Rust does not have, `findWindow` and `findCandidateLineWindow` (P12.8b, PR-8),
+  search the suffix `haystack[start..]` as the whole haystack without copying it, for the
+  searcher's two calls on `&buf[pos..]` (the multi-line `find` and the candidate-line path,
+  once per match: copying there was quadratic). Their defaults copy, so a matcher that does
+  not override them answers as before; `RegexMatcher` overrides both with a window of its
+  regex's `Input`. Only the start moves: both calls search to the end of the buffer.
 - `Matcher`'s associated types are the class's `outParam`s `Caps` and `Err`. Its fields are
   the required methods (`findAt`, `newCaptures`) and the methods ripgrep's matchers override,
   with Rust's defaults. The other provided methods are functions after the class, so no
@@ -208,6 +214,18 @@ class Matcher (M : Type) (Caps : outParam Type) (Err : outParam Type) where
   /-- A confirmed or candidate matching line, or none (never a false negative). -/
   findCandidateLine : M → ByteArray → Except Err (Option LineMatchKind) :=
     fun m haystack => (shortestMatchAt m haystack 0).map (·.map .confirmed)
+  /-- `find` on the haystack `haystack[start..]`, the bytes before `start` unseen (Rust's
+  `find(&haystack[start..])`), with offsets in `haystack`. By default it searches a copy. -/
+  findWindow : M → ByteArray → Nat → Except Err (Option Match) :=
+    fun m haystack start =>
+      (findAt m (haystack.extract start haystack.size) 0).map (·.map (·.offset start))
+  /-- `findCandidateLine` on `haystack[start..]` (Rust's `find_candidate_line(&buf[start..])`),
+  with positions in `haystack`. By default it searches a copy. -/
+  findCandidateLineWindow : M → ByteArray → Nat → Except Err (Option LineMatchKind) :=
+    fun m haystack start =>
+      (findCandidateLine m (haystack.extract start haystack.size)).map (·.map fun
+        | .confirmed i => .confirmed (i + start)
+        | .candidate i => .candidate (i + start))
 
 namespace Matcher
 

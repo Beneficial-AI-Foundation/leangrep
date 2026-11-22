@@ -310,7 +310,7 @@ partial def epsilonClosureExplore (self : PikeVM) (input : Input) (pos off n sps
       nextTable := copySlots st.currTable off st.nextTable (sid.asUsize * sps) n }
   | .look look next =>
     let st := { st with nextSet := st.nextSet.add sid }
-    if !self.nfa.lookMatcher.matches look input.haystack pos then st
+    if !self.nfa.lookMatcher.matches look input.haystack pos input.haystackStart then st
     else self.epsilonClosureExplore input pos off n sps st next
   | .union alternates =>
     if h : 0 < alternates.size then

@@ -3798,7 +3798,7 @@ case against rg, using the existing timed-output normalization for JSON.
   `one_unicode_boundary`, 4.28 s); no selective literal (`tree_no_literal` 2.86 s, PikeVM 97%);
   parents' ignore files re-read per root (53% of `walk_many_roots`).
 
-### P12.8b `[ ]` Searcher haystack windows (PR-8's bounded view)
+### P12.8b `[x]` Searcher haystack windows (PR-8's bounded view)
 
 The approved PR-8 (A-19). `MultiLine.find` (`Searcher/Glue.lean`) copies the rest of the
 buffer for every match, and `findByLineFast` (`Searcher/Core.lean`) the rest of the buffer for
@@ -3820,6 +3820,12 @@ copy under `findByLineFast`; `one_dense_captures` 17.7%.
   `ml_dense_1m` (`scripts/bench.sh -n 3 ml_dense`, both `ok`); `one_every_line` at most
   1.10 s; every bench case `ok`. Cache reuse is not part of it (4.1% of `one_every_line` is
   `createCache`; not planned).
+- **Done in session 129** (2026-11-22). `Input.haystackStart` and the look assertions' `start`;
+  `Matcher.findWindow` and `findCandidateLineWindow` with copying defaults, overridden by
+  `RegexMatcher`; the searcher's two per-match copies replaced. Only the start is windowed
+  (both callers search to the buffer's end). `ml_dense_1m` 0.086 s, `ml_dense_4m` 0.301 s,
+  `one_every_line` 0.998 s, all 44 cases `ok`; 20,548 new checks in `grep-regex`. PikeVM-bound
+  cases with no look state became 8 to 10% slower (PROGRESS.md Performance notes).
 
 ### P12.9 `[ ]` ASCII paths for Unicode predicates: startup and word boundaries
 

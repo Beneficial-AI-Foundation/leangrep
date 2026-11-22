@@ -1492,6 +1492,8 @@ profile exercises that path without printer output proportional to the file.
   UTF-8 at view edges, CRLF, binary detection and the offset translation through the sink.
   Measure the dense multiline and every-line cases before adding wider reader or sink
   changes. Cache reuse is a separate experiment.
+- Done in P12.8b (session 129): the logical start only (`Input.haystackStart`), since both
+  callers search to the end of the buffer; the end stays the backing array's.
 
 ### PR-9 A prefilter for several needles: aho-corasick's packed Rabin-Karp (2026-11-22, session 128, status: proposed, asked as Q-17)
 

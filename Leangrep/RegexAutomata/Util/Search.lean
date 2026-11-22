@@ -18,6 +18,10 @@ Deliberate differences from Rust:
 - Methods that mutate a `PatternSet` return the new set first, then the Rust result.
 - `Anchored::pattern()` is `Anchored.pattern?`: the name `Anchored.pattern` is the constructor.
 - `MatchError` holds its kind directly; Rust boxes it.
+- `Input.haystackStart` (P12.8b, PR-8) makes `haystack[haystackStart..]` the haystack for
+  look-around, with offsets still those of `haystack`: Rust's search of the sub-slice
+  `&haystack[start..]` without copying it. Only `meta`'s path (the PikeVM, `Start.config`,
+  `RegexInfo.isImpossible`) reads it; the DFA searches assume it is 0.
 -/
 namespace Leangrep.RegexAutomata
 
@@ -79,6 +83,9 @@ structure Input where
   span : Span
   anchored : Anchored
   earliest : Bool
+  /-- The logical haystack's start: look-around treats it as the start of the haystack and
+  never looks before it (not Rust's; see the module header). -/
+  haystackStart : Nat := 0
   deriving Inhabited
 
 namespace Input
