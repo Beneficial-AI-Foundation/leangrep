@@ -7491,8 +7491,16 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     `[z-a]`, a subdirectory's `.ignore`, `-trust`, `-g`, `-U`), the ported targets' lines equal
     to what rg 15.2.0 printed for the same arguments; `test_stdin_log_line`: the test driver runs
     itself with `LEANGREP_TEST_STDIN_LOG` set (a 5-line branch in `Tests/Main.lean`) with stdin a
-    pipe and `/dev/null`. Mutation: the FIFO flag forced to false, 1 failure. Compared by hand
-    with rg: stdin a regular file (`is_file=true`) and closed (all false).
+    pipe and `/dev/null`. Mutation: the FIFO flag forced to false, 1 failure.
+- Compared by hand with rg 15.2.0, after the advisor's review: stdin a regular file
+  (`is_file=true`, same line), `/dev/null` (all false), a terminal under `script` (no line on
+  either); `printf hit | BIN --trace hit -` (no `mod.rs:7xx` line from the port; rg prints only
+  the pure `:762`); the fixture test's exact argv (`hit ./`, `-g m.rs -g !a.txt`) with
+  `--no-ignore-parent`, identical lines; a linked git worktree (`.git` a file), whose
+  `gitignore.rs:409` lines (`./.gitignore` and `<gitdir>/../../info/exclude`) and walk lines are
+  identical, so the `.git`/`commondir` filter holds. Closed stdin (`<&-`): the all-false line
+  on both, as `sanitize_standard_fds` makes it `/dev/null`.
+- Final tree after the follow-up: the four commands give the same counts as below.
 - Seen on rg 15.2.0: with the fixture and `--no-mmap --sort path`, the stderr lines of the ported
   targets are identical to the port's for six argument lists; rg also prints `mod.rs:762` and
   `core.rs:67` (pure searcher), globset, grep-regex and `hiargs.rs:1278`/`:1288` lines, not ported.

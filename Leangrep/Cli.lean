@@ -14,9 +14,9 @@ Deliberate differences from the Rust:
 - Its `log::debug!` (`lib.rs:209`) is logged through the facade (`Log/IO.lean`, P11.18) with
   what the heuristic found: `is_fifo` is true for a pipe or a socket, `is_socket` never.
   -- ponytail: a socket is logged as a FIFO; P12R.2b's real file type fixes it.
-  Rust's two failure lines (`:184`, cloning the descriptor, and `:196`, its metadata) have no
-  counterpart: the heuristic clones nothing, and a failed `metadata` of `/dev/stdin` is logged
-  as `:196` is. A terminal logs nothing, as in Rust (`imp` is not called).
+  Of Rust's two failure lines, `:184` (cloning the descriptor) has no counterpart, since the
+  heuristic clones nothing; `:196` (its metadata) is logged when `metadata` of `/dev/stdin`
+  fails. A terminal logs nothing, as in Rust (`imp` is not called).
 - `sanitize_standard_fds` cannot poll the descriptors before the runtime starts: by the time
   `main` runs, Lean's runtime (libuv) has put its own handles on every standard descriptor
   that was closed. Those are close-on-exec, which an inherited descriptor never is, so

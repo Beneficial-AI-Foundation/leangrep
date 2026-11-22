@@ -27,6 +27,10 @@ Run everything from the repository root.
   with `LEAN_ABORT_ON_PANIC=1` (Lake cannot set a variable for it), and the runtime then aborts
   at the first panic: a message and backtrace on stderr, exit code 134, and no summary line for
   the suite that was running.
+- A test that needs a stdin of its own runs the driver again with a variable set: with
+  `LEANGREP_TEST_STDIN_LOG`, `Tests/Main.lean` only logs `Cli.isReadableStdin`'s line and exits
+  (`flags-parse`'s `test_stdin_log_line`, P11.18). `test_facade_log_lines` changes the current
+  directory with `IO.Process.setCurrentDir` and puts it back in a `finally`.
 - `Tests.Rng` (in `Tests/Harness.lean`) is a fixed-seed SplitMix64 generator for property
   tests: `let (x, g) := g.below n`. Same seed, same inputs on every run.
 - A skip is never a pass. PLAN.md says for each task which skips may remain.

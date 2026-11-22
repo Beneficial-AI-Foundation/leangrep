@@ -2697,7 +2697,8 @@ runs a case (`env -i`, empty `HOME`, `-j1 --no-mmap`, stdin `/dev/null` unless s
     `Haystack.lean`'s header sentence on the dropped `log::debug!` goes.
   - `Core/Flags/Defs.lean`: `debug` and `trace` set `logging` (`.debug`, `.trace`);
     `supported := true`; the `STUB` markers go.
-  - Not ported (D-027): the log lines of every other crate (grep-cli's `is_readable_stdin`,
+  - Not ported (D-027; P11.18 later ported the IO modules' lines): the log lines of every
+    other crate (grep-cli's `is_readable_stdin`,
     ignore's walker and gitignore reader, globset, the searcher, the printers, grep-regex,
     regex-automata). The pure core cannot write to stderr (D-005); the IO modules of other
     crates would need a logging facade below `core`, Rust's `log` crate (DECISIONS.md PR-5,

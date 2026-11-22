@@ -242,11 +242,12 @@ def test_log_lines : TestM Unit := do
   Logger.setMaxLevel .warn
 
 /-- The log lines of the crates below `core` (P11.18: the walker, the gitignore reader, the
-searcher), through `Core.main` in a fixture directory: what rg 15.2.0 printed for the same
-arguments and files (session 132; run with `--no-mmap --sort path -j1`, stdin `/dev/null`),
+searcher), through `Core.main` with the fixture directory as the current directory: what rg
+15.2.0 printed for the same arguments and files (session 132, with `-j1 --no-mmap` added),
 keeping only the lines of the ported targets. rg also logs globset, grep-regex, `dir.rs`,
 `hiargs.rs:1278`/`:1288` and the pure searcher's lines (`mod.rs:762`, `core.rs:67`), which the
-port does not (D-027). `./` is given as the path so that stdin is not looked at. -/
+port does not (D-027). `./` is given as the path so that stdin is not looked at;
+`--no-ignore-global` and `--no-ignore-parent` keep the machine's ignore files out. -/
 def test_facade_log_lines : TestM Unit := do
   let td ← IO.FS.createTempDir
   let write (rel contents : String) : IO Unit := IO.FS.writeFile (td / rel) contents
@@ -264,7 +265,7 @@ def test_facade_log_lines : TestM Unit := do
   let cwd ← IO.currentDir
   IO.Process.setCurrentDir td
   let run (args : List String) : IO String := do
-    let (_, _, err) ← capture (["--no-config", "--no-ignore-global", "--sort", "path"] ++ args)
+    let (_, _, err) ← capture (["--no-config", "--no-ignore-global", "--no-ignore-parent", "--sort", "path"] ++ args)
     let keep (l : String) :=
       ["|grep_cli|", "|ignore::", "|grep_searcher"].any fun t => (l.splitOn t).length > 1
     return "\n".intercalate ((err.splitOn "\n").filter keep)
@@ -329,7 +330,7 @@ def test_facade_log_lines : TestM Unit := do
 /-- `is_readable_stdin`'s line (`cli/src/lib.rs:209`) for a pipe and for `/dev/null`, as rg
 15.2.0 prints it (session 132). The test driver runs itself with `LEANGREP_TEST_STDIN_LOG` set
 (`Tests/Main.lean`), which only calls `Cli.isReadableStdin` at `--debug`. A regular file, a
-closed stdin and a terminal were compared by hand (PROGRESS.md session 132). -/
+closed stdin and a terminal (no line) were compared with rg by hand (PROGRESS.md session 132). -/
 def test_stdin_log_line : TestM Unit := do
   let line (fifo : Bool) :=
     s!"rg: DEBUG|grep_cli|crates/cli/src/lib.rs:209: for heuristic stdin detection on Unix, \

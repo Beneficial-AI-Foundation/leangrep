@@ -16,7 +16,9 @@ Deliberate differences from Rust:
   searcher disagree on the line terminator, or with a heap limit of 0, fails there with another
   error message. The command line cannot make either (`HiArgs` sets both from one flag).
 - `search_file_maybe_path`'s `log::trace!` lines (`mod.rs:697`, `:702`, `:711`) are logged
-  through the facade (`Log/IO.lean`, P11.18), the path as `{:?}` of an `Option<&Path>`. The
+  through the facade (`Log/IO.lean`, P11.18), the path as `{:?}` of an `Option<&Path>`. `:702`
+  is logged before the file is read (the read is in `searchReaderWith`); Rust logs it after,
+  so on a read error the port writes one line more. The
   lines of `search_reader` and `search_slice` (`:747` to `:792`) and of `core.rs` are in the
   pure searcher and are not logged (D-005).
 - An I/O error is returned as its message (`SinkError`, D-005), not thrown.
