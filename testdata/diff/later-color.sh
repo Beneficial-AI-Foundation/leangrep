@@ -127,9 +127,27 @@ t --colors 'match:fg' needle README.md
 t needle README.md --colors
 t needle README.md --color
 
-# rgtest!(r428_color_context_path), without its `--hyperlink-format=`: the flag is skip tier
-# (SCOPE.md) and rejected whatever its value, so the test itself is not ported (TESTING.md).
+# rgtest!(r428_color_context_path) without its `--hyperlink-format=` (P11.2); the test as
+# written is in rgtest-regression.sh since P11.17.
 scratch
 file sherlock 'foo
 bar'
 t -A1 -H --no-heading -N --colors=match:none --color=always foo
+# --hyperlink-format: the empty value and `none`, joined or separate, with colour and --vimgrep,
+# the last occurrence winning, and in a configuration file. `None` is rg's parse error and the
+# port's rejection (exit 2 both). Other aliases (`default`) stay rejected: TESTING.md's known
+# divergences.
+t --hyperlink-format= foo
+t --hyperlink-format=none foo
+t --hyperlink-format none foo
+t --hyperlink-format '' foo
+t --hyperlink-format=none --color always foo
+t --hyperlink-format= --vimgrep foo
+t --hyperlink-format=default --hyperlink-format=none foo
+t --hyperlink-format=None foo
+file .rc-hl '--hyperlink-format=none
+'
+file .rc-hl-empty '--hyperlink-format=
+'
+t_env RIPGREP_CONFIG_PATH=.rc-hl foo
+t_env RIPGREP_CONFIG_PATH=.rc-hl-empty -H foo

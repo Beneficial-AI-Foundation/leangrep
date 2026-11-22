@@ -118,7 +118,7 @@ encoding stays out of scope (`--encoding`).
 | 14 | Reverse NFA (A-12; was P11.16) | 2 | 2 |
 | 15 | Byte classes, sparse DFA search, bstr graphemes, determinizer states and transitions (A-12) | 8, and P11.4b | 9 to 11 |
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
-| 11 | Later-tier features. P11.1 to P11.15 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18). P11.17 (`--hyperlink-format` empty or `none`) and P11.18 (logging facade) added in session 129 (A-20) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
+| 11 | Later-tier features. P11.1 to P11.15 and P11.17 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18). P11.17 (`--hyperlink-format` empty or `none`) and P11.18 (logging facade) added in session 129 (A-20) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12R | Review of the project at `e88ffef`. Differential harness, live input and output, DFA windows, stdout identity, Unicode documentation and two optimizations | 11 | 11 |
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 13 | Proofs | not planned | - |
@@ -3409,7 +3409,7 @@ files (P11.15a and P11.15b `Os/IO.lean` and `Tests/Os.lean`; P11.15a, P11.15c an
 Written in session 129 from DECISIONS.md A-20 (Q-11 and Q-15). Each is one session; neither
 needs the other or Phase 12. In file order they stand before Phase 12's remaining tasks.
 
-### P11.17 `[ ]` `--hyperlink-format` with an empty value or `none`
+### P11.17 `[x]` `--hyperlink-format` with an empty value or `none`
 
 The flag is skip tier and rejected whatever its value. A-20: accept the two values that turn
 hyperlinks off, the only state the port has.
@@ -3431,6 +3431,9 @@ hyperlinks off, the only state the port has.
   (both exit 2).
 - Done when: those cases pass in `scripts/difftest.sh`; SCOPE.md's row says what is accepted
   (A-20 already added the sentence); TESTING.md updated.
+- Session 131: done. rg 15.2.0 accepts `default` (exit 0; it prints a hyperlink only with
+  colour), so "`default` exits 2" holds for the port only: that case is a row of TESTING.md's
+  known divergences, not a difftest case. `None` is in `later-color.sh` (exit 2 both).
 
 ### P11.18 `[ ]` A logging facade below the crates (PR-5 option A)
 

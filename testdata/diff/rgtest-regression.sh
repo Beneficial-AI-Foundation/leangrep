@@ -231,6 +231,12 @@ file foo/bar/file1.txt 'test'
 file bar/foo/file2.txt 'test'
 t -g '!/foo/**' test
 
+# rgtest!(r428_color_context_path): its `--hyperlink-format=` is accepted since P11.17 (A-20)
+scratch
+file sherlock 'foo
+bar'
+t -A1 -H --no-heading -N --colors=match:none --color=always --hyperlink-format= foo
+
 # rgtest!(r428_unrecognized_style)
 scratch
 file file.txt 'Sherlock'

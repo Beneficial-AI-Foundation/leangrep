@@ -18,20 +18,21 @@ Deliberate differences from the Rust:
   return the text (`Os.toStr?`), not the value, or Rust's error `value is not valid UTF-8`.
   Both are one function here (Rust's takes ownership). Every flag calls them where Rust does,
   and `convert.u64`, `convert.usize` and the two size converters call `convert.str` first.
-  `--file` and `--ignore-file` take paths in Rust (`PathBuf`) and keep the OS string. The five
-  skip-tier flags that convert in Rust (`--encoding`, `--engine`, `--generate`,
-  `--hyperlink-format`, `--pre-glob`) have an `update` that does nothing, so a value that is not
-  UTF-8 is rejected with the others, after parsing, whatever its text. `convert` comes first
+  `--file` and `--ignore-file` take paths in Rust (`PathBuf`) and keep the OS string. Four
+  skip-tier flags that convert in Rust (`--encoding`, `--engine`, `--generate`, `--pre-glob`)
+  have an `update` that does nothing, so a value that is not UTF-8 is rejected with the others,
+  after parsing, whatever its text. `--hyperlink-format` converts as Rust does (A-20, below). `convert` comes first
   (Lean needs it declared before use; Rust has it at the end of the file).
-- The 13 skip-tier flags (SCOPE.md) are all here too, so the parser recognises every name, with
-  `supported := false`: the parser records them in `LowArgs.unsupported` and `checkSupported`
-  (Parse.lean) rejects them after parsing. Twelve have an `update` that does nothing; the
-  thirteenth, `--no-pcre2-unicode`, sets `no_unicode` as Rust does, because `defs.rs`'s tests of
-  `--no-unicode` use it. None is a stub: SCOPE.md says they are not planned. The other 91 flags (40
+- The 13 skip-tier flags (SCOPE.md) are all here too, so the parser recognises every name.
+  Twelve have `supported := false`: the parser records them in `LowArgs.unsupported` and
+  `checkSupported` (Parse.lean) rejects them after parsing. Eleven of those have an `update`
+  that does nothing; `--no-pcre2-unicode` sets `no_unicode` as Rust does, because `defs.rs`'s
+  tests of `--no-unicode` use it. The thirteenth, `--hyperlink-format`, accepts the values that
+  turn hyperlinks off and records any other in `unsupported` itself (A-20, PLAN.md P11.17). None is a stub: SCOPE.md says they are not planned. The other 91 flags (40
   core, 51 later; P11.12 ported the last of them) are `supported` and their `update`s are Rust's;
   no marker for unfinished work is left in this file, and PROGRESS.md "Stubs" has no row for it.
-  `--hyperlink-format`'s choices (computed from the printer's aliases in Rust) are left empty: it
-  is skip-tier.
+  `--hyperlink-format`'s choices (computed from the printer's aliases in Rust) are left empty: the
+  port has only `none`.
 -/
 namespace Leangrep.Core.Flags.Defs
 open Leangrep.Core.Flags
@@ -411,15 +412,22 @@ def hostnameBin : Flag where
   supported := false
   update _ args := .ok args -- skip tier (SCOPE.md): never ported
 
-/-- `--hyperlink-format` (skip tier: rejected after parsing) -/
+/-- `--hyperlink-format` (skip tier, A-20): the empty format and the alias `none` (Rust's
+`HyperlinkFormat::from_str`: an alias first, `none`'s format is empty) turn hyperlinks off, the
+only state the port has, and are accepted. Any other value is recorded in `unsupported` and
+rejected after parsing, as the other skip-tier flags are. The last occurrence wins, as Rust's
+`args.hyperlink_format = format` does. -/
 def hyperlinkFormat : Flag where
   isSwitch := false
   nameLong := "hyperlink-format"
   docVariable := some "FORMAT"
   docCategory := .output
   docShort := "Set the format of hyperlinks."
-  supported := false
-  update _ args := .ok args -- skip tier (SCOPE.md): never ported
+  update v args := do
+    let s ← convert.str v.unwrapValue
+    let rest := args.unsupported.filter (· != "--hyperlink-format")
+    return { args with
+      unsupported := if s.isEmpty || s == "none" then rest else rest.push "--hyperlink-format" }
 
 /-- `--iglob` -/
 def iglob : Flag where

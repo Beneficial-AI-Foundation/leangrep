@@ -905,9 +905,12 @@ def all_flags_known : TestM Unit := do
   for name in rustLongNames do
     let tiers := [coreLongNames, laterLongNames, skipLongNames].filter (·.contains name)
     checkEq s!"one tier --{name}" tiers.length 1
+  -- P11.17 (A-20): `--hyperlink-format` is skip tier but `supported`: its `update` records the
+  -- values it rejects itself (`hyperlink_format` below).
   for f in Defs.FLAGS do
     checkEq s!"tier --{f.nameLong}" f.supported
-      (coreLongNames.contains f.nameLong || laterLongNames.contains f.nameLong)
+      (coreLongNames.contains f.nameLong || laterLongNames.contains f.nameLong
+        || f.nameLong == "hyperlink-format")
 
 def unsupported_rejected : TestM Unit := do
   let n := "unsupported_rejected"
@@ -923,12 +926,13 @@ def unsupported_rejected : TestM Unit := do
       check s!"{n} rejected {args}" !(accepted args)
   parsesTo n ["-i", "--pre=x", "-n", "-z"] (·.unsupported) #["--pre", "-z"]
   -- P11.13: the 13 skip-tier flags of SCOPE.md are the flags that are still rejected, and
-  -- each is rejected by its long name (with a value, if it takes one).
+  -- each is rejected by its long name (with a value, if it takes one). Since P11.17 twelve are
+  -- `unsupported`; `--hyperlink-format` rejects every value but two in its `update`.
   let rejected := (Defs.FLAGS.toList.filter (!·.supported)).map (·.nameLong)
-  checkEq s!"{n} unsupported count" rejected.length 13
+  checkEq s!"{n} unsupported count" rejected.length 12
   for name in rejected do
     check s!"{n} unsupported --{name} is skip tier" (skipLongNames.contains name)
-  for name in skipLongNames do
+  for name in skipLongNames.erase "hyperlink-format" do
     check s!"{n} skip-tier --{name} is unsupported" (rejected.contains name)
   for name in skipLongNames do
     let some f := lookup name | check s!"{n} --{name} known" false
@@ -939,7 +943,8 @@ def unsupported_rejected : TestM Unit := do
     if !f.supported then continue
     -- A value every flag takes, but for those that check theirs while parsing.
     let pick : String → String
-      | "color" => "always" | "colors" => "match:none" | "sort" | "sortr" => "path" | _ => "1"
+      | "color" => "always" | "colors" => "match:none" | "sort" | "sortr" => "path"
+      | "hyperlink-format" => "none" | _ => "1"
     let value := if f.isSwitch then [] else [pick f.nameLong]
     let forms := (f.nameLong :: f.aliases.toList).map (fun l => s!"--{l}" :: value)
       ++ (f.nameShort.toList.map fun c => s!"-{c}" :: value)
@@ -958,6 +963,25 @@ def unsupported_rejected : TestM Unit := do
 
 /-- `A\xFFZ` as the argument arrives: the OS string of those bytes. -/
 def badArg : String := Os.decode (ByteArray.mk #[0x41, 0xFF, 0x5A])
+
+/-- P11.17 (A-20): `--hyperlink-format` accepts the empty format and `none`, which turn
+hyperlinks off, and rejects every other value after parsing; the last occurrence wins. -/
+def hyperlink_format : TestM Unit := do
+  let n := "hyperlink_format"
+  for v in ["", "none"] do
+    check s!"{n} accepts {v.quote}" (accepted [s!"--hyperlink-format={v}"])
+    check s!"{n} accepts separate {v.quote}" (accepted ["--hyperlink-format", v])
+  for v in ["None", "default", "x", " none", "{path}"] do
+    check s!"{n} rejects {v.quote}" (parseLowRaw [s!"--hyperlink-format={v}"]).toBool
+    check s!"{n} rejected {v.quote}" !(accepted [s!"--hyperlink-format={v}"])
+  check s!"{n} last wins: none" (accepted ["--hyperlink-format=x", "--hyperlink-format=none"])
+  check s!"{n} last wins: x" !(accepted ["--hyperlink-format=", "--hyperlink-format=x"])
+  parsesTo n ["--hyperlink-format=x", "--pre=y", "--hyperlink-format=", "-z"] (·.unsupported)
+    #["--pre", "-z"]
+  let err := match parseLowRaw [s!"--hyperlink-format={badArg}"] with
+    | Except.error e => e
+    | Except.ok _ => "parsed"
+  checkEq s!"{n} not UTF-8" err "error parsing flag --hyperlink-format: value is not valid UTF-8"
 
 /-- `a`, U+10FFFF, `b`: the text. -/
 def astralText : String := "a" ++ String.singleton (Char.ofNat 0x10FFFF) ++ "b"
@@ -1260,6 +1284,7 @@ def run : TestM Unit := do
   test_type_list
   all_flags_known
   unsupported_rejected
+  hyperlink_format
   help_and_version
   shorts_all_ascii_alphanumeric
   longs_all_ascii_alphanumeric

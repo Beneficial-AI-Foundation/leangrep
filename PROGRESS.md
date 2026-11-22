@@ -7420,3 +7420,39 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: none new.
 - Next: **P11.17** (as session 129's continuation planned), then P11.18, P12.10a, P12.11,
   P12.10b, P12.12, P12.13. No open questions.
+
+### Session 131: 2026-11-22: P11.17 `--hyperlink-format` with an empty value or `none`
+
+- Picked P11.17 (first unblocked in file order). The working tree held an uncommitted PLAN.md
+  change from outside this session: Phase 12R (the review of `e88ffef`, eleven tasks), placed
+  between Phase 11 and Phase 12. Committed on its own, unchanged, before this session's commit.
+- Did:
+  - `Core/Flags/Defs.lean`: `hyperlinkFormat` is `supported` now; its `update` runs
+    `convert.str` (Rust's `convert::str`, so a value that is not UTF-8 is a parse error, as in
+    Rust) and accepts `""` and `none` (Rust's alias lookup, case sensitive); any other value is
+    pushed to `LowArgs.unsupported` by the `update` itself, so `checkSupported` rejects it
+    after parsing with the skip-tier message, as before. Each occurrence first removes an
+    earlier entry, so the last one wins (Rust assigns `args.hyperlink_format`). Header updated.
+  - Tests: suite `flags` `hyperlink_format` (16 checks: both accepted values joined and
+    separate, five rejected values, last-wins both ways, the `unsupported` list, the non-UTF-8
+    error); `all_flags_known` and `unsupported_rejected` now count 12 unsupported skip-tier
+    flags and let `--hyperlink-format` be `supported`.
+  - Difftests: `rgtest-regression.sh` ports `r428_color_context_path` as written (its marker;
+    `later-color.sh` keeps the variant without the flag); `later-color.sh` adds 10 cases (`=`,
+    `none`, separate values, `''`, `--color always`, `--vimgrep`, last-wins, `None`, and a
+    configuration file with each accepted value).
+  - Not as PLAN.md said: rg 15.2.0 accepts `default` (exit 0), so the planned "`default` exits
+    2" case cannot pass; the port keeps rejecting it (A-20 names only `""` and `none`). Recorded
+    as a TESTING.md known-divergence row and a note under P11.17.
+  - TESTING.md: `r428` leaves the not-applicable list; status table `regression.rs` 105/0/5,
+    totals 300 ported, 33 not applicable (`# rgtest!` markers counted: 300).
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (390 jobs).`
+  - `lake test`: exit 0, 52 suites, 453,144 passed, 0 failed, 3,077 skipped (session 130:
+    453,129); `flags: 1824 passed, 0 failed, 0 skipped`.
+  - `scripts/difftest.sh`: `difftest: 2612 passed, 0 failed` (session 130: 2601).
+  - `scripts/lint.sh`: `lint: ok`.
+- Not done: nothing of P11.17. `--hostname-bin` stays skip tier.
+- Stubs: none. Performance notes: none new.
+- Next: **P11.18** (logging facade), then Phase 12R (P12R.1a first), then P12.10a onwards.
+  No open questions.

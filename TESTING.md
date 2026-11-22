@@ -799,13 +799,14 @@ and passing, 4 waiting (P11.14b, P11.15c, P11.15d), 34 not applicable; none miss
 P11.14b (session 112) ported `f1_utf16_auto` and `f1207_auto_encoding` (the markers: 74 in
 `rgtest-feature.sh`, 297 in all, on its own track), P11.15c (session 115) ported `r210` and P11.15d
 (session 116) `notutf8`. After the merge: 333 tests, 299 ported and passing, 0 waiting, 34 not
-applicable; none missing, none twice.
+applicable; none missing, none twice. P11.17 (session 131) ported `r428_color_context_path`: 333 tests, 300 ported
+and passing, 0 waiting, 33 not applicable.
 
 | File | Total | Ported and passing | Waiting for a later-tier flag | Not applicable |
 |---|---|---|---|---|
 | `misc.rs` | 95 | 84 (P10.1, P10.2; 4 in P11.3, 4 in P11.4a, 4 in P11.5, 10 in P11.9a, 6 in P11.10) | 0 | 11 |
 | `feature.rs` | 82 | 74 (P10.3; 20 in P11.4a, 4 in P11.4b, 8 in P11.5, 5 in P11.7, 4 in P11.8a, 2 in P11.11b, 3 in P11.9a, 3 in P11.10, 2 in P11.11a, 4 in P11.13, 2 in P11.14b) | 0 | 8 |
-| `regression.rs` | 110 | 104 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a, 5 in P11.9a, 3 in P11.10, 6 in P11.11a, 1 in P11.15c) | 0 | 6 |
+| `regression.rs` | 110 | 105 (P10.4, P10.5; 2 in P11.2, 3 in P11.3, 1 in P11.4a, 4 in P11.5, 7 in P11.7, 1 in P11.8a, 5 in P11.9a, 3 in P11.10, 6 in P11.11a, 1 in P11.15c, 1 in P11.17) | 0 | 5 |
 | `binary.rs` | 29 | 21 (P10.6, 1 in P11.9a) | 0 | 8 |
 | `multiline.rs` | 8 | 8 (P11.7) | 0 | 0 |
 | `json.rs` | 9 | 8 (P11.8b; 1 in P11.15d) | 0 | 1 |
@@ -839,9 +840,7 @@ Not applicable (skip-tier flags in SCOPE.md, PCRE2-only or 32-bit-only tests):
   only for 32-bit targets).
 - `regression.rs`: `r1401_look_ahead_only_matching_1`, `r1401_look_ahead_only_matching_2`,
   `r1412_look_behind_no_replacement`, `r1573`, `r3139_multiline_lookahead_files_with_matches`
-  (run only with PCRE2); `r428_color_context_path` (its command has `--hyperlink-format=`,
-  skip tier, which the port rejects whatever the value: DECISIONS.md Q-11, answered as A-20 (P11.17 accepts it). The same command
-  without that flag is the last case of `later-color.sh`, P11.2).
+  (run only with PCRE2).
 - `json.rs`: `r1412_look_behind_match_missing` (runs only with PCRE2; session 96).
 - `binary.rs`: `mmap_match_implicit`, `mmap_match_explicit`, `mmap_match_near_nul`,
   `mmap_match_count`, `mmap_match_multiple`, `mmap_binary_flag`, `mmap_text_flag`,
@@ -874,6 +873,7 @@ Setup, in an empty directory: `printf 'bar..\n' >f`, `printf 'hello\n' >h`, and
 | `--json -e '(?:\w+\.)?\.' f` | one match, two submatches: `.` at 3 to 4 and `.` at 4 to 5; `"matches":2` | one match, one submatch: `bar..` at 0 to 5; `"matches":1` | D-022: the bounds of a match are in `submatches` and its count is in `stats`. Seen in session 101 (P11.8b). |
 | `--regex-size-limit 0 -e foo -e bar f` (also `-i bar`, `[abc][123]`) | `bar..`, exit 0 (`[abc][123]`: exit 1) | exit 2, "compiled regex exceeds size limit of 0" | D-026: for a pattern of exact literals rg searches with a prefilter alone and builds no NFA, so the limit is never checked. Since P12.5 (session 125) the port does too when one needle or only single bytes are left (`bar` agrees, in `later-search.sh`); several longer needles need Teddy or Aho-Corasick, which are not ported. Seen in session 97 (P11.5), narrowed in session 125. |
 | `RIPGREP_CONFIG_PATH=c hello h`, where `c` is the one line `--help` | exit 101: rg panics at `hiargs.rs:116` (`special mode demands short-circuiting`) | `rg: special mode demands short-circuiting`, exit 2 | D-027: rg's second parse sets the special mode and `HiArgs::from_low_args` asserts on it; the port's `fromLowArgs` returns that as an error. A panic is not behaviour to copy. Seen in session 103 (P11.11b). |
+| `--hyperlink-format=default hello h` (also `--hyperlink-format=none --hyperlink-format=default`, and the other aliases) | `h:hello`, exit 0 (with `--color always`, the path is a hyperlink) | exit 2, "--hyperlink-format: flag is not supported" | A-20: of the formats only the empty one and `none`, which turn hyperlinks off, are accepted (P11.17); hyperlinks themselves are skip tier (SCOPE.md). Seen in session 131 (P11.17). |
 | `--sort created --files h f` (also `--sortr created`, and a search with either) | `f`, `h` (by birth time, though the arguments say `h f`), exit 0; `--sortr created` prints `h`, `f` | nothing on stdout, exit 2, "sorting by creation time isn't supported" | D-027: Lean's `IO.FS.Metadata` has no creation time, so `SortMode.supported` always rejects `created`, which is Rust's own branch for a system without one. rg reads a birth time through `statx`. Seen in session 105 (P11.9a), with `f` made before `h` (setup above). |
 
 More on each row:
