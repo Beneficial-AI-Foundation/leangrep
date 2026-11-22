@@ -3710,8 +3710,9 @@ near misses as well as the short needles from the benchmark.
   once; `replaceBytes` goes through `memchr` as Rust's does. Suite `memchr`: twoway.rs's five
   tests and 10,000 fixed-seed cases per primitive; `searcher-linebuffer`: 10,000 for
   `replaceBytes`. `one_literal` 0.114 s to 0.023 s, `one_dense` 0.141 s to 0.052 s, a 16 MiB
-  near-miss count 982 ms to 24 ms. No C: the remaining scan is about 9 ms per 15.6 MB
-  (Performance note "Byte-at-a-time memchr").
+  near-miss count 982 ms to 24 ms. No C: at most 10 ms of search remains on a 15.6 MB miss
+  (Performance note "Byte-at-a-time memchr"). Finder setup (about 200 ns) measured separately;
+  no caller in the binary builds one per search, so Rabin-Karp stays skipped.
 
 ### P12.8 `[ ]` Measure again; plan what is left
 

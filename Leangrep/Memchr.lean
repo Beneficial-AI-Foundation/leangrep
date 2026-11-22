@@ -38,8 +38,8 @@ namespace Leangrep.Memchr
 
 /-- The first `i` in `[i, stop)` with `p hay[i]`, or `stop`. A `USize` loop: the caller checks
 `stop ≤ hay.size` once, and `uget` needs no further bounds check. -/
-@[specialize] private partial def findByteFrom (p : UInt8 → Bool) (hay : @& ByteArray) (i stop : USize)
-    (h : stop.toNat ≤ hay.size) : USize :=
+@[specialize] private partial def findByteFrom (p : UInt8 → Bool) (hay : @& ByteArray)
+    (i stop : USize) (h : stop.toNat ≤ hay.size) : USize :=
   if hi : i < stop then
     if p (hay.uget i (Nat.lt_of_lt_of_le ((USize.lt_iff_toNat_lt).mp hi) h)) then i
     else findByteFrom p hay (i + 1) stop h
@@ -78,8 +78,8 @@ namespace Leangrep.Memchr
     if i < stopU then some i.toNat else none
   else none -- unreachable: a `ByteArray`'s size fits in a `USize`
 
--- ponytail: byte-at-a-time `USize` loops, about 3.4 GB/s (P12.7); an `@[extern]` over libc's
--- memchr if P12.8 ranks the scan (PROGRESS.md "Byte-at-a-time memchr").
+-- ponytail: byte-at-a-time `USize` loops, at most 10 ms of a 15.6 MB miss (P12.7); an
+-- `@[extern]` over libc's memchr if P12.8 ranks the scan (PROGRESS.md "Byte-at-a-time memchr").
 
 /-- The first occurrence of `n1` in `hay[start:stop]`. -/
 def memchr (n1 : UInt8) (hay : ByteArray) (start : Nat := 0) (stop : Nat := hay.size) :
@@ -358,7 +358,8 @@ def forward (needle : ByteArray) : TwoWay :=
   let (periodLowerBound, criticalPos) :=
     if minSuffix.pos > maxSuffix.pos then (minSuffix.period, minSuffix.pos)
     else (maxSuffix.period, maxSuffix.pos)
-  { byteset := .new needle, criticalPos, shift := Shift.forward needle periodLowerBound criticalPos }
+  { byteset := .new needle, criticalPos,
+    shift := Shift.forward needle periodLowerBound criticalPos }
 
 /-- `FinderRev::new`. -/
 def reverse (needle : ByteArray) : TwoWay :=
@@ -367,7 +368,8 @@ def reverse (needle : ByteArray) : TwoWay :=
   let (periodLowerBound, criticalPos) :=
     if minSuffix.pos < maxSuffix.pos then (minSuffix.period, minSuffix.pos)
     else (maxSuffix.period, maxSuffix.pos)
-  { byteset := .new needle, criticalPos, shift := Shift.reverse needle periodLowerBound criticalPos }
+  { byteset := .new needle, criticalPos,
+    shift := Shift.reverse needle periodLowerBound criticalPos }
 
 /-- `needle[i..]` against `hay[pos + i..]`: the first `i` that differs, or the needle's size. -/
 private partial def matchRight (hay needle : ByteArray) (pos i : Nat) : Nat :=
@@ -395,7 +397,8 @@ private partial def findSmall (self : TwoWay) (pre : Option Prefilter) (hay need
         findSmall self pre hay needle stop period (pos + n) 0 ps
       else
         let i := matchRight hay needle pos i
-        if i < n then findSmall self pre hay needle stop period (pos + i - self.criticalPos + 1) 0 ps
+        if i < n then
+          findSmall self pre hay needle stop period (pos + i - self.criticalPos + 1) 0 ps
         else
           let rec left (j : Nat) : Nat :=
             if j > shift && needle[j]! == hay[pos + j]! then left (j - 1) else j

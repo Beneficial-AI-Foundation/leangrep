@@ -74,8 +74,8 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   `USize` loops with no SIMD or word-at-a-time tricks; memmem's packed-pair prefilter and
   `replaceBytes` spend their time in them. Session 127, after P12.7, on `one.txt` (15.6 MB)
   with `-c zzzzqqqq` (a miss): 21.0 ms wall, 11.2 ms of it startup, `memchr` 9 of 19 samples
-  (two scans, about 3.4 GB/s). A C `memchr` would save at most about 7 ms per 15.6 MB, so
-  P12.7 did not add one. Upgrade path: an `@[extern]` over libc's `memchr`/`memrchr` with the
+  (two scans). A C `memchr` would save at most the other 10 ms per 15.6 MB, so P12.7 did not
+  add one. Upgrade path: an `@[extern]` over libc's `memchr`/`memrchr` with the
   Lean loop as its body (FFI policy), if P12.8 or a larger corpus ranks the scan; libc's
   versions use SIMD, which DECISIONS.md part 1 lists as out of scope, so ask first. Marker:
   `Leangrep/Memchr.lean` (above `memchr`).
@@ -7008,7 +7008,8 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     `tests/substring/mod.rs` with 0 to 34 pads before and 1 to 34 after; `suffix_forward`,
     `suffix_reverse`, `regression_rev_small_period`), the two maximal-suffix quickchecks on
     2,000 fixed-seed inputs, prefilter units (`Pair`, `fallback`, `PrefilterState`, a candidate
-    before `pos`, a second byte at `stop`, a search long enough to switch the prefilter off),
+    before `pos`, a second byte at `stop`, and `zqax`×400 then `zqab`, where both rare bytes
+    are in place every 4 bytes so the prefilter switches itself off on its 50th call),
     and 10,000 fixed-seed inputs: each of the six byte searches, `find`/`rfind` against the
     naive search, Two-Way without the prefilter, one `Finder`/`FinderRev` over three ranges, the
     prefilter alone against a reference, the naive search against a list reference. Inputs:
@@ -7023,7 +7024,9 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     from the reference: `Pair` of `Utf8Sequences` is `(6, 0)` (`q`, `U`; computed from
     `default_rank.rs` by `with_ranker`'s loop), and `PrefilterState` is effective for 49
     updates, not 50 (`skips` starts at 1). Mutations: a prefilter candidate before `pos`
-    accepted, 1,292 failures; `replaceBytes`' run loop skipping a byte, 2,541.
+    accepted, 1,292 failures; `replaceBytes`' run loop skipping a byte, 2,541; an inert
+    prefilter returning `none` in both Two-Way searches (follow-up commit), 15 (the
+    switch-off fixture and 14 generated cases, so the generated inputs reach that branch too).
 - Measured (`scripts/bench.sh -n 3 -t 300`, fastest of 3 in seconds, both binaries back to back
   on the session-118 corpus, all 27 cases `ok` for both; "before" is `2d5fb07`'s binary,
   "after" this session's code before the marker-comment edit):
@@ -7059,9 +7062,17 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   982 ms and 985 ms, after 23.7 ms and 41.8 ms; rg 2.9 and 3.4 ms.
 - Profiles after (`p127_usize_*.prof`): the miss 19 samples, `memchr` 9 (two scans of 15.6 MB:
   the NUL check and the prefilter's rare byte); `fn` 32 samples, `memchr` 6, the rest spread
-  (allocation, output). Decision: no C. The scan is about 9 ms per 15.6 MB against 11 ms of
-  startup; a libc `memchr` would save at most about 7 ms here, and libc's versions are SIMD,
-  which DECISIONS.md part 1 puts out of scope. New Performance note "Byte-at-a-time memchr".
+  (allocation, output). Decision: no C. On the miss, 21.0 ms wall less 11.2 ms of startup
+  leaves at most about 10 ms of search for a C `memchr` to save (the profile's 9 of 19 samples
+  agree, but are few), and libc's versions are SIMD, which DECISIONS.md part 1 puts out of
+  scope. New Performance note "Byte-at-a-time memchr".
+- Finder setup (follow-up; a temporary compiled suite, removed; ns per call, 1,000,000 calls):
+  on a 16-byte haystack with `Sequ`, `memmem.find` (a new finder per call) 201, `findNaive` 71,
+  a reused `Finder` 28; on 63 bytes with `Sequences` 311 / 271 / 60, with `zzzzqqqq` 282 / 295
+  / 61; on 1,000 bytes 972 / 5,402 / 654. Setup is about 170 to 250 ns, which is why Rust uses
+  Rabin-Karp under 64 bytes. No caller in the binary pays it: the regex prefilter and
+  `ByteSlice.findIter` build their finder once, and the per-call `memmem.find`/`rfind`
+  (`ByteSlice.find`, `rfind`) are used only by tests. So Rabin-Karp stays skipped.
 - Tests (final tree):
   - `lake build`: `Build completed successfully (390 jobs).`
   - `lake test`: 52 suites, 365,922 passed, 0 failed, 3,077 skipped, no `FAIL` line (session

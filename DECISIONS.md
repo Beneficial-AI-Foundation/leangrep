@@ -325,6 +325,11 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
   shapes rg leaves to the regex engine (`-i foo`). Candidates are confirmed, so output is the
   same; PROGRESS.md session 126 has the on/off timings, taken on one build with
   `LEANGREP_NO_INNER_LITERALS=1` (a benchmarking switch, TESTING.md section 6).
+- **Amended in session 127 (P12.7).** `memmem` is memchr's portable path: Two-Way behind
+  the scalar packed-pair prefilter (`Leangrep/Memchr.lean`); the naive search stays as the
+  oracle of suite `memchr` (`findNaive`, `rfindNaive`). Rabin-Karp, Shift-Or and the SIMD
+  searchers are skipped (same answers). `Memchr` imports `RegexSyntax/Rank.lean` for the rank
+  table, which memchr's `default_rank.rs` duplicates byte for byte.
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 

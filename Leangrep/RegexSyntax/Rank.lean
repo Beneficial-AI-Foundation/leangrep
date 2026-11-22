@@ -1,6 +1,7 @@
 /-!
 Port of `regex-syntax-0.8.11/src/rank.rs`: `BYTE_FREQUENCIES`, the heuristic background
-frequency rank of every byte (0 = rarest, 255 = most common). `Hir.Literal.rank` reads it.
+frequency rank of every byte (0 = rarest, 255 = most common). `Hir.Literal.rank` reads it,
+and so does `Memchr.memmem.rank` (memchr's `default_rank.rs` holds the same 256 values).
 
 The table is a 256-entry literal: small enough for D-007, which only rules out large tables
 (an 800-entry literal compiles). Suite `syntax-literal` checks every entry against

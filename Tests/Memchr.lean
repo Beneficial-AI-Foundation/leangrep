@@ -252,12 +252,13 @@ def prefilterUnits : TestM Unit := do
   checkEq "prefilter before pos" (p.find (bytes "abcabc") 1 6) (some 3)
   checkEq "prefilter second byte past stop" (p.find (bytes "abcabc") 0 5) (some 0)
   checkEq "prefilter second byte at stop" (p.find (bytes "abcab") 1 5) none
-  -- A search long enough for the prefilter to switch itself off, still right.
-  let hay := (List.range 400).foldl (fun h _ => h ++ bytes "zab") ByteArray.empty ++ bytes "zabzq"
-  let n := bytes "abzq"
+  -- A search long enough for the prefilter to switch itself off: both rare bytes (`z`, `q`) are
+  -- in place every 4 bytes, so each call skips 3 bytes and the 50th call finds it ineffective.
+  let hay := (List.range 400).foldl (fun h _ => h ++ bytes "zqax") ByteArray.empty ++ bytes "zqab"
+  let n := bytes "zqab"
   let f := memmem.Finder.new n
-  checkEq "prefilter switches off" (f.find hay) (memmem.findNaive hay n)
-  checkEq "prefilter switches off, found" (f.find hay) (some (hay.size - 4))
+  checkEq "prefilter switches off, has one" (match f.kind with | .twoWay _ (some _) => true | _ => false) true
+  checkEq "prefilter switches off, found" (f.find hay) (some 1600)
 
 /-! ### Generated inputs -/
 
