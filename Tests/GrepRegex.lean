@@ -3,6 +3,7 @@ import Leangrep.RegexSyntax.Hir.Print
 import Leangrep.RegexSyntax.Parser
 import Leangrep.Searcher
 import Tests.Harness
+import Tests.SearcherFresh
 import Tests.SearcherUtil
 
 /-!
@@ -11,7 +12,7 @@ the `dot`, `literal` and `anchor` tests of `non_matching.rs`, checks on `Configu
 tests of `matcher.rs` and checks on the builder's options, and (P12.6) the 14 tests of
 `literal.rs`, the two assertions of `matcher.rs`'s `candidate_lines` (`#[ignore]` in Rust,
 "once inner literal extraction works"; it passes here), and searches through
-`Searcher.searchSlice` with the inner-literal regex on and forced off (`inner ...`, not Rust
+`Searcher.searchSliceFresh` with the inner-literal regex on and forced off (`inner ...`, not Rust
 tests: each asserts whether the regex exists, so the candidate path is known to run).
 -/
 namespace Tests.GrepRegex
@@ -586,7 +587,7 @@ def matcherCandidateLines : TestM Unit := do
 /-- The searcher's output through `KitchenSink`, or the error. -/
 def searchOut {Mt Ct Et Cc : Type} [Leangrep.Matcher Mt Ct Et Cc] [ToString Et]
     (cfg : Searcher.Config) (m : Mt) (haystack : ByteArray) : String :=
-  match cfg.build.searchSlice m haystack Tests.SearcherUtil.KitchenSink.new (m := Id) with
+  match cfg.build.searchSliceFresh m haystack Tests.SearcherUtil.KitchenSink.new (m := Id) with
   | .ok sink => String.fromUTF8? sink.out |>.getD s!"{sink.out.data}"
   | .error err => s!"error: {err}"
 

@@ -18,6 +18,9 @@ Deliberate differences from the Rust:
 - The walk's haystacks are a `Haystacks` value that `next` steps, where Rust has an iterator
   (`filter_map` over the walk, then `args.sort(...)`): `Haystacks.new` collects and sorts the
   walk first when `HiArgs.sortCollects` says so, as `sort` does, and otherwise streams it.
+- The search worker (`Core/Search.lean`) comes back from `search` with the outcome, and the loop
+  below passes it in without keeping it: the worker's caches and sink must have one owner
+  while a file is searched (P17.6b). A failed file leaves the loop a usable worker.
 - Times come from `IO.monoNanosNow` as nanoseconds (`started_at` is one), and the statistics go to
   the stream the printer writes to (Rust's `searcher.printer().get_mut()`); an error writing
   them is ignored, as Rust's `let _ =` does.
@@ -95,8 +98,11 @@ def new (args : HiArgs) : IO Haystacks := do
 
 end Haystacks
 
-/-- `search`: search every haystack the walk yields, in order. -/
-def search (args : HiArgs) (mode : SearchMode) : ExceptT String IO Bool := do
+/-- `search`: search every haystack the walk yields, in order. `step` searches one of them with
+the worker; the default is `SearchWorker.search`, and a test passes one that fails on cue. -/
+def search (args : HiArgs) (mode : SearchMode)
+    (step : SearchWorker → Haystack → IO (SearchWorker × SearchWorker.SearchOutcome) := SearchWorker.search) :
+    ExceptT String IO Bool := do
   let startedAt ← IO.monoNanosNow
   let mut haystacks ← Haystacks.new args
   let mut matched := false
@@ -115,8 +121,9 @@ def search (args : HiArgs) (mode : SearchMode) : ExceptT String IO Bool := do
     haystacks := haystacks'
     let some haystack := next | break
     searched := true
-    let result ← ExceptT.lift <|
-      try (Except.ok <$> searcher.search haystack) catch e => pure (.error e)
+    -- `searcher` is passed in and replaced, not kept: the search owns the worker meanwhile.
+    let (searcher', result) ← ExceptT.lift (step searcher haystack)
+    searcher := searcher'
     match result with
     -- A broken pipe means graceful termination.
     | .error e =>
@@ -126,8 +133,7 @@ def search (args : HiArgs) (mode : SearchMode) : ExceptT String IO Bool := do
     | .ok (.error err) =>
       Messages.errMessage s!"{haystack.path}: {err}"
       continue
-    | .ok (.ok (searchResult, searcher')) =>
-      searcher := searcher'
+    | .ok (.ok searchResult) =>
       matched := matched || searchResult.hasMatch
       if let some total := stats then
         let some one := searchResult.stats | unreachable! -- unreachable: a printer keeps statistics whenever `args.stats` is set
@@ -185,13 +191,15 @@ def special (mode : SpecialMode) : IO UInt32 := do
   return exit
 
 /-- `run`: the exit code, from the parsed arguments. -/
-def run (result : ParseResult HiArgs) : ExceptT String IO UInt32 := do
+def run (result : ParseResult HiArgs)
+    (step : SearchWorker → Haystack → IO (SearchWorker × SearchWorker.SearchOutcome) := SearchWorker.search) :
+    ExceptT String IO UInt32 := do
   let args ← match result with
     | .err err => throw err
     | .special mode => return ← special mode
     | .ok args => pure args
   let matched ← match args.mode with
-    | .search m => if !args.matchesPossible then pure false else search args m
+    | .search m => if !args.matchesPossible then pure false else search args m step
     | .files => files args
     | .types => return ← types args
     | .generate _ => throw "--generate: flag is not supported"
@@ -201,10 +209,12 @@ def run (result : ParseResult HiArgs) : ExceptT String IO UInt32 := do
 /-- `main`: first what Rust's runtime does before `main` (`Cli.sanitizeStandardFds`). Then,
 on a broken pipe, exit 0; on any other error, print it and exit 2. Then flush what is left
 of stdout, ignoring errors, as Rust does when the program ends. -/
-def main (argv : List String) : IO UInt32 := do
+def main (argv : List String)
+    (step : SearchWorker → Haystack → IO (SearchWorker × SearchWorker.SearchOutcome) := SearchWorker.search) :
+    IO UInt32 := do
   Cli.sanitizeStandardFds
   let code ← try
-      match ← (run (← parse argv)).run with
+      match ← (run (← parse argv) step).run with
       | .ok code => pure code
       | .error err =>
         Messages.eprintlnLocked err

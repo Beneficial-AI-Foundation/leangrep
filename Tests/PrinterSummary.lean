@@ -21,13 +21,13 @@ open Tests.PrinterStandard (SHERLOCK)
 (with `path`, if given), and return the sink after the search. -/
 def searchSink (config : SummaryConfig) (pattern : String) (path : Option String := none)
     (searcher : Searcher.Config := {}) (haystack : String := SHERLOCK) (ansi := false) :
-    Except SinkError (SummarySink RegexMatcher) := do
+    Except SinkError (SummarySink RegexMatcher GrepRegex.RegexCache) := do
   let matcher ← (RegexMatcherBuilder.new.build pattern).mapError toString
   let printer := config.build { ansi }
   let sink := match path with
-    | some p => printer.sinkWithPath matcher p
-    | none => printer.sink matcher
-  Id.run (searcher.build.searchReader matcher ({ bytes := haystack.toUTF8 } : SliceReader) sink)
+    | some p => printer.sinkWithPath matcher (Matcher.newCache matcher) p
+    | none => printer.sink matcher (Matcher.newCache matcher)
+  Id.run (searcher.build.searchReaderFresh matcher ({ bytes := haystack.toUTF8 } : SliceReader) sink)
 
 /-- `printer_contents` after the search, or the error with `error: ` in front. -/
 def contents (config : SummaryConfig) (pattern : String) (path : Option String := none)

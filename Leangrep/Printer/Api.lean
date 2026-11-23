@@ -28,9 +28,14 @@ always passes `false` (D-025). `hyperlink` is skipped (SCOPE.md).
 `Api` takes the types later tasks define as parameters (D-021): the printers (`Standard`,
 `Summary`, `JSON`) and their sinks, which hold the matcher's type.
 
+P17.6b (PR-12, A-22): a sink holds the matcher's cache beside the matcher, for its own searches
+(`find_iter_at_in_context`, the replacer), so `PrinterSink` takes the cache type too, `sink` and
+`sinkWithPath` take the cache after the matcher, and `cache` reads it back from a sink after the
+search, as `ofSink` reads the printer. It is the sink's own, not the searcher's (the `Sink`
+class has no way to pass one along). Lean-specific (`Matcher.lean` header).
+
 P17.6a (PR-12, A-22): `Matcher` has a fourth parameter, its cache type, so `sink`, `sinkWithPath`
-and `sinkImpl` bind `Cache` beside `M Caps MErr`. Only the binder changed; the sink holding
-the cache is P17.6b's accepted change. Lean-specific (`Matcher.lean` header).
+and `sinkImpl` bind `Cache` beside `M Caps MErr`.
 -/
 namespace Leangrep.Printer
 
@@ -148,33 +153,38 @@ instance : WriteColor Output where
   reset out := if out.ansi then { out with bytes := (Ansi.new out.bytes).reset.wtr } else out
 
 /-- What each printer provides; Rust's `Standard` and `Summary` have the same shape.
-`Printer` is the printer, `PrinterSink M` its sink for a matcher of type `M`. -/
-structure PrinterApi (Config Printer : Type) (PrinterSink : Type → Type) where
+`Printer` is the printer, `PrinterSink M Cache` its sink for a matcher of type `M` whose cache is
+`Cache`. -/
+structure PrinterApi (Config Printer : Type) (PrinterSink : Type → Type → Type) where
   /-- `build`: a printer writing to `out`. -/
   build : Config → Output → Printer
   /-- `sink`: a sink that prints no path. -/
-  sink : {M Caps MErr Cache : Type} → [Matcher M Caps MErr Cache] → Printer → M → PrinterSink M
+  sink : {M Caps MErr Cache : Type} → [Matcher M Caps MErr Cache] → Printer → M → Cache →
+    PrinterSink M Cache
   /-- `sink_with_path`: a sink for the search of this path. -/
-  sinkWithPath : {M Caps MErr Cache : Type} → [Matcher M Caps MErr Cache] → Printer → M → String →
-    PrinterSink M
+  sinkWithPath : {M Caps MErr Cache : Type} → [Matcher M Caps MErr Cache] → Printer → M → Cache →
+    String → PrinterSink M Cache
   /-- `impl Sink for ...Sink`, in any monad. -/
   sinkImpl : {M Caps MErr Cache : Type} → {m : Type → Type} → [Matcher M Caps MErr Cache] →
     [Matcher.Captures Caps] → [ToString MErr] → [Monad m] → [MonadClock m] →
-    Searcher.Sink (PrinterSink M) m
+    Searcher.Sink (PrinterSink M Cache) m
   /-- `has_match`: did the last search on this sink match? -/
-  hasMatch : {M : Type} → PrinterSink M → Bool
+  hasMatch : {M Cache : Type} → PrinterSink M Cache → Bool
   /-- `stats`: the statistics of the searches on this sink, if the configuration asked for
   them (or the summary kind needs them). -/
-  stats : {M : Type} → PrinterSink M → Option Stats
+  stats : {M Cache : Type} → PrinterSink M Cache → Option Stats
   /-- The printer back from a sink after its search (the end of Rust's `&mut` borrow). -/
-  ofSink : {M : Type} → PrinterSink M → Printer
+  ofSink : {M Cache : Type} → PrinterSink M Cache → Printer
+  /-- The sink's cache, back from the sink after its search; the caller keeps it for the next
+  sink. `none` only if a search lost it, and the caller makes a new one. -/
+  cache : {M Cache : Type} → PrinterSink M Cache → Option Cache
   /-- `has_written`: has any search written output? -/
   hasWritten : Printer → Bool
   /-- The output written so far, leaving it empty (Rust writes it to the writer directly). -/
   takeOutput : Printer → ByteArray × Printer
 
 /-- The printers of grep-printer that ripgrep uses. -/
-structure Api (Standard Summary JSON : Type) (StandardSink SummarySink JSONSink : Type → Type)
+structure Api (Standard Summary JSON : Type) (StandardSink SummarySink JSONSink : Type → Type → Type)
     where
   standard : PrinterApi StandardConfig Standard StandardSink
   summary : PrinterApi SummaryConfig Summary SummarySink

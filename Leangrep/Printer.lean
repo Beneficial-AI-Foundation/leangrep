@@ -14,32 +14,35 @@ namespace Leangrep.Printer
 def api : Api Standard Summary JSON StandardSink SummarySink JSONSink where
   standard := {
     build := StandardConfig.build
-    sink := fun p m => p.sink m
-    sinkWithPath := fun p m path => p.sinkWithPath m path
+    sink := fun p m cache => p.sink m cache
+    sinkWithPath := fun p m cache path => p.sinkWithPath m cache path
     sinkImpl := inferInstance
     hasMatch := StandardSink.hasMatch
     stats := (·.stats)
     ofSink := (·.standard)
+    cache := (·.cache)
     hasWritten := Standard.hasWritten
     takeOutput := Standard.takeOutput }
   summary := {
     build := SummaryConfig.build
-    sink := fun p m => p.sink m
-    sinkWithPath := fun p m path => p.sinkWithPath m path
+    sink := fun p m cache => p.sink m cache
+    sinkWithPath := fun p m cache path => p.sinkWithPath m cache path
     sinkImpl := inferInstance
     hasMatch := SummarySink.hasMatch
     stats := (·.stats)
     ofSink := (·.summary)
+    cache := (·.cache)
     hasWritten := Summary.hasWritten
     takeOutput := Summary.takeOutput }
   json := {
     build := JSONConfig.build
-    sink := fun p m => p.sink m
-    sinkWithPath := fun p m path => p.sinkWithPath m path
+    sink := fun p m cache => p.sink m cache
+    sinkWithPath := fun p m cache path => p.sinkWithPath m cache path
     sinkImpl := inferInstance
     hasMatch := JSONSink.hasMatch
     stats := (some ·.stats)
     ofSink := (·.json)
+    cache := (·.cache)
     hasWritten := JSON.hasWritten
     takeOutput := JSON.takeOutput }
 

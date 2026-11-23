@@ -14,6 +14,15 @@ Deliberate differences from Rust:
 - The writes go straight to the printer's `CounterWriter` (Rust's `RefCell`): none can fail.
 - `binary_data` only logs in Rust; logging is not ported, so it does nothing.
 - `u64` counts are `Nat` (D-021).
+- The matcher's cache (P17.6b, PR-12, A-22; Lean-specific, `Matcher.lean` header): Rust's pool
+  serves the printer's searches (`find_iter_at_in_context`, the replacer) as it serves the
+  searcher's. Here the sink holds a cache of its own, made by the caller (`sink`, `sinkWithPath`
+  take it), in `cache`, and the caller reads it back with the sink after the search. It is an
+  `Option` so that a search can take it out of the sink first (`takeCache`, `putCache`): the
+  search is then the cache's only owner, and a `Meta.Cache` that another reference holds is
+  copied on its first write (P12.3). `none` is only ever seen between the two calls; `takeCache`
+  would make a new cache from the matcher then. The searcher's cache is another value (the
+  `Sink` class has no way to pass one along).
 -/
 namespace Leangrep.Printer
 
@@ -37,8 +46,10 @@ def SummaryConfig.build (config : SummaryConfig) (wtr : Output) : Summary :=
   { config, wtr := CounterWriter.new wtr }
 
 /-- A sink for one search at a time, holding the printer (Rust's `&mut Summary`). -/
-structure SummarySink (M : Type) where
+structure SummarySink (M Cache : Type) where
   matcher : M
+  /-- The cache of the sink's own searches; `none` only while a search has it. -/
+  cache : Option Cache
   summary : Summary
   path : Option PrinterPath
   matchCount : Nat := 0
@@ -54,13 +65,14 @@ namespace Summary
 def newStats (self : Summary) : Option Stats :=
   if self.config.stats || self.config.kind.requiresStats then some Stats.new else none
 
-def sink {M : Type} (self : Summary) (matcher : M) : SummarySink M :=
-  { matcher, summary := self, path := none, stats := self.newStats }
+def sink {M Cache : Type} (self : Summary) (matcher : M) (cache : Cache) : SummarySink M Cache :=
+  { matcher, cache := some cache, summary := self, path := none, stats := self.newStats }
 
-def sinkWithPath {M : Type} (self : Summary) (matcher : M) (path : String) : SummarySink M :=
-  if !self.config.path && !self.config.kind.requiresPath then self.sink matcher
+def sinkWithPath {M Cache : Type} (self : Summary) (matcher : M) (cache : Cache) (path : String) :
+    SummarySink M Cache :=
+  if !self.config.path && !self.config.kind.requiresPath then self.sink matcher cache
   else
-    { matcher, summary := self, stats := self.newStats,
+    { matcher, cache := some cache, summary := self, stats := self.newStats,
       path := some ((PrinterPath.new path).withSeparator self.config.separatorPath) }
 
 def hasWritten (self : Summary) : Bool := self.wtr.totalCount > 0
@@ -77,31 +89,31 @@ namespace SummarySink
 variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [ToString MErr]
 
 /-- Did the last search match? For the `...WithoutMatch` kinds, did it *not* match? -/
-def hasMatch (self : SummarySink M) : Bool :=
+def hasMatch (self : SummarySink M Cache) : Bool :=
   match self.summary.config.kind with
   | .pathWithoutMatch | .quietWithoutMatch => self.matchCount == 0
   | _ => self.matchCount > 0
 
-def multiLine (self : SummarySink M) (searcher : Searcher) : Bool :=
+def multiLine (self : SummarySink M Cache) (searcher : Searcher) : Bool :=
   searcher.multiLineWithMatcher self.matcher
 
-def write (self : SummarySink M) (buf : ByteArray) : SummarySink M :=
+def write (self : SummarySink M Cache) (buf : ByteArray) : SummarySink M Cache :=
   { self with summary := { self.summary with wtr := self.summary.wtr.write buf } }
 
-def writeLineTerm (self : SummarySink M) (searcher : Searcher) : SummarySink M :=
+def writeLineTerm (self : SummarySink M Cache) (searcher : Searcher) : SummarySink M Cache :=
   self.write searcher.lineTerminator.asBytes
 
 /-- Write `buf` in the style `spec`. -/
-def writeSpec (self : SummarySink M) (spec : ColorSpec) (buf : ByteArray) : SummarySink M :=
+def writeSpec (self : SummarySink M Cache) (spec : ColorSpec) (buf : ByteArray) : SummarySink M Cache :=
   { self with summary := { self.summary with
       wtr := WriteColor.reset ((WriteColor.setColor self.summary.wtr spec).write buf) } }
 
-def writePath (self : SummarySink M) : SummarySink M :=
+def writePath (self : SummarySink M Cache) : SummarySink M Cache :=
   match self.path with
   | some p => self.writeSpec self.summary.config.colors.path p.asBytes
   | none => self
 
-def writePathLine (self : SummarySink M) (searcher : Searcher) : SummarySink M :=
+def writePathLine (self : SummarySink M Cache) (searcher : Searcher) : SummarySink M Cache :=
   if self.path.isNone then self
   else
     let self := self.writePath
@@ -109,7 +121,7 @@ def writePathLine (self : SummarySink M) (searcher : Searcher) : SummarySink M :
     | some term => self.write (ByteArray.mk #[term])
     | none => self.writeLineTerm searcher
 
-def writePathField (self : SummarySink M) : SummarySink M :=
+def writePathField (self : SummarySink M Cache) : SummarySink M Cache :=
   if self.path.isNone then self
   else
     let self := self.writePath
@@ -117,15 +129,25 @@ def writePathField (self : SummarySink M) : SummarySink M :=
     | some term => self.write (ByteArray.mk #[term])
     | none => self.write self.summary.config.separatorField
 
-def matched (self : SummarySink M) (searcher : Searcher) (mat : SinkMatch) :
-    Except SinkError (Bool × SummarySink M) := do
+/-- The sink's cache, taken out of the sink, which keeps `none` until `putCache`: the search
+that follows is the cache's only owner. A sink that has none (it never does between searches)
+gets a new one. -/
+def takeCache (self : SummarySink M Cache) : Cache × SummarySink M Cache :=
+  (self.cache.getD (Matcher.newCache self.matcher), { self with cache := none })
+
+def putCache (self : SummarySink M Cache) (cache : Cache) : SummarySink M Cache :=
+  { self with cache := some cache }
+
+def matched (self : SummarySink M Cache) (searcher : Searcher) (mat : SinkMatch) :
+    Except SinkError (Bool × SummarySink M Cache) := do
   let isMultiLine := self.multiLine searcher
-  let sinkMatchCount ← if self.stats.isNone && !isMultiLine then pure 1 else do
-    let (r, count) := (findIterAtInContext (m := StateM Nat) searcher self.matcher mat.buffer
-      mat.bytesRangeInBuffer fun _ => do modify (· + 1); pure true).run 0 |>.run
+  let (sinkMatchCount, self) ← if self.stats.isNone && !isMultiLine then pure (1, self) else do
+    let (cache, self) := self.takeCache
+    let ((cache, r), count) := (findIterAtInContext (m := StateM Nat) searcher self.matcher cache
+      mat.buffer mat.bytesRangeInBuffer fun _ => do modify (· + 1); pure true).run 0 |>.run
     r
     -- `find_iter_at_in_context` may find none, though there is at least one.
-    pure (max count 1)
+    pure (max count 1, self.putCache cache)
   let self := { self with
     matchCount := self.matchCount + (if isMultiLine then sinkMatchCount else 1) }
   match self.stats with
@@ -135,8 +157,8 @@ def matched (self : SummarySink M) (searcher : Searcher) (mat : SinkMatch) :
   | none => return (!self.summary.config.kind.quitEarly, self)
 
 /-- `begin`, at time `now` of the clock. -/
-def begin (self : SummarySink M) (_searcher : Searcher) (now : Nat) :
-    Except SinkError (Bool × SummarySink M) :=
+def begin (self : SummarySink M Cache) (_searcher : Searcher) (now : Nat) :
+    Except SinkError (Bool × SummarySink M Cache) :=
   if self.path.isNone && self.summary.config.kind.requiresPath then
     .error s!"output kind {self.summary.config.kind.debugName} requires a file path"
   else
@@ -145,8 +167,8 @@ def begin (self : SummarySink M) (_searcher : Searcher) (now : Nat) :
       startTime := now, matchCount := 0, binaryByteOffset := none })
 
 /-- `finish`, at time `now` of the clock. -/
-def finish (self : SummarySink M) (searcher : Searcher) (finish : SinkFinish) (now : Nat) :
-    Except SinkError (SummarySink M) := do
+def finish (self : SummarySink M Cache) (searcher : Searcher) (finish : SinkFinish) (now : Nat) :
+    Except SinkError (SummarySink M Cache) := do
   let self := { self with binaryByteOffset := finish.binaryByteOffset }
   -- Statistics first, as Rust does: a file that is squashed below still counts in them.
   let self := match self.stats with
@@ -174,7 +196,7 @@ def finish (self : SummarySink M) (searcher : Searcher) (finish : SinkFinish) (n
     return if self.matchCount == 0 then self.writePathLine searcher else self
   | .quietWithMatch | .quietWithoutMatch => return self
 
-instance {m : Type → Type} [Monad m] [MonadClock m] : Searcher.Sink (SummarySink M) m where
+instance {m : Type → Type} [Monad m] [MonadClock m] : Searcher.Sink (SummarySink M Cache) m where
   matched s searcher mat := pure (s.matched searcher mat)
   begin s searcher := do pure (s.begin searcher (← MonadClock.monoNanosNow))
   finish s searcher fin := do pure (s.finish searcher fin (← MonadClock.monoNanosNow))

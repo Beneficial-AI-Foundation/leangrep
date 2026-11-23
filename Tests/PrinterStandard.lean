@@ -2,6 +2,7 @@ import Leangrep.GrepRegex
 import Leangrep.Printer.Standard
 import Leangrep.Printer.IO
 import Tests.Harness
+import Tests.SearcherFresh
 
 /-!
 Suite `printer-standard`: the tests of `ripgrep/crates/printer/src/standard.rs` (PLAN.md P6.2,
@@ -31,12 +32,12 @@ and exhibited clearly, with a label attached."
 return the sink after the search. -/
 def searchSink (searcher : Searcher.Config) (pattern : String) (printer : Standard)
     (path : Option String := none) (haystack : String := SHERLOCK)
-    (mb : RegexMatcherBuilder := .new) : Except SinkError (StandardSink RegexMatcher) := do
+    (mb : RegexMatcherBuilder := .new) : Except SinkError (StandardSink RegexMatcher GrepRegex.RegexCache) := do
   let matcher ← (mb.build pattern).mapError toString
   let sink := match path with
-    | some p => printer.sinkWithPath matcher p
-    | none => printer.sink matcher
-  Id.run (searcher.build.searchReader matcher ({ bytes := haystack.toUTF8 } : SliceReader) sink)
+    | some p => printer.sinkWithPath matcher (Matcher.newCache matcher) p
+    | none => printer.sink matcher (Matcher.newCache matcher)
+  Id.run (searcher.build.searchReaderFresh matcher ({ bytes := haystack.toUTF8 } : SliceReader) sink)
 
 /-- `searchSink`, then the printer back. -/
 def search (searcher : Searcher.Config) (pattern : String) (printer : Standard)
@@ -322,7 +323,7 @@ def statsChecks : TestM Unit := do
   let searcher := ({ lineNumber := false } : Searcher.Config).build
   let sherlock : SliceReader := { bytes := SHERLOCK.toUTF8 }
   -- reports_stats
-  let r ← searcher.searchReader (m := IO) matcher sherlock ((build { stats := true }).sink matcher)
+  let r ← searcher.searchReaderFresh (m := IO) matcher sherlock ((build { stats := true }).sink matcher (Matcher.newCache matcher))
   match r with
   | .error e => fail "reports_stats" e
   | .ok sink =>
@@ -336,9 +337,9 @@ def statsChecks : TestM Unit := do
     checkEq "reports_stats: matches" stats.«matches» 3
   -- reports_stats_multiple: three searches on one sink
   let zs : SliceReader := { bytes := "zzzzzzzzzz".toUTF8 }
-  let mut sink := (build { stats := true }).sink matcher
+  let mut sink := (build { stats := true }).sink matcher (Matcher.newCache matcher)
   for rdr in [sherlock, zs, sherlock] do
-    match ← searcher.searchReader (m := IO) matcher rdr sink with
+    match ← searcher.searchReaderFresh (m := IO) matcher rdr sink with
     | .error e => fail "reports_stats_multiple" e; return
     | .ok s => sink := s
   let some stats := sink.stats | fail "reports_stats_multiple" "no statistics"

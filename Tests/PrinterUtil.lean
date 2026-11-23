@@ -27,8 +27,9 @@ local instance : Repr ByteArray := ⟨fun a _ => repr a.toList⟩
 def found (searcher : Searcher) (pattern : String) (bytes : String) (range : Match) :
     Option (List (Nat × Nat)) := Except.toOption do
   let matcher ← (RegexMatcher.new pattern).mapError toString
-  let (r, ms) := (findIterAtInContext (m := StateM (Array (Nat × Nat))) searcher matcher
-    (b bytes) range fun m => do modify (·.push (m.start, m.end)); pure true).run #[] |>.run
+  let ((_, r), ms) := (findIterAtInContext (m := StateM (Array (Nat × Nat))) searcher matcher
+    (Matcher.newCache matcher) (b bytes) range
+    fun m => do modify (·.push (m.start, m.end)); pure true).run #[] |>.run
   r.map fun () => ms.toList
 
 def singleLine : Searcher := Searcher.new
@@ -110,8 +111,8 @@ def run : TestM Unit := do
     (found multiLine "(?s:foo.+!)" (long 128) (.new 0 3)) (some [])
   checkEq "find in context: callback stops"
     (let matcher := (RegexMatcher.new "o").toOption.get!
-     let (r, n) := (findIterAtInContext (m := StateM Nat) singleLine matcher (b "ooo")
-       (.new 0 3) fun _ => do
+     let ((_, r), n) := (findIterAtInContext (m := StateM Nat) singleLine matcher
+       (Matcher.newCache matcher) (b "ooo") (.new 0 3) fun _ => do
        modify (· + 1); pure false).run 0 |>.run
      (r.isOk, n)) (true, 1)
 

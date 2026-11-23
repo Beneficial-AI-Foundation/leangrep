@@ -26,7 +26,8 @@ Deliberate differences from Rust:
   and one with an escape character (a name that is not UTF-8) cannot be opened by Lean's
   `IO.FS.Handle.mk` (P11.15c).
 - `search_path` and `search_file` take the line buffer kept between searches and return it
-  (see `searchReaderWith`).
+  (see `searchReaderWith`), and the matcher's cache likewise (P17.6b, PR-12, A-22; Lean-specific,
+  `Matcher.lean` header): they take it after the matcher and return it beside the line buffer.
 - `Stdin` ports the part of Rust's standard library that decides how much of stdin one read
   returns: `std::io::Stdin` is a process-wide `BufReader` of 8 KiB over the descriptor. The
   searcher first reads 3 bytes to look for a BOM, which fills that buffer, so its next read
@@ -69,9 +70,9 @@ instance : Reader Stdin IO where
 variable {M Caps MErr Cache S : Type} [Matcher M Caps MErr Cache] [ToString MErr] [Sink S IO]
 
 /-- `search_file_maybe_path`: search an open file; `path` is only logged. -/
-def searchFileMaybePath (self : Searcher) (matcher : M) (path : Option System.FilePath)
-    (file : IO.FS.Handle) (writeTo : S) (lineBuffer : LineBuffer) :
-    IO (Except SinkError (S × LineBuffer)) := do
+def searchFileMaybePath (self : Searcher) (matcher : M) (cache : Cache)
+    (path : Option System.FilePath) (file : IO.FS.Handle) (writeTo : S) (lineBuffer : LineBuffer) :
+    IO (Except SinkError (S × LineBuffer × Cache)) := do
   if ← Log.enabled .trace then
     let p := match path with
       | some p => s!"Some({Log.debugStr p.toString})"
@@ -83,18 +84,18 @@ def searchFileMaybePath (self : Searcher) (matcher : M) (path : Option System.Fi
       trace 702 "searching via multiline strategy"
     else
       trace 711 "searching using generic reader"
-  self.searchReaderWith matcher file writeTo lineBuffer
+  self.searchReaderWith matcher cache file writeTo lineBuffer
 
 /-- Search an open file and report to the sink. -/
-def searchFile (self : Searcher) (matcher : M) (file : IO.FS.Handle) (writeTo : S)
-    (lineBuffer : LineBuffer) : IO (Except SinkError (S × LineBuffer)) :=
-  self.searchFileMaybePath matcher none file writeTo lineBuffer
+def searchFile (self : Searcher) (matcher : M) (cache : Cache) (file : IO.FS.Handle)
+    (writeTo : S) (lineBuffer : LineBuffer) : IO (Except SinkError (S × LineBuffer × Cache)) :=
+  self.searchFileMaybePath matcher cache none file writeTo lineBuffer
 
 /-- Open and search the file at `path`. -/
-def searchPath (self : Searcher) (matcher : M) (path : System.FilePath) (writeTo : S)
-    (lineBuffer : LineBuffer) : IO (Except SinkError (S × LineBuffer)) := do
+def searchPath (self : Searcher) (matcher : M) (cache : Cache) (path : System.FilePath)
+    (writeTo : S) (lineBuffer : LineBuffer) : IO (Except SinkError (S × LineBuffer × Cache)) := do
   let file ← try Os.IO.openRead path.toString
     catch e => return .error (toString e)
-  self.searchFileMaybePath matcher (some path) file writeTo lineBuffer
+  self.searchFileMaybePath matcher cache (some path) file writeTo lineBuffer
 
 end Leangrep.Searcher

@@ -1,6 +1,7 @@
 import Leangrep.Searcher
 import Leangrep.GrepRegex
 import Tests.SearcherUtil
+import Tests.SearcherFresh
 
 /-!
 Suite `searcher-glue`: the tests of `ripgrep/crates/searcher/src/searcher/glue.rs`, run through
@@ -22,13 +23,13 @@ def readerStrategy : Strategy where
   name := "reader"
   slice := false
   search searcher matcher haystack sink :=
-    searcher.searchReader matcher ({ bytes := haystack } : SliceReader) sink (m := Id)
+    searcher.searchReaderFresh matcher ({ bytes := haystack } : SliceReader) sink (m := Id)
 
 /-- `searchSlice`. -/
 def sliceStrategy : Strategy where
   name := "slice"
   slice := true
-  search searcher matcher haystack sink := searcher.searchSlice matcher haystack sink (m := Id)
+  search searcher matcher haystack sink := searcher.searchSliceFresh matcher haystack sink (m := Id)
 
 /-- Rust's order: each configuration through the reader, then the slice. -/
 def strategies : List Strategy := [readerStrategy, sliceStrategy]
@@ -123,7 +124,7 @@ def run : TestM Unit := do
   let expBig := s!"0:a\n1048690:a\n\nbyte count:{big.utf8ByteSize}\n"
   { t big "a" with lineNumber := false, expectedNoLineNumber := expBig }.test "big1" strategies
   -- `big_error_one_line`: a heap limit one byte short of the longest line.
-  let r := (({ heapLimit := some 3 } : Config).build.searchReader (RegexMatcher.new "a")
+  let r := (({ heapLimit := some 3 } : Config).build.searchReaderFresh (RegexMatcher.new "a")
     ({ bytes := big.toUTF8 } : SliceReader) KitchenSink.new (m := Id))
   check "big_error_one_line" (r matches .error _)
   let overlap (name haystack exp : String) : TestM Unit :=
@@ -136,7 +137,7 @@ def run : TestM Unit := do
   overlap "multi_line_overlap2" "xxx\nabc\ndefabc\ndefxxx\nxxx" "4:abc\n8:defabc\n15:defxxx\n"
   -- `big_error_multi_line`: the heap limit is the input's size, and one more byte is needed.
   let multiLineWith (limit : Option Nat) (haystack : String) (pattern := "a") :=
-    (({ multiLine := true, lineNumber := false, heapLimit := limit } : Config).build.searchReader
+    (({ multiLine := true, lineNumber := false, heapLimit := limit } : Config).build.searchReaderFresh
       (RegexMatcher.new pattern) ({ bytes := haystack.toUTF8 } : SliceReader) KitchenSink.new
       (m := Id))
   check "big_error_multi_line" (multiLineWith (some big.utf8ByteSize) big matches .error _)
@@ -181,7 +182,7 @@ def run : TestM Unit := do
   -- Matches on adjacent lines are reported together (ripgrep's #1311), others apart. The
   -- `KitchenSink` prints per line, so only the size of each report tells.
   let sizes (pattern haystack : String) :=
-    ({ multiLine := true, lineNumber := false : Config }.build.searchSlice
+    ({ multiLine := true, lineNumber := false : Config }.build.searchSliceFresh
       (RegexMatcher.new pattern) haystack.toUTF8 ({} : SizesSink) (m := Id)).toOption.map (·.sizes)
   checkEq "multi-line: matches on adjacent lines are one report"
     (sizes "a\n|b\n" "a\nb\nc\n") (some #[4])
@@ -191,7 +192,7 @@ def run : TestM Unit := do
   -- them, in no match, is never seen (rg 15.2.0 prints both lines of
   -- `rg -U 'a\n'` on this haystack, the second at 262148), ...
   let mlBinary (haystack : String) :=
-    (({ multiLine := true, lineNumber := false, binary := .quit 0 : Config }.build.searchSlice
+    (({ multiLine := true, lineNumber := false, binary := .quit 0 : Config }.build.searchSliceFresh
       (RegexMatcher.new "a") haystack.toUTF8 KitchenSink.new (m := Id)).toOption.map (·.asString))
   let lateNul := "a\n" ++ zzz ++ "\x00\na\n"
   checkEq "multi-line: binary byte after the first 64 KiB, in no match" (mlBinary lateNul)
@@ -810,7 +811,7 @@ byte count:307
   | .error e => fail "regression_2260" (toString e)
   | .ok matcher =>
     let searcher := ({ lineNumber := true } : Config).build
-    let r := searcher.searchSlice matcher "GATC\n".toUTF8 ({} : MatchedSink) (m := Id)
+    let r := searcher.searchSliceFresh matcher "GATC\n".toUTF8 ({} : MatchedSink) (m := Id)
     checkEq "regression_2260" (r.toOption.map (·.matched)) (some true)
 
 end Tests.SearcherGlue

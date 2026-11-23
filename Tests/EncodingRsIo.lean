@@ -342,8 +342,10 @@ def lineBufferAsks (input : ByteArray) : Array Nat :=
   let decoder := ({ stripBom := true } : DecodeReaderBytesBuilder).build (slice input)
   let rdr := LineBufferReader.new (Logged.mk decoder)
     (searcher.config.lineBuffer.setBinaryDetection searcher.config.binary)
-  let (_, asks) := ((ReadByLine.new searcher (RegexMatcher.new "foo") rdr KitchenSink.new).run :
-    StateM (Array Nat) (Except SinkError (KitchenSink × LineBuffer))).run #[]
+  let matcher := RegexMatcher.new "foo"
+  let (_, asks) := ((ReadByLine.new searcher matcher (Matcher.newCache matcher) rdr
+      KitchenSink.new).run :
+    StateM (Array Nat) (Except SinkError (KitchenSink × LineBuffer × Unit))).run #[]
   asks
 
 /-- One `reader` record of `utf16.jsonl`. Returns how many reads it replayed. -/

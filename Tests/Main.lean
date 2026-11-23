@@ -29,6 +29,8 @@ import Tests.SearcherUtil
 import Tests.SearcherGlue
 import Tests.SearcherLineBuffer
 import Tests.SearcherMod
+import Tests.SearcherCache
+import Tests.SearchWorker
 import Tests.PrinterUtil
 import Tests.PrinterStandard
 import Tests.PrinterSummary
@@ -89,6 +91,8 @@ def suites : List (String × Tests.TestM Unit) := [
   ("searcher-glue", Tests.SearcherGlue.run),
   ("searcher-linebuffer", Tests.SearcherLineBuffer.run),
   ("searcher-mod", Tests.SearcherMod.run),
+  ("searcher-cache", Tests.SearcherCache.run),
+  ("search-worker", Tests.SearchWorker.run),
   ("printer-util", Tests.PrinterUtil.run),
   ("printer-standard", Tests.PrinterStandard.run),
   ("printer-summary", Tests.PrinterSummary.run),

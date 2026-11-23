@@ -308,18 +308,32 @@ whose number is `failOn` fails with `CountErr`, and still returns its increment.
 structure Counting where
   re : Regex
   failOn : Option Nat := none
+  /-- The matcher's line terminator (P17.6b: the searcher's fast path needs one). -/
+  lineTerm : Option Leangrep.Matcher.LineTerminator := none
+  /-- `findCandidateLine` reports a candidate, not a confirmed line (P17.6b: the searcher then
+  confirms it with `isMatch`, one more search). -/
+  candidates : Bool := false
+
+/-- The one search of `Counting`: it adds one to the count, and fails if it is search `failOn`. -/
+def countingFindAt (m : Counting) (haystack : ByteArray) (pos n : Nat) :
+    Nat × Except CountErr (Option Match) :=
+  if m.failOn == some (n + 1) then (n + 1, .error ⟨⟩)
+  else (n + 1, .ok (findAtRe m.re haystack pos))
 
 instance : Leangrep.Matcher Counting RegexCaptures CountErr Nat where
   newCache _ := 0
-  findAt m haystack pos n :=
-    if m.failOn == some (n + 1) then (n + 1, .error ⟨⟩)
-    else (n + 1, .ok (findAtRe m.re haystack pos))
+  findAt := countingFindAt
   newCaptures m := .ok ⟨m.re.createCaptures⟩
   capturesAt m haystack pos caps n :=
     if m.failOn == some (n + 1) then (n + 1, .error ⟨⟩)
     else
       let r := m.re.searchCaptures ((Input.new haystack).setRange pos) caps.caps
       (n + 1, .ok (⟨r⟩, r.isMatch))
+  lineTerminator m := m.lineTerm
+  -- The class's default (one `findAt` at 0, the match's end), made a candidate if asked.
+  findCandidateLine m haystack n :=
+    let (n, r) := countingFindAt m haystack 0 n
+    (n, r.map (·.map fun mat => if m.candidates then .candidate mat.end else .confirmed mat.end))
 
 private def newCaps (mt : Counting) : RegexCaptures := ⟨mt.re.createCaptures⟩
 

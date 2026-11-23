@@ -35,6 +35,15 @@ Deliberate differences from Rust:
   copied, while the event writes (P12.2).
 - `StandardImpl`'s field `sink` is `printerSink`: its method `sink` takes the name.
 - `u64` offsets and counts are `Nat` (D-021).
+- The matcher's cache (P17.6b, PR-12, A-22; Lean-specific, `Matcher.lean` header): Rust's pool
+  serves the printer's searches (`find_iter_at_in_context`, the replacer) as it serves the
+  searcher's. Here the sink holds a cache of its own, made by the caller (`sink`, `sinkWithPath`
+  take it), in `cache`, and the caller reads it back with the sink after the search. It is an
+  `Option` so that a search can take it out of the sink first (`takeCache`, `putCache`): the
+  search is then the cache's only owner, and a `Meta.Cache` that another reference holds is
+  copied on its first write (P12.3). `none` is only ever seen between the two calls; `takeCache`
+  would make a new cache from the matcher then. The searcher's cache is another value (the
+  `Sink` class has no way to pass one along).
 -/
 namespace Leangrep.Printer
 
@@ -54,8 +63,10 @@ def StandardConfig.build (config : StandardConfig) (wtr : Output) : Standard :=
   { config, wtr := CounterWriter.new wtr }
 
 /-- A sink for one search at a time, holding the printer (Rust's `&mut Standard`). -/
-structure StandardSink (M : Type) where
+structure StandardSink (M Cache : Type) where
   matcher : M
+  /-- The cache of the sink's own searches; `none` only while a search has it. -/
+  cache : Option Cache
   standard : Standard
   path : Option PrinterPath
   matchCount : Nat := 0
@@ -81,14 +92,16 @@ def needsMatchGranularity (self : Standard) : Bool :=
 def newStats (self : Standard) : Option Stats :=
   if self.config.stats then some Stats.new else none
 
-def sink {M : Type} (self : Standard) (matcher : M) : StandardSink M :=
-  { matcher, standard := self, path := none, stats := self.newStats,
+def sink {M Cache : Type} (self : Standard) (matcher : M) (cache : Cache) :
+    StandardSink M Cache :=
+  { matcher, cache := some cache, standard := self, path := none, stats := self.newStats,
     needsMatchGranularity := self.needsMatchGranularity }
 
-def sinkWithPath {M : Type} (self : Standard) (matcher : M) (path : String) : StandardSink M :=
-  if !self.config.path then self.sink matcher
+def sinkWithPath {M Cache : Type} (self : Standard) (matcher : M) (cache : Cache) (path : String) :
+    StandardSink M Cache :=
+  if !self.config.path then self.sink matcher cache
   else
-    { matcher, standard := self,
+    { matcher, cache := some cache, standard := self,
       path := some ((PrinterPath.new path).withSeparator self.config.separatorPath),
       stats := self.newStats, needsMatchGranularity := self.needsMatchGranularity }
 
@@ -118,81 +131,81 @@ def debugByte (b : UInt8) : String :=
   "\"" ++ body ++ "\""
 
 /-- What `StandardImpl` reads: the searcher, the sink, and the event being printed. -/
-structure StandardImpl (M : Type) where
+structure StandardImpl (M Cache : Type) where
   searcher : Searcher
-  printerSink : StandardSink M
+  printerSink : StandardSink M Cache
   sunk : Sunk
 
 namespace StandardImpl
 
 variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache]
 
-def new (searcher : Searcher) (sink : StandardSink M) : StandardImpl M :=
+def new (searcher : Searcher) (sink : StandardSink M Cache) : StandardImpl M Cache :=
   { searcher, printerSink := sink, sunk := Sunk.empty }
 
-def fromMatch (searcher : Searcher) (sink : StandardSink M) (mat : SinkMatch) :
-    StandardImpl M :=
+def fromMatch (searcher : Searcher) (sink : StandardSink M Cache) (mat : SinkMatch) :
+    StandardImpl M Cache :=
   { searcher, printerSink := sink, sunk := (Sunk.fromSinkMatch mat sink.standard.matches
     sink.replacer.replacement) }
 
-def fromContext (searcher : Searcher) (sink : StandardSink M) (ctx : SinkContext) :
-    StandardImpl M :=
+def fromContext (searcher : Searcher) (sink : StandardSink M Cache) (ctx : SinkContext) :
+    StandardImpl M Cache :=
   { searcher, printerSink := sink, sunk := (Sunk.fromSinkContext ctx sink.standard.matches
     sink.replacer.replacement) }
 
-def config (self : StandardImpl M) : StandardConfig := self.printerSink.standard.config
-def path (self : StandardImpl M) : Option PrinterPath := self.printerSink.path
-def isContext (self : StandardImpl M) : Bool := self.sunk.contextKind.isSome
+def config (self : StandardImpl M Cache) : StandardConfig := self.printerSink.standard.config
+def path (self : StandardImpl M Cache) : Option PrinterPath := self.printerSink.path
+def isContext (self : StandardImpl M Cache) : Bool := self.sunk.contextKind.isSome
 
-def separatorField (self : StandardImpl M) : ByteArray :=
+def separatorField (self : StandardImpl M Cache) : ByteArray :=
   if self.isContext then self.config.separatorFieldContext else self.config.separatorFieldMatch
 
 /-- Takes the line's byte length, so a caller measuring a range of a buffer need not extract it
 (Rust's `line.len() > max`). -/
-def exceedsMaxColumns (self : StandardImpl M) (len : Nat) : Bool :=
+def exceedsMaxColumns (self : StandardImpl M Cache) (len : Nat) : Bool :=
   match self.config.maxColumns with
   | some m => len > m
   | none => false
 
-def multiLine (self : StandardImpl M) : Bool :=
+def multiLine (self : StandardImpl M Cache) : Bool :=
   self.searcher.multiLineWithMatcher self.printerSink.matcher
 
-def hasLineTerminator (self : StandardImpl M) (buf : ByteArray) : Bool :=
+def hasLineTerminator (self : StandardImpl M Cache) (buf : ByteArray) : Bool :=
   self.searcher.lineTerminator.isSuffix buf
 
 def write (buf : ByteArray) : W Unit := modify (·.write buf)
 
-def writeLineTerm (self : StandardImpl M) : W Unit := write self.searcher.lineTerminator.asBytes
+def writeLineTerm (self : StandardImpl M Cache) : W Unit := write self.searcher.lineTerminator.asBytes
 
 def writeSpec (spec : ColorSpec) (buf : ByteArray) : W Unit :=
   modify fun wtr => WriteColor.reset ((WriteColor.setColor wtr spec).write buf)
 
 /-- `write_path`, and `write_path_hyperlink`, which only adds the hyperlink. -/
-def writePath (self : StandardImpl M) (path : PrinterPath) : W Unit :=
+def writePath (self : StandardImpl M Cache) (path : PrinterPath) : W Unit :=
   writeSpec self.config.colors.path path.asBytes
 
 /-- `trim_ascii_prefix`: `range` without its leading ASCII spaces, if trimming is on. -/
-def trimAsciiPrefix (self : StandardImpl M) (slice : ByteArray) (range : Match) : Match :=
+def trimAsciiPrefix (self : StandardImpl M Cache) (slice : ByteArray) (range : Match) : Match :=
   if !self.config.trimAscii then range
   else Printer.trimAsciiPrefix self.searcher.lineTerminator slice range
 
-def highlightOn (self : StandardImpl M) : Bool :=
+def highlightOn (self : StandardImpl M Cache) : Bool :=
   !self.config.colors.highlight.isNone && !self.isContext
 
-def startLineHighlight (self : StandardImpl M) : W Unit := do
+def startLineHighlight (self : StandardImpl M Cache) : W Unit := do
   if self.highlightOn then modify (WriteColor.setColor · self.config.colors.highlight)
 
-def endLineHighlight (self : StandardImpl M) : W Unit := do
+def endLineHighlight (self : StandardImpl M Cache) : W Unit := do
   if self.highlightOn then modify WriteColor.reset
 
 /-- `start_color_match`: `inColorMatch` is Rust's cell, and the result its new value. -/
-def startColorMatch (self : StandardImpl M) (inColorMatch : Bool) : W Bool := do
+def startColorMatch (self : StandardImpl M Cache) (inColorMatch : Bool) : W Bool := do
   if inColorMatch then return true
   modify (WriteColor.setColor · self.config.colors.matched)
   return true
 
 /-- `end_color_match`: `inColorMatch` is Rust's cell, and the result its new value. -/
-def endColorMatch (self : StandardImpl M) (inColorMatch : Bool) : W Bool := do
+def endColorMatch (self : StandardImpl M Cache) (inColorMatch : Bool) : W Bool := do
   if !inColorMatch then return false
   if self.highlightOn then modify (WriteColor.setColor · self.config.colors.highlight)
   else modify WriteColor.reset
@@ -201,7 +214,7 @@ def endColorMatch (self : StandardImpl M) (inColorMatch : Bool) : W Bool := do
 /-- Write `bytes[line]` with each of `ms` coloured, starting at match `matchIndex`, and
 return the index reached (Rust's `&mut usize`). Never writes a line terminator; a match that
 goes past `line` is coloured up to its end. -/
-def writeColoredMatches (self : StandardImpl M) (bytes : ByteArray) (line : Match)
+def writeColoredMatches (self : StandardImpl M Cache) (bytes : ByteArray) (line : Match)
     (ms : Array Match) (matchIndex : Nat) : W Nat := do
   let mut line := (trimLineTerminator self.searcher bytes line).2
   if ms.isEmpty then
@@ -236,7 +249,7 @@ def writeColoredMatches (self : StandardImpl M) (bytes : ByteArray) (line : Matc
 
 /-- `write_exceeded_line`; the result is the match index reached (Rust's `&mut usize`), which
 only the multi-line paths use. -/
-def writeExceededLine (self : StandardImpl M) (bytes : ByteArray) (line : Match)
+def writeExceededLine (self : StandardImpl M Cache) (bytes : ByteArray) (line : Match)
     (ms : Array Match) (matchIndex : Nat) : W Nat := do
   if self.config.maxColumnsPreview then
     let original := line
@@ -266,7 +279,7 @@ def writeExceededLine (self : StandardImpl M) (bytes : ByteArray) (line : Match)
   self.writeLineTerm
   return matchIndex
 
-def writeLine (self : StandardImpl M) (line : ByteArray) : W Unit := do
+def writeLine (self : StandardImpl M Cache) (line : ByteArray) : W Unit := do
   let line :=
     if !self.config.trimAscii then line
     else
@@ -279,7 +292,7 @@ def writeLine (self : StandardImpl M) (line : ByteArray) : W Unit := do
     write line
     if !self.hasLineTerminator line then self.writeLineTerm
 
-def writeColoredLine (self : StandardImpl M) (ms : Array Match) (bytes : ByteArray) :
+def writeColoredLine (self : StandardImpl M Cache) (ms : Array Match) (bytes : ByteArray) :
     W Unit := do
   -- If we know we aren't going to emit colour, then we can go faster.
   if !WriteColor.supportsColor (← get) || self.config.colors.matched.isNone then
@@ -291,14 +304,14 @@ def writeColoredLine (self : StandardImpl M) (ms : Array Match) (bytes : ByteArr
     let _ ← self.writeColoredMatches bytes line ms 0
     self.writeLineTerm
 
-def writePathLine (self : StandardImpl M) : W Unit := do
+def writePathLine (self : StandardImpl M Cache) : W Unit := do
   if let some path := self.path then
     self.writePath path
     match self.config.pathTerminator with
     | some term => write (ByteArray.mk #[term])
     | none => self.writeLineTerm
 
-def writeSearchPrelude (self : StandardImpl M) : W Unit := do
+def writeSearchPrelude (self : StandardImpl M Cache) : W Unit := do
   let wtr ← get
   if wtr.count > 0 then return
   if let some sep := self.config.separatorSearch then
@@ -307,7 +320,7 @@ def writeSearchPrelude (self : StandardImpl M) : W Unit := do
       self.writeLineTerm
   if self.config.heading then self.writePathLine
 
-def writeBinaryMessage (self : StandardImpl M) (offset : Nat) : W Unit := do
+def writeBinaryMessage (self : StandardImpl M Cache) (offset : Nat) : W Unit := do
   if !(self.printerSink.matchCount > 0) then return
   let bin := self.searcher.binaryDetection
   if let some byte := bin.quitByte then
@@ -322,7 +335,7 @@ def writeBinaryMessage (self : StandardImpl M) (offset : Nat) : W Unit := do
       write ": ".toUTF8
     write s!"binary file matches (found {debugByte byte} byte around offset {offset})\n".toUTF8
 
-def writeContextSeparator (self : StandardImpl M) : W Unit := do
+def writeContextSeparator (self : StandardImpl M Cache) : W Unit := do
   if let some sep := self.config.separatorContext then
     write sep
     self.writeLineTerm
@@ -334,18 +347,18 @@ inductive PreludeSeparator where
   | pathTerminator
 
 /-- Writes what comes before a line: path, line number, column, byte offset. -/
-structure PreludeWriter (M : Type) where
-  std : StandardImpl M
+structure PreludeWriter (M Cache : Type) where
+  std : StandardImpl M Cache
   nextSeparator : PreludeSeparator := .none
   fieldSeparator : ByteArray
 
 namespace PreludeWriter
 
-def new (std : StandardImpl M) : PreludeWriter M := { std, fieldSeparator := std.separatorField }
+def new (std : StandardImpl M Cache) : PreludeWriter M Cache := { std, fieldSeparator := std.separatorField }
 
-def config (self : PreludeWriter M) : StandardConfig := self.std.config
+def config (self : PreludeWriter M Cache) : StandardConfig := self.std.config
 
-def writeSeparator (self : PreludeWriter M) : W (PreludeWriter M) := do
+def writeSeparator (self : PreludeWriter M Cache) : W (PreludeWriter M Cache) := do
   match self.nextSeparator with
   | .none => pure ()
   | .fieldSeparator => write self.fieldSeparator
@@ -354,9 +367,9 @@ def writeSeparator (self : PreludeWriter M) : W (PreludeWriter M) := do
   return { self with nextSeparator := .none }
 
 /-- Without hyperlinks, `start` does nothing and `end` writes the pending separator. -/
-def «end» (self : PreludeWriter M) : W (PreludeWriter M) := self.writeSeparator
+def «end» (self : PreludeWriter M Cache) : W (PreludeWriter M Cache) := self.writeSeparator
 
-def writePath (self : PreludeWriter M) : W (PreludeWriter M) := do
+def writePath (self : PreludeWriter M Cache) : W (PreludeWriter M Cache) := do
   -- With headings, the path is printed above the lines, not before each.
   if self.config.heading then return self
   let some path := self.std.path | return self
@@ -366,20 +379,20 @@ def writePath (self : PreludeWriter M) : W (PreludeWriter M) := do
     nextSeparator := if self.config.pathTerminator.isSome then .pathTerminator
       else .fieldSeparator }
 
-def writeLineNumber (self : PreludeWriter M) (line : Option Nat) : W (PreludeWriter M) := do
+def writeLineNumber (self : PreludeWriter M Cache) (line : Option Nat) : W (PreludeWriter M Cache) := do
   let some lineNumber := line | return self
   let self ← self.writeSeparator
   writeSpec self.config.colors.line (DecimalFormatter.new lineNumber)
   return { self with nextSeparator := .fieldSeparator }
 
-def writeColumnNumber (self : PreludeWriter M) (column : Option Nat) : W (PreludeWriter M) := do
+def writeColumnNumber (self : PreludeWriter M Cache) (column : Option Nat) : W (PreludeWriter M Cache) := do
   if !self.config.column then return self
   let some columnNumber := column | return self
   let self ← self.writeSeparator
   writeSpec self.config.colors.column (DecimalFormatter.new columnNumber)
   return { self with nextSeparator := .fieldSeparator }
 
-def writeByteOffset (self : PreludeWriter M) (offset : Nat) : W (PreludeWriter M) := do
+def writeByteOffset (self : PreludeWriter M Cache) (offset : Nat) : W (PreludeWriter M Cache) := do
   if !self.config.byteOffset then return self
   let self ← self.writeSeparator
   writeSpec self.config.colors.column (DecimalFormatter.new offset)
@@ -387,7 +400,7 @@ def writeByteOffset (self : PreludeWriter M) (offset : Nat) : W (PreludeWriter M
 
 end PreludeWriter
 
-def writePrelude (self : StandardImpl M) (absoluteByteOffset : Nat) (lineNumber : Option Nat)
+def writePrelude (self : StandardImpl M Cache) (absoluteByteOffset : Nat) (lineNumber : Option Nat)
     (column : Option Nat) : W Unit := do
   let prelude := PreludeWriter.new self
   let prelude ← prelude.writePath
@@ -396,11 +409,11 @@ def writePrelude (self : StandardImpl M) (absoluteByteOffset : Nat) (lineNumber 
   let prelude ← prelude.writeByteOffset absoluteByteOffset
   let _ ← prelude.end
 
-def sinkFast (self : StandardImpl M) : W Unit := do
+def sinkFast (self : StandardImpl M Cache) : W Unit := do
   self.writePrelude self.sunk.absoluteByteOffset self.sunk.lineNumber none
   self.writeLine self.sunk.bytes
 
-def sinkFastMultiLine (self : StandardImpl M) : W Unit := do
+def sinkFastMultiLine (self : StandardImpl M Cache) : W Unit := do
   let lines := (self.sunk.lines self.searcher.lineTerminator.asByte).toArray
   let mut absoluteByteOffset := self.sunk.absoluteByteOffset
   for (line, i) in lines.zipIdx do
@@ -408,7 +421,7 @@ def sinkFastMultiLine (self : StandardImpl M) : W Unit := do
     absoluteByteOffset := absoluteByteOffset + line.size
     self.writeLine line
 
-def sinkSlow (self : StandardImpl M) : W Unit := do
+def sinkSlow (self : StandardImpl M Cache) : W Unit := do
   let ms := self.sunk.matches
   if self.config.onlyMatching then
     for m in ms do
@@ -426,7 +439,7 @@ def sinkSlow (self : StandardImpl M) : W Unit := do
       (ms[0]?.map (·.start + 1))
     self.writeColoredLine ms self.sunk.bytes
 
-def sinkSlowMultiLineOnlyMatching (self : StandardImpl M) : W Unit := do
+def sinkSlowMultiLineOnlyMatching (self : StandardImpl M Cache) : W Unit := do
   let spec := self.config.colors.matched
   let bytes := self.sunk.bytes
   let ms := self.sunk.matches
@@ -457,7 +470,7 @@ def sinkSlowMultiLineOnlyMatching (self : StandardImpl M) : W Unit := do
           self.writeLineTerm
     count := count + 1
 
-def sinkSlowMultiPerMatch (self : StandardImpl M) : W Unit := do
+def sinkSlowMultiPerMatch (self : StandardImpl M Cache) : W Unit := do
   let spec := self.config.colors.matched
   let bytes := self.sunk.bytes
   for m in self.sunk.matches do
@@ -492,7 +505,7 @@ def sinkSlowMultiPerMatch (self : StandardImpl M) : W Unit := do
       -- vimgrep wants one line per match, even for a match over several lines (rg #1866).
       if self.config.perMatchOneLine then break
 
-def sinkSlowMultiLine (self : StandardImpl M) : W Unit := do
+def sinkSlowMultiLine (self : StandardImpl M Cache) : W Unit := do
   if self.config.onlyMatching then return ← self.sinkSlowMultiLineOnlyMatching
   if self.config.perMatch then return ← self.sinkSlowMultiPerMatch
   let bytes := self.sunk.bytes
@@ -510,7 +523,7 @@ def sinkSlowMultiLine (self : StandardImpl M) : W Unit := do
       midx ← self.writeColoredMatches bytes line ms midx
       self.writeLineTerm
 
-def sink (self : StandardImpl M) : W Unit := do
+def sink (self : StandardImpl M Cache) : W Unit := do
   self.writeSearchPrelude
   let multi := self.multiLine && !self.isContext
   if self.sunk.matches.isEmpty then
@@ -524,49 +537,62 @@ namespace StandardSink
 
 variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [Matcher.Captures Caps] [ToString MErr]
 
-def hasMatch (self : StandardSink M) : Bool := self.matchCount > 0
+def hasMatch (self : StandardSink M Cache) : Bool := self.matchCount > 0
 
 /-- Run `f` on the printer's writer, keeping what it wrote. `f` gets the sink with the writer
 taken out, so the writer is not shared while `f` writes (it would copy all of the file's output
 so far otherwise; P12.2). -/
-def withWriter (self : StandardSink M) (f : StandardSink M → W Unit) :
-    Except SinkError (StandardSink M) := do
+def withWriter (self : StandardSink M Cache) (f : StandardSink M Cache → W Unit) :
+    Except SinkError (StandardSink M Cache) := do
   let wtr := self.standard.wtr
   let self := { self with standard := { self.standard with wtr := default } }
   let ((), wtr) ← (f self).run wtr
   return { self with standard := { self.standard with wtr } }
 
+/-- The sink's cache, taken out of the sink, which keeps `none` until `putCache`: the search
+that follows is the cache's only owner. A sink that has none (it never does between searches)
+gets a new one. -/
+def takeCache (self : StandardSink M Cache) : Cache × StandardSink M Cache :=
+  (self.cache.getD (Matcher.newCache self.matcher), { self with cache := none })
+
+def putCache (self : StandardSink M Cache) (cache : Cache) : StandardSink M Cache :=
+  { self with cache := some cache }
+
 /-- Store in the printer the matches in `bytes[range]`, relative to the range's start, if
 printing needs them. -/
-def recordMatches (self : StandardSink M) (searcher : Searcher) (bytes : ByteArray)
-    (range : Match) : Except SinkError (StandardSink M) := do
-  let setMatches (ms : Array Match) : StandardSink M :=
+def recordMatches (self : StandardSink M Cache) (searcher : Searcher) (bytes : ByteArray)
+    (range : Match) : Except SinkError (StandardSink M Cache) := do
+  let setMatches (self : StandardSink M Cache) (ms : Array Match) : StandardSink M Cache :=
     { self with standard := { self.standard with «matches» := ms } }
-  if !self.needsMatchGranularity then return setMatches #[]
-  let (r, ms) := (findIterAtInContext (m := StateM (Array Match)) searcher self.matcher bytes
-    range fun m => do
+  if !self.needsMatchGranularity then return setMatches self #[]
+  let (cache, self) := self.takeCache
+  let ((cache, r), ms) := (findIterAtInContext (m := StateM (Array Match)) searcher self.matcher
+    cache bytes range fun m => do
       modify (·.push (Match.new (m.start - range.start) (m.end - range.start)))
       pure true).run #[] |>.run
   r
+  let self := self.putCache cache
   -- Don't report empty matches appearing at the end of the bytes.
   let ms := match ms.back? with
     | some last => if last.isEmpty && last.start >= range.end then ms.pop else ms
     | none => ms
-  return setMatches ms
+  return setMatches self ms
 
 /-- Replace the matches in `bytes[range]`, if the configuration asks for it; the result is
 read with `replacer.replacement`. -/
-def replace (self : StandardSink M) (searcher : Searcher) (bytes : ByteArray) (range : Match) :
-    Except SinkError (StandardSink M) := do
+def replace (self : StandardSink M Cache) (searcher : Searcher) (bytes : ByteArray)
+    (range : Match) : Except SinkError (StandardSink M Cache) := do
   let self := { self with replacer := self.replacer.clear }
   match self.standard.config.replacement with
   | none => return self
   | some replacement =>
-    return { self with
-      replacer := ← self.replacer.replaceAll searcher self.matcher bytes range replacement }
+    let (cache, self) := self.takeCache
+    let (cache, r) := self.replacer.replaceAll searcher self.matcher cache bytes range replacement
+    let self := self.putCache cache
+    return { self with replacer := ← r }
 
-def matched (self : StandardSink M) (searcher : Searcher) (mat : SinkMatch) :
-    Except SinkError (Bool × StandardSink M) := do
+def matched (self : StandardSink M Cache) (searcher : Searcher) (mat : SinkMatch) :
+    Except SinkError (Bool × StandardSink M Cache) := do
   let self := { self with matchCount := self.matchCount + 1 }
   let self ← self.recordMatches searcher mat.buffer mat.bytesRangeInBuffer
   let self ← self.replace searcher mat.buffer mat.bytesRangeInBuffer
@@ -580,8 +606,8 @@ def matched (self : StandardSink M) (searcher : Searcher) (mat : SinkMatch) :
   let self ← self.withWriter fun s => (StandardImpl.fromMatch searcher s mat).sink
   return (true, self)
 
-def context (self : StandardSink M) (searcher : Searcher) (ctx : SinkContext) :
-    Except SinkError (Bool × StandardSink M) := do
+def context (self : StandardSink M Cache) (searcher : Searcher) (ctx : SinkContext) :
+    Except SinkError (Bool × StandardSink M Cache) := do
   let self := { self with standard := { self.standard with «matches» := #[] },
                           replacer := self.replacer.clear }
   let self ← if searcher.invertMatch then do
@@ -593,24 +619,24 @@ def context (self : StandardSink M) (searcher : Searcher) (ctx : SinkContext) :
   let self ← self.withWriter fun s => (StandardImpl.fromContext searcher s ctx).sink
   return (true, self)
 
-def contextBreak (self : StandardSink M) (searcher : Searcher) :
-    Except SinkError (Bool × StandardSink M) := do
+def contextBreak (self : StandardSink M Cache) (searcher : Searcher) :
+    Except SinkError (Bool × StandardSink M Cache) := do
   return (true, ← self.withWriter fun s => (StandardImpl.new searcher s).writeContextSeparator)
 
-def binaryData (self : StandardSink M) (_searcher : Searcher) (binaryByteOffset : Nat) :
-    Except SinkError (Bool × StandardSink M) :=
+def binaryData (self : StandardSink M Cache) (_searcher : Searcher) (binaryByteOffset : Nat) :
+    Except SinkError (Bool × StandardSink M Cache) :=
   .ok (true, { self with binaryByteOffset := some binaryByteOffset })
 
 /-- `begin`, at time `now` of the clock. -/
-def begin (self : StandardSink M) (_searcher : Searcher) (now : Nat) :
-    Except SinkError (Bool × StandardSink M) :=
+def begin (self : StandardSink M Cache) (_searcher : Searcher) (now : Nat) :
+    Except SinkError (Bool × StandardSink M Cache) :=
   .ok (true, { self with
     standard := { self.standard with wtr := self.standard.wtr.resetCount },
     startTime := now, matchCount := 0, binaryByteOffset := none })
 
 /-- `finish`, at time `now` of the clock. -/
-def finish (self : StandardSink M) (searcher : Searcher) (finish : SinkFinish) (now : Nat) :
-    Except SinkError (StandardSink M) := do
+def finish (self : StandardSink M Cache) (searcher : Searcher) (finish : SinkFinish) (now : Nat) :
+    Except SinkError (StandardSink M Cache) := do
   let self ← match self.binaryByteOffset with
     | some offset =>
       self.withWriter fun s => (StandardImpl.new searcher s).writeBinaryMessage offset
@@ -623,7 +649,7 @@ def finish (self : StandardSink M) (searcher : Searcher) (finish : SinkFinish) (
     let st := (st.addBytesSearched finish.byteCount).addBytesPrinted self.standard.wtr.count
     return { self with stats := some st }
 
-instance {m : Type → Type} [Monad m] [MonadClock m] : Searcher.Sink (StandardSink M) m where
+instance {m : Type → Type} [Monad m] [MonadClock m] : Searcher.Sink (StandardSink M Cache) m where
   matched s searcher mat := pure (s.matched searcher mat)
   context s searcher ctx := pure (s.context searcher ctx)
   contextBreak s searcher := pure (s.contextBreak searcher)

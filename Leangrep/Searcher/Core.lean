@@ -24,9 +24,14 @@ Deliberate differences from Rust:
   only holder, or the printer's output it carries is copied whole on every call (P12.2).
   So `callSink` takes the core apart before the call, and no `let c ← get` is kept past a
   call that reaches the sink: what a sink event needs is read into a value first.
-- The matcher's cache (P17.6a, PR-12, A-22; Lean-specific, `Matcher.lean` header): `isMatch`,
-  `shortestMatch`, `find` and `findByLineFast` still make a new cache for each call
-  (`Matcher.newCache`, marked `ponytail:`) and drop the one that comes back; P17.6b keeps it.
+- The matcher's cache (P17.6a, P17.6b, PR-12, A-22; Lean-specific, `Matcher.lean` header): Rust's
+  `Matcher` owns a pool of caches. Here the core holds one beside the matcher (`cache`), and
+  `isMatch`, `shortestMatch`, `find` and the fast path's candidate search run through
+  `callMatcher`, which takes the cache out of the core, runs the search on it and puts the one
+  that comes back in. Out first, so that the search is the cache's only owner (P12.3's lesson:
+  a `Meta.Cache` that another reference holds is copied on its first write). No `let c ← get`
+  is kept across such a call. A matcher error is thrown, which loses the state, the cache with
+  it: the caller makes a new one (`Core.SearchWorker`).
 -/
 namespace Leangrep.Searcher
 
@@ -41,9 +46,11 @@ inductive FastMatchResult where
   deriving BEq, Repr
 
 /-- The state of one search. -/
-structure Core (M S : Type) where
+structure Core (M Cache S : Type) where
   searcher : Searcher
   matcher : M
+  /-- The matcher's cache (`Matcher.newCache`), kept from search to search and handed back. -/
+  cache : Cache
   sink : S
   /-- Whether this core detects binary data itself (the slice strategy); the reader strategy
   leaves it to the line buffer. -/
@@ -60,23 +67,25 @@ structure Core (M S : Type) where
   count : Nat := 0
 
 /-- A computation on a search's state, in the searcher's monad `m`. -/
-abbrev CoreM (M S : Type) (m : Type → Type) := StateT (Core M S) (ExceptT SinkError m)
+abbrev CoreM (M Cache S : Type) (m : Type → Type) :=
+  StateT (Core M Cache S) (ExceptT SinkError m)
 
 namespace Core
 
 variable {M Caps MErr Cache S : Type} {m : Type → Type} [Monad m] [Matcher M Caps MErr Cache]
   [ToString MErr] [Sink S m]
 
-def new (searcher : Searcher) (matcher : M) (sink : S) (binary : Bool) : Core M S :=
-  { searcher, matcher, sink, binary,
+def new (searcher : Searcher) (matcher : M) (cache : Cache) (sink : S) (binary : Bool) :
+    Core M Cache S :=
+  { searcher, matcher, cache, sink, binary,
     lineNumber := if searcher.config.lineNumber then some 1 else none }
 
-def config (self : Core M S) : Config := self.searcher.config
+def config (self : Core M Cache S) : Config := self.searcher.config
 
-def hasExceededMatchLimit (self : Core M S) : Bool :=
+def hasExceededMatchLimit (self : Core M Cache S) : Bool :=
   self.config.maxMatches.any (self.count ≥ ·)
 
-def isLineByLineFast (self : Core M S) : Bool := Id.run do
+def isLineByLineFast (self : Core M Cache S) : Bool := Id.run do
   if self.config.passthru then return false
   if self.config.stopOnNonmatch && self.hasMatched then return false
   if let some lineTerm := Matcher.lineTerminator self.matcher then
@@ -93,59 +102,63 @@ def isLineByLineFast (self : Core M S) : Bool := Id.run do
 /-- Call a sink method and keep the sink's new value. The core is taken apart first, so that
 nothing else holds the sink while the method runs: a printer's sink would otherwise copy all of
 its output on every call. -/
-private def callSink (f : S → Searcher → m (Except SinkError (α × S))) : CoreM M S m α :=
+private def callSink (f : S → Searcher → m (Except SinkError (α × S))) : CoreM M Cache S m α :=
   fun c => match c with
-  | { searcher, matcher, sink, binary, pos, absoluteByteOffset, binaryByteOffset, lineNumber,
-      lastLineCounted, lastLineVisited, afterContextLeft, hasSunk, hasMatched, count } =>
+  | { searcher, matcher, cache, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
+      lineNumber, lastLineCounted, lastLineVisited, afterContextLeft, hasSunk, hasMatched,
+      count } =>
     (ExceptT.mk (f sink searcher)).map fun (a, sink) =>
-      (a, { searcher, matcher, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
+      (a, { searcher, matcher, cache, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
             lineNumber, lastLineCounted, lastLineVisited, afterContextLeft, hasSunk, hasMatched,
             count })
 
-/-- A matcher result, its error turned into a message. -/
-private def liftMatcher (r : Except MErr α) : CoreM M S m α :=
-  match r with
-  | .ok a => pure a
-  | .error e => throw (toString e)
+/-- Run a search of the matcher on the core's cache and keep the cache it returns. The core is
+taken apart first, so that nothing else holds the cache while the search runs (see the header).
+A matcher error becomes a `SinkError` message; the state, and the cache, are lost with it. -/
+private def callMatcher (f : M → Cache → Cache × Except MErr α) : CoreM M Cache S m α :=
+  fun c => match c with
+  | { searcher, matcher, cache, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
+      lineNumber, lastLineCounted, lastLineVisited, afterContextLeft, hasSunk, hasMatched,
+      count } =>
+    match f matcher cache with
+    | (cache, .ok a) =>
+      pure (a, { searcher, matcher, cache, sink, binary, pos, absoluteByteOffset,
+                 binaryByteOffset, lineNumber, lastLineCounted, lastLineVisited,
+                 afterContextLeft, hasSunk, hasMatched, count })
+    | (_, .error e) => throw (toString e)
 
-def setPos (pos : Nat) : CoreM M S m Unit := modify ({ · with pos })
+def setPos (pos : Nat) : CoreM M Cache S m Unit := modify ({ · with pos })
 
-def incrementCount : CoreM M S m Unit := modify fun c => { c with count := c.count + 1 }
+def incrementCount : CoreM M Cache S m Unit := modify fun c => { c with count := c.count + 1 }
 
-def binaryData (binaryByteOffset : Nat) : CoreM M S m Bool :=
+def binaryData (binaryByteOffset : Nat) : CoreM M Cache S m Bool :=
   callSink fun s se => Sink.binaryData s se binaryByteOffset
 
-private def isMatch (line : ByteArray) : CoreM M S m Bool := do
-  let c ← get
+private def isMatch (line : ByteArray) : CoreM M Cache S m Bool := do
   -- Strip the terminator, as line-by-line searching does: `(?m)^$` must not match after it.
-  -- ponytail: a new cache per call, P17.6b threads it
-  liftMatcher (Matcher.isMatch c.matcher (Lines.withoutTerminator line c.config.lineTerm)
-    (Matcher.newCache c.matcher)).2
+  let slice := Lines.withoutTerminator line (← get).config.lineTerm
+  callMatcher fun matcher cache => Matcher.isMatch matcher slice cache
 
-private def shortestMatch (slice : ByteArray) : CoreM M S m (Option Nat) := do
-  let c ← get
-  if c.hasExceededMatchLimit then return none
-  -- ponytail: a new cache per call, P17.6b threads it
-  liftMatcher (Matcher.shortestMatch c.matcher slice (Matcher.newCache c.matcher)).2
+private def shortestMatch (slice : ByteArray) : CoreM M Cache S m (Option Nat) := do
+  if (← get).hasExceededMatchLimit then return none
+  callMatcher fun matcher cache => Matcher.shortestMatch matcher slice cache
 
 /-- The next match in `slice[start..]`, searched as a haystack of its own (Rust passes
 `&slice[start..]`), as a range of `slice`: none once the match limit is exceeded, and each
 match found is counted. Only the multi-line strategy calls it. -/
-def find (slice : ByteArray) (start : Nat) : CoreM M S m (Option Match) := do
-  let c ← get
-  if c.hasExceededMatchLimit then return none
-  -- ponytail: a new cache per call, P17.6b threads it
-  match ← liftMatcher (Matcher.findWindow c.matcher slice start (Matcher.newCache c.matcher)).2 with
+def find (slice : ByteArray) (start : Nat) : CoreM M Cache S m (Option Match) := do
+  if (← get).hasExceededMatchLimit then return none
+  match ← callMatcher fun matcher cache => Matcher.findWindow matcher slice start cache with
   | none => return none
   | some m => incrementCount; return some m
 
-def begin : CoreM M S m Bool := callSink Sink.begin
+def begin : CoreM M Cache S m Bool := callSink Sink.begin
 
-def finish (byteCount : Nat) (binaryByteOffset : Option Nat) : CoreM M S m Unit :=
+def finish (byteCount : Nat) (binaryByteOffset : Option Nat) : CoreM M Cache S m Unit :=
   callSink fun s se =>
     (·.map ((), ·)) <$> (Sink.finish s se { byteCount, binaryByteOffset } : m _)
 
-private def countLines (buf : ByteArray) (upto : Nat) : CoreM M S m Unit := modify fun c =>
+private def countLines (buf : ByteArray) (upto : Nat) : CoreM M Cache S m Unit := modify fun c =>
   match c.lineNumber with
   | none => c
   | some n =>
@@ -155,7 +168,7 @@ private def countLines (buf : ByteArray) (upto : Nat) : CoreM M S m Unit := modi
       { c with lineNumber := some (n + count), lastLineCounted := upto }
 
 /-- Prepare for the next buffer: everything before the context still needed is consumed. -/
-def roll (buf : ByteArray) : CoreM M S m Nat := do
+def roll (buf : ByteArray) : CoreM M Cache S m Nat := do
   let c ← get
   let consumed :=
     if c.config.maxContext == 0 then buf.size
@@ -171,7 +184,7 @@ def roll (buf : ByteArray) : CoreM M S m Nat := do
   return consumed
 
 /-- Look for the binary byte in `buf[range]`; `true` means the search must stop. -/
-def detectBinary (buf : ByteArray) (range : Match) : CoreM M S m Bool := do
+def detectBinary (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
   let c ← get
   if c.binaryByteOffset.isSome then return c.config.binary.quitByte.isSome
   let some binaryByte := (match c.config.binary with
@@ -188,17 +201,17 @@ def detectBinary (buf : ByteArray) (range : Match) : CoreM M S m Bool := do
     return quit
 
 /-- Rust's `self.binary && self.detect_binary(buf, range)?`, short-circuiting. -/
-private def binaryStop (buf : ByteArray) (range : Match) : CoreM M S m Bool := do
+private def binaryStop (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
   if (← get).binary then detectBinary buf range else pure false
 
-private def sinkBreakContext (startOfLine : Nat) : CoreM M S m Bool := do
+private def sinkBreakContext (startOfLine : Nat) : CoreM M Cache S m Bool := do
   let c ← get
   let isGap := c.lastLineVisited < startOfLine
   let anyContext := c.config.beforeContext > 0 || c.config.afterContext > 0
   if !anyContext || !c.hasSunk || !isGap then return true
   callSink Sink.contextBreak
 
-private def sinkMatched (buf : ByteArray) (range : Match) : CoreM M S m Bool := do
+private def sinkMatched (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
   if ← binaryStop buf range then return false
   if !(← sinkBreakContext range.start) then return false
   countLines buf range.start
@@ -214,12 +227,12 @@ private def sinkMatched (buf : ByteArray) (range : Match) : CoreM M S m Bool := 
 
 /-- Report `range` of `buf` as a match; only the multi-line strategy calls it, the line-by-line
 paths use `sinkMatched` as they go. -/
-def matched (buf : ByteArray) (range : Match) : CoreM M S m Bool := sinkMatched buf range
+def matched (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := sinkMatched buf range
 
 /-- The part shared by Rust's `sink_before_context`, `sink_after_context` and
 `sink_other_context`. -/
 private def sinkContext (buf : ByteArray) (range : Match) (kind : SinkContextKind) :
-    CoreM M S m Bool := do
+    CoreM M Cache S m Bool := do
   if ← binaryStop buf range then return false
   countLines buf range.start
   let c ← get
@@ -231,18 +244,18 @@ private def sinkContext (buf : ByteArray) (range : Match) (kind : SinkContextKin
   modify fun c => { c with lastLineVisited := range.end, hasSunk := true }
   return true
 
-private def sinkBeforeContext (buf : ByteArray) (range : Match) : CoreM M S m Bool :=
+private def sinkBeforeContext (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool :=
   sinkContext buf range .before
 
-private def sinkAfterContext (buf : ByteArray) (range : Match) : CoreM M S m Bool := do
+private def sinkAfterContext (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
   if !(← sinkContext buf range .after) then return false
   modify fun c => { c with afterContextLeft := c.afterContextLeft - 1 }
   return true
 
-private def sinkOtherContext (buf : ByteArray) (range : Match) : CoreM M S m Bool :=
+private def sinkOtherContext (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool :=
   sinkContext buf range .other
 
-def beforeContextByLine (buf : ByteArray) (upto : Nat) : CoreM M S m Bool := do
+def beforeContextByLine (buf : ByteArray) (upto : Nat) : CoreM M Cache S m Bool := do
   let c ← get
   if c.config.beforeContext == 0 then return true
   let range := Match.new c.lastLineVisited upto
@@ -256,7 +269,7 @@ def beforeContextByLine (buf : ByteArray) (upto : Nat) : CoreM M S m Bool := do
     if !(← sinkBeforeContext buf line) then return false
   return true
 
-def afterContextByLine (buf : ByteArray) (upto : Nat) : CoreM M S m Bool := do
+def afterContextByLine (buf : ByteArray) (upto : Nat) : CoreM M Cache S m Bool := do
   let c ← get
   if c.afterContextLeft == 0 then return true
   let exceededMatchLimit := c.hasExceededMatchLimit
@@ -277,14 +290,14 @@ def afterContextByLine (buf : ByteArray) (upto : Nat) : CoreM M S m Bool := do
     if (← get).afterContextLeft == 0 then break
   return true
 
-def otherContextByLine (buf : ByteArray) (upto : Nat) : CoreM M S m Bool := do
+def otherContextByLine (buf : ByteArray) (upto : Nat) : CoreM M Cache S m Bool := do
   let c ← get
   let stepper := LineStep.new c.config.lineTerm.asByte c.lastLineVisited upto
   for line in stepper.matches buf do
     if !(← sinkOtherContext buf line) then return false
   return true
 
-private def matchByLineSlow (buf : ByteArray) : CoreM M S m Bool := do
+private def matchByLineSlow (buf : ByteArray) : CoreM M Cache S m Bool := do
   let c ← get
   let stepper := LineStep.new c.config.lineTerm.asByte c.pos buf.size
   for line in stepper.matches buf do
@@ -293,9 +306,12 @@ private def matchByLineSlow (buf : ByteArray) : CoreM M S m Bool := do
       return false
     -- Stripping the terminator keeps `(?m)^$` from matching after it.
     let slice := Lines.withoutTerminator (buf.extract line.start line.end) c.config.lineTerm
+    -- Read before the matcher call, so that `c` does not hold the core (and its cache) during it.
+    let invertMatch := c.config.invertMatch
+    let passthru := c.config.passthru
     let matched := (← shortestMatch slice).isSome
     setPos line.end
-    let success := matched != c.config.invertMatch
+    let success := matched != invertMatch
     if success then
       modify ({ · with hasMatched := true })
       incrementCount
@@ -303,23 +319,25 @@ private def matchByLineSlow (buf : ByteArray) : CoreM M S m Bool := do
       if !(← sinkMatched buf line) then return false
     else if (← get).afterContextLeft ≥ 1 then
       if !(← sinkAfterContext buf line) then return false
-    else if c.config.passthru then
+    else if passthru then
       if !(← sinkOtherContext buf line) then return false
     -- `(← get)`, not `c`: holding `c` past the sink calls above would share the sink.
     if (← get).config.stopOnNonmatch && !success && (← get).hasMatched then return false
   return true
 
-private def findByLineFast (buf : ByteArray) : CoreM M S m (Option Match) := do
+private def findByLineFast (buf : ByteArray) : CoreM M Cache S m (Option Match) := do
+  -- Read what the loop needs, and let go of the core: `callMatcher` must find the cache alone.
+  -- No sink call or match counting happens in the loop, so none of it changes.
   let c ← get
   let lineTerm := c.config.lineTerm.asByte
+  let exceeded := c.hasExceededMatchLimit
   let mut pos := c.pos
   for _ in [0:buf.size + 1] do
     if pos ≥ buf.size then break
-    if c.hasExceededMatchLimit then return none
+    if exceeded then return none
     -- Rust's `find_candidate_line(&buf[pos..])`, on a window: no copy of the rest.
-    -- ponytail: a new cache per call, P17.6b threads it
-    match ← liftMatcher
-        (Matcher.findCandidateLineWindow c.matcher buf pos (Matcher.newCache c.matcher)).2 with
+    match ← callMatcher fun matcher cache =>
+        Matcher.findCandidateLineWindow matcher buf pos cache with
     | none => return none
     | some (.confirmed i) =>
       let line := Lines.locate buf lineTerm (Match.zero i)
@@ -332,7 +350,7 @@ private def findByLineFast (buf : ByteArray) : CoreM M S m (Option Match) := do
       pos := line.end
   return none
 
-private def matchByLineFastInvert (buf : ByteArray) : CoreM M S m Bool := do
+private def matchByLineFastInvert (buf : ByteArray) : CoreM M Cache S m Bool := do
   let pos := (← get).pos
   let invertMatch ← match ← findByLineFast buf with
     | none => do setPos buf.size; pure (Match.new pos buf.size)
@@ -349,11 +367,13 @@ private def matchByLineFastInvert (buf : ByteArray) : CoreM M S m Bool := do
     if (← get).hasExceededMatchLimit then return false
   return true
 
-private def matchByLineFast (buf : ByteArray) : CoreM M S m FastMatchResult := do
+private def matchByLineFast (buf : ByteArray) : CoreM M Cache S m FastMatchResult := do
   for _ in [0:buf.size + 1] do
     let c ← get
     if c.pos ≥ buf.size then break
     if c.config.stopOnNonmatch && c.hasMatched then return .switchToSlow
+    -- Read before the matcher call, so that `c` does not hold the core (and its cache) during it.
+    let maxContext := c.config.maxContext
     if c.config.invertMatch then
       if !(← matchByLineFastInvert buf) then break
     else
@@ -362,7 +382,7 @@ private def matchByLineFast (buf : ByteArray) : CoreM M S m FastMatchResult := d
       | some line =>
         modify ({ · with hasMatched := true })
         incrementCount
-        if c.config.maxContext > 0 then
+        if maxContext > 0 then
           if !(← afterContextByLine buf line.start) then return .stop
           if !(← beforeContextByLine buf line.start) then return .stop
         setPos line.end
@@ -374,7 +394,7 @@ private def matchByLineFast (buf : ByteArray) : CoreM M S m FastMatchResult := d
   return .«continue»
 
 /-- Search `buf` from `pos`, line by line; `false` means the search must stop. -/
-def matchByLine (buf : ByteArray) : CoreM M S m Bool := do
+def matchByLine (buf : ByteArray) : CoreM M Cache S m Bool := do
   if (← get).isLineByLineFast then
     match ← matchByLineFast buf with
     | .switchToSlow => matchByLineSlow buf

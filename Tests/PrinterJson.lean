@@ -2,6 +2,7 @@ import Leangrep.GrepRegex
 import Leangrep.Printer
 import Leangrep.Os
 import Tests.Harness
+import Tests.SearcherFresh
 
 /-!
 Suite `printer-json`: the tests of `ripgrep/crates/printer/src/json.rs` and `jsont.rs`
@@ -31,13 +32,13 @@ and exhibited clearly, with a label attached.
 (with `path`, if given), and return the sink after the search. -/
 def searchSink (config : JSONConfig) (searcher : Searcher.Config) (pattern : String)
     (haystack : ByteArray := SHERLOCK.toUTF8) (path : Option String := none)
-    (mb : RegexMatcherBuilder := .new) : Except SinkError (JSONSink RegexMatcher) := do
+    (mb : RegexMatcherBuilder := .new) : Except SinkError (JSONSink RegexMatcher GrepRegex.RegexCache) := do
   let matcher ← (mb.build pattern).mapError toString
   let printer := config.build {}
   let sink := match path with
-    | some p => printer.sinkWithPath matcher p
-    | none => printer.sink matcher
-  Id.run (searcher.build.searchReader matcher ({ bytes := haystack } : SliceReader) sink)
+    | some p => printer.sinkWithPath matcher (Matcher.newCache matcher) p
+    | none => printer.sink matcher (Matcher.newCache matcher)
+  Id.run (searcher.build.searchReaderFresh matcher ({ bytes := haystack } : SliceReader) sink)
 
 /-- `printer_contents` after the search, or the error with `error: ` in front. -/
 def contents (config : JSONConfig) (searcher : Searcher.Config) (pattern : String)

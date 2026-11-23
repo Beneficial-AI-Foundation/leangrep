@@ -1,5 +1,6 @@
 import Leangrep.Searcher.IO
 import Tests.SearcherUtil
+import Tests.SearcherFresh
 import Tests.Os
 
 /-!
@@ -40,36 +41,36 @@ def output (r : Except SinkError KitchenSink) : String :=
 
 def run : TestM Unit := do
   -- config_error_heap_limit
-  let r := ({ heapLimit := some 0 } : Config).build.searchSlice (RegexMatcher.new "")
+  let r := ({ heapLimit := some 0 } : Config).build.searchSliceFresh (RegexMatcher.new "")
     ByteArray.empty KitchenSink.new (m := Id)
   check "config_error_heap_limit" (r matches .error _)
   -- config_error_line_terminator
   let matcher := (RegexMatcher.new "").setLineTerm (some (LineTerminator.byte 'z'.toUInt8))
-  let r := Searcher.new.searchSlice matcher ByteArray.empty KitchenSink.new (m := Id)
+  let r := Searcher.new.searchSliceFresh matcher ByteArray.empty KitchenSink.new (m := Id)
   check "config_error_line_terminator" (r matches .error _)
   -- uft8_bom_sniffing
   let haystack : ByteArray := ⟨#[0xef, 0xbb, 0xbf, 0x66, 0x6f, 0x6f]⟩
   let foo := RegexMatcher.new "foo"
   checkEq "uft8_bom_sniffing"
-    (output (Searcher.new.searchSlice foo haystack KitchenSink.new (m := Id)))
+    (output (Searcher.new.searchSliceFresh foo haystack KitchenSink.new (m := Id)))
     ("1:0:foo\nbyte count:3\n")
 
   -- BOM stripping through the reader (`DecodeReaderBytes`), also when the BOM arrives one byte
   -- per read.
   checkEq "bom reader"
-    (output (Searcher.new.searchReader foo ({ bytes := haystack } : SliceReader)
+    (output (Searcher.new.searchReaderFresh foo ({ bytes := haystack } : SliceReader)
       KitchenSink.new (m := Id)))
     ("1:0:foo\nbyte count:3\n")
   checkEq "bom byte reader"
-    (output (Searcher.new.searchReader foo ({ bytes := haystack } : ByteReader)
+    (output (Searcher.new.searchReaderFresh foo ({ bytes := haystack } : ByteReader)
       KitchenSink.new (m := Id)))
     ("1:0:foo\nbyte count:3\n")
   checkEq "bom sniffing off"
-    (output (({ bomSniffing := false } : Config).build.searchSlice foo haystack
+    (output (({ bomSniffing := false } : Config).build.searchSliceFresh foo haystack
       KitchenSink.new (m := Id)))
     ("1:0:\uFEFFfoo\nbyte count:6\n")
   checkEq "short input without bom"
-    (output (Searcher.new.searchReader (RegexMatcher.new "o") ({ bytes := "o".toUTF8 } : ByteReader)
+    (output (Searcher.new.searchReaderFresh (RegexMatcher.new "o") ({ bytes := "o".toUTF8 } : ByteReader)
       KitchenSink.new (m := Id)))
     ("1:0:o\nbyte count:1\n")
 
@@ -91,29 +92,29 @@ def run : TestM Unit := do
   for (name, be) in [("le", false), ("be", true)] do
     let hay := utf16 be text
     checkEq s!"utf16 {name} searchSlice"
-      (output (Searcher.new.searchSlice foo hay KitchenSink.new (m := Id))) expect
+      (output (Searcher.new.searchSliceFresh foo hay KitchenSink.new (m := Id))) expect
     checkEq s!"utf16 {name} searchReader"
-      (output (Searcher.new.searchReader foo ({ bytes := hay } : SliceReader) KitchenSink.new
+      (output (Searcher.new.searchReaderFresh foo ({ bytes := hay } : SliceReader) KitchenSink.new
         (m := Id))) expect
     checkEq s!"utf16 {name} searchReader, a byte per read"
-      (output (Searcher.new.searchReader foo ({ bytes := hay } : ByteReader) KitchenSink.new
+      (output (Searcher.new.searchReaderFresh foo ({ bytes := hay } : ByteReader) KitchenSink.new
         (m := Id))) expect
     -- Without BOM sniffing the same bytes are searched as they are: no match of `foo` (its
     -- letters are separated by NULs), and all 44 bytes are searched.
     checkEq s!"utf16 {name} sniffing off"
-      (output (({ bomSniffing := false } : Config).build.searchSlice foo hay
+      (output (({ bomSniffing := false } : Config).build.searchSliceFresh foo hay
         KitchenSink.new (m := Id)))
       "\nbyte count:44\n"
   -- An astral character is a surrogate pair, one 4-byte sequence of UTF-8; a lone surrogate
   -- and an odd byte at the end are U+FFFD.
   let smile := String.singleton (Char.ofNat 0x1F600)
   checkEq "utf16 astral"
-    (output (Searcher.new.searchSlice (RegexMatcher.new smile) (utf16 false s!"x {smile}\n")
+    (output (Searcher.new.searchSliceFresh (RegexMatcher.new smile) (utf16 false s!"x {smile}\n")
       KitchenSink.new (m := Id)))
     s!"1:0:x {smile}\n\nbyte count:7\n"
   let malformed : ByteArray := ⟨#[0xFF, 0xFE, 0x61, 0x00, 0x00, 0xD8, 0x62, 0x00, 0x0A, 0x00, 0x63]⟩
   checkEq "utf16 malformed"
-    (output (Searcher.new.searchSlice (RegexMatcher.new ".") malformed KitchenSink.new (m := Id)))
+    (output (Searcher.new.searchSliceFresh (RegexMatcher.new ".") malformed KitchenSink.new (m := Id)))
     "1:0:a\uFFFDb\n2:6:\uFFFD\nbyte count:9\n"
 
   -- A search stopped by the match limit counts the bytes up to the end of the last line
@@ -122,9 +123,9 @@ def run : TestM Unit := do
   -- stops in the first buffer all the same.
   let limited := ({ maxMatches := some 1, lineNumber := false, bomSniffing := false } : Config).build
   let exp := "0:a\n\nbyte count:2\n"
-  checkEq "max matches reader" (output (limited.searchReader (RegexMatcher.new "a")
+  checkEq "max matches reader" (output (limited.searchReaderFresh (RegexMatcher.new "a")
     ({ bytes := "a\nb\na\n".toUTF8 } : SliceReader) KitchenSink.new (m := Id))) exp
-  checkEq "max matches slice" (output (limited.searchSlice (RegexMatcher.new "a")
+  checkEq "max matches slice" (output (limited.searchSliceFresh (RegexMatcher.new "a")
     "a\nb\na\n".toUTF8 KitchenSink.new (m := Id))) exp
 
   -- Searching a temporary file through `Searcher/IO.lean`.
@@ -138,12 +139,12 @@ def run : TestM Unit := do
   let lb := Searcher.new.config.lineBuffer
   let sink (r : Except SinkError (KitchenSink × LineBuffer)) := r.map (·.1)
   checkEq "io searchPath"
-    (output (sink (← Searcher.new.searchPath sherlock path KitchenSink.new lb))) exp
+    (output (sink (← Searcher.new.searchPathFresh sherlock path KitchenSink.new lb))) exp
   let file ← IO.FS.Handle.mk path .read
   checkEq "io searchFile"
-    (output (sink (← Searcher.new.searchFile sherlock file KitchenSink.new lb))) exp
+    (output (sink (← Searcher.new.searchFileFresh sherlock file KitchenSink.new lb))) exp
   IO.FS.removeFile path
-  let r ← Searcher.new.searchPath sherlock path KitchenSink.new lb
+  let r ← Searcher.new.searchPathFresh sherlock path KitchenSink.new lb
   check "io searchPath missing file" (r matches .error _)
 
   -- P11.15c: a path that is not UTF-8 (an OS string), and one with U+10FFFF in it, are opened
@@ -155,8 +156,8 @@ def run : TestM Unit := do
         ("U+10FFFF", Tests.Os.nameAstral, astral, "1:0:astral\n\nbyte count:7\n"),
         ("in d\\x80", Tests.Os.nameD ++ "/in", RegexMatcher.new "inner", "1:0:inner\n\nbyte count:6\n")] do
       checkEq s!"io searchPath {what}"
-        (output (sink (← Searcher.new.searchPath m (Tests.Os.at_ dir name) KitchenSink.new lb))) exp
-    let r ← Searcher.new.searchPath foo (Tests.Os.at_ dir Tests.Os.nameMissing)
+        (output (sink (← Searcher.new.searchPathFresh m (Tests.Os.at_ dir name) KitchenSink.new lb))) exp
+    let r ← Searcher.new.searchPathFresh foo (Tests.Os.at_ dir Tests.Os.nameMissing)
       KitchenSink.new lb
     check "io searchPath missing file (escaped)" (r matches .error _)
 
@@ -167,7 +168,7 @@ def run : TestM Unit := do
   let long := ("".pushn 'x' 70000 ++ "\n").toUTF8
   let bin := ("needle\n" ++ String.join (List.replicate 40000 "y\n") ++ "\x00\n").toUTF8
   let search (haystack : ByteArray) (lb : LineBuffer) :=
-    quit.searchReaderWith needle ({ bytes := haystack } : SliceReader) KitchenSink.new lb (m := Id)
+    quit.searchReaderWithFresh needle ({ bytes := haystack } : SliceReader) KitchenSink.new lb (m := Id)
   let grown ← match search long quit.config.lineBuffer with
     | .ok (sink, lb) =>
       checkEq "kept line buffer: long line" sink.asString "\nbyte count:70001\n"
@@ -181,7 +182,7 @@ def run : TestM Unit := do
   checkEq "kept line buffer: binary in the first fill" (output (sink (search bin grown)))
     "\nbyte count:0\nbinary offset:80007\n"
   checkEq "new line buffer: match before the binary data"
-    (output (quit.searchReader needle ({ bytes := bin } : SliceReader) KitchenSink.new (m := Id)))
+    (output (quit.searchReaderFresh needle ({ bytes := bin } : SliceReader) KitchenSink.new (m := Id)))
     "0:needle\n\nbyte count:65535\nbinary offset:80007\n"
 
   -- `Stdin` (P10R.3): `BufReader::read` with a capacity of 8 KiB. A small read fills the

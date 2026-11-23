@@ -24,6 +24,14 @@ Deliberate differences from Rust:
   allocation survives from one search to the next, so a new buffer is the same.
   `Config.encoding` (`--encoding`) does not exist: `slice_needs_transcoding` has no
   `encoding.is_some()` term.
+- The matcher's cache (P17.6b, PR-12, A-22; Lean-specific, `Matcher.lean` header): Rust's
+  `meta::Regex` keeps a pool of caches, and one thread's searches share it. Here the caller holds
+  the cache and passes it: `searchSlice`, `searchReader` and `searchReaderWith` take it after
+  the matcher and return it beside the sink (and the line buffer) when the search succeeds, so
+  whoever runs several searches keeps it between them (`Core.SearchWorker`). A search that
+  fails returns no cache, and the caller makes a new one with `Matcher.newCache`. The cache
+  belongs to the matcher that made it. `searchSlice` sends a slice with a BOM to the reader with
+  the cache it was given.
 - `SliceReader` is Rust's `io::Read` for `&[u8]`.
 - `fillMultiLineBufferFromReader` returns the buffer it reads, where Rust fills a field of the
   searcher (`multi_line_buffer`) that it clears at every fill: only its allocation survives
@@ -117,8 +125,8 @@ def sliceNeedsTranscoding (self : Searcher) (slice : ByteArray) : Bool :=
 search. The buffer matters to the results, not only to speed: `clear` keeps the size it grew
 to for a long line, a bigger buffer reads more of the next input at once, and binary
 detection looks at what one read brought in. -/
-def searchReaderWith [Reader R m] (self : Searcher) (matcher : M) (readFrom : R) (writeTo : S)
-    (lineBuffer : LineBuffer) : m (Except SinkError (S × LineBuffer)) := do
+def searchReaderWith [Reader R m] (self : Searcher) (matcher : M) (cache : Cache) (readFrom : R)
+    (writeTo : S) (lineBuffer : LineBuffer) : m (Except SinkError (S × LineBuffer × Cache)) := do
   if let .error e := self.checkConfig matcher then return .error (toString e)
   let decodeBuilder : EncodingRsIo.DecodeReaderBytesBuilder :=
     { stripBom := self.config.bomSniffing, bomSniffing := self.config.bomSniffing }
@@ -130,31 +138,35 @@ def searchReaderWith [Reader R m] (self : Searcher) (matcher : M) (readFrom : R)
     match ← self.fillMultiLineBufferFromReader decoder with
     | .error e => return .error e
     | .ok buf =>
-      return (← (MultiLine.new self matcher buf writeTo).run).map (·, lineBuffer)
+      return (← (MultiLine.new self matcher cache buf writeTo).run).map
+        fun (sink, cache) => (sink, lineBuffer, cache)
   -- `Searcher::set_binary_detection` sets the line buffer's detection too.
   let rdr := LineBufferReader.new decoder (lineBuffer.setBinaryDetection self.config.binary)
-  (ReadByLine.new self matcher rdr writeTo).run
+  (ReadByLine.new self matcher cache rdr writeTo).run
 
-/-- Search a reader incrementally and report to the sink. Returns the sink's final value. -/
-def searchReader [Reader R m] (self : Searcher) (matcher : M) (readFrom : R) (writeTo : S) :
-    m (Except SinkError S) :=
-  (·.map (·.1)) <$> self.searchReaderWith matcher readFrom writeTo self.config.lineBuffer
+/-- Search a reader incrementally and report to the sink. Returns the sink's final value and
+the matcher's cache. -/
+def searchReader [Reader R m] (self : Searcher) (matcher : M) (cache : Cache) (readFrom : R)
+    (writeTo : S) : m (Except SinkError (S × Cache)) :=
+  (·.map fun (sink, _, cache) => (sink, cache)) <$>
+    self.searchReaderWith matcher cache readFrom writeTo self.config.lineBuffer
 
-/-- Search a slice held in memory and report to the sink. Returns the sink's final value. -/
-def searchSlice (self : Searcher) (matcher : M) (slice : ByteArray) (writeTo : S) :
-    m (Except SinkError S) := do
+/-- Search a slice held in memory and report to the sink. Returns the sink's final value and
+the matcher's cache. -/
+def searchSlice (self : Searcher) (matcher : M) (cache : Cache) (slice : ByteArray) (writeTo : S) :
+    m (Except SinkError (S × Cache)) := do
   if let .error e := self.checkConfig matcher then return .error (toString e)
   if self.sliceNeedsTranscoding slice then
-    return ← self.searchReader matcher ({ bytes := slice } : SliceReader) writeTo
+    return ← self.searchReader matcher cache ({ bytes := slice } : SliceReader) writeTo
   if self.multiLineWithMatcher matcher then
-    (MultiLine.new self matcher slice writeTo).run
+    (MultiLine.new self matcher cache slice writeTo).run
   else
-    (SliceByLine.new self matcher slice writeTo).run
+    (SliceByLine.new self matcher cache slice writeTo).run
 
 /-- The entry points of grep-searcher, as `Api.lean` planned them. -/
 def api : Api where
   build := Config.build
-  searchSlice := fun s mat slice sink => searchSlice s mat slice sink
-  searchReader := fun s mat rdr sink => searchReader s mat rdr sink
+  searchSlice := fun s mat cache slice sink => searchSlice s mat cache slice sink
+  searchReader := fun s mat cache rdr sink => searchReader s mat cache rdr sink
 
 end Leangrep.Searcher
