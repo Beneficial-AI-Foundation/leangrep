@@ -30,6 +30,9 @@
 //!   and the lazy DFA `build_from_nfa` builds from that NFA: its `stride2`, `alphabet_len` and
 //!   the class of each byte, or the build error (with the minimum query's error when that is
 //!   what failed). Public API only. Format in TESTING.md section 3.
+//! - `hybrid` also reads `regex` lines (PLAN.md P17.4): a `hybrid::regex::Regex` and a chain of
+//!   `try_search` calls (or `util::iter::Searcher::try_advance` loops) on one `regex::Cache`.
+//!   Format in TESTING.md section 3.
 //! - `graphemes`: reads one haystack in hex per line (from `scripts/grapheme-corpus.py`) and
 //!   writes the end offset of each cluster `bstr::ByteSlice::grapheme_indices` yields.
 //! - `utf16`: reads the corpus of `scripts/utf16-corpus.py` (`<le|be>\t<1|0>\t<input hex or
@@ -560,6 +563,8 @@ fn hybrid_options(
             "noclasses" => cfg.byte_classes(false),
             "uwb" => cfg.unicode_word_boundary(true),
             "specialize" => cfg.specialize_start_states(true),
+            // A prefilter from the prefix literals: only `regex` lines use it, in `hybrid_regex`.
+            "pre" => cfg,
             // `quit=<byte>` or `quit=<lo>..<hi>` (inclusive); decimal or 0x hex; repeatable.
             "quit" => {
                 let (lo, hi) = v.split_once("..").unwrap_or((v, v));
@@ -614,6 +619,14 @@ fn hybrid_dfa() {
             let wopts = fields.next().unwrap();
             let patterns: Vec<&str> = fields.collect();
             writeln!(out, "{}", hybrid_walk(&line, opts, wopts, &patterns)).unwrap();
+            continue;
+        }
+        if first == "regex" {
+            // `regex\t<options>\t<searches>\t<pattern>...`
+            let opts = fields.next().unwrap();
+            let searches = fields.next().unwrap();
+            let patterns: Vec<&str> = fields.collect();
+            writeln!(out, "{}", hybrid_regex(&line, opts, searches, &patterns)).unwrap();
             continue;
         }
         if first == "search" {
@@ -898,6 +911,130 @@ fn hybrid_search(line: &str, opts: &str, searches: &str, patterns: &[&str]) -> S
         ps.join(","),
         results.join(",")
     )
+}
+
+/// A `MatchError` as a record's `error` object (the kinds of `hybrid_search`), rebased by `win`.
+fn match_error_json(e: &regex_automata::MatchError, win: usize, line: &str) -> String {
+    use regex_automata::{Anchored, MatchErrorKind};
+    match e.kind() {
+        MatchErrorKind::Quit { byte, offset } => {
+            format!("{{\"kind\":\"quit\",\"byte\":{byte},\"offset\":{}}}", offset + win)
+        }
+        MatchErrorKind::GaveUp { offset } => {
+            format!("{{\"kind\":\"gave_up\",\"offset\":{}}}", offset + win)
+        }
+        MatchErrorKind::HaystackTooLong { len } => {
+            format!("{{\"kind\":\"haystack_too_long\",\"len\":{len}}}")
+        }
+        MatchErrorKind::UnsupportedAnchored { mode } => {
+            let m = match mode {
+                Anchored::Yes => "\"yes\"".to_string(),
+                Anchored::No => "\"no\"".to_string(),
+                Anchored::Pattern(pid) => pid.as_usize().to_string(),
+            };
+            format!("{{\"kind\":\"unsupported_anchored\",\"mode\":{m}}}")
+        }
+        _ => panic!("{line}: a match error kind the oracle does not know"),
+    }
+}
+
+/// One `regex` record of the `hybrid` subcommand (PLAN.md P17.4): build a `hybrid::regex::Regex`
+/// (two lazy DFAs: `Regex::builder().syntax().thompson().dfa().build_many()`), then run each
+/// `;`-separated search on one `regex::Cache`. A search is comma-separated options:
+/// - `anch=yes` or `anch=<n>`, `earliest`, `span=<lo>..<hi>`, `win=<n>`, `hay=<hex>` and `reset`
+///   (`Cache::reset` before the search), as for `hybrid_search` (`win` makes the oracle search the
+///   slice `hay[n..]` with the span moved back and the offsets of a match or an error moved on);
+/// - `iter`: not one `Regex::try_search` but `util::iter::Searcher::try_advance` over it, until
+///   it returns `None` or an error, or `limit=<n>` matches (the matches before an error are kept);
+/// and a build option `pre`: the prefilter of the prefix literals (`Prefilter::from_hirs_prefix`
+/// for the DFA's match kind), as the suite's `prefilter` test builds it.
+/// A search's record: `match` (`[pattern, start, end]` or null), or `matches` for `iter`, and
+/// `error` when the search stopped on one, and `clears` (`[forward, reverse]` clear counts of the
+/// cache after the search). `prefilter` in the record says whether `pre` built a prefilter.
+fn hybrid_regex(line: &str, opts: &str, searches: &str, patterns: &[&str]) -> String {
+    use regex_automata::{
+        hybrid::regex::Regex,
+        util::{iter::Searcher, prefilter::Prefilter, syntax},
+        Anchored, Input, MatchKind, PatternID,
+    };
+    let (mut cfg, syn, th) = hybrid_options(opts, line);
+    let ps: Vec<String> = patterns.iter().map(|p| json_str(p)).collect();
+    let mut has_pre = false;
+    if opts.split(',').any(|o| o == "pre") {
+        let kind = if opts.split(',').any(|o| o == "all") { MatchKind::All } else { MatchKind::LeftmostFirst };
+        let hirs: Vec<_> = patterns.iter().map(|p| syntax::parse_with(p, &syn).unwrap()).collect();
+        let pre = Prefilter::from_hirs_prefix(kind, &hirs);
+        has_pre = pre.is_some();
+        cfg = cfg.prefilter(pre);
+    }
+    let head = format!(
+        "\"regex\":true,\"options\":{},\"searches\":{},\"patterns\":[{}]",
+        json_str(opts),
+        json_str(searches),
+        ps.join(",")
+    );
+    let re = match Regex::builder().syntax(syn).thompson(th).dfa(cfg).build_many(patterns) {
+        Ok(re) => re,
+        Err(e) => return format!("{{{head},\"build_error\":{}}}", json_str(&e.to_string())),
+    };
+    let mut cache = re.create_cache();
+    let mut hay: Vec<u8> = vec![];
+    let mut results: Vec<String> = vec![];
+    for spec in searches.split(';') {
+        let (mut anch, mut earliest, mut span, mut win, mut reset, mut iter, mut limit) =
+            (Anchored::No, false, None, 0usize, false, false, usize::MAX);
+        for o in spec.split(',').filter(|o| *o != "-") {
+            let (k, v) = o.split_once('=').unwrap_or((o, ""));
+            match k {
+                "anch" if v == "yes" => anch = Anchored::Yes,
+                "anch" => anch = Anchored::Pattern(PatternID::new(v.parse().unwrap()).unwrap()),
+                "earliest" => earliest = true,
+                "span" => {
+                    let (lo, hi) = v.split_once("..").unwrap();
+                    span = Some((lo.parse::<usize>().unwrap(), hi.parse::<usize>().unwrap()));
+                }
+                "win" => win = v.parse().unwrap(),
+                "hay" => hay = unhex(v),
+                "reset" => reset = true,
+                "iter" => iter = true,
+                "limit" => limit = v.parse().unwrap(),
+                _ => panic!("{line}: unknown search option {o}"),
+            }
+        }
+        if reset {
+            re.reset_cache(&mut cache);
+        }
+        let (lo, hi) = span.unwrap_or((win, hay.len()));
+        let input = Input::new(&hay[win..]).span(lo - win..hi - win).anchored(anch).earliest(earliest);
+        let m_json = |m: &regex_automata::Match| {
+            format!("[{},{},{}]", m.pattern().as_usize(), m.start() + win, m.end() + win)
+        };
+        let body = if iter {
+            let mut it = Searcher::new(input);
+            let mut ms: Vec<String> = vec![];
+            let mut err = String::new();
+            while ms.len() < limit {
+                match it.try_advance(|i| re.try_search(&mut cache, i)) {
+                    Ok(None) => break,
+                    Ok(Some(m)) => ms.push(m_json(&m)),
+                    Err(e) => {
+                        err = format!(",\"error\":{}", match_error_json(&e, win, line));
+                        break;
+                    }
+                }
+            }
+            format!("\"matches\":[{}]{err}", ms.join(","))
+        } else {
+            match re.try_search(&mut cache, &input) {
+                Ok(None) => "\"match\":null".to_string(),
+                Ok(Some(m)) => format!("\"match\":{}", m_json(&m)),
+                Err(e) => format!("\"error\":{}", match_error_json(&e, win, line)),
+            }
+        };
+        let (f, r) = cache.as_parts();
+        results.push(format!("{{{body},\"clears\":[{},{}]}}", f.clear_count(), r.clear_count()));
+    }
+    format!("{{{head},\"prefilter\":{has_pre},\"results\":[{}]}}", results.join(","))
 }
 
 /// The `stack` subcommand (PLAN.md P17.3b): the capacity of a `Vec<StateID>` after each step of a

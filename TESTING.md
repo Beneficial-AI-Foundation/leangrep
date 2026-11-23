@@ -193,6 +193,41 @@ function (`dfaEngine`, the test's own options as a `Dense.Config`). Each is a
   the Unicode word boundary rule; five hand-written walks pin the order of a union's
   alternates, which no suite test reaches (the HIR factors common prefixes).
 
+**As built (P17.4).** The seven engines `hybrid-default`, `hybrid-prefilter`,
+`hybrid-starts_for_each_pattern`, `hybrid-specialize_start_states`, `hybrid-no_byte_classes`,
+`hybrid-no_cache_clearing` and `hybrid-min_cache_capacity` are the tests of the same names in
+`reference/regex-automata-0.4.15/tests/hybrid/suite.rs`, through one function (`hybridEngine`, over
+`hybridBuild`). Each builds a `Hybrid.Regex` (a forward and a reverse lazy DFA) as `configure_regex_builder`
+(`:244-267`) does: the test's syntax and Thompson options, its match kind, `unicode_word_boundary(true)`.
+The `prefilter` engine gives the DFA the prefilter of the prefix literals where there is one (339 of
+the 1,046 regexes it builds: printed as `regex: hybrid-prefilter: N of M regexes built with a
+prefilter`, and checked); `no_cache_clearing` is `minimum_cache_clear_count(0)`, so a clear is a
+failure; `min_cache_capacity` is `cache_capacity(0)` with `skip_cache_capacity_check`: the engine that
+clears and saves states all the time.
+
+- Expansions are Rust's `EXPANSIONS`: `is_match`, `find` and `which`. A search error is a failure
+  (Rust's `unwrap` panics). Skips, each counted and printed with the engine's name: overlapping tests
+  (231 expansions: 77 tests), the `which` expansion of every standard search (1,046; Rust skips it
+  too), a Unicode word boundary in a non-ASCII haystack (138: 46 tests), and
+  `expensive/regression-many-repeat-no-stack-overflow` for every engine but `min_cache_capacity` (3:
+  Rust's `blacklist`, it exceeds the default cache capacity). Each engine prints
+  `regex: <engine>: N tests run` (1,051; `min_cache_capacity` 1,052) and `regex: <engine>: P passed, F
+  failed, S skipped` (2,097 passed, 0 failed, 1,418 skipped; `min_cache_capacity` 2,099, 0, 1,416).
+  Every test that is not skipped runs: none is left out for run time (the whole suite is about 105
+  seconds, `min_cache_capacity` the slowest).
+- **One cache for all of a test's expansions** (`CompiledRegex.compiledAll`: the runner hands the
+  expansions together, in order, and takes one result for each). Rust's `TestRunner::test_iter`
+  calls the compile closure once for each expanded test, so its cache is new for each expansion;
+  PLAN.md P17.4 asks for one cache for all of a regex's expansions (a stricter test: a cache that
+  earlier searches filled must give the same answers, and a clear count runs on). The engine
+  `hybrid-no_cache_clearing` and `min_cache_capacity` therefore count clears across the expansions.
+  `regex/hybrid/shared-cache/*` proves the sharing: a probe regex at the smallest capacity that
+  clears twice in `is_match` and twice in `find`, with two clears allowed, passes `find` alone and gives
+  up when `find` follows `is_match` on one cache (`[pass, fail (gave up), skip]` against `pass` for each
+  alone), and the clear counts of the caches `hybridRunAll` leaves say the same. A mutation that gave
+  each expansion a new cache failed those three checks and nothing else.
+- Not ported: `nfa_shrink` (`range_trie.rs`, D-024), `try_search_overlapping` and the `which` search.
+
 ## 3. Golden data from the reference crates
 
 For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
@@ -208,7 +243,7 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
 - `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
 - Subcommands: `syntax` (P2.1), `unicode-class` (P2.8), `nfa` (P3.7), `glob` (P7.2) and
-  `dfa` (P16.1), `hybrid` (P17.1; its walk lines P17.2), `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes`
+  `dfa` (P16.1), `hybrid` (P17.1; its walk lines P17.2, search lines P17.3, regex lines P17.4), `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes`
   (P15.5), `utf16` (P11.14a), `rank` (P12.4a) and `literal` (P12.4b), below. Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
@@ -618,6 +653,49 @@ with the same settings over a `SliceReader` and compares every read's bytes.
 
 ### Planned golden files and test data (session 80; PLAN.md Phases 14 to 16)
 
+#### Regexes: `hybrid-regex.jsonl` (P17.4)
+
+The `hybrid` subcommand also reads `regex` lines, from `scripts/hybrid-regex-corpus.py` (the golden
+name is `hybrid-regex`: `scripts/gen-golden.sh hybrid-regex`). A line is
+`regex\t<build options>\t<search>;<search>;...\t<pattern>\t<pattern>...`: one
+`hybrid::regex::Regex` (two lazy DFAs, built by `Regex::builder().syntax().thompson().dfa()
+.build_many()`) and a chain of searches on one `regex::Cache`. Build options are those of the walk
+and search lines, and `pre`: the prefilter of the prefix literals
+(`Prefilter::from_hirs_prefix` for the DFA's match kind, `all` or leftmost-first; the setter on the
+whole configuration, so an explicit `specialize` stays), as the regex suite's `hybrid-prefilter`
+builds it. A search is comma-separated: `anch=yes` or `anch=<n>`, `earliest`, `span=<lo>..<hi>`,
+`win=<n>` (as for search lines: the oracle searches the slice `hay[n..]` and moves the offsets back;
+the port searches the whole haystack with `haystackStart = n`), `hay=<hex>`, `reset`, `iter` (a
+`util::iter::Searcher::try_advance` loop over `Regex::try_search` until it returns `None` or an
+error, keeping the matches before an error) and `limit=<n>`. A record has `options`, `searches`,
+`patterns`, `prefilter` (whether `pre` built one) and `results`: for each search `match` (`[pattern,
+start, end]` or null) or, for `iter`, `matches` (and `error` when it stopped on one), and `clears`
+(`[forward, reverse]` clear counts after it). A regex that does not build is `build_error`. 3,714
+records, 49,176 searches, public API only (`Cache::as_parts`, `clear_count`).
+
+The sections of the generator: every span of eight haystacks over sixteen patterns and sixteen
+sets of competing patterns, unanchored and anchored, with and without window origins; the cases
+where the start of a match is ambiguous (`abc|c`, `a+` in a run, `(?m)^ab` after `z`, `a|ab|abc`,
+...) for each span both with and without `earliest`, in windows, and competing patterns under `-`,
+`all`, `each` and both, with `anch=<n>`; iteration (`iter`) over haystacks, spans, windows and with
+a limit, the empty-match rule of `Searcher`, empty matches inside a multibyte character; a prefilter
+(`pre`, `pre,specialize`, `pre,all`, `pre,noclasses`) over 17 patterns (look-around in the prefix among them), and a quit byte that only the reverse search reads (the forward search jumps to the
+candidate with the prefilter; the anchored reverse search reads one byte beyond the start of the
+match, so `\nxfoo` stops at the `\n` and `\nxxfoo` does not); and errors in the middle of an
+iteration: quit bytes after some matches, give-up policies on the smallest cache with matches
+before the error, a reverse-side give-up (`cap=783,skipcheck,maxclears=0`, `(ab)+c`: the forward DFA
+alone gives `match 0 7` in the same cache size), a reset between iterations, and a capacity sweep.
+
+`automata-hybrid-regex` (`Tests/AutomataHybridRegex.lean`) runs every record's chain on one port
+`Regex.Cache` and compares each outcome (a match's three numbers and its pattern, the error's kind,
+byte and offset, an iteration's matches then its error) and both clear counts, and that the oracle's
+`prefilter` field agrees with the port's. It counts what the records cover, with a floor for each (a
+later pattern's match, empty matches, a match that starts after the span start, a nonzero span
+start, a window origin before a nonzero span start, `earliest`, anchored, `reset`, `limit`, a quit or
+a give-up after matches, ...). Beyond the records it has the doc examples, the checks on the reverse
+DFA's configuration, the early returns, 200 fixed-seed pairs against the PikeVM, and nine
+hand-written fallible fixtures whose expected values are the oracle's.
+
 None left: P16.4 added the last planned fields to `dfa.jsonl` (above).
 
 ### Planned golden file and tests (session 149; PLAN.md Phase 17, DECISIONS.md D-031)
@@ -660,14 +738,12 @@ The lazy DFA (`hybrid/`) is checked four ways, one per task:
   literals the forward search equals the search without one (41 patterns, 11 with look-around
   in the prefix), and a prefilter looking for another needle than the pattern's pins the places
   where it is consulted, with expected results traced by hand against `search.rs`.
-- Regex suite engines (P17.4; section 2), one per test of `tests/hybrid/suite.rs`:
-  `hybrid-default`, `hybrid-prefilter`, `hybrid-starts_for_each_pattern`,
-  `hybrid-specialize_start_states`, `hybrid-no_byte_classes`, `hybrid-no_cache_clearing`
-  and `hybrid-min_cache_capacity`. Each compiled regex keeps one cache for all its searches
-  (as `pikevm-reused` does, and as the Rust `compiler` does): a cache per search would never
-  follow a cached transition or run the code after a clear. Skips, counted: overlapping
-  searches, the `which` expansion, Unicode word boundaries on haystacks that are not ASCII
-  (Rust skips them too), and Rust's one blacklisted test. Not ported: `nfa_shrink`.
+- Regex suite engines and the regex (P17.4, done in session 153; section 2 and `hybrid-regex.jsonl`,
+  section 3): the seven `hybrid-*` engines of `tests/hybrid/suite.rs`, each regex on one cache for
+  all its expansions, and the suite `automata-hybrid-regex` (`Tests/AutomataHybridRegex.lean`): the
+  doc examples, the reverse DFA's configuration, the two early returns of `try_search` (the
+  reverse cache is untouched), 200 fixed-seed pairs against the PikeVM, fallible fixtures and 49,176
+  searches against Rust (`hybrid-regex.jsonl`).
 - `meta` (P17.5): the regex suite's `meta` engine and `automata-meta` then run through the
   lazy DFA; a new check compares every `meta` search with `hybrid` on and off; the
   differential tests must pass with no case changed; `scripts/bench.sh` is the acceptance

@@ -4,6 +4,7 @@ import Leangrep.Bstr.Escape
 import Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
 import Leangrep.RegexAutomata.Meta.Regex
 import Leangrep.RegexAutomata.Dfa.Regex
+import Leangrep.RegexAutomata.Hybrid.Regex
 
 /-!
 The regex-automata TOML test suite (TESTING.md section 2), read from the normalized JSON in
@@ -15,8 +16,15 @@ Ports the runner of the `regex-test` crate (`reference/regex-test-0.1.1/lib.rs`:
 (P3.9) and the `meta` facade (P3.11) run through the same code; `engines` lists them.
 
 Deviations from regex-test:
-- `CompiledRegex` holds a pure function; Rust's is an `FnMut` closure that owns a search cache.
-  The engine `pikevm-reused` (P12.3) runs every search on a cache other searches used first.
+- `CompiledRegex.compiled` holds a pure function; Rust's is an `FnMut` closure that owns a search
+  cache. The engine `pikevm-reused` (P12.3) runs every search on a cache other searches used
+  first. `CompiledRegex.compiledAll` (P17.4) is the form for a lazy DFA: it takes a test's
+  expansions together, in order, and returns one result for each, so that they share one
+  cache (the lazy DFA's transitions and the cache's clear count are state a search leaves for
+  the next). Rust compiles once for each expanded test, so its cache is new for each
+  expansion; PLAN.md P17.4 asks for one cache for all of a regex's expansions, a stricter
+  test: a cache that earlier searches filled must give the same answers, and the clear
+  count of `no_cache_clearing` and `min_cache_capacity` runs on across the expansions.
 - Rust compiles once per expanded test; here once per test, and every expansion uses it (the
   same result: compiling depends only on the test's options).
 - An engine names its expansions (`Engine.expansions`: `is_match`, `find`, `captures` for
@@ -114,6 +122,9 @@ inductive TestResult where
 skip of all of them. -/
 inductive CompiledRegex where
   | compiled (run : RegexTest → TestResult)
+  /-- Runs all of a test's expansions, in order, and returns the result of each (the
+  array has the length of the input): one value threads its state (a cache) through them. -/
+  | compiledAll (run : Array RegexTest → Array TestResult)
   | skip (reason : String)
 
 /-- A regex engine under test: Rust's `compile` closure given to `test_iter`. An error means
@@ -211,6 +222,24 @@ inductive Outcome where
   | fail (why : String)
   | skip (reason : String)
 
+/-- What `TestRunner::test` decides from a search's result. -/
+def judge (t : RegexTest) (r : TestResult) : Outcome :=
+  match r with
+  | .matched yes =>
+    let want := !t.matches.isEmpty
+    if yes == want then .pass
+    else .fail (if want then "expected match, but none found"
+      else "expected no match, but found a match")
+  | .startEnd got =>
+    let want := t.matches.map (·.toMatch)
+    if got == want then .pass
+    else .fail s!"did not find expected matches\nexpected: {want}\n     got: {got}"
+  | .captures got =>
+    if got == t.matches then .pass
+    else .fail s!"expected to find {t.matches} captures, but got {got}"
+  | .skip reason => .skip reason
+  | .fail why => .fail s!"failed by implementor because: {why}"
+
 /-- `TestRunner::test`: the outcome of one (expanded) test, given what compiling its regexes
 gave. -/
 def test (t : RegexTest) (compiled : Except String CompiledRegex) : Outcome :=
@@ -219,21 +248,12 @@ def test (t : RegexTest) (compiled : Except String CompiledRegex) : Outcome :=
   | .ok (.skip reason) => .skip reason
   | .ok (.compiled run) =>
     if !t.compiles then .fail "expected regex to NOT compile, but it did" else
-    match run t with
-    | .matched yes =>
-      let want := !t.matches.isEmpty
-      if yes == want then .pass
-      else .fail (if want then "expected match, but none found"
-        else "expected no match, but found a match")
-    | .startEnd got =>
-      let want := t.matches.map (·.toMatch)
-      if got == want then .pass
-      else .fail s!"did not find expected matches\nexpected: {want}\n     got: {got}"
-    | .captures got =>
-      if got == t.matches then .pass
-      else .fail s!"expected to find {t.matches} captures, but got {got}"
-    | .skip reason => .skip reason
-    | .fail why => .fail s!"failed by implementor because: {why}"
+    judge t (run t)
+  | .ok (.compiledAll run) =>
+    if !t.compiles then .fail "expected regex to NOT compile, but it did" else
+    match run #[t] with
+    | #[r] => judge t r
+    | _ => .fail "an engine returned other than one result for one test"
 
 /-- The expander: a test that compiles runs once per name in `expansions`; one that does not
 runs once. -/
@@ -243,10 +263,20 @@ def expand (expansions : Array String) (t : RegexTest) : Array RegexTest :=
       { t with additionalName := n, fullName := s!"{t.fullName}/{n}" }
   else #[t]
 
-/-- `TestRunner::test_iter` for one test, compiled once: each expansion and its outcome. -/
+/-- `TestRunner::test_iter` for one test, compiled once: each expansion and its outcome. A
+`compiledAll` regex runs all the expansions together, in order, and each outcome is judged from
+its own result. -/
 def testCompiled (e : Engine) (t : RegexTest) (compiled : Except String CompiledRegex) :
     Array (RegexTest × Outcome) :=
-  (expand e.expansions t).map fun x => (x, test x compiled)
+  let xs := expand e.expansions t
+  match compiled with
+  | .ok (.compiledAll run) =>
+    if !t.compiles then xs.map fun x => (x, test x compiled) else
+    let rs := run xs
+    if rs.size != xs.size then
+      xs.map fun x => (x, .fail "an engine returned a number of results other than its expansions")
+    else (xs.zip rs).map fun (x, r) => (x, judge x r)
+  | _ => xs.map fun x => (x, test x compiled)
 
 def testOne (e : Engine) (t : RegexTest) : Array (RegexTest × Outcome) :=
   testCompiled e t (e.compile t)
@@ -494,9 +524,111 @@ def dfaEngine [Leangrep.RegexAutomata.Dfa.Automaton A] (name : String)
         | .error e => .fail s!"search error: {repr e}"
       | n => .fail s!"unrecognized test name: {n}"
 
+/-- Everything of one `compiled` hybrid regex that its expansions share: the regex and, in the
+state, its cache. Runs one expansion as `run_test` of `tests/hybrid/suite.rs` does. A search
+error is a failure (Rust's `unwrap` panics, and a panic fails the test). Overlapping tests
+never get here (they are skipped when compiled), and the `which` expansion of a standard
+search is a skip, as in Rust (`:140-144`: "There are no "which" APIs for standard searches"). -/
+def hybridRun (re : Leangrep.RegexAutomata.Hybrid.Regex) (t : RegexTest) :
+    StateM Leangrep.RegexAutomata.Hybrid.Regex.Cache TestResult := do
+  let input := createInput t
+  match t.additionalName with
+  | "is_match" =>
+    match ← (re.isMatch (input.setEarliest true)).run with
+    | .ok yes => pure (.matched yes)
+    | .error e => pure (.fail s!"search error: {e}")
+  | "find" =>
+    match t.searchKind with
+    | .earliest | .leftmost =>
+      match ← ((re.findIter (input.setEarliest (t.searchKind == .earliest))).toArray
+          t.matchLimit).run with
+      | .ok ms => pure (.startEnd (ms.map fun m => ⟨m.pattern.asUsize, ⟨m.start, m.end⟩⟩))
+      | .error e => pure (.fail s!"search error: {e}")
+    | .overlapping => pure (.skip "overlapping search not ported")
+  | "which" => pure (.skip "which expansion: no which API for a standard search")
+  | n => pure (.fail s!"unrecognized test name: {n}")
+
+/-- A test's expansions, in order, on one cache that starts new: their results and the cache
+(and, for the checks of the runner itself, the cache after each expansion). -/
+def hybridRunAll (re : Leangrep.RegexAutomata.Hybrid.Regex) (xs : Array RegexTest) :
+    Array TestResult × Array Leangrep.RegexAutomata.Hybrid.Regex.Cache :=
+  let step (x : RegexTest) : StateM Leangrep.RegexAutomata.Hybrid.Regex.Cache
+      (TestResult × Leangrep.RegexAutomata.Hybrid.Regex.Cache) := do
+    let r ← hybridRun re x
+    return (r, ← get)
+  let out := (xs.mapM step).run' re.createCache
+  (out.map (·.1), out.map (·.2))
+
+/-- A lazy DFA regex (`hybrid::regex::Regex`) built as `compiler` and `configure_regex_builder`
+of `regex-automata/tests/hybrid/suite.rs` build it, from `base` (the test function's
+`builder.dfa(...)`), and run as its `run_test` runs it. Expansions are Rust's `EXPANSIONS`:
+`is_match`, `find` and `which`. Skips, each counted: overlapping tests (as for `pikevm`: the
+overlapping searches are not ported, D-031), the `which` expansion of every standard search (a
+skip in Rust too), a Unicode word boundary in a non-ASCII haystack (`:176-182`: the lazy DFA
+would stop at a quit byte), and, unless `keepExpensive`, `expensive/regression-many-repeat-no-
+stack-overflow` (Rust's `blacklist`: it exceeds the default cache capacity; every engine but
+`min_cache_capacity`, which clears and saves states instead). With `prefilter`, `base` also gets
+the prefilter of the prefix literals of the test's patterns (`Prefilter::from_hirs_prefix`,
+`:37-60`), or none when there is none to build (Rust's `Option`). The compiled regex runs all
+of a test's expansions on one cache (`CompiledRegex.compiledAll`; PLAN.md P17.4).
+
+Not as in Rust: Rust compiles once for each expansion, so its cache is new for each (the
+module header); and its `builder` is one mutable value, so after an overlapping test
+`starts_for_each_pattern` stays on in it for the tests that follow, an artefact that a test
+that builds its regex from `base` alone does not have. -/
+def hybridBuild (base : Leangrep.RegexAutomata.Hybrid.Config) (prefilter keepExpensive : Bool)
+    (t : RegexTest) : Except String (Sum String Leangrep.RegexAutomata.Hybrid.Regex) := do
+  if !keepExpensive && (t.fullName.splitOn "expensive/regression-many-repeat-no-stack-overflow").length > 1 then
+    return .inl "blacklisted: expensive/regression-many-repeat-no-stack-overflow (exceeds the default cache capacity)"
+  let syn := configSyntax t
+  let hirs ← t.regexes.mapM fun p =>
+    (Leangrep.RegexAutomata.Util.Syntax.parseWith p syn).mapError toString
+  let matchKind? := untestifyKind t.matchKind
+  if prefilter && matchKind?.isNone then return .inl "match kind not supported"
+  if !t.haystack.data.all (· < 0x80) && hirs.any (·.properties.lookSet.containsWordUnicode) then
+    return .inl "Unicode word boundary in a non-ASCII haystack"
+  let some matchKind := matchKind? | return .inl "match kind not supported"
+  if t.searchKind == .overlapping then return .inl "overlapping search not ported"
+  let base :=
+    if !prefilter then base else
+    let pre := (Leangrep.RegexAutomata.Util.Prefilter.prefixes matchKind hirs).literals.bind
+      fun lits => Leangrep.RegexAutomata.Util.Prefilter.new matchKind
+        (Leangrep.RegexAutomata.Util.Prefilter.needles lits)
+    base.overwrite (Leangrep.RegexAutomata.Hybrid.Config.new.prefilter pre)
+  let lookm := ({} : Leangrep.RegexAutomata.Util.Look.LookMatcher).setLineTerminator t.lineTerminator
+  let re ← (Leangrep.RegexAutomata.Hybrid.Regex.builder
+    |>.dfa' base
+    |>.syntax syn
+    |>.thompson { utf8 := some t.utf8, lookMatcher := some lookm }
+    |>.dfa' { matchKind := some matchKind, unicodeWordBoundary := some true }
+    |>.buildMany t.regexes).mapError toString
+  return .inr re
+
+def hybridEngine (name : String) (base : Leangrep.RegexAutomata.Hybrid.Config)
+    (prefilter : Bool := false) (keepExpensive : Bool := false) : Engine where
+  name := name
+  expansions := #["is_match", "find", "which"]
+  compile t := do
+    match ← hybridBuild base prefilter keepExpensive t with
+    | .inl reason => return .skip reason
+    | .inr re => return .compiledAll fun xs => (hybridRunAll re xs).1
+
 end Engines
 
 /-! ## The suite -/
+
+/-- The seven tests of `tests/hybrid/suite.rs` that are ported, named after them (`nfa_shrink` is
+not: `range_trie.rs`, D-024). -/
+def hybridEngines : List Engine :=
+  let cfg : Leangrep.RegexAutomata.Hybrid.Config := {}
+  [hybridEngine "hybrid-default" cfg,
+   hybridEngine "hybrid-prefilter" cfg (prefilter := true),
+   hybridEngine "hybrid-starts_for_each_pattern" { startsForEachPattern := some true },
+   hybridEngine "hybrid-specialize_start_states" { specializeStartStates := some true },
+   hybridEngine "hybrid-no_byte_classes" { byteClasses := some false },
+   hybridEngine "hybrid-no_cache_clearing" { minimumCacheClearCount := some (some 0) },
+   hybridEngine "hybrid-min_cache_capacity"
+     { cacheCapacity := some 0, skipCacheCapacityCheck := some true } (keepExpensive := true)]
 
 /-- The engines under test. The DFA engines are named after Rust's test functions. -/
 def engines : List Engine :=
@@ -512,32 +644,94 @@ def engines : List Engine :=
   dfaEngine "dfa-minimized_default" { minimize := some true } dense,
   dfaEngine "dfa-minimized_no_byte_class" { minimize := some true, byteClasses := some false } dense,
   dfaEngine "dfa-sparse_unminimized_default" {} sparse,
-  dfaEngine "dfa-sparse_serialization_unminimized_default" {} serialized]
+  dfaEngine "dfa-sparse_serialization_unminimized_default" {} serialized] ++ hybridEngines
+
+/-! ## Checking that a hybrid regex's expansions share one cache -/
+
+/-- PLAN.md P17.4: the expansions of one test run on one cache, which one later expansion can
+see. The probe is a regex that, at the smallest cache capacity (`cap=0`, `skipcheck`), clears
+the cache twice during `is_match` and twice during `find`, with at most two clears allowed
+(`minimum_cache_clear_count` 2): `find` alone succeeds, and `find` after `is_match` on the same
+cache is the third and fourth clear and gives up. So the outcomes `[pass, fail (gave up), skip]` of
+the three expansions run together, against `pass` for each run on a cache of its own, are the
+one observable difference between a shared and a new cache; the clear counts of the caches the
+run leaves (`hybridRunAll`) say the same, and so does the cache's state. -/
+def sharedCacheCheck (tests : Array RegexTest) : TestM Unit := do
+  let some tmpl := tests.find? (·.fullName == "misc/ascii-literal")
+    | fail "regex/hybrid/shared-cache" "no test misc/ascii-literal"; return
+  let hay := "abcabcabcaabbccabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcabcdz"
+  let t : RegexTest := { tmpl with
+    regexes := #["[a-d]{3}z"], haystack := hay.toUTF8, bounds := ⟨0, hay.length⟩,
+    «matches» := #[caps 0 [some (97, 101)]] }
+  let probeCfg : Leangrep.RegexAutomata.Hybrid.Config :=
+    { cacheCapacity := some 0, skipCacheCapacityCheck := some true,
+      minimumCacheClearCount := some (some 2) }
+  let e := hybridEngine "probe" probeCfg
+  let kinds := (testOne e t).map (·.2.kind)
+  checkEq "regex/hybrid/shared-cache/outcomes" kinds #["pass", "fail", "skip"]
+  match (testOne e t)[1]? with
+  | some (_, Outcome.fail why) =>
+    check "regex/hybrid/shared-cache/gave-up" ((why.splitOn "gave up").length > 1) why
+  | _ => fail "regex/hybrid/shared-cache/gave-up" "no failure to read"
+  for name in ["is_match", "find"] do
+    checkEq s!"regex/hybrid/shared-cache/alone/{name}"
+      ((testOne { e with expansions := #[name] } t).map (·.2.kind)) #["pass"]
+  -- The same through the function the engine uses: the caches after each expansion.
+  let some re := (Leangrep.RegexAutomata.Hybrid.Regex.builder.dfa' probeCfg
+      |>.syntax (configSyntax t)
+      |>.thompson { utf8 := some t.utf8 }
+      |>.dfa' { matchKind := some .leftmostFirst, unicodeWordBoundary := some true }
+      |>.build "[a-d]{3}z").toOption
+    | fail "regex/hybrid/shared-cache/build" "does not build"; return
+  let xs := expand #["is_match", "find"] t
+  let (_, cs) := hybridRunAll re xs
+  checkEq "regex/hybrid/shared-cache/clears"
+    (cs.map fun c => (c.forward.clearCount, c.reverse.clearCount)) #[(2, 0), (2, 0)]
+  let (_, alone) := hybridRunAll re (xs.extract 1 2)
+  checkEq "regex/hybrid/shared-cache/clears-alone"
+    (alone.map fun c => (c.forward.clearCount, c.reverse.clearCount)) #[(2, 2)]
 
 def runTests (tests : Array RegexTest) : TestM Unit := do
   IO.println s!"regex: {tests.size} decoded"
   checkEq "regex/decoded" tests.size 1175
   selfCheck tests
+  sharedCacheCheck tests
+  -- `hybrid-prefilter` is `hybrid-default` with a prefilter only where the patterns have prefix
+  -- literals: count the regexes it built with one (the forward DFA's configuration).
+  let mut built := 0
+  let mut withPre := 0
+  for t in tests do
+    if let .ok (.inr re) := hybridBuild {} true false t then
+      built := built + 1
+      if re.forward.getConfig.getPrefilter.isSome then withPre := withPre + 1
+  IO.println s!"regex: hybrid-prefilter: {withPre} of {built} regexes built with a prefilter"
+  check "regex/hybrid-prefilter/prefilters built" (withPre ≥ 100) s!"only {withPre} of {built}"
+  check "regex/hybrid-prefilter/some without" (withPre < built) s!"all {built} have one"
   let mut skips : Array (String × Nat) := #[]
   if engines.isEmpty then
     skip tests.size
     skips := #[("no engine registered", tests.size)]
   for e in engines do
     let mut ran := 0
+    let mut passed := 0
+    let mut failed := 0
+    let mut skipped := 0
     for t in tests do
       let compiled := e.compile t
       if !(compiled matches .ok (.skip _)) then ran := ran + 1
       for (x, o) in testCompiled e t compiled do
         match o with
-        | .pass => pass
-        | .fail why => fail s!"{e.name}/{x.fullName}" (failure x why)
+        | .pass => pass; passed := passed + 1
+        | .fail why => fail s!"{e.name}/{x.fullName}" (failure x why); failed := failed + 1
         | .skip reason =>
           skip
+          skipped := skipped + 1
           let r := s!"{e.name}: {reason}"
           skips := match skips.findIdx? (·.1 == r) with
             | some i => skips.modify i fun (r, n) => (r, n + 1)
             | none => skips.push (r, 1)
     IO.println s!"regex: {e.name}: {ran} tests run"
+    IO.println s!"regex: {e.name}: {passed} passed, {failed} failed, {skipped} skipped"
   for (r, n) in skips do
     IO.println s!"regex: {n} skipped: {r}"
 

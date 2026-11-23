@@ -4555,7 +4555,7 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
     PROGRESS.md names any that does not and why;
   - `automata-dfa`, `automata-determinize` and `regex` (the dense engines) are unchanged.
 
-### P17.4 `[ ]` Lazy DFA: the two-DFA regex and the regex suite
+### P17.4 `[x]` Lazy DFA: the two-DFA regex and the regex suite
 - Depends on: P17.3, P14.1
 - Rust: `hybrid/regex.rs` (all, 250 code lines); `tests/hybrid/suite.rs`
 - Lean: `Hybrid/Regex.lean`: `Regex` (`forward`, `reverse`), its `Cache` (two lazy caches),
@@ -4585,6 +4585,18 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
   `expensive/regression-many-repeat-no-stack-overflow` for every engine but
   `hybrid-min_cache_capacity` (Rust's blacklist: it exceeds the default capacity). Not
   ported: `nfa_shrink` (`range_trie.rs`, D-024).
+- Done (session 153). Where it differs from the text above: `Regex.M ε` is `ExceptT ε (StateM Regex.Cache)`, the
+  monad every fallible operation of the regex runs in (`LazyM`, the DFA's, runs on one half of the pair of caches);
+  `is_match`, `find` and `FindMatches.next` return their error in it (as `Dfa/Regex.lean` does). The tests are their own
+  suite, `automata-hybrid-regex` (`Tests/AutomataHybridRegex.lean`), which `lake test -- automata-hybrid` runs with
+  `automata-hybrid` (a name that starts with the prefix). The oracle's records are a fourth kind of line of its
+  `hybrid` subcommand, `regex`, fed by `scripts/hybrid-regex-corpus.py` into `testdata/golden/hybrid-regex.jsonl`
+  (`scripts/gen-golden.sh hybrid-regex`; TESTING.md section 3): 3,714 records, 49,176 searches. The regex suite's engines
+  expand a test into `is_match`, `find` and `which` as Rust's `EXPANSIONS` do (the `which` expansion of a standard search
+  is a counted skip), and a regex runs its expansions together on one cache through `CompiledRegex.compiledAll`; Rust's
+  runner compiles once for each expansion, so its cache is new for each: the one cache is the stricter test this text
+  asks for, and TESTING.md section 2 says so. `Regex::try_search` has no doc example of its own: the example of the
+  `Regex` type (a quit byte, `MatchError::quit(b'\n', 3)`) is a `try_search` and is the one ported.
 - Done when: `lake test -- regex` passes with 0 failed for the seven engines, each running
   at least 1,000 tests, the counts in PROGRESS.md, and a test left out for run time named
   there; `automata-hybrid` passes with the doc examples of `hybrid/mod.rs` (`:23-63`) and of

@@ -19,6 +19,7 @@ import Tests.AutomataDfa
 import Tests.AutomataDeterminize
 import Tests.AutomataHybrid
 import Tests.AutomataHybridSearch
+import Tests.AutomataHybridRegex
 import Tests.MatcherTypes
 import Tests.Matcher
 import Tests.GrepRegex
@@ -78,6 +79,7 @@ def suites : List (String × Tests.TestM Unit) := [
   ("automata-determinize", Tests.AutomataDeterminize.run),
   ("automata-hybrid", Tests.AutomataHybrid.run),
   ("automata-hybrid-search", Tests.AutomataHybridSearch.run),
+  ("automata-hybrid-regex", Tests.AutomataHybridRegex.run),
   ("matcher-types", Tests.MatcherTypes.run),
   ("matcher", Tests.Matcher.run),
   ("grep-regex", Tests.GrepRegex.run),

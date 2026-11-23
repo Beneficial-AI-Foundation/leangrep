@@ -8530,3 +8530,119 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: none added. `-- ponytail:` markers: one removed
   (`Cache.memoryUsage`), none added.
 - Next: **P17.4** (the two-DFA regex and the seven `hybrid-*` suite engines), as before.
+
+
+### Session 153: 2026-11-23: P17.4 Lazy DFA: the two-DFA regex and the regex suite
+
+- Picked P17.4 (the first `[ ]` task in file order whose dependencies are done; P17.6a, P17.6b and
+  P17.5 are not started). Base commit `716fa27`.
+- Did:
+  - `Leangrep/RegexAutomata/Hybrid/Regex.lean` (imported by `Leangrep.lean`): `Regex` (`forward`,
+    `reverse`), `Regex.Cache` (two `Hybrid.Cache`s: `new`, `reset`, `memoryUsage`), `Regex.M ε` =
+    `ExceptT ε (StateM Regex.Cache)` with `onForward`/`onReverse` that run the DFA's own `LazyM` on one
+    half of the pair (the half is taken out of the pair while it runs, so no array is copied),
+    `Regex.Builder` (`build_many` as `:788-805`: the reverse DFA from the reverse NFA with `MatchKind.all`,
+    no prefilter, start states not specialised, the rest of the forward configuration; `build_from_dfas`,
+    `syntax`, `thompson`, `dfa'`), `trySearch` (`:442-505`: the empty match at the search start and the
+    anchored search return before the reverse DFA is touched; the reverse search runs on the input
+    narrowed to `input.start..end`, `Anchored.yes`, `earliest` off, with the input's window origin; the
+    forward pattern), `isMatch`, `find`, `findIter` (`FindMatches.next` is `Searcher.tryAdvance` over
+    `ExceptT MatchError (StateM Regex.Cache)`: a quit or a give-up ends the iteration with its error and the
+    cache both DFAs had built), `resetCache`, `patternLen`, `Regex.new`/`newMany`.
+  - `Tests/RegexSuite.lean`: `CompiledRegex.compiledAll` (a test's expansions run together, in order, one
+    result for each: the runner judges each from its own result; the existing engines stay on
+    `compiled`), `judge` factored out of `test`, `hybridBuild`/`hybridRun`/`hybridRunAll`/`hybridEngine` and
+    the seven engines, per-engine `passed/failed/skipped` lines, `sharedCacheCheck`, the prefilter count.
+  - Oracle (`tools/oracle/src/main.rs`): a fourth line kind of `hybrid`, `regex` (`hybrid::regex::Regex`;
+    `Regex::try_search`, or `util::iter::Searcher::try_advance` over it for `iter`; the build option `pre`
+    builds `Prefilter::from_hirs_prefix`; the record has both clear counts). Generator
+    `scripts/hybrid-regex-corpus.py`, `testdata/golden/hybrid-regex.jsonl` (3,714 records, 49,176
+    searches), `scripts/gen-golden.sh hybrid-regex`. No Cargo change: `perf-literal` is already on through
+    feature unification, so the oracle's prefilter is real (752 records, 752 `prefilter: true`, agreeing with
+    the port's).
+  - `Tests/AutomataHybridRegex.lean`, suite `automata-hybrid-regex` (registered in `Tests/Main.lean`;
+    `lake test -- automata-hybrid` runs it with `automata-hybrid`): `docTests`, `builderTests`,
+    `earlyReturnTests`, `randomPairs`, `fixtures`, `earliestNamed`, `regexGolden`.
+- Regex suite, per engine (`lake test -- regex`, printed; about 105 s for the whole suite, no test left out
+  for run time):
+
+  | Engine | Tests run | Passed | Failed | Skipped |
+  |---|---|---|---|---|
+  | `hybrid-default` | 1,051 | 2,097 | 0 | 1,418 |
+  | `hybrid-prefilter` | 1,051 | 2,097 | 0 | 1,418 |
+  | `hybrid-starts_for_each_pattern` | 1,051 | 2,097 | 0 | 1,418 |
+  | `hybrid-specialize_start_states` | 1,051 | 2,097 | 0 | 1,418 |
+  | `hybrid-no_byte_classes` | 1,051 | 2,097 | 0 | 1,418 |
+  | `hybrid-no_cache_clearing` | 1,051 | 2,097 | 0 | 1,418 |
+  | `hybrid-min_cache_capacity` | 1,052 | 2,099 | 0 | 1,416 |
+
+  The skips of each of the first six: 1,046 `which` expansions of standard searches (Rust skips them
+  too), 231 overlapping expansions (77 tests × 3), 138 expansions of 46 tests with a Unicode word boundary
+  on a non-ASCII haystack, 3 of `expensive/regression-many-repeat-no-stack-overflow` (Rust's blacklist);
+  `min_cache_capacity` has no blacklist: 1,047 + 231 + 138 = 1,416. `hybrid-prefilter` built a prefilter
+  for 339 of its 1,046 regexes (printed and checked: it is not `hybrid-default` under another name). The
+  existing engines' printed counts are unchanged: `pikevm` and `pikevm-reused` 3,284 passed, 231
+  skipped; `meta` 3,278 and 237; each of the seven DFA engines 2,011 and 334 (`regex` was 23,948 passed
+  and 3,037 skipped, and is now 38,637 and 12,961: +14,689 passed = the 7 engines' 14,681 + 8 new checks;
+  +9,924 skipped, all of them the lines above).
+- Cache sharing. Rust's `TestRunner::test_iter` calls the compile closure once for each expanded test, so
+  its cache is new for each expansion; PLAN.md asks for one cache for all of a regex's expansions "as the
+  Rust `compiler` does". The port follows PLAN.md (a stricter test) and says so in the suite's header,
+  TESTING.md and PLAN.md. `regex/hybrid/shared-cache/*` proves it: a probe regex on the smallest cache with
+  two clears allowed passes `find` alone and gives up when `find` follows `is_match` on one cache
+  (`[pass, fail "gave up", skip]` against `pass` for each alone, and the clear counts of the caches the run
+  leaves).
+- Mutation checks (not kept; each a temporary edit, then restored):
+
+  | Mutation | Caught by |
+  |---|---|
+  | each expansion on a new cache | `shared-cache/outcomes`, `/gave-up`, `/clears` (3 failed, the rest of `regex` passes) |
+  | the empty-match early return removed | `earlyReturnTests`: 4 (the reverse cache is used); **the golden did not notice: the answer is the same** |
+  | the anchored early return removed | `earlyReturnTests`: 4, the golden again silent |
+  | reverse span starts at the haystack start | 778 (the 200 pairs, the golden) |
+  | reverse span end not narrowed | a panic (an invalid match span) aborts the driver |
+  | reverse search unanchored | a panic ("reverse search must match"); with that panic made `none`: 510 (the fixtures included, the `\nxxfoo` one among them) |
+  | reverse `earliest` kept on | 283 in the golden, and 291 with `earliestNamed` (`abc|c` gives 3..4, not 1..4) |
+  | reverse input loses the window origin | a panic aborts the driver |
+  | forward or reverse cache not saved | a panic aborts the driver |
+  | an error restores the forward cache from before the call | 274 |
+  | an error restores the reverse cache | 1 (a clear count) at first, **3 after the check `reverse cache after` was added to the two fixtures whose error is the reverse search's** |
+  | winning pattern: constant 0 | 536 (the doc examples, the pairs, `earliestNamed`) |
+  | winning pattern from the reverse search | **survives: an equivalent mutant**, Rust's `debug_assert_eq!` at `regex.rs:495-499` says so; no witness in 49,176 oracle searches, 200 pairs or the whole `regex` suite (the mutation that panics on a difference never panicked) |
+
+  Answers alone cannot see an early return or the winning-pattern mutation, so `earlyReturnTests` look at the
+  reverse cache, and the fixtures at both caches after an error.
+- Facts worth keeping:
+  - An anchored reverse search reads one byte beyond the start of the match: the state after the last
+    byte of the pattern is a match state, and the transition out of it (the delayed match) is a state with
+    no NFA states, not the dead state; that state still has a quit transition. So with a quit byte `\n`,
+    `pre,quit=10` on `\nxfoo` gives `quit 10 0` from the reverse search (the forward search jumped to the
+    candidate and finds the end 5), and `\nxxfoo` gives `3..6`. Rust and the port agree on both.
+  - The suite's `earliest` searches need `earliest := false` on the reverse search, and `abc|c` on `xabcx`
+    shows it (`1..4`, not `3..4`).
+  - A struct instance with `with` and a line break after a comma must continue at the column of its first
+    field in Lean 4.35: a few edits of the test files tripped on that.
+  - Rust's `builder` in `suite.rs` is one mutable value, so after an overlapping test
+    `starts_for_each_pattern` stays on for the tests that follow it; the port builds each regex from the
+    engine's base configuration alone (the overlapping tests are skipped). Recorded at `hybridEngine`.
+- Not done / deviations: `Regex::try_search` has no doc example of its own; the example of the `Regex` type
+  (a quit byte, `MatchError::quit(b'\n', 3)`) is a `try_search` and is the one ported. The infallible
+  `is_match`/`find`/`find_iter` return their error (as the dense `Regex` does). The cache accessors of
+  Rust's `Cache` (`forward_mut`, `as_parts_mut`, ...) are its fields. The `which` expansion is a counted
+  skip, and the overlapping and `nfa_shrink` tests are not ported (D-031, D-024). A mutation that makes
+  the reverse search panic aborts the test driver rather than failing a test (TESTING.md section 1).
+- Tests (final tree; each command's exit status captured: all four 0):
+  - `lake build`: `Build completed successfully (410 jobs).`
+  - `lake test`: exit 0, 55 suites, 521,130 passed, 0 failed, 13,007 skipped (summed from the printed
+    lines; +26,643 passed and +9,924 skipped against session 152's 494,487 and 3,083: `regex` +14,689
+    passed (38,637) and +9,924 skipped (12,961), the new suite `automata-hybrid-regex` 11,954 passed, 0
+    failed, 0 skipped; `automata-hybrid` 9,046, `automata-hybrid-search` 12,215, `automata-dfa` 10,869 and
+    `automata-determinize` 4,261 passed, 46 skipped, unchanged). No `FAIL` line.
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2730 passed, 0 failed` (unchanged: nothing in `leangrep` uses the lazy DFA yet).
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. Q-19 is still open; nothing waits on it.
+- Stubs: none. Performance notes: none added (`lake test -- regex` takes about 105 s, `automata-hybrid-regex`
+  about 10 s). `-- ponytail:` markers added: none.
+- Next: **P17.6a** and **P17.6b** (the matcher's cache; they need nothing from P17.1 to P17.4 and may run
+  beside each other in worktrees), then **P17.5** (`meta` uses the lazy DFA).
