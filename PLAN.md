@@ -3605,7 +3605,7 @@ with a bounded timeout and cleanup of children and descriptors on failure.
 - Session 142: done. `DirList.pending` in `Walkdir.lean`; `skip_current_dir_no_read` test; 12 differential
   cases in `core-walk.sh`; 24 `getdents64` calls became 2 on the review fixture (PROGRESS.md session 142).
 
-### P12R.6b `[ ]` Pass byte lengths to the printer's column-limit check
+### P12R.6b `[x]` Pass byte lengths to the printer's column-limit check
 
 - Change `exceedsMaxColumns` in `Leangrep/Printer/Standard.lean` to take a byte count. Pass
   `size` for an existing byte array and `end - start` for a range. Use the same trimmed or
@@ -3614,6 +3614,7 @@ with a bounded timeout and cleanup of children and descriptors on failure.
   the column check without extracting a byte array. Verify the generated C or an allocation
   profile. Compare output with rg for `-U` with the default limit, at and just over `-M`,
   and with `--max-columns-preview`, including a multibyte line. Run `printer-standard`.
+- Session 143: done. `exceedsMaxColumns` takes a `Nat`; 27 differential cases in `later-multiline.sh`; generated C shows `lean_nat_sub` and no extract before the check.
 
 ---
 

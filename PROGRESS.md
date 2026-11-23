@@ -7896,3 +7896,26 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Open problems: none new. Q-19 is open; nothing waits on it.
 - Stubs: none. Performance notes: none new.
 - Next: **P12R.6b** (byte lengths to the printer's column-limit check).
+
+### Session 143: 2026-11-22: P12R.6b Pass byte lengths to the printer's column-limit check
+
+- Picked P12R.6b (last open Phase 12R task).
+- Did: `exceedsMaxColumns` in `Leangrep/Printer/Standard.lean` takes a byte count. Callers pass
+  `line.size`, `bytes.size` (the two single-line paths, unchanged spans) and `end - start` (the
+  three multiline paths: only-matching, per-match, standard), so none extracts a byte array
+  to measure it.
+- Checked: in `.lake/build/ir/Leangrep/Printer/Standard.c` each of the three call sites computes
+  `lean_nat_sub(end, start)` and calls `exceedsMaxColumns` with it; no `extract` in between.
+  Added 27 cases to `testdata/diff/later-multiline.sh` (lines of exactly `-M`, one over, and a
+  multibyte line, for `-M5/6/7`, with and without `--max-columns-preview`, `-o`, `--vimgrep`,
+  `--trim`; plus the default no-limit run): 162 became 189 passed in that file, all agreeing with rg.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: exit 0, 52 suites, 461,161 passed, 0 failed, 3,077 skipped (summed from the
+    printed lines; `printer-standard`: 120 passed).
+  - `scripts/difftest.sh`: exit 0; `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2715 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. Q-19 is open; nothing waits on it. Phase 12R is complete.
+- Stubs: none. Performance notes: none new (no allocation profile run; the C inspection is the check).
+- Next: Phase 12 performance tasks per PLAN.md.

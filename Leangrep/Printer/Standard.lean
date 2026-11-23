@@ -147,9 +147,11 @@ def isContext (self : StandardImpl M) : Bool := self.sunk.contextKind.isSome
 def separatorField (self : StandardImpl M) : ByteArray :=
   if self.isContext then self.config.separatorFieldContext else self.config.separatorFieldMatch
 
-def exceedsMaxColumns (self : StandardImpl M) (line : ByteArray) : Bool :=
+/-- Takes the line's byte length, so a caller measuring a range of a buffer need not extract it
+(Rust's `line.len() > max`). -/
+def exceedsMaxColumns (self : StandardImpl M) (len : Nat) : Bool :=
   match self.config.maxColumns with
-  | some m => line.size > m
+  | some m => len > m
   | none => false
 
 def multiLine (self : StandardImpl M) : Bool :=
@@ -271,7 +273,7 @@ def writeLine (self : StandardImpl M) (line : ByteArray) : W Unit := do
       let range :=
         Printer.trimAsciiPrefix self.searcher.lineTerminator line (Match.new 0 line.size)
       line.extract range.start range.end
-  if self.exceedsMaxColumns line then
+  if self.exceedsMaxColumns line.size then
     let _ ← self.writeExceededLine line (Match.new 0 line.size) self.sunk.matches 0
   else
     write line
@@ -283,7 +285,7 @@ def writeColoredLine (self : StandardImpl M) (ms : Array Match) (bytes : ByteArr
   if !WriteColor.supportsColor (← get) || self.config.colors.matched.isNone then
     return ← self.writeLine bytes
   let line := self.trimAsciiPrefix bytes (Match.new 0 bytes.size)
-  if self.exceedsMaxColumns bytes then
+  if self.exceedsMaxColumns bytes.size then
     let _ ← self.writeExceededLine bytes line ms 0
   else
     let _ ← self.writeColoredMatches bytes line ms 0
@@ -448,7 +450,7 @@ def sinkSlowMultiLineOnlyMatching (self : StandardImpl M) : W Unit := do
           (self.sunk.lineNumber.map (· + count)) (some (m.start + 1))
         let thisLine := line.withEnd upto
         line := line.withStart upto
-        if self.exceedsMaxColumns (bytes.extract thisLine.start thisLine.end) then
+        if self.exceedsMaxColumns (thisLine.end - thisLine.start) then
           midx ← self.writeExceededLine bytes thisLine ms midx
         else
           writeSpec spec (bytes.extract thisLine.start thisLine.end)
@@ -471,7 +473,7 @@ def sinkSlowMultiPerMatch (self : StandardImpl M) : W Unit := do
         (self.sunk.lineNumber.map (· + count)) (some (m.start - line0.start + 1))
       count := count + 1
       let mut line := self.trimAsciiPrefix bytes (trimLineTerminator self.searcher bytes line0).2
-      if self.exceedsMaxColumns (bytes.extract line.start line.end) then
+      if self.exceedsMaxColumns (line.end - line.start) then
         let _ ← self.writeExceededLine bytes line #[m] 0
         continue
       while !line.isEmpty do
@@ -502,7 +504,7 @@ def sinkSlowMultiLine (self : StandardImpl M) : W Unit := do
       (self.sunk.lineNumber.map (· + count)) (some (ms[0]!.start + 1))
     count := count + 1
     let line := self.trimAsciiPrefix bytes line0
-    if self.exceedsMaxColumns (bytes.extract line.start line.end) then
+    if self.exceedsMaxColumns (line.end - line.start) then
       midx ← self.writeExceededLine bytes line ms midx
     else
       midx ← self.writeColoredMatches bytes line ms midx

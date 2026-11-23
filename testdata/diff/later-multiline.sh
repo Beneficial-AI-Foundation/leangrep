@@ -95,6 +95,25 @@ t -U -M5 --max-columns-preview --vimgrep 'abc\nklm' w
 t -U -M5 --color always --max-columns-preview 'abc\nklm' w
 t -U -M12 'j\nk' w
 t -U -M5 -v 'abc\nklm' w
+
+# P12R.6b: the column check measures a byte count. Lines of exactly -M bytes, one byte over,
+# and a multibyte line (six bytes, five characters), in the three multi-line paths
+# (only-matching, per-match with --vimgrep, standard), with and without the preview and --trim.
+scratch
+filef x 'abcde\nabcdef\nh\xc3\xa9llo\n abcd\nend\n'
+for M in 5 6 7; do
+  t -U -M$M 'e\nabc|o\n |d\nend' x
+  t -U -M$M -o 'e\nabc|o\n |d\nend' x
+  t -U -M$M --vimgrep 'e\nabc|o\n |d\nend' x
+  t -U -M$M --max-columns-preview 'e\nabc|o\n |d\nend' x
+  t -U -M$M --max-columns-preview -o 'e\nabc|o\n |d\nend' x
+  t -U -M$M --max-columns-preview --vimgrep 'e\nabc|o\n |d\nend' x
+  t -U -M$M --trim 'e\nabc|o\n |d\nend' x
+  t -U -M$M --trim --max-columns-preview -n 'e\nabc|o\n |d\nend' x
+done
+t -U 'e\nabc|o\n |d\nend' x
+t -U -o 'e\nabc|o\n |d\nend' x
+t -U --vimgrep 'e\nabc|o\n |d\nend' x
 scratch
 file t '   alpha
 	beta
