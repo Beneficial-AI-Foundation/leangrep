@@ -13,9 +13,9 @@ Deliberate differences from Rust:
   `parse_class` rolls back by saving the position instead of cloning the iterator.
 - `is_separator` is `c == '/'` (Linux only, D-014), so the `!backslash_escape` branch of
   `parse_backslash` always pushes a literal `\`.
-- Not yet ported: `MatchStrategy`, `GlobStrategic` and the literal-extraction methods
-  (`literal`, `ext`, `required_ext`, `prefix`, `suffix`, `basename_tokens`,
-  `basename_literal`), which only serve the match strategies (Phase 12, D-013).
+- `MatchStrategy` and the literal-extraction methods (`literal`, `ext`, `required_ext`,
+  `prefix`, `suffix`, `basename_tokens`, `basename_literal`) serve `GlobSet`'s strategies
+  (P12.10a, D-013). `GlobStrategic` is `#[cfg(test)]` in Rust and is not ported:
   `GlobMatcher` always matches with the glob's regex.
 -/
 namespace Leangrep.Globset
@@ -283,6 +283,124 @@ def Glob.new (glob : String) : Except Error Glob :=
 
 /-- `Glob::regex`. -/
 def Glob.regex (g : Glob) : String := g.re
+
+/-- The characters of `ts` as a string, when every token is a literal. -/
+private def literalString (ts : Array Token) : Option String :=
+  ts.foldlM (init := "") fun lit t => match t with
+    | .literal c => some (lit.push c)
+    | _ => none
+
+/-- `Glob::literal`: the glob as a literal, when it must match an entire path exactly. -/
+def Glob.literal (g : Glob) : Option String := do
+  guard !g.opts.caseInsensitive
+  let lit ← literalString g.tokens
+  if lit.isEmpty then none else some lit
+
+/-- `Glob::ext`: an extension (with the `.`), when the glob matches a path if and only if the
+path has that extension. -/
+def Glob.ext (g : Glob) : Option String := do
+  guard !g.opts.caseInsensitive
+  let ts := g.tokens
+  let _ ← ts[0]?
+  let start := if ts[0]? == some .recursivePrefix then 1 else 0
+  -- Without a recursive prefix, `*` only counts if it can match a `/`.
+  guard (ts[start]? == some .zeroOrMore && !(start == 0 && g.opts.literalSeparator))
+  guard (ts[start + 1]? == some (.literal '.'))
+  (ts.extract (start + 2) ts.size).foldlM (init := ".") fun lit t => match t with
+    | .literal '.' | .literal '/' => none
+    | .literal c => some (lit.push c)
+    | _ => none
+
+/-- `Glob::required_ext`: an extension a path must have to match; not sufficient. -/
+def Glob.requiredExt (g : Glob) : Option String := Id.run do
+  if g.opts.caseInsensitive then return none
+  let mut ext : Array Char := #[] -- built in reverse
+  for t in g.tokens.reverse do
+    match t with
+    | .literal '/' => return none
+    | .literal c =>
+      ext := ext.push c
+      if c == '.' then break
+    | _ => return none
+  if ext.back? != some '.' then return none
+  return some (String.ofList ext.reverse.toList)
+
+/-- `Glob::prefix`: a literal prefix, when a path matching it matches the glob. -/
+def Glob.prefix (g : Glob) : Option String := do
+  guard !g.opts.caseInsensitive
+  let ts := g.tokens
+  let last ← ts.back?
+  let (end_, needSep) ← match last with
+    -- A trailing `*` that cannot match `/` does not make a prefix match a whole match.
+    | .zeroOrMore => if g.opts.literalSeparator then none else some (ts.size - 1, false)
+    | .recursiveSuffix => some (ts.size - 1, true)
+    | _ => some (ts.size, false)
+  let lit ← literalString (ts.extract 0 end_)
+  let lit := if needSep then lit.push '/' else lit
+  if lit.isEmpty then none else some lit
+
+/-- `Glob::suffix`: a literal suffix, when a path with it matches the glob; with `true` when the
+suffix (which then starts with `/`) must also match the whole path without that `/`. -/
+def Glob.suffix (g : Glob) : Option (String × Bool) := do
+  guard !g.opts.caseInsensitive
+  let ts := g.tokens
+  let first ← ts[0]?
+  let (start, entire, lit) :=
+    if first == .recursivePrefix then
+      match ts[1]? with
+      | some (.literal _) => (1, true, "/")
+      | _ => (1, false, "")
+    else (0, false, "")
+  let t ← ts[start]?
+  let start ← if t == .zeroOrMore then
+      -- With `literal_separator` a `*` cannot match everything: a suffix would be a false positive.
+      if g.opts.literalSeparator then none else some (start + 1)
+    else some start
+  let rest ← literalString (ts.extract start ts.size)
+  let lit := lit ++ rest
+  if lit.isEmpty || lit == "/" then none else some (lit, entire)
+
+/-- `Glob::basename_tokens`: the tokens that match only a path's basename. -/
+def Glob.basenameTokens (g : Glob) : Option (Array Token) := do
+  guard !g.opts.caseInsensitive
+  -- With nothing to gobble the parent portion, matching only the basename is not correct.
+  guard (g.tokens[0]? == some .recursivePrefix)
+  let rest := g.tokens.extract 1 g.tokens.size
+  guard !rest.isEmpty
+  for t in rest do
+    match t with
+    | .literal '/' => none
+    | .literal _ => pure ()
+    -- `*` and `?` that can match a `/` could reach outside the basename.
+    | .any | .zeroOrMore => guard g.opts.literalSeparator
+    | _ => none
+  return rest
+
+/-- `Glob::basename_literal`: `**/{literal}` with no separator in the literal. -/
+def Glob.basenameLiteral (g : Glob) : Option String := do
+  literalString (← g.basenameTokens)
+
+/-- `MatchStrategy`: how a glob can be matched without its regex. -/
+inductive MatchStrategy where
+  | literal (lit : String)
+  | basenameLiteral (lit : String)
+  | extension (ext : String)
+  | prefix (pre : String)
+  /-- `component`: the suffix starts with `/` and must also match a whole path without it. -/
+  | suffix (suffix : String) (component : Bool)
+  | requiredExtension (ext : String)
+  | regex
+  deriving BEq, Repr
+
+/-- `MatchStrategy::new`. -/
+def MatchStrategy.new (g : Glob) : MatchStrategy :=
+  if let some lit := g.basenameLiteral then .basenameLiteral lit
+  else if let some lit := g.literal then .literal lit
+  else if let some ext := g.ext then .extension ext
+  else if let some pre := g.prefix then .prefix pre
+  else if let some sc := g.suffix then .suffix sc.1 sc.2
+  else if let some ext := g.requiredExt then .requiredExtension ext
+  else .regex
 
 open RegexAutomata in
 /-- `new_regex` of `lib.rs`: compile a glob's regex as globset does (bytes, `.` matches `\n`,

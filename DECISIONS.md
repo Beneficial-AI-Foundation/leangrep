@@ -332,6 +332,13 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
   oracle of suite `memchr` (`findNaive`, `rfindNaive`). Rabin-Karp, Shift-Or and the SIMD
   searchers are skipped (same answers). `Memchr` imports `RegexSyntax/Rank.lean` for the rank
   table, which memchr's `default_rank.rs` duplicates byte for byte.
+- **Amended in session 144 (P12.10a).** `globset`'s strategies are ported (`Strategy` in
+  `Globset.lean`; `MatchStrategy` and the extraction methods in `Globset/Glob.lean`). Two
+  differences, same matching sets: the prefix and suffix strategies loop over their literals
+  (Rust: Aho-Corasick; P12.10b), and the regex strategy keeps one regex per glob (Rust: one
+  multi-pattern regex with `which_overlapping_matches`; the port's PikeVM has no overlapping
+  search). The `matches_all` quirks of Rust's strategies (a `**/foo/bar` glob is in the literal
+  and suffix maps, so `matches_all` needs both) are kept.
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 

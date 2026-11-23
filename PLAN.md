@@ -4070,7 +4070,7 @@ invocation pays it. `one_unicode_boundary` (`-c '\b\w{12}\b'`, no selective lite
   `syntax-unicode` and `asciiByteChecks` in `automata-look` (10,000+ positions against the
   decoding code).
 
-### P12.10a `[ ]` globset's match strategies
+### P12.10a `[x]` globset's match strategies
 
 Split in session 129 (A-20): P12.10a is the task as written in session 128, P12.10b (after
 P12.11) moves the prefix and suffix strategies onto P12.11's packed Rabin-Karp.
@@ -4104,6 +4104,11 @@ rg 0.010 s.
   with one regex per remaining glob (the three regex shapes alone took 3.24 s) or at most
   1.0 s with a multi-pattern set (`bench.sh -n 3`, `ok`); `tree_files` recorded; the tests
   pass; D-013 amended; the `ponytail:` marker gone or narrowed.
+- **Done in session 144** (2026-11-22). `Strategy` in `Globset.lean`; `MatchStrategy` and the
+  extraction methods in `Glob.lean`; one regex per remaining glob (no overlapping PikeVM search),
+  prefix and suffix as loops (P12.10b). `walk_ignore_strategies` 2.303 to 0.021 s,
+  `walk_ignore_rules` 5.26 to 2.943 s, `tree_files` 0.048 to 0.018 s (all `ok`, `-n 3`).
+  Tests in `glob`: the 46 `extract_*` cases and 10,000+ fixed-seed (set, path) pairs.
 
 ### P12.11 `[ ]` A prefilter for several needles (PR-9 option A, accepted as A-20)
 

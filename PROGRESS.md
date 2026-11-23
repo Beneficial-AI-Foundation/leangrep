@@ -35,6 +35,11 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   Session 128: `tree_files` 0.048 s (rg 0.009), 45.1% of 859 samples (20 runs) under
   `GlobSet.matchesCandidate`; with 1,000 ignore rules (`walk_ignore_rules`) 5.26 s and 97.8%.
   PLAN.md P12.10.
+  Session 144 (P12.10a): names and extensions leave the regex set; `tree_files` 0.018 s,
+  `walk_ignore_rules` 2.943 s (the three regex shapes still run one PikeVM each per path:
+  `x*`, `*x`, `**/x/*.[ch]`), `walk_ignore_strategies` 0.021 s. A multi-pattern set needs an
+  overlapping PikeVM search (`which_overlapping_imp`); not planned. Marker: `Strategy.regex` in
+  `Leangrep/Globset.lean`. The prefix and suffix loops are P12.10b's.
 
 - **Determinization allocates (P16.1).** `Util/Determinize.lean`'s `next` decodes each DFA
   state's NFA state IDs into a fresh array and builds each new state in a fresh buffer; Rust
@@ -7919,3 +7924,35 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Open problems: none new. Q-19 is open; nothing waits on it. Phase 12R is complete.
 - Stubs: none. Performance notes: none new (no allocation profile run; the C inspection is the check).
 - Next: Phase 12 performance tasks per PLAN.md.
+
+### Session 144: 2026-11-22: P12.10a globset's match strategies
+
+- Picked P12.10a (first `[ ]` in file order).
+- Did:
+  - `Globset/Glob.lean`: `Glob.literal`, `ext`, `requiredExt`, `prefix`, `suffix`, `basenameTokens`,
+    `basenameLiteral` and `MatchStrategy` with `MatchStrategy.new`, as glob.rs.
+  - `Globset.lean`: `GlobSet` is an array of `Strategy` (literal, basename literal, extension,
+    prefix, suffix, required extension, regex) built as `GlobSet::new` does, in Rust's order;
+    `Std.HashMap ByteArray` for the maps; `matchesCandidate` sorts and deduplicates as
+    `matches_candidate_into`. `matches_all` follows Rust's per-strategy rules, quirks included.
+    Prefix and suffix loop over their literals (`ponytail:`, P12.10b); the regex strategy keeps one
+    regex per glob (`ponytail:`; no overlapping PikeVM search). No `Api.lean` change.
+  - Tests (suite `glob`, 1,218 passed): the 46 `extract_*` cases of glob.rs by name;
+    `strategyTests`: 700 fixed-seed sets of 1 to 8 globs over 20 paths each (14,000 pairs; options
+    vary `literalSeparator` and `caseInsensitive`), `matchesCandidate` and `isMatch` against one
+    regex per glob, `matchesAll` for one-glob sets without a component suffix (Rust's
+    `**/foo/bar` is in the literal and the suffix map, so its `matches_all` can be false for a
+    path it matches); asserts every strategy was exercised. The existing `lib.rs` tests pass.
+  - D-013 amended; PLAN.md, PORT_MAP.md.
+- Measured (`scripts/bench.sh -n 3`, all `ok`, binary `a7cd29a+changes`): `walk_ignore_strategies`
+  2.303 to 0.021 s (rg 0.010), `walk_ignore_rules` 5.26 to 2.943 s (rg 0.024), `tree_files` 0.048 to
+  0.018 s (rg 0.008). Targets were at most 0.1 s and at most 3.5 s.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: 52 suites, 461,209 passed, 0 failed, 3,077 skipped (summed from the printed lines).
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2715 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. Q-19 is open; nothing waits on it.
+- Stubs: none. Performance notes: updated (globset).
+- Next: **P12.11** (prefilter for several needles), then P12.10b, P12.12, P12.13.

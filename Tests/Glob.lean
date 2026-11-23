@@ -339,6 +339,121 @@ def goldenTests : TestM Unit := do
   check "glob.jsonl checks (glob, options, path) ≥ 100000" (triples ≥ 100000) s!"{triples}"
   IO.println s!"glob: glob.jsonl: {records.size - 1} records, {triples} (glob, options, path) checks"
 
+/-- One `extract!` case: build `pat` with `opts`, and `f` of it is `expect`. -/
+def ex [BEq α] [Repr α] (name pat : String) (f : Glob → α) (expect : α)
+    (opts : GlobOptions := {}) : TestM Unit :=
+  match (GlobBuilder.build { glob := pat, opts }).toOption with
+  | some g => checkEq name (f g) expect
+  | none => fail name "glob did not parse"
+
+/-- The `extract!` tests of `glob.rs`: the literal-extraction methods. `casei` and `slashlit` are
+the Rust test's `CASEI` and `SLASHLIT`. -/
+def extractTests : TestM Unit := do
+  let casei : GlobOptions := { caseInsensitive := true }
+  let slashlit : GlobOptions := { literalSeparator := true }
+  ex "extract_lit1" "foo" Glob.literal (some "foo")
+  ex "extract_lit2" "foo" Glob.literal none casei
+  ex "extract_lit3" "/foo" Glob.literal (some "/foo")
+  ex "extract_lit4" "/foo/" Glob.literal (some "/foo/")
+  ex "extract_lit5" "/foo/bar" Glob.literal (some "/foo/bar")
+  ex "extract_lit6" "*.foo" Glob.literal none
+  ex "extract_lit7" "foo/bar" Glob.literal (some "foo/bar")
+  ex "extract_lit8" "**/foo/bar" Glob.literal none
+  ex "extract_basetoks1" "**/foo" Glob.basenameTokens (some #[.literal 'f', .literal 'o', .literal 'o'])
+  ex "extract_basetoks2" "**/foo" Glob.basenameTokens none casei
+  ex "extract_basetoks3" "**/foo" Glob.basenameTokens
+    (some #[.literal 'f', .literal 'o', .literal 'o']) slashlit
+  ex "extract_basetoks4" "*foo" Glob.basenameTokens none slashlit
+  ex "extract_basetoks5" "*foo" Glob.basenameTokens none
+  ex "extract_basetoks6" "**/fo*o" Glob.basenameTokens none
+  ex "extract_basetoks7" "**/fo*o" Glob.basenameTokens
+    (some #[.literal 'f', .literal 'o', .zeroOrMore, .literal 'o']) slashlit
+  ex "extract_ext1" "**/*.rs" Glob.ext (some ".rs")
+  ex "extract_ext2" "**/*.rs.bak" Glob.ext none
+  ex "extract_ext3" "*.rs" Glob.ext (some ".rs")
+  ex "extract_ext4" "a*.rs" Glob.ext none
+  ex "extract_ext5" "/*.c" Glob.ext none
+  ex "extract_ext6" "*.c" Glob.ext none slashlit
+  ex "extract_ext7" "*.c" Glob.ext (some ".c")
+  ex "extract_req_ext1" "*.rs" Glob.requiredExt (some ".rs")
+  ex "extract_req_ext2" "/foo/bar/*.rs" Glob.requiredExt (some ".rs")
+  ex "extract_req_ext3" "/foo/bar/*.rs" Glob.requiredExt (some ".rs")
+  ex "extract_req_ext4" "/foo/bar/.rs" Glob.requiredExt (some ".rs")
+  ex "extract_req_ext5" ".rs" Glob.requiredExt (some ".rs")
+  ex "extract_req_ext6" "./rs" Glob.requiredExt none
+  ex "extract_req_ext7" "foo" Glob.requiredExt none
+  ex "extract_req_ext8" ".foo/" Glob.requiredExt none
+  ex "extract_req_ext9" "foo/" Glob.requiredExt none
+  ex "extract_prefix1" "/foo" Glob.prefix (some "/foo")
+  ex "extract_prefix2" "/foo/*" Glob.prefix (some "/foo/")
+  ex "extract_prefix3" "**/foo" Glob.prefix none
+  ex "extract_prefix4" "foo/**" Glob.prefix (some "foo/")
+  ex "extract_suffix1" "**/foo/bar" Glob.suffix (some ("/foo/bar", true))
+  ex "extract_suffix2" "*/foo/bar" Glob.suffix (some ("/foo/bar", false))
+  ex "extract_suffix3" "*/foo/bar" Glob.suffix none slashlit
+  ex "extract_suffix4" "foo/bar" Glob.suffix (some ("foo/bar", false))
+  ex "extract_suffix5" "*.foo" Glob.suffix (some (".foo", false))
+  ex "extract_suffix6" "*.foo" Glob.suffix none slashlit
+  ex "extract_suffix7" "**/*_test" Glob.suffix (some ("_test", false))
+  ex "extract_baselit1" "**/foo" Glob.basenameLiteral (some "foo")
+  ex "extract_baselit2" "foo" Glob.basenameLiteral none
+  ex "extract_baselit3" "*foo" Glob.basenameLiteral none
+  ex "extract_baselit4" "*/foo" Glob.basenameLiteral none
+
+/-- P12.10a: a set with strategies answers as one regex per glob does (`isMatch`, `matches`,
+and `matchesAll` for one glob), on fixed-seed globs built from fragments that reach every
+strategy, over paths from a small alphabet. Each strategy must be exercised. -/
+def strategyTests : TestM Unit := do
+  let frags : Array String := #["a", "b", ".", "/", "*", "**/", "/**", "?", ".rs", "x/", "[ab]",
+    "{a,b}", "*.rs", "ab", "/a", "a/b"]
+  let segs : Array String := #["a", "b", ".", "/", "rs", "x", "ab", ".rs", "a.rs", "b.a"]
+  let mut g : Rng := {}
+  let mut pairs := 0
+  let mut seen : Array Bool := Array.replicate 7 false
+  let idx : MatchStrategy → Nat
+    | .literal _ => 0 | .basenameLiteral _ => 1 | .extension _ => 2 | .prefix _ => 3
+    | .suffix _ _ => 4 | .requiredExtension _ => 5 | .regex => 6
+  for _ in [0:700] do
+    let (nGlobs, g1) := g.below 8
+    g := g1
+    let mut globs : Array Glob := #[]
+    for _ in [0:nGlobs + 1] do
+      let (nf, g1) := g.below 4
+      let (lit, g2) := g1.below 2
+      let (ci, g3) := g2.below 6
+      g := g3
+      let mut pat := ""
+      for _ in [0:nf + 1] do
+        let (f, g1) := g.below frags.size
+        g := g1
+        pat := pat ++ frags[f]!
+      let opts : GlobOptions := { literalSeparator := lit == 1, caseInsensitive := ci == 0 }
+      if let .ok gl := GlobBuilder.build { glob := pat, opts } then
+        seen := seen.modify (idx (MatchStrategy.new gl)) fun _ => true
+        globs := globs.push gl
+    let .ok set := GlobSet.new globs
+      | fail "strategies" "GlobSet.new failed"; continue
+    let ms := globs.map (·.compileMatcher)
+    let noComponent := globs.all fun gl => match MatchStrategy.new gl with
+      | .suffix _ true => false | _ => true
+    for _ in [0:20] do
+      let (np, g1) := g.below 5
+      g := g1
+      let mut path := ""
+      for _ in [0:np] do
+        let (sg, g1) := g.below segs.size
+        g := g1
+        path := path ++ segs[sg]!
+      let want := (Array.range ms.size).filter fun i => ms[i]!.isMatch path
+      pairs := pairs + 1
+      let c := Candidate.new path
+      if set.matchesCandidate c != want || set.isMatch path != !want.isEmpty then
+        fail "strategies" s!"globs {globs.map (·.glob)} path {path}: set {set.matchesCandidate c}, regexes {want}"
+      if globs.size == 1 && noComponent && set.matchesAll path != !want.isEmpty then
+        fail "strategies" s!"matchesAll: globs {globs.map (·.glob)} path {path}"
+  check s!"strategies: {pairs} pairs" (pairs ≥ 10000)
+  check s!"strategies: every strategy exercised {seen}" (seen.all fun b => b)
+
 def run : TestM Unit := do
   syntaxOk "literal1" "a" #[.literal 'a']
   syntaxOk "literal2" "ab" #[.literal 'a', .literal 'b']
@@ -446,6 +561,8 @@ def run : TestM Unit := do
   matchTests
   pathutilTests
   libTests
+  extractTests
+  strategyTests
   goldenTests
 
 end Tests.Glob

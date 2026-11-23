@@ -1,6 +1,7 @@
 import Leangrep.Globset.Glob
 import Leangrep.Globset.Pathutil
 import Leangrep.Os
+import Std.Data.HashMap
 
 /-!
 The crate root of the globset port, `ripgrep/crates/globset/src/lib.rs` (PLAN.md P7.2):
@@ -8,9 +9,12 @@ The crate root of the globset port, `ripgrep/crates/globset/src/lib.rs` (PLAN.md
 contract (`Globset/Api.lean`).
 
 Deliberate differences from Rust:
-- Only the regex strategy (D-013): a set keeps one regex per glob and tries each in turn, so
-  `matches` is the indices in order without sorting. `MatchStrategy`, the literal, basename,
-  extension, prefix, suffix and required-extension strategies and `new_regex_set` are Phase 12.
+- The strategies of `GlobSetBuilder::build` (P12.10a, D-013): literal, basename literal,
+  extension, prefix, suffix, required extension and regex, in `Strategy`. Differences: the
+  prefix and suffix strategies loop over their literals where Rust runs Aho-Corasick (P12.10b
+  moves them to the packed Rabin-Karp); the regex strategy keeps one regex per glob where Rust
+  builds one multi-pattern regex and asks `which_overlapping_matches` (the port's PikeVM has no
+  overlapping search). The set of matching indices is the same.
 - `GlobSetBuilder` is an array of globs (`Api.lean`).
 - `Candidate.new` takes the bytes of an OS string path with `Os.encode` (P11.15c; D-008, A-18).
 - `Error`, `ErrorKind` and `Candidate` are in `Api.lean`; `new_regex` is in `Glob.lean`.
@@ -42,50 +46,163 @@ end Candidate
 def GlobMatcher.isMatch (m : GlobMatcher) (path : String) : Bool :=
   m.isMatchCandidate (.new path)
 
+/-- One match strategy of a `GlobSet` (`GlobSetMatchStrategy`); each holds the glob indices it
+answers for. The maps stand in for Rust's `fnv::HashMap`. -/
+inductive Strategy where
+  | literal (m : Std.HashMap ByteArray (Array Nat))
+  | basenameLiteral (m : Std.HashMap ByteArray (Array Nat))
+  | extension (m : Std.HashMap ByteArray (Array Nat))
+  -- ponytail: a loop over the prefixes, linear in their number; the packed Rabin-Karp (P12.10b)
+  | prefix (lits : Array (ByteArray × Nat))
+  -- ponytail: a loop over the suffixes, linear in their number; the packed Rabin-Karp (P12.10b)
+  | suffix (lits : Array (ByteArray × Nat))
+  | requiredExtension (m : Std.HashMap ByteArray (Array (Nat × Meta.Regex)))
+  -- ponytail: one regex per glob, linear in their number; one multi-pattern regex with
+  -- `which_overlapping_matches` needs an overlapping PikeVM search (P12.10a)
+  | regex (regexes : Array (Nat × Meta.Regex))
+  deriving Inhabited
+
 /-- A set of globs matched together. -/
 structure GlobSet where
   len : Nat
-  -- ponytail: one regex per glob, linear in the number of globs; strategies in Phase 12
-  regexes : Array Meta.Regex
+  strats : Array Strategy
   deriving Inhabited
 
 /-- Builds a `GlobSet`: the globs added so far. -/
 abbrev GlobSetBuilder := Array Glob
 
+namespace Strategy
+
+/-- `starts_with` of glob.rs. -/
+private def startsWith (needle hay : ByteArray) : Bool :=
+  needle.size ≤ hay.size && (List.range needle.size).all fun i => needle[i]! == hay[i]!
+
+/-- `ends_with` of glob.rs. -/
+private def endsWith (needle hay : ByteArray) : Bool :=
+  needle.size ≤ hay.size &&
+    (List.range needle.size).all fun i => needle[i]! == hay[hay.size - needle.size + i]!
+
+private def isMatchRe (re : Meta.Regex) (c : Candidate) : Bool := re.isMatch (.new c.path)
+
+/-- `GlobSetMatchStrategy::is_match`. -/
+def isMatch (s : Strategy) (c : Candidate) : Bool :=
+  match s with
+  | .literal m => m.contains c.path
+  | .basenameLiteral m => !c.basename.isEmpty && m.contains c.basename
+  | .extension m => !c.ext.isEmpty && m.contains c.ext
+  | .prefix lits => lits.any fun (l, _) => startsWith l c.path
+  | .suffix lits => lits.any fun (l, _) => endsWith l c.path
+  | .requiredExtension m =>
+    !c.ext.isEmpty && (m.getD c.ext #[]).any fun (_, re) => isMatchRe re c
+  | .regex rs => rs.any fun (_, re) => isMatchRe re c
+
+/-- `GlobSetMatchStrategy::matches_all`. -/
+def matchesAll (s : Strategy) (c : Candidate) : Bool :=
+  match s with
+  | .literal m | .basenameLiteral m | .extension m => m.size == 1 && s.isMatch c
+  | .prefix lits => lits.all fun (l, _) => startsWith l c.path
+  | .suffix lits => lits.all fun (l, _) => endsWith l c.path
+  | .requiredExtension m =>
+    !c.ext.isEmpty && match m.get? c.ext with
+      | none => false
+      | some rs => rs.all fun (_, re) => isMatchRe re c
+  | .regex rs => rs.all fun (_, re) => isMatchRe re c
+
+/-- `GlobSetMatchStrategy::matches_into`: the indices of the globs this strategy matches. -/
+def matchesInto (s : Strategy) (c : Candidate) (out : Array Nat) : Array Nat :=
+  match s with
+  | .literal m => out ++ m.getD c.path #[]
+  | .basenameLiteral m => if c.basename.isEmpty then out else out ++ m.getD c.basename #[]
+  | .extension m => if c.ext.isEmpty then out else out ++ m.getD c.ext #[]
+  | .prefix lits => lits.foldl (init := out) fun out (l, i) =>
+    if startsWith l c.path then out.push i else out
+  | .suffix lits => lits.foldl (init := out) fun out (l, i) =>
+    if endsWith l c.path then out.push i else out
+  | .requiredExtension m =>
+    if c.ext.isEmpty then out
+    else (m.getD c.ext #[]).foldl (init := out) fun out (i, re) =>
+      if isMatchRe re c then out.push i else out
+  | .regex rs => rs.foldl (init := out) fun out (i, re) =>
+    if isMatchRe re c then out.push i else out
+
+end Strategy
+
 namespace GlobSet
 
 /-- `GlobSet::empty`, also `Default`. -/
-def empty : GlobSet := { len := 0, regexes := #[] }
+def empty : GlobSet := { len := 0, strats := #[] }
 
 def isEmpty (self : GlobSet) : Bool := self.len == 0
 
+private def addTo (m : Std.HashMap ByteArray (Array Nat)) (key : String) (i : Nat) :
+    Std.HashMap ByteArray (Array Nat) :=
+  m.alter key.toUTF8 fun v => some ((v.getD #[]).push i)
+
 /-- `GlobSet::new`. A regex that fails to build is an error with no glob, as Rust's
-`new_regex_set` gives. -/
+`new_regex_set` gives; a required extension's regex keeps its glob (`new_regex`). -/
 def new (globs : Array Glob) : Except Error GlobSet := do
-  let regexes ← globs.mapM fun g =>
-    (newRegex g.regex).mapError fun e => { e with glob := none }
-  return { len := globs.size, regexes }
+  if globs.isEmpty then return empty
+  let mut lits : Std.HashMap ByteArray (Array Nat) := {}
+  let mut baseLits : Std.HashMap ByteArray (Array Nat) := {}
+  let mut exts : Std.HashMap ByteArray (Array Nat) := {}
+  let mut prefixes : Array (ByteArray × Nat) := #[]
+  let mut suffixes : Array (ByteArray × Nat) := #[]
+  let mut requiredExts : Std.HashMap ByteArray (Array (Nat × String)) := {}
+  let mut regexes : Array (Nat × String) := #[]
+  for h : i in [0:globs.size] do
+    let g := globs[i]
+    match MatchStrategy.new g with
+    | .literal lit => lits := addTo lits lit i
+    | .basenameLiteral lit => baseLits := addTo baseLits lit i
+    | .extension ext => exts := addTo exts ext i
+    | .prefix pre => prefixes := prefixes.push (pre.toUTF8, i)
+    | .suffix suffix component =>
+      -- `**/foo/bar` also matches the path `foo/bar`, which has no `/` before it.
+      if component then lits := addTo lits (suffix.drop 1).toString i
+      suffixes := suffixes.push (suffix.toUTF8, i)
+    | .requiredExtension ext =>
+      requiredExts := requiredExts.alter ext.toUTF8 fun v => some ((v.getD #[]).push (i, g.regex))
+    | .regex => regexes := regexes.push (i, g.regex)
+  let mut strats : Array Strategy := #[]
+  -- Only the populated strategies, in Rust's order.
+  if !exts.isEmpty then strats := strats.push (.extension exts)
+  if !baseLits.isEmpty then strats := strats.push (.basenameLiteral baseLits)
+  if !lits.isEmpty then strats := strats.push (.literal lits)
+  if !suffixes.isEmpty then strats := strats.push (.suffix suffixes)
+  if !prefixes.isEmpty then strats := strats.push (.prefix prefixes)
+  if !requiredExts.isEmpty then
+    let mut m : Std.HashMap ByteArray (Array (Nat × Meta.Regex)) := {}
+    for (ext, rs) in requiredExts.toList do
+      let mut compiled := #[]
+      for (i, re) in rs do compiled := compiled.push (i, ← newRegex re)
+      m := m.insert ext compiled
+    strats := strats.push (.requiredExtension m)
+  if !regexes.isEmpty then
+    let rs ← regexes.mapM fun (i, re) =>
+      (newRegex re).mapError (fun e => { e with glob := none }) |>.map (i, ·)
+    strats := strats.push (.regex rs)
+  return { len := globs.size, strats }
 
 /-- `GlobSet::is_match_candidate`. -/
 def isMatchCandidate (self : GlobSet) (path : Candidate) : Bool :=
-  self.regexes.any (·.isMatch (.new path.path))
+  !self.isEmpty && self.strats.any (·.isMatch path)
 
 /-- `GlobSet::is_match`. -/
 def isMatch (self : GlobSet) (path : String) : Bool := self.isMatchCandidate (.new path)
 
 /-- `GlobSet::matches_all_candidate`: true for the empty set. -/
 def matchesAllCandidate (self : GlobSet) (path : Candidate) : Bool :=
-  self.regexes.all (·.isMatch (.new path.path))
+  self.strats.all (·.matchesAll path)
 
 /-- `GlobSet::matches_all`. -/
 def matchesAll (self : GlobSet) (path : String) : Bool := self.matchesAllCandidate (.new path)
 
-/-- `GlobSet::matches_candidate`: the indices of the matching globs, ascending. -/
-def matchesCandidate (self : GlobSet) (path : Candidate) : Array Nat := Id.run do
-  let mut out := #[]
-  for h : i in [0:self.regexes.size] do
-    if self.regexes[i].isMatch (.new path.path) then out := out.push i
-  return out
+/-- `GlobSet::matches_candidate_into`, with a fresh array: the indices of the matching globs,
+sorted and without duplicates. -/
+def matchesCandidate (self : GlobSet) (path : Candidate) : Array Nat :=
+  if self.isEmpty then #[] else
+  let all := (self.strats.foldl (init := #[]) fun out s => s.matchesInto path out).qsort (· < ·)
+  all.foldl (init := #[]) fun out i => if out.back? == some i then out else out.push i
 
 /-- `GlobSet::matches`. -/
 def «matches» (self : GlobSet) (path : String) : Array Nat := self.matchesCandidate (.new path)
