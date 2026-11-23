@@ -3591,7 +3591,7 @@ with a bounded timeout and cleanup of children and descriptors on failure.
 - Session 141: done. Documentation only: two rows and a bullet in TESTING.md's known divergences,
   an amendment to D-023.
 
-### P12R.6a `[ ]` Defer enumeration of unsorted directories until descent
+### P12R.6a `[x]` Defer enumeration of unsorted directories until descent
 
 - In `Leangrep/Walkdir.lean`, give `IntoIter` a pending directory that `skipCurrentDir` can
   discard before `Os.IO.readDirEntries` enumerates its children. Follow walkdir 2.5.0's
@@ -3602,6 +3602,8 @@ with a bounded timeout and cleanup of children and descriptors on failure.
   sibling, sorted traversal and `-L` with the `walkdir` suite and differential cases. Record
   before/after medians on the review fixture with one visible file and 12,000 hidden-directory
   entries, checking the same file list against rg each time.
+- Session 142: done. `DirList.pending` in `Walkdir.lean`; `skip_current_dir_no_read` test; 12 differential
+  cases in `core-walk.sh`; 24 `getdents64` calls became 2 on the review fixture (PROGRESS.md session 142).
 
 ### P12R.6b `[ ]` Pass byte lengths to the printer's column-limit check
 

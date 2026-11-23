@@ -90,3 +90,28 @@ t_append -l hit .
 t_append -L -l hit .
 t_append -l hit out alias
 t_append -l hit soft
+
+# P12R.6a: a hidden directory and an ignored one are skipped before they are listed; the visible
+# siblings, -L, --hidden and sorted output still agree with rg.
+scratch
+mkdir "$dir/.hid" "$dir/ign" "$dir/vis" "$dir/lnk"
+for n in 1 2 3 4 5 6 7 8; do : >"$dir/.hid/$n"; : >"$dir/ign/$n"; done
+printf 'needle\n' >"$dir/.hid/h.txt"
+printf 'needle\n' >"$dir/ign/i.txt"
+printf 'needle\n' >"$dir/vis/v.txt"
+printf 'needle\n' >"$dir/top.txt"
+ln -s ../vis "$dir/lnk/to-vis"
+ln -s ../.hid "$dir/lnk/to-hid"
+printf 'ign/\n' >"$dir/.ignore"
+t --files .
+t --files
+t --files --hidden .
+t --files -L .
+t --files -L --hidden .
+t --files --sort path .
+t --files --sort path -L .
+t --files --no-ignore .
+t --files --max-depth 1 .
+t needle .
+t needle -L .
+t needle --hidden --sort path .

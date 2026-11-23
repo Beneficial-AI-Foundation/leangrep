@@ -7,8 +7,12 @@ loop detection. The serial walker of the ignore crate (`Ignore/IO/Walk.lean`) dr
 
 Deliberate differences from Rust:
 - The iterator is a value: `next` returns the next result and the iterator's new value.
-- A directory is read whole when it is pushed (`Os.IO.readDirEntries` returns an array), so every
-  `DirList` is "closed" and `max_open` has nothing to do; it is not ported.
+- A directory is read whole (`Os.IO.readDirEntries` returns an array), so every `DirList` is
+  "closed" and `max_open` has nothing to do; it is not ported. Rust's `read_dir` hands out
+  entries lazily, so `skip_current_dir` on a directory just pushed costs it no enumeration. To
+  keep that, an unsorted `push` stacks `DirList.pending` and the directory is listed when `next`
+  first needs its entries (P12R.6a); a sorted `push` lists at once, as Rust collects at once. A
+  failed listing is that directory's only entry either way, as Rust's `Opened { it: Err }` is.
 - An entry's file type is the `d_type` of the listing (`Os.IO.readDirEntries`, which `lstat`s the
   entries whose `d_type` is unknown), as `DirEntry::from_entry`'s `file_type` is; the failure of
   that `lstat` is the error of that entry, as in Rust (`dent.rs:206-208`). A root's type, and the
@@ -140,13 +144,21 @@ def sortByFileName (w : WalkDir) (yes : Bool) : WalkDir := { w with opts.sortByF
 
 end WalkDir
 
+/-- `DirList`: a directory on the stack. -/
+inductive DirList where
+  /-- Pushed but not yet listed: the path and the depth of the directory itself. -/
+  | pending (path : String) (depth : Nat)
+  /-- The entries left. -/
+  | listed (entries : List (Except Error DirEntry))
+  deriving Inhabited
+
 /-- `IntoIter`: the walk in progress. -/
 structure IntoIter where
   opts : WalkDirOptions
   /-- The root, until the first call to `next`. -/
   start : Option String
   /-- `stack_list`: the entries left in each open directory, outermost first. -/
-  stackList : Array (List (Except Error DirEntry))
+  stackList : Array DirList
   /-- `stack_path`: the open directories, kept only when following links. -/
   stackPath : Array String
   depth : Nat
@@ -170,25 +182,33 @@ def pop (it : IntoIter) : IntoIter :=
 def skipCurrentDir (it : IntoIter) : IntoIter :=
   if it.stackList.isEmpty then it else it.pop
 
-/-- `push`: read the directory's entries and make it the current one. A read error is the
-directory's only entry; an entry whose file type cannot be found is an error entry of its own. -/
-def push (it : IntoIter) (dent : DirEntry) : IO IntoIter := do
-  let list : List (Except Error DirEntry) ← match ← (Os.IO.readDirEntries dent.path).toBaseIO with
-    | .error e => pure [.error (.fromPath it.depth dent.path e)]
+/-- List a directory: a read error is its only entry; an entry whose file type cannot be found is
+an error entry of its own. `depth` is the directory's. -/
+def list (opts : WalkDirOptions) (path : String) (depth : Nat) :
+    IO (List (Except Error DirEntry)) := do
+  let list : List (Except Error DirEntry) ← match ← (Os.IO.readDirEntries path).toBaseIO with
+    | .error e => pure [.error (.fromPath depth path e)]
     | .ok entries => pure <| entries.toList.map fun (name, ty) =>
-        let path := join dent.path name
+        let child := join path name
         match ty with
-        | .ok ty => .ok { path, ty, followLink := false, depth := it.depth + 1 }
-        | .error e => .error (.fromPath (it.depth + 1) path e)
-  let list := if !it.opts.sortByFileName then list else
-    -- Errors first, then entries by name's bytes, as Rust's comparator; the sort is stable.
-    list.mergeSort fun
-      | .ok a, .ok b => Os.cmp a.fileName b.fileName != .gt
-      | .error _, _ => true
-      | .ok _, .error _ => false
+        | .ok ty => .ok { path := child, ty, followLink := false, depth := depth + 1 }
+        | .error e => .error (.fromPath (depth + 1) child e)
+  if !opts.sortByFileName then return list
+  -- Errors first, then entries by name's bytes, as Rust's comparator; the sort is stable.
+  return list.mergeSort fun
+    | .ok a, .ok b => Os.cmp a.fileName b.fileName != .gt
+    | .error _, _ => true
+    | .ok _, .error _ => false
+
+/-- `push`: make the directory the current one. Sorted, its entries are read now; unsorted, they
+are read when `next` needs them, so `skipCurrentDir` can still discard it. -/
+def push (it : IntoIter) (dent : DirEntry) : IO IntoIter := do
+  let entry ← if it.opts.sortByFileName then
+      pure (DirList.listed (← list it.opts dent.path it.depth))
+    else pure (DirList.pending dent.path it.depth)
   return { it with
     stackPath := if it.opts.followLinks then it.stackPath.push dent.path else it.stackPath
-    stackList := it.stackList.push list }
+    stackList := it.stackList.push entry }
 
 /-- `check_loop`: is `child` one of the open directories? -/
 def checkLoop (it : IntoIter) (child : String) : IO (Except Error Unit) := do
@@ -247,10 +267,14 @@ where
     if it.stackList.isEmpty then return (none, it)
     let it := { it with depth := it.stackList.size }
     if it.opts.maxDepth.any (it.depth > ·) then return ← loop it.pop
+    let top := it.stackList.size - 1
     match it.stackList.back! with
-    | [] => loop it.pop
-    | ent :: rest =>
-      let it := { it with stackList := it.stackList.set! (it.stackList.size - 1) rest }
+    | .pending path depth =>
+      let entries ← list it.opts path depth
+      loop { it with stackList := it.stackList.set! top (.listed entries) }
+    | .listed [] => loop it.pop
+    | .listed (ent :: rest) =>
+      let it := { it with stackList := it.stackList.set! top (.listed rest) }
       match ent with
       | .error e => return (some (.error e), it)
       | .ok dent =>

@@ -7862,3 +7862,37 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Open problems: none new. Q-19 is open; nothing waits on it.
 - Stubs: none. Performance notes: none.
 - Next: **P12R.6a** (defer enumeration of unsorted directories until descent), then P12R.6b.
+
+### Session 142: 2026-11-22: P12R.6a Defer enumeration of unsorted directories until descent
+
+- Picked P12R.6a (first unblocked in file order).
+- Found: `IntoIter.push` read every directory's entries when it was pushed, so the ignore walker's
+  `skipCurrentDir` on a hidden or ignored directory came after the listing. Rust's `read_dir` is
+  lazy, so there the skip costs no `getdents`.
+- Did:
+  - `Leangrep/Walkdir.lean`: `DirList` (`pending path depth` | `listed entries`); `list` is the old
+    body of `push`; an unsorted `push` stacks `pending`, and `next`'s loop lists the top directory
+    when it first needs its entries. A sorted `push` lists at once (Rust collects at once), so a
+    skip drops the list and any error in it. A failed listing is still the directory's only entry,
+    at the same point in the stream (Rust's `Opened { it: Err }`). Depth limits, `-L`, loop checks
+    and the matcher's enter/exit events (`Walk.lean` only calls `skipCurrentDir`) are unchanged.
+  - Tests: `Tests/Walkdir.lean` `skip_current_dir_no_read` (a mode-000 directory: unsorted skip,
+    unsorted `-L` skip, `max_depth 0` give no error; no skip gives one; sorted skip gives none,
+    sorted no skip gives one; returns early when the user can read mode 000, i.e. root).
+    `testdata/diff/core-walk.sh`: 12 cases (hidden dir, `.ignore`d dir, visible sibling, links to
+    both, `-L`, `--hidden`, `--sort path`, `--no-ignore`, `--max-depth 1`, a search).
+  - Docs: `Walkdir.lean` header, PORT_MAP.md, PLAN.md.
+- Measured (review fixture: `vis.txt`, `.hid/` and `ign/` with 12,000 empty files each, `.ignore`
+  holding `ign/`; `--files .`; file list identical to rg's, `cmp`): `getdents64` calls 24 before,
+  2 after (`strace -f`). Median of 5 runs of 20, wall time per run: before 13.9 ms, after 5.4 ms,
+  rg 3.6 ms. Not `scripts/bench.sh`.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: exit 0, 52 suites, 461,161 passed, 0 failed, 3,077 skipped (summed from the
+    printed lines; `walkdir`: 243 passed).
+  - `scripts/difftest.sh`: exit 0; `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2688 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. Q-19 is open; nothing waits on it.
+- Stubs: none. Performance notes: none new.
+- Next: **P12R.6b** (byte lengths to the printer's column-limit check).

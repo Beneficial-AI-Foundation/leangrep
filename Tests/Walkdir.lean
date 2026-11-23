@@ -707,6 +707,55 @@ def sortByBytes : TestM Unit := do
       (u.paths.toArray.qsort (Leangrep.Os.cmp · · == .lt)) (r.paths.toArray.qsort (Leangrep.Os.cmp · · == .lt))
   finally Tests.Os.sh "rm -rf -- \"$1\"" dir
 
+/-- P12R.6a: an unsorted walk lists a directory only when it needs its entries, so skipping a
+directory just yielded never lists it. `locked` cannot be listed (mode 000): a listing would be an
+error entry. Not a Rust test (Rust's `read_dir` is lazy by itself). Skipped when the user can read
+a mode-000 directory (root). -/
+def skipNoRead : TestM Unit := withDir fun dir => do
+  let t := "skip_current_dir_no_read"
+  dir.mkdirp "locked/inner"
+  dir.touch "locked/inner/f"
+  dir.mkdirp "ok"
+  dir.touch "ok/g"
+  dir.touch "top"
+  let _ ← IO.Process.run { cmd := "chmod", args := #["000", dir.join "locked"] }
+  try
+    if (← (Leangrep.Os.IO.readDirEntries (dir.join "locked")).toBaseIO).isOk then return
+    let walk (w : WalkDir) (skip : Bool) : IO (Array String × Nat) := do
+      let mut paths : Array String := #[]
+      let mut errs := 0
+      let mut it := w.intoIter
+      repeat
+        let (r, it') ← it.next
+        it := it'
+        match r with
+        | none => break
+        | some (.error _) => errs := errs + 1
+        | some (.ok ent) =>
+          paths := paths.push ent.path
+          if skip && ent.fileName == "locked" then it := it.skipCurrentDir
+      return (paths.qsort (· < ·), errs)
+    let all := [dir.path, dir.join "locked", dir.join "ok", dir.join "ok/g", dir.join "top"]
+    let (p, e) ← walk (WalkDir.new dir.path) true
+    ckEq t "unsorted, skipped: entries" p.toList all
+    ckEq t "unsorted, skipped: no listing error" e 0
+    let (p, e) ← walk ((WalkDir.new dir.path).followLinks true) true
+    ckEq t "unsorted, -L, skipped: entries" p.toList all
+    ckEq t "unsorted, -L, skipped: no listing error" e 0
+    let (_, e) ← walk (WalkDir.new dir.path) false
+    ckEq t "unsorted, not skipped: the listing error" e 1
+    let (p, e) ← walk ((WalkDir.new dir.path).sortByFileName true) true
+    ckEq t "sorted, skipped: entries" p.toList all
+    -- Listed at push, as Rust collects, but the skip drops the list, error included.
+    ckEq t "sorted, skipped: no error is yielded" e 0
+    let (_, e) ← walk ((WalkDir.new dir.path).sortByFileName true) false
+    ckEq t "sorted, not skipped: the listing error" e 1
+    let (p, e) ← walk ((WalkDir.new dir.path).maxDepth 0) false
+    ckEq t "max_depth 0: entries" p.toList [dir.path]
+    ckEq t "max_depth 0: no listing" e 0
+  finally
+    let _ ← IO.Process.run { cmd := "chmod", args := #["755", dir.join "locked"] }
+
 
 def run : TestM Unit := do
   for (name, test) in tests do
@@ -715,5 +764,6 @@ def run : TestM Unit := do
   nonUtf8Roots
   nonUtf8Names
   sortByBytes
+  skipNoRead
 
 end Tests.Walkdir
