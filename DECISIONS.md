@@ -1848,10 +1848,391 @@ noise (8%) stops 3 until the cause is known; an accepted cache for glob sets tha
 `partial def`s on a proof's path total and dropping `private` from the helpers a proof must name
 (behaviour unchanged; the benchmark is the check); a scan that is not Rust's; Q-21 and Q-22.
 
+### PR-15 Phase 13's four original candidates: statements run and corrected, a ranking, the first project (2026-11-23, session 159, status: proposed)
+
+Asked by the user: turn Phase 13's four original candidates (interval sets, UTF-8 sequences, glob
+translation, gitignore matching) into a theorem roadmap: for each, the code and its production
+callers, a primary statement, the smallest first theorem, what stays outside the guarantee, and
+the optimization a proof would license; then a ranking and one first milestone. Investigation and
+design only: no file under `Leangrep/`, `Tests/`, `testdata/` or `scripts/` changed, and PLAN.md
+is unchanged.
+
+PR-14 ranked these four last (its candidates 5 and 7) and PLAN.md gives them one opening task
+each, P13.15 and P13.16, whose statements "elaborate but have not been run". This pass ran them.
+**Phase 13 rule 1 fixes a task's statements, so every correction below is a proposal**: nothing
+in P13.15 or P13.16 was edited. Evidence (programs, outputs, statements, proof probes) is in
+`/home/semar/.cache/leangrep-baselines/phase13-four/`; PROGRESS.md session 159 lists it. Tree
+`21a5916`, binary sha256 `034e030f4bebc72f`, rg 15.2.0 `d006acfe51619144`.
+
+Labels used below: **typechecked** (elaborates against this checkout, proof `sorry`,
+`sketch/Statements.lean`), **run** (an executable form compared with the code, counts given),
+**proved** (a scratch proof with no `sorry`, axioms `propext`, `Classical.choice`, `Quot.sound`).
+Anything with no label is a sketch.
+
+**What the runs found.**
+1. **Three statements printed in P13.16 are false.**
+   - `mem_new` and `new_canonical`: `IntervalSet.new #[⟨5, 3⟩]` is `#[⟨5, 3⟩]`. `isCanonical` is
+     vacuous on one range, so `canonicalize` returns it as given; the set has no member where the
+     statement's right side has 3, 4 and 5 (run: 8,053 and 9,013 of 20,000 fail on ranges with
+     bounds in either order). No caller builds such a range (`ClassBytesRange.new` orders the
+     bounds), so the statements need `r.start ≤ r.end` as a hypothesis, not the `min`/`max` form.
+   - `mem_negate_unicode`: **negation is not complement across the surrogate gap, in the port and
+     in rg 15.2.0 alike.** `isContiguous` compares `u32` values, so a range ending at U+D7FF and
+     one starting at U+E000 are never merged; `negate` then builds the gap between them from
+     `increment` (U+D7FF to U+E000) and `decrement` (U+E000 to U+D7FF), which `create` reorders
+     into the range `D7FF..E000`. Seen on both binaries (`neg/run.sh`): `[^\x{D7FF}\x{E000}]`
+     matches the lines holding U+D7FF and U+E000; `[^\p{Cn}\p{Co}]` matches them too (one is `Cn`,
+     the other `Co`); `[\x{D7FF}\x{E000}&&[^\x{D7FF}\x{E000}]]` is not empty. The port agrees
+     with the oracle, so the specification was wrong, not the port (Phase 13 rule 2; Q-23).
+2. **`negate` needs the canonical form, not only sortedness** (run, bytes: 13,733 of 20,000 fail on
+   sorted but adjacent ranges; the same mechanism as the gap). `intersect` and `difference` need
+   only sorted and disjoint ranges; `union`, `push` and `caseFoldSimple` only ordered bounds.
+3. **The forward NFA compiler relies on an order nobody checks.** Rust's `Utf8Compiler::add`
+   asserts `prefix_len < ranges.len()`; the port dropped the assert ("`Utf8Sequences` over sorted
+   class ranges guarantees" it, `Compiler.lean` header) and `addSuffix` reads `ranges[0]!` of an
+   empty slice if it fails. The condition holds (run) for every class whose ranges are sorted and
+   disjoint, including the non-canonical results of `negate`, and fails for 3,320 of 6,000
+   classes with unsorted or overlapping ranges. So it is a theorem with a hypothesis that the
+   interval-set theorems supply.
+4. **A byte-level semantics of glob tokens, written without the regex, agrees with Rust.**
+   Against Rust globset's recorded answers (`testdata/golden/glob.jsonl`): 0 of 118,456
+   (glob, options, path) differ. Against the port's regex per glob, 3,644 globs by 1,387 paths
+   under five option sets: 0 of 25,271,140. Each match strategy's claim against it: 0 of 705,188
+   (gitignore's options) and 806,124 (the defaults) on paths with a file name; 52 and 512 failures
+   on paths ending in `..`, in the extension and required-extension strategies (session 158 saw
+   the basename strategy too). The glob set as a whole (752 globs): 0 of 1,364 paths, five times.
+5. **gitignore's rule selection is proved as P13.15 prints it** (`probe/Probe2.lean`, 25 lines),
+   and the precedence between overrides, ignore files and file types is proved equal to a
+   six-line function (`probe/Probe3.lean`, 8 lines). The early-`return` loop is a `List.find?`.
+6. **`walk_ignore_rules` is three rule shapes.** Timed with each fifth of its 1,000 rules alone
+   (`--files` on the 746-file tree, best of 3): no rules 17 ms, names 18, extensions 18, `w*`
+   834, `*w` 1,455, `**/w/*.[ch]` 847, all 3,096 (rg: 7 to 23). The three shapes are the regex
+   strategy and 3,079 of the 3,096 ms. `Meta.Core.createCache` is 221 of the case's 9,442 samples
+   and `PikeVM.searchLoop` 8,169: **PR-14's "a cache per glob set" would recover about 2%**; the
+   time is the searches themselves.
+7. **PROGRESS.md's case-folding note names the wrong patterns.** `(?i)\W` takes 8.8 ms against
+   `\W` 9.0, and `(?i)[^a]` 6.4 against `[^a]` 6.5 (best of 7; a Perl class is not folded, and a
+   negated class is folded before it is negated). The cost needs a wide range that is not
+   negated: `(?i)[\x{100}-\x{10FFFF}]` takes 43.1 ms, rg 5.8.
+
+**What blocks a proof today** (each is a port change a task must name, Phase 13 rule 7).
+- `while` and `repeat` do not unfold (`probe/Probe1.lean`: the goal stops at `forIn { }`, which
+  is `Lean.Loop.forIn` over `repeatM`). In these areas: `Globset.Pathutil.rfindByte` (under
+  `fileName` and `fileNameExt`, so under every `Candidate`), `Parser.parseClass`,
+  `Utf8Compiler.compileFrom`.
+- `partial`: `Utf8Sequences.next` and `toArray`, `Tokens.tokensToRegex`, `Parser.parse`,
+  `Gitignore.matchedPathOrAnyParents`, `Ignore.parents`, `removeMatchingBytes`,
+  `stripFromMatchAscii`.
+- `private`: `Interval.lo`, `Interval.hi`, `isCanonical`, `canonicalize`, `splitContinuation`,
+  `literalString`, `Strategy.isMatchRe`, `GlobSet.addTo`, `Ignore.accumulate`.
+- The library: `Array.qsort` has no lemmas (`Array.mergeSort` has `mergeSort_perm` and
+  `pairwise_mergeSort`); `LawfulBEq ByteArray`, `EquivBEq ByteArray` and `LawfulHashable ByteArray`
+  do not exist, and every `Std.HashMap` lemma asks for the last two; `ByteArray.toList` has no
+  lemma to `data.toList` (statements use `p.data.toList`). `String.toByteArray_push` exists.
+- Bit masks: `bv_decide` proves `(x &&& ~~~0x3F) ≠ (y &&& ~~~0x3F) → x ≤ y → (x ||| 0x3F) < y` in
+  one line but adds an axiom of its own (`…._native.bv_decide.ax_1_5`), which rule 5 rejects;
+  `bv_omega` and `grind` fail on it (`probe/Probe6.lean`). Q-24.
+- Loops with `break`, `continue` or `return`: an early `return` over an array reduces to
+  `List.find?` by `Array.forIn_toList` and one induction (`forIn_return_find`, proved). The nested
+  loop of `IntervalSet.difference` is the hardest loop of the four areas.
+
+**Area 1: interval sets.**
+- Code: `Leangrep/RegexSyntax/Hir/Interval.lean`: `Interval.create`, `isContiguous`, `union`,
+  `intersect`, `difference`; `IntervalSet.new`, `canonicalize`, `push`, `caseFoldSimple`, `union`,
+  `intersect`, `difference`, `symmetricDifference`, `negate`; the two instances in `Hir.lean`
+  (`ClassBytesRange` over `UInt8`, `ClassUnicodeRange` over `Char`).
+- Callers: the translator (`Hir/Translate.lean`: every bracketed, Perl, ASCII and Unicode class;
+  `&&`, `--`, `~~`; `-i`); `Unicode.gencat` (`Assigned`); `Hir.dot`; and **every search**:
+  `GrepRegex.stripFromMatchAscii` takes the line terminator out of each class with `difference`
+  and fails the pattern when `ranges.isEmpty`. Readers of the representation: `isAscii`,
+  `minimumLen`, `maximumLen` (first and last range: sorted); `literal` (one range of one value:
+  merged); `cByteClass` and `cUnicodeClass` (sparse transitions "never overlap": disjoint);
+  `Utf8Compiler.add` (sorted, finding 3); the literal extractors and `GrepRegex/Ban.lean` (sums
+  of `len`: ordered bounds).
+- Invariants (definitions typechecked; table from the run, 20,000 sets a row):
+
+  | Operation | Needs for the membership statement | Result |
+  |---|---|---|
+  | `new` | `start ≤ end` in every range | canonical |
+  | `union`, `push`, `caseFoldSimple` | `start ≤ end` | canonical if the inputs are |
+  | `intersect`, `difference`, `symmetricDifference` | sorted and disjoint | canonical if the inputs are |
+  | `negate`, bytes | canonical | canonical |
+  | `negate`, scalar values | canonical, and see below | sorted and disjoint; canonical unless the pair is present |
+
+  Endpoints are closed. Adjacent ranges are merged by `u32` adjacency. Complement is within
+  `UInt8`, or within scalar values (the `Char` instance steps over `D800..DFFF`). `folded = true`
+  promises closure under case (it licenses `caseFoldSimple`'s early return); it held in every run.
+- Primary statements (typechecked; run: 0 of 20,000 each):
+  ```lean
+  theorem memB_difference (a b : IntervalSet ClassBytesRange) (ha : SortedB a.ranges) (hb : SortedB b.ranges) (x : UInt8) :
+      MemB (a.difference b).ranges x ↔ MemB a.ranges x ∧ ¬ MemB b.ranges x
+  theorem memB_negate (a : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (x : UInt8) :
+      MemB a.negate.ranges x ↔ ¬ MemB a.ranges x
+  /-- What the code does, and rg 15.2.0 with it. `GapPair`: a range ending at U+D7FF directly
+  followed by one starting at U+E000. -/
+  theorem memU_negate (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (x : Char) :
+      MemU a.negate.ranges x ↔
+        ¬ MemU a.ranges x ∨ (GapPair a.ranges ∧ (x.toNat = 0xD7FF ∨ x.toNat = 0xE000))
+  theorem canonB_ext (a b : Array ClassBytesRange) (ha : CanonB a) (hb : CanonB b)
+      (h : ∀ x, MemB a x ↔ MemB b x) : a = b
+  ```
+  with `memB_new`, `canonB_new`, `memB_union`, `memB_intersect`, `memB_push`,
+  `memB_caseFoldSimple`, the `canonB_*` twins, and the `Char` twins (`sortedU_negate` in place of
+  a canonical result). `new`, `union`, `intersect`, `difference` and `push` all produce the pair
+  (41 to 136 of 20,000 results), so it is reachable from ordinary class syntax.
+- Smallest first theorem: `memB_negate` (three pushes and one `for` with no `break`: the fold
+  pattern of P13.3), after the interval-level lemmas (`create`, `isContiguous`, `intersect`,
+  `difference` on one pair of ranges: no loop, `simp` and `omega` once `lo`/`hi` are not
+  `private`). Then `memU_negate`, then `difference` (on every search's path). Difficulty: small
+  for `negate`; medium for `new` (swap `qsort` for `mergeSort`, same result: equal bounds make
+  equal ranges) and `intersect`; large for `difference` (a loop inside a loop, three `break`s, a
+  `continue`). About 9 to 12 sessions for all of it.
+- Kind: correctness against an independent specification (membership in a set of `UInt8` or
+  `Char`), with rg's negation written into the specification. Outside: which operations the
+  translator applies to which syntax; the Unicode tables; Unicode case folding (table-driven).
+- Optimization: `canonB_ext` is what turns "same members" into "same array", so a linear merge
+  could replace `union`'s sort (`canonicalize (a ++ b)`), and `caseFoldSimple` could walk the
+  folding table's keys (finding 7: 37 ms on one rare shape). **No benchmark case moves**: the
+  class algebra is below the resolution of `start_unicode`'s profile. Uniqueness fails for scalar
+  values (`D000..E005` and `D000..D7FF, E000..E005` have the same members), and the array matters
+  there: the literal extractors sum `len`, which counts surrogates. Validation: suites
+  `syntax-interval`, `syntax-hir` (`syntax.jsonl`), `syntax-unicode` (`unicode-class.jsonl`),
+  `regex`; `start_unicode`, `start_unicode_casei`, `compile_words_*`.
+
+**Area 2: UTF-8 sequences.**
+- Code: `Leangrep/RegexSyntax/Utf8.lean`: `Utf8Sequences.new`, `next` (`partial`), `toArray`,
+  `ScalarRange.split`/`encode`, `splitContinuation`, `Utf8Sequence.fromEncodedRange`/`matches`.
+- Callers, and what each needs:
+  - `cUnicodeClass` (forward NFA, `Compiler.lean:311`): the byte language **and** the order
+    (finding 3). Neither alone is enough: an unordered generator with the right language would
+    build a wrong automaton with no error.
+  - `cUnicodeClassReverseWithSuffix` (reverse NFA, `:283`): the byte language, both directions.
+    Order and duplicates change state numbers only (a class's branches exclude each other).
+  - `GrepRegex.removeMatchingBytes` (`NonMatching.lean:28`): only that every byte of a member's
+    encoding lies in some range (`byte_covered`). The set gates the searcher's fast line path; a
+    byte removed without need costs speed, not correctness.
+- Primary statements (typechecked; run on 4,620 ranges and 28,275 sequences around every encoding
+  length border and the gap: 0 of 1,496,848 scalars, 0 of 402,235 corner byte strings, 0 of 4,620
+  and 0 of 18,000 classes for the order):
+  ```lean
+  def Accepts (s : Utf8Sequence) (b : ByteArray) : Prop := s.len = b.size ∧ s.matches b = true
+  theorem toArray_accepts_iff (lo hi : Char) (b : ByteArray) :
+      (∃ s, s ∈ (Utf8Sequences.new lo hi).toArray.toList ∧ Accepts s b) ↔
+        ∃ c : Char, lo ≤ c ∧ c ≤ hi ∧ b = enc c
+  /-- What `Utf8Compiler.add` needs of `t` added after `p`. -/
+  def Step (p t : Utf8Sequence) : Prop :=
+    ∃ k, k < p.len ∧ k < t.len ∧ (∀ j, j < k → p.asSlice[j]! = t.asSlice[j]!) ∧
+      p.asSlice[k]!.end < t.asSlice[k]!.start
+  theorem classSequences_ordered (rs : Array ClassUnicodeRange) (h : SortedU rs) : Ordered (classSequences rs)
+  ```
+  No precondition on `lo` and `hi` (`lo > hi` gives no sequence and no scalar). Surrogates: the
+  bounds are `Char`s and `split` cuts the range at the gap, so no sequence accepts `ED A0..BF ..`.
+  P13.16's `toArray_matches_iff` (a prefix of `bytes`) also holds (0 of 7,484,240) and follows
+  from the exact form because UTF-8 is prefix-free.
+- Smallest first theorem: `next` made total. Its measure is the sum over the stack of
+  `4 * size - 1` for a valid range and 1 for an invalid one; each split needs the mask fact above.
+  Then `toArray_ordered`, then the two directions. Difficulty: **large**, about 7 to 9 sessions:
+  the language proof is arithmetic on 6-bit digits of `String.utf8EncodeChar` with no bit-vector
+  decision procedure allowed (Q-24).
+- Kind: correctness against an independent specification (Lean core's `String.utf8EncodeChar` is
+  the definition of UTF-8 here). Outside: that `Utf8Compiler` builds the union of the sequences it
+  is given (Daciuk's construction; needs a semantics of NFA states), the suffix cache, and the
+  PikeVM. `classSequences_ordered` is the hypothesis that later theorem will need.
+- Optimization: a generator that does not build an array of sequences from `List UInt8` pairs,
+  proved equal to `toArray`. `toArray.go` is 300 of `start_unicode`'s 1,763 samples (17.0%
+  inclusive; 60 ms against rg's 11), so the ceiling is about 10 ms, a hypothesis. It must return
+  the same array in the same order: the forward compiler reads the order. Validation: suites
+  `syntax-utf8`, `automata-nfa` (`nfa.jsonl` records each NFA state by state, so a change of
+  order shows), `regex`; `start_unicode`, `start_unicode_casei`.
+
+**Area 3: glob translation.**
+- Representations: source `Array Token` (`Globset/Glob.lean`, from `Parser.parse`); target a
+  regex **string** (`Tokens.toRegexWith`: `(?-u)`, optional `(?i)`, `^…$`), compiled by the whole
+  regex stack (`newRegex`: bytes, dot matches `\n`, PikeVM only). A theorem about the translation
+  therefore needs a semantics of the regex engine, which does not exist; PR-14 said so.
+- Production path. Globs are built at two sites, both with `literalSeparator := true`:
+  `GitignoreBuilder.addLine` (ignore files, `-g`, `--iglob`; `backslashEscape`, the builder's
+  `caseInsensitive` and `allowUnclosedClass`) and `TypesBuilder.build` (`-t`, `-T`). They are
+  matched at two sites, both through `GlobSet.matchesCandidate`: `Gitignore.matchedStripped` (the
+  last index allowed on this kind of entry) and `Types.matched` (`.back?`, on the file name only).
+  **No production code calls `isMatch`, `matchesAll` or a `GlobMatcher`.** So callers observe one
+  thing: the largest matching index that passes a filter. They need neither the count nor
+  duplicates; they need the indices complete and comparable.
+- The semantics: `Matches : GlobOptions → List Token → List UInt8 → Prop` (typechecked; an
+  inductive with one rule per token). Over **bytes**: `?` is one byte, a non-ASCII class bound
+  contributes its UTF-8 bytes one by one, and case folding is ASCII. `*` and `?` do not match `/`
+  under `literalSeparator`; a class does. `**/` at the start is "nothing, or anything ending in
+  `/`"; `/**` at the end is "`/` then anything"; `/**/` is "`/`, or `/` anything `/`". An
+  alternation is the union of its kept branches (`tokens_to_regex` drops a branch whose regex is
+  empty unless `emptyAlternates`). Escapes are gone before this level: the parser makes them
+  literals. Run: finding 4.
+- Primary statement (typechecked; run as finding 4's whole-set comparison):
+  ```lean
+  /-- The link that stays tested: the glob's regex, run by the engine, decides `GlobMatches`. -/
+  def RegexAgrees (g : Glob) : Prop :=
+    ∀ re, newRegex g.re = .ok re → ∀ p : ByteArray, re.isMatch (.new p) = true ↔ GlobMatches g p
+  theorem GlobSet.matchesCandidate_spec (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+      (hre : ∀ i, i < globs.size → (MatchStrategy.new globs[i]! = .regex ∨
+        ∃ e, MatchStrategy.new globs[i]! = .requiredExtension e) → RegexAgrees globs[i]!)
+      (p : ByteArray) (hp : HasName p) :
+      (∀ i, i ∈ (set.matchesCandidate (Candidate.fromBytes p)).toList ↔ i < globs.size ∧ GlobMatches globs[i]! p) ∧
+      (set.matchesCandidate (Candidate.fromBytes p)).toList.Pairwise (· < ·)
+  ```
+  `HasName p`: `p` is empty or `Pathutil.fileName p` is some (not ending in `..`; the walker never
+  asks about such a path, and Rust's strategies have the same gap). For a glob answered by the
+  literal, basename, extension, prefix or suffix strategy the guarantee is unconditional; for a
+  regex-strategy glob it is relative to `RegexAgrees`.
+- First fragment, chosen from the call sites: `literalSeparator = true`, `caseInsensitive =
+  false` (with `-i` forms every glob is a regex glob), tokens `literal`, `zeroOrMore`, `any`,
+  `recursivePrefix`: every strategy and both new ones live there. Classes and alternations are in
+  `Matches` from the start but no first theorem reasons about them.
+- Per strategy (typechecked, run): `literal_spec`, `basenameLiteral_spec`, `ext_spec`,
+  `prefix_spec`, `suffix_spec` (with its `component` form), `requiredExt_spec` (necessary only),
+  and `basenameTokens_spec`: a glob `**/rest` whose `rest` cannot cross a `/` matches `pre ++ base`
+  exactly when `rest` matches `base` (0 of 31,901).
+- What a specialized or batched strategy must show: its indices are exactly those with
+  `GlobMatches`; then `matchesCandidate`'s sort and deduplication make the result independent of
+  which strategy found an index (the suffix strategy's `component` form already files one index
+  under two strategies).
+- Kind: the strategies against an independent specification; the regex path equivalent to that
+  specification only by test. Outside: `Parser.parse` (text to tokens: golden data and Rust's
+  `syntax!` tests), `tokensToRegex`, the regex engine.
+- Optimization (finding 6, and `walk/Proto.lean`): three strategies read off the tokens.
+  `**/lit*` and `**/*lit` by `prefixIds`/`suffixIds` on the text after the last `/`
+  (`basePrefix_spec`, `baseSuffix_spec`); `**/lit…` by `lit` at the start of a path component,
+  confirmed by the glob's regex (`component_necessary`). Kernel on the 894 paths of the walk, same
+  index arrays for every path: `w*` 740.0 to 0.27 ms, `*w` 1,255.7 to 0.27, `**/w/*.[ch]` 727.9 to
+  0.59, the 600 together 2,756.5 to 0.65; on 151 rules that match 1,657 (rule, path) pairs, 550.3
+  to 15.0 ms. Hypothesis for the case: 3.04 s to about 20 ms (`walk_ignore_strategies`, the same
+  walk with no regex rule, is 22 ms). **These strategies are not Rust's** (rule 5; rg gets there
+  with one multi-pattern lazy DFA, which the port does not have). Validation: suites `glob`,
+  `gitignore`, `ignore-dir`, `walk`; `core-walk.sh`, `later-walk.sh`, `later-filter.sh`; `walk_*`,
+  `tree_files`, `tree_type`.
+
+**Area 4: gitignore matching.**
+- Pure rule selection: `Gitignore.matchedStripped` (one file's rules), `Gitignore.matched`
+  (`strip`, then it), `Override.matched` (inverted, with the unmatched-file rule),
+  `Types.matched`, `Ignore.matchedIgnore` (sources and parents), `Ignore.matched`,
+  `Ignore.matchedDirEntry` (hidden files). One production entry: `Walk.skipEntry` →
+  `shouldSkipEntry` → `matchedDirEntry path isDir`. **The walk observes one bit** (`.ignore _`);
+  the glob inside the match is read only by the `--debug` line.
+- Which rule wins:
+  - In one file: the last rule that matches and is allowed on this kind of entry (a rule ending in
+    `/` only on directories). `!` makes it a whitelist. Proved (`matchedStripped_spec`), and as
+    `lastRule` with no glob set in the statement (typechecked; run: 0 of 200,400, 55,742 with a
+    deciding rule):
+    ```lean
+    def lastRule (rules : Array Gitignore.Glob) (M : Nat → Bool) (isDir : Bool) : Match Gitignore.Glob :=
+      match (List.range rules.size).reverse.find? fun i => M i && (!rules[i]!.isOnlyDir || isDir) with
+      | none => .none
+      | some i => if rules[i]!.isWhitelist then .whitelist rules[i]! else .ignore rules[i]!
+    theorem Gitignore.matchedStripped_lastRule (gi : Gitignore) (path : String) (isDir : Bool) (M : Nat → Bool)
+        (hne : gi.isEmpty = false)
+        (hmem : ∀ i, i ∈ (gi.set.matchesCandidate (.new path)).toList ↔ i < gi.globs.size ∧ M i = true)
+        (hsorted : (gi.set.matchesCandidate (.new path)).toList.Pairwise (· < ·)) :
+        gi.matchedStripped path isDir = lastRule gi.globs M isDir
+    ```
+  - Across sources (`matchedIgnore`): the first that decides, in the order custom ignore files
+    (`.rgignore`), `.ignore`, `.gitignore`, `.git/info/exclude`, the global gitignore, `--ignore-file`
+    files (the last given first); within a kind, the nearest directory first; the two git kinds
+    stop at the first directory with a `.git` and apply only inside a repository unless
+    `--no-require-git`.
+  - Across kinds (`matched`; **proved**, `Ignore.matched_eq_combine`): an override decides alone;
+    otherwise any "ignore" beats any "whitelist", ignore files before file types; of two
+    whitelists the file type's is returned.
+- Parent matching is not in the matcher: `matchedPathOrAnyParents` has no production caller. A file
+  under an ignored directory is not listed because the walk does not descend
+  (`skipCurrentDir`). That is a traversal property.
+- Outside any of these theorems, for the CLI result: `isDir` is the entry's kind as the walk saw
+  it (`lstat`, or `stat` with `-L`); the matcher stack holds the ignore files that were on disk
+  when each directory was entered; paths are relative to the root as the walk builds them, never
+  end in `..`, and lie under the matcher's root (`strip`); roots are never skipped; a `.git` is
+  detected by a probe; `addLine`'s rewriting of a line (anchoring, the added `**/`, the trailing
+  `/`, `\!`) is ripgrep's reading of gitignore(5), tested against Rust, not proved against git.
+- Optimization: **rule selection is not in any profile.** `Ignore.accumulate` is 90 of
+  `tree_files`' 438 samples (20.5% inclusive; 19 ms against 9), all of it inside the glob sets it
+  calls. What `matchedStripped_lastRule` protects is the glob set's freedom: any glob set with the
+  same ascending index list gives the same decision, so the strategies of area 3 cannot change
+  which rule wins. Batching rules across directories is not proposed: each file's rules are
+  matched against a differently stripped path.
+
+**Ranking.** Sessions are estimates calibrated by the probes (a loop-free or early-`return`
+function took minutes; nothing with a nested loop or bit masks was tried).
+
+| | Correctness impact | Proof effort | Reuse | Measured performance leverage |
+|---|---|---|---|---|
+| 1. Glob sets and strategies | which files are searched; the fast paths answer most real rules | 11 to 14 sessions; first theorems small | `Matches` serves gitignore; `RegexAgrees` is where an engine semantics plugs in | `walk_ignore_rules` 3.04 s against 26 ms; 99% in three shapes; kernel 2,757 to 0.65 ms |
+| 2. Interval sets | every class of every pattern, `difference` on every search; one upstream bug found, three printed statements false | 9 to 12 | supplies `SortedU` to area 2; base of any HIR semantics | none in the benchmark; 37 ms on one rare shape |
+| 3. Gitignore rule selection | which files are searched, but thin without area 1 | 3 to 4; two theorems proved | needs area 1's index contract | none |
+| 4. UTF-8 sequences | every non-ASCII class; replaces a dropped assert | 7 to 9, the hardest per line | needs area 2's `SortedU`; feeds a later NFA theorem | at most about 10 of `start_unicode`'s 60 ms |
+
+Dependencies that are hypotheses of a statement: `classSequences_ordered` needs `SortedU`
+(interval sets); `matchedStripped_lastRule` needs `hmem` and `hsorted` (`matchesCandidate_spec`);
+`matchesCandidate_spec` needs `RegexAgrees` (tested) and, for the prefix and suffix strategies,
+P13.5's `prefixIds`/`suffixIds`. Glob translation depends on interval sets only through the
+regex engine, that is, inside `RegexAgrees`. Everything needs the library of P13.2.
+
+**The best first correctness proof and the best first performance proof differ.**
+- Correctness: interval sets, starting with `memB_negate` and `memU_negate`. It needs nothing
+  else, and it is where a specification already caught the reference being wrong.
+- Performance: the glob milestone below. It is also a correctness result (the specification is
+  checked against Rust's answers, and it decides which files are searched).
+- Start with the glob milestone: it closes the largest gap in the matrix, and the interval work
+  loses nothing by waiting (its one surprise is recorded here, and Q-23 should be answered
+  before `memU_negate` is fixed in a task). The two share no file and can run in parallel.
+
+**First milestone: a glob's tokens have a meaning, and the basename strategies are right about it.**
+- Where: `LeangrepProofs/Globset/Glob.lean`, namespace `Leangrep.Globset`, in the library P13.2
+  creates (D-020 as amended: imports `Leangrep` only; Lean core is enough). Depends on P13.2.
+- Statements (typechecked): `Matches` with `Contributes`, `Kept`, `ClassHas`, `foldByte`,
+  `classItems`, `GlobMatches`, `litBytes`, and
+  ```lean
+  theorem literal_spec (g : Glob) (lit : String) (h : g.literal = some lit) (p : ByteArray) :
+      GlobMatches g p ↔ p = lit.toUTF8
+  theorem basenameTokens_spec (g : Glob) (rest : Array Token) (h : g.basenameTokens = some rest) (pre base : List UInt8)
+      (hbase : (47 : UInt8) ∉ base) (hpre : pre = [] ∨ pre.getLast? = some 47) :
+      Matches g.opts g.tokens.toList (pre ++ base) ↔ Matches g.opts rest.toList base
+  theorem basePrefix_spec (g : Glob) (rest : Array Token) (lit : List UInt8) (h : g.basenameTokens = some rest)
+      (hz : rest.back? = some .zeroOrMore) (hl : litBytes rest.pop.toList = some lit)
+      (pre base : List UInt8) (hbase : (47 : UInt8) ∉ base) (hpre : pre = [] ∨ pre.getLast? = some 47) :
+      Matches g.opts g.tokens.toList (pre ++ base) ↔ lit <+: base
+  theorem baseSuffix_spec (g : Glob) (rest : Array Token) (lit : List UInt8) (h : g.basenameTokens = some rest)
+      (hz : rest[0]? = some .zeroOrMore) (hl : litBytes (rest.extract 1 rest.size).toList = some lit)
+      (pre base : List UInt8) (hbase : (47 : UInt8) ∉ base) (hpre : pre = [] ∨ pre.getLast? = some 47) :
+      Matches g.opts g.tokens.toList (pre ++ base) ↔ lit <:+ base
+  ```
+- Lemmas in order: (1) one inversion lemma per token at the head of the list
+  (`matches_nil_iff`, `matches_literal_cons_iff`, `matches_zeroOrMore_cons_iff`,
+  `matches_any_cons_iff`, `matches_recursivePrefix_cons_iff`); (2) `matches_literals_iff`: a run of
+  literals matches exactly its bytes; (3) `literalString_eq`: `literalString ts = some s` gives
+  `litBytes ts.toList = some s.toUTF8.data.toList` (`String.toByteArray_push`); (4)
+  `literal_spec`, the smallest theorem useful alone; (5) `no_sep_of_basenameTokens`: what `rest`
+  matches holds no `/`; (6) `split_unique`: `pre ++ base = w ++ r`, with `base` and `r` free of
+  `/` and `pre`, `w` empty or ending in `/`, gives `w = pre`; (7) `basenameTokens_spec`; (8)
+  `basePrefix_spec`, `baseSuffix_spec`; (9) `basenameLiteral_spec` (needs `rfindByte` total).
+- Port changes it needs: `private` off `literalString`; `Pathutil.rfindByte` as a total recursion
+  (for step 9 only). Nothing else, and no behaviour changes.
+- Done when: the theorems above are in the file as printed, each with its axiom guard showing at
+  most `propext`, `Classical.choice`, `Quot.sound`; `lake build` and `scripts/lint.sh` pass; suite
+  `glob` holds the semantics as an executable check with 0 failures of at least 118,456
+  comparisons against `glob.jsonl` and at least 1,000,000 against the regex, and the strategy
+  claims with their two counts (with and without paths ending in `..`).
+- After it, as separate tasks: the three strategies in `GlobSet` (code, then the bookkeeping
+  proof against `matchesCandidate_spec`, which needs P13.5), with the benchmark gate on `walk_*`,
+  `tree_files` and `tree_type`.
+- What would change the order: Q-25 answered no leaves the milestone as correctness only and puts
+  interval sets first; a measured case time over 60 ms after the strategies asks for a profile
+  before the next one; Q-23 answered "fix it" makes `memU_negate` a change to the port with a
+  recorded divergence, to be done before any proof about it.
+
+**What needs the user's word** (rule 4 and Phase 13 rule 1): replacing the statements printed in
+P13.15 and P13.16 by the corrected ones here, and the tasks that would follow (the milestone
+before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
+
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-23.
+the answer.` Numbering continues from Q-26.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -1865,6 +2246,21 @@ the answer.` Numbering continues from Q-23.
   The goal "match rg where feasible" depends on it for the plain-literal cases: a Lean byte loop
   cannot reach rg's scan speed (`memchr` is 9 of `one_miss`'s 18 ms; rg takes 5). PLAN.md
   P13.12 waits on the answer; no other task does.
+- **Q-23 (PR-15 area 1; D-010).** rg 15.2.0 negates a Unicode class wrongly when one of its ranges
+  ends at U+D7FF and the next starts at U+E000 (`[^\x{D7FF}\x{E000}]` matches both characters),
+  and the port does the same. Keep rg's behaviour, as D-010 has it, and state the theorem with
+  the exception (PR-15's `memU_negate`; recommended), or make negation a true complement and
+  record a divergence from rg? Only the form of `memU_negate` waits on the answer.
+- **Q-24 (Phase 13 rule 5; PR-15 area 2).** `bv_decide` proves the bit-mask facts of the UTF-8
+  proofs in one line each but adds an axiom of its own to every theorem that uses it, which rule
+  5 rejects. Allow that axiom for lemmas about `UInt8`/`UInt32` masks in `LeangrepProofs`, or
+  keep rule 5 and prove them by hand through `%` and `/`? The estimate of PR-15's area 2 (7 to 9
+  sessions) assumes rule 5 stays; nothing else waits on the answer.
+- **Q-25 (rule 5; PR-15 area 3).** May `GlobSet` get three strategies that are not Rust's (a
+  basename prefix, a basename suffix, a literal at the start of a path component confirmed by the
+  glob's regex), each proved against PR-15's `Matches`? They are what brings `walk_ignore_rules`
+  from 3.04 s towards 20 ms (kernel measured: 2,757 to 0.65 ms, same answers). Without them
+  PR-15's first milestone is a correctness result only.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-22 as A-24.)
 

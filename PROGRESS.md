@@ -247,6 +247,10 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   reverse compilers 80%, `cUnicodeClass` 46.6%, `ByteClassSet.setRange` 25.8%, still no case
   folding. `compile_words_10k` (`-F -f`, 10,000 words) 0.110 s against 0.016 s, linear from
   1,000 words (0.028 s). Not planned.
+  Session 159: the two patterns named above do not show the cost. `(?i)\W` takes 8.8 ms against
+  `\W` 9.0, and `(?i)[^a]` 6.4 against `[^a]` 6.5 (best of 7, `-c` on an empty file): a Perl class
+  is not folded, and a negated class is folded before it is negated. A wide range that is not
+  negated does: `(?i)[\x{100}-\x{10FFFF}]` 43.1 ms, rg 5.8. No `scripts/bench.sh` case has one.
 
 ## Entry format
 
@@ -9433,3 +9437,71 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Open problems: the Rabin-Karp bug (P13.1 fixes it). Q-19 and Q-21 open.
 - Stubs: none.
 - Next: **P13.1**.
+
+### Session 159: 2026-11-23: Phase 13's four original candidates: statements run, a ranking (investigation; DECISIONS.md PR-15)
+
+- Asked by the user, not a PLAN.md task (the next task, **P13.1**, was not started): turn Phase 13's four original candidates
+  (interval sets, UTF-8 sequences, glob translation, gitignore matching) into a theorem roadmap with a ranking and a first
+  milestone. Investigation and design only: nothing under `Leangrep/`, `Tests/`, `testdata/` or `scripts/` changed, and
+  PLAN.md is unchanged (P13.15 and P13.16 print statements that Phase 13 rule 1 fixes; the corrections are a proposal).
+  Tree `21a5916`, binary sha256 `034e030f4bebc72f`, rg 15.2.0 `d006acfe51619144`.
+- Did: read the four areas' code and traced their production callers; ran every statement P13.15 and P13.16 print, and the
+  ones proposed in their place, against the code; typechecked the proposed statements; made three small proof probes; split
+  `walk_ignore_rules` by rule shape and prototyped its kernel. The result is **DECISIONS.md PR-15** with **Q-23** (rg's own
+  negation across the surrogate gap), **Q-24** (`bv_decide`'s axiom) and **Q-25** (glob strategies that are not Rust's).
+- **Statements of P13.16 that are false** (`interval/IntervalCheck.lean`, 20,000 fixed-seed sets a line):
+  - `mem_new`, `new_canonical`: `IntervalSet.new #[⟨5, 3⟩]` returns `#[⟨5, 3⟩]` (`isCanonical` is vacuous on one range):
+    8,053 and 9,013 of 20,000 fail on ranges with bounds in either order, 0 and 0 with `start ≤ end`.
+  - `mem_negate_unicode`: 84 of 20,000 fail, exactly the sets with a range ending at U+D7FF followed by one starting at
+    U+E000. **rg 15.2.0 does the same**, run as `scripts/difftest.sh` runs a case (`neg/run.sh`): `[^\x{D7FF}\x{E000}]`,
+    `[^\p{Cn}\p{Co}]` and `[\x{D7FF}\x{E000}&&[^\x{D7FF}\x{E000}]]` all match the lines holding the two characters, in
+    both binaries, byte for byte. Not a divergence: the port copies an upstream quirk (`is_contiguous` compares `u32`s,
+    `increment`/`decrement` step over the gap). The exact statement (`x` is in the result iff it is not in the set, or the
+    set has that pair and `x` is one of the two) holds: 0 of 20,000. The result of such a negation is sorted and disjoint
+    but not canonical (41 of 20,000), and negating twice does not give the set back (84).
+- **What each operation needs** (same run, bytes; membership of all 256 bytes): `union`, `push`, `caseFoldSimple` only
+  `start ≤ end` in each range; `intersect`, `difference`, `symmetricDifference` sorted and disjoint ranges (5,016 to 6,946
+  of 20,000 fail without); `negate` the canonical form (13,733 fail on sorted but adjacent ranges). On canonical inputs
+  every operation keeps the canonical form and the `folded` flag stays sound: 0 failures in 28 lines of 20,000.
+- **UTF-8 sequences** (`utf8/Utf8Check.lean`; 4,620 ranges around every encoding-length border and the gap, 28,275 sequences):
+  the sequences accept exactly the encodings of the range's scalar values: 0 of 1,496,848 scalars, 0 of 402,235 corner byte
+  strings; P13.16's prefix form: 0 of 7,484,240. The order `Utf8Compiler.add` needs (Rust asserts it; the port dropped the
+  assert and would read `ranges[0]!` of an empty slice): 0 of 4,620 ranges; 0 of 6,000 canonical classes, 0 of 6,000
+  negated ones, 0 of 6,000 with adjacent ranges; **3,320 of 6,000 classes with unsorted or overlapping ranges fail**, so the
+  compiler depends on the interval sets' order.
+- **Globs** (`glob/GlobSem.lean`): a byte-level semantics of `Token`, written without the regex. Against Rust's recorded
+  answers in `glob.jsonl`: 0 of 118,456. Against the port's regex per glob (3,644 globs, 1,387 paths, five option sets):
+  0 of 25,271,140. Each strategy's claim: 0 of 705,188 (gitignore's options), 806,124 (defaults) on paths with a file
+  name; 52 and 512 fail on paths ending in `..` (extension and required extension here; session 158 saw the basename
+  one). `basenameTokens`: 0 of 31,901. A set of 752 globs against the semantics: 0 of 1,364 paths, five times.
+  gitignore's rule selection as `lastRule`: 0 of 200,400 (55,742 with a deciding rule).
+- **Callers** (read, with `grep` over `Leangrep/`): globs are built at two sites, both `literalSeparator := true`
+  (`GitignoreBuilder.addLine`, `TypesBuilder.build`), and matched at two, both `GlobSet.matchesCandidate`
+  (`Gitignore.matchedStripped`, `Types.matched`); nothing in production calls `isMatch`, `matchesAll`, a `GlobMatcher` or
+  `matchedPathOrAnyParents`. The walk reads one bit of `Ignore.matchedDirEntry`.
+- **Proof probes** (`probe/`, each `lake env lean FILE`, no `sorry`, axioms `propext`, `Classical.choice`, `Quot.sound`):
+  `Gitignore.matchedStripped_spec` **as P13.15 prints it** (25 lines: `Array.forIn_toList`, then `forIn_return_find`, an
+  early-`return` loop as `List.find?` by one induction); `Ignore.matched_eq_combine` (8 lines). Found on the way: a `while`
+  loop does not unfold (`Pathutil.rfindByte`, `parseClass`, `compileFrom`); `LawfulBEq`, `EquivBEq` and `LawfulHashable` are
+  missing for `ByteArray` (every `Std.HashMap` lemma needs them); `bv_decide` adds an axiom of its own and `bv_omega`,
+  `grind` fail on the mask fact the UTF-8 proofs need; `ByteArray.toList` has no lemma to `data.toList`.
+- **`walk_ignore_rules` by rule shape** (`walk/shapes.sh`; `--files` on the 746-file tree, best of 3, same file list as rg in
+  each): no rules 17 ms (rg 7), 200 names 18 (7), 200 extensions 18 (8), 200 `w*` 834 (11), 200 `*w` 1,455 (14), 200
+  `**/w/*.[ch]` 847 (18), all 1,000: 3,096 (23). In session 158's profile `Meta.Core.createCache` is 221 of 9,442 samples
+  and `PikeVM.searchLoop` 8,169: a cache per glob set (PR-14's "first fix") would recover about 2%.
+- **Prototype** (`walk/Proto.lean`, linked against this build's objects; a kernel time, not a case time): for the 894 paths
+  the walk asks about, `GlobSet.matchesCandidate` against strategies read off the tokens (`prefixIds`/`suffixIds` on the
+  text after the last `/`; a literal at the start of a path component, confirmed by the regex), same index array for every
+  path, best of 5: `w*` 740.0 to 0.27 ms, `*w` 1,255.7 to 0.27, `**/w/*.[ch]` 727.9 to 0.59, the 600 together 2,756.5 to
+  0.65. The benchmark's rules match nothing in the tree, so also 151 rules made from the tree's names (1,657 matching
+  (rule, path) pairs, same list from rg and leangrep on the CLI): 0 of 894 paths differ, 550.3 to 15.0 ms.
+- Statements: `sketch/Statements.lean` holds every statement PR-15 names (35 theorems, each with `sorry`); it elaborates against this tree.
+- Tests: `scripts/lint.sh`: `lint: ok`. `lake build`: `Build completed successfully (420 jobs).` (documents only; the
+  binary's hash is unchanged). `lake test` and `scripts/difftest.sh` not rerun: no source, test or case file changed.
+- Evidence kept outside the repository: `/home/semar/.cache/leangrep-baselines/phase13-four/` (`build.sh` links a scratch
+  program; `interval/`, `utf8/`, `glob/` with their outputs; `neg/` the two binaries on the gap; `walk/`; `probe/`;
+  `sketch/`; `casefold-time.sh`; `env.txt`).
+- Open problems: the Rabin-Karp bug (P13.1 fixes it). Q-19, Q-21 and the new Q-23, Q-24, Q-25 open.
+- Stubs: none. Performance notes: "Unicode case folding of wide ranges" corrected (its two example patterns do not fold).
+  PORT_MAP.md: no status changed.
+- Next: **P13.1**; the user's answer to PR-15.
