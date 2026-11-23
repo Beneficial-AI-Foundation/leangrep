@@ -8282,3 +8282,79 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: none added. `-- ponytail:` markers added: none.
 - Next: **P17.2** (the cache, start states, transitions, clearing), then P17.3, P17.4. P17.6a
   and P17.6b need nothing from P17.1 to P17.4 and may run beside them in a worktree.
+
+### Session 151: 2026-11-23: P17.2 Lazy DFA: the cache, start states, transitions, clearing
+
+- Picked P17.2 (the first `[ ]` in file order whose dependencies are done; P17.6a and P17.6b
+  are listed after P17.4 and stay for later sessions).
+- Did:
+  - `Leangrep/RegexAutomata/Hybrid/Dfa.lean` (the rest of it): `SearchProgress`, `StateSaver`,
+    `Cache` (`trans`, `starts`, `states`, `statesToId` as a `Std.HashMap`, the sparse sets, the
+    saver, `memoryUsageState`, `clearCount`, `bytesSearched`, `progress`) with `memoryUsage`,
+    `searchStart`/`Update`/`Finish`/`TotalLen`; the `LazyRef` functions (`unknownId`, `deadId`,
+    `quitId`, `isSentinel`, `getCachedState`, `getCachedStartId`, `stateFitsInCache`,
+    `memoryUsageForOneMoreState`); `namespace Lazy` (`addState`, `nextStateId`, `tryClearCache`,
+    `clearCache`, `initCache` in a `mutual` block as in Rust, `resetCache`, `addBuilderState`,
+    `cacheNextState`, `cacheStartOne`, `cacheStartGroup`, `saveState`, `savedStateId`,
+    `setTransition`, `setAllTransitions`, `setStartState`); `DFA.nextState`,
+    `nextStateUntagged`, `nextEoiState`, `startState`, `startStateForward`/`Reverse`,
+    `matchLen`, `matchPattern`, `createCache`, `resetCache`. Fallible operations run in
+    `LazyM ε := ExceptT ε (StateM Cache)`, `LazyM.runOn` gives `(Except ε α, Cache)`: the cache
+    survives a give-up or a quit. `cacheNextState` and `cacheStartOne` take the sparse sets out
+    of the cache while the determinizer works (otherwise every call copies them) and put them
+    back before the capacity check.
+  - `Util/SparseSet.lean`: `memoryUsage` (4 bytes per entry of `dense` and `sparse`).
+  - Oracle (`tools/oracle/src/main.rs`): `hybrid` reads walk lines too (`hybrid_options`
+    factored out of the build code; new build options `maxclears` and `bytesper`);
+    `hybrid_walk` calls only public API (`start_state` by `start::Config::from_input_*`,
+    `next_state`, `next_eoi_state`, `match_len`, `match_pattern`, `create_cache`,
+    `reset_cache`, `clear_count`, `memory_usage`). Generator `scripts/hybrid-walk-corpus.py`,
+    golden `testdata/golden/hybrid-walk.jsonl` (957 records: 99 build errors, 80 chained, 15
+    with reset, 94 with a cache that cleared); `scripts/gen-golden.sh hybrid-walk`. The record
+    is its own file, not lines of `hybrid-corpus.txt` (PLAN.md P17.2 now says so).
+  - `Tests/AutomataHybrid.lean`: the walks (`walkGolden`), `cacheInvariants`, `clearTests`
+    (capacity sweeps with the source saved, with and without `specialize`; the white-box
+    check of the saved source's row; the destination-exists-under-pressure case),
+    `resetTests` (onto a DFA with another stride and pattern count), `policyTests`
+    (`maxclears`, `bytesper` with the progress a loop keeps, `search_*`, `clear_cache`'s
+    bookkeeping, a start state that cannot be cached: `gave_up`), `startTableTests`,
+    `docTests` (the doc examples of `next_state`, `next_eoi_state`, `match_len`/
+    `match_pattern`, `specialize_start_states`; `next_state_untagged`; quit forward and
+    reverse). Docs: TESTING.md section 3, PORT_MAP.md, PLAN.md.
+- Mutation checks (not kept): a start state not tagged (115 failed), no quit transitions (47),
+  saved source not recovered (a crash), saved ID not stored (a panic), start tag lost when the
+  saved state is re-added (17), progress not restarted on a clear (1), inverted `bytesper`
+  test (4), clear count not bumped (43), heap memory not counted (every `mem0`), match tag not
+  set (a panic), start state not stored in the start table (9; the first version of the tests
+  missed it, `startTableTests` was added for it).
+- Facts worth keeping:
+  - A new cache's `memory_usage` equals Rust's in every record (`mem0`): the stack and the
+    scratch builder are empty in a new cache, so the approximation of D-031 does not show
+    there. With walks it does, as D-031 says: the walks that clear were not compared ID for
+    ID. In every record with a cache that cleared and no give-up policy, the port's cache cleared
+    too (checked per record), including the capacity sweeps just above the minimum.
+  - `take_to_save` empties the saver even when it holds `Saved`; ported as written.
+  - A walk's start state under `specialize` is tagged, and a transition into a state that is
+    also a start state carries the start tag (the map stores the tagged ID).
+  - `clear_cache` restarts `progress.start` at `progress.at`, so a search that does not call
+    `search_update` after a clear has searched 0 bytes since it: the `bytesper` test has to
+    move the progress by hand (P17.3's loop does).
+  - A periodic haystack visits few states; the clear tests use a fixed-seed linear
+    congruential haystack and `[abc]*[ab][abc]{7}x`.
+- Not done / deviations: the clear on ID exhaustion (`trans.len() >= LazyStateID::MAX`) is
+  ported but not tested (it needs a table of 2^27 entries). `Cache` has no `stack` and no
+  scratch builder (D-031; marked `-- ponytail:`). Rust's `assert!`s on valid IDs in
+  `set_transition` and `set_start_state` are not ported (header).
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (402 jobs).`
+  - `lake test`: exit 0, 53 suites, 481,943 passed, 0 failed, 3,083 skipped (summed from the
+    printed lines; +8,180 against session 150's 473,763, all `automata-hybrid`: 8,723 passed,
+    0 failed, 0 skipped, from 543).
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2730 passed, 0 failed` (unchanged: nothing in `leangrep` uses the lazy DFA yet).
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. Q-19 is still open; nothing waits on it.
+- Stubs: none. Performance notes: none added. `-- ponytail:` markers added: one
+  (`Cache.memoryUsage`: no stack or scratch-builder term).
+- Next: **P17.3** (the forward and reverse searches, with the prefilter branches), then P17.4.
+  P17.6a and P17.6b need nothing from P17.1 to P17.4 and may run beside them in a worktree.

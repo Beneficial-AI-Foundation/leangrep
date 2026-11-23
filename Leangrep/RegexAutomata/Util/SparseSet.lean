@@ -8,8 +8,9 @@ Deliberate differences from Rust:
 - Methods that change the set return the new set (and `insert` also Rust's `bool`). `add` is
   the second half of `insert`, after its `contains` test, for a caller that tests first and
   so allocates no pair (the PikeVM, P12.3).
-- Not ported: `memory_usage`, the iterator type (`iter` is the array of members in insertion
-  order).
+- `memoryUsage` is Rust's: four bytes (`StateID::SIZE`) for each entry of `dense` and `sparse`
+  (the lazy DFA's cache adds it up, P17.2). Not ported: the iterator type (`iter` is the array
+  of members in insertion order).
 -/
 namespace Leangrep.RegexAutomata.Util
 
@@ -37,6 +38,9 @@ def new (capacity : Nat) : SparseSet := ({ len := 0, dense := #[], sparse := #[]
 
 def capacity (self : SparseSet) : Nat := self.dense.size
 def isEmpty (self : SparseSet) : Bool := self.len == 0
+
+/-- `memory_usage`: `StateID::SIZE` (4) bytes for each entry of `dense` and of `sparse`. -/
+def memoryUsage (self : SparseSet) : Nat := (self.dense.size + self.sparse.size) * 4
 
 @[inline] def contains (self : SparseSet) (id : StateID) : Bool :=
   let index := self.sparse[id.asUsize]!
@@ -75,6 +79,8 @@ def resize (self : SparseSets) (newCapacity : Nat) : SparseSets :=
   ⟨self.set1.resize newCapacity, self.set2.resize newCapacity⟩
 
 def clear (self : SparseSets) : SparseSets := ⟨self.set1.clear, self.set2.clear⟩
+
+def memoryUsage (self : SparseSets) : Nat := self.set1.memoryUsage + self.set2.memoryUsage
 
 def swap (self : SparseSets) : SparseSets := ⟨self.set2, self.set1⟩
 

@@ -532,12 +532,72 @@ fn corpus_byte(s: &str) -> u8 {
     }
 }
 
+/// The options of a `hybrid` corpus line (`all`, `each`, ...), as configurations for the lazy
+/// DFA, the parser and the NFA compiler.
+fn hybrid_options(
+    opts: &str,
+    line: &str,
+) -> (
+    regex_automata::hybrid::dfa::Config,
+    regex_automata::util::syntax::Config,
+    regex_automata::nfa::thompson::Config,
+) {
+    use regex_automata::{
+        hybrid::dfa,
+        nfa::thompson,
+        util::{look::LookMatcher, syntax},
+        MatchKind,
+    };
+    let mut cfg = dfa::Config::new();
+    let mut syn = syntax::Config::new();
+    let mut th = thompson::Config::new();
+    for o in opts.split(',').filter(|o| *o != "-") {
+        let (k, v) = o.split_once('=').unwrap_or((o, ""));
+        cfg = match k {
+            "all" => cfg.match_kind(MatchKind::All),
+            "each" => cfg.starts_for_each_pattern(true),
+            "noclasses" => cfg.byte_classes(false),
+            "uwb" => cfg.unicode_word_boundary(true),
+            "specialize" => cfg.specialize_start_states(true),
+            // `quit=<byte>` or `quit=<lo>..<hi>` (inclusive); decimal or 0x hex; repeatable.
+            "quit" => {
+                let (lo, hi) = v.split_once("..").unwrap_or((v, v));
+                for b in corpus_byte(lo)..=corpus_byte(hi) {
+                    cfg = cfg.quit(b, true);
+                }
+                cfg
+            }
+            "cap" => cfg.cache_capacity(v.parse().unwrap()),
+            "skipcheck" => cfg.skip_cache_capacity_check(true),
+            "maxclears" => cfg.minimum_cache_clear_count(Some(v.parse().unwrap())),
+            "bytesper" => cfg.minimum_bytes_per_state(Some(v.parse().unwrap())),
+            "reverse" => {
+                th = th.reverse(true);
+                cfg
+            }
+            "lineterm" => {
+                let b: u8 = v.parse().unwrap();
+                syn = syn.line_terminator(b);
+                let mut lm = LookMatcher::new();
+                lm.set_line_terminator(b);
+                th = th.look_matcher(lm);
+                cfg
+            }
+            "utf8" if v == "false" => {
+                syn = syn.utf8(false);
+                th = th.utf8(false);
+                cfg
+            }
+            _ => panic!("{line}: unknown option {o}"),
+        };
+    }
+    (cfg, syn, th)
+}
+
 fn hybrid_dfa() {
     use regex_automata::{
         hybrid::dfa,
         nfa::thompson::{self, WhichCaptures},
-        util::{look::LookMatcher, syntax},
-        MatchKind,
     };
     let mut out = io::BufWriter::new(io::stdout().lock());
     for line in io::stdin().lock().lines() {
@@ -546,49 +606,18 @@ fn hybrid_dfa() {
             continue;
         }
         let mut fields = line.split('\t');
-        let opts = fields.next().unwrap();
-        let patterns: Vec<&str> = fields.collect();
-        let mut cfg = dfa::Config::new();
-        let mut syn = syntax::Config::new();
-        let mut th = thompson::Config::new();
-        for o in opts.split(',').filter(|o| *o != "-") {
-            let (k, v) = o.split_once('=').unwrap_or((o, ""));
-            cfg = match k {
-                "all" => cfg.match_kind(MatchKind::All),
-                "each" => cfg.starts_for_each_pattern(true),
-                "noclasses" => cfg.byte_classes(false),
-                "uwb" => cfg.unicode_word_boundary(true),
-                "specialize" => cfg.specialize_start_states(true),
-                // `quit=<byte>` or `quit=<lo>..<hi>` (inclusive); decimal or 0x hex; repeatable.
-                "quit" => {
-                    let (lo, hi) = v.split_once("..").unwrap_or((v, v));
-                    for b in corpus_byte(lo)..=corpus_byte(hi) {
-                        cfg = cfg.quit(b, true);
-                    }
-                    cfg
-                }
-                "cap" => cfg.cache_capacity(v.parse().unwrap()),
-                "skipcheck" => cfg.skip_cache_capacity_check(true),
-                "reverse" => {
-                    th = th.reverse(true);
-                    cfg
-                }
-                "lineterm" => {
-                    let b: u8 = v.parse().unwrap();
-                    syn = syn.line_terminator(b);
-                    let mut lm = LookMatcher::new();
-                    lm.set_line_terminator(b);
-                    th = th.look_matcher(lm);
-                    cfg
-                }
-                "utf8" if v == "false" => {
-                    syn = syn.utf8(false);
-                    th = th.utf8(false);
-                    cfg
-                }
-                _ => panic!("{line}: unknown option {o}"),
-            };
+        let first = fields.next().unwrap();
+        if first == "walk" {
+            // `walk\t<options>\t<walk options>\t<pattern>...`
+            let opts = fields.next().unwrap();
+            let wopts = fields.next().unwrap();
+            let patterns: Vec<&str> = fields.collect();
+            writeln!(out, "{}", hybrid_walk(&line, opts, wopts, &patterns)).unwrap();
+            continue;
         }
+        let opts = first;
+        let patterns: Vec<&str> = fields.collect();
+        let (cfg, syn, th) = hybrid_options(opts, &line);
         let ps: Vec<String> = patterns.iter().map(|p| json_str(p)).collect();
         let mut r = format!("{{\"options\":{},\"patterns\":[{}]", json_str(opts), ps.join(","));
         // One NFA for the minimum query and the build. `Builder::build_many` compiles with
@@ -627,6 +656,139 @@ fn hybrid_dfa() {
         r.push('}');
         writeln!(out, "{r}").unwrap();
     }
+}
+
+/// One `walk` record of the `hybrid` subcommand (PLAN.md P17.2): build the lazy DFA from the
+/// patterns, then walk haystacks through it on one cache, by `start_state` and `next_state`
+/// and `next_eoi_state`, recording each ID as `Debug` prints it (the raw value with its tags),
+/// the clear count, and for each match state, read at once (a clear makes older IDs invalid),
+/// `match_len` and the patterns. Walk options, comma-separated:
+/// - `rev`: a reverse walk (the span's bytes from its end, the look-behind byte after it);
+/// - `anch=yes` or `anch=<n>`: anchored, for all patterns or for pattern `n`;
+/// - `span=<lo>..<hi>`: the part of the haystack walked (default: all of it);
+/// - `win=<n>`: the haystack's logical start. Rust has no such thing, so it walks `hay[n..]`
+///   with the span moved back by `n`; the port walks the whole haystack with that start;
+/// - `hay=<hex>`: the haystack; `then=<hex>` (repeatable): a further haystack, walked whole
+///   (same direction and mode) on the same cache, after `cache.reset()` if `reset` is given.
+fn hybrid_walk(line: &str, opts: &str, wopts: &str, patterns: &[&str]) -> String {
+    use regex_automata::{
+        hybrid::dfa::{Cache, DFA},
+        util::start,
+        Anchored, Input, PatternID,
+    };
+    let (cfg, syn, th) = hybrid_options(opts, line);
+    let ps: Vec<String> = patterns.iter().map(|p| json_str(p)).collect();
+    let dfa = match DFA::builder().configure(cfg).syntax(syn).thompson(th).build_many(patterns) {
+        Ok(dfa) => dfa,
+        // A line whose DFA does not build: the record is the error, and no walk.
+        Err(e) => {
+            return format!(
+                "{{\"walk\":true,\"options\":{},\"walk_options\":{},\"patterns\":[{}],\"build_error\":{}}}",
+                json_str(opts),
+                json_str(wopts),
+                ps.join(","),
+                json_str(&e.to_string())
+            );
+        }
+    };
+    let (mut rev, mut anch, mut span, mut win, mut hay) = (false, Anchored::No, None, 0usize, vec![]);
+    let (mut thens, mut reset) = (vec![], false);
+    for o in wopts.split(',').filter(|o| *o != "-") {
+        let (k, v) = o.split_once('=').unwrap_or((o, ""));
+        match k {
+            "rev" => rev = true,
+            "anch" if v == "yes" => anch = Anchored::Yes,
+            "anch" => anch = Anchored::Pattern(PatternID::new(v.parse().unwrap()).unwrap()),
+            "span" => {
+                let (lo, hi) = v.split_once("..").unwrap();
+                span = Some((lo.parse::<usize>().unwrap(), hi.parse::<usize>().unwrap()));
+            }
+            "win" => win = v.parse().unwrap(),
+            "hay" => hay = unhex(v),
+            "then" => thens.push(unhex(v)),
+            "reset" => reset = true,
+            _ => panic!("{line}: unknown walk option {o}"),
+        }
+    }
+    let debug = |sid: &dyn std::fmt::Debug| json_str(&format!("{sid:?}"));
+    let walk = |cache: &mut Cache, hay: &[u8], span: (usize, usize)| -> String {
+        let input = Input::new(hay).span(span.0..span.1).anchored(anch);
+        let config = if rev {
+            start::Config::from_input_reverse(&input)
+        } else {
+            start::Config::from_input_forward(&input)
+        };
+        let mut ids: Vec<String> = vec![];
+        let mut matches: Vec<String> = vec![];
+        let mut error: Option<String> = None;
+        let note = |cache: &Cache, sid: regex_automata::hybrid::LazyStateID, ids: &mut Vec<String>, matches: &mut Vec<String>| {
+            if sid.is_match() {
+                let n = dfa.match_len(cache, sid);
+                let pids: Vec<String> =
+                    (0..n).map(|k| dfa.match_pattern(cache, sid, k).as_usize().to_string()).collect();
+                matches.push(format!("[{},{n},[{}]]", ids.len(), pids.join(",")));
+            }
+            ids.push(debug(&sid));
+        };
+        match dfa.start_state(cache, &config) {
+            Err(e) => error = Some(e.to_string()),
+            Ok(mut sid) => {
+                note(cache, sid, &mut ids, &mut matches);
+                let bytes: Vec<u8> = if rev {
+                    hay[span.0..span.1].iter().rev().copied().collect()
+                } else {
+                    hay[span.0..span.1].to_vec()
+                };
+                for &b in &bytes {
+                    match dfa.next_state(cache, sid, b) {
+                        Ok(n) => {
+                            sid = n;
+                            note(cache, sid, &mut ids, &mut matches);
+                        }
+                        Err(e) => {
+                            error = Some(e.to_string());
+                            break;
+                        }
+                    }
+                }
+                if error.is_none() {
+                    match dfa.next_eoi_state(cache, sid) {
+                        Ok(n) => note(cache, n, &mut ids, &mut matches),
+                        Err(e) => error = Some(e.to_string()),
+                    }
+                }
+            }
+        }
+        let mut r = format!(
+            "{{\"ids\":[{}],\"matches\":[{}],\"clears\":{}",
+            ids.join(","),
+            matches.join(","),
+            cache.clear_count()
+        );
+        if let Some(e) = error {
+            write!(r, ",\"error\":{}", json_str(&e)).unwrap();
+        }
+        r.push('}');
+        r
+    };
+    let mut cache = dfa.create_cache();
+    let mem0 = cache.memory_usage();
+    let hay_w = &hay[win..];
+    let span = span.unwrap_or((win, hay.len()));
+    let mut walks = vec![walk(&mut cache, hay_w, (span.0 - win, span.1 - win))];
+    for h in &thens {
+        if reset {
+            dfa.reset_cache(&mut cache);
+        }
+        walks.push(walk(&mut cache, h, (0, h.len())));
+    }
+    format!(
+        "{{\"walk\":true,\"options\":{},\"walk_options\":{},\"patterns\":[{}],\"mem0\":{mem0},\"walks\":[{}]}}",
+        json_str(opts),
+        json_str(wopts),
+        ps.join(","),
+        walks.join(",")
+    )
 }
 
 fn graphemes() {

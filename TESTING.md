@@ -208,7 +208,7 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
 - `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
 - Subcommands: `syntax` (P2.1), `unicode-class` (P2.8), `nfa` (P3.7), `glob` (P7.2) and
-  `dfa` (P16.1), `hybrid` (P17.1), `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes`
+  `dfa` (P16.1), `hybrid` (P17.1; its walk lines P17.2), `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes`
   (P15.5), `utf16` (P11.14a), `rank` (P12.4a) and `literal` (P12.4b), below. Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
@@ -416,6 +416,44 @@ quit byte shares a class with a byte that is not one. The four lines of
 against each record's `min`, so a corpus that drifts fails. The pattern has a group, and the
 test shows that with captures on the NFA has more states and a larger minimum.
 
+#### Walks: `hybrid-walk.jsonl` (P17.2)
+
+The same subcommand `hybrid` also reads walk lines, from `scripts/hybrid-walk-corpus.py`
+(a generator, as `dfa-search-corpus.py`; the golden name is `hybrid-walk`, so
+`scripts/gen-golden.sh hybrid-walk` regenerates it). A walk line is
+`walk\t<build options>\t<walk options>\t<pattern>\t<pattern>...`. The build options are those
+of the build corpus plus `maxclears=<n>` and `bytesper=<n>` (`minimum_cache_clear_count`,
+`minimum_bytes_per_state`). Walk options, comma-separated: `rev` (a reverse walk), `anch=yes` or
+`anch=<n>`, `span=<lo>..<hi>`, `win=<n>` (the haystack's logical start: Rust has no such thing,
+so the oracle walks `hay[n..]` with the span moved back, and the port walks the whole haystack
+with `haystackStart = n`), `hay=<hex>`, `then=<hex>` (repeatable: a further haystack walked
+whole on the same cache) and `reset` (`Cache::reset` before each `then`). The oracle builds the
+DFA with `hybrid::dfa::Builder` (captures off), then `start_state` of the configuration
+`start::Config::from_input_forward` (or `_reverse`) gives, `next_state` on each byte of the span
+(from its end when `rev`) and `next_eoi_state`; only the public API. A record has `options`,
+`walk_options`, `patterns`, `mem0` (a new cache's `memory_usage`) and `walks`, one object per
+walk with `ids` (each ID as the derived `Debug` prints it: `LazyStateID(n)`, the raw value with its
+tag bits), `matches` (`[index, match_len, [patterns]]` for each match state, read at once because
+a clear makes older IDs invalid), `clears` (`Cache::clear_count` after the walk) and `error` (the
+`Display` of the start or cache error, the walk stopping there). A DFA that does not build is
+`build_error` and no walks (the Unicode word boundary lines of the dense corpus). 957 records:
+99 build errors, 80 with a chained walk, 15 with `reset`, 94 with a cache that cleared (the
+capacity sweeps of `abcde` and `abcx`, and of two patterns over a 120-byte haystack, are in them).
+
+`automata-hybrid` compares a record whose cache never cleared ID for ID (the `Debug` string, the
+matches, the error text, `mem0` against a new port cache: Rust's cache has no `stack` or scratch
+capacity yet, so the two agree exactly), and one that cleared, or has a give-up policy, in the
+kind of each state (match, dead, quit: the tag bits) and its patterns (D-031: when the cache
+clears depends on a memory count with one approximate term). Every default-capacity record is
+walked again on the smallest cache (`cap=0 skipcheck`) and must give the same kinds, and
+`cacheInvariants` (the sentinels loop, the map and the table agree, every known transition is
+what `Util.Determinize.next` computes) runs on the cache after every walk. Beyond the corpus the
+suite scans capacities for the cases the corpus cannot place: a clear on an unknown edge with the
+source saved (and the source's old offset taken by another state), an edge whose destination
+exists while a new state does not fit, a `reset` onto a DFA with another stride and pattern count,
+the `maxclears` and `bytesper` policies (with the search progress a loop would keep), and the
+start table.
+
 ### `graphemes.jsonl` (suite `bstr-grapheme`)
 
 Corpus: `scripts/grapheme-corpus.py`, one haystack in hex per line, built from the
@@ -527,7 +565,7 @@ The lazy DFA (`hybrid/`) is checked four ways, one per task:
     error, Unicode word boundary error), from `DFA::byte_classes()`,
     `Config::get_minimum_cache_capacity` and the build error's `Display`, all through the
     public API;
-  - walk records (P17.2): a build line with a direction, an anchored mode, a span and a
+  - walk records (P17.2, done in session 151; file `hybrid-walk.jsonl`, section 3): a build line with a direction, an anchored mode, a span and a
     haystack gives the start state's `LazyStateID` and the ID after every byte and after the
     end of input, as the derived `Debug` prints them (the raw value with its tag bits), and
     each match state's patterns; or the start error's `Display`. A window is recorded as

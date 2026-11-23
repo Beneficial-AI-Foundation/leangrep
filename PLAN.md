@@ -4350,7 +4350,7 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
   - `LazyStateID`: each tag set and read back, `new` at `MAX` and `MAX + 1`, and the error
     text; `unicode_word_implicitly_works`'s configuration builds.
 
-### P17.2 `[ ]` Lazy DFA: the cache, start states, transitions, clearing
+### P17.2 `[x]` Lazy DFA: the cache, start states, transitions, clearing
 - Depends on: P17.1, P15.8
 - Rust: `hybrid/dfa.rs`: `next_state` (`:1215`), `next_state_untagged` (`:1343`),
   `next_eoi_state` (`:1506`), `start_state` (`:1554`), `start_state_forward` (`:1593`),
@@ -4400,6 +4400,12 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
   on the window of the whole one. Each line starts
   on a new cache, so IDs depend only on the line; a line may chain a second haystack
   (`then=<hex>`) walked on the same cache, and `reset` between the two.
+- Done (session 151). Where it differs from the text above: the walk records are their own golden
+  file, `testdata/golden/hybrid-walk.jsonl`, from the oracle's `hybrid` subcommand fed by the
+  generator `scripts/hybrid-walk-corpus.py` (`scripts/gen-golden.sh hybrid-walk`; TESTING.md
+  section 3), not lines in `hybrid-corpus.txt`; a line that does not build is recorded as the
+  build error. The record adds `mem0` (a new cache's `memory_usage`, which the port matches
+  exactly) and each walk's `clears`.
 - Done when: `lake test -- automata-hybrid` passes with 0 failed and
   - at least 150 walk records at the default capacity agree ID for ID: the patterns of
     P16.1's lines that the lazy DFA builds, forward and reverse; every `Start` configuration
