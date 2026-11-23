@@ -12,6 +12,8 @@ Decisions that bind every session. Three parts:
 - **Goal.** A working Lean 4 executable whose output matches rg's for the in-scope features.
 - **No proofs for now.** `partial def` is allowed. Proofs may come in a later phase, mainly for
   the pure core (regex, glob, gitignore), so keep the pure core separate from IO.
+  - **Reopened 2026-11-23 (A-24).** The user accepted PR-14: Phase 13 (proofs) is planned in
+    PLAN.md. `partial def` stays allowed everywhere a Phase 13 task does not name the definition.
 - **FFI policy.** Pure Lean everywhere for now. File and directory IO uses Lean's standard
   library only. Hot primitives (byte search etc.) go behind small interfaces in one dedicated
   module, written in pure Lean. If profiling later shows a primitive is a real bottleneck, it
@@ -523,6 +525,11 @@ Mathlib imported were not measured.
   (leftmost-first, captures, look-around, bytes) are much richer than "is this list in the
   language", so the Mathlib notions cover only part of a specification.
 - Batteries: not worth a dependency. Revisit only if Phase 12 wants its KMP.
+- **Amended in session 158 (A-24, PR-14).** The proofs go in a separate Lake library in this
+  repository, `LeangrepProofs`, which imports `Leangrep` and, until a task needs more, nothing
+  else: the candidates planned in Phase 13 need only Lean core (`omega`, `grind`, `simp`; checked
+  in session 158). `Leangrep`, `Main` and `Tests` never import it. Adding Mathlib to it (for a
+  semantics of the HIR as a `Language UInt8`) is a proposal when a task asks for it.
 
 ### D-021 Lean names for a module's main type, and for Rust names that are Lean keywords
 
@@ -1489,6 +1496,28 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   of two" was an approximation of `Vec`'s growth (a `Vec::extend` of a known length reserves
   exactly that many, so the capacity is not always a power of two); the task follows the std
   rule, and the 16-byte allowance of P17.3's test goes.
+- **A-24 (PR-14, Q-22; session 158, after the roadmap was shown).** In the user's words: "ok I
+  like this, lets add it to the PLAN.md file so we can implement the theorems in separate
+  sessions. Make sure to be descriptive enough so another (weaker) agent can implement the phases
+  correctly." Read as PR-14 accepted: the ranked candidates, the first project (the packed
+  multi-needle search), the milestones, and what PR-14 listed under "What needs the user's word":
+  a proof library in this repository, making the `partial def`s on a proof's path total and
+  dropping `private` from the helpers a proof must name, and a multi-needle scan that is not
+  Rust's. PLAN.md Phase 13 is written from it (P13.1 to P13.16). Part 1's "no proofs for now" is
+  reopened and D-020 amended.
+  - **My reading, not the user's words:** Q-22 (a proof library without Mathlib) is answered yes,
+    because PR-14's "Where" said exactly that and was accepted whole. **Q-21 (may `memchr` call
+    libc's) is not answered** by these words; it stays open, and P13.12 waits for it.
+  - Decided while planning, and different from PR-14's text: (1) `LeangrepProofs` is a default
+    target, so `lake build` checks the proofs and there is no fifth command; (2) the skip scan
+    verifies a candidate by its window hash when the hash length is at most 8 and needle by
+    needle otherwise, and is not built for more than 64 needles: the first form (always by hash)
+    lost on long needles of common bytes, this one does not (session 158, continued: 79.3 ms
+    against the rolling scan's 77.4 on that set, 6.7 to 26.6 ms against 75 to 96 on the others);
+    (3) candidates 3, 4, 5 and 7 each open with a task that proves one named lemma and writes the
+    tasks after it, because their statements elaborate but have not been run against the code;
+    (4) Two-Way's correctness, the lazy DFA against the PikeVM, the glob translator and the block
+    sink are not planned (PLAN.md says why).
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -1604,7 +1633,7 @@ short ones.
   (it threads the `Meta.Cache` that exists, the PikeVM's tables today), so it can be done
   before the lazy DFA is put into `meta`, and then P17.5 is measured on kept caches.
 
-### PR-14 Phase 13: a theorem roadmap and the first proof project (2026-11-23, session 158, status: proposed)
+### PR-14 Phase 13: a theorem roadmap and the first proof project (2026-11-23, session 158, status: accepted, A-24; planned as PLAN.md Phase 13)
 
 Asked by the user: which Lean theorems to write first, so that the shipped code is known correct
 where it matters and its hot paths can be replaced with confidence; the target is rg 15.2.0's
@@ -1834,15 +1863,10 @@ the answer.` Numbering continues from Q-23.
   `@[extern]` for a hot primitive in `Leangrep/Memchr.lean` that keeps its Lean body. libc's
   `memchr` and `memrchr` use SIMD inside. May `Memchr.memchr` and its five siblings call them?
   The goal "match rg where feasible" depends on it for the plain-literal cases: a Lean byte loop
-  cannot reach rg's scan speed (`memchr` is 9 of `one_miss`'s 18 ms; rg takes 5). PR-14's
-  milestone 3 waits on the answer; milestones 1 and 2 do not.
-- **Q-22 (D-020; PR-14).** D-020 places proofs in a separate Lake library that imports Mathlib.
-  The first three candidates of PR-14 need only Lean core. Is a library `LeangrepProofs` in this
-  repository, with no dependency, built by its own command, acceptable, with Mathlib added only
-  when a candidate needs it (a semantics of the HIR as a `Language UInt8` would)?
-
+  cannot reach rg's scan speed (`memchr` is 9 of `one_miss`'s 18 ms; rg takes 5). PLAN.md
+  P13.12 waits on the answer; no other task does.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
-Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22.)
+Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-22 as A-24.)
 
 ### Proposals
 

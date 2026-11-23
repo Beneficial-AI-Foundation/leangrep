@@ -133,7 +133,7 @@ is about what the pool does), `lazy.rs`.
 | 12R | Review of the project at `e88ffef`. Differential harness, live input and output, DFA windows, stdout identity, Unicode documentation and two optimizations | 11 | 11 |
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
-| 13 | Proofs | not planned | - |
+| 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. P13.12 waits for Q-21 | 16 | 16 to 22 |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -152,7 +152,11 @@ PR-10 (DECISIONS.md part 3). Session 129 (A-20): PR-9 and PR-10 accepted; P12.10
 P12.10a and P12.10b, which stands after P12.11 and needs it; P11.17 and P11.18 added at the end
 of Phase 11 (they need nothing and come first in file order). Phase 17 (session 149) needs
 Phases 14 to 16 and P12.5; its file order is P17.1 to P17.4, P17.6a, P17.6b, P17.5 (A-22).
-P17.6a and P17.6b need nothing from P17.1 to P17.4 and may run beside them in a worktree.
+P17.6a and P17.6b need nothing from P17.1 to P17.4 and may run beside them in a worktree. Phase 13
+(session 158) needs the phases before it only for their code: P13.1 first, P13.2 after it, P13.3
+to P13.5 in order, P13.6 after P13.1, P13.7 after P13.4 and P13.6, P13.8 after P13.7; P13.9
+after P13.2, then P13.10 and P13.11; P13.12 waits for Q-21 (DECISIONS.md) and P13.9; P13.13
+needs P13.4 and P13.9, P13.14 needs P13.2, P13.15 needs P13.5, P13.16 needs P13.15.
 
 ---
 
@@ -4824,7 +4828,1397 @@ module's header (rule 5).
 
 ## Phase 13: proofs
 
-Not planned. The pure core (D-005) is kept free of IO, `opaque`, `@[implemented_by]` and
-`unsafe` so that this phase stays possible. Mathlib and CsLib are not used by the port, but
-this is the phase where they could help, in a separate proof library (D-020). Likely first targets: interval sets, UTF-8
-sequences, the glob translator, gitignore matching.
+Planned in session 158 from the user's request (DECISIONS.md A-24: PR-14 accepted). PR-14 has the
+ranking and the evidence; PROGRESS.md session 158 has the measurements. This phase proves
+properties of code that ships, and uses each proof to replace a hot path by a faster one that is
+proved equal. The proofs live in a second library, `LeangrepProofs`, that nothing else imports
+(D-020 as amended), so the `leangrep` binary changes only when a task changes the port.
+
+Read this introduction before any task of the phase. Every Lean block below was typechecked
+against the tree at `22b5a99` with Lean v4.35.0, and every statement of P13.3 to P13.11 was also
+**run** against the code on small inputs before it was written here (0 mismatches; the runs are
+named in the tasks). The same text, as files that compile, is kept outside the repository in
+`/home/semar/.cache/leangrep-baselines/phase13-roadmap/` (`plan/PlanStatements.lean`, `pat/`,
+`proto/`, `falsify/`, `count/`); it is evidence, not a dependency: the tasks need only this file.
+A code block below is indented with the list it stands in: remove that indentation when pasting.
+In a block, `:= by sorry` stands for the proof the task is to write; a block that a task says
+"compiled" or "compile as printed" has its proofs. Nothing with `sorry` is committed (rule 4).
+
+### Rules for every task of this phase
+
+1. **The statements are fixed.** A task prints its specification (`def`, `structure`) and its
+   theorem statements. Paste them as printed. Changing one (a hypothesis added, a conclusion
+   weakened, a definition of the specification edited) is a redesign: write the proposal in
+   DECISIONS.md part 3 first (CLAUDE.md rule 4). You may add helper lemmas freely.
+2. **If a statement turns out false, stop.** Do not change the statement and do not change the
+   port to make it true. Write the counterexample (the inputs, what the code returns, what the
+   statement says) in PROGRESS.md and as a proposal in DECISIONS.md part 3. A false statement
+   means either a bug in the port (as P13.1's) or a wrong specification; the user decides which.
+3. **Run before proving.** Each task says which executable check to add to which suite. Add it
+   and see it pass (`lake test -- NAME`) before spending time on the proof.
+4. **No unfinished proof is committed.** `scripts/lint.sh` rejects `sorry` in every `.lean` file,
+   and from P13.2 it also rejects `admit`, `axiom`, `native_decide`, `partial`, `opaque`,
+   `unsafe` and `implemented_by` in `LeangrepProofs`. If the task is bigger than the session,
+   commit the lemmas that are proved, split the task here (rule 7: P13.4 becomes P13.4a and
+   P13.4b, each with its own "done when"), and log the rest. A theorem that is not proved is not
+   in the file.
+5. **Each theorem a "done when" line names gets an axiom guard** right after it, so that the
+   build fails if the proof ever depends on anything else:
+   ```lean
+   /-- info: 'Leangrep.AhoCorasick.Packed.findAt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+   #guard_msgs in
+   #print axioms findAt_spec
+   ```
+   Write what Lean prints. Only `propext`, `Classical.choice` and `Quot.sound` may appear (a
+   theorem may need fewer, or print "does not depend on any axioms"). `sorryAx` or
+   `Lean.ofReduceBool` there means the proof is not finished.
+6. **A theorem that stops compiling is a failing test.** When a later change to the port breaks
+   a proof, repair the proof or undo the change. Never delete a theorem, comment it out or
+   weaken its statement to get the build through.
+7. **Changes to the port are only the ones the task lists**: making a named `partial def` total
+   (same body, plus `termination_by` and `decreasing_by`), removing `private` from a named
+   helper, or the new code a task prints. After any change to a file under `Leangrep/`:
+   - before editing, copy the binary: `cp .lake/build/bin/leangrep <scratchpad>/leangrep-base`;
+   - after, run all four commands of CLAUDE.md "Build and test";
+   - run the benchmark gate the task names: `LEANGREP=<scratchpad>/leangrep-base scripts/bench.sh
+     -n 5 -t 300 CASES` and `scripts/bench.sh -n 5 -t 300 CASES`, one after the other on a quiet
+     machine. Every case must say `ok`. **No case may be more than 8% slower than the base**
+     (best of five; session 157 found any single cell good to about 8%). If one is, run three
+     paired batches (new, base, base, new, new, base; five runs each) and compare the medians
+     of the bests, as session 156 did; still over 8% means not done: find the cause or undo.
+   Record both runs' numbers in PROGRESS.md.
+8. **Lean core only.** `omega`, `simp`, `grind`, `rw`, `induction`, `cases`, `split`, `constructor`,
+   `exact`. There is no `ring`, `linarith`, `norm_num` or `aesop` (those are Mathlib's); `grind`
+   proves the `UInt64` ring steps. `bv_decide` needs `import Std.Tactic.BVDecide` and was not
+   needed. Adding a dependency to the proof library is a proposal (D-020).
+9. A session of this phase ends as every session does (CLAUDE.md rule 9). In PROGRESS.md say
+   which theorems were proved (by name), which port definitions changed, and the benchmark numbers.
+
+### The library
+
+```
+LeangrepProofs.lean                               root: imports every module below (as Leangrep.lean does)
+LeangrepProofs/Basic.lean                         helpers shared by the proofs (P13.2)
+LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7
+LeangrepProofs/Memchr.lean                        P13.9, P13.12
+LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
+```
+
+A proof module has the path of the port module it is about. Its declarations go in the port
+module's namespace (`namespace Leangrep.AhoCorasick.Packed`), so a theorem about
+`RabinKarp.findAt` is `Leangrep.AhoCorasick.Packed.findAt_spec`. Each module starts with a doc
+comment that names the port module and lists its main theorems in plain words.
+
+### Proof patterns that work in this toolchain
+
+Found in session 158; use them instead of searching again.
+
+- **A definition made with `termination_by` unfolds one step with `rw [name]`** (not `unfold`,
+  not `simp [name]`, which can loop). Prove its properties by induction on the measure, stated
+  as `∀ (n : Nat) (args), measure = n → ...`. Example, on `checkBucket.go` (measure
+  `bucket.size - i`):
+  ```lean
+  theorem checkBucket_go_start (rk : RabinKarp) (hash : UInt64) (hay : ByteArray) (pos stop : Nat)
+      (bucket : Array (UInt64 × Nat)) (m : Match) : ∀ (n i : Nat), bucket.size - i = n →
+      RabinKarp.checkBucket.go rk hash hay pos stop bucket i = some m → m.start = pos := by
+    intro n
+    induction n with
+    | zero =>
+      intro i hn h
+      rw [RabinKarp.checkBucket.go] at h
+      have : ¬ i < bucket.size := by omega
+      simp [this] at h
+    | succ n ih =>
+      intro i hn h
+      rw [RabinKarp.checkBucket.go] at h
+      have hi : i < bucket.size := by omega
+      simp only [hi, dite_true] at h
+      split at h
+      · simp at h; rw [← h]
+      · exact ih (i + 1) (by omega) h
+  ```
+  In the step, `rw [f] at h`, then `split at h` on each `if` or `match`, `simp at h` where a
+  branch is impossible, and the induction hypothesis with `(by omega)` for the measure.
+- **A `USize` loop.** `i + 1` does not wrap below a bound (`toNat_succ_of_lt`), a `uget` is the
+  `get!` the specifications use (`uget_eq`), and `n.toUSize.toNat = n` for `n < USize.size` is
+  `by simp [Nat.toUSize, Nat.mod_eq_of_lt h]` (also `USize.toNat_ofNat_of_lt`). Compare `USize`
+  values through `USize.lt_iff_toNat_lt` and `USize.le_iff_toNat_le`, then `omega`. The full
+  example is `findByteFrom_spec` in P13.9.
+- **A `for x in [0:n] do` loop that only updates one variable is a fold.** Unfold the function
+  with `simp only [f, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+  List.forIn_pure_yield_eq_foldl, bind_pure_comp]`; the loop becomes
+  `List.foldl g init (List.range' 0 n)`. Then induct on `n` with `List.range'_concat` and
+  `List.foldl_append`. The full example is `new_eq` in P13.3. A loop with `break`, `continue`
+  or an early `return` does not reduce this way; P13.15 and P13.16 are where that comes up.
+- **`Nat.all` is a `∀`** by `nat_all_eq_true` (P13.2; core has only `Nat.all_succ`).
+- **Arrays of buckets.** `Array.getElem_modify`, `Array.size_modify`, `Array.toList_push`,
+  `List.mem_append`; `xs[i]!` is `xs[i]` under a bound by `getElem!_pos`.
+- **`decreasing_by` shows a `let`-bound value by its definition.** If `omega` fails there with a
+  counterexample that names the unfolded term, restate the goal first: `show lim.toNat -
+  (j + 1).toNat < lim.toNat - i.toNat` (see `findSkipFrom` in P13.6).
+- `unusedVariables` warns about a hypothesis used only in `decreasing_by`; that warning is fine.
+
+### What the phase does not plan, and why
+
+- **Two-Way** (`memmem`'s `findSmall`, `findLarge` and the suffix computations): its correctness
+  is the critical factorization theorem, weeks of work, and the naive search is already its test
+  oracle (`memmem.findNaive`). P13.13 states what a faster literal scan needs from it instead.
+- **The lazy DFA against the PikeVM**, and the PikeVM against a semantics of the NFA: a project
+  of its own (determinization with match priority, look-around, captures). P13.14 proves only
+  the dispatch around them, relative to their agreement, which the oracle suites keep testing.
+- **The glob translator** (`tokensToRegex`): needs a semantics of the regex engine. P13.15
+  proves what does not need one.
+- **A run of lines sunk as one block** (PR-14 candidate 6): chunk independence is false in
+  general (D-005, P10R.3) and the output-heavy cases are allocator-bound; the first gains there
+  are engineering, not proofs (PR-14 "Without theorems"). Not a task of this phase.
+
+### Order
+
+File order, which is the order of the three milestones of PR-14 and then the candidates that
+open with a task of their own: P13.1 (the bug), P13.2 to P13.8 (the multi-needle search: its
+theorems, then the scan they license), P13.9 to P13.12 (`memchr` and lines), P13.13 to P13.16
+(one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval
+sets with UTF-8 sequences). P13.12 waits for the user's answer to Q-21 and is skipped by the
+next-task rule until then. P13.9 to P13.11 need only P13.2 and may run before P13.3 to P13.8 if
+a session is blocked there; P13.13 to P13.16 need what each names.
+
+### P13.1 `[ ]` Fix `hash2pow` in the packed Rabin-Karp (test first)
+- Depends on: nothing.
+- The bug (PROGRESS.md session 158): `RabinKarp.new` in
+  `Leangrep/AhoCorasick/Packed/RabinKarp.lean` has
+  `let hash2pow := (1 : UInt64) <<< (hashLen - 1).toUInt64`. Lean reduces a `UInt64` shift count
+  modulo 64. Rust (`reference/aho-corasick-1.1.4/src/packed/rabinkarp.rs:65-68`) starts from 1
+  and does `wrapping_shl(1)` `hash_len - 1` times, which is 0 from a hash length of 65. With a
+  wrong `hash2pow` the rolling hash is wrong after the first window, so `findAt` finds a needle
+  only where the search starts: needle sets whose shortest needle has 65 bytes or more miss
+  matches (rg prints the lines, leangrep prints nothing and exits 1).
+- Do, in this order:
+  1. **The Lean test, and see it fail.** In `Tests/AutomataPrefilter.lean`, `rabinKarp` (the
+     12,000 fixed-seed cases against `naiveFind`) only makes short needles. Add a second loop
+     there, "long windows": for each `L` in `[1, 2, 3, 8, 31, 32, 33, 63, 64, 65, 66, 71, 100]`,
+     300 times: a haystack of 400 bytes over the two letters `a` and `b` (from `Tests.Rng`);
+     three needles: `hay.extract p1 (p1 + L + x)` with `p1 < 300` and `x < 5`, a random decoy of
+     `L + 2` bytes, and `hay.extract p2 (p2 + L)` with `p2 < 300`; compare `rk.findAt hay pos
+     stop` with `naiveFind` for the six pairs `(0, 400)`, `(1, 400)`, `(p2, 400)`, `(0, p1 + L)`,
+     `(7, 390)`, `(p1 + 1, 1000)`. One check per comparison: 1,800 for each `L`, 23,400 in all.
+     Run `lake test -- automata-prefilter`: the checks for `L` of 65, 66, 71 and 100 must fail
+     now (session 158's own generator saw about 1,220 of each 1,800 fail) and the others pass.
+     Write the failing count in PROGRESS.md. If none fails, the test is wrong: fix the test.
+  2. **The case file, and see it fail.** Create `testdata/diff/needles.sh` with exactly this
+     text (run in session 158 from a scratch copy: 31 cases, 13 fail before the fix, on lines
+     18, 19, 22, 23, 34, 35 and 36; 18 pass):
+     ```bash
+     # Phase 13 (P13.1): needle sets for the multi-needle prefilter (the packed Rabin-Karp and, from
+     # P13.8, the skip scan). Long needles: from 65 bytes the hash window is longer than a UInt64 has
+     # bits, where `hash2pow` was wrong until P13.1. Then needles that are prefixes of each other,
+     # short hash windows, and matches at the first and last byte and across the 64 KiB buffer.
+     scratch
+
+     # Two needles of 71 bytes with different first bytes; at 64 bytes; and of 128 bytes (-F -f).
+     A=a$(printf '0123456789%.0s' 1 2 3 4 5 6 7)
+     B=b$(printf '9876543210%.0s' 1 2 3 4 5 6 7)
+     file long.txt "first line with nothing
+     xx $A tail
+     plain
+     $B
+     zz${B}zz
+     $A
+     "
+     for flags in -n -c -o --column; do
+       t $flags -e "$A" -e "$B" long.txt
+       t $flags -e "${A:0:65}" -e "${B:0:65}" long.txt
+       t $flags -e "${A:0:64}" -e "${B:0:64}" long.txt
+     done
+     t -n -F -e "$A" -e "$B" long.txt
+     t -n -i -e "$A" -e "$B" long.txt
+     H1=$(printf '1f40fc92da241694%.0s' 1 2 3 4 5 6 7 8)
+     H2=$(printf '5267768822ee624d%.0s' 1 2 3 4 5 6 7 8)
+     file hashes.txt "$H1
+     $H2
+     "
+     file sums.txt "first line
+     sum $H1  file1
+     nothing here
+     $H2
+     "
+     t -n -F -f hashes.txt sums.txt
+     t -c -F -f hashes.txt sums.txt
+     t -o -F -f hashes.txt sums.txt
+
+     # One needle a prefix of another, in both orders: leftmost-first takes the first that matches.
+     file pre.txt "foobar foo
+     barfoo foobarbaz
+     "
+     t -o -e foo -e foobar pre.txt
+     t -o -e foobar -e foo pre.txt
+     t -o --column -e foobar -e foo -e bar pre.txt
+     t -c -e foo -e foobar pre.txt
+
+     # Hash windows of 1, 2 and 3 bytes (the shortest needle), and -i literals.
+     t -o -e f -e oba pre.txt
+     t -o -e fo -e bar pre.txt
+     t -o -e foo -e baz pre.txt
+     t -n -i -e FOO -e BaZ pre.txt
+     t -o -i -e fn -e fo -e fi pre.txt
+
+     # A match at the first byte, at the last byte without a newline, and across the 64 KiB buffer.
+     file edge.txt "needle1 middle needle2"
+     t -o -e needle1 -e needle2 edge.txt
+     t -o --column -e needle1 -e needle2 edge.txt
+     { head -c 65530 /dev/zero | tr '\0' 'x'; printf 'needle1 and needle2\n'; printf 'tail\n'; } > "$dir/big.txt"
+     t -n -o -e needle1 -e needle2 big.txt
+     t -c -e needle1 -e needle2 big.txt
+     t --column -o -e needle2 -e needle1 big.txt
+     ```
+     In the file no line is indented (the strings span lines: an indented copy would put the
+     spaces into the test files). Run `scripts/difftest.sh testdata/diff/needles.sh`:
+     `18 passed, 13 failed` before the fix.
+  3. **The fix.** Replace the line by Rust's loop:
+     ```lean
+       -- Rust: `hash_2pow = 1`, then `wrapping_shl(1)` `hash_len - 1` times: 0 from 65 on. One
+       -- shift by `hashLen - 1` is not the same: Lean takes a `UInt64` shift count modulo 64.
+       let hash2pow := Nat.repeat (fun h : UInt64 => h <<< 1) (hashLen - 1) 1
+     ```
+     Change nothing else in the function (P13.3 proves a lemma about exactly this form).
+     Session 158 checked the value by giving it to searchers `new` had built: `findAt` then
+     agreed with the naive search on all 1,800 comparisons at each hash length, 65 to 100 included.
+  4. Run the four commands. Then the documents: remove the "Known bug" sentence from the
+     `packed/rabinkarp.rs` row of PORT_MAP.md; in PROGRESS.md "Performance notes" ("Several
+     needles") say the bug is fixed; add `needles.sh` to TESTING.md's list of case files.
+- Done when: `lake test -- automata-prefilter` passes with at least 23,400 more checks than
+  before the task, and step 1's failure was seen and recorded; `scripts/difftest.sh` passes with
+  `needles.sh` whole (31 cases more than before: 2,762 + 31); the four commands pass; the
+  benchmark gate of rule 7 on `one_literal_casei`, `one_alternate`, `one_alternate_casei`,
+  `tree_alternates` shows no case over 8% (the hash is computed once per regex, so nothing
+  should move).
+
+### P13.2 `[ ]` The proof library: its build, its rules, and the rolling hash
+- Depends on: P13.1.
+- Creates the library and its first module, with the lemmas session 158 already proved.
+  Nothing under `Leangrep/` changes, so the `leangrep` binary's sha256 is the same before and
+  after (check it: `sha256sum .lake/build/bin/leangrep`).
+- Do:
+  1. `lakefile.lean`, after `lean_lib Tests`:
+     ```lean
+     -- Proofs about the port (PLAN.md Phase 13, DECISIONS.md D-020). Nothing imports it: `leangrep`
+     -- and the tests are built without it. A default target, so that `lake build` checks the proofs.
+     @[default_target] lean_lib LeangrepProofs
+     ```
+  2. `LeangrepProofs.lean`: a doc comment (what the library is, that nothing imports it, the rules
+     of PLAN.md Phase 13) and `import LeangrepProofs.Basic`,
+     `import LeangrepProofs.AhoCorasick.Packed.RabinKarp`. Every later proof module is added here.
+  3. `LeangrepProofs/Basic.lean`, in `namespace Leangrep.Proofs`, exactly:
+     ```lean
+     /-- `i + 1` does not wrap below a bound. -/
+     theorem toNat_succ_of_lt (i lim : USize) (hi : i < lim) : (i + 1).toNat = i.toNat + 1 := by
+       have hlt := USize.lt_iff_toNat_lt.mp hi
+       have hsz := lim.toNat_lt_size
+       rw [USize.toNat_add]
+       have h1 : (1 : USize).toNat = 1 := by simp
+       rw [h1]
+       exact Nat.mod_eq_of_lt (by have := USize.size_eq_two_pow; omega)
+
+     /-- A `uget` is the `get!` the specifications use. -/
+     theorem uget_eq (hay : ByteArray) (i : USize) (h : i.toNat < hay.size) :
+         hay.uget i h = hay[i.toNat]! := by
+       simp [ByteArray.uget, getElem!_pos, h]
+       rfl
+
+     /-- `Nat.all` as a `∀` (core has `Nat.all_succ` only). -/
+     theorem nat_all_eq_true {n : Nat} {f : (i : Nat) → i < n → Bool} :
+         n.all f = true ↔ ∀ i (h : i < n), f i h = true := by
+       induction n with
+       | zero => simp
+       | succ n ih =>
+         rw [Nat.all_succ, Bool.and_eq_true, ih]
+         constructor
+         · rintro ⟨h1, h2⟩ i hi
+           by_cases hin : i = n
+           · subst hin; exact h2
+           · exact h1 i (by omega)
+         · intro h
+           exact ⟨fun i hi => h i (by omega), h n (by omega)⟩
+     ```
+  4. `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`: `import Leangrep.AhoCorasick.Packed.RabinKarp`
+     and `import LeangrepProofs.Basic`; `namespace Leangrep.AhoCorasick.Packed`;
+     `open RabinKarp Leangrep.Proofs`. First the specification, exactly:
+     ```lean
+     /-- `pat` occurs in `hay` at `pos` and ends by `stop`. -/
+     def Occurs (pat hay : ByteArray) (pos stop : Nat) : Prop :=
+       pos + pat.size ≤ stop ∧ ∀ j, j < pat.size → hay[pos + j]! = pat[j]!
+
+     instance (pat hay : ByteArray) (pos stop : Nat) : Decidable (Occurs pat hay pos stop) := by
+       unfold Occurs; exact inferInstance
+
+     /-- `m` is the leftmost-first match of `pats` in `hay[pos:stop]`: the smallest start, then the
+     smallest needle index, the needle ending by `stop`. -/
+     structure IsLeftmostFirst (pats : Array ByteArray) (hay : ByteArray) (pos stop : Nat) (m : Match) :
+         Prop where
+       id_lt : m.id < pats.size
+       start_ge : pos ≤ m.start
+       stop_eq : m.stop = m.start + pats[m.id]!.size
+       occurs : Occurs pats[m.id]! hay m.start stop
+       leftmost : ∀ p id, pos ≤ p → p < m.start → id < pats.size → ¬ Occurs pats[id]! hay p stop
+       first : ∀ id, id < m.id → ¬ Occurs pats[id]! hay m.start stop
+
+     /-- No needle occurs in `hay[pos:stop]`. -/
+     def NoOccurrence (pats : Array ByteArray) (hay : ByteArray) (pos stop : Nat) : Prop :=
+       ∀ p id, pos ≤ p → id < pats.size → ¬ Occurs pats[id]! hay p stop
+
+     /-- `2^n` in `UInt64`, wrapping: what Rust's loop of `wrapping_shl(1)` computes. -/
+     def pow2 : Nat → UInt64
+       | 0 => 1
+       | n + 1 => pow2 n * 2
+
+     /-- The hash `new` files a needle under: of its first `hashLen` bytes. -/
+     def prefixKey (hashLen : Nat) (p : ByteArray) : UInt64 := hashRange p 0 hashLen
+     /-- The hash `newSuffix` files a needle under: of its last `hashLen` bytes. -/
+     def suffixKey (hashLen : Nat) (p : ByteArray) : UInt64 := hashRange p (p.size - hashLen) hashLen
+
+     /-- What `new` (with `key := prefixKey rk.hashLen`) and `newSuffix` (with `suffixKey`) establish. -/
+     structure WF (rk : RabinKarp) (pats : Array ByteArray) (key : ByteArray → UInt64) : Prop where
+       patterns_eq : rk.patterns = pats
+       size_pos : 0 < pats.size
+       hashLen_pos : 0 < rk.hashLen
+       hashLen_le : ∀ id, id < pats.size → rk.hashLen ≤ pats[id]!.size
+       hash2pow_eq : rk.hash2pow = pow2 (rk.hashLen - 1)
+       buckets_size : rk.buckets.size = numBuckets
+       /-- Every needle is in the bucket of its key. -/
+       mem_bucket : ∀ id, id < pats.size →
+         (key pats[id]!, id) ∈ rk.buckets[bucketIndex (key pats[id]!)]!.toList
+       /-- A bucket holds nothing else. -/
+       bucket_sound : ∀ b h id, b < numBuckets → (h, id) ∈ rk.buckets[b]!.toList →
+         id < pats.size ∧ h = key pats[id]! ∧ bucketIndex h = b
+       /-- A bucket lists its needles in ID order. -/
+       bucket_sorted : ∀ b, b < numBuckets → (rk.buckets[b]!.toList.map (·.2)).Pairwise (· < ·)
+     ```
+     Then the lemmas, exactly (they compile as printed; `repeat_shift_eq_pow2` is about the
+     form P13.1 gave `hash2pow`):
+     ```lean
+     theorem go_step (hay : ByteArray) (pos len i : Nat) (h : UInt64) (hi : i < len) :
+         hashRange.go hay pos len i h =
+           hashRange.go hay pos len (i + 1) ((h <<< 1) + (hay[pos + i]!).toUInt64) := by
+       rw [hashRange.go]; simp [hi]
+
+     theorem go_done (hay : ByteArray) (pos len i : Nat) (h : UInt64) (hi : ¬ i < len) :
+         hashRange.go hay pos len i h = h := by
+       rw [hashRange.go]; simp [hi]
+
+     theorem go_succ (hay : ByteArray) (pos n : Nat) : ∀ (k i : Nat) (h : UInt64), i + k = n →
+         hashRange.go hay pos (n + 1) i h =
+           hashRange.go hay pos n i h * 2 + (hay[pos + n]!).toUInt64 := by
+       intro k
+       induction k with
+       | zero =>
+         intro i h hik
+         have : i = n := by omega
+         subst this
+         rw [go_step _ _ _ _ _ (by omega), go_done _ _ _ _ _ (by omega), go_done _ _ _ _ _ (by omega)]
+         grind
+       | succ k ih =>
+         intro i h hik
+         rw [go_step _ _ (n + 1) _ _ (by omega), go_step _ _ n _ _ (by omega)]
+         exact ih (i + 1) _ (by omega)
+
+     theorem hashRange_zero (hay : ByteArray) (pos : Nat) : hashRange hay pos 0 = 0 := by
+       unfold hashRange; rw [go_done _ _ _ _ _ (by omega)]
+
+     /-- Peel the last byte. -/
+     theorem hashRange_succ (hay : ByteArray) (pos n : Nat) :
+         hashRange hay pos (n + 1) = hashRange hay pos n * 2 + (hay[pos + n]!).toUInt64 := by
+       unfold hashRange; exact go_succ hay pos n n 0 0 (by omega)
+
+     /-- Peel the first byte. -/
+     theorem hashRange_succ_left (hay : ByteArray) (pos : Nat) : ∀ n,
+         hashRange hay pos (n + 1) = (hay[pos]!).toUInt64 * pow2 n + hashRange hay (pos + 1) n := by
+       intro n
+       induction n with
+       | zero => rw [hashRange_succ, hashRange_zero, hashRange_zero]; simp [pow2]
+       | succ n ih =>
+         rw [hashRange_succ, ih, hashRange_succ hay (pos + 1) n]
+         have : pos + 1 + n = pos + (n + 1) := by omega
+         rw [this]; simp only [pow2]; grind
+
+     /-- The rolling update is the hash of the next window, when `hash2pow = 2^(hashLen-1)`. -/
+     theorem updateHash_hashRange (rk : RabinKarp) (hay : ByteArray) (pos : Nat)
+         (hpos : 0 < rk.hashLen) (h2 : rk.hash2pow = pow2 (rk.hashLen - 1)) :
+         rk.updateHash (hashRange hay pos rk.hashLen) hay[pos]! hay[pos + rk.hashLen]!
+           = hashRange hay (pos + 1) rk.hashLen := by
+       obtain ⟨n, hn⟩ : ∃ n, rk.hashLen = n + 1 := ⟨rk.hashLen - 1, by omega⟩
+       unfold updateHash
+       rw [h2, hn]
+       simp only [Nat.add_sub_cancel]
+       rw [hashRange_succ_left, hashRange_succ hay (pos + 1) n]
+       have : pos + 1 + n = pos + (n + 1) := by omega
+       rw [this]; grind
+
+     /-- P13.1's `hash2pow` is `pow2`. -/
+     theorem repeat_shift_eq_pow2 (n : Nat) : Nat.repeat (fun h : UInt64 => h <<< 1) n 1 = pow2 n := by
+       induction n with
+       | zero => rfl
+       | succ n ih => simp only [Nat.repeat, ih, pow2]; grind
+
+     theorem verify_iff (rk : RabinKarp) (id : Nat) (hay : ByteArray) (pos stop : Nat) :
+         rk.verify id hay pos stop = true ↔ Occurs rk.patterns[id]! hay pos stop := by
+       unfold RabinKarp.verify Occurs
+       simp [nat_all_eq_true]
+
+     /-- The hash of a window depends only on its bytes. -/
+     theorem hashRange_congr (a b : ByteArray) (pa pb len : Nat)
+         (h : ∀ j, j < len → a[pa + j]! = b[pb + j]!) : hashRange a pa len = hashRange b pb len := by
+       induction len with
+       | zero => rw [hashRange_zero, hashRange_zero]
+       | succ n ih => rw [hashRange_succ, hashRange_succ, ih (fun j hj => h j (by omega)), h n (by omega)]
+     ```
+     Put the axiom guard of rule 5 after `updateHash_hashRange`, `verify_iff` and
+     `hashRange_congr`.
+  5. `scripts/lint.sh`, two checks more (the function `check` takes a message, a pattern, a file
+     filter and an optional pattern of lines to leave out):
+     ```bash
+     check "LeangrepProofs: no admit, axiom, native_decide, partial, opaque, unsafe or implemented_by" \
+       '\b(admit|native_decide|implemented_by|unsafe)\b|^\s*(private |protected )?(axiom|partial|opaque)\b' \
+       '^LeangrepProofs(/|\.lean)'
+     check "LeangrepProofs may be imported only by LeangrepProofs" '^import LeangrepProofs' \
+       '^(Leangrep|Tests|tools)(/|\.lean)|^Main\.lean'
+     ```
+     Show once that each works: add `theorem x : False := by admit` to a proof file and
+     `import LeangrepProofs` to `Tests/Main.lean`, see `scripts/lint.sh` name both, remove them.
+  6. Documents. CLAUDE.md: in "Build and test", `lake build` also "checks the proofs
+     (`LeangrepProofs`)"; in "Layout", `LeangrepProofs.lean` and `LeangrepProofs/`; in "Code
+     conventions", replace "**Allowed:** `partial def`. No proofs are required; do not spend
+     sessions on termination proofs." by "**Allowed:** `partial def`, except for a definition a
+     PLAN.md Phase 13 task makes total: that one stays total. Theorems about the port are written
+     only in `LeangrepProofs`, by Phase 13 tasks, under that phase's rules; a port module holds
+     only the termination proofs of its own definitions (and a `private` lemma they need)."; under "Also", add "A
+     theorem of `LeangrepProofs` that stops compiling is a failing test: repair the proof or undo
+     the change. Never delete or weaken a theorem." TESTING.md: a section "7. Proofs" (what
+     `lake build` checks, the axiom guard, the two lint checks, that a proof is not a test of
+     speed, and that each proved statement also has an executable check in a suite).
+- Done when: `lake build` succeeds and builds `LeangrepProofs` (the job count rises; say by how
+  much); the three guards are in the file and print only the three axioms; `scripts/lint.sh`
+  prints `lint: ok` and step 5's two refusals were seen; the binary's sha256 is unchanged;
+  `lake test` and `scripts/difftest.sh` as before the task.
+
+### P13.3 `[ ]` The invariant of a built searcher: `new_wf` and `newSuffix_wf`
+- Depends on: P13.2.
+- Proves that `RabinKarp.new` and `newSuffix` establish `WF` (the structure of P13.2): the
+  needles kept, the hash length positive and at most every needle's length, `hash2pow` right,
+  64 buckets, and each bucket holding exactly the needles of its key, in ID order.
+- Run first (rule 3): add to `rabinKarp` in `Tests/AutomataPrefilter.lean` a check of the
+  decidable fields of `WF` on built searchers: `patterns`, the two `hashLen` facts, 64 buckets,
+  every needle `(key, id)` in bucket `bucketIndex key`, every bucket entry `(h, id)` with
+  `id < size`, `h = key` and `bucketIndex h = b`, and each bucket's IDs strictly increasing; for
+  `new` with the key `hashRange p 0 hashLen` and `newSuffix` with
+  `hashRange p (p.size - hashLen) hashLen`. Inputs: every set of one or two needles of 1 to 3
+  bytes over `a` and `b`, every fifth set of three, and one set of 200 needles of 2 to 4 bytes
+  over three letters (it fills buckets). Session 158 ran this: 760 sets, 0 mismatches.
+- Statements, in `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, exactly:
+  ```lean
+  /-- The bucket loop of `new` and `newSuffix` as a fold: what the `for` unfolds to. -/
+  def bucketsOf (patterns : Array ByteArray) (key : ByteArray → UInt64) (n : Nat) :
+      Array (Array (UInt64 × Nat)) :=
+    (List.range' 0 n).foldl
+      (fun buckets id => buckets.modify (bucketIndex (key patterns[id]!)) (·.push (key patterns[id]!, id)))
+      (.replicate numBuckets #[])
+
+  theorem bucketIndex_lt (h : UInt64) : bucketIndex h < numBuckets := by sorry
+
+  /-- The invariant of the fold, by induction on `n` (`List.range'_concat`, `List.foldl_append`). -/
+  theorem bucketsOf_spec (patterns : Array ByteArray) (key : ByteArray → UInt64) :
+      ∀ n, n ≤ patterns.size →
+        (bucketsOf patterns key n).size = numBuckets ∧
+        (∀ id, id < n →
+          (key patterns[id]!, id) ∈ (bucketsOf patterns key n)[bucketIndex (key patterns[id]!)]!.toList) ∧
+        (∀ b h id, b < numBuckets → (h, id) ∈ (bucketsOf patterns key n)[b]!.toList →
+          id < n ∧ h = key patterns[id]! ∧ bucketIndex h = b) ∧
+        (∀ b, b < numBuckets → ((bucketsOf patterns key n)[b]!.toList.map (·.2)).Pairwise (· < ·)) := by
+    sorry
+
+  theorem new_wf (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk) :
+      WF rk pats (prefixKey rk.hashLen) := by sorry
+
+  theorem newSuffix_wf (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.newSuffix pats = some rk) :
+      WF rk pats (suffixKey rk.hashLen) := by sorry
+  ```
+- How:
+  1. `new_eq`: what `new` returns, with the loop as `bucketsOf`. This proof compiled in session
+     158 against `new` as it was before P13.1; only the `hash2pow` field differs now (it is
+     `Nat.repeat (fun h => h <<< 1) (hashLen - 1) 1`), so adjust that line of the statement:
+     ```lean
+     theorem new_eq (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk) :
+         let hashLen := pats.foldl (fun m p => min m p.size) pats[0]!.size
+         rk = { patterns := pats, buckets := bucketsOf pats (fun p => hashRange p 0 hashLen) pats.size,
+                hashLen := hashLen, hash2pow := (1 : UInt64) <<< (hashLen - 1).toUInt64 } := by
+       simp only [RabinKarp.new, guard, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+         List.forIn_pure_yield_eq_foldl, bind_pure_comp] at h
+       split at h
+       · simp only [Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.map_eq_map, Option.map_some,
+           Option.some.injEq, Nat.sub_zero, Nat.add_one_sub_one, Nat.div_one] at h
+         rw [← h]; rfl
+       · simp [failure, Alternative.failure] at h
+     ```
+     The first `split` gives the guard as a hypothesis
+     (`(!pats.isEmpty && pats.all fun x => !x.isEmpty) = true`): keep it, it gives `size_pos`
+     and that no needle is empty. `newSuffix_eq` is the same with `newSuffix` (it calls `new`,
+     then replaces the buckets by `bucketsOf pats (suffixKey rk.hashLen) pats.size`).
+  2. `bucketIndex_lt`: `bucketIndex h = (h % 64).toNat`; `UInt64.toNat_mod` and `Nat.mod_lt`.
+  3. `bucketsOf_spec` by induction on `n`: `bucketsOf` at `n + 1` is one `modify` of `bucketsOf`
+     at `n` (`List.range'_concat`, `List.foldl_append`). `modify` changes one bucket by a `push`
+     (`Array.getElem_modify`, `Array.size_modify`, `Array.toList_push`). The pushed ID is `n`,
+     larger than every ID already there, which keeps a bucket sorted (`List.pairwise_append`).
+  4. The hash length: it is `pats.foldl (fun m p => min m p.size) pats[0]!.size`. Prove it is at
+     most every needle's size (a lemma about `Array.foldl` and `min`, by induction on the list)
+     and positive (every needle is non-empty, by the guard).
+  5. `hash2pow_eq` from `repeat_shift_eq_pow2`. Assemble the two theorems.
+- Done when: `new_wf` and `newSuffix_wf` are proved as printed, each with its axiom guard; the
+  check of the fields is in `automata-prefilter` and passes (at least 760 checks more); `lake
+  build` and `scripts/lint.sh` pass; nothing under `Leangrep/` changed (the binary's sha256 is
+  the same as after P13.2).
+
+### P13.4 `[ ]` `findAt` and `matchAt` return the leftmost-first occurrence
+- Depends on: P13.3.
+- The main theorem of the first project: for every needle set `new` accepts, every haystack and
+  every bounds, `findAt` returns `some m` exactly when `m` is the leftmost-first occurrence
+  (`IsLeftmostFirst`: the smallest start at or after `pos`, then the smallest needle index, the
+  needle ending by `min stop hay.size`), and `none` exactly when no needle occurs. Callers:
+  `Prefilter.Choice.find` and `«prefix»` (`.rabinKarp`), so `Meta.Pre.search` (which needs the
+  exact span), the PikeVM's and the lazy DFA's prefilter (which read only `span.start`), and
+  grep-regex's inner-literal regex.
+- Run first (rule 3): the executable form of the statement is `naiveFind` in
+  `Tests/AutomataPrefilter.lean`, which `rabinKarp` already compares with `findAt` and `matchAt`
+  (12,000 cases, and P13.1's long windows). Add the exhaustive part session 158 ran: every set
+  of one or two needles of 1 to 3 bytes over `a` and `b` and every seventh set of three (602
+  sets), every haystack over `a` and `b` of 0 to 6 bytes (127), every `pos` and `stop` in 0..8:
+  `findAt` and `matchAt` against the naive search (12,385,548 comparisons, 0 mismatches; one
+  check per needle set is enough).
+- The port change (rule 7): `findFrom` in `Leangrep/AhoCorasick/Packed/RabinKarp.lean` becomes
+  total, same body:
+  ```lean
+  def findFrom (self : RabinKarp) (hay : @& ByteArray) (stop pos : Nat) (hash : UInt64) :
+      Option Match :=
+    match self.checkBucket hash hay pos stop with
+    | some m => some m
+    | none =>
+      if pos + self.hashLen ≥ stop then none
+      else findFrom self hay stop (pos + 1) (self.updateHash hash hay[pos]! hay[pos + self.hashLen]!)
+  termination_by stop - pos
+  decreasing_by omega
+  ```
+  (with the doc comment it has, and `@&` kept). Benchmark gate: `one_literal_casei`,
+  `one_alternate`, `one_alternate_casei`, `tree_alternates`, `tree_literal_casei`,
+  `tree_alternates_casei`.
+- Statements, exactly:
+  ```lean
+  /-- With the window's true hash, the bucket check finds the first needle (by ID) at `pos`. -/
+  theorem checkBucket_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
+      (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (pos stop : Nat)
+      (hstop : pos + rk.hashLen ≤ stop) (hsz : stop ≤ hay.size) (m : Match) :
+      rk.checkBucket (hashRange hay pos rk.hashLen) hay pos stop = some m ↔
+        (m.start = pos ∧ m.id < pats.size ∧ m.stop = pos + pats[m.id]!.size ∧
+          Occurs pats[m.id]! hay pos stop ∧ ∀ id, id < m.id → ¬ Occurs pats[id]! hay pos stop) := by
+    sorry
+
+  /-- The scan, by induction on `stop - pos`, with the invariant that `hash` is the window's hash. -/
+  theorem findFrom_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
+      (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (stop : Nat) (hsz : stop ≤ hay.size)
+      (m : Match) : ∀ (n pos : Nat), stop - pos = n → pos + rk.hashLen ≤ stop →
+        (rk.findFrom hay stop pos (hashRange hay pos rk.hashLen) = some m ↔
+          IsLeftmostFirst pats hay pos stop m) := by
+    sorry
+
+  theorem findAt_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
+      (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (pos stop : Nat) (m : Match) :
+      rk.findAt hay pos stop = some m ↔ IsLeftmostFirst pats hay pos (min stop hay.size) m := by sorry
+
+  theorem findAt_eq_none_iff (rk : RabinKarp) (pats : Array ByteArray)
+      (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (pos stop : Nat) :
+      rk.findAt hay pos stop = none ↔ NoOccurrence pats hay pos (min stop hay.size) := by sorry
+
+  theorem matchAt_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
+      (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (pos stop : Nat) (m : Match) :
+      rk.matchAt hay pos stop = some m ↔
+        (m.start = pos ∧ IsLeftmostFirst pats hay pos (min stop hay.size) m) := by sorry
+
+  /-- End to end, with no invariant in the hypotheses: what a caller of `new` gets. -/
+  theorem findAt_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
+      (hay : ByteArray) (pos stop : Nat) (m : Match) :
+      rk.findAt hay pos stop = some m ↔ IsLeftmostFirst pats hay pos (min stop hay.size) m :=
+    findAt_eq_some_iff rk pats (new_wf pats rk h) hay pos stop m
+
+  theorem findAt_none_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
+      (hay : ByteArray) (pos stop : Nat) :
+      rk.findAt hay pos stop = none ↔ NoOccurrence pats hay pos (min stop hay.size) :=
+    findAt_eq_none_iff rk pats (new_wf pats rk h) hay pos stop
+
+  theorem matchAt_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
+      (hay : ByteArray) (pos stop : Nat) (m : Match) :
+      rk.matchAt hay pos stop = some m ↔
+        (m.start = pos ∧ IsLeftmostFirst pats hay pos (min stop hay.size) m) :=
+    matchAt_eq_some_iff rk pats (new_wf pats rk h) hay pos stop m
+  ```
+- How:
+  1. A lemma about `checkBucket.go bucket i` (induction on `bucket.size - i`, the pattern of the
+     introduction): it returns the first entry at index `i` or later whose hash is `hash` and
+     whose needle `verify`s, as `some ⟨id, pos, pos + size⟩`, and `none` when there is none.
+  2. `checkBucket_eq_some_iff`. Left to right: the entry found is in the bucket, so its needle
+     is real (`bucket_sound`), `verify_iff` gives `Occurs`, and a needle with a smaller ID that
+     occurred at `pos` would have the window's hash (`hashRange_congr`: an occurrence makes the
+     first `hashLen` bytes equal, and `hashLen_le`), so would be in the same bucket
+     (`mem_bucket`), earlier in it (`bucket_sorted`), and would have been returned. Right to
+     left: the same facts the other way.
+  3. `findFrom_eq_some_iff` by induction on `stop - pos`. The invariant is that the hash passed
+     is `hashRange hay pos rk.hashLen`; `updateHash_hashRange` (with `wf.hash2pow_eq` and
+     `wf.hashLen_pos`) keeps it for `pos + 1`. A needle that occurs at `p` has
+     `p + hashLen ≤ stop`, so the scan visits every `p` where one can occur. The companion for
+     `none` is the same induction.
+  4. `findAt` and `matchAt` unfold to one `if` and a call (`unfold RabinKarp.findAt`); the
+     `min stop hay.size` is the `stop` of the lemmas.
+- Done when: the three `_iff` theorems and the three corollaries (`findAt_spec`,
+  `findAt_none_spec`, `matchAt_spec`, which have no `WF` hypothesis) are proved as printed, the
+  corollaries with axiom guards; the exhaustive check is in `automata-prefilter` (at least 602
+  checks more); the four commands pass; the benchmark gate of rule 7 holds.
+
+### P13.5 `[ ]` `prefixIds` and `suffixIds` return every needle at one end
+- Depends on: P13.3 (P13.4's lemma about `checkBucket.go` is a model, not a dependency).
+- What globset's prefix and suffix strategies use (`Globset.Strategy.prefix`, `.suffix`,
+  P12.10b): all needles that are a prefix (a suffix) of a path, in ID order.
+- Run first: session 158 compared both with the right-hand sides below on 760 needle sets and
+  every haystack over `a` and `b` up to 7 bytes: 389,120 comparisons, 0 mismatches. Add that
+  to `automata-prefilter` (one check per needle set).
+- The port change (rule 7): remove `private` from `idsWhere` (a proof must name it). No gate
+  (nothing compiled changes): show the binary's sha256 is unchanged instead.
+- Statements, exactly:
+  ```lean
+  theorem prefixIds_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
+      (hay : ByteArray) :
+      rk.prefixIds hay =
+        ((List.range pats.size).filter fun id => decide (Occurs pats[id]! hay 0 hay.size)).toArray := by
+    sorry
+
+  theorem suffixIds_spec (pats : Array ByteArray) (rk : RabinKarp)
+      (h : RabinKarp.newSuffix pats = some rk) (hay : ByteArray) :
+      rk.suffixIds hay =
+        ((List.range pats.size).filter fun id =>
+          decide (pats[id]!.size ≤ hay.size ∧
+            Occurs pats[id]! hay (hay.size - pats[id]!.size) hay.size)).toArray := by
+    sorry
+  ```
+- How: `idsWhere` is a `foldl` over one bucket that keeps the IDs whose hash matches and that
+  pass a test. Show it is `(bucket.toList.filter ...).map (·.2)` as an array. With `WF`: the
+  bucket of the path's key holds every needle with that key (`mem_bucket`), only real needles
+  (`bucket_sound`), in ID order (`bucket_sorted`); a needle that is a prefix of the path has the
+  path's window hash (`hashRange_congr`), and `verify_iff` is the test. Two lists that are both
+  strictly increasing and have the same members are equal: prove that once and use it twice.
+- Done when: `prefixIds_spec` and `suffixIds_spec` are proved as printed, with axiom guards; the
+  check is in `automata-prefilter`; `lake build`, `lake test`, `scripts/lint.sh` pass.
+
+### P13.6 `[ ]` The skip scan: definitions and tests (not used yet)
+- Depends on: P13.1. (No proof here; P13.7 proves it, P13.8 switches it on.)
+- A faster multi-needle scan that is not Rust's (Rust has Teddy, which is SIMD and out of
+  scope; A-24 accepts the deviation). Idea: pick one byte offset `k` below the hash length;
+  a position whose byte at offset `k` is not the byte any needle has there starts no needle,
+  so skip it with a tight loop over a 256-entry table; at a position that passes, look for the
+  first needle. Two ways to look, both measured: by the window's hash and its bucket
+  (`checkBucket`, good for short windows), or needle by needle among the needles that have that
+  byte at offset `k` (good for long windows, where hashing a window per candidate costs more
+  than the rolling scan). Measured in session 158 on `one.txt` (15.6 MB), the rolling scan
+  against this code: 75.8 to 6.7 ms (`-i Utf8Sequences`), 78.1 to 8.1 (the 4-way alternation),
+  96.5 to 26.6 (its `-i` form), 86.7 to 11.4 (`-i` of `fn`, `fo`, `fi`), 88.0 to 19.1 (`-i` of
+  `the`, `and`), and 77.4 to 79.3 on two 60-byte needles of one common byte each (no gain, no
+  loss). A first form that put the test and the candidate in one loop was twice slower (16 ms
+  where this takes 6.7): keep the two loops as printed.
+- Add to `Leangrep/AhoCorasick/Packed/RabinKarp.lean`, inside `namespace RabinKarp`, after
+  `findAt` (and `import Leangrep.RegexSyntax.Rank` at the top), exactly:
+  ```lean
+  /-- `i + 1` does not wrap below a bound (for the termination proofs below). -/
+  private theorem toNat_succ_of_lt (i lim : USize) (hi : i < lim) : (i + 1).toNat = i.toNat + 1 := by
+    have hlt := USize.lt_iff_toNat_lt.mp hi
+    have hsz := lim.toNat_lt_size
+    rw [USize.toNat_add]
+    have h1 : (1 : USize).toNat = 1 := by simp
+    rw [h1]
+    exact Nat.mod_eq_of_lt (by have := USize.size_eq_two_pow; omega)
+
+  /-- A skip table for a needle set: one byte offset `k` below the hash length, and the needles
+  filed by their byte at `k`. A position whose byte at `k` is not in `set` starts no needle. -/
+  structure Skip where
+    /-- The offset whose byte is tested, below `hashLen`. -/
+    k : Nat
+    /-- `set[b] ≠ 0` iff some needle has byte `b` at offset `k`. -/
+    set : ByteArray
+    hs : set.size = 256
+    /-- `groups[b]`: the needles with byte `b` at offset `k`, in ID order. -/
+    groups : Array (Array Nat)
+    /-- Verify a candidate by its window hash (short windows) and not needle by needle. -/
+    byHash : Bool
+
+  def offsetSet (patterns : Array ByteArray) (k : Nat) : ByteArray :=
+    patterns.foldl (fun set p => set.set! p[k]!.toNat 1) (ByteArray.mk (.replicate 256 0))
+
+  def offsetGroups (patterns : Array ByteArray) (k : Nat) : Array (Array Nat) :=
+    (List.range patterns.size).foldl (fun g id => g.modify (patterns[id]![k]!).toNat (·.push id))
+      (.replicate 256 #[])
+
+  /-- How common the bytes at offset `k` are: the sum of their ranks (plus one each). Only a
+  heuristic: every `k` below `hashLen` gives the same answers. -/
+  def offsetCost (patterns : Array ByteArray) (k : Nat) : Nat :=
+    let set := offsetSet patterns k
+    (List.range 256).foldl
+      (fun c b => if set[b]! != 0 then c + (RegexSyntax.Rank.BYTE_FREQUENCIES[b]!).toNat + 1 else c) 0
+
+  /-- The skip table of a searcher, or `none` for more than 64 needles (the rolling scan stays). -/
+  def Skip.new (rk : RabinKarp) : Option Skip :=
+    if rk.patterns.size > 64 then none else
+    let k := (List.range rk.hashLen).foldl
+      (fun best k => if offsetCost rk.patterns k < offsetCost rk.patterns best then k else best) 0
+    let set := offsetSet rk.patterns k
+    if hs : set.size = 256 then
+      some { k, set, hs, groups := offsetGroups rk.patterns k, byHash := rk.hashLen ≤ 8 }
+    else none
+
+  /-- The first `j` in `[i, lim)` whose byte is in `set`, or `lim`. -/
+  def scanSet (set hay : @& ByteArray) (i lim : USize) (hs : set.size = 256)
+      (h : lim.toNat ≤ hay.size) : USize :=
+    if hi : i < lim then
+      let b := hay.uget i (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hi) h)
+      if set.uget b.toUSize (by rw [hs]; simpa using UInt8.toNat_lt b) != 0 then i
+      else scanSet set hay (i + 1) lim hs h
+    else lim
+  termination_by lim.toNat - i.toNat
+  decreasing_by
+    have := toNat_succ_of_lt i lim hi
+    have := USize.lt_iff_toNat_lt.mp hi
+    omega
+
+  /-- The first needle of `group` (IDs in order) that is a prefix of `hay[pos : stop]`. -/
+  def checkGroup (self : RabinKarp) (group : @& Array Nat) (hay : @& ByteArray) (pos stop : Nat)
+      (i : Nat) : Option Match :=
+    if h : i < group.size then
+      let id := group[i]
+      if self.verify id hay pos stop then some ⟨id, pos, pos + self.patterns[id]!.size⟩
+      else self.checkGroup group hay pos stop (i + 1)
+    else none
+  termination_by group.size - i
+
+  /-- The first needle (by ID) at `pos` that ends by `stop`; `b` is the byte at `pos + s.k`. -/
+  @[inline] def candidate (self : RabinKarp) (s : Skip) (hay : @& ByteArray) (pos stop : Nat)
+      (b : UInt8) : Option Match :=
+    if s.byHash then self.checkBucket (hashRange hay pos self.hashLen) hay pos stop
+    else self.checkGroup s.groups[b.toNat]! hay pos stop 0
+
+  /-- The scan of `findAtSkip` from the byte index `i` (a position plus `s.k`). The test `i ≤ j`
+  always holds (`scanSet` never goes back); it is there so that termination needs no lemma. -/
+  def findSkipFrom (self : RabinKarp) (s : Skip) (hay : @& ByteArray) (stop : Nat) (lim : USize)
+      (h : lim.toNat ≤ hay.size) (i : USize) : Option Match :=
+    let j := scanSet s.set hay i lim s.hs h
+    if hj : i ≤ j ∧ j < lim then
+      match self.candidate s hay (j.toNat - s.k) stop hay[j.toNat]! with
+      | some m => some m
+      | none => self.findSkipFrom s hay stop lim h (j + 1)
+    else none
+  termination_by lim.toNat - i.toNat
+  decreasing_by
+    -- the goal names the scan's result by its definition: restate it with `j`
+    show lim.toNat - (j + 1).toNat < lim.toNat - i.toNat
+    have := toNat_succ_of_lt j lim hj.2
+    have := USize.le_iff_toNat_le.mp hj.1
+    have := USize.lt_iff_toNat_lt.mp hj.2
+    omega
+
+  /-- `findAt` by the skip. A haystack of `USize.size` bytes or more cannot exist at run time; the
+  test sends it to `findAt`, so that the two functions are equal with no hypothesis on the size. -/
+  def findAtSkip (self : RabinKarp) (s : Skip) (hay : @& ByteArray) (pos stop : Nat) : Option Match :=
+    if hay.size < USize.size then
+      let stop := min stop hay.size
+      if pos + self.hashLen > stop then none else
+      let lim := (stop - self.hashLen + s.k + 1).toUSize
+      if h : lim.toNat ≤ hay.size then self.findSkipFrom s hay stop lim h (pos + s.k).toUSize
+      else self.findAt hay pos stop
+    else self.findAt hay pos stop
+  ```
+  The first lemma is `private`: it serves the two termination proofs and must not clash with
+  the proof library's own. Say in the module header that `Skip` and `findAtSkip` are not Rust's and why. Nothing calls
+  them yet, so no behaviour changes and no benchmark gate applies; the four commands must pass.
+- Tests, in `rabinKarp` of `Tests/AutomataPrefilter.lean`:
+  - exhaustive: every set of one or two needles of 1 to 3 bytes over `a` and `b` and every fifth
+    set of three (759 sets), every haystack of 0 to 7 bytes (255), every `pos` and `stop` in
+    0..9: `findAtSkip` with `{ s with byHash := true }` and with `{ s with byHash := false }`
+    against `findAt` (session 158: 38,709,000 comparisons, 0 mismatches). One check per set and way.
+  - the 12,000 fixed-seed cases and P13.1's long windows: where `Skip.new rk` is `some s`,
+    `findAtSkip rk s` equals `findAt` (this covers `byHash` false, from a hash length of 9).
+  - `Skip.new` is `none` for 65 needles and `some` for 64.
+- Done when: the definitions are in the module as printed and total (no `partial`); the tests
+  pass (at least 1,518 checks more); the four commands pass; the binary may change (new code is
+  linked) but `scripts/bench.sh -n 3 one_literal_casei one_alternate` is `ok`.
+
+### P13.7 `[ ]` The skip scan equals `findAt`
+- Depends on: P13.4, P13.6.
+- Statements, exactly (`open RabinKarp` in force):
+  ```lean
+  /-- What `Skip.new` establishes. -/
+  structure SkipWF (rk : RabinKarp) (pats : Array ByteArray) (s : Skip) : Prop where
+    k_lt : s.k < rk.hashLen
+    /-- The safe skip: a byte outside the set is at offset `k` of no needle. -/
+    set_iff : ∀ b : UInt8, s.set[b.toNat]! ≠ 0 ↔ ∃ id, id < pats.size ∧ pats[id]![s.k]! = b
+    groups_size : s.groups.size = 256
+    mem_group : ∀ id, id < pats.size → id ∈ s.groups[(pats[id]![s.k]!).toNat]!.toList
+    group_sound : ∀ b id, b < 256 → id ∈ s.groups[b]!.toList →
+      id < pats.size ∧ (pats[id]![s.k]!).toNat = b
+    group_sorted : ∀ b, b < 256 → s.groups[b]!.toList.Pairwise (· < ·)
+
+  theorem Skip.new_wf (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
+      (s : Skip) (hs : Skip.new rk = some s) : SkipWF rk pats s := by sorry
+
+  /-- The safe skip bound: where a needle occurs, the byte at offset `k` is in the set. -/
+  theorem set_of_occurs (pats : Array ByteArray) (rk : RabinKarp) (s : Skip) (wf : SkipWF rk pats s)
+      (hk : ∀ id, id < pats.size → rk.hashLen ≤ pats[id]!.size)
+      (hay : ByteArray) (p stop id : Nat) (hid : id < pats.size) (h : Occurs pats[id]! hay p stop) :
+      s.set[(hay[p + s.k]!).toNat]! ≠ 0 := by sorry
+
+  /-- The theorem that licenses the optimization: the skip scan is `findAt`. -/
+  theorem findAtSkip_eq (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
+      (s : Skip) (hs : Skip.new rk = some s) (hay : ByteArray) (pos stop : Nat) :
+      rk.findAtSkip s hay pos stop = rk.findAt hay pos stop := by sorry
+  ```
+- How:
+  1. `Skip.new_wf`. `Skip.new` is an `if`, a `foldl` that picks `k` (it starts from 0 and only
+     takes members of `List.range rk.hashLen`, and `hashLen > 0` by `new_wf`, so `k < hashLen`:
+     a lemma about that `foldl` by induction on the list), and the two tables. `offsetSet` is a
+     `foldl` of `set!` over the needles: `set[b] ≠ 0` exactly when some needle was folded in
+     with `p[k] = b` (induction on the list; `ByteArray.set!` at the same and at another index).
+     `offsetGroups` is a `foldl` of `modify`/`push` over `List.range`, the same shape as
+     `bucketsOf_spec` of P13.3 with the byte at `k` in place of the bucket index.
+  2. `scanSet`: the pattern of `findByteFrom_spec` (P13.9 prints it): the result `j` has
+     `i ≤ j ≤ lim`, `j < lim → set[hay[j]] ≠ 0`, and no index in `[i, j)` is in the set.
+  3. `checkGroup`: as `checkBucket.go` in P13.4: the first ID of the group that `verify`s.
+  4. `candidate` at a position `p` with `p + hashLen ≤ stop`: in both branches it is `some m`
+     exactly when `m` is the first needle (by ID) occurring at `p`. With `byHash` this is
+     `checkBucket_eq_some_iff` of P13.4. Without, a needle occurring at `p` has the byte
+     `hay[p + k]` at offset `k`, so it is in that byte's group (`mem_group`), and the group is
+     in ID order (`group_sorted`).
+  5. `findSkipFrom` by induction on `lim.toNat - i.toNat`: a position skipped by `scanSet`
+     starts no needle (`set_of_occurs`), and at a candidate step 4 applies. The byte index `i`
+     stands for the position `i - k`; `lim` is `stop - hashLen + k + 1`, one past the last
+     position's byte.
+  6. `findAtSkip_eq`: in the two fallback branches it is `findAt` by definition. In the main
+     branch both sides are characterised by `IsLeftmostFirst` and `NoOccurrence` (P13.4's
+     corollaries for `findAt`; steps 1 to 5 for the skip), so they are equal: case on the
+     result. The test `hay.size < USize.size` is what makes `toUSize` exact there.
+- Done when: `Skip.new_wf`, `set_of_occurs` and `findAtSkip_eq` are proved as printed, with
+  axiom guards; `lake build`, `lake test`, `scripts/lint.sh` pass. Nothing under `Leangrep/`
+  changes in this task. If it does not fit a session, split at step 3 (rule 7).
+
+### P13.8 `[ ]` Use the skip scan; the benchmark gate
+- Depends on: P13.7 (the theorem comes first: the scan is switched on only once it is proved
+  equal).
+- Do:
+  1. **Controls first.** Add two cases to `scripts/bench.sh` after `one_alternate_casei`
+     and to TESTING.md section 6 (`grep_case` needs no entry: its default answers `n/a`):
+     `bench one_needles_dense one -c -i -e fn -e fo -e fi` and
+     `bench one_needles_long one -c -e "$(printf 'e%.0s' {1..60})" -e "$(printf ' %.0s' {1..60})"`.
+     Copy the binary (rule 7) and measure the base on them and on the cases below.
+  2. `Leangrep/RegexAutomata/Util/Prefilter.lean`: `Choice.rabinKarp` gets a second field,
+     `(skip : Option AhoCorasick.Packed.RabinKarp.Skip)`; `rabinKarpNew` fills it with
+     `RabinKarp.Skip.new rk`; `Choice.find` calls `rk.findAtSkip s` when it is `some s` and
+     `rk.findAt` when `none`; `«prefix»` (`matchAt`) and `isFast` do not change (`isFast` stays
+     false, so no strategy choice and no inner-literal decision changes). Fix the patterns that
+     match `.rabinKarp _` (`grep -rn 'rabinKarp' Leangrep Tests tools`). Update the module
+     header and the `ponytail:` note above `Choice.new`.
+  3. The four commands. `automata-prefilter` compares every `Choice` with the PikeVM; it must
+     pass unchanged.
+  4. The benchmark gate (rule 7), all 47 cases, and a profile of `one_literal_casei`
+     (`scripts/bench.sh -n 1 -P 30 one_literal_casei`): `RabinKarp.findFrom` should be gone from
+     the top and `scanSet` in its place.
+- Done when (the six limits are provisional, set from the kernel measured in session 158 with
+  about a third of slack; a session that measures otherwise records why and proposes the
+  number, as P12.11 did): `scripts/bench.sh -n 5`, `ok`, at most `one_literal_casei` 45 ms (98
+  before), `one_alternate` 50 ms (105), `one_alternate_casei` 75 ms (127), `tree_literal_casei`
+  90 ms (138), `tree_alternates` 80 ms (129), `tree_alternates_casei` 110 ms (153); no case,
+  the two controls included, more than 8% slower than the base; the four commands pass; `lake
+  build` still proves `findAtSkip_eq`; PROGRESS.md "Performance notes" ("Several needles") and
+  DECISIONS.md D-013 say what `Choice.rabinKarp` runs now.
+
+### P13.9 `[ ]` `memchr` and its five siblings: total, and specified
+- Depends on: P13.2.
+- The six byte searches of `Leangrep/Memchr.lean` are under every line operation
+  (`LineStep.next`, `Lines.locate`), binary detection, the one-byte prefilters and `memmem`'s
+  rare-byte scan; `memchr` alone is 22 to 67% of the plain-literal cases' samples (session 158).
+  This task proves each returns the first (the last) index in the clamped range whose byte
+  matches. The theorems carry the hypothesis `hay.size < USize.size`: it is true of every array
+  at run time and not provable in Lean (it is the `-- unreachable` branch of `findByte`).
+- Run first (rule 3): in suite `memchr` (`Tests/Memchr.lean`), every haystack over `a`, `b`, `c`
+  of 0 to 6 bytes (1,093), every `start` and `stop` in 0..8: `memchr`, `memchr2`, `memchr3`
+  against the first index, `memrchr`, `memrchr2`, `memrchr3` against the last index, of
+  `[start, min stop size)` with a matching byte (use needles `a`; `a`, `b`; `a`, `b`, `d`).
+  Session 158: 531,198 comparisons, 0 mismatches.
+- The port changes (rule 7), in `Leangrep/Memchr.lean`: remove `private` from `clamp`,
+  `findByteFrom`, `rfindByteFrom`, `findByte`, `rfindByte`; make the two loops total, same
+  bodies:
+  ```lean
+  @[specialize] def findByteFrom (p : UInt8 → Bool) (hay : @& ByteArray)
+      (i stop : USize) (h : stop.toNat ≤ hay.size) : USize :=
+    if hi : i < stop then
+      if p (hay.uget i (Nat.lt_of_lt_of_le ((USize.lt_iff_toNat_lt).mp hi) h)) then i
+      else findByteFrom p hay (i + 1) stop h
+    else stop
+  termination_by stop.toNat - i.toNat
+  decreasing_by
+    have hlt := USize.lt_iff_toNat_lt.mp hi
+    have hs := stop.toNat_lt_size
+    have : (i + 1).toNat = i.toNat + 1 := by
+      rw [USize.toNat_add]
+      have h1 : (1 : USize).toNat = 1 := by simp
+      rw [h1]
+      exact Nat.mod_eq_of_lt (by have := USize.size_eq_two_pow; omega)
+    omega
+  @[specialize] def rfindByteFrom (p : UInt8 → Bool) (hay : @& ByteArray)
+      (start stop none : USize) (h : stop.toNat ≤ hay.size) : USize :=
+    if hi : start < stop then
+      let i := stop - 1
+      have hi' : i.toNat < hay.size := by
+        have a := USize.lt_iff_toNat_lt.mp hi
+        have h1 : (1 : USize) ≤ stop := USize.le_iff_toNat_le.mpr (by simp; omega)
+        rw [USize.toNat_sub_of_le _ _ h1]
+        simp
+        omega
+      if p (hay.uget i hi') then i
+      else rfindByteFrom p hay start i none (Nat.le_of_lt hi')
+    else none
+  termination_by stop.toNat
+  decreasing_by
+    have a := USize.lt_iff_toNat_lt.mp hi
+    have h1 : (1 : USize) ≤ stop := USize.le_iff_toNat_le.mpr (by simp; omega)
+    show (stop - 1).toNat < stop.toNat
+    rw [USize.toNat_sub_of_le _ _ h1]
+    simp
+    omega
+  ```
+  (keep their doc comments and `@[specialize]`; `toNat_succ_of_lt`'s proof text is inlined above
+  because `Leangrep` cannot import the proof library). Benchmark gate: `one_miss`, `one_literal`,
+  `one_literal_word`, `one_dense`, `one_invert`, `one_every_line`, `tree_literal`, `tree_files`.
+  These loops are the hottest in the port: if a case moves more than 8%, compare the generated C
+  of the two versions (`.lake/build/ir/Leangrep/Memchr.c`) before anything else.
+- Statements, in `LeangrepProofs/Memchr.lean` (`namespace Leangrep.Memchr`,
+  `open Leangrep.Proofs`), exactly:
+  ```lean
+  /-- `i` is the first index of `[start, stop)` whose byte satisfies `p`. -/
+  def IsFirst (p : UInt8 → Bool) (hay : ByteArray) (start stop i : Nat) : Prop :=
+    start ≤ i ∧ i < stop ∧ p hay[i]! = true ∧ ∀ j, start ≤ j → j < i → p hay[j]! = false
+
+  /-- `i` is the last index of `[start, stop)` whose byte satisfies `p`. -/
+  def IsLast (p : UInt8 → Bool) (hay : ByteArray) (start stop i : Nat) : Prop :=
+    start ≤ i ∧ i < stop ∧ p hay[i]! = true ∧ ∀ j, i < j → j < stop → p hay[j]! = false
+
+  theorem memchr_eq_some_iff (b : UInt8) (hay : ByteArray) (start stop i : Nat)
+      (hsz : hay.size < USize.size) :
+      memchr b hay start stop = some i ↔ IsFirst (· == b) hay start (min stop hay.size) i := by sorry
+
+  theorem memchr_eq_none_iff (b : UInt8) (hay : ByteArray) (start stop : Nat)
+      (hsz : hay.size < USize.size) :
+      memchr b hay start stop = none ↔ ∀ j, start ≤ j → j < min stop hay.size → hay[j]! ≠ b := by sorry
+
+  theorem memchr2_eq_some_iff (b1 b2 : UInt8) (hay : ByteArray) (start stop i : Nat)
+      (hsz : hay.size < USize.size) :
+      memchr2 b1 b2 hay start stop = some i ↔
+        IsFirst (fun x => x == b1 || x == b2) hay start (min stop hay.size) i := by sorry
+
+  theorem memchr3_eq_some_iff (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i : Nat)
+      (hsz : hay.size < USize.size) :
+      memchr3 b1 b2 b3 hay start stop = some i ↔
+        IsFirst (fun x => x == b1 || x == b2 || x == b3) hay start (min stop hay.size) i := by sorry
+
+  theorem memrchr_eq_some_iff (b : UInt8) (hay : ByteArray) (start stop i : Nat)
+      (hsz : hay.size < USize.size) :
+      memrchr b hay start stop = some i ↔ IsLast (· == b) hay start (min stop hay.size) i := by sorry
+
+  theorem memrchr_eq_none_iff (b : UInt8) (hay : ByteArray) (start stop : Nat)
+      (hsz : hay.size < USize.size) :
+      memrchr b hay start stop = none ↔ ∀ j, start ≤ j → j < min stop hay.size → hay[j]! ≠ b := by sorry
+
+  theorem memrchr2_eq_some_iff (b1 b2 : UInt8) (hay : ByteArray) (start stop i : Nat)
+      (hsz : hay.size < USize.size) :
+      memrchr2 b1 b2 hay start stop = some i ↔
+        IsLast (fun x => x == b1 || x == b2) hay start (min stop hay.size) i := by sorry
+
+  theorem memrchr3_eq_some_iff (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i : Nat)
+      (hsz : hay.size < USize.size) :
+      memrchr3 b1 b2 b3 hay start stop = some i ↔
+        IsLast (fun x => x == b1 || x == b2 || x == b3) hay start (min stop hay.size) i := by sorry
+  ```
+- How:
+  1. The forward loop. This proof compiled in session 158 (with the loop as printed above):
+     ```lean
+     /-- The loop returns the first index in `[i, stop)` whose byte satisfies `p`, or `stop`. -/
+     theorem findByteFrom_spec (p : UInt8 → Bool) (hay : ByteArray) (stop : USize) (h : stop.toNat ≤ hay.size) :
+         ∀ (n : Nat) (i : USize), stop.toNat - i.toNat = n → i.toNat ≤ stop.toNat →
+           let r := findByteFrom p hay i stop h
+           i.toNat ≤ r.toNat ∧ r.toNat ≤ stop.toNat ∧ (r.toNat < stop.toNat → p hay[r.toNat]! = true) ∧
+             ∀ j, i.toNat ≤ j → j < r.toNat → p hay[j]! = false := by
+       intro n
+       induction n with
+       | zero =>
+         intro i hn hle
+         have hi : ¬ i < stop := by rw [USize.lt_iff_toNat_lt]; omega
+         rw [findByteFrom]; simp only [hi, dite_false]
+         refine ⟨hle, Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _), fun j h1 h2 => by omega⟩
+       | succ n ih =>
+         intro i hn hle
+         have hi : i < stop := by rw [USize.lt_iff_toNat_lt]; omega
+         have hlt := USize.lt_iff_toNat_lt.mp hi
+         rw [findByteFrom]; simp only [hi, dite_true]
+         have hs := toNat_succ_of_lt i stop hi
+         have hu := uget_eq hay i (Nat.lt_of_lt_of_le hlt h)
+         split
+         · next hp =>
+           refine ⟨Nat.le_refl _, hle, fun _ => by rw [← hu]; exact hp, fun j h1 h2 => by omega⟩
+         · next hp =>
+           obtain ⟨a, b, c, d⟩ := ih (i + 1) (by omega) (by omega)
+           refine ⟨by omega, b, c, fun j h1 h2 => ?_⟩
+           by_cases hj : j = i.toNat
+           · subst hj; rw [← hu]; simpa using hp
+           · exact d j (by omega) h2
+     ```
+  2. The reverse loop, the same way, by induction on `stop.toNat`: the result `r` of
+     `rfindByteFrom p hay start stop none h` is either `none` with no matching index in
+     `[start, stop)`, or an index in `[start, stop)` whose byte matches with none after it.
+     State it with the original `stop` passed as `none`, as `rfindByte` calls it.
+  3. `findByte` and `rfindByte`: `clamp` gives `stop' = min stop hay.size` and
+     `start' = min start stop'`; under `hsz`, `stop'.toUSize.toNat = stop'` and the same for
+     `start'` (`by simp [Nat.toUSize, Nat.mod_eq_of_lt ...]`), so the `if h :` holds and the
+     loop's result converts back. An empty range (`start ≥ stop'`) gives `none` on both sides.
+  4. The eight theorems: each function is `findByte` or `rfindByte` with its predicate.
+- Done when: the eight theorems are proved as printed, with axiom guards; the exhaustive check
+  is in suite `memchr` (at least 1,093 checks more); the two loops are total and the five
+  helpers public; the four commands pass; the benchmark gate holds.
+
+### P13.10 `[ ]` Lines: `LineStep.next` and `Lines.locate`
+- Depends on: P13.9.
+- `LineStep.next` is the loop of every line-by-line path of `Searcher/Core.lean`
+  (`for line in stepper.matches buf`), and `Lines.locate` turns the offset the matcher returns
+  into the line the fast path reports (`findByLineFast`). The theorems say the lines are lines:
+  not empty, no terminator inside, ending with a terminator or at the end.
+- Run first (rule 3): in suite `searcher-lines` (`Tests/SearcherLines.lean`), every haystack
+  over the terminator and one other byte of 0 to 8 bytes (511): `locate` for every offset in
+  the buffer, `next` for every `pos` and `end` in the buffer, against the right-hand sides below
+  as `Bool`s. Session 158: 37,886 comparisons with `count`'s (P13.11), 0 mismatches.
+- Statements, in `LeangrepProofs/Searcher/Lines.lean` (`namespace Leangrep.Searcher`,
+  `open Leangrep.Matcher`), the first three declarations of this block exactly (`count_eq` is
+  P13.11's):
+  ```lean
+  /-- `[s, e)` is a line of `bytes[.. stop]` for the terminator `t`: not empty, no terminator before
+  its last byte, and it ends with a terminator or at `stop`. -/
+  def IsLine (t : UInt8) (bytes : ByteArray) (stop s e : Nat) : Prop :=
+    s < e ∧ e ≤ stop ∧ (∀ j, s ≤ j → j + 1 < e → bytes[j]! ≠ t) ∧ (bytes[e - 1]! = t ∨ e = stop)
+
+  theorem LineStep.next_spec (st : LineStep) (bytes : ByteArray) (h : st.end ≤ bytes.size)
+      (hsz : bytes.size < USize.size) :
+      (st.next bytes = none ↔ st.end ≤ st.pos) ∧
+      (∀ s e st', st.next bytes = some ((s, e), st') →
+        s = st.pos ∧ IsLine st.lineTerm bytes st.end s e ∧ st' = { st with pos := e }) := by sorry
+
+  /-- `locate` on the zero-width range the fast path passes: the line that holds offset `i`. -/
+  theorem locate_zero_spec (bytes : ByteArray) (t : UInt8) (i : Nat) (hi : i < bytes.size)
+      (hsz : bytes.size < USize.size) :
+      let l := Lines.locate bytes t (Match.zero i)
+      l.start ≤ i ∧ i < l.end ∧ IsLine t bytes bytes.size l.start l.end ∧
+        (l.start = 0 ∨ bytes[l.start - 1]! = t) := by sorry
+
+  theorem count_eq (bytes : ByteArray) (t : UInt8) :
+      Lines.count bytes t = ((List.range bytes.size).filter fun i => bytes[i]! == t).length := by sorry
+  ```
+- How: unfold `LineStep.next` and case on `memchr`'s result with `memchr_eq_some_iff` and
+  `memchr_eq_none_iff` (P13.9). For `locate` with `Match.zero i`: the start is one past the last
+  terminator before `i` (`memrchr_eq_some_iff` on `[0, i)`), or 0; the `if` on
+  `bytes[range.end - 1]!` is false or leads to the same end, because a terminator at `i - 1`
+  makes the start `i`; the end is one past the first terminator at or after `i`, or the size.
+- No port change, so no benchmark gate.
+- Done when: `LineStep.next_spec` and `locate_zero_spec` are proved as printed, with axiom
+  guards; the check is in `searcher-lines`; `lake build`, `lake test`, `scripts/lint.sh` pass.
+
+### P13.11 `[ ]` Counting lines without the copy: `Lines.countRange`
+- Depends on: P13.10.
+- `Core.countLines` (`Searcher/Core.lean`) counts the terminators of `buf[lastLineCounted : upto]`
+  as `Lines.count (buf.extract ..) ..`: a copy, then `ByteArray.foldl` with a closure per byte.
+  `Lines.count` is 16 to 28% of the plain-literal cases with `-n` (session 158). Measured on
+  `one.txt` in 200-byte pieces: 8.3 ms for the copy and count, 4.7 ms for the loop below (4.2
+  against 5.0 on the whole file). A small gain; the task is here because the loop also gives
+  `count` a definition a proof can unfold (`ByteArray.foldl` has no lemmas in core).
+- Add to `Leangrep/Searcher/Lines.lean`, in `namespace Lines`, before `count`:
+  ```lean
+  /-- `acc` plus the number of bytes equal to `t` in `bytes[i : stop]`. -/
+  def countFrom (t : UInt8) (bytes : @& ByteArray) (i stop : USize) (h : stop.toNat ≤ bytes.size)
+      (acc : USize) : USize :=
+    if hi : i < stop then
+      let b := bytes.uget i (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hi) h)
+      countFrom t bytes (i + 1) stop h (if b == t then acc + 1 else acc)
+    else acc
+  termination_by stop.toNat - i.toNat
+  decreasing_by
+    have := toNat_succ_of_lt i stop hi
+    have := USize.lt_iff_toNat_lt.mp hi
+    omega
+
+  /-- The number of bytes equal to `t` in `bytes[start : stop]` (bounds clamped), without a copy. -/
+  def countRange (bytes : ByteArray) (t : UInt8) (start : Nat := 0) (stop : Nat := bytes.size) : Nat :=
+    let stop := min stop bytes.size
+    let start := min start stop
+    if h : stop.toUSize.toNat ≤ bytes.size then
+      (countFrom t bytes start.toUSize stop.toUSize h 0).toNat
+    else 0 -- unreachable: a `ByteArray`'s size fits in a `USize`
+  ```
+  (`toNat_succ_of_lt` of the proof library is not visible in `Leangrep`: put a `private theorem
+  toNat_succ_of_lt` above `countFrom`, with the text P13.6 prints for `RabinKarp.lean`.) Then define
+  `count bytes lineTerm := countRange bytes lineTerm`, and in `Core.countLines` replace
+  `Lines.count (buf.extract c.lastLineCounted upto) c.config.lineTerm.asByte` by
+  `Lines.countRange buf c.config.lineTerm.asByte c.lastLineCounted upto`. Search for other
+  callers that count an `extract` (`grep -rn 'Lines.count' Leangrep`) and treat them the same.
+- Run first: in `searcher-lines`, `countRange` against the right-hand side of `countRange_eq`
+  for every haystack of 0 to 8 bytes over the terminator and one other byte and every `start`
+  and `stop` in 0..10 (session 158: 61,831 comparisons, 0 mismatches); and `count` against
+  `count_eq`.
+- Statements, in `LeangrepProofs/Searcher/Lines.lean`: `count_eq` as P13.10 prints it, and
+  ```lean
+  theorem countRange_eq (bytes : ByteArray) (t : UInt8) (start stop : Nat) (hsz : bytes.size < USize.size) :
+      Lines.countRange bytes t start stop =
+        ((List.range (min stop bytes.size - start)).filter fun d => bytes[start + d]! == t).length
+  ```
+  How: `countFrom` by induction on `stop.toNat - i.toNat` (the `USize` pattern): its result is
+  `acc` plus the number of matching indices in `[i, stop)`, and does not wrap because that number
+  is at most `stop.toNat < USize.size`. `count_eq` is `countRange_eq` at `0` and `bytes.size`.
+- Benchmark gate (rule 7): `one_literal_word`, `one_dense`, `one_surrounding_words`,
+  `one_invert`, `out_invert_8m`, `tree_literal`, `tree_word`.
+- Done when: `countRange_eq` and `count_eq` are proved as printed, with axiom guards; the checks
+  are in `searcher-lines`; the four commands pass; the gate holds, and PROGRESS.md records the
+  change in the cases above (the expected gain is small: say what was measured).
+
+### P13.12 `[ ]` `memchr` through libc (waits for the user's answer to Q-21)
+- Depends on: P13.9, **and DECISIONS.md Q-21 answered yes** (part 1 lists SIMD as out of scope;
+  libc's `memchr` uses it inside). Until then this task is not unblocked: skip it.
+- If allowed: `@[extern]` implementations of `Memchr.memchr` and `Memchr.memrchr` (the FFI
+  policy of part 1: in `Leangrep/Memchr.lean` only, each keeping its Lean definition as its
+  body; the C goes in `c/` beside `leangrep_os.c`, built by `lakefile.lean` the same way).
+  The Lean body is then the specification P13.9 proved, and the one new assumption is that the
+  C function returns what the body returns: test it differentially in suite `memchr` (the
+  exhaustive check of P13.9 runs the compiled function; add haystacks of 0 to 300 bytes with
+  every alignment of `start`, so that libc's word and vector paths are reached). `memchr2`,
+  `memchr3` and their reverses have no libc counterpart: leave them.
+- Done when (written when Q-21 is answered: the answer may set conditions): the suite passes;
+  the four commands pass; `scripts/bench.sh -n 5` has `one_miss` at most 12 ms (18 today, of
+  which `memchr` is 9; provisional) and no case over 8% slower; `scripts/lint.sh` still allows
+  `@[extern]` only where CLAUDE.md says; TESTING.md and CLAUDE.md name the new C file.
+
+### P13.13 `[ ]` Prefilter contracts: the first lemma, and the tasks after it
+- Depends on: P13.4, P13.9.
+- PR-14 candidate 3. A prefilter has three kinds of caller, and each needs a different fact:
+  `Meta.Pre.search` returns the prefilter's span as the match, so it needs the exact
+  leftmost-first span; `PikeVM.searchLoop` and `Hybrid.Search.findFwdImp`/`fwdAfter` read only
+  `span.start`, so they need "no needle occurs before the candidate, and `none` means none
+  occurs" (false positives are harmless); grep-regex's inner-literal regex needs "a line that
+  matches contains a candidate", which `Core.findByLineFast` then confirms with the main regex.
+- These statements elaborate but **have not been run** (`open Leangrep.RegexAutomata
+  Leangrep.RegexAutomata.Util`):
+  ```lean
+  /-- A needle occurs in `hay` at `p`, inside `span`. -/
+  def OccursIn (needle hay : ByteArray) (span : Span) (p : Nat) : Prop :=
+    span.start ≤ p ∧ p + needle.size ≤ min span.end hay.size ∧ ∀ j, j < needle.size → hay[p + j]! = needle[j]!
+
+  /-- (a) Exact, for `Pre`: the span of the leftmost occurrence, and of the first needle there. -/
+  theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+      (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span) :
+      c.find hay span = some sp ↔
+        ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+          sp.end = sp.start + needles[id]!.size ∧
+          (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+          (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by sorry
+
+  /-- (b) Candidate, for `Core` (the PikeVM and the lazy DFA read only `sp.start`): no needle
+  occurs before the candidate, and `none` means no needle occurs at all. -/
+  theorem Choice.find_sound_skip (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+      (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span : Span) (p id : Nat)
+      (hid : id < needles.size) (hocc : OccursIn needles[id]! hay span p) :
+      ∃ sp, c.find hay span = some sp ∧ sp.start ≤ p := by sorry
+  ```
+- Do: (1) run both statements: an executable form in `automata-prefilter`, for every `Choice`
+  the suite builds (`memchr`, `memchr2`, `memchr3`, `memmem`, `byteSet`, `rabinKarp`), on its
+  fixed-seed inputs, with spans that start and end inside the haystack; a mismatch is rule 2.
+  (2) Prove the `.memchr` case of `find_exact` as its own lemma, `Choice.find_memchr_exact`
+  (from `memchr_eq_some_iff`; it needs `haystack.size < USize.size`, so the general statement
+  will need that hypothesis too: propose the amended statement, rule 1). (3) Write the tasks
+  that follow, each one `Choice` constructor or one caller: `.memchr2`/`.memchr3`, `.byteSet`
+  (`byteSetFind` is already total), `.rabinKarp` (from P13.4, and P13.7 once P13.8 is done),
+  `.memmem` relative to the hypothesis `Finder.find = memmem.findNaive` (Two-Way is not proved),
+  the two assembled theorems, and the soundness of `memmem.Prefilter.find` (the packed pair:
+  `partial`, to be made total; "a candidate is not after the first occurrence").
+- Done when: the executable check is in `automata-prefilter` and passes; `Choice.find_memchr_exact`
+  is proved, with its guard; the following tasks are written here with statements that
+  elaborate and were run; the proposal for the size hypothesis is in DECISIONS.md part 3.
+
+### P13.14 `[ ]` `meta`'s dispatch and fallback: the first theorem, and the tasks after it
+- Depends on: P13.2.
+- PR-14 candidate 4. `Meta.Core.search` (`Leangrep/RegexAutomata/Meta/Strategy.lean`) tries the
+  lazy DFA and, when it quits or gives up, runs the PikeVM on the original input and the cache
+  the lazy DFA left. The theorem: whatever the lazy DFA does, the result is the PikeVM's
+  (leftmost-first, D-022), and the cache stays valid. It is relative to two facts that stay
+  tested and are not proved (the lazy DFA agrees with the PikeVM when it answers; the PikeVM's
+  answer is the same on every valid cache), packed in `Hyp`. Cache validity must be explicit:
+  on a cache that is not the regex's the PikeVM panics (session 158).
+- This statement elaborates; its conclusion is what `automata-meta`'s 1,642 fixed-seed
+  comparisons check (`open Leangrep.RegexAutomata Leangrep.RegexAutomata.Meta`):
+  ```lean
+  /-- What the wiring theorem is relative to, for a set `Valid` of caches (those `createCache` of this
+  regex makes and its searches leave). Not proved today: the oracle suites check `agrees`. -/
+  structure Hyp (core : Core) (Valid : Cache → Prop) : Prop where
+    create : Valid core.createCache
+    hybrid_keeps : ∀ (h : Hybrid.Regex) (input : Input) (c : Cache), core.hybrid = some h → Valid c →
+      Valid ((Core.withHybrid (h.trySearch input)).run c).2
+    nofail_keeps : ∀ (input : Input) (c : Cache), Valid c → Valid ((core.searchNofail input).run c).2
+    /-- When the lazy DFA answers, it answers as the PikeVM does. -/
+    agrees : ∀ (h : Hybrid.Regex) (input : Input) (c : Cache) (m : Option Match), core.hybrid = some h →
+      Valid c → ((Core.withHybrid (h.trySearch input)).run c).1 = .ok m →
+      ((core.searchNofail input).run c).1 = m
+    /-- The PikeVM's answer does not depend on which valid cache it runs on (reuse across searches). -/
+    independent : ∀ (input : Input) (c c' : Cache), Valid c → Valid c' →
+      ((core.searchNofail input).run c).1 = ((core.searchNofail input).run c').1
+
+  /-- `search` returns the PikeVM's leftmost-first match whatever the lazy DFA does (it answers,
+  quits or gives up), and leaves a valid cache. -/
+  theorem Core.search_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp : Hyp core Valid)
+      (input : Input) (c : Cache) (hc : Valid c) :
+      ((core.search input).run c).1 = ((core.searchNofail input).run c).1 ∧
+        Valid ((core.search input).run c).2 := by sorry
+  ```
+- Do: (1) prove `Core.search_eq_nofail` in `LeangrepProofs/RegexAutomata/Meta/Strategy.lean`.
+  `Core.search` is a `do` block in `StateM Cache` with one `match`: unfold it
+  (`simp only [Core.search, bind, StateT.bind, StateT.run, ...]`), case on `core.hybrid`, then
+  on the result of `withHybrid (h.trySearch input)`: `.ok m` closes by `hyp.agrees`, `.error _`
+  by `hyp.independent` between the cache before and the cache `withHybrid` left
+  (`hyp.hybrid_keeps`). (2) Write the tasks for `searchHalf` and `isMatch` (the forward lazy DFA
+  alone: `Hyp` needs the same fields for `Hybrid.Regex.onForward (h.forward.trySearchFwd input)`)
+  and `searchSlots` (four outcomes; the capture search on the match's span), and one task for
+  the scan loop: `Hybrid.Search.scanFwd` (pure, `partial`) made total, and a version with
+  `USize` indices and inlined lookups proved equal to it (`scanFwd` with the two lookups it
+  calls is 37 to 55% of the lazy DFA cases, session 158; measure a prototype first, as P13.6's
+  history shows the form matters).
+- Done when: `Core.search_eq_nofail` is proved as printed, with its guard; the following tasks
+  are written here, their statements elaborated.
+
+### P13.15 `[ ]` Glob sets and gitignore precedence: the first lemma, and the tasks after it
+- Depends on: P13.5.
+- PR-14 candidate 5. `GlobSet.matchesCandidate` (`Leangrep/Globset.lean`) answers through seven
+  strategies (P12.10a, P12.10b) and must return exactly the indices of the globs that match,
+  sorted, each once; `Gitignore.matchedStripped` (`Leangrep/Ignore/Gitignore.lean`) then takes
+  the last one allowed on this kind of entry. The reference is one regex per glob, the
+  implementation before the strategies. A run in session 158 found the hypothesis the statement
+  needs: on a path whose last component is `..` the basename and extension strategies say no
+  where the regex says yes (16 of 3,280 comparisons; 0 of 3,034 without such paths). That is
+  Rust's behaviour too (`file_name` of such a path is `None`), and the walker never asks about
+  such a path, so it is a hypothesis, not a bug.
+- These statements elaborate; the first was run (40 globs by 40 paths, gitignore's options and
+  the defaults), the second was not (`open Leangrep.Globset Leangrep.Ignore`):
+  ```lean
+  /-- A per-glob reference predicate (today: the glob's own regex on the candidate's path). -/
+  def refMatch (g : Glob) (c : Candidate) : Bool :=
+    match newRegex g.re with
+    | .ok re => re.isMatch (.new c.path)
+    | .error _ => false
+
+  /-- The candidate must be built from its path (`basename` and `ext` are derived), and the path's
+  last component must not be `..`: `Pathutil.fileName` gives such a path no basename, so the
+  basename and extension strategies answer "no" where the glob's regex answers "yes" (run:
+  `**/..` and `*.` on `..`, `x/..`). The walker never asks about such a path. -/
+  theorem GlobSet.matchesCandidate_spec (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+      (p : ByteArray) (hp : (Candidate.fromBytes p).path.isEmpty ∨ (Pathutil.fileName (Candidate.fromBytes p).path).isSome) :
+      set.matchesCandidate (Candidate.fromBytes p) =
+        ((List.range globs.size).filter fun i => refMatch globs[i]! (Candidate.fromBytes p)).toArray := by sorry
+
+  /-- gitignore precedence only reads the index set: the last glob that matches and is allowed
+  on this kind of entry decides. -/
+  theorem Gitignore.matchedStripped_spec (gi : Gitignore) (path : String) (isDir : Bool) (hne : !gi.isEmpty) :
+      gi.matchedStripped path isDir =
+        match ((gi.set.matchesCandidate (.new path)).toList.reverse.find? fun i =>
+            !gi.globs[i]!.isOnlyDir || isDir) with
+        | none => .none
+        | some i => if gi.globs[i]!.isWhitelist then .whitelist gi.globs[i]! else .ignore gi.globs[i]! := by sorry
+  ```
+- Do: (1) port the run into suite `glob` (`Tests/Glob.lean`): the 40 globs and 40 paths of
+  session 158 are in `falsify/GlobCheck.lean` outside the repository; if that file is gone, any
+  list works that has literals, extensions, `**/x`, `**/x/y`, `x/**`, `x*`, `*x`,
+  `**/x/*.[ch]`, classes and alternates, and paths with and without directories, with empty
+  and dotted names, and three that end in `..`. Both the whole set and each glob alone, with
+  and without the `..` paths, the two counts recorded. (2) Run `matchedStripped_spec` in suite
+  `gitignore` (`Tests/Gitignore.lean`). (3) Prove
+  `Gitignore.matchedStripped_spec`. Its body is a `for` over `ms.reverse` with an early
+  `return`, which the fold pattern does not cover: try `Std.Do`'s `mvcgen`, or unfold `forIn`
+  on the array's list by induction; record which route works, for P13.16 and later tasks. Do
+  not rewrite `matchedStripped` to make the proof easier (rule 7). (4) Write the tasks for
+  `matchesCandidate_spec`. It cannot be proved against the regexes without a semantics of the
+  regex engine, so restate it relative to one hypothesis per strategy ("when
+  `MatchStrategy.new g` is `.literal lit`, the glob's regex matches a candidate exactly when its
+  path is `lit`", and so on for the seven), which the suite's run checks; what is then proved is
+  the bookkeeping: the maps, `prefixIds`/`suffixIds` (P13.5), the suffix strategy's `component`
+  form that files one index twice, the sort and the deduplication. `Array.qsort` has no lemmas
+  in core and `Array.mergeSort` has (`mergeSort_perm`, `pairwise_mergeSort`): propose the swap
+  in `matchesCandidate` if the proof needs it (same result on distinct numbers).
+- Done when: the two runs are in their suites and pass, with the counts in PROGRESS.md;
+  `Gitignore.matchedStripped_spec` is proved as printed, with its guard, or rule 2 was followed;
+  the route for loops with an early `return` is recorded in this phase's "Proof patterns"; the
+  following tasks are written here.
+
+### P13.16 `[ ]` Interval sets and UTF-8 sequences: the first lemma, and the tasks after it
+- Depends on: P13.15 (for the route through loops with `break` and `return`).
+- PR-14 candidate 7, Phase 13's original list. Interval sets (`Leangrep/RegexSyntax/Hir/Interval.lean`)
+  are under every character class; UTF-8 sequences (`Leangrep/RegexSyntax/Utf8.lean`) are how a
+  Unicode class becomes byte ranges in the NFA. Neither moves a benchmark; they are the base of
+  any later semantics of the HIR. The classes `Interval` and `Bound` carry no laws, so the
+  statements are for the two range types the port has. `Utf8Sequence.matches` tests a prefix
+  of its argument, and the statement says so.
+- These statements elaborate but **have not been run** (`open Leangrep.RegexSyntax.Hir`, and
+  `open Leangrep.RegexSyntax.Utf8` for the last):
+  ```lean
+  -- `Interval` and `Bound` are classes without laws, so the statements are for the two range types
+  -- the port has (`ClassBytesRange` over `UInt8`, `ClassUnicodeRange` over `Char`), not for any instance.
+
+  def MemB (s : IntervalSet ClassBytesRange) (x : UInt8) : Prop :=
+    ∃ r, r ∈ s.ranges.toList ∧ r.start ≤ x ∧ x ≤ r.end
+
+  def MemU (s : IntervalSet ClassUnicodeRange) (x : Char) : Prop :=
+    ∃ r, r ∈ s.ranges.toList ∧ r.start ≤ x ∧ x ≤ r.end
+
+  /-- Sorted, each range in order, and no two ranges overlapping or adjacent. -/
+  def CanonicalB (s : IntervalSet ClassBytesRange) : Prop :=
+    (∀ r, r ∈ s.ranges.toList → r.start ≤ r.end) ∧
+    ∀ k, k + 1 < s.ranges.size → s.ranges[k]!.end.toNat + 1 < s.ranges[k + 1]!.start.toNat
+
+  theorem new_canonical (rs : Array ClassBytesRange) : CanonicalB (IntervalSet.new rs) := by sorry
+  theorem mem_new (rs : Array ClassBytesRange) (x : UInt8) :
+      MemB (IntervalSet.new rs) x ↔ ∃ r, r ∈ rs.toList ∧ min r.start r.end ≤ x ∧ x ≤ max r.start r.end := by sorry
+  theorem mem_union (a b : IntervalSet ClassBytesRange) (ha : CanonicalB a) (hb : CanonicalB b) (x : UInt8) :
+      MemB (a.union b) x ↔ MemB a x ∨ MemB b x := by sorry
+  theorem mem_intersect (a b : IntervalSet ClassBytesRange) (ha : CanonicalB a) (hb : CanonicalB b) (x : UInt8) :
+      MemB (a.intersect b) x ↔ MemB a x ∧ MemB b x := by sorry
+  theorem mem_difference (a b : IntervalSet ClassBytesRange) (ha : CanonicalB a) (hb : CanonicalB b) (x : UInt8) :
+      MemB (a.difference b) x ↔ MemB a x ∧ ¬ MemB b x := by sorry
+  theorem mem_negate (a : IntervalSet ClassBytesRange) (ha : CanonicalB a) (x : UInt8) :
+      MemB a.negate x ↔ ¬ MemB a x := by sorry
+  /-- The `Char` set skips the surrogate gap: negation is within scalar values. -/
+  theorem mem_negate_unicode (a : IntervalSet ClassUnicodeRange) (x : Char) :
+      MemU a.negate x ↔ ¬ MemU a x := by sorry
+  /-- `Utf8Sequence.matches` tests a prefix of `bytes`, so the statement is about a prefix. -/
+  theorem toArray_matches_iff (lo hi : Char) (bytes : ByteArray) :
+      ((Utf8Sequences.new lo hi).toArray.any fun s => s.matches bytes) = true ↔
+        ∃ c : Char, lo ≤ c ∧ c ≤ hi ∧ c.utf8Size ≤ bytes.size ∧
+          bytes.extract 0 c.utf8Size = c.toString.toUTF8 := by sorry
+  ```
+- Do: (1) run them: in suite `syntax-interval`, sets of byte ranges from a fixed seed (ranges
+  with either bound first, overlapping, adjacent, empty sets, the full set), membership of every
+  byte on both sides of each `↔`, and `CanonicalB` of every result; in suite `syntax-utf8`,
+  `toArray_matches_iff` for ranges around the encoding lengths' borders (`0x7F`/`0x80`,
+  `0x7FF`/`0x800`, `0xFFFF`/`0x10000`, the surrogate gap) and byte strings of 1 to 5 bytes.
+  (2) Prove `mem_negate` for bytes (`negate` is three pushes and one `for` over `[1:rs.size]`
+  with no `break`: the fold pattern applies). (3) Write the tasks for the rest: `new_canonical`
+  and `mem_new` (through `canonicalize`: `qsort` has no lemmas, see P13.15), `mem_union`,
+  `mem_intersect`, `mem_difference` (loops with `break` and `continue`), the `Char` twins, and
+  `toArray_matches_iff` (`Utf8Sequences.next` is `partial`: its measure is the stack of ranges
+  still to split).
+- Done when: the runs are in the two suites and pass; `mem_negate` is proved as printed, with
+  its guard, or rule 2 was followed; the following tasks are written here.

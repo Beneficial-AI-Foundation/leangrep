@@ -9379,3 +9379,53 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Open problems: **the Rabin-Karp bug above** (wrong output for needle sets of 65 bytes and more). Q-19, Q-21, Q-22 open.
 - Stubs: none. Performance notes: "Several needles" extended.
 - Next: the user's answer to PR-14. Its milestone 1 (the `hash2pow` fix with a case) needs no other decision.
+
+### Session 158, continued: 2026-11-23: the user's answer (A-24); planning Phase 13
+
+- The user accepted the roadmap: "ok I like this, lets add it to the PLAN.md file so we can implement the theorems in separate
+  sessions. Make sure to be descriptive enough so another (weaker) agent can implement the phases correctly." Recorded as
+  DECISIONS.md **A-24** (PR-14 accepted; Q-22 read as answered yes, labelled as my reading; **Q-21 still open**); part 1's "no proofs
+  for now" reopened; D-020 amended (the proof library has no dependency until a task needs one).
+- Did: **PLAN.md Phase 13, P13.1 to P13.16**, with rules for every task of the phase (statements fixed, stop on a false one, run
+  before proving, nothing unfinished committed, an axiom guard per theorem, a broken proof is a failing test, the port edits a task
+  may make and their benchmark gate), the library's layout, the proof patterns found to work, and what is not planned. The Phases
+  table and the dependency paragraph are updated. No file under `Leangrep/`, `Tests/`, `testdata/` or `scripts/` changed: the
+  library is P13.2's to create.
+  - P13.1 the `hash2pow` fix, test first. P13.2 the library (`LeangrepProofs`, a default target), lint, the rolling-hash lemmas.
+    P13.3 `new_wf`/`newSuffix_wf`. P13.4 `findAt`/`matchAt` leftmost-first (`findFrom` made total). P13.5 `prefixIds`/`suffixIds`.
+    P13.6 the skip scan's code and tests, P13.7 its equality with `findAt`, P13.8 its use and the benchmark gate. P13.9 `memchr`'s
+    six functions total and specified. P13.10 `LineStep.next`, `Lines.locate`. P13.11 `Lines.countRange`. P13.12 `memchr` through
+    libc, waiting for Q-21. P13.13 to P13.16: one opening task each (a named lemma, a run of the statements, the tasks after it)
+    for the prefilter contracts, `meta`'s dispatch, glob sets with gitignore precedence, interval sets with UTF-8 sequences.
+- **Checked before it was written into the plan** (all outside the repository, `phase13-roadmap/`; each file compiles with
+  `lake env lean`, and the programs are linked against this build's objects):
+  - Every Lean block of the plan elaborates (`plan/PlanStatements.lean`, `pat/`, `count/Count.lean`, `sketch/Roadmap.lean`).
+    Proved there and printed in the plan with their proofs: the seven rolling-hash lemmas, `repeat_shift_eq_pow2` (the form P13.1
+    gives `hash2pow`), `verify_iff`, `hashRange_congr`, `nat_all_eq_true`, `uget_eq`, `toNat_succ_of_lt`, `findByteFrom_spec` (the
+    forward byte loop made total returns the first matching index), `new_eq` (the `for` loop of `RabinKarp.new` as a `List.foldl`),
+    and two inductions over `termination_by` definitions (`checkBucket.go`, a total `findFrom`). The total forms of
+    `findByteFrom`, `rfindByteFrom`, `findFrom`, `scanSet`, `findSkipFrom`, `checkGroup` and `countFrom` are accepted by Lean.
+  - Statements run against the code (`falsify/Falsify2.lean`): the fields of `WF` for `new` and `newSuffix`, `prefixIds` and
+    `suffixIds`: 760 needle sets, 389,120 comparisons, 0 mismatches; the six `memchr` functions against first and last index:
+    531,198 comparisons, 0; `Lines.count`, `locate` and `LineStep.next`: 37,886, 0. `findAtSkip` against `findAt`, both ways of
+    verifying a candidate: 38,709,000 comparisons, 0 (`proto/Proto.lean`). `countRange` against its statement: 61,831, 0.
+  - The case file of P13.1 (`rk/needles.sh`, run from the scratch copy with `scripts/difftest.sh FILE`): 31 cases, **13 fail on
+    this binary** (the long needle sets) and 18 pass.
+  - P13.1's fix (`hash2pow` as `Nat.repeat (fun h => h <<< 1) (hashLen - 1) 1`), given to searchers `new` had built
+    (`falsify/FalsifyFix.lean`): 0 mismatches of 1,800 at each of the 13 hash lengths, where 65, 66, 71 and 100 had about 1,220.
+- **The skip scan's form, measured** (kernel times on `one.txt`, best of 5, same matches as the rolling scan in every run):
+  always verifying by hash loses on two 60-byte needles of one common byte each (334.7 ms against 76.1); verifying needle by needle
+  never loses but is slower on short windows (49.0 ms against 27.8 on the 34-needle set). The plan's form verifies by hash up to a
+  hash length of 8 and needle by needle above, and builds no table above 64 needles: 6.7 ms (`-i Utf8Sequences`; rolling 75.8),
+  8.1 (alternation; 78.1), 26.6 (`-i` alternation; 96.5), 11.4 (`-i` of `fn`, `fo`, `fi`; 86.7), 19.1 (`-i` of `the`, `and`; 88.0),
+  79.3 (the two 60-byte needles; 77.4). **One loop that tests the byte and handles the candidate was twice slower** than a tight
+  inner scan with an outer loop (16.3 ms against 6.7): the plan prints the two-loop form.
+- Line counting: `Lines.count` of an `extract`, in 200-byte pieces over `one.txt`, 8.3 ms; a `USize` loop over the range, 4.7 ms
+  (whole file: 5.0 and 4.2). P13.11.
+- A `Meta.Cache` that is not the regex's makes the PikeVM panic, `Utf8Sequence.matches` tests a prefix, and the classes `Interval`
+  and `Bound` have no laws: the statements of P13.14 and P13.16 are written accordingly (PR-14, second commit).
+- Tests: `scripts/lint.sh`: `lint: ok`. `lake build`: `Build completed successfully (420 jobs).` (documents only; the binary's hash
+  is `034e030f4bebc72f` as before). `lake test` and `scripts/difftest.sh` not rerun: no source, test or case file changed.
+- Open problems: the Rabin-Karp bug (P13.1 fixes it). Q-19 and Q-21 open.
+- Stubs: none.
+- Next: **P13.1**.
