@@ -615,6 +615,14 @@ fn hybrid_dfa() {
             writeln!(out, "{}", hybrid_walk(&line, opts, wopts, &patterns)).unwrap();
             continue;
         }
+        if first == "search" {
+            // `search\t<options>\t<searches>\t<pattern>...`
+            let opts = fields.next().unwrap();
+            let searches = fields.next().unwrap();
+            let patterns: Vec<&str> = fields.collect();
+            writeln!(out, "{}", hybrid_search(&line, opts, searches, &patterns)).unwrap();
+            continue;
+        }
         let opts = first;
         let patterns: Vec<&str> = fields.collect();
         let (cfg, syn, th) = hybrid_options(opts, &line);
@@ -788,6 +796,106 @@ fn hybrid_walk(line: &str, opts: &str, wopts: &str, patterns: &[&str]) -> String
         json_str(wopts),
         ps.join(","),
         walks.join(",")
+    )
+}
+
+/// One `search` record of the `hybrid` subcommand (PLAN.md P17.3): build the lazy DFA, then run
+/// `try_search_fwd` or `try_search_rev` for each `;`-separated search on one cache. A search is
+/// comma-separated options:
+/// - `rev`: `try_search_rev` (default `try_search_fwd`);
+/// - `anch=yes` or `anch=<n>`: anchored, for all patterns or for pattern `n`;
+/// - `earliest`: `Input::earliest(true)`;
+/// - `span=<lo>..<hi>`: the span searched (default: from `win` to the end);
+/// - `win=<n>`: the haystack's logical start. Rust has no such thing, so the oracle searches
+///   the slice `hay[n..]` with the span moved back by `n`, and rebases the offset of the match or
+///   of the error by `n`; the port searches the whole haystack with `haystackStart = n`;
+/// - `hay=<hex>`: the haystack (kept for the searches after it that give none);
+/// - `reset`: `Cache::reset` before the search.
+/// The record has `searches` (the line's, joined by `;`) and, for each search, `match`
+/// (`[pattern, offset]` or null) or `error` (`kind` and the kind's fields), and `clears` and `mem`
+/// (the cache's clear count and `memory_usage` after the search: where a give-up of the port would
+/// differ, the memory counts show why).
+fn hybrid_search(line: &str, opts: &str, searches: &str, patterns: &[&str]) -> String {
+    use regex_automata::{hybrid::dfa::DFA, Anchored, Input, MatchErrorKind, PatternID};
+    let (cfg, syn, th) = hybrid_options(opts, line);
+    let ps: Vec<String> = patterns.iter().map(|p| json_str(p)).collect();
+    let dfa = match DFA::builder().configure(cfg).syntax(syn).thompson(th).build_many(patterns) {
+        Ok(dfa) => dfa,
+        Err(e) => {
+            return format!(
+                "{{\"search\":true,\"options\":{},\"searches\":{},\"patterns\":[{}],\"build_error\":{}}}",
+                json_str(opts),
+                json_str(searches),
+                ps.join(","),
+                json_str(&e.to_string())
+            );
+        }
+    };
+    let mut cache = dfa.create_cache();
+    let mut hay: Vec<u8> = vec![];
+    let mut results: Vec<String> = vec![];
+    for spec in searches.split(';') {
+        let (mut rev, mut anch, mut earliest, mut span, mut win, mut reset) =
+            (false, Anchored::No, false, None, 0usize, false);
+        for o in spec.split(',').filter(|o| *o != "-") {
+            let (k, v) = o.split_once('=').unwrap_or((o, ""));
+            match k {
+                "rev" => rev = true,
+                "anch" if v == "yes" => anch = Anchored::Yes,
+                "anch" => anch = Anchored::Pattern(PatternID::new(v.parse().unwrap()).unwrap()),
+                "earliest" => earliest = true,
+                "span" => {
+                    let (lo, hi) = v.split_once("..").unwrap();
+                    span = Some((lo.parse::<usize>().unwrap(), hi.parse::<usize>().unwrap()));
+                }
+                "win" => win = v.parse().unwrap(),
+                "hay" => hay = unhex(v),
+                "reset" => reset = true,
+                _ => panic!("{line}: unknown search option {o}"),
+            }
+        }
+        if reset {
+            dfa.reset_cache(&mut cache);
+        }
+        let (lo, hi) = span.unwrap_or((win, hay.len()));
+        let input = Input::new(&hay[win..]).span(lo - win..hi - win).anchored(anch).earliest(earliest);
+        let got = if rev { dfa.try_search_rev(&mut cache, &input) } else { dfa.try_search_fwd(&mut cache, &input) };
+        let body = match got {
+            Ok(None) => "\"match\":null".to_string(),
+            Ok(Some(hm)) => format!("\"match\":[{},{}]", hm.pattern().as_usize(), hm.offset() + win),
+            Err(e) => match e.kind() {
+                MatchErrorKind::Quit { byte, offset } => {
+                    format!("\"error\":{{\"kind\":\"quit\",\"byte\":{byte},\"offset\":{}}}", offset + win)
+                }
+                MatchErrorKind::GaveUp { offset } => {
+                    format!("\"error\":{{\"kind\":\"gave_up\",\"offset\":{}}}", offset + win)
+                }
+                MatchErrorKind::HaystackTooLong { len } => {
+                    format!("\"error\":{{\"kind\":\"haystack_too_long\",\"len\":{len}}}")
+                }
+                MatchErrorKind::UnsupportedAnchored { mode } => {
+                    let m = match mode {
+                        Anchored::Yes => "\"yes\"".to_string(),
+                        Anchored::No => "\"no\"".to_string(),
+                        Anchored::Pattern(pid) => pid.as_usize().to_string(),
+                    };
+                    format!("\"error\":{{\"kind\":\"unsupported_anchored\",\"mode\":{m}}}")
+                }
+                _ => panic!("{line}: a match error kind the oracle does not know"),
+            },
+        };
+        results.push(format!(
+            "{{{body},\"clears\":{},\"mem\":{}}}",
+            cache.clear_count(),
+            cache.memory_usage()
+        ));
+    }
+    format!(
+        "{{\"search\":true,\"options\":{},\"searches\":{},\"patterns\":[{}],\"results\":[{}]}}",
+        json_str(opts),
+        json_str(searches),
+        ps.join(","),
+        results.join(",")
     )
 }
 

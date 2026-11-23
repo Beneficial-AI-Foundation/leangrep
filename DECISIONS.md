@@ -1230,8 +1230,27 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   of the cache first (`get_state_builder`, `:2655`; the checks at `:2146`, `:2290`). So at the
   same capacity the port's cache can hold a few more states before it clears. No match
   depends on it (a clear loses no information and a give-up falls back). What can differ:
-  the offsets at which `too_many_cache_resets_cause_quit` gives up (P17.3 says how that is
-  handled), and state IDs after a clear (P17.2 compares IDs only without clears).
+  the offsets at which a search gives up, and state IDs after a clear (P17.2 compares IDs
+  only without clears).
+  **Traced in session 152 (P17.3)**, against 2,728 records of Rust's own searches
+  (`hybrid-search.jsonl`, 50,534 searches; the oracle prints Rust's `memory_usage` after each):
+  - `too_many_cache_resets_cause_quit` gives up at Rust's offsets, 24, 2, 26 and 13, exactly;
+  - 2,656 records agree on every answer and clear count, including caches that clear again and
+    again (`cap` 1,500 to 5,000, `maxclears` 1 and 2, `bytesper` 1 to 32);
+  - the other 72, all with a give-up policy, differ by one to three bytes of progress at most
+    (a later give-up, or none where Rust gave up). Every one of them agrees, answers and clear
+    counts, once the port's capacity is lowered by exactly **16 bytes**: Rust's `stack` Vec at
+    its first capacity (four 4-byte IDs, `Vec`'s smallest non-zero capacity for such elements),
+    which `add_state` finds in `memory_usage` because the scratch builder is out of the cache
+    at that moment. No record needs 32 or more (a closure deeper than four states would). So
+    the whole difference is that term, and the give-up logic, the progress bookkeeping
+    (`search_update`/`search_finish`) and the clearing agree with Rust's. The test accepts
+    exactly that difference and no other (`automata-hybrid-search`, `searchGolden`).
+  - Not done, and cheap if wanted: model the stack's capacity (the closure's deepest stack,
+    rounded up to a power of two, at least 4, kept for the life of the cache and by
+    `reset`) in `Cache.memoryUsage`, which would make the 72 agree without the test's 16-byte
+    allowance. It needs `Util.Determinize.epsilonClosure` to report its deepest stack, and
+    changes this decision, so it waits for a proposal.
 - **The prefilter branches of the search are ported** (`hybrid/search.rs:72-84`, `:233-262`,
   `prefilter_restart`), unlike the dense search's. Rust hands `Core`'s prefilter to the lazy
   DFA and specialises its start states; without that the cases that run on a prefilter and

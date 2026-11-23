@@ -456,6 +456,46 @@ exists while a new state does not fit, a `reset` onto a DFA with another stride 
 the `maxclears` and `bytesper` policies (with the search progress a loop would keep), and the
 start table.
 
+#### Searches: `hybrid-search.jsonl` (P17.3)
+
+The `hybrid` subcommand also reads `search` lines, from `scripts/hybrid-search-corpus.py` (the
+golden name is `hybrid-search`: `scripts/gen-golden.sh hybrid-search`). A line is
+`search\t<build options>\t<search>;<search>;...\t<pattern>\t<pattern>...`: one DFA and a chain
+of searches on one cache (the cache is what makes give-ups and clears repeatable). Build options
+are those of the walk lines. A search is comma-separated options: `rev` (`try_search_rev`),
+`anch=yes` or `anch=<n>`, `earliest`, `span=<lo>..<hi>`, `win=<n>` (the haystack's logical
+start: Rust has no such thing, so the oracle searches the slice `hay[n..]` with the span moved
+back by `n` and rebases the offset of the match or of the error by `n`; the port searches the
+whole haystack with `haystackStart = n`), `hay=<hex>` (kept for the searches after it) and
+`reset` (`Cache::reset` before the search). The oracle uses only the public API
+(`try_search_fwd`/`try_search_rev`, `MatchError::kind`). A record has `options`, `searches`
+(the line's, joined by `;`), `patterns` and `results`, one object per search: `match` (`[pattern,
+offset]` or null) or `error` (`kind` `quit` with `byte` and `offset`, `gave_up` with `offset`,
+`haystack_too_long`, `unsupported_anchored` with `mode`), and `clears` and `mem` (the cache's
+`clear_count` and `memory_usage` after the search). A DFA that does not build is `build_error`.
+2,728 records, 50,534 searches in the sections: every span of eight haystacks over sixteen
+patterns (look-around, several patterns, `all`, `each`, `specialize`, `noclasses`, `uwb`),
+forward and on a `reverse` DFA, unanchored and anchored, with and without window origins at
+the start, one before and halfway; empty spans inside multibyte encodings with UTF-8 mode on
+and off; a quit byte just outside each edge of an interior span, and Unicode word boundaries
+with non-ASCII bytes around; several patterns, `each`, a pattern out of range and anchored
+without `each`; give-up policies on the smallest cache (`maxclears=0`, every span of a
+haystack on one cache, a reset in the middle); and the efficiency policy on 400-byte
+haystacks and moderate capacities, where the bytes searched since the last clear decide
+whether a clear succeeds.
+
+`automata-hybrid-search` runs each record's chain on one port cache and compares every outcome
+(kind, byte, offset, pattern) and the clear count. It counts what the records cover, with a
+floor for each: misses, half-matches, a later pattern's match, errors of each kind, an interior
+span, a window origin strictly before the span, an empty span inside a multibyte character, a
+quit byte at start - 1, at the end and inside the span, a reverse give-up at an interior start
+and a forward one at an interior end, both directions. 2,656 records agree exactly. 72 records,
+all with `maxclears` or `bytesper`, agree only with Rust's stack term (D-031): Rust's
+`memory_usage` adds `stack.capacity() * 4` and the port's cache has no stack, so Rust's cache
+fills 16 bytes sooner (a `Vec` of 4 IDs, its smallest capacity). The test accepts a record whose
+port capacity lowered by exactly 16 bytes reproduces every answer and clear count, and fails
+any other difference.
+
 ### `graphemes.jsonl` (suite `bstr-grapheme`)
 
 Corpus: `scripts/grapheme-corpus.py`, one haystack in hex per line, built from the
@@ -573,16 +613,28 @@ The lazy DFA (`hybrid/`) is checked four ways, one per task:
     each match state's patterns; or the start error's `Display`. A window is recorded as
     the walk of the sliced haystack. A walk starts on a new cache; a line may chain a second
     haystack on the same cache, with or without `Cache::reset` between them.
+  - search records (P17.3, done in session 152; file `hybrid-search.jsonl`, section 3): a build
+    line with a chain of searches on one cache gives Rust's answer to each (a miss, a half-match,
+    or a quit, give-up or anchored-mode error with its offset), rebased for a window.
   - IDs are compared only for walks that never clear the cache: when it clears depends on a
     memory count with one approximate term (D-031). Walks at the minimum capacity compare,
     at every position, whether the state is a match, dead or quit state and its patterns.
-- The dense DFA as an in-tree oracle (P17.3): for the lines of `dfa-corpus.txt` both engines
-  build, `try_search_fwd` and `try_search_rev` of the lazy DFA must equal the dense DFA's
-  (P16.1), result or error text, on the spans `dfa-search-corpus.py` uses, with and without a
-  window (`Input.haystackStart`), and again at the minimum cache capacity. Rust's
-  `tests/hybrid/api.rs` and the doc examples of `hybrid/dfa.rs` are ported into the same
-  suite; `too_many_cache_resets_cause_quit` asserts Rust's give-up offsets (24, 2, 26, 13),
-  and PLAN.md P17.3 says what a difference must be traced to before it may be recorded.
+- The dense DFA as an in-tree oracle (P17.3, done in session 152; `Tests/AutomataHybridSearch.lean`):
+  for the lines of `dfa-corpus.txt` both engines build, `try_search_fwd` and `try_search_rev`
+  of the lazy DFA equal the dense DFA's (P16.1), result or error text, on 28 haystacks (those
+  of `dfa-search-corpus.py`, more, and each line's own patterns), over every span the dense
+  corpus uses, earliest and not, unanchored and anchored (the modes the dense start kind
+  supports), with and without a window origin (`Input.haystackStart`), and again at the minimum
+  capacity (`cap=0 skipcheck`; the cache cleared on 91 lines). `minimize` and `accelerate` are
+  left off the dense DFA (they change its table, not its language), which makes 176 lines the
+  same DFA as an earlier one: 219 distinct DFAs, 2.8 million searches. Six lines do not build
+  on both sides (a size limit; a Unicode word boundary without `uwb`). Rust's
+  `tests/hybrid/api.rs` and the doc examples of `hybrid/dfa.rs` and `id.rs` are ported into the
+  same suite; `too_many_cache_resets_cause_quit` asserts Rust's give-up offsets (24, 2, 26,
+  13), which the port gives exactly. The prefilter branches: with a prefilter from the prefix
+  literals the forward search equals the search without one (41 patterns, 11 with look-around
+  in the prefix), and a prefilter looking for another needle than the pattern's pins the places
+  where it is consulted, with expected results traced by hand against `search.rs`.
 - Regex suite engines (P17.4; section 2), one per test of `tests/hybrid/suite.rs`:
   `hybrid-default`, `hybrid-prefilter`, `hybrid-starts_for_each_pattern`,
   `hybrid-specialize_start_states`, `hybrid-no_byte_classes`, `hybrid-no_cache_clearing`

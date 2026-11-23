@@ -1,0 +1,280 @@
+import Leangrep.RegexAutomata.Hybrid.Dfa
+import Leangrep.RegexAutomata.Util.Empty
+
+/-!
+Port of `regex-automata-0.4.15/src/hybrid/search.rs` (`find_fwd`, `find_rev`, `init_fwd`,
+`init_rev`, `eoi_fwd`, `eoi_rev`, `prefilter_restart`, `gave_up`), and the two searches of
+`hybrid::dfa::DFA` (`hybrid/dfa.rs`: `try_search_fwd` `:589`, `try_search_rev` `:790`), which
+live here, in namespace `DFA`, because they need `find_fwd` and `find_rev` (as in
+`Dfa/Search.lean`). Not ported: the overlapping searches (D-031).
+
+Deliberate differences from Rust:
+- `find_fwd_imp` and `find_rev_imp` unroll their inner loop four times; here one transition is
+  made per step (`scanFwd` and `scanRev`, pure functions of the cache that follow the table
+  while the state is untagged and the transition known). The states visited and the result
+  are the same. So is the search progress the cache keeps for `try_clear_cache`: Rust calls
+  `search_update` only before a `next_state` (in a tagged state, or for a transition the
+  unrolled loop found unknown) and so does the port, immediately before each call of
+  `DFA.nextState` and nowhere else; `search_start` and `search_finish` are where Rust has
+  them (none on a path that returns an error, and none when a prefilter finds nothing before
+  the search begins).
+- The searches run in `LazyM MatchError` (`ExceptT MatchError (StateM Cache)`): a give-up or
+  a quit returns the cache the search built, as Rust's `&mut Cache` does (D-031).
+- `earliest` is a run-time argument (Rust passes a constant to get two copies of the loop).
+- Reverse searches honour `Input.haystackStart` (P12R.3, as `Dfa/Search.lean`): the end of
+  input of a reverse search is the window's start, `eoiRev` reports a match there at that
+  offset, and a quit byte before the span is a position in the backing array.
+- The prefilter is the one in the DFA's `Config` (Rust's `get_prefilter`), as in Rust.
+- Rust's debug assertions are not ported. Its unreachable case, an unknown ID after a
+  transition was computed, is a panic that says why.
+-/
+namespace Leangrep.RegexAutomata.Hybrid
+
+namespace Search
+
+/-- `gave_up`. -/
+def gaveUp (offset : Nat) : MatchError := MatchError.gaveUp offset
+
+/-- `dfa.next_state(cache, sid, byte).map_err(|_| gave_up(at))`. -/
+def step (dfa : DFA) (sid : LazyStateID) (byte : UInt8) («at» : Nat) :
+    LazyM MatchError LazyStateID :=
+  ExceptT.adapt (fun _ => gaveUp «at») (dfa.nextState sid byte)
+
+/-- `init_fwd`. -/
+def initFwd (dfa : DFA) (input : Input) : LazyM MatchError LazyStateID :=
+  dfa.startStateForward input
+
+/-- `init_rev`. -/
+def initRev (dfa : DFA) (input : Input) : LazyM MatchError LazyStateID :=
+  dfa.startStateReverse input
+
+/-- `eoi_fwd`: one more transition, on the byte after the span or on end of input. -/
+def eoiFwd (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) :
+    LazyM MatchError (LazyStateID × Option HalfMatch) := do
+  let sp := input.getSpan
+  let hay := input.haystack
+  if h : sp.end < hay.size then
+    let b := hay[sp.end]
+    let sid ← step dfa sid b sp.end
+    if sid.isMatch then
+      return (sid, some (HalfMatch.new (dfa.matchPattern (← get) sid 0) sp.end))
+    else if sid.isQuit then
+      throw (MatchError.quit b sp.end)
+    return (sid, mat)
+  else
+    let sid ← ExceptT.adapt (fun _ => gaveUp hay.size) (dfa.nextEoiState sid)
+    if sid.isMatch then
+      return (sid, some (HalfMatch.new (dfa.matchPattern (← get) sid 0) hay.size))
+    -- The end-of-input transition never leads to a quit state.
+    return (sid, mat)
+
+/-- `eoi_rev`: one more transition, on the byte before the span or on end of input. The end
+of input is the logical start of the haystack, `input.haystackStart` (P12R.3; 0 in Rust). -/
+def eoiRev (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) :
+    LazyM MatchError (LazyStateID × Option HalfMatch) := do
+  let sp := input.getSpan
+  if sp.start > input.haystackStart then
+    let byte := input.haystack[sp.start - 1]!
+    let sid ← step dfa sid byte sp.start
+    if sid.isMatch then
+      return (sid, some (HalfMatch.new (dfa.matchPattern (← get) sid 0) sp.start))
+    else if sid.isQuit then
+      throw (MatchError.quit byte (sp.start - 1))
+    return (sid, mat)
+  else
+    let sid ← ExceptT.adapt (fun _ => gaveUp sp.start) (dfa.nextEoiState sid)
+    if sid.isMatch then
+      return (sid, some (HalfMatch.new (dfa.matchPattern (← get) sid 0) input.haystackStart))
+    return (sid, mat)
+
+/-- `prefilter_restart`: the start state of a search that begins at `«at»`, for a pattern
+whose start state depends on the byte before the start (look-around in its prefix). It is
+always correct to call this and not always necessary: with no such look-around the one start
+state serves every position. -/
+def prefilterRestart (dfa : DFA) (input : Input) («at» : Nat) : LazyM MatchError LazyStateID :=
+  initFwd dfa (input.setStart «at»)
+
+/-- Where `scanFwd` or `scanRev` stopped. With `stopped`, the transition from `prev` on the
+byte at `pos` gave the tagged (possibly unknown) `next`. Without it the span ran out: `pos` is
+the end of a forward scan and the start of a reverse one, and `next` is the untagged state
+after the last byte. -/
+structure Scan where
+  pos : Nat
+  prev : LazyStateID
+  next : LazyStateID
+  stopped : Bool
+  deriving Inhabited
+
+/-- Follow the table forward from `pos` while the state is untagged and its transition is
+known: the part of `find_fwd_imp`'s unrolled loop that needs no write to the cache. -/
+partial def scanFwd (dfa : DFA) (cache : @& Cache) (hay : @& ByteArray) (stop : Nat)
+    (pos : Nat) (sid : LazyStateID) : Scan :=
+  if pos < stop then
+    let nxt := dfa.nextStateUntagged cache sid hay[pos]!
+    if nxt.isTagged then { pos, prev := sid, next := nxt, stopped := true }
+    else scanFwd dfa cache hay stop (pos + 1) nxt
+  else { pos, prev := sid, next := sid, stopped := false }
+
+/-- `scanFwd`, backward from `pos` down to `lo`. -/
+partial def scanRev (dfa : DFA) (cache : @& Cache) (hay : @& ByteArray) (lo : Nat)
+    (pos : Nat) (sid : LazyStateID) : Scan :=
+  let nxt := dfa.nextStateUntagged cache sid hay[pos]!
+  if nxt.isTagged then { pos, prev := sid, next := nxt, stopped := true }
+  else if pos == lo then { pos, prev := sid, next := nxt, stopped := false }
+  else scanRev dfa cache hay lo (pos - 1) nxt
+
+/-- `find_fwd_imp`: with `pre`, the prefilter runs once before the loop and again each time
+the search is in a start state (a start state is tagged only under
+`specialize_start_states`). -/
+def findFwdImp (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest : Bool) :
+    LazyM MatchError (Option HalfMatch) := do
+  let hay := input.haystack
+  -- See `prefilterRestart`.
+  let universalStart := dfa.nfa.lookSetPrefixAny.isEmpty
+  let mut mat : Option HalfMatch := none
+  let mut sid ← initFwd dfa input
+  let mut «at» := input.start
+  if let some pre := pre then
+    match pre.find hay ⟨«at», input.end⟩ with
+    | none => return mat
+    | some span =>
+      «at» := span.start
+      if !universalStart then
+        sid ← prefilterRestart dfa input «at»
+  Cache.searchStart «at»
+  while «at» < input.end do
+    if sid.isTagged then
+      Cache.searchUpdate «at»
+      sid ← step dfa sid hay[«at»]! «at»
+    else
+      let scan := scanFwd dfa (← get) hay input.end «at» sid
+      «at» := scan.pos
+      if !scan.stopped then
+        sid := scan.next
+        break
+      if scan.next.isUnknown then
+        -- A transition never taken: compute it (and cache it).
+        Cache.searchUpdate «at»
+        sid ← step dfa scan.prev hay[«at»]! «at»
+      else
+        sid := scan.next
+    if sid.isTagged then
+      if sid.isStart then
+        if let some pre := pre then
+          match pre.find hay ⟨«at», input.end⟩ with
+          | none =>
+            Cache.searchFinish input.end
+            return mat
+          | some span =>
+            -- Jump to the candidate and skip the `at += 1` below, but only if the prefilter
+            -- made progress: a start state with a self-loop would otherwise never advance.
+            if span.start > «at» then
+              «at» := span.start
+              if !universalStart then
+                sid ← prefilterRestart dfa input «at»
+              continue
+      else if sid.isMatch then
+        -- Matches are delayed by one byte, so `at` is already the exclusive end of the match.
+        mat := some (HalfMatch.new (dfa.matchPattern (← get) sid 0) «at»)
+        if earliest then
+          Cache.searchFinish «at»
+          return mat
+      else if sid.isDead then
+        Cache.searchFinish «at»
+        return mat
+      else if sid.isQuit then
+        Cache.searchFinish «at»
+        throw (MatchError.quit hay[«at»]! «at»)
+      else
+        panic! "sid being unknown is a bug" -- unreachable: an unknown transition was computed above
+    «at» := «at» + 1
+  let (_, last) ← eoiFwd dfa input sid mat
+  Cache.searchFinish input.end
+  return last
+
+/-- `find_fwd`: the end of the leftmost match (or the earliest one seen), if any. An anchored
+search has no prefilter. -/
+def findFwd (dfa : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) :=
+  if input.isDone then pure none
+  else
+    let pre := if input.getAnchored.isAnchored then none else dfa.config.getPrefilter
+    findFwdImp dfa input pre input.getEarliest
+
+/-- `find_rev_imp`. -/
+def findRevImp (dfa : DFA) (input : Input) (earliest : Bool) :
+    LazyM MatchError (Option HalfMatch) := do
+  let hay := input.haystack
+  let mut mat : Option HalfMatch := none
+  let mut sid ← initRev dfa input
+  -- The loop below cannot search an empty span.
+  if input.start == input.end then
+    return (← eoiRev dfa input sid mat).2
+  let mut «at» := input.end - 1
+  Cache.searchStart «at»
+  repeat
+    if sid.isTagged then
+      Cache.searchUpdate «at»
+      sid ← step dfa sid hay[«at»]! «at»
+    else
+      let scan := scanRev dfa (← get) hay input.start «at» sid
+      «at» := scan.pos
+      if !scan.stopped then
+        sid := scan.next
+        break
+      if scan.next.isUnknown then
+        Cache.searchUpdate «at»
+        sid ← step dfa scan.prev hay[«at»]! «at»
+      else
+        sid := scan.next
+    if sid.isTagged then
+      if sid.isStart then
+        pure ()
+      else if sid.isMatch then
+        -- The start of a match is inclusive: one past the byte just read.
+        mat := some (HalfMatch.new (dfa.matchPattern (← get) sid 0) («at» + 1))
+        if earliest then
+          Cache.searchFinish «at»
+          return mat
+      else if sid.isDead then
+        Cache.searchFinish «at»
+        return mat
+      else if sid.isQuit then
+        Cache.searchFinish «at»
+        throw (MatchError.quit hay[«at»]! «at»)
+      else
+        panic! "sid being unknown is a bug" -- unreachable: an unknown transition was computed above
+    if «at» == input.start then break
+    «at» := «at» - 1
+  Cache.searchFinish input.start
+  return (← eoiRev dfa input sid mat).2
+
+/-- `find_rev`: the start of the leftmost match found going backwards, if any. -/
+def findRev (dfa : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) :=
+  if input.isDone then pure none
+  else findRevImp dfa input input.getEarliest
+
+end Search
+
+namespace DFA
+
+/-- `try_search_fwd`: the end of a match, skipping empty matches that split a code point when
+the NFA is in UTF-8 mode and can match the empty string. Errors: a quit byte, a give-up, an
+anchored mode the DFA does not support. The cache is returned by `LazyM.runOn` either way. -/
+def trySearchFwd (self : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) := do
+  let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
+  let some hm ← Search.findFwd self input | return none
+  if !utf8empty then return some hm
+  Util.Empty.skipSplitsFwd (m := StateM Cache) input hm hm.offset fun input => do
+    return (← Search.findFwd self input).map fun hm => (hm, hm.offset)
+
+/-- `try_search_rev`: the start of a match, searching backwards from the end of the span. -/
+def trySearchRev (self : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) := do
+  let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
+  let some hm ← Search.findRev self input | return none
+  if !utf8empty then return some hm
+  Util.Empty.skipSplitsRev (m := StateM Cache) input hm hm.offset fun input => do
+    return (← Search.findRev self input).map fun hm => (hm, hm.offset)
+
+end DFA
+
+end Leangrep.RegexAutomata.Hybrid

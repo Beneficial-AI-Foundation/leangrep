@@ -4429,7 +4429,7 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
     fixed. Reset a populated cache onto a DFA with a different stride and pattern count.
     Compare its start states, transitions, matches and clear count with a fresh cache for it.
 
-### P17.3 `[ ]` Lazy DFA: the forward and reverse searches
+### P17.3 `[x]` Lazy DFA: the forward and reverse searches
 - Depends on: P17.2, P12.5 (prefilters)
 - Rust: `hybrid/search.rs`: `find_fwd` (`:13`), `find_fwd_imp` (`:50`), `find_rev` (`:296`),
   `find_rev_imp` (`:312`), `init_fwd`, `init_rev`, `eoi_fwd`, `eoi_rev` (`:667-763`),
@@ -4461,6 +4461,19 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
     in the backing array.
   - Errors: a `CacheError` from `next_state` becomes `MatchError.gaveUp` at the current
     position; a quit state becomes `MatchError.quit` with the byte and its offset.
+- Done (session 152). Where it differs from the text above: the tests are their own suite,
+  `automata-hybrid-search` (`Tests/AutomataHybridSearch.lean`), which `lake test -- automata-hybrid`
+  runs with `automata-hybrid` (a name that starts with the prefix). The oracle's records are a
+  third kind of line of its `hybrid` subcommand, `search`, fed by
+  `scripts/hybrid-search-corpus.py` into `testdata/golden/hybrid-search.jsonl`
+  (`scripts/gen-golden.sh hybrid-search`; TESTING.md section 3): 2,728 records, 50,534
+  searches, a record being one DFA and a chain of searches on one cache. The doc example of
+  `LazyStateID` (`id.rs:59`, a search loop written with the DFA's primitives) is ported too:
+  PORT_MAP.md had it waiting for this task. `too_many_cache_resets_cause_quit` gives Rust's
+  offsets (24, 2, 26, 13) exactly. 72 of the 2,728 records, all with `maxclears` or `bytesper`,
+  differ from Rust unless the port's capacity is lowered by 16 bytes: Rust's `stack` Vec at its
+  first capacity (4 IDs). That is the stack-capacity term of P17.2, traced and recorded in
+  D-031 (the oracle's `mem` field is Rust's `memory_usage` after each search).
 - Done when: `lake test -- automata-hybrid` passes with 0 failed and
   - `quit_fwd` (its first assertion; the second is an overlapping search), `quit_rev` and
     `unicode_word_implicitly_works` of `tests/hybrid/api.rs` and `heuristic_unicode_reverse`

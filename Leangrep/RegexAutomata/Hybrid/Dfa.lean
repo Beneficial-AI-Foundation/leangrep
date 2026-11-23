@@ -332,8 +332,10 @@ namespace Cache
 
 /-- `memory_usage`, with 0 for the two terms the port has no cache for (see the header). -/
 -- ponytail: no `stack.capacity()` or scratch-builder term (Rust adds both), so the port clears a
--- few states later than Rust at the same capacity (D-031); add them if a test needs Rust's
--- clear points, which would mean keeping the stack and the builder in the cache.
+-- few states later than Rust at the same capacity: by 16 bytes in every case of P17.3's 2,728
+-- oracle records (a stack of four IDs; D-031 has the trace). Keep the stack's capacity in the
+-- cache (the deepest closure, rounded up to a power of two, at least 4) if a test needs Rust's
+-- clear points exactly.
 def memoryUsage (self : Cache) : Nat :=
   self.trans.size * ID_SIZE
   + self.starts.size * ID_SIZE

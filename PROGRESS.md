@@ -8363,3 +8363,88 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   (`Cache.memoryUsage`: no stack or scratch-builder term).
 - Next: **P17.3** (the forward and reverse searches, with the prefilter branches), then P17.4.
   P17.6a and P17.6b need nothing from P17.1 to P17.4 and may run beside them in a worktree.
+
+
+### Session 152: 2026-11-23: P17.3 Lazy DFA: the forward and reverse searches
+
+- Picked P17.3 (the first `[ ]` in file order whose dependencies are done).
+- Did:
+  - `Leangrep/RegexAutomata/Hybrid/Search.lean` (imported by `Leangrep.lean`): `find_fwd`,
+    `find_rev`, `init_*`, `eoi_*`, `prefilter_restart`, `gave_up`, and `try_search_fwd`/
+    `try_search_rev` in namespace `DFA` (through `Util.Empty.skipSplits*`, with `m := StateM Cache`).
+    One transition per step: `scanFwd`/`scanRev` are pure functions of the cache that follow the
+    table while the state is untagged and the transition known; only `DFA.nextState` and the
+    bookkeeping run in `LazyM`. `search_update` is called immediately before each `next_state` and
+    nowhere else; `search_start`/`_finish` where Rust has them (none on an error path, none when
+    the prefilter finds nothing before the loop). The prefilter branches are ported
+    (`prefilterRestart`, the in-loop jump only on progress). A give-up or a quit returns the cache.
+  - Oracle: a third line kind of the `hybrid` subcommand, `search` (a DFA and a chain of searches
+    on one cache; options `rev`, `anch`, `earliest`, `span`, `win`, `hay`, `reset`), public API
+    only; a window is the slice `hay[win..]` with the span moved back and the result's and the
+    error's offset rebased. Generator `scripts/hybrid-search-corpus.py`, golden
+    `testdata/golden/hybrid-search.jsonl` (2,728 records, 50,534 searches; `scripts/gen-golden.sh
+    hybrid-search`; TESTING.md section 3).
+  - `Tests/AutomataHybridSearch.lean`, suite `automata-hybrid-search` (registered in
+    `Tests/Main.lean`; `lake test -- automata-hybrid` runs it with `automata-hybrid`): the tests
+    of `api.rs` (`quit_fwd` first assertion, `quit_rev`, `unicode_word_implicitly_works`,
+    `too_many_cache_resets_cause_quit` on one cache: 24, 2, 26, 13 exactly) and of `dfa.rs`
+    (`heuristic_unicode_reverse`); the doc examples of `try_search_fwd`, `try_search_rev` (both
+    UTF-8 modes), `unicode_word_boundary`, `quit`, `cache_capacity` (`\p{L}{1000}` at 100 MB)
+    and `minimum_cache_clear_count`, and of `LazyStateID` (`id.rs`, a search loop on the
+    primitives, which PORT_MAP.md had waiting for this task); the dense DFA as an oracle
+    (below); the prefilter tests (below); Rust's answers (`searchGolden`).
+- Dense differential: for each line of `scripts/dfa-corpus.txt` that both engines build,
+  `try_search_fwd` and `try_search_rev` of the lazy DFA equal the dense DFA's on 28 haystacks
+  (all of `dfa-search-corpus.py`'s and more, and each line's patterns), every span, earliest and
+  not, unanchored and anchored, with window origins, and on the smallest cache: 219 distinct DFAs
+  (176 more lines are the same DFA once `minimize` and `accelerate` are left off), 2,839,332
+  searches agree (493,972 matches, 1,750,342 misses, 18,230 quit errors), 91 lines whose smallest
+  cache cleared; 6 lines are skipped (dense size limits; a Unicode word boundary without `uwb`).
+  Dense builds are 50 s of this suite's 70.
+- Prefilter: 41 patterns with a prefilter from the prefix literals and `specialize_start_states`
+  (11 with look-around in the prefix: `\bfoo`, `(?m)^foo`, ...), forward searches equal those
+  without one over 43,870 searches (spans, windows, anchored); the prefilter left transitions
+  unknown in 646 of 779 whole-haystack runs (it was consulted). A prefilter that looks for
+  another needle (`foo` with `x`) pins each branch with results traced by hand against
+  `search.rs`: no candidate before the loop, a candidate at the current byte, a candidate that
+  skips a match, the jump in the loop, no candidate in the loop, an anchored search, an empty
+  span; `(?-u)\bfoo` on `xfoo foo` needs the restart.
+- The stack term (D-031), traced as the PLAN asked: 2,656 of the 2,728 records agree on every
+  answer and clear count. The other 72 (all with `maxclears` or `bytesper`) differ by 1 to 3
+  bytes of progress, and every one agrees once the port's capacity is lowered by exactly 16
+  bytes: Rust's `stack` Vec at its first capacity (4 IDs). The test accepts exactly that and
+  nothing else. D-031 has the trace and the cheap exact fix (model the stack's capacity),
+  which needs a proposal.
+- Mutation checks (not kept): no in-loop prefilter consult (2 failed); no prefilter restart (12);
+  the reverse end of input ignoring the window origin (several records); the reverse match
+  offset without `+ 1` (the doc examples, the dense differential and the records);
+  `search_update` removed everywhere: **not caught** by the first corpus (its haystacks are too
+  short to tell the efficiency threshold from "always too few bytes"), which is why the corpus
+  has the long-haystack `bytesper` section (7); with it, 6 records fail.
+- Facts worth keeping:
+  - The in-loop prefilter call is `find` from `at`, the byte just consumed, as in Rust (the state
+    is the one after `at`); with a prefilter that always finds the current byte the search still
+    advances.
+  - Warm scan: `[A-Z]+Error` over 8 MB of text: 35 ms cold and warm (about 4 ns a byte), no
+    copy of the cache per step. A figure for P17.5, not a measurement of `meta`.
+  - A first draft of the lying-prefilter expectations was wrong by hand-tracing (the in-loop
+    candidate search starts at the consumed byte); the final ones are traced against the loop and
+    match the port, with no change to the port.
+- Not done / deviations: the overlapping searches (D-031). `earliest` is a run-time argument.
+  The suite takes about 70 s (`lake test -- automata-hybrid`).
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (406 jobs).`
+  - `lake test`: 54 suites, 488,252 passed, 0 failed, 3,083 skipped (summed from the printed lines;
+    +5,913 against session 151's 482,339, all the new suite `automata-hybrid-search`: 5,913 passed,
+    0 failed, 0 skipped; `automata-hybrid` unchanged at 9,119). The shell wrapper of this run did
+    not capture `lake test`'s exit status; every suite line printed 0 failed and there is no
+    `FAIL` line.
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2730 passed, 0 failed` (unchanged: nothing in `leangrep` uses the lazy DFA yet).
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. The 72 give-up records need the 16-byte allowance until the stack's
+  capacity is modelled (D-031, which says what that takes). Q-19 is still open; nothing waits on it.
+- Stubs: none. Performance notes: none added. `-- ponytail:` markers added: none (the one on
+  `Cache.memoryUsage` now says what P17.3 measured).
+- Next: **P17.4** (the two-DFA regex and the seven `hybrid-*` suite engines). P17.6a and P17.6b
+  need nothing from P17.1 to P17.4 and may run beside it in a worktree; then P17.5.
