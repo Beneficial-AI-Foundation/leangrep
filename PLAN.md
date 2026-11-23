@@ -4669,7 +4669,7 @@ module's header (rule 5).
   Markers added: 6 (listed in PROGRESS.md session 154). `Searcher/Api.lean` and `Printer/Api.lean`
   changed by the binder `Cache` only.
 
-### P17.6b `[ ]` The searcher, the printers and the search worker keep the cache
+### P17.6b `[x]` The searcher, the printers and the search worker keep the cache
 - Depends on: P17.6a
 - Rust: `ripgrep/crates/searcher/src/searcher/{mod,core,glue}.rs`,
   `ripgrep/crates/printer/src/{standard,summary,json,util}.rs`,
@@ -4708,6 +4708,19 @@ module's header (rule 5).
   Run `scripts/bench.sh -n 3 -t 300`, every case `ok`, against the commit before P17.6a: no case more than 10% slower, or 5 ms for a
   case under 50 ms; the matrix in PROGRESS.md; the Performance note "A new cache per `meta`
   search" closed or saying what is left.
+- Done (session 155): `lake build` ok; `lake test` 57 suites, 523,054 passed, 0 failed, 13,007
+  skipped (+211, the two new suites; no suite's count lower); `scripts/difftest.sh` 26 + 2730
+  passed, unchanged; `scripts/lint.sh` `lint: ok`; `grep -rn 'P17.6b threads it' Leangrep` empty.
+  Tests: suite `searcher-cache` (`Tests/SearcherCache.lean`: the counting matcher through the
+  fast, slow and multi-line paths of both entry points, the three sinks, and a matcher that
+  notices a shared cache) and `search-worker` (`Tests/SearchWorker.lean`: the concrete worker on
+  successive files, identity and ownership of the caches, a read error injected through
+  `Core.main`'s `step`). `scripts/bench.sh -n 3 -t 300` on the tree of `a588b5d` against the binary of
+  `64203a0`: 45 cases `ok` in both, none over the rule (worst: `one_alternate` 1.042, +4 ms of
+  a 9.6 ms allowance; `one_every_line` 0.852). Matrix and mutation checks in PROGRESS.md session 155.
+  The signatures of `Searcher/Api.lean` and `Printer/Api.lean` changed as listed above, plus
+  the cache type as a second parameter of `PrinterSink` and `PrinterApi.cache` (the read-back
+  accessor); `Core.main`, `run` and `search` take an optional `step` (a test seam).
 
 ### P17.5 `[ ]` `meta`: the lazy DFA in `Core`
 - Depends on: P17.4, P17.6b

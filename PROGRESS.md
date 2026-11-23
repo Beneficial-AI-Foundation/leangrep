@@ -62,8 +62,16 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   variants (the `Api` would need a cache argument: a proposal), or a smaller lazily grown
   table. Marker: `Leangrep/RegexAutomata/Meta/Regex.lean` ("Searches on a fresh cache").
   P17.6a (session 154): the `Matcher` class carries a cache and `RegexMatcher` uses the `*With`
-  searches, but the searcher's and the printers' six call sites still make a new cache per call
-  (`P17.6b threads it`); P17.6b closes this note.
+  searches, but the searcher's and the printers' six call sites still made a new cache per call.
+  **P17.6b (session 155) closed it for the searcher, the printers and the search worker**: each
+  keeps its cache from search to search and, in the worker, from file to file (matrix in session
+  155: `one_every_line` 1.030 to 0.878 s, `one_only_matching` 0.144 to 0.116, `one_surrounding_words`
+  0.077 to 0.064, no case slower beyond the rule). What is left on a cache per call: `Meta.Regex`'s
+  plain searches (`isMatch`, `find`, `search`, ... without `With`), whose callers are tests and
+  **globset's regex strategy, one search per path through `Globset/Api.lean`** (PR-12 left it out;
+  `walk_ignore_rules` 2.96 s); and a worker whose file failed, which makes two new caches
+  (`Core/Search.lean`, `searchWith`). The PikeVM-copy half of the note (`searchNofail` keeps the
+  cache while the PikeVM runs) is not part of this task.
   P12.1: the fast path makes one search per matching line, so the cost follows the share of
   matching lines: 0.3% of the samples with `-c e` (24% of the lines), 3.5% in `one_every_line`
   (`-c ''`, every line; `createCache`), not visible in the other cases. PLAN.md P12.8.
@@ -8742,3 +8750,169 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   `-- ponytail:` markers added: 6 (`P17.6b threads it`, listed above).
 - Next: **P17.6b** (the searcher, the printers and the search worker keep the cache; it greps for
   `P17.6b threads it` and removes all 6), then **P17.5**.
+
+
+### Session 155: 2026-11-23: P17.6b The searcher, the printers and the search worker keep the cache
+
+- Picked P17.6b (PR-12, A-22). Base commit `1a3d50f` (P17.6a). Commits: `41b17e6` (code and tests),
+  `a588b5d` (the recovery worker is built only on a failure), and the one with these documents.
+- Did:
+  - `Searcher/Core.lean`: `Core M Cache S` holds `cache` beside the matcher. `callMatcher` destructures
+    the core, runs the search on the cache and builds the core again with the one that came back (out
+    first: the call is the only owner). `isMatch`, `shortestMatch`, `find` and the fast path's
+    `findCandidateLineWindow` use it. No `let c ← get` is held across a matcher call: `matchByLineSlow`,
+    `matchByLineFast` and `findByLineFast` read what they need from the core first (the slow path
+    kept `c` for `config.invertMatch` and `passthru`, the fast path for `maxContext`). A matcher error
+    is thrown, which loses the state and the cache with it.
+  - `Searcher/Glue.lean`, `Searcher.lean`, `Searcher/IO.lean`, `Searcher/Api.lean`: `ReadByLine`,
+    `SliceByLine` and `MultiLine` take the cache and `run` returns it (`S × LineBuffer × Cache` for the
+    reader, `S × Cache` for the slice strategies); `searchSlice`, `searchReader` take it after the
+    matcher and return it with the sink; `searchReaderWith`, `searchPath`, `searchFile` return it beside
+    the line buffer. A failed search returns no cache. `ReadByLine.run` destructures `self` first.
+  - Printers: `StandardSink M Cache`, `SummarySink M Cache`, `JSONSink M Cache` hold `cache : Option Cache`
+    (`sink` and `sinkWithPath` take it after the matcher); `takeCache` leaves `none` in the sink and
+    `putCache` puts the result back around each search (`recordMatches`, `replace`, the summary's
+    `matched`). `Printer/Util.lean`'s `findIterAtInContext`, `replaceWithCapturesInContext` and
+    `Replacer.replaceAll` take and return the cache. `PrinterApi` takes `PrinterSink : Type → Type → Type`
+    and has a field `cache` (read back from a sink).
+  - `Core/Search.lean`: `SearchWorker` has `searcherCache` and `sinkCache`, each made once by `newCache`
+    (a `@[never_extract]` wrapper: two calls with one argument were one object, which both searches then
+    shared). `searchWith` takes the worker apart, passes the caches and the line buffer to `run` as
+    arguments, and returns `(worker, outcome)`; a failed search (a read error, a write error) gives the
+    worker with the printer and line buffer as they were and two new caches. `DrainSink` takes itself apart per
+    event. `search` returns `IO (SearchWorker × SearchOutcome)`, catching what the search throws (the
+    outcome is `Except IO.Error (Except String SearchResult)`, the shape `Core.main` matched on).
+    `Core/Main.lean`'s loop passes the worker in and replaces it (`step`, an optional argument of `search`,
+    `run` and `main`, is the test seam; its default is `SearchWorker.search`). Error text, exit status
+    and the printer left as before the failed file are as they were.
+  - Not mine, unchanged: `Matcher.lean`, `RegexAutomata/*`, globset, SCOPE, decisions.
+- `Matcher.newCache` call sites (`grep -rn newCache Leangrep`): `GrepRegex/Matcher.lean` (the instance),
+  `Core/Search.lean` (`newCache`, called in `SearchWorkerBuilder.build`, in the failed-search worker, and
+  as the fallback when a sink has no cache), and the `takeCache` of the three sinks (the same fallback,
+  never reached between searches). `grep -rn 'P17.6b threads it' Leangrep`: empty (the 6 markers are gone).
+- Tests added, 211 checks in two new suites (registered in `Tests/Main.lean`) and a helper file:
+  - `searcher-cache` (135), `Tests/SearcherCache.lean`, with `Tests/Matcher.lean`'s `Counting` extended
+    (fields `lineTerm`, `candidates`; the existing `counting` checks are as before): slow path (5 searches
+    for the 5-line haystack), fast path (3 for slice, 4 for the reader, whose decoder hands the first 3
+    bytes to the line buffer alone), fast path with candidates (5, 6), multi-line path (3), the three `-v`
+    variants, each through `searchSlice` and `searchReader`, from a new cache and one that already counts 10,
+    the output equal to the same search on a cache-less matcher; the Standard sink with `--column` (4 sink
+    searches on a sink cache that starts at 100, the searcher's 5 apart; a second search continues both),
+    without granularity (0), with `--replace` (8), Summary with stats (4) and without (0), JSON (4).
+    Counts are worked out by hand in the comments. A second matcher (`ExclM`) has a cache that counts the
+    searches that found it held by someone else (`isExclusiveUnsafe`; its searches update the cache, as
+    `RegexMatcher`'s do, since a parameter that is only read is borrowed and never copied): 0 on nine
+    configurations of both entry points, the three sinks, and `DrainSink` over the standard sink.
+  - `search-worker` (76), `Tests/SearchWorker.lean`: the concrete worker with its `RegexMatcher` (a pattern
+    with an inner literal, so a `fastLineRegex` and its cache exist) on three real files and again: each
+    file's output is what a worker of its own gives; by object identity (`ptrAddrUnsafe`, every cache seen
+    is held so no address is reused) each search starts with the caches the worker kept and the worker
+    keeps what the search returned (the sink's cache is read out of the sink); each search starts with the
+    searcher's cache, the sink's cache and the sink held by no one else; a read error between two files,
+    through `Core.main`'s `step`, after `b.txt`'s first matching line was written: stdout is `a.txt`'s
+    output, `b.txt`'s first match once, `c.txt`'s output; stderr `rg: <path>: injected read error`; exit
+    code 2; the driver handed the step a worker, and each cache, with one owner for all three files (the
+    one after the failure too); the same with the failure first; the worker `searchWith` returns after a
+    failure is usable, with a printer as it was and a cache that works on the next file.
+  - `Tests/SearcherFresh.lean`: wrappers (`searchSliceFresh`, ...) that make a new cache and drop the one
+    returned, for the older tests that are about something else; those tests' calls were renamed, nothing
+    else in them changed.
+- Mutation checks (each a temporary edit, then restored and the tree compared with a copy; suites
+  `searcher-cache` and `search-worker`):
+
+  | Mutation | Caught by |
+  |---|---|
+  | worker returns a new searcher cache instead of the one the search returned | `search-worker`: 4 failed (`passes ...: the worker keeps the searcher's cache the search returned`) |
+  | worker returns a new sink cache (dropped between files) | `search-worker`: 4 failed (`passes ...: the worker keeps the sink's cache read back from the sink`) |
+  | sink's cache not read back (the worker keeps the old one) | `search-worker`: 8 failed (4 `passes`, 4 `owner N: the sink's cache has one owner`) |
+  | searcher's cache not put back after a call (`callMatcher` keeps the old one) | `searcher-cache`: 52 failed (counts 0 and 10 for 5 and 15, ...); `search-worker` passes (its matcher has no counter) |
+  | error-recovery worker has an empty cache in place of a new one | the driver aborts: `Error: index out of bounds`, exit 134, no summary line for `search-worker` (TESTING.md section 1) |
+  | `Core.shortestMatch` keeps `let c ← get` across the call | `searcher-cache`: 8 failed (`never shared` expected 0, got 5 or 2; standard and drain sink's searcher cache) |
+  | `DrainSink.matched` keeps the `DrainSink` across the event | `searcher-cache`: 1 failed (`owner drain sink: sink's cache`, got some 2) |
+  | `takeCache` leaves the cache in the sink | `searcher-cache`: 2 failed (`owner standard sink`, `owner drain sink`: sink's cache, got some 4) |
+  | the driver keeps the old worker across the search | `search-worker`: 3 failed (`failure: file N: the worker has one owner`) |
+
+- Facts worth keeping:
+  - **The compiler undoes ownership code and tests alike.** Two `Matcher.newCache m` calls were one object
+    (CSE), so the worker's two caches started shared (`@[never_extract]`); a pure probe called twice is
+    one call; an unused argument is dropped (`reduceArity`), so keeping a value alive to be probed needs a
+    use of it that is not simplified away; `c.config.invertMatch` read again after a call is merged with
+    the earlier read, so it does not keep `c` alive; a matcher whose cache is only read has a borrowed
+    parameter, which no one can make copy. Each mutation above was first tried, found not to take, and
+    rewritten until the test failed.
+  - `{ c with cache }` after `f c.cache` is not a copy when `c` is otherwise dead (the compiler moves the
+    field out before the reset); a second reference to the core is what makes it one.
+  - The decoder gives the line buffer the first 3 bytes alone, so a reader search makes one search more
+    than a slice search on the fast path.
+- Benchmarks: `scripts/bench.sh -n 3 -t 300`, run for the tree at `a588b5d` (final code), then for the
+  baseline binary of `64203a0`, one after the other on the same machine (other users' load average about
+  2.7 during both; nothing of mine ran). Corpus hashes the same in both headers: tree
+  `5bdb3c50483d491f`, one `dd9456a5b10d200f`, gen `946e602894199306`; rg `d006acfe51619144`
+  (15.2.0). Binaries: final sha256 `46de1fb068f515a93917d32b9b99dceb3bd80cdee84285e614d9ee00c7b643e4`,
+  baseline sha256 `92f8a77ac1b5dbdddc3c66abecf23593f9efcdbeb6a82f387fe86a8022f98247` (unmodified, as in its manifest).
+  Every case `ok` in both, both exit 0. Rule: no case more than 10% slower, or 5 ms for a case under 50 ms.
+  Times are leangrep's, best of three, in ms (ratio = final / baseline); the verdict is "ok" for all 45.
+  The ratio nearest the limit is `one_alternate` 1.042 (+4 ms, allowance 9.6) and `start_unicode` 1.033
+  (+2 ms of 5): both inside their repeats' spread (101 against 98 and 65 against 64 as medians), so no
+  paired rerun was needed. The first attempt at a matrix (before `a588b5d`) was stopped: its binary made two
+  new caches for every file, an eager `let`, found by reading the code, fixed, and not measured.
+
+| case | new best (ms) | base best (ms) | ratio | new raw | base raw | status new/base | gate |
+|---|---|---|---|---|---|---|---|
+| tree_files | 18 | 19 | 0.947 | 19,18,19 | 19,20,19 | ok/ok | ok |
+| tree_files_pipe | 19 | 19 | 1.000 | 20,19,19 | 20,19,19 | ok/ok | ok |
+| tree_literal | 52 | 53 | 0.981 | 58,52,52 | 56,56,53 | ok/ok | ok |
+| tree_literal_pipe | 52 | 54 | 0.963 | 52,53,52 | 54,55,54 | ok/ok | ok |
+| tree_literal_casei | 126 | 126 | 1.000 | 126,128,127 | 126,128,130 | ok/ok | ok |
+| tree_re_literal_suffix | 74 | 77 | 0.961 | 74,74,74 | 77,82,79 | ok/ok | ok |
+| tree_word | 52 | 52 | 1.000 | 52,53,53 | 56,55,52 | ok/ok | ok |
+| tree_unicode_greek | 1401 | 1412 | 0.992 | 1427,1401,1434 | 1412,1450,1437 | ok/ok | ok |
+| tree_unicode_word | 65 | 72 | 0.903 | 69,68,65 | 73,72,73 | ok/ok | ok |
+| tree_no_literal | 2811 | 2835 | 0.992 | 2841,2811,2853 | 2868,2835,2842 | ok/ok | ok |
+| tree_alternates | 120 | 128 | 0.938 | 125,120,124 | 132,128,131 | ok/ok | ok |
+| tree_alternates_casei | 177 | 182 | 0.973 | 193,186,177 | 187,182,185 | ok/ok | ok |
+| tree_type | 42 | 46 | 0.913 | 44,44,42 | 47,47,46 | ok/ok | ok |
+| one_literal | 18 | 18 | 1.000 | 19,19,18 | 19,18,19 | ok/ok | ok |
+| one_literal_casei | 89 | 90 | 0.989 | 93,89,89 | 90,96,93 | ok/ok | ok |
+| one_literal_word | 24 | 27 | 0.889 | 24,26,25 | 27,27,27 | ok/ok | ok |
+| one_alternate | 100 | 96 | 1.042 | 103,100,101 | 96,98,101 | ok/ok | ok |
+| one_surrounding_words | 64 | 77 | 0.831 | 65,64,67 | 82,80,77 | ok/ok | ok |
+| one_no_literal | 2791 | 2830 | 0.986 | 2791,3170,2843 | 2840,2873,2830 | ok/ok | ok |
+| one_dense | 46 | 48 | 0.958 | 51,48,46 | 49,48,51 | ok/ok | ok |
+| one_invert | 876 | 916 | 0.956 | 890,893,876 | 959,927,916 | ok/ok | ok |
+| one_every_line | 878 | 1030 | 0.852 | 887,878,878 | 1058,1030,1079 | ok/ok | ok |
+| one_only_matching | 116 | 144 | 0.806 | 116,124,117 | 145,144,145 | ok/ok | ok |
+| one_multiline | 25 | 25 | 1.000 | 25,26,26 | 26,25,25 | ok/ok | ok |
+| start_literal | 8 | 8 | 1.000 | 8,8,8 | 8,8,8 | ok/ok | ok |
+| start_unicode | 62 | 60 | 1.033 | 62,67,65 | 64,65,60 | ok/ok | ok |
+| start_unicode_casei | 59 | 60 | 0.983 | 63,59,65 | 63,62,60 | ok/ok | ok |
+| ml_dense_1m | 81 | 87 | 0.931 | 86,85,81 | 88,91,87 | ok/ok | ok |
+| ml_dense_4m | 295 | 305 | 0.967 | 301,306,295 | 318,305,313 | ok/ok | ok |
+| one_miss | 18 | 18 | 1.000 | 19,19,18 | 18,18,18 | ok/ok | ok |
+| out_invert_2m | 73 | 78 | 0.936 | 76,74,73 | 85,78,80 | ok/ok | ok |
+| out_invert_8m | 621 | 655 | 0.948 | 621,633,629 | 655,675,656 | ok/ok | ok |
+| json_invert_2m | 220 | 223 | 0.987 | 222,220,226 | 232,223,239 | ok/ok | ok |
+| json_invert_8m | 2070 | 2142 | 0.966 | 2070,2102,2078 | 2142,2392,2177 | ok/ok | ok |
+| one_only_matching_count | 64 | 71 | 0.901 | 73,64,64 | 84,71,73 | ok/ok | ok |
+| one_dense_captures | 158 | 174 | 0.908 | 163,159,158 | 175,174,175 | ok/ok | ok |
+| one_alternate_casei | 152 | 158 | 0.962 | 155,152,157 | 158,163,167 | ok/ok | ok |
+| one_unicode_boundary | 2050 | 2248 | 0.912 | 2075,2738,2050 | 2292,2272,2248 | ok/ok | ok |
+| walk_many_roots | 19 | 21 | 0.905 | 20,19,19 | 21,21,21 | ok/ok | ok |
+| walk_ignore_rules | 2958 | 3026 | 0.978 | 2999,3011,2958 | 3037,3030,3026 | ok/ok | ok |
+| walk_ignore_strategies | 21 | 22 | 0.955 | 22,21,21 | 24,23,22 | ok/ok | ok |
+| walk_ignore_suffix | 21 | 23 | 0.913 | 21,21,23 | 24,24,23 | ok/ok | ok |
+| compile_words_100 | 8 | 8 | 1.000 | 8,8,9 | 8,8,9 | ok/ok | ok |
+| compile_words_1k | 23 | 23 | 1.000 | 23,23,23 | 25,23,25 | ok/ok | ok |
+| compile_words_10k | 108 | 116 | 0.931 | 108,114,109 | 125,117,116 | ok/ok | ok |
+- Tests (final tree; the four commands, each exit status seen):
+  - `lake build`: `Build completed successfully (416 jobs).`
+  - `lake test`: exit 0, 57 suites, 523,054 passed, 0 failed, 13,007 skipped (summed from the printed lines;
+    +211 against 522,843: `searcher-cache` 135 and `search-worker` 76; skipped unchanged; no suite's count
+    lower, no other changed). No `FAIL` line.
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then `difftest: 2730 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. Q-19 still open; nothing waits on it. The line buffer is still held across a
+  search by the failed-search worker, so its first write per file copies it (existing, marked `ponytail:`
+  in `searchWith`; the old code did the same). Globset's regex strategy is still on a cache per call.
+- Stubs: none. `-- ponytail:` markers: 6 removed, 1 restated (the line buffer, above).
+- Next: **P17.5** (the lazy DFA in `meta`'s `Core`); it can be measured on kept caches.
