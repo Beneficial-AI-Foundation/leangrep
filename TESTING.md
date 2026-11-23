@@ -146,8 +146,9 @@ skips `leftmost-longest` tests (none in the suite) and overlapping ones (77; Rus
 **As built (P3.11).** The engine `meta` is `configure_meta_builder` and `run_test` of
 `tests/meta/suite.rs`, over `Meta.Regex` with fresh caches. Rust runs the meta suite five
 times with DFA engines switched off one by one; those knobs are ignored here (D-006), so one
-run stands for all five. Rust blacklists the `earliest/` group for `meta`; the facade is the
-PikeVM, so it runs them and passes. Same skips as `pikevm`: `regex: meta: 1098 tests run`.
+run stands for all five. Rust blacklists the `earliest/` group for `meta`; the facade ran them
+and passed until P12.11 made `abc|a` and `aba|a` literal (`Pre`) searches, which ignore `earliest`:
+`earliest/no-leftmost-first-*` are skipped now, the `look-*` ones still run. Same skips as `pikevm`: `regex: meta: 1098 tests run`.
 Skips are counted per expansion, so an overlapping test that compiles counts three times.
 `regex/self/*` checks the comparison with a table engine, and `regex/decode/*` the decoder.
 
@@ -905,7 +906,6 @@ Setup, in an empty directory: `printf 'bar..\n' >f`, `printf 'hello\n' >h`, and
 | `-U -v -n '(?:\w+\.\n\w+\n)?\.' k` | `2:bar` | nothing, exit 1 | D-022 with `-U`: the line rg does not print is the one `-v` prints. |
 | `-U --vimgrep '(?:\w+\.\n\w+\n)?\.' k` | `k:1:4:foo.`, `k:3:1:.` | `k:1:1:foo.` | D-022 with `-U`: rg has two matches, the port one. |
 | `--json -e '(?:\w+\.)?\.' f` | one match, two submatches: `.` at 3 to 4 and `.` at 4 to 5; `"matches":2` | one match, one submatch: `bar..` at 0 to 5; `"matches":1` | D-022: the bounds of a match are in `submatches` and its count is in `stats`. Seen in session 101 (P11.8b). |
-| `--regex-size-limit 0 -e foo -e bar f` (also `-i bar`, `[abc][123]`) | `bar..`, exit 0 (`[abc][123]`: exit 1) | exit 2, "compiled regex exceeds size limit of 0" | D-026: for a pattern of exact literals rg searches with a prefilter alone and builds no NFA, so the limit is never checked. Since P12.5 (session 125) the port does too when one needle or only single bytes are left (`bar` agrees, in `later-search.sh`); several longer needles need Teddy or Aho-Corasick, which are not ported. Seen in session 97 (P11.5), narrowed in session 125. |
 | `RIPGREP_CONFIG_PATH=c hello h`, where `c` is the one line `--help` | exit 101: rg panics at `hiargs.rs:116` (`special mode demands short-circuiting`) | `rg: special mode demands short-circuiting`, exit 2 | D-027: rg's second parse sets the special mode and `HiArgs::from_low_args` asserts on it; the port's `fromLowArgs` returns that as an error. A panic is not behaviour to copy. Seen in session 103 (P11.11b). |
 | `--hyperlink-format=default hello h` (also `--hyperlink-format=none --hyperlink-format=default`, and the other aliases) | `hello`, exit 0, as without the flag; with `--color always`, as without the flag too. A search with no path argument and `--color always` prints each path as an OSC 8 hyperlink (`file://<host><path>`) | exit 2, "--hyperlink-format: flag is not supported", in all four forms | A-20: of the formats only the empty one and `none`, which turn hyperlinks off, are accepted (P11.17); hyperlinks themselves are skip tier (SCOPE.md). Seen in session 131 (P11.17). |
 | `--sort created --files h f` (also `--sortr created`, and a search with either) | `f`, `h` (by birth time, though the arguments say `h f`), exit 0; `--sortr created` prints `h`, `f` | nothing on stdout, exit 2, "sorting by creation time isn't supported" | D-027: Lean's `IO.FS.Metadata` has no creation time, so `SortMode.supported` always rejects `created`, which is Rust's own branch for a system without one. rg reads a birth time through `statx`. Seen in session 105 (P11.9a), with `f` made before `h` (setup above). |

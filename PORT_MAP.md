@@ -110,7 +110,7 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `util/utf8.rs` | 94 | `Leangrep/RegexAutomata/Util/Utf8.lean` | P1.4, P3.3 | done | `is_boundary`, `decode`, `decode_last` over `bytes[start:stop]`. Not bstr's decoders: `decode_last` does not check that the scalar value ends at `stop` (`"☃\x80"` gives `Ok('☃')`), and look-around shows it. The validity check of `decode` is bstr's `decode` over exactly `len` bytes. `is_word_byte` is regex-syntax's; `next` is commented out in Rust. |
 | `util/syntax.rs` | 187 | `Leangrep/RegexAutomata/Util/Syntax.lean` | P3.11 | done | Its `Config` is `SyntaxConfig` in `RegexAutomata/Api.lean` (P1.4), so no setters or getters; `apply*` return the updated options. |
 | `util/unicode_data/` | 806 | - | - | skipped | Duplicate of regex-syntax's `perl_word` table; reuse that one. |
-| `util/prefilter/mod.rs` | 314 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12.5 | done | `Prefilter`, `Choice` (an inductive in place of the trait objects), `prefixes`, `suffixes` (session 125). `Choice::new` skips Teddy and Aho-Corasick and enables `ByteSet` on its own (module header, D-013). Not ported: `from_hir_prefix`, `from_hirs_prefix`, `memory_usage`. |
+| `util/prefilter/mod.rs` | 314 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12.5, P12.11 | done | `Prefilter`, `Choice` (an inductive in place of the trait objects), `prefixes`, `suffixes` (session 125). `Choice::new` skips Teddy and Aho-Corasick and enables `ByteSet` on its own (module header, D-013). `Choice.rabinKarp` for several needles with one longer than a byte (P12.11, session 145; `isFast` false). Not ported: `from_hir_prefix`, `from_hirs_prefix`, `memory_usage`. |
 | `util/prefilter/memchr.rs` | 168 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12.5 | done | `Choice.memchr`, `memchr2`, `memchr3`; `prefix` also checks the span is not empty (module header). |
 | `util/prefilter/memmem.rs` | 82 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12.5, P12.7 | done | `Choice.memmem` holds a `Memchr.memmem.Finder` built once (P12.7). |
 | `util/prefilter/byteset.rs` | 52 | `Leangrep/RegexAutomata/Util/Prefilter.lean` | P12.5 | done | `Choice.byteSet`, a 256-byte table. |
@@ -362,7 +362,8 @@ Rust paths are relative to `reference/`.
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
 | `regex-1.13.0/src/` | 3,357 | - | - | skipped | Public `Regex` API; ripgrep calls regex-automata directly. `testdata/` is used (TESTING.md). |
-| `aho-corasick-1.1.4/src/` | 11,449 | - | - | skipped | Only used by fast paths (D-013). PR-9 proposes `packed/rabinkarp.rs` for P12.11. |
+| `aho-corasick-1.1.4/src/` | 11,449 | - | - | skipped | Only used by fast paths (D-013). Except `packed/rabinkarp.rs` (next row). |
+| `aho-corasick-1.1.4/src/packed/rabinkarp.rs` | 168 | `Leangrep/AhoCorasick/Packed/RabinKarp.lean` | P12.11 | done | With the `Patterns` it reads (needles by ID, minimum length). `RabinKarp.new`, `findAt`, `matchAt`, `verify`, `checkBucket` (P12.10b builds on these). A `Choice` of `Util/Prefilter.lean` (PR-9, session 145). Not ported: `memory_usage`, the packed searcher's 128-pattern limit. |
 | `ripgrep/crates/pcre2/` | 266 | - | - | skipped | PCRE2 (out of scope). |
 | `ripgrep/crates/grep/` | 81 | - | - | skipped | Facade crate. |
 | `ripgrep/benchsuite/benchsuite` | 1,080 | `scripts/bench.sh` | P12.1, P12.8a | done | Its case shapes (a literal, `-i`, `-w`, a literal suffix, Unicode classes, no literal, alternations; a tree and one big file) on a corpus made from `reference/`, rg against `leangrep` only, in bash; plus the port's own cases and P12.8a's controls (TESTING.md section 6). |

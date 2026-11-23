@@ -417,13 +417,17 @@ def pikevm : Engine := pikevmEngine "pikevm" false
 `regex-automata/tests/meta/suite.rs` does and run as its `run_test` does. Rust's suite also
 runs it with the DFA, lazy DFA, one-pass and backtracker switched off one by one; those knobs
 are ignored here (D-006), so the four runs would be this one. Rust blacklists the `earliest/`
-group, whose expected offsets only the PikeVM is sure to give; the facade is the PikeVM, so
-they run. Overlapping searches are skipped as for `pikevm`. -/
+group, whose expected offsets only the PikeVM is sure to give. The facade was the PikeVM, so they
+ran and passed; since P12.11 `abc|a` and `aba|a` are `Pre` strategies (Rabin-Karp, as Teddy in
+Rust), which ignore `earliest`, so the two `earliest/no-leftmost-first-*` tests are skipped as
+in Rust (the `look-*` ones still run). Overlapping searches are skipped as for `pikevm`. -/
 def «meta» : Engine where
   name := "meta"
   compile t := do
     let some matchKind := untestifyKind t.matchKind | return .skip "match kind not supported"
     if t.searchKind == .overlapping then return .skip "overlapping search not ported"
+    if t.fullName.startsWith "earliest/no-leftmost-first-" then
+      return .skip "blacklisted: earliest offsets of a literal strategy (meta/suite.rs)"
     let re ← (Leangrep.RegexAutomata.Meta.Regex.builder
       |>.configure { matchKind, utf8Empty := t.utf8, lineTerminator := t.lineTerminator }
       |>.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8,

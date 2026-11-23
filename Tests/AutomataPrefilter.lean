@@ -29,7 +29,7 @@ def kind (re : Regex) : String :=
 def choiceName : Option Choice → String
   | some (.memchr _) => "memchr" | some (.memchr2 ..) => "memchr2"
   | some (.memchr3 ..) => "memchr3" | some (.memmem _) => "memmem"
-  | some (.byteSet _) => "byteset" | none => "none"
+  | some (.byteSet _) => "byteset" | some (.rabinKarp _) => "rabinkarp" | none => "none"
 
 def choices : TestM Unit := do
   let c (name : String) (needles : Array String) (exp : String) :=
@@ -41,13 +41,14 @@ def choices : TestM Unit := do
   c "three-bytes" #["a", "b", "c"] "memchr3"
   c "four-bytes" #["a", "b", "c", "d"] "byteset"
   c "one-needle" #["foo"] "memmem"
-  c "two-needles" #["foo", "bar"] "none"
-  c "mixed-lengths" #["a", "bc"] "none"
+  c "two-needles" #["foo", "bar"] "rabinkarp"
+  c "mixed-lengths" #["a", "bc"] "rabinkarp"
+  c "four-longer-needles" #["a", "b", "c", "de"] "rabinkarp"
   c "one-multibyte-char" #["é"] "memmem"
   checkEq "automata-prefilter/is_fast"
-    (#[#["a"], #["a", "b"], #["a", "b", "c"], #["ab"], #["a", "b", "c", "d"]].map fun n =>
+    (#[#["a"], #["a", "b"], #["a", "b", "c"], #["ab"], #["a", "b", "c", "d"], #["foo", "bar"]].map fun n =>
       (Prefilter.new .leftmostFirst (n.map b)).map (·.isFast))
-    #[some true, some true, some true, some true, some false]
+    #[some true, some true, some true, some true, some false, some false]
   checkEq "automata-prefilter/max_needle_len"
     ((Prefilter.new .leftmostFirst #[b "abc"]).map (·.maxNeedleLen)) (some 3)
   -- find: absolute offsets, bounded by the span.
@@ -77,9 +78,11 @@ def strategies : TestM Unit := do
   k #["a|b|c"] "pre"
   k #["[abcd]"] "pre"
   k #["foo(?:bar)"] "pre"
-  k #["[abc][123]"] "core" -- nine needles of two bytes: Teddy in Rust, none here
-  k #["foo|bar"] "core"
-  k #["(?i)foo"] "core"
+  k #["[abc][123]"] "pre" -- nine needles of two bytes: Teddy in Rust, Rabin-Karp here
+  k #["foo|bar"] "pre"
+  k #["(?i)foo"] "pre"
+  k #["(?i)foo\\w"] "core-pre"
+  k #["ab|cd"] "pre"
   k #["foo(bar)"] "core-pre"
   k #[r"foo\b"] "core-pre"
   k #[r"\bfoo"] "core-pre"
@@ -96,15 +99,17 @@ def strategies : TestM Unit := do
       (build #[p]).map Regex.isAccelerated |>.toOption)
     #[some true, some true, some false, some false, some true, some false, some false]
 
-/-- D-026: `Pre` builds no NFA, so the size limit does not apply to it. -/
+/-- D-026: `Pre` builds no NFA, so the size limit does not apply to it (nor, as the several-needle
+shapes are `Pre` too, to `foo|bar`, `(?i)foo` and `[abc][123]`, which rg builds through Teddy). -/
 def sizeLimits : TestM Unit := do
   let ok (p : String) (config : Config) := (build #[p] config).toOption.isSome
   let zero : Config := { nfaSizeLimit := some 0 }
   checkEq "automata-prefilter/size_limit/pre"
-    (#["foo", "a|b|c", "[abcd]", "foo(?:bar)", "é"].map (ok · zero)) #[true, true, true, true, true]
+    (#["foo", "a|b|c", "[abcd]", "foo(?:bar)", "é", "foo|bar", "(?i)foo", "[abc][123]"].map (ok · zero))
+    #[true, true, true, true, true, true, true, true]
   checkEq "automata-prefilter/size_limit/core"
-    (#["^foo", "foo(bar)", r"foo\b", "fo+", r"\d", "foo|bar", "(?i)foo", "[abc][123]"].map
-      (ok · zero)) #[false, false, false, false, false, false, false, false]
+    (#["^foo", "foo(bar)", r"foo\b", "fo+", r"\d"].map
+      (ok · zero)) #[false, false, false, false, false]
   checkEq "automata-prefilter/size_limit/no-auto-prefilter"
     (ok "foo" { zero with autoPrefilter := false }) false
   checkEq "automata-prefilter/size_limit/all" (ok "foo" { zero with matchKind := .all }) false
@@ -120,7 +125,7 @@ def byteAlts : Array String := #["a|b|c", "a|b", "[abcd]", "[ab]", "[a-c]", "a|b
 def tails : Array String :=
   #[r"\w+", "(b)", r"\b", "b*c", "[a-c]+", "$", "(?:x|c)*", "(a|b)c", r"\B", "é?", "."]
 def coreOnly : Array String :=
-  #["a*", "(?:ab)?", "^ab", "ab|cd", "(?i)ab", "a+", "(?m)^b", r"\bé", "", "[ab]*c?"]
+  #["a*", "(?:ab)?", "^ab", "ab|cd", "(?i)ab", "a+", "(?m)^b", r"\bé", "", "[ab]*c?", "b*", "(?:a|b)*", "a*?b*", "x*", "(?:ab)*", "[a-c]*", "a?b?"]
 
 /-- A pattern biased toward each strategy: a plain literal or byte alternation (`Pre`), a
 literal followed by something the literals cannot express (prefiltered `Core`), or a shape
@@ -230,8 +235,83 @@ def compare : TestM Unit := do
     check s!"automata-prefilter/compare/strategy/{k}" (counts.getD k 0 ≥ floor)
       s!"{counts.getD k 0} comparisons used {k}"
 
+/-! ### Rabin-Karp against a naive search -/
+
+open Leangrep.AhoCorasick.Packed (RabinKarp)
+
+/-- The leftmost-first needle in `hay[pos : stop]`: the first start, then the first ID. -/
+def naiveFind (needles : Array ByteArray) (hay : ByteArray) (pos stop : Nat) : Option (Nat × Nat × Nat) := Id.run do
+  let stop := min stop hay.size
+  for s in [pos:stop] do
+    for h : id in [0:needles.size] do
+      let n := needles[id]
+      if s + n.size ≤ stop && (n.size.all fun j _ => hay[s + j]! == n[j]!) then
+        return some (id, s, s + n.size)
+  return none
+
+def rabinKarp : TestM Unit := do
+  let mut g : Rng := { state := 0xAB1E }
+  let mut cases := 0
+  let mut failures := 0
+  let mut hits := 0
+  let mut sharing := 0
+  for _ in [0:12000] do
+    -- Needles over a small alphabet (so they overlap, share prefixes and repeat), 1 to 8 of
+    -- 1 to 5 bytes, or one of the long ones that differ from another past the window.
+    let (alpha, g1) := g.below 3
+    let letters : Nat := #[2, 3, 4][alpha]!
+    let (nn, g1) := g1.below 8
+    g := g1
+    let mut needles : Array ByteArray := #[]
+    for _ in [0:nn + 1] do
+      let (len, g1) := g.below 5
+      g := g1
+      let mut n := ByteArray.empty
+      for _ in [0:len + 1] do
+        let (c, g1) := g.below letters
+        g := g1
+        n := n.push (0x61 + c.toUInt8)
+      needles := needles.push n
+    let (hl, g1) := g.below 40
+    g := g1
+    let mut hay := ByteArray.empty
+    for _ in [0:hl] do
+      let (c, g1) := g.below letters
+      g := g1
+      hay := hay.push (0x61 + c.toUInt8)
+    let (s, g1) := g.below (hay.size + 3)
+    let (e, g1) := g1.below (hay.size + 3)
+    g := g1
+    let some rk := RabinKarp.new needles | fail "automata-prefilter/rabin-karp/new" s!"{needles}"; continue
+    let want := naiveFind needles hay s e
+    let got := (rk.findAt hay s e).map fun m => (m.id, m.start, m.stop)
+    let wantAt := naiveFind needles hay s (min e hay.size) |>.filter (·.2.1 == s)
+    let gotAt := (rk.matchAt hay s e).map fun m => (m.id, m.start, m.stop)
+    -- Through the prefilter: spans, with `end` past the haystack.
+    let pre := Choice.rabinKarpNew needles
+    let preGot := pre.bind (·.find hay ⟨s, e⟩)
+    let prePrefix := pre.bind (·.«prefix» hay ⟨s, e⟩)
+    cases := cases + 1
+    if want.isSome then hits := hits + 1
+    if needles.any (fun n => needles.any fun m => n.size < m.size && m.extract 0 n.size == n) then
+      sharing := sharing + 1
+    if got != want || gotAt != wantAt || preGot != want.map (fun (_, a, c) => ⟨a, c⟩) ||
+        prePrefix != wantAt.map (fun (_, a, c) => ⟨a, c⟩) then
+      failures := failures + 1
+      if failures ≤ 10 then
+        fail "automata-prefilter/rabin-karp"
+          s!"{needles.map (·.data)} on {hay.data} [{s}, {e}): got {got} / {gotAt}, want {want} / {wantAt}"
+      else modify fun c => { c with failed := c.failed + 1 }
+    else pass
+  check "automata-prefilter/rabin-karp/count" (cases ≥ 10000) s!"{cases} cases"
+  check "automata-prefilter/rabin-karp/hits" (hits ≥ 3000) s!"{hits} cases with a match"
+  check "automata-prefilter/rabin-karp/sharing" (sharing ≥ 2000) s!"{sharing} cases with a needle inside another"
+  checkEq "automata-prefilter/rabin-karp/new/none"
+    ((RabinKarp.new #[]).isNone, (RabinKarp.new #["a".toUTF8, ByteArray.empty]).isNone) (true, true)
+
 def run : TestM Unit := do
   choices
+  rabinKarp
   strategies
   sizeLimits
   compare

@@ -1,6 +1,7 @@
 import Leangrep.RegexSyntax.Hir.Literal
 import Leangrep.RegexAutomata.Util.Search
 import Leangrep.Memchr
+import Leangrep.AhoCorasick.Packed.RabinKarp
 
 /-!
 Port of `regex-automata-0.4.15/src/util/prefilter/mod.rs` with `memchr.rs`, `memmem.rs` and
@@ -11,13 +12,15 @@ Deliberate differences from Rust:
 - `PrefilterI` is not a trait and the prefilters are not separate types: `Choice` has one
   constructor per prefilter, holding what Rust's struct holds, and `find`, `prefix` and
   `isFast` match on it. `Prefilter` holds a `Choice` where Rust holds an `Arc<dyn PrefilterI>`.
-- Teddy and Aho-Corasick are not ported (D-013: the whole `aho-corasick` crate is skipped),
-  so `Choice.new` skips them. `ByteSet` is enabled on its own (in Rust it shares the
-  `perf-literal-multisubstring` feature with Teddy, and rg's build has both). A set of four
-  or more single bytes therefore gets a `ByteSet` where rg gets Teddy: the same spans, and
-  `isFast` is false for both (Teddy is fast only when every needle has 3 or more bytes).
-  Several needles with any longer than a byte get no prefilter, where rg gets Teddy or
-  Aho-Corasick: the regex engine then scans every byte, with the same results.
+- Teddy and Aho-Corasick are not ported (D-013: the whole `aho-corasick` crate is skipped).
+  `ByteSet` is enabled on its own (in Rust it shares the `perf-literal-multisubstring` feature
+  with Teddy, and rg's build has both). A set of four or more single bytes therefore gets a
+  `ByteSet` where rg gets Teddy: the same spans, and `isFast` is false for both (Teddy is fast
+  only when every needle has 3 or more bytes). Several needles with any longer than a byte get
+  `RabinKarp` (PR-9, A-20: aho-corasick's packed Rabin-Karp, `AhoCorasick/Packed/RabinKarp.lean`)
+  where rg gets Teddy or Aho-Corasick: the same spans (leftmost-first over the needles in
+  order, for `MatchKind.all` too, as `Teddy::new` does), but `isFast` is false, so grep-regex
+  still extracts inner literals for these shapes (D-013, session 126).
 - `prefix` of the single-byte prefilters also checks that the span is not empty. Rust reads
   `haystack.get(span.start)` and ignores `span.end`; `meta::Regex` never asks with a span
   shorter than the needle (`RegexInfo.isImpossible`), so only direct calls can tell.
@@ -43,6 +46,8 @@ inductive Choice where
   | memmem (finder : Memchr.memmem.Finder)
   /-- `ByteSet`: any number of needles of one byte; `set[b]` is 1 for each needle byte. -/
   | byteSet (set : ByteArray)
+  /-- Several needles, one longer than a byte: Rabin-Karp over the shortest needle's length. -/
+  | rabinKarp (rk : AhoCorasick.Packed.RabinKarp)
   deriving Inhabited
 
 namespace Choice
@@ -67,9 +72,12 @@ def byteSetNew (needles : Array ByteArray) : Option Choice := do
   guard (needles.all (·.size == 1))
   return .byteSet (needles.foldl (fun set n => set.set! n[0]!.toNat 1) (ByteArray.mk (.replicate 256 0)))
 
--- ponytail: no Teddy or Aho-Corasick, so several needles longer than a byte (`-i foo`,
--- `a|bc`) get no prefilter and the PikeVM scans every byte; a pure-Lean Teddy or a
--- multi-needle memmem if P12.8 ranks those cases high.
+def rabinKarpNew (needles : Array ByteArray) : Option Choice :=
+  (AhoCorasick.Packed.RabinKarp.new needles).map .rabinKarp
+
+-- ponytail: no Teddy or Aho-Corasick: a byte-at-a-time rolling hash on the shortest needle's
+-- length, so a set with a very short needle, or many needles in one bucket, verifies often;
+-- a Teddy port if P12.12-era measurements rank such sets.
 
 /-- `Choice::new`: the first prefilter that applies, in Rust's order; `none` for no needles
 or an empty needle. The match kind is unused, as in every prefilter Rust tries here. -/
@@ -77,6 +85,7 @@ def new (_kind : MatchKind) (needles : Array ByteArray) : Option Choice :=
   if needles.isEmpty || needles.any (·.isEmpty) then none else
   memchrNew needles <|> memchr2New needles <|> memchr3New needles <|> memmemNew needles
     <|> byteSetNew needles
+    <|> rabinKarpNew needles
 
 /-- The first byte in `hay[start:stop]` that is in `set`. -/
 def byteSetFind (set hay : @& ByteArray) (start stop : Nat) : Option Nat :=
@@ -96,6 +105,8 @@ def find (self : Choice) (haystack : ByteArray) (span : Span) : Option Span :=
     (finder.find haystack span.start span.end).map fun start =>
       ⟨start, start + finder.needle.size⟩
   | .byteSet set => one (byteSetFind set haystack span.start (min span.end haystack.size))
+  | .rabinKarp rk =>
+    (rk.findAt haystack span.start (min span.end haystack.size)).map fun m => ⟨m.start, m.stop⟩
 
 /-- A needle at the start of `span`, as a span. -/
 def «prefix» (self : Choice) (haystack : ByteArray) (span : Span) : Option Span :=
@@ -108,6 +119,8 @@ def «prefix» (self : Choice) (haystack : ByteArray) (span : Span) : Option Spa
   | .memchr2 b1 b2 => one fun b => b == b1 || b == b2
   | .memchr3 b1 b2 b3 => one fun b => b == b1 || b == b2 || b == b3
   | .byteSet set => one fun b => set[b.toNat]! != 0
+  | .rabinKarp rk =>
+    (rk.matchAt haystack span.start (min span.end haystack.size)).map fun m => ⟨m.start, m.stop⟩
   | .memmem finder =>
     let needle := finder.needle
     let stop := span.start + needle.size
@@ -116,9 +129,10 @@ def «prefix» (self : Choice) (haystack : ByteArray) (span : Span) : Option Spa
       some ⟨span.start, stop⟩
     else none
 
-/-- Is this prefilter expected to be fast? `ByteSet` is a plain loop over every byte. -/
+/-- Is this prefilter expected to be fast? `ByteSet` and `RabinKarp` are plain loops over
+every byte (rg's Teddy is fast with every needle of 3 or more bytes: a known difference). -/
 def isFast : Choice → Bool
-  | .byteSet _ => false
+  | .byteSet _ | .rabinKarp _ => false
   | _ => true
 
 end Choice

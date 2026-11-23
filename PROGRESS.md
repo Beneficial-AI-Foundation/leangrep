@@ -72,14 +72,14 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   of the state before the search (`modifyGet`), as `PikeVM.searchImp` does. Marker:
   `Leangrep/RegexAutomata/Meta/Strategy.lean` (above `searchNofail`).
 
-- **No prefilter for several longer needles (P12.5).** `Util/Prefilter.lean`'s `Choice.new`
-  has no Teddy or Aho-Corasick, so a regex whose prefix literals are several needles with one
-  longer than a byte (`-i lit`, `foo|bar`, `[abc][123]`) gets neither `Pre` nor a
-  prefilter, and the PikeVM scans every byte. Session 125: `one_literal_casei` 1.286 s and
-  `tree_alternates_casei` 3.612 s, against 0.109 s for `one_literal`. Upgrade path: a
-  pure-Lean Teddy (or a multi-needle memmem) if P12.8 ranks these cases. Session 128 ranks
-  them: six cases at 1.3 to 3.7 s, PikeVM 95 to 99%; PLAN.md P12.11, waiting for PR-9. Marker:
-  `Leangrep/RegexAutomata/Util/Prefilter.lean` (above `Choice.new`).
+- **Several needles: Rabin-Karp, not Teddy (P12.11).** Several needles with one longer than a
+  byte get aho-corasick's packed Rabin-Karp (`Leangrep/AhoCorasick/Packed/RabinKarp.lean`), a
+  byte-at-a-time rolling hash on the shortest needle's length (session 145: the six cases of
+  session 128 went from 1.3 to 3.7 s to 0.10 to 0.18 s, rg 0.007 to 0.019). A very short needle
+  among long ones (window of 1 or 2 bytes) or many needles per bucket make it verify often
+  (`-i -e fn -e fo -e fi`: 45,325 lines, 0.14 s). `isFast` is false (rg's Teddy: true from 3
+  bytes), so `isAccelerated` differs. Upgrade path: a Teddy port. Marker: `Util/Prefilter.lean`
+  (above `Choice.new`).
 
 - **Byte-at-a-time memchr (P1.1, P12.7).** `Memchr.lean`'s six byte searches are one-byte
   `USize` loops with no SIMD or word-at-a-time tricks; memmem's packed-pair prefilter and
@@ -7956,3 +7956,57 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Open problems: none new. Q-19 is open; nothing waits on it.
 - Stubs: none. Performance notes: updated (globset).
 - Next: **P12.11** (prefilter for several needles), then P12.10b, P12.12, P12.13.
+
+### Session 145: 2026-11-22: P12.11 A prefilter for several needles
+
+- Picked P12.11 (first `[ ]` in file order; PR-9 option A, accepted as A-20).
+- Did:
+  - `Leangrep/AhoCorasick/Packed/RabinKarp.lean` (new; `aho-corasick/src/packed/rabinkarp.rs` with
+    the `Patterns` it reads): `new`, `findAt`, `matchAt`, `verify`, `checkBucket`; 64 buckets,
+    `UInt64` rolling hash over the shortest needle's length, verification on a hash hit. Bounds
+    take `stop` (clamped to the haystack). The pieces P12.10b needs are public. Needles in ID
+    order, so the first verified entry is the leftmost-first one.
+  - `Util/Prefilter.lean`: `Choice.rabinKarp` after the byte set in `Choice.new`; `find` and
+    `prefix` convert to spans; `isFast` false (PR-9; rg's Teddy is fast from 3 bytes, so
+    `isAccelerated` differs and inner literals still run for these shapes).
+  - `Pre` now takes the several-needle exact shapes (`foo|bar`, `(?i)foo`, `[abc][123]`), as in
+    rg, so D-026's divergence for them is closed: the TESTING.md row is gone, 8 cases added to
+    `later-search.sh` (all agree with rg).
+  - `Tests/RegexSuite.lean`: for `meta` the two `earliest/no-leftmost-first-*` tests are skipped
+    now (4 failures otherwise: `abc|a` and `aba|a` are `Pre`, which ignores `earliest`, so
+    `aba|a` gives 0..3, not 0..1). `meta/suite.rs` blacklists all of `earliest/` for this reason
+    (module and TESTING.md updated); the `look-*` ones still run. Skipped count 3,077 to 3,083
+    (2 tests, 3 expansions). Not a weakened expectation: Rust's own blacklist.
+  - Tests (`automata-prefilter`, 14,450 passed): `Choice` selection and `isFast` for the new
+    shapes, strategies (`foo|bar`, `(?i)foo`, `[abc][123]`, `ab|cd` are `pre`), size limits;
+    12,000 fixed-seed `RabinKarp` cases against a naive search (`findAt`, `matchAt`, and through
+    `Choice.find`/`prefix` with spans past the haystack; 1 to 8 needles of 1 to 5 bytes over
+    2 to 4 letters, so duplicates, prefix sharing and overlaps; floors for matches and for
+    needles inside others). More `coreOnly` shapes so the plain-`Core` floor of the
+    comparisons still holds. Mutations, each caught: `verify` without its bound (panic), the
+    rolling hash without the subtraction (624 failures). Bug found on the way: a `where`
+    function does not see the `let` that clamps `stop` (an out-of-bounds read); `findFrom`
+    takes it as an argument.
+  - Docs: D-013 and D-026 amended, PR-9 marked done, PLAN.md, PORT_MAP.md, CLAUDE.md's crate
+    table (a row for the one aho-corasick module), Performance note replaced.
+- Measured (`scripts/bench.sh -n 3 -t 120`, binary `e66dd6d+changes`, all `ok`; seconds, before
+  from session 128): `one_alternate` 1.381 to 0.098 (rg 0.007), `one_literal_casei` 1.345 to
+  0.099, `tree_alternates` 1.443 to 0.127, `tree_literal_casei` 1.431 to 0.130,
+  `tree_alternates_casei` 3.676 to 0.184, `one_alternate_casei` 3.571 to 0.156. Targets were 0.3,
+  0.3, 0.8. False-candidate density: a hash hit is verified, so candidates are the needles' own
+  occurrences (2,188 and 25,681 in `one.txt` for the two inexact cases); extra probes on `one.txt`
+  agree with rg's counts: `-e Utf8 -e Utf8Seq -e Utf8Sequences` 362, `-e fn -e fn_ -e fnord`
+  10,293 (0.02 s), `-i -e fn -e fo -e fi` 45,325 (0.14 s, the dense case), `-e 'let ' -e 'let mut'
+  -e letter` 14,419 (0.09 s).
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (394 jobs).`
+  - `lake test`: exit 0, 52 suites, 473,210 passed, 0 failed, 3,083 skipped (summed from the
+    printed lines; `automata-prefilter` 14,450, `regex` 23,948 passed and 3,037 skipped).
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2723 passed, 0 failed` (+8, `later-search.sh`).
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. Q-19 is open; nothing waits on it. `isAccelerated` differs from rg for
+  several-needle shapes (documented).
+- Stubs: none. Performance notes: the "No prefilter for several longer needles" note is replaced
+  by "Several needles: Rabin-Karp, not Teddy".
+- Next: **P12.10b** (globset's prefix and suffix strategies on `RabinKarp`), then P12.12, P12.13.

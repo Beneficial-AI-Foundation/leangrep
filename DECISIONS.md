@@ -339,6 +339,15 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
   multi-pattern regex with `which_overlapping_matches`; the port's PikeVM has no overlapping
   search). The `matches_all` quirks of Rust's strategies (a `**/foo/bar` glob is in the literal
   and suffix maps, so `matches_all` needs both) are kept.
+- **Amended in session 145 (P12.11, PR-9 option A, A-20).** aho-corasick's packed Rabin-Karp is
+  ported (`Leangrep/AhoCorasick/Packed/RabinKarp.lean`, the only module of that crate) and is a
+  `Choice` of `Util/Prefilter.lean`, after the byte set: several needles with one longer than a
+  byte now get a prefilter, and `Pre` when the prefixes are exact. Same spans as Teddy and
+  Aho-Corasick (leftmost-first over the needles in order, also for `MatchKind.all`, as
+  `Teddy::new` does). `isFast` is false (rg's Teddy: true with every needle 3 bytes or more), so
+  `isAccelerated` differs from rg for those shapes and grep-regex still extracts inner literals
+  for them (session 126). Teddy, Aho-Corasick's automata and `from_alternation_literals` stay
+  skipped.
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 
@@ -779,6 +788,10 @@ strategy of `meta` that the port does not have.
   `later-search.sh`). The divergence is left for several needles longer than a byte, which
   rg answers with Teddy or Aho-Corasick (`-e foo -e bar`, `-i foo`, `[abc][123]`), and for
   `Pre::from_alternation_literals`.
+- **Closed in session 145 (P12.11).** The several-needle shapes are `Pre` too (Rabin-Karp), so
+  `-e foo -e bar`, `-i foo` and `[abc][123]` build under `--regex-size-limit 0` as on rg; their
+  rows are out of TESTING.md's known divergences and the cases are in `later-search.sh`. Only
+  `Pre::from_alternation_literals` (at least 3,000 plain literals) is left.
 
 ### D-027 Walker, filter, input, configuration and diagnostic flags: what to keep, what differs
 
@@ -1546,7 +1559,7 @@ profile exercises that path without printer output proportional to the file.
 - Done in P12.8b (session 129): the logical start only (`Input.haystackStart`), since both
   callers search to the end of the buffer; the end stays the backing array's.
 
-### PR-9 A prefilter for several needles: aho-corasick's packed Rabin-Karp (2026-11-22, session 128, status: accepted, option A, A-20)
+### PR-9 A prefilter for several needles: aho-corasick's packed Rabin-Karp (2026-11-22, session 128, status: accepted, option A, A-20; done in session 145, P12.11)
 
 D-013 skips Aho-Corasick and Teddy, so a regex whose prefix literals are several needles with
 one longer than a byte (`foo|bar`, `-i foo`, `[abc][123]`) gets no prefilter and the PikeVM

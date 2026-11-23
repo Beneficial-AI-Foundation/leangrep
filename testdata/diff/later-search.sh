@@ -186,6 +186,15 @@ t --regex-size-limit 0 -F 'f.o' d
 t --regex-size-limit 0 'a|b|c' d
 t --regex-size-limit 0 '[abcd]' d
 t --regex-size-limit 0 'foo(?:bar)' d
+# P12.11: several needles, one longer than a byte (rg: Teddy; the port: Rabin-Karp).
+t --regex-size-limit 0 -e foo -e bar d
+t --regex-size-limit 0 -i foo d
+t --regex-size-limit 0 -i bar d
+t --regex-size-limit 0 '[abc][123]' d
+t --regex-size-limit 0 'foo|bar|abc' d
+t --regex-size-limit 0 -c -e foo -e 'bar' -e abc d
+t --regex-size-limit 0 -o -e fo -e foobar d
+t --regex-size-limit 0 -F -e foo -e abc d
 t --regex-size-limit 0 '^foo' d
 t --regex-size-limit 0 'foo(bar)' d
 t --regex-size-limit 0 'foo\b' d

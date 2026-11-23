@@ -4110,7 +4110,7 @@ rg 0.010 s.
   `walk_ignore_rules` 5.26 to 2.943 s, `tree_files` 0.048 to 0.018 s (all `ok`, `-n 3`).
   Tests in `glob`: the 46 `extract_*` cases and 10,000+ fixed-seed (set, path) pairs.
 
-### P12.11 `[ ]` A prefilter for several needles (PR-9 option A, accepted as A-20)
+### P12.11 `[x]` A prefilter for several needles (PR-9 option A, accepted as A-20)
 
 Session 128: shapes whose prefix literals are several needles, one longer than a byte, get no
 prefilter (Performance note "No prefilter for several longer needles"), and the PikeVM is 95
@@ -4134,6 +4134,14 @@ to 99% of their samples: `tree_alternates` 1.443 s (rg 0.015), `one_alternate` 1
   session that measures otherwise records why and proposes the number): `one_alternate` and
   `one_literal_casei` at most 0.3 s, `tree_alternates_casei` at most 0.8 s (`bench.sh -n 3`,
   `ok`); the tests pass; D-013 amended.
+- **Done in session 145** (2026-11-22). `Leangrep/AhoCorasick/Packed/RabinKarp.lean` and
+  `Choice.rabinKarp` (after the byte set). Candidates are exact needle occurrences (a hash hit
+  is verified), so the false-candidate density is the needles' own: 2,188 and 25,681 in
+  `one.txt` for the two inexact cases (session 128); the PikeVM confirms each. `bench.sh -n 3`,
+  all `ok`: `one_alternate` 1.381 to 0.098 s, `one_literal_casei` 1.345 to 0.099,
+  `tree_alternates` 1.443 to 0.127, `tree_literal_casei` 1.431 to 0.130, `tree_alternates_casei`
+  3.676 to 0.184, `one_alternate_casei` 3.571 to 0.156 (targets 0.3, 0.3, 0.8). Tests: 12,000
+  fixed-seed cases against a naive search in `automata-prefilter`.
 
 ### P12.10b `[ ]` globset's prefix and suffix strategies on the packed Rabin-Karp (A-20)
 
