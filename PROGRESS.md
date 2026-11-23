@@ -8309,7 +8309,7 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     `hybrid_walk` calls only public API (`start_state` by `start::Config::from_input_*`,
     `next_state`, `next_eoi_state`, `match_len`, `match_pattern`, `create_cache`,
     `reset_cache`, `clear_count`, `memory_usage`). Generator `scripts/hybrid-walk-corpus.py`,
-    golden `testdata/golden/hybrid-walk.jsonl` (957 records: 99 build errors, 80 chained, 15
+    golden `testdata/golden/hybrid-walk.jsonl` (1,021 records: 4 build errors, 95 chained, 15
     with reset, 94 with a cache that cleared); `scripts/gen-golden.sh hybrid-walk`. The record
     is its own file, not lines of `hybrid-corpus.txt` (PLAN.md P17.2 now says so).
   - `Tests/AutomataHybrid.lean`: the walks (`walkGolden`), `cacheInvariants`, `clearTests`
@@ -8339,6 +8339,11 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   - `clear_cache` restarts `progress.start` at `progress.at`, so a search that does not call
     `search_update` after a clear has searched 0 bytes since it: the `bytesper` test has to
     move the progress by hand (P17.3's loop does).
+  - A first version of the corpus built its word-assertion lines without `uwb`, so 95 of 99
+    build-error records were the Unicode word boundary error and no record walked a word
+    assertion (the advisor's review found it). They now build with `uwb` or `(?-u)`, and the
+    suite counts records by look-behind byte (word, non-word, LF, CR, custom terminator, none)
+    against a floor each; the new records agree with Rust ID for ID.
   - A periodic haystack visits few states; the clear tests use a fixed-seed linear
     congruential haystack and `[abc]*[ab][abc]{7}x`.
 - Not done / deviations: the clear on ID exhaustion (`trans.len() >= LazyStateID::MAX`) is
@@ -8347,8 +8352,8 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   `set_transition` and `set_start_state` are not ported (header).
 - Tests (final tree):
   - `lake build`: `Build completed successfully (402 jobs).`
-  - `lake test`: exit 0, 53 suites, 481,943 passed, 0 failed, 3,083 skipped (summed from the
-    printed lines; +8,180 against session 150's 473,763, all `automata-hybrid`: 8,723 passed,
+  - `lake test`: exit 0, 53 suites, 482,339 passed, 0 failed, 3,083 skipped (summed from the
+    printed lines; +8,576 against session 150's 473,763, all `automata-hybrid`: 9,119 passed,
     0 failed, 0 skipped, from 543).
   - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then
     `difftest: 2730 passed, 0 failed` (unchanged: nothing in `leangrep` uses the lazy DFA yet).

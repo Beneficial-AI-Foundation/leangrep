@@ -600,6 +600,8 @@ def walkGolden : TestM Unit := do
   let records ← Golden.load "hybrid-walk"
   check "hybrid-walk records" (records.size ≥ 700) s!"{records.size}"
   let mut exact := 0          -- records that agree ID for ID
+  let mut exactDefault := 0   -- ... at the default capacity (no `cap=`)
+  let mut kindsTiny := 0      -- records on `cap=0 skipcheck` that clear, agreeing in kinds
   let mut kinds := 0          -- records of caches that cleared, agreeing in kinds
   let mut bothCleared := 0    -- ... and in which the port's cache cleared too
   let mut chained := 0
@@ -625,6 +627,8 @@ def walkGolden : TestM Unit := do
         match built with
         | .ok _ => fail name "built although the oracle's build failed"
         | .error e => checkEq s!"{name}: build error" (toString e) be
+        check s!"{name}: the build error is the Unicode word boundary one"
+          (be == toString BuildError.unsupportedDfaWordBoundaryUnicode)
         continue
       let .ok dfa := built | fail name s!"the build failed: {built.toOption.isNone}"; continue
       let recWalks ← match (j.getObjValAs? (Array Json) "walks") >>= (·.mapM parseWalk) with
@@ -671,7 +675,12 @@ def walkGolden : TestM Unit := do
         check s!"{name}: the port's cache cleared too" cleared
         if cleared then bothCleared := bothCleared + 1
       if ok then
-        if isExact then exact := exact + 1 else kinds := kinds + 1
+        if isExact then
+          exact := exact + 1
+          if !hasOptPrefix opts "cap=" then exactDefault := exactDefault + 1
+        else
+          kinds := kinds + 1
+          if hasOpt opts "cap=0" && !giveUps then kindsTiny := kindsTiny + 1
         if walks.size > 1 then
           chained := chained + 1
           if isExact then chainedExact := chainedExact + 1
@@ -701,6 +710,22 @@ def walkGolden : TestM Unit := do
         if each && (wopts.splitOn ",").any (fun o => (o.dropPrefix? "anch=").any fun n =>
             (n.toString.toNat?).any (· ≥ patterns.size)) then cats := bump cats "pattern out of range"
         if hasOptPrefix opts "quit=" then cats := bump cats "quit"
+        -- The look-behind byte of the first walk, and what the patterns assert.
+        let sp := spec.span.getD (spec.win, spec.hay.size)
+        let lb : Option UInt8 :=
+          if spec.rev then spec.hay[sp.2]? else if sp.1 == spec.win then none else spec.hay[sp.1 - 1]?
+        let word := patterns.any fun p => (p.splitOn "\\b").length > 1 || (p.splitOn "\\B").length > 1
+        let line := patterns.any fun p => (p.splitOn "(?m)").length > 1 || (p.splitOn "(?Rm)").length > 1
+          || (p.splitOn "(?mR)").length > 1
+        match lb with
+        | none => if word || line then cats := bump cats "no look-behind byte"
+        | some b =>
+          if word && Leangrep.RegexSyntax.isWordByte b then cats := bump cats "word look-behind, word assertion"
+          if word && !Leangrep.RegexSyntax.isWordByte b && b != 10 && b != 13 && b != 0 then
+            cats := bump cats "non-word look-behind, word assertion"
+          if line && b == 10 then cats := bump cats "LF look-behind, line assertion"
+          if line && b == 13 then cats := bump cats "CR look-behind, line assertion"
+          if line && b == 0 && hasOptPrefix opts "lineterm=" then cats := bump cats "custom terminator look-behind"
         if hasOptPrefix wopts "win=" then cats := bump cats "window"
         if hasOpt wopts "rev" then cats := bump cats "reverse walk"
         if hasOpt opts "all" then cats := bump cats "match kind all"
@@ -711,17 +736,20 @@ def walkGolden : TestM Unit := do
         if walks.any (·.ids.any (·.isQuit)) then cats := bump cats "quit state reached"
         if walks.any (·.ids.any (·.isDead)) then cats := bump cats "dead state reached"
         if walks.any (·.ids.any (·.isStart)) then cats := bump cats "start state tagged"
-  check s!"hybrid-walk: at least 150 records agree ID for ID ({exact})" (exact ≥ 150)
-  check s!"hybrid-walk: at least 20 records on caches that clear agree in kinds ({kinds}, {bothCleared} cleared in both)"
-    (kinds ≥ 20 && bothCleared ≥ 20)
+  check s!"hybrid-walk: at least 150 default-capacity records agree ID for ID ({exactDefault} of {exact} exact)"
+    (exactDefault ≥ 150)
+  check s!"hybrid-walk: at least 20 `cap=0 skipcheck` records that clear agree in kinds ({kindsTiny}; {kinds} in all, {bothCleared} cleared in both)"
+    (kindsTiny ≥ 20 && bothCleared ≥ 20)
   check s!"hybrid-walk: at least 10 chained records agree ID for ID in both walks ({chainedExact})" (chainedExact ≥ 10)
   check s!"hybrid-walk: at least 4 reset records ({resets})" (resets ≥ 4)
-  check s!"hybrid-walk: Unicode word boundary build errors recorded ({buildErrors})" (buildErrors ≥ 10)
+  check s!"hybrid-walk: Unicode word boundary build errors recorded ({buildErrors})" (buildErrors ≥ 2)
   check s!"hybrid-walk: at least 150 records walked again on the smallest cache ({tinyAgain})" (tinyAgain ≥ 150)
   for (cat, floor) in [("specialize", 9), ("each anchored", 6), ("pattern out of range", 2), ("quit", 8),
       ("window", 8), ("reverse walk", 20), ("match kind all", 4), ("span", 20), ("several found", 2),
       ("quit start error", 2), ("quit state reached", 4), ("dead state reached", 20),
-      ("start state tagged", 9)] do
+      ("start state tagged", 9), ("no look-behind byte", 6), ("word look-behind, word assertion", 6),
+      ("non-word look-behind, word assertion", 6), ("LF look-behind, line assertion", 4),
+      ("CR look-behind, line assertion", 2), ("custom terminator look-behind", 2)] do
     check s!"hybrid-walk covers {cat}: {cats.getD cat 0}, at least {floor}" (cats.getD cat 0 ≥ floor)
 
 /-! ### Clearing, the saved source, reset, the give-up policies, search progress -/
@@ -993,6 +1021,25 @@ def startTableTests : TestM Unit := do
     checkEq s!"{name}: the second call adds no state" c2.states.size c.states.size
     if let some msg := cacheInvariants d c2 then fail s!"{name}: cache" msg
     cache := c2
+  -- The look-behind byte picks different start states where the pattern looks at it: with a
+  -- word assertion a word byte makes the state `is_from_word` and another byte does not, and
+  -- with a line assertion `\n` and no byte differ from a word byte.
+  let some dw ← mkDfa "uwb" #["\\bfoo"] | return
+  let some dl ← mkDfa "-" #["(?m)^foo"] | return
+  let startState (d : DFA) (lb : Option UInt8) : Option State :=
+    let (r, c) := (d.startState { lookBehind := lb }).runOn (Cache.new d)
+    r.toOption.map (d.getCachedState c ·)
+  let some sWord := startState dw (some 'x'.toUInt8) | fail "word start" "none"
+  let some sSpace := startState dw (some ' '.toUInt8) | fail "word start" "none"
+  let some sNone := startState dw none | fail "word start" "none"
+  checkEq "\\bfoo: a word byte before makes the start state from-word"
+    (sWord.isFromWord, sSpace.isFromWord, sNone.isFromWord) (true, false, false)
+  check "\\bfoo: the word and non-word start states differ" (!(sWord == sSpace))
+  let some lLF := startState dl (some '\n'.toUInt8) | fail "line start" "none"
+  let some lWord := startState dl (some 'x'.toUInt8) | fail "line start" "none"
+  let some lNone := startState dl none | fail "line start" "none"
+  check "(?m)^foo: after a line feed the start state differs from after a word byte" (!(lLF == lWord))
+  check "(?m)^foo: no look-behind byte is a start of text, as after a line feed" (lNone == lLF || !(lNone == lWord))
   -- A DFA that does not ask for a start state per pattern keeps the table at twelve entries.
   let some d0 ← mkDfa "-" #["a"] | return
   checkEq "starts table, no each" (Cache.new d0).starts.size 12

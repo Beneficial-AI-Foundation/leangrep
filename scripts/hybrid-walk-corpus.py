@@ -12,7 +12,7 @@ Sections:
  1. every distinct pattern list of `scripts/dfa-corpus.txt` (P16.1's lines) whose options the lazy
     DFA has, forward on the DFA it builds, and reverse on a `reverse` DFA, over two haystacks each;
     a line the lazy DFA cannot build (a Unicode word boundary without `uwb`) is recorded as the
-    build error;
+    build error (only the dense corpus's lines are such; the later sections build);
  2. the five start configurations (look-behind byte: word, `\\n`, `\\r`, custom, none), forward and
     reverse, with and without `specialize`;
  3. `each` with anchored patterns, a pattern index out of range, anchored without `each`;
@@ -89,11 +89,14 @@ def section1():
 
 
 def section2():
-    pats = [r"\bfoo", r"(?m)^foo$", r"(?m)^a", r"a$", r"\Bx", r"foo\b"]
-    # Look-behind bytes: a word byte, \n, \r, the custom terminator 0 (lineterm=0), none.
-    for p in pats:
-        for spec in ["", "specialize"]:
-            for lb, name in [(b"w", "word"), (b"\n", "lf"), (b"\r", "cr"), (b" ", "non-word")]:
+    # Word assertions need `uwb` (the haystacks are ASCII, so nothing quits) or `(?-u)`; the
+    # line assertions are the same with or without. Each pattern runs under both.
+    pats = [(r"\bfoo", "uwb"), (r"(?-u)\bfoo", ""), (r"(?m)^foo$", "uwb"), (r"(?m)^a", ""),
+            (r"a$", ""), (r"\Bx", "uwb"), (r"(?-u)\Bx", ""), (r"foo\b", "uwb"), (r"(?-u)foo\b", "")]
+    # Look-behind bytes: a word byte, \n, \r, a non-word byte, none.
+    for p, base in pats:
+        for spec in [base, (base + ",specialize").lstrip(",")]:
+            for lb in [b"w", b"\n", b"\r", b" "]:
                 hay = lb + b"foo\nxa" + lb
                 for rev in ("", "rev,"):
                     # Forward: the byte before the span; reverse: the byte after it.
@@ -103,8 +106,8 @@ def section2():
             line(spec, "hay=" + hx(b"foo\nxa"), [p])
             line(spec, "rev,hay=" + hx(b"foo\nxa"), [p])
     # A custom line terminator (0) as the look-behind byte.
-    for p in [r"(?m)^a", r"(?m)a$", r"\ba"]:
-        for spec in ["lineterm=0", "lineterm=0,specialize"]:
+    for p in [r"(?m)^a", r"(?m)a$", r"(?-u)\ba", r"\ba"]:
+        for spec in ["lineterm=0,uwb", "lineterm=0,uwb,specialize"]:
             line(spec, "span=1..3,hay=" + hx(b"\x00a\x00a\x00"), [p])
             line(spec, "rev,span=1..3,hay=" + hx(b"\x00a\x00a\x00"), [p])
     # The CRLF family.
@@ -161,7 +164,7 @@ def section4():
 
 
 def section5():
-    pats = [r"\bfoo", r"(?m)^foo$", r"a+b"]
+    pats = [r"(?-u)\bfoo", r"(?m)^foo$", r"a+b"]
     hay = b"xfoo\nfoo\naab"
     # A window: the whole haystack with the logical start at `win`; the record is the walk of
     # the slice. The span's start is the window's start (an empty look-behind, not the byte
@@ -174,7 +177,7 @@ def section5():
             line("specialize", "win=%d,span=%d..%d,hay=%s" % (win, win, len(hay), hx(hay)), [p])
     # Chained walks on one cache: the second reuses the first's states and transitions.
     for build in ["", "specialize", "all", "each", "noclasses"]:
-        for p in [["a+b"], ["foo", "bar"], [r"\bfoo\b", "o+"]]:
+        for p in [["a+b"], ["foo", "bar"], [r"(?-u)\bfoo\b", "o+"]]:
             line(build, "hay=%s,then=%s" % (hx(b"aab xfoo"), hx(b"aab foo bar")), p)
             line(build, "hay=%s,then=%s,then=%s" % (hx(b"foo"), hx(b"foo!"), hx(b"fo")), p)
             line(build, "rev,hay=%s,then=%s" % (hx(b"aab xfoo"), hx(b"foo aab")), p)
@@ -225,7 +228,8 @@ def section6():
             line("cap=%d,skipcheck" % cap, "hay=" + long_hay, [p])
     # Give-up policies: the cache may clear `maxclears` times; then it gives up, or goes on if it
     # has searched `bytesper` bytes per state. Rust's offsets of the give-up are not the port's
-    # (the stack capacity term), so the test only checks that both gave up, or neither.
+    # (the stack capacity term), so the test checks the kinds so far, and that an error of the port
+    # is the give-up error.
     for p in pats[:3]:
         line("cap=0,skipcheck,maxclears=0", "hay=" + hx(hays[0]), p)
         line("cap=0,skipcheck,maxclears=2", "hay=" + hx(hays[0]), p)

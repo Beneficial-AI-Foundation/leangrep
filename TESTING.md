@@ -436,9 +436,11 @@ walk with `ids` (each ID as the derived `Debug` prints it: `LazyStateID(n)`, the
 tag bits), `matches` (`[index, match_len, [patterns]]` for each match state, read at once because
 a clear makes older IDs invalid), `clears` (`Cache::clear_count` after the walk) and `error` (the
 `Display` of the start or cache error, the walk stopping there). A DFA that does not build is
-`build_error` and no walks (the Unicode word boundary lines of the dense corpus). 957 records:
-99 build errors, 80 with a chained walk, 15 with `reset`, 94 with a cache that cleared (the
-capacity sweeps of `abcde` and `abcx`, and of two patterns over a 120-byte haystack, are in them).
+`build_error` and no walks (a Unicode word boundary without `uwb`; only four of the dense corpus's
+lines are such: the walks of the word assertions are built with `uwb` or `(?-u)`, and the suite
+requires walks of every look-behind byte, a word byte and a non-word byte among them). 1021 records:
+4 build errors, 95 with a chained walk, 15 with `reset`, 94 with a cache that cleared (the capacity
+sweeps of `abcde` and `abcx`, and of two patterns over a 120-byte haystack, are in them).
 
 `automata-hybrid` compares a record whose cache never cleared ID for ID (the `Debug` string, the
 matches, the error text, `mem0` against a new port cache: Rust's cache has no `stack` or scratch

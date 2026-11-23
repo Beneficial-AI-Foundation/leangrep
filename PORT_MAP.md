@@ -174,7 +174,7 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `hybrid/regex.rs` | 250 | `Leangrep/RegexAutomata/Hybrid/Regex.lean` | P17.4 | not started | `Regex` (forward and reverse lazy DFA), its `Cache` and `Builder`, `try_search`, `find_iter`. |
 | `hybrid/mod.rs` | 9 | - | - | skipped | Module glue. |
 | `../tests/hybrid/suite.rs` | 253 | `Tests/RegexSuite.lean` | P17.4 | not started | One engine per Rust test, named `hybrid-<test>`, each compiled regex on one cache. Not planned: `nfa_shrink` (D-024), the `which` expansion, overlapping searches. |
-| `../tests/hybrid/api.rs` | 108 | `Tests/AutomataHybrid.lean` | P17.3 | in progress | The doc examples of `next_state`, `next_eoi_state`, `match_len`/`match_pattern` and `specialize_start_states` are ported (P17.2). To port: `too_many_cache_resets_cause_quit`, `quit_fwd` (first assertion), `quit_rev`, `unicode_word_implicitly_works` (its build is checked since P17.1; its search is P17.3's). `quit_panics` is not planned (a Rust setter panic). |
+| `../tests/hybrid/api.rs` | 108 | `Tests/AutomataHybrid.lean` | P17.3 | in progress | (The doc examples of `dfa.rs`'s `next_state`, `next_eoi_state`, `match_len`/`match_pattern` and `specialize_start_states` are ported into this suite by P17.2.) To port: `too_many_cache_resets_cause_quit`, `quit_fwd` (first assertion), `quit_rev`, `unicode_word_implicitly_works` (its build is checked since P17.1; its search is P17.3's). `quit_panics` is not planned (a Rust setter panic). |
 | `lib.rs` | 510 | `Leangrep/RegexAutomata.lean` | P3.11 | done | Module glue; the Lean crate root defines `api` (`Api.lean`). |
 | `macros.rs` | 15 | - | - | skipped | Rust macros. |
 
