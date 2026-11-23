@@ -9174,3 +9174,117 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Open problems: none new. Q-19 still open; nothing waits on it.
 - Stubs: none. `-- ponytail:` markers: one removed (the PikeVM take-out, done), one added (globset, above).
 - Next: Phase 17 is done. Phase 12's remaining tasks stand as PLAN.md lists them.
+
+
+### Session 157: 2026-11-23: A full benchmark with GNU grep beside rg (after Phase 17)
+
+- Asked by the user, not a PLAN.md task: run the whole benchmark to see where the port stands after
+  the optimisations, and add GNU grep as a comparison, with grep's own flags so that it is fair.
+  Nothing in `Leangrep/` changed; the tree is at `ead926f` (P17.5), binary sha256 `034e030f4bebc72f`.
+- Did: `scripts/bench.sh -g` (new; off by default, so a run without it prints what it printed): two columns after `output`
+  (`grep-U`, `grep-C`) and a line under each case with grep's runs. `grep_case` maps every case to grep's
+  arguments, `gcheck` compares grep's stdout and exit code with rg's first run (read-only), `-j1 --no-mmap` is not
+  passed to grep, the header prints grep's path, hash, version and the file-set difference. TESTING.md section 6 has the rules.
+- What makes the comparison fair, and what does not (the details are in TESTING.md section 6 and the script's header):
+  - **Real GNU grep.** In this shell `grep` is a function around an embedded ugrep (`grep --version` says ugrep 7.8.4);
+    the script uses `/usr/bin/grep` (GNU grep 3.12) and refuses anything else.
+  - **Locale.** `env -i` would give grep the C locale. `grep-U` is `LC_ALL=C.UTF-8`, the only locale in which grep's
+    `\w`, `\b`, `-i` are Unicode as rg's are; all comparisons below use it. `grep-C` (`LC_ALL=C`) is ASCII-only and **not
+    equivalent**; it is shown because it is what people often run, and its output passes the check here only because the corpus
+    has no non-ASCII word characters where those patterns match.
+  - **Flags.** Tree cases: `-r -I --exclude-dir='.*' --exclude='.*'` (the walk is timed, as rg's is); single files: `-a` (one.txt
+    has 156,405 lines that are not valid UTF-8: without `-a` grep stops printing `-v` at line 641,030 of 797,435); `-E` for `\w`, `\s`,
+    `\b`, alternations and intervals; `-F -f` for the word lists; `-P '\p{sc:Greek}'` for Greek (PCRE2, another engine; its `\p{Greek}`
+    is Script_Extensions, rg's is Script); `--include='*.rs'` for `-t rust`.
+  - **File set.** grep's globs match base names only, so it cannot express rg's `.gitignore` and `.ignore`: rg only 6 files
+    (26,671 bytes: `ripgrep/.github/`, whitelisted by `.ignore`), grep only 5 files (9,892 bytes: gitignored `Cargo.lock`), of 746 files and 16.9 MB (0.2%).
+    A first version with `--exclude=Cargo.lock` dropped six `Cargo.lock` files rg does search (12 files short): found by measuring the
+    set, and removed.
+  - **A time only for the same output.** Every grep time below produced exactly rg's stdout and exit code (one allowed difference: `rg -c`
+    prints nothing for a file with no match, `grep -c` prints `0`; `one_miss`). `tree_unicode_greek` in `grep-U` is `DIFF`: 2,837 lines against
+    rg's 2,897, the 60 missing in `jis0212_in.txt` (59) and `sherlock.br` (1), files grep drops as invalid UTF-8 (its raw time, 63 to 66 ms, is
+    on the case's line, and is not a like-for-like figure). n/a, with the reason on the line below: `--files` and `walk_*` (grep cannot list files), `json_*`,
+    `-r` replacement (`one_only_matching`, `one_dense_captures`), `-U` (`one_multiline`, `ml_dense_*`): `-z` and a bare `-o` are other models, so no approximation.
+- Run: `scripts/bench.sh -g -n 5 -t 300` (best of five, since grep's cells are a few milliseconds), 2026-11-23 18:53, nothing else of mine running. Machine:
+  32 cores, governor `powersave` (not changeable here), load average about 1.8 to 2.3 from desktop processes. rg 15.2.0 (`/usr/bin/rg`, sha256 `d006acfe51619144`),
+  corpus hashes as in every Phase 17 run (tree `5bdb3c50483d491f`, one `dd9456a5b10d200f`, gen `946e602894199306`). All 45 cases `ok` against rg.
+  Raw output and the environment: `/home/semar/.cache/leangrep-baselines/bench-full-grep/` (outside the repository).
+  "before Ph.17" is the pre-P17.6a binary (commit `64203a0`, no lazy DFA in `meta`) from this day's earlier run (`-n 3`, same machine and corpus); `before÷now` above 1 is faster.
+
+| case | rg | leangrep | grep-U | grep-C* | lg÷rg | lg÷grep-U | before Ph.17 | before÷now |
+|---|---|---|---|---|---|---|---|---|
+| tree_files | 9 ms | 19 ms | n/a | n/a | 2.1x | - | 18 ms | 0.9x |
+| tree_files_pipe | 9 ms | 20 ms | n/a | n/a | 2.2x | - | 19 ms | 0.9x |
+| tree_literal | 14 ms | 54 ms | 18 ms | 18 ms | 3.9x | 3.0x | 54 ms | 1.0x |
+| tree_literal_pipe | 15 ms | 53 ms | 18 ms | 18 ms | 3.5x | 2.9x | 54 ms | 1.0x |
+| tree_literal_casei | 16 ms | 137 ms | 19 ms | 19 ms | 8.6x | 7.2x | 147 ms | 1.1x |
+| tree_re_literal_suffix | 15 ms | 60 ms | 23 ms | 20 ms | 4.0x | 2.6x | 80 ms | 1.3x |
+| tree_word | 14 ms | 55 ms | 18 ms | 18 ms | 3.9x | 3.1x | 55 ms | 1.0x |
+| tree_unicode_greek | 38 ms | 130 ms | DIFF | n/a | 3.4x | - | 1.43 s | 11.0x |
+| tree_unicode_word | 19 ms | 62 ms | 24 ms | 20 ms | 3.3x | 2.6x | 69 ms | 1.1x |
+| tree_no_literal | 44 ms | 186 ms | 670 ms | 43 ms | 4.2x | 0.3x | 2.87 s | 15.5x |
+| tree_alternates | 16 ms | 136 ms | 25 ms | 25 ms | 8.5x | 5.4x | 124 ms | 0.9x |
+| tree_alternates_casei | 19 ms | 160 ms | 31 ms | 33 ms | 8.4x | 5.2x | 182 ms | 1.1x |
+| tree_type | 12 ms | 43 ms | 18 ms | 17 ms | 3.6x | 2.4x | 44 ms | 1.0x |
+| one_literal | 5 ms | 19 ms | 8 ms | 8 ms | 3.8x | 2.4x | 18 ms | 0.9x |
+| one_literal_casei | 7 ms | 97 ms | 7 ms | 8 ms | 13.9x | 13.9x | 91 ms | 0.9x |
+| one_literal_word | 5 ms | 25 ms | 14 ms | 12 ms | 5.0x | 1.8x | 27 ms | 1.1x |
+| one_alternate | 7 ms | 100 ms | 18 ms | 18 ms | 14.3x | 5.6x | 97 ms | 1.0x |
+| one_surrounding_words | 11 ms | 38 ms | 29 ms | 15 ms | 3.5x | 1.3x | 84 ms | 2.2x |
+| one_no_literal | 35 ms | 154 ms | 658 ms | 38 ms | 4.4x | 0.2x | 2.85 s | 18.5x |
+| one_dense | 8 ms | 41 ms | 21 ms | 20 ms | 5.1x | 2.0x | 45 ms | 1.1x |
+| one_invert | 82 ms | 866 ms | 71 ms | 71 ms | 10.6x | 12.2x | 895 ms | 1.0x |
+| one_every_line | 31 ms | 737 ms | 17 ms | 17 ms | 23.8x | 43.4x | 1.03 s | 1.4x |
+| one_only_matching | 11 ms | 58 ms | n/a | n/a | 5.3x | - | 144 ms | 2.5x |
+| one_multiline | 11 ms | 24 ms | n/a | n/a | 2.2x | - | 24 ms | 1.0x |
+| start_literal | 4 ms | 7 ms | 4 ms | 3 ms | 1.8x | 1.8x | 7 ms | 1.0x |
+| start_unicode | 11 ms | 61 ms | 4 ms | 3 ms | 5.5x | 15.2x | 60 ms | 1.0x |
+| start_unicode_casei | 12 ms | 62 ms | 4 ms | 3 ms | 5.2x | 15.5x | 61 ms | 1.0x |
+| ml_dense_1m | 7 ms | 82 ms | n/a | n/a | 11.7x | - | 86 ms | 1.0x |
+| ml_dense_4m | 16 ms | 286 ms | n/a | n/a | 17.9x | - | 308 ms | 1.1x |
+| one_miss | 5 ms | 18 ms | 5 ms | 5 ms | 3.6x | 3.6x | 17 ms | 0.9x |
+| out_invert_2m | 11 ms | 76 ms | 9 ms | 9 ms | 6.9x | 8.4x | 75 ms | 1.0x |
+| out_invert_8m | 52 ms | 628 ms | 49 ms | 48 ms | 12.1x | 12.8x | 650 ms | 1.0x |
+| json_invert_2m | 54 ms | 224 ms | n/a | n/a | 4.1x | - | 227 ms | 1.0x |
+| json_invert_8m | 482 ms | 2.11 s | n/a | n/a | 4.4x | - | 2.16 s | 1.0x |
+| one_only_matching_count | 10 ms | 27 ms | 21 ms | 10 ms | 2.7x | 1.3x | 73 ms | 2.7x |
+| one_dense_captures | 9 ms | 175 ms | n/a | n/a | 19.4x | - | 169 ms | 1.0x |
+| one_alternate_casei | 11 ms | 134 ms | 26 ms | 27 ms | 12.2x | 5.2x | 157 ms | 1.2x |
+| one_unicode_boundary | 157 ms | 738 ms | 501 ms | 34 ms | 4.7x | 1.5x | 2.32 s | 3.1x |
+| walk_many_roots | 9 ms | 21 ms | n/a | n/a | 2.3x | - | 20 ms | 1.0x |
+| walk_ignore_rules | 26 ms | 3.04 s | n/a | n/a | 116.8x | - | 3.03 s | 1.0x |
+| walk_ignore_strategies | 9 ms | 22 ms | n/a | n/a | 2.4x | - | 23 ms | 1.0x |
+| walk_ignore_suffix | 10 ms | 21 ms | n/a | n/a | 2.1x | - | 23 ms | 1.1x |
+| compile_words_100 | 6 ms | 8 ms | 3 ms | 4 ms | 1.3x | 2.7x | 8 ms | 1.0x |
+| compile_words_1k | 8 ms | 23 ms | 4 ms | 4 ms | 2.9x | 5.8x | 24 ms | 1.0x |
+| compile_words_10k | 17 ms | 115 ms | 11 ms | 10 ms | 6.8x | 10.5x | 110 ms | 1.0x |
+
+cases: 45; leangrep ÷ rg: geometric mean 5.3x over 45, range 1.3x to 116.8x
+cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.23x to 43.4x; leangrep faster than grep-U in 2 of them
+
+(`grep-C*`: ASCII-only, not equivalent to rg's Unicode; do not compare with it. `lg÷grep-U` is leangrep over `grep-U`, below 1 means leangrep is faster.)
+
+- Readings, from the table (not claims beyond it):
+  - leangrep is 1.3 to 117 times rg's time, geometric mean 5.3 times over the 45 cases. Plain literal and tree searches are 3 to 5 times
+    (`tree_literal` 54 ms against 14); the case-insensitive and alternation shapes 8 to 14 times (`tree_literal_casei`, `tree_alternates`, `one_literal_casei`,
+    `one_alternate`: 97 to 137 ms against 7 to 16); output-heavy and count-everything cases 10 to 24 times (`one_invert` 866 ms, `one_every_line`
+    737 ms, `out_invert_8m` 628 ms, `one_dense_captures` 175 ms); and `walk_ignore_rules`, 3.04 s against 26 ms (117 times), is the outlier (globset
+    searches one path on a new cache, so its regexes keep `hybrid` off: Session 156).
+  - Against GNU grep in a UTF-8 locale (31 cases with a like-for-like time) leangrep is 3.8 times slower by geometric mean (0.23 to 43 times) and faster in two:
+    the no-literal cases `\w{5}\s+...`, `tree_no_literal` 186 ms against grep's 670 and `one_no_literal` 154 against 658, where grep's UTF-8 regex
+    machinery is slow (grep-C does them in 43 and 38 ms, with ASCII `\w`). grep also does `one_unicode_boundary` in 501 ms against leangrep's 738. Where grep wins most:
+    `one_every_line` (`-c ''`, 17 ms against 737), the start-up and word-list cases (`start_*`, `compile_words_*`, 3 to 11 ms against 7 to 115), `one_invert` and `out_invert_*` (printing: 71 ms against 866).
+    rg itself is behind grep on a few: `one_every_line` (31 against 17 ms), `one_invert` (82 against 71), `out_invert_8m` (52 against 49).
+  - Against the state before Phase 17 the lazy DFA is where the time went: `one_no_literal` 2.85 s to 154 ms (18 times), `tree_no_literal` 2.87 s to 186 ms (15 times),
+    `tree_unicode_greek` 1.43 s to 130 ms (11 times), `one_unicode_boundary` 2.32 s to 738 ms (3 times), `one_surrounding_words` 84 to 38 ms, `one_only_matching_count` 73 to 27 ms,
+    `one_only_matching` 144 to 58 ms. Smaller gains: `one_every_line` 1.03 s to 737 ms (1.4 times), `tree_re_literal_suffix` 80 to 60 ms (1.3), `one_alternate_casei` 157 to 134 ms
+    (1.2). The other cases are within 10% either way, which on these 17 to 27 ms cells is noise (see below).
+  - Noise. The same binary measured `tree_alternates` at 125 ms in Session 156 and 136 ms in this run (paired batches of this binary and the pre-P17.5 one, run
+    afterwards: 126 against 123 ms, +2.4%). The case Session 156 recorded as borderline, `one_dense_captures`, is 175 ms here against 155 for the pre-P17.5 binary in
+    best-of-five against best-of-three (+13%); its paired-batch median was +6.3% (Session 156) and +8.9% (that session's re-check), inside the rule. Treat any single cell as +-8%.
+- Not changed or not run: `lake test` and `scripts/difftest.sh` were not rerun (no Lean source, test or case file changed; Session 156 ran them on this tree: 524,954 passed, 0 failed, 13,007 skipped;
+  26 + 2,762). `scripts/lint.sh`: `lint: ok`. `lake build`: `Build completed successfully (420 jobs).`
+- Open problems: none new. `walk_ignore_rules` (globset, one regex search per path) and the output-heavy cases are where the port is furthest from rg; `-U`, `--files`
+  and `--json` have no grep counterpart.
+- Stubs: none.
+- Next: nothing scheduled.

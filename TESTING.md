@@ -1312,6 +1312,46 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   `json_invert_*` (two sizes each of Standard and JSON output), `one_only_matching_count`
   and `one_dense_captures`, `one_alternate_casei`, `one_unicode_boundary`, and `walk_*` and
   `compile_words_*` (many roots, many ignore rules, `-F -f` lists on an empty file).
+- **GNU grep (`-g`, added after Phase 17).** `scripts/bench.sh -g` also times GNU grep
+  (`$GREP`, default `/usr/bin/grep`, which must print `grep (GNU grep)`: in an interactive
+  shell `grep` may be a wrapper around ugrep, which the script refuses). Two columns are
+  appended after `output`, so a row without `-g` is a prefix of a row with it; a second line
+  under the case lists grep's runs. grep has other flags, so each case has its own arguments
+  (`grep_case` in the script) chosen to do rg's job and give rg's bytes:
+  - **Locale decides what is comparable.** The harness runs under `env -i`, so the locale is
+    set explicitly. `grep-U` is `LC_ALL=C.UTF-8` and is the like-for-like column: rg is
+    always Unicode (`\w`, `\s`, `\b`, `-i`, `\p{..}`), and `C.UTF-8` has codepoint ranges
+    (`[A-Z]` is ASCII only, as in rg; `en_US.UTF-8` collates). `grep-C` is `LC_ALL=C`: bytes
+    and ASCII-only classes, much faster on the Unicode-heavy cases, **not equivalent to rg**
+    there. Its output passes the check only because this corpus has no non-ASCII word
+    characters in what those patterns match. Compare against `grep-U`.
+  - **Searching.** No `-j1`/`--no-mmap` for grep (single-threaded, no mapping). A tree case is
+    `grep -r -I --exclude-dir='.*' --exclude='.*'` and no path (so the walk is timed, as rg's
+    is); a single file (`one`, `empty`, `gen:`) is `-a`, because rg searches a file with no NUL
+    as text, while grep in a UTF-8 locale stops at a line that is not valid UTF-8 (`one.txt`
+    has 156,405 such lines: without `-a`, `-v` prints 641,030 of 797,435 lines and then
+    "binary file matches"). `-E` where the pattern has `\w`, `\s`, `\b`, an alternation or an
+    interval; `-F -f` for the word lists; `-P` only for `\p{Greek}`, which must be `\p{sc:Greek}`
+    (PCRE2's `\p{Greek}` is Script_Extensions, rg's is Script) and is a different engine than
+    the `-E` cases; `-t rust` is `--include='*.rs'`.
+  - **The file set is not identical, and the header says by how much.** grep's globs match
+    base names only, so it cannot express rg's `.gitignore` and `.ignore` rules: rg searches
+    `ripgrep/.github/` (an `.ignore` whitelist) and skips five gitignored `Cargo.lock` files;
+    the header prints "rg only 6 files 26671 bytes; grep only 5 files 9892 bytes" of 746 files
+    and 16.9 MB (0.2%). `-I` also leaves a file at its first matching line that is not valid
+    UTF-8 (12 corpus files are not, legacy CJK test data in `encoding_rs`, 0.5 MB).
+  - **A cell holds a time only if grep's stdout and exit code are exactly rg's** (`gcheck`,
+    read-only against rg's first run), as for leangrep: a time for a wrong answer measures
+    nothing. The one allowed difference is `-c` on a file with no match (rg prints nothing,
+    grep prints `0`, both exit 1: `one_miss`). Otherwise the cell says `DIFF`
+    (`tree_unicode_greek` in `grep-U`: grep gives 2,837 of rg's 2,897 lines, the 60 missing
+    ones in `jis0212_in.txt` and `sherlock.br`, files grep abandons as invalid UTF-8; the raw
+    times are on the line below), `n/a` where grep has no such feature (`--files`, `walk_*`,
+    `json_*`, `-r` replacement, `-U`; `-z` and a bare `-o` are other models, not approximations), or `TIMEOUT`.
+    grep's cells are informational: they never change the exit status.
+  - Cells of a few milliseconds (`start_*`, `compile_words_*`, `one_miss`, `one_literal`) are
+    dominated by process start and the page cache: do not read ratios into them. Use `-n 5`
+    or more when comparing against grep.
 - **Profiles.** `perf` cannot open events on this machine (`perf_event_paranoid` is 2, and
   even `cpu-clock:u` fails); gperftools' sampling profiler works. `-p` runs leangrep once with
   `LD_PRELOAD=libprofiler.so CPUPROFILE=.lake/bench/prof/CASE.1.prof` (1,000 samples a
