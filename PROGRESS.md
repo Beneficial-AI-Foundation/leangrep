@@ -9403,12 +9403,16 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
     Proved there and printed in the plan with their proofs: the seven rolling-hash lemmas, `repeat_shift_eq_pow2` (the form P13.1
     gives `hash2pow`), `verify_iff`, `hashRange_congr`, `nat_all_eq_true`, `uget_eq`, `toNat_succ_of_lt`, `findByteFrom_spec` (the
     forward byte loop made total returns the first matching index), `new_eq` (the `for` loop of `RabinKarp.new` as a `List.foldl`),
-    and two inductions over `termination_by` definitions (`checkBucket.go`, a total `findFrom`). The total forms of
+    `newSuffix_eq` (both against copies of the functions with P13.1's fix),
+    and two inductions over `termination_by` definitions (`checkBucket.go`, a total `findFrom`). `Leangrep/Memchr.lean` with its
+    five helpers `protected` (not public: `Bstr/ByteSlice.lean` has a `findByte` of its own), the two loops total and the 14 uses
+    qualified compiles as a scratch copy, and `findByteFrom_spec` compiles against it. The total forms of
     `findByteFrom`, `rfindByteFrom`, `findFrom`, `scanSet`, `findSkipFrom`, `checkGroup` and `countFrom` are accepted by Lean.
   - Statements run against the code (`falsify/Falsify2.lean`): the fields of `WF` for `new` and `newSuffix`, `prefixIds` and
     `suffixIds`: 760 needle sets, 389,120 comparisons, 0 mismatches; the six `memchr` functions against first and last index:
     531,198 comparisons, 0; `Lines.count`, `locate` and `LineStep.next`: 37,886, 0. `findAtSkip` against `findAt`, both ways of
     verifying a candidate: 38,709,000 comparisons, 0 (`proto/Proto.lean`). `countRange` against its statement: 61,831, 0.
+    The fields of `SkipWF` on 759 small needle sets and on the nine needle sets of the benchmark's patterns: 0 failures.
   - The case file of P13.1 (`rk/needles.sh`, run from the scratch copy with `scripts/difftest.sh FILE`): 31 cases, **13 fail on
     this binary** (the long needle sets) and 18 pass.
   - P13.1's fix (`hash2pow` as `Nat.repeat (fun h => h <<< 1) (hashLen - 1) 1`), given to searchers `new` had built

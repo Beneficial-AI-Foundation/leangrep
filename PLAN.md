@@ -154,7 +154,7 @@ of Phase 11 (they need nothing and come first in file order). Phase 17 (session 
 Phases 14 to 16 and P12.5; its file order is P17.1 to P17.4, P17.6a, P17.6b, P17.5 (A-22).
 P17.6a and P17.6b need nothing from P17.1 to P17.4 and may run beside them in a worktree. Phase 13
 (session 158) needs the phases before it only for their code: P13.1 first, P13.2 after it, P13.3
-to P13.5 in order, P13.6 after P13.1, P13.7 after P13.4 and P13.6, P13.8 after P13.7; P13.9
+to P13.5 in order, P13.6 after P13.2, P13.7 after P13.4 and P13.6, P13.8 after P13.7; P13.9
 after P13.2, then P13.10 and P13.11; P13.12 waits for Q-21 (DECISIONS.md) and P13.9; P13.13
 needs P13.4 and P13.9, P13.14 needs P13.2, P13.15 needs P13.5, P13.16 needs P13.15.
 
@@ -4980,7 +4980,7 @@ theorems, then the scan they license), P13.9 to P13.12 (`memchr` and lines), P13
 (one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval
 sets with UTF-8 sequences). P13.12 waits for the user's answer to Q-21 and is skipped by the
 next-task rule until then. P13.9 to P13.11 need only P13.2 and may run before P13.3 to P13.8 if
-a session is blocked there; P13.13 to P13.16 need what each names.
+a session is blocked there; P13.13 to P13.16 need what each names. P13.6 needs P13.2.
 
 ### P13.1 `[ ]` Fix `hash2pow` in the packed Rabin-Karp (test first)
 - Depends on: nothing.
@@ -5341,26 +5341,45 @@ a session is blocked there; P13.13 to P13.16 need what each names.
       WF rk pats (suffixKey rk.hashLen) := by sorry
   ```
 - How:
-  1. `new_eq`: what `new` returns, with the loop as `bucketsOf`. This proof compiled in session
-     158 against `new` as it was before P13.1; only the `hash2pow` field differs now (it is
-     `Nat.repeat (fun h => h <<< 1) (hashLen - 1) 1`), so adjust that line of the statement:
+  1. `new_eq` and `newSuffix_eq`: what the two functions return, with each `for` loop as
+     `bucketsOf`. Both proofs compiled in session 158 against copies of `new` and `newSuffix`
+     with P13.1's fix in them (the copies had other names; the text below has the real ones):
      ```lean
+     /-- What `new` returns: the loop is `bucketsOf`, and the guard held. -/
      theorem new_eq (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk) :
-         let hashLen := pats.foldl (fun m p => min m p.size) pats[0]!.size
-         rk = { patterns := pats, buckets := bucketsOf pats (fun p => hashRange p 0 hashLen) pats.size,
-                hashLen := hashLen, hash2pow := (1 : UInt64) <<< (hashLen - 1).toUInt64 } := by
+         (!pats.isEmpty && pats.all fun x => !x.isEmpty) = true ∧
+         rk = { patterns := pats,
+                buckets := bucketsOf pats
+                  (fun p => hashRange p 0 (pats.foldl (fun m p => min m p.size) pats[0]!.size)) pats.size,
+                hashLen := pats.foldl (fun m p => min m p.size) pats[0]!.size,
+                hash2pow := Nat.repeat (fun h : UInt64 => h <<< 1)
+                  (pats.foldl (fun m p => min m p.size) pats[0]!.size - 1) 1 } := by
        simp only [RabinKarp.new, guard, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
          List.forIn_pure_yield_eq_foldl, bind_pure_comp] at h
        split at h
-       · simp only [Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.map_eq_map, Option.map_some,
+       · next hg =>
+         simp only [Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.map_eq_map, Option.map_some,
            Option.some.injEq, Nat.sub_zero, Nat.add_one_sub_one, Nat.div_one] at h
-         rw [← h]; rfl
+         exact ⟨hg, by rw [← h]; rfl⟩
        · simp [failure, Alternative.failure] at h
+
+     /-- What `newSuffix` returns: `new`'s searcher with the buckets keyed by each needle's last bytes. -/
+     theorem newSuffix_eq (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.newSuffix pats = some rk) :
+         ∃ rk0, RabinKarp.new pats = some rk0 ∧
+           rk = { rk0 with
+             buckets := (bucketsOf pats (fun p => hashRange p (p.size - rk0.hashLen) rk0.hashLen) pats.size) } := by
+       simp only [RabinKarp.newSuffix, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+         List.forIn_pure_yield_eq_foldl, bind_pure_comp] at h
+       cases h0 : RabinKarp.new pats with
+       | none => simp [h0] at h
+       | some rk0 =>
+         simp only [h0, Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.map_eq_map, Option.map_some,
+           Option.some.injEq, Nat.sub_zero, Nat.add_one_sub_one, Nat.div_one] at h
+         exact ⟨rk0, rfl, by rw [← h]; rfl⟩
      ```
-     The first `split` gives the guard as a hypothesis
-     (`(!pats.isEmpty && pats.all fun x => !x.isEmpty) = true`): keep it, it gives `size_pos`
-     and that no needle is empty. `newSuffix_eq` is the same with `newSuffix` (it calls `new`,
-     then replaces the buckets by `bucketsOf pats (suffixKey rk.hashLen) pats.size`).
+     `new_eq` also returns the guard (`(!pats.isEmpty && pats.all fun x => !x.isEmpty) = true`):
+     it gives `size_pos` and that no needle is empty. The functions passed to `bucketsOf` are
+     `prefixKey` and `suffixKey` of the hash length, unfolded.
   2. `bucketIndex_lt`: `bucketIndex h = (h % 64).toNat`; `UInt64.toNat_mod` and `Nat.mod_lt`.
   3. `bucketsOf_spec` by induction on `n`: `bucketsOf` at `n + 1` is one `modify` of `bucketsOf`
      at `n` (`List.range'_concat`, `List.foldl_append`). `modify` changes one bucket by a `push`
@@ -5513,7 +5532,8 @@ a session is blocked there; P13.13 to P13.16 need what each names.
   check is in `automata-prefilter`; `lake build`, `lake test`, `scripts/lint.sh` pass.
 
 ### P13.6 `[ ]` The skip scan: definitions and tests (not used yet)
-- Depends on: P13.1. (No proof here; P13.7 proves it, P13.8 switches it on.)
+- Depends on: P13.2 (it amends CLAUDE.md, which until then allows no lemma in a port module).
+  No theorem about the scan here; P13.7 proves it, P13.8 switches it on.
 - A faster multi-needle scan that is not Rust's (Rust has Teddy, which is SIMD and out of
   scope; A-24 accepts the deviation). Idea: pick one byte offset `k` below the hash length;
   a position whose byte at offset `k` is not the byte any needle has there starts no needle,
@@ -5647,8 +5667,13 @@ a session is blocked there; P13.13 to P13.16 need what each names.
   - the 12,000 fixed-seed cases and P13.1's long windows: where `Skip.new rk` is `some s`,
     `findAtSkip rk s` equals `findAt` (this covers `byHash` false, from a hash length of 9).
   - `Skip.new` is `none` for 65 needles and `some` for 64.
+  - the fields of `SkipWF` (P13.7 prints it) as a `Bool`, on every skip table the tests above
+    build: `k < hashLen`; for each of the 256 bytes, `set[b] ≠ 0` exactly when some needle has
+    `b` at offset `k`; 256 groups; every needle in the group of its byte at `k`; every group
+    entry a real needle with that byte; each group strictly increasing (session 158: 759 small
+    sets and the nine needle sets of the benchmark's patterns, 0 failures).
 - Done when: the definitions are in the module as printed and total (no `partial`); the tests
-  pass (at least 1,518 checks more); the four commands pass; the binary may change (new code is
+  pass (at least 2,277 checks more); the four commands pass; the binary may change (new code is
   linked) but `scripts/bench.sh -n 3 one_literal_casei one_alternate` is `ok`.
 
 ### P13.7 `[ ]` The skip scan equals `findAt`
@@ -5751,15 +5776,20 @@ a session is blocked there; P13.13 to P13.16 need what each names.
   against the first index, `memrchr`, `memrchr2`, `memrchr3` against the last index, of
   `[start, min stop size)` with a matching byte (use needles `a`; `a`, `b`; `a`, `b`, `d`).
   Session 158: 531,198 comparisons, 0 mismatches.
-- The port changes (rule 7), in `Leangrep/Memchr.lean`: remove `private` from `clamp`,
-  `findByteFrom`, `rfindByteFrom`, `findByte`, `rfindByte`; make the two loops total, same
-  bodies:
+- The port changes (rule 7), in `Leangrep/Memchr.lean`: `clamp`, `findByteFrom`,
+  `rfindByteFrom`, `findByte` and `rfindByte` become `protected` instead of `private`, and the
+  two loops total, same bodies. `protected`, not public: `Bstr/ByteSlice.lean` opens
+  `Leangrep.Memchr` and has a `findByte` and a `rfindByte` of its own, and a protected name is
+  not brought in by `open`. A protected name must be written with its namespace, so qualify the
+  14 uses in the file: `Memchr.clamp` (6 places), `Memchr.findByteFrom`, `Memchr.rfindByteFrom`,
+  `Memchr.findByte` (3), `Memchr.rfindByte` (3). The whole module compiled this way in session
+  158. The two loops:
   ```lean
-  @[specialize] def findByteFrom (p : UInt8 → Bool) (hay : @& ByteArray)
+  @[specialize] protected def findByteFrom (p : UInt8 → Bool) (hay : @& ByteArray)
       (i stop : USize) (h : stop.toNat ≤ hay.size) : USize :=
     if hi : i < stop then
       if p (hay.uget i (Nat.lt_of_lt_of_le ((USize.lt_iff_toNat_lt).mp hi) h)) then i
-      else findByteFrom p hay (i + 1) stop h
+      else Memchr.findByteFrom p hay (i + 1) stop h
     else stop
   termination_by stop.toNat - i.toNat
   decreasing_by
@@ -5771,7 +5801,7 @@ a session is blocked there; P13.13 to P13.16 need what each names.
       rw [h1]
       exact Nat.mod_eq_of_lt (by have := USize.size_eq_two_pow; omega)
     omega
-  @[specialize] def rfindByteFrom (p : UInt8 → Bool) (hay : @& ByteArray)
+  @[specialize] protected def rfindByteFrom (p : UInt8 → Bool) (hay : @& ByteArray)
       (start stop none : USize) (h : stop.toNat ≤ hay.size) : USize :=
     if hi : start < stop then
       let i := stop - 1
@@ -5782,7 +5812,7 @@ a session is blocked there; P13.13 to P13.16 need what each names.
         simp
         omega
       if p (hay.uget i hi') then i
-      else rfindByteFrom p hay start i none (Nat.le_of_lt hi')
+      else Memchr.rfindByteFrom p hay start i none (Nat.le_of_lt hi')
     else none
   termination_by stop.toNat
   decreasing_by
@@ -5793,8 +5823,9 @@ a session is blocked there; P13.13 to P13.16 need what each names.
     simp
     omega
   ```
-  (keep their doc comments and `@[specialize]`; `toNat_succ_of_lt`'s proof text is inlined above
-  because `Leangrep` cannot import the proof library). Benchmark gate: `one_miss`, `one_literal`,
+  (keep their doc comments; `toNat_succ_of_lt`'s proof text is inlined above because `Leangrep`
+  cannot import the proof library). In the proof library the helpers are `Memchr.findByteFrom`
+  and so on. Benchmark gate: `one_miss`, `one_literal`,
   `one_literal_word`, `one_dense`, `one_invert`, `one_every_line`, `tree_literal`, `tree_files`.
   These loops are the hottest in the port: if a case moves more than 8%, compare the generated C
   of the two versions (`.lake/build/ir/Leangrep/Memchr.c`) before anything else.
@@ -5846,12 +5877,12 @@ a session is blocked there; P13.13 to P13.16 need what each names.
         IsLast (fun x => x == b1 || x == b2 || x == b3) hay start (min stop hay.size) i := by sorry
   ```
 - How:
-  1. The forward loop. This proof compiled in session 158 (with the loop as printed above):
+  1. The forward loop. This proof compiled in session 158 against the module changed as above:
      ```lean
      /-- The loop returns the first index in `[i, stop)` whose byte satisfies `p`, or `stop`. -/
      theorem findByteFrom_spec (p : UInt8 → Bool) (hay : ByteArray) (stop : USize) (h : stop.toNat ≤ hay.size) :
          ∀ (n : Nat) (i : USize), stop.toNat - i.toNat = n → i.toNat ≤ stop.toNat →
-           let r := findByteFrom p hay i stop h
+           let r := Memchr.findByteFrom p hay i stop h
            i.toNat ≤ r.toNat ∧ r.toNat ≤ stop.toNat ∧ (r.toNat < stop.toNat → p hay[r.toNat]! = true) ∧
              ∀ j, i.toNat ≤ j → j < r.toNat → p hay[j]! = false := by
        intro n
@@ -5859,13 +5890,13 @@ a session is blocked there; P13.13 to P13.16 need what each names.
        | zero =>
          intro i hn hle
          have hi : ¬ i < stop := by rw [USize.lt_iff_toNat_lt]; omega
-         rw [findByteFrom]; simp only [hi, dite_false]
+         rw [Memchr.findByteFrom]; simp only [hi, dite_false]
          refine ⟨hle, Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _), fun j h1 h2 => by omega⟩
        | succ n ih =>
          intro i hn hle
          have hi : i < stop := by rw [USize.lt_iff_toNat_lt]; omega
          have hlt := USize.lt_iff_toNat_lt.mp hi
-         rw [findByteFrom]; simp only [hi, dite_true]
+         rw [Memchr.findByteFrom]; simp only [hi, dite_true]
          have hs := toNat_succ_of_lt i stop hi
          have hu := uget_eq hay i (Nat.lt_of_lt_of_le hlt h)
          split
@@ -5923,7 +5954,8 @@ a session is blocked there; P13.13 to P13.16 need what each names.
       l.start ≤ i ∧ i < l.end ∧ IsLine t bytes bytes.size l.start l.end ∧
         (l.start = 0 ∨ bytes[l.start - 1]! = t) := by sorry
 
-  theorem count_eq (bytes : ByteArray) (t : UInt8) :
+  /-- For P13.11, where `count` becomes `countRange`: a `USize` loop, exact below `USize.size`. -/
+  theorem count_eq (bytes : ByteArray) (t : UInt8) (hsz : bytes.size < USize.size) :
       Lines.count bytes t = ((List.range bytes.size).filter fun i => bytes[i]! == t).length := by sorry
   ```
 - How: unfold `LineStep.next` and case on `memchr`'s result with `memchr_eq_some_iff` and
