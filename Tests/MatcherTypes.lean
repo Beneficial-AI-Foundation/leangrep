@@ -73,25 +73,26 @@ def byteSetChecks : TestM Unit := do
 structure Substr where
   needle : ByteArray
 
-instance : Matcher Substr NoCaptures NoError where
-  findAt m haystack pos :=
-    .ok ((Memchr.memmem.find haystack m.needle pos).map fun i => Match.new i (i + m.needle.size))
+instance : Matcher Substr NoCaptures NoError Unit where
+  newCache _ := ()
+  findAt m haystack pos c :=
+    (c, .ok ((Memchr.memmem.find haystack m.needle pos).map fun i => Match.new i (i + m.needle.size)))
   newCaptures _ := .ok NoCaptures.new
 
 def matcherDefaults : TestM Unit := do
   let m : Substr := ⟨"bc".toUTF8⟩
   let hay := "abcabc".toUTF8
-  let ok {α} [BEq α] : Except NoError α → α → Bool
-    | .ok a, b => a == b
-    | .error e, _ => nomatch e
-  check "find_at" (ok (Matcher.findAt m hay 2) (some ⟨4, 6⟩))
+  let ok {α} [BEq α] : Unit × Except NoError α → α → Bool
+    | (_, .ok a), b => a == b
+    | (_, .error e), _ => nomatch e
+  check "find_at" (ok (Matcher.findAt m hay 2 ()) (some ⟨4, 6⟩))
   check "capture_count default" (Matcher.captureCount m == 0)
   check "capture_index default" (Matcher.captureIndex m "x" == none)
-  check "shortest_match_at default" (ok (Matcher.shortestMatchAt m hay 0) (some 3))
-  check "shortest_match_at none" (ok (Matcher.shortestMatchAt m hay 5) none)
+  check "shortest_match_at default" (ok (Matcher.shortestMatchAt m hay 0 ()) (some 3))
+  check "shortest_match_at none" (ok (Matcher.shortestMatchAt m hay 5 ()) none)
   check "find_candidate_line default"
-    (ok (Matcher.findCandidateLine m hay) (some (LineMatchKind.confirmed 3)))
-  check "captures_at default" (ok ((Matcher.capturesAt m hay 0 NoCaptures.new).map (·.2)) false)
+    (ok (Matcher.findCandidateLine m hay ()) (some (LineMatchKind.confirmed 3)))
+  check "captures_at default" (ok (let (c, r) := Matcher.capturesAt m hay 0 NoCaptures.new (); (c, r.map (·.2))) false)
   check "non_matching_bytes default" (Matcher.nonMatchingBytes m == none)
   check "line_terminator default" (Matcher.lineTerminator m == none)
   check "NoCaptures len" (Matcher.Captures.len NoCaptures.new == 0)

@@ -32,7 +32,7 @@ structure ReadByLine (M R S : Type) where
 
 namespace ReadByLine
 
-variable {M Caps MErr R S : Type} {m : Type → Type} [Monad m] [Matcher M Caps MErr]
+variable {M Caps MErr Cache R S : Type} {m : Type → Type} [Monad m] [Matcher M Caps MErr Cache]
   [ToString MErr] [Reader R m] [Sink S m]
 
 def new (searcher : Searcher) (matcher : M) (readFrom : LineBufferReader R) (writeTo : S) :
@@ -90,7 +90,7 @@ structure SliceByLine (M S : Type) where
 
 namespace SliceByLine
 
-variable {M Caps MErr S : Type} {m : Type → Type} [Monad m] [Matcher M Caps MErr]
+variable {M Caps MErr Cache S : Type} {m : Type → Type} [Monad m] [Matcher M Caps MErr Cache]
   [ToString MErr] [Sink S m]
 
 def new (searcher : Searcher) (matcher : M) (slice : ByteArray) (writeTo : S) :
@@ -125,7 +125,7 @@ structure MultiLine (M S : Type) where
 
 namespace MultiLine
 
-variable {M Caps MErr S : Type} {m : Type → Type} [Monad m] [Matcher M Caps MErr]
+variable {M Caps MErr Cache S : Type} {m : Type → Type} [Monad m] [Matcher M Caps MErr Cache]
   [ToString MErr] [Sink S m]
 
 def new (searcher : Searcher) (matcher : M) (slice : ByteArray) (writeTo : S) :

@@ -24,6 +24,9 @@ Deliberate differences from Rust:
   only holder, or the printer's output it carries is copied whole on every call (P12.2).
   So `callSink` takes the core apart before the call, and no `let c ← get` is kept past a
   call that reaches the sink: what a sink event needs is read into a value first.
+- The matcher's cache (P17.6a, PR-12, A-22; Lean-specific, `Matcher.lean` header): `isMatch`,
+  `shortestMatch`, `find` and `findByLineFast` still make a new cache for each call
+  (`Matcher.newCache`, marked `ponytail:`) and drop the one that comes back; P17.6b keeps it.
 -/
 namespace Leangrep.Searcher
 
@@ -61,7 +64,7 @@ abbrev CoreM (M S : Type) (m : Type → Type) := StateT (Core M S) (ExceptT Sink
 
 namespace Core
 
-variable {M Caps MErr S : Type} {m : Type → Type} [Monad m] [Matcher M Caps MErr]
+variable {M Caps MErr Cache S : Type} {m : Type → Type} [Monad m] [Matcher M Caps MErr Cache]
   [ToString MErr] [Sink S m]
 
 def new (searcher : Searcher) (matcher : M) (sink : S) (binary : Bool) : Core M S :=
@@ -115,12 +118,15 @@ def binaryData (binaryByteOffset : Nat) : CoreM M S m Bool :=
 private def isMatch (line : ByteArray) : CoreM M S m Bool := do
   let c ← get
   -- Strip the terminator, as line-by-line searching does: `(?m)^$` must not match after it.
-  liftMatcher (Matcher.isMatch c.matcher (Lines.withoutTerminator line c.config.lineTerm))
+  -- ponytail: a new cache per call, P17.6b threads it
+  liftMatcher (Matcher.isMatch c.matcher (Lines.withoutTerminator line c.config.lineTerm)
+    (Matcher.newCache c.matcher)).2
 
 private def shortestMatch (slice : ByteArray) : CoreM M S m (Option Nat) := do
   let c ← get
   if c.hasExceededMatchLimit then return none
-  liftMatcher (Matcher.shortestMatch c.matcher slice)
+  -- ponytail: a new cache per call, P17.6b threads it
+  liftMatcher (Matcher.shortestMatch c.matcher slice (Matcher.newCache c.matcher)).2
 
 /-- The next match in `slice[start..]`, searched as a haystack of its own (Rust passes
 `&slice[start..]`), as a range of `slice`: none once the match limit is exceeded, and each
@@ -128,7 +134,8 @@ match found is counted. Only the multi-line strategy calls it. -/
 def find (slice : ByteArray) (start : Nat) : CoreM M S m (Option Match) := do
   let c ← get
   if c.hasExceededMatchLimit then return none
-  match ← liftMatcher (Matcher.findWindow c.matcher slice start) with
+  -- ponytail: a new cache per call, P17.6b threads it
+  match ← liftMatcher (Matcher.findWindow c.matcher slice start (Matcher.newCache c.matcher)).2 with
   | none => return none
   | some m => incrementCount; return some m
 
@@ -310,7 +317,9 @@ private def findByLineFast (buf : ByteArray) : CoreM M S m (Option Match) := do
     if pos ≥ buf.size then break
     if c.hasExceededMatchLimit then return none
     -- Rust's `find_candidate_line(&buf[pos..])`, on a window: no copy of the rest.
-    match ← liftMatcher (Matcher.findCandidateLineWindow c.matcher buf pos) with
+    -- ponytail: a new cache per call, P17.6b threads it
+    match ← liftMatcher
+        (Matcher.findCandidateLineWindow c.matcher buf pos (Matcher.newCache c.matcher)).2 with
     | none => return none
     | some (.confirmed i) =>
       let line := Lines.locate buf lineTerm (Match.zero i)

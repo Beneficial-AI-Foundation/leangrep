@@ -66,7 +66,7 @@ instance : Reader Stdin IO where
       return .ok (buf.extract 0 n, r)
     catch e => return .error (toString e)
 
-variable {M Caps MErr S : Type} [Matcher M Caps MErr] [ToString MErr] [Sink S IO]
+variable {M Caps MErr Cache S : Type} [Matcher M Caps MErr Cache] [ToString MErr] [Sink S IO]
 
 /-- `search_file_maybe_path`: search an open file; `path` is only logged. -/
 def searchFileMaybePath (self : Searcher) (matcher : M) (path : Option System.FilePath)

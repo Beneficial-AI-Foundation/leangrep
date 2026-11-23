@@ -74,7 +74,7 @@ end Summary
 
 namespace SummarySink
 
-variable {M Caps MErr : Type} [Matcher M Caps MErr] [ToString MErr]
+variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [ToString MErr]
 
 /-- Did the last search match? For the `...WithoutMatch` kinds, did it *not* match? -/
 def hasMatch (self : SummarySink M) : Bool :=

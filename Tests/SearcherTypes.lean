@@ -47,9 +47,10 @@ structure Lit where
   lineTerm : Option Matcher.LineTerminator := none
   nonMatching : Option Matcher.ByteSet := none
 
-instance : Matcher Lit Matcher.NoCaptures Matcher.NoError where
-  findAt m hay pos := .ok ((Memchr.memmem.find hay m.needle pos).map fun i =>
-    Matcher.Match.new i (i + m.needle.size))
+instance : Matcher Lit Matcher.NoCaptures Matcher.NoError Unit where
+  newCache _ := ()
+  findAt m hay pos c := (c, .ok ((Memchr.memmem.find hay m.needle pos).map fun i =>
+    Matcher.Match.new i (i + m.needle.size)))
   newCaptures _ := .ok .new
   lineTerminator m := m.lineTerm
   nonMatchingBytes m := m.nonMatching

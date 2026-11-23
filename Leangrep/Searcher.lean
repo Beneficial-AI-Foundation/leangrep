@@ -64,7 +64,7 @@ def Config.lineBuffer (config : Config) : LineBuffer :=
       else (DEFAULT_BUFFER_CAPACITY, limit - DEFAULT_BUFFER_CAPACITY)
     { base with capacity, bufferAlloc := .error additional }.build
 
-variable {M Caps MErr R S : Type} {m : Type → Type} [Matcher M Caps MErr] [ToString MErr]
+variable {M Caps MErr Cache R S : Type} {m : Type → Type} [Matcher M Caps MErr Cache] [ToString MErr]
   [Monad m] [Sink S m]
 
 /-- `fill_multi_line_buffer_from_reader`: read everything. With a heap limit the buffer starts

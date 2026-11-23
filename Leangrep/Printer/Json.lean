@@ -86,7 +86,7 @@ def subMatches (bytes : ByteArray) («matches» : Array Match)
 
 namespace JSONSink
 
-variable {M Caps MErr : Type} [Matcher M Caps MErr] [Matcher.Captures Caps] [ToString MErr]
+variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [Matcher.Captures Caps] [ToString MErr]
 
 def hasMatch (self : JSONSink M) : Bool := self.matchCount > 0
 

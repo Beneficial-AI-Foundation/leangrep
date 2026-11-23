@@ -4624,7 +4624,7 @@ does with its line buffer (`searchPath matcher path sink lineBuffer` returns the
 P10R.3). This is a Lean-specific difference from the Rust structure: say so in each
 module's header (rule 5).
 
-### P17.6a `[ ]` `Matcher` carries a cache
+### P17.6a `[x]` `Matcher` carries a cache
 - Depends on: nothing in this phase (P12.8b)
 - Rust: `ripgrep/crates/matcher/src/lib.rs` (the `Matcher` trait and its provided methods);
   `ripgrep/crates/regex/src/matcher.rs`; `meta/regex.rs` (the pool, above)
@@ -4662,6 +4662,12 @@ module's header (rule 5).
   the main regex rejects. Check the counting matcher returns its increment on error.
   The number of `ponytail:` markers this task added (`grep -rn 'P17.6b threads it' Leangrep`) is in
   PROGRESS.md (P17.6b removes them all).
+- Done (session 154): `lake build` ok; `lake test` 55 suites, 522,843 passed, 0 failed, 13,007 skipped
+  (+1,713 passed, no count lower); `scripts/difftest.sh` 26 + 2730 passed, unchanged; `scripts/lint.sh`
+  `lint: ok`. The counting-matcher tests are `counting` in `Tests/Matcher.lean` (suite `matcher`), the
+  cache tests `matcherCacheReuse` and `matcherCacheMixed` in `Tests/GrepRegex.lean` (suite `grep-regex`).
+  Markers added: 6 (listed in PROGRESS.md session 154). `Searcher/Api.lean` and `Printer/Api.lean`
+  changed by the binder `Cache` only.
 
 ### P17.6b `[ ]` The searcher, the printers and the search worker keep the cache
 - Depends on: P17.6a

@@ -22,6 +22,9 @@ Deliberate differences from Rust:
 - `findIterAtInContext` runs its callback in any monad, and returns the matcher's error as its
   message (Rust's `io::Error::error_message`). `trimLineTerminator` returns the trimmed range
   with the removed terminator (Rust's `&mut Match`).
+- The matcher's cache (P17.6a, PR-12, A-22; Lean-specific, `Matcher.lean` header):
+  `findIterAtInContext` and `replaceWithCapturesInContext` still make a new cache for each call
+  (`Matcher.newCache`, marked `ponytail:`) and drop the one that comes back; P17.6b keeps it.
 -/
 namespace Leangrep.Printer
 
@@ -136,7 +139,7 @@ def trimLineTerminator (searcher : Searcher) (buf : ByteArray) (line : Match) :
 /-- Call `matched` on each match in `bytes` that starts in `range`, as the searcher found
 them: a single-line search sees the line without its terminator, so look-around cannot see
 it; a multi-line search sees at most `MAX_LOOK_AHEAD` bytes past the range. -/
-def findIterAtInContext {M Caps Err : Type} [Matcher M Caps Err] [ToString Err]
+def findIterAtInContext {M Caps Err Cache : Type} [Matcher M Caps Err Cache] [ToString Err]
     {m : Type → Type} [Monad m] (searcher : Searcher) (matcher : M) (bytes : ByteArray)
     (range : Match) (matched : Match → m Bool) : m (Except String Unit) := do
   let bytes :=
@@ -146,14 +149,15 @@ def findIterAtInContext {M Caps Err : Type} [Matcher M Caps Err] [ToString Err]
     else
       let (_, m) := trimLineTerminator searcher bytes (Match.new 0 range.end)
       bytes.extract 0 m.end
-  let r ← Matcher.findIterAt matcher bytes range.start fun m =>
+  -- ponytail: a new cache per call, P17.6b threads it
+  let (_, r) ← Matcher.findIterAt matcher bytes range.start (Matcher.newCache matcher) fun m =>
     if m.start >= range.end then pure false else matched m
   return r.mapError toString
 
 /-- Like `Matcher.replaceWithCapturesAt`, but with an end bound: matches starting at or after
 `range.end` are not replaced, and `lineTerminator` is appended at the end. `append` writes
 one replacement and says whether to go on. -/
-def replaceWithCapturesInContext {M Caps Err : Type} [Matcher M Caps Err]
+def replaceWithCapturesInContext {M Caps Err Cache : Type} [Matcher M Caps Err Cache]
     [Matcher.Captures Caps] {m : Type → Type} [Monad m] (matcher : M)
     (bytes lineTerminator : ByteArray) (range : Match) (caps : Caps) (dst : ByteArray)
     (append : Caps → ByteArray → m (Bool × ByteArray)) : m (Except Err ByteArray) := do
@@ -164,8 +168,10 @@ def replaceWithCapturesInContext {M Caps Err : Type} [Matcher M Caps Err]
     let (goOn, dst) ← append caps (dst ++ bytes.extract lastMatch mat.start)
     set (mat.end, dst)
     return goOn
-  let (r, lastMatch, dst) ←
-    (Matcher.capturesIterAt matcher bytes range.start caps step).run (range.start, dst)
+  -- ponytail: a new cache per call, P17.6b threads it
+  let ((_, r), lastMatch, dst) ←
+    (Matcher.capturesIterAt matcher bytes range.start caps (Matcher.newCache matcher) step).run
+      (range.start, dst)
   return r.map fun () =>
     let «end» := if lastMatch > range.end then bytes.size else min bytes.size range.end
     -- Add back any line terminator.
@@ -184,7 +190,7 @@ def new : Replacer := {}
 
 /-- Replace every match in `haystack[range]` with `replacement`, capture references
 interpolated. The result is read with `replacement`. Fails if the matcher does. -/
-def replaceAll {M Caps Err : Type} [Matcher M Caps Err] [Matcher.Captures Caps] [ToString Err]
+def replaceAll {M Caps Err Cache : Type} [Matcher M Caps Err Cache] [Matcher.Captures Caps] [ToString Err]
     (_self : Replacer) (searcher : Searcher) (matcher : M) (haystack : ByteArray) (range : Match)
     (replacement : ByteArray) : Except String Replacer := do
   -- See `findIterAtInContext` for why the haystack is cut.

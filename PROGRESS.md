@@ -61,6 +61,9 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   by line, so this is paid per line. Upgrade path: callers keep a cache and use the `*With`
   variants (the `Api` would need a cache argument: a proposal), or a smaller lazily grown
   table. Marker: `Leangrep/RegexAutomata/Meta/Regex.lean` ("Searches on a fresh cache").
+  P17.6a (session 154): the `Matcher` class carries a cache and `RegexMatcher` uses the `*With`
+  searches, but the searcher's and the printers' six call sites still make a new cache per call
+  (`P17.6b threads it`); P17.6b closes this note.
   P12.1: the fast path makes one search per matching line, so the cost follows the share of
   matching lines: 0.3% of the samples with `-c e` (24% of the lines), 3.5% in `one_every_line`
   (`-c ''`, every line; `createCache`), not visible in the other cases. PLAN.md P12.8.
@@ -8646,3 +8649,96 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   about 10 s). `-- ponytail:` markers added: none.
 - Next: **P17.6a** and **P17.6b** (the matcher's cache; they need nothing from P17.1 to P17.4 and may run
   beside each other in worktrees), then **P17.5** (`meta` uses the lazy DFA).
+
+
+### Session 154: 2026-11-23: P17.6a `Matcher` carries a cache
+
+- Picked P17.6a (PR-12, A-22; P17.6b and P17.5 not started). Base commit `64203a0` (P17.4).
+- Did:
+  - `Leangrep/Matcher.lean`: the class has a fourth parameter, `Cache` (an `outParam`, as `Caps` and
+    `Err`), and the field `newCache : M → Cache`. `findAt`, `capturesAt`, `shortestMatchAt`,
+    `findCandidateLine`, `findWindow` and `findCandidateLineWindow` take the cache as their last argument
+    and return `Cache × Except Err _`, so the updated cache also comes back on a matcher error; the
+    defaults of the last four pass it on. The class's doc comment says: the cache belongs to the matcher
+    value that created it; recreate it when switching matchers, even of the same type. `find`,
+    `tryFindIterAt`/`tryFindIter`, `findIterAt`/`findIter`, `captures`, `tryCapturesIterAt`/`tryCapturesIter`,
+    `capturesIterAt`/`capturesIter`, `replace`, `replaceWithCapturesAt`/`replaceWithCaptures`, `isMatchAt`,
+    `isMatch` and `shortestMatch` thread it through their loops and return it: at the end, on a stop
+    (`matched` says `false`), on an error from the callback and on an error from the matcher.
+  - `Leangrep/GrepRegex/Matcher.lean`: `RegexCache` (`regex : Meta.Cache`, `fastLine : Option Meta.Cache`,
+    each from its regex's `createCache`, made by `newCache`). The instance calls `searchWith`,
+    `searchHalfWith` and `searchCapturesWith`; no plain `Meta.Regex` search is left in the file. The
+    candidate-line search runs the fast-line regex on `fastLine` (the line is a candidate) and, without a
+    fast-line regex, the main regex on `regex` (confirmed). The cache is taken apart by a `match` before a
+    search runs, so the `Meta.Cache` has one owner (P12.3's lesson), where `{ cache with .. }` would copy it.
+  - Binders only (the extra `Cache` type variable): `Searcher/Api.lean`, `Printer/Api.lean`
+    (**deviation to report: both are on the "not without a proposal" list; the class could not
+    compile against them with its fourth parameter, so only the binder `{M Caps MErr Cache}` and
+    `[Matcher M Caps MErr Cache]` changed in `searchSlice`, `searchReader`, `sink`, `sinkWithPath` and
+    `sinkImpl`; the accepted change of P17.6b, that they take and return the cache, is not made**),
+    `Searcher.lean`, `Searcher/{Core,Glue,IO,Searcher}.lean`, `Printer/{Standard,Summary,Json,Util}.lean`.
+    `RegexAutomata/Api.lean` and `RegexAutomata/Meta/*` are unchanged.
+  - The temporary call sites (each makes `Matcher.newCache matcher`, drops the cache that comes back, and
+    carries `-- ponytail: a new cache per call, P17.6b threads it`):
+    `Leangrep/Searcher/Core.lean:118` (`isMatch`), `:125` (`shortestMatch`), `:134` (`find`, the
+    multi-line path's `findWindow`), `:317` (`findByLineFast`'s `findCandidateLineWindow`);
+    `Leangrep/Printer/Util.lean:149` (`findIterAtInContext`), `:168` (`replaceWithCapturesInContext`).
+    **`grep -rn 'P17.6b threads it' Leangrep | wc -l` = 6** (4 in `Searcher/Core.lean`, 2 in
+    `Printer/Util.lean`). The three sinks, `Core/*` and `Searcher/Glue.lean` call no `Matcher` search
+    themselves, so they have no marker; they reach the searches through those six.
+  - Test matchers: `Lit` (`Tests/SearcherTypes.lean`), `Substr` (`Tests/MatcherTypes.lean`), the
+    searcher tests' `RegexMatcher` (`Tests/SearcherUtil.lean`) and `Tests/Matcher.lean`'s two matchers
+    use `Unit` and keep their plain searches. `Tests/GrepRegex.lean`'s `CopyMatcher` forwards `newCache`;
+    its plain calls go through a new `fresh m f` (a search on a new cache, the cache dropped).
+- Tests added (all in suites that already exist; no suite registered):
+  - `matcher`, `Tests/Matcher.lean`, `counting`: `Counting`, a matcher whose cache is the number of
+    searches made on it (`findAt` and `capturesAt` add one; a search number `failOn` fails and still
+    returns its increment). `findIter`, `capturesIter`, `replace` and `replaceWithCaptures` each return 5
+    for the four matches of `aa bb cc dd` (searches at 0, 2, 5, 8, 11), 1 after a stop, 3 when search 3
+    fails (checked with a cache passed in too: 10 becomes 15, 11, 13); `isMatch`, `isMatchAt`,
+    `shortestMatch`, `find`, `captures` each add one; the same five on the error path return their
+    increment with the `Except`'s error; `tryFindIter` with a failing callback returns 2. 26 checks.
+  - `grep-regex`, `Tests/GrepRegex.lean`, `matcherCacheReuse`: 50 fixed-seed (pattern, haystack) pairs
+    (17 patterns, seed 5150, haystacks of `windowHaystack`): `findAt` at a position, then at another on
+    the cache the first returned, each equal to the same call on a new cache. `matcherCacheMixed`:
+    asserts the fixture `\wfoo\s` with a line terminator built a `fastLineRegex` (and that its cache has a
+    `fastLine`), and that a literal (`foo`) built none; then on ONE cache, for every start of 16
+    haystacks (the hand-made `zz\nafoo\nbfoo x\nq`, whose line 2 is a candidate (`candidate 7`) that the
+    main regex rejects (`findAt` from 3 gives `8..13`, and `afoo\n` alone gives none), and 12 fixed-seed
+    ones), alternates `findCandidateLineWindow`, `findAt`, `capturesAt`, `shortestMatchAt` and
+    `findWindow`, each compared with a new-cache call. 1,687 checks in the two.
+- Mutation checks (each a temporary edit, then restored; the tree was compared with a copy):
+
+  | Mutation | Caught by |
+  |---|---|
+  | `tryFindIterAt` drops the cache `findAt` returned (keeps the old one) | `matcher`: 10 failed (`counting find_iter` x6, `replace` x3, `try_find_iter callback error`; `counting` shows 0 or 10 for the 5 or 15 expected) |
+  | `tryFindIterAt`'s stop path returns the cache it was given | `matcher`: 3 failed (`find_iter stop`, `find_iter stop, cache passed in`, `replace stop`) |
+  | `tryCapturesIterAt`'s stop path and `tryFindIterAt`'s callback-error path return the cache they were given | `matcher`: 3 failed (`captures_iter stop`, `replace_with_captures stop`, `try_find_iter callback error`) |
+  | the fast-line and main caches swapped in `newCache` | `grep-regex`: a panic, `index out of bounds`, aborts the driver (exit 134, no summary line: TESTING.md section 1); with `run` cut down to the two new tests it is the same, so they catch it on their own; unmutated, those two give 1,687 passed |
+
+- Facts worth keeping:
+  - A `Meta.Cache` made for one regex does not work for another: using the main regex's cache for the
+    inner-literal regex is an out-of-bounds panic, not a wrong answer.
+  - `match cache with | { regex, fastLine } => ..` is how the instance gets a unique `Meta.Cache` to run
+    a search on; build `{ regex, fastLine }` again from the results.
+- Not done / deviations: the two `Api.lean` binders above (reported, not proposed in DECISIONS.md part 3
+  because they are the accepted P17.6b change's first half and nothing else could compile). The
+  `ponytail:` call sites are P17.6b's. `findIterAtInContext` and `replaceAll` of `Printer/Util.lean` keep
+  their result types (`Except String _`, `Except Err ByteArray`), since the cache is dropped inside.
+- Spot check (not the gate): `scripts/bench.sh -n 3 one_every_line` on the final tree: leangrep 1.043 s
+  (1,043, 1,063, 1,051 ms), rg 0.032 s, output `ok`. The last recorded figure is 0.998 s (session 129, P12.8b); I did
+  not build the base commit's binary to compare on this machine. Each call site pays one `newCache`,
+  as the plain searches paid one `createCache`; a `RegexMatcher` with a fast-line regex builds two. The
+  full matrix against the commit before P17.6a is P17.6b's gate.
+- Tests (final tree; each command's exit status captured: all four 0):
+  - `lake build`: `Build completed successfully (410 jobs).`
+  - `lake test`: exit 0, 55 suites, 522,843 passed, 0 failed, 13,007 skipped (summed from the printed
+    lines; +1,713 passed against 521,130, skipped unchanged: `grep-regex` 21,047 to 22,734 and `matcher` 67
+    to 93; every other suite's count is as before). No `FAIL` line.
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then `difftest: 2730 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. Q-19 is still open; nothing waits on it.
+- Stubs: none. Performance notes: "A new cache per `meta` search" says what P17.6a did and what is left.
+  `-- ponytail:` markers added: 6 (`P17.6b threads it`, listed above).
+- Next: **P17.6b** (the searcher, the printers and the search worker keep the cache; it greps for
+  `P17.6b threads it` and removes all 6), then **P17.5**.

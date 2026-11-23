@@ -37,17 +37,21 @@ instance : Captures RegexCaptures where
 private def findAtRe (re : Regex) (haystack : ByteArray) (pos : Nat) : Option Match :=
   (re.find ((Input.new haystack).setRange pos)).map fun m => Match.new m.start m.end
 
-instance : Leangrep.Matcher RegexMatcher RegexCaptures NoError where
-  findAt m haystack pos := .ok (findAtRe m.re haystack pos)
+-- Like `tests/util.rs`'s matchers, these have no state: the cache is `Unit` and the searches are
+-- the facade's plain ones (P17.6a). The cache's own tests are the counting matcher below.
+instance : Leangrep.Matcher RegexMatcher RegexCaptures NoError Unit where
+  newCache _ := ()
+  findAt m haystack pos c := (c, .ok (findAtRe m.re haystack pos))
   newCaptures m := .ok ⟨m.re.createCaptures⟩
-  capturesAt m haystack pos caps :=
-    let c := m.re.searchCaptures ((Input.new haystack).setRange pos) caps.caps
-    .ok (⟨c⟩, c.isMatch)
+  capturesAt m haystack pos caps c :=
+    let r := m.re.searchCaptures ((Input.new haystack).setRange pos) caps.caps
+    (c, .ok (⟨r⟩, r.isMatch))
   captureCount m := m.re.capturesLen
   captureIndex m name := m.re.groupInfo.toIndex PatternID.ZERO name
 
-instance : Leangrep.Matcher RegexMatcherNoCaps NoCaptures NoError where
-  findAt m haystack pos := .ok (findAtRe m.re haystack pos)
+instance : Leangrep.Matcher RegexMatcherNoCaps NoCaptures NoError Unit where
+  newCache _ := ()
+  findAt m haystack pos c := (c, .ok (findAtRe m.re haystack pos))
   newCaptures _ := .ok NoCaptures.new
 
 /-! ## `tests/test_matcher.rs` -/
@@ -67,6 +71,10 @@ def ok : Except NoError α → α
   | .ok a => a
   | .error e => nomatch e
 
+/-- `ok` on a result that comes with the (`Unit`) cache. -/
+def okc : Unit × Except NoError α → α
+  | (_, r) => ok r
+
 def b (s : String) : ByteArray := s.toUTF8
 
 instance : Repr ByteArray := ⟨fun a _ => repr a.toList⟩
@@ -77,39 +85,39 @@ structure MyError where
 
 def find : TestM Unit := do
   let matcher := matcher r"(\w+)\s+(\w+)"
-  checkEq "find" (ok (Leangrep.Matcher.find matcher (b " homer simpson "))) (some (m 1 14))
+  checkEq "find" (okc (Leangrep.Matcher.find matcher (b " homer simpson ") ())) (some (m 1 14))
 
 def findIter : TestM Unit := do
   let matcher := matcher r"(\w+)\s+(\w+)"
-  let collect (goOn : Bool) : StateM (Array Match) (Except NoError Unit) :=
-    Leangrep.Matcher.findIter matcher (b "aa bb cc dd") fun mat => do
+  let collect (goOn : Bool) : StateM (Array Match) (Unit × Except NoError Unit) :=
+    Leangrep.Matcher.findIter matcher (b "aa bb cc dd") () fun mat => do
       modify (·.push mat)
       return goOn
   let (r, ms) := (collect true).run #[]
-  let () := ok r
+  let () := okc r
   checkEq "find_iter" ms #[m 0 5, m 6 11]
   -- Short circuiting.
   let (r, ms) := (collect false).run #[]
-  let () := ok r
+  let () := okc r
   checkEq "find_iter short circuit" ms #[m 0 5]
 
 def tryFindIter : TestM Unit := do
   let matcher := matcher r"(\w+)\s+(\w+)"
   let run : StateM (Array Match) _ :=
-    Leangrep.Matcher.tryFindIter matcher (b "aa bb cc dd") fun mat => do
+    Leangrep.Matcher.tryFindIter matcher (b "aa bb cc dd") () fun mat => do
       if (← get).isEmpty then
         modify (·.push mat)
         return .ok true
       else return .error MyError.mk
   let (r, ms) := run.run #[]
   checkEq "try_find_iter ms" ms #[m 0 5]
-  checkEq "try_find_iter error" (match ok r with | .error e => some e | .ok () => none)
+  checkEq "try_find_iter error" (match okc r with | .error e => some e | .ok () => none)
     (some MyError.mk)
 
 def shortestMatch : TestM Unit := do
   let matcher := matcher r"a+"
   -- The default defers to `find`.
-  checkEq "shortest_match" (ok (Leangrep.Matcher.shortestMatch matcher (b "aaa"))) (some 3)
+  checkEq "shortest_match" (okc (Leangrep.Matcher.shortestMatch matcher (b "aaa") ())) (some 3)
   -- The underlying regex is smarter.
   checkEq "regex shortest_match"
     ((matcher.re.searchHalf ((Input.new (b "aaa")).setEarliest true)).map (·.offset)) (some 1)
@@ -121,7 +129,7 @@ def captures : TestM Unit := do
   checkEq "capture_index b" (Leangrep.Matcher.captureIndex matcher "b") (some 2)
   checkEq "capture_index nada" (Leangrep.Matcher.captureIndex matcher "nada") none
   let caps := ok (Leangrep.Matcher.newCaptures matcher)
-  let (caps, matched) := ok (Leangrep.Matcher.captures matcher (b " homer simpson ") caps)
+  let (caps, matched) := okc (Leangrep.Matcher.captures matcher (b " homer simpson ") caps ())
   check "captures" matched
   checkEq "captures 0" (Captures.get caps 0) (some (m 1 14))
   checkEq "captures 1" (Captures.get caps 1) (some (m 1 6))
@@ -134,30 +142,30 @@ def groups3 (caps : RegexCaptures) : Array Match :=
 def capturesIter : TestM Unit := do
   let matcher := matcher r"(?P<a>\w+)\s+(?P<b>\w+)"
   let caps := ok (Leangrep.Matcher.newCaptures matcher)
-  let collect (goOn : Bool) : StateM (Array Match) (Except NoError Unit) :=
-    Leangrep.Matcher.capturesIter matcher (b "aa bb cc dd") caps fun caps => do
+  let collect (goOn : Bool) : StateM (Array Match) (Unit × Except NoError Unit) :=
+    Leangrep.Matcher.capturesIter matcher (b "aa bb cc dd") caps () fun caps => do
       modify (· ++ groups3 caps)
       return goOn
   let (r, ms) := (collect true).run #[]
-  let () := ok r
+  let () := okc r
   checkEq "captures_iter" ms #[m 0 5, m 0 2, m 3 5, m 6 11, m 6 8, m 9 11]
   -- Short circuiting.
   let (r, ms) := (collect false).run #[]
-  let () := ok r
+  let () := okc r
   checkEq "captures_iter short circuit" ms #[m 0 5, m 0 2, m 3 5]
 
 def tryCapturesIter : TestM Unit := do
   let matcher := matcher r"(?P<a>\w+)\s+(?P<b>\w+)"
   let caps := ok (Leangrep.Matcher.newCaptures matcher)
   let run : StateM (Array Match) _ :=
-    Leangrep.Matcher.tryCapturesIter matcher (b "aa bb cc dd") caps fun caps => do
+    Leangrep.Matcher.tryCapturesIter matcher (b "aa bb cc dd") caps () fun caps => do
       if (← get).isEmpty then
         modify (· ++ groups3 caps)
         return .ok true
       else return .error MyError.mk
   let (r, ms) := run.run #[]
   checkEq "try_captures_iter ms" ms #[m 0 5, m 0 2, m 3 5]
-  checkEq "try_captures_iter error" (match ok r with | .error e => some e | .ok () => none)
+  checkEq "try_captures_iter error" (match okc r with | .error e => some e | .ok () => none)
     (some MyError.mk)
 
 /-- Without capture support, every capturing API fails fast. -/
@@ -168,19 +176,19 @@ def noCaptures : TestM Unit := do
   checkEq "no_captures capture_index b" (Leangrep.Matcher.captureIndex matcher "b") none
   checkEq "no_captures capture_index nada" (Leangrep.Matcher.captureIndex matcher "nada") none
   let caps := ok (Leangrep.Matcher.newCaptures matcher)
-  check "no_captures captures" !(ok (Leangrep.Matcher.captures matcher (b "homer simpson") caps)).2
-  let run : StateM Bool (Except NoError Unit) :=
-    Leangrep.Matcher.capturesIter matcher (b "homer simpson") caps fun _ => do
+  check "no_captures captures" !(okc (Leangrep.Matcher.captures matcher (b "homer simpson") caps ())).2
+  let run : StateM Bool (Unit × Except NoError Unit) :=
+    Leangrep.Matcher.capturesIter matcher (b "homer simpson") caps () fun _ => do
       set true
       return true
   let (r, called) := run.run false
-  let () := ok r
+  let () := okc r
   check "no_captures captures_iter not called" !called
 
 def replace : TestM Unit := do
   let matcher := matcher r"(\w+)\s+(\w+)"
   let rep (goOn : Bool) : ByteArray :=
-    ok <| Id.run <| Leangrep.Matcher.replace matcher (b "aa bb cc dd") .empty fun _ dst =>
+    okc <| Id.run <| Leangrep.Matcher.replace matcher (b "aa bb cc dd") .empty () fun _ dst =>
       pure (goOn, dst.push 'z'.toUInt8)
   checkEq "replace" (rep true) (b "z z")
   -- Short circuiting.
@@ -191,7 +199,7 @@ def replaceWithCaptures : TestM Unit := do
   let haystack := b "aa bb cc dd"
   let caps := ok (Leangrep.Matcher.newCaptures matcher)
   let rep (goOn : Bool) : ByteArray :=
-    ok <| Id.run <| Leangrep.Matcher.replaceWithCaptures matcher haystack caps .empty fun caps dst =>
+    okc <| Id.run <| Leangrep.Matcher.replaceWithCaptures matcher haystack caps () .empty fun caps dst =>
       pure (goOn, Captures.interpolate caps (Leangrep.Matcher.captureIndex matcher ·) haystack
         (b "$2 $1") dst)
   checkEq "replace_with_captures" (rep true) (b "bb aa dd cc")
@@ -257,26 +265,26 @@ def interpChecks : TestM Unit := do
 def emptyMatches : TestM Unit := do
   -- `a*` on `aab`: the empty match at 2, right after `aa`, is skipped.
   let collect (pattern hay : String) (pos : Nat := 0) : Array Match :=
-    let go : StateM (Array Match) (Except NoError Unit) :=
-      Leangrep.Matcher.findIterAt (matcher pattern) (b hay) pos fun mat => do
+    let go : StateM (Array Match) (Unit × Except NoError Unit) :=
+      Leangrep.Matcher.findIterAt (matcher pattern) (b hay) pos () fun mat => do
         modify (·.push mat)
         return true
     let (r, ms) := go.run #[]
-    let () := ok r; ms
+    let () := okc r; ms
   checkEq "find_iter a* on aab" (collect "a*" "aab") #[m 0 2, m 3 3]
   checkEq "find_iter empty pattern" (collect "" "ab") #[m 0 0, m 1 1, m 2 2]
   checkEq "find_iter_at from 1" (collect "a*" "aab" 1) #[m 1 2, m 3 3]
-  let capsIter : StateM (Array Match) (Except NoError Unit) :=
+  let capsIter : StateM (Array Match) (Unit × Except NoError Unit) :=
     let mt := matcher "a*"
-    Leangrep.Matcher.capturesIter mt (b "aab") (ok (Leangrep.Matcher.newCaptures mt)) fun c => do
+    Leangrep.Matcher.capturesIter mt (b "aab") (ok (Leangrep.Matcher.newCaptures mt)) () fun c => do
       modify (·.push (Captures.asMatch c))
       return true
   let (r, ms) := capsIter.run #[]
-  let () := ok r
+  let () := okc r
   checkEq "captures_iter a* on aab" ms #[m 0 2, m 3 3]
   checkEq "find_iter_at past ms" (collect "x" "aab" 3) #[]
-  checkEq "is_match" (ok (Leangrep.Matcher.isMatch (matcher "b") (b "aab"))) true
-  checkEq "is_match_at past" (ok (Leangrep.Matcher.isMatchAt (matcher "a") (b "aab") 2)) false
+  checkEq "is_match" (okc (Leangrep.Matcher.isMatch (matcher "b") (b "aab") ())) true
+  checkEq "is_match_at past" (okc (Leangrep.Matcher.isMatchAt (matcher "a") (b "aab") 2 ())) false
   checkEq "interpolate missing group"
     (Captures.interpolate (ok (Leangrep.Matcher.newCaptures (matcher "a"))) (fun _ => none)
       (b "a") (b "[$1]") .empty) (b "[]")
@@ -287,6 +295,105 @@ def emptyMatches : TestM Unit := do
   -- Lean's `String.toNat?` takes digit separators; Rust's `parse::<u32>` does not.
   checkEq "find_cap_ref digits with underscore" (findCapRef (b "$1_0"))
     (some { cap := .named "1_0", «end» := 4 })
+
+/-! ## The cache (P17.6a) -/
+
+/-- The error of `Counting`: it has one value. -/
+structure CountErr where
+  deriving BEq, Repr
+
+/-- A matcher whose cache is the number of searches made on it (`findAt` and `capturesAt` each
+add one; the other searching methods are the class's defaults, built on `findAt`). The search
+whose number is `failOn` fails with `CountErr`, and still returns its increment. -/
+structure Counting where
+  re : Regex
+  failOn : Option Nat := none
+
+instance : Leangrep.Matcher Counting RegexCaptures CountErr Nat where
+  newCache _ := 0
+  findAt m haystack pos n :=
+    if m.failOn == some (n + 1) then (n + 1, .error ⟨⟩)
+    else (n + 1, .ok (findAtRe m.re haystack pos))
+  newCaptures m := .ok ⟨m.re.createCaptures⟩
+  capturesAt m haystack pos caps n :=
+    if m.failOn == some (n + 1) then (n + 1, .error ⟨⟩)
+    else
+      let r := m.re.searchCaptures ((Input.new haystack).setRange pos) caps.caps
+      (n + 1, .ok (⟨r⟩, r.isMatch))
+
+private def newCaps (mt : Counting) : RegexCaptures := ⟨mt.re.createCaptures⟩
+
+private def isError : Except CountErr α → Bool
+  | .error _ => true
+  | .ok _ => false
+
+/-- `findIter`, `capturesIter`, `replace` and `isMatch` (and the rest of the provided methods) give
+back a cache that counts every search they made: in a full run, after a stop, and on the error
+path (a failing search, a failing callback). A cache that is passed in is continued, not
+replaced. -/
+def counting : TestM Unit := do
+  let mt : Counting := { re := regex r"\w+" }
+  let hay := b "aa bb cc dd"
+  -- Searches of a full run, at 0, 2, 5, 8, 11: four matches, then none.
+  let findRun (mt : Counting) (goOn : Bool) (c0 : Nat) : Nat × Bool × Nat :=
+    let ((c, r), ms) := (Leangrep.Matcher.findIter mt hay c0 (fun mat => do
+      modify (·.push mat); return goOn) : StateM (Array Match) _).run #[]
+    (c, isError r, ms.size)
+  checkEq "counting find_iter" (findRun mt true 0) (5, false, 4)
+  checkEq "counting find_iter continues the cache" (findRun mt true 10) (15, false, 4)
+  checkEq "counting find_iter stop" (findRun mt false 0) (1, false, 1)
+  checkEq "counting find_iter stop, cache passed in" (findRun mt false 10) (11, false, 1)
+  checkEq "counting find_iter error" (findRun { mt with failOn := some 3 } true 0) (3, true, 2)
+  checkEq "counting find_iter error, cache passed in"
+    (findRun { mt with failOn := some 13 } true 10) (13, true, 2)
+  let capsRun (mt : Counting) (goOn : Bool) (c0 : Nat) : Nat × Bool × Nat :=
+    let caps := newCaps mt
+    let ((c, r), ms) := (Leangrep.Matcher.capturesIter mt hay caps c0 (fun caps => do
+      modify (·.push (Captures.asMatch caps)); return goOn) : StateM (Array Match) _).run #[]
+    (c, isError r, ms.size)
+  checkEq "counting captures_iter" (capsRun mt true 0) (5, false, 4)
+  checkEq "counting captures_iter continues the cache" (capsRun mt true 10) (15, false, 4)
+  checkEq "counting captures_iter stop" (capsRun mt false 0) (1, false, 1)
+  checkEq "counting captures_iter error" (capsRun { mt with failOn := some 3 } true 0) (3, true, 2)
+  let replaceRun (mt : Counting) (goOn : Bool) (c0 : Nat) : Nat × Bool × ByteArray :=
+    let (c, r) := Id.run <| Leangrep.Matcher.replace mt hay .empty c0 fun _ dst =>
+      pure (goOn, dst.push 'z'.toUInt8)
+    (c, isError r, r.toOption.getD .empty)
+  checkEq "counting replace" (replaceRun mt true 0) (5, false, b "z z z z")
+  checkEq "counting replace stop" (replaceRun mt false 0) (1, false, b "z bb cc dd")
+  checkEq "counting replace error" (replaceRun { mt with failOn := some 3 } true 0) (3, true, .empty)
+  let replaceCapsRun (mt : Counting) (goOn : Bool) (c0 : Nat) : Nat × Bool :=
+    let caps := newCaps mt
+    let (c, r) := Id.run <| Leangrep.Matcher.replaceWithCaptures mt hay caps c0 .empty fun _ dst =>
+      pure (goOn, dst)
+    (c, isError r)
+  checkEq "counting replace_with_captures" (replaceCapsRun mt true 0) (5, false)
+  checkEq "counting replace_with_captures stop" (replaceCapsRun mt false 0) (1, false)
+  checkEq "counting replace_with_captures error"
+    (replaceCapsRun { mt with failOn := some 3 } true 0) (3, true)
+  -- `isMatch`, `isMatchAt`, `shortestMatch` (the default `shortestMatchAt`), `find`, `captures`.
+  checkEq "counting is_match" ((Leangrep.Matcher.isMatch mt hay 7).1) 8
+  checkEq "counting is_match_at" ((Leangrep.Matcher.isMatchAt mt hay 2 7).1) 8
+  checkEq "counting shortest_match" ((Leangrep.Matcher.shortestMatch mt hay 7).1) 8
+  checkEq "counting find" ((Leangrep.Matcher.find mt hay 7).1) 8
+  checkEq "counting captures"
+    ((Leangrep.Matcher.captures mt hay (newCaps mt) 7).1) 8
+  let failing : Counting := { mt with failOn := some 8 }
+  let (c, r) := Leangrep.Matcher.isMatch failing hay 7
+  checkEq "counting is_match error" (c, isError r) (8, true)
+  let (c, r) := Leangrep.Matcher.find failing hay 7
+  checkEq "counting find error" (c, isError r) (8, true)
+  let (c, r) := Leangrep.Matcher.captures failing hay (newCaps mt) 7
+  checkEq "counting captures error" (c, isError r) (8, true)
+  let (c, r) := Leangrep.Matcher.shortestMatch failing hay 7
+  checkEq "counting shortest_match error" (c, isError r) (8, true)
+  -- A callback that fails still returns the cache, with every search made so far.
+  let cb : StateM Nat (Nat × Bool × Bool) := do
+    let (c, r) ← Leangrep.Matcher.tryFindIter mt hay 0 fun (_ : Match) => do
+      modify (· + 1)
+      return if (← get) < 2 then Except.ok true else Except.error MyError.mk
+    return (c, isError r, match r with | .ok (.error _) => true | _ => false)
+  checkEq "counting try_find_iter callback error" (Id.run (cb.run' 0)) (2, false, true)
 
 def run : TestM Unit := do
   find
@@ -302,5 +409,6 @@ def run : TestM Unit := do
   findChecks
   interpChecks
   emptyMatches
+  counting
 
 end Tests.Matcher

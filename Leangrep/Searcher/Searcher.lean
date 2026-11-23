@@ -123,7 +123,7 @@ def maxMatches (self : Searcher) : Option Nat := self.config.maxMatches
 
 /-- Does this searcher pick a multi-line strategy for `matcher`? Not when the matcher
 guarantees that no match spans a line terminator. -/
-def multiLineWithMatcher [Matcher M Caps Err] (self : Searcher) (matcher : M) : Bool := Id.run do
+def multiLineWithMatcher [Matcher M Caps Err Cache] (self : Searcher) (matcher : M) : Bool := Id.run do
   if !self.multiLine then return false
   if let some lineTerm := Matcher.lineTerminator matcher then
     if lineTerm == self.lineTerminator then return false

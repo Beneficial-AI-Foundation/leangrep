@@ -125,7 +125,7 @@ structure StandardImpl (M : Type) where
 
 namespace StandardImpl
 
-variable {M Caps MErr : Type} [Matcher M Caps MErr]
+variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache]
 
 def new (searcher : Searcher) (sink : StandardSink M) : StandardImpl M :=
   { searcher, printerSink := sink, sunk := Sunk.empty }
@@ -522,7 +522,7 @@ end StandardImpl
 
 namespace StandardSink
 
-variable {M Caps MErr : Type} [Matcher M Caps MErr] [Matcher.Captures Caps] [ToString MErr]
+variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache] [Matcher.Captures Caps] [ToString MErr]
 
 def hasMatch (self : StandardSink M) : Bool := self.matchCount > 0
 

@@ -27,6 +27,10 @@ always passes `false` (D-025). `hyperlink` is skipped (SCOPE.md).
 
 `Api` takes the types later tasks define as parameters (D-021): the printers (`Standard`,
 `Summary`, `JSON`) and their sinks, which hold the matcher's type.
+
+P17.6a (PR-12, A-22): `Matcher` has a fourth parameter, its cache type, so `sink`, `sinkWithPath`
+and `sinkImpl` bind `Cache` beside `M Caps MErr`. Only the binder changed; the sink holding
+the cache is P17.6b's accepted change. Lean-specific (`Matcher.lean` header).
 -/
 namespace Leangrep.Printer
 
@@ -149,12 +153,12 @@ structure PrinterApi (Config Printer : Type) (PrinterSink : Type → Type) where
   /-- `build`: a printer writing to `out`. -/
   build : Config → Output → Printer
   /-- `sink`: a sink that prints no path. -/
-  sink : {M Caps MErr : Type} → [Matcher M Caps MErr] → Printer → M → PrinterSink M
+  sink : {M Caps MErr Cache : Type} → [Matcher M Caps MErr Cache] → Printer → M → PrinterSink M
   /-- `sink_with_path`: a sink for the search of this path. -/
-  sinkWithPath : {M Caps MErr : Type} → [Matcher M Caps MErr] → Printer → M → String →
+  sinkWithPath : {M Caps MErr Cache : Type} → [Matcher M Caps MErr Cache] → Printer → M → String →
     PrinterSink M
   /-- `impl Sink for ...Sink`, in any monad. -/
-  sinkImpl : {M Caps MErr : Type} → {m : Type → Type} → [Matcher M Caps MErr] →
+  sinkImpl : {M Caps MErr Cache : Type} → {m : Type → Type} → [Matcher M Caps MErr Cache] →
     [Matcher.Captures Caps] → [ToString MErr] → [Monad m] → [MonadClock m] →
     Searcher.Sink (PrinterSink M) m
   /-- `has_match`: did the last search on this sink match? -/

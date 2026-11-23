@@ -62,22 +62,25 @@ private def RegexMatcher.findAt (m : RegexMatcher) (haystack : ByteArray) (pos :
     Option Match :=
   (m.regex.find ((Input.new haystack).setRange pos)).map fun x => Match.new x.start x.end
 
-instance : Matcher RegexMatcher NoCaptures NoError where
-  findAt m haystack pos := .ok (m.findAt haystack pos)
+-- This matcher has no state, so its cache is `Unit` and it keeps its plain `Meta.Regex` searches
+-- (P17.6a).
+instance : Matcher RegexMatcher NoCaptures NoError Unit where
+  newCache _ := ()
+  findAt m haystack pos c := (c, .ok (m.findAt haystack pos))
   newCaptures _ := .ok NoCaptures.new
   lineTerminator m := m.lineTerm
-  findCandidateLine m haystack :=
+  findCandidateLine m haystack c :=
     match m.everyLineIsCandidate, m.lineTerm with
     | true, some lineTerm =>
-      if haystack.isEmpty then .ok none
+      if haystack.isEmpty then (c, .ok none)
       else
         -- The last byte of the current line, to make it interesting.
         let i := (memchr lineTerm.asByte haystack).getD (haystack.size - 1)
-        .ok (some (.candidate i))
+        (c, .ok (some (.candidate i)))
     | true, none => panic! "every_line_is_candidate needs a line terminator" -- unreachable: the tester sets one first
     -- Rust's `shortest_match`, through grep-matcher's default `shortest_match_at`, which
     -- is the end of `find_at`'s match.
-    | false, _ => .ok ((m.findAt haystack 0).map (.confirmed ·.end))
+    | false, _ => (c, .ok ((m.findAt haystack 0).map (.confirmed ·.end)))
 
 /-! ## `KitchenSink` -/
 
@@ -356,7 +359,7 @@ def basic1Tester : SearcherTester :=
 def m (start «end» : Nat) : Match := Match.new start «end»
 
 def findAt (pattern : String) (haystack : String) (pos : Nat) : Option Match :=
-  match Matcher.findAt (RegexMatcher.new pattern) haystack.toUTF8 pos with
+  match (Matcher.findAt (RegexMatcher.new pattern) haystack.toUTF8 pos ()).2 with
   | .ok r => r
   | .error e => nomatch e
 
@@ -376,7 +379,7 @@ def run : TestM Unit := do
   let cand := (RegexMatcher.new "b").setLineTerm (some (.byte '\n'.toUInt8))
     |>.setEveryLineIsCandidate true
   let fcl (mt : RegexMatcher) (h : String) : Option LineMatchKind :=
-    match Matcher.findCandidateLine mt h.toUTF8 with | .ok r => r | .error e => nomatch e
+    match (Matcher.findCandidateLine mt h.toUTF8 ()).2 with | .ok r => r | .error e => nomatch e
   checkEq "candidate: line terminator" (fcl cand "xx\nb\n") (some (.candidate 2))
   checkEq "candidate: last byte" (fcl cand "xyz") (some (.candidate 2))
   checkEq "candidate: empty" (fcl cand "") none

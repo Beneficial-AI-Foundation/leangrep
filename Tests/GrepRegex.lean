@@ -259,9 +259,15 @@ def okNE : Except NoError α → α
   | .ok a => a
   | .error e => nomatch e
 
+/-- A search of `m` on a new cache, as the plain searches were before the cache (P17.6a): the
+result, with the cache dropped. -/
+def fresh {Mt Ct Cc α : Type} [Leangrep.Matcher Mt Ct NoError Cc] (m : Mt)
+    (f : Mt → Cc → Cc × Except NoError α) : α :=
+  okNE (f m (Leangrep.Matcher.newCache m)).2
+
 /-- Build, then `is_match`; `none` if the build failed. -/
 def isMatchB (b : RegexMatcherBuilder) (pattern haystack : String) : Option Bool :=
-  (b.build pattern).toOption.map fun m => okNE (Leangrep.Matcher.isMatch m haystack.toUTF8)
+  (b.build pattern).toOption.map fun m => fresh m (Leangrep.Matcher.isMatch · haystack.toUTF8 ·)
 
 def built (b : RegexMatcherBuilder) (pattern : String) : RegexMatcher :=
   match b.build pattern with
@@ -298,7 +304,7 @@ def builderOptions : TestM Unit := do
   checkEq "builder multi_line" (isMatchB { config.multiLine := true } "^b" "a\nb") (some true)
   checkEq "builder not multi_line" (isMatchB B "^b" "a\nb") (some false)
   checkEq "builder dot_matches_new_line" (isMatchB { config.dotMatchesNewLine := true } "a.b" "a\nb") (some true)
-  checkEq "builder swap_greed" ((built { config.swapGreed := true } "a+" |> (Leangrep.Matcher.find · "aaa".toUTF8)) |> okNE)
+  checkEq "builder swap_greed" (fresh (built { config.swapGreed := true } "a+") (Leangrep.Matcher.find · "aaa".toUTF8 ·))
     (some (Match.new 0 1))
   checkEq "builder ignore_whitespace" (isMatchB { config.ignoreWhitespace := true } "a b+" "abb") (some true)
   checkEq "builder unicode off" (isMatchB { config.unicode := false } r"\w" "é") (some false)
@@ -319,9 +325,9 @@ def builderOptions : TestM Unit := do
   checkEq "builder fixed_strings" (isMatchB { config.fixedStrings := true } "a.c" "abc") (some false)
   checkEq "builder fixed_strings match" (isMatchB { config.fixedStrings := true } "a.c" "xa.c") (some true)
   checkEq "builder build_many" ((B.buildMany #["foo", "bar"]).toOption.map
-    fun m => okNE (Leangrep.Matcher.find m "xbar".toUTF8)) (some (some (Match.new 1 4)))
+    fun m => fresh m (Leangrep.Matcher.find · "xbar".toUTF8 ·)) (some (some (Match.new 1 4)))
   checkEq "builder build_literals" ((B.buildLiterals #["a.", "b"]).toOption.map
-    fun m => okNE (Leangrep.Matcher.isMatch m "ax".toUTF8)) (some true)
+    fun m => fresh m (Leangrep.Matcher.isMatch · "ax".toUTF8 ·)) (some true)
   checkEq "builder invalid line terminator" (errKind ((B.lineTerminator (some 0x80)).build "a+"))
     (some (.invalidLineTerminator 0x80))
   -- As in Rust, a pattern without meta characters skips stripping, so nothing checks the byte.
@@ -347,28 +353,28 @@ def builderOptions : TestM Unit := do
   checkEq "matcher capture_index" (Leangrep.Matcher.captureIndex m "x") (some 2)
   checkEq "matcher capture_index missing" (Leangrep.Matcher.captureIndex m "y") none
   let caps := okNE (Leangrep.Matcher.newCaptures m)
-  let (caps, found) := okNE (Leangrep.Matcher.captures m "zab".toUTF8 caps)
+  let (caps, found) := fresh m (Leangrep.Matcher.captures · "zab".toUTF8 caps ·)
   check "matcher captures found" found
   checkEq "matcher captures len" (Leangrep.Matcher.Captures.len caps) 3
   checkEq "matcher captures group 2" (Leangrep.Matcher.Captures.get caps 2) (some (Match.new 2 3))
-  let (_, found) := okNE (Leangrep.Matcher.capturesAt m "zab".toUTF8 2 caps)
+  let (_, found) := fresh m (Leangrep.Matcher.capturesAt · "zab".toUTF8 2 caps ·)
   check "matcher captures_at past match" (!found)
-  checkEq "matcher find_at" (okNE (Leangrep.Matcher.findAt (built B "a") "aba".toUTF8 1)) (some (Match.new 2 3))
+  checkEq "matcher find_at" (fresh (built B "a") (Leangrep.Matcher.findAt · "aba".toUTF8 1 ·)) (some (Match.new 2 3))
   -- Rust's `search_half` without `earliest` reports the leftmost-first end.
-  checkEq "matcher shortest_match" (okNE (Leangrep.Matcher.shortestMatch (built B "a+") "baaa".toUTF8)) (some 4)
-  checkEq "matcher shortest_match_at none" (okNE (Leangrep.Matcher.shortestMatchAt (built B "a") "ab".toUTF8 1)) none
+  checkEq "matcher shortest_match" (fresh (built B "a+") (Leangrep.Matcher.shortestMatch · "baaa".toUTF8 ·)) (some 4)
+  checkEq "matcher shortest_match_at none" (fresh (built B "a") (Leangrep.Matcher.shortestMatchAt · "ab".toUTF8 1 ·)) none
   let nmb := Leangrep.Matcher.nonMatchingBytes (built B "a")
   checkEq "matcher non_matching_bytes" (nmb.map fun s => (s.contains 'a'.toUInt8, s.contains 'b'.toUInt8))
     (some (false, true))
-  checkEq "matcher find_candidate_line" (okNE (Leangrep.Matcher.findCandidateLine (built B "b") "ab\n".toUTF8))
+  checkEq "matcher find_candidate_line" (fresh (built B "b") (Leangrep.Matcher.findCandidateLine · "ab\n".toUTF8 ·))
     (some (LineMatchKind.confirmed 2))
-  checkEq "matcher find_candidate_line none" (okNE (Leangrep.Matcher.findCandidateLine (built B "c") "ab".toUTF8))
+  checkEq "matcher find_candidate_line none" (fresh (built B "c") (Leangrep.Matcher.findCandidateLine · "ab".toUTF8 ·))
     none
   -- `api`
   checkEq "api build" ((api.build { caseInsensitive := true } "A").toOption.map
-    fun m => okNE (Leangrep.Matcher.isMatch m "a".toUTF8)) (some true)
+    fun m => fresh m (Leangrep.Matcher.isMatch · "a".toUTF8 ·)) (some true)
   checkEq "api build_many" ((api.buildMany {} #["x", "y"]).toOption.map
-    fun m => okNE (Leangrep.Matcher.isMatch m "y".toUTF8)) (some true)
+    fun m => fresh m (Leangrep.Matcher.isMatch · "y".toUTF8 ·)) (some true)
   check "api error" (isErr (api.build {} "("))
 
 /-! ## `literal.rs` -/
@@ -572,13 +578,13 @@ def isCandidate : Option LineMatchKind → Bool
 def matcherCandidateLines : TestM Unit := do
   let m := built B r"\wfoo\s"
   check "matcher/candidate_lines 1"
-    (isConfirmed (okNE (Leangrep.Matcher.findCandidateLine m "afoo ".toUTF8)))
+    (isConfirmed (fresh m (Leangrep.Matcher.findCandidateLine · "afoo ".toUTF8 ·)))
   let m := built (B.lineTerminator (some '\n'.toUInt8)) r"\wfoo\s"
   check "matcher/candidate_lines 2"
-    (isCandidate (okNE (Leangrep.Matcher.findCandidateLine m "afoo ".toUTF8)))
+    (isCandidate (fresh m (Leangrep.Matcher.findCandidateLine · "afoo ".toUTF8 ·)))
 
 /-- The searcher's output through `KitchenSink`, or the error. -/
-def searchOut {Mt Ct Et : Type} [Leangrep.Matcher Mt Ct Et] [ToString Et]
+def searchOut {Mt Ct Et Cc : Type} [Leangrep.Matcher Mt Ct Et Cc] [ToString Et]
     (cfg : Searcher.Config) (m : Mt) (haystack : ByteArray) : String :=
   match cfg.build.searchSlice m haystack Tests.SearcherUtil.KitchenSink.new (m := Id) with
   | .ok sink => String.fromUTF8? sink.out |>.getD s!"{sink.out.data}"
@@ -641,7 +647,7 @@ def innerLiterals : TestM Unit := do
   -- The inner-literal regex reports offsets relative to the haystack it is given.
   let m := built nl r"\wfoo\s"
   checkEq "inner candidate offset"
-    (okNE (Leangrep.Matcher.findCandidateLine m (bs "zz\nafoo\n")))
+    (fresh m (Leangrep.Matcher.findCandidateLine · (bs "zz\nafoo\n") ·))
     (some (LineMatchKind.candidate 7))
 
 /-! ## Haystack windows (P12.8b)
@@ -654,7 +660,8 @@ without copying it. Each is compared with the `Matcher` class's copying default,
 structure CopyMatcher where
   inner : RegexMatcher
 
-instance : Leangrep.Matcher CopyMatcher RegexCaptures NoError where
+instance : Leangrep.Matcher CopyMatcher RegexCaptures NoError RegexCache where
+  newCache m := Leangrep.Matcher.newCache m.inner
   findAt m := Leangrep.Matcher.findAt m.inner
   newCaptures m := Leangrep.Matcher.newCaptures m.inner
   captureCount m := Leangrep.Matcher.captureCount m.inner
@@ -666,10 +673,10 @@ instance : Leangrep.Matcher CopyMatcher RegexCaptures NoError where
   findCandidateLine m := Leangrep.Matcher.findCandidateLine m.inner
 
 def windowFind (m : RegexMatcher) (h : String) (start : Nat) : Option (Nat × Nat) :=
-  (okNE (Leangrep.Matcher.findWindow m h.toUTF8 start)).map fun x => (x.start, x.end)
+  (fresh m (Leangrep.Matcher.findWindow · h.toUTF8 start ·)).map fun x => (x.start, x.end)
 
 def windowFindAt (m : RegexMatcher) (h : String) (pos : Nat) : Option (Nat × Nat) :=
-  (okNE (Leangrep.Matcher.findAt m h.toUTF8 pos)).map fun x => (x.start, x.end)
+  (fresh m (Leangrep.Matcher.findAt · h.toUTF8 pos ·)).map fun x => (x.start, x.end)
 
 /-- Anchors and word boundaries see the window's start as the haystack's (D-025), where
 `findAt` from the same position sees the bytes before it. -/
@@ -690,14 +697,14 @@ def windowFresh : TestM Unit := do
   checkEq "window none" (windowFind (built B "a") "ab" 1) none
   -- The Unicode `\b` decodes nothing before the window: `é` split at its second byte.
   checkEq "window split scalar"
-    ((okNE (Leangrep.Matcher.findWindow (built B r"\b") (ByteArray.mk #[0xC3, 0xA9, 0x61]) 1)).map
+    ((fresh (built B r"\b") (Leangrep.Matcher.findWindow · (ByteArray.mk #[0xC3, 0xA9, 0x61]) 1 ·)).map
       fun x => (x.start, x.end))
     (some (2, 2))
   checkEq "window candidate line"
-    (okNE (Leangrep.Matcher.findCandidateLineWindow (built nl r"\wfoo\s") "afoo \nafoo\n".toUTF8 6))
+    (fresh (built nl r"\wfoo\s") (Leangrep.Matcher.findCandidateLineWindow · "afoo \nafoo\n".toUTF8 6 ·))
     (some (LineMatchKind.candidate 10))
   checkEq "window confirmed line"
-    (okNE (Leangrep.Matcher.findCandidateLineWindow (built nl "foo") "foo\nfoo".toUTF8 4))
+    (fresh (built nl "foo") (Leangrep.Matcher.findCandidateLineWindow · "foo\nfoo".toUTF8 4 ·))
     (some (LineMatchKind.confirmed 7))
 
 /-- The pieces fixed-seed haystacks are made of: ASCII, line terminators, `é`, its bytes
@@ -744,11 +751,11 @@ def windowBoundary : TestM Unit := do
       let c : CopyMatcher := ⟨m⟩
       for start in [0:h.size + 1] do
         checkEq s!"window find {name} {h.data} {start}"
-          (okNE (Leangrep.Matcher.findWindow m h start))
-          (okNE (Leangrep.Matcher.findWindow c h start))
+          (fresh m (Leangrep.Matcher.findWindow · h start ·))
+          (fresh c (Leangrep.Matcher.findWindow · h start ·))
         checkEq s!"window candidate {name} {h.data} {start}"
-          (okNE (Leangrep.Matcher.findCandidateLineWindow m h start))
-          (okNE (Leangrep.Matcher.findCandidateLineWindow c h start))
+          (fresh m (Leangrep.Matcher.findCandidateLineWindow · h start ·))
+          (fresh c (Leangrep.Matcher.findCandidateLineWindow · h start ·))
 
 /-- Whole searches with the windows and with copies: P12.6's six configurations, binary
 detection (quit and convert, NUL is a piece), and line numbers off. The sink prints every
@@ -775,6 +782,95 @@ def windowSearches : TestM Unit := do
       for (cname, cfg) in cfgs do
         checkEq s!"window search {name} ({cname}) {h.data}"
           (searchOut cfg m h) (searchOut cfg (CopyMatcher.mk m) h)
+
+/-! ## The matcher's cache (P17.6a)
+
+`RegexMatcher`'s cache holds a `Meta.Cache` for the main regex and one for the inner-literal
+regex. A search on a cache that earlier searches returned must answer as one on a new cache. -/
+
+open Leangrep.Matcher (newCache) in
+/-- `findAt`, twice on one cache (the second on the cache the first returned, at another
+position), against new-cache calls, for 50 fixed-seed (pattern, haystack) pairs. -/
+def matcherCacheReuse : TestM Unit := do
+  let nl := B.lineTerminator (some '\n'.toUInt8)
+  let pool : Array (String × RegexMatcher) := #[
+    ("nl \\wfoo\\s", built nl r"\wfoo\s"), ("nl \\w+", built nl r"\w+"), ("nl foo", built nl "foo"),
+    ("nl ^foo", built nl "^foo"), ("nl o$", built nl "o$"), ("nl (?m)^$", built nl "(?m)^$"),
+    ("nl \\b\\w{2}\\b", built nl r"\b\w{2}\b"), ("nl é\\b", built nl r"é\b"),
+    ("B \\Afoo", built B r"\Afoo"), ("B \\Bo", built B r"\Bo"), ("B x?", built B "x?"),
+    ("B empty", built B ""), ("B foo|f", built B "foo|f"), ("B (?s).", built B "(?s)."),
+    ("crlf ^f", built (B.crlf true) "^f"), ("crlf o$", built (B.crlf true) "o$"),
+    ("word foo", built { nl with config.word := true } "foo")]
+  let mut g : Rng := ⟨5150⟩
+  for i in [0:50] do
+    let (name, m) := pool[i % pool.size]!
+    let (h, g1) := windowHaystack g
+    let (p1, g2) := g1.below (h.size + 1)
+    let (p2, g3) := g2.below (h.size + 1)
+    g := g3
+    let (c1, r1) := Leangrep.Matcher.findAt m h p1 (newCache m)
+    let (_, r2) := Leangrep.Matcher.findAt m h p2 c1
+    checkEq s!"cache reuse {i} {name}: first" (okNE r1) (fresh m (Leangrep.Matcher.findAt · h p1 ·))
+    checkEq s!"cache reuse {i} {name}: second at {p2} of {h.data}" (okNE r2)
+      (fresh m (Leangrep.Matcher.findAt · h p2 ·))
+
+open Leangrep.Matcher (newCache) in
+/-- One cache for `findCandidateLineWindow`, `findAt` and `capturesAt` in turn: the first goes
+through the inner-literal regex's cache, the other two through the main regex's. Each answer
+is compared with the same call on a new cache. -/
+def matcherCacheMixed : TestM Unit := do
+  let nl := B.lineTerminator (some '\n'.toUInt8)
+  let bs (s : String) := s.toUTF8
+  let m := built nl r"\wfoo\s"
+  -- The fixture has the inner-literal regex, and so a cache for it.
+  check "cache mixed: fast line regex" m.fastLineRegex.isSome
+  check "cache mixed: its cache" (newCache m).fastLine.isSome
+  let plain := built nl "foo"
+  check "cache mixed: no fast line regex (a literal)" plain.fastLineRegex.isNone
+  check "cache mixed: no cache for it" (newCache plain).fastLine.isNone
+  -- Line 2, `afoo`, has the literal and not `\wfoo\s` (a line terminator is not `\s`): a candidate
+  -- the main regex rejects. Line 3, `bfoo x`, is a match.
+  let h := bs "zz\nafoo\nbfoo x\nq"
+  let cand := fresh m (Leangrep.Matcher.findCandidateLineWindow · h 3 ·)
+  checkEq "cache mixed: candidate" cand (some (LineMatchKind.candidate 7))
+  checkEq "cache mixed: the main regex rejects it" (fresh m (Leangrep.Matcher.findAt · h 3 ·)) (some (Match.new 8 13))
+  checkEq "cache mixed: rejected on its own" (fresh m (Leangrep.Matcher.findWindow · (bs "afoo\n") 0 ·)) none
+  let hays := #[h, bs "afoo \nafoo\nfoo \nbfoo x\n", bs "foo", ByteArray.empty] ++
+    (Id.run do
+      let mut g : Rng := ⟨9091⟩
+      let mut hs := #[]
+      for _ in [0:12] do
+        let (h, g') := windowHaystack g
+        g := g'
+        hs := hs.push h
+      return hs)
+  for mt in [("fast", m), ("literal", plain)] do
+    for h in hays do
+      let mut cache := newCache mt.2
+      for start in [0:h.size + 1] do
+        let tag := s!"{mt.1} {h.data} {start}"
+        let (c, r) := Leangrep.Matcher.findCandidateLineWindow mt.2 h start cache
+        cache := c
+        checkEq s!"cache mixed candidate {tag}" (okNE r)
+          (fresh mt.2 (Leangrep.Matcher.findCandidateLineWindow · h start ·))
+        let (c, r) := Leangrep.Matcher.findAt mt.2 h start cache
+        cache := c
+        checkEq s!"cache mixed find_at {tag}" (okNE r) (fresh mt.2 (Leangrep.Matcher.findAt · h start ·))
+        let caps := okNE (Leangrep.Matcher.newCaptures mt.2)
+        let (c, r) := Leangrep.Matcher.capturesAt mt.2 h start caps cache
+        cache := c
+        let (caps, found) := okNE r
+        let (caps', found') := fresh mt.2 (Leangrep.Matcher.capturesAt · h start caps ·)
+        checkEq s!"cache mixed captures_at {tag}"
+          (found, Leangrep.Matcher.Captures.get caps 0) (found', Leangrep.Matcher.Captures.get caps' 0)
+        let (c, r) := Leangrep.Matcher.shortestMatchAt mt.2 h start cache
+        cache := c
+        checkEq s!"cache mixed shortest_match_at {tag}" (okNE r)
+          (fresh mt.2 (Leangrep.Matcher.shortestMatchAt · h start ·))
+        let (c, r) := Leangrep.Matcher.findWindow mt.2 h start cache
+        cache := c
+        checkEq s!"cache mixed find_window {tag}" (okNE r)
+          (fresh mt.2 (Leangrep.Matcher.findWindow · h start ·))
 
 def run : TestM Unit := do
   astVarious
@@ -809,5 +905,7 @@ def run : TestM Unit := do
   windowFresh
   windowBoundary
   windowSearches
+  matcherCacheReuse
+  matcherCacheMixed
 
 end Tests.GrepRegex
