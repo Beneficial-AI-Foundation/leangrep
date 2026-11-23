@@ -1628,8 +1628,8 @@ single shifts (`rabinkarp.rs:65-68`), which is 0 from `hashLen` 65 on. So with e
 65 bytes or more the rolling hash is wrong after the first window and `findAt` only finds a
 needle at the position the search starts from. Seen on the binary: two `-e` literals of 71 bytes
 with different first bytes, on a file where they occur on lines 2, 4, 5 and 6: rg prints the four
-lines, exit 0; leangrep prints nothing, exit 1. With 64-byte needles the two agree. (Two SHA-512
-hex digests in `-F -f` are such a case.) Fix: build `hash2pow` as Rust does, by a loop of
+lines, exit 0; leangrep prints nothing, exit 1. With 64-byte needles the two agree. Two SHA-512
+hex digests in `-F -f` are such a case: rg prints both lines, leangrep none. Fix: build `hash2pow` as Rust does, by a loop of
 `<<< 1`; add the case to a case file and to suite `automata-prefilter`. `prefixIds`, `suffixIds`
 and `matchAt` do not roll the hash and are not affected. This is the lemma
 `updateHash_hashRange` of the first project failing its hypothesis.
@@ -1655,7 +1655,19 @@ is said. Times are this session's (`bench.sh`, best of 3 or 5), shares are of pr
      (`offsetSet_sound`: a position whose byte at `k` is outside the set starts no needle).
      Measured on a prototype over `one.txt` (15.6 MB, same needles as the CLI builds, same
      matches and checksum): 76.1 to 6.9 ms (`-i Utf8Sequences`, 8 needles), 77.8 to 9.1 ms (the
-     4-way alternation), 98.1 to 27.3 ms (its `-i` form, 34 needles, 9 bytes in the set).
+     4-way alternation), 98.1 to 27.3 ms (its `-i` form, 34 needles, 9 bytes in the set), 85.4 to
+     11.4 ms (`-i` of `fn`, `fo`, `fi`), 86.7 to 18.9 ms (`-i` of `the`, `and`). **It loses on long
+     needles of common bytes**: two needles of 60 bytes, `e` repeated and a space repeated, 76.1 to
+     334.7 ms, because `matchAt` hashes `hashLen` bytes at every candidate. So the first
+     implementation chooses per needle set (the skip when the set at the best offset is rare by
+     the rank table or the window is short, else the rolling scan), or verifies a candidate needle
+     by needle. Every choice equals the specification, so it is a heuristic that cannot change an answer.
+   - Run before proving (`falsify/Falsify.lean`): the specification as an executable search against
+     `findAt` and `matchAt`, all needle sets of one and two strings of 1 to 3 bytes over two letters
+     (and every seventh set of three), all haystacks up to 6 bytes, every `pos` and `stop` in 0..8:
+     12,385,548 comparisons, 0 mismatches. Fixed-seed sets on 400-byte haystacks: 0 mismatches of
+     1,800 at each hash length 1, 2, 3, 8, 31, 32, 33, 63, 64; 1,217 to 1,228 of 1,800 at 65, 66, 71
+     and 100 (the bug, and nothing else).
    - Effort: small to medium. The rolling-hash half is **proved** (`sketch/Rolling.lean`, 60
      lines, core only, axioms `propext`, `Classical.choice`, `Quot.sound`); `findFrom` made total
      elaborates (`sketch/Total.lean`). Left: the bucket invariant of `new`, `checkBucket`, the scan.
@@ -1690,11 +1702,14 @@ is said. Times are this session's (`bench.sh`, best of 3 or 5), shares are of pr
    expensive part, weeks rather than days; the skip of its packed-pair prefilter is cheap and is
    what a faster scan needs. Evidence: `memmem.Prefilter.find.go` 17 to 36% (cumulative) of the
    literal cases, `TwoWay.findLarge` 21% of `ml_dense_4m`.
-4. **`meta`'s dispatch, fallback and cache reuse.** `Core.search_eq_nofail`: given that the lazy
-   DFA agrees with the PikeVM when it answers (`HybridAgrees`) and that the PikeVM's answer does
-   not depend on the cache's contents (`NofailCacheIndependent`), `Core.search` returns the
-   PikeVM's match whether the lazy DFA answers, quits or gives up; the same for `searchHalf`,
-   `isMatch`, `searchSlots`. This preserves an existing implementation: the PikeVM is the
+4. **`meta`'s dispatch, fallback and cache reuse.** `Core.search_eq_nofail`: for a set `Valid` of
+   caches (those `createCache` makes and the searches leave; `Hyp`), given that the lazy DFA
+   agrees with the PikeVM when it answers and that the PikeVM's answer is the same on every valid
+   cache, `Core.search` returns the PikeVM's match and a valid cache whether the lazy DFA answers,
+   quits or gives up; the same for `searchHalf`, `isMatch`, `searchSlots`. Validity must be a
+   hypothesis: on a cache that is not the regex's the PikeVM does not answer at all (run: with
+   `hybrid := false`, `\w+z` on `abcz` gives `0..4` on `createCache` and an index panic on
+   `default`). This preserves an existing implementation: the PikeVM is the
    reference (D-022: leftmost-first, not rg's `ReverseSuffix` bounds), and the two hypotheses stay
    tested (62,894 oracle searches, 1,642 fixed-seed comparisons), not proved: proving them is
    determinization against a semantics of the NFA, a project of its own. What the callers
@@ -1709,7 +1724,14 @@ is said. Times are this session's (`bench.sh`, best of 3 or 5), shares are of pr
    `GlobSet.matchesCandidate_spec` (the strategies of P12.10a/b against one regex per glob, the
    implementation before them) and `Gitignore.matchedStripped_spec` (precedence reads only the
    index set). The suffix strategy's `component` form puts one index in two strategies, so the
-   deduplication in `matchesCandidate` is load-bearing. Evidence: `walk_ignore_rules` is 125 times
+   deduplication in `matchesCandidate` is load-bearing. **The statement needs a hypothesis that a
+   run found** (`falsify/GlobCheck.lean`, 40 globs by 40 paths, gitignore's options and the
+   defaults, each glob alone and the whole set): 16 of 3,280 comparisons differ, all on a path
+   whose last component is `..` (`**/..` and `*.` on `..`, `x/..`, `a/..`): `Pathutil.fileName`
+   gives such a path no basename, as Rust's `file_name` does, so the basename and extension
+   strategies say no where the glob's regex says yes. Without those paths: 0 of 3,034. The walker
+   never asks about such a path (an entry's name is never `..`), which is an assumption about the
+   caller, and the port agrees with Rust here; nothing to fix. Evidence: `walk_ignore_rules` is 125 times
    rg (3.14 s against 0.025), 89% of 9,442 samples in `PikeVM.searchImp`: 600 of its 1,000 rules
    are regex-strategy globs, each searched per path on a new cache. The first fix needs no
    theorem (a cache per glob set, an `Api` proposal; or a multi-pattern search). A theorem-backed
@@ -1724,8 +1746,12 @@ is said. Times are this session's (`bench.sh`, best of 3 or 5), shares are of pr
    `one_invert`, `out_invert_8m` and `one_every_line` are 10 to 21 times rg and allocator-bound
    (`mi_free`, `lean_alloc_small_object_core`, `lean_dec_ref_cold`: 31 to 39% flat). Most of this
    needs no theorem: see "Without theorems".
-7. **Interval sets and UTF-8 sequences** (Phase 13's own list). `new_canonical`, `mem_union`,
-   `mem_intersect`, `mem_difference`; `toArray_matches_iff`. They protect every character class
+7. **Interval sets and UTF-8 sequences** (Phase 13's own list). `new_canonical`, `mem_new`,
+   `mem_union`, `mem_intersect`, `mem_difference`, `mem_negate`, stated for the two range types
+   the port has (`ClassBytesRange`, `ClassUnicodeRange`): the classes `Interval` and `Bound` carry
+   no laws, so a statement over any instance would be false. `toArray_matches_iff`: some sequence
+   matches `bytes` exactly when a prefix of `bytes` is the encoding of a scalar value in the range
+   (`Utf8Sequence.matches` tests a prefix). They protect every character class
    and every Unicode class in the NFA, and they are the base of any later semantics of the HIR;
    they move no benchmark today (`Utf8Sequences.next` is 13 to 15% of `start_unicode`'s 63 ms).
    `canonicalize` sorts with `qsort` (no lemmas: use `mergeSort`); `Utf8Sequences.next` is `partial`.
@@ -1771,7 +1797,8 @@ the `extract` in `countLines`.
 - Benchmark: `one_literal_casei`, `one_alternate`, `one_alternate_casei`, `tree_literal_casei`,
   `tree_alternates`, `tree_alternates_casei`; controls `one_literal`, `one_miss` (memmem, must not
   move), `start_literal` and `compile_words_*` (start-up: the tables are built per regex),
-  `one_dense` (output). Metrics: best of five and paired batches (PR-7); `-P 30` sample counts of
+  `one_dense` (output), and two new controls for the dense sets above (`-i` of `fn`, `fo`, `fi`;
+  two long needles of common bytes), which must not get slower. Metrics: best of five and paired batches (PR-7); `-P 30` sample counts of
   `RabinKarp.findFrom` and of the new scan; the kernel alone on `one.txt` (76 ms today). From the
   measured kernel, a hypothesis for the cases: 98 to about 30 ms, 105 to about 36, 127 to about 56.
 

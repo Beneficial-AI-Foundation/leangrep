@@ -9348,7 +9348,22 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   CLI builds, on `one.txt` (15,593,146 bytes), every match from start to end, best of 5, same match count and checksum for both:
   `-i Utf8Sequences` (8 needles, hash length 4, set of 1 byte at offset 3) Rabin-Karp 76.1 ms, a byte-set skip at one offset
   verified by `matchAt` 6.9 ms; the alternation (4 needles, hash length 9, 4 bytes at offset 0) 77.8 and 9.1 ms; `-i` alternation
-  (34 needles, hash length 3, 9 bytes at offset 1) 98.1 and 27.3 ms. A kernel time, not a case time.
+  (34 needles, hash length 3, 9 bytes at offset 1) 98.1 and 27.3 ms. A kernel time, not a case time. Dense sets:
+  `-i` of `fn`, `fo`, `fi` (12 needles, hash length 2) 85.4 and 11.4 ms; `-i` of `the`, `and` (16 needles) 86.7 and 18.9 ms;
+  **two 60-byte needles of one repeated common byte each (`e`, space): 76.1 and 334.7 ms, the skip is 4.4 times slower**
+  (`matchAt` hashes 60 bytes at every candidate), so the scan must be chosen per needle set (PR-14).
+- **Statements run before they are proved** (`phase13-roadmap/falsify/`, linked like the prototype):
+  - `Falsify.lean`: the leftmost-first specification as an executable search, against `findAt` and `matchAt`: 12,385,548 comparisons
+    on small needle sets and haystacks over two letters, every `pos` and `stop` in 0..8, 0 mismatches; fixed-seed sets on 400-byte
+    haystacks, 1,800 comparisons a hash length: 0 mismatches at 1, 2, 3, 8, 31, 32, 33, 63 and 64, and 1,217, 1,219, 1,228 and 1,227
+    at 65, 66, 71 and 100. The specification is the one the code meets up to the bug, and the bug starts at 65.
+  - `GlobCheck.lean`: `GlobSet.matchesCandidate` against one regex per glob, 40 globs by 40 paths under gitignore's options and the
+    defaults: **16 of 3,280 comparisons differ, all on a path whose last component is `..`** (`**/..` and `*.` on `..`, `x/..`, `a/..`:
+    `Pathutil.fileName` gives no basename, as Rust's `file_name`, so the basename and extension strategies say no and the regex yes);
+    0 of 3,034 without those paths. Not a divergence from rg (the strategies are Rust's) and not reachable from the walk, whose entry
+    names are never `..`; the theorem needs it as a hypothesis.
+  - A `Meta.Cache` that is not the regex's makes the PikeVM panic (`hybrid := false`, `\w+z` on `abcz`, `default` cache: index out of
+    bounds), so "the answer does not depend on the cache" holds only over valid caches, and validity is a hypothesis of candidate 4.
 - **Proof probes** (`phase13-roadmap/sketch/`, run with `lake env lean FILE`): `Rolling.lean` proves, in Lean core alone, that
   `updateHash` on `hashRange` of a window is `hashRange` of the next window when `hash2pow = pow2 (hashLen - 1)` (seven lemmas, 60
   lines; axioms `propext`, `Classical.choice`, `Quot.sound`) and prints that `new`'s value differs from `pow2` at 65 and 71.
@@ -9359,7 +9374,8 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   `scripts/lint.sh`: `lint: ok`. `lake test` and `scripts/difftest.sh` were not rerun: no Lean source, test or case file changed
   (session 156 ran them on this tree: 524,954 passed, 0 failed, 13,007 skipped; 26 + 2,762).
 - Evidence kept outside the repository: `/home/semar/.cache/leangrep-baselines/phase13-roadmap/` (`profile-run.txt`, the raw output
-  of the three invocations; `prof-txt/`, the reports; `sketch/`; `proto/` with its output; `rk/` with `run.sh`; `env.txt`).
+  of the three invocations; `prof-txt/`, the reports; `sketch/`; `proto/` and `falsify/` with their outputs; `rk/` with `run.sh`,
+  which also runs two SHA-512 hex digests as `-F -f` patterns: rg prints both lines, leangrep none; `env.txt`).
 - Open problems: **the Rabin-Karp bug above** (wrong output for needle sets of 65 bytes and more). Q-19, Q-21, Q-22 open.
 - Stubs: none. Performance notes: "Several needles" extended.
 - Next: the user's answer to PR-14. Its milestone 1 (the `hash2pow` fix with a case) needs no other decision.
