@@ -115,3 +115,24 @@ t --files --max-depth 1 .
 t needle .
 t needle -L .
 t needle --hidden --sort path .
+
+# P12.10b: globset's suffix strategy (`**/a/b`, a rule with a recursive prefix and a component),
+# which also matches `a/b` itself; shared and nested suffixes, a prefix-only rule, a directory
+# rule, and a negation.
+scratch
+mkdir -p "$dir/a/b" "$dir/x/a/b" "$dir/x/ya/b" "$dir/q/a" "$dir/a/q"
+for f in a/b/f.txt x/a/b/f.txt x/ya/b/f.txt q/a/b x/ya/b/g.txt a/q/b top.txt; do
+  printf 'needle\n' >"$dir/$f"
+done
+printf '**/a/b\n' >"$dir/.ignore"
+t --files --sort path
+printf '**/a/b\n**/a/q/b\n**/b\n' >"$dir/.ignore"
+t --files --sort path
+printf '**/a/b\n!**/ya/b/g.txt\n' >"$dir/.ignore"
+t --files --sort path
+printf '**/a/b/\n**/ya/b/g.txt\n**/q/a\n' >"$dir/.ignore"
+t --files --sort path
+printf 'a/b/**\n**/b/f.txt\n' >"$dir/.ignore"
+t --files --sort path
+t needle --sort path -g '**/a/b' -g '**/x/a/b/f.txt'
+t needle --sort path -g '!**/a/b' -g '!**/a/q/b'

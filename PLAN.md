@@ -4143,7 +4143,7 @@ to 99% of their samples: `tree_alternates` 1.443 s (rg 0.015), `one_alternate` 1
   3.676 to 0.184, `one_alternate_casei` 3.571 to 0.156 (targets 0.3, 0.3, 0.8). Tests: 12,000
   fixed-seed cases against a naive search in `automata-prefilter`.
 
-### P12.10b `[ ]` globset's prefix and suffix strategies on the packed Rabin-Karp (A-20)
+### P12.10b `[x]` globset's prefix and suffix strategies on the packed Rabin-Karp (A-20)
 
 Depends on: P12.10a, P12.11. A-20 asked for this part of P12.10 once PR-9 was accepted.
 Rust's `PrefixStrategy` and `SuffixStrategy` (`globset/src/lib.rs`) run an Aho-Corasick
@@ -4168,6 +4168,15 @@ and verification do.
 - Done when: the tests pass; the new bench case is `ok` and no slower than P12.10a's loop
   (`bench.sh -n 3`, the numbers recorded, the target set from them as in P12.11); D-013
   amended.
+- **Done in session 146** (2026-11-22). `RabinKarp.newSuffix`, `prefixIds`, `suffixIds`
+  (`RabinKarp.lean`); `Strategy.prefix`/`suffix` hold the literals and the table. Workload: under
+  `literal_separator` (gitignore, `-g`, type globs) prefix is unreachable (`a/**` becomes
+  `a/**/*`), suffix is `**/a/b`; new bench case `walk_ignore_suffix` (400 `**/w/x`, `**/w/y/z`
+  rules, `.lake/bench/gen/ignore_suffix.txt`): 0.058 s with P12.10a's loop, 0.020 s now (rg
+  0.009), `ok`. Tests: `prefixSuffixTests` in `glob` (12,000 (set, path) pairs against one
+  regex per glob; 600+ prefix and suffix globs; a mutation of the suffix window is caught) and
+  7 difftest cases (`core-walk.sh`). The loop is not kept as an oracle: the regex path is a
+  stronger one.
 
 ### P12.12 `[ ]` No selective literal: measure a DFA before choosing one
 

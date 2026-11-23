@@ -98,6 +98,10 @@ if [ ! -e "$gen/done" ]; then # the controls of P12.8a, all made from one.txt or
     (cd "$tree" && find . -mindepth 2 -maxdepth 2 -type d | LC_ALL=C sort) > roots.txt
     touch done) || exit 2
 fi
+# 400 ignore rules globset sorts into its suffix strategy (`**/w/x`, `**/w/y/z`; P12.10b). The
+# prefix strategy has none: gitignore turns `w/**` into `w/**/*`, which is a regex glob.
+[ -e "$gen/ignore_suffix.txt" ] || awk 'NR % 18 == 2 && n < 200 { n++; print "**/" $0 "/x"; print "**/" $0 "/y/z" }' \
+  "$gen/words" > "$gen/ignore_suffix.txt" || exit 2
 : > "$bench/empty.txt"
 mkdir -p "$bench/home" "$bench/out" "$bench/prof"
 
@@ -290,6 +294,7 @@ bench one_unicode_boundary    one -c '\b\w{12}\b'
 bench walk_many_roots         tree --files $(cat "$gen/roots.txt")
 bench walk_ignore_rules       tree --files --ignore-file "$gen/ignore.txt"
 bench walk_ignore_strategies  tree --files --ignore-file "$gen/ignore_strategies.txt"
+bench walk_ignore_suffix      tree --files --ignore-file "$gen/ignore_suffix.txt"
 bench compile_words_100       empty -F -f "$gen/words100.txt"
 bench compile_words_1k        empty -F -f "$gen/words1k.txt"
 bench compile_words_10k       empty -F -f "$gen/words10k.txt"

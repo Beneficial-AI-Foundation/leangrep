@@ -14,6 +14,9 @@ Deliberate differences from Rust:
 - The search takes its end as an argument (`stop`, clamped to the haystack's length) where Rust
   slices the haystack, so a needle must end by `stop`; `matchAt` (the first needle that is a prefix at one position) and
   `bucketOf`/`verify` are public: P12.10b builds globset's prefix and suffix strategies on them.
+- Beyond Rust (P12.10b): `newSuffix`, `prefixIds` and `suffixIds` find *every* needle that starts
+  at 0 (ends at the end) of a haystack, as globset's `PrefixStrategy`/`SuffixStrategy` get from
+  Aho-Corasick's overlapping iteration. A suffix table hashes each needle's last `hashLen` bytes.
 - Not ported: `memory_usage`, and the packed searcher's 128-pattern limit (it belongs to
   Teddy's builder, not to this module).
 -/
@@ -102,6 +105,34 @@ def findAt (self : RabinKarp) (hay : @& ByteArray) (pos stop : Nat) : Option Mat
   let stop := min stop hay.size
   if pos + self.hashLen > stop then none
   else self.findFrom hay stop pos (hashRange hay pos self.hashLen)
+
+/-- `new`, but each needle is bucketed by the hash of its *last* `hashLen` bytes, for
+`suffixIds`. -/
+def newSuffix (patterns : Array ByteArray) : Option RabinKarp := do
+  let rk ← new patterns
+  let mut buckets : Array (Array (UInt64 × Nat)) := .replicate numBuckets #[]
+  for id in [0:patterns.size] do
+    let p := patterns[id]!
+    let hash := hashRange p (p.size - rk.hashLen) rk.hashLen
+    buckets := buckets.modify (bucketIndex hash) (·.push (hash, id))
+  return { rk with buckets }
+
+/-- The IDs, in order, of the bucket entries with hash `hash` that pass `ok`. -/
+private def idsWhere (self : RabinKarp) (hash : UInt64) (ok : Nat → Bool) : Array Nat :=
+  (self.buckets[bucketIndex hash]!).foldl (init := #[]) fun out (h, id) =>
+    if h == hash && ok id then out.push id else out
+
+/-- Every needle that is a prefix of `hay` (an overlapping search anchored at 0). -/
+def prefixIds (self : RabinKarp) (hay : @& ByteArray) : Array Nat :=
+  if hay.size < self.hashLen then #[]
+  else self.idsWhere (hashRange hay 0 self.hashLen) fun id => self.verify id hay 0 hay.size
+
+/-- Every needle that is a suffix of `hay`; `self` is from `newSuffix`. -/
+def suffixIds (self : RabinKarp) (hay : @& ByteArray) : Array Nat :=
+  if hay.size < self.hashLen then #[]
+  else self.idsWhere (hashRange hay (hay.size - self.hashLen) self.hashLen) fun id =>
+    let n := (self.patterns[id]!).size
+    n ≤ hay.size && (self.verify id hay (hay.size - n) hay.size)
 
 end RabinKarp
 

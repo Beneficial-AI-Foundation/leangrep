@@ -348,6 +348,12 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
   `isAccelerated` differs from rg for those shapes and grep-regex still extracts inner literals
   for them (session 126). Teddy, Aho-Corasick's automata and `from_alternation_literals` stay
   skipped.
+- **Amended in session 146 (P12.10b).** `globset`'s prefix and suffix strategies run on the packed
+  Rabin-Karp (`RabinKarp.prefixIds`, `suffixIds`, from `new`/`newSuffix`): every needle that starts
+  at 0 (ends at the end) of the path, which is what Aho-Corasick's overlapping iteration gives
+  Rust; the set of indices is the same. Under gitignore's `literal_separator` (also `-g`, and
+  type globs) only suffixes of the `**/a/b` shape reach these strategies: gitignore turns `a/**`
+  into `a/**/*`, so no rg glob is a prefix. The regex strategy still runs one regex per glob.
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 

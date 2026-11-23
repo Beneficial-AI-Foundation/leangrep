@@ -1,3 +1,4 @@
+import Leangrep.AhoCorasick.Packed.RabinKarp
 import Leangrep.Globset.Glob
 import Leangrep.Globset.Pathutil
 import Leangrep.Os
@@ -11,8 +12,8 @@ contract (`Globset/Api.lean`).
 Deliberate differences from Rust:
 - The strategies of `GlobSetBuilder::build` (P12.10a, D-013): literal, basename literal,
   extension, prefix, suffix, required extension and regex, in `Strategy`. Differences: the
-  prefix and suffix strategies loop over their literals where Rust runs Aho-Corasick (P12.10b
-  moves them to the packed Rabin-Karp); the regex strategy keeps one regex per glob where Rust
+  prefix and suffix strategies use the packed Rabin-Karp (P12.10b, `prefixIds`/`suffixIds`) where
+  Rust runs Aho-Corasick; the regex strategy keeps one regex per glob where Rust
   builds one multi-pattern regex and asks `which_overlapping_matches` (the port's PikeVM has no
   overlapping search). The set of matching indices is the same.
 - `GlobSetBuilder` is an array of globs (`Api.lean`).
@@ -52,13 +53,13 @@ inductive Strategy where
   | literal (m : Std.HashMap ByteArray (Array Nat))
   | basenameLiteral (m : Std.HashMap ByteArray (Array Nat))
   | extension (m : Std.HashMap ByteArray (Array Nat))
-  -- ponytail: a loop over the prefixes, linear in their number; the packed Rabin-Karp (P12.10b)
-  | prefix (lits : Array (ByteArray × Nat))
-  -- ponytail: a loop over the suffixes, linear in their number; the packed Rabin-Karp (P12.10b)
-  | suffix (lits : Array (ByteArray × Nat))
+  /-- `lits` in order, with the glob index of each; `rk` indexes them (`RabinKarp.new`). -/
+  | prefix (lits : Array (ByteArray × Nat)) (rk : AhoCorasick.Packed.RabinKarp)
+  /-- As `prefix`, with `rk` from `RabinKarp.newSuffix`. -/
+  | suffix (lits : Array (ByteArray × Nat)) (rk : AhoCorasick.Packed.RabinKarp)
   | requiredExtension (m : Std.HashMap ByteArray (Array (Nat × Meta.Regex)))
   -- ponytail: one regex per glob, linear in their number; one multi-pattern regex with
-  -- `which_overlapping_matches` needs an overlapping PikeVM search (P12.10a)
+  -- `which_overlapping_matches` needs an overlapping PikeVM search (not planned)
   | regex (regexes : Array (Nat × Meta.Regex))
   deriving Inhabited
 
@@ -74,11 +75,11 @@ abbrev GlobSetBuilder := Array Glob
 namespace Strategy
 
 /-- `starts_with` of glob.rs. -/
-private def startsWith (needle hay : ByteArray) : Bool :=
+def startsWith (needle hay : ByteArray) : Bool :=
   needle.size ≤ hay.size && (List.range needle.size).all fun i => needle[i]! == hay[i]!
 
 /-- `ends_with` of glob.rs. -/
-private def endsWith (needle hay : ByteArray) : Bool :=
+def endsWith (needle hay : ByteArray) : Bool :=
   needle.size ≤ hay.size &&
     (List.range needle.size).all fun i => needle[i]! == hay[hay.size - needle.size + i]!
 
@@ -90,8 +91,8 @@ def isMatch (s : Strategy) (c : Candidate) : Bool :=
   | .literal m => m.contains c.path
   | .basenameLiteral m => !c.basename.isEmpty && m.contains c.basename
   | .extension m => !c.ext.isEmpty && m.contains c.ext
-  | .prefix lits => lits.any fun (l, _) => startsWith l c.path
-  | .suffix lits => lits.any fun (l, _) => endsWith l c.path
+  | .prefix _ rk => !(rk.prefixIds c.path).isEmpty
+  | .suffix _ rk => !(rk.suffixIds c.path).isEmpty
   | .requiredExtension m =>
     !c.ext.isEmpty && (m.getD c.ext #[]).any fun (_, re) => isMatchRe re c
   | .regex rs => rs.any fun (_, re) => isMatchRe re c
@@ -100,8 +101,9 @@ def isMatch (s : Strategy) (c : Candidate) : Bool :=
 def matchesAll (s : Strategy) (c : Candidate) : Bool :=
   match s with
   | .literal m | .basenameLiteral m | .extension m => m.size == 1 && s.isMatch c
-  | .prefix lits => lits.all fun (l, _) => startsWith l c.path
-  | .suffix lits => lits.all fun (l, _) => endsWith l c.path
+  -- the IDs are distinct, so all of them match when their number is the needles'
+  | .prefix lits rk => (rk.prefixIds c.path).size == lits.size
+  | .suffix lits rk => (rk.suffixIds c.path).size == lits.size
   | .requiredExtension m =>
     !c.ext.isEmpty && match m.get? c.ext with
       | none => false
@@ -114,10 +116,8 @@ def matchesInto (s : Strategy) (c : Candidate) (out : Array Nat) : Array Nat :=
   | .literal m => out ++ m.getD c.path #[]
   | .basenameLiteral m => if c.basename.isEmpty then out else out ++ m.getD c.basename #[]
   | .extension m => if c.ext.isEmpty then out else out ++ m.getD c.ext #[]
-  | .prefix lits => lits.foldl (init := out) fun out (l, i) =>
-    if startsWith l c.path then out.push i else out
-  | .suffix lits => lits.foldl (init := out) fun out (l, i) =>
-    if endsWith l c.path then out.push i else out
+  | .prefix lits rk => (rk.prefixIds c.path).foldl (init := out) fun out id => out.push lits[id]!.2
+  | .suffix lits rk => (rk.suffixIds c.path).foldl (init := out) fun out id => out.push lits[id]!.2
   | .requiredExtension m =>
     if c.ext.isEmpty then out
     else (m.getD c.ext #[]).foldl (init := out) fun out (i, re) =>
@@ -168,8 +168,10 @@ def new (globs : Array Glob) : Except Error GlobSet := do
   if !exts.isEmpty then strats := strats.push (.extension exts)
   if !baseLits.isEmpty then strats := strats.push (.basenameLiteral baseLits)
   if !lits.isEmpty then strats := strats.push (.literal lits)
-  if !suffixes.isEmpty then strats := strats.push (.suffix suffixes)
-  if !prefixes.isEmpty then strats := strats.push (.prefix prefixes)
+  if let some rk := AhoCorasick.Packed.RabinKarp.newSuffix (suffixes.map (·.1)) then
+    strats := strats.push (.suffix suffixes rk)
+  if let some rk := AhoCorasick.Packed.RabinKarp.new (prefixes.map (·.1)) then
+    strats := strats.push (.prefix prefixes rk)
   if !requiredExts.isEmpty then
     let mut m : Std.HashMap ByteArray (Array (Nat × Meta.Regex)) := {}
     for (ext, rs) in requiredExts.toList do

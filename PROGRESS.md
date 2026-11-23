@@ -39,7 +39,9 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   `walk_ignore_rules` 2.943 s (the three regex shapes still run one PikeVM each per path:
   `x*`, `*x`, `**/x/*.[ch]`), `walk_ignore_strategies` 0.021 s. A multi-pattern set needs an
   overlapping PikeVM search (`which_overlapping_imp`); not planned. Marker: `Strategy.regex` in
-  `Leangrep/Globset.lean`. The prefix and suffix loops are P12.10b's.
+  `Leangrep/Globset.lean`.
+  Session 146 (P12.10b): prefix and suffix on the packed Rabin-Karp; `walk_ignore_suffix` (400
+  `**/w/x` and `**/w/y/z` rules) 0.058 s with the loop, 0.020 s now (rg 0.009).
 
 - **Determinization allocates (P16.1).** `Util/Determinize.lean`'s `next` decodes each DFA
   state's NFA state IDs into a fresh array and builds each new state in a fresh buffer; Rust
@@ -8010,3 +8012,40 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: the "No prefilter for several longer needles" note is replaced
   by "Several needles: Rabin-Karp, not Teddy".
 - Next: **P12.10b** (globset's prefix and suffix strategies on `RabinKarp`), then P12.12, P12.13.
+
+### Session 146: 2026-11-22: P12.10b globset's prefix and suffix strategies on the packed Rabin-Karp
+
+- Picked P12.10b (first `[ ]` in file order).
+- Did:
+  - `RabinKarp.lean`: `newSuffix` (buckets by the hash of each needle's last `hashLen` bytes),
+    `prefixIds` and `suffixIds` (every needle that is a prefix or suffix of the path: what
+    Aho-Corasick's overlapping iteration gives Rust). Paths shorter than the shortest needle match
+    nothing.
+  - `Globset.lean`: `Strategy.prefix`/`suffix` hold the literals (with glob indices) and the
+    table; `isMatch`, `matchesAll` (count of matching IDs equals the needles' count; IDs are
+    distinct) and `matchesInto` use it. The two `ponytail:` markers are gone.
+  - Workload (the task asked): `-g`, type globs and gitignore all build with `literal_separator`
+    (`gitignore.rs:527`, `types.rs:340`), and gitignore turns `a/**` into `a/**/*`, so no rg
+    glob is a prefix; suffixes are `**/a/b` (a recursive prefix, then a literal with a `/`). The
+    prefix strategy has no rg workload; it is ported and tested all the same.
+  - Bench: `walk_ignore_suffix` (400 rules, `**/w/x` and `**/w/y/z`, `gen/ignore_suffix.txt`,
+    made outside the `done` guard). A first version with `w/**` rules went to the regex strategy
+    (found by profile: PikeVM under `matchesInto`), which is how the above was found.
+  - Tests: `prefixSuffixTests` in `glob` (600 fixed-seed sets of 1 to 8 globs, 20 paths each:
+    12,000 pairs, `matches` and `isMatch` against one regex per glob; asserts at least 500
+    prefix and 500 suffix globs). Mutation (the suffix window moved one byte): caught.
+    7 cases in `testdata/diff/core-walk.sh` (`**/a/b` rules, shared suffixes, negation, `-g`).
+  - Docs: D-013 amended, PLAN.md, PORT_MAP.md, Performance notes (globset line).
+- Measured (`bench.sh -n 3`, `ok`): `walk_ignore_suffix` 0.058 s with P12.10a's loop, 0.020 s now
+  (rg 0.009). "No slower than the loop" holds. Target set from the numbers: at most 0.03 s.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (394 jobs).`
+  - `lake test`: exit 0, 52 suites, 473,212 passed, 0 failed, 3,083 skipped (summed from the
+    printed lines; `glob`: 1,220 passed).
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2730 passed, 0 failed` (+7).
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. Q-19 is open; nothing waits on it. `walk_ignore_rules` (2.9 s) is the
+  regex strategy: needs the overlapping PikeVM search (not planned).
+- Stubs: none. Performance notes: globset line updated.
+- Next: **P12.12** (measure a DFA for patterns with no selective literal), then P12.13.

@@ -454,6 +454,57 @@ def strategyTests : TestM Unit := do
   check s!"strategies: {pairs} pairs" (pairs ≥ 10000)
   check s!"strategies: every strategy exercised {seen}" (seen.all fun b => b)
 
+/-- P12.10b: the prefix and suffix strategies (on the packed Rabin-Karp) against one regex per
+glob. Sets of `X/**` (prefix) and `**/X/Y`, `**/X` and `X*` (suffix, literal separator off for
+the last) globs over a three-letter alphabet, so needles share prefixes and suffixes, equal the
+path, and are longer than it; paths include the empty one. -/
+def prefixSuffixTests : TestM Unit := do
+  let alpha := #["a", "b", "/"]
+  let mut g : Rng := {}
+  let word (g : Rng) (maxLen : Nat) : String × Rng := Id.run do
+    let (n, g) := g.below maxLen
+    let mut g := g
+    let mut w := ""
+    for _ in [0:n + 1] do
+      let (i, g1) := g.below alpha.size
+      g := g1
+      w := w ++ alpha[i]!
+    return (w, g)
+  let mut pairs := 0
+  let mut nPre := 0
+  let mut nSuf := 0
+  for _ in [0:600] do
+    let (nGlobs, g1) := g.below 8
+    g := g1
+    let mut globs : Array Glob := #[]
+    for _ in [0:nGlobs + 1] do
+      let (w, g1) := word g 4
+      let (kind, g2) := g1.below 4
+      g := g2
+      let w := w.replace "/" "x"
+      let (pat, lit) := match kind with
+        | 0 => (w ++ "/**", true) | 1 => ("**/" ++ w ++ "/ab", true)
+        | 2 => ("**/" ++ w, true) | _ => ("*" ++ w ++ "ba", false)
+      if let .ok gl := GlobBuilder.build { glob := pat, opts := { literalSeparator := lit } } then
+        match MatchStrategy.new gl with
+        | .prefix _ => nPre := nPre + 1
+        | .suffix _ _ => nSuf := nSuf + 1
+        | _ => pure ()
+        globs := globs.push gl
+    let .ok set := GlobSet.new globs
+      | fail "prefixsuffix" "GlobSet.new failed"; continue
+    let ms := globs.map (·.compileMatcher)
+    for _ in [0:20] do
+      let (path, g1) := word g 7
+      let (path, g1) := if path.length % 5 == 0 then ("", g1) else (path, g1)
+      g := g1
+      let want := (Array.range ms.size).filter fun i => ms[i]!.isMatch path
+      pairs := pairs + 1
+      if set.«matches» path != want || set.isMatch path != !want.isEmpty then
+        fail "prefixsuffix" s!"globs {globs.map (·.glob)} path {path}: set {set.«matches» path}, regexes {want}"
+  check s!"prefixsuffix: {pairs} pairs" (pairs ≥ 10000)
+  check s!"prefixsuffix: {nPre} prefix and {nSuf} suffix globs" (nPre > 500 && nSuf > 500)
+
 def run : TestM Unit := do
   syntaxOk "literal1" "a" #[.literal 'a']
   syntaxOk "literal2" "ab" #[.literal 'a', .literal 'b']
@@ -563,6 +614,7 @@ def run : TestM Unit := do
   libTests
   extractTests
   strategyTests
+  prefixSuffixTests
   goldenTests
 
 end Tests.Glob
