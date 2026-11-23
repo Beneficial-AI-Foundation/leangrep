@@ -18,6 +18,11 @@ an inner literal, so that it has a `fastLineRegex` and a cache for it), searchin
   written and some of the failing file's too, through `Core.main`: the order of the output, the
   message on stderr, the exit status, and the next file's matches.
 
+The first four tests run the standard printer. `Other printer kinds` below repeats the first
+three and the recovery test for the summary and the JSON printers, whose `searchWith` branches
+repeat the same plumbing by hand (`Kind`, and `tag` in the check names; the standard printer's
+names are as they were).
+
 The probes (`addr`, `excl`) use `ptrAddrUnsafe` and `isExclusiveUnsafe`: test code is outside the
 pure core.
 -/
@@ -43,20 +48,36 @@ open Leangrep.GrepRegex
 /-- Is this the only reference to the object? -/
 @[implemented_by exclImpl] opaque excl {α : Type} (a : @& α) : BaseIO Bool
 
-/-- The sink the worker's search is given, when the printer is the standard one: a `DrainSink`
-over the printer's sink. -/
-abbrev DrainStd := SearchWorker.DrainSink (StandardSink PatternMatcher PatternCache)
+/-- The printer kind of a worker under test. -/
+inductive Kind where
+  | standard | summary | json
+  deriving BEq, Repr
 
-@[noinline] unsafe def sinkCacheInfoImpl {S : Type} (sink : @& S) :
+/-- A prefix for the check names of the printers other than the standard one. -/
+def Kind.tag : Kind → String
+  | .standard => ""
+  | .summary => "summary: "
+  | .json => "json: "
+
+/-- The sinks the worker's search is given: a `DrainSink` over the printer's sink. -/
+abbrev DrainStd := SearchWorker.DrainSink (StandardSink PatternMatcher PatternCache)
+abbrev DrainSum := SearchWorker.DrainSink (SummarySink PatternMatcher PatternCache)
+abbrev DrainJson := SearchWorker.DrainSink (JSONSink PatternMatcher PatternCache)
+
+@[noinline] unsafe def sinkCacheInfoImpl (k : Kind) {S : Type} (sink : @& S) :
     BaseIO (Option (USize × Bool × PatternCache)) :=
-  -- `S` is `searchWith`'s type for the sink, which a closure cannot name: it is `DrainStd` here.
-  let s : DrainStd := unsafeCast sink
-  match s.inner.cache with
+  -- `S` is `searchWith`'s type for the sink, which a closure cannot name: it is the `Drain...`
+  -- type of the kind.
+  let cache : Option PatternCache := match k with
+    | .standard => (unsafeCast sink : DrainStd).inner.cache
+    | .summary => (unsafeCast sink : DrainSum).inner.cache
+    | .json => (unsafeCast sink : DrainJson).inner.cache
+  match cache with
   | some c => pure (some (ptrAddrUnsafe c, isExclusiveUnsafe c, c))
   | none => pure none
 
-/-- The address and exclusivity of the cache the sink holds, and the cache itself. -/
-@[implemented_by sinkCacheInfoImpl] opaque sinkCacheInfo {S : Type} (sink : @& S) :
+/-- The address and exclusivity of the cache the sink of kind `k` holds, and the cache itself. -/
+@[implemented_by sinkCacheInfoImpl] opaque sinkCacheInfo (k : Kind) {S : Type} (sink : @& S) :
     BaseIO (Option (USize × Bool × PatternCache))
 
 /-! ## Fixtures -/
@@ -74,11 +95,34 @@ def a1 : String := "x Error y\nnone here\nfoo Error z\n"
 def b1 : String := "Errors are\nq Error r\nzzz\n"
 def c1 : String := "nothing\nlast Error line\n"
 
-/-- A worker for the standard printer with `--column` (so that the sink searches too). -/
-def mkWorker (matcher : PatternMatcher) : SearchWorker :=
-  let printer := Core.Printer.standard (({ column := true } : StandardConfig).build {})
-  ({} : SearchWorkerBuilder).build matcher Searcher.new printer
+/-- The printer of a kind, set so that its sink searches too: `--column` for the standard one,
+statistics for the summary (a count, whose sink then counts the matches of each matching line), and
+the JSON printer always does. -/
+def mkPrinter : Kind → Core.Printer
+  | .standard => .standard (({ column := true } : StandardConfig).build {})
+  | .summary => .summary (({ stats := true } : SummaryConfig).build {})
+  | .json => .json (({} : JSONConfig).build {})
+
+/-- A worker for the printer of the kind (the standard one by default). -/
+def mkWorker (matcher : PatternMatcher) (kind : Kind := .standard) : SearchWorker :=
+  ({} : SearchWorkerBuilder).build matcher Searcher.new (mkPrinter kind)
     { lineBuffered := true, ansi := false }
+
+/-- `has_written` of the worker's printer. -/
+def hasWritten (w : SearchWorker) : Bool :=
+  match w.printer with
+  | .standard s => s.hasWritten
+  | .summary s => s.hasWritten
+  | .json s => s.hasWritten
+
+/-- The text without the `"elapsed":{...}` objects of the JSON printer, which differ from run to
+run. -/
+def normalize (out : String) : String :=
+  match out.splitOn "\"elapsed\":{" with
+  | [] => out
+  | first :: rest =>
+    first ++ String.join (rest.map fun part =>
+      "\"elapsed\":{}" ++ String.ofList ((part.toList.dropWhile (· ≠ '}')).drop 1))
 
 def hayOf (path : String) : Haystack :=
   { dent := { path, fileType := some .file, depth := 1 }, stripDotPrefix := false }
@@ -105,11 +149,12 @@ def withFiles (act : System.FilePath → TestM Unit) : TestM Unit := do
   try act td finally IO.FS.removeDirAll td
 
 /-- The output of one file searched by a worker that has searched nothing else. -/
-def aloneOutput (matcher : PatternMatcher) (path : String) : IO String := do
-  let (r, out, _) ← capture ((mkWorker matcher).search (hayOf path))
+def aloneOutput (matcher : PatternMatcher) (path : String) (kind : Kind := .standard) :
+    IO String := do
+  let (r, out, _) ← capture ((mkWorker matcher kind).search (hayOf path))
   let (_, outcome) := r
   match outcome with
-  | .ok (.ok _) => pure out
+  | .ok (.ok _) => pure (normalize out)
   | _ => pure "<failed>"
 
 /-- The path as it is printed. -/
@@ -117,28 +162,38 @@ def lines (out : String) : List String := (out.splitOn "\n").filter (· ≠ "")
 
 /-! ## Successive files -/
 
-def successiveFiles : TestM Unit := do
+def successiveFilesOf (kind : Kind) : TestM Unit := do
+  let t := kind.tag
   let matcher ← mkMatcher
-  check "worker fixture: the matcher has a fast-line regex" matcher.fastLineRegex.isSome
+  check s!"{t}worker fixture: the matcher has a fast-line regex" matcher.fastLineRegex.isSome
   withFiles fun td => do
     let paths := ["a.txt", "b.txt", "c.txt"].map fun (n : String) => td.toString ++ "/" ++ n
-    let alone ← paths.mapM fun p => (monadLift (aloneOutput matcher p) : TestM String)
-    -- The matches the patterns must find: two in `a`, one in `b`, one in `c`.
-    checkEq "alone: number of lines" (alone.map (lines · |>.length)) [2, 1, 1]
-    let mut w := mkWorker matcher
+    let alone ← paths.mapM fun p => (monadLift (aloneOutput matcher p kind) : TestM String)
+    -- The matches the patterns must find: two in `a`, one in `b`, one in `c`. The standard
+    -- printer writes a line for each; the summary's count is one line a file; JSON writes a
+    -- begin, the matches and an end.
+    let expected : List Nat := match kind with
+      | .standard => [2, 1, 1]
+      | .summary => [1, 1, 1]
+      | .json => [4, 3, 3]
+    checkEq s!"{t}alone: number of lines" (alone.map (lines · |>.length)) expected
+    let mut w := mkWorker matcher kind
     for (path, expected) in paths.zip alone do
       let ((w', outcome), out, err) ← capture (w.search (hayOf path))
       w := w'
-      checkEq s!"successive {path}: output is what a worker of its own gives" out expected
-      checkEq s!"successive {path}: nothing on stderr" err ""
+      checkEq s!"{t}successive {path}: output is what a worker of its own gives"
+        (normalize out) expected
+      checkEq s!"{t}successive {path}: nothing on stderr" err ""
       match outcome with
-      | .ok (.ok r) => check s!"successive {path}: has_match" r.hasMatch
-      | _ => fail s!"successive {path}" "the search failed"
+      | .ok (.ok r) => check s!"{t}successive {path}: has_match" r.hasMatch
+      | _ => fail s!"{t}successive {path}" "the search failed"
     -- The worker went on to search them again on the same caches.
     for (path, expected) in paths.zip alone do
       let ((w', _), out, _) ← capture (w.search (hayOf path))
       w := w'
-      checkEq s!"successive again {path}: output" out expected
+      checkEq s!"{t}successive again {path}: output" (normalize out) expected
+
+def successiveFiles : TestM Unit := successiveFilesOf .standard
 
 /-! ## Caches pass from file to file -/
 
@@ -152,12 +207,12 @@ structure Pass where
 
 /-- The closure `searchWith` runs: it records addresses, and holds every cache it saw, so that no
 address is reused by a new one. -/
-def recording (held : IO.Ref (Array PatternCache)) (passes : IO.Ref (Array Pass))
+def recording (kind : Kind) (held : IO.Ref (Array PatternCache)) (passes : IO.Ref (Array Pass))
     (searcher : Searcher) (matcher : PatternMatcher) (path : String) :
     {S : Type} → [Sink S IO] → S → PatternCache → LineBuffer →
       IO (Except SinkError (S × LineBuffer × PatternCache)) :=
   fun {S} [Sink S IO] sink cache lineBuffer => do
-    let sinkIn ← sinkCacheInfo sink
+    let sinkIn ← sinkCacheInfo kind sink
     held.modify (·.push cache)
     if let some (_, _, c) := sinkIn then held.modify (·.push c)
     let searcherIn ← addr cache
@@ -166,18 +221,19 @@ def recording (held : IO.Ref (Array PatternCache)) (passes : IO.Ref (Array Pass)
     | .error e => return .error e
     | .ok (sink, lineBuffer, cache) =>
       held.modify (·.push cache)
-      let sinkOut ← sinkCacheInfo sink
+      let sinkOut ← sinkCacheInfo kind sink
       if let some (_, _, c) := sinkOut then held.modify (·.push c)
       let pass : Pass := ⟨searcherIn, ← addr cache, sinkIn.map (·.1), sinkOut.map (·.1)⟩
       passes.modify fun ps => ps.push pass
       return .ok (sink, lineBuffer, cache)
 
-def cachesPassThrough : TestM Unit := do
+def cachesPassThroughOf (kind : Kind) : TestM Unit := do
+  let t := kind.tag
   let matcher ← mkMatcher
   withFiles fun td => do
     let held ← IO.mkRef (#[] : Array PatternCache)
     let passes ← IO.mkRef (#[] : Array Pass)
-    let mut w := mkWorker matcher
+    let mut w := mkWorker matcher kind
     -- What the worker holds before the first search.
     let mut searcherHeld ← addr w.searcherCache
     let mut sinkHeld ← addr w.sinkCache
@@ -188,24 +244,26 @@ def cachesPassThrough : TestM Unit := do
       let searcher := w.searcher
       let m := w.matcher
       let ((w', outcome), _, _) ← capture
-        (w.searchWith path (recording held passes searcher m path))
+        (w.searchWith path (recording kind held passes searcher m path))
       w := w'
       match outcome with
       | .ok (.ok _) => pure ()
-      | _ => fail s!"passes {name}" "the search failed"
+      | _ => fail s!"{t}passes {name}" "the search failed"
       let ps ← passes.get
-      let some p := ps[n]? | fail s!"passes {name}" "no pass recorded"; return
-      checkEq s!"passes {name}: the searcher starts with the cache the worker kept"
+      let some p := ps[n]? | fail s!"{t}passes {name}" "no pass recorded"; return
+      checkEq s!"{t}passes {name}: the searcher starts with the cache the worker kept"
         p.searcherIn searcherHeld
-      checkEq s!"passes {name}: the sink starts with the cache the worker kept"
+      checkEq s!"{t}passes {name}: the sink starts with the cache the worker kept"
         p.sinkIn (some sinkHeld)
-      checkEq s!"passes {name}: the worker keeps the searcher's cache the search returned"
+      checkEq s!"{t}passes {name}: the worker keeps the searcher's cache the search returned"
         (← addr w.searcherCache) p.searcherOut
-      checkEq s!"passes {name}: the worker keeps the sink's cache read back from the sink"
+      checkEq s!"{t}passes {name}: the worker keeps the sink's cache read back from the sink"
         (some (← addr w.sinkCache)) p.sinkOut
       searcherHeld ← addr w.searcherCache
       sinkHeld ← addr w.sinkCache
       n := n + 1
+
+def cachesPassThrough : TestM Unit := cachesPassThroughOf .standard
 
 /-! ## One owner -/
 
@@ -217,12 +275,12 @@ structure Own where
 /-- The closure `searchWith` runs, noting at the start of each search whether the caches and the
 sink have one owner. It keeps no reference to them (only booleans), so that it does not change
 what it looks at. -/
-def owning (own : IO.Ref (Array Own)) (searcher : Searcher) (matcher : PatternMatcher)
+def owning (kind : Kind) (own : IO.Ref (Array Own)) (searcher : Searcher) (matcher : PatternMatcher)
     (path : String) :
     {S : Type} → [Sink S IO] → S → PatternCache → LineBuffer →
       IO (Except SinkError (S × LineBuffer × PatternCache)) :=
   fun {S} [Sink S IO] sink cache lineBuffer => do
-    let sinkExcl := match ← sinkCacheInfo sink with | some (_, e, _) => e | none => false
+    let sinkExcl := match ← sinkCacheInfo kind sink with | some (_, e, _) => e | none => false
     let o : Own := { searcherCache := ← excl cache, sinkCache := sinkExcl, sink := ← excl sink }
     own.modify fun os => os.push o
     searcher.searchPath matcher cache path sink lineBuffer
@@ -236,22 +294,25 @@ def probeSanity (matcher : PatternMatcher) : TestM Unit := do
   check "probe: a cache that another holds is not exclusive" (!(← excl c))
   check "probe: the holder is exclusive" (← excl held)
 
-def cachesHaveOneOwner : TestM Unit := do
+def cachesHaveOneOwnerOf (kind : Kind) : TestM Unit := do
+  let t := kind.tag
   let matcher ← mkMatcher
-  probeSanity matcher
+  if kind == .standard then probeSanity matcher
   withFiles fun td => do
     let own ← IO.mkRef (#[] : Array Own)
-    let mut w := mkWorker matcher
+    let mut w := mkWorker matcher kind
     for name in ["a.txt", "b.txt", "c.txt", "a.txt"] do
       let path := (td / name).toString
       let searcher := w.searcher
       let m := w.matcher
-      let ((w', _), _, _) ← capture (w.searchWith path (owning own searcher m path))
+      let ((w', _), _, _) ← capture (w.searchWith path (owning kind own searcher m path))
       w := w'
     for (o, i) in (← own.get).toList.zipIdx do
-      check s!"owner {i}: the searcher's cache has one owner" o.searcherCache
-      check s!"owner {i}: the sink's cache has one owner" o.sinkCache
-      check s!"owner {i}: the sink has one owner" o.sink
+      check s!"{t}owner {i}: the searcher's cache has one owner" o.searcherCache
+      check s!"{t}owner {i}: the sink's cache has one owner" o.sinkCache
+      check s!"{t}owner {i}: the sink has one owner" o.sink
+
+def cachesHaveOneOwner : TestM Unit := cachesHaveOneOwnerOf .standard
 
 /-! ## A read error between two files -/
 
@@ -336,33 +397,60 @@ def recoverableError : TestM Unit := do
     checkEq "failure first: exit code" code 2
 
 /-- The worker `searchWith` gives back after a failure: usable, with caches that work on the next
-file, and the printer as it was before the failed file. -/
-def recoveredWorker : TestM Unit := do
+file, and the printer as it was before the failed file. What the failing file had written by then
+depends on the printer: the standard one its first match, JSON its begin message and that match
+(both drained after each event), the summary nothing (its count is written at the end). -/
+def recoveredWorkerOf (kind : Kind) : TestM Unit := do
+  let t := kind.tag
   let matcher ← mkMatcher
   withFiles fun td => do
     let p (name : String) := (td / name).toString
-    let ((w1, o1), _, _) ← capture ((mkWorker matcher).search (hayOf (p "a.txt")))
-    check "recovered: the first file searched" (match o1 with | .ok (.ok _) => true | _ => false)
-    let hasWritten (w : SearchWorker) : Bool :=
-      match w.printer with | .standard s => s.hasWritten | _ => false
-    check "recovered: the printer has written after the first file" (hasWritten w1)
+    let ((w1, o1), _, _) ← capture ((mkWorker matcher kind).search (hayOf (p "a.txt")))
+    check s!"{t}recovered: the first file searched" (match o1 with | .ok (.ok _) => true | _ => false)
+    check s!"{t}recovered: the printer has written after the first file" (hasWritten w1)
     let ((w2, o2), out2, _) ← capture (failingStep (← IO.mkRef #[]) w1 (hayOf (p "b.txt")))
-    check "recovered: the failing file gives its message"
+    check s!"{t}recovered: the failing file gives its message"
       (match o2 with | .ok (.error "injected read error") => true | _ => false)
-    check "recovered: the failing file's first match was written" ((lines out2).length == 1 && out2.endsWith ":2:1:q Error r\n")
-    check "recovered: the printer is as it was before the failed file" (hasWritten w2)
+    match kind with
+    | .standard =>
+      check s!"{t}recovered: the failing file's first match was written"
+        ((lines out2).length == 1 && out2.endsWith ":2:1:q Error r\n")
+    | .json =>
+      let ls := lines out2
+      check s!"{t}recovered: the failing file's begin and first match were written"
+        (ls.length == 2 && (ls[0]!.splitOn "\"type\":\"begin\"").length > 1
+          && (ls[1]!.splitOn "\"type\":\"match\"").length > 1
+          && (ls[1]!.splitOn "q Error r").length > 1) out2
+    | .summary =>
+      checkEq s!"{t}recovered: the failing file wrote nothing (its count comes at the end)" out2 ""
+    check s!"{t}recovered: the printer is as it was before the failed file" (hasWritten w2)
     let ((_, o3), out3, _) ← capture (w2.search (hayOf (p "c.txt")))
-    check "recovered: the next file searched" (match o3 with | .ok (.ok r) => r.hasMatch | _ => false)
-    checkEq "recovered: the next file's output" out3 (← aloneOutput matcher (p "c.txt"))
+    check s!"{t}recovered: the next file searched" (match o3 with | .ok (.ok r) => r.hasMatch | _ => false)
+    checkEq s!"{t}recovered: the next file's output" (normalize out3)
+      (← aloneOutput matcher (p "c.txt") kind)
     -- A failed first file: the printer reverts to what it was (nothing written), as when the
     -- driver kept the old worker.
-    let w0 := mkWorker matcher
+    let w0 := mkWorker matcher kind
     let ((w, _), _, _) ← capture (failingStep (← IO.mkRef #[]) w0 (hayOf (p "b.txt")))
-    check "recovered: a failed first file leaves the printer as it was" (!hasWritten w)
+    check s!"{t}recovered: a failed first file leaves the printer as it was" (!hasWritten w)
     let ((_, o), out, _) ← capture (w.search (hayOf (p "a.txt")))
-    check "recovered: the file after a failed first file searched"
+    check s!"{t}recovered: the file after a failed first file searched"
       (match o with | .ok (.ok r) => r.hasMatch | _ => false)
-    checkEq "recovered: and its output" out (← aloneOutput matcher (p "a.txt"))
+    checkEq s!"{t}recovered: and its output" (normalize out) (← aloneOutput matcher (p "a.txt") kind)
+
+def recoveredWorker : TestM Unit := recoveredWorkerOf .standard
+
+/-! ## Other printer kinds
+
+`searchWith` repeats its plumbing for each printer (caches out of the worker, the sink's cache read
+back, `recover ()`): the summary and the JSON branches get the tests of the standard one. -/
+
+def otherKinds : TestM Unit := do
+  for kind in [Kind.summary, Kind.json] do
+    successiveFilesOf kind
+    cachesPassThroughOf kind
+    cachesHaveOneOwnerOf kind
+    recoveredWorkerOf kind
 
 def run : TestM Unit := do
   successiveFiles
@@ -370,5 +458,6 @@ def run : TestM Unit := do
   cachesHaveOneOwner
   recoverableError
   recoveredWorker
+  otherKinds
 
 end Tests.SearchWorker

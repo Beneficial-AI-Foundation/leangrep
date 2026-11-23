@@ -8836,8 +8836,8 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   after the call, `c.count` or `c.pos - c.pos` after it) failed no test in three tries, and I did not try the same
   on `matchByLineFast`'s `maxContext`. Those mutations may not have kept `c` alive (see the facts); only retaining
   `c` inside `shortestMatch` was shown to be caught. The production code is covered by the other direction: the
-  shared-cache counter is 0 on every path. The `.summary` and `.json` branches of `searchWith` are exercised by
-  no worker test (only `.standard`); the sinks themselves are tested in `searcher-cache`.
+  shared-cache counter is 0 on every path. (Updated in "Session 155, continued": the `.summary` and `.json`
+  branches of `searchWith` had no worker test then; they have one now.)
 
 - Facts worth keeping (**observed** = a test or a count showed it; **inferred** = my reading of why, not
   checked in the IR):
@@ -8933,9 +8933,51 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     `SearchWorker.search`); `SearchWorker.search` returns the worker with a `SearchOutcome`.
   - The cache is lost by any failed search (a `checkConfig` or matcher error too, not only IO), and the worker
     makes new ones. The sinks keep `Option Cache` with a silent new-cache fallback in `takeCache`.
+  - (Closed in "Session 155, continued": the `.summary` and `.json` worker branches are tested.)
   - No paired rerun was made: the worst cases were +4 ms of a 9.6 ms allowance and +2 ms of 5.
 - Open problems: none new. Q-19 still open; nothing waits on it. The line buffer is still held across a
   search by the failed-search worker, so its first write per file copies it (existing, marked `ponytail:`
   in `searchWith`; the old code did the same). Globset's regex strategy is still on a cache per call.
 - Stubs: none. `-- ponytail:` markers: 6 removed, 1 restated (the line buffer, above).
 - Next: **P17.5** (the lazy DFA in `meta`'s `Core`); it can be measured on kept caches.
+
+
+### Session 155, continued: 2026-11-23: the `.summary` and `.json` branches of `searchWith` get worker tests
+
+- Coordinator review of P17.6b (HEAD `8e81b89`) accepted the matrix and asked for one thing: the two printer
+  branches of `SearchWorker.searchWith` repeat the same hand-written ownership plumbing as the standard one and
+  had no worker test. Tests only; `Leangrep/` is unchanged, so the binary is: `sha256sum .lake/build/bin/leangrep`
+  after the final `lake build` is `46de1fb068f515a93917d32b9b99dceb3bd80cdee84285e614d9ee00c7b643e4`, the same
+  as for `a588b5d`. The matrix of session 155 stands.
+- Added to `Tests/SearchWorker.lean` (suite `search-worker`, 76 to 180 checks, +104): the four worker tests are
+  parameters over a `Kind` (standard, summary, JSON; `tag` in the check names, the standard names unchanged), run
+  again for the summary and the JSON printer (`otherKinds`), with the real `RegexMatcher` (inner literal, so a
+  `fastLineRegex` and its cache exist), on `a`, `b`, `c`, then `a` again:
+  - `successiveFilesOf`: each file's output equals what a fresh worker of that kind gives for it alone (the JSON
+    `"elapsed":{...}` objects are normalized away); lines per file 1, 1, 1 for the summary (one count) and
+    4, 3, 3 for JSON (begin, matches, end); has_match; nothing on stderr; the second round on the same caches.
+  - `cachesPassThroughOf`: by object identity, each search starts with the searcher's cache and the sink's cache
+    the worker kept, and the worker keeps what the search returned, the sink's cache read out of that kind's
+    `DrainSink` (the probe is now `sinkCacheInfo kind`).
+  - `cachesHaveOneOwnerOf`: the searcher's cache, the sink's cache and the sink have one owner at the call.
+  - `recoveredWorkerOf`: a read error injected by `failingStep` after the first file's output was drained. What
+    the failing file had written differs by printer, and is checked: JSON its begin and first-match messages
+    (two lines), the summary nothing (its count is written at the end). Then the worker `searchWith` hands back
+    is usable, its printer is as it was before the failed file (`hasWritten`), and the next file's output and
+    has_match are right; a failed first file leaves the printer unwritten, and the file after it is right.
+- Per-suite counts: `search-worker` 180 passed, 0 failed, 0 skipped; every other suite as before.
+- Mutation checks, each in the `.summary` branch and again in the `.json` branch (temporary edits of
+  `Core/Search.lean`, restored, tree compared with a copy):
+
+  | Mutation | `.summary` | `.json` |
+  |---|---|---|
+  | (a) a new sink cache returned instead of the sink's | 4 failed (`passes ...: the worker keeps the sink's cache read back from the sink`) | the same, 4 failed |
+  | (b) a new searcher cache returned instead of the search's | 4 failed (`passes ...: the worker keeps the searcher's cache the search returned`) | the same, 4 failed |
+  | (c) the failure branch returns a worker with empty caches (2 places) | the driver aborts, `Error: index out of bounds`, exit 134, no summary line (the standard tests before it passed, so it is the summary test) | the same, in the JSON tests (after the summary ones passed) |
+  | (d) the worker keeps the old sink cache (not read back) | 8 failed (4 `passes`, 4 `owner N: the sink's cache has one owner`) | the same, 8 failed |
+
+  Every mutation failed something at the first try.
+- Tests (final tree, each exit status seen): `lake build` rc 0, 416 jobs; `lake test` rc 0, 57 suites, 523,158
+  passed, 0 failed, 13,007 skipped (+104 against 523,054; skipped unchanged; no suite lower, only
+  `search-worker` changed); `scripts/difftest.sh` rc 0, 26 + 2730 passed, 0 failed; `scripts/lint.sh` rc 0, `lint: ok`.
+- Not changed: TESTING.md, PORT_MAP.md (nothing there changes).
