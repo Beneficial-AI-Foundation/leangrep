@@ -98,6 +98,12 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   (`-i -e fn -e fo -e fi`: 45,325 lines, 0.14 s). `isFast` is false (rg's Teddy: true from 3
   bytes), so `isAccelerated` differs. Upgrade path: a Teddy port. Marker: `Util/Prefilter.lean`
   (above `Choice.new`).
+  Session 158: the scan is now the largest frame of six cases (`findFrom` 64 to 88% of
+  `one_literal_casei`, `one_alternate`, `one_alternate_casei` and their `tree_*` twins, which are 8
+  to 15 times rg). A byte-set skip at one offset, verified by `matchAt`, did the same scans of
+  `one.txt` in 6.9, 9.1 and 27.3 ms against 76.1, 77.8 and 98.1 (a prototype outside the tree).
+  **And `new`'s `hash2pow` is wrong from a hash length of 65: needle sets that long miss matches**
+  (session 158, DECISIONS.md PR-14).
 
 - **No selective literal: solved by the lazy DFA (P12.1, P12.12; P17.5, session 156).** Before P17.5 these
   were PikeVM-bound: `tree_no_literal` 2.86 s, `one_no_literal` 2.71, `tree_unicode_greek` 1.37 (rg 0.03 to
@@ -9288,3 +9294,72 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   and `--json` have no grep counterpart.
 - Stubs: none.
 - Next: nothing scheduled.
+
+### Session 158: 2026-11-23: Phase 13: which theorems first (investigation; DECISIONS.md PR-14)
+
+- Asked by the user, not a PLAN.md task: inspect the checkout and recommend the theorems to write first, so that
+  shipped code is known correct and hot paths can be replaced with confidence, aiming at rg's speed. Investigation
+  and design only: nothing under `Leangrep/`, `Tests/`, `testdata/` or `scripts/` changed. The tree is at `76d635b`,
+  binary sha256 `034e030f4bebc72f` (the one sessions 156 and 157 measured).
+- Did: read the documents and the code from the CLI down each hot path; took fresh profiles; ran one falsifier;
+  typechecked the proposed statements; built a prototype outside the repository. The result is **DECISIONS.md PR-14**
+  (the ranked candidates, the first project, the milestones) with **Q-21** (may `memchr` call libc's) and **Q-22**
+  (a proof library without Mathlib). PLAN.md is unchanged: Phase 13 stays "not planned" until PR-14 is answered.
+- **A bug found, not fixed (the pass was design only): `RabinKarp.new` builds `hash2pow` with one shift.**
+  `(1 : UInt64) <<< (hashLen - 1).toUInt64` takes the shift modulo 64 in Lean; Rust shifts by one `hashLen - 1` times
+  (`aho-corasick-1.1.4/src/packed/rabinkarp.rs:65-68`), which is 0 from `hashLen` 65 on (`#eval`: Lean gives 1 at 65
+  and 64 at 71). With every needle 65 bytes or longer the rolling hash is wrong after the first window, so
+  `findAt` finds a needle only where the search starts. Run as `scripts/difftest.sh` runs a case (`env -i`, `-j1
+  --no-mmap`), two `-e` literals of 71 bytes with different first bytes, on a file with them on lines 2, 4, 5 and 6:
+  **rg exit 0, four lines; leangrep exit 1, nothing.** With 64-byte needles both print the four lines. `matchAt`,
+  `prefixIds` and `suffixIds` do not roll the hash (globset is not affected). Every suite and case file passes, so none
+  has a needle set that long with a match away from where a search starts. The fix and its test are milestone 1 of PR-14. Inputs and script: `phase13-roadmap/rk/` (below).
+- **Measurements** (2026-11-23 19:06 to 19:10; rg 15.2.0 `/usr/bin/rg` sha256 `d006acfe51619144`; corpus hashes as in
+  session 157; Lean 4.35.0; gperftools `libprofiler.so.0.5.24`, `jeprof`; kernel 7.3.5-arch1-1, 32 cores, governor
+  `powersave`, load average 2 to 5). Three invocations, all cases `ok` against rg:
+  `scripts/bench.sh -n 3 -t 300 -P 3 one_every_line one_invert out_invert_8m walk_ignore_rules one_unicode_boundary json_invert_8m`,
+  `scripts/bench.sh -n 3 -t 300 -P 10 one_dense_captures ml_dense_4m one_literal_casei one_alternate tree_literal_casei tree_alternates one_no_literal tree_no_literal tree_unicode_greek json_invert_2m compile_words_10k`,
+  `scripts/bench.sh -n 5 -t 300 -P 30 one_literal one_miss tree_literal tree_files one_dense one_surrounding_words start_unicode one_only_matching one_literal_word one_multiline`
+  (prefixes: the third also ran `one_literal_casei`, `one_literal_word`, `one_only_matching_count`, `tree_literal_*`, `tree_files_pipe`,
+  `start_unicode_casei`). Times agree with session 157 within its 8%. The profiles in `.lake/bench/prof/` of these cases are now
+  this binary's (the older ones, of 2026-11-22, are replaced; their summaries are kept in `phase13-roadmap/`). What they show,
+  with sample counts (`cum` is inclusive):
+  - **Several needles: the Rabin-Karp scan is the time.** `RabinKarp.findFrom` (cum) is 2,472 of 2,822 samples of `one_literal_casei`
+    (87.6%, 30 runs; 98 ms against rg's 7), 831 of 993 of `one_alternate` (83.7%; 105 ms against 7), 1,047 of 1,256 of
+    `one_alternate_casei` (83.4%; 127 against 10), and 63.6%, 64.9% and 68.0% of `tree_literal_casei`, `tree_alternates`
+    and `tree_alternates_casei` (129 to 153 ms against 15 to 19). `checkBucket.go` alone is 22 to 41%: the bucket is read at every byte.
+  - **One needle: `memchr` and the line count.** `Memchr.memchr` is 272 of 404 samples of `one_miss` (67.3%, 30 runs: 9 of
+    its 18 ms; rg 5), 39.9% of `one_literal_word` with `Lines.count` 28.2%, 23.7% and 15.6% of `one_dense`, 22.0% and 18.1% of
+    `one_surrounding_words`. `memmem.Prefilter.find.go` (cum) is 17 to 36% of them: the packed pair's rare-byte scan.
+  - **Lazy DFA cases.** `Hybrid.Search.scanFwd` (cum, with `DFA.nextStateUntagged` and `ByteClasses.get`, neither inlined) is
+    44.2% of `one_no_literal`'s 1,536 samples, 37.0% of `tree_no_literal`, 55.3% of `tree_unicode_greek`. `one_unicode_boundary`
+    (698 ms against 150) is the PikeVM: `searchLoop` 86.4% of 2,150 (the lazy DFA quits on non-ASCII under `\b`).
+  - **Output and count-everything cases are allocator-bound, not scan-bound.** `mi_free`, `lean_alloc_small_object_core` and
+    `lean_dec_ref_cold` are 31.6% flat of `one_invert` (2,555 samples), 34.2% of `out_invert_8m`, 38.6% of `one_every_line`.
+    `one_invert`: `Core.sinkMatched` 87.2% cum, of which `callSink` 71.8%, the worker's `DrainSink` 53.0% (`DrainSink.step` 16.4%,
+    `StandardStream.write` 10.8%), `StandardSink.matched` 48.6%, `writePrelude` 23.6%, `countLines` 7.4%. `one_every_line` (`-c ''`,
+    715 ms against 34): `findByLineFast` 58.1%, `Meta.Core.searchHalf` 32.0%: one lazy DFA search per line and its fixed cost.
+    `ml_dense_4m` (296 ms against 16) and `one_dense_captures` (180 against 10) are the same shape: a search per match.
+    `json_invert_8m`: `memcpy` 30.4% flat, `lean_byte_array_copy_slice` 37.1% cum, `JSONSink.recordMatches` 52.9% cum.
+  - **`walk_ignore_rules`** (3.14 s against 0.025, 125 times): `PikeVM.searchImp` 8,388 of 9,442 samples (88.8%). 600 of the 1,000 rules
+    (`x*`, `*x`, `**/x/*.[ch]`) are regex-strategy globs, one search each per path, on a new cache.
+  - **Start-up.** `start_unicode` 63 ms against 10: allocator 30% flat, `Utf8Sequences.next` 14.9% cum of 1,763 samples.
+- **Prototype** (outside the repository, linked against this build's objects; `phase13-roadmap/proto/`): the same needles the
+  CLI builds, on `one.txt` (15,593,146 bytes), every match from start to end, best of 5, same match count and checksum for both:
+  `-i Utf8Sequences` (8 needles, hash length 4, set of 1 byte at offset 3) Rabin-Karp 76.1 ms, a byte-set skip at one offset
+  verified by `matchAt` 6.9 ms; the alternation (4 needles, hash length 9, 4 bytes at offset 0) 77.8 and 9.1 ms; `-i` alternation
+  (34 needles, hash length 3, 9 bytes at offset 1) 98.1 and 27.3 ms. A kernel time, not a case time.
+- **Proof probes** (`phase13-roadmap/sketch/`, run with `lake env lean FILE`): `Rolling.lean` proves, in Lean core alone, that
+  `updateHash` on `hashRange` of a window is `hashRange` of the next window when `hash2pow = pow2 (hashLen - 1)` (seven lemmas, 60
+  lines; axioms `propext`, `Classical.choice`, `Quot.sound`) and prints that `new`'s value differs from `pow2` at 65 and 71.
+  `Total.lean`: `Memchr.findByteFrom` and `RabinKarp.findFrom` as total definitions, termination proved. `RabinKarpSpec.lean` and
+  `Roadmap.lean`: every statement PR-14 names, elaborated with `sorry` for the proof. `Probe.lean`: a `private` helper is not
+  nameable from another file; `grind` closes the `UInt64` ring steps; `ring` is not in core; `bv_decide` needs its import.
+- Tests: `lake build`: `Build completed successfully (420 jobs).` (nothing rebuilt; the binary's hash is unchanged).
+  `scripts/lint.sh`: `lint: ok`. `lake test` and `scripts/difftest.sh` were not rerun: no Lean source, test or case file changed
+  (session 156 ran them on this tree: 524,954 passed, 0 failed, 13,007 skipped; 26 + 2,762).
+- Evidence kept outside the repository: `/home/semar/.cache/leangrep-baselines/phase13-roadmap/` (`profile-run.txt`, the raw output
+  of the three invocations; `prof-txt/`, the reports; `sketch/`; `proto/` with its output; `rk/` with `run.sh`; `env.txt`).
+- Open problems: **the Rabin-Karp bug above** (wrong output for needle sets of 65 bytes and more). Q-19, Q-21, Q-22 open.
+- Stubs: none. Performance notes: "Several needles" extended.
+- Next: the user's answer to PR-14. Its milestone 1 (the `hash2pow` fix with a case) needs no other decision.

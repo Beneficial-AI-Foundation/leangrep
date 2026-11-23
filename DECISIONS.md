@@ -1604,10 +1604,198 @@ short ones.
   (it threads the `Meta.Cache` that exists, the PikeVM's tables today), so it can be done
   before the lazy DFA is put into `meta`, and then P17.5 is measured on kept caches.
 
+### PR-14 Phase 13: a theorem roadmap and the first proof project (2026-11-23, session 158, status: proposed)
+
+Asked by the user: which Lean theorems to write first, so that the shipped code is known correct
+where it matters and its hot paths can be replaced with confidence; the target is rg 15.2.0's
+speed (`-j1 --no-mmap`, D-009) wherever feasible. Investigation and design only: no file under
+`Leangrep/`, `Tests/` or `testdata/` changed. Evidence (fresh profiles of `76d635b`, a prototype,
+typechecked statements) is in PROGRESS.md session 158 and in
+`/home/semar/.cache/leangrep-baselines/phase13-roadmap/`.
+
+**Where the tree stands.** No `theorem` or `lemma` in `Leangrep/`, `Tests/` or `Main.lean`. 90
+`partial def`s; D-020's caution holds: a `partial def` does not unfold, so nothing below it can be
+proved until it is total. A `private` helper cannot be named from another file (checked:
+`Leangrep.Memchr.findByte` is an unknown identifier outside `Memchr.lean`). Lean core v4.35.0 is
+enough for the first three candidates (`omega`, `grind` proves the `UInt64` ring steps, `simp`;
+`Std.Do`/`mvcgen` is there for `do` loops): no Mathlib. `Array.qsort` is total but has no lemmas;
+`Array.mergeSort` has `mergeSort_perm` and `pairwise_mergeSort`.
+
+**A bug this investigation found (not fixed here: the pass is design only).**
+`AhoCorasick/Packed/RabinKarp.lean`, `RabinKarp.new`: `hash2pow := 1 <<< (hashLen - 1).toUInt64`.
+Lean's `<<<` on `UInt64` takes the shift modulo 64; Rust builds the value with `hashLen - 1`
+single shifts (`rabinkarp.rs:65-68`), which is 0 from `hashLen` 65 on. So with every needle of
+65 bytes or more the rolling hash is wrong after the first window and `findAt` only finds a
+needle at the position the search starts from. Seen on the binary: two `-e` literals of 71 bytes
+with different first bytes, on a file where they occur on lines 2, 4, 5 and 6: rg prints the four
+lines, exit 0; leangrep prints nothing, exit 1. With 64-byte needles the two agree. (Two SHA-512
+hex digests in `-F -f` are such a case.) Fix: build `hash2pow` as Rust does, by a loop of
+`<<< 1`; add the case to a case file and to suite `automata-prefilter`. `prefixIds`, `suffixIds`
+and `matchAt` do not roll the hash and are not affected. This is the lemma
+`updateHash_hashRange` of the first project failing its hypothesis.
+
+**Ranked candidates.** "Statement" names a declaration of the scratch files (`sketch/*.lean`),
+all of which elaborate against this checkout with `sorry` for the proofs, except where "proved"
+is said. Times are this session's (`bench.sh`, best of 3 or 5), shares are of profile samples.
+
+1. **The packed multi-needle search is the leftmost-first occurrence.** (First project, below.)
+   - Code: `RabinKarp.new`, `findAt`, `findFrom`, `matchAt`, `checkBucket`, `prefixIds`, `suffixIds`.
+     Callers: `Prefilter.Choice.find`/`«prefix»` (`.rabinKarp`), so `Meta.Pre.search` (the exact
+     span), `PikeVM.searchLoop` and `Hybrid.Search.findFwdImp`/`fwdAfter` (only `span.start`), the
+     inner-literal regex of `GrepRegex.RegexMatcher.candidateLine`; and `Globset.Strategy.prefix`
+     and `.suffix`.
+   - Statement: `findAt_eq_some_iff`, `findAt_eq_none_iff`, `matchAt_eq_some_iff` under `WF rk pats`,
+     and `new_wf`. Reference: an independent specification (`IsLeftmostFirst`: smallest start in
+     `[pos, min stop hay.size)`, then smallest needle index, the needle ending by the stop).
+     Domain: every needle set `new` accepts, every haystack and bounds.
+   - Evidence: `findFrom` and `checkBucket.go` are 88% of `one_literal_casei` (2,472 of 2,822
+     samples, 30 runs), 84% of `one_alternate`, 83% of `one_alternate_casei`, 64 to 68% of the
+     three `tree_*` twins; these six cases are 8 to 15 times rg. And the bug above.
+   - Optimization: a skip on one byte set at a fixed offset `k < hashLen`, verified by `matchAt`
+     (`offsetSet_sound`: a position whose byte at `k` is outside the set starts no needle).
+     Measured on a prototype over `one.txt` (15.6 MB, same needles as the CLI builds, same
+     matches and checksum): 76.1 to 6.9 ms (`-i Utf8Sequences`, 8 needles), 77.8 to 9.1 ms (the
+     4-way alternation), 98.1 to 27.3 ms (its `-i` form, 34 needles, 9 bytes in the set).
+   - Effort: small to medium. The rolling-hash half is **proved** (`sketch/Rolling.lean`, 60
+     lines, core only, axioms `propext`, `Classical.choice`, `Quot.sound`); `findFrom` made total
+     elaborates (`sketch/Total.lean`). Left: the bucket invariant of `new`, `checkBucket`, the scan.
+   - Remaining assumption: that the needles' leftmost-first occurrence is the regex's match
+     (literal extraction: `Seq.isExact`, `optimizeForPrefixByPreference`). Tested
+     (`automata-prefilter` against the PikeVM, the case files), not proved: candidate 3.
+2. **`memchr`, and the lines built on it.**
+   - Code: `Memchr.memchr`..`memrchr3` (`findByteFrom`, `rfindByteFrom`: `partial`, `private`);
+     `Searcher.LineStep.next`, `Lines.locate`, `Lines.count`; callers `Core.findByLineFast`,
+     every `for line in stepper.matches buf`, `detectBinary`, `countLines`, the one-byte
+     prefilters, `memmem.Prefilter.find`.
+   - Statement: `memchr_eq_some_iff`, `memchr_eq_none_iff`, `memchr_extract` (a bounded search is
+     the search of the extracted slice, shifted), `LineStep.next_spec`, `locate_zero_spec`,
+     `count_append`. Independent specification (first index; the lines of a buffer). It needs
+     the hypothesis `hay.size < USize.size`: true of every array at run time, not provable in
+     Lean (`findByte`'s `-- unreachable` branch is this).
+   - Evidence: `memchr` is 67% of `one_miss` (272 of 404 samples, 30 runs: 9 of its 18 ms),
+     40% of `one_literal_word` with `Lines.count` another 28%, 24% and 16% of `one_dense`, 22% and
+     18% of `one_surrounding_words`. These plain-literal cases are 3 to 5 times rg.
+   - Optimization: an `@[extern]` over libc's `memchr`/`memrchr` with the proved Lean loop as its
+     body (the FFI policy's own rule; Q-21), and counting line terminators in `[a, b)` without
+     the `extract` copy. Expected effect is a hypothesis: at most the shares above.
+   - Effort: small. The total `findByteFrom` elaborates with a five-line termination proof.
+   - Remaining assumption with an extern: the C function equals the Lean body (suite `memchr`).
+3. **What each caller needs from a prefilter.** Three contracts, not one:
+   `Pre` needs the exact leftmost-first span (`Choice.find_exact`); `Core`'s engines read only
+   `span.start`, so they need "no needle occurs before the candidate, and `none` means none
+   occurs" (`Choice.find_sound_skip`), where false positives are harmless; the inner-literal regex
+   needs "a line that matches contains a candidate", and `findByLineFast` confirms it with the
+   main regex. Includes `memmem.find = memmem.findNaive` (`memmem_find_eq_naive`; the naive search
+   is the test oracle today). Two-Way's own correctness (the critical factorization) is the
+   expensive part, weeks rather than days; the skip of its packed-pair prefilter is cheap and is
+   what a faster scan needs. Evidence: `memmem.Prefilter.find.go` 17 to 36% (cumulative) of the
+   literal cases, `TwoWay.findLarge` 21% of `ml_dense_4m`.
+4. **`meta`'s dispatch, fallback and cache reuse.** `Core.search_eq_nofail`: given that the lazy
+   DFA agrees with the PikeVM when it answers (`HybridAgrees`) and that the PikeVM's answer does
+   not depend on the cache's contents (`NofailCacheIndependent`), `Core.search` returns the
+   PikeVM's match whether the lazy DFA answers, quits or gives up; the same for `searchHalf`,
+   `isMatch`, `searchSlots`. This preserves an existing implementation: the PikeVM is the
+   reference (D-022: leftmost-first, not rg's `ReverseSuffix` bounds), and the two hypotheses stay
+   tested (62,894 oracle searches, 1,642 fixed-seed comparisons), not proved: proving them is
+   determinization against a semantics of the NFA, a project of its own. What the callers
+   observe: `findCandidateLineWindow` and `shortestMatch` (`searchHalfWith`) observe that a match
+   exists and which line holds its end; `findAt`/`findWindow` (`searchWith`) observe spans (`-o`,
+   `--column`, colour, `--json`, `-U`); `capturesAt` (`searchCapturesWith`) observes slots (`-r`).
+   Optimization: the loop that reads cached transitions (`Hybrid.Search.scanFwd`, pure, `partial`)
+   with `USize` indices and inlined lookups, equal to today's by a refinement lemma. Evidence:
+   `scanFwd` with the two lookups it calls (`DFA.nextStateUntagged`, `ByteClasses.get`) is 44% of
+   `one_no_literal`, 37% of `tree_no_literal` and 55% of `tree_unicode_greek` (3 to 4 times rg).
+5. **Glob sets return exactly the matching rule indices; gitignore takes the last.**
+   `GlobSet.matchesCandidate_spec` (the strategies of P12.10a/b against one regex per glob, the
+   implementation before them) and `Gitignore.matchedStripped_spec` (precedence reads only the
+   index set). The suffix strategy's `component` form puts one index in two strategies, so the
+   deduplication in `matchesCandidate` is load-bearing. Evidence: `walk_ignore_rules` is 125 times
+   rg (3.14 s against 0.025), 89% of 9,442 samples in `PikeVM.searchImp`: 600 of its 1,000 rules
+   are regex-strategy globs, each searched per path on a new cache. The first fix needs no
+   theorem (a cache per glob set, an `Api` proposal; or a multi-pattern search). A theorem-backed
+   one reuses candidate 1: skip a regex glob whose longest literal run does not occur in the path.
+   Proving the strategies against the regexes needs a semantics of the regex engine; the
+   reachable form is a token-level semantics of `Globset.Token`, leaving `tokensToRegex` to the
+   golden data (`glob.jsonl`).
+6. **A run of lines sunk as a block.** For `-v` with no context and for `-c`, sinking the lines
+   of a range one by one equals one block operation. Chunk independence is false in general
+   (the line buffer's capacity changes what binary detection sees, D-005, P10R.3), so the
+   statement is per buffer and carries the binary and `maxMatches` checks. Evidence:
+   `one_invert`, `out_invert_8m` and `one_every_line` are 10 to 21 times rg and allocator-bound
+   (`mi_free`, `lean_alloc_small_object_core`, `lean_dec_ref_cold`: 31 to 39% flat). Most of this
+   needs no theorem: see "Without theorems".
+7. **Interval sets and UTF-8 sequences** (Phase 13's own list). `new_canonical`, `mem_union`,
+   `mem_intersect`, `mem_difference`; `toArray_matches_iff`. They protect every character class
+   and every Unicode class in the NFA, and they are the base of any later semantics of the HIR;
+   they move no benchmark today (`Utf8Sequences.next` is 13 to 15% of `start_unicode`'s 63 ms).
+   `canonicalize` sorts with `qsort` (no lemmas: use `mergeSort`); `Utf8Sequences.next` is `partial`.
+
+Phase 13's four candidates, sorted: interval sets are a prerequisite; UTF-8 sequences protect
+behaviour directly and could support a compile-time change; the glob translator cannot be proved
+before a semantics of the regex engine exists and is restated at the token level (5); gitignore
+matching is cheap once the glob set's index contract holds, and protects which files are searched.
+
+**Without theorems** (costs the profiles show that need engineering, not proofs): the Rabin-Karp
+fix above; the per-line path from `Core.sinkMatched` through `callSink`, `DrainSink.step` (16% of
+`one_invert`), `StandardSink.withWriter` and `writePrelude` (24%), each line allocating in every layer;
+the fixed cost of one search through the lazy DFA (`Core.searchHalf` is 32% of `one_every_line`,
+one search per line); `walk_ignore_rules`' cache per path; the lookups not inlined in `scanFwd`;
+the `extract` in `countLines`.
+
+**First project: candidate 1.**
+- Statements (elaborated, `sketch/RabinKarpSpec.lean`):
+  `theorem findAt_eq_some_iff (rk) (pats) (wf : WF rk pats) (hay) (pos stop) (m) :
+  rk.findAt hay pos stop = some m ↔ IsLeftmostFirst pats hay pos (min stop hay.size) m` and
+  `new_wf : RabinKarp.new pats = some rk → WF rk pats`.
+- Smallest piece useful alone: `updateHash_hashRange` (proved): the rolling update is the hash of
+  the next window when `hash2pow = pow2 (hashLen - 1)`. It is what the build breaks today.
+- Lemmas in order: `go_step`, `go_done`, `hashRange_succ`, `hashRange_succ_left`,
+  `updateHash_hashRange` (all proved); `hashRange_of_occurs`; `verify_iff`; `new_wf` (after the
+  fix); `checkBucket_eq_some_iff`; `findFrom` by induction on `stop - pos` with the invariant
+  `hash = hashRange hay pos hashLen`; `findAt_eq_some_iff`/`_none_iff`; `matchAt_eq_some_iff`;
+  then `prefixIds`/`suffixIds` (all needles at one end, in ID order); then `offsetSet_sound` and
+  the new scan equal to `findAt`.
+- Where: a second Lake library, `LeangrepProofs`, in this repository, importing `Leangrep` and
+  nothing else (D-020 asks for a separate library; Mathlib is not needed here). `leangrep` never
+  imports it, so the binary is unchanged. `scripts/lint.sh` already forbids `sorry` in every
+  `.lean` file. `lake build LeangrepProofs` becomes a fifth command of "Build and test".
+- Changes to the port it needs: the `hash2pow` fix; `findFrom` total (`termination_by stop - pos`);
+  `private` off `idsWhere`. Then the new scan as the search of `Choice.rabinKarp`, with
+  `matchAt` unchanged and `isFast` still false, so no strategy choice changes. It is not Rust's
+  (Teddy is SIMD, out of scope): a rule 5 deviation with the reason "no SIMD".
+- Differential tests: the whole of `scripts/difftest.sh`, plus new cases: needles of 65, 71 and
+  128 bytes; one needle a prefix of another in both orders with `-o`; a hash length of 1, 2 and
+  3; `-i` literals; a match across the 64 KiB buffer boundary and at the first and last byte;
+  `-F -f` lists; each with `-c`, `-o`, `--column`. In `lake test`: the new scan, `findAt` and a
+  naive search on fixed-seed haystacks over a two-letter alphabet (collisions, needles of 1 to 80 bytes).
+- Benchmark: `one_literal_casei`, `one_alternate`, `one_alternate_casei`, `tree_literal_casei`,
+  `tree_alternates`, `tree_alternates_casei`; controls `one_literal`, `one_miss` (memmem, must not
+  move), `start_literal` and `compile_words_*` (start-up: the tables are built per regex),
+  `one_dense` (output). Metrics: best of five and paired batches (PR-7); `-P 30` sample counts of
+  `RabinKarp.findFrom` and of the new scan; the kernel alone on `one.txt` (76 ms today). From the
+  measured kernel, a hypothesis for the cases: 98 to about 30 ms, 105 to about 36, 127 to about 56.
+
+**Milestones.**
+1. Fix `hash2pow`, with its case in a case file. Guarantee: rg's output for needle sets of 65
+   bytes and more. Needs no decision beyond this proposal.
+2. Candidate 1's theorems, then the new scan. Gap: six cases at 8 to 15 times rg, 64 to 88% of
+   their samples in the code the theorem covers.
+3. Candidate 2's theorems, then the extern if Q-21 allows it. Gap: the plain-literal cases at 3
+   to 5 times rg, 40 to 68% of their samples in `memchr` and `Lines.count`.
+What would change the order: Q-21 answered yes puts 3 before the scan of 2 (smaller, and it
+touches most cases); a profile after 2 that shows `matchAt` dominating the 34-needle case asks
+for a second offset before 3; a total `findByteFrom` that moves `one_miss` by more than the
+noise (8%) stops 3 until the cause is known; an accepted cache for glob sets that brings
+`walk_ignore_rules` under 50 ms leaves candidate 5 as correctness only.
+
+**What needs the user's word** (rule 4): the proof library and its build command; making the
+`partial def`s on a proof's path total and dropping `private` from the helpers a proof must name
+(behaviour unchanged; the benchmark is the check); a scan that is not Rust's; Q-21 and Q-22.
+
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-20.
+the answer.` Numbering continues from Q-23.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -1615,6 +1803,16 @@ the answer.` Numbering continues from Q-20.
   accept those values when they would produce no hyperlink, or accept `default` always and
   print no link (a difference in coloured output only), or keep rejecting? Nothing waits on
   the answer.
+- **Q-21 (FFI policy, part 1; PR-14 candidate 2).** Part 1 lists SIMD as out of scope and allows an
+  `@[extern]` for a hot primitive in `Leangrep/Memchr.lean` that keeps its Lean body. libc's
+  `memchr` and `memrchr` use SIMD inside. May `Memchr.memchr` and its five siblings call them?
+  The goal "match rg where feasible" depends on it for the plain-literal cases: a Lean byte loop
+  cannot reach rg's scan speed (`memchr` is 9 of `one_miss`'s 18 ms; rg takes 5). PR-14's
+  milestone 3 waits on the answer; milestones 1 and 2 do not.
+- **Q-22 (D-020; PR-14).** D-020 places proofs in a separate Lake library that imports Mathlib.
+  The first three candidates of PR-14 need only Lean core. Is a library `LeangrepProofs` in this
+  repository, with no dependency, built by its own command, acceptable, with Mathlib added only
+  when a candidate needs it (a semantics of the HIR as a `Language UInt8` would)?
 
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22.)
