@@ -1,0 +1,113 @@
+# Corpus of the oracle's `hybrid` subcommand (TESTING.md section 3): one lazy DFA build per
+# line, `<options>` then each pattern, separated by tabs. Options are comma-separated, or `-`
+# for none: all, each, noclasses, uwb, specialize, reverse, quit=<byte> (repeatable),
+# quit=<lo>..<hi> (inclusive), cap=<bytes>, skipcheck, lineterm=<byte>, utf8=false. A byte is
+# decimal or 0x hex. Every pattern must compile to an NFA. New lines at the end.
+# P17.1. Each section says what it covers; the 100-pattern lines were generated once (by a
+# throwaway script) and pasted in.
+# Pattern lists: empty, one, three; with and without starts for each pattern.
+-
+each
+-	a
+-	foo
+-	foo	bar	baz
+each	a
+each	foo	bar	baz
+-	sam|samwise
+-	foo|foobar	bar$	^baz
+# A hundred patterns, with and without starts for each pattern (the minimum counts them).
+-	[a-c]{1,3}0	[a-c]{1,3}1	[a-c]{1,3}2	[a-c]{1,3}3	[a-c]{1,3}4	[a-c]{1,3}5	[a-c]{1,3}6	[a-c]{1,3}7	[a-c]{1,3}8	[a-c]{1,3}9	[a-c]{1,3}10	[a-c]{1,3}11	[a-c]{1,3}12	[a-c]{1,3}13	[a-c]{1,3}14	[a-c]{1,3}15	[a-c]{1,3}16	[a-c]{1,3}17	[a-c]{1,3}18	[a-c]{1,3}19	[a-c]{1,3}20	[a-c]{1,3}21	[a-c]{1,3}22	[a-c]{1,3}23	[a-c]{1,3}24	[a-c]{1,3}25	[a-c]{1,3}26	[a-c]{1,3}27	[a-c]{1,3}28	[a-c]{1,3}29	[a-c]{1,3}30	[a-c]{1,3}31	[a-c]{1,3}32	[a-c]{1,3}33	[a-c]{1,3}34	[a-c]{1,3}35	[a-c]{1,3}36	[a-c]{1,3}37	[a-c]{1,3}38	[a-c]{1,3}39	[a-c]{1,3}40	[a-c]{1,3}41	[a-c]{1,3}42	[a-c]{1,3}43	[a-c]{1,3}44	[a-c]{1,3}45	[a-c]{1,3}46	[a-c]{1,3}47	[a-c]{1,3}48	[a-c]{1,3}49	[a-c]{1,3}50	[a-c]{1,3}51	[a-c]{1,3}52	[a-c]{1,3}53	[a-c]{1,3}54	[a-c]{1,3}55	[a-c]{1,3}56	[a-c]{1,3}57	[a-c]{1,3}58	[a-c]{1,3}59	[a-c]{1,3}60	[a-c]{1,3}61	[a-c]{1,3}62	[a-c]{1,3}63	[a-c]{1,3}64	[a-c]{1,3}65	[a-c]{1,3}66	[a-c]{1,3}67	[a-c]{1,3}68	[a-c]{1,3}69	[a-c]{1,3}70	[a-c]{1,3}71	[a-c]{1,3}72	[a-c]{1,3}73	[a-c]{1,3}74	[a-c]{1,3}75	[a-c]{1,3}76	[a-c]{1,3}77	[a-c]{1,3}78	[a-c]{1,3}79	[a-c]{1,3}80	[a-c]{1,3}81	[a-c]{1,3}82	[a-c]{1,3}83	[a-c]{1,3}84	[a-c]{1,3}85	[a-c]{1,3}86	[a-c]{1,3}87	[a-c]{1,3}88	[a-c]{1,3}89	[a-c]{1,3}90	[a-c]{1,3}91	[a-c]{1,3}92	[a-c]{1,3}93	[a-c]{1,3}94	[a-c]{1,3}95	[a-c]{1,3}96	[a-c]{1,3}97	[a-c]{1,3}98	[a-c]{1,3}99
+each	[a-c]{1,3}0	[a-c]{1,3}1	[a-c]{1,3}2	[a-c]{1,3}3	[a-c]{1,3}4	[a-c]{1,3}5	[a-c]{1,3}6	[a-c]{1,3}7	[a-c]{1,3}8	[a-c]{1,3}9	[a-c]{1,3}10	[a-c]{1,3}11	[a-c]{1,3}12	[a-c]{1,3}13	[a-c]{1,3}14	[a-c]{1,3}15	[a-c]{1,3}16	[a-c]{1,3}17	[a-c]{1,3}18	[a-c]{1,3}19	[a-c]{1,3}20	[a-c]{1,3}21	[a-c]{1,3}22	[a-c]{1,3}23	[a-c]{1,3}24	[a-c]{1,3}25	[a-c]{1,3}26	[a-c]{1,3}27	[a-c]{1,3}28	[a-c]{1,3}29	[a-c]{1,3}30	[a-c]{1,3}31	[a-c]{1,3}32	[a-c]{1,3}33	[a-c]{1,3}34	[a-c]{1,3}35	[a-c]{1,3}36	[a-c]{1,3}37	[a-c]{1,3}38	[a-c]{1,3}39	[a-c]{1,3}40	[a-c]{1,3}41	[a-c]{1,3}42	[a-c]{1,3}43	[a-c]{1,3}44	[a-c]{1,3}45	[a-c]{1,3}46	[a-c]{1,3}47	[a-c]{1,3}48	[a-c]{1,3}49	[a-c]{1,3}50	[a-c]{1,3}51	[a-c]{1,3}52	[a-c]{1,3}53	[a-c]{1,3}54	[a-c]{1,3}55	[a-c]{1,3}56	[a-c]{1,3}57	[a-c]{1,3}58	[a-c]{1,3}59	[a-c]{1,3}60	[a-c]{1,3}61	[a-c]{1,3}62	[a-c]{1,3}63	[a-c]{1,3}64	[a-c]{1,3}65	[a-c]{1,3}66	[a-c]{1,3}67	[a-c]{1,3}68	[a-c]{1,3}69	[a-c]{1,3}70	[a-c]{1,3}71	[a-c]{1,3}72	[a-c]{1,3}73	[a-c]{1,3}74	[a-c]{1,3}75	[a-c]{1,3}76	[a-c]{1,3}77	[a-c]{1,3}78	[a-c]{1,3}79	[a-c]{1,3}80	[a-c]{1,3}81	[a-c]{1,3}82	[a-c]{1,3}83	[a-c]{1,3}84	[a-c]{1,3}85	[a-c]{1,3}86	[a-c]{1,3}87	[a-c]{1,3}88	[a-c]{1,3}89	[a-c]{1,3}90	[a-c]{1,3}91	[a-c]{1,3}92	[a-c]{1,3}93	[a-c]{1,3}94	[a-c]{1,3}95	[a-c]{1,3}96	[a-c]{1,3}97	[a-c]{1,3}98	[a-c]{1,3}99
+all,each	[a-c]{1,3}0	[a-c]{1,3}1	[a-c]{1,3}2	[a-c]{1,3}3	[a-c]{1,3}4	[a-c]{1,3}5	[a-c]{1,3}6	[a-c]{1,3}7	[a-c]{1,3}8	[a-c]{1,3}9	[a-c]{1,3}10	[a-c]{1,3}11	[a-c]{1,3}12	[a-c]{1,3}13	[a-c]{1,3}14	[a-c]{1,3}15	[a-c]{1,3}16	[a-c]{1,3}17	[a-c]{1,3}18	[a-c]{1,3}19	[a-c]{1,3}20	[a-c]{1,3}21	[a-c]{1,3}22	[a-c]{1,3}23	[a-c]{1,3}24	[a-c]{1,3}25	[a-c]{1,3}26	[a-c]{1,3}27	[a-c]{1,3}28	[a-c]{1,3}29	[a-c]{1,3}30	[a-c]{1,3}31	[a-c]{1,3}32	[a-c]{1,3}33	[a-c]{1,3}34	[a-c]{1,3}35	[a-c]{1,3}36	[a-c]{1,3}37	[a-c]{1,3}38	[a-c]{1,3}39	[a-c]{1,3}40	[a-c]{1,3}41	[a-c]{1,3}42	[a-c]{1,3}43	[a-c]{1,3}44	[a-c]{1,3}45	[a-c]{1,3}46	[a-c]{1,3}47	[a-c]{1,3}48	[a-c]{1,3}49	[a-c]{1,3}50	[a-c]{1,3}51	[a-c]{1,3}52	[a-c]{1,3}53	[a-c]{1,3}54	[a-c]{1,3}55	[a-c]{1,3}56	[a-c]{1,3}57	[a-c]{1,3}58	[a-c]{1,3}59	[a-c]{1,3}60	[a-c]{1,3}61	[a-c]{1,3}62	[a-c]{1,3}63	[a-c]{1,3}64	[a-c]{1,3}65	[a-c]{1,3}66	[a-c]{1,3}67	[a-c]{1,3}68	[a-c]{1,3}69	[a-c]{1,3}70	[a-c]{1,3}71	[a-c]{1,3}72	[a-c]{1,3}73	[a-c]{1,3}74	[a-c]{1,3}75	[a-c]{1,3}76	[a-c]{1,3}77	[a-c]{1,3}78	[a-c]{1,3}79	[a-c]{1,3}80	[a-c]{1,3}81	[a-c]{1,3}82	[a-c]{1,3}83	[a-c]{1,3}84	[a-c]{1,3}85	[a-c]{1,3}86	[a-c]{1,3}87	[a-c]{1,3}88	[a-c]{1,3}89	[a-c]{1,3}90	[a-c]{1,3}91	[a-c]{1,3}92	[a-c]{1,3}93	[a-c]{1,3}94	[a-c]{1,3}95	[a-c]{1,3}96	[a-c]{1,3}97	[a-c]{1,3}98	[a-c]{1,3}99
+# Captures are off whatever the pattern says: these have groups.
+-	(?P<x>a)(b|c)+d
+-	(a)(b)(c)(d)
+-	(a)|(b)	(c)(d)
+# Byte classes, and none.
+noclasses	a+b
+noclasses	[a-c]x|y
+noclasses,each	foo	bar
+noclasses	\p{Greek}
+noclasses,quit=0x80..0xFF	ab
+-	[a-z]+
+-	[a-zA-Z0-9_]
+-	a*
+-	a{2,5}
+-	(?m)^a$
+-	(?-u)\bfoo\b
+-	(?-u)\Ba
+# Reverse NFAs.
+reverse	foo
+reverse	foo	bar
+reverse	(?m)^a$
+reverse	[α-ω]
+reverse	\w
+reverse,each	ab	cd
+# Match kind, specialised start states, line terminator, bytes that are not UTF-8.
+all	a|ab|abc
+specialize	foo
+all,each,specialize	ab	a
+lineterm=120	(?m)^a$
+lineterm=0	(?m)^a$
+utf8=false	(?-u:\xFF)
+utf8=false	.
+utf8=false	[^a]
+# Large Unicode classes.
+-	\p{Greek}
+-	\pL
+-	\w
+-	.
+-	\d
+-	[\x{80}-\x{10FFFF}]
+-	\p{Han}
+reverse	\pL
+# Quit bytes: single, repeated, adjacent (they may share a class), inside a class.
+quit=120	[[:word:]]+$
+quit=65,quit=66	a
+quit=0x78,quit=0x79,quit=0x7A	x
+quit=97..99	[a-z]
+quit=0x62	[a-c]+
+quit=95	(?-u)\w
+quit=0..255	a
+# Unicode word boundaries: the heuristic, quit on every byte from 0x80, and both.
+uwb	\ba\b
+uwb	\b\w+\b
+uwb,reverse	\b[0-9]+\b
+uwb	^#	\b10\.55\.182\.100\b
+each,uwb	\ba\b	\bb\b
+quit=0x80..0xFF	\b
+quit=0x80..0xFF	\Ba
+quit=128..255	\bfoo\b
+quit=0x80..0xFF,uwb	\b
+quit=0x80..0xFF	(?-u)\b
+# The Unicode word boundary error: no heuristic and a quit set that misses a byte from 0x80.
+-	\b
+-	\Bx
+quit=0x80..0xFE	\b
+quit=0xFF	\b
+quit=0x81..0xFF	\b
+reverse	\b
+# Capacity errors: the text carries the given capacity and the minimum.
+cap=0	a
+cap=100	foo|bar
+cap=1000	\w
+cap=5000	\pL
+cap=1,each	a	b
+cap=0,noclasses	a
+cap=0,uwb	\b
+# The quit-set error comes before the capacity check.
+cap=0	\b
+cap=0,quit=0x80..0xFE	\b
+# Skipping the capacity check: the build goes on at the minimum.
+cap=0,skipcheck	a
+cap=0,skipcheck	\w
+cap=0,skipcheck,each	a	b
+cap=0,skipcheck,uwb	\b
+skipcheck	a
+cap=0,skipcheck	(?P<x>a)(b|c)+d
+cap=0,skipcheck	[aβ]{99}
+# One NFA at its minimum (619) and one byte below, each with and without the check.
+cap=619	(?P<x>a)(b|c)+d
+cap=618	(?P<x>a)(b|c)+d
+cap=619,skipcheck	(?P<x>a)(b|c)+d
+cap=618,skipcheck	(?P<x>a)(b|c)+d

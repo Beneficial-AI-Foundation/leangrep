@@ -8223,3 +8223,62 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Next: **P17.1**, then P17.2 to P17.4, P17.6a, P17.6b, P17.5 (the file order). P17.6a and
   P17.6b need nothing from P17.1 to P17.4 and may run beside them in a worktree.
 
+
+### Session 150: 2026-11-23: P17.1 Lazy DFA: state IDs, errors, configuration, the builder
+
+- Picked P17.1 (the first `[ ]` in file order whose dependencies are done).
+- Found at the start: PLAN.md had uncommitted edits (124 insertions, 48 deletions) to P17.1 to
+  P17.6b and P17.5: the oracle's three record outcomes, cache threading through errors,
+  window and fallback checks, bench rules. They are not mine and predate this session. I took
+  them as the spec and committed them unchanged on their own (`0e5ba8f`) before any work, so
+  this session's commit carries only its own changes. They change "done when" lines without a
+  DECISIONS.md proposal (rule 4); the user may want to look.
+- Did:
+  - `Leangrep/RegexAutomata/Hybrid/Id.lean`: `LazyStateID` over a `UInt32` with Rust's tag
+    bits (`MAX_BIT` 31, `MAX` 2^27 - 1), `new`, `newUnchecked` (wraps at 32 bits), the five
+    `to*` and `is*`, `Repr` as Rust's `Debug` (`LazyStateID(n)`), `LazyStateIDError` with
+    Rust's text.
+  - `Hybrid/Error.lean`: `BuildError` (four kinds), `StartError` (three; its own type, with
+    the `cache` kind), `CacheError` (one value: Rust's unit struct, so `tooManyCacheClears` and
+    `badEfficiency` are equal), Rust's `Display` texts. `given` is a Lean keyword here: the
+    field is `«given»`.
+  - `Hybrid/Dfa.lean`: `Config` (Options, Rust's defaults, getters, `overwrite`, `prefilter`,
+    `quitSetFromNfa`, `byteClassesFromNfa`, `getMinimumCacheCapacity`), `minimumLazyStateId`,
+    `minimumCacheCapacity` (Rust's sum, sizes as the named constants `ID_SIZE` 4, `STATE_SIZE`
+    16, `NFA_STATE_ID_SIZE` 4; the dead state's size from `State.dead.memoryUsage`), `DFA`
+    (the accessors, `memoryUsage` 0), `Builder` (`buildFromNfa` in Rust's order, `buildMany`
+    with captures off, `DFA.new`, `newMany`, `alwaysMatch`, `neverMatch`). No `Cache` yet.
+  - Oracle: feature `hybrid` in `tools/oracle/Cargo.toml` (`--locked` still builds; no new
+    crate), subcommand `hybrid` (compiles the NFA once with captures off, asks
+    `get_minimum_cache_capacity`, then `build_from_nfa` with a clone; public API only),
+    `scripts/hybrid-corpus.txt` (92 lines), `testdata/golden/hybrid.jsonl` (76 builds, 8
+    capacity errors, 8 Unicode word boundary errors), `scripts/gen-golden.sh`. Options accept
+    repeated `quit=`, `quit=<lo>..<hi>` and `0x` hex.
+  - `Tests/AutomataHybrid.lean`, suite `automata-hybrid` (registered in `Tests/Main.lean`).
+    Each corpus line runs through `build_from_nfa` on the NFA the minimum was asked for and
+    through `buildMany`; both must equal the record. Also: each tag set and read back at three
+    base IDs, `new` at `MAX` and `MAX + 1`, error texts, getters, `prefilter` (all four
+    cases) and `overwrite`, the port's quit set against the options, no quit byte sharing a
+    class with a byte that is not one, the minimum and minimum - 1 lines (with and without
+    `skipcheck`) checked against each record's own `min`, count floors per required
+    category, and that with captures on the NFA has more states and a larger minimum.
+- Mutation check (not kept): changing a literal in `minimumCacheCapacity` failed 183 checks;
+  `prefilter` leaving `specialize_start_states` as `some true` failed two.
+- Facts worth keeping:
+  - `Config::new().prefilter(None)` sets `specialize_start_states` to `some false`, so
+    `overwrite` with it clears a `some true` (the PLAN's sentence was looser than Rust).
+  - Quit bytes need not share a class: a Unicode `\w` splits 0x80 to 0xFF through the NFA's
+    own ranges. They share one only when nothing else splits them (pattern `\b`).
+  - The minimum for the empty pattern list is 325 (stride2 1); for `a` 458; for
+    `(?P<x>a)(b|c)+d` 619 (with captures on it is larger).
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (402 jobs).`
+  - `lake test`: exit 0, 53 suites, 473,763 passed, 0 failed, 3,083 skipped (summed from the
+    printed lines; +543 against session 148's 473,220, all `automata-hybrid`: 543 passed).
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2730 passed, 0 failed` (unchanged: nothing in `leangrep` uses the lazy DFA yet).
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. Q-19 is still open; nothing waits on it.
+- Stubs: none. Performance notes: none added. `-- ponytail:` markers added: none.
+- Next: **P17.2** (the cache, start states, transitions, clearing), then P17.3, P17.4. P17.6a
+  and P17.6b need nothing from P17.1 to P17.4 and may run beside them in a worktree.

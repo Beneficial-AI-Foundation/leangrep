@@ -24,6 +24,12 @@
 //!   comma-separated or `-`) and writes the `{:#?}` form of the dense DFA
 //!   `dense::Builder::build_many` builds (verbatim under `HIR_MAX` bytes, else length and
 //!   hash) and its state length, or the error. Acceleration is off unless `accelerate`.
+//! - `hybrid`: reads `scripts/hybrid-corpus.txt` (`<options>\t<pattern>\t<pattern>...`,
+//!   options comma-separated or `-`) and compiles the NFA once (captures off, as
+//!   `hybrid::dfa::Builder::build_many` does), then writes `Config::get_minimum_cache_capacity`
+//!   and the lazy DFA `build_from_nfa` builds from that NFA: its `stride2`, `alphabet_len` and
+//!   the class of each byte, or the build error (with the minimum query's error when that is
+//!   what failed). Public API only. Format in TESTING.md section 3.
 //! - `graphemes`: reads one haystack in hex per line (from `scripts/grapheme-corpus.py`) and
 //!   writes the end offset of each cluster `bstr::ByteSlice::grapheme_indices` yields.
 //! - `utf16`: reads the corpus of `scripts/utf16-corpus.py` (`<le|be>\t<1|0>\t<input hex or
@@ -76,11 +82,12 @@ fn main() {
         Some("graphemes") => graphemes(),
         Some("utf16") => utf16(),
         Some("dfa") => dense_dfa(),
+        Some("hybrid") => hybrid_dfa(),
         Some("rank") => rank(),
         Some("literal") => literal(),
         _ => {
             eprintln!(
-                "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search|dfa|graphemes|utf16|rank|literal < corpus > records"
+                "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search|dfa|hybrid|graphemes|utf16|rank|literal < corpus > records"
             );
             std::process::exit(2);
         }
@@ -511,6 +518,111 @@ fn dense_dfa() {
                     }
                 }
             }
+        }
+        r.push('}');
+        writeln!(out, "{r}").unwrap();
+    }
+}
+
+/// A byte as the hybrid corpus writes it: decimal or `0x` hex.
+fn corpus_byte(s: &str) -> u8 {
+    match s.strip_prefix("0x") {
+        Some(h) => u8::from_str_radix(h, 16).unwrap(),
+        None => s.parse().unwrap(),
+    }
+}
+
+fn hybrid_dfa() {
+    use regex_automata::{
+        hybrid::dfa,
+        nfa::thompson::{self, WhichCaptures},
+        util::{look::LookMatcher, syntax},
+        MatchKind,
+    };
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut fields = line.split('\t');
+        let opts = fields.next().unwrap();
+        let patterns: Vec<&str> = fields.collect();
+        let mut cfg = dfa::Config::new();
+        let mut syn = syntax::Config::new();
+        let mut th = thompson::Config::new();
+        for o in opts.split(',').filter(|o| *o != "-") {
+            let (k, v) = o.split_once('=').unwrap_or((o, ""));
+            cfg = match k {
+                "all" => cfg.match_kind(MatchKind::All),
+                "each" => cfg.starts_for_each_pattern(true),
+                "noclasses" => cfg.byte_classes(false),
+                "uwb" => cfg.unicode_word_boundary(true),
+                "specialize" => cfg.specialize_start_states(true),
+                // `quit=<byte>` or `quit=<lo>..<hi>` (inclusive); decimal or 0x hex; repeatable.
+                "quit" => {
+                    let (lo, hi) = v.split_once("..").unwrap_or((v, v));
+                    for b in corpus_byte(lo)..=corpus_byte(hi) {
+                        cfg = cfg.quit(b, true);
+                    }
+                    cfg
+                }
+                "cap" => cfg.cache_capacity(v.parse().unwrap()),
+                "skipcheck" => cfg.skip_cache_capacity_check(true),
+                "reverse" => {
+                    th = th.reverse(true);
+                    cfg
+                }
+                "lineterm" => {
+                    let b: u8 = v.parse().unwrap();
+                    syn = syn.line_terminator(b);
+                    let mut lm = LookMatcher::new();
+                    lm.set_line_terminator(b);
+                    th = th.look_matcher(lm);
+                    cfg
+                }
+                "utf8" if v == "false" => {
+                    syn = syn.utf8(false);
+                    th = th.utf8(false);
+                    cfg
+                }
+                _ => panic!("{line}: unknown option {o}"),
+            };
+        }
+        let ps: Vec<String> = patterns.iter().map(|p| json_str(p)).collect();
+        let mut r = format!("{{\"options\":{},\"patterns\":[{}]", json_str(opts), ps.join(","));
+        // One NFA for the minimum query and the build. `Builder::build_many` compiles with
+        // captures off, so this does too (the minimum counts the NFA's states).
+        let mut compiler = thompson::Compiler::new();
+        compiler.syntax(syn).configure(th.which_captures(WhichCaptures::None));
+        let nfa = compiler
+            .build_many(&patterns)
+            .unwrap_or_else(|e| panic!("{line}: the NFA does not compile: {e}"));
+        let min = cfg.get_minimum_cache_capacity(&nfa);
+        let built = dfa::Builder::new().configure(cfg).build_from_nfa(nfa);
+        match (min, built) {
+            (Ok(min), Ok(d)) => {
+                let classes = d.byte_classes();
+                let each: Vec<String> = (0..=255u8).map(|b| classes.get(b).to_string()).collect();
+                write!(
+                    r,
+                    ",\"min\":{min},\"pattern_len\":{},\"stride2\":{},\"alphabet_len\":{},\"classes\":[{}]",
+                    d.pattern_len(),
+                    classes.stride2(),
+                    classes.alphabet_len(),
+                    each.join(",")
+                )
+                .unwrap();
+            }
+            (Ok(min), Err(e)) => write!(r, ",\"min\":{min},\"error\":{}", json_str(&e.to_string())).unwrap(),
+            (Err(m), Err(e)) => write!(
+                r,
+                ",\"min_error\":{},\"error\":{}",
+                json_str(&m.to_string()),
+                json_str(&e.to_string())
+            )
+            .unwrap(),
+            (Err(m), Ok(_)) => panic!("{line}: built although the minimum query failed: {m}"),
         }
         r.push('}');
         writeln!(out, "{r}").unwrap();

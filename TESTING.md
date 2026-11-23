@@ -208,8 +208,8 @@ For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
 - `Tests/Golden.lean` loads a golden file (`Golden.load "syntax"`) and has `fnv1a64` and
   `Text` (a string stored verbatim or as length and hash, with `Text.matches`).
 - Subcommands: `syntax` (P2.1), `unicode-class` (P2.8), `nfa` (P3.7), `glob` (P7.2) and
-  `dfa` (P16.1), `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes` (P15.5), `utf16`
-  (P11.14a), `rank` (P12.4a) and `literal` (P12.4b), below. Add a subcommand when a task needs one, add its line to
+  `dfa` (P16.1), `hybrid` (P17.1), `sparse-dfa` (P15.3), `dfa-search` (P15.4), `graphemes`
+  (P15.5), `utf16` (P11.14a), `rank` (P12.4a) and `literal` (P12.4b), below. Add a subcommand when a task needs one, add its line to
   `scripts/gen-golden.sh`, and say so in PROGRESS.md.
 - Long strings (a Unicode class prints thousands of ranges) are stored as length plus FNV-1a
   64-bit hash; the Lean test hashes its own output the same way.
@@ -387,6 +387,35 @@ serialised bytes.
 P16.4): `whitespace_anchored_fwd` and `_rev` (`\s+`), `regional_indicator_rev`
 (`\p{gcb=Regional_Indicator}`, reversed), each built with `minimize` and anchored starts.
 
+### `hybrid.jsonl` (suite `automata-hybrid`)
+
+The oracle enables regex-automata's `hybrid` feature (no new crate). Corpus:
+`scripts/hybrid-corpus.txt`, by hand: one lazy DFA build per line, the options
+(comma-separated, or `-`) then each pattern, tab-separated. Options: `all`, `each`,
+`noclasses`, `uwb`, `specialize`, `reverse` (Thompson), `quit=<byte>` (repeatable) and
+`quit=<lo>..<hi>` (inclusive), `cap=<bytes>`, `skipcheck`, `lineterm=<byte>`, `utf8=false`;
+a byte is decimal or `0x` hex. Every pattern must compile. The oracle compiles the NFA once
+(`thompson::Compiler`, captures off, as `hybrid::dfa::Builder::build_many` does), asks
+`Config::get_minimum_cache_capacity` of it, then `build_from_nfa` with a clone. It uses only
+the public API (`reference/` is read-only), so the quit set, a private field, is seen through
+the byte classes. P17.1: 92 records.
+
+| Outcome | Fields |
+|---|---|
+| The build succeeds | `min` (the minimum capacity), `pattern_len`, `stride2`, `alphabet_len`, `classes` (the class of each of the 256 bytes). |
+| The build fails after the minimum is known (the capacity) | `min`, `error` (`BuildError`'s `Display`). |
+| The quit set stops the minimum from being computed (a Unicode word boundary with the quit bytes not covering 0x80 to 0xFF) | `min_error`, `error` (the same text). |
+
+Every record also has `options` and `patterns`. `automata-hybrid` runs each line two ways, on
+the NFA the minimum was asked for and through `Builder.buildMany`, and both must give the
+record. It also checks, as the records cannot, the port's quit set against the options (with
+every byte from 0x80 added under `uwb` when the NFA has a Unicode word boundary) and that no
+quit byte shares a class with a byte that is not one. The four lines of
+`(?P<x>a)(b|c)+d` at its minimum (619) and one byte below, each with and without
+`skipcheck`, were written after a first run gave the minimum; the test checks the capacities
+against each record's `min`, so a corpus that drifts fails. The pattern has a group, and the
+test shows that with captures on the NFA has more states and a larger minimum.
+
 ### `graphemes.jsonl` (suite `bstr-grapheme`)
 
 Corpus: `scripts/grapheme-corpus.py`, one haystack in hex per line, built from the
@@ -490,15 +519,14 @@ None left: P16.4 added the last planned fields to `dfa.jsonl` (above).
 
 The lazy DFA (`hybrid/`) is checked four ways, one per task:
 
-- `hybrid.jsonl` (suite `automata-hybrid`, new; `Tests/AutomataHybrid.lean`), from a new
-  subcommand `hybrid` fed by `scripts/hybrid-corpus.txt` (written by hand, new lines at the
-  end, as `dfa-corpus.txt`). The oracle's regex-automata features gain `hybrid`, which adds no
-  crate. Two kinds of record:
-  - build records (P17.1): a line of options and tab-separated patterns gives, from
-    `DFA::byte_classes()`, `stride2`, `alphabet_len` and the class of each byte, then
-    `Config::get_minimum_cache_capacity`, or the build error's `Display`. Only the public
-    API is used (`reference/` is read-only), so the quit set, a private field, is seen
-    through the classes and the walks;
+- `hybrid.jsonl` (suite `automata-hybrid`; `Tests/AutomataHybrid.lean`), from the subcommand
+  `hybrid` fed by `scripts/hybrid-corpus.txt` (written by hand, new lines at the end, as
+  `dfa-corpus.txt`), described in section 3. The oracle's regex-automata features gained
+  `hybrid`, which adds no crate. Two kinds of record:
+  - build records (P17.1, done in session 150): one of three outcomes per line (build, capacity
+    error, Unicode word boundary error), from `DFA::byte_classes()`,
+    `Config::get_minimum_cache_capacity` and the build error's `Display`, all through the
+    public API;
   - walk records (P17.2): a build line with a direction, an anchored mode, a span and a
     haystack gives the start state's `LazyStateID` and the ID after every byte and after the
     end of input, as the derived `Debug` prints them (the raw value with its tag bits), and

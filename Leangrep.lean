@@ -45,6 +45,9 @@ import Leangrep.RegexAutomata.Dfa.Sparse
 import Leangrep.RegexAutomata.Dfa.Accel
 import Leangrep.RegexAutomata.Dfa.Search
 import Leangrep.RegexAutomata.Dfa.Regex
+import Leangrep.RegexAutomata.Hybrid.Id
+import Leangrep.RegexAutomata.Hybrid.Error
+import Leangrep.RegexAutomata.Hybrid.Dfa
 import Leangrep.RegexAutomata.Nfa.Thompson.Error
 import Leangrep.RegexAutomata.Nfa.Thompson.Nfa
 import Leangrep.RegexAutomata.Nfa.Thompson.Builder

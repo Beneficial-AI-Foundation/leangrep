@@ -4289,7 +4289,7 @@ a lazy DFA on a cache made anew by every call would slow the cases that make one
 per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surrounding_words`,
 3,853 candidate lines), and P17.5 may not slow a case.
 
-### P17.1 `[ ]` Lazy DFA: state IDs, errors, configuration, the builder
+### P17.1 `[x]` Lazy DFA: state IDs, errors, configuration, the builder
 - Depends on: P15.8 (and with it P15.1 and P15.2: byte classes, `StartByteMap`), P14.1
 - Rust: `hybrid/id.rs` (all, 111 code lines); `hybrid/error.rs` (all, 159);
   `hybrid/dfa.rs`: `MIN_STATES`, `SENTINEL_STATES` (`:42-50`), `DFA` (`:118`) with
