@@ -7731,3 +7731,39 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: none new.
 - Next: **P12R.2d** (validate each pattern line as it arrives; see the note in session 135 about
   `stdinRaw` and `Tests/CliPattern.lean`), then P12R.3 to P12R.6b. Q-19 is open; nothing waits on it.
+
+### Session 138: 2026-11-22: P12R.2d Validate each pattern line as it arrives
+
+- Picked P12R.2d (first unblocked in file order).
+- Found: `patternsFromStdin` and `patternsFromPath` read the whole input (`Handle.read`, which
+  waits for the full count) before the first line was checked, so `-f -` on a held-open pipe
+  carrying `FF 0A` hung; rg reports line 1 and exits 2.
+- Did:
+  - `Leangrep/Cli/Pattern.lean`: `PatternReader` (patterns, line number, pending bytes) with
+    `feed` (validates every line a read completes with `ByteSlice.lines`, keeps the bytes after
+    the last `\n`) and `finish` (a last line with no `\n`). `patternsFromReader` is `feed` then
+    `finish` over one chunk, so the pure tests and the IO paths share the code.
+    `patternsFromStdin` reads `Os.IO.readStdin`; `patternsFromPath` reads through the new
+    `Os.IO.withReadFd` (shim `open`, `read`, `close`; always the shim, so no `/proc` hop and short
+    reads on a named FIFO). Module header updated.
+  - `c/leangrep_os.c`: `leangrep_os_read` raises its errors with no file name (it was `<stdin>`;
+    it now also serves `-f PATH`). `Os/IO.lean` header and D-030's list updated (DECISIONS.md).
+  - `Tests/CliPattern.lean`: `split_reads` (13 checks: error with the chunk that completes the
+    line, multibyte and CRLF cut between reads, blank lines, last line, truncated end);
+    `withStdin` switches `stdinRaw` off while it replaces the stream (the note of session 135).
+  - `testdata/diff/core-stdin-live.sh`: 15 cases (54 in all): five with the pipe held open
+    (`-f -` and `-f /dev/stdin`, bad byte at line 1 and 2, a bad multibyte tail), the rest closed.
+- Checked: with `Pattern.lean` reverted, the 5 `open` cases fail (leangrep times out, rg exits 2).
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: exit 0, 52 suites, 453,163 passed, 0 failed, 3,077 skipped (`cli-pattern`: 66).
+  - `scripts/difftest.sh`: exit 0; `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2666 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: `-f PATH` on a live peer is tested as `-f /dev/stdin` over the held-open pipe, not
+  a named FIFO held open (the harness's `fifo` mode closes its writer after writing). Error text
+  of a read failure differs from Rust's (D-015).
+- Stubs: none. Performance notes: none (a single line larger than a read is re-copied once per
+  read until its `\n` arrives; patterns are small).
+- Next: **P12R.3** (logical haystack start in reverse DFA searches), then P12R.4 to P12R.6b.
+  Q-19 is open; nothing waits on it.

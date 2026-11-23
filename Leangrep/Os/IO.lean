@@ -28,7 +28,8 @@ Deliberate differences from Rust and from the standard library:
 - A path with a NUL byte in it is an `invalid argument` error from every function, never a
   truncated path (Rust: `InvalidInput`).
 - `readStdin` is `read(2)` on descriptor 0 (the one shim function that takes no path), for
-  Rust's `Stdin` (`Searcher/IO.lean`): Lean's stream waits for a full read.
+  Rust's `Stdin` (`Searcher/IO.lean`): Lean's stream waits for a full read. `withReadFd` is the
+  same `read(2)` on a file it opened, for `-f` (`Cli/Pattern.lean`, P12R.2d).
 -/
 namespace Leangrep.Os.IO
 
@@ -112,6 +113,13 @@ for all `n` bytes (`fread`), so a search of a pipe that is held open would never
 Through the stream `IO.getStdin` returns when `stdinRaw` is off. -/
 def readStdin (n : Nat) : IO ByteArray := do
   if ← stdinRaw.get then sysRead 0 n.toUSize else (← IO.getStdin).read n.toUSize
+
+/-- `File::open(path)` and `Read::read` on it, as `body` sees them: `read n` is one `read(2)` of
+at most `n` bytes, so a named FIFO's reader gets what its writer has written so far instead of
+waiting for `n` bytes as `Handle.read` does (P12R.2d). The descriptor is closed afterwards. -/
+def withReadFd (path : String) (body : (USize → IO ByteArray) → IO α) : IO α := do
+  let fd ← sysOpen (Os.encode path)
+  try body (sysRead fd) finally sysClose fd
 
 /-- The kind byte of the shim (0 directory, 1 file, 2 symlink, 4 unknown, anything else other).
 An unknown one never gets here: `resolveEntries` `lstat`s it first. -/

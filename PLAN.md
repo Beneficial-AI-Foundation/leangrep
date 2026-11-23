@@ -3536,7 +3536,7 @@ with a bounded timeout and cleanup of children and descriptors on failure.
 - Session 137: done. `Core.DrainSink` in `Core/Search.lean`; harness mode `t_live early`; 5 early
   cases and 3 block-buffered cases appended to `core-stdin-live.sh` (39 in all); 3 self-test checks.
 
-### P12R.2d `[ ]` Validate each pattern line as it arrives
+### P12R.2d `[x]` Validate each pattern line as it arrives
 
 - Follow `ripgrep/crates/cli/src/pattern.rs::patterns_from_reader` in `Leangrep/Cli/Pattern.lean`.
   Share byte-line parsing between `-f -` and `-f PATH`. Validate each complete line, retain
@@ -3546,6 +3546,10 @@ with a bounded timeout and cleanup of children and descriptors on failure.
   the line-1 pattern error and exits 2 before EOF, like rg. Repeat with `-f fifo`. Check
   valid multibyte UTF-8 and CRLF split across writes, blank lines, and a valid final line
   without a newline in the `cli-pattern` suite.
+- Session 138: done. `Cli.PatternReader` (`feed`, `finish`), shim use `Os.IO.withReadFd`; suite
+  `cli-pattern` test `split_reads`; 15 cases appended to `core-stdin-live.sh` (54 in all). `-f PATH`
+  on a live peer is tested as `-f /dev/stdin` on the held-open pipe (the harness has no
+  held-open named FIFO).
 
 ### P12R.3 `[ ]` Honor the logical haystack start in reverse DFA searches
 

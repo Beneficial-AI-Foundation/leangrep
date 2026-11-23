@@ -67,3 +67,26 @@ t_socket 'stdin foo\n' --files
 # --debug: the stdin line (log text on stderr: compared as empty or not only).
 t_fifo 'stdin foo\n' --debug foo
 t_socket 'stdin foo\n' --debug foo
+
+# --- P12R.2d: a pattern file on a pipe is validated line by line as it arrives. `FF 0A` and the
+# pipe held open: the line-1 error and exit 2 come before the writer closes (`open` requires it).
+# `-f /dev/stdin` opens the same pipe by path, which is the `-f PATH` branch on a live peer.
+scratch
+file hay $'hit\nh\xc3\xa9llo\nmiss\n'
+t_live open '\xff\n' -- -f - hay
+t_live open 'ok\n' '\xff\n' -- -f - hay
+t_live open 'ok\nbad\xe2\x82' '\n' -- -f - hay
+t_live open '\xff\n' -- -f /dev/stdin hay
+t_live open 'ok\n' '\xff\n' -- -f /dev/stdin hay
+# Valid patterns split across writes: a multibyte character, a CRLF, a blank line, a last
+# line with no newline.
+t_live close 'h\xc3' '\xa9llo\n' -- -f - hay
+t_live close 'hit\r' '\n' -- -f - hay
+t_live close 'miss\r' '\nhit\r' '\n' -- -n -f - hay
+t_live close '\n' '\n' -- -c -f - hay
+t_live close 'mi' 'ss' -- -f - hay
+t_live close 'mi' 'ss' -- -f /dev/stdin hay
+t_live close 'hit\n' '\xff' -- -f - hay
+t_live close 'hit\n' 'h\xc3' -- -f - hay
+t_live close '' -- -f - hay
+t_live close 'hit\n' -- -f - -e miss hay

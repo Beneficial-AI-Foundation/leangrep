@@ -89,6 +89,43 @@ def invalid_line : TestM Unit := do
   -- An empty line is a pattern, the empty one.
   checkEq s!"{n} 5" (patternsFromReader "\n\na\n".toUTF8) (.ok #["", "", "a"])
 
+/-- Feed `chunks` to a `PatternReader` one at a time, as short reads would arrive: the patterns
+at the end, or the error and the number of chunks fed when it came (P12R.2d). -/
+def feedAll (chunks : List ByteArray) : Except (String × Nat) (Array String) := Id.run do
+  let mut st : PatternReader := {}
+  let mut k := 0
+  for c in chunks do
+    k := k + 1
+    match st.feed c with
+    | .ok s => st := s
+    | .error e => return .error (e, k)
+  match st.finish with
+  | .ok ps => return .ok ps
+  | .error e => return .error (e, k)
+
+/-- A bad line is reported by the read that completes it, not at the end; a line, a multibyte
+character or a CRLF cut between reads is the same as one read; a last line needs no `\n`. -/
+def split_reads : TestM Unit := do
+  let n := "split_reads"
+  -- `FF 0A` and then more: the error comes with chunk 1.
+  checkEq s!"{n} early" (feedAll [bytes [0xFF, 0x0A], "later\n".toUTF8])
+    (.error (s!"1: {invalidText 0 "\\xFF"}", 1))
+  checkEq s!"{n} early line 3" (feedAll ["a\nb\n".toUTF8, bytes [0x63, 0xFF, 0x0D, 0x0A], "x".toUTF8])
+    (.error (s!"3: {invalidText 1 "c\\xFF"}", 2))
+  -- No `\n` yet: nothing is validated, so a bad byte waits for its line to end.
+  checkEq s!"{n} waits" (feedAll [bytes [0x61, 0xFF], bytes [0x0A]])
+    (.error (s!"1: {invalidText 1 "a\\xFF"}", 2))
+  -- "é" (C3 A9) and "€" (E2 82 AC) cut anywhere, CRLF cut between `\r` and `\n`.
+  checkEq s!"{n} multibyte" (feedAll [bytes [0xC3], bytes [0xA9, 0x0A, 0xE2], bytes [0x82], bytes [0xAC, 0x0A]])
+    (.ok #["é", "€"])
+  checkEq s!"{n} crlf" (feedAll ["foo\r".toUTF8, "\nbar\r".toUTF8, "\n".toUTF8]) (.ok #["foo", "bar"])
+  checkEq s!"{n} blank" (feedAll ["\n".toUTF8, "\n".toUTF8, "a".toUTF8]) (.ok #["", "", "a"])
+  checkEq s!"{n} final" (feedAll ["a\nb".toUTF8, "c".toUTF8]) (.ok #["a", "bc"])
+  checkEq s!"{n} none" (feedAll []) (.ok #[])
+  -- A truncated sequence at the end of the input is an error at finish.
+  checkEq s!"{n} truncated" (feedAll [bytes [0x61, 0x0A, 0xE2], bytes [0x82]])
+    (.error (s!"2: {invalidText 0 "\\xE2\\x82"}", 2))
+
 def withTmp (body : String → TestM Unit) : TestM Unit := do
   let td ← IO.FS.createTempDir
   try body (← IO.FS.realPath td).toString finally IO.FS.removeDirAll td
@@ -121,7 +158,10 @@ def patterns_from_path : TestM Unit := do
 def withStdin (input : ByteArray) (act : IO α) : IO α := do
   let buf ← IO.mkRef ({ data := input } : IO.FS.Stream.Buffer)
   let old ← IO.setStdin (IO.FS.Stream.ofBuffer buf)
-  try act finally discard <| IO.setStdin old
+  -- `readStdin` reads descriptor 0 once `Core.main` has run in this process; it must read the
+  -- replaced stream here.
+  let raw ← Leangrep.Os.IO.stdinRaw.modifyGet fun r => (r, false)
+  try act finally do discard <| IO.setStdin old; Leangrep.Os.IO.stdinRaw.set raw
 
 /-- `patterns_from_stdin`: the same lines, and `"<stdin>:{err}"`. -/
 def patterns_from_stdin : TestM Unit := do
@@ -215,6 +255,7 @@ def run : TestM Unit := do
   test_bytes
   lines_without_terminator
   invalid_line
+  split_reads
   patterns_from_path
   patterns_from_path_os
   patterns_from_stdin

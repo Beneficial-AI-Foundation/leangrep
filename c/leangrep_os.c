@@ -24,7 +24,8 @@
  *             listing, and the error is a Lean `IO.Error` that needs no layout written here.
  *
  * `leangrep_os_read` is, with `close`, the one that takes a descriptor instead of a path: one
- * `read(2)` of standard input, which returns what the pipe holds (P12R.2a). Lean's handle
+ * `read(2)` of standard input or of a descriptor `open` made, which returns what the pipe holds
+ * (P12R.2a, P12R.2d). Lean's handle
  * reads go through `fread`, which waits for the whole count or the end of the input.
  * `leangrep_os_fd_kind` is `fstat` of a descriptor, for `is_readable_stdin` (P12R.2b).
  */
@@ -220,8 +221,8 @@ LEAN_EXPORT lean_obj_res leangrep_os_read(uint32_t fd, size_t n) {
     if (k < 0) {
         int err = errno;
         lean_dec(r);
-        static const uint8_t name[] = "<stdin>";
-        return io_error(err, name, sizeof name - 1);
+        /* no file name: `read` is used on stdin and on any descriptor `leangrep_os_open` made */
+        return lean_io_result_mk_error(lean_decode_io_error(err, NULL));
     }
     lean_sarray_set_size(r, (size_t)k);
     return lean_io_result_mk_ok(r);

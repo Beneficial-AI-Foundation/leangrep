@@ -1135,6 +1135,13 @@ P11.15c and P11.15d (and a later merge) use it as built.
   descriptor 0, and it reads the `/dev/null` stream put in its place. `Cli.patternsFromStdin`
   still reads the stream to the end (P12R.2d moves it); it leaves nothing buffered there, so
   the descriptor's bytes have one owner.
+- **What P12R.2d added (session 138): `-f` reads by `read(2)` too.** `Cli.patternsFromStdin`
+  reads `Os.IO.readStdin` and `Cli.patternsFromPath` reads `Os.IO.withReadFd` (shim `open`,
+  `read`, `close`), 64 KiB at a time, into `PatternReader`, which validates each complete line at
+  once. Nothing is left buffered in a stream, so the descriptor's bytes still have one owner; a
+  read that succeeds runs to the end of the input, and a bad line stops it early, where rg exits
+  2 too.
+  `leangrep_os_read` raises its errors without a file name.
 
 ## 3. Proposals and open questions
 
