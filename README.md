@@ -13,8 +13,9 @@ NFA and the DFA engines are ported (Phases 14 to 16). All 333 of ripgrep's `rgte
 accounted for (TESTING.md section 5): 300 ported, 33 not applicable, 0 waiting. Phase 11 is done.
 Phase 12 (performance) has started: on a 15.6 MB corpus a search takes 160 to 1,200 times rg's
 time (P12.1, `scripts/bench.sh`), and PLAN.md lists the tasks its profiles call for. P12.2 made
-printing linear in the output (`-n -v` over 15.6 MB: 180 s before, 6.2 s after). PROGRESS.md
-has the state after each session.
+printing linear in the output (`-n -v` over 15.6 MB: 180 s before, 6.2 s after). Phase 12 is
+done as far as planned (session 148); the next phase is the lazy DFA rg searches with (PLAN.md
+Phase 17, planned in session 149). PROGRESS.md has the state after each session.
 
 The goal is a Lean 4 executable whose output matches `rg` for the features in scope, written
 in Lean (the one C file is `c/leangrep_os.c`, the OS shim of DECISIONS.md A-18), with the regex, glob and gitignore core kept free of IO so it can be

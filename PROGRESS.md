@@ -73,6 +73,10 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   (`lean_copy_expand_array` under `searchNofail`). Upgrade path: take the PikeVM cache out
   of the state before the search (`modifyGet`), as `PikeVM.searchImp` does. Marker:
   `Leangrep/RegexAutomata/Meta/Strategy.lean` (above `searchNofail`).
+  Session 149: with a lazy DFA the cache stops being scratch space: it holds the DFA built so
+  far, and a new one per call throws that away (up to 37 µs a call on a 7,945-state NFA,
+  D-031's table). DECISIONS.md PR-12 proposes threading the matcher's cache through the
+  searcher and the printers (the `Api` proposal this note asked for); Q-20, PLAN.md P17.6.
 
 - **Several needles: Rabin-Karp, not Teddy (P12.11).** Several needles with one longer than a
   byte get aho-corasick's packed Rabin-Karp (`Leangrep/AhoCorasick/Packed/RabinKarp.lean`), a
@@ -90,6 +94,11 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   one has 15,897. DFA search 3 to 6 times faster than the PikeVM, at 28 ns a byte (the
   search loop is slow too). DECISIONS.md PR-11 proposes porting `hybrid/`; waits for the user.
   Marker: the PikeVM fallback in `Meta/Strategy.lean`'s `Core`.
+  Session 149: the user accepted (A-21); PLAN.md Phase 17 (P17.1 to P17.6), D-031. Measured
+  for the plan, a bare walk of a lazy table over `one.txt`: 0.157 s on one cache (518
+  transitions computed, 77 states; 10 ns a byte), 0.274 s on a cache dropped every 64 KiB,
+  28.9 s dropped every 20 bytes. P17.5's targets: `one_no_literal` at most 1.0 s,
+  `tree_no_literal` 1.2 s, `tree_unicode_greek` 0.8 s.
 
 - **Byte-at-a-time memchr (P1.1, P12.7).** `Memchr.lean`'s six byte searches are one-byte
   `USize` loops with no SIMD or word-at-a-time tricks; memmem's packed-pair prefilter and
@@ -8125,3 +8134,60 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: "Parent-matcher cache" marked fixed.
 - Next: nothing unblocked in PLAN.md except what PR-11 would add; ask the user to answer PR-11
   (A recommended, 4 to 6 sessions) or to name the next phase.
+
+### Session 149: 2026-11-23: planning: the lazy DFA (Phase 17)
+
+- A planning session (the user's request, DECISIONS.md A-21): no code under `Leangrep/`,
+  `Tests/` or `scripts/` changed. PR-11 option A is accepted by it.
+- Read: `hybrid/id.rs`, `error.rs`, `dfa.rs` (the DFA, `Cache`, `Lazy`, `LazyRef`,
+  `StateSaver`, `Config`, `Builder`, the capacity formulas), `search.rs` (`find_fwd`,
+  `find_rev`, the helpers; the overlapping halves only skimmed, they are not planned),
+  `regex.rs`, `tests/hybrid/api.rs` and `suite.rs`; `meta/wrappers.rs` (`Hybrid`, `DFA`,
+  `ReverseHybrid`), `meta/strategy.rs` (`Core`, and which strategies call `stopat` and
+  `limited`), `meta/error.rs`; ripgrep's and globset's regex-automata features and
+  capacities. On the Lean side: `Meta/Strategy.lean`, `Meta/Regex.lean`,
+  `RegexAutomata/Api.lean`, `Util/Determinize.lean`, `Util/Start.lean`, `Dfa/Search.lean`,
+  `GrepRegex/Matcher.lean`, the `Matcher` class and its callers in the searcher and printers.
+- Found, beyond PR-11 (all in D-031):
+  - The cache's lifetime. Rust's `meta::Regex` keeps its caches in a pool; the port's plain
+    searches start from an empty cache and `Matcher` is pure, so a lazy DFA built by one
+    call is lost at the next. Measured with a throwaway program (a minimal lazy table over
+    `Util/Determinize.lean`, built as a temporary Lake target, removed; `lakefile.lean` is
+    unchanged): the table in D-031. A kept cache scans `one.txt` in 0.157 s (five-word
+    pattern); dropped every 64 KiB, 0.274 s; every 19 KB, 0.362 s; every 20 bytes, 28.9 s.
+    rg counts 17 matching lines for that pattern, 2 for `\w+\s+Error\s+\w+`, 2,897 for
+    `\p{Greek}`, 28 for `[A-Z]+Error`, so the bench's no-literal cases make long calls.
+    Hence P17.5 (a cache per call, with a no-regression rule) and P17.6 (a cache kept
+    between calls), which changes the `Matcher`, searcher and printer contracts: PR-12, Q-20.
+  - The prefilter branches of `hybrid/search.rs` have to be ported (the dense search left
+    its own out): `Core` hands its prefilter to the lazy DFA.
+  - `memory_usage` has one term a Lean array cannot give (`stack.capacity()`); the scratch
+    builder's capacity is 0 in Rust too at every comparison. So IDs are compared with the
+    reference only where the cache does not clear.
+  - `meta/stopat.rs`, `meta/limited.rs` and `ReverseHybrid` are called only by the reverse
+    strategies; `wrappers::DFA` (the dense DFA in `meta`) is left out, so the lazy DFA also
+    serves the small regexes rg gives a dense DFA.
+- Docs:
+  - PLAN.md: Phase 17 (P17.1 builder, P17.2 cache and transitions, P17.3 searches, P17.4
+    the two-DFA regex and seven suite engines, P17.5 `meta`, P17.6 the kept cache, blocked
+    on Q-20); contents, survey amendment, phase table, dependencies, P12.12's note.
+  - DECISIONS.md: A-21 (the user's words, and this session's readings marked as such), D-031,
+    D-006 and D-024 amended, PR-11 accepted with two corrections, PR-12 (proposed), Q-20.
+  - PORT_MAP.md: `hybrid/` split into one row per file and two test rows; the `meta` rows
+    P17.5 extends are `in progress`.
+  - TESTING.md: the planned golden file `hybrid.jsonl`, the dense DFA as an in-tree oracle,
+    the seven `hybrid-*` engines. SCOPE.md: the `--dfa-size-limit` row. README.md: one
+    sentence. Performance notes: "No selective literal" and "A new cache per `meta` search".
+- Tests: `lake build`: `Build completed successfully (394 jobs).`; `scripts/lint.sh`:
+  `lint: ok`. `lake test` and `scripts/difftest.sh` were not run: only `.md` files changed
+  (session 148's counts stand: 473,220 passed, 0 failed, 3,083 skipped; difftest 2730 passed,
+  0 failed).
+- Not done / deviations: nothing implemented. The overlapping halves of `dfa.rs` and
+  `search.rs` were not read line by line (not planned). P17.5's time targets come from a
+  bare table walk, not from a search with match handling; they are set with a margin
+  (0.27 s measured, 1.0 s asked) and P17.5 may find them wrong in either direction.
+- Stubs: none. Performance notes: two updated (above).
+- Open questions: Q-20 (PR-12: thread the matcher's cache through the searcher and the
+  printers, or keep a cache per call). Q-19 is still open; nothing waits on it.
+- Next: **P17.1** (lazy DFA: state IDs, errors, configuration, the builder), then P17.2 to
+  P17.5 in order. P17.6 waits for Q-20.

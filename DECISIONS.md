@@ -213,6 +213,12 @@ without `reference/`.
   bytes, where the leftmost literal is the leftmost-first match (`automata-prefilter`
   compares them). `Pre::from_alternation_literals`, Teddy and Aho-Corasick stay skipped
   (D-013), so several longer needles get no prefilter.
+- **Amended in session 149 (A-21, D-031; PLAN.md Phase 17).** The lazy DFA leaves the skip
+  list: `hybrid/` is ported and `Core` tries it before the PikeVM, which stays the engine that
+  cannot fail (a quit byte or a cache that gives up sends the search to it). The results
+  are still the leftmost-first ones, so D-022 stands. Still skipped: the one-pass DFA, the
+  bounded backtracker, the dense DFA inside `meta`, the three reverse strategies. This holds
+  from P17.5 on; until then `meta` runs as session 125 left it.
 
 ### D-007 Unicode tables are embedded text, not Lean literals
 
@@ -676,6 +682,10 @@ that links the reference crates, as `tools/oracle` does.
   more checks in its "done when" line. P11.4b depends on P15.5 instead of Q-12, and its line
   gains `replacement_max_columns_preview1/2` (which P11.3 left for it) and two cases the
   grapheme rule decides.
+- **Amended in session 149 (A-21, D-031).** Of "still skipped" above, the lazy DFA is now
+  planned (PLAN.md Phase 17), and with it the prefilter branches of its own search
+  (`hybrid/search.rs`) and the use of a DFA by `meta`. The dense search's prefilter branches,
+  overlapping searches, the dense reader and the dense DFA inside `meta` stay skipped.
 - **Added by session 80 beyond the user's three items,** each for a stated reason, and
   kept by the user (A-13): P14.2 (it ends a recorded divergence, and PLAN.md's Phase 12 already
   asked for it); P15.5 as a task of its own before P11.4b (bstr's segmentation with its own
@@ -1174,6 +1184,102 @@ P11.15c and P11.15d (and a later merge) use it as built.
   2 too.
   `leangrep_os_read` raises its errors without a file name.
 
+### D-031 The lazy DFA: what is ported, what is kept exactly, what differs
+
+Made in session 149 (planning) from the user's request (A-21, which accepts PR-11 option A).
+It amends D-006 and D-024. Every fact below was read in `reference/regex-automata-0.4.15`
+(`src/hybrid/`, `src/meta/wrappers.rs`, `src/meta/strategy.rs`, `tests/hybrid/`) or measured
+with a throwaway Lean program over `Util/Determinize.lean` (not kept).
+
+- **Ported** (PLAN.md Phase 17): `hybrid/id.rs`, `error.rs`, `dfa.rs`, `search.rs`,
+  `regex.rs` as `Leangrep/RegexAutomata/Hybrid/{Id,Error,Dfa,Search,Regex}.lean`, and in
+  `meta` the `Hybrid` wrapper and `Core`'s use of it. rg reaches the lazy DFA only through
+  `meta::Regex` (grep-regex and globset both build one), so "the lazy DFA ripgrep uses" is
+  the engine and that wrapper.
+- **The tasks are cut by what can be tested,** as Phase 16 was, not into PR-11's forward and
+  reverse halves: the builder against the reference's minimum cache capacities (P17.1), the
+  cache against the reference's state IDs (P17.2), the searches against the dense DFA of
+  Phase 16 and Rust's own tests (P17.3), the two-DFA regex on the regex suite (P17.4), then
+  `meta` (P17.5). A forward-only `meta` would need a second search path for match starts
+  that Rust does not have.
+- **Kept exactly as Rust has them,** because IDs and limits are compared:
+  - a `LazyStateID` is the state's offset in the transition table (index times the stride,
+    a power of two) with the tag bits unknown, dead, quit, start, match from bit 31 down;
+  - the sentinels unknown, dead and quit at offsets 0, one stride and two strides, all
+    three the dead state, only the dead one in the state map;
+  - states numbered in the order searches reach them; quit transitions written when a
+    state is added;
+  - the minimum cache capacity and the memory count, with the sizes of the 64-bit reference
+    build as constants (a `LazyStateID` and an NFA `StateID` 4 bytes, a `State` 16);
+  - when the cache is cleared, what is saved across a clear, and when a search gives up
+    (`minimum_cache_clear_count`, `minimum_bytes_per_state`, the bytes-searched bookkeeping
+    and the places the search loop updates it);
+  - the configuration `meta` gives it (`wrappers.rs:558-587`): starts for each pattern, the
+    Unicode word boundary heuristic, 3 clears, 10 bytes per state, the capacity from
+    `hybrid_cache_capacity` (rg: `--dfa-size-limit`, 1,000 MiB by default; globset: 10 MiB).
+- **One approximation.** `Cache::memory_usage` adds `stack.capacity()` times 4
+  (`hybrid/dfa.rs:2021-2038`). A Lean array has no such capacity and the port's stack is
+  empty between calls, so the port adds 0 (D-024 made the same choice for
+  `determinize_size_limit`). The other capacity in that sum, the scratch state builder's, is
+  0 in Rust as well whenever the sum is compared with the limit: the builder is taken out
+  of the cache first (`get_state_builder`, `:2655`; the checks at `:2146`, `:2290`). So at the
+  same capacity the port's cache can hold a few more states before it clears. No match
+  depends on it (a clear loses no information and a give-up falls back). What can differ:
+  the offsets at which `too_many_cache_resets_cause_quit` gives up (P17.3 says how that is
+  handled), and state IDs after a clear (P17.2 compares IDs only without clears).
+- **The prefilter branches of the search are ported** (`hybrid/search.rs:72-84`, `:233-262`,
+  `prefilter_restart`), unlike the dense search's. Rust hands `Core`'s prefilter to the lazy
+  DFA and specialises its start states; without that the cases that run on a prefilter and
+  the PikeVM today (0.08 to 0.18 s) would walk every byte in the DFA.
+- **`Input.haystackStart`** (the port's window, P12.8b) is honoured as in `Dfa/Search.lean`:
+  no look-behind byte at the window's start, the end of input of a reverse search at it.
+- **Not ported, and why:**
+  - the overlapping searches and `try_which_overlapping_matches`, as for the PikeVM and
+    the dense DFA: rg's one use is globset's regex set, which the port matches one glob at
+    a time (Performance note "Walker stats");
+  - `meta`'s dense DFA wrapper (`wrappers::DFA`). rg builds a dense DFA when the NFA has at
+    most 1,000 states and the DFA fits a quarter of its 1 MiB limit (`wrappers.rs:851-867`),
+    and then leaves the lazy DFA out (`strategy.rs:526-531`). The port gives those regexes the lazy DFA. Both fall back to the
+    same engine on a quit, so the results are the same; PR-11 option B has the numbers
+    (a dense build can take longer than the search it serves);
+  - `ReverseHybrid`, `meta/stopat.rs` and `meta/limited.rs`: their only callers are
+    `ReverseSuffix` and `ReverseInner` (`strategy.rs:1229-1289`, `:1651-1732`), which stay
+    skipped (D-006, D-022);
+  - the suite test `nfa_shrink` (`range_trie.rs`, D-024) and `quit_panics` (a Rust setter
+    panic; the Lean configuration is a structure).
+- **Output does not change.** Every search the lazy DFA answers is one the PikeVM would
+  answer the same way (the regex suite checks each engine against the same expectations),
+  and the fallback takes the rest. `--dfa-size-limit` gets its meaning back (SCOPE.md): it
+  sizes the cache, and a value below the minimum makes `meta` go on without the lazy DFA, as
+  in rg (`wrappers.rs:588-596`).
+- **Unicode word boundaries.** The lazy DFA quits at the first byte from 0x80 when the
+  pattern has a Unicode `\b` (`-w` included), and the search starts again on the PikeVM, as
+  in rg. Session 147 counted 57 of the bench tree's 817 files with such bytes.
+- **The cache's lifetime is the open point** (PR-12, Q-20). Rust keeps the caches of a
+  `meta::Regex` in a pool inside it (`meta/regex.rs:251`), so the DFA one search builds
+  serves the next. The port's plain searches make a new cache each (`Meta/Regex.lean`), and
+  `Matcher`'s methods are pure, so nothing carries a cache from one call to the next.
+  Measured in session 149 on `.lake/bench/one.txt` (15.6 MB, 797,435 lines), a bare walk of
+  the lazy table (no match handling), the cache dropped every N bytes:
+
+  | Pattern (NFA states) | kept | 64 KiB (a searcher buffer) | 19 KB (a tree file) | 4 KiB | 256 | 20 (a line) |
+  |---|---|---|---|---|---|---|
+  | five words `\w{5}\s+...` (7,945) | 0.157 s, 518 transitions, 77 states | 0.274 s | 0.362 s | 0.665 s | 4.06 s | 28.9 s |
+  | `\w+\s+Error\s+\w+` (660) | 0.162 s, 4,733 transitions, 197 states | 0.256 s | - | - | - | 9.69 s |
+  | `\p{Greek}` (25) | 0.161 s, 120 transitions, 7 states | 0.167 s | - | - | - | 1.84 s |
+
+  (`\s` written `[\s--\n]`, as in session 147.) So a cache per call is enough when calls
+  are long (the searcher's fast path makes one per buffer and one per matching line: 17
+  lines match the five-word pattern, 2,897 match `\p{Greek}`), and costs up to 37 µs a call
+  when they are short, more than the PikeVM's whole search of the same bytes (2.7 s for the
+  file). P17.5 wires the lazy DFA with a cache per call and guards the cases that make
+  short calls; P17.6 is the cache that outlives a call, and waits for Q-20.
+- **PR-11's figures are replaced by these.** Its "about 0.5 s" came from one scan of a dense
+  DFA built beforehand; its "no `Api.lean` change" holds for a cache per call only.
+- **`Api.lean` files.** P17.1 to P17.5 change none (P17.5 edits three doc comments in
+  `RegexAutomata/Api.lean`: the fields `hybrid`, `hybridCacheCapacity` and `byteClasses`
+  stop being ignored). P17.6 changes contracts and needs PR-12 accepted first.
+
 ## 3. Proposals and open questions
 
 ### Answers from the user (2026-11-17)
@@ -1302,7 +1408,27 @@ P11.15c and P11.15d (and a later merge) use it as built.
     `--hyperlink-format=default` makes the port exit 2 where rg works: TESTING.md's known
     divergences, and Q-19.
 
-### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: proposed)
+### Answers from the user (2026-11-23)
+
+- **A-21 (PR-11; session 149, a planning session).** In the user's words: "This session is
+  another planning only session. I want to port the lazy DFA ripgrep uses into leangrep. I
+  want you to explore the implementation to understand how it works, then create the plan
+  phases in PLAN.md with proper description for each task." And again: "Do not guess how to
+  implement them, always check against the reference before proposing how to implement."
+  PLAN.md Phase 17 holds the tasks and D-031 what was read and measured. Session 149's
+  readings, not quotations (the user may overrule them):
+  - This accepts PR-11 option A. The dense DFA in `meta` (option B) is not asked for and
+    stays out.
+  - "The lazy DFA ripgrep uses" is `hybrid/` and its place in `meta`'s `Core`, since rg
+    searches through `meta::Regex` only. P17.5 (the wiring) is part of the request.
+  - PR-11 sketched a forward stage and a reverse stage; the tasks are cut by what can be
+    tested instead (D-031).
+  - P17.6 (a cache that outlives one search) is added beyond the request, because the
+    measurements say the port needs it for what Rust's cache pool gives; it changes
+    contracts, so it is a proposal (PR-12) and a question (Q-20), and nothing else waits
+    for it.
+
+### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
 rg's own limits (`config.rs`: `dfa_state_limit` 1,000 NFA states, `dfa_size_limit` 1 MiB, which
@@ -1344,11 +1470,59 @@ those patterns a dense or lazy DFA would hand those files to the PikeVM (rg does
 - **Option C.** Keep these shapes PikeVM-bound (D-006's standing): 1.4 to 2.9 s on the bench.
 - Touches D-006 and D-024 (amended, not replaced) and `Meta/Strategy.lean`; no `Api.lean`
   change. Rule 5: it is a port of `hybrid/`, so the Rust file structure is kept.
+- **Accepted in session 149 (A-21).** Two statements above were corrected by D-031: the
+  expected times (they came from one scan on a dense DFA built beforehand; a cache per call
+  costs more, PR-12), and "no `Api.lean` change" (true for a cache per call; a cache kept
+  between calls changes the `Matcher` contract, PR-12). The staging became Phase 17's six
+  tasks.
+
+### PR-12 A lazy DFA cache that outlives one search (2026-11-23, session 149, status: proposed)
+
+Rust's `meta::Regex` owns a pool of caches (`meta/regex.rs:251`), so the lazy DFA built by
+one search is there for the next search, line and file. In the port a `Matcher` method is a
+pure function (`Leangrep/Matcher.lean`), `RegexMatcher` calls `Meta.Regex`'s plain searches,
+and each of those makes a new cache (`Meta/Regex.lean`, "Searches on a fresh cache"; the
+Performance note "A new cache per `meta` search" has asked for this since P3.11). D-031 has
+the measurements: a kept cache scans `one.txt` in 0.16 s; dropped per 64 KiB buffer 0.27 s,
+per 19 KB file 0.36 s, per line 28.9 s (five-word pattern; 9.7 s and 1.8 s for the two
+smaller NFAs). The searcher's fast path makes long calls, so P17.5 gains most of the lazy
+DFA without this; the slow path (`shortestMatch` per line), candidate lines (`isMatch` per
+line), files with many matching lines and the printers (a search per printed line) make
+short ones.
+
+- **Option A (recommended).** Thread the matcher's cache through its callers.
+  - `Matcher` (`Leangrep/Matcher.lean`, grep-matcher's contract): a cache type (an
+    `outParam`; `Unit` for a matcher without state), `newCache : M → Cache`, and every
+    method that searches (`findAt`, `capturesAt`, `shortestMatchAt`, `findCandidateLine`,
+    `findWindow`, `findCandidateLineWindow`, and what is derived from them) takes the cache
+    and returns it with its result. Rust passes `&mut Cache` at the same places, one level
+    down, inside the pool guard.
+  - `Searcher/Api.lean`: the search of a slice or a reader takes the cache and returns it;
+    the searcher's `Core` state holds it beside the matcher.
+  - `Printer/Api.lean`: a sink keeps a cache for its own searches (`findIterAtInContext`,
+    the replacer) and gives it back with the sink.
+  - `Core/Search.lean` (I/O): the worker keeps the caches from one file to the next.
+  - `RegexMatcher`'s cache is `Meta.Cache` (one more for the fast-line regex), through the
+    `*With` searches `Meta.Regex` already has. `RegexAutomata/Api.lean` does not change.
+  - Cost: 2 to 3 sessions; every caller of a `Matcher` method changes (the searcher's core
+    and glue, three printers, `Printer/Util.lean`, the test matchers). No output changes.
+    PLAN.md P17.6.
+- **Option B.** No change: a cache per call. The cost is what P17.5 measures; the cases it
+  cannot keep from slowing down stay on the PikeVM.
+- **Option C.** A mutable cell inside the regex, as Rust's pool is. Not recommended: it needs
+  `unsafe`, `@[implemented_by]` or FFI in the pure core, which part 1 forbids and Phase 13
+  relies on.
+- Not covered by any option: globset's regex strategy calls `meta` once per path through
+  its own pure contract (`walk_ignore_rules`, 2.9 s); it would need the same treatment in
+  `Globset/Api.lean`.
+- Touches D-005 (the pure core stays pure under A and B), the contracts listed, and the
+  Performance note "A new cache per `meta` search". It can be answered now or after P17.5
+  has its numbers.
 
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-19.
+the answer.` Numbering continues from Q-20.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -1356,6 +1530,12 @@ the answer.` Numbering continues from Q-19.
   accept those values when they would produce no hyperlink, or accept `default` always and
   print no link (a difference in coloured output only), or keep rejecting? Nothing waits on
   the answer.
+- **Q-20 (PR-12, PLAN.md P17.6).** Should the matcher's cache be threaded through the
+  searcher and the printers (PR-12 option A: the `Matcher` class, `Searcher/Api.lean` and
+  `Printer/Api.lean` change, 2 to 3 sessions), so that a lazy DFA built by one search serves
+  the next as rg's cache pool does? Or should every search keep starting from an empty cache
+  (option B)? P17.1 to P17.5 do not wait for the answer; P17.6 does, and the answer can wait
+  for P17.5's numbers.
 
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20.)

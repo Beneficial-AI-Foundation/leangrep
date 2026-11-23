@@ -486,6 +486,45 @@ with the same settings over a `SliceReader` and compares every read's bytes.
 
 None left: P16.4 added the last planned fields to `dfa.jsonl` (above).
 
+### Planned golden file and tests (session 149; PLAN.md Phase 17, DECISIONS.md D-031)
+
+The lazy DFA (`hybrid/`) is checked four ways, one per task:
+
+- `hybrid.jsonl` (suite `automata-hybrid`, new; `Tests/AutomataHybrid.lean`), from a new
+  subcommand `hybrid` fed by `scripts/hybrid-corpus.txt` (written by hand, new lines at the
+  end, as `dfa-corpus.txt`). The oracle's regex-automata features gain `hybrid`, which adds no
+  crate. Two kinds of record:
+  - build records (P17.1): a line of options and tab-separated patterns gives `stride2`, the
+    number of byte classes, the quit bytes, `Config::get_minimum_cache_capacity`, or the build
+    error's `Display`;
+  - walk records (P17.2): a build line with a direction, an anchored mode, a span and a
+    haystack gives the start state's `LazyStateID` and the ID after every byte and after the
+    end of input, as raw `u32` values with their tag bits, and each match state's patterns;
+    or the start error's `Display`. A walk starts on a new cache; a line may chain a second
+    haystack on the same cache, with or without `Cache::reset` between them.
+  - IDs are compared only for walks that never clear the cache: when it clears depends on a
+    memory count with one approximate term (D-031). Walks at the minimum capacity compare,
+    at every position, whether the state is a match, dead or quit state and its patterns.
+- The dense DFA as an in-tree oracle (P17.3): for the lines of `dfa-corpus.txt` both engines
+  build, `try_search_fwd` and `try_search_rev` of the lazy DFA must equal the dense DFA's
+  (P16.1), result or error text, on the spans `dfa-search-corpus.py` uses, with and without a
+  window (`Input.haystackStart`), and again at the minimum cache capacity. Rust's
+  `tests/hybrid/api.rs` and the doc examples of `hybrid/dfa.rs` are ported into the same
+  suite; `too_many_cache_resets_cause_quit` asserts Rust's give-up offsets (24, 2, 26, 13),
+  and PLAN.md P17.3 says what a difference must be traced to before it may be recorded.
+- Regex suite engines (P17.4; section 2), one per test of `tests/hybrid/suite.rs`:
+  `hybrid-default`, `hybrid-prefilter`, `hybrid-starts_for_each_pattern`,
+  `hybrid-specialize_start_states`, `hybrid-no_byte_classes`, `hybrid-no_cache_clearing`
+  and `hybrid-min_cache_capacity`. Each compiled regex keeps one cache for all its searches
+  (as `pikevm-reused` does, and as the Rust `compiler` does): a cache per search would never
+  follow a cached transition or run the code after a clear. Skips, counted: overlapping
+  searches, the `which` expansion, Unicode word boundaries on haystacks that are not ASCII
+  (Rust skips them too), and Rust's one blacklisted test. Not ported: `nfa_shrink`.
+- `meta` (P17.5): the regex suite's `meta` engine and `automata-meta` then run through the
+  lazy DFA; a new check compares every `meta` search with `hybrid` on and off; the
+  differential tests must pass with no case changed; `scripts/bench.sh` is the acceptance
+  for speed (section 6), with the rule "no case more than 10% slower" beside the targets.
+
 ### Done in sessions 111 and 112 (PLAN.md P11.14a, P11.14b)
 
 - `utf16.jsonl` (suites `encoding-rs`, `encoding-rs-io`), from the subcommand `utf16` fed by

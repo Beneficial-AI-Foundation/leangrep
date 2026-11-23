@@ -15,6 +15,10 @@ status column at the end of every session (CLAUDE.md rule 9).
   session 118). A row lists the P12 tasks that port parts of its file not ported yet, and is
   `in progress` until they are done; a P12 task that only makes ported code faster (P12.2,
   P12.3) is named in the row's notes and leaves its status alone.
+- **Task** `P17.n` is a task of the lazy DFA phase (PLAN.md Phase 17, planned in session 149).
+  The `hybrid/` directory row became one row per file; the `meta` rows that P17.5 extends are
+  `in progress` until it is done. P17.6 (PR-12, waiting for Q-20) would touch the `Matcher`,
+  searcher and printer rows; they are left alone until it is accepted.
 - A Lean path here is the planned location. If a session needs a different split, it logs the
   reason in PROGRESS.md and updates this file (CLAUDE.md rule 5).
 
@@ -139,11 +143,11 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `nfa/thompson/mod.rs` | 73 | - | - | skipped | Module glue. |
 | `nfa/mod.rs` | 48 | - | - | skipped | Module glue. |
 | `meta/regex.rs` | 810 | `Leangrep/RegexAutomata/Meta/Regex.lean` | P3.11, P12.5 | done | Over `Strategy` (`Pre` or `Core`); `is_accelerated` since P12.5. Its `Config` is in `RegexAutomata/Api.lean` (P1.4); `configure` replaces it. No cache pool: plain searches use a new cache, `*With` ones run in `StateM Cache`. `RegexInfo` and `Cache` are in `Meta/Strategy.lean`. Not ported: `split`, `splitn`, `which_overlapping_matches`, `memory_usage`. |
-| `meta/strategy.rs` | 1,494 | `Leangrep/RegexAutomata/Meta/Strategy.lean` | P3.11, P14.2, P12.5 | done | `Strategy` is an inductive of `Pre` and `Core` (no trait). `strategy::new` with its prefilter choice, `Pre` (`from_prefixes`), `Core` on the PikeVM with the prefilter, `is_accelerated` (P12.5, session 125). Skipped: `Pre::from_alternation_literals` (Aho-Corasick, D-013) and the reverse strategies (D-006). `Core::new` builds the reverse NFA as Rust does (P14.2), unused by any search. One known divergence (TESTING.md): match bounds where rg uses `ReverseSuffix` (D-022). |
-| `meta/error.rs` | 133 | `Leangrep/RegexAutomata/Meta/Error.lean` | P3.11 | done | `ast`/`hir` are one `syntax`; `Retry*` errors not ported (DFA paths only). |
-| `meta/wrappers.rs` | 1,103 | `Leangrep/RegexAutomata/Meta/Strategy.lean` | P3.11 | skipped | Wrappers that choose among engines (D-006); only `PikeVMEngine::new` is ported (`pikevmEngineNew`). |
-| `meta/limited.rs` | 204 | - | - | skipped | Bounded reverse DFA search (D-006). |
-| `meta/stopat.rs` | 184 | - | - | skipped | DFA search helpers (D-006). |
+| `meta/strategy.rs` | 1,494 | `Leangrep/RegexAutomata/Meta/Strategy.lean` | P3.11, P14.2, P12.5, P17.5 | in progress | `Strategy` is an inductive of `Pre` and `Core` (no trait). `strategy::new` with its prefilter choice, `Pre` (`from_prefixes`), `Core` on the PikeVM with the prefilter, `is_accelerated` (P12.5, session 125). Skipped: `Pre::from_alternation_literals` (Aho-Corasick, D-013) and the reverse strategies (D-006). `Core::new` builds the reverse NFA as Rust does (P14.2), unused by any search. One known divergence (TESTING.md): match bounds where rg uses `ReverseSuffix` (D-022). Planned, P17.5: `Core` tries the lazy DFA first (`try_search_mayfail`, the fallback on a quit or give-up, the capture search on the match's span); the reverse NFA gets its use. |
+| `meta/error.rs` | 133 | `Leangrep/RegexAutomata/Meta/Error.lean` | P3.11, P17.5 | in progress | `ast`/`hir` are one `syntax`. Planned, P17.5: `RetryFailError` and its conversion from `MatchError`. Not planned: `RetryError`, `RetryQuadraticError` (reverse strategies). |
+| `meta/wrappers.rs` | 1,103 | `Leangrep/RegexAutomata/Meta/Strategy.lean` | P3.11, P17.5 | in progress | Wrappers that choose among engines (D-006). Ported: `PikeVMEngine::new` (`pikevmEngineNew`). Planned, P17.5: `Hybrid`, `HybridEngine` (`new`, `try_search`, `try_search_half_fwd`, `try_search_half_rev`), `HybridCache`. Not planned (D-031): `DFA`, `ReverseHybrid`, `ReverseDFA`, `OnePass`, `BoundedBacktracker`, the `*_stopat` and `*_limited` searches. |
+| `meta/limited.rs` | 204 | - | - | skipped | Bounded reverse DFA search, called only by `ReverseSuffix` and `ReverseInner` (D-006, D-031). |
+| `meta/stopat.rs` | 184 | - | - | skipped | DFA search helper of `ReverseInner` (D-006, D-031). |
 | `meta/reverse_inner.rs` | 141 | - | - | skipped | Reverse-inner strategy (D-006). |
 | `meta/literal.rs` | 51 | - | - | skipped | Detects pure literal alternations for Aho-Corasick (D-013). |
 | `meta/mod.rs` | 55 | - | - | skipped | Module glue. |
@@ -162,7 +166,14 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `dfa/mod.rs` | 31 | - | - | skipped | Module glue. |
 | `../tests/dfa/suite.rs` | 380 | `Tests/RegexSuite.lean` | P16.2, P16.3, P16.4 | done | One engine per Rust test, named `dfa-<test>`; the three `unminimized` ones (P16.2), `minimized_default` and `minimized_no_byte_class` (P16.3), `sparse_unminimized_default` and `sparse_serialization_unminimized_default` (P16.4). Not planned: the two prefilter tests, `unminimized_nfa_shrink`, `serialization_unminimized_default`, the `which` expansion. |
 | `../tests/dfa/api.rs`, `regression.rs` | 180 | `Tests/AutomataDfa.lean` | P16.2, P16.3, P16.4 | done | P16.2: `quit_fwd` (first assertion), `quit_rev`, `unicode_word_implicitly_works`. P16.3: `minimize_sets_correct_match_states` of `regression.rs`. P16.4: `universal_start_search`. `quit_panics` is not planned (a Rust setter panic). |
-| `hybrid/` | 2,448 | - | - | skipped | Lazy DFA (D-006); reconsider in Phase 12. The no-literal cases are PikeVM-bound (P12.1, P12.8a). P12.12 (session 147) measured: rg's limits leave them no dense DFA, a lazy DFA visits 77 states where the dense one has 15,897 (DECISIONS.md PR-11, proposed: port this). |
+| `hybrid/id.rs` | 111 | `Leangrep/RegexAutomata/Hybrid/Id.lean` | P17.1 | not started | `LazyStateID` with Rust's tag bits, `LazyStateIDError` (D-031). |
+| `hybrid/error.rs` | 159 | `Leangrep/RegexAutomata/Hybrid/Error.lean` | P17.1 | not started | `BuildError`, `StartError`, `CacheError` with Rust's texts. |
+| `hybrid/dfa.rs` | 1,240 | `Leangrep/RegexAutomata/Hybrid/Dfa.lean` | P17.1, P17.2, P17.3 | not started | P17.1: `Config`, `Builder`, `DFA`, the minimum cache capacity. P17.2: `Cache`, `Lazy`, `LazyRef`, `StateSaver`, start states, `next_state`, clearing. P17.3: `try_search_fwd`/`_rev`. Not planned: the overlapping searches, `OverlappingState`, `try_which_overlapping_matches`. One approximation: the stack's capacity in `memory_usage` (D-031). |
+| `hybrid/search.rs` | 553 | `Leangrep/RegexAutomata/Hybrid/Search.lean` | P17.3 | not started | `find_fwd`, `find_rev` and their helpers, with the prefilter branches (D-031); one step per iteration. Not planned: `find_overlapping_*`. |
+| `hybrid/regex.rs` | 250 | `Leangrep/RegexAutomata/Hybrid/Regex.lean` | P17.4 | not started | `Regex` (forward and reverse lazy DFA), its `Cache` and `Builder`, `try_search`, `find_iter`. |
+| `hybrid/mod.rs` | 9 | - | - | skipped | Module glue. |
+| `../tests/hybrid/suite.rs` | 253 | `Tests/RegexSuite.lean` | P17.4 | not started | One engine per Rust test, named `hybrid-<test>`, each compiled regex on one cache. Not planned: `nfa_shrink` (D-024), the `which` expansion, overlapping searches. |
+| `../tests/hybrid/api.rs` | 108 | `Tests/AutomataHybrid.lean` | P17.3 | not started | `too_many_cache_resets_cause_quit`, `quit_fwd` (first assertion), `quit_rev`, `unicode_word_implicitly_works`. `quit_panics` is not planned (a Rust setter panic). |
 | `lib.rs` | 510 | `Leangrep/RegexAutomata.lean` | P3.11 | done | Module glue; the Lean crate root defines `api` (`Api.lean`). |
 | `macros.rs` | 15 | - | - | skipped | Rust macros. |
 

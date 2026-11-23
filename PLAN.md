@@ -9,7 +9,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 [10](#phase-10-ripgreps-integration-tests) [10R](#phase-10r-fixes-from-the-review)
 [14](#phase-14-reverse-nfa) [15](#phase-15-byte-classes-the-sparse-dfa-search-determinization)
 [16](#phase-16-dense-dfa-determinization-into-it-minimization) [11](#phase-11-later-tier)
-[12R](#phase-12r-review-follow-up) [12](#phase-12-performance) [13](#phase-13-proofs)
+[12R](#phase-12r-review-follow-up) [12](#phase-12-performance)
+[17](#phase-17-the-lazy-dfa-hybrid) [13](#phase-13-proofs)
 
 ## How to use this file
 
@@ -18,7 +19,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
   the "done when" line true may write `[x]`.
 - **Next task** = the first `[ ]` or `[~]` task, in file order, whose dependencies are all `[x]`.
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
-  before Phase 11, and P11.4b stands inside Phase 15, after the task that unblocks it.
+  before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
+  17 (session 149) stands after Phase 12.
 - "Done when" always also requires: `lake build` succeeds, `scripts/lint.sh` prints `lint: ok`,
   and no test suite that passed before now fails.
 - `lake test -- NAME` runs the suites whose name starts with NAME (register new suites in
@@ -98,6 +100,15 @@ longer holds for two crates: encoding_rs's UTF-16 decoder (P11.14a) and encoding
 UTF-16 BOM; the grep-searcher row's "encoding transcoding" skip goes with them. Every other
 encoding stays out of scope (`--encoding`).
 
+**Amended in session 149 (DECISIONS.md A-21, D-031).** The "Lazy DFA" row's "Skip for now"
+ended: the user asked for the lazy DFA (`hybrid/`, 2,313 code lines by this session's count:
+`dfa.rs` 1,240, `search.rs` 553, `regex.rs` 250, `error.rs` 159, `id.rs` 111), and Phase 17
+ports it and puts it in `meta`'s `Core`, in front of the PikeVM, as rg has it. What the row
+said it needs is there: determinisation and byte classes (Phase 15), the reverse NFA (Phase
+14). Cache eviction comes with it. Still skipped: the one-pass DFA, the bounded backtracker,
+the dense DFA inside `meta`, the three reverse strategies, `range_trie.rs`, `pool.rs` (PR-12
+is about what the pool does), `lazy.rs`.
+
 ## Phases
 
 | Phase | Content | Tasks | Sessions (estimate) |
@@ -121,6 +132,7 @@ encoding stays out of scope (`--encoding`).
 | 11 | Later-tier features. P11.1 to P11.15 and P11.17 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18). P11.17 (`--hyperlink-format` empty or `none`) and P11.18 (logging facade) added in session 129 (A-20) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12R | Review of the project at `e88ffef`. Differential harness, live input and output, DFA windows, stdout identity, Unicode documentation and two optimizations | 11 | 11 |
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
+| 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149). P17.6 waits for Q-20 (PR-12) | 6 | 6 to 8 |
 | 13 | Proofs | not planned | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -138,7 +150,8 @@ files; P12.4a, P12.4b, P12.5, P12.6, P12.7 and P12.8a run in that order (P12.5 n
 needs P12.5). Session 128: P12.8b to P12.13 in file order; P12.11 waits for PR-9 and P12.13 for
 PR-10 (DECISIONS.md part 3). Session 129 (A-20): PR-9 and PR-10 accepted; P12.10 split into
 P12.10a and P12.10b, which stands after P12.11 and needs it; P11.17 and P11.18 added at the end
-of Phase 11 (they need nothing and come first in file order).
+of Phase 11 (they need nothing and come first in file order). Phase 17 (session 149) needs
+Phases 14 to 16 and P12.5; P17.1 to P17.5 run in file order, and P17.6 waits for Q-20.
 
 ---
 
@@ -4200,6 +4213,8 @@ Session 128: `tree_no_literal` 2.864 s (rg 0.043), `one_no_literal` 2.713 (rg 0.
   states and a scan visits 77; DFA search 3 to 6 times faster than the PikeVM. Recommendation:
   port the lazy DFA (`hybrid/`) in two stages. No task is written until the user answers PR-11
   (the tasks would be P12.14a forward, P12.14b reverse).
+- **Session 149:** the user accepted (A-21). The tasks are Phase 17, P17.1 to P17.6, cut by
+  what can be tested and not into a forward and a reverse half (D-031).
 
 ### P12.13 `[x]` The parent-matcher cache (PR-10, accepted as A-20)
 
@@ -4212,6 +4227,332 @@ roots) 0.080 s against rg's 0.009 s; `Ignore.addParents` 52.8% of 1,481 samples 
   (`Leangrep/Ignore/Api.lean`) takes the map and returns it (the accepted `Api.lean` change).
 - Done when: `walk_many_roots` at most 0.045 s (`bench.sh -n 3`, `ok`); a test that two roots
   under one parent read its ignore files once and match as before; the difftests.
+
+
+## Phase 17: the lazy DFA (`hybrid/`)
+
+Planned in session 149 from the user's request (DECISIONS.md A-21: PR-11 option A). D-031
+records what was read and measured. Rust paths are under `regex-automata-0.4.15/src/` unless
+they name another crate; new Lean modules go under `Leangrep/RegexAutomata/Hybrid/`.
+
+How the reference works, which the tasks follow:
+
+- A lazy DFA is the determinizer of Phase 15 run at search time. `hybrid::dfa::DFA`
+  (`hybrid/dfa.rs:118`) is immutable: its configuration, the NFA, the byte classes, the
+  `StartByteMap`, the quit set and the cache capacity. Everything a search builds lives in a
+  `Cache` (`:1777`): the transition table `trans` (one row of `1 << stride2` IDs per state),
+  the start table `starts`, the states (`Vec<State>`, the byte form of P15.7), a map from
+  state to ID, and the determinizer's scratch space (`sparses`, `stack`, one state builder).
+- A `LazyStateID` (`hybrid/id.rs:169`) is the state's offset in `trans` (index times stride),
+  with five tag bits on top: unknown, dead, quit, start, match. A search follows `trans`
+  while the ID is untagged; a tagged ID sends it to the slow path. A transition never taken
+  holds the unknown ID. `next_state` (`:1215`) then calls `cache_next_state` (`:2119`):
+  `determinize::next` on the state's bytes, look the new state up in the map, add it if it
+  is new (`add_state`, `:2285`), write the transition.
+- Three sentinel states are always present, in this order: unknown (offset 0), dead (one
+  stride), quit (two strides) (`init_cache`, `:2517`). All three are `State::dead()`, and the
+  map holds only the dead one, so a state with no NFA states gets the dead ID.
+- A start state is built on first use, one per `Start` configuration and anchored mode
+  (`start_state`, `:1554`; `cache_start_group`, `:2174`; `cache_start_one`, `:2211`), and is
+  tagged as a start state only under `specialize_start_states`.
+- When the next state does not fit in `cache_capacity` (`state_fits_in_cache`, `:2772`), or
+  the ID space is used up, the cache is cleared (`try_clear_cache`, `:2360`; `clear_cache`,
+  `:2457`): all tables emptied, the sentinels added again, and the state the search stands
+  in added back under a new ID (`StateSaver`, `:2819`). With `minimum_cache_clear_count`
+  set, a clear beyond that count fails with a `CacheError` when fewer than
+  `minimum_bytes_per_state` bytes were searched per state since the last clear; the search
+  then returns `MatchError::gave_up`. The bytes searched come from `search_start`,
+  `search_update` and `search_finish` (`:1954-1990`), which the search loop calls.
+- The search (`hybrid/search.rs`) is the dense DFA's (P15.4) with a cache: `find_fwd` and
+  `find_rev` with `init_*` and `eoi_*`. Matches are delayed by one byte, as there. It has the
+  prefilter branches the dense port left out, and they are ported here (D-031).
+- `hybrid::regex::Regex` (`hybrid/regex.rs:82`) is two lazy DFAs: forward, and a reverse one
+  built from the reverse NFA with `MatchKind::All`, no prefilter, start states not
+  specialised (`:788-805`). `try_search` (`:442`) finds the end forward, then the start with
+  an anchored reverse search of `input.start()..end`.
+- `meta`'s `Core` holds one such regex (`meta/wrappers.rs:509-750`). A search tries it first;
+  on a quit or a give-up it runs the engine that cannot fail (`meta/strategy.rs:706-861`).
+
+What is not ported, with the reason in D-031: the overlapping searches
+(`try_search_overlapping_fwd`/`_rev`, `try_which_overlapping_matches`, `OverlappingState`,
+`find_overlapping_*`: as for the PikeVM and the dense DFA); `meta`'s dense-DFA wrapper
+(`wrappers::DFA`), `ReverseHybrid`, `meta/stopat.rs` and `meta/limited.rs` (only the three
+reverse strategies call the last three, D-006); the `nfa_shrink` suite test
+(`range_trie.rs`, D-024); `quit_panics`.
+
+Order: P17.1 to P17.5 in file order. P17.6 waits for the user's answer to Q-20 (PR-12).
+
+### P17.1 `[ ]` Lazy DFA: state IDs, errors, configuration, the builder
+- Depends on: P15.8 (and with it P15.1 and P15.2: byte classes, `StartByteMap`), P14.1
+- Rust: `hybrid/id.rs` (all, 111 code lines); `hybrid/error.rs` (all, 159);
+  `hybrid/dfa.rs`: `MIN_STATES`, `SENTINEL_STATES` (`:42-50`), `DFA` (`:118`) with
+  `pattern_len`, `byte_classes`, `get_config`, `get_nfa`, `stride2`, `stride`,
+  `memory_usage` (`:385-455`), `Config` (`:2880`, its setters, the getters `:3732-3800`,
+  `get_minimum_cache_capacity` `:3818`, `byte_classes_from_nfa` `:3832`, `quit_set_from_nfa`
+  `:3866`, `overwrite` `:3896`), `Builder` (`:3991`, `build_from_nfa` `:4072`),
+  `minimum_lazy_state_id` (`:4301`), `minimum_cache_capacity` (`:4335`)
+- Lean: `Hybrid/Id.lean`, `Hybrid/Error.lean`, `Hybrid/Dfa.lean` (namespace
+  `Leangrep.RegexAutomata.Hybrid`; the DFA is `Hybrid.DFA`, D-021).
+  - `LazyStateID` wraps a `UInt32` with Rust's bits: `MAX_BIT` 31, the masks unknown, dead,
+    quit, start, match from bit 31 down, `MAX = MASK_MATCH - 1` (2^27 - 1). `new` fails above
+    `MAX` with `LazyStateIDError`, whose text is Rust's.
+  - `BuildError` (four kinds), `StartError` (three) and `CacheError` with Rust's `Display`
+    texts. `StartError` is the lazy DFA's own type: its `Cache` kind is not in
+    `Dfa/Automaton.lean`'s `StartError`.
+  - `Config` fields are `Option`s with Rust's defaults, as `Dense.Config` (P16.1):
+    `match_kind` leftmost-first, `pre` none, `starts_for_each_pattern` false, `byte_classes`
+    true, `unicode_word_boundary` false, no quit bytes, `specialize_start_states` false
+    (the `prefilter` setter turns it on when it was unset and a prefilter is given, `:3091`),
+    `cache_capacity` 2 MiB, `skip_cache_capacity_check` false, `minimum_cache_clear_count`
+    and `minimum_bytes_per_state` none. `pre` holds a `Util.Prefilter` (P12.5).
+  - `build_from_nfa` in Rust's order: the quit set (every byte from 0x80 when the NFA has a
+    Unicode word boundary and the heuristic is on; an error when it is off and the set does
+    not cover them), the byte classes with the quit set added (`ByteClassSet.addSet`), the
+    minimum cache capacity against the configured one (an error, or the minimum under
+    `skip_cache_capacity_check`), `minimum_lazy_state_id`, `stride2`, the `StartByteMap`.
+  - `minimum_cache_capacity` is Rust's sum exactly. Its sizes are constants of the 64-bit
+    reference build, named in the module: a `LazyStateID` and an NFA `StateID` are 4 bytes,
+    a `State` (`Arc<[u8]>`) is 16.
+  - `Builder.build` and `build_many` compile with captures off (`:4021-4035`), through
+    `syntax` and `thompson` as `Dense.Builder` has them.
+- Oracle: feature `hybrid` for regex-automata in `tools/oracle/Cargo.toml` (it adds no crate:
+  the feature is `alloc` and `nfa-thompson`), and a subcommand `hybrid`. A corpus line has
+  options and tab-separated patterns, as `dfa-corpus.txt`: `all`, `each`, `noclasses`, `uwb`,
+  `specialize`, `reverse`, `quit=<byte>`, `lineterm=<byte>`, `utf8=false`, `cap=<n>`,
+  `skipcheck`. The record has `stride2`, the number of byte classes, the quit bytes,
+  `get_minimum_cache_capacity`, and the build error's text when there is one. Corpus
+  `scripts/hybrid-corpus.txt`, written by hand; golden file `testdata/golden/hybrid.jsonl`.
+- Done when: `lake test -- automata-hybrid` (new suite, `Tests/AutomataHybrid.lean`) passes
+  with 0 failed and
+  - at least 60 corpus lines agree with their records in every field, among them: an empty
+    pattern list; one, three and 100 patterns with and without `each`; `noclasses`; `reverse`;
+    `\b` with `uwb` and with `quit` on every byte from 0x80; a large Unicode class; at least
+    4 lines whose build fails with the capacity error (its text carries both numbers) and 2
+    with the Unicode word boundary error; `cap=0 skipcheck`;
+  - `LazyStateID`: each tag set and read back, `new` at `MAX` and `MAX + 1`, and the error
+    text; `unicode_word_implicitly_works`'s configuration builds.
+
+### P17.2 `[ ]` Lazy DFA: the cache, start states, transitions, clearing
+- Depends on: P17.1, P15.8
+- Rust: `hybrid/dfa.rs`: `next_state` (`:1215`), `next_state_untagged` (`:1343`),
+  `next_eoi_state` (`:1506`), `start_state` (`:1554`), `start_state_forward` (`:1593`),
+  `start_state_reverse` (`:1630`), `match_len` (`:1716`), `match_pattern` (`:1741`), `Cache`
+  (`:1777`, `new` `:1875`, `reset` `:1940`, `search_start`/`_update`/`_finish` `:1954-1990`,
+  `search_total_len`, `clear_count`, `memory_usage` `:2021`), `SearchProgress` (`:2048`),
+  `Lazy` (`:2081-2675`, every method), `LazyRef` (`:2677-2816`), `StateSaver` (`:2819`),
+  `DFA::create_cache` and `reset_cache` (`:298`, `:346`)
+- Lean: the rest of `Hybrid/Dfa.lean`.
+  - `Cache` is a structure; what Rust does through `&mut Cache` runs in `StateM Cache`, as
+    the PikeVM's cache does. `Lazy` and `LazyRef` are not types: their methods are functions
+    of the DFA in that monad (`LazyRef`'s are pure functions of the DFA and the cache).
+  - `trans` and `starts` are arrays of `LazyStateID`; `states` an array of `State`;
+    `states_to_id` a `Std.HashMap State LazyStateID` (only looked up, never iterated, as in
+    `Dfa/Determinize.lean`). The scratch builder is not kept: `Util/Determinize.lean`'s
+    `next` takes a fresh `StateBuilderEmpty` (its `ponytail:` note stands).
+  - The order of everything that numbers states is Rust's: the three sentinels, then states
+    in the order searches reach them; an ID is `trans.size` when its state is added; the
+    quit transitions are written when a state is added (`:2313-2318`), not for a sentinel.
+  - `start_state` checks the look-behind byte against the quit set before anything else
+    (`:1564-1566`). The start configuration comes from `Util/Start.lean`'s
+    `fromInputForward`/`fromInputReverse`, which already honour `Input.haystackStart`
+    (P12.8b, P12R.3).
+  - `memory_usage` is Rust's sum with the sizes of P17.1. One term is approximate (D-031):
+    Rust adds `stack.capacity()` times 4, the port's stack is empty between calls and adds
+    0 (`ponytail:`). The scratch builder's term is 0 in Rust too whenever the sum is
+    compared with the capacity, because the builder is taken out of the cache first
+    (`get_state_builder`, `:2655`). So the port's cache may clear a few states later than
+    Rust's at the same capacity; nothing else differs.
+  - `try_clear_cache`'s decision (`:2360-2434`) and `clear_cache`'s bookkeeping
+    (`clear_count`, `bytes_searched`, `progress.start`) are ported as written, the saved
+    state included; the `trace!` lines are not.
+- Oracle: `hybrid` gains `walk` records. A walk line adds a direction, an anchored mode
+  (`no`, `yes`, a pattern index), a span and a haystack in hex to a P17.1 line. The record is
+  the start state's ID and the ID after each byte of the span (`next_state`) and after the
+  end of input (`next_eoi_state`), as raw `u32` values with their tags, then, for each match
+  state on the way, `match_len` and its patterns; or the start error's text. Each line starts
+  on a new cache, so IDs depend only on the line; a line may chain a second haystack
+  (`then=<hex>`) walked on the same cache, and `reset` between the two.
+- Done when: `lake test -- automata-hybrid` passes with 0 failed and
+  - at least 150 walk records at the default capacity agree ID for ID: the patterns of
+    P16.1's lines that the lazy DFA builds, forward and reverse; every `Start` configuration
+    (the look-behind byte a word byte, `\n`, `\r`, a custom line terminator, none); `each`
+    with an anchored pattern, and a pattern index out of range (the dead ID); `specialize`
+    (start IDs tagged); `quit` (the quit ID on the byte, and the start error when the
+    look-behind byte is a quit byte); a window (`Input.haystackStart` at the span's start:
+    the start state is the one of an empty look-behind);
+  - at least 20 walks at `cap=0 skipcheck` (the cache clears): at every position the port
+    and the record agree on whether the state is a match, dead or quit state and on its
+    patterns, and both cleared at least once (the IDs and the clear counts are not compared:
+    D-031);
+  - the doc examples of `next_state`, `next_eoi_state`, `match_len`/`match_pattern` and
+    `specialize_start_states` (`:1186-1210`, `:1475-1501`, `:1662-1711`, `:3424-3461`) hold;
+    at least 10 chained records agree ID for ID in both walks (the second walk reuses the
+    first's states and transitions), and at least 4 with `reset` give the second walk the
+    IDs of a new cache.
+
+### P17.3 `[ ]` Lazy DFA: the forward and reverse searches
+- Depends on: P17.2, P12.5 (prefilters)
+- Rust: `hybrid/search.rs`: `find_fwd` (`:13`), `find_fwd_imp` (`:50`), `find_rev` (`:296`),
+  `find_rev_imp` (`:312`), `init_fwd`, `init_rev`, `eoi_fwd`, `eoi_rev` (`:667-763`),
+  `prefilter_restart` (`:787`), `gave_up` (`:800`); `hybrid/dfa.rs`: `try_search_fwd`
+  (`:589`), `try_search_rev` (`:790`); the test `heuristic_unicode_reverse` (`:4416`);
+  `tests/hybrid/api.rs`
+- Lean: `Hybrid/Search.lean`, and the two `try_search_*` in `Hybrid/Dfa.lean` (they call
+  `Util/Empty.lean`'s `skipSplitsFwd`/`Rev` as `Dfa/Search.lean` does).
+  - One transition per iteration in place of Rust's loop unrolled four times, as
+    `Dfa/Search.lean` (P15.4): the states visited and the result are the same. The search
+    progress is not: Rust calls `search_update` only before a `next_state` that leaves the
+    unrolled loop (the tagged branch and the unknown branch), so the port calls it exactly
+    there (before each call of `next_state`, never in the step that only reads the table),
+    and `search_start` and `search_finish` where Rust does. `try_clear_cache` reads these
+    numbers.
+  - The step that only reads `trans` does not write the cache: read the table from the
+    cache's value and enter `StateM` for `next_state` alone, so that a search over known
+    transitions allocates nothing.
+  - The prefilter branches are ported (`:72-84`, `:233-262`): the prefilter runs once before
+    the loop and again each time the search is in a start state (IDs tagged as start states
+    only under `specialize_start_states`), with `prefilter_restart` when the NFA has
+    look-around in its prefix (`look_set_prefix_any`), and only if the prefilter moved the
+    position forward. An anchored search has no prefilter.
+  - `eoi_rev` and the reverse start honour `Input.haystackStart` as `Dfa/Search.lean` does
+    since P12R.3: the end of input is the window's start, and the quit offsets are positions
+    in the backing array.
+  - Errors: a `CacheError` from `next_state` becomes `MatchError.gaveUp` at the current
+    position; a quit state becomes `MatchError.quit` with the byte and its offset.
+- Done when: `lake test -- automata-hybrid` passes with 0 failed and
+  - `quit_fwd` (its first assertion; the second is an overlapping search), `quit_rev` and
+    `unicode_word_implicitly_works` of `tests/hybrid/api.rs` and `heuristic_unicode_reverse`
+    of `dfa.rs` are ported; `too_many_cache_resets_cause_quit` is ported with its four
+    searches and its `reset` (not its overlapping assertion): each gives up, the second
+    search of `a`s gives up where the first did, and the offsets are Rust's 24, 2, 26 and
+    13. An offset that differs has to be traced to the stack-capacity term of P17.2 (print
+    both memory counts through the oracle), and is then recorded in D-031 with them; the
+    test's own comment says the offsets are no API guarantee (`api.rs:9-23`);
+  - the doc examples of `try_search_fwd` and `try_search_rev` (`:486-584`, `:643-785`), of
+    `unicode_word_boundary` and `quit` (`:3244-3290`, `:3341-3365`), of `cache_capacity`
+    (`\p{L}{1000}`: a build error at the default capacity, a match at 100 MB; `:3493-3519`)
+    and of `minimum_cache_clear_count` (`:3608-3680`) hold;
+  - for every line of `scripts/dfa-corpus.txt` that both engines build, and at least 12
+    haystacks each (the ones of `dfa-search-corpus.py`), `try_search_fwd` and
+    `try_search_rev` of the lazy DFA equal those of the dense DFA of the same options
+    (P16.1, an in-tree oracle), result or error text, over the whole haystack, every start
+    to the end, 0 to every end, anchored and not, earliest and not; the same again with a
+    window; and at `cap=0 skipcheck` the results still agree;
+  - with a prefilter from the pattern's prefix literals (`Prefilter.prefixes`) and
+    `specialize_start_states`, the forward search equals the search without one on at least
+    30 patterns, 6 of them with look-around in the prefix (`\bfoo`, `(?m)^foo`).
+
+### P17.4 `[ ]` Lazy DFA: the two-DFA regex and the regex suite
+- Depends on: P17.3, P14.1
+- Rust: `hybrid/regex.rs` (all, 250 code lines); `tests/hybrid/suite.rs`
+- Lean: `Hybrid/Regex.lean`: `Regex` (`forward`, `reverse`), its `Cache` (two lazy caches),
+  `Builder` (`build_many` as `:788-805`: the reverse DFA with `MatchKind.all`, no prefilter,
+  start states not specialised, from the reverse NFA; `build_from_dfas`; `syntax`,
+  `thompson`, `dfa`), `try_search` (`:442-505`, with its two early returns: an empty match
+  at the search's start, and an anchored search), `is_match`, `find`, `find_iter` over
+  `Util/Iter.lean`, `reset_cache`, `pattern_len`. Searches run in `StateM Cache`.
+- Regex suite: `Tests/RegexSuite.lean` gets one engine per Rust test, named `hybrid-<test>`
+  and built as `tests/hybrid/suite.rs` builds it (`configure_regex_builder`, `:244-267`:
+  the test's match kind and `unicode_word_boundary` on; expansions `is_match` and `find`):
+  `hybrid-default`, `hybrid-prefilter` (a prefilter from the prefix literals, `:37-60`),
+  `hybrid-starts_for_each_pattern`, `hybrid-specialize_start_states`,
+  `hybrid-no_byte_classes`, `hybrid-no_cache_clearing` (`minimum_cache_clear_count` 0: a
+  clear is a failure) and `hybrid-min_cache_capacity` (`cache_capacity` 0 with
+  `skip_cache_capacity_check`: the engine that clears and saves states). Each compiled regex
+  keeps one cache for all its searches, as the Rust `compiler` does (`:164-192`); a new
+  cache per search would never run a cached transition. Skips, each counted: overlapping
+  tests and the `which` expansion (as for the PikeVM), a test with a Unicode word boundary
+  on a haystack that is not ASCII (`:176-182`), and
+  `expensive/regression-many-repeat-no-stack-overflow` for every engine but
+  `hybrid-min_cache_capacity` (Rust's blacklist: it exceeds the default capacity). Not
+  ported: `nfa_shrink` (`range_trie.rs`, D-024).
+- Done when: `lake test -- regex` passes with 0 failed for the seven engines, each running
+  at least 1,000 tests, the counts in PROGRESS.md, and a test left out for run time named
+  there; `automata-hybrid` passes with the doc examples of `hybrid/mod.rs` (`:23-63`) and of
+  `Regex::is_match`, `find`, `find_iter`, `try_search` and `Cache::reset`; for 200 fixed-seed
+  pairs of a pattern and a haystack, `Hybrid.Regex.find_iter` equals the PikeVM's
+  `find_iter` or fails with a quit or give-up error, and at least 150 of them do not fail.
+
+### P17.5 `[ ]` `meta`: the lazy DFA in `Core`
+- Depends on: P17.4
+- Rust: `meta/wrappers.rs`: `Hybrid`, `HybridEngine` (`:509-750`: `new` `:547-624`,
+  `try_search`, `try_search_half_fwd`, `try_search_half_rev`), `HybridCache` (`:753-797`);
+  `meta/strategy.rs`: `Core` (`:443-453`, `new` `:455-548`, `try_search_mayfail` `:550`,
+  `create_cache` `:673`, `reset_cache` `:685`, `search` `:706`, `search_half` `:733`,
+  `is_match` `:765`, `search_slots` `:796-861`); `meta/error.rs`: `RetryFailError` and its
+  `From<MatchError>`; `meta/regex.rs`: `Cache` (`:2357`)
+- Lean: `Meta/Strategy.lean`, `Meta/Error.lean`; the doc comments of `hybrid`,
+  `hybridCacheCapacity` and `byteClasses` in `RegexAutomata/Api.lean` (they stop saying
+  "ignored"; no field or signature changes).
+  - `Core` gains `hybrid : Option Hybrid.Regex`, built when `info.config.hybrid` with the
+    configuration of `wrappers.rs:558-587`: the regex's match kind, `Core`'s prefilter,
+    `starts_for_each_pattern`, the configured `byte_classes`, `unicode_word_boundary`,
+    `specialize_start_states` when there is a prefilter, `cache_capacity` from
+    `hybridCacheCapacity`, no skipping of the capacity check, `minimum_cache_clear_count` 3,
+    `minimum_bytes_per_state` 10; the reverse DFA with `MatchKind.all`, no prefilter, start
+    states not specialised. A build error gives `none` (`:588-612`).
+  - `Meta.Cache` gains `hybrid : Option Hybrid.Regex.Cache`; `createCache` and `resetCache`
+    as Rust; `Pre`'s cache has none.
+  - `search`, `search_half` and `is_match` try the lazy DFA and run the `*Nofail` search on a
+    quit or a give-up (`RetryFailError`); the other two `MatchError` kinds cannot occur
+    (`-- unreachable:` as Rust). `search_slots`: without explicit groups asked, `search`;
+    else `try_search_mayfail`, then the `*Nofail` capture search on the match's span,
+    anchored to its pattern (`:850-857`).
+  - Not ported (D-031): `wrappers::DFA`, so the lazy DFA also serves the small regexes rg
+    gives a dense DFA (`Core::new` skips the lazy DFA when a dense one was built, `strategy.rs:526-531`);
+    `try_which_overlapping_matches`. grep-regex and globset already pass their capacities
+    (`GrepRegex/Config.lean:90`, `Globset/Glob.lean:412`).
+  - The cache is still made anew by every search without `With` (`Meta/Regex.lean`), so a
+    lazy DFA built by one search is gone at the next: PR-12 and P17.6. Session 149 measured
+    what that leaves (D-031): a scan of `one.txt` on one cache 0.16 s, on a cache dropped
+    every 64 KiB 0.27 s, dropped every 20 bytes 28.9 s (five-word pattern, 7,945 NFA states).
+    If a bench case is slower than before for that reason, the allowed measures are, in this
+    order: create the reverse DFA's cache at its first use; create the lazy caches at the
+    first use of the lazy DFA. Log the reason (rule 5). A threshold on the haystack's length
+    is not in the reference: it needs a proposal.
+- Done when:
+  - `lake test` passes with 0 failed: the `meta` engine of the regex suite and
+    `automata-meta` now run through the lazy DFA, and a new check in `automata-meta` compares
+    `search`, `search_half`, `is_match` and `search_captures` with `hybrid` on and off on at
+    least 300 fixed-seed pairs, among them patterns with a Unicode word boundary on
+    haystacks that are not ASCII (the quit path), a capacity of 0 (no lazy DFA) and windows;
+  - `scripts/difftest.sh` passes with 0 failed and no case file changed except additions:
+    `--dfa-size-limit` with a value below the minimum capacity, one a little above it for
+    a pattern whose DFA does not fit (the cache clears; the minimum is in P17.1's records),
+    and `-w` on a file that is not ASCII; SCOPE.md's `--dfa-size-limit` row says what the flag does now;
+  - `scripts/bench.sh -n 3 -t 300`, every case `ok`, against the binary of the commit before:
+    `one_no_literal` at most 1.0 s (2.71), `tree_no_literal` at most 1.2 s (2.86),
+    `tree_unicode_greek` at most 0.8 s (1.37); no case more than 10% slower, or 5 ms for a
+    case under 50 ms (the prefilter cases, `one_every_line`, `one_dense`,
+    `one_dense_captures`, `one_unicode_boundary` and the `walk_*` cases are the ones at
+    risk). If the rule cannot be met with the measures above, the task is not done: log
+    the cases with their profiles and ask, as an open question in DECISIONS.md, whether
+    P17.6 comes first;
+  - PROGRESS.md has the matrix before and after, and the Performance note "No selective
+    literal" is updated; D-006 says what `meta` runs.
+
+### P17.6 `[ ]` A lazy DFA cache that outlives one search (PR-12)
+- Depends on: P17.5, and the user's answer to Q-20. Blocked until then.
+- What it is for: Rust keeps `meta`'s caches in a pool inside the regex
+  (`meta/regex.rs:251`, `CachePool`), so the lazy DFA a search builds serves the next search,
+  the next line and the next file. The port's `Matcher` methods and `Meta.Regex`'s plain
+  searches are pure and start from an empty cache (`Meta/Regex.lean`, "Searches on a fresh
+  cache"; Performance note "A new cache per `meta` search").
+- Under PR-12 option A (recommended): the matcher's cache is threaded through the searcher
+  and the printers. The contract changes are PR-12's list: `Matcher` (a cache type and
+  `newCache`; the searching methods take and return it), `Searcher/Api.lean` and
+  `Printer/Api.lean` (the search of one file takes the cache and returns it), and
+  `Core/Search.lean`'s worker keeps it from file to file. `RegexMatcher`'s cache is
+  `Meta.Cache`, used through the `*With` searches that exist. A matcher without state uses
+  `Unit`.
+- Done when (option A): every suite and the difftests pass unchanged; a test that a second
+  search of the same matcher on the returned cache computes no transition the first one
+  did (count `Hybrid.Cache.states`), for the searcher's fast path, the slow path, the
+  multi-line path and a printer; `bench.sh -n 3 -t 300`: `one_no_literal` at most 0.6 s,
+  `tree_no_literal` at most 0.7 s, no case slower than after P17.5 by the rule there; the
+  Performance note "A new cache per `meta` search" is closed or says what is left.
+- Under option B (no change): close this task as not planned and record the numbers of
+  P17.5 as the standing cost.
 
 
 ## Phase 13: proofs
