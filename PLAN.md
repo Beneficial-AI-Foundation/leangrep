@@ -4261,8 +4261,9 @@ How the reference works, which the tasks follow:
   the ID space is used up, the cache is cleared (`try_clear_cache`, `:2360`; `clear_cache`,
   `:2457`): all tables emptied, the sentinels added again, and the state the search stands
   in added back under a new ID (`StateSaver`, `:2819`). With `minimum_cache_clear_count`
-  set, a clear beyond that count fails with a `CacheError` when fewer than
-  `minimum_bytes_per_state` bytes were searched per state since the last clear; the search
+  set and the count already reached, a clear fails if no efficiency threshold is configured
+  or if bytes searched since the last clear are below the configured threshold times the
+  current state count; the search
   then returns `MatchError::gave_up`. The bytes searched come from `search_start`,
   `search_update` and `search_finish` (`:1954-1990`), which the search loop calls.
 - The search (`hybrid/search.rs`) is the dense DFA's (P15.4) with a cache: `find_fwd` and
@@ -4325,19 +4326,27 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
   the feature is `alloc` and `nfa-thompson`), and a subcommand `hybrid`. A corpus line has
   options and tab-separated patterns, as `dfa-corpus.txt`: `all`, `each`, `noclasses`, `uwb`,
   `specialize`, `reverse`, `quit=<byte>`, `lineterm=<byte>`, `utf8=false`, `cap=<n>`,
-  `skipcheck`. The record has what the reference's public API gives (`reference/` is
-  read-only): from `DFA::byte_classes()` its `stride2`, its `alphabet_len` and the class of
-  each of the 256 bytes (the quit set is a private field: its bytes show as classes of
-  their own here, and as quit states in P17.2's walks), `Config::get_minimum_cache_capacity`
-  for the NFA, and the build error's `Display` when there is one. Corpus
-  `scripts/hybrid-corpus.txt`, written by hand; golden file `testdata/golden/hybrid.jsonl`.
+  `skipcheck`. Accept repeated quit bytes and the inclusive hex range `quit=0x80..0xFF`.
+  Generate records through the public API in the read-only reference, using the same NFA
+  for the minimum-capacity query and the build. Record one of three outcomes:
+
+  | Outcome | Golden fields |
+  |---|---|
+  | Build succeeds | Computed minimum, stride2, alphabet length, all 256 byte classes |
+  | Build fails after the minimum is available | Computed minimum and build error text |
+  | Quit-set configuration prevents computing the minimum | Minimum-query error and build error text |
+
+  Check that quit bytes are separated from ordinary bytes. Adjacent quit bytes can share a
+  class. Use `scripts/hybrid-corpus.txt` and `testdata/golden/hybrid.jsonl`.
 - Done when: `lake test -- automata-hybrid` (new suite, `Tests/AutomataHybrid.lean`) passes
   with 0 failed and
   - at least 60 corpus lines agree with their records in every field, among them: an empty
     pattern list; one, three and 100 patterns with and without `each`; `noclasses`; `reverse`;
     `\b` with `uwb` and with `quit` on every byte from 0x80; a large Unicode class; at least
     4 lines whose build fails with the capacity error (its text carries both numbers) and 2
-    with the Unicode word boundary error; `cap=0 skipcheck`;
+    with the Unicode word boundary error; `cap=0 skipcheck`. For one fixed NFA, run at its
+    computed minimum and one byte below, each with and without `skipcheck`. Only the
+    below-minimum build with checking enabled fails;
   - `LazyStateID`: each tag set and read back, `new` at `MAX` and `MAX + 1`, and the error
     text; `unicode_word_implicitly_works`'s configuration builds.
 
@@ -4354,6 +4363,13 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
   - `Cache` is a structure; what Rust does through `&mut Cache` runs in `StateM Cache`, as
     the PikeVM's cache does. `Lazy` and `LazyRef` are not types: their methods are functions
     of the DFA in that monad (`LazyRef`'s are pure functions of the DFA and the cache).
+  - Use `ExceptT Error (StateM Cache)` for fallible operations through P17.4. Running one
+    returns `(Except Error Result, Cache)`. Carry that cache through success, quit and
+    give-up, including a failed attempt to insert a transition. The next call observes the
+    states and search progress produced before the error.
+  - In `cache_next_state` save the source if insertion might clear for space or ID exhaustion.
+    Look up the destination before clearing. After insertion recover the saved source ID
+    before writing the transition. A clear may reassign its old offset to a different state.
   - `trans` and `starts` are arrays of `LazyStateID`; `states` an array of `State`;
     `states_to_id` a `Std.HashMap State LazyStateID` (only looked up, never iterated, as in
     `Dfa/Determinize.lean`). The scratch builder is not kept: `Util/Determinize.lean`'s
@@ -4370,7 +4386,7 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
     0 (`ponytail:`). The scratch builder's term is 0 in Rust too whenever the sum is
     compared with the capacity, because the builder is taken out of the cache first
     (`get_state_builder`, `:2655`). So the port's cache may clear a few states later than
-    Rust's at the same capacity; nothing else differs.
+    Rust's at the same capacity. Later clear points can change IDs and give-up offsets.
   - `try_clear_cache`'s decision (`:2360-2434`) and `clear_cache`'s bookkeeping
     (`clear_count`, `bytes_searched`, `progress.start`) are ported as written, the saved
     state included; the `trace!` lines are not.
@@ -4400,7 +4416,12 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
     `specialize_start_states` (`:1186-1210`, `:1475-1501`, `:1662-1711`, `:3424-3461`) hold;
     at least 10 chained records agree ID for ID in both walks (the second walk reuses the
     first's states and transitions), and at least 4 with `reset` give the second walk the
-    IDs of a new cache.
+    IDs of a new cache;
+  - force a clear on an unknown edge, revisit the saved source via a fresh walk and take
+    a different outgoing edge. Check its result against Rust. Exercise the companion case
+    where the destination already exists under capacity pressure and the clear count stays
+    fixed. Reset a populated cache onto a DFA with a different stride and pattern count.
+    Compare its start states, transitions, matches and clear count with a fresh cache for it.
 
 ### P17.3 `[ ]` Lazy DFA: the forward and reverse searches
 - Depends on: P17.2, P12.5 (prefilters)
@@ -4409,8 +4430,9 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
   `prefilter_restart` (`:787`), `gave_up` (`:800`); `hybrid/dfa.rs`: `try_search_fwd`
   (`:589`), `try_search_rev` (`:790`); the test `heuristic_unicode_reverse` (`:4416`);
   `tests/hybrid/api.rs`
-- Lean: `Hybrid/Search.lean`, and the two `try_search_*` in `Hybrid/Dfa.lean` (they call
-  `Util/Empty.lean`'s `skipSplitsFwd`/`Rev` as `Dfa/Search.lean` does).
+- Lean: `Hybrid/Search.lean` imports `Hybrid/Dfa.lean` and defines the search loops and
+  both `try_search_*` wrappers in the DFA namespace. The wrappers call
+  `Util/Empty.lean`'s `skipSplitsFwd`/`Rev`. Higher layers import the search module.
   - One transition per iteration in place of Rust's loop unrolled four times, as
     `Dfa/Search.lean` (P15.4): the states visited and the result are the same. The search
     progress is not: Rust calls `search_update` only before a `next_state` that leaves the
@@ -4424,8 +4446,10 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
   - The prefilter branches are ported (`:72-84`, `:233-262`): the prefilter runs once before
     the loop and again each time the search is in a start state (IDs tagged as start states
     only under `specialize_start_states`), with `prefilter_restart` when the NFA has
-    look-around in its prefix (`look_set_prefix_any`), and only if the prefilter moved the
-    position forward. An anchored search has no prefilter.
+    look-around in its prefix (`look_set_prefix_any`). On the initial hit recompute that
+    context-dependent start even if the candidate starts at the current byte. Inside the
+    loop, jump and recompute only when the candidate advances, so a self-loop makes progress.
+    An anchored search has no prefilter.
   - `eoi_rev` and the reverse start honour `Input.haystackStart` as `Dfa/Search.lean` does
     since P12R.3: the end of input is the window's start, and the quit offsets are positions
     in the backing array.
@@ -4435,9 +4459,8 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
   - `quit_fwd` (its first assertion; the second is an overlapping search), `quit_rev` and
     `unicode_word_implicitly_works` of `tests/hybrid/api.rs` and `heuristic_unicode_reverse`
     of `dfa.rs` are ported; `too_many_cache_resets_cause_quit` is ported with its four
-    searches and its `reset` (not its overlapping assertion): each gives up, the second
-    search of `a`s gives up where the first did, and the offsets are Rust's 24, 2, 26 and
-    13. An offset that differs has to be traced to the stack-capacity term of P17.2 (print
+    non-overlapping searches on one cache: ASCII gives up at 24, beta at 2, reset,
+    beta at 26, ASCII at 13. An offset that differs has to be traced to the stack-capacity term of P17.2 (print
     both memory counts through the oracle), and is then recorded in D-031 with them; the
     test's own comment says the offsets are no API guarantee (`api.rs:9-23`);
   - the doc examples of `try_search_fwd` and `try_search_rev` (`:486-584`, `:643-785`), of
@@ -4450,9 +4473,18 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
     (P16.1, an in-tree oracle), result or error text, over the whole haystack, every start
     to the end, 0 to every end, anchored and not, earliest and not; the same again with a
     window; and at `cap=0 skipcheck` the results still agree;
+  - add Rust oracle records from actual forward and reverse searches. Compare a miss, a
+    half-match (pattern ID and offset), or a structured error (kind, byte/mode and offset
+    as applicable). Cover an interior span with context on both sides, an empty span inside
+    a multibyte encoding, and a quit byte just outside each edge. Include a window origin
+    strictly before the span start. Search the corresponding Rust slice with translated span
+    and rebase result/error offsets. At an interior end use the following byte; at an interior
+    start reverse search uses the preceding byte, reporting quit at `start - 1` or give-up
+    at `start`. Exercise both reverse outcomes. A P17.2 walk ending in EOI cannot check this;
   - with a prefilter from the pattern's prefix literals (`Prefilter.prefixes`) and
     `specialize_start_states`, the forward search equals the search without one on at least
-    30 patterns, 6 of them with look-around in the prefix (`\bfoo`, `(?m)^foo`).
+    30 patterns, 6 of them with look-around in the prefix (`\bfoo`, `(?m)^foo`). Exercise an
+    initial candidate at the current byte and an in-loop candidate on a start-state self-loop.
 
 ### P17.4 `[ ]` Lazy DFA: the two-DFA regex and the regex suite
 - Depends on: P17.3, P14.1
@@ -4462,7 +4494,11 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
   start states not specialised, from the reverse NFA; `build_from_dfas`; `syntax`,
   `thompson`, `dfa`), `try_search` (`:442-505`, with its two early returns: an empty match
   at the search's start, and an anchored search), `is_match`, `find`, `find_iter` over
-  `Util/Iter.lean`, `reset_cache`, `pattern_len`. Searches run in `StateM Cache`.
+  `Util/Iter.lean`, `reset_cache`, `pattern_len`. For the reverse search clone the original
+  input, narrow its span to `input.start..end`, anchor with `yes` and set `earliest := false`.
+  Return the forward pattern ID. Expose a fallible iteration step via `Searcher.tryAdvance`
+  with `ExceptT MatchError (StateM Cache)`. A quit or give-up ends iteration with its error
+  and updated cache. Exercise Rust's convenience examples on their successful inputs.
 - Regex suite: `Tests/RegexSuite.lean` gets one engine per Rust test, named `hybrid-<test>`
   and built as `tests/hybrid/suite.rs` builds it (`configure_regex_builder`, `:244-267`:
   the test's match kind and `unicode_word_boundary` on; expansions `is_match` and `find`):
@@ -4471,8 +4507,10 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
   `hybrid-no_byte_classes`, `hybrid-no_cache_clearing` (`minimum_cache_clear_count` 0: a
   clear is a failure) and `hybrid-min_cache_capacity` (`cache_capacity` 0 with
   `skip_cache_capacity_check`: the engine that clears and saves states). Each compiled regex
-  keeps one cache for all its searches, as the Rust `compiler` does (`:164-192`); a new
-  cache per search would never run a cached transition. Skips, each counted: overlapping
+  keeps one cache for all its expansions, as the Rust `compiler` does (`:164-192`).
+  The current `CompiledRegex.compiled` callback is pure. Extend the test runner to run
+  a hybrid test's ordered expansions together, threading one cache through them and
+  returning one outcome per expansion. Keep existing engines on their current callback. Skips, each counted: overlapping
   tests and the `which` expansion (as for the PikeVM), a test with a Unicode word boundary
   on a haystack that is not ASCII (`:176-182`), and
   `expensive/regression-many-repeat-no-stack-overflow` for every engine but
@@ -4481,9 +4519,11 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
 - Done when: `lake test -- regex` passes with 0 failed for the seven engines, each running
   at least 1,000 tests, the counts in PROGRESS.md, and a test left out for run time named
   there; `automata-hybrid` passes with the doc examples of `hybrid/mod.rs` (`:23-63`) and of
-  `Regex::is_match`, `find`, `find_iter`, `try_search` and `Cache::reset`; for 200 fixed-seed
-  pairs of a pattern and a haystack, `Hybrid.Regex.find_iter` equals the PikeVM's
-  `find_iter` or fails with a quit or give-up error, and at least 150 of them do not fail.
+  `Regex::is_match`, `find`, `find_iter`, `try_search` and `Cache::reset`; all 200 fixed-seed pairs built with
+  no quit bytes or give-up policy complete with the PikeVM's leftmost-first match sequence.
+  Separate fallible fixtures assert the exact quit or give-up and the matches yielded before
+  it. Compare earliest search with the Rust hybrid on an ambiguous match start in a nonzero
+  window and on competing patterns. Check both bounds and the winning pattern ID.
 
 ### P17.6 A cache that outlives one search: split into P17.6a and P17.6b (PR-12, accepted as A-22)
 
@@ -4513,7 +4553,9 @@ module's header (rule 5).
     and `newCache : M → Cache`. The six methods that search take the cache and return it
     beside their result: `findAt`, `capturesAt`, `shortestMatchAt`, `findCandidateLine`,
     `findWindow`, `findCandidateLineWindow` (the defaults of the last four pass it on). The
-    methods that only describe the matcher do not change.
+    methods that only describe the matcher do not change. The cache belongs to the matcher
+    value that created it. Recreate it when switching matchers, even of the same type.
+    Return the updated cache beside the `Except` on matcher errors too.
   - The functions built on them (`find`, `tryFindIterAt`, `findIterAt`, `tryCapturesIterAt`,
     `capturesIterAt`, `replace`, `replaceWithCapturesAt`, `isMatchAt`, `isMatch`,
     `shortestMatch` and the variants without `At`) thread it through their loops and return
@@ -4527,15 +4569,17 @@ module's header (rule 5).
     may keep its plain searches.
   - The callers (the searcher's core, `Printer/Util.lean`, the three sinks) are not threaded
     yet: each call site passes `Matcher.newCache` and drops what comes back, marked
-    `-- ponytail: a new cache per call, P17.6b threads it`. So nothing gets faster or
-    slower in this task.
+    `-- ponytail: a new cache per call, P17.6b threads it`. Measure the combined change in P17.6b.
 - Done when: `lake test` passes with 0 failed and no count lower than before;
   `scripts/difftest.sh` passes unchanged; a new test in `matcher` with a counting matcher
   (its cache is the number of searches made on it) checks that `findIter`, `capturesIter`,
   `replace` and `isMatch` each return a cache that counts every search they made; a new test
   in `grep-regex` that a second `findAt` on the cache the first returned gives the same match
-  as on a new cache, for 50 fixed-seed pairs, the fast-line regex included; the number of
-  `ponytail:` markers this task added (`grep -rn 'P17.6b threads it' Leangrep`) is in
+  as on a new cache, for 50 fixed-seed pairs. Separately assert that the fixture built a
+  `fastLineRegex`, then alternate `findCandidateLineWindow`, `findAt` and `capturesAt` on
+  one returned cache, comparing each with a fresh-cache call. Include a candidate that
+  the main regex rejects. Check the counting matcher returns its increment on error.
+  The number of `ponytail:` markers this task added (`grep -rn 'P17.6b threads it' Leangrep`) is in
   PROGRESS.md (P17.6b removes them all).
 
 ### P17.6b `[ ]` The searcher, the printers and the search worker keep the cache
@@ -4558,15 +4602,23 @@ module's header (rule 5).
     The searcher's cache and the sink's are two values (Rust's one pool serves both; the
     `Sink` class has no way to pass one along, and it stays as it is).
   - `Core/Search.lean`: `SearchWorker` holds both caches, made once by `newCache`, and
-    `searchWith` stores what each file's search returns.
+    `searchWith` stores what each file's search returns. Transfer both caches out of the
+    worker before constructing the sink or reader closure. Avoid retaining the original
+    worker, sink or another cache reference across a write, including in the directory
+    driver's error-recovery branch (see the line-buffer ownership note in `Core/Search.lean`).
+    Return a usable worker on a recoverable file error. Where an IO error loses the
+    in-flight cache, recreate that cache for the same matcher. Preserve the existing error,
+    exit status and printer handling for output already drained; never replay that output.
   - Not covered (PR-12): globset's regex strategy, which calls `meta` once per path through
     `Globset/Api.lean`.
 - Done when: `lake test` and `scripts/difftest.sh` pass with 0 failed and no case changed;
   no `ponytail:` marker of P17.6a is left; with the counting matcher of P17.6a, a test for
   each of the fast path, the slow path, the multi-line path and one printer sink that the
-  cache handed back counts every search of the run, and that a second file searched by the
-  same worker starts from the first file's cache; `scripts/bench.sh -n 3 -t 300`, every
-  case `ok`, against the commit before P17.6a: no case more than 10% slower, or 5 ms for a
+  cache handed back counts every search of the run. Test the concrete worker with its real
+  `RegexMatcher` on successive files. Inject a recoverable read error after output has been
+  drained between two successful files. Check output order, error reporting, exit status
+  and the next file's matches. Verify DFA reuse and copying under growth in P17.5.
+  Run `scripts/bench.sh -n 3 -t 300`, every case `ok`, against the commit before P17.6a: no case more than 10% slower, or 5 ms for a
   case under 50 ms; the matrix in PROGRESS.md; the Performance note "A new cache per `meta`
   search" closed or saying what is left.
 
@@ -4591,18 +4643,21 @@ module's header (rule 5).
   - `Meta.Cache` gains `hybrid : Option Hybrid.Regex.Cache`; `createCache` and `resetCache`
     as Rust; `Pre`'s cache has none.
   - `search`, `search_half` and `is_match` try the lazy DFA and run the `*Nofail` search on a
-    quit or a give-up (`RetryFailError`); the other two `MatchError` kinds cannot occur
-    (`-- unreachable:` as Rust). `search_slots`: without explicit groups asked, `search`;
-    else `try_search_mayfail`, then the `*Nofail` capture search on the match's span,
-    anchored to its pattern (`:850-857`).
+    quit or a give-up (`RetryFailError`) using the original input and the updated cache.
+    Half searches and existence checks use only the forward cache. The other two
+    `MatchError` kinds cannot occur here (`-- unreachable:` as Rust). `search_slots`: without explicit groups asked, `search`;
+    otherwise distinguish all four outcomes of `try_search_mayfail`. An absent engine or
+    retryable failure runs capture search on the original input. A definitive miss returns
+    immediately. On a match, clone the input, narrow its span to the match and anchor the
+    capture search to the winning pattern, preserving the backing bytes and window origin.
   - Not ported (D-031): `wrappers::DFA`, so the lazy DFA also serves the small regexes rg
     gives a dense DFA (`Core::new` skips the lazy DFA when a dense one was built, `strategy.rs:526-531`);
     `try_which_overlapping_matches`. grep-regex and globset already pass their capacities
     (`GrepRegex/Config.lean:90`, `Globset/Glob.lean:412`).
   - Whose cache it is. Since P17.6b the searcher and the printers keep `RegexMatcher`'s
-    `Meta.Cache` from call to call and from file to file, so the lazy DFA's tables grow once
-    per worker (D-031: 0.16 s for a scan of `one.txt` on a kept cache, 28.9 s on one
-    dropped at every line). `Meta.Regex`'s plain searches still make a new cache
+    `Meta.Cache` from call to call and from file to file, each with its own forward and reverse
+    tables where hybrid was built. D-031 measured a bare transition walk on `one.txt`
+    (0.16 s kept, 28.9 s dropped every line); the CLI targets below include match handling. `Meta.Regex`'s plain searches still make a new cache
     (`Meta/Regex.lean`); their callers are tests and globset, which searches one regex per
     path. If a `walk_*` bench case is slower for that reason, globset builds its regexes
     with `hybrid` off (`Globset/Glob.lean:412`), a recorded difference from rg, whose
@@ -4616,18 +4671,39 @@ module's header (rule 5).
     haystacks that are not ASCII (the quit path), a capacity of 0 (no lazy DFA) and windows;
   - `scripts/difftest.sh` passes with 0 failed and no case file changed except additions:
     `--dfa-size-limit` with a value below the minimum capacity, one a little above it for
-    a pattern whose DFA does not fit (the cache clears; the minimum is in P17.1's records),
-    and `-w` on a file that is not ASCII; SCOPE.md's `--dfa-size-limit` row says what the flag does now;
-  - `scripts/bench.sh -n 3 -t 300`, every case `ok`, against the binary of the commit before:
+    a pattern and haystack that force cache clearing,
+    and `-w` on a file that is not ASCII. Derive the boundary from the actual grep-regex
+    configuration and both NFA minima. Confirm the build and clear outcomes in the engine
+    tests. Update SCOPE.md to describe the capacity per lazy DFA cache. For the port's
+    supported Core searches, changing capacity preserves CLI results through fallback.
+    Retain D-022's documented differences in rg strategies and visible match bounds;
+  - `scripts/bench.sh -n 3 -t 300`, every case `ok`. Compare on the same machine and
+    corpus with both the binary before P17.5 and the baseline before P17.6a:
     `one_no_literal` at most 0.8 s (2.71), `tree_no_literal` at most 0.9 s (2.86),
     `tree_unicode_greek` at most 0.8 s (1.37) (session 147 timed a dense DFA's search loop
     at 0.43 to 0.48 s on `one.txt`; the lazy one should be near it); no case more than 10%
     slower, or 5 ms for a case under 50 ms (the prefilter cases, `one_every_line`,
     `one_dense`, `one_dense_captures`, `one_unicode_boundary` and the `walk_*` cases are the
-    ones at risk). If the rule cannot be met with the measure above, the task is not done:
-    log the cases with their profiles and ask, as an open question in DECISIONS.md;
-  - a test that a second search of one `RegexMatcher` on the returned cache adds no state
-    to the lazy DFA that the first one built (count its states);
+    ones at risk). Record binary hashes, raw timings and best-of-three for each. If the
+    verdict depends on which repeat is used, or a walk case would trigger disabling hybrid
+    for globset, rerun that case in three paired batches, alternating binary order. Use the
+    median of the three batch bests per binary for that decision and confirm the cause with
+    a profile before changing globset. If the rule cannot be met, leave P17.5 open and
+    record the cases and profiles in DECISIONS.md for a decision;
+  - use test-only observations of dispatch and cache activity. Require a successful hybrid
+    build, positive transition misses on the first search, and zero misses on an identical
+    search using the returned matcher cache, with enough capacity for zero clears. Observe
+    a capacity refusal, a successful clear, a quit and a give-up. Force a forward failure
+    and a reverse failure after forward success; observe the PikeVM retry on the original
+    input and compare its answer with hybrid disabled. For captures, cover all four outcomes
+    above, including competing patterns and a boundary assertion that would change on a
+    sliced haystack. Assert half-search and is-match leave the reverse cache untouched;
+  - profile a real worker with warmed tables across many short files that introduce new
+    transitions. Check the first miss in each file for whole-table copying. Record peak RSS
+    and table occupancy (states, transitions and clears per active cache) under forced growth,
+    including a printer doing match searches. Distinguish searcher and sink, forward and
+    reverse, and the optional candidate regex. The Rust-compatible capacity calculation
+    controls eviction; total worker memory also depends on Lean storage and retained tables;
   - PROGRESS.md has the matrix before and after, and the Performance note "No selective
     literal" is updated; D-006 says what `meta` runs.
 
