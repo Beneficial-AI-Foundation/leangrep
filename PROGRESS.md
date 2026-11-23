@@ -8188,6 +8188,9 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   (0.27 s measured, 1.0 s asked) and P17.5 may find them wrong in either direction.
 - Stubs: none. Performance notes: two updated (above).
 - Open questions: Q-20 (PR-12: thread the matcher's cache through the searcher and the
-  printers, or keep a cache per call). Q-19 is still open; nothing waits on it.
+  printers, or keep a cache per call). P17.5 probably waits on it: a cache per call is
+  expected to slow `one_every_line` (797,435 calls on `Core`) and `one_surrounding_words`
+  (3,853 candidate lines), and P17.5 may not slow a case. Q-19 is still open; nothing
+  waits on it.
 - Next: **P17.1** (lazy DFA: state IDs, errors, configuration, the builder), then P17.2 to
-  P17.5 in order. P17.6 waits for Q-20.
+  P17.4 in order. Then, by Q-20's answer: P17.6 and P17.5 (option A), or P17.5 (option B).

@@ -1272,8 +1272,11 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   are long (the searcher's fast path makes one per buffer and one per matching line: 17
   lines match the five-word pattern, 2,897 match `\p{Greek}`), and costs up to 37 µs a call
   when they are short, more than the PikeVM's whole search of the same bytes (2.7 s for the
-  file). P17.5 wires the lazy DFA with a cache per call and guards the cases that make
-  short calls; P17.6 is the cache that outlives a call, and waits for Q-20.
+  file). The bench has such cases: `one_every_line` (`-c ''`: no prefilter is built for an
+  empty needle, so it runs on `Core`, one call per line, 797,435 of them) and
+  `one_surrounding_words` (3,853 lines hold `Error` and are confirmed one by one). P17.5
+  wires the lazy DFA with a cache per call and may not make a case slower; P17.6 is the
+  cache that outlives a call, waits for Q-20, and under option A comes first.
 - **PR-11's figures are replaced by these.** Its "about 0.5 s" came from one scan of a dense
   DFA built beforehand; its "no `Api.lean` change" holds for a cache per call only.
 - **`Api.lean` files.** P17.1 to P17.5 change none (P17.5 edits three doc comments in
@@ -1425,8 +1428,8 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     tested instead (D-031).
   - P17.6 (a cache that outlives one search) is added beyond the request, because the
     measurements say the port needs it for what Rust's cache pool gives; it changes
-    contracts, so it is a proposal (PR-12) and a question (Q-20), and nothing else waits
-    for it.
+    contracts, so it is a proposal (PR-12) and a question (Q-20). P17.1 to P17.4 do not
+    wait for the answer; P17.5 probably does (PLAN.md Phase 17, "Order").
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -1516,8 +1519,9 @@ short ones.
   its own pure contract (`walk_ignore_rules`, 2.9 s); it would need the same treatment in
   `Globset/Api.lean`.
 - Touches D-005 (the pure core stays pure under A and B), the contracts listed, and the
-  Performance note "A new cache per `meta` search". It can be answered now or after P17.5
-  has its numbers.
+  Performance note "A new cache per `meta` search". Option A needs nothing from Phase 17
+  (it threads the `Meta.Cache` that exists, the PikeVM's tables today), so it can be done
+  before the lazy DFA is put into `meta`, and then P17.5 is measured on kept caches.
 
 ### Open questions for the user
 
@@ -1534,8 +1538,10 @@ the answer.` Numbering continues from Q-20.
   searcher and the printers (PR-12 option A: the `Matcher` class, `Searcher/Api.lean` and
   `Printer/Api.lean` change, 2 to 3 sessions), so that a lazy DFA built by one search serves
   the next as rg's cache pool does? Or should every search keep starting from an empty cache
-  (option B)? P17.1 to P17.5 do not wait for the answer; P17.6 does, and the answer can wait
-  for P17.5's numbers.
+  (option B)? P17.1 to P17.4 do not wait for the answer. P17.5 (the lazy DFA in `meta`)
+  probably does: with a cache per call, the cases that make one short call per line are
+  expected to get slower (`one_every_line`, `one_surrounding_words`; D-031's table), and
+  P17.5 may not make a case slower. Under A, P17.6 runs before P17.5.
 
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20.)

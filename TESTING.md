@@ -494,13 +494,16 @@ The lazy DFA (`hybrid/`) is checked four ways, one per task:
   subcommand `hybrid` fed by `scripts/hybrid-corpus.txt` (written by hand, new lines at the
   end, as `dfa-corpus.txt`). The oracle's regex-automata features gain `hybrid`, which adds no
   crate. Two kinds of record:
-  - build records (P17.1): a line of options and tab-separated patterns gives `stride2`, the
-    number of byte classes, the quit bytes, `Config::get_minimum_cache_capacity`, or the build
-    error's `Display`;
+  - build records (P17.1): a line of options and tab-separated patterns gives, from
+    `DFA::byte_classes()`, `stride2`, `alphabet_len` and the class of each byte, then
+    `Config::get_minimum_cache_capacity`, or the build error's `Display`. Only the public
+    API is used (`reference/` is read-only), so the quit set, a private field, is seen
+    through the classes and the walks;
   - walk records (P17.2): a build line with a direction, an anchored mode, a span and a
     haystack gives the start state's `LazyStateID` and the ID after every byte and after the
-    end of input, as raw `u32` values with their tag bits, and each match state's patterns;
-    or the start error's `Display`. A walk starts on a new cache; a line may chain a second
+    end of input, as the derived `Debug` prints them (the raw value with its tag bits), and
+    each match state's patterns; or the start error's `Display`. A window is recorded as
+    the walk of the sliced haystack. A walk starts on a new cache; a line may chain a second
     haystack on the same cache, with or without `Cache::reset` between them.
   - IDs are compared only for walks that never clear the cache: when it clears depends on a
     memory count with one approximate term (D-031). Walks at the minimum capacity compare,

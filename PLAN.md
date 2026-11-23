@@ -132,7 +132,7 @@ is about what the pool does), `lazy.rs`.
 | 11 | Later-tier features. P11.1 to P11.15 and P11.17 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18). P11.17 (`--hyperlink-format` empty or `none`) and P11.18 (logging facade) added in session 129 (A-20) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12R | Review of the project at `e88ffef`. Differential harness, live input and output, DFA windows, stdout identity, Unicode documentation and two optimizations | 11 | 11 |
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
-| 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149). P17.6 waits for Q-20 (PR-12) | 6 | 6 to 8 |
+| 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149). P17.1 to P17.4 wait for nothing; P17.5 and P17.6 turn on Q-20 (PR-12) | 6 | 6 to 8 |
 | 13 | Proofs | not planned | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -151,7 +151,8 @@ needs P12.5). Session 128: P12.8b to P12.13 in file order; P12.11 waits for PR-9
 PR-10 (DECISIONS.md part 3). Session 129 (A-20): PR-9 and PR-10 accepted; P12.10 split into
 P12.10a and P12.10b, which stands after P12.11 and needs it; P11.17 and P11.18 added at the end
 of Phase 11 (they need nothing and come first in file order). Phase 17 (session 149) needs
-Phases 14 to 16 and P12.5; P17.1 to P17.5 run in file order, and P17.6 waits for Q-20.
+Phases 14 to 16 and P12.5; P17.1 to P17.4 run in file order; P17.6 waits for Q-20, and under
+its option A runs before P17.5 (Phase 17, "Order").
 
 ---
 
@@ -4280,7 +4281,14 @@ What is not ported, with the reason in D-031: the overlapping searches
 reverse strategies call the last three, D-006); the `nfa_shrink` suite test
 (`range_trie.rs`, D-024); `quit_panics`.
 
-Order: P17.1 to P17.5 in file order. P17.6 waits for the user's answer to Q-20 (PR-12).
+Order: P17.1 to P17.4 in file order; they wait for nothing. P17.5 and P17.6 turn on the
+user's answer to Q-20 (PR-12). Session 149's numbers say a cache per call will slow the
+cases that make one short call per line, which P17.5's own rule does not allow:
+`one_every_line` (the empty pattern runs on `Core`, since no prefilter is built for an empty
+needle: 797,435 calls) and `one_surrounding_words` (3,853 candidate lines, each confirmed by
+`isMatch`). Under option A, do P17.6 first (it needs nothing from this phase: it threads the
+`Meta.Cache` that exists) and then P17.5 on kept caches. Under option B, P17.5 runs as
+written and stops at its rule if a case is slower.
 
 ### P17.1 `[ ]` Lazy DFA: state IDs, errors, configuration, the builder
 - Depends on: P15.8 (and with it P15.1 and P15.2: byte classes, `StartByteMap`), P14.1
@@ -4319,8 +4327,11 @@ Order: P17.1 to P17.5 in file order. P17.6 waits for the user's answer to Q-20 (
   the feature is `alloc` and `nfa-thompson`), and a subcommand `hybrid`. A corpus line has
   options and tab-separated patterns, as `dfa-corpus.txt`: `all`, `each`, `noclasses`, `uwb`,
   `specialize`, `reverse`, `quit=<byte>`, `lineterm=<byte>`, `utf8=false`, `cap=<n>`,
-  `skipcheck`. The record has `stride2`, the number of byte classes, the quit bytes,
-  `get_minimum_cache_capacity`, and the build error's text when there is one. Corpus
+  `skipcheck`. The record has what the reference's public API gives (`reference/` is
+  read-only): from `DFA::byte_classes()` its `stride2`, its `alphabet_len` and the class of
+  each of the 256 bytes (the quit set is a private field: its bytes show as classes of
+  their own here, and as quit states in P17.2's walks), `Config::get_minimum_cache_capacity`
+  for the NFA, and the build error's `Display` when there is one. Corpus
   `scripts/hybrid-corpus.txt`, written by hand; golden file `testdata/golden/hybrid.jsonl`.
 - Done when: `lake test -- automata-hybrid` (new suite, `Tests/AutomataHybrid.lean`) passes
   with 0 failed and
@@ -4368,8 +4379,11 @@ Order: P17.1 to P17.5 in file order. P17.6 waits for the user's answer to Q-20 (
 - Oracle: `hybrid` gains `walk` records. A walk line adds a direction, an anchored mode
   (`no`, `yes`, a pattern index), a span and a haystack in hex to a P17.1 line. The record is
   the start state's ID and the ID after each byte of the span (`next_state`) and after the
-  end of input (`next_eoi_state`), as raw `u32` values with their tags, then, for each match
-  state on the way, `match_len` and its patterns; or the start error's text. Each line starts
+  end of input (`next_eoi_state`), each as its derived `Debug` prints it (`LazyStateID(n)`,
+  the raw value with its tags: the accessors are `pub(crate)`), then, for each match state on
+  the way, `match_len` and its patterns; or the start error's text. A window has no Rust
+  form: its record is the walk of the sliced haystack, and the port must give the same IDs
+  on the window of the whole one. Each line starts
   on a new cache, so IDs depend only on the line; a line may chain a second haystack
   (`then=<hex>`) walked on the same cache, and `reset` between the two.
 - Done when: `lake test -- automata-hybrid` passes with 0 failed and
@@ -4532,7 +4546,8 @@ Order: P17.1 to P17.5 in file order. P17.6 waits for the user's answer to Q-20 (
     literal" is updated; D-006 says what `meta` runs.
 
 ### P17.6 `[ ]` A lazy DFA cache that outlives one search (PR-12)
-- Depends on: P17.5, and the user's answer to Q-20. Blocked until then.
+- Depends on: the user's answer to Q-20. Blocked until then. Under option A it needs no
+  other task of this phase and should run before P17.5 (see "Order" above).
 - What it is for: Rust keeps `meta`'s caches in a pool inside the regex
   (`meta/regex.rs:251`, `CachePool`), so the lazy DFA a search builds serves the next search,
   the next line and the next file. The port's `Matcher` methods and `Meta.Regex`'s plain
@@ -4545,12 +4560,15 @@ Order: P17.1 to P17.5 in file order. P17.6 waits for the user's answer to Q-20 (
   `Core/Search.lean`'s worker keeps it from file to file. `RegexMatcher`'s cache is
   `Meta.Cache`, used through the `*With` searches that exist. A matcher without state uses
   `Unit`.
-- Done when (option A): every suite and the difftests pass unchanged; a test that a second
-  search of the same matcher on the returned cache computes no transition the first one
-  did (count `Hybrid.Cache.states`), for the searcher's fast path, the slow path, the
-  multi-line path and a printer; `bench.sh -n 3 -t 300`: `one_no_literal` at most 0.6 s,
-  `tree_no_literal` at most 0.7 s, no case slower than after P17.5 by the rule there; the
+- Done when (option A): every suite and the difftests pass unchanged; a test that the
+  searcher's fast path, slow path and multi-line path and one printer each hand the same
+  cache from one matcher call to the next and return it (a counting test matcher whose
+  cache is the number of calls); `bench.sh -n 3 -t 300`, every case `ok`: no case slower
+  than before by P17.5's rule, `one_every_line` and `one_dense_captures` among them; the
   Performance note "A new cache per `meta` search" is closed or says what is left.
+- Whichever of P17.5 and P17.6 is done last also checks, with both in: a second search of
+  one `RegexMatcher` on the returned cache adds no state the first one built (count the
+  lazy DFA's states); `one_no_literal` at most 0.6 s and `tree_no_literal` at most 0.7 s.
 - Under option B (no change): close this task as not planned and record the numbers of
   P17.5 as the standing cost.
 
