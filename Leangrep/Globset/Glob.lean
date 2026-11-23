@@ -17,6 +17,10 @@ Deliberate differences from Rust:
   `prefix`, `suffix`, `basename_tokens`, `basename_literal`) serve `GlobSet`'s strategies
   (P12.10a, D-013). `GlobStrategic` is `#[cfg(test)]` in Rust and is not ported:
   `GlobMatcher` always matches with the glob's regex.
+- `newRegex` builds the regex with `hybrid := false` (P17.5): Rust's globset has the lazy DFA,
+  with its cache in the regex's pool; here each search of a path makes a new cache, and the
+  lazy DFA determinizing from scratch for every path took `walk_ignore_rules` from 3.0 s to
+  22.9 s. The PikeVM answers the same (PROGRESS.md, session 156).
 -/
 namespace Leangrep.Globset
 
@@ -409,7 +413,13 @@ def newRegex (pat : String) : Except Error Meta.Regex :=
   let syn : SyntaxConfig := { utf8 := false, dotMatchesNewLine := true }
   let config : Config := {
     utf8Empty := false, nfaSizeLimit := some (10 * (1 <<< 20)),
-    hybridCacheCapacity := 10 * (1 <<< 20) }
+    hybridCacheCapacity := 10 * (1 <<< 20),
+    -- Not Rust's (its globset keeps the lazy DFA's cache in the regex's pool): a search of one
+    -- path runs on a new cache, and building the lazy DFA's states anew for each path costs
+    -- more than the PikeVM's whole search (P17.5, profile in PROGRESS.md).
+    -- ponytail: a lazy DFA per path is slower than the PikeVM; keep a cache per glob (an
+    -- `Api` proposal) and turn it back on.
+    hybrid := false }
   (Meta.Regex.builder.«syntax» syn |>.configure config |>.build pat).mapError
     fun err => { glob := some pat, kind := .regex (toString err) }
 

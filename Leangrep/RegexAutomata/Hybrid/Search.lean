@@ -21,6 +21,11 @@ Deliberate differences from Rust:
 - The searches run in `LazyM MatchError` (`ExceptT MatchError (StateM Cache)`): a give-up or
   a quit returns the cache the search built, as Rust's `&mut Cache` does (D-031).
 - `earliest` is a run-time argument (Rust passes a constant to get two copies of the loop).
+- The loops of `find_fwd_imp` and `find_rev_imp` are explicit recursion (`fwdLoop`/`fwdAfter`,
+  `revLoop`/`revAfter`), not `while`/`repeat`: Lean compiles those with a closure for each
+  trip round the loop, which cost 40 allocations in a search of a few bytes and made the lazy
+  DFA slower than the PikeVM on short matches (P17.5). The states visited and the results are
+  the same.
 - Reverse searches honour `Input.haystackStart` (P12R.3, as `Dfa/Search.lean`): the end of
   input of a reverse search is the window's start, `eoiRev` reports a match there at that
   offset, and a quit byte before the span is a position in the backing array.
@@ -123,6 +128,79 @@ partial def scanRev (dfa : DFA) (cache : @& Cache) (hay : @& ByteArray) (lo : Na
   else if pos == lo then { pos, prev := sid, next := nxt, stopped := false }
   else scanRev dfa cache hay lo (pos - 1) nxt
 
+/-- The end of `find_fwd_imp`: the transition on the end of input, then the search is over. -/
+def fwdFinish (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) :
+    LazyM MatchError (Option HalfMatch) := do
+  let (_, last) ← eoiFwd dfa input sid mat
+  Cache.searchFinish input.end
+  return last
+
+mutual
+/-- The loop of `find_fwd_imp` (`while at < input.end`), first half: advance `at` and `sid` by
+one transition (following the table while the state is untagged and the transition known).
+It is explicit recursion and not a `while`, which Lean compiles with a closure for each trip
+round the loop (`repeatM.erased`): a search of a few bytes made 40 allocations (P17.5). -/
+partial def fwdLoop (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest universalStart : Bool)
+    («at» : Nat) (sid : LazyStateID) (mat : Option HalfMatch) : LazyM MatchError (Option HalfMatch) := do
+  if «at» < input.end then
+    let hay := input.haystack
+    if sid.isTagged then
+      Cache.searchUpdate «at»
+      let sid ← step dfa sid hay[«at»]! «at»
+      fwdAfter dfa input pre earliest universalStart «at» sid mat
+    else
+      let scan := scanFwd dfa (← get) hay input.end «at» sid
+      if !scan.stopped then
+        fwdFinish dfa input scan.next mat
+      else if scan.next.isUnknown then
+        -- A transition never taken: compute it (and cache it).
+        Cache.searchUpdate scan.pos
+        let sid ← step dfa scan.prev hay[scan.pos]! scan.pos
+        fwdAfter dfa input pre earliest universalStart scan.pos sid mat
+      else
+        fwdAfter dfa input pre earliest universalStart scan.pos scan.next mat
+  else fwdFinish dfa input sid mat
+
+/-- Second half of the loop: act on a tagged state (a start state may jump to the prefilter's
+next candidate, a match state records the match, a dead state ends the search, a quit state is
+an error), then the next byte. -/
+partial def fwdAfter (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest universalStart : Bool)
+    («at» : Nat) (sid : LazyStateID) (mat : Option HalfMatch) : LazyM MatchError (Option HalfMatch) := do
+  let hay := input.haystack
+  if sid.isTagged then
+    if sid.isStart then
+      match pre with
+      | none => fwdLoop dfa input pre earliest universalStart («at» + 1) sid mat
+      | some p =>
+        match p.find hay ⟨«at», input.end⟩ with
+        | none =>
+          Cache.searchFinish input.end
+          return mat
+        | some span =>
+          -- Jump to the candidate and skip the `at += 1`, but only if the prefilter made
+          -- progress: a start state with a self-loop would otherwise never advance.
+          if span.start > «at» then
+            let sid ← if !universalStart then prefilterRestart dfa input span.start else pure sid
+            fwdLoop dfa input pre earliest universalStart span.start sid mat
+          else fwdLoop dfa input pre earliest universalStart («at» + 1) sid mat
+    else if sid.isMatch then
+      -- Matches are delayed by one byte, so `at` is already the exclusive end of the match.
+      let mat := some (HalfMatch.new (dfa.matchPattern (← get) sid 0) «at»)
+      if earliest then
+        Cache.searchFinish «at»
+        return mat
+      else fwdLoop dfa input pre earliest universalStart («at» + 1) sid mat
+    else if sid.isDead then
+      Cache.searchFinish «at»
+      return mat
+    else if sid.isQuit then
+      Cache.searchFinish «at»
+      throw (MatchError.quit hay[«at»]! «at»)
+    else
+      panic! "sid being unknown is a bug" -- unreachable: an unknown transition was computed above
+  else fwdLoop dfa input pre earliest universalStart («at» + 1) sid mat
+end
+
 /-- `find_fwd_imp`: with `pre`, the prefilter runs once before the loop and again each time
 the search is in a start state (a start state is tagged only under
 `specialize_start_states`). -/
@@ -131,66 +209,17 @@ def findFwdImp (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earlie
   let hay := input.haystack
   -- See `prefilterRestart`.
   let universalStart := dfa.nfa.lookSetPrefixAny.isEmpty
-  let mut mat : Option HalfMatch := none
   let mut sid ← initFwd dfa input
   let mut «at» := input.start
   if let some pre := pre then
     match pre.find hay ⟨«at», input.end⟩ with
-    | none => return mat
+    | none => return none
     | some span =>
       «at» := span.start
       if !universalStart then
         sid ← prefilterRestart dfa input «at»
   Cache.searchStart «at»
-  while «at» < input.end do
-    if sid.isTagged then
-      Cache.searchUpdate «at»
-      sid ← step dfa sid hay[«at»]! «at»
-    else
-      let scan := scanFwd dfa (← get) hay input.end «at» sid
-      «at» := scan.pos
-      if !scan.stopped then
-        sid := scan.next
-        break
-      if scan.next.isUnknown then
-        -- A transition never taken: compute it (and cache it).
-        Cache.searchUpdate «at»
-        sid ← step dfa scan.prev hay[«at»]! «at»
-      else
-        sid := scan.next
-    if sid.isTagged then
-      if sid.isStart then
-        if let some pre := pre then
-          match pre.find hay ⟨«at», input.end⟩ with
-          | none =>
-            Cache.searchFinish input.end
-            return mat
-          | some span =>
-            -- Jump to the candidate and skip the `at += 1` below, but only if the prefilter
-            -- made progress: a start state with a self-loop would otherwise never advance.
-            if span.start > «at» then
-              «at» := span.start
-              if !universalStart then
-                sid ← prefilterRestart dfa input «at»
-              continue
-      else if sid.isMatch then
-        -- Matches are delayed by one byte, so `at` is already the exclusive end of the match.
-        mat := some (HalfMatch.new (dfa.matchPattern (← get) sid 0) «at»)
-        if earliest then
-          Cache.searchFinish «at»
-          return mat
-      else if sid.isDead then
-        Cache.searchFinish «at»
-        return mat
-      else if sid.isQuit then
-        Cache.searchFinish «at»
-        throw (MatchError.quit hay[«at»]! «at»)
-      else
-        panic! "sid being unknown is a bug" -- unreachable: an unknown transition was computed above
-    «at» := «at» + 1
-  let (_, last) ← eoiFwd dfa input sid mat
-  Cache.searchFinish input.end
-  return last
+  fwdLoop dfa input pre earliest universalStart «at» sid none
 
 /-- `find_fwd`: the end of the leftmost match (or the earliest one seen), if any. An anchored
 search has no prefilter. -/
@@ -200,53 +229,67 @@ def findFwd (dfa : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) :=
     let pre := if input.getAnchored.isAnchored then none else dfa.config.getPrefilter
     findFwdImp dfa input pre input.getEarliest
 
+/-- The end of `find_rev_imp`. -/
+def revFinish (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) :
+    LazyM MatchError (Option HalfMatch) := do
+  Cache.searchFinish input.start
+  return (← eoiRev dfa input sid mat).2
+
+mutual
+/-- The loop of `find_rev_imp`, first half (explicit recursion, as `fwdLoop`). -/
+partial def revLoop (dfa : DFA) (input : Input) (earliest : Bool) («at» : Nat) (sid : LazyStateID)
+    (mat : Option HalfMatch) : LazyM MatchError (Option HalfMatch) := do
+  let hay := input.haystack
+  if sid.isTagged then
+    Cache.searchUpdate «at»
+    let sid ← step dfa sid hay[«at»]! «at»
+    revAfter dfa input earliest «at» sid mat
+  else
+    let scan := scanRev dfa (← get) hay input.start «at» sid
+    if !scan.stopped then
+      revFinish dfa input scan.next mat
+    else if scan.next.isUnknown then
+      Cache.searchUpdate scan.pos
+      let sid ← step dfa scan.prev hay[scan.pos]! scan.pos
+      revAfter dfa input earliest scan.pos sid mat
+    else
+      revAfter dfa input earliest scan.pos scan.next mat
+
+partial def revAfter (dfa : DFA) (input : Input) (earliest : Bool) («at» : Nat) (sid : LazyStateID)
+    (mat : Option HalfMatch) : LazyM MatchError (Option HalfMatch) := do
+  let hay := input.haystack
+  let next (mat : Option HalfMatch) : LazyM MatchError (Option HalfMatch) :=
+    if «at» == input.start then revFinish dfa input sid mat
+    else revLoop dfa input earliest («at» - 1) sid mat
+  if sid.isTagged then
+    if sid.isStart then next mat
+    else if sid.isMatch then
+      -- The start of a match is inclusive: one past the byte just read.
+      let mat := some (HalfMatch.new (dfa.matchPattern (← get) sid 0) («at» + 1))
+      if earliest then
+        Cache.searchFinish «at»
+        return mat
+      else next mat
+    else if sid.isDead then
+      Cache.searchFinish «at»
+      return mat
+    else if sid.isQuit then
+      Cache.searchFinish «at»
+      throw (MatchError.quit hay[«at»]! «at»)
+    else
+      panic! "sid being unknown is a bug" -- unreachable: an unknown transition was computed above
+  else next mat
+end
+
 /-- `find_rev_imp`. -/
 def findRevImp (dfa : DFA) (input : Input) (earliest : Bool) :
     LazyM MatchError (Option HalfMatch) := do
-  let hay := input.haystack
-  let mut mat : Option HalfMatch := none
-  let mut sid ← initRev dfa input
+  let sid ← initRev dfa input
   -- The loop below cannot search an empty span.
   if input.start == input.end then
-    return (← eoiRev dfa input sid mat).2
-  let mut «at» := input.end - 1
-  Cache.searchStart «at»
-  repeat
-    if sid.isTagged then
-      Cache.searchUpdate «at»
-      sid ← step dfa sid hay[«at»]! «at»
-    else
-      let scan := scanRev dfa (← get) hay input.start «at» sid
-      «at» := scan.pos
-      if !scan.stopped then
-        sid := scan.next
-        break
-      if scan.next.isUnknown then
-        Cache.searchUpdate «at»
-        sid ← step dfa scan.prev hay[«at»]! «at»
-      else
-        sid := scan.next
-    if sid.isTagged then
-      if sid.isStart then
-        pure ()
-      else if sid.isMatch then
-        -- The start of a match is inclusive: one past the byte just read.
-        mat := some (HalfMatch.new (dfa.matchPattern (← get) sid 0) («at» + 1))
-        if earliest then
-          Cache.searchFinish «at»
-          return mat
-      else if sid.isDead then
-        Cache.searchFinish «at»
-        return mat
-      else if sid.isQuit then
-        Cache.searchFinish «at»
-        throw (MatchError.quit hay[«at»]! «at»)
-      else
-        panic! "sid being unknown is a bug" -- unreachable: an unknown transition was computed above
-    if «at» == input.start then break
-    «at» := «at» - 1
-  Cache.searchFinish input.start
-  return (← eoiRev dfa input sid mat).2
+    return (← eoiRev dfa input sid none).2
+  Cache.searchStart (input.end - 1)
+  revLoop dfa input earliest (input.end - 1) sid none
 
 /-- `find_rev`: the start of the leftmost match found going backwards, if any. -/
 def findRev (dfa : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) :=

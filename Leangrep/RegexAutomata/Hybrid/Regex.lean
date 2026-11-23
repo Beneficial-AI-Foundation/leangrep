@@ -105,21 +105,36 @@ def isAnchored (self : Regex) (input : Input) : Bool :=
 the match is empty at the start of the search or the search is anchored (the start is then the
 start of the search), the reverse DFA finds its start, searching backwards from the end over
 `input.start..end`, anchored, with `earliest` off. The pattern is the forward one's. -/
-def trySearch (self : Regex) (input : Input) : M MatchError (Option Match) := do
-  let some «end» ← onForward (self.forward.trySearchFwd input) | return none
-  -- An empty match at the beginning of the search: a reverse DFA cannot match past the start.
-  if input.start == «end».offset then
-    return some (Match.new «end».pattern ⟨«end».offset, «end».offset⟩)
-  -- An anchored search: the start of the match is the start of the search.
-  if self.isAnchored input then
-    return some (Match.new «end».pattern ⟨input.start, «end».offset⟩)
-  -- The original input, narrowed, anchored, and with `earliest` off: the reverse search has to
-  -- match as much as it can to be leftmost, and only the match that ends at `end`.
-  let revsearch := input.setSpan ⟨input.start, «end».offset⟩ |>.setAnchored .yes
-    |>.setEarliest false
-  let some start ← onReverse (self.reverse.trySearchRev revsearch)
-    | panic! "reverse search must match if forward search does" -- unreachable: the reverse DFA matches the reverse of the forward DFA's language
-  return some (Match.new «end».pattern ⟨start.offset, «end».offset⟩)
+def trySearch (self : Regex) (input : Input) : M MatchError (Option Match) :=
+  -- Written out over the pair of caches (not through `onForward` and `onReverse`): the caches are
+  -- taken apart, so each has one owner while its search runs, and no closure or tuple is
+  -- allocated for the plumbing, which cost more than a short search (P17.5).
+  ExceptT.mk fun rc =>
+    let ⟨fc, rcache⟩ := rc
+    match (self.forward.trySearchFwd input).runOn fc with
+    | (.error e, fc) => (.error e, ⟨fc, rcache⟩)
+    | (.ok none, fc) => (.ok none, ⟨fc, rcache⟩)
+    | (.ok (some «end»), fc) =>
+      -- An empty match at the beginning of the search: a reverse DFA cannot match past the start.
+      if input.start == «end».offset then
+        (.ok (some (Match.new «end».pattern ⟨«end».offset, «end».offset⟩)), ⟨fc, rcache⟩)
+      -- An anchored search: the start of the match is the start of the search.
+      else if self.isAnchored input then
+        (.ok (some (Match.new «end».pattern ⟨input.start, «end».offset⟩)), ⟨fc, rcache⟩)
+      else
+        -- The original input, narrowed, anchored, and with `earliest` off: the reverse search has
+        -- to match as much as it can to be leftmost, and only the match that ends at `end`. (One
+        -- copy of the input, not three; the span is valid: the match ends within the search.)
+        let revsearch :=
+          { input with span := ⟨input.start, «end».offset⟩, anchored := .yes, earliest := false }
+        match (self.reverse.trySearchRev revsearch).runOn rcache with
+        | (.error e, rcache) => (.error e, ⟨fc, rcache⟩)
+        | (.ok none, rcache) =>
+          let r : Except MatchError (Option Match) :=
+            panic! "reverse search must match if forward search does" -- unreachable: the reverse DFA matches the reverse of the forward DFA's language
+          (r, ⟨fc, rcache⟩)
+        | (.ok (some start), rcache) =>
+          (.ok (some (Match.new «end».pattern ⟨start.offset, «end».offset⟩)), ⟨fc, rcache⟩)
 
 /-- `is_match`: an earliest forward search; no reverse scan is needed. -/
 def isMatch (self : Regex) (input : Input) : M MatchError Bool :=

@@ -1,0 +1,18 @@
+foo bar
+foo bär foo
+café foo
+fooé foo
+éfoo foo
+foo_bar foo
+日本語 foo 日本語
+foo日本語
+Ünï foo ünï
+ΑΒΓ foo αβγ
+x foo y
+foo-bar
+a foo
+foo
+ foo é
+ée foo ee
+foo9 9foo foo
+’foo’

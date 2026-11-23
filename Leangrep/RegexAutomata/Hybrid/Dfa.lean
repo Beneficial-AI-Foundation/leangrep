@@ -43,6 +43,8 @@ Deliberate differences from Rust:
 - The `assert!`s of `set_transition` and `set_start_state` (that an ID is valid) are not
   ported; `Array.set!` panics on an index out of range.
 - `trace!` lines are not ported.
+- `Cache.misses` counts the transition misses (the calls of `cache_next_state`): a test hook, not
+  Rust's (P17.5).
 - `Cache.search_update` and `search_finish` panic with no search in progress, as Rust's
   `expect` does.
 -/
@@ -322,6 +324,10 @@ structure Cache where
   /-- The capacity of Rust's `stack` (`Vec<StateID>`) after the closures computed so far,
   from `Util.Determinize.Stack`: 0 in a new cache, kept by a clear and by `reset`. -/
   stackCapacity : Nat := 0
+  /-- Transition misses: the calls of `cacheNextState` since the cache was made. Not Rust's, and
+  never cleared (not by a clear, not by `reset`): a test hook, so that a test can say that a
+  second search took no miss (P17.5). -/
+  misses : Nat := 0
   deriving Inhabited
 
 /-- What Rust does through `&mut Cache`: an operation that can fail with `ε` and keeps the
@@ -565,6 +571,7 @@ after, since a clear may give its old offset to another state. -/
 def cacheNextState (dfa : DFA) (current : LazyStateID) (unit : Util.Alphabet.Unit) :
     LazyM CacheError LazyStateID := do
   let mut current := current
+  modify fun c => { c with misses := c.misses + 1 }
   -- The sparse sets are taken out of the cache so that `next` does not copy them.
   let sparses ← modifyGet fun c => (c.sparses, { c with sparses := default })
   let state := dfa.getCachedState (← get) current

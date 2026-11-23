@@ -1,5 +1,6 @@
 import Leangrep.RegexAutomata.Api
 import Leangrep.RegexAutomata.Meta.Error
+import Leangrep.RegexAutomata.Hybrid.Regex
 import Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
 
 /-!
@@ -9,13 +10,16 @@ the PikeVM wrapper of `meta/wrappers.rs`, and `RegexInfo` and `Cache` of `meta/r
 `Pre` (P12.5) answers a search with a prefilter alone, when the regex's prefix literals are
 the whole language it matches (`Pre::from_prefixes`'s conditions). It builds no NFA, so
 `nfa_size_limit` is not checked (D-026).
-`Core` holds a forward NFA and a PikeVM and runs every search on the PikeVM, the path Rust's
-`Core` takes when no DFA, one-pass DFA or backtracker applies. Its matches are leftmost-first.
-The PikeVM gets `Core`'s prefilter, built from the prefix literals when `autoPrefilter` is
+`Core` holds a forward NFA, a PikeVM and, since P17.5, a lazy DFA (`Hybrid.Regex`, built from `Core`'s
+own forward and reverse NFAs with the configuration of `wrappers.rs:558-587`, or `none` when it
+does not build, `:588-612`). A search tries the lazy DFA first and, when it quits or gives up
+(`RetryFailError`), runs the PikeVM, the search that cannot fail, on the original input and the
+cache the lazy DFA left (`strategy.rs:706-861`). Its matches are leftmost-first.
+The PikeVM and the lazy DFA get `Core`'s prefilter, built from the prefix literals when `autoPrefilter` is
 on and the regex is not always anchored at the start.
 Rust differs from that in one known way (TESTING.md "Known divergences"): `ReverseSuffix`
 can return other match bounds (D-022). `Core::new` builds the reverse NFA as Rust does
-(`strategy.rs:493-520`), so its size limit applies, but no search uses it yet (D-024).
+(`strategy.rs:493-520`), so its size limit applies; the lazy DFA's reverse half uses it (D-024).
 
 Deliberate differences from Rust:
 - `RegexInfo` and `Cache` belong to `meta/regex.rs`, which imports this module; Lean modules
@@ -25,11 +29,17 @@ Deliberate differences from Rust:
   `Prefilter.Choice` (`Util/Prefilter.lean`). Not ported: `Pre::from_alternation_literals`
   (Aho-Corasick, D-013), `ReverseAnchored`, `ReverseSuffix`, `ReverseInner` (D-006), a
   prefilter given in the configuration (`Config::prefilter`; ripgrep sets none); in `Core`,
-  the DFA, lazy DFA, one-pass and backtracker wrappers, so the `try_search_mayfail` branches
-  always fall through.
+  the dense DFA (`wrappers::DFA`, D-031: the lazy DFA also serves the regexes rg gives a dense
+  one, `Core::new` does not skip it, `strategy.rs:526-531`), one-pass and backtracker wrappers,
+  so `try_search_mayfail` is the lazy DFA or nothing, and `try_which_overlapping_matches`.
 - `Pre`'s cache is `Core`'s with a default (empty) PikeVM cache, Rust's `PikeVMCache::none()`.
-- `Cache` holds the PikeVM's cache and the captures `search_nofail` uses; searches run in
+- `Cache` holds the PikeVM's cache, the captures `search_nofail` uses and the lazy DFA's cache
+  (`hybrid`, Rust's `HybridCache`, `none` when no lazy DFA was built); searches run in
   `StateM Cache`. `search_slots` returns the slots filled (as `PikeVM.searchSlots`).
+  `Cache.nofail` is not Rust's: it counts the searches that ran on the PikeVM (the `*_nofail`
+  searches), so a test can see that a lazy DFA failure was retried (P17.5). The lazy DFA's cache
+  is taken out of the `Cache` while a search runs (`withHybrid`), so it has one owner and its
+  tables are never copied (D-031, PR-12).
 - `which_captures` is not configurable (`Api.lean`): captures are always `all`, so Rust's
   `captures_disabled` check is always false and not ported. `which_overlapping_matches`
   and `memory_usage` are not ported.
@@ -80,6 +90,10 @@ end RegexInfo
 structure Cache where
   capmatches : Captures
   pikevm : PikeVM.Cache
+  /-- Rust's `HybridCache`: `none` when the regex has no lazy DFA (and for `Pre`). -/
+  hybrid : Option Hybrid.Regex.Cache := none
+  /-- Searches that ran on the PikeVM (test observation; not in Rust). -/
+  nofail : Nat := 0
   deriving Inhabited
 
 /-- `wrappers::PikeVMEngine::new`: a PikeVM with the regex's match kind. -/
@@ -88,14 +102,40 @@ def pikevmEngineNew (info : RegexInfo) (pre : Option Prefilter) (nfa : NFA) :
   (PikeVM.Builder.new.configure { matchKind := some info.config.matchKind, pre := some pre }
     |>.buildFromNfa nfa).mapError .nfa
 
-/-- The strategy that runs a regex engine on the NFA (here always the PikeVM). -/
+/-- `HybridEngine::new` (`wrappers.rs:547-624`): the lazy DFA of the forward and reverse NFAs, or
+`none` when `hybrid` is off or either does not build (`insufficientCacheCapacity` is the one
+that can happen: the capacity check is not skipped). The forward DFA has the regex's match kind,
+`Core`'s prefilter, a start state for each pattern, the byte classes as configured, the
+heuristic Unicode word boundary, start states specialised when there is a prefilter, the cache
+capacity of the configuration, and gives up when the cache has been cleared 3 times and a clear
+gets under 10 bytes per state. The reverse DFA is the same with `MatchKind.all`, no prefilter and
+start states not specialised. -/
+def hybridEngineNew (info : RegexInfo) (pre : Option Prefilter) (nfa nfarev : NFA) :
+    Option Hybrid.Regex :=
+  if !info.config.hybrid then none else
+  let cfg : Hybrid.Config := {
+    matchKind := some info.config.matchKind, pre := some pre,
+    startsForEachPattern := some true, byteClasses := some info.config.byteClasses,
+    unicodeWordBoundary := some true, specializeStartStates := some pre.isSome,
+    cacheCapacity := some info.config.hybridCacheCapacity, skipCacheCapacityCheck := some false,
+    minimumCacheClearCount := some (some 3), minimumBytesPerState := some (some 10) }
+  let revCfg := { cfg with matchKind := some .all, pre := some none, specializeStartStates := some false }
+  match (Hybrid.Builder.new.configure cfg).buildFromNfa nfa,
+        (Hybrid.Builder.new.configure revCfg).buildFromNfa nfarev with
+  | .ok forward, .ok reverse => some { forward, reverse }
+  | _, _ => none
+
+/-- The strategy that runs a regex engine on the NFA: the lazy DFA when there is one, then the
+PikeVM. -/
 structure Core where
   info : RegexInfo
   pre : Option Prefilter
   nfa : NFA
-  /-- For the DFAs; `none` when `hybrid` and `dfa` are both off. No search reads it yet. -/
+  /-- For the lazy DFA; `none` when `hybrid` and `dfa` are both off. -/
   nfarev : Option NFA
   pikevm : PikeVM
+  /-- `wrappers::Hybrid`. -/
+  hybrid : Option Hybrid.Regex
   deriving Inhabited
 
 /-- `copy_match_to_slots`: the match's bounds into its pattern's implicit slots, where there
@@ -120,18 +160,24 @@ def new (info : RegexInfo) (pre : Option Prefilter) (hirs : Array RegexSyntax.Hi
     some <$> (Nfa.Thompson.Compiler.new.configure
       { thompsonConfig with whichCaptures := some .none, reverse := some true }
       |>.buildManyFromHir hirs).mapError .nfa
-  return { info, pre, nfa, nfarev, pikevm }
+  -- The dense DFA is not ported (D-031), so the lazy DFA is built whenever `hybrid` is on.
+  let hybrid := nfarev.bind fun nfarev => hybridEngineNew info pre nfa nfarev
+  return { info, pre, nfa, nfarev, pikevm, hybrid }
 
--- ponytail: these three keep the cache (`get`) while the PikeVM runs, so its arrays are shared
--- and copied once per search; take the PikeVM cache out of the state first (`modifyGet`).
+-- The PikeVM's cache and the captures are taken out of the state while the PikeVM runs, so each
+-- has one owner and the PikeVM's arrays are written in place. (Holding the `Cache` across the call, as
+-- this file did through P17.6b, shared them and copied them once per search: P17.5 measured
+-- about 7 of the 22 allocations of a short PikeVM search.)
 
 /-- The search no DFA can fail: the overall match, through all of `capmatches`' slots. -/
 def searchNofail (self : Core) (input : Input) : StateM Cache (Option Match) := do
-  let cache ← get
-  let caps := cache.capmatches.setPattern none
-  let ((pid, slots), pc) := (self.pikevm.searchSlots input caps.slots).run cache.pikevm
-  let caps := { caps with slots }.setPattern pid
-  set { cache with capmatches := caps, pikevm := pc }
+  let (caps, pc) ← modifyGet fun c =>
+    ((c.capmatches, c.pikevm), { c with capmatches := default, pikevm := default })
+  -- `caps` is taken apart, so that its slots have one owner while the PikeVM writes them.
+  let ⟨groupInfo, _, slots⟩ := caps
+  let ((pid, slots), pc) := (self.pikevm.searchSlots input slots).run pc
+  let caps : Captures := { groupInfo, pid, slots }
+  modify fun c => { c with capmatches := caps, pikevm := pc, nofail := c.nofail + 1 }
   return caps.getMatch
 
 def searchHalfNofail (self : Core) (input : Input) : StateM Cache (Option HalfMatch) := do
@@ -140,16 +186,36 @@ def searchHalfNofail (self : Core) (input : Input) : StateM Cache (Option HalfMa
 
 def searchSlotsNofail (self : Core) (input : Input) (slots : Array (Option Nat)) :
     StateM Cache (Option PatternID × Array (Option Nat)) := do
-  let cache ← get
-  let (r, pc) := (self.pikevm.searchSlots input slots).run cache.pikevm
-  set { cache with pikevm := pc }
+  let pc ← modifyGet fun c => (c.pikevm, { c with pikevm := default })
+  let (r, pc) := (self.pikevm.searchSlots input slots).run pc
+  modify fun c => { c with pikevm := pc, nofail := c.nofail + 1 }
   return r
 
 def isMatchNofail (self : Core) (input : Input) : StateM Cache Bool := do
-  let cache ← get
-  let (r, pc) := (self.pikevm.isMatch input).run cache.pikevm
-  set { cache with pikevm := pc }
+  let pc ← modifyGet fun c => (c.pikevm, { c with pikevm := default })
+  let (r, pc) := (self.pikevm.isMatch input).run pc
+  modify fun c => { c with pikevm := pc, nofail := c.nofail + 1 }
   return r
+
+/-- Run a lazy DFA search on the cache's `hybrid`. The lazy DFA's cache is taken out of the
+`Cache` for the duration, so it has one owner while its tables are written (a copy of a
+transition table per search would cost more than the search), and put back whatever the result:
+a quit or a give-up returns the cache with what the search built, as Rust's `&mut` does. The
+error is Rust's `From<MatchError> for RetryFailError`. -/
+def withHybrid (act : Hybrid.Regex.M MatchError α) : StateM Cache (Except RetryFailError α) := do
+  let hc ← modifyGet fun c => (c.hybrid, { c with hybrid := none })
+  let hc := match hc with
+    | some hc => hc
+    | none => panic! "no lazy DFA cache" -- unreachable: Rust's `unwrap`; a cache comes from `createCache` of this regex
+  let (r, hc) := Hybrid.Regex.M.runOn act hc
+  modify fun c => { c with hybrid := some hc }
+  return r.mapError RetryFailError.ofMatchError
+
+/-- `try_search_mayfail`: `none` without a lazy DFA; else its search, which can fail. -/
+def trySearchMayfail (self : Core) (input : Input) :
+    StateM Cache (Option (Except RetryFailError (Option Match))) := do
+  let some h := self.hybrid | return none
+  return some (← withHybrid (h.trySearch input))
 
 def isCaptureSearchNeeded (self : Core) (slotsLen : Nat) : Bool :=
   slotsLen > self.nfa.groupInfo.implicitSlotLen
@@ -161,26 +227,58 @@ def groupInfo (self : Core) : GroupInfo := self.nfa.groupInfo
 def isAccelerated (self : Core) : Bool := self.pre.any (·.isFast)
 
 def createCache (self : Core) : Cache :=
-  { capmatches := Captures.all self.groupInfo, pikevm := self.pikevm.createCache }
+  { capmatches := Captures.all self.groupInfo, pikevm := self.pikevm.createCache,
+    hybrid := self.hybrid.map (·.createCache) }
 
 def resetCache (self : Core) (cache : Cache) : Cache :=
-  { cache with pikevm := self.pikevm.resetCache cache.pikevm }
+  let hybrid := match self.hybrid, cache.hybrid with
+    | some h, some hc => some (h.resetCache hc)
+    | some _, none => panic! "no lazy DFA cache" -- unreachable: Rust's `unwrap`; a cache comes from `createCache` of this regex
+    | none, hc => hc
+  { cache with pikevm := self.pikevm.resetCache cache.pikevm, hybrid }
 
-def search (self : Core) (input : Input) : StateM Cache (Option Match) :=
-  self.searchNofail input
+/-- `search` (`strategy.rs:706`): the lazy DFA, and on a quit or a give-up the PikeVM on the
+original input. -/
+def search (self : Core) (input : Input) : StateM Cache (Option Match) := do
+  let some h := self.hybrid | self.searchNofail input
+  match ← withHybrid (h.trySearch input) with
+  | .ok m => return m
+  | .error _ => self.searchNofail input
 
-def searchHalf (self : Core) (input : Input) : StateM Cache (Option HalfMatch) :=
-  self.searchHalfNofail input
+/-- `search_half` (`:733`): the forward lazy DFA alone (no reverse scan), then as `search`. -/
+def searchHalf (self : Core) (input : Input) : StateM Cache (Option HalfMatch) := do
+  let some h := self.hybrid | self.searchHalfNofail input
+  match ← withHybrid (Hybrid.Regex.onForward (h.forward.trySearchFwd input)) with
+  | .ok m => return m
+  | .error _ => self.searchHalfNofail input
 
-def isMatch (self : Core) (input : Input) : StateM Cache Bool :=
-  self.isMatchNofail input
+/-- `is_match` (`:765`): the forward lazy DFA alone. -/
+def isMatch (self : Core) (input : Input) : StateM Cache Bool := do
+  let some h := self.hybrid | self.isMatchNofail input
+  match ← withHybrid (Hybrid.Regex.onForward (h.forward.trySearchFwd input)) with
+  | .ok m => return m.isSome
+  | .error _ => self.isMatchNofail input
 
+/-- `search_slots` (`:796-861`). Without explicit groups asked for, a plain search. Otherwise the
+lazy DFA, when there is one, finds the match; no match, then none. A failure or no lazy DFA runs
+the capture search on the original input. After a match, the capture search runs on a copy of the
+input (same bytes, same window origin) whose span is the match, anchored to the match's pattern. -/
 def searchSlots (self : Core) (input : Input) (slots : Array (Option Nat)) :
     StateM Cache (Option PatternID × Array (Option Nat)) := do
   if !self.isCaptureSearchNeeded slots.size then
     let some m ← self.search input | return (none, slots)
     return (some m.pattern, copyMatchToSlots m slots)
-  self.searchSlotsNofail input slots
+  -- (The one-pass DFA is not ported: no early `search_slots_nofail` for it.)
+  match ← self.trySearchMayfail input with
+  | none | some (.error _) => self.searchSlotsNofail input slots
+  | some (.ok none) => return (none, slots)
+  | some (.ok (some m)) =>
+    -- (A copy of the input with its span and anchoring changed: the bytes and the window origin stay.)
+    let input := { input with span := ⟨m.start, m.end⟩, anchored := .pattern m.pattern }
+    let (pid, slots) ← self.searchSlotsNofail input slots
+    if pid.isNone then
+      panic! "should find a match" -- unreachable: Rust's `expect`; the PikeVM finds the lazy DFA's match on its span
+    return (pid, slots)
 
 end Core
 

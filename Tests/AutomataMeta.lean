@@ -1,5 +1,6 @@
 import Leangrep.RegexAutomata
 import Tests.Harness
+import Tests.AutomataMetaHybrid
 
 /-!
 Suite `automata-meta` (PLAN.md P3.11): the doc examples of
@@ -219,5 +220,6 @@ def run : TestM Unit := do
   docs
   impossible
   apiChecks
+  Tests.AutomataMetaHybrid.run
 
 end Tests.AutomataMeta

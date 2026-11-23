@@ -52,9 +52,13 @@ structure Config where
   nfaSizeLimit : Option Nat := some (10 * (1 <<< 20))
   /-- Ignored (no one-pass DFA). -/
   onepassSizeLimit : Option Nat := some (1 <<< 20)
-  /-- Ignored (no lazy DFA). -/
+  /-- The capacity in bytes of each lazy DFA cache (one for the forward and one for the reverse DFA,
+  in every `Cache`), by Rust's accounting (`Hybrid.Cache.memoryUsage`). A value below the larger of
+  the two NFAs' minimum capacities builds no lazy DFA, and `Core` goes on without it
+  (`meta/wrappers.rs:588-612`); grep-regex passes `--dfa-size-limit` here. -/
   hybridCacheCapacity : Nat := 2 * (1 <<< 20)
-  /-- Ignored. -/
+  /-- Build a lazy DFA for `Core` (`Hybrid`, `meta/wrappers.rs`), which a search tries before the
+  PikeVM. It is not built when the NFA is too big for the capacity. -/
   hybrid : Bool := true
   /-- Ignored. -/
   dfa : Bool := true
@@ -66,7 +70,7 @@ structure Config where
   onepass : Bool := true
   /-- Ignored (the bounded backtracker is Phase 12). -/
   backtrack : Bool := true
-  /-- Ignored. -/
+  /-- Use the NFA's byte classes in the lazy DFA (`byte_classes`; one class for each byte when off). -/
   byteClasses : Bool := true
   /-- The byte that `(?m:^)` and `(?m:$)` treat as a line terminator in the NFA. -/
   lineTerminator : UInt8 := '\n'.toUInt8
