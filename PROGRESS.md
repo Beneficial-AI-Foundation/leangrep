@@ -8832,21 +8832,32 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   | `takeCache` leaves the cache in the sink | `searcher-cache`: 2 failed (`owner standard sink`, `owner drain sink`: sink's cache, got some 4) |
   | the driver keeps the old worker across the search | `search-worker`: 3 failed (`failure: file N: the worker has one owner`) |
 
-- Facts worth keeping:
-  - **The compiler undoes ownership code and tests alike.** Two `Matcher.newCache m` calls were one object
+  Not caught, said plainly: reverting the read-before-the-call in `matchByLineSlow` (using `c.config.invertMatch`
+  after the call, `c.count` or `c.pos - c.pos` after it) failed no test in three tries, and I did not try the same
+  on `matchByLineFast`'s `maxContext`. Those mutations may not have kept `c` alive (see the facts); only retaining
+  `c` inside `shortestMatch` was shown to be caught. The production code is covered by the other direction: the
+  shared-cache counter is 0 on every path. The `.summary` and `.json` branches of `searchWith` are exercised by
+  no worker test (only `.standard`); the sinks themselves are tested in `searcher-cache`.
+
+- Facts worth keeping (**observed** = a test or a count showed it; **inferred** = my reading of why, not
+  checked in the IR):
+  - **The compiler undoes ownership code and tests alike** (observed: two `newCache` calls shared one object, a
+    twice-called pure probe agreed with itself, an unused-argument probe read one holder too few; inferred: CSE and
+    argument dropping). Two `Matcher.newCache m` calls were one object
     (CSE), so the worker's two caches started shared (`@[never_extract]`); a pure probe called twice is
     one call; an unused argument is dropped (`reduceArity`), so keeping a value alive to be probed needs a
     use of it that is not simplified away; `c.config.invertMatch` read again after a call is merged with
     the earlier read, so it does not keep `c` alive; a matcher whose cache is only read has a borrowed
     parameter, which no one can make copy. Each mutation above was first tried, found not to take, and
     rewritten until the test failed.
-  - `{ c with cache }` after `f c.cache` is not a copy when `c` is otherwise dead (the compiler moves the
-    field out before the reset); a second reference to the core is what makes it one.
+  - Observed: a `callMatcher` written `{ c with cache }` after `f c.matcher c.cache` passed every test, and a
+    second reference to the core held in `shortestMatch` failed 8. Inferred: the field is moved out before the
+    reset when `c` is otherwise dead.
   - The decoder gives the line buffer the first 3 bytes alone, so a reader search makes one search more
     than a slice search on the fast path.
 - Benchmarks: `scripts/bench.sh -n 3 -t 300`, run for the tree at `a588b5d` (final code), then for the
-  baseline binary of `64203a0`, one after the other on the same machine (other users' load average about
-  2.7 during both; nothing of mine ran). Corpus hashes the same in both headers: tree
+  baseline binary of `64203a0`, one after the other on the same machine (one reading of the load average, about
+  2.7 from other processes, just before the first matrix was started; none of mine ran during either). Corpus hashes the same in both headers: tree
   `5bdb3c50483d491f`, one `dd9456a5b10d200f`, gen `946e602894199306`; rg `d006acfe51619144`
   (15.2.0). Binaries: final sha256 `46de1fb068f515a93917d32b9b99dceb3bd80cdee84285e614d9ee00c7b643e4`,
   baseline sha256 `92f8a77ac1b5dbdddc3c66abecf23593f9efcdbeb6a82f387fe86a8022f98247` (unmodified, as in its manifest).
@@ -8911,6 +8922,18 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     lower, no other changed). No `FAIL` line.
   - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then `difftest: 2730 passed, 0 failed`.
   - `scripts/lint.sh`: `lint: ok`.
+- Deviations and things to know:
+  - Files outside the list in the task, forced by compilation: `Leangrep/Printer.lean` (the `api` value),
+    `Tests/EncodingRsIo.lean`, `Tests/GrepRegex.lean`, `Tests/PrinterUtil.lean` and the printer suites' helpers,
+    plus the new `Tests/SearcherFresh.lean`, `Tests/SearcherCache.lean`, `Tests/SearchWorker.lean`;
+    `Tests/Matcher.lean`'s `Counting` gained two fields.
+  - `Printer/Api.lean` beyond "`sink` and `sinkWithPath` take the cache": `PrinterSink` is `Type → Type → Type`,
+    `PrinterApi` has a field `cache`, and the binders of `hasMatch`, `stats` and `ofSink` have the cache type.
+  - `Core/Main.lean` and `Core/Search.lean`: `search`, `run`, `main` take an optional `step` (test seam, default
+    `SearchWorker.search`); `SearchWorker.search` returns the worker with a `SearchOutcome`.
+  - The cache is lost by any failed search (a `checkConfig` or matcher error too, not only IO), and the worker
+    makes new ones. The sinks keep `Option Cache` with a silent new-cache fallback in `takeCache`.
+  - No paired rerun was made: the worst cases were +4 ms of a 9.6 ms allowance and +2 ms of 5.
 - Open problems: none new. Q-19 still open; nothing waits on it. The line buffer is still held across a
   search by the failed-search worker, so its first write per file copies it (existing, marked `ponytail:`
   in `searchWith`; the old code did the same). Globset's regex strategy is still on a cache per call.
