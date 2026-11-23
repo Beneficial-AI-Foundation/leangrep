@@ -346,6 +346,7 @@ def denseDifferential : TestM Unit := do
   let mut compared := 0
   let mut skipped : Array String := #[]
   let mut clears := 0
+  let mut tinyRuns := 0
   let mut total := 0
   let mut nSome := 0
   let mut nNone := 0
@@ -386,12 +387,17 @@ def denseDifferential : TestM Unit := do
       checkEq s!"{name}: lazy = dense" (bad1, bad2) (#[], #[])
       total := total + n1 + n2
       nSome := nSome + a1 + a2; nNone := nNone + b1 + b2; nErr := nErr + e1 + e2
-      let tinyOpts := sharedOptions opts ++ (if sharedOptions opts == "-" then "" else ",") ++ "cap=0,skipcheck"
-      let tinyOpts := if tinyOpts.startsWith "-," then (tinyOpts.drop 2).toString else tinyOpts
-      if let .ok (tb, _) := hybridBuilder tinyOpts then
-        if let some tiny := (tb.buildMany patterns).toOption then
+      let shared := sharedOptions opts
+      let tinyOpts := (if shared == "-" then "" else shared ++ ",") ++ "cap=0,skipcheck"
+      match hybridBuilder tinyOpts with
+      | .error e => fail s!"{name}: smallest cache" s!"options {tinyOpts}: {e}"
+      | .ok (tb, _) =>
+        match tb.buildMany patterns with
+        | .error e => fail s!"{name}: smallest cache" s!"does not build: {e}"
+        | .ok tiny =>
           let (n3, bad3, c3, _) := compareCases tiny dense (casesFor opts patterns true) (Cache.new tiny)
           checkEq s!"{name}: lazy = dense, cap=0 skipcheck" bad3 #[]
+          tinyRuns := tinyRuns + 1
           total := total + n3
           if c3.clearCount > 0 then clears := clears + 1
     | some _, .error _ => skipped := skipped.push s!"{optStr} {patterns.toList.take 2}: options"
@@ -400,6 +406,8 @@ def denseDifferential : TestM Unit := do
   for s in skipped do IO.println s!"    skipped: {s}"
   check s!"dense differential: lines compared ({compared}) or the same DFA as one compared ({duplicates})" (compared + duplicates ≥ 380)
   check s!"dense differential: distinct DFAs compared ({compared})" (compared ≥ 200)
+  -- Every compared line ran on the smallest cache too: a pass that cannot be set up is a failure.
+  checkEq "dense differential: lines run on the smallest cache" tinyRuns compared
   check s!"dense differential: hits seen ({nSome})" (nSome ≥ 100000)
   check s!"dense differential: misses seen ({nNone})" (nNone ≥ 100000)
   check s!"dense differential: quit errors seen ({nErr})" (nErr ≥ 1000)
@@ -657,7 +665,7 @@ def coverRecord (specs : List String) (results : List Json) (cover : Std.HashMap
 
 def searchGolden : TestM Unit := do
   let records ← Golden.load "hybrid-search"
-  check s!"hybrid-search records ({records.size})" (records.size ≥ 2000)
+  check s!"hybrid-search records ({records.size})" (records.size ≥ 3500)
   let mut searches := 0
   let mut exact := 0
   let mut explained : Array (String × Nat) := #[]
@@ -693,8 +701,8 @@ def searchGolden : TestM Unit := do
         checkEq name (bad, cd) (#[], 0)
   IO.println s!"  [searchGolden] {records.size} records, {searches} searches; {exact} records agree exactly, {explained.size} only with Rust's stack term (D-031)"
   for (r, k) in explained do IO.println s!"    stack term {k}: {r}"
-  check s!"hybrid-search: records that agree exactly ({exact})" (exact ≥ 2600)
-  check s!"hybrid-search: records explained by the stack term ({explained.size})" (explained.size ≤ 100)
+  check s!"hybrid-search: records that agree exactly ({exact})" (exact ≥ 3500)
+  check s!"hybrid-search: records explained by the stack term ({explained.size})" (explained.size ≤ 200)
   -- Rust's stack Vec at its smallest non-zero capacity: 4 IDs, 16 bytes. Every record needs that
   -- and no more, so the difference is that one term and not a different give-up rule.
   check "hybrid-search: every explained record needs a stack term of exactly 16 bytes"

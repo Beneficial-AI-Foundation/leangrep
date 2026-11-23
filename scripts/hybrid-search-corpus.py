@@ -25,7 +25,11 @@ Sections:
  7. the efficiency policy on long haystacks: a pattern whose DFA is far bigger than the smallest
     cache, so the cache clears again and again, with `maxclears` 1 or 2 and `bytesper` 1 to 8, so
     that a clear succeeds or the search gives up depending on the bytes searched since the last
-    clear (the search progress `search_update` keeps).
+    clear (the search progress `search_update` keeps);
+ 8. the same decision taken at the end-of-input transition: a first search that makes the cache
+    clear once, then a run of known transitions of length L and a last byte or the end of input
+    that needs a new state, for a sweep of L and `bytesper`, so that the progress `search_finish`
+    has or has not folded in decides whether that clear succeeds.
 """
 
 HAYSTACKS = [
@@ -257,9 +261,31 @@ def section7():
                         emit(b, searches, patterns)
 
 
+def section8():
+    warm = b"bcdebcdebcde"
+    for patterns in (["a+b"], ["a{2,5}c"], ["(ab|ba)+c"], ["a{4}"]):
+        for noclasses in ("", ",noclasses"):
+            for direction in ("fwd", "rev"):
+                for bytesper in (1, 2, 3, 4, 5, 6, 8):
+                    for run in (0, 1, 2, 3, 5, 8, 13, 21, 34, 55):
+                        b = f"cap=0,skipcheck,maxclears=1,bytesper={bytesper}{noclasses}"
+                        if direction == "rev":
+                            b += ",reverse"
+                        r = "rev," if direction == "rev" else ""
+                        hay2 = b"a" * run + b"c" + b"b"
+                        # The second search reads the byte after the span (the `b`) or ends at
+                        # the end of the haystack; both need a state the cache may not have.
+                        searches = [f"{r}span=0..{len(warm)},hay={hx(warm)}",
+                                    f"{r}span=0..{len(hay2)},hay={hx(hay2)}",
+                                    f"{r}span=0..{run + 1},hay={hx(hay2)}",
+                                    f"{r}span=0..{run + 1},hay={hx(b'a' * run + b'bc')}"]
+                        emit(b, searches, patterns)
+
+
 section1_2()
 section3()
 section4()
 section5()
 section6()
 section7()
+section8()

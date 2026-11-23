@@ -4466,14 +4466,16 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
   runs with `automata-hybrid` (a name that starts with the prefix). The oracle's records are a
   third kind of line of its `hybrid` subcommand, `search`, fed by
   `scripts/hybrid-search-corpus.py` into `testdata/golden/hybrid-search.jsonl`
-  (`scripts/gen-golden.sh hybrid-search`; TESTING.md section 3): 2,728 records, 50,534
+  (`scripts/gen-golden.sh hybrid-search`; TESTING.md section 3): 3,848 records, 55,014
   searches, a record being one DFA and a chain of searches on one cache. The doc example of
   `LazyStateID` (`id.rs:59`, a search loop written with the DFA's primitives) is ported too:
   PORT_MAP.md had it waiting for this task. `too_many_cache_resets_cause_quit` gives Rust's
-  offsets (24, 2, 26, 13) exactly. 72 of the 2,728 records, all with `maxclears` or `bytesper`,
+  offsets (24, 2, 26, 13) exactly. 142 of the 3,848 records, all with `maxclears` or `bytesper`,
   differ from Rust unless the port's capacity is lowered by 16 bytes: Rust's `stack` Vec at its
   first capacity (4 IDs). That is the stack-capacity term of P17.2, traced and recorded in
-  D-031 (the oracle's `mem` field is Rust's `memory_usage` after each search).
+  D-031 (the oracle's `mem` field is Rust's `memory_usage` after each search). Not pinned by any
+  test: a reverse `search_finish` after `eoi_rev` instead of before it, and `search_start` at the
+  prefilter's candidate (no oracle record has a prefilter); TESTING.md says what was tried.
 - Done when: `lake test -- automata-hybrid` passes with 0 failed and
   - `quit_fwd` (its first assertion; the second is an overlapping search), `quit_rev` and
     `unicode_word_implicitly_works` of `tests/hybrid/api.rs` and `heuristic_unicode_reverse`

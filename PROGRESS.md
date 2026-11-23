@@ -8382,8 +8382,10 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     on one cache; options `rev`, `anch`, `earliest`, `span`, `win`, `hay`, `reset`), public API
     only; a window is the slice `hay[win..]` with the span moved back and the result's and the
     error's offset rebased. Generator `scripts/hybrid-search-corpus.py`, golden
-    `testdata/golden/hybrid-search.jsonl` (2,728 records, 50,534 searches; `scripts/gen-golden.sh
-    hybrid-search`; TESTING.md section 3).
+    `testdata/golden/hybrid-search.jsonl` (3,848 records, 55,014 searches; `scripts/gen-golden.sh
+    hybrid-search`; TESTING.md section 3). Its eight sections include the efficiency policy on
+    long haystacks (7) and the clear decision at the end-of-input transition (8), both added
+    after mutation checks showed the first corpus did not pin the progress bookkeeping.
   - `Tests/AutomataHybridSearch.lean`, suite `automata-hybrid-search` (registered in
     `Tests/Main.lean`; `lake test -- automata-hybrid` runs it with `automata-hybrid`): the tests
     of `api.rs` (`quit_fwd` first assertion, `quit_rev`, `unicode_word_implicitly_works`,
@@ -8394,13 +8396,20 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
     primitives, which PORT_MAP.md had waiting for this task); the dense DFA as an oracle
     (below); the prefilter tests (below); Rust's answers (`searchGolden`).
 - Dense differential: for each line of `scripts/dfa-corpus.txt` that both engines build,
-  `try_search_fwd` and `try_search_rev` of the lazy DFA equal the dense DFA's on 28 haystacks
+  `try_search_fwd` and `try_search_rev` of the lazy DFA equal the dense DFA's on 33 haystacks
   (all of `dfa-search-corpus.py`'s and more, and each line's patterns), every span, earliest and
   not, unanchored and anchored, with window origins, and on the smallest cache: 219 distinct DFAs
-  (176 more lines are the same DFA once `minimize` and `accelerate` are left off), 2,839,332
-  searches agree (493,972 matches, 1,750,342 misses, 18,230 quit errors), 91 lines whose smallest
-  cache cleared; 6 lines are skipped (dense size limits; a Unicode word boundary without `uwb`).
-  Dense builds are 50 s of this suite's 70.
+  (176 more lines are the same DFA once `minimize` and `accelerate` are left off), 3,571,728
+  searches agree (493,972 matches, 1,750,342 misses, 18,230 quit errors in the two default
+  passes), every compared line also run on the smallest cache (`cap=0 skipcheck`), where the
+  cache cleared on 200 of them; 6 lines are skipped (dense size limits; a Unicode word boundary
+  without `uwb`). Dense builds are 50 s of this suite's 70.
+  **A defect found in review and fixed before this entry was final:** the first version built the
+  smallest-cache options for a line with no shared options as `-cap=0,skipcheck`, which
+  `hybridBuilder` rejects, and an `if let` dropped the pass silently, so 222 of 389 lines never
+  ran on the smallest cache and the `clears ≥ 40` floor hid it. The pass is now a failure when it
+  cannot be set up, and a check requires one run per compared line. The lines it newly ran
+  agreed with the dense DFA: no finding.
 - Prefilter: 41 patterns with a prefilter from the prefix literals and `specialize_start_states`
   (11 with look-around in the prefix: `\bfoo`, `(?m)^foo`, ...), forward searches equal those
   without one over 43,870 searches (spans, windows, anchored); the prefilter left transitions
@@ -8409,18 +8418,24 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   `search.rs`: no candidate before the loop, a candidate at the current byte, a candidate that
   skips a match, the jump in the loop, no candidate in the loop, an anchored search, an empty
   span; `(?-u)\bfoo` on `xfoo foo` needs the restart.
-- The stack term (D-031), traced as the PLAN asked: 2,656 of the 2,728 records agree on every
-  answer and clear count. The other 72 (all with `maxclears` or `bytesper`) differ by 1 to 3
-  bytes of progress, and every one agrees once the port's capacity is lowered by exactly 16
-  bytes: Rust's `stack` Vec at its first capacity (4 IDs). The test accepts exactly that and
-  nothing else. D-031 has the trace and the cheap exact fix (model the stack's capacity),
-  which needs a proposal.
+- The stack term (D-031), traced as the PLAN asked: 3,706 of the 3,848 records agree on every
+  answer and clear count. The other 142 (all with `maxclears` or `bytesper`) differ in where a
+  search gives up or whether a clear is allowed, and every one agrees, answers and clear counts,
+  once the port's capacity is lowered by exactly 16 bytes: Rust's `stack` Vec at its first
+  capacity (4 IDs). The test accepts exactly that and nothing else. D-031 has the trace and the
+  cheap exact fix (model the stack's capacity); it is proposed as PR-13.
 - Mutation checks (not kept): no in-loop prefilter consult (2 failed); no prefilter restart (12);
   the reverse end of input ignoring the window origin (several records); the reverse match
   offset without `+ 1` (the doc examples, the dense differential and the records);
   `search_update` removed everywhere: **not caught** by the first corpus (its haystacks are too
   short to tell the efficiency threshold from "always too few bytes"), which is why the corpus
-  has the long-haystack `bytesper` section (7); with it, 6 records fail.
+  has the long-haystack `bytesper` section (7); with it, 6 records fail. A forward `search_finish`
+  before `eoi_fwd`: not caught until section 8 (the clear decision at the end-of-input
+  transition), then 19 records fail. **Still not caught, and not pinned by any test:** a reverse
+  `search_finish` after `eoi_rev` instead of before it (section 8 did not make a reverse clear
+  fall on that step), and `search_start` at `input.start` instead of the prefilter's candidate
+  (no oracle record has a prefilter: the oracle has no option for one). Both change only the
+  progress `try_clear_cache` reads, never an answer.
 - Facts worth keeping:
   - The in-loop prefilter call is `find` from `at`, the byte just consumed, as in Rust (the state
     is the one after `at`); with a prefilter that always finds the current byte the search still
@@ -8430,20 +8445,19 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   - A first draft of the lying-prefilter expectations was wrong by hand-tracing (the in-loop
     candidate search starts at the consumed byte); the final ones are traced against the loop and
     match the port, with no change to the port.
-- Not done / deviations: the overlapping searches (D-031). `earliest` is a run-time argument.
+- Not done / deviations: the overlapping searches (D-031). The two unpinned placements above. `earliest` is a run-time argument.
   The suite takes about 70 s (`lake test -- automata-hybrid`).
-- Tests (final tree):
+- Tests (final tree; each command's exit status captured: all four 0):
   - `lake build`: `Build completed successfully (406 jobs).`
-  - `lake test`: 54 suites, 488,252 passed, 0 failed, 3,083 skipped (summed from the printed lines;
-    +5,913 against session 151's 482,339, all the new suite `automata-hybrid-search`: 5,913 passed,
-    0 failed, 0 skipped; `automata-hybrid` unchanged at 9,119). The shell wrapper of this run did
-    not capture `lake test`'s exit status; every suite line printed 0 failed and there is no
-    `FAIL` line.
+  - `lake test`: exit 0, 54 suites, 490,615 passed, 0 failed, 3,083 skipped (summed from the
+    printed lines; +8,276 against session 151's 482,339, all the new suite
+    `automata-hybrid-search`: 8,276 passed, 0 failed, 0 skipped; `automata-hybrid` unchanged at
+    9,119). No `FAIL` line.
   - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then
     `difftest: 2730 passed, 0 failed` (unchanged: nothing in `leangrep` uses the lazy DFA yet).
   - `scripts/lint.sh`: `lint: ok`.
-- Open problems: none new. The 72 give-up records need the 16-byte allowance until the stack's
-  capacity is modelled (D-031, which says what that takes). Q-19 is still open; nothing waits on it.
+- Open problems: none new. The 142 give-up records need the 16-byte allowance until the stack's
+  capacity is modelled (PR-13, proposed; nothing waits on it). Q-19 is still open; nothing waits on it.
 - Stubs: none. Performance notes: none added. `-- ponytail:` markers added: none (the one on
   `Cache.memoryUsage` now says what P17.3 measured).
 - Next: **P17.4** (the two-DFA regex and the seven `hybrid-*` suite engines). P17.6a and P17.6b

@@ -473,7 +473,7 @@ whole haystack with `haystackStart = n`), `hay=<hex>` (kept for the searches aft
 offset]` or null) or `error` (`kind` `quit` with `byte` and `offset`, `gave_up` with `offset`,
 `haystack_too_long`, `unsupported_anchored` with `mode`), and `clears` and `mem` (the cache's
 `clear_count` and `memory_usage` after the search). A DFA that does not build is `build_error`.
-2,728 records, 50,534 searches in the sections: every span of eight haystacks over sixteen
+3,848 records, 55,014 searches in the sections: every span of eight haystacks over sixteen
 patterns (look-around, several patterns, `all`, `each`, `specialize`, `noclasses`, `uwb`),
 forward and on a `reverse` DFA, unanchored and anchored, with and without window origins at
 the start, one before and halfway; empty spans inside multibyte encodings with UTF-8 mode on
@@ -482,19 +482,29 @@ with non-ASCII bytes around; several patterns, `each`, a pattern out of range an
 without `each`; give-up policies on the smallest cache (`maxclears=0`, every span of a
 haystack on one cache, a reset in the middle); and the efficiency policy on 400-byte
 haystacks and moderate capacities, where the bytes searched since the last clear decide
-whether a clear succeeds.
+whether a clear succeeds; and the same decision at the end-of-input transition (a first search
+that makes the cache clear once, then a run of known transitions and a byte that needs a new
+state, over a sweep of run lengths and `bytesper`).
 
 `automata-hybrid-search` runs each record's chain on one port cache and compares every outcome
 (kind, byte, offset, pattern) and the clear count. It counts what the records cover, with a
 floor for each: misses, half-matches, a later pattern's match, errors of each kind, an interior
 span, a window origin strictly before the span, an empty span inside a multibyte character, a
 quit byte at start - 1, at the end and inside the span, a reverse give-up at an interior start
-and a forward one at an interior end, both directions. 2,656 records agree exactly. 72 records,
+and a forward one at an interior end, both directions. 3,706 records agree exactly. 142 records,
 all with `maxclears` or `bytesper`, agree only with Rust's stack term (D-031): Rust's
 `memory_usage` adds `stack.capacity() * 4` and the port's cache has no stack, so Rust's cache
 fills 16 bytes sooner (a `Vec` of 4 IDs, its smallest capacity). The test accepts a record whose
 port capacity lowered by exactly 16 bytes reproduces every answer and clear count, and fails
 any other difference.
+
+What the records pin, found by mutating the port (session 152): the bookkeeping `search_update`
+keeps (removing it fails records), a forward `search_finish` placed before the end-of-input
+transition (it fails), the prefilter's restart and in-loop consultation, and the reverse end of
+input at a window origin. They do not pin a reverse `search_finish` placed after the end-of-input
+transition, nor where the forward search calls `search_start` when a prefilter jumps ahead: no
+record has a prefilter (the oracle has no option for one), and the sweep for the reverse case did
+not make the clear fall on the end-of-input step.
 
 ### `graphemes.jsonl` (suite `bstr-grapheme`)
 
@@ -621,13 +631,13 @@ The lazy DFA (`hybrid/`) is checked four ways, one per task:
     at every position, whether the state is a match, dead or quit state and its patterns.
 - The dense DFA as an in-tree oracle (P17.3, done in session 152; `Tests/AutomataHybridSearch.lean`):
   for the lines of `dfa-corpus.txt` both engines build, `try_search_fwd` and `try_search_rev`
-  of the lazy DFA equal the dense DFA's (P16.1), result or error text, on 28 haystacks (those
+  of the lazy DFA equal the dense DFA's (P16.1), result or error text, on 33 haystacks (those
   of `dfa-search-corpus.py`, more, and each line's own patterns), over every span the dense
   corpus uses, earliest and not, unanchored and anchored (the modes the dense start kind
   supports), with and without a window origin (`Input.haystackStart`), and again at the minimum
-  capacity (`cap=0 skipcheck`; the cache cleared on 91 lines). `minimize` and `accelerate` are
+  capacity (`cap=0 skipcheck`; every compared line, and the cache cleared on 200 of them). `minimize` and `accelerate` are
   left off the dense DFA (they change its table, not its language), which makes 176 lines the
-  same DFA as an earlier one: 219 distinct DFAs, 2.8 million searches. Six lines do not build
+  same DFA as an earlier one: 219 distinct DFAs, 3.6 million searches. Six lines do not build
   on both sides (a size limit; a Unicode word boundary without `uwb`). Rust's
   `tests/hybrid/api.rs` and the doc examples of `hybrid/dfa.rs` and `id.rs` are ported into the
   same suite; `too_many_cache_resets_cause_quit` asserts Rust's give-up offsets (24, 2, 26,

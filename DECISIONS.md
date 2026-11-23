@@ -1232,13 +1232,13 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   depends on it (a clear loses no information and a give-up falls back). What can differ:
   the offsets at which a search gives up, and state IDs after a clear (P17.2 compares IDs
   only without clears).
-  **Traced in session 152 (P17.3)**, against 2,728 records of Rust's own searches
-  (`hybrid-search.jsonl`, 50,534 searches; the oracle prints Rust's `memory_usage` after each):
+  **Traced in session 152 (P17.3)**, against 3,848 records of Rust's own searches
+  (`hybrid-search.jsonl`, 55,014 searches; the oracle prints Rust's `memory_usage` after each):
   - `too_many_cache_resets_cause_quit` gives up at Rust's offsets, 24, 2, 26 and 13, exactly;
-  - 2,656 records agree on every answer and clear count, including caches that clear again and
+  - 3,706 records agree on every answer and clear count, including caches that clear again and
     again (`cap` 1,500 to 5,000, `maxclears` 1 and 2, `bytesper` 1 to 32);
-  - the other 72, all with a give-up policy, differ by one to three bytes of progress at most
-    (a later give-up, or none where Rust gave up). Every one of them agrees, answers and clear
+  - the other 142, all with a give-up policy, differ in where a search gives up, or whether a
+    clear is allowed (a later give-up, or none where Rust gave up). Every one of them agrees, answers and clear
     counts, once the port's capacity is lowered by exactly **16 bytes**: Rust's `stack` Vec at
     its first capacity (four 4-byte IDs, `Vec`'s smallest non-zero capacity for such elements),
     which `add_state` finds in `memory_usage` because the scratch builder is out of the cache
@@ -1248,9 +1248,9 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     exactly that difference and no other (`automata-hybrid-search`, `searchGolden`).
   - Not done, and cheap if wanted: model the stack's capacity (the closure's deepest stack,
     rounded up to a power of two, at least 4, kept for the life of the cache and by
-    `reset`) in `Cache.memoryUsage`, which would make the 72 agree without the test's 16-byte
+    `reset`) in `Cache.memoryUsage`, which would make the 142 agree without the test's 16-byte
     allowance. It needs `Util.Determinize.epsilonClosure` to report its deepest stack, and
-    changes this decision, so it waits for a proposal.
+    changes this decision, so it is a proposal: PR-13.
 - **The prefilter branches of the search are ported** (`hybrid/search.rs:72-84`, `:233-262`,
   `prefilter_restart`), unlike the dense search's. Rust hands `Core`'s prefilter to the lazy
   DFA and specialises its start states; without that the cases that run on a prefilter and
@@ -1515,6 +1515,25 @@ those patterns a dense or lazy DFA would hand those files to the PikeVM (rg does
   costs more, PR-12), and "no `Api.lean` change" (true for a cache per call; a cache kept
   between calls changes the `Matcher` contract, PR-12). The staging became Phase 17's six
   tasks.
+
+### PR-13 Model the stack's capacity in the lazy DFA's memory count (2026-11-23, session 152, status: proposed)
+
+Rust's `Cache::memory_usage` adds `stack.capacity() * 4` (`hybrid/dfa.rs:2021-2038`); the port's
+cache has no stack and adds 0 (D-031, P17.2). P17.3 traced the consequence against Rust's own
+searches: 142 of 3,848 records, all with a give-up policy, give up at another offset (or clear
+when Rust gave up) unless the port's capacity is lowered by exactly 16 bytes, a `Vec` of four
+IDs. Every other record agrees, answers and clear counts. No output of `leangrep` depends on it
+(a clear loses no information, a give-up falls back to the PikeVM).
+
+- **Option A.** Model it: `Util.Determinize.epsilonClosure` reports its deepest stack, and the
+  cache keeps the capacity a `Vec` would have (that depth rounded up to a power of two, at least
+  4, kept for the life of the cache, `reset` included) and adds four times it. The test's
+  16-byte allowance goes. Cost: half a session. Gain: Rust's clear points and state IDs after
+  a clear, which P17.2 and P17.3 cannot compare today.
+- **Option B (the standing choice).** Keep the approximation. The test accepts a record that
+  agrees once the capacity is lowered by exactly 16 bytes, and fails any other difference.
+- Touches D-031 (amended) and `Hybrid/Dfa.lean`, `Util/Determinize.lean`; no `Api.lean` change.
+  Nothing waits on the answer.
 
 ### PR-12 A lazy DFA cache that outlives one search (2026-11-23, session 149, status: accepted, option A, A-22; planned as PLAN.md P17.6a and P17.6b)
 
