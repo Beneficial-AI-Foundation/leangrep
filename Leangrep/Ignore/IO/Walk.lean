@@ -17,11 +17,14 @@ Deliberate differences from Rust:
   the global gitignore, and returns the `add_ignore` errors (D-005).
 - `Error::from_walkdir` (ignore's `lib.rs`) is `Error.fromWalkdir` here, so the pure
   `Ignore.lean` does not import the walker.
-- Skipping stdout compares `realPath`s (D-014): `stdoutHandle` is the `realPath` of
-  `/proc/self/fd/1` when that is a file, and `pathEquals` has no inode shortcut. Rust's
-  inode check returns `false` for a dangling or looping symlink without resolving it; here a
-  failed `realPath` means "not stdout" for the same result (P10R.2).
-  -- ponytail: one `realPath` per entry when stdout is a file; an inode check needs FFI.
+- Skipping stdout compares device and inode numbers, as Rust's `Handle` does (P12R.4):
+  `stdoutHandle` is the identity of descriptor 1 when it is a regular file (`fstat`, D-030),
+  and `pathEquals` takes the entry's own inode (`lstat` for a link that is not followed, `stat`
+  otherwise: what `DirEntry::ino` is) and only on a match `stat`s the path again, an error of
+  that second call being the entry's error, as in Rust. A link to the stdout file is therefore
+  not skipped unless `-L` follows it, and a dangling link is not an error.
+  -- ponytail: one `stat` per entry when stdout is a file, where Rust reads `d_ino` from the
+  -- directory listing; the shim's `read_dir` would need to return inodes.
 - An exit event at the root matcher keeps the root, where Rust's `parent().unwrap()` panics.
   It happens only with `min_depth` (which rg never sets) and a root close to `/`.
 - Every path the walker stats, resolves or reads goes through `Os.IO` (P11.15c; paths are OS
@@ -112,26 +115,30 @@ structure Walk where
   igRoot : Ignore
   ig : Ignore
   maxFilesize : Option Nat
-  /-- `skip`: the `realPath` of the file stdout writes to. -/
-  skipPath : Option String
+  /-- `skip`: the identity of the file stdout writes to. -/
+  skipPath : Option Os.IO.FileId
   filter : Option (DirEntry → Bool)
   deriving Inhabited
 
-/-- `stdout_handle`: the file stdout is redirected to, if it is one. -/
-def stdoutHandle : IO (Option String) := do
-  let fd1 := "/proc/self/fd/1"
-  let .ok md ← (Os.IO.metadata fd1).toBaseIO | return none
-  if md.type != .file then return none
-  return (← (Os.IO.realPath fd1).toBaseIO).toOption
+/-- `stdout_handle`: the identity of the file stdout is redirected to, if it is a regular file. -/
+def stdoutHandle : IO (Option Os.IO.FileId) := do
+  match ← Os.IO.stdoutStat.toBaseIO with
+  | .ok (.file, id) => return some id
+  | _ => return none
 
-/-- `path_equals`: is the entry the file `handle`? A path that does not resolve (a dangling
-or looping symlink) cannot be stdout, so it is `false`, as Rust's inode check makes it; the
-`Except` stays for the contract's shape. -/
-def pathEquals (dent : DirEntry) (handle : String) : IO (Except Error Bool) := do
+/-- `path_equals`: is the entry the file `handle`? Its own inode must match first (the `stat` of
+a link that is not followed is of the link, so it never does); then the path is `stat`ed, and
+that failing is the entry's error. A first `stat` that fails (a dangling link) is `false`. -/
+def pathEquals (dent : DirEntry) (handle : Os.IO.FileId) : IO (Except Error Bool) := do
   if dent.isStdin then return .ok false
-  match ← (Os.IO.realPath dent.path).toBaseIO with
-  | .ok p => return .ok (p == handle)
+  let follow := dent.fileType != some .symlink
+  match ← (Os.IO.fileId dent.path follow).toBaseIO with
   | .error _ => return .ok false
+  | .ok id =>
+    if id.ino != handle.ino then return .ok false
+    match ← (Os.IO.fileId dent.path).toBaseIO with
+    | .ok h => return .ok (h == handle)
+    | .error e => return .error (.withDepth dent.depth (.withPath dent.path (.io (toString e))))
 
 /-- `skip_filesize`: is the file larger than `maxFilesize`? Unreadable metadata is not. -/
 def skipFilesize (maxFilesize : Nat) (dent : DirEntry) : IO Bool := do

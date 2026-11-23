@@ -1,5 +1,6 @@
 import Leangrep.Ignore.IO.Walk
 import Tests.Harness
+import Leangrep.Os.IO
 import Tests.Os
 
 /-!
@@ -259,10 +260,20 @@ def pathEqualsDangling : TestM Unit := withTmp fun td => do
   symlink (j td "nonexistent") (j td "broken")
   symlink (j td "self") (j td "self")
   let ent (p : String) : DirEntry := { path := j td p, fileType := some .symlink, depth := 1 }
-  let stdout := j td "f"
+  let stdout ← Leangrep.Os.IO.fileId (j td "f")
   check "path_equals dangling" ((← pathEquals (ent "broken") stdout) matches .ok false)
   check "path_equals self loop" ((← pathEquals (ent "self") stdout) matches .ok false)
   check "path_equals same file" ((← pathEquals (ent "f") stdout) matches .ok true)
+  -- P12R.4: a hard link is the same file; a link that is not followed is not (its own inode
+  -- differs), and a followed one (type `file`) is; a distinct file is not.
+  let _ ← IO.Process.run { cmd := "ln", args := #[j td "f", j td "hard"] }
+  symlink (j td "f") (j td "soft")
+  wfile (j td "g") "x"
+  let entTy (p : String) (t : IO.FS.FileType) : DirEntry := { path := j td p, fileType := some t, depth := 1 }
+  check "path_equals hard link" ((← pathEquals (entTy "hard" .file) stdout) matches .ok true)
+  check "path_equals link not followed" ((← pathEquals (entTy "soft" .symlink) stdout) matches .ok false)
+  check "path_equals link followed" ((← pathEquals (entTy "soft" .file) stdout) matches .ok true)
+  check "path_equals other file" ((← pathEquals (entTy "g" .file) stdout) matches .ok false)
 
 /-- P11.15c: a root, and an `add_ignore` file, with a name that is not UTF-8 (`Os.decode`d
 bytes). The walk finds the root's children by their own names, a root that is a link is

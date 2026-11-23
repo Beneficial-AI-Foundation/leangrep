@@ -3565,7 +3565,7 @@ with a bounded timeout and cleanup of children and descriptors on failure.
 - Session 139: done. `eoiRev` and `Accel.findRev` (new `lo` argument) in `Dfa/Search.lean` and
   `Dfa/Accel.lean`; test `reverseWindow` in `automata-dfa`.
 
-### P12R.4 `[ ]` Recognize hard links to the file receiving stdout
+### P12R.4 `[x]` Recognize hard links to the file receiving stdout
 
 - Follow `ripgrep/crates/ignore/src/walk.rs` (`stdout_handle`, `path_equals`) in
   `Leangrep/Ignore/IO/Walk.lean`. Capture the identity of regular-file stdout from its
@@ -3576,6 +3576,8 @@ with a bounded timeout and cleanup of children and descriptors on failure.
   `hit\n` and a hard link `alias`. Running `BIN -l hit . >>out` exits 1 with no diagnostic
   and `out` still contains exactly `hit\n`. A distinct matching file is still listed.
   Run the existing redirected-stdout, symlink and non-UTF-8 path cases.
+- Session 140: done. `Os.IO.fileId`/`stdoutStat`, shim `fd_stat`; `stdoutHandle`, `pathEquals` in
+  `Ignore/IO/Walk.lean`; `t_append` in `scripts/difftest.sh`; cases at the end of `core-walk.sh`.
 
 ### P12R.5 `[ ]` Document the Unicode-version difference for smart case and type names
 

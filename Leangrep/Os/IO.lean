@@ -83,6 +83,7 @@ file's header says. -/
 @[extern "leangrep_os_open"] private opaque sysOpen (path : @& ByteArray) : IO UInt32
 @[extern "leangrep_os_close"] private opaque sysClose (fd : UInt32) : IO Unit
 @[extern "leangrep_os_stat"] private opaque sysStat (path : @& ByteArray) (follow : Bool) : IO ByteArray
+@[extern "leangrep_os_fd_stat"] private opaque sysFdStat (fd : UInt32) : IO ByteArray
 @[extern "leangrep_os_realpath"] private opaque sysRealPath (path : @& ByteArray) : IO ByteArray
 @[extern "leangrep_os_read_dir"] private opaque sysReadDir (path : @& ByteArray) : IO ByteArray
 @[extern "leangrep_os_read"] private opaque sysRead (fd : UInt32) (n : USize) : IO ByteArray
@@ -138,13 +139,31 @@ private def word (b : ByteArray) (i : Nat) : UInt64 :=
 private def signed (w : UInt64) : Int :=
   if w >>> 63 == 1 then (w.toNat : Int) - 2 ^ 64 else w.toNat
 
-/-- `IO.FS.Metadata` from the shim's seven words of `stat`. -/
+/-- `IO.FS.Metadata` from the first seven words of the shim's `stat`. -/
 private def parseMetadata (b : ByteArray) : IO.FS.Metadata where
   accessed := ⟨signed (word b 0), (word b 8).toUInt32⟩
   modified := ⟨signed (word b 16), (word b 24).toUInt32⟩
   byteSize := word b 32
   numLinks := word b 40
   type := fileType (word b 48).toNat
+
+/-- A file's identity, its device and inode number (Rust's `same_file::Handle`, P12R.4). -/
+structure FileId where
+  dev : UInt64
+  ino : UInt64
+  deriving BEq, Repr
+
+private def parseFileId (b : ByteArray) : FileId := ⟨word b 56, word b 64⟩
+
+/-- The identity of the file `path` names: `stat`, or `lstat` (the link itself) when `follow` is
+false. -/
+def fileId (path : String) (follow : Bool := true) : IO FileId :=
+  return parseFileId (← sysStat (Os.encode path) follow)
+
+/-- `fstat` of descriptor 1: its type and identity. -/
+def stdoutStat : IO (IO.FS.FileType × FileId) := do
+  let b ← sysFdStat 1
+  return ((parseMetadata b).type, parseFileId b)
 
 /-- `File::open(path)` read-only, always through the shim: `open` in C, then the standard
 library opens `/proc/self/fd/<n>` (Linux only, D-014) and the descriptor is closed. Lean has

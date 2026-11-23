@@ -14,9 +14,9 @@
  * (stderr text is not compared, D-015).
  *
  * Results that hold several values are one `ByteArray` of fixed layout:
- *   stat:     seven 8-byte little-endian words: atime sec (signed), atime nsec, mtime sec
+ *   stat:     nine 8-byte little-endian words: atime sec (signed), atime nsec, mtime sec
  *             (signed), mtime nsec, size, number of links, kind (0 dir, 1 file, 2 symlink,
- *             3 other);
+ *             3 other), device, inode (P12R.4);
  *   read_dir: for each entry, in readdir order, `.` and `..` left out: one kind byte (as
  *             above, or 4 when the file system leaves `d_type` unknown), the name's bytes, a
  *             NUL. Lean resolves a 4 with `lstat` of the entry, so that an entry whose `lstat`
@@ -105,7 +105,23 @@ static void put64(uint8_t *out, uint64_t v) {
     for (int i = 0; i < 8; i++) out[i] = (uint8_t)(v >> (8 * i));
 }
 
-/* `stat` (follow != 0) or `lstat`: the seven words above. */
+/* The nine words of a `struct stat`: the seven above, then the device and the inode number
+ * (P12R.4: Rust's `Handle`, which `same_file` compares by device and inode). */
+static lean_obj_res stat_result(const struct stat *st) {
+    uint8_t out[9 * 8];
+    put64(out + 0, (uint64_t)(int64_t)st->st_atim.tv_sec);
+    put64(out + 8, (uint64_t)st->st_atim.tv_nsec);
+    put64(out + 16, (uint64_t)(int64_t)st->st_mtim.tv_sec);
+    put64(out + 24, (uint64_t)st->st_mtim.tv_nsec);
+    put64(out + 32, (uint64_t)st->st_size);
+    put64(out + 40, (uint64_t)st->st_nlink);
+    put64(out + 48, kind_of_mode(st->st_mode));
+    put64(out + 56, (uint64_t)st->st_dev);
+    put64(out + 64, (uint64_t)st->st_ino);
+    return bytes_result(out, sizeof out);
+}
+
+/* `stat` (follow != 0) or `lstat`: the nine words above. */
 LEAN_EXPORT lean_obj_res leangrep_os_stat(b_lean_obj_arg path, uint8_t follow) {
     char *c = c_path(path);
     if (c == NULL) return PATH_ERROR(path, errno);
@@ -114,15 +130,14 @@ LEAN_EXPORT lean_obj_res leangrep_os_stat(b_lean_obj_arg path, uint8_t follow) {
     int err = errno;
     free(c);
     if (rc != 0) return PATH_ERROR(path, err);
-    uint8_t out[7 * 8];
-    put64(out + 0, (uint64_t)(int64_t)st.st_atim.tv_sec);
-    put64(out + 8, (uint64_t)st.st_atim.tv_nsec);
-    put64(out + 16, (uint64_t)(int64_t)st.st_mtim.tv_sec);
-    put64(out + 24, (uint64_t)st.st_mtim.tv_nsec);
-    put64(out + 32, (uint64_t)st.st_size);
-    put64(out + 40, (uint64_t)st.st_nlink);
-    put64(out + 48, kind_of_mode(st.st_mode));
-    return bytes_result(out, sizeof out);
+    return stat_result(&st);
+}
+
+/* `fstat` of `fd`: the nine words (P12R.4: `stdout_handle`). */
+LEAN_EXPORT lean_obj_res leangrep_os_fd_stat(uint32_t fd) {
+    struct stat st;
+    if (fstat((int)fd, &st) != 0) return lean_io_result_mk_error(lean_decode_io_error(errno, NULL));
+    return stat_result(&st);
 }
 
 /* `realpath`: the bytes of the resolved path. */

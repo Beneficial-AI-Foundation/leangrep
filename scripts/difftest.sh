@@ -30,6 +30,9 @@
 #   t_env K=V ARGS...   same as t, with one more variable in the (empty) environment
 #   t_full ARGS...      same as t, with stdout to /dev/full, where every write fails.
 #                       Only the exit code and stderr are compared.
+#   t_append ARGS...    same as t, with stdout appended to `out`, a file of the work directory
+#                       that holds `hit` and has a hard link `alias` (both made afresh for each
+#                       binary). The compared stdout is `out` afterwards.
 #   t_head N ARGS...    same as t, with stdout piped to `head -n N`, which closes the
 #                       pipe after N lines. head's output is the stdout compared.
 #   t_closed ARGS...    same as t, with stdin closed instead of /dev/null
@@ -173,6 +176,12 @@ os.execvp(sys.argv[3], sys.argv[3:])' "$stdin" "$fifo_data" "${cmd[@]}") ;;
     case ${sink:-file} in
       file) "${cmd[@]}" >"$out.stdout" 2>"$out.stderr"; echo $? >"$out.code" ;;
       full) : >"$out.stdout"; "${cmd[@]}" >/dev/full 2>"$out.stderr"; echo $? >"$out.code" ;;
+      append)
+        # P12R.4: stdout is `out`, a file of this directory with a hard link `alias`, both made
+        # afresh for each binary; what is compared is `out` afterwards.
+        rm -f out alias && printf 'hit\n' >out && ln out alias || exit
+        "${cmd[@]}" >>out 2>"$out.stderr"; echo $? >"$out.code"
+        cp out "$out.stdout"; rm -f out alias ;;
       head:*)
         "${cmd[@]}" 2>"$out.stderr" | head -n "${sink#head:}" >"$out.stdout"
         echo "${PIPESTATUS[0]}" >"$out.code" ;;
@@ -324,6 +333,10 @@ t_stdin() {
 }
 t_full() { # ARGS...: stdout is /dev/full
   local sink=full
+  compare /dev/null "$@"
+}
+t_append() { # ARGS...: stdout is `>>out`, `out` having a hard link `alias` (P12R.4)
+  local sink=append
   compare /dev/null "$@"
 }
 t_head() { # N ARGS...: stdout is a pipe to `head -n N`

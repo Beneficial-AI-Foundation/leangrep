@@ -342,7 +342,7 @@ Lean's `IO.FS.Metadata` has no device or inode number and its `FileType` has onl
   shim (D-030).* (rg searches stdin instead of `./` when stdin is a file, FIFO or socket.) `metadata "/dev/stdin"` gives `file` for a file and `other` for both a pipe and
   `/dev/null`. `IO.FS.realPath "/dev/stdin"` fails for a pipe and returns `/dev/null` for
   `/dev/null`. Rule: readable if `file`, or if `other` and `realPath` fails.
-- **Is this file our own stdout?** (rg skips it.) Compare `realPath "/proc/self/fd/1"` with
+- **Is this file our own stdout?** *Replaced by P12R.4 (session 140): the shim's `fd_stat` of descriptor 1 gives device and inode, compared as Rust's `Handle` does (D-030); a hard link to the file is skipped.* (rg skips it.) Was: compare `realPath "/proc/self/fd/1"` with
   the candidate's `realPath`.
 - **Symlink loops** (`-L`): compare `realPath` of a directory with those of its ancestors,
   instead of walkdir's device and inode comparison.
@@ -1041,7 +1041,7 @@ P11.15c and P11.15d (and a later merge) use it as built.
 - **One C file, flat bytes.** `c/leangrep_os.c` has five functions (`open`, `close`, `stat`
   and `lstat` as one with a flag, `realpath`, `read_dir`), each one libc call plus its error
   handling. P12R.2a (session 135) added a sixth, `read` (one `read(2)` of a descriptor,
-  retried on `EINTR`, the bytes it got; `Os.IO.readStdin`, see the last bullet). P12R.2b (session 136) added a seventh, `fd_kind` (`fstat` of a descriptor: file, FIFO, socket or other; `Os.IO.stdinKind`), which replaces the D-014 stdin heuristic in `Cli.isReadableStdin`. Paths come in as `ByteArray`s (`Os.encode`). Results that hold several values are
+  retried on `EINTR`, the bytes it got; `Os.IO.readStdin`, see the last bullet). P12R.2b (session 136) added a seventh, `fd_kind` (`fstat` of a descriptor: file, FIFO, socket or other; `Os.IO.stdinKind`), which replaces the D-014 stdin heuristic in `Cli.isReadableStdin`. P12R.4 (session 140) added an eighth, `fd_stat` (`fstat` of descriptor 1, for `stdout_handle`), and made `stat`'s result nine words, the last two the device and inode (`Os.IO.fileId`, `stdoutStat`); the D-014 stdout heuristic is replaced. Paths come in as `ByteArray`s (`Os.encode`). Results that hold several values are
   one `ByteArray` of fixed layout (stat: seven 8-byte little-endian words; read_dir: kind byte
   (0 to 3, or 4 for `d_type` unknown: P11.15d), name, NUL, per entry), and `Leangrep/Os/IO.lean` builds `IO.FS.Metadata`, `SystemTime` and
   the entry array from them, so no Lean object layout is written in C (a layout change in a

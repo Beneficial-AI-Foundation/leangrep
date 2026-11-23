@@ -72,3 +72,21 @@ t_env "HOME=$dir/.home3" --files foo
 filef .home4/.gitconfig '[core]\n\texcludesFile = ~/missing\n'
 file .home4/.config/git/ignore 'by-default'
 t_env "HOME=$dir/.home4" --files foo
+
+# P12R.4: stdout is the file `out`, which has a hard link `alias`: both are skipped, so `-l hit .`
+# finds nothing (exit 1) and `out` still holds exactly `hit\n`. A distinct match is listed.
+# A symbolic link to `out` is not skipped (its inode is its own) unless -L follows it.
+scratch
+t_append -l hit .
+t_append -l hit
+t_append -l hit ./
+t_append --files .
+file other 'hit
+'
+t_append -l hit .
+t_append -c hit .
+ln -s out "$dir/soft"
+t_append -l hit .
+t_append -L -l hit .
+t_append -l hit out alias
+t_append -l hit soft

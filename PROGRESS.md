@@ -7801,3 +7801,39 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: none.
 - Next: **P12R.4** (hard links to the file receiving stdout), then P12R.5 to P12R.6b. Q-19 is open;
   nothing waits on it.
+
+### Session 140: 2026-11-22: P12R.4 Recognize hard links to the file receiving stdout
+
+- Picked P12R.4 (first unblocked in file order).
+- Found: `stdoutHandle`/`pathEquals` compared `realPath`s, so a hard link to the stdout file
+  (`alias` next to `out`, `-l hit . >>out`) was a different path and was searched and listed.
+  Rust compares device and inode (`Handle`), and first rules an entry out by `DirEntry::ino`.
+- Did:
+  - `c/leangrep_os.c`: `stat`'s result is nine words (device and inode added at the end; the
+    first seven unchanged, so `parseMetadata` is untouched); new `leangrep_os_fd_stat` (`fstat`).
+  - `Leangrep/Os/IO.lean`: `FileId` (dev, ino), `fileId path follow`, `stdoutStat` (type and id of
+    descriptor 1).
+  - `Leangrep/Ignore/IO/Walk.lean`: `stdoutHandle` is the id of descriptor 1 when it is a regular
+    file; `pathEquals` takes the entry's own inode (`lstat` for a link that is not followed, `stat`
+    otherwise), and only on a match `stat`s again, that failing being the entry's error (Rust's
+    `Error::Io` with depth and path). A dangling link is `false`. Side effect, as in Rust: a
+    symbolic link to the stdout file is no longer skipped unless `-L` follows it.
+  - Docs: module header of `Walk.lean`, D-014's stdout bullet, D-030's shim list, PORT_MAP.md.
+  - Tests: `Tests/Walk.lean` `pathEqualsDangling` gains hard link, unfollowed and followed link,
+    distinct file. `scripts/difftest.sh`: `t_append` (stdout `>>out` in the work directory, with `out`
+    and its hard link `alias` made afresh per binary; the compared stdout is `out` afterwards).
+    `testdata/diff/core-walk.sh`: 11 cases (`-l hit .` exit 1 with `out` unchanged, with a distinct
+    match listed, `-c`, `--files`, a symbolic link with and without `-L`, `out` and `alias` as
+    explicit paths).
+- Not done: I did not run the new cases against the old code (it would need a rebuild of the
+  previous tree); by reading it, `alias`'s `realPath` differs from `out`'s, so it would be listed.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: exit 0, 52 suites, 461,151 passed, 0 failed, 3,077 skipped (`walk`: 70, `os`: 270).
+  - `scripts/difftest.sh`: exit 0; `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2676 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: one `stat` per walked entry when stdout is a file (Rust reads `d_ino` from the
+  listing); marked `ponytail:` in `Walk.lean`. Q-19 is open; nothing waits on it.
+- Stubs: none. Performance notes: the extra `stat` per entry only when stdout is a regular file.
+- Next: **P12R.5** (document the Unicode-version difference), then P12R.6a and P12R.6b.
