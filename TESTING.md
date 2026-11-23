@@ -897,6 +897,8 @@ Setup, in an empty directory: `printf 'bar..\n' >f`, `printf 'hello\n' >h`, and
 | `--mmap -n 'Project Gutenberg EBook' hay` (`mmap_match_explicit`) | line 1 | line 1, then `binary file matches (found "\0" byte around offset 77041)` | D-009: `--mmap` is accepted and ignored. |
 | `--color always -e '(?:\w+\.)?\.' f` | `bar`, then `..` in the match colour | `bar..`, all of it in the match colour | D-022. Seen in session 77 (P11.2), when `--color` was ported. |
 | `-o -e '(?P<꟎>hello)' h` (the name is U+A7CE) | `hello`, exit 0 | exit 2, "invalid capture group character" | D-023: capture names are checked with regex-syntax's Unicode 16 tables. |
+| `-S '꟎a' u` (`u` holds `꟎A`; the character is U+A7CE) | no match, exit 1 | `꟎A`, exit 0 | D-023: grep-regex's smart-case check asks whether the pattern has an uppercase character. U+A7CE is unassigned in Unicode 16 and, in the oracle's newer standard library, an uppercase letter, so rg sees `-S '꟎a'` as mixed-case and matches case-sensitively; the port treats it as lowercase and matches case-insensitively. Seen in session 141 (P12R.5). |
+| `--type-add '꟎:*.x' --type-list` (the name is U+A7CE) | the list, with `꟎: *.x` among the types, exit 0 | `rg: invalid definition (format is type:glob, e.g., html:*.html)`, exit 2 | D-023: ignore's `add_defs` requires a type name of alphanumeric characters (`char::is_alphanumeric`); U+A7CE is one in the oracle's standard library and not in Unicode 16. Seen in session 141 (P12R.5). |
 | `--count-matches -e '(?:\w+\.)?\.' f` | `2` | `1` | D-022: `--count-matches` counts the matches `-o` prints. Seen in session 97 (P11.5). |
 | `-U -n '(?:\w+\.\n\w+\n)?\.' k` | `1:foo.`, `3:.` | `1:foo.`, `2:bar`, `3:.` | D-022 with `-U` (seen in session 99, P11.7): rg finds `.` at 3 and at 9 and never the match over three lines, so line 2 is not printed. The bounds of a match decide the lines, as D-022 said they would. |
 | `-U -c '(?:\w+\.\n\w+\n)?\.' k` (also `--count-matches`) | `2` | `1` | D-022 with `-U`: two lines printed, and two matches, against one match over three lines. |
@@ -928,6 +930,18 @@ More on each row:
   no capture group and no look-around, and it is not anchored at the start (`bar`,
   `-e bar -e foo`, `-i bar`, `-F`, `[abc][123]`). With a capture group, `^`, `-w`, `-x` or a
   repetition the two agree, to the byte at the boundary (`later-search.sh`).
+- **Unicode version of Rust's `char` predicates (D-023).** Three rows share one cause: the port
+  answers `is_alphabetic` and `is_alphanumeric` from regex-syntax's Unicode 16 tables (D-023), and
+  `is_uppercase` (`grep-regex`'s `ast.rs:136`) as unassigned, while the oracle's standard library is newer. The oracle build for the rows above
+  is the Arch Linux package `ripgrep 15.2.0-1`, built with rustc 1.97.0 (2d8144b78 2026-07-07) (read
+  from `.comment` of `/usr/bin/rg`); another rg 15.2.0 built with another toolchain can differ on
+  these scalars, and a toolchain whose Unicode is 16 would agree with the port. U+A7CE (unassigned, category Cn,
+  in Unicode 16) is the probe, and the oracle treats it as an assigned cased letter: in `-S` it decides
+  grep-regex's uppercase check, in `--type-add` ignore's alphanumeric check, in a capture name
+  regex-syntax's. Run: `printf '꟎A\n' >u; rg -S '꟎a' u; echo $?` prints `1`, and
+  `.lake/build/bin/leangrep -S '꟎a' u` prints `꟎A`, exit 0; `rg --type-add '꟎:*.x' --type-list`
+  lists `꟎: *.x`, and `leangrep` with the same arguments exits 2. D-023's choice of Unicode 16
+  tables stands.
 - **Capture names.** Classes are not affected: `\pL` and `\w` do not match U+A7CE in either
   binary, and `\p{Cn}` matches it in both.
 - **`--sort created`.** Of the five `--sort` and `--sortr` choices only this one differs (D-027).

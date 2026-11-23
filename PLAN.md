@@ -3579,7 +3579,7 @@ with a bounded timeout and cleanup of children and descriptors on failure.
 - Session 140: done. `Os.IO.fileId`/`stdoutStat`, shim `fd_stat`; `stdoutHandle`, `pathEquals` in
   `Ignore/IO/Walk.lean`; `t_append` in `scripts/difftest.sh`; cases at the end of `core-walk.sh`.
 
-### P12R.5 `[ ]` Document the Unicode-version difference for smart case and type names
+### P12R.5 `[x]` Document the Unicode-version difference for smart case and type names
 
 - Extend TESTING.md's known-divergences table under D-023. In `-S`, U+A7CE affects
   grep-regex's uppercase check. In `--type-add`, it affects ignore's alphanumeric check.
@@ -3588,6 +3588,8 @@ with a bounded timeout and cleanup of children and descriptors on failure.
   Searching `꟎A\n` for `-S '꟎a'` gives rg exit 1 and leangrep exit 0 with the line printed.
   With `--type-add '꟎:*.x' --type-list`, rg lists the new type and exits 0, and leangrep
   reports an invalid definition and exits 2. Keep D-023's Unicode 16 table choice.
+- Session 141: done. Documentation only: two rows and a bullet in TESTING.md's known divergences,
+  an amendment to D-023.
 
 ### P12R.6a `[ ]` Defer enumeration of unsorted directories until descent
 

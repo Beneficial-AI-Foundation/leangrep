@@ -576,6 +576,11 @@ header.
   16, in a capture name. So `(?P<꟎>hello)` compiles in rg and is "invalid capture group
   character" here. Character classes are not affected: both sides take them from
   regex-syntax's tables. `is_whitespace` was not probed.
+- Amended in session 141 (P12R.5): the same cause shows in two more places, both probed with
+  U+A7CE on the oracle (`ripgrep 15.2.0-1`, rustc 1.97.0): `-S '꟎a'` over `꟎A` (grep-regex
+  `ast.rs:136` uses `char::is_uppercase`; rg treats the pattern as mixed-case, exit 1, the port
+  does not, exit 0) and `--type-add '꟎:*.x'` (ignore `types.rs:418` uses `is_alphanumeric`; rg
+  accepts the name, the port exits 2). Both are rows in TESTING.md's divergence table.
 - Decision: accept it as a known divergence (TESTING.md). A second set of tables would
   follow the compiler of one rg build, not the pinned sources (D-001, D-002).
 

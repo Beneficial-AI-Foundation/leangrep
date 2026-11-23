@@ -7837,3 +7837,28 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   listing); marked `ponytail:` in `Walk.lean`. Q-19 is open; nothing waits on it.
 - Stubs: none. Performance notes: the extra `stat` per entry only when stdout is a regular file.
 - Next: **P12R.5** (document the Unicode-version difference), then P12R.6a and P12R.6b.
+
+### Session 141: 2026-11-22: P12R.5 Document the Unicode-version difference for smart case and type names
+
+- Picked P12R.5 (first unblocked in file order).
+- Did: reproduced both differences on the installed oracle, in a fresh directory with `f` holding
+  `꟎A`: `rg -j1 --no-mmap -S '꟎a' f` exits 1 with no output and `leangrep -S '꟎a' f` prints `꟎A`,
+  exit 0; `rg --type-add '꟎:*.x' --type-list` lists `꟎: *.x`, exit 0, and `leangrep` with the same
+  arguments prints `rg: invalid definition (format is type:glob, e.g., html:*.html)`, exit 2.
+  - Oracle build recorded: Arch Linux package `ripgrep 15.2.0-1`, rustc 1.97.0 (2d8144b78
+    2026-07-07), read from `.comment` of `/usr/bin/rg` (`strings`/`readelf`).
+  - `TESTING.md`: two rows in "Known divergences" (`-S`, `--type-add`) and a bullet naming the shared
+    cause, the oracle build and the commands to reproduce. `DECISIONS.md` D-023: an amendment.
+    Unicode 16 tables kept. `PLAN.md`: P12R.5 marked done.
+- Not done: I did not run the rows through `scripts/difftest.sh`'s `env -i` harness, only plainly
+  with the oracle; the Rust standard-library sources are not in `reference/`, so the claim that the
+  oracle's `is_uppercase` and `is_alphanumeric` accept U+A7CE is from the observed behaviour, not
+  from a table I read.
+- Tests (final tree; no code changed):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: exit 0, 52 suites, 461,151 passed, 0 failed, 3,077 skipped.
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then `difftest: 2676 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. Q-19 is open; nothing waits on it.
+- Stubs: none. Performance notes: none.
+- Next: **P12R.6a** (defer enumeration of unsorted directories until descent), then P12R.6b.
