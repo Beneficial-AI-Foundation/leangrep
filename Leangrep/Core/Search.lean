@@ -167,10 +167,11 @@ def searchWith (self : SearchWorker) (path : String)
   -- other path.
   let { config, matcher, searcher, searcherCache, sinkCache, lineBuffer, printer, wtr } := self
   let write := wtr.write
-  -- The worker after a failed search. ponytail: the line buffer and the printer are held across
-  -- the search to give back as they were, so the first write of each search copies the buffer
-  -- (as when the driver kept the old worker); the caches are not held.
-  let recover : SearchWorker :=
+  -- The worker after a failed search, made only then (a function of `Unit`: new caches cost).
+  -- ponytail: the line buffer and the printer are held across the search to give back as they
+  -- were, so the first write of each search copies the buffer (as when the driver kept the old
+  -- worker); the caches are not held.
+  let recover : Unit → SearchWorker := fun _ =>
     { config, matcher, searcher, searcherCache := newCache matcher,
       sinkCache := newCache matcher, lineBuffer, printer, wtr }
   match printer with
@@ -183,8 +184,8 @@ def searchWith (self : SearchWorker) (path : String)
           searcherCache lineBuffer))
       catch e => pure (Except.error e)
     match r with
-    | .error e => return (recover, .error e)
-    | .ok (.error e) => return (recover, .ok (.error e))
+    | .error e => return (recover (), .error e)
+    | .ok (.error e) => return (recover (), .ok (.error e))
     | .ok (.ok (sink, lineBuffer, searcherCache)) =>
       let sink := sink.inner
       return ({ config, matcher, searcher, searcherCache, lineBuffer, wtr,
@@ -200,8 +201,8 @@ def searchWith (self : SearchWorker) (path : String)
           searcherCache lineBuffer))
       catch e => pure (Except.error e)
     match r with
-    | .error e => return (recover, .error e)
-    | .ok (.error e) => return (recover, .ok (.error e))
+    | .error e => return (recover (), .error e)
+    | .ok (.error e) => return (recover (), .ok (.error e))
     | .ok (.ok (sink, lineBuffer, searcherCache)) =>
       let sink := sink.inner
       return ({ config, matcher, searcher, searcherCache, lineBuffer, wtr,
@@ -217,8 +218,8 @@ def searchWith (self : SearchWorker) (path : String)
           searcherCache lineBuffer))
       catch e => pure (Except.error e)
     match r with
-    | .error e => return (recover, .error e)
-    | .ok (.error e) => return (recover, .ok (.error e))
+    | .error e => return (recover (), .error e)
+    | .ok (.error e) => return (recover (), .ok (.error e))
     | .ok (.ok (sink, lineBuffer, searcherCache)) =>
       let sink := sink.inner
       -- The JSON printer always keeps statistics.

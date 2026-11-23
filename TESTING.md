@@ -752,6 +752,17 @@ The lazy DFA (`hybrid/`) is checked four ways, one per task:
   of searches made on it, shows that every function built on `Matcher`, each search path of
   the searcher (fast, slow, multi-line), a printer sink and the search worker hand the cache
   on and give it back. No output changes, so the differential tests are the other check.
+  P17.6b (session 155): suite `searcher-cache` (`Tests/SearcherCache.lean`) runs the counting
+  matcher through every path of both entry points and the three sinks, counts worked out by hand
+  in the comments, and a second matcher whose cache notices when a search is handed one that
+  someone else holds (`isExclusiveUnsafe`; its searches update the cache, as the real matcher's
+  do: a cache that is only read is borrowed and never copied). Suite `search-worker`
+  (`Tests/SearchWorker.lean`) runs the concrete `SearchWorker` with its `RegexMatcher` on real
+  files: the caches pass from file to file by object identity, have one owner at the start of
+  each search, and survive a read error injected through `Core.main`'s `step` argument.
+  Both use unsafe probes (`ptrAddrUnsafe`, `isExclusiveUnsafe`; tests are outside the pure core),
+  and both had to defeat the compiler (a pure probe called twice is one call; two `newCache`
+  calls with one argument are one object: `@[never_extract]`, or probes in `BaseIO`).
 
 ### Done in sessions 111 and 112 (PLAN.md P11.14a, P11.14b)
 
