@@ -744,10 +744,47 @@ The lazy DFA (`hybrid/`) is checked four ways, one per task:
   doc examples, the reverse DFA's configuration, the two early returns of `try_search` (the
   reverse cache is untouched), 200 fixed-seed pairs against the PikeVM, fallible fixtures and 49,176
   searches against Rust (`hybrid-regex.jsonl`).
-- `meta` (P17.5): the regex suite's `meta` engine and `automata-meta` then run through the
-  lazy DFA; a new check compares every `meta` search with `hybrid` on and off; the
-  differential tests must pass with no case changed; `scripts/bench.sh` is the acceptance
-  for speed (section 6), with the rule "no case more than 10% slower" beside the targets.
+- `meta` (P17.5, done in session 156): the regex suite's `meta` engine and `automata-meta` run through
+  the lazy DFA (the skip counts are Rust's and did not change). Every claim about *dispatch* is read
+  from the caches, not inferred from answers (a lazy DFA that was never tried gives the PikeVM's
+  answers): two test-only counters, `Hybrid.Cache.misses` (calls of `cache_next_state`, never
+  cleared) and `Meta.Cache.nofail` (searches that ran on the PikeVM), and the cache's own fields.
+  - `Tests/AutomataMetaHybrid.lean`, run by suite `automata-meta`: the configuration of both DFAs
+    (`wrappers.rs:558-587`); the capacity boundary, which is the larger of the forward and reverse
+    NFA's minimum (built at it, refused one byte below, and 0); a first search takes misses and an
+    identical second one, on the cache the first returned, takes none; a successful clear, a natural
+    give-up and a quit, each at the engine and through `Core`; the fallbacks for `search`,
+    `search_half`, `is_match` and `search_slots` after a forward failure (a quit before the search
+    starts, a quit in the scan, a forced give-up) and after a reverse failure that follows a forward
+    success (a natural one: `\Bfoo\b` on `éxfoo`, where the prefilter takes the forward search past
+    bytes the reverse one reads; and a forced one: `poison` fills the reverse cache), on windows
+    whose answer changes if the haystack is sliced or the window origin is lost (`\B` after `é`,
+    `^` at a window start), with the cache the PikeVM ran on being the one the lazy DFA left;
+    half searches and `is_match` leave the reverse cache as it was; the four outcomes of
+    `try_search_mayfail` in `search_slots` (match, miss, retryable failure, no engine), with
+    competing patterns; and 330 fixed-seed (patterns, haystack, window) pairs run with hybrid on,
+    off, at the smallest capacity and at 0 (`randomPairs` prints the coverage and asserts floors:
+    quit pairs on non-ASCII haystacks, windows, several patterns, empty matches, no match, explicit
+    groups, the smallest capacity building and falling back).
+  - `Tests/SearchWorkerLazy.lean`, run by suite `search-worker`: the real worker and `RegexMatcher`
+    search 60 short files with `--column` (a sink that searches) at a large and at a small
+    `--dfa-size-limit`, and print, per file and per cache (searcher or sink, forward or reverse,
+    main or candidate regex), states, transitions, clears and `memoryUsage`. The copy check is by
+    object identity (`ptrAddrUnsafe`): a table that took new transitions in a file that added no
+    state and cleared nothing must be the same array afterwards, or a shared table was copied.
+    The check was shown to catch a copy (mutation `copy-held`, PROGRESS.md session 156). It cannot
+    see a copy that comes with growth (a pushed array may move anyway). The candidate regex of every
+    pattern that has one is a `Pre` (no lazy DFA): its rows read `-`. The same file derives the
+    boundary of the CLI cases from `HiArgs`' own matcher and checks that `later-dfa.sh` holds the
+    numbers.
+  - `testdata/diff/later-dfa.sh` and the fixture `testdata/fixtures/dfa/` (`ab.txt`, 400 lines of
+    runs of `ab` or `cd` with `Error` after most; `uni.txt`, 18 lines with non-ASCII words):
+    `--dfa-size-limit` below the minimum, at it and a little above it (where the caches clear), and
+    `-w` on a file that is not ASCII.
+  - `scripts/rss-growth.sh`: peak RSS and wall time of the real binary over thousands of short files
+    at several limits, with every output compared with the PikeVM-only run's. Not a test.
+  - The differential tests must pass with no case changed, and `scripts/bench.sh` is the acceptance
+    for speed (section 6), with the rule "no case more than 10% slower" beside the targets.
 - The matcher's cache (P17.6a, P17.6b; PR-12): a counting matcher, whose cache is the number
   of searches made on it, shows that every function built on `Matcher`, each search path of
   the searcher (fast, slow, multi-line), a printer sink and the search worker hand the cache
@@ -1040,6 +1077,8 @@ Rules for fixtures:
 - `.gitattributes` marks `testdata/fixtures/**` as `-text`, so git never converts line endings.
 - Do not change existing fixture files: cases depend on their bytes. Add new files, or a new
   fixture directory next to `tree/`.
+- `testdata/fixtures/dfa/` (P17.5) is a second fixture directory, for `later-dfa.sh`: `ab.txt` (400
+  lines, made once with a fixed seed) and `uni.txt` (non-ASCII words next to `foo`).
 - `testdata/rgtest-data/sherlock-nul.txt` (ripgrep's `tests/data/sherlock-nul.txt`, 90 KB with
   a NUL byte after the first 64 KB buffer) is the haystack of `rgtest-binary.sh` (P10.6).
 
@@ -1298,6 +1337,13 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   session 128; PLAN.md Phase 12 says which case each task should move.
 
 ## Experiments
+
+`scripts/rss-growth.sh` (P17.5) is the other measurement, also not a test: the peak RSS (`%M`) and
+the wall time of the real binary over thousands of short files at several `--dfa-size-limit`
+values, with every output hashed and compared with the run that builds no lazy DFA. The
+`search-worker` suite prints the per-file occupancy of each cache; this prints what the process
+holds. The two numbers differ (Rust's `memory_usage` controls eviction; the process also holds
+Lean's storage and the tables each cache retains), and PROGRESS.md reports both.
 
 `tools/dfaprobe/DfaProbe.lean` (P12.12, `lake build dfa_probe`) is not a test: it times the dense
 DFA against the PikeVM on a file. It checks that both give the same matches. Usage in its header.

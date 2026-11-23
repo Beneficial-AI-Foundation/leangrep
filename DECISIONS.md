@@ -224,6 +224,24 @@ without `reference/`.
   are still the leftmost-first ones, so D-022 stands. Still skipped: the one-pass DFA, the
   bounded backtracker, the dense DFA inside `meta`, the three reverse strategies. This holds
   from P17.5 on; until then `meta` runs as session 125 left it.
+- **What `meta` runs, since P17.5 (session 156).** `meta` has `Pre` and `Core`, as above. `Core`
+  holds the PikeVM and a lazy DFA (`Hybrid.Regex`), built from `Core`'s own forward and reverse NFAs
+  with the configuration of `wrappers.rs:558-587` (the regex's match kind, `Core`'s prefilter, a
+  start state for each pattern, the Unicode word boundary heuristic, 3 clears and 10 bytes per state,
+  the capacity of `hybrid_cache_capacity`; the reverse DFA with `MatchKind.all`, no prefilter and
+  start states not specialised). It is not built when `hybrid` is off or a capacity below the larger
+  of the two NFAs' minima makes the build fail (rg's `Core::new` skips it when a dense DFA was built:
+  the port has none, D-031). `search`, `search_half`, `is_match` and `search_slots` try it first; on
+  a quit (a Unicode word boundary and a byte from 0x80) or a give-up (the cache cleared 3 times and
+  under 10 bytes per state) the PikeVM answers on the original input and the cache the lazy DFA
+  left, and `search_slots` runs the capture search on the match's span, anchored to its pattern.
+  Each `Meta.Cache` holds the lazy DFA's cache, one for the forward and one for the reverse DFA,
+  and the caches a `Matcher` keeps (A-22) therefore keep them too. **The capacity is per lazy DFA
+  cache** (SCOPE.md). The regexes of globset are built with `hybrid` off: its searches run on a new
+  cache for each path, and a lazy DFA built from scratch for each path was 7.6 times slower than the
+  PikeVM on `walk_ignore_rules` (a difference from rg, whose globset keeps the caches in the regex's
+  pool; PROGRESS.md session 156). The results are the leftmost-first ones, as before: D-022 and the
+  skip lists of the regex suite are unchanged.
 
 ### D-007 Unicode tables are embedded text, not Lean literals
 

@@ -300,6 +300,20 @@ def clearTests : TestM Unit := do
       match e with
       | .error { kind := .gaveUp o } => check "automata-meta-hybrid/give-up: gave up at an offset" (o ≤ 2000)
       | _ => fail "automata-meta-hybrid/give-up: engine" "not a give-up"
+  -- `reset_cache`: the clear counts go to 0 and the cache is as a new one's for searching.
+  if let some re ← mkRe #[pat] { hybridCacheCapacity := 5000 } then
+    let big := Input.new (abRandom 7 2000)
+    let (r1, c1) := search re big re.createCache
+    checkEq "automata-meta-hybrid/reset: before, three clears" (fwd c1).clears 3
+    let c2 := re.strat.resetCache c1
+    checkEq "automata-meta-hybrid/reset: clear count back to 0" (fwd c2).clears 0
+    checkEq "automata-meta-hybrid/reset: the PikeVM's counter is kept" c2.nofail c1.nofail
+    let (r2, c3) := search re big c2
+    checkEq "automata-meta-hybrid/reset: the same answer" r2 r1
+    checkEq "automata-meta-hybrid/reset: the same give-up again" ((fwd c3).clears, c3.nofail) (3, c1.nofail + 1)
+    -- Without the reset the cache stays given up.
+    let (_, c4) := search re (Input.new (abRandom 7 60)) c1
+    checkEq "automata-meta-hybrid/reset: control, no reset, no new clear is allowed" c4.nofail (c1.nofail + 1)
   -- The smallest capacity gives up at once.
   if let some re ← mkRe #[pat] { hybridCacheCapacity := 1210 } then
     check "automata-meta-hybrid/clear: built at the smallest capacity" (hybridOf re).isSome
@@ -495,6 +509,13 @@ def captureTests : TestM Unit := do
   checkEq "automata-meta-hybrid/captures/1: the winning pattern" (s1.1.map (·.asUsize)) (some 1)
   check "automata-meta-hybrid/captures/1: the groups are there" (s1.2.any (·.isSome))
   checkEq "automata-meta-hybrid/captures/1: the PikeVM ran once" c1.nofail 1
+  -- The match starts after the search start: the capture search must run on the match's span.
+  let whole := windowed "xfoobar" 0 7
+  let (sw, kw) := (re.searchSlotsWith whole wide).run re.createCache
+  let (swr, _) := (ref.searchSlotsWith whole wide).run ref.createCache
+  checkEq "automata-meta-hybrid/captures/1: match after the search start" sw swr
+  checkEq "automata-meta-hybrid/captures/1: match after the search start: pattern 1" (sw.1.map (·.asUsize)) (some 1)
+  checkEq "automata-meta-hybrid/captures/1: match after the search start: ran once" kw.nofail 1
   -- A window origin: `^` is true only at the window's start. A window of the same bytes, longer.
   let some re2 ← mkRe #["^(foo)(bar)"] | return
   let some ref2 ← mkRe #["^(foo)(bar)"] { hybrid := false } | return
