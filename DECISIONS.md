@@ -104,6 +104,11 @@ without `reference/`.
 - One Lake library `Leangrep`; one module tree per Rust crate (table in CLAUDE.md).
 - Inside a crate's tree, files mirror the Rust files (`regex-syntax/src/hir/translate.rs`
   becomes `Leangrep/RegexSyntax/Hir/Translate.lean`). PORT_MAP.md is the full mapping.
+- **A matcher's cache is a value its caller holds** (session 149, PR-12 option A, A-22).
+  Rust's `meta::Regex` keeps its caches in a pool inside the regex; the pure core has no
+  such cell. The `Matcher` class gets a cache type, its searching methods take the cache
+  and return it, and the searcher, the printers' sinks and the search worker keep it
+  between calls and between files, as they keep the line buffer (PLAN.md P17.6a, P17.6b).
 - **Pure core vs IO.** A module may mention `IO` only if it is under `Leangrep/Core/`,
   `Leangrep/Cli/`, `Leangrep/Walkdir*`, or is named `IO.lean` or sits under an `IO/`
   directory. Everything else is the pure core. `scripts/lint.sh` enforces this. Reason: the
@@ -1255,7 +1260,7 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
 - **Unicode word boundaries.** The lazy DFA quits at the first byte from 0x80 when the
   pattern has a Unicode `\b` (`-w` included), and the search starts again on the PikeVM, as
   in rg. Session 147 counted 57 of the bench tree's 817 files with such bytes.
-- **The cache's lifetime is the open point** (PR-12, Q-20). Rust keeps the caches of a
+- **The cache's lifetime** (PR-12; open when this was written, decided by A-22: option A). Rust keeps the caches of a
   `meta::Regex` in a pool inside it (`meta/regex.rs:251`), so the DFA one search builds
   serves the next. The port's plain searches make a new cache each (`Meta/Regex.lean`), and
   `Matcher`'s methods are pure, so nothing carries a cache from one call to the next.
@@ -1275,13 +1280,17 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   file). The bench has such cases: `one_every_line` (`-c ''`: no prefilter is built for an
   empty needle, so it runs on `Core`, one call per line, 797,435 of them) and
   `one_surrounding_words` (3,853 lines hold `Error` and are confirmed one by one). P17.5
-  wires the lazy DFA with a cache per call and may not make a case slower; P17.6 is the
-  cache that outlives a call, waits for Q-20, and under option A comes first.
+  wires the lazy DFA and may not make a case slower; P17.6a and P17.6b are the cache that
+  outlives a call and come first (A-22). What stays on a cache per call is globset's regex
+  strategy, one search per path through its own contract; if that slows a `walk_*` case,
+  globset builds its regexes with `hybrid` off, a difference from rg (whose globset has the
+  lazy DFA) that changes no result.
 - **PR-11's figures are replaced by these.** Its "about 0.5 s" came from one scan of a dense
   DFA built beforehand; its "no `Api.lean` change" holds for a cache per call only.
 - **`Api.lean` files.** P17.1 to P17.5 change none (P17.5 edits three doc comments in
   `RegexAutomata/Api.lean`: the fields `hybrid`, `hybridCacheCapacity` and `byteClasses`
-  stop being ignored). P17.6 changes contracts and needs PR-12 accepted first.
+  stop being ignored). P17.6a and P17.6b change the `Matcher` class, `Searcher/Api.lean`
+  and `Printer/Api.lean` (PR-12, accepted as A-22).
 
 ## 3. Proposals and open questions
 
@@ -1428,8 +1437,17 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     tested instead (D-031).
   - P17.6 (a cache that outlives one search) is added beyond the request, because the
     measurements say the port needs it for what Rust's cache pool gives; it changes
-    contracts, so it is a proposal (PR-12) and a question (Q-20). P17.1 to P17.4 do not
-    wait for the answer; P17.5 probably does (PLAN.md Phase 17, "Order").
+    contracts, so it is a proposal (PR-12) and a question (Q-20). Answered the same
+    session: A-22.
+- **A-22 (Q-20, PR-12; session 149, after the plan was shown).** In the user's words: "ok
+  about PR-12/Q-20 - lets go with the proposed route." Read as PR-12 option A, the one the
+  proposal recommends: the matcher's cache is threaded through the searcher and the
+  printers; the `Matcher` class, `Searcher/Api.lean` and `Printer/Api.lean` change as PR-12
+  lists. Consequences written the same session: P17.6 is two tasks (P17.6a the class and
+  grep-regex, P17.6b the searcher, the printers and the worker; rule 7) and stands before
+  P17.5 in PLAN.md; P17.5 depends on P17.6b and loses its cache-per-call provisions; D-005
+  has the bullet. Globset's per-path regex searches stay outside (PR-12 said so); if they
+  slow a `walk_*` case in P17.5, globset's regexes keep `hybrid` off (D-031).
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -1479,7 +1497,7 @@ those patterns a dense or lazy DFA would hand those files to the PikeVM (rg does
   between calls changes the `Matcher` contract, PR-12). The staging became Phase 17's six
   tasks.
 
-### PR-12 A lazy DFA cache that outlives one search (2026-11-23, session 149, status: proposed)
+### PR-12 A lazy DFA cache that outlives one search (2026-11-23, session 149, status: accepted, option A, A-22; planned as PLAN.md P17.6a and P17.6b)
 
 Rust's `meta::Regex` owns a pool of caches (`meta/regex.rs:251`), so the lazy DFA built by
 one search is there for the next search, line and file. In the port a `Matcher` method is a
@@ -1534,17 +1552,9 @@ the answer.` Numbering continues from Q-20.
   accept those values when they would produce no hyperlink, or accept `default` always and
   print no link (a difference in coloured output only), or keep rejecting? Nothing waits on
   the answer.
-- **Q-20 (PR-12, PLAN.md P17.6).** Should the matcher's cache be threaded through the
-  searcher and the printers (PR-12 option A: the `Matcher` class, `Searcher/Api.lean` and
-  `Printer/Api.lean` change, 2 to 3 sessions), so that a lazy DFA built by one search serves
-  the next as rg's cache pool does? Or should every search keep starting from an empty cache
-  (option B)? P17.1 to P17.4 do not wait for the answer. P17.5 (the lazy DFA in `meta`)
-  probably does: with a cache per call, the cases that make one short call per line are
-  expected to get slower (`one_every_line`, `one_surrounding_words`; D-031's table), and
-  P17.5 may not make a case slower. Under A, P17.6 runs before P17.5.
 
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
-Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20.)
+Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22.)
 
 ### Proposals
 

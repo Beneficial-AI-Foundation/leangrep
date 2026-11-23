@@ -76,7 +76,8 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   Session 149: with a lazy DFA the cache stops being scratch space: it holds the DFA built so
   far, and a new one per call throws that away (up to 37 µs a call on a 7,945-state NFA,
   D-031's table). DECISIONS.md PR-12 proposes threading the matcher's cache through the
-  searcher and the printers (the `Api` proposal this note asked for); Q-20, PLAN.md P17.6.
+  searcher and the printers (the `Api` proposal this note asked for); accepted the same
+  session (A-22): PLAN.md P17.6a and P17.6b, before P17.5.
 
 - **Several needles: Rabin-Karp, not Teddy (P12.11).** Several needles with one longer than a
   byte get aho-corasick's packed Rabin-Karp (`Leangrep/AhoCorasick/Packed/RabinKarp.lean`), a
@@ -97,8 +98,8 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   Session 149: the user accepted (A-21); PLAN.md Phase 17 (P17.1 to P17.6), D-031. Measured
   for the plan, a bare walk of a lazy table over `one.txt`: 0.157 s on one cache (518
   transitions computed, 77 states; 10 ns a byte), 0.274 s on a cache dropped every 64 KiB,
-  28.9 s dropped every 20 bytes. P17.5's targets: `one_no_literal` at most 1.0 s,
-  `tree_no_literal` 1.2 s, `tree_unicode_greek` 0.8 s.
+  28.9 s dropped every 20 bytes. P17.5's targets (on kept caches, after P17.6b):
+  `one_no_literal` at most 0.8 s, `tree_no_literal` 0.9 s, `tree_unicode_greek` 0.8 s.
 
 - **Byte-at-a-time memchr (P1.1, P12.7).** `Memchr.lean`'s six byte searches are one-byte
   `USize` loops with no SIMD or word-at-a-time tricks; memmem's packed-pair prefilter and
@@ -8194,3 +8195,31 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   waits on it.
 - Next: **P17.1** (lazy DFA: state IDs, errors, configuration, the builder), then P17.2 to
   P17.4 in order. Then, by Q-20's answer: P17.6 and P17.5 (option A), or P17.5 (option B).
+  (Answered the same session: see the next entry.)
+
+### Session 149, continued: 2026-11-23: the user's answer (A-22); planning
+
+- The user answered Q-20 (DECISIONS.md A-22, quoted): PR-12 option A, the matcher's cache
+  threaded through the searcher and the printers. No code changed.
+- Read for the two new tasks: the `Matcher` class and the functions built on it
+  (`Leangrep/Matcher.lean`), the four `Matcher` instances (grep-regex and three test
+  matchers), `Searcher/Api.lean`, `Printer/Api.lean`, `Core/Search.lean` (the worker already
+  carries the line buffer from file to file the same way), and where Rust takes a cache
+  from its pool (`meta/regex.rs:919-927`, `:977-985`).
+- Docs:
+  - PLAN.md: P17.6 split into P17.6a (`Matcher` carries a cache; grep-regex uses the
+    `*With` searches; callers pass a new cache, marked) and P17.6b (the searcher, the
+    sinks and the worker keep it), both placed before P17.5, ids kept. P17.5 depends on
+    P17.6b: its cache-per-call provisions are gone, its targets are for kept caches
+    (`one_no_literal` 0.8 s, `tree_no_literal` 0.9 s, `tree_unicode_greek` 0.8 s), and it
+    gains the check that a second search adds no lazy state. Phase table (7 tasks), the
+    order and dependency lines.
+  - DECISIONS.md: A-22, PR-12 accepted, Q-20 closed, a D-005 bullet, D-031 (globset's
+    regexes keep `hybrid` off if they slow a `walk_*` case: they stay on a cache per path).
+  - PORT_MAP.md: the `Matcher`, grep-regex, searcher, printer and `core/search.rs` rows name
+    P17.6a or P17.6b. TESTING.md: the counting matcher. Performance notes: two lines.
+- Tests: none run (only `.md` files changed since the build and lint of this session).
+- Open questions: Q-19 only; nothing waits on it.
+- Next: **P17.1**, then P17.2 to P17.4, P17.6a, P17.6b, P17.5 (the file order). P17.6a and
+  P17.6b need nothing from P17.1 to P17.4 and may run beside them in a worktree.
+

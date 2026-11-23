@@ -527,6 +527,10 @@ The lazy DFA (`hybrid/`) is checked four ways, one per task:
   lazy DFA; a new check compares every `meta` search with `hybrid` on and off; the
   differential tests must pass with no case changed; `scripts/bench.sh` is the acceptance
   for speed (section 6), with the rule "no case more than 10% slower" beside the targets.
+- The matcher's cache (P17.6a, P17.6b; PR-12): a counting matcher, whose cache is the number
+  of searches made on it, shows that every function built on `Matcher`, each search path of
+  the searcher (fast, slow, multi-line), a printer sink and the search worker hand the cache
+  on and give it back. No output changes, so the differential tests are the other check.
 
 ### Done in sessions 111 and 112 (PLAN.md P11.14a, P11.14b)
 

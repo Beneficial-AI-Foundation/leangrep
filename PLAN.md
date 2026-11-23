@@ -132,7 +132,7 @@ is about what the pool does), `lazy.rs`.
 | 11 | Later-tier features. P11.1 to P11.15 and P11.17 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18). P11.17 (`--hyperlink-format` empty or `none`) and P11.18 (logging facade) added in session 129 (A-20) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12R | Review of the project at `e88ffef`. Differential harness, live input and output, DFA windows, stdout identity, Unicode documentation and two optimizations | 11 | 11 |
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
-| 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149). P17.1 to P17.4 wait for nothing; P17.5 and P17.6 turn on Q-20 (PR-12) | 6 | 6 to 8 |
+| 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
 | 13 | Proofs | not planned | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -151,8 +151,8 @@ needs P12.5). Session 128: P12.8b to P12.13 in file order; P12.11 waits for PR-9
 PR-10 (DECISIONS.md part 3). Session 129 (A-20): PR-9 and PR-10 accepted; P12.10 split into
 P12.10a and P12.10b, which stands after P12.11 and needs it; P11.17 and P11.18 added at the end
 of Phase 11 (they need nothing and come first in file order). Phase 17 (session 149) needs
-Phases 14 to 16 and P12.5; P17.1 to P17.4 run in file order; P17.6 waits for Q-20, and under
-its option A runs before P17.5 (Phase 17, "Order").
+Phases 14 to 16 and P12.5; its file order is P17.1 to P17.4, P17.6a, P17.6b, P17.5 (A-22).
+P17.6a and P17.6b need nothing from P17.1 to P17.4 and may run beside them in a worktree.
 
 ---
 
@@ -4214,8 +4214,9 @@ Session 128: `tree_no_literal` 2.864 s (rg 0.043), `one_no_literal` 2.713 (rg 0.
   states and a scan visits 77; DFA search 3 to 6 times faster than the PikeVM. Recommendation:
   port the lazy DFA (`hybrid/`) in two stages. No task is written until the user answers PR-11
   (the tasks would be P12.14a forward, P12.14b reverse).
-- **Session 149:** the user accepted (A-21). The tasks are Phase 17, P17.1 to P17.6, cut by
-  what can be tested and not into a forward and a reverse half (D-031).
+- **Session 149:** the user accepted (A-21). The tasks are Phase 17, P17.1 to P17.5 with
+  P17.6a and P17.6b (PR-12, A-22), cut by what can be tested and not into a forward and a
+  reverse half (D-031).
 
 ### P12.13 `[x]` The parent-matcher cache (PR-10, accepted as A-20)
 
@@ -4281,14 +4282,11 @@ What is not ported, with the reason in D-031: the overlapping searches
 reverse strategies call the last three, D-006); the `nfa_shrink` suite test
 (`range_trie.rs`, D-024); `quit_panics`.
 
-Order: P17.1 to P17.4 in file order; they wait for nothing. P17.5 and P17.6 turn on the
-user's answer to Q-20 (PR-12). Session 149's numbers say a cache per call will slow the
-cases that make one short call per line, which P17.5's own rule does not allow:
-`one_every_line` (the empty pattern runs on `Core`, since no prefilter is built for an empty
-needle: 797,435 calls) and `one_surrounding_words` (3,853 candidate lines, each confirmed by
-`isMatch`). Under option A, do P17.6 first (it needs nothing from this phase: it threads the
-`Meta.Cache` that exists) and then P17.5 on kept caches. Under option B, P17.5 runs as
-written and stops at its rule if a case is slower.
+Order (session 149, continued; the user accepted PR-12 option A, DECISIONS.md A-22): P17.1
+to P17.4, P17.6a, P17.6b, P17.5, which is the file order. P17.6 stands before P17.5 because
+a lazy DFA on a cache made anew by every call would slow the cases that make one short call
+per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surrounding_words`,
+3,853 candidate lines), and P17.5 may not slow a case.
 
 ### P17.1 `[ ]` Lazy DFA: state IDs, errors, configuration, the builder
 - Depends on: P15.8 (and with it P15.1 and P15.2: byte classes, `StartByteMap`), P14.1
@@ -4487,8 +4485,93 @@ written and stops at its rule if a case is slower.
   pairs of a pattern and a haystack, `Hybrid.Regex.find_iter` equals the PikeVM's
   `find_iter` or fails with a quit or give-up error, and at least 150 of them do not fail.
 
+### P17.6 A cache that outlives one search: split into P17.6a and P17.6b (PR-12, accepted as A-22)
+
+Listed here, before P17.5, because P17.5 needs it (session 149, continued; ids kept, as
+P11.4b and P12.10b were). Neither task needs P17.1 to P17.4 and they touch other files
+(`Leangrep/Matcher.lean`, the searcher, the printers, `Core/Search.lean` against
+`Leangrep/RegexAutomata/Hybrid/`), so they may run at the same time as those in a separate
+worktree; only the `.md` files are shared.
+
+What Rust does: `meta::Regex` owns a pool of caches (`meta/regex.rs:32-39`, `:251`), and
+each search takes one from it (`search`, `:919-927`; `search_half`, `:977-985`). grep-regex's
+`RegexMatcher` calls those searches (`crates/regex/src/matcher.rs`), and the searcher and
+the printers share the matcher by reference, so one cache serves every call of a thread.
+The pure core has no place for a pool (D-005, part 1: no `unsafe`, no FFI). What the port
+does instead: the cache is a value the caller holds and passes, as the searcher already
+does with its line buffer (`searchPath matcher path sink lineBuffer` returns the buffer,
+P10R.3). This is a Lean-specific difference from the Rust structure: say so in each
+module's header (rule 5).
+
+### P17.6a `[ ]` `Matcher` carries a cache
+- Depends on: nothing in this phase (P12.8b)
+- Rust: `ripgrep/crates/matcher/src/lib.rs` (the `Matcher` trait and its provided methods);
+  `ripgrep/crates/regex/src/matcher.rs`; `meta/regex.rs` (the pool, above)
+- Lean: `Leangrep/Matcher.lean`, `Leangrep/GrepRegex/Matcher.lean`, and every caller, changed
+  only as far as it must be to compile.
+  - `Matcher` gains a fourth parameter, the cache type (an `outParam`, as `Caps` and `Err`),
+    and `newCache : M → Cache`. The six methods that search take the cache and return it
+    beside their result: `findAt`, `capturesAt`, `shortestMatchAt`, `findCandidateLine`,
+    `findWindow`, `findCandidateLineWindow` (the defaults of the last four pass it on). The
+    methods that only describe the matcher do not change.
+  - The functions built on them (`find`, `tryFindIterAt`, `findIterAt`, `tryCapturesIterAt`,
+    `capturesIterAt`, `replace`, `replaceWithCapturesAt`, `isMatchAt`, `isMatch`,
+    `shortestMatch` and the variants without `At`) thread it through their loops and return
+    it.
+  - `RegexMatcher`'s cache holds a `Meta.Cache` for `regex` and one for `fastLineRegex` when
+    there is one, each from the regex's `createCache`. The instance calls `searchWith`,
+    `searchHalfWith` and `searchCapturesWith` (`Meta/Regex.lean`), which exist; no plain
+    `Meta.Regex` search is left in it. `RegexAutomata/Api.lean` does not change.
+  - A matcher without state uses `Unit`: the test matchers `Lit` and `Substr`, and the
+    searcher tests' `RegexMatcher` (`Tests/SearcherUtil.lean`, over a `Meta.Regex`), which
+    may keep its plain searches.
+  - The callers (the searcher's core, `Printer/Util.lean`, the three sinks) are not threaded
+    yet: each call site passes `Matcher.newCache` and drops what comes back, marked
+    `-- ponytail: a new cache per call, P17.6b threads it`. So nothing gets faster or
+    slower in this task.
+- Done when: `lake test` passes with 0 failed and no count lower than before;
+  `scripts/difftest.sh` passes unchanged; a new test in `matcher` with a counting matcher
+  (its cache is the number of searches made on it) checks that `findIter`, `capturesIter`,
+  `replace` and `isMatch` each return a cache that counts every search they made; a new test
+  in `grep-regex` that a second `findAt` on the cache the first returned gives the same match
+  as on a new cache, for 50 fixed-seed pairs, the fast-line regex included; the number of
+  `ponytail:` markers this task added (`grep -rn 'P17.6b threads it' Leangrep`) is in
+  PROGRESS.md (P17.6b removes them all).
+
+### P17.6b `[ ]` The searcher, the printers and the search worker keep the cache
+- Depends on: P17.6a
+- Rust: `ripgrep/crates/searcher/src/searcher/{mod,core,glue}.rs`,
+  `ripgrep/crates/printer/src/{standard,summary,json,util}.rs`,
+  `ripgrep/crates/core/search.rs` (none of them holds a cache: the pool does)
+- Lean:
+  - `Searcher/Core.lean`: `Core` holds the cache beside the matcher; `isMatch`,
+    `shortestMatch`, `find` and the fast path's `findCandidateLineWindow` take it out of the
+    state for the call and put the returned one back (out first, so that the call is its
+    only owner: P12.3's lesson). `Searcher/Glue.lean` and `Searcher/Searcher.lean` pass it
+    in and hand it back.
+  - `Searcher/Api.lean` (the accepted change): `searchSlice` and `searchReader` take the
+    matcher's cache and return it with the sink. `searchPath` and `searchReaderWith` return
+    it beside the line buffer.
+  - `Printer/Api.lean` (the accepted change): `sink` and `sinkWithPath` take the cache; the
+    sink keeps it for its own searches (`findIterAtInContext`, the replacer, `Printer/Util.lean`)
+    and has it as a field the caller reads back after the search, as it reads the printer.
+    The searcher's cache and the sink's are two values (Rust's one pool serves both; the
+    `Sink` class has no way to pass one along, and it stays as it is).
+  - `Core/Search.lean`: `SearchWorker` holds both caches, made once by `newCache`, and
+    `searchWith` stores what each file's search returns.
+  - Not covered (PR-12): globset's regex strategy, which calls `meta` once per path through
+    `Globset/Api.lean`.
+- Done when: `lake test` and `scripts/difftest.sh` pass with 0 failed and no case changed;
+  no `ponytail:` marker of P17.6a is left; with the counting matcher of P17.6a, a test for
+  each of the fast path, the slow path, the multi-line path and one printer sink that the
+  cache handed back counts every search of the run, and that a second file searched by the
+  same worker starts from the first file's cache; `scripts/bench.sh -n 3 -t 300`, every
+  case `ok`, against the commit before P17.6a: no case more than 10% slower, or 5 ms for a
+  case under 50 ms; the matrix in PROGRESS.md; the Performance note "A new cache per `meta`
+  search" closed or saying what is left.
+
 ### P17.5 `[ ]` `meta`: the lazy DFA in `Core`
-- Depends on: P17.4
+- Depends on: P17.4, P17.6b
 - Rust: `meta/wrappers.rs`: `Hybrid`, `HybridEngine` (`:509-750`: `new` `:547-624`,
   `try_search`, `try_search_half_fwd`, `try_search_half_rev`), `HybridCache` (`:753-797`);
   `meta/strategy.rs`: `Core` (`:443-453`, `new` `:455-548`, `try_search_mayfail` `:550`,
@@ -4516,13 +4599,14 @@ written and stops at its rule if a case is slower.
     gives a dense DFA (`Core::new` skips the lazy DFA when a dense one was built, `strategy.rs:526-531`);
     `try_which_overlapping_matches`. grep-regex and globset already pass their capacities
     (`GrepRegex/Config.lean:90`, `Globset/Glob.lean:412`).
-  - The cache is still made anew by every search without `With` (`Meta/Regex.lean`), so a
-    lazy DFA built by one search is gone at the next: PR-12 and P17.6. Session 149 measured
-    what that leaves (D-031): a scan of `one.txt` on one cache 0.16 s, on a cache dropped
-    every 64 KiB 0.27 s, dropped every 20 bytes 28.9 s (five-word pattern, 7,945 NFA states).
-    If a bench case is slower than before for that reason, the allowed measures are, in this
-    order: create the reverse DFA's cache at its first use; create the lazy caches at the
-    first use of the lazy DFA. Log the reason (rule 5). A threshold on the haystack's length
+  - Whose cache it is. Since P17.6b the searcher and the printers keep `RegexMatcher`'s
+    `Meta.Cache` from call to call and from file to file, so the lazy DFA's tables grow once
+    per worker (D-031: 0.16 s for a scan of `one.txt` on a kept cache, 28.9 s on one
+    dropped at every line). `Meta.Regex`'s plain searches still make a new cache
+    (`Meta/Regex.lean`); their callers are tests and globset, which searches one regex per
+    path. If a `walk_*` bench case is slower for that reason, globset builds its regexes
+    with `hybrid` off (`Globset/Glob.lean:412`), a recorded difference from rg, whose
+    globset has the lazy DFA (D-031); log it (rule 5). A threshold on the haystack's length
     is not in the reference: it needs a proposal.
 - Done when:
   - `lake test` passes with 0 failed: the `meta` engine of the regex suite and
@@ -4535,43 +4619,17 @@ written and stops at its rule if a case is slower.
     a pattern whose DFA does not fit (the cache clears; the minimum is in P17.1's records),
     and `-w` on a file that is not ASCII; SCOPE.md's `--dfa-size-limit` row says what the flag does now;
   - `scripts/bench.sh -n 3 -t 300`, every case `ok`, against the binary of the commit before:
-    `one_no_literal` at most 1.0 s (2.71), `tree_no_literal` at most 1.2 s (2.86),
-    `tree_unicode_greek` at most 0.8 s (1.37); no case more than 10% slower, or 5 ms for a
-    case under 50 ms (the prefilter cases, `one_every_line`, `one_dense`,
-    `one_dense_captures`, `one_unicode_boundary` and the `walk_*` cases are the ones at
-    risk). If the rule cannot be met with the measures above, the task is not done: log
-    the cases with their profiles and ask, as an open question in DECISIONS.md, whether
-    P17.6 comes first;
+    `one_no_literal` at most 0.8 s (2.71), `tree_no_literal` at most 0.9 s (2.86),
+    `tree_unicode_greek` at most 0.8 s (1.37) (session 147 timed a dense DFA's search loop
+    at 0.43 to 0.48 s on `one.txt`; the lazy one should be near it); no case more than 10%
+    slower, or 5 ms for a case under 50 ms (the prefilter cases, `one_every_line`,
+    `one_dense`, `one_dense_captures`, `one_unicode_boundary` and the `walk_*` cases are the
+    ones at risk). If the rule cannot be met with the measure above, the task is not done:
+    log the cases with their profiles and ask, as an open question in DECISIONS.md;
+  - a test that a second search of one `RegexMatcher` on the returned cache adds no state
+    to the lazy DFA that the first one built (count its states);
   - PROGRESS.md has the matrix before and after, and the Performance note "No selective
     literal" is updated; D-006 says what `meta` runs.
-
-### P17.6 `[ ]` A lazy DFA cache that outlives one search (PR-12)
-- Depends on: the user's answer to Q-20. Blocked until then. Under option A it needs no
-  other task of this phase and should run before P17.5 (see "Order" above).
-- What it is for: Rust keeps `meta`'s caches in a pool inside the regex
-  (`meta/regex.rs:251`, `CachePool`), so the lazy DFA a search builds serves the next search,
-  the next line and the next file. The port's `Matcher` methods and `Meta.Regex`'s plain
-  searches are pure and start from an empty cache (`Meta/Regex.lean`, "Searches on a fresh
-  cache"; Performance note "A new cache per `meta` search").
-- Under PR-12 option A (recommended): the matcher's cache is threaded through the searcher
-  and the printers. The contract changes are PR-12's list: `Matcher` (a cache type and
-  `newCache`; the searching methods take and return it), `Searcher/Api.lean` and
-  `Printer/Api.lean` (the search of one file takes the cache and returns it), and
-  `Core/Search.lean`'s worker keeps it from file to file. `RegexMatcher`'s cache is
-  `Meta.Cache`, used through the `*With` searches that exist. A matcher without state uses
-  `Unit`.
-- Done when (option A): every suite and the difftests pass unchanged; a test that the
-  searcher's fast path, slow path and multi-line path and one printer each hand the same
-  cache from one matcher call to the next and return it (a counting test matcher whose
-  cache is the number of calls); `bench.sh -n 3 -t 300`, every case `ok`: no case slower
-  than before by P17.5's rule, `one_every_line` and `one_dense_captures` among them; the
-  Performance note "A new cache per `meta` search" is closed or says what is left.
-- Whichever of P17.5 and P17.6 is done last also checks, with both in: a second search of
-  one `RegexMatcher` on the returned cache adds no state the first one built (count the
-  lazy DFA's states); `one_no_literal` at most 0.6 s and `tree_no_literal` at most 0.7 s.
-- Under option B (no change): close this task as not planned and record the numbers of
-  P17.5 as the standing cost.
-
 
 ## Phase 13: proofs
 
