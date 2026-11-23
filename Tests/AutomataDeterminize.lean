@@ -1,5 +1,6 @@
 import Leangrep.RegexAutomata.Util.Determinize.State
 import Tests.Harness
+import Tests.Golden
 import Tests.RegexSuite
 import Leangrep.RegexAutomata.Util.Determinize
 import Leangrep.RegexAutomata.Util.Empty
@@ -11,6 +12,12 @@ Suite `automata-determinize` (PLAN.md P15.7, P15.8; the walks are below): the fi
 as Rust's `SmallIndex::arbitrary` does, half of them small so lists repeat IDs and the
 dedup matters), and exact bytes of the state format, worked out by hand from
 `state.rs:333-385`.
+
+P17.3b: `Stack`, the determinizer's scratch stack with the capacity Rust's `Vec<StateID>` would
+have (the lazy DFA adds it to its memory count, PR-13). `stackGolden` replays 430 sequences of
+`push`, `extend` and `pop` against the capacities of a real `Vec` after each operation
+(`testdata/golden/stack.jsonl`, the oracle's `stack` subcommand): from empty a push gives 4, an
+extend gives exactly its length when that is more than the doubling, and a pop never shrinks.
 -/
 namespace Tests.AutomataDeterminize
 open Leangrep.RegexAutomata (PatternID StateID)
@@ -190,12 +197,12 @@ def walk (nfa : NFA) (matchKind : MatchKind) (reverse : Bool) (input : Input) :
     | some b => (StartByteMap.new nfa.lookMatcher).get b
   let nfaStart := if input.getAnchored.isAnchored then nfa.startAnchored else nfa.startUnanchored
   let b := setLookbehindFromStart nfa start StateBuilderEmpty.new.intoMatches
-  let (stack, set1) := epsilonClosure nfa nfaStart b.lookHave #[] (SparseSet.new nfa.states.size)
+  let (stack, set1) := epsilonClosure nfa nfaStart b.lookHave {} (SparseSet.new nfa.states.size)
   let mut sid := (addNfaStates nfa set1 b.intoNfa).toState
   let mut sparses := SparseSets.new nfa.states.size
   let mut stack := stack
   let mut mat : Option HalfMatch := none
-  let step (sparses : SparseSets) (stack : Array StateID) (s : State) (u : Leangrep.RegexAutomata.Util.Alphabet.Unit) :=
+  let step (sparses : SparseSets) (stack : Leangrep.RegexAutomata.Util.Determinize.Stack) (s : State) (u : Leangrep.RegexAutomata.Util.Alphabet.Unit) :=
     let (bn, sparses, stack) := Leangrep.RegexAutomata.Util.Determinize.next nfa matchKind sparses stack s u .new
     (bn.toState, sparses, stack)
   let n := input.end - input.start
@@ -293,10 +300,46 @@ def walks : TestM Unit := do
 
 end Walk
 
+/-! ### `Stack`: the capacity of Rust's `Vec` (P17.3b) -/
+
+def stackGolden : TestM Unit := do
+  let records ← Tests.Golden.load "stack"
+  check s!"stack records ({records.size})" (records.size ≥ 400)
+  let mut bad : Array String := #[]
+  let mut longest := 0
+  let mut max : Nat := 0
+  let mut growths : Nat := 0
+  for j in records do
+    let .ok ops := j.getObjValAs? String "ops" | fail "stack record" j.compress; continue
+    let .ok caps := j.getObjValAs? (Array Nat) "caps" | fail "stack record" j.compress; continue
+    let mut st : Stack := {}
+    let mut got : Array Nat := #[]
+    for op in ops.splitOn "," do
+      if op == "p" then st := st.push (StateID.newUnchecked 0)
+      else if op == "x" then st := st.pop
+      else
+        -- `alternates[1..].iter().rev()` of `n` elements
+        st := st.extend (Array.replicate (op.drop 1).toNat! (StateID.newUnchecked 0))
+      got := got.push st.cap
+    if got != caps then bad := bad.push s!"{ops}: got {got}, expected {caps}"
+    longest := Nat.max longest got.size
+    max := Nat.max max (got.foldl Nat.max 0)
+    growths := growths + (got.zip (#[0] ++ got)).foldl (fun n (a, b) => if a != b then n + 1 else n) 0
+  checkEq "Stack: the capacity of a Vec after every operation" bad.size 0
+  for b in bad.toList.take 3 do fail "Stack" b
+  check s!"Stack: the sequences are long and grow ({longest} operations, capacity up to {max}, {growths} growths)"
+    (longest ≥ 40 && max ≥ 64 && growths ≥ 1500)
+  -- The std rule on its own values: where a power of two is wrong.
+  let ext (n : Nat) := ({} : Stack).extend (Array.replicate n (StateID.newUnchecked 0))
+  checkEq "Stack: extend from empty reserves exactly its length" ((ext 5).cap, (ext 10).cap, (ext 3).cap, (ext 0).cap) (5, 10, 4, 0)
+  checkEq "Stack: a push after that doubles" (((ext 10).push (StateID.newUnchecked 0)).cap) 20
+  checkEq "Stack: a pop keeps the capacity" (((ext 10).pop.pop).cap, ((ext 10).pop.pop).items.size) (10, 8)
+
 def run : TestM Unit := do
   properties
   varints
   exactBytes
   walks
+  stackGolden
 
 end Tests.AutomataDeterminize

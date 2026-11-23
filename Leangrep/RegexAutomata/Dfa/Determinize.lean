@@ -45,7 +45,7 @@ structure Runner where
   cache : Std.HashMap Util.Determinize.State StateID
   memoryUsageState : Nat
   sparses : Util.SparseSets
-  stack : Array StateID
+  stack : Util.Determinize.Stack
   scratchStateBuilder : StateBuilderEmpty
 
 abbrev RunM := StateT Runner (Except BuildError)
@@ -59,7 +59,7 @@ def memoryUsage (self : Runner) : Nat :=
   + self.memoryUsageState
   -- ponytail: lengths, not Rust's capacities (which only grow); off by a few bytes from
   -- Rust near a limit. Track the largest length seen if a test needs the exact count.
-  + self.stack.size * 4
+  + self.stack.items.size * 4
   + self.scratchStateBuilder.capacity
 
 def getStateBuilder : RunM StateBuilderEmpty :=
@@ -68,8 +68,8 @@ def getStateBuilder : RunM StateBuilderEmpty :=
 -- The two `take` functions move a field out of the state, so that the caller holds the only
 -- reference and Lean updates it in place.
 def takeDfa : RunM DFA := modifyGet fun r => (r.dfa, { r with dfa := default })
-def takeScratch : RunM (Util.SparseSets × Array StateID) :=
-  modifyGet fun r => ((r.sparses, r.stack), { r with sparses := ⟨default, default⟩, stack := #[] })
+def takeScratch : RunM (Util.SparseSets × Util.Determinize.Stack) :=
+  modifyGet fun r => ((r.sparses, r.stack), { r with sparses := ⟨default, default⟩, stack := {} })
 
 def putStateBuilder (builder : StateBuilderNFA) : RunM PUnit :=
   modify fun r => { r with scratchStateBuilder := builder.clear }
@@ -202,7 +202,7 @@ def Config.run (self : Config) (nfa : NFA) (dfa : DFA) : Except BuildError DFA :
   let runner : Runner := {
     config := self, nfa, dfa, builderStates := #[dead, dead],
     cache := ({} : Std.HashMap _ _).insert dead DEAD, memoryUsageState := 0,
-    sparses := Util.SparseSets.new nfa.states.size, stack := #[],
+    sparses := Util.SparseSets.new nfa.states.size, stack := {},
     scratchStateBuilder := StateBuilderEmpty.new }
   let ((), r) ← Runner.run.run runner
   return r.dfa

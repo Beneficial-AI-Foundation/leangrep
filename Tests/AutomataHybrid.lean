@@ -10,9 +10,11 @@ P17.2 (the second half of this file, from "Walks"): the cache, start states, tra
 clearing. The records of `testdata/golden/hybrid-walk.jsonl` (the oracle's `hybrid` walks,
 `scripts/hybrid-walk-corpus.py`) give the start state's ID and the ID after each byte and after
 the end of input, as Rust prints them, with `match_len` and the patterns of each match state;
-a record whose cache never cleared agrees ID for ID, one that cleared (D-031) in the kind of
-each state (match, dead, quit) and its patterns. Every default-capacity record is walked again
-on the smallest cache (`cap=0 skipcheck`) and must give the same kinds, and after every walk
+every record agrees ID for ID, in its matches, its error and its clear count, including the
+99 whose cache cleared or gave up (P17.2 compared those in the kind of each state only, while
+the memory count lacked the determinizer's stack, D-031; PR-13, P17.3b models it). Every
+default-capacity record is walked again on the smallest cache (`cap=0 skipcheck`) and must give
+the same kinds, and after every walk
 `cacheInvariants` checks the cache against the determinizer (every cached transition is the
 one `next` computes; the sentinels, the map and the table agree). The clearing cases of PLAN.md
 (a clear on an unknown edge and the saved source, a destination that exists under capacity
@@ -544,7 +546,7 @@ def cacheInvariants (dfa : DFA) (cache : Cache) : Option String := Id.run do
           if t != dfa.quitId then return some s!"state {i}, byte {b}: a quit byte does not go to the quit state"
           continue
       let (builder, sp, _) := Leangrep.RegexAutomata.Util.Determinize.next dfa.nfa
-        dfa.config.getMatchKind sparses #[] cache.states[i]! unit StateBuilderEmpty.new
+        dfa.config.getMatchKind sparses {} cache.states[i]! unit StateBuilderEmpty.new
       sparses := sp
       let want := builder.toState
       if want == State.dead then
@@ -601,9 +603,8 @@ def walkGolden : TestM Unit := do
   check "hybrid-walk records" (records.size ≥ 700) s!"{records.size}"
   let mut exact := 0          -- records that agree ID for ID
   let mut exactDefault := 0   -- ... at the default capacity (no `cap=`)
-  let mut kindsTiny := 0      -- records on `cap=0 skipcheck` that clear, agreeing in kinds
-  let mut kinds := 0          -- records of caches that cleared, agreeing in kinds
-  let mut bothCleared := 0    -- ... and in which the port's cache cleared too
+  let mut clearedTiny := 0    -- records on `cap=0 skipcheck` that clear, agreeing ID for ID
+  let mut cleared := 0        -- records whose cache cleared or gave up, agreeing ID for ID
   let mut chained := 0
   let mut chainedExact := 0
   let mut resets := 0
@@ -641,49 +642,24 @@ def walkGolden : TestM Unit := do
       checkEq s!"{name}: number of walks" walks.size recWalks.size
       let rustClears := recWalks.any (·.clears > 0)
       let giveUps := hasOptPrefix opts "maxclears"
-      let isExact := !rustClears && !giveUps
+      -- A cache that never cleared and one that did (or gave up): since the stack's capacity is
+      -- modelled (PR-13) every record agrees with Rust ID for ID, and in the clear count.
+      let plain := !rustClears && !giveUps
       let mut ok := true
       for (w, rw) in walks.zip recWalks do
-        if isExact then
-          let got := w.ids.map idStr
-          if got != rw.ids || w.found != rw.found || w.error != rw.error || w.clears != 0 then
-            ok := false
-            fail name s!"ID for ID: got {got.toList} {w.found.toList} {w.error} clears {w.clears}\nexpected {rw.ids.toList} {rw.found.toList} {rw.error} clears {rw.clears}"
-        else
-          -- A cache that clears: the same kinds of state and the same patterns, at every
-          -- position both walks reached. (A give-up is at an offset the port may not share.)
-          let m := min w.ids.size rw.ids.size
-          let gotK := (w.ids.extract 0 m).map kind
-          let wantK := (rw.ids.extract 0 m).map kindOfStr
-          if gotK != wantK then
-            ok := false
-            fail name s!"kinds differ: got {gotK.toList}\nexpected {wantK.toList}"
-          let cut (ms : Array (Nat × Nat × Array Nat)) := ms.filter (·.1 < m)
-          if cut w.found != cut rw.found then
-            ok := false
-            fail name s!"found differ: got {(cut w.found).toList} expected {(cut rw.found).toList}"
-          if !giveUps then
-            if w.ids.size != rw.ids.size || w.error != rw.error then
-              ok := false
-              fail name s!"error or length differ: {w.error} / {rw.error}"
-          else if let some e := w.error then
-            if e != "lazy DFA cache has been cleared too many times" then
-              ok := false
-              fail name s!"an error that is not the give-up: {e}"
-      if rustClears && !giveUps then
-        let cleared := walks.any (·.clears > 0)
-        check s!"{name}: the port's cache cleared too" cleared
-        if cleared then bothCleared := bothCleared + 1
+        let got := w.ids.map idStr
+        if got != rw.ids || w.found != rw.found || w.error != rw.error || w.clears != rw.clears then
+          ok := false
+          fail name s!"ID for ID: got {got.toList} {w.found.toList} {w.error} clears {w.clears}\nexpected {rw.ids.toList} {rw.found.toList} {rw.error} clears {rw.clears}"
       if ok then
-        if isExact then
-          exact := exact + 1
-          if !hasOptPrefix opts "cap=" then exactDefault := exactDefault + 1
-        else
-          kinds := kinds + 1
-          if hasOpt opts "cap=0" && !giveUps then kindsTiny := kindsTiny + 1
+        exact := exact + 1
+        if !hasOptPrefix opts "cap=" then exactDefault := exactDefault + 1
+        if !plain then
+          cleared := cleared + 1
+          if hasOpt opts "cap=0" && !giveUps then clearedTiny := clearedTiny + 1
         if walks.size > 1 then
           chained := chained + 1
-          if isExact then chainedExact := chainedExact + 1
+          chainedExact := chainedExact + 1
           if spec.reset then
             resets := resets + 1
             -- The second walk is the one a new cache gives.
@@ -691,7 +667,7 @@ def walkGolden : TestM Unit := do
             let (fresh, _) := ((walkBytes dfa spec.rev input).run (Cache.new dfa))
             checkEq s!"{name}: after reset, a new cache's IDs" (walks[1]!.ids.map idStr) (fresh.ids.map idStr)
         -- The same walks on the smallest cache: the same kinds (the clears lose nothing).
-        if isExact && !hasOpt opts "cap=0" && !hasOptPrefix opts "cap=" then
+        if plain && !hasOpt opts "cap=0" && !hasOptPrefix opts "cap=" then
           match (tiny builder).buildMany patterns with
           | .error e => fail s!"{name}: tiny build" (toString e)
           | .ok tdfa =>
@@ -703,7 +679,7 @@ def walkGolden : TestM Unit := do
             tinyAgain := tinyAgain + 1
       -- Coverage of the corpus, counted from what the lines say.
       let each := hasOpt opts "each"
-      if isExact && ok then
+      if ok then
         cats := bump cats "exact"
         if hasOpt opts "specialize" then cats := bump cats "specialize"
         if each && hasOptPrefix wopts "anch=" then cats := bump cats "each anchored"
@@ -738,8 +714,8 @@ def walkGolden : TestM Unit := do
         if walks.any (·.ids.any (·.isStart)) then cats := bump cats "start state tagged"
   check s!"hybrid-walk: at least 150 default-capacity records agree ID for ID ({exactDefault} of {exact} exact)"
     (exactDefault ≥ 150)
-  check s!"hybrid-walk: at least 20 `cap=0 skipcheck` records that clear agree in kinds ({kindsTiny}; {kinds} in all, {bothCleared} cleared in both)"
-    (kindsTiny ≥ 20 && bothCleared ≥ 20)
+  check s!"hybrid-walk: at least 20 `cap=0 skipcheck` records that clear agree ID for ID, and in the clear count ({clearedTiny}; {cleared} in all that cleared or gave up)"
+    (clearedTiny ≥ 20 && cleared ≥ 90)
   check s!"hybrid-walk: at least 10 chained records agree ID for ID in both walks ({chainedExact})" (chainedExact ≥ 10)
   check s!"hybrid-walk: at least 4 reset records ({resets})" (resets ≥ 4)
   check s!"hybrid-walk: Unicode word boundary build errors recorded ({buildErrors})" (buildErrors ≥ 2)
@@ -893,7 +869,10 @@ def resetTests : TestM Unit := do
   checkEq "reset: clear count, saver, progress"
     (reset.clearCount, reset.progress.isNone, match reset.stateSaver with | .none => true | _ => false) (0, true, true)
   checkEq "reset: the sparse sets fit the new NFA" reset.sparses.set1.capacity d2.nfa.states.size
-  checkEq "reset: memory usage" reset.memoryUsage fresh.memoryUsage
+  -- Rust's `reset` keeps the `stack` Vec, so its capacity (PR-13, A-23): the one term in which
+  -- a reset cache differs from a new one.
+  checkEq "reset: the stack's capacity is kept" reset.stackCapacity populated.stackCapacity
+  checkEq "reset: memory usage" reset.memoryUsage (fresh.memoryUsage + populated.stackCapacity * ID_SIZE)
   checkEq "reset: no cache left over" (cacheInvariants d2 reset) none
   -- Walks on both give the same: IDs, matches, clears.
   for (h, anchored) in [("aab bbc x", Anchored.no), ("aab", .pattern (PatternID.must 1)),
@@ -1149,6 +1128,36 @@ def docTests : TestM Unit := do
   let (rr, _) := (dq.startStateReverse { Input.new hq2 with span := ⟨0, 2⟩ }).runOn (Cache.new dq)
   checkEq "quit reverse: MatchError.quit byte end" (match rr with | .error e => e.kind == .quit 10 2 | .ok _ => false) true
 
+/-! ### The stack's capacity in the cache (P17.3b, PR-13) -/
+
+def stackTests : TestM Unit := do
+  -- A new cache has no stack; the first closures give it `Vec`'s first capacity.
+  let some d ← mkDfa "-" #["a|b+c"] | return
+  let fresh := Cache.new d
+  checkEq "stack: a new cache has capacity 0" fresh.stackCapacity 0
+  let (_, c1) := walkOn d fresh "abc"
+  checkEq "stack: the first closures give a capacity of 4" c1.stackCapacity 4
+  -- `memory_usage` counts four bytes an element, on top of the rest.
+  checkEq "stack: memory_usage counts each element of the capacity"
+    ({ c1 with stackCapacity := c1.stackCapacity + 3 }.memoryUsage) (c1.memoryUsage + 3 * ID_SIZE)
+  checkEq "stack: ... and the capacity's own bytes are in it"
+    (c1.memoryUsage - { c1 with stackCapacity := 0 }.memoryUsage) (4 * ID_SIZE)
+  -- A wide union reserves exactly what it extends with, then a push doubles: 13 is no power of 2.
+  let some dw ← mkDfa "-" #["(?i)(foo|bar|baz|qux|quux|corge|grault|garply|waldo|fred|plugh|xyzzy|thud)+"] | return
+  let (_, cw) := walkOn dw (Cache.new dw) "FOObarBAZ"
+  checkEq "stack: a 13-way union gives a capacity of 13" cw.stackCapacity 13
+  -- A clear keeps it: the smallest cache clears again and again on this pattern.
+  let some dt ← mkDfa "cap=0,skipcheck" #["[abc]*[ab][abc]{7}x"] | return
+  let (_, ct) := walkOn dt (Cache.new dt) (lcgHay 400)
+  check s!"stack: the cache cleared ({ct.clearCount} times)" (ct.clearCount > 0)
+  checkEq "stack: a clear keeps the capacity" ct.stackCapacity 4
+  -- `reset` keeps it too (and `resetTests` checks the memory count that follows).
+  checkEq "stack: reset keeps the capacity" ((ct.reset dt).stackCapacity) 4
+  -- A start state computed on its own grows it as well.
+  let (r, cs) := (dw.startState {}).runOn (Cache.new dw)
+  check "stack: a start state" r.toOption.isSome
+  check s!"stack: a start state's closure grows it too ({cs.stackCapacity})" (cs.stackCapacity ≥ 4)
+
 def run : TestM Unit := do
   idTests
   errorTests
@@ -1158,6 +1167,7 @@ def run : TestM Unit := do
   walkGolden
   clearTests
   resetTests
+  stackTests
   policyTests
   startTableTests
   docTests

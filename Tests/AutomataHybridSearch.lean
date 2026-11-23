@@ -33,10 +33,11 @@ Suite `automata-hybrid-search` (PLAN.md P17.3; `lake test -- automata-hybrid` ru
 - `searchGolden`: `testdata/golden/hybrid-search.jsonl`, Rust's own answers (the oracle's
   `hybrid` subcommand, `scripts/hybrid-search-corpus.py`; TESTING.md section 3): a miss, a
   half-match (pattern and offset) or an error (quit with its byte, give-up, unsupported anchored
-  mode) for each of 50,000 searches, with the offsets rebased for the port's window origin. A
-  record with a give-up policy may differ from the port by Rust's stack term (D-031); the test
-  then requires the port to agree once its capacity is lowered by 16 bytes, answers and clear
-  counts both, and nothing else.
+  mode) for each of the searches, with the offsets rebased for the port's window origin, and the
+  cache's clear count after each. Every record must agree exactly: since P17.3b (PR-13) the
+  cache's memory count has the capacity of the determinizer's stack, the one term P17.3 found
+  missing (D-031), so a give-up falls where Rust's does, including on a sweep of capacities
+  over patterns whose closures need a stack of more than four.
 -/
 namespace Tests.AutomataHybridSearch
 open Leangrep.RegexAutomata
@@ -626,11 +627,6 @@ def runChain (d : DFA) (opts : String) (patterns : Array String) (specs : List S
       if c != cache.clearCount then clearsDiffer := clearsDiffer + 1
   return (bad, clearsDiffer)
 
-/-- Bytes Rust's `Cache::memory_usage` adds for the `stack` Vec's capacity (D-031): a capacity of
-4, 8, 16, ... four-byte IDs, which the port's cache does not count. Rust's cache can then hold
-that many fewer bytes of states, so a search can give up earlier. -/
-def stackTerms : List Nat := [16, 32, 64, 128, 256, 512]
-
 /-- What a record covers, from its expected outcomes. -/
 def coverRecord (specs : List String) (results : List Json) (cover : Std.HashMap String Nat) :
     Std.HashMap String Nat := Id.run do
@@ -663,12 +659,20 @@ def coverRecord (specs : List String) (results : List Json) (cover : Std.HashMap
     | _ => pure ()
   return cover
 
+/-- The pattern sets of the capacity sweep (`section9` of the corpus), whose closures drive the
+determinizer's stack far past four states: their first patterns. -/
+def deepPatterns : List String :=
+  ["(?i)(foo|bar|baz|qux|quux|corge|grault|garply|waldo|fred|plugh|xyzzy|thud)+",
+   "(?i)(alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|omicron|pi|rho|sigma|tau|upsilon)+x",
+   "(?i)(alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu|nu|xi|omicron|pi|rho|sigma|tau|upsilon|alpha2|",
+   "w0x"]
+
 def searchGolden : TestM Unit := do
   let records ← Golden.load "hybrid-search"
-  check s!"hybrid-search records ({records.size})" (records.size ≥ 3500)
+  check s!"hybrid-search records ({records.size})" (records.size ≥ 5000)
   let mut searches := 0
-  let mut exact := 0
-  let mut explained : Array (String × Nat) := #[]
+  let mut sweep := 0
+  let mut policy := 0
   let mut cover : Std.HashMap String Nat := {}
   for j in records do
     let r : Except String _ := do
@@ -680,33 +684,15 @@ def searchGolden : TestM Unit := do
     checkEq s!"search record {opts} {patterns}: one result per search" results.size specList.length
     searches := searches + specList.length
     cover := coverRecord specList results.toList cover
-    let name := s!"search record {opts} {patterns.toList.take 3}: the answers of Rust"
-    -- The answers and the clear count after each search must be Rust's.
-    let agrees (d : DFA) : Bool :=
-      let (bad, cd) := runChain d opts patterns specList results.toList
-      bad.isEmpty && cd == 0
-    if agrees d then
-      exact := exact + 1
-      check name true
-    else
-      -- A record with a give-up policy may differ by the stack term (D-031): the port agrees
-      -- once its capacity is lowered by that many bytes. Anything else is a bug.
-      let policy := (opts.splitOn ",").any fun o => o.startsWith "maxclears=" || o.startsWith "bytesper="
-      let fit := if policy then stackTerms.find? fun k => agrees { d with cacheCapacity := d.cacheCapacity - k }
-        else none
-      match fit with
-      | some k => explained := explained.push (s!"{opts} {patterns.toList.take 3}", k); check name true
-      | none =>
-        let (bad, cd) := runChain d opts patterns specList results.toList
-        checkEq name (bad, cd) (#[], 0)
-  IO.println s!"  [searchGolden] {records.size} records, {searches} searches; {exact} records agree exactly, {explained.size} only with Rust's stack term (D-031)"
-  for (r, k) in explained do IO.println s!"    stack term {k}: {r}"
-  check s!"hybrid-search: records that agree exactly ({exact})" (exact ≥ 3500)
-  check s!"hybrid-search: records explained by the stack term ({explained.size})" (explained.size ≤ 200)
-  -- Rust's stack Vec at its smallest non-zero capacity: 4 IDs, 16 bytes. Every record needs that
-  -- and no more, so the difference is that one term and not a different give-up rule.
-  check "hybrid-search: every explained record needs a stack term of exactly 16 bytes"
-    (explained.all (·.2 == 16))
+    if opts.startsWith "cap=" && deepPatterns.any (fun p => patterns[0]!.startsWith p) then sweep := sweep + 1
+    if (opts.splitOn ",").any fun o => o.startsWith "maxclears=" || o.startsWith "bytesper=" then policy := policy + 1
+    -- Rust's answer to every search and its clear count, with no allowance: the cache's memory
+    -- count has the determinizer's stack since P17.3b, so a give-up is where Rust's is.
+    let (bad, cd) := runChain d opts patterns specList results.toList
+    checkEq s!"search record {opts} {patterns.toList.take 3}: the answers of Rust" (bad, cd) (#[], 0)
+  IO.println s!"  [searchGolden] {records.size} records, {searches} searches; {policy} with a give-up policy, {sweep} in the capacity sweep of deep closures"
+  check s!"hybrid-search: records with a give-up policy ({policy})" (policy ≥ 1500)
+  check s!"hybrid-search: records of the capacity sweep ({sweep})" (sweep ≥ 1000)
   let floors : List (String × Nat) :=
     [("fwd null", 1000), ("rev null", 1000), ("fwd match", 500), ("rev match", 500),
      ("fwd quit", 100), ("rev quit", 100), ("fwd gave_up", 100), ("rev gave_up", 100),

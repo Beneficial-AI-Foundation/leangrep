@@ -4382,8 +4382,8 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
     `fromInputForward`/`fromInputReverse`, which already honour `Input.haystackStart`
     (P12.8b, P12R.3).
   - `memory_usage` is Rust's sum with the sizes of P17.1. One term is approximate (D-031):
-    Rust adds `stack.capacity()` times 4, the port's stack is empty between calls and adds
-    0 (`ponytail:`). The scratch builder's term is 0 in Rust too whenever the sum is
+    Rust adds `stack.capacity()` times 4, the port's stack is empty between calls and added
+    0 (`ponytail:`; P17.3b models it). The scratch builder's term is 0 in Rust too whenever the sum is
     compared with the capacity, because the builder is taken out of the cache first
     (`get_state_builder`, `:2655`). So the port's cache may clear a few states later than
     Rust's at the same capacity. Later clear points can change IDs and give-up offsets.
@@ -4471,7 +4471,7 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
   `LazyStateID` (`id.rs:59`, a search loop written with the DFA's primitives) is ported too:
   PORT_MAP.md had it waiting for this task. `too_many_cache_resets_cause_quit` gives Rust's
   offsets (24, 2, 26, 13) exactly. 142 of the 3,848 records, all with `maxclears` or `bytesper`,
-  differ from Rust unless the port's capacity is lowered by 16 bytes: Rust's `stack` Vec at its
+  differed from Rust unless the port's capacity was lowered by 16 bytes (P17.3b removed the need): Rust's `stack` Vec at its
   first capacity (4 IDs). That is the stack-capacity term of P17.2, traced and recorded in
   D-031 (the oracle's `mem` field is Rust's `memory_usage` after each search). Not pinned by any
   test: a reverse `search_finish` after `eoi_rev` instead of before it, and `search_start` at the
@@ -4506,6 +4506,54 @@ per line (D-031's table: `one_every_line`, 797,435 calls on `Core`; `one_surroun
     `specialize_start_states`, the forward search equals the search without one on at least
     30 patterns, 6 of them with look-around in the prefix (`\bfoo`, `(?m)^foo`). Exercise an
     initial candidate at the current byte and an in-loop candidate on a start-state self-loop.
+
+### P17.3b `[x]` Lazy DFA: model the determinizer stack's capacity (PR-13, accepted as A-23)
+- Depends on: P17.3
+- Rust: `hybrid/dfa.rs`: `Cache::memory_usage` (`:2021-2038`, the term `stack.capacity() * ID_SIZE`),
+  `cache_next_state` (`:2119`) and `cache_start_one` (`:2211`), which pass `&mut self.cache.stack`;
+  `util/determinize/mod.rs`: `next` (`:90`) and `epsilon_closure` (`:366`), the only places the
+  stack grows (`push`, `extend` of `alternates[1..].iter().rev()`); std's `Vec` growth
+  (`RawVec::grow_amortized`: a full `Vec` doubles, an empty one gets `MIN_NON_ZERO_CAP` = 4 for
+  4-byte elements, and `extend` of a `TrustedLen` iterator calls `reserve(additional)`, which
+  grows to `max(2 * cap, len + additional)`, at least 4).
+- Lean: `Util/Determinize.lean` gains a `Stack` (the elements and the capacity a `Vec` would
+  have) in place of the `Array StateID` that `epsilonClosure` and `next` take and return, with
+  `push`, `extend` and `pop` that apply that rule; the dense DFA's two call sites thread it and
+  ignore the capacity (its behaviour is unchanged). `Hybrid/Dfa.lean`'s `Cache` keeps the
+  capacity (`stackCapacity`, 0 in a new cache, kept by a clear and by `reset`, as Rust's `stack`
+  is), `cacheNextState` and `cacheStartOne` put it back before the capacity check, and
+  `Cache.memoryUsage` adds `stackCapacity * ID_SIZE`. The scratch builder's term stays out (it
+  is not in the cache when the check is made). The `-- ponytail:` note on `Cache.memoryUsage`
+  goes; D-031's "one approximation" becomes one for the scratch builder only.
+- Done (session 152). Where it differs from the text above: the growth rule is std's exactly, which is
+  not the power of two PR-13's text said (`extend` reserves its length when that is more than a
+  doubling: 13 for a 13-way union); the rule is checked against a real `Vec` through a new oracle
+  subcommand, `stack` (`scripts/stack-corpus.py`, `testdata/golden/stack.jsonl`, 430 operation
+  sequences; `Tests/AutomataDeterminize.lean`, suite `automata-determinize`). `hybrid-search.jsonl`
+  is 5,818 records and 62,894 searches (section 9 is the capacity sweep: the first draft used
+  patterns that never made the stack pass 4, because the Thompson compiler turns an alternation
+  of plain literals into sparse transitions, and its wrong-rule mutations all passed; the sweep
+  now uses `(?i)` alternations of 13, 20 and 60 words and sets of 30 and 100 patterns, whose
+  stack capacities are 13, 20, 38, 60, 118, 30 and 100). With no allowance every record agrees,
+  and the 99 walks of `hybrid-walk.jsonl` that cleared or gave up agree ID for ID (P17.2
+  compared their kinds). Wrong rules fail records: doubling only 200, power-of-two rounding
+  149, exact fit without doubling 129, no stack term 597. P17.2's `reset` test now expects the
+  stack's capacity to survive a reset, as Rust's does.
+- Done when: `lake test -- automata-hybrid` passes with 0 failed and
+  - all of `hybrid-search.jsonl` agrees with Rust, answers and clear counts, and the test's
+    16-byte allowance (`stackTerms`, `explained`) is gone: a record that differs fails;
+  - a new section of that file sweeps the cache capacity over patterns whose closures go deeper
+    than four states (wide unions, `a|b|...`, nested repetition) with `maxclears=0`, forward and
+    reverse, so that Rust's own stack capacities of 8, 16 or more fall on the edge of a clear
+    (at least 400 records), and they agree; a deliberately wrong growth rule (doubling only)
+    makes some of them fail;
+  - unit tests of the growth rule against the std values listed above (the `push` sequence 0, 4,
+    8, 16; `extend` from empty by 10 gives 10; `extend` that fits gives no growth) and that
+    `memoryUsage` counts it, that a clear and a `reset` keep it, and that a new cache has 0;
+  - the walks of `hybrid-walk.jsonl` whose cache cleared agree ID for ID with Rust if they now
+    can (P17.2 compared their kinds only): the test compares IDs for every walk that agrees and
+    PROGRESS.md names any that does not and why;
+  - `automata-dfa`, `automata-determinize` and `regex` (the dense engines) are unchanged.
 
 ### P17.4 `[ ]` Lazy DFA: the two-DFA regex and the regex suite
 - Depends on: P17.3, P14.1

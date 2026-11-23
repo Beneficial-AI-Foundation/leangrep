@@ -83,11 +83,12 @@ fn main() {
         Some("utf16") => utf16(),
         Some("dfa") => dense_dfa(),
         Some("hybrid") => hybrid_dfa(),
+        Some("stack") => stack_caps(),
         Some("rank") => rank(),
         Some("literal") => literal(),
         _ => {
             eprintln!(
-                "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search|dfa|hybrid|graphemes|utf16|rank|literal < corpus > records"
+                "usage: oracle syntax|unicode-class|nfa|glob|sparse-dfa|dfa-search|dfa|hybrid|stack|graphemes|utf16|rank|literal < corpus > records"
             );
             std::process::exit(2);
         }
@@ -897,6 +898,39 @@ fn hybrid_search(line: &str, opts: &str, searches: &str, patterns: &[&str]) -> S
         ps.join(","),
         results.join(",")
     )
+}
+
+/// The `stack` subcommand (PLAN.md P17.3b): the capacity of a `Vec<StateID>` after each step of a
+/// sequence of the operations the determinizer's stack sees (`util/determinize/mod.rs:384-420`):
+/// `p` (`push`), `e<n>` (`extend` with `alternates[1..].iter().rev()`, `n` elements: the
+/// `TrustedLen` path that reserves `n`), `x` (`pop`). One line per sequence, the operations
+/// separated by commas; a record has the line and `caps`, the capacity after each operation.
+fn stack_caps() {
+    use regex_automata::util::primitives::StateID;
+    let mut out = io::BufWriter::new(io::stdout().lock());
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut v: Vec<StateID> = Vec::new();
+        let mut caps: Vec<String> = vec![];
+        for op in line.split(',') {
+            match op {
+                "p" => v.push(StateID::ZERO),
+                "x" => {
+                    v.pop();
+                }
+                _ => {
+                    let n: usize = op.strip_prefix('e').unwrap().parse().unwrap();
+                    let alternates: Vec<StateID> = vec![StateID::ZERO; n + 1];
+                    v.extend(alternates[1..].iter().rev());
+                }
+            }
+            caps.push(v.capacity().to_string());
+        }
+        writeln!(out, "{{\"ops\":{},\"caps\":[{}]}}", json_str(&line), caps.join(",")).unwrap();
+    }
 }
 
 fn graphemes() {

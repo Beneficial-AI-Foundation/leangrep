@@ -1222,35 +1222,32 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   - the configuration `meta` gives it (`wrappers.rs:558-587`): starts for each pattern, the
     Unicode word boundary heuristic, 3 clears, 10 bytes per state, the capacity from
     `hybrid_cache_capacity` (rg: `--dfa-size-limit`, 1,000 MiB by default; globset: 10 MiB).
-- **One approximation.** `Cache::memory_usage` adds `stack.capacity()` times 4
-  (`hybrid/dfa.rs:2021-2038`). A Lean array has no such capacity and the port's stack is
-  empty between calls, so the port adds 0 (D-024 made the same choice for
-  `determinize_size_limit`). The other capacity in that sum, the scratch state builder's, is
-  0 in Rust as well whenever the sum is compared with the limit: the builder is taken out
-  of the cache first (`get_state_builder`, `:2655`; the checks at `:2146`, `:2290`). So at the
-  same capacity the port's cache can hold a few more states before it clears. No match
-  depends on it (a clear loses no information and a give-up falls back). What can differ:
-  the offsets at which a search gives up, and state IDs after a clear (P17.2 compares IDs
-  only without clears).
-  **Traced in session 152 (P17.3)**, against 3,848 records of Rust's own searches
-  (`hybrid-search.jsonl`, 55,014 searches; the oracle prints Rust's `memory_usage` after each):
-  - `too_many_cache_resets_cause_quit` gives up at Rust's offsets, 24, 2, 26 and 13, exactly;
-  - 3,706 records agree on every answer and clear count, including caches that clear again and
-    again (`cap` 1,500 to 5,000, `maxclears` 1 and 2, `bytesper` 1 to 32);
-  - the other 142, all with a give-up policy, differ in where a search gives up, or whether a
-    clear is allowed (a later give-up, or none where Rust gave up). Every one of them agrees, answers and clear
-    counts, once the port's capacity is lowered by exactly **16 bytes**: Rust's `stack` Vec at
-    its first capacity (four 4-byte IDs, `Vec`'s smallest non-zero capacity for such elements),
-    which `add_state` finds in `memory_usage` because the scratch builder is out of the cache
-    at that moment. No record needs 32 or more (a closure deeper than four states would). So
-    the whole difference is that term, and the give-up logic, the progress bookkeeping
-    (`search_update`/`search_finish`) and the clearing agree with Rust's. The test accepts
-    exactly that difference and no other (`automata-hybrid-search`, `searchGolden`).
-  - Not done, and cheap if wanted: model the stack's capacity (the closure's deepest stack,
-    rounded up to a power of two, at least 4, kept for the life of the cache and by
-    `reset`) in `Cache.memoryUsage`, which would make the 142 agree without the test's 16-byte
-    allowance. It needs `Util.Determinize.epsilonClosure` to report its deepest stack, and
-    changes this decision, so it is a proposal: PR-13.
+- **The memory count is Rust's, except for one term.** `Cache::memory_usage` adds
+  `stack.capacity()` times 4 (`hybrid/dfa.rs:2021-2038`), `Vec`'s capacity, which only grows. P17.2
+  left it out (the port's stack is empty between calls: an approximation that D-024 had made
+  for `determinize_size_limit`), and P17.3 measured what that costs; **P17.3b (PR-13, accepted
+  as A-23) models it**: `Util.Determinize.Stack` is the stack with the capacity a `Vec` would
+  have after the same `push`es and `extend`s (std's `RawVec::grow_amortized`: a full `Vec`
+  doubles, an empty one gets 4, `extend` of a `TrustedLen` iterator reserves its length, so the
+  capacity is not always a power of two: 13 for a 13-way union), and the cache keeps it
+  (`Cache.stackCapacity`, 0 when new, kept by a clear and by `reset`, as Rust's `stack` is).
+  The rule is checked against a real `Vec` (`stack.jsonl`, 430 operation sequences) and by the
+  searches below. The one term left out is the scratch state builder's capacity: it is 0 in
+  Rust whenever the sum is compared with the limit (the builder is taken out of the cache first,
+  `get_state_builder`, `:2655`; the checks at `:2146`, `:2290`), and appears only in a reading of
+  `memory_usage` after a search (the oracle's `mem` field), which no test compares.
+  **What it came to, in order** (session 152). P17.3 against 3,848 of Rust's own searches
+  (`hybrid-search.jsonl`): `too_many_cache_resets_cause_quit` gave up at Rust's offsets, 24, 2,
+  26 and 13, exactly; 3,706 records agreed on every answer and clear count; the other 142, all
+  with a give-up policy, differed in where a search gives up (or whether a clear is allowed),
+  and every one agreed once the port's capacity was lowered by exactly 16 bytes, `Vec`'s first
+  capacity for four 4-byte IDs (the test then accepted that and nothing else). P17.3b: with the
+  stack modelled **every record agrees, 5,818 records and 62,894 searches, with no allowance**,
+  including 1,970 records that sweep the cache capacity over patterns whose closures drive the
+  stack to 13, 20, 30, 38, 60, 100 and 118 elements, and the 99 walks of `hybrid-walk.jsonl`
+  whose cache cleared or gave up now agree ID for ID, where P17.2 compared their kinds only.
+  A wrong growth rule fails them: doubling only 200 records, power-of-two rounding (PR-13's
+  first wording, wrong) 149, an exact fit with no doubling 129, no stack term 597.
 - **The prefilter branches of the search are ported** (`hybrid/search.rs:72-84`, `:233-262`,
   `prefilter_restart`), unlike the dense search's. Rust hands `Core`'s prefilter to the lazy
   DFA and specialises its start states; without that the cases that run on a prefilter and
@@ -1467,6 +1464,13 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   P17.5 in PLAN.md; P17.5 depends on P17.6b and loses its cache-per-call provisions; D-005
   has the bullet. Globset's per-path regex searches stay outside (PR-12 said so); if they
   slow a `walk_*` case in P17.5, globset's regexes keep `hybrid` off (D-031).
+- **A-23 (PR-13; session 152, after P17.3).** In the user's words: "I approve opition A for
+  PR-13." PR-13 option A: the lazy DFA's memory count models the determinizer's stack `Vec`
+  (its capacity, with `Vec`'s growth rule, kept for the life of the cache and by `reset`). D-031
+  is amended; PLAN.md P17.3b is the task. Read, not quoted: the proposal's "rounded up to a power
+  of two" was an approximation of `Vec`'s growth (a `Vec::extend` of a known length reserves
+  exactly that many, so the capacity is not always a power of two); the task follows the std
+  rule, and the 16-byte allowance of P17.3's test goes.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -1516,7 +1520,7 @@ those patterns a dense or lazy DFA would hand those files to the PikeVM (rg does
   between calls changes the `Matcher` contract, PR-12). The staging became Phase 17's six
   tasks.
 
-### PR-13 Model the stack's capacity in the lazy DFA's memory count (2026-11-23, session 152, status: proposed)
+### PR-13 Model the stack's capacity in the lazy DFA's memory count (2026-11-23, session 152, status: accepted, option A, A-23; done in P17.3b, session 152)
 
 Rust's `Cache::memory_usage` adds `stack.capacity() * 4` (`hybrid/dfa.rs:2021-2038`); the port's
 cache has no stack and adds 0 (D-031, P17.2). P17.3 traced the consequence against Rust's own
@@ -1533,7 +1537,10 @@ IDs. Every other record agrees, answers and clear counts. No output of `leangrep
 - **Option B (the standing choice).** Keep the approximation. The test accepts a record that
   agrees once the capacity is lowered by exactly 16 bytes, and fails any other difference.
 - Touches D-031 (amended) and `Hybrid/Dfa.lean`, `Util/Determinize.lean`; no `Api.lean` change.
-  Nothing waits on the answer.
+- **Accepted in session 152 (A-23): option A.** Done the same session (PLAN.md P17.3b). One correction
+  to the text above: "that depth rounded up to a power of two" is not `Vec`'s rule, and a model that
+  followed it fails 149 of the search records; `extend` reserves exactly its length when that is more
+  than a doubling (D-031 has the rule and the numbers).
 
 ### PR-12 A lazy DFA cache that outlives one search (2026-11-23, session 149, status: accepted, option A, A-22; planned as PLAN.md P17.6a and P17.6b)
 

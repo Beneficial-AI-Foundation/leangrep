@@ -29,7 +29,14 @@ Sections:
  8. the same decision taken at the end-of-input transition: a first search that makes the cache
     clear once, then a run of known transitions of length L and a last byte or the end of input
     that needs a new state, for a sweep of L and `bytesper`, so that the progress `search_finish`
-    has or has not folded in decides whether that clear succeeds.
+    has or has not folded in decides whether that clear succeeds;
+ 9. the cache capacity swept from the minimum over 1,500 bytes, over patterns whose epsilon
+    closures drive the determinizer's stack far past four states (a 13-, 20- and 60-way `(?i)`
+    alternation, 30 and 100 patterns at once: the Thompson compiler turns an alternation of
+    plain literals into sparse transitions, so those never do), with no clear allowed, or one
+    clear and `bytesper`: the capacity `Vec` gives the stack (4, 8, 16, or exactly what an
+    extend reserves: 13, 20, 29, 38, 60, 100, 118 here) decides at which transition the cache is
+    full, so that every give-up offset depends on it (P17.3b, PR-13).
 """
 
 HAYSTACKS = [
@@ -282,6 +289,43 @@ def section8():
                         emit(b, searches, patterns)
 
 
+# Section 9's patterns, each with the minimum cache capacity (the oracle's
+# `Config::get_minimum_cache_capacity`, forward and on the reverse NFA) and a haystack. A capacity
+# below the minimum is raised to it by `skipcheck`. The largest stack capacity the port reaches on
+# each is in the comment (the test of P17.3b prints it): 13, 20 and 38, 60 and 118, 30, 100.
+_WORDS20 = ["alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa",
+            "lambda", "mu", "nu", "xi", "omicron", "pi", "rho", "sigma", "tau", "upsilon"]
+DEEP = [
+    (["(?i)(foo|bar|baz|qux|quux|corge|grault|garply|waldo|fred|plugh|xyzzy|thud)+"], 3197, 3197,
+     b"FOObarBAZquxthudFredxyzzy"),
+    (["(?i)(" + "|".join(_WORDS20) + ")+x"], 4169, 4493, b"alphaBETAgammaxzeta ETA THETAiotax"),
+    (["(?i)(" + "|".join(_WORDS20 + [w + "2" for w in _WORDS20] + [w + "3" for w in _WORDS20]) + ")+x"],
+     11443, 12415, b"alphaBETAgammaxzeta ETA THETAiotax"),
+    ([f"w{i}x" for i in range(30)], 4799, 4799, b"w1xw2xw29xw0xw7x"),
+    ([f"w{i}x" for i in range(100)], 15089, 15089, b"w1xw2xw99xw0xw57x"),
+]
+
+
+def section9():
+    for patterns, min_fwd, min_rev, hay in DEEP:
+        n = len(hay)
+        for direction in ("fwd", "rev"):
+            r = "rev," if direction == "rev" else ""
+            minimum = min_rev if direction == "rev" else min_fwd
+            searches = [f"{r}span=0..{n},hay={hx(hay)}", f"{r}span=3..{n}", f"{r}earliest,span=0..{n}",
+                        f"{r}span=0..{n - 4}"]
+            for cap in range(minimum, minimum + 1500, 11):
+                b = f"cap={cap},skipcheck,maxclears=0"
+                if direction == "rev":
+                    b += ",reverse"
+                emit(b, searches, patterns)
+            for cap in range(minimum, minimum + 1500, 25):
+                b = f"cap={cap},skipcheck,maxclears=1,bytesper=3"
+                if direction == "rev":
+                    b += ",reverse"
+                emit(b, searches, patterns)
+
+
 section1_2()
 section3()
 section4()
@@ -289,3 +333,4 @@ section5()
 section6()
 section7()
 section8()
+section9()

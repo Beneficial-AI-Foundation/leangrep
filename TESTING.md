@@ -442,12 +442,11 @@ requires walks of every look-behind byte, a word byte and a non-word byte among 
 4 build errors, 95 with a chained walk, 15 with `reset`, 94 with a cache that cleared (the capacity
 sweeps of `abcde` and `abcx`, and of two patterns over a 120-byte haystack, are in them).
 
-`automata-hybrid` compares a record whose cache never cleared ID for ID (the `Debug` string, the
-matches, the error text, `mem0` against a new port cache: Rust's cache has no `stack` or scratch
-capacity yet, so the two agree exactly), and one that cleared, or has a give-up policy, in the
-kind of each state (match, dead, quit: the tag bits) and its patterns (D-031: when the cache
-clears depends on a memory count with one approximate term). Every default-capacity record is
-walked again on the smallest cache (`cap=0 skipcheck`) and must give the same kinds, and
+`automata-hybrid` compares every record ID for ID (the `Debug` string, the matches, the error
+text and the clear count; `mem0` against a new port cache), the 99 whose cache cleared or gave up
+included (P17.2 compared those in the kind of each state and their patterns only, while the
+memory count lacked the determinizer's stack; P17.3b models it, D-031). Every default-capacity
+record is walked again on the smallest cache (`cap=0 skipcheck`) and must give the same kinds, and
 `cacheInvariants` (the sentinels loop, the map and the table agree, every known transition is
 what `Util.Determinize.next` computes) runs on the cache after every walk. Beyond the corpus the
 suite scans capacities for the cases the corpus cannot place: a clear on an unknown edge with the
@@ -473,7 +472,7 @@ whole haystack with `haystackStart = n`), `hay=<hex>` (kept for the searches aft
 offset]` or null) or `error` (`kind` `quit` with `byte` and `offset`, `gave_up` with `offset`,
 `haystack_too_long`, `unsupported_anchored` with `mode`), and `clears` and `mem` (the cache's
 `clear_count` and `memory_usage` after the search). A DFA that does not build is `build_error`.
-3,848 records, 55,014 searches in the sections: every span of eight haystacks over sixteen
+5,818 records, 62,894 searches in the sections: every span of eight haystacks over sixteen
 patterns (look-around, several patterns, `all`, `each`, `specialize`, `noclasses`, `uwb`),
 forward and on a `reverse` DFA, unanchored and anchored, with and without window origins at
 the start, one before and halfway; empty spans inside multibyte encodings with UTF-8 mode on
@@ -484,27 +483,43 @@ haystack on one cache, a reset in the middle); and the efficiency policy on 400-
 haystacks and moderate capacities, where the bytes searched since the last clear decide
 whether a clear succeeds; and the same decision at the end-of-input transition (a first search
 that makes the cache clear once, then a run of known transitions and a byte that needs a new
-state, over a sweep of run lengths and `bytesper`).
+state, over a sweep of run lengths and `bytesper`); and the cache capacity swept from the
+minimum over 1,500 bytes (steps of 11, and of 25 with one clear allowed) for patterns whose
+closures drive the determinizer's stack to 13, 20, 30, 38, 60, 100 and 118 elements: `(?i)`
+alternations of 13, 20 and 60 words, and sets of 30 and 100 patterns (an alternation of plain
+literals does not: the Thompson compiler makes it sparse transitions). 1,970 records.
 
 `automata-hybrid-search` runs each record's chain on one port cache and compares every outcome
 (kind, byte, offset, pattern) and the clear count. It counts what the records cover, with a
 floor for each: misses, half-matches, a later pattern's match, errors of each kind, an interior
 span, a window origin strictly before the span, an empty span inside a multibyte character, a
 quit byte at start - 1, at the end and inside the span, a reverse give-up at an interior start
-and a forward one at an interior end, both directions. 3,706 records agree exactly. 142 records,
-all with `maxclears` or `bytesper`, agree only with Rust's stack term (D-031): Rust's
-`memory_usage` adds `stack.capacity() * 4` and the port's cache has no stack, so Rust's cache
-fills 16 bytes sooner (a `Vec` of 4 IDs, its smallest capacity). The test accepts a record whose
-port capacity lowered by exactly 16 bytes reproduces every answer and clear count, and fails
-any other difference.
+and a forward one at an interior end, both directions. Every record agrees exactly, answers
+and clear counts, with no allowance. (P17.3 found 142 records, all with a give-up policy, that
+agreed only once the port's capacity was lowered by 16 bytes, Rust's `stack` `Vec` at its first
+capacity; P17.3b models that capacity, `stack.jsonl` below, and the allowance is gone.)
 
-What the records pin, found by mutating the port (session 152): the bookkeeping `search_update`
+What the records pin, found by mutating the port (session 152), apart from the stack's capacity
+(a wrong growth rule fails 129 to 597 records: doubling only 200, power-of-two rounding 149, an
+exact fit 129, none 597): the bookkeeping `search_update`
 keeps (removing it fails records), a forward `search_finish` placed before the end-of-input
 transition (it fails), the prefilter's restart and in-loop consultation, and the reverse end of
 input at a window origin. They do not pin a reverse `search_finish` placed after the end-of-input
 transition, nor where the forward search calls `search_start` when a prefilter jumps ahead: no
 record has a prefilter (the oracle has no option for one), and the sweep for the reverse case did
 not make the clear fall on the end-of-input step.
+
+#### The determinizer's stack: `stack.jsonl` (P17.3b)
+
+The oracle's `stack` subcommand (corpus `scripts/stack-corpus.py`, `scripts/gen-golden.sh stack`)
+replays sequences of the operations `epsilon_closure` applies to a `Vec<StateID>`: `p` (`push`),
+`e<n>` (`extend` with `alternates[1..].iter().rev()`, `n` elements: the `TrustedLen` path, which
+reserves `n`), `x` (`pop`), comma-separated, one sequence a line, and prints the capacity after
+each. A record has `ops` and `caps`. 430 records: hand-written ones (the doublings from empty, one
+extend from empty, extends that fit and that do not, an extend of 0, pops, an extend of more than
+twice the capacity) and 400 from a fixed generator. `automata-determinize` replays each on
+`Util.Determinize.Stack` and compares every capacity (4, 8, 16, ... for pushes; exactly the length
+for an extend that outgrows a doubling, so 5 gives 5, 10 gives 10 and a push after it 20).
 
 ### `graphemes.jsonl` (suite `bstr-grapheme`)
 
@@ -626,9 +641,9 @@ The lazy DFA (`hybrid/`) is checked four ways, one per task:
   - search records (P17.3, done in session 152; file `hybrid-search.jsonl`, section 3): a build
     line with a chain of searches on one cache gives Rust's answer to each (a miss, a half-match,
     or a quit, give-up or anchored-mode error with its offset), rebased for a window.
-  - IDs are compared only for walks that never clear the cache: when it clears depends on a
-    memory count with one approximate term (D-031). Walks at the minimum capacity compare,
-    at every position, whether the state is a match, dead or quit state and its patterns.
+  - Walks that clear compared in kinds only through P17.2, while the memory count lacked the
+    determinizer's stack (D-031). Since P17.3b (done in session 152) every walk compares ID for
+    ID, clear counts included, and the walks at the minimum capacity are exact too.
 - The dense DFA as an in-tree oracle (P17.3, done in session 152; `Tests/AutomataHybridSearch.lean`):
   for the lines of `dfa-corpus.txt` both engines build, `try_search_fwd` and `try_search_rev`
   of the lazy DFA equal the dense DFA's (P16.1), result or error text, on 33 haystacks (those

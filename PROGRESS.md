@@ -8462,3 +8462,71 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   `Cache.memoryUsage` now says what P17.3 measured).
 - Next: **P17.4** (the two-DFA regex and the seven `hybrid-*` suite engines). P17.6a and P17.6b
   need nothing from P17.1 to P17.4 and may run beside it in a worktree; then P17.5.
+
+
+### Session 152, continued: 2026-11-23: P17.3b Lazy DFA: model the determinizer stack's capacity (PR-13)
+
+- The user's answer (DECISIONS.md A-23, quoted): "I approve opition A for PR-13." PR-13 option A
+  is accepted and PLAN.md gets P17.3b (rule 7's way of adding a task: it follows P17.3, ids kept).
+- Did:
+  - `Util/Determinize.lean`: `Stack` (the elements and the capacity Rust's `Vec<StateID>` would
+    have: `reserve`, `push`, `extend`, `pop`, std's `RawVec::grow_amortized`), taken and returned
+    by `epsilonClosure` and `next` in place of the `Array StateID`; the dense DFA's two call sites
+    thread it and ignore the capacity (its results are unchanged: `automata-dfa` 10,869 and
+    `regex` 23,948 passed, as before).
+  - `Hybrid/Dfa.lean`: `Cache.stackCapacity` (0 when new, kept by a clear and by `reset`),
+    put back after `next` and after a start closure and before the capacity check, and its
+    `* ID_SIZE` term in `Cache.memoryUsage`. The `ponytail:` note on `memoryUsage` is gone.
+  - Oracle: a subcommand `stack` (`Vec<StateID>` replayed under `push`, `extend` of
+    `alternates[1..].iter().rev()`, `pop`, the capacity after each), `scripts/stack-corpus.py`,
+    `testdata/golden/stack.jsonl` (430 records), `scripts/gen-golden.sh stack`.
+  - `hybrid-search.jsonl` is 5,818 records and 62,894 searches (was 3,848 and 55,014): a section 9
+    sweeps the cache capacity (min to min + 1,500) over patterns whose closures drive the stack
+    far past 4.
+  - Tests: `stackGolden` in `automata-determinize` (430 sequences against the capacities of a real
+    `Vec`, and the values where a power of two is wrong); `stackTests` in `automata-hybrid`
+    (0 when new, 4 after the first closures, 13 for a 13-way union, counted in `memoryUsage`, kept
+    by a clear and by `reset`); `searchGolden` has no allowance any more (`stackTerms` and the
+    16-byte fit are gone: a record that differs fails); `walkGolden` compares every walk ID for ID,
+    clear counts included.
+- Result: **every one of the 5,818 records agrees with Rust**, answers and clear counts, with no
+  allowance: the 142 records P17.3 needed the 16-byte fit for, and 1,970 sweep records with stack
+  capacities of 13, 20, 30, 38, 60, 100 and 118. The 99 walks of `hybrid-walk.jsonl` that cleared
+  or gave up (which P17.2 could only compare in kinds) agree ID for ID too (a throwaway
+  diagnostic first: 99 agree, 0 differ).
+- Facts worth keeping:
+  - The growth rule is std's, not the power of two PR-13's text said: `extend` of an iterator of
+    known length reserves exactly its length when that is more than a doubling, so a 13-way union
+    gives a capacity of 13 and a push after an extend of 10 gives 20 (real `Vec`: `stack.jsonl`).
+    A model that rounded to a power of two fails 149 records. DECISIONS.md PR-13 and D-031 say so.
+  - **The first sweep was vacuous**, and the mutation check found it: its patterns
+    (`ab|cd|ef|...`, `(a?){12}b`) never took the stack past 4, because the Thompson compiler
+    turns an alternation of plain literals into sparse transitions, and a wrong growth rule
+    (doubling only, power-of-two) failed nothing. A diagnostic printed the capacity each pattern
+    reaches; the sweep now uses `(?i)` alternations of 13, 20 and 60 words and sets of 30 and 100
+    patterns. With it: doubling only fails 200 records, power-of-two rounding 149, an exact fit
+    with no doubling 129, no stack term (the P17.3 state) 597.
+  - Rust's `reset` keeps the stack, so a reset cache differs from a new one by exactly its
+    capacity; P17.2's `reset: memory usage` expectation said they were equal, true only while
+    the stack was left out. It now says what Rust does.
+  - The scratch builder's capacity is the one term of `memory_usage` still left out. It is 0
+    whenever the sum is compared with the limit, and shows only in a reading after a search (the
+    oracle's `mem` field), which no test compares.
+  - The dense builder's `determinize_size_limit` could now use `Stack.cap` too (D-024 counts
+    lengths); not done, nothing asked for it (PORT_MAP.md says so).
+- Not done / deviations: the two unpinned `search_finish`/`search_start` placements of the entry
+  above stand. PLAN.md asked for "at least 400" sweep records: 1,970.
+- Tests (final tree; each command's exit status captured: all four 0):
+  - `lake build`: `Build completed successfully (406 jobs).`
+  - `lake test`: exit 0, 54 suites, 494,487 passed, 0 failed, 3,083 skipped (summed from the
+    printed lines; +3,872 against session 152's 490,615: `automata-hybrid-search` 12,215 (+3,939),
+    `automata-hybrid` 9,046 (-73: the kinds-only branch of `walkGolden` is gone, `stackTests`
+    added), `automata-determinize` 4,261 (+6); `automata-dfa` 10,869 and `regex` 23,948 passed,
+    3,037 skipped, unchanged). No `FAIL` line.
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2730 passed, 0 failed` (unchanged: nothing in `leangrep` uses the lazy DFA yet).
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new; PR-13 is done. Q-19 is still open; nothing waits on it.
+- Stubs: none. Performance notes: none added. `-- ponytail:` markers: one removed
+  (`Cache.memoryUsage`), none added.
+- Next: **P17.4** (the two-DFA regex and the seven `hybrid-*` suite engines), as before.

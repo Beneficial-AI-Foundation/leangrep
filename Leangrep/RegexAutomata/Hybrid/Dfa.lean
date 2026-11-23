@@ -34,11 +34,12 @@ Deliberate differences from Rust:
   the cache it had built, as Rust's `&mut` does. `Lazy` and `LazyRef` are not types: their
   methods are functions of the DFA in that monad, or pure functions of the DFA and the cache.
   `Lazy`'s methods are in `namespace Lazy`, `LazyRef`'s in `namespace LazyRef`.
-- `Cache` has no `stack` (a `Vec` whose capacity Rust adds to `memory_usage`) and no scratch
-  state builder: the stack is empty between calls (`Util.Determinize.next` takes and returns
-  it) and the scratch builder is always out of the cache when `memory_usage` is compared with
-  the capacity (D-031). So `Cache.memoryUsage` adds 0 for both and the port's cache may clear
-  a few states later than Rust's at the same capacity.
+- `Cache` has no `stack` and no scratch state builder. The stack is empty between calls, so
+  the cache keeps only what Rust adds to `memory_usage` for it, the `Vec`'s capacity
+  (`stackCapacity`, modelled by `Util.Determinize.Stack`: PR-13, accepted as A-23); a clear and
+  a `reset` keep it, as they keep Rust's `stack`. The scratch builder is not kept: it is always
+  out of the cache when `memory_usage` is compared with the capacity (D-031), and its capacity
+  is the one term of a reading of `memory_usage` after a search that the port lacks.
 - The `assert!`s of `set_transition` and `set_start_state` (that an ID is valid) are not
   ported; `Array.set!` panics on an index out of range.
 - `trace!` lines are not ported.
@@ -318,6 +319,9 @@ structure Cache where
   clearCount : Nat := 0
   bytesSearched : Nat := 0
   progress : Option SearchProgress := none
+  /-- The capacity of Rust's `stack` (`Vec<StateID>`) after the closures computed so far,
+  from `Util.Determinize.Stack`: 0 in a new cache, kept by a clear and by `reset`. -/
+  stackCapacity : Nat := 0
   deriving Inhabited
 
 /-- What Rust does through `&mut Cache`: an operation that can fail with `ε` and keeps the
@@ -330,18 +334,14 @@ def LazyM.runOn (x : LazyM ε α) (cache : Cache) : Except ε α × Cache :=
 
 namespace Cache
 
-/-- `memory_usage`, with 0 for the two terms the port has no cache for (see the header). -/
--- ponytail: no `stack.capacity()` or scratch-builder term (Rust adds both), so the port clears a
--- few states later than Rust at the same capacity: by 16 bytes in every case of P17.3's 3,848
--- oracle records (a stack of four IDs; D-031 has the trace). Keep the stack's capacity in the
--- cache (the deepest closure, rounded up to a power of two, at least 4) if a test needs Rust's
--- clear points exactly.
+/-- `memory_usage`, without the scratch builder's capacity (see the header). -/
 def memoryUsage (self : Cache) : Nat :=
   self.trans.size * ID_SIZE
   + self.starts.size * ID_SIZE
   + self.states.size * STATE_SIZE
   + self.statesToId.size * (STATE_SIZE + ID_SIZE)
   + self.sparses.memoryUsage
+  + self.stackCapacity * ID_SIZE
   + self.memoryUsageState
 
 /-- `search_start`: a search begins at `pos`. One not finished is finished at once. -/
@@ -568,10 +568,10 @@ def cacheNextState (dfa : DFA) (current : LazyStateID) (unit : Util.Alphabet.Uni
   -- The sparse sets are taken out of the cache so that `next` does not copy them.
   let sparses ← modifyGet fun c => (c.sparses, { c with sparses := default })
   let state := dfa.getCachedState (← get) current
-  let (builder, sparses, _) :=
-    Util.Determinize.next dfa.nfa dfa.config.getMatchKind sparses #[] state unit
-      StateBuilderEmpty.new
-  modify fun c => { c with sparses }
+  let (builder, sparses, stack) :=
+    Util.Determinize.next dfa.nfa dfa.config.getMatchKind sparses { cap := (← get).stackCapacity }
+      state unit StateBuilderEmpty.new
+  modify fun c => { c with sparses, stackCapacity := stack.cap }
   -- A state is not saved every time: it is costly. Only when the next state might clear.
   let saving := !dfa.stateFitsInCache (← get) builder.asBytes.size
     || (← get).trans.size ≥ LazyStateID.MAX
@@ -587,10 +587,10 @@ def cacheStartOne (dfa : DFA) (nfaStartId : StateID) (start : Start) :
   let builderMatches := Util.Determinize.setLookbehindFromStart dfa.nfa start
     StateBuilderEmpty.new.intoMatches
   let sparses ← modifyGet fun c => (c.sparses, { c with sparses := default })
-  let (_, set1) := Util.Determinize.epsilonClosure dfa.nfa nfaStartId builderMatches.lookHave
-    #[] sparses.set1.clear
+  let (stack, set1) := Util.Determinize.epsilonClosure dfa.nfa nfaStartId builderMatches.lookHave
+    { cap := (← get).stackCapacity } sparses.set1.clear
   let builder := Util.Determinize.addNfaStates dfa.nfa set1 builderMatches.intoNfa
-  modify fun c => { c with sparses := { sparses with set1 } }
+  modify fun c => { c with sparses := { sparses with set1 }, stackCapacity := stack.cap }
   let tagStarts := dfa.config.getSpecializeStartStates
   addBuilderState dfa builder fun id => if tagStarts then id.toStart else id
 

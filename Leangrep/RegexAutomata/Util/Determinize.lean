@@ -15,6 +15,10 @@ Deliberate differences from Rust:
   needs a definition before its use).
 - The scratch space (`sparses`, `stack`) is passed in and returned with the result, in place
   of Rust's `&mut` arguments. `epsilon_closure` returns the stack (empty again) and the set.
+- The stack is a `Stack`: the elements and the capacity Rust's `Vec<StateID>` would have after
+  the same pushes and extends (std's growth rule). Nothing here reads the capacity; the lazy
+  DFA adds it to its memory count (`Cache::memory_usage`, PR-13), which decides when it clears
+  its cache and so when a search gives up.
 - No `Dense` NFA state: the port has none (P3.5), so `next` and `add_nfa_states` have no arm
   for it.
 - `epsilon_closure` does not `assert!` that the stack is empty: every caller passes the stack
@@ -27,17 +31,55 @@ open Nfa.Thompson (NFA)
 
 open Util.Start (Start)
 
+/-- The determinizer's scratch stack, Rust's `Vec<StateID>`: the elements, and the capacity the
+`Vec` would have after the pushes and extends so far, which only the lazy DFA reads. A `Vec`
+grows when it is full (`RawVec::grow_amortized`): to twice its capacity or what is needed if
+more, and at least `MIN_NON_ZERO_CAP`, 4 for 4-byte elements. `push` reserves one; `extend` of
+an iterator of known length (the one `epsilon_closure` extends with is `TrustedLen`) reserves
+its length. Neither shrinks: the capacity of a cleared or emptied `Vec` stays. -/
+structure Stack where
+  items : Array StateID := #[]
+  /-- `Vec::capacity`. -/
+  cap : Nat := 0
+  deriving Inhabited
+
+namespace Stack
+
+/-- `RawVec::MIN_NON_ZERO_CAP` for elements of 4 bytes (at most 1,024). -/
+def MIN_NON_ZERO_CAP : Nat := 4
+
+/-- `Vec::reserve`: grow if `additional` more elements do not fit. -/
+def reserve (self : Stack) (additional : Nat) : Stack :=
+  if additional > self.cap - self.items.size then
+    { self with cap := max MIN_NON_ZERO_CAP (max (2 * self.cap) (self.items.size + additional)) }
+  else self
+
+/-- `Vec::push`. -/
+def push (self : Stack) (id : StateID) : Stack :=
+  let self := self.reserve 1
+  { self with items := self.items.push id }
+
+/-- `Vec::extend` with an iterator of known length. -/
+def extend (self : Stack) (ids : Array StateID) : Stack :=
+  let self := self.reserve ids.size
+  { self with items := self.items ++ ids }
+
+/-- `Vec::pop` (the last element is read by the caller): the capacity stays. -/
+def pop (self : Stack) : Stack := { self with items := self.items.pop }
+
+end Stack
+
 /-- `epsilon_closure`: add to `set`, in the order visited, every NFA state reachable from
 `startNfaId` without consuming input, following a look state only if `lookHave` has its
 assertion. Earlier alternates of a union are visited first. -/
 def epsilonClosure (nfa : NFA) (startNfaId : StateID) (lookHave : LookSet)
-    (stack : Array StateID) (set : SparseSet) : Array StateID × SparseSet := Id.run do
+    (stack : Stack) (set : SparseSet) : Stack × SparseSet := Id.run do
   if !(nfa.state startNfaId).isEpsilon then
     return (stack, (set.insert startNfaId).1)
   let mut stack := stack.push startNfaId
   let mut set := set
-  while h : stack.size > 0 do
-    let mut id := stack[stack.size - 1]
+  while h : stack.items.size > 0 do
+    let mut id := stack.items[stack.items.size - 1]
     stack := stack.pop
     repeat
       let (set', isNew) := set.insert id
@@ -53,7 +95,7 @@ def epsilonClosure (nfa : NFA) (startNfaId : StateID) (lookHave : LookSet)
         | none => break
         | some first =>
           id := first
-          stack := stack ++ (alternates.extract 1).reverse
+          stack := stack.extend (alternates.extract 1).reverse
       | .binaryUnion alt1 alt2 =>
         id := alt1
         stack := stack.push alt2
@@ -88,9 +130,9 @@ Under leftmost-first, NFA states after the first match state are dropped. -/
 -- ponytail: allocates an array per DFA state read (`iterNfaStateIds`) and per builder, where
 -- Rust iterates in place; a reverse `\w` dense DFA (1,435 states) takes about 16 s. Iterate
 -- the varints in place and reuse the builders if Phase 12 needs dense DFAs at run time.
-def next (nfa : NFA) (matchKind : MatchKind) (sparses : SparseSets) (stack : Array StateID)
+def next (nfa : NFA) (matchKind : MatchKind) (sparses : SparseSets) (stack : Stack)
     (state : State) (unit : Alphabet.Unit) (emptyBuilder : StateBuilderEmpty) :
-    StateBuilderNFA × SparseSets × Array StateID := Id.run do
+    StateBuilderNFA × SparseSets × Stack := Id.run do
   let ⟨set1, set2⟩ := sparses.clear
   let mut set1 := set1
   let mut set2 := set2
