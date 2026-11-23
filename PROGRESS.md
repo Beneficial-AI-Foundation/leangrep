@@ -99,18 +99,22 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   bytes), so `isAccelerated` differs. Upgrade path: a Teddy port. Marker: `Util/Prefilter.lean`
   (above `Choice.new`).
 
-- **No selective literal: PikeVM-bound (P12.1, P12.12).** `tree_no_literal` 2.86 s, `one_no_literal`
-  2.71, `tree_unicode_greek` 1.37 (rg 0.03 to 0.04): 95% in `PikeVM.searchImp`. Session 147
-  measured a DFA (`tools/dfaprobe`): rg's limits give these no dense DFA (the five-word shape
-  has 7,945 NFA states, limit 1,000), and its lazy DFA would build 77 states where the dense
-  one has 15,897. DFA search 3 to 6 times faster than the PikeVM, at 28 ns a byte (the
-  search loop is slow too). DECISIONS.md PR-11 proposes porting `hybrid/`; waits for the user.
-  Marker: the PikeVM fallback in `Meta/Strategy.lean`'s `Core`.
-  Session 149: the user accepted (A-21); PLAN.md Phase 17 (P17.1 to P17.6), D-031. Measured
-  for the plan, a bare walk of a lazy table over `one.txt`: 0.157 s on one cache (518
-  transitions computed, 77 states; 10 ns a byte), 0.274 s on a cache dropped every 64 KiB,
-  28.9 s dropped every 20 bytes. P17.5's targets (on kept caches, after P17.6b):
-  `one_no_literal` at most 0.8 s, `tree_no_literal` 0.9 s, `tree_unicode_greek` 0.8 s.
+- **No selective literal: solved by the lazy DFA (P12.1, P12.12; P17.5, session 156).** Before P17.5 these
+  were PikeVM-bound: `tree_no_literal` 2.86 s, `one_no_literal` 2.71, `tree_unicode_greek` 1.37 (rg 0.03 to
+  0.04), 95% in `PikeVM.searchImp`. Session 147 measured a DFA (`tools/dfaprobe`): rg's limits give these
+  no dense DFA (the five-word shape has 7,945 NFA states, limit 1,000). Session 149: the user accepted the
+  lazy DFA (A-21); a bare walk of a lazy table over `one.txt` was 0.157 s on one cache and 28.9 s dropped
+  every 20 bytes, so P17.6a and P17.6b keep the matcher's cache. P17.5 (`Core` tries the lazy DFA first):
+  `one_no_literal` 0.149 s, `tree_no_literal` 0.180, `tree_unicode_greek` 0.120 (targets 0.8, 0.9, 0.8;
+  matrix in session 156). What is left: (1) a capture search costs the lazy DFA and then the PikeVM on the
+  match, about 0.7 µs more than the PikeVM alone (`one_dense_captures` +6% in paired batches; Rust's
+  one-pass DFA would answer the anchored span: not ported, D-006); (2) a short search through the lazy DFA
+  still allocates about 43 objects (a short `search` 0.8 µs, the PikeVM 1.0): the start state, the
+  `Scan` record and the search progress are allocated for each search; (3) globset builds its regexes with
+  `hybrid := false` because it searches one path on a new cache (22.9 s against 3.0 s on
+  `walk_ignore_rules`); a cache per glob would turn it back on (an `Api` proposal); (4) the PikeVM's
+  fixed cost per search is about 1 µs even for a two-byte span. Marker: `Meta/Strategy.lean` (`Core`) and
+  `Globset/Glob.lean` (`newRegex`).
 
 - **Byte-at-a-time memchr (P1.1, P12.7).** `Memchr.lean`'s six byte searches are one-byte
   `USize` loops with no SIMD or word-at-a-time tricks; memmem's packed-pair prefilter and
@@ -8981,3 +8985,192 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   passed, 0 failed, 13,007 skipped (+104 against 523,054; skipped unchanged; no suite lower, only
   `search-worker` changed); `scripts/difftest.sh` rc 0, 26 + 2730 passed, 0 failed; `scripts/lint.sh` rc 0, `lint: ok`.
 - Not changed: TESTING.md, PORT_MAP.md (nothing there changes).
+
+
+### Session 156: 2026-11-23: P17.5 `meta`: the lazy DFA in `Core`
+
+- Picked P17.5 (the last task of Phase 17). Base commit `2072d78` (P17.6b). Commits: `5c6861b` (engine, tests, CLI cases), `bb349ba`
+  (reset and span tests, `scripts/rss-growth.sh`, documents), and the one with these documents.
+- Did:
+  - `Meta/Error.lean`: `RetryFailError` (an offset) and `ofMatchError` (the other two `MatchError` kinds are `-- unreachable:`).
+  - `Meta/Strategy.lean`: `hybridEngineNew` (`wrappers.rs:547-624`): the configuration of `:558-587` on both DFAs, built with
+    `Hybrid.Builder.buildFromNfa` on `Core`'s own forward and reverse NFAs; a build error gives `none`. `Core.hybrid`;
+    `Meta.Cache.hybrid : Option Hybrid.Regex.Cache` (`createCache`, `resetCache` as Rust; `Pre`'s has none). `search`, `searchHalf`
+    (forward cache only), `isMatch` (forward only) try the lazy DFA and, on a quit or give-up, run the `*Nofail` PikeVM search on the
+    original input and the cache the lazy DFA left. `searchSlots`: no explicit groups asked, `search`; else the four outcomes of
+    `trySearchMayfail` (match: clone the input, same bytes and `haystackStart`, span narrowed to the match, anchored to its pattern;
+    miss: return; failure or no engine: the capture search on the original input). `withHybrid` takes the lazy DFA's cache out of the
+    `Cache` while it runs (one owner). The four `*Nofail` searches take the PikeVM cache and the captures out too (the old
+    `ponytail:` note; no speed difference could be measured on small NFAs, kept because a big NFA's tables would be copied once a search).
+  - Test hooks, not Rust's (rule 5): `Hybrid.Cache.misses` (calls of `cache_next_state`, never cleared) and `Meta.Cache.nofail`
+    (searches that ran on the PikeVM).
+  - **Edits outside the list the coordinator gave, for speed only, behaviour identical** (to review): `Hybrid/Search.lean`: the loops of
+    `find_fwd_imp` and `find_rev_imp` are explicit recursion (`fwdLoop`/`fwdAfter`, `revLoop`/`revAfter`) where a `while` compiled to
+    `repeatM.erased`, a closure per trip: a forward search of a few bytes made 43 allocations, now 21 (`IO.getNumHeartbeats`
+    per call). `Hybrid/Regex.lean`: `trySearch` is written over the pair of caches (no `onForward`/`onReverse` closures, one copy of the
+    input for the reverse search). Without them `one_dense_captures` was 183 ms against 158 (+16%) and `search` took 1,167 ns where
+    the PikeVM takes 977. `automata-hybrid` 9,046, `automata-hybrid-search` 12,215, `automata-hybrid-regex` 11,954 passed and
+    `automata-dfa` 10,869, unchanged: the 62,894 searches of the oracle still agree.
+  - **Globset changed**: `Globset/Glob.lean` `newRegex` has `hybrid := false` (module header, `ponytail:`). Cause (profile of
+    `walk_ignore_rules`, `bench.sh -p`: `Hybrid.Lazy.cacheNextState` 43% and `Util.Determinize.next` 32% of 23,059 samples): globset
+    searches one path on a new cache, so every path determinizes from scratch. 22.9 s against 3.0 s, +6.6 s a repeat, before the
+    change; with it 3.02 s (pre-P17.5 3.03 s). A recorded difference from rg (its globset keeps caches in the regex's pool).
+  - `Api.lean` doc comments of `hybrid`, `hybridCacheCapacity`, `byteClasses` (comments only); SCOPE.md `--dfa-size-limit` row (the
+    capacity is per lazy DFA cache); D-006 (what `meta` runs); PORT_MAP rows (`meta/strategy.rs`, `error.rs`, `wrappers.rs` done);
+    TESTING.md (the P17.5 bullet, the fixture, `scripts/rss-growth.sh`).
+- Tests (all in suites that already existed; 57 suites):
+  - `Tests/AutomataMetaHybrid.lean`, run by `automata-meta` (70 to 648 checks): configuration of both DFAs; capacity boundary, which is the
+    larger of the two minima (`\w+\s+Error`: forward 11,926, reverse 42,436; `(a|b)*a(a|b){6}`: 1,210 and 778; built at the larger, refused at 0, at
+    one below and at the smaller); dispatch counters (first search: forward and reverse misses, second identical search on the returned
+    cache: none, PikeVM counter 0, for search, half, is_match, slots); a successful clear (cap 5000, 60 bytes), a natural give-up (cap 5000,
+    2,000 bytes: 3 clears, PikeVM once), a quit (`\bfoo\b` on `a foo é`: byte 0xC3 at offset 6); `fallbackTests` (12 scenarios x 4 operations): a
+    forward quit before the search (`\Bfoo` in `éfoo`, window 2..5), a forward quit in the scan, a **natural reverse failure after a forward
+    success** (`\Bfoo\b` on `éxfoo`: the prefilter takes the forward search past the bytes the reverse search reads, so it is *not* true that
+    the forward scan reads a superset), forced forward and reverse give-ups (`poison`: clear count 3 and memory full), windows
+    (`\B` after `é`, `^` at a window start), competing patterns, and an anchored regex that never needs the reverse DFA; the PikeVM
+    answer equals hybrid-off's, ran once, on the cache the lazy DFA left (the poisoned clear count and the forward work are still there);
+    half and is_match leave the reverse cache unchanged (a control shows a full search does change it); the four capture outcomes
+    (`captures/1` to `/4`, `/3b` the reverse failure), a match that starts after the search start, a window origin; `reset_cache`; and
+    **330 fixed-seed pairs** (332 tries) each with a whole-haystack input and, for two in three, a window, on four regexes (hybrid on, off,
+    at its smallest capacity, at 0), 1,642 comparisons of search, search_half, is_match and every group of search_captures on one cache:
+    0 differences. Coverage printed and asserted: 153 pairs with several patterns (floor 60), 136 with an empty match (30), 65 with no
+    match (20), 220 with a window (150), 51 quits on non-ASCII haystacks (25), 110 with explicit groups (100), 91 of them matching (50), 180
+    answered by the lazy DFA alone (100), 326 built at the smallest capacity (150) of which 147 ran the PikeVM (5), 326 with no engine at capacity 0.
+  - `Tests/SearchWorkerLazy.lean`, run by `search-worker` (180 to 1,398): the real `SearchWorker` and `RegexMatcher`, `--column`, 60 short files,
+    each introducing new transitions; the copy check by object identity, the owners at the call, outputs equal to a worker of its own and to
+    a matcher with no lazy DFA, `memoryUsage` within the capacity, and the CLI boundary (below).
+  - `testdata/diff/later-dfa.sh` (32 cases) and `testdata/fixtures/dfa/`: `--dfa-size-limit 2815` (below the minimum), `2816`, `3520` (a
+    quarter above, where the caches clear: the searcher's and the sink's, 3 each on `ab.txt`), other limits, and `-w` on `uni.txt` (the
+    Unicode word boundary quit: 9 PikeVM searches in each cache). The numbers are derived in `cliBoundaryTests` from `HiArgs`' own matcher
+    (the larger of the forward and reverse minima, 2,816 for `(?:[ab]+a[ab]{6}|[cd]+c[cd]{4})\s+Error`) and the test checks the case file holds
+    them. rg agrees on all 32.
+- **Copy check and growth profile** (`search-worker`; the candidate regex of every pattern with one is a `Pre`: no lazy DFA, rows `-`).
+  Pattern `(?:[ab]+a[ab]{6}|[cd]+c[cd]{4})\s+Error`. A cell is states/transitions/clears/memoryUsage; columns: searcher main forward, main reverse, sink main
+  forward, main reverse. Large limit (1,000 MiB, no clear), files 0, 6, 12, 30, 59:
+  `17/97/0/5859 | 3/80/0/1671 | 3/80/0/1511 | 3/80/0/1671`, `70/174/0/22299 | 3/80/0/1671 | 48/136/0/15469 | 26/114/0/8728`,
+  `97/222/0/30699 | 3/80/0/1671 | 70/167/0/22310 | 27/120/0/9032`, `148/344/0/46610 | 3/80/0/1671 | 132/266/0/41631 | 27/125/0/9032`,
+  `169/450/0/53161 | 3/80/0/1671 | 157/346/0/49424 | 27/128/0/9032`. Small limit 8,448 (3 x the minimum), files 0, 6, 36, 59:
+  `17/97/0/5859 | 3/80/0/1671 | 3/80/0/1511 | 3/80/0/1671`, `25/104/3/8325 | 3/80/0/1671 | 25/102/3/8325 | 22/108/1/7520`,
+  `25/116/4/8346 | 3/80/0/1671 | 25/103/3/8325 | 22/108/1/7520`, `25/114/5/8327 | 3/80/0/1671 | 25/103/3/8325 | 22/108/1/7520`
+  (final clears: searcher forward 5, sink forward 3, sink reverse 1; no cache above its capacity: peak 8,346 and 8,325 of 8,448). The
+  searcher's and the sink's caches are different values and grow apart (169 and 157 states). At the minimum (2,816) the cache stands at
+  7 states after its third clear and gives up for good: no file is left to take a new transition (why the test uses 3x). The full per-file table is printed by
+  `lake test -- search-worker`.
+  - In place: 30 table writes (large limit) and 82 (small limit; 2 in the file after a clear) took new transitions in a file that added no
+    state and cleared nothing, and every one left the same array in place: **no copy found**. The probe is sound: mutation `copy-held2` (the
+    old lazy DFA cache kept alive across the call) makes 29 of those writes copy and the suite fails 32 checks; the fixed code
+    fails none. (A first form, `copy-held`, did not copy: the compiler moved the read; see the table.) The probe cannot see a copy that comes with
+    growth. Owners at the call: the searcher's cache, the sink's cache and the sink had one owner at all 120 calls.
+  - Peak RSS of the real binary (`scripts/rss-growth.sh`, 3,000 files of 70 bytes: 211,551 bytes; every output equal to the run with no lazy DFA):
+    limit 0, 2816, 3520, 8448, 20K, 1M, 1000M: 23,088, 23,396, 23,560, 23,092, 23,204, 23,468, 23,432 KB (the pre-P17.5 binary: 23,468 and
+    23,336 KB); 20,000 files (1.4 MB): limits 0, 3520, 1000M: 34,728, 34,580, 34,296 KB; wall 0.95, 1.08, 0.65 s. The lazy DFA's tables are
+    tens of KB against a process of 23 to 35 MB: **Rust's `memoryUsage` (tens of KB) and the process's peak RSS are different numbers**, which
+    this does not equate (Lean's storage, the line buffer and the output dominate); the small limit costs time (clears and PikeVM fallbacks:
+    260 and 135 PikeVM searches in the searcher's and the sink's caches for `ab.txt` at 3,520), not memory.
+- **Mutation checks** (temporary edits, restored, tree compared with a copy: `restored: True` in every record; run by
+  `P17.5-evidence/mut.py`, which builds and runs `lake test -- automata-meta search-worker`; a "driver aborted" is a stack trace and exit 134 or
+  137 instead of a count: caught, but not as a failed check, TESTING.md section 1):
+
+  | Mutation | Result |
+  |---|---|
+  | hybrid never tried (`search`, engine ignored) | 36 failed in `automata-meta`, 2 in `search-worker` |
+  | hybrid never built (`hybridEngineNew` gives `none`) | 114 and 7 |
+  | fallback of `search` on a sliced haystack | 52 and 1 |
+  | fallback of `search_slots` on a sliced haystack | 70 and 0 |
+  | fallback of `search` on a new cache | 14 and 0 |
+  | fallback of `search_slots` on a new cache | 1 and 0 |
+  | `search_half` runs the whole search (touches the reverse cache) | 11 and 0 |
+  | `is_match` runs the whole search | 12 and 0 |
+  | capture search anchored to pattern 0 | driver aborted (exit 134) |
+  | capture search not anchored at all | **survives: an equivalent mutant** (the span is the match, so an unanchored search of it finds the same match; the PikeVM and Rust agree) |
+  | capture search span not narrowed | driver aborted (134) |
+  | capture window origin (`haystackStart`) dropped | driver aborted (134) |
+  | capture search on a sliced copy of the match | driver aborted (137) |
+  | lazy DFA cache not stored back | driver aborted (134) |
+  | `createCache` without the lazy DFA's cache | driver aborted (134) |
+  | lazy DFA cache held across the call (`copy-held`) | **survived: no copy was induced** (the compiler moved the read) |
+  | the same, with the old cache's field read after the call (`copy-held2`) | 0 and 32 (29 tables copied) |
+  | a miss re-runs the PikeVM | 1 and 0 (the counter) |
+  | a failure returns "no match" in `search_slots` | 75 and 0 |
+  | no engine returns "no match" in `search_slots` | 294 and 0 |
+  | `search` / `search_half` / `is_match` swallow the failure | 167 and 77 / 120 and 78 / 99 and 0 |
+  | capacity check skipped | 65 and 2 |
+  | reverse DFA specialised starts / leftmost-first / forward without prefilter | 5 / 17 / 10 and 0 |
+  | minimum clear count removed | 36 and 0 |
+  | `reset_cache` forgets the lazy DFA cache | **survived** until `reset` tests were added; then 1 and 0 |
+
+- Tests (final tree `bb349ba` plus these documents; each exit status seen):
+  - `lake build`: rc 0, `Build completed successfully (420 jobs).` sha256 of `leangrep` `034e030f4bebc72f058a9f4c8290c04a4c8997ad747e640f2754f675f98656f4`.
+  - `lake test`: rc 0, 57 suites, **524,954 passed, 0 failed, 13,007 skipped** (523,158 / 0 / 13,007: +1,796 = `automata-meta` +578, `search-worker`
+    +1,218; skipped unchanged; no suite lower; `regex` 38,637 passed, 12,961 skipped as before, the `meta` engine's skips are Rust's: 6 + 231 = 237, unchanged;
+    `automata-hybrid*`, `automata-dfa`, `grep-regex`, `glob` unchanged). No `FAIL` line.
+  - `scripts/difftest.sh`: rc 0, `difftest-selftest: 26 passed, 0 failed`, `difftest: 2762 passed, 0 failed` (2,730 + 32 of `later-dfa.sh`; no case changed).
+  - `scripts/lint.sh`: rc 0, `lint: ok`.
+- **Performance gate** (`scripts/bench.sh -n 3 -t 300`, the three binaries one after the other on a quiet machine, same corpus: tree `5bdb3c50483d491f`,
+  one.txt `dd9456a5b10d200f`, gen `946e602894199306`, rg `d006acfe51619144`; binaries: this tree `034e030f4bebc72f`, pre-P17.5 `46de1fb068f515a9`,
+  pre-P17.6a `92f8a77ac1b5dbdd`; raw outputs in `/home/semar/.cache/leangrep-baselines/P17.5-evidence/bench-{new,base1,base2}.txt`, matrix
+  `matrix.md`). All 45 cases `ok` in all three. Absolute limits: `one_no_literal` 149 ms (limit 800; was 2,791), `tree_no_literal` 180 (900; 2,811),
+  `tree_unicode_greek` 120 (800; 1,401): met. Against pre-P17.6a no case is over the rule. Against pre-P17.5: **`one_dense_captures` 172 ms against 155
+  (+11.0%, limit 10%) in the best-of-three**; every other case within it. The verdict depends on the repeat, so the paired batches the task asks for
+  (new, base, base, new, new, base; five runs each, best of each batch): new 166, 174, 169; base 155, 159, 159 ms; **medians 169 and 159: +6.3%,
+  inside the rule** (raw in `paired.txt`). The case runs the lazy DFA (forward and reverse) and then the PikeVM on the match for each of about 26,000
+  capture searches (`-o -r '$1' '(f)n\b'`): +0.7 µs a search, where Rust's one-pass DFA would answer the anchored span (not ported, D-006); the cases that
+  only find or count are faster (`one_only_matching` 117 to 56 ms, `one_every_line` 887 to 725). `walk_*` within 1 ms of both baselines with globset on `hybrid := false`.
+
+| case | new best (ms) | pre-P17.5 best | ratio | gate | pre-P17.6a best | ratio | gate | new raw | pre-P17.5 raw | pre-P17.6a raw | status |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| tree_files | 19 | 18 | 1.056 | ok | 18 | 1.056 | ok | 20,19,20 | 19,18,20 | 19,18,19 | ok/ok/ok |
+| tree_files_pipe | 18 | 18 | 1.000 | ok | 19 | 0.947 | ok | 18,19,20 | 21,18,20 | 20,19,19 | ok/ok/ok |
+| tree_literal | 51 | 51 | 1.000 | ok | 54 | 0.944 | ok | 51,52,52 | 56,54,51 | 58,54,55 | ok/ok/ok |
+| tree_literal_pipe | 51 | 50 | 1.020 | ok | 54 | 0.944 | ok | 54,53,51 | 51,56,50 | 54,54,54 | ok/ok/ok |
+| tree_literal_casei | 127 | 127 | 1.000 | ok | 147 | 0.864 | ok | 127,133,130 | 127,131,127 | 160,160,147 | ok/ok/ok |
+| tree_re_literal_suffix | 56 | 78 | 0.718 | ok | 80 | 0.700 | ok | 58,56,56 | 79,78,78 | 85,86,80 | ok/ok/ok |
+| tree_word | 52 | 53 | 0.981 | ok | 55 | 0.945 | ok | 52,54,52 | 54,53,54 | 55,57,59 | ok/ok/ok |
+| tree_unicode_greek | 120 | 1451 | 0.083 | ok | 1428 | 0.084 | ok | 120,122,123 | 1451,1502,1506 | 1428,1460,1456 | ok/ok/ok |
+| tree_unicode_word | 56 | 67 | 0.836 | ok | 69 | 0.812 | ok | 56,56,57 | 69,67,70 | 72,69,69 | ok/ok/ok |
+| tree_no_literal | 180 | 2934 | 0.061 | ok | 2874 | 0.063 | ok | 185,181,180 | 2934,3111,3151 | 2899,2874,2877 | ok/ok/ok |
+| tree_alternates | 125 | 122 | 1.025 | ok | 124 | 1.008 | ok | 129,125,127 | 127,126,122 | 124,124,126 | ok/ok/ok |
+| tree_alternates_casei | 151 | 183 | 0.825 | ok | 182 | 0.830 | ok | 155,152,151 | 212,183,187 | 183,182,199 | ok/ok/ok |
+| tree_type | 41 | 43 | 0.953 | ok | 44 | 0.932 | ok | 43,41,42 | 43,45,44 | 47,46,44 | ok/ok/ok |
+| one_literal | 17 | 17 | 1.000 | ok | 18 | 0.944 | ok | 18,17,18 | 20,17,19 | 18,18,18 | ok/ok/ok |
+| one_literal_casei | 92 | 94 | 0.979 | ok | 91 | 1.011 | ok | 92,92,95 | 94,96,99 | 91,94,93 | ok/ok/ok |
+| one_literal_word | 24 | 24 | 1.000 | ok | 27 | 0.889 | ok | 24,26,25 | 25,24,24 | 30,28,27 | ok/ok/ok |
+| one_alternate | 98 | 97 | 1.010 | ok | 97 | 1.010 | ok | 105,98,100 | 97,107,105 | 97,98,104 | ok/ok/ok |
+| one_surrounding_words | 37 | 66 | 0.561 | ok | 84 | 0.440 | ok | 38,38,37 | 69,66,70 | 87,95,84 | ok/ok/ok |
+| one_no_literal | 149 | 2771 | 0.054 | ok | 2855 | 0.052 | ok | 149,154,154 | 3151,2771,3155 | 3040,2870,2855 | ok/ok/ok |
+| one_dense | 40 | 45 | 0.889 | ok | 45 | 0.889 | ok | 42,41,40 | 48,46,45 | 49,49,45 | ok/ok/ok |
+| one_invert | 842 | 859 | 0.980 | ok | 895 | 0.941 | ok | 842,843,851 | 865,859,863 | 895,896,924 | ok/ok/ok |
+| one_every_line | 725 | 887 | 0.817 | ok | 1034 | 0.701 | ok | 736,737,725 | 896,887,932 | 1045,1061,1034 | ok/ok/ok |
+| one_only_matching | 56 | 117 | 0.479 | ok | 144 | 0.389 | ok | 56,58,60 | 132,117,120 | 145,145,144 | ok/ok/ok |
+| one_multiline | 24 | 24 | 1.000 | ok | 24 | 1.000 | ok | 24,25,25 | 25,24,25 | 25,24,24 | ok/ok/ok |
+| start_literal | 7 | 7 | 1.000 | ok | 7 | 1.000 | ok | 7,8,7 | 8,7,7 | 7,8,7 | ok/ok/ok |
+| start_unicode | 60 | 63 | 0.952 | ok | 60 | 1.000 | ok | 60,62,62 | 66,70,63 | 60,63,63 | ok/ok/ok |
+| start_unicode_casei | 60 | 66 | 0.909 | ok | 61 | 0.984 | ok | 60,62,63 | 66,69,71 | 62,62,61 | ok/ok/ok |
+| ml_dense_1m | 79 | 89 | 0.888 | ok | 86 | 0.919 | ok | 80,79,79 | 89,91,91 | 86,86,87 | ok/ok/ok |
+| ml_dense_4m | 286 | 299 | 0.957 | ok | 308 | 0.929 | ok | 291,286,294 | 338,313,299 | 308,312,308 | ok/ok/ok |
+| one_miss | 18 | 19 | 0.947 | ok | 17 | 1.059 | ok | 18,18,18 | 19,19,19 | 18,17,18 | ok/ok/ok |
+| out_invert_2m | 72 | 77 | 0.935 | ok | 75 | 0.960 | ok | 73,76,72 | 77,78,79 | 75,78,75 | ok/ok/ok |
+| out_invert_8m | 609 | 657 | 0.927 | ok | 650 | 0.937 | ok | 609,616,619 | 684,676,657 | 650,655,684 | ok/ok/ok |
+| json_invert_2m | 223 | 224 | 0.996 | ok | 227 | 0.982 | ok | 227,225,223 | 224,234,230 | 227,235,230 | ok/ok/ok |
+| json_invert_8m | 2072 | 2378 | 0.871 | ok | 2163 | 0.958 | ok | 2440,2072,2329 | 2425,2656,2378 | 2163,2232,2210 | ok/ok/ok |
+| one_only_matching_count | 28 | 60 | 0.467 | ok | 73 | 0.384 | ok | 40,28,28 | 72,60,60 | 83,76,73 | ok/ok/ok |
+| one_dense_captures | 172 | 155 | 1.110 | OVER (17 ms) | 169 | 1.018 | ok | 181,179,172 | 157,159,155 | 178,169,176 | ok/ok/ok |
+| one_alternate_casei | 125 | 151 | 0.828 | ok | 157 | 0.796 | ok | 126,125,125 | 151,160,190 | 164,157,163 | ok/ok/ok |
+| one_unicode_boundary | 700 | 2093 | 0.334 | ok | 2317 | 0.302 | ok | 705,700,705 | 2093,2137,2128 | 2331,2327,2317 | ok/ok/ok |
+| walk_many_roots | 20 | 20 | 1.000 | ok | 20 | 1.000 | ok | 20,20,21 | 20,20,21 | 21,21,20 | ok/ok/ok |
+| walk_ignore_rules | 3023 | 3034 | 0.996 | ok | 3032 | 0.997 | ok | 3023,3064,3116 | 3034,3141,3114 | 3085,3032,3204 | ok/ok/ok |
+| walk_ignore_strategies | 22 | 22 | 1.000 | ok | 23 | 0.957 | ok | 24,22,23 | 24,23,22 | 23,23,23 | ok/ok/ok |
+| walk_ignore_suffix | 22 | 23 | 0.957 | ok | 23 | 0.957 | ok | 22,24,22 | 23,25,23 | 24,23,25 | ok/ok/ok |
+| compile_words_100 | 8 | 8 | 1.000 | ok | 8 | 1.000 | ok | 9,9,8 | 8,8,8 | 9,9,8 | ok/ok/ok |
+| compile_words_1k | 24 | 24 | 1.000 | ok | 24 | 1.000 | ok | 26,24,24 | 24,24,25 | 24,24,26 | ok/ok/ok |
+| compile_words_10k | 113 | 122 | 0.926 | ok | 110 | 1.027 | ok | 117,113,113 | 133,122,129 | 110,115,112 | ok/ok/ok |
+
+- Deviations and things to know:
+  - `Hybrid/Search.lean`, `Hybrid/Regex.lean`, `Hybrid/Dfa.lean` (the counter) edited, outside the coordinator's list (see above).
+  - Globset's regexes have no lazy DFA (a recorded difference from rg). Upgrade: a cache per glob (an `Api` proposal).
+  - Rust's `Core::new` skips the lazy DFA when a dense one was built; the port always builds it (no dense DFA, D-031).
+  - A test that makes the driver abort (a panic that is a stack trace, exit 134) is not a failed check: six mutations above ended so.
+  - The candidate regex's cache has no lazy DFA in any pattern tried (it is a literal strategy), so its rows read `-`.
+- Open problems: none new. Q-19 still open; nothing waits on it.
+- Stubs: none. `-- ponytail:` markers: one removed (the PikeVM take-out, done), one added (globset, above).
+- Next: Phase 17 is done. Phase 12's remaining tasks stand as PLAN.md lists them.

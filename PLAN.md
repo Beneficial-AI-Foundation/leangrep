@@ -4722,7 +4722,7 @@ module's header (rule 5).
   the cache type as a second parameter of `PrinterSink` and `PrinterApi.cache` (the read-back
   accessor); `Core.main`, `run` and `search` take an optional `step` (a test seam).
 
-### P17.5 `[ ]` `meta`: the lazy DFA in `Core`
+### P17.5 `[x]` `meta`: the lazy DFA in `Core`
 - Depends on: P17.4, P17.6b
 - Rust: `meta/wrappers.rs`: `Hybrid`, `HybridEngine` (`:509-750`: `new` `:547-624`,
   `try_search`, `try_search_half_fwd`, `try_search_half_rev`), `HybridCache` (`:753-797`);
@@ -4806,6 +4806,21 @@ module's header (rule 5).
     controls eviction; total worker memory also depends on Lean storage and retained tables;
   - PROGRESS.md has the matrix before and after, and the Performance note "No selective
     literal" is updated; D-006 says what `meta` runs.
+
+- **Done in session 156** (2026-11-23). Every clause is met; PROGRESS.md session 156 holds the evidence.
+  - `lake test`: 57 suites, 524,954 passed, 0 failed, 13,007 skipped (skips unchanged; `regex` 38,637 and 12,961). `automata-meta`
+    gained the dispatch, fallback, capture-outcome and 330-pair checks (`Tests/AutomataMetaHybrid.lean`); `search-worker` the copy check and growth
+    profile (`Tests/SearchWorkerLazy.lean`).
+  - `scripts/difftest.sh`: 2,762 passed (2,730 + the 32 cases of `later-dfa.sh`, with `testdata/fixtures/dfa/`), no case changed; the boundary
+    (2,815 / 2,816 / 3,520 for the test pattern) is derived from `HiArgs`' matcher in `cliBoundaryTests`. SCOPE.md says the capacity is per lazy DFA cache.
+  - `scripts/bench.sh -n 3 -t 300`, 45 cases `ok` for the three binaries: `one_no_literal` 149 ms, `tree_no_literal` 180, `tree_unicode_greek` 120.
+    No case over the rule against the pre-P17.6a binary; against the pre-P17.5 binary `one_dense_captures` is 172 against 155 ms in the
+    best of three (+11.0%) and 169 against 159 (+6.3%) in the medians of three paired batches, which the clause makes the verdict.
+    Globset: its regexes have `hybrid := false` (profile: 75% of `walk_ignore_rules` in determinization on a new cache per path; a recorded difference from rg).
+  - Dispatch is read from the caches (`Hybrid.Cache.misses`, `Meta.Cache.nofail`): misses on the first search, none on the second; a capacity refusal, a
+    clear, a quit and a give-up; a natural reverse failure after a forward success. Peak RSS and occupancy per cache are in PROGRESS.md; no copy was found.
+  - Outside the files the task listed, for speed and with no change of behaviour: the loops of `Hybrid/Search.lean` and `Hybrid/Regex.lean`'s
+    `try_search` (the lazy DFA was slower than the PikeVM on short matches otherwise).
 
 ## Phase 13: proofs
 
