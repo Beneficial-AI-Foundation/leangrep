@@ -1631,7 +1631,7 @@ for one needle, with the PikeVM 95 to 99% of their samples (PLAN.md P12.11).
 - **Option C.** Keep D-013 as it is: these shapes stay PikeVM-bound.
 - Touches D-013 (amended, not replaced) and `Util/Prefilter.lean`; no `Api.lean` changes.
 
-### PR-10 Keep the parents' compiled matchers across roots (2026-11-22, session 128, status: accepted, A-20)
+### PR-10 Keep the parents' compiled matchers across roots (2026-11-22, session 128, status: accepted, A-20; done in P12.13, session 148)
 
 ignore's `dir.rs` shares one map of compiled parent-directory matchers between every clone of
 the root matcher, so `rg pat a/x a/y` reads and compiles `a`'s ignore files once. The port's

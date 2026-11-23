@@ -236,7 +236,13 @@ def gitInfoExcludeInLinkedWorktree : TestM Unit := withTmp fun td => do
   check s!"{name} a first line that is not UTF-8 is an error" err.isSome
 
 /-- `add_parents`, in `IO`. -/
-def addPar (ig : Ignore) (path : String) : IO (Ignore × Option Error) := ig.addParents path
+def addPar (ig : Ignore) (path : String) : IO (Ignore × Option Error) := do
+  let (ig, err, _) ← ig.addParents path {}
+  return (ig, err)
+
+/-- `add_parents` with the cache threaded, in `IO`. -/
+def addParC (ig : Ignore) (path : String) (cache : Ignore.ParentCache) :
+    IO (Ignore × Option Error × Ignore.ParentCache) := ig.addParents path cache
 
 def absoluteParent : TestM Unit := withTmp fun td => do
   mkdirp (j td ".git")
@@ -281,6 +287,30 @@ def parentsThenChild (ig0 : Ignore) (name root : String) : TestM Ignore := do
   let (ig, err) ← add parents root
   check s!"{name} child err {root}" err.isNone
   return ig
+
+/-- P12.13 (PR-10): two roots under one parent share its compiled matcher. The parent's
+`.gitignore` is rewritten between the two calls: a cache hit still has the first contents (so it
+was read once), a fresh `addParents` sees the new ones; the answers for the first root are as
+without the cache. -/
+def parentCacheSharesParents : TestM Unit := withTmp fun td => do
+  let name := "parent_cache_shares_parents"
+  mkdirp (j td ".git")
+  mkdirp (j td "src")
+  mkdirp (j td "tests")
+  wfile (j td ".gitignore") "old\n"
+  let ig0 := IgnoreBuilder.new.build
+  let (srcP, err, cache) ← addParC ig0 (j td "src") {}
+  check s!"{name} first err" err.isNone
+  check s!"{name} cache holds the parents" (cache.size > 1)
+  wfile (j td ".gitignore") "new\n"
+  let (testsP, err, cache2) ← addParC ig0 (j td "tests") cache
+  check s!"{name} second err" err.isNone
+  check s!"{name} nothing added" (cache2.size == cache.size)
+  check s!"{name} second root has the cached matcher" (testsP.matched "old" false).isIgnore
+  check s!"{name} second root does not re-read" (testsP.matched "new" false).isNone
+  check s!"{name} bases differ" (srcP.absoluteBase != testsP.absoluteBase && testsP.absoluteBase.isSome)
+  let (fresh, _, _) ← addParC ig0 (j td "tests") {}
+  check s!"{name} an empty cache reads again" (fresh.matched "new" false).isIgnore
 
 def multiRootGitignoreOrderIndependent : TestM Unit := withTmp fun td => do
   let name := "multi_root_gitignore_order_independent"
@@ -476,6 +506,7 @@ def run : TestM Unit := do
   gitInfoExcludeInLinkedWorktree
   absoluteParent
   absoluteParentAnchored
+  parentCacheSharesParents
   multiRootGitignoreOrderIndependent
   multiRootCustomIgnoreOrderIndependent
   parseExcludesFiles

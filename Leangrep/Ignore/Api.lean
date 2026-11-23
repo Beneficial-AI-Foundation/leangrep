@@ -1,3 +1,4 @@
+import Std.Data.HashMap
 import Leangrep.Ignore
 
 /-!
@@ -218,9 +219,12 @@ structure DirApi (Gitignore Override Types Ignore : Type) where
   /-- `IgnoreBuilder::build_with_cwd`: the root matcher, which matches nothing until
   directories are added. -/
   build : IgnoreBuilder Gitignore Override Types → Ignore
-  /-- `add_parents`: read the ignore files of the path's parent directories. -/
+  /-- `add_parents`: read the ignore files of the path's parent directories. The map is
+  dir.rs's `compiled` (P12.13, PR-10): parents already in it are not read again, and it comes
+  back with the ones this call added. Keyed by canonical path, for one root matcher. -/
   addParents : {m : Type → Type} → [Monad m] → [FileSystem m] →
-    Ignore → String → m (Ignore × Option Error)
+    Ignore → String → Std.HashMap String Ignore →
+      m (Ignore × Option Error × Std.HashMap String Ignore)
   /-- `add_child`: read the ignore files of this directory. -/
   addChild : {m : Type → Type} → [Monad m] → [FileSystem m] →
     Ignore → String → m (Ignore × Option Error)

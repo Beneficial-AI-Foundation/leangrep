@@ -1,3 +1,4 @@
+import Std.Data.HashMap
 import Leangrep.Ignore.IO.Api
 import Leangrep.Ignore.IO.Dir
 import Leangrep.Ignore.IO.Gitignore
@@ -113,6 +114,8 @@ structure Walk where
   its : List (String × Option WalkEventIter)
   it : Option WalkEventIter := none
   igRoot : Ignore
+  /-- dir.rs's map of compiled parent matchers, for `igRoot` (P12.13). -/
+  parentCache : Ignore.ParentCache := {}
   ig : Ignore
   maxFilesize : Option Nat
   /-- `skip`: the identity of the file stdout writes to. -/
@@ -225,8 +228,8 @@ partial def next (self : Walk) : IO (Option (Except Error DirEntry) × Walk) := 
     | (path, some it) :: rest =>
       let self := { self with its := rest, it := some it }
       if ← Os.IO.isDir path then
-        let (ig, err) ← self.igRoot.addParents path
-        let self := { self with ig }
+        let (ig, err, parentCache) ← self.igRoot.addParents path self.parentCache
+        let self := { self with ig, parentCache }
         if let some err := err then return (some (.error err), self)
         next self
       else next { self with ig := self.igRoot }

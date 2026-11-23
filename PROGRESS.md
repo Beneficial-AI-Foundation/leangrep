@@ -195,8 +195,8 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   such cache, so each root path re-reads its parents. Upgrade path: keep the map in the walk
   and thread it through `addParents`. Marker: `Leangrep/Ignore/Dir.lean` (`addParents`).
   P12.1: not visible (the bench gives one root). Session 128: `walk_many_roots` (42 roots)
-  0.080 s against rg's 0.009 s, `addParents` 52.8% of 1,481 samples (20 runs). PLAN.md P12.13,
-  waiting for PR-10.
+  0.080 s against rg's 0.009 s, `addParents` 52.8% of 1,481 samples (20 runs). Fixed by P12.13
+  (session 148): the walk threads a `ParentCache`; `walk_many_roots` 0.019 s.
 - **AST parser state (P2.2).** Each `|` pushes onto the alternation held in the parser's group
   stack while the stack still references it, so the branch array is copied: quadratic in the
   number of branches of one alternation. Capture names are searched linearly (marked
@@ -8095,3 +8095,33 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
 - Stubs: none. Performance notes: "No selective literal" added.
 - Next: **P12.13** (the parent-matcher cache). After it nothing in Phase 12 is left unless PR-11
   is accepted.
+
+### Session 148: 2026-11-23: P12.13 The parent-matcher cache
+
+- Picked P12.13 (the only `[ ]` left in Phase 12).
+- Did:
+  - `Ignore/Dir.lean`: `Ignore.ParentCache` (`Std.HashMap String Ignore`, by canonical parent
+    path: dir.rs's `compiled` map); `addParents` takes it and returns it. A parent in the map is
+    not read again (its error is reported once, as in Rust); `absoluteBase` is set per root.
+    The cache is only valid for the one root matcher it was filled from (Rust's `Weak` map
+    lives inside the root's `Arc`; here the walk owns it).
+  - `Ignore/Api.lean` (the accepted change, PR-10): `DirApi.addParents` gains the map as argument
+    and result. `Ignore/IO/Walk.lean`: `Walk.parentCache` beside `igRoot`, threaded at each root.
+  - Test `parent_cache_shares_parents` (`ignore-dir`): two roots under one parent; the parent's
+    `.gitignore` is rewritten between the calls; the second root keeps the first contents (read
+    once), an empty cache reads the new ones. `addPar` in the tests passes an empty cache, so
+    the other tests are unchanged.
+  - Docs: PLAN.md, PORT_MAP.md (`dir.rs` row), DECISIONS.md PR-10, Performance note, module header.
+- Measured (`bench.sh -n 3 walk_many_roots`, `ok`): 0.080 s to 0.019 s (rg 0.008); target 0.045.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (394 jobs).`
+  - `lake test`: exit 0, summed 473,220 passed, 0 failed, 3,083 skipped (+8 from the new test;
+    `ignore-dir` 158 passed).
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2730 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: none new. PR-11 (lazy DFA) still awaits the user's answer; nothing else in
+  Phase 12 is left.
+- Stubs: none. Performance notes: "Parent-matcher cache" marked fixed.
+- Next: nothing unblocked in PLAN.md except what PR-11 would add; ask the user to answer PR-11
+  (A recommended, 4 to 6 sessions) or to name the next phase.

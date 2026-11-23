@@ -3,6 +3,7 @@ import Leangrep.Ignore.Gitignore
 import Leangrep.Ignore.Overrides
 import Leangrep.Ignore.Types
 import Leangrep.Os
+import Std.Data.HashMap
 
 /-!
 Port of `ripgrep/crates/ignore/src/dir.rs` (PLAN.md P8.3): `Ignore`, the matcher that stacks
@@ -14,11 +15,12 @@ Deliberate differences from Rust:
   `Path::exists` is `fileKind` returning a value; `metadata().file_type()` is `fileKind`.
 - `IgnoreInner` is a value with its parent inside it, not behind an `Arc`, so matchers are
   shared by value (persistent, as in Rust).
-- Not ported: the cache of compiled parent matchers (`compiled`; performance only, Api.lean)
-  and `add_child_with_entries` / `IgnoreFilesFound` (fewer probes, same matchers). So
+- The cache of compiled parent matchers (`compiled`) is a `ParentCache` map that the caller
+  threads through `add_parents` (P12.13, PR-10), not a `Weak` map shared by clones of the root.
+- Not ported: `add_child_with_entries` / `IgnoreFilesFound` (fewer probes, same matchers). So
   `add_child_path_with_found_ignore_files` is `addChildPath`, with every probe made.
 - `add_parents` (P8.4) comes after `add_child_path`, which it calls (Lean needs definitions
-  before use; Rust has it first). Without the cache, each call re-reads the parents' files.
+  before use; Rust has it first).
 - `IgnoreBuilder` is a structure with defaults (Api.lean), so its setters are field updates;
   `IgnoreBuilder.new` gives the empty matchers. The global gitignore arrives already built
   (`IgnoreBuilder.gitGlobal`, D-005); `build` still drops it unless `gitGlobal` is set and the
@@ -231,20 +233,25 @@ def addChildPath {m : Type → Type} [Monad m] [FileSystem m] (self : Ignore) (d
     gitIgnoreMatcher := giMatcher, gitExcludeMatcher := giExcludeMatcher, hasGit }
   return (ig, errs.intoErrorOption)
 
+/-- The compiled matchers of parent directories, by canonical path: dir.rs's `compiled` map.
+Rust shares one between every clone of the root matcher through a `Weak`; the walk threads
+this one through `addParents` instead, so it is only valid with the one root matcher it was
+filled from. -/
+abbrev ParentCache := Std.HashMap String Ignore
+
 /-- `add_parents`: a root matcher stacked with the ignore files of every parent directory of
 `path` (canonicalized), from `/` down. `self` comes back unchanged when no option needs the
-parents or `path` cannot be canonicalized (that error is dropped, as in Rust). -/
-def addParents {m : Type → Type} [Monad m] [FileSystem m] (self : Ignore) (path : String) :
-    m (Ignore × Option Error) := do
-  -- ponytail: no cache of the parents' compiled matchers (Rust shares one map between the
-  -- clones of the root matcher), so every root path re-reads its parents' ignore files; keep
-  -- the map in the walk and thread it through here (Phase 12).
+parents or `path` cannot be canonicalized (that error is dropped, as in Rust). A parent found
+in `cache` is not read again (and so reports no error twice); the cache comes back with the
+parents this call built. -/
+def addParents {m : Type → Type} [Monad m] [FileSystem m] (self : Ignore) (path : String)
+    (cache : ParentCache) : m (Ignore × Option Error × ParentCache) := do
   let opts := self.inner.opts
   if !opts.parents && !opts.gitIgnore && !opts.gitExclude && !opts.gitGlobal then
-    return (self, none)
+    return (self, none, cache)
   if !self.isRoot then
     panic! "Ignore::add_parents called on non-root matcher" -- unreachable: callers pass the root matcher (Rust panics too)
-  let .ok absoluteBase ← FileSystem.canonicalize path | return (self, none)
+  let .ok absoluteBase ← FileSystem.canonicalize path | return (self, none, cache)
   -- The parents, from child to root.
   let mut parents : Array String := #[]
   let mut p := absoluteBase
@@ -254,7 +261,11 @@ def addParents {m : Type → Type} [Monad m] [FileSystem m] (self : Ignore) (pat
     | none => break
   let mut errs : PartialErrorBuilder := #[]
   let mut ig := self
+  let mut cache := cache
   for parent in parents.reverse do
+    if let some prebuilt := cache[parent]? then
+      ig := { prebuilt with absoluteBase := some absoluteBase }
+      continue
     let (igtmp, err) ← ig.addChildPath parent
     errs := errs.maybePush err
     let hasGit ← if opts.requireGit && opts.gitIgnore then do
@@ -264,7 +275,8 @@ def addParents {m : Type → Type} [Monad m] [FileSystem m] (self : Ignore) (pat
       else pure false
     ig := { inner := { igtmp with isAbsoluteParent := true, hasGit },
             absoluteBase := some absoluteBase }
-  return (ig, errs.intoErrorOption)
+    cache := cache.insert parent ig
+  return (ig, errs.intoErrorOption, cache)
 
 /-- `add_child`: the matcher for the child directory `dir`, reading its ignore files. A
 matcher is always returned; errors from ignore files are returned beside it. -/
