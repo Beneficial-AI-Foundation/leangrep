@@ -20,8 +20,11 @@ Deliberate differences from Rust:
 - `MatchError` holds its kind directly; Rust boxes it.
 - `Input.haystackStart` (P12.8b, PR-8) makes `haystack[haystackStart..]` the haystack for
   look-around, with offsets still those of `haystack`: Rust's search of the sub-slice
-  `&haystack[start..]` without copying it. Only `meta`'s path (the PikeVM, `Start.config`,
-  `RegexInfo.isImpossible`) reads it; the DFA searches assume it is 0.
+  `&haystack[start..]` without copying it. `meta`'s path (the PikeVM, `Start.config`,
+  `RegexInfo.isImpossible`) reads it, and so do the DFA searches that take a logical start: the
+  forward start state (`Start.Config.fromInputForward`) and the reverse search's end-of-input
+  step (`Dfa.Search.eoiRev`, which also keeps the reverse accelerator at or above
+  `input.start`, P12R.3). The overlapping searches and the lazy DFA are not ported.
 -/
 namespace Leangrep.RegexAutomata
 

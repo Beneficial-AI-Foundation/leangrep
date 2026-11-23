@@ -679,6 +679,47 @@ def bstrFiles : TestM Unit := do
       check s!"bstr {file}: byte for byte ({expected.size} bytes)" (got == expected)
         s!"got {got.size} bytes"
 
+/-- P12R.3: a reverse search over a logical window (`Input.haystackStart = L`) finds what the
+same search over the copied slice `haystack[L:]` finds, shifted by `L`. -/
+def reverseWindow : TestM Unit := do
+  let rev := fun (pat : String) =>
+    (Builder.new.thompson' { reverse := some true }).build pat
+  let shift (L : Nat) : Except Leangrep.RegexAutomata.MatchError (Option Leangrep.RegexAutomata.HalfMatch) →
+      String
+    | .ok (some hm) => s!"match {hm.pattern.asUsize} {hm.offset + L}"
+    | r => searchResult r
+  let window (L s e : Nat) (h : ByteArray) : Input :=
+    { (Input.new h).setRange s e with haystackStart := L }
+  -- The done-when cases: `\Aabc` on `xabc`, search start 1.
+  match rev "\\Aabc" with
+  | .error e => fail "reverseWindow" s!"build error {e}"
+  | .ok d =>
+    let h := "xabc".toUTF8
+    checkEq "rev \\Aabc, logical start 1" (searchResult (trySearchRev d (window 1 1 4 h)))
+      "match 0 1"
+    checkEq "rev \\Aabc, copied slice" (searchResult (trySearchRev d ((Input.new "abc".toUTF8))))
+      "match 0 0"
+    checkEq "rev \\Aabc, logical start 0" (searchResult (trySearchRev d (window 0 1 4 h))) "null"
+  -- Exhaustive: every window of a few haystacks, dense and sparse, including word boundaries
+  -- and `x[^q]*` shapes the reverse accelerator jumps over.
+  let mut n := 0
+  for pat in ["\\Aab", "^ab", "ab", "(?-u)\\bab", "(?-u)\\Bb", "a[^q]*b", "(?-u)b?\\b", "(?m)^b", "q|a", "$"] do
+    let .ok d := rev pat | do fail "reverseWindow" s!"build {pat}"; continue
+    let .ok sp := d.toSparse | do fail "reverseWindow" s!"sparse {pat}"; continue
+    for hs in ["", "ab", "xabab", "ab\nab", "zzqabzzab", "aqqqb"] do
+      let h := hs.toUTF8
+      for L in [0:h.size + 1] do
+        for s in [L:h.size + 1] do
+          for e in [s:h.size + 1] do
+            let copy := Input.new (h.extract L h.size) |>.setRange (s - L) (e - L)
+            let w := window L s e h
+            checkEq s!"rev dense {pat} {hs.quote} L={L} {s}..{e}"
+              (searchResult (trySearchRev d w)) (shift L (trySearchRev d copy))
+            checkEq s!"rev sparse {pat} {hs.quote} L={L} {s}..{e}"
+              (searchResult (trySearchRev sp w)) (shift L (trySearchRev sp copy))
+            n := n + 1
+  check s!"reverseWindow: windows searched ({n})" (n ≥ 1000)
+
 def sparseTests : TestM Unit := do
   let searchWith (d : Except Leangrep.RegexAutomata.Dfa.Dense.BuildError Sparse.DFA)
       (f : Sparse.DFA → Except Leangrep.RegexAutomata.MatchError (Option Leangrep.RegexAutomata.HalfMatch)) :=
@@ -765,6 +806,7 @@ def run : TestM Unit := do
   denseGolden
   denseTests
   bstrFiles
+  reverseWindow
   sparseTests
 
 end Tests.AutomataDfa

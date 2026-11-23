@@ -81,12 +81,14 @@ def findFwd (needles haystack : ByteArray) («at» : Nat) : Option Nat :=
   | 3 => memchr3 needles[0]! needles[1]! needles[2]! haystack «at»
   | n => panic! s!"invalid needles length: {n}" -- unreachable: an accelerator holds 1 to 3 bytes (`try_state` checks)
 
-/-- `find_rev`: the last offset before `at` holding one of the needles. -/
-def findRev (needles haystack : ByteArray) («at» : Nat) : Option Nat :=
+/-- `find_rev`: the last offset in `haystack[lo, at)` holding one of the needles. Rust's
+`find_rev` always searches from 0; `lo` (default 0) is the search span's start, so a window
+search never reads below it (P12R.3). -/
+def findRev (needles haystack : ByteArray) («at» : Nat) (lo : Nat := 0) : Option Nat :=
   match needles.size with
-  | 1 => memrchr needles[0]! haystack 0 «at»
-  | 2 => memrchr2 needles[0]! needles[1]! haystack 0 «at»
-  | 3 => memrchr3 needles[0]! needles[1]! needles[2]! haystack 0 «at»
+  | 1 => memrchr needles[0]! haystack lo «at»
+  | 2 => memrchr2 needles[0]! needles[1]! haystack lo «at»
+  | 3 => memrchr3 needles[0]! needles[1]! needles[2]! haystack lo «at»
   | n => panic! s!"invalid needles length: {n}" -- unreachable: an accelerator holds 1 to 3 bytes (`try_state` checks)
 
 end Leangrep.RegexAutomata.Dfa.Accel

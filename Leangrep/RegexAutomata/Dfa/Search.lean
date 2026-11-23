@@ -12,6 +12,9 @@ Deliberate differences from Rust:
 - `find_fwd_imp` and `find_rev_imp` unroll their inner loop four times; here it is one step
   per iteration. The states visited and the result are the same: the unrolled loop only stops
   early on a special state, which the one-step loop handles at once.
+- Reverse searches honour `Input.haystackStart` (P12R.3): `eoiRev` takes the end-of-input
+  transition at it and reports it as the offset, and the reverse accelerator never looks below
+  `input.start` (Rust's `find_rev` scans down to 0).
 - No prefilter: the `pre` branches of `find_fwd`, and `prefilter_restart`, wait for Phase 12.
 - `earliest` is a run-time argument (Rust passes a constant to get two copies of the loop).
 - Not ported: the overlapping searches (see `Dfa/Automaton.lean`).
@@ -47,11 +50,12 @@ def eoiFwd [Automaton A] (dfa : A) (input : Input) (sid : StateID) (mat : Option
       return (sid, some (HalfMatch.new (matchPattern dfa sid 0) input.haystack.size))
     return (sid, mat)
 
-/-- `eoi_rev`: one more transition, on the byte before the span or on end of input. -/
+/-- `eoi_rev`: one more transition, on the byte before the span or on end of input. The end
+of input is the logical start of the haystack, `input.haystackStart` (P12R.3; 0 in Rust). -/
 def eoiRev [Automaton A] (dfa : A) (input : Input) (sid : StateID) (mat : Option HalfMatch) :
     Except MatchError (StateID × Option HalfMatch) := do
   let sp := input.getSpan
-  if sp.start > 0 then
+  if sp.start > input.haystackStart then
     let byte := input.haystack[sp.start - 1]!
     let sid := nextState dfa sid byte
     if isMatchState dfa sid then
@@ -62,7 +66,7 @@ def eoiRev [Automaton A] (dfa : A) (input : Input) (sid : StateID) (mat : Option
   else
     let sid := nextEoiState dfa sid
     if isMatchState dfa sid then
-      return (sid, some (HalfMatch.new (matchPattern dfa sid 0) 0))
+      return (sid, some (HalfMatch.new (matchPattern dfa sid 0) input.haystackStart))
     return (sid, mat)
 
 /-- `find_fwd_imp` without a prefilter. -/
@@ -113,14 +117,14 @@ def findRevImp [Automaton A] (dfa : A) (input : Input) (earliest : Bool) :
     if isSpecialState dfa sid then
       if isStartState dfa sid then
         if isAccelState dfa sid then
-          «at» := ((Accel.findRev (accelerator dfa sid) hay «at»).map (· + 1)).getD input.start
+          «at» := ((Accel.findRev (accelerator dfa sid) hay «at» input.start).map (· + 1)).getD input.start
       else if isMatchState dfa sid then
         mat := some (HalfMatch.new (matchPattern dfa sid 0) («at» + 1))
         if earliest then return mat
         if isAccelState dfa sid then
-          «at» := ((Accel.findRev (accelerator dfa sid) hay «at»).map (· + 1)).getD input.start
+          «at» := ((Accel.findRev (accelerator dfa sid) hay «at» input.start).map (· + 1)).getD input.start
       else if isAccelState dfa sid then
-        «at» := ((Accel.findRev (accelerator dfa sid) hay «at»).map (· + 1)).getD input.start
+        «at» := ((Accel.findRev (accelerator dfa sid) hay «at» input.start).map (· + 1)).getD input.start
       else if isDeadState dfa sid then
         return mat
       else

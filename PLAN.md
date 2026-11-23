@@ -3551,7 +3551,7 @@ with a bounded timeout and cleanup of children and descriptors on failure.
   on a live peer is tested as `-f /dev/stdin` on the held-open pipe (the harness has no
   held-open named FIFO).
 
-### P12R.3 `[ ]` Honor the logical haystack start in reverse DFA searches
+### P12R.3 `[x]` Honor the logical haystack start in reverse DFA searches
 
 - In `Leangrep/RegexAutomata/Dfa/Search.lean`, compare the span start with
   `Input.haystackStart` in `eoiRev`. At the logical boundary take the end-of-input transition
@@ -3562,6 +3562,8 @@ with a bounded timeout and cleanup of children and descriptors on failure.
   and logical start both 1. It must report offset 1, corresponding to offset 0 on a copied
   `abc`. The same range with logical start 0 must miss. Compare dense and sparse searches
   with copied slices for empty windows, interior starts, word boundaries and accelerated states.
+- Session 139: done. `eoiRev` and `Accel.findRev` (new `lo` argument) in `Dfa/Search.lean` and
+  `Dfa/Accel.lean`; test `reverseWindow` in `automata-dfa`.
 
 ### P12R.4 `[ ]` Recognize hard links to the file receiving stdout
 

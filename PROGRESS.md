@@ -7767,3 +7767,37 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   read until its `\n` arrives; patterns are small).
 - Next: **P12R.3** (logical haystack start in reverse DFA searches), then P12R.4 to P12R.6b.
   Q-19 is open; nothing waits on it.
+
+### Session 139: 2026-11-22: P12R.3 Honor the logical haystack start in reverse DFA searches
+
+- Picked P12R.3 (first unblocked in file order).
+- Found: `Dfa.Search.eoiRev` tested `span.start > 0` and reported offset 0, so a reverse search
+  over a window (`Input.haystackStart` = L > 0) read the byte before the logical start instead of
+  taking the end-of-input transition. Separately, `Accel.findRev` scanned from 0 (as Rust's
+  `find_rev` does), so an accelerated state could return an offset below `input.start`; the loop
+  then went on from `at < start` (Rust has the same latent flaw, which only shows for a span that
+  starts inside the haystack).
+- Did:
+  - `Leangrep/RegexAutomata/Dfa/Search.lean`: `eoiRev` compares with `input.haystackStart` and
+    reports it; the three `Accel.findRev` calls pass `input.start`. Header notes the difference.
+  - `Leangrep/RegexAutomata/Dfa/Accel.lean`: `findRev` takes `lo` (default 0).
+  - `Leangrep/RegexAutomata/Util/Search.lean`: the `haystackStart` contract now lists the DFA
+    behaviour that is supported.
+  - `Tests/AutomataDfa.lean`: `reverseWindow`: the done-when cases (`\Aabc` on `xabc`, start and
+    logical start 1 gives offset 1, copied `abc` gives 0, logical start 0 misses), then every
+    window (`L <= start <= end`) of six haystacks for ten patterns (anchors, multi-line, ASCII word
+    boundaries, `a[^q]*b`), dense and sparse, against the copied slice shifted by `L`.
+- Checked: with `Leangrep/` reverted to the previous commit, the `automata-dfa` run did not finish
+  in over five minutes (I stopped it), so the new test does not pass on the old code.
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (392 jobs).`
+  - `lake test`: exit 0, 52 suites, 461,147 passed, 0 failed, 3,077 skipped (unchanged);
+    `automata-dfa`: 10,869 passed.
+  - `scripts/difftest.sh`: exit 0; `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2666 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: the `lo` clamp is also a fix for the forward-compatible case where the span starts
+  in the interior with `haystackStart = 0`; the golden `dfa-search` records still agree.
+- Stubs: none. Performance notes: none.
+- Next: **P12R.4** (hard links to the file receiving stdout), then P12R.5 to P12R.6b. Q-19 is open;
+  nothing waits on it.
