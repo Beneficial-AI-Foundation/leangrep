@@ -1018,3 +1018,8 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   feature; the output is the same either way, so it only compares speed on one build.
 - The baseline and its profiles are in PROGRESS.md (session 118), the expanded matrix in
   session 128; PLAN.md Phase 12 says which case each task should move.
+
+## Experiments
+
+`tools/dfaprobe/DfaProbe.lean` (P12.12, `lake build dfa_probe`) is not a test: it times the dense
+DFA against the PikeVM on a file. It checks that both give the same matches. Usage in its header.

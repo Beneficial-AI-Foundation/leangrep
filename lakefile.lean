@@ -33,3 +33,6 @@ target leangrep_os.o pkg : FilePath := do
 extern_lib leangrep_os pkg := do
   let o ← leangrep_os.o.fetch
   buildStaticLib (pkg.staticLibDir / nameToStaticLib "leangrep_os") #[o]
+
+-- P12.12's experiment: not built by default, not part of the port.
+lean_exe dfa_probe where root := `DfaProbe; srcDir := "tools/dfaprobe"

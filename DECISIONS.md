@@ -1302,6 +1302,49 @@ P11.15c and P11.15d (and a later merge) use it as built.
     `--hyperlink-format=default` makes the port exit 2 where rg works: TESTING.md's known
     divergences, and Q-19.
 
+### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: proposed)
+
+P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
+rg's own limits (`config.rs`: `dfa_state_limit` 1,000 NFA states, `dfa_size_limit` 1 MiB, which
+`meta/wrappers.rs` divides by 4 for the forward and by 2 for the reverse dense DFA) keep the
+dense DFA away from exactly the cases that are PikeVM-bound here: `\w{5}\s+...` (five words)
+has 7,945 NFA states, so rg never builds a dense DFA for it and runs its **lazy** DFA
+(`hybrid/`, 1,000 MB cache). Built without limits, the dense forward DFA of the five-word
+pattern has 15,897 states (8.1 MB, 2.0 s to build; the reverse DFA 13,115 states, 11 s), and a
+scan of the whole 15.6 MB `one.txt` visits **77** of those states. The lazy DFA would build 77.
+
+| Pattern (over `one.txt`, forward half searches) | NFA states | Dense DFA under rg's limits | DFA search | PikeVM search |
+|---|---|---|---|---|
+| `\w{5}\s+\w{5}\s+\w{5}\s+\w{5}\s+\w{5}` | 7,945 | gives up (size limit) | 0.43 s (unlimited build) | 2.74 s |
+| `\w+\s+Error\s+\w+` | 660 | gives up | 0.45 s (unlimited build) | 2.13 s |
+| `\p{Greek}` | 25 | 49 states, 12.6 KB | 0.45 s | 1.40 s |
+| `[A-Z]+Error` | 10 | 17 states, 1.2 KB | 0.48 s | 1.45 s |
+
+(`\s` is written `[\s--\n]`, as rg's matcher removes `\n`.) The matches and checksums agree
+in every case. Two limits of the numbers: the Lean DFA loop costs 28 ns a byte, so the
+speed-up is 3 to 6 times, not rg's 50 times (the loop is a later optimisation, not this
+proposal); and the probe measures the search only, not the per-line work around it.
+Unicode word boundaries: the DFAs quit on a non-ASCII byte only for a pattern with `\b` or
+`-w` on Unicode; 57 of the bench tree's 817 files, and `one.txt`, contain such bytes, so for
+those patterns a dense or lazy DFA would hand those files to the PikeVM (rg does too).
+
+- **Option A (recommended).** Port `hybrid/` (the lazy DFA: `dfa.rs` 4,434 lines of which about
+  2,000 are code, `id.rs`, `search.rs`, `regex.rs`, `error.rs`) on the determinizer that Phase
+  15 and 16 already ported (`next`, state building, byte classes, `Automaton`), in `meta`'s
+  `Core` as rg has it: hybrid first, the PikeVM on a give-up or a quit. Staged: forward only
+  first (enough for every search that needs no match start: line selection, `-c`, `-l`), then
+  the reverse DFA (`-o`, colour, `--replace`, `--vimgrep`). Cost: 4 to 6 sessions. Expected:
+  `tree_no_literal` 2.86 to about 0.5 s, `one_no_literal` 2.71 to about 0.5 s,
+  `tree_unicode_greek` 1.37 to about 0.5 s, `one_surrounding_words` likewise (all by the
+  DFA loop's speed; rg 0.03 to 0.04 s).
+- **Option B.** A dense DFA in `meta` (the first reading of the task). Not recommended: under
+  rg's limits it covers only `\p{Greek}` and `[A-Z]+Error` (the small NFAs: a gain of 3 times,
+  to 0.45 s), and its build time is 2 s for the five-word shape unlimited, longer than the
+  PikeVM's whole search.
+- **Option C.** Keep these shapes PikeVM-bound (D-006's standing): 1.4 to 2.9 s on the bench.
+- Touches D-006 and D-024 (amended, not replaced) and `Meta/Strategy.lean`; no `Api.lean`
+  change. Rule 5: it is a port of `hybrid/`, so the Rust file structure is kept.
+
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on

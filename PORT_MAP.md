@@ -162,7 +162,7 @@ Rust paths are relative to `reference/regex-automata-0.4.15/src/`.
 | `dfa/mod.rs` | 31 | - | - | skipped | Module glue. |
 | `../tests/dfa/suite.rs` | 380 | `Tests/RegexSuite.lean` | P16.2, P16.3, P16.4 | done | One engine per Rust test, named `dfa-<test>`; the three `unminimized` ones (P16.2), `minimized_default` and `minimized_no_byte_class` (P16.3), `sparse_unminimized_default` and `sparse_serialization_unminimized_default` (P16.4). Not planned: the two prefilter tests, `unminimized_nfa_shrink`, `serialization_unminimized_default`, the `which` expansion. |
 | `../tests/dfa/api.rs`, `regression.rs` | 180 | `Tests/AutomataDfa.lean` | P16.2, P16.3, P16.4 | done | P16.2: `quit_fwd` (first assertion), `quit_rev`, `unicode_word_implicitly_works`. P16.3: `minimize_sets_correct_match_states` of `regression.rs`. P16.4: `universal_start_search`. `quit_panics` is not planned (a Rust setter panic). |
-| `hybrid/` | 2,448 | - | - | skipped | Lazy DFA (D-006); reconsider in Phase 12. The no-literal cases are PikeVM-bound (P12.1, P12.8a); P12.12 measures a DFA and proposes a dense DFA in `meta` or this. |
+| `hybrid/` | 2,448 | - | - | skipped | Lazy DFA (D-006); reconsider in Phase 12. The no-literal cases are PikeVM-bound (P12.1, P12.8a). P12.12 (session 147) measured: rg's limits leave them no dense DFA, a lazy DFA visits 77 states where the dense one has 15,897 (DECISIONS.md PR-11, proposed: port this). |
 | `lib.rs` | 510 | `Leangrep/RegexAutomata.lean` | P3.11 | done | Module glue; the Lean crate root defines `api` (`Api.lean`). |
 | `macros.rs` | 15 | - | - | skipped | Rust macros. |
 

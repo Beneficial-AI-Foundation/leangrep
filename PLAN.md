@@ -120,7 +120,7 @@ encoding stays out of scope (`--encoding`).
 | 16 | Dense DFA: determinization, acceleration, minimization, serialisation (A-12) | 4 | 5 to 8 |
 | 11 | Later-tier features. P11.1 to P11.15 and P11.17 done (every later-tier flag, UTF-16 transcoding, file names and arguments that are not UTF-8; Q-16 answered as A-18). P11.17 (`--hyperlink-format` empty or `none`) and P11.18 (logging facade) added in session 129 (A-20) | 16 ids (P11.16 became Phase 14; P11.4b is listed in Phase 15; P11.4, P11.8, P11.9, P11.11 and P11.14 are two tasks each, a and b; P11.15 is four, a to d: Q-16 was answered A and 2a) | 18 to 24, and 6 more for P11.14 and P11.15 (session 110) |
 | 12R | Review of the project at `e88ffef`. Differential harness, live input and output, DFA windows, stdout identity, Unicode documentation and two optimizations | 11 | 11 |
-| 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
+| 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.12 (sessions 144 to 147) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 13 | Proofs | not planned | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
@@ -4178,7 +4178,7 @@ and verification do.
   7 difftest cases (`core-walk.sh`). The loop is not kept as an oracle: the regex path is a
   stronger one.
 
-### P12.12 `[ ]` No selective literal: measure a DFA before choosing one
+### P12.12 `[x]` No selective literal: measure a DFA before choosing one
 
 Session 128: `tree_no_literal` 2.864 s (rg 0.043), `one_no_literal` 2.713 (rg 0.034),
 `tree_unicode_greek` 1.365 (rg 0.036); `PikeVM.searchImp` 94.7 to 97% of each (2,958, 2,733,
@@ -4193,6 +4193,13 @@ Session 128: `tree_no_literal` 2.864 s (rg 0.043), `one_no_literal` 2.713 (rg 0.
   `hybrid/` for the lazy DFA's size.
 - Done when: the measurements are in PROGRESS.md and a proposal (dense DFA in `meta`, or a
   lazy DFA port; D-006, D-024) is in DECISIONS.md part 3 with the expected gain from them.
+- **Done in session 147** (2026-11-22). The experiment is `tools/dfaprobe/DfaProbe.lean` (lake
+  target `dfa_probe`, not a default target). Results in PROGRESS.md and DECISIONS.md PR-11
+  (status: proposed): under rg's limits no dense DFA exists for the no-literal shapes (7,945 and
+  660 NFA states exceed the 256 KiB forward limit); unlimited, the five-word DFA is 15,897
+  states and a scan visits 77; DFA search 3 to 6 times faster than the PikeVM. Recommendation:
+  port the lazy DFA (`hybrid/`) in two stages. No task is written until the user answers PR-11
+  (the tasks would be P12.14a forward, P12.14b reverse).
 
 ### P12.13 `[ ]` The parent-matcher cache (PR-10, accepted as A-20)
 

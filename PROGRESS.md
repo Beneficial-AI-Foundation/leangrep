@@ -83,6 +83,14 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   bytes), so `isAccelerated` differs. Upgrade path: a Teddy port. Marker: `Util/Prefilter.lean`
   (above `Choice.new`).
 
+- **No selective literal: PikeVM-bound (P12.1, P12.12).** `tree_no_literal` 2.86 s, `one_no_literal`
+  2.71, `tree_unicode_greek` 1.37 (rg 0.03 to 0.04): 95% in `PikeVM.searchImp`. Session 147
+  measured a DFA (`tools/dfaprobe`): rg's limits give these no dense DFA (the five-word shape
+  has 7,945 NFA states, limit 1,000), and its lazy DFA would build 77 states where the dense
+  one has 15,897. DFA search 3 to 6 times faster than the PikeVM, at 28 ns a byte (the
+  search loop is slow too). DECISIONS.md PR-11 proposes porting `hybrid/`; waits for the user.
+  Marker: the PikeVM fallback in `Meta/Strategy.lean`'s `Core`.
+
 - **Byte-at-a-time memchr (P1.1, P12.7).** `Memchr.lean`'s six byte searches are one-byte
   `USize` loops with no SIMD or word-at-a-time tricks; memmem's packed-pair prefilter and
   `replaceBytes` spend their time in them. Session 127, after P12.7, on `one.txt` (15.6 MB)
@@ -8049,3 +8057,41 @@ Merged `semaraugusto/p11-14` (456366c, no conflicts: `main` had not moved) and t
   regex strategy: needs the overlapping PikeVM search (not planned).
 - Stubs: none. Performance notes: globset line updated.
 - Next: **P12.12** (measure a DFA for patterns with no selective literal), then P12.13.
+
+### Session 147: 2026-11-22: P12.12 No selective literal: measure a DFA before choosing one
+
+- Picked P12.12 (first `[ ]` in file order). An experiment: no port code changed.
+- Did:
+  - `tools/dfaprobe/DfaProbe.lean` (new Lake target `dfa_probe`, not a default target; `lake build
+    dfa_probe`; usage in its header): for each pattern, rg's limits (`dfa_size_limit` 1 MiB / 4
+    forward and / 2 reverse as `meta/wrappers.rs` does, 1,000 NFA states), the NFA state count,
+    the dense forward and reverse DFA (states, bytes, build time), the distinct states a scan of
+    the file visits, and a forward half search from each match end with the DFA and with the
+    PikeVM (`Meta.Regex.searchHalfWith`), asserting the same matches and checksum. `-u` removes the
+    size limits. `\s` is written `[\s--\n]`: rg's matcher removes `\n` from it.
+  - Read `meta/wrappers.rs` for what a `Core` with a DFA needs (hybrid first, then dense, then
+    the PikeVM on a give-up or quit), not `hybrid/` line by line.
+  - DECISIONS.md PR-11 (proposed): port the lazy DFA, forward then reverse; PLAN.md P12.12 marked
+    done, PORT_MAP.md's `hybrid/` row; Performance note.
+- Measured (`one.txt`, 15.6 MB, binary of this tree; seconds): see the table in PR-11. Summary:
+  | Pattern | NFA states | Dense DFA, rg's limits | Dense forward (build) | States visited | DFA | PikeVM |
+  |---|---|---|---|---|---|---|
+  | five words `\w{5}\s+...` | 7,945 | gives up | 15,897 states, 8.1 MB (2.0 s) | 77 | 0.43 | 2.74 |
+  | `\w+\s+Error\s+\w+` | 660 | gives up | 1,365 states, 0.7 MB (0.16 s) | - | 0.45 | 2.13 |
+  | `\p{Greek}` | 25 | 49 states, 12.6 KB | same | 7 | 0.45 | 1.40 |
+  | `[A-Z]+Error` | 10 | 17 states, 1.2 KB | same | - | 0.48 | 1.45 |
+  Reverse dense DFA of the five-word shape: 13,115 states, 6.7 MB, 11 s to build. Non-ASCII: 57 of
+  817 tree files and `one.txt` hold bytes at or above 0x80, where a Unicode `\b` DFA quits (only
+  patterns with `\b` or `-w`; none of the four above has one).
+- Tests (final tree):
+  - `lake build`: `Build completed successfully (394 jobs).` (`dfa_probe` is built apart: 113 jobs.)
+  - `lake test`: exit 0, 52 suites, 473,212 passed, 0 failed, 3,083 skipped (summed from the
+    printed lines; unchanged from session 146).
+  - `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, then
+    `difftest: 2730 passed, 0 failed`.
+  - `scripts/lint.sh`: `lint: ok`.
+- Open problems: PR-11 needs the user's answer (A recommended, 4 to 6 sessions). The Lean DFA
+  loop (28 ns a byte) caps the gain whatever DFA is chosen; not planned.
+- Stubs: none. Performance notes: "No selective literal" added.
+- Next: **P12.13** (the parent-matcher cache). After it nothing in Phase 12 is left unless PR-11
+  is accepted.
