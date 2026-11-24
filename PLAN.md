@@ -5599,7 +5599,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
 - Done when: `prefixIds_spec` and `suffixIds_spec` are proved as printed, with axiom guards; the
   check is in `automata-prefilter`; `lake build`, `lake test`, `scripts/lint.sh` pass.
 
-### P13.6 `[ ]` The skip scan: definitions and tests (not used yet)
+### P13.6 `[x]` The skip scan: definitions and tests (not used yet)
 - Depends on: P13.2 (it amends CLAUDE.md, which until then allows no lemma in a port module).
   No theorem about the scan here; P13.7 proves it, P13.8 switches it on.
 - A faster multi-needle scan that is not Rust's (Rust has Teddy, which is SIMD and out of

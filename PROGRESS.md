@@ -9795,3 +9795,44 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   is not slower on any case: the gate holds (the code is the same; the first run's difference was noise).
 - Port definitions changed: `idsWhere` (public). Stubs: none. PORT_MAP.md: the `packed/rabinkarp.rs` row notes it. PLAN.md: P13.5 `[x]`.
 - Next: **P13.6** (the skip scan: definitions and tests). Open questions unchanged.
+
+### Session 165: 2026-11-23: P13.6 The skip scan: definitions and tests (not used yet)
+
+- Task P13.6, done as a dispatched worker (Orca), by `claude-sonnet-5-5`. Starting commit `4833036`. Base binary
+  `/home/semar/.cache/leangrep-baselines/phase13-orca/leangrep-4833036`, sha256
+  `837725b52097c1c9fad9c15928cc514280e84691fc05c3871cc9be2eb8b263e8` (checked).
+- **Port change (the only one).** `Leangrep/AhoCorasick/Packed/RabinKarp.lean`: `import Leangrep.RegexSyntax.Rank`, and after `findAt` the
+  printed block, spliced from PLAN.md by script (not retyped): `toNat_succ_of_lt` (private), `Skip`, `offsetSet`, `offsetGroups`,
+  `offsetCost`, `Skip.new`, `scanSet`, `checkGroup`, `candidate`, `findSkipFrom`, `findAtSkip`, every doc comment and the
+  `decreasing_by` comment included. It compiled as printed (no error, no change of meaning); all total, no `partial`. The only new
+  warning is the expected `unusedVariables` one for `hj` (used only in `decreasing_by`). Module header says `Skip` and `findAtSkip`
+  are not Rust's (Teddy is SIMD and out of scope, A-24) and that nothing calls them until P13.8.
+- **Tests** (`Tests/AutomataPrefilter.lean`; helpers `skipWFFields` = the six fields of `SkipWF` as a `Bool` naming the first that fails,
+  `skipAgrees` = `findAtSkip` with the table as built and with `byHash` forced each way against `findAt`):
+  - `skipExhaustive`: 759 sets (14 + 196 + every fifth of 2,744 = 549) × 255 haystacks (0 to 7 bytes) × `pos`, `stop` in 0..9; per set one
+    check for the fields, one for `byHash := true`, one for `byHash := false`: 2,277 checks.
+  - the 12,000 fixed-seed cases of `rabinKarp`: one more check each (skip scan, three table variants, and the fields): 12,000.
+  - `rabinKarpLong`: per needle set (13 lengths × 300) one fields check = 3,900, and per comparison (6 per set) one skip check = 23,400.
+  - `Skip.new` is `some` for 64 needles and `none` for 65 (+ the fields on the 64): 3.
+  - `skipBenchSets`: the fields on tables of the benchmark's patterns, **reconstructed through the regex builder** (so the needles are the
+    prefilter's own): `(?i)Utf8Sequences`, the 4-way alternation and its `-i` form, `fn|fo|fi` and its `-i` form, `the|and` and its `-i`
+    form, plus the two 60-byte needles of P13.8's `one_needles_long` built directly: 8 tables. Plain `Utf8Sequences` is `memmem` (not
+    Rabin-Karp), so it is not counted; the test prints that.
+  - `lake test -- automata-prefilter`: `82320 passed, 0 failed, 0 skipped` (40,732 before: **+41,588** = 2,277 + 12,000 + 3,900 + 23,400 + 3
+    + 8). No mismatch: the session-158 claim (0 mismatches) holds on the port.
+- **The four commands:** `lake build`: `Build completed successfully (424 jobs).` `lake test`: exit 0, 74 suite lines, summed 631,428
+  passed, 0 failed, 25,968 skipped (589,840 + 41,588; skips unchanged). `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- **Binary and benchmark** (nothing calls the new code; for this task only the `ok` column is the condition). The binary changed:
+  base `837725b5…` to new `67202ab98bd4c2f64e040980c1990d45d859502daf263435530e6a21fdb9ea08` (new code linked). `scripts/bench.sh -n 3
+  one_literal_casei one_alternate`, best of three, ms, every case `ok`; load average 2.7 (`uptime` 23:40:16 new, 23:40:17 base):
+
+  | case | base | new |
+  |---|---|---|
+  | one_literal_casei | 93 | 92 |
+  | one_alternate | 99 | 98 |
+  | one_alternate_casei (extra, listed by the script) | 122 | 120 |
+
+- Port definitions changed: none existing; added `Skip` and its functions (unused). Stubs: none. PORT_MAP.md: the `packed/rabinkarp.rs`
+  row notes the skip scan. PLAN.md: P13.6 `[x]`.
+- Next: **P13.7** (the skip scan equals `findAt`). Open questions unchanged.

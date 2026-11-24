@@ -249,6 +249,30 @@ def naiveFind (needles : Array ByteArray) (hay : ByteArray) (pos stop : Nat) : O
         return some (id, s, s + n.size)
   return none
 
+/-- P13.6: the fields of `SkipWF` (P13.7 prints it) as a `Bool`, on a skip table built from the
+needles `pats`. Names the first field that fails. -/
+def skipWFFields (rk : RabinKarp) (pats : Array ByteArray) (s : RabinKarp.Skip) : Option String := Id.run do
+  if !decide (s.k < rk.hashLen) then return some "k_lt"
+  for b in [0:256] do
+    let has := pats.any fun p => p[s.k]!.toNat == b
+    if (s.set[b]! != 0) != has then return some "set_iff"
+  if s.groups.size != 256 then return some "groups_size"
+  for id in [0:pats.size] do
+    if !(s.groups[(pats[id]![s.k]!).toNat]!.toList.contains id) then return some "mem_group"
+  for b in [0:256] do
+    let g := s.groups[b]!
+    for id in g do
+      if !(decide (id < pats.size) && (pats[id]![s.k]!).toNat == b) then return some "group_sound"
+    if !decide (g.toList.Pairwise (· < ·)) then return some "group_sorted"
+  return none
+
+/-- P13.6: `findAtSkip` against `findAt`, with the table as `Skip.new` built it and with `byHash`
+forced each way. -/
+def skipAgrees (rk : RabinKarp) (sk : RabinKarp.Skip) (hay : ByteArray) (pos stop : Nat) : Bool :=
+  let want := rk.findAt hay pos stop
+  [sk, { sk with byHash := true }, { sk with byHash := false }].all fun s =>
+    rk.findAtSkip s hay pos stop == want
+
 def rabinKarp : TestM Unit := do
   let mut g : Rng := { state := 0xAB1E }
   let mut cases := 0
@@ -303,11 +327,29 @@ def rabinKarp : TestM Unit := do
           s!"{needles.map (·.data)} on {hay.data} [{s}, {e}): got {got} / {gotAt}, want {want} / {wantAt}"
       else modify fun c => { c with failed := c.failed + 1 }
     else pass
+    -- P13.6: the skip scan, and its table's fields.
+    match RabinKarp.Skip.new rk with
+    | none => fail "automata-prefilter/skip/new" s!"none on {needles.map (·.data)}"
+    | some sk =>
+      if skipAgrees rk sk hay s e && (skipWFFields rk needles sk).isNone then pass
+      else
+        fail "automata-prefilter/skip"
+          s!"{needles.map (·.data)} on {hay.data} [{s}, {e}): {skipWFFields rk needles sk}, want {want}"
   check "automata-prefilter/rabin-karp/count" (cases ≥ 10000) s!"{cases} cases"
   check "automata-prefilter/rabin-karp/hits" (hits ≥ 3000) s!"{hits} cases with a match"
   check "automata-prefilter/rabin-karp/sharing" (sharing ≥ 2000) s!"{sharing} cases with a needle inside another"
   checkEq "automata-prefilter/rabin-karp/new/none"
     ((RabinKarp.new #[]).isNone, (RabinKarp.new #["a".toUTF8, ByteArray.empty]).isNone) (true, true)
+  -- P13.6: the skip table exists for 64 needles and not for 65.
+  let many (n : Nat) : Array ByteArray := (Array.range n).map fun i =>
+    ByteArray.mk #[0x61 + (i / 8).toUInt8, 0x61 + (i % 8).toUInt8]
+  checkEq "automata-prefilter/skip/new/64"
+    ((RabinKarp.new (many 64)).bind RabinKarp.Skip.new |>.isSome) true
+  checkEq "automata-prefilter/skip/new/65"
+    ((RabinKarp.new (many 65)).bind RabinKarp.Skip.new |>.isNone) true
+  match (RabinKarp.new (many 64)).bind fun rk => (RabinKarp.Skip.new rk).map (rk, ·) with
+  | some (rk, sk) => checkEq "automata-prefilter/skip/new/64/wf" (skipWFFields rk (many 64) sk) none
+  | none => fail "automata-prefilter/skip/new/64/wf" "no table"
 
 /-- Long windows (P13.1): the hash window is the shortest needle's length, and from 65 bytes it is
 longer than a `UInt64` has bits, where `hash2pow` was wrong until P13.1. One check per comparison. -/
@@ -332,6 +374,10 @@ def rabinKarpLong : TestM Unit := do
         decoy := decoy.push (0x61 + c.toUInt8)
       let needles := #[hay.extract p1 (p1 + L + x), decoy, hay.extract p2 (p2 + L)]
       let some rk := RabinKarp.new needles | fail "automata-prefilter/rabin-karp/long/new" s!"L={L}"; continue
+      let some sk := RabinKarp.Skip.new rk | fail "automata-prefilter/skip/long/new" s!"L={L}"; continue
+      match skipWFFields rk needles sk with
+      | none => pass
+      | some f => fail "automata-prefilter/skip/long/wf" s!"L={L}: {f}"
       for (s, e) in [(0, 400), (1, 400), (p2, 400), (0, p1 + L), (7, 390), (p1 + 1, 1000)] do
         let want := naiveFind needles hay s e
         let got := (rk.findAt hay s e).map fun m => (m.id, m.start, m.stop)
@@ -339,6 +385,12 @@ def rabinKarpLong : TestM Unit := do
         else if shown < 10 then
           shown := shown + 1
           fail "automata-prefilter/rabin-karp/long" s!"L={L} [{s}, {e}): got {got}, want {want}"
+        else modify fun c => { c with failed := c.failed + 1 }
+        -- P13.6: the skip scan (`byHash` false from a window of 9; both ways here).
+        if skipAgrees rk sk hay s e then pass
+        else if shown < 10 then
+          shown := shown + 1
+          fail "automata-prefilter/skip/long" s!"L={L} [{s}, {e}): {(rk.findAtSkip sk hay s e).map (·.id)}, want {want}"
         else modify fun c => { c with failed := c.failed + 1 }
 
 /-- The decidable fields of `WF` (`LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, P13.3) on a
@@ -471,12 +523,98 @@ def rabinKarpExhaustive : TestM Unit := do
         if k % 7 == 0 then exhaustiveCheck #[x, y, z] hays
         k := k + 1
 
+/-- One needle set of `skipExhaustive`: the table's fields, then `findAtSkip` with `byHash` true and
+with `byHash` false against `findAt` on every haystack, `pos` and `stop` in 0..9. One check for the
+fields and one per way. -/
+def skipExhaustiveCheck (needles : Array ByteArray) (hays : Array ByteArray) : TestM Unit := do
+  let some rk := RabinKarp.new needles
+    | fail "automata-prefilter/skip/exhaustive/new" s!"none on {needles.map (·.data)}"; return
+  let some sk := RabinKarp.Skip.new rk
+    | fail "automata-prefilter/skip/exhaustive/skip" s!"none on {needles.map (·.data)}"; return
+  match skipWFFields rk needles sk with
+  | none => pass
+  | some f => fail "automata-prefilter/skip/exhaustive/wf" s!"{f} on {needles.map (·.data)}"
+  for byHash in [true, false] do
+    let s := { sk with byHash }
+    let mut bad : Option String := none
+    for hay in hays do
+      for pos in [0:10] do
+        for stop in [0:10] do
+          if bad.isNone && rk.findAtSkip s hay pos stop != rk.findAt hay pos stop then
+            bad := some s!"on {hay.data} [{pos}, {stop}): got {(rk.findAtSkip s hay pos stop).map (·.id)}, want {(rk.findAt hay pos stop).map (·.id)}"
+    match bad with
+    | none => pass
+    | some m => fail "automata-prefilter/skip/exhaustive" s!"byHash={byHash}, {needles.map (·.data)} {m}"
+
+/-- P13.6: every set of one or two needles of 1 to 3 bytes over `a` and `b` and every fifth set of
+three (759 sets), every haystack of 0 to 7 bytes (255), every `pos` and `stop` in 0..9. -/
+def skipExhaustive : TestM Unit := do
+  let words (maxLen : Nat) : Array ByteArray := Id.run do
+    let mut all : Array ByteArray := #[]
+    for len in [0:maxLen + 1] do
+      for bits in [0:2 ^ len] do
+        all := all.push (ByteArray.mk ((Array.range len).map fun i => (0x61 + (bits >>> i) % 2).toUInt8))
+    return all
+  let hays := words 7
+  let all := (words 3).filter (·.size > 0)
+  for x in all do skipExhaustiveCheck #[x] hays
+  for x in all do
+    for y in all do skipExhaustiveCheck #[x, y] hays
+  let mut k := 0
+  for x in all do
+    for y in all do
+      for z in all do
+        if k % 5 == 0 then skipExhaustiveCheck #[x, y, z] hays
+        k := k + 1
+
+/-- P13.6: the fields of `SkipWF` on the skip tables of the benchmark's patterns (`scripts/bench.sh`:
+`lit`, `alt` and their `-i` forms, the `-i` dense controls of P13.8, `-i` of `the|and`), built through
+the regex builder, so that the needles are the ones the prefilter gets; and on the two 60-byte
+needles of `one_needles_long` (P13.8), which are built directly. Where the builder gives no
+Rabin-Karp prefilter the check says so and does not count it. -/
+def skipBenchSets : TestM Unit := do
+  let lit := "Utf8Sequences"
+  let alt := "Utf8Sequences|LookMatcher|ByteClasses|SparseSet"
+  let mut tables := 0
+  for pat in [lit, s!"(?i){lit}", alt, s!"(?i){alt}", "fn|fo|fi", "(?i)fn|fo|fi", "the|and", "(?i)the|and"] do
+    match build #[pat] with
+    | .error e => fail "automata-prefilter/skip/bench" s!"{pat}: {e}"
+    | .ok re =>
+      let ch : Option Choice := match re.strat with
+        | .pre p => some p.pre
+        | .core c => c.pre.map (·.pre)
+      match ch with
+      | some (.rabinKarp rk) =>
+        tables := tables + 1
+        match RabinKarp.Skip.new rk with
+        | none => fail "automata-prefilter/skip/bench" s!"{pat}: no table"
+        | some sk =>
+          match skipWFFields rk rk.patterns sk with
+          | none => pass
+          | some f => fail "automata-prefilter/skip/bench" s!"{pat}: {f}"
+      | other => IO.println s!"  skip/bench: {pat} gives {choiceName other}, not counted"
+  let e60 := ByteArray.mk (Array.replicate 60 0x65)
+  let sp60 := ByteArray.mk (Array.replicate 60 0x20)
+  match RabinKarp.new #[e60, sp60] with
+  | none => fail "automata-prefilter/skip/bench/long" "no searcher"
+  | some rk =>
+    match RabinKarp.Skip.new rk with
+    | none => fail "automata-prefilter/skip/bench/long" "no table"
+    | some sk =>
+      tables := tables + 1
+      match skipWFFields rk rk.patterns sk with
+      | none => pass
+      | some f => fail "automata-prefilter/skip/bench/long" f
+  IO.println s!"  skip/bench: {tables} tables checked"
+
 def run : TestM Unit := do
   choices
   rabinKarp
   rabinKarpLong
   rabinKarpWF
   rabinKarpExhaustive
+  skipExhaustive
+  skipBenchSets
   strategies
   sizeLimits
   compare
