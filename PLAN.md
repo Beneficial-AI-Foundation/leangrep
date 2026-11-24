@@ -9203,7 +9203,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when: `memB_caseFoldSimple` is proved as printed, with its axiom guard; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); nothing under
   `Leangrep/` changes.
 
-### P13.41 `[ ]` `Utf8Sequences.next` and `toArray` total (the port change: a weight on the range stack)
+### P13.41 `[x]` `Utf8Sequences.next` and `toArray` total (the port change: a weight on the range stack)
 - Depends on: P13.16 (the suite `syntax-utf8` checks of session 184). Independent of P13.33 to P13.40.
 - Written in session 184. `Utf8Sequences.next` and `toArray.go` are `partial def`s: Lean gives no equation for them, so
   nothing can be proved about the sequences until they are total. **The measure of P13.16's first text was wrong** (`4 *
@@ -9376,6 +9376,15 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
      (not `unfold`: Proof patterns), `split` on each `match`/`if`; each recursive call is the induction hypothesis (the result of
      the recursive `next` is the result of this one) with the weight lemma, and each of the two `some (.., rest)` returns is
      `stackWeight rest.rangeStack < stackWeight self.rangeStack` since `rest` is the pop of a range of weight at least 1.
+- Done in session 190 (one session, no split; PROGRESS.md has the numbers). The printed text went in as printed, with these differences: `hs` and `hl`
+  of `weight_lengthSplit` and `weight_continuation` that the proofs do not use are `_hs`, `_hl` (the build must stay at one warning), and `next`'s
+  `hb`, `hs`, `hv`, `hc` are `_hb`, `_hs`, `_hv`, `_hc`. The twelve mask facts are not twelve lemmas of the port: they are four `private` lemmas generic in the
+  mask (`le_or_mask`, `or_mask_lt`, `and_mask_le`, `lt_and_mask`, each taking `m`, `k` and `m.toNat = 2 ^ k - 1`) over three `Nat` lemmas (`and_notMask`, `or_mask`,
+  `testBit_notMask`, by `Nat.testBit` extensionality; `Nat.and_two_pow_sub_one_eq_mod` alone does not give `x &&& ~~~m`) and one arithmetic lemma (`arith`), used at
+  `k = 6 * i` for `i` in 1, 2, 3. They are proved by hand with the three standard axioms only; `LeangrepProofs/BitMask.lean` is unchanged (P13.21 still replaces
+  `or_mask_lt` there, and can copy these). Helper lemmas besides the printed ones: `stackWeight_push`, `stackWeight_pop`, `stackWeight_lt_pop`, `stackWeight_lt_two`,
+  `ScalarRange.one_le_weight`, `weight_of_le`, `maxScalarValue_le`, `toNat_add_one`, `toNat_sub_one`. `decreasing_by` is four bullets, each `stackWeight_lt_two` or
+  `stackWeight_lt_pop` with a weight fact; `next_weight_lt` is `Nat.strongRecOn` on the weight, `rw [next] at h`, `split at h`, `refine Nat.lt_trans (ih ..)`.
 - Benchmark gate (rule 7): `start_unicode start_unicode_casei start_literal tree_unicode_word tree_unicode_greek one_unicode_boundary` (the cases that build Unicode
   classes); base binary: copy `.lake/build/bin/leangrep` before editing. The base case is not measured in session 184: the code printed above was
   compiled, not benchmarked.
@@ -9560,7 +9569,8 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
     (hxy : x ≤ y) : (x ||| 0x3F) < y`; its guard lists `or_mask_lt._native.bv_decide.ax_1_5`, and every theorem that uses
     it lists that axiom too. P13.41a (or P13.41) proves twelve mask facts by hand, `or_mask_lt_6` among them (the same statement as
     `or_mask_lt`, masks `0xFFF` and `0x3FFFF` for the other eleven), in this file: this task replaces `or_mask_lt` by `or_mask_lt_6` and
-    brings every guard that lists its axiom back to the three.
+    brings every guard that lists its axiom back to the three. (Session 190: P13.41 was not split; it proved the facts in the port, generically in the mask, as `private`
+    lemmas of `Leangrep/RegexSyntax/Utf8.lean` (see its "Done in session 190"), and nothing was added to `BitMask.lean`: copy them from there.)
 - Do: prove each without `bv_decide`. The masks are `2^k - 1` for `k` in 6, 12, 18, so `x &&& m`
   is `x % 2^k`, `x &&& ~~~m` is `x - x % 2^k` and `x ||| m` is `x - x % 2^k + (2^k - 1)`: move
   to `Nat` with `UInt32.toNat_and`, `UInt32.toNat_or` and their like, use

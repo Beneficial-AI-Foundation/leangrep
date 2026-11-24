@@ -10772,3 +10772,51 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   `scripts/lint.sh`: `lint: ok`.
 - Stubs: none. Performance notes: none. PLAN.md: P13.39 `[x]`. PORT_MAP.md: unchanged (not in this task's permitted edits; the interval row is still `done`).
 - Next: P13.41 to P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.
+
+## Session 190: P13.41 `Utf8Sequences.next` and `toArray` total (the port change: a weight on the range stack)
+
+- Task: P13.41 (starting commit `0ff80af`), one session, not split. Port change in `Leangrep/RegexSyntax/Utf8.lean` only; tests in `Tests/SyntaxUtf8.lean`.
+  Base binary `leangrep-20abe35` sha256 `99acfb1d5617a807cdba03db883b194d47a528c8b1bcbdd2d05a8b805122418f` (checked equal to `.lake/build/bin/leangrep` at
+  `0ff80af` before editing); new binary sha256 `cca58d3c948bfdae7b3084916730a76d65af47cefb98723550a4ef666102a63c`.
+- Run first (rule 3), on the unchanged port: `lake test -- syntax-utf8`: `weight: split children weigh less than r: 3306 runs, 0 failures`,
+  `length-split children ...: 1562 runs, 0 failures`, `continuation-split children ...: 882 runs, 0 failures`, `next yields a stack that weighs less: 2928 runs,
+  0 failures`, `weight of the first text ...: 3306 runs, 16 failures` (expected), `syntax-utf8: 513 passed, 0 failed, 0 skipped`. The same lines and count after the change.
+- Port change, as printed in PLAN.md: `private` removed from `splitContinuation`; `ScalarRange.weight` and `stackWeight` before `structure Utf8Sequences`; `next` and
+  `toArray` are total (`termination_by stackWeight ..`, no `partial`, no `sorry`); `next_weight_lt` and `weight_split`, `weight_lengthSplit`, `weight_continuation` are
+  `private` lemmas proved in the file; the module header says what `next` does now. The four `decreasing_by` goals are four bullets, `stackWeight_lt_two` (three goals) and
+  `stackWeight_lt_pop` (the skip of an empty range), each with a weight fact. Differences from the printed text, all renames of hypotheses the proofs do not use (one
+  warning only): `_hs`, `_hl` in `weight_lengthSplit`/`weight_continuation`; `_hb`, `_hs`, `_hv`, `_hc` in `next` (used under those names in `decreasing_by`).
+- The mask facts, by hand (P13.21's recipe, with one change): `Nat.and_two_pow_sub_one_eq_mod` gives `x &&& m` but not `x &&& ~~~m`, so `and_notMask`
+  (`x &&& (2^32 - 1 - (2^k - 1)) = 2^k * (x / 2^k)`) and `or_mask` (`x ||| (2^k - 1) = 2^k * (x / 2^k) + (2^k - 1)`) are proved by `Nat.eq_of_testBit_eq`
+  (`Nat.testBit_two_pow_mul`, `Nat.testBit_two_pow_mul_add`, `Nat.testBit_two_pow_sub_one`, `Nat.testBit_div_two_pow`, `testBit_notMask` for the mask's bits). `arith`
+  (`omega` with `a * (x / a)` as an atom, from `Nat.div_add_mod`, `Nat.div_le_div_right`, `Nat.mul_le_mul_left`) says that different high parts give
+  `x - x % a + (a - 1) < y` and `x < y - y % a`. Four `private` `UInt32` lemmas generic in the mask (`le_or_mask`, `or_mask_lt`, `and_mask_le`, `lt_and_mask`, taking `m`
+  with `m.toNat = 2 ^ k - 1`) replace the twelve instances; `weight_continuation` uses them at `k = 6 * i`, `i` in 1, 2, 3 (`decide` for `m.toNat`). In a scratch file the
+  twelve instances (`0x3F`, `0xFFF`, `0x3FFFF`) of the four, as printed in PLAN.md, were checked from the same lemmas (axioms: `[propext, Classical.choice, Quot.sound]`);
+  they are not in the repo: `LeangrepProofs/BitMask.lean` is unchanged (P13.21 can copy the lemmas from `Utf8.lean`). Other snags: `set -- $p` in the Bash tool (zsh)
+  does not split words; `Nat.strong_induction_on` is Mathlib's (core: `Nat.strongRecOn`); `refine ih _ ?_ ..` fixes `m := n` by unification, so the induction step
+  is `refine Nat.lt_trans (ih _ ?_ _ _ _ h rfl) ?_` followed by `all_goals` on the two identical goals; `omega` does not see that `{start := a.start, end := a.end}.weight`
+  is `a.weight` (the `rfl` equalities `e1`, `e2`, or `exact` of the helper, settle it); `simp` rewrites `toNat` of `&&&`/`|||` inside a goal, so the weights of the two
+  parts of the continuation split are rewritten by `weight_of_le` first.
+- Tests: `Tests/SyntaxUtf8.lean` has no `rangeWeight`, `stackWeight` or `splitContinuationCopy`; its weight checks use the port's `ScalarRange.weight`, `stackWeight`,
+  `Utf8Sequences.splitContinuation` (`rangeWeightFirstText` stays: it is the failing first text).
+- After: `lake build` 432 jobs, one `warning:` (the known `hj`); `lake test` 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped (as before);
+  `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`; `scripts/lint.sh`: `lint: ok`.
+- Benchmark gate (rule 7): `bench.sh -n 5 -t 300 start_unicode start_unicode_casei start_literal tree_unicode_word tree_unicode_greek one_unicode_boundary`, base
+  then new, serially, nothing else of mine running. `uptime` before base: `07:26:23 up 4 days, 10:54, 1 user, load average: 1,25, 1,25, 1,11`; before new:
+  `07:26:30 up 4 days, 10:54, 1 user, load average: 1,31, 1,26, 1,12` (the base run took about as long as the new one; both runs `output ok` in every case).
+  Best of five, ms (leangrep):
+
+  | case | base | new | change |
+  |---|---|---|---|
+  | start_unicode | 57 | 57 | 0% |
+  | start_unicode_casei | 58 | 57 | -1.7% |
+  | start_literal | 8 | 7 | -12.5% (1 ms, the clock's resolution) |
+  | tree_unicode_word | 55 | 54 | -1.8% |
+  | tree_unicode_greek | 77 | 79 | +2.6% |
+  | one_unicode_boundary | 661 | 645 | -2.4% |
+
+  No case is more than 8% slower, so no paired batches were run. (The tree label in `bench.sh`'s header, `0ff80af+changes`, is the same for both runs.)
+- Stubs: none. Performance notes: none. PLAN.md: P13.41 `[x]` with a "Done in session 190" bullet; P13.21's list notes where the mask facts are. PORT_MAP.md: the
+  `utf8.rs` row (regex-syntax) notes `next` and `toArray` total.
+- Next: P13.42 to P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.

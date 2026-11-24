@@ -281,16 +281,9 @@ def printedClasses : TestM Unit := do
 
 /-! #### Run first for the tasks that follow P13.16 (UTF-8 sequences)
 
-The statements the tasks after P13.16 print about `next` (its termination weight, the shape of
-what it yields, the first and last sequence of a range) are run here before they are proved. -/
-
-/-- PLAN.md's weight of one range of the stack: `4 * size - 1` for a range with `start ≤ end`
-(`size` counted in `u32` values), 3 for an empty range that `split` still splits, 1 for any other. -/
-def rangeWeight (r : ScalarRange) : Nat :=
-  if r.start ≤ r.end then 4 * (r.end.toNat - r.start.toNat + 1) - 1
-  else if r.split.isSome then 3 else 1
-
-def stackWeight (st : Array ScalarRange) : Nat := (st.toList.map rangeWeight).sum
+The statements the tasks after P13.16 print about `next` (its termination weight, which is the
+port's `ScalarRange.weight` and `stackWeight` since P13.41, the shape of what it yields, the first
+and last sequence of a range) are run here before they are proved. -/
 
 /-- The sequence is single bytes, then one range, then `[80-BF]`s: what `next` yields. -/
 def shape (s : Utf8Sequence) : Bool :=
@@ -299,19 +292,6 @@ def shape (s : Utf8Sequence) : Bool :=
     (List.range k).all (fun j => rs[j]!.start == rs[j]!.end) &&
       (List.range rs.size).all (fun j => k ≥ j || (rs[j]!.start == 0x80 && rs[j]!.end == 0xBF)) &&
       rs[k]!.start ≤ rs[k]!.end
-
-/-- A copy of the port's `private` `Utf8Sequences.splitContinuation` (the task that makes `next` total
-removes its `private` and this copy with it). -/
-def splitContinuationCopy (r : ScalarRange) : Option (ScalarRange × ScalarRange) :=
-  (List.range' 1 (MAX_UTF8_BYTES - 1)).findSome? fun i =>
-    let m : UInt32 := ((1 : UInt32) <<< (6 * i).toUInt32) - 1
-    if (r.start &&& ~~~m) != (r.end &&& ~~~m) then
-      if (r.start &&& m) != 0 then
-        some (⟨(r.start ||| m) + 1, r.end⟩, { r with «end» := r.start ||| m })
-      else if (r.end &&& m) != m then
-        some (⟨r.end &&& ~~~m, r.end⟩, { r with «end» := (r.end &&& ~~~m) - 1 })
-      else none
-    else none
 
 /-- The first text of PLAN.md P13.16 gave every empty range weight 1; that fails for an empty range
 `split` still splits (both children are empty too, weight 2 against 1). -/
@@ -338,7 +318,7 @@ def weightAndShape : TestM Unit := do
     let msg := fun (_ : Unit) => s!"[{hex r.start.toNat},{hex r.end.toNat}]"
     match r.split with
     | some (r1, r2) =>
-      w1 := w1.add true (rangeWeight r1 + rangeWeight r2 < rangeWeight r) msg
+      w1 := w1.add true (r1.weight + r2.weight < r.weight) msg
       w0 := w0.add true (rangeWeightFirstText r1 + rangeWeightFirstText r2 < rangeWeightFirstText r) msg
     | none => pure ()
     if r.isValid && r.split.isNone then
@@ -347,10 +327,10 @@ def weightAndShape : TestM Unit := do
           r.start ≤ max && max < r.end) with
       | some i =>
         let max := maxScalarValue i
-        w3 := w3.add true (rangeWeight ⟨max + 1, r.end⟩ + rangeWeight ⟨r.start, max⟩ < rangeWeight r) msg
+        w3 := w3.add true ((⟨max + 1, r.end⟩ : ScalarRange).weight + (⟨r.start, max⟩ : ScalarRange).weight < r.weight) msg
       | none =>
-        match splitContinuationCopy r with
-        | some (p, n) => w4 := w4.add true (rangeWeight p + rangeWeight n < rangeWeight r) msg
+        match Utf8Sequences.splitContinuation r with
+        | some (p, n) => w4 := w4.add true (p.weight + n.weight < r.weight) msg
         | none => pure ()
   -- `next` on stacks of one to three ranges, valid chars as ends (a larger `u32` makes `encode` panic)
   for _ in [0:4000] do
