@@ -64,7 +64,9 @@ Also:
   say when to start branching (D-019). Exception (A-16): in a parallel run the coordinator
   gives each implementer a git worktree on its own branch; commit on that branch, and follow
   the PLAN.md "Parallelism" section of your tasks ("P11.9a to P11.13", or "P11.14 and P11.15")
-  for the files several tasks share.
+  for the files several tasks share. Exception (A-29): each of the steps P18.2 to P18.6 of PLAN.md
+  Phase 18 is built in its own worktree on its own branch and merged into `main` only if it is
+  faster (Phase 18 rules 4 to 6); P18.1 goes to `main` directly.
 
 ## Build and test
 
@@ -77,6 +79,7 @@ Run from the repository root.
 | `scripts/difftest.sh [-v] [FILE...]` | Runs rg and `leangrep` on the same cases and compares. Default: `scripts/difftest-selftest.sh`, then all of `testdata/diff/*.sh`. |
 | `scripts/lint.sh` | Checks rules 3 and the pure-core fence. Must print `lint: ok`. |
 | `scripts/bench.sh [-n RUNS] [-t SECS] [-p \| -P N] [CASE...]` | Times rg and `leangrep` on a fixed corpus, checking every run's output; `-p` profiles, `-P N` sums N profiled runs (TESTING.md section 6). Not a test; Phase 12 records its numbers. |
+| `python3 -I scripts/mean-table.py BASE.txt NEW.txt [BASE_LABEL NEW_LABEL]` | Prints the table of means of two `scripts/bench.sh -g -n N` outputs, with geometric means over all cases and over the first 47 (TESTING.md section 6; PLAN.md Phase 18 rule 6). Not a test. |
 | `python3 -I scripts/gen-regex-testdata.py` | Regenerates `testdata/regex/` from `reference/`. Only when the reference changes. |
 | `python3 -I scripts/gen-unicode-tables.py` | Regenerates `Leangrep/RegexSyntax/UnicodeTables/` from `reference/` and stamps their hash into `UnicodeTables.lean` (Lake does not track `include_str` files). |
 | `scripts/gen-golden.sh [NAME...]` | Rebuilds `tools/oracle` and regenerates `testdata/golden/`. Only when the reference or a corpus changes. |
@@ -108,7 +111,7 @@ tools/oracle/            Rust helper that produces golden data (TESTING.md secti
 scripts/                 fetch-reference, difftest-selftest, gen-regex-testdata, gen-unicode-tables, gen-golden, syntax-corpus,
                          unicode-class-corpus, glob-corpus, sparse-dfa-corpus, dfa-search-corpus,
                          grapheme-corpus, utf16-corpus, gen-dfa-testdata, gen-bstr-fsm, difftest, lint,
-                         bench
+                         bench, mean-table
 reference/               Rust sources, read-only, not committed
 ```
 

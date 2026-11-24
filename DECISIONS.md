@@ -397,6 +397,11 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
   scan runs for more than 64 needles (`Skip.new` is `none`), and `matchAt` always. Same spans, so no
   decision above changes; `isFast` is still false. The skip scan is not Rust's (Rust uses Teddy).
 
+- **Amended in session 220 (A-29, PR-20).** The user chose to port Aho-Corasick: the automata rg's
+  regex engine uses (`util/prefilter/aho_corasick.rs`, `Pre::from_alternation_literals`), as the last
+  step of PLAN.md Phase 18 (P18.6), which the user plans before it is implemented. Until that step
+  is merged everything above stands: the automata and `from_alternation_literals` are skipped.
+
 ### D-014 Linux only, and the heuristics forced by the standard library
 
 Lean's `IO.FS.Metadata` has no device or inode number and its `FileType` has only `dir`,
@@ -477,6 +482,12 @@ a branch named `planning`, which was renamed to `main` after this answer.)
   such a run an implementer commits on the branch of its worktree (it still does not push or
   make other branches), and the coordinator merges into `main`; PLAN.md "Parallelism" says
   how. A session outside such a run still commits directly to `main`.
+
+- **Amended in session 220 (A-29, PR-20).** Each of the steps P18.2 to P18.6 of PLAN.md Phase 18 is
+  built in its own git worktree on its own branch, cut from the committed `main`, and is merged into
+  `main` only when its benchmark table shows a target case faster and no case slower (Phase 18
+  rules 4 to 6); otherwise nothing of it is merged and the branch is kept. Still no push. P18.1 and
+  every session outside those steps commit directly to `main`.
 
 ### D-020 No Mathlib, CsLib or Batteries in the port
 
@@ -1664,6 +1675,48 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     - **"Lets finish the proofs for now"** is read as: finish Phase 13's open tasks (the seven above); no new proof project is started.
     - Statuses: PR-19 "accepted, option A, A-28"; Q-29 moves to the answered line ("Q-29 as A-28"); the open questions are Q-19 only; numbering
       continues from Q-30.
+
+- **A-29 (PR-20; session 220, a planning session that ended in a question-by-question interview).** The user asked: "I want you to explore this
+  repo searching for opportunities that would increase performance, while proving theorems to say that the implementation is correct. Gather context
+  and get me around 3-5 possible ways to do so. You may use ripgrep, grep, and even papers as a reference." PR-20 has what was found and the five
+  candidates. Eleven questions followed, each with a recommendation; the user's words for each:
+  1. Engineering that no theorem makes faster (the sink and printer path), allowed if every rewritten function ships with a "new equals old"
+     theorem: "yes, the recommendation is good."
+  2. A semantics for the NFA with the PikeVM proved against it (candidate 5), kept out of this round: "yes lets keep it out of this round"
+  3. The search entry: variant A (remove the allocations, Rust's shape kept) as the step, variant B (a batched scan, an `Api` change) as a named
+     fallback if `one_every_line` is still above 5 times rg: "sure go with your recommendation"
+  4. Needle sets, the cheap route or Aho-Corasick (the recommendation was the cheap route): "lets port Aho-Corasick, make it the last step of this
+     round."
+  5. The two cheap needle items (a faster `verify`; no Rabin-Karp prefilter above 64 needles), still done, and early: "lets do both early as
+     recommended"
+  6. Seven new `scripts/bench.sh` cases before any port change, with the geometric mean reported over the 47 old cases and over all 54: "yes, lets
+     add them as bench cases"
+  7. The gate: Phase 13's rule 7 for each task, on all 54 cases; a gain required on a named target case or the change is undone; the full table
+     (mean of five, rg and GNU grep) shown after each step and at the end: "yes sounds good"
+  8. The order (bench cases; sink and printer; search entry; needle items; regex compile; Aho-Corasick): "yes the order is good"
+  9. What ends the round, the six steps or a speed target: "the six steps, but we should only include the step in the final code if it produces a
+     faster result"
+  10. How a step that is not faster stays out: each step on its own worktree branch, merged only if faster, all or nothing, the branch kept, the
+      numbers recorded on `main`: "your suggestion is good."
+  11. How the plan is written (the recommendation: PR-20 and the phase now with step 1 in exact text, and an opening task per step that prototypes
+      and then writes the step's tasks): "I like the now: part of the recommendation. but the "each opening task" will be different. I'll make a
+      proper plan for each using fable in other sessions and only then start the implementation"
+  - **My readings, not the user's words.**
+    - **PR-20 is accepted as answered above**, and planned as PLAN.md Phase 18. Its rules 1 to 8 are answers 1, 3, 7, 9 and 10 written out.
+    - **Answer 9 and answer 10 together** are Phase 18's rules 4 and 5: a task's port change that does not make a target case faster by more than
+      the 8% noise is undone, and a step reaches `main` only as a whole and only if it is faster. So a prerequisite that gains nothing alone (a
+      `partial def` made total, the Aho-Corasick port before it is used) is never on `main` without the speedup it serves. D-019 is amended for it.
+    - **Answer 4 reverses D-013 for Aho-Corasick** (amended there). Which automata are ported, and where the port is used, is for the user's plan
+      of P18.6.
+    - **Answer 11**: P18.1 is written in exact text and is the only task of the phase a session may take. P18.2 to P18.6 stand in PLAN.md as
+      briefs with no status marker (what was measured, the code, the theorem the rule asks for, what must keep compiling); the user plans each in
+      a session of its own, and a session that finds no `[ ]` task stops. "fable" is the model the user will plan with.
+    - **Not asked, and so unchanged**: the FFI policy (Phase 18 rule 9: no new C, no SIMD beyond A-26's `memchr` family), SCOPE.md, every `Api.lean`.
+    - **Mine, not asked in so many words**: `scripts/mean-table.py`. The tables of A-27 and A-28 were made with `mean_table.py`, a file outside
+      the repository. Answers 6 and 7 ask for that table after every step with two geometric means, so this session put the tool in the
+      repository and added the second line of means (the first 47 cases). It reproduces the last line of Phase 13's final table.
+    - Statuses: PR-20 "accepted, A-29; planned as PLAN.md Phase 18". No new open question; Q-19 is still the only one, and numbering continues
+      from Q-30.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -2887,3 +2940,84 @@ swap if the proof needs it", and A-27 accepted the swap for `IntervalSet.canonic
 **Session 212: the answer.** The user accepted option A (A-28) "as long as it doesn't mess with performance", and asked for the change to come last and for a
 before/after table with rg's and grep's performance. P13.55's gate is therefore the user's, as A-27's was for P13.33: every case of `scripts/bench.sh` with `-g -n 5`,
 means compared with `mean_table.py`, the whole table shown to the user and kept in PROGRESS.md; slower beyond the 8% rule means option C.
+
+### PR-20 Phase 18: where the port is still slow, and five ways to make it faster with a proof (2026-11-24, session 220, status: accepted, A-29; planned as PLAN.md Phase 18)
+
+Asked by the user (the request is quoted in A-29): opportunities that increase performance while proving the implementation correct, three to
+five of them, then questions. Investigation and design: no file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/` or `c/` changed.
+Tree `e40cf48`, binary sha256 `2ffda6f051baf479`, rg 15.2.0 `d006acfe51619144`. Profiles are gperftools' through `scripts/bench.sh -P 5`
+unless a line says `perf`; a share is of that profile's samples and is an **upper bound** on a gain, a hypothesis: nothing was prototyped
+but the bench cases of P18.1.
+
+**Where the tree stands.** After Phase 13 the 47 cases of `scripts/bench.sh` are 3.57 times rg on the geometric mean (session 219). The
+ratios above 5: `one_every_line` 22.5, `ml_dense_4m` 18.5, `one_dense_captures` 16.2, `out_invert_8m` 11.5, `one_invert` 11.0, `ml_dense_1m`
+9.1, `compile_words_10k` 6.7, `one_needles_long` 6.4, `one_needles_dense` 5.9, `start_unicode` 5.3, `out_invert_2m` 5.2.
+
+**What the measurements found.**
+1. **One cost explains the largest gaps: a matching line, or a match, costs the port about 0.9 to 1.2 µs and rg 35 to 180 ns.**
+   `one_every_line`: 704 ms over 797,435 lines is 0.88 µs a line, rg 0.04. `--count-matches e`: 902 ms over 746,226 matches is 1.2 µs, rg 0.04.
+   `one_invert`: about 1 µs a printed line, rg 0.1. Shapes that no bench case covered, timed by hand and then as the cases of P18.1 (best of
+   five, ms: rg, leangrep): `-c e` 12, 128; `--count-matches e` 29, 902; `-c -o '[A-Z]\w+'` 64, 1,133; `-c -v e` 18, 262. Also by hand:
+   `-c '^'` 30, 728; `-c -U e` 12, 134; `-n ''` on the 2 MB slice 12, 113; `-c '[^\x00-\x7F]'` (222,922 lines) 32, 231.
+2. **The cost has two halves, and the cases split by them.** The matcher's half, one engine entry per matching line: `findByLineFast` is 55.2%
+   of `one_every_line` (3,601 samples). The sink's half, one sink call per line: `sinkMatched` is 88.7% of `one_invert` (4,009 samples), and
+   32.5% of `one_every_line`. In both, the allocator is the largest flat cost (`lean_alloc_small_object_core`, `mi_free`, `lean_dec_ref_cold`,
+   `mi_malloc`: 35 to 40% together).
+3. **A 100-word `-F -f` list is slower than a 1,000-word one** (154 ms against 142; rg 32 and 48). Above 64 needles the packed searcher has
+   no skip table and runs its byte-at-a-time rolling scan (89% of the 100-word search in `findFrom` and `checkBucket.go`, 151 samples), which
+   is slower than the lazy DFA with no prefilter, the route the 1,000-word list takes. 10,000 words: 388 ms against 53, on the lazy DFA.
+4. **`ByteSet.bits` is a 256-bit `Nat`**, a GMP number, where Rust has two `u128`; `ByteClassSet.setRange` is 26.5% of `start_unicode` (283
+   samples; 25.8% of 1,080 in session 128). Start-up grows with the copies of a Unicode class: `\w` 9.7 ms (rg 6.9), `\w{5}` 20.6 (4.7),
+   `\w{25}` 56.7 (10.2). That fixed cost is inside every case with such a pattern (`one_no_literal` is 105 ms, `start_unicode` 59).
+5. **`one_unicode_boundary` is the PikeVM**: 666 ms, against 77 with ASCII boundaries (`(?-u:\b)\w{12}(?-u:\b)`, the same 10,851 lines; rg
+   145 and 31). The lazy DFA quits on a non-ASCII byte under a Unicode `\b`, 222,922 of the file's lines hold one, and the PikeVM is 90.0% of
+   the case's 3,267 samples. rg takes the same route and its PikeVM is about five times faster.
+6. **Two profile symbols are not what they say.** `_dl_mcount_wrapper@GLIBC_2.2.5` and `sem_trywait@GLIBC_2.2.5` in gperftools' reports are
+   libc functions without an exported symbol (TESTING.md section 6 says so for `memcpy`); `perf` shows the same samples as addresses in
+   `libc.so.6`. No share in this proposal is attributed to them. `perf record` ran in this session (TESTING.md section 6 says it could
+   not open events on this machine; that has changed).
+
+**The candidates.** Kind is one of: *licensed* (a theorem is what allows the faster code: it is proved equal to a specification already
+proved about the old code), *guarded* (engineering; the theorem "new equals old" protects the rewrite), *correctness* (no speedup of its own).
+The code, the sample counts, the target cases and what must keep compiling are in the brief of each step in PLAN.md Phase 18.
+
+1. **The search entry** (guarded as variant A, licensed as variant B; P18.3). One entry into the regex engine per matching line passes
+   through `Matcher`, `meta` and the lazy DFA's search and allocates about 43 objects (session 156). Variant A removes the allocations and keeps Rust's shape. Variant B is one
+   loop per buffer that returns every candidate line: not Rust's structure and a new `Matcher` method. Its statement would be that the loop
+   returns the lines the repeated calls return, in order; I expect it to need the cache-independence hypotheses the `meta` theorems already
+   carry (`HypHalf`), which I did not check. Prerequisite for either: `fwdLoop` and `fwdAfter` are `partial`. Prior status: noted (PROGRESS.md,
+   "No selective literal", items 2 and 4), never planned.
+2. **The sink and printer path** (guarded; P18.2). `sinkMatched`, `callSink`, `StandardSink.matched`, `withWriter`, `writePrelude`,
+   `DrainSink.step`. Nothing here is `partial`. `Sink` has no laws, so a statement is about the concrete sinks. Prior status: declined in
+   Phase 13 (PR-14 candidate 6, "Without theorems": "engineering, not proofs"). What changed: these are now the largest ratios left, and the
+   user allows engineering under a "new equals old" theorem (A-29, answer 1).
+3. **Needle sets** (licensed; P18.4 and P18.6). Two cheap items: a `verify` loop proved equal to today's (`one_needles_long`: 52.8% of 430
+   samples in `verify`), and no Rabin-Karp prefilter above 64 needles (finding 3). And a port of Aho-Corasick, which is what rg uses there:
+   as a prefilter when Teddy does not apply (the DFA up to 500 needles, the contiguous NFA above) and as the whole strategy from 3,000
+   literals. Its theorem is against `IsLeftmostFirst`, the specification `findAt_spec` already uses (P13.4), so the template of P13.6 to P13.8
+   applies: port with tests and not used, theorem, switch. Toward Rust (it reverses D-013's skip). What stays tested: that the needles'
+   leftmost-first occurrence is the regex's match (PR-14 candidate 1's remaining assumption). Prior status: the 64-needle fallback is noted
+   (PROGRESS.md, "Several needles": "no benchmark case has more than 64 needles"); Aho-Corasick was skipped (D-013).
+4. **Regex compile** (licensed; P18.5). `ByteSet` as fixed words with a lemma per operation that it is the `Nat` one (toward Rust), and a
+   generator of UTF-8 sequences that builds no intermediate lists, proved equal to `toArray` (PR-15 area 2 named it, with a ceiling of about
+   10 ms; P13.41 to P13.44 now exist). Prior status: noted (PROGRESS.md, "Unicode case folding of wide ranges", session 128: "Not planned").
+5. **A semantics for the NFA, and the PikeVM proved against it** (correctness; not in this round, A-29 answer 2). It would turn `Hyp`,
+   `HypHalf`, `HypIsMatch`, `HypSlots` and `RegexAgrees` from tested hypotheses into theorems, and it is what a proved backtracker
+   (`nfa/thompson/backtrack.rs`, not started) or a faster PikeVM needs (finding 5). Weeks of work; Phase 13 left it out as "a project of its
+   own". It is the next proof project. Starting references: lean-regex, a Lean 4 regex engine whose backtracker and PikeVM are proved against
+   its own semantics (https://reservoir.lean-lang.org/@pandaman64/lean-regex; its DFA work is not done); Barrière, Deng and Pit-Claudel, "Formal
+   Verification for JavaScript Regular Expressions: a Proven Semantics and its Applications" (2025, arXiv:2507.13091), which has a proof of
+   the PikeVM in Rocq; "Lean Formalization of Extended Regular Expression Matching with Lookarounds" (Microsoft Research,
+   https://www.microsoft.com/en-us/research/?p=1115526), for look-around. None was read beyond its abstract or README here: check before relying on one.
+
+**Left out, and why.** The per-file cost of the `tree_*` cases (about 40 µs a file against rg's 11: `tree_literal` 41 ms where `one_literal`
+is 11) is I/O outside the pure core, where a theorem says nothing. Proving Two-Way would remove `hTW` and move no case
+(`TwoWay.findLarge` is 21.1% of `ml_dense_4m`, 1,417 samples; the rest of that case is the per-match path of candidate 2).
+`compile_words_10k` (6.7x; `LiteralTrie.compile` 29.2% of 506 samples) has no candidate: P18.5's plan may weigh it.
+
+**The baseline with the cases of P18.1**, from a scratch copy of `scripts/bench.sh` (PROGRESS.md session 220 has the table): 54 cases, 4.11
+times rg on the geometric mean; the 47 earlier cases 3.61.
+
+**What needed the user's word, and got it** (A-29): engineering under a "new equals old" theorem; branches for the steps (D-019); the
+Aho-Corasick port (D-013); the gain rule; new bench cases. **What still needs it**: variant B of candidate 1 if Phase 18's rule 7 says so
+(an `Api` change), and anything a step's plan finds that touches an `Api.lean`, the FFI policy or SCOPE.md.

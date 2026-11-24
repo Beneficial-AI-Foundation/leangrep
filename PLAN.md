@@ -11,6 +11,7 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 [16](#phase-16-dense-dfa-determinization-into-it-minimization) [11](#phase-11-later-tier)
 [12R](#phase-12r-review-follow-up) [12](#phase-12-performance)
 [17](#phase-17-the-lazy-dfa-hybrid) [13](#phase-13-proofs)
+[18](#phase-18-performance-round-two)
 
 ## How to use this file
 
@@ -20,7 +21,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 - **Next task** = the first `[ ]` or `[~]` task, in file order, whose dependencies are all `[x]`.
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
-  17 (session 149) stands after Phase 12.
+  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands last; its steps P18.2 to
+  P18.6 carry no status marker and are not tasks until the user has planned them (A-29).
 - "Done when" always also requires: `lake build` succeeds, `scripts/lint.sh` prints `lint: ok`,
   and no test suite that passed before now fails.
 - `lake test -- NAME` runs the suites whose name starts with NAME (register new suites in
@@ -134,6 +136,7 @@ is about what the pool does), `lazy.rs`.
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
 | 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Session 212 (A-28): the user answered Q-29 yes (`mergeSort` in `matchesCandidate`, PR-19 option A, with a gate on the mean of five runs of every case and the whole before/after table with rg and grep shown to the user; P13.55 runs last) and allowed `matches` in `Glob.ext` and `Glob.suffix` (P13.46, P13.49). Nothing in Phase 13 waits for the user; Q-19 holds back no Phase 13 task. **Session 219: P13.56 done, so Phase 13 is complete** (`GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once). What stays tested, not proved: the regex link `RegexAgrees` (A-25), Two-Way's agreement with the naive search (`hTW`), the C `memchr` against its Lean body, and `hsz`; the `meta` dispatch theorems (P13.14, P13.30, P13.31) are relative to `Hyp`, `HypHalf`, `HypIsMatch` and `HypSlots` (the lazy DFA agrees with the PikeVM when it answers; the PikeVM's answer does not depend on the cache); and two scope limits: `GlobSet.matchesCandidate_spec` holds for paths with a file name (`HasName`; a path ending in `..` has none in Rust's basename and extension strategies), `Core.searchSlots_eq_nofail` for fresh capture arrays (`GoodSlots`; a `Captures` reused by `tryCapturesIterAt`, the `-r`/`--json` iteration, is outside it) | 58 | 21 to 58 |
+| 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2 to P18.6 are steps the user plans one by one before implementation: the sink and printer path, the search entry, two needle items, regex compile (`ByteSet`, the UTF-8 sequences), and a port of Aho-Corasick, last. Each step is built on its own branch and merged only if it makes a target case faster | 1 task and 5 steps not planned yet | not estimated |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -159,7 +162,9 @@ after P13.2, then P13.10 and P13.11; P13.12 needs P13.9 (Q-21 was answered yes, 
 needs P13.4 and P13.9, P13.14 needs P13.2, P13.15 needs P13.5 and P13.20, P13.16 needs P13.2.
 Session 159 (A-25): P13.17 after P13.2, then P13.18a, P13.18b (Q-26 was answered yes, A-26), P13.19 and P13.20 in order, and P13.20 also
 after P13.5; they stand in the file after P13.12b and before P13.13. P13.21 waits for the tasks
-P13.16 writes.
+P13.16 writes. Phase 18 (session 220) needs the phases before it only for their code: P18.1 first, then
+the steps in file order, each after the user has planned it (A-29); P18.2 and P18.3 may run side
+by side, and so may P18.4 and P18.5; P18.6 is last.
 
 ---
 
@@ -10341,3 +10346,301 @@ Facts that shaped the tasks (session 203):
 - Done in session 194 (one session, no split; PROGRESS.md has the numbers). `or_mask_lt` keeps its name and statement and is proved by
   hand (private `Nat` helpers copied from the proof module of P13.42, with `k = 6`); no other theorem of `LeangrepProofs` used it. Guard:
   `[propext, Classical.choice, Quot.sound]`. The import, the module doc's mention and the lint exemption are gone.
+
+---
+
+## Phase 18: performance, round two
+
+Planned in session 220 from the user's request (DECISIONS.md PR-20, accepted as A-29): find where
+the port is still slow, make it faster, and prove each fast path equal to the code it replaces.
+PR-20 has the measurements, the candidates and the user's eleven answers; PROGRESS.md session 220
+has the 54-case baseline. This section is what binds a session.
+
+**Only P18.1 is a task a session may take from this file.** P18.2 to P18.6 are *steps* and carry
+no status marker: the user plans each one in a session of its own, before any implementation
+(A-29), and that session replaces the step's brief below by tasks with exact text and "done when"
+lines. A session that finds P18.1 `[x]` and no `[ ]` task after it stops and reports that the
+next step waits for its plan. It does not plan the step and does not start it.
+
+The order is file order (A-29): P18.1 (measurement), P18.2 (the sink and printer path), P18.3
+(the search entry), P18.4 (two needle items), P18.5 (regex compile), P18.6 (Aho-Corasick, last).
+P18.2 and P18.3 touch different trees (`Leangrep/Searcher/` and `Leangrep/Printer/` against
+`Leangrep/RegexAutomata/Hybrid/` and `Meta/`) and may run side by side; so may P18.4 and P18.5.
+Out of this round by the user's word: a semantics for the NFA with the PikeVM proved against it
+(PR-20 candidate 5), which stays the next proof project.
+
+### Rules for every step of this phase
+
+1. **No fast path without a proof.** Every port definition a step rewrites or replaces ships
+   with a theorem in `LeangrepProofs` that the new one equals the old one (as
+   `Hybrid.Search.scanFwdFast_eq` did in P13.32), or equals a specification that is already
+   proved about the old one (as `findAtSkip_eq` against `findAt` in P13.7). This holds also where
+   the proof is not what found the speed (A-29): the proof is then the guard on the rewrite.
+   `Sink` and `Matcher` are classes with no laws, so such a statement is about a concrete
+   instance (`StandardSink`, `SummarySink`, `RegexMatcher`), not about any instance.
+2. **Phase 13's rules apply to every theorem and every port change here**: its rules 1 to 6 and
+   8 as written ("Rules for every task of this phase" under Phase 13: fixed statements, stop on a
+   false statement, run before proving, no unfinished proof, an axiom guard on each named
+   theorem, a theorem that stops compiling is a failing test, Lean core only), and its "Proof
+   patterns that work in this toolchain".
+3. **The gate of a task** is Phase 13's rule 7 (copy the binary before editing; the four commands
+   of CLAUDE.md "Build and test"; best of five, no case more than 8% slower than the base, three
+   paired batches for a doubtful cell), run on **all 54 cases** of `scripts/bench.sh`, since the
+   steps of this phase touch every search.
+4. **A gain is required** (A-29: "we should only include the step in the final code if it
+   produces a faster result"). Each task names its target cases. A port change that does not
+   make at least one target case faster by more than 8% (best of five against the base, the same
+   runs as rule 3) is undone, as P13.12b was dropped; its measurements go in PROGRESS.md.
+5. **A step is a branch** (A-29; DECISIONS.md D-019 as amended). Each of P18.2 to P18.6 is built
+   in its own git worktree on its own branch, cut from the committed `main`. A fresh worktree
+   lacks two gitignored things: link `reference` to the main checkout's and copy its `.lake`
+   (as "Parallelism (P11.9a to P11.13)" says). The step is merged into `main` only when its table
+   (rule 6) shows a target case faster beyond 8% and no case slower beyond 8%. **It is all or
+   nothing at the merge**: prerequisites that gain nothing alone (a `partial def` made total, a
+   port "not used yet"), their theorems and the fast path ride together; if the fast path fails
+   the gate, none of it is merged. A step may be merged with some of its tasks dropped by rule 4.
+   Whether or not it is merged, its measurements and the reason are recorded in PROGRESS.md on
+   `main`, and an unmerged branch is kept, not deleted. P18.1 is measurement and goes to `main`
+   directly.
+6. **The table.** When a step is finished, and at the end of the phase, run every case with
+   GNU grep beside rg, five runs, for the base binary (`main` before the step) and the new one:
+   `LEANGREP=<base> scripts/bench.sh -g -n 5 -t 300 > BASE.txt`, `scripts/bench.sh -g -n 5 -t 300 >
+   NEW.txt`, then `python3 -I scripts/mean-table.py BASE.txt NEW.txt before after`. The whole
+   table (means, rg and grep columns, the change) and its two lines of geometric means (all
+   cases; the first 47, which are the cases of every table before this phase) are shown to the
+   user and kept in PROGRESS.md, with each run's `uptime` and both binaries' sha256.
+7. **One number binds.** If `one_every_line` is still more than 5 times rg (mean of five) after
+   P18.3 is merged or dropped, write the batched candidate-line scan (PR-20 candidate 1, variant
+   B: a new `Matcher` method that returns every candidate line of a buffer from one loop) as a
+   proposal in DECISIONS.md part 3. It changes `Matcher`'s `Api` and is not Rust's structure, so
+   it is not built without the user's word.
+8. **The phase ends** when each of the six steps is merged or dropped. There is no ratio to
+   meet. The final table comes with a list of every case still above 5 times rg, each with a
+   fresh profile (`scripts/bench.sh -P N CASE`) and one line saying why: the input to the next
+   round.
+9. **No new C and no SIMD.** The FFI policy stands as amended by A-26 (the `memchr` family
+   only). A step whose plan wants more asks the user first (an open question in DECISIONS.md).
+
+### P18.1 `[ ]` Seven bench cases for dense matches and word lists; the 54-case baseline
+
+No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/` or `c/` changes. The seven
+cases were run in session 220 on a scratch copy of `scripts/bench.sh` with exactly the two
+insertions below: every one said `ok`, and the grep cells were as shown.
+
+1. **`scripts/bench.sh`, in `grep_case`.** Directly after the line that starts
+   `    compile_words_*)        gargs=(-a -F -f` insert these four lines:
+   ```
+       one_count_dense)        gargs=(-a -c e) ;;
+       one_count_invert_dense) gargs=(-a -c -v e) ;;
+       one_words_*)            gargs=(-a -c -F -f "$gen/words${1#one_words_}.txt") ;;
+       one_count_matches_dense|one_only_matching_dense) gna='grep cannot count matches (-c counts lines)' ;;
+   ```
+2. **`scripts/bench.sh`, the case list.** Directly after the line
+   `bench compile_words_10k       empty -F -f "$gen/words10k.txt"` insert these ten lines (the
+   new cases come last, so the first 47 cases stay the cases of every earlier table):
+   ```
+   # The dense controls of P18.1 (PLAN.md Phase 18): what a matching line and a match cost when
+   # there are many (one engine entry per matching line; match iteration inside a line; the invert
+   # path without printing), and -F -f word lists searched, not only compiled.
+   bench one_count_dense         one -c e
+   bench one_count_matches_dense one --count-matches e
+   bench one_only_matching_dense one -c -o '[A-Z]\w+'
+   bench one_count_invert_dense  one -c -v e
+   bench one_words_100           one -c -F -f "$gen/words100.txt"
+   bench one_words_1k            one -c -F -f "$gen/words1k.txt"
+   bench one_words_10k           one -c -F -f "$gen/words10k.txt"
+   ```
+   The word lists are the ones `compile_words_*` already use; nothing in `.lake/bench/gen/` is
+   remade.
+3. **See them run.** `bash -n scripts/bench.sh`, then
+   `scripts/bench.sh -g -n 5 -t 300 one_count_ one_only_matching_dense one_words_`. Seven case
+   rows, each with `ok` in the `output` column. Session 220 saw (best of five, ms; rg, then
+   leangrep at `e40cf48`): `one_count_dense` 12, 128; `one_count_matches_dense` 29, 902;
+   `one_only_matching_dense` 64, 1,133; `one_count_invert_dense` 18, 262; `one_words_100` 32, 154;
+   `one_words_1k` 48, 142; `one_words_10k` 53, 388. The grep cells: a time for
+   `one_count_dense`, `one_count_invert_dense` and the three `one_words_*`; `n/a` for the two
+   match counts. A `DIFF` anywhere means the insertion was mistyped: fix it, do not go on.
+   Note that the prefix `one_only_matching` now selects three cases, not two.
+4. **`TESTING.md` section 6**, three edits.
+   - In the bullet "**Cases**", after its last sentence (it ends "`compile_words_*` (many roots,
+     many ignore rules, `-F -f` lists on an empty file)."), add: "The dense controls of P18.1 come
+     last: `one_count_dense` (`-c e`: 24% of the lines match, one engine entry for each),
+     `one_count_matches_dense` (`--count-matches e`: 746,226 matches, the iteration inside a
+     line), `one_only_matching_dense` (`-c -o '[A-Z]\w+'`, which rg counts as matches: 322,147,
+     the same iteration through the lazy DFA), `one_count_invert_dense` (`-c -v e`: the invert
+     path without printing), and `one_words_100`, `one_words_1k`, `one_words_10k` (the `-F -f`
+     word lists searched in `one.txt`; `compile_words_*` only compile them). They stand after the
+     47 earlier cases, which `scripts/mean-table.py` also averages on their own."
+   - In the bullet that starts "**A cell holds a time only if grep's stdout and exit code are
+     exactly rg's**", extend the list of `n/a` reasons "(`--files`, `walk_*`, `json_*`, `-r`
+     replacement, `-U`; ..." with "a count of matches, `--count-matches` or `-c -o` (grep's `-c`
+     counts lines)".
+   - In the last bullet of the section (it starts "The baseline and its profiles are in
+     PROGRESS.md (session 118)"), add: "The 54-case baseline of Phase 18 is in the session of
+     P18.1."
+5. **The baseline.** On a quiet machine (`uptime` before the run, load under 2):
+   `scripts/bench.sh -g -n 5 -t 300 > <scratchpad>/BASE.txt`, then
+   `python3 -I scripts/mean-table.py <scratchpad>/BASE.txt <scratchpad>/BASE.txt base base`
+   (the same file twice: the change column is `+0.0%`, the other columns are the baseline).
+   Copy the whole table and its two lines of geometric means into PROGRESS.md, with the
+   `uptime` line and the sha256 of `.lake/build/bin/leangrep`. Session 220's run of the same
+   cases is in its PROGRESS.md entry, for comparison: a mean that differs from it by more than
+   8% on a case over 20 ms is worth a second run before it is recorded.
+- Done when: `scripts/bench.sh -n 1 -t 300 one_count_ one_only_matching_dense one_words_` prints
+  seven case rows and each says `ok`; `scripts/bench.sh -n 1 -t 300 | grep -c ' ok$'` prints 54
+  and the script exits 0; `git status --porcelain` lists only `scripts/bench.sh`, `TESTING.md`,
+  `PLAN.md`, `PROGRESS.md` and `PORT_MAP.md`; `sha256sum .lake/build/bin/leangrep` after
+  `lake build` is unchanged from before the session (no port change); PROGRESS.md holds the
+  54-row table with both lines of geometric means; `lake build`, `lake test`,
+  `scripts/difftest.sh` and `scripts/lint.sh` pass as before.
+
+### P18.2 The sink and printer path (a step: not planned yet)
+
+Brief for the planning session (PR-20 candidate 2). Not a task.
+
+- **What.** The cost of one sunk line: about 1 µs in the port, 35 to 180 ns in rg.
+- **Code.** `Searcher.Core.sinkMatched`, `callSink`, `countLines`, `sinkBreakContext`,
+  `matchByLineFastInvert` (`Leangrep/Searcher/Core.lean`); `StandardSink.matched`,
+  `StandardSink.withWriter`, `StandardImpl.writePrelude`, `PreludeWriter.writeLineNumber`,
+  `CounterWriter.write` (`Leangrep/Printer/`); `SummarySink.matched`; `JSON`'s sink;
+  `SearchWorker.DrainSink.step` and its `Sink` instance (`Leangrep/Core/Search.lean`, I/O side).
+  `Core` is a structure of 15 fields in `StateT (Core M Cache S) (ExceptT SinkError m)`;
+  `callSink` takes it apart and builds it again around every sink call, and `sinkMatched` reads
+  the state three times and writes it twice for one line (read in session 220, not measured
+  apart: which of these allocate is the planning session's first measurement).
+- **Evidence** (session 220, binary sha256 `2ffda6f0…`, `scripts/bench.sh -P 5`): `one_invert`,
+  4,009 samples: `sinkMatched` 88.7% inclusive, `StandardSink.matched` 49.9%, `withWriter` 43.6%,
+  `writePrelude` 23.2%, `DrainSink.step` 17.5%; flat, `lean_alloc_small_object_core` 12.7%,
+  `mi_free` 11.2%, `lean_dec_ref_cold` 8.3%, `mi_malloc` 3.2% (a `perf` run of `out_invert_8m`
+  gave the same three at 13.2%, 11.7% and 9.0%). `one_every_line`, 3,601 samples: `sinkMatched`
+  32.5% inclusive. `one_dense_captures`, 807 samples: `StandardSink.matched` 79.9% inclusive.
+  These shares are upper bounds on what the step can gain, and a hypothesis until a prototype
+  is timed.
+- **Target cases.** `one_invert` (11.0x), `out_invert_2m`, `out_invert_8m` (11.5x),
+  `json_invert_2m`, `json_invert_8m`, `one_count_invert_dense` (14x), `one_count_matches_dense`
+  (31x), `one_only_matching_dense` (17x), `one_dense_captures` (16.2x), `one_count_dense` (10x),
+  `one_every_line` (its sink half), `ml_dense_1m`, `ml_dense_4m` (in part: 21% of `ml_dense_4m`
+  is `TwoWay.findLarge`).
+- **Theorem** (rule 1). For each rewritten function, new equals old, on the concrete sinks. A
+  stronger form to weigh: a byte-level statement of what `StandardSink.matched` appends for one
+  line in a named configuration, with the fast path proved equal to it.
+- **Prerequisites.** None on totality: `Leangrep/Printer/` has no `partial def`,
+  `Leangrep/Searcher/` has one (`LineBuffer.replaceBytesFrom`, not on this path). No theorem of
+  `LeangrepProofs` names these functions today (`LeangrepProofs/Searcher/Lines.lean` is about
+  `Lines`, which they call).
+- **Rust.** The functions keep Rust's names and order; what changes is how the state is held.
+  Any departure is logged (CLAUDE.md rule 5).
+- **History.** PR-14 candidate 6 and its "Without theorems" list; Phase 13 declined it as
+  engineering. A-29 takes it up under rule 1. Chunk independence is false in general (D-005,
+  P10R.3): a statement about a run of lines is per buffer and carries the binary and
+  `maxMatches` checks.
+
+### P18.3 The search entry, variant A (a step: not planned yet)
+
+Brief for the planning session (PR-20 candidate 1). Not a task.
+
+- **What.** The fixed cost of entering the regex engine once per matching line.
+- **Code.** `Searcher.Core.findByLineFast` calls `Matcher.findCandidateLineWindow` once per
+  matching line; from there `GrepRegex.RegexMatcher.candidateLine`, `Meta.Core.searchHalf`, the
+  hybrid `trySearchFwd`, `Hybrid.Search.findFwdImp`, `fwdLoop`, `fwdAfter`, `scanFwdFast`, in
+  `LazyM` (`ExceptT MatchError (StateM Cache)`). Each entry looks up the start state (`initFwd`),
+  updates the search progress (`Cache.searchStart`, `searchUpdate`, `searchFinish`) and allocates
+  a `Scan` record, a `HalfMatch` and the monad's result pairs; session 156 counted about 43
+  objects for a short search.
+- **Evidence.** `one_every_line`, 3,601 samples: `findByLineFast` 55.2% inclusive, `findFwdImp`
+  22.2%, `fwdLoop` 14.4%, `fwdAfter` 11.7%. Per line: 704 ms over 797,435 lines is 0.88 µs, rg
+  0.04 µs.
+- **Target cases.** `one_every_line` (22.5x), `one_count_dense` (10x), `one_only_matching_dense`
+  (17x: 27.8% of its 1,139 samples are under `Hybrid.Regex.trySearch`), `one_count_matches_dense`.
+- **Variant A (the step, A-29).** The same functions and the same call per matching line, Rust's
+  shape kept, no `Api` change: remove the allocations of one entry, each touched function with
+  its "new equals old" theorem.
+- **Prerequisites.** `fwdLoop` and `fwdAfter` are `partial` (a `mutual` block): they must be made
+  total first, which gains nothing alone and so rides with the step (rule 5). These theorems
+  must keep compiling: `Core.search_eq_nofail`, `Core.searchHalf_eq_nofail`,
+  `Core.isMatch_eq_nofail`, `Core.searchSlots_eq_nofail`
+  (`LeangrepProofs/RegexAutomata/Meta/Strategy.lean`) and `scanFwdFast_eq`
+  (`LeangrepProofs/RegexAutomata/Hybrid/Search.lean`).
+- **Variant B (the fallback, rule 7).** One loop per buffer that resets to the start state at
+  each match and returns every candidate line. Not Rust's structure, a new `Matcher` method, and
+  the searcher's early stops (`--max-count`, a binary quit) then discard lines already computed,
+  which changes no output but must be argued. Proposed only if rule 7's number says so.
+
+### P18.4 Two needle items (a step: not planned yet)
+
+Brief for the planning session (PR-20 candidate 3, the cheap route; A-29: both early).
+
+- **`RabinKarp.verify`** (`Leangrep/AhoCorasick/Packed/RabinKarp.lean`) compares a candidate with
+  its needle through `Nat.all`, byte by byte. `one_needles_long` (two 60-byte needles of common
+  bytes; 6.4x), 430 samples: `Nat.allTR.loop` under `verify` 38.4% flat, `verify` 14.4%,
+  `checkGroup` 11.6%, `findSkipFrom` 30.0%. A loop proved equal to it (`verify_iff` is its
+  specification, P13.3) is permanent: with two needles rg uses Teddy (SIMD, out of scope), so
+  the skip scan stays for such sets also after P18.6.
+- **No Rabin-Karp prefilter above 64 needles.** `Prefilter.rabinKarpNew`
+  (`Leangrep/RegexAutomata/Util/Prefilter.lean`) builds the searcher for any number of needles,
+  but `Skip.new` is `none` above 64, and then `Choice.find` runs the byte-at-a-time rolling scan.
+  `one_words_100`: 154 ms against rg's 32, 151 samples (one run), `checkBucket.go` 52.3% and
+  `findFrom` 37.1% flat. `one_words_1k`, which has no such prefilter and runs the lazy DFA alone:
+  142 ms. So the 100-word list is slower than the 1,000-word one. The rule to weigh: return
+  `none` from `rabinKarpNew` when `Skip.new` is `none`. **Interim**: P18.6 replaces it if
+  Aho-Corasick is faster, and its measurement is the number Aho-Corasick has to beat.
+- **To settle in the plan.** What `Choice.new` returning `none` changes upstream (a set of exact
+  literals with a prefilter is `meta`'s `Pre` strategy; without one it is `Core`), and that
+  globset's prefix and suffix strategies, which call `prefixIds` and `suffixIds` on a
+  `RabinKarp` of their own, are not touched. `findAt_spec`, `matchAt_spec`, `findAtSkip_eq`,
+  `Choice.find_exact` and `Choice.find_sound_skip` must keep compiling.
+- **Target cases.** `one_needles_long`, `one_words_100`; controls `one_needles_dense`,
+  `one_alternate`, `one_alternate_casei`, `one_literal_casei`, `walk_ignore_suffix`.
+
+### P18.5 Regex compile: `ByteSet` and the UTF-8 sequences (a step: not planned yet)
+
+Brief for the planning session (PR-20 candidate 4).
+
+- **What.** The start-up cost of a pattern that repeats a Unicode class. Best of five, ms, on an
+  empty file (rg, leangrep): `\w` 6.9, 9.7; `\w{5}` 4.7, 20.6; `\w{25}` 10.2, 56.7; `\pL{25}` 8.9,
+  51.2; `\d{25}` 6.1, 15.8. `start_unicode` is 59 ms against 11, and the same cost is inside
+  `one_no_literal` (105 ms), `tree_no_literal` (132) and `one_unicode_boundary`.
+- **`ByteSet.bits` is one 256-bit `Nat`** (`Leangrep/RegexAutomata/Util/Alphabet.lean`), a GMP
+  number; Rust's is `BitSet([u128; 2])` (`regex-automata/src/util/alphabet.rs:749`).
+  `ByteClassSet.setRange` is 26.5% inclusive of `start_unicode` (283 samples, 5 runs; session 128
+  had 25.8% of 1,080), and 20 `perf` runs show `__gmpz_*`, `lean_nat_big_lor`, `lean_nat_shiftl`,
+  `malloc` and `cfree` at about 15% flat together. Fixed words with a lemma that each operation
+  is the `Nat` one moves toward Rust.
+- **`Utf8Sequences.toArray`** is 18.4% inclusive (17.0% of 1,763 samples in session 159). PR-15
+  named the change: a generator that builds no intermediate lists, proved equal to `toArray`. It
+  must return the same array in the same order (the forward compiler reads the order:
+  `classSequences_ordered`); P13.41 to P13.44 are its theorems (`LeangrepProofs/RegexSyntax/Utf8.lean`).
+- **Not in this brief, for the plan to weigh.** The class is compiled once per copy (`\w{25}` is
+  25 compilations, in Rust too); `cUnicodeClassReverseWithSuffix` is 24.0% inclusive; the
+  allocator is about 40% flat. `compile_words_10k` (6.7x) is another path:
+  `LiteralTrie.compile` 29.2% inclusive of 506 samples.
+- **Target cases.** `start_unicode`, `start_unicode_casei`, `one_no_literal`, `tree_no_literal`;
+  controls `start_literal`, `compile_words_*`, `tree_unicode_greek`. Suites `automata-nfa`
+  (`nfa.jsonl` records each NFA state by state, so any change of the compiled NFA shows) and
+  `syntax-utf8`.
+
+### P18.6 Aho-Corasick (a step: not planned yet; the last of the round)
+
+Brief for the planning session (PR-20 candidate 3, the user's choice: A-29; D-013 as amended).
+
+- **What rg uses it for** (read in session 220). `Choice::new` tries it as a prefilter after
+  Memmem, Teddy and the byte set (`regex-automata/src/util/prefilter/mod.rs:623`): leftmost-first,
+  `StartKind::Both`, no prefilter of its own, the DFA up to 500 needles and the contiguous NFA
+  above (`util/prefilter/aho_corasick.rs`). `Pre::from_alternation_literals`
+  (`meta/strategy.rs:314`) makes it the whole strategy for a plain alternation of 3,000 literals
+  or more (`meta/literal.rs:76`). The port skips both today (PORT_MAP.md).
+- **Size** (`wc -l`, comments and tests included): `nfa/noncontiguous.rs` 1,762 (every automaton
+  is built from it), `dfa.rs` 835, `nfa/contiguous.rs` 1,141, `automaton.rs` 1,608, `tests.rs`
+  1,664. Which automata to port is the plan's first decision: the 10,000-word case runs on the
+  contiguous NFA in rg, whose packed layout is the hardest of the three to prove.
+- **Three parts, as P13.6 to P13.8** (rule 1, rule 5): the port with the crate's tests, not used;
+  the theorem that its search is the leftmost-first occurrence, against `IsLeftmostFirst`
+  (`LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, the specification `findAt_spec` is stated
+  with); then the switch with its gate. Only the third part can be faster, so all three are
+  merged or none.
+- **Evidence.** `one_words_10k`: 388 ms against rg's 53, on the lazy DFA, 379 samples with the
+  allocator and determinization on top (`scanFwdFast` 10.6%). `one_words_100` and `one_words_1k`
+  as P18.4 leaves them.
+- **Target cases.** `one_words_10k`, `one_words_1k`, `one_words_100`; controls `compile_words_*`
+  (building the automaton is start-up cost), `one_alternate`, `one_needles_dense`.
+- **Rust.** Toward Rust: it ports what D-013 skipped.

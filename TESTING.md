@@ -1360,6 +1360,15 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   - Cells of a few milliseconds (`start_*`, `compile_words_*`, `one_miss`, `one_literal`) are
     dominated by process start and the page cache: do not read ratios into them. Use `-n 5`
     or more when comparing against grep.
+- **The table of means** (session 220; PLAN.md Phase 18 rule 6). `python3 -I scripts/mean-table.py BASE.txt NEW.txt
+  [BASE_LABEL NEW_LABEL]` reads two outputs of `scripts/bench.sh -g -n N` on the same cases and prints a Markdown
+  table of the **mean** of the N runs of every case (the script's own row shows the best): rg, grep in both locales,
+  leangrep before and after, the change, and leangrep after against rg and `grep-U`; then the geometric means, the
+  cases more than 8% slower on the mean, and, when there are more than 47 cases, a second line of geometric means
+  over the first 47 (the cases of every table before Phase 18), so that old and new tables compare. A file argument
+  may be several outputs of one binary, comma-separated (their runs are pooled: paired batches). The same file
+  twice gives a baseline table. It is the `mean_table.py` of A-27 and A-28, which was kept outside the repository;
+  on the four files of Phase 13's final table it prints that table's last line (0.689, 3.57x, 2.50x).
 - **Profiles.** `perf` cannot open events on this machine (`perf_event_paranoid` is 2, and
   even `cpu-clock:u` fails); gperftools' sampling profiler works. `-p` runs leangrep once with
   `LD_PRELOAD=libprofiler.so CPUPROFILE=.lake/bench/prof/CASE.1.prof` (1,000 samples a

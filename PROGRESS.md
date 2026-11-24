@@ -17,6 +17,8 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 (P10R.10). P12.1 (session 118) measured them: each note says what its profiles showed and
 which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that script.
 
+- **Phase 18, the starting point (session 220).** With the seven cases of PLAN.md P18.1 the suite has 54 cases: 4.11 times rg on the geometric mean, the 47 earlier cases 3.61. The largest gaps are one cost, about 1 µs for each matching line or match (rg: 35 to 180 ns); DECISIONS.md PR-20 has the findings and PLAN.md Phase 18 the steps. The table is in "Session 220".
+
 - **Phase 13, start to final (session 219, continued).** The whole phase against its start (`02cbea2` against `d91df4a`), 47 cases, 10 runs per binary: final ÷ start 0.689, no case more than 8% slower; the table is in "Session 219, continued".
 
 - **Walker stats (P8.5).** `Walkdir.lean` takes each entry's file type from an `lstat`
@@ -11910,3 +11912,109 @@ No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/`, `testdata/
 
   Means of [10] runs per binary, ms. 47 cases. Geometric means: final ÷ start 0.689 (47 cases); final ÷ rg 3.57x (47); final ÷ grep-U 2.50x (31 cases with a grep column).
   Cases more than 8% slower on the mean: none.
+
+## Session 220: 2026-11-24: planning: Phase 18 (performance, round two): PR-20, the user's answers (A-29), the 54-case baseline (documents and one script)
+
+No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/` or `c/`; `scripts/bench.sh` is unchanged (P18.1 changes it). The binary is
+session 218's (sha256 `2ffda6f051baf47951cd95357f37b30eb5875aece53945df4eca9f919fdc2485`, checked after `lake build`).
+
+- **Asked by the user**: opportunities that increase performance while proving the implementation correct, three to five of them, then questions
+  (DECISIONS.md A-29 quotes the request and the eleven answers).
+- **Did.**
+  - Read PLAN.md, the last entries here, DECISIONS.md, PORT_MAP.md and SCOPE.md; profiled 20 bench cases on the current binary
+    (`scripts/bench.sh -n 3 -t 300 -P 5`, gperftools); timed 38 shapes outside the suite against rg (best of five, output compared); cross-checked two
+    profiles with `perf`.
+  - **DECISIONS.md**: PR-20 (the findings, five candidates, what was left out), A-29 (the user's answers and my readings), amendments to D-013
+    (Aho-Corasick is to be ported, P18.6) and D-019 (a branch per step of Phase 18, merged only if faster).
+  - **PLAN.md**: Phase 18, with its nine rules, P18.1 in exact text (seven bench cases and the baseline), and P18.2 to P18.6 as briefs with no
+    status marker: the user plans each step in a session of its own before implementation (A-29, answer 11).
+  - **`scripts/mean-table.py`** (new): the `mean_table.py` of A-27 and A-28, until now outside the repository, with one addition, a second line
+    of geometric means over the first 47 cases. Checked on the four files of Phase 13's final table: it prints that table's last line
+    (`final ÷ start 0.689 (47 cases); final ÷ rg 3.57x (47); final ÷ grep-U 2.50x (31 ...)`). CLAUDE.md ("Build and test", "Layout", the Git
+    fact) and TESTING.md section 6 name it; PORT_MAP.md's two Aho-Corasick rows are `not started`, task P18.6.
+- **Findings** (PR-20 has them in full).
+  - A matching line or a match costs about 0.9 to 1.2 µs (rg: 35 to 180 ns). Two halves: the engine entry per matching line (`findByLineFast` 55.2%
+    of `one_every_line`, 3,601 samples) and the sink call per line (`sinkMatched` 88.7% of `one_invert`, 4,009 samples); the allocator is 35 to 40%
+    flat in both.
+  - Above 64 needles the rolling Rabin-Karp prefilter is slower than no prefilter: 100 words 154 ms, 1,000 words (lazy DFA alone) 142.
+  - `ByteSet.bits` is a 256-bit `Nat`; `ByteClassSet.setRange` 26.5% of `start_unicode` (283 samples).
+  - `one_unicode_boundary` is the PikeVM (90.0% of 3,267 samples): 666 ms, 77 with ASCII boundaries.
+  - Shapes timed by hand and not made cases (best of five, ms: rg, leangrep): `-c '^'` 30.4, 727.8; `-c -U e` 12.1, 134.3; `-n ''` on `slice2.txt` 12.1,
+    113.2; `-c '[^\x00-\x7F]'` 32.2, 230.6; `-c '(?-u:\b)\w{12}(?-u:\b)'` 31.4, 76.7; `-c '\w{12}'` 30.4, 118.0; `-c -i the` 8.0, 53.7; `-c -w fn` 6.1,
+    31.0; `-c '[a-z]+_[a-z]+\('` 14.6, 71.4; on the empty file `\w` 6.9, 9.7; `\w{5}` 4.7, 20.6; `\w{25}` 10.2, 56.7; `\pL{25}` 8.9, 51.2; `\d{25}` 6.1,
+    15.8; `.{25}` 4.4, 11.1; `[a-z]{25}` 3.2, 10.1.
+- **The 54-case baseline** (the seven cases of P18.1 run from a scratch copy of `scripts/bench.sh` with P18.1's two insertions; `-g -n 5 -t 300`,
+  one run of the suite, so the table gives the same file twice and the change column is zero). `uptime` before:
+  `19:48:34 up 4 days, 23:16,  1 user,  load average: 0,93, 1,33, 1,73`; after: `19:50:07 ... load average: 2,47, 1,73, 1,83`. Every case `ok`
+  (`tree_unicode_greek`'s `grep-U` cell is `DIFF`, as TESTING.md section 6 explains). One outlier: `one_invert`'s `grep-U` runs were 67, 373, 77, 73,
+  78 ms, so its mean (134) is not grep's speed.
+
+| case | rg | grep-U | grep-C | leangrep base | leangrep base | change | base ÷ rg | base ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| tree_files | 9.4 | – | – | 18.8 | 18.8 | +0.0% | 2.0x | – | ok |
+| tree_files_pipe | 9.2 | – | – | 18.8 | 18.8 | +0.0% | 2.0x | – | ok |
+| tree_literal | 15.0 | 18.2 | 17.6 | 43.0 | 43.0 | +0.0% | 2.9x | 2.4x | ok |
+| tree_literal_pipe | 15.0 | 18.4 | 18.6 | 42.2 | 42.2 | +0.0% | 2.8x | 2.3x | ok |
+| tree_literal_casei | 17.0 | 18.2 | 18.8 | 55.6 | 55.6 | +0.0% | 3.3x | 3.1x | ok |
+| tree_re_literal_suffix | 15.4 | 23.4 | 20.8 | 47.8 | 47.8 | +0.0% | 3.1x | 2.0x | ok |
+| tree_word | 14.8 | 18.0 | 18.2 | 44.2 | 44.2 | +0.0% | 3.0x | 2.5x | ok |
+| tree_unicode_greek | 37.8 | – | – | 79.8 | 79.8 | +0.0% | 2.1x | – | ok |
+| tree_unicode_word | 19.8 | 23.2 | 20.2 | 49.8 | 49.8 | +0.0% | 2.5x | 2.1x | ok |
+| tree_no_literal | 45.0 | 662 | 42.2 | 137 | 137 | +0.0% | 3.0x | 0.2x | ok |
+| tree_alternates | 16.2 | 25.2 | 24.2 | 52.6 | 52.6 | +0.0% | 3.2x | 2.1x | ok |
+| tree_alternates_casei | 20.6 | 32.0 | 32.8 | 75.2 | 75.2 | +0.0% | 3.7x | 2.4x | ok |
+| tree_type | 13.0 | 18.6 | 18.0 | 36.4 | 36.4 | +0.0% | 2.8x | 2.0x | ok |
+| one_literal | 6.2 | 8.6 | 8.6 | 11.8 | 11.8 | +0.0% | 1.9x | 1.4x | ok |
+| one_literal_casei | 7.8 | 8.2 | 9.6 | 22.0 | 22.0 | +0.0% | 2.8x | 2.7x | ok |
+| one_literal_word | 7.2 | 13.8 | 13.8 | 17.6 | 17.6 | +0.0% | 2.4x | 1.3x | ok |
+| one_alternate | 7.8 | 19.6 | 19.6 | 25.8 | 25.8 | +0.0% | 3.3x | 1.3x | ok |
+| one_surrounding_words | 12.0 | 31.6 | 16.4 | 31.0 | 31.0 | +0.0% | 2.6x | 1.0x | ok |
+| one_no_literal | 36.4 | 656 | 37.8 | 114 | 114 | +0.0% | 3.1x | 0.2x | ok |
+| one_dense | 8.8 | 21.2 | 20.0 | 37.8 | 37.8 | +0.0% | 4.3x | 1.8x | ok |
+| one_invert | 81.6 | 134 | 73.6 | 874 | 874 | +0.0% | 10.7x | 6.5x | ok |
+| one_every_line | 33.4 | 18.8 | 18.0 | 737 | 737 | +0.0% | 22.1x | 39.2x | ok |
+| one_only_matching | 11.8 | – | – | 54.0 | 54.0 | +0.0% | 4.6x | – | ok |
+| one_multiline | 12.6 | – | – | 22.6 | 22.6 | +0.0% | 1.8x | – | ok |
+| start_literal | 4.6 | 4.0 | 4.0 | 8.2 | 8.2 | +0.0% | 1.8x | 2.0x | ok |
+| start_unicode | 11.8 | 4.0 | 3.8 | 62.6 | 62.6 | +0.0% | 5.3x | 15.7x | ok |
+| start_unicode_casei | 12.0 | 3.8 | 3.4 | 63.8 | 63.8 | +0.0% | 5.3x | 16.8x | ok |
+| ml_dense_1m | 8.0 | – | – | 81.8 | 81.8 | +0.0% | 10.2x | – | ok |
+| ml_dense_4m | 16.4 | – | – | 293 | 293 | +0.0% | 17.8x | – | ok |
+| one_miss | 6.2 | 6.0 | 5.8 | 11.8 | 11.8 | +0.0% | 1.9x | 2.0x | ok |
+| out_invert_2m | 12.2 | 10.8 | 10.6 | 73.2 | 73.2 | +0.0% | 6.0x | 6.8x | ok |
+| out_invert_8m | 56.2 | 49.8 | 50.0 | 612 | 612 | +0.0% | 10.9x | 12.3x | ok |
+| json_invert_2m | 54.4 | – | – | 273 | 273 | +0.0% | 5.0x | – | ok |
+| json_invert_8m | 637 | – | – | 2182 | 2182 | +0.0% | 3.4x | – | ok |
+| one_only_matching_count | 13.8 | 23.2 | 11.4 | 23.4 | 23.4 | +0.0% | 1.7x | 1.0x | ok |
+| one_dense_captures | 11.4 | – | – | 183 | 183 | +0.0% | 16.1x | – | ok |
+| one_alternate_casei | 16.8 | 26.6 | 27.6 | 46.4 | 46.4 | +0.0% | 2.8x | 1.7x | ok |
+| one_needles_dense | 12.0 | – | – | 68.0 | 68.0 | +0.0% | 5.7x | – | ok |
+| one_needles_long | 14.6 | – | – | 93.2 | 93.2 | +0.0% | 6.4x | – | ok |
+| one_unicode_boundary | 169 | 506 | 33.8 | 674 | 674 | +0.0% | 4.0x | 1.3x | ok |
+| walk_many_roots | 9.6 | – | – | 20.0 | 20.0 | +0.0% | 2.1x | – | ok |
+| walk_ignore_rules | 26.2 | – | – | 45.8 | 45.8 | +0.0% | 1.7x | – | ok |
+| walk_ignore_strategies | 10.6 | – | – | 21.2 | 21.2 | +0.0% | 2.0x | – | ok |
+| walk_ignore_suffix | 10.4 | – | – | 21.4 | 21.4 | +0.0% | 2.1x | – | ok |
+| compile_words_100 | 6.2 | 4.0 | 3.8 | 9.2 | 9.2 | +0.0% | 1.5x | 2.3x | ok |
+| compile_words_1k | 8.6 | 5.0 | 4.8 | 24.4 | 24.4 | +0.0% | 2.8x | 4.9x | ok |
+| compile_words_10k | 16.8 | 11.2 | 10.6 | 121 | 121 | +0.0% | 7.2x | 10.8x | ok |
+| one_count_dense | 12.6 | 12.2 | 12.2 | 135 | 135 | +0.0% | 10.7x | 11.1x | ok |
+| one_count_matches_dense | 31.2 | – | – | 925 | 925 | +0.0% | 29.6x | – | ok |
+| one_only_matching_dense | 66.6 | – | – | 1143 | 1143 | +0.0% | 17.2x | – | ok |
+| one_count_invert_dense | 18.4 | 15.0 | 15.2 | 269 | 269 | +0.0% | 14.6x | 17.9x | ok |
+| one_words_100 | 32.4 | 70.0 | 68.2 | 160 | 160 | +0.0% | 4.9x | 2.3x | ok |
+| one_words_1k | 48.2 | 79.8 | 80.4 | 146 | 146 | +0.0% | 3.0x | 1.8x | ok |
+| one_words_10k | 54.2 | 54.2 | 55.2 | 402 | 402 | +0.0% | 7.4x | 7.4x | ok |
+
+  Means of [5] runs per binary, ms. 54 cases. Geometric means: base ÷ base 1.000 (54 cases); base ÷ rg 4.11x (54); base ÷ grep-U 2.86x (36 cases with a grep column).
+  The first 47 cases (those of every table before Phase 18): base ÷ base 1.000 (47 cases); base ÷ rg 3.61x (47); base ÷ grep-U 2.56x (31 cases with a grep column).
+  Cases more than 8% slower on the mean: none.
+
+- **Evidence kept outside the repository** (evidence, not a dependency): `/home/semar/.cache/leangrep-baselines/phase18-plan/` holds the profile
+  tops (`prof1.txt`, `adhoc_*.txt`), the timing scripts (`t.sh`, `t2.sh`, `prof.sh`), the 54-case run (`full54.txt`, `full54.uptime`, `table54.md`)
+  and the scratch `bench.sh` with P18.1's insertions (`bench-p18.1.sh`). The gperftools profiles themselves are in `.lake/bench/prof/`.
+- **Checks**: `lake build` "Build completed successfully (439 jobs)" (the one known `hj` warning in RabinKarp), the binary's sha256 unchanged;
+  `scripts/lint.sh` `lint: ok`. `lake test` and `scripts/difftest.sh` were **not run**: nothing they read changed.
+- Not done / deviations: nothing implemented. A planning session, as sessions 158 and 159 were.
+- Stubs: none. Performance notes: one line added ("Phase 18, the starting point").
+- Next: P18.1 (the seven bench cases and the baseline). After it, P18.2 waits for the user's plan.
