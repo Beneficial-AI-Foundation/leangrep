@@ -9676,3 +9676,28 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   `hashRange_congr`. Port definitions changed: none. Stubs: none.
 - Next: **P13.3** (`new_wf`, `newSuffix_wf`); P13.9 to P13.11 and P13.17 to P13.19 also need only P13.2. Open questions
   unchanged.
+
+### Session 162: 2026-11-23: P13.3 The invariant of a built searcher: `new_wf` and `newSuffix_wf`
+
+- Task P13.3, done as a dispatched worker (Orca), by `claude-sonnet-5-5`. Starting commit `8fd2bc1`. **Nothing under
+  `Leangrep/` changed**: the binary's sha256 is `4b877dea1faab722dc64d00bfa4b9d9a9928c577aa307e883c9ab38081fd3dda` before
+  and after, so no benchmark gate applies.
+- **Run first (rule 3).** `Tests/AutomataPrefilter.lean`: `wfFields` (the decidable fields of `WF` on a built searcher: the
+  needles kept, `0 < size`, `0 < hashLen`, `hashLen ≤` every needle, 64 buckets, every needle `(key, id)` in bucket
+  `bucketIndex key`, every entry `(h, id)` with `id < size`, `h = key`, `bucketIndex h = b`, IDs strictly increasing),
+  `wfCheck` (one check for `new` with key `hashRange p 0 hashLen`, one for `newSuffix` with key
+  `hashRange p (p.size - hashLen) hashLen`) and `rabinKarpWF` (14 one-needle sets, 196 two-needle sets, every fifth of the
+  2,744 three-needle sets = 549, and one set of 200 needles of 2 to 4 bytes over three letters: 760 sets), called from `run`.
+  `lake test -- automata-prefilter`: `39370 passed, 0 failed, 0 skipped` (37,850 before: **+1,520** = 760 sets × 2 builders),
+  seen before any proof was written. No mismatch, so no statement is false.
+- **Proved**, in `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, the printed statements pasted as printed: `bucketsOf`,
+  `bucketIndex_lt`, `bucketsOf_spec`, `new_wf`, `newSuffix_wf`, and the printed helpers `new_eq`, `newSuffix_eq` (compiled as
+  printed). Helper lemmas: `bucketsOf_zero`, `bucketsOf_succ`, `modify_get!`, `foldl_min_size`, `guard_facts`, `hashLen_facts`.
+  Module doc comment updated. `Basic.lean` unchanged.
+- **Axiom guards**, as Lean printed them: `bucketIndex_lt`: `[propext, Quot.sound]`; `bucketsOf_spec`, `new_wf`,
+  `newSuffix_wf`: `[propext, Classical.choice, Quot.sound]`.
+- **The four commands:** `lake build`: `Build completed successfully (424 jobs).` `lake test`: exit 0, 74 suite lines, summed
+  588,478 passed, 0 failed, 25,968 skipped (586,958 + the 1,520 new; skips unchanged). `scripts/difftest.sh`:
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- Port definitions changed: none. Stubs: none. PORT_MAP.md untouched (no port module changed).
+- Next: **P13.4** (`findAt` and `matchAt` return the leftmost-first occurrence). Open questions unchanged.

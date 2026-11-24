@@ -10,6 +10,11 @@ Proofs about `Leangrep/AhoCorasick/Packed/RabinKarp.lean`. In plain words:
   P13.1), the rolling update of the hash of one window gives the hash of the next window.
 * `verify_iff`: `verify` is true exactly when the needle occurs at that position.
 * `hashRange_congr`: the hash of a window depends only on its bytes.
+* `bucketsOf_spec`: the bucket loop of `new` and `newSuffix`, as a fold, files each needle `id < n` under
+  its key and nothing else, in ID order.
+* `new_wf`, `newSuffix_wf` (P13.3): a searcher `new` (or `newSuffix`) returns satisfies `WF`: the needles
+  kept, the hash length positive and at most every needle's length, `hash2pow` right, 64 buckets, each
+  holding exactly the needles of its key, in ID order.
 
 The specification (`Occurs`, `IsLeftmostFirst`, `NoOccurrence`, `pow2`, `prefixKey`, `suffixKey`,
 `WF`) is what P13.3 to P13.5 prove `new`, `newSuffix`, `findAt` and `matchAt` against.
@@ -153,5 +158,218 @@ theorem hashRange_congr (a b : ByteArray) (pa pb len : Nat)
 /-- info: 'Leangrep.AhoCorasick.Packed.hashRange_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms hashRange_congr
+
+/-- The bucket loop of `new` and `newSuffix` as a fold: what the `for` unfolds to. -/
+def bucketsOf (patterns : Array ByteArray) (key : ByteArray → UInt64) (n : Nat) :
+    Array (Array (UInt64 × Nat)) :=
+  (List.range' 0 n).foldl
+    (fun buckets id => buckets.modify (bucketIndex (key patterns[id]!)) (·.push (key patterns[id]!, id)))
+    (.replicate numBuckets #[])
+
+theorem bucketIndex_lt (h : UInt64) : bucketIndex h < numBuckets := by
+  unfold bucketIndex numBuckets
+  rw [UInt64.toNat_mod]
+  have : (Nat.toUInt64 64).toNat = 64 := by decide
+  rw [this]
+  exact Nat.mod_lt _ (by omega)
+
+/-- info: 'Leangrep.AhoCorasick.Packed.bucketIndex_lt' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms bucketIndex_lt
+
+theorem bucketsOf_zero (patterns : Array ByteArray) (key : ByteArray → UInt64) :
+    bucketsOf patterns key 0 = .replicate numBuckets #[] := rfl
+
+theorem bucketsOf_succ (patterns : Array ByteArray) (key : ByteArray → UInt64) (n : Nat) :
+    bucketsOf patterns key (n + 1) =
+      (bucketsOf patterns key n).modify (bucketIndex (key patterns[n]!)) (·.push (key patterns[n]!, n)) := by
+  unfold bucketsOf
+  rw [List.range'_concat, List.foldl_append]
+  simp
+
+theorem modify_get! {α : Type} [Inhabited α] (xs : Array α) (f : α → α) (j b : Nat) (hb : b < xs.size) :
+    (xs.modify j f)[b]! = if j = b then f xs[b]! else xs[b]! := by
+  have h2 : b < (xs.modify j f).size := by rw [Array.size_modify]; exact hb
+  rw [getElem!_pos (xs.modify j f) b h2, Array.getElem_modify, getElem!_pos xs b hb]
+
+theorem bucketsOf_spec (patterns : Array ByteArray) (key : ByteArray → UInt64) :
+    ∀ n, n ≤ patterns.size →
+      (bucketsOf patterns key n).size = numBuckets ∧
+      (∀ id, id < n →
+        (key patterns[id]!, id) ∈ (bucketsOf patterns key n)[bucketIndex (key patterns[id]!)]!.toList) ∧
+      (∀ b h id, b < numBuckets → (h, id) ∈ (bucketsOf patterns key n)[b]!.toList →
+        id < n ∧ h = key patterns[id]! ∧ bucketIndex h = b) ∧
+      (∀ b, b < numBuckets → ((bucketsOf patterns key n)[b]!.toList.map (·.2)).Pairwise (· < ·)) := by
+  intro n
+  induction n with
+  | zero =>
+    intro _
+    refine ⟨by simp [bucketsOf_zero], fun id h => by omega, ?_, ?_⟩
+    · intro b h id hb hm
+      rw [bucketsOf_zero, getElem!_pos _ _ (by simpa using hb)] at hm
+      simp at hm
+    · intro b hb
+      rw [bucketsOf_zero, getElem!_pos _ _ (by simpa using hb)]
+      simp
+  | succ n ih =>
+    intro hn
+    obtain ⟨hsz, hmem, hsound, hsort⟩ := ih (by omega)
+    rw [bucketsOf_succ]
+    generalize hB : bucketsOf patterns key n = B at *
+    generalize hk : key patterns[n]! = k
+    have hget : ∀ b, b < numBuckets →
+        (B.modify (bucketIndex k) (·.push (k, n)))[b]!.toList =
+          if bucketIndex k = b then B[b]!.toList ++ [(k, n)] else B[b]!.toList := by
+      intro b hb
+      rw [modify_get! _ _ _ _ (by omega)]
+      split <;> simp [Array.toList_push]
+    refine ⟨by rw [Array.size_modify]; exact hsz, ?_, ?_, ?_⟩
+    · intro id hid
+      rw [hget _ (bucketIndex_lt _)]
+      by_cases hidn : id = n
+      · subst hidn; rw [hk]; simp
+      · have := hmem id (by omega)
+        split <;> simp_all
+    · intro b h id hb hm
+      rw [hget b hb] at hm
+      split at hm
+      · next hbi =>
+        simp only [List.mem_append, List.mem_singleton] at hm
+        rcases hm with hm | hm
+        · obtain ⟨a1, a2, a3⟩ := hsound b h id hb hm
+          exact ⟨by omega, a2, a3⟩
+        · simp only [Prod.mk.injEq] at hm
+          obtain ⟨h1, h2⟩ := hm
+          refine ⟨by omega, ?_, ?_⟩
+          · rw [h1, h2]; exact hk.symm
+          · rw [h1]; exact hbi
+      · obtain ⟨a1, a2, a3⟩ := hsound b h id hb hm
+        exact ⟨by omega, a2, a3⟩
+    · intro b hb
+      rw [hget b hb]
+      split
+      · rw [List.map_append, List.pairwise_append]
+        refine ⟨hsort b hb, by simp, ?_⟩
+        intro a ha c hc
+        simp only [List.map_singleton, List.mem_singleton] at hc
+        subst hc
+        obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ha
+        have := (hsound b x.1 x.2 hb (by simpa using hx)).1
+        simpa using this
+      · exact hsort b hb
+
+/-- info: 'Leangrep.AhoCorasick.Packed.bucketsOf_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms bucketsOf_spec
+
+/-- What `new` returns: the loop is `bucketsOf`, and the guard held. -/
+theorem new_eq (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk) :
+    (!pats.isEmpty && pats.all fun x => !x.isEmpty) = true ∧
+    rk = { patterns := pats,
+           buckets := bucketsOf pats
+             (fun p => hashRange p 0 (pats.foldl (fun m p => min m p.size) pats[0]!.size)) pats.size,
+           hashLen := pats.foldl (fun m p => min m p.size) pats[0]!.size,
+           hash2pow := Nat.repeat (fun h : UInt64 => h <<< 1)
+             (pats.foldl (fun m p => min m p.size) pats[0]!.size - 1) 1 } := by
+  simp only [RabinKarp.new, guard, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+    List.forIn_pure_yield_eq_foldl, bind_pure_comp] at h
+  split at h
+  · next hg =>
+    simp only [Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.map_eq_map, Option.map_some,
+      Option.some.injEq, Nat.sub_zero, Nat.add_one_sub_one, Nat.div_one] at h
+    exact ⟨hg, by rw [← h]; rfl⟩
+  · simp [failure, Alternative.failure] at h
+
+/-- What `newSuffix` returns: `new`'s searcher with the buckets keyed by each needle's last bytes. -/
+theorem newSuffix_eq (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.newSuffix pats = some rk) :
+    ∃ rk0, RabinKarp.new pats = some rk0 ∧
+      rk = { rk0 with
+        buckets := (bucketsOf pats (fun p => hashRange p (p.size - rk0.hashLen) rk0.hashLen) pats.size) } := by
+  simp only [RabinKarp.newSuffix, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+    List.forIn_pure_yield_eq_foldl, bind_pure_comp] at h
+  cases h0 : RabinKarp.new pats with
+  | none => simp [h0] at h
+  | some rk0 =>
+    simp only [h0, Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.map_eq_map, Option.map_some,
+      Option.some.injEq, Nat.sub_zero, Nat.add_one_sub_one, Nat.div_one] at h
+    exact ⟨rk0, rfl, by rw [← h]; rfl⟩
+
+/-- The running minimum of the needle sizes: at most the start and every size, positive if all are. -/
+theorem foldl_min_size (l : List ByteArray) : ∀ m : Nat,
+    l.foldl (fun m p => min m p.size) m ≤ m ∧
+    (∀ p ∈ l, l.foldl (fun m p => min m p.size) m ≤ p.size) ∧
+    (0 < m → (∀ p ∈ l, 0 < p.size) → 0 < l.foldl (fun m p => min m p.size) m) := by
+  induction l with
+  | nil => intro m; simp
+  | cons a l ih =>
+    intro m
+    obtain ⟨h1, h2, h3⟩ := ih (min m a.size)
+    simp only [List.foldl_cons]
+    refine ⟨by omega, ?_, ?_⟩
+    · intro p hp
+      rcases List.mem_cons.mp hp with rfl | hp
+      · omega
+      · exact h2 p hp
+    · intro hm hp
+      have := hp a (by simp)
+      exact h3 (by omega) (fun p hp' => hp p (List.mem_cons_of_mem _ hp'))
+
+theorem guard_facts (pats : Array ByteArray) (hg : (!pats.isEmpty && pats.all fun x => !x.isEmpty) = true) :
+    0 < pats.size ∧ ∀ id, id < pats.size → 0 < pats[id]!.size := by
+  simp only [Bool.and_eq_true, Bool.not_eq_true', Array.all_eq_true] at hg
+  obtain ⟨h1, h2⟩ := hg
+  refine ⟨?_, fun id hid => ?_⟩
+  · cases pats with
+    | mk l => cases l with
+      | nil => simp at h1
+      | cons a l => simp
+  · rw [getElem!_pos pats id hid]
+    have := h2 id hid
+    simp only [ByteArray.isEmpty, beq_eq_false_iff_ne, ne_eq] at this
+    omega
+
+theorem hashLen_facts (pats : Array ByteArray)
+    (hg : (!pats.isEmpty && pats.all fun x => !x.isEmpty) = true) :
+    0 < pats.foldl (fun m p => min m p.size) pats[0]!.size ∧
+    ∀ id, id < pats.size → pats.foldl (fun m p => min m p.size) pats[0]!.size ≤ pats[id]!.size := by
+  obtain ⟨hpos, hne⟩ := guard_facts pats hg
+  rw [← Array.foldl_toList]
+  obtain ⟨_, h2, h3⟩ := foldl_min_size pats.toList pats[0]!.size
+  have hmem : ∀ id, id < pats.size → pats[id]! ∈ pats.toList := by
+    intro id hid
+    rw [getElem!_pos pats id hid]
+    exact Array.getElem_mem_toList hid
+  refine ⟨h3 (hne 0 hpos) fun p hp => ?_, fun id hid => h2 _ (hmem id hid)⟩
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp
+  have := hne i (by simpa using hi)
+  rw [getElem!_pos pats i (by simpa using hi)] at this
+  simpa using this
+
+theorem new_wf (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk) :
+    WF rk pats (prefixKey rk.hashLen) := by
+  obtain ⟨hg, hrk⟩ := new_eq pats rk h
+  obtain ⟨hpos, hne⟩ := guard_facts pats hg
+  obtain ⟨hl1, hl2⟩ := hashLen_facts pats hg
+  subst hrk
+  obtain ⟨b1, b2, b3, b4⟩ := bucketsOf_spec pats (prefixKey (pats.foldl (fun m p => min m p.size) pats[0]!.size))
+    pats.size (Nat.le_refl _)
+  exact ⟨rfl, hpos, hl1, hl2, (repeat_shift_eq_pow2 _), b1, b2, b3, b4⟩
+
+/-- info: 'Leangrep.AhoCorasick.Packed.new_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms new_wf
+
+theorem newSuffix_wf (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.newSuffix pats = some rk) :
+    WF rk pats (suffixKey rk.hashLen) := by
+  obtain ⟨rk0, h0, hrk⟩ := newSuffix_eq pats rk h
+  have hw := new_wf pats rk0 h0
+  subst hrk
+  obtain ⟨b1, b2, b3, b4⟩ := bucketsOf_spec pats (suffixKey rk0.hashLen) pats.size (Nat.le_refl _)
+  exact ⟨hw.patterns_eq, hw.size_pos, hw.hashLen_pos, hw.hashLen_le, hw.hash2pow_eq, b1, b2, b3, b4⟩
+
+/-- info: 'Leangrep.AhoCorasick.Packed.newSuffix_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms newSuffix_wf
+
 
 end Leangrep.AhoCorasick.Packed

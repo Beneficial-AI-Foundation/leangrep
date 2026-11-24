@@ -5367,7 +5367,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   prints `lint: ok` and step 5's two refusals were seen; the binary's sha256 is unchanged;
   `lake test` and `scripts/difftest.sh` as before the task.
 
-### P13.3 `[ ]` The invariant of a built searcher: `new_wf` and `newSuffix_wf`
+### P13.3 `[x]` The invariant of a built searcher: `new_wf` and `newSuffix_wf`
 - Depends on: P13.2.
 - Proves that `RabinKarp.new` and `newSuffix` establish `WF` (the structure of P13.2): the
   needles kept, the hash length positive and at most every needle's length, `hash2pow` right,

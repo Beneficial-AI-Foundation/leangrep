@@ -341,10 +341,77 @@ def rabinKarpLong : TestM Unit := do
           fail "automata-prefilter/rabin-karp/long" s!"L={L} [{s}, {e}): got {got}, want {want}"
         else modify fun c => { c with failed := c.failed + 1 }
 
+/-- The decidable fields of `WF` (`LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, P13.3) on a
+built searcher, with the key the buckets are filed by. Names the first field that fails. -/
+def wfFields (rk : RabinKarp) (pats : Array ByteArray) (key : ByteArray → UInt64) : Option String := Id.run do
+  if rk.patterns.map (·.data) != pats.map (·.data) then return some "patterns"
+  if !(0 < pats.size) then return some "size_pos"
+  if !(0 < rk.hashLen) then return some "hashLen_pos"
+  for id in [0:pats.size] do
+    if !(rk.hashLen ≤ pats[id]!.size) then return some "hashLen_le"
+  if rk.buckets.size != RabinKarp.numBuckets then return some "buckets_size"
+  for id in [0:pats.size] do
+    let k := key pats[id]!
+    if !((rk.buckets[RabinKarp.bucketIndex k]!).toList.contains (k, id)) then return some "mem_bucket"
+  for b in [0:RabinKarp.numBuckets] do
+    for (h, id) in rk.buckets[b]!.toList do
+      if !(id < pats.size && h == key pats[id]! && RabinKarp.bucketIndex h == b) then
+        return some "bucket_sound"
+    let ids := rk.buckets[b]!.toList.map (·.2)
+    if !((List.range ids.length).all fun i => (List.range ids.length).all fun j =>
+        i < j → ids[i]! < ids[j]!) then return some "bucket_sorted"
+  return none
+
+/-- One check for `new` and one for `newSuffix` on `pats`. -/
+def wfCheck (pats : Array ByteArray) : TestM Unit := do
+  match RabinKarp.new pats with
+  | none => fail "automata-prefilter/rabin-karp/wf/new" s!"none on {pats.map (·.data)}"
+  | some rk =>
+    match wfFields rk pats (fun p => RabinKarp.hashRange p 0 rk.hashLen) with
+    | none => pass
+    | some f => fail "automata-prefilter/rabin-karp/wf/new" s!"{f} on {pats.map (·.data)}"
+  match RabinKarp.newSuffix pats with
+  | none => fail "automata-prefilter/rabin-karp/wf/newSuffix" s!"none on {pats.map (·.data)}"
+  | some rk =>
+    match wfFields rk pats (fun p => RabinKarp.hashRange p (p.size - rk.hashLen) rk.hashLen) with
+    | none => pass
+    | some f => fail "automata-prefilter/rabin-karp/wf/newSuffix" s!"{f} on {pats.map (·.data)}"
+
+/-- P13.3: the invariant `WF` holds of `new` and `newSuffix` on small sets: every set of one or two
+needles of 1 to 3 bytes over `a` and `b`, every fifth set of three, and 200 needles over three
+letters (it fills buckets). -/
+def rabinKarpWF : TestM Unit := do
+  let mut all : Array ByteArray := #[]
+  for len in [1, 2, 3] do
+    for bits in [0:2 ^ len] do
+      all := all.push (ByteArray.mk ((Array.range len).map fun i => (0x61 + (bits >>> i) % 2).toUInt8))
+  for x in all do wfCheck #[x]
+  for x in all do
+    for y in all do wfCheck #[x, y]
+  let mut k := 0
+  for x in all do
+    for y in all do
+      for z in all do
+        if k % 5 == 0 then wfCheck #[x, y, z]
+        k := k + 1
+  let mut g : Rng := { state := 0x3F }
+  let mut big : Array ByteArray := #[]
+  for _ in [0:200] do
+    let (len, g1) := g.below 3
+    g := g1
+    let mut n := ByteArray.empty
+    for _ in [0:len + 2] do
+      let (c, g1) := g.below 3
+      g := g1
+      n := n.push (0x61 + c.toUInt8)
+    big := big.push n
+  wfCheck big
+
 def run : TestM Unit := do
   choices
   rabinKarp
   rabinKarpLong
+  rabinKarpWF
   strategies
   sizeLimits
   compare
