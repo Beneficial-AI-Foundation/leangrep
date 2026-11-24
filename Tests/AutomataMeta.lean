@@ -318,12 +318,71 @@ def searchEqNofail : TestM Unit := do
       ("give-ups or quits with a match", fellAndMatched, 100)] do
     check s!"automata-meta/search_eq_nofail/covers {k}: {n}, at least {floor}" (n ≥ floor)
 
+/-- PLAN.md P13.30 (run first): the conclusions of `Core.searchHalf_eq_nofail` and `Core.isMatch_eq_nofail` on the
+very functions, for the caches of `coreCases`; and the facts of `HypHalf` and `HypIsMatch` that the oracle suites
+keep testing: `agrees` (when the forward lazy DFA answers `.ok m`, `m` is the PikeVM's half match, and `m.isSome`
+is its `is_match`) and `independent` (the answer on the cache the search left, and on a new cache, is the answer
+on `c`). -/
+def halfAndIsMatchEqNofail : TestM Unit := do
+  let (cases, tries) := coreCases 0x13301330 150
+  let mut halfComps := 0
+  let mut isMatchComps := 0
+  let mut answered := 0
+  let mut fellBack := 0
+  let mut halfMatched := 0
+  let mut fellAndMatched := 0
+  let mut diffs := 0
+  for cs in cases do
+    for (cn, c) in cs.caches do
+      for input in cs.inputs do
+        let ctx := s!"{cs.pats} on {repr cs.hay.data} {repr input.span}, cache {cn}"
+        let (r, c1) := (cs.core.searchHalf input).run c
+        let (n, _) := (cs.core.searchHalfNofail input).run c
+        halfComps := halfComps + 1
+        if n.isSome then halfMatched := halfMatched + 1
+        if r != n then
+          diffs := diffs + 1
+          fail "automata-meta/search_half_eq_nofail" s!"{ctx}: searchHalf {repr r}, searchHalfNofail {repr n}"
+        let (n1, _) := (cs.core.searchHalfNofail input).run c1
+        let (n0, _) := (cs.core.searchHalfNofail input).run cs.re.createCache
+        if n1 != n || n0 != n then
+          diffs := diffs + 1
+          fail "automata-meta/search_half_eq_nofail/independent" ctx
+        let (i, ci) := (cs.core.isMatch input).run c
+        let (ni, _) := (cs.core.isMatchNofail input).run c
+        isMatchComps := isMatchComps + 1
+        if i != ni then
+          diffs := diffs + 1
+          fail "automata-meta/is_match_eq_nofail" s!"{ctx}: isMatch {i}, isMatchNofail {ni}"
+        let (ni1, _) := (cs.core.isMatchNofail input).run ci
+        let (ni0, _) := (cs.core.isMatchNofail input).run cs.re.createCache
+        if ni1 != ni || ni0 != ni then
+          diffs := diffs + 1
+          fail "automata-meta/is_match_eq_nofail/independent" ctx
+        match (Core.withHybrid (Leangrep.RegexAutomata.Hybrid.Regex.onForward (cs.h.forward.trySearchFwd input))).run c with
+        | (.ok m, _) =>
+          answered := answered + 1
+          if m != n || ni != m.isSome then
+            diffs := diffs + 1
+            fail "automata-meta/half_eq_nofail/agrees" s!"{ctx}: forward lazy DFA {repr m}, PikeVM {repr n}, is_match {ni}"
+        | (.error _, _) =>
+          fellBack := fellBack + 1
+          if n.isSome then fellAndMatched := fellAndMatched + 1
+  IO.println s!"  [searchHalf, isMatch = Nofail] {cases.size} cores of {tries} tries, {halfComps} comparisons each ({halfMatched} with a match), {answered} where the forward lazy DFA answered, {fellBack} where it gave up or quit ({fellAndMatched} of them with a match)"
+  checkEq "automata-meta/search_half_eq_nofail/differences" diffs 0
+  for (k, n, floor) in [("cores", cases.size, 200), ("comparisons", halfComps, 1000), ("matches", halfMatched, 500),
+      ("answers of the forward lazy DFA", answered, 300), ("give-ups or quits", fellBack, 300),
+      ("give-ups or quits with a match", fellAndMatched, 100)] do
+    check s!"automata-meta/search_half_eq_nofail/covers {k}: {n}, at least {floor}" (n ≥ floor)
+  checkEq "automata-meta/is_match_eq_nofail/comparisons" isMatchComps halfComps
+
 def run : TestM Unit := do
   pikevmSyntax
   docs
   impossible
   apiChecks
   searchEqNofail
+  halfAndIsMatchEqNofail
   Tests.AutomataMetaHybrid.run
 
 end Tests.AutomataMeta

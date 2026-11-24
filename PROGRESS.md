@@ -10437,3 +10437,22 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   written `[ ]`. PORT_MAP.md: no change (no port code).
 - Next: P13.30, P13.31 (extend `Strategy.lean`), P13.32 (a port change with a gate; independent). P13.26 and P13.27 wait for
   Q-27, P13.12 for Q-21, P13.18b to P13.20 for Q-26. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
+
+## Session 181: P13.30 `searchHalf` and `isMatch`: the forward lazy DFA alone
+
+- **Run first (rule 3).** The check printed in PLAN.md (`halfAndIsMatchEqNofail`) was pasted into `Tests/AutomataMeta.lean` before
+  `def run` and added to `run` after `searchEqNofail`. `lake test -- automata-meta` printed `[searchHalf, isMatch = Nofail] 300 cores of
+  152 tries, 3000 comparisons each (2170 with a match), 1875 where the forward lazy DFA answered, 1125 where it gave up or quit (854 of
+  them with a match)` and `automata-meta: 663 passed, 0 failed, 0 skipped` (655 + 8 checks), 0 differences, before any proof.
+- **Proved** (`LeangrepProofs/RegexAutomata/Meta/Strategy.lean`, after `Core.search_eq_nofail`'s guard; statements, structures, doc
+  comments and proofs pasted from PLAN.md by script, no repair needed, no helper lemma): `Core.searchHalf_eq_nofail` (with `HypHalf`)
+  and `Core.isMatch_eq_nofail` (with `HypIsMatch`). Both guards as Lean printed: `[propext, Classical.choice, Quot.sound]`. The module
+  doc comment now names the two theorems. Checked that every printed block appears in the files verbatim and in order.
+- No port change (nothing under `Leangrep/`); binary sha256 unchanged, `69fbcfc9972190a19a2e350c1098c44257350a6601bf1df866ffc549abe16e98`;
+  no benchmark. PORT_MAP.md: no change.
+- **The four commands:** `lake build`: `Build completed successfully (429 jobs).` (the known `hj` warning only). `lake test`: 74 summary
+  lines, summed 732,310 passed, 0 failed, 25,968 skipped (732,302 before, plus 8); `automata-meta: 663 passed, 0 failed, 0 skipped`.
+  `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none. PLAN.md: P13.30 `[x]`.
+- Next: P13.31 (extends `Strategy.lean`), P13.32 (port change with a gate; independent). P13.26 and P13.27 wait for Q-27, P13.12 for
+  Q-21, P13.18b to P13.20 for Q-26. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.

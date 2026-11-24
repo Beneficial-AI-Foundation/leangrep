@@ -7744,7 +7744,7 @@ which P13.30 and P13.31 use.
 - Done when: `Core.search_eq_nofail` is proved as printed, with its guard; the following tasks
   are written here, their statements elaborated.
 
-### P13.30 `[ ]` `searchHalf` and `isMatch`: the forward lazy DFA alone
+### P13.30 `[x]` `searchHalf` and `isMatch`: the forward lazy DFA alone
 - Depends on: P13.14 (the file `LeangrepProofs/RegexAutomata/Meta/Strategy.lean`, which holds `Hyp` and
   `Core.search_eq_nofail`, and `coreCases` in `Tests/AutomataMeta.lean`, which P13.14 adds).
 - `Core.searchHalf` and `Core.isMatch` (`Leangrep/RegexAutomata/Meta/Strategy.lean`) do not run the whole lazy DFA
