@@ -2,7 +2,7 @@ import Leangrep.Globset
 import LeangrepProofs.Basic
 
 /-!
-# Proofs about `Leangrep/Globset/Glob.lean` (PLAN.md P13.17, P13.18)
+# Proofs about `Leangrep/Globset/Glob.lean` (PLAN.md P13.17 to P13.19)
 
 What a glob's tokens mean, written twice: as a program, `matchesB` (the runnable form: suite `glob`
 runs the same text against Rust's recorded answers and against each glob's regex), and as an
@@ -17,6 +17,15 @@ inductive, `Matches`, which the proofs use. Main theorems, in plain words:
   read off from it what `**/lit*` and `**/*lit` mean (`lit` starts, resp. ends, that text).
   The guards of those functions compare tokens with `matches`, not `==`, because `Token`'s derived
   `==` is opaque (DECISIONS.md PR-16, A-26).
+* `basenamePrefix_spec`, `basenameSuffix_spec`: the same, for any path, in terms of what P13.20 will
+  call: a glob `**/lit*` (resp. `**/*lit`) that `Glob.basenamePrefix` (resp. `basenameSuffix`)
+  accepts matches a path exactly when `Strategy.startsWith` (resp. `endsWith`) says `lit` starts
+  (resp. ends) `Pathutil.lastComponent` of the path. No path is excluded, `..` included.
+* `componentLiteral_spec`: a glob `**/lit…` that `Glob.componentLiteral` accepts matches only a path
+  that has `lit` at the start of a component: some `s` that is 0 or follows a `/`, with
+  `Strategy.startsWith lit` true of the path from `s` on (necessary, not sufficient).
+  Helpers: `startsWith_iff`, `endsWith_iff` (the two functions are list prefix and suffix),
+  `afterLastSlash_spec`, `lastComponent_split`, and one `_tokens` lemma per extractor.
 
 Not proved here: that the regex `tokensToRegex` builds, run by the regex engine, decides `Matches`.
 That link is tested (suite `glob`, `scripts/difftest.sh`), as DECISIONS.md A-25 says.
@@ -816,5 +825,256 @@ theorem baseSuffix_spec (g : Glob) (rest : Array Token) (lit : List UInt8) (h : 
 /-- info: 'Leangrep.Globset.baseSuffix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms baseSuffix_spec
+
+/-! ### P13.19: the extractors against the functions P13.20 will call -/
+
+/-- `Strategy.startsWith` is the list prefix relation on the bytes. -/
+theorem startsWith_iff (a b : ByteArray) :
+    Strategy.startsWith a b = true ↔ a.data.toList <+: b.data.toList := by
+  unfold Strategy.startsWith
+  rw [List.prefix_iff_getElem, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
+  simp only [Array.length_toList, ByteArray.size_data, List.mem_range, beq_iff_eq]
+  constructor
+  · rintro ⟨h1, h2⟩
+    refine ⟨h1, fun i hi => ?_⟩
+    have := h2 i hi
+    rw [getElem!_pos a i hi, getElem!_pos b i (by omega)] at this
+    simpa [ByteArray.getElem_eq_getElem_data] using this
+  · rintro ⟨h1, h2⟩
+    refine ⟨h1, fun i hi => ?_⟩
+    rw [getElem!_pos a i hi, getElem!_pos b i (by omega)]
+    simpa [ByteArray.getElem_eq_getElem_data] using h2 i hi
+
+/-- `Strategy.endsWith` is the list suffix relation on the bytes. -/
+theorem endsWith_iff (a b : ByteArray) :
+    Strategy.endsWith a b = true ↔ a.data.toList <:+ b.data.toList := by
+  unfold Strategy.endsWith
+  rw [List.suffix_iff_getElem, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
+  simp only [Array.length_toList, ByteArray.size_data, List.mem_range, beq_iff_eq]
+  constructor
+  · rintro ⟨h1, h2⟩
+    refine ⟨h1, fun i hi => ?_⟩
+    have := h2 i hi
+    rw [getElem!_pos a i hi, getElem!_pos b _ (by omega)] at this
+    have e : b.size - a.size + i = i + b.size - a.size := by omega
+    simp only [ByteArray.getElem_eq_getElem_data, e] at this
+    simpa using this.symm
+  · rintro ⟨h1, h2⟩
+    refine ⟨h1, fun i hi => ?_⟩
+    rw [getElem!_pos a i hi, getElem!_pos b _ (by omega)]
+    have e : b.size - a.size + i = i + b.size - a.size := by omega
+    have := h2 i hi
+    simp only [ByteArray.getElem_eq_getElem_data, e]
+    simpa using this.symm
+
+/-- The byte `'/'` is 47. -/
+theorem slash_toUInt8 : '/'.toUInt8 = 47 := by decide
+
+/-- `afterLastSlash p i`, for any `i`: at most `i`, no byte 47 from there up to `i`, and either 0 or just after a 47. -/
+theorem afterLastSlash_spec (p : ByteArray) : ∀ i : Nat,
+    Pathutil.afterLastSlash p i ≤ i ∧
+    (∀ j, Pathutil.afterLastSlash p i ≤ j → j < i → p[j]! ≠ 47) ∧
+    (Pathutil.afterLastSlash p i = 0 ∨ p[Pathutil.afterLastSlash p i - 1]! = 47) := by
+  intro i
+  induction i with
+  | zero => simp [Pathutil.afterLastSlash]
+  | succ i ih =>
+    obtain ⟨h1, h2, h3⟩ := ih
+    unfold Pathutil.afterLastSlash
+    rw [slash_toUInt8]
+    by_cases hb : p[i]! = 47
+    · have : (p[i]! == 47) = true := by simpa using hb
+      simp only [this, ite_true]
+      refine ⟨Nat.le_refl _, fun j hj hj' => by omega, Or.inr ?_⟩
+      simpa using hb
+    · have : (p[i]! == 47) = false := by simpa using hb
+      simp only [this, Bool.false_eq_true, ite_false]
+      refine ⟨by omega, fun j hj hj' => ?_, h3⟩
+      by_cases hji : j = i
+      · subst hji; exact hb
+      · exact h2 j hj (by omega)
+
+/-- The bytes of `p.extract k p.size` are the bytes of `p` after the first `k`. -/
+theorem extract_toList (p : ByteArray) (k : Nat) :
+    (p.extract k p.size).data.toList = p.data.toList.drop k := by
+  simp [ByteArray.data_extract, Array.toList_extract, List.extract_eq_take_drop]
+  exact List.take_of_length_le (by simp)
+
+/-- The path is some `pre` then its last component, where `pre` is empty or ends in `/`, and the last
+component has no `/`. -/
+theorem lastComponent_split (p : ByteArray) :
+    ∃ pre, p.data.toList = pre ++ (Pathutil.lastComponent p).data.toList ∧
+      (pre = [] ∨ pre.getLast? = some 47) ∧ (47 : UInt8) ∉ (Pathutil.lastComponent p).data.toList := by
+  obtain ⟨h1, h2, h3⟩ := afterLastSlash_spec p p.size
+  generalize hk : Pathutil.afterLastSlash p p.size = k at h1 h2 h3
+  have hex : (Pathutil.lastComponent p).data.toList = p.data.toList.drop k := by
+    unfold Pathutil.lastComponent
+    rw [hk, extract_toList]
+  refine ⟨p.data.toList.take k, by rw [hex, List.take_append_drop], ?_, ?_⟩
+  · by_cases hk0 : k = 0
+    · left; subst hk0; simp
+    · right
+      have h : p[k - 1]! = 47 := h3.resolve_left hk0
+      rw [getElem!_pos p (k - 1) (by omega)] at h
+      rw [List.getLast?_eq_getElem?]
+      have hl : (List.take k p.data.toList).length = k := by simp; omega
+      rw [hl, List.getElem?_take_of_lt (by omega)]
+      have hk' : k - 1 < p.data.size := by simp; omega
+      simp only [Array.getElem?_toList, Array.getElem?_eq_getElem hk']
+      simpa [ByteArray.getElem_eq_getElem_data] using h
+  · rw [hex]
+    intro hm
+    obtain ⟨j, hj, hjj⟩ := List.mem_iff_getElem.mp hm
+    simp only [List.length_drop, Array.length_toList, ByteArray.size_data] at hj
+    rw [List.getElem_drop] at hjj
+    apply h2 (k + j) (by omega) (by omega)
+    rw [getElem!_pos p (k + j) (by omega)]
+    simpa [ByteArray.getElem_eq_getElem_data] using hjj
+
+/-- The guard `x matches some Token.zeroOrMore` says `x = some .zeroOrMore`. -/
+theorem matches_zeroOrMore_eq (o : Option Token) (h : (o matches some Token.zeroOrMore) = true) :
+    o = some .zeroOrMore := by
+  cases o with
+  | none => simp at h
+  | some t => cases t <;> simp at h ⊢
+
+/-- The guard `x matches some Token.recursivePrefix` says `x = some .recursivePrefix`. -/
+theorem matches_recursivePrefix_eq (o : Option Token) (h : (o matches some Token.recursivePrefix) = true) :
+    o = some .recursivePrefix := by
+  cases o with
+  | none => simp at h
+  | some t => cases t <;> simp at h ⊢
+
+/-- What `Glob.basenamePrefix` returns: the tokens after `**` end in `*`, and the literals before it
+are `lit`. -/
+theorem basenamePrefix_tokens (g : Glob) (lit : String) (h : g.basenamePrefix = some lit) :
+    ∃ rest, g.basenameTokens = some rest ∧ rest.back? = some .zeroOrMore ∧
+      litBytes rest.pop.toList = some lit.toUTF8.data.toList := by
+  unfold Glob.basenamePrefix at h
+  simp [guard, Option.bind_eq_some_iff] at h
+  obtain ⟨rest, hr, hz, hl, -⟩ := h
+  exact ⟨rest, hr, matches_zeroOrMore_eq _ hz, literalString_eq _ _ hl⟩
+
+/-- What `Glob.basenameSuffix` returns: the tokens after `**` start with `*`, and the literals after
+it are `lit`. -/
+theorem basenameSuffix_tokens (g : Glob) (lit : String) (h : g.basenameSuffix = some lit) :
+    ∃ rest, g.basenameTokens = some rest ∧ rest[0]? = some .zeroOrMore ∧
+      litBytes (rest.extract 1 rest.size).toList = some lit.toUTF8.data.toList := by
+  unfold Glob.basenameSuffix at h
+  simp [guard, Option.bind_eq_some_iff] at h
+  obtain ⟨rest, hr, hz, hl, -⟩ := h
+  exact ⟨rest, hr, matches_zeroOrMore_eq _ hz, literalString_eq _ _ hl⟩
+
+/-- A glob `**/rest` with `rest` not empty is not the glob `**` alone: it matches a path exactly when
+its tokens match the path's bytes. -/
+theorem matches_basename (g : Glob) (rest : Array Token) (h : g.basenameTokens = some rest)
+    (hne : rest.toList ≠ []) (p : ByteArray) :
+    GlobMatches g p ↔ Matches g.opts g.tokens.toList p.data.toList := by
+  obtain ⟨htok, -, -⟩ := basenameTokens_tokens g rest h
+  unfold GlobMatches
+  have hne' : g.tokens ≠ #[.recursivePrefix] := by
+    intro he
+    rw [he] at htok
+    simp at htok
+    subst htok
+    exact hne rfl
+  rw [or_iff_right hne']
+
+/-- What `Glob.componentLiteral` returns: the glob is case-sensitive, its tokens are `**`, a run of
+literals that spell `lit`, then more; and it is not the glob `**` alone. -/
+theorem componentLiteral_tokens (g : Glob) (lit : String) (h : g.componentLiteral = some lit) :
+    ∃ run more, g.tokens.toList = .recursivePrefix :: run ++ more ∧
+      litBytes run = some lit.toUTF8.data.toList ∧ g.opts.caseInsensitive = false ∧
+      g.tokens ≠ #[.recursivePrefix] := by
+  unfold Glob.componentLiteral at h
+  simp [guard, Option.bind_eq_some_iff] at h
+  obtain ⟨hci, h0, hl, hne⟩ := h
+  have h0' := matches_recursivePrefix_eq _ h0
+  have hrest := toList_of_first_eq g.tokens _ h0'
+  have htw : ∀ (f : Token → Bool) (a : Array Token), (a.takeWhile f).toList = a.toList.takeWhile f := by
+    intro f a
+    obtain ⟨l⟩ := a
+    simp [List.takeWhile_toArray]
+  refine ⟨_, (g.tokens.extract 1 g.tokens.size).toList.dropWhile (fun t => match t with
+    | .literal _ => true
+    | _ => false), ?_, literalString_eq _ _ hl, hci, ?_⟩
+  · rw [hrest, htw]
+    rw [List.cons_append]
+    exact congrArg _ List.takeWhile_append_dropWhile.symm
+  · intro he
+    rw [he] at hl
+    have e : (#[Token.recursivePrefix].extract 1) = #[] := rfl
+    rw [e] at hl
+    have e3 : ∀ f : Token → Bool, Array.takeWhile f (#[] : Array Token) = #[] := fun f =>
+      Array.toList_inj.mp (by rw [htw]; rfl)
+    have e2 : literalString (#[] : Array Token) = some "" := rfl
+    rw [e3 _, e2] at hl
+    exact hne (Option.some.inj hl).symm
+
+/-- `**/lit*`: exactly the paths whose text after the last `/` starts with `lit`. No hypothesis on
+the path: `lastComponent` gives a last component `..` as it is (run: 0 of 11,096, `..` included). -/
+theorem basenamePrefix_spec (g : Glob) (lit : String) (h : g.basenamePrefix = some lit) (p : ByteArray) :
+    GlobMatches g p ↔ Strategy.startsWith lit.toUTF8 (Pathutil.lastComponent p) = true := by
+  obtain ⟨rest, hr, hz, hl⟩ := basenamePrefix_tokens g lit h
+  have hne : rest.toList ≠ [] := by
+    intro he
+    have : rest = #[] := Array.toList_inj.mp he
+    simp [this] at hz
+  rw [matches_basename g rest hr hne p, startsWith_iff]
+  obtain ⟨pre, hp, hpre, hbase⟩ := lastComponent_split p
+  rw [hp]
+  exact basePrefix_spec g rest _ hr hz hl pre _ hbase hpre
+
+/-- `**/*lit`: exactly the paths whose text after the last `/` ends with `lit` (run: 0 of 13,870). -/
+theorem basenameSuffix_spec (g : Glob) (lit : String) (h : g.basenameSuffix = some lit) (p : ByteArray) :
+    GlobMatches g p ↔ Strategy.endsWith lit.toUTF8 (Pathutil.lastComponent p) = true := by
+  obtain ⟨rest, hr, hz, hl⟩ := basenameSuffix_tokens g lit h
+  have hne : rest.toList ≠ [] := by
+    intro he
+    have : rest = #[] := Array.toList_inj.mp he
+    simp [this] at hz
+  rw [matches_basename g rest hr hne p, endsWith_iff]
+  obtain ⟨pre, hp, hpre, hbase⟩ := lastComponent_split p
+  rw [hp]
+  exact baseSuffix_spec g rest _ hr hz hl pre _ hbase hpre
+
+/-- `**/lit…`: a path that matches has `lit` at the start of a component (run: 0 of 45,771). The
+strategy tries the glob's regex only at such paths, so it loses no match. -/
+theorem componentLiteral_spec (g : Glob) (lit : String) (h : g.componentLiteral = some lit) (p : ByteArray)
+    (hm : GlobMatches g p) :
+    ∃ s, s ≤ p.size ∧ (s = 0 ∨ p[s - 1]! = 47) ∧ Strategy.startsWith lit.toUTF8 (p.extract s p.size) = true := by
+  obtain ⟨run, more, htok, hl, ho, hne⟩ := componentLiteral_tokens g lit h
+  have hm' : Matches g.opts g.tokens.toList p.data.toList := hm.resolve_left hne
+  obtain ⟨pre, post, hw, hpre⟩ := component_necessary g run more _ htok hl ho _ hm'
+  have hlen := congrArg List.length hw
+  simp only [List.length_append, Array.length_toList, ByteArray.size_data] at hlen
+  refine ⟨pre.length, by omega, ?_, ?_⟩
+  · rcases hpre with h0 | h0
+    · left; simp [h0]
+    · right
+      have hne : pre ≠ [] := by intro he; simp [he] at h0
+      have hpos : 0 < pre.length := List.length_pos_iff.mpr hne
+      rw [getElem!_pos p _ (by omega)]
+      have : p.data.toList[pre.length - 1]? = some 47 := by
+        rw [hw, List.append_assoc, List.getElem?_append_left (by omega), ← List.getLast?_eq_getElem?]
+        exact h0
+      have hk' : pre.length - 1 < p.data.size := by simp; omega
+      simp only [Array.getElem?_toList, Array.getElem?_eq_getElem hk', Option.some.injEq] at this
+      simpa [ByteArray.getElem_eq_getElem_data] using this
+  · rw [startsWith_iff, extract_toList, hw, List.append_assoc, List.drop_left']
+    · exact List.prefix_append _ _
+    · rfl
+
+/-- info: 'Leangrep.Globset.basenamePrefix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms basenamePrefix_spec
+
+/-- info: 'Leangrep.Globset.basenameSuffix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms basenameSuffix_spec
+
+/-- info: 'Leangrep.Globset.componentLiteral_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms componentLiteral_spec
 
 end Leangrep.Globset

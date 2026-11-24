@@ -11101,3 +11101,21 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   - **Verdict: no case more than 8% slower** (the one single-run excess is within noise by the paired batches).
 - Stubs: none. Performance notes: none new.
 - Next: P13.19, then P13.20 (then P13.15); P13.26 and P13.27; P13.33, then P13.34 and P13.40. Nothing waits for the user.
+
+## Session 199: P13.19 `basenamePrefix_spec`, `basenameSuffix_spec` and `componentLiteral_spec`
+
+- Task: P13.19 (starting commit `3a4245f`), one session; **done**. No file under `Leangrep/` changed (binary sha256 unchanged,
+  `674b3c1a9637d09e16eec7b2f09e04e129830513d6b441758850184162ef0538`), so no benchmark gate.
+- Run first (rule 3): `lake test -- glob` printed `glob: extractors: #[5190, 5190, 224900] claims (basename prefix, basename suffix, component literal), 0 wrong`
+  and `glob: 1250 passed, 0 failed, 0 skipped` before any proof; the statements were not false.
+- Theorems proved, in `LeangrepProofs/Globset/Glob.lean`, as PLAN.md prints them (doc comments included; the matchesB block is byte-identical to `Tests/Glob.lean`'s):
+  `basenamePrefix_spec`, `basenameSuffix_spec`, `componentLiteral_spec`, each with its axiom guard (`[propext, Classical.choice, Quot.sound]`). Helpers, in the
+  entry's order: `startsWith_iff`, `endsWith_iff` (list prefix and suffix), `slash_toUInt8`, `afterLastSlash_spec` (for every `i`, no hypothesis), `extract_toList`,
+  `lastComponent_split`, `matches_zeroOrMore_eq`, `matches_recursivePrefix_eq` (read a `matches` guard), `basenamePrefix_tokens`, `basenameSuffix_tokens`,
+  `componentLiteral_tokens` (also gives `g.tokens ≠ #[.recursivePrefix]`), `matches_basename`. `basenamePrefix_spec` and `basenameSuffix_spec` come from
+  `basePrefix_spec` and `baseSuffix_spec` through `lastComponent_split`; `componentLiteral_spec` from `component_necessary` with `s := pre.length`.
+  Module doc comment updated.
+- Checks: `lake build` "Build completed successfully (436 jobs)" (the one known `hj` warning); `lake test` 74 summary lines, summed **732,386 passed, 0 failed, 25,968 skipped**
+  (as before), `glob: 1250 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2806 passed, 0 failed`; `lint: ok`.
+- Stubs: none. Performance notes: none.
+- Next: P13.20 (then P13.15); P13.26 and P13.27; P13.33, then P13.34 and P13.40. Nothing waits for the user.

@@ -6766,7 +6766,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   `split_unique`, `matches_run_append_of`; guards print `[propext, Classical.choice, Quot.sound]`. Gate and counts in
   PROGRESS.md session 198: no case over 8% slower.
 
-### P13.19 `[ ]` The extractors mean what P13.20 will use them for
+### P13.19 `[x]` The extractors mean what P13.20 will use them for
 - Depends on: P13.18b (Q-26 was answered yes, A-26, so nothing else waits).
 - The statements P13.20 rests on: each extractor of P13.18, in terms of the functions the
   strategies will call (`Pathutil.lastComponent`, `Strategy.startsWith`, `Strategy.endsWith`).
@@ -6804,6 +6804,10 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   `g.tokens = #[.recursivePrefix]` is impossible (`basenameTokens` needs a non-empty `rest`).
 - Done when: the three theorems are in the module as printed, each with its guard; `lake build`
   passes; `scripts/lint.sh` prints `lint: ok`.
+- **Done in session 199.** `basenamePrefix_spec`, `basenameSuffix_spec` and `componentLiteral_spec` are in
+  `LeangrepProofs/Globset/Glob.lean` as printed, each with its guard (`[propext, Classical.choice, Quot.sound]`). Helpers:
+  `startsWith_iff`, `endsWith_iff`, `afterLastSlash_spec`, `extract_toList`, `lastComponent_split`, `basenamePrefix_tokens`,
+  `basenameSuffix_tokens`, `componentLiteral_tokens`, `matches_basename`. No file under `Leangrep/` changed.
 
 ### P13.20 `[ ]` Use the three strategies; the benchmark gate
 - Depends on: P13.19, P13.5.
