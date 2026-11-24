@@ -15,7 +15,8 @@ blacklists earliest offsets for the same reason).
 namespace Tests.AutomataMeta
 open Tests
 open Leangrep.RegexAutomata (Input Match HalfMatch PatternID Api api SyntaxConfig)
-open Leangrep.RegexAutomata.Meta (Regex BuildError)
+open Leangrep.RegexAutomata.Meta (Regex BuildError Core)
+open Tests.AutomataMetaHybrid (coreOf genPattern genHaystack poison minima)
 open Leangrep.RegexAutomata.Util (Captures)
 
 def b (s : String) : ByteArray := s.toUTF8
@@ -215,11 +216,114 @@ def pikevmSyntax : TestM Unit := do
     checkEq "automata-meta/pikevm-syntax" (Id.run ((re.find (.new (b "xAB"))).run' re.createCache))
       (some (Match.must 0 ⟨1, 3⟩))
 
+/-- One case of the checks of the dispatch theorems (PLAN.md P13.14, P13.30, P13.31): a regex whose strategy is
+`Core` with a lazy DFA, that core, two inputs on one haystack (the whole of it, and a random window of it), and the
+caches to run them on: a new one, one whose forward lazy DFA has given up (so that the search falls back), the
+same for the reverse one, one that a search has used, and that one given up forward. -/
+structure CoreCase where
+  pats : Array String
+  hay : ByteArray
+  re : Regex
+  core : Core
+  h : Leangrep.RegexAutomata.Hybrid.Regex
+  inputs : List Input
+  caches : List (String × Leangrep.RegexAutomata.Meta.Cache)
+
+/-- Up to `sets` random pattern sets (one to three patterns, from `genPattern`), each built twice: with the default
+configuration and with the smallest lazy DFA cache capacity that builds (where many searches give up); the cases of
+those that have a lazy DFA, and the number of tries made. Fixed seed, so the cases are the same on every run. -/
+def coreCases (seed : UInt64) (sets : Nat) : Array CoreCase × Nat := Id.run do
+  let mut g : Rng := { state := seed }
+  let mut out := #[]
+  let mut found := 0
+  let mut tries := 0
+  while found < sets && tries < 5000 do
+    tries := tries + 1
+    let (np, g1) := g.below 3
+    g := g1
+    let mut pats := #[]
+    for _ in [0:np + 1] do
+      let (p, g') := genPattern g
+      pats := pats.push p
+      g := g'
+    let (hay, g') := genHaystack g
+    g := g'
+    let (hay2, g') := genHaystack g
+    g := g'
+    let (ws, g') := g.below (hay.size + 1)
+    let (we, g') := g'.below (hay.size + 1)
+    g := g'
+    let .ok reOn := Regex.newMany pats | continue
+    let some coreOn := coreOf reOn | continue
+    let some hOn := coreOn.hybrid | continue
+    let (a, bb) := minima hOn
+    let .ok tiny := Regex.builder.configure { hybridCacheCapacity := max a bb } |>.buildMany pats | continue
+    found := found + 1
+    let inputs := [Input.new hay, (Input.new hay).setRange (min ws we) (max ws we)]
+    for re in [reOn, tiny] do
+      let some core := coreOf re | continue
+      let some h := core.hybrid | continue
+      let used := ((core.search (Input.new hay2)).run re.createCache).2
+      out := out.push { pats, hay, re, core, h, inputs, caches := [("new", re.createCache),
+        ("forward gave up", poison re re.createCache true), ("reverse gave up", poison re re.createCache false),
+        ("used", used), ("used, forward gave up", poison re used true)] }
+  return (out, tries)
+
+/-- PLAN.md P13.14 (run first): the conclusion of `Core.search_eq_nofail`, in the form printed there, on the very
+functions: `(core.search input).run c` against `(core.searchNofail input).run c`, for the caches of `coreCases`
+(the caches of the statement's `Valid`: the cache `createCache` makes, caches the lazy DFA has used, and caches
+with a lazy DFA that has given up, so that `search` falls back). Also the two facts of `Hyp` that the proof uses
+and the oracle suites keep testing: `agrees` (when `trySearch` answers `.ok m`, `m` is the PikeVM's answer on that
+cache) and `independent` (the PikeVM's answer on the cache `search` left, and on a new cache, is its answer on `c`).
+`hybrid_keeps` and `nofail_keeps` are about `Valid`, which has no executable form; their observable part is that
+the later searches on the cache `search` left are right (`independent`). -/
+def searchEqNofail : TestM Unit := do
+  let (cases, tries) := coreCases 0x13141314 150
+  let mut comps := 0      -- `search` against `searchNofail`
+  let mut answered := 0   -- `trySearch` said `.ok`
+  let mut fellBack := 0   -- `trySearch` said `.error`
+  let mut matched := 0
+  let mut fellAndMatched := 0
+  let mut diffs := 0
+  for cs in cases do
+    for (cn, c) in cs.caches do
+      for input in cs.inputs do
+        let (r, c1) := (cs.core.search input).run c
+        let (n, _) := (cs.core.searchNofail input).run c
+        comps := comps + 1
+        if r != n then
+          diffs := diffs + 1
+          fail "automata-meta/search_eq_nofail" s!"{cs.pats} on {repr cs.hay.data} {repr input.span}, cache {cn}: search {repr r}, searchNofail {repr n}"
+        if n.isSome then matched := matched + 1
+        -- `independent`: the cache `search` left, and a new cache.
+        let (n1, _) := (cs.core.searchNofail input).run c1
+        let (n0, _) := (cs.core.searchNofail input).run cs.re.createCache
+        if n1 != n || n0 != n then
+          diffs := diffs + 1
+          fail "automata-meta/search_eq_nofail/independent" s!"{cs.pats} on {repr cs.hay.data} {repr input.span}, cache {cn}"
+        -- `agrees`.
+        match (Core.withHybrid (cs.h.trySearch input)).run c with
+        | (.ok m, _) =>
+          answered := answered + 1
+          if m != n then
+            diffs := diffs + 1
+            fail "automata-meta/search_eq_nofail/agrees" s!"{cs.pats} on {repr cs.hay.data} {repr input.span}, cache {cn}: lazy DFA {repr m}, PikeVM {repr n}"
+        | (.error _, _) =>
+          fellBack := fellBack + 1
+          if n.isSome then fellAndMatched := fellAndMatched + 1
+  IO.println s!"  [search = searchNofail] {cases.size} cores of {tries} tries, {comps} comparisons ({matched} with a match), {answered} where the lazy DFA answered, {fellBack} where it gave up or quit ({fellAndMatched} of them with a match)"
+  checkEq "automata-meta/search_eq_nofail/differences" diffs 0
+  for (k, n, floor) in [("cores", cases.size, 200), ("comparisons", comps, 1000), ("matches", matched, 500),
+      ("answers of the lazy DFA", answered, 300), ("give-ups or quits", fellBack, 300),
+      ("give-ups or quits with a match", fellAndMatched, 100)] do
+    check s!"automata-meta/search_eq_nofail/covers {k}: {n}, at least {floor}" (n ≥ floor)
+
 def run : TestM Unit := do
   pikevmSyntax
   docs
   impossible
   apiChecks
+  searchEqNofail
   Tests.AutomataMetaHybrid.run
 
 end Tests.AutomataMeta

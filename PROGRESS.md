@@ -10369,3 +10369,67 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   (`69fbcfc9972190a19a2e350c1098c44257350a6601bf1df866ffc549abe16e98`); nothing under `Leangrep/` changed, so no benchmark.
 - Stubs: none. Performance notes: unchanged. PLAN.md: P13.29 `[x]` (no split). PORT_MAP.md: no change (no port code).
 - Next: P13.26 and P13.27 wait for Q-27, P13.12 for Q-21. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
+
+## Session 180: P13.14 `meta`'s dispatch and fallback: `Core.search_eq_nofail`, and the tasks after it (P13.30 to P13.32)
+
+- **Run first (rule 3).** `lake test -- automata-meta` before any edit: `[hybrid pairs] 330 pairs of 332 tries, 1642 comparisons ...` and
+  `automata-meta: 648 passed, 0 failed, 0 skipped`. Those 1,642 comparisons are **not** the printed conclusion: they compare whole
+  `Regex`es with the lazy DFA on and off (each on its own cache), through `search`, `search_half`, `is_match` and `search_captures`.
+  So a check of the printed form was added (`Tests/AutomataMeta.lean`: `CoreCase`, `coreCases`, `searchEqNofail`): `Core.search`
+  against `Core.searchNofail` on one cache (`(core.search input).run c).1` against `((core.searchNofail input).run c).1`), for 300
+  cores (150 random pattern sets, each at the default and at the smallest lazy DFA cache capacity), 5 caches (new; forward gave up;
+  reverse gave up; used; used and forward gave up) and 2 inputs (whole haystack, random window); and the two facts of `Hyp` the
+  proof uses, `agrees` and `independent`. It printed `[search = searchNofail] 300 cores of 151 tries, 3000 comparisons (2300 with a
+  match), 1612 where the lazy DFA answered, 1388 where it gave up or quit (1117 of them with a match)`, 0 differences, and
+  `automata-meta: 655 passed, 0 failed, 0 skipped` (648 + 7 checks). (An earlier draft read out of bounds with `stop` past the
+  haystack and with tagged state ids as scan inputs: both panic by design, in `scanFwd` too; the final checks stay in bounds.)
+- **Proved** (`LeangrepProofs/RegexAutomata/Meta/Strategy.lean`, new; `Hyp` and `Core.search_eq_nofail` pasted from PLAN.md, doc
+  comments included; guard as Lean printed, `[propext, Classical.choice, Quot.sound]`): `Core.search_eq_nofail`. Proof: `unfold
+  Core.search`, `cases` on `core.hybrid` (`none`: the PikeVM alone, `hyp.nofail_keeps`), `rw [StateT.run_bind]`, `generalize` the
+  lazy DFA's run (keeping `hyp.hybrid_keeps` on it), `cases` on its result: `.ok m` by `hyp.agrees`, `.error` by `hyp.independent`
+  between the cache the lazy DFA left and `c`, and `hyp.nofail_keeps`. Added to `LeangrepProofs.lean`. No port change; no
+  helper lemma.
+- **Tasks written** (PLAN.md, after P13.14; the "Order" section, the library layout and the introduction are updated). Every
+  statement elaborates against this tree, and was run:
+  - **P13.30** `searchHalf` and `isMatch`: `HypHalf`, `HypIsMatch`, `Core.searchHalf_eq_nofail`, `Core.isMatch_eq_nofail`. Printed with
+    proofs that compiled (the proof of P13.14 with the names changed; guards `[propext, Classical.choice, Quot.sound]`). Check
+    `halfAndIsMatchEqNofail`: 3,000 comparisons each (2,170 with a match), the forward lazy DFA answered 1,875 and gave up or quit
+    1,125 (854 with a match), 0 differences; the suite gains 8 checks.
+  - **P13.31** `searchSlots`: `Core.GoodSlots`, `HypSlots`, `Core.searchSlots_eq_nofail` (proof printed, compiled; guard as above).
+    Check `searchSlotsEqNofail`: 13,320 comparisons (10,680 without room for groups; with room: 1,232 give-ups or quits, 314
+    no-match, 1,094 matches), 0 differences; +7 checks. **Two findings that shaped the statement** (scratch `SlotsCheck.lean`, 120
+    regex sets, 7,208 comparisons of `searchSlots` with `searchSlotsNofail`): with a slot array **longer than the regex's
+    `slotLen`** 14 of 960 comparisons differ (`PikeVM.searchSlots` leaves slot 0 unset: the rows of slots overlap; the patterns `foo`
+    and `x` on `afooc[1..5]` with 5 slots give `#[none, some 4, none, none, none]`), and with **stale values in the slots** 260 of
+    960 and 540 of 960 differ (the plain path writes the match's two slots and keeps the rest, as Rust's `copy_match_to_slots`;
+    the PikeVM clears them). With neither: 0 of 4,328 differ. With stale slots the pattern and the matched pattern's two slots
+    (all `getMatch` reads) agree in 1,920 of 1,920. So the theorem is stated for `GoodSlots` (size at most `slotLen`, none set,
+    which `Captures.all`/`matches`/`empty` make); a `Captures` reused by `searchCapturesWith` can hold stale values and is not
+    covered. Both behaviours are Rust's; no port change; not a decision for the user (stated in the task).
+  - **P13.32** the scan loop (port change, benchmark gate): `Search.scanFwd` total, a new `Search.scanFwdFast` (the two lookups
+    written out, `Nat` indices), `scanFwdFast_eq` (compiled proof, guard as above), and `fwdLoop` calling it. **Measured first**,
+    outside the repository (detached worktree at `003b7de`, `scripts/bench.sh -n 5`, best of five, ms of leangrep; `uptime` load
+    about 0.8): `tree_unicode_greek` / `tree_no_literal` / `one_no_literal`: base 114 / 167 / 139 (and 113 / 168 / 139 again after);
+    `scanFwd` total only 112 / 171 / 140 (no change); inlined lookups, `Nat` indices 78 / 132 / 105; inlined, `USize` indices
+    and `uget` 77 / 132 / 104. So the gain is the inlining, and **`USize` indices add nothing** (PR-14's text said "`USize` indices
+    and inlined lookups"; the task prints the `Nat` form, whose proof needs no `hay.size < USize.size`). The printed port change was
+    built in the worktree: `lake build` 429 jobs, `lake test` 74 summary lines 732,302 passed 0 failed 25,968 skipped (the
+    baseline 732,295 plus the 7 checks of `scanFwdChecks`), `scripts/difftest.sh` 2,793 passed, `scripts/lint.sh` ok; check
+    `[scanFwdFast] 120 regexes of 122 tries, 26904 comparisons (24161 stopped, 12436 of them at an unknown transition, 2743 ran to
+    the end, 970 that followed more than one transition)`, 0 differences. The gate as run on that binary (sha256 `a56458208bf31fca...`
+    against the base `69fbcfc99721...`, `uptime` `03:37:37 load average: 1,24, 1,37, 1,24` before the base and `03:37:51 ... 1,26`
+    before the new; best of five, ms; all `ok`): `tree_unicode_greek` 114 to 78, `tree_no_literal` 167 to 132, `one_no_literal`
+    138 to 103; the other 11 cases within -7.7% and +2.2% (`one_every_line` 688 to 703, `one_dense_captures` 162 to 165,
+    `tree_unicode_word` 53 to 54). The table is in the task. The worktree was removed; its diff is `scanFwdFast-port.patch`.
+  Evidence (not a dependency): `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.14/` (`plan/T1.lean`, `T2.lean`,
+  `SlotsCheck.lean`, `checks-p13.30-32.lean.txt`, `plan-new-tasks.md`, `gate1.txt`, `bench2.txt`, `scanFwdFast-port.patch`,
+  `Hybrid-Search-proof.lean`).
+- **The four commands (main tree):** `lake build`: `Build completed successfully (429 jobs).` (known `hj` warning only). `lake test`:
+  74 summary lines, summed 732,302 passed, 0 failed, 25,968 skipped (732,295 before, plus 7); `automata-meta: 655 passed, 0 failed,
+  0 skipped`. `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`:
+  `lint: ok`. Binary sha256 unchanged (`69fbcfc9972190a19a2e350c1098c44257350a6601bf1df866ffc549abe16e98`); nothing under
+  `Leangrep/` changed, so no benchmark for this task (P13.32's gate is its own).
+- Stubs: none. Performance notes: unchanged (the `scanFwd` measurement is in P13.32). PLAN.md: P13.14 `[x]`, P13.30 to P13.32
+  written `[ ]`. PORT_MAP.md: no change (no port code).
+- Next: P13.30, P13.31 (extend `Strategy.lean`), P13.32 (a port change with a gate; independent). P13.26 and P13.27 wait for
+  Q-27, P13.12 for Q-21, P13.18b to P13.20 for Q-26. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.

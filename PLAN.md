@@ -4849,6 +4849,12 @@ statement was run (the tasks give the counts), and the port code of P13.18 and P
 in a scratch worktree, where `lake test`, `scripts/difftest.sh` and the benchmark gate passed.
 The same text as files is in `/home/semar/.cache/leangrep-baselines/phase13-four/plan/`; again
 evidence, not a dependency.
+P13.30 to P13.32 were written in session 180 (P13.14) against the tree at `003b7de`: every Lean block was typechecked, the
+statements of P13.30 and P13.31 and the equality of P13.32 were run on small inputs (the tasks give the counts), P13.30 and
+P13.31 print proofs that compiled, and the port change of P13.32 was built in a scratch worktree, where `lake build`,
+`lake test`, `scripts/difftest.sh`, `scripts/lint.sh` and the benchmark gate passed. The files are in
+`/home/semar/.cache/leangrep-baselines/phase13-orca/p13.14/plan/` (and `wt-*`, `gate1.txt`, `bench2.txt` beside it); evidence,
+not a dependency.
 A code block below is indented with the list it stands in: remove that indentation when pasting.
 In a block, `:= by sorry` stands for the proof the task is to write; a block that a task says
 "compiled" or "compile as printed" has its proofs. Nothing with `sorry` is committed (rule 4).
@@ -4921,6 +4927,8 @@ LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7
 LeangrepProofs/Memchr.lean                        P13.9, P13.12, P13.28, P13.29
 LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
 LeangrepProofs/RegexAutomata/Util/Prefilter.lean  P13.13, P13.22 to P13.27
+LeangrepProofs/RegexAutomata/Meta/Strategy.lean   P13.14, P13.30, P13.31
+LeangrepProofs/RegexAutomata/Hybrid/Search.lean   P13.32
 LeangrepProofs/Globset/Glob.lean                  P13.17 to P13.19, and P13.15's tasks
 LeangrepProofs/Ignore/Gitignore.lean              P13.15
 LeangrepProofs/Ignore/Dir.lean                    P13.15
@@ -5030,6 +5038,8 @@ Found in session 158; use them instead of searching again.
   P13.20 and P13.15 prove what does not need one: a meaning for the tokens (`Matches`), each
   strategy against it, and the set's bookkeeping. That the glob's regex decides `Matches`
   stays a tested hypothesis (`RegexAgrees`, P13.15).
+- **`scanRev`, the reverse half of the lazy DFA's scan loop**: it has P13.32's shape, and none of the benchmark cases the
+  forward loop dominates uses it; if a profile ever shows it, repeat P13.32 for it. Not planned.
 - **A run of lines sunk as one block** (PR-14 candidate 6): chunk independence is false in
   general (D-005, P10R.3) and the output-heavy cases are allocator-bound; the first gains there
   are engineering, not proofs (PR-14 "Without theorems"). Not a task of this phase.
@@ -5056,6 +5066,11 @@ Session 173 (P13.13): P13.22 to P13.29 stand directly after P13.13, the tasks it
 order; P13.26 and P13.27 (the assembled theorems) need all four **and the user's answer to Q-27** (DECISIONS.md
 PR-17), and are skipped by the next-task rule until then, as P13.12 is for Q-21. P13.28 and P13.29 (the packed pair
 inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.find` total) and has a benchmark gate.
+
+Session 180 (P13.14): P13.30 to P13.32 stand directly after P13.14, the tasks it opens. P13.30 (`searchHalf` and `isMatch`) and
+P13.31 (`searchSlots`) need P13.14 (they extend its file and use its `coreCases`) and run in file order; they change no
+port code. P13.32 (the scan loop) needs only P13.2, changes the port (`scanFwd` total, `scanFwdFast`, one call in `fwdLoop`)
+and has a benchmark gate; it is independent of the other three and may run first.
 
 ### P13.1 `[x]` Fix `hash2pow` in the packed Rabin-Karp (test first)
 - Depends on: nothing.
@@ -7681,7 +7696,7 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
   with its axiom guard; the four commands pass; nothing under `Leangrep/` changes. If step 1 does not fit a session,
   split (rule 7): P13.29a `Pair.new_lt`, P13.29b the other two.
 
-### P13.14 `[ ]` `meta`'s dispatch and fallback: the first theorem, and the tasks after it
+### P13.14 `[x]` `meta`'s dispatch and fallback: the first theorem, and the tasks after it
 - Depends on: P13.2.
 - PR-14 candidate 4. `Meta.Core.search` (`Leangrep/RegexAutomata/Meta/Strategy.lean`) tries the
   lazy DFA and, when it quits or gives up, runs the PikeVM on the original input and the cache
@@ -7729,6 +7744,649 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
   history shows the form matters).
 - Done when: `Core.search_eq_nofail` is proved as printed, with its guard; the following tasks
   are written here, their statements elaborated.
+- Session 180: the 1,642 fixed-seed comparisons of `automata-meta` (`[hybrid pairs]`) compare whole `Regex`es with the lazy DFA
+  on and off, each on its own cache; they are not the printed conclusion. The check of the printed form is
+  `searchEqNofail` in `Tests/AutomataMeta.lean` (with `coreCases`, which P13.30 and P13.31 use too): `Core.search` against
+  `Core.searchNofail` on one cache, 3,000 comparisons, and `Hyp.agrees` and `Hyp.independent` on the same cases;
+  PROGRESS.md session 180 has its line. P13.30 to P13.32 are the tasks it opens.
+
+### P13.30 `[ ]` `searchHalf` and `isMatch`: the forward lazy DFA alone
+- Depends on: P13.14 (the file `LeangrepProofs/RegexAutomata/Meta/Strategy.lean`, which holds `Hyp` and
+  `Core.search_eq_nofail`, and `coreCases` in `Tests/AutomataMeta.lean`, which P13.14 adds).
+- `Core.searchHalf` and `Core.isMatch` (`Leangrep/RegexAutomata/Meta/Strategy.lean`) do not run the whole lazy DFA
+  (the forward scan, then the reverse scan for the start): a half match or a Boolean needs the end of the match only,
+  so they run its forward half, `Hybrid.Regex.onForward (h.forward.trySearchFwd input)`. On a quit or a give-up they run
+  the PikeVM on the original input and the cache the lazy DFA left: `searchHalfNofail` (the PikeVM's match as a half
+  match) and `isMatchNofail` (`PikeVM.isMatch`, a search of its own: it does not go through `searchNofail`). These are the
+  two a candidate-line search and a shortest-match query call (`searchHalf`: `findCandidateLineWindow` and `shortestMatch`,
+  PR-14 candidate 4; `isMatch` is the Boolean). The theorems are
+  P13.14's, with each field of `Hyp` restated for the forward search: `HypHalf` for `searchHalf`, `HypIsMatch` for
+  `isMatch` (two structures, not one, so that each statement reads alone). The two facts the proofs do not prove, `agrees`
+  and `independent`, stay tested.
+- Statements and proofs. **They compiled as printed** (session 180, against the tree at `003b7de` with P13.14's file;
+  evidence `plan/T1.lean` in `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.14/`; the proofs are P13.14's with
+  the names changed), and the axiom guard of each theorem printed `[propext, Classical.choice, Quot.sound]`. Paste the
+  block into `Strategy.lean` after `Core.search_eq_nofail`'s guard, inside its namespace and `open`s, then the guards below it:
+  ```lean
+  /-- What `Core.searchHalf_eq_nofail` is relative to: `Hyp`'s facts for the forward lazy DFA alone
+  (`Core.searchHalf` runs `h.forward.trySearchFwd` on the forward half of the lazy DFA's cache) and the
+  PikeVM's half search. Not proved today: the oracle suites check `agrees`. -/
+  structure HypHalf (core : Core) (Valid : Cache → Prop) : Prop where
+    create : Valid core.createCache
+    fwd_keeps : ∀ (h : Hybrid.Regex) (input : Input) (c : Cache), core.hybrid = some h → Valid c →
+      Valid ((Core.withHybrid (Hybrid.Regex.onForward (h.forward.trySearchFwd input))).run c).2
+    nofail_keeps : ∀ (input : Input) (c : Cache), Valid c → Valid ((core.searchHalfNofail input).run c).2
+    /-- When the forward lazy DFA answers, it answers as the PikeVM's half search does. -/
+    agrees : ∀ (h : Hybrid.Regex) (input : Input) (c : Cache) (m : Option HalfMatch), core.hybrid = some h →
+      Valid c → ((Core.withHybrid (Hybrid.Regex.onForward (h.forward.trySearchFwd input))).run c).1 = .ok m →
+      ((core.searchHalfNofail input).run c).1 = m
+    independent : ∀ (input : Input) (c c' : Cache), Valid c → Valid c' →
+      ((core.searchHalfNofail input).run c).1 = ((core.searchHalfNofail input).run c').1
+
+  /-- `searchHalf` returns the PikeVM's half match whatever the forward lazy DFA does, and leaves a valid cache. -/
+  theorem Core.searchHalf_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp : HypHalf core Valid)
+      (input : Input) (c : Cache) (hc : Valid c) :
+      ((core.searchHalf input).run c).1 = ((core.searchHalfNofail input).run c).1 ∧
+        Valid ((core.searchHalf input).run c).2 := by
+    unfold Core.searchHalf
+    cases hh : core.hybrid with
+    | none =>
+      simp only []
+      simpa using hyp.nofail_keeps input c hc
+    | some h =>
+      simp only []
+      rw [StateT.run_bind]
+      have hk := hyp.fwd_keeps h input c hh hc
+      generalize hw : (Core.withHybrid (Hybrid.Regex.onForward (h.forward.trySearchFwd input))).run c = w at hk
+      obtain ⟨r, c1⟩ := w
+      cases r with
+      | ok m =>
+        have := hyp.agrees h input c m hh hc (by rw [hw])
+        simpa using ⟨this.symm, hk⟩
+      | error e =>
+        have hk : Valid c1 := hk
+        simp only [bind]
+        exact ⟨hyp.independent input c1 c hk hc, hyp.nofail_keeps input c1 hk⟩
+
+  /-- What `Core.isMatch_eq_nofail` is relative to: as `HypHalf`, for the Boolean `is_match`. -/
+  structure HypIsMatch (core : Core) (Valid : Cache → Prop) : Prop where
+    create : Valid core.createCache
+    fwd_keeps : ∀ (h : Hybrid.Regex) (input : Input) (c : Cache), core.hybrid = some h → Valid c →
+      Valid ((Core.withHybrid (Hybrid.Regex.onForward (h.forward.trySearchFwd input))).run c).2
+    nofail_keeps : ∀ (input : Input) (c : Cache), Valid c → Valid ((core.isMatchNofail input).run c).2
+    /-- When the forward lazy DFA answers, a match exists exactly when the PikeVM's `is_match` says so. -/
+    agrees : ∀ (h : Hybrid.Regex) (input : Input) (c : Cache) (m : Option HalfMatch), core.hybrid = some h →
+      Valid c → ((Core.withHybrid (Hybrid.Regex.onForward (h.forward.trySearchFwd input))).run c).1 = .ok m →
+      ((core.isMatchNofail input).run c).1 = m.isSome
+    independent : ∀ (input : Input) (c c' : Cache), Valid c → Valid c' →
+      ((core.isMatchNofail input).run c).1 = ((core.isMatchNofail input).run c').1
+
+  /-- `isMatch` returns the PikeVM's answer whatever the forward lazy DFA does, and leaves a valid cache. -/
+  theorem Core.isMatch_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp : HypIsMatch core Valid)
+      (input : Input) (c : Cache) (hc : Valid c) :
+      ((core.isMatch input).run c).1 = ((core.isMatchNofail input).run c).1 ∧
+        Valid ((core.isMatch input).run c).2 := by
+    unfold Core.isMatch
+    cases hh : core.hybrid with
+    | none =>
+      simp only []
+      simpa using hyp.nofail_keeps input c hc
+    | some h =>
+      simp only []
+      rw [StateT.run_bind]
+      have hk := hyp.fwd_keeps h input c hh hc
+      generalize hw : (Core.withHybrid (Hybrid.Regex.onForward (h.forward.trySearchFwd input))).run c = w at hk
+      obtain ⟨r, c1⟩ := w
+      cases r with
+      | ok m =>
+        have := hyp.agrees h input c m hh hc (by rw [hw])
+        simpa using ⟨this.symm, hk⟩
+      | error e =>
+        have hk : Valid c1 := hk
+        simp only [bind]
+        exact ⟨hyp.independent input c1 c hk hc, hyp.nofail_keeps input c1 hk⟩
+  ```
+  ```lean
+  /-- info: 'Leangrep.RegexAutomata.Meta.Core.searchHalf_eq_nofail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms Core.searchHalf_eq_nofail
+
+  /-- info: 'Leangrep.RegexAutomata.Meta.Core.isMatch_eq_nofail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms Core.isMatch_eq_nofail
+  ```
+- Run first (rule 3): paste the block below into `Tests/AutomataMeta.lean`, before `def run`, and add
+  `halfAndIsMatchEqNofail` to `run` after `searchEqNofail`. It uses `coreCases` (P13.14) and runs the statements'
+  conclusions, `agrees` and `independent` on the very functions. It typechecks and passes as printed (session 180,
+  in place of the file after P13.14's edit). See it pass before proving: `lake test -- automata-meta` prints
+  `[searchHalf, isMatch = Nofail] 300 cores of 152 tries, 3000 comparisons each (2170 with a match), 1875 where the forward lazy DFA answered, 1125 where it gave up or quit (854 of them with a match)`
+  and `automata-meta: 663 passed, 0 failed, 0 skipped` (655 after P13.14, plus 8 checks).
+  ```lean
+  /-- PLAN.md P13.30 (run first): the conclusions of `Core.searchHalf_eq_nofail` and `Core.isMatch_eq_nofail` on the
+  very functions, for the caches of `coreCases`; and the facts of `HypHalf` and `HypIsMatch` that the oracle suites
+  keep testing: `agrees` (when the forward lazy DFA answers `.ok m`, `m` is the PikeVM's half match, and `m.isSome`
+  is its `is_match`) and `independent` (the answer on the cache the search left, and on a new cache, is the answer
+  on `c`). -/
+  def halfAndIsMatchEqNofail : TestM Unit := do
+    let (cases, tries) := coreCases 0x13301330 150
+    let mut halfComps := 0
+    let mut isMatchComps := 0
+    let mut answered := 0
+    let mut fellBack := 0
+    let mut halfMatched := 0
+    let mut fellAndMatched := 0
+    let mut diffs := 0
+    for cs in cases do
+      for (cn, c) in cs.caches do
+        for input in cs.inputs do
+          let ctx := s!"{cs.pats} on {repr cs.hay.data} {repr input.span}, cache {cn}"
+          let (r, c1) := (cs.core.searchHalf input).run c
+          let (n, _) := (cs.core.searchHalfNofail input).run c
+          halfComps := halfComps + 1
+          if n.isSome then halfMatched := halfMatched + 1
+          if r != n then
+            diffs := diffs + 1
+            fail "automata-meta/search_half_eq_nofail" s!"{ctx}: searchHalf {repr r}, searchHalfNofail {repr n}"
+          let (n1, _) := (cs.core.searchHalfNofail input).run c1
+          let (n0, _) := (cs.core.searchHalfNofail input).run cs.re.createCache
+          if n1 != n || n0 != n then
+            diffs := diffs + 1
+            fail "automata-meta/search_half_eq_nofail/independent" ctx
+          let (i, ci) := (cs.core.isMatch input).run c
+          let (ni, _) := (cs.core.isMatchNofail input).run c
+          isMatchComps := isMatchComps + 1
+          if i != ni then
+            diffs := diffs + 1
+            fail "automata-meta/is_match_eq_nofail" s!"{ctx}: isMatch {i}, isMatchNofail {ni}"
+          let (ni1, _) := (cs.core.isMatchNofail input).run ci
+          let (ni0, _) := (cs.core.isMatchNofail input).run cs.re.createCache
+          if ni1 != ni || ni0 != ni then
+            diffs := diffs + 1
+            fail "automata-meta/is_match_eq_nofail/independent" ctx
+          match (Core.withHybrid (Leangrep.RegexAutomata.Hybrid.Regex.onForward (cs.h.forward.trySearchFwd input))).run c with
+          | (.ok m, _) =>
+            answered := answered + 1
+            if m != n || ni != m.isSome then
+              diffs := diffs + 1
+              fail "automata-meta/half_eq_nofail/agrees" s!"{ctx}: forward lazy DFA {repr m}, PikeVM {repr n}, is_match {ni}"
+          | (.error _, _) =>
+            fellBack := fellBack + 1
+            if n.isSome then fellAndMatched := fellAndMatched + 1
+    IO.println s!"  [searchHalf, isMatch = Nofail] {cases.size} cores of {tries} tries, {halfComps} comparisons each ({halfMatched} with a match), {answered} where the forward lazy DFA answered, {fellBack} where it gave up or quit ({fellAndMatched} of them with a match)"
+    checkEq "automata-meta/search_half_eq_nofail/differences" diffs 0
+    for (k, n, floor) in [("cores", cases.size, 200), ("comparisons", halfComps, 1000), ("matches", halfMatched, 500),
+        ("answers of the forward lazy DFA", answered, 300), ("give-ups or quits", fellBack, 300),
+        ("give-ups or quits with a match", fellAndMatched, 100)] do
+      check s!"automata-meta/search_half_eq_nofail/covers {k}: {n}, at least {floor}" (n ≥ floor)
+    checkEq "automata-meta/is_match_eq_nofail/comparisons" isMatchComps halfComps
+  ```
+- Do: (1) the check above, and see it pass. (2) Paste the block of statements and proofs into `Strategy.lean`; update the
+  module doc comment (`Main theorems`). (3) `lake build`: if a proof fails, the cause is a name that changed since
+  session 180 (`Core.searchHalf`, `Core.isMatch`, `Hybrid.Regex.onForward`, `DFA.trySearchFwd`); the proof is
+  P13.14's: `unfold`, `cases` on `core.hybrid`, `rw [StateT.run_bind]`, `generalize` the lazy DFA's run, `cases` on its
+  result. (4) Add the guards. (5) PORT_MAP.md needs no change (no port code).
+- Done when: `Core.searchHalf_eq_nofail` and `Core.isMatch_eq_nofail` are in `Strategy.lean` as printed, each with its
+  guard; `lake test -- automata-meta` passes with the line above; the four commands pass; nothing under `Leangrep/`
+  changes (the binary's sha256 is unchanged).
+
+### P13.31 `[ ]` `searchSlots`: four outcomes, and the capture search on the match's span
+- Depends on: P13.14 (`Hyp`, `Core.search_eq_nofail`, `coreCases`). Independent of P13.30, in the same files; run them in
+  file order (the counts below assume P13.30 is done: `automata-meta` 663 before, 670 after; run first, they are 655 and
+  662).
+- `Core.searchSlots` (`Leangrep/RegexAutomata/Meta/Strategy.lean`) is the search the capture group queries use
+  (`capturesAt`, `-r`, `--json` submatches: PR-14 candidate 4). It has **four outcomes** after the lazy DFA, in two
+  branches. With no room for an explicit group (`slots.size ≤ implicitSlotLen`) it is `search` and the match's two slots
+  (`copyMatchToSlots`): the P13.14 theorem decides it. With room for groups it asks the lazy DFA (`trySearchMayfail`) for
+  the match only, and: (a) no lazy DFA, or (b) the lazy DFA quit or gave up: the PikeVM's capture search
+  (`searchSlotsNofail`) on the original input and the cache the lazy DFA left; (c) the lazy DFA found no match: no
+  match, the slots as given; (d) it found `m`: the PikeVM's capture search on a copy of the input whose span is `m`'s
+  and which is anchored to `m`'s pattern, whose answer must name a pattern (the `panic!` "should find a match" is
+  `unreachable` only if that holds).
+- **The statement needs two hypotheses on the slots that a run found** (the P13.14 form without them is false). The
+  scratch check `plan/SlotsCheck.lean` (session 180; 120 regex sets, 4 caches and 2 inputs each, up to 8 slot arrays:
+  7,208 comparisons of `searchSlots` with `searchSlotsNofail`): with an array of **more slots than the regex has**
+  (`slotLen + 1`) 14 of 960 comparisons differ (the PikeVM's rows of slots overlap, so slot 0 stays unset: the patterns
+  `foo` and `x` on `afooc[1..5]` with 5 slots give `#[none, some 4, none, none, none]`; Rust's `setup_search` sets the
+  row length the same way), and with **stale values in the slots** 260 of 960 (all of the regex's slots, every one
+  `some 99`) and 540 of 960 (the implicit slots, every one `some 7`) differ: the plain path writes the match's two
+  slots and keeps the rest, as Rust's `copy_match_to_slots` does, and the PikeVM clears every slot it is given. With
+  neither, 0 of the 4,328 comparisons differ: 3,352 in the plain branch, 374 after a give-up or quit, 174 after no
+  match, 428 after a match. The arrays `Captures.all`, `Captures.matches` and `Captures.empty` make (`slotLen`,
+  `2 * patternLen` and 0 slots, all `none`) are good. A `Captures` reused for a second search can hold stale values
+  (`searchCapturesWith` passes `caps.slots` as they are): the theorem does not cover it, and the port is not changed (both
+  behaviours are Rust's). What the callers read there agrees: with stale slots the pattern and the matched pattern's two
+  slots, which are all `Captures.getMatch` reads, differ in 0 of 1,920 comparisons. A theorem for reused captures (the
+  pattern and those two slots) is not planned: write it as a follow-up task if the callers come to rely on more. Not a
+  decision for the user: a statement's scope, printed here with its evidence.
+- Statements. **They compiled as printed, proof included** (session 180; evidence `plan/T2.lean`; the guard printed
+  `[propext, Classical.choice, Quot.sound]`). `HypSlots.base` is P13.14's `Hyp` (the plain branch calls `search`); the
+  rest restate it for `searchSlotsNofail`. Paste the block after P13.30's (or after `Core.search_eq_nofail`'s guard), then the guard:
+  ```lean
+  /-- The slot arrays a caller gives `search_slots`: no more slots than the regex has, none of them set
+  (`Captures.all` and its kin make them so). With more slots than the regex has, the PikeVM's rows of slots
+  overlap (Rust's `setup_search` does the same) and it leaves slot 0 unset; with stale values in them, the plain
+  path (`copyMatchToSlots`, as Rust's) keeps the ones outside the match's pattern, which the PikeVM clears. -/
+  def Core.GoodSlots (core : Core) (slots : Array (Option Nat)) : Prop :=
+    slots.size ≤ core.groupInfo.slotLen ∧ ∀ (i : Nat) (h : i < slots.size), slots[i] = none
+
+  /-- What `Core.searchSlots_eq_nofail` is relative to: `Hyp` (the plain path is `Core.search`) and the facts about
+  the capture search. Not proved today: the oracle suites check them. -/
+  structure HypSlots (core : Core) (Valid : Cache → Prop) : Prop where
+    base : Hyp core Valid
+    slots_keeps : ∀ (input : Input) (slots : Array (Option Nat)) (c : Cache), Valid c →
+      Valid ((core.searchSlotsNofail input slots).run c).2
+    slots_independent : ∀ (input : Input) (slots : Array (Option Nat)) (c c' : Cache), core.GoodSlots slots →
+      Valid c → Valid c' →
+      ((core.searchSlotsNofail input slots).run c).1 = ((core.searchSlotsNofail input slots).run c').1
+    /-- With room for no explicit group, the PikeVM's answer is the match `search` finds, copied. -/
+    plain : ∀ (input : Input) (slots : Array (Option Nat)) (c : Cache), core.GoodSlots slots → Valid c →
+      ¬ core.isCaptureSearchNeeded slots.size = true →
+      ((core.searchSlotsNofail input slots).run c).1 =
+        match ((core.searchNofail input).run c).1 with
+        | none => (none, slots)
+        | some m => (some m.pattern, copyMatchToSlots m slots)
+    /-- When the lazy DFA finds no match, the PikeVM finds none and leaves the slots as they were. -/
+    no_match : ∀ (h : Hybrid.Regex) (input : Input) (slots : Array (Option Nat)) (c : Cache), core.hybrid = some h →
+      core.GoodSlots slots → Valid c → core.isCaptureSearchNeeded slots.size = true →
+      ((Core.withHybrid (h.trySearch input)).run c).1 = .ok none →
+      ((core.searchSlotsNofail input slots).run c).1 = (none, slots)
+    /-- When the lazy DFA finds `m`, the PikeVM on `m`'s span, anchored to its pattern, gives the answer it gives
+    on the whole input, and that answer names a pattern. -/
+    span : ∀ (h : Hybrid.Regex) (input : Input) (slots : Array (Option Nat)) (c : Cache) (m : Match),
+      core.hybrid = some h → core.GoodSlots slots → Valid c → core.isCaptureSearchNeeded slots.size = true →
+      ((Core.withHybrid (h.trySearch input)).run c).1 = .ok (some m) →
+      ((core.searchSlotsNofail { input with span := ⟨m.start, m.end⟩, anchored := .pattern m.pattern } slots).run c).1 =
+          ((core.searchSlotsNofail input slots).run c).1 ∧
+        ((core.searchSlotsNofail input slots).run c).1.1.isSome = true
+
+  /-- `searchSlots` returns the PikeVM's pattern and slots whatever the lazy DFA does (it finds a match, finds none,
+  quits or gives up), and leaves a valid cache. -/
+  theorem Core.searchSlots_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp : HypSlots core Valid)
+      (input : Input) (slots : Array (Option Nat)) (hs : core.GoodSlots slots) (c : Cache) (hc : Valid c) :
+      ((core.searchSlots input slots).run c).1 = ((core.searchSlotsNofail input slots).run c).1 ∧
+        Valid ((core.searchSlots input slots).run c).2 := by
+    unfold Core.searchSlots
+    by_cases hn : core.isCaptureSearchNeeded slots.size = true
+    · have hn' : (!core.isCaptureSearchNeeded slots.size) = false := by simp [hn]
+      simp only [hn', Bool.false_eq_true, ite_false]
+      rw [StateT.run_bind]
+      cases hh : core.hybrid with
+      | none =>
+        have : core.trySearchMayfail input = pure none := by simp [Core.trySearchMayfail, hh]
+        rw [this]
+        simpa using hyp.slots_keeps input slots c hc
+      | some h =>
+        have hk := hyp.base.hybrid_keeps h input c hh hc
+        have : core.trySearchMayfail input = (fun r => some r) <$> Core.withHybrid (h.trySearch input) := by
+          simp [Core.trySearchMayfail, hh]
+        rw [this]
+        generalize hw : (Core.withHybrid (h.trySearch input)).run c = w at hk
+        obtain ⟨r, c1⟩ := w
+        have hr : ((Core.withHybrid (h.trySearch input)).run c).1 = r := by rw [hw]
+        rw [StateT.run_map, hw]
+        have hk : Valid c1 := hk
+        cases r with
+        | error e =>
+          simp only [Functor.map, bind]
+          exact ⟨hyp.slots_independent input slots c1 c hs hk hc, hyp.slots_keeps input slots c1 hk⟩
+        | ok o =>
+          cases o with
+          | none =>
+            simp only [Functor.map, bind]
+            exact ⟨(hyp.no_match h input slots c hh hs hc hn hr).symm, hk⟩
+          | some m =>
+            simp only [Functor.map, bind]
+            have rb : ∀ {α β : Type} (x : StateM Cache α) (f : α → StateM Cache β) (s : Cache),
+                (StateT.bind x f).run s = (f (x.run s).1).run (x.run s).2 := fun _ _ _ => rfl
+            rw [rb]
+            have hsp := hyp.span h input slots c m hh hs hc hn hr
+            have hind := hyp.slots_independent
+              { input with span := ⟨m.start, m.end⟩, anchored := .pattern m.pattern } slots c1 c hs hk hc
+            have hkeep := hyp.slots_keeps
+              { input with span := ⟨m.start, m.end⟩, anchored := .pattern m.pattern } slots c1 hk
+            generalize hq : (core.searchSlotsNofail
+              { input with span := ⟨m.start, m.end⟩, anchored := .pattern m.pattern } slots).run c1 = q at hind hkeep ⊢
+            obtain ⟨p, c2⟩ := q
+            have hp : p = ((core.searchSlotsNofail input slots).run c).1 := by
+              have := hind; dsimp only at this; rw [this, hsp.1]
+            have hsome : p.1.isNone = false := by
+              rw [hp]; simpa using hsp.2
+            dsimp only
+            have hne : ¬ (p.1.isNone = true) := by simp [hsome]
+            simp only [hne]
+            exact ⟨hp, hkeep⟩
+    · have hn' : (!core.isCaptureSearchNeeded slots.size) = true := by simpa using hn
+      simp only [hn', ite_true]
+      rw [StateT.run_bind]
+      have hb := Core.search_eq_nofail core Valid hyp.base input c hc
+      generalize hw : (core.search input).run c = w at hb
+      obtain ⟨r, c1⟩ := w
+      obtain ⟨hb1, hb2⟩ := hb
+      have hp := hyp.plain input slots c hs hc hn
+      dsimp only at hb1 hb2
+      simp only [bind]
+      rw [hp, ← hb1]
+      cases r <;> exact ⟨rfl, hb2⟩
+  ```
+  ```lean
+  /-- info: 'Leangrep.RegexAutomata.Meta.Core.searchSlots_eq_nofail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms Core.searchSlots_eq_nofail
+  ```
+  The two places the proof is not routine: `Core.searchSlots` has a `panic!` that the `unfold`ed goal shows as
+  `panicWithPosWithDecl …`. A `show` that restates the goal with your own `panic!` does not match it (the position
+  differs), so the proof does not restate: `simp only [Functor.map, bind]`, then `rw [rb]` with `rb`
+  (`(StateT.bind x f).run s = (f (x.run s).1).run (x.run s).2 := fun _ _ _ => rfl`), `generalize` the capture search's
+  run, and decide the `if` by `hne` (the answer names a pattern), which is what `HypSlots.span`'s second conjunct is
+  for.
+- Run first (rule 3): paste the two blocks below into `Tests/AutomataMeta.lean`, before `def run`, and add
+  `searchSlotsEqNofail` to `run` after the checks of P13.30 (or after `searchEqNofail`). They typecheck and pass as
+  printed (session 180). See them pass before proving: `lake test -- automata-meta` prints
+  `[searchSlots = searchSlotsNofail] 300 cores of 150 tries, 13320 comparisons: 10680 without room for groups, and with room: 1232 where the lazy DFA gave up or quit, 314 where it found no match, 1094 where it found one`
+  and `automata-meta: 670 passed, 0 failed, 0 skipped` (663 after P13.30, plus 7 checks).
+  ```lean
+  /-- The slot arrays of `Core.GoodSlots` that the checks of P13.31 use for `core`: none, one, the implicit ones, one
+  more (when the regex has them), and all of the regex's, none of them set. -/
+  def goodSlotSets (core : Core) : List (String × Array (Option Nat)) :=
+    let imp := core.nfa.groupInfo.implicitSlotLen
+    let full := core.groupInfo.slotLen
+    ([("none", #[]), ("one", Array.replicate 1 none), ("implicit", Array.replicate imp none),
+      ("implicit + 1", Array.replicate (imp + 1) none), ("all", Array.replicate full none)].filter
+        fun (_, a) => a.size ≤ full)
+
+  /-- PLAN.md P13.31 (run first): the conclusion of `Core.searchSlots_eq_nofail` on the very functions, for the
+  caches of `coreCases` and the slot arrays of `goodSlotSets`; and each field of `HypSlots` that has an executable
+  form: `plain`, `no_match`, `span` (with its second conjunct) and `slots_independent`, on the branch of
+  `searchSlots` each belongs to (`slots.size` against `implicitSlotLen`, then what `trySearch` says). -/
+  def searchSlotsEqNofail : TestM Unit := do
+    let (cases, tries) := coreCases 0x13321332 150
+    let mut comps := 0
+    let mut plainN := 0
+    let mut errN := 0
+    let mut noneN := 0
+    let mut someN := 0
+    let mut diffs := 0
+    for cs in cases do
+      for (cn, c) in cs.caches do
+        for input in cs.inputs do
+          for (sn, slots) in goodSlotSets cs.core do
+            let ctx := s!"{cs.pats} on {repr cs.hay.data} {repr input.span}, cache {cn}, slots {sn}"
+            let (r, c1) := (cs.core.searchSlots input slots).run c
+            let (n, _) := (cs.core.searchSlotsNofail input slots).run c
+            comps := comps + 1
+            if r != n then
+              diffs := diffs + 1
+              fail "automata-meta/search_slots_eq_nofail" s!"{ctx}: searchSlots {repr r}, searchSlotsNofail {repr n}"
+            -- `slots_independent`
+            let (n1, _) := (cs.core.searchSlotsNofail input slots).run c1
+            let (n0, _) := (cs.core.searchSlotsNofail input slots).run cs.re.createCache
+            if n1 != n || n0 != n then
+              diffs := diffs + 1
+              fail "automata-meta/search_slots_eq_nofail/independent" ctx
+            if !cs.core.isCaptureSearchNeeded slots.size then
+              -- `plain`
+              plainN := plainN + 1
+              let want := match ((cs.core.searchNofail input).run c).1 with
+                | none => ((none : Option PatternID), slots)
+                | some m => (some m.pattern, Leangrep.RegexAutomata.Meta.copyMatchToSlots m slots)
+              if n != want then
+                diffs := diffs + 1
+                fail "automata-meta/search_slots_eq_nofail/plain" s!"{ctx}: PikeVM {repr n}, copied {repr want}"
+            else
+              match (Core.withHybrid (cs.h.trySearch input)).run c with
+              | (.error _, _) => errN := errN + 1
+              | (.ok none, _) =>
+                -- `no_match`
+                noneN := noneN + 1
+                if n != (none, slots) then
+                  diffs := diffs + 1
+                  fail "automata-meta/search_slots_eq_nofail/no_match" s!"{ctx}: PikeVM {repr n}"
+              | (.ok (some m), _) =>
+                -- `span`
+                someN := someN + 1
+                let input' := { input with span := ⟨m.start, m.end⟩, anchored := .pattern m.pattern }
+                let (n', _) := (cs.core.searchSlotsNofail input' slots).run c
+                if n' != n || n.1.isNone then
+                  diffs := diffs + 1
+                  fail "automata-meta/search_slots_eq_nofail/span" s!"{ctx}: on the span {repr n'}, on the whole {repr n}"
+    IO.println s!"  [searchSlots = searchSlotsNofail] {cases.size} cores of {tries} tries, {comps} comparisons: {plainN} without room for groups, and with room: {errN} where the lazy DFA gave up or quit, {noneN} where it found no match, {someN} where it found one"
+    checkEq "automata-meta/search_slots_eq_nofail/differences" diffs 0
+    for (k, n, floor) in [("cores", cases.size, 200), ("comparisons", comps, 5000), ("plain", plainN, 2000),
+        ("capture searches after a give-up", errN, 200), ("capture searches after no match", noneN, 100),
+        ("capture searches after a match", someN, 300)] do
+      check s!"automata-meta/search_slots_eq_nofail/covers {k}: {n}, at least {floor}" (n ≥ floor)
+  ```
+- Do: (1) the check, and see it pass. (2) Paste the statements and proof into `Strategy.lean`; module doc comment. (3) `lake
+  build`; (4) the guard. (5) No port code, no PORT_MAP.md change.
+- Done when: `Core.searchSlots_eq_nofail` is in `Strategy.lean` as printed with its guard; `lake test -- automata-meta`
+  prints the line above; the four commands pass; the binary's sha256 is unchanged.
+
+### P13.32 `[ ]` The lazy DFA's scan loop: `scanFwd` total, and the form `fwdLoop` calls, proved equal (the port change)
+- Depends on: P13.2 (the library). Independent of P13.14, P13.30 and P13.31: it touches `Hybrid/Search.lean`, the suite
+  `Tests/AutomataMetaHybrid.lean` and a new proof module.
+- `Hybrid.Search.scanFwd` (`Leangrep/RegexAutomata/Hybrid/Search.lean`, `partial`) follows the lazy DFA's table
+  forward while the state is untagged and the transition known: the part of `find_fwd_imp` that needs no write to the
+  cache, and the hot loop of every lazy DFA search. It calls `DFA.nextStateUntagged` (the table read) and, through it,
+  `ByteClasses.get`, neither inlined. With the two, it is 44.2% of `one_no_literal`'s 1,536 profile samples, 37.0% of
+  `tree_no_literal` and 55.3% of `tree_unicode_greek` (session 158; PR-14 candidate 4). The task: make `scanFwd` total
+  (`termination_by stop - pos`), add `scanFwdFast`, the same loop with the two lookups written out, prove them equal, and
+  make `fwdLoop` call `scanFwdFast`.
+- **Measured first** (session 180, outside the repository: a detached worktree at `003b7de` with the variants below
+  swapped into `fwdLoop`, binaries built by `lake build leangrep`, `scripts/bench.sh -n 5 -t 300` on the three cases, one
+  binary after the other, `uptime` load average about 0.8; best of five, ms of leangrep; every case `ok`; the
+  base twice, before and after). The form matters, as P13.6 found: the totality alone changes nothing, the inlining is
+  the whole gain, and `USize` indices add nothing to it:
+
+  | binary | `tree_unicode_greek` | `tree_no_literal` | `one_no_literal` |
+  |---|---|---|---|
+  | base (`003b7de`) | 114, 113 | 167, 168 | 139, 139 |
+  | `scanFwd` total, nothing else | 112 | 171 | 140 |
+  | + lookups inlined, `Nat` indices (printed below) | 78 | 132 | 105 |
+  | + lookups inlined, `USize` indices and `uget` | 77 | 132 | 104 |
+
+  That is 31%, 21% and 25% faster. The `USize` form is not printed: it is the same speed, and its equality proof would need
+  `hay.size < USize.size` and the table's size below `USize.size`, which no lemma gives. (PR-14's text for this
+  candidate says "`USize` indices and inlined lookups"; the measurement says the inlined lookups are the gain.) `scanRev`
+  has the same shape and is not part of this task (the three cases do not use it).
+- The port change (rule 7). It is a new definition and a change of one call, printed here because it compiled as printed
+  (session 180: the same worktree, `lake build` 429 jobs; `lake test` 0 failed; `scripts/difftest.sh` 2,793 passed 0
+  failed; `scripts/lint.sh` ok; the diff is `scanFwdFast-port.patch` in the evidence directory). Replace the `partial def
+  scanFwd` and its doc comment by this:
+  ```lean
+  /-- Follow the table forward from `pos` while the state is untagged and its transition is
+  known: the part of `find_fwd_imp`'s unrolled loop that needs no write to the cache. -/
+  def scanFwd (dfa : DFA) (cache : @& Cache) (hay : @& ByteArray) (stop : Nat)
+      (pos : Nat) (sid : LazyStateID) : Scan :=
+    if pos < stop then
+      let nxt := dfa.nextStateUntagged cache sid hay[pos]!
+      if nxt.isTagged then { pos, prev := sid, next := nxt, stopped := true }
+      else scanFwd dfa cache hay stop (pos + 1) nxt
+    else { pos, prev := sid, next := sid, stopped := false }
+  termination_by stop - pos
+  decreasing_by omega
+
+  /-- `scanFwd` with the two lookups it makes written out: `DFA.nextStateUntagged` is
+  `cache.trans[sid.asUsizeUnchecked + (dfa.classes.get byte).toNat]!`, `ByteClasses.get` is
+  `classes[byte.toNat]!` and `LazyStateID.isTagged` is `val.toNat > MAX`. It takes the two tables, not the
+  `DFA` and the `Cache`, so that the loop's only calls are the three array reads. Equal to `scanFwd`
+  (`LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, `scanFwdFast_eq`); the lookups, not inlined, were 37 to
+  55% of the lazy DFA's cases (PLAN.md P13.32). -/
+  def scanFwdFast (classes : @& ByteArray) (trans : @& Array LazyStateID) (hay : @& ByteArray)
+      (stop : Nat) (pos : Nat) (sid : LazyStateID) : Scan :=
+    if pos < stop then
+      let nxt := trans[sid.val.toNat + (classes[hay[pos]!.toNat]!).toNat]!
+      if nxt.val.toNat > LazyStateID.MAX then { pos, prev := sid, next := nxt, stopped := true }
+      else scanFwdFast classes trans hay stop (pos + 1) nxt
+    else { pos, prev := sid, next := sid, stopped := false }
+  termination_by stop - pos
+  decreasing_by omega
+  ```
+  and in `fwdLoop`, replace the line `let scan := scanFwd dfa (← get) hay input.end «at» sid` by
+  ```lean
+        let cache ← get
+        let scan := scanFwdFast dfa.classes.classes cache.trans hay input.end «at» sid
+  ```
+  (the two lines have the indentation of the line they replace). Do **step 1 first** (the definitions only, `fwdLoop`
+  untouched, so the binary does what it did), then the check, then the proof, then the call.
+- Run first (rule 3): paste the block into `Tests/AutomataMetaHybrid.lean`, before `def run`, and add `scanFwdChecks` as
+  the last line of `run` (after `randomPairs`). It compares `scanFwd` with `scanFwdFast` on the forward lazy DFA of random
+  regexes and the cache real searches left (every state the cache holds, every start position, `stop` at the end and at the
+  middle). It typechecks and passes as printed (session 180). After step 1, `lake test -- automata-meta` prints
+  `[scanFwdFast] 120 regexes of 122 tries, 26904 comparisons (24161 stopped, 12436 of them at an unknown transition, 2743 ran to the end, 970 that followed more than one transition)`
+  and the suite gains exactly 7 checks (on `003b7de` without P13.14's check: `automata-meta: 648 passed` before,
+  `655 passed, 0 failed, 0 skipped` after; add the 7, 8 and 7 of P13.14, P13.30 and P13.31 for each already done).
+  ```lean
+  /-- PLAN.md P13.32 (run first): `Search.scanFwdFast`, which reads the two tables directly, gives the
+  result of `Search.scanFwd`, which calls `DFA.nextStateUntagged` and `ByteClasses.get`: on the forward
+  lazy DFA of random regexes and the cache real searches left (so that the table holds known transitions,
+  unknown ones and tagged ones), for every state the cache holds, from every position of the haystack,
+  with `stop` at the end and at the middle. (Both read out of bounds with a panic, `stop` past the haystack
+  or a state past the table, so the check stays within them: a call from `fwdLoop` always does.) -/
+  def scanFwdChecks : TestM Unit := do
+    let same (a b : Hybrid.Search.Scan) : Bool :=
+      a.pos == b.pos && a.prev == b.prev && a.next == b.next && a.stopped == b.stopped
+    let mut g : Rng := { state := 0x5CA7F0D }
+    let mut sets := 0
+    let mut tries := 0
+    let mut comps := 0
+    let mut stoppedN := 0
+    let mut ranOut := 0
+    let mut longRuns := 0
+    let mut unknownN := 0
+    let mut diffs := 0
+    while sets < 120 && tries < 5000 do
+      tries := tries + 1
+      let (np, g1) := g.below 3
+      g := g1
+      let mut pats := #[]
+      for _ in [0:np + 1] do
+        let (p, g') := genPattern g
+        pats := pats.push p
+        g := g'
+      let (hay, g') := genHaystack g
+      g := g'
+      let .ok re := Regex.newMany pats | continue
+      let some h := hybridOf re | continue
+      let (_, c1) := search re (Input.new hay) re.createCache
+      let (_, c2) := isMatch re (Input.new hay) c1
+      let some hc := c2.hybrid | continue
+      let dfa := h.forward
+      let cache := hc.forward
+      sets := sets + 1
+      let stride := 1 <<< dfa.stride2
+      for i in [0:cache.states.size] do
+        let sid := Hybrid.LazyStateID.newUnchecked (i * stride)
+        for pos in [0:hay.size + 1] do
+          for stop in [hay.size, (pos + hay.size) / 2] do
+            let a := Hybrid.Search.scanFwd dfa cache hay stop pos sid
+            let b := Hybrid.Search.scanFwdFast dfa.classes.classes cache.trans hay stop pos sid
+            comps := comps + 1
+            if a.stopped then stoppedN := stoppedN + 1 else ranOut := ranOut + 1
+            if a.pos > pos + 1 then longRuns := longRuns + 1
+            if a.stopped && a.next.isUnknown then unknownN := unknownN + 1
+            if !same a b then
+              diffs := diffs + 1
+              fail "automata-meta/scanFwdFast" s!"{pats} on {repr hay.data}: sid {repr sid} pos {pos} stop {stop}"
+    IO.println s!"  [scanFwdFast] {sets} regexes of {tries} tries, {comps} comparisons ({stoppedN} stopped, {unknownN} of them at an unknown transition, {ranOut} ran to the end, {longRuns} that followed more than one transition)"
+    checkEq "automata-meta/scanFwdFast/differences" diffs 0
+    for (k, n, floor) in [("regexes", sets, 100), ("comparisons", comps, 10000), ("stopped scans", stoppedN, 1000), ("scans stopped at an unknown transition", unknownN, 100),
+        ("scans that ran to the end", ranOut, 1000), ("long runs", longRuns, 500)] do
+      check s!"automata-meta/scanFwdFast/covers {k}: {n}, at least {floor}" (n ≥ floor)
+  ```
+- The proof. **It compiled as printed** (session 180; the guard printed `[propext, Classical.choice, Quot.sound]`): a new
+  module `LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, with `import LeangrepProofs.RegexAutomata.Hybrid.Search`
+  added to `LeangrepProofs.lean` (the file below, whole). The proof is an induction on `stop - pos`; the step is two `rfl`
+  facts (`DFA.nextStateUntagged` and `LazyStateID.isTagged` unfold to what `scanFwdFast` writes) and a case split on
+  the tag test.
+  ```lean
+  import Leangrep.RegexAutomata.Hybrid.Search
+  import LeangrepProofs.Basic
+
+  /-!
+  # Proofs about `Leangrep/RegexAutomata/Hybrid/Search.lean` (PLAN.md P13.32)
+
+  `Search.scanFwd` follows the lazy DFA's table forward while the state is untagged and the transition is
+  known; `Search.scanFwdFast` is the same loop with the two lookups it makes (`DFA.nextStateUntagged`,
+  `ByteClasses.get`) written out, which is what `fwdLoop` calls. `scanFwdFast_eq` says they are equal.
+
+  Main theorem: `scanFwdFast_eq`. Helper: `scanFwdFast_eq_aux`.
+  -/
+  namespace Leangrep.RegexAutomata.Hybrid
+  open Leangrep.RegexAutomata.Hybrid.Search
+
+  theorem scanFwdFast_eq_aux (dfa : DFA) (cache : Cache) (hay : ByteArray) :
+      ∀ (n stop pos : Nat) (sid : LazyStateID), stop - pos = n →
+        scanFwdFast dfa.classes.classes cache.trans hay stop pos sid = scanFwd dfa cache hay stop pos sid := by
+    intro n
+    induction n with
+    | zero =>
+      intro stop pos sid hn
+      rw [scanFwdFast, scanFwd]
+      have : ¬ pos < stop := by omega
+      simp [this]
+    | succ n ih =>
+      intro stop pos sid hn
+      rw [scanFwdFast, scanFwd]
+      have hp : pos < stop := by omega
+      simp only [hp, ite_true]
+      have key : dfa.nextStateUntagged cache sid hay[pos]! =
+          cache.trans[sid.val.toNat + (dfa.classes.classes[hay[pos]!.toNat]!).toNat]! := rfl
+      have key2 : (dfa.nextStateUntagged cache sid hay[pos]!).isTagged =
+          decide ((dfa.nextStateUntagged cache sid hay[pos]!).val.toNat > LazyStateID.MAX) := rfl
+      rw [key2, key]
+      generalize cache.trans[sid.val.toNat + (dfa.classes.classes[hay[pos]!.toNat]!).toNat]! = nxt
+      by_cases hg : nxt.val.toNat > LazyStateID.MAX
+      · simp [hg]
+      · simp only [hg, decide_false, Bool.false_eq_true, ite_false]
+        exact ih stop (pos + 1) nxt (by omega)
+
+  /-- The loop `fwdLoop` calls, with the two lookups written out, is `scanFwd`. -/
+  theorem scanFwdFast_eq (dfa : DFA) (cache : Cache) (hay : ByteArray) (stop pos : Nat) (sid : LazyStateID) :
+      scanFwdFast dfa.classes.classes cache.trans hay stop pos sid = scanFwd dfa cache hay stop pos sid :=
+    scanFwdFast_eq_aux dfa cache hay _ stop pos sid rfl
+
+  /-- info: 'Leangrep.RegexAutomata.Hybrid.scanFwdFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms scanFwdFast_eq
+
+  end Leangrep.RegexAutomata.Hybrid
+  ```
+- Benchmark gate (rule 7; copy the binary before the edit and check its sha256 against the one `lake build` made): run
+  `scripts/bench.sh -n 5 -t 300` on `one_no_literal`, `tree_no_literal`, `tree_unicode_greek` (the three the loop
+  dominates), `tree_unicode_word`, `one_surrounding_words`, `one_only_matching`, `one_unicode_boundary`,
+  `start_unicode`, `one_every_line`, `one_dense`, `one_multiline` (the other cases that search through the lazy DFA, and
+  the short-search cases that pay its fixed cost; the prefixes also select `one_only_matching_count`,
+  `start_unicode_casei` and `one_dense_captures`), base then new, serially. **No case more than 8% slower**, and the
+  three first at least 10% faster than the base's best. The printed form, as the gate was run in session 180 (base the
+  binary of `003b7de`, sha256 `69fbcfc9972190a19a2e350c1098c44257350a6601bf1df866ffc549abe16e98`; new the binary
+  with the three edits above, sha256 `a56458208bf31fca71ba5d1993153f00b6eb0e3d98c6889320bdee6db8c122df`; `uptime`
+  `03:37:37 ... load average: 1,24, 1,37, 1,24` before the base and `03:37:51 ... 1,26, 1,37, 1,25` before the new; best of
+  five, ms of leangrep, every case `ok` in both):
+
+  | case | base | new | change |
+  |---|---|---|---|
+  | tree_unicode_greek | 114 | 78 | -31.6% |
+  | tree_no_literal | 167 | 132 | -21.0% |
+  | one_no_literal | 138 | 103 | -25.4% |
+  | tree_unicode_word | 53 | 54 | +1.9% |
+  | one_surrounding_words | 34 | 34 | 0% |
+  | one_dense | 39 | 39 | 0% |
+  | one_every_line | 688 | 703 | +2.2% |
+  | one_only_matching | 56 | 55 | -1.8% |
+  | one_only_matching_count | 26 | 24 | -7.7% |
+  | one_multiline | 23 | 23 | 0% |
+  | start_unicode | 58 | 58 | 0% |
+  | start_unicode_casei | 58 | 57 | -1.7% |
+  | one_dense_captures | 162 | 165 | +1.9% |
+  | one_unicode_boundary | 696 | 664 | -4.6% |
+
+  If the three are not 10% faster, stop and report with both tables: either the machine is loaded or `scanFwdFast` is
+  not what was measured. If a case is over 8% slower, run the three paired batches of rule 7. Record both runs, `uptime`
+  beside each, and both sha256 in PROGRESS.md. The binary's sha256 changes (new definitions).
+- Done when: `scanFwd` is a total `def` (no `partial` in its definition); `scanFwdFast_eq` is proved as printed with its
+  guard; `fwdLoop` calls `scanFwdFast`; `lake test -- automata-meta` prints the `[scanFwdFast]` line above; the four commands
+  pass (`lake build` has one more job for the new module); the benchmark gate holds. PORT_MAP.md: the `hybrid/search.rs`
+  row says `scanFwd` is total and `fwdLoop` calls `scanFwdFast`.
 
 ### P13.15 `[ ]` Glob sets and gitignore precedence: two proofs given, and the tasks after it
 - Depends on: P13.5, P13.20.
