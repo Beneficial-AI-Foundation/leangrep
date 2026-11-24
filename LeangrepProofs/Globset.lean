@@ -43,6 +43,12 @@ The glob set's bookkeeping. Main theorem so far, in plain words:
   `componentLiteral_spec`, where `component_hits` says the scan looks). `Strategy.matchesInto_append_K`
   for these three, and `Strategy.matchesInto_append`, the printed one, for all ten constructors.
 
+* `GlobSet.matchesCandidate_mem`, `GlobSet.matchesCandidate_sorted` (P13.55): `matchesCandidate`
+  (the fold of the strategies, `Array.mergeSort`, then the dedup fold) returns exactly the members
+  of the strategies' `hits` (for a non-empty set), and is `Pairwise (· < ·)`; the helpers are
+  `foldl_matchesInto` (the fold is the concatenation), `dedup_aux` (the dedup of a `Pairwise (· ≤ ·)`
+  list) and `matchesCandidate_facts` (both at once).
+
 The `ByteArray` instances `Std.HashMap`'s lemmas ask for (`LawfulBEq`, `LawfulHashable`) are in
 `LeangrepProofs/Basic.lean`.
 -/
@@ -2098,5 +2104,122 @@ theorem Strategy.matchesInto_append (s : Strategy) (c : Candidate) (out : Array 
 /-- info: 'Leangrep.Globset.Strategy.matchesInto_append' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Strategy.matchesInto_append
+
+/-- The fold of `matchesInto` over a list of strategies appends the concatenation of their `hits`
+(P13.55; `Strategy.matchesInto_append`). -/
+theorem foldl_matchesInto (c : Candidate) (l : List Strategy) (out : Array Nat) :
+    (l.foldl (fun out s => s.matchesInto c out) out).toList = out.toList ++ l.flatMap (·.hits c) := by
+  induction l generalizing out with
+  | nil => simp
+  | cons s l ih =>
+    rw [List.foldl_cons, ih, Strategy.matchesInto_append s c out]
+    simp [Strategy.hits, List.append_assoc]
+
+/-- The dedup fold of `GlobSet.matchesCandidate` on a list that is `Pairwise (· ≤ ·)`: the result is
+`Pairwise (· < ·)` and has the members of `out` and of the list (P13.55). -/
+theorem dedup_aux (l : List Nat) : ∀ (out : Array Nat),
+    (out.toList ++ l).Pairwise (· ≤ ·) → out.toList.Pairwise (· < ·) →
+    ((l.foldl (fun out i => if out.back? == some i then out else out.push i) out).toList.Pairwise (· < ·) ∧
+     ∀ x, x ∈ (l.foldl (fun out i => if out.back? == some i then out else out.push i) out).toList ↔
+       x ∈ out.toList ∨ x ∈ l) := by
+  induction l with
+  | nil => intro out _ h; simpa using h
+  | cons i l ih =>
+    intro out hl hout
+    rw [List.foldl_cons]
+    have hl' : (out.toList ++ l).Pairwise (· ≤ ·) := by
+      refine hl.sublist ?_
+      exact List.Sublist.append_left (List.sublist_cons_self i l) _
+    have hxi : ∀ x ∈ out.toList, x ≤ i := by
+      intro x hx
+      have := List.pairwise_append.mp hl
+      exact this.2.2 x hx i (by simp)
+    have hcase : out.back? = none ∨ ∃ b, out.back? = some b := by cases out.back? <;> simp
+    rcases hcase with hb | ⟨b, hb⟩
+    · have h0 : out = #[] := Array.back?_eq_none_iff.mp hb
+      have e : (if out.back? == some i then out else out.push i) = out.push i := by simp [hb]
+      simp only [e]
+      have := ih (out.push i) (by subst h0; simpa using hl) (by subst h0; simp)
+      refine ⟨this.1, fun x => ?_⟩
+      rw [this.2 x]
+      subst h0
+      simp
+    · obtain ⟨ys, rfl⟩ := Array.back?_eq_some_iff.mp hb
+      by_cases hbi : b = i
+      · subst hbi
+        have e : (if (ys.push b).back? == some b then ys.push b else (ys.push b).push b) = ys.push b := by
+          simp
+        simp only [e]
+        have := ih _ hl' hout
+        refine ⟨this.1, fun x => ?_⟩
+        rw [this.2 x]
+        simp only [Array.toList_push, List.mem_append, List.mem_cons]
+        grind
+      · have e : (if (ys.push b).back? == some i then ys.push b else (ys.push b).push i) =
+            (ys.push b).push i := by simp [hbi]
+        simp only [e]
+        have hlt : ∀ x ∈ (ys.push b).toList, x < i := by
+          intro x hx
+          have hbx : x ≤ b := by
+            simp only [Array.toList_push, List.mem_append, List.mem_singleton] at hx
+            rcases hx with hx | rfl
+            · rw [Array.toList_push] at hout
+              have := List.pairwise_append.mp hout
+              exact Nat.le_of_lt (this.2.2 x hx b (by simp))
+            · exact Nat.le_refl _
+          have hbi' : b ≤ i := hxi b (by simp)
+          exact Nat.lt_of_le_of_lt hbx (Nat.lt_of_le_of_ne hbi' hbi)
+        have hout' : (ys.push b |>.push i).toList.Pairwise (· < ·) := by
+          rw [Array.toList_push]
+          exact List.pairwise_append.mpr ⟨hout, by simp, by simpa using hlt⟩
+        have := ih _ (by simpa [List.append_assoc] using hl) hout'
+        refine ⟨this.1, fun x => ?_⟩
+        rw [this.2 x]
+        simp only [Array.toList_push, List.mem_append, List.mem_cons]
+        grind
+
+/-- What `GlobSet.matchesCandidate` returns for a non-empty set, both helper theorems at once (P13.55). -/
+theorem matchesCandidate_facts (set : GlobSet) (c : Candidate) (hne : set.isEmpty = false) :
+    (set.matchesCandidate c).toList.Pairwise (· < ·) ∧
+    ∀ i, i ∈ (set.matchesCandidate c).toList ↔ ∃ s ∈ set.strats.toList, i ∈ s.hits c := by
+  have hall := foldl_matchesInto c set.strats.toList #[]
+  rw [Array.foldl_toList] at hall
+  generalize hA : set.strats.foldl (init := #[]) (fun out s => s.matchesInto c out) = A at hall
+  have hsorted : (A.mergeSort (· ≤ ·)).toList.Pairwise (· ≤ ·) := by
+    have := Array.pairwise_mergeSort (xs := A) (le := fun a b : Nat => decide (a ≤ b))
+      (fun a b c h1 h2 => by simpa using Nat.le_trans (by simpa using h1) (by simpa using h2))
+      (fun a b => by simpa using Nat.le_total a b)
+    simpa using this
+  have hmem : ∀ x, x ∈ (A.mergeSort (· ≤ ·)).toList ↔ x ∈ A.toList := by
+    intro x; simp
+  have hd := dedup_aux (A.mergeSort (· ≤ ·)).toList #[] (by simpa using hsorted) (by simp)
+  have hmc : set.matchesCandidate c =
+      (A.mergeSort (· ≤ ·)).toList.foldl (fun out i => if out.back? == some i then out else out.push i) #[] := by
+    unfold GlobSet.matchesCandidate
+    rw [hne]
+    simp only [Bool.false_eq_true, ↓reduceIte, hA, Array.foldl_toList]
+  rw [hmc]
+  refine ⟨hd.1, fun i => ?_⟩
+  rw [hd.2 i, hmem i, hall]
+  simp
+
+
+theorem GlobSet.matchesCandidate_mem (set : GlobSet) (c : Candidate) (hne : set.isEmpty = false) (i : Nat) :
+    i ∈ (set.matchesCandidate c).toList ↔ ∃ s ∈ set.strats.toList, i ∈ s.hits c :=
+  (matchesCandidate_facts set c hne).2 i
+
+/-- info: 'Leangrep.Globset.GlobSet.matchesCandidate_mem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.matchesCandidate_mem
+
+theorem GlobSet.matchesCandidate_sorted (set : GlobSet) (c : Candidate) :
+    (set.matchesCandidate c).toList.Pairwise (· < ·) := by
+  cases hne : set.isEmpty
+  · exact (matchesCandidate_facts set c hne).1
+  · simp [GlobSet.matchesCandidate, hne]
+
+/-- info: 'Leangrep.Globset.GlobSet.matchesCandidate_sorted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.matchesCandidate_sorted
 
 end Leangrep.Globset

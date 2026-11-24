@@ -22,6 +22,7 @@ Deliberate differences from Rust:
   strategy or to a required extension's regex; the answers are the same. Reason: rg matches a
   glob set with one multi-pattern regex and an overlapping search on its lazy DFA; the port has
   no overlapping search, and a regex per glob per path is 100 times rg (A-25).
+- `matchesCandidate` sorts the indices with `Array.mergeSort`, where Rust uses `sort`; it has lemmas, so the proofs can use it (P13.55, A-28).
 - `GlobSetBuilder` is an array of globs (`Api.lean`).
 - `Candidate.new` takes the bytes of an OS string path with `Os.encode` (P11.15c; D-008, A-18).
 - `Error`, `ErrorKind` and `Candidate` are in `Api.lean`; `new_regex` is in `Glob.lean`.
@@ -254,7 +255,7 @@ def matchesAll (self : GlobSet) (path : String) : Bool := self.matchesAllCandida
 sorted and without duplicates. -/
 def matchesCandidate (self : GlobSet) (path : Candidate) : Array Nat :=
   if self.isEmpty then #[] else
-  let all := (self.strats.foldl (init := #[]) fun out s => s.matchesInto path out).qsort (· < ·)
+  let all := (self.strats.foldl (init := #[]) fun out s => s.matchesInto path out).mergeSort (· ≤ ·)
   all.foldl (init := #[]) fun out i => if out.back? == some i then out else out.push i
 
 /-- `GlobSet::matches`. -/

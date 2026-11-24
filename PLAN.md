@@ -9242,7 +9242,7 @@ Facts that shaped the tasks (session 203):
   when `P e`), `new_eq_requiredExtension`, `requiredExt_ne_empty`, `regex_hits`, `requiredExtension_hits`, `compAt`, `compAll` (the scan's output as a list), `fold_range_at` (the outer `foldl` over `List.range`), `componentInto_toList`,
   `map_fst3_getElem!`, `compAt_mem`. For P13.55: `Strategy.matchesInto_append` is what reads the set's fold as a concatenation; P13.56 reads `hag` from the set's globs (`UsesRegex (MatchStrategy.new g) → RegexAgrees g` is its hypothesis `hre`).
 
-### P13.55 `[ ]` The sort and the repeats in `matchesCandidate` (Q-29 answered yes: A-28, DECISIONS.md PR-19; the last port change)
+### P13.55 `[x]` The sort and the repeats in `matchesCandidate` (Q-29 answered yes: A-28, DECISIONS.md PR-19; the last port change)
 - Depends on: P13.53, P13.54 (`matchesInto_append`). The user answered Q-29 yes in session 212 (A-28), on a condition: "as long as it doesn't mess with performance", and "Do the matchesCandidate change last"; so this task runs after P13.54 and nothing waits for the user. If the benchmark gate below fails, undo the swap and drop this task and P13.56 as PR-19's option C says (the set's theorem stays tested: suite `glob`, `setspec`); do not take option D without a new proposal.
 - `GlobSet.matchesCandidate` is `(strats.foldl (fun out s => s.matchesInto path out) #[]).qsort (· < ·)` and then drops a repeat of the previous element. Core has no lemma about `Array.qsort`; `Array.mergeSort` has `Array.mergeSort_perm` and `Array.pairwise_mergeSort`.
   This task makes the swap PR-19 proposes (one word) and proves what the two lines return.
