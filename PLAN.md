@@ -7283,9 +7283,9 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
 - `.rabinKarp rk skip` is built by `rabinKarpNew`: `RabinKarp.new needles = some rk` and `skip = Skip.new rk`.
   `find` calls `rk.findAtSkip s hay span.start stop` (`skip = some s`) or `rk.findAt hay span.start stop` with
   `stop = min span.end hay.size`, and returns `⟨m.start, m.stop⟩`. No `hsz` and no dependence on PR-17.
-- Run first (rule 3): {RUN_GENERIC} Session 173, 300 sets of 2 to 5 needles of 1 to 4 bytes over `a` to `c` (the
+- Run first (rule 3): `prefilterContracts` in `Tests/AutomataPrefilter.lean` (P13.13, in the suite since session 173) runs the printed right-hand side (`FindExactRhs`, the text after the `↔`, with `OccursIn` as printed) against `c.find hay span = some sp` for every `sp` in a box, through `Choice.new`; its filter `choiceKind c != ctor` is the `hb` of the statement below. Session 173, 300 sets of 2 to 5 needles of 1 to 4 bytes over `a` to `c` (the
   table exists) and 30 sets of 65 to 70 needles (no table: `Skip.new` refuses more than 64), 0 mismatches:
-  {runline('rabinKarp')}; {runline('rabinKarp-noskip')}.
+  `contracts/rabinKarp`: `find_exact` 657,280 comparisons (1,744 with the right side true), 0 mismatches; `find_sound_skip` 3,485 comparisons (225,827 vacuous), 0 mismatches; `contracts/rabinKarp-noskip`: `find_exact` 169,760 comparisons (362 with the right side true), 0 mismatches; `find_sound_skip` 10,492 comparisons (1,136,084 vacuous), 0 mismatches.
 - Statement, exactly (same file, after P13.23's):
   ```lean
   theorem Choice.find_rabinKarp_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
@@ -7326,8 +7326,8 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
   haystack and every `start` and `stop`; no `hsz` is needed (`findNaive` has no `USize`). `hTW` is **run**: the suite
   compares `Finder.find` and `findNaive` on every memmem finder it builds (session 173: 94,648 comparisons, 0
   mismatches), so a counterexample to Two-Way would be found by the oracle suites, not by this proof.
-- Run first (rule 3): {RUN_GENERIC} Session 173, 300 sets of one needle of 2 to 4 bytes over `a`, `b`, 0 mismatches:
-  {runline('memmem')}; Two-Way hypothesis (`Finder.find = findNaive`) 94,648 comparisons, 0 mismatches.
+- Run first (rule 3): `prefilterContracts` in `Tests/AutomataPrefilter.lean` (P13.13, in the suite since session 173) runs the printed right-hand side (`FindExactRhs`, the text after the `↔`, with `OccursIn` as printed) against `c.find hay span = some sp` for every `sp` in a box, through `Choice.new`; its filter `choiceKind c != ctor` is the `hb` of the statement below. Session 173, 300 sets of one needle of 2 to 4 bytes over `a`, `b`, 0 mismatches:
+  `contracts/memmem`: `find_exact` 652,560 comparisons (888 with the right side true), 0 mismatches; `find_sound_skip` 1,236 comparisons (64,020 vacuous), 0 mismatches; Two-Way hypothesis (`Finder.find = findNaive`) 94,648 comparisons, 0 mismatches.
 - Statement, exactly (same file, after P13.24's):
   ```lean
   theorem Choice.find_memmem_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
