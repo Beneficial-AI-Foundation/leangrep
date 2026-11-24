@@ -602,6 +602,7 @@ theorem findFrom_aux (rk : RabinKarp) (pats : Array ByteArray)
         obtain ⟨ih1, ih2⟩ := ih (pos + 1) (by omega) (by omega)
         exact ⟨fun m h => (ih1 m h).of_succ hno, fun h => (ih2 h).of_succ hno⟩
 
+/-- The scan, by induction on `stop - pos`, with the invariant that `hash` is the window's hash. -/
 theorem findFrom_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
     (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (stop : Nat) (hsz : stop ≤ hay.size)
     (m : Match) : ∀ (n pos : Nat), stop - pos = n → pos + rk.hashLen ≤ stop →
