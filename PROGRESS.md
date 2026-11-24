@@ -17,6 +17,8 @@ Each note ends with the place of its `-- ponytail:` comment in the code; a new n
 (P10R.10). P12.1 (session 118) measured them: each note says what its profiles showed and
 which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that script.
 
+- **Phase 13, start to final (session 219, continued).** The whole phase against its start (`02cbea2` against `d91df4a`), 47 cases, 10 runs per binary: final ÷ start 0.689, no case more than 8% slower; the table is in "Session 219, continued".
+
 - **Walker stats (P8.5).** `Walkdir.lean` takes each entry's file type from an `lstat`
   (`symlinkMetadata`) where Rust reads `d_type` from `readdir`, and reads a whole directory
   when it is pushed. With `skipStdout` and stdout a file, every entry costs a `realPath`
@@ -11834,5 +11836,77 @@ Cases more than 8% slower on the mean: ['tree_literal', 'one_dense', 'ml_dense_4
   - `strat_complete` (`←`): the glob's table has its entry (`fileAll_*`; for the map tables by key, `map_isEmpty_false`; for the array tables `arr_isEmpty_false`), so it is not empty and the strategy is in the set (`new_strats_*`, `.2`; `fileAll_*_rk` gives the searcher); its `K_hits_iff` gives `i` in `hits`. For a `.suffix suf comp` glob `suffix_spec` gives `endsWith suf p ∨ (comp ∧ p = suf.drop 1)`: the first disjunct is the `suffix` strategy, the second the `literal` strategy (filed by key, `filedLiteral_suffix`).
   Helpers: `map_isEmpty_false`, `arr_isEmpty_false`, `strat_sound`, `strat_complete`. No printed statement was false, no rule 2 case. Obstacle: `simp [hi, hn]` on the table membership turned `globs[i]!` into `globs[i]` and lost `hn`; the memberships are now `List.mem_filter.2`/`List.mem_filterMap.2`/`List.mem_map.2` with `simp only [hn]`.
 - **Checks** (tree `d49b706` plus `LeangrepProofs/Globset.lean`, `PLAN.md`, `PORT_MAP.md`, `PROGRESS.md`): `lake build` "Build completed successfully (439 jobs)" (the one known `hj` warning in RabinKarp); `lake test` 74 summary lines, summed **732,433 passed, 0 failed, 25,968 skipped**; `glob: 1295 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
-- **Phase 13 is complete**: `grep -nE '^### P13\.[0-9]+[ab]? \`\[ \]' PLAN.md` prints nothing. What stays tested, not proved: the regex link `RegexAgrees` (A-25; `hre`), Two-Way's agreement with the naive search (`hTW`), the C `memchr` and `memrchr` against their Lean bodies, and `hsz`. PLAN.md's phases table row and "Order" say so; PORT_MAP.md's lib.rs row updated. Stubs: none. Performance notes: none.
+- **Phase 13 is complete**: `grep -nE '^### P13\.[0-9]+[ab]? \`\[ \]' PLAN.md` prints nothing. What stays tested, not proved: the regex link `RegexAgrees` (A-25; `hre`), Two-Way's agreement with the naive search (`hTW`), the C `memchr` and `memrchr` against their Lean bodies, and `hsz` (the full list, with the `meta` hypotheses and the two scope limits, is in "Session 219, continued"). PLAN.md's phases table row and "Order" say so; PORT_MAP.md's lib.rs row updated. Stubs: none. Performance notes: none.
 - Next: nothing in Phase 13. The coordinator picks the next phase.
+
+## Session 219, continued: what stays tested, the full list; the start-to-final benchmark (documents only)
+
+No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/`, `testdata/` or `c/`.
+
+- **What stays tested, not proved, at the end of Phase 13: the full list.**
+  - `RegexAgrees`: a glob's regex, run by the regex engine, decides `GlobMatches` (A-25; `hre` of `GlobSet.matchesCandidate_spec`).
+  - `hTW`: Two-Way's agreement with the naive search.
+  - The C `memchr` and `memrchr` against their Lean bodies.
+  - `hsz`.
+  - `Hyp`, `HypHalf`, `HypIsMatch`, `HypSlots` (`LeangrepProofs/RegexAutomata/Meta/Strategy.lean`): the `meta` dispatch theorems (P13.14, P13.30, P13.31) are relative to them; the lazy DFA agrees with the PikeVM when it answers, and the PikeVM's answer does not depend on the cache (the oracle suites test both).
+  - Scope limit of `GlobSet.matchesCandidate_spec` (P13.56): paths with a file name (`HasName`); Rust's basename and extension strategies give no name to a path ending in `..`.
+  - Scope limit of `Core.searchSlots_eq_nofail` (P13.31): fresh capture arrays (`GoodSlots`); a `Captures` reused by `tryCapturesIterAt` (the `-r`/`--json` iteration) is outside it, and what callers read there agreed in every run (P13.31's text).
+  PLAN.md's phases-table row and "Order" carry the same list.
+- **The start-to-final benchmark** (the coordinator's, 2026-11-24): the session's starting binary (`02cbea2`, sha256 `034e030f…`) against the final one (`d91df4a`, sha256 `2ffda6f051baf47951cd95357f37b30eb5875aece53945df4eca9f919fdc2485`), interleaved base, new, new, base, each `scripts/bench.sh -g -n 5 -t 300`, 10 runs per binary. Files and table: `/home/semar/.cache/leangrep-baselines/phase13-orca/cumulative-abba/` (`table.md`). The four `uptime`s (load 1.1 to 1.5 at the start of each run):
+  - `1-base`: `17:48:53 up 4 days, 21:16,  1 user,  load average: 1,09, 1,65, 2,04`
+  - `2-new`: `17:50:23 up 4 days, 21:18,  1 user,  load average: 1,33, 1,57, 1,98`
+  - `3-new`: `17:51:37 up 4 days, 21:19,  1 user,  load average: 1,47, 1,55, 1,94`
+  - `4-base`: `17:52:49 up 4 days, 21:20,  1 user,  load average: 1,30, 1,48, 1,88`
+
+| case | rg | grep-U | grep-C | leangrep start | leangrep final | change | final ÷ rg | final ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| tree_files | 9.2 | – | – | 19.4 | 17.1 | -11.9% | 1.9x | – | ok |
+| tree_files_pipe | 8.9 | – | – | 19.0 | 17.3 | -8.9% | 1.9x | – | ok |
+| tree_literal | 14.3 | 17.7 | 17.4 | 51.5 | 41.8 | -18.8% | 2.9x | 2.4x | ok |
+| tree_literal_pipe | 14.4 | 17.6 | 17.1 | 50.7 | 39.5 | -22.1% | 2.7x | 2.2x | ok |
+| tree_literal_casei | 15.3 | 17.4 | 18.4 | 127 | 49.8 | -60.9% | 3.2x | 2.9x | ok |
+| tree_re_literal_suffix | 14.8 | 22.8 | 19.9 | 55.7 | 45.8 | -17.8% | 3.1x | 2.0x | ok |
+| tree_word | 14.5 | 18.1 | 17.1 | 51.9 | 42.0 | -19.1% | 2.9x | 2.3x | ok |
+| tree_unicode_greek | 36.2 | – | – | 120 | 77.0 | -36.0% | 2.1x | – | ok |
+| tree_unicode_word | 18.1 | 22.4 | 20.2 | 57.6 | 47.0 | -18.4% | 2.6x | 2.1x | ok |
+| tree_no_literal | 42.9 | 652 | 42.5 | 177 | 132 | -25.1% | 3.1x | 0.2x | ok |
+| tree_alternates | 15.6 | 23.6 | 23.1 | 126 | 49.8 | -60.4% | 3.2x | 2.1x | ok |
+| tree_alternates_casei | 18.2 | 30.6 | 31.2 | 152 | 73.3 | -51.9% | 4.0x | 2.4x | ok |
+| tree_type | 12.6 | 17.7 | 17.1 | 42.4 | 35.5 | -16.3% | 2.8x | 2.0x | ok |
+| one_literal | 6.0 | 8.4 | 8.1 | 18.0 | 10.7 | -40.6% | 1.8x | 1.3x | ok |
+| one_literal_casei | 7.3 | 8.0 | 9.1 | 93.0 | 20.1 | -78.4% | 2.8x | 2.5x | ok |
+| one_literal_word | 6.7 | 13.1 | 12.7 | 24.8 | 16.1 | -35.1% | 2.4x | 1.2x | ok |
+| one_alternate | 7.2 | 19.0 | 18.8 | 99.0 | 24.0 | -75.8% | 3.4x | 1.3x | ok |
+| one_surrounding_words | 11.4 | 29.9 | 15.6 | 37.5 | 28.7 | -23.5% | 2.5x | 1.0x | ok |
+| one_no_literal | 35.3 | 637 | 36.9 | 148 | 105 | -29.5% | 3.0x | 0.2x | ok |
+| one_dense | 8.4 | 19.9 | 19.9 | 42.3 | 34.4 | -18.7% | 4.1x | 1.7x | ok |
+| one_invert | 79.2 | 71.5 | 71.2 | 902 | 873 | -3.2% | 11.0x | 12.2x | ok |
+| one_every_line | 32.0 | 17.9 | 17.2 | 718 | 720 | +0.2% | 22.5x | 40.1x | ok |
+| one_only_matching | 11.5 | – | – | 58.7 | 50.3 | -14.3% | 4.4x | – | ok |
+| one_multiline | 12.1 | – | – | 24.4 | 21.3 | -12.7% | 1.8x | – | ok |
+| start_literal | 4.2 | 3.9 | 3.5 | 7.8 | 7.4 | -5.1% | 1.7x | 1.9x | ok |
+| start_unicode | 11.2 | 3.9 | 3.6 | 60.7 | 59.0 | -2.8% | 5.3x | 15.1x | ok |
+| start_unicode_casei | 11.1 | 4.0 | 3.7 | 60.9 | 58.7 | -3.6% | 5.3x | 14.9x | ok |
+| ml_dense_1m | 8.6 | – | – | 78.0 | 78.5 | +0.6% | 9.1x | – | ok |
+| ml_dense_4m | 15.5 | – | – | 287 | 287 | +0.0% | 18.5x | – | ok |
+| one_miss | 6.1 | 6.1 | 5.7 | 18.1 | 10.7 | -40.9% | 1.8x | 1.8x | ok |
+| out_invert_2m | 13.6 | 13.8 | 9.9 | 76.5 | 70.6 | -7.7% | 5.2x | 5.1x | ok |
+| out_invert_8m | 52.2 | 48.5 | 48.9 | 616 | 598 | -3.0% | 11.5x | 12.3x | ok |
+| json_invert_2m | 53.8 | – | – | 226 | 220 | -2.5% | 4.1x | – | ok |
+| json_invert_8m | 696 | – | – | 2311 | 2388 | +3.3% | 3.4x | – | ok |
+| one_only_matching_count | 13.4 | 21.5 | 11.2 | 29.4 | 22.0 | -25.2% | 1.6x | 1.0x | ok |
+| one_dense_captures | 10.1 | – | – | 172 | 164 | -4.9% | 16.2x | – | ok |
+| one_alternate_casei | 10.9 | 25.6 | 26.6 | 128 | 45.9 | -64.0% | 4.2x | 1.8x | ok |
+| one_needles_dense | 11.2 | – | – | 150 | 66.3 | -55.7% | 5.9x | – | ok |
+| one_needles_long | 13.8 | – | – | 92.0 | 89.1 | -3.2% | 6.4x | – | ok |
+| one_unicode_boundary | 151 | 486 | 32.6 | 700 | 654 | -6.7% | 4.3x | 1.3x | ok |
+| walk_many_roots | 9.1 | – | – | 20.0 | 18.5 | -7.5% | 2.0x | – | ok |
+| walk_ignore_rules | 24.6 | – | – | 2954 | 42.5 | -98.6% | 1.7x | – | ok |
+| walk_ignore_strategies | 10.0 | – | – | 23.5 | 19.6 | -16.6% | 2.0x | – | ok |
+| walk_ignore_suffix | 10.2 | – | – | 22.8 | 20.7 | -9.2% | 2.0x | – | ok |
+| compile_words_100 | 5.9 | 4.0 | 3.6 | 8.3 | 8.1 | -2.4% | 1.4x | 2.0x | ok |
+| compile_words_1k | 8.2 | 4.8 | 4.4 | 22.9 | 22.7 | -0.9% | 2.8x | 4.7x | ok |
+| compile_words_10k | 15.6 | 10.7 | 10.1 | 105 | 104 | -0.3% | 6.7x | 9.8x | ok |
+
+  Means of [10] runs per binary, ms. 47 cases. Geometric means: final ÷ start 0.689 (47 cases); final ÷ rg 3.57x (47); final ÷ grep-U 2.50x (31 cases with a grep column).
+  Cases more than 8% slower on the mean: none.
