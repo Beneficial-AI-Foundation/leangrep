@@ -2,8 +2,9 @@
 # Shared helpers of the proofs
 
 Helpers used by several proof modules: `i + 1` does not wrap below a bound (`toNat_succ_of_lt`),
-a `uget` is the `get!` the specifications use (`uget_eq`), and `Nat.all` is a `∀`
-(`nat_all_eq_true`). No port module is imported.
+a `uget` is the `get!` the specifications use (`uget_eq`), `Nat.all` is a `∀`
+(`nat_all_eq_true`), and a least witness of a property of `Nat` (`exists_least`; core has no
+`Nat.find`). No port module is imported.
 -/
 
 namespace Leangrep.Proofs
@@ -37,5 +38,17 @@ theorem nat_all_eq_true {n : Nat} {f : (i : Nat) → i < n → Bool} :
       · exact h1 i (by omega)
     · intro h
       exact ⟨fun i hi => h i (by omega), h n (by omega)⟩
+
+/-- Core has no `Nat.find`: a property that holds at `p` has a least witness `q ≤ p`. -/
+theorem exists_least (P : Nat → Prop) : ∀ p, P p → ∃ q, q ≤ p ∧ P q ∧ ∀ r, r < q → ¬ P r := by
+  intro p
+  induction p using Nat.strongRecOn with
+  | _ p ih =>
+    intro hp
+    by_cases h : ∃ r, r < p ∧ P r
+    · obtain ⟨r, hr, hPr⟩ := h
+      obtain ⟨q, hq, hPq, hmin⟩ := ih r hr hPr
+      exact ⟨q, by omega, hPq, hmin⟩
+    · exact ⟨p, Nat.le_refl _, hp, fun r hr hPr => h ⟨r, hr, hPr⟩⟩
 
 end Leangrep.Proofs

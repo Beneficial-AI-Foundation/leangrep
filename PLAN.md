@@ -7238,7 +7238,7 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
   guard (`Leangrep.RegexAutomata.Util.Choice.find_memchr2_exact`, and so on); `lake build`, `lake test`,
   `scripts/difftest.sh`, `scripts/lint.sh` pass; nothing under `Leangrep/` changes.
 
-### P13.23 `[ ]` `.byteSet`: `find` is the exact span
+### P13.23 `[x]` `.byteSet`: `find` is the exact span
 - Depends on: P13.13.
 - `.byteSet set` is built for any number of one-byte needles that no earlier alternative took (four or more:
   `memchr2New` and `memchr3New` accept duplicates, so a set of two or three one-byte needles is never a `byteSet`;

@@ -1,5 +1,6 @@
 import Leangrep.RegexAutomata.Util.Prefilter
 import LeangrepProofs.Memchr
+import LeangrepProofs.Basic
 
 /-!
 # Proofs about `Leangrep/RegexAutomata/Util/Prefilter.lean` (PLAN.md P13.13 and its tasks)
@@ -17,8 +18,13 @@ P13.22 adds `Choice.find_memchr2_exact` and `Choice.find_memchr3_exact`, the sam
 `.memchr2` (two one-byte needles) and `.memchr3` (three); with equal bytes (needles `a`, `a`) the
 span's `id` is the first needle, as the last conjunct needs.
 
-Main theorems: `Choice.find_memchr_exact`, `Choice.find_memchr2_exact`, `Choice.find_memchr3_exact`.
-Helpers: `Choice.new_eq_memchr`, `Choice.new_eq_memchr2`, `Choice.new_eq_memchr3` (what `Choice.new`
+P13.23 adds `Choice.find_byteSet_exact` for `.byteSet` (any number of one-byte needles that no earlier
+alternative took). Its `find` is the plain total loop `byteSetFind`, so there is no `hsz`; the span's `id`
+is the first needle with the byte (`exists_least`).
+
+Main theorems: `Choice.find_memchr_exact`, `Choice.find_memchr2_exact`, `Choice.find_memchr3_exact`,
+`Choice.find_byteSet_exact`.
+Helpers: `byteSetFind_eq_some_iff`, `Choice.new_eq_byteSet`, `Choice.new_eq_memchr`, `Choice.new_eq_memchr2`, `Choice.new_eq_memchr3` (what `Choice.new`
 returning that constructor says of the needles) and `occursIn_single` (`OccursIn` for a one-byte needle).
 -/
 
@@ -446,5 +452,264 @@ theorem Choice.find_memchr3_exact (kind : MatchKind) (needles : Array ByteArray)
 /-- info: 'Leangrep.RegexAutomata.Util.Choice.find_memchr3_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Choice.find_memchr3_exact
+
+/-- The first byte in `hay[start:stop]` that is in `set`: the index, and no earlier index in the range is in `set`. -/
+theorem byteSetFind_eq_some_iff (set hay : ByteArray) : ∀ (n start stop i : Nat), stop - start = n →
+    (Prefilter.Choice.byteSetFind set hay start stop = some i ↔
+      start ≤ i ∧ i < stop ∧ set[hay[i]!.toNat]! ≠ 0 ∧
+        ∀ j, start ≤ j → j < i → set[hay[j]!.toNat]! = 0) := by
+  intro n
+  induction n with
+  | zero =>
+    intro start stop i hn
+    rw [Prefilter.Choice.byteSetFind]
+    have : ¬ start < stop := by omega
+    simp only [this, ite_false]
+    constructor
+    · intro h; cases h
+    · rintro ⟨h1, h2, -⟩; omega
+  | succ n ih =>
+    intro start stop i hn
+    rw [Prefilter.Choice.byteSetFind]
+    have hlt : start < stop := by omega
+    simp only [hlt, ite_true]
+    by_cases hs : set[hay[start]!.toNat]! ≠ 0
+    · have hs' : (set[hay[start]!.toNat]! != 0) = true := by simpa using hs
+      simp only [hs', ite_true, Option.some.injEq]
+      constructor
+      · intro h
+        subst h
+        exact ⟨Nat.le_refl _, hlt, hs, fun j h1 h2 => by omega⟩
+      · rintro ⟨h1, h2, h3, h4⟩
+        by_cases hi : i = start
+        · exact hi.symm
+        · exact absurd (h4 start (Nat.le_refl _) (by omega)) hs
+    · have hs' : (set[hay[start]!.toNat]! != 0) = false := by simpa using hs
+      have hs0 : set[hay[start]!.toNat]! = 0 := by simpa using hs
+      simp only [hs', Bool.false_eq_true, ite_false]
+      rw [ih (start + 1) stop i (by omega)]
+      constructor
+      · rintro ⟨h1, h2, h3, h4⟩
+        refine ⟨by omega, h2, h3, fun j hj1 hj2 => ?_⟩
+        by_cases hj : j = start
+        · subst hj; exact hs0
+        · exact h4 j (by omega) hj2
+      · rintro ⟨h1, h2, h3, h4⟩
+        have : start ≠ i := fun h => by subst h; exact hs h3
+        exact ⟨by omega, h2, h3, fun j hj1 hj2 => h4 j (by omega) hj2⟩
+
+private theorem byteSet_set!_get (ba : ByteArray) (i b : Nat) (v : UInt8) (hb : b < ba.size) :
+    (ba.set! i v)[b]! = if i = b then v else ba[b]! := by
+  have h2 : b < (ba.set! i v).size := by rw [ByteArray.size_set!]; exact hb
+  rw [getElem!_pos (ba.set! i v) b h2, getElem!_pos ba b hb]
+  cases ba with
+  | mk d =>
+    simp only [ByteArray.set!, ByteArray.getElem_eq_getElem_data]
+    simp only [Array.set!]
+    exact Array.getElem_setIfInBounds (by simpa [ByteArray.size] using hb)
+
+/-- The fold `byteSetNew` makes: the size stays, and a slot is nonzero when it was or a needle of the list
+has that first byte (the shape of `offsetSet_foldl`, P13.7, at `k = 0`). -/
+private theorem byteSet_foldl (l : List ByteArray) : ∀ init : ByteArray,
+    (l.foldl (fun set n => set.set! n[0]!.toNat 1) init).size = init.size ∧
+    ∀ b, b < init.size →
+      ((l.foldl (fun set n => set.set! n[0]!.toNat 1) init)[b]! ≠ 0 ↔
+        (init[b]! ≠ 0 ∨ ∃ p ∈ l, (p[0]!).toNat = b)) := by
+  induction l with
+  | nil => intro init; simp
+  | cons a l ih =>
+    intro init
+    simp only [List.foldl_cons]
+    obtain ⟨h1, h2⟩ := ih (init.set! a[0]!.toNat 1)
+    refine ⟨by rw [h1, ByteArray.size_set!], fun b hb => ?_⟩
+    rw [h2 b (by rw [ByteArray.size_set!]; exact hb), byteSet_set!_get _ _ _ _ hb]
+    by_cases hab : a[0]!.toNat = b
+    · simp [hab]
+    · simp only [hab, ite_false, List.mem_cons]
+      constructor
+      · rintro (h | ⟨p, hp, hpb⟩)
+        · exact Or.inl h
+        · exact Or.inr ⟨p, Or.inr hp, hpb⟩
+      · rintro (h | ⟨p, hp | hp, hpb⟩)
+        · exact Or.inl h
+        · subst hp; exact absurd hpb hab
+        · exact Or.inr ⟨p, hp, hpb⟩
+
+private theorem byteSet_mem_toList_iff (pats : Array ByteArray) (P : ByteArray → Prop) :
+    (∃ p ∈ pats.toList, P p) ↔ ∃ id, id < pats.size ∧ P pats[id]! := by
+  constructor
+  · rintro ⟨p, hp, hP⟩
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp
+    have hi' : i < pats.size := by simpa using hi
+    exact ⟨i, hi', by rw [getElem!_pos pats i hi']; simpa using hP⟩
+  · rintro ⟨id, hid, hP⟩
+    rw [getElem!_pos pats id hid] at hP
+    exact ⟨pats[id], Array.getElem_mem_toList hid, hP⟩
+
+private theorem memchrNew_ne_bs (needles : Array ByteArray) (set : ByteArray) :
+    Prefilter.Choice.memchrNew needles ≠ some (.byteSet set) := by
+  unfold Prefilter.Choice.memchrNew
+  by_cases hg : (needles.size == 1 && needles[0]!.size == 1) = true <;> simp [guard, hg, failure_none]
+
+private theorem memchr2New_ne_bs (needles : Array ByteArray) (set : ByteArray) :
+    Prefilter.Choice.memchr2New needles ≠ some (.byteSet set) := by
+  unfold Prefilter.Choice.memchr2New
+  by_cases hg : (needles.size == 2 && needles.all (·.size == 1)) = true <;> simp [guard, hg, failure_none]
+
+private theorem memchr3New_ne_bs (needles : Array ByteArray) (set : ByteArray) :
+    Prefilter.Choice.memchr3New needles ≠ some (.byteSet set) := by
+  unfold Prefilter.Choice.memchr3New
+  by_cases hg : (needles.size == 3 && needles.all (·.size == 1)) = true <;> simp [guard, hg, failure_none]
+
+private theorem memmemNew_ne_bs (needles : Array ByteArray) (set : ByteArray) :
+    Prefilter.Choice.memmemNew needles ≠ some (.byteSet set) := by
+  unfold Prefilter.Choice.memmemNew
+  by_cases hg : (needles.size == 1) = true <;> simp [guard, hg, failure_none]
+
+private theorem rabinKarpNew_ne_bs (needles : Array ByteArray) (set : ByteArray) :
+    Prefilter.Choice.rabinKarpNew needles ≠ some (.byteSet set) := by
+  unfold Prefilter.Choice.rabinKarpNew
+  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+
+private theorem byteSetNew_eq (needles : Array ByteArray) (set : ByteArray)
+    (h : Prefilter.Choice.byteSetNew needles = some (.byteSet set)) :
+    (∀ i, i < needles.size → needles[i]!.size = 1) ∧
+      set.size = 256 ∧ ∀ b, b < 256 →
+        (set[b]! ≠ 0 ↔ ∃ id, id < needles.size ∧ (needles[id]![0]!).toNat = b) := by
+  unfold Prefilter.Choice.byteSetNew at h
+  by_cases hg : (needles.all (·.size == 1)) = true
+  · simp [guard, hg] at h
+    simp only [Array.all_eq_true] at hg
+    refine ⟨fun i hi => ?_, ?_⟩
+    · simpa [getElem!_pos, hi] using hg i hi
+    · rw [← h, ← Array.foldl_toList]
+      have hinit : (ByteArray.mk (Array.replicate 256 0)).size = 256 := by simp [ByteArray.size]
+      obtain ⟨h1, h2⟩ := byteSet_foldl needles.toList (ByteArray.mk (Array.replicate 256 0))
+      refine ⟨by rw [h1, hinit], fun b hb => ?_⟩
+      rw [h2 b (by rw [hinit]; exact hb), byteSet_mem_toList_iff needles (fun p => (p[0]!).toNat = b)]
+      have : (ByteArray.mk (Array.replicate 256 0))[b]! = 0 := by
+        rw [getElem!_pos _ _ (by rw [hinit]; exact hb)]
+        simp [ByteArray.getElem_eq_getElem_data]
+      rw [this]
+      simp
+  · simp [guard, hg, failure_none] at h
+
+/-- `Choice.new` returns `.byteSet set` only for needles of one byte each, and then `set` has 256 slots, the
+slot of `b` nonzero exactly when some needle's byte is `b`. -/
+theorem Choice.new_eq_byteSet (kind : MatchKind) (needles : Array ByteArray) (set : ByteArray)
+    (hc : Prefilter.Choice.new kind needles = some (.byteSet set)) :
+    (∀ i, i < needles.size → needles[i]!.size = 1) ∧
+      set.size = 256 ∧ ∀ b, b < 256 →
+        (set[b]! ≠ 0 ↔ ∃ id, id < needles.size ∧ (needles[id]![0]!).toNat = b) := by
+  unfold Prefilter.Choice.new at hc
+  split at hc
+  · exact absurd hc (by simp)
+  · cases h1 : Prefilter.Choice.memchrNew needles with
+    | some x =>
+      rw [h1] at hc
+      simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.some_or, Option.some.injEq] at hc
+      rw [hc] at h1
+      exact absurd h1 (memchrNew_ne_bs needles set)
+    | none =>
+      rw [h1] at hc
+      cases h2 : Prefilter.Choice.memchr2New needles with
+      | some x =>
+        rw [h2] at hc
+        simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
+          Option.some.injEq] at hc
+        rw [hc] at h2
+        exact absurd h2 (memchr2New_ne_bs needles set)
+      | none =>
+        rw [h2] at hc
+        cases h3 : Prefilter.Choice.memchr3New needles with
+        | some x =>
+          rw [h3] at hc
+          simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
+            Option.some.injEq] at hc
+          rw [hc] at h3
+          exact absurd h3 (memchr3New_ne_bs needles set)
+        | none =>
+          rw [h3] at hc
+          cases h4 : Prefilter.Choice.memmemNew needles with
+          | some x =>
+            rw [h4] at hc
+            simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
+              Option.some.injEq] at hc
+            rw [hc] at h4
+            exact absurd h4 (memmemNew_ne_bs needles set)
+          | none =>
+            rw [h4] at hc
+            cases h5 : Prefilter.Choice.byteSetNew needles with
+            | some x =>
+              rw [h5] at hc
+              simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
+                Option.some.injEq] at hc
+              rw [hc] at h5
+              exact byteSetNew_eq needles set h5
+            | none =>
+              rw [h5] at hc
+              simp [rabinKarpNew_ne_bs] at hc
+
+/-- `Choice.find_exact` (PLAN.md P13.13, not proved in general yet: P13.26) for the `.byteSet` prefilter, which `Choice.new` builds for
+one-byte needles that no earlier alternative took. As `find_memchr_exact`, `hb : c = .byteSet set` restricts the choice;
+`byteSetFind` is a total loop, so there is no `hsz`. -/
+theorem Choice.find_byteSet_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+    (hc : Prefilter.Choice.new kind needles = some c) (set : ByteArray) (hb : c = .byteSet set)
+    (hay : ByteArray) (span sp : Span) :
+    c.find hay span = some sp ↔
+      ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+        sp.end = sp.start + needles[id]!.size ∧
+        (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+        (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by
+  subst hb
+  obtain ⟨hn, -, hset⟩ := Choice.new_eq_byteSet kind needles set hc
+  have hocc : ∀ p id, id < needles.size → (OccursIn needles[id]! hay span p ↔
+      span.start ≤ p ∧ p < min span.end hay.size ∧ hay[p]! = needles[id]![0]!) :=
+    fun p id hid => occursIn_single _ _ _ _ (hn id hid)
+  -- the slot of a byte is nonzero exactly when some needle has that byte
+  have hslot : ∀ b : UInt8, set[b.toNat]! ≠ 0 ↔ ∃ id, id < needles.size ∧ needles[id]![0]! = b := by
+    intro b
+    rw [hset b.toNat (UInt8.toNat_lt b)]
+    simp only [UInt8.toNat_inj]
+  have hfind := byteSetFind_eq_some_iff set hay
+  simp only [Prefilter.Choice.find]
+  constructor
+  · intro h
+    cases hm : Prefilter.Choice.byteSetFind set hay span.start (min span.end hay.size) with
+    | none => simp [hm] at h
+    | some i =>
+      rw [hm] at h
+      simp only [Option.map_some, Option.some.injEq] at h
+      subst h
+      obtain ⟨g1, g2, g3, g4⟩ :=
+        (hfind _ span.start (min span.end hay.size) i rfl).1 hm
+      obtain ⟨id0, hid0, hb0⟩ := (hslot hay[i]!).1 g3
+      obtain ⟨q, -, ⟨hq, hqb⟩, hmin⟩ := Leangrep.Proofs.exists_least
+        (fun id => id < needles.size ∧ needles[id]![0]! = hay[i]!) id0 ⟨hid0, hb0⟩
+      refine ⟨q, hq, (hocc i q hq).2 ⟨g1, g2, hqb.symm⟩, by simp [hn q hq], ?_, ?_⟩
+      · intro p id' hp hid' ho
+        obtain ⟨q1, q2, q3⟩ := (hocc p id' hid').1 ho
+        have := (hslot hay[p]!).2 ⟨id', hid', q3.symm⟩
+        exact this (g4 p q1 hp)
+      · intro id' hid' ho
+        obtain ⟨-, -, q3⟩ := (hocc i id' (by omega)).1 ho
+        exact hmin id' hid' ⟨by omega, q3.symm⟩
+  · rintro ⟨id, hid, ho, he, hno, hlt⟩
+    obtain ⟨g1, g2, g3⟩ := (hocc sp.start id hid).1 ho
+    have hm : Prefilter.Choice.byteSetFind set hay span.start (min span.end hay.size) = some sp.start := by
+      refine (hfind _ span.start (min span.end hay.size) sp.start rfl).2
+        ⟨g1, g2, (hslot hay[sp.start]!).2 ⟨id, hid, g3.symm⟩, fun j hj1 hj2 => ?_⟩
+      by_cases hz : set[hay[j]!.toNat]! = 0
+      · exact hz
+      · obtain ⟨id', hid', hb'⟩ := (hslot hay[j]!).1 hz
+        exact absurd ((hocc j id' hid').2 ⟨hj1, by omega, hb'.symm⟩) (hno j id' hj2 hid')
+    rw [hm]
+    have : sp.end = sp.start + 1 := by simpa [hn id hid] using he
+    cases sp
+    simp_all
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_byteSet_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.find_byteSet_exact
 
 end Leangrep.RegexAutomata.Util

@@ -10245,3 +10245,23 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   (`11adc654a6f7fa391c9f3a51c281f482826c038609ff1a5a622e4840439b495e`); nothing under `Leangrep/` changed, so no benchmark.
 - Stubs: none. Performance notes: unchanged. PLAN.md: P13.22 `[x]`. PORT_MAP.md: no change (no port code).
 - Next: **P13.23** (`.byteSet`), then P13.24, P13.25; P13.28 and P13.29 are also unblocked. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
+
+## Session 175: P13.23 `.byteSet`: `find` is the exact span
+
+- **Run first (rule 3):** `lake test -- automata-prefilter` printed `contracts/byteSet` (300 needle sets; `find_exact` 655,280 comparisons, 3,847 with the
+  right side true, 0 mismatches; `find_sound_skip` 13,581, 353,411 vacuous, 0 mismatches), `automata-prefilter: 82342 passed, 0 failed, 0 skipped`:
+  the counts PLAN.md quotes.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, statement pasted from PLAN.md; guard as Lean printed,
+  `[propext, Classical.choice, Quot.sound]`): `Choice.find_byteSet_exact`. No `hsz` (`byteSetFind` is a total loop). Helpers: `byteSetFind_eq_some_iff`
+  (induction on `stop - start`: `some i` exactly when `start ≤ i < stop`, the slot of `hay[i]!` nonzero, every earlier slot in the range zero),
+  `Choice.new_eq_byteSet` (every needle has one byte, `set.size = 256`, slot `b` nonzero iff some needle's first byte is `b`; the five earlier
+  alternatives never give `.byteSet`, as in P13.22), and `private` copies of `offsetSet_foldl`'s shape at `k = 0` (`byteSet_foldl`,
+  `byteSet_set!_get`, `byteSet_mem_toList_iff`; copied, not imported, as P13.23 "How" 2 says). The span's `id` is the first needle with the byte
+  `hay[i]!`: `exists_least` over `id`. `exists_least` is added to `LeangrepProofs/Basic.lean` as printed in P13.27's "How" step 1 (P13.27 reuses it).
+  Module doc comment updated; the module now imports `LeangrepProofs.Basic`.
+- **The four commands:** `lake build`: `Build completed successfully (428 jobs).` (known `hj` warning only). `lake test`: 74 suite lines, summed
+  732,292 passed, 0 failed, 25,968 skipped (unchanged); `automata-prefilter: 82342 passed, 0 failed, 0 skipped`. `scripts/difftest.sh`:
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`. Binary sha256 unchanged
+  (`11adc654a6f7fa391c9f3a51c281f482826c038609ff1a5a622e4840439b495e`); nothing under `Leangrep/` changed, so no benchmark.
+- Stubs: none. Performance notes: unchanged. PLAN.md: P13.23 `[x]`. PORT_MAP.md: no change (no port code).
+- Next: **P13.24** (`.rabinKarp`), then P13.25; P13.28 and P13.29 are also unblocked. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
