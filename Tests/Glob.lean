@@ -908,6 +908,8 @@ def setSpecTests : TestM Unit := do
   let mut sets := 0
   let mut nGlobs := 0
   let mut nRegex := 0
+  let mut nReq := 0
+  let mut nComp := 0
   let mut kinds : Array String := #[]
   let mut tKeys := 0
   let mut tFiled := 0
@@ -936,6 +938,8 @@ def setSpecTests : TestM Unit := do
       let name := ((toString (repr (MatchStrategy.new g))).splitOn " ").headD ""
       if !kinds.contains name then kinds := kinds.push name
       if name == "Leangrep.Globset.MatchStrategy.regex" then nRegex := nRegex + 1
+      if name == "Leangrep.Globset.MatchStrategy.requiredExtension" then nReq := nReq + 1
+      if name == "Leangrep.Globset.MatchStrategy.component" then nComp := nComp + 1
     check s!"setspec: a set of {globs.size} globs" (globs.size ≥ 500)
     for p in named do
       let got := set.matchesCandidate (Candidate.fromBytes p)
@@ -947,10 +951,13 @@ def setSpecTests : TestM Unit := do
         if bad ≤ 3 then fail "setspec" s!"path {p.toList}: got {got.size} indices, want {want.size}"
   check s!"setspec: {pairs} (set, path) pairs, {hits} matching, {bad} wrong" (pairs ≥ 600 && hits ≥ 10000 && bad == 0)
   check s!"setspec: {kinds.size} strategies met" (kinds.size ≥ 8)
+  -- P13.54: the three strategies that run a glob's regex all occur in the sets
+  check s!"setspec: regex strategies: {nReq} requiredExtension, {nComp} component, {nRegex} regex"
+    (nReq > 0 && nComp > 0 && nRegex > 0)
   check s!"tables: {tKeys} keys, {tFiled} globs filed" (tKeys ≥ 100 && tFiled ≥ nGlobs)
   IO.println s!"glob: tables (P13.51): {sets} sets, {tKeys} keys of the four maps, {tFiled} (glob, table) fillings checked"
   IO.println s!"glob: strategies (P13.52): {sets} sets, {tStrats} strategies, each the populated kind in Rust's order"
-  IO.println s!"glob: setspec: {sets} sets, {nGlobs} globs ({nRegex} of the regex strategy, {kinds.size} strategies in all), {pairs} (set, path) pairs, {hits} (glob, path) matches, {bad} wrong"
+  IO.println s!"glob: setspec: {sets} sets, {nGlobs} globs ({nRegex} of the regex strategy, {nReq} requiredExtension, {nComp} component, {kinds.size} strategies in all), {pairs} (set, path) pairs, {hits} (glob, path) matches, {bad} wrong"
 
 def run : TestM Unit := do
   syntaxOk "literal1" "a" #[.literal 'a']

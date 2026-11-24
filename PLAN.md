@@ -9194,7 +9194,7 @@ Facts that shaped the tasks (session 203):
   (`Occurs` against `startsWith`/`endsWith`), `map_fst_getElem!`, `new_eq_basenameLiteral`, `new_eq_literal`, `new_eq_ext`, `basenameLiteral_ne_empty`, `ext_ne_empty` (the two `if …isEmpty` guards of `matchesInto` lose nothing: the literal and the extension of a glob are never empty).
   No printed statement was false, no rule 2 case. For P13.54: `Strategy.hits`, `arr_foldl_push` and `searcher_mem` are what the component scan needs (`componentInto` folds `at_` over the component starts); for P13.55: `matchesInto_append_K` gives `(strats.foldl …) = out ++ (concatenation of hits)`.
 
-### P13.54 `[ ]` What the three regex strategies return: `RegexAgrees` and the component scan
+### P13.54 `[x]` What the three regex strategies return: `RegexAgrees` and the component scan
 - Depends on: P13.53, P13.47 (`requiredExt_spec`), P13.19 (`componentLiteral_spec`).
 - `requiredExtension`, `component` and `regex` run `isMatchRe` (the glob's regex through `Meta.Regex.isMatch`). Whether the regex decides the glob stays a tested hypothesis (A-25): `RegexAgrees`. This task proves that, given it, each strategy returns the
   matching globs filed under it, and that the filing loses no match: a glob of `requiredExtension ext` that matches has the path's extension (`requiredExt_spec`), so the table lookup by the path's extension finds it; a glob of `component lit` that matches
@@ -9232,6 +9232,15 @@ Facts that shaped the tasks (session 203):
   ten constructors; the four commands pass. May split: `regex`, `requiredExtension`, then `component`.
 - Note from P13.52 (session 215): the compiled strategies of the set carry their regexes as `ReqOK` (for `requiredExtension`), `Rel2 CompOKc cs.toList table.toList` (for `component`) and `Rel2 CompOK rs.toList table.toList` (for `regex`); read with
   `fileAll_requiredExts`, `fileAll_components`, `fileAll_regexes`, the entry `(i, re)` has `newRegex globs[i]!.regex = .ok re`. `hrk` for `component_hits` is `GlobSet.new_strats_component`'s second component (`RabinKarp.new (cs.map (·.1)) = some rk`).
+- Done in session 217 (one session, no split; no port change; the binary is unchanged, sha256 `c17cb318681e4d9d96918c5f726733b3ec33bb227666383470c07bab1d1e20f8`). The run first: `setSpecTests` (`Tests/Glob.lean`) now counts the globs of each regex strategy and
+  requires each nonzero: `glob: setspec: 3 sets, 1896 globs (1584 of the regex strategy, 93 requiredExtension, 2 component, 9 strategies in all) ...`; suite `glob` 1,295 passed (one check more).
+  Proved in `LeangrepProofs/Globset.lean` (section "P13.54"), each with a guard `[propext, Classical.choice, Quot.sound]`: `RegexAgrees` and `UsesRegex` as printed; `component_hits` as printed (`hrk`, `c`, `i`);
+  `regex_hits_iff`, `requiredExtension_hits_iff` (with `HasName p`), `component_hits_iff`, of P13.53's shape `j ∈ (Strategy.K …).hits (Candidate.fromBytes p) ↔ j < globs.size ∧ (kind of j is K) ∧ GlobMatches globs[j]! p`, where the
+  strategy's own table is given as the `ReqOK (fileAll globs).2.2.2.2.2.1 m` / `Rel2 CompOKc cs.toList (fileAll globs).2.2.2.2.2.2.2.2.1.toList` (+ `hrk`) / `Rel2 CompOK rs.toList (fileAll globs).2.2.2.2.2.2.2.2.2.toList` that
+  `GlobSet.new_strats_*` gives, and `RegexAgrees` is the hypothesis `hag : ∀ j, j < globs.size → (kind of j is K) → RegexAgrees globs[j]!`. `Strategy.matchesInto_append_requiredExtension`, `_component`, `_regex`, and the printed
+  `Strategy.matchesInto_append` for all ten constructors (`cases s`, each constructor by its `_K`). Helpers: `rel2_mem_left`, `rel2_mem_right` (a related entry of either list has a partner), `arr_foldl_cond` (a `foldl` that pushes `f e`
+  when `P e`), `new_eq_requiredExtension`, `requiredExt_ne_empty`, `regex_hits`, `requiredExtension_hits`, `compAt`, `compAll` (the scan's output as a list), `fold_range_at` (the outer `foldl` over `List.range`), `componentInto_toList`,
+  `map_fst3_getElem!`, `compAt_mem`. For P13.55: `Strategy.matchesInto_append` is what reads the set's fold as a concatenation; P13.56 reads `hag` from the set's globs (`UsesRegex (MatchStrategy.new g) → RegexAgrees g` is its hypothesis `hre`).
 
 ### P13.55 `[ ]` The sort and the repeats in `matchesCandidate` (Q-29 answered yes: A-28, DECISIONS.md PR-19; the last port change)
 - Depends on: P13.53, P13.54 (`matchesInto_append`). The user answered Q-29 yes in session 212 (A-28), on a condition: "as long as it doesn't mess with performance", and "Do the matchesCandidate change last"; so this task runs after P13.54 and nothing waits for the user. If the benchmark gate below fails, undo the swap and drop this task and P13.56 as PR-19's option C says (the set's theorem stays tested: suite `glob`, `setspec`); do not take option D without a new proposal.

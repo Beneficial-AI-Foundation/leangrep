@@ -11616,3 +11616,22 @@ one_dense_captures
   summed **732,432 passed, 0 failed, 25,968 skipped** (no test changed); `glob: 1294 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
 - PORT_MAP.md: not edited (the dispatch lists no port-map change; no port file changed). Stubs: none. Performance notes: none.
 - Next: P13.54, then P13.55 (the swap in `matchesCandidate`, with the user's gate), then P13.56.
+
+## Session 217: P13.54 What the three regex strategies return: `RegexAgrees` and the component scan
+
+- **No port change** (nothing under `Leangrep/`; the binary is the one of session 214, sha256 `c17cb318681e4d9d96918c5f726733b3ec33bb227666383470c07bab1d1e20f8`, checked after the build; no benchmark gate).
+- **Run first (rule 3).** `setSpecTests` (`Tests/Glob.lean`) counts the globs of each regex strategy in the three sets and requires each nonzero (new check; the `setspec` line now prints them):
+  `glob: setspec: 3 sets, 1896 globs (1584 of the regex strategy, 93 requiredExtension, 2 component, 9 strategies in all), 1038 (set, path) pairs, 42129 (glob, path) matches, 0 wrong`; suite `glob`: **1,295 passed, 0 failed, 0 skipped** (1,294 before).
+- **Proofs** (`LeangrepProofs/Globset.lean`, section "P13.54"; module doc comment updated), each with a guard `[propext, Classical.choice, Quot.sound]`: `RegexAgrees` and `UsesRegex` as printed (doc comments included; `HasName` is from `LeangrepProofs/Globset/Glob.lean`);
+  `component_hits` as printed; `regex_hits_iff`, `requiredExtension_hits_iff` (`HasName p`), `component_hits_iff`: `j ∈ (Strategy.K …).hits (Candidate.fromBytes p) ↔ j < globs.size ∧ (kind of j is K) ∧ GlobMatches globs[j]! p`, the strategy's table given
+  as `Rel2 CompOK rs.toList (fileAll globs).2.2.2.2.2.2.2.2.2.toList`, `ReqOK (fileAll globs).2.2.2.2.2.1 m`, `Rel2 CompOKc cs.toList (fileAll globs).2.2.2.2.2.2.2.2.1.toList` with `hrk : RabinKarp.new (cs.map (·.1)) = some rk`, and
+  `hag : ∀ j, j < globs.size → (kind of j is K) → RegexAgrees globs[j]!`; `Strategy.matchesInto_append_requiredExtension`, `_component`, `_regex`; and `Strategy.matchesInto_append` for all ten constructors (`cases s`, each by its `_K`).
+  Helpers: `rel2_mem_left`, `rel2_mem_right`, `arr_foldl_cond`, `new_eq_requiredExtension`, `requiredExt_ne_empty`, `regex_hits`, `requiredExtension_hits`, `compAt`, `compAll`, `fold_range_at`, `componentInto_toList`, `map_fst3_getElem!`, `compAt_mem`.
+  Method: a strategy's `hits` is the filter of its entries by `isMatchRe`, mapped to the index (`arr_foldl_cond`); an entry of the strategy and an entry of the table are related by `Rel2`, so each has a partner (`rel2_mem_left` for →, `_right` for ←) whose
+  `newRegex … = .ok re` lets `RegexAgrees` turn `isMatch` into `GlobMatches`. `requiredExtension`: `requiredExt_spec` puts a matching glob's extension at the candidate's, which is not empty, so the `if c.ext.isEmpty` guard loses nothing.
+  `component`: the scan's output as a list is `compAt 0 ++` `compAt (j+1)` over the `/` positions (`fold_range_at`, induction on the range), `compAt s` is the ids of `prefixIds_spec` filtered by the regex, and `componentLiteral_spec` supplies the component start for ←.
+  No printed statement was false, no rule 2 case. Obstacles: none beyond routine (an implicit `P` in `arr_foldl_cond` has to be given with the array's type, `Array.toList_getD_eq?` does not exist).
+- **Checks** (tree `9adee3a` plus `LeangrepProofs/Globset.lean`, `Tests/Glob.lean`, `PLAN.md`, `PORT_MAP.md`, `PROGRESS.md`): `lake build` "Build completed successfully (439 jobs)" (the one known `hj` warning in RabinKarp); `lake test` 74 summary lines, summed
+  **732,433 passed, 0 failed, 25,968 skipped** (+1 in `glob`); `glob: 1295 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- PORT_MAP.md: lib.rs row updated. Stubs: none. Performance notes: none.
+- Next: P13.55 (the swap in `matchesCandidate`, with the user's gate: last port change), then P13.56.
