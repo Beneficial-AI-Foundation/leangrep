@@ -10824,3 +10824,30 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: none. PLAN.md: P13.41 `[x]` with a "Done in session 190" bullet; P13.21's list notes where the mask facts are. PORT_MAP.md: the
   `utf8.rs` row (regex-syntax) notes `next` and `toArray` total.
 - Next: P13.42 to P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.
+
+## Session 191: P13.42 What `next` yields: `toArray_shape`, `toArray_first`, `toArray_last`, `toArray_ordered`
+
+- Task: P13.42 (starting commit `429e78c`), one session, not split. New module `LeangrepProofs/RegexSyntax/Utf8.lean` (in `LeangrepProofs.lean`); nothing under `Leangrep/`
+  changes (binary sha256 still `cca58d3c948bfdae7b3084916730a76d65af47cefb98723550a4ef666102a63c`); no benchmark gate; `BitMask.lean` unchanged (no `bv_decide`).
+- Run first (rule 3): `lake test -- syntax-utf8`: `toArray_ordered: 2718 runs, 0 failures`, `shape of every yielded sequence: 5776 runs, 0 failures`,
+  `first and last sequence of a range accept enc lo and enc hi: 630 runs, 0 failures`; `syntax-utf8: 513 passed, 0 failed, 0 skipped`. No statement was false.
+- Proved, as printed (the printed `enc`, `Accepts`, `Step`, `Ordered`, `Shape` and the four statements checked against PLAN.md by script, doc comments included), each guard
+  `[propext, Classical.choice, Quot.sound]`: `toArray_shape`, `toArray_first`, `toArray_last`, `toArray_ordered`.
+- The proof (not the plan's step 4): (1) `encN`, the encoding as naturals (`String.utf8EncodeChar` is pure `Nat` arithmetic, so no bit masks); `enc_lt` (encodings are ordered, with the first
+  differing position) and `shape_core` (no length split and no continuation split: equal bytes up to `k`, then `80`s against `BF`s) are a case split on the length classes and `omega`.
+  (2) A leaf range `LeafN a b` gives `seqOf`, which `Spans` the encodings of both ends (`leaf_spans`), has `Shape` (`leaf_shape`), and accepts both ends (`accepts_of_spans`);
+  `step_of_leaves`: two shaped leaves spanning `[a, b]` and `[a', b']` with `b < a'` are a `Step` apart (k is the first position where `enc b` and `enc a'` differ; `Shape` forces it
+  inside the single-byte prefix of both, because a continuation byte of `enc b` is at least `80` and of `enc a'` at most `BF`). (3) The stack as a list, top first (`Lst`), with the
+  invariant `Inv` on *points* (`Before a b`: every point of `a` below every point of `b`, so empty ranges need no case; no point above U+10FFFF); `Pieces r ps` (`pieces_split`,
+  `pieces_length`, `pieces_cont`; the mask facts of `splitContinuation` are copied from the port, where they are `private`, with `toNat_and_mask`, `toNat_and_notMask'` added) and
+  `refine_step`; `next_spec` by `Utf8Sequences.next.induct` (the unfolding of each case is `next_none`, `next_split`, `next_skip`, `next_length`, `next_ascii`, `next_cont`,
+  `next_leaf`); `go_spec` by `toArray.go.induct`; `toArray_spec` for `new lo hi`. `next_weight_lt` and the weight lemmas (private in the port) were not needed.
+- Snags: `by_contra`, `split_ifs` are Mathlib's (`refine Nat.not_lt.1 (fun h => ?_)`); an error inside a nested `by` of `exact ⟨.., by omega⟩` is logged, not thrown, so a
+  `first | exact ⟨..⟩ | ..` does not fall through (use `refine ⟨.., ?_⟩` and tactic blocks); the `next.induct` cases bind the `have rest := ..` and `have max := ..` as arguments
+  (`case2 x r hb rest p n hs ih`, `case4 x r hb rest hs hv i hl mx ih`); `dif_neg` and `dite_cond_eq_false` are deprecated (`dite_eq_right_of_eq_false (eq_false hv)`); `lint.sh`
+  rejects the word `bv_decide` in a doc comment of a proof file.
+- After: `lake build` 433 jobs, one `warning:` (the known `hj`), binary sha256 unchanged; `lake test` 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped
+  (`syntax-utf8: 513 passed, 0 failed, 0 skipped`); `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`; `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none. PLAN.md: P13.42 `[x]` with a "Done in session 191" bullet (the lemmas P13.43 and P13.44 can use); P13.21's list notes that P13.42 added no `BitMask.lean` lemma.
+  PORT_MAP.md: no change (no port change).
+- Next: P13.43 (needs the converse of `leaf_spans`), P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.

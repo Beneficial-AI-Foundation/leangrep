@@ -7,6 +7,7 @@ import LeangrepProofs.RegexAutomata.Hybrid.Search
 import LeangrepProofs.RegexAutomata.Meta.Strategy
 import LeangrepProofs.RegexAutomata.Util.Prefilter
 import LeangrepProofs.RegexSyntax.Hir.Interval
+import LeangrepProofs.RegexSyntax.Utf8
 import LeangrepProofs.Searcher.Lines
 
 /-!

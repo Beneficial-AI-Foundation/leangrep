@@ -9393,7 +9393,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   definitions, and `lake test -- syntax-utf8` prints the counts above; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); every benchmark case `ok`, none more than
   8% slower than the base.
 
-### P13.42 `[ ]` What `next` yields: the shape of a sequence, the first and last sequence of a range, and `toArray_ordered`
+### P13.42 `[x]` What `next` yields: the shape of a sequence, the first and last sequence of a range, and `toArray_ordered`
 - Depends on: P13.41.
 - Written in session 184. The forward NFA compiler (`Utf8Compiler.add`) needs the sequences of a range in an order where each one
   differs from the previous at its first non-shared position and is strictly greater there; Rust asserts it, the port dropped
@@ -9472,6 +9472,16 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when: `toArray_shape`, `toArray_first`, `toArray_last` and `toArray_ordered` are proved as printed, each with its axiom guard (it may list
   the `bv_decide` axioms of `BitMask.lean`, and nothing else beyond the three); `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); `LeangrepProofs/RegexSyntax/Utf8.lean` is in
   `LeangrepProofs.lean`; nothing under `Leangrep/` changes.
+- Done in session 191 (one session, no split; PROGRESS.md has the numbers). The four theorems are proved as printed, each guard `[propext, Classical.choice,
+  Quot.sound]` (no `bv_decide`: the mask facts of `splitContinuation` are copied by hand from the port into the proof module, and `BitMask.lean` is
+  unchanged). The proof is not the plan's step 4: `Step` of two consecutive leaves comes from `step_of_leaves` (two shaped leaves, `Spans`
+  of their ends, the first below the second) and the order of the leaves from a stack invariant on *points* (`Inv`: `Before` on points, so empty ranges
+  need no case). Lemmas P13.43 and P13.44 can use, all in `LeangrepProofs/RegexSyntax/Utf8.lean`: `toArray_spec` (`toArray (new lo hi)` is
+  `ρs.map seqOf` for leaf ranges `ρs`, pairwise `Before`, inside `[lo, hi]`, covering every scalar value of it), `LeafN`, `seqOf`, `leaf_spans`
+  (`Spans`: the ranges are the bytes of the encodings of the ends), `leaf_shape`, `accepts_of_spans`, `step_of_leaves`, `encN` (the encoding as naturals;
+  `encode_map`, `enc_get`, `enc_size` tie it to `enc`), `enc_lt`, `shape_core`, `next_spec` and `go_spec` (what one call of `next`, and `toArray.go`,
+  do to the points of the stack). P13.43's `toArray_accepts_iff` needs the converse of `leaf_spans` (every byte string a leaf accepts is
+  an encoding of a member of `[a, b]`): not proved here.
 
 ### P13.43 `[ ]` The language of the sequences: `toArray_accepts_iff` and `byte_covered`
 - Depends on: P13.41 and P13.42 (`Shape`, the stack invariant, the file `LeangrepProofs/RegexSyntax/Utf8.lean`).
@@ -9570,7 +9580,8 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
     it lists that axiom too. P13.41a (or P13.41) proves twelve mask facts by hand, `or_mask_lt_6` among them (the same statement as
     `or_mask_lt`, masks `0xFFF` and `0x3FFFF` for the other eleven), in this file: this task replaces `or_mask_lt` by `or_mask_lt_6` and
     brings every guard that lists its axiom back to the three. (Session 190: P13.41 was not split; it proved the facts in the port, generically in the mask, as `private`
-    lemmas of `Leangrep/RegexSyntax/Utf8.lean` (see its "Done in session 190"), and nothing was added to `BitMask.lean`: copy them from there.)
+    lemmas of `Leangrep/RegexSyntax/Utf8.lean` (see its "Done in session 190"), and nothing was added to `BitMask.lean`: copy them from there.
+    Session 191: P13.42 added no lemma either; it copied those mask facts into `LeangrepProofs/RegexSyntax/Utf8.lean` and proves with them.)
 - Do: prove each without `bv_decide`. The masks are `2^k - 1` for `k` in 6, 12, 18, so `x &&& m`
   is `x % 2^k`, `x &&& ~~~m` is `x - x % 2^k` and `x ||| m` is `x - x % 2^k + (2^k - 1)`: move
   to `Nat` with `UInt32.toNat_and`, `UInt32.toNat_or` and their like, use
