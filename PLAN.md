@@ -9455,7 +9455,7 @@ Facts that shaped the tasks (session 203):
   rule 2 was followed; `BitMask.lean` and its lint rule exist; the following tasks are written
   here, and P13.21's list is filled in.
 
-### P13.33 `[ ]` `canonicalize` and `new`: canonical, and the members of the input (the port change: `mergeSort`; Q-28 answered yes: A-27)
+### P13.33 `[x]` `canonicalize` and `new`: canonical, and the members of the input (the port change: `mergeSort`; Q-28 answered yes: A-27)
 - Depends on: P13.16 (`LeangrepProofs/RegexSyntax/Hir/Interval.lean`: the printed definitions, `memB_iff`, `validB_iff`,
   `canonB_lt`, `isContiguous_B`, `isIntersectionEmpty_B`, `create_B`, `union_B_none`, the `LawfulBEq` instances, and the
   `U` forms `memU_iff`, `validU_iff`, `canonU_lt`, `create_U`, `char_le_iff`; the port's `Interval.lo`, `Interval.hi`,
@@ -9562,6 +9562,10 @@ Facts that shaped the tasks (session 203):
   (all cases of `scripts/bench.sh -g -n 5 -t 300`, base and new, every case `ok`, none more than 8% slower on the **mean** of five runs,
   the whole table of means in PROGRESS.md and shown to the user); the suite `syntax-interval` still prints
   the 2,000 and 1,500 runs above.
+- Done in session 209 (one session, no split). The eight theorems are at the end of `LeangrepProofs/RegexSyntax/Hir/Interval.lean`, each with a guard `[propext, Classical.choice, Quot.sound]`; the proof is generic over `PushView`
+  (`canonicalize_spec`, with `canonStep_spec`, `canonFold_spec`, `canonG_of_isCanonical`, `sle_iff`), so the `create_U_of_le`/`union_U_some` twins of the plan's step 5 were already there (P13.36). The port change is the one line (and a header line).
+  Benchmark gate: all 47 cases `ok` in both, geometric mean of mergeSort ÷ qsort 1.000; two cases were over 8% in the first pair (`one_dense` +10.5%, `one_invert` +9.0%) and +0.4% and -3.1% on the three paired batches. The whole table of
+  means is in PROGRESS.md (session 209) and the coordinator's report. `syntax-interval` prints the 2,000 and 1,500 runs and `7166 passed, 0 failed, 0 skipped`.
 
 ### P13.34 `[ ]` `union`: the members are those of the two sets, and the result is canonical
 - Depends on: P13.33 (Q-28 was answered yes, A-27, so nothing else waits).

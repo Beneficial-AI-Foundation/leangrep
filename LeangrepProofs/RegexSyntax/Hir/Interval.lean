@@ -45,6 +45,11 @@ P13.39 adds the shape of `negate`: `canonB_negate` (a canonical set of bytes giv
 (without the pair it is canonical). The output is the head, middle and tail gaps of `negate_ranges_toList`; `negShape` proves,
 on naturals and for any range type, that they are valid and pairwise in order (`d = 1` canonical, `d = 0` sorted, where the
 one swapped middle gap `[D7FF, E000]` is allowed); `negU_key` runs it for scalar values; no port change.
+
+P13.33 adds `canonicalize` and `new`: `canonB_canonicalize`/`memB_canonicalize`/`canonB_new`/`memB_new` (bytes) and the four
+`U` twins (scalar values): for a valid array the result is canonical and has the same members. The port change is the sort
+(`Array.qsort` to `Array.mergeSort`, DECISIONS.md A-27: core has lemmas for the second only); the proof is generic in the range
+type (`canonicalize_spec` over a `PushView`; `canonStep_spec` is one round of the fold, `canonFold_spec` the loop).
 -/
 namespace Leangrep.RegexSyntax.Hir
 
@@ -3458,6 +3463,363 @@ theorem canonU_negate_of_no_gapPair (a : IntervalSet ClassUnicodeRange) (ha : Ca
 /-- info: 'Leangrep.RegexSyntax.Hir.canonU_negate_of_no_gapPair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms canonU_negate_of_no_gapPair
+
+
+/-! ### `canonicalize` and `new` (P13.33)
+
+The port sorts with `Array.mergeSort` (A-27), which has `Array.mergeSort_perm`/`Array.mem_mergeSort` and `Array.pairwise_mergeSort`.
+The proof is generic in the range type (`PushView`). The first branch (`isCanonical`) is `canonG_of_isCanonical`. In the second,
+the sorted list is ordered by start (`sle_iff`, `sle_trans`, `sle_total`), and the fold `canonStep` over it keeps the output
+canonical, with the members of the ranges folded so far (`canonStep_spec`, `canonFold_spec`); `canonicalize_spec` puts them
+together and the eight statements are its two views. -/
+
+section CanonicalizeProof
+set_option linter.unusedSectionVars false
+variable {I B : Type} [Interval I B] [Bound B] [BEq I] [Inhabited I]
+
+/-- A range of a valid array is valid. -/
+theorem valid_of_mem (V : PushView I) (rs : Array I) (hv : ∀ k, k < rs.size → V.st rs[k]! ≤ V.en rs[k]!)
+    (r : I) (hr : r ∈ rs.toList) : V.st r ≤ V.en r := by
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hr
+  have hi' : i < rs.size := by simpa using hi
+  have := hv i hi'
+  rw [getB rs i hi'] at this
+  simpa using this
+
+/-- `MemG` as membership in the list of ranges. -/
+theorem memG_iff_mem (V : PushView I) (rs : Array I) (x : Nat) :
+    MemG V rs x ↔ ∃ r, r ∈ rs.toList ∧ V.st r ≤ x ∧ x ≤ V.en r := by
+  constructor
+  · rintro ⟨k, hk, h⟩
+    rw [getB rs k hk] at h
+    exact ⟨rs[k], by simp, h⟩
+  · rintro ⟨r, hr, h⟩
+    obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hr
+    have hi' : i < rs.size := by simpa using hi
+    refine ⟨i, hi', ?_⟩
+    rw [getB rs i hi']
+    simpa using h
+
+/-- `push`ing one range onto an array: the shape. -/
+theorem canonG_push_iff (V : PushView I) (a : Array I) (c : I) :
+    CanonG V (a.push c) ↔
+      CanonG V a ∧ V.st c ≤ V.en c ∧ (0 < a.size → V.en a[a.size - 1]! + 1 < V.st c) := by
+  constructor
+  · intro h
+    refine ⟨⟨fun k hk => ?_, fun k hk => ?_⟩, ?_, fun ha => ?_⟩
+    · have := h.1 k (by simp; omega)
+      rwa [push_get_lt _ _ _ hk] at this
+    · have := h.2 k (by simp; omega)
+      rwa [push_get_lt _ _ _ (by omega), push_get_lt _ _ _ hk] at this
+    · have := h.1 a.size (by simp)
+      rwa [push_get_eq] at this
+    · have := h.2 (a.size - 1) (by simp; omega)
+      have e : a.size - 1 + 1 = a.size := by omega
+      rw [e, push_get_lt _ _ _ (by omega), push_get_eq] at this
+      exact this
+  · rintro ⟨h, hc, hg⟩
+    constructor
+    · intro k hk
+      simp only [Array.size_push] at hk
+      rcases Nat.lt_or_ge k a.size with h1 | h1
+      · rw [push_get_lt _ _ _ h1]; exact h.1 k h1
+      · have : k = a.size := by omega
+        subst this; rw [push_get_eq]; exact hc
+    · intro k hk
+      simp only [Array.size_push] at hk
+      rcases Nat.lt_or_ge (k + 1) a.size with h1 | h1
+      · rw [push_get_lt _ _ _ (by omega), push_get_lt _ _ _ h1]; exact h.2 k h1
+      · have : k + 1 = a.size := by omega
+        rw [push_get_lt _ _ _ (by omega), this, push_get_eq]
+        have := hg (by omega)
+        have e : a.size - 1 = k := by omega
+        rw [e] at this; exact this
+
+/-- `push`ing one range onto an array: the members. -/
+theorem memG_snoc (V : PushView I) (a : Array I) (c : I) (x : Nat) :
+    MemG V (a.push c) x ↔ MemG V a x ∨ (V.st c ≤ x ∧ x ≤ V.en c) := by
+  unfold MemG
+  constructor
+  · rintro ⟨k, hk, h⟩
+    simp only [Array.size_push] at hk
+    rcases Nat.lt_or_ge k a.size with h1 | h1
+    · rw [push_get_lt _ _ _ h1] at h; exact Or.inl ⟨k, h1, h⟩
+    · have : k = a.size := by omega
+      subst this; rw [push_get_eq] at h; exact Or.inr h
+  · rintro (⟨k, hk, h⟩ | h)
+    · exact ⟨k, by simp; omega, by rw [push_get_lt _ _ _ hk]; exact h⟩
+    · exact ⟨a.size, by simp, by rw [push_get_eq]; exact h⟩
+
+/-- The first branch of `canonicalize`: a valid array that `isCanonical` accepts is canonical. -/
+theorem canonG_of_isCanonical (V : PushView I) (rs : Array I)
+    (hv : ∀ k, k < rs.size → V.st rs[k]! ≤ V.en rs[k]!) (h : IntervalSet.isCanonical rs = true) :
+    CanonG V rs := by
+  refine ⟨hv, fun k hk => ?_⟩
+  unfold IntervalSet.isCanonical at h
+  rw [List.all_eq_true] at h
+  have h' := h k (List.mem_range.mpr (by omega))
+  rw [Bool.and_eq_true] at h'
+  obtain ⟨h1, h2⟩ := h'
+  have hlt := (V.lt_iff _ _).mp h1
+  have hnc : ¬ (max (V.st rs[k]!) (V.st rs[k + 1]!) ≤ min (V.en rs[k]!) (V.en rs[k + 1]!) + 1) := by
+    intro hc
+    obtain ⟨r, hr, _⟩ := V.union_some _ _ hc (hv k (by omega)) (hv (k + 1) hk)
+    have hcont : Interval.isContiguous rs[k]! rs[k + 1]! = true := by
+      refine Classical.byContradiction fun hn => ?_
+      have hf : Interval.isContiguous rs[k]! rs[k + 1]! = false := by simpa using hn
+      simp [Interval.union, hf] at hr
+    simp [hcont] at h2
+  have := hv k (by omega)
+  have := hv (k + 1) hk
+  omega
+
+/-- The sort's order on the naturals the view gives: by start, then by end. -/
+theorem sle_iff (V : PushView I) (a b : I) :
+    (!Interval.lt b a) = true ↔ V.st a < V.st b ∨ (V.st a = V.st b ∧ V.en a ≤ V.en b) := by
+  have h := V.lt_iff b a
+  cases hl : Interval.lt b a
+  · rw [hl] at h
+    have : ¬ (V.st b < V.st a ∨ (V.st b = V.st a ∧ V.en b < V.en a)) := fun hh => by
+      simpa using h.mpr hh
+    simp only [Bool.not_false, true_iff]
+    omega
+  · rw [hl] at h
+    have := h.mp rfl
+    simp only [Bool.not_true, Bool.false_eq_true, false_iff]
+    omega
+
+theorem sle_trans (V : PushView I) :
+    ∀ a b c : I, (!Interval.lt b a) = true → (!Interval.lt c b) = true → (!Interval.lt c a) = true := by
+  intro a b c h1 h2
+  rw [sle_iff V] at h1 h2 ⊢
+  omega
+
+theorem sle_total (V : PushView I) : ∀ a b : I, ((!Interval.lt b a) || (!Interval.lt a b)) = true := by
+  intro a b
+  rw [Bool.or_eq_true, sle_iff V, sle_iff V]
+  omega
+
+/-- One round of the fold of `canonicalize`, as a function. -/
+def canonStep (out : Array I) (r : I) : Array I :=
+  match out.back? >>= (Interval.union · r) with
+  | some u => out.pop.push u
+  | none => out.push r
+
+/-- One round: `out` stays canonical and gains the members of `r`; the start of its last range stays at
+or below `r`'s. -/
+theorem canonStep_spec (V : PushView I) (out : Array I) (r : I) (ho : CanonG V out)
+    (hr : V.st r ≤ V.en r) (hle : 0 < out.size → V.st out[out.size - 1]! ≤ V.st r) :
+    CanonG V (canonStep out r) ∧
+    (∀ x, MemG V (canonStep out r) x ↔ MemG V out x ∨ (V.st r ≤ x ∧ x ≤ V.en r)) ∧
+    (0 < (canonStep out r).size → V.st (canonStep out r)[(canonStep out r).size - 1]! ≤ V.st r) := by
+  rcases Nat.eq_zero_or_pos out.size with h0 | hpos
+  · have e : out = #[] := Array.size_eq_zero_iff.mp h0
+    subst e
+    have e2 : canonStep (#[] : Array I) r = (#[] : Array I).push r := by simp [canonStep]
+    have h0' : ∀ x, MemG V (#[] : Array I) x ↔ False := fun x =>
+      ⟨fun ⟨k, hk, _⟩ => by simp at hk, False.elim⟩
+    rw [e2]
+    refine ⟨(canonG_push_iff V _ r).mpr ⟨ho, hr, fun h => by simp at h⟩, fun x => ?_, fun _ => ?_⟩
+    · rw [memG_snoc, h0' x, false_or]
+    · have e : ((#[] : Array I).push r).size - 1 = (#[] : Array I).size := by simp
+      rw [e, push_get_eq]; exact Nat.le_refl _
+  · obtain ⟨a, lst, rfl⟩ : ∃ a lst, out = a.push lst :=
+      ⟨out.pop, out.back!, Array.eq_push_pop_back!_of_size_ne_zero (by omega)⟩
+    obtain ⟨hA, hl, hg⟩ := (canonG_push_iff V a lst).mp ho
+    have hsz : (a.push lst).size - 1 = a.size := by simp
+    have hlast : (a.push lst)[(a.push lst).size - 1]! = lst := by rw [hsz, push_get_eq]
+    have hle' := hle (by simp)
+    rw [hlast] at hle'
+    cases hu : Interval.union lst r with
+    | none =>
+      have e1 : canonStep (a.push lst) r = (a.push lst).push r := by simp [canonStep, hu]
+      have hnc : ¬ (max (V.st lst) (V.st r) ≤ min (V.en lst) (V.en r) + 1) := by
+        intro hc
+        obtain ⟨u, hu', _⟩ := V.union_some _ _ hc hl hr
+        rw [hu] at hu'; cases hu'
+      rw [e1]
+      have hgap : V.en lst + 1 < V.st r := by omega
+      refine ⟨(canonG_push_iff V _ r).mpr ⟨ho, hr, fun _ => by rw [hlast]; exact hgap⟩, ?_, ?_⟩
+      · intro x; exact memG_snoc V _ r x
+      · intro _
+        have e : ((a.push lst).push r).size - 1 = (a.push lst).size := by simp
+        rw [e, push_get_eq]; exact Nat.le_refl _
+    | some u =>
+      have e1 : canonStep (a.push lst) r = a.push u := by simp [canonStep, hu]
+      have hc : max (V.st lst) (V.st r) ≤ min (V.en lst) (V.en r) + 1 := by
+        refine Classical.byContradiction fun hc => ?_
+        have := V.union_none _ _ hc
+        rw [hu] at this; cases this
+      obtain ⟨u', hu', hu1, hu2⟩ := V.union_some _ _ hc hl hr
+      have hueq : u = u' := Option.some.inj (hu.symm.trans hu')
+      rw [← hueq] at hu1 hu2
+      rw [e1]
+      have hgap' : 0 < a.size → V.en a[a.size - 1]! + 1 < V.st u := fun h => by
+        have := hg h; omega
+      have hv_u : V.st u ≤ V.en u := by omega
+      have hrange : ∀ x, (V.st u ≤ x ∧ x ≤ V.en u) ↔
+          ((V.st lst ≤ x ∧ x ≤ V.en lst) ∨ (V.st r ≤ x ∧ x ≤ V.en r)) := by
+        intro x; omega
+      refine ⟨(canonG_push_iff V a u).mpr ⟨hA, hv_u, hgap'⟩, ?_, ?_⟩
+      · intro x
+        rw [memG_snoc, memG_snoc, hrange x]
+        constructor
+        · rintro (h | h | h)
+          · exact Or.inl (Or.inl h)
+          · exact Or.inl (Or.inr h)
+          · exact Or.inr h
+        · rintro ((h | h) | h)
+          · exact Or.inl h
+          · exact Or.inr (Or.inl h)
+          · exact Or.inr (Or.inr h)
+      · intro _
+        have e : (a.push u).size - 1 = a.size := by simp
+        rw [e, push_get_eq]; omega
+
+/-- The fold of `canonicalize` over a list sorted by start. -/
+theorem canonFold_spec (V : PushView I) : ∀ (l : List I) (out : Array I),
+    CanonG V out → (∀ r, r ∈ l → V.st r ≤ V.en r) → l.Pairwise (fun a b => V.st a ≤ V.st b) →
+    (∀ r, r ∈ l → 0 < out.size → V.st out[out.size - 1]! ≤ V.st r) →
+    CanonG V (l.foldl canonStep out) ∧
+      ∀ x, MemG V (l.foldl canonStep out) x ↔
+        MemG V out x ∨ ∃ r, r ∈ l ∧ V.st r ≤ x ∧ x ≤ V.en r := by
+  intro l
+  induction l with
+  | nil =>
+    intro out ho _ _ _
+    refine ⟨ho, fun x => ?_⟩
+    simp
+  | cons r t ih =>
+    intro out ho hv hp hl
+    rw [List.pairwise_cons] at hp
+    have hr := hv r (by simp)
+    obtain ⟨s1, s2, s3⟩ := canonStep_spec V out r ho hr (hl r (by simp))
+    obtain ⟨i1, i2⟩ := ih (canonStep out r) s1 (fun r' h => hv r' (by simp [h])) hp.2
+      (fun r' h hpos => Nat.le_trans (s3 hpos) (hp.1 r' h))
+    refine ⟨i1, fun x => ?_⟩
+    simp only [List.foldl_cons]
+    rw [i2 x, s2 x]
+    constructor
+    · rintro ((h | h) | ⟨r', hr', h⟩)
+      · exact Or.inl h
+      · exact Or.inr ⟨r, by simp, h⟩
+      · exact Or.inr ⟨r', by simp [hr'], h⟩
+    · rintro (h | ⟨r', hr', h⟩)
+      · exact Or.inl (Or.inl h)
+      · rcases List.mem_cons.mp hr' with rfl | hr''
+        · exact Or.inl (Or.inr h)
+        · exact Or.inr ⟨r', hr'', h⟩
+
+/-- `canonicalize` of a valid array is canonical and has the same members (generic in the range type). -/
+theorem canonicalize_spec (V : PushView I) (rs : Array I)
+    (hv : ∀ k, k < rs.size → V.st rs[k]! ≤ V.en rs[k]!) :
+    CanonG V (IntervalSet.canonicalize rs) ∧
+      ∀ x, MemG V (IntervalSet.canonicalize rs) x ↔ MemG V rs x := by
+  by_cases h : IntervalSet.isCanonical rs = true
+  · have e : IntervalSet.canonicalize rs = rs := by simp [IntervalSet.canonicalize, h]
+    rw [e]
+    exact ⟨canonG_of_isCanonical V rs hv h, fun x => Iff.rfl⟩
+  · have e : IntervalSet.canonicalize rs =
+        ((rs.mergeSort fun a b => !Interval.lt b a).toList).foldl canonStep #[] := by
+      simp only [IntervalSet.canonicalize, h, Bool.false_eq_true, ↓reduceIte]
+      rw [← Array.foldl_toList]
+      rfl
+    rw [e]
+    have hmem : ∀ r, r ∈ (rs.mergeSort fun a b => !Interval.lt b a).toList ↔ r ∈ rs.toList := by
+      intro r; simp
+    have hvs : ∀ r, r ∈ (rs.mergeSort fun a b => !Interval.lt b a).toList → V.st r ≤ V.en r :=
+      fun r hr => valid_of_mem V rs hv r ((hmem r).mp hr)
+    have hp := Array.pairwise_mergeSort (le := fun a b => !Interval.lt b a) (sle_trans V)
+      (sle_total V) (xs := rs)
+    have hp' : (rs.mergeSort fun a b => !Interval.lt b a).toList.Pairwise
+        (fun a b => V.st a ≤ V.st b) :=
+      List.Pairwise.imp (fun {a b} h => by have := (sle_iff V a b).mp h; omega) hp
+    obtain ⟨k1, k2⟩ := canonFold_spec V _ #[]
+      ⟨fun k hk => by simp at hk, fun k hk => by simp at hk⟩ hvs hp' (fun r _ h => by simp at h)
+    refine ⟨k1, fun x => ?_⟩
+    rw [k2 x, memG_iff_mem V rs x]
+    constructor
+    · rintro (⟨k, hk, _⟩ | ⟨r, hr, h⟩)
+      · simp at hk
+      · exact ⟨r, (hmem r).mp hr, h⟩
+    · rintro ⟨r, hr, h⟩
+      exact Or.inr ⟨r, (hmem r).mpr hr, h⟩
+
+end CanonicalizeProof
+
+theorem canonB_canonicalize (rs : Array ClassBytesRange) (h : ValidB rs) :
+    CanonB (IntervalSet.canonicalize rs) := by
+  have hv : ∀ k, k < rs.size → viewB.st rs[k]! ≤ viewB.en rs[k]! := fun k hk =>
+    UInt8.le_iff_toNat_le.mp ((validB_iff rs).mp h k hk)
+  exact (canonG_B _).mp (canonicalize_spec viewB rs hv).1
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonB_canonicalize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonB_canonicalize
+
+theorem memB_canonicalize (rs : Array ClassBytesRange) (h : ValidB rs) (x : UInt8) :
+    MemB (IntervalSet.canonicalize rs) x ↔ MemB rs x := by
+  have hv : ∀ k, k < rs.size → viewB.st rs[k]! ≤ viewB.en rs[k]! := fun k hk =>
+    UInt8.le_iff_toNat_le.mp ((validB_iff rs).mp h k hk)
+  have := (canonicalize_spec viewB rs hv).2 x.toNat
+  rw [memG_B, memG_B] at this
+  exact this
+
+/-- info: 'Leangrep.RegexSyntax.Hir.memB_canonicalize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms memB_canonicalize
+
+theorem canonB_new (rs : Array ClassBytesRange) (h : ValidB rs) : CanonB (IntervalSet.new rs).ranges := by
+  exact canonB_canonicalize rs h
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonB_new' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonB_new
+
+theorem memB_new (rs : Array ClassBytesRange) (h : ValidB rs) (x : UInt8) :
+    MemB (IntervalSet.new rs).ranges x ↔ MemB rs x := by
+  exact memB_canonicalize rs h x
+
+/-- info: 'Leangrep.RegexSyntax.Hir.memB_new' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms memB_new
+
+theorem canonU_canonicalize (rs : Array ClassUnicodeRange) (h : ValidU rs) :
+    CanonU (IntervalSet.canonicalize rs) := by
+  have hv : ∀ k, k < rs.size → viewU.st rs[k]! ≤ viewU.en rs[k]! := fun k hk =>
+    (char_le_iff _ _).mp ((validU_iff rs).mp h k hk)
+  exact (canonG_U _).mp (canonicalize_spec viewU rs hv).1
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonU_canonicalize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonU_canonicalize
+
+theorem memU_canonicalize (rs : Array ClassUnicodeRange) (h : ValidU rs) (x : Char) :
+    MemU (IntervalSet.canonicalize rs) x ↔ MemU rs x := by
+  have hv : ∀ k, k < rs.size → viewU.st rs[k]! ≤ viewU.en rs[k]! := fun k hk =>
+    (char_le_iff _ _).mp ((validU_iff rs).mp h k hk)
+  have := (canonicalize_spec viewU rs hv).2 x.toNat
+  rw [memG_U, memG_U] at this
+  exact this
+
+/-- info: 'Leangrep.RegexSyntax.Hir.memU_canonicalize' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms memU_canonicalize
+
+theorem canonU_new (rs : Array ClassUnicodeRange) (h : ValidU rs) : CanonU (IntervalSet.new rs).ranges := by
+  exact canonU_canonicalize rs h
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonU_new' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonU_new
+
+theorem memU_new (rs : Array ClassUnicodeRange) (h : ValidU rs) (x : Char) :
+    MemU (IntervalSet.new rs).ranges x ↔ MemU rs x := by
+  exact memU_canonicalize rs h x
+
+/-- info: 'Leangrep.RegexSyntax.Hir.memU_new' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms memU_new
 
 
 end Leangrep.RegexSyntax.Hir

@@ -18,6 +18,10 @@ Deliberate differences from Rust:
 - `Interval.raw` builds an interval from its bounds without reordering them (Rust sets the
   fields of a `Default` value); `create` orders them, as in Rust.
 - Not ported: `IntervalSetIter` (use `ranges`).
+- `IntervalSet.canonicalize` sorts with Lean's `Array.mergeSort` (by `(lo, hi)`), where Rust uses
+  `slice::sort`; the result is the same array (ranges with equal `(lo, hi)` are equal values). The
+  reason is the proofs: core has lemmas for `mergeSort` and none for `qsort` (PLAN.md P13.33,
+  DECISIONS.md A-27).
 -/
 namespace Leangrep.RegexSyntax.Hir
 
@@ -129,7 +133,7 @@ def isCanonical (ranges : Array I) : Bool :=
 def canonicalize (ranges : Array I) : Array I :=
   if isCanonical ranges then ranges
   else
-    (ranges.qsort Interval.lt).foldl (init := #[]) fun out r =>
+    (ranges.mergeSort fun a b => !Interval.lt b a).foldl (init := #[]) fun out r =>
       match out.back? >>= (Interval.union · r) with
       | some u => out.pop.push u
       | none => out.push r

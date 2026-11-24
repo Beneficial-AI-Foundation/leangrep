@@ -11356,3 +11356,100 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - PORT_MAP.md: not edited (not in the dispatch's permitted list; no port row changes). PLAN.md: P13.51 `[x]` with a "Done in session 208" note.
 - Stubs: none. Performance notes: none.
 - Next: P13.52 (the set's strategies are the populated tables; needs P13.48, done, and P13.49, which waits for the `==` ruling, for the suffix half).
+
+
+## Session 209: P13.33 `canonicalize` and `new`: canonical, and the members of the input (the port change: `mergeSort`; A-27)
+
+- **Port change** (`Leangrep/RegexSyntax/Hir/Interval.lean`, the one line as printed in PLAN.md, and a line in the module header): in `IntervalSet.canonicalize`,
+  `(ranges.qsort Interval.lt).foldl` became `(ranges.mergeSort fun a b => !Interval.lt b a).foldl` (the `foldl`'s body unchanged). Nothing else under `Leangrep/`; `Glob.ext`, `Glob.suffix` and globset untouched.
+- **Run first (rule 3):** `lake test -- syntax-interval` printed the eight lines with 0 failures (bytes: `canonB_canonicalize`, `memB_canonicalize`, `canonB_new`, `memB_new`, 2000 runs each; scalar values: `canonU_canonicalize`, `memU_canonicalize`,
+  `memU_new`, `canonU_new`, 1500 runs each) and `syntax-interval: 7166 passed, 0 failed, 0 skipped`, before and after the change (the suite runs the port's `canonicalize`, so after the swap it runs the `mergeSort` one: same counts).
+- **Proofs** (`LeangrepProofs/RegexSyntax/Hir/Interval.lean`, at the end of the file; the eight theorems as printed, each with a guard `[propext, Classical.choice, Quot.sound]`): `canonB_canonicalize`, `memB_canonicalize`,
+  `canonB_new`, `memB_new`, `canonU_canonicalize`, `memU_canonicalize`, `canonU_new`, `memU_new`. Generic in the range type through P13.36's `PushView` (`viewB`, `viewU`, `CanonG`, `MemG`), so the scalar-value twins of `create_B_of_le`
+  and `union_B_some` that the plan lists were not needed (P13.36 already has `union_U_some` and `create_U_of_le`). New helpers: `valid_of_mem`, `memG_iff_mem`, `canonG_push_iff`, `memG_snoc`, `canonG_of_isCanonical` (the first branch),
+  `sle_iff`/`sle_trans`/`sle_total` (the sort's order, for `Array.pairwise_mergeSort`), `canonStep` (one round of the fold, a copy of the port's lambda; `rfl` equates the two), `canonStep_spec`, `canonFold_spec` (the loop: invariant
+  canonical, the members so far, the last range starts at or before every later one), `canonicalize_spec` (the whole). Members of the sorted array come from `Array.mem_mergeSort` (so `Array.mergeSort_perm` was not needed). No statement changed, no rule 2 case.
+- **Checks** (tree `dabafcb` plus the two Interval files, `PLAN.md`, `PORT_MAP.md`, `PROGRESS.md`): `lake build` "Build completed successfully (439 jobs)" (the one known `hj` warning in RabinKarp); `lake test` 74 summary lines, summed
+  **732,426 passed, 0 failed, 25,968 skipped** (the same as before); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- **Benchmark gate (the user's, A-27)**; all 47 cases of `scripts/bench.sh -g -n 5 -t 300`, base then new, serially, on the mean of five runs; evidence in `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.33/` (`BASE.txt`, `NEW.txt`, `table.txt`).
+  Base binary `/home/semar/.cache/leangrep-baselines/phase13-orca/leangrep-5c8c925` (the binary of `dabafcb`), sha256 `2afa1906972297cd9e256e6d78068d5aebb3544fbe016ebccacdd536048fae4e`; new `.lake/build/bin/leangrep`, sha256
+  `fa5046dabd8c56019c5e4263444f599b813c89599153d05bd81c72f18ef42605`. `uptime` before the base run: `14:04:39 up 4 days, 17:32,  1 user,  load average: 1,58, 2,02, 2,38`; before the new run:
+  `14:17:49 up 4 days, 17:45,  1 user,  load average: 2,23, 3,05, 2,79`. All 47 cases `ok` in both files. The table is from `mean_table.py` (a tool outside the repository, in `/home/semar/.cache/leangrep-baselines/phase13-orca/`; not a dependency, not committed;
+  it parses the run lists that `bench.sh` prints; rg's and grep's means are over the runs of both files):
+
+| case | rg | grep-U | grep-C | leangrep qsort | leangrep mergeSort | change | mergeSort ÷ rg | mergeSort ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| tree_files | 8.7 | – | – | 17.6 | 17.4 | -1.1% | 2.0x | – | ok |
+| tree_files_pipe | 8.9 | – | – | 17.2 | 17.6 | +2.3% | 2.0x | – | ok |
+| tree_literal | 14.5 | 17.5 | 17.5 | 41.4 | 40.6 | -1.9% | 2.8x | 2.3x | ok |
+| tree_literal_pipe | 14.3 | 17.6 | 17.3 | 40.6 | 39.8 | -2.0% | 2.8x | 2.3x | ok |
+| tree_literal_casei | 15.5 | 16.7 | 18.1 | 51.2 | 50.8 | -0.8% | 3.3x | 3.0x | ok |
+| tree_re_literal_suffix | 14.5 | 22.6 | 20.5 | 46.2 | 45.8 | -0.9% | 3.2x | 2.0x | ok |
+| tree_word | 14.7 | 17.5 | 17.2 | 41.2 | 42.6 | +3.4% | 2.9x | 2.4x | ok |
+| tree_unicode_greek | 36.0 | – | – | 79.2 | 75.0 | -5.3% | 2.1x | – | ok |
+| tree_unicode_word | 18.1 | 23.2 | 20.2 | 47.6 | 46.8 | -1.7% | 2.6x | 2.0x | ok |
+| tree_no_literal | 42.4 | 648 | 41.9 | 131 | 133 | +1.7% | 3.1x | 0.2x | ok |
+| tree_alternates | 15.2 | 23.7 | 22.8 | 50.0 | 50.2 | +0.4% | 3.3x | 2.1x | ok |
+| tree_alternates_casei | 18.6 | 29.8 | 32.1 | 72.4 | 72.0 | -0.6% | 3.9x | 2.4x | ok |
+| tree_type | 12.8 | 17.8 | 17.2 | 34.6 | 34.0 | -1.7% | 2.7x | 1.9x | ok |
+| one_literal | 6.1 | 8.3 | 7.9 | 11.0 | 11.0 | +0.0% | 1.8x | 1.3x | ok |
+| one_literal_casei | 7.2 | 8.0 | 8.9 | 20.0 | 20.8 | +4.0% | 2.9x | 2.6x | ok |
+| one_literal_word | 6.6 | 12.9 | 12.5 | 16.2 | 16.4 | +1.2% | 2.5x | 1.3x | ok |
+| one_alternate | 7.2 | 18.4 | 18.4 | 24.2 | 24.0 | -0.8% | 3.3x | 1.3x | ok |
+| one_surrounding_words | 11.2 | 30.2 | 15.6 | 29.2 | 28.8 | -1.4% | 2.6x | 1.0x | ok |
+| one_no_literal | 35.8 | 643 | 37.6 | 106 | 105 | -1.1% | 2.9x | 0.2x | ok |
+| one_dense | 8.9 | 20.4 | 19.9 | 34.2 | 37.8 | +10.5% | 4.2x | 1.9x | ok |
+| one_invert | 79.1 | 71.9 | 73.4 | 820 | 893 | +9.0% | 11.3x | 12.4x | ok |
+| one_every_line | 32.0 | 18.1 | 17.0 | 740 | 712 | -3.7% | 22.3x | 39.3x | ok |
+| one_only_matching | 11.6 | – | – | 50.8 | 49.8 | -2.0% | 4.3x | – | ok |
+| one_multiline | 11.5 | – | – | 21.6 | 21.2 | -1.9% | 1.8x | – | ok |
+| start_literal | 4.0 | 3.9 | 3.8 | 7.8 | 7.2 | -7.7% | 1.8x | 1.8x | ok |
+| start_unicode | 11.4 | 3.9 | 3.4 | 59.6 | 59.2 | -0.7% | 5.2x | 15.2x | ok |
+| start_unicode_casei | 11.3 | 4.0 | 3.3 | 58.8 | 59.4 | +1.0% | 5.3x | 14.8x | ok |
+| ml_dense_1m | 8.2 | – | – | 78.0 | 78.2 | +0.3% | 9.5x | – | ok |
+| ml_dense_4m | 15.3 | – | – | 285 | 290 | +2.0% | 19.0x | – | ok |
+| one_miss | 6.1 | 6.0 | 5.7 | 11.4 | 11.0 | -3.5% | 1.8x | 1.8x | ok |
+| out_invert_2m | 11.9 | 10.1 | 10.1 | 72.2 | 70.0 | -3.0% | 5.9x | 6.9x | ok |
+| out_invert_8m | 52.4 | 69.8 | 77.8 | 609 | 604 | -0.8% | 11.5x | 8.7x | ok |
+| json_invert_2m | 64.7 | – | – | 224 | 213 | -4.7% | 3.3x | – | ok |
+| json_invert_8m | 657 | – | – | 2333 | 2449 | +5.0% | 3.7x | – | ok |
+| one_only_matching_count | 13.5 | 21.7 | 11.4 | 22.2 | 22.6 | +1.8% | 1.7x | 1.0x | ok |
+| one_dense_captures | 10.6 | – | – | 162 | 171 | +5.8% | 16.2x | – | ok |
+| one_alternate_casei | 10.7 | 25.2 | 26.8 | 46.2 | 47.2 | +2.2% | 4.4x | 1.9x | ok |
+| one_needles_dense | 11.3 | – | – | 65.4 | 66.8 | +2.1% | 5.9x | – | ok |
+| one_needles_long | 14.3 | – | – | 91.8 | 91.4 | -0.4% | 6.4x | – | ok |
+| one_unicode_boundary | 146 | 488 | 32.4 | 653 | 663 | +1.5% | 4.5x | 1.4x | ok |
+| walk_many_roots | 9.3 | – | – | 18.8 | 18.2 | -3.2% | 2.0x | – | ok |
+| walk_ignore_rules | 25.2 | – | – | 43.6 | 42.6 | -2.3% | 1.7x | – | ok |
+| walk_ignore_strategies | 9.2 | – | – | 19.8 | 20.0 | +1.0% | 2.2x | – | ok |
+| walk_ignore_suffix | 9.6 | – | – | 20.4 | 20.2 | -1.0% | 2.1x | – | ok |
+| compile_words_100 | 5.9 | 4.0 | 3.7 | 8.0 | 8.4 | +5.0% | 1.4x | 2.1x | ok |
+| compile_words_1k | 8.3 | 4.8 | 4.4 | 23.0 | 22.8 | -0.9% | 2.7x | 4.8x | ok |
+| compile_words_10k | 15.9 | 11.1 | 10.1 | 106 | 104 | -1.7% | 6.5x | 9.4x | ok |
+
+Means of [5] runs per binary, ms. 47 cases. Geometric means: mergeSort ÷ qsort 1.000 (47 cases); mergeSort ÷ rg 3.61x (47); mergeSort ÷ grep-U 2.52x (31 cases with a grep column).
+Cases more than 8% slower on the mean: ['one_dense', 'one_invert'].
+
+  **Verdict:** two cases were more than 8% slower on the mean in that first pair, `one_dense` (+10.5%) and `one_invert` (+9.0%); neither builds a class (`canonicalize` runs when one is built), and the geometric mean of mergeSort ÷ qsort is 1.000.
+  Rule 7's three paired batches for those two cases (new, base, base, new, new, base; `-n 5 -t 300 one_dense one_invert`; one_dense_captures, the third case the prefix `one_dense` also matches, is listed too; each batch is the mean of its five runs, then the mean of the three batches; `uptime` of each in `paired-N-*.uptime`,
+  load average 1,46 to 1,60 for the one minute value, all six within 30 seconds; the script is `paired.sh`, the outputs `paired-N-new|base.txt`):
+
+```
+one_dense
+  new batch means [34.4, 33.8, 34.2] ok {'ok'} mean of means 34.1
+  base batch means [34.0, 34.2, 33.8] ok {'ok'} mean of means 34.0
+  new/base = 1.004 (+0.4%)
+one_invert
+  new batch means [836.4, 830.0, 826.2] ok {'ok'} mean of means 830.9
+  base batch means [823.2, 892.8, 857.2] ok {'ok'} mean of means 857.7
+  new/base = 0.969 (-3.1%)
+one_dense_captures
+  new batch means [168.0, 164.2, 164.8] ok {'ok'} mean of means 165.7
+  base batch means [161.4, 161.2, 164.4] ok {'ok'} mean of means 162.3
+  new/base = 1.021 (+2.1%)
+```
+
+  Both are within noise (+0.4% and -3.1%): the 8% gate holds for every case, so the swap stays.
+- PORT_MAP.md: the `hir/interval.rs` row. PLAN.md: P13.33 `[x]` with a "Done in session 209" note.
+- Stubs: none. Performance notes: none (the table above is the cost of the swap: none measurable; vs rg the geometric mean is 3.61x, vs grep-U 2.52x over the 31 cases that have a grep column).
+- Next: P13.34 (`union`) and P13.40 (`caseFoldSimple`) are unblocked by this task; P13.46, P13.49 and P13.52 to P13.56 still wait for the user's rulings.
