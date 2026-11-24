@@ -407,11 +407,53 @@ def rabinKarpWF : TestM Unit := do
     big := big.push n
   wfCheck big
 
+/-- One check for `needles`: `findAt` against `naiveFind`, and `matchAt` against the same search
+anchored at `pos`, on every haystack over `a` and `b` of 0 to 6 bytes and every `pos` and `stop`
+in 0..8. -/
+def exhaustiveCheck (needles : Array ByteArray) (hays : Array ByteArray) : TestM Unit := do
+  let some rk := RabinKarp.new needles
+    | fail "automata-prefilter/rabin-karp/exhaustive/new" s!"none on {needles.map (·.data)}"; return
+  for hay in hays do
+    for pos in [0:9] do
+      for stop in [0:9] do
+        let want := naiveFind needles hay pos stop
+        let got := (rk.findAt hay pos stop).map fun m => (m.id, m.start, m.stop)
+        let wantAt := naiveFind needles hay pos (min stop hay.size) |>.filter (·.2.1 == pos)
+        let gotAt := (rk.matchAt hay pos stop).map fun m => (m.id, m.start, m.stop)
+        if got != want || gotAt != wantAt then
+          fail "automata-prefilter/rabin-karp/exhaustive"
+            s!"{needles.map (·.data)} on {hay.data} [{pos}, {stop}): got {got} / {gotAt}, want {want} / {wantAt}"
+          return
+  pass
+
+/-- P13.4: every set of one or two needles of 1 to 3 bytes over `a` and `b` and every seventh set
+of three (602 sets), every haystack over `a` and `b` of 0 to 6 bytes (127), every `pos` and `stop`
+in 0..8. One check per needle set. -/
+def rabinKarpExhaustive : TestM Unit := do
+  let words (maxLen : Nat) : Array ByteArray := Id.run do
+    let mut all : Array ByteArray := #[]
+    for len in [0:maxLen + 1] do
+      for bits in [0:2 ^ len] do
+        all := all.push (ByteArray.mk ((Array.range len).map fun i => (0x61 + (bits >>> i) % 2).toUInt8))
+    return all
+  let hays := words 6
+  let all := (words 3).filter (·.size > 0)
+  for x in all do exhaustiveCheck #[x] hays
+  for x in all do
+    for y in all do exhaustiveCheck #[x, y] hays
+  let mut k := 0
+  for x in all do
+    for y in all do
+      for z in all do
+        if k % 7 == 0 then exhaustiveCheck #[x, y, z] hays
+        k := k + 1
+
 def run : TestM Unit := do
   choices
   rabinKarp
   rabinKarpLong
   rabinKarpWF
+  rabinKarpExhaustive
   strategies
   sizeLimits
   compare

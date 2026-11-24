@@ -15,6 +15,13 @@ Proofs about `Leangrep/AhoCorasick/Packed/RabinKarp.lean`. In plain words:
 * `new_wf`, `newSuffix_wf` (P13.3): a searcher `new` (or `newSuffix`) returns satisfies `WF`: the needles
   kept, the hash length positive and at most every needle's length, `hash2pow` right, 64 buckets, each
   holding exactly the needles of its key, in ID order.
+* `checkBucket_eq_some_iff` (P13.4): with the window's true hash, the bucket check finds the first needle
+  (by ID) that occurs at that position.
+* `findFrom_eq_some_iff`, `findAt_eq_some_iff`, `findAt_eq_none_iff`, `matchAt_eq_some_iff` (P13.4): for a
+  searcher with `WF`, `findAt` returns exactly the leftmost-first occurrence (`IsLeftmostFirst`: smallest start
+  at or after `pos`, then smallest needle index, ending by `min stop hay.size`) and `none` exactly when no needle
+  occurs; `matchAt` is the same anchored at `pos`. `findAt_spec`, `findAt_none_spec` and `matchAt_spec` say it
+  of a searcher `new` returns, with no invariant in the hypotheses.
 
 The specification (`Occurs`, `IsLeftmostFirst`, `NoOccurrence`, `pow2`, `prefixKey`, `suffixKey`,
 `WF`) is what P13.3 to P13.5 prove `new`, `newSuffix`, `findAt` and `matchAt` against.
@@ -372,5 +379,351 @@ theorem newSuffix_wf (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.ne
 #guard_msgs in
 #print axioms newSuffix_wf
 
+/-! ### P13.4: `findAt` and `matchAt` -/
+
+/-- The bucket loop from index `i` is `find?` on the rest of the bucket. -/
+theorem checkBucket_go_eq (rk : RabinKarp) (hash : UInt64) (hay : ByteArray) (pos stop : Nat)
+    (bucket : Array (UInt64 × Nat)) : ∀ (n i : Nat), bucket.size - i = n →
+    RabinKarp.checkBucket.go rk hash hay pos stop bucket i =
+      ((bucket.toList.drop i).find? (fun e => e.1 == hash && rk.verify e.2 hay pos stop)).map
+        (fun e => (⟨e.2, pos, pos + rk.patterns[e.2]!.size⟩ : Match)) := by
+  intro n
+  induction n with
+  | zero =>
+    intro i hn
+    rw [RabinKarp.checkBucket.go]
+    have hi : ¬ i < bucket.size := by omega
+    have : bucket.toList.drop i = [] := List.drop_eq_nil_of_le (by simp; omega)
+    simp [hi, this]
+  | succ n ih =>
+    intro i hn
+    rw [RabinKarp.checkBucket.go]
+    have hi : i < bucket.size := by omega
+    have hd : bucket.toList.drop i = bucket[i] :: bucket.toList.drop (i + 1) := by
+      rw [List.drop_eq_getElem_cons (by simpa using hi)]; simp
+    simp only [hi, dite_true, hd, List.find?_cons]
+    rcases hb : bucket[i] with ⟨ph, id⟩
+    by_cases hp : (ph == hash && rk.verify id hay pos stop) = true
+    · simp [hp]
+    · simp only [hp]
+      simp only [Bool.not_eq_true] at hp
+      simp
+      exact ih (i + 1) (by omega)
+
+/-- `checkBucket` is `find?` on the bucket of the hash. -/
+theorem checkBucket_eq (rk : RabinKarp) (hash : UInt64) (hay : ByteArray) (pos stop : Nat) :
+    rk.checkBucket hash hay pos stop =
+      ((rk.buckets[bucketIndex hash]!).toList.find? (fun e => e.1 == hash && rk.verify e.2 hay pos stop)).map
+        (fun e => (⟨e.2, pos, pos + rk.patterns[e.2]!.size⟩ : Match)) := by
+  unfold RabinKarp.checkBucket
+  rw [checkBucket_go_eq _ _ _ _ _ _ _ _ rfl]
+  simp
+
+/-- A needle that occurs at `pos` has the window's hash. -/
+theorem prefixKey_of_occurs (rk : RabinKarp) (pats : Array ByteArray)
+    (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (pos stop : Nat)
+    (id : Nat) (hid : id < pats.size)
+    (hocc : Occurs pats[id]! hay pos stop) :
+    prefixKey rk.hashLen pats[id]! = hashRange hay pos rk.hashLen := by
+  unfold prefixKey
+  apply hashRange_congr
+  intro j hj
+  have := hocc.2 j (by have := wf.hashLen_le id hid; omega)
+  simpa using this.symm
+
+/-- If a needle occurs at `pos`, the bucket check finds some needle (the first by ID). -/
+theorem checkBucket_isSome_of_occurs (rk : RabinKarp) (pats : Array ByteArray)
+    (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (pos stop : Nat)
+    (id : Nat) (hid : id < pats.size)
+    (hocc : Occurs pats[id]! hay pos stop) :
+    ∃ m, rk.checkBucket (hashRange hay pos rk.hashLen) hay pos stop = some m := by
+  have hk := prefixKey_of_occurs rk pats wf hay pos stop id hid hocc
+  have hmem := wf.mem_bucket id hid
+  rw [hk] at hmem
+  rw [checkBucket_eq]
+  have hv : rk.verify id hay pos stop = true := by
+    rw [verify_iff, wf.patterns_eq]; exact hocc
+  have hfind : ((rk.buckets[bucketIndex (hashRange hay pos rk.hashLen)]!).toList.find?
+      (fun e => e.1 == hashRange hay pos rk.hashLen && rk.verify e.2 hay pos stop)).isSome = true := by
+    rw [List.find?_isSome]
+    exact ⟨_, hmem, by simp [hv]⟩
+  cases hf : (rk.buckets[bucketIndex (hashRange hay pos rk.hashLen)]!).toList.find?
+      (fun e => e.1 == hashRange hay pos rk.hashLen && rk.verify e.2 hay pos stop) with
+  | none => rw [hf] at hfind; simp at hfind
+  | some e => exact ⟨_, rfl⟩
+
+/-- What a bucket check that finds `m` says: the left to right half of `checkBucket_eq_some_iff`. -/
+theorem checkBucket_some_facts (rk : RabinKarp) (pats : Array ByteArray)
+    (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (pos stop : Nat) (m : Match)
+    (h : rk.checkBucket (hashRange hay pos rk.hashLen) hay pos stop = some m) :
+    m.start = pos ∧ m.id < pats.size ∧ m.stop = pos + pats[m.id]!.size ∧
+      Occurs pats[m.id]! hay pos stop ∧ ∀ id, id < m.id → ¬ Occurs pats[id]! hay pos stop := by
+  rw [checkBucket_eq] at h
+  obtain ⟨e, he, rfl⟩ := Option.map_eq_some_iff.mp h
+  obtain ⟨hpe, as, bs, hsplit, hbefore⟩ := List.find?_eq_some_iff_append.mp he
+  have hmem : e ∈ (rk.buckets[bucketIndex (hashRange hay pos rk.hashLen)]!).toList := by
+    rw [hsplit]; simp
+  simp only [Bool.and_eq_true, beq_iff_eq] at hpe
+  obtain ⟨hh, hv⟩ := hpe
+  obtain ⟨hid, hkey, hbi⟩ := wf.bucket_sound _ e.1 e.2 (bucketIndex_lt _) hmem
+  rw [verify_iff, wf.patterns_eq] at hv
+  refine ⟨rfl, hid, by simp [wf.patterns_eq], hv, ?_⟩
+  intro id hlt hocc
+  simp only at hlt
+  have hid' : id < pats.size := by omega
+  have hk := prefixKey_of_occurs rk pats wf hay pos stop id hid' hocc
+  have hmem' := wf.mem_bucket id hid'
+  rw [hk] at hmem'
+  have hv' : rk.verify id hay pos stop = true := by
+    rw [verify_iff, wf.patterns_eq]; exact hocc
+  have hsorted := wf.bucket_sorted _ (bucketIndex_lt (hashRange hay pos rk.hashLen))
+  rw [hsplit] at hmem' hsorted
+  simp only [List.mem_append, List.mem_cons] at hmem'
+  rcases hmem' with hm | hm | hm
+  · have := hbefore _ hm
+    simp [hv'] at this
+  · have := congrArg Prod.snd hm
+    simp only at this
+    omega
+  · rw [List.map_append, List.map_cons, List.pairwise_append, List.pairwise_cons] at hsorted
+    have := hsorted.2.1.1 id (List.mem_map.mpr ⟨_, hm, rfl⟩)
+    omega
+
+/-- With the window's true hash, the bucket check finds the first needle (by ID) at `pos`. -/
+theorem checkBucket_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
+    (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (pos stop : Nat)
+    (hstop : pos + rk.hashLen ≤ stop) (hsz : stop ≤ hay.size) (m : Match) :
+    rk.checkBucket (hashRange hay pos rk.hashLen) hay pos stop = some m ↔
+      (m.start = pos ∧ m.id < pats.size ∧ m.stop = pos + pats[m.id]!.size ∧
+        Occurs pats[m.id]! hay pos stop ∧ ∀ id, id < m.id → ¬ Occurs pats[id]! hay pos stop) := by
+  have _ := hsz
+  have _ := hstop
+  constructor
+  · exact checkBucket_some_facts rk pats wf hay pos stop m
+  · rintro ⟨hs, hid, hst, hocc, hfirst⟩
+    obtain ⟨m0, hm0⟩ := checkBucket_isSome_of_occurs rk pats wf hay pos stop m.id hid hocc
+    obtain ⟨s0, hid0, hst0, hocc0, hfirst0⟩ := checkBucket_some_facts rk pats wf hay pos stop m0 hm0
+    have hideq : m0.id = m.id := by
+      rcases Nat.lt_trichotomy m0.id m.id with hlt | heq | hgt
+      · exact absurd hocc0 (hfirst _ hlt)
+      · exact heq
+      · exact absurd hocc (hfirst0 _ hgt)
+    have : m0 = m := by
+      cases m; cases m0
+      simp_all
+    rw [← this]; exact hm0
+
+/-- info: 'Leangrep.AhoCorasick.Packed.checkBucket_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms checkBucket_eq_some_iff
+
+/-- The leftmost-first match is unique. -/
+theorem IsLeftmostFirst.unique {pats : Array ByteArray} {hay : ByteArray} {pos stop : Nat} {m m' : Match}
+    (h : IsLeftmostFirst pats hay pos stop m) (h' : IsLeftmostFirst pats hay pos stop m') : m = m' := by
+  have hs : m.start = m'.start := by
+    rcases Nat.lt_trichotomy m.start m'.start with hlt | heq | hgt
+    · exact absurd h.occurs (h'.leftmost _ _ h.start_ge hlt h.id_lt)
+    · exact heq
+    · exact absurd h'.occurs (h.leftmost _ _ h'.start_ge hgt h'.id_lt)
+  have hi : m.id = m'.id := by
+    rcases Nat.lt_trichotomy m.id m'.id with hlt | heq | hgt
+    · have hocc := h.occurs; rw [hs] at hocc; exact absurd hocc (h'.first _ hlt)
+    · exact heq
+    · have hocc := h'.occurs; rw [← hs] at hocc; exact absurd hocc (h.first _ hgt)
+  have h1 := h.stop_eq
+  have h2 := h'.stop_eq
+  cases m; cases m'
+  simp_all
+
+/-- Moving the start one to the right, when no needle occurs at `pos`. -/
+theorem IsLeftmostFirst.of_succ {pats : Array ByteArray} {hay : ByteArray} {pos stop : Nat} {m : Match}
+    (h : IsLeftmostFirst pats hay (pos + 1) stop m)
+    (hno : ∀ id, id < pats.size → ¬ Occurs pats[id]! hay pos stop) :
+    IsLeftmostFirst pats hay pos stop m where
+  id_lt := h.id_lt
+  start_ge := by have := h.start_ge; omega
+  stop_eq := h.stop_eq
+  occurs := h.occurs
+  leftmost := fun p id hp hlt hid => by
+    by_cases hpp : p = pos
+    · subst hpp; exact hno id hid
+    · exact h.leftmost p id (by omega) hlt hid
+  first := h.first
+
+theorem NoOccurrence.of_succ {pats : Array ByteArray} {hay : ByteArray} {pos stop : Nat}
+    (h : NoOccurrence pats hay (pos + 1) stop)
+    (hno : ∀ id, id < pats.size → ¬ Occurs pats[id]! hay pos stop) :
+    NoOccurrence pats hay pos stop := by
+  intro p id hp hid
+  by_cases hpp : p = pos
+  · subst hpp; exact hno id hid
+  · exact h p id (by omega) hid
+
+/-- The scan, in two halves at once (what `findFrom_eq_some_iff` and `findAt_eq_none_iff` use). -/
+theorem findFrom_aux (rk : RabinKarp) (pats : Array ByteArray)
+    (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (stop : Nat) (hsz : stop ≤ hay.size) :
+    ∀ (n pos : Nat), stop - pos = n → pos + rk.hashLen ≤ stop →
+      (∀ m, rk.findFrom hay stop pos (hashRange hay pos rk.hashLen) = some m →
+        IsLeftmostFirst pats hay pos stop m) ∧
+      (rk.findFrom hay stop pos (hashRange hay pos rk.hashLen) = none →
+        NoOccurrence pats hay pos stop) := by
+  have hpos := wf.hashLen_pos
+  intro n
+  induction n with
+  | zero => intro pos hn hp; omega
+  | succ n ih =>
+    intro pos hn hp
+    have hcb := checkBucket_eq_some_iff rk pats wf hay pos stop hp hsz
+    rw [RabinKarp.findFrom]
+    cases hc : rk.checkBucket (hashRange hay pos rk.hashLen) hay pos stop with
+    | some m0 =>
+      obtain ⟨s0, hid0, hst0, hocc0, hfirst0⟩ := (hcb m0).mp hc
+      simp only
+      refine ⟨fun m1 h => ?_, fun h => by simp at h⟩
+      cases h
+      exact ⟨hid0, by omega, by omega, by rw [s0]; exact hocc0, fun p id hp hlt _ => by omega,
+        by rw [s0]; exact hfirst0⟩
+    | none =>
+      have hno : ∀ id, id < pats.size → ¬ Occurs pats[id]! hay pos stop := by
+        intro id hid hocc
+        obtain ⟨m, hm⟩ := checkBucket_isSome_of_occurs rk pats wf hay pos stop id hid hocc
+        rw [hc] at hm; simp at hm
+      simp only
+      by_cases hlast : pos + rk.hashLen ≥ stop
+      · simp only [hlast, ↓reduceIte]
+        refine ⟨fun m h => by simp at h, fun _ p id hp hid hocc => ?_⟩
+        have h1 := hocc.1
+        have h2 := wf.hashLen_le id hid
+        have : p = pos := by omega
+        subst this
+        exact hno id hid hocc
+      · simp only [hlast, ↓reduceIte]
+        rw [updateHash_hashRange rk hay pos hpos wf.hash2pow_eq]
+        obtain ⟨ih1, ih2⟩ := ih (pos + 1) (by omega) (by omega)
+        exact ⟨fun m h => (ih1 m h).of_succ hno, fun h => (ih2 h).of_succ hno⟩
+
+theorem findFrom_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
+    (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (stop : Nat) (hsz : stop ≤ hay.size)
+    (m : Match) : ∀ (n pos : Nat), stop - pos = n → pos + rk.hashLen ≤ stop →
+      (rk.findFrom hay stop pos (hashRange hay pos rk.hashLen) = some m ↔
+        IsLeftmostFirst pats hay pos stop m) := by
+  intro n pos hn hp
+  obtain ⟨h1, h2⟩ := findFrom_aux rk pats wf hay stop hsz n pos hn hp
+  constructor
+  · exact h1 m
+  · intro hm
+    cases hf : rk.findFrom hay stop pos (hashRange hay pos rk.hashLen) with
+    | some m0 => rw [(h1 m0 hf).unique hm]
+    | none => exact absurd hm.occurs (h2 hf _ _ hm.start_ge hm.id_lt)
+
+/-- info: 'Leangrep.AhoCorasick.Packed.findFrom_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms findFrom_eq_some_iff
+
+/-- A needle that occurs in `hay[pos:stop]` at `p ≥ pos` leaves room for the window at `pos`. -/
+theorem Occurs.room {rk : RabinKarp} {pats : Array ByteArray}
+    (wf : WF rk pats (prefixKey rk.hashLen)) {hay : ByteArray} {pos stop p id : Nat}
+    (hp : pos ≤ p) (hid : id < pats.size) (hocc : Occurs pats[id]! hay p stop) :
+    pos + rk.hashLen ≤ stop := by
+  have h1 := hocc.1
+  have h2 := wf.hashLen_le id hid
+  omega
+
+theorem findAt_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
+    (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (pos stop : Nat) (m : Match) :
+    rk.findAt hay pos stop = some m ↔ IsLeftmostFirst pats hay pos (min stop hay.size) m := by
+  unfold RabinKarp.findAt
+  dsimp only
+  by_cases hg : pos + rk.hashLen > min stop hay.size
+  · simp only [hg, ↓reduceIte]
+    constructor
+    · intro h; simp at h
+    · intro h
+      exact absurd (Occurs.room wf h.start_ge h.id_lt h.occurs) (by omega)
+  · simp only [hg, ↓reduceIte]
+    exact findFrom_eq_some_iff rk pats wf hay _ (Nat.min_le_right _ _) m _ pos rfl (by omega)
+
+/-- info: 'Leangrep.AhoCorasick.Packed.findAt_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms findAt_eq_some_iff
+
+theorem findAt_eq_none_iff (rk : RabinKarp) (pats : Array ByteArray)
+    (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (pos stop : Nat) :
+    rk.findAt hay pos stop = none ↔ NoOccurrence pats hay pos (min stop hay.size) := by
+  unfold RabinKarp.findAt
+  dsimp only
+  by_cases hg : pos + rk.hashLen > min stop hay.size
+  · simp only [hg, ↓reduceIte, true_iff]
+    intro p id hp hid hocc
+    exact absurd (Occurs.room wf hp hid hocc) (by omega)
+  · simp only [hg, ↓reduceIte]
+    obtain ⟨h1, h2⟩ := findFrom_aux rk pats wf hay (min stop hay.size) (Nat.min_le_right _ _) _ pos rfl (by omega)
+    constructor
+    · exact h2
+    · intro hno
+      cases hf : rk.findFrom hay (min stop hay.size) pos (hashRange hay pos rk.hashLen) with
+      | none => rfl
+      | some m0 =>
+        have := h1 m0 hf
+        exact absurd this.occurs (hno _ _ this.start_ge this.id_lt)
+
+/-- info: 'Leangrep.AhoCorasick.Packed.findAt_eq_none_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms findAt_eq_none_iff
+
+theorem matchAt_eq_some_iff (rk : RabinKarp) (pats : Array ByteArray)
+    (wf : WF rk pats (prefixKey rk.hashLen)) (hay : ByteArray) (pos stop : Nat) (m : Match) :
+    rk.matchAt hay pos stop = some m ↔
+      (m.start = pos ∧ IsLeftmostFirst pats hay pos (min stop hay.size) m) := by
+  unfold RabinKarp.matchAt
+  dsimp only
+  by_cases hg : pos + rk.hashLen > min stop hay.size
+  · simp only [hg, ↓reduceIte]
+    constructor
+    · intro h; simp at h
+    · rintro ⟨_, h⟩
+      exact absurd (Occurs.room wf h.start_ge h.id_lt h.occurs) (by omega)
+  · simp only [hg, ↓reduceIte]
+    rw [checkBucket_eq_some_iff rk pats wf hay pos _ (by omega) (Nat.min_le_right _ _)]
+    constructor
+    · rintro ⟨hs, hid, hst, hocc, hfirst⟩
+      refine ⟨hs, hid, by omega, by omega, by rw [hs]; exact hocc, fun p id hp hlt _ => by omega,
+        by rw [hs]; exact hfirst⟩
+    · rintro ⟨hs, h⟩
+      exact ⟨hs, h.id_lt, by have := h.stop_eq; omega, by have := h.occurs; rw [hs] at this; exact this,
+        by have := h.first; rw [hs] at this; exact this⟩
+
+/-- info: 'Leangrep.AhoCorasick.Packed.matchAt_eq_some_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms matchAt_eq_some_iff
+
+/-- End to end, with no invariant in the hypotheses: what a caller of `new` gets. -/
+theorem findAt_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
+    (hay : ByteArray) (pos stop : Nat) (m : Match) :
+    rk.findAt hay pos stop = some m ↔ IsLeftmostFirst pats hay pos (min stop hay.size) m :=
+  findAt_eq_some_iff rk pats (new_wf pats rk h) hay pos stop m
+
+/-- info: 'Leangrep.AhoCorasick.Packed.findAt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms findAt_spec
+
+theorem findAt_none_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
+    (hay : ByteArray) (pos stop : Nat) :
+    rk.findAt hay pos stop = none ↔ NoOccurrence pats hay pos (min stop hay.size) :=
+  findAt_eq_none_iff rk pats (new_wf pats rk h) hay pos stop
+
+/-- info: 'Leangrep.AhoCorasick.Packed.findAt_none_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms findAt_none_spec
+
+theorem matchAt_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
+    (hay : ByteArray) (pos stop : Nat) (m : Match) :
+    rk.matchAt hay pos stop = some m ↔
+      (m.start = pos ∧ IsLeftmostFirst pats hay pos (min stop hay.size) m) :=
+  matchAt_eq_some_iff rk pats (new_wf pats rk h) hay pos stop m
+
+/-- info: 'Leangrep.AhoCorasick.Packed.matchAt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms matchAt_spec
 
 end Leangrep.AhoCorasick.Packed

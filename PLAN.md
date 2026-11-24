@@ -5462,7 +5462,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   build` and `scripts/lint.sh` pass; nothing under `Leangrep/` changed (the binary's sha256 is
   the same as after P13.2).
 
-### P13.4 `[ ]` `findAt` and `matchAt` return the leftmost-first occurrence
+### P13.4 `[x]` `findAt` and `matchAt` return the leftmost-first occurrence
 - Depends on: P13.3.
 - The main theorem of the first project: for every needle set `new` accepts, every haystack and
   every bounds, `findAt` returns `some m` exactly when `m` is the leftmost-first occurrence

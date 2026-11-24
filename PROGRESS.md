@@ -9701,3 +9701,53 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
 - Port definitions changed: none. Stubs: none. PORT_MAP.md untouched (no port module changed).
 - Next: **P13.4** (`findAt` and `matchAt` return the leftmost-first occurrence). Open questions unchanged.
+
+### Session 163: 2026-11-23: P13.4 `findAt` and `matchAt` return the leftmost-first occurrence
+
+- Task P13.4, done as a dispatched worker (Orca), by `claude-sonnet-5-5`. Starting commit `40c9946`. Base binary
+  `/home/semar/.cache/leangrep-baselines/phase13-orca/leangrep-88846e7`, sha256
+  `4b877dea1faab722dc64d00bfa4b9d9a9928c577aa307e883c9ab38081fd3dda`, equal to `.lake/build/bin/leangrep` before the edit.
+- **Run first (rule 3).** `Tests/AutomataPrefilter.lean`: `exhaustiveCheck` (one needle set: every haystack over `a`,`b` of 0 to 6
+  bytes = 127, every `pos` and `stop` in 0..8: `findAt` against `naiveFind`, `matchAt` against `naiveFind` anchored at `pos`) and
+  `rabinKarpExhaustive` (14 one-needle sets, 196 two-needle sets, every seventh of the 2,744 three-needle sets = 392: 602 sets, one
+  check each), called from `run`. `lake test -- automata-prefilter`: `39972 passed, 0 failed, 0 skipped` (39,370 before: **+602**),
+  seen before any proof was written; about 17 s for the suite. No mismatch, so no statement is false.
+- **Port change (the only one).** `findFrom` in `Leangrep/AhoCorasick/Packed/RabinKarp.lean`: `partial def` became `def` with
+  `termination_by stop - pos` and `decreasing_by omega`, body unchanged (doc comment and `@&` kept). `omega` closes the goal with
+  the `else` hypothesis in context, no restatement needed.
+- **Binary unchanged.** After `lake build` the binary's sha256 is still
+  `4b877dea1faab722dc64d00bfa4b9d9a9928c577aa307e883c9ab38081fd3dda`: the compiler emits the same code for a total definition as for the
+  `partial` one. So the benchmark gate holds by identity; it was run anyway (below).
+- **Proved**, in `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, the printed statements pasted as printed:
+  `checkBucket_eq_some_iff`, `findFrom_eq_some_iff`, `findAt_eq_some_iff`, `findAt_eq_none_iff`, `matchAt_eq_some_iff`,
+  `findAt_spec`, `findAt_none_spec`, `matchAt_spec` (the three corollaries with the printed proofs). Helper lemmas:
+  `checkBucket_go_eq` (the bucket loop from index `i` is `find?` on the rest of the bucket, by induction on `bucket.size - i`),
+  `checkBucket_eq`, `prefixKey_of_occurs` (an occurring needle has the window's hash, by `hashRange_congr`),
+  `checkBucket_isSome_of_occurs`, `checkBucket_some_facts` (the left to right half), `IsLeftmostFirst.unique`,
+  `IsLeftmostFirst.of_succ`, `NoOccurrence.of_succ`, `findFrom_aux` (both halves, `some` and `none`, in one induction on
+  `stop - pos`; the case `n = 0` is vacuous because `hashLen > 0`), `Occurs.room`. Module doc comment updated.
+- **Axiom guards**, as Lean printed them, all `[propext, Classical.choice, Quot.sound]`: `checkBucket_eq_some_iff`,
+  `findFrom_eq_some_iff`, `findAt_eq_some_iff`, `findAt_eq_none_iff`, `matchAt_eq_some_iff`, `findAt_spec`, `findAt_none_spec`,
+  `matchAt_spec`.
+- **The four commands:** `lake build`: `Build completed successfully (424 jobs).` `lake test`: exit 0, 74 suite lines, summed
+  589,080 passed, 0 failed, 25,968 skipped (588,478 + the 602 new; skips unchanged). `scripts/difftest.sh`:
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- **Benchmark gate** (rule 7; cases `one_literal_casei one_alternate one_alternate_casei tree_alternates tree_literal_casei
+  tree_alternates_casei`, `-n 5 -t 300`, every case `ok`, machine shared, load average 10 to 14 on 32 cores). Both binaries have the same
+  sha256, so every difference below is noise. Best of five, base then new (first runs; `uptime` 23:15:18 load 12.36 and 23:15:23 load 11.85):
+
+  | case | base | new | new/base |
+  |---|---|---|---|
+  | one_literal_casei | 0.111 | 0.112 | +0.9% |
+  | one_alternate | 0.121 | 0.131 | **+8.3%** |
+  | one_alternate_casei | 0.146 | 0.153 | +4.8% |
+  | tree_alternates | 0.154 | 0.157 | +1.9% |
+  | tree_literal_casei | 0.152 | 0.159 | +4.6% |
+  | tree_alternates_casei | 0.184 | 0.187 | +1.6% |
+
+  `one_alternate` was over 8%, so the three paired batches (new, base, base, new, new, base; five runs each, load average 11 to 14.5):
+  medians of the bests, base / new: `one_literal_casei` 0.113 / 0.112 (-0.9%), `one_alternate` 0.119 / 0.119 (0%),
+  `one_alternate_casei` 0.141 / 0.148 (+5.0%), `tree_alternates` 0.150 / 0.161 (+7.3%), `tree_literal_casei` 0.154 / 0.154 (0%),
+  `tree_alternates_casei` 0.182 / 0.183 (+0.5%). All under 8%: the gate holds (and the binaries are the same file content).
+- Port definitions changed: `findFrom` (total). Stubs: none. PORT_MAP.md: the `packed/rabinkarp.rs` row notes it. PLAN.md: P13.4 `[x]`.
+- Next: **P13.5** (`prefixIds` and `suffixIds`). Open questions unchanged.

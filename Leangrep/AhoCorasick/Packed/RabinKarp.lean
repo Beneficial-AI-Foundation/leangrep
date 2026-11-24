@@ -94,13 +94,15 @@ def matchAt (self : RabinKarp) (hay : @& ByteArray) (pos stop : Nat) : Option Ma
   else self.checkBucket (hashRange hay pos self.hashLen) hay pos stop
 
 /-- The scan of `findAt`: `stop` is already within the haystack. -/
-partial def findFrom (self : RabinKarp) (hay : @& ByteArray) (stop pos : Nat) (hash : UInt64) :
+def findFrom (self : RabinKarp) (hay : @& ByteArray) (stop pos : Nat) (hash : UInt64) :
     Option Match :=
   match self.checkBucket hash hay pos stop with
   | some m => some m
   | none =>
     if pos + self.hashLen ≥ stop then none
     else findFrom self hay stop (pos + 1) (self.updateHash hash hay[pos]! hay[pos + self.hashLen]!)
+termination_by stop - pos
+decreasing_by omega
 
 /-- `RabinKarp::find_at`: the leftmost-first needle in `hay[pos : stop]`. -/
 def findAt (self : RabinKarp) (hay : @& ByteArray) (pos stop : Nat) : Option Match :=
