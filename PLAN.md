@@ -9567,7 +9567,7 @@ Facts that shaped the tasks (session 203):
   Benchmark gate: all 47 cases `ok` in both, geometric mean of mergeSort ÷ qsort 1.000; two cases were over 8% in the first pair (`one_dense` +10.5%, `one_invert` +9.0%) and +0.4% and -3.1% on the three paired batches. The whole table of
   means is in PROGRESS.md (session 209) and the coordinator's report. `syntax-interval` prints the 2,000 and 1,500 runs and `7166 passed, 0 failed, 0 skipped`.
 
-### P13.34 `[ ]` `union`: the members are those of the two sets, and the result is canonical
+### P13.34 `[x]` `union`: the members are those of the two sets, and the result is canonical
 - Depends on: P13.33 (Q-28 was answered yes, A-27, so nothing else waits).
 - Written in session 184. `memB_union` and `canonB_union` are P13.16's printed statements; the scalar-value twins have the
   same hypotheses with `U` (`ValidU` for membership, `CanonU` for the shape).
@@ -9601,6 +9601,9 @@ Facts that shaped the tasks (session 203):
      The scalar-value twins are the same proofs with `canonU_canonicalize`, `memU_canonicalize`.
 - Done when: the four theorems are proved as printed, each with its axiom guard; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); nothing under
   `Leangrep/` changes.
+- Done in session 210 (one session, no split, no port change). The four theorems are at the end of `LeangrepProofs/RegexSyntax/Hir/Interval.lean`, each with a guard `[propext, Classical.choice, Quot.sound]`.
+  Each is `unfold IntervalSet.union; split`: the first branch is `self` (`not_memB_of_isEmpty` for an empty `other`, `eq_of_beq` for equal ones), the second is `memB_canonicalize`/`canonB_canonicalize` on the append
+  (helpers `memB_append`, `validB_append`, `not_memB_of_isEmpty` and the `U` twins). `syntax-interval` prints the four run lines above.
 
 ### P13.35 `[x]` `canonB_ext`: the canonical form is unique (and its scalar-value twin, which needs `¬ GapPair`)
 - Depends on: P13.16 (the definitions, `memB_iff`, `canonB_lt`); independent of P13.33 and P13.34.

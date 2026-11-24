@@ -11453,3 +11453,19 @@ one_dense_captures
 - PORT_MAP.md: the `hir/interval.rs` row. PLAN.md: P13.33 `[x]` with a "Done in session 209" note.
 - Stubs: none. Performance notes: none (the table above is the cost of the swap: none measurable; vs rg the geometric mean is 3.61x, vs grep-U 2.52x over the 31 cases that have a grep column).
 - Next: P13.34 (`union`) and P13.40 (`caseFoldSimple`) are unblocked by this task; P13.46, P13.49 and P13.52 to P13.56 still wait for the user's rulings.
+
+
+## Session 210: P13.34 `union`: the members are those of the two sets, and the result is canonical
+
+- **No port change** (nothing under `Leangrep/`); binary sha256 unchanged, `fa5046dabd8c56019c5e4263444f599b813c89599153d05bd81c72f18ef42605`. No benchmark gate.
+- **Run first (rule 3):** nothing to add; `lake test -- syntax-interval` printed `[bytes] memB_union: 18000 runs, 0 failures`, `canonB_union: 4139 runs, 0 failures`, `[scalar values] memU_union: 24000 runs, 0 failures`,
+  `canonU_union: 7205 runs, 0 failures`, and `syntax-interval: 7166 passed, 0 failed, 0 skipped`.
+- **Proofs** (`LeangrepProofs/RegexSyntax/Hir/Interval.lean`, end of file): `memB_union`, `canonB_union`, `memU_union`, `canonU_union`, as printed, each with a guard (`[propext, Classical.choice, Quot.sound]`).
+  `unfold IntervalSet.union; split`: the first branch returns `self` (membership: the second disjunct is impossible for an empty `other`, `not_memB_of_isEmpty`, and for `self.ranges == other.ranges` it is the first by
+  `eq_of_beq`); the second is `memB_canonicalize`/`canonB_canonicalize` (P13.33) on `self.ranges ++ other.ranges`. Helpers: `memB_append`, `validB_append`, `not_memB_of_isEmpty` and the `memU_append`, `validU_append`,
+  `not_memU_of_isEmpty` twins. (`if_pos`/`if_neg` are deprecated in this toolchain; `split` avoids them.) No statement changed, no rule 2 case. Module doc comment updated.
+- **Checks** (tree `da3502f` plus `LeangrepProofs/RegexSyntax/Hir/Interval.lean`, `PLAN.md`, `PROGRESS.md`): `lake build` "Build completed successfully (439 jobs)" (the one known `hj` warning in RabinKarp); `lake test` 74 summary
+  lines, summed **732,426 passed, 0 failed, 25,968 skipped** (as before: no test changed); `syntax-interval: 7166 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- PORT_MAP.md: not edited (not in the dispatch's permitted list; its `hir/interval.rs` row still says `union` is by P13.33 to P13.40 and needs the update when P13.40 closes the file). PLAN.md: P13.34 `[x]` with a "Done in session 210" note.
+- Stubs: none. Performance notes: none.
+- Next: P13.40 (`caseFoldSimple`, unblocked by P13.33); P13.46, P13.49 and P13.52 to P13.56 still wait for the user's rulings.

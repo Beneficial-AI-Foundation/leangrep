@@ -50,6 +50,11 @@ P13.33 adds `canonicalize` and `new`: `canonB_canonicalize`/`memB_canonicalize`/
 `U` twins (scalar values): for a valid array the result is canonical and has the same members. The port change is the sort
 (`Array.qsort` to `Array.mergeSort`, DECISIONS.md A-27: core has lemmas for the second only); the proof is generic in the range
 type (`canonicalize_spec` over a `PushView`; `canonStep_spec` is one round of the fold, `canonFold_spec` the loop).
+
+P13.34 adds `union`: `memB_union`/`canonB_union` (bytes) and `memU_union`/`canonU_union` (scalar values): the members of the
+result are those of the two sets, and canonical inputs give a canonical result. The first branch (`other` empty, or equal)
+returns `self`; the second is `canonicalize` of the append, by `memB_canonicalize`/`canonB_canonicalize` and the append
+helpers `memB_append`, `validB_append`, `not_memB_of_isEmpty` (and `U` twins). No port change.
 -/
 namespace Leangrep.RegexSyntax.Hir
 
@@ -3821,5 +3826,116 @@ theorem memU_new (rs : Array ClassUnicodeRange) (h : ValidU rs) (x : Char) :
 #guard_msgs in
 #print axioms memU_new
 
+theorem memB_append (a b : Array ClassBytesRange) (x : UInt8) : MemB (a ++ b) x ↔ MemB a x ∨ MemB b x := by
+  unfold MemB
+  simp only [Array.toList_append, List.mem_append]
+  constructor
+  · rintro ⟨r, hr | hr, h⟩
+    · exact Or.inl ⟨r, hr, h⟩
+    · exact Or.inr ⟨r, hr, h⟩
+  · rintro (⟨r, hr, h⟩ | ⟨r, hr, h⟩)
+    · exact ⟨r, Or.inl hr, h⟩
+    · exact ⟨r, Or.inr hr, h⟩
+
+theorem validB_append (a b : Array ClassBytesRange) (ha : ValidB a) (hb : ValidB b) : ValidB (a ++ b) := by
+  intro r hr
+  simp only [Array.toList_append, List.mem_append] at hr
+  rcases hr with hr | hr
+  · exact ha r hr
+  · exact hb r hr
+
+theorem not_memB_of_isEmpty (b : Array ClassBytesRange) (h : b.isEmpty = true) (x : UInt8) : ¬ MemB b x := by
+  rintro ⟨r, hr, _⟩
+  have hs : b.size = 0 := by simpa [Array.isEmpty] using h
+  have : b.toList = [] := List.eq_nil_of_length_eq_zero (by simpa using hs)
+  rw [this] at hr
+  simp at hr
+
+theorem memU_append (a b : Array ClassUnicodeRange) (x : Char) : MemU (a ++ b) x ↔ MemU a x ∨ MemU b x := by
+  unfold MemU
+  simp only [Array.toList_append, List.mem_append]
+  constructor
+  · rintro ⟨r, hr | hr, h⟩
+    · exact Or.inl ⟨r, hr, h⟩
+    · exact Or.inr ⟨r, hr, h⟩
+  · rintro (⟨r, hr, h⟩ | ⟨r, hr, h⟩)
+    · exact ⟨r, Or.inl hr, h⟩
+    · exact ⟨r, Or.inr hr, h⟩
+
+theorem validU_append (a b : Array ClassUnicodeRange) (ha : ValidU a) (hb : ValidU b) : ValidU (a ++ b) := by
+  intro r hr
+  simp only [Array.toList_append, List.mem_append] at hr
+  rcases hr with hr | hr
+  · exact ha r hr
+  · exact hb r hr
+
+theorem not_memU_of_isEmpty (b : Array ClassUnicodeRange) (h : b.isEmpty = true) (x : Char) : ¬ MemU b x := by
+  rintro ⟨r, hr, _⟩
+  have hs : b.size = 0 := by simpa [Array.isEmpty] using h
+  have : b.toList = [] := List.eq_nil_of_length_eq_zero (by simpa using hs)
+  rw [this] at hr
+  simp at hr
+
+theorem memB_union (a b : IntervalSet ClassBytesRange) (ha : ValidB a.ranges) (hb : ValidB b.ranges) (x : UInt8) :
+    MemB (a.union b).ranges x ↔ MemB a.ranges x ∨ MemB b.ranges x := by
+  unfold IntervalSet.union
+  split
+  · rename_i h
+    simp only [Bool.or_eq_true] at h
+    constructor
+    · exact Or.inl
+    · rintro (h1 | h2)
+      · exact h1
+      · rcases h with h | h
+        · exact absurd h2 (not_memB_of_isEmpty _ h x)
+        · rw [eq_of_beq h]; exact h2
+  · show MemB (IntervalSet.canonicalize (a.ranges ++ b.ranges)) x ↔ _
+    rw [memB_canonicalize _ (validB_append _ _ ha hb), memB_append]
+
+/-- info: 'Leangrep.RegexSyntax.Hir.memB_union' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms memB_union
+
+theorem canonB_union (a b : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (hb : CanonB b.ranges) :
+    CanonB (a.union b).ranges := by
+  unfold IntervalSet.union
+  split
+  · exact ha
+  · exact canonB_canonicalize _ (validB_append _ _ ha.1 hb.1)
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonB_union' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonB_union
+
+theorem memU_union (a b : IntervalSet ClassUnicodeRange) (ha : ValidU a.ranges) (hb : ValidU b.ranges) (x : Char) :
+    MemU (a.union b).ranges x ↔ MemU a.ranges x ∨ MemU b.ranges x := by
+  unfold IntervalSet.union
+  split
+  · rename_i h
+    simp only [Bool.or_eq_true] at h
+    constructor
+    · exact Or.inl
+    · rintro (h1 | h2)
+      · exact h1
+      · rcases h with h | h
+        · exact absurd h2 (not_memU_of_isEmpty _ h x)
+        · rw [eq_of_beq h]; exact h2
+  · show MemU (IntervalSet.canonicalize (a.ranges ++ b.ranges)) x ↔ _
+    rw [memU_canonicalize _ (validU_append _ _ ha hb), memU_append]
+
+/-- info: 'Leangrep.RegexSyntax.Hir.memU_union' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms memU_union
+
+theorem canonU_union (a b : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (hb : CanonU b.ranges) :
+    CanonU (a.union b).ranges := by
+  unfold IntervalSet.union
+  split
+  · exact ha
+  · exact canonU_canonicalize _ (validU_append _ _ ha.1 hb.1)
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonU_union' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonU_union
 
 end Leangrep.RegexSyntax.Hir
