@@ -10265,3 +10265,22 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   (`11adc654a6f7fa391c9f3a51c281f482826c038609ff1a5a622e4840439b495e`); nothing under `Leangrep/` changed, so no benchmark.
 - Stubs: none. Performance notes: unchanged. PLAN.md: P13.23 `[x]`. PORT_MAP.md: no change (no port code).
 - Next: **P13.24** (`.rabinKarp`), then P13.25; P13.28 and P13.29 are also unblocked. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
+
+## Session 176: P13.24 `.rabinKarp`: `find` is the exact span
+
+- **Run first (rule 3):** `lake test -- automata-prefilter` printed `contracts/rabinKarp` (300 needle sets; `find_exact` 657,280 comparisons, 1,744 with the
+  right side true, 0 mismatches; `find_sound_skip` 3,485, 225,827 vacuous, 0 mismatches), `contracts/rabinKarp-noskip` (30 sets; 169,760, 362, 0; 10,492,
+  1,136,084, 0), `automata-prefilter: 82342 passed, 0 failed, 0 skipped`: the counts PLAN.md quotes.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, statement pasted from PLAN.md; guard as Lean printed,
+  `[propext, Classical.choice, Quot.sound]`): `Choice.find_rabinKarp_exact`. No `hsz`. Helpers: `Choice.new_eq_rabinKarp` (`RabinKarp.new needles = some rk`
+  and `skip = Skip.new rk`; the five earlier alternatives never give `.rabinKarp`, private `..._ne_rk` lemmas, as in P13.22), `Choice.find_rabinKarp_eq_some_iff`
+  (`find` is `findAt` on `[span.start, min span.end hay.size)` mapped to a span; the skip branch by `findAtSkip_eq`), private `rabinKarpNew_eq`. The theorem
+  itself: `findAt_spec` with `min (min e n) n = min e n` by `omega`, then the six `IsLeftmostFirst` fields are the six conjuncts (forward by projection;
+  backward builds `m := ⟨id, sp.start, sp.end⟩`). No change needed to `RabinKarp.lean` or `Basic.lean`; the module now imports
+  `LeangrepProofs.AhoCorasick.Packed.RabinKarp`. Module doc comment updated.
+- **The four commands:** `lake build`: `Build completed successfully (428 jobs).` (known `hj` warning only). `lake test`: 74 suite lines, summed
+  732,292 passed, 0 failed, 25,968 skipped (unchanged); `automata-prefilter: 82342 passed, 0 failed, 0 skipped`. `scripts/difftest.sh`:
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`. Binary sha256 unchanged
+  (`11adc654a6f7fa391c9f3a51c281f482826c038609ff1a5a622e4840439b495e`); nothing under `Leangrep/` changed, so no benchmark.
+- Stubs: none. Performance notes: unchanged. PLAN.md: P13.24 `[x]`. PORT_MAP.md: no change (no port code).
+- Next: **P13.25** (`.memmem`), P13.28 and P13.29 are unblocked. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.

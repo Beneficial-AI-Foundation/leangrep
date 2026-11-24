@@ -7277,7 +7277,7 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
 - Done when: `Choice.find_byteSet_exact` is proved as printed, with its axiom guard; the four commands pass; nothing
   under `Leangrep/` changes.
 
-### P13.24 `[ ]` `.rabinKarp`: `find` is the exact span
+### P13.24 `[x]` `.rabinKarp`: `find` is the exact span
 - Depends on: P13.13, P13.4 (`findAt_spec`), P13.7 (`findAtSkip_eq`, `Skip.new_wf`); P13.8 is done, so `find` runs
   `findAtSkip` when the table exists and `findAt` otherwise.
 - `.rabinKarp rk skip` is built by `rabinKarpNew`: `RabinKarp.new needles = some rk` and `skip = Skip.new rk`.
