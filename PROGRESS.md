@@ -10638,3 +10638,23 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   None slower (the first gate: +1.8% at worst).
 - Next: P13.35 to P13.39 in file order, P13.41 and then P13.42 to P13.44, P13.21 last. P13.33, P13.34 and P13.40 wait for Q-28; P13.26 and P13.27 for
   Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26. Waiting on the user: **Q-26**, **Q-27**, **Q-21**, **Q-28**.
+
+## Session 185: P13.35 `canonB_ext` and `canonU_ext_of_no_gapPair`: the canonical form is unique
+
+- Task: P13.35 (starting commit `20abe35`). Nothing under `Leangrep/` or `Tests/` changed; the binary's sha256 is still `99acfb1d...`; no benchmark gate.
+- Run first (rule 3): `lake test -- syntax-interval`: `[bytes] canonB_ext: 8000 runs, 0 failures`, `canonB_ext (same members): 4432 runs, 0 failures`,
+  `[scalar values] canonU_ext_of_no_gapPair (same members): 2371 runs, 0 failures`, `canonU_ext without the hypothesis ...: 3004 runs, 1 failures` (expected),
+  `syntax-interval: 7166 passed, 0 failed, 0 skipped` (the four `canonU_ext counterexample` checks print only on failure and are inside that count).
+- Proved, in `LeangrepProofs/RegexSyntax/Hir/Interval.lean`, as printed: `canonB_ext` (axioms printed: `[propext, Quot.sound]`) and
+  `canonU_ext_of_no_gapPair` (`[propext, Classical.choice, Quot.sound]`), each with its guard.
+- The proof is not the plan's induction on arrays but one generic list lemma. The ranges become lists of pairs of naturals (`pairsB`, `pairsU`);
+  `CL ok l` says each pair is in order and each adjacent pair satisfies `ok`; `CL_ext` is the uniqueness, by induction on the first list, generic in
+  `ok` (bytes: `e + 1 < s`; scalar values: `okU`, which also excludes `D7FF`, `E000`, which is where `¬ GapPair` enters) and in the set `D` of values
+  (`x < 256`; `ValidN`). It needs a witness (`hw`: a value of `D` above the shorter head's end, at most the longer's, below the next start; for bytes
+  `e + 1`, for scalar values `e + 1` or `E000` when `e = D7FF`). Helpers: `CL_valid`, `CL_tail`, `CL_gt`, `MemL_cons_iff`, `CL_end_le`, `CL_of_index`,
+  `CL_pairsB`, `CL_pairsU`, `memL_pairsB`, `memL_pairsU`. The module doc comment is updated.
+- After: `lake build` 432 jobs, one `warning:` (the known `hj`); `lake test` 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped;
+  `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`; `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none. PLAN.md: P13.35 `[x]`. PORT_MAP.md: unchanged (the interval row is still `done`; P13.33 to P13.40 are named there).
+- Next: P13.36 (`push`), then P13.37 to P13.39, P13.41 to P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27,
+  P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.

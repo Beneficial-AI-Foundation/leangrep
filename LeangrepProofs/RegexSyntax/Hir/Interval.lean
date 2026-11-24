@@ -16,7 +16,10 @@ rg 15.2.0 does the same, DECISIONS.md A-25, Q-23) and its corollary `memU_negate
 Helpers the tasks after P13.16 use: `negate_ranges_toList` (the ranges `negate` builds, as a list),
 `gaps_iff` (its combinatorial core, on naturals), `memB_iff`/`memU_iff` and `validB_iff`/`validU_iff`
 (the indexed forms), `canonB_lt`/`canonU_lt` (a canonical array's ranges are ordered), the
-`LawfulBEq` instances of the two range types, and for one pair of byte ranges `create_B`,
+`LawfulBEq` instances of the two range types, `canonB_ext` (the canonical form is unique: same
+members, same array) and its scalar-value twin `canonU_ext_of_no_gapPair` (false without `¬ GapPair`:
+`[0, D7FF] [E000, 10FFFF]` and `[0, 10FFFF]` are both canonical with the same members; the proof goes through
+the list lemma `CL_ext`, generic in the adjacency condition and the set of values), and for one pair of byte ranges `create_B`,
 `isContiguous_B`, `isIntersectionEmpty_B`, `union_B_none`, `union_B_some`, `intersect_B_none`, `intersect_B_some` and the five
 cases of `difference_B_*`.
 -/
@@ -774,5 +777,298 @@ theorem memU_negate_of_no_gapPair (a : IntervalSet ClassUnicodeRange) (ha : Cano
     (x : Char) : MemU a.negate.ranges x ↔ ¬ MemU a.ranges x := by
   rw [memU_negate a ha x]
   simp [hg]
+
+
+/-! ### Uniqueness of the canonical form (P13.35)
+
+The arrays become lists of pairs of naturals. `CL ok l` says the pairs are in order and each adjacent
+pair satisfies `ok` (for bytes, "not adjacent"; for scalar values also "not the pair across the
+surrogate gap"). `D` is the set of values the type has. -/
+
+/-- Some pair of `l` holds `x`. -/
+def MemL (l : List (Nat × Nat)) (x : Nat) : Prop := ∃ p, p ∈ l ∧ p.1 ≤ x ∧ x ≤ p.2
+
+def CL (ok : Nat → Nat → Prop) : List (Nat × Nat) → Prop
+  | [] => True
+  | [p] => p.1 ≤ p.2
+  | p :: q :: t => p.1 ≤ p.2 ∧ ok p.2 q.1 ∧ CL ok (q :: t)
+
+theorem CL_valid {ok : Nat → Nat → Prop} {p : Nat × Nat} {t} (h : CL ok (p :: t)) : p.1 ≤ p.2 := by
+  cases t with
+  | nil => exact h
+  | cons q t => exact h.1
+
+theorem CL_tail {ok : Nat → Nat → Prop} {p : Nat × Nat} {t} (h : CL ok (p :: t)) : CL ok t := by
+  cases t with
+  | nil => trivial
+  | cons q t => exact h.2.2
+
+theorem CL_gt {ok : Nat → Nat → Prop} (hok : ∀ e s, ok e s → e + 1 < s) :
+    ∀ (t : List (Nat × Nat)) (p : Nat × Nat), CL ok (p :: t) → ∀ q ∈ t, p.2 + 1 < q.1 := by
+  intro t
+  induction t with
+  | nil => intro p _ q hq; simp at hq
+  | cons q0 t ih =>
+    intro p h q hq
+    have h1 := hok _ _ h.2.1
+    have hq0 := CL_valid h.2.2
+    rcases List.mem_cons.mp hq with rfl | hq
+    · exact h1
+    · have := ih q0 h.2.2 q hq; omega
+
+theorem MemL_cons_iff (p : Nat × Nat) (t : List (Nat × Nat)) (x : Nat) :
+    MemL (p :: t) x ↔ (p.1 ≤ x ∧ x ≤ p.2) ∨ MemL t x := by
+  unfold MemL
+  constructor
+  · rintro ⟨r, hr, h⟩
+    rcases List.mem_cons.mp hr with rfl | hr
+    · exact Or.inl h
+    · exact Or.inr ⟨r, hr, h⟩
+  · rintro (h | ⟨r, hr, h⟩)
+    · exact ⟨p, List.mem_cons_self, h⟩
+    · exact ⟨r, List.mem_cons_of_mem _ hr, h⟩
+
+theorem CL_end_le {ok : Nat → Nat → Prop} {D : Nat → Prop} (hok : ∀ e s, ok e s → e + 1 < s)
+    (hw : ∀ e e' s, D e → D e' → D s → ok e s → e < e' → ∃ w, D w ∧ e < w ∧ w ≤ e' ∧ w < s)
+    (hw0 : ∀ e e', D e → D e' → e < e' → ∃ w, D w ∧ e < w ∧ w ≤ e')
+    (p p' : Nat × Nat) (t t' : List (Nat × Nat)) (h' : CL ok (p' :: t'))
+    (hD : ∀ q ∈ p :: t, D q.1 ∧ D q.2) (hD' : ∀ q ∈ p' :: t', D q.1 ∧ D q.2)
+    (hm : ∀ x, D x → (MemL (p :: t) x ↔ MemL (p' :: t') x)) (hs : p.1 = p'.1) : p.2 ≤ p'.2 := by
+  refine Nat.le_of_not_lt fun hlt => ?_
+  have hp' := CL_valid h'
+  have hpD := hD p List.mem_cons_self
+  have hpD' := hD' p' List.mem_cons_self
+  -- a witness above `p'.2`, at most `p.2`, below every start of `t'`
+  have : ∃ w, D w ∧ p'.2 < w ∧ w ≤ p.2 ∧ ∀ q ∈ t', w < q.1 := by
+    cases t' with
+    | nil =>
+      obtain ⟨w, h1, h2, h3⟩ := hw0 _ _ hpD'.2 hpD.2 hlt
+      exact ⟨w, h1, h2, h3, by simp⟩
+    | cons q t'' =>
+      have hq := hD' q (List.mem_cons_of_mem _ List.mem_cons_self)
+      obtain ⟨w, h1, h2, h3, h4⟩ := hw _ _ _ hpD'.2 hpD.2 hq.1 h'.2.1 hlt
+      refine ⟨w, h1, h2, h3, ?_⟩
+      intro r hr
+      rcases List.mem_cons.mp hr with rfl | hr
+      · exact h4
+      · have := CL_gt hok t'' q h'.2.2 r hr
+        have := CL_valid h'.2.2
+        omega
+  obtain ⟨w, hwD, hw1, hw2, hw3⟩ := this
+  have hmem : MemL (p :: t) w := (MemL_cons_iff _ _ _).mpr (Or.inl ⟨by omega, hw2⟩)
+  obtain ⟨r, hr, hr1, hr2⟩ := (hm w hwD).mp hmem
+  rcases List.mem_cons.mp hr with rfl | hr
+  · omega
+  · have := hw3 r hr; omega
+
+theorem CL_ext {ok : Nat → Nat → Prop} {D : Nat → Prop} (hok : ∀ e s, ok e s → e + 1 < s)
+    (hw : ∀ e e' s, D e → D e' → D s → ok e s → e < e' → ∃ w, D w ∧ e < w ∧ w ≤ e' ∧ w < s)
+    (hw0 : ∀ e e', D e → D e' → e < e' → ∃ w, D w ∧ e < w ∧ w ≤ e') :
+    ∀ (l l' : List (Nat × Nat)), CL ok l → CL ok l' → (∀ q ∈ l, D q.1 ∧ D q.2) →
+      (∀ q ∈ l', D q.1 ∧ D q.2) → (∀ x, D x → (MemL l x ↔ MemL l' x)) → l = l' := by
+  intro l
+  induction l with
+  | nil =>
+    intro l' _ h' _ hD' hm
+    cases l' with
+    | nil => rfl
+    | cons p' t' =>
+      have hp := hD' p' List.mem_cons_self
+      have := (hm _ hp.1).mpr ((MemL_cons_iff _ _ _).mpr (Or.inl ⟨Nat.le_refl _, CL_valid h'⟩))
+      obtain ⟨r, hr, _⟩ := this
+      simp at hr
+  | cons p t ih =>
+    intro l' h h' hD hD' hm
+    cases l' with
+    | nil =>
+      have hp := hD p List.mem_cons_self
+      have := (hm _ hp.1).mp ((MemL_cons_iff _ _ _).mpr (Or.inl ⟨Nat.le_refl _, CL_valid h⟩))
+      obtain ⟨r, hr, _⟩ := this
+      simp at hr
+    | cons p' t' =>
+      have hp := CL_valid h
+      have hp' := CL_valid h'
+      have hpD := hD p List.mem_cons_self
+      have hpD' := hD' p' List.mem_cons_self
+      -- the first member is the first start
+      have lower : ∀ (p : Nat × Nat) (t : List (Nat × Nat)), CL ok (p :: t) → ∀ x,
+          MemL (p :: t) x → p.1 ≤ x := by
+        intro p t h x hx
+        obtain ⟨r, hr, hr1, _⟩ := hx
+        have := CL_valid h
+        rcases List.mem_cons.mp hr with rfl | hr
+        · exact hr1
+        · have := CL_gt hok t p h r hr; omega
+      have e1 : p.1 = p'.1 := by
+        have a1 := lower p' t' h' p.1
+          ((hm _ hpD.1).mp ((MemL_cons_iff _ _ _).mpr (Or.inl ⟨Nat.le_refl _, hp⟩)))
+        have a2 := lower p t h p'.1
+          ((hm _ hpD'.1).mpr ((MemL_cons_iff _ _ _).mpr (Or.inl ⟨Nat.le_refl _, hp'⟩)))
+        omega
+      have e2 : p.2 = p'.2 := by
+        have a1 := CL_end_le hok hw hw0 p p' t t' h' hD hD' hm e1
+        have a2 := CL_end_le hok hw hw0 p' p t' t h hD' hD (fun x hx => (hm x hx).symm) e1.symm
+        omega
+      have hpp : p = p' := Prod.ext e1 e2
+      subst hpp
+      -- the tails have the same members
+      have key : ∀ (t : List (Nat × Nat)), CL ok (p :: t) → ∀ x,
+          MemL t x ↔ MemL (p :: t) x ∧ ¬ (p.1 ≤ x ∧ x ≤ p.2) := by
+        intro t h x
+        rw [MemL_cons_iff]
+        constructor
+        · intro hx
+          refine ⟨Or.inr hx, ?_⟩
+          obtain ⟨r, hr, hr1, _⟩ := hx
+          have := CL_gt hok t p h r hr
+          omega
+        · rintro ⟨h1 | h1, h2⟩
+          · exact absurd h1 h2
+          · exact h1
+      rw [ih t' (CL_tail h) (CL_tail h') (fun q hq => hD q (List.mem_cons_of_mem _ hq))
+        (fun q hq => hD' q (List.mem_cons_of_mem _ hq)) ?_]
+      intro x hx
+      rw [key t h x, key t' h' x, hm x hx]
+
+theorem CL_of_index (ok : Nat → Nat → Prop) (l : List (Nat × Nat))
+    (h1 : ∀ i (hi : i < l.length), l[i].1 ≤ l[i].2)
+    (h2 : ∀ i (hi : i + 1 < l.length), ok l[i].2 (l[i + 1]'hi).1) : CL ok l := by
+  induction l with
+  | nil => trivial
+  | cons p t ih =>
+    cases t with
+    | nil => exact h1 0 (by simp)
+    | cons q t =>
+      refine ⟨h1 0 (by simp), h2 0 (by simp), ih ?_ ?_⟩
+      · intro i hi; exact h1 (i + 1) (by simpa using hi)
+      · intro i hi; exact h2 (i + 1) (by simpa using hi)
+
+/-- The ranges of a byte array as pairs of naturals. -/
+def pairsB (a : Array ClassBytesRange) : List (Nat × Nat) :=
+  a.toList.map fun r => (r.start.toNat, r.end.toNat)
+
+def pairsU (a : Array ClassUnicodeRange) : List (Nat × Nat) :=
+  a.toList.map fun r => (r.start.toNat, r.end.toNat)
+
+theorem CL_pairsB (a : Array ClassBytesRange) (h : CanonB a) :
+    CL (fun e s => e + 1 < s) (pairsB a) := by
+  apply CL_of_index
+  · intro i hi
+    have hi' : i < a.size := by simpa [pairsB] using hi
+    have := (validB_iff a).mp h.1 i hi'
+    rw [getB a i hi'] at this
+    simpa [pairsB, UInt8.le_iff_toNat_le] using this
+  · intro i hi
+    have hi' : i + 1 < a.size := by simpa [pairsB] using hi
+    have := h.2 i hi'
+    rw [getB a i (by omega), getB a (i + 1) hi'] at this
+    simpa [pairsB] using this
+
+theorem memL_pairsB (a : Array ClassBytesRange) (u : UInt8) : MemL (pairsB a) u.toNat ↔ MemB a u := by
+  unfold MemL MemB pairsB
+  constructor
+  · rintro ⟨p, hp, h1, h2⟩
+    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hp
+    exact ⟨r, hr, by simpa [UInt8.le_iff_toNat_le] using h1, by simpa [UInt8.le_iff_toNat_le] using h2⟩
+  · rintro ⟨r, hr, h1, h2⟩
+    exact ⟨_, List.mem_map_of_mem hr, by simpa [UInt8.le_iff_toNat_le] using h1,
+      by simpa [UInt8.le_iff_toNat_le] using h2⟩
+
+/-- The canonical form is unique: this is what turns "same members" into "same array". -/
+theorem canonB_ext (a b : Array ClassBytesRange) (ha : CanonB a) (hb : CanonB b)
+    (h : ∀ x, MemB a x ↔ MemB b x) : a = b := by
+  have hD : ∀ c : Array ClassBytesRange, ∀ q ∈ pairsB c, q.1 < 256 ∧ q.2 < 256 := by
+    intro c q hq
+    obtain ⟨r, _, rfl⟩ := List.mem_map.mp hq
+    exact ⟨r.start.toNat_lt, r.end.toNat_lt⟩
+  have key := CL_ext (ok := fun e s => e + 1 < s) (D := fun x => x < 256) (fun _ _ h => h)
+    (fun e e' s he he' hs hok hlt => ⟨e + 1, by omega, by omega, by omega, by omega⟩)
+    (fun e e' he he' hlt => ⟨e + 1, by omega, by omega, by omega⟩)
+    (pairsB a) (pairsB b) (CL_pairsB a ha) (CL_pairsB b hb) (hD a) (hD b) (by
+      intro x hx
+      have e1 : (UInt8.ofNat x).toNat = x := by simp; omega
+      rw [← e1, memL_pairsB, memL_pairsB]
+      exact h _)
+  have hinj : Function.Injective fun r : ClassBytesRange => (r.start.toNat, r.end.toNat) := by
+    intro r r' hr
+    cases r; cases r'
+    simp only [Prod.mk.injEq] at hr
+    obtain ⟨h1, h2⟩ := hr
+    simp only [UInt8.toNat_inj] at h1 h2
+    subst h1; subst h2; rfl
+  exact Array.toList_inj.mp ((List.map_inj_right (fun x y h => hinj h)).mp key)
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonB_ext' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms canonB_ext
+
+/-- The values a `Char` can have, as naturals. -/
+def ValidN (x : Nat) : Prop := x < 0xD800 ∨ (0xDFFF < x ∧ x < 0x110000)
+
+/-- Adjacent pairs of a canonical scalar-value array with no `GapPair`: not adjacent as `u32`s, and not
+the pair `..D7FF`, `E000..`. -/
+def okU (e s : Nat) : Prop := e + 1 < s ∧ ¬ (e = 0xD7FF ∧ s = 0xE000)
+
+theorem CL_pairsU (a : Array ClassUnicodeRange) (h : CanonU a) (hg : ¬ GapPair a) :
+    CL okU (pairsU a) := by
+  apply CL_of_index
+  · intro i hi
+    have hi' : i < a.size := by simpa [pairsU] using hi
+    have := (validU_iff a).mp h.1 i hi'
+    rw [getB a i hi', char_le_iff] at this
+    simpa [pairsU] using this
+  · intro i hi
+    have hi' : i + 1 < a.size := by simpa [pairsU] using hi
+    have h1 := h.2 i hi'
+    have h2 : ¬ (a[i]!.end.toNat = 0xD7FF ∧ a[i + 1]!.start.toNat = 0xE000) :=
+      fun hh => hg ⟨i, hi', hh.1, hh.2⟩
+    rw [getB a i (by omega), getB a (i + 1) hi'] at h1 h2
+    exact ⟨by simpa [pairsU] using h1, by simpa [pairsU] using h2⟩
+
+theorem memL_pairsU (a : Array ClassUnicodeRange) (c : Char) : MemL (pairsU a) c.toNat ↔ MemU a c := by
+  unfold MemL MemU pairsU
+  constructor
+  · rintro ⟨p, hp, h1, h2⟩
+    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hp
+    exact ⟨r, hr, (char_le_iff _ _).mpr h1, (char_le_iff _ _).mpr h2⟩
+  · rintro ⟨r, hr, h1, h2⟩
+    exact ⟨_, List.mem_map_of_mem hr, (char_le_iff _ _).mp h1, (char_le_iff _ _).mp h2⟩
+
+theorem canonU_ext_of_no_gapPair (a b : Array ClassUnicodeRange) (ha : CanonU a) (hb : CanonU b)
+    (hga : ¬ GapPair a) (hgb : ¬ GapPair b) (h : ∀ x, MemU a x ↔ MemU b x) : a = b := by
+  have hD : ∀ c : Array ClassUnicodeRange, ∀ q ∈ pairsU c, ValidN q.1 ∧ ValidN q.2 := by
+    intro c q hq
+    obtain ⟨r, _, rfl⟩ := List.mem_map.mp hq
+    exact ⟨char_valid r.start, char_valid r.end⟩
+  have key := CL_ext (ok := okU) (D := ValidN) (fun _ _ h => h.1)
+    (by
+      intro e e' s he he' hs hok hlt
+      unfold ValidN at he he' hs; unfold okU at hok
+      by_cases hd : e = 0xD7FF
+      · refine ⟨0xE000, ?_, ?_, ?_, ?_⟩ <;> (try unfold ValidN) <;> omega
+      · refine ⟨e + 1, ?_, ?_, ?_, ?_⟩ <;> (try unfold ValidN) <;> omega)
+    (by
+      intro e e' he he' hlt
+      unfold ValidN at he he'
+      by_cases hd : e = 0xD7FF
+      · refine ⟨0xE000, ?_, ?_, ?_⟩ <;> (try unfold ValidN) <;> omega
+      · refine ⟨e + 1, ?_, ?_, ?_⟩ <;> (try unfold ValidN) <;> omega)
+    (pairsU a) (pairsU b) (CL_pairsU a ha hga) (CL_pairsU b hb hgb) (hD a) (hD b) (by
+      intro x hx
+      rw [← char_toNat_ofNat x hx, memL_pairsU, memL_pairsU]
+      exact h _)
+  have hinj : Function.Injective fun r : ClassUnicodeRange => (r.start.toNat, r.end.toNat) := by
+    intro r r' hr
+    cases r; cases r'
+    simp only [Prod.mk.injEq] at hr
+    obtain ⟨h1, h2⟩ := hr
+    have e1 := Char.ext (UInt32.toNat_inj.mp h1)
+    have e2 := Char.ext (UInt32.toNat_inj.mp h2)
+    subst e1; subst e2; rfl
+  exact Array.toList_inj.mp ((List.map_inj_right (fun x y h => hinj h)).mp key)
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonU_ext_of_no_gapPair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonU_ext_of_no_gapPair
 
 end Leangrep.RegexSyntax.Hir

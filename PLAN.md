@@ -8930,7 +8930,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when: the four theorems are proved as printed, each with its axiom guard; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); nothing under
   `Leangrep/` changes.
 
-### P13.35 `[ ]` `canonB_ext`: the canonical form is unique (and its scalar-value twin, which needs `¬ GapPair`)
+### P13.35 `[x]` `canonB_ext`: the canonical form is unique (and its scalar-value twin, which needs `¬ GapPair`)
 - Depends on: P13.16 (the definitions, `memB_iff`, `canonB_lt`); independent of P13.33 and P13.34.
 - Written in session 184. `canonB_ext` is P13.16's printed statement: two canonical arrays with the same members are the
   same array, which is what turns "same members" into "same array" in later proofs. **The scalar-value twin is false as
