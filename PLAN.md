@@ -6164,7 +6164,12 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   suite `memchr`'s `libcDifferential` (9,275,616 comparisons, 0 mismatches). No theorem of `LeangrepProofs` changed (`git diff --stat` empty).
   `one_miss` 19 to 10 ms (best of five).
 
-### P13.12b `[ ]` SIMD for `memchr2`, `memchr3`, `memrchr2` and `memrchr3`: measure first, drop if no case gains
+### P13.12b `[x]` SIMD for `memchr2`, `memchr3`, `memrchr2` and `memrchr3`: measure first, drop if no case gains
+- **Dropped, no case gains** (session 197; PROGRESS.md has the numbers in full). Step 1: nothing the binary runs reaches
+  `Accel.findRev` (`memrchr2` and `memrchr3` are not in the binary: `nm` has no such symbol); step 2: none of the 47 cases of
+  `scripts/bench.sh` calls `memchr2` or `memchr3` even once (gdb breakpoint counts: 0 hits in every case; the profile has 0 samples
+  in either, against the 10% threshold), so no case can gain. No C was written; nothing under `Leangrep/`, `c/`, `lakefile.lean`,
+  `LeangrepProofs/` or `Tests/` changed.
 - Depends on: P13.12 (this task extends the C file P13.12 adds, its `@[extern]` conventions, its differential check in suite
   `memchr` and its gate; read P13.12's PROGRESS.md entry first). Written in session 195 from the user's answer to Q-21
   (DECISIONS.md A-26: SIMD is allowed for the six functions, and no theorem may break). **The user's permission is not a

@@ -11024,3 +11024,52 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   `memchr.rs` row; PLAN.md's P13.12 is `[x]` with a "Done in session 196" bullet; the Performance note "Byte-at-a-time memchr" says it is done for the two functions. No other text or "done when" changed.
 - Stubs: none. Performance notes: the memchr note updated (above). Not changed: `memchr2`, `memchr3`, `memrchr2`, `memrchr3` (P13.12b).
 - Next: P13.12b (it extends this file and this differential check), then P13.18b, P13.19, P13.20 (then P13.15); P13.26 and P13.27; P13.33, then P13.34 and P13.40.
+
+## Session 197: P13.12b SIMD for `memchr2`, `memchr3`, `memrchr2` and `memrchr3`: dropped, no case gains
+
+- Task: P13.12b (starting commit `b024fb2`), one session. Outcome: **Dropped** (PLAN.md's "Dropped": step 2 shows no case can gain). Steps 3 to 6 were not run, as the entry says
+  ("If no case spends at least 10% of its samples in them, stop here"). **Nothing under `Leangrep/`, `c/`, `lakefile.lean`, `LeangrepProofs/` or `Tests/` changed**; the tree differs from `b024fb2` in
+  `PLAN.md` and `PROGRESS.md` only. Base binary `leangrep-b024fb2`, sha256 `fa6eed76ada3bc5e72a1a27071d50c54f413ffcc7bd971948d3abe3ee270a16e` (equal to `.lake/build/bin/leangrep`, checked), used for
+  every measurement below. Scripts and raw outputs (outside the repository): `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.12b/` (`profile-all.txt`, `count-calls.sh`, `cases.inc`, `call-counts.txt`).
+  The machine is x86_64 (`uname -m`); `uptime` before the profiles 10:03:38, load average 1.29, 2.22, 2.32 (no timing was taken: nothing here is a benchmark).
+- **Step 1, which production paths reach the four** (`grep -rnE "memr?chr[23]\b" Leangrep --include='*.lean'`, then the importers):
+  - `memchr2` and `memchr3`: `Choice.find` in `RegexAutomata/Util/Prefilter.lean` (chosen by `memchr2New` and `memchr3New` when the needles are two or three single bytes) and `Accel.findFwd`.
+  - `memrchr2` and `memrchr3`: only `Accel.findRev` in `RegexAutomata/Dfa/Accel.lean`. `Dfa/Accel.lean` is imported by `Dfa/Dense.lean` and `Dfa/Search.lean`; the only importer of those that the
+    binary links is `Bstr/Unicode/Grapheme.lean` (the grapheme-break DFA, called by `Printer/Standard.lean`'s `--max-columns-preview` path, `writeExceededLine`) and `Dfa/Search.lean`'s forward search
+    (`nm` shows `Dfa_Accel_findFwd` in the binary). `Meta/Strategy.lean` imports `Hybrid.Regex` and `PikeVM`, not `Dfa.*`, and `Hybrid/Search.lean` only names `Dfa/Search.lean` in comments.
+    `nm .../leangrep-b024fb2 | grep -i memrchr2` and `memrchr3` find **no symbol**: the compiler dropped both, and `findRev` is not linked. So `memrchr2` and `memrchr3` are reached by tests only,
+    and are out of this task (entry step 1).
+- **Step 2, which benchmark cases reach `memchr2` and `memchr3`.** Two measurements, both on the base binary, all 47 cases of `scripts/bench.sh` (`-j1 --no-mmap`, the bench's own arguments and
+  working directories):
+  1. The CPU profile of every case (`LEANGREP=... scripts/bench.sh -n 1 -t 300 -p`, one run each, output `profile-all.txt`; every case `ok`, exit 0), then
+     `jeprof --text --cum --focus='Memchr_memchr[23]|Memchr_memrchr[23]' BIN CASE.1.prof` on each profile: **no samples under either function in any case** (the check works: the same command with
+     `--focus='leangrep_memchr|memchr'` on `one_miss` shows its one sample under `leangrep_memchr`). Frames the profile does show under `Choice_find` are `RabinKarp.findSkipFrom` (the packed
+     multi-needle prefilter, in `one_alternate`, `tree_alternates` and `one_needles_long`), not `memchr2` or `memchr3`.
+  2. Because a case of 5 to 30 ms gives 5 to 30 samples, which could miss a short call, the exact count: each case run under gdb with breakpoints on `lp_leangrep_Leangrep_Memchr_memchr2` and
+     `lp_leangrep_Leangrep_Memchr_memchr3` (and the two C functions as a control), hit counts read from `info breakpoints` (`count-calls.sh`, `call-counts.txt`). **`memchr2` and `memchr3`: 0 calls in
+     every one of the 47 cases.** Control: `leangrep_memchr` and `leangrep_memrchr` are hit in 44 and 37 of the 47 (`memchr`: all but the three `start_*`; `memrchr`: also not in `tree_files*`, `walk_*`, `one_multiline`), e.g.
+     `one_miss` 15,092 and 240; and the harness does see the two functions when a pattern reaches them: `leangrep -c 'Q|Z' one.txt` gives `memchr2` 4,820 hits, `'Q|Z|J'` gives `memchr3` 7,207, `'[QZ]'`
+     gives `memchr2` 4,820.
+
+  | case | samples | share in the four | calls to `memchr2` / `memchr3` |
+  |---|---:|---:|---|
+  | tree_files 13, tree_files_pipe 14, tree_literal 38, tree_literal_pipe 36, tree_literal_casei 46, tree_re_literal_suffix 49, tree_word 38, tree_unicode_greek 71, tree_unicode_word 48, tree_no_literal 131, tree_alternates 46, tree_alternates_casei 70, tree_type 33 | as listed | 0 of each (0%) | 0 / 0 |
+  | one_literal 5, one_literal_casei 17, one_literal_word 11, one_alternate 20, one_surrounding_words 24, one_no_literal 103, one_dense 30, one_invert 807, one_every_line 687, one_only_matching 45, one_multiline 15, one_miss 5, one_only_matching_count 14, one_dense_captures 162, one_alternate_casei 39, one_needles_dense 58, one_needles_long 84, one_unicode_boundary 637 | as listed | 0 of each (0%) | 0 / 0 |
+  | start_literal 1, start_unicode 57, start_unicode_casei 59, ml_dense_1m 73, ml_dense_4m 285, out_invert_2m 62, out_invert_8m 584, json_invert_2m 208, json_invert_8m 2035 | as listed | 0 of each (0%) | 0 / 0 |
+  | walk_many_roots 14, walk_ignore_rules 2933, walk_ignore_strategies 16, walk_ignore_suffix 18, compile_words_100 3, compile_words_1k 18, compile_words_10k 106 | as listed | 0 of each (0%) | 0 / 0 |
+
+  Why: the benchmark patterns are one literal (`memchr`, now libc), four literals (Rabin-Karp), word lists, classes of many bytes, or `\w` runs; none gives a prefilter of two or three single bytes
+  (`Q|Z`, `[QZ]`, `-e x -e y` with one-byte needles would). `memrchr2` and `memrchr3` are not even in the binary.
+- **Decision (the entry's threshold)**: 0% of the samples (0 calls) is under 10% in every case, so no case can gain from SIMD for these functions: **dropped, no C written**. Steps 3 to 6 (prototype,
+  differential test, gate) were not started: there is no prototype timing and no gate run to record, and `Memchr.memchr2`, `memchr3`, `memrchr2`, `memrchr3` keep their plain Lean definitions (still byte
+  loops, with the `ponytail:` comment in `Leangrep/Memchr.lean` that names P13.12b; it still says what is true: P13.12b measured and no case needs them). Not measured, on purpose: how a pattern like
+  `Q|Z` (which does reach `memchr2`) would time against a C version. If a future benchmark case adds such a pattern, the entry's steps 3 to 6 are the way to re-open the question (a new task: this one is closed).
+- The user's condition (A-26) holds trivially: no change under `LeangrepProofs`, `LeangrepProofs.lean` or `Leangrep/` (`git diff --stat HEAD -- LeangrepProofs LeangrepProofs.lean Leangrep c lakefile.lean Tests`
+  is empty before the two document edits).
+- Checks (run at the end of the session, tree = `b024fb2` plus the two documents): `lake build` "Build completed successfully (436 jobs)" with the one known warning (`hj` of `RabinKarp`);
+  `lake test` 74 summary lines, summed **732,386 passed, 0 failed, 25,968 skipped** (as before the task), `memchr: 193550 passed, 0 failed, 0 skipped`; `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2806 passed, 0 failed`; `scripts/lint.sh`: `lint: ok`. No benchmark was run (no port change: rule 7 does not apply).
+- Documents: PLAN.md's P13.12b is `[x]` with the "Dropped, no case gains" bullet and these numbers in short. PORT_MAP.md was **not** edited (a Dropped task edits PLAN.md and PROGRESS.md only): its
+  `memchr.rs` row still says the four "stay Lean loops (P13.12b)", which is true.
+- Stubs: none. Performance notes: unchanged ("Byte-at-a-time memchr" already says the four are Lean loops; no benchmark case reaches `memchr2` or `memchr3`, and `memrchr2` and `memrchr3` are not linked).
+- Next: P13.18b, P13.19, P13.20 (then P13.15); P13.26 and P13.27; P13.33, then P13.34 and P13.40. Nothing waits for the user.
