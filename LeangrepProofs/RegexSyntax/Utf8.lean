@@ -2,7 +2,7 @@ import Leangrep.RegexSyntax.Utf8
 import LeangrepProofs.RegexSyntax.Hir.Interval
 
 /-!
-# Proofs about `Leangrep/RegexSyntax/Utf8.lean` (PLAN.md P13.42)
+# Proofs about `Leangrep/RegexSyntax/Utf8.lean` (PLAN.md P13.42, P13.43)
 
 `Utf8Sequences.new lo hi` turns a range of scalar values into byte-range sequences. `Utf8Compiler.add` (the
 forward NFA compiler) needs them in an order where each sequence differs from the previous at its first
@@ -26,6 +26,13 @@ mask facts of `splitContinuation` are copied here from the port, where they are 
 leaf; `next_spec` (by `next.induct`) says what that does to the points of the stack, and `go_spec` (by
 `toArray.go.induct`) that `toArray` collects leaf ranges in order, covering every scalar value of the stack.
 The mask facts are proved by hand, so no guard lists an axiom beyond the three.
+
+P13.43 adds the language of the sequences: `toArray_accepts_iff` (the sequences of `new lo hi` accept
+exactly the encodings of the scalar values of `[lo, hi]`, whole strings only) and `byte_covered` (every byte of
+such an encoding lies in a byte range of some sequence). The leaf ranges of `toArray_spec` do the work: for a
+leaf `[a, b]`, `leaf_fwd` says the encodings of the numbers between `a` and `b` have bytes between those of
+`a` and of `b`, `leaf_bwd` (by `leaf_bwd2` to `leaf_bwd4` and `digits2` to `digits4`, which build the number
+from the bytes) the converse, and `leaf_lang` puts them together with `leaf_spans` and `matches_iff`.
 -/
 
 namespace Leangrep.RegexSyntax.Utf8
@@ -1282,5 +1289,259 @@ theorem toArray_ordered (lo hi : Char) : Ordered (Utf8Sequences.new lo hi).toArr
 /-- info: 'Leangrep.RegexSyntax.Utf8.toArray_ordered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms toArray_ordered
+
+/-! ### The language of a leaf -/
+
+/-- Bytes of encodings between those of `a` and `b`: every `v` in `[a, b]` of a leaf. -/
+theorem leaf_fwd (a b v : Nat) (h : LeafN a b) (hav : a ≤ v) (hvb : v ≤ b) :
+    (encN v).length = (encN a).length ∧ (encN b).length = (encN a).length ∧
+      ∀ j, j < (encN a).length → (encN a)[j]! ≤ (encN v)[j]! ∧ (encN v)[j]! ≤ (encN b)[j]! := by
+  obtain ⟨hab, hb, hsur, l1, l2, l3, hc⟩ := h
+  by_cases h127 : b ≤ 127
+  · rw [encN_1 a (by omega), encN_1 v (by omega), encN_1 b h127]
+    refine ⟨by simp, by simp, ?_⟩
+    intro j hj
+    obtain rfl : j = 0 := by simp at hj; omega
+    simp; omega
+  obtain ⟨c1, c2, c3⟩ := hc.resolve_left h127
+  by_cases hb2 : b ≤ 2047
+  · rw [encN_2 a (by omega) (by omega), encN_2 v (by omega) (by omega), encN_2 b (by omega) hb2]
+    refine ⟨by simp, by simp, ?_⟩
+    intro j hj
+    simp at hj
+    rcases (by omega : j = 0 ∨ j = 1) with rfl | rfl <;> simp <;> omega
+  by_cases hb3 : b ≤ 65535
+  · rw [encN_3 a (by omega) (by omega), encN_3 v (by omega) (by omega), encN_3 b (by omega) hb3]
+    refine ⟨by simp, by simp, ?_⟩
+    intro j hj
+    simp at hj
+    rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl <;> simp <;> omega
+  · rw [encN_4 a (by omega), encN_4 v (by omega), encN_4 b (by omega)]
+    refine ⟨by simp, by simp, ?_⟩
+    intro j hj
+    simp at hj
+    rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3) with rfl | rfl | rfl | rfl <;> simp <;> omega
+
+theorem digits2 (y0 y1 : Nat) (h0 : 192 ≤ y0 ∧ y0 ≤ 223) (h1 : 128 ≤ y1 ∧ y1 ≤ 191)
+    (h2 : 127 < (y0 - 192) * 64 + (y1 - 128)) :
+    encN ((y0 - 192) * 64 + (y1 - 128)) = [y0, y1] := by
+  rw [encN_2 _ h2 (by omega)]
+  have e0 : ((y0 - 192) * 64 + (y1 - 128)) / 64 % 32 + 192 = y0 := by omega
+  have e1 : ((y0 - 192) * 64 + (y1 - 128)) % 64 + 128 = y1 := by omega
+  rw [e0, e1]
+
+theorem digits3 (y0 y1 y2 : Nat) (h0 : 224 ≤ y0 ∧ y0 ≤ 239) (h1 : 128 ≤ y1 ∧ y1 ≤ 191)
+    (h2 : 128 ≤ y2 ∧ y2 ≤ 191) (h3 : 2047 < (y0 - 224) * 4096 + (y1 - 128) * 64 + (y2 - 128)) :
+    encN ((y0 - 224) * 4096 + (y1 - 128) * 64 + (y2 - 128)) = [y0, y1, y2] := by
+  rw [encN_3 _ h3 (by omega)]
+  have e0 : ((y0 - 224) * 4096 + (y1 - 128) * 64 + (y2 - 128)) / 4096 % 16 + 224 = y0 := by omega
+  have e1 : ((y0 - 224) * 4096 + (y1 - 128) * 64 + (y2 - 128)) / 64 % 64 + 128 = y1 := by omega
+  have e2 : ((y0 - 224) * 4096 + (y1 - 128) * 64 + (y2 - 128)) % 64 + 128 = y2 := by omega
+  rw [e0, e1, e2]
+
+theorem digits4 (y0 y1 y2 y3 : Nat) (h0 : 240 ≤ y0 ∧ y0 ≤ 247) (h1 : 128 ≤ y1 ∧ y1 ≤ 191)
+    (h2 : 128 ≤ y2 ∧ y2 ≤ 191) (h3 : 128 ≤ y3 ∧ y3 ≤ 191)
+    (h4 : 65535 < (y0 - 240) * 262144 + (y1 - 128) * 4096 + (y2 - 128) * 64 + (y3 - 128)) :
+    encN ((y0 - 240) * 262144 + (y1 - 128) * 4096 + (y2 - 128) * 64 + (y3 - 128)) =
+      [y0, y1, y2, y3] := by
+  rw [encN_4 _ h4]
+  have e0 : ((y0 - 240) * 262144 + (y1 - 128) * 4096 + (y2 - 128) * 64 + (y3 - 128)) / 262144 % 8 + 240 = y0 := by omega
+  have e1 : ((y0 - 240) * 262144 + (y1 - 128) * 4096 + (y2 - 128) * 64 + (y3 - 128)) / 4096 % 64 + 128 = y1 := by omega
+  have e2 : ((y0 - 240) * 262144 + (y1 - 128) * 4096 + (y2 - 128) * 64 + (y3 - 128)) / 64 % 64 + 128 = y2 := by omega
+  have e3 : ((y0 - 240) * 262144 + (y1 - 128) * 4096 + (y2 - 128) * 64 + (y3 - 128)) % 64 + 128 = y3 := by omega
+  rw [e0, e1, e2, e3]
+
+theorem leaf_bwd2 (a b : Nat) (ha : 127 < a) (hab : a ≤ b) (hb : b ≤ 2047)
+    (y0 y1 : Nat)
+    (h0 : a / 64 % 32 + 192 ≤ y0 ∧ y0 ≤ b / 64 % 32 + 192)
+    (h1 : a % 64 + 128 ≤ y1 ∧ y1 ≤ b % 64 + 128) :
+    a ≤ (y0 - 192) * 64 + (y1 - 128) ∧ (y0 - 192) * 64 + (y1 - 128) ≤ b ∧
+      encN ((y0 - 192) * 64 + (y1 - 128)) = [y0, y1] := by
+  refine ⟨by omega, by omega, digits2 y0 y1 ⟨by omega, by omega⟩ ⟨by omega, by omega⟩ (by omega)⟩
+
+theorem leaf_bwd3 (a b : Nat) (ha : 2047 < a) (hab : a ≤ b) (hb : b ≤ 65535)
+    (c1 : a / 64 = b / 64 ∨ (a % 64 = 0 ∧ b % 64 = 63))
+    (c2 : a / 4096 = b / 4096 ∨ (a % 4096 = 0 ∧ b % 4096 = 4095)) (y0 y1 y2 : Nat)
+    (h0 : a / 4096 % 16 + 224 ≤ y0 ∧ y0 ≤ b / 4096 % 16 + 224)
+    (h1 : a / 64 % 64 + 128 ≤ y1 ∧ y1 ≤ b / 64 % 64 + 128)
+    (h2 : a % 64 + 128 ≤ y2 ∧ y2 ≤ b % 64 + 128) :
+    a ≤ (y0 - 224) * 4096 + (y1 - 128) * 64 + (y2 - 128) ∧
+      (y0 - 224) * 4096 + (y1 - 128) * 64 + (y2 - 128) ≤ b ∧
+      encN ((y0 - 224) * 4096 + (y1 - 128) * 64 + (y2 - 128)) = [y0, y1, y2] := by
+  have hv : a ≤ (y0 - 224) * 4096 + (y1 - 128) * 64 + (y2 - 128) ∧
+      (y0 - 224) * 4096 + (y1 - 128) * 64 + (y2 - 128) ≤ b := by
+    rcases c1 with c1 | c1 <;> rcases c2 with c2 | c2 <;> omega
+  exact ⟨hv.1, hv.2, digits3 y0 y1 y2 ⟨by omega, by omega⟩ ⟨by omega, by omega⟩
+    ⟨by omega, by omega⟩ (by omega)⟩
+
+theorem leaf_bwd4 (a b : Nat) (ha : 65535 < a) (hab : a ≤ b) (hb : b < 0x110000)
+    (c1 : a / 64 = b / 64 ∨ (a % 64 = 0 ∧ b % 64 = 63))
+    (c2 : a / 4096 = b / 4096 ∨ (a % 4096 = 0 ∧ b % 4096 = 4095))
+    (c3 : a / 262144 = b / 262144 ∨ (a % 262144 = 0 ∧ b % 262144 = 262143)) (y0 y1 y2 y3 : Nat)
+    (h0 : a / 262144 % 8 + 240 ≤ y0 ∧ y0 ≤ b / 262144 % 8 + 240)
+    (h1 : a / 4096 % 64 + 128 ≤ y1 ∧ y1 ≤ b / 4096 % 64 + 128)
+    (h2 : a / 64 % 64 + 128 ≤ y2 ∧ y2 ≤ b / 64 % 64 + 128)
+    (h3 : a % 64 + 128 ≤ y3 ∧ y3 ≤ b % 64 + 128) :
+    a ≤ (y0 - 240) * 262144 + (y1 - 128) * 4096 + (y2 - 128) * 64 + (y3 - 128) ∧
+      (y0 - 240) * 262144 + (y1 - 128) * 4096 + (y2 - 128) * 64 + (y3 - 128) ≤ b ∧
+      encN ((y0 - 240) * 262144 + (y1 - 128) * 4096 + (y2 - 128) * 64 + (y3 - 128)) =
+        [y0, y1, y2, y3] := by
+  have hv : a ≤ (y0 - 240) * 262144 + (y1 - 128) * 4096 + (y2 - 128) * 64 + (y3 - 128) ∧
+      (y0 - 240) * 262144 + (y1 - 128) * 4096 + (y2 - 128) * 64 + (y3 - 128) ≤ b := by
+    rcases c1 with c1 | c1 <;> rcases c2 with c2 | c2 <;> rcases c3 with c3 | c3 <;> omega
+  exact ⟨hv.1, hv.2, digits4 y0 y1 y2 y3 ⟨by omega, by omega⟩ ⟨by omega, by omega⟩
+    ⟨by omega, by omega⟩ ⟨by omega, by omega⟩ (by omega)⟩
+
+/-- The converse: numbers `x j` between the bytes of `a` and of `b` are the bytes of a `v` in `[a, b]`. -/
+theorem leaf_bwd (a b : Nat) (h : LeafN a b) (x : Nat → Nat)
+    (hx : ∀ j, j < (encN a).length → (encN a)[j]! ≤ x j ∧ x j ≤ (encN b)[j]!) :
+    ∃ v, a ≤ v ∧ v ≤ b ∧ ∀ j, j < (encN a).length → x j = (encN v)[j]! := by
+  obtain ⟨hab, hb, hsur, l1, l2, l3, hc⟩ := h
+  by_cases h127 : b ≤ 127
+  · rw [encN_1 a (by omega), encN_1 b h127] at hx
+    have h0 := hx 0 (by simp)
+    simp at h0
+    refine ⟨x 0, by omega, by omega, ?_⟩
+    intro j hj
+    rw [encN_1 a (by omega)] at hj
+    obtain rfl : j = 0 := by simp at hj; omega
+    rw [encN_1 _ (by omega)]; simp
+  obtain ⟨c1, c2, c3⟩ := hc.resolve_left h127
+  by_cases hb2 : b ≤ 2047
+  · rw [encN_2 a (by omega) (by omega), encN_2 b (by omega) hb2] at hx
+    have h0 := hx 0 (by simp)
+    have h1 := hx 1 (by simp)
+    simp at h0 h1
+    obtain ⟨p1, p2, p3⟩ := leaf_bwd2 a b (by omega) hab hb2 _ _ h0 h1
+    refine ⟨_, p1, p2, ?_⟩
+    intro j hj
+    rw [encN_2 a (by omega) (by omega)] at hj
+    rw [p3]
+    simp at hj
+    clear p1 p2 p3 h0 h1 c1 c2 c3 hx
+    rcases (by omega : j = 0 ∨ j = 1) with rfl | rfl <;> simp
+  by_cases hb3 : b ≤ 65535
+  · rw [encN_3 a (by omega) (by omega), encN_3 b (by omega) hb3] at hx
+    have h0 := hx 0 (by simp)
+    have h1 := hx 1 (by simp)
+    have h2 := hx 2 (by simp)
+    simp at h0 h1 h2
+    obtain ⟨p1, p2, p3⟩ := leaf_bwd3 a b (by omega) hab hb3 c1 c2 _ _ _ h0 h1 h2
+    refine ⟨_, p1, p2, ?_⟩
+    intro j hj
+    rw [encN_3 a (by omega) (by omega)] at hj
+    rw [p3]
+    simp at hj
+    clear p1 p2 p3 h0 h1 h2 c1 c2 c3 hx
+    rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2) with rfl | rfl | rfl <;> simp
+  · have ha4 : 65535 < a := by omega
+    rw [encN_4 a ha4, encN_4 b (by omega)] at hx
+    have h0 := hx 0 (by simp)
+    have h1 := hx 1 (by simp)
+    have h2 := hx 2 (by simp)
+    have h3 := hx 3 (by simp)
+    simp at h0 h1 h2 h3
+    obtain ⟨p1, p2, p3⟩ := leaf_bwd4 a b ha4 hab hb c1 c2 c3 _ _ _ _ h0 h1 h2 h3
+    refine ⟨_, p1, p2, ?_⟩
+    intro j hj
+    rw [encN_4 a ha4] at hj
+    rw [p3]
+    simp at hj
+    clear p1 p2 p3 h0 h1 h2 h3 c1 c2 c3 hx
+    rcases (by omega : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3) with rfl | rfl | rfl | rfl <;> simp
+
+theorem ba_ext (bb cc : ByteArray) (hs : bb.size = cc.size)
+    (h : ∀ j, j < bb.size → bb[j]!.toNat = cc[j]!.toNat) : bb = cc := by
+  apply ByteArray.ext
+  apply Array.ext hs
+  intro j h1 h2
+  have h3 := h j h1
+  rw [getElem!_pos bb j h1, getElem!_pos cc j (by rw [← hs]; exact h1)] at h3
+  exact UInt8.toNat_inj.1 h3
+
+/-- The language of a leaf: the byte strings its sequence accepts are the encodings of the scalar
+values of the leaf range. -/
+theorem leaf_lang (ρ : ScalarRange) (h : LeafN ρ.start.toNat ρ.end.toNat) (bb : ByteArray) :
+    Accepts (seqOf ρ) bb ↔
+      ∃ c : Char, ρ.start.toNat ≤ c.val.toNat ∧ c.val.toNat ≤ ρ.end.toNat ∧ bb = enc c := by
+  obtain ⟨hl, hl2, hg⟩ := leaf_spans ρ h
+  constructor
+  · rintro ⟨hlen, hm⟩
+    obtain ⟨-, hm2⟩ := (matches_iff _ _).1 hm
+    obtain ⟨v, hv1, hv2, hv3⟩ := leaf_bwd _ _ h (fun j => bb[j]!.toNat) (fun j hj => by
+      have h1 := hm2 j (by omega)
+      have g := hg j (by omega)
+      rw [UInt8.le_iff_toNat_le, UInt8.le_iff_toNat_le, g.1, g.2] at h1
+      exact h1)
+    have hsv : SV v := by
+      have h' := h
+      obtain ⟨hab, hb, hsur, -⟩ := h'
+      unfold SV; omega
+    have hf := (leaf_fwd _ _ v h hv1 hv2).1
+    refine ⟨Char.ofNat v, by rw [ofNat_val v hsv]; exact hv1, by rw [ofNat_val v hsv]; exact hv2, ?_⟩
+    apply ba_ext
+    · rw [enc_size, ofNat_val v hsv]; omega
+    · intro j hj
+      rw [enc_get, ofNat_val v hsv]
+      exact hv3 j (by omega)
+  · rintro ⟨c, h1, h2, rfl⟩
+    have hf := leaf_fwd _ _ c.val.toNat h h1 h2
+    have hs := enc_size c
+    refine ⟨by omega, (matches_iff _ _).2 ⟨by omega, ?_⟩⟩
+    intro j hj
+    have g := hg j hj
+    have b := enc_get c j
+    have hh := hf.2.2 j (by omega)
+    rw [UInt8.le_iff_toNat_le, UInt8.le_iff_toNat_le, g.1, g.2, b]
+    exact hh
+
+/-- Both directions: the sequences of a range accept exactly the encodings of its scalar values. -/
+theorem toArray_accepts_iff (lo hi : Char) (b : ByteArray) :
+    (∃ s, s ∈ (Utf8Sequences.new lo hi).toArray.toList ∧ Accepts s b) ↔
+      ∃ c : Char, lo ≤ c ∧ c ≤ hi ∧ b = enc c := by
+  obtain ⟨ρs, hres, hleaf, hord, hbd, hcov⟩ := toArray_spec lo hi
+  constructor
+  · rintro ⟨s, hs, hacc⟩
+    rw [hres] at hs
+    simp only [List.mem_map] at hs
+    obtain ⟨ρ, hρ, rfl⟩ := hs
+    obtain ⟨c, h1, h2, rfl⟩ := (leaf_lang ρ (hleaf ρ hρ) b).1 hacc
+    have i := hbd ρ hρ c.val.toNat ⟨h1, h2⟩
+    exact ⟨c, (char_le_iff _ _).2 i.1, (char_le_iff _ _).2 i.2, rfl⟩
+  · rintro ⟨c, h1, h2, rfl⟩
+    obtain ⟨ρ, hρ, hin⟩ := hcov c.toNat (char_valid c) ((char_le_iff _ _).1 h1)
+      ((char_le_iff _ _).1 h2)
+    refine ⟨seqOf ρ, ?_, (leaf_lang ρ (hleaf ρ hρ) _).2 ⟨c, hin.1, hin.2, rfl⟩⟩
+    rw [hres]
+    simp only [List.mem_map]
+    exact ⟨ρ, hρ, rfl⟩
+
+/-- info: 'Leangrep.RegexSyntax.Utf8.toArray_accepts_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms toArray_accepts_iff
+
+/-- The half `GrepRegex.nonMatchingBytes` needs: every byte of a member's encoding lies in a
+range of a sequence, so removing all ranges removes every byte a match can hold. -/
+theorem byte_covered (lo hi c : Char) (h1 : lo ≤ c) (h2 : c ≤ hi) (b : UInt8) (hb : b ∈ String.utf8EncodeChar c) :
+    ∃ s, s ∈ (Utf8Sequences.new lo hi).toArray.toList ∧ ∃ r, r ∈ s.asSlice.toList ∧ r.start ≤ b ∧ b ≤ r.end := by
+  obtain ⟨s, hs, hlen, hm⟩ := (toArray_accepts_iff lo hi (enc c)).2 ⟨c, h1, h2, rfl⟩
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hb
+  have hsz : (enc c).size = (String.utf8EncodeChar c).length := by simp [enc, ByteArray.size]
+  obtain ⟨-, hm2⟩ := (matches_iff _ _).1 hm
+  have h3 := hm2 j (by omega)
+  have e : (enc c)[j]! = (String.utf8EncodeChar c)[j] := by
+    rw [getElem!_pos (enc c) j (by omega)]
+    rfl
+  rw [e] at h3
+  refine ⟨s, hs, s.asSlice[j]!, ?_, h3⟩
+  have : j < s.asSlice.toList.length := by
+    have : s.asSlice.size = s.len := rfl
+    simp; omega
+  rw [getElem!_pos s.asSlice j (by simp [Utf8Sequence.len] at hlen ⊢; omega)]
+  simp
+
+/-- info: 'Leangrep.RegexSyntax.Utf8.byte_covered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms byte_covered
 
 end Leangrep.RegexSyntax.Utf8

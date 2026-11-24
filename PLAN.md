@@ -9483,7 +9483,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   do to the points of the stack). P13.43's `toArray_accepts_iff` needs the converse of `leaf_spans` (every byte string a leaf accepts is
   an encoding of a member of `[a, b]`): not proved here.
 
-### P13.43 `[ ]` The language of the sequences: `toArray_accepts_iff` and `byte_covered`
+### P13.43 `[x]` The language of the sequences: `toArray_accepts_iff` and `byte_covered`
 - Depends on: P13.41 and P13.42 (`Shape`, the stack invariant, the file `LeangrepProofs/RegexSyntax/Utf8.lean`).
 - Written in session 184. `toArray_accepts_iff` is P13.16's printed statement: the sequences of a range accept exactly the
   UTF-8 encodings of its scalar values, and nothing else (no surrogate, no overlong form, no byte string that is a prefix of
@@ -9532,6 +9532,14 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
      rule); list each in P13.21.
 - Done when: `toArray_accepts_iff` and `byte_covered` are proved as printed, each with its axiom guard (it may list the `bv_decide` axioms
   of `BitMask.lean`, and nothing else beyond the three); `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); nothing under `Leangrep/` changes.
+- Done in session 192 (one session, no split; PROGRESS.md has the numbers). Both theorems are proved as printed, each guard `[propext, Classical.choice,
+  Quot.sound]` (no `bv_decide`; `BitMask.lean` unchanged, so P13.21's list has nothing new from this task). The proof is not the plan's `next_lang` induction: P13.42's
+  `toArray_spec` (leaf ranges `ρs`, pairwise `Before`, inside `[lo, hi]`, covering every scalar value of it) already sums the stack, so only the language of one leaf is new:
+  `leaf_fwd` (for `LeafN a b` and `a ≤ v ≤ b`, `encN v` has the length of `encN a` and every byte between those of `encN a` and `encN b`), `leaf_bwd` (numbers `x j` between those
+  bytes are the bytes of some `v` in `[a, b]`; `leaf_bwd2` to `leaf_bwd4` per length, `digits2` to `digits4` rebuild the encoding of `(y0 - 192) * 64 + (y1 - 128)` and its like),
+  `leaf_lang` (`Accepts (seqOf ρ) bb ↔ ∃ c, a ≤ c ≤ b ∧ bb = enc c`, by `leaf_spans`, `matches_iff`, `enc_get`, `enc_size`, `ba_ext`). No `Shape` is needed for it: `LeafN`'s three
+  `/ 64`, `/ 4096`, `/ 262144` disjunctions give the byte bounds directly, and `omega` closes each length once the case split on those disjunctions is made by hand (as one
+  `omega` call with the whole context it did not finish). `byte_covered` is the forward direction at `enc c` and `matches_iff` at the index of `b`.
 
 ### P13.44 `[ ]` `classSequences_ordered`: the sequences of a sorted class are in the compiler's order
 - Depends on: P13.42 (`toArray_ordered`, `toArray_first`, `toArray_last`, `Shape`) and P13.43; for the hypothesis `SortedU`, P13.16's

@@ -10851,3 +10851,24 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: none. PLAN.md: P13.42 `[x]` with a "Done in session 191" bullet (the lemmas P13.43 and P13.44 can use); P13.21's list notes that P13.42 added no `BitMask.lean` lemma.
   PORT_MAP.md: no change (no port change).
 - Next: P13.43 (needs the converse of `leaf_spans`), P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.
+
+## Session 192: P13.43 The language of the sequences: `toArray_accepts_iff` and `byte_covered`
+
+- Task: P13.43 (starting commit `01e9e5c`), one session, not split. Only `LeangrepProofs/RegexSyntax/Utf8.lean` (proofs), `PLAN.md` and `PROGRESS.md` change; nothing under
+  `Leangrep/` or `Tests/` (binary sha256 still `cca58d3c948bfdae7b3084916730a76d65af47cefb98723550a4ef666102a63c`); no benchmark gate; `BitMask.lean` unchanged (no `bv_decide`).
+- Run first (rule 3): `lake test -- syntax-utf8`: `toArray_accepts_iff: 4397125 runs, 0 failures`, `(corner bytes of every sequence): 174113 runs, 0 failures`,
+  `byte_covered: 306838 runs, 0 failures`, `decodeExact b = some c implies b = enc c: 971880 runs, 0 failures`; `syntax-utf8: 513 passed, 0 failed, 0 skipped`. No statement was false.
+- Proved, as printed (both statements checked against PLAN.md by script, doc comments included), each guard `[propext, Classical.choice, Quot.sound]`: `toArray_accepts_iff`, `byte_covered`.
+  The module doc comment is updated.
+- The proof (not the plan's `next_lang` induction; P13.42's `toArray_spec` already sums the stack, so only the language of one leaf was missing): `leaf_fwd` (`LeafN a b`, `a ≤ v ≤ b`: `encN v` has
+  the length of `encN a` and each byte lies between those of `encN a` and `encN b`), `leaf_bwd` (numbers `x j` between those bytes are the bytes of a `v` in `[a, b]`), with `leaf_bwd2` to `leaf_bwd4`
+  (one per encoded length) and `digits2` to `digits4` (the encoding of the number built from the bytes), `ba_ext` (byte arrays equal by size and bytes), `leaf_lang` (`Accepts (seqOf ρ) bb ↔ ∃ c, a ≤ c ≤ b ∧ bb = enc c`).
+  `Shape` is not used: `LeafN`'s `/ 64`, `/ 4096`, `/ 262144` disjunctions give the byte bounds directly. `toArray_accepts_iff` is `leaf_lang` over `toArray_spec`'s leaves (inside `[lo, hi]`, covering every scalar
+  value); `byte_covered` is its `←` direction at `enc c` and `matches_iff` at the index of `b`.
+- Snags: one `omega` call with the full context (three two-way disjunctions of `a`, `b` divisions, and natural subtractions of the `x j`) did not finish in 10 minutes; fixed by the split into per-length lemmas, a hand
+  `rcases` on the disjunctions before `omega`, `clear` of the heavy hypotheses before the last `omega` of each case, and proving `a ≤ v ∧ v ≤ b` before the encoding bound. `omega` also needs `127 < v` etc. as a
+  hypothesis of `digits2`. A heredoc with an unquoted delimiter in the Bash tool (zsh) expands backticks in Lean text: use a quoted delimiter or the Write tool.
+- After: `lake build` 433 jobs, one `warning:` (the known `hj`), binary sha256 unchanged; `lake test` 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped
+  (`syntax-utf8: 513 passed, 0 failed, 0 skipped`); `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`; `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none. PLAN.md: P13.43 `[x]` with a "Done in session 192" bullet. PORT_MAP.md: no change (no port change, not in this task's permitted edits).
+- Next: P13.44 (`classSequences_ordered`), P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.
