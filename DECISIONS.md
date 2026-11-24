@@ -2711,7 +2711,9 @@ statement: the run (below) has 0 mismatches. They are **not provable in Lean as 
   (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
     finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
   ```
-  `hTW` is vacuous for every constructor but `.memmem`. `find_sound_skip` is then a corollary of `find_exact` (the least
+  `hTW` is vacuous for every constructor but `.memmem`. (Both proofs use `hTW` only at `hay`, `span.start` and `span.end`, so
+  a pointwise `finder.find hay span.start span.end = memmem.findNaive hay finder.needle span.start span.end` would suffice and
+  is a weaker hypothesis; the all-`start`-and-`stop` form is the one the suite runs and the one P13.25 prints. The user may pick.) `find_sound_skip` is then a corollary of `find_exact` (the least
   start, then the least needle: P13.27), so only `find_exact` is proved per constructor. P13.13's printed text in PLAN.md
   stays as it is until the answer; then P13.26 and P13.27 replace it. Cost: P13.26 and P13.27 are each under a session once
   P13.22 to P13.25 are done. No `Api.lean`, no tier in SCOPE.md.

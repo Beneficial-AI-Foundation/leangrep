@@ -7240,8 +7240,9 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
 
 ### P13.23 `[ ]` `.byteSet`: `find` is the exact span
 - Depends on: P13.13.
-- `.byteSet set` is built for any number of one-byte needles that no earlier alternative took (four or more, or
-  duplicates that a smaller choice declined; `Choice.new` tries `memchr`, `memchr2`, `memchr3`, `memmem` first).
+- `.byteSet set` is built for any number of one-byte needles that no earlier alternative took (four or more:
+  `memchr2New` and `memchr3New` accept duplicates, so a set of two or three one-byte needles is never a `byteSet`;
+  `Choice.new` tries `memchr`, `memchr2`, `memchr3`, `memmem` first).
   `find` is `byteSetFind set hay span.start (min span.end hay.size)`, a plain total loop: **no `hsz`**, so the
   statement is `find_exact`'s with `hb` only, and it does not depend on PR-17.
 - Run first (rule 3): `prefilterContracts` in `Tests/AutomataPrefilter.lean` (P13.13, in the suite since session 173) runs the printed right-hand side (`FindExactRhs`, the text after the `↔`, with `OccursIn` as printed) against `c.find hay span = some sp` for every `sp` in a box, through `Choice.new`; its filter `choiceKind c != ctor` is the `hb` of the statement below. Session 173, 300 needle sets of 4 to 7 one-byte needles over `a` to `f`, 0 mismatches:
@@ -7268,8 +7269,9 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
      shape: copy them. The earlier alternatives (`memchrNew`, `memchr2New`, `memchr3New`, `memmemNew`) give other
      constructors; as in P13.22 step 1.
   3. The needle of the span is the first `id` whose byte is `hay[i]!`: by `Nat.rec` or `Array` induction on `id`
-     (state `∃ id, id < needles.size ∧ needles[id]![0]! = b` as a first-index fact: `exists_least`, printed in P13.27,
-     gives it).
+     (state `∃ id, id < needles.size ∧ needles[id]![0]! = b` as a first-index fact; core has no `Nat.find`, so this
+     task adds `exists_least` to `LeangrepProofs/Basic.lean` as printed in P13.27's "How", step 1, compiled there; P13.27
+     reuses it and does not add it again).
   4. Both directions as in P13.13, with `byteSetFind_eq_some_iff` in place of `memchr_eq_some_iff` and
      `occursIn_single`.
 - Done when: `Choice.find_byteSet_exact` is proved as printed, with its axiom guard; the four commands pass; nothing
@@ -7427,7 +7429,8 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
   ```
 - How:
   1. The least-witness lemma (compiled as printed in session 173, scratch `NatFind.lean`, axioms
-     `[propext, Classical.choice, Quot.sound]`; put it in `LeangrepProofs/Basic.lean` or in the module):
+     `[propext, Classical.choice, Quot.sound]`). P13.23 adds it to `LeangrepProofs/Basic.lean` (namespace
+     `Leangrep.Proofs`); if P13.23 has not run, add it there now:
      ```lean
      /-- Core has no `Nat.find`: a property that holds at `p` has a least witness `q ≤ p`. -/
      theorem exists_least (P : Nat → Prop) : ∀ p, P p → ∃ q, q ≤ p ∧ P q ∧ ∀ r, r < q → ¬ P r := by
@@ -7492,8 +7495,10 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
   `one_dense` and `one_every_line`. The loop adds one comparison and one `max` per candidate on top of a `memchr`
   call: expect no change; if a case moves more than 8%, look at the generated C of `Prefilter.find.go` before
   anything else. The binary's sha256 will change (a new definition); record both.
-- Run first (rule 3): paste the check below into `Tests/Memchr.lean` (after the last suite function, before `run`; add
-  `packedPairContracts` to `run`; `Finder`, `Pair` and `Prefilter` come from `open Leangrep.Memchr.memmem`) and see it
+- Run first (rule 3): paste the check below into `Tests/Memchr.lean`, before `def run`, wrapped in
+  `section`, `open Leangrep.Memchr.memmem` and `end` (the `open` stays inside the section: outside it `find` is
+  ambiguous with `Leangrep.Memchr.memmem.find`), and add `packedPairContracts` as the first line of `run`. A scratch copy
+  of `Tests/Memchr.lean` with exactly this paste typechecks (session 173, `TestsMemchrScratch.lean`). See it
   pass **on the unchanged port** (the partial `Prefilter.find`) with `lake test -- memchr`. It runs the statements of
   P13.28 and P13.29 as printed (`PairWF` is `hpf`, `OccAt` is `hocc`, the `Decidable` instances unfold them). Session 173
   (the scratch file `PackedPairSuite.lean`, run with `lake env lean --run`, output `PackedPairSuite.out`):

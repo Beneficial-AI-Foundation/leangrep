@@ -10224,5 +10224,5 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   changed, so no benchmark.
 - Stubs: none. Performance notes: unchanged. PLAN.md: P13.13 `[x]`, P13.22 to P13.29 added, "Order" and the library layout updated.
   PORT_MAP.md: no row changes (no port code).
-- Next: P13.14 is next in file order among tasks whose dependencies are done, after the user's answers: **Q-26** (P13.18b, P13.19, P13.20),
-  **Q-27** (P13.26, P13.27), **Q-21** (P13.12). P13.22 to P13.25, P13.28 and P13.29 are unblocked.
+- Next: **P13.22** (directly after P13.13, needs only P13.13), then P13.23 to P13.25; P13.28 and P13.29 are also unblocked. Waiting on the user:
+  **Q-26** (P13.18b, P13.19, P13.20), **Q-27** (P13.26, P13.27), **Q-21** (P13.12).
