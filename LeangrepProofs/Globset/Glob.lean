@@ -34,6 +34,9 @@ inductive, `Matches`, which the proofs use. Main theorems, in plain words:
 * `prefix_spec`, `prefix_ne_empty` (P13.48): a glob that `MatchStrategy.new` files under `.prefix pre`
   (the literal strategies come first in the cascade) matches a path exactly when `pre` starts it, for
   every path; the prefix of a glob is never empty. Helper: `prefix_tokens`.
+* `suffix_spec`, `suffix_ne_empty` (P13.49): a glob that `MatchStrategy.new` files under `.suffix suf comp`
+  matches a path exactly when `suf` ends it, or (`comp`, `suf = "/" ++ s`) the path is `s`; the suffix of a
+  glob is never empty. Helper: `suffix_tokens`. The guards of `Glob.suffix` compare tokens with `matches` (A-28).
   Other helpers: `startsWith_iff`, `endsWith_iff` (the two functions are list prefix and suffix),
   `afterLastSlash_spec`, `lastComponent_split`, and one `_tokens` lemma per extractor.
 
@@ -2003,5 +2006,213 @@ theorem prefix_ne_empty (g : Glob) (pre : String) (h : g.prefix = some pre) : pr
 /-- info: 'Leangrep.Globset.prefix_ne_empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms prefix_ne_empty
+
+
+/-! ### P13.49: `Glob.suffix`, keyed on the strategy -/
+
+theorem literalString_cons_nonliteral (t : Token) (l : List Token) (ht : ∀ c, t ≠ .literal c) :
+    literalString (t :: l).toArray = none := by
+  cases hh : literalString (t :: l).toArray with
+  | none => rfl
+  | some s =>
+    have := literalString_toList _ _ hh
+    cases hs : s.toList with
+    | nil => simp [hs] at this
+    | cons c cs => simp [hs] at this; exact absurd this.1 (ht c)
+
+theorem suffix_tokens (g : Glob) (suf : String) (comp : Bool) (h : g.suffix = some (suf, comp)) :
+    g.opts.caseInsensitive = false ∧ suf ≠ "" ∧ ∃ lits : List Char,
+      (g.tokens.toList = lits.map Token.literal ∧ suf = String.ofList lits ∧ comp = false) ∨
+      (g.tokens.toList = .zeroOrMore :: lits.map Token.literal ∧ g.opts.literalSeparator = false ∧
+        suf = String.ofList lits ∧ comp = false) ∨
+      (g.tokens.toList = .recursivePrefix :: lits.map Token.literal ∧ lits ≠ [] ∧
+        suf = String.ofList ('/' :: lits) ∧ comp = true) ∨
+      (g.tokens.toList = .recursivePrefix :: .zeroOrMore :: lits.map Token.literal ∧ g.opts.literalSeparator = false ∧
+        suf = String.ofList lits ∧ comp = false) := by
+  unfold Glob.suffix at h
+  simp only [guard] at h
+  generalize hT : g.tokens = T at h ⊢
+  rcases T with ⟨l⟩
+  cases l with
+  | nil => simp at h
+  | cons x0 l1 =>
+    cases x0 with
+    | recursivePrefix =>
+      cases l1 with
+      | nil => simp at h
+      | cons y l2 =>
+        cases y with
+        | literal c =>
+          simp [Option.bind_eq_some_iff] at h
+          obtain ⟨hci, rest, hl, hne, hsuf, hcomp⟩ := h
+          have ht := literalString_toList _ _ hl
+          have hsuf' : suf = String.ofList ('/' :: rest.toList) := by
+            rw [← hsuf]; apply String.toList_injective; simp
+          have hne' : suf ≠ "" := by
+            rw [hsuf']; intro he; have := congrArg String.toList he; simp at this
+          refine ⟨hci, hne', rest.toList, Or.inr (Or.inr (Or.inl ⟨?_, ?_, hsuf', hcomp⟩))⟩
+          · simpa using ht
+          · intro he; apply hne; exact String.toList_eq_nil_iff.mp he
+        | zeroOrMore =>
+          simp [Option.bind_eq_some_iff] at h
+          obtain ⟨hci, hls, rest, hl, hne, hsuf, hcomp⟩ := h
+          have ht := literalString_toList _ _ hl
+          have hrest : rest ≠ "" := hne.1
+          have hs' : suf = String.ofList rest.toList := by rw [← hsuf]; simp
+          refine ⟨hci, ?_, rest.toList, Or.inr (Or.inr (Or.inr ⟨?_, hls, hs', hcomp⟩))⟩
+          · rw [← hsuf]; exact hrest
+          · simpa using ht
+        | any => simp [literalString_cons_nonliteral .any l2 (by simp)] at h
+        | recursivePrefix => simp [literalString_cons_nonliteral .recursivePrefix l2 (by simp)] at h
+        | recursiveSuffix => simp [literalString_cons_nonliteral .recursiveSuffix l2 (by simp)] at h
+        | recursiveZeroOrMore => simp [literalString_cons_nonliteral .recursiveZeroOrMore l2 (by simp)] at h
+        | «class» n r => simp [literalString_cons_nonliteral (.class n r) l2 (by simp)] at h
+        | alternates a => simp [literalString_cons_nonliteral (.alternates a) l2 (by simp)] at h
+    | zeroOrMore =>
+      simp [Option.bind_eq_some_iff] at h
+      obtain ⟨hci, hls, rest, hl, hne, hsuf, hcomp⟩ := h
+      have ht := literalString_toList _ _ hl
+      have hrest : rest ≠ "" := hne.1
+      have hs' : suf = String.ofList rest.toList := by rw [← hsuf]; simp
+      refine ⟨hci, ?_, rest.toList, Or.inr (Or.inl ⟨?_, hls, hs', hcomp⟩)⟩
+      · rw [← hsuf]; exact hrest
+      · simpa using ht
+    | literal c =>
+      simp [Option.bind_eq_some_iff] at h
+      obtain ⟨hci, rest, hl, hne, hsuf, hcomp⟩ := h
+      have ht := literalString_toList _ _ hl
+      have hrest : rest ≠ "" := hne.1
+      have hs' : suf = String.ofList rest.toList := by rw [← hsuf]; simp
+      refine ⟨hci, ?_, rest.toList, Or.inl ⟨?_, hs', hcomp⟩⟩
+      · rw [← hsuf]; exact hrest
+      · simpa using ht
+    | any => simp [literalString_cons_nonliteral .any l1 (by simp)] at h
+    | recursiveSuffix => simp [literalString_cons_nonliteral .recursiveSuffix l1 (by simp)] at h
+    | recursiveZeroOrMore => simp [literalString_cons_nonliteral .recursiveZeroOrMore l1 (by simp)] at h
+    | «class» n r => simp [literalString_cons_nonliteral (.class n r) l1 (by simp)] at h
+    | alternates a => simp [literalString_cons_nonliteral (.alternates a) l1 (by simp)] at h
+
+/-- `*` (free to cross `/`) then literals: the glob matches exactly the paths that end with them. -/
+theorem matches_star_suffix (o : GlobOptions) (ho : o.caseInsensitive = false)
+    (hs : o.literalSeparator = false) (lits : List Char) (w : List UInt8) :
+    Matches o (.zeroOrMore :: lits.map Token.literal) w ↔
+      (lits.flatMap String.utf8EncodeChar) <:+ w := by
+  constructor
+  · intro hm
+    obtain ⟨w', hw'⟩ := matches_run_suffix o ho _ _ (litBytes_map_literal lits) _ w hm [.zeroOrMore] rfl
+    exact ⟨w', hw'.symm⟩
+  · rintro ⟨w', rfl⟩
+    rw [matches_zeroOrMore_cons_iff]
+    exact ⟨w', _, rfl, by simp [hs], (matches_literals_iff o ho _ _ _ (litBytes_map_literal lits)).mpr rfl⟩
+
+/-- `**/*` then literals, `*` free to cross `/`: the same. -/
+theorem matches_recPrefix_star_suffix (o : GlobOptions) (ho : o.caseInsensitive = false)
+    (hs : o.literalSeparator = false) (lits : List Char) (w : List UInt8) :
+    Matches o (.recursivePrefix :: .zeroOrMore :: lits.map Token.literal) w ↔
+      (lits.flatMap String.utf8EncodeChar) <:+ w := by
+  constructor
+  · intro hm
+    obtain ⟨w', hw'⟩ := matches_run_suffix o ho _ _ (litBytes_map_literal lits) _ w hm
+      [.recursivePrefix, .zeroOrMore] rfl
+    exact ⟨w', hw'.symm⟩
+  · intro h
+    rw [matches_recursivePrefix_cons_iff]
+    exact ⟨[], w, by simp, Or.inl rfl, (matches_star_suffix o ho hs lits w).mpr h⟩
+
+/-- `**/` then literals: the path is the literals, or ends with `/` and then the literals. -/
+theorem matches_recPrefix_lits (o : GlobOptions) (ho : o.caseInsensitive = false)
+    (lits : List Char) (w : List UInt8) :
+    Matches o (.recursivePrefix :: lits.map Token.literal) w ↔
+      (47 :: lits.flatMap String.utf8EncodeChar) <:+ w ∨ w = lits.flatMap String.utf8EncodeChar := by
+  rw [matches_recursivePrefix_cons_iff]
+  constructor
+  · rintro ⟨v, r, rfl, hv, hr⟩
+    rw [matches_literals_iff o ho _ _ _ (litBytes_map_literal lits)] at hr
+    subst hr
+    rcases hv with rfl | hv
+    · exact Or.inr (by simp)
+    · obtain ⟨ys, rfl⟩ := List.getLast?_eq_some_iff.mp hv
+      exact Or.inl ⟨ys, by simp⟩
+  · rintro (⟨w', rfl⟩ | rfl)
+    · refine ⟨w' ++ [47], lits.flatMap String.utf8EncodeChar, by simp, Or.inr (by simp), ?_⟩
+      exact (matches_literals_iff o ho _ _ _ (litBytes_map_literal lits)).mpr rfl
+    · exact ⟨[], _, by simp, Or.inl rfl, (matches_literals_iff o ho _ _ _ (litBytes_map_literal lits)).mpr rfl⟩
+
+theorem suffix_spec (g : Glob) (suf : String) (comp : Bool) (h : MatchStrategy.new g = .suffix suf comp) (p : ByteArray) :
+    GlobMatches g p ↔ (Strategy.endsWith suf.toUTF8 p = true ∨ (comp = true ∧ p = (suf.drop 1).toString.toUTF8)) := by
+  have hp : g.suffix = some (suf, comp) ∧ g.literal = none := by
+    unfold MatchStrategy.new at h
+    cases hbl : g.basenameLiteral with
+    | some l => simp [hbl] at h
+    | none =>
+    cases hl : g.literal with
+    | some l => simp [hbl, hl] at h
+    | none =>
+    cases he : g.ext with
+    | some e => simp [hbl, hl, he] at h
+    | none =>
+    cases hq : g.prefix with
+    | some q => simp [hbl, hl, he, hq] at h
+    | none =>
+    cases hs : g.suffix with
+    | some sc =>
+      simp [hbl, hl, he, hq, hs] at h
+      obtain ⟨h1, h2⟩ := h
+      subst h1; subst h2; exact ⟨rfl, rfl⟩
+    | none =>
+      simp only [hbl, hl, he, hq, hs] at h
+      repeat' split at h
+      all_goals exact absurd h (by simp)
+  obtain ⟨hsuf, hlit⟩ := hp
+  obtain ⟨hci, hne, lits, hsh⟩ := suffix_tokens g suf comp hsuf
+  rw [endsWith_iff]
+  have s47 : String.utf8EncodeChar '/' = [47] := by decide
+  unfold GlobMatches
+  rcases hsh with ⟨ht, rfl, rfl⟩ | ⟨ht, hls, rfl, rfl⟩ | ⟨ht, hl0, rfl, rfl⟩ | ⟨ht, hls, rfl, rfl⟩
+  · exfalso
+    have hta : g.tokens = (lits.map Token.literal).toArray := Array.toList_inj.mp (by simpa using ht)
+    have hls := literalString_map_literal lits
+    rw [← hta] at hls
+    have hne' : String.ofList lits ≠ "" := hne
+    unfold Glob.literal at hlit
+    simp [hci, hls, hne', guard] at hlit
+  · have hn : g.tokens ≠ #[.recursivePrefix] := by
+      intro e; rw [e] at ht; simp at ht
+    rw [or_iff_right hn, ht, matches_star_suffix _ hci hls, toUTF8_ofList]
+    simp
+  · have hn : g.tokens ≠ #[.recursivePrefix] := by
+      intro e; rw [e] at ht
+      have := congrArg List.length ht
+      cases lits with
+      | nil => exact hl0 rfl
+      | cons c cs => simp at this
+    have hd : ((String.ofList ('/' :: lits)).drop 1).toString = String.ofList lits := by
+      apply String.toList_injective
+      simp
+    rw [or_iff_right hn, ht, matches_recPrefix_lits _ hci, hd, toUTF8_ofList,
+      List.flatMap_cons, s47]
+    simp only [List.singleton_append, true_and]
+    refine or_congr_right ⟨fun e => ?_, fun e => ?_⟩
+    · exact ByteArray.ext (Array.toList_inj.mp (e.trans (toUTF8_ofList lits).symm))
+    · rw [e]; exact toUTF8_ofList lits
+  · have hn : g.tokens ≠ #[.recursivePrefix] := by
+      intro e; rw [e] at ht; simp at ht
+    rw [or_iff_right hn, ht, matches_recPrefix_star_suffix _ hci hls, toUTF8_ofList]
+    simp
+
+/-- info: 'Leangrep.Globset.suffix_tokens' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms suffix_tokens
+
+/-- info: 'Leangrep.Globset.suffix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms suffix_spec
+
+theorem suffix_ne_empty (g : Glob) (suf : String) (comp : Bool) (h : g.suffix = some (suf, comp)) : suf ≠ "" := by
+  exact (suffix_tokens g suf comp h).2.1
+
+/-- info: 'Leangrep.Globset.suffix_ne_empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms suffix_ne_empty
 
 end Leangrep.Globset

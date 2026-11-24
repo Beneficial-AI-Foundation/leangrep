@@ -8934,7 +8934,7 @@ Facts that shaped the tasks (session 203):
   `prefix_spec` uses only `g.basenameLiteral = none`, `g.literal = none` and `g.prefix = some pre` from the cascade (`g.ext = none` is not needed): the cascade is read by `cases` on each extractor and `repeat' split at h` for the
   tail; the all-literals shape is excluded by `literal = none` through `literalString_map_literal`.
 
-### P13.49 `[ ]` `suffix_spec` and `suffix_ne_empty`: the guards of `Glob.suffix` read by `matches`
+### P13.49 `[x]` `suffix_spec` and `suffix_ne_empty`: the guards of `Glob.suffix` read by `matches`
 - Depends on: P13.48 (the method), P13.19 (`endsWith_iff`).
 - As P13.46 for `Glob.suffix`'s two `==` (`first == .recursivePrefix`, `t == .zeroOrMore`), allowed by A-26 and A-28 (the user's explicit word for `Glob.ext` and `Glob.suffix`), and as P13.48 for the cascade: a glob of literals only is excluded by `g.literal = none`.
 - Run first (rule 3): the `suffix` claim of `semanticsTests` (`.suffix suf comp => s == (endsWith ∨ (comp ∧ p = (suf.drop 1)))`): in session 203's 379,432. Nothing to add.
@@ -8970,6 +8970,12 @@ Facts that shaped the tasks (session 203):
   (shape 4's `**/` before the `*` also matches an empty `w`: `matches_recursivePrefix_cons_iff` with `w = []`); shape 3: `**/` then a literal run containing the text of `suf` after the `/`: the path is that text, or ends with `/` ++ it
   (`matches_recursivePrefix_cons_iff`: the part before is empty or ends in `/`), which is the two disjuncts; with `comp = true`, `(suf.drop 1).toString` is the literal's text.
 - Done when: `Glob.suffix` has the `matches` guards; `suffix_spec` and `suffix_ne_empty` are proved as printed, each with its axiom guard; the four commands and the gate pass. May split: `suffix_tokens` and the port change first.
+- Done in session 214 (one session, no split). `Glob.suffix` has the printed `matches` guards and the comment (PR-16, A-26, A-28). `suffix_tokens`, `suffix_spec` and `suffix_ne_empty` are in
+  `LeangrepProofs/Globset/Glob.lean` as printed (guards: `[propext, Classical.choice, Quot.sound]`). Added helpers: `literalString_cons_nonliteral` (a list whose head is not a literal is not read),
+  `matches_star_suffix`, `matches_recPrefix_star_suffix` (shapes 2 and 4: the path ends with the literals) and `matches_recPrefix_lits` (shape 3: `47 :: F` ends the path, or the path is `F`).
+  `suffix_tokens` splits the token list by cases on its first two tokens before it simplifies (a `simp` first leaves the `let` tuple unreadable); `suffix_spec` reads the cascade as `prefix_spec` does
+  (`g.suffix = some _` and `g.literal = none`), and the all-literals shape is excluded by `literal = none`. Gate: the new binary is byte-identical to the base (same sha256, checked by also building the tree
+  without the port change: the generated C differs, two calls of `instBEqToken_beq` become tag tests, the linked binary does not), so no case is slower.
 
 ### P13.50 `[x]` The `ByteArray` instances, `private` off, and the filing function `addTo`
 - Depends on: nothing of P13.45 to P13.49 (it may run first); P13.2 (`Basic.lean`).

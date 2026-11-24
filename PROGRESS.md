@@ -11539,3 +11539,36 @@ one_dense_captures
   are noise, not a speed-up.
 - PORT_MAP.md: glob row updated. Stubs: none. Performance notes: none.
 - Next: P13.49 (`suffix_spec`, the two guards of `Glob.suffix`), then P13.52 to P13.54, then P13.55 (the swap, with the user's gate), then P13.56.
+
+## Session 214: P13.49 `suffix_spec` and `suffix_ne_empty`: the guards of `Glob.suffix` read by `matches`
+
+- **Port change** (the one P13.49 prints; `Leangrep/Globset/Glob.lean`, `Glob.suffix` only): `first == .recursivePrefix` is `(first matches Token.recursivePrefix)` and `t == .zeroOrMore` is
+  `(t matches Token.zeroOrMore)`; the doc comment says why (PR-16, A-26, A-28). Same meaning. `Glob.ext` and `matchesCandidate` untouched.
+- **Run first (rule 3):** nothing to add; `lake test -- glob` after the change: `glob: 1288 passed, 0 failed, 0 skipped` (the `suffix` claim of `semanticsTests` is among the 379,432 strategy claims).
+- **Proof** (`LeangrepProofs/Globset/Glob.lean`, section "P13.49", after P13.48's; module doc comment updated): `suffix_tokens`, `suffix_spec` and `suffix_ne_empty` as printed, each with the guard
+  `[propext, Classical.choice, Quot.sound]`. Helpers: `literalString_cons_nonliteral`, `matches_star_suffix`, `matches_recPrefix_star_suffix`, `matches_recPrefix_lits`.
+  `suffix_tokens`: `unfold Glob.suffix`, `generalize` the token array to a list and a `cases` on the first two tokens (recursive prefix then literal, recursive prefix then `*`, `*`, literal; any other head makes
+  `literalString` fail) *before* `simp`, because a `simp` on the whole `do` leaves the `let (start, entire, lit)` tuple as a nest of `if`s; each case then reads `literalString_toList`.
+  `suffix_spec`: the cascade of `MatchStrategy.new` gives `g.suffix = some (suf, comp)` and `g.literal = none` (as `prefix_spec`); shape 1 (all literals) contradicts `literal = none`; shapes 2 and 4 are
+  "the path ends with the bytes of `suf`" (`matches_run_suffix` forward, `matches_zeroOrMore_cons_iff` / `matches_recursivePrefix_cons_iff` with `w = []` back); shape 3 is `matches_recPrefix_lits`: the path
+  ends with `/` ++ the literals, or is the literals, which is the second disjunct since `(suf.drop 1).toString` is the literals' text. No statement changed, no rule 2 case.
+- **Checks** (tree `6fb29cb` plus `Leangrep/Globset/Glob.lean`, `LeangrepProofs/Globset/Glob.lean`, `PLAN.md`, `PORT_MAP.md`, `PROGRESS.md`): `lake build` "Build completed successfully (439 jobs)" (the one known `hj`
+  warning in RabinKarp); `lake test` 74 summary lines, summed **732,426 passed, 0 failed, 25,968 skipped** (as before: no test changed); `glob: 1288 passed, 0 failed, 0 skipped`;
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- **Benchmark gate (rule 7).** Base `/home/semar/.cache/leangrep-baselines/phase13-orca/leangrep-6fb29cb`, sha256 `c17cb318681e4d9d96918c5f726733b3ec33bb227666383470c07bab1d1e20f8` (checked); new
+  `.lake/build/bin/leangrep`, sha256 `c17cb318681e4d9d96918c5f726733b3ec33bb227666383470c07bab1d1e20f8`: **the same file** (`cmp` says identical). To be sure the build had picked up the change, the tree was built
+  with the port change stashed and with it: `Glob.c` differs (4 against 2 calls of `instBEqToken_beq` in the file: the two guards become `lean_obj_tag` tests) and both links give that sha256, so the compiled
+  `Glob.suffix` is the same machine code. The benchmark was run anyway, `scripts/bench.sh -n 5 -t 300 walk_ignore_rules walk_ignore_strategies walk_ignore_suffix tree_files`, serially, base then new; every case `ok`
+  in both runs; `tree_files_pipe` is selected by the `tree_files` prefix and is reported too. Best of five, ms (`uptime`: load average 3.45 before and after the base run, 3.34 before and after the new run):
+
+  | case | base (best) | new (best) | new vs base |
+  |---|---|---|---|
+  | tree_files | 17 | 17 | 0% |
+  | tree_files_pipe | 17 | 18 | +6% |
+  | walk_ignore_rules | 43 | 43 | 0% |
+  | walk_ignore_strategies | 19 | 19 | 0% |
+  | walk_ignore_suffix | 20 | 21 | +5% |
+
+  No case is over 8% slower; the two +5/+6% rows are the same binary run twice (noise at 17 to 21 ms), so no paired batches were needed.
+- PORT_MAP.md: glob row updated. Stubs: none. Performance notes: none.
+- Next: P13.52 to P13.54, then P13.55 (the swap in `matchesCandidate`, with the user's gate), then P13.56.

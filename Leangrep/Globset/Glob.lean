@@ -351,19 +351,20 @@ def Glob.prefix (g : Glob) : Option String := do
   if lit.isEmpty then none else some lit
 
 /-- `Glob::suffix`: a literal suffix, when a path with it matches the glob; with `true` when the
-suffix (which then starts with `/`) must also match the whole path without that `/`. -/
+suffix (which then starts with `/`) must also match the whole path without that `/`. The guards use
+`matches`, not `==`: `Token`'s derived `==` is opaque (DECISIONS.md PR-16, A-26, A-28). Same meaning. -/
 def Glob.suffix (g : Glob) : Option (String × Bool) := do
   guard !g.opts.caseInsensitive
   let ts := g.tokens
   let first ← ts[0]?
   let (start, entire, lit) :=
-    if first == .recursivePrefix then
+    if (first matches Token.recursivePrefix) then
       match ts[1]? with
       | some (.literal _) => (1, true, "/")
       | _ => (1, false, "")
     else (0, false, "")
   let t ← ts[start]?
-  let start ← if t == .zeroOrMore then
+  let start ← if (t matches Token.zeroOrMore) then
       -- With `literal_separator` a `*` cannot match everything: a suffix would be a false positive.
       if g.opts.literalSeparator then none else some (start + 1)
     else some start
