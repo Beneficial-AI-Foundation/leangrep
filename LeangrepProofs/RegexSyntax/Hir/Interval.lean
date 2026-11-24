@@ -22,6 +22,11 @@ members, same array) and its scalar-value twin `canonU_ext_of_no_gapPair` (false
 the list lemma `CL_ext`, generic in the adjacency condition and the set of values), and for one pair of byte ranges `create_B`,
 `isContiguous_B`, `isIntersectionEmpty_B`, `union_B_none`, `union_B_some`, `intersect_B_none`, `intersect_B_some` and the five
 cases of `difference_B_*`.
+
+P13.36 adds `push`: `memB_push`/`canonB_push` (bytes) and `memU_push`/`canonU_push` (scalar values): pushing a valid
+range into a canonical set gives the members of both, and stays canonical. The proof is generic in the range type
+(`PushView`, `push_spec`; no port change), with the scalar-value twins `isContiguous_U`, `union_U_none`, `union_U_some`
+of the byte lemmas, and `lt_B`/`lt_U`.
 -/
 namespace Leangrep.RegexSyntax.Hir
 
@@ -1070,5 +1075,511 @@ theorem canonU_ext_of_no_gapPair (a b : Array ClassUnicodeRange) (ha : CanonU a)
 /-- info: 'Leangrep.RegexSyntax.Hir.canonU_ext_of_no_gapPair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms canonU_ext_of_no_gapPair
+
+/-! ### `push` (P13.36)
+
+`IntervalSet.push` is a binary search, a left merge and a loop that absorbs the ranges the new interval
+touches. The proof is generic: a `PushView` gives a range type's bounds as naturals and the laws of its
+`union`, `lt` and `==`; `push_loop` is the loop (the `for` with its `break`, reduced to a list loop by
+`Std.Legacy.Range.forIn_eq_forIn_range'`, by induction on the length), `push_finish` the shape of
+`(rs.extract 0 m).push iv1 ++ rs.extract stop rs.size`, `push_spec` the two put together. Bytes and scalar
+values are the two views. -/
+
+section PushProof
+variable {I B : Type} [Interval I B] [Bound B] [BEq I] [Inhabited I]
+
+/-- What the proof of `push` needs of a range type: the bounds as naturals and the laws of `union`, `lt` and `==`. -/
+structure PushView (I : Type) {B : Type} [Interval I B] [Bound B] [BEq I] where
+  st : I → Nat
+  en : I → Nat
+  union_none : ∀ a b, ¬ (max (st a) (st b) ≤ min (en a) (en b) + 1) → Interval.union a b = none
+  union_some : ∀ a b, max (st a) (st b) ≤ min (en a) (en b) + 1 → st a ≤ en a → st b ≤ en b →
+    ∃ r, Interval.union a b = some r ∧ st r = min (st a) (st b) ∧ en r = max (en a) (en b)
+  lt_iff : ∀ a b, Interval.lt a b = true ↔ st a < st b ∨ (st a = st b ∧ en a < en b)
+  beq_imp : ∀ a b, (a == b) = true → st a = st b ∧ en a = en b
+
+/-- The absorbing loop of `push`: from `(iv, j)` over `List.range' j n` it ends at `(iv', s')` with `j ≤ s' ≤ j + n`,
+the start unchanged, `iv'` the members of `iv` and of `rs[j .. s' - 1]`, and either the loop ran out or `rs[s']`
+starts after `iv'` ends, not adjacent. -/
+theorem push_loop (V : PushView I) (rs : Array I) (hv : ∀ k, k < rs.size → V.st rs[k]! ≤ V.en rs[k]!) :
+    ∀ (n j : Nat) (iv : I), j + n ≤ rs.size → V.st iv ≤ V.en iv →
+      (∀ k, j ≤ k → k < j + n → V.st iv ≤ V.st rs[k]!) →
+      let r : I × Nat := Id.run (forIn (List.range' j n) (iv, j) fun j s =>
+        match Interval.union s.fst rs[j]! with
+        | some u => pure (ForInStep.yield (u, j + 1))
+        | none => pure (ForInStep.done (s.fst, s.snd)))
+      j ≤ r.2 ∧ r.2 ≤ j + n ∧ V.st r.1 = V.st iv ∧ V.st r.1 ≤ V.en r.1 ∧
+      (r.2 = j + n ∨ V.en r.1 + 1 < V.st rs[r.2]!) ∧
+      ∀ x, (V.st r.1 ≤ x ∧ x ≤ V.en r.1) ↔ (V.st iv ≤ x ∧ x ≤ V.en iv) ∨
+        ∃ k, j ≤ k ∧ k < r.2 ∧ V.st rs[k]! ≤ x ∧ x ≤ V.en rs[k]! := by
+  intro n
+  induction n with
+  | zero =>
+    intro j iv _ hiv _
+    simp only [List.range'_zero, List.forIn_nil, Id.run, pure]
+    refine ⟨Nat.le_refl _, by omega, trivial, hiv, Or.inl rfl, ?_⟩
+    intro x
+    constructor
+    · exact Or.inl
+    · rintro (h | ⟨k, hk1, hk2, _⟩)
+      · exact h
+      · omega
+  | succ n ih =>
+    intro j iv hj hiv hst
+    have hjs : j < rs.size := by omega
+    have hvj := hv j hjs
+    have hstj := hst j (Nat.le_refl _) (by omega)
+    simp only [List.range'_succ, List.forIn_cons]
+    cases hu : Interval.union iv rs[j]! with
+    | none =>
+      have hnc : ¬ (max (V.st iv) (V.st rs[j]!) ≤ min (V.en iv) (V.en rs[j]!) + 1) := by
+        intro hc
+        obtain ⟨r, hr, _⟩ := V.union_some _ _ hc hiv hvj
+        rw [hu] at hr; cases hr
+      simp only [Id.run, pure, bind]
+      refine ⟨Nat.le_refl _, by omega, trivial, hiv, Or.inr (by omega), ?_⟩
+      intro x
+      constructor
+      · exact Or.inl
+      · rintro (h | ⟨k, hk1, hk2, _⟩)
+        · exact h
+        · omega
+    | some u =>
+      have hc : max (V.st iv) (V.st rs[j]!) ≤ min (V.en iv) (V.en rs[j]!) + 1 := by
+        refine Classical.byContradiction fun hc => ?_
+        have := V.union_none _ _ hc
+        rw [hu] at this; cases this
+      obtain ⟨r, hr, hr1, hr2⟩ := V.union_some _ _ hc hiv hvj
+      rw [hu] at hr; cases hr
+      have key := ih (j + 1) u (by omega) (by omega) (by
+        intro k hk1 hk2
+        have := hst k (by omega) (by omega)
+        omega)
+      simp only [Id.run, pure, bind] at key ⊢
+      obtain ⟨k1, k2, k3, k4, k5, k6⟩ := key
+      refine ⟨by omega, by omega, by omega, k4, ?_, ?_⟩
+      · rcases k5 with h | h
+        · exact Or.inl (by omega)
+        · exact Or.inr h
+      · intro x
+        rw [k6 x]
+        constructor
+        · rintro (h | ⟨k, hk1, hk2, hk3⟩)
+          · by_cases hxj : V.st rs[j]! ≤ x ∧ x ≤ V.en rs[j]!
+            · exact Or.inr ⟨j, Nat.le_refl _, by omega, hxj⟩
+            · exact Or.inl (by omega)
+          · exact Or.inr ⟨k, by omega, hk2, hk3⟩
+        · rintro (h | ⟨k, hk1, hk2, hk3⟩)
+          · left; omega
+          · by_cases hkj : k = j
+            · subst hkj; left; omega
+            · exact Or.inr ⟨k, by omega, hk2, hk3⟩
+
+/-- The array `push` builds, `(rs.extract 0 m).push iv ++ rs.extract stop rs.size`, by index. -/
+theorem rget_size {α : Type} (rs : Array α) (iv : α) (m stop : Nat) (hm : m ≤ rs.size) :
+    ((rs.extract 0 m).push iv ++ rs.extract stop rs.size).size = m + 1 + (rs.size - stop) := by
+  simp [Array.size_extract]; omega
+
+theorem rget_lt {α : Type} [Inhabited α] (rs : Array α) (iv : α) (m stop : Nat) (hm : m ≤ rs.size) (k : Nat)
+    (hk : k < m) :
+    ((rs.extract 0 m).push iv ++ rs.extract stop rs.size)[k]! = rs[k]! := by
+  have h1 : k < rs.size := by omega
+  have h2 : k < ((rs.extract 0 m).push iv ++ rs.extract stop rs.size).size := by rw [rget_size _ _ _ _ hm]; omega
+  rw [getB _ _ h2, getB _ _ h1]
+  rw [Array.getElem_append_left (by simp [Array.size_extract]; omega)]
+  rw [Array.getElem_push_lt (by simp [Array.size_extract]; omega)]
+  simp
+
+theorem rget_eq {α : Type} [Inhabited α] (rs : Array α) (iv : α) (m stop : Nat) (hm : m ≤ rs.size) :
+    ((rs.extract 0 m).push iv ++ rs.extract stop rs.size)[m]! = iv := by
+  have h2 : m < ((rs.extract 0 m).push iv ++ rs.extract stop rs.size).size := by rw [rget_size _ _ _ _ hm]; omega
+  rw [getB _ _ h2]
+  rw [Array.getElem_append_left (by simp [Array.size_extract]; omega)]
+  simp [Array.getElem_push, Array.size_extract]
+  omega
+
+theorem rget_gt {α : Type} [Inhabited α] (rs : Array α) (iv : α) (m stop : Nat) (hm : m ≤ rs.size)
+    (hs : stop ≤ rs.size) (k : Nat) (hk : m < k) (hk2 : k < m + 1 + (rs.size - stop)) :
+    ((rs.extract 0 m).push iv ++ rs.extract stop rs.size)[k]! = rs[stop + (k - m - 1)]! := by
+  have h1 : stop + (k - m - 1) < rs.size := by omega
+  have h2 : k < ((rs.extract 0 m).push iv ++ rs.extract stop rs.size).size := by rw [rget_size _ _ _ _ hm]; omega
+  rw [getB _ _ h2, getB _ _ h1]
+  rw [Array.getElem_append_right (by simp [Array.size_extract]; omega)]
+  simp [Array.size_extract]
+  congr 1
+  omega
+
+/-- A value is in some range of the array (in the naturals the view gives). -/
+def MemG (V : PushView I) (rs : Array I) (x : Nat) : Prop :=
+  ∃ k, k < rs.size ∧ V.st rs[k]! ≤ x ∧ x ≤ V.en rs[k]!
+
+/-- Valid, sorted, disjoint and not adjacent: `CanonB` and `CanonU` for any view. -/
+def CanonG (V : PushView I) (rs : Array I) : Prop :=
+  (∀ k, k < rs.size → V.st rs[k]! ≤ V.en rs[k]!) ∧
+    ∀ k, k + 1 < rs.size → V.en rs[k]! + 1 < V.st rs[k + 1]!
+
+/-- The array `push` builds is canonical and has the members of `rs` and `iv`, given the facts the search, the
+left merge and the loop establish (`hC` left join, `hD` right join, `hE` the members of the merged interval). -/
+theorem push_finish (V : PushView I) (rs : Array I) (hc : CanonG V rs) (iv : I)
+    (m stop : Nat) (iv1 : I) (hm : m ≤ stop) (hs : stop ≤ rs.size) (hb : V.st iv1 ≤ V.en iv1)
+    (hC : m = 0 ∨ V.en rs[m - 1]! + 1 < V.st iv1)
+    (hD : stop = rs.size ∨ V.en iv1 + 1 < V.st rs[stop]!)
+    (hE : ∀ x, (V.st iv1 ≤ x ∧ x ≤ V.en iv1) ↔ (V.st iv ≤ x ∧ x ≤ V.en iv) ∨
+      ∃ k, m ≤ k ∧ k < stop ∧ V.st rs[k]! ≤ x ∧ x ≤ V.en rs[k]!) :
+    (∀ x, MemG V ((rs.extract 0 m).push iv1 ++ rs.extract stop rs.size) x ↔
+      MemG V rs x ∨ (V.st iv ≤ x ∧ x ≤ V.en iv)) ∧
+    CanonG V ((rs.extract 0 m).push iv1 ++ rs.extract stop rs.size) := by
+  have hm' : m ≤ rs.size := by omega
+  have hsz := rget_size rs iv1 m stop hm'
+  constructor
+  · intro x
+    constructor
+    · rintro ⟨k, hk, h1, h2⟩
+      rw [hsz] at hk
+      by_cases hkm : k < m
+      · rw [rget_lt rs iv1 m stop hm' k hkm] at h1 h2
+        exact Or.inl ⟨k, by omega, h1, h2⟩
+      · by_cases hkm' : k = m
+        · subst hkm'
+          rw [rget_eq rs iv1 k stop hm'] at h1 h2
+          rcases (hE x).mp ⟨h1, h2⟩ with h | ⟨j, hj1, hj2, hj3, hj4⟩
+          · exact Or.inr h
+          · exact Or.inl ⟨j, by omega, hj3, hj4⟩
+        · rw [rget_gt rs iv1 m stop hm' hs k (by omega) hk] at h1 h2
+          exact Or.inl ⟨_, by omega, h1, h2⟩
+    · rintro (⟨k, hk, h1, h2⟩ | h)
+      · by_cases hkm : k < m
+        · exact ⟨k, by omega, by rwa [rget_lt rs iv1 m stop hm' k hkm], by rwa [rget_lt rs iv1 m stop hm' k hkm]⟩
+        · by_cases hks : k < stop
+          · have := (hE x).mpr (Or.inr ⟨k, by omega, hks, h1, h2⟩)
+            exact ⟨m, by omega, by rw [rget_eq rs iv1 m stop hm']; exact this.1,
+              by rw [rget_eq rs iv1 m stop hm']; exact this.2⟩
+          · have e : stop + (m + 1 + (k - stop) - m - 1) = k := by omega
+            have hg := rget_gt rs iv1 m stop hm' hs (m + 1 + (k - stop)) (by omega) (by omega)
+            rw [e] at hg
+            exact ⟨m + 1 + (k - stop), by omega, by rw [hg]; exact h1, by rw [hg]; exact h2⟩
+      · have := (hE x).mpr (Or.inl h)
+        exact ⟨m, by omega, by rw [rget_eq rs iv1 m stop hm']; exact this.1,
+          by rw [rget_eq rs iv1 m stop hm']; exact this.2⟩
+  · constructor
+    · intro k hk
+      rw [hsz] at hk
+      by_cases hkm : k < m
+      · rw [rget_lt rs iv1 m stop hm' k hkm]; exact hc.1 k (by omega)
+      · by_cases hkm' : k = m
+        · subst hkm'; rw [rget_eq rs iv1 k stop hm']; exact hb
+        · rw [rget_gt rs iv1 m stop hm' hs k (by omega) hk]; exact hc.1 _ (by omega)
+    · intro k hk
+      rw [hsz] at hk
+      by_cases hkm : k + 1 < m
+      · rw [rget_lt rs iv1 m stop hm' k (by omega), rget_lt rs iv1 m stop hm' (k + 1) hkm]
+        exact hc.2 k (by omega)
+      · by_cases hkm' : k + 1 = m
+        · rw [rget_lt rs iv1 m stop hm' k (by omega), hkm', rget_eq rs iv1 m stop hm']
+          have : k = m - 1 := by omega
+          rw [this]
+          rcases hC with h | h
+          · omega
+          · exact h
+        · by_cases hkm2 : k = m
+          · subst hkm2
+            rw [rget_eq rs iv1 k stop hm', rget_gt rs iv1 k stop hm' hs (k + 1) (by omega) (by omega)]
+            have e : stop + (k + 1 - k - 1) = stop := by omega
+            rw [e]
+            rcases hD with h | h
+            · omega
+            · exact h
+          · rw [rget_gt rs iv1 m stop hm' hs k (by omega) (by omega),
+              rget_gt rs iv1 m stop hm' hs (k + 1) (by omega) (by omega)]
+            have e : stop + (k + 1 - m - 1) = (stop + (k - m - 1)) + 1 := by omega
+            rw [e]
+            exact hc.2 _ (by omega)
+
+/-- The binary search: `i` is at most the size, the ranges before it start at or before `iv`, the one at it at or
+after. -/
+theorem findIdx_facts (V : PushView I) (rs : Array I) (iv : I) :
+    let i := (rs.findIdx? fun r => !Interval.lt r iv).getD rs.size
+    i ≤ rs.size ∧ (∀ k, k < i → V.st rs[k]! ≤ V.st iv) ∧ (i < rs.size → V.st iv ≤ V.st rs[i]!) := by
+  intro i
+  cases h : rs.findIdx? (fun r => !Interval.lt r iv) with
+  | none =>
+    have hi : i = rs.size := by simp [i, h]
+    rw [Array.findIdx?_eq_none_iff] at h
+    refine ⟨by omega, ?_, by omega⟩
+    intro k hk
+    have := h rs[k]! (by rw [getB rs k (by omega)]; simp)
+    have h2 : Interval.lt rs[k]! iv = true := by simpa using this
+    rcases (V.lt_iff _ _).mp h2 with h3 | ⟨h3, _⟩ <;> omega
+  | some i0 =>
+    have hi : i = i0 := by simp [i, h]
+    rw [Array.findIdx?_eq_some_iff_getElem] at h
+    obtain ⟨h0, hp, hmin⟩ := h
+    refine ⟨by omega, ?_, ?_⟩
+    · intro k hk
+      have := hmin k (by omega)
+      have h2 : Interval.lt rs[k] iv = true := by simpa using this
+      rw [getB rs k (by omega)]
+      rcases (V.lt_iff _ _).mp h2 with h3 | ⟨h3, _⟩ <;> omega
+    · intro _
+      have h2 : Interval.lt rs[i0] iv = false := by simpa using hp
+      rw [hi, getB rs i0 h0]
+      have h3 : ¬ (V.st rs[i0] < V.st iv ∨ (V.st rs[i0] = V.st iv ∧ V.en rs[i0] < V.en iv)) := fun h =>
+        by have := (V.lt_iff _ _).mpr h; rw [h2] at this; cases this
+      omega
+
+theorem canonG_lt (V : PushView I) (rs : Array I) (h : CanonG V rs) :
+    ∀ i j, i < j → j < rs.size → V.en rs[i]! < V.st rs[j]! := by
+  intro i j hij
+  induction j with
+  | zero => omega
+  | succ j ih =>
+    intro hj
+    have h1 := h.2 j hj
+    have h2 := h.1 j (by omega)
+    rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ hij) with rfl | hlt
+    · omega
+    · have := ih hlt (by omega); omega
+
+/-- `push_loop` with the loop's result named, so that `erw` can put it in the goal (the match of the port's loop is
+another auxiliary function than the one a statement elaborates to, equal only up to unfolding). -/
+theorem push_loop_ex (V : PushView I) (rs : Array I) (hv : ∀ k, k < rs.size → V.st rs[k]! ≤ V.en rs[k]!)
+    (n j : Nat) (iv : I) (h1 : j + n ≤ rs.size) (h2 : V.st iv ≤ V.en iv)
+    (h3 : ∀ k, j ≤ k → k < j + n → V.st iv ≤ V.st rs[k]!) :
+    ∃ r : I × Nat, (forIn (m := Id) (List.range' j n) (iv, j) fun j s =>
+        match Interval.union s.fst rs[j]! with
+        | some u => pure (ForInStep.yield (u, j + 1))
+        | none => pure (ForInStep.done (s.fst, s.snd))) = r ∧
+      j ≤ r.2 ∧ r.2 ≤ j + n ∧ V.st r.1 = V.st iv ∧ V.st r.1 ≤ V.en r.1 ∧
+      (r.2 = j + n ∨ V.en r.1 + 1 < V.st rs[r.2]!) ∧
+      ∀ x, (V.st r.1 ≤ x ∧ x ≤ V.en r.1) ↔ (V.st iv ≤ x ∧ x ≤ V.en iv) ∨
+        ∃ k, j ≤ k ∧ k < r.2 ∧ V.st rs[k]! ≤ x ∧ x ≤ V.en rs[k]! :=
+  ⟨_, rfl, push_loop V rs hv n j iv h1 h2 h3⟩
+
+/-- `push`, for any view: the members of the set and the interval, and canonical. -/
+theorem push_spec (V : PushView I) (a : IntervalSet I) (hc : CanonG V a.ranges) (iv : I)
+    (hiv : V.st iv ≤ V.en iv) :
+    (∀ x, MemG V (a.push iv).ranges x ↔ MemG V a.ranges x ∨ (V.st iv ≤ x ∧ x ≤ V.en iv)) ∧
+      CanonG V (a.push iv).ranges := by
+  have hf := findIdx_facts V a.ranges iv
+  simp only [IntervalSet.push, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+    Nat.add_sub_cancel, Nat.div_one]
+  simp only [Id.run]
+  generalize (a.ranges.findIdx? fun r => !Interval.lt r iv).getD a.ranges.size = i at hf ⊢
+  obtain ⟨hi1, hi2, hi3⟩ := hf
+  have hv := hc.1
+  have hlt := canonG_lt V a.ranges hc
+  have hge : ∀ k, i ≤ k → k < a.ranges.size → V.st iv ≤ V.st a.ranges[k]! := by
+    intro k hk hk2
+    rcases Nat.eq_or_lt_of_le hk with rfl | hlt'
+    · exact hi3 hk2
+    · have h1 := hlt i k hlt' hk2
+      have h2 := hv i (by omega)
+      have h3 := hi3 (by omega)
+      omega
+  by_cases hb : (decide (i < a.ranges.size) && a.ranges[i]! == iv) = true
+  · simp only [hb, ↓reduceIte]
+    show (∀ x, MemG V a.ranges x ↔ _) ∧ CanonG V a.ranges
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
+    obtain ⟨hbi, hbe⟩ := hb
+    have := V.beq_imp _ _ hbe
+    refine ⟨fun x => ⟨fun h => Or.inl h, ?_⟩, hc⟩
+    rintro (h | h)
+    · exact h
+    · exact ⟨i, hbi, by omega, by omega⟩
+  · simp only [hb]
+    by_cases h0 : i > 0
+    · simp only [h0, ↓reduceIte]
+      cases hu : Interval.union a.ranges[i - 1]! iv with
+      | some u =>
+        have hcg : max (V.st a.ranges[i - 1]!) (V.st iv) ≤ min (V.en a.ranges[i - 1]!) (V.en iv) + 1 := by
+          refine Classical.byContradiction fun hcg => ?_
+          have := V.union_none _ _ hcg
+          rw [hu] at this; cases this
+        obtain ⟨u', hu', hu1, hu2⟩ := V.union_some _ _ hcg (hv (i - 1) (by omega)) hiv
+        rw [hu] at hu'; cases hu'
+        have hs1 := hi2 (i - 1) (by omega)
+        obtain ⟨r, hr, k1, k2, k3, k4, k5, k6⟩ := push_loop_ex V a.ranges hv (a.ranges.size - i) i u
+          (by omega) (by have := hv (i - 1) (by omega); omega)
+          (fun k hk hk2 => by have := hge k hk (by omega); omega)
+        dsimp only
+        erw [hr]
+        refine push_finish V a.ranges hc iv (i - 1) r.2 r.1 (by omega) (by omega) k4 ?_ ?_ ?_
+        · by_cases h00 : i - 1 = 0
+          · exact Or.inl h00
+          · right
+            have h1 := hc.2 (i - 2) (by omega)
+            have e : i - 2 + 1 = i - 1 := by omega
+            have e2 : i - 1 - 1 = i - 2 := by omega
+            rw [e] at h1; rw [e2]; omega
+        · rcases k5 with h | h
+          · exact Or.inl (by omega)
+          · exact Or.inr h
+        · intro x
+          rw [k6 x]
+          constructor
+          · rintro (h | ⟨k, hk1, hk2, hk3⟩)
+            · by_cases hx : V.st a.ranges[i - 1]! ≤ x ∧ x ≤ V.en a.ranges[i - 1]!
+              · exact Or.inr ⟨i - 1, by omega, by omega, hx⟩
+              · exact Or.inl (by omega)
+            · exact Or.inr ⟨k, by omega, hk2, hk3⟩
+          · rintro (h | ⟨k, hk1, hk2, hk3⟩)
+            · left; omega
+            · by_cases hk : k = i - 1
+              · subst hk; left; omega
+              · exact Or.inr ⟨k, by omega, hk2, hk3⟩
+      | none =>
+        have hnc : ¬ (max (V.st a.ranges[i - 1]!) (V.st iv) ≤ min (V.en a.ranges[i - 1]!) (V.en iv) + 1) := by
+          intro hcg
+          obtain ⟨r, hr, _⟩ := V.union_some _ _ hcg (hv (i - 1) (by omega)) hiv
+          rw [hu] at hr; cases hr
+        have hs1 := hi2 (i - 1) (by omega)
+        have hv1 := hv (i - 1) (by omega)
+        obtain ⟨r, hr, k1, k2, k3, k4, k5, k6⟩ := push_loop_ex V a.ranges hv (a.ranges.size - i) i iv
+          (by omega) hiv (fun k hk hk2 => hge k hk (by omega))
+        dsimp only
+        erw [hr]
+        refine push_finish V a.ranges hc iv i r.2 r.1 k1 (by omega) k4 (Or.inr (by omega)) ?_ k6
+        rcases k5 with h | h
+        · exact Or.inl (by omega)
+        · exact Or.inr h
+    · simp only [h0, ↓reduceIte]
+      obtain ⟨r, hr, k1, k2, k3, k4, k5, k6⟩ := push_loop_ex V a.ranges hv (a.ranges.size - i) i iv
+        (by omega) hiv (fun k hk hk2 => hge k hk (by omega))
+      erw [hr]
+      refine push_finish V a.ranges hc iv i r.2 r.1 k1 (by omega) k4 (Or.inl (by omega)) ?_ k6
+      rcases k5 with h | h
+      · exact Or.inl (by omega)
+      · exact Or.inr h
+
+end PushProof
+
+/-! #### The scalar-value twins of the single-range lemmas, and the two views -/
+
+theorem isContiguous_U (a b : ClassUnicodeRange) :
+    Interval.isContiguous a b = true ↔
+      max a.start.toNat b.start.toNat ≤ min a.end.toNat b.end.toNat + 1 := by
+  have e : ∀ c : Char, c.val.toNat = c.toNat := fun _ => rfl
+  simp only [Interval.isContiguous, lo_U, hi_U, max, min, UInt32.le_iff_toNat_le, decide_eq_true_eq]
+  by_cases h1 : a.start.toNat ≤ b.start.toNat <;> by_cases h2 : a.end.toNat ≤ b.end.toNat <;>
+    simp [h1, h2, e] <;> omega
+
+theorem union_U_none (a b : ClassUnicodeRange) (h : ¬ Interval.isContiguous a b = true) :
+    Interval.union a b = none := by
+  simp [Interval.union, h]
+
+theorem create_U_of_le (l u : Char) (h : l.toNat ≤ u.toNat) :
+    (Interval.create l u : ClassUnicodeRange) = ⟨l, u⟩ := by
+  simp [create_U, char_le_iff, h]
+
+theorem union_U_some (a b : ClassUnicodeRange) (h : Interval.isContiguous a b = true)
+    (ha : a.start.toNat ≤ a.end.toNat) (hb : b.start.toNat ≤ b.end.toNat) :
+    ∃ r : ClassUnicodeRange, Interval.union a b = some r ∧ r.start.toNat = min a.start.toNat b.start.toNat ∧
+      r.end.toNat = max a.end.toNat b.end.toNat := by
+  simp only [Interval.union, h, Bool.not_true, Bool.false_eq_true, ↓reduceIte, lo_U, hi_U, lower_U, upper_U]
+  by_cases c1 : a.start.val ≤ b.start.val <;> by_cases c2 : a.end.val ≥ b.end.val
+  all_goals
+    have c1' : a.start.toNat ≤ b.start.toNat ↔ a.start.val ≤ b.start.val := by
+      exact UInt32.le_iff_toNat_le.symm
+    have c2' : b.end.toNat ≤ a.end.toNat ↔ a.end.val ≥ b.end.val := by
+      exact UInt32.le_iff_toNat_le.symm
+    simp only [c1, c2, ↓reduceIte]
+    rw [create_U_of_le _ _ (by simp only [← c1', ← c2'] at *; omega)]
+    exact ⟨_, rfl, by simp only [← c1', ← c2'] at *; omega, by simp only [← c1', ← c2'] at *; omega⟩
+
+/-- `Interval.lt` on bytes: by start, then by end (Rust's derived `Ord`). -/
+theorem lt_B (a b : ClassBytesRange) :
+    Interval.lt a b = true ↔ a.start.toNat < b.start.toNat ∨ (a.start.toNat = b.start.toNat ∧ a.end.toNat < b.end.toNat) := by
+  have e : a.start.toUInt32 = b.start.toUInt32 ↔ a.start.toNat = b.start.toNat := by
+    rw [← UInt32.toNat_inj]; simp
+  simp [Interval.lt, lo_B, hi_B, UInt32.lt_iff_toNat_lt, e]
+
+theorem lt_U (a b : ClassUnicodeRange) :
+    Interval.lt a b = true ↔ a.start.toNat < b.start.toNat ∨ (a.start.toNat = b.start.toNat ∧ a.end.toNat < b.end.toNat) := by
+  have e : a.start.val = b.start.val ↔ a.start.toNat = b.start.toNat := by
+    rw [← UInt32.toNat_inj]; rfl
+  have e1 : a.start.val.toNat = a.start.toNat := rfl
+  have e2 : b.start.val.toNat = b.start.toNat := rfl
+  have e3 : a.end.val.toNat = a.end.toNat := rfl
+  have e4 : b.end.val.toNat = b.end.toNat := rfl
+  simp [Interval.lt, lo_U, hi_U, UInt32.lt_iff_toNat_lt, e, e1, e2, e3, e4]
+
+/-- Bytes as a `PushView`. -/
+def viewB : PushView ClassBytesRange where
+  st r := r.start.toNat
+  en r := r.end.toNat
+  union_none a b h := union_B_none a b (fun hc => h ((isContiguous_B a b).mp hc))
+  union_some a b h ha hb := union_B_some a b ((isContiguous_B a b).mpr h) ha hb
+  lt_iff := lt_B
+  beq_imp a b h := by
+    have := (beqB_iff a b).mp h
+    simp [this.1, this.2]
+
+/-- Scalar values as a `PushView`. -/
+def viewU : PushView ClassUnicodeRange where
+  st r := r.start.toNat
+  en r := r.end.toNat
+  union_none a b h := union_U_none a b (fun hc => h ((isContiguous_U a b).mp hc))
+  union_some a b h ha hb := union_U_some a b ((isContiguous_U a b).mpr h) ha hb
+  lt_iff := lt_U
+  beq_imp a b h := by
+    have := (beqU_iff a b).mp h
+    simp [this.1, this.2]
+
+theorem memG_B (rs : Array ClassBytesRange) (x : UInt8) : MemG viewB rs x.toNat ↔ MemB rs x := by
+  rw [memB_iff]
+  simp only [MemG, viewB, UInt8.le_iff_toNat_le]
+
+theorem canonG_B (rs : Array ClassBytesRange) : CanonG viewB rs ↔ CanonB rs := by
+  unfold CanonG CanonB
+  rw [validB_iff]
+  simp only [viewB, UInt8.le_iff_toNat_le]
+
+theorem memG_U (rs : Array ClassUnicodeRange) (x : Char) : MemG viewU rs x.toNat ↔ MemU rs x := by
+  rw [memU_iff]
+  simp only [MemG, viewU, char_le_iff]
+
+theorem canonG_U (rs : Array ClassUnicodeRange) : CanonG viewU rs ↔ CanonU rs := by
+  unfold CanonG CanonU
+  rw [validU_iff]
+  simp only [viewU, char_le_iff]
+
+theorem memB_push (a : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (r : ClassBytesRange) (hr : r.start ≤ r.end)
+    (x : UInt8) : MemB (a.push r).ranges x ↔ MemB a.ranges x ∨ (r.start ≤ x ∧ x ≤ r.end) := by
+  have := (push_spec viewB a ((canonG_B _).mpr ha) r (UInt8.le_iff_toNat_le.mp hr)).1 x.toNat
+  rw [memG_B, memG_B] at this
+  rw [this]
+  simp only [viewB, UInt8.le_iff_toNat_le]
+
+/-- info: 'Leangrep.RegexSyntax.Hir.memB_push' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms memB_push
+
+theorem canonB_push (a : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (r : ClassBytesRange)
+    (hr : r.start ≤ r.end) : CanonB (a.push r).ranges :=
+  (canonG_B _).mp (push_spec viewB a ((canonG_B _).mpr ha) r (UInt8.le_iff_toNat_le.mp hr)).2
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonB_push' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonB_push
+
+theorem memU_push (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (r : ClassUnicodeRange)
+    (hr : r.start ≤ r.end) (x : Char) :
+    MemU (a.push r).ranges x ↔ MemU a.ranges x ∨ (r.start ≤ x ∧ x ≤ r.end) := by
+  have := (push_spec viewU a ((canonG_U _).mpr ha) r ((char_le_iff _ _).mp hr)).1 x.toNat
+  rw [memG_U, memG_U] at this
+  rw [this]
+  simp only [viewU, char_le_iff]
+
+/-- info: 'Leangrep.RegexSyntax.Hir.memU_push' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms memU_push
+
+theorem canonU_push (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (r : ClassUnicodeRange)
+    (hr : r.start ≤ r.end) : CanonU (a.push r).ranges :=
+  (canonG_U _).mp (push_spec viewU a ((canonG_U _).mpr ha) r ((char_le_iff _ _).mp hr)).2
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonU_push' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonU_push
 
 end Leangrep.RegexSyntax.Hir

@@ -10658,3 +10658,31 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: none. PLAN.md: P13.35 `[x]`. PORT_MAP.md: unchanged (the interval row is still `done`; P13.33 to P13.40 are named there).
 - Next: P13.36 (`push`), then P13.37 to P13.39, P13.41 to P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27,
   P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.
+
+## Session 186: P13.36 `push`: the members gain the interval, the shape is kept
+
+- Task: P13.36 (starting commit `f3baf3c`). No port change: nothing under `Leangrep/` or `Tests/` changed; the binary's sha256 is still
+  `99acfb1d5617a807cdba03db883b194d47a528c8b1bcbdd2d05a8b805122418f`; no benchmark gate.
+- Run first (rule 3): `lake test -- syntax-interval`: `[bytes] canonB_push: 2842 runs, 0 failures`, `[bytes] memB_push: 2842 runs, 0 failures`,
+  `[scalar values] memU_push: 3274 runs, 0 failures`, `[scalar values] canonU_push: 3274 runs, 0 failures`, `syntax-interval: 7166 passed, 0 failed, 0 skipped`.
+- Proved, in `LeangrepProofs/RegexSyntax/Hir/Interval.lean`, as printed, each with its guard (axioms printed: `[propext, Classical.choice, Quot.sound]`
+  for all four): `memB_push`, `canonB_push`, `memU_push`, `canonU_push`. The module doc comment is updated.
+- The proof is generic in the range type, so bytes and scalar values share it. `PushView` gives a type's bounds as naturals (`st`, `en`) and the laws
+  of `Interval.union` (`union_none`, `union_some`), `Interval.lt` (`lt_iff`) and `==` (`beq_imp`); `viewB` and `viewU` are the two views, built from
+  `union_B_none`/`union_B_some`/`isContiguous_B` (P13.16) and their new scalar-value twins `isContiguous_U`, `union_U_none`, `create_U_of_le`,
+  `union_U_some`, with `lt_B`, `lt_U`. `MemG`/`CanonG` are `MemB`/`CanonB` for any view (index form; `memG_B`, `canonG_B`, `memG_U`, `canonG_U` are the
+  bridges). `push_loop` is the loop lemma of the plan, by induction on the length of `List.range' j n` (the state `(iv, j)`; the start is unchanged,
+  `iv'` has the members of `iv` and `rs[j .. s' - 1]`, and either the loop ran out or `rs[s']` starts after `iv'` ends, not adjacent); `push_finish` is
+  the shape and the members of `(rs.extract 0 m).push iv1 ++ rs.extract stop rs.size`, by index (`rget_size`, `rget_lt`, `rget_eq`, `rget_gt`);
+  `findIdx_facts` is the binary search; `push_spec` does the three cases (the exact match returns `self`; a left merge with `rs[i-1]`; none) and calls
+  `push_finish`. It does not go through `CL` (P13.35): the index form of the result array was less work than the list form.
+- A snag worth knowing for P13.37 and P13.38: after `simp only [IntervalSet.push, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+  Nat.add_sub_cancel, Nat.div_one]` the goal's loop has `IntervalSet.canonicalize.match_1` (reused from the port) where a statement elaborated in the proof
+  library has `push_loop.match_1`; `rw` and `simp only [hr]` do not find the pattern, **`erw [hr]` does** (the matchers are equal by unfolding). That is
+  why `push_loop_ex` states the loop's result as `∃ r, forIn ... = r ∧ ...`. The `Id` `bind` then reduces by `exact`/`refine` (defeq).
+- After: `lake build` 432 jobs, one `warning:` (the known `hj`); `lake test` 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped
+  (`syntax-interval: 7166 passed, 0 failed, 0 skipped`); `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`;
+  `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none. PLAN.md: P13.36 `[x]`. PORT_MAP.md: unchanged (not in this task's permitted edits; the interval row is still `done`).
+- Next: P13.37 (`intersect`), P13.38 (`difference`), P13.39, P13.41 to P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27,
+  P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.

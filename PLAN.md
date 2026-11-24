@@ -8969,7 +8969,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when: `canonB_ext` and `canonU_ext_of_no_gapPair` are proved as printed, each with its axiom guard; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); nothing
   under `Leangrep/` changes.
 
-### P13.36 `[ ]` `push`: the members gain the interval, the shape is kept (no port change: the loop reduces)
+### P13.36 `[x]` `push`: the members gain the interval, the shape is kept (no port change: the loop reduces)
 - Depends on: P13.16 (the `LawfulBEq` instances, `union_B_none`, `union_B_some`, `isContiguous_B`, `create_B`; `push` does not call `canonicalize`).
 - Written in session 184. `IntervalSet.push` is a binary search (`findIdx?`), a left merge, and a loop with a `break` that
   absorbs the ranges the new interval touches. `memB_push` is P13.16's printed statement; `canonB_push`, `memU_push`,
