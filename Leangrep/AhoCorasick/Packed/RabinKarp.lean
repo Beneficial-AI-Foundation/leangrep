@@ -122,7 +122,7 @@ def newSuffix (patterns : Array ByteArray) : Option RabinKarp := do
   return { rk with buckets }
 
 /-- The IDs, in order, of the bucket entries with hash `hash` that pass `ok`. -/
-private def idsWhere (self : RabinKarp) (hash : UInt64) (ok : Nat → Bool) : Array Nat :=
+def idsWhere (self : RabinKarp) (hash : UInt64) (ok : Nat → Bool) : Array Nat :=
   (self.buckets[bucketIndex hash]!).foldl (init := #[]) fun out (h, id) =>
     if h == hash && ok id then out.push id else out
 

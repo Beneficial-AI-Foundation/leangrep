@@ -22,6 +22,10 @@ Proofs about `Leangrep/AhoCorasick/Packed/RabinKarp.lean`. In plain words:
   at or after `pos`, then smallest needle index, ending by `min stop hay.size`) and `none` exactly when no needle
   occurs; `matchAt` is the same anchored at `pos`. `findAt_spec`, `findAt_none_spec` and `matchAt_spec` say it
   of a searcher `new` returns, with no invariant in the hypotheses.
+* `prefixIds_spec`, `suffixIds_spec` (P13.5): for a searcher `new` (`newSuffix`) returns, `prefixIds`
+  (`suffixIds`) returns, in ID order, exactly the needles that are a prefix (a suffix) of the haystack.
+  Both go through `idsWhere_spec` (the fold of `idsWhere` as a filter of one bucket) and
+  `eq_of_pairwise_lt_of_mem_iff` (two strictly increasing lists with the same members are equal).
 
 The specification (`Occurs`, `IsLeftmostFirst`, `NoOccurrence`, `pow2`, `prefixKey`, `suffixKey`,
 `WF`) is what P13.3 to P13.5 prove `new`, `newSuffix`, `findAt` and `matchAt` against.
@@ -726,5 +730,168 @@ theorem matchAt_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.ne
 /-- info: 'Leangrep.AhoCorasick.Packed.matchAt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms matchAt_spec
+
+/-! ### P13.5: `prefixIds` and `suffixIds` -/
+
+/-- Two strictly increasing lists with the same members are equal (proved once; used twice). -/
+theorem eq_of_pairwise_lt_of_mem_iff : ∀ (l₁ l₂ : List Nat), l₁.Pairwise (· < ·) → l₂.Pairwise (· < ·) →
+    (∀ x, x ∈ l₁ ↔ x ∈ l₂) → l₁ = l₂ := by
+  intro l₁
+  induction l₁ with
+  | nil =>
+    intro l₂ _ _ h
+    cases l₂ with
+    | nil => rfl
+    | cons b l₂ => exact absurd ((h b).mpr (by simp)) (by simp)
+  | cons a l₁ ih =>
+    intro l₂ h₁ h₂ h
+    cases l₂ with
+    | nil => exact absurd ((h a).mp (by simp)) (by simp)
+    | cons b l₂ =>
+      rw [List.pairwise_cons] at h₁ h₂
+      have hab : a = b := by
+        have ha := (h a).mp (by simp)
+        have hb := (h b).mpr (by simp)
+        simp only [List.mem_cons] at ha hb
+        rcases ha with ha | ha
+        · exact ha
+        · rcases hb with hb | hb
+          · exact hb.symm
+          · have := h₂.1 a ha
+            have := h₁.1 b hb
+            omega
+      subst hab
+      congr 1
+      apply ih l₂ h₁.2 h₂.2
+      intro x
+      constructor
+      · intro hx
+        have := (h x).mp (List.mem_cons_of_mem _ hx)
+        simp only [List.mem_cons] at this
+        rcases this with rfl | this
+        · exact absurd hx (by have := h₁.1 x hx; omega)
+        · exact this
+      · intro hx
+        have := (h x).mpr (List.mem_cons_of_mem _ hx)
+        simp only [List.mem_cons] at this
+        rcases this with rfl | this
+        · exact absurd hx (by have := h₂.1 x hx; omega)
+        · exact this
+
+/-- The fold of `idsWhere` over a list of bucket entries keeps the IDs of the entries that pass. -/
+theorem idsWhere_foldl (hash : UInt64) (ok : Nat → Bool) (l : List (UInt64 × Nat)) :
+    ∀ out : Array Nat,
+    l.foldl (fun out (e : UInt64 × Nat) => if e.1 == hash && ok e.2 then out.push e.2 else out) out =
+      out ++ ((l.filter fun e => e.1 == hash && ok e.2).map (·.2)).toArray := by
+  induction l with
+  | nil => intro out; simp
+  | cons e l ih =>
+    intro out
+    by_cases h : (e.1 == hash && ok e.2) = true
+    · simp only [List.foldl_cons, h, ite_true, ih, List.filter_cons_of_pos, List.map_cons]
+      simp
+    · simp only [List.foldl_cons, h, ih]
+      simp only [Bool.not_eq_true] at h
+      simp [h]
+
+/-- `idsWhere` is the IDs of the entries of the hash's bucket that have the hash and pass `ok`. -/
+theorem idsWhere_eq (rk : RabinKarp) (hash : UInt64) (ok : Nat → Bool) :
+    rk.idsWhere hash ok =
+      (((rk.buckets[bucketIndex hash]!).toList.filter fun e => e.1 == hash && ok e.2).map (·.2)).toArray := by
+  unfold RabinKarp.idsWhere
+  rw [← Array.foldl_toList]
+  have := idsWhere_foldl hash ok (rk.buckets[bucketIndex hash]!).toList #[]
+  simpa using this
+
+/-- What `prefixIds` and `suffixIds` share: with `WF`, `idsWhere` returns every needle that passes
+(`P`), when `ok` decides `P` and every needle that satisfies `P` has the key `hash`. -/
+theorem idsWhere_spec (rk : RabinKarp) (pats : Array ByteArray) (key : ByteArray → UInt64)
+    (wf : WF rk pats key) (hash : UInt64) (ok : Nat → Bool) (P : Nat → Prop) [DecidablePred P]
+    (hok : ∀ id, id < pats.size → (ok id = true ↔ P id))
+    (hhash : ∀ id, id < pats.size → P id → key pats[id]! = hash) :
+    rk.idsWhere hash ok = ((List.range pats.size).filter fun id => decide (P id)).toArray := by
+  rw [idsWhere_eq]
+  congr 1
+  apply eq_of_pairwise_lt_of_mem_iff
+  · exact (wf.bucket_sorted _ (bucketIndex_lt hash)).sublist
+      (List.Sublist.map _ (List.filter_sublist))
+  · exact (List.pairwise_lt_range).sublist (List.filter_sublist)
+  · intro x
+    simp only [List.mem_map, List.mem_filter, List.mem_range, decide_eq_true_eq, Bool.and_eq_true,
+      beq_iff_eq]
+    constructor
+    · rintro ⟨e, ⟨hmem, hh, hokx⟩, rfl⟩
+      obtain ⟨hid, _, _⟩ := wf.bucket_sound _ e.1 e.2 (bucketIndex_lt hash) hmem
+      exact ⟨hid, (hok _ hid).mp hokx⟩
+    · rintro ⟨hx, hP⟩
+      have hk := hhash x hx hP
+      have hmem := wf.mem_bucket x hx
+      rw [hk] at hmem
+      exact ⟨(hash, x), ⟨hmem, rfl, (hok x hx).mpr hP⟩, rfl⟩
+
+theorem prefixIds_spec (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
+    (hay : ByteArray) :
+    rk.prefixIds hay =
+      ((List.range pats.size).filter fun id => decide (Occurs pats[id]! hay 0 hay.size)).toArray := by
+  have wf := new_wf pats rk h
+  unfold RabinKarp.prefixIds
+  split
+  · rename_i hlt
+    have : (List.range pats.size).filter (fun id => decide (Occurs pats[id]! hay 0 hay.size)) = [] := by
+      rw [List.filter_eq_nil_iff]
+      intro id hid
+      have hid := List.mem_range.mp hid
+      have := wf.hashLen_le id hid
+      simp only [Occurs, decide_eq_true_eq]
+      omega
+    rw [this]
+  · apply idsWhere_spec rk pats _ wf _ _ (fun id => Occurs pats[id]! hay 0 hay.size)
+    · intro id hid
+      rw [verify_iff, wf.patterns_eq]
+    · intro id hid hocc
+      exact prefixKey_of_occurs rk pats wf hay 0 hay.size id hid hocc
+
+/-- info: 'Leangrep.AhoCorasick.Packed.prefixIds_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms prefixIds_spec
+
+theorem suffixIds_spec (pats : Array ByteArray) (rk : RabinKarp)
+    (h : RabinKarp.newSuffix pats = some rk) (hay : ByteArray) :
+    rk.suffixIds hay =
+      ((List.range pats.size).filter fun id =>
+        decide (pats[id]!.size ≤ hay.size ∧
+          Occurs pats[id]! hay (hay.size - pats[id]!.size) hay.size)).toArray := by
+  have wf := newSuffix_wf pats rk h
+  unfold RabinKarp.suffixIds
+  split
+  · rename_i hlt
+    have : (List.range pats.size).filter (fun id => decide (pats[id]!.size ≤ hay.size ∧
+          Occurs pats[id]! hay (hay.size - pats[id]!.size) hay.size)) = [] := by
+      rw [List.filter_eq_nil_iff]
+      intro id hid
+      have hid := List.mem_range.mp hid
+      have := wf.hashLen_le id hid
+      simp only [decide_eq_true_eq]
+      omega
+    rw [this]
+  · rename_i hge
+    apply idsWhere_spec rk pats _ wf _ _
+      (fun id => pats[id]!.size ≤ hay.size ∧ Occurs pats[id]! hay (hay.size - pats[id]!.size) hay.size)
+    · intro id hid
+      simp only [Bool.and_eq_true, decide_eq_true_eq, verify_iff, wf.patterns_eq]
+    · rintro id hid ⟨hle, hocc⟩
+      have hl := wf.hashLen_le id hid
+      unfold suffixKey
+      apply hashRange_congr
+      intro j hj
+      have := hocc.2 (pats[id]!.size - rk.hashLen + j) (by omega)
+      have e : hay.size - pats[id]!.size + (pats[id]!.size - rk.hashLen + j) = hay.size - rk.hashLen + j := by
+        omega
+      rw [e] at this
+      exact this.symm
+
+/-- info: 'Leangrep.AhoCorasick.Packed.suffixIds_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms suffixIds_spec
 
 end Leangrep.AhoCorasick.Packed

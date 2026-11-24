@@ -362,7 +362,29 @@ def wfFields (rk : RabinKarp) (pats : Array ByteArray) (key : ByteArray → UInt
         i < j → ids[i]! < ids[j]!) then return some "bucket_sorted"
   return none
 
-/-- One check for `new` and one for `newSuffix` on `pats`. -/
+/-- P13.5: `prefixIds` (from `new`) and `suffixIds` (from `newSuffix`) against the right-hand sides of
+`prefixIds_spec` and `suffixIds_spec`, written out literally (`Occurs` unfolded), on every haystack over
+`a` and `b` of 0 to 7 bytes. One check per needle set. -/
+def idsCheck (pats : Array ByteArray) : TestM Unit := do
+  let some rkP := RabinKarp.new pats
+    | fail "automata-prefilter/rabin-karp/ids/new" s!"none on {pats.map (·.data)}"; return
+  let some rkS := RabinKarp.newSuffix pats
+    | fail "automata-prefilter/rabin-karp/ids/newSuffix" s!"none on {pats.map (·.data)}"; return
+  let occurs (pat hay : ByteArray) (pos stop : Nat) : Bool :=
+    decide (pos + pat.size ≤ stop ∧ ∀ j, j < pat.size → hay[pos + j]! = pat[j]!)
+  for len in [0:8] do
+    for bits in [0:2 ^ len] do
+      let hay := ByteArray.mk ((Array.range len).map fun i => (0x61 + (bits >>> i) % 2).toUInt8)
+      let wantP := ((List.range pats.size).filter fun id => occurs pats[id]! hay 0 hay.size).toArray
+      let wantS := ((List.range pats.size).filter fun id =>
+        decide (pats[id]!.size ≤ hay.size) && occurs pats[id]! hay (hay.size - pats[id]!.size) hay.size).toArray
+      if rkP.prefixIds hay != wantP || rkS.suffixIds hay != wantS then
+        fail "automata-prefilter/rabin-karp/ids"
+          s!"{pats.map (·.data)} on {hay.data}: got {rkP.prefixIds hay} / {rkS.suffixIds hay}, want {wantP} / {wantS}"
+        return
+  pass
+
+/-- One check for `new` and one for `newSuffix` on `pats` (`WF`), then `idsCheck` (P13.5). -/
 def wfCheck (pats : Array ByteArray) : TestM Unit := do
   match RabinKarp.new pats with
   | none => fail "automata-prefilter/rabin-karp/wf/new" s!"none on {pats.map (·.data)}"
@@ -376,6 +398,7 @@ def wfCheck (pats : Array ByteArray) : TestM Unit := do
     match wfFields rk pats (fun p => RabinKarp.hashRange p (p.size - rk.hashLen) rk.hashLen) with
     | none => pass
     | some f => fail "automata-prefilter/rabin-karp/wf/newSuffix" s!"{f} on {pats.map (·.data)}"
+  idsCheck pats
 
 /-- P13.3: the invariant `WF` holds of `new` and `newSuffix` on small sets: every set of one or two
 needles of 1 to 3 bytes over `a` and `b`, every fifth set of three, and 200 needles over three

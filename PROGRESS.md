@@ -9751,3 +9751,47 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   `tree_alternates_casei` 0.182 / 0.183 (+0.5%). All under 8%: the gate holds (and the binaries are the same file content).
 - Port definitions changed: `findFrom` (total). Stubs: none. PORT_MAP.md: the `packed/rabinkarp.rs` row notes it. PLAN.md: P13.4 `[x]`.
 - Next: **P13.5** (`prefixIds` and `suffixIds`). Open questions unchanged.
+
+### Session 164: 2026-11-23: P13.5 `prefixIds` and `suffixIds` return every needle at one end
+
+- Base commit `a8ad0e7`; base binary sha256 `4b877dea1faab722dc64d00bfa4b9d9a9928c577aa307e883c9ab38081fd3dda` (copy in
+  `/home/semar/.cache/leangrep-baselines/phase13-orca/leangrep-88846e7`).
+- **Run first (rule 3).** `Tests/AutomataPrefilter.lean`: `idsCheck` (one needle set: `prefixIds` from `new` and `suffixIds` from
+  `newSuffix`, on every haystack over `a`,`b` of 0 to 7 bytes = 255, against the right-hand sides of the two statements written out
+  literally: the filter over `List.range pats.size` with `Occurs` unfolded). It is called at the end of `wfCheck`, so it runs on the
+  760 needle sets of P13.3's check (14 + 196 + 549 + the 200-needle set): **760 checks more, one per set** (each covers both
+  functions). `lake test -- automata-prefilter`: `40732 passed, 0 failed, 0 skipped` (39,972 before: +760), seen before any proof.
+  No mismatch, so no statement is false.
+- **Port change (the only one).** `private` removed from `idsWhere` in `Leangrep/AhoCorasick/Packed/RabinKarp.lean`.
+- **The binary's sha256 changed**, unlike for P13.4: `4b877dea…` became `837725b52097c1c9fad9c15928cc514280e84691fc05c3871cc9be2eb8b263e8`.
+  `nm` shows why: only symbol names differ (`lp_leangrep___private_Leangrep_AhoCorasick_Packed_RabinKarp_0__…idsWhere` and its
+  `_spec_0` specialisation and `__closed__0_value` became `lp_leangrep_Leangrep_AhoCorasick_Packed_RabinKarp_idsWhere…`: a private
+  name is mangled with its module). No code changed. As the brief said, the rule 7 gate was run on `walk_ignore_strategies
+  walk_ignore_suffix tree_type` (below).
+- **Proved**, in `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, pasted as printed: `prefixIds_spec`, `suffixIds_spec`. Helpers:
+  `eq_of_pairwise_lt_of_mem_iff` (two strictly increasing lists of `Nat` with the same members are equal, proved once, by induction on the
+  first list), `idsWhere_foldl` (the `foldl` over a list of bucket entries is `out ++` the IDs of the entries that pass),
+  `idsWhere_eq` (`idsWhere` is `((bucket.toList.filter ...).map (·.2)).toArray`), `idsWhere_spec` (with `WF`: if `ok` decides `P` and every
+  needle with `P` has key `hash`, then `idsWhere hash ok` is the filter of `List.range pats.size` by `P`; the order from `bucket_sorted`,
+  the members from `mem_bucket` and `bucket_sound`). Each theorem then handles `hay.size < hashLen` (both sides empty by
+  `hashLen_le`) and supplies `ok` and the hash fact (`prefixKey_of_occurs`; for the suffix, `hashRange_congr` and an `omega` on the
+  offsets). Module doc comment updated.
+- **Axiom guards**, as Lean printed them: `prefixIds_spec` and `suffixIds_spec`, both `[propext, Classical.choice, Quot.sound]`.
+- **The four commands:** `lake build`: `Build completed successfully (424 jobs).` `lake test`: exit 0, 74 suite lines, summed 589,840
+  passed, 0 failed, 25,968 skipped (589,080 + the 760 new; skips unchanged). `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0
+  failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- **Benchmark gate** (cases `walk_ignore_strategies walk_ignore_suffix tree_type`, `-n 5 -t 300`, every case `ok`; load average 7 to 8.5 on
+  32 cores). Best of five, base then new (`uptime` 23:28:57 load 7.48 and 23:29:00 load 7.48), ms:
+
+  | case | base | new | new/base |
+  |---|---|---|---|
+  | tree_type | 52 | 51 | -1.9% |
+  | walk_ignore_strategies | 23 | 25 | **+8.7%** |
+  | walk_ignore_suffix | 26 | 25 | -3.8% |
+
+  `walk_ignore_strategies` was over 8% (one millisecond on a 23 ms run), so the three paired batches (new, base, base, new, new, base;
+  five runs each, load average 7.0): bests, new / base. `tree_type` 52, 50, 52 / 54, 53, 54 (medians 52 / 54, -3.7%);
+  `walk_ignore_strategies` 23, 24, 24 / 25, 25, 24 (24 / 25, -4.0%); `walk_ignore_suffix` 24, 24, 26 / 25, 25, 25 (24 / 25, -4.0%). New
+  is not slower on any case: the gate holds (the code is the same; the first run's difference was noise).
+- Port definitions changed: `idsWhere` (public). Stubs: none. PORT_MAP.md: the `packed/rabinkarp.rs` row notes it. PLAN.md: P13.5 `[x]`.
+- Next: **P13.6** (the skip scan: definitions and tests). Open questions unchanged.

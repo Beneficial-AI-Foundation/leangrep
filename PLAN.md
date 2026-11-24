@@ -5565,7 +5565,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   corollaries with axiom guards; the exhaustive check is in `automata-prefilter` (at least 602
   checks more); the four commands pass; the benchmark gate of rule 7 holds.
 
-### P13.5 `[ ]` `prefixIds` and `suffixIds` return every needle at one end
+### P13.5 `[x]` `prefixIds` and `suffixIds` return every needle at one end
 - Depends on: P13.3 (P13.4's lemma about `checkBucket.go` is a model, not a dependency).
 - What globset's prefix and suffix strategies use (`Globset.Strategy.prefix`, `.suffix`,
   P12.10b): all needles that are a prefix (a suffix) of a path, in ID order.
