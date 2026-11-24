@@ -5160,7 +5160,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   `tree_alternates` shows no case over 8% (the hash is computed once per regex, so nothing
   should move).
 
-### P13.2 `[ ]` The proof library: its build, its rules, and the rolling hash
+### P13.2 `[x]` The proof library: its build, its rules, and the rolling hash
 - Depends on: P13.1.
 - Creates the library and its first module, with the lemmas session 158 already proved.
   Nothing under `Leangrep/` changes, so the `leangrep` binary's sha256 is the same before and

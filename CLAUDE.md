@@ -41,6 +41,8 @@ Also:
   disagrees with the port, the port is wrong, or the disagreement is a decision to record.
 - A skipped test is not a passing test. Report passed, failed and skipped counts as printed.
 - Before reporting a task done, run all four commands in "Build and test" below.
+- A theorem of `LeangrepProofs` that stops compiling is a failing test: repair the proof or undo
+  the change. Never delete or weaken a theorem.
 - Questions only the user can answer go in DECISIONS.md "Open questions". Carry on with work
   that does not depend on the answer.
 
@@ -69,7 +71,7 @@ Run from the repository root.
 
 | Command | Does |
 |---|---|
-| `lake build` | Builds the library, the C shim, `leangrep` and the test driver. |
+| `lake build` | Builds the library, the C shim, `leangrep` and the test driver, and checks the proofs (`LeangrepProofs`). |
 | `lake test` | Runs every Lean test suite. `lake test -- NAME` runs suites whose name starts with NAME. |
 | `scripts/difftest.sh [-v] [FILE...]` | Runs rg and `leangrep` on the same cases and compares. Default: `scripts/difftest-selftest.sh`, then all of `testdata/diff/*.sh`. |
 | `scripts/lint.sh` | Checks rules 3 and the pure-core fence. Must print `lint: ok`. |
@@ -88,6 +90,8 @@ The binary is `.lake/build/bin/leangrep`.
 ```
 lakefile.lean            the build: the library, the executables, the C shim
 Leangrep.lean            library root: import every finished module here
+LeangrepProofs.lean      root of the proof library (PLAN.md Phase 13); nothing imports it
+LeangrepProofs/          proofs about the port, one module per port module they are about
 Leangrep/<Crate>/...     the port, one tree per Rust crate (table below)
 Main.lean                the executable's entry point
 c/                       C code: leangrep_os.c, the shim behind Leangrep/Os/IO.lean (A-18)
@@ -141,8 +145,10 @@ reference/               Rust sources, read-only, not committed
 - **Forbidden in the pure core:** `opaque`, `@[extern]` (allowed only in
   `Leangrep/Memchr.lean`, with a Lean body, and in `Leangrep/Os/IO.lean`, whose C is
   `c/leangrep_os.c`: A-18), `@[implemented_by]`, `unsafe`.
-- **Allowed:** `partial def`. No proofs are required; do not spend sessions on termination
-  proofs.
+- **Allowed:** `partial def`, except for a definition a PLAN.md Phase 13 task makes total: that one
+  stays total. Theorems about the port are written only in `LeangrepProofs`, by Phase 13 tasks,
+  under that phase's rules; a port module holds only the termination proofs of its own
+  definitions (and a `private` lemma they need).
 - **Panics.** `panic!` and `unreachable!` only for a real invariant, with a trailing comment
   `-- unreachable: <why>`. Lint rejects any other.
 - **Data.** Haystacks and output are `ByteArray`; patterns and paths are `String` (D-008).

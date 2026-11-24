@@ -40,6 +40,13 @@ if [ "$pure_filter" != '^()$' ]; then
   check "implemented_by/unsafe in a pure-core module" '\b(implemented_by|unsafe)\b' "$pure_filter"
 fi
 
+# The proof library (PLAN.md Phase 13 rule 4): nothing unfinished, nothing imports it.
+check "LeangrepProofs: no admit, axiom, native_decide, partial, opaque, unsafe or implemented_by" \
+  '\b(admit|native_decide|implemented_by|unsafe)\b|^\s*(private |protected )?(axiom|partial|opaque)\b' \
+  '^LeangrepProofs(/|\.lean)'
+check "LeangrepProofs may be imported only by LeangrepProofs" '^import LeangrepProofs' \
+  '^(Leangrep|Tests|tools)(/|\.lean)|^Main\.lean'
+
 stubs=$(files . | xargs -r grep -nE '\b(STUB|SCAFFOLD)\b' /dev/null || true)
 if [ -n "$stubs" ]; then
   echo "lint: stubs in the tree (each must be listed in PROGRESS.md):"

@@ -1376,6 +1376,32 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
 - The baseline and its profiles are in PROGRESS.md (session 118), the expanded matrix in
   session 128; PLAN.md Phase 12 says which case each task should move.
 
+## 7. Proofs
+
+`LeangrepProofs` (PLAN.md Phase 13) is a second Lean library, a default Lake target that nothing
+imports. It holds theorems about the port and is not run by any suite.
+
+- **What `lake build` checks.** It builds `LeangrepProofs`, so every theorem is checked by Lean's
+  kernel. A proof that stops compiling fails the build; that is a failing test (CLAUDE.md "Also").
+  Repair the proof or undo the change; never delete or weaken a theorem.
+- **The axiom guard.** Each theorem a task's "done when" line names has, right after it,
+  `#guard_msgs in #print axioms NAME` with the message Lean printed. The build fails if the proof
+  ever depends on anything but `propext`, `Classical.choice` and `Quot.sound` (a `sorryAx` or
+  `Lean.ofReduceBool` there means the proof is unfinished). Until P13.21, axioms of the form
+  `Leangrep.Proofs.BitMask.*._native.bv_decide.*` from `LeangrepProofs/BitMask.lean` are also allowed.
+- **The two lint checks** (`scripts/lint.sh`). One rejects `admit`, `native_decide`,
+  `implemented_by`, `unsafe`, and `axiom`, `partial`, `opaque` declarations in `LeangrepProofs`
+  (the check for `sorry` covers every `.lean` file). The other rejects any `import LeangrepProofs`
+  outside the library, so the proofs cannot reach `leangrep` or the tests.
+- **A proof is not a test of speed.** It says the code is right, not that it is fast. A task that
+  replaces a hot path by a proved one still runs the benchmark gate (section 6, PLAN.md Phase 13
+  rule 7).
+- **Every proved statement also has an executable check** in a suite (PLAN.md Phase 13 rule 3),
+  added and passing before the proof. The check runs the statement's own hypothesis and conclusion
+  on small inputs, on the same definitions, so a false statement is found by `lake test` before
+  hours go into a proof, and a later change to the port that breaks the statement shows in both
+  places.
+
 ## Experiments
 
 `scripts/rss-growth.sh` (P17.5) is the other measurement, also not a test: the peak RSS (`%M`) and

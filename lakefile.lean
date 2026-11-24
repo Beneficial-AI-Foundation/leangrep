@@ -20,6 +20,10 @@ lean_lib Leangrep
 -- Test code (unit tests and the regex TOML suite). Run with `lake test`.
 lean_lib Tests where globs := #[`Tests.+]
 
+-- Proofs about the port (PLAN.md Phase 13, DECISIONS.md D-020). Nothing imports it: `leangrep`
+-- and the tests are built without it. A default target, so that `lake build` checks the proofs.
+@[default_target] lean_lib LeangrepProofs
+
 @[default_target] lean_exe leangrep where root := `Main
 
 @[default_target] lean_exe leangrep_test where root := `Tests.Main

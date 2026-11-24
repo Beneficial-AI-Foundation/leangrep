@@ -9633,3 +9633,46 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   PROGRESS.md ("Several needles" note: bug fixed), TESTING.md (`needles.sh` in the case files).
 - Theorems: none (P13.1 has none). Stubs: none.
 - Next: **P13.2** (the proof library). Open questions unchanged.
+
+### Session 161: 2026-11-23: P13.2 The proof library: its build, its rules, and the rolling hash
+
+- Task P13.2, done as a dispatched worker (Orca), by `claude-sonnet-5-5`. Starting commit `88846e7`. **Nothing under
+  `Leangrep/` changed**: the binary's sha256 is `4b877dea1faab722dc64d00bfa4b9d9a9928c577aa307e883c9ab38081fd3dda` before
+  and after (`sha256sum .lake/build/bin/leangrep`), so no benchmark gate applies.
+- Files: `lakefile.lean` (`@[default_target] lean_lib LeangrepProofs`, the three printed lines), `LeangrepProofs.lean`
+  (doc comment, two imports), `LeangrepProofs/Basic.lean` (`toNat_succ_of_lt`, `uget_eq`, `nat_all_eq_true`),
+  `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean` (the specification: `Occurs`, `IsLeftmostFirst`, `NoOccurrence`,
+  `pow2`, `prefixKey`, `suffixKey`, `WF`; the lemmas `go_step`, `go_done`, `go_succ`, `hashRange_zero`, `hashRange_succ`,
+  `hashRange_succ_left`, `updateHash_hashRange`, `repeat_shift_eq_pow2`, `verify_iff`, `hashRange_congr`),
+  `scripts/lint.sh` (the two printed checks), `CLAUDE.md` (the three edits and the "Also" bullet), `TESTING.md`
+  (section "7. Proofs"). Every block was copied from PLAN.md with `sed`, not retyped, and **compiled as printed**: no
+  statement and no proof script was changed.
+- Two small differences from the printed text of the steps, neither of a statement: (1) the module doc comment of each
+  file is placed *after* its `import` lines (Lean refuses an `import` after a module doc comment: "invalid 'import'
+  command, it must be used in the beginning of the file"); (2) the doc comment of `LeangrepProofs.lean` does not
+  write the words `admit` or `axiom`, because the new lint check would flag them there (it looks at every line of the
+  library, comments included).
+- **Axiom guards** (right after each theorem, `#guard_msgs in #print axioms`), as Lean printed them:
+  `'Leangrep.AhoCorasick.Packed.updateHash_hashRange' depends on axioms: [propext, Classical.choice, Quot.sound]`,
+  `'Leangrep.AhoCorasick.Packed.verify_iff' depends on axioms: [propext, Classical.choice, Quot.sound]`,
+  `'Leangrep.AhoCorasick.Packed.hashRange_congr' depends on axioms: [propext, Classical.choice, Quot.sound]`.
+- **Step 5, the two refusals seen** (a `theorem x : False := by admit` added to `LeangrepProofs/Basic.lean` and
+  `import LeangrepProofs` added at the top of `Tests/Main.lean`; both removed afterwards, `git diff` of those two files
+  empty, `scripts/lint.sh` back to `lint: ok`). The output:
+  ```
+  lint: LeangrepProofs: no admit, axiom, native_decide, partial, opaque, unsafe or implemented_by
+    LeangrepProofs/Basic.lean:43:theorem x : False := by admit
+  lint: LeangrepProofs may be imported only by LeangrepProofs
+    Tests/Main.lean:1:import LeangrepProofs
+  ```
+  (The first attempt also named line 15 of `LeangrepProofs.lean`, my own doc comment: reworded, see above.)
+- **The four commands:** `lake build`: `Build completed successfully (424 jobs).` (420 before: **+4 jobs**: the three
+  modules and the library target `LeangrepProofs`); `lake build` alone builds the proofs, no `lake env lean` needed.
+  No `sorry` warning (`lake env lean` on the three files: no output, exit 0) and `grep -rn sorry LeangrepProofs*` finds
+  nothing. `lake test`: exit 0, 74 suite lines, summed 586,958 passed, 0 failed, 25,968 skipped (as before).
+  `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed` (as before).
+  `scripts/lint.sh`: `lint: ok`.
+- Theorems proved: the ten lemmas above and the three of `Basic.lean`; guarded: `updateHash_hashRange`, `verify_iff`,
+  `hashRange_congr`. Port definitions changed: none. Stubs: none.
+- Next: **P13.3** (`new_wf`, `newSuffix_wf`); P13.9 to P13.11 and P13.17 to P13.19 also need only P13.2. Open questions
+  unchanged.
