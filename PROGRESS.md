@@ -10381,8 +10381,7 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   reverse gave up; used; used and forward gave up) and 2 inputs (whole haystack, random window); and the two facts of `Hyp` the
   proof uses, `agrees` and `independent`. It printed `[search = searchNofail] 300 cores of 151 tries, 3000 comparisons (2300 with a
   match), 1612 where the lazy DFA answered, 1388 where it gave up or quit (1117 of them with a match)`, 0 differences, and
-  `automata-meta: 655 passed, 0 failed, 0 skipped` (648 + 7 checks). (An earlier draft read out of bounds with `stop` past the
-  haystack and with tagged state ids as scan inputs: both panic by design, in `scanFwd` too; the final checks stay in bounds.)
+  `automata-meta: 655 passed, 0 failed, 0 skipped` (648 + 7 checks).
 - **Proved** (`LeangrepProofs/RegexAutomata/Meta/Strategy.lean`, new; `Hyp` and `Core.search_eq_nofail` pasted from PLAN.md, doc
   comments included; guard as Lean printed, `[propext, Classical.choice, Quot.sound]`): `Core.search_eq_nofail`. Proof: `unfold
   Core.search`, `cases` on `core.hybrid` (`none`: the PikeVM alone, `hyp.nofail_keeps`), `rw [StateT.run_bind]`, `generalize` the
@@ -10405,16 +10404,21 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
     the PikeVM clears them). With neither: 0 of 4,328 differ. With stale slots the pattern and the matched pattern's two slots
     (all `getMatch` reads) agree in 1,920 of 1,920. So the theorem is stated for `GoodSlots` (size at most `slotLen`, none set,
     which `Captures.all`/`matches`/`empty` make); a `Captures` reused by `searchCapturesWith` can hold stale values and is not
-    covered. Both behaviours are Rust's; no port change; not a decision for the user (stated in the task).
+    covered. Both behaviours follow Rust's code as read (`copy_match_to_slots`, `setup_search`, `for_state`; not a run of rg); no port
+    change; not a decision for the user (stated in the task).
   - **P13.32** the scan loop (port change, benchmark gate): `Search.scanFwd` total, a new `Search.scanFwdFast` (the two lookups
     written out, `Nat` indices), `scanFwdFast_eq` (compiled proof, guard as above), and `fwdLoop` calling it. **Measured first**,
     outside the repository (detached worktree at `003b7de`, `scripts/bench.sh -n 5`, best of five, ms of leangrep; `uptime` load
     about 0.8): `tree_unicode_greek` / `tree_no_literal` / `one_no_literal`: base 114 / 167 / 139 (and 113 / 168 / 139 again after);
-    `scanFwd` total only 112 / 171 / 140 (no change); inlined lookups, `Nat` indices 78 / 132 / 105; inlined, `USize` indices
-    and `uget` 77 / 132 / 104. So the gain is the inlining, and **`USize` indices add nothing** (PR-14's text said "`USize` indices
-    and inlined lookups"; the task prints the `Nat` form, whose proof needs no `hay.size < USize.size`). The printed port change was
+    `scanFwd` total only 112 / 171 / 140 (no change); inlined lookups, `Nat` indices 78 / 132 / 105; inlined, `USize` `pos`/`stop`
+    and `uget` on the haystack 77 / 132 / 104. So the gain is the inlining, and **that `USize` variant adds nothing** (PR-14's text said "`USize` indices
+    and inlined lookups"; the task prints the `Nat` form, whose proof needs no `hay.size < USize.size`; DECISIONS.md A-24 records the
+    difference). The `USize` variant moved `pos`, `stop` and the haystack read (`uget`) only; the `classes` and `trans` reads stayed
+    bounds-checked, and a `uget` there was not tried. The printed port change was
     built in the worktree: `lake build` 429 jobs, `lake test` 74 summary lines 732,302 passed 0 failed 25,968 skipped (the
     baseline 732,295 plus the 7 checks of `scanFwdChecks`), `scripts/difftest.sh` 2,793 passed, `scripts/lint.sh` ok; check
+    (A first draft of this check read out of bounds, with `stop` past the haystack and with tagged state ids as scan inputs: both
+    panic by design, in `scanFwd` too; the check stays in bounds, as a call from `fwdLoop` does.)
     `[scanFwdFast] 120 regexes of 122 tries, 26904 comparisons (24161 stopped, 12436 of them at an unknown transition, 2743 ran to
     the end, 970 that followed more than one transition)`, 0 differences. The gate as run on that binary (sha256 `a56458208bf31fca...`
     against the base `69fbcfc99721...`, `uptime` `03:37:37 load average: 1,24, 1,37, 1,24` before the base and `03:37:51 ... 1,26`

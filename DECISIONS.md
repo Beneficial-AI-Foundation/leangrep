@@ -1524,6 +1524,11 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     tasks after it, because their statements elaborate but have not been run against the code;
     (4) Two-Way's correctness, the lazy DFA against the PikeVM, the glob translator and the block
     sink are not planned (PLAN.md says why).
+  - **Amended in session 180 (P13.14, P13.32).** PR-14's text for the lazy DFA's scan loop (candidate 4) says "`USize` indices and
+    inlined lookups". PLAN.md P13.32 prints inlined lookups with `Nat` indices: measured on `tree_unicode_greek`, `tree_no_literal` and
+    `one_no_literal`, a variant with `USize` `pos` and `stop` was no faster (77 / 132 / 104 ms against 78 / 132 / 105), and the
+    `Nat` form's equality proof needs no `hay.size < USize.size`. The accepted parts (the loop made total, a faster form proved
+    equal to it) are unchanged.
 - **A-25 (PR-15; Q-23, Q-24, Q-25; session 159, after the roadmap was shown).** In the user's
   words, one line for each question: "Q-23 - keep the negation"; "Q-24 - we may use bv_decide
   for now, but lets make sure to add a step later to remove it and prove by hand"; "Q-25 - yes,

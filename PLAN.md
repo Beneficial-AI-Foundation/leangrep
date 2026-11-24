@@ -4849,12 +4849,6 @@ statement was run (the tasks give the counts), and the port code of P13.18 and P
 in a scratch worktree, where `lake test`, `scripts/difftest.sh` and the benchmark gate passed.
 The same text as files is in `/home/semar/.cache/leangrep-baselines/phase13-four/plan/`; again
 evidence, not a dependency.
-P13.30 to P13.32 were written in session 180 (P13.14) against the tree at `003b7de`: every Lean block was typechecked, the
-statements of P13.30 and P13.31 and the equality of P13.32 were run on small inputs (the tasks give the counts), P13.30 and
-P13.31 print proofs that compiled, and the port change of P13.32 was built in a scratch worktree, where `lake build`,
-`lake test`, `scripts/difftest.sh`, `scripts/lint.sh` and the benchmark gate passed. The files are in
-`/home/semar/.cache/leangrep-baselines/phase13-orca/p13.14/plan/` (and `wt-*`, `gate1.txt`, `bench2.txt` beside it); evidence,
-not a dependency.
 A code block below is indented with the list it stands in: remove that indentation when pasting.
 In a block, `:= by sorry` stands for the proof the task is to write; a block that a task says
 "compiled" or "compile as printed" has its proofs. Nothing with `sorry` is committed (rule 4).
@@ -5038,8 +5032,6 @@ Found in session 158; use them instead of searching again.
   P13.20 and P13.15 prove what does not need one: a meaning for the tokens (`Matches`), each
   strategy against it, and the set's bookkeeping. That the glob's regex decides `Matches`
   stays a tested hypothesis (`RegexAgrees`, P13.15).
-- **`scanRev`, the reverse half of the lazy DFA's scan loop**: it has P13.32's shape, and none of the benchmark cases the
-  forward loop dominates uses it; if a profile ever shows it, repeat P13.32 for it. Not planned.
 - **A run of lines sunk as one block** (PR-14 candidate 6): chunk independence is false in
   general (D-005, P10R.3) and the output-heavy cases are allocator-bound; the first gains there
   are engineering, not proofs (PR-14 "Without theorems"). Not a task of this phase.
@@ -5070,7 +5062,14 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
 Session 180 (P13.14): P13.30 to P13.32 stand directly after P13.14, the tasks it opens. P13.30 (`searchHalf` and `isMatch`) and
 P13.31 (`searchSlots`) need P13.14 (they extend its file and use its `coreCases`) and run in file order; they change no
 port code. P13.32 (the scan loop) needs only P13.2, changes the port (`scanFwd` total, `scanFwdFast`, one call in `fwdLoop`)
-and has a benchmark gate; it is independent of the other three and may run first.
+and has a benchmark gate; it is independent of the other three and may run first. They were written against the tree at
+`003b7de`: every Lean block was typechecked, the statements of P13.30 and P13.31 and the equality of P13.32 were run (the
+tasks give the counts), and the port change of P13.32 was built in a scratch worktree (`lake build`, `lake test`,
+`scripts/difftest.sh`, `scripts/lint.sh`, the gate); the files are in
+`/home/semar/.cache/leangrep-baselines/phase13-orca/p13.14/` (evidence, not a dependency). The 1,642 fixed-seed comparisons of
+`automata-meta` that P13.14's text mentions compare whole `Regex`es with the lazy DFA on and off, not `Core.search` with
+`Core.searchNofail` on one cache: the check of the printed form is `searchEqNofail` (3,000 comparisons), with `coreCases`,
+which P13.30 and P13.31 use.
 
 ### P13.1 `[x]` Fix `hash2pow` in the packed Rabin-Karp (test first)
 - Depends on: nothing.
@@ -7744,11 +7743,6 @@ and has a benchmark gate; it is independent of the other three and may run first
   history shows the form matters).
 - Done when: `Core.search_eq_nofail` is proved as printed, with its guard; the following tasks
   are written here, their statements elaborated.
-- Session 180: the 1,642 fixed-seed comparisons of `automata-meta` (`[hybrid pairs]`) compare whole `Regex`es with the lazy DFA
-  on and off, each on its own cache; they are not the printed conclusion. The check of the printed form is
-  `searchEqNofail` in `Tests/AutomataMeta.lean` (with `coreCases`, which P13.30 and P13.31 use too): `Core.search` against
-  `Core.searchNofail` on one cache, 3,000 comparisons, and `Hyp.agrees` and `Hyp.independent` on the same cases;
-  PROGRESS.md session 180 has its line. P13.30 to P13.32 are the tasks it opens.
 
 ### P13.30 `[ ]` `searchHalf` and `isMatch`: the forward lazy DFA alone
 - Depends on: P13.14 (the file `LeangrepProofs/RegexAutomata/Meta/Strategy.lean`, which holds `Hyp` and
@@ -7954,7 +7948,8 @@ and has a benchmark gate; it is independent of the other three and may run first
   match, 428 after a match. The arrays `Captures.all`, `Captures.matches` and `Captures.empty` make (`slotLen`,
   `2 * patternLen` and 0 slots, all `none`) are good. A `Captures` reused for a second search can hold stale values
   (`searchCapturesWith` passes `caps.slots` as they are): the theorem does not cover it, and the port is not changed (both
-  behaviours are Rust's). What the callers read there agrees: with stale slots the pattern and the matched pattern's two
+  behaviours follow Rust's code as read, `copy_match_to_slots` in `meta/strategy.rs` and `setup_search` and `for_state`
+  in `pikevm.rs`, not a run of rg). What the callers read there agrees: with stale slots the pattern and the matched pattern's two
   slots, which are all `Captures.getMatch` reads, differ in 0 of 1,920 comparisons. A theorem for reused captures (the
   pattern and those two slots) is not planned: write it as a follow-up task if the callers come to rely on more. Not a
   decision for the user: a statement's scope, printed here with its evidence.
@@ -8174,20 +8169,24 @@ and has a benchmark gate; it is independent of the other three and may run first
 - **Measured first** (session 180, outside the repository: a detached worktree at `003b7de` with the variants below
   swapped into `fwdLoop`, binaries built by `lake build leangrep`, `scripts/bench.sh -n 5 -t 300` on the three cases, one
   binary after the other, `uptime` load average about 0.8; best of five, ms of leangrep; every case `ok`; the
-  base twice, before and after). The form matters, as P13.6 found: the totality alone changes nothing, the inlining is
-  the whole gain, and `USize` indices add nothing to it:
+  base twice, before and after). The form matters, as P13.6 found: the totality alone changes nothing, and the inlining
+  is the whole gain that this measurement shows. The `USize` variant moved `pos`, `stop` and the haystack read
+  (`uget`) to `USize` and kept the other two reads (`classes[..]!` and `trans[..]!`) as bounds-checked reads: it was
+  not faster than the `Nat` form:
 
   | binary | `tree_unicode_greek` | `tree_no_literal` | `one_no_literal` |
   |---|---|---|---|
   | base (`003b7de`) | 114, 113 | 167, 168 | 139, 139 |
   | `scanFwd` total, nothing else | 112 | 171 | 140 |
   | + lookups inlined, `Nat` indices (printed below) | 78 | 132 | 105 |
-  | + lookups inlined, `USize` indices and `uget` | 77 | 132 | 104 |
+  | + lookups inlined, `USize` `pos`/`stop` and `uget` on the haystack | 77 | 132 | 104 |
 
-  That is 31%, 21% and 25% faster. The `USize` form is not printed: it is the same speed, and its equality proof would need
-  `hay.size < USize.size` and the table's size below `USize.size`, which no lemma gives. (PR-14's text for this
-  candidate says "`USize` indices and inlined lookups"; the measurement says the inlined lookups are the gain.) `scanRev`
-  has the same shape and is not part of this task (the three cases do not use it).
+  That is 31%, 21% and 25% faster. The `USize` variant is not printed: it is the same speed, and its equality proof would
+  need `hay.size < USize.size` and an index below `USize.size` (the proof library has no lemma that gives them for an
+  array). A `uget` on `trans` or `classes` would need the table's size to be known, which the port does not have; that
+  variant was not tried. (PR-14's text for this candidate says "`USize` indices and inlined lookups": this task prints
+  the `Nat` form, on the measurement above; DECISIONS.md A-24 records the difference.) `scanRev` has the same shape
+  and is not part of this task; its share of any case was not measured (session 158's profiles name `scanFwd` only).
 - The port change (rule 7). It is a new definition and a change of one call, printed here because it compiled as printed
   (session 180: the same worktree, `lake build` 429 jobs; `lake test` 0 failed; `scripts/difftest.sh` 2,793 passed 0
   failed; `scripts/lint.sh` ok; the diff is `scanFwdFast-port.patch` in the evidence directory). Replace the `partial def
@@ -8233,8 +8232,9 @@ and has a benchmark gate; it is independent of the other three and may run first
   regexes and the cache real searches left (every state the cache holds, every start position, `stop` at the end and at the
   middle). It typechecks and passes as printed (session 180). After step 1, `lake test -- automata-meta` prints
   `[scanFwdFast] 120 regexes of 122 tries, 26904 comparisons (24161 stopped, 12436 of them at an unknown transition, 2743 ran to the end, 970 that followed more than one transition)`
-  and the suite gains exactly 7 checks (on `003b7de` without P13.14's check: `automata-meta: 648 passed` before,
-  `655 passed, 0 failed, 0 skipped` after; add the 7, 8 and 7 of P13.14, P13.30 and P13.31 for each already done).
+  and the suite gains exactly 7 checks: `automata-meta` 655 before and `662 passed, 0 failed, 0 skipped` after on a
+  tree with P13.14 done; with P13.30 done as well it is 663 and 670, with P13.31 too 670 and 677. (Session 180's scratch
+  run, on `003b7de` without P13.14's check, went from 648 to 655.)
   ```lean
   /-- PLAN.md P13.32 (run first): `Search.scanFwdFast`, which reads the two tables directly, gives the
   result of `Search.scanFwd`, which calls `DFA.nextStateUntagged` and `ByteClasses.get`: on the forward
@@ -8351,6 +8351,11 @@ and has a benchmark gate; it is independent of the other three and may run first
 
   end Leangrep.RegexAutomata.Hybrid
   ```
+- The module header (CLAUDE.md rule 5): in `Leangrep/RegexAutomata/Hybrid/Search.lean`'s header, after the bullet that
+  says `scanFwd` and `scanRev` make one transition per step, add this sentence to it (a comment; the binary does not
+  change): "`fwdLoop` calls `scanFwdFast`, the same loop as `scanFwd` with the two lookups it makes
+  (`DFA.nextStateUntagged`, `ByteClasses.get`) written out, which is faster; `scanFwd` stays as its specification,
+  total, and `LeangrepProofs` proves them equal (P13.32)."
 - Benchmark gate (rule 7; copy the binary before the edit and check its sha256 against the one `lake build` made): run
   `scripts/bench.sh -n 5 -t 300` on `one_no_literal`, `tree_no_literal`, `tree_unicode_greek` (the three the loop
   dominates), `tree_unicode_word`, `one_surrounding_words`, `one_only_matching`, `one_unicode_boundary`,
