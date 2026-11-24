@@ -10686,3 +10686,31 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: none. PLAN.md: P13.36 `[x]`. PORT_MAP.md: unchanged (not in this task's permitted edits; the interval row is still `done`).
 - Next: P13.37 (`intersect`), P13.38 (`difference`), P13.39, P13.41 to P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27,
   P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.
+
+## Session 187: P13.37 `intersect`: the members are the common ones, the shape is canonical
+
+- Task: P13.37 (starting commit `801b8bd`). No port change: nothing under `Leangrep/` or `Tests/` changed; the binary's sha256 is still
+  `99acfb1d5617a807cdba03db883b194d47a528c8b1bcbdd2d05a8b805122418f`; no benchmark gate.
+- Run first (rule 3): `lake test -- syntax-interval`: `[bytes] memB_intersect: 10792 runs, 0 failures`, `canonB_intersect: 4139 runs, 0 failures`,
+  `[scalar values] memU_intersect: 15463 runs, 0 failures`, `canonU_intersect: 7205 runs, 0 failures`, `memU_intersect, memU_difference (an argument is a
+  negation): 6147 runs, 0 failures`, `syntax-interval: 7166 passed, 0 failed, 0 skipped`.
+- Proved, in `LeangrepProofs/RegexSyntax/Hir/Interval.lean`, as printed, each with its guard (axioms printed: `[propext, Classical.choice, Quot.sound]`
+  for all four): `memB_intersect`, `canonB_intersect`, `memU_intersect`, `canonU_intersect`. Also the scalar-value twins `intersect_U_none`,
+  `intersect_U_some`. The module doc comment is updated.
+- The proof is generic in the range type, like P13.36's. `IntView` gives a type's bounds as naturals (`st`, `en`), `hi` as an order on `en`, and the two
+  outcomes of `Interval.intersect` on a pair (`iviewB`, `iviewU`, from `intersect_B_*` / `intersect_U_*`). The loop is not reasoned about for each
+  statement: `stepS` is one round as a function, `bodyI` is the port's loop body copied, `bodyI_eq` says the body is `stepS` plus `done` when a pointer
+  reached the end, and `loop_gen` is **one loop lemma for any invariant `P` that a round keeps** (induction on the fuel `n`; `(xs.size - a) + (ys.size - b)
+  ≤ n + 1` rules out `n = 0`). `intersect_loop` ties it to `IntervalSet.intersect` (`simp [Id.run, h1, h2]` then `erw [hl]`, the matcher trick of
+  session 186 again). Two invariants run through it: `PM` (members: `xs ∩ ys` is `out` or still ahead of both pointers; `stepM`, needs only `SortG`, so
+  `memU_intersect` holds for a negation that crossed the gap) and `PC` (`out` canonical, and its last range ends before `max xs[a].start ys[b].start`;
+  `stepC`, `canG_push`). At the end a pointer is at the end of its array, so the tail is empty and `out` has exactly the common members. The plan's
+  invariant with the cut-off `T` was not needed for the members; the `T` condition is in `PC`. The early returns (`self` empty gives `self`,
+  `other` empty gives `#[]`) are `intersect_mem_gen` / `intersect_canon_gen` cases.
+- No Mathlib `tauto` (not available): `grind` closes the four propositional cases of `stepM`.
+- After: `lake build` 432 jobs, one `warning:` (the known `hj`); `lake test` 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped
+  (`syntax-interval: 7166 passed, 0 failed, 0 skipped`); `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`;
+  `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none. PLAN.md: P13.37 `[x]`. PORT_MAP.md: unchanged (not in this task's permitted edits; the interval row is still `done`).
+- Next: P13.38 (`difference`; `stepS`/`loop_gen` style reusable), P13.39, P13.41 to P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for
+  Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.

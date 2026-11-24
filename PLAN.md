@@ -9021,7 +9021,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when: the four theorems are proved as printed, each with its axiom guard; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); nothing under
   `Leangrep/` changes.
 
-### P13.37 `[ ]` `intersect`: the members are the common ones (sorted inputs), the shape is canonical (canonical inputs)
+### P13.37 `[x]` `intersect`: the members are the common ones (sorted inputs), the shape is canonical (canonical inputs)
 - Depends on: P13.16 (the single-range lemmas `intersect_B_none` and `intersect_B_some`, `isIntersectionEmpty_B`, `create_B_of_le`, the
   `LawfulBEq` instances); their scalar-value twins (`intersect_U_none`, `intersect_U_some`) this task adds.
 - Written in session 184. `IntervalSet.intersect` is a two-pointer merge: a `for _ in [0:xs.size + ys.size]` loop whose
