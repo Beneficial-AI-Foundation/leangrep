@@ -11599,3 +11599,20 @@ one_dense_captures
   `lake test` 74 summary lines, summed **732,432 passed, 0 failed, 25,968 skipped** (+6 in `glob`); `glob: 1294 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
 - PORT_MAP.md: lib.rs row updated. Stubs: none. Performance notes: none.
 - Next: P13.53 (what the seven table strategies return), then P13.54, then P13.55 (the swap in `matchesCandidate`, with the user's gate), then P13.56.
+
+## Session 216: P13.53 What the seven table strategies return
+
+- **No port change** (nothing under `Leangrep/`; the binary is the one of session 214, sha256 `c17cb318681e4d9d96918c5f726733b3ec33bb227666383470c07bab1d1e20f8`, checked after the build; no benchmark gate).
+- **Run first (rule 3).** Nothing to add: P13.15's `setspec` line and P13.51/P13.52's table run are the check (`glob: setspec: 3 sets, 1896 globs ... 0 wrong`; `glob: 1294 passed, 0 failed, 0 skipped`).
+- **Proofs** (`LeangrepProofs/Globset.lean`, section "P13.53"; module doc comment updated), each with a guard (`[propext, Classical.choice, Quot.sound]`; `arr_foldl_push` and `searcher_mem` print `[propext, Quot.sound]`):
+  `Strategy.hits` and `literal_hits` as printed; `basenameLiteral_hits_iff`, `extension_hits_iff` (with `HasName p`), `prefix_hits_iff`, `basenamePrefix_hits_iff`, `basenameSuffix_hits_iff` (the iff with `GlobMatches`; the
+  searchers under `hrk : RabinKarp.new/newSuffix (table.map (·.1)) = some rk`); by key: `literal_hits_filed`, `filedLiteral_literal`, `filedLiteral_suffix` (the printed forms, each with `j < globs.size` added) and the combined
+  `literal_hits_iff`, and `suffix_hits_iff` (every `.suffix suf comp` glob whose suffix ends `p`). `matchesInto_append`: `Strategy.matchesInto_append_literal`, `_basenameLiteral`, `_extension`, `_prefix`, `_suffix`,
+  `_basenamePrefix`, `_basenameSuffix` (the printed theorem covers all ten constructors, so it is split per constructor; P13.54 proves the other three and `Strategy.matchesInto_append` by `cases`).
+  Helpers: `arr_foldl_push`, `searcher_mem`, `occurs_prefix_iff`, `occurs_suffix_iff`, `map_fst_getElem!`, `new_eq_basenameLiteral`, `new_eq_literal`, `new_eq_ext`, `basenameLiteral_ne_empty`, `ext_ne_empty`.
+  Method: a searcher's `hits` is `ids.toList.map (lits[·]!.2)` (`arr_foldl_push`); `prefixIds_spec`/`suffixIds_spec` give the ids, `Occurs` is `startsWith`/`endsWith`, and the table (`fileAll_prefixes` etc., a `filterMap`) is read
+  entry by entry with `MatchStrategy.new`. The `if basename.isEmpty` / `if ext.isEmpty` guards lose nothing because a glob's basename literal and extension are never empty. No printed statement was false, no rule 2 case.
+- **Checks** (tree `3cdffb6` plus `LeangrepProofs/Globset.lean`, `PLAN.md`, `PROGRESS.md`): `lake build` "Build completed successfully (439 jobs)" (the one known `hj` warning in RabinKarp); `lake test` 74 summary lines,
+  summed **732,432 passed, 0 failed, 25,968 skipped** (no test changed); `glob: 1294 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- PORT_MAP.md: not edited (the dispatch lists no port-map change; no port file changed). Stubs: none. Performance notes: none.
+- Next: P13.54, then P13.55 (the swap in `matchesCandidate`, with the user's gate), then P13.56.

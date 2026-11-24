@@ -22,6 +22,18 @@ The glob set's bookkeeping. Main theorem so far, in plain words:
   `newRegex` of its glob's regex, `ReqOK`, `CompOKc`, `CompOK`). `fileAll_*_rk`: a populated table of
   needles gives a searcher (the needles are not empty).
 
+* `Strategy.hits`, `Strategy.matchesInto_append_K` (seven, one per table strategy; P13.54 adds the other
+  three and assembles `Strategy.matchesInto_append`), `literal_hits` (P13.53): the indices a strategy
+  returns for a candidate, as a list, and that `matchesInto` appends them to `out`.
+* `K_hits_iff` (seven; P13.53): the indices a table strategy returns for `Candidate.fromBytes p`, with
+  the tables of `fileAll globs`: `basenameLiteral`, `extension` (for a path with a file name:
+  `HasName`), `prefix`, `basenamePrefix`, `basenameSuffix` return exactly the globs of their kind
+  that match `p` (`GlobMatches`); `literal` and `suffix` are stated by key, because the glob
+  `**/foo/bar` is filed in both tables: `literal_hits_iff` (a `.literal` glob that matches, or a
+  `.suffix suf true` glob with `p = suf.drop 1`), `suffix_hits_iff` (every `.suffix` glob whose
+  suffix ends `p`). The searchers (`prefix`, `suffix`, ...) take `rk` with `RabinKarp.new` (resp.
+  `newSuffix`) of the table's needles `= some rk`, which `fileAll_*_rk` supplies.
+
 The `ByteArray` instances `Std.HashMap`'s lemmas ask for (`LawfulBEq`, `LawfulHashable`) are in
 `LeangrepProofs/Basic.lean`.
 -/
@@ -1200,5 +1212,528 @@ theorem fileAll_components_rk (globs : Array Glob) (hT : (fileAll globs).2.2.2.2
 /-- info: 'Leangrep.Globset.fileAll_components_rk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms fileAll_components_rk
+
+/-! ### P13.53: what the seven table strategies return -/
+
+/-- `Strategy.matchesInto` from an empty array, as a list. -/
+def Strategy.hits (s : Strategy) (c : Candidate) : List Nat := (s.matchesInto c #[]).toList
+
+theorem arr_foldl_push {α : Type} (ids : Array Nat) (f : Nat → α) (out : Array α) :
+    (ids.foldl (init := out) fun out id => out.push (f id)).toList = out.toList ++ ids.toList.map f := by
+  rw [← Array.foldl_toList]
+  generalize ids.toList = l
+  induction l generalizing out with
+  | nil => simp
+  | cons a l ih => simp [List.foldl_cons]
+
+/-- info: 'Leangrep.Globset.arr_foldl_push' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms arr_foldl_push
+
+theorem Strategy.matchesInto_append_literal (m : Std.HashMap ByteArray (Array Nat)) (c : Candidate)
+    (out : Array Nat) :
+    (Strategy.literal m).matchesInto c out = out ++ (Strategy.literal m).matchesInto c #[] := by
+  simp [Strategy.matchesInto]
+
+/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_literal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Strategy.matchesInto_append_literal
+
+theorem Strategy.matchesInto_append_basenameLiteral (m : Std.HashMap ByteArray (Array Nat))
+    (c : Candidate) (out : Array Nat) :
+    (Strategy.basenameLiteral m).matchesInto c out =
+      out ++ (Strategy.basenameLiteral m).matchesInto c #[] := by
+  simp only [Strategy.matchesInto]
+  split <;> simp
+
+/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_basenameLiteral' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Strategy.matchesInto_append_basenameLiteral
+
+theorem Strategy.matchesInto_append_extension (m : Std.HashMap ByteArray (Array Nat))
+    (c : Candidate) (out : Array Nat) :
+    (Strategy.extension m).matchesInto c out = out ++ (Strategy.extension m).matchesInto c #[] := by
+  simp only [Strategy.matchesInto]
+  split <;> simp
+
+/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_extension' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Strategy.matchesInto_append_extension
+
+theorem Strategy.matchesInto_append_prefix (lits : Array (ByteArray × Nat)) (rk : RabinKarp)
+    (c : Candidate) (out : Array Nat) :
+    (Strategy.prefix lits rk).matchesInto c out = out ++ (Strategy.prefix lits rk).matchesInto c #[] := by
+  apply Array.toList_inj.mp
+  simp only [Strategy.matchesInto]
+  rw [arr_foldl_push _ (fun id => lits[id]!.2), Array.toList_append,
+    arr_foldl_push _ (fun id => lits[id]!.2)]
+  simp
+
+/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Strategy.matchesInto_append_prefix
+
+theorem Strategy.matchesInto_append_suffix (lits : Array (ByteArray × Nat)) (rk : RabinKarp)
+    (c : Candidate) (out : Array Nat) :
+    (Strategy.suffix lits rk).matchesInto c out = out ++ (Strategy.suffix lits rk).matchesInto c #[] := by
+  apply Array.toList_inj.mp
+  simp only [Strategy.matchesInto]
+  rw [arr_foldl_push _ (fun id => lits[id]!.2), Array.toList_append,
+    arr_foldl_push _ (fun id => lits[id]!.2)]
+  simp
+
+/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_suffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Strategy.matchesInto_append_suffix
+
+theorem Strategy.matchesInto_append_basenamePrefix (lits : Array (ByteArray × Nat)) (rk : RabinKarp)
+    (c : Candidate) (out : Array Nat) :
+    (Strategy.basenamePrefix lits rk).matchesInto c out =
+      out ++ (Strategy.basenamePrefix lits rk).matchesInto c #[] := by
+  apply Array.toList_inj.mp
+  simp only [Strategy.matchesInto]
+  rw [arr_foldl_push _ (fun id => lits[id]!.2), Array.toList_append,
+    arr_foldl_push _ (fun id => lits[id]!.2)]
+  simp
+
+/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_basenamePrefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Strategy.matchesInto_append_basenamePrefix
+
+theorem Strategy.matchesInto_append_basenameSuffix (lits : Array (ByteArray × Nat)) (rk : RabinKarp)
+    (c : Candidate) (out : Array Nat) :
+    (Strategy.basenameSuffix lits rk).matchesInto c out =
+      out ++ (Strategy.basenameSuffix lits rk).matchesInto c #[] := by
+  apply Array.toList_inj.mp
+  simp only [Strategy.matchesInto]
+  rw [arr_foldl_push _ (fun id => lits[id]!.2), Array.toList_append,
+    arr_foldl_push _ (fun id => lits[id]!.2)]
+  simp
+
+/-- info: 'Leangrep.Globset.Strategy.matchesInto_append_basenameSuffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Strategy.matchesInto_append_basenameSuffix
+
+theorem literal_hits (m : Std.HashMap ByteArray (Array Nat)) (c : Candidate) :
+    (Strategy.literal m).hits c = (m.getD c.path #[]).toList := by
+  simp [Strategy.hits, Strategy.matchesInto]
+
+/-- info: 'Leangrep.Globset.literal_hits' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms literal_hits
+
+theorem basenameLiteral_ne_empty (g : Glob) (lit : String) (h : g.basenameLiteral = some lit) :
+    lit ≠ "" := by
+  obtain ⟨rest, hr, hl⟩ : ∃ rest, g.basenameTokens = some rest ∧ literalString rest = some lit := by
+    simpa [Glob.basenameLiteral, Option.bind_eq_some_iff] using h
+  have hlb := literalString_eq rest lit hl
+  have hne := basenameTokens_ne g rest hr
+  intro hl0
+  subst hl0
+  generalize rest.toList = ts at hlb hne
+  cases ts with
+  | nil => exact hne rfl
+  | cons t ts =>
+    cases t <;> simp [litBytes] at hlb
+
+/-- info: 'Leangrep.Globset.basenameLiteral_ne_empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms basenameLiteral_ne_empty
+
+theorem new_eq_basenameLiteral (g : Glob) (lit : String) (h : MatchStrategy.new g = .basenameLiteral lit) :
+    g.basenameLiteral = some lit := by
+  unfold MatchStrategy.new at h
+  repeat' split at h
+  all_goals first | (simp at h; done) | (injection h with h; subst h; assumption)
+
+theorem new_eq_literal (g : Glob) (lit : String) (h : MatchStrategy.new g = .literal lit) :
+    g.literal = some lit := by
+  unfold MatchStrategy.new at h
+  repeat' split at h
+  all_goals first | (simp at h; done) | (injection h with h; subst h; assumption)
+
+theorem new_eq_ext (g : Glob) (ext : String) (h : MatchStrategy.new g = .extension ext) :
+    g.ext = some ext := by
+  unfold MatchStrategy.new at h
+  repeat' split at h
+  all_goals first | (simp at h; done) | (injection h with h; subst h; assumption)
+
+theorem ext_ne_empty (g : Glob) (ext : String) (h : g.ext = some ext) : ext ≠ "" := by
+  obtain ⟨-, pre, rest, -, -, -, -, he⟩ := ext_tokens g ext h
+  intro h0
+  rw [he] at h0
+  have := congrArg String.length h0
+  simp at this
+
+/-- info: 'Leangrep.Globset.ext_ne_empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms ext_ne_empty
+
+theorem occurs_prefix_iff (a b : ByteArray) : Occurs a b 0 b.size ↔ Strategy.startsWith a b = true := by
+  unfold Occurs Strategy.startsWith
+  simp only [Nat.zero_add, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range,
+    beq_iff_eq]
+  exact and_congr_right fun _ => ⟨fun h x hx => (h x hx).symm, fun h x hx => (h x hx).symm⟩
+
+theorem occurs_suffix_iff (a b : ByteArray) :
+    (a.size ≤ b.size ∧ Occurs a b (b.size - a.size) b.size) ↔ Strategy.endsWith a b = true := by
+  unfold Occurs Strategy.endsWith
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range, beq_iff_eq]
+  constructor
+  · rintro ⟨h1, -, h3⟩
+    exact ⟨h1, fun i hi => (h3 i hi).symm⟩
+  · rintro ⟨h1, h2⟩
+    exact ⟨h1, by omega, fun i hi => (h2 i hi).symm⟩
+
+/-- The glob indices a searcher strategy returns: those of the needles `Q` holds of, given that
+`ids` are exactly the ids of those needles. -/
+theorem searcher_mem (lits : Array (ByteArray × Nat)) (Q : ByteArray → Prop) (ids : Array Nat)
+    (hid : ∀ id, id ∈ ids.toList ↔ id < lits.size ∧ Q lits[id]!.1) (j : Nat) :
+    j ∈ (ids.foldl (init := #[]) fun out id => out.push lits[id]!.2).toList ↔
+      ∃ e ∈ lits.toList, Q e.1 ∧ e.2 = j := by
+  rw [arr_foldl_push _ (fun id => lits[id]!.2)]
+  simp only [List.nil_append, List.mem_map]
+  constructor
+  · rintro ⟨id, hm, rfl⟩
+    obtain ⟨hlt, hq⟩ := (hid id).mp hm
+    exact ⟨lits[id]!, by simp [getElem!_pos, hlt],
+      hq, rfl⟩
+  · rintro ⟨e, he, hq, rfl⟩
+    obtain ⟨id, hlt, rfl⟩ := List.mem_iff_getElem.mp he
+    have hlt' : id < lits.size := by simpa using hlt
+    have e : lits.toList[id] = lits[id]! := by simp [hlt']
+    rw [e] at hq ⊢
+    exact ⟨id, (hid id).mpr ⟨hlt', hq⟩, rfl⟩
+
+/-- info: 'Leangrep.Globset.searcher_mem' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms searcher_mem
+
+theorem basenameLiteral_hits_iff (globs : Array Glob) (p : ByteArray) (hp : HasName p) (j : Nat) :
+    j ∈ (Strategy.basenameLiteral (fileAll globs).2.1).hits (Candidate.fromBytes p) ↔
+      j < globs.size ∧ (∃ lit, MatchStrategy.new globs[j]! = .basenameLiteral lit) ∧
+        GlobMatches globs[j]! p := by
+  have hh : (Strategy.basenameLiteral (fileAll globs).2.1).hits (Candidate.fromBytes p) =
+      if (Candidate.fromBytes p).basename.isEmpty then []
+      else ((fileAll globs).2.1.getD (Candidate.fromBytes p).basename #[]).toList := by
+    simp only [Strategy.hits, Strategy.matchesInto]
+    split <;> simp
+  rw [hh]
+  generalize hB : (Candidate.fromBytes p).basename = B
+  have hmem : j ∈ ((fileAll globs).2.1.getD B #[]).toList ↔
+      j < globs.size ∧ ∃ lit, MatchStrategy.new globs[j]! = .basenameLiteral lit ∧ lit.toUTF8 = B := by
+    rw [fileAll_baseLits, List.mem_filter, List.mem_range]
+    constructor
+    · rintro ⟨hj, hf⟩
+      refine ⟨hj, ?_⟩
+      revert hf
+      cases h : MatchStrategy.new globs[j]! <;> simp
+    · rintro ⟨hj, lit, hl, hb⟩
+      refine ⟨hj, ?_⟩
+      rw [hl]
+      simpa using hb
+  have hspec : ∀ lit, MatchStrategy.new globs[j]! = .basenameLiteral lit →
+      (GlobMatches globs[j]! p ↔ lit.toUTF8 = B) := by
+    intro lit hl
+    rw [basenameLiteral_spec _ lit (new_eq_basenameLiteral _ _ hl) p hp, hB]
+    exact eq_comm
+  have hne : ∀ lit, MatchStrategy.new globs[j]! = .basenameLiteral lit → lit.toUTF8.isEmpty = false :=
+    fun lit hl => toUTF8_isEmpty_false _ (basenameLiteral_ne_empty _ _ (new_eq_basenameLiteral _ _ hl))
+  by_cases hE : B.isEmpty = true
+  · simp only [hE, ↓reduceIte]
+    simp only [List.not_mem_nil, false_iff]
+    rintro ⟨-, ⟨lit, hl⟩, hm⟩
+    have := (hspec lit hl).mp hm
+    rw [← this, hne lit hl] at hE
+    exact absurd hE (by decide)
+  · have hE' : B.isEmpty = false := by simpa using hE
+    simp only [hE', Bool.false_eq_true, ↓reduceIte]
+    rw [hmem]
+    constructor
+    · rintro ⟨hj, lit, hl, hb⟩
+      exact ⟨hj, ⟨lit, hl⟩, (hspec lit hl).mpr hb⟩
+    · rintro ⟨hj, ⟨lit, hl⟩, hm⟩
+      exact ⟨hj, lit, hl, (hspec lit hl).mp hm⟩
+
+/-- info: 'Leangrep.Globset.basenameLiteral_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms basenameLiteral_hits_iff
+
+theorem extension_hits_iff (globs : Array Glob) (p : ByteArray) (hp : HasName p) (j : Nat) :
+    j ∈ (Strategy.extension (fileAll globs).2.2.1).hits (Candidate.fromBytes p) ↔
+      j < globs.size ∧ (∃ ext, MatchStrategy.new globs[j]! = .extension ext) ∧
+        GlobMatches globs[j]! p := by
+  have hh : (Strategy.extension (fileAll globs).2.2.1).hits (Candidate.fromBytes p) =
+      if (Candidate.fromBytes p).ext.isEmpty then []
+      else ((fileAll globs).2.2.1.getD (Candidate.fromBytes p).ext #[]).toList := by
+    simp only [Strategy.hits, Strategy.matchesInto]
+    split <;> simp
+  rw [hh]
+  generalize hB : (Candidate.fromBytes p).ext = B
+  have hmem : j ∈ ((fileAll globs).2.2.1.getD B #[]).toList ↔
+      j < globs.size ∧ ∃ ext, MatchStrategy.new globs[j]! = .extension ext ∧ ext.toUTF8 = B := by
+    rw [fileAll_exts, List.mem_filter, List.mem_range]
+    constructor
+    · rintro ⟨hj, hf⟩
+      refine ⟨hj, ?_⟩
+      revert hf
+      cases h : MatchStrategy.new globs[j]! <;> simp
+    · rintro ⟨hj, ext, hl, hb⟩
+      refine ⟨hj, ?_⟩
+      rw [hl]
+      simpa using hb
+  have hspec : ∀ ext, MatchStrategy.new globs[j]! = .extension ext →
+      (GlobMatches globs[j]! p ↔ ext.toUTF8 = B) := by
+    intro ext hl
+    rw [ext_spec _ ext (new_eq_ext _ _ hl) p hp, hB]
+    exact eq_comm
+  have hne : ∀ ext, MatchStrategy.new globs[j]! = .extension ext → ext.toUTF8.isEmpty = false :=
+    fun ext hl => toUTF8_isEmpty_false _ (ext_ne_empty _ _ (new_eq_ext _ _ hl))
+  by_cases hE : B.isEmpty = true
+  · simp only [hE, ↓reduceIte]
+    simp only [List.not_mem_nil, false_iff]
+    rintro ⟨-, ⟨ext, hl⟩, hm⟩
+    have := (hspec ext hl).mp hm
+    rw [← this, hne ext hl] at hE
+    exact absurd hE (by decide)
+  · have hE' : B.isEmpty = false := by simpa using hE
+    simp only [hE', Bool.false_eq_true, ↓reduceIte]
+    rw [hmem]
+    constructor
+    · rintro ⟨hj, ext, hl, hb⟩
+      exact ⟨hj, ⟨ext, hl⟩, (hspec ext hl).mpr hb⟩
+    · rintro ⟨hj, ⟨ext, hl⟩, hm⟩
+      exact ⟨hj, ext, hl, (hspec ext hl).mp hm⟩
+
+/-- info: 'Leangrep.Globset.extension_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms extension_hits_iff
+
+theorem literal_hits_filed (globs : Array Glob) (c : Candidate) (j : Nat) :
+    j ∈ (Strategy.literal (fileAll globs).1).hits c ↔ j ∈ filedLiteral globs c.path := by
+  rw [literal_hits, fileAll_lits]
+
+/-- info: 'Leangrep.Globset.literal_hits_filed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms literal_hits_filed
+
+theorem filedLiteral_literal (globs : Array Glob) (j : Nat) (hj : j < globs.size) (lit : String)
+    (h : MatchStrategy.new globs[j]! = .literal lit) (p : ByteArray) :
+    j ∈ filedLiteral globs p ↔ GlobMatches globs[j]! p := by
+  rw [literal_spec _ lit (new_eq_literal _ _ h) p]
+  simp only [filedLiteral, List.mem_filter, List.mem_range, hj, h, true_and, decide_eq_true_eq]
+  exact eq_comm
+
+/-- info: 'Leangrep.Globset.filedLiteral_literal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms filedLiteral_literal
+
+theorem filedLiteral_suffix (globs : Array Glob) (j : Nat) (hj : j < globs.size) (suf : String)
+    (h : MatchStrategy.new globs[j]! = .suffix suf true) (p : ByteArray) :
+    j ∈ filedLiteral globs p ↔ p = (suf.drop 1).toString.toUTF8 := by
+  simp only [filedLiteral, List.mem_filter, List.mem_range, hj, h, true_and, decide_eq_true_eq]
+  exact eq_comm
+
+/-- info: 'Leangrep.Globset.filedLiteral_suffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms filedLiteral_suffix
+
+theorem literal_hits_iff (globs : Array Glob) (p : ByteArray) (j : Nat) :
+    j ∈ (Strategy.literal (fileAll globs).1).hits (Candidate.fromBytes p) ↔
+      j < globs.size ∧
+        ((∃ lit, MatchStrategy.new globs[j]! = .literal lit ∧ GlobMatches globs[j]! p) ∨
+         (∃ suf, MatchStrategy.new globs[j]! = .suffix suf true ∧
+            p = (suf.drop 1).toString.toUTF8)) := by
+  rw [literal_hits_filed]
+  change j ∈ filedLiteral globs p ↔ _
+  constructor
+  · intro hmem
+    have hj : j < globs.size := by
+      unfold filedLiteral at hmem
+      exact List.mem_range.mp (List.mem_filter.mp hmem).1
+    refine ⟨hj, ?_⟩
+    have hf := (List.mem_filter.mp hmem).2
+    cases h : MatchStrategy.new globs[j]! with
+    | literal lit => exact Or.inl ⟨lit, rfl, (filedLiteral_literal globs j hj lit h p).mp hmem⟩
+    | suffix suf comp =>
+      cases comp
+      · simp [h] at hf
+      · exact Or.inr ⟨suf, rfl, (filedLiteral_suffix globs j hj suf h p).mp hmem⟩
+    | _ => simp [h] at hf
+  · rintro ⟨hj, ⟨lit, hl, hm⟩ | ⟨suf, hl, hp⟩⟩
+    · exact (filedLiteral_literal globs j hj lit hl p).mpr hm
+    · exact (filedLiteral_suffix globs j hj suf hl p).mpr hp
+
+/-- info: 'Leangrep.Globset.literal_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms literal_hits_iff
+
+theorem map_fst_getElem! (lits : Array (ByteArray × Nat)) (id : Nat) (h : id < lits.size) :
+    (lits.map (·.1))[id]! = lits[id]!.1 := by
+  simp [h]
+
+theorem suffix_hits_iff (globs : Array Glob) (rk : RabinKarp)
+    (hrk : RabinKarp.newSuffix ((fileAll globs).2.2.2.2.1.map (·.1)) = some rk) (p : ByteArray)
+    (j : Nat) :
+    j ∈ (Strategy.suffix (fileAll globs).2.2.2.2.1 rk).hits (Candidate.fromBytes p) ↔
+      j < globs.size ∧ ∃ suf comp, MatchStrategy.new globs[j]! = .suffix suf comp ∧
+        Strategy.endsWith suf.toUTF8 p = true := by
+  generalize hL : (fileAll globs).2.2.2.2.1 = lits at hrk
+  have hid : ∀ id, id ∈ (rk.suffixIds (Candidate.fromBytes p).path).toList ↔
+      id < lits.size ∧ Strategy.endsWith lits[id]!.1 p = true := by
+    intro id
+    rw [suffixIds_spec _ rk hrk]
+    simp only [List.mem_filter, List.mem_range, decide_eq_true_eq,
+      Array.size_map]
+    constructor
+    · rintro ⟨h1, h2⟩
+      refine ⟨h1, ?_⟩
+      rw [map_fst_getElem! _ _ h1] at h2
+      exact (occurs_suffix_iff _ _).mp h2
+    · rintro ⟨h1, h2⟩
+      refine ⟨h1, ?_⟩
+      rw [map_fst_getElem! _ _ h1]
+      exact (occurs_suffix_iff _ _).mpr h2
+  change j ∈ ((rk.suffixIds (Candidate.fromBytes p).path).foldl (init := #[])
+    fun out id => out.push lits[id]!.2).toList ↔ _
+  rw [searcher_mem lits (fun pat => Strategy.endsWith pat p = true) _ hid, ← hL, fileAll_suffixes]
+  simp only [List.mem_filterMap, List.mem_range]
+  constructor
+  · rintro ⟨e, ⟨i, hi, he⟩, hq, hj⟩
+    cases h : MatchStrategy.new globs[i]! with
+    | suffix suf comp =>
+      simp only [h, Option.some.injEq] at he
+      subst he
+      subst hj
+      exact ⟨hi, suf, comp, h, hq⟩
+    | _ => simp [h] at he
+  · rintro ⟨hj, suf, comp, h, hq⟩
+    exact ⟨(suf.toUTF8, j), ⟨j, hj, by simp [h]⟩, hq, rfl⟩
+
+/-- info: 'Leangrep.Globset.suffix_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms suffix_hits_iff
+
+theorem prefix_hits_iff (globs : Array Glob) (rk : RabinKarp)
+    (hrk : RabinKarp.new ((fileAll globs).2.2.2.1.map (·.1)) = some rk) (p : ByteArray) (j : Nat) :
+    j ∈ (Strategy.prefix (fileAll globs).2.2.2.1 rk).hits (Candidate.fromBytes p) ↔
+      j < globs.size ∧ (∃ pre, MatchStrategy.new globs[j]! = .prefix pre) ∧ GlobMatches globs[j]! p := by
+  generalize hL : (fileAll globs).2.2.2.1 = lits at hrk
+  have hid : ∀ id, id ∈ (rk.prefixIds (Candidate.fromBytes p).path).toList ↔
+      id < lits.size ∧ Strategy.startsWith lits[id]!.1 p = true := by
+    intro id
+    rw [prefixIds_spec _ rk hrk]
+    simp only [List.mem_filter, List.mem_range, decide_eq_true_eq,
+      Array.size_map]
+    constructor
+    · rintro ⟨h1, h2⟩
+      refine ⟨h1, ?_⟩
+      rw [map_fst_getElem! _ _ h1] at h2
+      exact (occurs_prefix_iff _ _).mp h2
+    · rintro ⟨h1, h2⟩
+      refine ⟨h1, ?_⟩
+      rw [map_fst_getElem! _ _ h1]
+      exact (occurs_prefix_iff _ _).mpr h2
+  change j ∈ ((rk.prefixIds (Candidate.fromBytes p).path).foldl (init := #[])
+    fun out id => out.push lits[id]!.2).toList ↔ _
+  rw [searcher_mem lits (fun pat => Strategy.startsWith pat p = true) _ hid, ← hL, fileAll_prefixes]
+  simp only [List.mem_filterMap, List.mem_range]
+  constructor
+  · rintro ⟨e, ⟨i, hi, he⟩, hq, hj⟩
+    cases h : MatchStrategy.new globs[i]! with
+    | «prefix» pre =>
+      simp only [h, Option.some.injEq] at he
+      subst he
+      subst hj
+      exact ⟨hi, ⟨pre, h⟩, (prefix_spec _ pre h p).mpr hq⟩
+    | _ => simp [h] at he
+  · rintro ⟨hj, ⟨pre, h⟩, hm⟩
+    exact ⟨(pre.toUTF8, j), ⟨j, hj, by simp [h]⟩, (prefix_spec _ pre h p).mp hm, rfl⟩
+
+/-- info: 'Leangrep.Globset.prefix_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms prefix_hits_iff
+
+theorem basenamePrefix_hits_iff (globs : Array Glob) (rk : RabinKarp)
+    (hrk : RabinKarp.new ((fileAll globs).2.2.2.2.2.2.1.map (·.1)) = some rk) (p : ByteArray) (j : Nat) :
+    j ∈ (Strategy.basenamePrefix (fileAll globs).2.2.2.2.2.2.1 rk).hits (Candidate.fromBytes p) ↔
+      j < globs.size ∧ (∃ pre, MatchStrategy.new globs[j]! = .basenamePrefix pre) ∧ GlobMatches globs[j]! p := by
+  generalize hL : (fileAll globs).2.2.2.2.2.2.1 = lits at hrk
+  have hid : ∀ id, id ∈ (rk.prefixIds (Pathutil.lastComponent (Candidate.fromBytes p).path)).toList ↔
+      id < lits.size ∧ Strategy.startsWith lits[id]!.1 (Pathutil.lastComponent p) = true := by
+    intro id
+    rw [prefixIds_spec _ rk hrk]
+    simp only [List.mem_filter, List.mem_range, decide_eq_true_eq,
+      Array.size_map]
+    constructor
+    · rintro ⟨h1, h2⟩
+      refine ⟨h1, ?_⟩
+      rw [map_fst_getElem! _ _ h1] at h2
+      exact (occurs_prefix_iff _ _).mp h2
+    · rintro ⟨h1, h2⟩
+      refine ⟨h1, ?_⟩
+      rw [map_fst_getElem! _ _ h1]
+      exact (occurs_prefix_iff _ _).mpr h2
+  change j ∈ ((rk.prefixIds (Pathutil.lastComponent (Candidate.fromBytes p).path)).foldl (init := #[])
+    fun out id => out.push lits[id]!.2).toList ↔ _
+  rw [searcher_mem lits (fun pat => Strategy.startsWith pat (Pathutil.lastComponent p) = true) _ hid, ← hL, fileAll_basePrefixes]
+  simp only [List.mem_filterMap, List.mem_range]
+  constructor
+  · rintro ⟨e, ⟨i, hi, he⟩, hq, hj⟩
+    cases h : MatchStrategy.new globs[i]! with
+    | basenamePrefix pre =>
+      simp only [h, Option.some.injEq] at he
+      subst he
+      subst hj
+      exact ⟨hi, ⟨pre, h⟩, (basenamePrefix_spec _ pre (new_eq_basenamePrefix _ _ h) p).mpr hq⟩
+    | _ => simp [h] at he
+  · rintro ⟨hj, ⟨pre, h⟩, hm⟩
+    exact ⟨(pre.toUTF8, j), ⟨j, hj, by simp [h]⟩, (basenamePrefix_spec _ pre (new_eq_basenamePrefix _ _ h) p).mp hm, rfl⟩
+
+/-- info: 'Leangrep.Globset.basenamePrefix_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms basenamePrefix_hits_iff
+
+theorem basenameSuffix_hits_iff (globs : Array Glob) (rk : RabinKarp)
+    (hrk : RabinKarp.newSuffix ((fileAll globs).2.2.2.2.2.2.2.1.map (·.1)) = some rk) (p : ByteArray) (j : Nat) :
+    j ∈ (Strategy.basenameSuffix (fileAll globs).2.2.2.2.2.2.2.1 rk).hits (Candidate.fromBytes p) ↔
+      j < globs.size ∧ (∃ pre, MatchStrategy.new globs[j]! = .basenameSuffix pre) ∧ GlobMatches globs[j]! p := by
+  generalize hL : (fileAll globs).2.2.2.2.2.2.2.1 = lits at hrk
+  have hid : ∀ id, id ∈ (rk.suffixIds (Pathutil.lastComponent (Candidate.fromBytes p).path)).toList ↔
+      id < lits.size ∧ Strategy.endsWith lits[id]!.1 (Pathutil.lastComponent p) = true := by
+    intro id
+    rw [suffixIds_spec _ rk hrk]
+    simp only [List.mem_filter, List.mem_range, decide_eq_true_eq,
+      Array.size_map]
+    constructor
+    · rintro ⟨h1, h2⟩
+      refine ⟨h1, ?_⟩
+      rw [map_fst_getElem! _ _ h1] at h2
+      exact (occurs_suffix_iff _ _).mp h2
+    · rintro ⟨h1, h2⟩
+      refine ⟨h1, ?_⟩
+      rw [map_fst_getElem! _ _ h1]
+      exact (occurs_suffix_iff _ _).mpr h2
+  change j ∈ ((rk.suffixIds (Pathutil.lastComponent (Candidate.fromBytes p).path)).foldl (init := #[])
+    fun out id => out.push lits[id]!.2).toList ↔ _
+  rw [searcher_mem lits (fun pat => Strategy.endsWith pat (Pathutil.lastComponent p) = true) _ hid, ← hL, fileAll_baseSuffixes]
+  simp only [List.mem_filterMap, List.mem_range]
+  constructor
+  · rintro ⟨e, ⟨i, hi, he⟩, hq, hj⟩
+    cases h : MatchStrategy.new globs[i]! with
+    | basenameSuffix pre =>
+      simp only [h, Option.some.injEq] at he
+      subst he
+      subst hj
+      exact ⟨hi, ⟨pre, h⟩, (basenameSuffix_spec _ pre (new_eq_basenameSuffix _ _ h) p).mpr hq⟩
+    | _ => simp [h] at he
+  · rintro ⟨hj, ⟨pre, h⟩, hm⟩
+    exact ⟨(pre.toUTF8, j), ⟨j, hj, by simp [h]⟩, (basenameSuffix_spec _ pre (new_eq_basenameSuffix _ _ h) p).mp hm, rfl⟩
+
+/-- info: 'Leangrep.Globset.basenameSuffix_hits_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms basenameSuffix_hits_iff
 
 end Leangrep.Globset

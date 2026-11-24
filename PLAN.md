@@ -9150,7 +9150,7 @@ Facts that shaped the tasks (session 203):
   after the loop `rw`) with `tail1` to `tail10` the ten stages of the `do` tail as functions (its join points; a `split` on the whole `do` is a tree of 2^10 leaves), one lemma per stage (`tail10_spec` … `tail1_spec`), `inner_loop` and
   `outer_loop` for the `forIn`s in `Except`, `rel2_mapM_array` for the `mapM`s; `new_strats` collects them (`Fin8 (fileAll globs) (P1 (fileAll globs)) set`) and each strategy theorem reads the list.
 
-### P13.53 `[ ]` What the seven table strategies return
+### P13.53 `[x]` What the seven table strategies return
 - Depends on: P13.52, P13.5 (`prefixIds_spec`, `suffixIds_spec`), P13.45 to P13.49 (the meaning of each strategy).
 - For `literal`, `basenameLiteral`, `extension`, `prefix`, `suffix`, `basenamePrefix`, `basenameSuffix` (no regex), `Strategy.matchesInto` appends to `out` the indices its table gives for the candidate. This task proves, for each, that the indices
   it returns for `Candidate.fromBytes p` are exactly the globs filed under it that match `p` (for `literal` and `suffix`, which share the glob `**/foo/bar`, by key: see below), using `*_spec` of P13.45 to P13.49 and P13.19.
@@ -9181,6 +9181,18 @@ Facts that shaped the tasks (session 203):
 - Done when: for each of the seven strategies the statement above is a proved theorem (names `K_hits_iff`: the iff with `GlobMatches` for five, the by-key statements for `literal` and `suffix`), each with its axiom guard; `matchesInto_append` for these seven (P13.54 completes it); the four commands pass. May split (rule 4): the three keyed tables (`literal`, `basenameLiteral`, `extension`), then the four searchers.
 - Note from P13.52 (session 215): the strategy theorems `GlobSet.new_strats_*` give `m = table` and, for the searchers, `RabinKarp.new (table.map (·.1)) = some rk → strategy ∈ set`; the existence of `rk` for a populated table is
   `fileAll_prefixes_rk`, `fileAll_suffixes_rk`, `fileAll_basePrefixes_rk`, `fileAll_baseSuffixes_rk` (so `hrk` for `prefixIds_spec` is `obtain ⟨rk, hrk⟩ := fileAll_*_rk globs hT`, then `GlobSet.new_strats_* … .2 rk hrk`).
+- Done in session 216 (one session, no split; no port change; the binary is unchanged, sha256 `c17cb318681e4d9d96918c5f726733b3ec33bb227666383470c07bab1d1e20f8`). The run first: P13.15's `setspec` line and P13.51/P13.52's table run, `glob: 1294 passed`; nothing added.
+  Proved in `LeangrepProofs/Globset.lean` (section "P13.53"), each with a guard (`[propext, Classical.choice, Quot.sound]`; `arr_foldl_push` and `searcher_mem` print `[propext, Quot.sound]`): `Strategy.hits` as printed, `literal_hits` as printed,
+  and the seven theorems `basenameLiteral_hits_iff`, `extension_hits_iff` (both `(p) (hp : HasName p) (j)`), `prefix_hits_iff`, `basenamePrefix_hits_iff`, `basenameSuffix_hits_iff` (each with `hrk : RabinKarp.new (table.map (·.1)) = some rk`,
+  `newSuffix` for the suffix one, `(p) (j)`), all of the shape `j ∈ (Strategy.K table …).hits (Candidate.fromBytes p) ↔ j < globs.size ∧ (∃ lit, MatchStrategy.new globs[j]! = .K lit) ∧ GlobMatches globs[j]! p`, and the two by key:
+  `literal_hits_iff : j ∈ (Strategy.literal (fileAll globs).1).hits (Candidate.fromBytes p) ↔ j < globs.size ∧ ((∃ lit, MatchStrategy.new globs[j]! = .literal lit ∧ GlobMatches globs[j]! p) ∨ (∃ suf, MatchStrategy.new globs[j]! = .suffix suf true ∧ p = (suf.drop 1).toString.toUTF8))`
+  (from `literal_hits_filed : j ∈ (literal …).hits c ↔ j ∈ filedLiteral globs c.path`, `filedLiteral_literal` and `filedLiteral_suffix`, which are the printed by-key forms, each with `hj : j < globs.size` added, since for `j` past the end `globs[j]!` is the default glob),
+  and `suffix_hits_iff : j ∈ (Strategy.suffix table rk).hits (Candidate.fromBytes p) ↔ j < globs.size ∧ ∃ suf comp, MatchStrategy.new globs[j]! = .suffix suf comp ∧ Strategy.endsWith suf.toUTF8 p = true` (`hrk` as above; its `GlobMatches`
+  reading is `suffix_spec`'s first disjunct). **`matchesInto_append`** is seven theorems, `Strategy.matchesInto_append_literal`, `_basenameLiteral`, `_extension`, `_prefix`, `_suffix`, `_basenamePrefix`, `_basenameSuffix` (same statement, the constructor named):
+  the printed one is for all ten constructors and cannot be stated for seven; **P13.54 proves `_requiredExtension`, `_component`, `_regex` and `Strategy.matchesInto_append` by `cases s` from the ten.** Helpers: `arr_foldl_push` (a `foldl` that pushes `f id` onto
+  `out` is `out.toList ++ ids.toList.map f`), `searcher_mem` (a searcher's returned indices: those `e.2` of the table entries whose needle satisfies `Q`, given `∀ id, id ∈ ids.toList ↔ id < lits.size ∧ Q lits[id]!.1`), `occurs_prefix_iff`, `occurs_suffix_iff`
+  (`Occurs` against `startsWith`/`endsWith`), `map_fst_getElem!`, `new_eq_basenameLiteral`, `new_eq_literal`, `new_eq_ext`, `basenameLiteral_ne_empty`, `ext_ne_empty` (the two `if …isEmpty` guards of `matchesInto` lose nothing: the literal and the extension of a glob are never empty).
+  No printed statement was false, no rule 2 case. For P13.54: `Strategy.hits`, `arr_foldl_push` and `searcher_mem` are what the component scan needs (`componentInto` folds `at_` over the component starts); for P13.55: `matchesInto_append_K` gives `(strats.foldl …) = out ++ (concatenation of hits)`.
 
 ### P13.54 `[ ]` What the three regex strategies return: `RegexAgrees` and the component scan
 - Depends on: P13.53, P13.47 (`requiredExt_spec`), P13.19 (`componentLiteral_spec`).
