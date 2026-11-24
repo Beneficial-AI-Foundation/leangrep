@@ -6809,7 +6809,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   `startsWith_iff`, `endsWith_iff`, `afterLastSlash_spec`, `extract_toList`, `lastComponent_split`, `basenamePrefix_tokens`,
   `basenameSuffix_tokens`, `componentLiteral_tokens`, `matches_basename`. No file under `Leangrep/` changed.
 
-### P13.20 `[ ]` Use the three strategies; the benchmark gate
+### P13.20 `[x]` Use the three strategies; the benchmark gate
 - Depends on: P13.19, P13.5.
 - `GlobSet` answers `**/lit*`, `**/*lit` and `**/lit…` without a search per glob. Today each
   such glob is a regex-strategy glob: one PikeVM search for every path the walk asks about
@@ -7273,6 +7273,9 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   task; `lake test -- glob` passes with `tokenStrategyTests` in it; the gate holds and both
   runs are in PROGRESS.md; the deviation from Rust is in PROGRESS.md and in the headers of
   `Glob.lean` and `Globset.lean`.
+- Result (session 200): the printed text compiled on this tree unchanged. `lake test -- glob` 1,252 passed (with
+  `tokenStrategyTests`); `scripts/difftest.sh` 2,838 passed (2,806 + the 32 cases of `globsets.sh`); the gate: every case
+  `ok`, none slower than the base, `walk_ignore_rules` 3,045 ms to 44 ms. Details in PROGRESS.md session 200.
 
 ### P13.13 `[x]` Prefilter contracts: the first lemma, and the tasks after it
 - Depends on: P13.4, P13.9.

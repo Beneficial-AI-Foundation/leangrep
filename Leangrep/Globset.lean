@@ -16,6 +16,12 @@ Deliberate differences from Rust:
   Rust runs Aho-Corasick; the regex strategy keeps one regex per glob where Rust
   builds one multi-pattern regex and asks `which_overlapping_matches` (the port's PikeVM has no
   overlapping search). The set of matching indices is the same.
+- Three strategies that are not Rust's (P13.20, DECISIONS.md A-25): `basenamePrefix` (`w*`),
+  `basenameSuffix` (`*w`) and `component` (`**/w/...`, a literal at the start of a path
+  component, confirmed by the glob's regex). They take globs that Rust leaves to the regex
+  strategy or to a required extension's regex; the answers are the same. Reason: rg matches a
+  glob set with one multi-pattern regex and an overlapping search on its lazy DFA; the port has
+  no overlapping search, and a regex per glob per path is 100 times rg (A-25).
 - `GlobSetBuilder` is an array of globs (`Api.lean`).
 - `Candidate.new` takes the bytes of an OS string path with `Os.encode` (P11.15c; D-008, A-18).
 - `Error`, `ErrorKind` and `Candidate` are in `Api.lean`; `new_regex` is in `Glob.lean`.
@@ -58,6 +64,13 @@ inductive Strategy where
   /-- As `prefix`, with `rk` from `RabinKarp.newSuffix`. -/
   | suffix (lits : Array (ByteArray × Nat)) (rk : AhoCorasick.Packed.RabinKarp)
   | requiredExtension (m : Std.HashMap ByteArray (Array (Nat × Meta.Regex)))
+  /-- Not Rust's (PLAN.md P13.20): as `prefix`, asked about the text after the path's last `/`. -/
+  | basenamePrefix (lits : Array (ByteArray × Nat)) (rk : AhoCorasick.Packed.RabinKarp)
+  /-- Not Rust's: as `suffix`, asked about the text after the path's last `/`. -/
+  | basenameSuffix (lits : Array (ByteArray × Nat)) (rk : AhoCorasick.Packed.RabinKarp)
+  /-- Not Rust's: each literal with its glob's index and regex; `rk` indexes the literals. A glob
+  is tried only on a path that has its literal at the start of a component. -/
+  | component (lits : Array (ByteArray × Nat × Meta.Regex)) (rk : AhoCorasick.Packed.RabinKarp)
   -- ponytail: one regex per glob, linear in their number; one multi-pattern regex with
   -- `which_overlapping_matches` needs an overlapping PikeVM search (not planned)
   | regex (regexes : Array (Nat × Meta.Regex))
@@ -85,6 +98,19 @@ def endsWith (needle hay : ByteArray) : Bool :=
 
 private def isMatchRe (re : Meta.Regex) (c : Candidate) : Bool := re.isMatch (.new c.path)
 
+/-- The globs of a `component` strategy that match: at each component start of the path, the
+literals that begin there, each confirmed by its glob's regex.
+-- ponytail: a glob whose literal starts two components is searched twice and its index pushed
+-- twice (`matchesCandidate` removes the repeat); collect the IDs first if a profile shows it. -/
+def componentInto (lits : Array (ByteArray × Nat × Meta.Regex)) (rk : AhoCorasick.Packed.RabinKarp)
+    (c : Candidate) (out : Array Nat) : Array Nat :=
+  let p := c.path
+  let at_ (s : Nat) (out : Array Nat) : Array Nat :=
+    (rk.prefixIds (p.extract s p.size)).foldl (init := out) fun out id =>
+      if isMatchRe lits[id]!.2.2 c then out.push lits[id]!.2.1 else out
+  (List.range p.size).foldl (init := at_ 0 out) fun out j =>
+    if p[j]! == '/'.toUInt8 then at_ (j + 1) out else out
+
 /-- `GlobSetMatchStrategy::is_match`. -/
 def isMatch (s : Strategy) (c : Candidate) : Bool :=
   match s with
@@ -95,6 +121,9 @@ def isMatch (s : Strategy) (c : Candidate) : Bool :=
   | .suffix _ rk => !(rk.suffixIds c.path).isEmpty
   | .requiredExtension m =>
     !c.ext.isEmpty && (m.getD c.ext #[]).any fun (_, re) => isMatchRe re c
+  | .basenamePrefix _ rk => !(rk.prefixIds (Pathutil.lastComponent c.path)).isEmpty
+  | .basenameSuffix _ rk => !(rk.suffixIds (Pathutil.lastComponent c.path)).isEmpty
+  | .component lits rk => !(componentInto lits rk c #[]).isEmpty
   | .regex rs => rs.any fun (_, re) => isMatchRe re c
 
 /-- `GlobSetMatchStrategy::matches_all`. -/
@@ -108,6 +137,9 @@ def matchesAll (s : Strategy) (c : Candidate) : Bool :=
     !c.ext.isEmpty && match m.get? c.ext with
       | none => false
       | some rs => rs.all fun (_, re) => isMatchRe re c
+  | .basenamePrefix lits rk => (rk.prefixIds (Pathutil.lastComponent c.path)).size == lits.size
+  | .basenameSuffix lits rk => (rk.suffixIds (Pathutil.lastComponent c.path)).size == lits.size
+  | .component lits _ => lits.all fun (_, _, re) => isMatchRe re c
   | .regex rs => rs.all fun (_, re) => isMatchRe re c
 
 /-- `GlobSetMatchStrategy::matches_into`: the indices of the globs this strategy matches. -/
@@ -122,6 +154,11 @@ def matchesInto (s : Strategy) (c : Candidate) (out : Array Nat) : Array Nat :=
     if c.ext.isEmpty then out
     else (m.getD c.ext #[]).foldl (init := out) fun out (i, re) =>
       if isMatchRe re c then out.push i else out
+  | .basenamePrefix lits rk =>
+    (rk.prefixIds (Pathutil.lastComponent c.path)).foldl (init := out) fun out id => out.push lits[id]!.2
+  | .basenameSuffix lits rk =>
+    (rk.suffixIds (Pathutil.lastComponent c.path)).foldl (init := out) fun out id => out.push lits[id]!.2
+  | .component lits rk => componentInto lits rk c out
   | .regex rs => rs.foldl (init := out) fun out (i, re) =>
     if isMatchRe re c then out.push i else out
 
@@ -148,6 +185,9 @@ def new (globs : Array Glob) : Except Error GlobSet := do
   let mut prefixes : Array (ByteArray × Nat) := #[]
   let mut suffixes : Array (ByteArray × Nat) := #[]
   let mut requiredExts : Std.HashMap ByteArray (Array (Nat × String)) := {}
+  let mut basePrefixes : Array (ByteArray × Nat) := #[]
+  let mut baseSuffixes : Array (ByteArray × Nat) := #[]
+  let mut components : Array (ByteArray × Nat × String) := #[]
   let mut regexes : Array (Nat × String) := #[]
   for h : i in [0:globs.size] do
     let g := globs[i]
@@ -162,6 +202,9 @@ def new (globs : Array Glob) : Except Error GlobSet := do
       suffixes := suffixes.push (suffix.toUTF8, i)
     | .requiredExtension ext =>
       requiredExts := requiredExts.alter ext.toUTF8 fun v => some ((v.getD #[]).push (i, g.regex))
+    | .basenamePrefix lit => basePrefixes := basePrefixes.push (lit.toUTF8, i)
+    | .basenameSuffix lit => baseSuffixes := baseSuffixes.push (lit.toUTF8, i)
+    | .component lit => components := components.push (lit.toUTF8, i, g.regex)
     | .regex => regexes := regexes.push (i, g.regex)
   let mut strats : Array Strategy := #[]
   -- Only the populated strategies, in Rust's order.
@@ -172,6 +215,10 @@ def new (globs : Array Glob) : Except Error GlobSet := do
     strats := strats.push (.suffix suffixes rk)
   if let some rk := AhoCorasick.Packed.RabinKarp.new (prefixes.map (·.1)) then
     strats := strats.push (.prefix prefixes rk)
+  if let some rk := AhoCorasick.Packed.RabinKarp.newSuffix (baseSuffixes.map (·.1)) then
+    strats := strats.push (.basenameSuffix baseSuffixes rk)
+  if let some rk := AhoCorasick.Packed.RabinKarp.new (basePrefixes.map (·.1)) then
+    strats := strats.push (.basenamePrefix basePrefixes rk)
   if !requiredExts.isEmpty then
     let mut m : Std.HashMap ByteArray (Array (Nat × Meta.Regex)) := {}
     for (ext, rs) in requiredExts.toList do
@@ -179,6 +226,10 @@ def new (globs : Array Glob) : Except Error GlobSet := do
       for (i, re) in rs do compiled := compiled.push (i, ← newRegex re)
       m := m.insert ext compiled
     strats := strats.push (.requiredExtension m)
+  if let some rk := AhoCorasick.Packed.RabinKarp.new (components.map (·.1)) then
+    let compiled ← components.mapM fun (lit, i, re) =>
+      (newRegex re).mapError (fun e => { e with glob := none }) |>.map (lit, i, ·)
+    strats := strats.push (.component compiled rk)
   if !regexes.isEmpty then
     let rs ← regexes.mapM fun (i, re) =>
       (newRegex re).mapError (fun e => { e with glob := none }) |>.map (i, ·)

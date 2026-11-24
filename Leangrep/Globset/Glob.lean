@@ -18,7 +18,11 @@ Deliberate differences from Rust:
   (P12.10a, D-013). `GlobStrategic` is `#[cfg(test)]` in Rust and is not ported:
   `GlobMatcher` always matches with the glob's regex.
 - `Glob.basenamePrefix`, `Glob.basenameSuffix` and `Glob.componentLiteral` are not in `glob.rs`
-  (DECISIONS.md A-25, PLAN.md P13.18); nothing calls them yet.
+  (DECISIONS.md A-25, PLAN.md P13.18). `MatchStrategy.new` uses them (P13.20): three strategies
+  that are not Rust's, `basenamePrefix`, `basenameSuffix` and `component`, which take globs that
+  Rust leaves to the regex strategy or to a required extension's regex. Reason: rg
+  matches a glob set with one multi-pattern regex and an overlapping search on its lazy DFA; the
+  port has no overlapping search, and a regex per glob per path is 100 times rg (A-25).
 - `newRegex` builds the regex with `hybrid := false` (P17.5): Rust's globset has the lazy DFA,
   with its cache in the regex's pool; here each search of a path makes a new cache, and the
   lazy DFA determinizing from scratch for every path took `walk_ignore_rules` from 3.0 s to
@@ -425,6 +429,12 @@ inductive MatchStrategy where
   /-- `component`: the suffix starts with `/` and must also match a whole path without it. -/
   | suffix (suffix : String) (component : Bool)
   | requiredExtension (ext : String)
+  /-- Not Rust's: the text after the last `/` starts with `lit`. -/
+  | basenamePrefix (lit : String)
+  /-- Not Rust's: the text after the last `/` ends with `lit`. -/
+  | basenameSuffix (lit : String)
+  /-- Not Rust's: `lit` must start a path component; the glob's regex confirms. -/
+  | component (lit : String)
   | regex
   deriving BEq, Repr
 
@@ -435,7 +445,11 @@ def MatchStrategy.new (g : Glob) : MatchStrategy :=
   else if let some ext := g.ext then .extension ext
   else if let some pre := g.prefix then .prefix pre
   else if let some sc := g.suffix then .suffix sc.1 sc.2
+  -- The three below are not Rust's. They take globs that Rust leaves to a regex.
+  else if let some lit := g.basenamePrefix then .basenamePrefix lit
+  else if let some lit := g.basenameSuffix then .basenameSuffix lit
   else if let some ext := g.requiredExt then .requiredExtension ext
+  else if let some lit := g.componentLiteral then .component lit
   else .regex
 
 open RegexAutomata in

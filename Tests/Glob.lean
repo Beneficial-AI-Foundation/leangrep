@@ -464,10 +464,12 @@ def strategyTests : TestM Unit := do
   let segs : Array String := #["a", "b", ".", "/", "rs", "x", "ab", ".rs", "a.rs", "b.a"]
   let mut g : Rng := {}
   let mut pairs := 0
-  let mut seen : Array Bool := Array.replicate 7 false
+  let mut seen : Array Bool := Array.replicate 10 false
   let idx : MatchStrategy → Nat
     | .literal _ => 0 | .basenameLiteral _ => 1 | .extension _ => 2 | .prefix _ => 3
     | .suffix _ _ => 4 | .requiredExtension _ => 5 | .regex => 6
+    -- P13.20's three: `tokenStrategyTests` requires them, this test only Rust's seven
+    | .basenamePrefix _ => 7 | .basenameSuffix _ => 8 | .component _ => 9
   for _ in [0:700] do
     let (nGlobs, g1) := g.below 8
     g := g1
@@ -507,7 +509,7 @@ def strategyTests : TestM Unit := do
       if globs.size == 1 && noComponent && set.matchesAll path != !want.isEmpty then
         fail "strategies" s!"matchesAll: globs {globs.map (·.glob)} path {path}"
   check s!"strategies: {pairs} pairs" (pairs ≥ 10000)
-  check s!"strategies: every strategy exercised {seen}" (seen.all fun b => b)
+  check s!"strategies: every strategy exercised {seen}" ((seen.extract 0 7).all fun b => b)
 
 /-- P12.10b: the prefix and suffix strategies (on the packed Rabin-Karp) against one regex per
 glob. Sets of `X/**` (prefix) and `**/X/Y`, `**/X` and `X*` (suffix, literal separator off for
@@ -739,6 +741,67 @@ def extractorTests : TestM Unit := do
     (n[0]! ≥ 5000 && n[1]! ≥ 5000 && n[2]! ≥ 50000 && bad == 0)
   IO.println s!"glob: extractors: {n} claims (basename prefix, basename suffix, component literal), {bad} wrong"
 
+/-- P13.20: the three strategies that are not Rust's (basename prefix, basename suffix, a
+literal at a component start) against one regex per glob, under gitignore's options. Words over
+`a`, `b`, `.`; paths over those and `/`, so they end in `/`, in `.` and in `..`, are empty, and
+hold a needle at a component start, inside a component, and twice. Unlike Rust's basename and
+extension strategies, these must agree with the regex on a path ending in `..` too. -/
+def tokenStrategyTests : TestM Unit := do
+  let mut g : Rng := {}
+  let word (alpha : Array String) (g : Rng) (maxLen : Nat) : String × Rng := Id.run do
+    let (n, g) := g.below maxLen
+    let mut g := g
+    let mut w := ""
+    for _ in [0:n + 1] do
+      let (i, g1) := g.below alpha.size
+      g := g1
+      w := w ++ alpha[i]!
+    return (w, g)
+  let opts : GlobOptions := { literalSeparator := true, backslashEscape := true, allowUnclosedClass := true }
+  let mut pairs := 0
+  let mut dotdot := 0
+  let mut hits := 0
+  let mut nPre := 0
+  let mut nSuf := 0
+  let mut nComp := 0
+  for _ in [0:700] do
+    let (nGlobs, g1) := g.below 8
+    g := g1
+    let mut globs : Array Glob := #[]
+    for _ in [0:nGlobs + 1] do
+      let (w, g1) := word #["a", "b", "."] g 3
+      let (kind, g2) := g1.below 4
+      g := g2
+      let pat := match kind with
+        | 0 => "**/" ++ w ++ "*" | 1 => "**/*" ++ w
+        | 2 => "**/" ++ w ++ "/*" | _ => "**/" ++ w ++ "*b"
+      if let .ok gl := GlobBuilder.build { glob := pat, opts } then
+        -- `**/*.a` is Rust's extension strategy, which has its own gap on `..`: not this test's
+        match MatchStrategy.new gl with
+        | .basenamePrefix _ => nPre := nPre + 1; globs := globs.push gl
+        | .basenameSuffix _ => nSuf := nSuf + 1; globs := globs.push gl
+        | .component _ => nComp := nComp + 1; globs := globs.push gl
+        | _ => pure ()
+    let .ok set := GlobSet.new globs
+      | fail "tokenstrategies" "GlobSet.new failed"; continue
+    let ms := globs.map (·.compileMatcher)
+    for _ in [0:20] do
+      let (path, g1) := word #["a", "b", ".", "/"] g 7
+      let (path, g1) := if path.length % 5 == 0 then ("", g1) else (path, g1)
+      g := g1
+      let want := (Array.range ms.size).filter fun i => ms[i]!.isMatch path
+      pairs := pairs + 1
+      hits := hits + want.size
+      if path == ".." || path.endsWith "/.." then dotdot := dotdot + 1
+      if set.«matches» path != want || set.isMatch path != !want.isEmpty then
+        fail "tokenstrategies" s!"globs {globs.map (·.glob)} path {path}: set {set.«matches» path}, regexes {want}"
+      if globs.size == 1 && set.matchesAll path != !want.isEmpty then
+        fail "tokenstrategies" s!"matchesAll: globs {globs.map (·.glob)} path {path}"
+  check s!"tokenstrategies: {pairs} pairs, {hits} matching (glob, path), {dotdot} paths ending in .."
+    (pairs ≥ 10000 && hits ≥ 2000 && dotdot ≥ 200)
+  check s!"tokenstrategies: {nPre} basename-prefix, {nSuf} basename-suffix, {nComp} component globs"
+    (nPre > 500 && nSuf > 300 && nComp > 500)
+
 def run : TestM Unit := do
   syntaxOk "literal1" "a" #[.literal 'a']
   syntaxOk "literal2" "ab" #[.literal 'a', .literal 'b']
@@ -851,6 +914,7 @@ def run : TestM Unit := do
   prefixSuffixTests
   semanticsTests
   extractorTests
+  tokenStrategyTests
   goldenTests
 
 end Tests.Glob

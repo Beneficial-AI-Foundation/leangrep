@@ -72,6 +72,16 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   `walk_ignore_rules` 2.96 s); and a worker whose file failed, which makes two new caches
   (`Core/Search.lean`, `searchWith`). The PikeVM-copy half of the note (`searchNofail` keeps the
   cache while the PikeVM runs) is not part of this task.
+  **P13.20 (session 200) took the globs that cost most out of globset's regex strategy**: a glob of
+  the form `w*`, `*w` or `**/w/...` (`Glob.basenamePrefix`, `basenameSuffix`, `componentLiteral`) is
+  now answered by a packed Rabin-Karp lookup on the path (or its last component, or each component
+  start), and only a `component` glob whose literal starts a component is confirmed by its regex.
+  `walk_ignore_rules` (600 of its 1,000 rules were regex-strategy globs) went from **3,045 ms to 44 ms**
+  (best of five, rg 27 ms). What still costs a regex search per path is each glob that none of the
+  other nine strategies takes, and each `component` glob whose literal starts a component of the path
+  (its regex confirms); rg's multi-pattern regex answers all of those in one overlapping search,
+  which the port does not have (A-25). The remainder of `walk_ignore_rules` over
+  `walk_ignore_strategies` is start-up: each `**/w/*.[ch]` rule compiles a regex in `GlobSet.new`.
   P12.1: the fast path makes one search per matching line, so the cost follows the share of
   matching lines: 0.3% of the samples with `-c e` (24% of the lines), 3.5% in `one_every_line`
   (`-c ''`, every line; `createCache`), not visible in the other cases. PLAN.md P12.8.
@@ -11119,3 +11129,51 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   (as before), `glob: 1250 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2806 passed, 0 failed`; `lint: ok`.
 - Stubs: none. Performance notes: none.
 - Next: P13.20 (then P13.15); P13.26 and P13.27; P13.33, then P13.34 and P13.40. Nothing waits for the user.
+
+## Session 200: P13.20 Use the three strategies; the benchmark gate (a port change; A-25)
+
+- Task: P13.20 (starting commit `1f3a160`), one session; **done**. Base binary
+  `/home/semar/.cache/leangrep-baselines/phase13-orca/leangrep-3a4245f`, sha256
+  `674b3c1a9637d09e16eec7b2f09e04e129830513d6b441758850184162ef0538` (= `.lake/build/bin/leangrep` at `1f3a160`); new binary sha256
+  `dd08805ef1eced0352534deb25910258116ed9af0de18fb2978eaad86477d67a`.
+- Tests first: the edits of `Tests/Glob.lean` (`strategyTests`' ten-slot `seen` and `idx`, its last check on `seen.extract 0 7`, `tokenStrategyTests`, called after
+  `extractorTests`) were made before any port change; `lake build Tests` then failed (exit 1) with
+  `error: Tests/Glob.lean:472:6: Unknown constant Leangrep.Globset.MatchStrategy.basenamePrefix` (and the same at line 781).
+- Port changes, exactly as PLAN.md prints them (checked line by line against PLAN.md; every printed block compiled on this tree without a change):
+  `MatchStrategy` (three constructors) and `MatchStrategy.new` in `Leangrep/Globset/Glob.lean`; the inductive `Strategy` (three constructors), `Strategy.componentInto`
+  (new), `isMatch`, `matchesAll`, `matchesInto`, and `GlobSet.new` in `Leangrep/Globset.lean`. Nothing else under `Leangrep/`; nothing under `LeangrepProofs/`.
+- **Deviation from Rust (logged here and in the module headers of `Glob.lean` and `Globset.lean`):** `basenamePrefix`, `basenameSuffix` and `component` are not
+  Rust's strategies; they take globs that Rust leaves to the regex strategy or to a required extension's regex. rg matches a glob set with one multi-pattern regex
+  and an overlapping search on its lazy DFA; the port has no overlapping search, and a regex per glob per path is 100 times rg (A-25). The answers must not change
+  (A-25: "the correct values for any search"): the strategies are tested against one regex per glob (`tokenStrategyTests`: 14,000 (glob, path) pairs, and the case file
+  against rg).
+- **What stays tested, not proved (A-25):** that the glob's regex decides `Matches` (the regex link, P13.17); and the set's bookkeeping, that is `GlobSet.new` filing each glob
+  under its strategy, the `lits[id]` lookup, the sort and the removal of repeats, until P13.15's tasks prove it. Proved before this task: what each of the three shapes means
+  for every path (P13.19), and that `prefixIds` and `suffixIds` return every needle at one end (P13.5).
+- Case file `testdata/diff/globsets.sh` (printed content, 137 lines, 32 cases): `scripts/difftest.sh testdata/diff/globsets.sh` printed `difftest: 32 passed, 0 failed`
+  with the new binary, and, run with `LEANGREP` set to the base binary, also printed `difftest: 32 passed, 0 failed` (the port already agreed with rg); listed in TESTING.md.
+- Checks: `lake build` "Build completed successfully (436 jobs)" (the one known `hj` warning); `lake test -- glob` `glob: 1252 passed, 0 failed, 0 skipped`
+  (was 1,250; the two checks of `tokenStrategyTests`); `lake test` 74 summary lines, summed **732,388 passed, 0 failed, 25,968 skipped**;
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed` (2,806 + 32); `lint: ok`.
+- **The gate (rule 7)**, `scripts/bench.sh -n 5 -t 300` on the seven cases, serially, base then new; every case `ok`. Best of five, ms (the five runs are in the lines under):
+
+  | Case | Base | New | New / base | rg (base run, new run) |
+  |---|---|---|---|---|
+  | `walk_ignore_rules` | 3,045 | 44 | 0.01 | 27, 26 |
+  | `walk_ignore_strategies` | 22 | 20 | 0.91 | 10, 9 |
+  | `walk_ignore_suffix` | 22 | 20 | 0.91 | 9, 10 |
+  | `walk_many_roots` | 21 | 18 | 0.86 | 9, 9 |
+  | `tree_files` | 21 | 18 | 0.86 | 9, 9 |
+  | `tree_files_pipe` | 19 | 18 | 0.95 | 8, 9 |
+  | `tree_type` | 37 | 37 | 1.00 | 13, 12 |
+
+  Base runs (ms): `walk_ignore_rules` 3133,3128,3276,3082,3045; `walk_ignore_strategies` 23,24,22,23,22; `walk_ignore_suffix` 23,22,23,23,22; `walk_many_roots` 22,22,22,21,21;
+  `tree_files` 41,22,25,21,21; `tree_files_pipe` 20,20,19,19,21; `tree_type` 37,43,37,38,39. New runs (ms): `walk_ignore_rules` 44,48,48,48,47;
+  `walk_ignore_strategies` 22,20,21,21,21; `walk_ignore_suffix` 23,20,23,22,22; `walk_many_roots` 21,19,19,20,18; `tree_files` 20,20,19,20,18;
+  `tree_files_pipe` 18,18,19,18,20; `tree_type` 37,38,41,40,37.
+  `uptime`: before the base run ` 11:35:34 up 4 days, 15:03, 1 user, load average: 5,88, 4,95, 3,89`; after it (= before the new run) ` 11:35:51 ... load average: 5,54, 4,94, 3,90`;
+  after the new run ` 11:35:53 ... load average: 5,54, 4,94, 3,90`. 8% verdict: no case is slower than the base; none needed the paired batches. `walk_ignore_rules`
+  is 44 ms, under the 150 ms limit.
+- Performance notes: "A new cache per `meta` search" says what this task changed and the new time (`walk_ignore_rules` 3,045 to 44 ms; the rest is start-up).
+- Stubs: none.
+- Next: P13.15 (the set's bookkeeping, now the part of `GlobSet` that is tested, not proved); P13.26 and P13.27; P13.33, then P13.34 and P13.40. Nothing waits for the user.
