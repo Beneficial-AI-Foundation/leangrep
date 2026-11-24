@@ -26,6 +26,16 @@ Proofs about `Leangrep/AhoCorasick/Packed/RabinKarp.lean`. In plain words:
   (`suffixIds`) returns, in ID order, exactly the needles that are a prefix (a suffix) of the haystack.
   Both go through `idsWhere_spec` (the fold of `idsWhere` as a filter of one bucket) and
   `eq_of_pairwise_lt_of_mem_iff` (two strictly increasing lists with the same members are equal).
+* `Skip.new_wf`, `set_of_occurs`, `findAtSkip_eq` (P13.7): the skip table `Skip.new` builds satisfies `SkipWF`
+  (an offset `k` below the hash length, a 256-entry set that holds exactly the bytes at offset `k` of some
+  needle, and 256 groups that file each needle under that byte, in ID order); where a needle occurs, the
+  byte at offset `k` is in the set; and `findAtSkip` equals `findAt` for the searcher `new` returns and the
+  table `Skip.new` returns, with no condition on the haystack or the range. The pieces: `offsetSet_spec` and
+  `groupsOf_spec` (the two table folds), `scanSet_spec` (the loop returns the first index in `[i, lim)`
+  whose byte is in the set, or `lim`; the pattern of `findByteFrom_spec`), `checkGroup_eq` (a `find?` on
+  the group), `candidate_some_facts` and `candidate_isSome` (the first needle at a position, both branches),
+  `findSkipFrom_spec` (by induction on `lim - i`: the result is the leftmost-first match from position
+  `i - k`, or `NoOccurrence`).
 
 The specification (`Occurs`, `IsLeftmostFirst`, `NoOccurrence`, `pow2`, `prefixKey`, `suffixKey`,
 `WF`) is what P13.3 to P13.5 prove `new`, `newSuffix`, `findAt` and `matchAt` against.
@@ -893,5 +903,530 @@ theorem suffixIds_spec (pats : Array ByteArray) (rk : RabinKarp)
 /-- info: 'Leangrep.AhoCorasick.Packed.suffixIds_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms suffixIds_spec
+
+/-! ### P13.7: the skip scan -/
+
+/-- What `Skip.new` establishes. -/
+structure SkipWF (rk : RabinKarp) (pats : Array ByteArray) (s : Skip) : Prop where
+  k_lt : s.k < rk.hashLen
+  /-- The safe skip: a byte outside the set is at offset `k` of no needle. -/
+  set_iff : ∀ b : UInt8, s.set[b.toNat]! ≠ 0 ↔ ∃ id, id < pats.size ∧ pats[id]![s.k]! = b
+  groups_size : s.groups.size = 256
+  mem_group : ∀ id, id < pats.size → id ∈ s.groups[(pats[id]![s.k]!).toNat]!.toList
+  group_sound : ∀ b id, b < 256 → id ∈ s.groups[b]!.toList →
+    id < pats.size ∧ (pats[id]![s.k]!).toNat = b
+  group_sorted : ∀ b, b < 256 → s.groups[b]!.toList.Pairwise (· < ·)
+
+theorem ba_set!_get (ba : ByteArray) (i b : Nat) (v : UInt8) (hb : b < ba.size) :
+    (ba.set! i v)[b]! = if i = b then v else ba[b]! := by
+  have h2 : b < (ba.set! i v).size := by rw [ByteArray.size_set!]; exact hb
+  rw [getElem!_pos (ba.set! i v) b h2, getElem!_pos ba b hb]
+  cases ba with
+  | mk d =>
+    simp only [ByteArray.set!, ByteArray.getElem_eq_getElem_data]
+    simp only [Array.set!]
+    exact Array.getElem_setIfInBounds (by simpa [ByteArray.size] using hb)
+
+/-- The fold of `offsetSet` over a list: the size stays, and a slot is nonzero when it was or a needle
+of the list has that byte at `k`. -/
+theorem offsetSet_foldl (k : Nat) (l : List ByteArray) : ∀ init : ByteArray,
+    (l.foldl (fun set p => set.set! p[k]!.toNat 1) init).size = init.size ∧
+    ∀ b, b < init.size →
+      ((l.foldl (fun set p => set.set! p[k]!.toNat 1) init)[b]! ≠ 0 ↔
+        (init[b]! ≠ 0 ∨ ∃ p ∈ l, (p[k]!).toNat = b)) := by
+  induction l with
+  | nil => intro init; simp
+  | cons a l ih =>
+    intro init
+    simp only [List.foldl_cons]
+    obtain ⟨h1, h2⟩ := ih (init.set! a[k]!.toNat 1)
+    refine ⟨by rw [h1, ByteArray.size_set!], fun b hb => ?_⟩
+    rw [h2 b (by rw [ByteArray.size_set!]; exact hb), ba_set!_get _ _ _ _ hb]
+    by_cases hab : a[k]!.toNat = b
+    · simp [hab]
+    · simp only [hab, ite_false, List.mem_cons]
+      constructor
+      · rintro (h | ⟨p, hp, hpb⟩)
+        · exact Or.inl h
+        · exact Or.inr ⟨p, Or.inr hp, hpb⟩
+      · rintro (h | ⟨p, hp | hp, hpb⟩)
+        · exact Or.inl h
+        · subst hp; exact absurd hpb hab
+        · exact Or.inr ⟨p, hp, hpb⟩
+
+theorem mem_toList_iff (pats : Array ByteArray) (P : ByteArray → Prop) :
+    (∃ p ∈ pats.toList, P p) ↔ ∃ id, id < pats.size ∧ P pats[id]! := by
+  constructor
+  · rintro ⟨p, hp, hP⟩
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hp
+    have hi' : i < pats.size := by simpa using hi
+    exact ⟨i, hi', by rw [getElem!_pos pats i hi']; simpa using hP⟩
+  · rintro ⟨id, hid, hP⟩
+    rw [getElem!_pos pats id hid] at hP
+    exact ⟨pats[id], Array.getElem_mem_toList hid, hP⟩
+
+theorem offsetSet_spec (pats : Array ByteArray) (k : Nat) :
+    (offsetSet pats k).size = 256 ∧ ∀ b, b < 256 →
+      ((offsetSet pats k)[b]! ≠ 0 ↔ ∃ id, id < pats.size ∧ (pats[id]![k]!).toNat = b) := by
+  unfold offsetSet
+  rw [← Array.foldl_toList]
+  have hinit : (ByteArray.mk (Array.replicate 256 0)).size = 256 := by simp [ByteArray.size]
+  obtain ⟨h1, h2⟩ := offsetSet_foldl k pats.toList (ByteArray.mk (Array.replicate 256 0))
+  refine ⟨by rw [h1, hinit], fun b hb => ?_⟩
+  rw [h2 b (by rw [hinit]; exact hb), mem_toList_iff pats (fun p => (p[k]!).toNat = b)]
+  have : (ByteArray.mk (Array.replicate 256 0))[b]! = 0 := by
+    rw [getElem!_pos _ _ (by rw [hinit]; exact hb)]
+    simp [ByteArray.getElem_eq_getElem_data]
+  rw [this]
+  simp
+
+/-- The fold of `offsetGroups`, as a function of the number of needles filed. -/
+def groupsOf (patterns : Array ByteArray) (k n : Nat) : Array (Array Nat) :=
+  (List.range n).foldl (fun g id => g.modify (patterns[id]![k]!).toNat (·.push id)) (.replicate 256 #[])
+
+theorem groupsOf_succ (patterns : Array ByteArray) (k n : Nat) :
+    groupsOf patterns k (n + 1) =
+      (groupsOf patterns k n).modify (patterns[n]![k]!).toNat (·.push n) := by
+  unfold groupsOf
+  rw [List.range_succ, List.foldl_append]
+  simp
+
+theorem groupsOf_spec (patterns : Array ByteArray) (k : Nat) :
+    ∀ n, n ≤ patterns.size →
+      (groupsOf patterns k n).size = 256 ∧
+      (∀ id, id < n → id ∈ (groupsOf patterns k n)[(patterns[id]![k]!).toNat]!.toList) ∧
+      (∀ b id, b < 256 → id ∈ (groupsOf patterns k n)[b]!.toList →
+        id < n ∧ (patterns[id]![k]!).toNat = b) ∧
+      (∀ b, b < 256 → (groupsOf patterns k n)[b]!.toList.Pairwise (· < ·)) := by
+  intro n
+  induction n with
+  | zero =>
+    intro _
+    have h0 : groupsOf patterns k 0 = .replicate 256 #[] := rfl
+    refine ⟨by simp [h0], fun id h => by omega, ?_, ?_⟩
+    · intro b id hb hm
+      rw [h0, getElem!_pos _ _ (by simpa using hb)] at hm
+      simp at hm
+    · intro b hb
+      rw [h0, getElem!_pos _ _ (by simpa using hb)]
+      simp
+  | succ n ih =>
+    intro hn
+    obtain ⟨hsz, hmem, hsound, hsort⟩ := ih (by omega)
+    rw [groupsOf_succ]
+    generalize hB : groupsOf patterns k n = B at *
+    generalize hk : (patterns[n]![k]!).toNat = c
+    have hget : ∀ b, b < 256 →
+        (B.modify c (·.push n))[b]!.toList =
+          if c = b then B[b]!.toList ++ [n] else B[b]!.toList := by
+      intro b hb
+      rw [modify_get! _ _ _ _ (by omega)]
+      split <;> simp [Array.toList_push]
+    have hc : c < 256 := by rw [← hk]; exact UInt8.toNat_lt _
+    refine ⟨by rw [Array.size_modify]; exact hsz, ?_, ?_, ?_⟩
+    · intro id hid
+      rw [hget _ (UInt8.toNat_lt _)]
+      by_cases hidn : id = n
+      · subst hidn; rw [hk]; simp
+      · have := hmem id (by omega)
+        split <;> simp_all
+    · intro b id hb hm
+      rw [hget b hb] at hm
+      split at hm
+      · next hbi =>
+        simp only [List.mem_append, List.mem_singleton] at hm
+        rcases hm with hm | hm
+        · obtain ⟨a1, a2⟩ := hsound b id hb hm
+          exact ⟨by omega, a2⟩
+        · subst hm
+          exact ⟨by omega, by rw [hk]; exact hbi⟩
+      · obtain ⟨a1, a2⟩ := hsound b id hb hm
+        exact ⟨by omega, a2⟩
+    · intro b hb
+      rw [hget b hb]
+      split
+      · rw [List.pairwise_append]
+        refine ⟨hsort b hb, by simp, ?_⟩
+        intro a ha c' hc'
+        simp only [List.mem_singleton] at hc'
+        subst hc'
+        have := (hsound b a hb ha).1
+        exact this
+      · exact hsort b hb
+
+theorem offsetGroups_eq (patterns : Array ByteArray) (k : Nat) :
+    offsetGroups patterns k = groupsOf patterns k patterns.size := rfl
+
+theorem foldl_pick_lt (step : Nat → Nat → Nat) (hstep : ∀ best x, step best x = best ∨ step best x = x)
+    (n : Nat) : ∀ (l : List Nat) (b : Nat), b < n → (∀ x ∈ l, x < n) → l.foldl step b < n := by
+  intro l
+  induction l with
+  | nil => intro b hb _; simpa using hb
+  | cons a l ih =>
+    intro b hb hl
+    simp only [List.foldl_cons]
+    apply ih
+    · rcases hstep b a with h | h
+      · rw [h]; exact hb
+      · rw [h]; exact hl a (by simp)
+    · intro x hx; exact hl x (List.mem_cons_of_mem _ hx)
+
+theorem Skip.new_wf (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
+    (s : Skip) (hs : Skip.new rk = some s) : SkipWF rk pats s := by
+  have wf := Leangrep.AhoCorasick.Packed.new_wf pats rk h
+  unfold Skip.new at hs
+  split at hs
+  · simp at hs
+  · simp only at hs
+    split at hs
+    · next hs256 =>
+      injection hs with hs
+      subst hs
+      have hp := wf.patterns_eq
+      have hk : (List.foldl (fun best k => if offsetCost rk.patterns k < offsetCost rk.patterns best then k
+          else best) 0 (List.range rk.hashLen)) < rk.hashLen :=
+        foldl_pick_lt _ (fun best x => by split <;> simp) _ _ 0 wf.hashLen_pos
+          (fun x hx => List.mem_range.mp hx)
+      generalize (List.foldl (fun best k => if offsetCost rk.patterns k < offsetCost rk.patterns best then k
+          else best) 0 (List.range rk.hashLen)) = k at *
+      generalize rk.patterns = P at *
+      subst P
+      obtain ⟨oss, osi⟩ := offsetSet_spec pats k
+      obtain ⟨gs, gm, gsound, gsort⟩ := groupsOf_spec pats k pats.size (Nat.le_refl _)
+      refine ⟨hk, fun b => ?_, gs, gm, gsound, gsort⟩
+      show (offsetSet pats k)[b.toNat]! ≠ 0 ↔ _
+      rw [osi b.toNat (UInt8.toNat_lt b)]
+      simp only [UInt8.toNat_inj]
+    · simp at hs
+
+/-- info: 'Leangrep.AhoCorasick.Packed.Skip.new_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Skip.new_wf
+
+
+/-- The safe skip bound: where a needle occurs, the byte at offset `k` is in the set. -/
+theorem set_of_occurs (pats : Array ByteArray) (rk : RabinKarp) (s : Skip) (wf : SkipWF rk pats s)
+    (hk : ∀ id, id < pats.size → rk.hashLen ≤ pats[id]!.size)
+    (hay : ByteArray) (p stop id : Nat) (hid : id < pats.size) (h : Occurs pats[id]! hay p stop) :
+    s.set[(hay[p + s.k]!).toNat]! ≠ 0 := by
+  rw [wf.set_iff]
+  refine ⟨id, hid, ?_⟩
+  have := h.2 s.k (by have := hk id hid; have := wf.k_lt; omega)
+  exact this.symm
+
+/-- info: 'Leangrep.AhoCorasick.Packed.set_of_occurs' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms set_of_occurs
+
+
+/-- The skip scan loop: the first index in `[i, lim)` whose byte is in the set, or `lim`. -/
+theorem scanSet_spec (set hay : ByteArray) (lim : USize) (hs : set.size = 256)
+    (h : lim.toNat ≤ hay.size) : ∀ (n : Nat) (i : USize), lim.toNat - i.toNat = n →
+      i.toNat ≤ lim.toNat →
+      let r := scanSet set hay i lim hs h
+      i.toNat ≤ r.toNat ∧ r.toNat ≤ lim.toNat ∧
+        (r.toNat < lim.toNat → set[(hay[r.toNat]!).toNat]! ≠ 0) ∧
+        ∀ j, i.toNat ≤ j → j < r.toNat → set[(hay[j]!).toNat]! = 0 := by
+  intro n
+  induction n with
+  | zero =>
+    intro i hn hle
+    have hi : ¬ i < lim := by rw [USize.lt_iff_toNat_lt]; omega
+    rw [scanSet]; simp only [hi, dite_false]
+    refine ⟨hle, Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _), fun j h1 h2 => by omega⟩
+  | succ n ih =>
+    intro i hn hle
+    have hi : i < lim := by rw [USize.lt_iff_toNat_lt]; omega
+    have hlt := USize.lt_iff_toNat_lt.mp hi
+    rw [scanSet]; simp only [hi, dite_true]
+    have hs1 := toNat_succ_of_lt i lim hi
+    have hu := uget_eq hay i (Nat.lt_of_lt_of_le hlt h)
+    have e : ∀ pf, set.uget (hay.uget i (Nat.lt_of_lt_of_le hlt h)).toUSize pf =
+        set[(hay[i.toNat]!).toNat]! := by
+      intro pf
+      rw [uget_eq]
+      simp [UInt8.toNat_toUSize, hu]
+    simp only [e]
+    split
+    · next hp =>
+      refine ⟨Nat.le_refl _, hle, fun _ => by simpa using hp, fun j h1 h2 => by omega⟩
+    · next hp =>
+      have hp0 : set[(hay[i.toNat]!).toNat]! = 0 := by simpa using hp
+      obtain ⟨a, b, c, d⟩ := ih (i + 1) (by omega) (by omega)
+      refine ⟨by omega, b, c, fun j h1 h2 => ?_⟩
+      by_cases hj : j = i.toNat
+      · subst hj; exact hp0
+      · exact d j (by omega) h2
+
+/-- The group loop from index `i` is `find?` on the rest of the group. -/
+theorem checkGroup_eq (rk : RabinKarp) (group : Array Nat) (hay : ByteArray) (pos stop : Nat) :
+    ∀ (n i : Nat), group.size - i = n →
+    rk.checkGroup group hay pos stop i =
+      ((group.toList.drop i).find? (fun id => rk.verify id hay pos stop)).map
+        (fun id => (⟨id, pos, pos + rk.patterns[id]!.size⟩ : Match)) := by
+  intro n
+  induction n with
+  | zero =>
+    intro i hn
+    rw [RabinKarp.checkGroup]
+    have hi : ¬ i < group.size := by omega
+    have : group.toList.drop i = [] := List.drop_eq_nil_of_le (by simp; omega)
+    simp [hi, this]
+  | succ n ih =>
+    intro i hn
+    rw [RabinKarp.checkGroup]
+    have hi : i < group.size := by omega
+    have hd : group.toList.drop i = group[i] :: group.toList.drop (i + 1) := by
+      rw [List.drop_eq_getElem_cons (by simpa using hi)]; simp
+    simp only [hi, dite_true, hd, List.find?_cons]
+    by_cases hp : rk.verify group[i] hay pos stop = true
+    · simp [hp]
+    · simp only [hp]
+      simp only [Bool.not_eq_true] at hp
+      simp
+      exact ih (i + 1) (by omega)
+
+/-- What a candidate that finds `m` says (the group case is the bucket case, by `mem_group`). -/
+theorem candidate_some_facts (rk : RabinKarp) (pats : Array ByteArray) (s : Skip)
+    (wf : WF rk pats (prefixKey rk.hashLen)) (swf : SkipWF rk pats s) (hay : ByteArray) (p stop : Nat)
+    (b : UInt8) (hb : b = hay[p + s.k]!) (m : Match)
+    (h : rk.candidate s hay p stop b = some m) :
+    m.start = p ∧ m.id < pats.size ∧ m.stop = p + pats[m.id]!.size ∧
+      Occurs pats[m.id]! hay p stop ∧ ∀ id, id < m.id → ¬ Occurs pats[id]! hay p stop := by
+  unfold RabinKarp.candidate at h
+  split at h
+  · exact checkBucket_some_facts rk pats wf hay p stop m h
+  · rw [checkGroup_eq _ _ _ _ _ _ _ rfl] at h
+    obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.mp h
+    rw [List.drop_zero] at hi
+    obtain ⟨hpe, as, bs, hsplit, hbefore⟩ := List.find?_eq_some_iff_append.mp hi
+    have hmem : i ∈ (s.groups[b.toNat]!).toList := by rw [hsplit]; simp
+    obtain ⟨hid, hkb⟩ := swf.group_sound b.toNat i (UInt8.toNat_lt b) hmem
+    rw [verify_iff, wf.patterns_eq] at hpe
+    refine ⟨rfl, hid, by simp [wf.patterns_eq], hpe, ?_⟩
+    intro id hlt hocc
+    simp only at hlt
+    have hid' : id < pats.size := by omega
+    have hkid : s.k < pats[id]!.size := by
+      have := wf.hashLen_le id hid'; have := swf.k_lt; omega
+    have hbk : (pats[id]![s.k]!) = b := by rw [hb]; exact (hocc.2 s.k hkid).symm
+    have hmem' := swf.mem_group id hid'
+    rw [hbk] at hmem'
+    have hv' : rk.verify id hay p stop = true := by
+      rw [verify_iff, wf.patterns_eq]; exact hocc
+    have hsorted := swf.group_sorted b.toNat (UInt8.toNat_lt b)
+    rw [hsplit] at hmem' hsorted
+    simp only [List.mem_append, List.mem_cons] at hmem'
+    rcases hmem' with hm | hm | hm
+    · have := hbefore _ hm
+      simp [hv'] at this
+    · omega
+    · rw [List.pairwise_append, List.pairwise_cons] at hsorted
+      have := hsorted.2.1.1 id hm
+      omega
+
+/-- If a needle occurs at `p`, the candidate finds some needle. -/
+theorem candidate_isSome (rk : RabinKarp) (pats : Array ByteArray) (s : Skip)
+    (wf : WF rk pats (prefixKey rk.hashLen)) (swf : SkipWF rk pats s) (hay : ByteArray) (p stop : Nat)
+    (b : UInt8) (hb : b = hay[p + s.k]!) (id : Nat) (hid : id < pats.size)
+    (hocc : Occurs pats[id]! hay p stop) :
+    ∃ m, rk.candidate s hay p stop b = some m := by
+  unfold RabinKarp.candidate
+  split
+  · exact checkBucket_isSome_of_occurs rk pats wf hay p stop id hid hocc
+  · rw [checkGroup_eq _ _ _ _ _ _ _ rfl]
+    have hkid : s.k < pats[id]!.size := by
+      have := wf.hashLen_le id hid; have := swf.k_lt; omega
+    have hbk : (pats[id]![s.k]!) = b := by rw [hb]; exact (hocc.2 s.k hkid).symm
+    have hmem := swf.mem_group id hid
+    rw [hbk] at hmem
+    have hv : rk.verify id hay p stop = true := by
+      rw [verify_iff, wf.patterns_eq]; exact hocc
+    have hfind : (List.find? (fun id => rk.verify id hay p stop)
+        ((s.groups[b.toNat]!).toList.drop 0)).isSome = true := by
+      rw [List.drop_zero, List.find?_isSome]
+      exact ⟨id, hmem, hv⟩
+    obtain ⟨e, he⟩ := Option.isSome_iff_exists.mp hfind
+    rw [he]
+    exact ⟨_, rfl⟩
+
+/-- Moving the start to the left over positions where no needle occurs. -/
+theorem IsLeftmostFirst.of_le {pats : Array ByteArray} {hay : ByteArray} {q q' stop : Nat} {m : Match}
+    (h : IsLeftmostFirst pats hay q' stop m) (hq : q ≤ q')
+    (hno : ∀ p id, q ≤ p → p < q' → id < pats.size → ¬ Occurs pats[id]! hay p stop) :
+    IsLeftmostFirst pats hay q stop m where
+  id_lt := h.id_lt
+  start_ge := by have := h.start_ge; omega
+  stop_eq := h.stop_eq
+  occurs := h.occurs
+  leftmost := fun p id hp hlt hid => by
+    by_cases hpp : p < q'
+    · exact hno p id hp hpp hid
+    · exact h.leftmost p id (by omega) hlt hid
+  first := h.first
+
+theorem NoOccurrence.of_le {pats : Array ByteArray} {hay : ByteArray} {q q' stop : Nat}
+    (h : NoOccurrence pats hay q' stop)
+    (hno : ∀ p id, q ≤ p → p < q' → id < pats.size → ¬ Occurs pats[id]! hay p stop) :
+    NoOccurrence pats hay q stop := by
+  intro p id hp hid
+  by_cases hpp : p < q'
+  · exact hno p id hp hpp hid
+  · exact h p id (by omega) hid
+
+/-- What `findSkipFrom` from the byte index `i` returns: the leftmost-first match from position
+`i - k`, or none. -/
+def SkipFromSpec (rk : RabinKarp) (pats : Array ByteArray) (s : Skip) (hay : ByteArray) (stop : Nat)
+    (lim : USize) (h : lim.toNat ≤ hay.size) (i : USize) : Prop :=
+  (∀ m, rk.findSkipFrom s hay stop lim h i = some m → IsLeftmostFirst pats hay (i.toNat - s.k) stop m) ∧
+  (rk.findSkipFrom s hay stop lim h i = none → NoOccurrence pats hay (i.toNat - s.k) stop)
+
+theorem findSkipFrom_spec (rk : RabinKarp) (pats : Array ByteArray) (s : Skip)
+    (wf : WF rk pats (prefixKey rk.hashLen)) (swf : SkipWF rk pats s) (hay : ByteArray) (stop : Nat)
+    (lim : USize) (h : lim.toNat ≤ hay.size)
+    (hlim : lim.toNat + rk.hashLen = stop + s.k + 1) :
+    ∀ (n : Nat) (i : USize), lim.toNat - i.toNat ≤ n → s.k ≤ i.toNat →
+      SkipFromSpec rk pats s hay stop lim h i := by
+  have hk := wf.hashLen_le
+  have hkk := swf.k_lt
+  -- a position at or after `i - k` that a needle occupies has its byte in `[i, lim)`
+  have hroom : ∀ (i : USize) (p id : Nat), s.k ≤ i.toNat → i.toNat - s.k ≤ p → id < pats.size →
+      Occurs pats[id]! hay p stop → i.toNat ≤ p + s.k ∧ p + s.k < lim.toNat := by
+    intro i p id hi hp hid hocc
+    have h1 := hocc.1
+    have h2 := hk id hid
+    omega
+  have hdone : ∀ i : USize, s.k ≤ i.toNat → ¬ i < lim → SkipFromSpec rk pats s hay stop lim h i := by
+    intro i hi hlt
+    have hle : lim.toNat ≤ i.toNat := by
+      rcases Nat.lt_or_ge i.toNat lim.toNat with h1 | h1
+      · exact absurd (USize.lt_iff_toNat_lt.mpr h1) hlt
+      · exact h1
+    have hs0 : scanSet s.set hay i lim s.hs h = lim := by rw [scanSet]; simp [hlt]
+    have hnone : rk.findSkipFrom s hay stop lim h i = none := by
+      rw [RabinKarp.findSkipFrom]
+      rw [hs0]
+      simp
+    refine ⟨fun m hm => by rw [hnone] at hm; simp at hm, fun _ p id hp hid hocc => ?_⟩
+    have := hroom i p id hi hp hid hocc
+    omega
+  intro n
+  induction n with
+  | zero =>
+    intro i hn hi
+    exact hdone i hi (by rw [USize.lt_iff_toNat_lt]; omega)
+  | succ n ih =>
+    intro i hn hik
+    by_cases hi : i < lim
+    · have hle : i.toNat ≤ lim.toNat := by have := USize.lt_iff_toNat_lt.mp hi; omega
+      obtain ⟨a, b, c, d⟩ := scanSet_spec s.set hay lim s.hs h _ i rfl hle
+      unfold SkipFromSpec
+      rw [RabinKarp.findSkipFrom]
+      generalize scanSet s.set hay i lim s.hs h = j at a b c d
+      by_cases hjl : j < lim
+      · have hj2 : i ≤ j ∧ j < lim := ⟨USize.le_iff_toNat_le.mpr a, hjl⟩
+        have hjl' := USize.lt_iff_toNat_lt.mp hjl
+        simp only [hj2, and_self, dite_true]
+        have hkj : s.k ≤ j.toNat := by omega
+        have hpj : j.toNat - s.k + s.k = j.toNat := by omega
+        have hskip : ∀ p id, i.toNat - s.k ≤ p → p < j.toNat - s.k → id < pats.size →
+            ¬ Occurs pats[id]! hay p stop := by
+          intro p id hp hlt hid hocc
+          have := hroom i p id hik hp hid hocc
+          have h0 := d (p + s.k) this.1 (by omega)
+          have h1 := set_of_occurs pats rk s swf hk hay p stop id hid hocc
+          exact h1 h0
+        have hbd : j.toNat - s.k + rk.hashLen ≤ stop := by omega
+        have hb : hay[j.toNat]! = hay[j.toNat - s.k + s.k]! := by rw [hpj]
+        cases hc : rk.candidate s hay (j.toNat - s.k) stop hay[j.toNat]! with
+        | some m0 =>
+          obtain ⟨s0, hid0, hst0, hocc0, hfirst0⟩ :=
+            candidate_some_facts rk pats s wf swf hay _ stop _ hb m0 hc
+          simp only
+          refine ⟨fun m1 hm => ?_, fun hm => by simp at hm⟩
+          cases hm
+          exact ⟨hid0, by omega, by omega, by rw [s0]; exact hocc0,
+            fun p id hp hlt hid => hskip p id hp (by omega) hid, by rw [s0]; exact hfirst0⟩
+        | none =>
+          simp only
+          have hno : ∀ id, id < pats.size → ¬ Occurs pats[id]! hay (j.toNat - s.k) stop := by
+            intro id hid hocc
+            obtain ⟨m, hm⟩ := candidate_isSome rk pats s wf swf hay _ stop _ hb id hid hocc
+            rw [hc] at hm; simp at hm
+          have hsucc := toNat_succ_of_lt j lim hjl
+          obtain ⟨ih1, ih2⟩ := ih (j + 1) (by omega) (by omega)
+          have e : (j + 1).toNat - s.k = j.toNat - s.k + 1 := by omega
+          rw [e] at ih1 ih2
+          have hno' : ∀ p id, i.toNat - s.k ≤ p → p < j.toNat - s.k + 1 → id < pats.size →
+              ¬ Occurs pats[id]! hay p stop := by
+            intro p id hp hlt hid
+            by_cases hpp : p < j.toNat - s.k
+            · exact hskip p id hp hpp hid
+            · have : p = j.toNat - s.k := by omega
+              subst this
+              exact hno id hid
+          exact ⟨fun m hm => (ih1 m hm).of_le (by omega) hno',
+            fun hm => (ih2 hm).of_le hno'⟩
+      · have hjeq : j.toNat = lim.toNat := by
+          have : ¬ j.toNat < lim.toNat := fun hh => hjl (USize.lt_iff_toNat_lt.mpr hh)
+          omega
+        have hj2 : ¬ (i ≤ j ∧ j < lim) := fun hh => hjl hh.2
+        simp only [hj2, dite_false]
+        refine ⟨fun m hm => by simp at hm, fun _ p id hp hid hocc => ?_⟩
+        have := hroom i p id hik hp hid hocc
+        have h0 := d (p + s.k) this.1 (by omega)
+        have h1 := set_of_occurs pats rk s swf hk hay p stop id hid hocc
+        exact h1 h0
+    · exact hdone i hik hi
+
+theorem findAt_min (rk : RabinKarp) (hay : ByteArray) (pos stop : Nat) :
+    rk.findAt hay pos (min stop hay.size) = rk.findAt hay pos stop := by
+  unfold RabinKarp.findAt
+  simp only [Nat.min_assoc, Nat.min_self]
+
+/-- The theorem that licenses the optimization: the skip scan is `findAt`. -/
+theorem findAtSkip_eq (pats : Array ByteArray) (rk : RabinKarp) (h : RabinKarp.new pats = some rk)
+    (s : Skip) (hs : Skip.new rk = some s) (hay : ByteArray) (pos stop : Nat) :
+    rk.findAtSkip s hay pos stop = rk.findAt hay pos stop := by
+  have wf := Leangrep.AhoCorasick.Packed.new_wf pats rk h
+  have swf := Skip.new_wf pats rk h s hs
+  unfold RabinKarp.findAtSkip
+  by_cases hsz : hay.size < USize.size
+  · simp only [hsz, ite_true]
+    by_cases hg : pos + rk.hashLen > min stop hay.size
+    · have : rk.findAt hay pos stop = none := by
+        unfold RabinKarp.findAt; dsimp only; simp [hg]
+      simp [hg, this]
+    · simp only [hg, ite_false]
+      have hst : min stop hay.size ≤ hay.size := Nat.min_le_right _ _
+      have hkk := swf.k_lt
+      have hlimv : (min stop hay.size - rk.hashLen + s.k + 1).toUSize.toNat =
+          min stop hay.size - rk.hashLen + s.k + 1 := by
+        have : min stop hay.size - rk.hashLen + s.k + 1 < USize.size := by omega
+        simp [Nat.toUSize, Nat.mod_eq_of_lt this]
+      have hi0 : (pos + s.k).toUSize.toNat = pos + s.k := by
+        have : pos + s.k < USize.size := by omega
+        simp [Nat.toUSize, Nat.mod_eq_of_lt this]
+      by_cases hl : (min stop hay.size - rk.hashLen + s.k + 1).toUSize.toNat ≤ hay.size
+      · simp only [hl, dite_true]
+        obtain ⟨h1, h2⟩ := findSkipFrom_spec rk pats s wf swf hay (min stop hay.size) _ hl
+          (by rw [hlimv]; omega) _ _ (Nat.le_refl _) (by rw [hi0]; omega)
+        have e : (pos + s.k).toUSize.toNat - s.k = pos := by omega
+        rw [e] at h1 h2
+        cases hf : rk.findSkipFrom s hay (min stop hay.size)
+            (min stop hay.size - rk.hashLen + s.k + 1).toUSize hl (pos + s.k).toUSize with
+        | some m =>
+          rw [hf] at h1
+          exact ((findAt_spec pats rk h hay pos stop m).mpr (h1 m rfl)).symm
+        | none =>
+          rw [hf] at h2
+          exact ((findAt_none_spec pats rk h hay pos stop).mpr (h2 rfl)).symm
+      · simp only [hl, dite_false]
+        exact findAt_min rk hay pos stop
+  · simp [hsz]
+
+/-- info: 'Leangrep.AhoCorasick.Packed.findAtSkip_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms findAtSkip_eq
 
 end Leangrep.AhoCorasick.Packed

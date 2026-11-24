@@ -9836,3 +9836,33 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Port definitions changed: none existing; added `Skip` and its functions (unused). Stubs: none. PORT_MAP.md: the `packed/rabinkarp.rs`
   row notes the skip scan. PLAN.md: P13.6 `[x]`.
 - Next: **P13.7** (the skip scan equals `findAt`). Open questions unchanged.
+
+### Session 166: 2026-11-23: P13.7 The skip scan equals `findAt`
+
+- Task P13.7, done as a dispatched worker (Orca), by `claude-sonnet-5-5`. Starting commit `02e821c`. Nothing under `Leangrep/` changed:
+  the binary's sha256 is still `67202ab98bd4c2f64e040980c1990d45d859502daf263435530e6a21fdb9ea08` (checked after `lake build`). No
+  benchmark gate (no port change).
+- **Run first (rule 3):** `lake test -- automata-prefilter` before proving: `82320 passed, 0 failed, 0 skipped` (P13.6's checks; none added).
+- **Proved**, in `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean` (section "P13.7"), the four printed blocks pasted as printed, doc
+  comments included (checked by script: every printed stanza, minus `:= by sorry`, is a substring of the file): `SkipWF`, `Skip.new_wf`,
+  `set_of_occurs`, `findAtSkip_eq`. Axiom guards, as Lean prints: `Skip.new_wf` and `findAtSkip_eq`
+  `[propext, Classical.choice, Quot.sound]`; `set_of_occurs` `[propext, Quot.sound]` (needs fewer). No `sorry`, `admit`, `axiom`.
+- **Helpers** (free, unguarded): `ba_set!_get` (`ByteArray.set!` at an index), `offsetSet_foldl`, `mem_toList_iff`, `offsetSet_spec` (the set
+  fold: size 256, `set[b] ≠ 0` iff some needle has `p[k] = b`), `groupsOf` and `groupsOf_succ`/`groupsOf_spec` (`offsetGroups` as a fold,
+  the invariant of `bucketsOf_spec` with the byte at `k` for the bucket index), `foldl_pick_lt` (the fold that picks `k` stays below `n`),
+  `scanSet_spec` (the pattern of `findByteFrom_spec`: first index in `[i, lim)` in the set, or `lim`, none before it), `checkGroup_eq` (a
+  `find?` on the group), `candidate_some_facts` and `candidate_isSome` (both branches of `candidate`: the bucket branch is
+  `checkBucket_some_facts` and `checkBucket_isSome_of_occurs` of P13.4; the group branch uses `mem_group`, `group_sound`, `group_sorted`),
+  `IsLeftmostFirst.of_le`, `NoOccurrence.of_le` (move the start left over positions with no occurrence), `SkipFromSpec` and
+  `findSkipFrom_spec` (induction on `lim - i ≤ n`, the byte index `i` for the position `i - k`; hypothesis `lim + hashLen = stop + k + 1`),
+  `findAt_min` (`findAt` with `stop` clamped is `findAt`). `findAtSkip_eq` cases: `hay.size < USize.size` false and the empty-range test give
+  `findAt` by definition; the main branch computes `lim.toNat` and `(pos + k).toUSize.toNat` exactly, and compares the two scans through
+  `findAt_spec` and `findAt_none_spec` (P13.4) by cases on the skip scan's result.
+- A gotcha found: inside `theorem Skip.new_wf` the namespace `Skip` is open, so `new_wf` in the body names the theorem itself (a
+  termination error); the body calls `Leangrep.AhoCorasick.Packed.new_wf`.
+- Module doc comment of the proof file updated. Port definitions changed: none. Stubs: none.
+- **The four commands:** `lake build`: `Build completed successfully (424 jobs).` (one known warning: unused `hj`). `lake test`: exit 0, 74
+  suite lines, summed 631,428 passed, 0 failed, 25,968 skipped (unchanged); `automata-prefilter: 82320 passed, 0 failed, 0 skipped`.
+  `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- PLAN.md: P13.7 `[x]`. PORT_MAP.md: the `packed/rabinkarp.rs` row says the skip scan is proved equal to `findAt`.
+- Next: **P13.8** (use the skip scan; the benchmark gate). Open questions unchanged.

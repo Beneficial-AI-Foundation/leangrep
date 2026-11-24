@@ -5744,7 +5744,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   pass (at least 2,277 checks more); the four commands pass; the binary may change (new code is
   linked) but `scripts/bench.sh -n 3 one_literal_casei one_alternate` is `ok`.
 
-### P13.7 `[ ]` The skip scan equals `findAt`
+### P13.7 `[x]` The skip scan equals `findAt`
 - Depends on: P13.4, P13.6.
 - Statements, exactly (`open RabinKarp` in force):
   ```lean
