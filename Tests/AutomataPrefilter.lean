@@ -29,7 +29,7 @@ def kind (re : Regex) : String :=
 def choiceName : Option Choice → String
   | some (.memchr _) => "memchr" | some (.memchr2 ..) => "memchr2"
   | some (.memchr3 ..) => "memchr3" | some (.memmem _) => "memmem"
-  | some (.byteSet _) => "byteset" | some (.rabinKarp _) => "rabinkarp" | none => "none"
+  | some (.byteSet _) => "byteset" | some (.rabinKarp ..) => "rabinkarp" | none => "none"
 
 def choices : TestM Unit := do
   let c (name : String) (needles : Array String) (exp : String) :=
@@ -584,7 +584,7 @@ def skipBenchSets : TestM Unit := do
         | .pre p => some p.pre
         | .core c => c.pre.map (·.pre)
       match ch with
-      | some (.rabinKarp rk) =>
+      | some (.rabinKarp rk _) =>
         tables := tables + 1
         match RabinKarp.Skip.new rk with
         | none => fail "automata-prefilter/skip/bench" s!"{pat}: no table"

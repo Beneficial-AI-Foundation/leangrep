@@ -20,7 +20,10 @@ Deliberate differences from Rust:
   `RabinKarp` (PR-9, A-20: aho-corasick's packed Rabin-Karp, `AhoCorasick/Packed/RabinKarp.lean`)
   where rg gets Teddy or Aho-Corasick: the same spans (leftmost-first over the needles in
   order, for `MatchKind.all` too, as `Teddy::new` does), but `isFast` is false, so grep-regex
-  still extracts inner literals for these shapes (D-013, session 126).
+  still extracts inner literals for these shapes (D-013, session 126). Since P13.8, `find` runs
+  the skip scan (`RabinKarp.findAtSkip`, A-24: a byte-set skip, then the packed search's
+  verification; proved equal to `findAt` by `findAtSkip_eq`, P13.7) when `Skip.new` builds its
+  table, and the rolling scan (`findAt`) otherwise (more than 64 needles).
 - `prefix` of the single-byte prefilters also checks that the span is not empty. Rust reads
   `haystack.get(span.start)` and ignores `span.end`; `meta::Regex` never asks with a span
   shorter than the needle (`RegexInfo.isImpossible`), so only direct calls can tell.
@@ -46,8 +49,9 @@ inductive Choice where
   | memmem (finder : Memchr.memmem.Finder)
   /-- `ByteSet`: any number of needles of one byte; `set[b]` is 1 for each needle byte. -/
   | byteSet (set : ByteArray)
-  /-- Several needles, one longer than a byte: Rabin-Karp over the shortest needle's length. -/
-  | rabinKarp (rk : AhoCorasick.Packed.RabinKarp)
+  /-- Several needles, one longer than a byte: Rabin-Karp over the shortest needle's length.
+  `skip` is the skip scan's table (P13.8): `find` uses it when it is there. -/
+  | rabinKarp (rk : AhoCorasick.Packed.RabinKarp) (skip : Option AhoCorasick.Packed.RabinKarp.Skip)
   deriving Inhabited
 
 namespace Choice
@@ -73,11 +77,12 @@ def byteSetNew (needles : Array ByteArray) : Option Choice := do
   return .byteSet (needles.foldl (fun set n => set.set! n[0]!.toNat 1) (ByteArray.mk (.replicate 256 0)))
 
 def rabinKarpNew (needles : Array ByteArray) : Option Choice :=
-  (AhoCorasick.Packed.RabinKarp.new needles).map .rabinKarp
+  (AhoCorasick.Packed.RabinKarp.new needles).map fun rk =>
+    .rabinKarp rk (AhoCorasick.Packed.RabinKarp.Skip.new rk)
 
--- ponytail: no Teddy or Aho-Corasick: a byte-at-a-time rolling hash on the shortest needle's
--- length, so a set with a very short needle, or many needles in one bucket, verifies often;
--- a Teddy port if P12.12-era measurements rank such sets.
+-- ponytail: no Teddy or Aho-Corasick: a skip scan over a byte set (P13.8) or, for more than 64
+-- needles, a byte-at-a-time rolling hash on the shortest needle's length, so a set with a very
+-- short needle, or many needles in one bucket, verifies often; a Teddy port if measurements rank such sets.
 
 /-- `Choice::new`: the first prefilter that applies, in Rust's order; `none` for no needles
 or an empty needle. The match kind is unused, as in every prefilter Rust tries here. -/
@@ -105,8 +110,12 @@ def find (self : Choice) (haystack : ByteArray) (span : Span) : Option Span :=
     (finder.find haystack span.start span.end).map fun start =>
       ⟨start, start + finder.needle.size⟩
   | .byteSet set => one (byteSetFind set haystack span.start (min span.end haystack.size))
-  | .rabinKarp rk =>
-    (rk.findAt haystack span.start (min span.end haystack.size)).map fun m => ⟨m.start, m.stop⟩
+  | .rabinKarp rk skip =>
+    let stop := min span.end haystack.size
+    let m : Option AhoCorasick.Packed.Match := match skip with
+      | some s => rk.findAtSkip s haystack span.start stop
+      | none => rk.findAt haystack span.start stop
+    m.map fun m => ⟨m.start, m.stop⟩
 
 /-- A needle at the start of `span`, as a span. -/
 def «prefix» (self : Choice) (haystack : ByteArray) (span : Span) : Option Span :=
@@ -119,7 +128,7 @@ def «prefix» (self : Choice) (haystack : ByteArray) (span : Span) : Option Spa
   | .memchr2 b1 b2 => one fun b => b == b1 || b == b2
   | .memchr3 b1 b2 b3 => one fun b => b == b1 || b == b2 || b == b3
   | .byteSet set => one fun b => set[b.toNat]! != 0
-  | .rabinKarp rk =>
+  | .rabinKarp rk _ =>
     (rk.matchAt haystack span.start (min span.end haystack.size)).map fun m => ⟨m.start, m.stop⟩
   | .memmem finder =>
     let needle := finder.needle
@@ -132,7 +141,7 @@ def «prefix» (self : Choice) (haystack : ByteArray) (span : Span) : Option Spa
 /-- Is this prefilter expected to be fast? `ByteSet` and `RabinKarp` are plain loops over
 every byte (rg's Teddy is fast with every needle of 3 or more bytes: a known difference). -/
 def isFast : Choice → Bool
-  | .byteSet _ | .rabinKarp _ => false
+  | .byteSet _ | .rabinKarp .. => false
   | _ => true
 
 end Choice

@@ -105,6 +105,19 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   **And `new`'s `hash2pow` was wrong from a hash length of 65: needle sets that long missed matches**
   (session 158, DECISIONS.md PR-14). **Fixed in P13.1 (session 160):** `hash2pow` is now Rust's loop
   (`Nat.repeat (· <<< 1) (hashLen - 1) 1`); tests `rabinKarpLong`, `testdata/diff/needles.sh`.
+  **Session 167 (P13.8): `Choice.rabinKarp` now runs the skip scan.** `Choice.find` calls
+  `RabinKarp.findAtSkip` (a byte-set scan at the offset `k` of lowest byte frequency, then the packed
+  search's verification, A-24), proved equal to `findAt` by `findAtSkip_eq` (P13.7); `Choice.rabinKarp`
+  holds the `Skip` table beside the searcher. For more than 64 needles `Skip.new` is `none` and `find`
+  keeps the rolling scan (`findAt`). `matchAt` (`«prefix»`) is unchanged and `isFast` is still false.
+  Best of five on `one.txt` (ms, base `02e821c` to new): `one_literal_casei` 91 to 22, `one_alternate`
+  95 to 28, `one_alternate_casei` 122 to 50, `tree_literal_casei` 126 to 56, `tree_alternates` 123 to
+  57, `tree_alternates_casei` 146 to 78, `one_needles_dense` (`-i -e fn -e fo -e fi`) 150 to 69;
+  `one_needles_long` (two 60-byte needles, the rolling scan) 93 to 96, unchanged; no case of 47 more
+  than 6% slower. Profile of `one_literal_casei` (542 samples): `findSkipFrom` 42% (it holds the inlined
+  `scanSet` loop), `memchr` 20%, `hashRange.go` 3%; `RabinKarp.findFrom` is gone from the profile.
+  What is left of the 22 ms is the scan of 15.6 MB at about one byte per cycle; a Teddy port
+  (SIMD, out of scope) is the next step, if a profile ranks it again.
 
 - **No selective literal: solved by the lazy DFA (P12.1, P12.12; P17.5, session 156).** Before P17.5 these
   were PikeVM-bound: `tree_no_literal` 2.86 s, `one_no_literal` 2.71, `tree_unicode_greek` 1.37 (rg 0.03 to
@@ -9866,3 +9879,87 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
 - PLAN.md: P13.7 `[x]`. PORT_MAP.md: the `packed/rabinkarp.rs` row says the skip scan is proved equal to `findAt`.
 - Next: **P13.8** (use the skip scan; the benchmark gate). Open questions unchanged.
+
+### Session 167: 2026-11-24: P13.8 Use the skip scan; the benchmark gate
+
+- Task P13.8, done as a dispatched worker (Orca), by `claude-sonnet-5-5`. Starting commit `50bb019`.
+- **Controls first:** the two printed `bench` lines (`one_needles_dense`, `one_needles_long`) added to `scripts/bench.sh` after
+  `one_alternate_casei` (47 cases) and to TESTING.md section 6. The base was measured on all 47 before `Leangrep/` changed.
+- **Port change** (only `Leangrep/RegexAutomata/Util/Prefilter.lean`): `Choice.rabinKarp (rk) (skip : Option RabinKarp.Skip)`;
+  `rabinKarpNew` fills it with `Skip.new rk`; `Choice.find` calls `rk.findAtSkip s` for `some s` and `rk.findAt` for `none`; `«prefix»` and
+  `isFast` unchanged (patterns `.rabinKarp rk _` and `.rabinKarp ..`). Module header and the `ponytail:` note above `Choice.new` updated.
+  `Tests/AutomataPrefilter.lean`: two patterns fixed (`.rabinKarp ..`, `.rabinKarp rk _`), nothing else. Stubs: none.
+- **Binaries:** base `/home/semar/.cache/leangrep-baselines/phase13-orca/leangrep-02e821c`, sha256
+  `67202ab98bd4c2f64e040980c1990d45d859502daf263435530e6a21fdb9ea08` (checked equal to `.lake/build/bin/leangrep` at `50bb019` before the
+  edit). New (`50bb019` plus this change), sha256
+  `c4704a35641d464e5a97703242059b0e8b73b528f863e17d394d27e9ddde3ddc`; kept as `leangrep-p13.8-new` in the same directory.
+- **The four commands:** `lake build`: `Build completed successfully (424 jobs).` (the known `hj` warning only; `findAtSkip_eq` still
+  proved). `lake test`: 74 suite lines, summed 631,428 passed, 0 failed, 25,968 skipped (as before); `automata-prefilter: 82320 passed,
+  0 failed, 0 skipped`. `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`.
+  `scripts/lint.sh`: `lint: ok`.
+- **The gate**, `scripts/bench.sh -n 5 -t 300`, serial, nothing else of mine running, base then new. `uptime` before and after:
+  base `23:56:38 ... load average: 0,98, 1,34, 2,97` and `23:57:51 ... 1,66, 1,46, 2,89`; new `00:05:15 ... 1,96, 2,09, 2,69` and
+  `00:06:26 ... 2,33, 2,17, 2,68`. All 47 cases `ok` in both runs. Limits (best of five, ms): `one_literal_casei` 22 (limit 45),
+  `one_alternate` 28 (50), `one_alternate_casei` 50 (75), `tree_literal_casei` 56 (90), `tree_alternates` 57 (80),
+  `tree_alternates_casei` 78 (110): all met. 8% gate: the largest ratio is 1.06 (`tree_files`, 18 to 19 ms) and 1.05
+  (`walk_ignore_suffix`, 21 to 22; `one_dense`, 40 to 42), within a millisecond of rounding; no case over 1.08, so no paired batch was
+  needed. The controls: `one_needles_dense` 150 to 69, `one_needles_long` 93 to 96 (1.03).
+  Leangrep columns, best of five in ms and the five runs, base and new (rg columns are in the base and new outputs and unchanged):
+
+| case | base best | base runs | new best | new runs | new/base | output (base, new) |
+|---|---|---|---|---|---|---|
+| `tree_files` | 18 | 19/19/20/18/19 | 19 | 19/19/20/19/20 | 1.06 | ok, ok |
+| `tree_files_pipe` | 19 | 19/19/19/19/19 | 18 | 18/20/19/19/19 | 0.95 | ok, ok |
+| `tree_literal` | 51 | 52/51/52/51/51 | 49 | 50/50/55/49/51 | 0.96 | ok, ok |
+| `tree_literal_pipe` | 49 | 51/50/49/50/49 | 48 | 48/51/49/50/52 | 0.98 | ok, ok |
+| `tree_literal_casei` | 126 | 126/128/133/136/130 | 56 | 57/56/56/56/57 | 0.44 | ok, ok |
+| `tree_re_literal_suffix` | 55 | 55/57/59/55/58 | 56 | 56/58/57/57/57 | 1.02 | ok, ok |
+| `tree_word` | 50 | 54/50/52/53/54 | 51 | 52/52/51/52/54 | 1.02 | ok, ok |
+| `tree_unicode_greek` | 117 | 120/117/117/120/122 | 117 | 119/117/120/117/118 | 1.00 | ok, ok |
+| `tree_unicode_word` | 55 | 56/55/58/59/57 | 56 | 57/58/62/56/58 | 1.02 | ok, ok |
+| `tree_no_literal` | 172 | 175/173/176/175/172 | 171 | 176/178/173/177/171 | 0.99 | ok, ok |
+| `tree_alternates` | 123 | 123/124/124/123/128 | 57 | 57/57/58/57/57 | 0.46 | ok, ok |
+| `tree_alternates_casei` | 146 | 146/150/151/147/153 | 78 | 84/79/79/78/78 | 0.53 | ok, ok |
+| `tree_type` | 41 | 42/41/42/43/43 | 42 | 44/43/42/49/45 | 1.02 | ok, ok |
+| `one_literal` | 17 | 18/17/18/18/18 | 17 | 18/18/18/17/19 | 1.00 | ok, ok |
+| `one_literal_casei` | 91 | 94/92/91/95/92 | 22 | 23/23/24/22/23 | 0.24 | ok, ok |
+| `one_literal_word` | 23 | 24/25/23/24/24 | 24 | 25/25/25/24/25 | 1.04 | ok, ok |
+| `one_alternate` | 95 | 98/95/98/97/98 | 28 | 29/28/29/28/29 | 0.29 | ok, ok |
+| `one_surrounding_words` | 36 | 38/38/38/36/39 | 36 | 37/37/36/38/41 | 1.00 | ok, ok |
+| `one_no_literal` | 142 | 146/143/143/148/142 | 142 | 145/145/144/142/146 | 1.00 | ok, ok |
+| `one_dense` | 40 | 41/41/40/41/41 | 42 | 43/42/42/42/42 | 1.05 | ok, ok |
+| `one_invert` | 834 | 851/1000/1010/834/840 | 827 | 841/913/888/842/827 | 0.99 | ok, ok |
+| `one_every_line` | 731 | 785/765/789/791/731 | 716 | 716/725/739/732/723 | 0.98 | ok, ok |
+| `one_only_matching` | 60 | 60/63/63/61/62 | 57 | 58/58/57/57/58 | 0.95 | ok, ok |
+| `one_multiline` | 24 | 24/24/24/25/24 | 24 | 25/25/24/24/24 | 1.00 | ok, ok |
+| `start_literal` | 7 | 7/8/7/7/7 | 7 | 8/7/7/8/7 | 1.00 | ok, ok |
+| `start_unicode` | 62 | 63/63/64/63/62 | 58 | 59/59/58/59/58 | 0.94 | ok, ok |
+| `start_unicode_casei` | 61 | 61/66/67/62/66 | 59 | 60/60/61/59/60 | 0.97 | ok, ok |
+| `ml_dense_1m` | 80 | 87/82/85/83/80 | 77 | 79/80/80/79/77 | 0.96 | ok, ok |
+| `ml_dense_4m` | 289 | 316/299/294/294/289 | 281 | 284/286/281/286/288 | 0.97 | ok, ok |
+| `one_miss` | 17 | 18/17/19/18/18 | 17 | 18/18/18/17/18 | 1.00 | ok, ok |
+| `out_invert_2m` | 74 | 76/79/74/75/74 | 71 | 72/72/71/72/72 | 0.96 | ok, ok |
+| `out_invert_8m` | 617 | 617/618/635/640/624 | 606 | 606/636/706/712/698 | 0.98 | ok, ok |
+| `json_invert_2m` | 221 | 221/223/224/230/229 | 220 | 221/220/220/222/220 | 1.00 | ok, ok |
+| `json_invert_8m` | 2088 | 2344/2148/2130/2475/2088 | 2052 | 2388/2102/2521/2061/2052 | 0.98 | ok, ok |
+| `one_only_matching_count` | 26 | 43/27/27/26/26 | 25 | 38/25/27/27/26 | 0.96 | ok, ok |
+| `one_dense_captures` | 168 | 168/190/211/185/203 | 164 | 168/177/164/169/167 | 0.98 | ok, ok |
+| `one_alternate_casei` | 122 | 122/136/145/138/130 | 50 | 52/52/50/50/50 | 0.41 | ok, ok |
+| `one_needles_dense` | 150 | 150/163/157/167/157 | 69 | 71/72/71/69/70 | 0.46 | ok, ok |
+| `one_needles_long` | 93 | 93/103/125/96/94 | 96 | 96/98/124/97/97 | 1.03 | ok, ok |
+| `one_unicode_boundary` | 700 | 705/719/710/700/712 | 685 | 697/690/694/691/685 | 0.98 | ok, ok |
+| `walk_many_roots` | 20 | 20/20/20/20/20 | 19 | 19/21/20/20/21 | 0.95 | ok, ok |
+| `walk_ignore_rules` | 2950 | 2959/2952/2950/2966/2972 | 2913 | 2931/2927/2913/2919/2963 | 0.99 | ok, ok |
+| `walk_ignore_strategies` | 22 | 23/23/22/22/22 | 21 | 22/21/22/24/22 | 0.95 | ok, ok |
+| `walk_ignore_suffix` | 21 | 23/21/23/23/23 | 22 | 23/22/22/22/22 | 1.05 | ok, ok |
+| `compile_words_100` | 8 | 8/9/9/9/8 | 8 | 8/9/8/9/8 | 1.00 | ok, ok |
+| `compile_words_1k` | 22 | 23/24/23/22/25 | 22 | 24/22/24/25/22 | 1.00 | ok, ok |
+| `compile_words_10k` | 108 | 111/108/109/111/109 | 105 | 108/107/111/105/108 | 0.97 | ok, ok |
+
+- **Profile** `scripts/bench.sh -n 1 -P 30 one_literal_casei` (542 samples, 25 ms): `findSkipFrom` 206 self (38.0%, 228 cum 42.1%),
+  `Memchr.memchr` 107 (19.7%), `_dl_mcount_wrapper` 30, `sem_trywait` 25, `lean_alloc_small_object_core` 16, `mi_free` 15,
+  `hashRange.go` 14 (2.6%), `checkBucket.go` 7; `findAtSkip` 231 cum (42.6%). `RabinKarp.findFrom` is gone; `scanSet` does not appear by
+  name because the compiler inlined it into `findSkipFrom`, which is where its samples are.
+- PLAN.md: P13.8 `[x]`. PORT_MAP.md: rows of `packed/rabinkarp.rs` and `util/prefilter/mod.rs`. DECISIONS.md: D-013 amended.
+  PROGRESS.md: "Performance notes" ("Several needles").
+- Next: **P13.9** (`memchr` and its siblings: total, and specified). Open questions unchanged.

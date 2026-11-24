@@ -5801,7 +5801,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   axiom guards; `lake build`, `lake test`, `scripts/lint.sh` pass. Nothing under `Leangrep/`
   changes in this task. If it does not fit a session, split at step 3 (rule 7).
 
-### P13.8 `[ ]` Use the skip scan; the benchmark gate
+### P13.8 `[x]` Use the skip scan; the benchmark gate
 - Depends on: P13.7 (the theorem comes first: the scan is switched on only once it is proved
   equal).
 - Do:

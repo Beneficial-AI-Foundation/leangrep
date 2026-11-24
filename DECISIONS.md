@@ -385,6 +385,12 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
   Rust; the set of indices is the same. Under gitignore's `literal_separator` (also `-g`, and
   type globs) only suffixes of the `**/a/b` shape reach these strategies: gitignore turns `a/**`
   into `a/**/*`, so no rg glob is a prefix. The regex strategy still runs one regex per glob.
+- **Amended in session 167 (P13.8, A-24).** `Choice.rabinKarp` no longer runs the rolling scan alone:
+  it holds the skip table (`RabinKarp.Skip`) beside the searcher, and `Choice.find` runs the skip scan
+  (`RabinKarp.findAtSkip`: a byte-set scan at one offset of the needles, then the packed search's
+  verification), which `findAtSkip_eq` (P13.7, `LeangrepProofs`) proves equal to `findAt`. The rolling
+  scan runs for more than 64 needles (`Skip.new` is `none`), and `matchAt` always. Same spans, so no
+  decision above changes; `isFast` is still false. The skip scan is not Rust's (Rust uses Teddy).
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 
