@@ -2,7 +2,7 @@ import Leangrep.RegexSyntax.Utf8
 import LeangrepProofs.RegexSyntax.Hir.Interval
 
 /-!
-# Proofs about `Leangrep/RegexSyntax/Utf8.lean` (PLAN.md P13.42, P13.43)
+# Proofs about `Leangrep/RegexSyntax/Utf8.lean` (PLAN.md P13.42 to P13.44)
 
 `Utf8Sequences.new lo hi` turns a range of scalar values into byte-range sequences. `Utf8Compiler.add` (the
 forward NFA compiler) needs them in an order where each sequence differs from the previous at its first
@@ -33,6 +33,13 @@ such an encoding lies in a byte range of some sequence). The leaf ranges of `toA
 leaf `[a, b]`, `leaf_fwd` says the encodings of the numbers between `a` and `b` have bytes between those of
 `a` and of `b`, `leaf_bwd` (by `leaf_bwd2` to `leaf_bwd4` and `digits2` to `digits4`, which build the number
 from the bytes) the converse, and `leaf_lang` puts them together with `leaf_spans` and `matches_iff`.
+
+P13.44 adds `classSequences_ordered`: the sequences of the ranges of a sorted class (`SortedU`), one range after
+another, are in the compiler's order. `sortedU_lt` turns the neighbour condition into one for every pair of
+ranges, `classLeaves` (by induction on the ranges, with `toArray_spec` for each) writes the whole list as the
+sequences of leaf ranges in order (leaves of different ranges are `Before` each other because they lie inside
+their ranges), and `ordered_of_leaves` (the proof of `toArray_ordered`, for any such list of leaves) gives
+`Ordered`. No seam lemma and no `toArray_first` or `toArray_last` is needed.
 -/
 
 namespace Leangrep.RegexSyntax.Utf8
@@ -1543,5 +1550,114 @@ theorem byte_covered (lo hi c : Char) (h1 : lo ≤ c) (h2 : c ≤ hi) (b : UInt8
 /-- info: 'Leangrep.RegexSyntax.Utf8.byte_covered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms byte_covered
+
+/-! ### The sequences of a class (P13.44) -/
+
+/-- The sequences `cUnicodeClass` feeds the forward compiler, in its order. -/
+def classSequences (rs : Array ClassUnicodeRange) : Array Utf8Sequence :=
+  rs.foldl (init := #[]) fun acc r => acc ++ (Utf8Sequences.new r.start r.end).toArray
+
+/-- The `foldl` of `classSequences` as a list of the sequences of each range, in order. -/
+theorem foldl_append_toList (l : List ClassUnicodeRange) (acc : Array Utf8Sequence) :
+    l.foldl (fun acc r => acc ++ (Utf8Sequences.new r.start r.end).toArray) acc =
+      acc ++ (l.flatMap fun r => (Utf8Sequences.new r.start r.end).toArray.toList).toArray := by
+  induction l generalizing acc with
+  | nil => simp
+  | cons r tl ih =>
+    rw [List.foldl_cons, ih, List.flatMap_cons]
+    apply Array.ext'
+    simp
+
+/-- Sorted ranges: every range ends below the start of every later one. -/
+theorem sortedU_lt (rs : Array ClassUnicodeRange) (h : SortedU rs) (i j : Nat) (hij : i < j)
+    (hj : j < rs.size) : rs[i]!.end.toNat < rs[j]!.start.toNat := by
+  obtain ⟨hv, hs⟩ := h
+  obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_lt hij
+  induction d with
+  | zero => exact (char_lt_iff _ _).1 (hs i hj)
+  | succ d ih =>
+    show rs[i]!.end.toNat < rs[i + d + 1 + 1]!.start.toNat
+    have h1 := ih (by omega) (by omega)
+    have h2 := (char_lt_iff _ _).1 (hs (i + d + 1) (by omega))
+    have h3 : rs[i + d + 1]!.start ≤ rs[i + d + 1]!.end := by
+      have := hv rs[i + d + 1]! (by
+        rw [getElem!_pos rs (i + d + 1) (by omega)]
+        exact Array.getElem_mem_toList _)
+      exact this
+    have h4 := (char_le_iff _ _).1 h3
+    omega
+
+/-- Leaves of the ranges of a sorted list: the sequences of the ranges are those of leaves in order. -/
+theorem classLeaves (l : List ClassUnicodeRange)
+    (hl : l.Pairwise fun a b => a.end.toNat < b.start.toNat) :
+    ∃ ρs : List ScalarRange,
+      (l.flatMap fun r => (Utf8Sequences.new r.start r.end).toArray.toList) = ρs.map seqOf ∧
+      (∀ ρ, ρ ∈ ρs → LeafN ρ.start.toNat ρ.end.toNat) ∧ ρs.Pairwise Before ∧
+      (∀ ρ, ρ ∈ ρs → ∃ r, r ∈ l ∧ ∀ x, In ρ x → r.start.toNat ≤ x ∧ x ≤ r.end.toNat) := by
+  induction l with
+  | nil => exact ⟨[], by simp, by simp, by simp, by simp⟩
+  | cons r tl ih =>
+    obtain ⟨hr, hl'⟩ := List.pairwise_cons.1 hl
+    obtain ⟨ρ2, e2, l2, o2, b2⟩ := ih hl'
+    obtain ⟨ρ1, e1, l1, o1, b1, -⟩ := toArray_spec r.start r.end
+    refine ⟨ρ1 ++ ρ2, ?_, ?_, ?_, ?_⟩
+    · rw [List.flatMap_cons, e2, e1]
+      simp
+    · intro ρ hρ
+      rcases List.mem_append.1 hρ with h | h
+      · exact l1 ρ h
+      · exact l2 ρ h
+    · rw [List.pairwise_append]
+      refine ⟨o1, o2, ?_⟩
+      intro a ha b hb x y hx hy
+      obtain ⟨r', hr', hb'⟩ := b2 b hb
+      have h1 := (b1 a ha x hx).2
+      have h2 := (hb' y hy).1
+      have h3 := hr r' hr'
+      omega
+    · intro ρ hρ
+      rcases List.mem_append.1 hρ with h | h
+      · exact ⟨r, List.mem_cons_self, b1 ρ h⟩
+      · obtain ⟨r', hr', hb'⟩ := b2 ρ h
+        exact ⟨r', List.mem_cons_of_mem _ hr', hb'⟩
+
+/-- Leaves of increasing ranges, in order, yield sequences that are a `Step` apart. -/
+theorem ordered_of_leaves (ρs : List ScalarRange) (hleaf : ∀ ρ, ρ ∈ ρs → LeafN ρ.start.toNat ρ.end.toNat)
+    (hord : ρs.Pairwise Before) : Ordered (ρs.map seqOf).toArray := by
+  intro i hi'
+  simp only [List.size_toArray, List.length_map] at hi'
+  have h1 : i < ρs.length := by omega
+  have e1 : (ρs.map seqOf).toArray[i]! = seqOf ρs[i] := by
+    rw [getElem!_pos _ i (by simp; omega)]; simp
+  have e2 : (ρs.map seqOf).toArray[i + 1]! = seqOf ρs[i + 1] := by
+    rw [getElem!_pos _ (i + 1) (by simp; omega)]; simp
+  rw [e1, e2]
+  have hb := List.pairwise_iff_getElem.1 hord i (i + 1) h1 hi' (by omega)
+  have l1 := hleaf ρs[i] (List.getElem_mem h1)
+  have l2 := hleaf ρs[i + 1] (List.getElem_mem hi')
+  exact step_of_leaves _ _ _ _ _ _ (leaf_spans _ l1) (leaf_spans _ l2) (leaf_shape _ l1)
+    (leaf_shape _ l2) (hb _ _ ⟨l1.1, Nat.le_refl _⟩ ⟨Nat.le_refl _, l2.1⟩)
+    (by have := l2.1; have := l2.2.1; omega)
+
+/-- Sorted and disjoint class ranges are enough (run: canonical, adjacent, and the results of
+`negate` with the D7FF|E000 pair). Unsorted or overlapping ranges are not (3,320 of 6,000 fail). -/
+theorem classSequences_ordered (rs : Array ClassUnicodeRange) (h : SortedU rs) : Ordered (classSequences rs) := by
+  have hp : rs.toList.Pairwise fun a b => a.end.toNat < b.start.toNat := by
+    rw [List.pairwise_iff_getElem]
+    intro i j hi hj hij
+    have := sortedU_lt rs h i j hij (by simpa using hj)
+    rw [getElem!_pos rs i (by simpa using hi), getElem!_pos rs j (by simpa using hj)] at this
+    simpa using this
+  obtain ⟨ρs, e, hleaf, hord, -⟩ := classLeaves rs.toList hp
+  have : classSequences rs = (ρs.map seqOf).toArray := by
+    unfold classSequences
+    rw [← Array.foldl_toList, foldl_append_toList, e]
+    simp
+  rw [this]
+  exact ordered_of_leaves ρs hleaf hord
+
+/-- info: 'Leangrep.RegexSyntax.Utf8.classSequences_ordered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms classSequences_ordered
 
 end Leangrep.RegexSyntax.Utf8

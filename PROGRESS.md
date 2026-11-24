@@ -10872,3 +10872,23 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   (`syntax-utf8: 513 passed, 0 failed, 0 skipped`); `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`; `scripts/lint.sh`: `lint: ok`.
 - Stubs: none. Performance notes: none. PLAN.md: P13.43 `[x]` with a "Done in session 192" bullet. PORT_MAP.md: no change (no port change, not in this task's permitted edits).
 - Next: P13.44 (`classSequences_ordered`), P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.
+
+## Session 193: P13.44 `classSequences_ordered`: the sequences of a sorted class are in the compiler's order
+
+- Task: P13.44 (starting commit `0aec296`), one session, not split. Only `LeangrepProofs/RegexSyntax/Utf8.lean` (proofs), `PLAN.md` and `PROGRESS.md` change; nothing under
+  `Leangrep/` or `Tests/` (binary sha256 still `cca58d3c948bfdae7b3084916730a76d65af47cefb98723550a4ef666102a63c`); no benchmark gate; `BitMask.lean` unchanged (no `bv_decide`).
+- Run first (rule 3): `lake test -- syntax-utf8`: `classSequences_ordered (canonical classes): 6000 runs`, `(sorted, adjacent ranges): 6000 runs`, `(negations of canonical classes): 6000 runs`,
+  `(negations with a D7FF|E000 pair, sorted not canonical): 654 runs`, 0 failures each, and `(hypothesis SortedU refused: unsorted or overlapping): 3647 classes, 0 of them are ordered`;
+  `syntax-utf8: 513 passed, 0 failed, 0 skipped`. No statement was false.
+- Proved, as printed (`classSequences` and the theorem, doc comments included), guard `[propext, Classical.choice, Quot.sound]`: `classSequences_ordered`. The module doc comment is updated.
+- The proof: `foldl_append_toList` (the `foldl` of `classSequences` over a list of ranges is the flat map of their `toArray`s), `sortedU_lt` (`SortedU` gives `rs[i].end < rs[j].start` for
+  every `i < j`, by induction on `j - i` with `ValidU`), `classLeaves` (induction on a pairwise-sorted list of ranges: the flat map is `ρs.map seqOf` for leaf ranges `ρs`, pairwise `Before`, each
+  inside one of the ranges; the first range's leaves come from `toArray_spec`), `ordered_of_leaves` (the body of `toArray_ordered`, stated for any leaves pairwise `Before`). The plan's seam
+  argument (`toArray_first`, `toArray_last`, a lemma about two leaves of different ranges) was not needed.
+- Snags: `Nat.le_induction` is not in core (use `Nat.exists_eq_add_of_lt` and induction on the difference; `show` the goal into the `i + d + 1 + 1` form before `omega`).
+  `toArray_ordered` was left as it was (its proof duplicates `ordered_of_leaves`'s body).
+- After: `lake build` 433 jobs, one `warning:` (the known `hj`), binary sha256 unchanged; `lake test` 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped
+  (`syntax-utf8: 513 passed, 0 failed, 0 skipped`); `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`; `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none. PLAN.md: P13.44 `[x]` with a "Done in session 193" bullet. PORT_MAP.md: no change (no port change, not in this task's permitted edits).
+- Next: P13.21 last (its dependencies P13.41 to P13.44 are done). P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.
+

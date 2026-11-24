@@ -9541,7 +9541,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   `/ 64`, `/ 4096`, `/ 262144` disjunctions give the byte bounds directly, and `omega` closes each length once the case split on those disjunctions is made by hand (as one
   `omega` call with the whole context it did not finish). `byte_covered` is the forward direction at `enc c` and `matches_iff` at the index of `b`.
 
-### P13.44 `[ ]` `classSequences_ordered`: the sequences of a sorted class are in the compiler's order
+### P13.44 `[x]` `classSequences_ordered`: the sequences of a sorted class are in the compiler's order
 - Depends on: P13.42 (`toArray_ordered`, `toArray_first`, `toArray_last`, `Shape`) and P13.43; for the hypothesis `SortedU`, P13.16's
   definitions (and, where a class is built by `negate`, `sortedU_negate` of P13.39).
 - Written in session 184. `GrepRegex.cUnicodeClass` feeds the forward compiler the sequences of every range of a class, one range
@@ -9572,6 +9572,10 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   `[s', e']` with `e < s'`, whether or not they are neighbours, and this task is its use); an empty `toArray` (a range with `lo > hi`
   does not occur under `SortedU`, `ValidU`) has no seam.
 - Done when: `classSequences_ordered` is proved as printed, with its axiom guard; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); nothing under `Leangrep/` changes.
+- Done in session 193 (one session, no split; PROGRESS.md has the numbers). `classSequences_ordered` is proved as printed, guard `[propext, Classical.choice, Quot.sound]` (no `bv_decide`;
+  `BitMask.lean` unchanged, so P13.21's list has nothing new from this task). The proof is not the plan's seam argument: `toArray_spec` already gives, for each range, leaf ranges inside it, so
+  `classLeaves` (induction on the list of ranges, `sortedU_lt` for the order of the ranges) writes the whole `classSequences` as `ρs.map seqOf` with `ρs` pairwise `Before`, and
+  `ordered_of_leaves` (the body of `toArray_ordered`, for any such `ρs`) gives `Ordered`; `toArray_first` and `toArray_last` are not used. `ValidU` is used only to get `sortedU_lt`.
 
 
 ### P13.21 `[ ]` Remove `bv_decide`: prove the mask lemmas by hand
