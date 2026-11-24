@@ -2316,7 +2316,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-26.
+the answer.` Numbering continues from Q-27.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -2335,6 +2335,11 @@ the answer.` Numbering continues from Q-26.
   (nested inductive). May the port's `==` on a `Token` in `Glob.basenameTokens` and the three new
   extractors become a `matches` test with the same behaviour (PR-16, option A)? P13.18b, P13.19 and
   P13.20 wait on the answer; nothing else does.
+- **Q-27 (PR-17, PLAN.md P13.26 and P13.27).** The two assembled prefilter theorems, `Choice.find_exact` and
+  `Choice.find_sound_skip` of P13.13, cannot be proved as printed: they need `hay.size < USize.size` (true of every array
+  at run time, not provable in Lean) and, for `.memmem`, the hypothesis that Two-Way's `Finder.find` equals `memmem.findNaive`
+  (run, not proved). May the two statements be amended with those two hypotheses (PR-17, option A)? P13.26 and
+  P13.27 wait on the answer; P13.22 to P13.25, P13.28 and P13.29 do not.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-22 as A-24; Q-23, Q-24 and
 Q-25 as A-25.)
@@ -2670,3 +2675,49 @@ differential tests agree with rg. The statements are **unprovable in Lean as the
   proof, against the user's condition for them (A-25: proved before any search uses them).
 - **Recommended:** A. Touches PLAN.md P13.18 (split: P13.18a done, P13.18b waits), P13.19 and P13.20
   (they depend on P13.18b); no `Api.lean`, no tier in SCOPE.md.
+
+### PR-17 `find_exact` and `find_sound_skip` need `hay.size < USize.size` and a Two-Way hypothesis (2026-11-24, session 173, status: proposed)
+
+**Found while doing PLAN.md P13.13** (rule 1: a printed statement may not be changed without a proposal). Not a false
+statement: the run (below) has 0 mismatches. They are **not provable in Lean as printed**, for two separate reasons.
+
+- **Evidence from the run (P13.13 step 1; `prefilterContracts`, `Tests/AutomataPrefilter.lean`).** The printed `OccursIn`,
+  the right-hand side of `find_exact` (as `FindExactRhs`, the text after the `↔`, unchanged) and `find_sound_skip` were run on
+  every `Choice` the suite builds, through `Choice.new` (hypothesis `hc`), fixed seeds, for every `sp` with `start ≤ size + 2`
+  and `end - start ≤ 8` (plus `end` below `start`), and every `p ≤ size + 2` and `id`, with spans that start and end inside
+  the haystack (5,400 of 7,200 per kind; 540 of 720 for the sixty-five-needle sets) and spans that do not (`end` past the
+  haystack, `start > end`). `find_exact` comparisons (right side true) and `find_sound_skip` comparisons (vacuous), 0
+  mismatches in every row: `memchr` 653,120 (1,788), 2,333 (62,979); `memchr2` 641,600 (2,590), 4,599 (123,721); `memchr3`
+  653,440 (3,230), 7,079 (188,953); `memmem` 652,560 (888), 1,236 (64,020); `byteSet` 655,280 (3,847), 13,581 (353,411);
+  `rabinKarp` 657,280 (1,744), 3,485 (225,827); `rabinKarp` with no skip table (65 to 70 needles) 169,760 (362), 10,492
+  (1,136,084). So the statements are true of the program on the sets run, and the task found no counterexample.
+- **Reason 1: `hay.size < USize.size`.** `Memchr.memchr` and its siblings go through `Memchr.findByte`, whose `else none` branch is
+  the `-- unreachable` one (`stopU.toNat ≤ hay.size` fails only if `hay.size ≥ USize.size`). P13.9 proved every
+  `memchr`-family theorem with `hsz : hay.size < USize.size` for this reason. `Choice.find_memchr_exact`, proved in P13.13, needs it
+  too (via `memchr_eq_some_iff`), and so will `.memchr2` and `.memchr3`. `.byteSet`, `.rabinKarp` and `.memmem` need no `hsz`
+  (`byteSetFind` and `findNaive` are `Nat` loops; `findAt` and `findAtSkip` do not mention it in P13.4 and P13.7's statements).
+  The general theorem inherits it from the `.memchr` cases. It cannot be dropped: without it `find` on a hypothetical array
+  of `2^64` bytes would be `none` for `.memchr`, and the statement says it finds the occurrence.
+- **Reason 2: Two-Way.** `.memmem finder` runs `Finder.find`, Two-Way with the packed-pair prefilter. Its correctness is the
+  critical factorization theorem, which PLAN.md "What the phase does not plan" excludes (weeks of work; `findNaive` is its test
+  oracle). `Choice.find_exact` for `.memmem` follows from the hypothesis `finder.find hay start stop = memmem.findNaive hay
+  finder.needle start stop` (P13.25), which the suite runs (94,648 comparisons over every memmem finder it builds, 0
+  mismatches).
+- **Option A (proposed).** Amend the two printed statements, in P13.26 and P13.27, which print the new text (the
+  statements elaborate against the tree; the run is above): `find_exact` and `find_sound_skip` each get two hypotheses
+  after their last one,
+  ```lean
+  (hsz : hay.size < USize.size)
+  (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+    finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
+  ```
+  `hTW` is vacuous for every constructor but `.memmem`. `find_sound_skip` is then a corollary of `find_exact` (the least
+  start, then the least needle: P13.27), so only `find_exact` is proved per constructor. P13.13's printed text in PLAN.md
+  stays as it is until the answer; then P13.26 and P13.27 replace it. Cost: P13.26 and P13.27 are each under a session once
+  P13.22 to P13.25 are done. No `Api.lean`, no tier in SCOPE.md.
+- **Option B.** Keep the printed statements and prove only the per-constructor theorems (P13.22 to P13.25 and
+  `Choice.find_memchr_exact`): drop P13.26 and P13.27. The callers (`Meta.Pre.search`, the PikeVM, the lazy DFA) then use
+  five theorems instead of one; nothing breaks, but the contract is not stated once.
+- **Option C.** Prove Two-Way (reason 2) and keep only `hsz`. Weeks of work, and the proposal of PR-14 ranks it below
+  what the phase already gets.
+- **Recommended:** A. The P13.22 to P13.25, P13.28 and P13.29 tasks do not depend on the answer.

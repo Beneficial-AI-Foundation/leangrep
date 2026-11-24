@@ -10178,3 +10178,51 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   permitted files; rule 2 directs the proposal there).
 - Next: **the user's answer to Q-26 / PR-16**, then P13.18b. P13.19 and P13.20 depend on P13.18b. P13.12 still waits for Q-21; the next unblocked
   task by PLAN.md's order is P13.13 onward (P13.13 to P13.16 need what each names).
+
+### Session 173: 2026-11-24: P13.13 Prefilter contracts: the run, `Choice.find_memchr_exact`, the proposal (PR-17), the tasks P13.22 to P13.29
+
+- **Run first (rule 3).** `prefilterContracts` in `Tests/AutomataPrefilter.lean`, after `compare`: the printed `OccursIn` (pasted), the right-hand
+  side of `find_exact` (`FindExactRhs`, the text after the `↔`, with an instance for the nested `∀ p id'` that core does not find) and
+  `find_sound_skip`, run through `Choice.new` (the hypothesis `hc`) for every constructor, fixed seed `0xC0DE13`. Per needle set 3
+  haystacks over `a` to `f` (`a` to `b` for `memmem`, `a` to `d` for `rabinKarp`) of 0 to 12 bytes (0 to 40 for the 65-needle sets), 6 spans
+  inside the haystack and 2 outside; `find_exact` for every `sp` with `start ≤ size + 2` and `end - start ≤ 8` (and `end` below `start`),
+  `find_sound_skip` for every `p ≤ size + 2` and `id`. **0 mismatches in every row.** `find_exact` comparisons (right side true), `find_sound_skip`
+  comparisons (vacuous): `memchr` 653,120 (1,788), 2,333 (62,979); `memchr2` 641,600 (2,590), 4,599 (123,721); `memchr3` 653,440 (3,230), 7,079
+  (188,953); `memmem` 652,560 (888), 1,236 (64,020); `byteSet` 655,280 (3,847), 13,581 (353,411); `rabinKarp` 657,280 (1,744), 3,485 (225,827);
+  `rabinKarp` with no skip table (65 to 70 needles, 30 sets) 169,760 (362), 10,492 (1,136,084). Also the Two-Way hypothesis of `.memmem`
+  (`Finder.find = memmem.findNaive`, every `start` and `stop`, every memmem finder built): 94,648 comparisons, 0 mismatches. The line
+  `contracts/memchr` is the run of `find_memchr_exact` (its `hb` is the `choiceKind` filter). `hay.size < USize.size` holds of every array and
+  cannot be exercised. `automata-prefilter` 82,320 passed before (a stash and rerun), 82,342 after (22 checks: 3 per kind plus the Two-Way one).
+- **Proved** (new module `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, added to `LeangrepProofs.lean`; guard as Lean printed):
+  `Choice.find_memchr_exact`, `[propext, Classical.choice, Quot.sound]`. Statement: `find_exact`'s with `hb : c = .memchr b` (so the conclusion
+  is `find_exact`'s word for word and the general theorem is `cases c`) and `hsz : hay.size < USize.size`; `OccursIn` pasted with its doc
+  comment. Helpers: `occursIn_single`, `Choice.new_eq_memchr` (what `Choice.new` returning `.memchr b` says of the needles: five alternatives,
+  the later four give other constructors; `private` `memchrNew_eq`, `memchr2New_ne` … `rabinKarpNew_ne`, `failure_none`). Proof notes: `guard`
+  unfolds with `simp [guard, hg, failure_none]` (`failure` on `Option` is `none` by `rfl`); `<|>` is `Option.orElse_eq_orElse`,
+  `Option.orElse_eq_or`, `Option.some_or`; `by_contra` is not core (use `cases` on the Boolean).
+- **The proposal (DECISIONS.md PR-17, Q-27).** The general `find_exact` and `find_sound_skip` need `hsz` (the `.memchr` family) and, for `.memmem`,
+  the Two-Way hypothesis `hTW`; option A amends both statements (printed in P13.26 and P13.27), the printed text in P13.13 is untouched until
+  the answer. Not a false statement: 0 mismatches above.
+- **Tasks written** (PLAN.md, directly after P13.13): P13.22 (`.memchr2`, `.memchr3`; `hsz`), P13.23 (`.byteSet`; no `hsz`), P13.24 (`.rabinKarp`, from
+  `findAt_spec` and `findAtSkip_eq`), P13.25 (`.memmem` relative to `hTW`), P13.26 and P13.27 (the assembled theorems; wait for Q-27;
+  `find_sound_skip` from `find_exact` by `exists_least`, compiled), P13.28 (the packed pair: `find_le_of_occurs`; the one port change,
+  `Prefilter.find` total, with its body printed and built in a scratch worktree: 427 jobs, `lake test -- memchr` 193,546 passed,
+  `automata-prefilter` 82,320 passed; the totalisation needs `max (found + 1) (i + 1)` under an `i < stop` test, because the port cannot
+  prove `i ≤ found` without `hsz`: a body change, with a benchmark gate), P13.29 (`Pair.new_lt`, `fallback_wf`, `Finder.new_find_le_of_occurs`).
+  Each statement elaborates against the tree (scratch `Statements.lean`, all `sorry`) and was run; the run of P13.28 and P13.29 is
+  `packedPairContracts`, printed in P13.28 (finder-built prefilters: 600, 14,910 comparisons, 0 mismatches, 0 violations of the index and byte
+  facts; arbitrary position pairs: 600, 17,384 comparisons, 0 mismatches; `Pair.new_lt` on 3,000 random needles of 0 to 300 bytes, 438 longer
+  than 255, 0 violations). Findings that shaped the tasks: `findNaive.go` is reachable from the proof library through `rfl` although
+  `matchesAt` is `private` (no port change for `.memmem`); core has no `Nat.find`; `Pair.new`'s loop does not become a `foldl` with the printed
+  simp set (the `if` is outside `pure`), so P13.29 proves an invariant by induction on the list. Evidence outside the repository, not a
+  dependency: `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.13/` (`Statements.lean`, `PackedPair*.lean` and `.out`, `Naive.lean`,
+  `NatFind.lean`, `PairNew.lean`, `Prefilter-find-total.patch`).
+- **The four commands:** `lake build`: `Build completed successfully (428 jobs).` (427 + the new module; the known `hj` warning only). `lake test`:
+  74 suite lines, summed 732,292 passed, 0 failed, 25,968 skipped (732,270 before, plus 22); `automata-prefilter: 82342 passed, 0 failed, 0
+  skipped`. `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+  The binary is unchanged: sha256 `11adc654a6f7fa391c9f3a51c281f482826c038609ff1a5a622e4840439b495e` before and after. Nothing under `Leangrep/`
+  changed, so no benchmark.
+- Stubs: none. Performance notes: unchanged. PLAN.md: P13.13 `[x]`, P13.22 to P13.29 added, "Order" and the library layout updated.
+  PORT_MAP.md: no row changes (no port code).
+- Next: P13.14 is next in file order among tasks whose dependencies are done, after the user's answers: **Q-26** (P13.18b, P13.19, P13.20),
+  **Q-27** (P13.26, P13.27), **Q-21** (P13.12). P13.22 to P13.25, P13.28 and P13.29 are unblocked.

@@ -607,6 +607,199 @@ def skipBenchSets : TestM Unit := do
       | some f => fail "automata-prefilter/skip/bench/long" f
   IO.println s!"  skip/bench: {tables} tables checked"
 
+/-! ### P13.13: the prefilter contracts, run -/
+
+open Leangrep.RegexAutomata.Util
+
+/-- A needle occurs in `hay` at `p`, inside `span`. -/
+def OccursIn (needle hay : ByteArray) (span : Span) (p : Nat) : Prop :=
+  span.start ≤ p ∧ p + needle.size ≤ min span.end hay.size ∧ ∀ j, j < needle.size → hay[p + j]! = needle[j]!
+
+instance (needle hay : ByteArray) (span : Span) (p : Nat) : Decidable (OccursIn needle hay span p) := by
+  unfold OccursIn; infer_instance
+
+/-- Core finds `Decidable` for `∀ x, x < a → P x` but not for the two nested quantifiers of the
+printed statement; this instance is the same proposition through the nested form. -/
+instance decidableForall2 (a b : Nat) (Q : Nat → Nat → Prop) [∀ p id, Decidable (Q p id)] :
+    Decidable (∀ p id', p < a → id' < b → Q p id') :=
+  decidable_of_iff (∀ p, p < a → ∀ id', id' < b → Q p id')
+    ⟨fun h p id' hp hid => h p hp id' hid, fun h p hp id' hid => h p id' hp hid⟩
+
+/-- The right side of `Choice.find_exact` (a): the printed text, after the `↔`. -/
+def FindExactRhs (needles : Array ByteArray) (hay : ByteArray) (span sp : Span) : Prop :=
+  ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+    sp.end = sp.start + needles[id]!.size ∧
+    (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+    (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start)
+
+instance (needles : Array ByteArray) (hay : ByteArray) (span sp : Span) :
+    Decidable (FindExactRhs needles hay span sp) := by
+  unfold FindExactRhs; infer_instance
+
+/-- What `Choice.find_exact` (a) says of one `sp`: `c.find hay span = some sp ↔ FindExactRhs ..`.
+`some sp` is compared with `==` on the two fields (`Span` has no `BEq` the statement needs). -/
+def findExactHolds (needles : Array ByteArray) (c : Choice) (hay : ByteArray) (span sp : Span) : Bool :=
+  let lhs := match c.find hay span with | some r => r.start == sp.start && r.end == sp.end | none => false
+  lhs == decide (FindExactRhs needles hay span sp)
+
+/-- `Choice.find_sound_skip` (b), for one `p` and `id` with `id < needles.size`: `none` when its
+hypothesis `OccursIn` is false (vacuous), else `some` of whether its conclusion
+`∃ sp, c.find hay span = some sp ∧ sp.start ≤ p` holds (the `∃` over the one value `find` returns). -/
+def soundSkipHolds (needles : Array ByteArray) (c : Choice) (hay : ByteArray) (span : Span) (p id : Nat) :
+    Option Bool :=
+  if decide (OccursIn needles[id]! hay span p) then
+    some ((c.find hay span).any fun sp => decide (sp.start ≤ p))
+  else none
+
+/-- The constructor of a `Choice`, with `rabinKarp` split by whether it holds a skip table. -/
+def choiceKind : Choice → String
+  | .memchr _ => "memchr" | .memchr2 .. => "memchr2" | .memchr3 .. => "memchr3"
+  | .memmem _ => "memmem" | .byteSet _ => "byteSet"
+  | .rabinKarp _ (some _) => "rabinKarp" | .rabinKarp _ none => "rabinKarp-noskip"
+
+/-- Needles for the constructor `ctor`: one-byte needles over `a` to `f`, or longer ones over `a` to `c` (`memmem`: two to four bytes over `a` and `b`)
+(`rabinKarp-noskip`: 65 to 70 needles of two to three bytes over `a` to `d`, which the skip table refuses). -/
+def genNeedles (g : Rng) (ctor : String) : Array ByteArray × Rng := Id.run do
+  let mut g := g
+  let one (g : Rng) : ByteArray × Rng :=
+    let (c, g) := g.below 6; (ByteArray.mk #[0x61 + c.toUInt8], g)
+  let long (g : Rng) (maxLen letters : Nat) : ByteArray × Rng := Id.run do
+    let (len, g) := g.below maxLen
+    let mut g := g
+    let mut n := ByteArray.empty
+    for _ in [0:len + 1] do
+      let (c, g') := g.below letters
+      g := g'
+      n := n.push (0x61 + c.toUInt8)
+    return (n, g)
+  let mut out : Array ByteArray := #[]
+  match ctor with
+  | "memchr" | "memchr2" | "memchr3" | "byteSet" =>
+    let (extra, g1) := g.below 4
+    g := g1
+    let n := match ctor with | "memchr" => 1 | "memchr2" => 2 | "memchr3" => 3 | _ => 4 + extra
+    for _ in [0:n] do
+      let (x, g1) := one g
+      g := g1
+      out := out.push x
+  | "memmem" =>
+    let (x, g1) := long g 3 2
+    g := g1
+    out := #[x ++ ⟨#[0x61]⟩]
+  | "rabinKarp" =>
+    let (n, g1) := g.below 4
+    g := g1
+    for _ in [0:n + 2] do
+      let (x, g1) := long g 4 3
+      g := g1
+      out := out.push x
+  | _ =>
+    let (extra, g1) := g.below 6
+    g := g1
+    for _ in [0:65 + extra] do
+      let (x, g1) := long g 2 4
+      g := g1
+      out := out.push (x ++ ⟨#[0x61]⟩)
+  return (out, g)
+
+/-- `Choice.find_exact` and `Choice.find_sound_skip`, run exactly as printed (PLAN.md P13.13, the
+statements as `FindExactRhs`, `findExactHolds` and `soundSkipHolds` above), for every constructor,
+through `Choice.new` (the hypothesis `hc`; the filter `choiceKind c != ctor` is the `hb : c = .memchr b`
+of `find_memchr_exact` and its siblings, so `contracts/memchr` is the run of `find_memchr_exact`).
+`hay.size < USize.size` holds of every array at run time and cannot be exercised. Per case: 3 haystacks over `a` to `f` of 0 to 12 bytes
+(over `a` to `b` for `memmem`, `a` to `d` of 0 to 12 bytes for `rabinKarp` and of 0 to 40 for the 65-needle sets); per haystack: 6 spans that start and end
+inside it (`start ≤ end ≤ size`) and 2 that do not (`end` past the haystack, or `start > end`).
+`find_exact` is tested for every `sp` with `start ≤ size + 2` and `end - start ≤ 8`, plus `end`
+below `start`; `find_sound_skip` for every `p ≤ size + 2` and every `id`. Prints the counts. -/
+def prefilterContracts : TestM Unit := do
+  let mut g : Rng := { state := 0xC0DE13 }
+  let ctors := ["memchr", "memchr2", "memchr3", "memmem", "byteSet", "rabinKarp", "rabinKarp-noskip"]
+  for ctor in ctors do
+    let mut cases := 0
+    let mut exactN := 0
+    let mut exactRhsTrue := 0
+    let mut exactBad := 0
+    let mut skipN := 0
+    let mut skipVacuous := 0
+    let mut skipBad := 0
+    let mut outside := 0
+    let mut twN := 0
+    let mut twBad := 0
+    let mut tries := 0
+    while cases < (if ctor == "rabinKarp-noskip" then 30 else 300) && tries < 5000 do
+      tries := tries + 1
+      let (needles, g1) := genNeedles g ctor
+      g := g1
+      let (mk, g1) := g.below 2
+      g := g1
+      let some c := Choice.new (if mk == 0 then .all else .leftmostFirst) needles | continue
+      if choiceKind c != ctor then continue
+      cases := cases + 1
+      for _ in [0:3] do
+        let letters := if ctor == "memmem" then 2 else if ctor.startsWith "rabinKarp" then 4 else 6
+        let (hl, g1) := g.below (if ctor == "rabinKarp-noskip" then 41 else 13)
+        g := g1
+        let mut hayBytes : ByteArray := ByteArray.empty
+        for _ in [0:hl] do
+          let (x, g1) := g.below letters
+          g := g1
+          hayBytes := hayBytes.push (0x61 + x.toUInt8)
+        let hay := hayBytes
+        -- The Two-Way hypothesis of `find_exact` for `.memmem` (PR-17): the finder's `find` is the naive
+        -- search, for every `start` and `stop` (the span's fields), as a function of `hay`.
+        if let .memmem f := c then
+          for start in [0:hay.size + 3] do
+            for stop in [0:hay.size + 4] do
+              twN := twN + 1
+              if f.find hay start stop != Leangrep.Memchr.memmem.findNaive hay f.needle start stop then
+                twBad := twBad + 1
+                if twBad ≤ 5 then
+                  fail "automata-prefilter/contracts/memmem/two-way"
+                    s!"{f.needle.data} on {hay.data} [{start}, {stop})"
+        let mut spans : Array (Span × Bool) := #[]
+        for _ in [0:6] do
+          let (s, g1) := g.below (hay.size + 1)
+          let (e, g1) := g1.below (hay.size + 1)
+          g := g1
+          spans := spans.push (⟨min s e, max s e⟩, true)
+        let (s, g1) := g.below (hay.size + 3)
+        let (e, g1) := g1.below 4
+        spans := spans.push (⟨min s hay.size, hay.size + e + 1⟩, false)
+        let (s, g1) := g1.below (hay.size + 1)
+        spans := spans.push (⟨s + 1, s⟩, false)
+        g := g1
+        for (span, inside) in spans do
+          if !inside then outside := outside + 1
+          for start in [0:hay.size + 3] do
+            let mut ends : Array Nat := #[start - 1]
+            for k in [0:9] do ends := ends.push (start + k)
+            for e in ends do
+              let sp : Span := ⟨start, e⟩
+              exactN := exactN + 1
+              if decide (FindExactRhs needles hay span sp) then exactRhsTrue := exactRhsTrue + 1
+              if !findExactHolds needles c hay span sp then
+                exactBad := exactBad + 1
+                if exactBad ≤ 5 then
+                  fail "automata-prefilter/contracts/find_exact"
+                    s!"{ctor} {needles.map (·.data)} on {hay.data} span [{span.start}, {span.end}) sp [{start}, {e}): find = {(c.find hay span).map fun r => (r.start, r.end)}"
+          for p in [0:hay.size + 3] do
+            for id in [0:needles.size] do
+              match soundSkipHolds needles c hay span p id with
+              | none => skipVacuous := skipVacuous + 1
+              | some true => skipN := skipN + 1
+              | some false =>
+                skipN := skipN + 1
+                skipBad := skipBad + 1
+                if skipBad ≤ 5 then
+                  fail "automata-prefilter/contracts/find_sound_skip"
+                    s!"{ctor} {needles.map (·.data)} on {hay.data} span [{span.start}, {span.end}) p {p} id {id}: find = {(c.find hay span).map fun r => (r.start, r.end)}"
+    IO.println s!"  contracts/{ctor}: {cases} needle sets, {outside} spans outside the haystack; find_exact {exactN} comparisons ({exactRhsTrue} with the right side true), {exactBad} mismatches; find_sound_skip {skipN} comparisons ({skipVacuous} vacuous), {skipBad} mismatches{if ctor == "memmem" then s!"; Two-Way hypothesis (`Finder.find = findNaive`) {twN} comparisons, {twBad} mismatches" else ""}"
+    check s!"automata-prefilter/contracts/{ctor}/cases" (cases ≥ (if ctor == "rabinKarp-noskip" then 30 else 300)) s!"{cases} cases"
+    check s!"automata-prefilter/contracts/{ctor}/find_exact" (exactBad == 0 && exactRhsTrue ≥ 300) s!"{exactBad} mismatches, {exactRhsTrue} true"
+    if ctor == "memmem" then
+      check "automata-prefilter/contracts/memmem/two-way" (twBad == 0 && twN ≥ 10000) s!"{twBad} mismatches, {twN} comparisons"
+    check s!"automata-prefilter/contracts/{ctor}/find_sound_skip" (skipBad == 0 && skipN ≥ 1000) s!"{skipBad} mismatches, {skipN} comparisons"
+
 def run : TestM Unit := do
   choices
   rabinKarp
@@ -618,5 +811,6 @@ def run : TestM Unit := do
   strategies
   sizeLimits
   compare
+  prefilterContracts
 
 end Tests.AutomataPrefilter

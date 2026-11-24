@@ -4918,8 +4918,9 @@ In a block, `:= by sorry` stands for the proof the task is to write; a block tha
 LeangrepProofs.lean                               root: imports every module below (as Leangrep.lean does)
 LeangrepProofs/Basic.lean                         helpers shared by the proofs (P13.2)
 LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7
-LeangrepProofs/Memchr.lean                        P13.9, P13.12
+LeangrepProofs/Memchr.lean                        P13.9, P13.12, P13.28, P13.29
 LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
+LeangrepProofs/RegexAutomata/Util/Prefilter.lean  P13.13, P13.22 to P13.27
 LeangrepProofs/Globset/Glob.lean                  P13.17 to P13.19, and P13.15's tasks
 LeangrepProofs/Ignore/Gitignore.lean              P13.15
 LeangrepProofs/Ignore/Dir.lean                    P13.15
@@ -5049,6 +5050,12 @@ P13.19 need only P13.2 and the task before each, and may run earlier if a sessio
 P13.20 changes what the binary does and needs P13.19 and P13.5 (two of its strategies call
 `prefixIds` and `suffixIds`, and the third `prefixIds`). P13.16 no longer needs P13.15 (the route
 through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
+
+Session 173 (P13.13): P13.22 to P13.29 stand directly after P13.13, the tasks it opens. P13.22 to P13.25 (one per
+`Choice` constructor, `.memchr` being P13.13's own) need only P13.13 and each other's file, so run them in file
+order; P13.26 and P13.27 (the assembled theorems) need all four **and the user's answer to Q-27** (DECISIONS.md
+PR-17), and are skipped by the next-task rule until then, as P13.12 is for Q-21. P13.28 and P13.29 (the packed pair
+inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.find` total) and has a benchmark gate.
 
 ### P13.1 `[x]` Fix `hash2pow` in the packed Rabin-Karp (test first)
 - Depends on: nothing.
@@ -7128,7 +7135,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   runs are in PROGRESS.md; the deviation from Rust is in PROGRESS.md and in the headers of
   `Glob.lean` and `Globset.lean`.
 
-### P13.13 `[ ]` Prefilter contracts: the first lemma, and the tasks after it
+### P13.13 `[x]` Prefilter contracts: the first lemma, and the tasks after it
 - Depends on: P13.4, P13.9.
 - PR-14 candidate 3. A prefilter has three kinds of caller, and each needs a different fact:
   `Meta.Pre.search` returns the prefilter's span as the match, so it needs the exact
@@ -7173,6 +7180,501 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
 - Done when: the executable check is in `automata-prefilter` and passes; `Choice.find_memchr_exact`
   is proved, with its guard; the following tasks are written here with statements that
   elaborate and were run; the proposal for the size hypothesis is in DECISIONS.md part 3.
+- Result (session 173): `prefilterContracts` in `Tests/AutomataPrefilter.lean` runs the printed `OccursIn`,
+  `find_exact` and `find_sound_skip` on every `Choice` the suite builds (0 mismatches; counts in the tasks below and
+  in PROGRESS.md); `Choice.find_memchr_exact` is proved in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, with
+  `hb : c = .memchr b` (keeps `find_exact`'s conclusion word for word) and `hsz` added; the tasks that follow are
+  P13.22 to P13.29 (directly below, in file order); the proposal is DECISIONS.md PR-17 and Q-27 (the two assembled
+  theorems, P13.26 and P13.27, wait for the answer; every other new task does not). The printed statements above are
+  unchanged. Evidence, not a dependency: `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.13/`.
+
+### P13.22 `[ ]` `.memchr2` and `.memchr3`: `find` is the exact span
+- Depends on: P13.13 (its module `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, `OccursIn`, and
+  `Choice.new_eq_memchr` with `Choice.find_memchr_exact`, which this task copies and extends).
+- Written in session 173 (P13.13). The statements are `find_exact` of P13.13 with the choice restricted to
+  `.memchr2` (`.memchr3`), as P13.13 did for `.memchr`: `c` stays the variable, `hb : c = .memchr2 b1 b2` restricts
+  it, so the conclusion is `find_exact`'s word for word and P13.26 is `cases c`. `hsz` is added, for
+  `memchr2_eq_some_iff` and `memchr3_eq_some_iff` (P13.9). These are new statements, not amended printed ones,
+  so this task does not wait for Q-27.
+- Run first (rule 3): `prefilterContracts` in `Tests/AutomataPrefilter.lean` (P13.13, in the suite since session 173) runs the printed right-hand side (`FindExactRhs`, the text after the `↔`, with `OccursIn` as printed) against `c.find hay span = some sp` for every `sp` in a box, through `Choice.new`; its filter `choiceKind c != ctor` is the `hb` of the statement below. Session 173, 300 needle sets of each, 0 mismatches: `contracts/memchr2`: `find_exact` 641,600 comparisons (2,590 with the right side true), 0 mismatches; `find_sound_skip` 4,599 comparisons (123,721 vacuous), 0 mismatches; `contracts/memchr3`: `find_exact` 653,440 comparisons (3,230 with the right side true), 0 mismatches; `find_sound_skip` 7,079 comparisons (188,953 vacuous), 0 mismatches.
+  Nothing to add; check that `lake test -- automata-prefilter` prints those two lines before proving.
+- Statements, exactly (`namespace Leangrep.RegexAutomata.Util`, in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`
+  after `Choice.find_memchr_exact`; they elaborate, with `sorry`, against the tree at `6743841` plus P13.13):
+  ```lean
+  theorem Choice.find_memchr2_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+      (hc : Prefilter.Choice.new kind needles = some c) (b1 b2 : UInt8) (hb : c = .memchr2 b1 b2)
+      (hay : ByteArray) (span sp : Span) (hsz : hay.size < USize.size) :
+      c.find hay span = some sp ↔
+        ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+          sp.end = sp.start + needles[id]!.size ∧
+          (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+          (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by sorry
+
+  theorem Choice.find_memchr3_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+      (hc : Prefilter.Choice.new kind needles = some c) (b1 b2 b3 : UInt8) (hb : c = .memchr3 b1 b2 b3)
+      (hay : ByteArray) (span sp : Span) (hsz : hay.size < USize.size) :
+      c.find hay span = some sp ↔
+        ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+          sp.end = sp.start + needles[id]!.size ∧
+          (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+          (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by sorry
+  ```
+- How (the method is `Choice.find_memchr_exact`'s proof in the same file; read it first):
+  1. What `Choice.new` says when it returns `.memchr2 b1 b2` (`.memchr3 ..`): `needles.size = 2` (3), every needle has
+     one byte, `needles[0]![0]! = b1`, `needles[1]![0]! = b2` (and `needles[2]![0]! = b3`). Same shape as
+     `Choice.new_eq_memchr`: unfold `Choice.new`, `split` on the emptiness test, rewrite `<|>` with
+     `Option.orElse_eq_orElse`, `Option.orElse_eq_or`, `Option.some_or`, `Option.none_or`, and show that the
+     alternatives that come first (`memchrNew`, and for `.memchr3` also `memchr2New`) give a different constructor.
+     `memchr2New_ne` and `memchr3New_ne` of P13.13 are `private` and about `.memchr`; state the ones you need.
+     `guard` is `simp [guard, hg, failure_none]` (P13.13's `failure_none`).
+  2. `OccursIn` for a one-byte needle is `occursIn_single` (P13.13).
+  3. `memchr2_eq_some_iff` gives `IsFirst (fun x => x == b1 || x == b2) hay span.start (min span.end hay.size) i`.
+     The needle `id` of the span is 0 when `hay[i]! = b1` and 1 otherwise (for `.memchr3`, 0, 1 or 2); the last
+     conjunct of the statement (`∀ id' < id, ¬ OccursIn ..`) is where the order matters, and where equal bytes
+     (`b1 = b2` is possible: needles `a`, `a`) must still give `id = 0`.
+  4. Both directions as in P13.13: forward, the span is `⟨i, i + 1⟩` and `IsFirst` gives the earlier-occurrence
+     conjunct; backward, `memchr2_eq_some_iff` with `IsFirst` rebuilt from the hypotheses, then `cases sp`.
+- Done when: `Choice.find_memchr2_exact` and `Choice.find_memchr3_exact` are proved as printed, each with its axiom
+  guard (`Leangrep.RegexAutomata.Util.Choice.find_memchr2_exact`, and so on); `lake build`, `lake test`,
+  `scripts/difftest.sh`, `scripts/lint.sh` pass; nothing under `Leangrep/` changes.
+
+### P13.23 `[ ]` `.byteSet`: `find` is the exact span
+- Depends on: P13.13.
+- `.byteSet set` is built for any number of one-byte needles that no earlier alternative took (four or more, or
+  duplicates that a smaller choice declined; `Choice.new` tries `memchr`, `memchr2`, `memchr3`, `memmem` first).
+  `find` is `byteSetFind set hay span.start (min span.end hay.size)`, a plain total loop: **no `hsz`**, so the
+  statement is `find_exact`'s with `hb` only, and it does not depend on PR-17.
+- Run first (rule 3): `prefilterContracts` in `Tests/AutomataPrefilter.lean` (P13.13, in the suite since session 173) runs the printed right-hand side (`FindExactRhs`, the text after the `↔`, with `OccursIn` as printed) against `c.find hay span = some sp` for every `sp` in a box, through `Choice.new`; its filter `choiceKind c != ctor` is the `hb` of the statement below. Session 173, 300 needle sets of 4 to 7 one-byte needles over `a` to `f`, 0 mismatches:
+  `contracts/byteSet`: `find_exact` 655,280 comparisons (3,847 with the right side true), 0 mismatches; `find_sound_skip` 13,581 comparisons (353,411 vacuous), 0 mismatches.
+- Statement, exactly (same file, after P13.22's):
+  ```lean
+  theorem Choice.find_byteSet_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+      (hc : Prefilter.Choice.new kind needles = some c) (set : ByteArray) (hb : c = .byteSet set)
+      (hay : ByteArray) (span sp : Span) :
+      c.find hay span = some sp ↔
+        ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+          sp.end = sp.start + needles[id]!.size ∧
+          (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+          (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by sorry
+  ```
+- How:
+  1. `byteSetFind` by induction on `stop - start` (`rw [Choice.byteSetFind]`, pattern of "Proof patterns"): it returns
+     `some i` exactly when `start ≤ i < stop`, `set[hay[i]!.toNat]! != 0`, and no earlier index in `[start, i)` has a
+     byte in the set. Helper `byteSetFind_eq_some_iff` (state it yourself; it is free).
+  2. What `Choice.new` says when it returns `.byteSet set`: every needle has one byte, and `set` is the fold of
+     `set!` over the needles' first bytes from 256 zeros, so `set.size = 256` and `set[b.toNat]! ≠ 0` exactly when
+     some needle `id` has `needles[id]![0]! = b`. `offsetSet_foldl` and `offsetSet_spec`
+     (`LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, P13.7) prove the same for `offsetSet`, a fold of the same
+     shape: copy them. The earlier alternatives (`memchrNew`, `memchr2New`, `memchr3New`, `memmemNew`) give other
+     constructors; as in P13.22 step 1.
+  3. The needle of the span is the first `id` whose byte is `hay[i]!`: by `Nat.rec` or `Array` induction on `id`
+     (state `∃ id, id < needles.size ∧ needles[id]![0]! = b` as a first-index fact: `exists_least`, printed in P13.27,
+     gives it).
+  4. Both directions as in P13.13, with `byteSetFind_eq_some_iff` in place of `memchr_eq_some_iff` and
+     `occursIn_single`.
+- Done when: `Choice.find_byteSet_exact` is proved as printed, with its axiom guard; the four commands pass; nothing
+  under `Leangrep/` changes.
+
+### P13.24 `[ ]` `.rabinKarp`: `find` is the exact span
+- Depends on: P13.13, P13.4 (`findAt_spec`), P13.7 (`findAtSkip_eq`, `Skip.new_wf`); P13.8 is done, so `find` runs
+  `findAtSkip` when the table exists and `findAt` otherwise.
+- `.rabinKarp rk skip` is built by `rabinKarpNew`: `RabinKarp.new needles = some rk` and `skip = Skip.new rk`.
+  `find` calls `rk.findAtSkip s hay span.start stop` (`skip = some s`) or `rk.findAt hay span.start stop` with
+  `stop = min span.end hay.size`, and returns `⟨m.start, m.stop⟩`. No `hsz` and no dependence on PR-17.
+- Run first (rule 3): {RUN_GENERIC} Session 173, 300 sets of 2 to 5 needles of 1 to 4 bytes over `a` to `c` (the
+  table exists) and 30 sets of 65 to 70 needles (no table: `Skip.new` refuses more than 64), 0 mismatches:
+  {runline('rabinKarp')}; {runline('rabinKarp-noskip')}.
+- Statement, exactly (same file, after P13.23's):
+  ```lean
+  theorem Choice.find_rabinKarp_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+      (hc : Prefilter.Choice.new kind needles = some c) (rk : AhoCorasick.Packed.RabinKarp)
+      (skip : Option AhoCorasick.Packed.RabinKarp.Skip) (hb : c = .rabinKarp rk skip)
+      (hay : ByteArray) (span sp : Span) :
+      c.find hay span = some sp ↔
+        ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+          sp.end = sp.start + needles[id]!.size ∧
+          (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+          (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by sorry
+  ```
+- How:
+  1. What `Choice.new` says when it returns `.rabinKarp rk skip`: `RabinKarp.new needles = some rk` and
+     `skip = RabinKarp.Skip.new rk` (unfold `rabinKarpNew`, `Option.map`); the other alternatives give other
+     constructors (P13.22 step 1). `needles` is the `pats` of `findAt_spec`.
+  2. `findAtSkip_eq` rewrites the skip branch to `findAt` (`Skip.new rk = some s`), so both branches are
+     `rk.findAt hay span.start (min span.end hay.size)`.
+  3. `findAt_spec` gives `IsLeftmostFirst needles hay span.start (min (min span.end hay.size) hay.size) m`; the
+     inner `min` is `min span.end hay.size` again (`Nat.min_assoc`, `Nat.min_self`, or `omega`).
+  4. `IsLeftmostFirst` has six fields (`id_lt`, `start_ge`, `stop_eq`, `occurs`, `leftmost`, `first`) and the
+     right-hand side has six conjuncts, in matching order: `Occurs pats[id]! hay p stop` is
+     `OccursIn pats[id]! hay span p` once `span.start ≤ p` is known (`OccursIn` adds `span.start ≤ p` and states
+     `stop` as `min span.end hay.size`), `leftmost` (quantified over `p ≥ pos`) gives the "no earlier start" conjunct
+     (a `p < span.start` is excluded by `OccursIn` itself), and `first` is the last conjunct as it stands.
+  5. Forward: `find = some sp` means `findAt = some m` with `sp = ⟨m.start, m.stop⟩`; `(findAt_spec ..).1` gives
+     `IsLeftmostFirst`, then step 4. Backward: build `m := ⟨id, sp.start, sp.end⟩` (the fields of
+     `AhoCorasick.Packed.Match`; read the structure first), prove `IsLeftmostFirst` from the six conjuncts, and
+     `(findAt_spec ..).2` gives `findAt = some m`. `IsLeftmostFirst.unique` (P13.4) is there if a direction needs it.
+- Done when: `Choice.find_rabinKarp_exact` is proved as printed, with its axiom guard; the four commands pass;
+  nothing under `Leangrep/` changes. If step 4 does not fit a session, split (rule 7) at step 3.
+
+### P13.25 `[ ]` `.memmem`: `find` is the exact span, relative to the Two-Way hypothesis
+- Depends on: P13.13.
+- `.memmem finder` runs `finder.find hay span.start span.end`, Two-Way with the packed-pair prefilter, whose
+  correctness is not proved (PLAN.md "What the phase does not plan"). `memmem.findNaive` is its oracle and is a
+  plain total search. The statement takes the agreement as the hypothesis `hTW`, for the one finder, for every
+  haystack and every `start` and `stop`; no `hsz` is needed (`findNaive` has no `USize`). `hTW` is **run**: the suite
+  compares `Finder.find` and `findNaive` on every memmem finder it builds (session 173: 94,648 comparisons, 0
+  mismatches), so a counterexample to Two-Way would be found by the oracle suites, not by this proof.
+- Run first (rule 3): {RUN_GENERIC} Session 173, 300 sets of one needle of 2 to 4 bytes over `a`, `b`, 0 mismatches:
+  {runline('memmem')}; Two-Way hypothesis (`Finder.find = findNaive`) 94,648 comparisons, 0 mismatches.
+- Statement, exactly (same file, after P13.24's):
+  ```lean
+  theorem Choice.find_memmem_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+      (hc : Prefilter.Choice.new kind needles = some c) (finder : Memchr.memmem.Finder)
+      (hb : c = .memmem finder)
+      (hTW : ∀ (h : ByteArray) (start stop : Nat),
+        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
+      (hay : ByteArray) (span sp : Span) :
+      c.find hay span = some sp ↔
+        ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+          sp.end = sp.start + needles[id]!.size ∧
+          (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+          (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by sorry
+  ```
+- How:
+  1. `findNaive`'s loop `go` is reachable from the proof library although `matchesAt` is `private`: `rfl` sees
+     through it. These two compiled in session 173 (`import LeangrepProofs`, `open Leangrep.Memchr`; scratch
+     `Naive.lean` in the evidence directory):
+     ```lean
+     theorem go_succ (hay needle : ByteArray) (last k : Nat) :
+         memmem.findNaive.go hay needle last (k + 1) =
+           (if (needle.size.all fun j _ => hay[last + 1 - (k + 1) + j]! == needle[j]!) = true
+             then some (last + 1 - (k + 1)) else memmem.findNaive.go hay needle last k) := by
+       rfl
+
+     theorem go_zero (hay needle : ByteArray) (last : Nat) :
+         memmem.findNaive.go hay needle last 0 = none := rfl
+     ```
+     No port change is needed (do not remove `private`).
+  2. `go hay needle last k` tries `i = last + 1 - k, ..., last` in that order: by induction on `k` (with `k ≤ last + 1`)
+     it is `some i` exactly when `last + 1 - k ≤ i ≤ last`, the needle occurs at `i`, and it occurs at no `j` in
+     `[last + 1 - k, i)`. `nat_all_eq_true` (P13.2) turns the `all` into a `∀`.
+  3. `findNaive` itself: `Memchr.clamp` gives `stop' = min stop hay.size`, `start' = min start stop'`; if
+     `stop' - start' < needle.size` the result is `none`, else it is `go (last + 1 - start')` with `last = stop' - needle.size`.
+     So `findNaive hay needle start stop = some i` exactly when `start' ≤ i`, `i + needle.size ≤ stop'`, the
+     needle occurs at `i`, and not earlier from `start'`. Helper `findNaive_eq_some_iff` (state it yourself).
+  4. `Choice.new` returning `.memmem finder`: `needles.size = 1` and `finder = Finder.new needles[0]!`, so
+     `finder.needle = needles[0]!` by `rfl`, and `needles[0]!` is not empty (the first test of `Choice.new`).
+  5. Rewrite `find` with `hTW`, then `findNaive_eq_some_iff` with `start = span.start`, `stop = span.end`: `OccursIn`
+     is the same condition (`span.start ≤ p` where `start' = min start stop'`: when `start > stop'` the search is
+     empty on both sides, since the needle has at least one byte). The id is 0.
+- Done when: `Choice.find_memmem_exact` is proved as printed, with its axiom guard; the four commands pass; nothing
+  under `Leangrep/` changes.
+
+### P13.26 `[ ]` `Choice.find_exact`: the assembled theorem (waits for Q-27)
+- Depends on: P13.13, P13.22, P13.23, P13.24, P13.25, **and the user's answer to Q-27** (DECISIONS.md PR-17,
+  option A). The statement below is PR-17's amended `find_exact`: P13.13's printed text plus the two hypotheses
+  `hsz` and `hTW`. Until the user answers, this task is skipped by the next-task rule (as P13.12 waits for Q-21).
+  If the user answers otherwise, rewrite this task from the answer (PR-17 option B drops it).
+- `find_exact` for every `Choice` is one `cases c` over the five constructor theorems. `hsz` is used by `.memchr`,
+  `.memchr2`, `.memchr3`; `hTW` only by `.memmem`; `.byteSet` and `.rabinKarp` use neither. `hTW` is stated for
+  every finder `c` could hold, so it is vacuous for the other constructors.
+- Run first (rule 3): the seven `contracts/*` lines of `prefilterContracts` (P13.13) are the run of this statement
+  with `hsz` (true of every array) and `hTW` (run by `contracts/memmem`, 94,648 comparisons, 0 mismatches), 0
+  mismatches in all, per constructor: `contracts/memchr`: `find_exact` 653,120 comparisons (1,788 with the right side true), 0 mismatches; `find_sound_skip` 2,333 comparisons (62,979 vacuous), 0 mismatches; `contracts/memchr2`: `find_exact` 641,600 comparisons (2,590 with the right side true), 0 mismatches; `find_sound_skip` 4,599 comparisons (123,721 vacuous), 0 mismatches; `contracts/memchr3`: `find_exact` 653,440 comparisons (3,230 with the right side true), 0 mismatches; `find_sound_skip` 7,079 comparisons (188,953 vacuous), 0 mismatches; `contracts/memmem`: `find_exact` 652,560 comparisons (888 with the right side true), 0 mismatches; `find_sound_skip` 1,236 comparisons (64,020 vacuous), 0 mismatches;
+  `contracts/byteSet`: `find_exact` 655,280 comparisons (3,847 with the right side true), 0 mismatches; `find_sound_skip` 13,581 comparisons (353,411 vacuous), 0 mismatches; `contracts/rabinKarp`: `find_exact` 657,280 comparisons (1,744 with the right side true), 0 mismatches; `find_sound_skip` 3,485 comparisons (225,827 vacuous), 0 mismatches; `contracts/rabinKarp-noskip`: `find_exact` 169,760 comparisons (362 with the right side true), 0 mismatches; `find_sound_skip` 10,492 comparisons (1,136,084 vacuous), 0 mismatches.
+- Statement, exactly (same file, after P13.25's; it replaces P13.13's printed `find_exact`, whose text in this file stays
+  as written until Q-27 is answered; when it is, edit P13.13's printed block to this one):
+  ```lean
+  theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+      (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
+      (hsz : hay.size < USize.size)
+      (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+      c.find hay span = some sp ↔
+        ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+          sp.end = sp.start + needles[id]!.size ∧
+          (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+          (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by sorry
+  ```
+- How: `cases c` (with `hc` in context, so `generalize` or `subst` as needed: `hb := rfl`):
+  `.memchr b` is `find_memchr_exact kind needles _ hc b rfl hay span sp hsz`; `.memchr2 ..` and `.memchr3 ..` are P13.22's
+  (with `hsz`); `.byteSet set` is P13.23's; `.rabinKarp rk skip` is P13.24's; `.memmem finder` is P13.25's with
+  `hTW finder rfl`. The five statements have the same conclusion text as this one, so each is `exact`.
+- Done when: `Choice.find_exact` is proved as printed, with its axiom guard; the four commands pass; nothing under
+  `Leangrep/` changes; P13.13's printed `find_exact` is replaced by this text and the note "stay as written until the
+  user answers" is removed.
+
+### P13.27 `[ ]` `Choice.find_sound_skip`: a candidate is not after the first occurrence (waits for Q-27)
+- Depends on: P13.26 (and so on Q-27, PR-17 option A; the statement below is PR-17's amended `find_sound_skip`).
+- What the PikeVM's and the lazy DFA's prefilter need: if any needle occurs at `p` in the span, `find` returns a span
+  whose start is at most `p` (so `none` means no needle occurs at all, and a candidate never skips an occurrence). It
+  is a corollary of `find_exact`: take the least start `q ≤ p` where some needle occurs, then the least such needle,
+  and `find_exact` (backward) says `find` returns exactly that span. No new fact about any `Choice`.
+- Run first (rule 3): the `find_sound_skip` halves of the `contracts/*` lines of `prefilterContracts` (P13.13) run this
+  statement with `hsz` (true of every array) and `hTW` (run: 94,648 comparisons, 0 mismatches), per constructor,
+  comparisons with `OccursIn` true and the conclusion checked, 0 mismatches in all: `memchr` 2,333, `memchr2` 4,599,
+  `memchr3` 7,079, `memmem` 1,236, `byteSet` 13,581, `rabinKarp` 3,485, `rabinKarp` without a skip table 10,492.
+- Statement, exactly (same file, after `Choice.find_exact`; it replaces P13.13's printed `find_sound_skip`, and the same
+  note applies):
+  ```lean
+  theorem Choice.find_sound_skip (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+      (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span : Span) (p id : Nat)
+      (hid : id < needles.size) (hocc : OccursIn needles[id]! hay span p)
+      (hsz : hay.size < USize.size)
+      (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+      ∃ sp, c.find hay span = some sp ∧ sp.start ≤ p := by sorry
+  ```
+- How:
+  1. The least-witness lemma (compiled as printed in session 173, scratch `NatFind.lean`, axioms
+     `[propext, Classical.choice, Quot.sound]`; put it in `LeangrepProofs/Basic.lean` or in the module):
+     ```lean
+     /-- Core has no `Nat.find`: a property that holds at `p` has a least witness `q ≤ p`. -/
+     theorem exists_least (P : Nat → Prop) : ∀ p, P p → ∃ q, q ≤ p ∧ P q ∧ ∀ r, r < q → ¬ P r := by
+       intro p
+       induction p using Nat.strongRecOn with
+       | _ p ih =>
+         intro hp
+         by_cases h : ∃ r, r < p ∧ P r
+         · obtain ⟨r, hr, hPr⟩ := h
+           obtain ⟨q, hq, hPq, hmin⟩ := ih r hr hPr
+           exact ⟨q, by omega, hPq, hmin⟩
+         · exact ⟨p, Nat.le_refl _, hp, fun r hr hPr => h ⟨r, hr, hPr⟩⟩
+     ```
+  2. From `hocc` get the least start `q ≤ p` with `∃ id, id < needles.size ∧ OccursIn needles[id]! hay span q`
+     (`exists_least` with `P := fun q => ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span q`), then the least
+     `id0 ≤ id` with `id0 < needles.size ∧ OccursIn needles[id0]! hay span q` (`exists_least` again, `P` over `id`).
+  3. `sp := ⟨q, q + needles[id0]!.size⟩`. `find_exact`'s right-hand side holds for it with `id := id0`: the occurrence
+     is step 2; `sp.end` is by `rfl`; "no earlier start" is the minimality of `q` (any `p' < q` with an occurrence
+     would contradict it); "no smaller id at `q`" is the minimality of `id0`. So `(find_exact ..).2 ..` gives
+     `c.find hay span = some sp`, and `q ≤ p`.
+- Done when: `Choice.find_sound_skip` is proved as printed, with its axiom guard; the four commands pass; nothing under
+  `Leangrep/` changes; P13.13's printed `find_sound_skip` is replaced by this text.
+
+### P13.28 `[ ]` The packed-pair prefilter's candidate is not after the first occurrence (the port change: `Prefilter.find` total)
+- Depends on: P13.9 (`memchr_eq_some_iff`, `memchr_eq_none_iff`). Independent of Q-27: the statements carry `hsz` as new
+  statements (as P13.9's do).
+- `Memchr.memmem.Prefilter.find` (`Leangrep/Memchr.lean`) is the packed-pair scan inside Two-Way: it returns the start of
+  the first candidate at or after `pos` whose two rare bytes (`byte1` at `index1` and `byte2` at `index2` of the needle)
+  are in place. Rust's contract, and what a proof of Two-Way (or a faster memmem) needs from it: **a candidate is not
+  after the first occurrence**. It is `partial`; this task makes it total and proves the statement.
+- The port change (rule 7): `Prefilter.find` becomes a total `def` and its inner `go` terminates by `stop - i`. The
+  recursion `go (found + 1)` of the original needs `i ≤ found` to decrease, and that comes from
+  `memchr_eq_some_iff`, which needs `hay.size < USize.size` (not provable in the port), so the new code carries its
+  own termination: the call is `go (max (found + 1) (i + 1))` under a test `i < stop`. Both are no-ops on every
+  real input (`memchr` returns `found ≥ i`, and `found < stop`; for `i ≥ stop` the range is empty and `memchr` returns
+  `none`): the result is the same function. This is **a change of the body**, not only `termination_by`; printed here
+  because it compiled as printed (session 173: a detached worktree at `6743841`, `lake build` 427 jobs, `lake test --
+  memchr` 193,546 passed 0 failed, `lake test -- automata-prefilter` 82,320 passed 0 failed, diff in the evidence
+  directory as `Prefilter-find-total.patch`). The whole definition, replacing the `partial def` and keeping the doc
+  comment as it is today:
+  ```lean
+  /-- `packedpair::Finder::find_prefilter` on `hay[pos:stop]`: the start of the first candidate
+  at or after `pos` whose two rare bytes are in place. -/
+  def Prefilter.find (self : Prefilter) (hay : ByteArray) (pos stop : Nat) : Option Nat :=
+    let rec go (i : Nat) : Option Nat :=
+      if i < stop then
+        match memchr self.byte1 hay i stop with
+        | none => none
+        | some found =>
+          let next := max (found + 1) (i + 1)
+          if found < pos + self.index1 then go next else
+          let aligned1 := found - self.index1
+          let aligned2 := aligned1 + self.index2
+          if aligned2 < stop && hay[aligned2]! == self.byte2 then some aligned1 else go next
+      else none
+    termination_by stop - i
+    decreasing_by all_goals omega
+    go pos
+  ```
+  Benchmark gate (rule 7; base binary copied before the edit): `one_literal`, `one_literal_word`, `one_miss`,
+  `tree_literal`, `tree_word`, `start_literal` (the cases whose literal is a `memmem` prefilter), and the controls
+  `one_dense` and `one_every_line`. The loop adds one comparison and one `max` per candidate on top of a `memchr`
+  call: expect no change; if a case moves more than 8%, look at the generated C of `Prefilter.find.go` before
+  anything else. The binary's sha256 will change (a new definition); record both.
+- Run first (rule 3): paste the check below into `Tests/Memchr.lean` (after the last suite function, before `run`; add
+  `packedPairContracts` to `run`; `Finder`, `Pair` and `Prefilter` come from `open Leangrep.Memchr.memmem`) and see it
+  pass **on the unchanged port** (the partial `Prefilter.find`) with `lake test -- memchr`. It runs the statements of
+  P13.28 and P13.29 as printed (`PairWF` is `hpf`, `OccAt` is `hocc`, the `Decidable` instances unfold them). Session 173
+  (the scratch file `PackedPairSuite.lean`, run with `lake env lean --run`, output `PackedPairSuite.out`):
+  `packed-pair: finder-built 600 prefilters, find_le_of_occurs 14910 comparisons (2104682 vacuous), 0 mismatches, 0 violations of the byte and index facts; arbitrary pairs 600 prefilters, 17384 comparisons (2190688 vacuous), 0 mismatches; Pair.new_lt 3000 needles (2980 with a pair, 438 longer than 255), 0 violations` and `3 passed, 0 failed, 0 skipped`.
+  ```lean
+  /-- `hpf` of `Prefilter.find_le_of_occurs` (P13.28), as printed. -/
+  def PairWF (pf : Prefilter) (needle : ByteArray) : Prop :=
+    pf.index1 < needle.size ∧ pf.index2 < needle.size ∧ pf.byte1 = needle[pf.index1]! ∧ pf.byte2 = needle[pf.index2]!
+  instance (pf : Prefilter) (needle : ByteArray) : Decidable (PairWF pf needle) := by unfold PairWF; infer_instance
+
+  /-- `hocc` of `Prefilter.find_le_of_occurs` (P13.28), as printed. -/
+  def OccAt (needle hay : ByteArray) (pos stop p : Nat) : Prop :=
+    pos ≤ p ∧ p + needle.size ≤ stop ∧ ∀ j, j < needle.size → hay[p + j]! = needle[j]!
+  instance (needle hay : ByteArray) (pos stop p : Nat) : Decidable (OccAt needle hay pos stop p) := by
+    unfold OccAt; infer_instance
+
+  /-- P13.28: `Prefilter.find_le_of_occurs`, run as printed on `pf` and `needle`: over 4 random haystacks of
+  0 to 19 bytes over `a` to `c`, every `pos ≤ stop ≤ hay.size` and every `p ≤ stop + 1`. Returns the
+  comparisons made (`hocc` true), the vacuous ones and the mismatches. (`hsz` holds of every array.) -/
+  def pairFindRun (g : Rng) (needle : ByteArray) (pf : Prefilter) : Rng × Nat × Nat × Nat := Id.run do
+    let mut g := g
+    let mut n := 0
+    let mut vac := 0
+    let mut bad := 0
+    for _ in [0:4] do
+      let (hl, g1) := g.below 20
+      g := g1
+      let mut hay := ByteArray.empty
+      for _ in [0:hl] do
+        let (x, g1) := g.below 3
+        g := g1
+        hay := hay.push (0x61 + x.toUInt8)
+      for stop in [0:hay.size + 1] do
+        for pos in [0:stop + 1] do
+          for p in [0:stop + 2] do
+            if decide (OccAt needle hay pos stop p) then
+              n := n + 1
+              match pf.find hay pos stop with
+              | some k => if !(pos ≤ k && k ≤ p) then bad := bad + 1
+              | none => bad := bad + 1
+            else vac := vac + 1
+    return (g, n, vac, bad)
+
+  /-- P13.28 and P13.29: `find_le_of_occurs` on the prefilters `Finder.new` builds (`Finder.new_find_le_of_occurs`)
+  and on arbitrary pairs of positions of the needle (`Prefilter.find_le_of_occurs`), with `PairWF` checked
+  on each; `Pair.new_lt` on random needles of 0 to 300 bytes. -/
+  def packedPairContracts : TestM Unit := do
+    let mut g : Rng := { state := 0x9AC4ED }
+    let mut finderPfs := 0
+    let mut finderN := 0
+    let mut finderVac := 0
+    let mut finderBad := 0
+    let mut wfBad := 0
+    let mut genPfs := 0
+    let mut genN := 0
+    let mut genVac := 0
+    let mut genBad := 0
+    for _ in [0:600] do
+      let (len, g1) := g.below 7
+      g := g1
+      let mut needle := ByteArray.empty
+      for _ in [0:len + 2] do
+        let (x, g1) := g.below 3
+        g := g1
+        needle := needle.push (0x61 + x.toUInt8)
+      -- the prefilter `Finder.new` builds
+      if let { kind := .twoWay _ (some pf), .. } := Finder.new needle then
+        finderPfs := finderPfs + 1
+        if !decide (PairWF pf needle) then wfBad := wfBad + 1
+        let (g1, n, vac, bad) := pairFindRun g needle pf
+        g := g1
+        finderN := finderN + n; finderVac := finderVac + vac; finderBad := finderBad + bad
+      -- any two positions of the needle
+      let (i1, g1) := g.below needle.size
+      let (i2, g1) := g1.below needle.size
+      g := g1
+      let pf : Prefilter := { byte1 := needle[i1]!, byte2 := needle[i2]!, index1 := i1, index2 := i2 }
+      genPfs := genPfs + 1
+      let (g1, n, vac, bad) := pairFindRun g needle pf
+      g := g1
+      genN := genN + n; genVac := genVac + vac; genBad := genBad + bad
+    let mut pn := 0
+    let mut pnSome := 0
+    let mut pnLong := 0
+    let mut pnBad := 0
+    for _ in [0:3000] do
+      let (len, g1) := g.below 301
+      g := g1
+      let mut needle := ByteArray.empty
+      for _ in [0:len] do
+        let (x, g1) := g.below 256
+        g := g1
+        needle := needle.push x.toUInt8
+      pn := pn + 1
+      match Pair.new needle with
+      | none => if needle.size ≥ 2 then pnBad := pnBad + 1
+      | some pair =>
+        pnSome := pnSome + 1
+        if needle.size > 255 then pnLong := pnLong + 1
+        if !(pair.index1 < needle.size && pair.index2 < needle.size) then pnBad := pnBad + 1
+    IO.println s!"  packed-pair: finder-built {finderPfs} prefilters, find_le_of_occurs {finderN} comparisons ({finderVac} vacuous), {finderBad} mismatches, {wfBad} violations of the byte and index facts; arbitrary pairs {genPfs} prefilters, {genN} comparisons ({genVac} vacuous), {genBad} mismatches; Pair.new_lt {pn} needles ({pnSome} with a pair, {pnLong} longer than 255), {pnBad} violations"
+    check "memchr/packed-pair/finder" (finderBad == 0 && wfBad == 0 && finderN ≥ 10000) s!"{finderBad} mismatches, {wfBad} violations, {finderN} comparisons"
+    check "memchr/packed-pair/general" (genBad == 0 && genN ≥ 10000) s!"{genBad} mismatches, {genN} comparisons"
+    check "memchr/packed-pair/pair_new_lt" (pnBad == 0 && pnLong ≥ 100) s!"{pnBad} violations, {pnLong} long needles"
+  ```
+- Statement, exactly (in `LeangrepProofs/Memchr.lean`, in a new `namespace Leangrep.Memchr.memmem` section; it
+  elaborates, with `sorry`, against the tree at `6743841` plus P13.13; P13.29 prints the three that complete it):
+  ```lean
+  theorem Prefilter.find_le_of_occurs (pf : Prefilter) (needle hay : ByteArray) (pos stop p : Nat)
+      (hpf : pf.index1 < needle.size ∧ pf.index2 < needle.size ∧
+        pf.byte1 = needle[pf.index1]! ∧ pf.byte2 = needle[pf.index2]!)
+      (hsz : hay.size < USize.size) (hstop : stop ≤ hay.size)
+      (hocc : pos ≤ p ∧ p + needle.size ≤ stop ∧ ∀ j, j < needle.size → hay[p + j]! = needle[j]!) :
+      ∃ c, pf.find hay pos stop = some c ∧ pos ≤ c ∧ c ≤ p := by sorry
+  ```
+- How:
+  1. `go` by induction on `stop - i`, with the invariant `i ≤ p + pf.index1`: `∃ c, go i = some c ∧ pos ≤ c ∧ c ≤ p`.
+     Unfold one step with `rw [Prefilter.find.go]` (the pattern for a definition with `termination_by`; the inner
+     function is `Leangrep.Memchr.memmem.Prefilter.find.go`).
+  2. The byte at `p + index1` is `byte1` (from `hocc` and `hpf`: `hay[p + index1]! = needle[index1]! = byte1`), it is at
+     or after `i` and below `stop ≤ hay.size`, so `memchr_eq_none_iff` rules out `none` and `memchr_eq_some_iff`
+     gives `found` with `i ≤ found ≤ p + index1` (`IsFirst`), `hay[found]! = byte1`; then `max (found + 1) (i + 1) =
+     found + 1`.
+  3. Case `found < pos + index1`: the call is `go (found + 1)` and `found + 1 ≤ p + index1` (as `pos ≤ p`), so the
+     invariant holds. Case `found ≥ pos + index1`: `aligned1 = found - index1 ≥ pos` and `≤ p`; if the test
+     `aligned2 < stop && hay[aligned2]! == byte2` holds the result is `aligned1`, done. If it fails, then
+     `found < p + index1` (at `found = p + index1`, `aligned1 = p`, `aligned2 = p + index2 < stop` since
+     `index2 < needle.size` and `p + needle.size ≤ stop`, and `hay[p + index2]! = byte2`, so the test would hold):
+     recurse as above.
+  4. The entry is `go pos` with `pos ≤ p`.
+- Done when: `Prefilter.find_le_of_occurs` is proved as printed, with its axiom guard; `Prefilter.find` is total and
+  `partial` is gone from its definition (`grep -n 'partial def Prefilter.find' Leangrep/Memchr.lean` finds nothing); the
+  check is in suite `memchr` and passes before and after the port change (3 checks more); the four commands pass;
+  the benchmark gate holds, with both runs recorded in PROGRESS.md.
+
+### P13.29 `[ ]` The packed-pair's pair and its prefilter are well formed; the assembled soundness
+- Depends on: P13.28.
+- `find_le_of_occurs` (P13.28) takes `hpf`: the two indices are inside the needle and the two bytes are the needle's
+  at those indices. `Finder.new` builds its prefilter from `Pair.new needle` (`Pair.new` finds the two rarest bytes in
+  the first 255) and `Prefilter.fallback`. This task proves that the built prefilter satisfies `hpf`, and so the
+  statement of P13.28 for every prefilter `Finder.new` builds. The proofs are about `Pair.new`'s loop; see step 1.
+- Run first (rule 3): the check printed in P13.28 already runs all three statements (`PairWF` on every finder-built prefilter,
+  0 violations in 600; `Pair.new_lt` on 3,000 random needles of 0 to 300 bytes, 438 of them longer than 255, 0 violations;
+  `find_le_of_occurs` on the finder-built prefilters, 14,910 comparisons, 0 mismatches).
+- Statements, exactly (same file, after `Prefilter.find_le_of_occurs`):
+  ```lean
+  theorem Pair.new_lt (needle : ByteArray) (pair : Pair) (h : Pair.new needle = some pair) :
+      pair.index1 < needle.size ∧ pair.index2 < needle.size := by sorry
+
+  theorem Prefilter.fallback_wf (pair : Pair) (needle : ByteArray) (pf : Prefilter)
+      (h : Prefilter.fallback pair needle = some pf)
+      (h1 : pair.index1 < needle.size) (h2 : pair.index2 < needle.size) :
+      pf.index1 < needle.size ∧ pf.index2 < needle.size ∧
+        pf.byte1 = needle[pf.index1]! ∧ pf.byte2 = needle[pf.index2]! := by sorry
+
+  theorem Finder.new_find_le_of_occurs (needle : ByteArray) (tw : TwoWay) (pf : Prefilter)
+      (hk : (Finder.new needle).kind = .twoWay tw (some pf)) (hay : ByteArray) (pos stop p : Nat)
+      (hsz : hay.size < USize.size) (hstop : stop ≤ hay.size)
+      (hocc : pos ≤ p ∧ p + needle.size ≤ stop ∧ ∀ j, j < needle.size → hay[p + j]! = needle[j]!) :
+      ∃ c, pf.find hay pos stop = some c ∧ pos ≤ c ∧ c ≤ p := by sorry
+  ```
+- How:
+  1. `Pair.new_lt`. `Pair.new` is an `Id.run do` with one `if`, a swap, a `for i in [2:min needle.size 255]` loop over
+     four mutable variables and a final `return some ⟨index1, index2⟩`. The proof pattern "a `for` loop that only
+     updates variables is a fold" does **not** apply as is: after `unfold Pair.new` and `simp only
+     [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, bind_pure_comp] at h` (session 173, scratch
+     `PairNew.lean`) the goal is `forIn (List.range' 2 n) init (fun i s => if .. then pure (yield ..) else ..)`
+     inside `Id`, with the `if` outside the `pure`, and `List.forIn_pure_yield_eq_foldl` does not fire. Prove the
+     invariant by induction on the list, as `forIn_return_find` does (Proof patterns): for `l : List Nat` with every
+     element below `needle.size`, `forIn l s body` returns a state whose two index fields are `< needle.size` when
+     `s`'s are (`split` on each `if` of the body; the new index is the loop variable `i`, which is in `l`).
+  2. `Prefilter.fallback_wf`: unfold `Prefilter.fallback`; the `if` is the rank test; `byte1 := needle[pair.index1]!`
+     and `byte2 := needle[pair.index2]!` by definition.
+  3. `Finder.new_find_le_of_occurs`: `hk` says `Finder.new needle` has kind `.twoWay tw (some pf)`; `Finder.new`'s kind is
+     an `if` on `needle.size` (the `.twoWay` branch is the third), and its prefilter is
+     `(Pair.new needle).bind (Prefilter.fallback · needle)`, so `Pair.new needle = some pair` and
+     `Prefilter.fallback pair needle = some pf` (`Option.bind_eq_some_iff`). Then steps 1 and 2 give `hpf`, and
+     `Prefilter.find_le_of_occurs` is the conclusion.
+- Done when: `Pair.new_lt`, `Prefilter.fallback_wf` and `Finder.new_find_le_of_occurs` are proved as printed, the third
+  with its axiom guard; the four commands pass; nothing under `Leangrep/` changes. If step 1 does not fit a session,
+  split (rule 7): P13.29a `Pair.new_lt`, P13.29b the other two.
 
 ### P13.14 `[ ]` `meta`'s dispatch and fallback: the first theorem, and the tasks after it
 - Depends on: P13.2.
