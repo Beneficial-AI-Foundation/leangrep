@@ -8843,9 +8843,9 @@ Facts that shaped the tasks (session 203):
         '.' ∉ rest ∧ '/' ∉ rest ∧ ext = String.ofList ('.' :: rest) := by sorry
   ```
 - How: (1) `ext_tokens`: unfold `Glob.ext` (`Option` `do`, `guard`), `matches_zeroOrMore_eq` and `matches_recursivePrefix_eq` (P13.19) read the three guards, `Array.foldlM` over the rest with `foldlM_literalString`'s pattern
-  (P13.17: an induction on the list that tracks the accumulated `String`). (2) The glob matches `p` iff `p` ends with the bytes of `ext` (`'.'` then `rest`): `**/*` + run, with `*` not crossing a `/`, means
-  the file name ends with them (the shape of `baseSuffix_spec`, P13.18b: reuse `basenameTokens_spec`'s argument with `pre` and `base` from `lastComponent_split`); `*` + run without `literalSeparator` crosses
-  `/` too, and the path itself ends with them (`matches_zeroOrMore_cons_iff`, `matches_literals_iff`). (3) The extension of `p` is the bytes from the last `.` of `basename`: with `rfindByteBefore_eq_some`, the last `.` of a file
+  (P13.17: an induction on the list that tracks the accumulated `String`). (2) The glob matches `p` iff `p` ends with the bytes of `ext` (`'.'` then `rest`): `**/*` + run with `literalSeparator = true` (the `*` does not cross a `/`) means
+  the file name ends with them (the shape of `baseSuffix_spec`, P13.18b: `basenameTokens_spec` applies when `literalSeparator` holds, with `pre` and `base` from `lastComponent_split`); `*` + run without `literalSeparator` (alone, or after the `**/`)
+  crosses `/` too, and the path itself ends with them, by `matches_recursivePrefix_cons_iff` (if present), `matches_zeroOrMore_cons_iff` and `matches_literals_iff` directly (no `basenameTokens_spec`: its hypothesis needs `literalSeparator`). (3) The extension of `p` is the bytes from the last `.` of `basename`: with `rfindByteBefore_eq_some`, the last `.` of a file
   name that ends with `.` ++ `rest` (no `.` in `rest`: every byte of `utf8EncodeChar c` for `c ≠ '.'` differs from 46, the pattern of `not_sep_enc`) is the one before `rest`. (4) `HasName p`: empty `p`: both sides false
   (`ext` is not empty); else `fileName_eq`.
 - Done when: `Glob.ext` has the `matches` guards; `ext_spec` is proved as printed, with its axiom guard; the four commands and the gate pass. May split (rule 4): `ext_tokens` and the port change first.
@@ -9059,7 +9059,7 @@ Facts that shaped the tasks (session 203):
       | .suffix suf true => (suf.drop 1).toString.toUTF8 = key
       | _ => false
 
-  theorem fileAll_literal (globs : Array Glob) (key : ByteArray) :
+  theorem fileAll_lits (globs : Array Glob) (key : ByteArray) :
       ((fileAll globs).1.getD key #[]).toList = filedLiteral globs key := by sorry
 
   theorem fileAll_prefixes (globs : Array Glob) :
@@ -9111,7 +9111,7 @@ Facts that shaped the tasks (session 203):
 ### P13.53 `[ ]` What the seven table strategies return
 - Depends on: P13.52, P13.5 (`prefixIds_spec`, `suffixIds_spec`), P13.45 to P13.49 (the meaning of each strategy).
 - For `literal`, `basenameLiteral`, `extension`, `prefix`, `suffix`, `basenamePrefix`, `basenameSuffix` (no regex), `Strategy.matchesInto` appends to `out` the indices its table gives for the candidate. This task proves, for each, that the indices
-  it returns for `Candidate.fromBytes p` are exactly the globs filed under it that match `p`, using `*_spec` of P13.45 to P13.49 and P13.19.
+  it returns for `Candidate.fromBytes p` are exactly the globs filed under it that match `p` (for `literal` and `suffix`, which share the glob `**/foo/bar`, by key: see below), using `*_spec` of P13.45 to P13.49 and P13.19.
 - Run first (rule 3): P13.15's `setspec` line (above), the whole set against `globMatchesB`; and P13.51's table run. Nothing to add.
 - No port change.
 - Helper (compiled, with `sorry`): the form of the statements. `Strategy.hits` is `matchesInto` from an empty array as a list:
@@ -9125,14 +9125,18 @@ Facts that shaped the tasks (session 203):
       (Strategy.literal m).hits c = (m.getD c.path #[]).toList := by sorry
   ```
   `matchesInto_append` holds for every constructor (all ten: P13.54 proves the other three), and is what lets the set's fold over the strategies be read as a concatenation (P13.55).
-  Then, per strategy with its table from `fileAll` (the statement P13.56 needs, for a glob `i < globs.size` whose strategy is `.extension ext` and `p` with `HasName p`): `i ∈ (Strategy.extension m).hits c ↔ GlobMatches globs[i]! p`
-  when `m = (fileAll globs).2.2.1`, `c = Candidate.fromBytes p`; and conversely every `j ∈ hits` is `< globs.size` and `MatchStrategy.new globs[j]!` is a glob of that kind. Write each as one statement of the shape
-  `j ∈ (Strategy.K tables).hits c ↔ j < globs.size ∧ (kind-of-j-is-K ∧ GlobMatches globs[j]! p)`, with `kind-of-j-is-K` for `literal` being "`.literal _` or `.suffix _ true`" (the second only through its table key).
+  Then, per strategy with its table from `fileAll` (the statement P13.56 needs, for `c = Candidate.fromBytes p` with `HasName p`), the shape `j ∈ (Strategy.K tables).hits c ↔ j < globs.size ∧ (kind-of-j-is-K ∧ GlobMatches globs[j]! p)`
+  holds for `basenameLiteral` (`m = (fileAll globs).2.1`; `kind-of-j-is-K` is `∃ lit, MatchStrategy.new globs[j]! = .basenameLiteral lit`), `extension`, `prefix`, `basenamePrefix` and `basenameSuffix`, with `HasName` used by the first two only.
+  **It is false for `literal` and `suffix`, as one iff each** (session 203, run: the glob `**/foo/bar` is `MatchStrategy.suffix "/foo/bar" true`, filed in both tables; path `x/foo/bar` matches and is in the `suffix` hits only, path `foo/bar`
+  matches and is in the `literal` hits only), because `suffix_spec`'s right side is a disjunction and each table covers one half. State those two by key instead, and let P13.56 choose the table by the disjunct that holds:
+  `j ∈ (Strategy.literal m).hits c ↔ j ∈ filedLiteral globs c.path` (`m = (fileAll globs).1`, P13.51), then for a glob `j` with strategy `.literal lit`: `j ∈ filedLiteral globs p ↔ GlobMatches globs[j]! p` (`literal_spec`), and for one with
+  strategy `.suffix suf true`: `j ∈ filedLiteral globs p ↔ p = (suf.drop 1).toString.toUTF8`; and `j ∈ (Strategy.suffix lits rk).hits c ↔ ∃ suf comp, MatchStrategy.new globs[j]! = .suffix suf comp ∧ Strategy.endsWith suf.toUTF8 p = true`
+  (the `suffix` table is every `.suffix` glob, `comp` or not), whose `GlobMatches` reading is `suffix_spec`'s first disjunct.
 - How: `matchesInto_append` by `cases s` and `simp [Strategy.matchesInto]` plus `Array.foldl` pushing onto `out` (`Array.foldl_push` pattern: induction on the list, as P13.3's `new_eq`). `literal_hits`: `rfl`-ish after `matchesInto_append`. The extension, basename literal and literal
   strategies use `fileAll_exts` and so on, then `ext_spec`, `basenameLiteral_spec`, `literal_spec`; `suffix`: `suffixIds_spec` gives the ids in order (`filter` over `range`), `lits[id]!.2` is the glob's index by `fileAll_suffixes`; the comp-true glob is also in the
   `literal` table (`filedLiteral`), where `p = (suf.drop 1)` is found: both disjuncts of `suffix_spec` are covered by two strategies. `prefix`, `basenamePrefix`, `basenameSuffix` likewise with `prefix_spec`, `basenamePrefix_spec`, `basenameSuffix_spec`
   (`Pathutil.lastComponent c.path`).
-- Done when: for each of the seven strategies the statement above is a proved theorem (names `K_hits_iff`), each with its axiom guard; `matchesInto_append` for these seven (P13.54 completes it); the four commands pass. May split (rule 4): the three keyed tables (`literal`, `basenameLiteral`, `extension`), then the four searchers.
+- Done when: for each of the seven strategies the statement above is a proved theorem (names `K_hits_iff`: the iff with `GlobMatches` for five, the by-key statements for `literal` and `suffix`), each with its axiom guard; `matchesInto_append` for these seven (P13.54 completes it); the four commands pass. May split (rule 4): the three keyed tables (`literal`, `basenameLiteral`, `extension`), then the four searchers.
 
 ### P13.54 `[ ]` What the three regex strategies return: `RegexAgrees` and the component scan
 - Depends on: P13.53, P13.47 (`requiredExt_spec`), P13.19 (`componentLiteral_spec`).
@@ -9156,13 +9160,14 @@ Facts that shaped the tasks (session 203):
   ```
   Helper (compiled, with `sorry`): the component scan, the least obvious statement: `componentInto` pushes the glob's index when the glob's literal starts at a component start of the path and the glob's regex matches:
   ```lean
-  theorem component_hits (lits : Array (ByteArray × Nat × Meta.Regex)) (rk : RabinKarp) (c : Candidate) (i : Nat) :
+  theorem component_hits (lits : Array (ByteArray × Nat × Meta.Regex)) (rk : RabinKarp)
+      (hrk : RabinKarp.new (lits.map (·.1)) = some rk) (c : Candidate) (i : Nat) :
       i ∈ (Strategy.component lits rk).hits c ↔
         ∃ id, id < lits.size ∧ lits[id]!.2.1 = i ∧ lits[id]!.2.2.isMatch (.new c.path) = true ∧
           ∃ s, s ≤ c.path.size ∧ (s = 0 ∨ c.path[s - 1]! = 47) ∧
             Strategy.startsWith lits[id]!.1 (c.path.extract s c.path.size) = true := by sorry
   ```
-  (It needs `rk` to be `RabinKarp.new (lits.map (·.1))`; add that hypothesis, and `Strategy.hits` is P13.53's.)
+  (`hrk` is what `prefixIds_spec` needs; `Strategy.hits` is P13.53's.)
 - How: `componentInto` is `(List.range p.size).foldl (init := at_ 0 out) ...` where `at_ s` folds `rk.prefixIds (p.extract s p.size)` pushing `lits[id]!.2.1` when `isMatchRe lits[id]!.2.2 c`; prove, by induction on the range as P13.51, that the output is `out ++` the
   concatenation over the component starts `s` (`s = 0`, or `s = j + 1` with `p[j]! = 47`), each given by `prefixIds_spec` (the ids whose literal is a prefix of `p.extract s p.size`) filtered by the regex. `isMatchRe re c` is `re.isMatch (.new c.path)`; with `RegexAgrees` for the glob of that
   `id` (its `newRegex g.re = .ok re` is `P13.52`'s fact) it is `GlobMatches g p`. The converse direction of the filing (a matching `component` glob is found): `componentLiteral_spec`. The `requiredExtension` strategy: `m.getD c.ext #[]` holds the globs whose required extension is `c.ext`;
@@ -9215,7 +9220,8 @@ Facts that shaped the tasks (session 203):
 - How: `globs` empty: `GlobSet.new` returns `empty`, `matchesCandidate` is `#[]`, and `i < 0` is false. Otherwise `matchesCandidate_mem` and `matchesCandidate_sorted` (P13.55); the membership is
   `∃ s ∈ strats, i ∈ s.hits c`; by `new_strats_*` (P13.52) each strategy of the set is one of the ten with its table, and by P13.53/P13.54 `i ∈ s.hits c` is `i < globs.size ∧ kind ∧ GlobMatches`. For `→`: any `s` gives `i < globs.size ∧ GlobMatches`.
   For `←`: given `i < globs.size` and `GlobMatches globs[i]! p`, the glob has one `MatchStrategy.new globs[i]!`, and `fileAll_*` filed `i` in that kind's table; that table is non-empty so the strategy is in the set (`new_strats_*`); its `hits` has `i`
-  (`K_hits_iff`; for the regex kinds `hre i` supplies `RegexAgrees`). The `suffix` glob with `component = true` is in two tables; either gives `i`. All ten cases are the same shape: write a lemma `mem_of_kind` per kind and `cases (MatchStrategy.new globs[i]!)`.
+  (`K_hits_iff`; for the regex kinds `hre i` supplies `RegexAgrees`). A glob of `.suffix suf comp` is the one case with two tables, and neither alone gives `i` (P13.53): `suffix_spec` gives `endsWith suf p ∨ (comp ∧ p = (suf.drop 1))`;
+  in the first case the `suffix` strategy has `i`, in the second the `literal` strategy has it (by key: the glob is in `filedLiteral globs p`). So for that kind split on the disjunct. All ten cases are otherwise the same shape: write a lemma `mem_of_kind` per kind and `cases (MatchStrategy.new globs[i]!)`.
 - Done when: `GlobSet.matchesCandidate_spec` is proved as printed, with its axiom guard; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass; nothing under `Leangrep/` changes in this task.
 
 ### P13.16 `[x]` Interval sets and UTF-8 sequences: the first lemmas, and the tasks after it
