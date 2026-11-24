@@ -9076,7 +9076,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when: the four theorems are proved as printed, each with its axiom guard; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); nothing under
   `Leangrep/` changes.
 
-### P13.38 `[ ]` `difference`: the members are `a` without `b` (sorted inputs), the shape is canonical (canonical inputs)
+### P13.38 `[x]` `difference`: the members are `a` without `b` (sorted inputs), the shape is canonical (canonical inputs)
 - Depends on: P13.37 (its loop lemma and style); P13.16's `difference_B_*` single-range lemmas.
 - Written in session 184. The hardest of the set operations: `IntervalSet.difference` is a loop in a loop, with state
   `(out, a, b)` outside and `(out, b, range, lost)` inside, three `break`s and a `continue`. `memB_difference`,

@@ -10714,3 +10714,39 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: none. PLAN.md: P13.37 `[x]`. PORT_MAP.md: unchanged (not in this task's permitted edits; the interval row is still `done`).
 - Next: P13.38 (`difference`; `stepS`/`loop_gen` style reusable), P13.39, P13.41 to P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for
   Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.
+
+## Session 188: P13.38 `difference`: the members are `a` without `b`, the shape is canonical
+
+- Task: P13.38 (starting commit `417aedc`). No port change: nothing under `Leangrep/` or `Tests/` changed; the binary's sha256 is still
+  `99acfb1d5617a807cdba03db883b194d47a528c8b1bcbdd2d05a8b805122418f`; no benchmark gate.
+- Run first (rule 3): `lake test -- syntax-interval`: `[bytes] memB_difference: 10792 runs, 0 failures`, `canonB_difference: 4139 runs, 0 failures`,
+  `[scalar values] memU_difference: 15463 runs, 0 failures`, `canonU_difference: 7205 runs, 0 failures`, `memU_intersect, memU_difference (an argument is a
+  negation): 6147 runs, 0 failures`, `syntax-interval: 7166 passed, 0 failed, 0 skipped`.
+- Proved, in `LeangrepProofs/RegexSyntax/Hir/Interval.lean`, as printed, each with its guard (axioms printed: `[propext, Classical.choice, Quot.sound]`
+  for all four): `memB_difference`, `canonB_difference`, `memU_difference`, `canonU_difference`. The module doc comment is updated.
+- The proof is generic in the range type, like P13.36's and P13.37's, and the loop in a loop is handled as two applications of the generic-loop idea of
+  P13.37. `IntView` (P13.37) plus `DiffExtra V` give a type's facts: the set `D` of values that exist (every natural for bytes, `ValidN` for scalar values:
+  this is where `Char`'s gap enters, as a hypothesis on the value `x`, not on the loop), `hi < lo` and the emptiness test on naturals, and
+  `diff_spec`, the four outcomes of `Interval.difference` on valid ranges that meet (subset; lower piece; upper piece; both pieces), each with the pieces' bounds
+  and `∀ x, D x → x < st b → x ≤ en r` (lower) or `∀ x, D x → en b < x → st r ≤ x` (upper). `diffspec_B` is it for bytes, from P13.16's `difference_B_*`
+  (no new byte lemma); `diffspec_U` is it for scalar values (proved directly from `Interval.difference`, with `decU_toNat`/`incU_toNat`, `isIntersectionEmpty_U`).
+  - Inner loop: `stepIn` is one round (new state, and whether the loop breaks), `bodyIn` the port's body copied, `bodyIn_eq` the equation, `inner_gen` the loop
+    lemma for any invariant `P` a round keeps (by induction on the fuel; it ends by `EI`, the loop stops by itself, or by a breaking round from a state with `P`).
+    `PMi` (members: `INVm` while the range is alive, `FINm` once `lost`, `PTRm` for the pointer `b`) with `stepMi`; `PCi` (shape) with `stepCi`.
+    `runIn_M` and `runIn_C` give the result of the inner loop as the outer loop starts it; `stepIn_brk` says what a breaking round leaves (the range before `ys[b]`).
+  - Outer loop: `stepO`, `bodyO` (the loop tests its exit at the top of the body, then always yields), `bodyO_eq`, `stepO_ptr` (progress), `loopO_gen`
+    (any invariant a round keeps), `diff_loop` (ties it to `IntervalSet.difference`, `erw [hl]` as in P13.36/37). `PMo`/`stepMo` (members) and `PCo`/`stepCo`
+    (shape). `memArr_append_extract` and `canG_append_extract` finish: the result is `out ++ xs.extract a xs.size`. The empty cases (`self` or `other`
+    empty gives `self`) are in `diff_mem_gen` and `diff_canon_gen`.
+  - Two facts the plan's steps did not mention: the inner loop's exits are `EI` (the port's `ys.size ≤ b ∨ empty`, which includes running out of fuel, since
+    each round that does not break moves `b` by one) and the two `break`s; and the shape invariant does not mention `b` at all (it needs only that every `ys` range is
+    valid), so the shape proof is short, while the members need `SortG` only, as the plan said.
+- Snags worth knowing: `simp only [PMi, INVm, PTRm]` (not `dsimp only`) is what reduces the tuple projections before `refine`; `grind` closes the membership
+  equivalences of each step once `memFrom_split`, `memFrom_gt` and the piece facts are in context; `by_contra` is not core (use `Nat.lt_or_ge`); `if_pos`/`if_neg`
+  are deprecated in this toolchain (`ite_pos'`/`ite_neg'` are two local lemmas).
+- After: `lake build` 432 jobs, one `warning:` (the known `hj`); `lake test` 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped
+  (`syntax-interval: 7166 passed, 0 failed, 0 skipped`); `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`;
+  `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none. PLAN.md: P13.38 `[x]`. PORT_MAP.md: unchanged (not in this task's permitted edits; the interval row is still `done`).
+- Next: P13.39 (`negate`), P13.41 to P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21,
+  P13.18b to P13.20 and P13.15 for Q-26.

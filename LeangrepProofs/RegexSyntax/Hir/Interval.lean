@@ -33,6 +33,12 @@ inputs: adjacent ranges allowed, so negations that crossed the gap are covered) 
 (canonical inputs give a canonical result). The proof is generic in the range type (`IntView`, `loop_gen`: one loop lemma
 for any invariant the round keeps, run for the members `PM` and for the shape `PC`; no port change), with the scalar-value
 twins `intersect_U_none` and `intersect_U_some` of the byte lemmas.
+
+P13.38 adds `difference`: `memB_difference`/`memU_difference` (the members of the result are those of `a` that are not in `b`,
+for sorted inputs) and `canonB_difference`/`canonU_difference` (canonical inputs give a canonical result). The loop in a loop
+is `stepIn`/`stepO` with `inner_gen`/`loopO_gen`, one lemma for any invariant a round keeps, run for the members and for the shape;
+generic in the range type (`DiffExtra`: the set `D` of values that exist, for `Char` the scalar values), with the single-range
+lemma `diffspec_B` (from the `difference_B_*`) and its scalar-value twin `diffspec_U`; no port change.
 -/
 namespace Leangrep.RegexSyntax.Hir
 
@@ -2074,6 +2080,998 @@ theorem canonU_intersect (a b : IntervalSet ClassUnicodeRange) (ha : CanonU a.ra
 #guard_msgs in
 #print axioms canonU_intersect
 
+/-! ### `difference` (P13.38)
 
+The loop is a loop in a loop. The inner loop (`bodyIn`, state `(out, b, range, lost)`) takes the ranges of `ys` that meet the
+current range of `xs` off it; the outer loop (`bodyO`, state `(out, a, b)`) is a two-pointer sweep. Both are one round as a
+function (`stepIn`, `stepO`) and one lemma for any invariant a round keeps (`inner_gen`, `loopO_gen`), run twice: for the
+members (`INVm`, `PMo`: sorted inputs) and for the shape (`PCi`, `PCo`: canonical inputs). The proof is generic in the range type
+(`IntView`, `DiffExtra`: the values `D` that exist, so that `Char`'s gap `D800..DFFF` is a hypothesis on `x`, not on the loop);
+bytes and scalar values are two instances (`dviewB`, `dviewU`), from the single-range lemmas `diffspec_B` (the `difference_B_*`)
+and `diffspec_U` (their scalar-value twins). No port change. -/
+
+section DifferenceProof
+set_option linter.unusedSectionVars false
+variable {I B : Type} [Interval I B] [Bound B] [BEq I] [Inhabited I]
+
+/-- What the proof of `difference` needs of a range type besides an `IntView`: the set `D` of values that exist
+(everything for bytes, the scalar values for `Char`), `hi < lo` and the emptiness test as laws on the naturals, and the
+outcomes of `Interval.difference` on a pair of valid ranges that meet. -/
+structure DiffExtra (V : IntView I) where
+  D : Nat → Prop
+  D_en : ∀ r, D (V.en r)
+  hl_lt : ∀ a b, Interval.hi a < Interval.lo b ↔ V.en a < V.st b
+  empty_iff : ∀ a b, Interval.isIntersectionEmpty a b = true ↔ min (V.en a) (V.en b) < max (V.st a) (V.st b)
+  diff_spec : ∀ a b, V.st a ≤ V.en a → V.st b ≤ V.en b → max (V.st a) (V.st b) ≤ min (V.en a) (V.en b) →
+    (Interval.difference a b = (none, none) ∧ V.st b ≤ V.st a ∧ V.en a ≤ V.en b) ∨
+    (∃ r, Interval.difference a b = (some r, none) ∧ V.st a < V.st b ∧ V.en a ≤ V.en b ∧ V.st r = V.st a ∧
+      V.st r ≤ V.en r ∧ V.en r < V.st b ∧ ∀ x, D x → x < V.st b → x ≤ V.en r) ∨
+    (∃ r, Interval.difference a b = (some r, none) ∧ V.st b ≤ V.st a ∧ V.en b < V.en a ∧ V.en r = V.en a ∧
+      V.st r ≤ V.en r ∧ V.en b < V.st r ∧ ∀ x, D x → V.en b < x → V.st r ≤ x) ∨
+    (∃ r1 r2, Interval.difference a b = (some r1, some r2) ∧ V.st a < V.st b ∧ V.en b < V.en a ∧
+      V.st r1 = V.st a ∧ V.st r1 ≤ V.en r1 ∧ V.en r1 < V.st b ∧ (∀ x, D x → x < V.st b → x ≤ V.en r1) ∧
+      V.en r2 = V.en a ∧ V.st r2 ≤ V.en r2 ∧ V.en b < V.st r2 ∧ ∀ x, D x → V.en b < x → V.st r2 ≤ x)
+
+/-- The inner loop's state: `(out, b, range, lost)`. -/
+abbrev InSt (I : Type) := Array I × Nat × I × Bool
+
+/-- The inner loop stops without a round: `b` is at the end, or `range` misses `ys[b]`. -/
+def EI (ys : Array I) (t : InSt I) : Prop :=
+  ys.size ≤ t.2.1 ∨ Interval.isIntersectionEmpty t.2.2.1 ys[t.2.1]! = true
+
+instance (ys : Array I) (t : InSt I) : Decidable (EI ys t) := by unfold EI; infer_instance
+
+/-- One round of the inner loop (when `EI` is false): the new state, and whether the loop breaks after it. -/
+def stepIn (ys : Array I) (t : InSt I) : InSt I × Bool :=
+  match Interval.difference t.2.2.1 ys[t.2.1]! with
+  | (none, none) => ((t.1, t.2.1, t.2.2.1, true), true)
+  | (some r1, none) =>
+    ((t.1, if Interval.hi t.2.2.1 < Interval.hi ys[t.2.1]! then t.2.1 else t.2.1 + 1, r1, t.2.2.2),
+      decide (Interval.hi t.2.2.1 < Interval.hi ys[t.2.1]!))
+  | (none, some r1) =>
+    ((t.1, if Interval.hi t.2.2.1 < Interval.hi ys[t.2.1]! then t.2.1 else t.2.1 + 1, r1, t.2.2.2),
+      decide (Interval.hi t.2.2.1 < Interval.hi ys[t.2.1]!))
+  | (some r1, some r2) =>
+    ((t.1.push r1, if Interval.hi t.2.2.1 < Interval.hi ys[t.2.1]! then t.2.1 else t.2.1 + 1, r2, t.2.2.2),
+      decide (Interval.hi t.2.2.1 < Interval.hi ys[t.2.1]!))
+
+/-- The inner loop body, copied from the port. -/
+def bodyIn (ys : Array I) (t : InSt I) : Id (ForInStep (InSt I)) :=
+  if ys.size ≤ t.snd.fst ∨ Interval.isIntersectionEmpty t.snd.snd.fst ys[t.snd.fst]! = true then
+    pure (ForInStep.done (t.fst, t.snd.fst, t.snd.snd.fst, t.snd.snd.snd))
+  else
+    match Interval.difference t.snd.snd.fst ys[t.snd.fst]! with
+    | (none, none) => pure (ForInStep.done (t.fst, t.snd.fst, t.snd.snd.fst, true))
+    | (some r1, none) =>
+      if Interval.hi t.snd.snd.fst < Interval.hi ys[t.snd.fst]! then
+        pure (ForInStep.done (t.fst, t.snd.fst, r1, t.snd.snd.snd))
+      else pure (ForInStep.yield (t.fst, t.snd.fst + 1, r1, t.snd.snd.snd))
+    | (none, some r1) =>
+      if Interval.hi t.snd.snd.fst < Interval.hi ys[t.snd.fst]! then
+        pure (ForInStep.done (t.fst, t.snd.fst, r1, t.snd.snd.snd))
+      else pure (ForInStep.yield (t.fst, t.snd.fst + 1, r1, t.snd.snd.snd))
+    | (some r1, some r2) =>
+      if Interval.hi t.snd.snd.fst < Interval.hi ys[t.snd.fst]! then
+        pure (ForInStep.done (t.fst.push r1, t.snd.fst, r2, t.snd.snd.snd))
+      else pure (ForInStep.yield (t.fst.push r1, t.snd.fst + 1, r2, t.snd.snd.snd))
+
+theorem bodyIn_eq (ys : Array I) (t : InSt I) :
+    bodyIn ys t = if EI ys t then pure (ForInStep.done t) else
+      if (stepIn ys t).2 = true then pure (ForInStep.done (stepIn ys t).1)
+      else pure (ForInStep.yield (stepIn ys t).1) := by
+  obtain ⟨out, b, R, l⟩ := t
+  unfold bodyIn stepIn EI
+  by_cases hE : ys.size ≤ b ∨ Interval.isIntersectionEmpty R ys[b]! = true
+  · simp only [hE, ↓reduceIte]
+  · simp only [hE, ↓reduceIte]
+    rcases hd : Interval.difference R ys[b]! with ⟨_ | r1, _ | r2⟩ <;>
+      by_cases hh : Interval.hi R < Interval.hi ys[b]! <;> simp [hh]
+
+theorem stepIn_b (ys : Array I) (t : InSt I) :
+    t.2.1 ≤ (stepIn ys t).1.2.1 ∧ ((stepIn ys t).2 = false → (stepIn ys t).1.2.1 = t.2.1 + 1 ∧
+      (stepIn ys t).1.2.2.2 = t.2.2.2) := by
+  unfold stepIn
+  rcases hd : Interval.difference t.2.2.1 ys[t.2.1]! with ⟨_ | r1, _ | r2⟩ <;>
+    by_cases hh : Interval.hi t.2.2.1 < Interval.hi ys[t.2.1]! <;> simp [hh]
+
+/-- The inner loop, for any invariant `P` that a round keeps. It ends by `EI` (and not lost), or by a breaking round from a
+state with the invariant. -/
+theorem inner_gen (ys : Array I) (P : InSt I → Prop)
+    (hP : ∀ t, t.2.2.2 = false → P t → ¬ EI ys t → P (stepIn ys t).1) :
+    ∀ (n s : Nat) (t : InSt I), t.2.2.2 = false → ys.size - t.2.1 ≤ n → P t →
+      ∃ t', (forIn (m := Id) (List.range' s n) t fun _ st => bodyIn ys st) = t' ∧ P t' ∧
+        ((EI ys t' ∧ t'.2.2.2 = false) ∨
+          ∃ t0, t0.2.2.2 = false ∧ P t0 ∧ ¬ EI ys t0 ∧ (stepIn ys t0).2 = true ∧ (stepIn ys t0).1 = t') := by
+  intro n
+  induction n with
+  | zero =>
+    intro s t hl hn hp
+    refine ⟨t, rfl, hp, Or.inl ⟨Or.inl (by omega), hl⟩⟩
+  | succ n ih =>
+    intro s t hl hn hp
+    rw [List.range'_succ, List.forIn_cons]
+    have e := bodyIn_eq ys t
+    simp only [e]
+    by_cases hE : EI ys t
+    · simp only [hE, ↓reduceIte]
+      exact ⟨t, rfl, hp, Or.inl ⟨hE, hl⟩⟩
+    · simp only [hE, ↓reduceIte]
+      have hq := hP t hl hp hE
+      have hb := stepIn_b ys t
+      by_cases hk : (stepIn ys t).2 = true
+      · simp only [hk]
+        exact ⟨_, rfl, hq, Or.inr ⟨t, hl, hp, hE, hk, rfl⟩⟩
+      · have hk' : (stepIn ys t).2 = false := by simpa using hk
+        obtain ⟨h1, h2⟩ := hb.2 hk'
+        simp only [hk', Bool.false_eq_true, ↓reduceIte]
+        exact ih (s + 1) _ (by rw [h2]; exact hl) (by omega) hq
+
+
+theorem stepIn_nn (ys : Array I) (out : Array I) (b : Nat) (R : I) (l : Bool)
+    (hd : Interval.difference R ys[b]! = (none, none)) :
+    stepIn ys (out, b, R, l) = ((out, b, R, true), true) := by
+  simp [stepIn, hd]
+
+theorem stepIn_sn (ys : Array I) (out : Array I) (b : Nat) (R : I) (l : Bool) (r : I)
+    (hd : Interval.difference R ys[b]! = (some r, none)) :
+    stepIn ys (out, b, R, l) = ((out, if Interval.hi R < Interval.hi ys[b]! then b else b + 1, r, l),
+      decide (Interval.hi R < Interval.hi ys[b]!)) := by
+  simp [stepIn, hd]
+
+theorem stepIn_ss (ys : Array I) (out : Array I) (b : Nat) (R : I) (l : Bool) (r1 r2 : I)
+    (hd : Interval.difference R ys[b]! = (some r1, some r2)) :
+    stepIn ys (out, b, R, l) = ((out.push r1, if Interval.hi R < Interval.hi ys[b]! then b else b + 1, r2, l),
+      decide (Interval.hi R < Interval.hi ys[b]!)) := by
+  simp [stepIn, hd]
+
+theorem memArr_push (V : IntView I) (out : Array I) (J : I) (x : Nat) :
+    MemArr V (out.push J) x ↔ MemArr V out x ∨ (V.st J ≤ x ∧ x ≤ V.en J) := memG_push V out J x
+
+/-- The inner loop's invariant for the members: what is left of `xs[a]` (the part in `out` and in `range`) is
+`xs[a]` without the ranges of `ys` from `b` on, and `range` lies inside `xs[a]`, at or before each of those. -/
+def INVm (V : IntView I) (X : DiffExtra V) (xs ys : Array I) (a : Nat) (out0 out : Array I) (b : Nat) (R : I) : Prop :=
+  (V.st xs[a]! ≤ V.st R ∧ V.st R ≤ V.en R ∧ V.en R ≤ V.en xs[a]!) ∧
+  (∀ k, b ≤ k → k < ys.size → V.st R ≤ V.en ys[k]!) ∧
+  ∀ x, X.D x → ((MemArr V out0 x ∨ (V.st xs[a]! ≤ x ∧ x ≤ V.en xs[a]! ∧ ¬ MemArr V ys x)) ↔
+    (MemArr V out x ∨ (V.st R ≤ x ∧ x ≤ V.en R ∧ ¬ MemFrom V ys b x)))
+
+/-- The same when the loop stopped because `range` was swallowed by `ys[b]`: only `out` is left. -/
+def FINm (V : IntView I) (X : DiffExtra V) (xs ys : Array I) (a : Nat) (out0 out : Array I) : Prop :=
+  ∀ x, X.D x → ((MemArr V out0 x ∨ (V.st xs[a]! ≤ x ∧ x ≤ V.en xs[a]! ∧ ¬ MemArr V ys x)) ↔ MemArr V out x)
+
+/-- The pointer `b`: it only moves forward, stays in `ys`, and the ranges of `ys` before it end within `xs[a]`. -/
+def PTRm (V : IntView I) (xs ys : Array I) (a b0 b : Nat) : Prop :=
+  b0 ≤ b ∧ b ≤ ys.size ∧ ∀ k, k < b → V.en ys[k]! ≤ V.en xs[a]!
+
+def PMi (V : IntView I) (X : DiffExtra V) (xs ys : Array I) (a : Nat) (out0 : Array I) (b0 : Nat) (t : InSt I) : Prop :=
+  (t.2.2.2 = false → INVm V X xs ys a out0 t.1 t.2.1 t.2.2.1) ∧ (t.2.2.2 = true → FINm V X xs ys a out0 t.1) ∧
+    PTRm V xs ys a b0 t.2.1
+
+theorem stepMi (V : IntView I) (X : DiffExtra V) (xs ys : Array I) (hy : SortG V ys) (a : Nat) (out0 : Array I)
+    (b0 : Nat) (t : InSt I) (hl : t.2.2.2 = false) (hp : PMi V X xs ys a out0 b0 t) (hE : ¬ EI ys t) :
+    PMi V X xs ys a out0 b0 (stepIn ys t).1 := by
+  obtain ⟨out, b, R, l⟩ := t
+  dsimp only at hl hp hE
+  subst hl
+  obtain ⟨hI, -, hT⟩ := hp
+  dsimp only at hI hT
+  obtain ⟨⟨c1, c2, c3⟩, c4, c5⟩ := hI rfl
+  obtain ⟨t1, t2, t3⟩ := hT
+  simp only [EI, not_or, Nat.not_le, Bool.not_eq_true] at hE
+  obtain ⟨hb, hem⟩ := hE
+  have hem' : ¬ (min (V.en R) (V.en ys[b]!) < max (V.st R) (V.st ys[b]!)) := by
+    rw [← X.empty_iff]; simpa using hem
+  have vy := hy.1 b hb
+  have F2 := memFrom_split V ys b
+  have G2 := memFrom_gt V ys hy b
+  rcases X.diff_spec R ys[b]! c2 vy (by omega) with
+    ⟨hd, d1, d2⟩ | ⟨r, hd, d1, d2, d3, d4, d5, d6⟩ | ⟨r, hd, d1, d2, d3, d4, d5, d6⟩ |
+    ⟨r1, r2, hd, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10⟩
+  · rw [stepIn_nn ys out b R false hd]
+    refine ⟨fun h => by simp at h, fun _ x hx => ?_, ⟨t1, t2, t3⟩⟩
+    have h0 := c5 x hx
+    have hmem : V.st ys[b]! ≤ x → x ≤ V.en ys[b]! → MemFrom V ys b x := fun h1 h2 => ⟨b, Nat.le_refl _, hb, h1, h2⟩
+    grind
+  · -- lower piece
+    have hh' := V.hi_lt R ys[b]!
+    rw [stepIn_sn ys out b R false r hd]
+    by_cases hh : V.en R < V.en ys[b]!
+    · simp only [hh'.mpr hh, ↓reduceIte]
+      simp only [PMi, INVm, PTRm]
+      refine ⟨fun _ => ⟨⟨by omega, by omega, by omega⟩, fun k hk hk' => by have := c4 k hk hk'; omega, fun x hx => ?_⟩,
+        fun h => by simp at h, ⟨t1, t2, t3⟩⟩
+      have hmem : V.st ys[b]! ≤ x → x ≤ V.en ys[b]! → MemFrom V ys b x := fun h1 h2 => ⟨b, Nat.le_refl _, hb, h1, h2⟩
+      have h0 := c5 x hx
+      have := d6 x hx
+      grind
+    · have hnh : ¬ Interval.hi R < Interval.hi ys[b]! := fun h => hh (hh'.mp h)
+      simp only [hnh, ↓reduceIte]
+      have hptr : ∀ k, k < b + 1 → V.en ys[k]! ≤ V.en xs[a]! := fun k hk => by
+        rcases Nat.lt_or_ge k b with h | h
+        · exact t3 k h
+        · have : k = b := by omega
+          subst this; omega
+      simp only [PMi, INVm, PTRm]
+      refine ⟨fun _ => ⟨⟨by omega, by omega, by omega⟩, fun k hk hk' => by have := c4 k (by omega) hk'; omega, fun x hx => ?_⟩,
+        fun h => by simp at h, ⟨by omega, by omega, hptr⟩⟩
+      have hmem : V.st ys[b]! ≤ x → x ≤ V.en ys[b]! → MemFrom V ys b x := fun h1 h2 => ⟨b, Nat.le_refl _, hb, h1, h2⟩
+      have h0 := c5 x hx
+      have := d6 x hx
+      have F := F2 x
+      have G := G2 x
+      simp only [hb, true_and] at F
+      grind
+  · -- upper piece
+    have hh' := V.hi_lt R ys[b]!
+    rw [stepIn_sn ys out b R false r hd]
+    have hnh : ¬ Interval.hi R < Interval.hi ys[b]! := fun h => by have := hh'.mp h; omega
+    simp only [hnh, ↓reduceIte]
+    have hptr : ∀ k, k < b + 1 → V.en ys[k]! ≤ V.en xs[a]! := fun k hk => by
+      rcases Nat.lt_or_ge k b with h | h
+      · exact t3 k h
+      · have : k = b := by omega
+        subst this; omega
+    simp only [PMi, INVm, PTRm]
+    refine ⟨fun _ => ⟨⟨by omega, by omega, by omega⟩, fun k hk hk' => ?_, fun x hx => ?_⟩,
+      fun h => by simp at h, ⟨by omega, by omega, hptr⟩⟩
+    · have := c4 k (by omega) hk'
+      have vk := hy.1 k hk'
+      have hs : V.en ys[b]! < V.en ys[k]! := by
+        have := sortG_lt V ys hy b k (by omega) hk'
+        omega
+      exact d6 _ (X.D_en _) hs
+    · have hmem : V.st ys[b]! ≤ x → x ≤ V.en ys[b]! → MemFrom V ys b x := fun h1 h2 => ⟨b, Nat.le_refl _, hb, h1, h2⟩
+      have h0 := c5 x hx
+      have := d6 x hx
+      have F := F2 x
+      have G := G2 x
+      simp only [hb, true_and] at F
+      grind
+  · -- both pieces
+    have hh' := V.hi_lt R ys[b]!
+    rw [stepIn_ss ys out b R false r1 r2 hd]
+    have hnh : ¬ Interval.hi R < Interval.hi ys[b]! := fun h => by have := hh'.mp h; omega
+    simp only [hnh, ↓reduceIte]
+    have hptr : ∀ k, k < b + 1 → V.en ys[k]! ≤ V.en xs[a]! := fun k hk => by
+      rcases Nat.lt_or_ge k b with h | h
+      · exact t3 k h
+      · have : k = b := by omega
+        subst this; omega
+    simp only [PMi, INVm, PTRm]
+    refine ⟨fun _ => ⟨⟨by omega, by omega, by omega⟩, fun k hk hk' => ?_, fun x hx => ?_⟩,
+      fun h => by simp at h, ⟨by omega, by omega, hptr⟩⟩
+    · have vk := hy.1 k hk'
+      have hs : V.en ys[b]! < V.en ys[k]! := by
+        have := sortG_lt V ys hy b k (by omega) hk'
+        omega
+      exact d10 _ (X.D_en _) hs
+    · have hmem : V.st ys[b]! ≤ x → x ≤ V.en ys[b]! → MemFrom V ys b x := fun h1 h2 => ⟨b, Nat.le_refl _, hb, h1, h2⟩
+      have h0 := c5 x hx
+      have := d6 x hx
+      have := d10 x hx
+      have F := F2 x
+      have G := G2 x
+      simp only [hb, true_and] at F
+      rw [memArr_push]
+      grind
+
+/-- The inner loop's invariant for the shape: `out` is canonical and ends before `range`, `range` is valid and inside `xs[a]`,
+and `out` ends before `xs[a+1]`. -/
+def PCi (V : IntView I) (xs : Array I) (a : Nat) (t : InSt I) : Prop :=
+  CanG V t.1 ∧ (0 < t.1.size → V.en t.1[t.1.size - 1]! + 1 < V.st t.2.2.1) ∧
+    (V.st t.2.2.1 ≤ V.en t.2.2.1 ∧ V.en t.2.2.1 ≤ V.en xs[a]!) ∧
+    (a + 1 < xs.size → 0 < t.1.size → V.en t.1[t.1.size - 1]! + 1 < V.st xs[a + 1]!)
+
+theorem stepCi (V : IntView I) (X : DiffExtra V) (xs ys : Array I) (hx : CanG V xs) (hy : SortG V ys) (a : Nat)
+    (_ha : a < xs.size) (t : InSt I) (hp : PCi V xs a t) (hE : ¬ EI ys t) :
+    PCi V xs a (stepIn ys t).1 := by
+  obtain ⟨out, b, R, l⟩ := t
+  simp only [PCi] at hp
+  obtain ⟨c1, c2, ⟨c3, c4⟩, c5⟩ := hp
+  simp only [EI, not_or, Nat.not_le, Bool.not_eq_true] at hE
+  obtain ⟨hb, hem⟩ := hE
+  have hem' : ¬ (min (V.en R) (V.en ys[b]!) < max (V.st R) (V.st ys[b]!)) := by
+    rw [← X.empty_iff]; simpa using hem
+  have vy := hy.1 b hb
+  have nx : a + 1 < xs.size → V.en xs[a]! + 1 < V.st xs[a + 1]! := fun h => hx.2 a h
+  rcases X.diff_spec R ys[b]! c3 vy (by omega) with
+    ⟨hd, d1, d2⟩ | ⟨r, hd, d1, d2, d3, d4, d5, d6⟩ | ⟨r, hd, d1, d2, d3, d4, d5, d6⟩ |
+    ⟨r1, r2, hd, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10⟩
+  · rw [stepIn_nn ys out b R l hd]
+    exact ⟨c1, c2, ⟨c3, c4⟩, c5⟩
+  · rw [stepIn_sn ys out b R l r hd]
+    simp only [PCi]
+    exact ⟨c1, fun h => by have := c2 h; omega, ⟨by omega, by omega⟩, c5⟩
+  · rw [stepIn_sn ys out b R l r hd]
+    simp only [PCi]
+    exact ⟨c1, fun h => by have := c2 h; omega, ⟨by omega, by omega⟩, c5⟩
+  · rw [stepIn_ss ys out b R l r1 r2 hd]
+    simp only [PCi]
+    have hg : CanG V (out.push r1) := canG_push V out r1 c1 (fun h => by have := c2 h; omega) d4
+    have hz : (out.push r1).size - 1 = out.size := by simp
+    have hlast : (out.push r1)[(out.push r1).size - 1]! = r1 := by rw [hz]; exact push_get_eq out r1
+    refine ⟨hg, fun _ => ?_, ⟨by omega, by omega⟩, fun h _ => ?_⟩
+    all_goals rw [hlast]
+    all_goals first | omega | (have := nx h; omega)
+
+/-- The inner loop as the outer loop runs it. -/
+def runIn (xs ys : Array I) (out : Array I) (a b : Nat) : InSt I :=
+  Id.run (forIn (List.range' b (ys.size - b)) (out, b, xs[a]!, false) fun _ t => bodyIn ys t)
+
+/-- A round that breaks without losing the range leaves `b` where it is and the range before `ys[b]`. -/
+theorem stepIn_brk (V : IntView I) (X : DiffExtra V) (ys : Array I) (t : InSt I)
+    (hR : V.st t.2.2.1 ≤ V.en t.2.2.1) (hb : t.2.1 < ys.size)
+    (hvy : V.st ys[t.2.1]! ≤ V.en ys[t.2.1]!) (hE : ¬ EI ys t)
+    (hk : (stepIn ys t).2 = true) (hl : (stepIn ys t).1.2.2.2 = false) :
+    (stepIn ys t).1.2.1 = t.2.1 ∧ V.en (stepIn ys t).1.2.2.1 < V.st ys[t.2.1]! := by
+  obtain ⟨out, b, R, l⟩ := t
+  dsimp only at hR hb hvy
+  simp only [EI, not_or, Nat.not_le, Bool.not_eq_true] at hE
+  obtain ⟨-, hem⟩ := hE
+  have hem' : ¬ (min (V.en R) (V.en ys[b]!) < max (V.st R) (V.st ys[b]!)) := by
+    rw [← X.empty_iff]; simpa using hem
+  have hh' := V.hi_lt R ys[b]!
+  rcases X.diff_spec R ys[b]! hR hvy (by omega) with
+    ⟨hd, d1, d2⟩ | ⟨r, hd, d1, d2, d3, d4, d5, d6⟩ | ⟨r, hd, d1, d2, d3, d4, d5, d6⟩ |
+    ⟨r1, r2, hd, d1, d2, d3, d4, d5, d6, d7, d8, d9, d10⟩
+  · rw [stepIn_nn ys out b R l hd] at hl
+    simp at hl
+  · rw [stepIn_sn ys out b R l r hd] at hk ⊢
+    by_cases hh : V.en R < V.en ys[b]!
+    · simp only [hh'.mpr hh]
+      exact ⟨rfl, by omega⟩
+    · have hnh : ¬ Interval.hi R < Interval.hi ys[b]! := fun h => hh (hh'.mp h)
+      simp [hnh] at hk
+  · rw [stepIn_sn ys out b R l r hd] at hk
+    have hnh : ¬ Interval.hi R < Interval.hi ys[b]! := fun h => by have := hh'.mp h; omega
+    simp [hnh] at hk
+  · rw [stepIn_ss ys out b R l r1 r2 hd] at hk
+    have hnh : ¬ Interval.hi R < Interval.hi ys[b]! := fun h => by have := hh'.mp h; omega
+    simp [hnh] at hk
+
+theorem memArr_iff_memFrom (V : IntView I) (ys : Array I) (b x : Nat) (h : ∀ k, k < b → V.en ys[k]! < x) :
+    MemArr V ys x ↔ MemFrom V ys b x := by
+  constructor
+  · rintro ⟨k, hk, h1, h2⟩
+    refine ⟨k, ?_, hk, h1, h2⟩
+    rcases Nat.lt_or_ge k b with hc | hc
+    · have := h k hc
+      omega
+    · exact hc
+  · rintro ⟨k, -, hk, h1, h2⟩
+    exact ⟨k, hk, h1, h2⟩
+
+theorem not_memFrom (V : IntView I) (ys : Array I) (hy : SortG V ys) (b x : Nat)
+    (h : b < ys.size → x < V.st ys[b]!) : ¬ MemFrom V ys b x := by
+  rintro ⟨k, hk1, hk2, hk3, hk4⟩
+  have := h (by omega)
+  rcases Nat.eq_or_lt_of_le hk1 with rfl | hlt
+  · omega
+  · have := sortG_lt V ys hy b k hlt hk2
+    have := hy.1 b (by omega)
+    omega
+
+theorem runIn_M (V : IntView I) (X : DiffExtra V) (xs ys : Array I) (hy : SortG V ys) (a : Nat) (out : Array I)
+    (b : Nat) (hA : V.st xs[a]! ≤ V.en xs[a]!) (hb : b < ys.size)
+    (hQ : ∀ k, k < b → V.en ys[k]! < V.st xs[a]!)
+    (h1 : ¬ V.en ys[b]! < V.st xs[a]!) :
+    ∃ t', runIn xs ys out a b = t' ∧ PTRm V xs ys a b t'.2.1 ∧
+      (t'.2.2.2 = true → FINm V X xs ys a out t'.1) ∧
+      (t'.2.2.2 = false → (V.st xs[a]! ≤ V.st t'.2.2.1 ∧ V.st t'.2.2.1 ≤ V.en t'.2.2.1 ∧ V.en t'.2.2.1 ≤ V.en xs[a]!) ∧
+        ∀ x, X.D x → ((MemArr V out x ∨ (V.st xs[a]! ≤ x ∧ x ≤ V.en xs[a]! ∧ ¬ MemArr V ys x)) ↔
+          (MemArr V t'.1 x ∨ (V.st t'.2.2.1 ≤ x ∧ x ≤ V.en t'.2.2.1)))) := by
+  have mono : ∀ k j, k ≤ j → j < ys.size → V.en ys[k]! ≤ V.en ys[j]! := fun k j hkj hj => by
+    rcases Nat.eq_or_lt_of_le hkj with rfl | h
+    · exact Nat.le_refl _
+    · have := sortG_lt V ys hy k j h hj
+      have := hy.1 j hj
+      omega
+  have h0 : PMi V X xs ys a out b (out, b, xs[a]!, false) := by
+    simp only [PMi, INVm, PTRm]
+    refine ⟨fun _ => ⟨⟨Nat.le_refl _, hA, Nat.le_refl _⟩, fun k hk hk' => ?_, fun x hx => ?_⟩, fun h => by simp at h,
+      ⟨Nat.le_refl _, by omega, fun k hk => ?_⟩⟩
+    · have := mono b k hk hk'
+      omega
+    · constructor
+      · rintro (h | ⟨h1, h2, h3⟩)
+        · exact Or.inl h
+        · exact Or.inr ⟨h1, h2, fun h4 => h3 ((memArr_iff_memFrom V ys b x
+            (fun k hk => by have := hQ k hk; omega)).mpr h4)⟩
+      · rintro (h | ⟨h1, h2, h3⟩)
+        · exact Or.inl h
+        · exact Or.inr ⟨h1, h2, fun h4 => h3 ((memArr_iff_memFrom V ys b x
+            (fun k hk => by have := hQ k hk; omega)).mp h4)⟩
+    · have := hQ k hk
+      omega
+  obtain ⟨t', hl, hP, hex⟩ := inner_gen ys (PMi V X xs ys a out b) (fun t hl hp hE => stepMi V X xs ys hy a out b t hl hp hE)
+    (ys.size - b) b (out, b, xs[a]!, false) rfl (Nat.le_refl _) h0
+  refine ⟨t', hl, hP.2.2, hP.2.1, fun hlost => ?_⟩
+  obtain ⟨⟨s1, s2, s3⟩, i3, i4⟩ := hP.1 hlost
+  have hcl : ∀ x, x ≤ V.en t'.2.2.1 → ¬ MemFrom V ys t'.2.1 x := by
+    intro x hx
+    rcases hex with ⟨hEI, -⟩ | ⟨t0, hl0, hP0, hE0, hk, he⟩
+    · apply not_memFrom V ys hy
+      intro hlt
+      rcases hEI with h | h
+      · omega
+      · have h3 := i3 _ (Nat.le_refl _) hlt
+        have := (X.empty_iff _ _).mp h
+        have := hy.1 _ hlt
+        omega
+    · obtain ⟨⟨u1, u2, u3⟩, -, -⟩ := hP0.1 hl0
+      have hE0' := hE0
+      simp only [EI, not_or, Nat.not_le] at hE0'
+      have hb0 := hE0'.1
+      obtain ⟨e1, e2⟩ := stepIn_brk V X ys t0 u2 hb0 (hy.1 _ hb0) hE0 hk (by rw [he]; exact hlost)
+      rw [he] at e1 e2
+      apply not_memFrom V ys hy
+      intro hlt
+      rw [e1]
+      omega
+  refine ⟨⟨s1, s2, s3⟩, fun x hx => (i4 x hx).trans (or_congr Iff.rfl ⟨fun ⟨h1, h2, _⟩ => ⟨h1, h2⟩,
+    fun ⟨h1, h2⟩ => ⟨h1, h2, hcl x h2⟩⟩)⟩
+
+theorem runIn_C (V : IntView I) (X : DiffExtra V) (xs ys : Array I) (hx : CanG V xs) (hy : SortG V ys) (a : Nat)
+    (ha : a < xs.size) (out : Array I) (b : Nat) (h0 : PCi V xs a (out, b, xs[a]!, false)) :
+    ∃ t', runIn xs ys out a b = t' ∧ PCi V xs a t' := by
+  obtain ⟨t', hl, hP, -⟩ := inner_gen ys (PCi V xs a)
+    (fun t _ hp hE => stepCi V X xs ys hx hy a ha t hp hE) (ys.size - b) b (out, b, xs[a]!, false) rfl (Nat.le_refl _) h0
+  exact ⟨t', hl, hP⟩
+
+theorem runIn_ge (xs ys : Array I) (out : Array I) (a b : Nat) : b ≤ (runIn xs ys out a b).2.1 := by
+  obtain ⟨t', hl, hP, -⟩ := inner_gen ys (fun t : InSt I => b ≤ t.2.1)
+    (fun t _ hp _ => Nat.le_trans hp (stepIn_b ys t).1) (ys.size - b) b (out, b, xs[a]!, false) rfl (Nat.le_refl _)
+    (Nat.le_refl _)
+  show b ≤ (Id.run (forIn (List.range' b (ys.size - b)) (out, b, xs[a]!, false) fun _ t => bodyIn ys t)).2.1
+  rw [show Id.run (forIn (List.range' b (ys.size - b)) (out, b, xs[a]!, false) fun _ t => bodyIn ys t) = t' from hl]
+  exact hP
+
+/-- The outer loop's state: `(out, a, b)`. -/
+abbrev OutSt (I : Type) := Array I × Nat × Nat
+
+/-- One round of the outer loop (when neither pointer is at the end), as a function. -/
+def stepO (xs ys : Array I) (s : OutSt I) : OutSt I :=
+  if Interval.hi ys[s.2.2]! < Interval.lo xs[s.2.1]! then (s.1, s.2.1, s.2.2 + 1)
+  else if Interval.hi xs[s.2.1]! < Interval.lo ys[s.2.2]! then (s.1.push xs[s.2.1]!, s.2.1 + 1, s.2.2)
+  else
+    if (runIn xs ys s.1 s.2.1 s.2.2).2.2.2 = false then
+      ((runIn xs ys s.1 s.2.1 s.2.2).1.push (runIn xs ys s.1 s.2.1 s.2.2).2.2.1, s.2.1 + 1, (runIn xs ys s.1 s.2.1 s.2.2).2.1)
+    else ((runIn xs ys s.1 s.2.1 s.2.2).1, s.2.1 + 1, (runIn xs ys s.1 s.2.1 s.2.2).2.1)
+
+/-- The outer loop body, copied from the port. -/
+def bodyO (xs ys : Array I) (s : OutSt I) : Id (ForInStep (OutSt I)) :=
+  if xs.size ≤ s.snd.fst ∨ ys.size ≤ s.snd.snd then pure (ForInStep.done (s.fst, s.snd.fst, s.snd.snd))
+  else
+    if Interval.hi ys[s.snd.snd]! < Interval.lo xs[s.snd.fst]! then
+      pure (ForInStep.yield (s.fst, s.snd.fst, s.snd.snd + 1))
+    else
+      if Interval.hi xs[s.snd.fst]! < Interval.lo ys[s.snd.snd]! then
+        pure (ForInStep.yield (s.fst.push xs[s.snd.fst]!, s.snd.fst + 1, s.snd.snd))
+      else do
+        let s_1 ← forIn (List.range' s.snd.snd (ys.size - s.snd.snd)) (s.fst, s.snd.snd, xs[s.snd.fst]!, false)
+          fun _ t => bodyIn ys t
+        if s_1.snd.snd.snd = false then
+          pure (ForInStep.yield (s_1.fst.push s_1.snd.snd.fst, s.snd.fst + 1, s_1.snd.fst))
+        else pure (ForInStep.yield (s_1.fst, s.snd.fst + 1, s_1.snd.fst))
+
+theorem bodyO_eq (xs ys : Array I) (s : OutSt I) :
+    bodyO xs ys s = if xs.size ≤ s.2.1 ∨ ys.size ≤ s.2.2 then pure (ForInStep.done s)
+      else pure (ForInStep.yield (stepO xs ys s)) := by
+  obtain ⟨out, a, b⟩ := s
+  unfold bodyO stepO
+  by_cases hE : xs.size ≤ a ∨ ys.size ≤ b
+  · simp only [hE, ↓reduceIte]
+  · simp only [hE, ↓reduceIte]
+    by_cases h1 : Interval.hi ys[b]! < Interval.lo xs[a]!
+    · simp [h1]
+    · by_cases h2 : Interval.hi xs[a]! < Interval.lo ys[b]!
+      · simp [h1, h2]
+      · simp only [h1, h2, ↓reduceIte]
+        unfold runIn
+        have hb : ∀ (x : Id (InSt I)) (f : InSt I → Id (ForInStep (OutSt I))), (x >>= f) = f x := fun _ _ => rfl
+        simp only [Id.run]
+        rw [hb]
+        split <;> simp_all
+
+theorem stepO_ptr (xs ys : Array I) (out : Array I) (a b : Nat) :
+    ((stepO xs ys (out, a, b)).2.1 = a ∧ (stepO xs ys (out, a, b)).2.2 = b + 1) ∨
+      ((stepO xs ys (out, a, b)).2.1 = a + 1 ∧ (stepO xs ys (out, a, b)).2.2 = b) ∨
+      ((stepO xs ys (out, a, b)).2.1 = a + 1 ∧ b ≤ (stepO xs ys (out, a, b)).2.2) := by
+  unfold stepO
+  split
+  · exact Or.inl ⟨rfl, rfl⟩
+  · split
+    · exact Or.inr (Or.inl ⟨rfl, rfl⟩)
+    · have := runIn_ge xs ys out a b
+      split <;> exact Or.inr (Or.inr ⟨rfl, this⟩)
+
+/-- The two-pointer loop, for any invariant `P` that a round keeps: it ends with a pointer at the end of its array. -/
+theorem loopO_gen (xs ys : Array I) (P : Array I → Nat → Nat → Prop)
+    (hP : ∀ out a b, a < xs.size → b < ys.size → P out a b →
+      P (stepO xs ys (out, a, b)).1 (stepO xs ys (out, a, b)).2.1 (stepO xs ys (out, a, b)).2.2) :
+    ∀ (n s : Nat) (out : Array I) (a b : Nat), (xs.size - a) + (ys.size - b) ≤ n → P out a b →
+      ∃ out' a' b', (forIn (m := Id) (List.range' s n) (out, a, b) fun _ st => bodyO xs ys st) = (out', a', b') ∧
+        P out' a' b' ∧ (xs.size ≤ a' ∨ ys.size ≤ b') := by
+  intro n
+  induction n with
+  | zero =>
+    intro s out a b hn hp
+    exact ⟨out, a, b, rfl, hp, by omega⟩
+  | succ n ih =>
+    intro s out a b hn hp
+    rw [List.range'_succ, List.forIn_cons]
+    have e := bodyO_eq xs ys (out, a, b)
+    simp only [e]
+    by_cases hd : xs.size ≤ a ∨ ys.size ≤ b
+    · simp only [hd, ↓reduceIte]
+      exact ⟨out, a, b, rfl, hp, hd⟩
+    · simp only [hd, ↓reduceIte]
+      have ha : a < xs.size := by omega
+      have hb : b < ys.size := by omega
+      have hq := hP out a b ha hb hp
+      have hS' := stepO_ptr xs ys out a b
+      generalize hS : stepO xs ys (out, a, b) = S at hq hS'
+      obtain ⟨o', a', b'⟩ := S
+      simp only at hq hS'
+      exact ih (s + 1) o' a' b' (by omega) hq
+
+/-- The invariant of the outer loop for the members: `out` and what is left of `xs` from `a` on, without `ys`, are the
+members of `xs` without `ys`; the ranges of `ys` before `b` end before `xs[a]`. -/
+def PMo (V : IntView I) (X : DiffExtra V) (xs ys : Array I) (out : Array I) (a b : Nat) : Prop :=
+  (∀ x, X.D x → ((MemArr V out x ∨ (MemFrom V xs a x ∧ ¬ MemArr V ys x)) ↔ (MemArr V xs x ∧ ¬ MemArr V ys x))) ∧
+    (a < xs.size → ∀ k, k < b → V.en ys[k]! < V.st xs[a]!)
+
+theorem stepMo (V : IntView I) (X : DiffExtra V) (xs ys : Array I) (hx : SortG V xs) (hy : SortG V ys)
+    (out : Array I) (a b : Nat) (ha : a < xs.size) (hb : b < ys.size) (h : PMo V X xs ys out a b) :
+    PMo V X xs ys (stepO xs ys (out, a, b)).1 (stepO xs ys (out, a, b)).2.1 (stepO xs ys (out, a, b)).2.2 := by
+  obtain ⟨h1, h2⟩ := h
+  have hQ := h2 ha
+  have vx := hx.1 a ha
+  have vy := hy.1 b hb
+  have F1 := memFrom_split V xs a
+  have nx : a + 1 < xs.size → V.en xs[a]! < V.st xs[a + 1]! := fun h => hx.2 a h
+  unfold stepO
+  dsimp only
+  by_cases c1 : Interval.hi ys[b]! < Interval.lo xs[a]!
+  · have c1' := (X.hl_lt _ _).mp c1
+    simp only [c1, ↓reduceIte]
+    refine ⟨h1, fun ha' k hk => ?_⟩
+    rcases Nat.lt_or_ge k b with h | h
+    · exact h2 ha' k h
+    · have : k = b := by omega
+      subst this; exact c1'
+  by_cases c2 : Interval.hi xs[a]! < Interval.lo ys[b]!
+  · have c2' := (X.hl_lt _ _).mp c2
+    simp only [c1, c2, ↓reduceIte]
+    refine ⟨fun x hx' => ?_, fun ha' k hk => ?_⟩
+    · have hyA : V.st xs[a]! ≤ x → x ≤ V.en xs[a]! → ¬ MemArr V ys x := by
+        rintro g1 g2 ⟨k, hk, k1, k2⟩
+        rcases Nat.lt_or_ge k b with hlt | hge
+        · have := hQ k hlt; omega
+        · rcases Nat.eq_or_lt_of_le hge with rfl | hlt
+          · omega
+          · have := sortG_lt V ys hy b k hlt hk
+            omega
+      have g := h1 x hx'
+      have F := F1 x
+      simp only [ha, true_and] at F
+      rw [memArr_push]
+      grind
+    · have := h2 (by omega) k hk
+      have := nx ha'
+      omega
+  · simp only [c1, c2, ↓reduceIte]
+    have c1' : ¬ V.en ys[b]! < V.st xs[a]! := fun g => c1 ((X.hl_lt _ _).mpr g)
+    obtain ⟨t', hl, hT, hF, hL⟩ := runIn_M V X xs ys hy a out b vx hb hQ c1'
+    rw [hl]
+    have F := F1
+    by_cases hlost : t'.2.2.2 = false
+    · simp only [hlost, ↓reduceIte]
+      obtain ⟨⟨hv1, hv2, hv3⟩, hmem⟩ := hL hlost
+      refine ⟨fun x hx' => ?_, fun ha' k hk => ?_⟩
+      · have g := h1 x hx'
+        have F := F1 x
+        have m := hmem x hx'
+        simp only [ha, true_and] at F
+        rw [memArr_push]
+        grind
+      · have := hT.2.2 k hk
+        have := nx ha'
+        omega
+    · have hlost' : t'.2.2.2 = true := by simpa using hlost
+      simp only [hlost', Bool.true_eq_false, ↓reduceIte]
+      have hfin := hF hlost'
+      refine ⟨fun x hx' => ?_, fun ha' k hk => ?_⟩
+      · have g := h1 x hx'
+        have F := F1 x
+        have m := hfin x hx'
+        simp only [ha, true_and] at F
+        grind
+      · have := hT.2.2 k hk
+        have := nx ha'
+        omega
+
+theorem push_last (out : Array I) (J : I) : (out.push J)[(out.push J).size - 1]! = J := by
+  have : (out.push J).size - 1 = out.size := by simp
+  rw [this]; exact push_get_eq out J
+
+/-- The invariant of the outer loop for the shape: `out` is canonical and ends before `xs[a]`. -/
+def PCo (V : IntView I) (xs : Array I) (out : Array I) (a : Nat) : Prop :=
+  CanG V out ∧ (a < xs.size → 0 < out.size → V.en out[out.size - 1]! + 1 < V.st xs[a]!)
+
+theorem stepCo (V : IntView I) (X : DiffExtra V) (xs ys : Array I) (hx : CanG V xs) (hy : SortG V ys)
+    (out : Array I) (a b : Nat) (ha : a < xs.size) (h : PCo V xs out a) :
+    PCo V xs (stepO xs ys (out, a, b)).1 (stepO xs ys (out, a, b)).2.1 := by
+  obtain ⟨h1, h2⟩ := h
+  have vx := hx.1 a ha
+  have nx : a + 1 < xs.size → V.en xs[a]! + 1 < V.st xs[a + 1]! := fun h => hx.2 a h
+  unfold stepO
+  dsimp only
+  by_cases c1 : Interval.hi ys[b]! < Interval.lo xs[a]!
+  · simp only [c1, ↓reduceIte]
+    exact ⟨h1, h2⟩
+  by_cases c2 : Interval.hi xs[a]! < Interval.lo ys[b]!
+  · simp only [c1, c2, ↓reduceIte]
+    refine ⟨canG_push V out xs[a]! h1 (fun hp => h2 ha hp) vx, fun ha' _ => ?_⟩
+    rw [push_last out xs[a]!]
+    exact nx ha'
+  · simp only [c1, c2, ↓reduceIte]
+    have h0 : PCi V xs a (out, b, xs[a]!, false) := by
+      simp only [PCi]
+      exact ⟨h1, fun hp => h2 ha hp, ⟨vx, Nat.le_refl _⟩, fun ha' hp => by have := h2 ha hp; have := nx ha'; omega⟩
+    obtain ⟨t', hl, c1', c2', ⟨c3, c4⟩, c5⟩ := runIn_C V X xs ys hx hy a ha out b h0
+    rw [hl]
+    by_cases hlost : t'.2.2.2 = false
+    · simp only [hlost, ↓reduceIte]
+      refine ⟨canG_push V t'.1 t'.2.2.1 c1' c2' c3, fun ha' _ => ?_⟩
+      rw [push_last]
+      have := nx ha'
+      omega
+    · simp only [hlost]
+      exact ⟨c1', fun ha' hp => c5 ha' hp⟩
+
+theorem ite_pos' {α : Type} {c : Prop} [Decidable c] {t e : α} (h : c) : (if c then t else e) = t := by simp [h]
+theorem ite_neg' {α : Type} {c : Prop} [Decidable c] {t e : α} (h : ¬ c) : (if c then t else e) = e := by simp [h]
+
+theorem size_append_extract (out xs : Array I) (a : Nat) : (out ++ xs.extract a xs.size).size = out.size + (xs.size - a) := by
+  simp
+
+theorem append_extract_get (out xs : Array I) (a k : Nat) (hk : k < out.size + (xs.size - a)) :
+    (out ++ xs.extract a xs.size)[k]! = if k < out.size then out[k]! else xs[a + (k - out.size)]! := by
+  have hk' : k < (out ++ xs.extract a xs.size).size := by rw [size_append_extract]; exact hk
+  rw [getB _ _ hk']
+  by_cases h : k < out.size
+  · rw [ite_pos' h, Array.getElem_append_left h, getB _ _ h]
+  · rw [ite_neg' h, Array.getElem_append_right (by omega)]
+    simp only [Array.getElem_extract]
+    rw [getB]
+
+theorem memArr_append_extract (V : IntView I) (out xs : Array I) (a x : Nat) :
+    MemArr V (out ++ xs.extract a xs.size) x ↔ MemArr V out x ∨ MemFrom V xs a x := by
+  unfold MemArr MemFrom
+  constructor
+  · rintro ⟨k, hk, h⟩
+    rw [size_append_extract] at hk
+    rw [append_extract_get out xs a k hk] at h
+    by_cases hlt : k < out.size
+    · rw [ite_pos' hlt] at h; exact Or.inl ⟨k, hlt, h⟩
+    · rw [ite_neg' hlt] at h; exact Or.inr ⟨a + (k - out.size), by omega, by omega, h⟩
+  · rintro (⟨k, hk, h⟩ | ⟨k, h1, h2, h3⟩)
+    · refine ⟨k, by rw [size_append_extract]; omega, ?_⟩
+      rw [append_extract_get out xs a k (by omega), ite_pos' hk]; exact h
+    · refine ⟨out.size + (k - a), by rw [size_append_extract]; omega, ?_⟩
+      rw [append_extract_get out xs a _ (by omega), ite_neg' (by omega)]
+      have : a + (out.size + (k - a) - out.size) = k := by omega
+      rw [this]; exact h3
+
+theorem canG_append_extract (V : IntView I) (out xs : Array I) (a : Nat) (h1 : CanG V out) (h2 : CanG V xs)
+    (h3 : a < xs.size → 0 < out.size → V.en out[out.size - 1]! + 1 < V.st xs[a]!) :
+    CanG V (out ++ xs.extract a xs.size) := by
+  constructor
+  · intro k hk
+    rw [size_append_extract] at hk
+    rw [append_extract_get out xs a k hk]
+    by_cases hlt : k < out.size
+    · rw [ite_pos' hlt]; exact h1.1 k hlt
+    · rw [ite_neg' hlt]; exact h2.1 _ (by omega)
+  · intro k hk
+    rw [size_append_extract] at hk
+    rw [append_extract_get out xs a k (by omega), append_extract_get out xs a (k + 1) hk]
+    by_cases hlt : k + 1 < out.size
+    · rw [ite_pos' (by omega), ite_pos' hlt]; exact h1.2 k hlt
+    · by_cases heq : k + 1 = out.size
+      · rw [ite_pos' (by omega), ite_neg' hlt]
+        have e : out.size - 1 = k := by omega
+        have := h3 (by omega) (by omega)
+        rw [e] at this
+        have e2 : a + (k + 1 - out.size) = a := by omega
+        rw [e2]; exact this
+      · rw [ite_neg' (by omega), ite_neg' hlt]
+        have e2 : a + (k + 1 - out.size) = a + (k - out.size) + 1 := by omega
+        rw [e2]; exact h2.2 _ (by omega)
+
+/-- `difference` of two non-empty sets: the loop's result, for any invariant `P` its rounds keep and the start meets. -/
+theorem diff_loop (self other : IntervalSet I) (h1 : ¬ self.ranges.isEmpty = true)
+    (h2 : ¬ other.ranges.isEmpty = true) (P : Array I → Nat → Nat → Prop)
+    (hP : ∀ out a b, a < self.ranges.size → b < other.ranges.size → P out a b →
+      P (stepO self.ranges other.ranges (out, a, b)).1 (stepO self.ranges other.ranges (out, a, b)).2.1
+        (stepO self.ranges other.ranges (out, a, b)).2.2)
+    (h0 : P #[] 0 0) :
+    ∃ out a b, (self.difference other).ranges = out ++ self.ranges.extract a self.ranges.size ∧ P out a b ∧
+      (self.ranges.size ≤ a ∨ other.ranges.size ≤ b) := by
+  have ha : 0 < self.ranges.size := by simpa [Array.isEmpty, Nat.pos_iff_ne_zero] using h1
+  have hb : 0 < other.ranges.size := by simpa [Array.isEmpty, Nat.pos_iff_ne_zero] using h2
+  obtain ⟨out, a, b, hl, hp, he⟩ := loopO_gen self.ranges other.ranges P hP (self.ranges.size + other.ranges.size) 0
+    #[] 0 0 (by omega) h0
+  refine ⟨out, a, b, ?_, hp, he⟩
+  simp only [IntervalSet.difference, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, Nat.add_sub_cancel,
+    Nat.div_one]
+  simp [Id.run, h1, h2]
+  erw [hl]
+  rfl
+
+/-- The members of `difference`, for sorted inputs: those of `a` that are not in `b` (among the values of `D`). -/
+theorem diff_mem_gen (V : IntView I) (X : DiffExtra V) (a b : IntervalSet I) (ha : SortG V a.ranges)
+    (hb : SortG V b.ranges) (x : Nat) (hx : X.D x) :
+    MemArr V (a.difference b).ranges x ↔ MemArr V a.ranges x ∧ ¬ MemArr V b.ranges x := by
+  by_cases e1 : a.ranges.isEmpty = true
+  · have h0 : a.ranges.size = 0 := by simpa [Array.isEmpty] using e1
+    have : (a.difference b) = a := by simp [IntervalSet.difference, Id.run, e1]; rfl
+    rw [this]
+    have hn : ¬ MemArr V a.ranges x := by unfold MemArr; rintro ⟨k, hk, _⟩; omega
+    exact ⟨fun h => absurd h hn, fun h => absurd h.1 hn⟩
+  by_cases e2 : b.ranges.isEmpty = true
+  · have h0 : b.ranges.size = 0 := by simpa [Array.isEmpty] using e2
+    have : (a.difference b) = a := by simp [IntervalSet.difference, Id.run, e2]; rfl
+    rw [this]
+    have hn : ¬ MemArr V b.ranges x := by unfold MemArr; rintro ⟨k, hk, _⟩; omega
+    exact ⟨fun h => ⟨h, hn⟩, fun h => h.1⟩
+  obtain ⟨out, a', b', hr, hp, he⟩ := diff_loop a b e1 e2 (PMo V X a.ranges b.ranges)
+    (fun o p q hp hq hP => stepMo V X a.ranges b.ranges ha hb o p q hp hq hP)
+    ⟨fun x _ => by
+      have hz : ¬ MemArr V #[] x := by unfold MemArr; rintro ⟨k, hk, _⟩; simp at hk
+      rw [memFrom_zero]
+      exact ⟨fun h => h.resolve_left hz, fun h => Or.inr h⟩, fun _ k hk => by omega⟩
+  rw [hr, memArr_append_extract]
+  have key := hp.1 x hx
+  have hno : MemFrom V a.ranges a' x → ¬ MemArr V b.ranges x := by
+    intro hm hy
+    rcases he with he | he
+    · obtain ⟨k, h1, h2, _⟩ := hm; omega
+    · obtain ⟨k, h1, h2, h3, h4⟩ := hm
+      obtain ⟨j, hj, j1, j2⟩ := hy
+      have := hp.2 (by omega) j (by omega)
+      have : V.st a.ranges[a']! ≤ V.st a.ranges[k]! := by
+        rcases Nat.eq_or_lt_of_le h1 with rfl | hlt
+        · exact Nat.le_refl _
+        · have := sortG_lt V a.ranges ha a' k hlt h2
+          have := ha.1 a' (by omega)
+          omega
+      omega
+  constructor
+  · intro h
+    apply key.mp
+    rcases h with h | h
+    · exact Or.inl h
+    · exact Or.inr ⟨h, hno h⟩
+  · intro h
+    rcases key.mpr h with h | h
+    · exact Or.inl h
+    · exact Or.inr h.1
+
+/-- The shape of `difference`, for canonical inputs: canonical. -/
+theorem diff_canon_gen (V : IntView I) (X : DiffExtra V) (a b : IntervalSet I) (ha : CanG V a.ranges)
+    (hb : CanG V b.ranges) : CanG V (a.difference b).ranges := by
+  by_cases e1 : a.ranges.isEmpty = true
+  · have : (a.difference b) = a := by simp [IntervalSet.difference, Id.run, e1]; rfl
+    rw [this]; exact ha
+  by_cases e2 : b.ranges.isEmpty = true
+  · have : (a.difference b) = a := by simp [IntervalSet.difference, Id.run, e2]; rfl
+    rw [this]; exact ha
+  obtain ⟨out, a', b', hr, hp, he⟩ := diff_loop a b e1 e2 (fun o p _ => PCo V a.ranges o p)
+    (fun o p q hp hq hP => stepCo V X a.ranges b.ranges ha (canG_sortG V _ hb) o p q hp hP)
+    ⟨⟨fun k hk => by simp at hk, fun k hk => by simp at hk⟩, fun _ hp => by simp at hp⟩
+  rw [hr]
+  exact canG_append_extract V out a.ranges a' hp.1 ha hp.2
+
+end DifferenceProof
+
+/-! #### Bytes -/
+
+theorem sub1_toNat (s : UInt8) (h : 0 < s.toNat) : (s - 1).toNat = s.toNat - 1 := by
+  rw [UInt8.toNat_sub_of_le _ _ (by rw [UInt8.le_iff_toNat_le]; simp; omega)]; simp
+
+theorem add1_toNat (e : UInt8) (h : e.toNat < 255) : (e + 1).toNat = e.toNat + 1 := by
+  rw [UInt8.toNat_add]; simp; omega
+
+theorem diffspec_B (a b : ClassBytesRange) (ha : a.start.toNat ≤ a.end.toNat) (hb : b.start.toNat ≤ b.end.toNat)
+    (hi : max a.start.toNat b.start.toNat ≤ min a.end.toNat b.end.toNat) :
+    (Interval.difference a b = (none, none) ∧ b.start.toNat ≤ a.start.toNat ∧ a.end.toNat ≤ b.end.toNat) ∨
+    (∃ r : ClassBytesRange, Interval.difference a b = (some r, none) ∧ a.start.toNat < b.start.toNat ∧
+      a.end.toNat ≤ b.end.toNat ∧ r.start.toNat = a.start.toNat ∧ r.start.toNat ≤ r.end.toNat ∧
+      r.end.toNat < b.start.toNat ∧ ∀ x, True → x < b.start.toNat → x ≤ r.end.toNat) ∨
+    (∃ r : ClassBytesRange, Interval.difference a b = (some r, none) ∧ b.start.toNat ≤ a.start.toNat ∧
+      b.end.toNat < a.end.toNat ∧ r.end.toNat = a.end.toNat ∧ r.start.toNat ≤ r.end.toNat ∧
+      b.end.toNat < r.start.toNat ∧ ∀ x, True → b.end.toNat < x → r.start.toNat ≤ x) ∨
+    (∃ r1 r2 : ClassBytesRange, Interval.difference a b = (some r1, some r2) ∧ a.start.toNat < b.start.toNat ∧
+      b.end.toNat < a.end.toNat ∧ r1.start.toNat = a.start.toNat ∧ r1.start.toNat ≤ r1.end.toNat ∧
+      r1.end.toNat < b.start.toNat ∧ (∀ x, True → x < b.start.toNat → x ≤ r1.end.toNat) ∧
+      r2.end.toNat = a.end.toNat ∧ r2.start.toNat ≤ r2.end.toNat ∧ b.end.toNat < r2.start.toNat ∧
+      ∀ x, True → b.end.toNat < x → r2.start.toNat ≤ x) := by
+  have e1 := a.end.toNat_lt
+  by_cases c1 : a.start.toNat < b.start.toNat <;> by_cases c2 : b.end.toNat < a.end.toNat
+  · right; right; right
+    have hn1 := sub1_toNat b.start (by omega)
+    have hn2 := add1_toNat b.end (by omega)
+    refine ⟨⟨a.start, b.start - 1⟩, ⟨b.end + 1, a.end⟩, difference_B_both a b c1 c2 hb, c1, c2, rfl, ?_, ?_,
+      fun x _ hx => ?_, rfl, ?_, ?_, fun x _ hx => ?_⟩
+    all_goals dsimp only
+    all_goals first | omega | (rw [hn1]; omega) | (rw [hn2]; omega)
+  · right; left
+    have hn1 := sub1_toNat b.start (by omega)
+    refine ⟨⟨a.start, b.start - 1⟩, difference_B_lower a b c1 (by omega) (by omega), c1, by omega, rfl, ?_, ?_,
+      fun x _ hx => ?_⟩
+    all_goals dsimp only
+    all_goals first | omega | (rw [hn1]; omega)
+  · right; right; left
+    have hn2 := add1_toNat b.end (by omega)
+    refine ⟨⟨b.end + 1, a.end⟩, difference_B_upper a b (by omega) c2 (by omega), by omega, c2, rfl, ?_, ?_,
+      fun x _ hx => ?_⟩
+    all_goals dsimp only
+    all_goals first | omega | (rw [hn2]; omega)
+  · left
+    exact ⟨difference_B_subset a b (by omega) (by omega) ha, by omega, by omega⟩
+
+/-- Bytes: every value of `UInt8` exists, so `D` holds of every natural. -/
+def dviewB : DiffExtra iviewB where
+  D := fun _ => True
+  D_en := fun _ => trivial
+  hl_lt a b := by
+    show _ ↔ a.end.toNat < b.start.toNat
+    simp only [hi_B, lo_B, UInt32.lt_iff_toNat_lt, UInt8.toNat_toUInt32]
+  empty_iff := isIntersectionEmpty_B
+  diff_spec := diffspec_B
+
+theorem memB_difference (a b : IntervalSet ClassBytesRange) (ha : SortedB a.ranges) (hb : SortedB b.ranges) (x : UInt8) :
+    MemB (a.difference b).ranges x ↔ MemB a.ranges x ∧ ¬ MemB b.ranges x := by
+  rw [← memArr_B, ← memArr_B, ← memArr_B]
+  exact diff_mem_gen iviewB dviewB a b (sortG_B _ ha) (sortG_B _ hb) _ trivial
+
+/-- info: 'Leangrep.RegexSyntax.Hir.memB_difference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms memB_difference
+
+theorem canonB_difference (a b : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (hb : CanonB b.ranges) :
+    CanonB (a.difference b).ranges :=
+  canonB_of_canG _ (diff_canon_gen iviewB dviewB a b (canG_B _ ha) (canG_B _ hb))
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonB_difference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonB_difference
+
+/-! #### Scalar values -/
+
+theorem isIntersectionEmpty_U (a b : ClassUnicodeRange) :
+    Interval.isIntersectionEmpty a b = true ↔
+      min a.end.toNat b.end.toNat < max a.start.toNat b.start.toNat := by
+  have e : ∀ c : Char, c.val.toNat = c.toNat := fun _ => rfl
+  simp only [Interval.isIntersectionEmpty, lo_U, hi_U, max, min, UInt32.le_iff_toNat_le, UInt32.lt_iff_toNat_lt,
+    decide_eq_true_eq, gt_iff_lt, e]
+  by_cases h1 : a.start.toNat ≤ b.start.toNat <;> by_cases h2 : a.end.toNat ≤ b.end.toNat <;>
+    simp [h1, h2] <;> omega
+
+theorem diffspec_U (a b : ClassUnicodeRange) (ha : a.start.toNat ≤ a.end.toNat) (hb : b.start.toNat ≤ b.end.toNat)
+    (hi : max a.start.toNat b.start.toNat ≤ min a.end.toNat b.end.toNat) :
+    (Interval.difference a b = (none, none) ∧ b.start.toNat ≤ a.start.toNat ∧ a.end.toNat ≤ b.end.toNat) ∨
+    (∃ r : ClassUnicodeRange, Interval.difference a b = (some r, none) ∧ a.start.toNat < b.start.toNat ∧
+      a.end.toNat ≤ b.end.toNat ∧ r.start.toNat = a.start.toNat ∧ r.start.toNat ≤ r.end.toNat ∧
+      r.end.toNat < b.start.toNat ∧ ∀ x, ValidN x → x < b.start.toNat → x ≤ r.end.toNat) ∨
+    (∃ r : ClassUnicodeRange, Interval.difference a b = (some r, none) ∧ b.start.toNat ≤ a.start.toNat ∧
+      b.end.toNat < a.end.toNat ∧ r.end.toNat = a.end.toNat ∧ r.start.toNat ≤ r.end.toNat ∧
+      b.end.toNat < r.start.toNat ∧ ∀ x, ValidN x → b.end.toNat < x → r.start.toNat ≤ x) ∨
+    (∃ r1 r2 : ClassUnicodeRange, Interval.difference a b = (some r1, some r2) ∧ a.start.toNat < b.start.toNat ∧
+      b.end.toNat < a.end.toNat ∧ r1.start.toNat = a.start.toNat ∧ r1.start.toNat ≤ r1.end.toNat ∧
+      r1.end.toNat < b.start.toNat ∧ (∀ x, ValidN x → x < b.start.toNat → x ≤ r1.end.toNat) ∧
+      r2.end.toNat = a.end.toNat ∧ r2.start.toNat ≤ r2.end.toNat ∧ b.end.toNat < r2.start.toNat ∧
+      ∀ x, ValidN x → b.end.toNat < x → r2.start.toNat ≤ x) := by
+  have e : ∀ c : Char, c.val.toNat = c.toNat := fun _ => rfl
+  have va := char_valid a.start
+  have vb := char_valid b.start
+  have wa := char_valid a.end
+  have wb := char_valid b.end
+  have s2 : ¬ Interval.isIntersectionEmpty a b = true := by
+    rw [isIntersectionEmpty_U]; omega
+  by_cases c1 : a.start.toNat < b.start.toNat <;> by_cases c2 : b.end.toNat < a.end.toNat
+  · -- both pieces
+    right; right; right
+    have s1 : ¬ Interval.isSubset a b = true := by
+      simp [Interval.isSubset, lo_U, hi_U, UInt32.le_iff_toNat_le, e]; omega
+    have hL := ite_nat _ _ _ _ (decU_toNat b.start (by omega))
+    have hU := ite_nat _ _ _ _ (incU_toNat b.end (by omega))
+    have eL : (Interval.create a.start (Bound.decrement b.start) : ClassUnicodeRange) =
+        ⟨a.start, Bound.decrement b.start⟩ := by
+      rw [create_U, ite_pos']; rw [char_le_iff]; omega
+    have eU : (Interval.create (Bound.increment b.end) a.end : ClassUnicodeRange) =
+        ⟨Bound.increment b.end, a.end⟩ := by
+      rw [create_U, ite_pos']; rw [char_le_iff]; omega
+    have c3 : b.start.val > a.start.val := by
+      rw [gt_iff_lt, UInt32.lt_iff_toNat_lt, e, e]; exact c1
+    have c4 : b.end.val < a.end.val := by
+      rw [UInt32.lt_iff_toNat_lt, e, e]; exact c2
+    refine ⟨⟨a.start, Bound.decrement b.start⟩, ⟨Bound.increment b.end, a.end⟩, ?_, c1, c2, rfl, ?_, ?_,
+      fun x hx hxb => ?_, rfl, ?_, ?_, fun x hx hxb => ?_⟩
+    · simp only [Interval.difference, s1, s2, Bool.false_eq_true, ↓reduceIte, lo_U, hi_U, lower_U, upper_U, eL, eU]
+      simp [c3, c4]
+    all_goals dsimp only
+    all_goals unfold ValidN at *
+    all_goals omega
+  · -- lower piece
+    right; left
+    have s1 : ¬ Interval.isSubset a b = true := by
+      simp [Interval.isSubset, lo_U, hi_U, UInt32.le_iff_toNat_le, e]; omega
+    have hL := ite_nat _ _ _ _ (decU_toNat b.start (by omega))
+    have eL : (Interval.create a.start (Bound.decrement b.start) : ClassUnicodeRange) =
+        ⟨a.start, Bound.decrement b.start⟩ := by
+      rw [create_U, ite_pos']; rw [char_le_iff]; omega
+    have c3 : b.start.val > a.start.val := by
+      rw [gt_iff_lt, UInt32.lt_iff_toNat_lt, e, e]; exact c1
+    have c4 : ¬ b.end.val < a.end.val := by
+      rw [UInt32.lt_iff_toNat_lt, e, e]; omega
+    refine ⟨⟨a.start, Bound.decrement b.start⟩, ?_, c1, by omega, rfl, ?_, ?_, fun x hx hxb => ?_⟩
+    · simp only [Interval.difference, s1, s2, Bool.false_eq_true, ↓reduceIte, lo_U, hi_U, lower_U, upper_U, eL]
+      simp [c3, c4]
+    all_goals dsimp only
+    all_goals unfold ValidN at *
+    all_goals omega
+  · -- upper piece
+    right; right; left
+    have s1 : ¬ Interval.isSubset a b = true := by
+      simp [Interval.isSubset, lo_U, hi_U, UInt32.le_iff_toNat_le, e]; omega
+    have hU := ite_nat _ _ _ _ (incU_toNat b.end (by omega))
+    have eU : (Interval.create (Bound.increment b.end) a.end : ClassUnicodeRange) =
+        ⟨Bound.increment b.end, a.end⟩ := by
+      rw [create_U, ite_pos']; rw [char_le_iff]; omega
+    have c3 : ¬ b.start.val > a.start.val := by
+      rw [gt_iff_lt, UInt32.lt_iff_toNat_lt, e, e]; omega
+    have c4 : b.end.val < a.end.val := by
+      rw [UInt32.lt_iff_toNat_lt, e, e]; exact c2
+    refine ⟨⟨Bound.increment b.end, a.end⟩, ?_, by omega, c2, rfl, ?_, ?_, fun x hx hxb => ?_⟩
+    · simp only [Interval.difference, s1, s2, Bool.false_eq_true, ↓reduceIte, lo_U, hi_U, lower_U, upper_U, eU]
+      simp [c3, c4]
+    all_goals dsimp only
+    all_goals unfold ValidN at *
+    all_goals omega
+  · -- subset
+    left
+    have s1 : Interval.isSubset a b = true := by
+      simp [Interval.isSubset, lo_U, hi_U, UInt32.le_iff_toNat_le, e]; omega
+    exact ⟨by simp [Interval.difference, s1], by omega, by omega⟩
+
+/-- Scalar values: `D` is the set of values that exist (below `D800` or from `E000` up to `10FFFF`). -/
+def dviewU : DiffExtra iviewU where
+  D := ValidN
+  D_en := fun r => char_valid r.end
+  hl_lt a b := by
+    show _ ↔ a.end.toNat < b.start.toNat
+    rw [hi_U, lo_U, UInt32.lt_iff_toNat_lt]; rfl
+  empty_iff := isIntersectionEmpty_U
+  diff_spec := diffspec_U
+
+theorem memU_difference (a b : IntervalSet ClassUnicodeRange) (ha : SortedU a.ranges) (hb : SortedU b.ranges) (x : Char) :
+    MemU (a.difference b).ranges x ↔ MemU a.ranges x ∧ ¬ MemU b.ranges x := by
+  rw [← memArr_U, ← memArr_U, ← memArr_U]
+  exact diff_mem_gen iviewU dviewU a b (sortG_U _ ha) (sortG_U _ hb) _ (char_valid x)
+
+/-- info: 'Leangrep.RegexSyntax.Hir.memU_difference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms memU_difference
+
+theorem canonU_difference (a b : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (hb : CanonU b.ranges) :
+    CanonU (a.difference b).ranges :=
+  canonU_of_canG _ (diff_canon_gen iviewU dviewU a b (canG_U _ ha) (canG_U _ hb))
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonU_difference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonU_difference
 
 end Leangrep.RegexSyntax.Hir
