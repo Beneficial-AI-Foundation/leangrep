@@ -192,6 +192,7 @@ theorem modify_get! {α : Type} [Inhabited α] (xs : Array α) (f : α → α) (
   have h2 : b < (xs.modify j f).size := by rw [Array.size_modify]; exact hb
   rw [getElem!_pos (xs.modify j f) b h2, Array.getElem_modify, getElem!_pos xs b hb]
 
+/-- The invariant of the fold, by induction on `n` (`List.range'_concat`, `List.foldl_append`). -/
 theorem bucketsOf_spec (patterns : Array ByteArray) (key : ByteArray → UInt64) :
     ∀ n, n ≤ patterns.size →
       (bucketsOf patterns key n).size = numBuckets ∧
