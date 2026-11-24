@@ -10348,3 +10348,24 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   No case is more than 8% slower (the largest, `one_miss`, is 1 ms of 17, at the clock's resolution), so no paired batches were run.
 - Stubs: none. Performance notes: unchanged. PLAN.md: P13.28 `[x]`. PORT_MAP.md: the `packedpair/` row notes `Prefilter.find` total.
 - Next: **P13.29** (`Pair.new_lt`, `fallback_wf`, `Finder.new_find_le_of_occurs`). Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
+
+## Session 179: P13.29 the packed-pair's pair and its prefilter are well formed; the assembled soundness
+
+- **Run first (rule 3):** nothing to add; `lake test -- memchr` machinery of P13.28 runs all three statements. The full `lake test` printed
+  `packed-pair: finder-built 600 prefilters, find_le_of_occurs 14910 comparisons (2104682 vacuous), 0 mismatches, 0 violations of the byte and index facts; arbitrary pairs 600 prefilters, 17384 comparisons (2190688 vacuous), 0 mismatches; Pair.new_lt 3000 needles (2980 with a pair, 438 longer than 255), 0 violations`
+  and `memchr: 193549 passed, 0 failed, 0 skipped`, before the proofs were committed.
+- **Proved** (`LeangrepProofs/Memchr.lean`, after `Prefilter.find_le_of_occurs`; statements pasted from PLAN.md; no port change, no `private` needed):
+  `Pair.new_lt` (guard `[propext, Classical.choice, Quot.sound]`), `Prefilter.fallback_wf` (guard as Lean printed: `[propext]`, a subset of the allowed set),
+  `Finder.new_find_le_of_occurs` (guard `[propext, Classical.choice, Quot.sound]`). One helper, `forIn_id_invariant` (a `forIn` over a list in `Id` whose body
+  always yields keeps any invariant `P`: induction on the list, `List.forIn_cons`). `Pair.new_lt`: `unfold Pair.new`, `simp only [Std.Legacy.Range.forIn_eq_forIn_range',
+  Std.Legacy.Range.size, bind_pure_comp]` (no `forIn_pure_yield_eq_foldl`, as session 173 found), a `key` fact for the loop from any start state with both indices
+  `< needle.size` (the loop variable is in `List.range' 2 _`, so `< min needle.size 255 ≤ needle.size`; `split` on the two `if`s), then `split at h` on the
+  `needle.size ≤ 1` test and the swap test, and `Option.some.inj`. `fallback_wf`: `unfold`, `dsimp only` (the two `have`s), `split`, `Option.some.inj`.
+  `Finder.new_find_le_of_occurs`: `unfold Finder.new`, two `split`s discard `.empty` and `.oneByte` by constructor mismatch, `injection hk` gives the prefilter,
+  `Option.bind_eq_some_iff` gives `pair`, then the three lemmas. Module doc comment updated. No `hsz` needed beyond what `find_le_of_occurs` takes.
+- **The four commands:** `lake build`: `Build completed successfully (428 jobs).` (known `hj` warning only). `lake test`: 74 suite lines, summed
+  732,295 passed, 0 failed, 25,968 skipped (unchanged); `memchr: 193549 passed, 0 failed, 0 skipped`. `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`. Binary sha256 unchanged
+  (`69fbcfc9972190a19a2e350c1098c44257350a6601bf1df866ffc549abe16e98`); nothing under `Leangrep/` changed, so no benchmark.
+- Stubs: none. Performance notes: unchanged. PLAN.md: P13.29 `[x]` (no split). PORT_MAP.md: no change (no port code).
+- Next: P13.26 and P13.27 wait for Q-27, P13.12 for Q-21. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.

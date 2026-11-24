@@ -20,6 +20,11 @@ PLAN.md P13.28: `Prefilter.find_le_of_occurs` (namespace `Leangrep.Memchr.memmem
 packed-pair prefilter inside Two-Way returns a candidate in `[pos, p]` whenever the needle occurs
 at `p` and the pair is well formed (`hpf`); the proof is an induction on `stop - i` over
 `Prefilter.find.go`, from `memchr_eq_some_iff` and `memchr_eq_none_iff`.
+
+PLAN.md P13.29: the prefilters `Finder.new` builds are well formed, so the statement applies to them.
+`Pair.new_lt` (the loop of `Pair.new` keeps both indices below `needle.size`, by `forIn_id_invariant`, an
+induction on the list), `Prefilter.fallback_wf` (by unfolding), and `Finder.new_find_le_of_occurs`
+(`find_le_of_occurs` for every prefilter of a `Finder.new` two-way kind).
 -/
 
 namespace Leangrep.Memchr
@@ -407,5 +412,99 @@ theorem Prefilter.find_le_of_occurs (pf : Prefilter) (needle hay : ByteArray) (p
 /-- info: 'Leangrep.Memchr.memmem.Prefilter.find_le_of_occurs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Prefilter.find_le_of_occurs
+
+/-- An invariant `P` of a `forIn` over a list in `Id` whose body always yields: if every step from a
+state satisfying `P` yields a state satisfying `P`, the result satisfies `P`. (The loop of `Pair.new` is
+not a fold: its `if` is outside the `pure`.) -/
+theorem forIn_id_invariant {α : Type} (P : α → Prop) (f : Nat → α → Id (ForInStep α)) (l : List Nat)
+    (hf : ∀ i ∈ l, ∀ s, P s → ∃ s', f i s = pure (ForInStep.yield s') ∧ P s') (s : α) (hs : P s) :
+    P (forIn l s f : Id α) := by
+  induction l generalizing s with
+  | nil => exact hs
+  | cons a l ih =>
+    obtain ⟨s', he, hp⟩ := hf a (List.mem_cons_self ..) s hs
+    rw [List.forIn_cons, he]
+    exact ih (fun i hi => hf i (List.mem_cons_of_mem _ hi)) s' hp
+
+theorem Pair.new_lt (needle : ByteArray) (pair : Pair) (h : Pair.new needle = some pair) :
+    pair.index1 < needle.size ∧ pair.index2 < needle.size := by
+  unfold Pair.new at h
+  simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, bind_pure_comp] at h
+  have key : ∀ (s0 : UInt8 × Nat × UInt8 × Nat), s0.2.1 < needle.size → s0.2.2.2 < needle.size →
+      (fun s : UInt8 × Nat × UInt8 × Nat => s.2.1 < needle.size ∧ s.2.2.2 < needle.size)
+      (forIn (List.range' 2 ((min needle.size 255 - 2 + 1 - 1) / 1)) s0
+        fun i (__s : UInt8 × Nat × UInt8 × Nat) =>
+          if rank needle[i]! < rank __s.fst then
+            pure (ForInStep.yield (needle[i]!, i, __s.fst, __s.snd.fst))
+          else
+            if (needle[i]! != __s.fst && decide (rank needle[i]! < rank __s.snd.snd.fst)) = true then
+              pure (ForInStep.yield (__s.fst, __s.snd.fst, needle[i]!, i))
+            else pure (ForInStep.yield (__s.fst, __s.snd.fst, __s.snd.snd.fst, __s.snd.snd.snd)) :
+        Id _) := by
+    intro s0 h1 h2
+    refine forIn_id_invariant
+      (fun s : UInt8 × Nat × UInt8 × Nat => s.2.1 < needle.size ∧ s.2.2.2 < needle.size) _ _ ?_ s0
+      ⟨h1, h2⟩
+    intro i hi s hs
+    have hi' := List.mem_range'.mp hi
+    have : i < needle.size := by omega
+    split
+    · exact ⟨_, rfl, this, hs.1⟩
+    · split
+      · exact ⟨_, rfl, hs.1, this⟩
+      · exact ⟨_, rfl, hs⟩
+  split at h
+  · simp at h
+  · have h2 : 1 < needle.size := by omega
+    have h0 : 0 < needle.size := by omega
+    split at h
+    · have := key (needle[1]!, 1, needle[0]!, 0) h2 h0
+      cases (Option.some.inj h)
+      exact this
+    · have := key (needle[0]!, 0, needle[1]!, 1) h0 h2
+      cases (Option.some.inj h)
+      exact this
+
+/-- info: 'Leangrep.Memchr.memmem.Pair.new_lt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pair.new_lt
+
+theorem Prefilter.fallback_wf (pair : Pair) (needle : ByteArray) (pf : Prefilter)
+    (h : Prefilter.fallback pair needle = some pf)
+    (h1 : pair.index1 < needle.size) (h2 : pair.index2 < needle.size) :
+    pf.index1 < needle.size ∧ pf.index2 < needle.size ∧
+      pf.byte1 = needle[pf.index1]! ∧ pf.byte2 = needle[pf.index2]! := by
+  unfold Prefilter.fallback at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · cases (Option.some.inj h)
+    exact ⟨h1, h2, rfl, rfl⟩
+
+/-- info: 'Leangrep.Memchr.memmem.Prefilter.fallback_wf' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Prefilter.fallback_wf
+
+theorem Finder.new_find_le_of_occurs (needle : ByteArray) (tw : TwoWay) (pf : Prefilter)
+    (hk : (Finder.new needle).kind = .twoWay tw (some pf)) (hay : ByteArray) (pos stop p : Nat)
+    (hsz : hay.size < USize.size) (hstop : stop ≤ hay.size)
+    (hocc : pos ≤ p ∧ p + needle.size ≤ stop ∧ ∀ j, j < needle.size → hay[p + j]! = needle[j]!) :
+    ∃ c, pf.find hay pos stop = some c ∧ pos ≤ c ∧ c ≤ p := by
+  unfold Finder.new at hk
+  dsimp only at hk
+  split at hk
+  · cases hk
+  · split at hk
+    · cases hk
+    · have hpre : (Pair.new needle).bind (Prefilter.fallback · needle) = some pf := by
+        injection hk with _ h
+      obtain ⟨pair, hp, hf⟩ := Option.bind_eq_some_iff.mp hpre
+      obtain ⟨h1, h2⟩ := Pair.new_lt needle pair hp
+      exact Prefilter.find_le_of_occurs pf needle hay pos stop p
+        (Prefilter.fallback_wf pair needle pf hf h1 h2) hsz hstop hocc
+
+/-- info: 'Leangrep.Memchr.memmem.Finder.new_find_le_of_occurs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Finder.new_find_le_of_occurs
 
 end Leangrep.Memchr.memmem

@@ -7634,7 +7634,7 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
   check is in suite `memchr` and passes before and after the port change (3 checks more); the four commands pass;
   the benchmark gate holds, with both runs recorded in PROGRESS.md.
 
-### P13.29 `[ ]` The packed-pair's pair and its prefilter are well formed; the assembled soundness
+### P13.29 `[x]` The packed-pair's pair and its prefilter are well formed; the assembled soundness
 - Depends on: P13.28.
 - `find_le_of_occurs` (P13.28) takes `hpf`: the two indices are inside the needle and the two bytes are the needle's
   at those indices. `Finder.new` builds its prefilter from `Pair.new needle` (`Pair.new` finds the two rarest bytes in
