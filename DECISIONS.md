@@ -1518,6 +1518,48 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     tasks after it, because their statements elaborate but have not been run against the code;
     (4) Two-Way's correctness, the lazy DFA against the PikeVM, the glob translator and the block
     sink are not planned (PLAN.md says why).
+- **A-25 (PR-15; Q-23, Q-24, Q-25; session 159, after the roadmap was shown).** In the user's
+  words, one line for each question: "Q-23 - keep the negation"; "Q-24 - we may use bv_decide
+  for now, but lets make sure to add a step later to remove it and prove by hand"; "Q-25 - yes,
+  we want it optimized as much as possible as long as it still returns the correct values for
+  any search".
+  - **Q-23.** The port keeps rg's negation of a Unicode class across the surrogate gap
+    (`[^\x{D7FF}\x{E000}]` matches both characters, as in rg 15.2.0: D-010). The theorem is
+    PR-15's `memU_negate`, which states the exception; `testdata/diff/classes.sh` (PLAN.md
+    P13.16) pins the behaviour, so a later "fix" on either side fails a test.
+  - **Q-24.** Phase 13 rule 5 has one exception until P13.21: `bv_decide` in the one module
+    `LeangrepProofs/BitMask.lean`, whose lemmas' own axioms a guard may list. It comes from the
+    toolchain (`Std.Tactic.BVDecide`): no Lake dependency, so D-020 stands. PLAN.md P13.21 is the
+    step the user asked for: every such lemma proved by hand, every guard back to three axioms.
+  - **Q-25.** `GlobSet` gets the three strategies that are not Rust's (a rule 5 deviation,
+    logged where P13.20 says). **What meets the condition "the correct values for any search",
+    and what does not**: each strategy's claim is proved against `Matches`, the meaning of the
+    tokens, before any search uses it (P13.19 stands before P13.20), for every path; `Matches`
+    is run against Rust globset's recorded answers and against the glob's regex (0 differences
+    in 113,560 and in 2,004,288 comparisons of the suite check); the glob set is tested against
+    one regex per glob, and the binary against rg on a case file of rules that hit
+    (`testdata/diff/globsets.sh`, 32 cases). That the glob's regex, run by the regex engine,
+    decides `Matches` is **tested, not proved**: proving it needs a semantics of the regex
+    engine, which Phase 13 does not plan. So the guarantee is a proof up to that tested link.
+  - **My readings, not the user's words.** (1) The three answers accept PR-15 whole: its
+    corrected statements replace those printed in P13.15 and P13.16, and its first milestone
+    is planned. (2) "Optimized as much as possible" is read as the three strategies PR-15
+    proposed and measured, not as leave to add others. One more is in sight and would be a new
+    proposal: a file type's glob, `*.rs` under `literalSeparator`, is `requiredExtension`, so
+    `-t` runs a regex for every file with a listed extension.
+  - Decided while planning, and different from PR-15's text: (1) the strategies read
+    `Pathutil.lastComponent`, not `Candidate.basename`. The prototype used the basename, which
+    is empty for a path ending in `..`, and would have added a difference from the glob's regex
+    that is the port's own; with `lastComponent` the three agree with the regex on every path
+    (0 of 11,096, 13,870 and 45,771 claims, such paths included). (2) The milestone is four
+    tasks in the order semantics, extractors with their lemmas, the extractors' statements,
+    use: nothing is used before it is proved, as P13.6 to P13.8 do for the skip scan. (3) The
+    runnable semantics `matchesB` is one text pasted into the suite and into the proof library,
+    and `scripts/lint.sh` compares the copies, because `Tests` does not import the proofs.
+    (4) File position: P13.17 to P13.20 stand after P13.12 and before P13.13, that is after the
+    two milestones accepted with PR-14 and before its opening tasks. (5) The measured case
+    time replaces PR-15's hypothesis of about 20 ms: `walk_ignore_rules` 3,867 to 49 ms (rg
+    29), the rest being the start-up cost of 200 regexes (PROGRESS.md session 159).
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -1848,7 +1890,7 @@ noise (8%) stops 3 until the cause is known; an accepted cache for glob sets tha
 `partial def`s on a proof's path total and dropping `private` from the helpers a proof must name
 (behaviour unchanged; the benchmark is the check); a scan that is not Rust's; Q-21 and Q-22.
 
-### PR-15 Phase 13's four original candidates: statements run and corrected, a ranking, the first project (2026-11-23, session 159, status: proposed)
+### PR-15 Phase 13's four original candidates: statements run and corrected, a ranking, the first project (2026-11-23, session 159, status: accepted, A-25; planned as PLAN.md P13.17 to P13.21 and the new text of P13.15 and P13.16)
 
 Asked by the user: turn Phase 13's four original candidates (interval sets, UTF-8 sequences, glob
 translation, gitignore matching) into a theorem roadmap: for each, the code and its production
@@ -2273,25 +2315,9 @@ the answer.` Numbering continues from Q-26.
   The goal "match rg where feasible" depends on it for the plain-literal cases: a Lean byte loop
   cannot reach rg's scan speed (`memchr` is 9 of `one_miss`'s 18 ms; rg takes 5). PLAN.md
   P13.12 waits on the answer; no other task does.
-- **Q-23 (PR-15 area 1; D-010).** rg 15.2.0 negates a Unicode class wrongly when one of its ranges
-  ends at U+D7FF and the next starts at U+E000 (`[^\x{D7FF}\x{E000}]` matches both characters),
-  and the port does the same. Keep rg's behaviour, as D-010 has it, and state the theorem with
-  the exception (PR-15's `memU_negate`; recommended), or make negation a true complement and
-  record a divergence from rg? Only the form of `memU_negate` waits on the answer.
-- **Q-24 (Phase 13 rule 5; PR-15 area 2).** `bv_decide` proves the bit-mask facts of the UTF-8
-  proofs in one line each but adds an axiom of its own to every theorem that uses it, which rule
-  5 rejects. Allow that axiom for lemmas about `UInt8`/`UInt32` masks in `LeangrepProofs`, or
-  keep rule 5 and prove them by hand through `%` and `/`? The estimate of PR-15's area 2 (7 to 9
-  sessions) assumes rule 5 stays; nothing else waits on the answer.
-- **Q-25 (rule 5; PR-15 area 3).** May `GlobSet` get three strategies that are not Rust's (a
-  basename prefix, a basename suffix, a literal at the start of a path component confirmed by the
-  glob's regex), each proved against PR-15's `Matches`? They are what brings `walk_ignore_rules`
-  from 3.04 s towards 20 ms (kernel measured: 2,762 to 0.64 ms, same answers). The route that
-  follows Rust, the lazy DFA with a cache kept per glob, was measured too: 2,762 to 313 ms, and
-  it changes an `Api` (the walk must carry the caches). Without the strategies PR-15's first
-  milestone is a correctness result only.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
-Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-22 as A-24.)
+Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-22 as A-24; Q-23, Q-24 and
+Q-25 as A-25.)
 
 ### Proposals
 

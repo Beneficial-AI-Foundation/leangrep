@@ -9539,3 +9539,59 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   `lake env lean sketch/Statements.lean`: no error. Not rerun: `lake test`, `scripts/difftest.sh` (no source changed).
 - Open problems, stubs: as above.
 - Next: **P13.1**; the user's answer to PR-15.
+
+### Session 159, continued: 2026-11-23: the user's answers (A-25); planning P13.17 to P13.21
+
+- The user answered PR-15's three questions: keep rg's negation (Q-23); `bv_decide` for now, with a later step that removes
+  it (Q-24); the three glob strategies, "as long as it still returns the correct values for any search" (Q-25). Recorded
+  verbatim as DECISIONS.md **A-25**, with my readings labelled (PR-15 accepted whole; three strategies, not more) and what
+  meets the user's condition: a proof of each strategy against the meaning of the tokens, up to one tested link (the regex).
+- Did: **PLAN.md**: P13.17 to P13.20 (the glob milestone: the semantics and the literal strategy; three extractors, not used,
+  with their lemmas; the extractors' statements; their use with the gate), after P13.12 and before P13.13. P13.15 and P13.16
+  rewritten with the statements that survived the runs, the two finished gitignore proofs printed, and a case file that pins
+  rg's negation. P13.21 (remove `bv_decide`). Rule 5's exception, the library layout, five proof patterns, the order, the
+  phases table and the dependency paragraph. No file under `Leangrep/`, `Tests/`, `testdata/` or `scripts/` changed: the
+  code of the tasks was built in two scratch worktrees (detached, removed at the end; the patch is kept).
+- **The strategies, built and tested before they were printed** (worktree at `23d281f` plus P13.17, P13.18 and P13.20's
+  text; binary sha256 `31a13abac3421e4d`):
+  - `lake test`: every suite line `0 failed`; summed over the suites' lines 524,986 passed, 0 failed, 13,007 skipped
+    (32 more than this tree, all in `glob`: 1,252 against 1,220). `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0
+    failed`, `difftest: 2794 passed, 0 failed` (2,762 and the 32 cases of `globsets.sh`). `scripts/lint.sh`: `lint: ok`.
+  - The gate (`scripts/bench.sh -n 5 -t 300`, base then new, every case `ok`; the machine was busy, load average 10, so
+    the base is slower than session 157's): `walk_ignore_rules` **3,867 to 49 ms** (rg 29), `walk_ignore_strategies` 25 to
+    22 (10), `walk_ignore_suffix` 25 to 23 (11), `walk_many_roots` 23 to 22 (10), `tree_files` 22 to 19 (10),
+    `tree_files_pipe` 22 to 19 (9), `tree_type` 51 to 48 (13). An earlier run of the same pair: 3,811 to 52. PR-15's
+    "about 20 ms" was a hypothesis from the kernel time; the rest is start-up (200 regexes compiled in `GlobSet.new`; rg
+    itself takes 29 ms here against 10 for the rule sets without a regex).
+  - **The printed text is the tested text.** The tasks were generated from the files that were compiled and run. As a
+    check, a second worktree got P13.17's, P13.18's and P13.20's text applied step by step as the tasks word it: after
+    P13.17, `lake test -- glob` prints the line the task quotes (113560 golden, 2004288 regex, 379432 strategy claims;
+    269 of 8824 on `..`); after P13.18 the extractors' line (5190, 5190, 224900; 0 wrong); after P13.20 `Leangrep/` is
+    identical to the first worktree and the binary has the same sha256. Then every code block was extracted from PLAN.md
+    again: 22 blocks, each equal to its tested file, and the statements among them compile (`plan/extracted/`).
+- **Found while building, and now in the plan:**
+  - **A path ending in `..`.** PR-15's prototype asked the new strategies about `Candidate.basename`, which is empty for
+    such a path; the theorem is about the text after the last `/`. With the basename, `**/.*` would not match `a/..`
+    where its regex does: a difference of the port's own making. The strategies read a new `Pathutil.lastComponent` and
+    agree with the regex on every path (run keyed on each extractor, `..` paths included: 0 of 11,096, 13,870, 45,771;
+    a set of only such globs: 0 of 1,387 paths; suite: `tokenStrategyTests`, with at least 200 such paths).
+  - `strategyTests`' fixed-seed stream must not be moved: adding two fragments to it put it onto Rust's own `..` gap
+    (`.*.` on `..`: the required-extension strategy says no, the regex yes) and failed a test that passes today. The new
+    strategies get a test of their own instead.
+  - `matchesB`, the program the suite runs, and the one the proofs are about were two texts in PR-15. Now one block,
+    pasted twice, compared by `scripts/lint.sh` (tested: equal texts pass, one changed character fails).
+  - `bv_decide` names its axiom after the lemma (`<lemma>._native.bv_decide.ax_1_5`), dependents list it under that
+    name, and the name survives an edit above the lemma (`probe/Probe7.lean`): rule 5's exception is written from that.
+  - A file type's glob (`*.rs` under `literalSeparator`) is `requiredExtension`: `-t` runs a regex for every file with a
+    listed extension. Not planned (A-25: a fourth strategy would be a new proposal).
+- Case files written and run on this tree's binary: `globsets.sh` (32 cases, pass before and after the strategies) and
+  `classes.sh` (13 cases: rg's negation across the gap and its controls). They enter the repository with P13.20 and P13.16.
+- Tests (this tree): `scripts/lint.sh`: `lint: ok`. `lake build`: `Build completed successfully (420 jobs).` (documents
+  only; the binary's hash is `034e030f4bebc72f` as before). `lake test` and `scripts/difftest.sh` not rerun here: no
+  source, test or case file changed.
+- Evidence kept outside the repository: `/home/semar/.cache/leangrep-baselines/phase13-four/plan/` (`gen.py` and the files
+  the tasks were generated from; `worktree-final.patch`; `extracted/`, the blocks read back from PLAN.md) and
+  `phase13-four/worktree/` (the full `lake test` output, the gate's output).
+- Open problems: the Rabin-Karp bug (P13.1 fixes it). Q-19 and Q-21 open; Q-23, Q-24, Q-25 answered.
+- Stubs: none. PORT_MAP.md: no status changed.
+- Next: **P13.1**.

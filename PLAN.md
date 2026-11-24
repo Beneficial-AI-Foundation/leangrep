@@ -133,7 +133,7 @@ is about what the pool does), `lazy.rs`.
 | 12R | Review of the project at `e88ffef`. Differential harness, live input and output, DFA windows, stdout identity, Unicode documentation and two optimizations | 11 | 11 |
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
-| 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. P13.12 waits for Q-21 | 16 | 16 to 22 |
+| 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. P13.12 waits for Q-21. Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide` | 21 | 21 to 28 |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -156,7 +156,9 @@ P17.6a and P17.6b need nothing from P17.1 to P17.4 and may run beside them in a 
 (session 158) needs the phases before it only for their code: P13.1 first, P13.2 after it, P13.3
 to P13.5 in order, P13.6 after P13.2, P13.7 after P13.4 and P13.6, P13.8 after P13.7; P13.9
 after P13.2, then P13.10 and P13.11; P13.12 waits for Q-21 (DECISIONS.md) and P13.9; P13.13
-needs P13.4 and P13.9, P13.14 needs P13.2, P13.15 needs P13.5, P13.16 needs P13.15.
+needs P13.4 and P13.9, P13.14 needs P13.2, P13.15 needs P13.5 and P13.20, P13.16 needs P13.2.
+Session 159 (A-25): P13.17 after P13.2, then P13.18, P13.19 and P13.20 in order; they stand in
+the file after P13.12 and before P13.13. P13.21 waits for the tasks P13.16 writes.
 
 ---
 
@@ -4840,6 +4842,12 @@ against the tree at `22b5a99` with Lean v4.35.0, and every statement of P13.3 to
 named in the tasks). The same text, as files that compile, is kept outside the repository in
 `/home/semar/.cache/leangrep-baselines/phase13-roadmap/` (`plan/PlanStatements.lean`, `pat/`,
 `proto/`, `falsify/`, `count/`); it is evidence, not a dependency: the tasks need only this file.
+P13.17 to P13.21, and the present text of P13.15 and P13.16, were written in session 159 (PR-15,
+A-25) against the tree at `23d281f`: every Lean block of those tasks was typechecked, every
+statement was run (the tasks give the counts), and the port code of P13.18 and P13.20 was built
+in a scratch worktree, where `lake test`, `scripts/difftest.sh` and the benchmark gate passed.
+The same text as files is in `/home/semar/.cache/leangrep-baselines/phase13-four/plan/`; again
+evidence, not a dependency.
 A code block below is indented with the list it stands in: remove that indentation when pasting.
 In a block, `:= by sorry` stands for the proof the task is to write; a block that a task says
 "compiled" or "compile as printed" has its proofs. Nothing with `sorry` is committed (rule 4).
@@ -4872,6 +4880,15 @@ In a block, `:= by sorry` stands for the proof the task is to write; a block tha
    Write what Lean prints. Only `propext`, `Classical.choice` and `Quot.sound` may appear (a
    theorem may need fewer, or print "does not depend on any axioms"). `sorryAx` or
    `Lean.ofReduceBool` there means the proof is not finished.
+   **One exception, until P13.21** (A-25, the user's answer to Q-24). `bv_decide` may be used in
+   one module, `LeangrepProofs/BitMask.lean` (namespace `Leangrep.Proofs.BitMask`), for lemmas
+   about `UInt8` and `UInt32` masks and shifts that say nothing about the port. It gives each
+   lemma an axiom of its own, named after the lemma
+   (`Leangrep.Proofs.BitMask.or_mask_lt._native.bv_decide.ax_1_5`; the name follows the lemma's
+   name, not its place in the file), and every theorem that uses the lemma lists that axiom. So
+   a guard may list, after the three, axioms of that form from that module, and nothing else.
+   P13.16 creates the module and its lint rule; P13.21 proves the lemmas by hand and brings
+   every guard back to the three.
 6. **A theorem that stops compiling is a failing test.** When a later change to the port breaks
    a proof, repair the proof or undo the change. Never delete a theorem, comment it out or
    weaken its statement to get the build through.
@@ -4902,6 +4919,12 @@ LeangrepProofs/Basic.lean                         helpers shared by the proofs (
 LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7
 LeangrepProofs/Memchr.lean                        P13.9, P13.12
 LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
+LeangrepProofs/Globset/Glob.lean                  P13.17 to P13.19, and P13.15's tasks
+LeangrepProofs/Ignore/Gitignore.lean              P13.15
+LeangrepProofs/Ignore/Dir.lean                    P13.15
+LeangrepProofs/BitMask.lean                       P13.16 (the one place of `bv_decide`), P13.21
+LeangrepProofs/RegexSyntax/Hir/Interval.lean      P13.16 and its tasks
+LeangrepProofs/RegexSyntax/Utf8.lean              P13.16's tasks
 ```
 
 A proof module has the path of the port module it is about. Its declarations go in the port
@@ -4958,6 +4981,41 @@ Found in session 158; use them instead of searching again.
   (j + 1).toNat < lim.toNat - i.toNat` (see `findSkipFrom` in P13.6).
 - `unusedVariables` warns about a hypothesis used only in `decreasing_by`; that warning is fine.
 
+- **A loop with an early `return` is a `find?`** (session 159). For `for x in xs do if p x then
+  return f x` in `Id` over an array: `rw [← Array.forIn_toList]` (and `Array.toList_reverse` for
+  `xs.reverse`), then this lemma, whose left side is the form `do` notation gives the loop. It
+  compiles as printed; P13.15 prints the proof of `Gitignore.matchedStripped_spec` that uses it:
+  ```lean
+  theorem forIn_return_find {α β : Type} (l : List α) (p : α → Bool) (f : α → β) :
+      (forIn (m := Id) l ((none : Option β), ()) fun x _ =>
+          if p x = true then pure (ForInStep.done (some (f x), ())) else pure (ForInStep.yield (none, ()))) =
+        pure ((l.find? p).map f, ()) := by
+    induction l with
+    | nil => rfl
+    | cons a l ih =>
+      by_cases h : p a
+      · simp [h]
+      · simp [h, ih]
+  ```
+  Use it as `have key := forIn_return_find l p f` with `p` and `f` written out as lambdas, then
+  `simp only [key]`: `rw` does not find the pattern by itself. A loop in `Option` or `Except`
+  with `guard` or `throw` goes the same way, by induction on the list.
+- **A `do` block in `Id` with early `return`s and no loop**: `unfold`, `dsimp only` (it removes
+  the `let`s), `generalize` every sub-result the block only inspects, `cases` on each, `rfl`.
+  P13.15's `matched_eq_combine` is the example.
+- **`while` and `repeat` do not unfold** (`Lean.Loop.forIn` runs on `repeatM`): a goal stops at
+  `forIn { } …`. A function with one must become a structural or `termination_by` recursion
+  before anything is proved about it, which is a port change a task must name. Known:
+  `Globset.Pathutil.rfindByte`, `Parser.parseClass`, `Utf8Compiler.compileFrom`.
+- **`ByteArray`.** Core has no `LawfulBEq`, `EquivBEq` or `LawfulHashable` instance for it, and
+  `ByteArray.toList` has no lemma to `data.toList`: state things with `p.data.toList` and prove
+  equality with `ByteArray.ext`. `String.toUTF8` is `String.toByteArray` by definition;
+  `String.toByteArray_push` and `String.toByteArray_append` are in core.
+- **Run a statement in the form it is printed in.** In session 159 two statements were keyed on
+  an extractor while their run had been keyed on the strategy, and were false; an inductive was
+  quoted with the counts of a different program. A check added to a suite must test the very
+  hypothesis and conclusion of the statement, on the same definitions.
+
 ### What the phase does not plan, and why
 
 - **Two-Way** (`memmem`'s `findSmall`, `findLarge` and the suffix computations): its correctness
@@ -4966,8 +5024,10 @@ Found in session 158; use them instead of searching again.
 - **The lazy DFA against the PikeVM**, and the PikeVM against a semantics of the NFA: a project
   of its own (determinization with match priority, look-around, captures). P13.14 proves only
   the dispatch around them, relative to their agreement, which the oracle suites keep testing.
-- **The glob translator** (`tokensToRegex`): needs a semantics of the regex engine. P13.15
-  proves what does not need one.
+- **The glob translator** (`tokensToRegex`): needs a semantics of the regex engine. P13.17 to
+  P13.20 and P13.15 prove what does not need one: a meaning for the tokens (`Matches`), each
+  strategy against it, and the set's bookkeeping. That the glob's regex decides `Matches`
+  stays a tested hypothesis (`RegexAgrees`, P13.15).
 - **A run of lines sunk as one block** (PR-14 candidate 6): chunk independence is false in
   general (D-005, P10R.3) and the output-heavy cases are allocator-bound; the first gains there
   are engineering, not proofs (PR-14 "Without theorems"). Not a task of this phase.
@@ -4981,6 +5041,12 @@ theorems, then the scan they license), P13.9 to P13.12 (`memchr` and lines), P13
 sets with UTF-8 sequences). P13.12 waits for the user's answer to Q-21 and is skipped by the
 next-task rule until then. P13.9 to P13.11 need only P13.2 and may run before P13.3 to P13.8 if
 a session is blocked there; P13.13 to P13.16 need what each names. P13.6 needs P13.2.
+
+Session 159 (A-25): P13.17 to P13.20, the glob milestone of PR-15, stand after P13.12 and before
+P13.13: after the two milestones accepted with PR-14, before the opening tasks. P13.17 to
+P13.19 need only P13.2 and the task before each, and may run earlier if a session is blocked;
+P13.20 changes what the binary does and needs P13.19. P13.16 no longer needs P13.15 (the route
+through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
 
 ### P13.1 `[ ]` Fix `hash2pow` in the packed Rabin-Karp (test first)
 - Depends on: nothing.
@@ -6039,6 +6105,1004 @@ a session is blocked there; P13.13 to P13.16 need what each names. P13.6 needs P
   which `memchr` is 9; provisional) and no case over 8% slower; `scripts/lint.sh` still allows
   `@[extern]` only where CLAUDE.md says; TESTING.md and CLAUDE.md name the new C file.
 
+### P13.17 `[ ]` Glob tokens: a semantics, its runnable form, the literal strategy
+- Depends on: P13.2.
+- PR-15's first milestone (DECISIONS.md A-25). A glob is parsed into tokens (`Token`,
+  `Leangrep/Globset/Glob.lean`) and matched by a regex built from them; nothing says what the
+  tokens mean. This task writes it down twice: as a program, `matchesB`, which suite `glob` runs
+  against Rust's recorded answers and against the regexes, and as an inductive, `Matches`, which
+  the proofs use. `matchesB_iff` ties the two. Then the first strategy: a glob that `Glob.literal`
+  calls a literal matches exactly that path.
+- The semantics is over **bytes**: the regex is `(?-u)`, so `?` is one byte, a class bound that
+  is not ASCII counts byte by byte, and case folding is ASCII. `*` and `?` do not match `/`
+  under `literalSeparator` (every glob the port builds has it: `GitignoreBuilder.addLine`,
+  `TypesBuilder.build`); a class does. Byte 47 is `/`.
+- Session 159 ran this text: 0 of 113,560 comparisons with `glob.jsonl` differ, 0 of 2,004,288
+  with the regexes. **What the proofs do not cover**: that the regex built by `tokensToRegex`,
+  run by the regex engine, decides `Matches`. That link stays tested (this task's suite check,
+  and `scripts/difftest.sh` against rg), not proved.
+- Port change (rule 7): remove `private` from `literalString` in `Leangrep/Globset/Glob.lean`.
+  Gate: `walk_ignore_rules walk_ignore_strategies tree_files`.
+- Do:
+  1. **The block in the suite, and see it pass (rule 3).** In `Tests/Glob.lean`, directly after
+     the line `open Leangrep.Globset`, paste exactly, the two marker lines included:
+     ```lean
+     -- BEGIN matchesB (PLAN.md P13.17: the same text in LeangrepProofs/Globset/Glob.lean and Tests/Glob.lean)
+     /-- ASCII case folding, as `(?i)` does in a `(?-u)` regex. -/
+     def foldByte (ci : Bool) (b : UInt8) : UInt8 := if ci && 65 ≤ b && b ≤ 90 then b + 32 else b
+
+     /-- The byte members of a class, as the `(?-u)` regex reads the escaped text: a bound that is not
+     ASCII contributes its UTF-8 bytes one by one, and a range runs from the last byte of its start to
+     the first byte of its end. -/
+     def classItems (ranges : Array (Char × Char)) : List (UInt8 × UInt8) :=
+       ranges.toList.flatMap fun (s, e) =>
+         let bs := String.utf8EncodeChar s
+         if s == e then bs.map fun b => (b, b)
+         else
+           let be := String.utf8EncodeChar e
+           (bs.dropLast.map fun b => (b, b)) ++ [(bs.getLast!, be.head!)] ++ (be.tail.map fun b => (b, b))
+
+     /-- Is the byte in the class? With `ci`, a letter is in if either of its cases is. -/
+     def classHasB (ci negated : Bool) (ranges : Array (Char × Char)) (x : UInt8) : Bool :=
+       let items := classItems ranges
+       let inSet := fun (y : UInt8) => items.any fun it => it.1 ≤ y && y ≤ it.2
+       let up := 65 ≤ x && x ≤ 90
+       let lo := 97 ≤ x && x ≤ 122
+       (inSet x || (ci && ((up && inSet (x + 32)) || (lo && inSet (x - 32))))) != negated
+
+     /-- Do the tokens match exactly these bytes? One branch per token, every split tried. Token lists
+     with an alternation are outside this program (it answers `false`). -/
+     def matchesB (o : GlobOptions) : List Token → List UInt8 → Bool
+       | [], w => w.isEmpty
+       | .literal c :: ts, w =>
+         let u := String.utf8EncodeChar c
+         u.length ≤ w.length && (w.take u.length).map (foldByte o.caseInsensitive) == u.map (foldByte o.caseInsensitive) &&
+           matchesB o ts (w.drop u.length)
+       | .any :: ts, w => match w with
+         | b :: r => !(o.literalSeparator && b == 47) && matchesB o ts r
+         | [] => false
+       | .zeroOrMore :: ts, w => (List.range (w.length + 1)).any fun k =>
+           !(o.literalSeparator && (w.take k).contains 47) && matchesB o ts (w.drop k)
+       | .recursivePrefix :: ts, w => (List.range (w.length + 1)).any fun k =>
+           (k == 0 || (w.take k).getLast? == some 47) && matchesB o ts (w.drop k)
+       | .recursiveSuffix :: ts, w => match w with
+         | b :: rest => b == 47 && (List.range (rest.length + 1)).any fun k => matchesB o ts (rest.drop k)
+         | [] => false
+       | .recursiveZeroOrMore :: ts, w => match w with
+         | b :: rest => b == 47 && (matchesB o ts rest ||
+             (List.range rest.length).any fun k => rest[k]? == some 47 && matchesB o ts (rest.drop (k + 1)))
+         | [] => false
+       | .class negated ranges :: ts, w => match w with
+         | b :: r => classHasB o.caseInsensitive negated ranges b && matchesB o ts r
+         | [] => false
+       | .alternates _ :: _, _ => false
+
+     /-- The glob matches the path, as a program (the glob `**` alone matches everything). -/
+     def globMatchesB (g : Glob) (p : ByteArray) : Bool :=
+       g.tokens == #[.recursivePrefix] || matchesB g.opts g.tokens.toList p.data.toList
+     -- END matchesB
+     ```
+     Before `def run`, add exactly:
+     ```lean
+     /-- P13.17: `matchesB`, the runnable form of the proof library's glob semantics (the block above
+     is the same text as in `LeangrepProofs/Globset/Glob.lean`; `scripts/lint.sh` compares the two),
+     against Rust globset's recorded answers, against each glob's regex on a grid of short paths,
+     and against what each match strategy claims. Globs with an alternation are outside `matchesB`
+     and are skipped. A path ending in `..` has no file name for globset, so Rust's basename and
+     extension strategies may differ from the glob's regex there: those paths are counted apart. -/
+     def semanticsTests : TestM Unit := do
+       let noAlt (ts : Array Token) : Bool :=
+         ts.all fun t => match t with
+           | .alternates _ => false
+           | _ => true
+       -- (1) Rust's answers
+       let records ← Golden.load "glob"
+       let some header := records[0]? | fail "semantics" "glob.jsonl is empty"
+       let .ok gpaths := header.getObjValAs? (Array String) "paths" | fail "semantics" "glob.jsonl has no paths"
+       let mut golden := 0
+       let mut goldenBad := 0
+       for j in records.extract 1 records.size do
+         let r : Except String (Glob × Array Char) := do
+           let glob ← j.getObjValAs? String "glob"
+           let opts ← goldenOpts (← j.getObjValAs? String "opts")
+           let bits ← j.getObjValAs? String "matches"
+           let g ← (GlobBuilder.build { glob, opts }).mapError toString
+           return (g, bits.toList.toArray)
+         let .ok (g, bits) := r | continue
+         if !noAlt g.tokens then continue
+         for h : i in [0:gpaths.size] do
+           golden := golden + 1
+           if globMatchesB g gpaths[i].toUTF8 != (bits[i]! == '1') then
+             goldenBad := goldenBad + 1
+             if goldenBad ≤ 3 then fail "semantics" s!"glob.jsonl: glob {repr g.glob} path {repr gpaths[i]}"
+       check s!"semantics: {golden} comparisons with glob.jsonl, {goldenBad} wrong" (golden ≥ 100000 && goldenBad == 0)
+       -- (2) the regex and (3) the strategies, on every glob of one to three pieces
+       let pieces : Array String := #["a", "b", ".", "/", "*", "**", "?", "[ab]", "[!a]", "\\*", "é", "[a-é]"]
+       let mut globTexts : Array String := #["**/*.a", "**/*.", "**/a/b", "**/.a", "**/a*", "**/*a", "**/a/*.[ab]",
+         "**/a.b", "*.ab", "a/**/b", "a/**/*", "**/a/**", "**/..", "**/.*"]
+       for x in pieces do
+         globTexts := globTexts.push x
+         for y in pieces do
+           globTexts := globTexts.push (x ++ y)
+           for z in pieces do globTexts := globTexts.push (x ++ y ++ z)
+       -- every path over `a`, `b`, `.`, `/` of up to four bytes, and a few with other bytes
+       let mut paths : Array ByteArray := #[ByteArray.empty]
+       let mut layer : Array ByteArray := #[ByteArray.empty]
+       for _ in [0:4] do
+         let mut next := #[]
+         for p in layer do
+           for b in #[97, 98, 46, 47] do next := next.push (p.push b)
+         paths := paths ++ next
+         layer := next
+       for s in ["é", "a/é", "A", "a/A", "*", "a\nb", "ab/..", "../a", "a/b/.."] do paths := paths.push s.toUTF8
+       paths := paths.push ⟨#[0xFF]⟩ |>.push ⟨#[97, 47, 0xC3]⟩
+       let isDotDot (p : ByteArray) : Bool :=
+         p == "..".toUTF8 || (p.size ≥ 3 && p.extract (p.size - 3) p.size == "/..".toUTF8)
+       let mut regexN := 0
+       let mut regexBad := 0
+       let mut stratN := 0
+       let mut stratBad := 0
+       let mut dotdotN := 0
+       let mut dotdotBad := 0
+       for opts in [({ literalSeparator := true, backslashEscape := true, allowUnclosedClass := true } : GlobOptions),
+           {}, { literalSeparator := true, caseInsensitive := true }] do
+         for t in globTexts do
+           let .ok g := GlobBuilder.build { glob := t, opts } | continue
+           if !noAlt g.tokens then continue
+           let .ok re := newRegex g.re | continue
+           let strat := MatchStrategy.new g
+           for p in paths do
+             let s := globMatchesB g p
+             regexN := regexN + 1
+             if s != re.isMatch (.new p) then
+               regexBad := regexBad + 1
+               if regexBad ≤ 3 then fail "semantics" s!"regex: glob {repr t} path {p.toList}: matchesB {s}"
+             let c := Candidate.fromBytes p
+             -- `literal`, `basenameLiteral`, `ext` and `requiredExt` hold from the extractor; `prefix`
+             -- and `suffix` only from the strategy (an all-literal glob has both: PLAN.md P13.17)
+             let claims : List (Option Bool) := [
+               g.literal.map fun lit => s == (p == lit.toUTF8),
+               g.basenameLiteral.map fun lit => s == (c.basename == lit.toUTF8),
+               g.ext.map fun ext => s == (c.ext == ext.toUTF8),
+               g.requiredExt.map fun ext => !s || c.ext == ext.toUTF8,
+               match strat with
+               | .prefix pre => some (s == Strategy.startsWith pre.toUTF8 p)
+               | .suffix suf comp =>
+                 some (s == (Strategy.endsWith suf.toUTF8 p || (comp && p == (suf.drop 1).toString.toUTF8)))
+               | _ => none]
+             for claim in claims do
+               let some ok := claim | continue
+               if isDotDot p then
+                 dotdotN := dotdotN + 1
+                 if !ok then dotdotBad := dotdotBad + 1
+               else
+                 stratN := stratN + 1
+                 if !ok then
+                   stratBad := stratBad + 1
+                   if stratBad ≤ 3 then fail "semantics" s!"strategy: glob {repr t} path {p.toList}: matchesB {s}"
+       check s!"semantics: {regexN} comparisons with the regexes, {regexBad} wrong" (regexN ≥ 1000000 && regexBad == 0)
+       check s!"semantics: {stratN} strategy claims on paths with a file name, {stratBad} wrong"
+         (stratN ≥ 100000 && stratBad == 0)
+       IO.println s!"glob: semantics: {golden} golden, {regexN} regex, {stratN} strategy claims; on paths ending in `..`: {dotdotBad} of {dotdotN} claims differ (Rust's own gap)"
+     ```
+     Call `semanticsTests` in `run`, after `prefixSuffixTests`. `lake test -- glob` must pass
+     and print
+     ``glob: semantics: 113560 golden, 2004288 regex, 379432 strategy claims; on paths ending in `..`: 269 of 8824 claims differ (Rust's own gap)``.
+     A different count, or a failure, is rule 2: stop and record it.
+  2. **One text, checked.** `Tests` does not import the proof library (D-020), so the block is
+     pasted twice and `scripts/lint.sh` compares the two copies. In `scripts/lint.sh`, directly
+     before the line that starts with `stubs=`, add exactly:
+     ```bash
+     # The runnable glob semantics is one text in two places (PLAN.md P13.17): the proof library
+     # proves things about it, suite `glob` runs it, and neither imports the other.
+     block() { sed -n '/^-- BEGIN matchesB/,/^-- END matchesB/p' "$1" 2>/dev/null; }
+     if [ -e LeangrepProofs/Globset/Glob.lean ]; then
+       if [ -z "$(block Tests/Glob.lean)" ] || [ "$(block Tests/Glob.lean)" != "$(block LeangrepProofs/Globset/Glob.lean)" ]; then
+         echo "lint: the matchesB block differs between Tests/Glob.lean and LeangrepProofs/Globset/Glob.lean"
+         status=1
+       fi
+     fi
+     ```
+     After step 3, change one character inside the block of one file, see `scripts/lint.sh`
+     print the `lint: the matchesB block differs` line, and undo the change.
+  3. **`LeangrepProofs/Globset/Glob.lean`** (add its import to `LeangrepProofs.lean`):
+     `import Leangrep.Globset`, `import LeangrepProofs.Basic`, a module doc comment,
+     `namespace Leangrep.Globset`. First the same block as in step 1, the marker lines included.
+     Then exactly:
+     ```lean
+     mutual
+     /-- The token adds text to the regex (only an alternation can add none). -/
+     inductive Contributes (o : GlobOptions) : Token → Prop
+       | literal (c : Char) : Contributes o (.literal c)
+       | any : Contributes o .any
+       | zeroOrMore : Contributes o .zeroOrMore
+       | recursivePrefix : Contributes o .recursivePrefix
+       | recursiveSuffix : Contributes o .recursiveSuffix
+       | recursiveZeroOrMore : Contributes o .recursiveZeroOrMore
+       | cls (negated : Bool) (ranges : Array (Char × Char)) : Contributes o (.class negated ranges)
+       | altsEmptyOk (alts : Array (Array Token)) : o.emptyAlternates = true → 0 < alts.size → Contributes o (.alternates alts)
+       | alts (alts : Array (Array Token)) (b : Array Token) : b ∈ alts.toList → Kept o b → Contributes o (.alternates alts)
+     /-- The branch of an alternation is kept (`tokens_to_regex` drops a branch whose regex is empty). -/
+     inductive Kept (o : GlobOptions) : Array Token → Prop
+       | emptyOk (b : Array Token) : o.emptyAlternates = true → Kept o b
+       | tok (b : Array Token) (t : Token) : t ∈ b.toList → Contributes o t → Kept o b
+     end
+
+     /-- The tokens match exactly these bytes. Independent of the regex: read off glob(7) and
+     globset's documentation, then run against Rust's recorded answers. -/
+     inductive Matches (o : GlobOptions) : List Token → List UInt8 → Prop
+       | nil : Matches o [] []
+       | literal (c : Char) (w r : List UInt8) (ts : List Token) :
+           w.map (foldByte o.caseInsensitive) = (String.utf8EncodeChar c).map (foldByte o.caseInsensitive) →
+           Matches o ts r → Matches o (.literal c :: ts) (w ++ r)
+       | any (b : UInt8) (r : List UInt8) (ts : List Token) :
+           (o.literalSeparator = true → b ≠ 47) → Matches o ts r → Matches o (.any :: ts) (b :: r)
+       | zeroOrMore (w r : List UInt8) (ts : List Token) :
+           (o.literalSeparator = true → (47 : UInt8) ∉ w) → Matches o ts r → Matches o (.zeroOrMore :: ts) (w ++ r)
+       /-- `**/` at the start: nothing, or anything that ends in `/`. -/
+       | recursivePrefix (w r : List UInt8) (ts : List Token) :
+           (w = [] ∨ w.getLast? = some 47) → Matches o ts r → Matches o (.recursivePrefix :: ts) (w ++ r)
+       /-- `/**` at the end: `/`, then anything. -/
+       | recursiveSuffix (w r : List UInt8) (ts : List Token) :
+           Matches o ts r → Matches o (.recursiveSuffix :: ts) (47 :: w ++ r)
+       /-- `/**/` in the middle: `/`, or `/` anything `/`. -/
+       | recursiveZeroOrMoreOne (r : List UInt8) (ts : List Token) :
+           Matches o ts r → Matches o (.recursiveZeroOrMore :: ts) (47 :: r)
+       | recursiveZeroOrMore (w r : List UInt8) (ts : List Token) :
+           Matches o ts r → Matches o (.recursiveZeroOrMore :: ts) (47 :: w ++ 47 :: r)
+       | cls (negated : Bool) (ranges : Array (Char × Char)) (b : UInt8) (r : List UInt8) (ts : List Token) :
+           classHasB o.caseInsensitive negated ranges b = true → Matches o ts r → Matches o (.class negated ranges :: ts) (b :: r)
+       | alts (alts : Array (Array Token)) (b : Array Token) (w : List UInt8) (ts : List Token) :
+           b ∈ alts.toList → Kept o b → Matches o (b.toList ++ ts) w → Matches o (.alternates alts :: ts) w
+       | altsNone (alts : Array (Array Token)) (w : List UInt8) (ts : List Token) :
+           (∀ b, b ∈ alts.toList → ¬ Kept o b) → Matches o ts w → Matches o (.alternates alts :: ts) w
+
+     /-- The glob matches the path (the glob `**` alone matches everything). -/
+     def GlobMatches (g : Glob) (p : ByteArray) : Prop :=
+       g.tokens = #[.recursivePrefix] ∨ Matches g.opts g.tokens.toList p.data.toList
+
+     /-- The bytes of a run of literal tokens; `none` if a token is not a literal. -/
+     def litBytes : List Token → Option (List UInt8)
+       | [] => some []
+       | .literal c :: ts => (litBytes ts).map (String.utf8EncodeChar c ++ ·)
+       | _ :: _ => none
+
+     theorem matchesB_iff (o : GlobOptions) (ts : List Token) (h : ∀ t, t ∈ ts → ∀ alts, t ≠ .alternates alts)
+         (w : List UInt8) : matchesB o ts w = true ↔ Matches o ts w := by sorry
+
+     /-- A run of literals matches exactly its bytes (case-sensitive options). -/
+     theorem matches_literals_iff (o : GlobOptions) (ho : o.caseInsensitive = false) (ts : List Token) (lit w : List UInt8)
+         (h : litBytes ts = some lit) : Matches o ts w ↔ w = lit := by sorry
+
+     theorem literal_spec (g : Glob) (lit : String) (h : g.literal = some lit) (p : ByteArray) :
+         GlobMatches g p ↔ p = lit.toUTF8 := by sorry
+     ```
+  4. Prove the three theorems. Helper lemmas are free (rule 1). An order that works on paper:
+     - one inversion lemma per token at the head of the list, by `constructor` and `cases` on the
+       `Matches` hypothesis: `matches_nil_iff : Matches o [] w ↔ w = []`,
+       `matches_literal_cons_iff`, `matches_any_cons_iff`, `matches_zeroOrMore_cons_iff`,
+       `matches_recursivePrefix_cons_iff`, `matches_recursiveSuffix_cons_iff`,
+       `matches_recursiveZeroOrMore_cons_iff`, `matches_class_cons_iff`, each of the form
+       `Matches o (tok :: ts) w ↔ ∃ …, w = … ∧ … ∧ Matches o ts r`;
+     - `matchesB_iff` by induction on `ts` (the hypothesis `h` rules out `.alternates`): unfold
+       `matchesB` one step with `simp only [matchesB]`, rewrite the right side with the inversion
+       lemma, and turn `List.any` over `List.range` into `∃ k, k ≤ w.length ∧ …` with
+       `List.any_eq_true` and `List.mem_range`; the witness in one direction is `w.take k`,
+       `w.drop k` (`List.take_append_drop`), in the other the length of the first part;
+     - `matches_literals_iff` by induction on `ts`; with `o.caseInsensitive = false`,
+       `foldByte false b = b` (`simp [foldByte]`), so `List.map` of it is the identity;
+     - `literalString_eq : literalString ts = some s → litBytes ts.toList = some s.toUTF8.data.toList`.
+       `literalString` is an `Array.foldlM` in `Option`: go through `Array.foldlM_toList` and
+       induct on the list with the accumulator general. `String.toUTF8` is `String.toByteArray`
+       by definition, `String.toByteArray_push` is in core, and `[c].utf8Encode.data.toList =
+       String.utf8EncodeChar c` should fall to `simp [List.utf8Encode]`;
+     - `literal_spec`: `Glob.literal` is three steps in `Option` (`guard`, `literalString`, the
+       emptiness test); `g.tokens = #[.recursivePrefix]` is impossible there (`literalString`
+       of it is `none`); finish with `matches_literals_iff` and `ByteArray.ext`.
+     `ByteArray.toList` has no lemma to `data.toList` in core: the statements use
+     `p.data.toList`, keep to it.
+- Done when: the three theorems are in the module as printed, each with its guard (rule 5);
+  `lake build` passes; `lake test -- glob` prints the line of step 1 and passes;
+  `scripts/lint.sh` prints `lint: ok` and step 2's failure was seen; the gate's two runs are in
+  PROGRESS.md.
+
+### P13.18 `[ ]` Three extractors (not used yet) and the basename lemmas
+- Depends on: P13.17.
+- A-25 (Q-25): three ways to read a strategy off a glob's tokens that are not Rust's. This task
+  adds the functions that recognise the three shapes, tests them, and proves what the shapes
+  mean at the level of token lists. Nothing calls the functions yet (P13.20 does), so no search
+  changes its answer. Under `literalSeparator`, where `*` cannot cross a `/`:
+  - `**/lit*`: the text after the path's last `/` starts with `lit`;
+  - `**/*lit`: it ends with `lit`;
+  - `**/lit…`: `lit` starts one of the path's components (necessary only: P13.20 still runs the
+    glob's regex on such a path).
+- **A path ending in `..`.** Rust's basename and extension strategies read `Candidate.basename`,
+  which is empty for such a path (`Pathutil.fileName` is `none`), and so differ from the glob's
+  regex there. The new functions read `Pathutil.lastComponent`, which returns `..` as it is: they
+  agree with the regex on every path (session 159: 0 of 11,096, 13,870 and 45,771 claims, such
+  paths included). Do not replace `lastComponent` by `Candidate.basename`.
+- Port changes (rule 7; gate `walk_ignore_rules walk_ignore_strategies tree_files`):
+  1. `Leangrep/Globset/Pathutil.lean`, directly before the doc comment of `normalizePath`, exactly:
+     ```lean
+     /-- The index after the last `/` among the first `i` bytes of `bs`; 0 when there is none. -/
+     def afterLastSlash (bs : ByteArray) : Nat → Nat
+       | 0 => 0
+       | i + 1 => if bs[i]! == '/'.toUInt8 then i + 1 else afterLastSlash bs i
+
+     /-- Not in Rust (PLAN.md P13.18): the text after the path's last `/`: all of it when there is
+     none, empty when the path ends in `/`. Unlike `fileName`, a last component `..` is returned as it
+     is, so the basename prefix and suffix strategies agree with the glob's regex on such a path. -/
+     def lastComponent (path : ByteArray) : ByteArray :=
+       path.extract (afterLastSlash path path.size) path.size
+     ```
+     and a line in the module header's list of differences: `afterLastSlash` and `lastComponent`
+     are not in `pathutil.rs` (PLAN.md P13.18).
+  2. `Leangrep/Globset/Glob.lean`, directly before the doc comment of `MatchStrategy`, exactly:
+     ```lean
+     /-- Not Rust's (PLAN.md P13.18, DECISIONS.md A-25): `**/lit*` whose `*` cannot cross a `/`. The
+     glob matches a path exactly when the text after the path's last `/` starts with `lit`. -/
+     def Glob.basenamePrefix (g : Glob) : Option String := do
+       let rest ← g.basenameTokens
+       guard (rest.back? == some .zeroOrMore)
+       let lit ← literalString rest.pop
+       if lit.isEmpty then none else some lit
+
+     /-- Not Rust's: `**/*lit` whose `*` cannot cross a `/`. The glob matches a path exactly when the
+     text after the path's last `/` ends with `lit`. -/
+     def Glob.basenameSuffix (g : Glob) : Option String := do
+       let rest ← g.basenameTokens
+       guard (rest[0]? == some .zeroOrMore)
+       let lit ← literalString (rest.extract 1 rest.size)
+       if lit.isEmpty then none else some lit
+
+     /-- Not Rust's: `**/lit…`, the run of literals after the `**/`. A path that matches has `lit` at
+     the start of one of its components; this is necessary, not sufficient. -/
+     def Glob.componentLiteral (g : Glob) : Option String := do
+       guard !g.opts.caseInsensitive
+       guard (g.tokens[0]? == some .recursivePrefix)
+       let run := (g.tokens.extract 1 g.tokens.size).takeWhile fun t =>
+         match t with
+         | .literal _ => true
+         | _ => false
+       let lit ← literalString run
+       if lit.isEmpty then none else some lit
+     ```
+     and a line in the module header: the three are not in `glob.rs` (A-25, P13.18).
+- Do:
+  1. **Tests first.** In `Tests/Glob.lean`, before `def run`, add exactly:
+     ```lean
+     /-- P13.18: the three extractors that are not Rust's (`basenamePrefix`, `basenameSuffix`,
+     `componentLiteral`) and `Pathutil.lastComponent`: examples, then each extractor's claim against
+     `matchesB` on the grid of `semanticsTests`' paths, those ending in `..` included (unlike
+     `fileName`, `lastComponent` gives a last component `..` as it is). -/
+     def extractorTests : TestM Unit := do
+       let slashlit : GlobOptions := { literalSeparator := true }
+       ex "extract_basepre1" "**/foo*" Glob.basenamePrefix (some "foo") slashlit
+       ex "extract_basepre2" "**/foo*" Glob.basenamePrefix none
+       ex "extract_basepre3" "**/*" Glob.basenamePrefix none slashlit
+       ex "extract_basepre4" "**/foo*bar" Glob.basenamePrefix none slashlit
+       ex "extract_basepre5" "foo*" Glob.basenamePrefix none slashlit
+       ex "extract_basepre6" "**/f?o*" Glob.basenamePrefix none slashlit
+       ex "extract_basepre7" "**/.*" Glob.basenamePrefix (some ".") slashlit
+       ex "extract_basesuf1" "**/*foo" Glob.basenameSuffix (some "foo") slashlit
+       ex "extract_basesuf2" "**/*foo" Glob.basenameSuffix none
+       ex "extract_basesuf3" "**/*.tar.gz" Glob.basenameSuffix (some ".tar.gz") slashlit
+       ex "extract_basesuf4" "**/*foo*" Glob.basenameSuffix none slashlit
+       ex "extract_basesuf5" "*foo" Glob.basenameSuffix none slashlit
+       ex "extract_complit1" "**/foo/*.[ch]" Glob.componentLiteral (some "foo/") slashlit
+       ex "extract_complit2" "**/foo*bar" Glob.componentLiteral (some "foo") slashlit
+       ex "extract_complit3" "**/foo/*" Glob.componentLiteral (some "foo/")
+       ex "extract_complit4" "**/*foo" Glob.componentLiteral none slashlit
+       ex "extract_complit5" "foo/*" Glob.componentLiteral none slashlit
+       ex "extract_complit6" "**/foo/*" Glob.componentLiteral none { caseInsensitive := true }
+       let last (n path want : String) :=
+         checkEq n (Pathutil.lastComponent path.toUTF8).toList want.toUTF8.toList
+       last "last1" "foo" "foo"
+       last "last2" "a/b/foo" "foo"
+       last "last3" "a/b/" ""
+       last "last4" "" ""
+       last "last5" "/" ""
+       last "last6" "a/.." ".."
+       last "last7" ".." ".."
+       last "last8" "/foo" "foo"
+       -- the claims, on every glob of one to four pieces and every path of up to four bytes
+       let pieces : Array String := #["**/", "a", "b", ".", "/", "*", "?", "[ab]"]
+       let mut globTexts : Array String := #[]
+       for w in pieces do
+         for x in pieces do
+           globTexts := globTexts.push (w ++ x)
+           for y in pieces do
+             globTexts := globTexts.push (w ++ x ++ y)
+             for z in pieces do globTexts := globTexts.push (w ++ x ++ y ++ z)
+       let mut paths : Array ByteArray := #[ByteArray.empty]
+       let mut layer : Array ByteArray := #[ByteArray.empty]
+       for _ in [0:4] do
+         let mut next := #[]
+         for p in layer do
+           for b in #[97, 98, 46, 47] do next := next.push (p.push b)
+         paths := paths ++ next
+         layer := next
+       for s in ["a/b/..", "ab/..", "b/a/b", "a/ab", "ba/b/a"] do paths := paths.push s.toUTF8
+       let mut n : Array Nat := #[0, 0, 0]
+       let mut bad := 0
+       for opts in [({ literalSeparator := true, backslashEscape := true, allowUnclosedClass := true } : GlobOptions), {}] do
+         for t in globTexts do
+           let .ok g := GlobBuilder.build { glob := t, opts } | continue
+           for p in paths do
+             let s := globMatchesB g p
+             let lastC := Pathutil.lastComponent p
+             -- `lit` at the start of a component: at 0, or right after a `/`
+             let atComponent (lit : ByteArray) : Bool :=
+               (List.range (p.size + 1)).any fun st =>
+                 (st == 0 || p[st - 1]! == 47) && Strategy.startsWith lit (p.extract st p.size)
+             let claims : List (Option Bool) := [
+               g.basenamePrefix.map fun lit => s == Strategy.startsWith lit.toUTF8 lastC,
+               g.basenameSuffix.map fun lit => s == Strategy.endsWith lit.toUTF8 lastC,
+               g.componentLiteral.map fun lit => !s || atComponent lit.toUTF8]
+             for h : k in [0:claims.length] do
+               let some ok := claims[k] | continue
+               n := n.modify k (· + 1)
+               if !ok then
+                 bad := bad + 1
+                 if bad ≤ 3 then fail "extractors" s!"claim {k}: glob {repr t} path {p.toList}: matchesB {s}"
+       check s!"extractors: claims {n} (prefix, suffix, component), {bad} wrong"
+         (n[0]! ≥ 5000 && n[1]! ≥ 5000 && n[2]! ≥ 50000 && bad == 0)
+       IO.println s!"glob: extractors: {n} claims (basename prefix, basename suffix, component literal), {bad} wrong"
+     ```
+     Call `extractorTests` in `run`, after `semanticsTests`. `lake test -- glob` must pass and print
+     `glob: extractors: #[5190, 5190, 224900] claims (basename prefix, basename suffix, component literal), 0 wrong`.
+  2. In `LeangrepProofs/Globset/Glob.lean`, exactly:
+     ```lean
+     /-- A glob `**/rest` whose `rest` cannot cross a `/` matches a path exactly when `rest` matches
+     what follows the path's last `/` (run: 0 of 31,901). The new strategies rest on this. -/
+     theorem basenameTokens_spec (g : Glob) (rest : Array Token) (h : g.basenameTokens = some rest) (pre base : List UInt8)
+         (hbase : (47 : UInt8) ∉ base) (hpre : pre = [] ∨ pre.getLast? = some 47) :
+         Matches g.opts g.tokens.toList (pre ++ base) ↔ Matches g.opts rest.toList base := by sorry
+
+     /-- `**/lit*` under `literal_separator`: the text after the last `/` starts with `lit`. -/
+     theorem basePrefix_spec (g : Glob) (rest : Array Token) (lit : List UInt8) (h : g.basenameTokens = some rest)
+         (hz : rest.back? = some .zeroOrMore) (hl : litBytes rest.pop.toList = some lit)
+         (pre base : List UInt8) (hbase : (47 : UInt8) ∉ base) (hpre : pre = [] ∨ pre.getLast? = some 47) :
+         Matches g.opts g.tokens.toList (pre ++ base) ↔ lit <+: base := by sorry
+
+     /-- `**/*lit` under `literal_separator`: the text after the last `/` ends with `lit`. -/
+     theorem baseSuffix_spec (g : Glob) (rest : Array Token) (lit : List UInt8) (h : g.basenameTokens = some rest)
+         (hz : rest[0]? = some .zeroOrMore) (hl : litBytes (rest.extract 1 rest.size).toList = some lit)
+         (pre base : List UInt8) (hbase : (47 : UInt8) ∉ base) (hpre : pre = [] ∨ pre.getLast? = some 47) :
+         Matches g.opts g.tokens.toList (pre ++ base) ↔ lit <:+ base := by sorry
+
+     /-- `**/lit…` : a path that matches has `lit` at the start of a component (a filter: the glob's
+     regex still confirms). `lit` is the run of literals after the `**/`. -/
+     theorem component_necessary (g : Glob) (run more : List Token) (lit : List UInt8)
+         (h : g.tokens.toList = .recursivePrefix :: run ++ more) (hl : litBytes run = some lit)
+         (ho : g.opts.caseInsensitive = false) (w : List UInt8) (hm : Matches g.opts g.tokens.toList w) :
+         ∃ pre post, w = pre ++ lit ++ post ∧ (pre = [] ∨ pre.getLast? = some 47) := by sorry
+     ```
+  3. Prove them. An order that works on paper:
+     - `basenameTokens_tokens : g.basenameTokens = some rest → g.tokens.toList = .recursivePrefix :: rest.toList`
+       and `basenameTokens_noSep`: every token of `rest` is a literal other than `/`, or `.any`
+       or `.zeroOrMore` with `g.opts.literalSeparator = true`. `Glob.basenameTokens` is a `do`
+       block in `Option` with a `for` whose body is `guard` or `none`: unfold `forIn` on
+       `rest.toList` by induction (the pattern "a loop with an early `return`" of this phase's
+       "Proof patterns", with `Option` in place of `Id`);
+     - `no_sep_of_matches`: under `basenameTokens_noSep`, `Matches o rest.toList w → (47 : UInt8) ∉ w`,
+       by induction on the derivation. A literal other than `/` has no byte 47 in its
+       encoding: a character is `/` exactly when its encoding is `[47]`, and every byte of a
+       longer encoding is at least 128 (unfold `String.utf8EncodeChar`, four cases, `omega`);
+     - `split_unique : pre ++ base = w ++ r → 47 ∉ base → 47 ∉ r → (pre = [] ∨ pre.getLast? = some 47) →
+       (w = [] ∨ w.getLast? = some 47) → w = pre ∧ r = base` (compare lengths; the longer first part
+       would put a 47 into the other's second part);
+     - `basenameTokens_spec` from `matches_recursivePrefix_cons_iff`, `no_sep_of_matches` and
+       `split_unique`;
+     - `basePrefix_spec`, `baseSuffix_spec` from it, `matches_literals_iff`,
+       `matches_zeroOrMore_cons_iff` and `List.prefix_iff_eq_append`, `List.suffix_iff_eq_append`
+       (`rest.toList` is `rest.pop.toList ++ [.zeroOrMore]`, or `.zeroOrMore :: (rest.extract 1 rest.size).toList`);
+     - `component_necessary` from `matches_recursivePrefix_cons_iff` and a lemma that a run of
+       literals at the head of a list consumes exactly its bytes
+       (`Matches o (run ++ more) w ↔ ∃ r, w = lit ++ r ∧ Matches o more r`, by induction on `run`).
+- Done when: the four theorems are in the module as printed, each with its guard;
+  `lake test -- glob` prints the line of step 1 and passes; `scripts/lint.sh` prints `lint: ok`;
+  `scripts/difftest.sh` passes with the same count as before the task; the gate's two runs are
+  in PROGRESS.md.
+
+### P13.19 `[ ]` The extractors mean what P13.20 will use them for
+- Depends on: P13.18.
+- The statements P13.20 rests on: each extractor of P13.18, in terms of the functions the
+  strategies will call (`Pathutil.lastComponent`, `Strategy.startsWith`, `Strategy.endsWith`).
+  No path is excluded. This is the user's condition for the strategies (A-25): proved against
+  `Matches` before any search uses them.
+- These statements elaborate against a tree that has P13.18's functions; session 159 ran each
+  (0 of 5,190, 5,190 and 224,900 claims in `extractorTests`). In
+  `LeangrepProofs/Globset/Glob.lean`, exactly:
+  ```lean
+  /-- `**/lit*`: exactly the paths whose text after the last `/` starts with `lit`. No hypothesis on
+  the path: `lastComponent` gives a last component `..` as it is (run: 0 of 11,096, `..` included). -/
+  theorem basenamePrefix_spec (g : Glob) (lit : String) (h : g.basenamePrefix = some lit) (p : ByteArray) :
+      GlobMatches g p ↔ Strategy.startsWith lit.toUTF8 (Pathutil.lastComponent p) = true := by sorry
+
+  /-- `**/*lit`: exactly the paths whose text after the last `/` ends with `lit` (run: 0 of 13,870). -/
+  theorem basenameSuffix_spec (g : Glob) (lit : String) (h : g.basenameSuffix = some lit) (p : ByteArray) :
+      GlobMatches g p ↔ Strategy.endsWith lit.toUTF8 (Pathutil.lastComponent p) = true := by sorry
+
+  /-- `**/lit…`: a path that matches has `lit` at the start of a component (run: 0 of 45,771). The
+  strategy tries the glob's regex only at such paths, so it loses no match. -/
+  theorem componentLiteral_spec (g : Glob) (lit : String) (h : g.componentLiteral = some lit) (p : ByteArray)
+      (hm : GlobMatches g p) :
+      ∃ s, s ≤ p.size ∧ (s = 0 ∨ p[s - 1]! = 47) ∧ Strategy.startsWith lit.toUTF8 (p.extract s p.size) = true := by sorry
+  ```
+- Lemmas, in order: `startsWith_iff : Strategy.startsWith a b = true ↔ a.data.toList <+: b.data.toList`
+  and `endsWith_iff` with `<:+` (`List.all` over `List.range`, then `List.ext_getElem`);
+  `afterLastSlash_spec`: with `k := Pathutil.afterLastSlash p p.size`, `k ≤ p.size`, no byte 47
+  at an index from `k` on, and `k = 0` or `p[k - 1]! = 47` (induction on the second argument,
+  stated for every `i ≤ p.size`); from it `lastComponent_split`: `p.data.toList = pre ++
+  (Pathutil.lastComponent p).data.toList` with `pre` empty or ending in 47 and no 47 after it;
+  `basenamePrefix_tokens`, `basenameSuffix_tokens`, `componentLiteral_tokens`: what each
+  extractor's `some lit` says about `g.basenameTokens` or `g.tokens`, with `litBytes … = some
+  lit.toUTF8.data.toList` (`literalString_eq` of P13.17); then the three theorems from
+  `basePrefix_spec`, `baseSuffix_spec` and `component_necessary` of P13.18. In the first two,
+  `g.tokens = #[.recursivePrefix]` is impossible (`basenameTokens` needs a non-empty `rest`).
+- Done when: the three theorems are in the module as printed, each with its guard; `lake build`
+  passes; `scripts/lint.sh` prints `lint: ok`.
+
+### P13.20 `[ ]` Use the three strategies; the benchmark gate
+- Depends on: P13.19.
+- `GlobSet` answers `**/lit*`, `**/*lit` and `**/lit…` without a search per glob. Today each
+  such glob is a regex-strategy glob: one PikeVM search for every path the walk asks about
+  (`walk_ignore_rules`: 600 of its 1,000 rules, 99% of its time; PR-15 finding 6). **These
+  strategies are not Rust's** (CLAUDE.md rule 5): log the reason in PROGRESS.md and in both
+  module headers ("rg matches a glob set with one multi-pattern regex and an overlapping search
+  on its lazy DFA; the port has no overlapping search, and a regex per glob per path is 100
+  times rg; A-25").
+- The answers must not change. What says so: P13.19's theorems (each strategy against
+  `Matches`), this task's test of the set against one regex per glob, and the case file below
+  against rg. Session 159 built exactly this text in a scratch worktree: `lake test` and
+  `scripts/difftest.sh` passed, the case file's 32 cases included.
+- Port changes (rule 7), each a definition replaced by the text printed:
+  1. `Leangrep/Globset/Glob.lean`: `MatchStrategy` and `MatchStrategy.new` become exactly:
+     ```lean
+     /-- `MatchStrategy`: how a glob can be matched without its regex. -/
+     inductive MatchStrategy where
+       | literal (lit : String)
+       | basenameLiteral (lit : String)
+       | extension (ext : String)
+       | prefix (pre : String)
+       /-- `component`: the suffix starts with `/` and must also match a whole path without it. -/
+       | suffix (suffix : String) (component : Bool)
+       | requiredExtension (ext : String)
+       /-- Not Rust's: the text after the last `/` starts with `lit`. -/
+       | basenamePrefix (lit : String)
+       /-- Not Rust's: the text after the last `/` ends with `lit`. -/
+       | basenameSuffix (lit : String)
+       /-- Not Rust's: `lit` must start a path component; the glob's regex confirms. -/
+       | component (lit : String)
+       | regex
+       deriving BEq, Repr
+
+     /-- `MatchStrategy::new`. -/
+     def MatchStrategy.new (g : Glob) : MatchStrategy :=
+       if let some lit := g.basenameLiteral then .basenameLiteral lit
+       else if let some lit := g.literal then .literal lit
+       else if let some ext := g.ext then .extension ext
+       else if let some pre := g.prefix then .prefix pre
+       else if let some sc := g.suffix then .suffix sc.1 sc.2
+       -- The three below are not Rust's. They take globs that Rust leaves to a regex.
+       else if let some lit := g.basenamePrefix then .basenamePrefix lit
+       else if let some lit := g.basenameSuffix then .basenameSuffix lit
+       else if let some ext := g.requiredExt then .requiredExtension ext
+       else if let some lit := g.componentLiteral then .component lit
+       else .regex
+     ```
+     **The order is load-bearing** (PR-15 finding 4: `Glob.prefix` and `Glob.suffix` also
+     answer for an all-literal glob, and only the literal strategies standing first keep them
+     right). The three new lines stand after every strategy of Rust's that is exact, and
+     `component` after `requiredExtension`: they take only globs that were `.regex` or
+     `.requiredExtension` before.
+  2. `Leangrep/Globset.lean`: the inductive `Strategy` becomes exactly:
+     ```lean
+     /-- One match strategy of a `GlobSet` (`GlobSetMatchStrategy`); each holds the glob indices it
+     answers for. The maps stand in for Rust's `fnv::HashMap`. -/
+     inductive Strategy where
+       | literal (m : Std.HashMap ByteArray (Array Nat))
+       | basenameLiteral (m : Std.HashMap ByteArray (Array Nat))
+       | extension (m : Std.HashMap ByteArray (Array Nat))
+       /-- `lits` in order, with the glob index of each; `rk` indexes them (`RabinKarp.new`). -/
+       | prefix (lits : Array (ByteArray × Nat)) (rk : AhoCorasick.Packed.RabinKarp)
+       /-- As `prefix`, with `rk` from `RabinKarp.newSuffix`. -/
+       | suffix (lits : Array (ByteArray × Nat)) (rk : AhoCorasick.Packed.RabinKarp)
+       | requiredExtension (m : Std.HashMap ByteArray (Array (Nat × Meta.Regex)))
+       /-- Not Rust's (PLAN.md P13.20): as `prefix`, asked about the text after the path's last `/`. -/
+       | basenamePrefix (lits : Array (ByteArray × Nat)) (rk : AhoCorasick.Packed.RabinKarp)
+       /-- Not Rust's: as `suffix`, asked about the text after the path's last `/`. -/
+       | basenameSuffix (lits : Array (ByteArray × Nat)) (rk : AhoCorasick.Packed.RabinKarp)
+       /-- Not Rust's: each literal with its glob's index and regex; `rk` indexes the literals. A glob
+       is tried only on a path that has its literal at the start of a component. -/
+       | component (lits : Array (ByteArray × Nat × Meta.Regex)) (rk : AhoCorasick.Packed.RabinKarp)
+       -- ponytail: one regex per glob, linear in their number; one multi-pattern regex with
+       -- `which_overlapping_matches` needs an overlapping PikeVM search (not planned)
+       | regex (regexes : Array (Nat × Meta.Regex))
+       deriving Inhabited
+     ```
+  3. In `namespace Strategy`, everything from the doc comment of `isMatch` to the end of
+     `matchesInto` becomes exactly (`startsWith`, `endsWith` and `isMatchRe` above it stay):
+     ```lean
+     /-- The globs of a `component` strategy that match: at each component start of the path, the
+     literals that begin there, each confirmed by its glob's regex.
+     -- ponytail: a glob whose literal starts two components is searched twice and its index pushed
+     -- twice (`matchesCandidate` removes the repeat); collect the IDs first if a profile shows it. -/
+     def componentInto (lits : Array (ByteArray × Nat × Meta.Regex)) (rk : AhoCorasick.Packed.RabinKarp)
+         (c : Candidate) (out : Array Nat) : Array Nat :=
+       let p := c.path
+       let at_ (s : Nat) (out : Array Nat) : Array Nat :=
+         (rk.prefixIds (p.extract s p.size)).foldl (init := out) fun out id =>
+           if isMatchRe lits[id]!.2.2 c then out.push lits[id]!.2.1 else out
+       (List.range p.size).foldl (init := at_ 0 out) fun out j =>
+         if p[j]! == '/'.toUInt8 then at_ (j + 1) out else out
+
+     /-- `GlobSetMatchStrategy::is_match`. -/
+     def isMatch (s : Strategy) (c : Candidate) : Bool :=
+       match s with
+       | .literal m => m.contains c.path
+       | .basenameLiteral m => !c.basename.isEmpty && m.contains c.basename
+       | .extension m => !c.ext.isEmpty && m.contains c.ext
+       | .prefix _ rk => !(rk.prefixIds c.path).isEmpty
+       | .suffix _ rk => !(rk.suffixIds c.path).isEmpty
+       | .requiredExtension m =>
+         !c.ext.isEmpty && (m.getD c.ext #[]).any fun (_, re) => isMatchRe re c
+       | .basenamePrefix _ rk => !(rk.prefixIds (Pathutil.lastComponent c.path)).isEmpty
+       | .basenameSuffix _ rk => !(rk.suffixIds (Pathutil.lastComponent c.path)).isEmpty
+       | .component lits rk => !(componentInto lits rk c #[]).isEmpty
+       | .regex rs => rs.any fun (_, re) => isMatchRe re c
+
+     /-- `GlobSetMatchStrategy::matches_all`. -/
+     def matchesAll (s : Strategy) (c : Candidate) : Bool :=
+       match s with
+       | .literal m | .basenameLiteral m | .extension m => m.size == 1 && s.isMatch c
+       -- the IDs are distinct, so all of them match when their number is the needles'
+       | .prefix lits rk => (rk.prefixIds c.path).size == lits.size
+       | .suffix lits rk => (rk.suffixIds c.path).size == lits.size
+       | .requiredExtension m =>
+         !c.ext.isEmpty && match m.get? c.ext with
+           | none => false
+           | some rs => rs.all fun (_, re) => isMatchRe re c
+       | .basenamePrefix lits rk => (rk.prefixIds (Pathutil.lastComponent c.path)).size == lits.size
+       | .basenameSuffix lits rk => (rk.suffixIds (Pathutil.lastComponent c.path)).size == lits.size
+       | .component lits _ => lits.all fun (_, _, re) => isMatchRe re c
+       | .regex rs => rs.all fun (_, re) => isMatchRe re c
+
+     /-- `GlobSetMatchStrategy::matches_into`: the indices of the globs this strategy matches. -/
+     def matchesInto (s : Strategy) (c : Candidate) (out : Array Nat) : Array Nat :=
+       match s with
+       | .literal m => out ++ m.getD c.path #[]
+       | .basenameLiteral m => if c.basename.isEmpty then out else out ++ m.getD c.basename #[]
+       | .extension m => if c.ext.isEmpty then out else out ++ m.getD c.ext #[]
+       | .prefix lits rk => (rk.prefixIds c.path).foldl (init := out) fun out id => out.push lits[id]!.2
+       | .suffix lits rk => (rk.suffixIds c.path).foldl (init := out) fun out id => out.push lits[id]!.2
+       | .requiredExtension m =>
+         if c.ext.isEmpty then out
+         else (m.getD c.ext #[]).foldl (init := out) fun out (i, re) =>
+           if isMatchRe re c then out.push i else out
+       | .basenamePrefix lits rk =>
+         (rk.prefixIds (Pathutil.lastComponent c.path)).foldl (init := out) fun out id => out.push lits[id]!.2
+       | .basenameSuffix lits rk =>
+         (rk.suffixIds (Pathutil.lastComponent c.path)).foldl (init := out) fun out id => out.push lits[id]!.2
+       | .component lits rk => componentInto lits rk c out
+       | .regex rs => rs.foldl (init := out) fun out (i, re) =>
+         if isMatchRe re c then out.push i else out
+     ```
+  4. `GlobSet.new` becomes exactly:
+     ```lean
+     /-- `GlobSet::new`. A regex that fails to build is an error with no glob, as Rust's
+     `new_regex_set` gives; a required extension's regex keeps its glob (`new_regex`). -/
+     def new (globs : Array Glob) : Except Error GlobSet := do
+       if globs.isEmpty then return empty
+       let mut lits : Std.HashMap ByteArray (Array Nat) := {}
+       let mut baseLits : Std.HashMap ByteArray (Array Nat) := {}
+       let mut exts : Std.HashMap ByteArray (Array Nat) := {}
+       let mut prefixes : Array (ByteArray × Nat) := #[]
+       let mut suffixes : Array (ByteArray × Nat) := #[]
+       let mut requiredExts : Std.HashMap ByteArray (Array (Nat × String)) := {}
+       let mut basePrefixes : Array (ByteArray × Nat) := #[]
+       let mut baseSuffixes : Array (ByteArray × Nat) := #[]
+       let mut components : Array (ByteArray × Nat × String) := #[]
+       let mut regexes : Array (Nat × String) := #[]
+       for h : i in [0:globs.size] do
+         let g := globs[i]
+         match MatchStrategy.new g with
+         | .literal lit => lits := addTo lits lit i
+         | .basenameLiteral lit => baseLits := addTo baseLits lit i
+         | .extension ext => exts := addTo exts ext i
+         | .prefix pre => prefixes := prefixes.push (pre.toUTF8, i)
+         | .suffix suffix component =>
+           -- `**/foo/bar` also matches the path `foo/bar`, which has no `/` before it.
+           if component then lits := addTo lits (suffix.drop 1).toString i
+           suffixes := suffixes.push (suffix.toUTF8, i)
+         | .requiredExtension ext =>
+           requiredExts := requiredExts.alter ext.toUTF8 fun v => some ((v.getD #[]).push (i, g.regex))
+         | .basenamePrefix lit => basePrefixes := basePrefixes.push (lit.toUTF8, i)
+         | .basenameSuffix lit => baseSuffixes := baseSuffixes.push (lit.toUTF8, i)
+         | .component lit => components := components.push (lit.toUTF8, i, g.regex)
+         | .regex => regexes := regexes.push (i, g.regex)
+       let mut strats : Array Strategy := #[]
+       -- Only the populated strategies, in Rust's order.
+       if !exts.isEmpty then strats := strats.push (.extension exts)
+       if !baseLits.isEmpty then strats := strats.push (.basenameLiteral baseLits)
+       if !lits.isEmpty then strats := strats.push (.literal lits)
+       if let some rk := AhoCorasick.Packed.RabinKarp.newSuffix (suffixes.map (·.1)) then
+         strats := strats.push (.suffix suffixes rk)
+       if let some rk := AhoCorasick.Packed.RabinKarp.new (prefixes.map (·.1)) then
+         strats := strats.push (.prefix prefixes rk)
+       if let some rk := AhoCorasick.Packed.RabinKarp.newSuffix (baseSuffixes.map (·.1)) then
+         strats := strats.push (.basenameSuffix baseSuffixes rk)
+       if let some rk := AhoCorasick.Packed.RabinKarp.new (basePrefixes.map (·.1)) then
+         strats := strats.push (.basenamePrefix basePrefixes rk)
+       if !requiredExts.isEmpty then
+         let mut m : Std.HashMap ByteArray (Array (Nat × Meta.Regex)) := {}
+         for (ext, rs) in requiredExts.toList do
+           let mut compiled := #[]
+           for (i, re) in rs do compiled := compiled.push (i, ← newRegex re)
+           m := m.insert ext compiled
+         strats := strats.push (.requiredExtension m)
+       if let some rk := AhoCorasick.Packed.RabinKarp.new (components.map (·.1)) then
+         let compiled ← components.mapM fun (lit, i, re) =>
+           (newRegex re).mapError (fun e => { e with glob := none }) |>.map (lit, i, ·)
+         strats := strats.push (.component compiled rk)
+       if !regexes.isEmpty then
+         let rs ← regexes.mapM fun (i, re) =>
+           (newRegex re).mapError (fun e => { e with glob := none }) |>.map (i, ·)
+         strats := strats.push (.regex rs)
+       return { len := globs.size, strats }
+     ```
+- Do:
+  1. **Tests first, and see them fail to build**, then make the changes above. In
+     `Tests/Glob.lean`, in `strategyTests`, the lines from `let mut seen` to the end of `idx`
+     become exactly:
+     ```lean
+       let mut seen : Array Bool := Array.replicate 10 false
+       let idx : MatchStrategy → Nat
+         | .literal _ => 0 | .basenameLiteral _ => 1 | .extension _ => 2 | .prefix _ => 3
+         | .suffix _ _ => 4 | .requiredExtension _ => 5 | .regex => 6
+         -- P13.20's three: `tokenStrategyTests` requires them, this test only Rust's seven
+         | .basenamePrefix _ => 7 | .basenameSuffix _ => 8 | .component _ => 9
+     ```
+     and its last check becomes
+     `check s!"strategies: every strategy exercised {seen}" ((seen.extract 0 7).all fun b => b)`
+     (Rust's seven are still required there; the new three are required by the test below, which
+     also has paths ending in `..`, where `strategyTests`' fixed-seed stream must not go: adding
+     a fragment to it moves the stream onto Rust's own gap). Before `def run`, add exactly:
+     ```lean
+     /-- P13.20: the three strategies that are not Rust's (basename prefix, basename suffix, a
+     literal at a component start) against one regex per glob, under gitignore's options. Words over
+     `a`, `b`, `.`; paths over those and `/`, so they end in `/`, in `.` and in `..`, are empty, and
+     hold a needle at a component start, inside a component, and twice. Unlike Rust's basename and
+     extension strategies, these must agree with the regex on a path ending in `..` too. -/
+     def tokenStrategyTests : TestM Unit := do
+       let mut g : Rng := {}
+       let word (alpha : Array String) (g : Rng) (maxLen : Nat) : String × Rng := Id.run do
+         let (n, g) := g.below maxLen
+         let mut g := g
+         let mut w := ""
+         for _ in [0:n + 1] do
+           let (i, g1) := g.below alpha.size
+           g := g1
+           w := w ++ alpha[i]!
+         return (w, g)
+       let opts : GlobOptions := { literalSeparator := true, backslashEscape := true, allowUnclosedClass := true }
+       let mut pairs := 0
+       let mut dotdot := 0
+       let mut hits := 0
+       let mut nPre := 0
+       let mut nSuf := 0
+       let mut nComp := 0
+       for _ in [0:700] do
+         let (nGlobs, g1) := g.below 8
+         g := g1
+         let mut globs : Array Glob := #[]
+         for _ in [0:nGlobs + 1] do
+           let (w, g1) := word #["a", "b", "."] g 3
+           let (kind, g2) := g1.below 4
+           g := g2
+           let pat := match kind with
+             | 0 => "**/" ++ w ++ "*" | 1 => "**/*" ++ w
+             | 2 => "**/" ++ w ++ "/*" | _ => "**/" ++ w ++ "*b"
+           if let .ok gl := GlobBuilder.build { glob := pat, opts } then
+             -- `**/*.a` is Rust's extension strategy, which has its own gap on `..`: not this test's
+             match MatchStrategy.new gl with
+             | .basenamePrefix _ => nPre := nPre + 1; globs := globs.push gl
+             | .basenameSuffix _ => nSuf := nSuf + 1; globs := globs.push gl
+             | .component _ => nComp := nComp + 1; globs := globs.push gl
+             | _ => pure ()
+         let .ok set := GlobSet.new globs
+           | fail "tokenstrategies" "GlobSet.new failed"; continue
+         let ms := globs.map (·.compileMatcher)
+         for _ in [0:20] do
+           let (path, g1) := word #["a", "b", ".", "/"] g 7
+           let (path, g1) := if path.length % 5 == 0 then ("", g1) else (path, g1)
+           g := g1
+           let want := (Array.range ms.size).filter fun i => ms[i]!.isMatch path
+           pairs := pairs + 1
+           hits := hits + want.size
+           if path == ".." || path.endsWith "/.." then dotdot := dotdot + 1
+           if set.«matches» path != want || set.isMatch path != !want.isEmpty then
+             fail "tokenstrategies" s!"globs {globs.map (·.glob)} path {path}: set {set.«matches» path}, regexes {want}"
+           if globs.size == 1 && set.matchesAll path != !want.isEmpty then
+             fail "tokenstrategies" s!"matchesAll: globs {globs.map (·.glob)} path {path}"
+       check s!"tokenstrategies: {pairs} pairs, {hits} matching (glob, path), {dotdot} paths ending in .."
+         (pairs ≥ 10000 && hits ≥ 2000 && dotdot ≥ 200)
+       check s!"tokenstrategies: {nPre} basename-prefix, {nSuf} basename-suffix, {nComp} component globs"
+         (nPre > 500 && nSuf > 300 && nComp > 500)
+     ```
+     Call `tokenStrategyTests` in `run`, after `extractorTests`.
+  2. **The case file.** Create `testdata/diff/globsets.sh` with exactly this content (each
+     `file` line ends with a line that holds only `'`):
+     ```sh
+     # Phase 13 (P13.20): ignore rules and -g globs that globset answers with the three strategies
+     # that are not Rust's: a basename prefix (`w*`), a basename suffix (`*w`), and a literal at the
+     # start of a path component (`**/w/...`). Each stands beside the rules that must still win or
+     # lose against it. The oracle is rg: no expected output is written here (TESTING.md).
+
+     scratch
+     file build.log 'needle
+     '
+     file build/out.txt 'needle
+     '
+     file src/build.rs 'needle
+     '
+     file src/rebuild 'needle
+     '
+     file src/buildings/a.c 'needle
+     '
+     file src/buildings/a.h 'needle
+     '
+     file src/buildings/a.txt 'needle
+     '
+     file src/buildings/buildings/c.c 'needle
+     '
+     file src/deep/buildings/b.c 'needle
+     '
+     file notes~ 'needle
+     '
+     file src/notes~ 'needle
+     '
+     file src/~notes 'needle
+     '
+     file tmp 'needle
+     '
+     file tmpfile 'needle
+     '
+     file src/tmp/x 'needle
+     '
+     file café 'needle
+     '
+     file écrit.txt 'needle
+     '
+     file été/x.c 'needle
+     '
+     file src/été/y.h 'needle
+     '
+
+     # No rules: the list every case below cuts from.
+     t --files
+
+     # A basename prefix; a `!` rule after it wins, before it loses; a directory-only form; an
+     # anchored form (not a basename rule: a control).
+     file .ignore 'build*
+     '
+     t --files
+     t -c needle
+     file .ignore 'build*
+     !build.rs
+     '
+     t --files
+     file .ignore '!build.rs
+     build*
+     '
+     t --files
+     file .ignore 'build*/
+     '
+     t --files
+     file .ignore '/build*
+     '
+     t --files
+     file .ignore 'build*
+     buil*
+     !buildings
+     '
+     t --files
+
+     # A basename suffix; with an extension rule beside it; a name equal to the literal.
+     file .ignore '*~
+     '
+     t --files
+     file .ignore '*~
+     !src/notes~
+     '
+     t --files
+     file .ignore '*.log
+     *g
+     '
+     t --files
+     file .ignore 'tmp*
+     '
+     t --files
+     file .ignore '*tmp
+     '
+     t --files
+     file .ignore '*tmp/
+     '
+     t --files
+
+     # A literal at the start of a component: once in a path, twice, and never.
+     file .ignore '**/buildings/*.[ch]
+     '
+     t --files
+     t -l needle
+     file .ignore '**/buildings/*
+     !**/buildings/*.txt
+     '
+     t --files
+     file .ignore '**/src/**/b.c
+     **/build?rs
+     '
+     t --files
+     file .ignore '**/nothing/*.c
+     '
+     t --files
+
+     # Names that are not ASCII.
+     file .ignore 'é*
+     '
+     t --files
+     file .ignore '*é
+     '
+     t --files
+     file .ignore '**/été/*.[ch]
+     '
+     t --files
+
+     # The same globs as overrides (-g), where a match keeps a file and `!` drops it; and with
+     # --iglob, which leaves every glob to its regex (a control).
+     file .ignore ''
+     t --files -g 'build*'
+     t --files -g '!build*'
+     t --files -g '*~'
+     t --files -g '!*~' -g '!tmp*'
+     t --files -g '**/buildings/*.[ch]'
+     t --files -g '!**/buildings/*.[ch]'
+     t --files -g 'é*'
+     t --files --iglob 'BUILD*'
+     t --files --iglob '!*TMP'
+     t -c needle -g 'tmp*'
+     ```
+     `scripts/difftest.sh testdata/diff/globsets.sh` must print `difftest: 32 passed, 0 failed`
+     before the port changes and after them (the oracle is rg; the port already agrees). Add
+     `globsets.sh` to TESTING.md's list of case files.
+  3. Run the four commands.
+  4. **The gate** (rule 7), with the binary copied before the port changes as the base:
+     `walk_ignore_rules walk_ignore_strategies walk_ignore_suffix walk_many_roots tree_files
+     tree_files_pipe tree_type`. Session 159, on a loaded machine (load average 10), best of
+     five in ms, base then new, with rg beside:
+
+     | Case | Base | New | rg |
+     |---|---|---|---|
+     | `walk_ignore_rules` | 3,867 | 49 | 29 |
+     | `walk_ignore_strategies` | 25 | 22 | 10 |
+     | `walk_ignore_suffix` | 25 | 23 | 11 |
+     | `walk_many_roots` | 23 | 22 | 10 |
+     | `tree_files` | 22 | 19 | 10 |
+     | `tree_files_pipe` | 22 | 19 | 9 |
+     | `tree_type` | 51 | 48 | 13 |
+
+     Every case must say `ok`, none may be more than 8% slower than the base, and
+     `walk_ignore_rules` must be under 150 ms. What is left of it over
+     `walk_ignore_strategies` is start-up: the 200 `**/w/*.[ch]` rules each compile a regex in
+     `GlobSet.new`, as rg's own 29 ms against 10 shows for its regex set.
+  5. PROGRESS.md "Performance notes": the note "A new cache per `meta` search" says globset's
+     regex strategy is one search per path; add what this task changed and the new time.
+- Done when: the four commands pass, `scripts/difftest.sh` with 32 cases more than before the
+  task; `lake test -- glob` passes with `tokenStrategyTests` in it; the gate holds and both
+  runs are in PROGRESS.md; the deviation from Rust is in PROGRESS.md and in the headers of
+  `Glob.lean` and `Globset.lean`.
+
 ### P13.13 `[ ]` Prefilter contracts: the first lemma, and the tasks after it
 - Depends on: P13.4, P13.9.
 - PR-14 candidate 3. A prefilter has three kinds of caller, and each needs a different fact:
@@ -6134,123 +7198,417 @@ a session is blocked there; P13.13 to P13.16 need what each names. P13.6 needs P
 - Done when: `Core.search_eq_nofail` is proved as printed, with its guard; the following tasks
   are written here, their statements elaborated.
 
-### P13.15 `[ ]` Glob sets and gitignore precedence: the first lemma, and the tasks after it
-- Depends on: P13.5.
-- PR-14 candidate 5. `GlobSet.matchesCandidate` (`Leangrep/Globset.lean`) answers through seven
-  strategies (P12.10a, P12.10b) and must return exactly the indices of the globs that match,
-  sorted, each once; `Gitignore.matchedStripped` (`Leangrep/Ignore/Gitignore.lean`) then takes
-  the last one allowed on this kind of entry. The reference is one regex per glob, the
-  implementation before the strategies. A run in session 158 found the hypothesis the statement
-  needs: on a path whose last component is `..` the basename and extension strategies say no
-  where the regex says yes (16 of 3,280 comparisons; 0 of 3,034 without such paths). That is
-  Rust's behaviour too (`file_name` of such a path is `None`), and the walker never asks about
-  such a path, so it is a hypothesis, not a bug.
-- These statements elaborate; the first was run (40 globs by 40 paths, gitignore's options and
-  the defaults), the second was not (`open Leangrep.Globset Leangrep.Ignore`):
+### P13.15 `[ ]` Glob sets and gitignore precedence: two proofs given, and the tasks after it
+- Depends on: P13.5, P13.20.
+- PR-14 candidate 5, restated by PR-15 (A-25) after the statements first printed here were run.
+  `GlobSet.matchesCandidate` (`Leangrep/Globset.lean`) answers through ten strategies (P12.10a,
+  P12.10b, P13.20) and must return exactly the indices of the globs that match, ascending, each
+  once. Both production callers read only that list: `Gitignore.matchedStripped` takes the last
+  index allowed on this kind of entry, `Types.matched` the last index.
+- What changed from the first text of this task:
+  - the reference is P13.17's `Matches`, not "one regex per glob". For the strategies that run a
+    regex the statement carries the hypothesis `RegexAgrees`, which stays tested;
+  - `prefix_spec` and `suffix_spec` are stated from the strategy, not from `Glob.prefix` and
+    `Glob.suffix`: both extractors also answer for a glob that is all literals (`a` has the
+    prefix `a`), where the claim is false (session 159: 3,936 and 3,590 failures of about
+    360,000 keyed on the extractor, 0 keyed on the strategy);
+  - a path whose last component is `..` is excluded by `HasName` for Rust's basename and
+    extension strategies (`Pathutil.fileName` gives it no name, as Rust's `file_name`; the walk
+    never asks about one). P13.20's three strategies need no such hypothesis;
+  - `Gitignore.matchedStripped_spec` is proved, and so is the precedence between overrides,
+    ignore files and file types: both proofs are printed below.
+- The glob half, in `LeangrepProofs/Globset/Glob.lean`. These statements elaborate against the
+  tree after P13.20 and were run in session 159 (each strategy's claim: 0 of 705,188 under
+  gitignore's options and 806,124 under the defaults on paths with a file name; a set of 771
+  globs: 0 of 1,364 paths, five option sets). Exactly:
   ```lean
-  /-- A per-glob reference predicate (today: the glob's own regex on the candidate's path). -/
-  def refMatch (g : Glob) (c : Candidate) : Bool :=
-    match newRegex g.re with
-    | .ok re => re.isMatch (.new c.path)
-    | .error _ => false
+  /-- The paths the strategies are right about: empty, or with a file name (`Pathutil.fileName`
+  gives none to a path whose last component is `..`, as Rust's `file_name`). -/
+  def HasName (p : ByteArray) : Prop := p.isEmpty = true ∨ (Pathutil.fileName p).isSome = true
 
-  /-- The candidate must be built from its path (`basename` and `ext` are derived), and the path's
-  last component must not be `..`: `Pathutil.fileName` gives such a path no basename, so the
-  basename and extension strategies answer "no" where the glob's regex answers "yes" (run:
-  `**/..` and `*.` on `..`, `x/..`). The walker never asks about such a path. -/
+  /-- The link that stays tested, not proved: the glob's regex, run by the regex engine, decides
+  `GlobMatches`. (Run: 0 of 25,271,140; and `Matches` against Rust's answers: 0 of 118,456.) -/
+  def RegexAgrees (g : Glob) : Prop :=
+    ∀ re, newRegex g.re = .ok re → ∀ p : ByteArray, re.isMatch (.new p) = true ↔ GlobMatches g p
+
+  /-- The strategies that run a glob's regex: for these the guarantee rests on `RegexAgrees`. -/
+  def UsesRegex : MatchStrategy → Prop
+    | .regex | .requiredExtension _ | .component _ => True
+    | _ => False
+
+  theorem basenameLiteral_spec (g : Glob) (lit : String) (h : g.basenameLiteral = some lit) (p : ByteArray)
+      (hp : HasName p) : GlobMatches g p ↔ (Candidate.fromBytes p).basename = lit.toUTF8 := by sorry
+
+  theorem ext_spec (g : Glob) (ext : String) (h : g.ext = some ext) (p : ByteArray) (hp : HasName p) :
+      GlobMatches g p ↔ (Candidate.fromBytes p).ext = ext.toUTF8 := by sorry
+
+  /-- Necessary only: the strategy still runs the glob's regex. -/
+  theorem requiredExt_spec (g : Glob) (ext : String) (h : g.requiredExt = some ext) (p : ByteArray) (hp : HasName p) :
+      GlobMatches g p → (Candidate.fromBytes p).ext = ext.toUTF8 := by sorry
+
+  /-- **Keyed on the strategy `GlobSet.new` dispatches on, not on `Glob.prefix`.** `Glob.prefix`
+  and `Glob.suffix` also answer for a glob that is all literals (`a` gives the prefix `a` and the
+  suffix `a`), where the claim is false (path `aa`; run: 3,936 and 3,590 failures keyed on the
+  extractor, 0 keyed on the strategy or with `g.literal = none`). It is the order of the cascade in
+  `MatchStrategy.new` (the literal strategies first) that makes the two strategies right. -/
+  theorem prefix_spec (g : Glob) (pre : String) (h : MatchStrategy.new g = .prefix pre) (p : ByteArray) :
+      GlobMatches g p ↔ Strategy.startsWith pre.toUTF8 p = true := by sorry
+
+  theorem suffix_spec (g : Glob) (suf : String) (comp : Bool) (h : MatchStrategy.new g = .suffix suf comp) (p : ByteArray) :
+      GlobMatches g p ↔ (Strategy.endsWith suf.toUTF8 p = true ∨ (comp = true ∧ p = (suf.drop 1).toString.toUTF8)) := by sorry
+
+  /-- `GlobSet.new` drops a strategy whose searcher is `none`; `RabinKarp.new` is `none` only for no
+  needles or an empty needle, and these never are empty. -/
+  theorem prefix_ne_empty (g : Glob) (pre : String) (h : g.prefix = some pre) : pre ≠ "" := by sorry
+
+  theorem suffix_ne_empty (g : Glob) (suf : String) (comp : Bool) (h : g.suffix = some (suf, comp)) : suf ≠ "" := by sorry
+
+  /-- **Primary.** A glob set returns exactly the indices of the globs that match, ascending, each
+  once: given that the regex agrees for the globs a regex decides. -/
   theorem GlobSet.matchesCandidate_spec (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
-      (p : ByteArray) (hp : (Candidate.fromBytes p).path.isEmpty ∨ (Pathutil.fileName (Candidate.fromBytes p).path).isSome) :
-      set.matchesCandidate (Candidate.fromBytes p) =
-        ((List.range globs.size).filter fun i => refMatch globs[i]! (Candidate.fromBytes p)).toArray := by sorry
+      (hre : ∀ i, i < globs.size → UsesRegex (MatchStrategy.new globs[i]!) → RegexAgrees globs[i]!)
+      (p : ByteArray) (hp : HasName p) :
+      (∀ i, i ∈ (set.matchesCandidate (Candidate.fromBytes p)).toList ↔ i < globs.size ∧ GlobMatches globs[i]! p) ∧
+      (set.matchesCandidate (Candidate.fromBytes p)).toList.Pairwise (· < ·) := by sorry
+  ```
+- The gitignore half, in two modules, both `namespace Leangrep.Ignore` with
+  `open Leangrep.Globset`. They compile as printed, the two proofs included (session 159);
+  `matchedStripped_lastRule` is the proof to write. `LeangrepProofs/Ignore/Gitignore.lean`
+  (`import Leangrep.Ignore.Gitignore`, `import LeangrepProofs.Basic`), exactly:
+  ```lean
+  /-- An early-return loop over a list, in the form `do` notation gives it in `Id`: it is a `find?`. -/
+  theorem forIn_return_find {α β : Type} (l : List α) (p : α → Bool) (f : α → β) :
+      (forIn (m := Id) l ((none : Option β), ()) fun x _ =>
+          if p x = true then pure (ForInStep.done (some (f x), ())) else pure (ForInStep.yield (none, ()))) =
+        pure ((l.find? p).map f, ()) := by
+    induction l with
+    | nil => rfl
+    | cons a l ih =>
+      by_cases h : p a
+      · simp [h]
+      · simp [h, ih]
 
-  /-- gitignore precedence only reads the index set: the last glob that matches and is allowed
-  on this kind of entry decides. -/
+  /-- One file's rules: of the globs that match, the last one allowed on this kind of entry decides. -/
   theorem Gitignore.matchedStripped_spec (gi : Gitignore) (path : String) (isDir : Bool) (hne : !gi.isEmpty) :
       gi.matchedStripped path isDir =
         match ((gi.set.matchesCandidate (.new path)).toList.reverse.find? fun i =>
             !gi.globs[i]!.isOnlyDir || isDir) with
         | none => .none
-        | some i => if gi.globs[i]!.isWhitelist then .whitelist gi.globs[i]! else .ignore gi.globs[i]! := by sorry
-  ```
-- Do: (1) port the run into suite `glob` (`Tests/Glob.lean`): the 40 globs and 40 paths of
-  session 158 are in `falsify/GlobCheck.lean` outside the repository; if that file is gone, any
-  list works that has literals, extensions, `**/x`, `**/x/y`, `x/**`, `x*`, `*x`,
-  `**/x/*.[ch]`, classes and alternates, and paths with and without directories, with empty
-  and dotted names, and three that end in `..`. Both the whole set and each glob alone, with
-  and without the `..` paths, the two counts recorded. (2) Run `matchedStripped_spec` in suite
-  `gitignore` (`Tests/Gitignore.lean`). (3) Prove
-  `Gitignore.matchedStripped_spec`. Its body is a `for` over `ms.reverse` with an early
-  `return`, which the fold pattern does not cover: try `Std.Do`'s `mvcgen`, or unfold `forIn`
-  on the array's list by induction; record which route works, for P13.16 and later tasks. Do
-  not rewrite `matchedStripped` to make the proof easier (rule 7). (4) Write the tasks for
-  `matchesCandidate_spec`. It cannot be proved against the regexes without a semantics of the
-  regex engine, so restate it relative to one hypothesis per strategy ("when
-  `MatchStrategy.new g` is `.literal lit`, the glob's regex matches a candidate exactly when its
-  path is `lit`", and so on for the seven), which the suite's run checks; what is then proved is
-  the bookkeeping: the maps, `prefixIds`/`suffixIds` (P13.5), the suffix strategy's `component`
-  form that files one index twice, the sort and the deduplication. `Array.qsort` has no lemmas
-  in core and `Array.mergeSort` has (`mergeSort_perm`, `pairwise_mergeSort`): propose the swap
-  in `matchesCandidate` if the proof needs it (same result on distinct numbers).
-- Done when: the two runs are in their suites and pass, with the counts in PROGRESS.md;
-  `Gitignore.matchedStripped_spec` is proved as printed, with its guard, or rule 2 was followed;
-  the route for loops with an early `return` is recorded in this phase's "Proof patterns"; the
-  following tasks are written here.
+        | some i => if gi.globs[i]!.isWhitelist then .whitelist gi.globs[i]! else .ignore gi.globs[i]! := by
+    have hne' : gi.isEmpty = false := by simpa using hne
+    unfold Gitignore.matchedStripped
+    simp only [hne', Bool.false_eq_true, ite_false]
+    rw [← Array.forIn_toList, Array.toList_reverse]
+    have key := forIn_return_find (gi.set.matchesCandidate (Candidate.new path)).toList.reverse
+      (fun i => !gi.globs[i]!.isOnlyDir || isDir)
+      (fun i => if gi.globs[i]!.isWhitelist = true then Match.whitelist gi.globs[i]! else Match.ignore gi.globs[i]!)
+    simp only [key]
+    cases List.find? (fun i => !gi.globs[i]!.isOnlyDir || isDir)
+        (gi.set.matchesCandidate (Candidate.new path)).toList.reverse <;> rfl
 
-### P13.16 `[ ]` Interval sets and UTF-8 sequences: the first lemma, and the tasks after it
-- Depends on: P13.15 (for the route through loops with `break` and `return`).
-- PR-14 candidate 7, Phase 13's original list. Interval sets (`Leangrep/RegexSyntax/Hir/Interval.lean`)
-  are under every character class; UTF-8 sequences (`Leangrep/RegexSyntax/Utf8.lean`) are how a
-  Unicode class becomes byte ranges in the NFA. Neither moves a benchmark; they are the base of
-  any later semantics of the HIR. The classes `Interval` and `Bound` carry no laws, so the
-  statements are for the two range types the port has. `Utf8Sequence.matches` tests a prefix
-  of its argument, and the statement says so.
-- These statements elaborate but **have not been run** (`open Leangrep.RegexSyntax.Hir`, and
-  `open Leangrep.RegexSyntax.Utf8` for the last):
+  /-- info: 'Leangrep.Ignore.Gitignore.matchedStripped_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms Gitignore.matchedStripped_spec
+
+  /-- gitignore's rule selection, with no glob set in it: of the rules that match (`M i`) and are
+  allowed on this kind of entry, the last one decides. -/
+  def lastRule (rules : Array Gitignore.Glob) (M : Nat → Bool) (isDir : Bool) : Match Gitignore.Glob :=
+    match (List.range rules.size).reverse.find? fun i => M i && (!rules[i]!.isOnlyDir || isDir) with
+    | none => .none
+    | some i => if rules[i]!.isWhitelist then .whitelist rules[i]! else .ignore rules[i]!
+
+  /-- **Primary.** `matchedStripped` is `lastRule`, for any glob set that returns the matching
+  indices in ascending order: nothing else about the glob set is observed. -/
+  theorem Gitignore.matchedStripped_lastRule (gi : Gitignore) (path : String) (isDir : Bool) (M : Nat → Bool)
+      (hne : gi.isEmpty = false)
+      (hmem : ∀ i, i ∈ (gi.set.matchesCandidate (.new path)).toList ↔ i < gi.globs.size ∧ M i = true)
+      (hsorted : (gi.set.matchesCandidate (.new path)).toList.Pairwise (· < ·)) :
+      gi.matchedStripped path isDir = lastRule gi.globs M isDir := by sorry
+  ```
+  `LeangrepProofs/Ignore/Dir.lean` (`import Leangrep.Ignore.Dir`), exactly:
   ```lean
-  -- `Interval` and `Bound` are classes without laws, so the statements are for the two range types
-  -- the port has (`ClassBytesRange` over `UInt8`, `ClassUnicodeRange` over `Char`), not for any instance.
+  /-- How the three kinds of source combine: an override decides alone; otherwise any "ignore"
+  beats any "whitelist", ignore files before file types; of two whitelists the file type's is kept. -/
+  def combine (ov ig ty : Match IgnoreMatch) : Match IgnoreMatch :=
+    if !ov.isNone then ov
+    else if ig.isIgnore then ig
+    else if ty.isIgnore then ty
+    else if ty.isWhitelist then ty
+    else if ig.isWhitelist then ig
+    else .none
 
-  def MemB (s : IntervalSet ClassBytesRange) (x : UInt8) : Prop :=
-    ∃ r, r ∈ s.ranges.toList ∧ r.start ≤ x ∧ x ≤ r.end
+  theorem Ignore.matched_eq_combine (self : Ignore) (path : String) (isDir : Bool) :
+      self.matched path isDir =
+        let p := (Pathutil.stripPrefix "./" path).getD path
+        combine
+          (if self.inner.overrides.isEmpty then .none else (self.inner.overrides.matched p isDir).map IgnoreMatch.override)
+          (if self.hasAnyIgnoreRules then self.matchedIgnore p isDir else .none)
+          (if self.inner.types.isEmpty then .none else (self.inner.types.matched p isDir).map IgnoreMatch.types) := by
+    unfold Ignore.matched combine
+    dsimp only
+    generalize (Pathutil.stripPrefix "./" path).getD path = p
+    generalize (self.inner.overrides.matched p isDir).map IgnoreMatch.override = ov
+    generalize self.matchedIgnore p isDir = ig
+    generalize (self.inner.types.matched p isDir).map IgnoreMatch.types = ty
+    cases self.inner.overrides.isEmpty <;> cases self.hasAnyIgnoreRules <;> cases self.inner.types.isEmpty <;>
+      cases ov <;> cases ig <;> cases ty <;> rfl
 
-  def MemU (s : IntervalSet ClassUnicodeRange) (x : Char) : Prop :=
-    ∃ r, r ∈ s.ranges.toList ∧ r.start ≤ x ∧ x ≤ r.end
-
-  /-- Sorted, each range in order, and no two ranges overlapping or adjacent. -/
-  def CanonicalB (s : IntervalSet ClassBytesRange) : Prop :=
-    (∀ r, r ∈ s.ranges.toList → r.start ≤ r.end) ∧
-    ∀ k, k + 1 < s.ranges.size → s.ranges[k]!.end.toNat + 1 < s.ranges[k + 1]!.start.toNat
-
-  theorem new_canonical (rs : Array ClassBytesRange) : CanonicalB (IntervalSet.new rs) := by sorry
-  theorem mem_new (rs : Array ClassBytesRange) (x : UInt8) :
-      MemB (IntervalSet.new rs) x ↔ ∃ r, r ∈ rs.toList ∧ min r.start r.end ≤ x ∧ x ≤ max r.start r.end := by sorry
-  theorem mem_union (a b : IntervalSet ClassBytesRange) (ha : CanonicalB a) (hb : CanonicalB b) (x : UInt8) :
-      MemB (a.union b) x ↔ MemB a x ∨ MemB b x := by sorry
-  theorem mem_intersect (a b : IntervalSet ClassBytesRange) (ha : CanonicalB a) (hb : CanonicalB b) (x : UInt8) :
-      MemB (a.intersect b) x ↔ MemB a x ∧ MemB b x := by sorry
-  theorem mem_difference (a b : IntervalSet ClassBytesRange) (ha : CanonicalB a) (hb : CanonicalB b) (x : UInt8) :
-      MemB (a.difference b) x ↔ MemB a x ∧ ¬ MemB b x := by sorry
-  theorem mem_negate (a : IntervalSet ClassBytesRange) (ha : CanonicalB a) (x : UInt8) :
-      MemB a.negate x ↔ ¬ MemB a x := by sorry
-  /-- The `Char` set skips the surrogate gap: negation is within scalar values. -/
-  theorem mem_negate_unicode (a : IntervalSet ClassUnicodeRange) (x : Char) :
-      MemU a.negate x ↔ ¬ MemU a x := by sorry
-  /-- `Utf8Sequence.matches` tests a prefix of `bytes`, so the statement is about a prefix. -/
-  theorem toArray_matches_iff (lo hi : Char) (bytes : ByteArray) :
-      ((Utf8Sequences.new lo hi).toArray.any fun s => s.matches bytes) = true ↔
-        ∃ c : Char, lo ≤ c ∧ c ≤ hi ∧ c.utf8Size ≤ bytes.size ∧
-          bytes.extract 0 c.utf8Size = c.toString.toUTF8 := by sorry
+  /-- info: 'Leangrep.Ignore.Ignore.matched_eq_combine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms Ignore.matched_eq_combine
   ```
-- Do: (1) run them: in suite `syntax-interval`, sets of byte ranges from a fixed seed (ranges
-  with either bound first, overlapping, adjacent, empty sets, the full set), membership of every
-  byte on both sides of each `↔`, and `CanonicalB` of every result; in suite `syntax-utf8`,
-  `toArray_matches_iff` for ranges around the encoding lengths' borders (`0x7F`/`0x80`,
-  `0x7FF`/`0x800`, `0xFFFF`/`0x10000`, the surrogate gap) and byte strings of 1 to 5 bytes.
-  (2) Prove `mem_negate` for bytes (`negate` is three pushes and one `for` over `[1:rs.size]`
-  with no `break`: the fold pattern applies). (3) Write the tasks for the rest: `new_canonical`
-  and `mem_new` (through `canonicalize`: `qsort` has no lemmas, see P13.15), `mem_union`,
-  `mem_intersect`, `mem_difference` (loops with `break` and `continue`), the `Char` twins, and
-  `toArray_matches_iff` (`Utf8Sequences.next` is `partial`: its measure is the stack of ranges
-  still to split).
-- Done when: the runs are in the two suites and pass; `mem_negate` is proved as printed, with
-  its guard, or rule 2 was followed; the following tasks are written here.
+- Do: (1) port the runs into the suites. Suite `gitignore` (`Tests/Gitignore.lean`): rule files
+  of one to eight lines drawn from bodies (`a`, `*.a`, `a*`, `*a`, `a/b`, `**/a/b`, `a/**`, `*`,
+  `?`, `[ab]`, `**/b/*.a` and the like) with and without a leading `!` or `/` and a trailing
+  `/`; every path over `a`, `b`, `.`, `/` of up to four bytes that does not end in `..`; both
+  values of `isDir`; `gi.matchedStripped path isDir` against `lastRule gi.globs M isDir` with
+  `M i` the `globMatchesB` of rule `i`'s glob (build it from `gi.globs[i].actual` with the
+  options of `GitignoreBuilder.addLine`; skip a file that has a glob with an alternation).
+  Session 159: 0 of 200,400, of which 55,742 had a deciding rule; record your two counts.
+  Suite `glob`: a set of at least 500 globs against `globMatchesB` per glob, on paths with a
+  file name. (2) Create the module with the text above; prove `matchedStripped_lastRule` (from
+  `matchedStripped_spec`: a `find?` over the reversed ascending list of matching indices is the
+  `find?` over the reversed range restricted to them; `List.find?_range_eq_some` is in core).
+  (3) Write the tasks for the glob half, one per strategy and then the set: `basenameLiteral_spec`
+  and `ext_spec` need `Pathutil.rfindByte` as a total recursion (a `while` loop does not unfold:
+  "Proof patterns"); the set needs `LawfulBEq ByteArray` and `LawfulHashable ByteArray`
+  instances in `LeangrepProofs/Basic.lean` (core has neither, and every `Std.HashMap` lemma
+  asks for the second), `private` off `Strategy.isMatchRe` and `GlobSet.addTo`, `GlobSet.new`
+  as a fold (its `for` has no `break`; the two loops that
+  compile regexes run in `Except`), P13.5's `prefixIds` and `suffixIds`, and the sort and the
+  removal of repeats in `matchesCandidate` (`Array.qsort` has no lemmas, `Array.mergeSort` has
+  `mergeSort_perm` and `pairwise_mergeSort`: propose the swap if the proof needs it; the result
+  is the same on numbers). Do not rewrite a function to make its proof easier (rule 7).
+- Done when: the two runs are in their suites and pass, with the counts in PROGRESS.md; the
+  two gitignore modules compile with `matchedStripped_spec`, `matchedStripped_lastRule` and
+  `matched_eq_combine`, each with its guard, or rule 2 was followed; the following tasks are
+  written here.
+
+### P13.16 `[ ]` Interval sets and UTF-8 sequences: the first lemmas, and the tasks after it
+- Depends on: P13.2.
+- PR-14 candidate 7, Phase 13's original list, restated by PR-15 (A-25) after the statements
+  first printed here were run. Interval sets (`Leangrep/RegexSyntax/Hir/Interval.lean`) are under
+  every character class, and `GrepRegex.stripFromMatchAscii` calls `difference` for every
+  search; UTF-8 sequences (`Leangrep/RegexSyntax/Utf8.lean`) are how a Unicode class becomes
+  byte ranges in the NFA. Neither moves a benchmark.
+- What the run found, and the statements below carry:
+  - **Three statements of the first text were false.** `IntervalSet.new #[⟨5, 3⟩]` returns the
+    range as given (`isCanonical` is vacuous on one range), so `new` needs `start ≤ end` in every
+    range; `ClassBytesRange.new` and `ClassUnicodeRange.new` give that. And negation of a set of
+    scalar values is not the complement when a range ends at U+D7FF and the next starts at
+    U+E000: `isContiguous` compares `u32` values and does not merge the two, and `negate` then
+    builds the range `D7FF..E000` between them. **rg 15.2.0 does the same, and the port keeps
+    it** (A-25, Q-23): `[^\x{D7FF}\x{E000}]` matches both characters. `memU_negate` says
+    exactly that.
+  - `negate` needs the canonical form (sorted, disjoint, no two ranges adjacent); `intersect`
+    and `difference` need only sorted and disjoint ranges; `union`, `push` and `caseFoldSimple`
+    only ordered bounds. `intersect` and `difference` stay right on the non-canonical results
+    of a negation across the gap, which is the path of `stripFromMatchAscii`.
+  - The forward NFA compiler depends on the order of the sequences: Rust's `Utf8Compiler::add`
+    asserts it, the port dropped the assert, and `addSuffix` would read `ranges[0]!` of an empty
+    slice. `classSequences_ordered` is that assert as a theorem; its hypothesis `SortedU` is
+    what the interval-set theorems supply (it fails for 3,320 of 6,000 unsorted classes).
+- Interval sets, in `LeangrepProofs/RegexSyntax/Hir/Interval.lean` (`namespace
+  Leangrep.RegexSyntax.Hir`). The classes `Interval` and `Bound` carry no laws, so the statements
+  are for the two range types the port has. These elaborate; session 159 ran each on 20,000
+  fixed-seed sets (0 failures; all 256 bytes, or scalar values around every bound and the gap):
+  ```lean
+  def MemB (rs : Array ClassBytesRange) (x : UInt8) : Prop := ∃ r, r ∈ rs.toList ∧ r.start ≤ x ∧ x ≤ r.end
+  def MemU (rs : Array ClassUnicodeRange) (x : Char) : Prop := ∃ r, r ∈ rs.toList ∧ r.start ≤ x ∧ x ≤ r.end
+
+  /-- Every range has its bounds in order. `ClassBytesRange.new` gives this; a structure literal need not. -/
+  def ValidB (rs : Array ClassBytesRange) : Prop := ∀ r, r ∈ rs.toList → r.start ≤ r.end
+  /-- Sorted and disjoint (adjacent ranges allowed). -/
+  def SortedB (rs : Array ClassBytesRange) : Prop :=
+    ValidB rs ∧ ∀ k, k + 1 < rs.size → rs[k]!.end < rs[k + 1]!.start
+  /-- Rust's canonical form: sorted, disjoint, and no two ranges adjacent. -/
+  def CanonB (rs : Array ClassBytesRange) : Prop :=
+    ValidB rs ∧ ∀ k, k + 1 < rs.size → rs[k]!.end.toNat + 1 < rs[k + 1]!.start.toNat
+
+  def ValidU (rs : Array ClassUnicodeRange) : Prop := ∀ r, r ∈ rs.toList → r.start ≤ r.end
+  def SortedU (rs : Array ClassUnicodeRange) : Prop :=
+    ValidU rs ∧ ∀ k, k + 1 < rs.size → rs[k]!.end < rs[k + 1]!.start
+  /-- Canonical as Rust means it: not adjacent as `u32`s. `..D7FF` and `E000..` are adjacent scalar
+  values but not adjacent `u32`s, so they stay two ranges. -/
+  def CanonU (rs : Array ClassUnicodeRange) : Prop :=
+    ValidU rs ∧ ∀ k, k + 1 < rs.size → rs[k]!.end.toNat + 1 < rs[k + 1]!.start.toNat
+  /-- A range ending at U+D7FF directly followed by one starting at U+E000. -/
+  def GapPair (rs : Array ClassUnicodeRange) : Prop :=
+    ∃ k, k + 1 < rs.size ∧ rs[k]!.end.toNat = 0xD7FF ∧ rs[k + 1]!.start.toNat = 0xE000
+
+  -- bytes: construction
+  theorem canonB_new (rs : Array ClassBytesRange) (h : ValidB rs) : CanonB (IntervalSet.new rs).ranges := by sorry
+  theorem memB_new (rs : Array ClassBytesRange) (h : ValidB rs) (x : UInt8) :
+      MemB (IntervalSet.new rs).ranges x ↔ MemB rs x := by sorry
+  /-- The canonical form is unique: this is what turns "same members" into "same array". -/
+  theorem canonB_ext (a b : Array ClassBytesRange) (ha : CanonB a) (hb : CanonB b)
+      (h : ∀ x, MemB a x ↔ MemB b x) : a = b := by sorry
+
+  -- bytes: the operations (run: 0 of 20,000 failures each, on canonical inputs)
+  theorem memB_union (a b : IntervalSet ClassBytesRange) (ha : ValidB a.ranges) (hb : ValidB b.ranges) (x : UInt8) :
+      MemB (a.union b).ranges x ↔ MemB a.ranges x ∨ MemB b.ranges x := by sorry
+  theorem canonB_union (a b : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (hb : CanonB b.ranges) :
+      CanonB (a.union b).ranges := by sorry
+  theorem memB_intersect (a b : IntervalSet ClassBytesRange) (ha : SortedB a.ranges) (hb : SortedB b.ranges) (x : UInt8) :
+      MemB (a.intersect b).ranges x ↔ MemB a.ranges x ∧ MemB b.ranges x := by sorry
+  theorem canonB_intersect (a b : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (hb : CanonB b.ranges) :
+      CanonB (a.intersect b).ranges := by sorry
+  theorem memB_difference (a b : IntervalSet ClassBytesRange) (ha : SortedB a.ranges) (hb : SortedB b.ranges) (x : UInt8) :
+      MemB (a.difference b).ranges x ↔ MemB a.ranges x ∧ ¬ MemB b.ranges x := by sorry
+  theorem canonB_difference (a b : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (hb : CanonB b.ranges) :
+      CanonB (a.difference b).ranges := by sorry
+  /-- Needs the canonical form, not only sortedness: on `[96,96],[97,200]` the result holds 96 and 97 (run). -/
+  theorem memB_negate (a : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (x : UInt8) :
+      MemB a.negate.ranges x ↔ ¬ MemB a.ranges x := by sorry
+  theorem canonB_negate (a : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) : CanonB a.negate.ranges := by sorry
+  theorem memB_push (a : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) (r : ClassBytesRange) (hr : r.start ≤ r.end)
+      (x : UInt8) : MemB (a.push r).ranges x ↔ MemB a.ranges x ∨ (r.start ≤ x ∧ x ≤ r.end) := by sorry
+
+  /-- The other ASCII case of a letter. -/
+  def swapCase (x : UInt8) : Option UInt8 :=
+    if 65 ≤ x ∧ x ≤ 90 then some (x + 32) else if 97 ≤ x ∧ x ≤ 122 then some (x - 32) else none
+  /-- What `folded = true` promises: the set is closed under ASCII case. -/
+  def FoldedOk (s : IntervalSet ClassBytesRange) : Prop :=
+    s.folded = true → ∀ x y, MemB s.ranges x → swapCase x = some y → MemB s.ranges y
+  theorem memB_caseFoldSimple (a : IntervalSet ClassBytesRange) (ha : ValidB a.ranges) (hf : FoldedOk a) (x : UInt8) :
+      MemB (a.caseFoldSimple ClassBytesRange.caseFoldSimple).ranges x ↔
+        MemB a.ranges x ∨ ∃ y, swapCase x = some y ∧ MemB a.ranges y := by sorry
+
+  -- scalar values: as for bytes, except negation
+  theorem memU_difference (a b : IntervalSet ClassUnicodeRange) (ha : SortedU a.ranges) (hb : SortedU b.ranges) (x : Char) :
+      MemU (a.difference b).ranges x ↔ MemU a.ranges x ∧ ¬ MemU b.ranges x := by sorry
+  /-- **What the code does** (run: 0 of 20,000 failures). rg 15.2.0 does the same:
+  `[^\x{D7FF}\x{E000}]` matches U+D7FF and U+E000. -/
+  theorem memU_negate (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (x : Char) :
+      MemU a.negate.ranges x ↔
+        ¬ MemU a.ranges x ∨ (GapPair a.ranges ∧ (x.toNat = 0xD7FF ∨ x.toNat = 0xE000)) := by sorry
+  /-- Negation is complement exactly when no range ends at U+D7FF with the next starting at U+E000. -/
+  theorem memU_negate_of_no_gapPair (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (hg : ¬ GapPair a.ranges)
+      (x : Char) : MemU a.negate.ranges x ↔ ¬ MemU a.ranges x := by sorry
+  /-- With the pair, the result is sorted and disjoint but not always canonical (run: 31 of 20,000). -/
+  theorem sortedU_negate (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) : SortedU a.negate.ranges := by sorry
+  ```
+- UTF-8 sequences, in `LeangrepProofs/RegexSyntax/Utf8.lean` (`namespace
+  Leangrep.RegexSyntax.Utf8`, `open Leangrep.RegexSyntax.Hir`). These elaborate; run on 4,620
+  ranges around every encoding-length border and the gap (0 of 1,496,848 scalar values, 0 of
+  402,235 corner byte strings, 0 of 18,000 sorted classes for the order):
+  ```lean
+  /-- The UTF-8 encoding of a scalar value. -/
+  def enc (c : Char) : ByteArray := ⟨(String.utf8EncodeChar c).toArray⟩
+
+  /-- The sequence accepts exactly these bytes (`Utf8Sequence.matches` alone tests a prefix). -/
+  def Accepts (s : Utf8Sequence) (b : ByteArray) : Prop := s.len = b.size ∧ s.matches b = true
+
+  /-- Both directions: the sequences of a range accept exactly the encodings of its scalar values. -/
+  theorem toArray_accepts_iff (lo hi : Char) (b : ByteArray) :
+      (∃ s, s ∈ (Utf8Sequences.new lo hi).toArray.toList ∧ Accepts s b) ↔
+        ∃ c : Char, lo ≤ c ∧ c ≤ hi ∧ b = enc c := by sorry
+
+  /-- What `Utf8Compiler.add` needs of `t` added after `p`: they share `k` equal leading ranges, `k`
+  is inside both, and `t`'s range at `k` lies wholly after `p`'s. Rust asserts `k < t.len`; the port
+  dropped the assert and reads `ranges[0]!` of an empty slice when it fails. -/
+  def Step (p t : Utf8Sequence) : Prop :=
+    ∃ k, k < p.len ∧ k < t.len ∧ (∀ j, j < k → p.asSlice[j]! = t.asSlice[j]!) ∧
+      p.asSlice[k]!.end < t.asSlice[k]!.start
+
+  def Ordered (ss : Array Utf8Sequence) : Prop := ∀ i, i + 1 < ss.size → Step ss[i]! ss[i + 1]!
+
+  theorem toArray_ordered (lo hi : Char) : Ordered (Utf8Sequences.new lo hi).toArray := by sorry
+
+  /-- The sequences `cUnicodeClass` feeds the forward compiler, in its order. -/
+  def classSequences (rs : Array ClassUnicodeRange) : Array Utf8Sequence :=
+    rs.foldl (init := #[]) fun acc r => acc ++ (Utf8Sequences.new r.start r.end).toArray
+
+  /-- Sorted and disjoint class ranges are enough (run: canonical, adjacent, and the results of
+  `negate` with the D7FF|E000 pair). Unsorted or overlapping ranges are not (3,320 of 6,000 fail). -/
+  theorem classSequences_ordered (rs : Array ClassUnicodeRange) (h : SortedU rs) : Ordered (classSequences rs) := by sorry
+
+  /-- The half `GrepRegex.nonMatchingBytes` needs: every byte of a member's encoding lies in a
+  range of a sequence, so removing all ranges removes every byte a match can hold. -/
+  theorem byte_covered (lo hi c : Char) (h1 : lo ≤ c) (h2 : c ≤ hi) (b : UInt8) (hb : b ∈ String.utf8EncodeChar c) :
+      ∃ s, s ∈ (Utf8Sequences.new lo hi).toArray.toList ∧ ∃ r, r ∈ s.asSlice.toList ∧ r.start ≤ b ∧ b ≤ r.end := by sorry
+  ```
+- `bv_decide` (rule 5's exception, A-25): the UTF-8 proofs need facts about masks, such as
+  `(x &&& ~~~0x3F) ≠ (y &&& ~~~0x3F) → x ≤ y → (x ||| 0x3F) < y` for `x y : UInt32`, which
+  `bv_decide` proves in one line and `omega`, `bv_omega` and `grind` do not. Put every such
+  lemma in `LeangrepProofs/BitMask.lean` (`import Std.Tactic.BVDecide`, `namespace
+  Leangrep.Proofs.BitMask`), nowhere else, and list each one in P13.21.
+- Do:
+  1. **Pin rg's negation.** Create `testdata/diff/classes.sh` with exactly this content:
+     ```sh
+     # Phase 13 (P13.16, DECISIONS.md A-25): rg 15.2.0 negates a Unicode class wrongly when one of its
+     # ranges ends at U+D7FF and the next starts at U+E000: the two characters are in the class and in
+     # its negation. The port keeps rg's behaviour; these cases pin it, so that a "fix" on either side
+     # shows here. The oracle is rg: no expected output is written here (TESTING.md).
+
+     scratch
+     filef in.txt 'a\n\xed\x9f\xbf\n\xee\x80\x80\nz\n\xed\x9f\xbe\n\xee\x80\x81\n'
+
+     # The two characters alone, and with their neighbours: lines 2 and 3 match the class and its negation.
+     t -n '[\x{D7FF}\x{E000}]' in.txt
+     t -n '[^\x{D7FF}\x{E000}]' in.txt
+     t -c '[^\x{0}-\x{D7FF}\x{E000}-\x{10FFFF}]' in.txt
+     t -n '[^\x{D7FE}-\x{D7FF}\x{E000}-\x{E001}]' in.txt
+     # Through properties: U+D7FF is unassigned, U+E000 is private use.
+     t -n '[^\p{Cn}\p{Co}]' in.txt
+     t -n '[\p{Cn}\p{Co}]' in.txt
+     # A class meets its own negation.
+     t -n '[\x{D7FF}\x{E000}&&[^\x{D7FF}\x{E000}]]' in.txt
+     # Controls, where negation is the complement: one range across the gap, bytes, and one side only.
+     t -n '\P{C}' in.txt
+     t -n '[^\x{D000}-\x{F000}]' in.txt
+     t -n '[^\x{D7FF}]' in.txt
+     t -n '[^\x{E000}]' in.txt
+     t -c '(?-u:[^\x00-\x7f\x80-\xff])' in.txt
+     t -o -n '[^\x{D7FF}\x{E000}a]' in.txt
+     ```
+     `scripts/difftest.sh testdata/diff/classes.sh` must print `difftest: 13 passed, 0 failed`.
+     Add `classes.sh` to TESTING.md's list of case files.
+  2. **Run the statements** (rule 3). Suite `syntax-interval`: sets of one to four ranges from
+     a fixed seed, bounds drawn from values that make ranges overlap, touch and nest; for bytes
+     every operation above, membership of all 256 bytes on both sides of each `↔`, and the
+     `Canon` and `Sorted` conclusions; for scalar values the same on values around each bound,
+     with a range ending at U+D7FF and one starting at U+E000 planted in a quarter of the sets,
+     `memU_negate` in its exact form, and `intersect` and `difference` with a negated set as
+     either argument. Suite `syntax-utf8`: `toArray_accepts_iff` on scalar values and on the
+     corner bytes of every sequence, `toArray_ordered`, and `classSequences_ordered` on canonical
+     classes and on negated ones, for ranges around `0x7F`/`0x80`, `0x7FF`/`0x800`,
+     `0xFFFF`/`0x10000` and the gap, and a few with `lo > hi` (no sequence). Record the counts.
+  3. Port change (rule 7; gate `start_unicode start_unicode_casei start_literal`): remove
+     `private` from `Interval.lo`, `Interval.hi`, `isCanonical` and `canonicalize`.
+  4. Prove the lemmas about one pair of ranges that the set proofs need (`Interval.create`,
+     `isContiguous`, `intersect`, `difference` for `ClassBytesRange`: no loop; unfold to
+     `UInt8` comparisons and use `omega`), then `memB_negate` (`negate` is three pushes and one
+     `for` over `[1:rs.size]` with no `break`: the fold pattern), then `memU_negate`.
+  5. Create `LeangrepProofs/BitMask.lean` with the lemma above, and extend `scripts/lint.sh`:
+     the word `bv_decide` in a file of `LeangrepProofs` other than `BitMask.lean` is an error.
+  6. Write the tasks for the rest, each with its statements from the two blocks above: `new`
+     (through `canonicalize`: `Array.qsort` has no lemmas, see P13.15), `union`, `intersect`,
+     `difference` (a loop inside a loop with three `break`s and a `continue`: the hardest),
+     `push`, `caseFoldSimple`, `canonB_ext`, the `Char` twins; `Utf8Sequences.next` made total
+     (its measure: over the stack, `4 * size - 1` for a range with `start ≤ end` and 1 for one
+     without), `toArray_ordered`, `toArray_accepts_iff`, `classSequences_ordered`, `byte_covered`.
+- Done when: `classes.sh` passes; the runs are in the two suites and pass, with the counts in
+  PROGRESS.md; `memB_negate` and `memU_negate` are proved as printed, each with its guard, or
+  rule 2 was followed; `BitMask.lean` and its lint rule exist; the following tasks are written
+  here, and P13.21's list is filled in.
+
+### P13.21 `[ ]` Remove `bv_decide`: prove the mask lemmas by hand
+- Depends on: every task P13.16 writes for UTF-8 sequences.
+- A-25 (Q-24), in the user's words: "we may use bv_decide for now, but lets make sure to add a
+  step later to remove it and prove by hand". `bv_decide` gives each lemma it proves an axiom of
+  its own, and every theorem that uses the lemma inherits it (rule 5's exception). This task
+  ends the exception.
+- The lemmas: every theorem of `LeangrepProofs/BitMask.lean`. P13.16 and the tasks it writes
+  list them here as they add them:
+  - (none yet)
+- Do: prove each without `bv_decide`. The masks are `2^k - 1` for `k` in 6, 12, 18, so `x &&& m`
+  is `x % 2^k`, `x &&& ~~~m` is `x - x % 2^k` and `x ||| m` is `x - x % 2^k + (2^k - 1)`: move
+  to `Nat` with `UInt32.toNat_and`, `UInt32.toNat_or` and their like, use
+  `Nat.and_two_pow_sub_one_eq_mod`, and finish with `omega`. Remove `import Std.Tactic.BVDecide`,
+  the rule-5 exception in this file's "Rules for every task of this phase", and the lint rule's
+  exemption for `BitMask.lean` (the word `bv_decide` is then an error anywhere in
+  `LeangrepProofs`). Rewrite every guard that lists a `._native.bv_decide.` axiom.
+- Done when: `grep -rn bv_decide LeangrepProofs` prints nothing; every `#guard_msgs` in
+  `LeangrepProofs` lists at most `propext`, `Classical.choice`, `Quot.sound`; `lake build`
+  passes; `scripts/lint.sh` prints `lint: ok`.
