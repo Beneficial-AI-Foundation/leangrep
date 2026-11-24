@@ -1,5 +1,7 @@
 import Leangrep.Globset
 import LeangrepProofs.Basic
+import LeangrepProofs.Globset.Glob
+import LeangrepProofs.AhoCorasick.Packed.RabinKarp
 
 /-!
 # Proofs about `Leangrep/Globset.lean` (PLAN.md P13.50 to P13.56)
@@ -14,11 +16,18 @@ The glob set's bookkeeping. Main theorem so far, in plain words:
 * `fileAll_lits` to `fileAll_regexes` (ten, one per table): what each table holds afterwards, the
   indices of the globs filed under each key, ascending (the array tables: the entries in order).
 
+* `GlobSet.new_len`, `GlobSet.new_strats_literal` to `GlobSet.new_strats_regex` (ten, one per strategy;
+  P13.52): the strategies the set holds are the populated tables of `fileAll`, and each holds its table
+  (for `requiredExtension`, `component` and `regex`: its entries are the table's, each regex the
+  `newRegex` of its glob's regex, `ReqOK`, `CompOKc`, `CompOK`). `fileAll_*_rk`: a populated table of
+  needles gives a searcher (the needles are not empty).
+
 The `ByteArray` instances `Std.HashMap`'s lemmas ask for (`LawfulBEq`, `LawfulHashable`) are in
 `LeangrepProofs/Basic.lean`.
 -/
 
 namespace Leangrep.Globset
+open RegexAutomata AhoCorasick.Packed
 
 theorem addTo_getD (m : Std.HashMap ByteArray (Array Nat)) (key : String) (i : Nat) (k : ByteArray) :
     (GlobSet.addTo m key i).getD k #[] = if key.toUTF8 = k then (m.getD k #[]).push i else m.getD k #[] := by
@@ -350,5 +359,846 @@ theorem fileAll_regexes (globs : Array Glob) :
 /-- info: 'Leangrep.Globset.fileAll_regexes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms fileAll_regexes
+
+/-! ### P13.52: the tail of `GlobSet.new`
+
+`GlobSet.new`'s tail (after the loop) is a chain of ten `if`s on `strats`; Lean's `do` unfolds it to a tree
+of `2^10` leaves. `tail1` to `tail10` are its ten stages as functions (the join points of the `do`, written
+out): `new_tail` shows by `rfl` that `GlobSet.new` is `tail1` of `fileAll`, and each stage's lemma
+(`tail8_spec` and the others) is one `split`. -/
+
+def tail10 (t : Tables) (n : Nat) (strats : Array Strategy) : Except Error GlobSet :=
+  if !t.2.2.2.2.2.2.2.2.2.isEmpty then do
+    let rs ← t.2.2.2.2.2.2.2.2.2.mapM fun (i, re) =>
+      (newRegex re).mapError (fun e => { e with glob := none }) |>.map (i, ·)
+    return { len := n, strats := strats.push (.regex rs) }
+  else return { len := n, strats }
+
+def tail9 (t : Tables) (n : Nat) (strats : Array Strategy) : Except Error GlobSet := do
+  if let some rk := AhoCorasick.Packed.RabinKarp.new (t.2.2.2.2.2.2.2.2.1.map (·.1)) then
+    let compiled ← t.2.2.2.2.2.2.2.2.1.mapM fun (lit, i, re) =>
+      (newRegex re).mapError (fun e => { e with glob := none }) |>.map (lit, i, ·)
+    tail10 t n (strats.push (.component compiled rk))
+  else tail10 t n strats
+
+def tail8 (t : Tables) (n : Nat) (strats : Array Strategy) : Except Error GlobSet := do
+  if !t.2.2.2.2.2.1.isEmpty then
+    let mut m : Std.HashMap ByteArray (Array (Nat × Meta.Regex)) := {}
+    for (ext, rs) in t.2.2.2.2.2.1.toList do
+      let mut compiled := #[]
+      for (i, re) in rs do compiled := compiled.push (i, ← newRegex re)
+      m := m.insert ext compiled
+    tail9 t n (strats.push (.requiredExtension m))
+  else tail9 t n strats
+
+def tail7 (t : Tables) (n : Nat) (strats : Array Strategy) : Except Error GlobSet :=
+  if let some rk := AhoCorasick.Packed.RabinKarp.new (t.2.2.2.2.2.2.1.map (·.1)) then
+    tail8 t n (strats.push (.basenamePrefix t.2.2.2.2.2.2.1 rk))
+  else tail8 t n strats
+
+def tail6 (t : Tables) (n : Nat) (strats : Array Strategy) : Except Error GlobSet :=
+  if let some rk := AhoCorasick.Packed.RabinKarp.newSuffix (t.2.2.2.2.2.2.2.1.map (·.1)) then
+    tail7 t n (strats.push (.basenameSuffix t.2.2.2.2.2.2.2.1 rk))
+  else tail7 t n strats
+
+def tail5 (t : Tables) (n : Nat) (strats : Array Strategy) : Except Error GlobSet :=
+  if let some rk := AhoCorasick.Packed.RabinKarp.new (t.2.2.2.1.map (·.1)) then
+    tail6 t n (strats.push (.prefix t.2.2.2.1 rk))
+  else tail6 t n strats
+
+def tail4 (t : Tables) (n : Nat) (strats : Array Strategy) : Except Error GlobSet :=
+  if let some rk := AhoCorasick.Packed.RabinKarp.newSuffix (t.2.2.2.2.1.map (·.1)) then
+    tail5 t n (strats.push (.suffix t.2.2.2.2.1 rk))
+  else tail5 t n strats
+
+def tail3 (t : Tables) (n : Nat) (strats : Array Strategy) : Except Error GlobSet :=
+  if !t.1.isEmpty then tail4 t n (strats.push (.literal t.1)) else tail4 t n strats
+
+def tail2 (t : Tables) (n : Nat) (strats : Array Strategy) : Except Error GlobSet :=
+  if !t.2.1.isEmpty then tail3 t n (strats.push (.basenameLiteral t.2.1)) else tail3 t n strats
+
+def tail1 (t : Tables) (n : Nat) (strats : Array Strategy) : Except Error GlobSet :=
+  if !t.2.2.1.isEmpty then tail2 t n (strats.push (.extension t.2.2.1)) else tail2 t n strats
+
+theorem new_tail (globs : Array Glob) (hne : globs.isEmpty = false) :
+    GlobSet.new globs = tail1 (fileAll globs) globs.size #[] := by
+  unfold GlobSet.new
+  simp only [hne, Bool.false_eq_true, ite_false]
+  rw [forIn'_range_yield globs.size _ _ (fun i s => fileOne globs[i]! i s)]
+  · simp only [pure_bind]
+    rfl
+  · intro i hi s
+    have hi' : i < globs.size := hi.2.1
+    simp only [getElem!_pos globs i hi']
+    unfold fileOne
+    generalize MatchStrategy.new globs[i] = st
+    cases st
+    case suffix suf comp => cases comp <;> rfl
+    all_goals rfl
+/-- info: 'Leangrep.Globset.new_tail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms new_tail
+
+/-- `List.Forall₂` (core has none): the lists are as long and related entry by entry. -/
+def Rel2 {α β : Type} (R : α → β → Prop) : List α → List β → Prop
+  | [], [] => True
+  | a :: as, b :: bs => R a b ∧ Rel2 R as bs
+  | _, _ => False
+
+theorem Rel2.mono {α β : Type} {R S : α → β → Prop} (hRS : ∀ a b, R a b → S a b) :
+    ∀ (l : List α) (r : List β), Rel2 R l r → Rel2 S l r
+  | [], [], _ => trivial
+  | a :: as, b :: bs, h => ⟨hRS a b h.1, Rel2.mono hRS as bs h.2⟩
+
+/-- A compiled regex entry and its source. -/
+def CompOK (a : Nat × Meta.Regex) (b : Nat × String) : Prop := a.1 = b.1 ∧ newRegex b.2 = .ok a.2
+
+def CompOKc (a : ByteArray × Nat × Meta.Regex) (b : ByteArray × Nat × String) : Prop :=
+  a.1 = b.1 ∧ a.2.1 = b.2.1 ∧ newRegex b.2.2 = .ok a.2.2
+
+def ReqOK (T : Std.HashMap ByteArray (Array (Nat × String))) (m : Std.HashMap ByteArray (Array (Nat × Meta.Regex))) :
+    Prop :=
+  ∀ key, Rel2 CompOK (m.getD key #[]).toList (T.getD key #[]).toList
+
+local macro "exc" h:ident : tactic =>
+  `(tactic| simp [pure, Except.pure, bind, Except.bind, Functor.map, Except.map, Except.mapError] at $h:ident)
+
+theorem rel2_mapM {α β ε : Type} (f : α → Except ε β) :
+    ∀ (l : List α) (rs : List β), l.mapM f = .ok rs → Rel2 (fun b a => f a = .ok b) rs l
+  | [], rs, h => by
+    exc h; subst h; trivial
+  | a :: l, rs, h => by
+    rw [List.mapM_cons] at h
+    cases hx : f a with
+    | error e => simp [hx] at h; exc h
+    | ok b =>
+      cases hl : l.mapM f with
+      | error e => simp [hx, hl] at h; exc h
+      | ok bs =>
+        simp [hx, hl] at h; exc h
+        subst h
+        exact ⟨hx, rel2_mapM f l bs hl⟩
+
+theorem rel2_mapM_array {α β ε : Type} (f : α → Except ε β) (l : Array α) (rs : Array β)
+    (h : l.mapM f = .ok rs) : Rel2 (fun b a => f a = .ok b) rs.toList l.toList := by
+  rw [Array.mapM_eq_mapM_toList] at h
+  cases hl : l.toList.mapM f with
+  | error e => simp [hl] at h; exc h
+  | ok bs =>
+    simp [hl] at h; exc h
+    subst h
+    exact rel2_mapM f l.toList bs hl
+
+def Fin10 (t : Tables) (pre : List Strategy) (set : GlobSet) : Prop :=
+  ∃ ro : Option (Array (Nat × Meta.Regex)),
+    ro.isSome = !t.2.2.2.2.2.2.2.2.2.isEmpty ∧
+    (∀ rs, ro = some rs → Rel2 CompOK rs.toList t.2.2.2.2.2.2.2.2.2.toList) ∧
+    set.strats.toList = pre ++ ro.toList.map Strategy.regex
+
+theorem tail10_spec (t : Tables) (n : Nat) (a : Array Strategy) (set : GlobSet) (h : tail10 t n a = .ok set) :
+    set.len = n ∧ Fin10 t a.toList set := by
+  unfold tail10 at h
+  split at h
+  · rename_i hc
+    simp only [Bind.bind, Except.bind] at h
+    split at h
+    · simp at h
+    · rename_i rs hm
+      exc h
+      subst h
+      refine ⟨rfl, some rs, by simpa using hc, ?_, by simp⟩
+      intro rs' hrs
+      cases hrs
+      refine Rel2.mono ?_ _ _ (rel2_mapM_array _ _ _ hm)
+      intro a b hab
+      cases hn : newRegex b.2 with
+      | error e => simp [hn, Except.map, Except.mapError] at hab
+      | ok r => simp [hn, Except.map, Except.mapError] at hab; subst hab; exact ⟨rfl, hn⟩
+  · rename_i hc
+    exc h
+    subst h
+    refine ⟨rfl, none, by simpa using hc, by simp, by simp⟩
+
+def Fin9 (t : Tables) (pre : List Strategy) (set : GlobSet) : Prop :=
+  ∃ co : Option (Array (ByteArray × Nat × Meta.Regex) × AhoCorasick.Packed.RabinKarp),
+    co.isSome = (AhoCorasick.Packed.RabinKarp.new (t.2.2.2.2.2.2.2.2.1.map (·.1))).isSome ∧
+    (∀ cs rk, co = some (cs, rk) →
+      AhoCorasick.Packed.RabinKarp.new (t.2.2.2.2.2.2.2.2.1.map (·.1)) = some rk ∧
+        Rel2 CompOKc cs.toList t.2.2.2.2.2.2.2.2.1.toList) ∧
+    Fin10 t (pre ++ co.toList.map fun c => Strategy.component c.1 c.2) set
+
+theorem tail9_spec (t : Tables) (n : Nat) (a : Array Strategy) (set : GlobSet) (h : tail9 t n a = .ok set) :
+    set.len = n ∧ Fin9 t a.toList set := by
+  unfold tail9 at h
+  split at h
+  · rename_i rk hrk
+    simp only [Bind.bind, Except.bind] at h
+    split at h
+    · simp at h
+    · rename_i cs hm
+      obtain ⟨hlen, hf⟩ := tail10_spec _ _ _ _ h
+      refine ⟨hlen, some (cs, rk), by simp [hrk], ?_, by simpa using hf⟩
+      intro cs' rk' hc
+      simp only [Option.some.injEq, Prod.mk.injEq] at hc
+      obtain ⟨rfl, rfl⟩ := hc
+      refine ⟨hrk, Rel2.mono ?_ _ _ (rel2_mapM_array _ _ _ hm)⟩
+      intro a b hab
+      cases hn : newRegex b.2.2 with
+      | error e => simp [hn, Except.map, Except.mapError] at hab
+      | ok r => simp [hn, Except.map, Except.mapError] at hab; subst hab; exact ⟨rfl, rfl, hn⟩
+  · rename_i hno
+    obtain ⟨hlen, hf⟩ := tail10_spec _ _ _ _ h
+    refine ⟨hlen, none, ?_, by simp, by simpa using hf⟩
+    cases hr : AhoCorasick.Packed.RabinKarp.new (t.2.2.2.2.2.2.2.2.1.map (·.1)) with
+    | none => rfl
+    | some rk => exact (hno rk hr).elim
+
+
+/-- The inner loop of the required-extension compile: one entry per source entry, in order. -/
+theorem inner_loop (rs : List (Nat × String)) : ∀ (init c : Array (Nat × Meta.Regex)),
+    (forIn rs init fun (x : Nat × String) (s : Array (Nat × Meta.Regex)) =>
+      (do let v ← newRegex x.snd; pure (ForInStep.yield (s.push (x.fst, v))) : Except Error _)) = Except.ok c →
+    ∃ tl, c.toList = init.toList ++ tl ∧ Rel2 CompOK tl rs := by
+  induction rs with
+  | nil =>
+    intro init c h
+    simp [pure, Except.pure] at h
+    subst h
+    exact ⟨[], by simp, trivial⟩
+  | cons x l ih =>
+    intro init c h
+    rw [List.forIn_cons] at h
+    cases hn : newRegex x.snd with
+    | error e => simp [hn] at h; exc h
+    | ok v =>
+      simp only [hn] at h
+      simp [pure, Except.pure, bind, Except.bind] at h
+      obtain ⟨tl, h1, h2⟩ := ih _ c h
+      refine ⟨(x.1, v) :: tl, by simp [h1], ⟨rfl, hn⟩, h2⟩
+
+
+/-- The outer loop: after it, a key of the list holds the compiled entries of its source (every
+source entry of a key is the same, `T`'s), and any other key is as it was. -/
+theorem outer_loop (T : Std.HashMap ByteArray (Array (Nat × String)))
+    (l : List (ByteArray × Array (Nat × String))) (hl : ∀ kv ∈ l, T[kv.1]? = some kv.2) :
+    ∀ (m0 m : Std.HashMap ByteArray (Array (Nat × Meta.Regex))),
+    (forIn l m0 fun (x : ByteArray × Array (Nat × String)) (s : Std.HashMap ByteArray (Array (Nat × Meta.Regex))) =>
+      (do let v ← (forIn x.snd (#[] : Array (Nat × Meta.Regex)) fun (x : Nat × String) (s : Array (Nat × Meta.Regex)) =>
+            (do let v ← newRegex x.snd; pure (ForInStep.yield (s.push (x.fst, v))) : Except Error _))
+          pure (ForInStep.yield (s.insert x.fst v)) : Except Error _)) = Except.ok m →
+    ∀ key, (key ∈ l.map (·.1) → Rel2 CompOK (m.getD key #[]).toList (T.getD key #[]).toList) ∧
+      (key ∉ l.map (·.1) → m.getD key #[] = m0.getD key #[]) := by
+  induction l with
+  | nil =>
+    intro m0 m h key
+    simp [pure, Except.pure] at h
+    subst h
+    simp
+  | cons x l ih =>
+    intro m0 m h key
+    rw [List.forIn_cons] at h
+    rw [← Array.forIn_toList] at h
+    have hx : T[x.1]? = some x.2 := hl x (List.mem_cons_self ..)
+    cases hi : (forIn x.snd.toList (#[] : Array (Nat × Meta.Regex)) fun (x : Nat × String) (s : Array (Nat × Meta.Regex)) =>
+        (do let v ← newRegex x.snd; pure (ForInStep.yield (s.push (x.fst, v))) : Except Error _)) with
+    | error e => rw [hi] at h; exc h
+    | ok v =>
+      rw [hi] at h
+      simp only [pure, Except.pure, bind, Except.bind] at h
+      obtain ⟨hih1, hih2⟩ := ih (fun kv hkv => hl kv (List.mem_cons_of_mem _ hkv)) _ m h key
+      obtain ⟨tl, htl, hrel⟩ := inner_loop x.snd.toList #[] v hi
+      by_cases hk : x.1 = key
+      · subst hk
+        have hmem : x.1 ∈ (x :: l).map (·.1) := by simp
+        refine ⟨fun _ => ?_, fun hn => absurd hmem hn⟩
+        by_cases hin : x.1 ∈ l.map (·.1)
+        · exact (hih1 hin)
+        · have := hih2 hin
+          rw [this, Std.HashMap.getD_insert]
+          simp
+          have : T.getD x.1 #[] = x.2 := by
+            rw [Std.HashMap.getD_eq_getD_getElem?, hx]; rfl
+          rw [this]
+          simpa [htl] using hrel
+      · have hne : (x.1 == key) = false := by simpa using hk
+        constructor
+        · intro hmem
+          have : key ∈ l.map (·.1) := by
+            simp at hmem; rcases hmem with h | h
+            · exact absurd h.symm hk
+            · simpa using h
+          exact hih1 this
+        · intro hn
+          have hn' : key ∉ l.map (·.1) := fun h => hn (by simp [h])
+          rw [hih2 hn', Std.HashMap.getD_insert]
+          simp [hne]
+def Fin8 (t : Tables) (pre : List Strategy) (set : GlobSet) : Prop :=
+  ∃ mo : Option (Std.HashMap ByteArray (Array (Nat × Meta.Regex))),
+    mo.isSome = !t.2.2.2.2.2.1.isEmpty ∧ (∀ m, mo = some m → ReqOK t.2.2.2.2.2.1 m) ∧
+    Fin9 t (pre ++ mo.toList.map Strategy.requiredExtension) set
+
+theorem tail8_spec (t : Tables) (n : Nat) (a : Array Strategy) (set : GlobSet) (h : tail8 t n a = .ok set) :
+    set.len = n ∧ Fin8 t a.toList set := by
+  unfold tail8 at h
+  split at h
+  · rename_i hc
+    simp only [Bind.bind, Except.bind] at h
+    split at h
+    · simp at h
+    · rename_i m hm
+      obtain ⟨hlen, hf⟩ := tail9_spec _ _ _ _ h
+      refine ⟨hlen, some m, by simpa using hc, ?_, by simpa using hf⟩
+      intro m' hm'
+      cases hm'
+      have hl : ∀ kv ∈ t.2.2.2.2.2.1.toList, t.2.2.2.2.2.1[kv.1]? = some kv.2 := fun kv hkv =>
+        (Std.HashMap.mem_toList_iff_getElem?_eq_some (k := kv.1) (v := kv.2)).1 hkv
+      intro key
+      obtain ⟨h1, h2⟩ := outer_loop _ _ hl ∅ m (by simpa [Bind.bind, Except.bind] using hm) key
+      cases hv : t.2.2.2.2.2.1[key]? with
+      | none =>
+        have hnot : key ∉ t.2.2.2.2.2.1.toList.map (·.1) := by
+          intro hmem
+          obtain ⟨⟨k', v'⟩, hkv, hk'⟩ := List.mem_map.1 hmem
+          have := (Std.HashMap.mem_toList_iff_getElem?_eq_some (k := k') (v := v')).1 hkv
+          simp only at hk'
+          rw [hk', hv] at this
+          cases this
+        rw [h2 hnot]
+        simp [Std.HashMap.getD_eq_getD_getElem?, hv, Rel2]
+      | some v =>
+        exact h1 (List.mem_map.2 ⟨(key, v), (Std.HashMap.mem_toList_iff_getElem?_eq_some).2 hv, rfl⟩)
+  · rename_i hc
+    obtain ⟨hlen, hf⟩ := tail9_spec _ _ _ _ h
+    refine ⟨hlen, none, by simpa using hc, by simp, by simpa using hf⟩
+
+/-- The strategy a table that is a map gives, when it is populated. -/
+def sIf (c : Bool) (s : Strategy) : List Strategy := if c then [s] else []
+
+
+/-- What stages 7 down to 1 add: the strategies of the seven tables that take no compiled regex, in order. -/
+def P7 (t : Tables) : List Strategy :=
+  (RabinKarp.new (t.2.2.2.2.2.2.1.map (·.1))).toList.map (Strategy.basenamePrefix t.2.2.2.2.2.2.1)
+def P6 (t : Tables) : List Strategy :=
+  (RabinKarp.newSuffix (t.2.2.2.2.2.2.2.1.map (·.1))).toList.map (Strategy.basenameSuffix t.2.2.2.2.2.2.2.1) ++ P7 t
+def P5 (t : Tables) : List Strategy :=
+  (RabinKarp.new (t.2.2.2.1.map (·.1))).toList.map (Strategy.prefix t.2.2.2.1) ++ P6 t
+def P4 (t : Tables) : List Strategy :=
+  (RabinKarp.newSuffix (t.2.2.2.2.1.map (·.1))).toList.map (Strategy.suffix t.2.2.2.2.1) ++ P5 t
+def P3 (t : Tables) : List Strategy := sIf (!t.1.isEmpty) (.literal t.1) ++ P4 t
+def P2 (t : Tables) : List Strategy := sIf (!t.2.1.isEmpty) (.basenameLiteral t.2.1) ++ P3 t
+def P1 (t : Tables) : List Strategy := sIf (!t.2.2.1.isEmpty) (.extension t.2.2.1) ++ P2 t
+
+theorem tail7_spec (t : Tables) (n : Nat) (a : Array Strategy) (set : GlobSet) (h : tail7 t n a = .ok set) :
+    set.len = n ∧ Fin8 t (a.toList ++ P7 t) set := by
+  unfold tail7 at h
+  split at h
+  · rename_i rk hrk
+    obtain ⟨hlen, hf⟩ := tail8_spec _ _ _ _ h
+    exact ⟨hlen, by simpa [P7, hrk] using hf⟩
+  · rename_i hno
+    obtain ⟨hlen, hf⟩ := tail8_spec _ _ _ _ h
+    refine ⟨hlen, ?_⟩
+    cases hr : RabinKarp.new (t.2.2.2.2.2.2.1.map (·.1)) with
+    | none => simpa [P7, hr] using hf
+    | some rk => exact (hno rk hr).elim
+
+theorem tail6_spec (t : Tables) (n : Nat) (a : Array Strategy) (set : GlobSet) (h : tail6 t n a = .ok set) :
+    set.len = n ∧ Fin8 t (a.toList ++ P6 t) set := by
+  unfold tail6 at h
+  split at h
+  · rename_i rk hrk
+    obtain ⟨hlen, hf⟩ := tail7_spec _ _ _ _ h
+    exact ⟨hlen, by simpa [P6, hrk] using hf⟩
+  · rename_i hno
+    obtain ⟨hlen, hf⟩ := tail7_spec _ _ _ _ h
+    refine ⟨hlen, ?_⟩
+    cases hr : RabinKarp.newSuffix (t.2.2.2.2.2.2.2.1.map (·.1)) with
+    | none => simpa [P6, hr] using hf
+    | some rk => exact (hno rk hr).elim
+
+theorem tail5_spec (t : Tables) (n : Nat) (a : Array Strategy) (set : GlobSet) (h : tail5 t n a = .ok set) :
+    set.len = n ∧ Fin8 t (a.toList ++ P5 t) set := by
+  unfold tail5 at h
+  split at h
+  · rename_i rk hrk
+    obtain ⟨hlen, hf⟩ := tail6_spec _ _ _ _ h
+    exact ⟨hlen, by simpa [P5, hrk] using hf⟩
+  · rename_i hno
+    obtain ⟨hlen, hf⟩ := tail6_spec _ _ _ _ h
+    refine ⟨hlen, ?_⟩
+    cases hr : RabinKarp.new (t.2.2.2.1.map (·.1)) with
+    | none => simpa [P5, hr] using hf
+    | some rk => exact (hno rk hr).elim
+
+theorem tail4_spec (t : Tables) (n : Nat) (a : Array Strategy) (set : GlobSet) (h : tail4 t n a = .ok set) :
+    set.len = n ∧ Fin8 t (a.toList ++ P4 t) set := by
+  unfold tail4 at h
+  split at h
+  · rename_i rk hrk
+    obtain ⟨hlen, hf⟩ := tail5_spec _ _ _ _ h
+    exact ⟨hlen, by simpa [P4, hrk] using hf⟩
+  · rename_i hno
+    obtain ⟨hlen, hf⟩ := tail5_spec _ _ _ _ h
+    refine ⟨hlen, ?_⟩
+    cases hr : RabinKarp.newSuffix (t.2.2.2.2.1.map (·.1)) with
+    | none => simpa [P4, hr] using hf
+    | some rk => exact (hno rk hr).elim
+
+theorem tail3_spec (t : Tables) (n : Nat) (a : Array Strategy) (set : GlobSet) (h : tail3 t n a = .ok set) :
+    set.len = n ∧ Fin8 t (a.toList ++ P3 t) set := by
+  unfold tail3 at h
+  split at h
+  · rename_i hc
+    obtain ⟨hlen, hf⟩ := tail4_spec _ _ _ _ h
+    exact ⟨hlen, by simpa [P3, sIf, hc] using hf⟩
+  · rename_i hc
+    obtain ⟨hlen, hf⟩ := tail4_spec _ _ _ _ h
+    exact ⟨hlen, by simpa [P3, sIf, hc] using hf⟩
+
+theorem tail2_spec (t : Tables) (n : Nat) (a : Array Strategy) (set : GlobSet) (h : tail2 t n a = .ok set) :
+    set.len = n ∧ Fin8 t (a.toList ++ P2 t) set := by
+  unfold tail2 at h
+  split at h
+  · rename_i hc
+    obtain ⟨hlen, hf⟩ := tail3_spec _ _ _ _ h
+    exact ⟨hlen, by simpa [P2, sIf, hc] using hf⟩
+  · rename_i hc
+    obtain ⟨hlen, hf⟩ := tail3_spec _ _ _ _ h
+    exact ⟨hlen, by simpa [P2, sIf, hc] using hf⟩
+
+theorem tail1_spec (t : Tables) (n : Nat) (a : Array Strategy) (set : GlobSet) (h : tail1 t n a = .ok set) :
+    set.len = n ∧ Fin8 t (a.toList ++ P1 t) set := by
+  unfold tail1 at h
+  split at h
+  · rename_i hc
+    obtain ⟨hlen, hf⟩ := tail2_spec _ _ _ _ h
+    exact ⟨hlen, by simpa [P1, sIf, hc] using hf⟩
+  · rename_i hc
+    obtain ⟨hlen, hf⟩ := tail2_spec _ _ _ _ h
+    exact ⟨hlen, by simpa [P1, sIf, hc] using hf⟩
+
+theorem new_strats (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false) : set.len = globs.size ∧ Fin8 (fileAll globs) (P1 (fileAll globs)) set := by
+  rw [new_tail globs hne] at h
+  simpa using tail1_spec _ _ _ _ h
+
+/-- info: 'Leangrep.Globset.new_strats' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms new_strats
+
+theorem GlobSet.new_len (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set) :
+    set.len = globs.size := by
+  by_cases he : globs.isEmpty = true
+  · unfold GlobSet.new at h
+    simp only [he, ite_true] at h
+    exc h
+    subst h
+    simp only [GlobSet.empty]
+    have hs : globs.size = 0 := by simpa [Array.isEmpty] using he
+    exact hs.symm
+  · have he' : globs.isEmpty = false := by simpa using he
+    exact (new_strats globs set h he').1
+
+/-- info: 'Leangrep.Globset.GlobSet.new_len' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.new_len
+
+theorem GlobSet.new_strats_literal (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false) :
+    (∀ m, Strategy.literal m ∈ set.strats.toList → m = (fileAll globs).1) ∧
+    ((fileAll globs).1.isEmpty = false → Strategy.literal (fileAll globs).1 ∈ set.strats.toList) := by
+  obtain ⟨-, mo, hmo, hmo', co, hco, hco', ro, hro, hro', hl⟩ := new_strats globs set h hne
+  constructor
+  · intro m hm
+    rw [hl] at hm
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf] at hm
+    exact hm.2
+  · intro hT
+    rw [hl]
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf, hT]
+
+/-- info: 'Leangrep.Globset.GlobSet.new_strats_literal' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.new_strats_literal
+
+theorem GlobSet.new_strats_basenameLiteral (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false) :
+    (∀ m, Strategy.basenameLiteral m ∈ set.strats.toList → m = (fileAll globs).2.1) ∧
+    ((fileAll globs).2.1.isEmpty = false → Strategy.basenameLiteral (fileAll globs).2.1 ∈ set.strats.toList) := by
+  obtain ⟨-, mo, hmo, hmo', co, hco, hco', ro, hro, hro', hl⟩ := new_strats globs set h hne
+  constructor
+  · intro m hm
+    rw [hl] at hm
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf] at hm
+    exact hm.2
+  · intro hT
+    rw [hl]
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf, hT]
+
+/-- info: 'Leangrep.Globset.GlobSet.new_strats_basenameLiteral' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.new_strats_basenameLiteral
+
+theorem GlobSet.new_strats_extension (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false) :
+    (∀ m, Strategy.extension m ∈ set.strats.toList → m = (fileAll globs).2.2.1) ∧
+    ((fileAll globs).2.2.1.isEmpty = false → Strategy.extension (fileAll globs).2.2.1 ∈ set.strats.toList) := by
+  obtain ⟨-, mo, hmo, hmo', co, hco, hco', ro, hro, hro', hl⟩ := new_strats globs set h hne
+  constructor
+  · intro m hm
+    rw [hl] at hm
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf] at hm
+    exact hm.2
+  · intro hT
+    rw [hl]
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf, hT]
+
+/-- info: 'Leangrep.Globset.GlobSet.new_strats_extension' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.new_strats_extension
+
+theorem GlobSet.new_strats_prefix (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false) :
+    (∀ lits rk, Strategy.prefix lits rk ∈ set.strats.toList →
+      lits = (fileAll globs).2.2.2.1 ∧ RabinKarp.new (lits.map (·.1)) = some rk) ∧
+    (∀ rk, RabinKarp.new ((fileAll globs).2.2.2.1.map (·.1)) = some rk →
+      Strategy.prefix (fileAll globs).2.2.2.1 rk ∈ set.strats.toList) := by
+  obtain ⟨-, mo, hmo, hmo', co, hco, hco', ro, hro, hro', hl⟩ := new_strats globs set h hne
+  constructor
+  · intro lits rk hm
+    rw [hl] at hm
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf] at hm
+    obtain ⟨h1, rfl⟩ := hm
+    exact ⟨rfl, h1⟩
+  · intro rk hrk
+    rw [hl]
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf, hrk]
+
+/-- info: 'Leangrep.Globset.GlobSet.new_strats_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.new_strats_prefix
+
+theorem GlobSet.new_strats_suffix (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false) :
+    (∀ lits rk, Strategy.suffix lits rk ∈ set.strats.toList →
+      lits = (fileAll globs).2.2.2.2.1 ∧ RabinKarp.newSuffix (lits.map (·.1)) = some rk) ∧
+    (∀ rk, RabinKarp.newSuffix ((fileAll globs).2.2.2.2.1.map (·.1)) = some rk →
+      Strategy.suffix (fileAll globs).2.2.2.2.1 rk ∈ set.strats.toList) := by
+  obtain ⟨-, mo, hmo, hmo', co, hco, hco', ro, hro, hro', hl⟩ := new_strats globs set h hne
+  constructor
+  · intro lits rk hm
+    rw [hl] at hm
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf] at hm
+    obtain ⟨h1, rfl⟩ := hm
+    exact ⟨rfl, h1⟩
+  · intro rk hrk
+    rw [hl]
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf, hrk]
+
+/-- info: 'Leangrep.Globset.GlobSet.new_strats_suffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.new_strats_suffix
+
+theorem GlobSet.new_strats_basenameSuffix (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false) :
+    (∀ lits rk, Strategy.basenameSuffix lits rk ∈ set.strats.toList →
+      lits = (fileAll globs).2.2.2.2.2.2.2.1 ∧ RabinKarp.newSuffix (lits.map (·.1)) = some rk) ∧
+    (∀ rk, RabinKarp.newSuffix ((fileAll globs).2.2.2.2.2.2.2.1.map (·.1)) = some rk →
+      Strategy.basenameSuffix (fileAll globs).2.2.2.2.2.2.2.1 rk ∈ set.strats.toList) := by
+  obtain ⟨-, mo, hmo, hmo', co, hco, hco', ro, hro, hro', hl⟩ := new_strats globs set h hne
+  constructor
+  · intro lits rk hm
+    rw [hl] at hm
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf] at hm
+    obtain ⟨h1, rfl⟩ := hm
+    exact ⟨rfl, h1⟩
+  · intro rk hrk
+    rw [hl]
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf, hrk]
+
+/-- info: 'Leangrep.Globset.GlobSet.new_strats_basenameSuffix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.new_strats_basenameSuffix
+
+theorem GlobSet.new_strats_basenamePrefix (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false) :
+    (∀ lits rk, Strategy.basenamePrefix lits rk ∈ set.strats.toList →
+      lits = (fileAll globs).2.2.2.2.2.2.1 ∧ RabinKarp.new (lits.map (·.1)) = some rk) ∧
+    (∀ rk, RabinKarp.new ((fileAll globs).2.2.2.2.2.2.1.map (·.1)) = some rk →
+      Strategy.basenamePrefix (fileAll globs).2.2.2.2.2.2.1 rk ∈ set.strats.toList) := by
+  obtain ⟨-, mo, hmo, hmo', co, hco, hco', ro, hro, hro', hl⟩ := new_strats globs set h hne
+  constructor
+  · intro lits rk hm
+    rw [hl] at hm
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf] at hm
+    obtain ⟨h1, rfl⟩ := hm
+    exact ⟨rfl, h1⟩
+  · intro rk hrk
+    rw [hl]
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf, hrk]
+
+/-- info: 'Leangrep.Globset.GlobSet.new_strats_basenamePrefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.new_strats_basenamePrefix
+
+theorem rel2_map {α β γ : Type} {R : α → β → Prop} (f : α → γ) (g : β → γ) (hR : ∀ a b, R a b → f a = g b) :
+    ∀ (l : List α) (r : List β), Rel2 R l r → l.map f = r.map g
+  | [], [], _ => rfl
+  | a :: as, b :: bs, h => by
+    simp only [List.map_cons, List.cons.injEq]
+    exact ⟨hR a b h.1, rel2_map f g hR as bs h.2⟩
+
+theorem GlobSet.new_strats_requiredExtension (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false) :
+    (∀ m, Strategy.requiredExtension m ∈ set.strats.toList → ReqOK (fileAll globs).2.2.2.2.2.1 m) ∧
+    ((fileAll globs).2.2.2.2.2.1.isEmpty = false → ∃ m, Strategy.requiredExtension m ∈ set.strats.toList) := by
+  obtain ⟨-, mo, hmo, hmo', co, hco, hco', ro, hro, hro', hl⟩ := new_strats globs set h hne
+  constructor
+  · intro m hm
+    rw [hl] at hm
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf] at hm
+    exact hmo' m hm
+  · intro hT
+    have hs : mo.isSome = true := by rw [hmo, hT]; rfl
+    obtain ⟨m, hm⟩ := Option.isSome_iff_exists.1 hs
+    exact ⟨m, by rw [hl]; simp [hm]⟩
+
+/-- info: 'Leangrep.Globset.GlobSet.new_strats_requiredExtension' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.new_strats_requiredExtension
+
+theorem GlobSet.new_strats_component (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false) :
+    (∀ cs rk, Strategy.component cs rk ∈ set.strats.toList →
+      Rel2 CompOKc cs.toList (fileAll globs).2.2.2.2.2.2.2.2.1.toList ∧
+        RabinKarp.new (cs.map (·.1)) = some rk) ∧
+    (∀ rk, RabinKarp.new ((fileAll globs).2.2.2.2.2.2.2.2.1.map (·.1)) = some rk →
+      ∃ cs, Strategy.component cs rk ∈ set.strats.toList) := by
+  obtain ⟨-, mo, hmo, hmo', co, hco, hco', ro, hro, hro', hl⟩ := new_strats globs set h hne
+  constructor
+  · intro cs rk hm
+    rw [hl] at hm
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf] at hm
+    obtain ⟨h1, h2⟩ := hco' cs rk hm
+    refine ⟨h2, ?_⟩
+    have : cs.map (·.1) = (fileAll globs).2.2.2.2.2.2.2.2.1.map (·.1) := by
+      apply Array.toList_inj.1
+      simpa using rel2_map (fun x => x.1) (fun x => x.1) (fun a b hab => hab.1) _ _ h2
+    rw [this]; exact h1
+  · intro rk hrk
+    have hs : co.isSome = true := by rw [hco, hrk]; rfl
+    obtain ⟨⟨cs, rk'⟩, hc⟩ := Option.isSome_iff_exists.1 hs
+    have := (hco' cs rk' hc).1
+    rw [hrk] at this
+    cases this
+    exact ⟨cs, by rw [hl]; simp [hc]⟩
+
+/-- info: 'Leangrep.Globset.GlobSet.new_strats_component' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.new_strats_component
+
+theorem GlobSet.new_strats_regex (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false) :
+    (∀ rs, Strategy.regex rs ∈ set.strats.toList →
+      Rel2 CompOK rs.toList (fileAll globs).2.2.2.2.2.2.2.2.2.toList) ∧
+    ((fileAll globs).2.2.2.2.2.2.2.2.2.isEmpty = false → ∃ rs, Strategy.regex rs ∈ set.strats.toList) := by
+  obtain ⟨-, mo, hmo, hmo', co, hco, hco', ro, hro, hro', hl⟩ := new_strats globs set h hne
+  constructor
+  · intro rs hm
+    rw [hl] at hm
+    simp [P1, P2, P3, P4, P5, P6, P7, sIf] at hm
+    exact hro' rs hm
+  · intro hT
+    have hs : ro.isSome = true := by rw [hro, hT]; rfl
+    obtain ⟨rs, hr⟩ := Option.isSome_iff_exists.1 hs
+    exact ⟨rs, by rw [hl]; simp [hr]⟩
+
+
+
+/-- info: 'Leangrep.Globset.GlobSet.new_strats_regex' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.new_strats_regex
+
+theorem new_eq_prefix (g : Glob) (pre : String) (h : MatchStrategy.new g = .prefix pre) : g.prefix = some pre := by
+  unfold MatchStrategy.new at h
+  repeat' split at h
+  all_goals first | (simp at h; done) | (injection h with h; subst h; assumption)
+
+theorem new_eq_suffix (g : Glob) (suf : String) (comp : Bool) (h : MatchStrategy.new g = .suffix suf comp) :
+    g.suffix = some (suf, comp) := by
+  unfold MatchStrategy.new at h
+  repeat' split at h
+  all_goals first | (simp at h; done) | (injection h with h1 h2; subst h1 h2; assumption)
+
+theorem new_eq_basenamePrefix (g : Glob) (lit : String) (h : MatchStrategy.new g = .basenamePrefix lit) :
+    g.basenamePrefix = some lit := by
+  unfold MatchStrategy.new at h
+  repeat' split at h
+  all_goals first | (simp at h; done) | (injection h with h; subst h; assumption)
+
+theorem new_eq_basenameSuffix (g : Glob) (lit : String) (h : MatchStrategy.new g = .basenameSuffix lit) :
+    g.basenameSuffix = some lit := by
+  unfold MatchStrategy.new at h
+  repeat' split at h
+  all_goals first | (simp at h; done) | (injection h with h; subst h; assumption)
+
+theorem new_eq_component (g : Glob) (lit : String) (h : MatchStrategy.new g = .component lit) :
+    g.componentLiteral = some lit := by
+  unfold MatchStrategy.new at h
+  repeat' split at h
+  all_goals first | (simp at h; done) | (injection h with h; subst h; assumption)
+
+theorem basenamePrefix_ne_empty (g : Glob) (lit : String) (h : g.basenamePrefix = some lit) : lit ≠ "" := by
+  unfold Glob.basenamePrefix at h
+  intro hl
+  subst hl
+  simp [Option.bind_eq_some_iff] at h
+
+theorem basenameSuffix_ne_empty (g : Glob) (lit : String) (h : g.basenameSuffix = some lit) : lit ≠ "" := by
+  unfold Glob.basenameSuffix at h
+  intro hl
+  subst hl
+  simp [Option.bind_eq_some_iff] at h
+
+theorem componentLiteral_ne_empty (g : Glob) (lit : String) (h : g.componentLiteral = some lit) : lit ≠ "" := by
+  unfold Glob.componentLiteral at h
+  intro hl
+  subst hl
+  simp [Option.bind_eq_some_iff] at h
+
+
+
+
+
+theorem rabinKarp_new_some (pats : Array ByteArray) (hg : (!pats.isEmpty && pats.all fun x => !x.isEmpty) = true) :
+    ∃ rk, RabinKarp.new pats = some rk := by
+  simp only [RabinKarp.new, guard, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+    List.forIn_pure_yield_eq_foldl, bind_pure_comp]
+  simp [hg]
+
+theorem rabinKarp_newSuffix_some (pats : Array ByteArray)
+    (hg : (!pats.isEmpty && pats.all fun x => !x.isEmpty) = true) :
+    ∃ rk, RabinKarp.newSuffix pats = some rk := by
+  obtain ⟨rk0, h0⟩ := rabinKarp_new_some pats hg
+  simp only [RabinKarp.newSuffix, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+    List.forIn_pure_yield_eq_foldl, bind_pure_comp, h0]
+  simp
+
+theorem guard_of {α : Type} (T : Array (ByteArray × α)) (hT : T.isEmpty = false)
+    (he : ∀ e ∈ T.toList, e.1.isEmpty = false) :
+    (!(T.map (·.1)).isEmpty && (T.map (·.1)).all fun x => !x.isEmpty) = true := by
+  have h1 : (T.map (·.1)).isEmpty = false := by simpa [Array.isEmpty] using hT
+  rw [h1]
+  simp only [Bool.not_false, Bool.true_and, Array.all_eq_true]
+  intro i hi
+  have hi' : i < T.size := by simpa using hi
+  have := he T[i] (by simp)
+  simp [this]
+
+
+
+theorem toUTF8_isEmpty_false (s : String) (h : s ≠ "") : s.toUTF8.isEmpty = false := by
+  simpa [ByteArray.isEmpty] using h
+
+
+theorem fileAll_prefixes_ne (globs : Array Glob) : ∀ e ∈ (fileAll globs).2.2.2.1.toList, e.1.isEmpty = false := by
+  intro e he
+  rw [fileAll_prefixes] at he
+  obtain ⟨i, _, hi⟩ := List.mem_filterMap.1 he
+  revert hi
+  generalize hs : MatchStrategy.new globs[i]! = st
+  cases st <;> simp
+  rename_i pre
+  intro h
+  subst h
+  exact toUTF8_isEmpty_false _ (prefix_ne_empty _ _ (new_eq_prefix _ _ hs))
+
+theorem fileAll_suffixes_ne (globs : Array Glob) : ∀ e ∈ (fileAll globs).2.2.2.2.1.toList, e.1.isEmpty = false := by
+  intro e he
+  rw [fileAll_suffixes] at he
+  obtain ⟨i, _, hi⟩ := List.mem_filterMap.1 he
+  revert hi
+  generalize hs : MatchStrategy.new globs[i]! = st
+  cases st <;> simp
+  rename_i suf comp
+  intro h
+  subst h
+  exact toUTF8_isEmpty_false _ (suffix_ne_empty _ _ _ (new_eq_suffix _ _ _ hs))
+
+theorem fileAll_basePrefixes_ne (globs : Array Glob) : ∀ e ∈ (fileAll globs).2.2.2.2.2.2.1.toList, e.1.isEmpty = false := by
+  intro e he
+  rw [fileAll_basePrefixes] at he
+  obtain ⟨i, _, hi⟩ := List.mem_filterMap.1 he
+  revert hi
+  generalize hs : MatchStrategy.new globs[i]! = st
+  cases st <;> simp
+  rename_i lit
+  intro h
+  subst h
+  exact toUTF8_isEmpty_false _ (basenamePrefix_ne_empty _ _ (new_eq_basenamePrefix _ _ hs))
+
+theorem fileAll_baseSuffixes_ne (globs : Array Glob) : ∀ e ∈ (fileAll globs).2.2.2.2.2.2.2.1.toList, e.1.isEmpty = false := by
+  intro e he
+  rw [fileAll_baseSuffixes] at he
+  obtain ⟨i, _, hi⟩ := List.mem_filterMap.1 he
+  revert hi
+  generalize hs : MatchStrategy.new globs[i]! = st
+  cases st <;> simp
+  rename_i lit
+  intro h
+  subst h
+  exact toUTF8_isEmpty_false _ (basenameSuffix_ne_empty _ _ (new_eq_basenameSuffix _ _ hs))
+
+theorem fileAll_components_ne (globs : Array Glob) : ∀ e ∈ (fileAll globs).2.2.2.2.2.2.2.2.1.toList, e.1.isEmpty = false := by
+  intro e he
+  rw [fileAll_components] at he
+  obtain ⟨i, _, hi⟩ := List.mem_filterMap.1 he
+  revert hi
+  generalize hs : MatchStrategy.new globs[i]! = st
+  cases st <;> simp
+  rename_i lit
+  intro h
+  subst h
+  exact toUTF8_isEmpty_false _ (componentLiteral_ne_empty _ _ (new_eq_component _ _ hs))
+
+theorem fileAll_prefixes_rk (globs : Array Glob) (hT : (fileAll globs).2.2.2.1.isEmpty = false) :
+    ∃ rk, RabinKarp.new ((fileAll globs).2.2.2.1.map (·.1)) = some rk :=
+  rabinKarp_new_some _ (guard_of _ hT (fileAll_prefixes_ne globs))
+
+/-- info: 'Leangrep.Globset.fileAll_prefixes_rk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms fileAll_prefixes_rk
+
+theorem fileAll_suffixes_rk (globs : Array Glob) (hT : (fileAll globs).2.2.2.2.1.isEmpty = false) :
+    ∃ rk, RabinKarp.newSuffix ((fileAll globs).2.2.2.2.1.map (·.1)) = some rk :=
+  rabinKarp_newSuffix_some _ (guard_of _ hT (fileAll_suffixes_ne globs))
+
+/-- info: 'Leangrep.Globset.fileAll_suffixes_rk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms fileAll_suffixes_rk
+
+theorem fileAll_basePrefixes_rk (globs : Array Glob) (hT : (fileAll globs).2.2.2.2.2.2.1.isEmpty = false) :
+    ∃ rk, RabinKarp.new ((fileAll globs).2.2.2.2.2.2.1.map (·.1)) = some rk :=
+  rabinKarp_new_some _ (guard_of _ hT (fileAll_basePrefixes_ne globs))
+
+/-- info: 'Leangrep.Globset.fileAll_basePrefixes_rk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms fileAll_basePrefixes_rk
+
+theorem fileAll_baseSuffixes_rk (globs : Array Glob) (hT : (fileAll globs).2.2.2.2.2.2.2.1.isEmpty = false) :
+    ∃ rk, RabinKarp.newSuffix ((fileAll globs).2.2.2.2.2.2.2.1.map (·.1)) = some rk :=
+  rabinKarp_newSuffix_some _ (guard_of _ hT (fileAll_baseSuffixes_ne globs))
+
+/-- info: 'Leangrep.Globset.fileAll_baseSuffixes_rk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms fileAll_baseSuffixes_rk
+
+theorem fileAll_components_rk (globs : Array Glob) (hT : (fileAll globs).2.2.2.2.2.2.2.2.1.isEmpty = false) :
+    ∃ rk, RabinKarp.new ((fileAll globs).2.2.2.2.2.2.2.2.1.map (·.1)) = some rk :=
+  rabinKarp_new_some _ (guard_of _ hT (fileAll_components_ne globs))
+
+/-- info: 'Leangrep.Globset.fileAll_components_rk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms fileAll_components_rk
 
 end Leangrep.Globset

@@ -9105,7 +9105,7 @@ Facts that shaped the tasks (session 203):
   `LeangrepProofs/Globset.lean`, each of the ten with a guard `[propext, Classical.choice, Quot.sound]`. The run is `tablesCheck` in `Tests/Glob.lean`, called from `setSpecTests`: all ten tables (the four maps by key, the five arrays in order,
   the regex table by index) for each of the three sets; counts in PROGRESS.md. Helpers: `fileN`, `fileN_succ`, `alter_push_getD` (the `alter` lemma P13.50 left), `filterMap_key`, `arr_table`, `map_table`.
 
-### P13.52 `[ ]` `GlobSet.new`: the set's strategies are the populated tables
+### P13.52 `[x]` `GlobSet.new`: the set's strategies are the populated tables
 - Depends on: P13.51, P13.48 (`prefix_ne_empty`; the needles of `prefixes` are not empty), P13.49 (`suffix_ne_empty`), P13.5 (`RabinKarp.new`).
 - After the loop `GlobSet.new` pushes a strategy for each table that is not empty (the three with a `RabinKarp` searcher only if `RabinKarp.new` or `newSuffix` of the needles is `some`: `none` for no needles or an empty needle) and compiles the regexes
   of three strategies in `Except`. This task proves the set holds exactly those strategies, with the tables of `fileAll`, and that every regex it holds is `newRegex` of its glob's regex.
@@ -9138,6 +9138,17 @@ Facts that shaped the tasks (session 203):
   lemma (unfold `new`: the `guard`; the loop after it cannot fail), used with `prefix_ne_empty`/`suffix_ne_empty` (the first needle's of each table are not empty) and for the base-prefix and base-suffix and component literals (the `lit` of `Glob.basenamePrefix`,
   `basenameSuffix`, `componentLiteral` is not empty: the `if lit.isEmpty then none` of each).
 - Done when: `GlobSet.new_len` and, for each of the ten strategies, both halves of the statement are proved (any formulation that P13.53 and P13.54 can use), each theorem with a guard; the four commands pass. May split into three (the seven table strategies and the two searcher-less ones; the loops in `Except`).
+- Done in session 215 (one session, no split; no port change). The run: `tablesCheck` in `Tests/Glob.lean` now also checks, for each of the three sets, that the strategies listed are the populated kinds once each in Rust's order
+  and that `set.len = globs.size` (17 strategies in 3 sets; suite `glob` 1,294 passed). Proved in `LeangrepProofs/Globset.lean`, each with the guard `[propext, Classical.choice, Quot.sound]`: `GlobSet.new_len`;
+  `GlobSet.new_strats_literal`, `_basenameLiteral`, `_extension`, `_prefix`, `_suffix`, `_basenameSuffix`, `_basenamePrefix` (the printed shapes: `m = table`, and populated, or the searcher `RabinKarp.new`/`newSuffix` of the table's needles
+  is `some rk`, gives the strategy); `_requiredExtension` (`ReqOK table m`; populated gives some `m`), `_component` (`Rel2 CompOKc cs.toList table.toList` and `RabinKarp.new (cs.map (·.1)) = some rk`; `new … = some rk` gives some `cs`),
+  `_regex` (`Rel2 CompOK rs.toList table.toList`; populated gives some `rs`). **Formulation for P13.53 and P13.54**: `ReqOK T m := ∀ key, Rel2 CompOK (m.getD key #[]).toList (T.getD key #[]).toList`, with
+  `Rel2` (core has no `List.Forall₂`) the pairwise relation of two lists of the same length, `CompOK a b := a.1 = b.1 ∧ newRegex b.2 = .ok a.2` and `CompOKc a b := a.1 = b.1 ∧ a.2.1 = b.2.1 ∧ newRegex b.2.2 = .ok a.2.2`; combine with
+  `fileAll_requiredExts`, `fileAll_components`, `fileAll_regexes` to read the entry `(i, re)` as `newRegex globs[i]!.regex = .ok re` (`Rel2.mono`, `rel2_map` are the helpers). The `_rk` lemmas (`fileAll_prefixes_rk`, `_suffixes_rk`, `_basePrefixes_rk`,
+  `_baseSuffixes_rk`, `_components_rk`: a populated table of needles gives `∃ rk, RabinKarp.new (…) = some rk`, the needles are not empty: `prefix_ne_empty`, `suffix_ne_empty`, and the new `basenamePrefix_ne_empty`, `basenameSuffix_ne_empty`,
+  `componentLiteral_ne_empty`) are what P13.53 and P13.54 need for the second halves, where the printed form asks for `RabinKarp.new … = some rk` as a hypothesis. Method: `new_tail` (`GlobSet.new globs = tail1 (fileAll globs) globs.size #[]`, by `rfl`
+  after the loop `rw`) with `tail1` to `tail10` the ten stages of the `do` tail as functions (its join points; a `split` on the whole `do` is a tree of 2^10 leaves), one lemma per stage (`tail10_spec` … `tail1_spec`), `inner_loop` and
+  `outer_loop` for the `forIn`s in `Except`, `rel2_mapM_array` for the `mapM`s; `new_strats` collects them (`Fin8 (fileAll globs) (P1 (fileAll globs)) set`) and each strategy theorem reads the list.
 
 ### P13.53 `[ ]` What the seven table strategies return
 - Depends on: P13.52, P13.5 (`prefixIds_spec`, `suffixIds_spec`), P13.45 to P13.49 (the meaning of each strategy).
@@ -9168,6 +9179,8 @@ Facts that shaped the tasks (session 203):
   `literal` table (`filedLiteral`), where `p = (suf.drop 1)` is found: both disjuncts of `suffix_spec` are covered by two strategies. `prefix`, `basenamePrefix`, `basenameSuffix` likewise with `prefix_spec`, `basenamePrefix_spec`, `basenameSuffix_spec`
   (`Pathutil.lastComponent c.path`).
 - Done when: for each of the seven strategies the statement above is a proved theorem (names `K_hits_iff`: the iff with `GlobMatches` for five, the by-key statements for `literal` and `suffix`), each with its axiom guard; `matchesInto_append` for these seven (P13.54 completes it); the four commands pass. May split (rule 4): the three keyed tables (`literal`, `basenameLiteral`, `extension`), then the four searchers.
+- Note from P13.52 (session 215): the strategy theorems `GlobSet.new_strats_*` give `m = table` and, for the searchers, `RabinKarp.new (table.map (·.1)) = some rk → strategy ∈ set`; the existence of `rk` for a populated table is
+  `fileAll_prefixes_rk`, `fileAll_suffixes_rk`, `fileAll_basePrefixes_rk`, `fileAll_baseSuffixes_rk` (so `hrk` for `prefixIds_spec` is `obtain ⟨rk, hrk⟩ := fileAll_*_rk globs hT`, then `GlobSet.new_strats_* … .2 rk hrk`).
 
 ### P13.54 `[ ]` What the three regex strategies return: `RegexAgrees` and the component scan
 - Depends on: P13.53, P13.47 (`requiredExt_spec`), P13.19 (`componentLiteral_spec`).
@@ -9205,6 +9218,8 @@ Facts that shaped the tasks (session 203):
   a matching glob has `c.ext = ext.toUTF8` by `requiredExt_spec` (needs `HasName p`: that is why `hp` is in P13.56). `regex`: `rs.foldl` pushes `i` when `isMatchRe`. Also `matchesInto_append` for these three.
 - Done when: `RegexAgrees` and `UsesRegex` are defined as printed; for each of the three strategies a theorem of the same shape as P13.53's (`K_hits_iff`, under `RegexAgrees` of the globs filed there) is proved with its guard; `Strategy.matchesInto_append` is proved for all
   ten constructors; the four commands pass. May split: `regex`, `requiredExtension`, then `component`.
+- Note from P13.52 (session 215): the compiled strategies of the set carry their regexes as `ReqOK` (for `requiredExtension`), `Rel2 CompOKc cs.toList table.toList` (for `component`) and `Rel2 CompOK rs.toList table.toList` (for `regex`); read with
+  `fileAll_requiredExts`, `fileAll_components`, `fileAll_regexes`, the entry `(i, re)` has `newRegex globs[i]!.regex = .ok re`. `hrk` for `component_hits` is `GlobSet.new_strats_component`'s second component (`RabinKarp.new (cs.map (·.1)) = some rk`).
 
 ### P13.55 `[ ]` The sort and the repeats in `matchesCandidate` (Q-29 answered yes: A-28, DECISIONS.md PR-19; the last port change)
 - Depends on: P13.53, P13.54 (`matchesInto_append`). The user answered Q-29 yes in session 212 (A-28), on a condition: "as long as it doesn't mess with performance", and "Do the matchesCandidate change last"; so this task runs after P13.54 and nothing waits for the user. If the benchmark gate below fails, undo the swap and drop this task and P13.56 as PR-19's option C says (the set's theorem stays tested: suite `glob`, `setspec`); do not take option D without a new proposal.

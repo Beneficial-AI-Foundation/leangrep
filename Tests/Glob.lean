@@ -806,7 +806,7 @@ def tokenStrategyTests : TestM Unit := do
 glob's `MatchStrategy` says which table(s) and key it is filed under; a table's contents must be the
 ascending indices of those globs (a map: per key; an array: `(needle, i)` in order). An unpopulated
 table has no strategy. Returns (keys, globs filed) over the ten tables. -/
-def tablesCheck (globs : Array Glob) (set : GlobSet) : TestM (Nat × Nat) := do
+def tablesCheck (globs : Array Glob) (set : GlobSet) : TestM (Nat × Nat × Nat) := do
   let mut litE : Array (ByteArray × Nat) := #[]
   let mut baseE : Array (ByteArray × Nat) := #[]
   let mut extE : Array (ByteArray × Nat) := #[]
@@ -864,7 +864,16 @@ def tablesCheck (globs : Array Glob) (set : GlobSet) : TestM (Nat × Nat) := do
     check s!"tables: {name}" (got == es.toList)
   filed := filed + regE.size
   check "tables: regexes" ((a6.getD #[]).toList.map (·.1) == regE.toList)
-  return (keys, filed)
+  -- P13.52: the strategies are the populated tables, once each, in Rust's order
+  let kindOf : Strategy → Nat := fun s => match s with
+    | .extension _ => 0 | .basenameLiteral _ => 1 | .literal _ => 2 | .suffix _ _ => 3 | .prefix _ _ => 4
+    | .basenameSuffix _ _ => 5 | .basenamePrefix _ _ => 6 | .requiredExtension _ => 7
+    | .component _ _ => 8 | .regex _ => 9
+  let populated : List Nat := ([(0, extE.size), (1, baseE.size), (2, litE.size), (3, sufE.size), (4, preE.size),
+    (5, bsufE.size), (6, bpreE.size), (7, reqE.size), (8, compE.size), (9, regE.size)].filter (·.2 != 0)).map (·.1)
+  check "strategies: the populated kinds in Rust's order" (set.strats.toList.map kindOf == populated)
+  check "strategies: the set's length" (set.len == globs.size)
+  return (keys, filed, populated.length)
 
 /-- P13.15: `GlobSet.matchesCandidate_spec`, run: a set of every third glob of one to three pieces (over
 500 globs under each of three option sets; nine of the ten strategies occur, the regex strategy most) returns, for every
@@ -902,6 +911,7 @@ def setSpecTests : TestM Unit := do
   let mut kinds : Array String := #[]
   let mut tKeys := 0
   let mut tFiled := 0
+  let mut tStrats := 0
   let mut pairs := 0
   let mut hits := 0
   let mut bad := 0
@@ -918,7 +928,8 @@ def setSpecTests : TestM Unit := do
     let .ok set := GlobSet.new globs | fail "setspec" "GlobSet.new failed"; continue
     sets := sets + 1
     nGlobs := nGlobs + globs.size
-    let (tk, tf) ← tablesCheck globs set
+    let (tk, tf, ts) ← tablesCheck globs set
+    tStrats := tStrats + ts
     tKeys := tKeys + tk
     tFiled := tFiled + tf
     for g in globs do
@@ -938,6 +949,7 @@ def setSpecTests : TestM Unit := do
   check s!"setspec: {kinds.size} strategies met" (kinds.size ≥ 8)
   check s!"tables: {tKeys} keys, {tFiled} globs filed" (tKeys ≥ 100 && tFiled ≥ nGlobs)
   IO.println s!"glob: tables (P13.51): {sets} sets, {tKeys} keys of the four maps, {tFiled} (glob, table) fillings checked"
+  IO.println s!"glob: strategies (P13.52): {sets} sets, {tStrats} strategies, each the populated kind in Rust's order"
   IO.println s!"glob: setspec: {sets} sets, {nGlobs} globs ({nRegex} of the regex strategy, {kinds.size} strategies in all), {pairs} (set, path) pairs, {hits} (glob, path) matches, {bad} wrong"
 
 def run : TestM Unit := do

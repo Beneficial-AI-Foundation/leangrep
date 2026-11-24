@@ -11572,3 +11572,30 @@ one_dense_captures
   No case is over 8% slower; the two +5/+6% rows are the same binary run twice (noise at 17 to 21 ms), so no paired batches were needed.
 - PORT_MAP.md: glob row updated. Stubs: none. Performance notes: none.
 - Next: P13.52 to P13.54, then P13.55 (the swap in `matchesCandidate`, with the user's gate), then P13.56.
+
+## Session 215: P13.52 `GlobSet.new`: the set's strategies are the populated tables
+
+- **No port change** (nothing under `Leangrep/`; the binary is the one of session 214, sha256 `c17cb318681e4d9d96918c5f726733b3ec33bb227666383470c07bab1d1e20f8`; no benchmark gate).
+- **Run first (rule 3).** `tablesCheck` (`Tests/Glob.lean`, called from `setSpecTests`) now returns a third count and checks, for every built set, that `set.strats` lists the populated kinds once each in Rust's order (extension, basename
+  literal, literal, suffix, prefix, basename suffix, basename prefix, required extension, component, regex; a kind is populated when some glob is filed under it: a `.suffix _ true` glob also populates `literal`) and that
+  `set.len = globs.size`. New line: `glob: strategies (P13.52): 3 sets, 17 strategies, each the populated kind in Rust's order`; suite `glob`: **1,294 passed, 0 failed, 0 skipped** (1,288 before: two checks per set).
+- **Proofs** (`LeangrepProofs/Globset.lean`, imports `LeangrepProofs.Globset.Glob` and `LeangrepProofs.AhoCorasick.Packed.RabinKarp` now; module doc comment updated). Each with the guard `[propext, Classical.choice, Quot.sound]`:
+  `GlobSet.new_len`, `GlobSet.new_strats_literal`, `_basenameLiteral`, `_extension`, `_prefix`, `_suffix`, `_basenameSuffix`, `_basenamePrefix`, `_requiredExtension`, `_component`, `_regex` (`new_len`, `_literal` and `_prefix` as printed;
+  the others the same shape, the compiled three as P13.52 says), and the helpers P13.53/P13.54 need: `new_tail`, `new_strats`, `fileAll_prefixes_rk`, `fileAll_suffixes_rk`, `fileAll_basePrefixes_rk`, `fileAll_baseSuffixes_rk`,
+  `fileAll_components_rk` (a populated table of needles gives a `RabinKarp.new`/`newSuffix` that is `some`: the needles are not empty).
+  How, and the one design point: `GlobSet.new`'s tail is ten `if`s on a mutable `strats`; Lean's `do` unfolds the join points when `simp` zeta-reduces, a tree of 2^10 leaves, so a `split` per `if` is out. Instead `tail1` to `tail10` write the ten
+  stages as functions (each calls the next on `strats` with or without the push: the join points as the `do` makes them), and `new_tail` (`GlobSet.new globs = tail1 (fileAll globs) globs.size #[]`) is `rfl` after P13.51's loop `rw`
+  (it compiles in seconds, the elaborator compares the two trees by delta, no case split). Each stage then has a one-`split` lemma (`tail10_spec` … `tail1_spec`), each saying "`set.len = n` and the strategies are `a` ++ what stages k.. add",
+  where `P7 … P1` are the pure stages as lists (`Option.toList.map` for a searcher, `sIf` for a map) and `Fin10`, `Fin9`, `Fin8` the three compiled stages with their existentials (`ro`, `co`, `mo`). The regex-compiling loops:
+  `rel2_mapM_array` (an `Array.mapM` in `Except` that returns `.ok r` gave entry-by-entry `.ok`, by `Array.mapM_eq_mapM_toList` and induction), `inner_loop` (the inner `forIn`), `outer_loop` (the outer `forIn` over `requiredExts.toList`:
+  a key of the list holds the compiled entries of its source, any other key is as it was; a later entry of the same key is the same source, since `T[key]? = some v` for every `(key, v)` of `T.toList`, so no `nodup` is needed).
+  Statements of the compiled three: `ReqOK T m := ∀ key, Rel2 CompOK (m.getD key #[]).toList (T.getD key #[]).toList`; `Rel2` is the pairwise relation (core has no `List.Forall₂`), `CompOK a b := a.1 = b.1 ∧ newRegex b.2 = .ok a.2`,
+  `CompOKc` the same for the component entries. `GlobSet.new_strats_component` also gives `RabinKarp.new (cs.map (·.1)) = some rk` (the compiled needles are the table's: `rel2_map`). New small lemmas: `new_eq_prefix`, `new_eq_suffix`,
+  `new_eq_basenamePrefix`, `new_eq_basenameSuffix`, `new_eq_component` (`MatchStrategy.new g = .K v` gives `g.K = some v`, a `split` of the cascade), `basenamePrefix_ne_empty`, `basenameSuffix_ne_empty`, `componentLiteral_ne_empty`,
+  `rabinKarp_new_some`, `rabinKarp_newSuffix_some`, `guard_of`, `fileAll_*_ne`. Two obstacles met: `simp` on the loop hypotheses leaves `Except.map.match_1` where an own `match` gives another matcher and `exact` refuses, so the loop lemmas are
+  stated with `do` (bind) and the hypothesis is `simp only [Bind.bind, Except.bind]`-normalised before use; `abbrev RK := RabinKarp` does not give `RK.new`, so the file opens `AhoCorasick.Packed`. No printed statement changed, no rule 2 case.
+  `PLAN.md`: P13.53 and P13.54 each have a note saying which statements to read (second halves via the `_rk` lemmas; `ReqOK`, `CompOKc`, `CompOK` with `fileAll_requiredExts`, `fileAll_components`, `fileAll_regexes`).
+- **Checks** (tree `df1b001` plus `LeangrepProofs/Globset.lean`, `Tests/Glob.lean`, `PLAN.md`, `PORT_MAP.md`, `PROGRESS.md`): `lake build` "Build completed successfully (439 jobs)" (the one known `hj` warning in RabinKarp);
+  `lake test` 74 summary lines, summed **732,432 passed, 0 failed, 25,968 skipped** (+6 in `glob`); `glob: 1294 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- PORT_MAP.md: lib.rs row updated. Stubs: none. Performance notes: none.
+- Next: P13.53 (what the seven table strategies return), then P13.54, then P13.55 (the swap in `matchesCandidate`, with the user's gate), then P13.56.
