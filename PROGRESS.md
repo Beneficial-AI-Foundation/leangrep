@@ -10892,3 +10892,23 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: none. PLAN.md: P13.44 `[x]` with a "Done in session 193" bullet. PORT_MAP.md: no change (no port change, not in this task's permitted edits).
 - Next: P13.21 last (its dependencies P13.41 to P13.44 are done). P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.
 
+
+## Session 194: P13.21 remove `bv_decide`: `or_mask_lt` proved by hand
+
+- Task: P13.21 (starting commit `d58fbd2`), one session, not split. Only `LeangrepProofs/BitMask.lean`, `LeangrepProofs.lean` (doc comment), `scripts/lint.sh`, `PLAN.md`,
+  `TESTING.md` and `PROGRESS.md` change; nothing under `Leangrep/`, `Tests/` or `testdata/` (binary sha256 still `cca58d3c948bfdae7b3084916730a76d65af47cefb98723550a4ef666102a63c`);
+  no benchmark gate. `bv_decide` occurred only in `BitMask.lean`; no other theorem used `or_mask_lt` (the `or_mask_lt` of `RegexSyntax/Utf8.lean` is the generic copy of P13.42).
+- Proved: `Leangrep.Proofs.BitMask.or_mask_lt`, name and statement unchanged (so `or_mask_lt_6` was not introduced), guard `[propext, Classical.choice, Quot.sound]`. The proof moves to `Nat`:
+  `testBit_notMask`, `and_notMask`, `or_mask`, `arith` (the last without its second conjunct), all `private`, copied from `LeangrepProofs/RegexSyntax/Utf8.lean` (P13.42's copy of P13.41),
+  then `UInt32.toNat_and`, `UInt32.toNat_not`, `UInt32.toNat_or`, `omega`, with `k = 6`. `import Std.Tactic.BVDecide` removed; the module doc no longer names the tactic.
+- `scripts/lint.sh`: the exemption for `BitMask.lean` is gone, message now `LeangrepProofs: bv_decide is not allowed (it adds an axiom per lemma; prove by hand)`. **The rule fires**: with
+  `-- temporary: bv_decide` appended to `LeangrepProofs/BitMask.lean`, `lint: LeangrepProofs: bv_decide is not allowed (it adds an axiom per lemma; prove by hand)`,
+  `  LeangrepProofs/BitMask.lean:94:-- temporary: bv_decide`, exit 1; after restoring the file `lint: ok`, exit 0.
+- Documents: PLAN.md Phase 13 rule 5's exception paragraph now reads as history ("until P13.21, session 194"), as do rule 8's sentence and the library layout's `BitMask.lean` line; the
+  P13.21 marker is `[x]` with a "Done in session 194" bullet; no other task's text or "done when" line changed. `LeangrepProofs.lean`'s doc comment and TESTING.md section 7's guard bullet say the same.
+- Checks: `grep -rn bv_decide LeangrepProofs LeangrepProofs.lean` prints nothing; `grep -rn "_native" LeangrepProofs LeangrepProofs.lean` prints nothing. A script over every
+  `depends on axioms: [...]` message of `LeangrepProofs` printed: 72 × `[propext, Classical.choice, Quot.sound]`, 5 × `[propext, Quot.sound]`, 1 × `[propext]`: nothing outside the three.
+- After: `lake build` 433 jobs, one `warning:` (the known `hj`); `lake test` 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped; `scripts/difftest.sh`:
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`; `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none. PORT_MAP.md: no change (no port change, not in this task's permitted edits).
+- Next: the tasks still open in Phase 13 wait for the user: P13.33, P13.34, P13.40 for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.

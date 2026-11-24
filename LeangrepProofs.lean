@@ -25,7 +25,7 @@ The rules of PLAN.md Phase 13, in short:
   `scripts/lint.sh` lists the words it refuses.
 * Each theorem a task's "done when" line names has an axiom guard right after it
   (`#guard_msgs in #print axioms`), with only `propext`, `Classical.choice` and `Quot.sound`
-  (until P13.21, also the per-lemma axioms that `LeangrepProofs/BitMask.lean`'s decision procedure gives).
+  (until P13.21, session 194, `LeangrepProofs/BitMask.lean` also had per-lemma axioms; it is now proved by hand).
 * A theorem that stops compiling is a failing test: repair the proof or undo the change. Never
   delete or weaken a theorem.
 * Lean core only; no new dependency.

@@ -4881,15 +4881,14 @@ In a block, `:= by sorry` stands for the proof the task is to write; a block tha
    Write what Lean prints. Only `propext`, `Classical.choice` and `Quot.sound` may appear (a
    theorem may need fewer, or print "does not depend on any axioms"). `sorryAx` or
    `Lean.ofReduceBool` there means the proof is not finished.
-   **One exception, until P13.21** (A-25, the user's answer to Q-24). `bv_decide` may be used in
-   one module, `LeangrepProofs/BitMask.lean` (namespace `Leangrep.Proofs.BitMask`), for lemmas
-   about `UInt8` and `UInt32` masks and shifts that say nothing about the port. It gives each
-   lemma an axiom of its own, named after the lemma
-   (`Leangrep.Proofs.BitMask.or_mask_lt._native.bv_decide.ax_1_5`; the name follows the lemma's
-   name, not its place in the file), and every theorem that uses the lemma lists that axiom. So
-   a guard may list, after the three, axioms of that form from that module, and nothing else.
-   P13.16 creates the module and its lint rule; P13.21 proves the lemmas by hand and brings
-   every guard back to the three.
+   *History: there was one exception until P13.21, session 194* (A-25, the user's answer to Q-24).
+   `bv_decide` was allowed in one module, `LeangrepProofs/BitMask.lean` (namespace
+   `Leangrep.Proofs.BitMask`), for lemmas about `UInt8` and `UInt32` masks and shifts that say
+   nothing about the port; it gave each lemma an axiom of its own
+   (`Leangrep.Proofs.BitMask.or_mask_lt._native.bv_decide.ax_1_5`), and a guard could list such
+   axioms after the three. P13.21 proved the lemmas by hand and removed the exception: now a guard
+   lists at most the three, and `scripts/lint.sh` rejects the word `bv_decide` anywhere in
+   `LeangrepProofs`.
 6. **A theorem that stops compiling is a failing test.** When a later change to the port breaks
    a proof, repair the proof or undo the change. Never delete a theorem, comment it out or
    weaken its statement to get the build through.
@@ -4907,8 +4906,8 @@ In a block, `:= by sorry` stands for the proof the task is to write; a block tha
    Record both runs' numbers in PROGRESS.md.
 8. **Lean core only.** `omega`, `simp`, `grind`, `rw`, `induction`, `cases`, `split`, `constructor`,
    `exact`. There is no `ring`, `linarith`, `norm_num` or `aesop` (those are Mathlib's); `grind`
-   proves the `UInt64` ring steps. `bv_decide` needs `import Std.Tactic.BVDecide` and was not
-   needed. Adding a dependency to the proof library is a proposal (D-020).
+   proves the `UInt64` ring steps. `bv_decide` (it needs `import Std.Tactic.BVDecide`) was allowed in
+   `BitMask.lean` until P13.21, session 194; it is not any more. Adding a dependency to the proof library is a proposal (D-020).
 9. A session of this phase ends as every session does (CLAUDE.md rule 9). In PROGRESS.md say
    which theorems were proved (by name), which port definitions changed, and the benchmark numbers.
 
@@ -4926,7 +4925,7 @@ LeangrepProofs/RegexAutomata/Hybrid/Search.lean   P13.32
 LeangrepProofs/Globset/Glob.lean                  P13.17 to P13.19, and P13.15's tasks
 LeangrepProofs/Ignore/Gitignore.lean              P13.15
 LeangrepProofs/Ignore/Dir.lean                    P13.15
-LeangrepProofs/BitMask.lean                       P13.16 (the one place of `bv_decide`), P13.21
+LeangrepProofs/BitMask.lean                       P13.16 (was the one place of `bv_decide`), P13.21 (removed it, session 194)
 LeangrepProofs/RegexSyntax/Hir/Interval.lean      P13.16 (negate, single-range lemmas), P13.33 to P13.40
 LeangrepProofs/RegexSyntax/Utf8.lean              P13.42 to P13.44 (P13.41 changes the port only)
 ```
@@ -9578,7 +9577,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   `ordered_of_leaves` (the body of `toArray_ordered`, for any such `ρs`) gives `Ordered`; `toArray_first` and `toArray_last` are not used. `ValidU` is used only to get `sortedU_lt`.
 
 
-### P13.21 `[ ]` Remove `bv_decide`: prove the mask lemmas by hand
+### P13.21 `[x]` Remove `bv_decide`: prove the mask lemmas by hand
 - Depends on: every task P13.16 wrote for UTF-8 sequences: P13.41, P13.42, P13.43 and P13.44 (P13.41 proves by hand, in the
   port, the mask facts its termination needs; its proofs are the model for this task).
 - A-25 (Q-24), in the user's words: "we may use bv_decide for now, but lets make sure to add a
@@ -9604,3 +9603,6 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when: `grep -rn bv_decide LeangrepProofs` prints nothing; every `#guard_msgs` in
   `LeangrepProofs` lists at most `propext`, `Classical.choice`, `Quot.sound`; `lake build`
   passes; `scripts/lint.sh` prints `lint: ok`.
+- Done in session 194 (one session, no split; PROGRESS.md has the numbers). `or_mask_lt` keeps its name and statement and is proved by
+  hand (private `Nat` helpers copied from the proof module of P13.42, with `k = 6`); no other theorem of `LeangrepProofs` used it. Guard:
+  `[propext, Classical.choice, Quot.sound]`. The import, the module doc's mention and the lint exemption are gone.

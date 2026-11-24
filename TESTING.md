@@ -1388,8 +1388,9 @@ imports. It holds theorems about the port and is not run by any suite.
 - **The axiom guard.** Each theorem a task's "done when" line names has, right after it,
   `#guard_msgs in #print axioms NAME` with the message Lean printed. The build fails if the proof
   ever depends on anything but `propext`, `Classical.choice` and `Quot.sound` (a `sorryAx` or
-  `Lean.ofReduceBool` there means the proof is unfinished). Until P13.21, axioms of the form
-  `Leangrep.Proofs.BitMask.*._native.bv_decide.*` from `LeangrepProofs/BitMask.lean` are also allowed.
+  `Lean.ofReduceBool` there means the proof is unfinished). No other axiom is allowed: until P13.21
+  (session 194) `bv_decide` axioms from `LeangrepProofs/BitMask.lean` were, and the lint check rejects
+  the word `bv_decide` in the whole library now.
 - **The two lint checks** (`scripts/lint.sh`). One rejects `admit`, `native_decide`,
   `implemented_by`, `unsafe`, and `axiom`, `partial`, `opaque` declarations in `LeangrepProofs`
   (the check for `sorry` covers every `.lean` file). The other rejects any `import LeangrepProofs`
