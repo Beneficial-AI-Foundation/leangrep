@@ -251,6 +251,317 @@ def properties : TestM Unit := do
     prop "negate" x.negate (~~~mx)
     prop s!"push {repr r}" (x.push r) (mx ||| spanBits r.lo.v r.hi.v)
 
+/-! ### The statements of PLAN.md P13.16, run
+
+`LeangrepProofs/RegexSyntax/Hir/Interval.lean` states what the set operations do on the two
+range types (PLAN.md P13.16 and the tasks it writes). Each theorem is run here in the form it is
+printed in: the Boolean twins below are the printed `MemB`, `ValidB`, `SortedB`, `CanonB`,
+`MemU`, `ValidU`, `SortedU`, `CanonU`, `GapPair`, `swapCase` and `FoldedOk` (a `∃` over a list is
+`List.any`, a `∀` over `k + 1 < rs.size` is `List.range (size - 1)`), and each check tests the
+printed hypotheses and then the printed conclusion on the very same definitions. For each
+theorem the inputs are every pair of sets drawn from the kinds of set the hypotheses allow
+(valid but unsorted, canonical, sorted with adjacent ranges, and for scalar values the negation
+of a canonical set); a pair the hypotheses reject is not tested for that theorem, and the count
+of pairs tested is printed. Bytes: the conclusion is checked at all 256 bytes. Scalar values: at
+the probes, which are every bound of `charVals` and its neighbours up to two away, so that every
+point where a set's membership can change is covered. -/
+
+abbrev SB := IntervalSet ClassBytesRange
+abbrev SU := IntervalSet ClassUnicodeRange
+
+def memB (rs : Array ClassBytesRange) (x : UInt8) : Bool := rs.any fun r => r.start ≤ x && x ≤ r.end
+def memU (rs : Array ClassUnicodeRange) (x : Char) : Bool := rs.any fun r => r.start ≤ x && x ≤ r.end
+def validB (rs : Array ClassBytesRange) : Bool := rs.all fun r => r.start ≤ r.end
+def sortedB (rs : Array ClassBytesRange) : Bool :=
+  validB rs && (List.range (rs.size - 1)).all fun k => rs[k]!.end < rs[k + 1]!.start
+def canonB (rs : Array ClassBytesRange) : Bool :=
+  validB rs && (List.range (rs.size - 1)).all fun k => rs[k]!.end.toNat + 1 < rs[k + 1]!.start.toNat
+def validU (rs : Array ClassUnicodeRange) : Bool := rs.all fun r => r.start ≤ r.end
+def sortedU (rs : Array ClassUnicodeRange) : Bool :=
+  validU rs && (List.range (rs.size - 1)).all fun k => rs[k]!.end < rs[k + 1]!.start
+def canonU (rs : Array ClassUnicodeRange) : Bool :=
+  validU rs && (List.range (rs.size - 1)).all fun k => rs[k]!.end.toNat + 1 < rs[k + 1]!.start.toNat
+def gapPair (rs : Array ClassUnicodeRange) : Bool :=
+  (List.range (rs.size - 1)).any fun k => rs[k]!.end.toNat == 0xD7FF && rs[k + 1]!.start.toNat == 0xE000
+def swapCase (x : UInt8) : Option UInt8 :=
+  if 65 ≤ x ∧ x ≤ 90 then some (x + 32) else if 97 ≤ x ∧ x ≤ 122 then some (x - 32) else none
+def allBytes : List UInt8 := (List.range 256).map (·.toUInt8)
+def foldedOk (s : SB) : Bool :=
+  !s.folded || allBytes.all fun x => !memB s.ranges x || match swapCase x with
+    | some y => memB s.ranges y | none => true
+
+def byteVals : Array UInt8 :=
+  #[0, 1, 2, 64, 65, 66, 90, 91, 96, 97, 98, 122, 123, 127, 128, 200, 253, 254, 255]
+def charVals : Array Nat := #[0, 1, 0x41, 0x5A, 0x61, 0x7A, 0x7F, 0x80, 0x7FF, 0x800, 0xD000, 0xD7FD,
+  0xD7FE, 0xD7FF, 0xE000, 0xE001, 0xE002, 0xF000, 0xFFFF, 0x10000, 0x10FFFE, 0x10FFFF]
+def probes : List Char := Id.run do
+  let mut out := []
+  for v in charVals do
+    for d in [0, 1, 2] do
+      if (v + d).isValidChar then out := Char.ofNat (v + d) :: out
+      if v ≥ d && (v - d).isValidChar then out := Char.ofNat (v - d) :: out
+  return out
+
+/-- One printed theorem: how often its hypotheses held, how often its conclusion failed. -/
+structure Tally where
+  name : String
+  held : Nat := 0
+  bad : Nat := 0
+  first : String := ""
+
+def Tally.add (t : Tally) (hyp : Bool) (concl : Unit → Bool) (msg : Unit → String) : Tally :=
+  if !hyp then t
+  else if concl () then { t with held := t.held + 1 }
+  else { t with held := t.held + 1, bad := t.bad + 1, first := if t.first == "" then msg () else t.first }
+
+/-- Add one run of the theorem called `name` to the tallies. -/
+def tally (ts : Array Tally) (name : String) (hyp : Bool) (concl : Unit → Bool)
+    (msg : Unit → String) : Array Tally :=
+  match ts.findIdx? (·.name == name) with
+  | some i => ts.modify i (·.add hyp concl msg)
+  | none => ts.push ((Tally.mk name 0 0 "").add hyp concl msg)
+
+def showB (rs : Array ClassBytesRange) : String := toString (rs.map fun r => (r.start.toNat, r.end.toNat))
+def showU (rs : Array ClassUnicodeRange) : String :=
+  toString (rs.map fun r => (String.ofList (Nat.toDigits 16 r.start.toNat),
+    String.ofList (Nat.toDigits 16 r.end.toNat)))
+
+def genRangesB (g : Rng) : Array ClassBytesRange × Rng := Id.run do
+  let (n, g) := g.below 4
+  let mut g := g
+  let mut out := #[]
+  for _ in [0:n + 1] do
+    let (i, g1) := g.below byteVals.size
+    let (j, g2) := g1.below byteVals.size
+    let (w, g3) := g2.below 3
+    g := g3
+    let l := byteVals[i]!
+    out := out.push (ClassBytesRange.new l (if w == 0 then l else byteVals[j]!))
+  return (out, g)
+
+def genRangesU (g : Rng) : Array ClassUnicodeRange × Rng := Id.run do
+  let (n, g) := g.below 4
+  let (plant, g) := g.below 4
+  let mut g := g
+  let mut out := #[]
+  for _ in [0:n + 1] do
+    let (i, g1) := g.below charVals.size
+    let (j, g2) := g1.below charVals.size
+    let (w, g3) := g2.below 3
+    g := g3
+    let l := Char.ofNat charVals[i]!
+    out := out.push (ClassUnicodeRange.new l (if w == 0 then l else Char.ofNat charVals[j]!))
+  -- a quarter of the sets hold a range ending at U+D7FF and one starting at U+E000
+  if plant == 0 then
+    out := (out.push (.new (Char.ofNat 0xD7FE) (Char.ofNat 0xD7FF))).push
+      (.new (Char.ofNat 0xE000) (Char.ofNat 0xE001))
+  else if plant == 1 then
+    out := (out.push (.new (Char.ofNat 0xD7FF) (Char.ofNat 0xD7FF))).push
+      (.new (Char.ofNat 0xE000) (Char.ofNat 0xE000))
+  return (out, g)
+
+/-- Split each range in two adjacent ranges where it can be: sorted and disjoint, not canonical. -/
+def splitB (rs : Array ClassBytesRange) : Array ClassBytesRange :=
+  rs.foldl (init := #[]) fun out r =>
+    if r.start < r.end then (out.push ⟨r.start, r.start⟩).push ⟨r.start + 1, r.end⟩ else out.push r
+def splitU (rs : Array ClassUnicodeRange) : Array ClassUnicodeRange :=
+  rs.foldl (init := #[]) fun out r =>
+    if r.start < r.end && r.start.toNat != 0xD7FF then
+      (out.push ⟨r.start, r.start⟩).push ⟨Char.ofNat (r.start.toNat + 1), r.end⟩
+    else out.push r
+
+/-- A canonical set's membership turned back into ranges, one per run of members. -/
+def runsB (rs : Array ClassBytesRange) : Array ClassBytesRange := Id.run do
+  let mut out : Array ClassBytesRange := #[]
+  let mut start : Option Nat := none
+  for x in [0:257] do
+    let inSet := x < 256 && memB rs x.toUInt8
+    match start, inSet with
+    | none, true => start := some x
+    | some st, false =>
+      out := out.push ⟨st.toUInt8, (x - 1).toUInt8⟩
+      start := none
+    | _, _ => pure ()
+  return out
+
+def intervalStatementsB (rounds : Nat) : Array Tally := Id.run do
+  let mut ts : Array Tally := #[]
+  let mut g : Rng := {}
+  for _ in [0:rounds] do
+    let (va, g1) := genRangesB g
+    let (vb, g2) := genRangesB g1
+    let (pi, g3) := g2.below byteVals.size
+    let (pj, g4) := g3.below byteVals.size
+    g := g4
+    let pr := ClassBytesRange.new byteVals[pi]! byteVals[pj]!
+    let ca : SB := IntervalSet.new va
+    let cb : SB := IntervalSet.new vb
+    let kindsA : Array SB := #[⟨va, false⟩, ca, ⟨splitB ca.ranges, ca.folded⟩]
+    let kindsB : Array SB := #[⟨vb, false⟩, cb, ⟨splitB cb.ranges, cb.folded⟩]
+    let msg := fun (a b : SB) (_ : Unit) => s!"a={showB a.ranges} b={showB b.ranges} r={showB #[pr]}"
+    ts := tally ts "canonB_canonicalize" (validB va) (fun _ => canonB (IntervalSet.canonicalize va))
+      fun _ => s!"canonicalize {showB va}"
+    ts := tally ts "memB_canonicalize" (validB va) (fun _ => allBytes.all fun x =>
+      memB (IntervalSet.canonicalize va) x == memB va x) fun _ => s!"canonicalize {showB va}"
+    ts := tally ts "canonB_new" (validB va) (fun _ => canonB (IntervalSet.new va).ranges)
+      fun _ => s!"new {showB va}"
+    ts := tally ts "memB_new" (validB va) (fun _ => allBytes.all fun x =>
+      memB (IntervalSet.new va).ranges x == memB va x) fun _ => s!"new {showB va}"
+    -- `canonB_ext`: same members, so the same array; the second set holds the same members
+    -- given in another form, or other members
+    for other in [cb.ranges, (IntervalSet.new (splitB ca.ranges)).ranges,
+        (IntervalSet.new ca.ranges.reverse).ranges, (IntervalSet.new (ca.ranges ++ cb.ranges)).ranges] do
+      ts := tally ts "canonB_ext" (canonB ca.ranges && canonB other)
+        (fun _ => !(allBytes.all fun x => memB ca.ranges x == memB other x) || ca.ranges == other)
+        fun _ => s!"a={showB ca.ranges} b={showB other}"
+      -- the sets that do have the same members are the interesting ones
+      ts := tally ts "canonB_ext (same members)"
+        (canonB ca.ranges && canonB other && allBytes.all fun x => memB ca.ranges x == memB other x)
+        (fun _ => ca.ranges == other) fun _ => s!"a={showB ca.ranges} b={showB other}"
+    for a in kindsA do
+      for b in kindsB do
+        let m := msg a b
+        ts := tally ts "memB_union" (validB a.ranges && validB b.ranges) (fun _ => allBytes.all fun x =>
+          memB (a.union b).ranges x == (memB a.ranges x || memB b.ranges x)) m
+        ts := tally ts "canonB_union" (canonB a.ranges && canonB b.ranges)
+          (fun _ => canonB (a.union b).ranges) m
+        ts := tally ts "memB_intersect" (sortedB a.ranges && sortedB b.ranges)
+          (fun _ => allBytes.all fun x =>
+            memB (a.intersect b).ranges x == (memB a.ranges x && memB b.ranges x)) m
+        ts := tally ts "canonB_intersect" (canonB a.ranges && canonB b.ranges)
+          (fun _ => canonB (a.intersect b).ranges) m
+        ts := tally ts "memB_difference" (sortedB a.ranges && sortedB b.ranges)
+          (fun _ => allBytes.all fun x =>
+            memB (a.difference b).ranges x == (memB a.ranges x && !memB b.ranges x)) m
+        ts := tally ts "canonB_difference" (canonB a.ranges && canonB b.ranges)
+          (fun _ => canonB (a.difference b).ranges) m
+    for a in kindsA do
+      let m := msg a a
+      ts := tally ts "memB_negate" (canonB a.ranges) (fun _ => allBytes.all fun x =>
+        memB a.negate.ranges x == !memB a.ranges x) m
+      ts := tally ts "canonB_negate" (canonB a.ranges) (fun _ => canonB a.negate.ranges) m
+      ts := tally ts "canonB_push" (canonB a.ranges && pr.start ≤ pr.end)
+        (fun _ => canonB (a.push pr).ranges) m
+      ts := tally ts "memB_push" (canonB a.ranges && pr.start ≤ pr.end) (fun _ => allBytes.all fun x =>
+        memB (a.push pr).ranges x == (memB a.ranges x || (pr.start ≤ x && x ≤ pr.end))) m
+    -- `memB_caseFoldSimple`: a set the flag lies about is not covered by the hypothesis `FoldedOk`
+    let folded : SB := ca.caseFoldSimple ClassBytesRange.caseFoldSimple
+    for a in kindsA ++ #[folded, ⟨va, true⟩, ⟨ca.ranges, true⟩] do
+      ts := tally ts "memB_caseFoldSimple" (validB a.ranges && foldedOk a) (fun _ => allBytes.all fun x =>
+        memB (a.caseFoldSimple ClassBytesRange.caseFoldSimple).ranges x ==
+          (memB a.ranges x || match swapCase x with | some y => memB a.ranges y | none => false))
+        fun _ => s!"a={showB a.ranges} folded={a.folded}"
+      ts := tally ts "(sets whose flag lies, which FoldedOk refuses)"
+        (validB a.ranges && !foldedOk a) (fun _ => true) fun _ => ""
+    -- `memB_new`'s companion of the run-length form: `canonB_ext`'s witness
+    ts := tally ts "runsB ca = ca" (canonB ca.ranges) (fun _ => runsB ca.ranges == ca.ranges)
+      fun _ => s!"{showB ca.ranges} rebuilt {showB (runsB ca.ranges)}"
+  return ts
+
+def intervalStatementsU (rounds : Nat) : Array Tally := Id.run do
+  let mut ts : Array Tally := #[]
+  let mut g : Rng := {}
+  for _ in [0:rounds] do
+    let (va, g1) := genRangesU g
+    let (vb, g2) := genRangesU g1
+    let (pi, g3) := g2.below charVals.size
+    let (pj, g4) := g3.below charVals.size
+    g := g4
+    let pr := ClassUnicodeRange.new (Char.ofNat charVals[pi]!) (Char.ofNat charVals[pj]!)
+    let ca : SU := IntervalSet.new va
+    let cb : SU := IntervalSet.new vb
+    let kindsA : Array SU := #[⟨va, false⟩, ca, ⟨splitU ca.ranges, ca.folded⟩, ca.negate]
+    let kindsB : Array SU := #[⟨vb, false⟩, cb, ⟨splitU cb.ranges, cb.folded⟩, cb.negate]
+    let msg := fun (a b : SU) (_ : Unit) => s!"a={showU a.ranges} b={showU b.ranges} r={showU #[pr]}"
+    ts := tally ts "canonU_canonicalize" (validU va) (fun _ => canonU (IntervalSet.canonicalize va))
+      fun _ => s!"canonicalize {showU va}"
+    ts := tally ts "memU_canonicalize" (validU va) (fun _ => probes.all fun x =>
+      memU (IntervalSet.canonicalize va) x == memU va x) fun _ => s!"canonicalize {showU va}"
+    ts := tally ts "memU_new" (validU va) (fun _ => probes.all fun x =>
+      memU (IntervalSet.new va).ranges x == memU va x) fun _ => s!"new {showU va}"
+    ts := tally ts "canonU_new" (validU va) (fun _ => canonU (IntervalSet.new va : SU).ranges)
+      fun _ => s!"new {showU va}"
+    for other in [cb.ranges, (IntervalSet.new (splitU ca.ranges) : SU).ranges,
+        (IntervalSet.new ca.ranges.reverse : SU).ranges] do
+      let same := probes.all fun x => memU ca.ranges x == memU other x
+      -- the twin of `canonB_ext` with `¬ GapPair` on both sides
+      ts := tally ts "canonU_ext_of_no_gapPair (same members)"
+        (canonU ca.ranges && canonU other && !gapPair ca.ranges && !gapPair other && same)
+        (fun _ => ca.ranges == other) fun _ => s!"a={showU ca.ranges} b={showU other}"
+      -- without `¬ GapPair` it is false: [0, D7FF] [E000, 10FFFF] and [0, 10FFFF]
+      ts := tally ts "canonU_ext without the hypothesis (a counterexample is expected)"
+        (canonU ca.ranges && canonU other && same)
+        (fun _ => ca.ranges == other) fun _ => s!"a={showU ca.ranges} b={showU other}"
+    for a in kindsA do
+      for b in kindsB do
+        let m := msg a b
+        ts := tally ts "memU_union" (validU a.ranges && validU b.ranges) (fun _ => probes.all fun x =>
+          memU (a.union b).ranges x == (memU a.ranges x || memU b.ranges x)) m
+        ts := tally ts "canonU_union" (canonU a.ranges && canonU b.ranges)
+          (fun _ => canonU (a.union b).ranges) m
+        ts := tally ts "memU_intersect" (sortedU a.ranges && sortedU b.ranges)
+          (fun _ => probes.all fun x =>
+            memU (a.intersect b).ranges x == (memU a.ranges x && memU b.ranges x)) m
+        ts := tally ts "canonU_intersect" (canonU a.ranges && canonU b.ranges)
+          (fun _ => canonU (a.intersect b).ranges) m
+        ts := tally ts "memU_difference" (sortedU a.ranges && sortedU b.ranges)
+          (fun _ => probes.all fun x =>
+            memU (a.difference b).ranges x == (memU a.ranges x && !memU b.ranges x)) m
+        ts := tally ts "canonU_difference" (canonU a.ranges && canonU b.ranges)
+          (fun _ => canonU (a.difference b).ranges) m
+        -- the same, with a set whose negation crossed the gap (sorted, not canonical)
+        ts := tally ts "memU_intersect, memU_difference (an argument is a negation)"
+          (sortedU a.ranges && sortedU b.ranges && (gapPair ca.ranges || gapPair cb.ranges))
+          (fun _ => probes.all fun x =>
+            memU (a.intersect b).ranges x == (memU a.ranges x && memU b.ranges x) &&
+            memU (a.difference b).ranges x == (memU a.ranges x && !memU b.ranges x)) m
+    for a in kindsA do
+      let m := msg a a
+      -- `memU_negate` in the form it is printed in
+      ts := tally ts "memU_negate" (canonU a.ranges) (fun _ => probes.all fun x =>
+        memU a.negate.ranges x ==
+          (!memU a.ranges x || (gapPair a.ranges && (x.toNat == 0xD7FF || x.toNat == 0xE000)))) m
+      -- the sets that do hold the pair: both characters are in the negation and in the set
+      ts := tally ts "memU_negate (a holds the pair)" (canonU a.ranges && gapPair a.ranges)
+        (fun _ => memU a.negate.ranges (Char.ofNat 0xD7FF) && memU a.negate.ranges (Char.ofNat 0xE000) &&
+          memU a.ranges (Char.ofNat 0xD7FF) && memU a.ranges (Char.ofNat 0xE000)) m
+      ts := tally ts "memU_negate_of_no_gapPair" (canonU a.ranges && !gapPair a.ranges)
+        (fun _ => probes.all fun x => memU a.negate.ranges x == !memU a.ranges x) m
+      ts := tally ts "canonU_negate_of_no_gapPair" (canonU a.ranges && !gapPair a.ranges)
+        (fun _ => canonU a.negate.ranges) m
+      ts := tally ts "sortedU_negate" (canonU a.ranges) (fun _ => sortedU a.negate.ranges) m
+      ts := tally ts "memU_push" (canonU a.ranges && pr.start ≤ pr.end) (fun _ => probes.all fun x =>
+        memU (a.push pr).ranges x == (memU a.ranges x || (pr.start ≤ x && x ≤ pr.end))) m
+      ts := tally ts "canonU_push" (canonU a.ranges && pr.start ≤ pr.end)
+        (fun _ => canonU (a.push pr).ranges) m
+  return ts
+
+def reportTallies (ts : Array Tally) (what : String) : TestM Unit := do
+  for t in ts do
+    let counts := s!"{t.held} runs, {t.bad} failures"
+    IO.println s!"  [{what}] {t.name}: {counts}"
+    if t.name.startsWith "canonU_ext without" then
+      -- the statement without `¬ GapPair` is false; the run must find that
+      check s!"{what} {t.name}" (t.bad > 0) "no counterexample found"
+    else if t.name.startsWith "(sets whose flag lies" then
+      check s!"{what} {t.name}" (t.held > 0) "the run never built a set the flag lies about"
+    else check s!"{what} {t.name}" (t.bad == 0 && t.held > 0) s!"{counts}; first: {t.first}"
+
+/-- `canonU_ext` without `¬ GapPair` is false: `[0, D7FF] [E000, 10FFFF]` and `[0, 10FFFF]` are both
+canonical, hold the same scalar values, and are different arrays. -/
+def canonUExtCounterexample : TestM Unit := do
+  let a : Array ClassUnicodeRange := #[⟨'\x00', Char.ofNat 0xD7FF⟩, ⟨Char.ofNat 0xE000, Char.ofNat 0x10FFFF⟩]
+  let b : Array ClassUnicodeRange := #[⟨'\x00', Char.ofNat 0x10FFFF⟩]
+  check "canonU_ext counterexample: both canonical" (canonU a && canonU b)
+  check "canonU_ext counterexample: same members" (probes.all fun x => memU a x == memU b x)
+  check "canonU_ext counterexample: different arrays" (a != b)
+  check "canonU_ext counterexample: the pair is what `¬ GapPair` excludes" (gapPair a && !gapPair b)
+
+def intervalStatements : TestM Unit := do
+  reportTallies (intervalStatementsB 2000) "bytes"
+  reportTallies (intervalStatementsU 1500) "scalar values"
+  canonUExtCounterexample
+
 def run : TestM Unit := do
   classRangeCanonical
   classCanonicalize
@@ -262,5 +573,6 @@ def run : TestM Unit := do
   classSymmetricDifference
   classMethods
   properties
+  intervalStatements
 
 end Tests.SyntaxInterval

@@ -1,4 +1,5 @@
 import Tests.Harness
+import Leangrep.RegexSyntax.Hir
 import Leangrep.RegexSyntax.Utf8
 
 /-!
@@ -103,6 +104,282 @@ def property : TestM Unit := do
     if lo ≤ hi then checkRange lo hi [c, d]; n := n + 1
   check "property range count" (n ≥ 200) s!"only {n} ranges"
 
+/-! ### The statements of PLAN.md P13.16 (UTF-8 sequences), run
+
+`LeangrepProofs/RegexSyntax/Utf8.lean` states `toArray_accepts_iff`, `toArray_ordered`,
+`classSequences_ordered` and `byte_covered`. They are run here in the form they are printed in:
+`enc`, `classSequences`, `Accepts`, `Step` and `Ordered` below are the printed definitions with
+`∃` over a bounded list as `List.any` and `∀ j < k` as `List.all`. The right side of
+`toArray_accepts_iff` is `∃ c, lo ≤ c ∧ c ≤ hi ∧ b = enc c`; a byte string is `enc c` for at most
+one `c`, which `decodeExact` finds (it is checked on every scalar value that `decodeExact (enc c) =
+some c`, and for each decoded `c` that `enc c = b`), so the `∃` is `decodeExact b` in the range. -/
+
+section P1316
+open Leangrep.RegexSyntax.Hir
+
+def enc (c : Char) : ByteArray := ⟨(String.utf8EncodeChar c).toArray⟩
+
+/-- The sequence accepts exactly these bytes (`Utf8Sequence.matches` alone tests a prefix). -/
+def accepts (s : Utf8Sequence) (b : ByteArray) : Bool := s.len == b.size && s.matches b
+
+/-- The scalar value whose encoding `b` is, if any. -/
+def decodeExact (b : ByteArray) : Option Char :=
+  match String.fromUTF8? b with
+  | some s => match s.toList with | [c] => some c | _ => none
+  | none => none
+
+def step (p t : Utf8Sequence) : Bool :=
+  (List.range (min p.len t.len)).any fun k =>
+    (List.range k).all (fun j => p.asSlice[j]! == t.asSlice[j]!) &&
+      p.asSlice[k]!.end < t.asSlice[k]!.start
+
+def ordered (ss : Array Utf8Sequence) : Bool :=
+  (List.range (ss.size - 1)).all fun i => step ss[i]! ss[i + 1]!
+
+def classSequences (rs : Array ClassUnicodeRange) : Array Utf8Sequence :=
+  rs.foldl (init := #[]) fun acc r => acc ++ (Utf8Sequences.new r.start r.end).toArray
+
+def validU (rs : Array ClassUnicodeRange) : Bool := rs.all fun r => r.start ≤ r.end
+def sortedU (rs : Array ClassUnicodeRange) : Bool :=
+  validU rs && (List.range (rs.size - 1)).all fun k => rs[k]!.end < rs[k + 1]!.start
+
+def hex (n : Nat) : String := String.ofList (Nat.toDigits 16 n)
+
+/-- Bytes to try on a sequence: every combination of the low end, the high end and the middle of
+each of its ranges. -/
+def corners (s : Utf8Sequence) : List ByteArray :=
+  let per := s.asSlice.toList.map fun r =>
+    [r.start, r.end, ((r.start.toNat + r.end.toNat) / 2).toUInt8].eraseDups
+  (per.foldr (fun opts acc => opts.flatMap fun b => acc.map (b :: ·)) [[]]).map fun bs => ⟨bs.toArray⟩
+
+def sampleVals : Array Nat := #[0, 1, 0x7E, 0x7F, 0x80, 0x81, 0xBF, 0xC0, 0xFF, 0x100, 0x7FE, 0x7FF,
+  0x800, 0x801, 0xFFF, 0x1000, 0x1001, 0x103F, 0x1040, 0x2FBF, 0x2FFE, 0xD7FE, 0xD7FF, 0xE000, 0xE001,
+  0xFFFE, 0xFFFF, 0x10000, 0x10001, 0x3FFFF, 0x40000, 0xFFFFF, 0x100000, 0x10FFFE, 0x10FFFF]
+
+/-- `decodeExact` and `enc` agree on every scalar value. -/
+def decodeIsEnc : TestM Unit := do
+  let bad := (List.range 0x110000).filter fun n =>
+    n.isValidChar && (decodeExact (enc (Char.ofNat n)) != some (Char.ofNat n))
+  check "decodeExact (enc c) = some c, every scalar value" bad.isEmpty s!"fails for {bad.take 3}"
+
+structure Counter where
+  name : String
+  held : Nat := 0
+  bad : Nat := 0
+  first : String := ""
+
+def Counter.add (t : Counter) (hyp : Bool) (concl : Bool) (msg : Unit → String) : Counter :=
+  if !hyp then t
+  else if concl then { t with held := t.held + 1 }
+  else { t with held := t.held + 1, bad := t.bad + 1, first := if t.first == "" then msg () else t.first }
+
+def report (t : Counter) (expectFailures : Bool := false) : TestM Unit := do
+  IO.println s!"  [P13.16] {t.name}: {t.held} runs, {t.bad} failures"
+  if expectFailures then check t.name (t.bad > 0) "no counterexample found"
+  else check t.name (t.bad == 0 && t.held > 0) s!"{t.bad} failures; first: {t.first}"
+
+/-- `toArray_accepts_iff`, `toArray_ordered`, `byte_covered` on one range at a time. -/
+def printedOneRange : TestM Unit := do
+  let mut accIff : Counter := { name := "toArray_accepts_iff" }
+  let mut accCorner : Counter := { name := "toArray_accepts_iff (corner bytes of every sequence)" }
+  let mut ord : Counter := { name := "toArray_ordered" }
+  let mut cov : Counter := { name := "byte_covered" }
+  let mut decodeOk : Counter := { name := "decodeExact b = some c implies b = enc c" }
+  let mut g : Rng := {}
+  let mut pairs : Array (Nat × Nat) := #[]
+  for a in sampleVals do for b in sampleVals do pairs := pairs.push (a, b)   -- includes lo > hi
+  for _ in [0:1500] do
+    let (a, g1) := g.below 0x110000
+    let (b, g2) := g1.below 0x110000
+    g := g2
+    if a.isValidChar && b.isValidChar then pairs := pairs.push (min a b, max a b)
+  let mut probes : Array Char := #[]
+  for v in sampleVals do
+    for d in [0, 1, 2, 63, 64] do
+      if (v + d).isValidChar then probes := probes.push (Char.ofNat (v + d))
+      if v ≥ d && (v - d).isValidChar then probes := probes.push (Char.ofNat (v - d))
+  for (lo, hi) in pairs do
+    if lo.isValidChar && hi.isValidChar then
+      let (cl, ch) := (Char.ofNat lo, Char.ofNat hi)
+      let ss := (Utf8Sequences.new cl ch).toArray
+      let msg := fun (_ : Unit) => s!"[{hex lo},{hex hi}] -> {ss.toList.map toString}"
+      ord := ord.add true (ordered ss) msg
+      let (r1, g1) := g.below (hi - lo + 1)
+      let (r2, g2) := g1.below (hi - lo + 1)
+      g := g2
+      let inside := if lo ≤ hi then [lo + r1, lo + r2].filter (·.isValidChar) |>.map Char.ofNat else []
+      for c in probes.toList ++ inside do
+        let b := enc c
+        -- the two sides of `toArray_accepts_iff`, for the bytes `b` and for four variations of it
+        let cut := b.extract 0 (b.size - 1)
+        let bad := cut.push (b[b.size - 1]! ^^^ 0x40)
+        for bytes in [b, b.push 0x41, b.push 0x80, cut, bad] do
+          let lhs := ss.any (accepts · bytes)
+          let rhs := match decodeExact bytes with
+            | some d => cl ≤ d && d ≤ ch && enc d == bytes
+            | none => false
+          accIff := accIff.add true (lhs == rhs) fun _ => s!"{msg ()} bytes={bytes.toList.map (hex ·.toNat)}"
+          match decodeExact bytes with
+          | some d => decodeOk := decodeOk.add true (enc d == bytes) fun _ => s!"{bytes.toList}"
+          | none => pure ()
+        -- `byte_covered`: the hypotheses `lo ≤ c`, `c ≤ hi`, and every byte of `enc c`
+        for x in b.toList do
+          cov := cov.add (cl ≤ c && c ≤ ch) (ss.any fun s => s.asSlice.any fun r => r.start ≤ x && x ≤ r.end)
+            fun _ => s!"{msg ()} c={hex c.toNat} b={x}"
+      for s in ss do
+        for bytes in corners s do
+          let rhs := match decodeExact bytes with | some d => cl ≤ d && d ≤ ch && enc d == bytes | none => false
+          accCorner := accCorner.add true ((ss.any (accepts · bytes)) == rhs && ss.any (accepts · bytes))
+            fun _ => s!"{msg ()} bytes={bytes.toList.map (hex ·.toNat)}"
+  for t in [accIff, accCorner, ord, cov, decodeOk] do report t
+
+/-- `classSequences_ordered`, on classes of every shape: the hypothesis `SortedU` is tested, and the
+failures of the other shapes are counted as the PLAN.md text says (the statement is not about them). -/
+def printedClasses : TestM Unit := do
+  let mut canon : Counter := { name := "classSequences_ordered (canonical classes)" }
+  let mut adj : Counter := { name := "classSequences_ordered (sorted, adjacent ranges)" }
+  let mut neg : Counter := { name := "classSequences_ordered (negations of canonical classes)" }
+  let mut negGap : Counter :=
+    { name := "classSequences_ordered (negations with a D7FF|E000 pair, sorted not canonical)" }
+  let mut unsorted : Counter :=
+    { name := "classSequences_ordered (hypothesis SortedU refused: unsorted or overlapping)" }
+  let mut g : Rng := {}
+  for _ in [0:6000] do
+    let (n, g0) := g.below 5
+    let (plant, g0) := g0.below 4
+    g := g0
+    let mut raw : Array ClassUnicodeRange := #[]
+    for _ in [0:n] do
+      let (i, g1) := g.below sampleVals.size
+      let (j, g2) := g1.below sampleVals.size
+      g := g2
+      raw := raw.push (ClassUnicodeRange.new (Char.ofNat sampleVals[i]!) (Char.ofNat sampleVals[j]!))
+    -- a quarter of the classes hold a range ending at U+D7FF and one starting at U+E000
+    if plant == 0 then
+      raw := (raw.push (.new (Char.ofNat 0xD7FE) (Char.ofNat 0xD7FF))).push
+        (.new (Char.ofNat 0xE000) (Char.ofNat 0xE001))
+    let a : IntervalSet ClassUnicodeRange := IntervalSet.new raw
+    let split := a.ranges.foldl (init := #[]) fun out r =>
+      if r.start < r.end && r.start.toNat != 0xD7FF then
+        (out.push ⟨r.start, r.start⟩).push ⟨Char.ofNat (r.start.toNat + 1), r.end⟩ else out.push r
+    let gap := (List.range (a.ranges.size - 1)).any fun k =>
+      a.ranges[k]!.end.toNat == 0xD7FF && a.ranges[k + 1]!.start.toNat == 0xE000
+    let m := fun (rs : Array ClassUnicodeRange) (_ : Unit) =>
+      toString (rs.map fun r => (hex r.start.toNat, hex r.end.toNat))
+    canon := canon.add (sortedU a.ranges) (ordered (classSequences a.ranges)) (m a.ranges)
+    adj := adj.add (sortedU split) (ordered (classSequences split)) (m split)
+    neg := neg.add (sortedU a.negate.ranges) (ordered (classSequences a.negate.ranges)) (m a.negate.ranges)
+    negGap := negGap.add (sortedU a.negate.ranges && gap) (ordered (classSequences a.negate.ranges))
+      (m a.negate.ranges)
+    -- not covered by the statement: the hypothesis is refused, and the conclusion does fail
+    unsorted := unsorted.add (!sortedU raw) (!ordered (classSequences raw)) (m raw)
+  for t in [canon, adj, neg, negGap] do report t
+  -- the refused shapes: some of them must fail, which is why the hypothesis is there
+  IO.println s!"  [P13.16] {unsorted.name}: {unsorted.held} classes, {unsorted.bad} of them are ordered"
+  check unsorted.name (unsorted.held > 0 && unsorted.bad < unsorted.held)
+    "every unsorted class was ordered anyway: the hypothesis would not be needed"
+
+/-! #### Run first for the tasks that follow P13.16 (UTF-8 sequences)
+
+The statements the tasks after P13.16 print about `next` (its termination weight, the shape of
+what it yields, the first and last sequence of a range) are run here before they are proved. -/
+
+/-- PLAN.md's weight of one range of the stack: `4 * size - 1` for a range with `start ≤ end`
+(`size` counted in `u32` values), 3 for an empty range that `split` still splits, 1 for any other. -/
+def rangeWeight (r : ScalarRange) : Nat :=
+  if r.start ≤ r.end then 4 * (r.end.toNat - r.start.toNat + 1) - 1
+  else if r.split.isSome then 3 else 1
+
+def stackWeight (st : Array ScalarRange) : Nat := (st.toList.map rangeWeight).sum
+
+/-- The sequence is single bytes, then one range, then `[80-BF]`s: what `next` yields. -/
+def shape (s : Utf8Sequence) : Bool :=
+  let rs := s.asSlice
+  (List.range rs.size).any fun k =>
+    (List.range k).all (fun j => rs[j]!.start == rs[j]!.end) &&
+      (List.range rs.size).all (fun j => k ≥ j || (rs[j]!.start == 0x80 && rs[j]!.end == 0xBF)) &&
+      rs[k]!.start ≤ rs[k]!.end
+
+/-- A copy of the port's `private` `Utf8Sequences.splitContinuation` (the task that makes `next` total
+removes its `private` and this copy with it). -/
+def splitContinuationCopy (r : ScalarRange) : Option (ScalarRange × ScalarRange) :=
+  (List.range' 1 (MAX_UTF8_BYTES - 1)).findSome? fun i =>
+    let m : UInt32 := ((1 : UInt32) <<< (6 * i).toUInt32) - 1
+    if (r.start &&& ~~~m) != (r.end &&& ~~~m) then
+      if (r.start &&& m) != 0 then
+        some (⟨(r.start ||| m) + 1, r.end⟩, { r with «end» := r.start ||| m })
+      else if (r.end &&& m) != m then
+        some (⟨r.end &&& ~~~m, r.end⟩, { r with «end» := (r.end &&& ~~~m) - 1 })
+      else none
+    else none
+
+/-- The first text of PLAN.md P13.16 gave every empty range weight 1; that fails for an empty range
+`split` still splits (both children are empty too, weight 2 against 1). -/
+def rangeWeightFirstText (r : ScalarRange) : Nat :=
+  if r.start ≤ r.end then 4 * (r.end.toNat - r.start.toNat + 1) - 1 else 1
+
+def weightValues : Array Nat := sampleVals ++ #[0xD7FD, 0xD800, 0xDA00, 0xDFFF, 0xF000, 0x3F, 0x40, 0xFFF, 0x1000, 0x3FFFF, 0x40000,
+  0x20FFFF, 0x110000]
+
+def weightAndShape : TestM Unit := do
+  let mut w1 : Counter := { name := "weight: split children weigh less than r" }
+  let mut w3 : Counter := { name := "weight: length-split children weigh less than r" }
+  let mut w4 : Counter := { name := "weight: continuation-split children weigh less than r" }
+  let mut w0 : Counter := { name := "weight of the first text (1 for every empty range): split children weigh less" }
+  let mut wn : Counter := { name := "weight: next yields a stack that weighs less" }
+  let mut sh : Counter := { name := "shape of every yielded sequence" }
+  let mut fl : Counter := { name := "first and last sequence of a range accept enc lo and enc hi" }
+  let mut g : Rng := {}
+  for _ in [0:12000] do
+    let (i, g1) := g.below weightValues.size
+    let (j, g2) := g1.below weightValues.size
+    g := g2
+    let r : ScalarRange := ⟨weightValues[i]!.toUInt32, weightValues[j]!.toUInt32⟩
+    let msg := fun (_ : Unit) => s!"[{hex r.start.toNat},{hex r.end.toNat}]"
+    match r.split with
+    | some (r1, r2) =>
+      w1 := w1.add true (rangeWeight r1 + rangeWeight r2 < rangeWeight r) msg
+      w0 := w0.add true (rangeWeightFirstText r1 + rangeWeightFirstText r2 < rangeWeightFirstText r) msg
+    | none => pure ()
+    if r.isValid && r.split.isNone then
+      match (List.range' 1 (MAX_UTF8_BYTES - 1)).find? (fun i =>
+          let max := maxScalarValue i
+          r.start ≤ max && max < r.end) with
+      | some i =>
+        let max := maxScalarValue i
+        w3 := w3.add true (rangeWeight ⟨max + 1, r.end⟩ + rangeWeight ⟨r.start, max⟩ < rangeWeight r) msg
+      | none =>
+        match splitContinuationCopy r with
+        | some (p, n) => w4 := w4.add true (rangeWeight p + rangeWeight n < rangeWeight r) msg
+        | none => pure ()
+  -- `next` on stacks of one to three ranges, valid chars as ends (a larger `u32` makes `encode` panic)
+  for _ in [0:4000] do
+    let (n, g0) := g.below 3
+    g := g0
+    let mut st : Array ScalarRange := #[]
+    for _ in [0:n + 1] do
+      let (i, g1) := g.below sampleVals.size
+      let (j, g2) := g1.below sampleVals.size
+      g := g2
+      st := st.push ⟨sampleVals[i]!.toUInt32, sampleVals[j]!.toUInt32⟩
+    let it : Utf8Sequences := ⟨st⟩
+    match it.next with
+    | some (s, it') =>
+      wn := wn.add true (stackWeight it'.rangeStack < stackWeight it.rangeStack)
+        fun _ => s!"{st.map fun r => (hex r.start.toNat, hex r.end.toNat)}"
+      sh := sh.add true (shape s) fun _ => toString s
+    | none => pure ()   -- every range of the stack was empty, or held surrogates only
+  for (lo, hi) in sampleVals.toList.flatMap fun a => sampleVals.toList.filterMap fun b =>
+      if a ≤ b && a.isValidChar && b.isValidChar then some (a, b) else none do
+    let ss := (Utf8Sequences.new (Char.ofNat lo) (Char.ofNat hi)).toArray
+    fl := fl.add true (ss.size > 0 && accepts ss[0]! (enc (Char.ofNat lo)) &&
+      accepts ss.back! (enc (Char.ofNat hi))) fun _ => s!"[{hex lo},{hex hi}] {ss.toList.map toString}"
+    for s in ss do sh := sh.add true (shape s) fun _ => toString s
+  for t in [w1, w3, w4, wn, sh, fl] do report t
+  report w0 (expectFailures := true)
+
+end P1316
+
 def run : TestM Unit := do
   codepointsNoSurrogates
   singleCodepointOneSequence
@@ -110,5 +387,9 @@ def run : TestM Unit := do
   reverse
   docExamples
   property
+  decodeIsEnc
+  printedOneRange
+  printedClasses
+  weightAndShape
 
 end Tests.SyntaxUtf8

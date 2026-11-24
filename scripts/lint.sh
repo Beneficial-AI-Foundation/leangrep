@@ -44,6 +44,10 @@ fi
 check "LeangrepProofs: no admit, axiom, native_decide, partial, opaque, unsafe or implemented_by" \
   '\b(admit|native_decide|implemented_by|unsafe)\b|^\s*(private |protected )?(axiom|partial|opaque)\b' \
   '^LeangrepProofs(/|\.lean)'
+# `bv_decide` gives each lemma an axiom of its own (PLAN.md Phase 13 rule 5, DECISIONS.md A-25), so
+# it is allowed in one module only, until P13.21 removes it there too.
+check "LeangrepProofs: bv_decide is allowed only in LeangrepProofs/BitMask.lean" '\bbv_decide\b' \
+  '^LeangrepProofs(/|\.lean)' '^LeangrepProofs/BitMask\.lean:'
 check "LeangrepProofs may be imported only by LeangrepProofs" '^import LeangrepProofs' \
   '^(Leangrep|Tests|tools)(/|\.lean)|^Main\.lean'
 

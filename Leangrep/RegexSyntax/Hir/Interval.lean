@@ -55,8 +55,8 @@ namespace Interval
 
 variable {I B : Type} [Interval I B] [Bound B]
 
-private def lo (i : I) : UInt32 := Bound.asU32 (lower i)
-private def hi (i : I) : UInt32 := Bound.asU32 (upper i)
+def lo (i : I) : UInt32 := Bound.asU32 (lower i)
+def hi (i : I) : UInt32 := Bound.asU32 (upper i)
 
 /-- A new interval; the bounds may be given in either order. -/
 def create (l u : B) : I :=
@@ -121,12 +121,12 @@ namespace IntervalSet
 variable {I B : Type} [Interval I B] [Bound B] [BEq I] [Inhabited I]
 
 /-- True if the ranges are sorted and no two are contiguous. -/
-private def isCanonical (ranges : Array I) : Bool :=
+def isCanonical (ranges : Array I) : Bool :=
   (List.range (ranges.size - 1)).all fun k =>
     Interval.lt ranges[k]! ranges[k + 1]! && !Interval.isContiguous ranges[k]! ranges[k + 1]!
 
 /-- Sort the ranges and merge contiguous ones. -/
-private def canonicalize (ranges : Array I) : Array I :=
+def canonicalize (ranges : Array I) : Array I :=
   if isCanonical ranges then ranges
   else
     (ranges.qsort Interval.lt).foldl (init := #[]) fun out r =>

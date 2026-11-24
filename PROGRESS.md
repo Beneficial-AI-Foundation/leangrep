@@ -10528,3 +10528,88 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: the "No selective literal" entry now says what the scan loop cost and what inlining its two lookups
   gained. PLAN.md: P13.32 `[x]`. PORT_MAP.md: the `hybrid/search.rs` row says `scanFwd` is total and `fwdLoop` calls `scanFwdFast`.
 - Next: P13.26 and P13.27 wait for Q-27, P13.12 for Q-21, P13.18b to P13.20 for Q-26. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
+
+## Session 184: P13.16 Interval sets and UTF-8 sequences: the first lemmas, and the tasks after it (P13.33 to P13.44)
+
+- **Step 1, rg's negation pinned.** `testdata/diff/classes.sh` created with the printed text (25 lines); `scripts/difftest.sh
+  testdata/diff/classes.sh` prints `difftest: 13 passed, 0 failed`; TESTING.md's list of case files has it.
+- **Step 2, the statements run (rule 3), each in the form printed.** `Tests/SyntaxInterval.lean` (section "The statements of PLAN.md
+  P13.16, run") has Boolean twins of the printed `MemB`, `ValidB`, `SortedB`, `CanonB`, the `U` forms, `GapPair`, `swapCase`, `FoldedOk`; for
+  each theorem it takes every pair of sets from the kinds its hypotheses allow (valid unsorted, canonical, sorted with adjacent ranges; for
+  scalar values also the negation of a canonical set), tests the printed hypotheses, then the printed conclusion (all 256 bytes; for scalar values
+  the probes: every bound of the generators and its neighbours up to two away). `lake test -- syntax-interval`: 2,000 rounds of bytes and 1,500 of
+  scalar values, `7166 passed, 0 failed, 0 skipped` (7,123 before; +43): bytes `canonB_new` 2000 runs, `memB_new` 2000, `canonB_ext` 8000 (4432 with the
+  same members), `memB_union` 18000, `canonB_union` 4139, `memB_intersect` 10792, `canonB_intersect` 4139, `memB_difference` 10792,
+  `canonB_difference` 4139, `memB_negate` 2842, `canonB_negate` 2842, `canonB_push` 2842, `memB_push` 2842, `memB_caseFoldSimple` 10040 (1960 sets whose
+  flag lies, refused by `FoldedOk`), `canonB_canonicalize` 2000, `memB_canonicalize` 2000; scalar values `memU_new` 1500, `canonU_new` 1500,
+  `canonU_canonicalize` 1500, `memU_canonicalize` 1500, `canonU_ext_of_no_gapPair` 2371, `memU_union` 24000, `canonU_union` 7205, `memU_intersect`
+  15463, `canonU_intersect` 7205, `memU_difference` 15463, `canonU_difference` 7205, intersect and difference with a negation as an argument 6147,
+  `memU_negate` (the exact printed form) 3274 (410 of them with the pair), `memU_negate_of_no_gapPair` 2864, `canonU_negate_of_no_gapPair` 2864,
+  `sortedU_negate` 3274, `memU_push` 3274, `canonU_push` 3274; every line 0 failures. Two expected failures are checked as such: `canonU_ext` without
+  `¬ GapPair` (1 of 3,004 pairs; and four explicit checks of `[0,D7FF] [E000,10FFFF]` against `[0,10FFFF]`) and the first text's `next` weight
+  (below). `lake test -- syntax-utf8`: `513 passed, 0 failed, 0 skipped` (495 before; +18): `toArray_accepts_iff` 4,397,125 runs (every pair of
+  encoding borders and 1,500 random pairs; five byte strings per probe), corner bytes of every sequence 174,113, `toArray_ordered` 2,718 ranges,
+  `byte_covered` 306,838, `decodeExact b = some c implies b = enc c` 971,880 and `decodeExact (enc c) = some c` on all 1,112,064 scalar values,
+  `classSequences_ordered` on 6,000 canonical, 6,000 sorted-adjacent, 6,000 negated and 654 negated-with-the-pair classes (0 failures) and 3,647
+  unsorted or overlapping ones, none of them ordered. No printed statement failed (rule 2 not needed). **Findings** (they shaped the tasks): the
+  scalar-value twin of `canonB_ext` is false without `¬ GapPair` (P13.35); the weight PLAN.md gave for `Utf8Sequences.next` ("1 for an empty range")
+  fails for an empty range `split` still splits, 16 of 3,306 splits (P13.41 has the corrected weight, 0 failures; 12,000 random ranges); the
+  `negate` result with the pair is sorted, not canonical, as printed.
+- **Step 3, the port change.** `Leangrep/RegexSyntax/Hir/Interval.lean`: `private` removed from `Interval.lo`, `Interval.hi`, `isCanonical` and
+  `canonicalize`, nothing else. Base `leangrep-54afe00` sha256 `21aa7095831ba2090cb229c1d7e018dbe2ddcd8162e473558d4bfbc7453edb2b` (checked equal
+  to `.lake/build/bin/leangrep` before the edit); new `99acfb1d5617a807cdba03db883b194d47a528c8b1bcbdd2d05a8b805122418f` (saved as
+  `phase13-orca/p13.16/leangrep-new`). `size`: identical text/data/bss (6,853,624 / 214,976 / 135,608); `nm`: the same symbols except the names of
+  the specialisations of `canonicalize` and `isCanonical`, which lose `__private_..._0__` and gain four (the now public `canonicalize` is specialised
+  at `ClassUnicode.new` and `toByteClass`). So the binary differs by symbol names only. Gate, serial, `-n 5 -t 300`, base then new, every case `ok`
+  (best of five, ms of leangrep; `uptime` `04:30:05 up 4 days, 7:58 ... load average: 1,88, 1,08, 1,06` before the base run, `04:30:07 ... 1,88`
+  after the new one; the load was low and the runs short):
+
+  | case | base | new | change |
+  |---|---|---|---|
+  | start_literal | 7 | 7 | 0% |
+  | start_unicode | 58 | 58 | 0% |
+  | start_unicode_casei | 56 | 57 | +1.8% |
+
+  Verdict: none more than 8% slower (the worst is +1.8%, inside the 8% a single cell is good to), so no paired batches. `gate.txt` has the output.
+- **Step 4, proved** (`LeangrepProofs/RegexSyntax/Hir/Interval.lean`, new, 718 lines; `import Leangrep.RegexSyntax.Hir`, `LeangrepProofs.Basic`; added to
+  `LeangrepProofs.lean`). The nine printed definitions are pasted as printed, with their doc comments; each printed declaration proved is
+  verbatim (checked by script against PLAN.md): `memB_negate`, `memU_negate` (guards as Lean printed: `[propext, Classical.choice, Quot.sound]`
+  each), and `memU_negate_of_no_gapPair` (no guard asked). Method: `negate_ranges_toList` (generic over the two range types: `negate`'s ranges as
+  `head ++ mids ++ tail`, from `simp only [IntervalSet.negate, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+  List.forIn_pure_yield_eq_foldl]` and `simp [Id.run, h]`), `gaps_iff` (the combinatorial core on naturals: the head, a middle or the tail gap
+  holds `x` iff no range does), and per type the indexed forms `memB_iff`/`validB_iff`/`canonB_lt` (and `U`), `createB_mem`/`midB_mem`/`tailB_mem`
+  (bytes: `create` is unswapped on a canonical set) and `midU_mem`/`headU_mem`/`tailU_mem` (scalar values: `create` swaps `E000`, `D7FF` into the
+  range `[D7FF, E000]`, which is the extra disjunct), `incU_toNat`/`decU_toNat`/`char_toNat_ofNat`. Single-range lemmas (bytes): `create_B`,
+  `isContiguous_B`, `isIntersectionEmpty_B`, `union_B_none`, `difference_B_subset`/`_disjoint`/`_lower`/`_upper`/`_both` (the five outcomes of
+  `Interval.difference` as equations). `LawfulBEq` instances for `ClassBytesRange` and `ClassUnicodeRange` (core gives none for a derived `BEq`).
+  Not proved here, left to the tasks: `union_B_some`, `intersect_B_none`, `intersect_B_some` (their statements elaborate; a first proof with a long
+  `<;>` chain did not close and was dropped) and every `Char` single-range twin. The Lean tactics `split_ifs`, `tauto`, `by_contra` are Mathlib's:
+  not available (PLAN.md rule 8); `by_cases` and `refine Nat.lt_of_not_le fun h => ?_` are. A first form of a `tail` step made `omega` throw an
+  internal error ("Application type mismatch", `h₁✝.choose` in its atoms) because the context held an `∃` hypothesis: the arithmetic went into a
+  separate lemma (`tail_arith`).
+- **Step 5, `BitMask.lean` and the lint rule.** `LeangrepProofs/BitMask.lean` (`import Std.Tactic.BVDecide`, `namespace Leangrep.Proofs.BitMask`) with
+  `or_mask_lt (x y : UInt32) (h : (x &&& ~~~0x3F) ≠ (y &&& ~~~0x3F)) (hxy : x ≤ y) : (x ||| 0x3F) < y := by bv_decide`. Its guard lists the lemma's own
+  axiom, as Lean prints it (the message is wrapped over four lines and the name is relative: `or_mask_lt._native.bv_decide.ax_1_5`). Added to
+  `LeangrepProofs.lean`, whose doc comment no longer contains the word. `scripts/lint.sh` has the new `check`: `bv_decide` in a file of
+  `LeangrepProofs` other than `BitMask.lean`. **The rule fires** (a temporary line `-- temporary: bv_decide` appended to
+  `LeangrepProofs/Basic.lean`, then `git checkout`): `lint: LeangrepProofs: bv_decide is allowed only in LeangrepProofs/BitMask.lean`,
+  `  LeangrepProofs/Basic.lean:55:-- temporary: bv_decide`, exit 1; after the undo `lint: ok`, exit 0.
+- **Step 6, tasks written.** P13.33 to P13.44 in PLAN.md, in file order after P13.16, before P13.21: P13.33 `canonicalize` and `new` (port change:
+  `Array.qsort` to `Array.mergeSort` with the comparator `fun a b => !Interval.lt b a`; 40,000 random sets of each type, 0 differences; gate
+  `start_unicode start_unicode_casei start_literal`), P13.34 `union`, P13.35 `canonB_ext` and `canonU_ext_of_no_gapPair`, P13.36 `push`, P13.37
+  `intersect`, P13.38 `difference` (may split), P13.39 `negate`'s shape, P13.40 `caseFoldSimple` (bytes; no `Char` twin in this phase, said in the task),
+  P13.41 `next` and `toArray` total (port change, with the printed code, a gate, and the mask facts proved by hand in the port: the tried part of that
+  recipe is only the statement of `and_mask`), P13.42 shape/first/last/`toArray_ordered`, P13.43 `toArray_accepts_iff` and `byte_covered`, P13.44
+  `classSequences_ordered`. Evidence for the statements (the files compile): `p13.16/Stmts.lean` (every interval statement, against this tree) and
+  `Stmts2.lean` (the UTF-8 ones, against `Utf8T.lean`, the port file with the total `next`). The loops of `push`, `intersect` and `difference` reduce to
+  list loops with `ForInStep.done` after `simp only [..., Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size]; simp [Id.run]` (`Loop.lean`,
+  `Loop2.lean`), so those tasks need no port change. The text of P13.41 to P13.44's proofs is a plan, not a tried proof (it says so); P13.21 lists
+  `or_mask_lt` and says which tasks add lemmas; its "Depends on" names P13.41 to P13.44. The phase's "Order", the library layout and the dependency
+  paragraph and table row are updated; P13.16's marker is `[x]` and its text records the corrected weight.
+- **The four commands, after everything.** `lake build`: `Build completed successfully (432 jobs).` (430 + `BitMask` + `Interval`; the known `hj`
+  warning only). `lake test`: 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped (732,324 before, plus the 61 new checks: 43 in
+  `syntax-interval`, 18 in `syntax-utf8`). `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed` (2,793 plus
+  `classes.sh`'s 13). `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none (the gate is above). PLAN.md: P13.16 `[x]`, P13.33 to P13.44 written `[ ]`. PORT_MAP.md: the interval row.
+- Next: P13.33 (port change with a gate), P13.34 to P13.40 in file order, P13.41 (port change with a gate) then P13.42 to P13.44, P13.21 last.
+  P13.26 and P13.27 wait for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
