@@ -1540,7 +1540,12 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     one regex per glob, and the binary against rg on a case file of rules that hit
     (`testdata/diff/globsets.sh`, 32 cases). That the glob's regex, run by the regex engine,
     decides `Matches` is **tested, not proved**: proving it needs a semantics of the regex
-    engine, which Phase 13 does not plan. So the guarantee is a proof up to that tested link.
+    engine, which Phase 13 does not plan. And when the strategies ship (P13.20), the proofs
+    cover what each shape means (P13.19) and that `prefixIds` and `suffixIds` return every
+    needle (P13.5, which P13.20 depends on); the glob set's bookkeeping (`GlobSet.new` filing
+    each glob under its strategy, the `lits[id]` lookup, the sort and the removal of repeats)
+    is tested then and proved only by the tasks P13.15 writes. So the guarantee is a proof up
+    to the regex link, and, until those tasks are done, up to the set's bookkeeping too.
   - **My readings, not the user's words.** (1) The three answers accept PR-15 whole: its
     corrected statements replace those printed in P13.15 and P13.16, and its first milestone
     is planned. (2) "Optimized as much as possible" is read as the three strategies PR-15
@@ -1559,7 +1564,11 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     (4) File position: P13.17 to P13.20 stand after P13.12 and before P13.13, that is after the
     two milestones accepted with PR-14 and before its opening tasks. (5) The measured case
     time replaces PR-15's hypothesis of about 20 ms: `walk_ignore_rules` 3,867 to 49 ms (rg
-    29), the rest being the start-up cost of 200 regexes (PROGRESS.md session 159).
+    29), the rest being the start-up cost of 200 regexes (PROGRESS.md session 159). (6) Two
+    statements changed form, and **PLAN.md's text supersedes PR-15's**: `matchesCandidate_spec`
+    takes `UsesRegex` (the strategies that run a regex, P13.20's `component` among them) where
+    PR-15 lists two strategies; and `Matches` uses the program `classHasB` for a class, where
+    PR-15 had a separate `ClassHas`.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 

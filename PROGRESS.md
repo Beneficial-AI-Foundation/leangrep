@@ -9592,6 +9592,10 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Evidence kept outside the repository: `/home/semar/.cache/leangrep-baselines/phase13-four/plan/` (`gen.py` and the files
   the tasks were generated from; `worktree-final.patch`; `extracted/`, the blocks read back from PLAN.md) and
   `phase13-four/worktree/` (the full `lake test` output, the gate's output).
+- After a review of the commit (`68d2075`): P13.20 now also depends on P13.5, so that `prefixIds` and `suffixIds` are proved
+  before the strategies call them; P13.20 and A-25 say what is still only tested when the strategies ship (the regex
+  link, and the set's bookkeeping until P13.15's tasks); A-25 names the two statements whose form PLAN.md changed from
+  PR-15's; P13.15 and P13.16 name the programs behind their runs.
 - Open problems: the Rabin-Karp bug (P13.1 fixes it). Q-19 and Q-21 open; Q-23, Q-24, Q-25 answered.
 - Stubs: none. PORT_MAP.md: no status changed.
 - Next: **P13.1**.

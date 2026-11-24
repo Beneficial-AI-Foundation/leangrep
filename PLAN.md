@@ -157,8 +157,9 @@ P17.6a and P17.6b need nothing from P17.1 to P17.4 and may run beside them in a 
 to P13.5 in order, P13.6 after P13.2, P13.7 after P13.4 and P13.6, P13.8 after P13.7; P13.9
 after P13.2, then P13.10 and P13.11; P13.12 waits for Q-21 (DECISIONS.md) and P13.9; P13.13
 needs P13.4 and P13.9, P13.14 needs P13.2, P13.15 needs P13.5 and P13.20, P13.16 needs P13.2.
-Session 159 (A-25): P13.17 after P13.2, then P13.18, P13.19 and P13.20 in order; they stand in
-the file after P13.12 and before P13.13. P13.21 waits for the tasks P13.16 writes.
+Session 159 (A-25): P13.17 after P13.2, then P13.18, P13.19 and P13.20 in order, and P13.20 also
+after P13.5; they stand in the file after P13.12 and before P13.13. P13.21 waits for the tasks
+P13.16 writes.
 
 ---
 
@@ -5045,7 +5046,8 @@ a session is blocked there; P13.13 to P13.16 need what each names. P13.6 needs P
 Session 159 (A-25): P13.17 to P13.20, the glob milestone of PR-15, stand after P13.12 and before
 P13.13: after the two milestones accepted with PR-14, before the opening tasks. P13.17 to
 P13.19 need only P13.2 and the task before each, and may run earlier if a session is blocked;
-P13.20 changes what the binary does and needs P13.19. P13.16 no longer needs P13.15 (the route
+P13.20 changes what the binary does and needs P13.19 and P13.5 (two of its strategies call
+`prefixIds` and `suffixIds`, and the third `prefixIds`). P13.16 no longer needs P13.15 (the route
 through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
 
 ### P13.1 `[ ]` Fix `hash2pow` in the packed Rabin-Karp (test first)
@@ -6645,7 +6647,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   passes; `scripts/lint.sh` prints `lint: ok`.
 
 ### P13.20 `[ ]` Use the three strategies; the benchmark gate
-- Depends on: P13.19.
+- Depends on: P13.19, P13.5.
 - `GlobSet` answers `**/lit*`, `**/*lit` and `**/lit…` without a search per glob. Today each
   such glob is a regex-strategy glob: one PikeVM search for every path the walk asks about
   (`walk_ignore_rules`: 600 of its 1,000 rules, 99% of its time; PR-15 finding 6). **These
@@ -6653,10 +6655,16 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   module headers ("rg matches a glob set with one multi-pattern regex and an overlapping search
   on its lazy DFA; the port has no overlapping search, and a regex per glob per path is 100
   times rg; A-25").
-- The answers must not change. What says so: P13.19's theorems (each strategy against
-  `Matches`), this task's test of the set against one regex per glob, and the case file below
-  against rg. Session 159 built exactly this text in a scratch worktree: `lake test` and
-  `scripts/difftest.sh` passed, the case file's 32 cases included.
+- The answers must not change (A-25: "the correct values for any search"). **Proved before
+  this task**: what each of the three shapes means, for every path (P13.19), and that
+  `prefixIds` and `suffixIds`, which all three call, return every needle at one end (P13.5).
+  **Tested, not proved, when this task ships**: that the glob's regex decides `Matches` (it
+  stays so: P13.17); and the set's bookkeeping, that is `GlobSet.new` filing each glob under
+  its strategy, the `lits[id]` lookup, the sort and the removal of repeats, until P13.15's
+  tasks prove it. The tests for those: this task's `tokenStrategyTests` (the set against one
+  regex per glob) and the case file below against rg. Session 159 built exactly this text in a
+  scratch worktree: `lake test` and `scripts/difftest.sh` passed, the case file's 32 cases
+  included.
 - Port changes (rule 7), each a definition replaced by the text printed:
   1. `Leangrep/Globset/Glob.lean`: `MatchStrategy` and `MatchStrategy.new` become exactly:
      ```lean
@@ -7364,7 +7372,10 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   values of `isDir`; `gi.matchedStripped path isDir` against `lastRule gi.globs M isDir` with
   `M i` the `globMatchesB` of rule `i`'s glob (build it from `gi.globs[i].actual` with the
   options of `GitignoreBuilder.addLine`; skip a file that has a glob with an alternation).
-  Session 159: 0 of 200,400, of which 55,742 had a deciding rule; record your two counts.
+  Session 159: 0 of 200,400, of which 55,742 had a deciding rule; record your two counts. The
+  program that did it is `gitignoreRun` in `glob/GlobSem.lean`, outside the repository
+  (`/home/semar/.cache/leangrep-baselines/phase13-four/`); if it is gone, the description
+  above is enough.
   Suite `glob`: a set of at least 500 globs against `globMatchesB` per glob, on paths with a
   file name. (2) Create the module with the text above; prove `matchedStripped_lastRule` (from
   `matchedStripped_spec`: a `find?` over the reversed ascending list of matching indices is the
@@ -7574,6 +7585,9 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
      corner bytes of every sequence, `toArray_ordered`, and `classSequences_ordered` on canonical
      classes and on negated ones, for ranges around `0x7F`/`0x80`, `0x7FF`/`0x800`,
      `0xFFFF`/`0x10000` and the gap, and a few with `lo > hi` (no sequence). Record the counts.
+     Session 159's programs are `interval/IntervalCheck.lean` and `utf8/Utf8Check.lean`, outside
+     the repository (`/home/semar/.cache/leangrep-baselines/phase13-four/`), with their generators
+     and value lists; if they are gone, the description above is enough.
   3. Port change (rule 7; gate `start_unicode start_unicode_casei start_literal`): remove
      `private` from `Interval.lo`, `Interval.hi`, `isCanonical` and `canonicalize`.
   4. Prove the lemmas about one pair of ranges that the set proofs need (`Interval.create`,
