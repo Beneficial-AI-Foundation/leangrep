@@ -9452,28 +9452,35 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - **Statements of P13.16 that are false** (`interval/IntervalCheck.lean`, 20,000 fixed-seed sets a line):
   - `mem_new`, `new_canonical`: `IntervalSet.new #[⟨5, 3⟩]` returns `#[⟨5, 3⟩]` (`isCanonical` is vacuous on one range):
     8,053 and 9,013 of 20,000 fail on ranges with bounds in either order, 0 and 0 with `start ≤ end`.
-  - `mem_negate_unicode`: 84 of 20,000 fail, exactly the sets with a range ending at U+D7FF followed by one starting at
-    U+E000. **rg 15.2.0 does the same**, run as `scripts/difftest.sh` runs a case (`neg/run.sh`): `[^\x{D7FF}\x{E000}]`,
+  - `mem_negate_unicode`: 2,855 of 20,000 fail, exactly the sets with a range ending at U+D7FF followed by one starting at
+    U+E000 (the generator plants the pair in a quarter of its sets). **rg 15.2.0 does the same**, run as `scripts/difftest.sh` runs a case (`neg/run.sh`): `[^\x{D7FF}\x{E000}]`,
     `[^\p{Cn}\p{Co}]` and `[\x{D7FF}\x{E000}&&[^\x{D7FF}\x{E000}]]` all match the lines holding the two characters, in
     both binaries, byte for byte. Not a divergence: the port copies an upstream quirk (`is_contiguous` compares `u32`s,
     `increment`/`decrement` step over the gap). The exact statement (`x` is in the result iff it is not in the set, or the
     set has that pair and `x` is one of the two) holds: 0 of 20,000. The result of such a negation is sorted and disjoint
-    but not canonical (41 of 20,000), and negating twice does not give the set back (84).
+    but not always canonical (31 of 20,000), and negating twice does not give the set back (2,855). `intersect` and
+    `difference` with such a result as either argument: 0 of 2,855, four ways.
 - **What each operation needs** (same run, bytes; membership of all 256 bytes): `union`, `push`, `caseFoldSimple` only
   `start ≤ end` in each range; `intersect`, `difference`, `symmetricDifference` sorted and disjoint ranges (5,016 to 6,946
   of 20,000 fail without); `negate` the canonical form (13,733 fail on sorted but adjacent ranges). On canonical inputs
-  every operation keeps the canonical form and the `folded` flag stays sound: 0 failures in 28 lines of 20,000.
+  every operation keeps the canonical form and the `folded` flag stays sound: 0 failures in 28 lines of 20,000. A
+  canonical byte set is the run-length ranges of its members (`canonB_ext`): 0 of 20,000.
 - **UTF-8 sequences** (`utf8/Utf8Check.lean`; 4,620 ranges around every encoding-length border and the gap, 28,275 sequences):
   the sequences accept exactly the encodings of the range's scalar values: 0 of 1,496,848 scalars, 0 of 402,235 corner byte
-  strings; P13.16's prefix form: 0 of 7,484,240. The order `Utf8Compiler.add` needs (Rust asserts it; the port dropped the
+  strings; P13.16's prefix form: 0 of 7,484,240; `lo > hi` gives no sequence: 0 of 595. The order `Utf8Compiler.add` needs (Rust asserts it; the port dropped the
   assert and would read `ranges[0]!` of an empty slice): 0 of 4,620 ranges; 0 of 6,000 canonical classes, 0 of 6,000
   negated ones, 0 of 6,000 with adjacent ranges; **3,320 of 6,000 classes with unsorted or overlapping ranges fail**, so the
   compiler depends on the interval sets' order.
-- **Globs** (`glob/GlobSem.lean`): a byte-level semantics of `Token`, written without the regex. Against Rust's recorded
-  answers in `glob.jsonl`: 0 of 118,456. Against the port's regex per glob (3,644 globs, 1,387 paths, five option sets):
-  0 of 25,271,140. Each strategy's claim: 0 of 705,188 (gitignore's options), 806,124 (defaults) on paths with a file
-  name; 52 and 512 fail on paths ending in `..` (extension and required extension here; session 158 saw the basename
-  one). `basenameTokens`: 0 of 31,901. A set of 752 globs against the semantics: 0 of 1,364 paths, five times.
+- **Globs** (`glob/GlobSem.lean`): a byte-level semantics of `Token`, written without the regex, in two forms: a program
+  over path offsets (`sem`), and PR-15's inductive `Matches` transcribed branch for branch (`matchesB`). Each against
+  Rust's recorded answers in `glob.jsonl`: 0 of 118,456. `sem` against the port's regex per glob (3,644 globs, 1,387
+  paths, five option sets): 0 of 25,271,140; `matchesB` against `sem` on the same grid: 0 of 25,271,140. Each strategy's
+  claim: 0 of 705,188 (gitignore's options), 806,124 (defaults) on paths with a file name; 52 and 512 fail on paths
+  ending in `..` (extension and required extension here; session 158 saw the basename one). **Keyed on the extractor
+  instead of the strategy, `Glob.prefix` and `Glob.suffix` are wrong for a glob that is all literals** (`a` on `aa`:
+  3,936 of 362,824 and 3,590 of 365,552 fail; 0 with `g.literal = none`): `MatchStrategy.new` trying the literal
+  strategies first is what keeps them right. `literal`, `basenameLiteral`, `ext` and `requiredExt` hold keyed on the
+  extractor (0 of 351,912, 10,912, 4,092 and 451,484). `basenameTokens`: 0 of 31,901. A set of 752 globs against the semantics: 0 of 1,364 paths, five times.
   gitignore's rule selection as `lastRule`: 0 of 200,400 (55,742 with a deciding rule).
 - **Callers** (read, with `grep` over `Leangrep/`): globs are built at two sites, both `literalSeparator := true`
   (`GitignoreBuilder.addLine`, `TypesBuilder.build`), and matched at two, both `GlobSet.matchesCandidate`
@@ -9492,10 +9499,14 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - **Prototype** (`walk/Proto.lean`, linked against this build's objects; a kernel time, not a case time): for the 894 paths
   the walk asks about, `GlobSet.matchesCandidate` against strategies read off the tokens (`prefixIds`/`suffixIds` on the
   text after the last `/`; a literal at the start of a path component, confirmed by the regex), same index array for every
-  path, best of 5: `w*` 740.0 to 0.27 ms, `*w` 1,255.7 to 0.27, `**/w/*.[ch]` 727.9 to 0.59, the 600 together 2,756.5 to
-  0.65. The benchmark's rules match nothing in the tree, so also 151 rules made from the tree's names (1,657 matching
-  (rule, path) pairs, same list from rg and leangrep on the CLI): 0 of 894 paths differ, 550.3 to 15.0 ms.
-- Statements: `sketch/Statements.lean` holds every statement PR-15 names (35 theorems, each with `sorry`); it elaborates against this tree.
+  path, best of 5: `w*` 725.9 to 0.26 ms, `*w` 1,272.7 to 0.27, `**/w/*.[ch]` 728.7 to 0.54, the 600 together 2,762.1 to
+  0.64. The benchmark's rules match nothing in the tree, so also 151 rules made from the tree's names (1,657 matching
+  (rule, path) pairs, same list from rg and leangrep on the CLI): 0 of 894 paths differ, 538.6 to 14.7 ms. **The route
+  that follows Rust, priced in the same program**: each regex glob built with `hybrid := true` and one cache kept per
+  glob, same answers: the 600 rules in 313.0 ms on a first pass over the paths (255.7 ms once the states exist), about
+  94 to 100 ms a shape. Nine times better than today, linear in the rules, and an `Api` change (the walk carries the
+  caches).
+- Statements: `sketch/Statements.lean` holds every statement PR-15 names (38 theorems, each with `sorry`); it elaborates against this tree.
 - Tests: `scripts/lint.sh`: `lint: ok`. `lake build`: `Build completed successfully (420 jobs).` (documents only; the
   binary's hash is unchanged). `lake test` and `scripts/difftest.sh` not rerun: no source, test or case file changed.
 - Evidence kept outside the repository: `/home/semar/.cache/leangrep-baselines/phase13-four/` (`build.sh` links a scratch
@@ -9504,4 +9515,27 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Open problems: the Rabin-Karp bug (P13.1 fixes it). Q-19, Q-21 and the new Q-23, Q-24, Q-25 open.
 - Stubs: none. Performance notes: "Unicode case folding of wide ranges" corrected (its two example patterns do not fold).
   PORT_MAP.md: no status changed.
+- Next: **P13.1**; the user's answer to PR-15.
+
+### Session 159, continued: 2026-11-23: PR-15 corrected after a review of its own statements
+
+- A review of the first commit (`9d06442`) found that PR-15 repeated the mistake it reports in P13.16: statements whose
+  run had checked something else. Fixed in place in PR-15, with the runs added; this entry says what changed.
+  - `prefix_spec` and `suffix_spec` were stated from `g.prefix = some pre` and `g.suffix = some (suf, comp)`, but the run
+    had keyed the claim on `MatchStrategy.new g`. Rerun keyed on each extractor: the two are **false** as first written
+    (numbers in the entry above); they are now stated from the strategy. Recorded as a finding: the cascade's order is
+    load-bearing.
+  - The counts quoted for the inductive `Matches` belonged to the offset program `sem`. `Matches` is now also run, as a
+    branch-for-branch transcription, against Rust's answers and against `sem`; the milestone gains `matchesB` (a total
+    program for token lists with no alternation; Lean accepts it as structural) and `matchesB_iff`, and its "done when"
+    line says the suite runs `matchesB`'s text.
+  - `canonB_ext`, `intersect`/`difference` on the non-canonical results of `negate`, and `lo > hi` for the UTF-8
+    sequences had labels that claimed a run; each now has one (0 failures; numbers above).
+  - Q-25 asked for strategies that are not Rust's without pricing the route that is: now measured (313 ms against 0.64).
+    The sentence saying the port has no lazy DFA was wrong (it has no overlapping search) and is corrected.
+  - Read for `matchesCandidate_spec`: `RabinKarp.new` is `none` only for no needles or an empty needle, and `Glob.prefix`
+    and `Glob.suffix` never return an empty string, so a dropped strategy needs no hypothesis.
+- Tests: `scripts/lint.sh`: `lint: ok`. `lake build`: `Build completed successfully (420 jobs).` (documents only).
+  `lake env lean sketch/Statements.lean`: no error. Not rerun: `lake test`, `scripts/difftest.sh` (no source changed).
+- Open problems, stubs: as above.
 - Next: **P13.1**; the user's answer to PR-15.

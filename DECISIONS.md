@@ -1894,13 +1894,20 @@ Anything with no label is a sketch.
    disjoint, including the non-canonical results of `negate`, and fails for 3,320 of 6,000
    classes with unsorted or overlapping ranges. So it is a theorem with a hypothesis that the
    interval-set theorems supply.
-4. **A byte-level semantics of glob tokens, written without the regex, agrees with Rust.**
-   Against Rust globset's recorded answers (`testdata/golden/glob.jsonl`): 0 of 118,456
-   (glob, options, path) differ. Against the port's regex per glob, 3,644 globs by 1,387 paths
-   under five option sets: 0 of 25,271,140. Each match strategy's claim against it: 0 of 705,188
-   (gitignore's options) and 806,124 (the defaults) on paths with a file name; 52 and 512 failures
-   on paths ending in `..`, in the extension and required-extension strategies (session 158 saw
-   the basename strategy too). The glob set as a whole (752 globs): 0 of 1,364 paths, five times.
+4. **A byte-level semantics of glob tokens, written without the regex, agrees with Rust.** It was
+   run in two forms: a program over path offsets, and the inductive `Matches` below transcribed
+   branch for branch (an inductive does not run). Each against Rust globset's recorded answers
+   (`testdata/golden/glob.jsonl`): 0 of 118,456 (glob, options, path) differ. The first against
+   the port's regex per glob, 3,644 globs by 1,387 paths under five option sets: 0 of 25,271,140;
+   the second against the first on the same grid: 0 of 25,271,140. Each match strategy's claim:
+   0 of 705,188 (gitignore's options) and 806,124 (the defaults) on paths with a file name; 52 and
+   512 failures on paths ending in `..`, in the extension and required-extension strategies
+   (session 158 saw the basename strategy too). The glob set as a whole (752 globs): 0 of 1,364
+   paths, five times. **The order of the cascade in `MatchStrategy.new` is load-bearing**:
+   `Glob.prefix` and `Glob.suffix` also answer for a glob that is all literals (`a` has the prefix
+   `a` and the suffix `a`), and there the claim is false (path `aa`: 3,936 of 362,824 and 3,590
+   of 365,552 fail when the claim is keyed on the extractor; 0 when `g.literal = none`). Only the
+   literal strategy coming first keeps the two right. The other four extractors hold on their own.
 5. **gitignore's rule selection is proved as P13.15 prints it** (`probe/Probe2.lean`, 25 lines),
    and the precedence between overrides, ignore files and file types is proved equal to a
    six-line function (`probe/Probe3.lean`, 8 lines). The early-`return` loop is a `List.find?`.
@@ -1908,8 +1915,11 @@ Anything with no label is a sketch.
    (`--files` on the 746-file tree, best of 3): no rules 17 ms, names 18, extensions 18, `w*`
    834, `*w` 1,455, `**/w/*.[ch]` 847, all 3,096 (rg: 7 to 23). The three shapes are the regex
    strategy and 3,079 of the 3,096 ms. `Meta.Core.createCache` is 221 of the case's 9,442 samples
-   and `PikeVM.searchLoop` 8,169: **PR-14's "a cache per glob set" would recover about 2%**; the
-   time is the searches themselves.
+   and `PikeVM.searchLoop` 8,169: **PR-14's "a cache per glob set" would recover about 2%** with
+   the PikeVM; the time is the searches themselves. With the lazy DFA turned back on and one
+   cache kept per glob (the upgrade path `Glob.lean` names; measured in `walk/Proto.lean`), the
+   600 rules cost 313 ms on the walk's 894 paths where today's route costs 2,762: nine times
+   better, still one search per rule and path.
 7. **PROGRESS.md's case-folding note names the wrong patterns.** `(?i)\W` takes 8.8 ms against
    `\W` 9.0, and `(?i)[^a]` 6.4 against `[^a]` 6.5 (best of 7; a Perl class is not folded, and a
    negated class is folded before it is negated). The cost needs a wide range that is not
@@ -1978,8 +1988,11 @@ Anything with no label is a sketch.
   ```
   with `memB_new`, `canonB_new`, `memB_union`, `memB_intersect`, `memB_push`,
   `memB_caseFoldSimple`, the `canonB_*` twins, and the `Char` twins (`sortedU_negate` in place of
-  a canonical result). `new`, `union`, `intersect`, `difference` and `push` all produce the pair
-  (41 to 136 of 20,000 results), so it is reachable from ordinary class syntax.
+  a canonical result). `new`, `union`, `intersect`, `difference` and `push` all return sets with
+  the pair, so it is reachable from ordinary class syntax; the run plants it in 2,855 of its
+  20,000 sets, and those are exactly the sets `negate` gets wrong. `intersect` and `difference`
+  stay right on the non-canonical results of such a negation, in either argument (0 of 2,855,
+  four ways): that is the path of `stripFromMatchAscii` after a negated class.
 - Smallest first theorem: `memB_negate` (three pushes and one `for` with no `break`: the fold
   pattern of P13.3), after the interval-level lemmas (`create`, `isContiguous`, `intersect`,
   `difference` on one pair of ranges: no loop, `simp` and `omega` once `lo`/`hi` are not
@@ -2025,7 +2038,7 @@ Anything with no label is a sketch.
       p.asSlice[k]!.end < t.asSlice[k]!.start
   theorem classSequences_ordered (rs : Array ClassUnicodeRange) (h : SortedU rs) : Ordered (classSequences rs)
   ```
-  No precondition on `lo` and `hi` (`lo > hi` gives no sequence and no scalar). Surrogates: the
+  No precondition on `lo` and `hi` (`lo > hi` gives no sequence and no scalar; run: 0 of 595). Surrogates: the
   bounds are `Char`s and `split` cuts the range at the gap, so no sequence accepts `ED A0..BF ..`.
   P13.16's `toArray_matches_iff` (a prefix of `bytes`) also holds (0 of 7,484,240) and follows
   from the exact form because UTF-8 is prefix-free.
@@ -2065,7 +2078,8 @@ Anything with no label is a sketch.
   `/`"; `/**` at the end is "`/` then anything"; `/**/` is "`/`, or `/` anything `/`". An
   alternation is the union of its kept branches (`tokens_to_regex` drops a branch whose regex is
   empty unless `emptyAlternates`). Escapes are gone before this level: the parser makes them
-  literals. Run: finding 4.
+  literals. Run: finding 4, in the two executable forms. What ties the inductive to a program
+  is `matchesB_iff` (typechecked), part of the first milestone.
 - Primary statement (typechecked; run as finding 4's whole-set comparison):
   ```lean
   /-- The link that stays tested: the glob's regex, run by the engine, decides `GlobMatches`. -/
@@ -2086,10 +2100,14 @@ Anything with no label is a sketch.
   false` (with `-i` forms every glob is a regex glob), tokens `literal`, `zeroOrMore`, `any`,
   `recursivePrefix`: every strategy and both new ones live there. Classes and alternations are in
   `Matches` from the start but no first theorem reasons about them.
-- Per strategy (typechecked, run): `literal_spec`, `basenameLiteral_spec`, `ext_spec`,
-  `prefix_spec`, `suffix_spec` (with its `component` form), `requiredExt_spec` (necessary only),
-  and `basenameTokens_spec`: a glob `**/rest` whose `rest` cannot cross a `/` matches `pre ++ base`
-  exactly when `rest` matches `base` (0 of 31,901).
+- Per strategy (typechecked, run): `literal_spec`, `basenameLiteral_spec`, `ext_spec` and
+  `requiredExt_spec` (necessary only), each from its extractor (`g.literal = some lit`, and so
+  on); `prefix_spec` and `suffix_spec` (with its `component` form) from the strategy
+  (`MatchStrategy.new g = .prefix pre`), because of finding 4; and `basenameTokens_spec`: a glob
+  `**/rest` whose `rest` cannot cross a `/` matches `pre ++ base` exactly when `rest` matches
+  `base` (0 of 31,901). `GlobSet.new` drops a strategy whose searcher is `none`; `RabinKarp.new`
+  is `none` only for no needles or an empty one, and `Glob.prefix` and `Glob.suffix` never return
+  an empty string (`prefix_ne_empty`, `suffix_ne_empty`), so the statement needs no hypothesis for it.
 - What a specialized or batched strategy must show: its indices are exactly those with
   `GlobMatches`; then `matchesCandidate`'s sort and deduplication make the result independent of
   which strategy found an index (the suffix strategy's `component` form already files one index
@@ -2101,11 +2119,16 @@ Anything with no label is a sketch.
   `**/lit*` and `**/*lit` by `prefixIds`/`suffixIds` on the text after the last `/`
   (`basePrefix_spec`, `baseSuffix_spec`); `**/lit…` by `lit` at the start of a path component,
   confirmed by the glob's regex (`component_necessary`). Kernel on the 894 paths of the walk, same
-  index arrays for every path: `w*` 740.0 to 0.27 ms, `*w` 1,255.7 to 0.27, `**/w/*.[ch]` 727.9 to
-  0.59, the 600 together 2,756.5 to 0.65; on 151 rules that match 1,657 (rule, path) pairs, 550.3
-  to 15.0 ms. Hypothesis for the case: 3.04 s to about 20 ms (`walk_ignore_strategies`, the same
-  walk with no regex rule, is 22 ms). **These strategies are not Rust's** (rule 5; rg gets there
-  with one multi-pattern lazy DFA, which the port does not have). Validation: suites `glob`,
+  index arrays for every path: `w*` 725.9 to 0.26 ms, `*w` 1,272.7 to 0.27, `**/w/*.[ch]` 728.7 to
+  0.54, the 600 together 2,762.1 to 0.64; on 151 rules that match 1,657 (rule, path) pairs, 538.6
+  to 14.7 ms. Hypothesis for the case: 3.04 s to about 20 ms (`walk_ignore_strategies`, the same
+  walk with no regex rule, is 22 ms). **These strategies are not Rust's** (rule 5). rg gets there
+  with one multi-pattern regex and an overlapping search on its lazy DFA; the port has the lazy
+  DFA but no overlapping search, and globset keeps it off because no cache is kept between paths.
+  The route that is Rust's in spirit, the lazy DFA with one cache kept per glob (an `Api` change:
+  the walk must carry the caches), was measured in the same prototype with the same answers: the
+  600 rules in 313.0 ms on a first pass over the paths (a walk is one pass; 255.7 ms once the
+  states exist), against 2,762.1 today and 0.64 for the strategies. It stays linear in the rules. Validation: suites `glob`,
   `gitignore`, `ignore-dir`, `walk`; `core-walk.sh`, `later-walk.sh`, `later-filter.sh`; `walk_*`,
   `tree_files`, `tree_type`.
 
@@ -2161,7 +2184,7 @@ function took minutes; nothing with a nested loop or bit masks was tried).
 
 | | Correctness impact | Proof effort | Reuse | Measured performance leverage |
 |---|---|---|---|---|
-| 1. Glob sets and strategies | which files are searched; the fast paths answer most real rules | 11 to 14 sessions; first theorems small | `Matches` serves gitignore; `RegexAgrees` is where an engine semantics plugs in | `walk_ignore_rules` 3.04 s against 26 ms; 99% in three shapes; kernel 2,757 to 0.65 ms |
+| 1. Glob sets and strategies | which files are searched; the fast paths answer most real rules | 11 to 14 sessions; first theorems small | `Matches` serves gitignore; `RegexAgrees` is where an engine semantics plugs in | `walk_ignore_rules` 3.04 s against 26 ms; 99% in three shapes; kernel 2,762 to 0.64 ms (313 with a kept lazy DFA) |
 | 2. Interval sets | every class of every pattern, `difference` on every search; one upstream bug found, three printed statements false | 9 to 12 | supplies `SortedU` to area 2; base of any HIR semantics | none in the benchmark; 37 ms on one rare shape |
 | 3. Gitignore rule selection | which files are searched, but thin without area 1 | 3 to 4; two theorems proved | needs area 1's index contract | none |
 | 4. UTF-8 sequences | every non-ASCII class; replaces a dropped assert | 7 to 9, the hardest per line | needs area 2's `SortedU`; feeds a later NFA theorem | at most about 10 of `start_unicode`'s 60 ms |
@@ -2185,7 +2208,9 @@ regex engine, that is, inside `RegexAgrees`. Everything needs the library of P13
 - Where: `LeangrepProofs/Globset/Glob.lean`, namespace `Leangrep.Globset`, in the library P13.2
   creates (D-020 as amended: imports `Leangrep` only; Lean core is enough). Depends on P13.2.
 - Statements (typechecked): `Matches` with `Contributes`, `Kept`, `ClassHas`, `foldByte`,
-  `classItems`, `GlobMatches`, `litBytes`, and
+  `classItems`, `GlobMatches`, `litBytes`; `matchesB`, the same rules as a total program for
+  token lists with no alternation, with `matchesB_iff : matchesB o ts w = true ↔ Matches o ts w`;
+  and
   ```lean
   theorem literal_spec (g : Glob) (lit : String) (h : g.literal = some lit) (p : ByteArray) :
       GlobMatches g p ↔ p = lit.toUTF8
@@ -2203,7 +2228,8 @@ regex engine, that is, inside `RegexAgrees`. Everything needs the library of P13
   ```
 - Lemmas in order: (1) one inversion lemma per token at the head of the list
   (`matches_nil_iff`, `matches_literal_cons_iff`, `matches_zeroOrMore_cons_iff`,
-  `matches_any_cons_iff`, `matches_recursivePrefix_cons_iff`); (2) `matches_literals_iff`: a run of
+  `matches_any_cons_iff`, `matches_recursivePrefix_cons_iff`, and the three others), then
+  `matchesB_iff` from them by induction on the tokens; (2) `matches_literals_iff`: a run of
   literals matches exactly its bytes; (3) `literalString_eq`: `literalString ts = some s` gives
   `litBytes ts.toList = some s.toUTF8.data.toList` (`String.toByteArray_push`); (4)
   `literal_spec`, the smallest theorem useful alone; (5) `no_sep_of_basenameTokens`: what `rest`
@@ -2214,9 +2240,10 @@ regex engine, that is, inside `RegexAgrees`. Everything needs the library of P13
   (for step 9 only). Nothing else, and no behaviour changes.
 - Done when: the theorems above are in the file as printed, each with its axiom guard showing at
   most `propext`, `Classical.choice`, `Quot.sound`; `lake build` and `scripts/lint.sh` pass; suite
-  `glob` holds the semantics as an executable check with 0 failures of at least 118,456
-  comparisons against `glob.jsonl` and at least 1,000,000 against the regex, and the strategy
-  claims with their two counts (with and without paths ending in `..`).
+  `glob` runs `matchesB` (the same text: `Tests` does not import the proof library, so the copy is
+  checked by `diff`, not by proof) with 0 failures of at least 100,000 comparisons against
+  `glob.jsonl` (its records without an alternation) and at least 1,000,000 against the regex, and
+  the strategy claims with their two counts (with and without paths ending in `..`).
 - After it, as separate tasks: the three strategies in `GlobSet` (code, then the bookkeeping
   proof against `matchesCandidate_spec`, which needs P13.5), with the benchmark gate on `walk_*`,
   `tree_files` and `tree_type`.
@@ -2259,8 +2286,10 @@ the answer.` Numbering continues from Q-26.
 - **Q-25 (rule 5; PR-15 area 3).** May `GlobSet` get three strategies that are not Rust's (a
   basename prefix, a basename suffix, a literal at the start of a path component confirmed by the
   glob's regex), each proved against PR-15's `Matches`? They are what brings `walk_ignore_rules`
-  from 3.04 s towards 20 ms (kernel measured: 2,757 to 0.65 ms, same answers). Without them
-  PR-15's first milestone is a correctness result only.
+  from 3.04 s towards 20 ms (kernel measured: 2,762 to 0.64 ms, same answers). The route that
+  follows Rust, the lazy DFA with a cache kept per glob, was measured too: 2,762 to 313 ms, and
+  it changes an `Api` (the walk must carry the caches). Without the strategies PR-15's first
+  milestone is a correctness result only.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-22 as A-24.)
 
