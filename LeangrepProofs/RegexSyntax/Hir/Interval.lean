@@ -39,6 +39,12 @@ for sorted inputs) and `canonB_difference`/`canonU_difference` (canonical inputs
 is `stepIn`/`stepO` with `inner_gen`/`loopO_gen`, one lemma for any invariant a round keeps, run for the members and for the shape;
 generic in the range type (`DiffExtra`: the set `D` of values that exist, for `Char` the scalar values), with the single-range
 lemma `diffspec_B` (from the `difference_B_*`) and its scalar-value twin `diffspec_U`; no port change.
+
+P13.39 adds the shape of `negate`: `canonB_negate` (a canonical set of bytes gives a canonical result), `sortedU_negate`
+(scalar values: the result is sorted and disjoint, but with a `GapPair` not always canonical) and `canonU_negate_of_no_gapPair`
+(without the pair it is canonical). The output is the head, middle and tail gaps of `negate_ranges_toList`; `negShape` proves,
+on naturals and for any range type, that they are valid and pairwise in order (`d = 1` canonical, `d = 0` sorted, where the
+one swapped middle gap `[D7FF, E000]` is allowed); `negU_key` runs it for scalar values; no port change.
 -/
 namespace Leangrep.RegexSyntax.Hir
 
@@ -3073,5 +3079,385 @@ theorem canonU_difference (a b : IntervalSet ClassUnicodeRange) (ha : CanonU a.r
 /-- info: 'Leangrep.RegexSyntax.Hir.canonU_difference' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms canonU_difference
+
+
+/-! ### The shape of `negate` (P13.39)
+
+The output is the head gap, the middle gaps and the tail gap (`negate_ranges_toList`). `negShape` says, on naturals, what makes
+them valid and in order; it is the same for bytes and for scalar values, with a swapped middle gap allowed when `d = 0`
+(the `GapPair` case: `create` puts `[D7FF, E000]` in order). -/
+
+theorem pairwise_of_length_le_one {α : Type} (R : α → α → Prop) (l : List α) (h : l.length ≤ 1) :
+    List.Pairwise R l := by
+  match l, h with
+  | [], _ => exact List.Pairwise.nil
+  | [x], _ => exact List.pairwise_singleton _ _
+
+/-- The shape of what `negate` builds, on naturals: valid pieces, in order. -/
+theorem negShape {α : Type} (st en : α → Nat) (d : Nat) (hd : d ≤ 1) (n : Nat) (hn : 0 < n)
+    (s e : Nat → Nat) (hv : ∀ i, i < n → s i ≤ e i) (hc : ∀ i j, i < j → j < n → e i + 1 < s j)
+    (Hl Tl : List α) (mid : Nat → α) (hHl : Hl.length ≤ 1) (hTl : Tl.length ≤ 1)
+    (hH : ∀ r, r ∈ Hl → st r ≤ en r ∧ en r < s 0)
+    (hT : ∀ r, r ∈ Tl → st r ≤ en r ∧ e (n - 1) < st r)
+    (hM : ∀ j, 1 ≤ j → j < n → st (mid j) ≤ en (mid j) ∧
+      ((e (j - 1) < st (mid j) ∧ en (mid j) < s j) ∨
+        (d = 0 ∧ e (j - 1) = 0xD7FF ∧ s j = 0xE000 ∧ st (mid j) = 0xD7FF ∧ en (mid j) = 0xE000))) :
+    (∀ r, r ∈ Hl ++ (List.range' 1 (n - 1)).map mid ++ Tl → st r ≤ en r) ∧
+    List.Pairwise (fun r r' => en r + d < st r') (Hl ++ (List.range' 1 (n - 1)).map mid ++ Tl) := by
+  have mono : ∀ i j, i ≤ j → j < n → e i ≤ e j := by
+    intro i j hij hj
+    rcases Nat.eq_or_lt_of_le hij with rfl | hlt
+    · exact Nat.le_refl _
+    · have := hv j hj; have := hc i j hlt hj; omega
+  have se : ∀ i j, i ≤ j → j < n → s i ≤ e j := by
+    intro i j hij hj
+    have := hv i (by omega); have := mono i j hij hj; omega
+  constructor
+  · intro r hr
+    simp only [List.mem_append, List.mem_map, List.mem_range'_1] at hr
+    rcases hr with (hr | ⟨j, hj, rfl⟩) | hr
+    · exact (hH r hr).1
+    · exact (hM j (by omega) (by omega)).1
+    · exact (hT r hr).1
+  · rw [List.pairwise_append, List.pairwise_append]
+    refine ⟨⟨pairwise_of_length_le_one _ _ hHl, ?_, ?_⟩, pairwise_of_length_le_one _ _ hTl, ?_⟩
+    · rw [List.pairwise_map]
+      refine List.Pairwise.imp_of_mem ?_ (List.pairwise_lt_range' 1)
+      intro i j hi hj hij
+      simp only [List.mem_range'_1] at hi hj
+      have h1 := hM i (by omega) (by omega)
+      have h2 := hM j (by omega) (by omega)
+      have h3 := se i (j - 1) (by omega) (by omega)
+      omega
+    · intro x hx y hy
+      simp only [List.mem_map, List.mem_range'_1] at hy
+      obtain ⟨j, hj, rfl⟩ := hy
+      have h1 := hH x hx
+      have h2 := hM j (by omega) (by omega)
+      have h3 := se 0 (j - 1) (by omega) (by omega)
+      omega
+    · intro x hx y hy
+      have h2 := hT y hy
+      simp only [List.mem_append, List.mem_map, List.mem_range'_1] at hx
+      rcases hx with hx | ⟨j, hj, rfl⟩
+      · have h1 := hH x hx
+        have h3 := se 0 (n - 1) (by omega) (by omega)
+        omega
+      · have h1 := hM j (by omega) (by omega)
+        have h3 := se j (n - 1) (by omega) (by omega)
+        omega
+
+theorem canonB_of_pairwise (rs : Array ClassBytesRange) (hv : ∀ r, r ∈ rs.toList → r.start.toNat ≤ r.end.toNat)
+    (hp : List.Pairwise (fun r r' => r.end.toNat + 1 < r'.start.toNat) rs.toList) : CanonB rs := by
+  refine ⟨fun r hr => ?_, fun k hk => ?_⟩
+  · rw [UInt8.le_iff_toNat_le]; exact hv r hr
+  · have := List.pairwise_iff_getElem.mp hp k (k + 1) (by simpa using by omega) (by simpa using hk) (by omega)
+    rw [getB rs k (by omega), getB rs (k + 1) hk]
+    simpa using this
+
+theorem canonU_of_pairwise (rs : Array ClassUnicodeRange) (hv : ∀ r, r ∈ rs.toList → r.start.toNat ≤ r.end.toNat)
+    (hp : List.Pairwise (fun r r' => r.end.toNat + 1 < r'.start.toNat) rs.toList) : CanonU rs := by
+  refine ⟨fun r hr => ?_, fun k hk => ?_⟩
+  · rw [char_le_iff]; exact hv r hr
+  · have := List.pairwise_iff_getElem.mp hp k (k + 1) (by simpa using by omega) (by simpa using hk) (by omega)
+    rw [getB rs k (by omega), getB rs (k + 1) hk]
+    simpa using this
+
+theorem sortedU_of_pairwise (rs : Array ClassUnicodeRange) (hv : ∀ r, r ∈ rs.toList → r.start.toNat ≤ r.end.toNat)
+    (hp : List.Pairwise (fun r r' => r.end.toNat + 0 < r'.start.toNat) rs.toList) : SortedU rs := by
+  refine ⟨fun r hr => ?_, fun k hk => ?_⟩
+  · rw [char_le_iff]; exact hv r hr
+  · have := List.pairwise_iff_getElem.mp hp k (k + 1) (by simpa using by omega) (by simpa using hk) (by omega)
+    rw [getB rs k (by omega), getB rs (k + 1) hk, char_lt_iff]
+    simpa using this
+
+/-! bytes: the three kinds of piece as naturals -/
+
+theorem midB_se (e s : UInt8) (h : e.toNat + 1 < s.toNat) :
+    let r : ClassBytesRange := Interval.create (Bound.increment e) (Bound.decrement s)
+    r.start.toNat = e.toNat + 1 ∧ r.end.toNat = s.toNat - 1 := by
+  have hs := s.toNat_lt
+  have h1 : (e + 1).toNat = e.toNat + 1 := by
+    rw [UInt8.toNat_add]; simp; omega
+  have h2 : (s - 1).toNat = s.toNat - 1 := by
+    rw [UInt8.toNat_sub_of_le _ _ (by rw [UInt8.le_iff_toNat_le]; simp; omega)]; simp
+  intro r
+  have hle : e + 1 ≤ s - 1 := by rw [UInt8.le_iff_toNat_le, h1, h2]; omega
+  simp only [r, incB, decB, create_B, hle, ↓reduceIte, h1, h2, and_self]
+
+theorem headB_se (s : UInt8) (h : 0 < s.toNat) :
+    let r : ClassBytesRange := Interval.create (Bound.minValue : UInt8) (Bound.decrement s)
+    r.start.toNat ≤ r.end.toNat ∧ r.end.toNat < s.toNat := by
+  have h2 : (s - 1).toNat = s.toNat - 1 := by
+    rw [UInt8.toNat_sub_of_le _ _ (by rw [UInt8.le_iff_toNat_le]; simp; omega)]; simp
+  intro r
+  have hle : (0 : UInt8) ≤ s - 1 := by rw [UInt8.le_iff_toNat_le]; simp
+  simp only [r, minB, decB, create_B, hle, ↓reduceIte, h2]
+  simp; omega
+
+theorem tailB_se (e : UInt8) (h : e.toNat < 255) :
+    let r : ClassBytesRange := Interval.create (Bound.increment e) (Bound.maxValue : UInt8)
+    r.start.toNat ≤ r.end.toNat ∧ e.toNat < r.start.toNat := by
+  have h1 : (e + 1).toNat = e.toNat + 1 := by
+    rw [UInt8.toNat_add]; simp; omega
+  intro r
+  have hle : e + 1 ≤ (255 : UInt8) := by rw [UInt8.le_iff_toNat_le, h1]; simp; omega
+  simp only [r, incB, maxB, create_B, hle, ↓reduceIte, h1]
+  simp; omega
+
+/-! scalar values: the three kinds of piece as naturals -/
+
+theorem midU_se (e s : Char) (h : e.toNat + 1 < s.toNat) :
+    let r : ClassUnicodeRange := Interval.create (Bound.increment e) (Bound.decrement s)
+    r.start.toNat ≤ r.end.toNat ∧
+      ((e.toNat < r.start.toNat ∧ r.end.toNat < s.toNat) ∨
+        (e.toNat = 0xD7FF ∧ s.toNat = 0xE000 ∧ r.start.toNat = 0xD7FF ∧ r.end.toNat = 0xE000)) := by
+  have he := char_valid e
+  have hs := char_valid s
+  have h1 := ite_nat _ _ _ _ (incU_toNat e (by omega))
+  have h2 := ite_nat _ _ _ _ (decU_toNat s (by omega))
+  intro r
+  simp only [r]
+  rw [create_U]
+  split
+  · rename_i hle
+    rw [char_le_iff] at hle
+    dsimp only
+    omega
+  · rename_i hle
+    rw [char_le_iff] at hle
+    dsimp only
+    omega
+
+theorem headU_se (s : Char) (h : 0 < s.toNat) :
+    let r : ClassUnicodeRange := Interval.create (Bound.minValue : Char) (Bound.decrement s)
+    r.start.toNat ≤ r.end.toNat ∧ r.end.toNat < s.toNat := by
+  have hs := char_valid s
+  have h2 := ite_nat _ _ _ _ (decU_toNat s h)
+  have h1 : (Bound.minValue : Char).toNat = 0 := rfl
+  intro r
+  simp only [r]
+  rw [create_U]
+  split
+  · rename_i hle
+    rw [char_le_iff] at hle
+    dsimp only
+    omega
+  · rename_i hle
+    rw [char_le_iff] at hle
+    dsimp only
+    omega
+
+theorem tailU_se (e : Char) (h : e.toNat < 0x10FFFF) :
+    let r : ClassUnicodeRange := Interval.create (Bound.increment e) (Char.ofNat 0x10FFFF)
+    r.start.toNat ≤ r.end.toNat ∧ e.toNat < r.start.toNat := by
+  have he := char_valid e
+  have h1 := ite_nat _ _ _ _ (incU_toNat e h)
+  have h2 : (Char.ofNat 0x10FFFF).toNat = 0x10FFFF := char_toNat_ofNat _ (by omega)
+  intro r
+  simp only [r]
+  rw [create_U]
+  split
+  · rename_i hle
+    rw [char_le_iff] at hle
+    dsimp only
+    omega
+  · rename_i hle
+    rw [char_le_iff] at hle
+    dsimp only
+    omega
+
+/-- Both U theorems at once: `d = 0` is the sorted form, `d = 1` the canonical one (with no `GapPair`). -/
+theorem negU_key (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (d : Nat) (hd : d ≤ 1)
+    (hex : d = 1 → ¬ GapPair a.ranges) :
+    (∀ r, r ∈ a.negate.ranges.toList → r.start.toNat ≤ r.end.toNat) ∧
+    List.Pairwise (fun r r' : ClassUnicodeRange => r.end.toNat + d < r'.start.toNat) a.negate.ranges.toList := by
+  by_cases hne : a.ranges = #[]
+  · have h1 : a.negate.ranges = #[Interval.create (Bound.minValue : Char) (Bound.maxValue : Char)] := by
+      simp [IntervalSet.negate, hne, Id.run, pure]
+    rw [h1]
+    refine ⟨?_, by simp⟩
+    intro r hr
+    simp at hr
+    subst hr
+    have hmax : (Char.ofNat 0x10FFFF).toNat = 0x10FFFF := char_toNat_ofNat _ (by omega)
+    have hle : (Bound.minValue : Char) ≤ (Bound.maxValue : Char) := by
+      rw [char_le_iff, maxU, hmax]; exact Nat.zero_le _
+    rw [create_U]
+    simp only [hle, ↓reduceIte]
+    show (Bound.minValue : Char).toNat ≤ (Bound.maxValue : Char).toNat
+    rw [← char_le_iff]; exact hle
+  have hn : 0 < a.ranges.size := by
+    rcases Nat.eq_zero_or_pos a.ranges.size with h | h
+    · exact absurd (Array.eq_empty_of_size_eq_zero h) hne
+    · exact h
+  have hv := (validU_iff _).mp ha.1
+  have hgap := ha.2
+  have hs : ∀ i, i < a.ranges.size → a.ranges[i]!.start.toNat ≤ a.ranges[i]!.end.toNat := fun i hi => by
+    have := hv i hi; rwa [char_le_iff] at this
+  have hc : ∀ i j, i < j → j < a.ranges.size → a.ranges[i]!.end.toNat + 1 < a.ranges[j]!.start.toNat := by
+    intro i j hij
+    induction j with
+    | zero => omega
+    | succ j ih =>
+      intro hj
+      have h1 := hgap j hj
+      have h2 := hs j (by omega)
+      rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ hij) with rfl | hlt
+      · exact h1
+      · have := ih hlt (by omega); omega
+  have hgap' : ∀ i, 1 ≤ i → i < a.ranges.size → a.ranges[i - 1]!.end.toNat + 1 < a.ranges[i]!.start.toNat := by
+    intro i h1 h2
+    have := hgap (i - 1) (by omega)
+    rwa [Nat.sub_add_cancel h1] at this
+  have hback : a.ranges.back! = a.ranges[a.ranges.size - 1]! := rfl
+  have hl := negate_ranges_toList a hne
+  have hlast := char_valid (a.ranges[a.ranges.size - 1]!.end)
+  have key := negShape (fun r : ClassUnicodeRange => r.start.toNat) (fun r => r.end.toNat) d hd
+    a.ranges.size hn (fun i => a.ranges[i]!.start.toNat) (fun i => a.ranges[i]!.end.toNat) hs hc
+    (Hl := if Bound.asU32 (Bound.minValue : Char) < Interval.lo a.ranges[0]! then
+        [Interval.create (Bound.minValue : Char) (Bound.decrement (Interval.lower a.ranges[0]!))] else [])
+    (Tl := if Interval.hi a.ranges.back! < Bound.asU32 (Bound.maxValue : Char) then
+        [Interval.create (Bound.increment (Interval.upper a.ranges.back!)) (Bound.maxValue : Char)] else [])
+    (mid := fun i => Interval.create (Bound.increment (Interval.upper a.ranges[i - 1]!))
+        (Bound.decrement (Interval.lower a.ranges[i]!)))
+    (by split <;> simp) (by split <;> simp)
+    (by
+      intro r hr
+      split at hr
+      · rename_i h
+        simp only [List.mem_singleton] at hr
+        subst hr
+        simp only [asU32U, lo_U, lower_U] at h ⊢
+        have h0 : 0 < a.ranges[0]!.start.toNat := by
+          rw [UInt32.lt_iff_toNat_lt] at h; exact h
+        exact headU_se _ h0
+      · simp at hr)
+    (by
+      intro r hr
+      split at hr
+      · rename_i h
+        simp only [List.mem_singleton] at hr
+        subst hr
+        simp only [maxU, asU32U, hi_U, upper_U, hback] at h ⊢
+        have hmax : (Char.ofNat 0x10FFFF).toNat = 0x10FFFF := char_toNat_ofNat _ (by omega)
+        have h0 : a.ranges[a.ranges.size - 1]!.end.toNat < 0x10FFFF := by
+          rw [← Char.lt_def, char_lt_iff, hmax] at h; exact h
+        exact tailU_se _ h0
+      · simp at hr)
+    (by
+      intro j hj1 hj2
+      have := midU_se (a.ranges[j - 1]!.end) (a.ranges[j]!.start) (hgap' j hj1 hj2)
+      simp only [upper_U, lower_U] at this ⊢
+      refine ⟨this.1, ?_⟩
+      rcases this.2 with h | ⟨h1, h2, h3, h4⟩
+      · exact Or.inl h
+      · right
+        refine ⟨?_, h1, h2, h3, h4⟩
+        by_cases hd1 : d = 1
+        · exact absurd ⟨j - 1, by omega, h1, by rwa [Nat.sub_add_cancel hj1]⟩ (hex hd1)
+        · omega)
+  rw [← hl] at key
+  exact key
+
+theorem canonB_negate (a : IntervalSet ClassBytesRange) (ha : CanonB a.ranges) : CanonB a.negate.ranges := by
+  by_cases hne : a.ranges = #[]
+  · have h1 : a.negate.ranges = #[Interval.create (0 : UInt8) 255] := by
+      simp [IntervalSet.negate, hne, Id.run, minB, maxB, pure]
+    rw [h1]
+    refine canonB_of_pairwise _ ?_ ?_
+    · intro r hr
+      simp at hr
+      subst hr
+      simp [create_B]
+    · simp
+  have hn : 0 < a.ranges.size := by
+    rcases Nat.eq_zero_or_pos a.ranges.size with h | h
+    · exact absurd (Array.eq_empty_of_size_eq_zero h) hne
+    · exact h
+  have hv := (validB_iff _).mp ha.1
+  have hgap := ha.2
+  have hs : ∀ i, i < a.ranges.size → a.ranges[i]!.start.toNat ≤ a.ranges[i]!.end.toNat := fun i hi => by
+    have := hv i hi; rwa [UInt8.le_iff_toNat_le] at this
+  have hc : ∀ i j, i < j → j < a.ranges.size → a.ranges[i]!.end.toNat + 1 < a.ranges[j]!.start.toNat := by
+    intro i j hij
+    induction j with
+    | zero => omega
+    | succ j ih =>
+      intro hj
+      have h1 := hgap j hj
+      have h2 := hs j (by omega)
+      rcases Nat.eq_or_lt_of_le (Nat.le_of_lt_succ hij) with rfl | hlt
+      · exact h1
+      · have := ih hlt (by omega); omega
+  have hgap' : ∀ i, 1 ≤ i → i < a.ranges.size → a.ranges[i - 1]!.end.toNat + 1 < a.ranges[i]!.start.toNat := by
+    intro i h1 h2
+    have := hgap (i - 1) (by omega)
+    rwa [Nat.sub_add_cancel h1] at this
+  have hback : a.ranges.back! = a.ranges[a.ranges.size - 1]! := rfl
+  have hl := negate_ranges_toList a hne
+  have key := negShape (fun r : ClassBytesRange => r.start.toNat) (fun r => r.end.toNat) 1 (Nat.le_refl _)
+    a.ranges.size hn (fun i => a.ranges[i]!.start.toNat) (fun i => a.ranges[i]!.end.toNat) hs hc
+    (Hl := if Bound.asU32 (Bound.minValue : UInt8) < Interval.lo a.ranges[0]! then
+        [Interval.create (Bound.minValue : UInt8) (Bound.decrement (Interval.lower a.ranges[0]!))] else [])
+    (Tl := if Interval.hi a.ranges.back! < Bound.asU32 (Bound.maxValue : UInt8) then
+        [Interval.create (Bound.increment (Interval.upper a.ranges.back!)) (Bound.maxValue : UInt8)] else [])
+    (mid := fun i => Interval.create (Bound.increment (Interval.upper a.ranges[i - 1]!))
+        (Bound.decrement (Interval.lower a.ranges[i]!)))
+    (by split <;> simp) (by split <;> simp)
+    (by
+      intro r hr
+      split at hr
+      · rename_i h
+        simp only [List.mem_singleton] at hr
+        subst hr
+        simp only [minB, asU32B, lo_B] at h
+        have h0 : 0 < a.ranges[0]!.start.toNat := by simpa [UInt32.lt_iff_toNat_lt] using h
+        exact headB_se _ h0
+      · simp at hr)
+    (by
+      intro r hr
+      split at hr
+      · rename_i h
+        simp only [List.mem_singleton] at hr
+        subst hr
+        simp only [maxB, asU32B, hi_B, upper_B, hback] at h ⊢
+        have h0 : a.ranges[a.ranges.size - 1]!.end.toNat < 255 := by simpa [UInt32.lt_iff_toNat_lt] using h
+        exact tailB_se _ h0
+      · simp at hr)
+    (by
+      intro j hj1 hj2
+      have := midB_se (a.ranges[j - 1]!.end) (a.ranges[j]!.start) (hgap' j hj1 hj2)
+      simp only [incB, decB, upper_B, lower_B] at this ⊢
+      have hs' := hs j hj2
+      obtain ⟨h1, h2⟩ := this
+      rw [h1, h2]
+      have hg := hgap' j hj1 hj2
+      refine ⟨by omega, Or.inl ⟨by omega, by omega⟩⟩)
+  rw [← hl] at key
+  exact canonB_of_pairwise _ key.1 (by simpa using key.2)
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonB_negate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonB_negate
+
+/-- With the pair, the result is sorted and disjoint but not always canonical (run: 31 of 20,000). -/
+theorem sortedU_negate (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) : SortedU a.negate.ranges := by
+  have k := negU_key a ha 0 (by omega) (by omega)
+  exact sortedU_of_pairwise _ k.1 k.2
+
+/-- info: 'Leangrep.RegexSyntax.Hir.sortedU_negate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms sortedU_negate
+
+theorem canonU_negate_of_no_gapPair (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (hg : ¬ GapPair a.ranges) :
+    CanonU a.negate.ranges := by
+  have k := negU_key a ha 1 (Nat.le_refl _) (fun _ => hg)
+  exact canonU_of_pairwise _ k.1 k.2
+
+/-- info: 'Leangrep.RegexSyntax.Hir.canonU_negate_of_no_gapPair' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms canonU_negate_of_no_gapPair
+
 
 end Leangrep.RegexSyntax.Hir

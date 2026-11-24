@@ -9132,7 +9132,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when: the four theorems are proved as printed, each with its axiom guard; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); nothing under
   `Leangrep/` changes.
 
-### P13.39 `[ ]` `negate`: the shape of the result (`canonB_negate`, `sortedU_negate`, and the canonical twin without a gap pair)
+### P13.39 `[x]` `negate`: the shape of the result (`canonB_negate`, `sortedU_negate`, and the canonical twin without a gap pair)
 - Depends on: P13.16 (`memB_negate`, `memU_negate`, `negate_ranges_toList`, `midU_mem`, `headU_mem`, `tailU_mem`, `gaps_iff`).
 - Written in session 184. P13.16 proved what `negate` contains; this task proves what its output looks like.
   `canonB_negate` and `sortedU_negate` are P13.16's printed statements (the second says: with the pair the result is

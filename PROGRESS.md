@@ -10750,3 +10750,25 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: none. PLAN.md: P13.38 `[x]`. PORT_MAP.md: unchanged (not in this task's permitted edits; the interval row is still `done`).
 - Next: P13.39 (`negate`), P13.41 to P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21,
   P13.18b to P13.20 and P13.15 for Q-26.
+
+## Session 189: P13.39 `negate`: the shape of the result
+
+- Task: P13.39 (starting commit `74b87f8`). No port change: nothing under `Leangrep/` or `Tests/` changed; the binary's sha256 is still
+  `99acfb1d5617a807cdba03db883b194d47a528c8b1bcbdd2d05a8b805122418f`; no benchmark gate.
+- Run first (rule 3): `lake test -- syntax-interval`: `[bytes] canonB_negate: 2842 runs, 0 failures`, `[scalar values] sortedU_negate: 3274 runs, 0 failures`,
+  `canonU_negate_of_no_gapPair: 2864 runs, 0 failures`, `syntax-interval: 7166 passed, 0 failed, 0 skipped`.
+- Proved, in `LeangrepProofs/RegexSyntax/Hir/Interval.lean`, as printed, each with its guard (axioms printed: `[propext, Classical.choice, Quot.sound]`
+  for all three): `canonB_negate`, `sortedU_negate`, `canonU_negate_of_no_gapPair`. The module doc comment is updated.
+- The proof: `negate_ranges_toList` gives head ++ middle gaps ++ tail; `negShape` (generic in the range type, on naturals) proves that list valid and
+  `List.Pairwise (fun r r' => en r + d < st r')`. `d = 1` is the canonical relation (bytes, and scalar values without a `GapPair`), `d = 0` the sorted one, and
+  then a middle gap may be the one swapped gap `[D7FF, E000]` (a fourth disjunct of the per-gap facts: `e (j-1) = D7FF`, `s j = E000`, start `D7FF`, end `E000`;
+  `omega` closes the cross cases, the one with two swapped gaps is impossible because `s i ≤ e (j-1)`). Pairwise, not just neighbours, because the gap pieces
+  are compared across the whole list; `canonB_of_pairwise`, `canonU_of_pairwise`, `sortedU_of_pairwise` turn it into the indexed `CanonB`/`CanonU`/`SortedU`
+  (`List.pairwise_iff_getElem`). Per-gap facts: `midB_se`, `headB_se`, `tailB_se` and `midU_se`, `headU_se`, `tailU_se` (from `create_B`/`create_U`,
+  `incU_toNat`, `decU_toNat`); `negU_key` runs the scalar-value case for `d = 0` and `d = 1` at once (`d = 1` needs `¬ GapPair`, which rules out the swapped gap).
+- Snag: `omega` does not see through a structure literal's projection (`{start := x, end := y}.start`): `dsimp only` after the `split` on `create_U`.
+- After: `lake build` 432 jobs, one `warning:` (the known `hj`); `lake test` 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped
+  (`syntax-interval: 7166 passed, 0 failed, 0 skipped`); `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`;
+  `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none. PLAN.md: P13.39 `[x]`. PORT_MAP.md: unchanged (not in this task's permitted edits; the interval row is still `done`).
+- Next: P13.41 to P13.44, P13.21 last. P13.33, P13.34, P13.40 wait for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.
