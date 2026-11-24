@@ -157,7 +157,7 @@ P17.6a and P17.6b need nothing from P17.1 to P17.4 and may run beside them in a 
 to P13.5 in order, P13.6 after P13.2, P13.7 after P13.4 and P13.6, P13.8 after P13.7; P13.9
 after P13.2, then P13.10 and P13.11; P13.12 waits for Q-21 (DECISIONS.md) and P13.9; P13.13
 needs P13.4 and P13.9, P13.14 needs P13.2, P13.15 needs P13.5 and P13.20, P13.16 needs P13.2.
-Session 159 (A-25): P13.17 after P13.2, then P13.18, P13.19 and P13.20 in order, and P13.20 also
+Session 159 (A-25): P13.17 after P13.2, then P13.18a, P13.18b (which waits for Q-26), P13.19 and P13.20 in order, and P13.20 also
 after P13.5; they stand in the file after P13.12 and before P13.13. P13.21 waits for the tasks
 P13.16 writes.
 
@@ -5047,7 +5047,8 @@ a session is blocked there; P13.13 to P13.16 need what each names. P13.6 needs P
 
 Session 159 (A-25): P13.17 to P13.20, the glob milestone of PR-15, stand after P13.12 and before
 P13.13: after the two milestones accepted with PR-14, before the opening tasks. P13.17 to
-P13.19 need only P13.2 and the task before each, and may run earlier if a session is blocked;
+P13.19 need only P13.2 and the task before each, and may run earlier if a session is blocked
+(session 172: P13.18b waits for the user's answer to Q-26, DECISIONS.md PR-16, and so do P13.19 and P13.20 after it);
 P13.20 changes what the binary does and needs P13.19 and P13.5 (two of its strategies call
 `prefixIds` and `suffixIds`, and the third `prefixIds`). P13.16 no longer needs P13.15 (the route
 through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
@@ -6444,7 +6445,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   `scripts/lint.sh` prints `lint: ok` and step 2's failure was seen; the gate's two runs are in
   PROGRESS.md.
 
-### P13.18 `[ ]` Three extractors (not used yet) and the basename lemmas
+### P13.18 Three extractors (not used yet) and the basename lemmas: split into P13.18a and P13.18b (session 172; DECISIONS.md PR-16)
 - Depends on: P13.17.
 - **Split in session 172 (rule 7; DECISIONS.md PR-16).** Proving found that `Token`'s derived `==` is
   `opaque` (a nested inductive), so `basenameTokens_spec`, `basePrefix_spec` and `baseSuffix_spec`
@@ -6649,19 +6650,27 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when (the original line, kept whole by the two parts below): the four theorems are in the module
   as printed, each with its guard; `lake test -- glob` prints the line of step 1 and passes;
   `scripts/lint.sh` prints `lint: ok`; `scripts/difftest.sh` passes with the same count as before the
-  task; the gate's two runs are in PROGRESS.md.
-  - **P13.18a `[x]`** (session 172): steps 1 and 2's port code and `extractorTests`; `component_necessary`
-    as printed with its guard; `lake test -- glob` prints the line of step 1 and passes; `scripts/lint.sh`
-    prints `lint: ok`; `scripts/difftest.sh` passes with the same count as before; the gate's two runs
-    are in PROGRESS.md (session 172).
-  - **P13.18b `[ ]`**: `basenameTokens_spec`, `basePrefix_spec` and `baseSuffix_spec` in the module as
-    printed, each with its guard, with the port change PR-16 accepts (if it is option A, with its own
-    gate: the four commands, then `walk_ignore_rules walk_ignore_strategies tree_files`, base against
-    new, no case over 8% slower, both runs in PROGRESS.md); `lake build`, `lake test -- glob` (the same
-    line as in step 1), `scripts/lint.sh` (`lint: ok`) and `scripts/difftest.sh` (the same count) pass.
+  task; the gate's two runs are in PROGRESS.md. The parts' own lines are under their headings below.
+
+### P13.18a `[x]` The port code, the extractor tests and component_necessary
+- Depends on: P13.17.
+- Everything of P13.18 above except the three theorems that need the token list from `basenameTokens`.
+- Done when (session 172): steps 1 and 2's port code and `extractorTests`; `component_necessary`
+  as printed with its guard; `lake test -- glob` prints the line of step 1 and passes; `scripts/lint.sh`
+  prints `lint: ok`; `scripts/difftest.sh` passes with the same count as before; the gate's two runs
+  are in PROGRESS.md (session 172).
+
+### P13.18b `[ ]` basenameTokens_spec, basePrefix_spec and baseSuffix_spec (waits for the user's answer to Q-26)
+- Depends on: P13.18a, **and the user's answer to Q-26** (DECISIONS.md PR-16).
+- Skipped by the next-task rule until Q-26 is answered, as P13.12 is for Q-21.
+- Done when: `basenameTokens_spec`, `basePrefix_spec` and `baseSuffix_spec` in the module as
+  printed, each with its guard, with the port change PR-16 accepts (if it is option A, with its own
+  gate: the four commands, then `walk_ignore_rules walk_ignore_strategies tree_files`, base against
+  new, no case over 8% slower, both runs in PROGRESS.md); `lake build`, `lake test -- glob` (the same
+  line as in step 1), `scripts/lint.sh` (`lint: ok`) and `scripts/difftest.sh` (the same count) pass.
 
 ### P13.19 `[ ]` The extractors mean what P13.20 will use them for
-- Depends on: P13.18.
+- Depends on: P13.18b (so it waits for Q-26 too).
 - The statements P13.20 rests on: each extractor of P13.18, in terms of the functions the
   strategies will call (`Pathutil.lastComponent`, `Strategy.startsWith`, `Strategy.endsWith`).
   No path is excluded. This is the user's condition for the strategies (A-25): proved against
