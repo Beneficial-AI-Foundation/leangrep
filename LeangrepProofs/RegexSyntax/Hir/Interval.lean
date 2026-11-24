@@ -17,7 +17,8 @@ Helpers the tasks after P13.16 use: `negate_ranges_toList` (the ranges `negate` 
 `gaps_iff` (its combinatorial core, on naturals), `memB_iff`/`memU_iff` and `validB_iff`/`validU_iff`
 (the indexed forms), `canonB_lt`/`canonU_lt` (a canonical array's ranges are ordered), the
 `LawfulBEq` instances of the two range types, and for one pair of byte ranges `create_B`,
-`isContiguous_B`, `isIntersectionEmpty_B`, `union_B_none` and the five cases of `difference_B_*`.
+`isContiguous_B`, `isIntersectionEmpty_B`, `union_B_none`, `union_B_some`, `intersect_B_none`, `intersect_B_some` and the five
+cases of `difference_B_*`.
 -/
 namespace Leangrep.RegexSyntax.Hir
 
@@ -417,6 +418,65 @@ theorem difference_B_upper (a b : ClassBytesRange) (h1 : b.start.toNat ≤ a.sta
 theorem union_B_none (a b : ClassBytesRange) (h : ¬ Interval.isContiguous a b = true) :
     Interval.union a b = none := by
   simp [Interval.union, h]
+
+theorem create_B_of_le (l u : UInt8) (h : l.toNat ≤ u.toNat) :
+    (Interval.create l u : ClassBytesRange) = ⟨l, u⟩ := by
+  simp [create_B, UInt8.le_iff_toNat_le, h]
+
+theorem union_B_some (a b : ClassBytesRange) (h : Interval.isContiguous a b = true)
+    (ha : a.start.toNat ≤ a.end.toNat) (hb : b.start.toNat ≤ b.end.toNat) :
+    ∃ r : ClassBytesRange, Interval.union a b = some r ∧ r.start.toNat = min a.start.toNat b.start.toNat ∧
+      r.end.toNat = max a.end.toNat b.end.toNat := by
+  simp only [Interval.union, h, Bool.not_true, Bool.false_eq_true, ↓reduceIte, lo_B, hi_B, lower_B, upper_B]
+  by_cases c1 : a.start.toUInt32 ≤ b.start.toUInt32 <;> by_cases c2 : a.end.toUInt32 ≥ b.end.toUInt32
+  all_goals
+    have c1' : a.start.toNat ≤ b.start.toNat ↔ a.start.toUInt32 ≤ b.start.toUInt32 := by
+      simp [UInt32.le_iff_toNat_le]
+    have c2' : b.end.toNat ≤ a.end.toNat ↔ a.end.toUInt32 ≥ b.end.toUInt32 := by
+      simp [UInt32.le_iff_toNat_le]
+    simp only [c1, c2, ↓reduceIte]
+    rw [create_B_of_le _ _ (by simp only [← c1', ← c2'] at *; omega)]
+    exact ⟨_, rfl, by simp only [← c1', ← c2'] at *; omega, by simp only [← c1', ← c2'] at *; omega⟩
+
+theorem intersect_B_none (a b : ClassBytesRange)
+    (h : min a.end.toNat b.end.toNat < max a.start.toNat b.start.toNat) : Interval.intersect a b = none := by
+  simp only [Interval.intersect, lo_B, hi_B, lower_B, upper_B, asU32B]
+  by_cases c1 : a.start.toUInt32 ≥ b.start.toUInt32 <;> by_cases c2 : a.end.toUInt32 ≤ b.end.toUInt32
+  all_goals
+    have c1' : b.start.toNat ≤ a.start.toNat ↔ a.start.toUInt32 ≥ b.start.toUInt32 := by
+      simp [UInt32.le_iff_toNat_le]
+    have c2' : a.end.toNat ≤ b.end.toNat ↔ a.end.toUInt32 ≤ b.end.toUInt32 := by
+      simp [UInt32.le_iff_toNat_le]
+    simp only [c1, c2, ↓reduceIte]
+    split
+    · rename_i hle
+      simp only [UInt32.le_iff_toNat_le, UInt8.toNat_toUInt32] at hle
+      simp only [← c1', ← c2'] at *
+      omega
+    · rfl
+
+theorem intersect_B_some (a b : ClassBytesRange)
+    (h : max a.start.toNat b.start.toNat ≤ min a.end.toNat b.end.toNat) :
+    ∃ r : ClassBytesRange, Interval.intersect a b = some r ∧ r.start.toNat = max a.start.toNat b.start.toNat ∧
+      r.end.toNat = min a.end.toNat b.end.toNat := by
+  simp only [Interval.intersect, lo_B, hi_B, lower_B, upper_B, asU32B]
+  by_cases c1 : a.start.toUInt32 ≥ b.start.toUInt32 <;> by_cases c2 : a.end.toUInt32 ≤ b.end.toUInt32
+  all_goals
+    have c1' : b.start.toNat ≤ a.start.toNat ↔ a.start.toUInt32 ≥ b.start.toUInt32 := by
+      simp [UInt32.le_iff_toNat_le]
+    have c2' : a.end.toNat ≤ b.end.toNat ↔ a.end.toUInt32 ≤ b.end.toUInt32 := by
+      simp [UInt32.le_iff_toNat_le]
+    simp only [c1, c2, ↓reduceIte]
+    split
+    · rename_i hle
+      simp only [UInt32.le_iff_toNat_le, UInt8.toNat_toUInt32] at hle
+      simp only [← c1', ← c2'] at *
+      rw [create_B_of_le _ _ (by omega)]
+      exact ⟨_, rfl, by dsimp only; omega, by dsimp only; omega⟩
+    · rename_i hle
+      simp only [UInt32.le_iff_toNat_le, UInt8.toNat_toUInt32, Nat.not_le] at hle
+      simp only [← c1', ← c2'] at *
+      omega
 
 /-! ### Scalar values -/
 

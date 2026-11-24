@@ -2345,6 +2345,10 @@ the answer.` Numbering continues from Q-27.
   at run time, not provable in Lean) and, for `.memmem`, the hypothesis that Two-Way's `Finder.find` equals `memmem.findNaive`
   (run, not proved). May the two statements be amended with those two hypotheses (PR-17, option A)? P13.26 and
   P13.27 wait on the answer; P13.22 to P13.25, P13.28 and P13.29 do not.
+- **Q-28 (PR-18, PLAN.md P13.33).** The proofs of `IntervalSet.new`, `union` and `caseFoldSimple` (P13.33, P13.34, P13.40)
+  go through `canonicalize`, which sorts with `Array.qsort`, and core has no lemma about `Array.qsort`. May `canonicalize`
+  sort with `Array.mergeSort` and the comparator `fun a b => !Interval.lt b a` instead (PR-18, option A: one line, the same
+  arrays on 40,000 random sets)? P13.33, P13.34 and P13.40 wait on the answer; P13.35 to P13.39 and P13.41 to P13.44 do not.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-22 as A-24; Q-23, Q-24 and
 Q-25 as A-25.)
@@ -2728,3 +2732,27 @@ statement: the run (below) has 0 mismatches. They are **not provable in Lean as 
 - **Option C.** Prove Two-Way (reason 2) and keep only `hsz`. Weeks of work, and the proposal of PR-14 ranks it below
   what the phase already gets.
 - **Recommended:** A. The P13.22 to P13.25, P13.28 and P13.29 tasks do not depend on the answer.
+
+### PR-18 `canonicalize` sorts with `Array.qsort`, which has no lemmas: swap it for `Array.mergeSort`? (2026-11-24, session 184, status: proposed)
+
+**Found while writing PLAN.md P13.33** (the tasks after P13.16). Phase 13 rule 7 allows a port change of three kinds (a named
+`partial def` made total, a `private` removed, new code a task prints); sorting with another function is none of them, and P13.15's
+text says "do not rewrite a function to make its proof easier (rule 7)" and "propose the swap if the proof needs it". This is that
+proposal, for the interval sets.
+
+- **The cause.** `IntervalSet.canonicalize` (`Leangrep/RegexSyntax/Hir/Interval.lean`) is `if isCanonical ranges then ranges else
+  (ranges.qsort Interval.lt).foldl ...`. Its result being canonical and having the input's members (what `new`, `union` and
+  `caseFoldSimple` rely on: PLAN.md P13.33, P13.34, P13.40) needs that the sort returns a permutation of its input in
+  non-decreasing order. Core has neither lemma for `Array.qsort` (checked in session 184: no `Array.qsort_perm`, no sortedness lemma, and
+  nothing in `Init/Data/Array/QSort` but the definition). `Array.mergeSort` has `Array.mergeSort_perm` and `Array.pairwise_mergeSort`
+  (which wants a transitive, total `le`; `Interval.lt` is strict, so the comparator is `fun a b => !Interval.lt b a`).
+- **Evidence.** A scratch copy of `canonicalize` with the swap (`phase13-orca/p13.16/Canon.lean`, compiles) gives the same array as the
+  port's on 40,000 random sets of up to six ranges of each type (bytes and scalar values, bounds from lists of borders and the surrogate
+  gap), 0 differences. In theory the arrays are equal: two ranges with equal `(lo, hi)` are equal values for both range types, so any two
+  correct sorts agree. The cost is a benchmark gate (`start_unicode start_unicode_casei start_literal`: `canonicalize` runs when a class is built).
+- **Option A (proposed).** Make the one-line swap, in P13.33, with the gate. P13.33, P13.34 and P13.40 then proceed as written.
+- **Option B.** Keep `qsort` and prove its permutation and sortedness properties by hand (a proof about core's `qpartition` and `qsort.sort`
+  loops): a project of its own, several sessions, for a function core may change.
+- **Option C.** Leave `canonicalize` unproved: `new`, `union` and `caseFoldSimple` get no theorem (P13.33, P13.34, P13.40 are dropped);
+  `intersect`, `difference`, `negate` and `push` (P13.36 to P13.39) are unaffected, and so is the UTF-8 half.
+- **Recommended:** A. Touches PLAN.md P13.33 (it waits), P13.34 and P13.40 (they need P13.33); no `Api.lean`, no tier in SCOPE.md.

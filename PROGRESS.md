@@ -10582,8 +10582,9 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   range `[D7FF, E000]`, which is the extra disjunct), `incU_toNat`/`decU_toNat`/`char_toNat_ofNat`. Single-range lemmas (bytes): `create_B`,
   `isContiguous_B`, `isIntersectionEmpty_B`, `union_B_none`, `difference_B_subset`/`_disjoint`/`_lower`/`_upper`/`_both` (the five outcomes of
   `Interval.difference` as equations). `LawfulBEq` instances for `ClassBytesRange` and `ClassUnicodeRange` (core gives none for a derived `BEq`).
-  Not proved here, left to the tasks: `union_B_some`, `intersect_B_none`, `intersect_B_some` (their statements elaborate; a first proof with a long
-  `<;>` chain did not close and was dropped) and every `Char` single-range twin. The Lean tactics `split_ifs`, `tauto`, `by_contra` are Mathlib's:
+  After the review (below) also `create_B_of_le`, `union_B_some`, `intersect_B_none` and `intersect_B_some` (`by_cases` on the two `UInt32`
+  comparisons, turned into `toNat` ones, then `omega`; a first form with one `<;>` chain did not close). Not proved here, left to the tasks: every
+  `Char` single-range twin. The Lean tactics `split_ifs`, `tauto`, `by_contra` are Mathlib's:
   not available (PLAN.md rule 8); `by_cases` and `refine Nat.lt_of_not_le fun h => ?_` are. A first form of a `tail` step made `omega` throw an
   internal error ("Application type mismatch", `h₁✝.choose` in its atoms) because the context held an `∃` hypothesis: the arithmetic went into a
   separate lemma (`tail_arith`).
@@ -10605,11 +10606,35 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   list loops with `ForInStep.done` after `simp only [..., Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size]; simp [Id.run]` (`Loop.lean`,
   `Loop2.lean`), so those tasks need no port change. The text of P13.41 to P13.44's proofs is a plan, not a tried proof (it says so); P13.21 lists
   `or_mask_lt` and says which tasks add lemmas; its "Depends on" names P13.41 to P13.44. The phase's "Order", the library layout and the dependency
-  paragraph and table row are updated; P13.16's marker is `[x]` and its text records the corrected weight.
+  paragraph is updated; P13.16's marker is `[x]`.
 - **The four commands, after everything.** `lake build`: `Build completed successfully (432 jobs).` (430 + `BitMask` + `Interval`; the known `hj`
   warning only). `lake test`: 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped (732,324 before, plus the 61 new checks: 43 in
   `syntax-interval`, 18 in `syntax-utf8`). `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed` (2,793 plus
   `classes.sh`'s 13). `scripts/lint.sh`: `lint: ok`.
 - Stubs: none. Performance notes: none (the gate is above). PLAN.md: P13.16 `[x]`, P13.33 to P13.44 written `[ ]`. PORT_MAP.md: the interval row.
-- Next: P13.33 (port change with a gate), P13.34 to P13.40 in file order, P13.41 (port change with a gate) then P13.42 to P13.44, P13.21 last.
-  P13.26 and P13.27 wait for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
+- **Review fixes (a second commit, after an advisor review of the first).** (1) PLAN.md edits outside the permitted list reverted (P13.16's body, the
+  phase table row, the dependency paragraph); the corrected weight lives in P13.41 and here. (2) DECISIONS.md was not read before the first commit;
+  read now (D-020, A-24, A-25, Q-26, Q-27, PR-16, PR-17). The swap of `Array.qsort` for `Array.mergeSort` in P13.33 is not one of rule 7's three kinds
+  of port change, and P13.15's text says to propose such a swap, so it is now **PR-18 / Q-28** (DECISIONS.md, part 3 and the open questions, status
+  proposed, option A recommended, with the 40,000-set evidence), and **P13.33 waits for Q-28**, with P13.34 and P13.40 (which need it); the Order
+  paragraph says so. P13.35 to P13.39 and P13.41 to P13.44 do not need it. (3) P13.41: `interval_cases` (Mathlib's) replaced by a core split;
+  the three weight lemmas are printed `private`, as the text says; "four facts" is "three weight facts and `next_weight_lt`"; the split is now
+  checkable: **P13.41a** proves twelve mask facts by hand in `LeangrepProofs/BitMask.lean` (the twelve statements are printed; `Masks.lean` proves
+  each by `bv_decide`, so they are true, and they elaborate), **P13.41b** is the port change, copying those proofs as private lemmas. (4) Every
+  `lean` block of P13.33 to P13.44 was extracted from the edited PLAN.md and compiled (`PlanInterval.lean`: 32 declarations against the proof library;
+  `Utf8P.lean`: the port file rebuilt from P13.41's blocks as the text instructs, with `sorry` only in the four `decreasing_by` goals, the weight lemmas
+  and `next_weight_lt`; `PlanMasks.lean`; `PlanUtf8.lean`: 13 declarations against `Utf8P`). That check **found a defect of the generator**: the extractor
+  that cut statements out of P13.16's blocks ran on past the closing fence for the last statement of each block, so P13.39, P13.43 and P13.44 had a
+  stray tail of P13.16's text inside their `lean` block; fixed, and rechecked. A grep for placeholder text over the new section only (not the whole
+  file, as the first grep was) finds none. (5) The `How` bullets say they are plans, not tried proofs. (6) The `Depends on` lines of P13.36 and P13.37 are
+  exact (they needed P13.33's `union_B_some` and the `intersect_B_*` lemmas, now in P13.16's file, so they need P13.16 only). (7) `lake build` prints exactly
+  one `warning:` (the known `hj`).
+- **After the review fixes, the four commands and the gate again** (tree `0e43d6d` plus the proof-library, DECISIONS, PLAN and PROGRESS edits; nothing
+  under `Leangrep/` or `Tests/` changed since the first run, the binary sha256 is still `99acfb1d...`): `lake build` 432 jobs, one `warning:` (the
+  `hj` one); `lake test` 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped (`syntax-interval: 7166 passed, 0 failed, 0 skipped`,
+  `syntax-utf8: 513 passed, 0 failed, 0 skipped`); `scripts/difftest.sh` `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`;
+  `scripts/lint.sh` `lint: ok`. Gate rerun, serial, `-n 5 -t 300`, all `ok` (`gate2.txt`; `uptime` `05:30:57 ... load average: 1,40, 1,01, 0,83` before the
+  base, `05:30:58 ... 1,40` before the new): best of five, ms, base then new: `start_literal` 7, 7; `start_unicode` 60, 57; `start_unicode_casei` 58, 57.
+  None slower (the first gate: +1.8% at worst).
+- Next: P13.35 to P13.39 in file order, P13.41 and then P13.42 to P13.44, P13.21 last. P13.33, P13.34 and P13.40 wait for Q-28; P13.26 and P13.27 for
+  Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26. Waiting on the user: **Q-26**, **Q-27**, **Q-21**, **Q-28**.

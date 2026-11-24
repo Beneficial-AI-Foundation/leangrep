@@ -133,7 +133,7 @@ is about what the pool does), `lazy.rs`.
 | 12R | Review of the project at `e88ffef`. Differential harness, live input and output, DFA windows, stdout identity, Unicode documentation and two optimizations | 11 | 11 |
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
-| 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. P13.12 waits for Q-21. Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 184 (P13.16 done): P13.33 to P13.44, the interval-set operations and the UTF-8 sequences | 21 | 21 to 28 |
+| 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. P13.12 waits for Q-21. Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide` | 21 | 21 to 28 |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -159,7 +159,7 @@ after P13.2, then P13.10 and P13.11; P13.12 waits for Q-21 (DECISIONS.md) and P1
 needs P13.4 and P13.9, P13.14 needs P13.2, P13.15 needs P13.5 and P13.20, P13.16 needs P13.2.
 Session 159 (A-25): P13.17 after P13.2, then P13.18, P13.19 and P13.20 in order, and P13.20 also
 after P13.5; they stand in the file after P13.12 and before P13.13. P13.21 waits for the tasks
-P13.16 wrote (P13.41 to P13.44). Session 184: P13.33 to P13.44 after P13.16, each needing the one before it that its text names.
+P13.16 writes.
 
 ---
 
@@ -5072,18 +5072,19 @@ tasks give the counts), and the port change of P13.32 was built in a scratch wor
 which P13.30 and P13.31 use.
 
 Session 184 (P13.16): P13.33 to P13.44 stand directly after P13.16, the tasks it opens, before P13.21. P13.33 to P13.40 are the
-interval-set operations, in this order: P13.33 (`canonicalize` and `new`, a port change: `qsort` to `mergeSort`, with a gate), P13.34
-(`union`, needs P13.33), P13.35 (`canonB_ext`, needs only P13.16), P13.36 (`push`), P13.37 (`intersect`), P13.38 (`difference`, needs P13.37's
-loop lemma, may split), P13.39 (the shape of `negate`), P13.40 (`caseFoldSimple`, needs P13.33). P13.36 to P13.39 need only P13.16 and the
-style of the task before. P13.41 to P13.44 are the UTF-8 sequences, in order: P13.41 (`next` and `toArray` total, a port change with a gate; it
-proves the mask facts by hand in the port), P13.42 (shape, first and last sequence, `toArray_ordered`), P13.43 (`toArray_accepts_iff`,
-`byte_covered`), P13.44 (`classSequences_ordered`); they need P13.16 and P13.41 and each other, not P13.33 to P13.40. P13.21 stays last, after P13.44.
+interval-set operations. **P13.33 waits for the user's answer to Q-28** (DECISIONS.md PR-18: `canonicalize` sorts with `Array.qsort`, which
+has no lemma; the task swaps it for `Array.mergeSort`, a change rule 7 does not list), so it is skipped by the next-task rule, and so are P13.34
+(`union`) and P13.40 (`caseFoldSimple`), which need it. P13.35 (`canonB_ext`), P13.36 (`push`), P13.37 (`intersect`), P13.38 (`difference`, needs
+P13.37's loop lemma, may split) and P13.39 (the shape of `negate`) need only P13.16 and the task before each as named: run them in file order. P13.41
+to P13.44 are the UTF-8 sequences, in order: P13.41 (`next` and `toArray` total, a port change with a gate; its mask facts may be split off as
+P13.41a), P13.42 (shape, first and last sequence, `toArray_ordered`), P13.43 (`toArray_accepts_iff`, `byte_covered`), P13.44
+(`classSequences_ordered`); they need P13.16 and P13.41 and each other, not P13.33 to P13.40. P13.21 stays last, after P13.44.
 Every Lean statement of the twelve tasks was typechecked against the tree of session 184 (`Stmts.lean` and `Stmts2.lean`, the second against the
 total `next` of P13.41), the interval statements and the UTF-8 facts were run (suites `syntax-interval` and `syntax-utf8`, counts in the tasks),
 and the port code was compiled (P13.33's `mergeSort` against `qsort` on 40,000 sets, P13.41's total `next` against the partial one on 20,000 stacks);
 the files are in `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.16/` (evidence, not a dependency). Findings that shaped the tasks:
 the scalar-value twin of `canonB_ext` is false without `¬ GapPair` (P13.35); the weight of P13.16's first text for `next` fails on an empty range
-that `split` still splits (P13.41); `Array.qsort` has no lemmas (P13.33); the three loops of `push`, `intersect` and `difference` reduce to list loops
+that `split` still splits (P13.41); `Array.qsort` has no lemmas (P13.33, PR-18); the three loops of `push`, `intersect` and `difference` reduce to list loops
 with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 
 ### P13.1 `[x]` Fix `hash2pow` in the packed Rabin-Karp (test first)
@@ -8803,21 +8804,14 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
      `difference` (a loop inside a loop with three `break`s and a `continue`: the hardest),
      `push`, `caseFoldSimple`, `canonB_ext`, the `Char` twins; `Utf8Sequences.next` made total
      (its measure: over the stack, `4 * size - 1` for a range with `start ≤ end` and 1 for one
-     without: **corrected in session 184**, an empty range that `split` still splits weighs 3, see
-     P13.41), `toArray_ordered`, `toArray_accepts_iff`, `classSequences_ordered`, `byte_covered`.
+     without), `toArray_ordered`, `toArray_accepts_iff`, `classSequences_ordered`, `byte_covered`.
 - Done when: `classes.sh` passes; the runs are in the two suites and pass, with the counts in
   PROGRESS.md; `memB_negate` and `memU_negate` are proved as printed, each with its guard, or
   rule 2 was followed; `BitMask.lean` and its lint rule exist; the following tasks are written
   here, and P13.21's list is filled in.
-- Done in session 184 (PROGRESS.md has the counts): `classes.sh` (13 cases) and the two runs; `memB_negate`, `memU_negate` (and the corollary
-  `memU_negate_of_no_gapPair`) proved with their guards, with single-range lemmas for bytes (`create_B`, `isContiguous_B`,
-  `isIntersectionEmpty_B`, `union_B_none`, `difference_B_*`) and the `LawfulBEq` instances of the two range types; `BitMask.lean` (one
-  lemma, `or_mask_lt`) and the lint rule; the tasks P13.33 to P13.44 written below, in file order after this one, and P13.21's list filled
-  in. The single-range lemmas `union_B_some`, `intersect_B_none` and `intersect_B_some`, and the scalar-value twins, are in the tasks
-  that need them.
 
-### P13.33 `[ ]` `canonicalize` and `new`: canonical, and the members of the input (the port change: `mergeSort`)
-- Depends on: P13.16 (`LeangrepProofs/RegexSyntax/Hir/Interval.lean`: the printed definitions, `memB_iff`, `validB_iff`,
+### P13.33 `[ ]` `canonicalize` and `new`: canonical, and the members of the input (the port change: `mergeSort`; waits for Q-28)
+- Depends on: **the user's answer to Q-28** (DECISIONS.md PR-18: the swap of `Array.qsort` for `Array.mergeSort` below is not one of the port changes rule 7 allows, so it is proposed, not authorised; this task is skipped by the next-task rule until the answer, as P13.26 is for Q-27, and if the answer is B or C this task and P13.34 and P13.40 are rewritten or dropped), and P13.16 (`LeangrepProofs/RegexSyntax/Hir/Interval.lean`: the printed definitions, `memB_iff`, `validB_iff`,
   `canonB_lt`, `isContiguous_B`, `isIntersectionEmpty_B`, `create_B`, `union_B_none`, the `LawfulBEq` instances, and the
   `U` forms `memU_iff`, `validU_iff`, `canonU_lt`, `create_U`, `char_le_iff`; the port's `Interval.lo`, `Interval.hi`,
   `IntervalSet.isCanonical` and `IntervalSet.canonicalize` have been public since P13.16).
@@ -8858,7 +8852,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   theorem memU_new (rs : Array ClassUnicodeRange) (h : ValidU rs) (x : Char) :
       MemU (IntervalSet.new rs).ranges x ↔ MemU rs x := by sorry
   ```
-- The port change (rule 7), one line, and why: `Array.qsort` has no lemma in core (no permutation lemma, no sortedness
+- The port change (PR-18, option A: only after Q-28 is answered A; rule 7 does not list it), one line, and why: `Array.qsort` has no lemma in core (no permutation lemma, no sortedness
   lemma), `Array.mergeSort` has `Array.mergeSort_perm` and `Array.pairwise_mergeSort` (the second wants `le` transitive
   and total). `Interval.lt` is strict, so the comparator is `fun a b => !Interval.lt b a`. In
   `Leangrep/RegexSyntax/Hir/Interval.lean`, in `canonicalize`, replace `(ranges.qsort Interval.lt).foldl (init := #[]) fun out r =>`
@@ -8872,7 +8866,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   to 6 ranges of each type, 0 differences (`Canon.lean` in the evidence directory; it compiles). Gate (rule 7):
   `start_unicode start_unicode_casei start_literal`; `canonicalize` runs when a class is built, which is the cost of those startups. Base binary: copy
   `.lake/build/bin/leangrep` before editing (rule 7). Record `uptime` beside each run.
-- How (the fold pattern of "Proof patterns" does not apply to the sort; the sort is handled by the two lemmas above):
+- How (a plan, not a tried proof; the fold pattern of "Proof patterns" does not apply to the sort; the sort is handled by the two lemmas above):
   1. `isCanonical` for valid ranges. `isCanonical rs = true` is `(List.range (rs.size - 1)).all fun k => lt rs[k]! rs[k + 1]!
      && !isContiguous rs[k]! rs[k + 1]!`. For bytes `isContiguous_B` gives `max starts ≤ min ends + 1` on `toNat`s; with
      `lt` (so `lo a ≤ lo b`) and `ValidB`, "not contiguous" is `a.end + 1 < b.start`. So `isCanonical rs = true` and
@@ -8887,29 +8881,22 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
      prove by induction on the list, generalizing `out`, the invariant `Inv out rest`: `CanonB out`; the members of `out`
      are the members of the ranges already folded; and for the last range `l` of `out`, `l.start ≤ r.start` for every `r` in
      `rest` (from the pairwise order and, after a merge, because the union keeps `l.start`). The step: if `union l r = some u`
-     (`isContiguous`; `union_B_some`, to add, below) then `u` has `l.start` and the larger end, so `out.pop.push u` is
+     (`isContiguous`; `union_B_some`, in P13.16's file) then `u` has `l.start` and the larger end, so `out.pop.push u` is
      canonical because `l` was (the range before `l` ends `+ 1` below `l.start`); if `union l r = none` (`union_B_none`)
      then `l.end + 1 < r.start` and `out.push r` is canonical.
   4. `new` is `{ ranges := canonicalize intervals, folded := intervals.isEmpty }`: `canonB_new` and `memB_new` are the two
      `canonicalize` lemmas under `.ranges`.
-  5. Helpers to add first, in the single-range style of P13.16's (unfold, `simp`, `omega`; do not use `split_ifs`, `tauto`
-     or `by_contra`, which are Mathlib's: `by_cases` and `refine Nat.lt_of_not_le fun h => ?_` are core). This one
-     elaborates, with `sorry`:
-
-  ```lean
-  theorem union_B_some (a b : ClassBytesRange) (h : Interval.isContiguous a b = true)
-      (ha : a.start.toNat ≤ a.end.toNat) (hb : b.start.toNat ≤ b.end.toNat) :
-      ∃ r : ClassBytesRange, Interval.union a b = some r ∧ r.start.toNat = min a.start.toNat b.start.toNat ∧
-        r.end.toNat = max a.end.toNat b.end.toNat := by sorry
-  ```
-     and the same for `ClassUnicodeRange` (`union_U_some`, with `.start.toNat`, `.end.toNat` of the `Char`s).
+  5. Helpers to add first: the scalar-value twins of P13.16's byte lemmas `create_B_of_le` and `union_B_some` (`create_U_of_le`, `union_U_some`: the
+     same statements with `ClassUnicodeRange`, `Char` and the `toNat` of the `Char`s, proved as the byte ones are: unfold, `by_cases` on the
+     two comparisons turned into `toNat` ones by `char_le_iff`, `omega`; do not use `split_ifs`, `tauto` or `by_contra`, which are Mathlib's:
+     `by_cases` and `refine Nat.lt_of_not_le fun h => ?_` are core).
 - Done when: the eight theorems are proved as printed, each with its axiom guard
   (`Leangrep.RegexSyntax.Hir.canonB_canonicalize`, and so on); the port change is the one line above; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate)
   with every benchmark case `ok` and none more than 8% slower than the base; the suite `syntax-interval` still prints
   the 2,000 and 1,500 runs above.
 
 ### P13.34 `[ ]` `union`: the members are those of the two sets, and the result is canonical
-- Depends on: P13.33.
+- Depends on: P13.33, so it waits for Q-28 too.
 - Written in session 184. `memB_union` and `canonB_union` are P13.16's printed statements; the scalar-value twins have the
   same hypotheses with `U` (`ValidU` for membership, `CanonU` for the shape).
 - Run first (rule 3): suite `syntax-interval`, session 184: `[bytes] memB_union: 18000 runs`, `canonB_union: 4139 runs`,
@@ -8930,7 +8917,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   theorem canonU_union (a b : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (hb : CanonU b.ranges) :
       CanonU (a.union b).ranges := by sorry
   ```
-- How: `IntervalSet.union self other` is `if other.ranges.isEmpty || self.ranges == other.ranges then self else { ranges :=
+- How (a plan, not a tried proof; the statements are run and compile, the steps are the author's reading of the code): `IntervalSet.union self other` is `if other.ranges.isEmpty || self.ranges == other.ranges then self else { ranges :=
   canonicalize (self.ranges ++ other.ranges), folded := .. }`. `unfold IntervalSet.union`, `by_cases` on the `Bool` (`simp
   only [Bool.or_eq_true]`), and:
   1. First branch: `other.ranges.isEmpty = true` means no members (`Array.isEmpty_iff`, `memB_iff`); `self.ranges ==
@@ -8965,7 +8952,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   theorem canonU_ext_of_no_gapPair (a b : Array ClassUnicodeRange) (ha : CanonU a) (hb : CanonU b)
       (hga : ¬ GapPair a) (hgb : ¬ GapPair b) (h : ∀ x, MemU a x ↔ MemU b x) : a = b := by sorry
   ```
-- How: convert to lists and induct on the length of the first (a helper `canonL_ext`, stated on `List ClassBytesRange` with
+- How (a plan, not a tried proof; the statements are run and compile, the steps are the author's reading of the code): convert to lists and induct on the length of the first (a helper `canonL_ext`, stated on `List ClassBytesRange` with
   `CanonB` written as the list's own `Pairwise`-like condition, then `a.toList = b.toList` gives `a = b` by `Array.ext'`).
   Both lists empty, or the first empty and the second not: an empty array has no member, a canonical non-empty one has
   its first start (`memB_iff`, `validB_iff`). Both non-empty, heads `⟨s, e⟩` and `⟨s', e'⟩`:
@@ -8983,7 +8970,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   under `Leangrep/` changes.
 
 ### P13.36 `[ ]` `push`: the members gain the interval, the shape is kept (no port change: the loop reduces)
-- Depends on: P13.33 (for the `LawfulBEq` use and the style; `push` itself does not call `canonicalize`).
+- Depends on: P13.16 (the `LawfulBEq` instances, `union_B_none`, `union_B_some`, `isContiguous_B`, `create_B`; `push` does not call `canonicalize`).
 - Written in session 184. `IntervalSet.push` is a binary search (`findIdx?`), a left merge, and a loop with a `break` that
   absorbs the ranges the new interval touches. `memB_push` is P13.16's printed statement; `canonB_push`, `memU_push`,
   `canonU_push` are new, and run.
@@ -9016,8 +9003,8 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   or `rs[s']!` is not contiguous with `iv'`; and `iv'` has the members of `iv` and of those ranges, `iv'.start` is the
   least of the starts, `iv'.end` the largest of the ends". Each case of the induction is `List.forIn_cons` (or `simp
   [forIn, List.forIn']` if that is the name here), `cases` on `Interval.union`, and the single-range lemmas
-  (`union_B_some`, `union_B_none` of P13.33, and their `U` twins).
-- How:
+  (`union_B_some`, `union_B_none` of P13.16, and their `U` twins, to add: the same statements with `ClassUnicodeRange`).
+- How (a plan, not a tried proof; the statements are run and compile, the steps are the author's reading of the code):
   1. `i` is the least index with `!lt rs[i] interval` (`Array.findIdx?`, `getD`): for `k < i`, `lt rs[k] interval`, so
      `lo rs[k] ≤ lo interval`; for `k ≥ i`, `lo rs[k] ≥ lo interval` (sortedness).
   2. `rs[i]! == interval`: the result is `self`; `eq_of_beq`; the interval is a member range, so `memB_push` holds, and
@@ -9035,8 +9022,8 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   `Leangrep/` changes.
 
 ### P13.37 `[ ]` `intersect`: the members are the common ones (sorted inputs), the shape is canonical (canonical inputs)
-- Depends on: P13.16 (single-range lemmas, `LawfulBEq`); P13.33 for `union_B_some`'s style and `intersect_B_none`,
-  `intersect_B_some`, which this task adds.
+- Depends on: P13.16 (the single-range lemmas `intersect_B_none` and `intersect_B_some`, `isIntersectionEmpty_B`, `create_B_of_le`, the
+  `LawfulBEq` instances); their scalar-value twins (`intersect_U_none`, `intersect_U_some`) this task adds.
 - Written in session 184. `IntervalSet.intersect` is a two-pointer merge: a `for _ in [0:xs.size + ys.size]` loop whose
   state is `(out, a, b)`, with `break` when a pointer reaches the end of its array. `memB_intersect` (hypothesis `SortedB`: sorted
   and disjoint, adjacent allowed; the run shows adjacent ranges are fine) and `canonB_intersect` (canonical inputs) are
@@ -9064,7 +9051,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   (xs.size + ys.size)) (#[], 0, 0) fun _ s => match Interval.intersect xs[s.2.1]! ys[s.2.2]! with | some ab => if hi ..
   < hi .. then (if s.2.1 + 1 = xs.size then done else yield) .. | none => ..`: a list loop in `Id` with explicit
   `done`/`yield`, no stuck `forIn`.
-- How:
+- How (a plan, not a tried proof; the statements are run and compile, the steps are the author's reading of the code):
   1. Prove a loop lemma by induction on the list (`List.forIn_cons`), generalizing the state `(out, a, b)` and the fuel
      `n` (the list is `List.range' s n`): if `a < xs.size`, `b < ys.size` and `(xs.size - a) + (ys.size - b) ≤ n + 1` then
      the loop returns `(out', a', b')` with `a' = xs.size ∨ b' = ys.size` (the `break`) and `out'` described by the
@@ -9119,7 +9106,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   (List.range' b (ys.size - b)) (out, b, xs[a]!, false) (fun _ t => ..); if s'.lost = false then yield .. else yield ..`,
   with the inner loop an ordinary list loop whose body has the three `done`s and the `yield` as `ForInStep`s.
   `Interval.difference` appears as a `match` on its pair.
-- How, in four steps (each a lemma; the single-range cases are `difference_B_subset`, `difference_B_disjoint`,
+- How, in steps (a plan, not a tried proof; each step a lemma; the single-range cases are `difference_B_subset`, `difference_B_disjoint`,
   `difference_B_lower`, `difference_B_upper`, `difference_B_both` of P13.16: the `(none, none)`, `(some a, none)`,
   `(some ⟨a.start, b.start - 1⟩, none)`, `(some ⟨b.end + 1, a.end⟩, none)` and two-part results):
   1. The inner loop, by induction on its list. Statement: from `(out, b, range, lost = false)` with `range` valid and
@@ -9158,17 +9145,11 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 
   /-- With the pair, the result is sorted and disjoint but not always canonical (run: 31 of 20,000). -/
   theorem sortedU_negate (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) : SortedU a.negate.ranges := by sorry
-  ```
-  - UTF-8 sequences, in `LeangrepProofs/RegexSyntax/Utf8.lean` (`namespace
-  Leangrep.RegexSyntax.Utf8`, `open Leangrep.RegexSyntax.Hir`). These elaborate; run on 4,620
-  ranges around every encoding-length border and the gap (0 of 1,496,848 scalar values, 0 of
-  402,235 corner byte strings, 0 of 18,000 sorted classes for the order):
-  ```lean
 
   theorem canonU_negate_of_no_gapPair (a : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges) (hg : ¬ GapPair a.ranges) :
       CanonU a.negate.ranges := by sorry
   ```
-- How: `negate_ranges_toList` (P13.16) gives the output as `head ++ mids ++ tail`, with `head = [create min (s0 - 1)]` when
+- How (a plan, not a tried proof; the statements are run and compile, the steps are the author's reading of the code): `negate_ranges_toList` (P13.16) gives the output as `head ++ mids ++ tail`, with `head = [create min (s0 - 1)]` when
   `s0 > 0`, `mid i = create (e_{i-1} + 1) (s_i - 1)` for `1 ≤ i < n` and `tail = [create (e_{n-1} + 1) max]` when `e_{n-1} < max`.
   For bytes, canonical input makes every `create` unswapped (`e_{i-1} + 1 < s_i`), and consecutive outputs are separated by
   the input range between them: `mid_i.end + 1 = s_i < e_i + 1 ≤ mid_{i+1}.start` (as naturals). The two edges (`head`,
@@ -9183,7 +9164,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   `Leangrep/` changes.
 
 ### P13.40 `[ ]` `caseFoldSimple` (bytes): the members gain the other ASCII case
-- Depends on: P13.33 (`memB_canonicalize`) and P13.16 (the definitions).
+- Depends on: P13.33 (`memB_canonicalize`; so it waits for Q-28 too) and P13.16 (the definitions).
 - Written in session 184. `IntervalSet.caseFoldSimple` takes the per-range folding function as an argument (the Unicode
   one needs the case-folding table); the statement is for bytes, with `ClassBytesRange.caseFoldSimple` and ASCII case
   (`swapCase`). **There is no `Char` twin in this phase**: it would need a specification of `ClassUnicodeRange`'s
@@ -9209,7 +9190,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
       MemB (a.caseFoldSimple ClassBytesRange.caseFoldSimple).ranges x ↔
         MemB a.ranges x ∨ ∃ y, swapCase x = some y ∧ MemB a.ranges y := by sorry
   ```
-- How: `IntervalSet.caseFoldSimple self f` is `if self.folded then self else { ranges := canonicalize (self.ranges.foldl
+- How (a plan, not a tried proof; the statements are run and compile, the steps are the author's reading of the code): `IntervalSet.caseFoldSimple self f` is `if self.folded then self else { ranges := canonicalize (self.ranges.foldl
   (init := self.ranges) fun acc r => f r acc), folded := true }`. First branch: `hf` gives `MemB a x ∧ swapCase x = some y →
   MemB a y`, so the right side `MemB a x ∨ ∃ y, swapCase x = some y ∧ MemB a y` is `MemB a x`. Second branch:
   1. `ClassBytesRange.caseFoldSimple r acc` appends at most two ranges to `acc` (`Array.push` twice, each guarded by
@@ -9312,42 +9293,75 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   warn, and the build must stay at its one known warning. If `hb`, `hs`, `hv`, `hl` or `hc` warn in `next` once the goals are
   proved, rename them `_hb`, and so on, and use them under the new names.) Update the module header's sentence about
   "one recursive function" to say what `next` does now.
-- How:
+- Split, if the session ends before the whole task is done (rule 7), into two tasks with these "done when" lines. **P13.41a**: the twelve mask facts
+  below, proved by hand (no `bv_decide`; recipe in P13.21's "Do") in `LeangrepProofs/BitMask.lean`, each with an axiom guard that lists only
+  `propext`, `Classical.choice`, `Quot.sound`; nothing under `Leangrep/` changes; the four commands pass. **P13.41b**: everything else of this
+  task, copying P13.41a's proofs as `private` lemmas of `Utf8.lean` (the port cannot import the proof library), with this task's "done when".
+  The twelve, which elaborate with `sorry` (`or_mask_lt_6` is `or_mask_lt` of P13.16, proved there by `bv_decide`; P13.21 replaces it):
+  ```lean
+  theorem le_or_mask_6 (x : UInt32) : x ≤ (x ||| 0x3F) := by sorry
+
+  theorem or_mask_lt_6 (x y : UInt32) (h : (x &&& ~~~0x3F) ≠ (y &&& ~~~0x3F)) (hxy : x ≤ y) :
+      (x ||| 0x3F) < y := by sorry
+
+  theorem and_mask_le_6 (y : UInt32) : (y &&& ~~~0x3F) ≤ y := by sorry
+
+  theorem lt_and_mask_6 (x y : UInt32) (h : (x &&& ~~~0x3F) ≠ (y &&& ~~~0x3F)) (hxy : x ≤ y) :
+      x < (y &&& ~~~0x3F) := by sorry
+
+  theorem le_or_mask_12 (x : UInt32) : x ≤ (x ||| 0xFFF) := by sorry
+
+  theorem or_mask_lt_12 (x y : UInt32) (h : (x &&& ~~~0xFFF) ≠ (y &&& ~~~0xFFF)) (hxy : x ≤ y) :
+      (x ||| 0xFFF) < y := by sorry
+
+  theorem and_mask_le_12 (y : UInt32) : (y &&& ~~~0xFFF) ≤ y := by sorry
+
+  theorem lt_and_mask_12 (x y : UInt32) (h : (x &&& ~~~0xFFF) ≠ (y &&& ~~~0xFFF)) (hxy : x ≤ y) :
+      x < (y &&& ~~~0xFFF) := by sorry
+
+  theorem le_or_mask_18 (x : UInt32) : x ≤ (x ||| 0x3FFFF) := by sorry
+
+  theorem or_mask_lt_18 (x y : UInt32) (h : (x &&& ~~~0x3FFFF) ≠ (y &&& ~~~0x3FFFF)) (hxy : x ≤ y) :
+      (x ||| 0x3FFFF) < y := by sorry
+
+  theorem and_mask_le_18 (y : UInt32) : (y &&& ~~~0x3FFFF) ≤ y := by sorry
+
+  theorem lt_and_mask_18 (x y : UInt32) (h : (x &&& ~~~0x3FFFF) ≠ (y &&& ~~~0x3FFFF)) (hxy : x ≤ y) :
+      x < (y &&& ~~~0x3FFFF) := by sorry
+  ```
+- How (a plan, not a tried proof; the statements are run and compile, the steps are the author's reading of the code):
   1. The four goals of `next`'s `decreasing_by` (`trace_state` in `all_goals` shows them; each is a `stackWeight` of the pushed
      stack against `stackWeight self.rangeStack`). Prove one lemma about `stackWeight` first: for `self.rangeStack.back? = some r`,
      `stackWeight self.rangeStack = stackWeight self.rangeStack.pop + r.weight`, and `stackWeight (st.push a).. = stackWeight st +
      a.weight` (`Array.toList_push`, `List.sum_append`; `Array.toList_pop` is `toList` of `pop` as `dropLast`, `Array.back?_eq_getElem?` turns
      `back?` into an index; the stack is non-empty here, so `toList = dropLast ++ [r]`, `List.dropLast_concat_getLast`). Then each goal is: `r.split = some (r1, r2)`: `r1.weight + r2.weight < r.weight`; an empty
      `r` is skipped: `0 < r.weight` (weight is at least 1); the length split: the two parts' weights sum below `r`'s; the
-     continuation split: the same. The four facts are the ones the suite runs, as statements:
+     continuation split: the same. The three weight facts below are the ones the suite runs, as statements (`next_weight_lt`, the fourth, is printed above):
 
   ```lean
-  theorem weight_split (r r1 r2 : ScalarRange) (h : r.split = some (r1, r2)) :
+  private theorem weight_split (r r1 r2 : ScalarRange) (h : r.split = some (r1, r2)) :
       r1.weight + r2.weight < r.weight := by sorry
 
-  theorem weight_lengthSplit (r : ScalarRange) (i : Nat) (hv : r.isValid = true) (hs : r.split = none)
+  private theorem weight_lengthSplit (r : ScalarRange) (i : Nat) (hv : r.isValid = true) (hs : r.split = none)
       (h : (List.range' 1 (MAX_UTF8_BYTES - 1)).find? (fun i =>
         let max := maxScalarValue i
         r.start ≤ max && max < r.end) = some i) :
       (⟨maxScalarValue i + 1, r.end⟩ : ScalarRange).weight + (⟨r.start, maxScalarValue i⟩ : ScalarRange).weight <
         r.weight := by sorry
 
-  theorem weight_continuation (r p n : ScalarRange) (hv : r.isValid = true) (hs : r.split = none)
+  private theorem weight_continuation (r p n : ScalarRange) (hv : r.isValid = true) (hs : r.split = none)
       (hl : (List.range' 1 (MAX_UTF8_BYTES - 1)).find? (fun i =>
         let max := maxScalarValue i
         r.start ≤ max && max < r.end) = none)
       (h : Utf8Sequences.splitContinuation r = some (p, n)) : p.weight + n.weight < r.weight := by sorry
-
-  theorem next_weight_lt (it : Utf8Sequences) (s : Utf8Sequence) (it' : Utf8Sequences)
-      (h : it.next = some (s, it')) : stackWeight it'.rangeStack < stackWeight it.rangeStack := by sorry
   ```
-     (`weight_split` etc. are private lemmas of the port module, placed before `next`; `weight_*` are in `Utf8.lean` because `decreasing_by`
-     needs them there: a port module holds only the termination proofs of its own definitions and a `private` lemma they need.)
+     (The three are `private` lemmas of the port module, placed before `next` (`weight_continuation` after `splitContinuation`); `decreasing_by` needs them
+     there: a port module holds only the termination proofs of its own definitions and a `private` lemma they need.)
   2. `weight_split`: `split` gives `⟨start, D7FF⟩` and `⟨E000, end⟩`; unfold `weight`, `UInt32.le_iff_toNat_le`, `omega`; the case of
      an empty `r` that is splittable has weight 3 and two empty children of weight 1 each, and a valid `r` gives
      children of weights `4 (D7FF - start + 1) - 1` (or 1) and `4 (end - E000 + 1) - 1` (or 1) against `4 (end - start + 1) - 1`.
   3. `weight_lengthSplit`: `find?` returned `some i` with `i ∈ [1, 3]` (`List.find?_some`, `List.mem_range'_1`) and
-     `r.start ≤ max_i < r.end`; `maxScalarValue i` is a literal for each `i` (`interval_cases i`); the two parts have sizes
+     `r.start ≤ max_i < r.end`; `maxScalarValue i` is a literal for `i = 1`, `2`, `3` (get `i = 1 ∨ i = 2 ∨ i = 3` from `List.mem_range'_1` and `omega`, then `rcases` and `simp [maxScalarValue]`; `interval_cases` is Mathlib's); the two parts have sizes
      `max - start + 1` and `end - max` that sum to `r`'s: `omega`.
   4. `weight_continuation`: **this is where the masks come in.** `splitContinuation r = some (p, n)` unfolds (`List.findSome?_eq_some_iff`)
      to an `i ∈ [1, 3]` with `m = 2^(6 i) - 1` and one of two cases: `s &&& m ≠ 0`, `p = ⟨(s ||| m) + 1, e⟩`, `n = ⟨s, s ||| m⟩`; or
@@ -9356,10 +9370,8 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
      The port cannot use `bv_decide` (the proof library's one place, PLAN.md rule 5, is `LeangrepProofs/BitMask.lean`); prove them
      here by hand as `private` lemmas about `UInt32`, by the recipe of P13.21 ("Do": `x &&& m = x % 2^k`, `x ||| m = x - x % 2^k + (2^k - 1)`,
      `Nat.and_two_pow_sub_one_eq_mod`, `UInt32.toNat_and`, `UInt32.toNat_or`, `UInt32.toNat_not`, then `omega`). That recipe was not
-     tried in session 184 (a start of it, `and_mask`, was only stated); if it takes more than the rest of this task, split the
-     task (rule 7: P13.41a is everything but `weight_continuation`, with `decreasing_by` for that case left for P13.41b; commit only
-     what compiles without `sorry`, so P13.41a changes nothing in the port: it proves the lemmas in the suite or a scratch file),
-     and P13.21 then reuses these proofs for the proof library's `BitMask.lean`.
+     tried in session 184; the statements it must prove are printed in the next bullet, and they are true (`Masks.lean` in the evidence
+     directory proves each by `bv_decide`).
   5. `next_weight_lt`: by strong induction on `stackWeight it.rangeStack` (as `findByteFrom_spec` inducts on its measure), `rw [next]`
      (not `unfold`: Proof patterns), `split` on each `match`/`if`; each recursive call is the induction hypothesis (the result of
      the recursive `next` is the result of this one) with the weight lemma, and each of the two `some (.., rest)` returns is
@@ -9477,19 +9489,6 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   theorem byte_covered (lo hi c : Char) (h1 : lo ≤ c) (h2 : c ≤ hi) (b : UInt8) (hb : b ∈ String.utf8EncodeChar c) :
       ∃ s, s ∈ (Utf8Sequences.new lo hi).toArray.toList ∧ ∃ r, r ∈ s.asSlice.toList ∧ r.start ≤ b ∧ b ≤ r.end := by sorry
   ```
-  - `bv_decide` (rule 5's exception, A-25): the UTF-8 proofs need facts about masks, such as
-  `(x &&& ~~~0x3F) ≠ (y &&& ~~~0x3F) → x ≤ y → (x ||| 0x3F) < y` for `x y : UInt32`, which
-  `bv_decide` proves in one line and `omega`, `bv_omega` and `grind` do not. Put every such
-  lemma in `LeangrepProofs/BitMask.lean` (`import Std.Tactic.BVDecide`, `namespace
-  Leangrep.Proofs.BitMask`), nowhere else, and list each one in P13.21.
-  - Do:
-  1. **Pin rg's negation.** Create `testdata/diff/classes.sh` with exactly this content:
-     ```sh
-     # Phase 13 (P13.16, DECISIONS.md A-25): rg 15.2.0 negates a Unicode class wrongly when one of its
-     # ranges ends at U+D7FF and the next starts at U+E000: the two characters are in the class and in
-     # its negation. The port keeps rg's behaviour; these cases pin it, so that a "fix" on either side
-     # shows here. The oracle is rg: no expected output is written here (TESTING.md).
-  ```
 - How (a plan, not a tried proof):
   1. The language of a stack. `Lang st c` ("`c` is a scalar value in some range of `st`"): `∃ r ∈ st.toList, r.start ≤ c.val ∧
      c.val ≤ r.end`. State `next_lang`: `next it = some (s, it') →` (for a scalar value `c`: `Lang it c ↔ enc c is accepted by s ∨
@@ -9559,8 +9558,9 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   list them here as they add them (P13.42 and P13.43 will; each adds a line below, with the statement):
   - `Leangrep.Proofs.BitMask.or_mask_lt` (P13.16): `theorem or_mask_lt (x y : UInt32) (h : (x &&& ~~~0x3F) ≠ (y &&& ~~~0x3F))
     (hxy : x ≤ y) : (x ||| 0x3F) < y`; its guard lists `or_mask_lt._native.bv_decide.ax_1_5`, and every theorem that uses
-    it lists that axiom too. The 12-bit and 18-bit forms (masks `0xFFF`, `0x3FFFF`) are the same statement with the other mask;
-    P13.41 proves them by hand in the port, as private lemmas, and this task can copy those proofs.
+    it lists that axiom too. P13.41a (or P13.41) proves twelve mask facts by hand, `or_mask_lt_6` among them (the same statement as
+    `or_mask_lt`, masks `0xFFF` and `0x3FFFF` for the other eleven), in this file: this task replaces `or_mask_lt` by `or_mask_lt_6` and
+    brings every guard that lists its axiom back to the three.
 - Do: prove each without `bv_decide`. The masks are `2^k - 1` for `k` in 6, 12, 18, so `x &&& m`
   is `x % 2^k`, `x &&& ~~~m` is `x - x % 2^k` and `x ||| m` is `x - x % 2^k + (2^k - 1)`: move
   to `Nat` with `UInt32.toNat_and`, `UInt32.toNat_or` and their like, use
