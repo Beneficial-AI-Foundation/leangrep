@@ -11073,3 +11073,31 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   `memchr.rs` row still says the four "stay Lean loops (P13.12b)", which is true.
 - Stubs: none. Performance notes: unchanged ("Byte-at-a-time memchr" already says the four are Lean loops; no benchmark case reaches `memchr2` or `memchr3`, and `memrchr2` and `memrchr3` are not linked).
 - Next: P13.18b, P13.19, P13.20 (then P13.15); P13.26 and P13.27; P13.33, then P13.34 and P13.40. Nothing waits for the user.
+
+## Session 198: P13.18b `basenameTokens_spec`, `basePrefix_spec` and `baseSuffix_spec` (A-26, PR-16 option A)
+
+- Task: P13.18b (starting commit `d1eac7e`), one session; **done**. Port change (rule 7, the only one): in `Leangrep/Globset/Glob.lean` the four guards that compared a token with `==`
+  (`Glob.basenameTokens`, `basenamePrefix`, `basenameSuffix`, `componentLiteral`) are `x matches some Token.recursivePrefix` / `matches some Token.zeroOrMore`, with a comment (PR-16, A-26) at
+  the first and a short one at each other. `Glob.ext` and `Glob.suffix` keep `==` (PR-16). First confirmed in a scratch file that `(x matches some Token.recursivePrefix) = true → x = some Token.recursivePrefix`
+  is provable by `cases` and `simp` (it is; same for `zeroOrMore`).
+- Run first (rule 3): after the change `lake test -- glob` prints `glob: extractors: #[5190, 5190, 224900] claims (basename prefix, basename suffix, component literal), 0 wrong`, the P13.17 line
+  `glob: semantics: 113560 golden, 2004288 regex, 379432 strategy claims; on paths ending in `..`: 269 of 8824 claims differ (Rust's own gap)`, and `glob: 1250 passed, 0 failed, 0 skipped`.
+- Theorems proved, in `LeangrepProofs/Globset/Glob.lean`, as PLAN.md prints them (doc comments included; the matchesB block is byte-identical to `Tests/Glob.lean`'s): `basenameTokens_spec`,
+  `basePrefix_spec`, `baseSuffix_spec`, each with its axiom guard (`[propext, Classical.choice, Quot.sound]`). Helpers: `SepFree`, `basenameTokens_tokens` (the loop of `basenameTokens` read by
+  induction on `forIn` over the token list: the tokens are `**` then `rest`, each of `rest` is `SepFree`, the glob is case-sensitive), `not_sep_enc` (no byte of `utf8EncodeChar c` is 47 for `c ≠ '/'`),
+  `foldByte_eq_47`, `no_sep_of_matches`, `split_unique`, `matches_run_append_of`, `toList_of_back_eq`, `toList_of_first_eq`. `component_necessary` unchanged. Module doc comment updated.
+- Checks: `lake build` "Build completed successfully (436 jobs)" (the one known `hj` warning); `lake test` 74 summary lines, summed **732,386 passed, 0 failed, 25,968 skipped** (as before);
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2806 passed, 0 failed`; `lint: ok`.
+- Gate (rule 7). Base binary `leangrep-b024fb2` sha256 `fa6eed76ada3bc5e72a1a27071d50c54f413ffcc7bd971948d3abe3ee270a16e` (checked), new `.lake/build/bin/leangrep` sha256
+  `674b3c1a9637d09e16eec7b2f09e04e129830513d6b441758850184162ef0538`. `scripts/bench.sh -n 5 -t 300 walk_ignore_rules walk_ignore_strategies tree_files` (the prefix `tree_files` also runs `tree_files_pipe`), base then new:
+  - base (uptime 11:09:38 load 2.35, 2.87, 2.74; after 11:09:54 load 2.51): `tree_files` 0.019 (ms 20,19,19,20,20), `tree_files_pipe` 0.019 (20,21,19,19,19), `walk_ignore_rules` 3.159 (3159,3219,3196,3170,3209),
+    `walk_ignore_strategies` 0.021 (23,21,22,23,22); all `ok`.
+  - new (uptime 11:09:58 load 2.51, 2.88, 2.75; after 11:10:14 load 2.93): `tree_files` 0.020 (20,22,20,21,22), `tree_files_pipe` 0.021 (21,21,22,21,21), `walk_ignore_rules` 3.032 (3072,3102,3032,3087,3102),
+    `walk_ignore_strategies` 0.022 (23,22,22,25,22); all `ok`.
+  - Per case, best of five new against base: `tree_files` +5.3% (1 ms), `tree_files_pipe` +10.5% (2 ms, over 8%), `walk_ignore_rules` -4.0%, `walk_ignore_strategies` +4.8% (1 ms).
+  - `tree_files_pipe` is over 8% on the best of five, so rule 7's three paired batches (new, base, base, new, new, base; five runs each; uptime load 2.68, 2.90, 2.76): bests new 20, 19, 18; base 19, 19, 19; **median of
+    the bests 19 against 19 ms: no slowdown**. A first set of the same batches on `tree_files` and `walk_ignore_strategies` (load 2.55 to 2.83): bests of `tree_files` new 19, 20, 18 and base 19, 20, 18 (medians 19 against 19 ms); of `walk_ignore_strategies` new 22, 21, 22 and base 23, 22, 22 (medians 22 against 22 ms). Raw: new `tree_files` 20,21,20,20,19 / 20,20,20,20,20 / 20,20,20,20,18; base 19,20,23,20,21 / 20,20,20,20,21 / 18,20,19,20,20; new `walk_ignore_strategies` 23,24,22,24,23 / 23,23,22,21,22 / 22,23,23,22,23;
+    base 23,24,23,25,24 / 24,22,22,24,23 / 26,22,23,23,24. The guards run once per glob when the matcher is built, not per path, and a 1 to 2 ms difference on a 19 ms case is the session-157 noise of one cell.
+  - **Verdict: no case more than 8% slower** (the one single-run excess is within noise by the paired batches).
+- Stubs: none. Performance notes: none new.
+- Next: P13.19, then P13.20 (then P13.15); P13.26 and P13.27; P13.33, then P13.34 and P13.40. Nothing waits for the user.

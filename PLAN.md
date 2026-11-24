@@ -6751,7 +6751,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   prints `lint: ok`; `scripts/difftest.sh` passes with the same count as before; the gate's two runs
   are in PROGRESS.md (session 172).
 
-### P13.18b `[ ]` basenameTokens_spec, basePrefix_spec and baseSuffix_spec (Q-26 answered yes, option A: A-26)
+### P13.18b `[x]` basenameTokens_spec, basePrefix_spec and baseSuffix_spec (Q-26 answered yes, option A: A-26)
 - Depends on: P13.18a. The user's answer to Q-26 (DECISIONS.md PR-16) came in session 195: yes, option A, so the guards of
   `Glob.basenameTokens` and of the three P13.18 extractors compare with `matches` (`x matches some Token.recursivePrefix`),
   not `==`; that port change is part of this task, with the gate below.
@@ -6760,6 +6760,11 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   gate: the four commands, then `walk_ignore_rules walk_ignore_strategies tree_files`, base against
   new, no case over 8% slower, both runs in PROGRESS.md); `lake build`, `lake test -- glob` (the same
   line as in step 1), `scripts/lint.sh` (`lint: ok`) and `scripts/difftest.sh` (the same count) pass.
+- **Done in session 198.** The four guards of `Glob.basenameTokens`, `basenamePrefix`, `basenameSuffix` and
+  `componentLiteral` use `matches` (comment in `Glob.lean`; `Glob.ext` and `Glob.suffix` unchanged). The three theorems
+  are in `LeangrepProofs/Globset/Glob.lean` as printed, with helpers `basenameTokens_tokens`, `no_sep_of_matches`,
+  `split_unique`, `matches_run_append_of`; guards print `[propext, Classical.choice, Quot.sound]`. Gate and counts in
+  PROGRESS.md session 198: no case over 8% slower.
 
 ### P13.19 `[ ]` The extractors mean what P13.20 will use them for
 - Depends on: P13.18b (Q-26 was answered yes, A-26, so nothing else waits).

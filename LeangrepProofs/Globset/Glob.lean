@@ -2,7 +2,7 @@ import Leangrep.Globset
 import LeangrepProofs.Basic
 
 /-!
-# Proofs about `Leangrep/Globset/Glob.lean` (PLAN.md P13.17)
+# Proofs about `Leangrep/Globset/Glob.lean` (PLAN.md P13.17, P13.18)
 
 What a glob's tokens mean, written twice: as a program, `matchesB` (the runnable form: suite `glob`
 runs the same text against Rust's recorded answers and against each glob's regex), and as an
@@ -11,6 +11,12 @@ inductive, `Matches`, which the proofs use. Main theorems, in plain words:
 * `matchesB_iff`: the program and the inductive agree, for every token list without an alternation.
 * `matches_literals_iff`: a run of literal tokens matches exactly its own bytes (case-sensitive).
 * `literal_spec`: a glob that `Glob.literal` calls a literal matches exactly that path.
+* `component_necessary`: a glob `**/lit…` matches only a path with `lit` at the start of a component.
+* `basenameTokens_spec`: a glob `**/rest` that `Glob.basenameTokens` accepts matches a path exactly
+  when `rest` matches the text after the path's last `/`; `basePrefix_spec` and `baseSuffix_spec`
+  read off from it what `**/lit*` and `**/*lit` mean (`lit` starts, resp. ends, that text).
+  The guards of those functions compare tokens with `matches`, not `==`, because `Token`'s derived
+  `==` is opaque (DECISIONS.md PR-16, A-26).
 
 Not proved here: that the regex `tokensToRegex` builds, run by the regex engine, decides `Matches`.
 That link is tested (suite `glob`, `scripts/difftest.sh`), as DECISIONS.md A-25 says.
@@ -477,5 +483,338 @@ theorem component_necessary (g : Glob) (run more : List Token) (lit : List UInt8
 /-- info: 'Leangrep.Globset.component_necessary' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms component_necessary
+
+/-! ### P13.18b: the basename lemmas -/
+
+/-- The token cannot match a `/` (what the loop of `Glob.basenameTokens` lets through). -/
+def SepFree (o : GlobOptions) : Token → Prop
+  | .literal c => c ≠ '/'
+  | .any => o.literalSeparator = true
+  | .zeroOrMore => o.literalSeparator = true
+  | _ => False
+
+/-- The body of the loop in `Glob.basenameTokens`, as `simp` leaves it. -/
+private def sepBody (o : GlobOptions) : Token → PUnit → Option (ForInStep PUnit) := fun t _ =>
+  match t with
+  | Token.literal '/' => none
+  | Token.literal _ => some (ForInStep.yield PUnit.unit)
+  | Token.any =>
+    (if o.literalSeparator = true then some () else failure).bind fun _ =>
+      some (ForInStep.yield PUnit.unit)
+  | Token.zeroOrMore =>
+    (if o.literalSeparator = true then some () else failure).bind fun _ =>
+      some (ForInStep.yield PUnit.unit)
+  | _ => none
+
+private theorem sepBody_some (o : GlobOptions) (a : Token) (s : ForInStep PUnit)
+    (h : sepBody o a PUnit.unit = some s) : SepFree o a ∧ s = ForInStep.yield PUnit.unit := by
+  cases a with
+  | literal c =>
+    by_cases hc : c = '/'
+    · subst hc; simp [sepBody] at h
+    · simp [sepBody] at h
+      exact ⟨by simpa [SepFree] using hc, h.symm⟩
+  | any =>
+    by_cases hl : o.literalSeparator = true
+    · simp [sepBody, hl] at h
+      exact ⟨hl, h.symm⟩
+    · simp [sepBody, hl, failure] at h
+  | zeroOrMore =>
+    by_cases hl : o.literalSeparator = true
+    · simp [sepBody, hl] at h
+      exact ⟨hl, h.symm⟩
+    · simp [sepBody, hl, failure] at h
+  | recursivePrefix => simp [sepBody] at h
+  | recursiveSuffix => simp [sepBody] at h
+  | recursiveZeroOrMore => simp [sepBody] at h
+  | «class» _ _ => simp [sepBody] at h
+  | alternates _ => simp [sepBody] at h
+
+private theorem loop_sepFree (o : GlobOptions) (l : List Token) (x : PUnit)
+    (h : forIn (m := Option) l PUnit.unit (sepBody o) = some x) : ∀ t ∈ l, SepFree o t := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    rw [List.forIn_cons] at h
+    cases hb : sepBody o a PUnit.unit with
+    | none => rw [hb] at h; simp at h
+    | some s =>
+      rw [hb] at h
+      obtain ⟨hs, rfl⟩ := sepBody_some o a s hb
+      intro t ht
+      rcases List.mem_cons.mp ht with rfl | ht
+      · exact hs
+      · exact ih h t ht
+
+/-- What `Glob.basenameTokens` returns: the glob's tokens are `**` then `rest`, no token of `rest`
+can match a `/`, and the glob is case-sensitive. -/
+theorem basenameTokens_tokens (g : Glob) (rest : Array Token) (h : g.basenameTokens = some rest) :
+    g.tokens.toList = .recursivePrefix :: rest.toList ∧ (∀ t ∈ rest.toList, SepFree g.opts t) ∧
+      g.opts.caseInsensitive = false := by
+  unfold Glob.basenameTokens at h
+  simp [guard, Option.bind_eq_some_iff] at h
+  obtain ⟨hci, h1, h2, ⟨x, hx⟩, rfl⟩ := h
+  rw [← Array.forIn_toList] at hx
+  refine ⟨?_, loop_sepFree g.opts _ x hx, hci⟩
+  have hex : (g.tokens.extract 1).toList = g.tokens.toList.drop 1 := by
+    simp only [Array.toList_extract, List.extract_eq_take_drop]
+    have : g.tokens.size - 1 = (g.tokens.toList.drop 1).length := by simp
+    rw [this, List.take_length]
+  rw [hex]
+  have h0 : g.tokens[0]? = g.tokens.toList[0]? := by simp
+  rw [h0] at h1
+  cases hz : g.tokens.toList with
+  | nil => simp [hz] at h1
+  | cons a l =>
+    rw [hz] at h1
+    cases a <;> simp at h1
+    simp
+
+/-- No byte of the encoding of a character other than `/` is the byte `/`. -/
+theorem not_sep_enc (c : Char) (hc : c ≠ '/') : (47 : UInt8) ∉ String.utf8EncodeChar c := by
+  have ofNat_eq_47 (n : Nat) (h : (47 : UInt8) = UInt8.ofNat n) : n % 256 = 47 := by
+    have := congrArg UInt8.toNat h
+    rw [UInt8.toNat_ofNat] at this
+    simpa using this.symm
+  intro hmem
+  apply hc
+  have hlt := c.val.toNat_lt
+  have hv : c.val.toNat = 47 := by
+    unfold String.utf8EncodeChar at hmem
+    dsimp only at hmem
+    split at hmem
+    · have := ofNat_eq_47 _ (List.mem_singleton.mp hmem)
+      omega
+    · split at hmem
+      · rcases List.mem_cons.mp hmem with h | h
+        · have := ofNat_eq_47 _ h; omega
+        · have := ofNat_eq_47 _ (List.mem_singleton.mp h); omega
+      · split at hmem
+        · rcases List.mem_cons.mp hmem with h | h
+          · have := ofNat_eq_47 _ h; omega
+          · rcases List.mem_cons.mp h with h | h
+            · have := ofNat_eq_47 _ h; omega
+            · have := ofNat_eq_47 _ (List.mem_singleton.mp h); omega
+        · rcases List.mem_cons.mp hmem with h | h
+          · have := ofNat_eq_47 _ h; omega
+          · rcases List.mem_cons.mp h with h | h
+            · have := ofNat_eq_47 _ h; omega
+            · rcases List.mem_cons.mp h with h | h
+              · have := ofNat_eq_47 _ h; omega
+              · have := ofNat_eq_47 _ (List.mem_singleton.mp h); omega
+  exact Char.ext (UInt32.toNat_inj.mp (by simpa using hv))
+
+/-- Case folding keeps the byte `/` apart from every other byte. -/
+theorem foldByte_eq_47 (ci : Bool) (b : UInt8) : foldByte ci b = 47 ↔ b = 47 := by
+  unfold foldByte
+  split
+  · rename_i h
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨⟨_, h1⟩, h2⟩ := h
+    have a1 := UInt8.le_iff_toNat_le.mp h1
+    have a2 := UInt8.le_iff_toNat_le.mp h2
+    have e65 : (65 : UInt8).toNat = 65 := rfl
+    have e90 : (90 : UInt8).toNat = 90 := rfl
+    have e32 : (32 : UInt8).toNat = 32 := rfl
+    have e47 : (47 : UInt8).toNat = 47 := rfl
+    constructor <;> intro h
+    · have := congrArg UInt8.toNat h
+      rw [UInt8.toNat_add, e32, e47] at this
+      omega
+    · subst h; omega
+  · simp
+
+/-- Tokens none of which can match a `/` match no text that has a `/`. -/
+theorem no_sep_of_matches (o : GlobOptions) (ts : List Token) (w : List UInt8)
+    (h : Matches o ts w) : (∀ t ∈ ts, SepFree o t) → (47 : UInt8) ∉ w := by
+  induction h with
+  | nil => intros; simp
+  | literal c w r ts h1 h2 ih =>
+    intro hts hmem
+    have hc : c ≠ '/' := hts _ (List.mem_cons_self ..)
+    have hr := ih (fun t ht => hts t (List.mem_cons_of_mem _ ht))
+    rcases List.mem_append.mp hmem with hw | hr'
+    · have hf : foldByte o.caseInsensitive 47 ∈ w.map (foldByte o.caseInsensitive) := List.mem_map_of_mem hw
+      rw [h1] at hf
+      obtain ⟨b, hb, hfb⟩ := List.mem_map.mp hf
+      have : foldByte o.caseInsensitive 47 = 47 := (foldByte_eq_47 _ _).mpr rfl
+      rw [this] at hfb
+      exact not_sep_enc c hc (((foldByte_eq_47 _ _).mp hfb) ▸ hb)
+    · exact hr hr'
+  | any b r ts h1 h2 ih =>
+    intro hts hmem
+    have hl : o.literalSeparator = true := hts _ (List.mem_cons_self ..)
+    have hr := ih (fun t ht => hts t (List.mem_cons_of_mem _ ht))
+    rcases List.mem_cons.mp hmem with hb | hr'
+    · exact h1 hl hb.symm
+    · exact hr hr'
+  | zeroOrMore w r ts h1 h2 ih =>
+    intro hts hmem
+    have hl : o.literalSeparator = true := hts _ (List.mem_cons_self ..)
+    have hr := ih (fun t ht => hts t (List.mem_cons_of_mem _ ht))
+    rcases List.mem_append.mp hmem with hw | hr'
+    · exact h1 hl hw
+    · exact hr hr'
+  | recursivePrefix w r ts h1 h2 ih =>
+    intro hts; exact absurd (hts _ (List.mem_cons_self ..)) (by simp [SepFree])
+  | recursiveSuffix w r ts h2 ih =>
+    intro hts; exact absurd (hts _ (List.mem_cons_self ..)) (by simp [SepFree])
+  | recursiveZeroOrMoreOne r ts h2 ih =>
+    intro hts; exact absurd (hts _ (List.mem_cons_self ..)) (by simp [SepFree])
+  | recursiveZeroOrMore w r ts h2 ih =>
+    intro hts; exact absurd (hts _ (List.mem_cons_self ..)) (by simp [SepFree])
+  | cls negated ranges b r ts h1 h2 ih =>
+    intro hts; exact absurd (hts _ (List.mem_cons_self ..)) (by simp [SepFree])
+  | alts alts b w ts h1 h2 h3 ih =>
+    intro hts; exact absurd (hts _ (List.mem_cons_self ..)) (by simp [SepFree])
+  | altsNone alts w ts h1 h2 ih =>
+    intro hts; exact absurd (hts _ (List.mem_cons_self ..)) (by simp [SepFree])
+
+/-- When the second part is not empty, the last byte of an append is its last byte. -/
+theorem su_aux (pre a' : List UInt8) (ha : a' ≠ []) (x : UInt8) (hl : (pre ++ a').getLast? = some x) : x ∈ a' := by
+  rw [List.getLast?_append] at hl
+  obtain ⟨y, hy⟩ := Option.ne_none_iff_exists'.mp (by simpa [List.getLast?_eq_none_iff] using ha : a'.getLast? ≠ none)
+  rw [hy] at hl
+  simp at hl
+  subst hl
+  exact List.mem_of_getLast? hy
+
+/-- Two ways to cut `pre ++ base = w ++ r` at a `/` (or at the start) with no `/` after the cut agree. -/
+theorem split_unique (pre base w r : List UInt8) (h : pre ++ base = w ++ r)
+    (hb : (47 : UInt8) ∉ base) (hr : (47 : UInt8) ∉ r) (hpre : pre = [] ∨ pre.getLast? = some 47)
+    (hw : w = [] ∨ w.getLast? = some 47) : w = pre ∧ r = base := by
+  rcases List.append_eq_append_iff.mp h with ⟨a', hw', hb'⟩ | ⟨c', hp', hr'⟩
+  · by_cases ha : a' = []
+    · subst ha; simp at hw' hb'; exact ⟨hw', hb'.symm⟩
+    · exfalso
+      have hne : w ≠ [] := by rw [hw']; simp [ha]
+      have hl : w.getLast? = some 47 := hw.resolve_left hne
+      rw [hw'] at hl
+      exact hb (hb' ▸ List.mem_append_left r (su_aux pre a' ha 47 hl))
+  · by_cases hc : c' = []
+    · subst hc; simp at hp' hr'; exact ⟨hp'.symm, hr'⟩
+    · exfalso
+      have hne : pre ≠ [] := by rw [hp']; simp [hc]
+      have hl : pre.getLast? = some 47 := hpre.resolve_left hne
+      rw [hp'] at hl
+      exact hr (hr' ▸ List.mem_append_left base (su_aux w c' hc 47 hl))
+
+/-- A glob `**/rest` whose `rest` cannot cross a `/` matches a path exactly when `rest` matches
+what follows the path's last `/` (run: 0 of 31,901). The new strategies rest on this. -/
+theorem basenameTokens_spec (g : Glob) (rest : Array Token) (h : g.basenameTokens = some rest) (pre base : List UInt8)
+    (hbase : (47 : UInt8) ∉ base) (hpre : pre = [] ∨ pre.getLast? = some 47) :
+    Matches g.opts g.tokens.toList (pre ++ base) ↔ Matches g.opts rest.toList base := by
+  obtain ⟨htok, hsf, -⟩ := basenameTokens_tokens g rest h
+  rw [htok, matches_recursivePrefix_cons_iff]
+  constructor
+  · rintro ⟨w, r, hv, hw, hr⟩
+    obtain ⟨rfl, rfl⟩ := split_unique pre base w r hv hbase (no_sep_of_matches _ _ _ hr hsf) hpre hw
+    exact hr
+  · intro hm
+    exact ⟨pre, base, rfl, hpre, hm⟩
+
+/-- A run of literals at the head of a token list: the converse of `matches_run_append`. -/
+theorem matches_run_append_of (o : GlobOptions) (ho : o.caseInsensitive = false) (run more : List Token)
+    (lit : List UInt8) (h : litBytes run = some lit) (r : List UInt8) (hm : Matches o more r) :
+    Matches o (run ++ more) (lit ++ r) := by
+  have hf : foldByte false = id := funext fun b => by simp [foldByte]
+  induction run generalizing lit with
+  | nil =>
+    simp only [litBytes, Option.some.injEq] at h
+    subst h
+    exact hm
+  | cons t run ih =>
+    cases t with
+    | literal c =>
+      simp only [litBytes, Option.map_eq_some_iff] at h
+      obtain ⟨l', hl', rfl⟩ := h
+      rw [List.cons_append, matches_literal_cons_iff]
+      exact ⟨String.utf8EncodeChar c, l' ++ r, (List.append_assoc _ _ _), by simp [ho, hf], ih l' hl'⟩
+    | any => simp [litBytes] at h
+    | zeroOrMore => simp [litBytes] at h
+    | recursivePrefix => simp [litBytes] at h
+    | recursiveSuffix => simp [litBytes] at h
+    | recursiveZeroOrMore => simp [litBytes] at h
+    | «class» _ _ => simp [litBytes] at h
+    | alternates _ => simp [litBytes] at h
+
+
+/-- The tokens of an array whose last token is `*`: the array without it, then `*`. -/
+theorem toList_of_back_eq (rest : Array Token) (t : Token) (hz : rest.back? = some t) :
+    rest.toList = rest.pop.toList ++ [t] := by
+  rw [Array.toList_pop]
+  have : rest.toList.getLast? = some t := by simpa using hz
+  have hne : rest.toList ≠ [] := by intro h; simp [h] at this
+  have h3 := List.getLast?_eq_some_getLast hne
+  rw [this] at h3
+  have h4 : rest.toList.getLast hne = t := (Option.some.inj h3).symm
+  have h2 := List.dropLast_concat_getLast hne
+  rw [h4] at h2
+  exact h2.symm
+
+/-- The tokens of an array whose first token is `t`: `t`, then the array without it. -/
+theorem toList_of_first_eq (rest : Array Token) (t : Token) (hz : rest[0]? = some t) :
+    rest.toList = t :: (rest.extract 1 rest.size).toList := by
+  have hex : (rest.extract 1 rest.size).toList = rest.toList.drop 1 := by
+    simp only [Array.toList_extract, List.extract_eq_take_drop]
+    have : rest.size - 1 = (rest.toList.drop 1).length := by simp
+    rw [this, List.take_length]
+  rw [hex]
+  have h0 : rest[0]? = rest.toList[0]? := by simp
+  rw [h0] at hz
+  cases hl : rest.toList with
+  | nil => simp [hl] at hz
+  | cons a l => rw [hl] at hz; simp at hz; simp [hz]
+
+/-- `**/lit*` under `literal_separator`: the text after the last `/` starts with `lit`. -/
+theorem basePrefix_spec (g : Glob) (rest : Array Token) (lit : List UInt8) (h : g.basenameTokens = some rest)
+    (hz : rest.back? = some .zeroOrMore) (hl : litBytes rest.pop.toList = some lit)
+    (pre base : List UInt8) (hbase : (47 : UInt8) ∉ base) (hpre : pre = [] ∨ pre.getLast? = some 47) :
+    Matches g.opts g.tokens.toList (pre ++ base) ↔ lit <+: base := by
+  obtain ⟨-, hsf, ho⟩ := basenameTokens_tokens g rest h
+  rw [basenameTokens_spec g rest h pre base hbase hpre]
+  have hrest : rest.toList = rest.pop.toList ++ [.zeroOrMore] := toList_of_back_eq rest _ hz
+  have hls : g.opts.literalSeparator = true := by
+    apply hsf .zeroOrMore
+    rw [hrest]; simp
+  rw [hrest]
+  constructor
+  · intro hm
+    obtain ⟨r, hr, -⟩ := matches_run_append g.opts ho _ _ lit hl base hm
+    exact ⟨r, hr.symm⟩
+  · rintro ⟨t, rfl⟩
+    refine matches_run_append_of g.opts ho _ _ lit hl t ?_
+    have ht : (47 : UInt8) ∉ t := fun hm => hbase (List.mem_append_right _ hm)
+    have := Matches.zeroOrMore (o := g.opts) t [] [] (fun _ => ht) .nil
+    simpa using this
+
+/-- `**/*lit` under `literal_separator`: the text after the last `/` ends with `lit`. -/
+theorem baseSuffix_spec (g : Glob) (rest : Array Token) (lit : List UInt8) (h : g.basenameTokens = some rest)
+    (hz : rest[0]? = some .zeroOrMore) (hl : litBytes (rest.extract 1 rest.size).toList = some lit)
+    (pre base : List UInt8) (hbase : (47 : UInt8) ∉ base) (hpre : pre = [] ∨ pre.getLast? = some 47) :
+    Matches g.opts g.tokens.toList (pre ++ base) ↔ lit <:+ base := by
+  obtain ⟨-, hsf, ho⟩ := basenameTokens_tokens g rest h
+  rw [basenameTokens_spec g rest h pre base hbase hpre]
+  have hrest : rest.toList = .zeroOrMore :: (rest.extract 1 rest.size).toList := toList_of_first_eq rest _ hz
+  rw [hrest, matches_zeroOrMore_cons_iff]
+  constructor
+  · rintro ⟨w, r, hv, -, hm⟩
+    rw [(matches_literals_iff g.opts ho _ lit r hl).mp hm] at hv
+    exact ⟨w, hv.symm⟩
+  · rintro ⟨s, rfl⟩
+    have hs : (47 : UInt8) ∉ s := fun hm => hbase (List.mem_append_left _ hm)
+    exact ⟨s, lit, rfl, fun _ => hs, (matches_literals_iff g.opts ho _ lit lit hl).mpr rfl⟩
+
+/-- info: 'Leangrep.Globset.basenameTokens_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms basenameTokens_spec
+
+/-- info: 'Leangrep.Globset.basePrefix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms basePrefix_spec
+
+/-- info: 'Leangrep.Globset.baseSuffix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms baseSuffix_spec
 
 end Leangrep.Globset

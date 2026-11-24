@@ -370,7 +370,9 @@ def Glob.suffix (g : Glob) : Option (String × Bool) := do
 def Glob.basenameTokens (g : Glob) : Option (Array Token) := do
   guard !g.opts.caseInsensitive
   -- With nothing to gobble the parent portion, matching only the basename is not correct.
-  guard (g.tokens[0]? == some .recursivePrefix)
+  -- `matches`, not `==`: `Token`'s derived `==` is opaque (nested inductive), so no proof could
+  -- read the token off the guard (DECISIONS.md PR-16, A-26). Same meaning.
+  guard (g.tokens[0]? matches some Token.recursivePrefix)
   let rest := g.tokens.extract 1 g.tokens.size
   guard !rest.isEmpty
   for t in rest do
@@ -390,7 +392,7 @@ def Glob.basenameLiteral (g : Glob) : Option String := do
 glob matches a path exactly when the text after the path's last `/` starts with `lit`. -/
 def Glob.basenamePrefix (g : Glob) : Option String := do
   let rest ← g.basenameTokens
-  guard (rest.back? == some .zeroOrMore)
+  guard (rest.back? matches some Token.zeroOrMore) -- `matches`, not `==`: PR-16, A-26
   let lit ← literalString rest.pop
   if lit.isEmpty then none else some lit
 
@@ -398,7 +400,7 @@ def Glob.basenamePrefix (g : Glob) : Option String := do
 text after the path's last `/` ends with `lit`. -/
 def Glob.basenameSuffix (g : Glob) : Option String := do
   let rest ← g.basenameTokens
-  guard (rest[0]? == some .zeroOrMore)
+  guard (rest[0]? matches some Token.zeroOrMore) -- `matches`, not `==`: PR-16, A-26
   let lit ← literalString (rest.extract 1 rest.size)
   if lit.isEmpty then none else some lit
 
@@ -406,7 +408,7 @@ def Glob.basenameSuffix (g : Glob) : Option String := do
 the start of one of its components; this is necessary, not sufficient. -/
 def Glob.componentLiteral (g : Glob) : Option String := do
   guard !g.opts.caseInsensitive
-  guard (g.tokens[0]? == some .recursivePrefix)
+  guard (g.tokens[0]? matches some Token.recursivePrefix) -- `matches`, not `==`: PR-16, A-26
   let run := (g.tokens.extract 1 g.tokens.size).takeWhile fun t =>
     match t with
     | .literal _ => true
