@@ -133,8 +133,11 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   `Scan` record and the search progress are allocated for each search; (3) globset builds its regexes with
   `hybrid := false` because it searches one path on a new cache (22.9 s against 3.0 s on
   `walk_ignore_rules`); a cache per glob would turn it back on (an `Api` proposal); (4) the PikeVM's
-  fixed cost per search is about 1 µs even for a two-byte span. Marker: `Meta/Strategy.lean` (`Core`) and
-  `Globset/Glob.lean` (`newRegex`).
+  fixed cost per search is about 1 µs even for a two-byte span. Session 183 (P13.32): the scan loop
+  (`scanFwd` with its two lookups, 37 to 55% of these cases' samples) became `scanFwdFast`, which reads the
+  two tables itself, and `fwdLoop` calls it: `tree_unicode_greek` 114 to 78 ms, `tree_no_literal` 167 to
+  131, `one_no_literal` 139 to 104. `scanRev` has the same shape and is not changed. Marker:
+  `Meta/Strategy.lean` (`Core`) and `Globset/Glob.lean` (`newRegex`).
 
 - **Byte-at-a-time memchr (P1.1, P12.7).** `Memchr.lean`'s six byte searches are one-byte
   `USize` loops with no SIMD or word-at-a-time tricks; memmem's packed-pair prefilter and
@@ -10477,3 +10480,51 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: none. PLAN.md: P13.31 `[x]`.
 - Next: P13.32 (port change with a gate; independent). P13.26 and P13.27 wait for Q-27, P13.12 for Q-21, P13.18b to P13.20 for Q-26.
   Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
+
+## Session 183: P13.32 The lazy DFA's scan loop: `scanFwd` total, `scanFwdFast`, `fwdLoop` calls it (the port change)
+
+- **Step 1, definitions only.** In `Leangrep/RegexAutomata/Hybrid/Search.lean` the `partial def scanFwd` became the printed total `def`
+  (`termination_by stop - pos`, `decreasing_by omega`) and the printed `scanFwdFast` followed it (both with their doc comments); the module
+  header's `scanFwd`/`scanRev` bullet got the printed sentence. `fwdLoop` untouched; `lake build` 429 jobs.
+- **Run first (rule 3).** The printed `scanFwdChecks` was pasted into `Tests/AutomataMetaHybrid.lean` before `def run` (byte-identical to the
+  scratch copy of session 180) and added as the last line of `run`. `lake test -- automata-meta` printed `[scanFwdFast] 120 regexes of 122
+  tries, 26904 comparisons (24161 stopped, 12436 of them at an unknown transition, 2743 ran to the end, 970 that followed more than one
+  transition)` and `automata-meta: 677 passed, 0 failed, 0 skipped` (670 + 7 checks). Both are the ones PLAN.md quotes.
+- **Proved** (`LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, new, the whole printed file pasted by script; `import
+  LeangrepProofs.RegexAutomata.Hybrid.Search` added to `LeangrepProofs.lean`): `scanFwdFast_eq` (helper `scanFwdFast_eq_aux`); compiled
+  unchanged, no repair. The guard as Lean printed (no `guard_msgs` mismatch): `[propext, Classical.choice, Quot.sound]`. `lake build` is
+  now 430 jobs.
+- **The call.** `fwdLoop` now reads `let cache ← get` / `let scan := scanFwdFast dfa.classes.classes cache.trans hay input.end «at» sid`.
+- **The four commands (after the call):** `lake build`: `Build completed successfully (430 jobs).` (the known `hj` warning only).
+  `lake test`: 74 summary lines, summed 732,324 passed, 0 failed, 25,968 skipped (732,317 before, plus 7); `automata-meta: 677 passed,
+  0 failed, 0 skipped`. `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`.
+  `scripts/lint.sh`: `lint: ok`.
+- **Benchmark gate (rule 7).** Base `leangrep-b8e74b6` (= `.lake/build/bin/leangrep` at `78f4805`), sha256
+  `69fbcfc9972190a19a2e350c1098c44257350a6601bf1df866ffc549abe16e98`; new (`78f4805` plus these edits), sha256
+  `21aa7095831ba2090cb229c1d7e018dbe2ddcd8162e473558d4bfbc7453edb2b`. `scripts/bench.sh -n 5 -t 300` on the eleven named cases (the prefixes
+  select `one_only_matching_count`, `start_unicode_casei`, `one_dense_captures` too), base then new, serially, nothing else of mine running.
+  `uptime` before base: `04:21:31 up 4 days, 7:49, 1 user, load average: 1,36, 1,27, 1,17`; before new: `04:21:48 ... load average:
+  1,42, 1,28, 1,18`. Best of five, ms of leangrep, every case `ok` in both:
+
+  | case | base | new | change |
+  |---|---|---|---|
+  | tree_unicode_greek | 114 | 78 | -31.6% |
+  | tree_no_literal | 167 | 131 | -21.6% |
+  | one_no_literal | 139 | 104 | -25.2% |
+  | tree_unicode_word | 54 | 54 | 0% |
+  | one_surrounding_words | 34 | 33 | -2.9% |
+  | one_dense | 39 | 39 | 0% |
+  | one_every_line | 710 | 690 | -2.8% |
+  | one_only_matching | 57 | 56 | -1.8% |
+  | one_only_matching_count | 26 | 25 | -3.8% |
+  | one_multiline | 23 | 23 | 0% |
+  | start_unicode | 57 | 58 | +1.8% |
+  | start_unicode_casei | 58 | 58 | 0% |
+  | one_dense_captures | 166 | 163 | -1.8% |
+  | one_unicode_boundary | 700 | 663 | -5.3% |
+
+  Verdict: the three first are 31.6%, 21.6% and 25.2% faster (at least 10% needed); the worst of the others is `start_unicode` at +1.8%
+  (at most 8% allowed), so no paired batches were needed. Close to session 180's table (-31.6, -21.0, -25.4).
+- Stubs: none. Performance notes: the "No selective literal" entry now says what the scan loop cost and what inlining its two lookups
+  gained. PLAN.md: P13.32 `[x]`. PORT_MAP.md: the `hybrid/search.rs` row says `scanFwd` is total and `fwdLoop` calls `scanFwdFast`.
+- Next: P13.26 and P13.27 wait for Q-27, P13.12 for Q-21, P13.18b to P13.20 for Q-26. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.

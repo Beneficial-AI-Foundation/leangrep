@@ -737,6 +737,63 @@ def randomPairs : TestM Unit := do
     check s!"automata-meta/hybrid-pairs/covers {k}: {n}, at least {floor}" (n ≥ floor)
   checkEq "automata-meta/hybrid-pairs/capacity 0 has no engine for the regexes that have one" zeroNoEngine lazyPairs
 
+/-- PLAN.md P13.32 (run first): `Search.scanFwdFast`, which reads the two tables directly, gives the
+result of `Search.scanFwd`, which calls `DFA.nextStateUntagged` and `ByteClasses.get`: on the forward
+lazy DFA of random regexes and the cache real searches left (so that the table holds known transitions,
+unknown ones and tagged ones), for every state the cache holds, from every position of the haystack,
+with `stop` at the end and at the middle. (Both read out of bounds with a panic, `stop` past the haystack
+or a state past the table, so the check stays within them: a call from `fwdLoop` always does.) -/
+def scanFwdChecks : TestM Unit := do
+  let same (a b : Hybrid.Search.Scan) : Bool :=
+    a.pos == b.pos && a.prev == b.prev && a.next == b.next && a.stopped == b.stopped
+  let mut g : Rng := { state := 0x5CA7F0D }
+  let mut sets := 0
+  let mut tries := 0
+  let mut comps := 0
+  let mut stoppedN := 0
+  let mut ranOut := 0
+  let mut longRuns := 0
+  let mut unknownN := 0
+  let mut diffs := 0
+  while sets < 120 && tries < 5000 do
+    tries := tries + 1
+    let (np, g1) := g.below 3
+    g := g1
+    let mut pats := #[]
+    for _ in [0:np + 1] do
+      let (p, g') := genPattern g
+      pats := pats.push p
+      g := g'
+    let (hay, g') := genHaystack g
+    g := g'
+    let .ok re := Regex.newMany pats | continue
+    let some h := hybridOf re | continue
+    let (_, c1) := search re (Input.new hay) re.createCache
+    let (_, c2) := isMatch re (Input.new hay) c1
+    let some hc := c2.hybrid | continue
+    let dfa := h.forward
+    let cache := hc.forward
+    sets := sets + 1
+    let stride := 1 <<< dfa.stride2
+    for i in [0:cache.states.size] do
+      let sid := Hybrid.LazyStateID.newUnchecked (i * stride)
+      for pos in [0:hay.size + 1] do
+        for stop in [hay.size, (pos + hay.size) / 2] do
+          let a := Hybrid.Search.scanFwd dfa cache hay stop pos sid
+          let b := Hybrid.Search.scanFwdFast dfa.classes.classes cache.trans hay stop pos sid
+          comps := comps + 1
+          if a.stopped then stoppedN := stoppedN + 1 else ranOut := ranOut + 1
+          if a.pos > pos + 1 then longRuns := longRuns + 1
+          if a.stopped && a.next.isUnknown then unknownN := unknownN + 1
+          if !same a b then
+            diffs := diffs + 1
+            fail "automata-meta/scanFwdFast" s!"{pats} on {repr hay.data}: sid {repr sid} pos {pos} stop {stop}"
+  IO.println s!"  [scanFwdFast] {sets} regexes of {tries} tries, {comps} comparisons ({stoppedN} stopped, {unknownN} of them at an unknown transition, {ranOut} ran to the end, {longRuns} that followed more than one transition)"
+  checkEq "automata-meta/scanFwdFast/differences" diffs 0
+  for (k, n, floor) in [("regexes", sets, 100), ("comparisons", comps, 10000), ("stopped scans", stoppedN, 1000), ("scans stopped at an unknown transition", unknownN, 100),
+      ("scans that ran to the end", ranOut, 1000), ("long runs", longRuns, 500)] do
+    check s!"automata-meta/scanFwdFast/covers {k}: {n}, at least {floor}" (n ≥ floor)
+
 def run : TestM Unit := do
   buildTests
   capacityTests
@@ -746,5 +803,6 @@ def run : TestM Unit := do
   halfTests
   captureTests
   randomPairs
+  scanFwdChecks
 
 end Tests.AutomataMetaHybrid

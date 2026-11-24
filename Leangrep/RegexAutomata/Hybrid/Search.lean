@@ -17,7 +17,9 @@ Deliberate differences from Rust:
   unrolled loop found unknown) and so does the port, immediately before each call of
   `DFA.nextState` and nowhere else; `search_start` and `search_finish` are where Rust has
   them (none on a path that returns an error, and none when a prefilter finds nothing before
-  the search begins).
+  the search begins). `fwdLoop` calls `scanFwdFast`, the same loop as `scanFwd` with the two
+  lookups it makes (`DFA.nextStateUntagged`, `ByteClasses.get`) written out, which is faster;
+  `scanFwd` stays as its specification, total, and `LeangrepProofs` proves them equal (P13.32).
 - The searches run in `LazyM MatchError` (`ExceptT MatchError (StateM Cache)`): a give-up or
   a quit returns the cache the search built, as Rust's `&mut Cache` does (D-031).
 - `earliest` is a run-time argument (Rust passes a constant to get two copies of the loop).
@@ -112,13 +114,31 @@ structure Scan where
 
 /-- Follow the table forward from `pos` while the state is untagged and its transition is
 known: the part of `find_fwd_imp`'s unrolled loop that needs no write to the cache. -/
-partial def scanFwd (dfa : DFA) (cache : @& Cache) (hay : @& ByteArray) (stop : Nat)
+def scanFwd (dfa : DFA) (cache : @& Cache) (hay : @& ByteArray) (stop : Nat)
     (pos : Nat) (sid : LazyStateID) : Scan :=
   if pos < stop then
     let nxt := dfa.nextStateUntagged cache sid hay[pos]!
     if nxt.isTagged then { pos, prev := sid, next := nxt, stopped := true }
     else scanFwd dfa cache hay stop (pos + 1) nxt
   else { pos, prev := sid, next := sid, stopped := false }
+termination_by stop - pos
+decreasing_by omega
+
+/-- `scanFwd` with the two lookups it makes written out: `DFA.nextStateUntagged` is
+`cache.trans[sid.asUsizeUnchecked + (dfa.classes.get byte).toNat]!`, `ByteClasses.get` is
+`classes[byte.toNat]!` and `LazyStateID.isTagged` is `val.toNat > MAX`. It takes the two tables, not the
+`DFA` and the `Cache`, so that the loop's only calls are the three array reads. Equal to `scanFwd`
+(`LeangrepProofs/RegexAutomata/Hybrid/Search.lean`, `scanFwdFast_eq`); the lookups, not inlined, were 37 to
+55% of the lazy DFA's cases (PLAN.md P13.32). -/
+def scanFwdFast (classes : @& ByteArray) (trans : @& Array LazyStateID) (hay : @& ByteArray)
+    (stop : Nat) (pos : Nat) (sid : LazyStateID) : Scan :=
+  if pos < stop then
+    let nxt := trans[sid.val.toNat + (classes[hay[pos]!.toNat]!).toNat]!
+    if nxt.val.toNat > LazyStateID.MAX then { pos, prev := sid, next := nxt, stopped := true }
+    else scanFwdFast classes trans hay stop (pos + 1) nxt
+  else { pos, prev := sid, next := sid, stopped := false }
+termination_by stop - pos
+decreasing_by omega
 
 /-- `scanFwd`, backward from `pos` down to `lo`. -/
 partial def scanRev (dfa : DFA) (cache : @& Cache) (hay : @& ByteArray) (lo : Nat)
@@ -149,7 +169,8 @@ partial def fwdLoop (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (e
       let sid ← step dfa sid hay[«at»]! «at»
       fwdAfter dfa input pre earliest universalStart «at» sid mat
     else
-      let scan := scanFwd dfa (← get) hay input.end «at» sid
+      let cache ← get
+      let scan := scanFwdFast dfa.classes.classes cache.trans hay input.end «at» sid
       if !scan.stopped then
         fwdFinish dfa input scan.next mat
       else if scan.next.isUnknown then

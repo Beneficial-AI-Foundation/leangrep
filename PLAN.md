@@ -8156,7 +8156,7 @@ which P13.30 and P13.31 use.
 - Done when: `Core.searchSlots_eq_nofail` is in `Strategy.lean` as printed with its guard; `lake test -- automata-meta`
   prints the line above; the four commands pass; the binary's sha256 is unchanged.
 
-### P13.32 `[ ]` The lazy DFA's scan loop: `scanFwd` total, and the form `fwdLoop` calls, proved equal (the port change)
+### P13.32 `[x]` The lazy DFA's scan loop: `scanFwd` total, and the form `fwdLoop` calls, proved equal (the port change)
 - Depends on: P13.2 (the library). Independent of P13.14, P13.30 and P13.31: it touches `Hybrid/Search.lean`, the suite
   `Tests/AutomataMetaHybrid.lean` and a new proof module.
 - `Hybrid.Search.scanFwd` (`Leangrep/RegexAutomata/Hybrid/Search.lean`, `partial`) follows the lazy DFA's table
