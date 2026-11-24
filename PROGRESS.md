@@ -10226,3 +10226,22 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   PORT_MAP.md: no row changes (no port code).
 - Next: **P13.22** (directly after P13.13, needs only P13.13), then P13.23 to P13.25; P13.28 and P13.29 are also unblocked. Waiting on the user:
   **Q-26** (P13.18b, P13.19, P13.20), **Q-27** (P13.26, P13.27), **Q-21** (P13.12).
+
+## Session 174: P13.22 `.memchr2` and `.memchr3`: `find` is the exact span
+
+- **Run first (rule 3):** `lake test -- automata-prefilter` printed `contracts/memchr2` (`find_exact` 641,600 comparisons, 2,590 with the right
+  side true, 0 mismatches; `find_sound_skip` 4,599, 123,721 vacuous, 0 mismatches) and `contracts/memchr3` (653,440, 3,230, 0; 7,079, 188,953,
+  0), `automata-prefilter: 82342 passed, 0 failed, 0 skipped`: the counts PLAN.md quotes.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, statements pasted from PLAN.md; guards as Lean printed, each
+  `[propext, Classical.choice, Quot.sound]`): `Choice.find_memchr2_exact`, `Choice.find_memchr3_exact`. Helpers: `Choice.new_eq_memchr2`,
+  `Choice.new_eq_memchr3` (public: size 2 or 3, every needle one byte, the bytes), and `private` `memchr2New_eq`, `memchr3New_eq`, and the
+  `..._ne2`/`..._ne3` lemmas (an earlier or later alternative never gives the constructor). `Choice.new` is a five-way `<|>` chain: the proof
+  cases on each alternative in order (`cases h : memchrNew needles`, then `memchr2New`, then `memchr3New`). Equal bytes: the proof tests
+  `hay[i]! = b1` first, so a byte equal to `b1` gives `id = 0` (and `id = 1` is reached only with `hay[i]! ≠ b1`, where the last conjunct
+  is the contradiction with `needles[0]!`'s byte); `.memchr3` is the same with a third case. Module doc comment updated.
+- **The four commands:** `lake build`: `Build completed successfully (428 jobs).` (known `hj` warning only). `lake test`: 74 suite lines, summed
+  732,292 passed, 0 failed, 25,968 skipped (unchanged); `automata-prefilter: 82342 passed, 0 failed, 0 skipped`. `scripts/difftest.sh`:
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`. Binary sha256 unchanged
+  (`11adc654a6f7fa391c9f3a51c281f482826c038609ff1a5a622e4840439b495e`); nothing under `Leangrep/` changed, so no benchmark.
+- Stubs: none. Performance notes: unchanged. PLAN.md: P13.22 `[x]`. PORT_MAP.md: no change (no port code).
+- Next: **P13.23** (`.byteSet`), then P13.24, P13.25; P13.28 and P13.29 are also unblocked. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.

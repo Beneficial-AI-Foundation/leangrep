@@ -7188,7 +7188,7 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
   theorems, P13.26 and P13.27, wait for the answer; every other new task does not). The printed statements above are
   unchanged. Evidence, not a dependency: `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.13/`.
 
-### P13.22 `[ ]` `.memchr2` and `.memchr3`: `find` is the exact span
+### P13.22 `[x]` `.memchr2` and `.memchr3`: `find` is the exact span
 - Depends on: P13.13 (its module `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, `OccursIn`, and
   `Choice.new_eq_memchr` with `Choice.find_memchr_exact`, which this task copies and extends).
 - Written in session 173 (P13.13). The statements are `find_exact` of P13.13 with the choice restricted to
