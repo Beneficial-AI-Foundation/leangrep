@@ -7318,7 +7318,7 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
 - Done when: `Choice.find_rabinKarp_exact` is proved as printed, with its axiom guard; the four commands pass;
   nothing under `Leangrep/` changes. If step 4 does not fit a session, split (rule 7) at step 3.
 
-### P13.25 `[ ]` `.memmem`: `find` is the exact span, relative to the Two-Way hypothesis
+### P13.25 `[x]` `.memmem`: `find` is the exact span, relative to the Two-Way hypothesis
 - Depends on: P13.13.
 - `.memmem finder` runs `finder.find hay span.start span.end`, Two-Way with the packed-pair prefilter, whose
   correctness is not proved (PLAN.md "What the phase does not plan"). `memmem.findNaive` is its oracle and is a

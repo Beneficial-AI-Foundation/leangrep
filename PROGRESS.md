@@ -10284,3 +10284,24 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   (`11adc654a6f7fa391c9f3a51c281f482826c038609ff1a5a622e4840439b495e`); nothing under `Leangrep/` changed, so no benchmark.
 - Stubs: none. Performance notes: unchanged. PLAN.md: P13.24 `[x]`. PORT_MAP.md: no change (no port code).
 - Next: **P13.25** (`.memmem`), P13.28 and P13.29 are unblocked. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
+
+## Session 177: P13.25 `.memmem`: `find` is the exact span, relative to the Two-Way hypothesis
+
+- **Run first (rule 3):** `lake test -- automata-prefilter` printed `contracts/memmem` (300 needle sets; `find_exact` 652,560 comparisons, 888 with the
+  right side true, 0 mismatches; `find_sound_skip` 1,236, 64,020 vacuous, 0 mismatches; Two-Way hypothesis (`Finder.find = findNaive`) 94,648
+  comparisons, 0 mismatches), `automata-prefilter: 82342 passed, 0 failed, 0 skipped`: the counts PLAN.md quotes.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, statement pasted from PLAN.md; guard as Lean printed,
+  `[propext, Classical.choice, Quot.sound]`): `Choice.find_memmem_exact`, relative to the hypothesis `hTW` (`finder.find = findNaive`, for every haystack
+  and range; run, not proved). No `hsz`. Helpers: `go_succ` and `go_zero` (the two printed `rfl` lemmas; they compiled as printed, with the names
+  `Memchr.memmem.findNaive.go` written out since the file has no `open Leangrep.Memchr`), `findNaive_go_eq_some_iff` (induction on `k ≤ last + 1`: `go` is
+  `some i` exactly when the needle occurs at `i` in `[last + 1 - k, last]` and at no earlier `j` of it; `nat_all_eq_true` turns the `all` into a `∀`),
+  `findNaive_eq_some_iff` (the clamp: `min start (min stop hay.size) ≤ i`, `i + needle.size ≤ min stop hay.size`, occurs, no earlier occurrence), and
+  `Choice.new_eq_memmem` (public: one needle, not empty, `finder = Finder.new needles[0]!`; the earlier and later alternatives never give `.memmem`,
+  private `..._ne_mm` lemmas, as P13.22). In the theorem the id is 0; with the needle at least one byte, `min start (min stop hay.size) ≤ i` is
+  `span.start ≤ i` by `omega`. The lemmas sit in `Prefilter.lean`, not a new `Memchr/Memmem.lean`; no change to `Basic.lean`. Module doc comment updated.
+- **The four commands:** `lake build`: `Build completed successfully (428 jobs).` (known `hj` warning only). `lake test`: 74 suite lines, summed
+  732,292 passed, 0 failed, 25,968 skipped (unchanged); `automata-prefilter: 82342 passed, 0 failed, 0 skipped`. `scripts/difftest.sh`:
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`. Binary sha256 unchanged
+  (`11adc654a6f7fa391c9f3a51c281f482826c038609ff1a5a622e4840439b495e`); nothing under `Leangrep/` changed, so no benchmark.
+- Stubs: none. Performance notes: unchanged. PLAN.md: P13.25 `[x]`. PORT_MAP.md: no change (no port code).
+- Next: P13.26 and P13.27 (the assembled theorems) wait for Q-27; P13.28 and P13.29 are unblocked. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.

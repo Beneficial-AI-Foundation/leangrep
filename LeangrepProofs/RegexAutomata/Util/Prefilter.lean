@@ -27,9 +27,15 @@ P13.24 adds `Choice.find_rabinKarp_exact` for `.rabinKarp rk skip` (a bounded nu
 by `RabinKarp.new`). `find` is `findAtSkip` (when the skip table exists) or `findAt`; `findAtSkip_eq` (P13.7) makes
 both `findAt`, and `findAt_spec` (P13.4) is `IsLeftmostFirst`, whose six fields are the six conjuncts. No `hsz`.
 
+P13.25 adds `Choice.find_memmem_exact` for `.memmem finder` (one needle of two or more bytes, Two-Way behind the
+packed-pair prefilter). Two-Way is not proved: the theorem takes `hTW`, `finder.find = findNaive` for every haystack and
+range (run by the suite: 94,648 comparisons, 0 mismatches), and proves everything else: `findNaive_eq_some_iff` (the
+naive search is the leftmost occurrence in the clamped range, from the `rfl` lemmas `go_succ` and `go_zero` and an
+induction on the loop), then the id is 0. No `hsz`.
+
 Main theorems: `Choice.find_memchr_exact`, `Choice.find_memchr2_exact`, `Choice.find_memchr3_exact`,
-`Choice.find_byteSet_exact`, `Choice.find_rabinKarp_exact`.
-Helpers: `Choice.new_eq_rabinKarp`, `Choice.find_rabinKarp_eq_some_iff`, `byteSetFind_eq_some_iff`, `Choice.new_eq_byteSet`, `Choice.new_eq_memchr`, `Choice.new_eq_memchr2`, `Choice.new_eq_memchr3` (what `Choice.new`
+`Choice.find_byteSet_exact`, `Choice.find_rabinKarp_exact`, `Choice.find_memmem_exact` (relative to `hTW`).
+Helpers: `findNaive_eq_some_iff`, `findNaive_go_eq_some_iff`, `go_succ`, `go_zero`, `Choice.new_eq_memmem`, `Choice.new_eq_rabinKarp`, `Choice.find_rabinKarp_eq_some_iff`, `byteSetFind_eq_some_iff`, `Choice.new_eq_byteSet`, `Choice.new_eq_memchr`, `Choice.new_eq_memchr2`, `Choice.new_eq_memchr3` (what `Choice.new`
 returning that constructor says of the needles) and `occursIn_single` (`OccursIn` for a one-byte needle).
 -/
 
@@ -884,5 +890,230 @@ theorem Choice.find_rabinKarp_exact (kind : MatchKind) (needles : Array ByteArra
 /-- info: 'Leangrep.RegexAutomata.Util.Choice.find_rabinKarp_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Choice.find_rabinKarp_exact
+
+
+/-- One step of `findNaive`'s loop: by `rfl` (`matchesAt` is `private`, `rfl` sees through it). -/
+theorem go_succ (hay needle : ByteArray) (last k : Nat) :
+    Memchr.memmem.findNaive.go hay needle last (k + 1) =
+      (if (needle.size.all fun j _ => hay[last + 1 - (k + 1) + j]! == needle[j]!) = true
+        then some (last + 1 - (k + 1)) else Memchr.memmem.findNaive.go hay needle last k) := by
+  rfl
+
+/-- The loop ends with `none`. -/
+theorem go_zero (hay needle : ByteArray) (last : Nat) :
+    Memchr.memmem.findNaive.go hay needle last 0 = none := rfl
+
+/-- `findNaive`'s loop `go hay needle last k` tries `last + 1 - k, ..., last` in order: it returns `some i`
+exactly when the needle occurs at `i` in that range and at no earlier `j` of it. -/
+theorem findNaive_go_eq_some_iff (hay needle : ByteArray) (last : Nat) :
+    ∀ (k i : Nat), k ≤ last + 1 →
+      (Memchr.memmem.findNaive.go hay needle last k = some i ↔
+        last + 1 - k ≤ i ∧ i ≤ last ∧ (∀ j, j < needle.size → hay[i + j]! = needle[j]!) ∧
+          ∀ j, last + 1 - k ≤ j → j < i → ¬ ∀ l, l < needle.size → hay[j + l]! = needle[l]!) := by
+  intro k
+  induction k with
+  | zero => intro i _; rw [go_zero]; simp; omega
+  | succ k ih =>
+    intro i hk
+    rw [go_succ]
+    have hall : ∀ q, ((needle.size.all fun j _ => hay[q + j]! == needle[j]!) = true ↔
+        ∀ j, j < needle.size → hay[q + j]! = needle[j]!) := by
+      intro q
+      rw [Leangrep.Proofs.nat_all_eq_true]
+      simp
+    by_cases h0 : ∀ j, j < needle.size → hay[last + 1 - (k + 1) + j]! = needle[j]!
+    · simp only [(hall _).2 h0, ↓reduceIte]
+      simp only [Option.some.injEq]
+      constructor
+      · rintro rfl
+        exact ⟨Nat.le_refl _, by omega, h0, fun j hj1 hj2 => by omega⟩
+      · rintro ⟨h1, h2, h3, h4⟩
+        by_cases hi : i = last + 1 - (k + 1)
+        · exact hi.symm
+        · exact absurd h0 (h4 _ (Nat.le_refl _) (by omega))
+    · simp only [show ¬ ((needle.size.all fun j _ => hay[last + 1 - (k + 1) + j]! == needle[j]!) = true) from fun h => h0 ((hall _).1 h), Bool.false_eq_true, ↓reduceIte]
+      rw [ih i (by omega)]
+      constructor
+      · rintro ⟨h1, h2, h3, h4⟩
+        refine ⟨by omega, h2, h3, fun j hj1 hj2 => ?_⟩
+        by_cases hj : j = last + 1 - (k + 1)
+        · subst hj; exact h0
+        · exact h4 j (by omega) hj2
+      · rintro ⟨h1, h2, h3, h4⟩
+        have : i ≠ last + 1 - (k + 1) := by
+          rintro rfl; exact h0 h3
+        exact ⟨by omega, h2, h3, fun j hj1 hj2 => h4 j (by omega) hj2⟩
+
+/-- `findNaive` is `some i` exactly when the needle occurs at `i` inside the clamped range and not earlier
+from its start. -/
+theorem findNaive_eq_some_iff (hay needle : ByteArray) (start stop i : Nat) :
+    Memchr.memmem.findNaive hay needle start stop = some i ↔
+      min start (min stop hay.size) ≤ i ∧ i + needle.size ≤ min stop hay.size ∧
+        (∀ j, j < needle.size → hay[i + j]! = needle[j]!) ∧
+        ∀ j, min start (min stop hay.size) ≤ j → j < i →
+          ¬ ∀ l, l < needle.size → hay[j + l]! = needle[l]! := by
+  have hcl : Memchr.clamp hay start stop = (min start (min stop hay.size), min stop hay.size) := rfl
+  unfold Memchr.memmem.findNaive
+  rw [hcl]
+  dsimp only
+  by_cases hlt : min stop hay.size - min start (min stop hay.size) < needle.size
+  · simp only [hlt, ↓reduceIte]
+    simp only [reduceCtorEq, false_iff]
+    rintro ⟨h1, h2, -⟩
+    omega
+  · simp only [hlt, ↓reduceIte]
+    rw [findNaive_go_eq_some_iff _ _ _ _ _ (by omega)]
+    have e : min stop hay.size - needle.size + 1 - (min stop hay.size - needle.size + 1 - min start (min stop hay.size))
+        = min start (min stop hay.size) := by omega
+    rw [e]
+    constructor
+    · rintro ⟨h1, h2, h3, h4⟩
+      exact ⟨h1, by omega, h3, h4⟩
+    · rintro ⟨h1, h2, h3, h4⟩
+      exact ⟨h1, by omega, h3, h4⟩
+
+
+private theorem memchrNew_ne_mm (needles : Array ByteArray) (finder : Memchr.memmem.Finder) :
+    Prefilter.Choice.memchrNew needles ≠ some (.memmem finder) := by
+  unfold Prefilter.Choice.memchrNew
+  by_cases hg : (needles.size == 1 && needles[0]!.size == 1) = true <;> simp [guard, hg, failure_none]
+
+private theorem memchr2New_ne_mm (needles : Array ByteArray) (finder : Memchr.memmem.Finder) :
+    Prefilter.Choice.memchr2New needles ≠ some (.memmem finder) := by
+  unfold Prefilter.Choice.memchr2New
+  by_cases hg : (needles.size == 2 && needles.all (·.size == 1)) = true <;> simp [guard, hg, failure_none]
+
+private theorem memchr3New_ne_mm (needles : Array ByteArray) (finder : Memchr.memmem.Finder) :
+    Prefilter.Choice.memchr3New needles ≠ some (.memmem finder) := by
+  unfold Prefilter.Choice.memchr3New
+  by_cases hg : (needles.size == 3 && needles.all (·.size == 1)) = true <;> simp [guard, hg, failure_none]
+
+private theorem byteSetNew_ne_mm (needles : Array ByteArray) (finder : Memchr.memmem.Finder) :
+    Prefilter.Choice.byteSetNew needles ≠ some (.memmem finder) := by
+  unfold Prefilter.Choice.byteSetNew
+  by_cases hg : (needles.all (·.size == 1)) = true <;> simp [guard, hg, failure_none]
+
+private theorem rabinKarpNew_ne_mm (needles : Array ByteArray) (finder : Memchr.memmem.Finder) :
+    Prefilter.Choice.rabinKarpNew needles ≠ some (.memmem finder) := by
+  unfold Prefilter.Choice.rabinKarpNew
+  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+
+private theorem memmemNew_eq (needles : Array ByteArray) (finder : Memchr.memmem.Finder)
+    (h : Prefilter.Choice.memmemNew needles = some (.memmem finder)) :
+    needles.size = 1 ∧ finder = Memchr.memmem.Finder.new needles[0]! := by
+  unfold Prefilter.Choice.memmemNew at h
+  by_cases hg : (needles.size == 1) = true
+  · simp [guard, hg] at h
+    simp only [beq_iff_eq] at hg
+    exact ⟨hg, h.symm⟩
+  · simp [guard, hg, failure_none] at h
+
+/-- `Choice.new` returns `.memmem finder` only for one needle, not empty, and then `finder` is `Finder.new` of it. -/
+theorem Choice.new_eq_memmem (kind : MatchKind) (needles : Array ByteArray) (finder : Memchr.memmem.Finder)
+    (hc : Prefilter.Choice.new kind needles = some (.memmem finder)) :
+    needles.size = 1 ∧ 0 < needles[0]!.size ∧ finder = Memchr.memmem.Finder.new needles[0]! := by
+  unfold Prefilter.Choice.new at hc
+  split at hc
+  · exact absurd hc (by simp)
+  · rename_i hne
+    have key : needles.size = 1 ∧ finder = Memchr.memmem.Finder.new needles[0]! := by
+      cases h1 : Prefilter.Choice.memchrNew needles with
+      | some x =>
+        rw [h1] at hc
+        simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.some_or, Option.some.injEq] at hc
+        rw [hc] at h1
+        exact absurd h1 (memchrNew_ne_mm needles finder)
+      | none =>
+        rw [h1] at hc
+        cases h2 : Prefilter.Choice.memchr2New needles with
+        | some x =>
+          rw [h2] at hc
+          simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
+            Option.some.injEq] at hc
+          rw [hc] at h2
+          exact absurd h2 (memchr2New_ne_mm needles finder)
+        | none =>
+          rw [h2] at hc
+          cases h3 : Prefilter.Choice.memchr3New needles with
+          | some x =>
+            rw [h3] at hc
+            simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
+              Option.some.injEq] at hc
+            rw [hc] at h3
+            exact absurd h3 (memchr3New_ne_mm needles finder)
+          | none =>
+            rw [h3] at hc
+            cases h4 : Prefilter.Choice.memmemNew needles with
+            | some x =>
+              rw [h4] at hc
+              simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
+                Option.some.injEq] at hc
+              rw [hc] at h4
+              exact memmemNew_eq needles finder h4
+            | none =>
+              rw [h4] at hc
+              cases h5 : Prefilter.Choice.byteSetNew needles with
+              | some x =>
+                rw [h5] at hc
+                simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
+                  Option.some.injEq] at hc
+                rw [hc] at h5
+                exact absurd h5 (byteSetNew_ne_mm needles finder)
+              | none =>
+                rw [h5] at hc
+                simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or] at hc
+                exact absurd hc (rabinKarpNew_ne_mm needles finder)
+    refine ⟨key.1, ?_, key.2⟩
+    have h0 : 0 < needles.size := by omega
+    have hany : ¬ (needles.isEmpty || needles.any (·.isEmpty)) = true := hne
+    simp only [Bool.or_eq_true, not_or, Array.any_eq_true, not_exists, Bool.not_eq_true] at hany
+    have := hany.2 0 h0
+    rw [getElem!_pos needles 0 h0]
+    simp only [ByteArray.isEmpty, beq_eq_false_iff_ne] at this
+    omega
+
+/-- `Choice.find_exact` (PLAN.md P13.13, not proved in general yet: P13.26) for the `.memmem` prefilter, which `Choice.new` builds
+for one needle that no one-byte alternative took. As `find_memchr_exact`, `hb : c = .memmem finder` restricts the choice.
+`hTW` is the Two-Way hypothesis: `finder.find` is the naive search `findNaive`, for every haystack and range. It is not
+proved (PLAN.md "What the phase does not plan"); the suite `automata-prefilter` runs it (94,648 comparisons, 0 mismatches). -/
+theorem Choice.find_memmem_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+    (hc : Prefilter.Choice.new kind needles = some c) (finder : Memchr.memmem.Finder)
+    (hb : c = .memmem finder)
+    (hTW : ∀ (h : ByteArray) (start stop : Nat),
+      finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
+    (hay : ByteArray) (span sp : Span) :
+    c.find hay span = some sp ↔
+      ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+        sp.end = sp.start + needles[id]!.size ∧
+        (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+        (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by
+  subst hb
+  obtain ⟨hs, hne, hf⟩ := Choice.new_eq_memmem kind needles finder hc
+  have hneedle : finder.needle = needles[0]! := by rw [hf]; rfl
+  simp only [Prefilter.Choice.find]
+  rw [hTW, hneedle, Option.map_eq_some_iff]
+  have hfind := findNaive_eq_some_iff hay needles[0]! span.start span.end
+  constructor
+  · rintro ⟨a, ha, rfl⟩
+    obtain ⟨g1, g2, g3, g4⟩ := (hfind a).1 ha
+    dsimp only
+    refine ⟨0, by omega, ⟨by omega, g2, g3⟩, rfl, ?_, fun id' h => absurd h (by omega)⟩
+    rintro p id' hp hid' ⟨o1, o2, o3⟩
+    have : id' = 0 := by omega
+    subst this
+    exact g4 p (by omega) hp o3
+  · rintro ⟨id, hid, ⟨o1, o2, o3⟩, he, hno, hlt⟩
+    have : id = 0 := by omega
+    subst this
+    refine ⟨sp.start, (hfind sp.start).2 ⟨by omega, o2, o3, fun j hj1 hj2 hocc => ?_⟩, ?_⟩
+    · exact hno j 0 hj2 (by omega) ⟨by omega, by omega, hocc⟩
+    · cases sp
+      simp only [Span.mk.injEq, true_and]
+      simp only at he ⊢
+      omega
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_memmem_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.find_memmem_exact
 
 end Leangrep.RegexAutomata.Util
