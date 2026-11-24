@@ -405,7 +405,113 @@ def exhaustive : TestM Unit := do
     check s!"exhaustive abc {hay.toList}" bad.isEmpty s!"{bad.reverse}"
   check "exhaustive abc: 1,093 haystacks" (n == 1093) s!"{n}"
 
+section
+open Leangrep.Memchr.memmem
+
+/-- `hpf` of `Prefilter.find_le_of_occurs` (P13.28), as printed. -/
+def PairWF (pf : Prefilter) (needle : ByteArray) : Prop :=
+  pf.index1 < needle.size ∧ pf.index2 < needle.size ∧ pf.byte1 = needle[pf.index1]! ∧ pf.byte2 = needle[pf.index2]!
+instance (pf : Prefilter) (needle : ByteArray) : Decidable (PairWF pf needle) := by unfold PairWF; infer_instance
+
+/-- `hocc` of `Prefilter.find_le_of_occurs` (P13.28), as printed. -/
+def OccAt (needle hay : ByteArray) (pos stop p : Nat) : Prop :=
+  pos ≤ p ∧ p + needle.size ≤ stop ∧ ∀ j, j < needle.size → hay[p + j]! = needle[j]!
+instance (needle hay : ByteArray) (pos stop p : Nat) : Decidable (OccAt needle hay pos stop p) := by
+  unfold OccAt; infer_instance
+
+/-- P13.28: `Prefilter.find_le_of_occurs`, run as printed on `pf` and `needle`: over 4 random haystacks of
+0 to 19 bytes over `a` to `c`, every `pos ≤ stop ≤ hay.size` and every `p ≤ stop + 1`. Returns the
+comparisons made (`hocc` true), the vacuous ones and the mismatches. (`hsz` holds of every array.) -/
+def pairFindRun (g : Rng) (needle : ByteArray) (pf : Prefilter) : Rng × Nat × Nat × Nat := Id.run do
+  let mut g := g
+  let mut n := 0
+  let mut vac := 0
+  let mut bad := 0
+  for _ in [0:4] do
+    let (hl, g1) := g.below 20
+    g := g1
+    let mut hay := ByteArray.empty
+    for _ in [0:hl] do
+      let (x, g1) := g.below 3
+      g := g1
+      hay := hay.push (0x61 + x.toUInt8)
+    for stop in [0:hay.size + 1] do
+      for pos in [0:stop + 1] do
+        for p in [0:stop + 2] do
+          if decide (OccAt needle hay pos stop p) then
+            n := n + 1
+            match pf.find hay pos stop with
+            | some k => if !(pos ≤ k && k ≤ p) then bad := bad + 1
+            | none => bad := bad + 1
+          else vac := vac + 1
+  return (g, n, vac, bad)
+
+/-- P13.28 and P13.29: `find_le_of_occurs` on the prefilters `Finder.new` builds (`Finder.new_find_le_of_occurs`)
+and on arbitrary pairs of positions of the needle (`Prefilter.find_le_of_occurs`), with `PairWF` checked
+on each; `Pair.new_lt` on random needles of 0 to 300 bytes. -/
+def packedPairContracts : TestM Unit := do
+  let mut g : Rng := { state := 0x9AC4ED }
+  let mut finderPfs := 0
+  let mut finderN := 0
+  let mut finderVac := 0
+  let mut finderBad := 0
+  let mut wfBad := 0
+  let mut genPfs := 0
+  let mut genN := 0
+  let mut genVac := 0
+  let mut genBad := 0
+  for _ in [0:600] do
+    let (len, g1) := g.below 7
+    g := g1
+    let mut needle := ByteArray.empty
+    for _ in [0:len + 2] do
+      let (x, g1) := g.below 3
+      g := g1
+      needle := needle.push (0x61 + x.toUInt8)
+    -- the prefilter `Finder.new` builds
+    if let { kind := .twoWay _ (some pf), .. } := Finder.new needle then
+      finderPfs := finderPfs + 1
+      if !decide (PairWF pf needle) then wfBad := wfBad + 1
+      let (g1, n, vac, bad) := pairFindRun g needle pf
+      g := g1
+      finderN := finderN + n; finderVac := finderVac + vac; finderBad := finderBad + bad
+    -- any two positions of the needle
+    let (i1, g1) := g.below needle.size
+    let (i2, g1) := g1.below needle.size
+    g := g1
+    let pf : Prefilter := { byte1 := needle[i1]!, byte2 := needle[i2]!, index1 := i1, index2 := i2 }
+    genPfs := genPfs + 1
+    let (g1, n, vac, bad) := pairFindRun g needle pf
+    g := g1
+    genN := genN + n; genVac := genVac + vac; genBad := genBad + bad
+  let mut pn := 0
+  let mut pnSome := 0
+  let mut pnLong := 0
+  let mut pnBad := 0
+  for _ in [0:3000] do
+    let (len, g1) := g.below 301
+    g := g1
+    let mut needle := ByteArray.empty
+    for _ in [0:len] do
+      let (x, g1) := g.below 256
+      g := g1
+      needle := needle.push x.toUInt8
+    pn := pn + 1
+    match Pair.new needle with
+    | none => if needle.size ≥ 2 then pnBad := pnBad + 1
+    | some pair =>
+      pnSome := pnSome + 1
+      if needle.size > 255 then pnLong := pnLong + 1
+      if !(pair.index1 < needle.size && pair.index2 < needle.size) then pnBad := pnBad + 1
+  IO.println s!"  packed-pair: finder-built {finderPfs} prefilters, find_le_of_occurs {finderN} comparisons ({finderVac} vacuous), {finderBad} mismatches, {wfBad} violations of the byte and index facts; arbitrary pairs {genPfs} prefilters, {genN} comparisons ({genVac} vacuous), {genBad} mismatches; Pair.new_lt {pn} needles ({pnSome} with a pair, {pnLong} longer than 255), {pnBad} violations"
+  check "memchr/packed-pair/finder" (finderBad == 0 && wfBad == 0 && finderN ≥ 10000) s!"{finderBad} mismatches, {wfBad} violations, {finderN} comparisons"
+  check "memchr/packed-pair/general" (genBad == 0 && genN ≥ 10000) s!"{genBad} mismatches, {genN} comparisons"
+  check "memchr/packed-pair/pair_new_lt" (pnBad == 0 && pnLong ≥ 100) s!"{pnBad} violations, {pnLong} long needles"
+
+end
+
 def run : TestM Unit := do
+  packedPairContracts
   exhaustive
   docExamples
   edgeCases

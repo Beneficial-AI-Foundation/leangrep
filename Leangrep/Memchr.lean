@@ -325,15 +325,20 @@ def Prefilter.fallback (pair : Pair) (needle : ByteArray) : Option Prefilter :=
 
 /-- `packedpair::Finder::find_prefilter` on `hay[pos:stop]`: the start of the first candidate
 at or after `pos` whose two rare bytes are in place. -/
-partial def Prefilter.find (self : Prefilter) (hay : ByteArray) (pos stop : Nat) : Option Nat :=
+def Prefilter.find (self : Prefilter) (hay : ByteArray) (pos stop : Nat) : Option Nat :=
   let rec go (i : Nat) : Option Nat :=
-    match memchr self.byte1 hay i stop with
-    | none => none
-    | some found =>
-      if found < pos + self.index1 then go (found + 1) else
-      let aligned1 := found - self.index1
-      let aligned2 := aligned1 + self.index2
-      if aligned2 < stop && hay[aligned2]! == self.byte2 then some aligned1 else go (found + 1)
+    if i < stop then
+      match memchr self.byte1 hay i stop with
+      | none => none
+      | some found =>
+        let next := max (found + 1) (i + 1)
+        if found < pos + self.index1 then go next else
+        let aligned1 := found - self.index1
+        let aligned2 := aligned1 + self.index2
+        if aligned2 < stop && hay[aligned2]! == self.byte2 then some aligned1 else go next
+    else none
+  termination_by stop - i
+  decreasing_by all_goals omega
   go pos
 
 /-- `PrefilterState`: how often the prefilter ran and how far it skipped, to switch it off

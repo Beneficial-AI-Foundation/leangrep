@@ -7454,7 +7454,7 @@ inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.
 - Done when: `Choice.find_sound_skip` is proved as printed, with its axiom guard; the four commands pass; nothing under
   `Leangrep/` changes; P13.13's printed `find_sound_skip` is replaced by this text.
 
-### P13.28 `[ ]` The packed-pair prefilter's candidate is not after the first occurrence (the port change: `Prefilter.find` total)
+### P13.28 `[x]` The packed-pair prefilter's candidate is not after the first occurrence (the port change: `Prefilter.find` total)
 - Depends on: P13.9 (`memchr_eq_some_iff`, `memchr_eq_none_iff`). Independent of Q-27: the statements carry `hsz` as new
   statements (as P13.9's do).
 - `Memchr.memmem.Prefilter.find` (`Leangrep/Memchr.lean`) is the packed-pair scan inside Two-Way: it returns the start of

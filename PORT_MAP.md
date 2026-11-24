@@ -37,7 +37,7 @@ Rust paths are relative to `reference/memchr-2.8.3/src/`.
 | `arch/all/twoway.rs` | 421 | `Leangrep/Memchr.lean` | P12.7 | done | `TwoWay.forward`/`reverse` (`Finder::new`, `FinderRev::new`), the small and large searches, `Suffix`, `Shift`, `ApproximateByteSet`; its five tests in suite `memchr` (session 127). |
 | `arch/all/rabinkarp.rs` | 209 | - | - | skipped | Performance only: Rust uses it under 64 (or 16) bytes of haystack for its quicker setup; same answers as Two-Way, which the port always uses (P12.7, module header). |
 | `arch/all/shiftor.rs` | 41 | - | - | skipped | Performance only. |
-| `arch/all/packedpair/` | 398 | `Leangrep/Memchr.lean` | P12.7 | done | The scalar pair finder (`Pair.new`, `Prefilter.find`); not SIMD. `default_rank.rs` is regex-syntax's identical `BYTE_FREQUENCIES` (`RegexSyntax/Rank.lean`). |
+| `arch/all/packedpair/` | 398 | `Leangrep/Memchr.lean` | P12.7 | done | The scalar pair finder (`Pair.new`, `Prefilter.find`); not SIMD. P13.28: `Prefilter.find` is total (`go` terminates by `stop - i`; the recursion goes to `max (found + 1) (i + 1)` under an `i < stop` test, the same function on every real input); `find_le_of_occurs` proved in `LeangrepProofs/Memchr.lean`. `default_rank.rs` is regex-syntax's identical `BYTE_FREQUENCIES` (`RegexSyntax/Rank.lean`). |
 | `arch/all/mod.rs` | 61 | - | - | skipped | Small helpers; `is_suffix` and `is_prefix` are inlined in `Shift.forward`/`reverse` (`forwardPeriodic`, `reversePeriodic`). |
 | `arch/x86_64/` | 1,412 | - | - | skipped | SIMD (out of scope). |
 | `arch/aarch64/` | 596 | - | - | skipped | SIMD (out of scope). |

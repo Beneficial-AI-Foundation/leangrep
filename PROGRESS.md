@@ -10305,3 +10305,46 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   (`11adc654a6f7fa391c9f3a51c281f482826c038609ff1a5a622e4840439b495e`); nothing under `Leangrep/` changed, so no benchmark.
 - Stubs: none. Performance notes: unchanged. PLAN.md: P13.25 `[x]`. PORT_MAP.md: no change (no port code).
 - Next: P13.26 and P13.27 (the assembled theorems) wait for Q-27; P13.28 and P13.29 are unblocked. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
+
+## Session 178: P13.28 the packed-pair prefilter's candidate is not after the first occurrence (the port change: `Prefilter.find` total)
+
+- **Run first (rule 3), on the unchanged port:** the check printed in PLAN.md (`packedPairContracts`, with `PairWF`, `OccAt`, `pairFindRun`, in a
+  `section` with `open Leangrep.Memchr.memmem`; first line of `run`) pasted into `Tests/Memchr.lean`. `lake test -- memchr` printed
+  `packed-pair: finder-built 600 prefilters, find_le_of_occurs 14910 comparisons (2104682 vacuous), 0 mismatches, 0 violations of the byte and index facts; arbitrary pairs 600 prefilters, 17384 comparisons (2190688 vacuous), 0 mismatches; Pair.new_lt 3000 needles (2980 with a pair, 438 longer than 255), 0 violations`
+  and `memchr: 193549 passed, 0 failed, 0 skipped` (193,546 before plus the 3 checks). The same line and count again after the port change.
+- **Port change** (`Leangrep/Memchr.lean`, `Prefilter.find` only): `partial def` becomes `def`; `go` tests `i < stop`, recurses on
+  `max (found + 1) (i + 1)`, and has `termination_by stop - i` / `decreasing_by all_goals omega`; the doc comment is unchanged. Identical to
+  `Prefilter-find-total.patch` of session 173. `grep -n 'partial def Prefilter.find' Leangrep/Memchr.lean` finds nothing.
+- **Proved** (`LeangrepProofs/Memchr.lean`, new `namespace Leangrep.Memchr.memmem` section; statement pasted from PLAN.md, with a doc comment added;
+  guard as Lean printed, `[propext, Classical.choice, Quot.sound]`): `Prefilter.find_le_of_occurs`. Proof as "How" 1 to 4, with the induction
+  hypothesis in the form `stop - i ≤ n` (so the call at `found + 1` needs no equality): `go` unfolded by `rw [Prefilter.find.go]`; `memchr_eq_none_iff` rules
+  out `none` at `p + index1`; `memchr_eq_some_iff` gives `found` with `i ≤ found`, and `found ≤ p + index1` from the `IsFirst` minimality; then the
+  three cases (`found < pos + index1`; test true, the result `found - index1`; test false, impossible at `found = p + index1` since the test holds there,
+  so `found + 1 ≤ p + index1`). No helper lemma was needed; module doc comment updated.
+- **The four commands:** `lake build`: `Build completed successfully (428 jobs).` (known `hj` warning only). `lake test`: 74 suite lines, summed
+  732,295 passed, 0 failed, 25,968 skipped (732,292 before, plus 3); `memchr: 193549 passed, 0 failed, 0 skipped`, `automata-prefilter: 82342 passed, 0 failed,
+  0 skipped`. `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- **Benchmark gate (rule 7).** Base binary `leangrep-6743841` (= `.lake/build/bin/leangrep` at `4703e36`), sha256
+  `11adc654a6f7fa391c9f3a51c281f482826c038609ff1a5a622e4840439b495e`; new binary sha256
+  `69fbcfc9972190a19a2e350c1098c44257350a6601bf1df866ffc549abe16e98`. `scripts/bench.sh -n 5 -t 300` on the eight named cases and the cases the prefixes select
+  too, base then new, serially, nothing else of mine running. `uptime` before base: `03:06:15 up 4 days, 6:34, load average: 1,30, 1,32, 1,21`; before new:
+  `03:06:22 ... load average: 1,27, 1,32, 1,21`. Best of five, ms (leangrep; every case `ok` in both runs):
+
+  | case | base | new | change |
+  |---|---|---|---|
+  | one_literal | 17 | 17 | 0% |
+  | one_literal_casei | 22 | 23 | +4.5% |
+  | one_literal_word | 22 | 23 | +4.5% |
+  | one_miss | 17 | 18 | +5.9% |
+  | tree_literal | 48 | 48 | 0% |
+  | tree_literal_pipe | 47 | 47 | 0% |
+  | tree_literal_casei | 54 | 55 | +1.9% |
+  | tree_word | 49 | 49 | 0% |
+  | start_literal | 7 | 7 | 0% |
+  | one_dense | 39 | 39 | 0% |
+  | one_dense_captures | 164 | 167 | +1.8% |
+  | one_every_line | 705 | 709 | +0.6% |
+
+  No case is more than 8% slower (the largest, `one_miss`, is 1 ms of 17, at the clock's resolution), so no paired batches were run.
+- Stubs: none. Performance notes: unchanged. PLAN.md: P13.28 `[x]`. PORT_MAP.md: the `packedpair/` row notes `Prefilter.find` total.
+- Next: **P13.29** (`Pair.new_lt`, `fallback_wf`, `Finder.new_find_le_of_occurs`). Waiting on the user: **Q-26**, **Q-27**, **Q-21**.

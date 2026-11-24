@@ -15,6 +15,11 @@ Main theorems: `memchr_eq_some_iff`, `memchr_eq_none_iff`, `memchr2_eq_some_iff`
 `memrchr3_eq_some_iff`. Helpers: `findByteFrom_spec` and `rfindByteFrom_spec` (the two loops),
 `findByte_eq_some_iff`, `findByte_eq_none_iff`, `rfindByte_eq_some_iff`,
 `rfindByte_eq_none_iff` (the five-line wrappers with a general predicate).
+
+PLAN.md P13.28: `Prefilter.find_le_of_occurs` (namespace `Leangrep.Memchr.memmem`, at the end): the
+packed-pair prefilter inside Two-Way returns a candidate in `[pos, p]` whenever the needle occurs
+at `p` and the pair is well formed (`hpf`); the proof is an induction on `stop - i` over
+`Prefilter.find.go`, from `memchr_eq_some_iff` and `memchr_eq_none_iff`.
 -/
 
 namespace Leangrep.Memchr
@@ -343,3 +348,64 @@ theorem memrchr3_eq_some_iff (b1 b2 b3 : UInt8) (hay : ByteArray) (start stop i 
 #print axioms memrchr3_eq_some_iff
 
 end Leangrep.Memchr
+
+namespace Leangrep.Memchr.memmem
+
+/-- The packed-pair prefilter's candidate is not after the first occurrence: if the needle occurs at
+`p ≥ pos` inside `hay[pos:stop]` and `pf` is a well-formed pair of the needle (two indices inside it,
+two bytes the needle's), `Prefilter.find` returns some `c` with `pos ≤ c ≤ p`. -/
+theorem Prefilter.find_le_of_occurs (pf : Prefilter) (needle hay : ByteArray) (pos stop p : Nat)
+    (hpf : pf.index1 < needle.size ∧ pf.index2 < needle.size ∧
+      pf.byte1 = needle[pf.index1]! ∧ pf.byte2 = needle[pf.index2]!)
+    (hsz : hay.size < USize.size) (hstop : stop ≤ hay.size)
+    (hocc : pos ≤ p ∧ p + needle.size ≤ stop ∧ ∀ j, j < needle.size → hay[p + j]! = needle[j]!) :
+    ∃ c, pf.find hay pos stop = some c ∧ pos ≤ c ∧ c ≤ p := by
+  obtain ⟨hpos, hps, hmatch⟩ := hocc
+  obtain ⟨h1, h2, hb1, hb2⟩ := hpf
+  have e1 : hay[p + pf.index1]! = pf.byte1 := by rw [hmatch _ h1, hb1]
+  have e2 : hay[p + pf.index2]! = pf.byte2 := by rw [hmatch _ h2, hb2]
+  have key : ∀ (n i : Nat), stop - i ≤ n → i ≤ p + pf.index1 →
+      ∃ c, Prefilter.find.go pf hay pos stop i = some c ∧ pos ≤ c ∧ c ≤ p := by
+    intro n
+    induction n with
+    | zero => intro i hn hi; omega
+    | succ n ih =>
+      intro i hn hi
+      have hlt : i < stop := by omega
+      have hmem : memchr pf.byte1 hay i stop ≠ none := by
+        intro hnone
+        rw [memchr_eq_none_iff _ _ _ _ hsz] at hnone
+        exact hnone (p + pf.index1) hi (by omega) e1
+      obtain ⟨found, hf⟩ := Option.ne_none_iff_exists'.mp hmem
+      obtain ⟨hF1, hF2, hF3, hF4⟩ := (memchr_eq_some_iff _ _ _ _ _ hsz).mp hf
+      have hfp : found ≤ p + pf.index1 := by
+        rcases Nat.lt_or_ge (p + pf.index1) found with hc | hc
+        · have := hF4 (p + pf.index1) hi hc
+          rw [e1] at this; simp at this
+        · exact hc
+      rw [Prefilter.find.go]
+      simp only [hlt, ite_true, hf]
+      have hmax : max (found + 1) (i + 1) = found + 1 := by omega
+      simp only [hmax]
+      split
+      · exact ih (found + 1) (by omega) (by omega)
+      · next hge =>
+        split
+        · next ht => exact ⟨found - pf.index1, rfl, by omega, by omega⟩
+        · next ht =>
+          have hne : found ≠ p + pf.index1 := by
+            intro heq
+            apply ht
+            have hal : found - pf.index1 + pf.index2 = p + pf.index2 := by omega
+            rw [hal, e2]
+            simp only [Bool.and_eq_true, decide_eq_true_eq, beq_self_eq_true, and_true]
+            omega
+          exact ih (found + 1) (by omega) (by omega)
+  unfold Prefilter.find
+  exact key _ pos (Nat.le_refl _) (by omega)
+
+/-- info: 'Leangrep.Memchr.memmem.Prefilter.find_le_of_occurs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Prefilter.find_le_of_occurs
+
+end Leangrep.Memchr.memmem
