@@ -96,7 +96,7 @@ def endsWith (needle hay : ByteArray) : Bool :=
   needle.size ≤ hay.size &&
     (List.range needle.size).all fun i => needle[i]! == hay[hay.size - needle.size + i]!
 
-private def isMatchRe (re : Meta.Regex) (c : Candidate) : Bool := re.isMatch (.new c.path)
+def isMatchRe (re : Meta.Regex) (c : Candidate) : Bool := re.isMatch (.new c.path)
 
 /-- The globs of a `component` strategy that match: at each component start of the path, the
 literals that begin there, each confirmed by its glob's regex.
@@ -171,7 +171,7 @@ def empty : GlobSet := { len := 0, strats := #[] }
 
 def isEmpty (self : GlobSet) : Bool := self.len == 0
 
-private def addTo (m : Std.HashMap ByteArray (Array Nat)) (key : String) (i : Nat) :
+def addTo (m : Std.HashMap ByteArray (Array Nat)) (key : String) (i : Nat) :
     Std.HashMap ByteArray (Array Nat) :=
   m.alter key.toUTF8 fun v => some ((v.getD #[]).push i)
 

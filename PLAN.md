@@ -8965,7 +8965,7 @@ Facts that shaped the tasks (session 203):
   (`matches_recursivePrefix_cons_iff`: the part before is empty or ends in `/`), which is the two disjuncts; with `comp = true`, `(suf.drop 1).toString` is the literal's text.
 - Done when: `Glob.suffix` has the `matches` guards; `suffix_spec` and `suffix_ne_empty` are proved as printed, each with its axiom guard; the four commands and the gate pass. May split: `suffix_tokens` and the port change first.
 
-### P13.50 `[ ]` The `ByteArray` instances, `private` off, and the filing function `addTo`
+### P13.50 `[x]` The `ByteArray` instances, `private` off, and the filing function `addTo`
 - Depends on: nothing of P13.45 to P13.49 (it may run first); P13.2 (`Basic.lean`).
 - Every `Std.HashMap` lemma asks for `EquivBEq` and `LawfulHashable`, which core has for no `ByteArray` key: this task adds both instances and the lemma about the one function that fills a table.
 - Run first (rule 3): nothing is computed that is not already tested; the check is that the module compiles.
@@ -8993,6 +8993,7 @@ Facts that shaped the tasks (session 203):
   ```
   Also prove `contains_addTo` if a later task needs it (`Std.HashMap.contains_alter`), and the same for `Std.HashMap.alter` as `requiredExtension` files it (`alter ext.toUTF8 fun v => some ((v.getD #[]).push (i, g.regex))`): `getD_alter` applies as above.
 - Done when: the two instances are in `Basic.lean` and `addTo_getD` is in `LeangrepProofs/Globset.lean` (imported by `LeangrepProofs.lean`) with no `sorry`; the four commands and the gate pass. No theorem of a "done when" line needs a guard here.
+- Done in session 207 (one session, no split). The port change (`private` off `Strategy.isMatchRe` and `GlobSet.addTo`), the two `ByteArray` instances (`Basic.lean`) and `addTo_getD` (`LeangrepProofs/Globset.lean`, axioms `[propext, Classical.choice, Quot.sound]`) are in; `contains_addTo` and the `alter` lemma were not proved (no later task P13.51 to P13.56 is seen to need them beyond `addTo_getD`; P13.51 may add them). Gate: both cases `ok`, ratios 1.00.
 
 ### P13.51 `[ ]` `GlobSet.new`: the loop is a fold, and what the ten tables hold
 - Depends on: P13.50.

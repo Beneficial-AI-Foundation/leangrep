@@ -11319,3 +11319,21 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - PORT_MAP.md: not edited (not in the dispatch's permitted list; no port row changes). PLAN.md: P13.48 `[x]` with a "Done in session 206" note.
 - Stubs: none. Performance notes: none.
 - Next: P13.50 to P13.54 (P13.49 needs the `==` ruling and P13.46 too; P13.49 can then follow P13.48's method); P13.55 and P13.56 wait for Q-29.
+
+## Session 207: P13.50 the `ByteArray` instances, `private` off, and `addTo_getD`
+
+- **Port change** (`Leangrep/Globset.lean`, the only one, as PLAN.md lists): `private` removed from `Strategy.isMatchRe` and `GlobSet.addTo`. Nothing else under `Leangrep/`. `Glob.ext` and `Glob.suffix` untouched.
+  The binary differs from the base only by symbol names (`nm` sorted names: the `__private_Leangrep_Globset_0__` prefix is gone from the `addTo` specialisations; 35,730 symbols in both; `size` text/data/bss `6870330/215048/135208` in both).
+- **Run first (rule 3):** nothing computed that is not already tested; the check is that the proof modules compile.
+- **Proofs:** `instance : LawfulBEq ByteArray` and `instance : LawfulHashable ByteArray` in `LeangrepProofs/Basic.lean` (as printed; no other module declared one: `grep` found only the helper `byteArray_beq_iff` in `Globset/Glob.lean`, which is kept),
+  and `addTo_getD` in the new `LeangrepProofs/Globset.lean` (imported by `LeangrepProofs.lean`), as printed with its proof (axioms `[propext, Classical.choice, Quot.sound]`, checked with `#print axioms`; "done when" needs no guard here).
+  `contains_addTo` and the `alter` lemma for `requiredExtension` were not proved: nothing in P13.51 to P13.56 as printed needs them beyond `addTo_getD`; the task that does can add them. Compiled on the first run; no statement changed, no rule 2 case.
+- **Checks** (tree `af39515` plus the files below): `lake build` "Build completed successfully (439 jobs)" (438 and the new proof module; the one known `hj` warning in RabinKarp); `lake test` 74 summary lines, summed
+  **732,395 passed, 0 failed, 25,968 skipped** (the same as before); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- **Benchmark gate** (rule 7; `walk_ignore_rules walk_ignore_strategies`, `-n 5 -t 300`, base then new, serially; evidence in `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.50/`). `uptime` beside each: base `13:33:33 ... load average: 2,30, 2,41, 2,37`,
+  new `13:33:34 ... 2,30, 2,41, 2,37` (the cases take about a second each). Base binary `.../phase13-orca/leangrep-5505f65`, sha256 `59c2b2f5aa8677015cfcdfb3e51e2f61c3c4f2f9fff963bb56d11e628de12b1a`; new `.lake/build/bin/leangrep`,
+  sha256 `2afa1906972297cd9e256e6d78068d5aebb3544fbe016ebccacdd536048fae4e`. Best of five, ms, base then new (ratio), `ok` in both: `walk_ignore_rules` 42/42 (1.00), `walk_ignore_strategies` 19/19 (1.00)
+  (the bench prints 42 and 19 for the base's best: 43,45,45,46,42 and 21,20,20,21,19; new 44,43,42,43,45 and 19,20,19,19,20). No case over 8% slower; no paired batches needed.
+- PORT_MAP.md: the globset `lib.rs` row. PLAN.md: P13.50 `[x]` with a "Done in session 207" note.
+- Stubs: none. Performance notes: none.
+- Next: P13.51 to P13.54 (P13.46 and P13.49 wait for the `==` ruling; P13.55 and P13.56 wait for Q-29).

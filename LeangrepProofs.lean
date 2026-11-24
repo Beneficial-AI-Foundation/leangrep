@@ -1,6 +1,7 @@
 import LeangrepProofs.Basic
 import LeangrepProofs.AhoCorasick.Packed.RabinKarp
 import LeangrepProofs.BitMask
+import LeangrepProofs.Globset
 import LeangrepProofs.Globset.Glob
 import LeangrepProofs.Ignore.Dir
 import LeangrepProofs.Ignore.Gitignore

@@ -51,4 +51,14 @@ theorem exists_least (P : Nat → Prop) : ∀ p, P p → ∃ q, q ≤ p ∧ P q 
       exact ⟨q, by omega, hPq, hmin⟩
     · exact ⟨p, Nat.le_refl _, hp, fun r hr hPr => h ⟨r, hr, hPr⟩⟩
 
+/-- Core has no `LawfulBEq ByteArray` (`==` is `==` of the underlying arrays); `Std.HashMap` lemmas
+ask for it through `EquivBEq`. -/
+instance : LawfulBEq ByteArray where
+  eq_of_beq {a b} h := ByteArray.ext (eq_of_beq (show (a.data == b.data) = true from h))
+  rfl {a} := show (a.data == a.data) = true from beq_self_eq_true a.data
+
+/-- Equal keys hash equally (`hash` of a `ByteArray` is opaque, so this is by rewriting). -/
+instance : LawfulHashable ByteArray where
+  hash_eq a b h := by rw [eq_of_beq h]
+
 end Leangrep.Proofs
