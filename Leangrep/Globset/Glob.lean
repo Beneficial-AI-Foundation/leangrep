@@ -289,7 +289,7 @@ def Glob.new (glob : String) : Except Error Glob :=
 def Glob.regex (g : Glob) : String := g.re
 
 /-- The characters of `ts` as a string, when every token is a literal. -/
-private def literalString (ts : Array Token) : Option String :=
+def literalString (ts : Array Token) : Option String :=
   ts.foldlM (init := "") fun lit t => match t with
     | .literal c => some (lit.push c)
     | _ => none

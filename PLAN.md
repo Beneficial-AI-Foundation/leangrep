@@ -6107,7 +6107,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   which `memchr` is 9; provisional) and no case over 8% slower; `scripts/lint.sh` still allows
   `@[extern]` only where CLAUDE.md says; TESTING.md and CLAUDE.md name the new C file.
 
-### P13.17 `[ ]` Glob tokens: a semantics, its runnable form, the literal strategy
+### P13.17 `[x]` Glob tokens: a semantics, its runnable form, the literal strategy
 - Depends on: P13.2.
 - PR-15's first milestone (DECISIONS.md A-25). A glob is parsed into tokens (`Token`,
   `Leangrep/Globset/Glob.lean`) and matched by a regex built from them; nothing says what the

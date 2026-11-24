@@ -10084,3 +10084,45 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: none covers line counting; none added.
 - PLAN.md: P13.11 `[x]`. PORT_MAP.md: the `lines.rs` row.
 - Next: **P13.12** is blocked on Q-21; the next unblocked task is whatever PLAN.md's order gives after P13.11. Open questions unchanged.
+
+### Session 171: 2026-11-24: P13.17 Glob tokens: a semantics, its runnable form, the literal strategy
+
+- **Run first (rule 3).** `Tests/Glob.lean`: the `-- BEGIN matchesB` … `-- END matchesB` block (directly after `open Leangrep.Globset`) and
+  `semanticsTests` (before `run`, called after `prefixSuffixTests`), both pasted from PLAN.md by script. `lake test -- glob` printed exactly
+  ``glob: semantics: 113560 golden, 2004288 regex, 379432 strategy claims; on paths ending in `..`: 269 of 8824 claims differ (Rust's own gap)``
+  and `glob: 1223 passed, 0 failed, 0 skipped` (3 more checks than before). It passed on the unchanged port before any proof.
+- **Lint check** (`scripts/lint.sh`, before `stubs=`): the printed `block()` comparison. Seen failing: with the first word of the doc comment
+  `ASCII case folding, as` changed to `..., As` in `LeangrepProofs/Globset/Glob.lean` only, `scripts/lint.sh` printed
+  `lint: the matchesB block differs between Tests/Glob.lean and LeangrepProofs/Globset/Glob.lean` and exited 1; undone, it printed `lint: ok`.
+- **Port change** (the only one): `private` removed from `literalString` in `Leangrep/Globset/Glob.lean`. Nothing else under `Leangrep/`.
+- **Proved** (`LeangrepProofs/Globset/Glob.lean`, imported by `LeangrepProofs.lean`; guards as Lean printed): `matchesB_iff`
+  `[propext, Classical.choice, Quot.sound]`, `matches_literals_iff` `[propext, Quot.sound]`, `literal_spec` `[propext, Classical.choice,
+  Quot.sound]`. Statements, `Contributes`, `Kept`, `Matches`, `GlobMatches`, `litBytes` and the `matchesB` block exactly as printed. Helpers:
+  the eight inversion lemmas `matches_nil_iff`, `matches_literal_cons_iff`, `matches_any_cons_iff`, `matches_zeroOrMore_cons_iff`,
+  `matches_recursivePrefix_cons_iff`, `matches_recursiveSuffix_cons_iff`, `matches_recursiveZeroOrMore_cons_iff`, `matches_class_cons_iff`;
+  private `any_range_iff`, `notSep_iff`, `utf8Encode_singleton`, `foldlM_literalString`; and `literalString_eq`. No change to `Basic.lean`.
+  Proof notes: in `cases h with | ctor …` the binders include the fields the index fixes (`literal _ w r _ h1 h2`); `::` binds tighter than `++`,
+  so `47 :: w ++ r` is `(47 :: w) ++ r` (use `List.cons_append`); `conv_lhs` is not core; `guard False`/`guard True` are `rfl` to `none`/`some ()`;
+  `String.isEmpty_iff` turns the emptiness test into `= ""`; `List.map_id` removes `map id`.
+- **The four commands:** `lake build`: `Build completed successfully (427 jobs).` (426 + the new module; the known `hj` warning only).
+  `lake test`: 74 suite lines, summed 732,243 passed, 0 failed, 25,968 skipped (732,240 before, plus 3). `scripts/difftest.sh`:
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- **Benchmark gate (rule 7).** Base `leangrep-9704ecd` sha256 `9218fbd987716cab…071c` (checked equal to the binary at `9704ecd` before the edit);
+  new binary sha256 `caf3e8a6e28220bd07d7e602371f57cb9b8978096116a732e6f44a3c9b0e1e52`. The sha changed only by one symbol name: `nm` of both
+  differs in the single `…literalString___closed__0_value` line (`lp_leangrep___private_Leangrep_Globset_Glob_0__Leangrep_Globset_literalString…`
+  becomes `lp_leangrep_Leangrep_Globset_literalString…`); `size`: text 6853108, data 214976, bss 136056 for both. The gate was run anyway,
+  `-n 5 -t 300`, base then new, serially, after the four commands. `uptime`: before base `01:16:42 … load average: 2,59, 2,19, 3,12`; between
+  `01:16:57 … 2,35, 2,16, 3,08`; after new `01:17:13 … 2,05, 2,10, 3,05` (another project's build was running earlier, not during the benchmark).
+  Every case `ok`. Best of five, ms:
+
+  | case | base | new | new/base |
+  |---|---|---|---|
+  | `walk_ignore_rules` | 2881 | 2880 | 1.00 |
+  | `walk_ignore_strategies` | 20 | 20 | 1.00 |
+  | `tree_files` | 18 | 18 | 1.00 |
+  | `tree_files_pipe` (prefix) | 18 | 19 | 1.06 |
+
+  No case is over 8% slower; the 1.06 of `tree_files_pipe` is one millisecond on identical code (runs 18–19 against 19, 19, 19, 19, 19).
+- Stubs: none. Performance notes: unchanged.
+- PLAN.md: P13.17 `[x]`. PORT_MAP.md: the `glob.rs` row. TESTING.md section 7: one line for the new lint check.
+- Next: **P13.18** (needs P13.17). P13.12 still waits for Q-21. Open questions unchanged.

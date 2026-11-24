@@ -47,6 +47,16 @@ check "LeangrepProofs: no admit, axiom, native_decide, partial, opaque, unsafe o
 check "LeangrepProofs may be imported only by LeangrepProofs" '^import LeangrepProofs' \
   '^(Leangrep|Tests|tools)(/|\.lean)|^Main\.lean'
 
+# The runnable glob semantics is one text in two places (PLAN.md P13.17): the proof library
+# proves things about it, suite `glob` runs it, and neither imports the other.
+block() { sed -n '/^-- BEGIN matchesB/,/^-- END matchesB/p' "$1" 2>/dev/null; }
+if [ -e LeangrepProofs/Globset/Glob.lean ]; then
+  if [ -z "$(block Tests/Glob.lean)" ] || [ "$(block Tests/Glob.lean)" != "$(block LeangrepProofs/Globset/Glob.lean)" ]; then
+    echo "lint: the matchesB block differs between Tests/Glob.lean and LeangrepProofs/Globset/Glob.lean"
+    status=1
+  fi
+fi
+
 stubs=$(files . | xargs -r grep -nE '\b(STUB|SCAFFOLD)\b' /dev/null || true)
 if [ -n "$stubs" ]; then
   echo "lint: stubs in the tree (each must be listed in PROGRESS.md):"

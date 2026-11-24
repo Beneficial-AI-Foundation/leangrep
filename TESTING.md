@@ -1393,7 +1393,9 @@ imports. It holds theorems about the port and is not run by any suite.
 - **The two lint checks** (`scripts/lint.sh`). One rejects `admit`, `native_decide`,
   `implemented_by`, `unsafe`, and `axiom`, `partial`, `opaque` declarations in `LeangrepProofs`
   (the check for `sorry` covers every `.lean` file). The other rejects any `import LeangrepProofs`
-  outside the library, so the proofs cannot reach `leangrep` or the tests.
+  outside the library, so the proofs cannot reach `leangrep` or the tests. A third compares the
+  `-- BEGIN matchesB` to `-- END matchesB` block of `Tests/Glob.lean` with the same block of
+  `LeangrepProofs/Globset/Glob.lean` (P13.17: one text, run by suite `glob` and proved about).
 - **A proof is not a test of speed.** It says the code is right, not that it is fast. A task that
   replaces a hot path by a proved one still runs the benchmark gate (section 6, PLAN.md Phase 13
   rule 7).

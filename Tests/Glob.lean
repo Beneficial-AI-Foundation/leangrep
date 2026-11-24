@@ -17,6 +17,61 @@ namespace Tests.Glob
 open Tests
 open Leangrep.Globset
 
+-- BEGIN matchesB (PLAN.md P13.17: the same text in LeangrepProofs/Globset/Glob.lean and Tests/Glob.lean)
+/-- ASCII case folding, as `(?i)` does in a `(?-u)` regex. -/
+def foldByte (ci : Bool) (b : UInt8) : UInt8 := if ci && 65 ≤ b && b ≤ 90 then b + 32 else b
+
+/-- The byte members of a class, as the `(?-u)` regex reads the escaped text: a bound that is not
+ASCII contributes its UTF-8 bytes one by one, and a range runs from the last byte of its start to
+the first byte of its end. -/
+def classItems (ranges : Array (Char × Char)) : List (UInt8 × UInt8) :=
+  ranges.toList.flatMap fun (s, e) =>
+    let bs := String.utf8EncodeChar s
+    if s == e then bs.map fun b => (b, b)
+    else
+      let be := String.utf8EncodeChar e
+      (bs.dropLast.map fun b => (b, b)) ++ [(bs.getLast!, be.head!)] ++ (be.tail.map fun b => (b, b))
+
+/-- Is the byte in the class? With `ci`, a letter is in if either of its cases is. -/
+def classHasB (ci negated : Bool) (ranges : Array (Char × Char)) (x : UInt8) : Bool :=
+  let items := classItems ranges
+  let inSet := fun (y : UInt8) => items.any fun it => it.1 ≤ y && y ≤ it.2
+  let up := 65 ≤ x && x ≤ 90
+  let lo := 97 ≤ x && x ≤ 122
+  (inSet x || (ci && ((up && inSet (x + 32)) || (lo && inSet (x - 32))))) != negated
+
+/-- Do the tokens match exactly these bytes? One branch per token, every split tried. Token lists
+with an alternation are outside this program (it answers `false`). -/
+def matchesB (o : GlobOptions) : List Token → List UInt8 → Bool
+  | [], w => w.isEmpty
+  | .literal c :: ts, w =>
+    let u := String.utf8EncodeChar c
+    u.length ≤ w.length && (w.take u.length).map (foldByte o.caseInsensitive) == u.map (foldByte o.caseInsensitive) &&
+      matchesB o ts (w.drop u.length)
+  | .any :: ts, w => match w with
+    | b :: r => !(o.literalSeparator && b == 47) && matchesB o ts r
+    | [] => false
+  | .zeroOrMore :: ts, w => (List.range (w.length + 1)).any fun k =>
+      !(o.literalSeparator && (w.take k).contains 47) && matchesB o ts (w.drop k)
+  | .recursivePrefix :: ts, w => (List.range (w.length + 1)).any fun k =>
+      (k == 0 || (w.take k).getLast? == some 47) && matchesB o ts (w.drop k)
+  | .recursiveSuffix :: ts, w => match w with
+    | b :: rest => b == 47 && (List.range (rest.length + 1)).any fun k => matchesB o ts (rest.drop k)
+    | [] => false
+  | .recursiveZeroOrMore :: ts, w => match w with
+    | b :: rest => b == 47 && (matchesB o ts rest ||
+        (List.range rest.length).any fun k => rest[k]? == some 47 && matchesB o ts (rest.drop (k + 1)))
+    | [] => false
+  | .class negated ranges :: ts, w => match w with
+    | b :: r => classHasB o.caseInsensitive negated ranges b && matchesB o ts r
+    | [] => false
+  | .alternates _ :: _, _ => false
+
+/-- The glob matches the path, as a program (the glob `**` alone matches everything). -/
+def globMatchesB (g : Glob) (p : ByteArray) : Bool :=
+  g.tokens == #[.recursivePrefix] || matchesB g.opts g.tokens.toList p.data.toList
+-- END matchesB
+
 /-- `syntax!` (`syntax` is a Lean keyword): the glob parses with default options to these tokens. -/
 def syntaxOk (name glob : String) (tokens : Array Token) : TestM Unit :=
   match Glob.new glob with
@@ -505,6 +560,107 @@ def prefixSuffixTests : TestM Unit := do
   check s!"prefixsuffix: {pairs} pairs" (pairs ≥ 10000)
   check s!"prefixsuffix: {nPre} prefix and {nSuf} suffix globs" (nPre > 500 && nSuf > 500)
 
+/-- P13.17: `matchesB`, the runnable form of the proof library's glob semantics (the block above
+is the same text as in `LeangrepProofs/Globset/Glob.lean`; `scripts/lint.sh` compares the two),
+against Rust globset's recorded answers, against each glob's regex on a grid of short paths,
+and against what each match strategy claims. Globs with an alternation are outside `matchesB`
+and are skipped. A path ending in `..` has no file name for globset, so Rust's basename and
+extension strategies may differ from the glob's regex there: those paths are counted apart. -/
+def semanticsTests : TestM Unit := do
+  let noAlt (ts : Array Token) : Bool :=
+    ts.all fun t => match t with
+      | .alternates _ => false
+      | _ => true
+  -- (1) Rust's answers
+  let records ← Golden.load "glob"
+  let some header := records[0]? | fail "semantics" "glob.jsonl is empty"
+  let .ok gpaths := header.getObjValAs? (Array String) "paths" | fail "semantics" "glob.jsonl has no paths"
+  let mut golden := 0
+  let mut goldenBad := 0
+  for j in records.extract 1 records.size do
+    let r : Except String (Glob × Array Char) := do
+      let glob ← j.getObjValAs? String "glob"
+      let opts ← goldenOpts (← j.getObjValAs? String "opts")
+      let bits ← j.getObjValAs? String "matches"
+      let g ← (GlobBuilder.build { glob, opts }).mapError toString
+      return (g, bits.toList.toArray)
+    let .ok (g, bits) := r | continue
+    if !noAlt g.tokens then continue
+    for h : i in [0:gpaths.size] do
+      golden := golden + 1
+      if globMatchesB g gpaths[i].toUTF8 != (bits[i]! == '1') then
+        goldenBad := goldenBad + 1
+        if goldenBad ≤ 3 then fail "semantics" s!"glob.jsonl: glob {repr g.glob} path {repr gpaths[i]}"
+  check s!"semantics: {golden} comparisons with glob.jsonl, {goldenBad} wrong" (golden ≥ 100000 && goldenBad == 0)
+  -- (2) the regex and (3) the strategies, on every glob of one to three pieces
+  let pieces : Array String := #["a", "b", ".", "/", "*", "**", "?", "[ab]", "[!a]", "\\*", "é", "[a-é]"]
+  let mut globTexts : Array String := #["**/*.a", "**/*.", "**/a/b", "**/.a", "**/a*", "**/*a", "**/a/*.[ab]",
+    "**/a.b", "*.ab", "a/**/b", "a/**/*", "**/a/**", "**/..", "**/.*"]
+  for x in pieces do
+    globTexts := globTexts.push x
+    for y in pieces do
+      globTexts := globTexts.push (x ++ y)
+      for z in pieces do globTexts := globTexts.push (x ++ y ++ z)
+  -- every path over `a`, `b`, `.`, `/` of up to four bytes, and a few with other bytes
+  let mut paths : Array ByteArray := #[ByteArray.empty]
+  let mut layer : Array ByteArray := #[ByteArray.empty]
+  for _ in [0:4] do
+    let mut next := #[]
+    for p in layer do
+      for b in #[97, 98, 46, 47] do next := next.push (p.push b)
+    paths := paths ++ next
+    layer := next
+  for s in ["é", "a/é", "A", "a/A", "*", "a\nb", "ab/..", "../a", "a/b/.."] do paths := paths.push s.toUTF8
+  paths := paths.push ⟨#[0xFF]⟩ |>.push ⟨#[97, 47, 0xC3]⟩
+  let isDotDot (p : ByteArray) : Bool :=
+    p == "..".toUTF8 || (p.size ≥ 3 && p.extract (p.size - 3) p.size == "/..".toUTF8)
+  let mut regexN := 0
+  let mut regexBad := 0
+  let mut stratN := 0
+  let mut stratBad := 0
+  let mut dotdotN := 0
+  let mut dotdotBad := 0
+  for opts in [({ literalSeparator := true, backslashEscape := true, allowUnclosedClass := true } : GlobOptions),
+      {}, { literalSeparator := true, caseInsensitive := true }] do
+    for t in globTexts do
+      let .ok g := GlobBuilder.build { glob := t, opts } | continue
+      if !noAlt g.tokens then continue
+      let .ok re := newRegex g.re | continue
+      let strat := MatchStrategy.new g
+      for p in paths do
+        let s := globMatchesB g p
+        regexN := regexN + 1
+        if s != re.isMatch (.new p) then
+          regexBad := regexBad + 1
+          if regexBad ≤ 3 then fail "semantics" s!"regex: glob {repr t} path {p.toList}: matchesB {s}"
+        let c := Candidate.fromBytes p
+        -- `literal`, `basenameLiteral`, `ext` and `requiredExt` hold from the extractor; `prefix`
+        -- and `suffix` only from the strategy (an all-literal glob has both: PLAN.md P13.17)
+        let claims : List (Option Bool) := [
+          g.literal.map fun lit => s == (p == lit.toUTF8),
+          g.basenameLiteral.map fun lit => s == (c.basename == lit.toUTF8),
+          g.ext.map fun ext => s == (c.ext == ext.toUTF8),
+          g.requiredExt.map fun ext => !s || c.ext == ext.toUTF8,
+          match strat with
+          | .prefix pre => some (s == Strategy.startsWith pre.toUTF8 p)
+          | .suffix suf comp =>
+            some (s == (Strategy.endsWith suf.toUTF8 p || (comp && p == (suf.drop 1).toString.toUTF8)))
+          | _ => none]
+        for claim in claims do
+          let some ok := claim | continue
+          if isDotDot p then
+            dotdotN := dotdotN + 1
+            if !ok then dotdotBad := dotdotBad + 1
+          else
+            stratN := stratN + 1
+            if !ok then
+              stratBad := stratBad + 1
+              if stratBad ≤ 3 then fail "semantics" s!"strategy: glob {repr t} path {p.toList}: matchesB {s}"
+  check s!"semantics: {regexN} comparisons with the regexes, {regexBad} wrong" (regexN ≥ 1000000 && regexBad == 0)
+  check s!"semantics: {stratN} strategy claims on paths with a file name, {stratBad} wrong"
+    (stratN ≥ 100000 && stratBad == 0)
+  IO.println s!"glob: semantics: {golden} golden, {regexN} regex, {stratN} strategy claims; on paths ending in `..`: {dotdotBad} of {dotdotN} claims differ (Rust's own gap)"
+
 def run : TestM Unit := do
   syntaxOk "literal1" "a" #[.literal 'a']
   syntaxOk "literal2" "ab" #[.literal 'a', .literal 'b']
@@ -615,6 +771,7 @@ def run : TestM Unit := do
   extractTests
   strategyTests
   prefixSuffixTests
+  semanticsTests
   goldenTests
 
 end Tests.Glob
