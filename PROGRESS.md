@@ -11507,3 +11507,35 @@ one_dense_captures
   (the numbers of session 211 stand: 732,426 passed, 0 failed, 25,968 skipped; difftest-selftest 26 passed; difftest 2838 passed).
 - PORT_MAP.md: not edited (no module changed). Stubs: none. Performance notes: none (P13.55 records the table when it runs).
 - Next: P13.46, P13.49, P13.52, P13.53, P13.54 in file order, then P13.55 (the swap, with the user's gate; the machine should be quiet), then P13.56. Nothing waits for the user; Q-19 holds back no task.
+
+
+## Session 213: P13.46 `ext_spec`: the guards of `Glob.ext` read by `matches`
+
+- **Port change** (the one P13.46 prints; `Leangrep/Globset/Glob.lean`, `Glob.ext` only): the three `==` guards are `matches` (`ts[0]? matches some Token.recursivePrefix`, `ts[start]? matches some Token.zeroOrMore`,
+  `ts[start + 1]? matches some (Token.literal '.')`), and the doc comment says why (PR-16, A-26, A-28). Same meaning. `Glob.suffix` and `matchesCandidate` untouched.
+- **Run first (rule 3):** nothing to add; `lake test -- glob` at `0723bfa` ran the `ext` claim of `semanticsTests` (`glob: 1288 passed, 0 failed, 0 skipped`).
+- **Proof** (`LeangrepProofs/Globset/Glob.lean`, section "P13.46", before P13.48's): `ext_tokens` and `ext_spec` as printed, each with the guard `[propext, Classical.choice, Quot.sound]`; module doc comment updated.
+  `ext_tokens`: `unfold Glob.ext`, `simp only [← Array.foldlM_toList]` and `simp [guard, failure, Option.bind_eq_some_iff]` give the three guards in one conjunction; `generalize g.tokens = T`, `rcases T with ⟨l⟩`
+  and a case split on the first tokens (`recursivePrefix`, `zeroOrMore`, `literal '.'`) read them; `foldlM_ext_toList` (induction on the list, the pattern of `foldlM_literal_toList`) reads the rest.
+  `ext_spec`: the glob matches iff `46 :: F` (the bytes of `ext`) ends the path: forward `matches_run_suffix`; back `matches_zeroOrMore_cons_iff` (with `literalSeparator = false`) or
+  `matches_recursivePrefix_cons_iff` on `lastComponent_split` and `lastComponent_suffix`. Then `ext_of_suffix` (the extension of a path that ends in `.` ++ `F`, no `.` or `/` in `F`: the code of
+  `requiredExt_spec`'s step (3), lifted out; `requiredExt_spec` itself is unchanged) and `ext_suffix` (the converse: a nonempty extension ends the path). No statement changed, no rule 2 case.
+- **Checks** (tree `0723bfa` plus `Leangrep/Globset/Glob.lean`, `LeangrepProofs/Globset/Glob.lean`, `PLAN.md`, `PORT_MAP.md`, `PROGRESS.md`): `lake build` "Build completed successfully (439 jobs)" (the one known `hj`
+  warning in RabinKarp; `lake env lean LeangrepProofs/Globset/Glob.lean` prints nothing); `lake test` 74 summary lines, summed **732,426 passed, 0 failed, 25,968 skipped** (as before: no test changed);
+  `glob: 1288 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- **Benchmark gate (rule 7).** Base `/home/semar/.cache/leangrep-baselines/phase13-orca/leangrep-da3502f`, sha256 `fa5046dabd8c56019c5e4263444f599b813c89599153d05bd81c72f18ef42605` (checked); new
+  `.lake/build/bin/leangrep`, sha256 `c17cb318681e4d9d96918c5f726733b3ec33bb227666383470c07bab1d1e20f8`. `scripts/bench.sh -n 5 -t 300 walk_ignore_rules walk_ignore_strategies walk_ignore_suffix tree_files`, serially,
+  base then new; every case `ok` in both runs. `tree_files_pipe` is selected by the `tree_files` prefix and is reported too. Best of five, ms (load averages from `uptime`: base 7.12 before and after, new 6.71 before and after):
+
+  | case | base (best) | new (best) | new vs base |
+  |---|---|---|---|
+  | tree_files | 18 | 17 | -6% |
+  | tree_files_pipe | 17 | 17 | 0% |
+  | walk_ignore_rules | 50 | 43 | -14% |
+  | walk_ignore_strategies | 21 | 20 | -5% |
+  | walk_ignore_suffix | 22 | 20 | -9% |
+
+  No case is slower than the base (the guards run once per glob when a set is built); the 8% condition holds without paired batches. The base run was the first and the new one the second, so the differences
+  are noise, not a speed-up.
+- PORT_MAP.md: glob row updated. Stubs: none. Performance notes: none.
+- Next: P13.49 (`suffix_spec`, the two guards of `Glob.suffix`), then P13.52 to P13.54, then P13.55 (the swap, with the user's gate), then P13.56.

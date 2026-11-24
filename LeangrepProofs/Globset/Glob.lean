@@ -27,6 +27,10 @@ inductive, `Matches`, which the proofs use. Main theorems, in plain words:
 * `basenameLiteral_spec` (P13.45): a glob `**/lit` that `Glob.basenameLiteral` accepts matches a path
   with a file name (or the empty path: `HasName`) exactly when the candidate's basename is `lit`.
   Helpers: `rfindByteBefore_eq_some`, `rfindByteBefore_eq_none`, `fileName_eq`, `basename_of_hasName`.
+* `ext_spec` (P13.46): a glob `**/*.ext` (or `*.ext` without `literal_separator`) that `Glob.ext`
+  accepts matches a path with a file name (or the empty path: `HasName`) exactly when the
+  candidate's extension is `ext`. The guards of `Glob.ext` compare tokens with `matches` (A-28).
+  Helpers: `ext_tokens`, `ext_of_suffix`, `ext_suffix`, `lastComponent_suffix`.
 * `prefix_spec`, `prefix_ne_empty` (P13.48): a glob that `MatchStrategy.new` files under `.prefix pre`
   (the literal strategies come first in the cascade) matches a path exactly when `pre` starts it, for
   every path; the prefix of a glob is never empty. Helper: `prefix_tokens`.
@@ -1576,6 +1580,231 @@ theorem requiredExt_spec (g : Glob) (ext : String) (h : g.requiredExt = some ext
 /-- info: 'Leangrep.Globset.requiredExt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms requiredExt_spec
+
+/-! ### P13.46: `Glob.ext` -/
+
+theorem foldlM_ext_toList (l : List Token) (init s : String)
+    (h : l.foldlM (fun lit t => match t with
+        | Token.literal '.' | Token.literal '/' => none
+        | Token.literal c => some (lit.push c)
+        | _ => none) init = some s) :
+    ∃ cs : List Char, l = cs.map Token.literal ∧ '.' ∉ cs ∧ '/' ∉ cs ∧
+      s.toList = init.toList ++ cs := by
+  induction l generalizing init with
+  | nil =>
+    simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at h
+    subst h
+    exact ⟨[], rfl, by simp, by simp, by simp⟩
+  | cons t l ih =>
+    cases t with
+    | literal c =>
+      by_cases h1 : c = '.'
+      · subst h1; simp at h
+      · by_cases h2 : c = '/'
+        · subst h2; simp at h
+        · simp only [List.foldlM_cons] at h
+          simp only [Option.bind_eq_bind] at h
+          obtain ⟨cs, hl, hd, hs, hr⟩ := ih (init.push c) h
+          refine ⟨c :: cs, by simp [hl], ?_, ?_, ?_⟩
+          · simp [hd, Ne.symm h1]
+          · simp [hs, Ne.symm h2]
+          · rw [hr]; simp
+    | any => simp at h
+    | zeroOrMore => simp at h
+    | recursivePrefix => simp at h
+    | recursiveSuffix => simp at h
+    | recursiveZeroOrMore => simp at h
+    | «class» _ _ => simp at h
+    | alternates _ => simp at h
+
+theorem ext_tokens (g : Glob) (ext : String) (h : g.ext = some ext) :
+    g.opts.caseInsensitive = false ∧ ∃ (pre : List Token) (rest : List Char),
+      (pre = [.recursivePrefix, .zeroOrMore] ∨ (pre = [.zeroOrMore] ∧ g.opts.literalSeparator = false)) ∧
+      g.tokens.toList = pre ++ .literal '.' :: rest.map Token.literal ∧
+      '.' ∉ rest ∧ '/' ∉ rest ∧ ext = String.ofList ('.' :: rest) := by
+  unfold Glob.ext at h
+  simp only [← Array.foldlM_toList] at h
+  simp [guard, failure, Option.bind_eq_some_iff] at h
+  generalize hT : g.tokens = T at h ⊢
+  rcases T with ⟨l⟩
+  obtain ⟨hci, ⟨x, hx⟩, ⟨hg1, hg2⟩, hg3, hfold⟩ := h
+  refine ⟨hci, ?_⟩
+  cases l with
+  | nil => simp at hx
+  | cons x0 l1 =>
+    simp at hx; subst hx
+    cases x0 with
+    | recursivePrefix =>
+      cases l1 with
+      | nil => simp at hg1
+      | cons y l2 =>
+        cases y with
+        | zeroOrMore =>
+          cases l2 with
+          | nil => simp at hg3
+          | cons z l3 =>
+            cases z with
+            | literal c =>
+              by_cases hc : c = '.'
+              · subst hc
+                simp at hg3 hfold
+                obtain ⟨cs, hl, hd, hs, hr⟩ := foldlM_ext_toList _ _ _ hfold
+                refine ⟨[.recursivePrefix, .zeroOrMore], cs, Or.inl rfl, by simp [hl], hd, hs, ?_⟩
+                apply String.toList_injective
+                simpa using hr
+              · simp [hc] at hg3
+            | _ => simp at hg3
+        | _ => simp at hg1
+    | zeroOrMore =>
+      cases l1 with
+      | nil => simp at hg3
+      | cons z l3 =>
+        cases z with
+        | literal c =>
+          by_cases hc : c = '.'
+          · subst hc
+            simp at hg2 hg3 hfold
+            obtain ⟨cs, hl, hd, hs, hr⟩ := foldlM_ext_toList _ _ _ hfold
+            refine ⟨[.zeroOrMore], cs, Or.inr ⟨rfl, hg2⟩, by simp [hl], hd, hs, ?_⟩
+            apply String.toList_injective
+            simpa using hr
+          · simp [hc] at hg3
+        | _ => simp at hg3
+    | _ => simp at hg1
+
+/-- A suffix of a path without `/` is a suffix of its last component. -/
+theorem lastComponent_suffix (p : ByteArray) (E : List UInt8) (hE : (47 : UInt8) ∉ E)
+    (hsuf : E <:+ p.data.toList) : ∃ a', (Pathutil.lastComponent p).data.toList = a' ++ E := by
+  obtain ⟨w', hw'⟩ := hsuf
+  obtain ⟨pre0, hp0, hpre0, -⟩ := lastComponent_split p
+  rcases List.append_eq_append_iff.mp (hp0.symm.trans hw'.symm) with ⟨a', -, hc⟩ | ⟨c', hp1, hE'⟩
+  · exact ⟨a', hc⟩
+  · by_cases hc' : c' = []
+    · subst hc'; exact ⟨[], by simpa using hE'.symm⟩
+    · exfalso
+      have hne : pre0 ≠ [] := by rw [hp1]; simp [hc']
+      have hl : pre0.getLast? = some 47 := hpre0.resolve_left hne
+      rw [hp1] at hl
+      have h1 := su_aux w' c' hc' 47 hl
+      exact hE (by rw [hE'] at *; exact List.mem_append_left _ h1)
+
+/-- A path with a file name whose bytes end with `.` ++ `F` (no `.` and no `/` in `F`) has the
+extension `.` ++ `F`: the last `.` of the file name is the one before `F`. -/
+theorem ext_of_suffix (p : ByteArray) (hp : HasName p) (F : List UInt8) (hF47 : (47 : UInt8) ∉ F)
+    (hF46 : (46 : UInt8) ∉ F) (hsuf : (46 :: F) <:+ p.data.toList) :
+    (Candidate.fromBytes p).ext.data.toList = 46 :: F := by
+  obtain ⟨a', hc⟩ := lastComponent_suffix p _ (by simp [hF47]) hsuf
+  rw [ext_eq, basename_of_hasName p hp]
+  generalize hcdef : Pathutil.lastComponent p = c at *
+  have hsz : c.size = a'.length + (F.length + 1) := by
+    have := congrArg List.length hc
+    simp at this; omega
+  have hbang : ∀ j (hj : j < c.size), c[j]! = c.data.toList[j]'(by simpa using hj) := by
+    intro j hj
+    rw [getElem!_pos c j hj]
+    simp [ByteArray.getElem_eq_getElem_data]
+  have hdrop : c.data.toList.drop (a'.length + 1) = F := by rw [hc]; simp
+  have hfind : Pathutil.rfindByte c '.'.toUInt8 = some a'.length := by
+    unfold Pathutil.rfindByte
+    rw [dot_toUInt8, rfindByteBefore_eq_some]
+    refine ⟨by omega, ?_, fun j hj hj' => ?_⟩
+    · rw [hbang _ (by omega)]
+      simp [hc]
+    · rw [hbang j hj']
+      intro hb
+      apply hF46
+      have hmem : c.data.toList[j]'(by simpa using hj') ∈ c.data.toList.drop (a'.length + 1) := by
+        rw [List.mem_iff_getElem]
+        refine ⟨j - (a'.length + 1), by simp; omega, ?_⟩
+        rw [List.getElem_drop]
+        congr 1; omega
+      rw [hdrop] at hmem
+      rw [← hb]; exact hmem
+  have hce : c.isEmpty = false := by
+    simp [ByteArray.isEmpty, hsz]
+  unfold Pathutil.fileNameExt
+  rw [hce, hfind]
+  simp only [Bool.false_eq_true, ite_false, Option.map_some, Option.getD_some]
+  rw [extract_toList, hc]
+  simp
+
+/-- The converse: a nonempty extension of a path is a suffix of its bytes. -/
+theorem ext_suffix (p : ByteArray) (hp : HasName p) (X : List UInt8) (hX : X ≠ [])
+    (h : (Candidate.fromBytes p).ext.data.toList = X) : X <:+ p.data.toList := by
+  rw [ext_eq, basename_of_hasName p hp] at h
+  obtain ⟨pre0, hp0, -, -⟩ := lastComponent_split p
+  generalize Pathutil.lastComponent p = c at *
+  unfold Pathutil.fileNameExt at h
+  by_cases hce : c.isEmpty = true
+  · simp [hce] at h
+    exact absurd h hX
+  · simp only [hce, Bool.false_eq_true, ite_false] at h
+    cases hf : Pathutil.rfindByte c '.'.toUInt8 with
+    | none => simp [hf] at h; exact absurd h hX
+    | some i =>
+      simp only [hf, Option.map_some, Option.getD_some] at h
+      rw [extract_toList] at h
+      exact ⟨pre0 ++ c.data.toList.take i, by rw [← h, hp0, List.append_assoc, List.take_append_drop]⟩
+
+theorem ext_spec (g : Glob) (ext : String) (h : g.ext = some ext) (p : ByteArray) (hp : HasName p) :
+    GlobMatches g p ↔ (Candidate.fromBytes p).ext = ext.toUTF8 := by
+  obtain ⟨hci, pre, rest, hpre, htok, hd, hs, hext⟩ := ext_tokens g ext h
+  have hF47 : (47 : UInt8) ∉ rest.flatMap String.utf8EncodeChar := by
+    simp only [List.mem_flatMap, not_exists, not_and]
+    intro c hc
+    exact not_sep_enc c (fun e => hs (e ▸ hc))
+  have hF46 : (46 : UInt8) ∉ rest.flatMap String.utf8EncodeChar := by
+    simp only [List.mem_flatMap, not_exists, not_and]
+    intro c hc
+    exact not_dot_enc c (fun e => hd (e ▸ hc))
+  have hdot : String.utf8EncodeChar '.' = [46] := by decide
+  have hE : ext.toUTF8.data.toList = 46 :: rest.flatMap String.utf8EncodeChar := by
+    rw [hext, toUTF8_ofList]; simp [hdot]
+  have hlit : litBytes (.literal '.' :: rest.map Token.literal) =
+      some (46 :: rest.flatMap String.utf8EncodeChar) := by
+    simp [litBytes, litBytes_map_literal, hdot]
+  have hn : g.tokens ≠ #[.recursivePrefix] := by
+    intro e
+    rw [e] at htok
+    have := congrArg List.length htok
+    rcases hpre with rfl | ⟨rfl, -⟩ <;> simp at this
+  generalize rest.flatMap String.utf8EncodeChar = F at *
+  have key : Matches g.opts g.tokens.toList p.data.toList ↔ (46 :: F) <:+ p.data.toList := by
+    constructor
+    · intro hm
+      obtain ⟨w', hw'⟩ := matches_run_suffix g.opts hci _ _ hlit _ _ hm pre htok
+      exact ⟨w', hw'.symm⟩
+    · rintro ⟨w', hw'⟩
+      have hrun : ∀ r, r = 46 :: F → Matches g.opts (.literal '.' :: rest.map Token.literal) r :=
+        fun r hr => (matches_literals_iff g.opts hci _ _ _ hlit).mpr hr
+      rw [htok]
+      rcases hpre with rfl | ⟨rfl, hls⟩
+      · rw [List.cons_append, List.cons_append, matches_recursivePrefix_cons_iff]
+        obtain ⟨pre0, hp0, hpre0, h47⟩ := lastComponent_split p
+        obtain ⟨a', hc⟩ := lastComponent_suffix p _ (by simp [hF47]) ⟨w', hw'⟩
+        refine ⟨pre0, a' ++ 46 :: F, ?_, hpre0, ?_⟩
+        · rw [hp0, hc]
+        · rw [matches_zeroOrMore_cons_iff]
+          refine ⟨a', 46 :: F, rfl, fun _ h47' => h47 ?_, hrun _ rfl⟩
+          rw [hc]; exact List.mem_append_left _ h47'
+          
+      · rw [List.cons_append, matches_zeroOrMore_cons_iff]
+        exact ⟨w', 46 :: F, hw'.symm, by simp [hls], hrun _ rfl⟩
+  unfold GlobMatches
+  rw [or_iff_right hn, key]
+  constructor
+  · intro hs'
+    exact ByteArray.ext (Array.toList_inj.mp ((ext_of_suffix p hp F hF47 hF46 hs').trans hE.symm))
+  · intro he
+    exact ext_suffix p hp _ (by simp) (he ▸ hE)
+
+/-- info: 'Leangrep.Globset.ext_tokens' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms ext_tokens
+
+/-- info: 'Leangrep.Globset.ext_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms ext_spec
 
 /-! ### P13.48: `Glob.prefix`, keyed on the strategy -/
 

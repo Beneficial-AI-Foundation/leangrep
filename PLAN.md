@@ -8821,7 +8821,7 @@ Facts that shaped the tasks (session 203):
   `basename_of_hasName` (`HasName p` gives `basename = lastComponent p`). `basenameLiteral_spec` is `matches_basename`, `basenameTokens_spec` and `matches_literals_iff` on the `lastComponent_split` of the path;
   `lit ≠ ""` was not needed. Gate: no case more than 6% slower (1 ms of 16).
 
-### P13.46 `[ ]` `ext_spec`: the guards of `Glob.ext` read by `matches`
+### P13.46 `[x]` `ext_spec`: the guards of `Glob.ext` read by `matches`
 - Depends on: P13.45 (`HasName`, `rfindByteBefore_eq_some`, `fileName_eq`, `ext_eq`).
 - `Glob.ext` still compares tokens with `==` (three places), which is opaque (PR-16), so its guards cannot be read. This task makes the swap PR-16 deferred and A-26 allows, and A-28 (the user's explicit word for `Glob.ext` and `Glob.suffix`)
   (`Glob.suffix`'s two places are P13.49's). The glob `**/*.rs` (or `*.rs` without `literal_separator`) matches a path exactly when its extension, the part of the file name from its last `.`, is `.rs`.
@@ -8855,6 +8855,11 @@ Facts that shaped the tasks (session 203):
   name that ends with `.` ++ `rest` (no `.` in `rest`: every byte of `utf8EncodeChar c` for `c ≠ '.'` differs from 46, the pattern of `not_sep_enc`) is the one before `rest`. (4) `HasName p`: empty `p`: both sides false
   (`ext` is not empty); else `fileName_eq`.
 - Done when: `Glob.ext` has the `matches` guards; `ext_spec` is proved as printed, with its axiom guard; the four commands and the gate pass. May split (rule 4): `ext_tokens` and the port change first.
+- Done in session 213 (one session, no split; PROGRESS.md has the numbers). `Glob.ext` has the printed `matches` guards and the comment (PR-16, A-26, A-28). `ext_tokens` and `ext_spec` are in
+  `LeangrepProofs/Globset/Glob.lean` as printed (guards: `[propext, Classical.choice, Quot.sound]`). Added helpers: `foldlM_ext_toList` (the tail fold of `Glob.ext`), `lastComponent_suffix` (a suffix without `/`
+  of a path is a suffix of its last component), `ext_of_suffix` (the extension of a path ending in `.` ++ `F`, lifted out of `requiredExt_spec`'s proof, which is unchanged) and `ext_suffix` (the converse). The proof reads the
+  three guards after `generalize`-ing the token array to a list (`rcases` on `Array`), then `ext_spec` shows `Matches` is "ends with the bytes of `ext`": forward by `matches_run_suffix`, back by
+  `matches_recursivePrefix_cons_iff` with `lastComponent_split` or `matches_zeroOrMore_cons_iff`. Gate: no case slower than the base.
 
 ### P13.47 `[x]` `requiredExt_spec`: a loop with `break` and an early `return`
 - Depends on: P13.45.

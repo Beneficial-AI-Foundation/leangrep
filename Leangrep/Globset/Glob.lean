@@ -307,15 +307,16 @@ def Glob.literal (g : Glob) : Option String := do
   if lit.isEmpty then none else some lit
 
 /-- `Glob::ext`: an extension (with the `.`), when the glob matches a path if and only if the
-path has that extension. -/
+path has that extension. The guards use `matches`, not `==`: `Token`'s derived `==` is opaque, so
+no proof could read the token off a guard (DECISIONS.md PR-16, A-26, A-28). Same meaning. -/
 def Glob.ext (g : Glob) : Option String := do
   guard !g.opts.caseInsensitive
   let ts := g.tokens
   let _ ← ts[0]?
-  let start := if ts[0]? == some .recursivePrefix then 1 else 0
+  let start := if (ts[0]? matches some Token.recursivePrefix) then 1 else 0
   -- Without a recursive prefix, `*` only counts if it can match a `/`.
-  guard (ts[start]? == some .zeroOrMore && !(start == 0 && g.opts.literalSeparator))
-  guard (ts[start + 1]? == some (.literal '.'))
+  guard ((ts[start]? matches some Token.zeroOrMore) && !(start == 0 && g.opts.literalSeparator))
+  guard (ts[start + 1]? matches some (Token.literal '.'))
   (ts.extract (start + 2) ts.size).foldlM (init := ".") fun lit t => match t with
     | .literal '.' | .literal '/' => none
     | .literal c => some (lit.push c)
