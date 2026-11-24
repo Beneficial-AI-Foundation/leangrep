@@ -9965,3 +9965,55 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - PLAN.md: P13.8 `[x]`. PORT_MAP.md: rows of `packed/rabinkarp.rs` and `util/prefilter/mod.rs`. DECISIONS.md: D-013 amended.
   PROGRESS.md: "Performance notes" ("Several needles").
 - Next: **P13.9** (`memchr` and its siblings: total, and specified). Open questions unchanged.
+
+### Session 168: 2026-11-24: P13.9 `memchr` and its five siblings: total, and specified
+
+- **Run first (rule 3).** `Tests/Memchr.lean`: `abcHaystacks` (the 1,093 haystacks over `a`, `b`, `c` of 0 to 6 bytes) and `exhaustive`
+  (every `start`, `stop` in 0..8; the six functions against `refFirst`/`refLast` of `[start, min stop size)` with needles `a`; `a`,`b`;
+  `a`,`b`,`d`; one check per haystack, 1,093, plus one that the count is 1,093). `lake test -- memchr` before: `192452 passed`; after:
+  `memchr: 193546 passed, 0 failed, 0 skipped` (1,094 more). It passed on the unchanged port before any proof.
+- **Port change** (`Leangrep/Memchr.lean`, the only one): `clamp`, `findByteFrom`, `rfindByteFrom`, `findByte`, `rfindByte` are `protected`
+  instead of `private`; `findByteFrom` and `rfindByteFrom` are total (`termination_by`, `decreasing_by` exactly as PLAN.md prints them;
+  doc comments and `@[specialize]` kept); the 14 uses are qualified (`Memchr.clamp` x6, `Memchr.findByteFrom`, `Memchr.rfindByteFrom`,
+  `Memchr.findByte` x3, `Memchr.rfindByte` x3). Nothing else under `Leangrep/`.
+- **Proved** (`LeangrepProofs/Memchr.lean`, imported by `LeangrepProofs.lean`; each with the axiom guard, all
+  `[propext, Classical.choice, Quot.sound]`): `memchr_eq_some_iff`, `memchr_eq_none_iff`, `memchr2_eq_some_iff`, `memchr3_eq_some_iff`,
+  `memrchr_eq_some_iff`, `memrchr_eq_none_iff`, `memrchr2_eq_some_iff`, `memrchr3_eq_some_iff`. Helpers: `findByteFrom_spec` (as printed),
+  `rfindByteFrom_spec` (induction on `stop.toNat`, `none` passed as the original `stop`, result `none` or an index with no match after it),
+  `toUSize_toNat`, and the general-predicate `findByte_eq_some_iff`, `findByte_eq_none_iff`, `rfindByte_eq_some_iff`,
+  `rfindByte_eq_none_iff`. Proof notes: `by_contra` is not in core (use `Nat.lt_trichotomy`); `simp` turns `none = none` into `True` (use
+  `trivial`); `dif_pos`/`dif_neg`/`if_pos` are deprecated in this toolchain (use `simp [h]`). No helper added to `Basic.lean`.
+- **The four commands** (after the change): `lake build`: `Build completed successfully (425 jobs).` (424 + the new proof module; the known
+  `hj` warning only). `lake test`: 74 suite lines, summed 632,522 passed, 0 failed, 25,968 skipped (631,428 before, plus the 1,094).
+  `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- **The gate**, `scripts/bench.sh -n 5 -t 300`, base then new, serially, after the four commands. Base: `/home/semar/.cache/leangrep-baselines/
+  phase13-orca/leangrep-cc69a45`, sha256 `c4704a35641d464e5a97703242059b0e8b73b528f863e17d394d27e9ddde3ddc` (checked equal to
+  `.lake/build/bin/leangrep` at `cc69a45` before the edit). New: sha256 `bfd70780398186f2307306664225113004774aadc439df235d8a7b591bb9a8f3`.
+  `uptime`: before base `00:35:19 ... load average: 2,79, 2,24, 2,31`; between `00:35:32 ... 2,85, 2,28, 2,32`; after new
+  `00:35:45 ... 4,13, 2,58, 2,41`. Every case `ok`; no case over 1.08: the largest are `one_dense` 1.07 (41 to 44 ms) and `one_miss` 1.06
+  (17 to 18). The prefixes also select `tree_files_pipe`, `tree_literal_pipe`, `tree_literal_casei`, `one_literal_casei` and
+  `one_dense_captures`: all within 1.04. The generated C (`.lake/build/ir/Leangrep/Memchr.c`, base copy against new) is the same in the
+  loop bodies (`findByteFrom`, `rfindByteFrom` and their `memchr*` specialisations) once the `___private_Leangrep_Memchr_0__` name prefix is
+  normalised; the rest of the diff is variable renumbering in the `memmem` code. As a check beyond rule 7 (nothing was over 8%), a paired
+  batch (new, base, base, new, new, base) of `one_dense` and `one_miss` gave 0.041 s for all six `one_dense` runs and 0.017 s (one 0.016)
+  for `one_miss`: the 7% gap above was noise (`uptime` after it: `00:36:22 ... 2,61, 2,38, 2,35`).
+
+| case | base best (ms) | base runs | new best (ms) | new runs | new/base | output |
+|---|---|---|---|---|---|---|
+| `tree_files` | 19 | 20/19/20/19/19 | 19 | 20/19/20/19/20 | 1.00 | ok, ok |
+| `tree_files_pipe` | 19 | 20/19/19/20/19 | 18 | 20/20/18/21/20 | 0.95 | ok, ok |
+| `tree_literal` | 51 | 52/51/54/56/52 | 53 | 53/53/53/53/55 | 1.04 | ok, ok |
+| `tree_literal_pipe` | 51 | 51/53/53/51/53 | 52 | 54/53/52/54/53 | 1.02 | ok, ok |
+| `tree_literal_casei` | 56 | 56/58/59/56/59 | 58 | 61/59/62/58/62 | 1.04 | ok, ok |
+| `one_literal` | 18 | 19/18/19/18/18 | 17 | 19/17/18/20/19 | 0.94 | ok, ok |
+| `one_literal_casei` | 24 | 26/25/24/25/26 | 24 | 24/26/25/26/25 | 1.00 | ok, ok |
+| `one_literal_word` | 24 | 28/26/26/24/26 | 25 | 27/25/26/25/25 | 1.04 | ok, ok |
+| `one_dense` | 41 | 42/43/41/44/43 | 44 | 44/44/44/45/44 | 1.07 | ok, ok |
+| `one_invert` | 843 | 843/862/851/874/850 | 850 | 894/919/950/850/1100 | 1.01 | ok, ok |
+| `one_every_line` | 732 | 732/741/749/747/746 | 724 | 739/735/745/743/724 | 0.99 | ok, ok |
+| `one_miss` | 17 | 20/17/21/19/19 | 18 | 18/18/18/19/18 | 1.06 | ok, ok |
+| `one_dense_captures` | 170 | 175/171/175/177/170 | 175 | 175/180/187/182/181 | 1.03 | ok, ok |
+
+- Stubs: none. Performance notes: unchanged.
+- PLAN.md: P13.9 `[x]`. PORT_MAP.md: the `memchr.rs` row.
+- Next: **P13.10** (`LineStep.next` and `Lines.locate`). Open questions unchanged.

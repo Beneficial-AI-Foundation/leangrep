@@ -31,7 +31,7 @@ Rust paths are relative to `reference/memchr-2.8.3/src/`.
 
 | Rust | Code lines | Lean | Task | Status | Notes |
 |---|---|---|---|---|---|
-| `memchr.rs` | 440 | `Leangrep/Memchr.lean` | P1.1, P12.7 | done | Takes `(hay, start, stop)`, returns absolute offsets, clamps bounds. P12.7: first-order `USize` loops (`uget`). |
+| `memchr.rs` | 440 | `Leangrep/Memchr.lean` | P1.1, P12.7 | done | Takes `(hay, start, stop)`, returns absolute offsets, clamps bounds. P12.7: first-order `USize` loops (`uget`). P13.9: the two loops (`findByteFrom`, `rfindByteFrom`) are total and `clamp` and the four helpers are `protected`; the six functions proved in `LeangrepProofs/Memchr.lean`. |
 | `arch/all/memchr.rs` | 474 | `Leangrep/Memchr.lean` | P1.1 | done | Portable fallbacks; the algorithms to follow. |
 | `memmem/` | 957 | `Leangrep/Memchr.lean` | P1.1, P12.7 | done | `find`, `rfind`, `Finder`, `FinderRev`, the portable `Searcher`/`SearcherRev` selection (empty, one byte, Two-Way with the fallback `Prefilter` and `PrefilterState`). The naive search of P1.1 stays as `findNaive`/`rfindNaive`, the test oracle. No iterators, builder or `PrefilterConfig` (session 127). |
 | `arch/all/twoway.rs` | 421 | `Leangrep/Memchr.lean` | P12.7 | done | `TwoWay.forward`/`reverse` (`Finder::new`, `FinderRev::new`), the small and large searches, `Suffix`, `Shift`, `ApproximateByteSet`; its five tests in suite `memchr` (session 127). |

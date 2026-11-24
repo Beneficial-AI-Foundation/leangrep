@@ -1,5 +1,6 @@
 import LeangrepProofs.Basic
 import LeangrepProofs.AhoCorasick.Packed.RabinKarp
+import LeangrepProofs.Memchr
 
 /-!
 # LeangrepProofs

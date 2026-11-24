@@ -32,21 +32,31 @@ Deliberate differences from Rust:
 namespace Leangrep.Memchr
 
 /-- Clamp `[start, stop)` to the haystack. -/
-@[inline] private def clamp (hay : ByteArray) (start stop : Nat) : Nat × Nat :=
+@[inline] protected def clamp (hay : ByteArray) (start stop : Nat) : Nat × Nat :=
   let stop := min stop hay.size
   (min start stop, stop)
 
 /-- The first `i` in `[i, stop)` with `p hay[i]`, or `stop`. A `USize` loop: the caller checks
 `stop ≤ hay.size` once, and `uget` needs no further bounds check. -/
-@[specialize] private partial def findByteFrom (p : UInt8 → Bool) (hay : @& ByteArray)
+@[specialize] protected def findByteFrom (p : UInt8 → Bool) (hay : @& ByteArray)
     (i stop : USize) (h : stop.toNat ≤ hay.size) : USize :=
   if hi : i < stop then
     if p (hay.uget i (Nat.lt_of_lt_of_le ((USize.lt_iff_toNat_lt).mp hi) h)) then i
-    else findByteFrom p hay (i + 1) stop h
+    else Memchr.findByteFrom p hay (i + 1) stop h
   else stop
+termination_by stop.toNat - i.toNat
+decreasing_by
+  have hlt := USize.lt_iff_toNat_lt.mp hi
+  have hs := stop.toNat_lt_size
+  have : (i + 1).toNat = i.toNat + 1 := by
+    rw [USize.toNat_add]
+    have h1 : (1 : USize).toNat = 1 := by simp
+    rw [h1]
+    exact Nat.mod_eq_of_lt (by have := USize.size_eq_two_pow; omega)
+  omega
 
 /-- The last `i` in `[start, stop)` with `p hay[i]`, or `stop` (the original one) if none. -/
-@[specialize] private partial def rfindByteFrom (p : UInt8 → Bool) (hay : @& ByteArray)
+@[specialize] protected def rfindByteFrom (p : UInt8 → Bool) (hay : @& ByteArray)
     (start stop none : USize) (h : stop.toNat ≤ hay.size) : USize :=
   if hi : start < stop then
     let i := stop - 1
@@ -57,24 +67,32 @@ namespace Leangrep.Memchr
       simp
       omega
     if p (hay.uget i hi') then i
-    else rfindByteFrom p hay start i none (Nat.le_of_lt hi')
+    else Memchr.rfindByteFrom p hay start i none (Nat.le_of_lt hi')
   else none
+termination_by stop.toNat
+decreasing_by
+  have a := USize.lt_iff_toNat_lt.mp hi
+  have h1 : (1 : USize) ≤ stop := USize.le_iff_toNat_le.mpr (by simp; omega)
+  show (stop - 1).toNat < stop.toNat
+  rw [USize.toNat_sub_of_le _ _ h1]
+  simp
+  omega
 
-@[inline] private def findByte (p : UInt8 → Bool) (hay : ByteArray) (start stop : Nat) :
+@[inline] protected def findByte (p : UInt8 → Bool) (hay : ByteArray) (start stop : Nat) :
     Option Nat :=
-  let (start, stop) := clamp hay start stop
+  let (start, stop) := Memchr.clamp hay start stop
   let stopU := stop.toUSize
   if h : stopU.toNat ≤ hay.size then
-    let i := findByteFrom p hay start.toUSize stopU h
+    let i := Memchr.findByteFrom p hay start.toUSize stopU h
     if i < stopU then some i.toNat else none
   else none -- unreachable: a `ByteArray`'s size fits in a `USize`
 
-@[inline] private def rfindByte (p : UInt8 → Bool) (hay : ByteArray) (start stop : Nat) :
+@[inline] protected def rfindByte (p : UInt8 → Bool) (hay : ByteArray) (start stop : Nat) :
     Option Nat :=
-  let (start, stop) := clamp hay start stop
+  let (start, stop) := Memchr.clamp hay start stop
   let stopU := stop.toUSize
   if h : stopU.toNat ≤ hay.size then
-    let i := rfindByteFrom p hay start.toUSize stopU stopU h
+    let i := Memchr.rfindByteFrom p hay start.toUSize stopU stopU h
     if i < stopU then some i.toNat else none
   else none -- unreachable: a `ByteArray`'s size fits in a `USize`
 
@@ -84,32 +102,32 @@ namespace Leangrep.Memchr
 /-- The first occurrence of `n1` in `hay[start:stop]`. -/
 def memchr (n1 : UInt8) (hay : ByteArray) (start : Nat := 0) (stop : Nat := hay.size) :
     Option Nat :=
-  findByte (· == n1) hay start stop
+  Memchr.findByte (· == n1) hay start stop
 
 /-- The last occurrence of `n1` in `hay[start:stop]`. -/
 def memrchr (n1 : UInt8) (hay : ByteArray) (start : Nat := 0) (stop : Nat := hay.size) :
     Option Nat :=
-  rfindByte (· == n1) hay start stop
+  Memchr.rfindByte (· == n1) hay start stop
 
 /-- The first occurrence of `n1` or `n2` in `hay[start:stop]`. -/
 def memchr2 (n1 n2 : UInt8) (hay : ByteArray) (start : Nat := 0) (stop : Nat := hay.size) :
     Option Nat :=
-  findByte (fun b => b == n1 || b == n2) hay start stop
+  Memchr.findByte (fun b => b == n1 || b == n2) hay start stop
 
 /-- The last occurrence of `n1` or `n2` in `hay[start:stop]`. -/
 def memrchr2 (n1 n2 : UInt8) (hay : ByteArray) (start : Nat := 0) (stop : Nat := hay.size) :
     Option Nat :=
-  rfindByte (fun b => b == n1 || b == n2) hay start stop
+  Memchr.rfindByte (fun b => b == n1 || b == n2) hay start stop
 
 /-- The first occurrence of `n1`, `n2` or `n3` in `hay[start:stop]`. -/
 def memchr3 (n1 n2 n3 : UInt8) (hay : ByteArray) (start : Nat := 0)
     (stop : Nat := hay.size) : Option Nat :=
-  findByte (fun b => b == n1 || b == n2 || b == n3) hay start stop
+  Memchr.findByte (fun b => b == n1 || b == n2 || b == n3) hay start stop
 
 /-- The last occurrence of `n1`, `n2` or `n3` in `hay[start:stop]`. -/
 def memrchr3 (n1 n2 n3 : UInt8) (hay : ByteArray) (start : Nat := 0)
     (stop : Nat := hay.size) : Option Nat :=
-  rfindByte (fun b => b == n1 || b == n2 || b == n3) hay start stop
+  Memchr.rfindByte (fun b => b == n1 || b == n2 || b == n3) hay start stop
 
 namespace memmem
 
@@ -121,7 +139,7 @@ bounds. -/
 /-- The naive forward search: the oracle for `find`. An empty needle matches at `start`. -/
 def findNaive (hay needle : ByteArray) (start : Nat := 0) (stop : Nat := hay.size) :
     Option Nat :=
-  let (start, stop) := clamp hay start stop
+  let (start, stop) := Memchr.clamp hay start stop
   if stop - start < needle.size then none else
   -- Candidates are `start ..= stop - needle.size`.
   let last := stop - needle.size
@@ -133,7 +151,7 @@ def findNaive (hay needle : ByteArray) (start : Nat := 0) (stop : Nat := hay.siz
 /-- The naive reverse search: the oracle for `rfind`. An empty needle matches at `stop`. -/
 def rfindNaive (hay needle : ByteArray) (start : Nat := 0) (stop : Nat := hay.size) :
     Option Nat :=
-  let (start, stop) := clamp hay start stop
+  let (start, stop) := Memchr.clamp hay start stop
   if stop - start < needle.size then none else
   let rec go : Nat → Option Nat
     | 0 => none
@@ -518,7 +536,7 @@ def Finder.new (needle : ByteArray) : Finder :=
 search, as `Finder::find`. -/
 def Finder.find (self : Finder) (hay : ByteArray) (start : Nat := 0) (stop : Nat := hay.size) :
     Option Nat :=
-  let (start, stop) := clamp hay start stop
+  let (start, stop) := Memchr.clamp hay start stop
   if stop - start < self.needle.size then none else
   match self.kind with
   | .empty => some start
@@ -548,7 +566,7 @@ def FinderRev.new (needle : ByteArray) : FinderRev :=
 /-- The last occurrence of the needle in `hay[start:stop]`. -/
 def FinderRev.rfind (self : FinderRev) (hay : ByteArray) (start : Nat := 0)
     (stop : Nat := hay.size) : Option Nat :=
-  let (start, stop) := clamp hay start stop
+  let (start, stop) := Memchr.clamp hay start stop
   if stop - start < self.needle.size then none else
   match self.kind with
   | .empty => some stop

@@ -5831,7 +5831,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   build` still proves `findAtSkip_eq`; PROGRESS.md "Performance notes" ("Several needles") and
   DECISIONS.md D-013 say what `Choice.rabinKarp` runs now.
 
-### P13.9 `[ ]` `memchr` and its five siblings: total, and specified
+### P13.9 `[x]` `memchr` and its five siblings: total, and specified
 - Depends on: P13.2.
 - The six byte searches of `Leangrep/Memchr.lean` are under every line operation
   (`LineStep.next`, `Lines.locate`), binary detection, the one-byte prefilters and `memmem`'s

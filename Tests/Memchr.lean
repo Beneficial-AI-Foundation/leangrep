@@ -373,7 +373,40 @@ def generated : TestM Unit := do
     checkEq s!"naive rev {ctx}" rev ms.getLast?
   check "prefiltered finders" (prefiltered ≥ 2000) s!"only {prefiltered}"
 
+/-- Every haystack over `a`, `b`, `c` of 0 to 6 bytes (1,093 of them). -/
+def abcHaystacks : List ByteArray :=
+  (List.range 7).flatMap fun n =>
+    (List.range (3 ^ n)).map fun k =>
+      ⟨((List.range n).map fun i => (97 + (k / 3 ^ i) % 3).toUInt8).toArray⟩
+
+/-- P13.9, run before the proofs: the six byte searches against the first (last) index of
+`[start, min stop size)` whose byte matches, for every haystack over `a`, `b`, `c` of 0 to 6
+bytes and every `start` and `stop` in 0..8. One check per haystack and function. -/
+def exhaustive : TestM Unit := do
+  let a := 'a'.toUInt8
+  let b := 'b'.toUInt8
+  let d := 'd'.toUInt8
+  let p1 : UInt8 → Bool := (· == a)
+  let p2 : UInt8 → Bool := fun x => x == a || x == b
+  let p3 : UInt8 → Bool := fun x => x == a || x == b || x == d
+  let mut n := 0
+  for hay in abcHaystacks do
+    n := n + 1
+    let mut bad : List String := []
+    for start in List.range 9 do
+      for stop in List.range 9 do
+        let cx := s!"start={start} stop={stop}"
+        if memchr a hay start stop != refFirst p1 hay start stop then bad := s!"memchr {cx}" :: bad
+        if memchr2 a b hay start stop != refFirst p2 hay start stop then bad := s!"memchr2 {cx}" :: bad
+        if memchr3 a b d hay start stop != refFirst p3 hay start stop then bad := s!"memchr3 {cx}" :: bad
+        if memrchr a hay start stop != refLast p1 hay start stop then bad := s!"memrchr {cx}" :: bad
+        if memrchr2 a b hay start stop != refLast p2 hay start stop then bad := s!"memrchr2 {cx}" :: bad
+        if memrchr3 a b d hay start stop != refLast p3 hay start stop then bad := s!"memrchr3 {cx}" :: bad
+    check s!"exhaustive abc {hay.toList}" bad.isEmpty s!"{bad.reverse}"
+  check "exhaustive abc: 1,093 haystacks" (n == 1093) s!"{n}"
+
 def run : TestM Unit := do
+  exhaustive
   docExamples
   edgeCases
   twowayForward
