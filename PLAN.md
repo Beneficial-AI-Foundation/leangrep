@@ -8887,7 +8887,7 @@ Facts that shaped the tasks (session 203):
   `litBytes_map_literal`, `dot_toUInt8`, `not_dot_enc`. P13.46's step (3), the extension of a path that ends with `.` ++ `rest` (no `.`, no `/` in `rest`), is inside `requiredExt_spec` (via `lastComponent_split`, `rfindByteBefore_eq_some`
   and `fileNameExt`), not a separate lemma: P13.46 may lift it out.
 
-### P13.48 `[ ]` `prefix_spec` and `prefix_ne_empty`: keyed on the strategy
+### P13.48 `[x]` `prefix_spec` and `prefix_ne_empty`: keyed on the strategy
 - Depends on: P13.17 (`literal_spec`, `literalString_eq`), P13.19 (`startsWith_iff`).
 - `MatchStrategy.new g = .prefix pre` means `g.basenameLiteral`, `g.literal` and `g.ext` are all `none` and `g.prefix = some pre`; the first two being `none` is what excludes a glob of literals only (`a`: its
   prefix is `a`, and the claim is false at path `aa`; PLAN.md P13.15 "What changed"). The claim is for every path (no `HasName`).
@@ -8922,6 +8922,11 @@ Facts that shaped the tasks (session 203):
   `/` (`literalSeparator = false`) is `w = lits ++ r`; `matches_zeroOrMore_cons_iff` and `matches_literals_iff`, then `startsWith_iff`. The second: `lits ++ [.recursiveSuffix]` is `lits ++ 47 :: r`
   (`matches_recursiveSuffix_cons_iff`), which is `startsWith (lits ++ [47])`. (`g.tokens = #[.recursivePrefix]` cannot occur: it has no literal.)
 - Done when: `prefix_spec` and `prefix_ne_empty` are proved as printed, each with its axiom guard; the four commands pass.
+- Done in session 206 (one session, no split, no port change). `prefix_tokens`, `prefix_spec` and `prefix_ne_empty` are in `LeangrepProofs/Globset/Glob.lean` as printed (guards: `[propext, Classical.choice, Quot.sound]`).
+  Added helpers: `foldlM_literal_toList` and `literalString_toList` (a run `literalString` reads is `s.toList.map .literal`), `foldlM_literal_of` and `literalString_map_literal` (the converse; `foldlM_literal_of` takes the step
+  function `f` as a variable with `hf`, because a `match` written in a lemma is a different matcher from the one in `literalString` and `rw` does not see through it), `matches_zeroOrMore_prefix`, `matches_recursiveSuffix_prefix`.
+  `prefix_spec` uses only `g.basenameLiteral = none`, `g.literal = none` and `g.prefix = some pre` from the cascade (`g.ext = none` is not needed): the cascade is read by `cases` on each extractor and `repeat' split at h` for the
+  tail; the all-literals shape is excluded by `literal = none` through `literalString_map_literal`.
 
 ### P13.49 `[ ]` `suffix_spec` and `suffix_ne_empty`: the guards of `Glob.suffix` read by `matches`
 - Depends on: P13.48 (the method), P13.19 (`endsWith_iff`).

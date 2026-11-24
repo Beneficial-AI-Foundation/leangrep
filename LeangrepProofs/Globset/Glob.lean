@@ -27,6 +27,9 @@ inductive, `Matches`, which the proofs use. Main theorems, in plain words:
 * `basenameLiteral_spec` (P13.45): a glob `**/lit` that `Glob.basenameLiteral` accepts matches a path
   with a file name (or the empty path: `HasName`) exactly when the candidate's basename is `lit`.
   Helpers: `rfindByteBefore_eq_some`, `rfindByteBefore_eq_none`, `fileName_eq`, `basename_of_hasName`.
+* `prefix_spec`, `prefix_ne_empty` (P13.48): a glob that `MatchStrategy.new` files under `.prefix pre`
+  (the literal strategies come first in the cascade) matches a path exactly when `pre` starts it, for
+  every path; the prefix of a glob is never empty. Helper: `prefix_tokens`.
   Other helpers: `startsWith_iff`, `endsWith_iff` (the two functions are list prefix and suffix),
   `afterLastSlash_spec`, `lastComponent_split`, and one `_tokens` lemma per extractor.
 
@@ -1573,5 +1576,203 @@ theorem requiredExt_spec (g : Glob) (ext : String) (h : g.requiredExt = some ext
 /-- info: 'Leangrep.Globset.requiredExt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms requiredExt_spec
+
+/-! ### P13.48: `Glob.prefix`, keyed on the strategy -/
+
+theorem foldlM_literal_toList (l : List Token) (init s : String)
+    (h : l.foldlM (fun lit t => match t with
+        | Token.literal c => some (lit.push c)
+        | _ => none) init = some s) :
+    ∃ cs : List Char, l = cs.map Token.literal ∧ s.toList = init.toList ++ cs := by
+  induction l generalizing init with
+  | nil =>
+    simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at h
+    subst h
+    exact ⟨[], rfl, by simp⟩
+  | cons t l ih =>
+    cases t with
+    | literal c =>
+      simp only [List.foldlM_cons] at h
+      obtain ⟨cs, hl, hs⟩ := ih (init.push c) h
+      refine ⟨c :: cs, by simp [hl], ?_⟩
+      rw [hs]; simp
+    | any => simp at h
+    | zeroOrMore => simp at h
+    | recursivePrefix => simp at h
+    | recursiveSuffix => simp at h
+    | recursiveZeroOrMore => simp at h
+    | «class» _ _ => simp at h
+    | alternates _ => simp at h
+
+/-- A run of literal tokens that `literalString` reads is its characters. -/
+theorem literalString_toList (ts : Array Token) (s : String) (h : literalString ts = some s) :
+    ts.toList = s.toList.map Token.literal := by
+  unfold literalString at h
+  rw [← Array.foldlM_toList] at h
+  obtain ⟨cs, hl, hs⟩ := foldlM_literal_toList ts.toList "" s h
+  rw [hl, hs]; simp
+
+theorem foldlM_literal_of (f : String → Token → Option String)
+    (hf : ∀ lit c, f lit (Token.literal c) = some (lit.push c)) (cs : List Char) (init : String) :
+    (cs.map Token.literal).foldlM f init = some (String.ofList (init.toList ++ cs)) := by
+  induction cs generalizing init with
+  | nil => simp
+  | cons c cs ih =>
+    simp only [List.map_cons, List.foldlM_cons, hf, Option.bind_eq_bind, Option.bind_some]
+    rw [ih]
+    simp
+
+/-- A list of literal tokens is read by `literalString` as its characters. -/
+theorem literalString_map_literal (cs : List Char) :
+    literalString (cs.map Token.literal).toArray = some (String.ofList cs) := by
+  unfold literalString
+  rw [← Array.foldlM_toList]
+  refine Eq.trans (foldlM_literal_of _ (fun _ _ => rfl) cs "") ?_
+  simp
+
+theorem prefix_tokens (g : Glob) (pre : String) (h : g.prefix = some pre) :
+    g.opts.caseInsensitive = false ∧ pre ≠ "" ∧ ∃ lits : List Char,
+      (g.tokens.toList = lits.map Token.literal ++ [.zeroOrMore] ∧ g.opts.literalSeparator = false ∧
+        pre = String.ofList lits) ∨
+      (g.tokens.toList = lits.map Token.literal ++ [.recursiveSuffix] ∧ pre = String.ofList (lits ++ ['/'])) ∨
+      (g.tokens.toList = lits.map Token.literal ∧ pre = String.ofList lits) := by
+  unfold Glob.prefix at h
+  simp [guard, Option.bind_eq_some_iff] at h
+  obtain ⟨hci, a, hb, hm⟩ := h
+  refine ⟨hci, ?_⟩
+  have hts := toList_of_back_eq _ _ hb
+  have lit_eq : ∀ lit : String, (literalString g.tokens.pop = some lit) →
+      g.tokens.pop.toList = lit.toList.map Token.literal := fun lit hl => literalString_toList _ _ hl
+  have push_ne : ∀ lit : String, lit.push '/' ≠ "" := by
+    intro lit he
+    have := congrArg String.toList he
+    simp at this
+  have push_eq : ∀ lit : String, lit.push '/' = String.ofList (lit.toList ++ ['/']) := by
+    intro lit
+    apply String.toList_injective
+    simp
+  split at hm
+  · by_cases hls : g.opts.literalSeparator = true
+    · simp [hls] at hm
+    · have hls' : g.opts.literalSeparator = false := by simpa using hls
+      simp only [hls', Bool.false_eq_true, ↓reduceIte] at hm
+      simp only [Option.bind_eq_some_iff] at hm
+      obtain ⟨lit, hl, hne⟩ := hm
+      by_cases he : lit = ""
+      · simp [he] at hne
+      · simp [he] at hne
+        subst hne
+        refine ⟨he, lit.toList, Or.inl ⟨?_, by simpa using hls, by simp⟩⟩
+        rw [hts, lit_eq _ hl]
+  · simp only [Option.bind_eq_some_iff, Option.some.injEq] at hm
+    obtain ⟨lit, hl, hne⟩ := hm
+    subst hne
+    refine ⟨push_ne _, lit.toList, Or.inr (Or.inl ⟨?_, push_eq _⟩)⟩
+    rw [hts, lit_eq _ hl]
+  · simp only [Option.bind_eq_some_iff] at hm
+    obtain ⟨lit, hl, hne⟩ := hm
+    by_cases he : lit = ""
+    · simp [he] at hne
+    · simp [he] at hne
+      subst hne
+      have hlt := literalString_toList _ _ hl
+      refine ⟨he, lit.toList, Or.inr (Or.inr ⟨hlt, by simp⟩)⟩
+
+/-- `*` at the end, free to cross `/`: the glob matches exactly the paths that start with the literals. -/
+theorem matches_zeroOrMore_prefix (o : GlobOptions) (ho : o.caseInsensitive = false)
+    (hs : o.literalSeparator = false) (lits : List Char) (w : List UInt8) :
+    Matches o (lits.map Token.literal ++ [.zeroOrMore]) w ↔
+      (lits.flatMap String.utf8EncodeChar) <+: w := by
+  constructor
+  · intro hm
+    obtain ⟨r, hw, hr⟩ := matches_run_append o ho _ _ _ (litBytes_map_literal lits) w hm
+    exact ⟨r, hw.symm⟩
+  · rintro ⟨r, rfl⟩
+    refine matches_run_append_of o ho _ _ _ (litBytes_map_literal lits) r ?_
+    rw [matches_zeroOrMore_cons_iff]
+    exact ⟨r, [], by simp, by simp [hs], .nil⟩
+
+/-- `/**` at the end: the glob matches exactly the paths that start with the literals and a `/`. -/
+theorem matches_recursiveSuffix_prefix (o : GlobOptions) (ho : o.caseInsensitive = false)
+    (lits : List Char) (w : List UInt8) :
+    Matches o (lits.map Token.literal ++ [.recursiveSuffix]) w ↔
+      (lits.flatMap String.utf8EncodeChar ++ [47]) <+: w := by
+  constructor
+  · intro hm
+    obtain ⟨r, hw, hr⟩ := matches_run_append o ho _ _ _ (litBytes_map_literal lits) w hm
+    rw [matches_recursiveSuffix_cons_iff] at hr
+    obtain ⟨v, r', rfl, hr'⟩ := hr
+    rw [matches_nil_iff] at hr'
+    subst hr'
+    exact ⟨v, by simp [hw]⟩
+  · rintro ⟨r, rfl⟩
+    have := matches_run_append_of o ho (lits.map Token.literal) [.recursiveSuffix] _
+      (litBytes_map_literal lits) (47 :: r) (by
+        rw [matches_recursiveSuffix_cons_iff]
+        exact ⟨r, [], by simp, .nil⟩)
+    simpa using this
+
+/-- **Keyed on the strategy `GlobSet.new` dispatches on, not on `Glob.prefix`.** `Glob.prefix`
+and `Glob.suffix` also answer for a glob that is all literals (`a` gives the prefix `a` and the
+suffix `a`), where the claim is false (path `aa`; run: 3,936 and 3,590 failures keyed on the
+extractor, 0 keyed on the strategy or with `g.literal = none`). It is the order of the cascade in
+`MatchStrategy.new` (the literal strategies first) that makes the two strategies right. -/
+theorem prefix_spec (g : Glob) (pre : String) (h : MatchStrategy.new g = .prefix pre) (p : ByteArray) :
+    GlobMatches g p ↔ Strategy.startsWith pre.toUTF8 p = true := by
+  have hp : g.prefix = some pre ∧ g.literal = none := by
+    unfold MatchStrategy.new at h
+    cases hbl : g.basenameLiteral with
+    | some l => simp [hbl] at h
+    | none =>
+    cases hl : g.literal with
+    | some l => simp [hbl, hl] at h
+    | none =>
+    cases he : g.ext with
+    | some e => simp [hbl, hl, he] at h
+    | none =>
+    cases hp : g.prefix with
+    | some q => simp [hbl, hl, he, hp] at h; exact ⟨by rw [h], rfl⟩
+    | none =>
+      simp only [hbl, hl, he, hp] at h
+      repeat' split at h
+      all_goals exact absurd h (by simp)
+  obtain ⟨hpre, hlit⟩ := hp
+  obtain ⟨hci, hne, lits, hsh⟩ := prefix_tokens g pre hpre
+  rw [startsWith_iff]
+  have s47 : String.utf8EncodeChar '/' = [47] := by decide
+  unfold GlobMatches
+  rcases hsh with ⟨ht, hls, rfl⟩ | ⟨ht, rfl⟩ | ⟨ht, rfl⟩
+  · have hn : g.tokens ≠ #[.recursivePrefix] := by
+      intro e; rw [e] at ht
+      have := congrArg List.getLast? ht
+      simp at this
+    rw [or_iff_right hn, ht, matches_zeroOrMore_prefix _ hci hls, toUTF8_ofList]
+  · have hn : g.tokens ≠ #[.recursivePrefix] := by
+      intro e; rw [e] at ht
+      have := congrArg List.getLast? ht
+      simp at this
+    rw [or_iff_right hn, ht, matches_recursiveSuffix_prefix _ hci, toUTF8_ofList,
+      List.flatMap_append]
+    simp [s47]
+  · exfalso
+    have hta : g.tokens = (lits.map Token.literal).toArray := Array.toList_inj.mp (by simpa using ht)
+    have hls := literalString_map_literal lits
+    rw [← hta] at hls
+    have hne' : String.ofList lits ≠ "" := hne
+    unfold Glob.literal at hlit
+    simp [hci, hls, hne', guard] at hlit
+
+/-- info: 'Leangrep.Globset.prefix_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms prefix_spec
+
+/-- `GlobSet.new` drops a strategy whose searcher is `none`; `RabinKarp.new` is `none` only for no
+needles or an empty needle, and these never are empty. -/
+theorem prefix_ne_empty (g : Glob) (pre : String) (h : g.prefix = some pre) : pre ≠ "" := by
+  exact (prefix_tokens g pre h).2.1
+
+/-- info: 'Leangrep.Globset.prefix_ne_empty' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms prefix_ne_empty
 
 end Leangrep.Globset

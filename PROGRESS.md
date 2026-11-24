@@ -11301,3 +11301,21 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - PORT_MAP.md: not edited (the dispatch lists only the proof module, PLAN.md and PROGRESS.md as permitted; no port row changes). PLAN.md: P13.47 `[x]` with a "Done in session 205" note.
 - Stubs: none. Performance notes: none.
 - Next: P13.48 (needs no answer), P13.50 to P13.54; P13.46 and P13.49 wait for the `==` ruling (P13.46 may lift step (3) out of `requiredExt_spec`); P13.55 and P13.56 wait for Q-29.
+
+## Session 206: P13.48 `prefix_spec` and `prefix_ne_empty`
+
+- **No port change** (nothing under `Leangrep/`); the binary is unchanged, sha256 `59c2b2f5aa8677015cfcdfb3e51e2f61c3c4f2f9fff963bb56d11e628de12b1a`. No benchmark gate. `Glob.ext` and `Glob.suffix` untouched.
+- **Run first (rule 3):** `lake test -- glob`: `glob: 1257 passed, 0 failed, 0 skipped` (before and after); its `prefix` claim, keyed on `MatchStrategy.new g`, is inside the 379,432 strategy claims. Nothing to add.
+- **Proofs** (`LeangrepProofs/Globset/Glob.lean`, after `requiredExt_spec`; the `-- BEGIN matchesB` block is untouched): `prefix_tokens`, `prefix_spec` (doc comment included) and `prefix_ne_empty` as PLAN.md prints them,
+  guards `[propext, Classical.choice, Quot.sound]` on `prefix_spec` and `prefix_ne_empty`. Helpers: `foldlM_literal_toList`, `literalString_toList`, `foldlM_literal_of`, `literalString_map_literal`,
+  `matches_zeroOrMore_prefix`, `matches_recursiveSuffix_prefix`.
+  - `prefix_tokens`: `unfold Glob.prefix`, `simp [guard, Option.bind_eq_some_iff]`, then `split at hm` on the `match` over the last token (three cases: `*`, `/**`, the rest).
+  - `prefix_spec`: `cases` on `basenameLiteral`, `literal`, `ext`, `prefix` (the first three `some` cases contradict `h`; the `none` case of `prefix` contradicts it by `repeat' split at h`); then `prefix_tokens`; shape 1 and 2 by the two
+    `matches_*_prefix` lemmas (built on `matches_run_append` and `matches_run_append_of`) and `startsWith_iff`; shape 3 (all literals) gives `g.literal = some _`, against `hlit`. `g.tokens = #[.recursivePrefix]` is excluded by `getLast?`.
+  - A lemma that states a `match` in its own hypothesis does not rewrite the `match` inside `literalString` (different matchers): `foldlM_literal_of` takes `f` as a variable instead.
+  - Compiled with no statement change; no rule 2 case.
+- **Checks** (tree `d7c0fc6` plus `LeangrepProofs/Globset/Glob.lean`, `PLAN.md`, `PROGRESS.md`): `lake build` "Build completed successfully (438 jobs)" (the one known `hj` warning in RabinKarp); `lake test` 74 summary lines, summed
+  **732,395 passed, 0 failed, 25,968 skipped** (the same as before); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- PORT_MAP.md: not edited (not in the dispatch's permitted list; no port row changes). PLAN.md: P13.48 `[x]` with a "Done in session 206" note.
+- Stubs: none. Performance notes: none.
+- Next: P13.50 to P13.54 (P13.49 needs the `==` ruling and P13.46 too; P13.49 can then follow P13.48's method); P13.55 and P13.56 wait for Q-29.
