@@ -802,6 +802,73 @@ def tokenStrategyTests : TestM Unit := do
   check s!"tokenstrategies: {nPre} basename-prefix, {nSuf} basename-suffix, {nComp} component globs"
     (nPre > 500 && nSuf > 300 && nComp > 500)
 
+/-- P13.15: `GlobSet.matchesCandidate_spec`, run: a set of every third glob of one to three pieces (over
+500 globs under each of three option sets; nine of the ten strategies occur, the regex strategy most) returns, for every
+path that has a file name (`HasName`: empty, or `Pathutil.fileName` is some), exactly the ascending
+indices `i` with `globMatchesB globs[i] p`. Globs with an alternation are outside `matchesB` and left
+out of the set. -/
+def setSpecTests : TestM Unit := do
+  let noAlt (ts : Array Token) : Bool :=
+    ts.all fun t => match t with
+      | .alternates _ => false
+      | _ => true
+  let pieces : Array String := #["a", "b", ".", "/", "*", "**", "?", "[ab]", "[!a]", "\\*", "é", "[a-é]"]
+  let mut globTexts : Array String := #["**/*.a", "**/*.", "**/a/b", "**/.a", "**/a*", "**/*a", "**/a/*.[ab]",
+    "**/a.b", "*.ab", "a/**/b", "a/**/*", "**/a/**", "**/..", "**/.*"]
+  for x in pieces do
+    globTexts := globTexts.push x
+    for y in pieces do
+      globTexts := globTexts.push (x ++ y)
+      for z in pieces do globTexts := globTexts.push (x ++ y ++ z)
+  let mut paths : Array ByteArray := #[ByteArray.empty]
+  let mut layer : Array ByteArray := #[ByteArray.empty]
+  for _ in [0:4] do
+    let mut next := #[]
+    for p in layer do
+      for b in #[97, 98, 46, 47] do next := next.push (p.push b)
+    paths := paths ++ next
+    layer := next
+  for s in ["é", "a/é", "A", "a/A", "*", "a\nb", "ab/..x", "../a", "a/b/.x"] do paths := paths.push s.toUTF8
+  paths := paths.push ⟨#[0xFF]⟩ |>.push ⟨#[97, 47, 0xC3]⟩
+  let hasName (p : ByteArray) : Bool := p.isEmpty || (Pathutil.fileName p).isSome
+  let named := paths.filter hasName
+  let mut sets := 0
+  let mut nGlobs := 0
+  let mut nRegex := 0
+  let mut kinds : Array String := #[]
+  let mut pairs := 0
+  let mut hits := 0
+  let mut bad := 0
+  for opts in [({ literalSeparator := true, backslashEscape := true, allowUnclosedClass := true } : GlobOptions),
+      {}, { literalSeparator := true, caseInsensitive := true }] do
+    let mut globs : Array Glob := #[]
+    let mut k := 0
+    for t in globTexts do
+      k := k + 1
+      if k % 3 != 0 then continue
+      let .ok g := GlobBuilder.build { glob := t, opts } | continue
+      if !noAlt g.tokens then continue
+      globs := globs.push g
+    let .ok set := GlobSet.new globs | fail "setspec" "GlobSet.new failed"; continue
+    sets := sets + 1
+    nGlobs := nGlobs + globs.size
+    for g in globs do
+      let name := ((toString (repr (MatchStrategy.new g))).splitOn " ").headD ""
+      if !kinds.contains name then kinds := kinds.push name
+      if name == "Leangrep.Globset.MatchStrategy.regex" then nRegex := nRegex + 1
+    check s!"setspec: a set of {globs.size} globs" (globs.size ≥ 500)
+    for p in named do
+      let got := set.matchesCandidate (Candidate.fromBytes p)
+      let want := (Array.range globs.size).filter fun i => globMatchesB globs[i]! p
+      pairs := pairs + 1
+      hits := hits + want.size
+      if got != want then
+        bad := bad + 1
+        if bad ≤ 3 then fail "setspec" s!"path {p.toList}: got {got.size} indices, want {want.size}"
+  check s!"setspec: {pairs} (set, path) pairs, {hits} matching, {bad} wrong" (pairs ≥ 600 && hits ≥ 10000 && bad == 0)
+  check s!"setspec: {kinds.size} strategies met" (kinds.size ≥ 8)
+  IO.println s!"glob: setspec: {sets} sets, {nGlobs} globs ({nRegex} of the regex strategy, {kinds.size} strategies in all), {pairs} (set, path) pairs, {hits} (glob, path) matches, {bad} wrong"
+
 def run : TestM Unit := do
   syntaxOk "literal1" "a" #[.literal 'a']
   syntaxOk "literal2" "ab" #[.literal 'a', .literal 'b']
@@ -915,6 +982,7 @@ def run : TestM Unit := do
   semanticsTests
   extractorTests
   tokenStrategyTests
+  setSpecTests
   goldenTests
 
 end Tests.Glob

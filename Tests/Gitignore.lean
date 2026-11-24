@@ -1,5 +1,6 @@
 import Leangrep.Ignore.Gitignore
 import Tests.Harness
+import Tests.Glob
 
 /-!
 Suite `gitignore`: the tests of `ignore/src/gitignore.rs` (`ignored!`, `not_ignored!`,
@@ -10,6 +11,10 @@ and `ignore/tests/gitignore_skip_bom.rs`, with Rust's names. The two gitignore f
 `test_path_should_be_under_root` expects a panic, which a Lean test cannot catch: it checks
 `stripUnderRoot`, the condition the panic tests, with Rust's message.
 `parse_excludes_file1` to `5` belong to P8.4.
+
+P13.15 (`precedenceTests`): `Gitignore.matchedStripped` against `lastRule`, the rule selection of
+`LeangrepProofs/Ignore/Gitignore.lean` with the glob set taken out, where `M i` is the glob
+semantics of `Tests/Glob.lean` (`globMatchesB`) for rule `i`'s glob.
 -/
 namespace Tests.Gitignore
 open Tests
@@ -354,6 +359,89 @@ def extras : TestM Unit := do
   | .error e => fail "actual" e
   | .ok g => checkEq "actual" (g.globs.map (·.actual)) #["abc/**/*", "x", "**/y", "**", "**/!z", "w"]
 
+/-- The same text as `lastRule` in `LeangrepProofs/Ignore/Gitignore.lean` (PLAN.md P13.15): of the
+rules that match (`M i`) and are allowed on this kind of entry, the last one decides. -/
+def lastRule (rules : Array Gitignore.Glob) (M : Nat → Bool) (isDir : Bool) : Match Gitignore.Glob :=
+  match (List.range rules.size).reverse.find? fun i => M i && (!rules[i]!.isOnlyDir || isDir) with
+  | none => .none
+  | some i => if rules[i]!.isWhitelist then .whitelist rules[i]! else .ignore rules[i]!
+
+/-- P13.15: `matchedStripped_lastRule`, run. Random rule files of one to eight lines (bodies with and
+without a leading `!` or `/` and a trailing `/`), every path over `a`, `b`, `.`, `/` of one to four
+bytes that does not end in `..` (Rust's `file_name` gives that no name: PLAN.md P13.15), both values
+of `isDir`. The hypothesis of the theorem (the set returns exactly the indices `i` with `M i`,
+ascending) and its conclusion (`matchedStripped path isDir = lastRule gi.globs M isDir`) are both
+checked. A file with an alternation glob is skipped (`globMatchesB` is outside it). -/
+def precedenceTests : TestM Unit := do
+  let bodies := #["a", "b", "*.a", "a*", "*a", "a/b", "**/a/b", "a/**", "**/a", "*", "?", "[ab]", ".a", "a.b",
+    "*.[ab]", "a/*", "**/b/*.a"]
+  let pre := #["", "!", "/"]
+  let post := #["", "/"]
+  let mut lines : Array String := #[]
+  for b in bodies do
+    for x in pre do
+      for y in post do lines := lines.push (x ++ b ++ y)
+  let alpha := #["a", "b", ".", "/"]
+  let mut paths : Array String := #[]
+  let mut layer : Array String := #[""]
+  for _ in [0:4] do
+    let mut next := #[]
+    for p in layer do
+      for c in alpha do next := next.push (p ++ c)
+    paths := paths ++ next
+    layer := next
+  let mut g : Nat := 12345
+  let mut files := 0
+  let mut hypN := 0
+  let mut hypBad := 0
+  let mut concN := 0
+  let mut concBad := 0
+  let mut decided := 0
+  for _ in [0:300] do
+    let mut b := GitignoreBuilder.new "."
+    g := (g * 6364136223846793005 + 1442695040888963407) % (2^64)
+    let n := (g >>> 33) % 8 + 1
+    for _ in [0:n] do
+      g := (g * 6364136223846793005 + 1442695040888963407) % (2^64)
+      if let .ok b' := b.addLine none lines[(g >>> 33) % lines.size]! then b := b'
+    let .ok gi := b.build | continue
+    if gi.isEmpty then continue
+    -- the options `addLine` builds each glob with
+    let opts : Leangrep.Globset.GlobOptions :=
+      { literalSeparator := true, caseInsensitive := b.isCaseInsensitive,
+        backslashEscape := true, allowUnclosedClass := b.allowsUnclosedClass }
+    let globs := gi.globs.filterMap fun r => (Leangrep.Globset.GlobBuilder.build { glob := r.actual, opts }).toOption
+    if globs.size != gi.globs.size then continue
+    if globs.any fun gl => gl.tokens.any fun t => match t with
+        | .alternates _ => true
+        | _ => false then continue
+    files := files + 1
+    for p in paths do
+      if p == ".." || p.endsWith "/.." then continue
+      let M (i : Nat) : Bool := Tests.Glob.globMatchesB globs[i]! p.toUTF8
+      -- the hypothesis: ascending, and exactly the matching indices
+      let got := (gi.set.matchesCandidate (Leangrep.Globset.Candidate.new p)).toList
+      hypN := hypN + 1
+      if got != (List.range gi.globs.size).filter M then
+        hypBad := hypBad + 1
+        if hypBad ≤ 3 then
+          fail "precedence" s!"rules {gi.globs.map (·.original)} path {repr p}: set gives {got}"
+      -- the conclusion
+      for isDir in [false, true] do
+        let want := lastRule gi.globs M isDir
+        let have_ := gi.matchedStripped p isDir
+        concN := concN + 1
+        if !have_.isNone then decided := decided + 1
+        if have_ != want then
+          concBad := concBad + 1
+          if concBad ≤ 3 then
+            fail "precedence" s!"rules {gi.globs.map (·.original)} path {repr p} isDir {isDir}: got {repr have_}"
+  check s!"precedence: {hypN} (rule file, path) pairs: the set returns the matching indices, ascending: {hypBad} wrong"
+    (hypN ≥ 100000 && hypBad == 0)
+  check s!"precedence: {concN} comparisons of matchedStripped with lastRule, {decided} with a deciding rule: {concBad} wrong"
+    (concN ≥ 200000 && decided ≥ 50000 && concBad == 0)
+  IO.println s!"gitignore: precedence: {files} rule files, {hypN} hypothesis checks, {concN} comparisons of matchedStripped with lastRule, {decided} with a deciding rule, {hypBad + concBad} wrong"
+
 def run : TestM Unit := do
   macroCases
   regression106
@@ -365,5 +453,6 @@ def run : TestM Unit := do
   t_dirs_in_deep
   gitignoreSkipBom
   extras
+  precedenceTests
 
 end Tests.Gitignore

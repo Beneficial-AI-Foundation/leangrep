@@ -2380,7 +2380,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-29.
+the answer.` Numbering continues from Q-30.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -2388,6 +2388,12 @@ the answer.` Numbering continues from Q-29.
   accept those values when they would produce no hyperlink, or accept `default` always and
   print no link (a difference in coloured output only), or keep rejecting? Nothing waits on
   the answer.
+- **Q-29 (PR-19, PLAN.md P13.55).** May `GlobSet.matchesCandidate` sort the glob indices with
+  `Array.mergeSort` instead of `Array.qsort`, as A-27 allowed for `IntervalSet.canonicalize`? Core
+  has no lemma about `qsort`, so without the swap the glob set's last theorem (the indices come
+  back ascending, each once) cannot be proved. PR-19 has the measurements (the sort alone 1.4 to 3
+  times slower on the arrays it sees; no benchmark case moves by more than one millisecond).
+  Only P13.55 and P13.56 wait for the answer; P13.45 to P13.54 do not.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25.)
@@ -2822,3 +2828,37 @@ PR-18 stayed `proposed` until A-27 (the user then chose option A, with a benchma
 - **Recommended: unchanged, A.** The measured cost is outside every profile the project has, the gate checks it, and the proof is then
   three tasks as written. If the user prefers no slower sort at all, D keeps `qsort` and costs only a hypothesis; B is the expensive
   way to get the same statements unconditional.
+
+### PR-19 `GlobSet.matchesCandidate` sorts with `Array.qsort`: swap it for `Array.mergeSort`? (2026-11-24, session 203, status: proposed, question Q-29)
+
+**Found while writing the tasks after PLAN.md P13.15** (P13.55). Phase 13 rule 7 does not list a change of sort, P13.15's text says "propose the
+swap if the proof needs it", and A-27 accepted the swap for `IntervalSet.canonicalize` only. This is the same case for the glob set.
+
+- **The cause.** `GlobSet.matchesCandidate` (`Leangrep/Globset.lean`) is `(strats.foldl (fun out s => s.matchesInto path out) #[]).qsort (· < ·)` followed by a
+  fold that drops a repeat of the previous element. The primary theorem `GlobSet.matchesCandidate_spec` (P13.56) says the result has exactly the matching
+  indices and is `Pairwise (· < ·)`; both halves need the sort to return a permutation of its input in non-decreasing order. Core has no lemma about
+  `Array.qsort` (PR-18 checked: no `Array.qsort_perm`, no sortedness lemma). `Array.mergeSort` has `Array.mergeSort_perm` and `Array.pairwise_mergeSort`
+  (for a transitive, total `le : α → α → Bool`; `fun a b => decide (a ≤ b)` on `Nat`).
+- **The swap.** One word: `.qsort (· < ·)` becomes `.mergeSort (· ≤ ·)`; the fold after it is unchanged. On numbers the result is the same array:
+  both sorts return the sorted multiset and equal numbers are equal values.
+- **Evidence** (scratch worktree `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.15/wt` at `af33e71` with the swap and the other port changes the tasks list;
+  nothing in the checkout changed). `lake build` (436 jobs, `LeangrepProofs` included) passes; `lake test -- glob` 1,252 passed, `lake test -- gitignore` 245 passed
+  (the suites before this session's additions), 0 failed. The sort and the dedup alone, on arrays built like `matchesInto`'s (two or three ascending runs
+  appended; 64 arrays per size, 200,000 calls; `sortbench/SortBench.lean`): same result on every array; per call, `qsort` against `mergeSort`:
+  n=1 38 against 54 ns, n=2 88 against 160, n=4 161 against 391, n=8 331 against 885, n=16 620 against 1,925, n=32 1,279 against 4,183, n=64 2,963 against
+  9,147, n=256 13,034 against 40,181 (1.4 to 3.2 times slower; `uptime` load 5.0). In the binary (`scripts/bench.sh -n 5 -t 300`, base `dd08805e` then the
+  scratch binary `2a11eeee`, one after the other, load 5.5; every case `ok`), best of five in ms, base then new: `tree_files` 17 then 18, `tree_files_pipe` 19 then 18,
+  `tree_type` 36 then 37, `walk_many_roots` 21 then 20, `walk_ignore_rules` 45 then 44, `walk_ignore_strategies` 20 then 21, `walk_ignore_suffix` 20 then 21. Largest
+  ratio 1.06 (one millisecond on a 17 ms case, the session-157 noise of one cell); the files are `bench-pr19.txt`. The same run carries the other port
+  changes of P13.45 to P13.50 (a total `rfindByte`, `matches` guards in `Glob.ext` and `Glob.suffix`, two `private` removed), so it bounds the sum.
+- **Why the cost is small.** The sort runs once per `matchesCandidate` call, that is once per (ignore file, path); the array holds the indices of the globs
+  the strategies matched, a handful for the benchmark's rules. A difference of 0.1 to 0.5 microseconds per call times a few thousand calls is at most a
+  millisecond in a 20 to 45 ms run; the table agrees.
+- **Option A (proposed).** Make the swap in P13.55, with its gate (the seven `walk_*` and `tree_*` cases, the 8% rule). P13.55 and P13.56 then proceed as written.
+- **Option B.** Keep `qsort` and prove its permutation and sortedness: several sessions (PR-18 estimates two to four), against a function core may rewrite.
+- **Option C.** Leave the set's last theorem unproved: P13.55 and P13.56 are dropped. Everything before them stays: the extractors (P13.45 to P13.49), the
+  tables and the strategies (P13.50 to P13.54) say what each strategy returns; `Gitignore.matchedStripped_lastRule` (done in P13.15) keeps its hypotheses `hmem`
+  and `hsorted`, which stay tested (suite `glob`, `setspec`; suite `gitignore`, `precedence`).
+- **Option D.** Keep `qsort` and state P13.56 relative to a tested hypothesis ("`qsort (· < ·)` of a list is a sorted permutation of it"), as PR-17 did for
+  Two-Way. No port change; a statement change, which needs the user's word.
+- **Recommended: A.** Touches PLAN.md P13.55 (it waits) and P13.56 (it needs P13.55); no `Api.lean`, no tier in SCOPE.md.

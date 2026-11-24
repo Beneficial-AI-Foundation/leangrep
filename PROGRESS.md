@@ -11212,3 +11212,49 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
 - Stubs: none.
 - Next: the next open task in PLAN.md file order after P13.27.
+
+## Session 203: P13.15 Glob sets and gitignore precedence: two proofs given, the runs, and the tasks after it (P13.45 to P13.56)
+
+- Task: P13.15 (starting commit `af33e71`), one session; **done**. No file under `Leangrep/` changed: the binary's sha256 is still
+  `dd08805ef1eced0352534deb25910258116ed9af0de18fb2978eaad86477d67a`, so no benchmark gate.
+- **The runs (rule 3), in the suites.** Suite `gitignore`, `precedenceTests` in `Tests/Gitignore.lean` (it imports `Tests.Glob` for `globMatchesB`; `lastRule` is a copy of the proof module's text): 300 random rule
+  files of one to eight lines (17 bodies, with and without a leading `!` or `/` and a trailing `/`), every path of one to four bytes over `a b . /` that does not end in `..` (340 paths), both values of `isDir`, each glob built
+  with the options `addLine` uses (`literalSeparator`, `backslashEscape`, `caseInsensitive` and `allowUnclosedClass` read from the builder). Counts: **200,400 comparisons** of `gi.matchedStripped path isDir` with `lastRule gi.globs M isDir`
+  (`M i` = `globMatchesB` of rule `i`'s glob), **55,742 with a deciding rule**, 0 wrong: exactly session 159's numbers. The theorem's hypothesis is checked too, on the same pairs: 100,200 (rule file, path) pairs where
+  `gi.set.matchesCandidate (.new path)` is the ascending list of the indices `i` with `M i`, 0 wrong. Line printed: `gitignore: precedence: 300 rule files, 100200 hypothesis checks, 200400 comparisons of matchedStripped with lastRule, 55742 with a deciding rule, 0 wrong`.
+  Suite `glob`, `setSpecTests` in `Tests/Glob.lean`: every third glob of one to three pieces (the 1,900-odd globs of `semanticsTests`), under three option sets (gitignore's, the defaults, `literalSeparator` with `caseInsensitive`), globs with an
+  alternation left out: **3 sets of 632 globs each (1,896 in all; 1,584 use the regex strategy; 9 of the 10 strategies occur)**, `GlobSet.new` on each, then for each of the 346 paths with a file name (`HasName`: empty, or
+  `Pathutil.fileName` is some) `matchesCandidate (Candidate.fromBytes p)` against the ascending `i` with `globMatchesB globs[i] p`: **1,038 (set, path) pairs, 42,129 (glob, path) matches, 0 wrong**. Printed
+  line: `glob: setspec: 3 sets, 1896 globs (1584 of the regex strategy, 9 strategies in all), 1038 (set, path) pairs, 42129 (glob, path) matches, 0 wrong`. The suites were run before any proof (both passed first time).
+- **Proofs.** `LeangrepProofs/Ignore/Gitignore.lean` and `LeangrepProofs/Ignore/Dir.lean` (new; both imported by `LeangrepProofs.lean`), as PLAN.md prints them (every printed line is in the files in order: checked by a script):
+  `forIn_return_find`, `Gitignore.matchedStripped_spec` (guard), `lastRule`, `Gitignore.matchedStripped_lastRule` (guard), `combine`, `Ignore.matched_eq_combine` (guard); every guard says
+  `[propext, Classical.choice, Quot.sound]`. The two printed proofs compiled unchanged on this tree (P13.20's new strategies and P13.18b's `matches` guards did not touch them). `matchedStripped_lastRule`: from `matchedStripped_spec`
+  and `hmem`, `hsorted`: the ascending list of matching indices equals `(List.range n).filter M` (`List.Perm.eq_of_pairwise` with `≤`, from `<`; `List.perm_ext_iff_of_nodup`), so the `find?` over its reverse is the `find?` over
+  `(List.range n).reverse` with `M i &&` added (`List.filter_reverse`, `List.find?_filter`); compiled on the first try.
+- **The tasks after it: P13.45 to P13.56 in PLAN.md** (after P13.15's entry, before P13.16), written against `af33e71`: P13.45 `rfindByte` total (+ `HasName`, `fileName_eq`, `basenameLiteral_spec`), P13.46 `ext_spec` (+ the `matches` guards of `Glob.ext`),
+  P13.47 `requiredExt_spec` (a loop with `break`), P13.48 `prefix_spec`/`prefix_ne_empty`, P13.49 `suffix_spec`/`suffix_ne_empty` (+ the `matches` guards of `Glob.suffix`), P13.50 the `LawfulBEq`/`LawfulHashable ByteArray` instances, `private` off
+  `isMatchRe` and `addTo`, `addTo_getD`, P13.51 `GlobSet.new`'s loop as a fold and the ten tables, P13.52 the tail (the set's strategies are the populated tables), P13.53 what the seven table strategies return, P13.54 the three regex strategies
+  (`RegexAgrees`, `UsesRegex`, the component scan), P13.55 the sort and the removal of repeats (waits for Q-29), P13.56 `GlobSet.matchesCandidate_spec`. Each has exact statement text, a run-first check, the port changes it may make with its gate,
+  "how" steps and a checkable "done when". The statements of P13.15's glob block are fixed; every helper statement is a suggestion that elaborates (`:= by sorry`) or is proved (the loop lemma, the two instances, `addTo_getD`). The Order and library
+  sections and the phases table (46 to 58 tasks) are updated. Feasibility probes (all in `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.15/`):
+  - `Glob.ext` and `Glob.suffix` still compare tokens with `==`, opaque (PR-16: `#print instBEqToken.beq` is `opaque`; `decide` on `Token.zeroOrMore == Token.zeroOrMore` is stuck): their guards cannot be read. The `matches` forms compile (`Probe1.lean`;
+    in the worktree they pass `lake test -- glob`). Whether A-26 ("Q-26: yes we may use matches instead of ==") covers them is for the coordinator: PR-16 said "stay as they are until a proof about them needs the change"; P13.46 and P13.49
+    say so in their text, and P13.45's preface says to write a DECISIONS.md line first if A-26 is read narrowly.
+  - `ByteArray`'s `BEq` is `a.data == b.data` and `hash` is an `opaque`: `LawfulBEq` is two lines (`ByteArray.ext`, `Array`'s `LawfulBEq`) and `LawfulHashable` follows by rewriting along equality (`Probe2.lean`, then `PlanBlocks.lean`).
+  - `GlobSet.new`'s loop: `forIn'` over `[0:n]`, in `Except`, ten tables as a nested pair; `rw [forIn'_range_yield ...] at h` finds it after `unfold GlobSet.new` (`Loop.lean`); the hypothesis `hb` is `cases` on `MatchStrategy.new globs[i]` (one case, `suffix`, needs
+    `cases comp`). The tail stays a nest of `if`/`match` and two `Except` loops: P13.52 may split.
+  - `rfindByte` total: compiles as `rfindByteBefore` plus a one-line `rfindByte`; same results (suites `glob` and `gitignore` in the scratch worktree).
+  - All 21 Lean blocks of P13.45 to P13.56, extracted from PLAN.md by a script and compiled in one file in the worktree (`PlanBlocks.lean`): no error, no warning except `sorry`. P13.15's glob block (`Stmts.lean`) elaborates in the real file's context
+    (`namespace Leangrep.Globset`, no `open`), 8 `sorry` warnings.
+- **PR-19 and Q-29 (DECISIONS.md part 3).** `GlobSet.matchesCandidate` sorts with `Array.qsort`, which has no lemmas, so the set's last theorem (ascending, each once) needs the swap to `Array.mergeSort` that A-27 allowed for `canonicalize` only.
+  Written as a proposal, status `proposed`, with the question Q-29; P13.55 and P13.56 wait for it, nothing else does (PLAN.md Order, phases table). Measurements (scratch worktree with the swap and the other task changes; nothing in the checkout):
+  the sort and dedup alone on index arrays built like `matchesInto`'s (`sortbench/SortBench.lean`, 200,000 calls per size, same result on every array): `qsort` against `mergeSort` n=1 38/54 ns, 2 88/160, 4 161/391, 8 331/885, 16 620/1,925, 32 1,279/4,183,
+  64 2,963/9,147, 256 13,034/40,181 (1.4 to 3.2 times slower). In the binary (`bench-pr19.txt`; base `dd08805e`, scratch `2a11eeee`, load average 5.5; `ok` for all): best of five, ms, base then new: `tree_files` 17/18, `tree_files_pipe` 19/18, `tree_type` 36/37,
+  `walk_many_roots` 21/20, `walk_ignore_rules` 45/44, `walk_ignore_strategies` 20/21, `walk_ignore_suffix` 20/21; largest ratio 1.06 (1 ms; one run of each, the same noise as session 157, so a real gate must use rule 7's paired batches if a case goes over 8%).
+  This run also carries the total `rfindByte`, the `matches` guards of `Glob.ext` and `Glob.suffix` and the two `private` removals.
+- Checks (end of the session; tree `af33e71` plus the files above): `lake build` "Build completed successfully (438 jobs)" (436 and the two new proof modules; the one known `hj` warning); `lake test` 74 summary lines, summed
+  **732,395 passed, 0 failed, 25,968 skipped** (732,388 + 2 `gitignore` checks + 5 `glob` checks: `gitignore: 247 passed, 0 failed, 0 skipped`, `glob: 1257 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`;
+  `difftest: 2838 passed, 0 failed`; `lint: ok`; binary sha256 as above.
+- PORT_MAP.md: the `gitignore.rs` and `dir.rs` rows say what is proved; the `lib.rs` row points at P13.45 to P13.56 for the set's bookkeeping. PLAN.md: P13.15 `[x]`.
+- Stubs: none. Performance notes: none new (PR-19 has the measurement of a proposed change).
+- Next: P13.45 to P13.54 in file order (P13.50 may run first; P13.45 to P13.49 and P13.51 to P13.54 need no answer); P13.55 and P13.56 wait for Q-29; P13.28; P13.33, then P13.34 and P13.40; P13.30 to P13.32; P13.21 last.
