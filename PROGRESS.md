@@ -10935,4 +10935,20 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Read while writing P13.12b (not measured): `memchr2` and `memchr3` are called from `Choice.find` (`Util/Prefilter.lean`) and `Dfa/Accel.lean` (`findFwd`); `memrchr2` and `memrchr3` only from `Dfa/Accel.lean`
   (`findRev`), whose callers are in `Dfa/Search.lean`: whether the shipped binary reaches that is P13.12b's step 1.
 - Checks: `scripts/lint.sh`: `lint: ok`; `lake build`: 433 jobs, completed successfully (nothing compiled changes). Stubs: none. Performance notes: none (the coordinator's measurements of the two sorts are in PR-18's addendum).
-- Next: P13.12 (unblocked), then P13.12b; P13.18b, P13.19, P13.20 (then P13.15); P13.26 and P13.27 (P13.22 to P13.25 are done). P13.33, P13.34 and P13.40 wait for the user's answer to Q-28.
+- Next: P13.12 (unblocked), then P13.12b; P13.18b, P13.19, P13.20 (then P13.15); P13.26 and P13.27 (P13.22 to P13.25 are done). P13.33, P13.34 and P13.40 wait for the user's answer to Q-28 (answered below).
+
+### Session 195, continued: the user's answer to Q-28 (A-27)
+
+- Still documents only (the A-26 work is commit `94c6398`). The user answered Q-28 after the coordinator replied to their two questions: "lets swap to mergeSort, but make sure to run the full benchmark
+  suite before and after the change for 5 times. Take the mean value of those 5 times and not the best or worse one this time. Make sure to display the full table afterwards so we can compare both
+  approaches while also seeing how far off we currently are from ripgrep/grep". Recorded as **A-27** (DECISIONS.md): PR-18 option A accepted (status "accepted, option A, A-27"); the readings
+  (labelled as readings): "the full benchmark suite" is every case of `scripts/bench.sh` (47) with GNU grep (`-g`), `-n 5`, compared on the **mean** of the five runs, "this time" meaning this change; the
+  full table is shown to the user and kept in PROGRESS.md. Q-28 is on the answered line ("Q-28 as A-27") and its entry is gone from "Open questions": **Q-19 is the only open question**; numbering still
+  continues from Q-29. PR-18's addendum of this session says it stayed `proposed` until A-27.
+- PLAN.md: P13.33's heading and "Depends on" no longer wait (A-27); it carries the user's answer and **"Benchmark gate (the user's)"**: before editing copy the binary; `scripts/bench.sh -g -n 5 -t 300`
+  (all cases) with `LEANGREP=<base copy>` then with the new binary, `uptime` before each; `python3 -I /home/semar/.cache/leangrep-baselines/phase13-orca/mean_table.py BASE.txt NEW.txt qsort mergeSort`
+  prints the table of means (a tool outside the repository, named so in the task); every case `ok`, no case more than 8% slower on the mean, and for one that is rule 7's three paired batches compared
+  on the means of their means; the whole table goes into PROGRESS.md and to the user. The gate replaces rule 7's best-of-five wording for P13.33 only; rule 7 is unchanged. P13.34 and P13.40 follow
+  P13.33 and no longer wait. The phases table row and the "Order" section say that nothing waits for the user (Q-19 holds back no Phase 13 task). No statement, printed code or other "done when" changed.
+- Not run in this session: the benchmark gate (P13.33's session does it); no number is claimed here.
+- Next: P13.12 and P13.12b; P13.18b, P13.19, P13.20 (then P13.15); P13.26 and P13.27; P13.33, then P13.34 and P13.40. Nothing waits for the user.

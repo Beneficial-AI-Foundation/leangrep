@@ -1619,7 +1619,22 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     - **Q-28: not answered.** The user asked two questions back (quoted above). It stays open;
       PR-18 has an addendum, "Session 195: the user's questions, and the coordinator's
       measurements", that answers both and adds a third route (option D). P13.33, P13.34 and
-      P13.40 keep waiting.
+      P13.40 keep waiting (until A-27, below).
+- **A-27 (Q-28, PR-18; session 195, continued, after the coordinator's answer to the two questions of A-26).** In the user's
+  words: "lets swap to mergeSort, but make sure to run the full benchmark suite before and after the change for 5 times. Take the
+  mean value of those 5 times and not the best or worse one this time. Make sure to display the full table afterwards so we can
+  compare both approaches while also seeing how far off we currently are from ripgrep/grep"
+  - **My readings, not the user's words.**
+    - PR-18 **option A is accepted**: `IntervalSet.canonicalize` sorts with `Array.mergeSort` and the comparator
+      `fun a b => !Interval.lt b a` in place of `Array.qsort Interval.lt` (the one-line swap PLAN.md P13.33 prints). Q-28 is
+      answered; P13.33, P13.34 and P13.40 no longer wait.
+    - "The full benchmark suite" is every case of `scripts/bench.sh` (47 today), with GNU grep beside rg (`-g`): five runs of each
+      binary (`-n 5`), compared on the **mean** of the five runs, not the best. "This time" is read as: this change only. Phase 13
+      rule 7 (best of five, 8%) is unchanged for other tasks; P13.33's gate carries the user's condition instead.
+    - The full table (every case: rg, GNU grep in the two locales, leangrep before and after, the change, and leangrep against rg
+      and grep) is shown to the user when the change is made, and kept in PROGRESS.md. The tool that prints it, `mean_table.py`,
+      lives outside the repository (`/home/semar/.cache/leangrep-baselines/phase13-orca/`); PLAN.md P13.33 says how it is run.
+    - With A-27 the open questions are Q-19 only, and nothing of Phase 13 waits for the user.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -2369,15 +2384,9 @@ the answer.` Numbering continues from Q-29.
   accept those values when they would produce no hyperlink, or accept `default` always and
   print no link (a difference in coloured output only), or keep rejecting? Nothing waits on
   the answer.
-- **Q-28 (PR-18, PLAN.md P13.33).** The proofs of `IntervalSet.new`, `union` and `caseFoldSimple` (P13.33, P13.34, P13.40)
-  go through `canonicalize`, which sorts with `Array.qsort`, and core has no lemma about `Array.qsort`. May `canonicalize`
-  sort with `Array.mergeSort` and the comparator `fun a b => !Interval.lt b a` instead (PR-18, option A: one line, the same
-  arrays on 40,000 random sets)? P13.33, P13.34 and P13.40 wait on the answer; P13.35 to P13.39 and P13.41 to P13.44 do not.
-  **Not answered yet (A-26, session 195):** the user asked two questions back, whether the swap hinders performance and what
-  proving `Array.qsort` would take; PR-18's addendum has the answers, and the question stands.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
-Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-22 as A-24; Q-23, Q-24 and
-Q-25 as A-25.)
+Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-22 as A-24;
+Q-23, Q-24 and Q-25 as A-25.)
 
 ### Proposals
 
@@ -2759,7 +2768,7 @@ statement: the run (below) has 0 mismatches. They are **not provable in Lean as 
   what the phase already gets.
 - **Recommended:** A. The P13.22 to P13.25, P13.28 and P13.29 tasks do not depend on the answer.
 
-### PR-18 `canonicalize` sorts with `Array.qsort`, which has no lemmas: swap it for `Array.mergeSort`? (2026-11-24, session 184, status: proposed)
+### PR-18 `canonicalize` sorts with `Array.qsort`, which has no lemmas: swap it for `Array.mergeSort`? (2026-11-24, session 184, status: accepted, option A, A-27)
 
 **Found while writing PLAN.md P13.33** (the tasks after P13.16). Phase 13 rule 7 allows a port change of three kinds (a named
 `partial def` made total, a `private` removed, new code a task prints); sorting with another function is none of them, and P13.15's
@@ -2785,7 +2794,7 @@ proposal, for the interval sets.
 
 **Session 195: the user's questions, and the coordinator's measurements.** The user's reply (A-26) did not answer Q-28; it asked:
 "will this hinder performance in any way? what would it take to build the lemmas about Array.qsort instead of using Array.mergesort?"
-PR-18 stays `proposed`. The facts below were measured by the coordinator on 2026-11-24, tree `db032f8`, binary `cca58d3c`.
+PR-18 stayed `proposed` until A-27 (the user then chose option A, with a benchmark condition). The facts below were measured by the coordinator on 2026-11-24, tree `db032f8`, binary `cca58d3c`.
 
 - **The two sorts in this toolchain (Lean v4.35.0).** `Array.qsort` (`Init/Data/Array/QSort/Basic.lean`) is total: `qpartition` with a loop,
   and `qsort.sort` by nested recursion over a `Vector`, in place by swaps; core has no lemma about it. `Array.mergeSort`

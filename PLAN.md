@@ -133,7 +133,7 @@ is about what the pool does), `lazy.rs`.
 | 12R | Review of the project at `e88ffef`. Differential harness, live input and output, DFA windows, stdout identity, Unicode documentation and two optimizations | 11 | 11 |
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
-| 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26 and Q-27. Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Waiting for the user: only P13.33, P13.34 and P13.40 (Q-28, PR-18: the user asked two questions back, A-26) | 46 | 21 to 46 |
+| 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Waiting for the user: nothing (Q-19 holds back no Phase 13 task) | 46 | 21 to 46 |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -5044,8 +5044,8 @@ theorems, then the scan they license), P13.9 to P13.12b (`memchr` and lines), P1
 sets with UTF-8 sequences). Session 195 (A-26): the user answered Q-21 yes, so P13.12 (`memchr` and
 `memrchr` through libc) is unblocked, with the user's condition that no theorem breaks; P13.12b (SIMD
 for the four other functions, measured first, dropped if no case gains) needs P13.12. Neither changes
-a proof. **What waits for the user now is only Q-28** (DECISIONS.md PR-18 and its addendum of session
-195): P13.33, P13.34 and P13.40, which the next-task rule skips. P13.9 to P13.11 need only P13.2 and may run before P13.3 to P13.8 if
+a proof. **Nothing waits for the user any more**: Q-28 was answered the same session (A-27: PR-18 option A, so P13.33, P13.34
+and P13.40 are unblocked, P13.33 with the user's benchmark condition), and Q-19, the only open question, holds back no Phase 13 task. P13.9 to P13.11 need only P13.2 and may run before P13.3 to P13.8 if
 a session is blocked there; P13.13 to P13.16 need what each names. P13.6 needs P13.2.
 
 Session 159 (A-25): P13.17 to P13.20, the glob milestone of PR-15, stand after P13.12b and before
@@ -5075,10 +5075,9 @@ tasks give the counts), and the port change of P13.32 was built in a scratch wor
 which P13.30 and P13.31 use.
 
 Session 184 (P13.16): P13.33 to P13.44 stand directly after P13.16, the tasks it opens, before P13.21. P13.33 to P13.40 are the
-interval-set operations. **P13.33 waits for the user's answer to Q-28** (DECISIONS.md PR-18: `canonicalize` sorts with `Array.qsort`, which
-has no lemma; the task swaps it for `Array.mergeSort`, a change rule 7 does not list; session 195: the user replied with two questions, A-26, and
-PR-18's addendum answers them, so Q-28 stands), so it is skipped by the next-task rule, and so are P13.34
-(`union`) and P13.40 (`caseFoldSimple`), which need it. P13.35 (`canonB_ext`), P13.36 (`push`), P13.37 (`intersect`), P13.38 (`difference`, needs
+interval-set operations. **P13.33 swaps `Array.qsort` for `Array.mergeSort`** in `canonicalize` (DECISIONS.md PR-18: `qsort` has no lemma in core; the swap is a change
+rule 7 does not list, and it waited for the user's answer to Q-28; session 195: the user asked two questions, A-26, then answered yes, A-27, with a
+benchmark condition that P13.33's gate carries), so P13.33 is unblocked, and so are P13.34 (`union`) and P13.40 (`caseFoldSimple`), which need it. P13.35 (`canonB_ext`), P13.36 (`push`), P13.37 (`intersect`), P13.38 (`difference`, needs
 P13.37's loop lemma, may split) and P13.39 (the shape of `negate`) need only P13.16 and the task before each as named: run them in file order. P13.41
 to P13.44 are the UTF-8 sequences, in order: P13.41 (`next` and `toArray` total, a port change with a gate; its mask facts may be split off as
 P13.41a), P13.42 (shape, first and last sequence, `toArray_ordered`), P13.43 (`toArray_accepts_iff`, `byte_covered`), P13.44
@@ -8900,11 +8899,16 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   rule 2 was followed; `BitMask.lean` and its lint rule exist; the following tasks are written
   here, and P13.21's list is filled in.
 
-### P13.33 `[ ]` `canonicalize` and `new`: canonical, and the members of the input (the port change: `mergeSort`; waits for Q-28)
-- Depends on: **the user's answer to Q-28** (DECISIONS.md PR-18: the swap of `Array.qsort` for `Array.mergeSort` below is not one of the port changes rule 7 allows, so it is proposed, not authorised; this task is skipped by the next-task rule until the answer, as P13.26 is for Q-27, and if the answer is B or C this task and P13.34 and P13.40 are rewritten or dropped), and P13.16 (`LeangrepProofs/RegexSyntax/Hir/Interval.lean`: the printed definitions, `memB_iff`, `validB_iff`,
+### P13.33 `[ ]` `canonicalize` and `new`: canonical, and the members of the input (the port change: `mergeSort`; Q-28 answered yes: A-27)
+- Depends on: P13.16 (`LeangrepProofs/RegexSyntax/Hir/Interval.lean`: the printed definitions, `memB_iff`, `validB_iff`,
   `canonB_lt`, `isContiguous_B`, `isIntersectionEmpty_B`, `create_B`, `union_B_none`, the `LawfulBEq` instances, and the
   `U` forms `memU_iff`, `validU_iff`, `canonU_lt`, `create_U`, `char_le_iff`; the port's `Interval.lo`, `Interval.hi`,
-  `IntervalSet.isCanonical` and `IntervalSet.canonicalize` have been public since P13.16).
+  `IntervalSet.isCanonical` and `IntervalSet.canonicalize` have been public since P13.16). Nothing waits for the user.
+- The user's answer (session 195, DECISIONS.md A-27; Q-28): "lets swap to mergeSort, but make sure to run the full benchmark
+  suite before and after the change for 5 times. Take the mean value of those 5 times and not the best or worse one this time. Make
+  sure to display the full table afterwards so we can compare both approaches while also seeing how far off we currently are from
+  ripgrep/grep". PR-18 option A is accepted, so the swap below is authorised (rule 7 does not list it). The benchmark gate under
+  "Benchmark gate (the user's)" below replaces rule 7's best-of-five wording **for this task only**; rule 7 is unchanged for other tasks.
 - Written in session 184 (P13.16). `canonicalize` (sort by `(lo, hi)`, then merge contiguous neighbours with
   `Interval.union`) is what `new`, `union` and `caseFoldSimple` all end in, so its two lemmas come first; `canonB_new`
   and `memB_new` are P13.16's printed statements, and the other four are their scalar-value twins. `CanonU` is canonical
@@ -8942,7 +8946,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   theorem memU_new (rs : Array ClassUnicodeRange) (h : ValidU rs) (x : Char) :
       MemU (IntervalSet.new rs).ranges x ↔ MemU rs x := by sorry
   ```
-- The port change (PR-18, option A: only after Q-28 is answered A; rule 7 does not list it), one line, and why: `Array.qsort` has no lemma in core (no permutation lemma, no sortedness
+- The port change (PR-18, option A, accepted as A-27; rule 7 does not list it, the user's answer authorises it), one line, and why: `Array.qsort` has no lemma in core (no permutation lemma, no sortedness
   lemma), `Array.mergeSort` has `Array.mergeSort_perm` and `Array.pairwise_mergeSort` (the second wants `le` transitive
   and total). `Interval.lt` is strict, so the comparator is `fun a b => !Interval.lt b a`. In
   `Leangrep/RegexSyntax/Hir/Interval.lean`, in `canonicalize`, replace `(ranges.qsort Interval.lt).foldl (init := #[]) fun out r =>`
@@ -8953,9 +8957,26 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   ```
   (the `foldl`'s body is unchanged). Equal results: ranges of equal `(lo, hi)` are equal values for both range types, so
   the two sorts give the same array, and `canonicalize` against a copy with `mergeSort` agreed on 40,000 random sets of up
-  to 6 ranges of each type, 0 differences (`Canon.lean` in the evidence directory; it compiles). Gate (rule 7):
-  `start_unicode start_unicode_casei start_literal`; `canonicalize` runs when a class is built, which is the cost of those startups. Base binary: copy
-  `.lake/build/bin/leangrep` before editing (rule 7). Record `uptime` beside each run.
+  to 6 ranges of each type, 0 differences (`Canon.lean` in the evidence directory; it compiles). Gate: see "Benchmark gate (the user's)"
+  below (it replaces the three-case gate of rule 7 that PR-18 named; `canonicalize` runs when a class is built, which is the cost of
+  `start_unicode start_unicode_casei start_literal`, and the user wants every case).
+- **Benchmark gate (the user's, A-27).** Measured on the **mean** of five runs, over **every case** of `scripts/bench.sh` (47 today),
+  with GNU grep beside rg. Steps, in this order, on a quiet machine, one run of the whole suite after the other:
+  1. Before editing anything under `Leangrep/`, copy the binary: `cp .lake/build/bin/leangrep <scratchpad>/leangrep-base`. (If the
+     tree has changed since the binary was built, run `lake build` first.)
+  2. Base: `uptime`, then `LEANGREP=<scratchpad>/leangrep-base scripts/bench.sh -g -n 5 -t 300 > <scratchpad>/BASE.txt`
+     (no case names: all of them).
+  3. After the swap and the four commands: `uptime`, then `scripts/bench.sh -g -n 5 -t 300 > <scratchpad>/NEW.txt`.
+  4. `python3 -I /home/semar/.cache/leangrep-baselines/phase13-orca/mean_table.py <scratchpad>/BASE.txt <scratchpad>/NEW.txt qsort mergeSort`
+     prints the table of means: every case with rg, GNU grep in the two locales (grep-U is the like-for-like column, TESTING.md
+     section 6), leangrep before and after, the change, and leangrep against rg and grep-U, and the geometric means. It is a tool
+     outside the repository (it parses the run lists `bench.sh` prints under each case; it is not a dependency and not
+     committed): name it so in PROGRESS.md and paste its output, **the whole table**, into PROGRESS.md, and show the whole table to
+     the user in the session's last message.
+  5. The gate: every case `ok` in both files, and **no case more than 8% slower on the mean**. For a case that is, run rule 7's three
+     paired batches for that case (new, base, base, new, new, base; five runs each) and compare the means of their means
+     (not the bests); still over 8% means not done: find the cause or undo the swap. Record every run's `uptime` and the paired
+     batches in PROGRESS.md.
 - How (a plan, not a tried proof; the fold pattern of "Proof patterns" does not apply to the sort; the sort is handled by the two lemmas above):
   1. `isCanonical` for valid ranges. `isCanonical rs = true` is `(List.range (rs.size - 1)).all fun k => lt rs[k]! rs[k + 1]!
      && !isContiguous rs[k]! rs[k + 1]!`. For bytes `isContiguous_B` gives `max starts ≤ min ends + 1` on `toNat`s; with
@@ -8981,12 +9002,13 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
      two comparisons turned into `toNat` ones by `char_le_iff`, `omega`; do not use `split_ifs`, `tauto` or `by_contra`, which are Mathlib's:
      `by_cases` and `refine Nat.lt_of_not_le fun h => ?_` are core).
 - Done when: the eight theorems are proved as printed, each with its axiom guard
-  (`Leangrep.RegexSyntax.Hir.canonB_canonicalize`, and so on); the port change is the one line above; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate)
-  with every benchmark case `ok` and none more than 8% slower than the base; the suite `syntax-interval` still prints
+  (`Leangrep.RegexSyntax.Hir.canonB_canonicalize`, and so on); the port change is the one line above; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands), and the user's benchmark gate above holds
+  (all cases of `scripts/bench.sh -g -n 5 -t 300`, base and new, every case `ok`, none more than 8% slower on the **mean** of five runs,
+  the whole table of means in PROGRESS.md and shown to the user); the suite `syntax-interval` still prints
   the 2,000 and 1,500 runs above.
 
 ### P13.34 `[ ]` `union`: the members are those of the two sets, and the result is canonical
-- Depends on: P13.33, so it waits for Q-28 too.
+- Depends on: P13.33 (Q-28 was answered yes, A-27, so nothing else waits).
 - Written in session 184. `memB_union` and `canonB_union` are P13.16's printed statements; the scalar-value twins have the
   same hypotheses with `U` (`ValidU` for membership, `CanonU` for the shape).
 - Run first (rule 3): suite `syntax-interval`, session 184: `[bytes] memB_union: 18000 runs`, `canonB_union: 4139 runs`,
@@ -9254,7 +9276,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   `Leangrep/` changes.
 
 ### P13.40 `[ ]` `caseFoldSimple` (bytes): the members gain the other ASCII case
-- Depends on: P13.33 (`memB_canonicalize`; so it waits for Q-28 too) and P13.16 (the definitions).
+- Depends on: P13.33 (`memB_canonicalize`; Q-28 was answered yes, A-27) and P13.16 (the definitions).
 - Written in session 184. `IntervalSet.caseFoldSimple` takes the per-range folding function as an argument (the Unicode
   one needs the case-folding table); the statement is for bytes, with `ClassBytesRange.caseFoldSimple` and ASCII case
   (`swapCase`). **There is no `Char` twin in this phase**: it would need a specification of `ClassUnicodeRange`'s
