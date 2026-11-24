@@ -11195,3 +11195,20 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
 - Stubs: none.
 - Next: P13.27 (`Choice.find_sound_skip`).
+
+## Session 202: P13.27 `Choice.find_sound_skip`
+
+- Run first (rule 3): `lake test -- automata-prefilter` printed `automata-prefilter: 82342 passed, 0 failed, 0 skipped` and the seven `contracts/*` lines, each with its
+  `find_sound_skip` half (`memchr` 2,333, `memchr2` 4,599, `memchr3` 7,079, `memmem` 1,236, `byteSet` 13,581, `rabinKarp` 3,485, `rabinKarp-noskip` 10,492
+  comparisons) and the Two-Way hypothesis line (94,648 comparisons), 0 mismatches in all.
+- Proved `Choice.find_sound_skip` in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, after `Choice.find_exact`, as PLAN.md prints it (with `hsz` and `hTW`). The proof is
+  the corollary of `find_exact` the task describes: `exists_least` (already in `LeangrepProofs/Basic.lean`) gives the least start `q ≤ p`, then the least id `id0 ≤ id1` at `q`;
+  `(find_exact ..).2` with `id0` and `sp := ⟨q, q + needles[id0]!.size⟩` gives `find = some sp`. It compiled on the first try. Axiom guard:
+  `depends on axioms: [propext, Classical.choice, Quot.sound]`. Module doc comment updated.
+- PLAN.md: P13.27 is `[x]`; P13.13's printed `find_sound_skip` block is replaced by the proved statement; no "stay as written until the user answers" note is left for it.
+  PORT_MAP.md needed no change (the status column of `util/prefilter/*` is already `done`).
+- Nothing under `Leangrep/` changed; the binary's sha256 is still `dd08805ef1eced0352534deb25910258116ed9af0de18fb2978eaad86477d67a`. No benchmark gate.
+- Checks: `lake build` "Build completed successfully (436 jobs)" (the one known `hj` warning); `lake test` 74 summary lines, summed **732,388 passed, 0 failed, 25,968 skipped**;
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- Stubs: none.
+- Next: the next open task in PLAN.md file order after P13.27.

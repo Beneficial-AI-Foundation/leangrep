@@ -7306,10 +7306,14 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
           (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by sorry
 
   /-- (b) Candidate, for `Core` (the PikeVM and the lazy DFA read only `sp.start`): no needle
-  occurs before the candidate, and `none` means no needle occurs at all. -/
+  occurs before the candidate, and `none` means no needle occurs at all.
+  (Session 202, P13.27: the statement below is the proved one, with `hsz` and `hTW`.) -/
   theorem Choice.find_sound_skip (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
       (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span : Span) (p id : Nat)
-      (hid : id < needles.size) (hocc : OccursIn needles[id]! hay span p) :
+      (hid : id < needles.size) (hocc : OccursIn needles[id]! hay span p)
+      (hsz : hay.size < USize.size)
+      (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
       ∃ sp, c.find hay span = some sp ∧ sp.start ≤ p := by sorry
   ```
 - Do: (1) run both statements: an executable form in `automata-prefilter`, for every `Choice`
@@ -7550,7 +7554,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   `Leangrep/` changes; P13.13's printed `find_exact` is replaced by this text and the note "stay as written until the
   user answers" is removed.
 
-### P13.27 `[ ]` `Choice.find_sound_skip`: a candidate is not after the first occurrence (Q-27 answered yes, option A: A-26)
+### P13.27 `[x]` `Choice.find_sound_skip`: a candidate is not after the first occurrence (Q-27 answered yes, option A: A-26)
 - Depends on: P13.26 (Q-27 was answered yes, PR-17 option A, A-26; the statement below is PR-17's amended `find_sound_skip`).
 - What the PikeVM's and the lazy DFA's prefilter need: if any needle occurs at `p` in the span, `find` returns a span
   whose start is at most `p` (so `none` means no needle occurs at all, and a candidate never skips an occurrence). It
@@ -7560,8 +7564,8 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   statement with `hsz` (true of every array) and `hTW` (run: 94,648 comparisons, 0 mismatches), per constructor,
   comparisons with `OccursIn` true and the conclusion checked, 0 mismatches in all: `memchr` 2,333, `memchr2` 4,599,
   `memchr3` 7,079, `memmem` 1,236, `byteSet` 13,581, `rabinKarp` 3,485, `rabinKarp` without a skip table 10,492.
-- Statement, exactly (same file, after `Choice.find_exact`; it replaces P13.13's printed `find_sound_skip`, and the same
-  note applies):
+- Statement, exactly (same file, after `Choice.find_exact`; it replaced P13.13's printed `find_sound_skip` in session 202;
+  the note "stay as written until the user answers" is gone):
   ```lean
   theorem Choice.find_sound_skip (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
       (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span : Span) (p id : Nat)

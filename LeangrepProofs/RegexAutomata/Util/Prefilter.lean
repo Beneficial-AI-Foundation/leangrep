@@ -38,7 +38,11 @@ theorems. It takes `hsz : hay.size < USize.size` (used by `.memchr`, `.memchr2`,
 hypothesis, for every finder `c` could hold, so vacuous unless `c = .memmem finder`); the other constructors use neither
 (DECISIONS.md PR-17, A-26).
 
-Main theorems: `Choice.find_exact` (assembled), `Choice.find_memchr_exact`, `Choice.find_memchr2_exact`, `Choice.find_memchr3_exact`,
+P13.27 adds `Choice.find_sound_skip`, a corollary of `find_exact` (same `hsz` and `hTW`): if a needle occurs at `p`, `find` returns
+a span starting at or before `p`. The least start `q ≤ p` and then the least id at `q` (`exists_least`, twice) give the span
+`find_exact` says `find` returns; no new fact about any `Choice`.
+
+Main theorems: `Choice.find_exact` (assembled), `Choice.find_sound_skip` (corollary), `Choice.find_memchr_exact`, `Choice.find_memchr2_exact`, `Choice.find_memchr3_exact`,
 `Choice.find_byteSet_exact`, `Choice.find_rabinKarp_exact`, `Choice.find_memmem_exact` (relative to `hTW`).
 Helpers: `findNaive_eq_some_iff`, `findNaive_go_eq_some_iff`, `go_succ`, `go_zero`, `Choice.new_eq_memmem`, `Choice.new_eq_rabinKarp`, `Choice.find_rabinKarp_eq_some_iff`, `byteSetFind_eq_some_iff`, `Choice.new_eq_byteSet`, `Choice.new_eq_memchr`, `Choice.new_eq_memchr2`, `Choice.new_eq_memchr3` (what `Choice.new`
 returning that constructor says of the needles) and `occursIn_single` (`OccursIn` for a one-byte needle).
@@ -1145,5 +1149,29 @@ theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Pr
 /-- info: 'Leangrep.RegexAutomata.Util.Choice.find_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Choice.find_exact
+
+/-- (b) Candidate, for `Core` (the PikeVM and the lazy DFA read only `sp.start`): no needle
+occurs before the candidate, and `none` means no needle occurs at all. -/
+theorem Choice.find_sound_skip (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+    (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span : Span) (p id : Nat)
+    (hid : id < needles.size) (hocc : OccursIn needles[id]! hay span p)
+    (hsz : hay.size < USize.size)
+    (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+      finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+    ∃ sp, c.find hay span = some sp ∧ sp.start ≤ p := by
+  obtain ⟨q, hqp, ⟨id1, hid1, hocc1⟩, hminq⟩ := Leangrep.Proofs.exists_least
+    (fun q => ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span q) p ⟨id, hid, hocc⟩
+  obtain ⟨id0, hle, ⟨hid0, hocc0⟩, hminid⟩ := Leangrep.Proofs.exists_least
+    (fun i => i < needles.size ∧ OccursIn needles[i]! hay span q) id1 ⟨hid1, hocc1⟩
+  refine ⟨⟨q, q + needles[id0]!.size⟩, ?_, hqp⟩
+  refine (Choice.find_exact kind needles c hc hay span _ hsz hTW).2 ⟨id0, hid0, hocc0, rfl, ?_, ?_⟩
+  · intro p' id' hp' hid' hoc'
+    exact hminq p' hp' ⟨id', hid', hoc'⟩
+  · intro id' hlt hoc'
+    exact hminid id' hlt ⟨by omega, hoc'⟩
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_sound_skip' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.find_sound_skip
 
 end Leangrep.RegexAutomata.Util
