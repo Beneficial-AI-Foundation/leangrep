@@ -6131,7 +6131,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   are in `searcher-lines`; the four commands pass; the gate holds, and PROGRESS.md records the
   change in the cases above (the expected gain is small: say what was measured).
 
-### P13.12 `[ ]` `memchr` through libc (Q-21 answered yes: A-26)
+### P13.12 `[x]` `memchr` through libc (Q-21 answered yes: A-26)
 - Depends on: P13.9. The user answered Q-21 in session 195 (DECISIONS.md A-26): "yes you may use SIMD for
   Memchr.memchr and its five siblings. Lets try to not break any theorems though". Part 1's "SIMD is out of
   scope" is amended for these six functions. This task does the two libc covers (`memchr`, `memrchr`); P13.12b,
@@ -6158,6 +6158,11 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   included), and the diff of `Leangrep/Memchr.lean` shows no change to the body of either definition, only the added
   attribute, borrowing marks (`@&`) on parameters, and comments.** If a proof stops compiling because a function became `@[extern]`, do not edit the proof:
   undo the change, write what failed in PROGRESS.md, and put a proposal in DECISIONS.md part 3.
+- Done in session 196 (one session, no split; PROGRESS.md has the numbers). `c/leangrep_memchr.c` (`leangrep_memchr`, `leangrep_memrchr`: libc's
+  `memchr` and `memrchr` behind `Memchr.clamp`'s clamping, array and both `Nat`s borrowed, a `Nat` that is not a scalar larger than any array),
+  built by a second `target` and `extern_lib` in `lakefile.lean`; `@[extern]` and `@&` on `Memchr.memchr` and `Memchr.memrchr`, bodies unchanged;
+  suite `memchr`'s `libcDifferential` (9,275,616 comparisons, 0 mismatches). No theorem of `LeangrepProofs` changed (`git diff --stat` empty).
+  `one_miss` 19 to 10 ms (best of five).
 
 ### P13.12b `[ ]` SIMD for `memchr2`, `memchr3`, `memrchr2` and `memrchr3`: measure first, drop if no case gains
 - Depends on: P13.12 (this task extends the C file P13.12 adds, its `@[extern]` conventions, its differential check in suite

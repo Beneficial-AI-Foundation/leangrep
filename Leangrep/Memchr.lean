@@ -8,7 +8,8 @@ algorithm of the portable fallback `src/arch/all/memchr.rs` reduced to a plain b
 (`arch/all/packedpair/mod.rs`, `Prefilter::fallback`, `PrefilterState`).
 
 This is the one module for hot primitives (DECISIONS.md, FFI policy): it is the only place
-that may later get `@[extern]` implementations, each keeping the definition here as its body.
+(with the module of the C shim for files) that has `@[extern]` implementations, each keeping
+the definition here as its body. P13.12 (A-26): `memchr` and `memrchr` call libc's through `c/leangrep_memchr.c`.
 
 Deliberate differences from Rust:
 - Rust takes a slice `&haystack[start..stop]` and returns offsets relative to it. Here every
@@ -17,7 +18,9 @@ Deliberate differences from Rust:
   to `stop`), where Rust slicing would panic. Inside Two-Way and the prefilter, Rust's
   `&haystack[pos..]` is the bound `[pos, stop)`: a prefilter candidate that would start before
   `pos` is skipped, as Rust skips one before the slice.
-- No SIMD and no word-at-a-time tricks: the byte loops read one byte at a time.
+- No SIMD and no word-at-a-time tricks in Lean: the byte loops read one byte at a time. Only
+  `memchr` and `memrchr` run C (libc's, which has its own vector paths); the Lean loop is their
+  specification and the compiled code of the other four.
 - No Rabin-Karp: Rust uses it for haystacks under 64 bytes (`memmem::find`) or 16 bytes
   (inside a searcher) because it is quicker to set up than Two-Way. Its answers are the same,
   so the port always uses Two-Way.
@@ -96,16 +99,21 @@ decreasing_by
     if i < stopU then some i.toNat else none
   else none -- unreachable: a `ByteArray`'s size fits in a `USize`
 
--- ponytail: byte-at-a-time `USize` loops, at most 10 ms of a 15.6 MB miss (P12.7); an
--- `@[extern]` over libc's memchr if P12.8 ranks the scan (PROGRESS.md "Byte-at-a-time memchr").
+-- P13.12: `memchr` and `memrchr` are `@[extern]` over libc (`c/leangrep_memchr.c`); each keeps
+-- its Lean body as the definition, which the kernel and `LeangrepProofs` see, and the C returns
+-- what the body returns (suite `memchr` compares them). The other four stay byte loops:
+-- ponytail: byte-at-a-time `USize` loops, at most 10 ms of a 15.6 MB miss (P12.7); P13.12b
+-- measures whether hand-written C pays for them.
 
 /-- The first occurrence of `n1` in `hay[start:stop]`. -/
-def memchr (n1 : UInt8) (hay : ByteArray) (start : Nat := 0) (stop : Nat := hay.size) :
+@[extern "leangrep_memchr"]
+def memchr (n1 : UInt8) (hay : @& ByteArray) (start : @& Nat := 0) (stop : @& Nat := hay.size) :
     Option Nat :=
   Memchr.findByte (· == n1) hay start stop
 
 /-- The last occurrence of `n1` in `hay[start:stop]`. -/
-def memrchr (n1 : UInt8) (hay : ByteArray) (start : Nat := 0) (stop : Nat := hay.size) :
+@[extern "leangrep_memrchr"]
+def memrchr (n1 : UInt8) (hay : @& ByteArray) (start : @& Nat := 0) (stop : @& Nat := hay.size) :
     Option Nat :=
   Memchr.rfindByte (· == n1) hay start stop
 

@@ -53,8 +53,9 @@ Also:
   The build file is `lakefile.lean` (not TOML: it builds C).
 - **A C compiler is a build dependency.** `c/leangrep_os.c`, the C side of `Leangrep/Os/IO.lean`
   (listing, opening and `stat` by bytes: A-18, D-030), is built with the system `cc` and libc
-  headers (the toolchain's own clang has none, D-028). It is the only C in the port, and the
-  pure core has none.
+  headers (the toolchain's own clang has none, D-028). The only other C in the port is
+  `c/leangrep_memchr.c`, libc's `memchr` and `memrchr` behind `Memchr.memchr` and
+  `Memchr.memrchr` (P13.12, A-26), built the same way. The pure core has no C of its own.
 - **Reference:** `./reference` is gitignored. If it is missing, run
   `scripts/fetch-reference.sh`. Versions are in DECISIONS.md D-001 and D-002.
 - **Oracle:** differential tests compare with real `rg` 15.2.0 and refuse any other version.
@@ -94,7 +95,8 @@ LeangrepProofs.lean      root of the proof library (PLAN.md Phase 13); nothing i
 LeangrepProofs/          proofs about the port, one module per port module they are about
 Leangrep/<Crate>/...     the port, one tree per Rust crate (table below)
 Main.lean                the executable's entry point
-c/                       C code: leangrep_os.c, the shim behind Leangrep/Os/IO.lean (A-18)
+c/                       C code: leangrep_os.c, the shim behind Leangrep/Os/IO.lean (A-18), and
+                         leangrep_memchr.c, libc's memchr and memrchr for Leangrep/Memchr.lean (A-26)
 Tests/                   Lean test code; Tests/Main.lean lists the suites
 testdata/regex/          regex test data as JSON (generated, committed)
 testdata/golden/         golden data from the reference crates (generated, committed)
@@ -143,8 +145,8 @@ reference/               Rust sources, read-only, not committed
   `Leangrep/Walkdir*`, in a file named `IO.lean`, or under an `IO/` directory. Pure-core code
   that needs to read or write is generic over a monad, or works on byte buffers.
 - **Forbidden in the pure core:** `opaque`, `@[extern]` (allowed only in
-  `Leangrep/Memchr.lean`, with a Lean body, and in `Leangrep/Os/IO.lean`, whose C is
-  `c/leangrep_os.c`: A-18), `@[implemented_by]`, `unsafe`.
+  `Leangrep/Memchr.lean`, with a Lean body, whose C is `c/leangrep_memchr.c`: A-26, and in
+  `Leangrep/Os/IO.lean`, whose C is `c/leangrep_os.c`: A-18), `@[implemented_by]`, `unsafe`.
 - **Allowed:** `partial def`, except for a definition a PLAN.md Phase 13 task makes total: that one
   stays total. Theorems about the port are written only in `LeangrepProofs`, by Phase 13 tasks,
   under that phase's rules; a port module holds only the termination proofs of its own

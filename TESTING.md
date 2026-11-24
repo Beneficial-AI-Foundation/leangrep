@@ -38,6 +38,13 @@ Run everything from the repository root.
   `Tests/Main.lean`. Suite names are the ones PLAN.md uses (`memchr`, `bstr`, `syntax-ast`,
   `automata-look`, `searcher`, `glob`, ...).
 - Tests that need files create them under a fresh temporary directory and remove it.
+- `Memchr.memchr` and `Memchr.memrchr` are `@[extern]` over libc (`c/leangrep_memchr.c`, P13.12),
+  each keeping its Lean body as the definition. A call from compiled code, which is what a test
+  is, runs the C; `Memchr.findByte` and `Memchr.rfindByte` (not extern) run the Lean loops. Suite
+  `memchr`'s `libcDifferential` compares the two (it prints its comparison count). A new C file
+  goes in `c/`, gets a `target` and an `extern_lib` in `lakefile.lean`, and a differential test
+  against the Lean body of the function it covers; `@[extern]` stays confined to
+  `Leangrep/Memchr.lean` and `Leangrep/Os/IO.lean` (`scripts/lint.sh`).
 
 ### Porting Rust unit tests
 

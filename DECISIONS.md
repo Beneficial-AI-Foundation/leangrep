@@ -1120,6 +1120,10 @@ and P11.15)"); P11.14b added its bullet (the reader, below). Binds `Leangrep/Enc
 Made in session 114 (P11.15b), under A-18 (option A). This is what the shim is, so that
 P11.15c and P11.15d (and a later merge) use it as built.
 
+- **A second C file (P13.12, session 196, A-26).** `c/leangrep_memchr.c` (`memchr` and
+  `memrchr` over libc, for `Memchr.memchr` and `Memchr.memrchr`) is built the same way: a
+  `target leangrep_memchr.o` and an `extern_lib leangrep_memchr` in `lakefile.lean`. Its
+  functions take the array and both `Nat`s borrowed and return an `Option Nat`.
 - **One C file, flat bytes.** `c/leangrep_os.c` has five functions (`open`, `close`, `stat`
   and `lstat` as one with a flag, `realpath`, `read_dir`), each one libc call plus its error
   handling. P12R.2a (session 135) added a sixth, `read` (one `read(2)` of a descriptor,

@@ -405,6 +405,61 @@ def exhaustive : TestM Unit := do
     check s!"exhaustive abc {hay.toList}" bad.isEmpty s!"{bad.reverse}"
   check "exhaustive abc: 1,093 haystacks" (n == 1093) s!"{n}"
 
+/-- The haystack of `size` bytes for variant `v`, searched for `n`: `filler` (never `n`) throughout,
+with `n` planted at none, the first, the last or one random position (variants 0 to 3), or random
+bytes drawn from `{0, 127, 128, 255, n}` (variant 4, many matches) or mostly `filler` (variant 5). -/
+def libcHay (g : Rng) (size : Nat) (v : Nat) (n : UInt8) : Rng × ByteArray := Id.run do
+  let filler := n + 1
+  let mut g := g
+  let mut a := ByteArray.mk (Array.replicate size filler)
+  if v == 1 && size > 0 then a := a.set! 0 n
+  else if v == 2 && size > 0 then a := a.set! (size - 1) n
+  else if v == 3 && size > 0 then
+    let (p, g1) := g.below size
+    g := g1
+    a := a.set! p n
+  else if v == 4 || v == 5 then
+    let pool : Array UInt8 := #[0, 127, 128, 255, n]
+    for i in [0:size] do
+      let (r, g1) := g.below (if v == 4 then 5 else 40)
+      g := g1
+      if r < 5 then a := a.set! i pool[r]!
+  return (g, a)
+
+/-- P13.12: `Memchr.memchr` and `Memchr.memrchr` are extern over libc (`c/leangrep_memchr.c`), so
+a call from compiled code runs the C, while `Memchr.findByte` and `Memchr.rfindByte` (not extern) run the
+Lean loops that are the definitions. They are compared on haystacks of 0 to 300 bytes (six variants), the
+needles 0, 127, 128 and 255, every `start` in 0..63, and `stop` before, at and after `start`, inside the
+array, at its size, beyond it and not a scalar (`2^70`); then `start` not a scalar. Reports the comparisons. -/
+def libcDifferential : TestM Unit := do
+  let mut g : Rng := { state := 0x11BC5EED }
+  let mut n := 0
+  let mut bad : List String := []
+  for size in List.range 301 do
+    for v in List.range 6 do
+      for needle in [(0 : UInt8), 127, 128, 255] do
+        let (g1, hay) := libcHay g size v needle
+        g := g1
+        let p : UInt8 → Bool := (· == needle)
+        for start in List.range 64 do
+          let stops := [0, start - 1, start, start + 1, size / 2, size - 1, size, size + 1, size + 100, 2 ^ 70]
+          for stop in stops do
+            n := n + 2
+            if memchr needle hay start stop != Leangrep.Memchr.findByte p hay start stop then
+              bad := s!"memchr size={size} v={v} n={needle} start={start} stop={stop}" :: bad
+            if memrchr needle hay start stop != Leangrep.Memchr.rfindByte p hay start stop then
+              bad := s!"memrchr size={size} v={v} n={needle} start={start} stop={stop}" :: bad
+        -- the defaults, and a `start` that is not a scalar
+        n := n + 4
+        if memchr needle hay != Leangrep.Memchr.findByte p hay 0 hay.size then bad := s!"memchr default size={size}" :: bad
+        if memrchr needle hay != Leangrep.Memchr.rfindByte p hay 0 hay.size then bad := s!"memrchr default size={size}" :: bad
+        if memchr needle hay (2 ^ 70) != Leangrep.Memchr.findByte p hay (2 ^ 70) hay.size then
+          bad := s!"memchr start=2^70 size={size}" :: bad
+        if memrchr needle hay (2 ^ 70) != Leangrep.Memchr.rfindByte p hay (2 ^ 70) hay.size then
+          bad := s!"memrchr start=2^70 size={size}" :: bad
+  check "libc memchr/memrchr = Lean loops" (bad.isEmpty && n ≥ 1000000) s!"{n} comparisons, mismatches: {bad.take 5}"
+  IO.println s!"memchr libc differential: {n} comparisons, {bad.length} mismatches"
+
 section
 open Leangrep.Memchr.memmem
 
@@ -513,6 +568,7 @@ end
 def run : TestM Unit := do
   packedPairContracts
   exhaustive
+  libcDifferential
   docExamples
   edgeCases
   twowayForward

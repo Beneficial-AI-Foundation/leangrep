@@ -148,8 +148,10 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   Lean loop as its body (FFI policy), if P12.8 or a larger corpus ranks the scan; libc's
   versions use SIMD, which DECISIONS.md part 1 lists as out of scope, so ask first. Session
   128: `one_miss` 0.023 s, `memchr` 140 of 353 samples over 20 runs (about 7 ms a run);
-  startup is 13 ms of it (P12.9). Not planned. Marker:
-  `Leangrep/Memchr.lean` (above `memchr`).
+  startup is 13 ms of it (P12.9). Not planned. **Session 196 (P13.12, A-26): done for
+  `memchr` and `memrchr`**, which are `@[extern]` over libc (`c/leangrep_memchr.c`); numbers in
+  the session 196 entry. The other four (`memchr2`, `memchr3`, `memrchr2`, `memrchr3`) stay byte
+  loops: P13.12b measures them. Marker: `Leangrep/Memchr.lean` (above `memchr`).
 
 - **Sub-slice copies (P1.5).** Lean has no byte-slice type, so `Matcher` takes whole
   `ByteArray` haystacks, and where Rust passes `&buf[a..b]` the Lean caller passes
@@ -10952,3 +10954,73 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   P13.33 and no longer wait. The phases table row and the "Order" section say that nothing waits for the user (Q-19 holds back no Phase 13 task). No statement, printed code or other "done when" changed.
 - Not run in this session: the benchmark gate (P13.33's session does it); no number is claimed here.
 - Next: P13.12 and P13.12b; P13.18b, P13.19, P13.20 (then P13.15); P13.26 and P13.27; P13.33, then P13.34 and P13.40. Nothing waits for the user.
+
+
+## Session 196: P13.12 `memchr` and `memrchr` through libc (A-26)
+
+- Task: P13.12 (starting commit `366a493`), one session, not split. Base binary `leangrep-429e78c`, sha256 `cca58d3c948bfdae7b3084916730a76d65af47cefb98723550a4ef666102a63c`
+  (equal to `.lake/build/bin/leangrep` at `366a493`, checked before editing). New binary sha256 `fa6eed76ada3bc5e72a1a27071d50c54f413ffcc7bd971948d3abe3ee270a16e` (copy:
+  `/home/semar/.cache/leangrep-baselines/phase13-orca/leangrep-p1312`; benchmark outputs in `.../phase13-orca/p13.12/`).
+- Port change (`Leangrep/Memchr.lean`, only attributes, `@&` and comments): `@[extern "leangrep_memchr"]` on `memchr` and `@[extern "leangrep_memrchr"]` on `memrchr`, with `hay`, `start` and `stop`
+  marked `@&` (borrowed); both Lean bodies are byte for byte the old ones (`git diff Leangrep/Memchr.lean` shows the attribute lines, the `@&` marks, the module header, the "Deliberate differences" line and
+  the `ponytail:` comment above them). Nothing else under `Leangrep/` changed.
+- New C, `c/leangrep_memchr.c` (about 60 lines): `clamp` (as `Memchr.clamp`: `stop` to the size, `start` to `stop`; a `Nat` that is not a scalar reads as larger than any array, so as `stop` it is the size
+  and as `start` it is `stop`, a miss), then libc's `memchr` / `memrchr` (glibc, `_GNU_SOURCE`) on `[start, stop)` and `lean_box(0)` or a tag-1 constructor holding `lean_box(offset)`. Array and `Nat`s are
+  borrowed, so nothing is freed. `lakefile.lean`: `target leangrep_memchr.o` and `extern_lib leangrep_memchr`, built as the shim's are (`cc -fPIC -O2`, the Lean include directory). The compiled binary has
+  no `lp_leangrep_Leangrep_Memchr_memchr` any more, and 11 call sites call `leangrep_memchr` (checked with `nm` and `objdump`).
+- Test (suite `memchr`, `libcDifferential`, before `docExamples`): the compiled `memchr` and `memrchr` (C) against `Leangrep.Memchr.findByte` / `rfindByte` with `(· == n1)` (the Lean loops, not extern),
+  on haystacks of 0 to 300 bytes in six variants (no match, match only first, only last, one random position, random bytes from `{0, 127, 128, 255, n}`, mostly filler), needles 0, 127, 128, 255, every
+  `start` 0 to 63, and `stop` in `{0, start-1, start, start+1, size/2, size-1, size, size+1, size+100, 2^70}` (before `start`, inside, at, beyond the size, and not a scalar), plus the default arguments
+  and `start = 2^70`. **9,275,616 comparisons, 0 mismatches** (printed: `memchr libc differential: 9275616 comparisons, 0 mismatches`). The test can fail: with the C's `memchr` length changed to
+  `stop - start - 1` it printed `FAIL libc memchr/memrchr = Lean loops` and 315,741 mismatches (`memchr: 191640 passed, 1910 failed`); the C was restored before anything else ran.
+- The user's condition (A-26): `lake build` builds `LeangrepProofs` with every proof and guard as it was; `git diff --stat LeangrepProofs LeangrepProofs.lean` prints nothing. No proof, statement or
+  guard was edited, and none stopped compiling.
+- Checks: `lake build` 436 jobs (433 before; the three new jobs include the C object and its static library), completed successfully, one `warning:` (the known `hj` of `RabinKarp`); `lake test` 74 summary lines, summed
+  732,386 passed, 0 failed, 25,968 skipped (732,385 before, plus the one new check); `memchr: 193550 passed, 0 failed, 0 skipped` (193,549 before); `scripts/difftest.sh`:
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`; `scripts/lint.sh`: `lint: ok` (it first caught two comments of mine, one in `Tests/Memchr.lean` that spelled the extern
+  attribute and one in `Memchr.lean` that named the other shim module; reworded; the `@[extern]` rule is unchanged: `Leangrep/Memchr` and `Leangrep/Os/IO` only).
+- Benchmark gate (rule 7), all 47 cases, `-n 5 -t 300`, serially, base then new. Base run: `uptime` 09:57:35, load average 3.60, 3.00, 2.43. New run: `uptime` 09:58:47, load average 4.53, 3.32, 2.58.
+  Every case `ok` in both runs, both exit 0. Best of five, ms (base | new | new/base):
+
+  | case | base | new | new/base | case | base | new | new/base |
+  |---|---:|---:|---:|---|---:|---:|---:|
+  | tree_files | 20 | 20 | 1.000 | one_every_line | 729 | 689 | 0.945 |
+  | tree_files_pipe | 18 | 20 | **1.111** | one_only_matching | 60 | 49 | 0.817 |
+  | tree_literal | 50 | 45 | 0.900 | one_multiline | 24 | 21 | 0.875 |
+  | tree_literal_pipe | 51 | 44 | 0.863 | start_literal | 7 | 8 | **1.143** |
+  | tree_literal_casei | 60 | 55 | 0.917 | start_unicode | 60 | 59 | 0.983 |
+  | tree_re_literal_suffix | 58 | 49 | 0.845 | start_unicode_casei | 63 | 60 | 0.952 |
+  | tree_word | 54 | 47 | 0.870 | ml_dense_1m | 85 | 78 | 0.918 |
+  | tree_unicode_greek | 80 | 78 | 0.975 | ml_dense_4m | 311 | 287 | 0.923 |
+  | tree_unicode_word | 57 | 48 | 0.842 | one_miss | 19 | **10** | 0.526 |
+  | tree_no_literal | 137 | 132 | 0.964 | out_invert_2m | 74 | 71 | 0.959 |
+  | tree_alternates | 56 | 51 | 0.911 | out_invert_8m | 610 | 598 | 0.980 |
+  | tree_alternates_casei | 78 | 74 | 0.949 | json_invert_2m | 216 | 222 | 1.028 |
+  | tree_type | 42 | 36 | 0.857 | json_invert_8m | 2089 | 2014 | 0.964 |
+  | one_literal | 18 | 11 | 0.611 | one_only_matching_count | 28 | 19 | 0.679 |
+  | one_literal_casei | 23 | 19 | 0.826 | one_dense_captures | 172 | 170 | 0.988 |
+  | one_literal_word | 23 | 16 | 0.696 | one_alternate_casei | 50 | 47 | 0.940 |
+  | one_alternate | 27 | 25 | 0.926 | one_needles_dense | 73 | 68 | 0.932 |
+  | one_surrounding_words | 36 | 28 | 0.778 | one_needles_long | 97 | 91 | 0.938 |
+  | one_no_literal | 108 | 111 | 1.028 | one_unicode_boundary | 682 | 677 | 0.993 |
+  | one_dense | 41 | 34 | 0.829 | walk_many_roots | 21 | 20 | 0.952 |
+  | one_invert | 827 | 817 | 0.988 | walk_ignore_rules | 3046 | 3002 | 0.986 |
+  | walk_ignore_strategies | 22 | 21 | 0.955 | walk_ignore_suffix | 22 | 23 | 1.045 |
+  | compile_words_100 | 8 | 8 | 1.000 | compile_words_1k | 25 | 23 | 0.920 |
+  | compile_words_10k | 116 | 113 | 0.974 | | | | |
+
+  `one_miss` is 10 ms (at most 12: met; 18 or 19 before). Two cases were over 8% on the best of five, both by one millisecond of a 7 to 20 ms case (`tree_files_pipe`, `start_literal`: the base's
+  runs were 21, 22, 21, 20, 18 and 8, 8, 7, 8, 8; the new's 20, 20, 20, 20, 21 and 8, 8, 8, 8, 8, so the new binary's typical time equals the base's; neither case calls `memchr` or `memrchr` on a large
+  input). Rule 7's paired batches (new, base, base, new, new, base, five runs each, `uptime` load average 2.72 to 2.85 before each) for those two and for `json_invert_2m` (see below): medians of the
+  bests, base | new: `tree_files_pipe` 19 | 19 ms (bests 19, 20, 19 | 19, 20, 19), `start_literal` 8 | 7 ms (8, 8, 7 | 7, 8, 7), `json_invert_2m` 223 | 217 ms (217, 227, 223 | 217, 218, 215). None is slower:
+  **no case over 8% slower**.
+- Means (the user's A-27 form; not this task's gate): `python3 -I .../mean_table.py BASE.txt NEW.txt lean libc`, summary lines as printed:
+  `Means of [5] runs per binary, ms. 47 cases. Geometric means: libc ÷ lean 0.903 (47 cases); libc ÷ rg 3.97x (47); libc ÷ grep-U n/a (0 cases with a grep column).`
+  `Cases more than 8% slower on the mean: ['json_invert_2m'].` That case's mean is 220 | 253 ms (+15.1%), but its runs are 220, 222, 216, 221, 221 (base) and 229, 294, 287, 222, 234 (new), from a loaded
+  machine (the rg column of the same case is 54, 242, 103, 113, 54 on the base run and 57, 114, 144, 142, 128 on the new); the three paired batches above (rg steady at 52 to 61, new 215 to 272, base 217 to
+  252) give no slowdown on the median of the bests. The table of means is in `.../phase13-orca/p13.12/mean-table.md` (largest gains on the mean: `one_miss` -43.7%, `one_literal` -40.2%, `one_literal_word`
+  -31.4%, `one_only_matching_count` -25.8%).
+- Documents: CLAUDE.md ("Facts to know", the Layout `c/` line and the `@[extern]` bullet) and TESTING.md name `c/leangrep_memchr.c`; DECISIONS.md D-030 has a line that a second C file exists; PORT_MAP.md's
+  `memchr.rs` row; PLAN.md's P13.12 is `[x]` with a "Done in session 196" bullet; the Performance note "Byte-at-a-time memchr" says it is done for the two functions. No other text or "done when" changed.
+- Stubs: none. Performance notes: the memchr note updated (above). Not changed: `memchr2`, `memchr3`, `memrchr2`, `memrchr3` (P13.12b).
+- Next: P13.12b (it extends this file and this differential check), then P13.18b, P13.19, P13.20 (then P13.15); P13.26 and P13.27; P13.33, then P13.34 and P13.40.
