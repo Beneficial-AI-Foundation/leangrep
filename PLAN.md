@@ -6035,7 +6035,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
 - Done when: `LineStep.next_spec` and `locate_zero_spec` are proved as printed, with axiom
   guards; the check is in `searcher-lines`; `lake build`, `lake test`, `scripts/lint.sh` pass.
 
-### P13.11 `[ ]` Counting lines without the copy: `Lines.countRange`
+### P13.11 `[x]` Counting lines without the copy: `Lines.countRange`
 - Depends on: P13.10.
 - `Core.countLines` (`Searcher/Core.lean`) counts the terminators of `buf[lastLineCounted : upto]`
   as `Lines.count (buf.extract ..) ..`: a copy, then `ByteArray.foldl` with a closure per byte.

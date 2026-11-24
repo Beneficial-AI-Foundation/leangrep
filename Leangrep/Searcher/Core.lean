@@ -164,7 +164,7 @@ private def countLines (buf : ByteArray) (upto : Nat) : CoreM M Cache S m Unit :
   | some n =>
     if c.lastLineCounted ≥ upto then c
     else
-      let count := Lines.count (buf.extract c.lastLineCounted upto) c.config.lineTerm.asByte
+      let count := Lines.countRange buf c.config.lineTerm.asByte c.lastLineCounted upto
       { c with lineNumber := some (n + count), lastLineCounted := upto }
 
 /-- Prepare for the next buffer: everything before the context still needed is consumed. -/

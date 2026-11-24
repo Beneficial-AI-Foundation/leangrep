@@ -10042,3 +10042,45 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: unchanged.
 - PLAN.md: P13.10 `[x]`. PORT_MAP.md: the `lines.rs` row.
 - Next: **P13.11** (`Lines.countRange`, with `count_eq`; changes the port, so it has the benchmark gate). Open questions unchanged.
+
+### Session 170: 2026-11-24: P13.11 Counting lines without the copy: `Lines.countRange`
+
+- **Port change** (the only one): `Leangrep/Searcher/Lines.lean`, in `namespace Lines` before `count`: a `private theorem toNat_succ_of_lt` (the text
+  P13.6 printed), `countFrom` (a `USize` loop) and `countRange` exactly as PLAN.md prints them; `count bytes lineTerm := countRange bytes lineTerm`
+  (doc comment kept, now says it is the loop). `Leangrep/Searcher/Core.lean` (`countLines`): `Lines.countRange buf c.config.lineTerm.asByte
+  c.lastLineCounted upto` instead of `Lines.count (buf.extract ..) ..`. `grep -rn 'Lines.count' Leangrep` found only that caller. `LineIter.count`
+  untouched. Nothing else under `Leangrep/`.
+- **Run first (rule 3).** `Tests/SearcherLines.lean`, `lineCountRange`: `countRange` against the right-hand side of `countRange_eq` for every
+  haystack of 0 to 8 bytes over the terminator and `a` (511) and every `start` and `stop` in 0..10 (61,831 checks), and `count` against
+  `count_eq`'s right-hand side (511 checks): **62,342 checks added**. `searcher-lines: 99853 passed, 0 failed, 0 skipped` (37511 before); no mismatch.
+- **Proved** (`LeangrepProofs/Searcher/Lines.lean`; guards `[propext, Classical.choice, Quot.sound]`): `countRange_eq` and `count_eq`, as printed
+  (`count_eq` with P13.10's doc comment). Private helpers: `length_filter_range_succ` (a list count over `range (m+1)` peels index 0) and
+  `countFrom_spec` (by induction on `stop.toNat - i.toNat`; the result is `acc` plus the matching indices, no wrap because `acc + n < USize.size`).
+  `countRange_eq` clamps with `toUSize_toNat`-style rewrites (`min stop size`, `min start (min stop size)`) and splits on whether `start` was
+  clamped (then the range is empty). `count_eq` is `countRange_eq` at `0` and `bytes.size`. No change to `Basic.lean`.
+- **The four commands:** `lake build`: `Build completed successfully (426 jobs).` (the known `hj` warning only). `lake test`: 74 suite lines, summed
+  732,240 passed, 0 failed, 25,968 skipped (669,898 before, plus 62,342). `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- **Benchmark gate (rule 7).** Base `leangrep-1bf0eb9` sha256 `bfd70780398186f2307306664225113004774aadc439df235d8a7b591bb9a8f3` (checked equal to the
+  binary at `51edac6`); new binary sha256 `9218fbd987716cab4610fee188b52d90759fa83011fc4caa1870dfe731ef071c`. `-n 5 -t 300`, base then new, serially,
+  every case `ok`. `uptime` before base: load average 2.53, 4.68, 4.88; before new: 2.55, 4.58, 4.85 (after new: 2.70, 4.54, 4.83); another
+  project's `lake test` was running on the machine during the test phase, not during the benchmark. Best of five, ms:
+
+  | case | base | new | new/base |
+  |---|---|---|---|
+  | `one_literal_word` | 24 | 23 | 0.96 |
+  | `one_dense` | 42 | 39 | 0.93 |
+  | `one_surrounding_words` | 37 | 35 | 0.95 |
+  | `one_invert` | 844 | 835 | 0.99 |
+  | `out_invert_8m` | 610 | 597 | 0.98 |
+  | `tree_literal` | 50 | 48 | 0.96 |
+  | `tree_word` | 51 | 50 | 0.98 |
+  | `tree_literal_pipe` (prefix) | 48 | 46 | 0.96 |
+  | `tree_literal_casei` (prefix) | 56 | 54 | 0.96 |
+  | `one_dense_captures` (prefix) | 165 | 166 | 1.01 |
+
+  Measured change: a small gain, 1 to 7% on the seven named cases (largest on `one_dense`, 42 to 39 ms; nothing on the 0.6 s and 0.8 s inverted
+  cases beyond noise: 1 to 2%), as expected. No case is slower than 8%; the worst is `one_dense_captures` at +1%, inside the run-to-run spread.
+- Stubs: none. Performance notes: none covers line counting; none added.
+- PLAN.md: P13.11 `[x]`. PORT_MAP.md: the `lines.rs` row.
+- Next: **P13.12** is blocked on Q-21; the next unblocked task is whatever PLAN.md's order gives after P13.11. Open questions unchanged.

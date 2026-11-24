@@ -219,6 +219,21 @@ def lineSpecs : TestM Unit := do
               st' == { st with pos := e' }
         check s!"next_spec {bytes.toList} {pos} {e}" ok
 
+/-- P13.11: `countRange` against the right-hand side of `countRange_eq`, on every haystack of 0 to 8
+bytes over the terminator and one other byte, for every `start` and `stop` in 0..10 (511 * 121 =
+61,831 comparisons); and `count` against the right-hand side of `count_eq` (511 more). -/
+def lineCountRange : TestM Unit := do
+  let hs := lineHaystacks
+  for bytes in hs do
+    for start in [0:11] do
+      for stop in [0:11] do
+        let rhs := ((List.range (min stop bytes.size - start)).filter
+          fun d => bytes[start + d]! == nl).length
+        checkEq s!"countRange_eq {bytes.toList} {start} {stop}"
+          (Lines.countRange bytes nl start stop) rhs
+    let rhs := ((List.range bytes.size).filter fun i => bytes[i]! == nl).length
+    checkEq s!"count_eq {bytes.toList}" (Lines.count bytes nl) rhs
+
 def run : TestM Unit := do
   lineCount
   lineLocate
@@ -232,5 +247,6 @@ def run : TestM Unit := do
   precedingLinesEmpty2
   extra
   lineSpecs
+  lineCountRange
 
 end Tests.SearcherLines

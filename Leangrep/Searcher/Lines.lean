@@ -107,9 +107,38 @@ end LineIter
 
 namespace Lines
 
-/-- The number of occurrences of `lineTerm` in `bytes`. -/
-def count (bytes : ByteArray) (lineTerm : UInt8) : Nat :=
-  bytes.foldl (fun n b => if b == lineTerm then n + 1 else n) 0
+/-- `i + 1` does not wrap below a bound (for the termination proof below). -/
+private theorem toNat_succ_of_lt (i lim : USize) (hi : i < lim) : (i + 1).toNat = i.toNat + 1 := by
+  have hlt := USize.lt_iff_toNat_lt.mp hi
+  have hsz := lim.toNat_lt_size
+  rw [USize.toNat_add]
+  have h1 : (1 : USize).toNat = 1 := by simp
+  rw [h1]
+  exact Nat.mod_eq_of_lt (by have := USize.size_eq_two_pow; omega)
+
+/-- `acc` plus the number of bytes equal to `t` in `bytes[i : stop]`. -/
+def countFrom (t : UInt8) (bytes : @& ByteArray) (i stop : USize) (h : stop.toNat ≤ bytes.size)
+    (acc : USize) : USize :=
+  if hi : i < stop then
+    let b := bytes.uget i (Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hi) h)
+    countFrom t bytes (i + 1) stop h (if b == t then acc + 1 else acc)
+  else acc
+termination_by stop.toNat - i.toNat
+decreasing_by
+  have := toNat_succ_of_lt i stop hi
+  have := USize.lt_iff_toNat_lt.mp hi
+  omega
+
+/-- The number of bytes equal to `t` in `bytes[start : stop]` (bounds clamped), without a copy. -/
+def countRange (bytes : ByteArray) (t : UInt8) (start : Nat := 0) (stop : Nat := bytes.size) : Nat :=
+  let stop := min stop bytes.size
+  let start := min start stop
+  if h : stop.toUSize.toNat ≤ bytes.size then
+    (countFrom t bytes start.toUSize stop.toUSize h 0).toNat
+  else 0 -- unreachable: a `ByteArray`'s size fits in a `USize`
+
+/-- The number of occurrences of `lineTerm` in `bytes`: now the loop `countRange`. -/
+def count (bytes : ByteArray) (lineTerm : UInt8) : Nat := countRange bytes lineTerm
 
 /-- `bytes` without its line terminator, if it ends with one. -/
 def withoutTerminator (bytes : ByteArray) (lineTerm : Matcher.LineTerminator) : ByteArray :=
