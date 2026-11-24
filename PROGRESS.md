@@ -10792,12 +10792,16 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   (`omega` with `a * (x / a)` as an atom, from `Nat.div_add_mod`, `Nat.div_le_div_right`, `Nat.mul_le_mul_left`) says that different high parts give
   `x - x % a + (a - 1) < y` and `x < y - y % a`. Four `private` `UInt32` lemmas generic in the mask (`le_or_mask`, `or_mask_lt`, `and_mask_le`, `lt_and_mask`, taking `m`
   with `m.toNat = 2 ^ k - 1`) replace the twelve instances; `weight_continuation` uses them at `k = 6 * i`, `i` in 1, 2, 3 (`decide` for `m.toNat`). In a scratch file the
-  twelve instances (`0x3F`, `0xFFF`, `0x3FFFF`) of the four, as printed in PLAN.md, were checked from the same lemmas (axioms: `[propext, Classical.choice, Quot.sound]`);
+  twelve instances (`0x3F`, `0xFFF`, `0x3FFFF`) of the four, as printed in PLAN.md, were checked from the same lemmas (`#print axioms` of all twelve: `[propext, Classical.choice, Quot.sound]`);
   they are not in the repo: `LeangrepProofs/BitMask.lean` is unchanged (P13.21 can copy the lemmas from `Utf8.lean`). Other snags: `set -- $p` in the Bash tool (zsh)
   does not split words; `Nat.strong_induction_on` is Mathlib's (core: `Nat.strongRecOn`); `refine ih _ ?_ ..` fixes `m := n` by unification, so the induction step
   is `refine Nat.lt_trans (ih _ ?_ _ _ _ h rfl) ?_` followed by `all_goals` on the two identical goals; `omega` does not see that `{start := a.start, end := a.end}.weight`
   is `a.weight` (the `rfl` equalities `e1`, `e2`, or `exact` of the helper, settle it); `simp` rewrites `toNat` of `&&&`/`|||` inside a goal, so the weights of the two
   parts of the continuation split are rewritten by `weight_of_le` first.
+- Axioms (a scratch file that appends `#print axioms` to the committed module; the port module carries no guards, since a guard on a `private` lemma would print its
+  mangled name): `Utf8Sequences.next`, `Utf8Sequences.toArray`, `Utf8Sequences.toArray.go`: `[propext, Classical.choice, Quot.sound]` each (they cover the termination proofs,
+  so `next_weight_lt` and the weight lemmas); `next_weight_lt` and `weight_continuation`: the same three; `weight_split`, `weight_lengthSplit`: `[propext, Quot.sound]`.
+  No `sorryAx`, no `bv_decide` axiom.
 - Tests: `Tests/SyntaxUtf8.lean` has no `rangeWeight`, `stackWeight` or `splitContinuationCopy`; its weight checks use the port's `ScalarRange.weight`, `stackWeight`,
   `Utf8Sequences.splitContinuation` (`rangeWeightFirstText` stays: it is the failing first text).
 - After: `lake build` 432 jobs, one `warning:` (the known `hj`); `lake test` 74 summary lines, summed 732,385 passed, 0 failed, 25,968 skipped (as before);
