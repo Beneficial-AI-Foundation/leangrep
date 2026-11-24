@@ -11469,3 +11469,21 @@ one_dense_captures
 - PORT_MAP.md: not edited (not in the dispatch's permitted list; its `hir/interval.rs` row still says `union` is by P13.33 to P13.40 and needs the update when P13.40 closes the file). PLAN.md: P13.34 `[x]` with a "Done in session 210" note.
 - Stubs: none. Performance notes: none.
 - Next: P13.40 (`caseFoldSimple`, unblocked by P13.33); P13.46, P13.49 and P13.52 to P13.56 still wait for the user's rulings.
+
+
+## Session 211: P13.40 `caseFoldSimple` (bytes): the members gain the other ASCII case
+
+- **No port change** (nothing under `Leangrep/`); binary sha256 unchanged, `fa5046dabd8c56019c5e4263444f599b813c89599153d05bd81c72f18ef42605`. No benchmark gate.
+- **Run first (rule 3):** nothing to add; `lake test -- syntax-interval` printed `[bytes] memB_caseFoldSimple: 10040 runs, 0 failures`, `[bytes] (sets whose flag lies, which FoldedOk refuses): 1960 runs, 0 failures` and
+  `syntax-interval: 7166 passed, 0 failed, 0 skipped`.
+- **Proof** (`LeangrepProofs/RegexSyntax/Hir/Interval.lean`, end of file): `memB_caseFoldSimple` as printed, with `swapCase` and `FoldedOk` pasted as printed (they were only in the test suite until now), and the guard
+  `[propext, Classical.choice, Quot.sound]`. No `Char` twin (the entry says why). Folded branch: `swapCase_inv` (an involution) turns `hf` into the first disjunct. Other branch: `memB_canonicalize` of the fold; `cfFold` is the
+  loop (`Array.foldl_toList`, induction on the list), `cfr_spec` one round, from `lowStep`/`upStep` (the two guarded pushes) with `cfr_low`/`cfr_up` (the pushed range is valid and holds the twins: `isIntersectionEmpty_B`,
+  `toNat_maxB`/`toNat_minB`, `omega`) and `swap_iff` (`swapCase` as natural-number conditions); helpers `memB_push_arr`, `validB_push`, `not_low_of_empty`, `not_up_of_empty`. Two `omega` goals needed `false_iff` first (a
+  `False ↔ …` goal). No statement changed, no rule 2 case. Module doc comment updated.
+- **Checks** (tree `9cc6a76` plus `LeangrepProofs/RegexSyntax/Hir/Interval.lean`, `PLAN.md`, `PROGRESS.md`): `lake build` "Build completed successfully (439 jobs)" (the one known `hj` warning in RabinKarp); `lake test` exit 0, 74
+  summary lines, summed **732,426 passed, 0 failed, 25,968 skipped** (as before: no test changed); `syntax-interval: 7166 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`;
+  `lint: ok`.
+- PORT_MAP.md: not edited (not in the dispatch's permitted list). With this task P13.33 to P13.44 are all `[x]`, so the `hir/interval.rs` row's "the other operations by P13.33 to P13.40" is now fully done and the row can say so.
+- Stubs: none. Performance notes: none.
+- Next: P13.46, P13.49 and P13.52 to P13.56 still wait for the user's rulings; P13.21 stays last.

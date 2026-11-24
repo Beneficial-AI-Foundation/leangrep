@@ -9838,7 +9838,7 @@ Facts that shaped the tasks (session 203):
 - Done when: the three theorems are proved as printed, each with its axiom guard; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); nothing under
   `Leangrep/` changes.
 
-### P13.40 `[ ]` `caseFoldSimple` (bytes): the members gain the other ASCII case
+### P13.40 `[x]` `caseFoldSimple` (bytes): the members gain the other ASCII case
 - Depends on: P13.33 (`memB_canonicalize`; Q-28 was answered yes, A-27) and P13.16 (the definitions).
 - Written in session 184. `IntervalSet.caseFoldSimple` takes the per-range folding function as an argument (the Unicode
   one needs the case-folding table); the statement is for bytes, with `ClassBytesRange.caseFoldSimple` and ASCII case
@@ -9877,6 +9877,10 @@ Facts that shaped the tasks (session 203):
   3. `memB_canonicalize` (P13.33, so `ValidB` of the accumulator: from `ha` and step 1) finishes.
 - Done when: `memB_caseFoldSimple` is proved as printed, with its axiom guard; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass (the four commands; with a port change also the benchmark gate); nothing under
   `Leangrep/` changes.
+- Done in session 211 (one session, no split, no port change). `memB_caseFoldSimple` is at the end of `LeangrepProofs/RegexSyntax/Hir/Interval.lean`, with `swapCase` and `FoldedOk` pasted as printed and the guard
+  `[propext, Classical.choice, Quot.sound]`. The folded branch returns `a` (`swapCase_inv`: `swapCase` is an involution, so `hf` gives the second disjunct back); the other is `memB_canonicalize` of the fold. The fold is `cfFold` (induction on
+  the list after `Array.foldl_toList`), one round is `cfr_spec`, from `lowStep` and `upStep` (the two guarded pushes, each by `cfr_low`/`cfr_up`: the pushed range is valid, by `isIntersectionEmpty_B`, `toNat_maxB`/`toNat_minB` and
+  `omega`, and its members are the twins) and `swap_iff` (`swapCase` in natural numbers). `syntax-interval` prints the two run lines above.
 
 ### P13.41 `[x]` `Utf8Sequences.next` and `toArray` total (the port change: a weight on the range stack)
 - Depends on: P13.16 (the suite `syntax-utf8` checks of session 184). Independent of P13.33 to P13.40.

@@ -55,6 +55,13 @@ P13.34 adds `union`: `memB_union`/`canonB_union` (bytes) and `memU_union`/`canon
 result are those of the two sets, and canonical inputs give a canonical result. The first branch (`other` empty, or equal)
 returns `self`; the second is `canonicalize` of the append, by `memB_canonicalize`/`canonB_canonicalize` and the append
 helpers `memB_append`, `validB_append`, `not_memB_of_isEmpty` (and `U` twins). No port change.
+
+P13.40 adds `caseFoldSimple` for bytes: `memB_caseFoldSimple` says the members of `a.caseFoldSimple ClassBytesRange.caseFoldSimple`
+are those of `a` and the other ASCII case (`swapCase`) of each, for a valid `a` whose flag keeps its promise (`FoldedOk`: a set
+with `folded = true` is closed under ASCII case; a set whose flag lies is not covered). There is no `Char` twin (it needs the
+Unicode case-folding table, which is data). The folded branch returns `a` (`swapCase_inv`); the other is `memB_canonicalize` of the
+fold, whose loop is `cfFold` and whose one round is `cfr_spec` (from `lowStep`/`upStep`, which use `cfr_low`/`cfr_up`, the pushed
+range of each half, and `swap_iff`). No port change.
 -/
 namespace Leangrep.RegexSyntax.Hir
 
@@ -3937,5 +3944,314 @@ theorem canonU_union (a b : IntervalSet ClassUnicodeRange) (ha : CanonU a.ranges
 /-- info: 'Leangrep.RegexSyntax.Hir.canonU_union' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms canonU_union
+
+/-! ### `caseFoldSimple` (bytes) -/
+
+/-- The other ASCII case of a letter. -/
+def swapCase (x : UInt8) : Option UInt8 :=
+  if 65 ≤ x ∧ x ≤ 90 then some (x + 32) else if 97 ≤ x ∧ x ≤ 122 then some (x - 32) else none
+
+/-- What `folded = true` promises: the set is closed under ASCII case. -/
+def FoldedOk (s : IntervalSet ClassBytesRange) : Prop :=
+  s.folded = true → ∀ x y, MemB s.ranges x → swapCase x = some y → MemB s.ranges y
+
+/-- `swapCase` is its own inverse. -/
+theorem swapCase_inv (x y : UInt8) (h : swapCase x = some y) : swapCase y = some x := by
+  unfold swapCase at h ⊢
+  simp only [UInt8.le_iff_toNat_le] at h ⊢
+  have e32 : (32 : UInt8).toNat = 32 := rfl
+  have e65 : (65 : UInt8).toNat = 65 := rfl
+  have e90 : (90 : UInt8).toNat = 90 := rfl
+  have e97 : (97 : UInt8).toNat = 97 := rfl
+  have e122 : (122 : UInt8).toNat = 122 := rfl
+  rw [e65, e90] at h ⊢
+  rw [e97, e122] at h ⊢
+  split at h
+  · rename_i h1
+    injection h with h
+    subst h
+    have : (x + 32).toNat = x.toNat + 32 := by rw [UInt8.toNat_add, e32]; omega
+    rw [this]
+    split
+    · omega
+    · split
+      · congr 1
+        apply UInt8.toNat_inj.mp
+        rw [UInt8.toNat_sub_of_le _ _ (by rw [UInt8.le_iff_toNat_le]; rw [e32]; omega), this, e32]
+        omega
+      · omega
+  · split at h
+    · rename_i h1 h2
+      injection h with h
+      subst h
+      have : (x - 32).toNat = x.toNat - 32 := by
+        rw [UInt8.toNat_sub_of_le _ _ (by rw [UInt8.le_iff_toNat_le]; rw [e32]; omega), e32]
+      rw [this]
+      split
+      · congr 1
+        apply UInt8.toNat_inj.mp
+        rw [UInt8.toNat_add, e32, this]
+        omega
+      · omega
+    · simp at h
+
+theorem memB_push_arr (acc : Array ClassBytesRange) (q : ClassBytesRange) (x : UInt8) :
+    MemB (acc.push q) x ↔ MemB acc x ∨ (q.start ≤ x ∧ x ≤ q.end) := by
+  unfold MemB
+  simp only [Array.toList_push, List.mem_append, List.mem_singleton]
+  constructor
+  · rintro ⟨r, hr | hr, h⟩
+    · exact Or.inl ⟨r, hr, h⟩
+    · subst hr; exact Or.inr h
+  · rintro (⟨r, hr, h⟩ | h)
+    · exact ⟨r, Or.inl hr, h⟩
+    · exact ⟨q, Or.inr rfl, h⟩
+
+theorem validB_push (acc : Array ClassBytesRange) (q : ClassBytesRange) (hacc : ValidB acc)
+    (hq : q.start ≤ q.end) : ValidB (acc.push q) := by
+  intro r hr
+  simp only [Array.toList_push, List.mem_append, List.mem_singleton] at hr
+  rcases hr with hr | hr
+  · exact hacc r hr
+  · subst hr; exact hq
+
+theorem toNat_maxB (a b : UInt8) : (max a b).toNat = max a.toNat b.toNat := by
+  simp only [max]; split <;> simp_all [UInt8.le_iff_toNat_le] <;> omega
+
+theorem toNat_minB (a b : UInt8) : (min a b).toNat = min a.toNat b.toNat := by
+  simp only [min]; split <;> simp_all [UInt8.le_iff_toNat_le] <;> omega
+
+/-- The lower case half of `ClassBytesRange.caseFoldSimple`: when it pushes, the pushed range is valid and
+holds exactly the upper case twins of the lower case letters of `r`. -/
+theorem cfr_low (r : ClassBytesRange) (hr : r.start ≤ r.end) :
+    (!Interval.isIntersectionEmpty (ClassBytesRange.new 'a'.toUInt8 'z'.toUInt8) r) = true →
+      (ClassBytesRange.new (max r.start 'a'.toUInt8 - 32) (min r.end 'z'.toUInt8 - 32)).start ≤
+        (ClassBytesRange.new (max r.start 'a'.toUInt8 - 32) (min r.end 'z'.toUInt8 - 32)).end ∧
+      ∀ x : UInt8, ((ClassBytesRange.new (max r.start 'a'.toUInt8 - 32) (min r.end 'z'.toUInt8 - 32)).start ≤ x ∧
+        x ≤ (ClassBytesRange.new (max r.start 'a'.toUInt8 - 32) (min r.end 'z'.toUInt8 - 32)).end) ↔
+          (65 ≤ x.toNat ∧ x.toNat ≤ 90 ∧ r.start.toNat ≤ x.toNat + 32 ∧ x.toNat + 32 ≤ r.end.toNat) := by
+  intro h
+  have hne : ¬ Interval.isIntersectionEmpty (ClassBytesRange.new 'a'.toUInt8 'z'.toUInt8) r = true := by
+    simpa using h
+  rw [isIntersectionEmpty_B] at hne
+  have c97 : ('a'.toUInt8).toNat = 97 := rfl
+  have c122 : ('z'.toUInt8).toNat = 122 := rfl
+  have e32 : (32 : UInt8).toNat = 32 := rfl
+  have n1 : (ClassBytesRange.new 'a'.toUInt8 'z'.toUInt8).start.toNat = 97 := rfl
+  have n2 : (ClassBytesRange.new 'a'.toUInt8 'z'.toUInt8).end.toNat = 122 := rfl
+  rw [n1, n2] at hne
+  have hr' := UInt8.le_iff_toNat_le.mp hr
+  have hs : (max r.start 'a'.toUInt8).toNat = max r.start.toNat 97 := by rw [toNat_maxB, c97]
+  have he : (min r.end 'z'.toUInt8).toNat = min r.end.toNat 122 := by rw [toNat_minB, c122]
+  have hs2 : 32 ≤ (max r.start 'a'.toUInt8).toNat := by rw [hs]; omega
+  have he2 : 32 ≤ (min r.end 'z'.toUInt8).toNat := by rw [he]; omega
+  have hs3 : (max r.start 'a'.toUInt8 - 32).toNat = max r.start.toNat 97 - 32 := by
+    rw [UInt8.toNat_sub_of_le _ _ (by rw [UInt8.le_iff_toNat_le, e32]; exact hs2), hs, e32]
+  have he3 : (min r.end 'z'.toUInt8 - 32).toNat = min r.end.toNat 122 - 32 := by
+    rw [UInt8.toNat_sub_of_le _ _ (by rw [UInt8.le_iff_toNat_le, e32]; exact he2), he, e32]
+  have hle : max r.start.toNat 97 - 32 ≤ min r.end.toNat 122 - 32 := by omega
+  have hnew : ClassBytesRange.new (max r.start 'a'.toUInt8 - 32) (min r.end 'z'.toUInt8 - 32) =
+      { start := max r.start 'a'.toUInt8 - 32, «end» := min r.end 'z'.toUInt8 - 32 } := by
+    unfold ClassBytesRange.new
+    have hc : max r.start 'a'.toUInt8 - 32 ≤ min r.end 'z'.toUInt8 - 32 :=
+      UInt8.le_iff_toNat_le.mpr (by rw [hs3, he3]; exact hle)
+    split
+    · rfl
+    · rename_i hn; exact absurd hc hn
+  rw [hnew]
+  simp only [UInt8.le_iff_toNat_le, hs3, he3]
+  refine ⟨hle, fun x => ?_⟩
+  omega
+
+/-- The upper case half of `ClassBytesRange.caseFoldSimple`: when it pushes, the pushed range is valid and
+holds exactly the lower case twins of the upper case letters of `r`. -/
+theorem cfr_up (r : ClassBytesRange) (hr : r.start ≤ r.end) :
+    (!Interval.isIntersectionEmpty (ClassBytesRange.new 'A'.toUInt8 'Z'.toUInt8) r) = true →
+      (ClassBytesRange.new (max r.start 'A'.toUInt8 + 32) (min r.end 'Z'.toUInt8 + 32)).start ≤
+        (ClassBytesRange.new (max r.start 'A'.toUInt8 + 32) (min r.end 'Z'.toUInt8 + 32)).end ∧
+      ∀ x : UInt8, ((ClassBytesRange.new (max r.start 'A'.toUInt8 + 32) (min r.end 'Z'.toUInt8 + 32)).start ≤ x ∧
+        x ≤ (ClassBytesRange.new (max r.start 'A'.toUInt8 + 32) (min r.end 'Z'.toUInt8 + 32)).end) ↔
+          (97 ≤ x.toNat ∧ x.toNat ≤ 122 ∧ r.start.toNat + 32 ≤ x.toNat ∧ x.toNat ≤ r.end.toNat + 32) := by
+  intro h
+  have hne : ¬ Interval.isIntersectionEmpty (ClassBytesRange.new 'A'.toUInt8 'Z'.toUInt8) r = true := by
+    simpa using h
+  rw [isIntersectionEmpty_B] at hne
+  have c65 : ('A'.toUInt8).toNat = 65 := rfl
+  have c90 : ('Z'.toUInt8).toNat = 90 := rfl
+  have e32 : (32 : UInt8).toNat = 32 := rfl
+  have n1 : (ClassBytesRange.new 'A'.toUInt8 'Z'.toUInt8).start.toNat = 65 := rfl
+  have n2 : (ClassBytesRange.new 'A'.toUInt8 'Z'.toUInt8).end.toNat = 90 := rfl
+  rw [n1, n2] at hne
+  have hr' := UInt8.le_iff_toNat_le.mp hr
+  have hs : (max r.start 'A'.toUInt8).toNat = max r.start.toNat 65 := by rw [toNat_maxB, c65]
+  have he : (min r.end 'Z'.toUInt8).toNat = min r.end.toNat 90 := by rw [toNat_minB, c90]
+  have hs3 : (max r.start 'A'.toUInt8 + 32).toNat = max r.start.toNat 65 + 32 := by
+    rw [UInt8.toNat_add, hs, e32]; omega
+  have he3 : (min r.end 'Z'.toUInt8 + 32).toNat = min r.end.toNat 90 + 32 := by
+    rw [UInt8.toNat_add, he, e32]; omega
+  have hle : max r.start.toNat 65 + 32 ≤ min r.end.toNat 90 + 32 := by omega
+  have hnew : ClassBytesRange.new (max r.start 'A'.toUInt8 + 32) (min r.end 'Z'.toUInt8 + 32) =
+      { start := max r.start 'A'.toUInt8 + 32, «end» := min r.end 'Z'.toUInt8 + 32 } := by
+    unfold ClassBytesRange.new
+    have hc : max r.start 'A'.toUInt8 + 32 ≤ min r.end 'Z'.toUInt8 + 32 :=
+      UInt8.le_iff_toNat_le.mpr (by rw [hs3, he3]; exact hle)
+    split
+    · rfl
+    · rename_i hn; exact absurd hc hn
+  rw [hnew]
+  simp only [UInt8.le_iff_toNat_le, hs3, he3]
+  refine ⟨hle, fun x => ?_⟩
+  omega
+
+theorem not_up_of_empty (r : ClassBytesRange) (h : ¬ ((!Interval.isIntersectionEmpty
+    (ClassBytesRange.new 'A'.toUInt8 'Z'.toUInt8) r) = true)) (x : UInt8) :
+    ¬ (97 ≤ x.toNat ∧ x.toNat ≤ 122 ∧ r.start.toNat + 32 ≤ x.toNat ∧ x.toNat ≤ r.end.toNat + 32) := by
+  have h' : Interval.isIntersectionEmpty (ClassBytesRange.new 'A'.toUInt8 'Z'.toUInt8) r = true := by
+    simpa using h
+  rw [isIntersectionEmpty_B] at h'
+  have n1 : (ClassBytesRange.new 'A'.toUInt8 'Z'.toUInt8).start.toNat = 65 := rfl
+  have n2 : (ClassBytesRange.new 'A'.toUInt8 'Z'.toUInt8).end.toNat = 90 := rfl
+  rw [n1, n2] at h'
+  omega
+
+theorem not_low_of_empty (r : ClassBytesRange) (h : ¬ ((!Interval.isIntersectionEmpty
+    (ClassBytesRange.new 'a'.toUInt8 'z'.toUInt8) r) = true)) (x : UInt8) :
+    ¬ (65 ≤ x.toNat ∧ x.toNat ≤ 90 ∧ r.start.toNat ≤ x.toNat + 32 ∧ x.toNat + 32 ≤ r.end.toNat) := by
+  have h' : Interval.isIntersectionEmpty (ClassBytesRange.new 'a'.toUInt8 'z'.toUInt8) r = true := by
+    simpa using h
+  rw [isIntersectionEmpty_B] at h'
+  have n1 : (ClassBytesRange.new 'a'.toUInt8 'z'.toUInt8).start.toNat = 97 := rfl
+  have n2 : (ClassBytesRange.new 'a'.toUInt8 'z'.toUInt8).end.toNat = 122 := rfl
+  rw [n1, n2] at h'
+  omega
+
+/-- `y` is the other case of `x` and lies in `[s, e]`, in natural numbers. -/
+theorem swap_iff (s e x : UInt8) :
+    (∃ y, swapCase x = some y ∧ s ≤ y ∧ y ≤ e) ↔
+      (65 ≤ x.toNat ∧ x.toNat ≤ 90 ∧ s.toNat ≤ x.toNat + 32 ∧ x.toNat + 32 ≤ e.toNat) ∨
+      (97 ≤ x.toNat ∧ x.toNat ≤ 122 ∧ s.toNat + 32 ≤ x.toNat ∧ x.toNat ≤ e.toNat + 32) := by
+  have e32 : (32 : UInt8).toNat = 32 := rfl
+  unfold swapCase
+  simp only [UInt8.le_iff_toNat_le]
+  have e65 : (65 : UInt8).toNat = 65 := rfl
+  have e90 : (90 : UInt8).toNat = 90 := rfl
+  have e97 : (97 : UInt8).toNat = 97 := rfl
+  have e122 : (122 : UInt8).toNat = 122 := rfl
+  rw [e65, e90, e97, e122]
+  split
+  · rename_i h1
+    have : (x + 32).toNat = x.toNat + 32 := by rw [UInt8.toNat_add, e32]; omega
+    simp only [Option.some.injEq, exists_eq_left', this]
+    omega
+  · split
+    · rename_i h1 h2
+      have : (x - 32).toNat = x.toNat - 32 := by
+        rw [UInt8.toNat_sub_of_le _ _ (by rw [UInt8.le_iff_toNat_le, e32]; omega), e32]
+      simp only [Option.some.injEq, exists_eq_left', this]
+      omega
+    · simp only [reduceCtorEq, false_and, exists_false, false_iff]
+      omega
+
+theorem lowStep (r : ClassBytesRange) (hr : r.start ≤ r.end) (acc : Array ClassBytesRange)
+    (hacc : ValidB acc) :
+    ValidB (if !Interval.isIntersectionEmpty (ClassBytesRange.new 'a'.toUInt8 'z'.toUInt8) r then
+        acc.push (ClassBytesRange.new (max r.start 'a'.toUInt8 - 32) (min r.end 'z'.toUInt8 - 32))
+      else acc) ∧ ∀ x : UInt8,
+      MemB (if !Interval.isIntersectionEmpty (ClassBytesRange.new 'a'.toUInt8 'z'.toUInt8) r then
+        acc.push (ClassBytesRange.new (max r.start 'a'.toUInt8 - 32) (min r.end 'z'.toUInt8 - 32))
+      else acc) x ↔ MemB acc x ∨
+        (65 ≤ x.toNat ∧ x.toNat ≤ 90 ∧ r.start.toNat ≤ x.toNat + 32 ∧ x.toNat + 32 ≤ r.end.toNat) := by
+  by_cases c : (!Interval.isIntersectionEmpty (ClassBytesRange.new 'a'.toUInt8 'z'.toUInt8) r) = true
+  · obtain ⟨hv, hm⟩ := cfr_low r hr c
+    simp only [c, ite_true]
+    refine ⟨validB_push _ _ hacc hv, fun x => ?_⟩
+    rw [memB_push_arr, hm x]
+  · simp only [c]
+    exact ⟨hacc, fun x => by simp [not_low_of_empty r c x]⟩
+
+theorem upStep (r : ClassBytesRange) (hr : r.start ≤ r.end) (acc : Array ClassBytesRange)
+    (hacc : ValidB acc) :
+    ValidB (if !Interval.isIntersectionEmpty (ClassBytesRange.new 'A'.toUInt8 'Z'.toUInt8) r then
+        acc.push (ClassBytesRange.new (max r.start 'A'.toUInt8 + 32) (min r.end 'Z'.toUInt8 + 32))
+      else acc) ∧ ∀ x : UInt8,
+      MemB (if !Interval.isIntersectionEmpty (ClassBytesRange.new 'A'.toUInt8 'Z'.toUInt8) r then
+        acc.push (ClassBytesRange.new (max r.start 'A'.toUInt8 + 32) (min r.end 'Z'.toUInt8 + 32))
+      else acc) x ↔ MemB acc x ∨
+        (97 ≤ x.toNat ∧ x.toNat ≤ 122 ∧ r.start.toNat + 32 ≤ x.toNat ∧ x.toNat ≤ r.end.toNat + 32) := by
+  by_cases c : (!Interval.isIntersectionEmpty (ClassBytesRange.new 'A'.toUInt8 'Z'.toUInt8) r) = true
+  · obtain ⟨hv, hm⟩ := cfr_up r hr c
+    simp only [c, ite_true]
+    refine ⟨validB_push _ _ hacc hv, fun x => ?_⟩
+    rw [memB_push_arr, hm x]
+  · simp only [c]
+    exact ⟨hacc, fun x => by simp [not_up_of_empty r c x]⟩
+
+/-- One call of `ClassBytesRange.caseFoldSimple` on a valid range: the array stays valid, and gains the
+members `x` of the other case of a member of `r`. -/
+theorem cfr_spec (r : ClassBytesRange) (hr : r.start ≤ r.end) (acc : Array ClassBytesRange)
+    (hacc : ValidB acc) :
+    ValidB (ClassBytesRange.caseFoldSimple r acc) ∧ ∀ x,
+      MemB (ClassBytesRange.caseFoldSimple r acc) x ↔
+        MemB acc x ∨ ∃ y, swapCase x = some y ∧ r.start ≤ y ∧ y ≤ r.end := by
+  obtain ⟨hv1, hm1⟩ := lowStep r hr acc hacc
+  obtain ⟨hv2, hm2⟩ := upStep r hr _ hv1
+  refine ⟨hv2, fun x => ?_⟩
+  unfold ClassBytesRange.caseFoldSimple
+  rw [hm2 x, hm1 x, swap_iff]
+  exact or_assoc
+
+/-- The loop of `IntervalSet.caseFoldSimple`, as a fold over the list. -/
+theorem cfFold (l : List ClassBytesRange) (hl : ∀ r, r ∈ l → r.start ≤ r.end) :
+    ∀ acc : Array ClassBytesRange, ValidB acc →
+      ValidB (l.foldl (fun acc r => ClassBytesRange.caseFoldSimple r acc) acc) ∧ ∀ x,
+        MemB (l.foldl (fun acc r => ClassBytesRange.caseFoldSimple r acc) acc) x ↔
+          MemB acc x ∨ ∃ r, r ∈ l ∧ ∃ y, swapCase x = some y ∧ r.start ≤ y ∧ y ≤ r.end := by
+  induction l with
+  | nil => intro acc hacc; exact ⟨hacc, fun x => by simp⟩
+  | cons r t ih =>
+    intro acc hacc
+    obtain ⟨hv, hm⟩ := cfr_spec r (hl r (by simp)) acc hacc
+    obtain ⟨hv', hm'⟩ := ih (fun q hq => hl q (by simp [hq])) _ hv
+    refine ⟨hv', fun x => ?_⟩
+    simp only [List.foldl_cons]
+    rw [hm' x, hm x]
+    constructor
+    · rintro ((h | h) | ⟨q, hq, h⟩)
+      · exact Or.inl h
+      · exact Or.inr ⟨r, by simp, h⟩
+      · exact Or.inr ⟨q, by simp [hq], h⟩
+    · rintro (h | ⟨q, hq, h⟩)
+      · exact Or.inl (Or.inl h)
+      · simp only [List.mem_cons] at hq
+        rcases hq with rfl | hq
+        · exact Or.inl (Or.inr h)
+        · exact Or.inr ⟨q, hq, h⟩
+
+theorem memB_caseFoldSimple (a : IntervalSet ClassBytesRange) (ha : ValidB a.ranges) (hf : FoldedOk a) (x : UInt8) :
+    MemB (a.caseFoldSimple ClassBytesRange.caseFoldSimple).ranges x ↔
+      MemB a.ranges x ∨ ∃ y, swapCase x = some y ∧ MemB a.ranges y := by
+  unfold IntervalSet.caseFoldSimple
+  split
+  · rename_i hfd
+    constructor
+    · intro h; exact Or.inl h
+    · rintro (h | ⟨y, hy, hm⟩)
+      · exact h
+      · exact hf hfd y x hm (swapCase_inv x y hy)
+  · obtain ⟨hv, hm⟩ := cfFold a.ranges.toList ha a.ranges ha
+    rw [Array.foldl_toList] at hv hm
+    show MemB (IntervalSet.canonicalize _) x ↔ _
+    rw [memB_canonicalize _ hv x, hm x]
+    constructor
+    · rintro (h | ⟨r, hr, y, hy, h1, h2⟩)
+      · exact Or.inl h
+      · exact Or.inr ⟨y, hy, r, hr, h1, h2⟩
+    · rintro (h | ⟨y, hy, r, hr, h1, h2⟩)
+      · exact Or.inl h
+      · exact Or.inr ⟨r, hr, y, hy, h1, h2⟩
+
+/-- info: 'Leangrep.RegexSyntax.Hir.memB_caseFoldSimple' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms memB_caseFoldSimple
 
 end Leangrep.RegexSyntax.Hir
