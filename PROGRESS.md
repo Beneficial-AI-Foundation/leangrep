@@ -102,8 +102,9 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   `one_literal_casei`, `one_alternate`, `one_alternate_casei` and their `tree_*` twins, which are 8
   to 15 times rg). A byte-set skip at one offset, verified by `matchAt`, did the same scans of
   `one.txt` in 6.9, 9.1 and 27.3 ms against 76.1, 77.8 and 98.1 (a prototype outside the tree).
-  **And `new`'s `hash2pow` is wrong from a hash length of 65: needle sets that long miss matches**
-  (session 158, DECISIONS.md PR-14).
+  **And `new`'s `hash2pow` was wrong from a hash length of 65: needle sets that long missed matches**
+  (session 158, DECISIONS.md PR-14). **Fixed in P13.1 (session 160):** `hash2pow` is now Rust's loop
+  (`Nat.repeat (· <<< 1) (hashLen - 1) 1`); tests `rabinKarpLong`, `testdata/diff/needles.sh`.
 
 - **No selective literal: solved by the lazy DFA (P12.1, P12.12; P17.5, session 156).** Before P17.5 these
   were PikeVM-bound: `tree_no_literal` 2.86 s, `one_no_literal` 2.71, `tree_unicode_greek` 1.37 (rg 0.03 to
@@ -9599,3 +9600,36 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Open problems: the Rabin-Karp bug (P13.1 fixes it). Q-19 and Q-21 open; Q-23, Q-24, Q-25 answered.
 - Stubs: none. PORT_MAP.md: no status changed.
 - Next: **P13.1**.
+
+### Session 160: 2026-11-23: P13.1 Fix `hash2pow` in the packed Rabin-Karp (test first)
+
+- Task P13.1, done as a dispatched worker (Orca). Starting commit `02cbea2`; base binary sha256 `034e030f4bebc72f`
+  (`/home/semar/.cache/leangrep-baselines/phase13-orca/leangrep-02cbea2`), new binary sha256 `4b877dea1faab722`.
+- **Port change (one line, `Leangrep/AhoCorasick/Packed/RabinKarp.lean`, `RabinKarp.new`):** `hash2pow` was
+  `(1 : UInt64) <<< (hashLen - 1).toUInt64`, a shift whose count Lean takes modulo 64; it is now Rust's loop,
+  `Nat.repeat (fun h : UInt64 => h <<< 1) (hashLen - 1) 1` (0 from a hash length of 65), with a two-line comment.
+  Nothing else under `Leangrep/` changed.
+- **Step 1, the test first, and it failed.** `Tests/AutomataPrefilter.lean`: new `rabinKarpLong` ("long windows": 13 lengths
+  x 300 trials x 6 comparisons = 23,400 checks, seed `0x10C6`), called from `run` after `rabinKarp`. Before the fix
+  `lake test -- automata-prefilter`: **`32970 passed, 4880 failed, 0 skipped`** (exit 1, expected; 37,850 checks =
+  14,450 + 23,400; the first ten failures all `L=65`, `got none`). After: **`37850 passed, 0 failed, 0 skipped`**.
+- **Step 2, the case file first, and it failed.** `testdata/diff/needles.sh` (31 cases, the text of PLAN.md pasted without
+  its list indentation). Before the fix `scripts/difftest.sh testdata/diff/needles.sh`: **`difftest: 18 passed, 13 failed`**
+  (exit 1, expected; failing lines 18, 19, 22, 23, 34, 35, 36, each `rg=0 leangrep=1`). After: `difftest: 31 passed, 0 failed`.
+- **The four commands (after the fix):** `lake build`: `Build completed successfully (420 jobs).` `lake test`: exit 0, 74
+  suite lines all `0 failed`; summed over them 586,958 passed, 0 failed, 25,968 skipped (the skips are the suites' own, as
+  before). `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed` (2,762 + 31).
+  `scripts/lint.sh`: `lint: ok`.
+- **The benchmark gate** (`scripts/bench.sh -n 5 -t 300 one_literal_casei one_alternate one_alternate_casei tree_alternates`;
+  the prefixes also select `tree_alternates_casei`; every run says `ok`; machine busy, load average 7 to 9, `uptime` at the
+  first runs: base 22:35:59 `load average: 8,64, 7,57, 7,42`, new 22:36:03 `8,43, 7,54, 7,41`). Best of five, ms, base then new:
+  `tree_alternates` 140 / 152 (+8.6%), `tree_alternates_casei` 181 / 181 (0%), `one_literal_casei` 107 / 111 (+3.7%),
+  `one_alternate` 109 / 119 (+9.2%), `one_alternate_casei` 152 / 141 (-7.2%). Two cases were over 8% on that single pair, so the
+  three paired batches (new, base, base, new, new, base; five runs each; load average 7.2 to 8.8) were run; medians of the
+  bests, base then new: `one_alternate` 114 / 119 (+4.4%), `tree_alternates` 147 / 147 (0.0%), `one_literal_casei` 107 / 110
+  (+2.8%), `one_alternate_casei` 144 / 140 (-2.8%), `tree_alternates_casei` 175 / 181 (+3.4%). No case is over 8%: the
+  single-pair excess was noise (the hash is computed once per regex).
+- Documents: PLAN.md (P13.1 `[x]`), PORT_MAP.md (the "Known bug" sentence of the `packed/rabinkarp.rs` row removed),
+  PROGRESS.md ("Several needles" note: bug fixed), TESTING.md (`needles.sh` in the case files).
+- Theorems: none (P13.1 has none). Stubs: none.
+- Next: **P13.2** (the proof library). Open questions unchanged.

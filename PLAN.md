@@ -5050,7 +5050,7 @@ P13.20 changes what the binary does and needs P13.19 and P13.5 (two of its strat
 `prefixIds` and `suffixIds`, and the third `prefixIds`). P13.16 no longer needs P13.15 (the route
 through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
 
-### P13.1 `[ ]` Fix `hash2pow` in the packed Rabin-Karp (test first)
+### P13.1 `[x]` Fix `hash2pow` in the packed Rabin-Karp (test first)
 - Depends on: nothing.
 - The bug (PROGRESS.md session 158): `RabinKarp.new` in
   `Leangrep/AhoCorasick/Packed/RabinKarp.lean` has

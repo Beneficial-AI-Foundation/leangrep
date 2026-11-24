@@ -54,7 +54,9 @@ def bucketIndex (h : UInt64) : Nat := (h % numBuckets.toUInt64).toNat
 def new (patterns : Array ByteArray) : Option RabinKarp := do
   guard (!patterns.isEmpty && patterns.all (!·.isEmpty))
   let hashLen := patterns.foldl (fun m p => min m p.size) patterns[0]!.size
-  let hash2pow := (1 : UInt64) <<< (hashLen - 1).toUInt64
+  -- Rust: `hash_2pow = 1`, then `wrapping_shl(1)` `hash_len - 1` times: 0 from 65 on. One
+  -- shift by `hashLen - 1` is not the same: Lean takes a `UInt64` shift count modulo 64.
+  let hash2pow := Nat.repeat (fun h : UInt64 => h <<< 1) (hashLen - 1) 1
   let mut buckets : Array (Array (UInt64 × Nat)) := .replicate numBuckets #[]
   for id in [0:patterns.size] do
     let hash := hashRange patterns[id]! 0 hashLen

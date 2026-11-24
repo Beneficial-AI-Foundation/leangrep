@@ -309,9 +309,42 @@ def rabinKarp : TestM Unit := do
   checkEq "automata-prefilter/rabin-karp/new/none"
     ((RabinKarp.new #[]).isNone, (RabinKarp.new #["a".toUTF8, ByteArray.empty]).isNone) (true, true)
 
+/-- Long windows (P13.1): the hash window is the shortest needle's length, and from 65 bytes it is
+longer than a `UInt64` has bits, where `hash2pow` was wrong until P13.1. One check per comparison. -/
+def rabinKarpLong : TestM Unit := do
+  let mut g : Rng := { state := 0x10C6 }
+  let mut shown := 0
+  for L in [1, 2, 3, 8, 31, 32, 33, 63, 64, 65, 66, 71, 100] do
+    for _ in [0:300] do
+      let mut hay := ByteArray.empty
+      for _ in [0:400] do
+        let (c, g1) := g.below 2
+        g := g1
+        hay := hay.push (0x61 + c.toUInt8)
+      let (p1, g1) := g.below 300
+      let (x, g1) := g1.below 5
+      let (p2, g1) := g1.below 300
+      g := g1
+      let mut decoy := ByteArray.empty
+      for _ in [0:L + 2] do
+        let (c, g1) := g.below 2
+        g := g1
+        decoy := decoy.push (0x61 + c.toUInt8)
+      let needles := #[hay.extract p1 (p1 + L + x), decoy, hay.extract p2 (p2 + L)]
+      let some rk := RabinKarp.new needles | fail "automata-prefilter/rabin-karp/long/new" s!"L={L}"; continue
+      for (s, e) in [(0, 400), (1, 400), (p2, 400), (0, p1 + L), (7, 390), (p1 + 1, 1000)] do
+        let want := naiveFind needles hay s e
+        let got := (rk.findAt hay s e).map fun m => (m.id, m.start, m.stop)
+        if got == want then pass
+        else if shown < 10 then
+          shown := shown + 1
+          fail "automata-prefilter/rabin-karp/long" s!"L={L} [{s}, {e}): got {got}, want {want}"
+        else modify fun c => { c with failed := c.failed + 1 }
+
 def run : TestM Unit := do
   choices
   rabinKarp
+  rabinKarpLong
   strategies
   sizeLimits
   compare
