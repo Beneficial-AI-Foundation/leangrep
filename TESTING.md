@@ -1311,7 +1311,7 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   `ml_dense_*` (dense `-U` counts at two sizes: scaling), `one_miss`, `out_invert_*` and
   `json_invert_*` (two sizes each of Standard and JSON output), `one_only_matching_count`
   and `one_dense_captures`, `one_alternate_casei`, `one_needles_dense` and `one_needles_long` (P13.8: a dense
-  case-folded needle set; two 60-byte needles, which take the rolling scan), `one_unicode_boundary`, and `walk_*` and
+  case-folded needle set; two 60-byte needles, whose window is long and whose skip bytes are common), `one_unicode_boundary`, and `walk_*` and
   `compile_words_*` (many roots, many ignore rules, `-F -f` lists on an empty file).
 - **GNU grep (`-g`, added after Phase 17).** `scripts/bench.sh -g` also times GNU grep
   (`$GREP`, default `/usr/bin/grep`, which must print `grep (GNU grep)`: in an interactive

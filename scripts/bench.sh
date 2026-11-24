@@ -439,7 +439,6 @@ bench one_only_matching_count one -c '(\w+)Error'
 bench one_dense_captures      one -o -r '$1' '(f)n\b'
 # Alternations and case-insensitive literals.
 bench one_alternate_casei     one -n -i "$alt"
-# Controls of P13.8: a dense case-folded needle set, and two 60-byte needles (the rolling scan).
 bench one_needles_dense       one -c -i -e fn -e fo -e fi
 bench one_needles_long        one -c -e "$(printf 'e%.0s' {1..60})" -e "$(printf ' %.0s' {1..60})"
 # Unicode word boundaries with no selective literal.
