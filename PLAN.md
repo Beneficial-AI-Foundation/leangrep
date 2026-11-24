@@ -8995,7 +8995,7 @@ Facts that shaped the tasks (session 203):
 - Done when: the two instances are in `Basic.lean` and `addTo_getD` is in `LeangrepProofs/Globset.lean` (imported by `LeangrepProofs.lean`) with no `sorry`; the four commands and the gate pass. No theorem of a "done when" line needs a guard here.
 - Done in session 207 (one session, no split). The port change (`private` off `Strategy.isMatchRe` and `GlobSet.addTo`), the two `ByteArray` instances (`Basic.lean`) and `addTo_getD` (`LeangrepProofs/Globset.lean`, axioms `[propext, Classical.choice, Quot.sound]`) are in; `contains_addTo` and the `alter` lemma were not proved (no later task P13.51 to P13.56 is seen to need them beyond `addTo_getD`; P13.51 may add them). Gate: both cases `ok`, ratios 1.00.
 
-### P13.51 `[ ]` `GlobSet.new`: the loop is a fold, and what the ten tables hold
+### P13.51 `[x]` `GlobSet.new`: the loop is a fold, and what the ten tables hold
 - Depends on: P13.50.
 - `GlobSet.new` files each glob under its strategy in ten tables (`lits`, `baseLits`, `exts`, `prefixes`, `suffixes`, `requiredExts`, `basePrefixes`, `baseSuffixes`, `components`, `regexes`) with `for h : i in [0:globs.size]`,
   carrying them as a nested pair. The body yields on every path, so the loop is a fold over `List.range globs.size`. This task proves that and what each table holds afterwards: the indices filed under each key, ascending.
@@ -9089,6 +9089,9 @@ Facts that shaped the tasks (session 203):
   `Array.toList_push`); then specialize to `N = globs.size`. `fileAll` is `fileOne` at every index, `(fileOne g i s).k` for table `k` is by `unfold fileOne; split` (or `cases` on `MatchStrategy.new g`).
 - Done when: the ten table lemmas are proved (names `fileAll_lits`, `fileAll_baseLits`, `fileAll_exts`, `fileAll_prefixes`, `fileAll_suffixes`, `fileAll_requiredExts`, `fileAll_basePrefixes`, `fileAll_baseSuffixes`, `fileAll_components`,
   `fileAll_regexes`), `new_loop`'s `rw` is used by P13.52, the run above is in suite `glob` and passes with its counts in PROGRESS.md; the four commands pass. May split (rule 4): the first five tables, then the last five.
+- Done in session 208 (one session, no split; no port change). `forIn'_range_yield`, `fileOne`, `fileAll`, `new_loop` (its `rw` and side goal compile; the conclusion is `True`, P13.52 copies the `rw`) and the ten `fileAll_*` lemmas are in
+  `LeangrepProofs/Globset.lean`, each of the ten with a guard `[propext, Classical.choice, Quot.sound]`. The run is `tablesCheck` in `Tests/Glob.lean`, called from `setSpecTests`: all ten tables (the four maps by key, the five arrays in order,
+  the regex table by index) for each of the three sets; counts in PROGRESS.md. Helpers: `fileN`, `fileN_succ`, `alter_push_getD` (the `alter` lemma P13.50 left), `filterMap_key`, `arr_table`, `map_table`.
 
 ### P13.52 `[ ]` `GlobSet.new`: the set's strategies are the populated tables
 - Depends on: P13.51, P13.48 (`prefix_ne_empty`; the needles of `prefixes` are not empty), P13.49 (`suffix_ne_empty`), P13.5 (`RabinKarp.new`).

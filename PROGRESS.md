@@ -11337,3 +11337,22 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - PORT_MAP.md: the globset `lib.rs` row. PLAN.md: P13.50 `[x]` with a "Done in session 207" note.
 - Stubs: none. Performance notes: none.
 - Next: P13.51 to P13.54 (P13.46 and P13.49 wait for the `==` ruling; P13.55 and P13.56 wait for Q-29).
+
+## Session 208: P13.51 `GlobSet.new`: the loop is a fold, and what the ten tables hold
+
+- **No port change** (nothing under `Leangrep/`); binary sha256 unchanged, `2afa1906972297cd9e256e6d78068d5aebb3544fbe016ebccacdd536048fae4e`. No benchmark gate. `Glob.ext` and `Glob.suffix` untouched.
+- **Run first (rule 3):** `tablesCheck` in `Tests/Glob.lean`, called from `setSpecTests` (suite `glob`) for each built set: from `MatchStrategy.new` of each glob it computes what each of the ten tables must hold and compares with the
+  strategy of the set (the four maps `lits`, `baseLits`, `exts`, `requiredExts`: the key count and, per key, the ascending indices; the five arrays `prefixes`, `suffixes`, `basePrefixes`, `baseSuffixes`, `components`: `(needle, i)` in order;
+  `regexes`: the indices; an unpopulated table has no strategy). It passed at the first run. Counts: `glob: tables (P13.51): 3 sets, 192 keys of the four maps, 1898 (glob, table) fillings checked` (1,896 globs, two of them filed twice:
+  a `.suffix _ true` glob is in `lits` and `suffixes`). Suite `glob`: `1288 passed, 0 failed, 0 skipped` (1,257 before, plus 30 table checks and one count check).
+- **Proofs** (`LeangrepProofs/Globset.lean`): `forIn'_range_yield` (as printed, proved), `Tables`, `fileOne`, `fileAll`, `new_loop` (the `rw` and its side goal compile; the conclusion is `True` because P13.52 copies the `rw`, not the
+  statement), and the ten table lemmas `fileAll_lits`, `fileAll_baseLits`, `fileAll_exts`, `fileAll_prefixes`, `fileAll_suffixes`, `fileAll_requiredExts`, `fileAll_basePrefixes`, `fileAll_baseSuffixes`, `fileAll_components`,
+  `fileAll_regexes`, each with a guard (`[propext, Classical.choice, Quot.sound]`). `fileAll_lits` is stated with `filedLiteral` as printed; the three `Nat` maps use `.filter`, `requiredExts` is `(filter ...).map fun i => (i, globs[i]!.regex)`,
+  the array tables `filterMap`. Helpers: `fileN` (`fileAll` after N globs), `fileAll_eq_fileN`, `fileN_succ`, `alter_push_getD` (the `alter` lemma P13.50 left, general in the value type), `filterMap_key`, and the two inductions
+  `arr_table` and `map_table` (a table, its entry function and the `fileOne` step given, they prove the table for every N); each table is `rw [fileAll_eq_fileN, arr_table/map_table ...]` with the step by `unfold fileOne` and `cases` on the strategy
+  (the `suffix` case on its `Bool`; local macro `strategy_cases`). No statement of the PLAN changed, no rule 2 case. `new_loop` carries `set_option linter.unusedVariables false` (its `h` and `hne` are used only by the tactics).
+- **Checks** (tree `5c8c925` plus `LeangrepProofs/Globset.lean`, `Tests/Glob.lean`, `PLAN.md`, `PROGRESS.md`): `lake build` "Build completed successfully (439 jobs)" (the one known `hj` warning in RabinKarp); `lake test` 74 summary lines, summed
+  **732,426 passed, 0 failed, 25,968 skipped** (732,395 plus the 31 new); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- PORT_MAP.md: not edited (not in the dispatch's permitted list; no port row changes). PLAN.md: P13.51 `[x]` with a "Done in session 208" note.
+- Stubs: none. Performance notes: none.
+- Next: P13.52 (the set's strategies are the populated tables; needs P13.48, done, and P13.49, which waits for the `==` ruling, for the suffix half).

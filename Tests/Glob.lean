@@ -802,6 +802,70 @@ def tokenStrategyTests : TestM Unit := do
   check s!"tokenstrategies: {nPre} basename-prefix, {nSuf} basename-suffix, {nComp} component globs"
     (nPre > 500 && nSuf > 300 && nComp > 500)
 
+/-- P13.51: what the ten tables of `GlobSet.new` hold, read through the strategies of a built set. Each
+glob's `MatchStrategy` says which table(s) and key it is filed under; a table's contents must be the
+ascending indices of those globs (a map: per key; an array: `(needle, i)` in order). An unpopulated
+table has no strategy. Returns (keys, globs filed) over the ten tables. -/
+def tablesCheck (globs : Array Glob) (set : GlobSet) : TestM (Nat × Nat) := do
+  let mut litE : Array (ByteArray × Nat) := #[]
+  let mut baseE : Array (ByteArray × Nat) := #[]
+  let mut extE : Array (ByteArray × Nat) := #[]
+  let mut preE : Array (ByteArray × Nat) := #[]
+  let mut sufE : Array (ByteArray × Nat) := #[]
+  let mut reqE : Array (ByteArray × Nat) := #[]
+  let mut bpreE : Array (ByteArray × Nat) := #[]
+  let mut bsufE : Array (ByteArray × Nat) := #[]
+  let mut compE : Array (ByteArray × Nat) := #[]
+  let mut regE : Array Nat := #[]
+  for i in [0:globs.size] do
+    match MatchStrategy.new globs[i]! with
+    | .literal l => litE := litE.push (l.toUTF8, i)
+    | .basenameLiteral l => baseE := baseE.push (l.toUTF8, i)
+    | .extension e => extE := extE.push (e.toUTF8, i)
+    | .prefix p => preE := preE.push (p.toUTF8, i)
+    | .suffix s c =>
+      if c then litE := litE.push ((s.drop 1).toString.toUTF8, i)
+      sufE := sufE.push (s.toUTF8, i)
+    | .requiredExtension e => reqE := reqE.push (e.toUTF8, i)
+    | .basenamePrefix l => bpreE := bpreE.push (l.toUTF8, i)
+    | .basenameSuffix l => bsufE := bsufE.push (l.toUTF8, i)
+    | .component l => compE := compE.push (l.toUTF8, i)
+    | .regex => regE := regE.push i
+  let keysOf (es : Array (ByteArray × Nat)) : Array ByteArray :=
+    es.foldl (fun acc (k, _) => if acc.contains k then acc else acc.push k) #[]
+  let mapOk (kvs : List (ByteArray × List Nat)) (es : Array (ByteArray × Nat)) : Bool :=
+    kvs.length == (keysOf es).size && kvs.all fun (k, v) => v == (es.filter (·.1 == k)).toList.map (·.2)
+  let mut keys := 0
+  let mut filed := 0
+  let strat := fun {α : Type} (f : Strategy → Option α) => set.strats.findSome? f
+  let m1 := strat fun s => match s with | .literal m => some m | _ => none
+  let m2 := strat fun s => match s with | .basenameLiteral m => some m | _ => none
+  let m3 := strat fun s => match s with | .extension m => some m | _ => none
+  let m4 := strat fun s => match s with | .requiredExtension m => some m | _ => none
+  let a1 := strat fun s => match s with | .prefix l _ => some l | _ => none
+  let a2 := strat fun s => match s with | .suffix l _ => some l | _ => none
+  let a3 := strat fun s => match s with | .basenamePrefix l _ => some l | _ => none
+  let a4 := strat fun s => match s with | .basenameSuffix l _ => some l | _ => none
+  let a5 := strat fun s => match s with | .component l _ => some l | _ => none
+  let a6 := strat fun s => match s with | .regex l => some l | _ => none
+  for (name, got, es) in [
+      ("lits", (m1.getD {}).toList.map (fun (k, v) => (k, v.toList)), litE),
+      ("baseLits", (m2.getD {}).toList.map (fun (k, v) => (k, v.toList)), baseE),
+      ("exts", (m3.getD {}).toList.map (fun (k, v) => (k, v.toList)), extE),
+      ("requiredExts", (m4.getD {}).toList.map (fun (k, v) => (k, v.toList.map (·.1))), reqE)] do
+    keys := keys + got.length
+    filed := filed + es.size
+    check s!"tables: {name}" (mapOk got es)
+  for (name, got, es) in [
+      ("prefixes", (a1.getD #[]).toList, preE), ("suffixes", (a2.getD #[]).toList, sufE),
+      ("basePrefixes", (a3.getD #[]).toList, bpreE), ("baseSuffixes", (a4.getD #[]).toList, bsufE),
+      ("components", ((a5.getD #[]).toList.map fun (k, i, _) => (k, i)), compE)] do
+    filed := filed + es.size
+    check s!"tables: {name}" (got == es.toList)
+  filed := filed + regE.size
+  check "tables: regexes" ((a6.getD #[]).toList.map (·.1) == regE.toList)
+  return (keys, filed)
+
 /-- P13.15: `GlobSet.matchesCandidate_spec`, run: a set of every third glob of one to three pieces (over
 500 globs under each of three option sets; nine of the ten strategies occur, the regex strategy most) returns, for every
 path that has a file name (`HasName`: empty, or `Pathutil.fileName` is some), exactly the ascending
@@ -836,6 +900,8 @@ def setSpecTests : TestM Unit := do
   let mut nGlobs := 0
   let mut nRegex := 0
   let mut kinds : Array String := #[]
+  let mut tKeys := 0
+  let mut tFiled := 0
   let mut pairs := 0
   let mut hits := 0
   let mut bad := 0
@@ -852,6 +918,9 @@ def setSpecTests : TestM Unit := do
     let .ok set := GlobSet.new globs | fail "setspec" "GlobSet.new failed"; continue
     sets := sets + 1
     nGlobs := nGlobs + globs.size
+    let (tk, tf) ← tablesCheck globs set
+    tKeys := tKeys + tk
+    tFiled := tFiled + tf
     for g in globs do
       let name := ((toString (repr (MatchStrategy.new g))).splitOn " ").headD ""
       if !kinds.contains name then kinds := kinds.push name
@@ -867,6 +936,8 @@ def setSpecTests : TestM Unit := do
         if bad ≤ 3 then fail "setspec" s!"path {p.toList}: got {got.size} indices, want {want.size}"
   check s!"setspec: {pairs} (set, path) pairs, {hits} matching, {bad} wrong" (pairs ≥ 600 && hits ≥ 10000 && bad == 0)
   check s!"setspec: {kinds.size} strategies met" (kinds.size ≥ 8)
+  check s!"tables: {tKeys} keys, {tFiled} globs filed" (tKeys ≥ 100 && tFiled ≥ nGlobs)
+  IO.println s!"glob: tables (P13.51): {sets} sets, {tKeys} keys of the four maps, {tFiled} (glob, table) fillings checked"
   IO.println s!"glob: setspec: {sets} sets, {nGlobs} globs ({nRegex} of the regex strategy, {kinds.size} strategies in all), {pairs} (set, path) pairs, {hits} (glob, path) matches, {bad} wrong"
 
 def run : TestM Unit := do
