@@ -10456,3 +10456,24 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: none. PLAN.md: P13.30 `[x]`.
 - Next: P13.31 (extends `Strategy.lean`), P13.32 (port change with a gate; independent). P13.26 and P13.27 wait for Q-27, P13.12 for
   Q-21, P13.18b to P13.20 for Q-26. Waiting on the user: **Q-26**, **Q-27**, **Q-21**.
+
+## Session 182: P13.31 `searchSlots`: four outcomes, and the capture search on the match's span
+
+- **Run first (rule 3).** The two printed blocks (`goodSlotSets`, `searchSlotsEqNofail`) were pasted into `Tests/AutomataMeta.lean` before
+  `def run` and `searchSlotsEqNofail` added to `run` after `halfAndIsMatchEqNofail`. `lake test -- automata-meta` printed `[searchSlots =
+  searchSlotsNofail] 300 cores of 150 tries, 13320 comparisons: 10680 without room for groups, and with room: 1232 where the lazy DFA gave
+  up or quit, 314 where it found no match, 1094 where it found one` and `automata-meta: 670 passed, 0 failed, 0 skipped` (663 + 7 checks),
+  0 differences, before any proof. Both lines are the ones PLAN.md quotes.
+- **Proved** (`LeangrepProofs/RegexAutomata/Meta/Strategy.lean`, after P13.30's guards; `Core.GoodSlots`, `HypSlots`,
+  `Core.searchSlots_eq_nofail`, doc comments and proof pasted from PLAN.md, the proof compiled unchanged, no repair, no helper lemma): the
+  guard as Lean printed, `[propext, Classical.choice, Quot.sound]`. The module doc comment now describes the four outcomes, `HypSlots` and
+  `GoodSlots` (and that a `Captures` reused with stale values is not covered). Checked by diff that each printed block (statements, proof,
+  guard, the two test blocks) appears in the files verbatim and in order.
+- No port change (nothing under `Leangrep/`); binary sha256 unchanged, `69fbcfc9972190a19a2e350c1098c44257350a6601bf1df866ffc549abe16e98`;
+  no benchmark. PORT_MAP.md: no change.
+- **The four commands:** `lake build`: `Build completed successfully (429 jobs).` (the known `hj` warning only). `lake test`: 74 summary
+  lines, summed 732,317 passed, 0 failed, 25,968 skipped (732,310 before, plus 7); `automata-meta: 670 passed, 0 failed, 0 skipped`.
+  `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: none. PLAN.md: P13.31 `[x]`.
+- Next: P13.32 (port change with a gate; independent). P13.26 and P13.27 wait for Q-27, P13.12 for Q-21, P13.18b to P13.20 for Q-26.
+  Waiting on the user: **Q-26**, **Q-27**, **Q-21**.

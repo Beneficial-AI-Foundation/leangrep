@@ -376,6 +376,77 @@ def halfAndIsMatchEqNofail : TestM Unit := do
     check s!"automata-meta/search_half_eq_nofail/covers {k}: {n}, at least {floor}" (n ≥ floor)
   checkEq "automata-meta/is_match_eq_nofail/comparisons" isMatchComps halfComps
 
+/-- The slot arrays of `Core.GoodSlots` that the checks of P13.31 use for `core`: none, one, the implicit ones, one
+more (when the regex has them), and all of the regex's, none of them set. -/
+def goodSlotSets (core : Core) : List (String × Array (Option Nat)) :=
+  let imp := core.nfa.groupInfo.implicitSlotLen
+  let full := core.groupInfo.slotLen
+  ([("none", #[]), ("one", Array.replicate 1 none), ("implicit", Array.replicate imp none),
+    ("implicit + 1", Array.replicate (imp + 1) none), ("all", Array.replicate full none)].filter
+      fun (_, a) => a.size ≤ full)
+
+/-- PLAN.md P13.31 (run first): the conclusion of `Core.searchSlots_eq_nofail` on the very functions, for the
+caches of `coreCases` and the slot arrays of `goodSlotSets`; and each field of `HypSlots` that has an executable
+form: `plain`, `no_match`, `span` (with its second conjunct) and `slots_independent`, on the branch of
+`searchSlots` each belongs to (`slots.size` against `implicitSlotLen`, then what `trySearch` says). -/
+def searchSlotsEqNofail : TestM Unit := do
+  let (cases, tries) := coreCases 0x13321332 150
+  let mut comps := 0
+  let mut plainN := 0
+  let mut errN := 0
+  let mut noneN := 0
+  let mut someN := 0
+  let mut diffs := 0
+  for cs in cases do
+    for (cn, c) in cs.caches do
+      for input in cs.inputs do
+        for (sn, slots) in goodSlotSets cs.core do
+          let ctx := s!"{cs.pats} on {repr cs.hay.data} {repr input.span}, cache {cn}, slots {sn}"
+          let (r, c1) := (cs.core.searchSlots input slots).run c
+          let (n, _) := (cs.core.searchSlotsNofail input slots).run c
+          comps := comps + 1
+          if r != n then
+            diffs := diffs + 1
+            fail "automata-meta/search_slots_eq_nofail" s!"{ctx}: searchSlots {repr r}, searchSlotsNofail {repr n}"
+          -- `slots_independent`
+          let (n1, _) := (cs.core.searchSlotsNofail input slots).run c1
+          let (n0, _) := (cs.core.searchSlotsNofail input slots).run cs.re.createCache
+          if n1 != n || n0 != n then
+            diffs := diffs + 1
+            fail "automata-meta/search_slots_eq_nofail/independent" ctx
+          if !cs.core.isCaptureSearchNeeded slots.size then
+            -- `plain`
+            plainN := plainN + 1
+            let want := match ((cs.core.searchNofail input).run c).1 with
+              | none => ((none : Option PatternID), slots)
+              | some m => (some m.pattern, Leangrep.RegexAutomata.Meta.copyMatchToSlots m slots)
+            if n != want then
+              diffs := diffs + 1
+              fail "automata-meta/search_slots_eq_nofail/plain" s!"{ctx}: PikeVM {repr n}, copied {repr want}"
+          else
+            match (Core.withHybrid (cs.h.trySearch input)).run c with
+            | (.error _, _) => errN := errN + 1
+            | (.ok none, _) =>
+              -- `no_match`
+              noneN := noneN + 1
+              if n != (none, slots) then
+                diffs := diffs + 1
+                fail "automata-meta/search_slots_eq_nofail/no_match" s!"{ctx}: PikeVM {repr n}"
+            | (.ok (some m), _) =>
+              -- `span`
+              someN := someN + 1
+              let input' := { input with span := ⟨m.start, m.end⟩, anchored := .pattern m.pattern }
+              let (n', _) := (cs.core.searchSlotsNofail input' slots).run c
+              if n' != n || n.1.isNone then
+                diffs := diffs + 1
+                fail "automata-meta/search_slots_eq_nofail/span" s!"{ctx}: on the span {repr n'}, on the whole {repr n}"
+  IO.println s!"  [searchSlots = searchSlotsNofail] {cases.size} cores of {tries} tries, {comps} comparisons: {plainN} without room for groups, and with room: {errN} where the lazy DFA gave up or quit, {noneN} where it found no match, {someN} where it found one"
+  checkEq "automata-meta/search_slots_eq_nofail/differences" diffs 0
+  for (k, n, floor) in [("cores", cases.size, 200), ("comparisons", comps, 5000), ("plain", plainN, 2000),
+      ("capture searches after a give-up", errN, 200), ("capture searches after no match", noneN, 100),
+      ("capture searches after a match", someN, 300)] do
+    check s!"automata-meta/search_slots_eq_nofail/covers {k}: {n}, at least {floor}" (n ≥ floor)
+
 def run : TestM Unit := do
   pikevmSyntax
   docs
@@ -383,6 +454,7 @@ def run : TestM Unit := do
   apiChecks
   searchEqNofail
   halfAndIsMatchEqNofail
+  searchSlotsEqNofail
   Tests.AutomataMetaHybrid.run
 
 end Tests.AutomataMeta

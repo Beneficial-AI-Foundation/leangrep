@@ -7923,7 +7923,7 @@ which P13.30 and P13.31 use.
   guard; `lake test -- automata-meta` passes with the line above; the four commands pass; nothing under `Leangrep/`
   changes (the binary's sha256 is unchanged).
 
-### P13.31 `[ ]` `searchSlots`: four outcomes, and the capture search on the match's span
+### P13.31 `[x]` `searchSlots`: four outcomes, and the capture search on the match's span
 - Depends on: P13.14 (`Hyp`, `Core.search_eq_nofail`, `coreCases`). Independent of P13.30, in the same files; run them in
   file order (the counts below assume P13.30 is done: `automata-meta` 663 before, 670 after; run first, they are 655 and
   662).
