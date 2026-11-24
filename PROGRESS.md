@@ -11756,3 +11756,70 @@ Cases more than 8% slower on the mean: ['tree_literal', 'one_dense', 'ml_dense_4
   `glob: 1295 passed, 0 failed, 0 skipped`; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`. Outputs: `build.txt`, `lake-test.txt`, `difftest.txt`, `lint.txt`.
 - PORT_MAP.md: lib.rs row updated. Stubs: none. Performance notes: the rest of the table is the run's noise (the machine was shared; load 4 to 7.5); `matchesCandidate` is called once per path by the ignore matcher with a few indices, so the sort is not on any hot path of the corpus.
 - Next: P13.56 (`GlobSet.matchesCandidate_spec`), if the coordinator accepts the gate.
+
+## Session 218, continued: P13.55 gate met on the coordinator's ABBA re-measurement (documents only)
+
+- **The ruling.** The coordinator accepted commit `9204184` and the swap stays. The first pair (load 4 to 7.5) was too noisy to decide, and rule 7's literal reading of round 1 for `one_miss` (+21.4% by one outlier batch) is superseded by a re-measurement of the whole suite under less load, which is what the user's condition ("as long as it doesn't mess with performance", A-28) asks.
+  **The gate is met on that re-measurement.** No change under `Leangrep/`, `LeangrepProofs/` or `Tests/` in this entry.
+- **The re-measurement** (made by the coordinator, ABBA order on a quieter machine): base, new, new, base, each `scripts/bench.sh -g -n 5 -t 300` over all 47 cases, files `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.55/abba/{1-base,2-new,3-new,4-base}.txt` with their `.uptime`; the runs pooled per binary (10 runs each) by `mean_table.py` (it now takes comma-separated files per side); the table is `abba/table-abba.md`.
+  Base and new are the binaries of the entry above (sha256 `c17cb318681e4d9d96918c5f726733b3ec33bb227666383470c07bab1d1e20f8` and `2ffda6f051baf47951cd95357f37b30eb5875aece53945df4eca9f919fdc2485`). Every case `ok` in all four runs. The four `uptime`s:
+  - `1-base`: `17:22:15 up 4 days, 20:50, 1 user, load average: 1,54, 2,28, 3,45`
+  - `2-new`: `17:23:26 up 4 days, 20:51, 1 user, load average: 1,89, 2,25, 3,35`
+  - `3-new`: `17:24:37 up 4 days, 20:52, 1 user, load average: 2,40, 2,32, 3,29`
+  - `4-base`: `17:25:48 up 4 days, 20:53, 1 user, load average: 1,67, 2,11, 3,15`
+- **Verdict:** no case more than 8% slower on the mean; `one_miss` 11.0 to 10.8 ms (-1.8%); the four walk cases, the only ones that call `matchesCandidate`, are -3.9% to -4.9% (`walk_ignore_suffix` -4.3%, `walk_many_roots` -4.7%); geometric means mergeSort ÷ qsort 0.984, mergeSort ÷ rg 3.55x, mergeSort ÷ grep-U 2.49x (31 cases).
+  The whole table (means of 10 runs per binary, ms; "qsort" = the base, "mergeSort" = the new binary):
+
+| case | rg | grep-U | grep-C | leangrep qsort | leangrep mergeSort | change | mergeSort ÷ rg | mergeSort ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| tree_files | 8.9 | – | – | 17.7 | 17.1 | -3.4% | 1.9x | – | ok |
+| tree_files_pipe | 8.9 | – | – | 17.5 | 17.6 | +0.6% | 2.0x | – | ok |
+| tree_literal | 14.4 | 18.1 | 17.1 | 41.8 | 40.7 | -2.6% | 2.8x | 2.3x | ok |
+| tree_literal_pipe | 14.8 | 17.9 | 17.1 | 40.8 | 39.3 | -3.7% | 2.6x | 2.2x | ok |
+| tree_literal_casei | 15.6 | 17.1 | 17.9 | 50.2 | 50.7 | +1.0% | 3.3x | 3.0x | ok |
+| tree_re_literal_suffix | 14.6 | 22.6 | 19.9 | 46.3 | 46.0 | -0.6% | 3.2x | 2.0x | ok |
+| tree_word | 14.6 | 17.8 | 17.7 | 41.9 | 42.0 | +0.2% | 2.9x | 2.4x | ok |
+| tree_unicode_greek | 36.4 | – | – | 75.6 | 75.7 | +0.1% | 2.1x | – | ok |
+| tree_unicode_word | 17.9 | 22.4 | 20.2 | 47.1 | 46.8 | -0.6% | 2.6x | 2.1x | ok |
+| tree_no_literal | 43.2 | 661 | 41.9 | 131 | 134 | +2.7% | 3.1x | 0.2x | ok |
+| tree_alternates | 15.4 | 23.5 | 23.1 | 50.4 | 49.9 | -1.0% | 3.2x | 2.1x | ok |
+| tree_alternates_casei | 18.6 | 30.1 | 31.9 | 72.6 | 72.4 | -0.3% | 3.9x | 2.4x | ok |
+| tree_type | 12.7 | 17.8 | 16.9 | 34.6 | 34.8 | +0.6% | 2.7x | 2.0x | ok |
+| one_literal | 6.1 | 8.4 | 8.2 | 11.2 | 10.9 | -2.7% | 1.8x | 1.3x | ok |
+| one_literal_casei | 7.3 | 8.0 | 8.9 | 20.6 | 20.4 | -1.0% | 2.8x | 2.5x | ok |
+| one_literal_word | 6.5 | 12.9 | 12.6 | 16.7 | 16.3 | -2.4% | 2.5x | 1.3x | ok |
+| one_alternate | 7.2 | 18.9 | 18.6 | 24.2 | 23.8 | -1.7% | 3.3x | 1.3x | ok |
+| one_surrounding_words | 11.3 | 29.9 | 15.4 | 29.2 | 28.3 | -3.1% | 2.5x | 0.9x | ok |
+| one_no_literal | 35.2 | 642 | 37.8 | 105 | 103 | -1.1% | 2.9x | 0.2x | ok |
+| one_dense | 8.4 | 20.0 | 20.3 | 34.6 | 34.7 | +0.3% | 4.1x | 1.7x | ok |
+| one_invert | 79.7 | 72.0 | 71.8 | 844 | 818 | -3.1% | 10.3x | 11.4x | ok |
+| one_every_line | 32.1 | 18.4 | 17.4 | 730 | 728 | -0.3% | 22.6x | 39.4x | ok |
+| one_only_matching | 11.8 | – | – | 50.6 | 50.8 | +0.4% | 4.3x | – | ok |
+| one_multiline | 12.2 | – | – | 21.7 | 21.6 | -0.5% | 1.8x | – | ok |
+| start_literal | 4.2 | 3.6 | 3.5 | 7.9 | 7.2 | -8.9% | 1.7x | 2.0x | ok |
+| start_unicode | 11.2 | 3.8 | 3.4 | 59.5 | 59.3 | -0.3% | 5.3x | 15.6x | ok |
+| start_unicode_casei | 11.1 | 4.0 | 3.5 | 60.4 | 59.5 | -1.5% | 5.4x | 15.1x | ok |
+| ml_dense_1m | 7.7 | – | – | 78.1 | 78.5 | +0.5% | 10.3x | – | ok |
+| ml_dense_4m | 15.3 | – | – | 284 | 288 | +1.2% | 18.7x | – | ok |
+| one_miss | 6.1 | 5.8 | 5.6 | 11.0 | 10.8 | -1.8% | 1.8x | 1.8x | ok |
+| out_invert_2m | 11.3 | 10.3 | 10.3 | 70.2 | 70.2 | +0.0% | 6.2x | 6.8x | ok |
+| out_invert_8m | 52.2 | 70.9 | 61.5 | 607 | 604 | -0.6% | 11.6x | 8.5x | ok |
+| json_invert_2m | 67.8 | – | – | 234 | 218 | -6.7% | 3.2x | – | ok |
+| json_invert_8m | 831 | – | – | 2247 | 2025 | -9.9% | 2.4x | – | ok |
+| one_only_matching_count | 13.3 | 22.4 | 11.2 | 22.7 | 22.3 | -1.8% | 1.7x | 1.0x | ok |
+| one_dense_captures | 10.4 | – | – | 165 | 162 | -1.7% | 15.6x | – | ok |
+| one_alternate_casei | 10.8 | 25.1 | 26.8 | 45.5 | 46.1 | +1.3% | 4.3x | 1.8x | ok |
+| one_needles_dense | 11.2 | – | – | 64.9 | 66.3 | +2.2% | 5.9x | – | ok |
+| one_needles_long | 13.8 | – | – | 89.5 | 90.5 | +1.1% | 6.6x | – | ok |
+| one_unicode_boundary | 148 | 494 | 33.0 | 651 | 649 | -0.3% | 4.4x | 1.3x | ok |
+| walk_many_roots | 9.2 | – | – | 19.1 | 18.2 | -4.7% | 2.0x | – | ok |
+| walk_ignore_rules | 24.6 | – | – | 45.2 | 43.0 | -4.9% | 1.8x | – | ok |
+| walk_ignore_strategies | 9.4 | – | – | 20.3 | 19.5 | -3.9% | 2.1x | – | ok |
+| walk_ignore_suffix | 9.8 | – | – | 20.8 | 19.9 | -4.3% | 2.0x | – | ok |
+| compile_words_100 | 5.7 | 4.0 | 3.6 | 8.3 | 7.9 | -4.8% | 1.4x | 2.0x | ok |
+| compile_words_1k | 8.2 | 5.1 | 4.3 | 23.5 | 23.4 | -0.4% | 2.9x | 4.6x | ok |
+| compile_words_10k | 15.6 | 10.8 | 10.2 | 105 | 105 | -0.7% | 6.7x | 9.7x | ok |
+
+  Means of [10] runs per binary, ms. 47 cases. Geometric means: mergeSort ÷ qsort 0.984 (47 cases); mergeSort ÷ rg 3.55x (47); mergeSort ÷ grep-U 2.49x (31 cases with a grep column).
+  Cases more than 8% slower on the mean: none.
+- Next: P13.56 (`GlobSet.matchesCandidate_spec`).

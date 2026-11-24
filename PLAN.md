@@ -9272,6 +9272,7 @@ Facts that shaped the tasks (session 203):
   by induction on the list with the invariant "`out` is `Pairwise (· < ·)`, its last element is the largest so far, and its members are the members of the prefix": the result has the same members and is `Pairwise (· < ·)`. (`Option` `BEq` on `Nat`:
   `beq_iff_eq`, `Option.some.injEq`.)
 - Done when: the two helper theorems (or what P13.56 needs from them) are proved with guards; `matchesCandidate` sorts with `mergeSort`; the four commands and the gate pass (record base and new sha256 and both tables).
+- Gate met on the coordinator's ABBA re-measurement (session 218, continued): no case over 8% on the mean of 10 runs; table in PROGRESS.md.
 
 ### P13.56 `[ ]` `GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once
 - Depends on: P13.52, P13.53, P13.54, P13.55 (Q-29 was answered yes, A-28; if P13.55's gate fails and option C is taken, this task is dropped with it).
