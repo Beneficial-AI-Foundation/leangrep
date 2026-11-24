@@ -49,6 +49,17 @@ The glob set's bookkeeping. Main theorem so far, in plain words:
   `foldl_matchesInto` (the fold is the concatenation), `dedup_aux` (the dedup of a `Pairwise (· ≤ ·)`
   list) and `matchesCandidate_facts` (both at once).
 
+* `GlobSet.matchesCandidate_spec` (P13.56), **the primary theorem of the glob half**: for a set `GlobSet.new`
+  built, a path with a file name (`HasName`), and `RegexAgrees` for the globs whose strategy runs a regex
+  (`UsesRegex`), `matchesCandidate` returns exactly the indices `i < globs.size` of the globs that match
+  (`GlobMatches`), ascending, each once. `strat_sound` (`→`: any strategy of the set, by its `K_hits_iff`)
+  and `strat_complete` (`←`: the glob's own strategy, its table non-empty by `fileAll_*`, in the set by
+  `new_strats_*`; a `.suffix suf true` glob that matches by `p = suf.drop 1` is found by the `literal`
+  strategy, otherwise by `suffix`) are the two halves; `map_isEmpty_false` and `arr_isEmpty_false` are
+  "a table with an entry is not empty".
+  What stays tested, not proved (A-25): `RegexAgrees` (the glob's regex decides `GlobMatches`); the
+  `hre` hypothesis is exactly that.
+
 The `ByteArray` instances `Std.HashMap`'s lemmas ask for (`LawfulBEq`, `LawfulHashable`) are in
 `LeangrepProofs/Basic.lean`.
 -/
@@ -2221,5 +2232,191 @@ theorem GlobSet.matchesCandidate_sorted (set : GlobSet) (c : Candidate) :
 /-- info: 'Leangrep.Globset.GlobSet.matchesCandidate_sorted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms GlobSet.matchesCandidate_sorted
+
+
+/-! ### P13.56: `GlobSet.matchesCandidate_spec` -/
+
+/-- A table (a map to arrays) with an entry under some key is not empty. -/
+theorem map_isEmpty_false {α : Type} (m : Std.HashMap ByteArray (Array α)) (k : ByteArray) (x : α)
+    (hx : x ∈ (m.getD k #[]).toList) : m.isEmpty = false := by
+  cases h : m.isEmpty
+  · rfl
+  · have hc := Std.HashMap.contains_of_isEmpty (a := k) h
+    rw [Std.HashMap.getD_eq_fallback_of_contains_eq_false hc] at hx
+    simp at hx
+
+theorem arr_isEmpty_false {α : Type} (a : Array α) (x : α) (hx : x ∈ a.toList) : a.isEmpty = false := by
+  cases a with
+  | mk l => cases l <;> simp_all [Array.isEmpty]
+
+/-- `→`: every index a strategy of the set returns is a glob that matches. -/
+theorem strat_sound (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false)
+    (hre : ∀ i, i < globs.size → UsesRegex (MatchStrategy.new globs[i]!) → RegexAgrees globs[i]!)
+    (p : ByteArray) (hp : HasName p) (s : Strategy) (hs : s ∈ set.strats.toList) (i : Nat)
+    (hi : i ∈ s.hits (Candidate.fromBytes p)) : i < globs.size ∧ GlobMatches globs[i]! p := by
+  cases s with
+  | literal m =>
+    have hm := (GlobSet.new_strats_literal globs set h hne).1 m hs
+    subst hm
+    obtain ⟨hj, ⟨lit, hl, hm⟩ | ⟨suf, hl, hp'⟩⟩ := (literal_hits_iff globs p i).mp hi
+    · exact ⟨hj, hm⟩
+    · exact ⟨hj, (suffix_spec _ suf true hl p).mpr (Or.inr ⟨rfl, hp'⟩)⟩
+  | basenameLiteral m =>
+    have hm := (GlobSet.new_strats_basenameLiteral globs set h hne).1 m hs
+    subst hm
+    obtain ⟨hj, -, hm⟩ := (basenameLiteral_hits_iff globs p hp i).mp hi
+    exact ⟨hj, hm⟩
+  | extension m =>
+    have hm := (GlobSet.new_strats_extension globs set h hne).1 m hs
+    subst hm
+    obtain ⟨hj, -, hm⟩ := (extension_hits_iff globs p hp i).mp hi
+    exact ⟨hj, hm⟩
+  | «prefix» lits rk =>
+    obtain ⟨hl, hrk⟩ := (GlobSet.new_strats_prefix globs set h hne).1 lits rk hs
+    subst hl
+    obtain ⟨hj, -, hm⟩ := (prefix_hits_iff globs rk hrk p i).mp hi
+    exact ⟨hj, hm⟩
+  | suffix lits rk =>
+    obtain ⟨hl, hrk⟩ := (GlobSet.new_strats_suffix globs set h hne).1 lits rk hs
+    subst hl
+    obtain ⟨hj, suf, comp, hl, hend⟩ := (suffix_hits_iff globs rk hrk p i).mp hi
+    exact ⟨hj, (suffix_spec _ suf comp hl p).mpr (Or.inl hend)⟩
+  | requiredExtension m =>
+    have hm := (GlobSet.new_strats_requiredExtension globs set h hne).1 m hs
+    obtain ⟨hj, -, hm⟩ := (requiredExtension_hits_iff globs m hm
+      (fun j hj ⟨ext, hn⟩ => hre j hj (by simp [UsesRegex, hn])) p hp i).mp hi
+    exact ⟨hj, hm⟩
+  | basenamePrefix lits rk =>
+    obtain ⟨hl, hrk⟩ := (GlobSet.new_strats_basenamePrefix globs set h hne).1 lits rk hs
+    subst hl
+    obtain ⟨hj, -, hm⟩ := (basenamePrefix_hits_iff globs rk hrk p i).mp hi
+    exact ⟨hj, hm⟩
+  | basenameSuffix lits rk =>
+    obtain ⟨hl, hrk⟩ := (GlobSet.new_strats_basenameSuffix globs set h hne).1 lits rk hs
+    subst hl
+    obtain ⟨hj, -, hm⟩ := (basenameSuffix_hits_iff globs rk hrk p i).mp hi
+    exact ⟨hj, hm⟩
+  | component cs rk =>
+    obtain ⟨hcs, hrk⟩ := (GlobSet.new_strats_component globs set h hne).1 cs rk hs
+    obtain ⟨hj, -, hm⟩ := (component_hits_iff globs cs rk hcs hrk
+      (fun j hj ⟨lit, hn⟩ => hre j hj (by simp [UsesRegex, hn])) p i).mp hi
+    exact ⟨hj, hm⟩
+  | regex rs =>
+    have hrs := (GlobSet.new_strats_regex globs set h hne).1 rs hs
+    obtain ⟨hj, -, hm⟩ := (regex_hits_iff globs rs hrs
+      (fun j hj hn => hre j hj (by simp [UsesRegex, hn])) p i).mp hi
+    exact ⟨hj, hm⟩
+
+/-- `←`: a glob that matches is returned by the strategy of its kind, which the set holds. -/
+theorem strat_complete (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hne : globs.isEmpty = false)
+    (hre : ∀ i, i < globs.size → UsesRegex (MatchStrategy.new globs[i]!) → RegexAgrees globs[i]!)
+    (p : ByteArray) (hp : HasName p) (i : Nat) (hi : i < globs.size) (hm : GlobMatches globs[i]! p) :
+    ∃ s ∈ set.strats.toList, i ∈ s.hits (Candidate.fromBytes p) := by
+  cases hn : MatchStrategy.new globs[i]! with
+  | literal lit =>
+    have hT : (fileAll globs).1.isEmpty = false := by
+      refine map_isEmpty_false _ p i ?_
+      rw [fileAll_lits]; exact (filedLiteral_literal globs i hi lit hn p).mpr hm
+    exact ⟨_, (GlobSet.new_strats_literal globs set h hne).2 hT,
+      (literal_hits_iff globs p i).mpr ⟨hi, Or.inl ⟨lit, hn, hm⟩⟩⟩
+  | basenameLiteral lit =>
+    have hT : (fileAll globs).2.1.isEmpty = false := by
+      refine map_isEmpty_false _ lit.toUTF8 i ?_
+      rw [fileAll_baseLits]; exact List.mem_filter.2 ⟨List.mem_range.2 hi, by simp only [hn]; simp⟩
+    exact ⟨_, (GlobSet.new_strats_basenameLiteral globs set h hne).2 hT,
+      (basenameLiteral_hits_iff globs p hp i).mpr ⟨hi, ⟨lit, hn⟩, hm⟩⟩
+  | extension ext =>
+    have hT : (fileAll globs).2.2.1.isEmpty = false := by
+      refine map_isEmpty_false _ ext.toUTF8 i ?_
+      rw [fileAll_exts]; exact List.mem_filter.2 ⟨List.mem_range.2 hi, by simp only [hn]; simp⟩
+    exact ⟨_, (GlobSet.new_strats_extension globs set h hne).2 hT,
+      (extension_hits_iff globs p hp i).mpr ⟨hi, ⟨ext, hn⟩, hm⟩⟩
+  | «prefix» pre =>
+    have hT : (fileAll globs).2.2.2.1.isEmpty = false := by
+      refine arr_isEmpty_false _ (pre.toUTF8, i) ?_
+      rw [fileAll_prefixes]; exact List.mem_filterMap.2 ⟨i, List.mem_range.2 hi, by simp only [hn]⟩
+    obtain ⟨rk, hrk⟩ := fileAll_prefixes_rk globs hT
+    exact ⟨_, (GlobSet.new_strats_prefix globs set h hne).2 rk hrk,
+      (prefix_hits_iff globs rk hrk p i).mpr ⟨hi, ⟨pre, hn⟩, hm⟩⟩
+  | suffix suf comp =>
+    have hT : (fileAll globs).2.2.2.2.1.isEmpty = false := by
+      refine arr_isEmpty_false _ (suf.toUTF8, i) ?_
+      rw [fileAll_suffixes]; exact List.mem_filterMap.2 ⟨i, List.mem_range.2 hi, by simp only [hn]⟩
+    obtain ⟨rk, hrk⟩ := fileAll_suffixes_rk globs hT
+    rcases (suffix_spec _ suf comp hn p).mp hm with h1 | ⟨hc, hp'⟩
+    · exact ⟨_, (GlobSet.new_strats_suffix globs set h hne).2 rk hrk,
+        (suffix_hits_iff globs rk hrk p i).mpr ⟨hi, suf, comp, hn, h1⟩⟩
+    · subst hc
+      have hT' : (fileAll globs).1.isEmpty = false := by
+        refine map_isEmpty_false _ p i ?_
+        rw [fileAll_lits]; exact (filedLiteral_suffix globs i hi suf hn p).mpr hp'
+      exact ⟨_, (GlobSet.new_strats_literal globs set h hne).2 hT',
+        (literal_hits_iff globs p i).mpr ⟨hi, Or.inr ⟨suf, hn, hp'⟩⟩⟩
+  | requiredExtension ext =>
+    have hT : (fileAll globs).2.2.2.2.2.1.isEmpty = false := by
+      refine map_isEmpty_false _ ext.toUTF8 (i, globs[i]!.regex) ?_
+      rw [fileAll_requiredExts]; exact List.mem_map.2 ⟨i, List.mem_filter.2 ⟨List.mem_range.2 hi, by simp only [hn]; simp⟩, rfl⟩
+    obtain ⟨m, hmem⟩ := (GlobSet.new_strats_requiredExtension globs set h hne).2 hT
+    exact ⟨_, hmem, (requiredExtension_hits_iff globs m
+      ((GlobSet.new_strats_requiredExtension globs set h hne).1 m hmem)
+      (fun j hj ⟨ext, hn⟩ => hre j hj (by simp [UsesRegex, hn])) p hp i).mpr ⟨hi, ⟨ext, hn⟩, hm⟩⟩
+  | basenamePrefix lit =>
+    have hT : (fileAll globs).2.2.2.2.2.2.1.isEmpty = false := by
+      refine arr_isEmpty_false _ (lit.toUTF8, i) ?_
+      rw [fileAll_basePrefixes]; exact List.mem_filterMap.2 ⟨i, List.mem_range.2 hi, by simp only [hn]⟩
+    obtain ⟨rk, hrk⟩ := fileAll_basePrefixes_rk globs hT
+    exact ⟨_, (GlobSet.new_strats_basenamePrefix globs set h hne).2 rk hrk,
+      (basenamePrefix_hits_iff globs rk hrk p i).mpr ⟨hi, ⟨lit, hn⟩, hm⟩⟩
+  | basenameSuffix lit =>
+    have hT : (fileAll globs).2.2.2.2.2.2.2.1.isEmpty = false := by
+      refine arr_isEmpty_false _ (lit.toUTF8, i) ?_
+      rw [fileAll_baseSuffixes]; exact List.mem_filterMap.2 ⟨i, List.mem_range.2 hi, by simp only [hn]⟩
+    obtain ⟨rk, hrk⟩ := fileAll_baseSuffixes_rk globs hT
+    exact ⟨_, (GlobSet.new_strats_basenameSuffix globs set h hne).2 rk hrk,
+      (basenameSuffix_hits_iff globs rk hrk p i).mpr ⟨hi, ⟨lit, hn⟩, hm⟩⟩
+  | component lit =>
+    have hT : (fileAll globs).2.2.2.2.2.2.2.2.1.isEmpty = false := by
+      refine arr_isEmpty_false _ (lit.toUTF8, i, globs[i]!.regex) ?_
+      rw [fileAll_components]; exact List.mem_filterMap.2 ⟨i, List.mem_range.2 hi, by simp only [hn]⟩
+    obtain ⟨rk, hrk⟩ := fileAll_components_rk globs hT
+    obtain ⟨cs, hcs⟩ := (GlobSet.new_strats_component globs set h hne).2 rk hrk
+    obtain ⟨hr, hrk'⟩ := (GlobSet.new_strats_component globs set h hne).1 cs rk hcs
+    exact ⟨_, hcs, (component_hits_iff globs cs rk hr hrk'
+      (fun j hj ⟨lit, hn⟩ => hre j hj (by simp [UsesRegex, hn])) p i).mpr ⟨hi, ⟨lit, hn⟩, hm⟩⟩
+  | regex =>
+    have hT : (fileAll globs).2.2.2.2.2.2.2.2.2.isEmpty = false := by
+      refine arr_isEmpty_false _ (i, globs[i]!.regex) ?_
+      rw [fileAll_regexes]; exact List.mem_filterMap.2 ⟨i, List.mem_range.2 hi, by simp only [hn]⟩
+    obtain ⟨rs, hrs⟩ := (GlobSet.new_strats_regex globs set h hne).2 hT
+    exact ⟨_, hrs, (regex_hits_iff globs rs ((GlobSet.new_strats_regex globs set h hne).1 rs hrs)
+      (fun j hj hn => hre j hj (by simp [UsesRegex, hn])) p i).mpr ⟨hi, hn, hm⟩⟩
+
+/-- **Primary.** A glob set returns exactly the indices of the globs that match, ascending, each
+once: given that the regex agrees for the globs a regex decides. -/
+theorem GlobSet.matchesCandidate_spec (globs : Array Glob) (set : GlobSet) (h : GlobSet.new globs = .ok set)
+    (hre : ∀ i, i < globs.size → UsesRegex (MatchStrategy.new globs[i]!) → RegexAgrees globs[i]!)
+    (p : ByteArray) (hp : HasName p) :
+    (∀ i, i ∈ (set.matchesCandidate (Candidate.fromBytes p)).toList ↔ i < globs.size ∧ GlobMatches globs[i]! p) ∧
+    (set.matchesCandidate (Candidate.fromBytes p)).toList.Pairwise (· < ·) := by
+  refine ⟨fun i => ?_, GlobSet.matchesCandidate_sorted _ _⟩
+  have hlen := GlobSet.new_len globs set h
+  cases hne : globs.isEmpty
+  · have hsz : globs.size ≠ 0 := by simpa [Array.isEmpty] using hne
+    have hse : set.isEmpty = false := by simp [GlobSet.isEmpty, hlen, hsz]
+    rw [GlobSet.matchesCandidate_mem _ _ hse]
+    constructor
+    · rintro ⟨s, hs, hi⟩
+      exact strat_sound globs set h hne hre p hp s hs i hi
+    · rintro ⟨hi, hm⟩
+      exact strat_complete globs set h hne hre p hp i hi hm
+  · have hsz : globs.size = 0 := by simpa [Array.isEmpty] using hne
+    have hse : set.isEmpty = true := by simp [GlobSet.isEmpty, hlen, hsz]
+    simp [GlobSet.matchesCandidate, hse, hsz]
+
+/-- info: 'Leangrep.Globset.GlobSet.matchesCandidate_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms GlobSet.matchesCandidate_spec
 
 end Leangrep.Globset
