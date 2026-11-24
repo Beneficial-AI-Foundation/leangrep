@@ -10391,6 +10391,9 @@ Out of this round by the user's word: a semantics for the NFA with the PikeVM pr
    produces a faster result"). Each task names its target cases. A port change that does not
    make at least one target case faster by more than 8% (best of five against the base, the same
    runs as rule 3) is undone, as P13.12b was dropped; its measurements go in PROGRESS.md.
+   **A task that its step's plan names as preparation** (a `partial def` made total, a port not
+   used yet, a theorem) can show no gain of its own: it has rule 3's gate alone, and its gain is
+   judged at the task that uses it. If that task is undone, the preparation goes with it (rule 5).
 5. **A step is a branch** (A-29; DECISIONS.md D-019 as amended). Each of P18.2 to P18.6 is built
    in its own git worktree on its own branch, cut from the committed `main`. A fresh worktree
    lacks two gitignored things: link `reference` to the main checkout's and copy its `.lake`
@@ -10487,8 +10490,9 @@ insertions below: every one said `ok`, and the grep cells were as shown.
    cases is in its PROGRESS.md entry, for comparison: a mean that differs from it by more than
    8% on a case over 20 ms is worth a second run before it is recorded.
 - Done when: `scripts/bench.sh -n 1 -t 300 one_count_ one_only_matching_dense one_words_` prints
-  seven case rows and each says `ok`; `scripts/bench.sh -n 1 -t 300 | grep -c ' ok$'` prints 54
-  and the script exits 0; `git status --porcelain` lists only `scripts/bench.sh`, `TESTING.md`,
+  seven case rows and each says `ok`; `scripts/bench.sh -n 1 -t 300 > <scratchpad>/all.txt; echo $?`
+  prints 0 and then `/usr/bin/grep -c ' ok$' <scratchpad>/all.txt` prints 54 (run so in session
+  220 on the scratch copy: 0 and 54); `git status --porcelain` lists only `scripts/bench.sh`, `TESTING.md`,
   `PLAN.md`, `PROGRESS.md` and `PORT_MAP.md`; `sha256sum .lake/build/bin/leangrep` after
   `lake build` is unchanged from before the session (no port change); PROGRESS.md holds the
   54-row table with both lines of geometric means; `lake build`, `lake test`,
@@ -10603,9 +10607,11 @@ Brief for the planning session (PR-20 candidate 4).
 - **`ByteSet.bits` is one 256-bit `Nat`** (`Leangrep/RegexAutomata/Util/Alphabet.lean`), a GMP
   number; Rust's is `BitSet([u128; 2])` (`regex-automata/src/util/alphabet.rs:749`).
   `ByteClassSet.setRange` is 26.5% inclusive of `start_unicode` (283 samples, 5 runs; session 128
-  had 25.8% of 1,080), and 20 `perf` runs show `__gmpz_*`, `lean_nat_big_lor`, `lean_nat_shiftl`,
-  `malloc` and `cfree` at about 15% flat together. Fixed words with a lemma that each operation
-  is the `Nat` one moves toward Rust.
+  had 25.8% of 1,080). The big-number work is this function's: 68 of the 283 samples are in or
+  under GMP and Lean's `Nat` big-number functions (`lean_nat_shiftl`, `lean_nat_big_lor`,
+  `__gmpz_*`, with the `malloc` and `free` they call), and 67 of the 68 are under `setRange`
+  (`jeprof --text --cum --focus='gmp|lean_nat_big|lean_nat_shiftl'` on the five profiles). Fixed
+  words with a lemma that each operation is the `Nat` one moves toward Rust.
 - **`Utf8Sequences.toArray`** is 18.4% inclusive (17.0% of 1,763 samples in session 159). PR-15
   named the change: a generator that builds no intermediate lists, proved equal to `toArray`. It
   must return the same array in the same order (the forward compiler reads the order:

@@ -1706,6 +1706,9 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     - **Answer 9 and answer 10 together** are Phase 18's rules 4 and 5: a task's port change that does not make a target case faster by more than
       the 8% noise is undone, and a step reaches `main` only as a whole and only if it is faster. So a prerequisite that gains nothing alone (a
       `partial def` made total, the Aho-Corasick port before it is used) is never on `main` without the speedup it serves. D-019 is amended for it.
+    - **Answers 7 and 10 on a preparation task** (rule 4's last sentences): answer 7's "a gain is required" cannot be asked of a task that only
+      prepares (totality, a port not used yet, a theorem), and answer 10 says such work rides with the speedup. So a task its step's plan names
+      as preparation has the not-slower gate alone, its gain is judged at the task that uses it, and it is undone with that task.
     - **Answer 4 reverses D-013 for Aho-Corasick** (amended there). Which automata are ported, and where the port is used, is for the user's plan
       of P18.6.
     - **Answer 11**: P18.1 is written in exact text and is the only task of the phase a session may take. P18.2 to P18.6 stand in PLAN.md as
@@ -2967,11 +2970,13 @@ ratios above 5: `one_every_line` 22.5, `ml_dense_4m` 18.5, `one_dense_captures` 
    no skip table and runs its byte-at-a-time rolling scan (89% of the 100-word search in `findFrom` and `checkBucket.go`, 151 samples), which
    is slower than the lazy DFA with no prefilter, the route the 1,000-word list takes. 10,000 words: 388 ms against 53, on the lazy DFA.
 4. **`ByteSet.bits` is a 256-bit `Nat`**, a GMP number, where Rust has two `u128`; `ByteClassSet.setRange` is 26.5% of `start_unicode` (283
-   samples; 25.8% of 1,080 in session 128). Start-up grows with the copies of a Unicode class: `\w` 9.7 ms (rg 6.9), `\w{5}` 20.6 (4.7),
+   samples; 25.8% of 1,080 in session 128), and 67 of the 68 samples in GMP and Lean's big-number functions are under it. Start-up grows with the copies of a Unicode class: `\w` 9.7 ms (rg 6.9), `\w{5}` 20.6 (4.7),
    `\w{25}` 56.7 (10.2). That fixed cost is inside every case with such a pattern (`one_no_literal` is 105 ms, `start_unicode` 59).
 5. **`one_unicode_boundary` is the PikeVM**: 666 ms, against 77 with ASCII boundaries (`(?-u:\b)\w{12}(?-u:\b)`, the same 10,851 lines; rg
    145 and 31). The lazy DFA quits on a non-ASCII byte under a Unicode `\b`, 222,922 of the file's lines hold one, and the PikeVM is 90.0% of
-   the case's 3,267 samples. rg takes the same route and its PikeVM is about five times faster.
+   the case's 3,267 samples. When rg's lazy DFA quits, its fallback is the one-pass DFA, then the bounded backtracker if the span is short
+   enough, then the PikeVM (`meta/strategy.rs:579`, `meta/wrappers.rs:180`); the port has only the PikeVM. Which of the three rg's time comes
+   from was not measured: the Unicode boundaries cost rg 114 ms and the port 589.
 6. **Two profile symbols are not what they say.** `_dl_mcount_wrapper@GLIBC_2.2.5` and `sem_trywait@GLIBC_2.2.5` in gperftools' reports are
    libc functions without an exported symbol (TESTING.md section 6 says so for `memcpy`); `perf` shows the same samples as addresses in
    `libc.so.6`. No share in this proposal is attributed to them. `perf record` ran in this session (TESTING.md section 6 says it could

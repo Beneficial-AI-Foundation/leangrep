@@ -12010,6 +12010,8 @@ session 218's (sha256 `2ffda6f051baf47951cd95357f37b30eb5875aece53945df4eca9f919
   The first 47 cases (those of every table before Phase 18): base ÷ base 1.000 (47 cases); base ÷ rg 3.61x (47); base ÷ grep-U 2.56x (31 cases with a grep column).
   Cases more than 8% slower on the mean: none.
 
+- **P18.1's text was run** on a scratch copy of `scripts/bench.sh` with its two insertions: the seven cases with `-g -n 5` (every row `ok`), and
+  its "done when" commands as printed (`-n 1 -t 300` of all cases to a file: exit 0, then `/usr/bin/grep -c ' ok$'`: 54).
 - **Evidence kept outside the repository** (evidence, not a dependency): `/home/semar/.cache/leangrep-baselines/phase18-plan/` holds the profile
   tops (`prof1.txt`, `adhoc_*.txt`), the timing scripts (`t.sh`, `t2.sh`, `prof.sh`), the 54-case run (`full54.txt`, `full54.uptime`, `table54.md`)
   and the scratch `bench.sh` with P18.1's insertions (`bench-p18.1.sh`). The gperftools profiles themselves are in `.lake/bench/prof/`.
