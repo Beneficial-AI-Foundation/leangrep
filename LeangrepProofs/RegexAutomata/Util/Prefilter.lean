@@ -33,7 +33,12 @@ range (run by the suite: 94,648 comparisons, 0 mismatches), and proves everythin
 naive search is the leftmost occurrence in the clamped range, from the `rfl` lemmas `go_succ` and `go_zero` and an
 induction on the loop), then the id is 0. No `hsz`.
 
-Main theorems: `Choice.find_memchr_exact`, `Choice.find_memchr2_exact`, `Choice.find_memchr3_exact`,
+P13.26 adds `Choice.find_exact`, the assembled theorem for every `Choice`: one `cases c` over the six constructor
+theorems. It takes `hsz : hay.size < USize.size` (used by `.memchr`, `.memchr2`, `.memchr3`) and `hTW` (the Two-Way
+hypothesis, for every finder `c` could hold, so vacuous unless `c = .memmem finder`); the other constructors use neither
+(DECISIONS.md PR-17, A-26).
+
+Main theorems: `Choice.find_exact` (assembled), `Choice.find_memchr_exact`, `Choice.find_memchr2_exact`, `Choice.find_memchr3_exact`,
 `Choice.find_byteSet_exact`, `Choice.find_rabinKarp_exact`, `Choice.find_memmem_exact` (relative to `hTW`).
 Helpers: `findNaive_eq_some_iff`, `findNaive_go_eq_some_iff`, `go_succ`, `go_zero`, `Choice.new_eq_memmem`, `Choice.new_eq_rabinKarp`, `Choice.find_rabinKarp_eq_some_iff`, `byteSetFind_eq_some_iff`, `Choice.new_eq_byteSet`, `Choice.new_eq_memchr`, `Choice.new_eq_memchr2`, `Choice.new_eq_memchr3` (what `Choice.new`
 returning that constructor says of the needles) and `occursIn_single` (`OccursIn` for a one-byte needle).
@@ -1072,7 +1077,7 @@ theorem Choice.new_eq_memmem (kind : MatchKind) (needles : Array ByteArray) (fin
     simp only [ByteArray.isEmpty, beq_eq_false_iff_ne] at this
     omega
 
-/-- `Choice.find_exact` (PLAN.md P13.13, not proved in general yet: P13.26) for the `.memmem` prefilter, which `Choice.new` builds
+/-- `Choice.find_exact` (PLAN.md P13.13; assembled in general by P13.26) for the `.memmem` prefilter, which `Choice.new` builds
 for one needle that no one-byte alternative took. As `find_memchr_exact`, `hb : c = .memmem finder` restricts the choice.
 `hTW` is the Two-Way hypothesis: `finder.find` is the naive search `findNaive`, for every haystack and range. It is not
 proved (PLAN.md "What the phase does not plan"); the suite `automata-prefilter` runs it (94,648 comparisons, 0 mismatches). -/
@@ -1115,5 +1120,30 @@ theorem Choice.find_memmem_exact (kind : MatchKind) (needles : Array ByteArray) 
 /-- info: 'Leangrep.RegexAutomata.Util.Choice.find_memmem_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Choice.find_memmem_exact
+
+theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+    (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
+    (hsz : hay.size < USize.size)
+    (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+      finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
+    c.find hay span = some sp ↔
+      ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+        sp.end = sp.start + needles[id]!.size ∧
+        (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+        (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by
+  cases c with
+  | memchr b => exact Choice.find_memchr_exact kind needles _ hc b rfl hay span sp hsz
+  | memchr2 b1 b2 => exact Choice.find_memchr2_exact kind needles _ hc b1 b2 rfl hay span sp hsz
+  | memchr3 b1 b2 b3 =>
+    exact Choice.find_memchr3_exact kind needles _ hc b1 b2 b3 rfl hay span sp hsz
+  | memmem finder =>
+    exact Choice.find_memmem_exact kind needles _ hc finder rfl (hTW finder rfl) hay span sp
+  | byteSet set => exact Choice.find_byteSet_exact kind needles _ hc set rfl hay span sp
+  | rabinKarp rk skip =>
+    exact Choice.find_rabinKarp_exact kind needles _ hc rk skip rfl hay span sp
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.find_exact
 
 end Leangrep.RegexAutomata.Util

@@ -11177,3 +11177,21 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Performance notes: "A new cache per `meta` search" says what this task changed and the new time (`walk_ignore_rules` 3,045 to 44 ms; the rest is start-up).
 - Stubs: none.
 - Next: P13.15 (the set's bookkeeping, now the part of `GlobSet` that is tested, not proved); P13.26 and P13.27; P13.33, then P13.34 and P13.40. Nothing waits for the user.
+
+## Session 201: P13.26 `Choice.find_exact`, the assembled theorem (Q-27 yes, option A: A-26)
+
+- Run first (rule 3): `lake test -- automata-prefilter` printed `automata-prefilter: 82342 passed, 0 failed, 0 skipped` and the seven `contracts/*` lines as
+  P13.26 quotes them (`memchr` 653,120, `memchr2` 641,600, `memchr3` 653,440, `memmem` 652,560 and the Two-Way line 94,648, `byteSet` 655,280, `rabinKarp` 657,280,
+  `rabinKarp-noskip` 169,760 `find_exact` comparisons), 0 mismatches in all.
+- Proved `Choice.find_exact` in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, as PLAN.md prints it (`hsz` and `hTW` included), after P13.25's theorem. The proof is
+  one `cases c` over the six constructor theorems (`find_memchr_exact`, `find_memchr2_exact`, `find_memchr3_exact`, `find_memmem_exact` with `hTW finder rfl`,
+  `find_byteSet_exact`, `find_rabinKarp_exact`; the task text says "five" but `Choice` has six constructors), each an `exact` with `rfl` for `hb`. It compiled on the
+  first try. Axiom guard: `depends on axioms: [propext, Classical.choice, Quot.sound]`. Module doc comment updated; the stale "not proved in general yet" in
+  `find_memmem_exact`'s doc comment now says P13.26 assembled it.
+- PLAN.md: P13.26 is `[x]`; P13.13's printed `find_exact` block is replaced by the proved statement, and the note "stays as written until the user answers" is removed
+  from P13.26 (P13.13's `find_sound_skip` untouched: P13.27).
+- Nothing under `Leangrep/` changed; the binary's sha256 is still `dd08805ef1eced0352534deb25910258116ed9af0de18fb2978eaad86477d67a`. No benchmark gate.
+- Checks: `lake build` "Build completed successfully (436 jobs)" (the one known `hj` warning); `lake test` 74 summary lines, summed **732,388 passed, 0 failed, 25,968 skipped**;
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- Stubs: none.
+- Next: P13.27 (`Choice.find_sound_skip`).

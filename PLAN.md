@@ -7292,9 +7292,13 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   def OccursIn (needle hay : ByteArray) (span : Span) (p : Nat) : Prop :=
     span.start ≤ p ∧ p + needle.size ≤ min span.end hay.size ∧ ∀ j, j < needle.size → hay[p + j]! = needle[j]!
 
-  /-- (a) Exact, for `Pre`: the span of the leftmost occurrence, and of the first needle there. -/
+  /-- (a) Exact, for `Pre`: the span of the leftmost occurrence, and of the first needle there.
+  (Session 201, P13.26: the statement below is the proved one, with `hsz` and `hTW`.) -/
   theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
-      (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span) :
+      (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
+      (hsz : hay.size < USize.size)
+      (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop) :
       c.find hay span = some sp ↔
         ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
           sp.end = sp.start + needles[id]!.size ∧
@@ -7514,7 +7518,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when: `Choice.find_memmem_exact` is proved as printed, with its axiom guard; the four commands pass; nothing
   under `Leangrep/` changes.
 
-### P13.26 `[ ]` `Choice.find_exact`: the assembled theorem (Q-27 answered yes, option A: A-26)
+### P13.26 `[x]` `Choice.find_exact`: the assembled theorem (Q-27 answered yes, option A: A-26)
 - Depends on: P13.13, P13.22, P13.23, P13.24, P13.25. The user's answer to Q-27 (DECISIONS.md PR-17) came in session 195:
   yes, option A, with `hTW` in the form printed here (for every haystack, `start` and `stop`). The statement below is
   PR-17's amended `find_exact`: P13.13's printed text plus the two hypotheses `hsz` and `hTW`.
@@ -7525,8 +7529,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   with `hsz` (true of every array) and `hTW` (run by `contracts/memmem`, 94,648 comparisons, 0 mismatches), 0
   mismatches in all, per constructor: `contracts/memchr`: `find_exact` 653,120 comparisons (1,788 with the right side true), 0 mismatches; `find_sound_skip` 2,333 comparisons (62,979 vacuous), 0 mismatches; `contracts/memchr2`: `find_exact` 641,600 comparisons (2,590 with the right side true), 0 mismatches; `find_sound_skip` 4,599 comparisons (123,721 vacuous), 0 mismatches; `contracts/memchr3`: `find_exact` 653,440 comparisons (3,230 with the right side true), 0 mismatches; `find_sound_skip` 7,079 comparisons (188,953 vacuous), 0 mismatches; `contracts/memmem`: `find_exact` 652,560 comparisons (888 with the right side true), 0 mismatches; `find_sound_skip` 1,236 comparisons (64,020 vacuous), 0 mismatches;
   `contracts/byteSet`: `find_exact` 655,280 comparisons (3,847 with the right side true), 0 mismatches; `find_sound_skip` 13,581 comparisons (353,411 vacuous), 0 mismatches; `contracts/rabinKarp`: `find_exact` 657,280 comparisons (1,744 with the right side true), 0 mismatches; `find_sound_skip` 3,485 comparisons (225,827 vacuous), 0 mismatches; `contracts/rabinKarp-noskip`: `find_exact` 169,760 comparisons (362 with the right side true), 0 mismatches; `find_sound_skip` 10,492 comparisons (1,136,084 vacuous), 0 mismatches.
-- Statement, exactly (same file, after P13.25's; it replaces P13.13's printed `find_exact`, whose text in this file stays
-  as written until this task is done; then edit P13.13's printed block to this one):
+- Statement, exactly (same file, after P13.25's; it replaced P13.13's printed `find_exact`, which now shows this text):
   ```lean
   theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
       (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
