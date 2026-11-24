@@ -11283,3 +11283,21 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - PORT_MAP.md: the `pathutil.rs` row. PLAN.md: P13.45 `[x]`.
 - Stubs: none. Performance notes: none new.
 - Next: P13.46 and P13.49 wait for a ruling on `Glob.ext` and `Glob.suffix` (the `==` guards, A-26); P13.47, P13.48, P13.50 to P13.54 need no answer; P13.55 and P13.56 wait for Q-29.
+
+## Session 205: P13.47 `requiredExt_spec`
+
+- **No port change** (nothing under `Leangrep/`); the binary is unchanged, sha256 `59c2b2f5aa8677015cfcdfb3e51e2f61c3c4f2f9fff963bb56d11e628de12b1a`. No benchmark gate. P13.46's port change (`Glob.ext`'s guards) was not made and `Glob.ext` and `Glob.suffix` are untouched.
+- **Run first (rule 3):** `lake test -- glob`: `glob: 1257 passed, 0 failed, 0 skipped` (before and after); its `requiredExt` claim (`!s || c.ext == ext.toUTF8`) is inside the 379,432 strategy claims. Nothing to add.
+- **Proofs** (`LeangrepProofs/Globset/Glob.lean`, after `basenameLiteral_spec`; the `-- BEGIN matchesB` block is untouched): `requiredExt_tokens` and `requiredExt_spec` as PLAN.md prints them (the doc comment of `requiredExt_spec` included), each with its guard
+  `[propext, Classical.choice, Quot.sound]`. Helpers: `reqLoop` (the `for` loop with `break` and early `return` as a recursion on the reversed tokens, accumulator `acc`), `forIn_reqLoop`, `reqLoop_spec` (induction on the list with the
+  accumulator generalized and `'.' ∉ acc`), `reqLoop_some` (the early `return` only ever returns `none`), `matches_run_suffix`, `toUTF8_ofList`, `litBytes_map_literal`, `dot_toUInt8`, `not_dot_enc`.
+  - `requiredExt_tokens`: `unfold Glob.requiredExt`, `split` on the case-insensitive guard, `simp only [← Array.forIn_toList, Array.toList_reverse]`, then `erw [forIn_reqLoop]` (`rw` fails: the loop sits under the `have` binders of the `do`);
+    the final `match` on `reqLoop ...` is read with `reqLoop_some` and `reqLoop_spec`.
+  - `requiredExt_spec`: `GlobMatches` is not the `**` disjunct (the tokens contain `.literal '.'`), so `Matches` of `pre ++ run`; `matches_run_suffix` (a new lemma, induction on the `Matches` derivation with `pre` generalized; the `pre = []` cases use
+    `matches_run_append`) gives `p = w' ++ E`; `lastComponent_split` and `su_aux` put `E` (no `/`) inside the last component; `rfindByteBefore_eq_some` finds the last `.` at the start of `E` (no `.` in `rest`: `not_dot_enc`), so `fileNameExt` is `E`.
+  - Compiled with no statement change; no rule 2 case.
+- **Checks** (tree `5505f65` plus `LeangrepProofs/Globset/Glob.lean`, `PLAN.md`, `PROGRESS.md`): `lake build` "Build completed successfully (438 jobs)" (the one known `hj` warning in RabinKarp); `lake test` 74 summary lines, summed
+  **732,395 passed, 0 failed, 25,968 skipped** (the same as before); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- PORT_MAP.md: not edited (the dispatch lists only the proof module, PLAN.md and PROGRESS.md as permitted; no port row changes). PLAN.md: P13.47 `[x]` with a "Done in session 205" note.
+- Stubs: none. Performance notes: none.
+- Next: P13.48 (needs no answer), P13.50 to P13.54; P13.46 and P13.49 wait for the `==` ruling (P13.46 may lift step (3) out of `requiredExt_spec`); P13.55 and P13.56 wait for Q-29.

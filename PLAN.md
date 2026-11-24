@@ -8855,7 +8855,7 @@ Facts that shaped the tasks (session 203):
   (`ext` is not empty); else `fileName_eq`.
 - Done when: `Glob.ext` has the `matches` guards; `ext_spec` is proved as printed, with its axiom guard; the four commands and the gate pass. May split (rule 4): `ext_tokens` and the port change first.
 
-### P13.47 `[ ]` `requiredExt_spec`: a loop with `break` and an early `return`
+### P13.47 `[x]` `requiredExt_spec`: a loop with `break` and an early `return`
 - Depends on: P13.45.
 - The strategy `requiredExtension ext` files a glob under `ext` and runs its regex only on a path of that extension; the claim is only the necessary direction, and the regex stays a tested hypothesis
   (P13.54). `Glob.requiredExt` reads the tokens from the end with a `for` loop that `break`s at the first `.` and `return`s `none` at a `/` or a token that is not a literal: a loop that does not reduce to a
@@ -8881,6 +8881,11 @@ Facts that shaped the tasks (session 203):
   `req (_ :: _) _ = none`), show the loop is `req`, and prove `req_spec` by induction. (2) `GlobMatches g p`: `g.tokens ≠ #[.recursivePrefix]` (the last token is `.`), so `Matches (pre ++ lits)`;
   the literals match a suffix of `p` (`matches_run_append_of`, P13.18b, reads a run at the end). (3) as P13.46's steps (3) and (4).
 - Done when: `requiredExt_spec` is proved as printed, with its axiom guard; the four commands pass. May split: `requiredExt_tokens` first.
+- Done in session 205 (one session, no split, no port change). `requiredExt_tokens` and `requiredExt_spec` are in `LeangrepProofs/Globset/Glob.lean` as printed (guards: `[propext, Classical.choice, Quot.sound]`).
+  Added helpers: `reqLoop` (the loop's functional form, as suggested), `forIn_reqLoop` (the `forIn` over a list is `reqLoop`; `erw`, because a `rw` does not see the loop through the `have` binders), `reqLoop_spec`, `reqLoop_some`,
+  `matches_run_suffix` (a run of literals at the end of the tokens consumes the last bytes of the match: induction on the `Matches` derivation, the converse of `matches_run_append`'s head case), `toUTF8_ofList`,
+  `litBytes_map_literal`, `dot_toUInt8`, `not_dot_enc`. P13.46's step (3), the extension of a path that ends with `.` ++ `rest` (no `.`, no `/` in `rest`), is inside `requiredExt_spec` (via `lastComponent_split`, `rfindByteBefore_eq_some`
+  and `fileNameExt`), not a separate lemma: P13.46 may lift it out.
 
 ### P13.48 `[ ]` `prefix_spec` and `prefix_ne_empty`: keyed on the strategy
 - Depends on: P13.17 (`literal_spec`, `literalString_eq`), P13.19 (`startsWith_iff`).

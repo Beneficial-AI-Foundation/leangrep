@@ -1236,4 +1236,342 @@ theorem basenameLiteral_spec (g : Glob) (lit : String) (h : g.basenameLiteral = 
 #guard_msgs in
 #print axioms basenameLiteral_spec
 
+
+/-! ### P13.47: `Glob.requiredExt` -/
+
+/-- `Glob.requiredExt`'s loop in functional form: the result of the `for` over the reversed tokens,
+for the accumulator `acc` (the first part is `some none` for the early `return none`, `none` for the
+`break` or the end of the loop). -/
+def reqLoop : List Token → Array Char → Option (Option String) × Array Char
+  | [], acc => (none, acc)
+  | t :: ts, acc => match t with
+    | .literal '/' => (some none, acc)
+    | .literal c => if c == '.' then (none, acc.push c) else reqLoop ts (acc.push c)
+    | _ => (some none, acc)
+
+theorem forIn_reqLoop (l : List Token) (acc : Array Char) :
+    (forIn (m := Id) l ((none : Option (Option String)), acc) fun t s =>
+        match t with
+        | Token.literal '/' => pure (ForInStep.done (some none, s.snd))
+        | Token.literal c =>
+          if (c == '.') = true then pure (ForInStep.done (none, s.snd.push c))
+          else pure (ForInStep.yield (none, s.snd.push c))
+        | _ => pure (ForInStep.done (some none, s.snd))) = pure (reqLoop l acc) := by
+  induction l generalizing acc with
+  | nil => rfl
+  | cons t ts ih =>
+    cases t with
+    | literal c =>
+      by_cases h1 : c = '/'
+      · subst h1; simp [reqLoop]
+      · by_cases h2 : c = '.'
+        · subst h2; simp [reqLoop]
+        · simpa [reqLoop, h1, h2] using ih (acc.push c)
+    | _ => simp [reqLoop]
+
+theorem reqLoop_spec : ∀ (l : List Token) (acc : Array Char), '.' ∉ acc.toList →
+    (reqLoop l acc).1 = none → (reqLoop l acc).2.back? = some '.' →
+    ∃ (q : List Token) (rest : List Char), l = (rest.map Token.literal).reverse ++ .literal '.' :: q ∧
+      '.' ∉ rest ∧ '/' ∉ rest ∧ (reqLoop l acc).2.toList = acc.toList ++ rest.reverse ++ ['.']
+  | [], acc, hacc, h1, h2 => by
+    exfalso
+    simp only [reqLoop] at h2
+    exact hacc (by simpa using Array.mem_of_back? h2)
+  | t :: ts, acc, hacc, h1, h2 => by
+    cases t with
+    | literal c =>
+      by_cases hs : c = '/'
+      · subst hs; simp [reqLoop] at h1
+      · by_cases hd : c = '.'
+        · subst hd
+          refine ⟨ts, [], by simp, by simp, by simp, ?_⟩
+          simp [reqLoop]
+        · have hb : (c == '.') = false := by simpa using hd
+          simp only [reqLoop, hb, Bool.false_eq_true, ite_false] at h1 h2 ⊢
+          obtain ⟨q, rest, hl, h3, h4, h5⟩ := reqLoop_spec ts (acc.push c)
+            (by simp [hacc, Ne.symm hd]) h1 h2
+          refine ⟨q, rest ++ [c], ?_, ?_, ?_, ?_⟩
+          · rw [hl]; simp
+          · simp [h3, Ne.symm hd]
+          · simp [h4, Ne.symm hs]
+          · rw [h5]; simp
+    | _ => simp [reqLoop] at h1
+
+theorem reqLoop_some : ∀ (l : List Token) (acc : Array Char) (r : Option String),
+    (reqLoop l acc).1 = some r → r = none
+  | [], acc, r, h => by simp [reqLoop] at h
+  | t :: ts, acc, r, h => by
+    cases t with
+    | literal c =>
+      by_cases hs : c = '/'
+      · subst hs; simpa [reqLoop] using h.symm
+      · by_cases hd : c = '.'
+        · subst hd; simp [reqLoop] at h
+        · have hb : (c == '.') = false := by simpa using hd
+          simp only [reqLoop, hb, Bool.false_eq_true, ite_false] at h
+          exact reqLoop_some ts _ r h
+    | _ => simpa [reqLoop] using h.symm
+
+theorem requiredExt_tokens (g : Glob) (ext : String) (h : g.requiredExt = some ext) :
+    g.opts.caseInsensitive = false ∧ ∃ (pre : List Token) (rest : List Char),
+      g.tokens.toList = pre ++ .literal '.' :: rest.map Token.literal ∧
+      '.' ∉ rest ∧ '/' ∉ rest ∧ ext = String.ofList ('.' :: rest) := by
+  unfold Glob.requiredExt at h
+  split at h
+  · simp at h
+  · rename_i hci
+    refine ⟨by simpa using hci, ?_⟩
+    simp only [← Array.forIn_toList, Array.toList_reverse ] at h
+    erw [forIn_reqLoop] at h
+    have hr := reqLoop_spec g.tokens.toList.reverse #[] (by simp)
+    have hs := reqLoop_some g.tokens.toList.reverse #[]
+    generalize reqLoop g.tokens.toList.reverse #[] = r at h hr hs
+    obtain ⟨o, acc⟩ := r
+    simp only [Id.run, pure, bind] at h hr
+    cases o with
+    | some r' => simp at hs; simp [hs] at h
+    | none =>
+      by_cases hb : acc.back? = some '.'
+      · obtain ⟨q, rest, hl, h3, h4, h5⟩ := hr rfl hb
+        simp [hb] at h
+        refine ⟨q.reverse, rest, ?_, h3, h4, ?_⟩
+        · have := congrArg List.reverse hl
+          simpa using this
+        · rw [← h]
+          have : acc.toList = rest.reverse ++ ['.'] := by simpa using h5
+          simp [this]
+      · simp [hb] at h
+
+/-- A run of literals at the end of a token list consumes the last bytes of the match. -/
+theorem matches_run_suffix (o : GlobOptions) (ho : o.caseInsensitive = false) (run : List Token)
+    (lit : List UInt8) (hl : litBytes run = some lit) :
+    ∀ (ts : List Token) (w : List UInt8), Matches o ts w → ∀ pre, ts = pre ++ run →
+      ∃ w', w = w' ++ lit := by
+  intro ts w hm
+  induction hm with
+  | nil =>
+    intro pre hp
+    have := (List.append_eq_nil_iff.mp hp.symm).2
+    subst this
+    simp only [litBytes, Option.some.injEq] at hl
+    exact ⟨[], by simp [← hl]⟩
+  | literal c w r ts h1 h2 ih =>
+    intro pre hp
+    cases pre with
+    | nil =>
+      simp only [List.nil_append] at hp
+      have hm' : Matches o (run ++ []) (w ++ r) := by
+        rw [List.append_nil, ← hp]; exact .literal c w r ts h1 h2
+      obtain ⟨r', hr', hm0⟩ := matches_run_append o ho run [] lit hl _ hm'
+      have := (matches_nil_iff o r').mp hm0
+      subst this
+      exact ⟨[], by simpa using hr'⟩
+    | cons x pre' =>
+      simp only [List.cons_append, List.cons.injEq] at hp
+      obtain ⟨r', hr'⟩ := ih pre' hp.2
+      exact ⟨w ++ r', by rw [hr', List.append_assoc]⟩
+  | any b r ts h1 h2 ih =>
+    intro pre hp
+    cases pre with
+    | nil => simp only [List.nil_append] at hp; subst hp; simp [litBytes] at hl
+    | cons x pre' =>
+      simp only [List.cons_append, List.cons.injEq] at hp
+      obtain ⟨r', hr'⟩ := ih pre' hp.2
+      exact ⟨b :: r', by rw [hr']; rfl⟩
+  | zeroOrMore w r ts h1 h2 ih =>
+    intro pre hp
+    cases pre with
+    | nil => simp only [List.nil_append] at hp; subst hp; simp [litBytes] at hl
+    | cons x pre' =>
+      simp only [List.cons_append, List.cons.injEq] at hp
+      obtain ⟨r', hr'⟩ := ih pre' hp.2
+      exact ⟨w ++ r', by rw [hr', List.append_assoc]⟩
+  | recursivePrefix w r ts h1 h2 ih =>
+    intro pre hp
+    cases pre with
+    | nil => simp only [List.nil_append] at hp; subst hp; simp [litBytes] at hl
+    | cons x pre' =>
+      simp only [List.cons_append, List.cons.injEq] at hp
+      obtain ⟨r', hr'⟩ := ih pre' hp.2
+      exact ⟨w ++ r', by rw [hr', List.append_assoc]⟩
+  | recursiveSuffix w r ts h1 ih =>
+    intro pre hp
+    cases pre with
+    | nil => simp only [List.nil_append] at hp; subst hp; simp [litBytes] at hl
+    | cons x pre' =>
+      simp only [List.cons_append, List.cons.injEq] at hp
+      obtain ⟨r', hr'⟩ := ih pre' hp.2
+      exact ⟨47 :: w ++ r', by rw [hr']; simp⟩
+  | recursiveZeroOrMoreOne r ts h1 ih =>
+    intro pre hp
+    cases pre with
+    | nil => simp only [List.nil_append] at hp; subst hp; simp [litBytes] at hl
+    | cons x pre' =>
+      simp only [List.cons_append, List.cons.injEq] at hp
+      obtain ⟨r', hr'⟩ := ih pre' hp.2
+      exact ⟨47 :: r', by rw [hr']; rfl⟩
+  | recursiveZeroOrMore w r ts h1 ih =>
+    intro pre hp
+    cases pre with
+    | nil => simp only [List.nil_append] at hp; subst hp; simp [litBytes] at hl
+    | cons x pre' =>
+      simp only [List.cons_append, List.cons.injEq] at hp
+      obtain ⟨r', hr'⟩ := ih pre' hp.2
+      exact ⟨47 :: w ++ 47 :: r', by rw [hr']; simp⟩
+  | cls negated ranges b r ts h1 h2 ih =>
+    intro pre hp
+    cases pre with
+    | nil => simp only [List.nil_append] at hp; subst hp; simp [litBytes] at hl
+    | cons x pre' =>
+      simp only [List.cons_append, List.cons.injEq] at hp
+      obtain ⟨r', hr'⟩ := ih pre' hp.2
+      exact ⟨b :: r', by rw [hr']; rfl⟩
+  | alts alts b w ts h1 h2 h3 ih =>
+    intro pre hp
+    cases pre with
+    | nil => simp only [List.nil_append] at hp; subst hp; simp [litBytes] at hl
+    | cons x pre' =>
+      simp only [List.cons_append, List.cons.injEq] at hp
+      exact ih (b.toList ++ pre') (by rw [hp.2, List.append_assoc])
+  | altsNone alts w ts h1 h2 ih =>
+    intro pre hp
+    cases pre with
+    | nil => simp only [List.nil_append] at hp; subst hp; simp [litBytes] at hl
+    | cons x pre' =>
+      simp only [List.cons_append, List.cons.injEq] at hp
+      exact ih pre' hp.2
+
+theorem toUTF8_ofList (l : List Char) :
+    (String.ofList l).toUTF8.data.toList = l.flatMap String.utf8EncodeChar := by
+  simp [String.toUTF8, String.toByteArray_ofList, List.utf8Encode]
+
+theorem litBytes_map_literal (l : List Char) :
+    litBytes (l.map Token.literal) = some (l.flatMap String.utf8EncodeChar) := by
+  induction l with
+  | nil => rfl
+  | cons c l ih => simp [litBytes, ih]
+
+/-- No byte of the encoding of a character other than `.` is the byte `.`. -/
+theorem not_dot_enc (c : Char) (hc : c ≠ '.') : (46 : UInt8) ∉ String.utf8EncodeChar c := by
+  have ofNat_eq_47 (n : Nat) (h : (46 : UInt8) = UInt8.ofNat n) : n % 256 = 46 := by
+    have := congrArg UInt8.toNat h
+    rw [UInt8.toNat_ofNat] at this
+    simpa using this.symm
+  intro hmem
+  apply hc
+  have hlt := c.val.toNat_lt
+  have hv : c.val.toNat = 46 := by
+    unfold String.utf8EncodeChar at hmem
+    dsimp only at hmem
+    split at hmem
+    · have := ofNat_eq_47 _ (List.mem_singleton.mp hmem)
+      omega
+    · split at hmem
+      · rcases List.mem_cons.mp hmem with h | h
+        · have := ofNat_eq_47 _ h; omega
+        · have := ofNat_eq_47 _ (List.mem_singleton.mp h); omega
+      · split at hmem
+        · rcases List.mem_cons.mp hmem with h | h
+          · have := ofNat_eq_47 _ h; omega
+          · rcases List.mem_cons.mp h with h | h
+            · have := ofNat_eq_47 _ h; omega
+            · have := ofNat_eq_47 _ (List.mem_singleton.mp h); omega
+        · rcases List.mem_cons.mp hmem with h | h
+          · have := ofNat_eq_47 _ h; omega
+          · rcases List.mem_cons.mp h with h | h
+            · have := ofNat_eq_47 _ h; omega
+            · rcases List.mem_cons.mp h with h | h
+              · have := ofNat_eq_47 _ h; omega
+              · have := ofNat_eq_47 _ (List.mem_singleton.mp h); omega
+  exact Char.ext (UInt32.toNat_inj.mp (by simpa using hv))
+
+
+/-- The byte `.` is 46. -/
+theorem dot_toUInt8 : '.'.toUInt8 = 46 := by decide
+
+/-- Necessary only: the strategy still runs the glob's regex. -/
+theorem requiredExt_spec (g : Glob) (ext : String) (h : g.requiredExt = some ext) (p : ByteArray)
+    (hp : HasName p) : GlobMatches g p → (Candidate.fromBytes p).ext = ext.toUTF8 := by
+  intro hm
+  obtain ⟨hci, pre, rest, htok, hd, hs, hext⟩ := requiredExt_tokens g ext h
+  have hmem : Token.literal '.' ∈ g.tokens.toList := by rw [htok]; simp
+  have hm' : Matches g.opts g.tokens.toList p.data.toList := by
+    rcases hm with he | hm
+    · rw [he] at hmem; simp at hmem
+    · exact hm
+  have hF47 : (47 : UInt8) ∉ rest.flatMap String.utf8EncodeChar := by
+    simp only [List.mem_flatMap, not_exists, not_and]
+    intro c hc
+    exact not_sep_enc c (fun e => hs (e ▸ hc))
+  have hF46 : (46 : UInt8) ∉ rest.flatMap String.utf8EncodeChar := by
+    simp only [List.mem_flatMap, not_exists, not_and]
+    intro c hc
+    exact not_dot_enc c (fun e => hd (e ▸ hc))
+  have hdot : String.utf8EncodeChar '.' = [46] := by decide
+  have hE : ext.toUTF8.data.toList = 46 :: rest.flatMap String.utf8EncodeChar := by
+    rw [hext, toUTF8_ofList]; simp [hdot]
+  have hlit : litBytes (.literal '.' :: rest.map Token.literal) =
+      some (46 :: rest.flatMap String.utf8EncodeChar) := by
+    simp [litBytes, litBytes_map_literal, hdot]
+  obtain ⟨w', hw'⟩ := matches_run_suffix g.opts hci _ _ hlit _ _ hm' pre htok
+  generalize rest.flatMap String.utf8EncodeChar = F at *
+  rw [ext_eq, basename_of_hasName p hp]
+  obtain ⟨pre0, hp0, hpre0, h47⟩ := lastComponent_split p
+  generalize hcdef : Pathutil.lastComponent p = c at *
+  have hsuf : ∃ a', c.data.toList = a' ++ 46 :: F := by
+    rcases List.append_eq_append_iff.mp (hp0.symm.trans hw') with ⟨a', -, hc⟩ | ⟨c', hp1, hE⟩
+    · exact ⟨a', hc⟩
+    · by_cases hc' : c' = []
+      · subst hc'; exact ⟨[], by simpa using hE.symm⟩
+      · exfalso
+        have hne : pre0 ≠ [] := by rw [hp1]; simp [hc']
+        have hl : pre0.getLast? = some 47 := hpre0.resolve_left hne
+        rw [hp1] at hl
+        have h1 := su_aux w' c' hc' 47 hl
+        have h2 : (47 : UInt8) ∈ 46 :: F := by rw [hE]; exact List.mem_append_left _ h1
+        rcases List.mem_cons.mp h2 with h3 | h3
+        · exact absurd h3 (by decide)
+        · exact hF47 h3
+  obtain ⟨a', hc⟩ := hsuf
+  have hsz : c.size = a'.length + (F.length + 1) := by
+    have := congrArg List.length hc
+    simp at this; omega
+  have hbang : ∀ j (hj : j < c.size), c[j]! = c.data.toList[j]'(by simpa using hj) := by
+    intro j hj
+    rw [getElem!_pos c j hj]
+    simp [ByteArray.getElem_eq_getElem_data]
+  have hdrop : c.data.toList.drop (a'.length + 1) = F := by rw [hc]; simp
+  have hfind : Pathutil.rfindByte c '.'.toUInt8 = some a'.length := by
+    unfold Pathutil.rfindByte
+    rw [dot_toUInt8, rfindByteBefore_eq_some]
+    refine ⟨by omega, ?_, fun j hj hj' => ?_⟩
+    · rw [hbang _ (by omega)]
+      simp [hc]
+    · rw [hbang j hj']
+      intro hb
+      apply hF46
+      have hmem : c.data.toList[j]'(by simpa using hj') ∈ c.data.toList.drop (a'.length + 1) := by
+        rw [List.mem_iff_getElem]
+        refine ⟨j - (a'.length + 1), by simp; omega, ?_⟩
+        rw [List.getElem_drop]
+        congr 1; omega
+      rw [hdrop] at hmem
+      rw [← hb]; exact hmem
+  have hce : c.isEmpty = false := by
+    simp [ByteArray.isEmpty, hsz]
+  unfold Pathutil.fileNameExt
+  rw [hce, hfind]
+  simp only [Bool.false_eq_true, ite_false, Option.map_some, Option.getD_some]
+  refine ByteArray.ext (Array.toList_inj.mp ?_)
+  rw [extract_toList, hE, ← hdrop, hc]
+  simp
+
+/-- info: 'Leangrep.Globset.requiredExt_tokens' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms requiredExt_tokens
+
+/-- info: 'Leangrep.Globset.requiredExt_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms requiredExt_spec
+
 end Leangrep.Globset
