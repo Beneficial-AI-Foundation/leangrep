@@ -17,6 +17,8 @@ Deliberate differences from Rust:
   `prefix`, `suffix`, `basename_tokens`, `basename_literal`) serve `GlobSet`'s strategies
   (P12.10a, D-013). `GlobStrategic` is `#[cfg(test)]` in Rust and is not ported:
   `GlobMatcher` always matches with the glob's regex.
+- `Glob.basenamePrefix`, `Glob.basenameSuffix` and `Glob.componentLiteral` are not in `glob.rs`
+  (DECISIONS.md A-25, PLAN.md P13.18); nothing calls them yet.
 - `newRegex` builds the regex with `hybrid := false` (P17.5): Rust's globset has the lazy DFA,
   with its cache in the regex's pool; here each search of a path makes a new cache, and the
   lazy DFA determinizing from scratch for every path took `walk_ignore_rules` from 3.0 s to
@@ -383,6 +385,34 @@ def Glob.basenameTokens (g : Glob) : Option (Array Token) := do
 /-- `Glob::basename_literal`: `**/{literal}` with no separator in the literal. -/
 def Glob.basenameLiteral (g : Glob) : Option String := do
   literalString (← g.basenameTokens)
+
+/-- Not Rust's (PLAN.md P13.18, DECISIONS.md A-25): `**/lit*` whose `*` cannot cross a `/`. The
+glob matches a path exactly when the text after the path's last `/` starts with `lit`. -/
+def Glob.basenamePrefix (g : Glob) : Option String := do
+  let rest ← g.basenameTokens
+  guard (rest.back? == some .zeroOrMore)
+  let lit ← literalString rest.pop
+  if lit.isEmpty then none else some lit
+
+/-- Not Rust's: `**/*lit` whose `*` cannot cross a `/`. The glob matches a path exactly when the
+text after the path's last `/` ends with `lit`. -/
+def Glob.basenameSuffix (g : Glob) : Option String := do
+  let rest ← g.basenameTokens
+  guard (rest[0]? == some .zeroOrMore)
+  let lit ← literalString (rest.extract 1 rest.size)
+  if lit.isEmpty then none else some lit
+
+/-- Not Rust's: `**/lit…`, the run of literals after the `**/`. A path that matches has `lit` at
+the start of one of its components; this is necessary, not sufficient. -/
+def Glob.componentLiteral (g : Glob) : Option String := do
+  guard !g.opts.caseInsensitive
+  guard (g.tokens[0]? == some .recursivePrefix)
+  let run := (g.tokens.extract 1 g.tokens.size).takeWhile fun t =>
+    match t with
+    | .literal _ => true
+    | _ => false
+  let lit ← literalString run
+  if lit.isEmpty then none else some lit
 
 /-- `MatchStrategy`: how a glob can be matched without its regex. -/
 inductive MatchStrategy where

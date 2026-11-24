@@ -661,6 +661,84 @@ def semanticsTests : TestM Unit := do
     (stratN ≥ 100000 && stratBad == 0)
   IO.println s!"glob: semantics: {golden} golden, {regexN} regex, {stratN} strategy claims; on paths ending in `..`: {dotdotBad} of {dotdotN} claims differ (Rust's own gap)"
 
+/-- P13.18: the three extractors that are not Rust's (`basenamePrefix`, `basenameSuffix`,
+`componentLiteral`) and `Pathutil.lastComponent`: examples, then each extractor's claim against
+`matchesB` on the grid of `semanticsTests`' paths, those ending in `..` included (unlike
+`fileName`, `lastComponent` gives a last component `..` as it is). -/
+def extractorTests : TestM Unit := do
+  let slashlit : GlobOptions := { literalSeparator := true }
+  ex "extract_basepre1" "**/foo*" Glob.basenamePrefix (some "foo") slashlit
+  ex "extract_basepre2" "**/foo*" Glob.basenamePrefix none
+  ex "extract_basepre3" "**/*" Glob.basenamePrefix none slashlit
+  ex "extract_basepre4" "**/foo*bar" Glob.basenamePrefix none slashlit
+  ex "extract_basepre5" "foo*" Glob.basenamePrefix none slashlit
+  ex "extract_basepre6" "**/f?o*" Glob.basenamePrefix none slashlit
+  ex "extract_basepre7" "**/.*" Glob.basenamePrefix (some ".") slashlit
+  ex "extract_basesuf1" "**/*foo" Glob.basenameSuffix (some "foo") slashlit
+  ex "extract_basesuf2" "**/*foo" Glob.basenameSuffix none
+  ex "extract_basesuf3" "**/*.tar.gz" Glob.basenameSuffix (some ".tar.gz") slashlit
+  ex "extract_basesuf4" "**/*foo*" Glob.basenameSuffix none slashlit
+  ex "extract_basesuf5" "*foo" Glob.basenameSuffix none slashlit
+  ex "extract_complit1" "**/foo/*.[ch]" Glob.componentLiteral (some "foo/") slashlit
+  ex "extract_complit2" "**/foo*bar" Glob.componentLiteral (some "foo") slashlit
+  ex "extract_complit3" "**/foo/*" Glob.componentLiteral (some "foo/")
+  ex "extract_complit4" "**/*foo" Glob.componentLiteral none slashlit
+  ex "extract_complit5" "foo/*" Glob.componentLiteral none slashlit
+  ex "extract_complit6" "**/foo/*" Glob.componentLiteral none { caseInsensitive := true }
+  let last (n path want : String) :=
+    checkEq n (Pathutil.lastComponent path.toUTF8).toList want.toUTF8.toList
+  last "last1" "foo" "foo"
+  last "last2" "a/b/foo" "foo"
+  last "last3" "a/b/" ""
+  last "last4" "" ""
+  last "last5" "/" ""
+  last "last6" "a/.." ".."
+  last "last7" ".." ".."
+  last "last8" "/foo" "foo"
+  -- the claims, on every glob of one to four pieces and every path of up to four bytes
+  let pieces : Array String := #["**/", "a", "b", ".", "/", "*", "?", "[ab]"]
+  let mut globTexts : Array String := #[]
+  for w in pieces do
+    for x in pieces do
+      globTexts := globTexts.push (w ++ x)
+      for y in pieces do
+        globTexts := globTexts.push (w ++ x ++ y)
+        for z in pieces do globTexts := globTexts.push (w ++ x ++ y ++ z)
+  let mut paths : Array ByteArray := #[ByteArray.empty]
+  let mut layer : Array ByteArray := #[ByteArray.empty]
+  for _ in [0:4] do
+    let mut next := #[]
+    for p in layer do
+      for b in #[97, 98, 46, 47] do next := next.push (p.push b)
+    paths := paths ++ next
+    layer := next
+  for s in ["a/b/..", "ab/..", "b/a/b", "a/ab", "ba/b/a"] do paths := paths.push s.toUTF8
+  let mut n : Array Nat := #[0, 0, 0]
+  let mut bad := 0
+  for opts in [({ literalSeparator := true, backslashEscape := true, allowUnclosedClass := true } : GlobOptions), {}] do
+    for t in globTexts do
+      let .ok g := GlobBuilder.build { glob := t, opts } | continue
+      for p in paths do
+        let s := globMatchesB g p
+        let lastC := Pathutil.lastComponent p
+        -- `lit` at the start of a component: at 0, or right after a `/`
+        let atComponent (lit : ByteArray) : Bool :=
+          (List.range (p.size + 1)).any fun st =>
+            (st == 0 || p[st - 1]! == 47) && Strategy.startsWith lit (p.extract st p.size)
+        let claims : List (Option Bool) := [
+          g.basenamePrefix.map fun lit => s == Strategy.startsWith lit.toUTF8 lastC,
+          g.basenameSuffix.map fun lit => s == Strategy.endsWith lit.toUTF8 lastC,
+          g.componentLiteral.map fun lit => !s || atComponent lit.toUTF8]
+        for h : k in [0:claims.length] do
+          let some ok := claims[k] | continue
+          n := n.modify k (· + 1)
+          if !ok then
+            bad := bad + 1
+            if bad ≤ 3 then fail "extractors" s!"claim {k}: glob {repr t} path {p.toList}: matchesB {s}"
+  check s!"extractors: claims {n} (prefix, suffix, component), {bad} wrong"
+    (n[0]! ≥ 5000 && n[1]! ≥ 5000 && n[2]! ≥ 50000 && bad == 0)
+  IO.println s!"glob: extractors: {n} claims (basename prefix, basename suffix, component literal), {bad} wrong"
+
 def run : TestM Unit := do
   syntaxOk "literal1" "a" #[.literal 'a']
   syntaxOk "literal2" "ab" #[.literal 'a', .literal 'b']
@@ -772,6 +850,7 @@ def run : TestM Unit := do
   strategyTests
   prefixSuffixTests
   semanticsTests
+  extractorTests
   goldenTests
 
 end Tests.Glob

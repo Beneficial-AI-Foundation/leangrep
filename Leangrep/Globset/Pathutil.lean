@@ -5,6 +5,7 @@ as bytes, and path normalisation.
 Deliberate differences from Rust:
 - `Cow<[u8]>` is `ByteArray`; borrowing versus owning is not visible in Lean.
 - `normalize_path` is the Unix version only (D-014): it returns the path unchanged.
+- `afterLastSlash` and `lastComponent` are not in `pathutil.rs` (PLAN.md P13.18).
 -/
 namespace Leangrep.Globset.Pathutil
 
@@ -31,6 +32,17 @@ name is empty or has no `.`. Unlike `std::path::Path::extension`, `.rs` has the 
 def fileNameExt (name : ByteArray) : Option ByteArray :=
   if name.isEmpty then none
   else (rfindByte name '.'.toUInt8).map fun i => name.extract i name.size
+
+/-- The index after the last `/` among the first `i` bytes of `bs`; 0 when there is none. -/
+def afterLastSlash (bs : ByteArray) : Nat → Nat
+  | 0 => 0
+  | i + 1 => if bs[i]! == '/'.toUInt8 then i + 1 else afterLastSlash bs i
+
+/-- Not in Rust (PLAN.md P13.18): the text after the path's last `/`: all of it when there is
+none, empty when the path ends in `/`. Unlike `fileName`, a last component `..` is returned as it
+is, so the basename prefix and suffix strategies agree with the glob's regex on such a path. -/
+def lastComponent (path : ByteArray) : ByteArray :=
+  path.extract (afterLastSlash path path.size) path.size
 
 /-- `normalize_path`: Unix uses only `/`, so the path is unchanged. -/
 def normalizePath (path : ByteArray) : ByteArray := path

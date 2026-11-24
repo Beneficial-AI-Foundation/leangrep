@@ -2330,6 +2330,11 @@ the answer.` Numbering continues from Q-26.
   The goal "match rg where feasible" depends on it for the plain-literal cases: a Lean byte loop
   cannot reach rg's scan speed (`memchr` is 9 of `one_miss`'s 18 ms; rg takes 5). PLAN.md
   P13.12 waits on the answer; no other task does.
+- **Q-26 (PR-16, PLAN.md P13.18b).** Three theorems of PLAN.md P13.18 (and so P13.19, P13.20) cannot
+  be proved while the port compares tokens with the derived `==`, which is opaque for `Token`
+  (nested inductive). May the port's `==` on a `Token` in `Glob.basenameTokens` and the three new
+  extractors become a `matches` test with the same behaviour (PR-16, option A)? P13.18b, P13.19 and
+  P13.20 wait on the answer; nothing else does.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-22 as A-24; Q-23, Q-24 and
 Q-25 as A-25.)
@@ -2617,3 +2622,51 @@ map (Performance note "Parent-matcher cache"). Session 128: with 42 roots, 52.8%
 - **Proposed.** Add the map to the walk's state and thread it through `addParents`
   (`DirApi.addParents` gains the map as argument and result). Cost: half a session.
 - **Or** leave it: the cost is about 1 ms per root, visible only with many roots.
+
+### PR-16 `Token`'s derived `==` is opaque: three printed theorems of P13.18 cannot be proved (2026-11-24, session 172, status: proposed)
+
+**Found while proving PLAN.md P13.18** (Phase 13 rule 2: stop and record). Not a wrong statement at
+run time: `extractorTests` prints `#[5190, 5190, 224900] claims ... 0 wrong`, `walk_*` and the
+differential tests agree with rg. The statements are **unprovable in Lean as the port is written**.
+
+- **The cause.** `Token` (`Leangrep/Globset/Glob.lean`) has `deriving BEq` and contains
+  `Array (Array Token)` (`alternates`). For a nested inductive Lean derives `BEq` as a recursive
+  function it cannot unfold: `#print instBEqToken.beq` prints `opaque Leangrep.Globset.instBEqToken.beq :
+  Token → Token → Bool`, `decide` on `(Token.zeroOrMore == Token.zeroOrMore) = true` fails with
+  "reduction got stuck at instBEqToken.beq", and no lemma about it exists. Checked in a scratch
+  file: `inductive Flat | a | b (n : Nat) deriving BEq` gets a defined `beq` (a `match`); `inductive
+  Nest | a | b (xs : Array Nest) deriving BEq` and the doubly nested form get `opaque`.
+- **Where the port uses it.** Every guard that compares a token: `Glob.ext` (lines 311, 313, 314),
+  `Glob.suffix` (355, 361), `Glob.basenameTokens` (373), and the three new extractors of P13.18
+  (`basenamePrefix` 393, `basenameSuffix` 401, `componentLiteral` 409). (`Glob.requiredExt`,
+  `Glob.prefix` and `literalString` use `match`, and `Glob.literal` has no such guard.)
+- **Why the statements are unprovable, not just hard.** `basenameTokens_spec`, `basePrefix_spec` and
+  `baseSuffix_spec` (and P13.19's `basenamePrefix_spec`, `basenameSuffix_spec`) must conclude
+  `g.tokens.toList = .recursivePrefix :: rest.toList` from `g.basenameTokens = some rest`. The only
+  fact in `basenameTokens` about the first token is `(g.tokens[0]? == some .recursivePrefix) = true`.
+  If the opaque function were the constant `true` (the logic does not forbid it), the tokens
+  `#[.literal 'x', .literal 'a']` give `g.basenameTokens = some #[.literal 'a']`; with `pre = []`,
+  `base = [97]` the left side of `basenameTokens_spec`, `Matches o [literal 'x', literal 'a'] [97]`,
+  is false and the right side, `Matches o [literal 'a'] [97]`, is true. So nothing in `Matches`,
+  `Kept`, `litBytes` or the loop's `match` can supply the missing fact. An added hypothesis on the
+  theorems would not repair P13.19, which has `h : g.basenamePrefix = some lit` and no tokens in
+  hand. `component_necessary` takes the token list as a hypothesis (`h : g.tokens.toList =
+  .recursivePrefix :: run ++ more`) and does not use `==`: it is proved (session 172).
+- **Option A (proposed).** Replace each `x == some .recursivePrefix` and `x == some .zeroOrMore` in
+  `Glob.basenameTokens` and the three new extractors by the Boolean `matches` test (`x matches some
+  Token.recursivePrefix`; the pattern needs the qualified name), which reduces to a `match`: a scratch file
+  proves `(g.tokens[0]? matches some Token.recursivePrefix) = true → g.tokens[0]? = some Token.recursivePrefix`
+  by `cases` and `simp`. Same behaviour, no new definition,
+  no change to `Token`'s instances. Four to five lines in `Glob.lean`; then P13.18b is as printed
+  (the printed statements need no change; the printed *code* of the three extractors changes in
+  those guards, so this is a change of printed text, hence this proposal). Gate: `walk_ignore_rules
+  walk_ignore_strategies tree_files`. Cost: under one session. `Glob.ext` and `Glob.suffix` stay
+  as they are until a proof about them needs the change (none of P13.18 to P13.20 does).
+- **Option B.** Give `Token` a hand-written `BEq` by structural recursion on the nested arrays, and
+  prove it lawful. Fixes every use at once and keeps the printed code, but is a larger change to a
+  type the whole globset uses, with a possible cost in `Glob.ext`/`suffix` speed, and needs a lawful
+  proof for the nested case: more than a session.
+- **Option C.** Drop the three theorems (and P13.19, P13.20). Then the strategies of A-25 have no
+  proof, against the user's condition for them (A-25: proved before any search uses them).
+- **Recommended:** A. Touches PLAN.md P13.18 (split: P13.18a done, P13.18b waits), P13.19 and P13.20
+  (they depend on P13.18b); no `Api.lean`, no tier in SCOPE.md.

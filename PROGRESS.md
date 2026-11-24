@@ -10126,3 +10126,55 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: unchanged.
 - PLAN.md: P13.17 `[x]`. PORT_MAP.md: the `glob.rs` row. TESTING.md section 7: one line for the new lint check.
 - Next: **P13.18** (needs P13.17). P13.12 still waits for Q-21. Open questions unchanged.
+
+### Session 172: 2026-11-24: P13.18 split: P13.18a done (code, tests, gate, `component_necessary`); P13.18b blocked (DECISIONS.md PR-16)
+
+- **Run first (rule 3).** `Tests/Glob.lean`: `extractorTests` pasted from PLAN.md by script before `def run`, called after `semanticsTests`. `lake test --
+  glob` printed exactly `glob: extractors: #[5190, 5190, 224900] claims (basename prefix, basename suffix, component literal), 0 wrong` and
+  `glob: 1250 passed, 0 failed, 0 skipped` (1,223 before, plus 27: 18 `ex` examples, 8 `last` examples, 1 `check`). It passed on the unchanged
+  port semantics before any proof. The helper `ex` fitted the printed calls.
+- **Port change** (the only one, as printed, doc comments included): `afterLastSlash` and `lastComponent` in `Leangrep/Globset/Pathutil.lean`
+  before `normalizePath`; `Glob.basenamePrefix`, `Glob.basenameSuffix`, `Glob.componentLiteral` in `Leangrep/Globset/Glob.lean` before
+  `MatchStrategy`; a module-header line in each. Nothing calls them. `Candidate.basename` is untouched.
+- **The blocker (rule 2; written up as DECISIONS.md PR-16, Q-26).** The proofs of `basenameTokens_spec`, `basePrefix_spec` and `baseSuffix_spec`
+  need `g.tokens.toList = .recursivePrefix :: rest.toList` from `g.basenameTokens = some rest`. The only thing `basenameTokens` says about the
+  first token is the guard `g.tokens[0]? == some .recursivePrefix`, and `Token`'s derived `BEq` is **opaque**: `#print instBEqToken.beq` prints
+  `opaque Leangrep.Globset.instBEqToken.beq : Token → Token → Bool`; `decide` on `(Token.zeroOrMore == Token.zeroOrMore) = true` is stuck at
+  `instBEqToken.beq`. A scratch file shows the cause: `Flat | a | b (n : Nat)` with `deriving BEq` gets a `match`; `Nest | a | b (xs : Array
+  Nest)` and the doubly nested form get `opaque` (the port's `alternates (alts : Array (Array Token))` is the nested field). So the statements are
+  true of the program (0 wrong in `extractorTests`, difftest unchanged) and unprovable in Lean. Counterexample to provability: if the opaque function
+  were the constant `true`, tokens `#[.literal 'x', .literal 'a']` have `basenameTokens = some #[.literal 'a']`, and with `pre = []`, `base = [97]`
+  the left side of `basenameTokens_spec` (`Matches` of `[literal 'x', literal 'a']` on `[97]`) is false and the right side true. The same guards
+  (`==` on tokens) are in `Glob.ext` (3), `Glob.suffix` (2), `Glob.basenameTokens` and the three new extractors, so P13.19 (`basenamePrefix_spec`,
+  `basenameSuffix_spec`) and P13.20 meet the wall too. Not changed: no statement, no port code beyond the printed. Proposed (PR-16, option A):
+  `x matches some Token.recursivePrefix` for those guards in `basenameTokens` and the three extractors (a scratch file proves the `matches` form
+  gives the equation by `cases` and `simp`).
+- **Proved** (`LeangrepProofs/Globset/Glob.lean`; guard as Lean printed): `component_necessary` as printed (doc comment included),
+  `[propext, Quot.sound]`. Helper: `matches_run_append` (a run of literal tokens at the head of a list consumes exactly its bytes, by induction on
+  the run with `matches_literal_cons_iff`; case-sensitive options). `matches_recursivePrefix_cons_iff` gave the first split. Not in the file, since
+  not proved: `basenameTokens_spec`, `basePrefix_spec`, `baseSuffix_spec`. Scratch (not committed) closed the rest of `basenameTokens`'s unfolding:
+  a `forIn` over the tokens in `Option` is `if all okTok then some () else none` (by induction with the body as a hypothesis), the guards come out
+  with `split at h` and `guard_some`; only the `==` guard did not.
+- **The four commands:** `lake build`: `Build completed successfully (427 jobs).` (the known `hj` warning only). `lake test`: 74 suite lines, summed
+  732,270 passed, 0 failed, 25,968 skipped (732,243 before, plus 27). `scripts/difftest.sh`: `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- **Benchmark gate (rule 7).** Base `leangrep-b9053d5` sha256 `caf3e8a6e28220bd07d7e602371f57cb9b8978096116a732e6f44a3c9b0e1e52` (checked equal to
+  the binary at `b9053d5` before the edit); new binary sha256 `11adc654a6f7fa391c9f3a51c281f482826c038609ff1a5a622e4840439b495e`. `-n 5 -t 300`, base
+  then new, serially, after the four commands, on `walk_ignore_rules walk_ignore_strategies tree_files` (the prefix also selects `tree_files_pipe`).
+  `uptime`: before base `01:31:55 ... load average: 1,77, 1,26, 1,80`; between `01:32:10 ... 1,60, 1,25, 1,79`; after new
+  `01:32:26 ... 1,46, 1,23, 1,77`. Every case `ok`. Best of five, ms:
+
+  | case | base | base runs | new | new runs | new/base |
+  |---|---|---|---|---|---|
+  | `tree_files` | 18 | 19/19/18/19/20 | 18 | 20/19/19/19/18 | 1.00 |
+  | `tree_files_pipe` | 18 | 20/19/18/20/19 | 18 | 19/18/19/18/19 | 1.00 |
+  | `walk_ignore_rules` | 2876 | 2909/2931/2876/2898/2886 | 2861 | 2861/2885/2869/2865/2875 | 0.99 |
+  | `walk_ignore_strategies` | 20 | 20/22/20/21/21 | 20 | 21/20/21/20/21 | 1.00 |
+
+  No case is over 8% slower (as expected: nothing calls the new code).
+- Stubs: none. Performance notes: unchanged.
+- PLAN.md: P13.18 split into P13.18a `[x]` (code, tests, gate, `component_necessary`) and P13.18b `[ ]` (three theorems, waits on PR-16); P13.18's
+  marker stays `[ ]`. PORT_MAP.md: the `glob.rs` and `pathutil.rs` (globset) rows. DECISIONS.md: PR-16 and Q-26 (not in the dispatch's list of
+  permitted files; rule 2 directs the proposal there).
+- Next: **the user's answer to Q-26 / PR-16**, then P13.18b. P13.19 and P13.20 depend on P13.18b. P13.12 still waits for Q-21; the next unblocked
+  task by PLAN.md's order is P13.13 onward (P13.13 to P13.16 need what each names).

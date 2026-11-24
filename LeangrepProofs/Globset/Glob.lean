@@ -434,4 +434,48 @@ theorem literal_spec (g : Glob) (lit : String) (h : g.literal = some lit) (p : B
 #guard_msgs in
 #print axioms literal_spec
 
+/-- A run of literals at the head of a token list consumes exactly its bytes (case-sensitive options). -/
+theorem matches_run_append (o : GlobOptions) (ho : o.caseInsensitive = false) (run more : List Token)
+    (lit : List UInt8) (h : litBytes run = some lit) (w : List UInt8) :
+    Matches o (run ++ more) w → ∃ r, w = lit ++ r ∧ Matches o more r := by
+  have hf : foldByte false = id := funext fun b => by simp [foldByte]
+  induction run generalizing lit w with
+  | nil =>
+    simp only [litBytes, Option.some.injEq] at h
+    subst h
+    intro hm
+    exact ⟨w, rfl, hm⟩
+  | cons t run ih =>
+    cases t with
+    | literal c =>
+      simp only [litBytes, Option.map_eq_some_iff] at h
+      obtain ⟨l', hl', rfl⟩ := h
+      intro hm
+      rw [List.cons_append, matches_literal_cons_iff] at hm
+      obtain ⟨x, r', rfl, h1, h2⟩ := hm
+      simp only [ho, hf, List.map_id] at h1
+      obtain ⟨r, hr, hm'⟩ := ih l' hl' r' h2
+      exact ⟨r, by rw [h1, hr, List.append_assoc], hm'⟩
+    | any => simp [litBytes] at h
+    | zeroOrMore => simp [litBytes] at h
+    | recursivePrefix => simp [litBytes] at h
+    | recursiveSuffix => simp [litBytes] at h
+    | recursiveZeroOrMore => simp [litBytes] at h
+    | «class» _ _ => simp [litBytes] at h
+    | alternates _ => simp [litBytes] at h
+
+/-- `**/lit…` : a path that matches has `lit` at the start of a component (a filter: the glob's
+regex still confirms). `lit` is the run of literals after the `**/`. -/
+theorem component_necessary (g : Glob) (run more : List Token) (lit : List UInt8)
+    (h : g.tokens.toList = .recursivePrefix :: run ++ more) (hl : litBytes run = some lit)
+    (ho : g.opts.caseInsensitive = false) (w : List UInt8) (hm : Matches g.opts g.tokens.toList w) :
+    ∃ pre post, w = pre ++ lit ++ post ∧ (pre = [] ∨ pre.getLast? = some 47) := by
+  obtain ⟨w1, r, hw, hpre, hr⟩ := (matches_recursivePrefix_cons_iff _ _ _).mp (h ▸ hm)
+  obtain ⟨r2, hr2, -⟩ := matches_run_append g.opts ho run more lit hl r hr
+  exact ⟨w1, r2, by rw [hw, hr2, List.append_assoc], hpre⟩
+
+/-- info: 'Leangrep.Globset.component_necessary' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms component_necessary
+
 end Leangrep.Globset

@@ -6410,6 +6410,14 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
 
 ### P13.18 `[ ]` Three extractors (not used yet) and the basename lemmas
 - Depends on: P13.17.
+- **Split in session 172 (rule 7; DECISIONS.md PR-16).** Proving found that `Token`'s derived `==` is
+  `opaque` (a nested inductive), so `basenameTokens_spec`, `basePrefix_spec` and `baseSuffix_spec`
+  cannot be proved while the guards compare tokens with `==`. **P13.18a `[x]`**: the port code, the
+  tests, the gate and `component_necessary` (it has no `==`). **P13.18b `[ ]`**: the other three
+  theorems, as printed, once PR-16 is answered (option A changes the guards of `basenameTokens` and of
+  the three extractors from `x == some .recursivePrefix` to `x matches some Token.recursivePrefix`;
+  gate `walk_ignore_rules walk_ignore_strategies tree_files`). P13.19 and P13.20 depend on P13.18b.
+  The "done when" lines are at the end of the entry.
 - A-25 (Q-25): three ways to read a strategy off a glob's tokens that are not Rust's. This task
   adds the functions that recognise the three shapes, tests them, and proves what the shapes
   mean at the level of token lists. Nothing calls the functions yet (P13.20 does), so no search
@@ -6602,10 +6610,19 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
      - `component_necessary` from `matches_recursivePrefix_cons_iff` and a lemma that a run of
        literals at the head of a list consumes exactly its bytes
        (`Matches o (run ++ more) w ↔ ∃ r, w = lit ++ r ∧ Matches o more r`, by induction on `run`).
-- Done when: the four theorems are in the module as printed, each with its guard;
-  `lake test -- glob` prints the line of step 1 and passes; `scripts/lint.sh` prints `lint: ok`;
-  `scripts/difftest.sh` passes with the same count as before the task; the gate's two runs are
-  in PROGRESS.md.
+- Done when (the original line, kept whole by the two parts below): the four theorems are in the module
+  as printed, each with its guard; `lake test -- glob` prints the line of step 1 and passes;
+  `scripts/lint.sh` prints `lint: ok`; `scripts/difftest.sh` passes with the same count as before the
+  task; the gate's two runs are in PROGRESS.md.
+  - **P13.18a `[x]`** (session 172): steps 1 and 2's port code and `extractorTests`; `component_necessary`
+    as printed with its guard; `lake test -- glob` prints the line of step 1 and passes; `scripts/lint.sh`
+    prints `lint: ok`; `scripts/difftest.sh` passes with the same count as before; the gate's two runs
+    are in PROGRESS.md (session 172).
+  - **P13.18b `[ ]`**: `basenameTokens_spec`, `basePrefix_spec` and `baseSuffix_spec` in the module as
+    printed, each with its guard, with the port change PR-16 accepts (if it is option A, with its own
+    gate: the four commands, then `walk_ignore_rules walk_ignore_strategies tree_files`, base against
+    new, no case over 8% slower, both runs in PROGRESS.md); `lake build`, `lake test -- glob` (the same
+    line as in step 1), `scripts/lint.sh` (`lint: ok`) and `scripts/difftest.sh` (the same count) pass.
 
 ### P13.19 `[ ]` The extractors mean what P13.20 will use them for
 - Depends on: P13.18.
