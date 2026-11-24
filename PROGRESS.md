@@ -11487,3 +11487,23 @@ one_dense_captures
 - PORT_MAP.md: not edited (not in the dispatch's permitted list). With this task P13.33 to P13.44 are all `[x]`, so the `hir/interval.rs` row's "the other operations by P13.33 to P13.40" is now fully done and the row can say so.
 - Stubs: none. Performance notes: none.
 - Next: P13.46, P13.49 and P13.52 to P13.56 still wait for the user's rulings; P13.21 stays last.
+
+
+## Session 212: the user's answer (A-28): `matches` in `Glob.ext` and `Glob.suffix`, `mergeSort` in `matchesCandidate` (documents only)
+
+- **No port change, no task implemented** (nothing under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/`, `c/`); binary sha256 unchanged, `fa5046dabd8c56019c5e4263444f599b813c89599153d05bd81c72f18ef42605`.
+- **DECISIONS.md.** New **A-28** (after A-27, same date heading): the user's words of 2026-11-24 verbatim ("ok lets finish the proofs for now. You can use matches in Glob.ext and Glob.suffix and we can use mergeSort in
+  matchesCandidate as well as long as it doesn't mess with performance. Keep using the /orchestration skill as we were doing. Do the matchesCandidate change last, and make sure to get me a table of before/after performance
+  (do include rg/grep's performance in the table as well) so we can be sure that we're not making the code any worse."), then my readings, labelled: PR-16's option A extends to `Glob.ext` (three guards) and `Glob.suffix` (two)
+  (P13.46, P13.49); Q-29 answered yes, PR-19 option A accepted **with the user's condition**, read as P13.55's gate (every case of `scripts/bench.sh`, `-g -n 5`, base then new, compared on the mean with `mean_table.py`, every
+  case `ok`, none over 8% on the mean after rule 7's paired batches, the whole table with rg's and GNU grep's columns shown to the user and kept in PROGRESS.md; slower means undo and option C); order (P13.46, P13.49, P13.52 to
+  P13.54, then P13.55, then P13.56: file order already); "/orchestration" is how the work is run, nothing in the repository changes. PR-19 "accepted, option A, A-28" with a "Session 212" addendum; PR-16 has a one-line
+  addendum; Q-29 moved to the answered line ("Q-29 as A-28"); the open questions are Q-19 only; numbering continues from Q-30.
+- **PLAN.md** (wording only: no statement, printed code or "done when" line changed). P13.46 and P13.49 cite A-28 as the user's explicit word for `Glob.ext` and `Glob.suffix`, as the "Facts that shaped the tasks" bullet does (it no
+  longer asks the coordinator to write a line first). P13.55: heading and "Depends on" no longer wait for Q-29; a new "Benchmark gate (the user's, A-28)" block (P13.33's steps 1 to 5 with `qsort mergeSort`, means, the whole table with rg
+  and grep in PROGRESS.md and shown to the user) **replaces the seven-case gate for this task only**; failing it means option C. P13.56's "Depends on" names A-28. The phases table row (Phase 13) and the "Order" section say nothing waits
+  for the user and P13.55 runs after P13.54 as the last port change.
+- **Checks** (tree `dbb5f23` plus `DECISIONS.md`, `PLAN.md`, `PROGRESS.md`): `scripts/lint.sh` printed `lint: ok`; `lake build` "Build completed successfully (439 jobs)". `lake test` and the difftests not run: no code, test or data changed
+  (the numbers of session 211 stand: 732,426 passed, 0 failed, 25,968 skipped; difftest-selftest 26 passed; difftest 2838 passed).
+- PORT_MAP.md: not edited (no module changed). Stubs: none. Performance notes: none (P13.55 records the table when it runs).
+- Next: P13.46, P13.49, P13.52, P13.53, P13.54 in file order, then P13.55 (the swap, with the user's gate; the machine should be quiet), then P13.56. Nothing waits for the user; Q-19 holds back no task.

@@ -1639,6 +1639,31 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
       and grep) is shown to the user when the change is made, and kept in PROGRESS.md. The tool that prints it, `mean_table.py`,
       lives outside the repository (`/home/semar/.cache/leangrep-baselines/phase13-orca/`); PLAN.md P13.33 says how it is run.
     - With A-27 the open questions are Q-19 only, and nothing of Phase 13 waits for the user.
+- **A-28 (A-26's Q-26 for `Glob.ext` and `Glob.suffix`; Q-29, PR-19; session 212, in reply to the coordinator's question on both).** The coordinator
+  asked whether A-26's "use matches instead of ==" covers `Glob.ext` and `Glob.suffix` (PR-16 deferred them; P13.46 and P13.49 make that change), and
+  Q-29 (PR-19: `Array.mergeSort` in `GlobSet.matchesCandidate`). In the user's words (2026-11-24): "ok lets finish the proofs for now. You can use
+  matches in Glob.ext and Glob.suffix and we can use mergeSort in matchesCandidate as well as long as it doesn't mess with performance. Keep using
+  the /orchestration skill as we were doing. Do the matchesCandidate change last, and make sure to get me a table of before/after performance (do
+  include rg/grep's performance in the table as well) so we can be sure that we're not making the code any worse."
+  - **My readings, not the user's words.**
+    - **`Glob.ext` and `Glob.suffix`: PR-16's option A extends to them.** `Glob.ext`'s three guards and `Glob.suffix`'s two compare with `matches`
+      (`x matches some Token.zeroOrMore`) in place of `==`, with the same behaviour. P13.46 and P13.49 make the change, each with its own gate
+      (`walk_ignore_rules walk_ignore_strategies walk_ignore_suffix tree_files`); PLAN.md now cites A-28 as the user's explicit word for these two.
+    - **Q-29: answered yes, PR-19 option A accepted, with the user's condition** "as long as it doesn't mess with performance". Read as P13.55's gate,
+      which replaces the gate printed there for this task only: every case of `scripts/bench.sh`, with GNU grep beside rg (`-g`), five runs of each
+      binary (`-n 5`), base first and then new, compared on the **mean** of the five runs with
+      `/home/semar/.cache/leangrep-baselines/phase13-orca/mean_table.py` (as A-27); every case `ok`; no case more than 8% slower on the mean, after
+      Phase 13 rule 7's paired batches for any case over 8% on the first pair; and **the whole before/after table, with rg's and GNU grep's columns,
+      shown to the user and kept in PROGRESS.md**. If the change is slower beyond that, it is undone and P13.55 and P13.56 take PR-19's option C
+      (the swap dropped, the set's theorem stays tested: suite `glob`, `setspec`).
+    - **Order: "Do the matchesCandidate change last".** The open tasks run P13.46, P13.49, P13.52, P13.53, P13.54, then P13.55 (the change), then
+      P13.56 (the theorem that needs it). That is their file order already; nothing in PLAN.md is reordered. These seven are the only open tasks
+      of Phase 13 (P13.21, P13.28 and P13.29 are done), and P13.55 is the last port change of the phase.
+    - **"Keep using the /orchestration skill as we were doing"** is a note on how the work is run (Orca workers, one per task, verified by the
+      coordinator). Nothing in the repository changes for it.
+    - **"Lets finish the proofs for now"** is read as: finish Phase 13's open tasks (the seven above); no new proof project is started.
+    - Statuses: PR-19 "accepted, option A, A-28"; Q-29 moves to the answered line ("Q-29 as A-28"); the open questions are Q-19 only; numbering
+      continues from Q-30.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -2388,14 +2413,8 @@ the answer.` Numbering continues from Q-30.
   accept those values when they would produce no hyperlink, or accept `default` always and
   print no link (a difference in coloured output only), or keep rejecting? Nothing waits on
   the answer.
-- **Q-29 (PR-19, PLAN.md P13.55).** May `GlobSet.matchesCandidate` sort the glob indices with
-  `Array.mergeSort` instead of `Array.qsort`, as A-27 allowed for `IntervalSet.canonicalize`? Core
-  has no lemma about `qsort`, so without the swap the glob set's last theorem (the indices come
-  back ascending, each once) cannot be proved. PR-19 has the measurements (the sort alone 1.4 to 3
-  times slower on the arrays it sees; no benchmark case moves by more than one millisecond).
-  Only P13.55 and P13.56 wait for the answer; P13.45 to P13.54 do not.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
-Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-22 as A-24;
+Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25.)
 
 ### Proposals
@@ -2730,6 +2749,8 @@ differential tests agree with rg. The statements are **unprovable in Lean as the
 - **Recommended:** A. Touches PLAN.md P13.18 (split: P13.18a done, P13.18b waits), P13.19 and P13.20
   (they depend on P13.18b); no `Api.lean`, no tier in SCOPE.md.
 
+**Session 212: `Glob.ext` and `Glob.suffix`.** A-28 (the user's "You can use matches in Glob.ext and Glob.suffix") extends option A to them: P13.46 (three guards) and P13.49 (two) make the change.
+
 ### PR-17 `find_exact` and `find_sound_skip` need `hay.size < USize.size` and a Two-Way hypothesis (2026-11-24, session 173, status: accepted, option A, A-26)
 
 **Found while doing PLAN.md P13.13** (rule 1: a printed statement may not be changed without a proposal). Not a false
@@ -2829,7 +2850,7 @@ PR-18 stayed `proposed` until A-27 (the user then chose option A, with a benchma
   three tasks as written. If the user prefers no slower sort at all, D keeps `qsort` and costs only a hypothesis; B is the expensive
   way to get the same statements unconditional.
 
-### PR-19 `GlobSet.matchesCandidate` sorts with `Array.qsort`: swap it for `Array.mergeSort`? (2026-11-24, session 203, status: proposed, question Q-29)
+### PR-19 `GlobSet.matchesCandidate` sorts with `Array.qsort`: swap it for `Array.mergeSort`? (2026-11-24, session 203, status: accepted, option A, A-28)
 
 **Found while writing the tasks after PLAN.md P13.15** (P13.55). Phase 13 rule 7 does not list a change of sort, P13.15's text says "propose the
 swap if the proof needs it", and A-27 accepted the swap for `IntervalSet.canonicalize` only. This is the same case for the glob set.
@@ -2862,3 +2883,7 @@ swap if the proof needs it", and A-27 accepted the swap for `IntervalSet.canonic
 - **Option D.** Keep `qsort` and state P13.56 relative to a tested hypothesis ("`qsort (· < ·)` of a list is a sorted permutation of it"), as PR-17 did for
   Two-Way. No port change; a statement change, which needs the user's word.
 - **Recommended: A.** Touches PLAN.md P13.55 (it waits) and P13.56 (it needs P13.55); no `Api.lean`, no tier in SCOPE.md.
+
+**Session 212: the answer.** The user accepted option A (A-28) "as long as it doesn't mess with performance", and asked for the change to come last and for a
+before/after table with rg's and grep's performance. P13.55's gate is therefore the user's, as A-27's was for P13.33: every case of `scripts/bench.sh` with `-g -n 5`,
+means compared with `mean_table.py`, the whole table shown to the user and kept in PROGRESS.md; slower beyond the 8% rule means option C.

@@ -133,7 +133,7 @@ is about what the pool does), `lazy.rs`.
 | 12R | Review of the project at `e88ffef`. Differential harness, live input and output, DFA windows, stdout identity, Unicode documentation and two optimizations | 11 | 11 |
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
-| 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Waiting for the user: Q-29 (PR-19, `mergeSort` in `matchesCandidate`) holds back P13.55 and P13.56 only; Q-19 holds back no Phase 13 task | 58 | 21 to 58 |
+| 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Session 212 (A-28): the user answered Q-29 yes (`mergeSort` in `matchesCandidate`, PR-19 option A, with a gate on the mean of five runs of every case and the whole before/after table with rg and grep shown to the user; P13.55 runs last) and allowed `matches` in `Glob.ext` and `Glob.suffix` (P13.46, P13.49). Nothing in Phase 13 waits for the user; Q-19 holds back no Phase 13 task | 58 | 21 to 58 |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -5047,14 +5047,15 @@ sets with UTF-8 sequences). Session 195 (A-26): the user answered Q-21 yes, so P
 for the four other functions, measured first, dropped if no case gains) needs P13.12. Neither changes
 a proof. **Nothing waited for the user until session 203**: Q-28 was answered the same session (A-27: PR-18 option A, so P13.33, P13.34
 and P13.40 are unblocked, P13.33 with the user's benchmark condition), and Q-19 holds back no Phase 13 task. **Session 203 opened Q-29** (DECISIONS.md PR-19: may
-`GlobSet.matchesCandidate` sort with `Array.mergeSort`): **P13.55 and P13.56 wait for it**; every other task, P13.45 to P13.54 included, is unblocked. P13.9 to P13.11 need only P13.2 and may run before P13.3 to P13.8 if
+`GlobSet.matchesCandidate` sort with `Array.mergeSort`); **session 212 (A-28): the user answered yes, with a benchmark condition, and asked that this change come last**, so nothing waits
+for the user: P13.55 runs after P13.54 as the last port change of the phase (its gate is the user's, as P13.33's was), and P13.56 follows it. P13.9 to P13.11 need only P13.2 and may run before P13.3 to P13.8 if
 a session is blocked there; P13.13 to P13.16 need what each names. P13.6 needs P13.2.
 
 Session 203 (P13.15): P13.45 to P13.56 stand directly after P13.15, the tasks it opens, before P13.16. P13.45 to P13.49 (the extractors: a total `rfindByte`, `basenameLiteral_spec`, `ext_spec`, `requiredExt_spec`,
 `prefix_spec`, `suffix_spec`) need P13.15, P13.18b and P13.19 and each other as each names, and run in file order; three change the port (P13.45 `rfindByte`, P13.46 and P13.49 the `==` guards of
 `Glob.ext` and `Glob.suffix`, which PR-16 left until a proof needed them) and carry a gate. P13.50 (the `ByteArray` instances, two `private` removed) needs nothing before it and may run first. P13.51 to
-P13.54 (the loop of `GlobSet.new` as a fold and its ten tables, the tail, what each strategy returns) need P13.50 and, from P13.52 on, the extractor tasks; P13.55 (the sort, a port change with a gate)
-waits for Q-29; P13.56 is `GlobSet.matchesCandidate_spec` and needs P13.52 to P13.55. P13.21 stays last. Written against the tree at `af33e71`; every Lean block was compiled in a scratch
+P13.54 (the loop of `GlobSet.new` as a fold and its ten tables, the tail, what each strategy returns) need P13.50 and, from P13.52 on, the extractor tasks; P13.55 (the sort, a port change with the
+user's gate: A-28) runs after P13.54, the last port change; P13.56 is `GlobSet.matchesCandidate_spec` and needs P13.52 to P13.55. P13.21 stays last. Written against the tree at `af33e71`; every Lean block was compiled in a scratch
 worktree with the tasks' port changes (the files are in `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.15/`: evidence, not a dependency).
 
 Session 159 (A-25): P13.17 to P13.20, the glob milestone of PR-15, stand after P13.12b and before
@@ -8743,13 +8744,13 @@ added; the run of the precedence is `gitignore: precedence: 300 rule files, 1002
 Facts that shaped the tasks (session 203):
 - `Token`'s derived `==` is opaque (PR-16), and `Glob.ext` and `Glob.suffix` still compare tokens with it (PR-16 left them "until a proof about them needs the
   change"; P13.46 and P13.49 are those proofs). The change is the one A-26 accepted ("Q-26: yes we may use matches instead of =="): `x == some .zeroOrMore`
-  becomes `x matches some Token.zeroOrMore`. If the coordinator reads A-26 as covering only the places PR-16 listed, write the line in DECISIONS.md part 3 first.
+  becomes `x matches some Token.zeroOrMore`. The user said so for these two functions in A-28 ("You can use matches in Glob.ext and Glob.suffix").
 - `ByteArray` has `BEq` and `Hashable` instances (`ByteArray.instBEq` is `a.data == b.data`; `ByteArray.hash` is an `opaque`), and both lawful instances are
   provable in four lines (P13.50): `LawfulHashable` follows from `LawfulBEq` because equal arrays are equal.
 - `GlobSet.new`'s `for h : i in [0:globs.size]` carries ten tables as a nested pair and yields on every path, so it is a fold (P13.51's `forIn'_range_yield` proves
   that, compiled; `rw` finds the loop in `h`). Its tail is a chain of ten conditionals and, for three strategies, `Except` loops that compile regexes (P13.52).
-- The sort in `matchesCandidate` is `Array.qsort`, which has no lemmas: P13.55 needs the swap to `Array.mergeSort` that PR-19 proposes (Q-29, open). P13.45 to
-  P13.54 do not depend on the answer. PR-19's measurements are in DECISIONS.md.
+- The sort in `matchesCandidate` is `Array.qsort`, which has no lemmas: P13.55 needs the swap to `Array.mergeSort` that PR-19 proposes (accepted, A-28, with the user's
+  benchmark condition). P13.45 to P13.54 do not depend on it. PR-19's measurements are in DECISIONS.md.
 - Where the proofs go: the extractor tasks P13.45 to P13.49 add to `LeangrepProofs/Globset/Glob.lean` (after `componentLiteral_spec`, before the closing `end`); the set
   tasks P13.50 to P13.56 are in a new module `LeangrepProofs/Globset.lean` (the path of `Leangrep/Globset.lean`; `import LeangrepProofs.Globset.Glob`,
   `import LeangrepProofs.AhoCorasick.Packed.RabinKarp`, `import Std.Data.HashMap`; `namespace Leangrep.Globset` then `open Leangrep.AhoCorasick.Packed RegexAutomata`, as the compiled files do; add it to
@@ -8822,7 +8823,7 @@ Facts that shaped the tasks (session 203):
 
 ### P13.46 `[ ]` `ext_spec`: the guards of `Glob.ext` read by `matches`
 - Depends on: P13.45 (`HasName`, `rfindByteBefore_eq_some`, `fileName_eq`, `ext_eq`).
-- `Glob.ext` still compares tokens with `==` (three places), which is opaque (PR-16), so its guards cannot be read. This task makes the swap PR-16 deferred and A-26 allows
+- `Glob.ext` still compares tokens with `==` (three places), which is opaque (PR-16), so its guards cannot be read. This task makes the swap PR-16 deferred and A-26 allows, and A-28 (the user's explicit word for `Glob.ext` and `Glob.suffix`)
   (`Glob.suffix`'s two places are P13.49's). The glob `**/*.rs` (or `*.rs` without `literal_separator`) matches a path exactly when its extension, the part of the file name from its last `.`, is `.rs`.
 - Run first (rule 3): the `ext` claim of `semanticsTests` (`s == (c.ext == ext.toUTF8)`, on the grid's paths that do not end in `..`, and on the empty path); session 203's line is the one P13.45 quotes. Nothing to add.
 - Port change (rule 7; gate `walk_ignore_rules walk_ignore_strategies walk_ignore_suffix tree_files`; the guards run once per glob when a set is built). In `Glob.ext` of
@@ -8930,7 +8931,7 @@ Facts that shaped the tasks (session 203):
 
 ### P13.49 `[ ]` `suffix_spec` and `suffix_ne_empty`: the guards of `Glob.suffix` read by `matches`
 - Depends on: P13.48 (the method), P13.19 (`endsWith_iff`).
-- As P13.46 for `Glob.suffix`'s two `==` (`first == .recursivePrefix`, `t == .zeroOrMore`), and as P13.48 for the cascade: a glob of literals only is excluded by `g.literal = none`.
+- As P13.46 for `Glob.suffix`'s two `==` (`first == .recursivePrefix`, `t == .zeroOrMore`), allowed by A-26 and A-28 (the user's explicit word for `Glob.ext` and `Glob.suffix`), and as P13.48 for the cascade: a glob of literals only is excluded by `g.literal = none`.
 - Run first (rule 3): the `suffix` claim of `semanticsTests` (`.suffix suf comp => s == (endsWith ∨ (comp ∧ p = (suf.drop 1)))`): in session 203's 379,432. Nothing to add.
 - Port change (rule 7; gate `walk_ignore_rules walk_ignore_strategies walk_ignore_suffix tree_files`). In `Glob.suffix` (compiled):
   ```lean
@@ -9194,17 +9195,23 @@ Facts that shaped the tasks (session 203):
 - Done when: `RegexAgrees` and `UsesRegex` are defined as printed; for each of the three strategies a theorem of the same shape as P13.53's (`K_hits_iff`, under `RegexAgrees` of the globs filed there) is proved with its guard; `Strategy.matchesInto_append` is proved for all
   ten constructors; the four commands pass. May split: `regex`, `requiredExtension`, then `component`.
 
-### P13.55 `[ ]` The sort and the repeats in `matchesCandidate` (waits for Q-29, DECISIONS.md PR-19)
-- Depends on: P13.53, P13.54 (`matchesInto_append`); **the user's answer to Q-29**. If the answer is no, drop this task and P13.56 as PR-19's option C says (the set's theorem stays tested: suite `glob`, `setspec`), or restate P13.56 with PR-19's option D.
+### P13.55 `[ ]` The sort and the repeats in `matchesCandidate` (Q-29 answered yes: A-28, DECISIONS.md PR-19; the last port change)
+- Depends on: P13.53, P13.54 (`matchesInto_append`). The user answered Q-29 yes in session 212 (A-28), on a condition: "as long as it doesn't mess with performance", and "Do the matchesCandidate change last"; so this task runs after P13.54 and nothing waits for the user. If the benchmark gate below fails, undo the swap and drop this task and P13.56 as PR-19's option C says (the set's theorem stays tested: suite `glob`, `setspec`); do not take option D without a new proposal.
 - `GlobSet.matchesCandidate` is `(strats.foldl (fun out s => s.matchesInto path out) #[]).qsort (· < ·)` and then drops a repeat of the previous element. Core has no lemma about `Array.qsort`; `Array.mergeSort` has `Array.mergeSort_perm` and `Array.pairwise_mergeSort`.
   This task makes the swap PR-19 proposes (one word) and proves what the two lines return.
 - Run first (rule 3): P13.15's `setspec` line, and the gate numbers of PR-19 (`bench-pr19.txt`). Nothing to add.
-- Port change (rule 7, only after Q-29 is answered yes; gate `walk_ignore_rules walk_ignore_strategies walk_ignore_suffix walk_many_roots tree_files tree_files_pipe tree_type`, the 8% rule). In `GlobSet.matchesCandidate` (compiled; the scratch binary of
+- Port change (rule 7 and A-28; the gate is the user's, "Benchmark gate (the user's, A-28)" below, which **replaces for this task only** the seven-case gate and best-of-five rule that PR-19 and rule 7 name). In `GlobSet.matchesCandidate` (compiled; the scratch binary of
   session 203 built, passed `lake test -- glob` and `-- gitignore`, and timed as PR-19 says):
   ```lean
     let all := (self.strats.foldl (init := #[]) fun out s => s.matchesInto path out).mergeSort (· ≤ ·)
   ```
   in place of the `qsort` line, and nothing else. Update the comment of `Leangrep/Globset.lean`'s header if it names the sort.
+- **Benchmark gate (the user's, A-28).** The same as P13.33's "Benchmark gate (the user's, A-27)", steps 1 to 5, with `mean_table.py ... qsort mergeSort`: copy the binary before editing
+  under `Leangrep/` (`cp .lake/build/bin/leangrep <scratchpad>/leangrep-base`; the base is the tree with P13.54 committed); base, then new, each `scripts/bench.sh -g -n 5 -t 300` over **every
+  case** (no case names), one after the other, `uptime` before each; compare the **means**; every case `ok` in both files; **no case more than 8% slower on the mean**, and for a case over 8% on the first pair, rule 7's three paired batches
+  (new, base, base, new, new, base; compare the means of their means), still over 8% means undo the swap and take option C. **The whole table** (every case with rg and GNU grep in the
+  two locales, leangrep before and after, the change, leangrep against rg and grep-U, the geometric means) is pasted into PROGRESS.md and **shown to the user in the session's last message**;
+  `mean_table.py` is outside the repository (name it so). Record every run's `uptime`, and the base and new sha256.
 - Helper (compiled against the swapped code, with `sorry`):
   ```lean
   theorem GlobSet.matchesCandidate_mem (set : GlobSet) (c : Candidate) (hne : set.isEmpty = false) (i : Nat) :
@@ -9220,7 +9227,7 @@ Facts that shaped the tasks (session 203):
 - Done when: the two helper theorems (or what P13.56 needs from them) are proved with guards; `matchesCandidate` sorts with `mergeSort`; the four commands and the gate pass (record base and new sha256 and both tables).
 
 ### P13.56 `[ ]` `GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once
-- Depends on: P13.52, P13.53, P13.54, P13.55 (so on Q-29).
+- Depends on: P13.52, P13.53, P13.54, P13.55 (Q-29 was answered yes, A-28; if P13.55's gate fails and option C is taken, this task is dropped with it).
 - The primary theorem of the glob half, P13.15's statement, exactly. The hypothesis `hre` is `RegexAgrees` for the globs whose strategy runs a regex; the path has a file name (`HasName`: P13.45). For the three strategies P13.20 added
   (`basenamePrefix`, `basenameSuffix`, `component`), P13.19 proved what they mean; P13.53 and P13.54 say what each returns, and this task joins them.
 - Run first (rule 3): the `setspec` line of suite `glob` (session 203): `glob: setspec: 3 sets, 1896 globs (1584 of the regex strategy, 9 strategies in all), 1038 (set, path) pairs, 42129 (glob, path) matches, 0 wrong`: exactly the conclusion, on
