@@ -5990,7 +5990,7 @@ through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
   is in suite `memchr` (at least 1,093 checks more); the two loops are total and the five
   helpers public; the four commands pass; the benchmark gate holds.
 
-### P13.10 `[ ]` Lines: `LineStep.next` and `Lines.locate`
+### P13.10 `[x]` Lines: `LineStep.next` and `Lines.locate`
 - Depends on: P13.9.
 - `LineStep.next` is the loop of every line-by-line path of `Searcher/Core.lean`
   (`for line in stepper.matches buf`), and `Lines.locate` turns the offset the matcher returns

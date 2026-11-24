@@ -182,6 +182,43 @@ def extra : TestM Unit := do
                           bytesRangeInBuffer := m 0 8 }
   checkEq "SinkMatch.lines crlf" (smCrlf.lines.toArray.map String.fromUTF8!) #["ab\r\n", "cd\r\n"]
 
+/-- Every haystack of 0 to 8 bytes over the terminator and one other byte (511). -/
+def lineHaystacks : List ByteArray := Id.run do
+  let mut out : List ByteArray := [ByteArray.empty]
+  let mut layer : List (List UInt8) := [[]]
+  for _ in [0:8] do
+    layer := layer.flatMap fun l => [nl :: l, 'a'.toUInt8 :: l]
+    out := out ++ layer.map fun l => ⟨l.toArray⟩
+  return out
+
+/-- `IsLine` of `LeangrepProofs/Searcher/Lines.lean` (P13.10), as a `Bool`. -/
+def isLineB (t : UInt8) (bytes : ByteArray) (stop s e : Nat) : Bool :=
+  decide (s < e) && decide (e ≤ stop) &&
+    (List.range e).all (fun j => !(decide (s ≤ j) && decide (j + 1 < e)) || bytes[j]! != t) &&
+    (bytes[e - 1]! == t || e == stop)
+
+/-- P13.10: the right-hand sides of `LineStep.next_spec` and `locate_zero_spec`, as `Bool`s, on every
+haystack of 0 to 8 bytes over the terminator and one other byte: `locate` (on `Match.zero i`) for
+every `i` in the buffer, `next` for every `pos` and `end` in the buffer. -/
+def lineSpecs : TestM Unit := do
+  let hs := lineHaystacks
+  check "line_specs haystacks" (hs.length == 511)
+  for bytes in hs do
+    for i in [0:bytes.size] do
+      let l := Lines.locate bytes nl (Matcher.Match.zero i)
+      check s!"locate_zero_spec {bytes.toList} {i}"
+        (decide (l.start ≤ i) && decide (i < l.end) && isLineB nl bytes bytes.size l.start l.end &&
+          (l.start == 0 || bytes[l.start - 1]! == nl))
+    for pos in [0:bytes.size + 1] do
+      for e in [0:bytes.size + 1] do
+        let st : LineStep := LineStep.new nl pos e
+        let ok := match st.next bytes with
+          | none => decide (st.end ≤ st.pos)
+          | some ((s, e'), st') =>
+            !decide (st.end ≤ st.pos) && s == st.pos && isLineB st.lineTerm bytes st.end s e' &&
+              st' == { st with pos := e' }
+        check s!"next_spec {bytes.toList} {pos} {e}" ok
+
 def run : TestM Unit := do
   lineCount
   lineLocate
@@ -194,5 +231,6 @@ def run : TestM Unit := do
   precedingLinesEmpty1
   precedingLinesEmpty2
   extra
+  lineSpecs
 
 end Tests.SearcherLines

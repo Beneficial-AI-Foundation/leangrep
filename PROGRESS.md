@@ -10017,3 +10017,28 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - Stubs: none. Performance notes: unchanged.
 - PLAN.md: P13.9 `[x]`. PORT_MAP.md: the `memchr.rs` row.
 - Next: **P13.10** (`LineStep.next` and `Lines.locate`). Open questions unchanged.
+
+### Session 169: 2026-11-24: P13.10 `LineStep.next` and `Lines.locate`
+
+- **Run first (rule 3).** `Tests/SearcherLines.lean`: `lineHaystacks` (the 511 haystacks over the terminator and `a` of 0 to 8 bytes),
+  `isLineB` (`IsLine` as a `Bool`) and `lineSpecs`: `Lines.locate` on `Match.zero i` for every `i < size` against the right-hand side of
+  `locate_zero_spec`, and `LineStep.next` for every `pos` and `end` in `0..size` against the right-hand side of `LineStep.next_spec`
+  (`none` iff `end ≤ pos`; otherwise `s = pos`, `IsLine`, `st' = {st with pos := e}`), one check per comparison, plus one that the
+  haystack count is 511. It adds 37,376 checks (1 + sum over n of 2^n (n + (n+1)^2)); `lake test -- searcher-lines` after:
+  `searcher-lines: 37511 passed, 0 failed, 0 skipped` (135 before). It passed on the unchanged port before any proof; no mismatch.
+- **Port change:** none. No file under `Leangrep/` changed; the binary's sha256 is still
+  `bfd70780398186f2307306664225113004774aadc439df235d8a7b591bb9a8f3`. No benchmark gate.
+- **Proved** (`LeangrepProofs/Searcher/Lines.lean`, imported by `LeangrepProofs.lean`; each with the axiom guard, both
+  `[propext, Classical.choice, Quot.sound]`): `LineStep.next_spec`, `locate_zero_spec`, with `IsLine` as printed. No helper lemmas, none added
+  to `Basic.lean`. Proofs: `next` cases on `memchr` with `memchr_eq_some_iff` / `memchr_eq_none_iff` (`min end size = end` by `h`);
+  `locate` first obtains the start `a` (from `memrchr_eq_some_iff` / `memrchr_eq_none_iff` on `[0, i)`: `a ≤ i`, `a = 0 ∨ bytes[a-1]! = t`,
+  no terminator in `[a, i)`), shows the `if` on `bytes[i-1]!` is always false (a terminator at `i-1` would make `a = i`), then obtains the end
+  `e` from `memchr` on `[i, size)`; `a ≤ e` removes the `Match.new` panic branch. Notes: `|>.getD` swallows what follows it (parenthesise it
+  inside an `∃`); `rw` cannot rewrite the start under the `if`'s `Decidable` instance, use `simp only [ha, he]`; `if_true`/`if_false`/`if_neg`
+  are deprecated here (`ite_true`, `ite_false`, `simp only [h, Bool.false_eq_true, ite_false]`).
+- **The four commands:** `lake build`: `Build completed successfully (426 jobs).` (425 + the new proof module; the known `hj` warning only).
+  `lake test`: 74 suite lines, summed 669,898 passed, 0 failed, 25,968 skipped (632,522 before, plus the 37,376). `scripts/difftest.sh`:
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2793 passed, 0 failed`. `scripts/lint.sh`: `lint: ok`.
+- Stubs: none. Performance notes: unchanged.
+- PLAN.md: P13.10 `[x]`. PORT_MAP.md: the `lines.rs` row.
+- Next: **P13.11** (`Lines.countRange`, with `count_eq`; changes the port, so it has the benchmark gate). Open questions unchanged.
