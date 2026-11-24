@@ -24,7 +24,10 @@ inductive, `Matches`, which the proofs use. Main theorems, in plain words:
 * `componentLiteral_spec`: a glob `**/lit…` that `Glob.componentLiteral` accepts matches only a path
   that has `lit` at the start of a component: some `s` that is 0 or follows a `/`, with
   `Strategy.startsWith lit` true of the path from `s` on (necessary, not sufficient).
-  Helpers: `startsWith_iff`, `endsWith_iff` (the two functions are list prefix and suffix),
+* `basenameLiteral_spec` (P13.45): a glob `**/lit` that `Glob.basenameLiteral` accepts matches a path
+  with a file name (or the empty path: `HasName`) exactly when the candidate's basename is `lit`.
+  Helpers: `rfindByteBefore_eq_some`, `rfindByteBefore_eq_none`, `fileName_eq`, `basename_of_hasName`.
+  Other helpers: `startsWith_iff`, `endsWith_iff` (the two functions are list prefix and suffix),
   `afterLastSlash_spec`, `lastComponent_split`, and one `_tokens` lemma per extractor.
 
 Not proved here: that the regex `tokensToRegex` builds, run by the regex engine, decides `Matches`.
@@ -1076,5 +1079,161 @@ theorem componentLiteral_spec (g : Glob) (lit : String) (h : g.componentLiteral 
 /-- info: 'Leangrep.Globset.componentLiteral_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms componentLiteral_spec
+
+/-- The paths the strategies are right about: empty, or with a file name (`Pathutil.fileName`
+gives none to a path whose last component is `..`, as Rust's `file_name`). -/
+def HasName (p : ByteArray) : Prop := p.isEmpty = true ∨ (Pathutil.fileName p).isSome = true
+
+
+/-! ### P13.45: the file name of a candidate -/
+
+theorem rfindByteBefore_eq_some (bs : ByteArray) (b : UInt8) (n i : Nat) :
+    Pathutil.rfindByteBefore bs b n = some i ↔ i < n ∧ bs[i]! = b ∧ ∀ j, i < j → j < n → bs[j]! ≠ b := by
+  induction n with
+  | zero => simp [Pathutil.rfindByteBefore]
+  | succ n ih =>
+    rw [Pathutil.rfindByteBefore]
+    by_cases h : bs[n]! = b
+    · have : (bs[n]! == b) = true := by simpa using h
+      simp only [this, ite_true, Option.some.injEq]
+      constructor
+      · rintro rfl; exact ⟨by omega, h, fun j hj hj' => by omega⟩
+      · rintro ⟨h1, h2, h3⟩
+        by_cases hin : i = n
+        · exact hin.symm
+        · exact absurd h (h3 n (by omega) (by omega))
+    · have : (bs[n]! == b) = false := by simpa using h
+      simp only [this, Bool.false_eq_true, ite_false]
+      rw [ih]
+      constructor
+      · rintro ⟨h1, h2, h3⟩
+        refine ⟨by omega, h2, fun j hj hj' => ?_⟩
+        by_cases hjn : j = n
+        · subst hjn; exact h
+        · exact h3 j hj (by omega)
+      · rintro ⟨h1, h2, h3⟩
+        have : i ≠ n := by rintro rfl; exact h h2
+        exact ⟨by omega, h2, fun j hj hj' => h3 j hj (by omega)⟩
+
+theorem rfindByteBefore_eq_none (bs : ByteArray) (b : UInt8) (n : Nat) :
+    Pathutil.rfindByteBefore bs b n = none ↔ ∀ j, j < n → bs[j]! ≠ b := by
+  induction n with
+  | zero => simp [Pathutil.rfindByteBefore]
+  | succ n ih =>
+    rw [Pathutil.rfindByteBefore]
+    by_cases h : bs[n]! = b
+    · have : (bs[n]! == b) = true := by simpa using h
+      simp only [this, ite_true]
+      simp only [reduceCtorEq, false_iff]
+      intro hall
+      exact hall n (by omega) h
+    · have : (bs[n]! == b) = false := by simpa using h
+      simp only [this, Bool.false_eq_true, ite_false]
+      rw [ih]
+      constructor
+      · intro h1 j hj
+        by_cases hjn : j = n
+        · subst hjn; exact h
+        · exact h1 j (by omega)
+      · intro h1 j hj
+        exact h1 j (by omega)
+
+/-- `rfindByteBefore` for `/` is `afterLastSlash`, one more than the index it finds (0 for none). -/
+theorem rfindByteBefore_slash (p : ByteArray) : ∀ n,
+    ((Pathutil.rfindByteBefore p '/'.toUInt8 n).map (· + 1)).getD 0 = Pathutil.afterLastSlash p n
+  | 0 => rfl
+  | n + 1 => by
+    rw [Pathutil.rfindByteBefore, Pathutil.afterLastSlash]
+    by_cases h : (p[n]! == '/'.toUInt8) = true
+    · simp [h]
+    · have h' : (p[n]! == '/'.toUInt8) = false := by simpa using h
+      simp only [h', Bool.false_eq_true, ite_false]
+      exact rfindByteBefore_slash p n
+
+/-- Core has no `LawfulBEq ByteArray`: `==` is equality of the bytes. -/
+theorem byteArray_beq_iff (a b : ByteArray) : (a == b) = true ↔ a = b := by
+  show (a.data == b.data) = true ↔ _
+  rw [beq_iff_eq]
+  exact ⟨ByteArray.ext, fun h => h ▸ rfl⟩
+
+theorem fileName_eq (p : ByteArray) (hp : p.isEmpty = false) :
+    Pathutil.fileName p =
+      if Pathutil.lastComponent p = "..".toUTF8 then none else some (Pathutil.lastComponent p) := by
+  unfold Pathutil.fileName Pathutil.rfindByte
+  rw [hp]
+  simp only [Bool.false_eq_true, ite_false]
+  rw [rfindByteBefore_slash]
+  have e : (Pathutil.lastComponent p) = p.extract (Pathutil.afterLastSlash p p.size) p.size := rfl
+  rw [← e]
+  split
+  · rename_i h1
+    split
+    · rfl
+    · rename_i h2; exact absurd ((byteArray_beq_iff _ _).mp h1) h2
+  · rename_i h1
+    split
+    · rename_i h2; exact absurd ((byteArray_beq_iff _ _).mpr h2) h1
+    · rfl
+
+theorem basename_eq (p : ByteArray) : (Candidate.fromBytes p).basename = (Pathutil.fileName p).getD .empty := rfl
+
+theorem ext_eq (p : ByteArray) :
+    (Candidate.fromBytes p).ext = (Pathutil.fileNameExt (Candidate.fromBytes p).basename).getD .empty := rfl
+
+/-- The guard `!rest.isEmpty` of `Glob.basenameTokens`: the tokens after `**` are not empty. -/
+theorem basenameTokens_ne (g : Glob) (rest : Array Token) (h : g.basenameTokens = some rest) :
+    rest.toList ≠ [] := by
+  unfold Glob.basenameTokens at h
+  simp [guard, Option.bind_eq_some_iff] at h
+  obtain ⟨hci, h1, h2, ⟨x, hx⟩, rfl⟩ := h
+  intro he
+  have := congrArg List.length he
+  simp at this
+  omega
+
+/-- A path with a file name (or none at all) has as basename its last component. -/
+theorem basename_of_hasName (p : ByteArray) (hp : HasName p) :
+    (Candidate.fromBytes p).basename = Pathutil.lastComponent p := by
+  rw [basename_eq]
+  rcases hp with he | hs
+  · have hf : Pathutil.fileName p = none := by simp [Pathutil.fileName, he]
+    rw [hf]
+    have hsz : p.size = 0 := by simpa [ByteArray.isEmpty] using he
+    have hnil : p.data.toList = [] := by
+      have : p = ByteArray.empty := by simpa using hsz
+      simp [this]
+    refine (ByteArray.ext (Array.toList_inj.mp ?_)).symm
+    unfold Pathutil.lastComponent
+    rw [extract_toList]
+    simp [hnil]
+  · have hne : p.isEmpty = false := by
+      cases hb : p.isEmpty
+      · rfl
+      · simp [Pathutil.fileName, hb] at hs
+    rw [fileName_eq p hne] at hs ⊢
+    split at hs
+    · simp at hs
+    · rename_i hd
+      split
+      · rename_i hd'
+        exact absurd hd' hd
+      · rfl
+
+theorem basenameLiteral_spec (g : Glob) (lit : String) (h : g.basenameLiteral = some lit) (p : ByteArray)
+    (hp : HasName p) : GlobMatches g p ↔ (Candidate.fromBytes p).basename = lit.toUTF8 := by
+  obtain ⟨rest, hr, hl⟩ : ∃ rest, g.basenameTokens = some rest ∧ literalString rest = some lit := by
+    simpa [Glob.basenameLiteral, Option.bind_eq_some_iff] using h
+  have hlb := literalString_eq rest lit hl
+  have hne := basenameTokens_ne g rest hr
+  obtain ⟨-, -, ho⟩ := basenameTokens_tokens g rest hr
+  rw [basename_of_hasName p hp, matches_basename g rest hr hne p]
+  obtain ⟨pre, hp', hpre, hbase⟩ := lastComponent_split p
+  rw [hp', basenameTokens_spec g rest hr pre _ hbase hpre,
+    matches_literals_iff g.opts ho rest.toList _ _ hlb]
+  exact ⟨fun h => ByteArray.ext (Array.toList_inj.mp h), fun h => by rw [h]⟩
+
+/-- info: 'Leangrep.Globset.basenameLiteral_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms basenameLiteral_spec
 
 end Leangrep.Globset

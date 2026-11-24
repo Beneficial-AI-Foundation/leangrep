@@ -11262,3 +11262,24 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
 - PORT_MAP.md: the `gitignore.rs` and `dir.rs` rows say what is proved; the `lib.rs` row points at P13.45 to P13.56 for the set's bookkeeping. PLAN.md: P13.15 `[x]`.
 - Stubs: none. Performance notes: none new (PR-19 has the measurement of a proposed change).
 - Next: P13.45 to P13.54 in file order (P13.50 may run first; P13.45 to P13.49 and P13.51 to P13.54 need no answer); P13.55 and P13.56 wait for Q-29; P13.28; P13.33, then P13.34 and P13.40; P13.30 to P13.32; P13.21 last.
+
+## Session 204: P13.45 `Pathutil.rfindByte` total, the file name of a candidate, and `basenameLiteral_spec`
+
+- **Port change** (`Leangrep/Globset/Pathutil.lean`, the only one): `private def rfindByte` (a `while` loop) is replaced by `rfindByteBefore` (a structural recursion on the bound) and
+  `rfindByte bs b := rfindByteBefore bs b bs.size`, both public, as PLAN.md prints them. Same results; suites `glob` and `gitignore` unchanged.
+- **Proofs** (`LeangrepProofs/Globset/Glob.lean`, after `componentLiteral_spec`; the `-- BEGIN matchesB` block is untouched): `HasName`, `rfindByteBefore_eq_some`, `rfindByteBefore_eq_none`,
+  `fileName_eq`, `basename_eq`, `ext_eq` (as printed), `basenameLiteral_spec` (guard: `[propext, Classical.choice, Quot.sound]`). Added helpers: `rfindByteBefore_slash`, `byteArray_beq_iff`
+  (core has no `LawfulBEq ByteArray`: `==` is `=`, from `ByteArray.ext`), `basenameTokens_ne`, `basename_of_hasName`. `basenameLiteral_spec`: `GlobMatches g p` is `Matches` of the tokens
+  (`matches_basename`), which on the `lastComponent_split` of `p` is `Matches rest base` (`basenameTokens_spec`), which is `base = lit` (`matches_literals_iff`); and `HasName p` makes
+  `basename` the last component (`basename_of_hasName`: the empty path, or `fileName_eq`). `lit ≠ ""` and the `recursivePrefix` disjunct needed no separate argument.
+  The `ext_eq` and `fileName_eq` statements are what P13.46 and P13.47 use. Compiled on the first full run; no statement changed, no rule 2 case.
+- **Checks** (tree `85a2feb` plus the files below): `lake build` "Build completed successfully (438 jobs)"; `lake test`: `glob: 1257 passed, 0 failed, 0 skipped` (before and after), 74 summary lines,
+  **732,395 passed, 0 failed, 25,968 skipped** (the same as before); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- **Benchmark gate** (rule 7; `-n 5 -t 300`, serially, load average 2.0 to 2.1 throughout; `uptime` before base `12:52:37 ... load average: 2,02, 2,23, 2,31`, before new `12:52:39 ... 2,02, 2,23, 2,31`, after `12:52:41 ... 2,10, 2,25, 2,31`).
+  Base binary `/home/semar/.cache/leangrep-baselines/phase13-orca/leangrep-6dd725e`, sha256 `dd08805ef1eced0352534deb25910258116ed9af0de18fb2978eaad86477d67a`; new binary
+  `.lake/build/bin/leangrep`, sha256 `59c2b2f5aa8677015cfcdfb3e51e2f61c3c4f2f9fff963bb56d11e628de12b1a`. Best of five, ms, base then new (ratio); every case `ok` in both:
+  `tree_files` 18/18 (1.00), `tree_files_pipe` 16/17 (1.06), `tree_type` 35/34 (0.97), `walk_many_roots` 19/20 (1.05), `walk_ignore_rules` 42/44 (1.05), `walk_ignore_strategies` 19/20 (1.05),
+  `walk_ignore_suffix` 21/20 (0.95). No case more than 8% slower (the largest, 1 ms of 16, is the noise of session 157); no paired batches needed.
+- PORT_MAP.md: the `pathutil.rs` row. PLAN.md: P13.45 `[x]`.
+- Stubs: none. Performance notes: none new.
+- Next: P13.46 and P13.49 wait for a ruling on `Glob.ext` and `Glob.suffix` (the `==` guards, A-26); P13.47, P13.48, P13.50 to P13.54 need no answer; P13.55 and P13.56 wait for Q-29.

@@ -8756,7 +8756,7 @@ Facts that shaped the tasks (session 203):
   `LeangrepProofs.lean`), and the two lawful instances go in `LeangrepProofs/Basic.lean`. Session 203 compiled every Lean block of P13.45 to P13.56 together, in this order, in one file
   (`PlanBlocks.lean`, extracted from this text by a script): 21 blocks, no error and no warning but `sorry`.
 
-### P13.45 `[ ]` `Pathutil.rfindByte` total, the file name and extension of a candidate, and `basenameLiteral_spec`
+### P13.45 `[x]` `Pathutil.rfindByte` total, the file name and extension of a candidate, and `basenameLiteral_spec`
 - Depends on: P13.15, P13.18b (`basenameTokens_spec`), P13.19 (`afterLastSlash_spec`, `lastComponent_split`).
 - `Candidate.basename` is `(Pathutil.fileName path).getD .empty`, and `fileName` finds the last `/` with `rfindByte`, a `while` loop, which does not unfold
   (Phase 13 "Proof patterns"). This task makes `rfindByte` a total recursion (rule 7, the first kind of change: same behaviour, a function a proof can unfold),
@@ -8814,6 +8814,11 @@ Facts that shaped the tasks (session 203):
   tokens have `rest ≠ #[]` after the first. Then `HasName p`: `p` empty makes both sides false (`lit ≠ ""`, `basename = .empty`); `p` not empty and `fileName p` some gives, by `fileName_eq`, `basename = lastComponent p`.
 - Done when: `rfindByte` is the total recursion above; `basenameLiteral_spec` is proved as printed, with its axiom guard; `lake build`, `lake test`, `scripts/difftest.sh`, `scripts/lint.sh` pass; the
   benchmark gate named above passes (rule 7; record base and new binary sha256).
+- Done in session 204 (one session, no split; PROGRESS.md has the numbers). `rfindByteBefore` and `rfindByte` are as printed in `Leangrep/Globset/Pathutil.lean`. `HasName`, `basenameLiteral_spec`
+  (guard: `[propext, Classical.choice, Quot.sound]`) and the helpers `rfindByteBefore_eq_some`, `rfindByteBefore_eq_none`, `fileName_eq`, `basename_eq`, `ext_eq` are in `LeangrepProofs/Globset/Glob.lean`; added
+  helpers: `rfindByteBefore_slash` (`rfindByteBefore p 47 n`, plus one, is `afterLastSlash p n`), `byteArray_beq_iff` (`==` on `ByteArray` is `=`), `basenameTokens_ne` (`rest` is not empty),
+  `basename_of_hasName` (`HasName p` gives `basename = lastComponent p`). `basenameLiteral_spec` is `matches_basename`, `basenameTokens_spec` and `matches_literals_iff` on the `lastComponent_split` of the path;
+  `lit ≠ ""` was not needed. Gate: no case more than 6% slower (1 ms of 16).
 
 ### P13.46 `[ ]` `ext_spec`: the guards of `Glob.ext` read by `matches`
 - Depends on: P13.45 (`HasName`, `rfindByteBefore_eq_some`, `fileName_eq`, `ext_eq`).
