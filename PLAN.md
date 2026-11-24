@@ -133,7 +133,7 @@ is about what the pool does), `lazy.rs`.
 | 12R | Review of the project at `e88ffef`. Differential harness, live input and output, DFA windows, stdout identity, Unicode documentation and two optimizations | 11 | 11 |
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
-| 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. P13.12 waits for Q-21. Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Waiting for the user: P13.12 (Q-21); P13.18b, P13.19, P13.20 and P13.15 (Q-26, PR-16); P13.26 and P13.27 (Q-27, PR-17); P13.33, P13.34 and P13.40 (Q-28, PR-18) | 45 | 21 to 45 |
+| 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26 and Q-27. Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Waiting for the user: only P13.33, P13.34 and P13.40 (Q-28, PR-18: the user asked two questions back, A-26) | 46 | 21 to 46 |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -155,10 +155,10 @@ Phases 14 to 16 and P12.5; its file order is P17.1 to P17.4, P17.6a, P17.6b, P17
 P17.6a and P17.6b need nothing from P17.1 to P17.4 and may run beside them in a worktree. Phase 13
 (session 158) needs the phases before it only for their code: P13.1 first, P13.2 after it, P13.3
 to P13.5 in order, P13.6 after P13.2, P13.7 after P13.4 and P13.6, P13.8 after P13.7; P13.9
-after P13.2, then P13.10 and P13.11; P13.12 waits for Q-21 (DECISIONS.md) and P13.9; P13.13
+after P13.2, then P13.10 and P13.11; P13.12 needs P13.9 (Q-21 was answered yes, A-26) and P13.12b needs P13.12; P13.13
 needs P13.4 and P13.9, P13.14 needs P13.2, P13.15 needs P13.5 and P13.20, P13.16 needs P13.2.
-Session 159 (A-25): P13.17 after P13.2, then P13.18a, P13.18b (which waits for Q-26), P13.19 and P13.20 in order, and P13.20 also
-after P13.5; they stand in the file after P13.12 and before P13.13. P13.21 waits for the tasks
+Session 159 (A-25): P13.17 after P13.2, then P13.18a, P13.18b (Q-26 was answered yes, A-26), P13.19 and P13.20 in order, and P13.20 also
+after P13.5; they stand in the file after P13.12b and before P13.13. P13.21 waits for the tasks
 P13.16 writes.
 
 ---
@@ -5039,24 +5039,27 @@ Found in session 158; use them instead of searching again.
 
 File order, which is the order of the three milestones of PR-14 and then the candidates that
 open with a task of their own: P13.1 (the bug), P13.2 to P13.8 (the multi-needle search: its
-theorems, then the scan they license), P13.9 to P13.12 (`memchr` and lines), P13.13 to P13.16
+theorems, then the scan they license), P13.9 to P13.12b (`memchr` and lines), P13.13 to P13.16
 (one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval
-sets with UTF-8 sequences). P13.12 waits for the user's answer to Q-21 and is skipped by the
-next-task rule until then. P13.9 to P13.11 need only P13.2 and may run before P13.3 to P13.8 if
+sets with UTF-8 sequences). Session 195 (A-26): the user answered Q-21 yes, so P13.12 (`memchr` and
+`memrchr` through libc) is unblocked, with the user's condition that no theorem breaks; P13.12b (SIMD
+for the four other functions, measured first, dropped if no case gains) needs P13.12. Neither changes
+a proof. **What waits for the user now is only Q-28** (DECISIONS.md PR-18 and its addendum of session
+195): P13.33, P13.34 and P13.40, which the next-task rule skips. P13.9 to P13.11 need only P13.2 and may run before P13.3 to P13.8 if
 a session is blocked there; P13.13 to P13.16 need what each names. P13.6 needs P13.2.
 
-Session 159 (A-25): P13.17 to P13.20, the glob milestone of PR-15, stand after P13.12 and before
+Session 159 (A-25): P13.17 to P13.20, the glob milestone of PR-15, stand after P13.12b and before
 P13.13: after the two milestones accepted with PR-14, before the opening tasks. P13.17 to
 P13.19 need only P13.2 and the task before each, and may run earlier if a session is blocked
-(session 172: P13.18b waits for the user's answer to Q-26, DECISIONS.md PR-16, and so do P13.19 and P13.20 after it);
+(session 172: P13.18b waited for the user's answer to Q-26, DECISIONS.md PR-16, and so did P13.19 and P13.20 after it; session 195: the answer is yes, option A, A-26, so they are unblocked, in the order P13.18b, P13.19, P13.20);
 P13.20 changes what the binary does and needs P13.19 and P13.5 (two of its strategies call
 `prefixIds` and `suffixIds`, and the third `prefixIds`). P13.16 no longer needs P13.15 (the route
 through a loop with an early `return` is in "Proof patterns"). P13.21 is last.
 
 Session 173 (P13.13): P13.22 to P13.29 stand directly after P13.13, the tasks it opens. P13.22 to P13.25 (one per
 `Choice` constructor, `.memchr` being P13.13's own) need only P13.13 and each other's file, so run them in file
-order; P13.26 and P13.27 (the assembled theorems) need all four **and the user's answer to Q-27** (DECISIONS.md
-PR-17), and are skipped by the next-task rule until then, as P13.12 is for Q-21. P13.28 and P13.29 (the packed pair
+order; P13.26 and P13.27 (the assembled theorems) need all four (session 195: the user's answer to Q-27, DECISIONS.md
+PR-17, is yes, option A, A-26, so they are unblocked: P13.22 to P13.25 are done). P13.28 and P13.29 (the packed pair
 inside Two-Way) need only P13.9 and P13.28; P13.28 changes the port (`Prefilter.find` total) and has a benchmark gate.
 
 Session 180 (P13.14): P13.30 to P13.32 stand directly after P13.14, the tasks it opens. P13.30 (`searchHalf` and `isMatch`) and
@@ -5073,7 +5076,8 @@ which P13.30 and P13.31 use.
 
 Session 184 (P13.16): P13.33 to P13.44 stand directly after P13.16, the tasks it opens, before P13.21. P13.33 to P13.40 are the
 interval-set operations. **P13.33 waits for the user's answer to Q-28** (DECISIONS.md PR-18: `canonicalize` sorts with `Array.qsort`, which
-has no lemma; the task swaps it for `Array.mergeSort`, a change rule 7 does not list), so it is skipped by the next-task rule, and so are P13.34
+has no lemma; the task swaps it for `Array.mergeSort`, a change rule 7 does not list; session 195: the user replied with two questions, A-26, and
+PR-18's addendum answers them, so Q-28 stands), so it is skipped by the next-task rule, and so are P13.34
 (`union`) and P13.40 (`caseFoldSimple`), which need it. P13.35 (`canonB_ext`), P13.36 (`push`), P13.37 (`intersect`), P13.38 (`difference`, needs
 P13.37's loop lemma, may split) and P13.39 (the shape of `negate`) need only P13.16 and the task before each as named: run them in file order. P13.41
 to P13.44 are the UTF-8 sequences, in order: P13.41 (`next` and `toArray` total, a port change with a gate; its mask facts may be split off as
@@ -6128,10 +6132,14 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   are in `searcher-lines`; the four commands pass; the gate holds, and PROGRESS.md records the
   change in the cases above (the expected gain is small: say what was measured).
 
-### P13.12 `[ ]` `memchr` through libc (waits for the user's answer to Q-21)
-- Depends on: P13.9, **and DECISIONS.md Q-21 answered yes** (part 1 lists SIMD as out of scope;
-  libc's `memchr` uses it inside). Until then this task is not unblocked: skip it.
-- If allowed: `@[extern]` implementations of `Memchr.memchr` and `Memchr.memrchr` (the FFI
+### P13.12 `[ ]` `memchr` through libc (Q-21 answered yes: A-26)
+- Depends on: P13.9. The user answered Q-21 in session 195 (DECISIONS.md A-26): "yes you may use SIMD for
+  Memchr.memchr and its five siblings. Lets try to not break any theorems though". Part 1's "SIMD is out of
+  scope" is amended for these six functions. This task does the two libc covers (`memchr`, `memrchr`); P13.12b,
+  directly below, is the four others. The user's condition is a line of the "done when" below: no theorem of
+  `LeangrepProofs` changes, which `@[extern]` with the Lean body kept as the definition allows (the kernel and every
+  proof see only the body; only the compiled code calls C).
+- `@[extern]` implementations of `Memchr.memchr` and `Memchr.memrchr` (the FFI
   policy of part 1: in `Leangrep/Memchr.lean` only, each keeping its Lean definition as its
   body; the C goes in `c/` beside `leangrep_os.c`, built by `lakefile.lean` the same way).
   The Lean body is then the specification P13.9 proved, and the one new assumption is that the
@@ -6139,10 +6147,83 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   exhaustive check of P13.9 runs the compiled function; add haystacks of 0 to 300 bytes with
   every alignment of `start`, so that libc's word and vector paths are reached). `memchr2`,
   `memchr3` and their reverses have no libc counterpart: leave them.
-- Done when (written when Q-21 is answered: the answer may set conditions): the suite passes;
-  the four commands pass; `scripts/bench.sh -n 5` has `one_miss` at most 12 ms (18 today, of
-  which `memchr` is 9; provisional) and no case over 8% slower; `scripts/lint.sh` still allows
-  `@[extern]` only where CLAUDE.md says; TESTING.md and CLAUDE.md name the new C file.
+- Done when (written in session 195, with the user's condition of A-26): the suite passes, with the new
+  differential check (the compiled `Memchr.memchr` and `Memchr.memrchr`, which now run the C, against `Memchr.findByte`
+  and `Memchr.rfindByte` with `(· == n1)`, the Lean body, on haystacks of 0 to 300 bytes and every alignment of
+  `start`, and `stop` inside, at and beyond the size); the four commands pass; `scripts/bench.sh -n 5` has `one_miss`
+  at most 12 ms (18 today, of which `memchr` is 9; provisional) and no case over 8% slower (rule 7's gate: copy the
+  binary first, both runs in PROGRESS.md); `scripts/lint.sh` still allows `@[extern]` only where CLAUDE.md says;
+  TESTING.md and CLAUDE.md name the new C file; **and, the user's condition, every theorem of `LeangrepProofs`
+  compiles unchanged: `lake build` succeeds, `git diff --stat LeangrepProofs LeangrepProofs.lean` is empty (no proof,
+  no statement and no axiom guard edited, P13.9's eight theorems and every later theorem that names these functions
+  included), and the diff of `Leangrep/Memchr.lean` shows no change to the body of either definition, only the added
+  attribute, borrowing marks (`@&`) on parameters, and comments.** If a proof stops compiling because a function became `@[extern]`, do not edit the proof:
+  undo the change, write what failed in PROGRESS.md, and put a proposal in DECISIONS.md part 3.
+
+### P13.12b `[ ]` SIMD for `memchr2`, `memchr3`, `memrchr2` and `memrchr3`: measure first, drop if no case gains
+- Depends on: P13.12 (this task extends the C file P13.12 adds, its `@[extern]` conventions, its differential check in suite
+  `memchr` and its gate; read P13.12's PROGRESS.md entry first). Written in session 195 from the user's answer to Q-21
+  (DECISIONS.md A-26: SIMD is allowed for the six functions, and no theorem may break). **The user's permission is not a
+  requirement**: libc has no `memchr2`, `memchr3`, `memrchr2` or `memrchr3`, so any gain here is hand-written C, which this task
+  writes only if a measurement says it pays. No C is printed below on purpose: nothing of it has been compiled or timed.
+- What the four are (read from the tree in session 195; check each with `grep -rnE "memr?chr[23]\b" Leangrep --include='*.lean'`
+  before relying on it): `Leangrep/Memchr.lean` defines them over `Memchr.findByte` and `Memchr.rfindByte` (the same
+  `USize` loops as `memchr`, with a predicate for two or three bytes). Callers: `memchr2` and `memchr3` in `Choice.find`
+  (`Leangrep/RegexAutomata/Util/Prefilter.lean`, the prefilter of the `meta` `Pre` strategy, the PikeVM and the lazy DFA, chosen
+  by `memchr2New` and `memchr3New` when the needles are two or three single bytes) and in `Dfa/Accel.lean` (`findFwd`);
+  `memrchr2` and `memrchr3` only in `Dfa/Accel.lean` (`findRev`), whose callers are in `Dfa/Search.lean`.
+- Steps, in order. Do not skip to step 4.
+  1. **Which production paths reach them.** Find out, by `grep` for the importers of `Dfa/Search.lean` and `Dfa/Accel.lean`,
+     whether anything the `leangrep` binary runs (`Leangrep/Core`, `RegexAutomata/Meta`) reaches `Accel.findFwd` or
+     `Accel.findRev`. If not, `memrchr2` and `memrchr3` are reached by tests only and are out of this task (say so in PROGRESS.md);
+     `memchr2` and `memchr3` stay in through `Choice.find`.
+  2. **Which benchmark cases reach them.** List the cases of `scripts/bench.sh` whose pattern gives a prefilter of two or three
+     single bytes (alternations such as `a|b`, `-e x -e y`, classes such as `[ab]` followed by a literal). Profile each
+     (`scripts/bench.sh -p CASE`; TESTING.md section 6 says how to read the output) and write into PROGRESS.md a table: case, the
+     share of samples in the four functions (name the frame the profile shows). If no case spends at least 10% of its samples in
+     them, stop here: go to "Dropped".
+  3. **A prototype outside the repository** (a scratch directory: compile the C with the same `cc` flags as `lakefile.lean` and link it with a small
+     Lean program or a C driver against the repository's built objects; do not edit `Leangrep/`). Time the Lean loops (`Memchr.memchr2` and `Memchr.memchr3` as they are)
+     against a C function with SSE2 (and AVX2) on: a 15.6 MB haystack with no match (the size of `one_miss`), a 15.6 MB haystack
+     with the match in the last 100 bytes, and haystacks of 64 B, 1 KB and 64 KB at several `start` alignments. Best of five runs
+     each. Rust's approach, which the prototype follows, is in `reference/memchr-2.8.3/src/arch/generic/memchr.rs` (the `Two`
+     and `Three` types: one compare per needle, the masks or-ed, a move-mask, then the lowest set bit for a forward search
+     and the highest for a reverse one; one unaligned load at the start, then an aligned loop of four vectors, then a final
+     unaligned load that overlaps the last; a haystack shorter than one vector is searched byte by byte) and
+     `reference/memchr-2.8.3/src/arch/x86_64/sse2/memchr.rs` and `avx2/memchr.rs` (SSE2 is the baseline of x86_64; AVX2 is chosen
+     once, at run time, when the CPU has it). No load may touch a byte outside `[start, stop)` of the clamped range: a vector
+     load that would is replaced by the overlapping load or by the byte loop. Write the prototype's numbers into PROGRESS.md.
+     **Go on only if the C is at least 2 times faster than the Lean loop on the 15.6 MB miss**; otherwise go to "Dropped".
+  4. **The code.** Only now write the C, in the file P13.12 added and with its conventions (borrowed `ByteArray`, a `Nat` that is
+     not a scalar read as larger than any array, `Option Nat` built as P13.12 builds it), and the `@[extern]` attribute on each
+     of the functions the measurements justified (their Lean bodies unchanged). Architectures (Linux only, D-014): x86_64 gets
+     SSE2 and, if step 3 shows AVX2 pays, AVX2 behind a run-time test (a function with `__attribute__((target("avx2")))` and
+     `__builtin_cpu_supports`); aarch64 gets NEON only if an aarch64 machine is at hand to test it (code that has not been
+     run is not shipped); every other target, and aarch64 without that test, gets a portable C loop selected by `#if`. A Lean
+     fallback is **not** possible: an `@[extern]` function's compiled callers never run its Lean body, so the portable path is
+     C too. Mark each deliberate shortcut `-- ponytail: <its limit>, <the upgrade path>` (CLAUDE.md rule 6).
+  5. **The differential test** (suite `memchr`, with P13.12's): the compiled function against `Memchr.findByte` or
+     `Memchr.rfindByte` with the same predicate, for haystacks of 0 to 300 bytes over a small alphabet, every alignment of
+     `start` (0 to 63), `stop` inside, at and beyond the size and below `start`, needles that are equal to each other, and
+     bytes 0, 127, 128 and 255 as needles and as haystack bytes (a signed-compare mistake shows only there). Add the 15.6 MB
+     cases of step 3 (a miss and a hit near the end) for the compiled function, so that the aligned loop runs.
+  6. **The gate** (rule 7): copy the binary before editing; after the four commands, `scripts/bench.sh -n 5 -t 300` for
+     the cases of step 2 and `one_miss one_literal_word tree_literal start_literal`, base then new. No case may be more than
+     8% slower. A case **gains** when three paired batches (rule 7's method) show its median of bests at least 5% faster.
+- **The user's condition (A-26), as in P13.12**: no theorem of `LeangrepProofs` changes. `git diff --stat LeangrepProofs
+  LeangrepProofs.lean` is empty and the bodies of the four definitions are unchanged. If a proof stops compiling, undo, write what
+  failed in PROGRESS.md and put a proposal in DECISIONS.md part 3; never edit the proof.
+- Done when, one of two:
+  - **Shipped**: steps 1 to 6 are in PROGRESS.md with their numbers (the profile table, the prototype's timings, both gate runs);
+    at least one case of step 2 gains (step 6); the differential check passes with its counts printed; the four commands pass;
+    `scripts/lint.sh` prints `lint: ok`; the user's condition holds (`git diff --stat LeangrepProofs LeangrepProofs.lean` empty,
+    `lake build` succeeds); TESTING.md and CLAUDE.md say which architectures get which code. A function whose step 3 or step 6
+    numbers did not justify it keeps its plain Lean definition and is named as such in PROGRESS.md.
+  - **Dropped**: step 2's table or step 3's timings show no case can gain (no case spends 10% of its samples in the four functions,
+    or the C is under 2 times faster, or, after step 4, step 6 shows no case 5% faster: then undo step 4's changes with `git checkout`
+    before marking). The task is then marked `[x]` with the line "dropped, no case gains" and the numbers that decided it,
+    PROGRESS.md has them in full, and nothing under `Leangrep/`, `c/`,
+    `LeangrepProofs/` or `Tests/` has changed (a prototype stays outside the repository).
 
 ### P13.17 `[x]` Glob tokens: a semantics, its runnable form, the literal strategy
 - Depends on: P13.2.
@@ -6454,6 +6535,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   theorems, as printed, once PR-16 is answered (option A changes the guards of `basenameTokens` and of
   the three extractors from `x == some .recursivePrefix` to `x matches some Token.recursivePrefix`;
   gate `walk_ignore_rules walk_ignore_strategies tree_files`). P13.19 and P13.20 depend on P13.18b.
+  **Session 195: the user answered yes, PR-16 option A (DECISIONS.md A-26).** P13.18b is unblocked.
   The "done when" lines are at the end of the entry.
 - A-25 (Q-25): three ways to read a strategy off a glob's tokens that are not Rust's. This task
   adds the functions that recognise the three shapes, tests them, and proves what the shapes
@@ -6660,9 +6742,10 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   prints `lint: ok`; `scripts/difftest.sh` passes with the same count as before; the gate's two runs
   are in PROGRESS.md (session 172).
 
-### P13.18b `[ ]` basenameTokens_spec, basePrefix_spec and baseSuffix_spec (waits for the user's answer to Q-26)
-- Depends on: P13.18a, **and the user's answer to Q-26** (DECISIONS.md PR-16).
-- Skipped by the next-task rule until Q-26 is answered, as P13.12 is for Q-21.
+### P13.18b `[ ]` basenameTokens_spec, basePrefix_spec and baseSuffix_spec (Q-26 answered yes, option A: A-26)
+- Depends on: P13.18a. The user's answer to Q-26 (DECISIONS.md PR-16) came in session 195: yes, option A, so the guards of
+  `Glob.basenameTokens` and of the three P13.18 extractors compare with `matches` (`x matches some Token.recursivePrefix`),
+  not `==`; that port change is part of this task, with the gate below.
 - Done when: `basenameTokens_spec`, `basePrefix_spec` and `baseSuffix_spec` in the module as
   printed, each with its guard, with the port change PR-16 accepts (if it is option A, with its own
   gate: the four commands, then `walk_ignore_rules walk_ignore_strategies tree_files`, base against
@@ -6670,7 +6753,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   line as in step 1), `scripts/lint.sh` (`lint: ok`) and `scripts/difftest.sh` (the same count) pass.
 
 ### P13.19 `[ ]` The extractors mean what P13.20 will use them for
-- Depends on: P13.18b (so it waits for Q-26 too).
+- Depends on: P13.18b (Q-26 was answered yes, A-26, so nothing else waits).
 - The statements P13.20 rests on: each extractor of P13.18, in terms of the functions the
   strategies will call (`Pathutil.lastComponent`, `Strategy.startsWith`, `Strategy.endsWith`).
   No path is excluded. This is the user's condition for the strategies (A-25): proved against
@@ -7223,7 +7306,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   in PROGRESS.md); `Choice.find_memchr_exact` is proved in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, with
   `hb : c = .memchr b` (keeps `find_exact`'s conclusion word for word) and `hsz` added; the tasks that follow are
   P13.22 to P13.29 (directly below, in file order); the proposal is DECISIONS.md PR-17 and Q-27 (the two assembled
-  theorems, P13.26 and P13.27, wait for the answer; every other new task does not). The printed statements above are
+  theorems, P13.26 and P13.27, waited for the answer, which came in session 195: yes, option A, A-26; every other new task did not). The printed statements above are
   unchanged. Evidence, not a dependency: `/home/semar/.cache/leangrep-baselines/phase13-orca/p13.13/`.
 
 ### P13.22 `[x]` `.memchr2` and `.memchr3`: `find` is the exact span
@@ -7410,11 +7493,10 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
 - Done when: `Choice.find_memmem_exact` is proved as printed, with its axiom guard; the four commands pass; nothing
   under `Leangrep/` changes.
 
-### P13.26 `[ ]` `Choice.find_exact`: the assembled theorem (waits for Q-27)
-- Depends on: P13.13, P13.22, P13.23, P13.24, P13.25, **and the user's answer to Q-27** (DECISIONS.md PR-17,
-  option A). The statement below is PR-17's amended `find_exact`: P13.13's printed text plus the two hypotheses
-  `hsz` and `hTW`. Until the user answers, this task is skipped by the next-task rule (as P13.12 waits for Q-21).
-  If the user answers otherwise, rewrite this task from the answer (PR-17 option B drops it).
+### P13.26 `[ ]` `Choice.find_exact`: the assembled theorem (Q-27 answered yes, option A: A-26)
+- Depends on: P13.13, P13.22, P13.23, P13.24, P13.25. The user's answer to Q-27 (DECISIONS.md PR-17) came in session 195:
+  yes, option A, with `hTW` in the form printed here (for every haystack, `start` and `stop`). The statement below is
+  PR-17's amended `find_exact`: P13.13's printed text plus the two hypotheses `hsz` and `hTW`.
 - `find_exact` for every `Choice` is one `cases c` over the five constructor theorems. `hsz` is used by `.memchr`,
   `.memchr2`, `.memchr3`; `hTW` only by `.memmem`; `.byteSet` and `.rabinKarp` use neither. `hTW` is stated for
   every finder `c` could hold, so it is vacuous for the other constructors.
@@ -7423,7 +7505,7 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   mismatches in all, per constructor: `contracts/memchr`: `find_exact` 653,120 comparisons (1,788 with the right side true), 0 mismatches; `find_sound_skip` 2,333 comparisons (62,979 vacuous), 0 mismatches; `contracts/memchr2`: `find_exact` 641,600 comparisons (2,590 with the right side true), 0 mismatches; `find_sound_skip` 4,599 comparisons (123,721 vacuous), 0 mismatches; `contracts/memchr3`: `find_exact` 653,440 comparisons (3,230 with the right side true), 0 mismatches; `find_sound_skip` 7,079 comparisons (188,953 vacuous), 0 mismatches; `contracts/memmem`: `find_exact` 652,560 comparisons (888 with the right side true), 0 mismatches; `find_sound_skip` 1,236 comparisons (64,020 vacuous), 0 mismatches;
   `contracts/byteSet`: `find_exact` 655,280 comparisons (3,847 with the right side true), 0 mismatches; `find_sound_skip` 13,581 comparisons (353,411 vacuous), 0 mismatches; `contracts/rabinKarp`: `find_exact` 657,280 comparisons (1,744 with the right side true), 0 mismatches; `find_sound_skip` 3,485 comparisons (225,827 vacuous), 0 mismatches; `contracts/rabinKarp-noskip`: `find_exact` 169,760 comparisons (362 with the right side true), 0 mismatches; `find_sound_skip` 10,492 comparisons (1,136,084 vacuous), 0 mismatches.
 - Statement, exactly (same file, after P13.25's; it replaces P13.13's printed `find_exact`, whose text in this file stays
-  as written until Q-27 is answered; when it is, edit P13.13's printed block to this one):
+  as written until this task is done; then edit P13.13's printed block to this one):
   ```lean
   theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
       (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
@@ -7444,8 +7526,8 @@ with `ForInStep.done`, so no loop needs a port change (P13.36 to P13.38).
   `Leangrep/` changes; P13.13's printed `find_exact` is replaced by this text and the note "stay as written until the
   user answers" is removed.
 
-### P13.27 `[ ]` `Choice.find_sound_skip`: a candidate is not after the first occurrence (waits for Q-27)
-- Depends on: P13.26 (and so on Q-27, PR-17 option A; the statement below is PR-17's amended `find_sound_skip`).
+### P13.27 `[ ]` `Choice.find_sound_skip`: a candidate is not after the first occurrence (Q-27 answered yes, option A: A-26)
+- Depends on: P13.26 (Q-27 was answered yes, PR-17 option A, A-26; the statement below is PR-17's amended `find_sound_skip`).
 - What the PikeVM's and the lazy DFA's prefilter need: if any needle occurs at `p` in the span, `find` returns a span
   whose start is at most `p` (so `none` means no needle occurs at all, and a candidate never skips an occurrence). It
   is a corollary of `find_exact`: take the least start `q ≤ p` where some needle occurs, then the least such needle,

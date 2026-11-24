@@ -31,6 +31,11 @@ Decisions that bind every session. Three parts:
     CLAUDE.md).
 - **Out of scope.** PCRE2 (`-P` / `--pcre2`), mmap, SIMD, non-UTF-8 encodings (`--encoding`),
   parallel directory walking (single-threaded walker only), and compressed-file search (`-z`).
+  - **Amended 2026-11-24 (A-26, Q-21).** SIMD is allowed for `Memchr.memchr` and its five
+    siblings (`memrchr`, `memchr2`, `memrchr2`, `memchr3`, `memrchr3`), as C behind `@[extern]`
+    in `Leangrep/Memchr.lean`, on the FFI policy's terms (the Lean body stays the definition,
+    differential tests) and on the user's condition that no theorem of `LeangrepProofs` breaks.
+    SIMD stays out of scope everywhere else.
 - **Correctness before performance.** A slow but correct engine is fine.
 
 ## 2. Made during planning (2026-11-17)
@@ -1581,6 +1586,41 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     PR-15 lists two strategies; and `Matches` uses the program `classHasB` for a class, where
     PR-15 had a separate `ClassHas`.
 
+### Answers from the user (2026-11-24)
+
+- **A-26 (Q-21, Q-26, Q-27, Q-28; session 195, in reply to the coordinator's report).** In the
+  user's words: "ok on the open questions:", and one line for each question:
+  - "Q-21: yes you may use SIMD for Memchr.memchr and its five siblings. Lets try to not break
+    any theorems though"
+  - "Q-26: yes we may use matches instead of =="
+  - "Q-27: yes, you may add the hypothesis"
+  - "Q-28: will this hinder performance in any way? what would it take to build the lemmas about
+    Array.qsort instead of using Array.mergesort?"
+  - **My readings, not the user's words.**
+    - **Q-21: answered yes; P13.12 may proceed.** The FFI policy's own terms apply
+      (`@[extern]` in `Leangrep/Memchr.lean` with the Lean body kept as the definition: CLAUDE.md
+      allows exactly that). So every theorem of `LeangrepProofs` that names these functions
+      (P13.9's eight, P13.10, P13.11, P13.13 and P13.22 to P13.29) stays about the same
+      definitions and keeps compiling unchanged: that is how "not break any theorems" is met, and
+      PLAN.md P13.12's "done when" says so (`lake build`, and `git diff --stat LeangrepProofs`
+      empty). What is then **tested and not proved**: that the C code returns what the Lean body
+      returns (differential tests, as P13.12 says). The answer allows SIMD for all six functions
+      (`memchr`, `memchr2`, `memchr3`, `memrchr`, `memrchr2`, `memrchr3`); it is a permission,
+      not a requirement to hand-write SIMD where libc has none. P13.12 keeps its scope (`memchr`
+      and `memrchr` through libc); the four others are a new task, P13.12b, which measures first
+      and is dropped if no benchmark case gains.
+    - **Q-26: answered yes, PR-16 option A.** The guards of `Glob.basenameTokens` and of the three
+      P13.18 extractors compare with `matches` (`x matches some Token.recursivePrefix`), not `==`.
+      `Glob.ext` and `Glob.suffix` stay as they are (PR-16: no proof needs them yet).
+    - **Q-27: answered yes, PR-17 option A,** with `hTW` in the form P13.26 and P13.27 print (for
+      every haystack, `start` and `stop`). PR-17 said the pointwise form was a weaker hypothesis
+      and that the user may pick; "you may add the hypothesis" is read as the printed form, the
+      one the suite runs and P13.25 states.
+    - **Q-28: not answered.** The user asked two questions back (quoted above). It stays open;
+      PR-18 has an addendum, "Session 195: the user's questions, and the coordinator's
+      measurements", that answers both and adds a third route (option D). P13.33, P13.34 and
+      P13.40 keep waiting.
+
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -2329,28 +2369,14 @@ the answer.` Numbering continues from Q-29.
   accept those values when they would produce no hyperlink, or accept `default` always and
   print no link (a difference in coloured output only), or keep rejecting? Nothing waits on
   the answer.
-- **Q-21 (FFI policy, part 1; PR-14 candidate 2).** Part 1 lists SIMD as out of scope and allows an
-  `@[extern]` for a hot primitive in `Leangrep/Memchr.lean` that keeps its Lean body. libc's
-  `memchr` and `memrchr` use SIMD inside. May `Memchr.memchr` and its five siblings call them?
-  The goal "match rg where feasible" depends on it for the plain-literal cases: a Lean byte loop
-  cannot reach rg's scan speed (`memchr` is 9 of `one_miss`'s 18 ms; rg takes 5). PLAN.md
-  P13.12 waits on the answer; no other task does.
-- **Q-26 (PR-16, PLAN.md P13.18b).** Three theorems of PLAN.md P13.18 (and so P13.19, P13.20) cannot
-  be proved while the port compares tokens with the derived `==`, which is opaque for `Token`
-  (nested inductive). May the port's `==` on a `Token` in `Glob.basenameTokens` and the three new
-  extractors become a `matches` test with the same behaviour (PR-16, option A)? P13.18b, P13.19 and
-  P13.20 wait on the answer; nothing else does.
-- **Q-27 (PR-17, PLAN.md P13.26 and P13.27).** The two assembled prefilter theorems, `Choice.find_exact` and
-  `Choice.find_sound_skip` of P13.13, cannot be proved as printed: they need `hay.size < USize.size` (true of every array
-  at run time, not provable in Lean) and, for `.memmem`, the hypothesis that Two-Way's `Finder.find` equals `memmem.findNaive`
-  (run, not proved). May the two statements be amended with those two hypotheses (PR-17, option A)? P13.26 and
-  P13.27 wait on the answer; P13.22 to P13.25, P13.28 and P13.29 do not.
 - **Q-28 (PR-18, PLAN.md P13.33).** The proofs of `IntervalSet.new`, `union` and `caseFoldSimple` (P13.33, P13.34, P13.40)
   go through `canonicalize`, which sorts with `Array.qsort`, and core has no lemma about `Array.qsort`. May `canonicalize`
   sort with `Array.mergeSort` and the comparator `fun a b => !Interval.lt b a` instead (PR-18, option A: one line, the same
   arrays on 40,000 random sets)? P13.33, P13.34 and P13.40 wait on the answer; P13.35 to P13.39 and P13.41 to P13.44 do not.
+  **Not answered yet (A-26, session 195):** the user asked two questions back, whether the swap hinders performance and what
+  proving `Array.qsort` would take; PR-18's addendum has the answers, and the question stands.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
-Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-22 as A-24; Q-23, Q-24 and
+Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-22 as A-24; Q-23, Q-24 and
 Q-25 as A-25.)
 
 ### Proposals
@@ -2637,7 +2663,7 @@ map (Performance note "Parent-matcher cache"). Session 128: with 42 roots, 52.8%
   (`DirApi.addParents` gains the map as argument and result). Cost: half a session.
 - **Or** leave it: the cost is about 1 ms per root, visible only with many roots.
 
-### PR-16 `Token`'s derived `==` is opaque: three printed theorems of P13.18 cannot be proved (2026-11-24, session 172, status: proposed)
+### PR-16 `Token`'s derived `==` is opaque: three printed theorems of P13.18 cannot be proved (2026-11-24, session 172, status: accepted, option A, A-26)
 
 **Found while proving PLAN.md P13.18** (Phase 13 rule 2: stop and record). Not a wrong statement at
 run time: `extractorTests` prints `#[5190, 5190, 224900] claims ... 0 wrong`, `walk_*` and the
@@ -2685,7 +2711,7 @@ differential tests agree with rg. The statements are **unprovable in Lean as the
 - **Recommended:** A. Touches PLAN.md P13.18 (split: P13.18a done, P13.18b waits), P13.19 and P13.20
   (they depend on P13.18b); no `Api.lean`, no tier in SCOPE.md.
 
-### PR-17 `find_exact` and `find_sound_skip` need `hay.size < USize.size` and a Two-Way hypothesis (2026-11-24, session 173, status: proposed)
+### PR-17 `find_exact` and `find_sound_skip` need `hay.size < USize.size` and a Two-Way hypothesis (2026-11-24, session 173, status: accepted, option A, A-26)
 
 **Found while doing PLAN.md P13.13** (rule 1: a printed statement may not be changed without a proposal). Not a false
 statement: the run (below) has 0 mismatches. They are **not provable in Lean as printed**, for two separate reasons.
@@ -2756,3 +2782,30 @@ proposal, for the interval sets.
 - **Option C.** Leave `canonicalize` unproved: `new`, `union` and `caseFoldSimple` get no theorem (P13.33, P13.34, P13.40 are dropped);
   `intersect`, `difference`, `negate` and `push` (P13.36 to P13.39) are unaffected, and so is the UTF-8 half.
 - **Recommended:** A. Touches PLAN.md P13.33 (it waits), P13.34 and P13.40 (they need P13.33); no `Api.lean`, no tier in SCOPE.md.
+
+**Session 195: the user's questions, and the coordinator's measurements.** The user's reply (A-26) did not answer Q-28; it asked:
+"will this hinder performance in any way? what would it take to build the lemmas about Array.qsort instead of using Array.mergesort?"
+PR-18 stays `proposed`. The facts below were measured by the coordinator on 2026-11-24, tree `db032f8`, binary `cca58d3c`.
+
+- **The two sorts in this toolchain (Lean v4.35.0).** `Array.qsort` (`Init/Data/Array/QSort/Basic.lean`) is total: `qpartition` with a loop,
+  and `qsort.sort` by nested recursion over a `Vector`, in place by swaps; core has no lemma about it. `Array.mergeSort`
+  (`Init/Data/Array/Sort/Basic.lean`) merges subarrays into new arrays; core has `Array.mergeSort_perm` and `Array.pairwise_mergeSort`
+  (`Init/Data/Array/Sort/Lemmas.lean`). Rust's `IntervalSet::canonicalize` sorts with `slice::sort`, a stable merge-based sort.
+- **Does the swap hinder performance? The sort alone: yes, 1.8 to 3.5 times slower per sort. In the binary: not measurably, and not
+  expected to.** `canonicalize` with each (scratch program, 2 runs, same results): a union of two 700-range sets 0.14-0.15 ms with
+  `qsort`, 0.27 ms with `mergeSort`; shuffled 10 ranges 0.35 µs against 1.1-1.2 µs; 100 ranges 5.0 µs against 17-18 µs; 1,000: 62 µs
+  against 226-234 µs; 5,000: 0.36 ms against 1.34-1.39 ms. In the binary, `canonicalize`'s sort does not appear in the profiles of the
+  Unicode start-up cases at all (0 of 1,154 samples over 20 runs of `start_unicode_casei`; 0 of 549 over 10 runs of `start_unicode`): it
+  sorts only input that is not already canonical (`if isCanonical ranges then ranges else ...`), and the classes are small. The swap is
+  not expected to move a benchmark case; P13.33's gate (`start_unicode start_unicode_casei start_literal`, the 8% rule) would check it.
+- **What proving `Array.qsort` instead (option B) would take.** A permutation lemma (each swap of `qpartition.loop`); the partition
+  invariant (the loop's doc comment states it); that `qsort.sort lo hi` permutes only `[lo, hi]` and leaves the rest; and sortedness of
+  the two recursive halves joined at the pivot, for the strict order `Interval.lt`; all through nested well-founded recursion with
+  auto-param bounds on a `Vector`. Estimated 2 to 4 sessions. And core may rewrite `qsort` again (it moved to `Vector` recently), which
+  would break the proofs (Phase 13 rule 6: a proof that stops compiling is a failing test).
+- **Option D (new): keep `qsort` and state the theorems relative to a tested hypothesis.** P13.33's, P13.34's and P13.40's theorems would
+  assume "`qsort` with `Interval.lt` returns a sorted permutation of its input", as PR-17 did for Two-Way. No port change and no speed
+  cost; the hypothesis is run by the suite, not proved. A statement change, so it needs the user's word like the others.
+- **Recommended: unchanged, A.** The measured cost is outside every profile the project has, the gate checks it, and the proof is then
+  three tasks as written. If the user prefers no slower sort at all, D keeps `qsort` and costs only a hypothesis; B is the expensive
+  way to get the same statements unconditional.

@@ -10912,3 +10912,27 @@ cases with a grep-U time: 31; leangrep ÷ grep-U: geometric mean 3.8x, range 0.2
   `difftest-selftest: 26 passed, 0 failed`, `difftest: 2806 passed, 0 failed`; `scripts/lint.sh`: `lint: ok`.
 - Stubs: none. Performance notes: none. PORT_MAP.md: no change (no port change, not in this task's permitted edits).
 - Next: the tasks still open in Phase 13 wait for the user: P13.33, P13.34, P13.40 for Q-28; P13.26 and P13.27 for Q-27, P13.12 for Q-21, P13.18b to P13.20 and P13.15 for Q-26.
+
+
+## Session 195: the user's answers (A-26): Q-21, Q-26, Q-27 recorded; P13.12's done-when; P13.12b planned
+
+- Task: documents only (starting commit `db032f8`), at the coordinator's request; no task implemented. Only `DECISIONS.md`, `PLAN.md` and `PROGRESS.md` change; nothing under `Leangrep/`,
+  `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/` or `c/` (binary sha256 unchanged).
+- Recorded as **A-26** (DECISIONS.md, new heading "Answers from the user (2026-11-24)"): the user's four lines verbatim, then my readings. Q-21 yes (SIMD for `memchr` and its five siblings,
+  "lets try to not break any theorems": met by `@[extern]` with the Lean body kept, so every theorem of `LeangrepProofs` is about the same definitions; tested, not proved: that the C returns what
+  the body returns); Q-26 yes (PR-16 option A, `matches` for `==` in the guards of `Glob.basenameTokens` and the three P13.18 extractors); Q-27 yes (PR-17 option A, `hTW` in the printed form).
+  **Q-28 is not answered**: the user asked whether the swap hinders performance and what proving `Array.qsort` would take. PR-18 stays `proposed` and has a new addendum, "Session 195: the user's
+  questions, and the coordinator's measurements" (the sort alone is 1.8 to 3.5 times slower, `canonicalize`'s sort is in 0 of 1,154 and 0 of 549 profile samples of the Unicode start-up cases, proving
+  `qsort` is estimated at 2 to 4 sessions, and a new option D: keep `qsort`, state the theorems relative to a tested hypothesis). Statuses: PR-16 and PR-17 "accepted, option A, A-26"; Q-21, Q-26
+  and Q-27 left "Open questions" for the answered line; Q-28 stays with one sentence; numbering still continues from Q-29. Part 1's "Out of scope" has an "Amended 2026-11-24 (A-26)" bullet (SIMD for the six functions).
+- PLAN.md (wording only, no statement, printed code or other "done when" changed): P13.18b, P13.19 and P13.20 no longer wait (Q-26); P13.26 and P13.27 no longer wait (Q-27), and still replace P13.13's
+  printed statements with PR-17's; **P13.12** is unblocked and its "done when" is written (the printed conditions and the user's: `lake build` and `git diff --stat LeangrepProofs LeangrepProofs.lean`
+  empty, bodies of the two definitions unchanged); **P13.12b is new**, directly after P13.12 (P13.12 keeps its id): SIMD for `memchr2`, `memchr3`, `memrchr2`, `memrchr3`, measure first (which paths and
+  cases reach them, a prototype outside the repository, go on only at 2 times on the 15.6 MB miss and a case spending 10% of its samples in them), architectures (x86_64 SSE2, AVX2 by run-time test,
+  NEON only if tested, a portable C loop elsewhere, because an `@[extern]` function never runs its Lean body in compiled code), the same differential check and "theorems unchanged" condition, the rule 7 gate
+  with 5% as a gain, and "dropped, no case gains" as a way to finish. No C is printed: none was compiled. The phases table row and the "Order" section say that only Q-28 waits now; the task count
+  is 46 (P13.12b added).
+- Read while writing P13.12b (not measured): `memchr2` and `memchr3` are called from `Choice.find` (`Util/Prefilter.lean`) and `Dfa/Accel.lean` (`findFwd`); `memrchr2` and `memrchr3` only from `Dfa/Accel.lean`
+  (`findRev`), whose callers are in `Dfa/Search.lean`: whether the shipped binary reaches that is P13.12b's step 1.
+- Checks: `scripts/lint.sh`: `lint: ok`; `lake build`: 433 jobs, completed successfully (nothing compiled changes). Stubs: none. Performance notes: none (the coordinator's measurements of the two sorts are in PR-18's addendum).
+- Next: P13.12 (unblocked), then P13.12b; P13.18b, P13.19, P13.20 (then P13.15); P13.26 and P13.27 (P13.22 to P13.25 are done). P13.33, P13.34 and P13.40 wait for the user's answer to Q-28.
