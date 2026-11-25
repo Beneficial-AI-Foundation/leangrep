@@ -21,12 +21,13 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 - **Next task** = the first `[ ]` or `[~]` task, in file order, whose dependencies are all `[x]`.
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
-  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands last; its steps P18.4 to
+  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands last; its steps P18.5 and
   P18.6 carry no status marker and are not tasks until the user has planned them (A-29). P18.2
-  was planned in session 221 (A-30) as P18.2a to P18.2e, and P18.3 in session 222 (A-31) as
-  P18.3a to P18.3c. Each step is built on its own branch (`p18.2`, `p18.3`), and until its
-  closing task (P18.2e, P18.3c) its markers are on that branch: once the step's worktree exists
-  (`git worktree list`), read PLAN.md there to find the step's next task (PLAN.md P18.2, P18.3).
+  was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
+  P18.3a to P18.3c, and P18.4 in session 223 (A-32) as P18.4a and P18.4b. Each step is built on
+  its own branch (`p18.2`, `p18.3`, `p18.4`), and until its closing task (P18.2e, P18.3c, P18.4b)
+  its markers are on that branch: once the step's worktree exists (`git worktree list`), read
+  PLAN.md there to find the step's next task (PLAN.md P18.2, P18.3, P18.4).
 - "Done when" always also requires: `lake build` succeeds, `scripts/lint.sh` prints `lint: ok`,
   and no test suite that passed before now fails.
 - `lake test -- NAME` runs the suites whose name starts with NAME (register new suites in
@@ -140,7 +141,7 @@ is about what the pool does), `lazy.rs`.
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
 | 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Session 212 (A-28): the user answered Q-29 yes (`mergeSort` in `matchesCandidate`, PR-19 option A, with a gate on the mean of five runs of every case and the whole before/after table with rg and grep shown to the user; P13.55 runs last) and allowed `matches` in `Glob.ext` and `Glob.suffix` (P13.46, P13.49). Nothing in Phase 13 waits for the user; Q-19 holds back no Phase 13 task. **Session 219: P13.56 done, so Phase 13 is complete** (`GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once). What stays tested, not proved: the regex link `RegexAgrees` (A-25), Two-Way's agreement with the naive search (`hTW`), the C `memchr` against its Lean body, and `hsz`; the `meta` dispatch theorems (P13.14, P13.30, P13.31) are relative to `Hyp`, `HypHalf`, `HypIsMatch` and `HypSlots` (the lazy DFA agrees with the PikeVM when it answers; the PikeVM's answer does not depend on the cache); and two scope limits: `GlobSet.matchesCandidate_spec` holds for paths with a file name (`HasName`; a path ending in `..` has none in Rust's basename and extension strategies), `Core.searchSlots_eq_nofail` for fresh capture arrays (`GoodSlots`; a `Captures` reused by `tryCapturesIterAt`, the `-r`/`--json` iteration, is outside it) | 58 | 21 to 58 |
-| 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4 to P18.6 are steps the user plans one by one before implementation: two needle items, regex compile (`ByteSet`, the UTF-8 sequences), and a port of Aho-Corasick, last. Each step is built on its own branch and merged only if it makes a target case faster | 9 tasks and 3 steps not planned yet | not estimated |
+| 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). P18.5 and P18.6 are steps the user plans one by one before implementation: regex compile (`ByteSet`, the UTF-8 sequences), and a port of Aho-Corasick, last. Each step is built on its own branch and merged only if it makes a target case faster | 11 tasks and 2 steps not planned yet | not estimated |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -172,7 +173,8 @@ by side; P18.6 is last. Session 221 (A-30): P18.2 is planned, P18.2a to
 P18.2e in file order on the branch `p18.2`, each needing P18.1 and the task before it. Session 222
 (A-31): P18.3 is planned, P18.3a to P18.3c in file order on the branch `p18.3`; P18.3a needs P18.2e
 (the step is built on the `main` that P18.2e leaves, not beside P18.2), each of the others the task
-before it.
+before it. Session 223 (A-32): P18.4 is planned, P18.4a and P18.4b in file order on the branch
+`p18.4`; P18.4a needs P18.3c.
 
 ---
 
@@ -10365,12 +10367,14 @@ PR-20 has the measurements, the candidates and the user's eleven answers; PROGRE
 has the 54-case baseline. This section is what binds a session.
 
 **The tasks a session may take from this file are P18.1, since session 221 P18.2a to P18.2e,
-and since session 222 P18.3a to P18.3c (P18.3b only with the user's answer to DECISIONS.md
-Q-33).** P18.4 to P18.6 are *steps* and carry no status marker:
+since session 222 P18.3a to P18.3c (P18.3b only with the user's answer to DECISIONS.md
+Q-33), and since session 223 P18.4a and P18.4b.** P18.5 and P18.6 are *steps* and carry no
+status marker:
 the user plans each one in a session of its own, before any implementation (A-29), and that
 session replaces the step's brief below by tasks with exact text and "done when" lines, as
-session 221 did for P18.2 (A-30) and session 222 for P18.3 (A-31). A session that finds no `[ ]`
-task (in the worktree's PLAN.md for a step that is being built: see P18.2 and P18.3) stops and
+session 221 did for P18.2 (A-30), session 222 for P18.3 (A-31) and session 223 for P18.4
+(A-32). A session that finds no `[ ]`
+task (in the worktree's PLAN.md for a step that is being built: see P18.2, P18.3 and P18.4) stops and
 reports that the next step waits for its plan. It does not plan the step and does not start it.
 
 The order is file order (A-29): P18.1 (measurement), P18.2 (the sink and printer path), P18.3
@@ -10378,7 +10382,8 @@ The order is file order (A-29): P18.1 (measurement), P18.2 (the sink and printer
 P18.3 is built after P18.2e, on the `main` it leaves (A-31): session 220 expected the two steps
 to touch different trees and to run side by side, but as planned P18.3b changes
 `Leangrep/Searcher/Core.lean`, a file of P18.2a, and P18.3 was measured on the tree with P18.2,
-whose target cases it shares. P18.4 and P18.5 may run side by side.
+whose target cases it shares. P18.4 is built after P18.3c (A-32: it shares no file with the
+steps before it, and was measured on their tree). P18.4 and P18.5 may run side by side.
 Out of this round by the user's word: a semantics for the NFA with the PikeVM proved against it
 (PR-20 candidate 5), which stays the next proof project.
 
@@ -12096,31 +12101,648 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   four commands pass in the main checkout and `git status --porcelain` there is empty; the user
   has seen the table.
 
-### P18.4 Two needle items (a step: not planned yet)
+### P18.4 Two needle items (a step of two tasks: P18.4a and P18.4b; the second item is not planned)
 
-Brief for the planning session (PR-20 candidate 3, the cheap route; A-29: both early).
+Planned in session 223 from session 220's brief (PR-20 candidate 3, the cheap route; A-29 answer
+5; DECISIONS.md A-32 has the request and the readings). The measurements came first: a detached
+worktree at `11af777` with P18.1's two insertions in `scripts/bench.sh`, P18.2's four port tasks
+and P18.3a applied (the tree after P18.3a, binary `43538b2d89d10579`, as PLAN.md P18.3a prints
+it), each variant built by `lake build leangrep` and timed by `scripts/bench.sh -n 5 -t 300`,
+every row `ok`. PROGRESS.md session 223 has the runs. The files are kept in
+`/home/semar/.cache/leangrep-baselines/phase18-p18.4/` (`plan/` the text below as files and
+patches, `runs/` the outputs, `bin/` the binaries): evidence, not a dependency. The tasks need only
+this file. A block below is indented with the list it stands in: remove that indentation when
+pasting, from every line of the block (in `needles.sh` also from the lines inside the quoted
+file).
 
-- **`RabinKarp.verify`** (`Leangrep/AhoCorasick/Packed/RabinKarp.lean`) compares a candidate with
-  its needle through `Nat.all`, byte by byte. `one_needles_long` (two 60-byte needles of common
-  bytes; 6.4x), 430 samples: `Nat.allTR.loop` under `verify` 38.4% flat, `verify` 14.4%,
-  `checkGroup` 11.6%, `findSkipFrom` 30.0%. A loop proved equal to it (`verify_iff` is its
-  specification, P13.3) is permanent: with two needles rg uses Teddy (SIMD, out of scope), so
-  the skip scan stays for such sets also after P18.6.
-- **No Rabin-Karp prefilter above 64 needles.** `Prefilter.rabinKarpNew`
-  (`Leangrep/RegexAutomata/Util/Prefilter.lean`) builds the searcher for any number of needles,
-  but `Skip.new` is `none` above 64, and then `Choice.find` runs the byte-at-a-time rolling scan.
-  `one_words_100`: 154 ms against rg's 32, 151 samples (one run), `checkBucket.go` 52.3% and
-  `findFrom` 37.1% flat. `one_words_1k`, which has no such prefilter and runs the lazy DFA alone:
-  142 ms. So the 100-word list is slower than the 1,000-word one. The rule to weigh: return
-  `none` from `rabinKarpNew` when `Skip.new` is `none`. **Interim**: P18.6 replaces it if
-  Aho-Corasick is faster, and its measurement is the number Aho-Corasick has to beat.
-- **To settle in the plan.** What `Choice.new` returning `none` changes upstream (a set of exact
-  literals with a prefilter is `meta`'s `Pre` strategy; without one it is `Core`), and that
-  globset's prefix and suffix strategies, which call `prefixIds` and `suffixIds` on a
-  `RabinKarp` of their own, are not touched. `findAt_spec`, `matchAt_spec`, `findAtSkip_eq`,
-  `Choice.find_exact` and `Choice.find_sound_skip` must keep compiling.
-- **Target cases.** `one_needles_long`, `one_words_100`; controls `one_needles_dense`,
-  `one_alternate`, `one_alternate_casei`, `one_literal_casei`, `walk_ignore_suffix`.
+**The step is built after P18.3c**, on the `main` that P18.3c leaves (file order, A-29). It
+changes no file that P18.2 or P18.3 change: P18.4a was also applied to `11af777`, a tree without
+them, where it builds and its checks pass (the binary goes from `2ffda6f051baf479` to
+`e5fcafbcabd17242`). So if P18.2e or P18.3c ended "not merged", or P18.3b was built, the text
+below applies as it is; the job counts and test totals differ as the task says, and the tables'
+times are not predictions: the gate decides as written.
+
+**What the measurements found.**
+
+1. **`verify` is a closure and boxed numbers around one byte comparison.** `RabinKarp.verify`
+   compares a candidate with its needle by `pat.size.all fun j _ => hay[pos + j]! == pat[j]!`.
+   Compiled, that is `Nat.allTR.loop` calling a closure for each byte, each read checked, each
+   index a boxed `Nat` (read in the generated C). `one_needles_long` (two needles of 60 bytes,
+   `e` and space: 26.1% of the bytes of `one.txt` are one or the other, each such position is a
+   candidate, and inside a run of spaces every position compares to the run's end), 261 samples
+   in 3 runs on the base: `Nat.allTR.loop` 37.5% flat, `verify` 15.3%, `checkGroup` 11.9%,
+   `findSkipFrom` 29.9%.
+2. **A loop over machine words takes 30% off that case; a loop over `Nat` indices 9%.** Two
+   forms were built. With `Nat` indices and unchecked reads (`hay[pos + j]'h`),
+   `one_needles_long` went from 92 to 82 ms. With `USize` indices and `uget` (P18.4a's
+   `verifyGo`), to 64 ms. After it the case is 4.9 times rg: `findSkipFrom` 43.9% flat of
+   187 samples, `verify` with the loop compiled into it 33.7%, `checkGroup` 11.8%.
+   What is left is the number of candidates, not the comparison.
+3. **Above 64 needles the rolling scan is 2.7 times slower than the regex engine with no
+   prefilter** (the brief's second item). `Skip.new` gives no table for more than 64 needles,
+   and `Choice.find` then runs `findAt`, the rolling scan: a hash update and a bucket lookup for
+   each byte. Best of seven, ms, `-c -F -f LIST one.txt` (rg; the base; the base with
+   `rabinKarpNew` returning `none` when there is no table, which is the brief's rule): 101 words
+   (`words100.txt`) 31, 157, 57; 130 words 32, 160, 58; 250 words 33, 193, 75; 100 words of 9
+   bytes or more 31, 154, 55.
+4. **Which sets those are.** In the binary a set of more than 64 needles reaches
+   `rabinKarpNew` only as the exact prefix literals of a pattern, 65 to 250 of them (read in
+   `Seq.optimizeByPreference`, `Leangrep/RegexSyntax/Hir/Literal.lean`): a sequence that is cut
+   ends with 64 literals or fewer, or with literals of one byte, which are a `byteSet`; the exact
+   sequence comes back only when the cut one is too short (two bytes or less) or still above
+   64; and above 250 literals the extractor gives up. With no look-around and no capture group
+   such a pattern is `meta`'s `Pre`: the prefilter is the whole search and no NFA is built
+   (`-F -f` lists, alternations of literals). With one (`-w`) it is `Core`, and the set is its
+   prefilter. Read from `--regex-size-limit 0`, under which only a `Pre` builds, on rg and on the
+   base alike: lists of 101, 130 and 250 words of this corpus search, lists of 61, 65 and 251
+   words fail (they are `Core`). rg has the same bound: its Teddy takes at most 64 needles
+   (`aho-corasick-1.1.4/src/packed/teddy/builder.rs:113`), and above it `Choice::new` goes on to
+   Aho-Corasick (`regex-automata-0.4.15/src/util/prefilter/mod.rs:623`), which is P18.6.
+5. **What `Choice.new` returning `none` changes upstream** (the brief's question): three costs.
+   With no prefilter `Pre.fromPrefixes` is `none`, so `strategyNew` builds `Core`: the forward
+   and the reverse NFA, the PikeVM and the lazy DFA, for a pattern that had none of them.
+   - *Start-up.* Best of seven on the empty file, ms (the base, then with the rule): 101 words
+     6.9, 8.4; 130 words 7.4, 8.6; 250 words 8.1, 11.3. `compile_words_100`, medians of 20 runs
+     in three paired rounds: 8, 8, 8 against 10, 11, 10: 24% slower, where rule 3 allows 8%. With
+     the rule `Core.new` is 43.0% inclusive of that case (179 samples, 40 runs),
+     `Compiler.compile` 40.2%.
+   - *`--regex-size-limit`* (DECISIONS.md D-026, closed in session 145). The NFA is built under
+     the limit. `--regex-size-limit 0 -c -F -f words100.txt one.txt` prints `5393` on rg and on
+     the base, and with the rule fails with `compiled regex exceeds size limit of 0`, exit 2
+     (also with `1K` and `10K`; `100K` is enough). The port would differ from rg again.
+   - *A word list under `-w`.* The set is then `Core`'s prefilter, and it is what keeps the
+     search off the PikeVM: under a Unicode word boundary the lazy DFA gives up at a byte that
+     is not ASCII (PR-20, finding 5), and the PikeVM then runs from the prefilter's next
+     candidate. With no prefilter it runs over everything. `-c -w -F -f words100.txt one.txt`,
+     best of seven: rg 33 ms, the base 198, with the rule 775. The same words
+     between ASCII boundaries (`(?-u:\b)`): 165 and 53, so it is the Unicode boundary. No bench
+     case has this shape, so no gate would have seen it.
+   - *Also.* With a `--dfa-size-limit` too small for the lazy DFA (`0`, `1K`, `100K`) the
+     search runs on the PikeVM: the same output, 276 to 347 ms where the base takes 29 (2 MB).
+   - *Not changed.* `isAccelerated` is false before and after (`.rabinKarp` is not fast, `Core`
+     without a prefilter is not accelerated), so grep-regex's inner literals are decided as
+     before. globset's prefix and suffix strategies build their own `RabinKarp` with `new` and
+     `newSuffix` and call `prefixIds` and `suffixIds`: `rabinKarpNew` is not on their path.
+     `findAt_spec`, `matchAt_spec`, `findAtSkip_eq`, `Choice.find_exact` and
+     `Choice.find_sound_skip` are about what `Choice.new` returns: they compile as stated with
+     the rule (one private lemma, `rabinKarpNew_eq`, needs a new proof).
+6. **What did not work for those sets.** The skip scan with no bound on the needles
+   (`Skip.new` without its test of 64), which keeps a `Pre` a `Pre`: 101 words 157 to 131 ms,
+   250 words 193 to 160, but 100 words of 9 bytes or more 154 to 320 (229 with P18.4a's loop): a
+   window that long is verified needle by needle at about half of all positions.
+7. **Where the linker puts the skip scan decides up to 10% of its cases.** The first form of
+   P18.4a's `verify` (the same loop, behind `pos + pat.size ≤ stop && if h : … then … else …`)
+   made two controls slower: medians of 20 runs in three paired rounds, `one_literal_casei` 22,
+   21, 21 ms before and 22, 23, 23 after, `one_needles_dense` 57, 54, 56 and 57, 57, 59.
+   `perf stat -e instructions:u,cycles:u` (the least cycles of 10 to 15 runs) shows that it is
+   not the code: fewer instructions (187.66 to 186.98 million; 575.2 to 566.4) and more cycles
+   (57.6 to 63.1 million; 201.5 to 210.7). That `verify` is 336 bytes longer than the old one,
+   which moves `findSkipFrom`, the function that holds the scan's loop, from an address that is
+   16 modulo 64 to one that is 32. A build with a different `verify` at 32 (the `Nat` loop of
+   finding 2) has the same 62.8 million; builds at 16 or 48 have 57.2 to 58.3 (PROGRESS.md
+   session 223 has the seven builds). The form P18.4a prints is 288 bytes longer and puts the
+   function at 48, on the base with P18.3b too. Base against it, the least cycles of 10 runs:
+   `one_literal_casei` 57.3 to 56.7 million cycles, `one_needles_dense` 206.4 to 207.8, `one_alternate` 75.6 to 73.0, `one_alternate_casei` 170.5 to 169.4, and the target `one_needles_long` 383.5 to 261.7. The address also moves with every step before this one: 0 on `main`, 48 after
+   P18.2, 16 after P18.3a and after P18.3b. On `main` without those steps P18.4a puts it at 32:
+   there `one_literal_casei` goes from 60.3 to 64.1 million cycles, 6%, on fewer instructions. So the skip-scan cases of this phase's tables (`one_literal_casei`, `one_alternate`,
+   `one_alternate_casei`, `one_needles_dense`, their `tree_` twins) carry up to 10% that is
+   layout, and a gate can read it as a change (DECISIONS.md Q-35).
+
+**What the step does.** P18.4a writes `verify`'s comparison as a loop over machine words,
+`verifyGo`, proves `verify` equal to its former body on every input, and re-proves `verify_iff`
+as stated; it also adds 26 differential cases for sets of more than 64 needles, which
+`needles.sh` did not have. P18.4b is the step's table and the merge. Best of five, ms, session 223 (three
+passes of each binary, the best one; `uptime` load 2.3 to 3.5). The step's target and
+controls, and the cases of 54 that move by 4% or more (PROGRESS.md session 223 has all 54):
+
+| case | rg | base | after a | change | after a ÷ rg |
+|---|---:|---:|---:|---:|---:|
+| tree_files_pipe | 8 | 17 | 18 | +5.9% | 2.2x |
+| tree_unicode_greek | 36 | 75 | 72 | -4.0% | 2.0x |
+| one_literal_casei | 7 | 20 | 20 | +0.0% | 2.9x |
+| one_alternate | 7 | 23 | 23 | +0.0% | 3.3x |
+| one_only_matching | 11 | 41 | 39 | -4.9% | 3.5x |
+| ml_dense_1m | 8 | 32 | 34 | +6.2% | 4.2x |
+| one_miss | 6 | 10 | 11 | +10.0% | 1.8x |
+| one_alternate_casei | 10 | 46 | 44 | -4.3% | 4.4x |
+| one_needles_dense | 11 | 53 | 53 | +0.0% | 4.8x |
+| one_needles_long | 13 | 93 | 65 | -30.1% | 5.0x |
+| walk_many_roots | 9 | 20 | 19 | -5.0% | 2.1x |
+| walk_ignore_suffix | 9 | 20 | 20 | +0.0% | 2.2x |
+| compile_words_100 | 5 | 8 | 8 | +0.0% | 1.6x |
+| one_words_100 | 32 | 159 | 151 | -5.0% | 4.7x |
+
+`one_miss` is one millisecond of a 10 ms case: 20 runs in three paired rounds have its median
+at 11 ms for both binaries, and `perf stat` 18.07 and 18.03 million cycles.
+
+All 54 cases with GNU grep, the base against the binary after P18.4a, means of five (the table
+of rule 6; PROGRESS.md session 223 has it): `one_needles_long` 95.4 to 68.4 ms, after ÷ before
+1.014 on the geometric mean (1.017 over the first 47 cases), after ÷ rg 3.52x
+(3.21x over the first 47). The step changes one case of 54, so those means are that
+run's noise: the machine was in use, and the table's line of cases more than 8% slower on the
+mean names five (`tree_word`, `tree_unicode_greek`, `tree_unicode_word`, `start_unicode`,
+`start_unicode_casei`) that are level in the three passes of best of five.
+
+**The brief's second item is not planned** (DECISIONS.md Q-34 asks the user; PR-23 has it as a
+proposal with its variants). "No Rabin-Karp prefilter above 64 needles" is the item A-29's
+answer 5 accepted, and it does what the brief expected on its target: `one_words_100`
+156 to 58 ms. Measured, it also costs what finding 5 lists: `compile_words_100` 8 to 10 ms, which
+fails rule 3 at a task's gate and rule 5 at the step's merge; the difference from rg under
+`--regex-size-limit` that D-026 had closed; and a word list under `-w` four times slower, which
+the bench does not show. Rule 3, D-026 and the trade of one shape of pattern against another are
+the user's, not a plan's. And the item is an interim: rg's own answer above 64 needles is
+Aho-Corasick, which P18.6 ports, and which gives such a set a prefilter again (`Pre`, no NFA).
+So no task builds it. Its text as first written (the port change, eight edits of the suite,
+the repaired lemma and two theorems, `Choice.rabinKarpNew_eq_filter` and
+`Choice.rabinKarpNew_none`, all compiled and run on the scratch tree: 441 jobs, 732,447 passed,
+2,864 differential cases) is kept with the evidence (`plan/P18.4.v1-with-item2.md`), for a
+session the user asks to plan it.
+
+**Rule 1 in this step.** P18.4a rewrites `verify` in place. Its theorem is `verify_eq`: the
+function equals its body before the task, written out, for every input and with no hypothesis.
+That is possible because the new body keeps the old one as the branch for the inputs the
+loop does not take (a `stop` past the haystack; a haystack of `USize.size` bytes or more, which
+cannot exist), as `findAtSkip` keeps `findAt` (P13.6). `verify_iff`, the specification every
+other theorem of the module reads `verify` through, keeps its statement and is proved from
+`verify_eq`; no other proof unfolds `verify`.
+
+**What the step leaves out, with the measurement** (DECISIONS.md PR-23 has these as a proposal;
+nothing here waits for it).
+- *Sets of 65 to 250 needles*: the brief's second item, above.
+- *The candidates of the skip scan.* After P18.4a `one_needles_long` is 65 ms against rg's 13:
+  a position whose one tested byte is in the set costs a call of `checkGroup`, a call of
+  `verify` for each needle of the group, and their boxed arguments, before the first byte is
+  compared. A test of two bytes, or of the window's hash, before the call would remove most
+  candidates; it is a new scan, proved against `findAt` as `findAtSkip_eq` was. Not prototyped.
+  `one_needles_dense` (4.8 times rg) is the same loop.
+- *The start-up of an alternation of literals.* `Core.new` for 101 words costs about 2 ms,
+  `Compiler.compile` 40.2% inclusive (finding 5). It is inside `compile_words_1k` (2.8 times
+  rg) and `compile_words_10k` (7.4 times) too. P18.5's brief names `LiteralTrie.compile` for its
+  plan to weigh.
+
+**The step's worktree and where its records go** (rule 5). Do this once, in the session that
+takes P18.4a, with `main` clean and P18.3c `[x]`. Every line is run from the main checkout (the
+repository root) and names the worktree by its path; none depends on a `cd` before it (the block
+ran as printed in session 223, with a scratch path and `--detach` in place of `-b p18.4`):
+```
+git worktree add -b p18.4 ../leangrep-p18.4 main
+ln -s "$PWD/reference" ../leangrep-p18.4/reference
+cp -a .lake ../leangrep-p18.4/.lake
+mkdir -p ../leangrep-p18.4/.lake/p18.4
+(cd ../leangrep-p18.4 && lake build && sha256sum .lake/build/bin/leangrep)
+(cd ../leangrep-p18.4 && cp .lake/build/bin/leangrep .lake/p18.4/base && git status --porcelain)
+```
+`lake build` there rebuilds nothing, the sha256 is the one of `main`'s binary (PROGRESS.md, the
+session of P18.3c; `43538b2d89d10579...` if P18.2 and P18.3a were merged as planned, P18.3b was
+not built and no port change came between; `14b7439b47272c64...` with P18.3b: P18.4a then
+builds `4768ba426950602a`), and `git status`
+prints nothing (`reference` and `.lake` are ignored). `.lake/p18.4/` is not tracked and is not a
+session scratchpad: it keeps the base binary and the gate's outputs from one session of the step
+to the next.
+- **Every command of P18.4a runs in the worktree: write it as
+  `cd ../leangrep-p18.4 && COMMAND`, in one call.** A shell that starts each call in the main
+  checkout (an agent's does) runs a bare `lake test` on `main`, where it passes on the unchanged
+  tree and proves nothing. The paths the task prints (`.lake/p18.4/...`, `Leangrep/...`,
+  `scripts/bench.sh`) are relative to the worktree. Edit the files of `../leangrep-p18.4/`, never
+  those of the main checkout: before each of the four commands,
+  `cd ../leangrep-p18.4 && git status --porcelain` lists the task's files, and
+  `git status --porcelain` in the main checkout lists none.
+- **Every commit of that task goes to the worktree's branch `p18.4`**: the port change, the
+  `[x]` in PLAN.md, the PROGRESS.md entry (numbered as the next session in the worktree),
+  PORT_MAP.md. Nothing of them goes to `main` before P18.4b. Do not push.
+- **A session that looks for the step's next task reads PLAN.md in the worktree**
+  (`git worktree list` shows `../leangrep-p18.4` once it exists): on `main` the marker of P18.4a
+  stays `[ ]` until P18.4b.
+
+**The gate of P18.4a** (rules 3 and 4; in the worktree, as every command of the task). Before
+the first edit of the task: `cp .lake/build/bin/leangrep .lake/p18.4/before-a` (a copy of
+`.lake/p18.4/base`: check with `sha256sum`). After the edit and the four commands, on a quiet
+machine (`uptime` first, load under 2), one after the other:
+```
+LEANGREP=.lake/p18.4/before-a scripts/bench.sh -n 5 -t 300 > .lake/p18.4/gate-a-base.txt
+scripts/bench.sh -n 5 -t 300 > .lake/p18.4/gate-a-new.txt
+awk -f .lake/p18.4/best.awk .lake/p18.4/gate-a-base.txt .lake/p18.4/gate-a-new.txt
+```
+Both runs must exit 0. `best.awk` is the file below (the one of P18.2 and P18.3, printed again
+because `.lake/p18.2/` and `.lake/p18.3/` are other worktrees'); write it to
+`.lake/p18.4/best.awk`. It prints one line for each of the 54 cases, and each must end `ok ok`
+(before the mark, if it has one):
+```
+# best.awk: the best of each case's runs in two outputs of scripts/bench.sh (base, then new).
+# usage: awk -f best.awk BASE.txt NEW.txt
+FNR == 1 { f++ }
+/^[a-z_0-9]+ +[0-9.]+ +[0-9.]+ / { c = $1; out[f, c] = $7 }
+/^    ms: rg / {
+  split($0, a, "leangrep "); n = split(a[2], r, ","); b = 1e9
+  for (i = 1; i <= n; i++) if (r[i] + 0 < b) b = r[i] + 0
+  best[f, c] = b
+  if (f == 1) order[++k] = c
+}
+END {
+  printf "%-26s %6s %6s %8s  %s\n", "case", "base", "new", "change", "output"
+  for (i = 1; i <= k; i++) {
+    c = order[i]; d = (best[2, c] - best[1, c]) * 100 / best[1, c]
+    printf "%-26s %6d %6d %+7.1f%%  %s %s%s\n", c, best[1, c], best[2, c], d, out[1, c], out[2, c], (d > 8 ? "  SLOWER" : (d < -8 ? "  faster" : ""))
+  }
+}
+```
+It marks a case `SLOWER` above +8% and `faster` below -8%.
+- **No case `SLOWER`** (rule 3). The times are whole milliseconds, so a case under 13 ms moves by
+  8% with one millisecond. For a `SLOWER` line, run the three paired batches of Phase 13's rule 7
+  on that case before deciding (a bash script file with an array for the order: this machine's
+  interactive shell is zsh, which does not split `$order`).
+- **The target case `faster`** (rule 4). If it is not, the task is undone, its two tables go in
+  PROGRESS.md with the word "dropped", and P18.4b records a step with nothing to merge. To
+  undo, keep the change as a patch and apply it backwards (this machine's hook refuses
+  `git checkout` of changed files):
+  `git diff > .lake/p18.4/dropped-a.patch && git apply -R .lake/p18.4/dropped-a.patch`, then
+  `lake build`. The task makes no new file.
+- **A skip-scan control that reads slower may be layout** (finding 7). On the bases this plan
+  expects, the task moves `findSkipFrom` from 16 modulo 64 to 48, where it is as fast. On
+  another base it may land elsewhere (on `main` without P18.2 and P18.3: on 32). If `one_literal_casei`, `one_needles_dense`,
+  `one_alternate` or `one_alternate_casei` is `SLOWER` and still more than 8% slower after the
+  paired batches, do not undo the task yet. Run these four lines (the address is the first
+  column; its last two hex digits say where it is modulo 64: `00`, `40`, `80`, `c0` are 0;
+  `10`, `50`, `90`, `d0` are 16; `20`, `60`, `a0`, `e0` are 32; `30`, `70`, `b0`, `f0` are 48):
+  ```
+  nm -n .lake/p18.4/before-a | /usr/bin/grep 'RabinKarp_findSkipFrom___redArg$'
+  nm -n .lake/build/bin/leangrep | /usr/bin/grep 'RabinKarp_findSkipFrom___redArg$'
+  perf stat -e instructions:u,cycles:u .lake/p18.4/before-a -i Utf8Sequences .lake/bench/one.txt > /dev/null
+  perf stat -e instructions:u,cycles:u .lake/build/bin/leangrep -i Utf8Sequences .lake/bench/one.txt > /dev/null
+  ```
+  Session 223 saw `000000000025f510` and `000000000025f630`, and 187.66 and 186.99 million
+  instructions. If the new binary runs no more instructions than the old one and the two
+  addresses differ modulo 64, the task did not make that case's code slower. Then record the
+  two addresses and the four counts in PROGRESS.md, leave the task's marker `[~]`, and report
+  to the user, whose rule it is (DECISIONS.md Q-35). Do not mark the task done and do not undo
+  it.
+- **What session 223 ran.** The task's table below has its target case, its controls and the
+  cases that moved by 4% or more, the best of three passes; the other cases are within 4%
+  (PROGRESS.md has all 54). The four commands ran on the tree after P18.4a as a whole.
+- Record in PROGRESS.md: both tables as `best.awk` printed them, the `uptime` before each run,
+  both sha256.
+
+### P18.4a `[ ]` `verify` compares in a loop over machine words: `verifyGo`, proved equal (the rewrite)
+- Depends on: P18.3c (`[x]`, merged or not). First do "The step's worktree" above.
+- Files: `Leangrep/AhoCorasick/Packed/RabinKarp.lean`, `Tests/AutomataPrefilter.lean`,
+  `testdata/diff/needles.sh`, `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`. No new file.
+- `RabinKarp.verify` answers "is needle `id` at `hay[pos..]`, ending by `stop`?". Its callers are
+  `checkBucket.go` (the rolling scan, `matchAt`, and the skip scan for a short window),
+  `checkGroup` (the skip scan), and globset's `prefixIds` and `suffixIds`. The task adds
+  `verifyGo`, the comparison as a loop over `USize` indices with unchecked reads, and makes
+  `verify` call it when the range `hay[pos..stop]` lies inside the haystack; otherwise `verify`
+  is the expression it was. Nothing else in the module changes, and no caller changes.
+- Step 1, run first (rule 3), before any change to the port: two checks.
+  - The differential cases. The cases of `needles.sh` have at most three needles; the sets
+    of more than 64, whose search is the rolling scan (P18.4, finding 4), which calls `verify`
+    on every hash hit, have none there. Append an empty line and this block to `testdata/diff/needles.sh`, after its last line.
+    `scripts/difftest.sh testdata/diff/needles.sh` prints `difftest: 57 passed, 0 failed` (31
+    before: 26 cases), before step 2 and after it:
+    ```
+    # P18.4a: more than 64 needles that are the whole pattern. The skip table stops at 64 needles
+    # (`Skip.new`), so such a set is searched by the rolling scan (`findAt`), as `meta`'s `Pre`; rg
+    # searches it with Aho-Corasick (its Teddy stops at 64 too). No case above has more than 64
+    # needles. The needles share no first byte: with a common prefix the literal optimizer keeps one
+    # byte of it and the set is not the whole pattern. 70 needles a0x to g9x; the same with a needle
+    # that is a prefix of others, first and then last (leftmost-first takes the first that matches);
+    # 130 needles of four bytes; a match at the first and at the last byte, and across the 64 KiB
+    # buffer.
+    for l in a b c d e f g; do for d in 0 1 2 3 4 5 6 7 8 9; do printf '%s%sx\n' $l $d; done; done > "$dir/n70.txt"
+    { printf 'c4\n'; cat "$dir/n70.txt"; } > "$dir/n71first.txt"
+    { cat "$dir/n70.txt"; printf 'c4\n'; } > "$dir/n71last.txt"
+    for l in a b c d e f g h i j k l m; do for d in 0 1 2 3 4 5 6 7 8 9; do printf '%s%syz\n' $l $d; done; done > "$dir/n130.txt"
+    file many.txt "a0x at the start
+    nothing here: a0, 0x, h0x
+    -b7x- and g9x, then g9 and c4
+    c4 alone, c4x and c4xd5x
+    a0yz m9yz n0yz a0y B3YZ
+    the end e5x"
+    for flags in -n -c -o --column --count-matches; do
+      t $flags -F -f n70.txt many.txt
+      t $flags -F -f n71first.txt many.txt
+      t $flags -F -f n71last.txt many.txt
+      t $flags -F -f n130.txt many.txt
+    done
+    t -n -w -F -f n70.txt many.txt
+    t -n -v -F -f n70.txt many.txt
+    t -n -i -F -f n130.txt many.txt
+    t -o -f n70.txt many.txt
+    { head -c 65530 /dev/zero | tr '\0' 'x'; printf 'd3x and k7yz\n'; printf 'tail a9x\n'; } > "$dir/manybig.txt"
+    t -n -o -F -f n70.txt manybig.txt
+    t -c -F -f n130.txt manybig.txt
+    ```
+    That these lists are searched as the comment says was seen in session 223 with
+    `--regex-size-limit 0 -c -F -f LIST`, under which only a pattern that builds no NFA
+    searches: each of the four lists searches, on rg and in the port.
+  - The suite. In `Tests/AutomataPrefilter.lean`, paste this block and an empty line directly
+    above the line `def run : TestM Unit := do`, and add the line `  verifyChecks` as the last
+    line of `run` (directly below `  prefilterContracts`, two spaces of indentation). It
+    compares `verify` with its body before this task, written out. It typechecks and passes as
+    printed, before step 2 and after it: `lake test -- automata-prefilter` prints
+    `  [verify] 3232 comparisons (168 true, 18 of them with the needle ending at the haystack's end)`
+    and `automata-prefilter: 82346 passed, 0 failed, 0 skipped` (82,342 before: four checks).
+    ```lean
+    /-- PLAN.md P18.4a (run first): `RabinKarp.verify`, whose comparison is the machine-word loop
+    `verifyGo` since P18.4a, gives the answer of its body before P18.4a (`Nat.all` over checked reads,
+    written out here), for every needle, every position and every `stop` up to the haystack's size.
+    A `stop` past the haystack is not run: no caller passes one, and where the needle would cross the
+    end both forms read `hay[i]!` out of bounds, a panic, which this driver counts as a failure.
+    `verify_eq` (`LeangrepProofs`) covers those inputs: there `verify` still runs the old comparison. -/
+    def verifyChecks : TestM Unit := do
+      let old (rk : RabinKarp) (id : Nat) (hay : ByteArray) (pos stop : Nat) : Bool :=
+        let pat := rk.patterns[id]!
+        pos + pat.size ≤ stop && pat.size.all fun j _ => hay[pos + j]! == pat[j]!
+      let needles : Array ByteArray := #[b "a", b "ab", b "aba", b "ba", b "b\x00", b "\x00", b "abab", b "xabay"]
+      let some rk := RabinKarp.new needles | fail "automata-prefilter/verify/new" "no searcher"; return
+      let mut comps := 0
+      let mut yes := 0
+      let mut atEnd := 0
+      let mut diffs := 0
+      for hay in [b "", b "a", b "ab", b "aba", b "abab", b "ababa", b "b", b "\x00", b "b\x00", b "ab\x00\x00a",
+          b "xabay", b "aab", b "abaababab"] do
+        for id in [0:needles.size] do
+          for pos in [0:hay.size + 3] do
+            for stop in [0:hay.size + 1] do
+              let fast := rk.verify id hay pos stop
+              comps := comps + 1
+              if fast then yes := yes + 1
+              if fast && pos + needles[id]!.size == hay.size then atEnd := atEnd + 1
+              if fast != old rk id hay pos stop then
+                diffs := diffs + 1
+                if diffs ≤ 10 then
+                  fail "automata-prefilter/verify" s!"needle {id} on {hay.data} at {pos}, stop {stop}: {fast}"
+      IO.println s!"  [verify] {comps} comparisons ({yes} true, {atEnd} of them with the needle ending at the haystack's end)"
+      checkEq "automata-prefilter/verify/differences" diffs 0
+      check s!"automata-prefilter/verify/covers comparisons: {comps}, at least 3000" (comps ≥ 3000)
+      check s!"automata-prefilter/verify/covers true: {yes}, at least 100" (yes ≥ 100)
+      check s!"automata-prefilter/verify/covers the haystack's end: {atEnd}, at least 15" (atEnd ≥ 15)
+    ```
+- Step 2, the port, two edits in `Leangrep/AhoCorasick/Packed/RabinKarp.lean`.
+  - Delete these eight lines and the empty line below them. They stand directly above the doc
+    comment that starts `/-- A skip table for a needle set`; the lemma moves up, into the block
+    of the next edit, because `verifyGo`'s termination proof needs it:
+    ```lean
+    /-- `i + 1` does not wrap below a bound (for the termination proofs below). -/
+    private theorem toNat_succ_of_lt (i lim : USize) (hi : i < lim) : (i + 1).toNat = i.toNat + 1 := by
+      have hlt := USize.lt_iff_toNat_lt.mp hi
+      have hsz := lim.toNat_lt_size
+      rw [USize.toNat_add]
+      have h1 : (1 : USize).toNat = 1 := by simp
+      rw [h1]
+      exact Nat.mod_eq_of_lt (by have := USize.size_eq_two_pow; omega)
+    ```
+  - Replace the four lines of `verify`, its doc comment and its definition,
+    ```lean
+    /-- `RabinKarp::verify`: is needle `id` a prefix of `hay[pos : stop]`? -/
+    def verify (self : RabinKarp) (id : Nat) (hay : @& ByteArray) (pos stop : Nat) : Bool :=
+      let pat := self.patterns[id]!
+      pos + pat.size ≤ stop && pat.size.all fun j _ => hay[pos + j]! == pat[j]!
+    ```
+    by this block (it compiled as printed; the first eight lines are the lemma just deleted):
+    ```lean
+    /-- `i + 1` does not wrap below a bound (for the termination proofs below). -/
+    private theorem toNat_succ_of_lt (i lim : USize) (hi : i < lim) : (i + 1).toNat = i.toNat + 1 := by
+      have hlt := USize.lt_iff_toNat_lt.mp hi
+      have hsz := lim.toNat_lt_size
+      rw [USize.toNat_add]
+      have h1 : (1 : USize).toNat = 1 := by simp
+      rw [h1]
+      exact Nat.mod_eq_of_lt (by have := USize.size_eq_two_pow; omega)
+
+    /-- The loop of `verify`: is `hay[pos + i] = pat[i]` for every `i` from `j` on? The needle lies
+    inside the haystack (`h`), so no read is checked, and the indices are machine words. -/
+    def verifyGo (pat hay : @& ByteArray) (pos j : USize) (h : pos.toNat + pat.size ≤ hay.size) : Bool :=
+      if hj : j < pat.usize then
+        have hj' : j.toNat < pat.size :=
+          Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hj) (by simpa [ByteArray.usize] using Nat.mod_le _ _)
+        have hi : (pos + j).toNat < hay.size := by
+          have : (pos + j).toNat ≤ pos.toNat + j.toNat := by rw [USize.toNat_add]; exact Nat.mod_le _ _
+          omega
+        if hay.uget (pos + j) hi == pat.uget j hj' then verifyGo pat hay pos (j + 1) h else false
+      else true
+    termination_by pat.usize.toNat - j.toNat
+    decreasing_by
+      have := toNat_succ_of_lt j pat.usize hj
+      have := USize.lt_iff_toNat_lt.mp hj
+      omega
+
+    /-- `RabinKarp::verify`: is needle `id` a prefix of `hay[pos : stop]`? When that range lies inside
+    the haystack, the comparison is `verifyGo`. The other branch is the function as it was before
+    P18.4a: it runs only for a `stop` past the haystack, which no caller passes, or for a haystack of
+    `USize.size` bytes or more, which cannot exist at run time. So the function is equal to its first
+    form with no hypothesis (`verify_eq`, `LeangrepProofs`). -/
+    def verify (self : RabinKarp) (id : Nat) (hay : @& ByteArray) (pos stop : Nat) : Bool :=
+      let pat := self.patterns[id]!
+      if h : pos + pat.size ≤ stop ∧ stop ≤ hay.size ∧ hay.usize.toNat = hay.size then
+        verifyGo pat hay pos.toUSize 0 (by
+          have : pos.toUSize.toNat ≤ pos := by simpa [Nat.toUSize] using Nat.mod_le _ _
+          omega)
+      else pos + pat.size ≤ stop && pat.size.all fun j _ => hay[pos + j]! == pat[j]!
+    ```
+  `lake build leangrep` passes, `lake test -- automata-prefilter` prints the same `[verify]`
+  line and 82,346 passed, and `scripts/difftest.sh testdata/diff/needles.sh` 57 passed.
+  `lake build` fails, in `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`: "unsolved goals" at
+  `verify_iff` (its proof unfolds the old body), and the guards of the theorems below it no
+  longer match. That is the failure to see first, and step 3 repairs it.
+- Step 3, the proofs. In `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, replace the four
+  lines of `verify_iff`, its statement and its proof,
+  ```lean
+  theorem verify_iff (rk : RabinKarp) (id : Nat) (hay : ByteArray) (pos stop : Nat) :
+      rk.verify id hay pos stop = true ↔ Occurs rk.patterns[id]! hay pos stop := by
+    unfold RabinKarp.verify Occurs
+    simp [nat_all_eq_true]
+  ```
+  by this block (it compiled as printed). The statement of `verify_iff` is unchanged (rule 1 of
+  Phase 13); the three lines of its axiom guard, directly below, stay as they are. `lake build`
+  passes, with the number of jobs it had before the task (441 on `main` with P18.2 and P18.3a:
+  no new module):
+  ```lean
+  /-- The loop of `verify` (P18.4a) from `j` on: true exactly when every byte of the needle from `j` on
+  is the haystack's. By induction on the bytes left; `hsz` (true of every array at run time) is what
+  makes the machine-word index `pos + j` the number `pos.toNat + j.toNat`. -/
+  theorem verifyGo_iff (pat hay : ByteArray) (pos : USize) (h : pos.toNat + pat.size ≤ hay.size)
+      (hsz : hay.size < USize.size) : ∀ (n : Nat) (j : USize), pat.size - j.toNat = n →
+        (verifyGo pat hay pos j h = true ↔
+          ∀ i, j.toNat ≤ i → i < pat.size → hay[pos.toNat + i]! = pat[i]!) := by
+    have hus : pat.usize.toNat = pat.size := by
+      simp [ByteArray.usize, Nat.toUSize, Nat.mod_eq_of_lt (show pat.size < USize.size by omega)]
+    intro n
+    induction n with
+    | zero =>
+      intro j hn
+      rw [verifyGo]
+      have hj : ¬ j < pat.usize := by rw [USize.lt_iff_toNat_lt, hus]; omega
+      simp only [hj, dite_false, true_iff]
+      intro i h1 h2
+      omega
+    | succ n ih =>
+      intro j hn
+      rw [verifyGo]
+      have hjn : j.toNat < pat.size := by omega
+      have hj : j < pat.usize := by rw [USize.lt_iff_toNat_lt, hus]; exact hjn
+      have hadd : (pos + j).toNat = pos.toNat + j.toNat := by
+        rw [USize.toNat_add]; exact Nat.mod_eq_of_lt (by have := USize.size_eq_two_pow; omega)
+      have hsucc : (j + 1).toNat = j.toNat + 1 := toNat_succ_of_lt j pat.usize hj
+      simp only [hj, dite_true, uget_eq, hadd]
+      by_cases hb : hay[pos.toNat + j.toNat]! = pat[j.toNat]!
+      · simp only [hb, beq_self_eq_true, ite_true]
+        rw [ih (j + 1) (by omega), hsucc]
+        constructor
+        · intro hall i h1 h2
+          by_cases hij : i = j.toNat
+          · subst hij; exact hb
+          · exact hall i (by omega) h2
+        · intro hall i h1 h2
+          exact hall i (by omega) h2
+      · have hne : (hay[pos.toNat + j.toNat]! == pat[j.toNat]!) = false := by simpa using hb
+        simp only [hne, Bool.false_eq_true, ite_false, false_iff]
+        intro hall
+        exact hb (hall j.toNat (Nat.le_refl _) hjn)
+
+  /-- info: 'Leangrep.AhoCorasick.Packed.verifyGo_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms verifyGo_iff
+
+  /-- `verify` is the function it was before P18.4a: its body with the comparison written as
+  `Nat.all` over checked reads. No hypothesis: outside the loop's domain the function still is that
+  body. -/
+  theorem verify_eq (rk : RabinKarp) (id : Nat) (hay : ByteArray) (pos stop : Nat) :
+      rk.verify id hay pos stop =
+        (pos + rk.patterns[id]!.size ≤ stop &&
+          rk.patterns[id]!.size.all fun j _ => hay[pos + j]! == rk.patterns[id]![j]!) := by
+    unfold RabinKarp.verify
+    dsimp only
+    split
+    · rename_i h
+      obtain ⟨hle, hstop, hu⟩ := h
+      have hsz : hay.size < USize.size := by rw [← hu]; exact hay.usize.toNat_lt_size
+      have hpos : pos.toUSize.toNat = pos := by
+        simp [Nat.toUSize, Nat.mod_eq_of_lt (show pos < USize.size by omega)]
+      rw [Bool.eq_iff_iff, verifyGo_iff _ hay pos.toUSize (by omega) hsz _ 0 rfl, Bool.and_eq_true,
+        decide_eq_true_eq, nat_all_eq_true]
+      simp only [hpos, beq_iff_eq, hle, true_and]
+      constructor
+      · intro hall i hi; exact hall i (by simp) hi
+      · intro hall i _ hi; exact hall i hi
+    · rfl
+
+  /-- info: 'Leangrep.AhoCorasick.Packed.verify_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms verify_eq
+
+  theorem verify_iff (rk : RabinKarp) (id : Nat) (hay : ByteArray) (pos stop : Nat) :
+      rk.verify id hay pos stop = true ↔ Occurs rk.patterns[id]! hay pos stop := by
+    rw [verify_eq]
+    unfold Occurs
+    simp [nat_all_eq_true]
+  ```
+- The module headers (comments). In `Leangrep/AhoCorasick/Packed/RabinKarp.lean`, add this
+  bullet as the last of "Deliberate differences from Rust:", directly above the header's closing
+  `-/`:
+  ```
+  - `verify` compares through `verifyGo` (P18.4a): a loop over machine-word indices whose reads are
+    not checked, since the needle is known to lie inside the haystack. Rust's `Pattern::is_prefix`
+    compares the two slices four bytes at a time. The port's first form (`Nat.all` over checked
+    reads) is kept as the branch for a `stop` past the haystack, so `verify` is that form on every
+    input (`verify_eq`, `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`).
+  ```
+  In `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, add this bullet to the header's list,
+  directly above the line that starts ``* `hashRange_congr`: the hash of a window``:
+  ```
+  * `verifyGo_iff`, `verify_eq` (P18.4a): the machine-word loop that `verify` runs since P18.4a is true
+    exactly when every byte of the needle is the haystack's, and `verify` is the function it was before,
+    on every input. `verify_iff` is proved from `verify_eq`; its statement is P13.2's.
+  ```
+- The four commands. Session 223 saw, on the tree with P18.2 and P18.3a: `lake build` "Build
+  completed successfully (441 jobs)" (the known `hj` warning in RabinKarp, now at line 231);
+  `lake test` 74 summary lines that sum to 732,441 passed, 0 failed,
+  25,968 skipped (four more than before: `automata-prefilter` 82,346);
+  `scripts/difftest.sh` `difftest-selftest: 26 passed, 0 failed` and `difftest: 2864 passed, 0
+  failed` (26 more than before: `needles.sh`); `scripts/lint.sh` `lint: ok`. The binary is
+  `022f51a8cc1fd16a` (from the base `43538b2d89d10579`). On another base (P18.3b built, or a step not
+  merged) the job count and the totals are those before the task, plus four passes and 26
+  cases.
+- The gate. Target case: `one_needles_long`. Controls: `one_needles_dense`, `one_alternate`,
+  `one_alternate_casei`, `one_literal_casei` (the skip scan), `walk_ignore_suffix` (globset's
+  suffix strategy calls `verify`), `one_words_100` (the rolling scan calls it on a hash hit).
+  Session 223 saw (base `43538b2d89d10579`, new `022f51a8cc1fd16a`):
+
+  | case | base | new | change |
+  |---|---:|---:|---:|
+  | tree_files_pipe | 17 | 18 | +5.9% |
+  | tree_unicode_greek | 75 | 72 | -4.0% |
+  | one_literal_casei | 20 | 20 | +0.0% |
+  | one_alternate | 23 | 23 | +0.0% |
+  | one_only_matching | 41 | 39 | -4.9% |
+  | ml_dense_1m | 32 | 34 | +6.2% |
+  | one_miss | 10 | 11 | +10.0% |
+  | one_alternate_casei | 46 | 44 | -4.3% |
+  | one_needles_dense | 53 | 53 | +0.0% |
+  | one_needles_long | 93 | 65 | -30.1% |
+  | walk_many_roots | 20 | 19 | -5.0% |
+  | walk_ignore_suffix | 20 | 20 | +0.0% |
+  | compile_words_100 | 8 | 8 | +0.0% |
+  | one_words_100 | 159 | 151 | -5.0% |
+
+- Done when: `verifyGo_iff`, `verify_eq` and `verify_iff` are proved as printed, each with its
+  guard (`verify_iff`'s is the one that was there); `verify` calls `verifyGo`; `lake test --
+  automata-prefilter` prints the `[verify]` line and four passes more than before;
+  `scripts/difftest.sh testdata/diff/needles.sh` prints 57 passed; the four commands pass; the
+  gate holds; both header bullets are there; PROGRESS.md has both gate tables, and its note
+  "Several needles" says that `verify` is a loop over machine words since P18.4a
+  (`one_needles_long` with its two times), that what is left of that case is the number of
+  candidates, and that sets of more than 64 needles now have differential cases and still run
+  the rolling scan (PLAN.md P18.4, "The brief's second item is not planned"). TESTING.md section
+  4, the paragraph "Current files": the entry of `needles.sh` gains "; 57 at P18.4a, with sets
+  of 70, 71 and 130 needles". PORT_MAP.md: add `P18.4a` to the
+  task column of the row of `aho-corasick-1.1.4/src/packed/rabinkarp.rs` and to its notes
+  "`verify` compares in a loop over machine words (`verifyGo`), proved equal to its first form
+  (`verify_eq`: P18.4a)". PLAN.md "The library" (Phase 13): the line of
+  `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean` gains `, P18.4a`.
+
+### P18.4b `[ ]` The step's table, and the merge (rules 5 and 6)
+- Depends on: P18.4a, `[x]` or dropped by rule 4 (in the worktree's PLAN.md).
+- Step 1, the table (rule 6), in the worktree (each line as `cd ../leangrep-p18.4 && ...`), on a
+  quiet machine (`uptime` before each run):
+  ```
+  sha256sum .lake/p18.4/base .lake/build/bin/leangrep
+  LEANGREP=.lake/p18.4/base scripts/bench.sh -g -n 5 -t 300 > .lake/p18.4/BASE.txt
+  scripts/bench.sh -g -n 5 -t 300 > .lake/p18.4/NEW.txt
+  python3 -I scripts/mean-table.py .lake/p18.4/BASE.txt .lake/p18.4/NEW.txt before after
+  ```
+  Both runs exit 0 and every leangrep cell says `ok`. Session 223's table of the same two
+  binaries is in its PROGRESS.md entry, for comparison (geometric means: after ÷ before
+  1.014 and, over the first 47 cases, 1.017; after ÷ rg 3.52x and 3.21x).
+  The step changes one case of 54, so the geometric mean hardly moves: the row to read is
+  `one_needles_long`.
+- Step 2, the decision (rule 5), read from the table's change column and its line "Cases more
+  than 8% slower on the mean": **merge** if the step's target case, `one_needles_long`, is more
+  than 8% faster and no case is more than 8% slower. A case that the line names is settled by
+  three paired batches first, as in the task's gate: session 223, on a machine in use, saw
+  that line name five cases for these two binaries (`tree_word`, `tree_unicode_greek`,
+  `tree_unicode_word`, `start_unicode`, `start_unicode_casei`), none of them slower in three
+  passes of best of five (`tree_word`: 41, 45, 45 ms before and 42, 42, 41 after). Otherwise
+  **do not merge**. If
+  P18.4a was dropped at its gate there is nothing to merge: the decision is "not merged".
+- Step 3, the records, in the worktree, committed to `p18.4`: mark this task `[x]`; a
+  PROGRESS.md entry with the whole table, its two lines of geometric means, each run's `uptime`,
+  both sha256 and the decision with its reason; in "Performance notes", one line under "Phase 18,
+  the starting point" with the two geometric means after the step. Show the user the whole
+  table in the session's last message.
+- Step 4a, if the decision is to merge: in the main checkout (the only commands of the step that
+  run there, with step 4b's), `git merge --no-ff p18.4`. A conflict in PLAN.md, PROGRESS.md or
+  DECISIONS.md (a session on `main` planned another step meanwhile) is resolved by keeping both
+  sides, PROGRESS.md's entries in merge order with the later ones renumbered. Then, in the main
+  checkout, the four commands (the numbers of P18.4a) and `sha256sum .lake/build/bin/leangrep`
+  (the sha256 of the worktree's binary). Do not push. The worktree and the branch stay.
+- Step 4b, if not: nothing of the port is merged and the branch `p18.4` is kept. In the main
+  checkout, mark P18.4a and P18.4b `[x]` with the words "not merged" added to each title, add a
+  PROGRESS.md entry with the table and the reason (copied from the branch's entry), and commit
+  those two files to `main`.
+- Done when: PROGRESS.md on `main` has the 54-row table with both lines of geometric means and
+  the decision; on a merge, `git log --oneline -1 main` is the merge commit, the four commands
+  pass in the main checkout and `git status --porcelain` there is empty; the user has seen the
+  table.
 
 ### P18.5 Regex compile: `ByteSet` and the UTF-8 sequences (a step: not planned yet)
 
@@ -12173,6 +12795,13 @@ Brief for the planning session (PR-20 candidate 3, the user's choice: A-29; D-01
 - **Evidence.** `one_words_10k`: 388 ms against rg's 53, on the lazy DFA, 379 samples with the
   allocator and determinization on top (`scanFwdFast` 10.6%). `one_words_100` and `one_words_1k`
   as P18.4 leaves them.
+- **From P18.4's plan (session 223; DECISIONS.md PR-23 item 1, Q-34).** rg's Teddy takes at most
+  64 needles (`packed/teddy/builder.rs:113`); above them `Choice::new` builds Aho-Corasick. The
+  port's sets of 65 to 250 exact literals are `meta`'s `Pre` on the rolling scan (101 words: 157
+  ms; rg 31), and P18.4 left them there. With no prefilter at all the lazy DFA searches those 101
+  words in 57 ms, but the pattern is then `Core`: 2 ms of start-up, a difference from rg under
+  `--regex-size-limit` (D-026), and the same list under `-w` four times slower. Those are the
+  numbers an Aho-Corasick prefilter has to beat, and the three costs it must not have.
 - **Target cases.** `one_words_10k`, `one_words_1k`, `one_words_100`; controls `compile_words_*`
   (building the automaton is start-up cost), `one_alternate`, `one_needles_dense`.
 - **Rust.** Toward Rust: it ports what D-013 skipped.

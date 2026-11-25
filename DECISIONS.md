@@ -1800,6 +1800,57 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
       `panic!` messages, so the text as printed builds `43538b2d89d10579` and `14b7439b47272c64` (the generated C differs in those two numbers
       only; both pairs timed the same on the target cases). The tasks print both.
     - Statuses: PR-22 "proposed". Open questions: Q-19, Q-30, Q-31, Q-32 and Q-33; numbering continues from Q-34.
+- **A-32 (PLAN.md P18.4; session 223, a planning session).** The user asked: "I want you to read CLAUDE.md, DECISIONS.md, PROGRESS.md and PLAN.md.
+  This is a planning session only. I want you to help me plan the P18.4 task properly, so that a weaker agent can pick up the task easily to start
+  the implementation." It is the session that A-29's answer 11 announced for the step. PLAN.md P18.4 now holds two tasks in exact text (P18.4a and
+  P18.4b), and PROGRESS.md session 223 has what was measured to write them. Nothing under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`,
+  `scripts/` or `c/` changed; of the documents, PLAN.md, PROGRESS.md, this file and one reference in CLAUDE.md.
+  - **My readings, not the user's words.**
+    - **Of the brief's two items, one is planned.** A-29's answer 5 was "lets do both early as recommended": a faster `verify`, and no Rabin-Karp
+      prefilter above 64 needles. The first is P18.4a. The second was built and measured, and is not a task: it makes its target case 2.7 times
+      faster (156 to 58 ms) and it costs three things the brief did not know (session 220 prototyped nothing): (1) a set that loses its prefilter
+      stops being `meta`'s `Pre` and builds an NFA and a lazy DFA, 1.2 to 3.2 ms of start-up, so `compile_words_100` goes from 8 to 10 ms, past
+      rule 3's 8% at a task's gate and rule 5's at the step's merge; (2) that NFA is built under `--regex-size-limit`, so the difference from rg
+      that D-026 closed in session 145 is back for exact sets of 65 to 250 literals; (3) a word list under `-w` is four times slower
+      (198 to 775 ms), a shape no bench case has. A rule of the phase, a decision of part 2 and the trade of one pattern shape
+      against another are the user's to set, so I did not write a task that needs all three waived, and I did not decide the item away either:
+      Q-34 asks, PR-23 has the item with its variants, and its text as first written (port change, suite, proofs, all run) is kept with the
+      evidence.
+    - **That item is an interim for P18.6 in any form.** rg has the same bound of 64 needles: its Teddy refuses more
+      (`packed/teddy/builder.rs:113`) and `Choice::new` then builds Aho-Corasick. The port's skip scan stands where Teddy stands and the rolling
+      scan above 64 where Aho-Corasick will. P18.6's plan has its numbers from this session: the lazy DFA alone searches 101 words in 57 ms (rg
+      31; the rolling scan 157) and costs about 2 ms of start-up for them, which an Aho-Corasick `Pre` would not.
+    - **The step is built after P18.3c**, in file order (A-29, answer 8). It shares no file with P18.2 or P18.3 (P18.4a was applied to
+      `11af777`, a tree without them, and builds there), so nothing forces the order; but every number was measured on the tree with P18.2 and
+      P18.3a (binary `43538b2d89d10579`), and one step at a time keeps one worktree's records. Phase 18's "P18.4 and P18.5 may run side by
+      side" stands, for P18.5's plan to use or not.
+    - **`verify` is rewritten in place, and its old body stays inside it.** P18.4a's `verify` runs the new loop (`verifyGo`: machine-word
+      indices, unchecked reads) when the range lies inside the haystack, and otherwise is the expression it was before. So rule 1's theorem,
+      `verify_eq`, says the function equals its former body on every input, with no hypothesis, and `verify_iff` (P13.2's statement, the one
+      every other theorem reads `verify` through; the brief said P13.3) is unchanged and proved from it. The price is one test that cannot fail
+      at run time (`hay.usize.toNat = hay.size`), the device of `findAtSkip` (P13.6). A new name beside the old function, as P13.32 and P18.3b
+      have, would have put a rewrite into every proof that mentions `rk.verify`; only `verify_iff` unfolds it.
+    - **P18.4a's check does not run a `stop` past the haystack.** There the old comparison reads `hay[i]!` out of bounds when the needle
+      crosses the end, a panic, which the test driver counts as a failure; the new `verify` runs that same comparison there. No caller passes
+      such a `stop` (`matchAt`, `findAt` and `findAtSkip` clamp it; `prefixIds` and `suffixIds` pass the size). `verify_eq` is what covers
+      those inputs.
+    - **P18.4a also adds 26 differential cases**, for sets of 70, 71 and 130 needles. They were written for the second item; they stay
+      because `needles.sh` had no set above 64 needles, and such a set is searched by the rolling scan, which calls the function P18.4a
+      rewrites.
+    - **The way that keeps `Pre` was measured and is not planned**: the skip scan with no bound on the needles is 17% faster on 101 words and
+      twice as slow on 100 words of 9 bytes or more (PLAN.md P18.4, finding 6).
+    - **The form of `verify` was chosen for where it leaves another function.** Two forms of the same change were built. The first made two
+      controls 5 to 10% slower while running fewer instructions: it makes `verify` 336 bytes longer where the second makes it 288, and that moves
+      `findSkipFrom`, which holds the skip scan's loop, to an address that is 32 modulo 64, where it costs 10% more cycles than at 16 or 48
+      (PLAN.md P18.4, finding 7: `perf stat` on seven builds). P18.4a prints the second form, which lands on 48 on the bases the plan expects. This is a property of one
+      binary on one CPU (a Ryzen 9 5950X), not of the code, and it says something about the phase's gate: rule 3 reads such a move as a slower
+      case. I did not change the rule. P18.4a's gate says how to recognise the effect (two addresses, two instruction counts) and tells a
+      session that meets it on another base to stop and report, neither to undo the task nor to mark it done; Q-35 asks the user.
+    - **The closing task merges by rule 5 without asking again**, as P18.2e and P18.3c do (A-30).
+    - **P18.1 to P18.3c were still `[ ]` when the step was planned.** The measurements used a scratch worktree with P18.1's two insertions,
+      P18.2's four port tasks (session 221's patch) and P18.3a applied from PLAN.md's text by session 222's script; the binary it built is the
+      one PLAN.md P18.3a prints. P18.3b, which waits for Q-33, was not applied.
+    - Statuses: PR-23 "proposed". Open questions: Q-19, Q-30, Q-31, Q-32, Q-33, Q-34 and Q-35; numbering continues from Q-36.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -2541,7 +2592,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-34.
+the answer.` Numbering continues from Q-36.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -2568,6 +2619,25 @@ the answer.` Numbering continues from Q-34.
   slower by rule 3, and a target case more than 5% faster on the better of two passes), or simply rule 4 as written, run once on a quiet
   machine, the gate deciding (the numbers above were taken beside a video call, at a load of 1.0 to 3.9 where the gate asks for under 2)? If
   no, it stays out and the task is marked "not built (Q-33)". **P18.3b waits on this answer; nothing else does**: P18.3a and P18.3c run without it.
+- **Q-34 (A-29 answer 5; Phase 18 rules 1, 3 and 5; D-026; PR-23; PLAN.md P18.4).** The second of the two needle items you accepted, "no Rabin-Karp
+  prefilter above 64 needles", is not planned as a task (A-32). Measured, it makes the search of 65 to 250 exact literals 2.6 to 2.8 times
+  faster by leaving it to the lazy DFA (`one_words_100` 156 to 58 ms; rg 31), and it costs: (1) 1.2 to 3.2 ms of start-up for such a pattern,
+  which was `meta`'s `Pre` and now builds an NFA and a lazy DFA (`compile_words_100` 8 to 10 ms: rule 3 and rule 5 say no); (2) D-026 open
+  again for those sets (under a `--regex-size-limit` below the NFA's size rg searches and the port exits 2); (3) a word list under `-w` four
+  times slower (198 to 775 ms), which no bench case shows. rg draws the same line at 64 needles and answers with Aho-Corasick,
+  which is P18.6. Is leaving these sets to P18.6 right? If you want the item in this step after all, say in which form (PR-23 item 1): as
+  briefed, with the three costs accepted and a bound of its own for `compile_words_100` (its text is ready: the evidence directory's
+  `plan/P18.4.v1-with-item2.md`); or narrower, only for a pattern that would be `Pre`, so that a `-w` list keeps its prefilter (in
+  `strategyNew`; no theorem can say "new equals old" of it; not prototyped). Nothing waits on the answer: P18.4a and P18.4b run as written.
+- **Q-35 (Phase 18 rule 3; PLAN.md P18.4, finding 7 and the gate of P18.4a; A-32).** A change can move a tight loop it does not touch to
+  another address, and the loop's cases then read slower or faster with the same instructions executed. Measured in session 223: the function
+  that holds the skip scan's loop costs 10% more cycles on `one_literal_casei` at an address that is 32 modulo 64 than at 16 or 48, whatever
+  the change that put it there (57.2 to 58.3 against 62.8 to 63.1 million cycles; seven builds), and its address has moved with every step
+  planned so far (0 on `main`, 48 after P18.2, 16 after P18.3a). Rule 3 ("no case more than 8% slower") reads that as a slower case, and could undo a task for
+  it, or pass one. P18.4a's text was chosen so that the function lands on a good address on the planned bases. Should rule 3 treat a control
+  case as not slower when the new binary runs no more instructions on it than the old one (`perf stat -e instructions:u`, which the gate of
+  P18.4a prints)? Or stay on time alone? Until you answer, a session that meets the effect in P18.4a's gate stops and reports; it neither
+  undoes the task nor marks it done. Nothing else waits on the answer.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25.)
@@ -3201,3 +3271,53 @@ around it 12.6%; the searcher's own round (`findByLineFast` less the candidate s
 **Recommendation.** Decide after P18.3c's table. Candidate 1 first if more of the entry is wanted (small, and it also serves the per-match searches
 of `-o`, `--count-matches` on a regex and `--json`); candidate 2 only with a prototype that shows more than rule 4's 8% first; candidate 3 with the
 user's word on the C; candidate 5 only together with a plan for the round and the sink's half, since alone it does not reach the number rule 7 names.
+
+### PR-23 Needle sets after P18.4: the brief's second item, measured and not planned, and two more candidates (2026-11-25, session 223, status: proposed)
+
+Found while planning P18.4 (A-32) and measured in that session's scratch worktree (PROGRESS.md session 223; binaries and outputs in
+`/home/semar/.cache/leangrep-baselines/phase18-p18.4/`). None is in PLAN.md. Q-34 asks about item 1; nothing waits for it.
+
+1. **No Rabin-Karp prefilter above 64 needles** (the second item of P18.4's brief; A-29 answer 5). `Choice.rabinKarpNew` would return `none`
+   when `Skip.new` gives no table, in place of a `.rabinKarp` that runs the rolling scan. The sets are 65 to 250 exact literals (PLAN.md
+   P18.4, finding 4). Built and measured, best of seven, ms, `-c -F -f LIST one.txt` (rg; before; after): 101 words 31, 157, 57; 130 words
+   32, 160, 58; 250 words 33, 193, 75. What it costs:
+   - *Start-up.* The pattern was `meta`'s `Pre` and becomes `Core`: two NFAs, the PikeVM and the lazy DFA are built. The same lists on the
+     empty file: 6.9 to 8.4 ms, 7.4 to 8.6, 8.1 to 11.3. `compile_words_100`: 8 to 10 ms (medians of 20 runs, three paired rounds), 24%,
+     where rule 3 allows 8%.
+   - *D-026.* The NFA is built under `--regex-size-limit`: with `0`, `1K` or `10K` a list of 101 words searches on rg and before the change,
+     and fails with exit 2 after it. The difference from rg that session 145 closed would be open for these sets.
+   - *`-w`.* With look-around the set is `Core`'s prefilter, and under a Unicode word boundary it is what keeps the search off the PikeVM
+     (the lazy DFA gives up at a byte that is not ASCII). `-c -w -F -f words100.txt one.txt`: rg 33 ms, before 198, after
+     775. No bench case has this shape.
+   - *Rule 1.* The change is not "new equals old". What was proved on the scratch tree: the new function is the old one's result kept only
+     when it holds a table (`Choice.rabinKarpNew_eq_filter`), more than 64 needles give `none` (`Choice.rabinKarpNew_none`), and
+     `Choice.find_exact` and `Choice.find_sound_skip` hold of the new `Choice.new` as stated. That the regex engine finds what the prefilter
+     found is PR-20's tested hypothesis, not a theorem.
+   Three forms. **As briefed**: all of the above; its text is written and was run (the evidence directory's `plan/P18.4.v1-with-item2.md`:
+   the port change, eight edits of the suite, 26 differential cases, the proofs; 441 jobs, 732,447 passed, 2,864 differential cases).
+   **Narrower**: in `strategyNew`, build `Core` with no prefilter only for a pattern that would be `Pre` on a `.rabinKarp` without a table;
+   a `-w` list then keeps its prefilter, the start-up cost and D-026 stay, and nothing equates the new strategy with the old. Not prototyped.
+   **With D-026 kept closed**: either form, with the NFA size limit not applied to such a pattern (rg builds no NFA for it and applies
+   none); a few lines more in `strategyNew`, not Rust's structure. Not prototyped. In every form it is an interim: rg's Teddy stops at 64
+   needles too (`packed/teddy/builder.rs:113`), and what rg runs above them is Aho-Corasick, which P18.6 ports and which makes such a set a
+   `Pre` with a fast search and no NFA.
+2. **The candidates of the skip scan.** After P18.4a `one_needles_long` is 65 ms against rg's 13 and `one_needles_dense` 53 against
+   11. The skip scan tests one byte of each window; a position that passes costs a call of `checkGroup` (or a window hash and
+   `checkBucket`) and a call of `verify` for each needle of the group before a byte is compared (`findSkipFrom` 43.9% flat of 187 samples,
+   `verify` 33.7%, `checkGroup` 11.8%). A second byte tested in the scan, or the pair of bytes as one table index, would remove most
+   candidates for sets like these, whose bytes at the tested offset are common. It is a new scan with a new table, proved equal to `findAt`
+   as `findAtSkip_eq` was; Rust's answer is Teddy, the same idea in SIMD. Not prototyped, so its gain is not known.
+3. **The start-up of an alternation of literals.** Building `Core` for 101 words costs about 2 ms (`Core.new` 43.0% inclusive of
+   `compile_words_100` with item 1's change, 179 samples in 40 runs; `Compiler.compile` 40.2%: `cAltIter` 22.9%, with
+   `LiteralTrie.compile` 17.9% under it, and `Builder.build` 17.3%); the forward and the reverse NFA are both compiled. It is the cost of
+   `compile_words_1k` (2.8 times rg) and `compile_words_10k` (7.4 times), and it is what item 1 adds. P18.5's brief already names
+   `LiteralTrie.compile` for its plan to weigh.
+
+Also measured, and closed: **the skip scan above 64 needles** (`Skip.new` without its bound; a `Pre` stays a `Pre`). 101 words 157 to 131 ms,
+250 words 193 to 160, but 100 words of 9 bytes or more 154 to 320 (229 with P18.4a's loop): a long window is verified needle by needle at
+about half of all positions, and session 158 found the form that verifies by hash at every length slow on long needles of common bytes (A-24).
+
+**Recommendation.** Leave item 1 to P18.6: it buys one shape of pattern at the price of another and of a difference from rg, until the
+round's last step replaces it. Should P18.6 be dropped at its gate, take the narrower form then, with D-026 kept closed. Item 3 into P18.5's
+plan. Item 2 only with a prototype that shows more than rule 4's 8% on `one_needles_long` or `one_needles_dense`, and not before P18.6's plan
+says what Aho-Corasick takes over.
