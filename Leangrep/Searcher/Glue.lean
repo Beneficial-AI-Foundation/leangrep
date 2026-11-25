@@ -151,15 +151,18 @@ private def sinkContext (slice : ByteArray) (range : Match) : CoreM M Cache S m 
 
 /-- Report `range` as a match. An empty range is the position just after the last byte of a
 slice that ends in a line terminator, which is never reported: the search is over. -/
+@[inline]
 private def sinkMatched (slice : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
   if range.isEmpty then return false
   Core.matched slice range
 
 /-- The next match in the rest of the slice, as a range of the whole slice. -/
+@[inline]
 private def find (slice : ByteArray) : CoreM M Cache S m (Option Match) := do
   Core.find slice (← get).pos
 
 /-- Advance the search position past `range`; one byte further if it is empty. -/
+@[inline]
 private def advance (slice : ByteArray) (range : Match) : CoreM M Cache S m Unit := do
   Core.setPos range.end
   if range.isEmpty && range.end < slice.size then Core.setPos (range.end + 1)

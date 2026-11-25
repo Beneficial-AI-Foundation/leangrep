@@ -74,6 +74,52 @@ def statsChecks : TestM Unit := do
   -- the clock in `Id`: no time passes
   checkEq "MonadClock Id" (Id.run (MonadClock.monoNanosNow (m := Id))) 0
 
+/-- PLAN.md P18.2d (run first): `isSuffixRange`, which reads one byte of the buffer, gives the answer
+of `LineTerminator.isSuffix` on the copied bytes, and `trimLineTerminator` the result of its body
+before P18.2d (the test written with the copy): for the terminators `\n`, CRLF and NUL, on buffers
+with and without a terminator, for every start and end from 0 to two past the buffer's size (an
+end past the buffer is clamped by `extract`; a start past the end gives no bytes). -/
+def isSuffixRangeChecks : TestM Unit := do
+  let old (searcher : Searcher) (buf : ByteArray) (line : Match) : ByteArray × Match :=
+    let lineterm := searcher.lineTerminator
+    if lineterm.isSuffix (buf.extract line.start line.end) then
+      let e := line.end - 1
+      let e := if lineterm.isCrlf && e > 0 && buf[e - 1]? == some '\r'.toUInt8 then e - 1 else e
+      (buf.extract e line.end, line.withEnd e)
+    else (.empty, line)
+  let nulLine : Searcher := ({ lineTerm := .byte 0 } : Searcher.Config).build
+  let mut comps := 0
+  let mut yes := 0
+  let mut clamped := 0
+  let mut diffs := 0
+  for buf in [b "", b "\n", b "a", b "foo\n", b "foo\r\n", b "foo\nbar", b "a\n\nb\n", b "x\x00y\x00",
+      b "\r\n\r\n"] do
+    for searcher in [singleLine, crlfLine, nulLine] do
+      let t := searcher.lineTerminator
+      for start in [0:buf.size + 3] do
+        for stop in [0:buf.size + 3] do
+          let fast := isSuffixRange t buf start stop
+          comps := comps + 1
+          if fast then yes := yes + 1
+          if stop > buf.size then clamped := clamped + 1
+          if fast != t.isSuffix (buf.extract start stop) then
+            diffs := diffs + 1
+            fail "printer-util/isSuffixRange" s!"{repr buf.toList} {repr t} start {start} stop {stop}"
+          -- `trimLineTerminator` is asked about lines only: a range (`Match.new` panics on
+          -- `start > end`) that does not start between a `\r` and its `\n` (`withEnd` panics).
+          if start ≤ stop && !(t.isCrlf && start + 1 == stop) then
+            let line := Match.new start stop
+            let (t1, m1) := trimLineTerminator searcher buf line
+            let (t2, m2) := old searcher buf line
+            if t1 != t2 || m1 != m2 then
+              diffs := diffs + 1
+              fail "printer-util/trimLineTerminator" s!"{repr buf.toList} {repr t} {start} {stop}"
+  IO.println s!"  [isSuffixRange] {comps} comparisons ({yes} with the terminator, {clamped} with the end past the buffer)"
+  checkEq "printer-util/isSuffixRange/differences" diffs 0
+  check s!"printer-util/isSuffixRange/covers comparisons: {comps}, at least 800" (comps ≥ 800)
+  check s!"printer-util/isSuffixRange/covers a terminator: {yes}, at least 100" (yes ≥ 100)
+  check s!"printer-util/isSuffixRange/covers a clamped end: {clamped}, at least 300" (clamped ≥ 300)
+
 def run : TestM Unit := do
   niceDurationChecks
   statsChecks
@@ -196,5 +242,6 @@ def run : TestM Unit := do
   checkEq "sunk from context" (s.bytes, s.contextKind, s.lineNumber, s.lines '\n'.toUInt8 |>.toArray)
     (b "baz\nqux\n", some .after, none, #[b "baz\n", b "qux\n"])
   checkEq "sunk empty" (Sunk.empty.bytes.size, Sunk.empty.«matches».size) (0, 0)
+  isSuffixRangeChecks
 
 end Tests.PrinterUtil

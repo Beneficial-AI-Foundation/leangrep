@@ -31,6 +31,7 @@ namespace LineStep
 def new (lineTerm : UInt8) (start «end» : Nat) : LineStep := { lineTerm, pos := start, «end» }
 
 /-- The start and end of the next line, terminator included. -/
+@[inline]
 def next (self : LineStep) (bytes : ByteArray) : Option ((Nat × Nat) × LineStep) :=
   match memchr self.lineTerm bytes self.pos self.end with
   | none =>
@@ -39,6 +40,7 @@ def next (self : LineStep) (bytes : ByteArray) : Option ((Nat × Nat) × LineSte
   | some i => some ((self.pos, i + 1), { self with pos := i + 1 })
 
 /-- Like `next`, as a `Match`. -/
+@[inline]
 def nextMatch (self : LineStep) (bytes : ByteArray) : Option (Matcher.Match × LineStep) :=
   (self.next bytes).map fun ((s, e), st) => (Matcher.Match.new s e, st)
 

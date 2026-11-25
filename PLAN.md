@@ -4944,6 +4944,8 @@ LeangrepProofs/Ignore/Dir.lean                    P13.15 (done, session 203)
 LeangrepProofs/BitMask.lean                       P13.16 (was the one place of `bv_decide`), P13.21 (removed it, session 194)
 LeangrepProofs/RegexSyntax/Hir/Interval.lean      P13.16 (negate, single-range lemmas), P13.33 to P13.40
 LeangrepProofs/RegexSyntax/Utf8.lean              P13.42 to P13.44 (P13.41 changes the port only)
+LeangrepProofs/Core/Search.lean                   P18.2b
+LeangrepProofs/Printer/Util.lean                  P18.2d
 ```
 
 A proof module has the path of the port module it is about. Its declarations go in the port
@@ -10717,7 +10719,7 @@ the safe rollback procedure above if the gate fails.
   session 221) and `ml_dense_4m` under 5 times `ml_dense_1m` (3.2 times in session 221).
 - Record in PROGRESS.md: the paired timing tables, load readings and both binary hashes.
 
-### P18.2a `[ ]` The search loop's small helpers are inlined (attributes only)
+### P18.2a `[x]` The search loop's small helpers are inlined (attributes only)
 - Depends on: P18.1. First do "The step's worktree" above.
 - Files: `Leangrep/Searcher/Core.lean`, `Leangrep/Searcher/Lines.lean`,
   `Leangrep/Searcher/Glue.lean`. No file under `LeangrepProofs/` or `Tests/` changes; no theorem
@@ -10825,7 +10827,7 @@ the safe rollback procedure above if the gate fails.
   bullet is in `Core.lean`; PROGRESS.md (on the branch) has both gate tables. PORT_MAP.md: add
   `P18.2a` to the task column of the `searcher/core.rs`, `lines.rs` and `searcher/glue.rs` rows.
 
-### P18.2b `[ ]` The search is compiled once for each printer's sink (two definitions, two theorems)
+### P18.2b `[x]` The search is compiled once for each printer's sink (two definitions, two theorems)
 - Depends on: P18.2a.
 - Files: `Leangrep/Core/Search.lean`; new `LeangrepProofs/Core/Search.lean`; `LeangrepProofs.lean`
   (one import). `Tests/` does not change: `Tests/SearchWorker.lean` and
@@ -10996,7 +10998,7 @@ the safe rollback procedure above if the gate fails.
   so the search is specialised for each sink (P18.2b)". PLAN.md "The library" (Phase 13): add the
   line `LeangrepProofs/Core/Search.lean                   P18.2b`.
 
-### P18.2c `[ ]` The standard printer's line path is inlined (attributes only)
+### P18.2c `[x]` The standard printer's line path is inlined (attributes only)
 - Depends on: P18.2b (a sink's functions can be inlined into the search only once the search
   knows its sink).
 - Files: `Leangrep/Printer/Standard.lean`, `Leangrep/Printer/Counter.lean`,
@@ -11091,7 +11093,7 @@ the safe rollback procedure above if the gate fails.
   header bullet is there; PROGRESS.md has both gate tables. PORT_MAP.md: add `P18.2c` to the task
   column of the `standard.rs` row.
 
-### P18.2d `[ ]` `trimLineTerminator` reads the terminator in place: `isSuffixRange`, proved equal (the rewrite)
+### P18.2d `[x]` `trimLineTerminator` reads the terminator in place: `isSuffixRange`, proved equal (the rewrite)
 - Depends on: P18.2c.
 - Files: `Leangrep/Printer/Util.lean`, `Tests/PrinterUtil.lean`, new
   `LeangrepProofs/Printer/Util.lean`, `LeangrepProofs.lean` (one import).
@@ -11308,7 +11310,7 @@ the safe rollback procedure above if the gate fails.
   PLAN.md "The library" (Phase 13): add the line
   `LeangrepProofs/Printer/Util.lean                  P18.2d`.
 
-### P18.2e `[ ]` The step's table, and the merge (rules 5 and 6)
+### P18.2e `[x]` The step's table, and the merge (rules 5 and 6)
 - Depends on: P18.2a to P18.2d, each `[x]` or dropped by rule 4 (in the worktree's PLAN.md).
 - Step 1. Run the rule 6 paired timing protocol in the active step worktree using
   `.lake/p18.2/base` and the final candidate. Save both tables and all raw logs.
