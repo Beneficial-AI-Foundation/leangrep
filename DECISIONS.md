@@ -1856,6 +1856,13 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
       one PLAN.md P18.3a prints. P18.3b, which waits for Q-33, was not applied.
     - Statuses: PR-23 "proposed". Open questions: Q-19, Q-30, Q-31, Q-32, Q-33, Q-34 and Q-35; numbering continues from Q-36.
 
+- **A-33 (Phase 18 plan review, session 224).** The user requested the review fixes in the
+  plan and companion documents. Keep the strict 8% thresholds. PLAN.md specifies a fixed
+  A/B/B/A schedule and pooled means for task and merge decisions. This settles Q-35 for the
+  current plan. Profile counters and alignment explain measured changes. A runtime regression
+  on the shipped binary counts against its gate. Q-33 still concerns permission to build
+  P18.3b. A late candidate starts from the retained main tip. PR-24 records further candidates.
+
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -2612,17 +2619,14 @@ the answer.` Numbering continues from Q-36.
   round, and when? The first two change when output reaches stdout and can carry no theorem; the third changes `Matcher`'s `Api`. Nothing waits on
   the answer: P18.2 and the steps after it do not need them.
 - **Q-32 (PR-22; PLAN.md P18.3, rule 7 of Phase 18).** P18.3 as planned makes `one_every_line` 17% faster with P18.3a (22% with P18.3b too) and
-  `one_only_matching_dense` 14%, and leaves `one_every_line` about 13 times rg, where rule 7 names 5; and by this session's profile variant B, the fallback rule 7 asks to be proposed, leaves it near 8 times on its
-  own. What should follow P18.3c in this round: more of the search entry (PR-22's candidates: the lazy DFA's search progress as plain fields, a
+  `one_only_matching_dense` 14%, and leaves `one_every_line` about 13 times rg, where rule 7 names 5; and a fixed-cost estimate for variant B leaves it near 8 times rg. What should follow P18.3c in this round: more of the search entry (PR-22's candidates: the lazy DFA's search progress as plain fields, a
   rewritten loop behind `fwdLoop` made total, `memchr` results without an `Option`), variant B planned as a step, or on to P18.4 with the entry left
   where it is? And is the reading right that P18.3 runs after P18.2e, not beside P18.2 (A-31)? Nothing waits on the answer: P18.3a and P18.3c run as written.
 - **Q-33 (Phase 18 rule 4; PLAN.md P18.3b; A-31).** P18.3b (the fast path's loop as a recursion, proved equal to the `for` loop; its text, check
   and proof are in PLAN.md) measures at the bar of rule 4, not above it: `one_every_line` 6.8% and `one_count_dense` 8.0% faster than after P18.3a,
   `one_count_matches_dense` 4.8%, the best of five passes of five runs each, no case slower by rule 3; a matching line makes 4
-  allocations fewer. Rule 4 asks more than 8% on one best of five. Should it be built? If yes, with which bar for its gate (for example: no case
-  slower by rule 3, and a target case more than 5% faster on the better of two passes), or simply rule 4 as written, run once on a quiet
-  machine, the gate deciding (the numbers above were taken beside a video call, at a load of 1.0 to 3.9 where the gate asks for under 2)? If
-  no, it stays out and the task is marked "not built (Q-33)". **P18.3b waits on this answer; nothing else does**: P18.3a and P18.3c run without it.
+  allocations fewer. Should P18.3b be built and evaluated at the original strict 8% threshold
+  under the paired protocol? Only P18.3b waits. P18.3c can proceed with the retained work.
 - **Q-34 (A-29 answer 5; Phase 18 rules 1, 3 and 5; D-026; PR-23; PLAN.md P18.4).** The second of the two needle items you accepted, "no Rabin-Karp
   prefilter above 64 needles", is not planned as a task (A-32). Measured, it makes the search of 65 to 250 exact literals 2.6 to 2.8 times
   faster by leaving it to the lazy DFA (`one_words_100` 156 to 58 ms; rg 31), and it costs: (1) 1.2 to 3.2 ms of start-up for such a pattern,
@@ -2633,20 +2637,7 @@ the answer.` Numbering continues from Q-36.
   briefed, with the three costs accepted and a bound of its own for `compile_words_100` (a draft of that task ran on the scratch tree and
   is kept with the evidence, `plan/P18.4.v1-with-item2.md`; it needs a short planning session before anyone takes it); or narrower, only for a pattern that would be `Pre`, so that a `-w` list keeps its prefilter (in
   `strategyNew`; no theorem can say "new equals old" of it; not prototyped). Nothing waits on the answer: P18.4a and P18.4b run as written.
-- **Q-35 (Phase 18 rule 3; PLAN.md P18.4, finding 7 and the gate of P18.4a; A-32).** A change can move a tight loop it does not touch to
-  another address, and the loop's cases then read slower or faster with the same instructions executed. Measured in session 223: the function
-  that holds the skip scan's loop costs 10% more cycles on `one_literal_casei` at an address that is 32 modulo 64 than at 16 or 48, whatever
-  the change that put it there (57.2 to 58.3 against 62.8 to 63.1 million cycles; ten builds), and its address has moved with every step
-  planned so far (0 on `main`, 48 after P18.2, 16 after P18.3a). None of the planned tasks of P18.2 and P18.3 puts it on 32 on its planned
-  base (read with `nm` in the binaries sessions 221 and 222 kept: 0 after P18.2a, 48 after P18.2b, P18.2c and P18.2d, 16 after P18.3a and
-  P18.3b), so their gates are not exposed to this function's move; other loops were not looked at. Rule 3 ("no case more than 8% slower") reads that as a slower case, and could undo a task for
-  it, or pass one. P18.4a's text was chosen so that the function lands on a good address on the planned bases. Should rule 3 treat a control
-  case as not slower when the new binary runs no more instructions on it than the old one (`perf stat -e instructions:u`, which the gate of
-  P18.4a prints)? Or stay on time alone? And for rule 6's table: P18.4b sends any case that the table's line of slower cases names to three
-  paired batches before it decides to merge (P18.2e and P18.3c: only a case under 13 ms), because on a machine in use that line named five
-  cases of 40 to 70 ms that were level in every other measurement. Is that reading right, and should P18.2e and P18.3c have it too? Until
-  you answer, a session that meets the layout effect in P18.4a's gate stops and reports; it neither undoes the task nor marks it done.
-  Nothing else waits on the answer.
+Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25.)
@@ -3256,9 +3247,8 @@ runs): the candidate search (`RegexMatcher.candidateLine` and below) 38.3% inclu
 around it 12.6%; the searcher's own round (`findByLineFast` less the candidate search) 28.0%; the sink's half 24.3%.
 
 1. **The lazy DFA's search progress as plain fields.** `Hybrid.Cache.progress` is an `Option SearchProgress`: `searchStart` allocates two cells for
-   every search and `searchFinish` frees them. Rust writes two integers. Three fields in `Cache` (start, position, a flag) would not allocate. It
-   changes a structure, so "new equals old" cannot be stated; the guard would be the suites that read the cache (`automata-hybrid`). A design
-   decision, small.
+   every search and `searchFinish` frees them. Rust writes two integers. Three fields in `Cache` (start, position and an active flag) could remove those
+   cells. Use PR-24's decoding theorem and the existing `automata-hybrid` suite to guard the change.
 2. **The forward loop without the `Scan` record and with the match kept unboxed.** `scanFwdFast` returns four values in a record (one allocation
    for each scan), and `fwdAfter` allocates a new `some (HalfMatch ..)` for each byte read in a match state: 12 allocations for one match of
    `[A-Z]\w+`, counted. Both go only with a loop of other parameters proved equal to `fwdLoop`, which is `partial` today. Making it total is not
@@ -3274,12 +3264,12 @@ around it 12.6%; the searcher's own round (`findByLineFast` less the candidate s
    closure) would have to be a new definition proved equal to `Core.searchHalf`, which `HypHalf` and `Core.searchHalf_eq_nofail` name: its body
    must stay.
 5. **Variant B, the batched candidate-line scan** (PR-20 candidate 1; Phase 18's rule 7, which P18.3c carries out as a proposal of its own). One
-   loop for each buffer in place of one entry for each line. By the shares above it can remove at most the 38.3%, which leaves `one_every_line`
-   near 8 times rg; under 5 also needs the searcher's round and the sink's half (PR-21 candidate 4). It changes `Matcher`'s `Api`.
+   loop for each buffer in place of one entry for each line. Holding the round and sink costs fixed, eliminating the measured candidate cost predicts roughly
+   8 times rg. Measure the changed costs and prove equivalence through the stopping point (P18.3c). It changes `Matcher`'s `Api`.
 
 **Recommendation.** Decide after P18.3c's table. Candidate 1 first if more of the entry is wanted (small, and it also serves the per-match searches
 of `-o`, `--count-matches` on a regex and `--json`); candidate 2 only with a prototype that shows more than rule 4's 8% first; candidate 3 with the
-user's word on the C; candidate 5 only together with a plan for the round and the sink's half, since alone it does not reach the number rule 7 names.
+user's word on the C; candidate 5 with measurements for the round and sink and P18.3c's prefix-equivalence contract.
 
 ### PR-23 Needle sets after P18.4: the brief's second item, measured and not planned, and two more candidates (2026-11-25, session 223, status: proposed)
 
@@ -3329,6 +3319,44 @@ Also measured, and closed: **the skip scan above 64 needles** (`Skip.new` withou
 about half of all positions, and session 158 found the form that verifies by hash at every length slow on long needles of common bytes (A-24).
 
 **Recommendation.** Leave item 1 to P18.6: it buys one shape of pattern at the price of another and of a difference from rg, until the
-round's last step replaces it. Should P18.6 be dropped at its gate, take the narrower form then, with D-026 kept closed. Item 3 into P18.5's
+round's last step replaces it. If P18.6 is dropped, reconsider the narrower form only with D-026 and the NFA resource bound both preserved. Item 3 into P18.5's
 plan. Item 2 only with a prototype that shows more than rule 4's 8% on `one_needles_long` or `one_needles_dense`, and not before P18.6's plan
 says what Aho-Corasick takes over.
+
+### PR-24 Further Phase 18 optimizations and proof obligations (session 224, proposed)
+
+1. **Skip a certified interval of needle starts.** For nonempty needles let `m` be their
+   minimum length. Inspect byte `b` at `s + m - 1` inside the search window. A table entry
+   `0 < d ≤ m` certifies that every needle lacks `b` at each offset in `[m-d, m)`. For
+   every candidate start `q ∈ [s, s+d)`, the inspected byte would occur at one of those
+   offsets. Hence the scan can advance by `d`. On zero use the existing ordered verifier,
+   advancing one on failure. Prove the table invariant, bounded advance and equality with
+   `findAt`, including mixed lengths, clamped stops, duplicates and leftmost-first ID ties.
+   On the 15,593,146-byte benchmark corpus a scalar prototype for its two 60-byte needles
+   probed 463,064 window ends and found all 1,238 overlapping occurrences. That experiment
+   measures probes only. Time construction, real mixed needles, and dense near-misses that
+   force a zero shift. Compare with P18.4a before deciding whether to pursue a Lean port.
+2. **Count lines on the original matched range.** Clamp the end to the buffer and the start
+   to that end. Prove that `mat.lines.count` equals `Lines.countRange` on these bounds plus
+   one exactly when the range is nonempty and its final byte differs from the terminator.
+   Use the size hypothesis of the existing count theorem. A nonempty range certified to be
+   one complete line has count one. Start at the statistics branch of `SummarySink.matched`.
+   Check empty and reversed ranges, consecutive terminators, CRLF, NUL, multiline matches and
+   an unterminated last line. Measure dense match counting and statistics.
+3. **Reuse a known line start.** If the candidate offset equals the cursor, lies strictly
+   inside the buffer and is zero or follows the terminator, prove from `locate_zero_spec`
+   that the located start is the cursor and the end is the usual forward terminator search.
+   Preserve the EOF path. Measure guard frequency and total time on empty-pattern, dense
+   nonempty and sparse searches before adding the branch.
+4. **Decode flattened DFA progress.** Map inactive fields to `none` and active fields to
+   `some ⟨start, pos⟩`. Prove that decoding commutes with initialization, start, update,
+   finish, clear and reset, including accumulated `bytesSearched`. Clear rebases an active
+   start to its current position. Check repeated clears and cache reuse and measure actual
+   allocations before deciding on PR-22 item 1.
+5. **Prove safety properties of the existing rewrites.** For searchers built by the supported
+   constructors, prove that each reachable verifier call from rolling, skip and prefix/suffix
+   paths has an in-range needle ID and `stop ≤ hay.size`; on the comparison branch also prove
+   `pos + pat.size ≤ stop`. For the fast line loop, state the concrete matcher's candidate
+   bounds and the cursor's line-boundary invariant. Show that every continuing round advances
+   the cursor strictly or terminates, covering rejection, invert runs, EOF and slow-path
+   transfer. These propositions complement the existing equalities to the old implementations.

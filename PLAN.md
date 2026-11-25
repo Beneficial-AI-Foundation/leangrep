@@ -10394,24 +10394,21 @@ Out of this round by the user's word: a semantics for the NFA with the PikeVM pr
    `Hybrid.Search.scanFwdFast_eq` did in P13.32), or equals a specification that is already
    proved about the old one (as `findAtSkip_eq` against `findAt` in P13.7). This holds also where
    the proof is not what found the speed (A-29): the proof is then the guard on the rewrite.
-   `Sink` and `Matcher` are classes with no laws, so such a statement is about a concrete
-   instance (`StandardSink`, `SummarySink`, `RegexMatcher`), not about any instance.
+   A proof using matcher or sink behavior names the concrete instance or states the laws it
+   needs. A control-flow equality that preserves the same actions may quantify over instances.
+   For a representation change, decode to the old representation and prove equality there.
 2. **Phase 13's rules apply to every theorem and every port change here**: its rules 1 to 6 and
    8 as written ("Rules for every task of this phase" under Phase 13: fixed statements, stop on a
    false statement, run before proving, no unfinished proof, an axiom guard on each named
    theorem, a theorem that stops compiling is a failing test, Lean core only), and its "Proof
    patterns that work in this toolchain".
-3. **The gate of a task** is Phase 13's rule 7 (copy the binary before editing; the four commands
-   of CLAUDE.md "Build and test"; best of five, no case more than 8% slower than the base, three
-   paired batches for a doubtful cell), run on **all 54 cases** of `scripts/bench.sh`, since the
-   steps of this phase touch every search.
-4. **A gain is required** (A-29: "we should only include the step in the final code if it
-   produces a faster result"). Each task names its target cases. A port change that does not
-   make at least one target case faster by more than 8% (best of five against the base, the same
-   runs as rule 3) is undone, as P13.12b was dropped; its measurements go in PROGRESS.md.
-   **A task that its step's plan names as preparation** (a `partial def` made total, a port not
-   used yet, a theorem) can show no gain of its own: it has rule 3's gate alone, and its gain is
-   judged at the task that uses it. If that task is undone, the preparation goes with it (rule 5).
+3. **Measure the exact binaries.** Save the pre-edit binary, run the four CLAUDE.md checks,
+   and apply the paired timing protocol below to every case. A regression is a candidate mean
+   greater than 1.08 times the base mean. Correct output and exit status are required on every run.
+4. **Require a gain.** A task needs a candidate mean strictly below 0.92 times the base mean
+   on at least one of its predeclared targets, with no regression under rule 3. Preparation
+   may pass rule 3 alone and rides with the task that uses it. Record a dropped task's results.
+
 5. **A step is a branch** (A-29; DECISIONS.md D-019 as amended). Each of P18.2 to P18.6 is built
    in its own git worktree on its own branch, cut from the committed `main`. A fresh worktree
    lacks two gitignored things: link `reference` to the main checkout's and copy its `.lake`
@@ -10423,24 +10420,48 @@ Out of this round by the user's word: a semantics for the NFA with the PikeVM pr
    Whether or not it is merged, its measurements and the reason are recorded in PROGRESS.md on
    `main`, and an unmerged branch is kept, not deleted. P18.1 is measurement and goes to `main`
    directly.
-6. **The table.** When a step is finished, and at the end of the phase, run every case with
-   GNU grep beside rg, five runs, for the base binary (`main` before the step) and the new one:
-   `LEANGREP=<base> scripts/bench.sh -g -n 5 -t 300 > BASE.txt`, `scripts/bench.sh -g -n 5 -t 300 >
-   NEW.txt`, then `python3 -I scripts/mean-table.py BASE.txt NEW.txt before after`. The whole
-   table (means, rg and grep columns, the change) and its two lines of geometric means (all
-   cases; the first 47, which are the cases of every table before this phase) are shown to the
-   user and kept in PROGRESS.md, with each run's `uptime` and both binaries' sha256.
-7. **One number binds.** If `one_every_line` is still more than 5 times rg (mean of five) after
-   P18.3 is merged or dropped, write the batched candidate-line scan (PR-20 candidate 1, variant
-   B: a new `Matcher` method that returns every candidate line of a buffer from one loop) as a
-   proposal in DECISIONS.md part 3. It changes `Matcher`'s `Api` and is not Rust's structure, so
-   it is not built without the user's word.
+6. **The table.** At each merge and at phase end, use the same paired timing protocol as the
+   task gate. Preserve the historical 54-case table, the first-47 and all-54 geometric means,
+   and report P18.1's supplementary controls separately. Save raw samples, order, binary
+   hashes and load readings in the step evidence and the tables and decision in PROGRESS.md.
+7. **Trigger on the retained search.** After P18.3c compare the retained binary's mean on
+   `one_every_line` to rg's mean on the same inputs. Above 5 times rg, propose a stoppable
+   batched candidate scan in DECISIONS.md. Include the nonempty-pattern and line-length controls
+   in its rationale. Building it requires the user's decision on the Matcher API.
+
 8. **The phase ends** when each of the six steps is merged or dropped. There is no ratio to
    meet. The final table comes with a list of every case still above 5 times rg, each with a
    fresh profile (`scripts/bench.sh -P N CASE`) and one line saying why: the input to the next
    round.
 9. **No new C and no SIMD.** The FFI policy stands as amended by A-26 (the `memchr` family
    only). A step whose plan wants more asks the user first (an open question in DECISIONS.md).
+
+#### Paired timing and safe task rollback
+
+For each task gate use the binary immediately before the task as A and the candidate as B.
+For a merge use the current main base and the exact candidate to be merged. If main has advanced
+in a way that changes either executable, integrate first and repeat the comparison on that pair.
+Record the base commit, candidate commit or exact task patch (including new files), binary
+hashes, named targets and corpus identity before timing.
+
+Run two five-run batches per binary, in the fixed order A, B, B, A. Use the same quiet host,
+corpus, working directory and flags. Record uptime before each batch (load under 2).
+Run the historical suite with `-g -n 5 -t 300` and the
+supplementary suite with the same settings. Save each invocation separately. For each suite run
+`python3 -I scripts/mean-table.py A1.txt,A2.txt B1.txt,B2.txt before after`. Check the case
+names, ten samples per binary per case, every exit status and every output verdict before using
+the table. Use integer elapsed nanoseconds for the decision: with equal sample counts a regression is
+`100 × sum(B) > 108 × sum(A)` and a target gain is `100 × sum(B) < 92 × sum(A)`. Report both pair comparisons as
+well as the pooled result. An interrupted run or output mismatch invalidates the comparison.
+Repeat a complete schedule after an identified measurement failure and retain the failed evidence.
+The same statistic decides gains, regressions and merges, including startup cases.
+
+Keep each candidate in a dedicated worktree based on a recorded clean commit. At a failed gate
+preserve the candidate and its evidence there. Continue the next task from the pre-task commit
+in a fresh worktree with the usual reference and Lake setup. Carry forward the original step baseline
+binary and logs, verify their hashes, and record the failed measurement in the new branch. Use that active branch for subsequent merge instructions. Review the
+full base-to-candidate diff before merge. This procedure also preserves new files and edits a
+collaborator might have made during a benchmark.
 
 ### P18.1 `[ ]` Seven bench cases for dense matches and word lists; the 54-case baseline
 
@@ -10499,7 +10520,7 @@ insertions below: every one said `ok`, and the grep cells were as shown.
    - In the last bullet of the section (it starts "The baseline and its profiles are in
      PROGRESS.md (session 118)"), add: "The 54-case baseline of Phase 18 is in the session of
      P18.1."
-5. **The baseline.** On a quiet machine (`uptime` before the run, load under 2):
+5. **The baseline.** Collect this after implementing steps 6 and 7. On a quiet machine (`uptime` before the run, load under 2):
    `scripts/bench.sh -g -n 5 -t 300 > <scratchpad>/BASE.txt`, then
    `python3 -I scripts/mean-table.py <scratchpad>/BASE.txt <scratchpad>/BASE.txt base base`
    (the same file twice: the change column is `+0.0%`, the other columns are the baseline).
@@ -10507,10 +10528,27 @@ insertions below: every one said `ok`, and the grep cells were as shown.
    `uptime` line and the sha256 of `.lake/build/bin/leangrep`. Session 220's run of the same
    cases is in its PROGRESS.md entry, for comparison: a mean that differs from it by more than
    8% on a case over 20 ms is worth a second run before it is recorded.
+6. **Extend the harness before using it for a gate.** Keep the default 54 cases in their
+   existing order. Add an opt-in supplementary suite (`--controls`) with three checked rows:
+   `-c .` on a deterministic 1 MiB ASCII file of 65,536 lines of 15 letters plus LF;
+   the same command on 256 lines of 4,095 letters plus LF; and
+   `-c -w -F -f words100.txt` on the existing mixed-text `one.txt` (use the generated list's
+   absolute path). Both synthetic files have identical byte counts and every line matches.
+   Keep these controls in the no-regression gate, outside the historical geometric means.
+   Record their baselines alongside the 54-row table. A `-n 1` smoke run must match rg on all three.
+7. Preserve fractional milliseconds from the harness's nanosecond clock through its raw run
+   lists and the mean-table reader. Accept old integer logs. Retain full nanosecond resolution in the raw data. Check a fractional sample that
+   straddles the 8% threshold after whole-ms rounding and confirm the decision uses its full
+   precision. Give each invocation private output, oracle, RSS and profile paths. Serialize
+   corpus generation with a lock outside the directory being initialized, publish a completed
+   corpus atomically, and keep active output outside any tree regenerated on startup. Start two
+   single-case runs against an uninitialized scratch corpus and verify both outputs independently.
+   Document the option, precision and output locations in TESTING.md.
+
 - Done when: `scripts/bench.sh -n 1 -t 300 one_count_ one_only_matching_dense one_words_` prints
-  seven case rows and each says `ok`; `scripts/bench.sh -n 1 -t 300 > <scratchpad>/all.txt; echo $?`
+  seven case rows and each says `ok`; steps 6 and 7 pass, including three supplementary rows with `ok`; `scripts/bench.sh -n 1 -t 300 > <scratchpad>/all.txt; echo $?`
   prints 0 and then `/usr/bin/grep -c ' ok$' <scratchpad>/all.txt` prints 54 (run so in session
-  220 on the scratch copy: 0 and 54); `git status --porcelain` lists only `scripts/bench.sh`, `TESTING.md`,
+  220 on the scratch copy: 0 and 54); `git status --porcelain` lists only `scripts/bench.sh`, `scripts/mean-table.py`, `TESTING.md`,
   `PLAN.md`, `PROGRESS.md` and `PORT_MAP.md`; `sha256sum .lake/build/bin/leangrep` after
   `lake build` is unchanged from before the session (no port change); PROGRESS.md holds the
   54-row table with both lines of geometric means; `lake build`, `lake test`,
@@ -10658,50 +10696,11 @@ next.
 - The tasks run in file order, each on the binary of the one before. P18.2a to P18.2d each need
   P18.1 (the gate runs its cases) and the task before.
 
-**The gate of a task of this step** (rules 3 and 4; `X` is the task's letter; in the worktree, as
-every command of the task). Before the first edit of the task:
-`cp .lake/build/bin/leangrep .lake/p18.2/before-X` (for P18.2a that is a copy of
-`.lake/p18.2/base`: check with `sha256sum`). After the edit and the four commands, on a quiet
-machine (`uptime` first, load under 2), one after the other:
-```
-LEANGREP=.lake/p18.2/before-X scripts/bench.sh -n 5 -t 300 > .lake/p18.2/gate-X-base.txt
-scripts/bench.sh -n 5 -t 300 > .lake/p18.2/gate-X-new.txt
-awk -f .lake/p18.2/best.awk .lake/p18.2/gate-X-base.txt .lake/p18.2/gate-X-new.txt
-```
-Both runs must exit 0. `best.awk` is the file below; write it once, to `.lake/p18.2/best.awk`
-(it ran as printed in session 221). It prints one line for each of the 54 cases, and each must
-end `ok ok` (before the mark, if it has one):
-```
-# best.awk: the best of each case's runs in two outputs of scripts/bench.sh (base, then new).
-# usage: awk -f best.awk BASE.txt NEW.txt
-FNR == 1 { f++ }
-/^[a-z_0-9]+ +[0-9.]+ +[0-9.]+ / { c = $1; out[f, c] = $7 }
-/^    ms: rg / {
-  split($0, a, "leangrep "); n = split(a[2], r, ","); b = 1e9
-  for (i = 1; i <= n; i++) if (r[i] + 0 < b) b = r[i] + 0
-  best[f, c] = b
-  if (f == 1) order[++k] = c
-}
-END {
-  printf "%-26s %6s %6s %8s  %s\n", "case", "base", "new", "change", "output"
-  for (i = 1; i <= k; i++) {
-    c = order[i]; d = (best[2, c] - best[1, c]) * 100 / best[1, c]
-    printf "%-26s %6d %6d %+7.1f%%  %s %s%s\n", c, best[1, c], best[2, c], d, out[1, c], out[2, c], (d > 8 ? "  SLOWER" : (d < -8 ? "  faster" : ""))
-  }
-}
-```
-It marks a case `SLOWER` above +8% and `faster` below -8%.
-- **No case `SLOWER`** (rule 3). The times are whole milliseconds, so a case under 13 ms moves by
-  8% with one millisecond: `one_literal` printed 10 and 11 for binaries whose medians of 60 runs
-  were 12.38 and 12.35 ms in session 221. For a `SLOWER` line, run the three paired batches of
-  Phase 13's rule 7 on that case before deciding (a bash script file with an array for the
-  order: this machine's interactive shell is zsh, which does not split `$order`).
-- **At least one of the task's target cases `faster`** (rule 4). If none is, the task is undone
-  and its two tables go in PROGRESS.md with the word "dropped"; the tasks after it still run,
-  each on the binary before it. To undo, keep the change as a patch and apply it backwards
-  (this machine's hook refuses `git checkout` of changed files):
-  `git diff > .lake/p18.2/dropped-X.patch && git apply -R .lake/p18.2/dropped-X.patch`, then
-  remove the task's new files, if it made any, and `lake build`.
+**Task gate (rules 3 and 4).** Before editing, save the built binary as
+`.lake/p18.2/before-X` (X is the task letter). After the four checks, use that binary
+and the candidate in the phase's paired timing protocol. Use the targets named in the task and
+the safe rollback procedure above if the gate fails.
+
 - **What session 221 ran and what it derived.** Each task's table below has the 23 cases that
   session timed for it; the other 31 were timed only for the whole step (the 54-case table of
   PROGRESS.md session 221: none more than 8% slower on the mean). The four commands ran on the
@@ -10710,8 +10709,7 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
 - **Scaling** (a theorem does not see a copy that should not be there): in the new run,
   `out_invert_8m` is under 10 times `out_invert_2m` (it prints 10.3 times the lines; 7.5 times in
   session 221) and `ml_dense_4m` under 5 times `ml_dense_1m` (3.2 times in session 221).
-- Record in PROGRESS.md: both tables as `best.awk` printed them, the `uptime` before each run,
-  both sha256.
+- Record in PROGRESS.md: the paired timing tables, load readings and both binary hashes.
 
 ### P18.2a `[ ]` The search loop's small helpers are inlined (attributes only)
 - Depends on: P18.1. First do "The step's worktree" above.
@@ -10815,10 +10813,9 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   | one_only_matching_dense | 1094 | 1045 | -4.5% |
   | one_count_invert_dense | 256 | 171 | -33.2% |
 
-  If none of the six is `faster`, stop and report with both tables: either the machine is
-  loaded or the build is not the one measured (check the three counts above).
+  Record a failed gate under rules 3 and 4 even if the generated code matches the prototype.
 - Done when: the three counts are 14, 2 and 3; the four commands pass with the numbers above;
-  the gate holds (no case `SLOWER`, a target case `faster`, the two scaling ratios); the header
+  rules 3 and 4 and the two scaling checks pass; the header
   bullet is in `Core.lean`; PROGRESS.md (on the branch) has both gate tables. PORT_MAP.md: add
   `P18.2a` to the task column of the `searcher/core.rs`, `lines.rs` and `searcher/glue.rs` rows.
 
@@ -10828,6 +10825,10 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   (one import). `Tests/` does not change: `Tests/SearchWorker.lean` and
   `Tests/SearchWorkerLazy.lean` call `searchWith` with closures of their own, and `searchWith`
   keeps its type and its body.
+- Check the generated file and stdin entry points for Standard, Summary and JSON sinks. Record
+  direct calls versus generic dispatch and the before/after executable text size. Time one
+  equivalent file and stdin workload and check their outputs against rg on each input mode.
+  The wrapper equalities cover the actions supplied to the dispatcher.
 - Why two definitions and not an attribute (finding 2; the explanation is session 221's reading
   of the generated C and of four builds, not of the compiler's sources). The compiler specialises
   a function for a class instance when it sees the function applied to that instance. `search` applies
@@ -11303,22 +11304,11 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
 
 ### P18.2e `[ ]` The step's table, and the merge (rules 5 and 6)
 - Depends on: P18.2a to P18.2d, each `[x]` or dropped by rule 4 (in the worktree's PLAN.md).
-- Step 1, the table (rule 6), in the worktree (each line as `cd ../leangrep-p18.2 && ...`), on a
-  quiet machine (`uptime` before each run):
-  ```
-  sha256sum .lake/p18.2/base .lake/build/bin/leangrep
-  LEANGREP=.lake/p18.2/base scripts/bench.sh -g -n 5 -t 300 > .lake/p18.2/BASE.txt
-  scripts/bench.sh -g -n 5 -t 300 > .lake/p18.2/NEW.txt
-  python3 -I scripts/mean-table.py .lake/p18.2/BASE.txt .lake/p18.2/NEW.txt before after
-  ```
-  Both runs exit 0 and every leangrep cell says `ok`. Session 221's table of the same two
-  binaries is in its PROGRESS.md entry, for comparison (geometric means: after ÷ before 0.850
-  and, over the first 47 cases, 0.876; after ÷ rg 3.48x and 3.15x).
-- Step 2, the decision (rule 5), read from the table's change column and its line "Cases more
-  than 8% slower on the mean": **merge** if at least one of the step's target cases (the lists of
-  P18.2a to P18.2d) is more than 8% faster and no case is more than 8% slower. A case under 13 ms
-  that the line names is settled by three paired batches first, as in the tasks' gate. Otherwise
-  **do not merge**.
+- Step 1. Run the rule 6 paired timing protocol in the active step worktree using
+  `.lake/p18.2/base` and the final candidate. Save both tables and all raw logs.
+- Step 2. Merge if at least one target (the targets of retained P18.2 tasks) passes rule 4
+  and all cases pass rule 3. If all port tasks were dropped, record “not merged.”
+
 - Step 3, the records, in the worktree, committed to `p18.2`: mark this task `[x]`; a
   PROGRESS.md entry with the whole table, its two lines of geometric means, each run's `uptime`,
   both sha256 and the decision with its reason; in "Performance notes", one line under "Phase 18,
@@ -11437,13 +11427,8 @@ first 47), no case more than 8% slower.
 are 6.8% and 8.0% faster than after P18.3a (`one_every_line` 411 to 383 ms, `one_count_dense` 75
 to 69: the best of five passes of five runs), `one_count_matches_dense` 4.8%, and no case is
 slower by rule 3 (the cells above +4% in column b are one millisecond of a case under 20 ms,
-and `one_count_invert_dense`, 138 to 144, which a single batch had at 141 to 138). Rule 4 asks "more than 8%" of a best of five, which is the noise
-of one such cell: a session that ran the task's gate once would see it pass or fail by chance.
-The gain is real (every pass shows it, and a matching line makes 4 allocations
-fewer) and it comes with its theorem, but whether a gain of that size is built is the user's
-rule to set, not the plan's. So the task is written out in full, with its check and its proof,
-and **is not taken until the user has answered Q-33**: a session that reaches it without the
-answer goes on to P18.3c, and the step is then P18.3a alone.
+and `one_count_invert_dense`, 138 to 144, which a single batch had at 141 to 138). The historical minima do not decide the revised gate. P18.3b waits for Q-33.
+If approved, run its paired gate on a quiet machine at the original strict 8% threshold.
 
 **Rule 1 in this step.** P18.3a adds attributes and changes no definition: by A-30's reading it
 ships no theorem, and its guard is the proof library that still compiles (`scanFwdFast_eq` and the
@@ -11461,9 +11446,9 @@ are `partial`, must be made total first. Nothing in this step rewrites inside th
 theorem about them (an attribute on a function they call needs neither), so they stay as they
 are. A rewrite of the loop itself is in "What the step leaves out".
 
-**Rule 7's number, known before the step is built.** After P18.3a `one_every_line` is 411 ms
+**Session 222 estimate for rule 7.** After P18.3a `one_every_line` is 411 ms
 against rg's 30, 13.7 times; after P18.3b 383 ms, 12.8 times (the whole step:
-22% faster). Not 5 either way. So P18.3c writes variant B as a proposal, as rule 7 says.
+22% faster). Not 5 either way. P18.3c decides from the measured retained binary.
 What this session's profile says of variant B is in P18.3c.
 
 **What the step leaves out, with the measurement** (DECISIONS.md PR-22 has these as a proposal;
@@ -11471,7 +11456,7 @@ nothing here waits for it).
 - *The search progress of the lazy DFA.* `Cache.progress` is an `Option SearchProgress`: every
   search allocates the two cells in `searchStart` and frees them in `searchFinish` (2 of the 10
   allocations the lazy DFA's entry still makes after P18.3a). Two numbers and a flag in `Cache`
-  would not allocate; that changes a structure, so no "new equals old" can be stated: a proposal.
+  could remove those cells. Prove preservation through a decoding function (PR-22 and PR-24).
 - *The `Scan` record and the match in the loop.* `scanFwdFast` returns its four values in a
   record (1 allocation for each scan), and `fwdAfter` makes a new `some (HalfMatch ..)` for each
   byte read in a match state (12 allocations for a match of `[A-Z]\w+`). Removing them means a
@@ -11525,55 +11510,16 @@ one session of the step to the next.
 - The tasks run in file order, each on the binary of the one before; P18.3b only with the
   user's answer to Q-33 (above).
 
-**The gate of a task of this step** (rules 3 and 4; `X` is the task's letter; in the worktree, as
-every command of the task). Before the first edit of the task:
-`cp .lake/build/bin/leangrep .lake/p18.3/before-X` (for P18.3a that is a copy of
-`.lake/p18.3/base`: check with `sha256sum`). After the edit and the four commands, on a quiet
-machine (`uptime` first, load under 2), one after the other:
-```
-LEANGREP=.lake/p18.3/before-X scripts/bench.sh -n 5 -t 300 > .lake/p18.3/gate-X-base.txt
-scripts/bench.sh -n 5 -t 300 > .lake/p18.3/gate-X-new.txt
-awk -f .lake/p18.3/best.awk .lake/p18.3/gate-X-base.txt .lake/p18.3/gate-X-new.txt
-```
-Both runs must exit 0. `best.awk` is the file below (the one of P18.2, printed again because
-`.lake/p18.2/` is another worktree's); write it once, to `.lake/p18.3/best.awk`. It prints one
-line for each of the 54 cases, and each must end `ok ok` (before the mark, if it has one):
-```
-# best.awk: the best of each case's runs in two outputs of scripts/bench.sh (base, then new).
-# usage: awk -f best.awk BASE.txt NEW.txt
-FNR == 1 { f++ }
-/^[a-z_0-9]+ +[0-9.]+ +[0-9.]+ / { c = $1; out[f, c] = $7 }
-/^    ms: rg / {
-  split($0, a, "leangrep "); n = split(a[2], r, ","); b = 1e9
-  for (i = 1; i <= n; i++) if (r[i] + 0 < b) b = r[i] + 0
-  best[f, c] = b
-  if (f == 1) order[++k] = c
-}
-END {
-  printf "%-26s %6s %6s %8s  %s\n", "case", "base", "new", "change", "output"
-  for (i = 1; i <= k; i++) {
-    c = order[i]; d = (best[2, c] - best[1, c]) * 100 / best[1, c]
-    printf "%-26s %6d %6d %+7.1f%%  %s %s%s\n", c, best[1, c], best[2, c], d, out[1, c], out[2, c], (d > 8 ? "  SLOWER" : (d < -8 ? "  faster" : ""))
-  }
-}
-```
-It marks a case `SLOWER` above +8% and `faster` below -8%.
-- **No case `SLOWER`** (rule 3). The times are whole milliseconds, so a case under 13 ms moves by
-  8% with one millisecond. For a `SLOWER` line, run the three paired batches of Phase 13's rule 7
-  on that case before deciding (a bash script file with an array for the order: this machine's
-  interactive shell is zsh, which does not split `$order`).
-- **At least one of the task's target cases `faster`** (rule 4). If none is, the task is undone
-  and its two tables go in PROGRESS.md with the word "dropped"; the task after it still runs, on
-  the binary before it. To undo, keep the change as a patch and apply it backwards (this
-  machine's hook refuses `git checkout` of changed files):
-  `git diff > .lake/p18.3/dropped-X.patch && git apply -R .lake/p18.3/dropped-X.patch`, then
-  remove the task's new files, if it made any, and `lake build`.
+**Task gate (rules 3 and 4).** Before editing, save the built binary as
+`.lake/p18.3/before-X` (X is the task letter). After the four checks, use that binary
+and the candidate in the phase's paired timing protocol. Use the targets named in the task and
+the safe rollback procedure above if the gate fails.
+
 - **What session 222 ran.** Each task's table below has the cases that moved by 4% or more, the
   best of five passes; the other cases are within 4% in both tasks (PROGRESS.md has all 54).
   The four commands ran on the tree after P18.3b; the job count and the totals printed for
   P18.3a are derived from that run (P18.3b adds one proof module, one job, and six checks).
-- Record in PROGRESS.md: both tables as `best.awk` printed them, the `uptime` before each run,
-  both sha256.
+- Record in PROGRESS.md: the paired timing tables, load readings and both binary hashes.
 
 ### P18.3a `[ ]` The lazy DFA's entry is inlined: its helpers and the accessors it reads (attributes only)
 - Depends on: P18.2e (`[x]`, merged or not). First do "The step's worktree" above.
@@ -11702,12 +11648,9 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   | compile_words_100 | 8 | 7 | -12.5% |
   | one_only_matching_dense | 697 | 600 | -13.9% |
 
-  If neither target is `faster`, stop and report with both tables: either the machine is loaded
-  or the build is not the one measured (check the seven counts and the two counts in the
-  generated C).
+  Record a failed gate under rules 3 and 4 even if the generated code matches the prototype.
 - Done when: the seven counts are 12, 8, 6, 2, 7, 1 and 1; the two counts in the generated C are
-  0; the four commands pass with the numbers above; the gate holds (no case `SLOWER`, a target
-  case `faster`); the header bullet is in `Hybrid/Search.lean`; PROGRESS.md (on the branch) has
+  0; the four commands pass with the numbers above; rules 3 and 4 pass; the header bullet is in `Hybrid/Search.lean`; PROGRESS.md (on the branch) has
   both gate tables. PORT_MAP.md: add `P18.3a` to the task column of the rows of `hybrid/dfa.rs`,
   `hybrid/id.rs`, `hybrid/search.rs`, `util/alphabet.rs`, `util/search.rs`, `util/start.rs`
   (regex-automata) and `hir/mod.rs` (regex-syntax).
@@ -11715,13 +11658,14 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
 ### P18.3b `[ ]` The fast path's loop as a recursion: `matchByLineFastGo`, proved equal to `matchByLineFast` (the rewrite; waits for Q-33)
 - Depends on: P18.3a (`[x]`, or dropped by rule 4), **and the user's answer to DECISIONS.md Q-33**.
   Without that answer this task is not the next task: go on to P18.3c. If the answer is no, mark
-  the task `[x]` with the words "not built (Q-33)" added to its title. If it is yes and P18.3c is
-  already done, build the task in the step's worktree after `cd ../leangrep-p18.3 && git merge main`
-  (so that the branch holds what `main` holds) and
-  `cd ../leangrep-p18.3 && lake build && cp .lake/build/bin/leangrep .lake/p18.3/base-b` (the
-  binary before this task: the base its gain is judged against, not `.lake/p18.3/base`, against
-  which P18.3a's gain would carry it). Then repeat P18.3c's steps 1, 2, 3 and 5 for it, with
-  `.lake/p18.3/base-b` in place of `.lake/p18.3/base` and this task's two target cases.
+  the task `[x]` with the words "not built (Q-33)" added to its title. If approval arrives after P18.3c, create a fresh branch and worktree from the
+  current committed `main` (`git worktree add -b p18.3b-late ../leangrep-p18.3b-late main`).
+  Use P18.3's reference and Lake setup with this path, build and save that binary as both
+  `.lake/p18.3/base` and `.lake/p18.3/before-b`. Apply only P18.3b on this branch. Inspect
+  `git diff main...HEAD` after committing, including records, to verify that rejected work
+  is absent. Repeat P18.3c on this branch, substituting its path and branch for the originals
+  throughout, using only P18.3b's targets. Update the existing rule 7 record for the retained
+  binary. Preserve the original branch and its decision.
 - Files: `Leangrep/Searcher/Core.lean`, `Tests/SearcherGlue.lean`, new
   `LeangrepProofs/Searcher/Core.lean`, `LeangrepProofs.lean` (one import).
 - `Core.matchByLineFast` (`Leangrep/Searcher/Core.lean`) is the loop of the fast path:
@@ -12013,8 +11957,8 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
 - The four commands. Expected: `lake build` "Build completed successfully (442 jobs)"; `lake
   test` 74 summary lines that sum to 732,443 passed, 0 failed, 25,968 skipped (six more:
   `searcher-glue` 845); `scripts/difftest.sh` and `scripts/lint.sh` as in P18.3a.
-- The gate (`X` = `b`): rule 3 as in the step's gate (no case `SLOWER`), and for the gain the
-  bar the user's answer to Q-33 names, on the target cases `one_every_line` and
+- The gate (`X` = `b`): rule 3 as in the step's gate, and for the gain the
+  strict 8% threshold of rule 4, on the target cases `one_every_line` and
   `one_count_dense`. Session 222 saw (the best of five passes; base `43538b2d89d10579`, new
   `14b7439b47272c64`, and without the two header bullets `31219050b9b31932` and
   `f0d3409ccb49eeb9`, the binaries these times are of; the binary is 16,088 bytes smaller;
@@ -12044,22 +11988,11 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
 ### P18.3c `[ ]` The step's table, the merge, and rule 7 (rules 5, 6 and 7)
 - Depends on: P18.3a, `[x]` or dropped by rule 4 (in the worktree's PLAN.md); P18.3b either
   `[x]`, dropped, "not built (Q-33)", or still waiting for the user's answer.
-- Step 1, the table (rule 6), in the worktree (each line as `cd ../leangrep-p18.3 && ...`), on a
-  quiet machine (`uptime` before each run):
-  ```
-  sha256sum .lake/p18.3/base .lake/build/bin/leangrep
-  LEANGREP=.lake/p18.3/base scripts/bench.sh -g -n 5 -t 300 > .lake/p18.3/BASE.txt
-  scripts/bench.sh -g -n 5 -t 300 > .lake/p18.3/NEW.txt
-  python3 -I scripts/mean-table.py .lake/p18.3/BASE.txt .lake/p18.3/NEW.txt before after
-  ```
-  Both runs exit 0 and every leangrep cell says `ok`. Session 222's table of the base against the
-  binary after both tasks is in its PROGRESS.md entry, for comparison (geometric means: after ÷ before 0.968 and, over the first 47 cases, 0.971; after ÷ rg 3.39x and 3.09x); with
-  P18.3a alone expect `one_every_line` near 13.7 times rg and `one_count_dense` unchanged.
-- Step 2, the decision (rule 5), read from the table's change column and its line "Cases more
-  than 8% slower on the mean": **merge** if at least one of the step's target cases
-  (`one_every_line`, `one_only_matching_dense`, `one_count_dense`) is more than 8% faster and no
-  case is more than 8% slower. A case under 13 ms that the line names is settled by three paired
-  batches first, as in the tasks' gate. Otherwise **do not merge**.
+- Step 1. Run the rule 6 paired timing protocol in the active step worktree using
+  `.lake/p18.3/base` and the final candidate. Save both tables and all raw logs.
+- Step 2. Merge if at least one target (the targets of retained P18.3 tasks) passes rule 4
+  and all cases pass rule 3. If all port tasks were dropped, record “not merged.”
+
 - Step 3, the records, in the worktree, committed to `p18.3`: mark this task `[x]`; a
   PROGRESS.md entry with the whole table, its two lines of geometric means, each run's `uptime`,
   both sha256 and the decision with its reason; in "Performance notes", one line under "Phase 18,
@@ -12067,24 +12000,18 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   literal" one sentence: a short search through the lazy DFA makes about 10 small allocations
   after P18.3a (14 before), and what is left is in DECISIONS.md PR-22. Show the user the whole
   table in the session's last message.
-- Step 4, rule 7, in the worktree, committed to `p18.3` with step 3 (it is written whether or not
-  the step is merged). Read `one_every_line`'s row: if "after ÷ rg" is above 5.0x (session 222:
-  12.2x with both tasks), write the batched candidate-line scan as a proposal in DECISIONS.md part 3,
-  `### PR-<n>` with the next free number and the status "proposed", and an open question that
-  asks the user whether to plan it. **Do not build it.** The proposal says:
-  - what it is (session 220's brief): one loop for each buffer that resets to the start state at
-    each match and returns every candidate line; a new `Matcher` method, so an `Api` change, and
-    not Rust's structure; the searcher's early stops (`--max-count`, a binary quit) then discard
-    lines already computed, which changes no output and must be argued;
-  - what this step measured of its ceiling, with the fresh numbers of step 1 beside session
-    222's: after P18.3a the candidate search (`RegexMatcher.candidateLine` and all below it) was
-    38.3% inclusive of `one_every_line` (1,305 samples, 3 runs), the searcher's own round 28.0%
-    and the sink's half 24.3%. A batched scan can remove at most the first share, so by that
-    profile it leaves the case near 8 times rg, not under 5: reaching 5 also needs the round and
-    the sink's half (PR-21 candidate 4, PR-22);
-  - a fresh profile of the case on the step's binary (`scripts/bench.sh -P 3 one_every_line`),
-    its top 20 lines.
-  If the ratio is 5.0x or less, write one line in PROGRESS.md that rule 7 asks nothing.
+- Step 4. Apply rule 7 to the retained binary. For a merge use the candidate, for a drop
+  use the base. Record its hash and divide its pooled `one_every_line` mean by the rg mean
+  from the corresponding batches. Above 5.0, set `LEANGREP` to that binary, run
+  `scripts/bench.sh -P 3 one_every_line`, and record a proposal and question with the profile
+  and supplementary controls. Otherwise record the measured ratio.
+  Specify a stoppable fold which delivers candidates in order. Require equivalence through
+  the consumed prefix, including emitted events, cache at stop, first error and switch to slow
+  search. Cover a first-line hit under `-m1` followed by a matcher error, binary quit, sink
+  refusal and a dense buffer. Bound auxiliary storage independently of the number of discarded
+  candidates. The 38.3% profile share predicts roughly 8 times rg only if the other costs stay
+  fixed. Measure allocation and time across the searcher and sink as well.
+
 - Step 5a, if the decision is to merge: in the main checkout (the only commands of the step that
   run there, with step 5b's), `git merge --no-ff p18.3`. A conflict in PLAN.md, PROGRESS.md or
   DECISIONS.md (a session on `main` planned another step meanwhile) is resolved by keeping both
@@ -12093,8 +12020,9 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   (the sha256 of the worktree's binary). Do not push. The worktree and the branch stay.
 - Step 5b, if not: nothing of the port is merged and the branch `p18.3` is kept. In the main
   checkout, mark the tasks that were built and P18.3c `[x]` with the words "not merged" added to each title, add a
-  PROGRESS.md entry with the table and the reason (copied from the branch's entry), copy step
-  4's proposal and question into DECISIONS.md, and commit those three files to `main`.
+  PROGRESS.md entry with the table and the reason (copied from the branch's entry), carry step
+  4's retained-binary decision into the main records, including the proposal and question
+  when triggered, and commit the records to `main`.
 - Done when: PROGRESS.md on `main` has the 54-row table with both lines of geometric means and
   the decision; DECISIONS.md on `main` has rule 7's proposal and its question, or PROGRESS.md the
   line that rule 7 asks nothing; on a merge, `git log --oneline -1 main` is the merge commit, the
@@ -12206,11 +12134,11 @@ times are not predictions: the gate decides as written.
    P18.2, 16 after P18.3a and after P18.3b. On `main` without those steps P18.4a puts it at 32:
    there `one_literal_casei` goes from 60.3 to 64.1 million cycles, 6%, on fewer instructions. So the skip-scan cases of this phase's tables (`one_literal_casei`, `one_alternate`,
    `one_alternate_casei`, `one_needles_dense`, their `tree_` twins) carry up to 10% that is
-   layout, and a gate can read it as a change (DECISIONS.md Q-35).
+   layout, and the time gate measures the resulting binary (see the resolution of Q-35).
 
 **What the step does.** P18.4a writes `verify`'s comparison as a loop over machine words,
 `verifyGo`, proves `verify` equal to its former body on every input, and re-proves `verify_iff`
-as stated; it also adds 26 differential cases for sets of more than 64 needles, which
+as stated; it also adds 27 differential cases for sets of more than 64 needles, which
 `needles.sh` did not have. P18.4b is the step's table and the merge. Best of five, ms, session 223 (three
 passes of each binary, the best one; `uptime` load 2.3 to 3.5). The step's target and
 controls, and the cases of 54 that move by 4% or more (PROGRESS.md session 223 has all 54):
@@ -12238,8 +12166,7 @@ at 11 ms for both binaries, and `perf stat` 18.07 and 18.03 million cycles.
 All 54 cases with GNU grep, the base against the binary after P18.4a, means of five (the table
 of rule 6; PROGRESS.md session 223 has it): `one_needles_long` 95.4 to 68.4 ms, after ÷ before
 1.014 on the geometric mean (1.017 over the first 47 cases), after ÷ rg 3.52x
-(3.21x over the first 47). The step changes one case of 54, so those means are that
-run's noise: the machine was in use, and the table's line of cases more than 8% slower on the
+(3.21x over the first 47). This archive cannot distinguish noise from regressions: the machine was in use, and the table's line of cases more than 8% slower on the
 mean names five (`tree_word`, `tree_unicode_greek`, `tree_unicode_word`, `start_unicode`,
 `start_unicode_casei`) that are level in the three passes of best of five.
 
@@ -12257,7 +12184,7 @@ the repaired lemma and two theorems, `Choice.rabinKarpNew_eq_filter` and
 `Choice.rabinKarpNew_none`, all compiled and run on the scratch tree: 441 jobs, 732,447 passed,
 2,864 differential cases) is kept with the evidence (`plan/P18.4.v1-with-item2.md`). It is a
 draft, not a task: it names the tasks as they then were (P18.4b the item, P18.4c the merge), it
-appends the 26 differential cases that P18.4a now adds, and it ran on the first form of
+contains the original 26 differential cases, and it ran on the first form of
 `verify` (finding 7). A session the user asks to plan the item starts from it; no session
 builds from it.
 
@@ -12317,73 +12244,20 @@ to the next.
   (`git worktree list` shows `../leangrep-p18.4` once it exists): on `main` the marker of P18.4a
   stays `[ ]` until P18.4b.
 
-**The gate of P18.4a** (rules 3 and 4; in the worktree, as every command of the task). Before
-the first edit of the task: `cp .lake/build/bin/leangrep .lake/p18.4/before-a` (a copy of
-`.lake/p18.4/base`: check with `sha256sum`). After the edit and the four commands, on a quiet
-machine (`uptime` first, load under 2), one after the other:
-```
-LEANGREP=.lake/p18.4/before-a scripts/bench.sh -n 5 -t 300 > .lake/p18.4/gate-a-base.txt
-scripts/bench.sh -n 5 -t 300 > .lake/p18.4/gate-a-new.txt
-awk -f .lake/p18.4/best.awk .lake/p18.4/gate-a-base.txt .lake/p18.4/gate-a-new.txt
-```
-Both runs must exit 0. `best.awk` is the file below (the one of P18.2 and P18.3, printed again
-because `.lake/p18.2/` and `.lake/p18.3/` are other worktrees'); write it to
-`.lake/p18.4/best.awk`. It prints one line for each of the 54 cases, and each must end `ok ok`
-(before the mark, if it has one):
-```
-# best.awk: the best of each case's runs in two outputs of scripts/bench.sh (base, then new).
-# usage: awk -f best.awk BASE.txt NEW.txt
-FNR == 1 { f++ }
-/^[a-z_0-9]+ +[0-9.]+ +[0-9.]+ / { c = $1; out[f, c] = $7 }
-/^    ms: rg / {
-  split($0, a, "leangrep "); n = split(a[2], r, ","); b = 1e9
-  for (i = 1; i <= n; i++) if (r[i] + 0 < b) b = r[i] + 0
-  best[f, c] = b
-  if (f == 1) order[++k] = c
-}
-END {
-  printf "%-26s %6s %6s %8s  %s\n", "case", "base", "new", "change", "output"
-  for (i = 1; i <= k; i++) {
-    c = order[i]; d = (best[2, c] - best[1, c]) * 100 / best[1, c]
-    printf "%-26s %6d %6d %+7.1f%%  %s %s%s\n", c, best[1, c], best[2, c], d, out[1, c], out[2, c], (d > 8 ? "  SLOWER" : (d < -8 ? "  faster" : ""))
-  }
-}
-```
-It marks a case `SLOWER` above +8% and `faster` below -8%.
-- **No case `SLOWER`** (rule 3). The times are whole milliseconds, so a case under 13 ms moves by
-  8% with one millisecond. For a `SLOWER` line, run the three paired batches of Phase 13's rule 7
-  on that case before deciding (a bash script file with an array for the order: this machine's
-  interactive shell is zsh, which does not split `$order`).
-- **The target case `faster`** (rule 4). If it is not, the task is undone, its two tables go in
-  PROGRESS.md with the word "dropped", and P18.4b records a step with nothing to merge. To
-  undo, keep the change as a patch and apply it backwards (this machine's hook refuses
-  `git checkout` of changed files):
-  `git diff > .lake/p18.4/dropped-a.patch && git apply -R .lake/p18.4/dropped-a.patch`, then
-  `lake build`. The task makes no new file.
-- **A skip-scan control that reads slower may be layout** (finding 7). On the bases this plan
-  expects, the task moves `findSkipFrom` from 16 modulo 64 to 48, where it is as fast. On
-  another base it may land elsewhere (on `main` without P18.2 and P18.3: on 32). If `one_literal_casei`, `one_needles_dense`,
-  `one_alternate` or `one_alternate_casei` is `SLOWER` and still more than 8% slower after the
-  paired batches, do not undo the task yet. Run these four lines (the address is the first
-  column; its last two hex digits say where it is modulo 64: `00`, `40`, `80`, `c0` are 0;
-  `10`, `50`, `90`, `d0` are 16; `20`, `60`, `a0`, `e0` are 32; `30`, `70`, `b0`, `f0` are 48):
-  ```
-  nm -n .lake/p18.4/before-a | /usr/bin/grep 'RabinKarp_findSkipFrom___redArg$'
-  nm -n .lake/build/bin/leangrep | /usr/bin/grep 'RabinKarp_findSkipFrom___redArg$'
-  perf stat -e instructions:u,cycles:u .lake/p18.4/before-a -i Utf8Sequences .lake/bench/one.txt > /dev/null
-  perf stat -e instructions:u,cycles:u .lake/build/bin/leangrep -i Utf8Sequences .lake/bench/one.txt > /dev/null
-  ```
-  Session 223 saw `000000000025f510` and `000000000025f630`, and 187.66 and 186.99 million
-  instructions. If the new binary runs no more instructions than the old one and the two
-  addresses differ modulo 64, the task did not make that case's code slower. Then record the
-  two addresses and the four counts in PROGRESS.md, leave the task's marker `[~]`, and report
-  to the user, whose rule it is (DECISIONS.md Q-35). Do not mark the task done and do not undo
-  it.
+**Task gate (rules 3 and 4).** Before editing, save the built binary as
+`.lake/p18.4/before-a` (the P18.4a base). After the four checks, use that binary
+and the candidate in the phase's paired timing protocol. Use the targets named in the task and
+the safe rollback procedure above if the gate fails.
+
+For a slower skip-scan control, profile the exact failing case on both binaries with its
+original arguments, corpus and output mode. Record cycles, instructions and symbol alignment
+when available. Attribute layout as a hypothesis unless independently isolated. Elapsed time
+on the candidate remains the merge criterion.
+
 - **What session 223 ran.** The task's table below has its target case, its controls and the
   cases that moved by 4% or more, the best of three passes; the other cases are within 4%
   (PROGRESS.md has all 54). The four commands ran on the tree after P18.4a as a whole.
-- Record in PROGRESS.md: both tables as `best.awk` printed them, the `uptime` before each run,
-  both sha256.
+- Record in PROGRESS.md: the paired timing tables, load readings and both binary hashes.
 
 ### P18.4a `[ ]` `verify` compares in a loop over machine words: `verifyGo`, proved equal (the rewrite)
 - Depends on: P18.3c (`[x]`, merged or not). First do "The step's worktree" above.
@@ -12399,8 +12273,8 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   - The differential cases. The cases of `needles.sh` have at most three needles; the sets
     of more than 64, whose search is the rolling scan (P18.4, finding 4), which calls `verify`
     on every hash hit, have none there. Append an empty line and this block to `testdata/diff/needles.sh`, after its last line.
-    `scripts/difftest.sh testdata/diff/needles.sh` prints `difftest: 57 passed, 0 failed` (31
-    before: 26 cases), before step 2 and after it:
+    `scripts/difftest.sh testdata/diff/needles.sh` prints `difftest: 58 passed, 0 failed` (31
+    before: 27 cases), before step 2 and after it:
     ```
     # P18.4a: more than 64 needles that are the whole pattern. The skip table stops at 64 needles
     # (`Skip.new`), so such a set is searched by the rolling scan (`findAt`), as `meta`'s `Pre`; rg
@@ -12433,6 +12307,7 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
     { head -c 65530 /dev/zero | tr '\0' 'x'; printf 'd3x and k7yz\n'; printf 'tail a9x\n'; } > "$dir/manybig.txt"
     t -n -o -F -f n70.txt manybig.txt
     t -c -F -f n130.txt manybig.txt
+    t --regex-size-limit 0 -c -F -f n70.txt many.txt
     ```
     That these lists are searched as the comment says was seen in session 223 with
     `--regex-size-limit 0 -c -F -f LIST`, under which only a pattern that builds no NFA
@@ -12543,7 +12418,7 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
       else pos + pat.size ≤ stop && pat.size.all fun j _ => hay[pos + j]! == pat[j]!
     ```
   `lake build leangrep` passes, `lake test -- automata-prefilter` prints the same `[verify]`
-  line and 82,346 passed, and `scripts/difftest.sh testdata/diff/needles.sh` 57 passed.
+  line and 82,346 passed, and `scripts/difftest.sh testdata/diff/needles.sh` 58 passed.
   `lake build` fails, in `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`: "unsolved goals" at
   `verify_iff` (its proof unfolds the old body), and the guards of the theorems below it no
   longer match. That is the failure to see first, and step 3 repairs it.
@@ -12662,9 +12537,8 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   25,968 skipped (four more than before: `automata-prefilter` 82,346);
   `scripts/difftest.sh` `difftest-selftest: 26 passed, 0 failed` and `difftest: 2864 passed, 0
   failed` (26 more than before: `needles.sh`); `scripts/lint.sh` `lint: ok`. The binary is
-  `022f51a8cc1fd16a` (from the base `43538b2d89d10579`). On another base (P18.3b built, or a step not
-  merged) the job count and the totals are those before the task, plus four passes and 26
-  cases.
+  `022f51a8cc1fd16a` (from the base `43538b2d89d10579`). The revised task adds four suite passes and 27
+  differential cases over its actual base (2,865 differential passes on the session 223 base).
 - The gate. Target case: `one_needles_long`. Controls: `one_needles_dense`, `one_alternate`,
   `one_alternate_casei`, `one_literal_casei` (the skip scan), `walk_ignore_suffix` (globset's
   suffix strategy calls `verify`), `one_words_100` (the rolling scan calls it on a hash hit).
@@ -12690,13 +12564,13 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
 - Done when: `verifyGo_iff`, `verify_eq` and `verify_iff` are proved as printed, each with its
   guard (`verify_iff`'s is the one that was there); `verify` calls `verifyGo`; `lake test --
   automata-prefilter` prints the `[verify]` line and four passes more than before;
-  `scripts/difftest.sh testdata/diff/needles.sh` prints 57 passed; the four commands pass; the
+  `scripts/difftest.sh testdata/diff/needles.sh` prints 58 passed; the four commands pass; the
   gate holds; both header bullets are there; PROGRESS.md has both gate tables, and its note
   "Several needles" says that `verify` is a loop over machine words since P18.4a
   (`one_needles_long` with its two times), that what is left of that case is the number of
   candidates, and that sets of more than 64 needles now have differential cases and still run
   the rolling scan (PLAN.md P18.4, "The brief's second item is not planned"). TESTING.md section
-  4, the paragraph "Current files": the entry of `needles.sh` gains "; 57 at P18.4a, with sets
+  4, the paragraph "Current files": the entry of `needles.sh` gains "; 58 at P18.4a, with sets
   of 70, 71 and 130 needles". PORT_MAP.md: add `P18.4a` to the
   task column of the row of `aho-corasick-1.1.4/src/packed/rabinkarp.rs` and to its notes
   "`verify` compares in a loop over machine words (`verifyGo`), proved equal to its first form
@@ -12705,28 +12579,11 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
 
 ### P18.4b `[ ]` The step's table, and the merge (rules 5 and 6)
 - Depends on: P18.4a, `[x]` or dropped by rule 4 (in the worktree's PLAN.md).
-- Step 1, the table (rule 6), in the worktree (each line as `cd ../leangrep-p18.4 && ...`), on a
-  quiet machine (`uptime` before each run):
-  ```
-  sha256sum .lake/p18.4/base .lake/build/bin/leangrep
-  LEANGREP=.lake/p18.4/base scripts/bench.sh -g -n 5 -t 300 > .lake/p18.4/BASE.txt
-  scripts/bench.sh -g -n 5 -t 300 > .lake/p18.4/NEW.txt
-  python3 -I scripts/mean-table.py .lake/p18.4/BASE.txt .lake/p18.4/NEW.txt before after
-  ```
-  Both runs exit 0 and every leangrep cell says `ok`. Session 223's table of the same two
-  binaries is in its PROGRESS.md entry, for comparison (geometric means: after ÷ before
-  1.014 and, over the first 47 cases, 1.017; after ÷ rg 3.52x and 3.21x).
-  The step changes one case of 54, so the geometric mean hardly moves: the row to read is
-  `one_needles_long`.
-- Step 2, the decision (rule 5), read from the table's change column and its line "Cases more
-  than 8% slower on the mean": **merge** if the step's target case, `one_needles_long`, is more
-  than 8% faster and no case is more than 8% slower. A case that the line names is settled by
-  three paired batches first, as in the task's gate: session 223, on a machine in use, saw
-  that line name five cases for these two binaries (`tree_word`, `tree_unicode_greek`,
-  `tree_unicode_word`, `start_unicode`, `start_unicode_casei`), none of them slower in three
-  passes of best of five (`tree_word`: 41, 45, 45 ms before and 42, 42, 41 after). Otherwise
-  **do not merge**. If
-  P18.4a was dropped at its gate there is nothing to merge: the decision is "not merged".
+- Step 1. Run the rule 6 paired timing protocol in the active step worktree using
+  `.lake/p18.4/base` and the final candidate. Save both tables and all raw logs.
+- Step 2. Merge if at least one target (`one_needles_long`) passes rule 4
+  and all cases pass rule 3. If all port tasks were dropped, record “not merged.”
+
 - Step 3, the records, in the worktree, committed to `p18.4`: mark this task `[x]`; a
   PROGRESS.md entry with the whole table, its two lines of geometric means, each run's `uptime`,
   both sha256 and the decision with its reason; in "Performance notes", one line under "Phase 18,
@@ -12746,6 +12603,13 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   the decision; on a merge, `git log --oneline -1 main` is the merge commit, the four commands
   pass in the main checkout and `git status --porcelain` there is empty; the user has seen the
   table.
+
+#### Follow-up proof and optimization candidates
+
+DECISIONS.md PR-24 gives the interval-skip, line-count, line-start and cache-decoding
+statements and their negative controls. It also specifies reachable verifier bounds and
+loop progress. These are proposals for selection after the measurements. P18.2d's clamped
+suffix equality and P18.4a's unconditional verifier equality remain the rewrite contracts.
 
 ### P18.5 Regex compile: `ByteSet` and the UTF-8 sequences (a step: not planned yet)
 

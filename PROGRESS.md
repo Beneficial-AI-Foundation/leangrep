@@ -12764,3 +12764,22 @@ things; none changes a block of P18.4a.
   `lint: ok`. `lake test` and `scripts/difftest.sh` were **not run**: nothing they read changed.
 - Stubs: none. Performance notes: unchanged.
 - Next: as the entry above says.
+
+## Session 224 (2026-11-25) — Phase 18 adversarial review and plan corrections
+
+- P18.1 now specifies isolated benchmark outputs, safe corpus initialization, fractional
+  milliseconds and three supplementary controls. The 54 historical rows retain their order.
+  Task and merge gates compare pooled means in two five-run pairs, A/B then B/A. A gain must
+  exceed 8% and elapsed-time regressions above 8% fail the gate, including layout effects.
+- P18.3b remains pending Q-33. A late build starts from current main. Rule 7 uses the binary
+  retained by the merge decision. The batch proposal must preserve the consumed prefix, first
+  error, cache and sink effects across early stops. Failed tasks keep their worktrees.
+- P18.2b adds generated-code and stdin/file checks. P18.4a adds a differential test for an
+  exact list under a zero regex size limit. DECISIONS.md A-33 records the gate changes and
+  PR-24 records four optimization candidates and two complementary safety properties.
+- Verification on the current binaries: extracted the revised P18.4a shell block, appended
+  it to a temporary copy of `needles.sh`, and ran the differential harness against rg 15.2.0:
+  58 passed, 0 failed. Ran all three supplementary workloads directly with both executables.
+  Their counts agreed (65,536 short lines, 256 long lines, 3,779 word-list matches by line).
+  These checks establish functional baselines. The harness changes and timing runs belong to
+  P18.1. No port task was executed or marked complete.

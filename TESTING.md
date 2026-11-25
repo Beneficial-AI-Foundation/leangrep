@@ -1369,6 +1369,12 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   may be several outputs of one binary, comma-separated (their runs are pooled: paired batches). The same file
   twice gives a baseline table. It is the `mean_table.py` of A-27 and A-28, which was kept outside the repository;
   on the four files of Phase 13's final table it prints that table's last line (0.689, 3.57x, 2.50x).
+- **Phase 18 comparisons.** P18.1 specifies the harness work for fractional-millisecond logs,
+  invocation-private output, serialized corpus initialization and a separate three-case control
+  suite. Once P18.1 is complete, use the fixed A/B/B/A schedule in PLAN.md for each task and
+  merge. Compare unrounded pooled arithmetic means and retain both pair results and all raw
+  samples. Report the controls separately from the historical 54-case table. Layout diagnostics
+  use the exact failing command and input. They accompany the elapsed-time result.
 - **Profiles.** `perf` cannot open events on this machine (`perf_event_paranoid` is 2, and
   even `cpu-clock:u` fails); gperftools' sampling profiler works. `-p` runs leangrep once with
   `LD_PRELOAD=libprofiler.so CPUPROFILE=.lake/bench/prof/CASE.1.prof` (1,000 samples a
