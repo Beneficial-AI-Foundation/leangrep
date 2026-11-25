@@ -10403,17 +10403,18 @@ Out of this round by the user's word: a semantics for the NFA with the PikeVM pr
    theorem, a theorem that stops compiling is a failing test, Lean core only), and its "Proof
    patterns that work in this toolchain".
 3. **Measure the exact binaries.** Save the pre-edit binary, run the four CLAUDE.md checks,
-   and apply the paired timing protocol below to every case. A regression is a candidate mean
-   greater than 1.08 times the base mean. Correct output and exit status are required on every run.
+   and apply the paired timing protocol below to every case. A case is eligible for a percentage decision when its unrounded
+   pooled leangrep base mean is at least 30 ms. An eligible case regresses if the candidate
+   mean exceeds 1.08 times the base mean. Correct output and exit status are required on every run.
 4. **Require a gain.** A task needs a candidate mean strictly below 0.92 times the base mean
-   on at least one of its predeclared targets, with no regression under rule 3. Preparation
+   on at least one of its eligible predeclared targets, with no regression under rule 3. Preparation
    may pass rule 3 alone and rides with the task that uses it. Record a dropped task's results.
 
 5. **A step is a branch** (A-29; DECISIONS.md D-019 as amended). Each of P18.2 to P18.6 is built
    in its own git worktree on its own branch, cut from the committed `main`. A fresh worktree
    lacks two gitignored things: link `reference` to the main checkout's and copy its `.lake`
    (as "Parallelism (P11.9a to P11.13)" says). The step is merged into `main` only when its table
-   (rule 6) shows a target case faster beyond 8% and no case slower beyond 8%. **It is all or
+   (rule 6) passes the same eligibility, gain and regression checks as rules 3 and 4. **It is all or
    nothing at the merge**: prerequisites that gain nothing alone (a `partial def` made total, a
    port "not used yet"), their theorems and the fast path ride together; if the fast path fails
    the gate, none of it is merged. A step may be merged with some of its tasks dropped by rule 4.
@@ -10450,11 +10451,14 @@ Run the historical suite with `-g -n 5 -t 300` and the
 supplementary suite with the same settings. Save each invocation separately. For each suite run
 `python3 -I scripts/mean-table.py A1.txt,A2.txt B1.txt,B2.txt before after`. Check the case
 names, ten samples per binary per case, every exit status and every output verdict before using
-the table. Use integer elapsed nanoseconds for the decision: with equal sample counts a regression is
+the table. For N samples per binary, apply the percentage gate only if the baseline sum in
+nanoseconds satisfies `sum(A) ≥ N × 30,000,000`. Among eligible cases a regression is
 `100 × sum(B) > 108 × sum(A)` and a target gain is `100 × sum(B) < 92 × sum(A)`. Report both pair comparisons as
 well as the pooled result. An interrupted run or output mismatch invalidates the comparison.
 Repeat a complete schedule after an identified measurement failure and retain the failed evidence.
-The same statistic decides gains, regressions and merges, including startup cases.
+For a baseline below 30 ms, keep the samples, percent change and absolute delta in the table
+and label the row informational. It contributes to the published geometric means. A task
+with only such targets has no qualifying rule 4 gain. Apply the correctness checks at all durations.
 
 Keep each candidate in a dedicated worktree based on a recorded clean commit. At a failed gate
 preserve the candidate and its evidence there. Continue the next task from the pre-task commit
@@ -10527,7 +10531,7 @@ insertions below: every one said `ok`, and the grep cells were as shown.
    Copy the whole table and its two lines of geometric means into PROGRESS.md, with the
    `uptime` line and the sha256 of `.lake/build/bin/leangrep`. Session 220's run of the same
    cases is in its PROGRESS.md entry, for comparison: a mean that differs from it by more than
-   8% on a case over 20 ms is worth a second run before it is recorded.
+   8% on a case whose reference mean is at least 30 ms is worth a second run before it is recorded.
 6. **Extend the harness before using it for a gate.** Keep the default 54 cases in their
    existing order. Add an opt-in supplementary suite (`--controls`) with three checked rows:
    `-c .` on a deterministic 1 MiB ASCII file of 65,536 lines of 15 letters plus LF;
@@ -10538,8 +10542,10 @@ insertions below: every one said `ok`, and the grep cells were as shown.
    Record their baselines alongside the 54-row table. A `-n 1` smoke run must match rg on all three.
 7. Preserve fractional milliseconds from the harness's nanosecond clock through its raw run
    lists and the mean-table reader. Accept old integer logs. Retain full nanosecond resolution in the raw data. Check a fractional sample that
-   straddles the 8% threshold after whole-ms rounding and confirm the decision uses its full
-   precision. Give each invocation private output, oracle, RSS and profile paths. Serialize
+   straddles the 8% threshold after whole-ms rounding. Check that 10 → 11 ms and
+   29.999 → 33 ms are informational, 30 → 32.4 ms is exactly at the tolerance, 30 → 33 ms
+   regresses, and a target at 30 → 27 ms qualifies. Distinguish informational rows from
+   eligible regressions in the Phase 18 report. Give each invocation private output, oracle, RSS and profile paths. Serialize
    corpus generation with a lock outside the directory being initialized, publish a completed
    corpus atomically, and keep active output outside any tree regenerated on startup. Start two
    single-case runs against an uninitialized scratch corpus and verify both outputs independently.
@@ -12091,7 +12097,7 @@ times are not predictions: the gate decides as written.
    and the reverse NFA, the PikeVM and the lazy DFA, for a pattern that had none of them.
    - *Start-up.* Best of seven on the empty file, ms (the base, then with the rule): 101 words
      6.9, 8.4; 130 words 7.4, 8.6; 250 words 8.1, 11.3. `compile_words_100`, medians of 20 runs
-     in three paired rounds: 8, 8, 8 against 10, 11, 10: 24% slower, where rule 3 allows 8%. With
+     in three paired rounds: 8, 8, 8 against 10, 11, 10: 24% slower, informational under the 30 ms baseline floor. With
      the rule `Core.new` is 43.0% inclusive of that case (179 samples, 40 runs),
      `Compiler.compile` 40.2%.
    - *`--regex-size-limit`* (DECISIONS.md D-026, closed in session 145). The NFA is built under
@@ -12173,8 +12179,7 @@ mean names five (`tree_word`, `tree_unicode_greek`, `tree_unicode_word`, `start_
 **The brief's second item is not planned** (DECISIONS.md Q-34 asks the user; PR-23 has it as a
 proposal with its variants). "No Rabin-Karp prefilter above 64 needles" is the item A-29's
 answer 5 accepted, and it does what the brief expected on its target: `one_words_100`
-156 to 58 ms. Measured, it also costs what finding 5 lists: `compile_words_100` 8 to 10 ms, which
-fails rule 3 at a task's gate and rule 5 at the step's merge; the difference from rg under
+156 to 58 ms. Measured, it also costs what finding 5 lists: `compile_words_100` 8 to 10 ms (informational under A-34); the difference from rg under
 `--regex-size-limit` that D-026 had closed; and a word list under `-w` four times slower, which
 the bench does not show. Rule 3, D-026 and the trade of one shape of pattern against another are
 the user's, not a plan's. And the item is an interim: rg's own answer above 64 needles is

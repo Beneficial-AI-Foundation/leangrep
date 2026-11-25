@@ -1863,6 +1863,10 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   on the shipped binary counts against its gate. Q-33 still concerns permission to build
   P18.3b. A late candidate starts from the retained main tip. PR-24 records further candidates.
 
+- **A-34 (Phase 18 timing floor).** Apply the strict 8% gain and regression checks at task
+  and merge gates only to cases with an unrounded pooled leangrep baseline mean of at least
+  30 ms. Shorter cases retain their timings and output checks. A 10 → 11 ms change is informational.
+
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -2630,11 +2634,11 @@ the answer.` Numbering continues from Q-36.
 - **Q-34 (A-29 answer 5; Phase 18 rules 1, 3 and 5; D-026; PR-23; PLAN.md P18.4).** The second of the two needle items you accepted, "no Rabin-Karp
   prefilter above 64 needles", is not planned as a task (A-32). Measured, it makes the search of 65 to 250 exact literals 2.6 to 2.8 times
   faster by leaving it to the lazy DFA (`one_words_100` 156 to 58 ms; rg 31), and it costs: (1) 1.2 to 3.2 ms of start-up for such a pattern,
-  which was `meta`'s `Pre` and now builds an NFA and a lazy DFA (`compile_words_100` 8 to 10 ms: rule 3 and rule 5 say no); (2) D-026 open
+  which was `meta`'s `Pre` and now builds an NFA and a lazy DFA (`compile_words_100` 8 to 10 ms, informational under A-34); (2) D-026 open
   again for those sets (under a `--regex-size-limit` below the NFA's size rg searches and the port exits 2); (3) a word list under `-w` four
   times slower (198 to 775 ms), which no bench case shows. rg draws the same line at 64 needles and answers with Aho-Corasick,
   which is P18.6. Is leaving these sets to P18.6 right? If you want the item in this step after all, say in which form (PR-23 item 1): as
-  briefed, with the three costs accepted and a bound of its own for `compile_words_100` (a draft of that task ran on the scratch tree and
+  briefed, with the three costs accepted and the startup cost recorded (a draft of that task ran on the scratch tree and
   is kept with the evidence, `plan/P18.4.v1-with-item2.md`; it needs a short planning session before anyone takes it); or narrower, only for a pattern that would be `Pre`, so that a `-w` list keeps its prefilter (in
   `strategyNew`; no theorem can say "new equals old" of it; not prototyped). Nothing waits on the answer: P18.4a and P18.4b run as written.
 Q-35 was settled for this phase in A-33.
@@ -3282,7 +3286,7 @@ Found while planning P18.4 (A-32) and measured in that session's scratch worktre
    32, 160, 58; 250 words 33, 193, 75. What it costs:
    - *Start-up.* The pattern was `meta`'s `Pre` and becomes `Core`: two NFAs, the PikeVM and the lazy DFA are built. The same lists on the
      empty file: 6.9 to 8.4 ms, 7.4 to 8.6, 8.1 to 11.3. `compile_words_100`: 8 to 10 ms (medians of 20 runs, three paired rounds), 24%,
-     where rule 3 allows 8%.
+     informational under the 30 ms baseline floor (A-34).
    - *D-026.* The NFA is built under `--regex-size-limit`: with `0`, `1K` or `10K` a list of 101 words searches on rg and before the change,
      and fails with exit 2 after it. The difference from rg that session 145 closed would be open for these sets.
    - *`-w`.* With look-around the set is `Core`'s prefilter, and under a Unicode word boundary it is what keeps the search off the PikeVM

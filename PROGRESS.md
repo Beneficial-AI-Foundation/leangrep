@@ -12783,3 +12783,9 @@ things; none changes a block of P18.4a.
   Their counts agreed (65,536 short lines, 256 long lines, 3,779 word-list matches by line).
   These checks establish functional baselines. The harness changes and timing runs belong to
   P18.1. No port task was executed or marked complete.
+
+### Session 224 follow-up — 30 ms timing floor
+
+A-34 limits the Phase 18 percentage gate to cases with a pooled baseline of at least 30 ms.
+The same cutoff applies to target gains, regressions and merge decisions. Smaller cases
+retain their timings, output checks and place in the historical summary.

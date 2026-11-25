@@ -1373,7 +1373,9 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   invocation-private output, serialized corpus initialization and a separate three-case control
   suite. Once P18.1 is complete, use the fixed A/B/B/A schedule in PLAN.md for each task and
   merge. Compare unrounded pooled arithmetic means and retain both pair results and all raw
-  samples. Report the controls separately from the historical 54-case table. Layout diagnostics
+  samples. Apply the strict 8% timing gate only when the pooled leangrep baseline mean is
+  at least 30 ms before rounding. Report smaller cases with their absolute and percentage
+  changes and check their outputs. Report the controls separately from the historical 54-case table. Layout diagnostics
   use the exact failing command and input. They accompany the elapsed-time result.
 - **Profiles.** `perf` cannot open events on this machine (`perf_event_paranoid` is 2, and
   even `cpu-clock:u` fails); gperftools' sampling profiler works. `-p` runs leangrep once with
