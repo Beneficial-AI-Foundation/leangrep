@@ -21,6 +21,8 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
 
 - **P18.2 as planned (session 221).** The sink and printer path, measured before it was planned: with the four port tasks of PLAN.md P18.2 the 54 cases are 0.850 of `main` on the geometric mean (3.48 times rg; the 47 earlier cases 0.876 and 3.15), `one_invert` 804 to 444 ms, `one_count_matches_dense` 888 to 357, `ml_dense_4m` 276 to 103, no case more than 8% slower. Not on `main` until P18.2e merges it. What stays after it (a printed line still makes 24 small allocations; the stdout block buffer; `DrainSink`'s drain after every event; `findIterAtInContext`'s haystack copy) is DECISIONS.md PR-21. The tables are in "Session 221".
 
+- **P18.3 as planned (session 222).** The search entry, measured before it was planned, on the tree with P18.2: 37 `@[inline]` lines in the lazy DFA and the accessors it reads (P18.3a) make `one_every_line` 494 to 411 ms and `one_only_matching_dense` 697 to 600 (best of five, five passes); the fast path's loop as a recursion, proved equal to the `for` loop (P18.3b), a further 411 to 383 and `one_count_dense` 75 to 69, which is at rule 4's bar, so the task waits for the user (DECISIONS.md Q-33). After both, `one_every_line` is 12.8 times rg: rule 7's proposal is due (P18.3c). A matching line still makes 32 to 36 small allocations; what variant A leaves is in DECISIONS.md PR-22. Not on `main` until P18.3c merges it.
+
 - **Phase 13, start to final (session 219, continued).** The whole phase against its start (`02cbea2` against `d91df4a`), 47 cases, 10 runs per binary: final ÷ start 0.689, no case more than 8% slower; the table is in "Session 219, continued".
 
 - **Walker stats (P8.5).** `Walkdir.lean` takes each entry's file type from an `lstat`
@@ -12218,3 +12220,235 @@ PORT_MAP.md: no change (no port file changed status).
 - Stubs: none. Performance notes: one line added ("P18.2 as planned").
 - Next: P18.1 (the seven bench cases and the baseline), then P18.2a, which makes the step's worktree. P18.3 waits for its plan; it is best
   planned on the tree with P18.2, whose cases it shares.
+
+## Session 222: 2026-11-25: planning: P18.3 (the search entry) as three tasks; A-31, Q-32, PR-22 (documents only)
+
+No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/` or `c/`. The binary is session 218's (sha256
+`2ffda6f051baf47951cd95357f37b30eb5875aece53945df4eca9f919fdc2485`, checked after `lake build`). P18.1 and P18.2a to P18.2e are still `[ ]`: this
+session did none of them. PORT_MAP.md: no change (no port file changed status).
+
+- **Asked by the user**: to read the four files and plan P18.3 "properly, so that a weaker agent can pick up the task easily to start the
+  implementation" (DECISIONS.md A-31 quotes the request and lists my readings).
+- **Did.**
+  - Read CLAUDE.md, PLAN.md (Phase 18, Phase 13's rules, P13.32, P18.2), DECISIONS.md, the last entries here and "Performance notes"; the code of
+    session 220's brief (`Searcher/Core.lean`, `GrepRegex/Matcher.lean`, `Meta/Regex.lean`, `Meta/Strategy.lean`, `Hybrid/Regex.lean`,
+    `Hybrid/Search.lean`, `Hybrid/Dfa.lean`, `Hybrid/Id.lean`, `Util/Start.lean`, `Util/Search.lean`), the proofs that must keep compiling
+    (`LeangrepProofs/RegexAutomata/Meta/Strategy.lean`, `Hybrid/Search.lean`) and the generated C of the entry.
+  - **Measured before writing**, in a detached worktree at `72f1791` with P18.1's two insertions and P18.2's four port tasks applied from session
+    221's patch (the base: binary `73354a300d935678`, the one PLAN.md P18.2d prints): 13 builds and the base timed with
+    `scripts/bench.sh -n 5 -t 300` (every row `ok`), three profiled with `-P 3`, one with `perf`, allocations counted with gdb.
+  - **PLAN.md**: P18.3's brief replaced by three tasks in exact text (P18.3a to P18.3c) under one introduction (the findings, the step's table,
+    rule 1 in this step, the prerequisite that is not built, rule 7's number, what is left out, the worktree, the gate). Phase 18's
+    introduction, the phases table, "Order" and "How to use this file" now say that P18.3 is planned and runs after P18.2e.
+  - **DECISIONS.md**: A-31 (the request and my readings), Q-32 (what should follow the step), PR-22 (five candidates on the search entry, none
+    planned).
+  - **CLAUDE.md**: the Git fact names P18.3 and A-31 beside P18.2 and A-30.
+- **Findings.**
+  1. After P18.2 a line that matches `-c ''` costs 0.62 µs (rg 0.04) and makes 40 small allocations: 14 in the lazy DFA's search, 5 in `meta` and
+     grep-regex, 10 in `findByLineFast`, 11 in the rest of the round. `one_every_line`, 1,487 samples in 3 runs: `findByLineFast` 71.9% inclusive,
+     `candidateLine` 48.5%, `Core.searchHalf` 43.7%, `trySearchFwd` 34.7%, `findFwdImp` 30.8%, `fwdLoop` 21.0%, the round's remainder 20.5%; flat,
+     `lean_alloc_small_object_core` 15.5%, `mi_free` 14.8%, `lean_dec_ref_cold` 9.3%.
+  2. `-c e` and `--count-matches e` (two of the brief's four target cases) are one literal: `meta` answers with `Pre`, and the lazy DFA is not
+     entered. A line that matches `-c e` makes 28.9 allocations, 18 of them in the searcher's loop and the wrappers above the strategy.
+  3. Called and not inlined, a helper in `LazyM` returns its result in an `Except` in a pair with the cache, and the accessors of the entry
+     (`LazyStateID.isTagged`, `Input.end`, `ByteClasses.get`, ...) are calls into other modules' object files. 17 `@[inline]` lines on the helpers
+     (v1 below) and 20 on the accessors (v3) are P18.3a.
+  4. A `for` loop in `CoreM` is compiled with a closure for its body and tuples for each round's result. `matchByLineFast`'s loop as a recursion
+     (r5) is P18.3b; the same rewrite of `findByLineFast`'s loop (r2, r6) and of `LineStep.matches` (r7) moved no case beyond the noise.
+  5. An inlined `{ c with .. }` is not always updated in place: with `Cache.searchStart` inlined into `findFwdImp` the generated C allocates a new
+     12-field cache where the function alone reuses it, and `@[inline]` on `meta`'s wrappers (v2) raised the allocations of a line from 40.5 to
+     43.6. And a match cell reused by a `match` on the old one (e1) is undone by the compiler, which merges the two branches into one allocation.
+  6. `IO` has no `LawfulMonad` instance in this toolchain's core (`IO` is `EIO IO.Error`, `EIO ε` is `EST ε IO.RealWorld`). P18.3b's proof module
+     proves one, so that its theorem covers the monad the binary runs in.
+  7. `perf record` runs here only outside the agent's sandbox, and a second run with `--call-graph dwarf` could not open its events.
+  8. A comment can change the binary: a `panic!` message holds its line number, so the nine lines of header comment P18.3a adds to
+     `Hybrid/Search.lean` change two constants in the generated C. The binaries timed were built without the two header bullets
+     (`31219050b9b31932`, `f0d3409ccb49eeb9`); the text as PLAN.md prints it builds `43538b2d89d10579` and `14b7439b47272c64`, the same size.
+     Re-timed side by side (best of five, ms; `one_every_line`, `one_only_matching_dense`, `one_count_dense`): 430, 616, 80 and 424, 602, 77 for the
+     two builds of a; 384, 588, 70 and 385, 593, 69 for those of b.
+  9. **P18.3b is at rule 4's bar**: 6.8% on `one_every_line` and 8.0% on `one_count_dense` against the binary after P18.3a, where single batches
+     had shown 11 to 15% and 10 to 13% (rows r5 and r6 below: v3 read 432 to 436 ms there and 411 at its best). The task is written in full and
+     waits for the user (DECISIONS.md Q-33).
+- **The variants, in the order built** (best of five, ms; each row with the binary it is compared with, timed in the same batch; `–` not run):
+
+  | variant | on | one_every_line | one_only_matching_dense | one_count_dense | one_count_matches_dense |
+  |---|---|---:|---:|---:|---:|
+  | v1: `@[inline]` on 17 helpers of `Hybrid/Dfa.lean`, `Hybrid/Search.lean`, `Util/Start.lean` | base 490, 702, 77, 361 | 449 | 625 | 78 | 355 |
+  | v2: v1 + `@[inline]` on `LazyM.runOn`, `M.runOn`, `onForward`, `onReverse`, `withHybrid`, four of `Strategy`, four of `Meta.Regex` | v1 449, 625, 78, 355 | 440 | 624 | 75 | 360 |
+  | r2: v1 + `findByLineFast`'s loop as a recursion on the matcher and its cache | v1 451, 633, 79, 359 | 446 | 650 | 77 | 357 |
+  | e1: v1 + the match cell reused in `fwdAfter` and `revAfter` | v1 455, 628, –, – | 448 | 630 | – | – |
+  | v3: v1 + `@[inline]` on 20 accessors (P18.3a's set) | v1 455, 636, 80, –; base 493, 711, 83, – | 422 | 601 | 78 | – |
+  | v4: v3 + `@[inline]` on `Input.new`, `setSpan`, `setRange`, `RegexMatcher.input`, `window`, three of `RegexInfo`, four of `Strategy`, four of `Meta.Regex`, `Matcher.Match.new`, `zero` | v3 432, 599, 77, 353 | 434 | 599 | 75 | 341 |
+  | r5: v3 + `matchByLineFast`'s loop as a recursion (P18.3b's change) | v3 436, 592, 78, 356 | 388 | 589 | 68 | 342 |
+  | r6: r5 + r2's loop | r5 369, 592, 70, 340 | 372 | 593 | 68 | 336 |
+  | r7: r6 + the loop of `LineStep.matches` as a recursion | r6 372, 593, 68, 336 | 376 | 609 | 67 | 351 |
+
+  r7 on the invert path, against r5 and r6: `one_invert` 453 (453, 453), `out_invert_8m` 324 (340, 329), `one_count_invert_dense` 133 (138, 142).
+- **The step as planned**, the two port tasks built in order (binaries base, after a, after b: sha256 `73354a300d935678`, `31219050b9b31932`,
+  `f0d3409ccb49eeb9`; sizes 10,825,216, 10,869,072, 10,852,984 bytes). Five passes of each binary, best of five, the better pass; all 54 cases,
+  every row `ok` (`uptime` at each pass: base 09:06:14 (1,50, 1,94, 1,88), a 09:07:11 (2,63, 2,19, 1,98), b 09:08:09 (2,47, 2,23, 2,01), b 09:09:01 (2,04, 2,16, 1,99), a 09:09:58 (3,90, 2,67, 2,18), base 09:10:52 (2,58, 2,50, 2,15), b 09:14:57 (1,24, 1,98, 2,02), a 09:15:51 (1,71, 1,98, 2,02), base 09:16:44 (1,96, 2,04, 2,04), base 09:17:46 (2,16, 2,09, 2,06), a 09:18:42 (1,76, 1,99, 2,02), b 09:19:35 (1,39, 1,85, 1,97), base 09:11:46 (2,41, 2,45, 2,15), with GNU grep, b 09:13:03 (1,76, 2,25, 2,10), with GNU grep, a 09:21:45 (0,98, 1,60, 1,87), with GNU grep). The machine was not quiet (a video call and a browser beside the runs): a case of 10 to 20 ms
+  reads 1 ms more or less from pass to pass.
+
+  | case | rg | base | after a | after b | a | b | the step | after b ÷ rg |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | tree_files | 8 | 17 | 16 | 17 | -5.9% | +6.2% | +0.0% | 2.1x |
+  | tree_files_pipe | 8 | 17 | 17 | 17 | +0.0% | +0.0% | +0.0% | 2.1x |
+  | tree_literal | 13 | 39 | 38 | 39 | -2.6% | +2.6% | +0.0% | 3.0x |
+  | tree_literal_pipe | 13 | 38 | 37 | 37 | -2.6% | +0.0% | -2.6% | 2.8x |
+  | tree_literal_casei | 14 | 47 | 48 | 47 | +2.1% | -2.1% | +0.0% | 3.4x |
+  | tree_re_literal_suffix | 13 | 44 | 42 | 43 | -4.5% | +2.4% | -2.3% | 3.3x |
+  | tree_word | 14 | 40 | 39 | 39 | -2.5% | +0.0% | -2.5% | 2.8x |
+  | tree_unicode_greek | 35 | 71 | 72 | 72 | +1.4% | +0.0% | +1.4% | 2.1x |
+  | tree_unicode_word | 17 | 45 | 44 | 45 | -2.2% | +2.3% | +0.0% | 2.6x |
+  | tree_no_literal | 41 | 128 | 128 | 130 | +0.0% | +1.6% | +1.6% | 3.2x |
+  | tree_alternates | 14 | 48 | 47 | 47 | -2.1% | +0.0% | -2.1% | 3.4x |
+  | tree_alternates_casei | 17 | 71 | 69 | 69 | -2.8% | +0.0% | -2.8% | 4.1x |
+  | tree_type | 12 | 32 | 32 | 33 | +0.0% | +3.1% | +3.1% | 2.8x |
+  | one_literal | 5 | 10 | 10 | 10 | +0.0% | +0.0% | +0.0% | 2.0x |
+  | one_literal_casei | 7 | 20 | 19 | 19 | -5.0% | +0.0% | -5.0% | 2.7x |
+  | one_literal_word | 6 | 16 | 15 | 16 | -6.2% | +6.7% | +0.0% | 2.7x |
+  | one_alternate | 7 | 23 | 23 | 23 | +0.0% | +0.0% | +0.0% | 3.3x |
+  | one_surrounding_words | 11 | 28 | 27 | 27 | -3.6% | +0.0% | -3.6% | 2.5x |
+  | one_no_literal | 34 | 101 | 104 | 104 | +3.0% | +0.0% | +3.0% | 3.1x |
+  | one_dense | 8 | 29 | 28 | 27 | -3.4% | -3.6% | -6.9% | 3.4x |
+  | one_invert | 75 | 452 | 437 | 452 | -3.3% | +3.4% | +0.0% | 6.0x |
+  | one_every_line | 30 | 494 | 411 | 383 | -16.8% | -6.8% | -22.5% | 12.8x |
+  | one_only_matching | 11 | 40 | 38 | 38 | -5.0% | +0.0% | -5.0% | 3.5x |
+  | one_multiline | 11 | 21 | 20 | 21 | -4.8% | +5.0% | +0.0% | 1.9x |
+  | start_literal | 4 | 7 | 7 | 7 | +0.0% | +0.0% | +0.0% | 1.8x |
+  | start_unicode | 10 | 59 | 58 | 58 | -1.7% | +0.0% | -1.7% | 5.8x |
+  | start_unicode_casei | 10 | 60 | 59 | 58 | -1.7% | -1.7% | -3.3% | 5.8x |
+  | ml_dense_1m | 7 | 33 | 32 | 32 | -3.0% | +0.0% | -3.0% | 4.6x |
+  | ml_dense_4m | 15 | 105 | 102 | 104 | -2.9% | +2.0% | -1.0% | 6.9x |
+  | one_miss | 5 | 10 | 10 | 10 | +0.0% | +0.0% | +0.0% | 2.0x |
+  | out_invert_2m | 11 | 42 | 42 | 43 | +0.0% | +2.4% | +2.4% | 3.9x |
+  | out_invert_8m | 50 | 318 | 321 | 325 | +0.9% | +1.2% | +2.2% | 6.5x |
+  | json_invert_2m | 52 | 139 | 139 | 139 | +0.0% | +0.0% | +0.0% | 2.7x |
+  | json_invert_8m | 442 | 1261 | 1262 | 1263 | +0.1% | +0.1% | +0.2% | 2.9x |
+  | one_only_matching_count | 10 | 18 | 18 | 18 | +0.0% | +0.0% | +0.0% | 1.8x |
+  | one_dense_captures | 10 | 104 | 99 | 99 | -4.8% | +0.0% | -4.8% | 9.9x |
+  | one_alternate_casei | 10 | 44 | 44 | 44 | +0.0% | +0.0% | +0.0% | 4.4x |
+  | one_needles_dense | 10 | 53 | 50 | 49 | -5.7% | -2.0% | -7.5% | 4.9x |
+  | one_needles_long | 12 | 89 | 89 | 90 | +0.0% | +1.1% | +1.1% | 7.5x |
+  | one_unicode_boundary | 143 | 649 | 651 | 653 | +0.3% | +0.3% | +0.6% | 4.6x |
+  | walk_many_roots | 9 | 18 | 18 | 18 | +0.0% | +0.0% | +0.0% | 2.0x |
+  | walk_ignore_rules | 23 | 41 | 41 | 42 | +0.0% | +2.4% | +2.4% | 1.8x |
+  | walk_ignore_strategies | 9 | 19 | 19 | 19 | +0.0% | +0.0% | +0.0% | 2.1x |
+  | walk_ignore_suffix | 9 | 20 | 20 | 20 | +0.0% | +0.0% | +0.0% | 2.2x |
+  | compile_words_100 | 5 | 8 | 7 | 8 | -12.5% | +14.3% | +0.0% | 1.6x |
+  | compile_words_1k | 8 | 22 | 22 | 22 | +0.0% | +0.0% | +0.0% | 2.8x |
+  | compile_words_10k | 14 | 103 | 103 | 104 | +0.0% | +1.0% | +1.0% | 7.4x |
+  | one_count_dense | 11 | 78 | 75 | 69 | -3.8% | -8.0% | -11.5% | 6.3x |
+  | one_count_matches_dense | 28 | 359 | 353 | 336 | -1.7% | -4.8% | -6.4% | 12.0x |
+  | one_only_matching_dense | 61 | 697 | 600 | 585 | -13.9% | -2.5% | -16.1% | 9.6x |
+  | one_count_invert_dense | 17 | 142 | 138 | 144 | -2.8% | +4.3% | +1.4% | 8.5x |
+  | one_words_100 | 31 | 149 | 153 | 155 | +2.7% | +1.3% | +4.0% | 5.0x |
+  | one_words_1k | 44 | 129 | 127 | 127 | -1.6% | +0.0% | -1.6% | 2.9x |
+  | one_words_10k | 51 | 330 | 317 | 317 | -3.9% | +0.0% | -3.9% | 6.2x |
+
+- **Small allocations** (gdb, a breakpoint on `lean_alloc_small_object_core` that records its caller; the first 40,000 bytes of `one.txt`, 919
+  lines, all of which match `-c ''`; the first 200,000 bytes, 5,016 lines, 3,384 of which match `-c e`; the run with no match subtracted, and for
+  `-c ''` also the 4.2 a line that building the lazy DFA costs on so small a file):
+
+  | binary | a line that matches `-c ''` | a line that matches `-c e` |
+  |---|---:|---:|
+  | base | 40.3 | 28.9 |
+  | after a | 36.3 | 28.9 |
+  | after b | 32.3 | 24.9 |
+
+- **All 54 cases, the base against the binary after P18.3b** (the table of rule 6 as P18.3c will make it: `scripts/bench.sh -g -n 5 -t 300` for
+  each, then `scripts/mean-table.py`; means of five). `uptime` before the base: `09:11:46 up 5 days, 12:39,  1 user,  load average: 2,41, 2,45, 2,15`; before the new: `09:13:03 up 5 days, 12:40,  1 user,  load average: 1,76, 2,25, 2,10`.
+
+  | case | rg | grep-U | grep-C | leangrep before | leangrep after | change | after ÷ rg | after ÷ grep-U | output |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+  | tree_files | 9.3 | – | – | 18.0 | 18.2 | +1.1% | 2.0x | – | ok |
+  | tree_files_pipe | 9.1 | – | – | 17.8 | 17.6 | -1.1% | 1.9x | – | ok |
+  | tree_literal | 14.6 | 17.7 | 17.1 | 41.6 | 40.8 | -1.9% | 2.8x | 2.3x | ok |
+  | tree_literal_pipe | 14.2 | 17.7 | 17.6 | 40.0 | 39.6 | -1.0% | 2.8x | 2.2x | ok |
+  | tree_literal_casei | 15.9 | 17.3 | 18.3 | 52.2 | 50.0 | -4.2% | 3.1x | 2.9x | ok |
+  | tree_re_literal_suffix | 14.7 | 23.3 | 20.6 | 46.4 | 46.4 | +0.0% | 3.2x | 2.0x | ok |
+  | tree_word | 15.0 | 17.9 | 17.3 | 43.6 | 40.2 | -7.8% | 2.7x | 2.2x | ok |
+  | tree_unicode_greek | 36.8 | – | – | 78.0 | 74.0 | -5.1% | 2.0x | – | ok |
+  | tree_unicode_word | 18.7 | 22.9 | 20.3 | 46.2 | 46.0 | -0.4% | 2.5x | 2.0x | ok |
+  | tree_no_literal | 44.2 | 657 | 43.2 | 135 | 133 | -1.2% | 3.0x | 0.2x | ok |
+  | tree_alternates | 16.1 | 23.4 | 24.0 | 52.0 | 49.8 | -4.2% | 3.1x | 2.1x | ok |
+  | tree_alternates_casei | 19.5 | 30.3 | 31.4 | 76.8 | 71.4 | -7.0% | 3.7x | 2.4x | ok |
+  | tree_type | 13.0 | 17.6 | 17.6 | 35.0 | 34.2 | -2.3% | 2.6x | 1.9x | ok |
+  | one_literal | 6.1 | 8.2 | 8.1 | 11.2 | 11.0 | -1.8% | 1.8x | 1.3x | ok |
+  | one_literal_casei | 7.3 | 7.9 | 8.9 | 20.6 | 21.0 | +1.9% | 2.9x | 2.7x | ok |
+  | one_literal_word | 6.5 | 12.8 | 12.6 | 16.4 | 16.2 | -1.2% | 2.5x | 1.3x | ok |
+  | one_alternate | 7.4 | 18.9 | 18.7 | 24.6 | 25.0 | +1.6% | 3.4x | 1.3x | ok |
+  | one_surrounding_words | 12.0 | 30.6 | 16.4 | 28.8 | 28.4 | -1.4% | 2.4x | 0.9x | ok |
+  | one_no_literal | 36.3 | 648 | 37.6 | 108 | 105 | -2.8% | 2.9x | 0.2x | ok |
+  | one_dense | 8.7 | 20.1 | 19.9 | 30.6 | 28.4 | -7.2% | 3.3x | 1.4x | ok |
+  | one_invert | 79.8 | 72.1 | 71.9 | 460 | 461 | +0.2% | 5.8x | 6.4x | ok |
+  | one_every_line | 32.6 | 18.2 | 17.2 | 513 | 398 | -22.4% | 12.2x | 21.9x | ok |
+  | one_only_matching | 11.8 | – | – | 41.8 | 38.6 | -7.7% | 3.3x | – | ok |
+  | one_multiline | 12.1 | – | – | 21.4 | 21.6 | +0.9% | 1.8x | – | ok |
+  | start_literal | 4.6 | 4.0 | 3.2 | 8.0 | 7.4 | -7.5% | 1.6x | 1.9x | ok |
+  | start_unicode | 11.4 | 4.0 | 3.7 | 60.8 | 61.2 | +0.7% | 5.4x | 15.3x | ok |
+  | start_unicode_casei | 11.2 | 3.9 | 3.8 | 61.4 | 60.2 | -2.0% | 5.4x | 15.4x | ok |
+  | ml_dense_1m | 7.8 | – | – | 33.8 | 33.6 | -0.6% | 4.3x | – | ok |
+  | ml_dense_4m | 15.6 | – | – | 109 | 109 | -0.4% | 7.0x | – | ok |
+  | one_miss | 6.2 | 5.9 | 5.6 | 11.0 | 10.8 | -1.8% | 1.7x | 1.8x | ok |
+  | out_invert_2m | 11.6 | 10.7 | 10.2 | 44.8 | 43.8 | -2.2% | 3.8x | 4.1x | ok |
+  | out_invert_8m | 53.5 | 63.4 | 49.8 | 420 | 335 | -20.2% | 6.3x | 5.3x | ok |
+  | json_invert_2m | 54.4 | – | – | 144 | 148 | +2.4% | 2.7x | – | ok |
+  | json_invert_8m | 638 | – | – | 1834 | 1683 | -8.2% | 2.6x | – | ok |
+  | one_only_matching_count | 31.1 | 21.8 | 11.2 | 21.8 | 21.8 | +0.0% | 0.7x | 1.0x | ok |
+  | one_dense_captures | 10.4 | – | – | 109 | 108 | -0.2% | 10.4x | – | ok |
+  | one_alternate_casei | 10.4 | 25.6 | 26.5 | 46.0 | 46.6 | +1.3% | 4.5x | 1.8x | ok |
+  | one_needles_dense | 11.1 | – | – | 54.2 | 50.6 | -6.6% | 4.6x | – | ok |
+  | one_needles_long | 13.6 | – | – | 93.6 | 91.4 | -2.4% | 6.7x | – | ok |
+  | one_unicode_boundary | 150 | 496 | 33.2 | 671 | 659 | -1.8% | 4.4x | 1.3x | ok |
+  | walk_many_roots | 9.5 | – | – | 20.0 | 19.0 | -5.0% | 2.0x | – | ok |
+  | walk_ignore_rules | 25.3 | – | – | 44.4 | 43.2 | -2.7% | 1.7x | – | ok |
+  | walk_ignore_strategies | 9.8 | – | – | 20.6 | 20.2 | -1.9% | 2.1x | – | ok |
+  | walk_ignore_suffix | 9.9 | – | – | 20.6 | 21.0 | +1.9% | 2.1x | – | ok |
+  | compile_words_100 | 5.9 | 4.0 | 3.9 | 8.0 | 8.6 | +7.5% | 1.5x | 2.1x | ok |
+  | compile_words_1k | 8.3 | 4.8 | 4.6 | 24.2 | 22.8 | -5.8% | 2.7x | 4.8x | ok |
+  | compile_words_10k | 16.0 | 10.9 | 10.4 | 108 | 107 | -0.9% | 6.7x | 9.8x | ok |
+  | one_count_dense | 13.2 | 12.0 | 11.5 | 80.8 | 70.8 | -12.4% | 5.4x | 5.9x | ok |
+  | one_count_matches_dense | 29.0 | – | – | 376 | 349 | -7.1% | 12.0x | – | ok |
+  | one_only_matching_dense | 65.2 | – | – | 718 | 599 | -16.5% | 9.2x | – | ok |
+  | one_count_invert_dense | 18.3 | 14.0 | 13.8 | 147 | 147 | +0.1% | 8.0x | 10.5x | ok |
+  | one_words_100 | 31.7 | 69.4 | 68.4 | 152 | 157 | +3.0% | 4.9x | 2.3x | ok |
+  | one_words_1k | 48.6 | 79.8 | 78.3 | 130 | 131 | +0.8% | 2.7x | 1.6x | ok |
+  | one_words_10k | 53.8 | 52.9 | 51.7 | 337 | 333 | -1.2% | 6.2x | 6.3x | ok |
+
+  Means of [5] runs per binary, ms. 54 cases. Geometric means: after ÷ before 0.968 (54 cases); after ÷ rg 3.39x (54); after ÷ grep-U 2.52x (36 cases with a grep column).
+  The first 47 cases (those of every table before Phase 18): after ÷ before 0.971 (47 cases); after ÷ rg 3.09x (47); after ÷ grep-U 2.31x (31 cases with a grep column).
+  Cases more than 8% slower on the mean: none.
+
+  The same table for the binary after P18.3a alone was made once, minutes later, on a busier machine (rg's own times were 10% up): after ÷ before
+  0.983, `one_every_line` 513 to 444 on the mean, and three cells flagged slower (`one_invert` by one run of 683 ms among 437 to 470,
+  `walk_ignore_suffix` 20.6 to 22.4, `compile_words_10k` 108 to 118) that the five passes above do not show. It is in `runs/table54a.md`, not here.
+- **Profiles** (`-P 3`). `one_every_line` on the base and on the binary after P18.3a: finding 1 and DECISIONS.md PR-22. `one_count_dense` on the
+  base, 233 samples: `findByLineFast` 48.9% inclusive, `candidateLine` 20.6%, `Pre.search` 9.9%, the round's remainder 38.6%.
+  `one_only_matching_dense` on v1, 1,932 samples: `SummarySink.matched` 74.0% inclusive, `findIterAtInContext` 67.4%, `Core.search` 40.6%,
+  `Hybrid.Regex.trySearch` 37.6%, `findFwdImp` 28.5%, `findByLineFast` 19.6%, `lean_byte_array_copy_slice` 15.8% (the haystack copy of PR-21
+  candidate 3), `trySearchRev` 13.2%.
+- **Checks on the planned text** (the scratch tree: the base, the two tasks, the proof module and the test block, all as PLAN.md prints them):
+  `lake build` "Build completed successfully (442 jobs)" (the known `hj` warning); `lake test` 74 summary lines, summed **732,443 passed, 0
+  failed, 25,968 skipped** (`searcher-glue: 845 passed, 0 failed, 0 skipped`, 839 on `main`, with the line `[matchByLineFastGo] 1440 comparisons
+  (1297 continue, 490 of them with output, 103 stop, 40 switchToSlow)`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2838 passed, 0
+  failed`; `lint: ok`. Both theorems' guards print `[propext, Classical.choice, Quot.sound]`; the two instances depend on `[propext, Quot.sound]`.
+  The text was then applied from PLAN.md by a script (`plan/apply.py`) to a second tree (`main` with P18.1's insertions and session 221's patch of
+  P18.2): each of P18.3a's 37 lines occurs once in its file; after P18.3a the binary is `43538b2d89d10579` and the two counts in the generated C are
+  0; after P18.3b `14b7439b47272c64`, `lake build` 442 jobs, `searcher-glue: 845 passed`, the `grep -c` of `matchByLineFastGo` 132, `lint: ok`.
+  That tree and the measured one differ in 13 lines, the two header bullets (finding 8).
+- **Checks on the commands the tasks print**: "The step's worktree" block ran as printed from the main checkout, with a scratch path and
+  `--detach` in place of `-b p18.3` (`lake build` "Build completed successfully (439 jobs)", the sha256 of `main`'s binary, `git status
+  --porcelain` empty there and in the main checkout). `best.awk` is the file of P18.2, unchanged. The step's patch passes `git apply --check` on
+  `72f1791` (a tree without P18.2).
+- **Checks on `main`**: `lake build` "Build completed successfully (439 jobs)", the binary's sha256 unchanged; `scripts/lint.sh` `lint: ok`. `lake test` and `scripts/difftest.sh` were **not run** on `main`: nothing they read changed.
+- **Evidence kept outside the repository** (evidence, not a dependency): `/home/semar/.cache/leangrep-baselines/phase18-p18.3/` holds `plan/`
+  (the section as generated and its template, `gen.py`, `apply.py` that applies each task's text from PLAN.md, the patches of the variants, the
+  test block, the probes of the proof), `runs/` (every bench output, `pass*.txt`, `BASE.txt`, `NEW.txt`, `table54.md`, the test logs), `bin/` (the
+  binaries by variant name; `a` and `b` are the tasks) and the scripts (`tb.sh`, `tab.py`, `allochist.py`, `allocdiff.sh`, `calls.sh`). The scratch
+  worktrees were removed.
+- Not done / deviations: nothing implemented. A planning session, as sessions 158, 159, 220 and 221 were. Not built: `fwdLoop` and `fwdAfter`
+  made total, which the brief named as a prerequisite (no task needs it: A-31); a rewritten forward loop (PR-22 candidate 2).
+- Stubs: none. Performance notes: one line added ("P18.3 as planned").
+- Next: P18.1 (the seven bench cases and the baseline), then P18.2a to P18.2e, then P18.3a, which makes the step's worktree. P18.4 waits for its
+  plan.

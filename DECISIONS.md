@@ -1754,6 +1754,52 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     - **P18.1 was still `[ ]` when the step was planned.** The measurements used P18.1's two insertions in `scripts/bench.sh`, uncommitted, in a
       scratch worktree. The tasks depend on P18.1.
     - Statuses: PR-21 "proposed". Open questions: Q-19, Q-30 and Q-31; numbering continues from Q-32.
+- **A-31 (PLAN.md P18.3; session 222, a planning session).** The user asked: "I want you to read CLAUDE.md, DECISIONS.md, PROGRESS.md and PLAN.md.
+  This is a planning session only. I want you to help me plan the P18.3 task properly, so that a weaker agent can pick up the task easily to start
+  the implementation." It is the session that A-29's answer 11 announced for the step. PLAN.md P18.3 now holds three tasks in exact text (P18.3a to
+  P18.3c; P18.3b waits for the user's answer to Q-33), and PROGRESS.md session 222 has what was measured to write them. Nothing under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`,
+  `scripts/` or `c/` changed; of the documents, PLAN.md, PROGRESS.md, this file and one reference in CLAUDE.md.
+  - **My readings, not the user's words.**
+    - **The step is built after P18.2e, not beside P18.2.** Phase 18 said the two steps "may run side by side" because session 220 expected them
+      in different trees. As planned, P18.3b changes `Leangrep/Searcher/Core.lean`, where P18.2a adds attributes, and every number of P18.3 was
+      measured on the tree with P18.2 (the tree after P18.2d, binary `73354a300d935678`). So P18.3a depends on P18.2e and the branch `p18.3` is cut
+      from the `main` P18.2e leaves. If P18.2 ends "not merged", the text still applies (P18.2 changes no line P18.3 names: the step's patch passes
+      `git apply --check` on `72f1791`); its expected times do not, and the gate decides.
+    - **The step's two port tasks are not the ones the brief expected.** The brief named the allocations of one entry into the lazy DFA and, as a
+      prerequisite, `fwdLoop` and `fwdAfter` made total. Measured: (1) two of the brief's four target cases, `-c e` and `--count-matches e`, are one
+      literal and never enter the lazy DFA (`meta`'s `Pre` answers them); (2) inlining the lazy DFA's helpers and the accessors they read is what moves
+      the two cases that do enter it (P18.3a); (3) the other gain is one level up, in the searcher: the `for` loop of `matchByLineFast`, one round for
+      each matching line (P18.3b); (4) every other variant built moved no case beyond the noise (PLAN.md P18.3, finding 5). The prerequisite is
+      therefore not built: no task rewrites inside the loop or states a theorem about it. `matchByLineFast` is not in the brief's list of functions;
+      it is the caller of `findByLineFast`, the loop that makes the entry once for each line, and I read it as part of "the search entry".
+    - **An attribute-only task again** (P18.3a, 37 lines): the reading of A-30, which Q-30 still asks the user to confirm. It holds nothing back.
+    - **The old loop stays as the specification.** P18.3b leaves `matchByLineFast` as it is (minus the word `private`, so that a theorem can name it),
+      adds `matchByLineFastGo`, proves `matchByLineFastGo buf (buf.size + 1) = matchByLineFast buf`, and switches the one call. That is P13.32's shape
+      (`scanFwd` and `scanFwdFast`). The theorem is for every lawful monad under the searcher's monad, every matcher and every sink: more than rule 1's
+      "a concrete instance", because the loop's own structure needs no law of `Sink` or `Matcher`.
+    - **`IO` is proved lawful in the proof library.** This toolchain's core has no `LawfulMonad` instance for `IO` (`IO` is `EIO IO.Error`, `EIO ε` is
+      `EST ε IO.RealWorld`, a function of the state). Without one the theorem would cover the test suites' `Id` and not the monad the binary runs in. So
+      `LeangrepProofs/Searcher/Core.lean` proves `LawfulMonad (EST ε σ)` (each law by cases on the first action's result) and derives the instance for
+      `EIO ε`; `matchByLineFastGo_eq_io` is the theorem at `IO`. The instances are in `LeangrepProofs`, which nothing imports: the port does not see them.
+    - **P18.3b's theorem has a run-first check** (`matchByLineFastGoChecks`, suite `searcher-glue`: both loops in `Id` on the same core, 1,440
+      comparisons), as Phase 13's rule 3 asks of a statement that is not `rfl`. The two instances have none: they are about core's `EST`, not the port.
+    - **A task measured at rule 4's bar is written and held back, not planned to be dropped.** P18.3b's two target cases are 6.8% and 8.0%
+      faster (`one_every_line` 411 to 383 ms, `one_count_dense` 75 to 69; the best of five passes of five runs), a third 4.8%, no case slower by
+      rule 3. Rule 4 asks "more than 8%" of one best of five, the noise of such a cell, so its gate would pass or fail by chance. I did not
+      bundle it with P18.3a to carry it over the bar, and I did not lower the bar: whether a proved rewrite with a gain of that size is built is the
+      user's rule to set (Q-33). The task holds the full text (definitions, check, proof), is not taken without the answer, and P18.3c runs without it.
+    - **Rule 7's number is known before the step is built**: `one_every_line` is 13.7 times rg after P18.3a and 12.8 after P18.3b (PLAN.md P18.3 has the table), not 5.
+      So P18.3c, the closing task, writes variant B as a proposal whatever the merge decides, and does not build it. This session's profile also says
+      what variant B can reach: the candidate search is 38.3% of the case after P18.3a, the searcher's own round 28.0%, the sink's half 24.3%, so a
+      batched scan alone leaves it near 8 times rg. That is in P18.3c's text for the proposal, in PR-22 and in Q-32.
+    - **The closing task merges by rule 5 without asking again**, as P18.2e does (A-30).
+    - **P18.1 and P18.2 were still `[ ]` when the step was planned.** The measurements used a scratch worktree with P18.1's two insertions and
+      P18.2's four port tasks applied from session 221's patch (the binary it built is the one PLAN.md P18.2d prints).
+    - **The sha256 a task prints is that of its text as printed.** The binaries timed were built without the two module-header bullets
+      (`31219050b9b31932`, `f0d3409ccb49eeb9`); the nine lines of comment P18.3a adds to `Hybrid/Search.lean` move the line numbers inside two
+      `panic!` messages, so the text as printed builds `43538b2d89d10579` and `14b7439b47272c64` (the generated C differs in those two numbers
+      only; both pairs timed the same on the target cases). The tasks print both.
+    - Statuses: PR-22 "proposed". Open questions: Q-19, Q-30, Q-31, Q-32 and Q-33; numbering continues from Q-34.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -2495,7 +2541,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-32.
+the answer.` Numbering continues from Q-34.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -2510,6 +2556,17 @@ the answer.` Numbering continues from Q-32.
   event, the haystack copy of `findIterAtInContext`, and a byte-level fast path for `StandardSink.matched`. Which of them, if any, belong in this
   round, and when? The first two change when output reaches stdout and can carry no theorem; the third changes `Matcher`'s `Api`. Nothing waits on
   the answer: P18.2 and the steps after it do not need them.
+- **Q-32 (PR-22; PLAN.md P18.3, rule 7 of Phase 18).** P18.3 as planned makes `one_every_line` 17% faster with P18.3a (22% with P18.3b too) and
+  `one_only_matching_dense` 14%, and leaves `one_every_line` about 13 times rg, where rule 7 names 5; and by this session's profile variant B, the fallback rule 7 asks to be proposed, leaves it near 8 times on its
+  own. What should follow P18.3c in this round: more of the search entry (PR-22's candidates: the lazy DFA's search progress as plain fields, a
+  rewritten loop behind `fwdLoop` made total, `memchr` results without an `Option`), variant B planned as a step, or on to P18.4 with the entry left
+  where it is? And is the reading right that P18.3 runs after P18.2e, not beside P18.2 (A-31)? Nothing waits on the answer: P18.3a and P18.3c run as written.
+- **Q-33 (Phase 18 rule 4; PLAN.md P18.3b; A-31).** P18.3b (the fast path's loop as a recursion, proved equal to the `for` loop; its text, check
+  and proof are in PLAN.md) measures at the bar of rule 4, not above it: `one_every_line` 6.8% and `one_count_dense` 8.0% faster than after P18.3a,
+  `one_count_matches_dense` 4.8%, the best of five passes of five runs each, no case slower by rule 3; a matching line makes 4
+  allocations fewer. Rule 4 asks more than 8% on one best of five. Should it be built? If yes, with which bar for its gate (for example: no case
+  slower by rule 3, and a target case more than 5% faster on the better of two passes)? If no, it stays out and the task is marked "not built
+  (Q-33)". **P18.3b waits on this answer; nothing else does**: P18.3a and P18.3c run without it.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25.)
@@ -3104,3 +3161,42 @@ not built. Q-31 asks which to take up.
 **Recommendation.** Decide after P18.2e's table and after P18.3, which changes the same cases. Then: candidate 4 first if `one_invert` and
 `out_invert_8m` are still above 5 times rg (it is pure and carries a theorem); candidate 3 with or after P18.3; candidates 1 and 2 together, as one
 design for where the pending output lives, only with the user's word on the two behaviours they change.
+
+### PR-22 The search entry after P18.3: what variant A leaves, and five candidates that are not planned (2026-11-25, session 222, status: proposed)
+
+Found while planning P18.3 (A-31) and measured in that session's scratch worktree (PROGRESS.md session 222; binaries and outputs in
+`/home/semar/.cache/leangrep-baselines/phase18-p18.3/`). None is in PLAN.md. Each needs something only the user can give (a structure or `Api`
+change, C), or a proof that was not written. Q-32 asks which to take up.
+
+**Where the entry stands.** On the tree with P18.2, a line that matches `-c ''` makes 40 small allocations and costs 0.62 µs (rg 0.04): 14 in the lazy
+DFA's search, 5 in `meta` and grep-regex, 10 in `findByLineFast`, 11 in the rest of the round. P18.3a brings the lazy DFA's 14 to 10 (36.3 a line);
+P18.3b, if the user has it built (Q-33), removes the closure and the tuples of the round's `for` loop (32.3). The allocator is still about half of the case's flat time afterwards (`perf`, the binary after
+P18.3a: `lean_alloc_small_object_core` 17.6%, `mi_free` 16.5%, `lean_dec_ref_cold` 11.4%). Shares after P18.3a (`one_every_line`, 1,305 samples, 3
+runs): the candidate search (`RegexMatcher.candidateLine` and below) 38.3% inclusive, of which the lazy DFA's `findFwdImp` 20.0% and `meta`'s wrappers
+around it 12.6%; the searcher's own round (`findByLineFast` less the candidate search) 28.0%; the sink's half 24.3%.
+
+1. **The lazy DFA's search progress as plain fields.** `Hybrid.Cache.progress` is an `Option SearchProgress`: `searchStart` allocates two cells for
+   every search and `searchFinish` frees them. Rust writes two integers. Three fields in `Cache` (start, position, a flag) would not allocate. It
+   changes a structure, so "new equals old" cannot be stated; the guard would be the suites that read the cache (`automata-hybrid`). A design
+   decision, small.
+2. **The forward loop without the `Scan` record and with the match kept unboxed.** `scanFwdFast` returns four values in a record (one allocation
+   for each scan), and `fwdAfter` allocates a new `some (HalfMatch ..)` for each byte read in a match state: 12 allocations for one match of
+   `[A-Z]\w+`, counted. Both go only with a loop of other parameters proved equal to `fwdLoop`, which is `partial` today. Making it total is not
+   "the same body with `termination_by`": the measure needs `at < input.end` inside `fwdAfter` (a proof argument or a test) and a private lemma
+   that a stopped scan's position is below `stop`. Then an induction over a mutual recursion in `LazyM`. Not prototyped as a whole. The one piece
+   that was (the match's two cells reused in place) changed no count: the compiler merges the two branches back into one allocation.
+3. **`memchr` and `memrchr` without an `Option`.** `Lines.locate` asks each once for every line located, and the C returns `Option Nat`: two
+   allocations a line. A result that is a number (the size for "none") changes `c/leangrep_memchr.c` and the six signatures: Phase 18's rule 9 and
+   the FFI policy (A-26) say ask first.
+4. **`meta`'s wrappers.** `Core.searchHalf` reaches the forward lazy DFA through `withHybrid` and `Regex.onForward`, each a function of a closure
+   (12.6% of the case, above). `@[inline]` on them makes things worse: the allocations of a line go from 40.5 to 43.6, because a `{ c with .. }`
+   that is inlined is no longer updated in place. A version written out as `Regex.trySearch` is (the caches taken apart by pattern matching, no
+   closure) would have to be a new definition proved equal to `Core.searchHalf`, which `HypHalf` and `Core.searchHalf_eq_nofail` name: its body
+   must stay.
+5. **Variant B, the batched candidate-line scan** (PR-20 candidate 1; Phase 18's rule 7, which P18.3c carries out as a proposal of its own). One
+   loop for each buffer in place of one entry for each line. By the shares above it can remove at most the 38.3%, which leaves `one_every_line`
+   near 8 times rg; under 5 also needs the searcher's round and the sink's half (PR-21 candidate 4). It changes `Matcher`'s `Api`.
+
+**Recommendation.** Decide after P18.3c's table. Candidate 1 first if more of the entry is wanted (small, and it also serves the per-match searches
+of `-o`, `--count-matches` on a regex and `--json`); candidate 2 only with a prototype that shows more than rule 4's 8% first; candidate 3 with the
+user's word on the C; candidate 5 only together with a plan for the round and the sink's half, since alone it does not reach the number rule 7 names.

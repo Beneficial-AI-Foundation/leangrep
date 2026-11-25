@@ -21,11 +21,12 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 - **Next task** = the first `[ ]` or `[~]` task, in file order, whose dependencies are all `[x]`.
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
-  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands last; its steps P18.3 to
+  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands last; its steps P18.4 to
   P18.6 carry no status marker and are not tasks until the user has planned them (A-29). P18.2
-  was planned in session 221 (A-30) as P18.2a to P18.2e. They are built on the branch `p18.2`,
-  and until P18.2e their markers are on that branch: once its worktree exists
-  (`git worktree list`), read PLAN.md there to find the step's next task (PLAN.md P18.2).
+  was planned in session 221 (A-30) as P18.2a to P18.2e, and P18.3 in session 222 (A-31) as
+  P18.3a to P18.3c. Each step is built on its own branch (`p18.2`, `p18.3`), and until its
+  closing task (P18.2e, P18.3c) its markers are on that branch: once the step's worktree exists
+  (`git worktree list`), read PLAN.md there to find the step's next task (PLAN.md P18.2, P18.3).
 - "Done when" always also requires: `lake build` succeeds, `scripts/lint.sh` prints `lint: ok`,
   and no test suite that passed before now fails.
 - `lake test -- NAME` runs the suites whose name starts with NAME (register new suites in
@@ -139,7 +140,7 @@ is about what the pool does), `lazy.rs`.
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
 | 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Session 212 (A-28): the user answered Q-29 yes (`mergeSort` in `matchesCandidate`, PR-19 option A, with a gate on the mean of five runs of every case and the whole before/after table with rg and grep shown to the user; P13.55 runs last) and allowed `matches` in `Glob.ext` and `Glob.suffix` (P13.46, P13.49). Nothing in Phase 13 waits for the user; Q-19 holds back no Phase 13 task. **Session 219: P13.56 done, so Phase 13 is complete** (`GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once). What stays tested, not proved: the regex link `RegexAgrees` (A-25), Two-Way's agreement with the naive search (`hTW`), the C `memchr` against its Lean body, and `hsz`; the `meta` dispatch theorems (P13.14, P13.30, P13.31) are relative to `Hyp`, `HypHalf`, `HypIsMatch` and `HypSlots` (the lazy DFA agrees with the PikeVM when it answers; the PikeVM's answer does not depend on the cache); and two scope limits: `GlobSet.matchesCandidate_spec` holds for paths with a file name (`HasName`; a path ending in `..` has none in Rust's basename and extension strategies), `Core.searchSlots_eq_nofail` for fresh capture arrays (`GoodSlots`; a `Captures` reused by `tryCapturesIterAt`, the `-r`/`--json` iteration, is outside it) | 58 | 21 to 58 |
-| 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3 to P18.6 are steps the user plans one by one before implementation: the search entry, two needle items, regex compile (`ByteSet`, the UTF-8 sequences), and a port of Aho-Corasick, last. Each step is built on its own branch and merged only if it makes a target case faster | 6 tasks and 4 steps not planned yet | not estimated |
+| 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4 to P18.6 are steps the user plans one by one before implementation: two needle items, regex compile (`ByteSet`, the UTF-8 sequences), and a port of Aho-Corasick, last. Each step is built on its own branch and merged only if it makes a target case faster | 9 tasks and 3 steps not planned yet | not estimated |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -166,9 +167,12 @@ needs P13.4 and P13.9, P13.14 needs P13.2, P13.15 needs P13.5 and P13.20, P13.16
 Session 159 (A-25): P13.17 after P13.2, then P13.18a, P13.18b (Q-26 was answered yes, A-26), P13.19 and P13.20 in order, and P13.20 also
 after P13.5; they stand in the file after P13.12b and before P13.13. P13.21 waits for the tasks
 P13.16 writes. Phase 18 (session 220) needs the phases before it only for their code: P18.1 first, then
-the steps in file order, each after the user has planned it (A-29); P18.2 and P18.3 may run side
-by side, and so may P18.4 and P18.5; P18.6 is last. Session 221 (A-30): P18.2 is planned, P18.2a to
-P18.2e in file order on the branch `p18.2`, each needing P18.1 and the task before it.
+the steps in file order, each after the user has planned it (A-29); P18.4 and P18.5 may run side
+by side; P18.6 is last. Session 221 (A-30): P18.2 is planned, P18.2a to
+P18.2e in file order on the branch `p18.2`, each needing P18.1 and the task before it. Session 222
+(A-31): P18.3 is planned, P18.3a to P18.3c in file order on the branch `p18.3`; P18.3a needs P18.2e
+(the step is built on the `main` that P18.2e leaves, not beside P18.2), each of the others the task
+before it.
 
 ---
 
@@ -10360,21 +10364,20 @@ the port is still slow, make it faster, and prove each fast path equal to the co
 PR-20 has the measurements, the candidates and the user's eleven answers; PROGRESS.md session 220
 has the 54-case baseline. This section is what binds a session.
 
-**The tasks a session may take from this file are P18.1 and, since session 221, P18.2a to
-P18.2e.** P18.3 to P18.6 are *steps* and carry no status marker: the user plans each one in a
-session of its own, before any implementation (A-29), and that session replaces the step's brief
-below by tasks with exact text and "done when" lines, as session 221 did for P18.2 (A-30). A
-session that finds no `[ ]` task (in the worktree's PLAN.md for a step that is being built: see
-P18.2) stops and reports that the next step waits for its plan. It does not plan the step and
-does not start it.
+**The tasks a session may take from this file are P18.1, since session 221 P18.2a to P18.2e,
+and since session 222 P18.3a to P18.3c.** P18.4 to P18.6 are *steps* and carry no status marker:
+the user plans each one in a session of its own, before any implementation (A-29), and that
+session replaces the step's brief below by tasks with exact text and "done when" lines, as
+session 221 did for P18.2 (A-30) and session 222 for P18.3 (A-31). A session that finds no `[ ]`
+task (in the worktree's PLAN.md for a step that is being built: see P18.2 and P18.3) stops and
+reports that the next step waits for its plan. It does not plan the step and does not start it.
 
 The order is file order (A-29): P18.1 (measurement), P18.2 (the sink and printer path), P18.3
 (the search entry), P18.4 (two needle items), P18.5 (regex compile), P18.6 (Aho-Corasick, last).
-P18.2 and P18.3 touch different trees (`Leangrep/Searcher/` and `Leangrep/Printer/` against
-`Leangrep/RegexAutomata/Hybrid/` and `Meta/`) and may run side by side; so may P18.4 and P18.5.
-(As planned, P18.2 also changes `Leangrep/Core/Search.lean`, and P18.2a marks `callMatcher` and
-`isMatch` of `Searcher/Core.lean` `@[inline]`, the functions P18.3's entry runs through: the plan
-of P18.3 is best measured on the tree with P18.2, whose target cases it shares.)
+P18.3 is built after P18.2e, on the `main` it leaves (A-31): session 220 expected the two steps
+to touch different trees and to run side by side, but as planned P18.3b changes
+`Leangrep/Searcher/Core.lean`, a file of P18.2a, and P18.3 was measured on the tree with P18.2,
+whose target cases it shares. P18.4 and P18.5 may run side by side.
 Out of this round by the user's word: a semantics for the NFA with the PikeVM proved against it
 (PR-20 candidate 5), which stays the next proof project.
 
@@ -11335,36 +11338,749 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   pass in the main checkout and `git status --porcelain` there is empty; the user has seen the
   table.
 
-### P18.3 The search entry, variant A (a step: not planned yet)
+### P18.3 The search entry, variant A (a step of three tasks: P18.3a to P18.3c; P18.3b waits for the user)
 
-Brief for the planning session (PR-20 candidate 1). Not a task.
+Planned in session 222 from session 220's brief (PR-20 candidate 1; DECISIONS.md A-31 has the
+request and the readings). The measurements came first: a detached worktree at `72f1791` with
+P18.1's two insertions in `scripts/bench.sh` and P18.2's four port tasks applied (the tree after
+P18.2d, binary `73354a300d935678`, as PLAN.md P18.2d prints it), each variant built by
+`lake build leangrep` and timed by `scripts/bench.sh -n 5 -t 300`, every row `ok`. PROGRESS.md
+session 222 has the runs. The files are kept in
+`/home/semar/.cache/leangrep-baselines/phase18-p18.3/` (`plan/` the text below as files and
+patches, `runs/` the outputs, `bin/` the binaries): evidence, not a dependency. The tasks need only
+this file.
 
-- **What.** The fixed cost of entering the regex engine once per matching line.
-- **Code.** `Searcher.Core.findByLineFast` calls `Matcher.findCandidateLineWindow` once per
-  matching line; from there `GrepRegex.RegexMatcher.candidateLine`, `Meta.Core.searchHalf`, the
-  hybrid `trySearchFwd`, `Hybrid.Search.findFwdImp`, `fwdLoop`, `fwdAfter`, `scanFwdFast`, in
-  `LazyM` (`ExceptT MatchError (StateM Cache)`). Each entry looks up the start state (`initFwd`),
-  updates the search progress (`Cache.searchStart`, `searchUpdate`, `searchFinish`) and allocates
-  a `Scan` record, a `HalfMatch` and the monad's result pairs; session 156 counted about 43
-  objects for a short search.
-- **Evidence.** `one_every_line`, 3,601 samples: `findByLineFast` 55.2% inclusive, `findFwdImp`
-  22.2%, `fwdLoop` 14.4%, `fwdAfter` 11.7%. Per line: 704 ms over 797,435 lines is 0.88 µs, rg
-  0.04 µs.
-- **Target cases.** `one_every_line` (22.5x), `one_count_dense` (10x), `one_only_matching_dense`
-  (17x: 27.8% of its 1,139 samples are under `Hybrid.Regex.trySearch`), `one_count_matches_dense`.
-- **Variant A (the step, A-29).** The same functions and the same call per matching line, Rust's
-  shape kept, no `Api` change: remove the allocations of one entry, each touched function with
-  its "new equals old" theorem.
-- **Prerequisites.** `fwdLoop` and `fwdAfter` are `partial` (a `mutual` block): they must be made
-  total first, which gains nothing alone and so rides with the step (rule 5). These theorems
-  must keep compiling: `Core.search_eq_nofail`, `Core.searchHalf_eq_nofail`,
-  `Core.isMatch_eq_nofail`, `Core.searchSlots_eq_nofail`
-  (`LeangrepProofs/RegexAutomata/Meta/Strategy.lean`) and `scanFwdFast_eq`
-  (`LeangrepProofs/RegexAutomata/Hybrid/Search.lean`).
-- **Variant B (the fallback, rule 7).** One loop per buffer that resets to the start state at
-  each match and returns every candidate line. Not Rust's structure, a new `Matcher` method, and
-  the searcher's early stops (`--max-count`, a binary quit) then discard lines already computed,
-  which changes no output but must be argued. Proposed only if rule 7's number says so.
+**The step is built after P18.2e**, on the `main` that P18.2e leaves (A-31; Phase 18's "may run
+side by side" is not used: P18.3b changes `Leangrep/Searcher/Core.lean`, a file of P18.2a, and
+every number below was measured on the tree with P18.2). If P18.2e ended "not merged", the tasks'
+text still applies (P18.2 changes no line the tasks name: `git apply --check` of the step's patch
+passed on `72f1791`), the job counts and test totals are 2 jobs and 4 passes lower, and the
+tables' times are not predictions: the gate decides as written.
+
+**What the measurements found.**
+
+1. **Where one matching line's time goes after P18.2.** `one_every_line` (`-c ''`: 797,435 lines,
+   one engine entry for each), 1,487 samples in 3 runs on the base: `findByLineFast` 71.9%
+   inclusive, of which `RegexMatcher.candidateLine` 48.5%, `Meta.Core.searchHalf` 43.7%,
+   `Hybrid.DFA.trySearchFwd` 34.7%, `findFwdImp` 30.8%, `fwdLoop` 21.0%; the rest of the round
+   (counting the line, the sink) 20.5%. The allocator is about half of the flat time
+   (`lean_alloc_small_object_core` 15.5%, `mi_free` 14.8%, `lean_dec_ref_cold` 9.3%). A matching
+   line makes 40 small allocations (gdb, a breakpoint on `lean_alloc_small_object_core`, 919 lines,
+   the run with no match and the start-up of the lazy DFA subtracted): 14 in the lazy DFA's
+   search, 5 in `meta` and grep-regex above it, 10 in `findByLineFast`, 11 in the round's
+   remainder.
+2. **Two of the brief's four target cases never enter the lazy DFA.** `-c e` and
+   `--count-matches e` are one literal, so `meta` answers them with `Pre` (a `memchr` search).
+   Their entry is the searcher's loop and the wrappers above the strategy: 18 of the 29
+   allocations of a line that matches `-c e`.
+3. **A helper that is called, not inlined, costs a call and its result's wrappers.** A function
+   in `LazyM` (`ExceptT MatchError (StateM Cache)`) returns its result in an `Except` in a pair
+   with the cache; one entry called `initFwd`, `Cache.searchStart`, `searchUpdate`, `step`,
+   `DFA.nextState` and `searchFinish` that way. And the one-line accessors of the entry
+   (`LazyStateID.isTagged` and its seven siblings, `Input.start`, `Input.end`, `ByteClasses.get`)
+   are C functions in other modules' files, called for each test (read in the generated C of
+   `fwdLoop` and `fwdAfter`). P13.32 found the same for the two lookups of the scan loop.
+4. **A `for` loop in `CoreM` is compiled with a closure for its body and tuples for each round's
+   result**, as P17.5 found for the `while` loops of the lazy DFA. `matchByLineFast`'s loop makes
+   one round for each matching line.
+5. **What did not move a case** (each built and timed; PROGRESS.md session 222 has the rows):
+   `@[inline]` on `meta`'s wrappers (`withHybrid`, `onForward`, `Strategy.searchHalf`,
+   `searchHalfWith`: the allocations of a line went up, 40.5 to 43.6, because a `{ c with .. }`
+   that is inlined is no longer updated in place); `@[inline]` on the accessors above the lazy DFA
+   (`Input.new`, `setSpan`, `RegexMatcher.window`, `Matcher.Match.new`); `findByLineFast`'s own
+   loop as a recursion (3 allocations fewer, the same times: a call of it makes one round); the
+   loop of `LineStep.matches` as a recursion (the invert path: under 5%); and a match cell reused
+   in `fwdAfter` (the compiler merges the two branches back into one allocation).
+
+**What the step does.** P18.3a adds 37 `@[inline]` lines in the lazy DFA and the accessors it
+reads. P18.3b writes `matchByLineFast`'s loop as a recursion, `matchByLineFastGo`, proves it equal
+and makes `matchByLine` call it. P18.3c is the step's table, the merge, and rule 7. Best of five,
+ms, session 222 (five passes of each binary, the best one: two in each order and the run with
+GNU grep; `uptime` load 1.0 to 3.9: a video call ran beside them, so a case under 20 ms reads 1
+ms more or less from pass to pass). The 16 cases of 54 where a column moves by 4% or more
+(PROGRESS.md session 222 has all 54):
+
+| case | rg | base | after a | after b | a | b | the step | after b ÷ rg |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| tree_files | 8 | 17 | 16 | 17 | -5.9% | +6.2% | +0.0% | 2.1x |
+| tree_re_literal_suffix | 13 | 44 | 42 | 43 | -4.5% | +2.4% | -2.3% | 3.3x |
+| one_literal_casei | 7 | 20 | 19 | 19 | -5.0% | +0.0% | -5.0% | 2.7x |
+| one_literal_word | 6 | 16 | 15 | 16 | -6.2% | +6.7% | +0.0% | 2.7x |
+| one_dense | 8 | 29 | 28 | 27 | -3.4% | -3.6% | -6.9% | 3.4x |
+| one_every_line | 30 | 494 | 411 | 383 | -16.8% | -6.8% | -22.5% | 12.8x |
+| one_only_matching | 11 | 40 | 38 | 38 | -5.0% | +0.0% | -5.0% | 3.5x |
+| one_multiline | 11 | 21 | 20 | 21 | -4.8% | +5.0% | +0.0% | 1.9x |
+| one_dense_captures | 10 | 104 | 99 | 99 | -4.8% | +0.0% | -4.8% | 9.9x |
+| one_needles_dense | 10 | 53 | 50 | 49 | -5.7% | -2.0% | -7.5% | 4.9x |
+| compile_words_100 | 5 | 8 | 7 | 8 | -12.5% | +14.3% | +0.0% | 1.6x |
+| one_count_dense | 11 | 78 | 75 | 69 | -3.8% | -8.0% | -11.5% | 6.3x |
+| one_count_matches_dense | 28 | 359 | 353 | 336 | -1.7% | -4.8% | -6.4% | 12.0x |
+| one_only_matching_dense | 61 | 697 | 600 | 585 | -13.9% | -2.5% | -16.1% | 9.6x |
+| one_count_invert_dense | 17 | 142 | 138 | 144 | -2.8% | +4.3% | +1.4% | 8.5x |
+| one_words_100 | 31 | 149 | 153 | 155 | +2.7% | +1.3% | +4.0% | 5.0x |
+
+The columns a and b are each task against the binary before it; "the step" is the base (`main`
+with P18.2) against the last. Small allocations for one line that matches `-c ''` and one that
+matches `-c e` (counted as in finding 1): 40.3 and 28.9 on the base, 36.3 and 28.9 after P18.3a,
+32.3 and 24.9 after P18.3b. All 54 cases with GNU grep, the base against the binary after
+P18.3b, means of five (the table of rule 6; PROGRESS.md session 222 has it): after ÷ before
+0.968 on the geometric mean (0.971 over the first 47 cases), after ÷ rg 3.39x (3.09x over the
+first 47), no case more than 8% slower.
+
+**P18.3b is at rule 4's bar and waits for the user** (DECISIONS.md Q-33). Its two target cases
+are 6.8% and 8.0% faster than after P18.3a (`one_every_line` 411 to 383 ms, `one_count_dense` 75
+to 69: the best of five passes of five runs), `one_count_matches_dense` 4.8%, and no case is
+slower by rule 3 (the cells above +4% in column b are one millisecond of a case under 20 ms,
+and `one_count_invert_dense`, 138 to 144, which a single batch had at 141 to 138). Rule 4 asks "more than 8%" of a best of five, which is the noise
+of one such cell: a session that ran the task's gate once would see it pass or fail by chance.
+The gain is real (every pass shows it, and a matching line makes 4 allocations
+fewer) and it comes with its theorem, but whether a gain of that size is built is the user's
+rule to set, not the plan's. So the task is written out in full, with its check and its proof,
+and **is not taken until the user has answered Q-33**: a session that reaches it without the
+answer goes on to P18.3c, and the step is then P18.3a alone.
+
+**Rule 1 in this step.** P18.3a adds attributes and changes no definition: by A-30's reading it
+ships no theorem, and its guard is the proof library that still compiles (`scanFwdFast_eq` and the
+four theorems of `Meta/Strategy.lean` are about definitions whose callees it marks) and the four
+commands. DECISIONS.md Q-30 asks the user whether that reading holds; nothing waits for the
+answer. P18.3b replaces a call: `matchByLineFast` stays in the port as it is, the specification
+(as `scanFwd` stayed in P13.32), `private` removed so that a theorem can name it, and
+`matchByLineFastGo_eq` says that the recursion `matchByLine` now calls is that function, for any
+lawful monad under the searcher's, any matcher and any sink. `IO`, the monad the binary runs the
+search in, has no `LawfulMonad` instance in this toolchain's core: the proof module proves one and
+states the theorem for `IO` too (`matchByLineFastGo_eq_io`).
+
+**The brief's prerequisite is not built.** Session 220's brief said `fwdLoop` and `fwdAfter`, which
+are `partial`, must be made total first. Nothing in this step rewrites inside them or states a
+theorem about them (an attribute on a function they call needs neither), so they stay as they
+are. A rewrite of the loop itself is in "What the step leaves out".
+
+**Rule 7's number, known before the step is built.** After P18.3a `one_every_line` is 411 ms
+against rg's 30, 13.7 times; after P18.3b 383 ms, 12.8 times (the whole step:
+22% faster). Not 5 either way. So P18.3c writes variant B as a proposal, as rule 7 says.
+What this session's profile says of variant B is in P18.3c.
+
+**What the step leaves out, with the measurement** (DECISIONS.md PR-22 has these as a proposal;
+nothing here waits for it).
+- *The search progress of the lazy DFA.* `Cache.progress` is an `Option SearchProgress`: every
+  search allocates the two cells in `searchStart` and frees them in `searchFinish` (2 of the 10
+  allocations the lazy DFA's entry still makes after P18.3a). Two numbers and a flag in `Cache`
+  would not allocate; that changes a structure, so no "new equals old" can be stated: a proposal.
+- *The `Scan` record and the match in the loop.* `scanFwdFast` returns its four values in a
+  record (1 allocation for each scan), and `fwdAfter` makes a new `some (HalfMatch ..)` for each
+  byte read in a match state (12 allocations for a match of `[A-Z]\w+`). Removing them means a
+  loop with other parameters, proved equal to `fwdLoop`: `fwdLoop` and `fwdAfter` made total
+  first (their measure needs `at < input.end` in `fwdAfter` and a bound on `scanFwdFast`'s
+  position, so it is not "the same body with `termination_by`"), then an induction over a
+  mutual recursion in `LazyM`. Not prototyped as a whole; the one piece that was (the match cell
+  reused in place) moved nothing.
+- *`Lines.locate`'s two `Option`s.* The C `memchr` and `memrchr` return `Option Nat`, an
+  allocation for each line located (2 of a line's 40). A result without one changes
+  `c/leangrep_memchr.c`: rule 9.
+- *The haystack copy of `findIterAtInContext`* is 15.8% of `one_only_matching_dense` after
+  P18.3a (`lean_byte_array_copy_slice`, 1,932 samples): PR-21 candidate 3, unchanged.
+
+**The step's worktree and where its records go** (rule 5). Do this once, in the session that
+takes P18.3a, with `main` clean and P18.2e `[x]`. Every line is run from the main checkout (the
+repository root) and names the worktree by its path; none depends on a `cd` before it (the block
+ran as printed in session 222, with a scratch path and `--detach` in place of `-b p18.3`):
+```
+git worktree add -b p18.3 ../leangrep-p18.3 main
+ln -s "$PWD/reference" ../leangrep-p18.3/reference
+cp -a .lake ../leangrep-p18.3/.lake
+mkdir -p ../leangrep-p18.3/.lake/p18.3
+(cd ../leangrep-p18.3 && lake build && sha256sum .lake/build/bin/leangrep)
+(cd ../leangrep-p18.3 && cp .lake/build/bin/leangrep .lake/p18.3/base && git status --porcelain)
+```
+`lake build` there rebuilds nothing, the sha256 is the one of `main`'s binary (PROGRESS.md, the
+session of P18.2e; `73354a300d935678...` if P18.2 was merged as planned and no port change came
+between), and `git status` prints nothing (`reference` and `.lake` are ignored). `.lake/p18.3/` is
+not tracked and is not a session scratchpad: it keeps the base binary and the gate outputs from
+one session of the step to the next.
+- **Every command of P18.3a and P18.3b runs in the worktree: write it as
+  `cd ../leangrep-p18.3 && COMMAND`, in one call.** A shell that starts each call in the main
+  checkout (an agent's does) runs a bare `lake test` on `main`, where it passes on the unchanged
+  tree and proves nothing. The paths the tasks print (`.lake/p18.3/...`, `Leangrep/...`,
+  `scripts/bench.sh`) are relative to the worktree. Edit the files of `../leangrep-p18.3/`, never
+  those of the main checkout: before each of the four commands,
+  `cd ../leangrep-p18.3 && git status --porcelain` lists the task's files, and
+  `git status --porcelain` in the main checkout lists none.
+- **Every commit of those tasks goes to the worktree's branch `p18.3`**: the port change, the
+  `[x]` in PLAN.md, the PROGRESS.md entry (numbered as the next session in the worktree),
+  PORT_MAP.md. Nothing of them goes to `main` before P18.3c. Do not push.
+- **A session that looks for the step's next task reads PLAN.md in the worktree**
+  (`git worktree list` shows `../leangrep-p18.3` once it exists): on `main` the markers of P18.3a
+  and P18.3b stay `[ ]` until P18.3c.
+- The tasks run in file order, each on the binary of the one before; P18.3b only with the
+  user's answer to Q-33 (above).
+
+**The gate of a task of this step** (rules 3 and 4; `X` is the task's letter; in the worktree, as
+every command of the task). Before the first edit of the task:
+`cp .lake/build/bin/leangrep .lake/p18.3/before-X` (for P18.3a that is a copy of
+`.lake/p18.3/base`: check with `sha256sum`). After the edit and the four commands, on a quiet
+machine (`uptime` first, load under 2), one after the other:
+```
+LEANGREP=.lake/p18.3/before-X scripts/bench.sh -n 5 -t 300 > .lake/p18.3/gate-X-base.txt
+scripts/bench.sh -n 5 -t 300 > .lake/p18.3/gate-X-new.txt
+awk -f .lake/p18.3/best.awk .lake/p18.3/gate-X-base.txt .lake/p18.3/gate-X-new.txt
+```
+Both runs must exit 0. `best.awk` is the file below (the one of P18.2, printed again because
+`.lake/p18.2/` is another worktree's); write it once, to `.lake/p18.3/best.awk`. It prints one
+line for each of the 54 cases, and each must end `ok ok` (before the mark, if it has one):
+```
+# best.awk: the best of each case's runs in two outputs of scripts/bench.sh (base, then new).
+# usage: awk -f best.awk BASE.txt NEW.txt
+FNR == 1 { f++ }
+/^[a-z_0-9]+ +[0-9.]+ +[0-9.]+ / { c = $1; out[f, c] = $7 }
+/^    ms: rg / {
+  split($0, a, "leangrep "); n = split(a[2], r, ","); b = 1e9
+  for (i = 1; i <= n; i++) if (r[i] + 0 < b) b = r[i] + 0
+  best[f, c] = b
+  if (f == 1) order[++k] = c
+}
+END {
+  printf "%-26s %6s %6s %8s  %s\n", "case", "base", "new", "change", "output"
+  for (i = 1; i <= k; i++) {
+    c = order[i]; d = (best[2, c] - best[1, c]) * 100 / best[1, c]
+    printf "%-26s %6d %6d %+7.1f%%  %s %s%s\n", c, best[1, c], best[2, c], d, out[1, c], out[2, c], (d > 8 ? "  SLOWER" : (d < -8 ? "  faster" : ""))
+  }
+}
+```
+It marks a case `SLOWER` above +8% and `faster` below -8%.
+- **No case `SLOWER`** (rule 3). The times are whole milliseconds, so a case under 13 ms moves by
+  8% with one millisecond. For a `SLOWER` line, run the three paired batches of Phase 13's rule 7
+  on that case before deciding (a bash script file with an array for the order: this machine's
+  interactive shell is zsh, which does not split `$order`).
+- **At least one of the task's target cases `faster`** (rule 4). If none is, the task is undone
+  and its two tables go in PROGRESS.md with the word "dropped"; the task after it still runs, on
+  the binary before it. To undo, keep the change as a patch and apply it backwards (this
+  machine's hook refuses `git checkout` of changed files):
+  `git diff > .lake/p18.3/dropped-X.patch && git apply -R .lake/p18.3/dropped-X.patch`, then
+  remove the task's new files, if it made any, and `lake build`.
+- **What session 222 ran.** Each task's table below has the cases that moved by 4% or more, the
+  best of five passes; the other cases are within 4% in both tasks (PROGRESS.md has all 54).
+  The four commands ran on the tree after P18.3b; the job count and the totals printed for
+  P18.3a are derived from that run (P18.3b adds one proof module, one job, and six checks).
+- Record in PROGRESS.md: both tables as `best.awk` printed them, the `uptime` before each run,
+  both sha256.
+
+### P18.3a `[ ]` The lazy DFA's entry is inlined: its helpers and the accessors it reads (attributes only)
+- Depends on: P18.2e (`[x]`, merged or not). First do "The step's worktree" above.
+- Files: `Leangrep/RegexAutomata/Hybrid/Dfa.lean`, `Hybrid/Id.lean`, `Hybrid/Search.lean`,
+  `Leangrep/RegexAutomata/Util/Alphabet.lean`, `Util/Search.lean`, `Util/Start.lean`,
+  `Leangrep/RegexSyntax/Hir.lean`. No file under `LeangrepProofs/` or `Tests/` changes; no theorem
+  (rule 1 in this step).
+- The change: 37 new lines, each holding exactly `@[inline]`, each directly above one of the
+  lines below. Every line below starts in column 0 and occurs once in its file as printed
+  (`/usr/bin/grep -c -x -F -- 'LINE' FILE` prints 1 for each: run it before editing). Where the
+  definition has a doc comment, the new line stands between the comment and the definition. Do
+  not change the lines themselves, and add no attribute to a definition that is not listed
+  (finding 5: on `meta`'s wrappers it costs allocations).
+
+  `Leangrep/RegexAutomata/Hybrid/Dfa.lean` (12):
+  ```lean
+  def patternLen (self : DFA) : Nat := self.nfa.patternLen
+  def len (self : SearchProgress) : Nat :=
+  def searchStart (pos : Nat) : StateM Cache Unit :=
+  def searchUpdate (pos : Nat) : StateM Cache Unit :=
+  def searchFinish (pos : Nat) : StateM Cache Unit :=
+  def getCachedStartId (self : DFA) (cache : Cache) (anchored : Anchored) (start : Start) :
+  def nextState (self : DFA) (current : LazyStateID) (input : UInt8) :
+  def nextEoiState (self : DFA) (current : LazyStateID) : LazyM CacheError LazyStateID := do
+  def startState (self : DFA) (config : Util.Start.Config) : LazyM StartError LazyStateID := do
+  def startStateForward (self : DFA) (input : Input) : LazyM MatchError LazyStateID :=
+  def startStateReverse (self : DFA) (input : Input) : LazyM MatchError LazyStateID :=
+  def matchPattern (self : DFA) (cache : Cache) (id : LazyStateID) (matchIndex : Nat) : PatternID :=
+  ```
+  `Leangrep/RegexAutomata/Hybrid/Id.lean` (8, all in `namespace LazyStateID`):
+  ```lean
+  def asUsizeUnchecked (self : LazyStateID) : Nat := self.val.toNat
+  def asUsizeUntagged (self : LazyStateID) : Nat := self.asUsizeUnchecked &&& MAX
+  def isTagged (self : LazyStateID) : Bool := self.asUsizeUnchecked > MAX
+  def isUnknown (self : LazyStateID) : Bool := self.asUsizeUnchecked &&& MASK_UNKNOWN > 0
+  def isDead (self : LazyStateID) : Bool := self.asUsizeUnchecked &&& MASK_DEAD > 0
+  def isQuit (self : LazyStateID) : Bool := self.asUsizeUnchecked &&& MASK_QUIT > 0
+  def isStart (self : LazyStateID) : Bool := self.asUsizeUnchecked &&& MASK_START > 0
+  def isMatch (self : LazyStateID) : Bool := self.asUsizeUnchecked &&& MASK_MATCH > 0
+  ```
+  `Leangrep/RegexAutomata/Hybrid/Search.lean` (6):
+  ```lean
+  def step (dfa : DFA) (sid : LazyStateID) (byte : UInt8) («at» : Nat) :
+  def initFwd (dfa : DFA) (input : Input) : LazyM MatchError LazyStateID :=
+  def initRev (dfa : DFA) (input : Input) : LazyM MatchError LazyStateID :=
+  def fwdFinish (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) :
+  def findFwd (dfa : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) :=
+  def trySearchFwd (self : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) := do
+  ```
+  `Leangrep/RegexAutomata/Util/Alphabet.lean` (2):
+  ```lean
+  def get (self : ByteClasses) (byte : UInt8) : UInt8 := self.classes[byte.toNat]!
+  def isEmpty (self : ByteSet) : Bool := self.bits == 0
+  ```
+  `Leangrep/RegexAutomata/Util/Search.lean` (7; the first six in `namespace Input`):
+  ```lean
+  def getSpan (self : Input) : Span := self.span
+  def getAnchored (self : Input) : Anchored := self.anchored
+  def getEarliest (self : Input) : Bool := self.earliest
+  def start (self : Input) : Nat := self.span.start
+  def «end» (self : Input) : Nat := self.span.end
+  def isDone (self : Input) : Bool := self.span.start > self.span.end
+  def new (pattern : PatternID) (offset : Nat) : HalfMatch := { pattern, offset }
+  ```
+  `Leangrep/RegexAutomata/Util/Start.lean` (1) and `Leangrep/RegexSyntax/Hir.lean` (1):
+  ```lean
+  def fromInputForward (input : Input) : Config :=
+  def isEmpty (self : LookSet) : Bool := self.bits == 0
+  ```
+  So `step`, for one, becomes:
+  ```lean
+  /-- `dfa.next_state(cache, sid, byte).map_err(|_| gave_up(at))`. -/
+  @[inline]
+  def step (dfa : DFA) (sid : LazyStateID) (byte : UInt8) («at» : Nat) :
+  ```
+- The module header (CLAUDE.md rule 5; a comment). In
+  `Leangrep/RegexAutomata/Hybrid/Search.lean`, add this bullet as the last of "Deliberate
+  differences from Rust:", directly above the header's closing `-/`:
+  ```
+  - `@[inline]` (P18.3a) on what one search calls once or a few times: here `step`, `initFwd`,
+    `initRev`, `fwdFinish`, `findFwd` and `trySearchFwd`; in `Hybrid/Dfa.lean` the cache's
+    `searchStart`, `searchUpdate` and `searchFinish`, `getCachedStartId`, `nextState`,
+    `nextEoiState`, `startState`, `startStateForward`, `startStateReverse`, `matchPattern`,
+    `patternLen` and `SearchProgress.len`; the eight accessors of `LazyStateID`; `Input`'s six
+    getters and `HalfMatch.new`; `ByteClasses.get` and `ByteSet.isEmpty`;
+    `Start.Config.fromInputForward`; `LookSet.isEmpty`. Called and not inlined, a helper in `LazyM`
+    returns its result in an `Except` in a pair with the cache, and an accessor is a call into
+    another module's object file. No definition changes.
+  ```
+- Check the edit: `/usr/bin/grep -c -x '@\[inline\]' FILE` prints 12 for
+  `Leangrep/RegexAutomata/Hybrid/Dfa.lean`, 8 for `Hybrid/Id.lean`, 6 for `Hybrid/Search.lean`, 2
+  for `Leangrep/RegexAutomata/Util/Alphabet.lean`, 7 for `Util/Search.lean`, 1 for
+  `Util/Start.lean` and 1 for `Leangrep/RegexSyntax/Hir.lean` (each prints 0 before);
+  `git diff --stat` lists the seven files with 37 + 9 insertions and no deletion.
+- Check that the compiler did it (the time alone could come from elsewhere), after `lake build`:
+  `/usr/bin/grep -c 'LazyStateID_isTagged(' .lake/build/ir/Leangrep/RegexAutomata/Hybrid/Search.c`
+  prints 7 before the task and 0 after, and the same command with `Hybrid_Cache_searchUpdate(`
+  prints 5 before and 0 after: the generated C of the searches no longer calls either. If one
+  still prints its first number, an attribute is missing or misplaced: check the seven counts.
+- The four commands. Expected: `lake build` "Build completed successfully (441 jobs)" (every
+  proof compiles); `lake test` 74 summary lines that sum to 732,437 passed, 0 failed, 25,968
+  skipped, as before the task; `scripts/difftest.sh`
+  `difftest-selftest: 26 passed, 0 failed` and `difftest: 2838 passed, 0 failed`;
+  `scripts/lint.sh` `lint: ok`.
+- The gate (the step's gate, `X` = `a`). Target cases: `one_every_line`,
+  `one_only_matching_dense`. Session 222 saw (best of five, ms, the best of five passes; base
+  sha256 `73354a300d935678`, new `43538b2d89d10579`; the binary grows by 43,856 bytes. The build
+  is reproducible on this machine, so a binary with another sha256 was built from another text or
+  toolchain: compare `git diff` with the task before running the gate. The times are those of
+  `31219050b9b31932`, the same text without the header bullet: the nine lines of comment move the
+  line numbers in two `panic!` messages of `Hybrid/Search.lean` and nothing else of the generated
+  C, and the two binaries timed the same on the target cases):
+
+  | case | base | new | change |
+  |---|---:|---:|---:|
+  | tree_files | 17 | 16 | -5.9% |
+  | tree_re_literal_suffix | 44 | 42 | -4.5% |
+  | one_literal_casei | 20 | 19 | -5.0% |
+  | one_literal_word | 16 | 15 | -6.2% |
+  | one_every_line | 494 | 411 | -16.8% |
+  | one_only_matching | 40 | 38 | -5.0% |
+  | one_multiline | 21 | 20 | -4.8% |
+  | one_dense_captures | 104 | 99 | -4.8% |
+  | one_needles_dense | 53 | 50 | -5.7% |
+  | compile_words_100 | 8 | 7 | -12.5% |
+  | one_only_matching_dense | 697 | 600 | -13.9% |
+
+  If neither target is `faster`, stop and report with both tables: either the machine is loaded
+  or the build is not the one measured (check the seven counts and the two counts in the
+  generated C).
+- Done when: the seven counts are 12, 8, 6, 2, 7, 1 and 1; the two counts in the generated C are
+  0; the four commands pass with the numbers above; the gate holds (no case `SLOWER`, a target
+  case `faster`); the header bullet is in `Hybrid/Search.lean`; PROGRESS.md (on the branch) has
+  both gate tables. PORT_MAP.md: add `P18.3a` to the task column of the rows of `hybrid/dfa.rs`,
+  `hybrid/id.rs`, `hybrid/search.rs`, `util/alphabet.rs`, `util/search.rs`, `util/start.rs`
+  (regex-automata) and `hir/mod.rs` (regex-syntax).
+
+### P18.3b `[ ]` The fast path's loop as a recursion: `matchByLineFastGo`, proved equal to `matchByLineFast` (the rewrite; waits for Q-33)
+- Depends on: P18.3a (`[x]`, or dropped by rule 4), **and the user's answer to DECISIONS.md Q-33**.
+  Without that answer this task is not the next task: go on to P18.3c. If the answer is no, mark
+  the task `[x]` with the words "not built (Q-33)" added to its title. If it is yes and P18.3c is
+  already done, build the task in the step's worktree after `cd ../leangrep-p18.3 && git merge main`
+  (so that the branch holds what `main` holds), then repeat P18.3c's steps 1, 2, 3 and 5 for it.
+- Files: `Leangrep/Searcher/Core.lean`, `Tests/SearcherGlue.lean`, new
+  `LeangrepProofs/Searcher/Core.lean`, `LeangrepProofs.lean` (one import).
+- `Core.matchByLineFast` (`Leangrep/Searcher/Core.lean`) is the loop of the fast path:
+  `for _ in [0:buf.size + 1] do`, one round for each matching line. The compiler turns the body
+  into a closure and each round's result into tuples (finding 4). The task adds
+  `matchByLineFastGo`, the same loop as a recursion on the fuel, proves that with the fuel
+  `buf.size + 1` it is `matchByLineFast buf`, and makes `matchByLine` call it. `matchByLineFast`
+  keeps its body and stays in the port as the specification; it loses the word `private`, so
+  that the theorem can name it.
+- Step 1, the definitions. In `Leangrep/Searcher/Core.lean`:
+  - in the line
+    `private def matchByLineFast (buf : ByteArray) : CoreM M Cache S m FastMatchResult := do`
+    delete the word `private` and the space after it; nothing else of the function changes;
+  - directly above the line
+    ``/-- Search `buf` from `pos`, line by line; `false` means the search must stop. -/``
+    insert (they compiled as printed):
+  ```lean
+  /-- The end of `matchByLineFast`, after its loop: the after context up to the end of the buffer,
+  then whether the search goes on. -/
+  def matchByLineFastTail (buf : ByteArray) : CoreM M Cache S m FastMatchResult := do
+    if !(← afterContextByLine buf buf.size) then return .stop
+    let c ← get
+    if c.hasExceededMatchLimit && c.afterContextLeft == 0 then return .stop
+    setPos buf.size
+    return .«continue»
+
+  /-- `matchByLineFast` with its loop written as a recursion on the loop's fuel: one round for each
+  matching line (or each run of lines that do not match, with `--invert-match`), then
+  `matchByLineFastTail`. `matchByLine` calls it with the fuel `buf.size + 1`, and it is then equal
+  to `matchByLineFast` (`LeangrepProofs/Searcher/Core.lean`, `matchByLineFastGo_eq`). A `for` loop
+  in this monad is compiled with a closure for its body and a tuple for each round's result; the
+  recursion is a jump (PLAN.md P18.3b). -/
+  def matchByLineFastGo (buf : ByteArray) : Nat → CoreM M Cache S m FastMatchResult
+    | 0 => matchByLineFastTail buf
+    | fuel + 1 => do
+      let c ← get
+      if c.pos ≥ buf.size then matchByLineFastTail buf
+      else if c.config.stopOnNonmatch && c.hasMatched then return .switchToSlow
+      else
+        -- Read before the matcher call, so that `c` does not hold the core (and its cache) during it.
+        let maxContext := c.config.maxContext
+        if c.config.invertMatch then
+          if !(← matchByLineFastInvert buf) then matchByLineFastTail buf
+          else matchByLineFastGo buf fuel
+        else
+          match ← findByLineFast buf with
+          | none => matchByLineFastTail buf
+          | some line =>
+            modify ({ · with hasMatched := true })
+            incrementCount
+            if maxContext > 0 then
+              if !(← afterContextByLine buf line.start) then return .stop
+              if !(← beforeContextByLine buf line.start) then return .stop
+            setPos line.end
+            if !(← sinkMatched buf line) then return .stop
+            matchByLineFastGo buf fuel
+
+  ```
+  (the block ends with an empty line, so that one stands between it and the doc comment below).
+  `matchByLine` is untouched in this step, so the binary does what it did.
+- Step 2, run first (rule 3). Paste this block into `Tests/SearcherGlue.lean` directly above the
+  line `def run : TestM Unit := do`, and add the line `  matchByLineFastGoChecks` as the last line
+  of `run` (after the line that starts `    checkEq "regression_2260"`, two spaces of
+  indentation). It runs both loops in `Id` on the same core and compares the result, the sink's
+  output and the search state. It typechecks and passes as printed, before step 4 and after it:
+  `lake test -- searcher-glue` prints
+  `  [matchByLineFastGo] 1440 comparisons (1297 continue, 490 of them with output, 103 stop, 40 switchToSlow)`
+  and `searcher-glue: 845 passed, 0 failed, 0 skipped` (839 before: six checks).
+  ```lean
+  /-- PLAN.md P18.3b (run first): `Core.matchByLineFastGo buf (buf.size + 1)`, the fast path's loop as
+  a recursion, does what `Core.matchByLineFast buf`, the `for` loop, does: the same result, the same
+  events at the sink and the same search state. Both run in `Id` on the same core, a new one whose
+  position is each line start of the buffer, for six patterns, ten searcher configurations (invert,
+  context, a match limit, no line numbers, `stopOnNonmatch`) and eight buffers. -/
+  def matchByLineFastGoChecks : TestM Unit := do
+    let summary (r : Except SinkError (FastMatchResult ×
+        Core GrepRegex.RegexMatcher GrepRegex.RegexCache KitchenSink)) : String :=
+      match r with
+      | .error e => s!"error {e}"
+      | .ok (res, c) =>
+        s!"{repr res} pos {c.pos} count {c.count} matched {c.hasMatched} line {c.lineNumber} " ++
+        s!"after {c.afterContextLeft} visited {c.lastLineVisited} counted {c.lastLineCounted} " ++
+        s!"sunk {c.hasSunk} offset {c.absoluteByteOffset} out {c.sink.out.toList}"
+    let configs : List Config := [{}, { invertMatch := true }, { afterContext := 1 },
+      { beforeContext := 1, afterContext := 2 }, { maxMatches := some 2 },
+      { maxMatches := some 1, afterContext := 1 }, { lineNumber := false }, { stopOnNonmatch := true },
+      { invertMatch := true, maxMatches := some 2 }, { invertMatch := true, beforeContext := 1 }]
+    let bufs : List String := ["", "a\n", "b\n", "a\nb\na\n", "b\na\nb\nb\na\nc\n", "a", "\n\n",
+      "ab\ncd\nab\n"]
+    let mut comps := 0
+    let mut diffs := 0
+    let mut conts := 0
+    let mut stops := 0
+    let mut slows := 0
+    let mut events := 0
+    for pattern in ["a", "", "zzz", "^b", "a|c", "\\w+"] do
+      match GrepRegex.RegexMatcher.newLineMatcher pattern with
+      | .error e => fail "searcher-glue/matchByLineFastGo" s!"{pattern}: {e}"
+      | .ok matcher =>
+        for cfg in configs do
+          let searcher := cfg.build
+          for text in bufs do
+            let buf := text.toUTF8
+            for pos in [0:buf.size + 1] do
+              if pos == 0 || buf[pos - 1]! == '\n'.toUInt8 then
+                let core : Core GrepRegex.RegexMatcher GrepRegex.RegexCache KitchenSink :=
+                  { Core.new searcher matcher (Matcher.newCache matcher) KitchenSink.new false with pos }
+                let a := Id.run ((Core.matchByLineFast buf).run core).run
+                let b := Id.run ((Core.matchByLineFastGo buf (buf.size + 1)).run core).run
+                comps := comps + 1
+                match a with
+                | .ok (.«continue», c) =>
+                  conts := conts + 1
+                  if c.sink.out.size > 0 then events := events + 1
+                | .ok (.stop, _) => stops := stops + 1
+                | .ok (.switchToSlow, _) => slows := slows + 1
+                | .error _ => pure ()
+                if summary a != summary b then
+                  diffs := diffs + 1
+                  fail "searcher-glue/matchByLineFastGo"
+                    s!"{repr pattern} {repr cfg} {repr text} pos {pos}: {summary a} != {summary b}"
+    IO.println s!"  [matchByLineFastGo] {comps} comparisons ({conts} continue, {events} of them with output, {stops} stop, {slows} switchToSlow)"
+    checkEq "searcher-glue/matchByLineFastGo/differences" diffs 0
+    for (k, n, floor) in [("comparisons", comps, 1000), ("results continue", conts, 500),
+        ("searches with output", events, 300), ("results stop", stops, 50),
+        ("results switchToSlow", slows, 20)] do
+      check s!"searcher-glue/matchByLineFastGo/covers {k}: {n}, at least {floor}" (n ≥ floor)
+  ```
+- Step 3, the theorems. New file `LeangrepProofs/Searcher/Core.lean`, whole as printed here (it
+  compiled as printed, guards included, before step 4 and after it); in `LeangrepProofs.lean` add
+  the line `import LeangrepProofs.Searcher.Core` directly above
+  `import LeangrepProofs.Searcher.Lines`. `lake build` passes (442 jobs: one more). The proof
+  is an induction on the list the `for` runs over; in the step, one `bind_congr` for each action
+  of a round and one `cases` for each `Bool` or `Option` it returns:
+  ```lean
+  import Leangrep.Searcher.Core
+  import LeangrepProofs.Basic
+
+  /-!
+  # Proofs about `Leangrep/Searcher/Core.lean` (PLAN.md P18.3b)
+
+  `Core.matchByLineFast` is the loop of the searcher's fast path: one round for each matching line
+  (or each run of lines that do not match, with `--invert-match`), written as a `for` over the
+  loop's fuel. `Core.matchByLineFastGo` is the same loop as a recursion on that fuel, which is what
+  `matchByLine` calls. `matchByLineFastGo_eq` says that with the fuel `matchByLine` gives it, it is
+  `matchByLineFast`: the same action in the searcher's monad, for any lawful monad under it, any
+  matcher and any sink. `matchByLineFastGo_eq_io` is that statement for `IO`, the monad the search
+  runs in: core has no `LawfulMonad` instance for it in this toolchain, so the module proves one
+  (`instLawfulMonadEST`, `instLawfulMonadEIO`: `EST` is a function of the state, and its three laws
+  hold by cases on the result).
+
+  Main theorems: `matchByLineFastGo_eq`, `matchByLineFastGo_eq_io`.
+  -/
+
+  /-- `EST ε σ`, which `EIO` and `IO` are made of, is a lawful monad: `bind` runs the first action
+  and looks at its result, so each law holds by cases on that result. -/
+  instance Leangrep.Proofs.instLawfulMonadEST {ε σ : Type} : LawfulMonad (EST ε σ) :=
+    LawfulMonad.mk' (EST ε σ)
+      (id_map := by
+        intro α x
+        funext s
+        show EST.bind x (EST.pure ∘ id) s = x s
+        unfold EST.bind
+        cases x s <;> rfl)
+      (pure_bind := by intros; rfl)
+      (bind_assoc := by
+        intro α β γ x f g
+        funext s
+        show EST.bind (EST.bind x f) g s = EST.bind x (fun a => EST.bind (f a) g) s
+        unfold EST.bind
+        cases x s <;> rfl)
+
+  /-- `EIO ε` is `EST ε IO.RealWorld`, so `IO`, which is `EIO IO.Error`, is a lawful monad. -/
+  instance Leangrep.Proofs.instLawfulMonadEIO {ε : Type} : LawfulMonad (EIO ε) :=
+    inferInstanceAs (LawfulMonad (EST ε IO.RealWorld))
+
+  namespace Leangrep.Searcher.Core
+
+  variable {M Caps MErr Cache S : Type} {m : Type → Type} [Monad m] [LawfulMonad m]
+    [Matcher M Caps MErr Cache] [ToString MErr] [Sink S m]
+
+  /-- The recursion `matchByLine` calls is the `for` loop of `matchByLineFast`. By induction on the
+  list the loop runs over (its elements are not read): an empty list leaves `matchByLineFastTail`,
+  and one more element is one more round, the same on both sides branch by branch. -/
+  theorem matchByLineFastGo_eq (buf : ByteArray) :
+      matchByLineFastGo (M := M) (Cache := Cache) (S := S) (m := m) buf (buf.size + 1) =
+        matchByLineFast buf := by
+    unfold matchByLineFast
+    simp only [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size]
+    generalize hl : List.range' 0 ((buf.size + 1 - 0 + 1 - 1) / 1) = l
+    have hlen : buf.size + 1 = l.length := by rw [← hl]; simp
+    rw [hlen]
+    clear hl hlen
+    induction l with
+    | nil =>
+      simp only [List.forIn_nil, pure_bind, List.length_nil, matchByLineFastGo, matchByLineFastTail]
+    | cons x xs ih =>
+      simp only [List.forIn_cons, List.length_cons, matchByLineFastGo, bind_assoc]
+      apply bind_congr
+      intro c
+      rw [ih]
+      simp only [matchByLineFastTail]
+      by_cases h1 : c.pos ≥ buf.size
+      · simp [h1]
+      · by_cases h2 : (c.config.stopOnNonmatch && c.hasMatched) = true
+        · simp [h1, h2]
+        · by_cases h3 : c.config.invertMatch = true
+          · simp only [h1, h2, h3, ↓reduceIte, Bool.false_eq_true, bind_assoc]
+            apply bind_congr
+            intro b
+            cases b <;> simp
+          · simp only [h1, h2, h3, ↓reduceIte, Bool.false_eq_true, bind_assoc]
+            apply bind_congr
+            intro o
+            cases o with
+            | none => simp
+            | some line =>
+              simp only [bind_assoc]
+              apply bind_congr
+              intro _
+              apply bind_congr
+              intro _
+              by_cases h4 : c.config.maxContext > 0
+              · simp only [h4, ↓reduceIte, bind_assoc]
+                apply bind_congr
+                intro b1
+                cases b1
+                · simp
+                · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, bind_assoc]
+                  apply bind_congr
+                  intro b2
+                  cases b2
+                  · simp
+                  · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, bind_assoc]
+                    apply bind_congr
+                    intro _
+                    apply bind_congr
+                    intro b3
+                    cases b3 <;> simp
+              · simp only [h4, ↓reduceIte, bind_assoc]
+                apply bind_congr
+                intro _
+                apply bind_congr
+                intro b3
+                cases b3 <;> simp
+
+  /-- info: 'Leangrep.Searcher.Core.matchByLineFastGo_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms matchByLineFastGo_eq
+
+  /-- `matchByLineFastGo_eq` for `IO`, the monad `Core/Search.lean` runs the searcher in. -/
+  theorem matchByLineFastGo_eq_io {M Caps MErr Cache S : Type} [Matcher M Caps MErr Cache]
+      [ToString MErr] [Sink S IO] (buf : ByteArray) :
+      matchByLineFastGo (M := M) (Cache := Cache) (S := S) (m := IO) buf (buf.size + 1) =
+        matchByLineFast buf :=
+    matchByLineFastGo_eq buf
+
+  /-- info: 'Leangrep.Searcher.Core.matchByLineFastGo_eq_io' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms matchByLineFastGo_eq_io
+
+  end Leangrep.Searcher.Core
+  ```
+- Step 4, the call. In `matchByLine` (the last definition of `Leangrep/Searcher/Core.lean`),
+  replace the line
+  ```lean
+      match ← matchByLineFast buf with
+  ```
+  by
+  ```lean
+      match ← matchByLineFastGo buf (buf.size + 1) with
+  ```
+  Nothing else changes. `lake test -- searcher-glue` prints the same line and 845 passed.
+- The module header (a comment). In `Leangrep/Searcher/Core.lean`, add this bullet as the last of
+  "Deliberate differences from Rust:", directly above the header's closing `-/`:
+  ```
+  - `matchByLine` calls `matchByLineFastGo` (P18.3b), the loop of `matchByLineFast` as a recursion
+    on its fuel: a `for` in this monad is compiled with a closure for its body and tuples for each
+    round's result, once for each matching line. `matchByLineFast` stays as the specification, and
+    `LeangrepProofs/Searcher/Core.lean` proves the two equal (`matchByLineFastGo_eq`).
+  ```
+- Check that the compiler did it:
+  `/usr/bin/grep -c 'Core_matchByLineFastGo___at_' .lake/build/ir/Leangrep/Core/Search.c` prints
+  0 before the task and a number above 0 after step 4 (132 in session 222): the generated C of
+  `search` then holds its own copies of the recursion for each sink.
+- The four commands. Expected: `lake build` "Build completed successfully (442 jobs)"; `lake
+  test` 74 summary lines that sum to 732,443 passed, 0 failed, 25,968 skipped (six more:
+  `searcher-glue` 845); `scripts/difftest.sh` and `scripts/lint.sh` as in P18.3a.
+- The gate (`X` = `b`): rule 3 as in the step's gate (no case `SLOWER`), and for the gain the
+  bar the user's answer to Q-33 names, on the target cases `one_every_line` and
+  `one_count_dense`. Session 222 saw (the best of five passes; base `43538b2d89d10579`, new
+  `14b7439b47272c64`, and without the two header bullets `31219050b9b31932` and
+  `f0d3409ccb49eeb9`, the binaries these times are of; the binary is 16,088 bytes smaller;
+  `compile_words_100` is one millisecond of a case under 13 ms, which the step's gate settles by
+  paired batches):
+
+  | case | base | new | change |
+  |---|---:|---:|---:|
+  | tree_files | 16 | 17 | +6.2% |
+  | one_literal_word | 15 | 16 | +6.7% |
+  | one_every_line | 411 | 383 | -6.8% |
+  | one_multiline | 20 | 21 | +5.0% |
+  | compile_words_100 | 7 | 8 | +14.3% |
+  | one_count_dense | 75 | 69 | -8.0% |
+  | one_count_matches_dense | 353 | 336 | -4.8% |
+  | one_count_invert_dense | 138 | 144 | +4.3% |
+
+- Done when: `matchByLineFastGo_eq` and `matchByLineFastGo_eq_io` are proved as printed, each
+  with its guard; `matchByLine` calls `matchByLineFastGo`; `lake test -- searcher-glue` prints the
+  `[matchByLineFastGo]` line and 845 passed; the `grep -c` above prints more than 0; the four
+  commands pass; the gate holds; the header bullet is there; PROGRESS.md has both gate tables.
+  PORT_MAP.md: add `P18.3b` to the task column of the `searcher/core.rs` row and to its notes
+  "`matchByLine` calls `matchByLineFastGo`, the fast path's loop as a recursion, proved equal to
+  `matchByLineFast` (P18.3b)". PLAN.md "The library" (Phase 13): add the line
+  `LeangrepProofs/Searcher/Core.lean                 P18.3b`.
+
+### P18.3c `[ ]` The step's table, the merge, and rule 7 (rules 5, 6 and 7)
+- Depends on: P18.3a, `[x]` or dropped by rule 4 (in the worktree's PLAN.md); P18.3b either
+  `[x]`, dropped, "not built (Q-33)", or still waiting for the user's answer.
+- Step 1, the table (rule 6), in the worktree (each line as `cd ../leangrep-p18.3 && ...`), on a
+  quiet machine (`uptime` before each run):
+  ```
+  sha256sum .lake/p18.3/base .lake/build/bin/leangrep
+  LEANGREP=.lake/p18.3/base scripts/bench.sh -g -n 5 -t 300 > .lake/p18.3/BASE.txt
+  scripts/bench.sh -g -n 5 -t 300 > .lake/p18.3/NEW.txt
+  python3 -I scripts/mean-table.py .lake/p18.3/BASE.txt .lake/p18.3/NEW.txt before after
+  ```
+  Both runs exit 0 and every leangrep cell says `ok`. Session 222's table of the base against the
+  binary after both tasks is in its PROGRESS.md entry, for comparison (geometric means: after ÷ before 0.968 and, over the first 47 cases, 0.971; after ÷ rg 3.39x and 3.09x); with
+  P18.3a alone expect `one_every_line` near 13.7 times rg and `one_count_dense` unchanged.
+- Step 2, the decision (rule 5), read from the table's change column and its line "Cases more
+  than 8% slower on the mean": **merge** if at least one of the step's target cases
+  (`one_every_line`, `one_only_matching_dense`, `one_count_dense`) is more than 8% faster and no
+  case is more than 8% slower. A case under 13 ms that the line names is settled by three paired
+  batches first, as in the tasks' gate. Otherwise **do not merge**.
+- Step 3, the records, in the worktree, committed to `p18.3`: mark this task `[x]`; a
+  PROGRESS.md entry with the whole table, its two lines of geometric means, each run's `uptime`,
+  both sha256 and the decision with its reason; in "Performance notes", one line under "Phase 18,
+  the starting point" with the two geometric means after the step, and in the note "No selective
+  literal" one sentence: a short search through the lazy DFA makes about 10 small allocations
+  after P18.3a (14 before), and what is left is in DECISIONS.md PR-22. Show the user the whole
+  table in the session's last message.
+- Step 4, rule 7, in the worktree, committed to `p18.3` with step 3 (it is written whether or not
+  the step is merged). Read `one_every_line`'s row: if "after ÷ rg" is above 5.0x (session 222:
+  12.2x with both tasks), write the batched candidate-line scan as a proposal in DECISIONS.md part 3,
+  `### PR-<n>` with the next free number and the status "proposed", and an open question that
+  asks the user whether to plan it. **Do not build it.** The proposal says:
+  - what it is (session 220's brief): one loop for each buffer that resets to the start state at
+    each match and returns every candidate line; a new `Matcher` method, so an `Api` change, and
+    not Rust's structure; the searcher's early stops (`--max-count`, a binary quit) then discard
+    lines already computed, which changes no output and must be argued;
+  - what this step measured of its ceiling, with the fresh numbers of step 1 beside session
+    222's: after P18.3a the candidate search (`RegexMatcher.candidateLine` and all below it) was
+    38.3% inclusive of `one_every_line` (1,305 samples, 3 runs), the searcher's own round 28.0%
+    and the sink's half 24.3%. A batched scan can remove at most the first share, so by that
+    profile it leaves the case near 8 times rg, not under 5: reaching 5 also needs the round and
+    the sink's half (PR-21 candidate 4, PR-22);
+  - a fresh profile of the case on the step's binary (`scripts/bench.sh -P 3 one_every_line`),
+    its top 20 lines.
+  If the ratio is 5.0x or less, write one line in PROGRESS.md that rule 7 asks nothing.
+- Step 5a, if the decision is to merge: in the main checkout (the only commands of the step that
+  run there, with step 5b's), `git merge --no-ff p18.3`. A conflict in PLAN.md, PROGRESS.md or
+  DECISIONS.md (a session on `main` planned another step meanwhile) is resolved by keeping both
+  sides, PROGRESS.md's entries in merge order with the later ones renumbered. Then, in the main
+  checkout, the four commands (the numbers of the last task built) and `sha256sum .lake/build/bin/leangrep`
+  (the sha256 of the worktree's binary). Do not push. The worktree and the branch stay.
+- Step 5b, if not: nothing of the port is merged and the branch `p18.3` is kept. In the main
+  checkout, mark the tasks that were built and P18.3c `[x]` with the words "not merged" added to each title, add a
+  PROGRESS.md entry with the table and the reason (copied from the branch's entry), copy step
+  4's proposal and question into DECISIONS.md, and commit those three files to `main`.
+- Done when: PROGRESS.md on `main` has the 54-row table with both lines of geometric means and
+  the decision; DECISIONS.md on `main` has rule 7's proposal and its question, or PROGRESS.md the
+  line that rule 7 asks nothing; on a merge, `git log --oneline -1 main` is the merge commit, the
+  four commands pass in the main checkout and `git status --porcelain` there is empty; the user
+  has seen the table.
 
 ### P18.4 Two needle items (a step: not planned yet)
 
