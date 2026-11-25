@@ -112,14 +112,20 @@ def setEnd (self : Input) («end» : Nat) : Input := self.setSpan { self.span wi
 def setAnchored (self : Input) (mode : Anchored) : Input := { self with anchored := mode }
 def setEarliest (self : Input) (yes : Bool) : Input := { self with earliest := yes }
 
+@[inline]
 def getSpan (self : Input) : Span := self.span
 def getRange (self : Input) : Nat × Nat := self.span.range
+@[inline]
 def getAnchored (self : Input) : Anchored := self.anchored
+@[inline]
 def getEarliest (self : Input) : Bool := self.earliest
+@[inline]
 def start (self : Input) : Nat := self.span.start
+@[inline]
 def «end» (self : Input) : Nat := self.span.end
 
 /-- Can this search report no further matches (start past end)? -/
+@[inline]
 def isDone (self : Input) : Bool := self.span.start > self.span.end
 
 /-- Does `offset` fall on a UTF-8 boundary of the haystack? Unspecified for invalid UTF-8. -/
@@ -135,6 +141,7 @@ structure HalfMatch where
   deriving BEq, Hashable, Repr, Inhabited
 
 namespace HalfMatch
+@[inline]
 def new (pattern : PatternID) (offset : Nat) : HalfMatch := { pattern, offset }
 def must (pattern : Nat) (offset : Nat) : HalfMatch := new (PatternID.must pattern) offset
 end HalfMatch

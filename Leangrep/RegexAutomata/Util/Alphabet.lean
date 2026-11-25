@@ -74,6 +74,7 @@ instance : BEq ByteClasses := ⟨fun a b => a.classes.data == b.classes.data⟩
 def set (self : ByteClasses) (byte cls : UInt8) : ByteClasses :=
   ⟨self.classes.set! byte.toNat cls⟩
 
+@[inline]
 def get (self : ByteClasses) (byte : UInt8) : UInt8 := self.classes[byte.toNat]!
 
 def singletons : ByteClasses := ⟨ByteArray.mk (Array.ofFn fun (i : Fin 256) => i.val.toUInt8)⟩
@@ -203,6 +204,7 @@ def iterRanges (self : ByteSet) : Array (UInt8 × UInt8) := Id.run do
       out := out.push (start.toUInt8, end_.toUInt8)
   return out
 
+@[inline]
 def isEmpty (self : ByteSet) : Bool := self.bits == 0
 
 /-- `from_bytes`. Reads both buckets at `off`, as Rust does (D-024). -/

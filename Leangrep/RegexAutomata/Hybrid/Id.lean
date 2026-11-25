@@ -47,9 +47,11 @@ def new (id : Nat) : Except LazyStateIDError LazyStateID :=
   if id > MAX then .error ⟨id⟩ else .ok (newUnchecked id)
 
 /-- `as_usize_unchecked`: the raw value, tag bits included. -/
+@[inline]
 def asUsizeUnchecked (self : LazyStateID) : Nat := self.val.toNat
 
 /-- `as_usize_untagged`: the value without its tag bits. -/
+@[inline]
 def asUsizeUntagged (self : LazyStateID) : Nat := self.asUsizeUnchecked &&& MAX
 
 def toUnknown (self : LazyStateID) : LazyStateID := newUnchecked (self.asUsizeUnchecked ||| MASK_UNKNOWN)
@@ -59,11 +61,17 @@ def toStart (self : LazyStateID) : LazyStateID := newUnchecked (self.asUsizeUnch
 def toMatch (self : LazyStateID) : LazyStateID := newUnchecked (self.asUsizeUnchecked ||| MASK_MATCH)
 
 /-- Whether any tag bit is set: unknown, dead, quit, start or match. -/
+@[inline]
 def isTagged (self : LazyStateID) : Bool := self.asUsizeUnchecked > MAX
+@[inline]
 def isUnknown (self : LazyStateID) : Bool := self.asUsizeUnchecked &&& MASK_UNKNOWN > 0
+@[inline]
 def isDead (self : LazyStateID) : Bool := self.asUsizeUnchecked &&& MASK_DEAD > 0
+@[inline]
 def isQuit (self : LazyStateID) : Bool := self.asUsizeUnchecked &&& MASK_QUIT > 0
+@[inline]
 def isStart (self : LazyStateID) : Bool := self.asUsizeUnchecked &&& MASK_START > 0
+@[inline]
 def isMatch (self : LazyStateID) : Bool := self.asUsizeUnchecked &&& MASK_MATCH > 0
 
 end LazyStateID

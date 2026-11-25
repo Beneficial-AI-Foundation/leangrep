@@ -205,6 +205,7 @@ structure DFA where
 
 namespace DFA
 
+@[inline]
 def patternLen (self : DFA) : Nat := self.nfa.patternLen
 def byteClasses (self : DFA) : ByteClasses := self.classes
 def getConfig (self : DFA) : Config := self.config
@@ -292,6 +293,7 @@ structure SearchProgress where
 namespace SearchProgress
 
 /-- The distance between the two, whichever way the search goes. -/
+@[inline]
 def len (self : SearchProgress) : Nat :=
   if self.start ≤ self.pos then self.pos - self.start else self.start - self.pos
 
@@ -351,6 +353,7 @@ def memoryUsage (self : Cache) : Nat :=
   + self.memoryUsageState
 
 /-- `search_start`: a search begins at `pos`. One not finished is finished at once. -/
+@[inline]
 def searchStart (pos : Nat) : StateM Cache Unit :=
   modify fun c =>
     let bytes := match c.progress with
@@ -359,6 +362,7 @@ def searchStart (pos : Nat) : StateM Cache Unit :=
     { c with bytesSearched := bytes, progress := some ⟨pos, pos⟩ }
 
 /-- `search_update`: the search in progress has reached `pos`. -/
+@[inline]
 def searchUpdate (pos : Nat) : StateM Cache Unit :=
   modify fun c =>
     match c.progress with
@@ -366,6 +370,7 @@ def searchUpdate (pos : Nat) : StateM Cache Unit :=
     | none => panic! "no in-progress search to update" -- unreachable: the search loop calls searchStart first
 
 /-- `search_finish`: the search in progress ended at `pos`; its length is counted. -/
+@[inline]
 def searchFinish (pos : Nat) : StateM Cache Unit :=
   modify fun c =>
     match c.progress with
@@ -409,6 +414,7 @@ def stateFitsInCache (self : DFA) (cache : Cache) (stateHeapSize : Nat) : Bool :
 
 /-- `get_cached_start_id`: the start table's entry for this mode and configuration (the unknown
 ID if not computed yet), the dead ID for a pattern the DFA does not have. -/
+@[inline]
 def getCachedStartId (self : DFA) (cache : Cache) (anchored : Anchored) (start : Start) :
     Except StartError LazyStateID :=
   let startIndex := start.asUsize
@@ -647,6 +653,7 @@ def resetCache (self : DFA) (cache : Cache) : Cache := cache.reset self
 
 /-- `next_state`: the state after `input` from `current`, computed (and cached) if the table
 does not have it. `current` must be a valid ID of this cache, tagged or not. -/
+@[inline]
 def nextState (self : DFA) (current : LazyStateID) (input : UInt8) :
     LazyM CacheError LazyStateID := do
   let cls := (self.classes.get input).toNat
@@ -661,6 +668,7 @@ def nextStateUntagged (self : DFA) (cache : Cache) (current : LazyStateID) (inpu
   cache.trans[current.asUsizeUnchecked + (self.classes.get input).toNat]!
 
 /-- `next_eoi_state`: as `nextState` on the end of input. -/
+@[inline]
 def nextEoiState (self : DFA) (current : LazyStateID) : LazyM CacheError LazyStateID := do
   let eoi := self.classes.eoi
   let sid := (← get).trans[current.asUsizeUntagged + eoi.asUsize]!
@@ -668,6 +676,7 @@ def nextEoiState (self : DFA) (current : LazyStateID) : LazyM CacheError LazySta
   Lazy.cacheNextState self current eoi
 
 /-- `start_state`: the start state for a look-behind byte and an anchored mode. -/
+@[inline]
 def startState (self : DFA) (config : Util.Start.Config) : LazyM StartError LazyStateID := do
   let anchored := config.getAnchored
   let start ← match config.getLookBehind with
@@ -680,6 +689,7 @@ def startState (self : DFA) (config : Util.Start.Config) : LazyM StartError Lazy
   Lazy.cacheStartGroup self anchored start
 
 /-- `start_state_forward`: the start state of a forward search of `input`. -/
+@[inline]
 def startStateForward (self : DFA) (input : Input) : LazyM MatchError LazyStateID :=
   ExceptT.adapt (fun err => match err with
     | .cache _ => MatchError.gaveUp input.start
@@ -688,6 +698,7 @@ def startStateForward (self : DFA) (input : Input) : LazyM MatchError LazyStateI
     (self.startState (Util.Start.Config.fromInputForward input))
 
 /-- `start_state_reverse`: the start state of a reverse search of `input`. -/
+@[inline]
 def startStateReverse (self : DFA) (input : Input) : LazyM MatchError LazyStateID :=
   ExceptT.adapt (fun err => match err with
     | .cache _ => MatchError.gaveUp input.end
@@ -701,6 +712,7 @@ def matchLen (self : DFA) (cache : Cache) (id : LazyStateID) : Nat :=
   else (self.getCachedState cache id).matchLen
 
 /-- `match_pattern`: the pattern of the `matchIndex`th match of a match state. -/
+@[inline]
 def matchPattern (self : DFA) (cache : Cache) (id : LazyStateID) (matchIndex : Nat) : PatternID :=
   -- The common case of one pattern skips the state's bytes.
   if self.patternLen == 1 then PatternID.ZERO

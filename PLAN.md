@@ -11529,7 +11529,7 @@ the safe rollback procedure above if the gate fails.
   P18.3a are derived from that run (P18.3b adds one proof module, one job, and six checks).
 - Record in PROGRESS.md: the paired timing tables, load readings and both binary hashes.
 
-### P18.3a `[ ]` The lazy DFA's entry is inlined: its helpers and the accessors it reads (attributes only)
+### P18.3a `[x]` The lazy DFA's entry is inlined: its helpers and the accessors it reads (attributes only)
 - Depends on: P18.2e (`[x]`, merged or not). First do "The step's worktree" above.
 - Files: `Leangrep/RegexAutomata/Hybrid/Dfa.lean`, `Hybrid/Id.lean`, `Hybrid/Search.lean`,
   `Leangrep/RegexAutomata/Util/Alphabet.lean`, `Util/Search.lean`, `Util/Start.lean`,
