@@ -32,6 +32,12 @@ Deliberate differences from Rust:
   a `Meta.Cache` that another reference holds is copied on its first write). No `let c ← get`
   is kept across such a call. A matcher error is thrown, which loses the state, the cache with
   it: the caller makes a new one (`Core.SearchWorker`).
+- `@[inline]` (P18.2a) on the small functions of one line's path: `config`,
+  `hasExceededMatchLimit`, `callSink`, `callMatcher`, `setPos`, `incrementCount`, `isMatch`,
+  `shortestMatch`, `find`, `countLines`, `binaryStop`, `sinkBreakContext`, `sinkMatched`,
+  `sinkContext`. A function in `CoreM` that is called, not inlined, returns its result and the
+  core as a pair in an `Except` in the monad's result: three objects for each call, eight calls
+  for each sunk line. Inlined, the compiler removes them. No definition changes.
 -/
 namespace Leangrep.Searcher
 
@@ -80,8 +86,10 @@ def new (searcher : Searcher) (matcher : M) (cache : Cache) (sink : S) (binary :
   { searcher, matcher, cache, sink, binary,
     lineNumber := if searcher.config.lineNumber then some 1 else none }
 
+@[inline]
 def config (self : Core M Cache S) : Config := self.searcher.config
 
+@[inline]
 def hasExceededMatchLimit (self : Core M Cache S) : Bool :=
   self.config.maxMatches.any (self.count ≥ ·)
 
@@ -102,6 +110,7 @@ def isLineByLineFast (self : Core M Cache S) : Bool := Id.run do
 /-- Call a sink method and keep the sink's new value. The core is taken apart first, so that
 nothing else holds the sink while the method runs: a printer's sink would otherwise copy all of
 its output on every call. -/
+@[inline]
 private def callSink (f : S → Searcher → m (Except SinkError (α × S))) : CoreM M Cache S m α :=
   fun c => match c with
   | { searcher, matcher, cache, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
@@ -115,6 +124,7 @@ private def callSink (f : S → Searcher → m (Except SinkError (α × S))) : C
 /-- Run a search of the matcher on the core's cache and keep the cache it returns. The core is
 taken apart first, so that nothing else holds the cache while the search runs (see the header).
 A matcher error becomes a `SinkError` message; the state, and the cache, are lost with it. -/
+@[inline]
 private def callMatcher (f : M → Cache → Cache × Except MErr α) : CoreM M Cache S m α :=
   fun c => match c with
   | { searcher, matcher, cache, sink, binary, pos, absoluteByteOffset, binaryByteOffset,
@@ -127,18 +137,22 @@ private def callMatcher (f : M → Cache → Cache × Except MErr α) : CoreM M 
                  afterContextLeft, hasSunk, hasMatched, count })
     | (_, .error e) => throw (toString e)
 
+@[inline]
 def setPos (pos : Nat) : CoreM M Cache S m Unit := modify ({ · with pos })
 
+@[inline]
 def incrementCount : CoreM M Cache S m Unit := modify fun c => { c with count := c.count + 1 }
 
 def binaryData (binaryByteOffset : Nat) : CoreM M Cache S m Bool :=
   callSink fun s se => Sink.binaryData s se binaryByteOffset
 
+@[inline]
 private def isMatch (line : ByteArray) : CoreM M Cache S m Bool := do
   -- Strip the terminator, as line-by-line searching does: `(?m)^$` must not match after it.
   let slice := Lines.withoutTerminator line (← get).config.lineTerm
   callMatcher fun matcher cache => Matcher.isMatch matcher slice cache
 
+@[inline]
 private def shortestMatch (slice : ByteArray) : CoreM M Cache S m (Option Nat) := do
   if (← get).hasExceededMatchLimit then return none
   callMatcher fun matcher cache => Matcher.shortestMatch matcher slice cache
@@ -146,6 +160,7 @@ private def shortestMatch (slice : ByteArray) : CoreM M Cache S m (Option Nat) :
 /-- The next match in `slice[start..]`, searched as a haystack of its own (Rust passes
 `&slice[start..]`), as a range of `slice`: none once the match limit is exceeded, and each
 match found is counted. Only the multi-line strategy calls it. -/
+@[inline]
 def find (slice : ByteArray) (start : Nat) : CoreM M Cache S m (Option Match) := do
   if (← get).hasExceededMatchLimit then return none
   match ← callMatcher fun matcher cache => Matcher.findWindow matcher slice start cache with
@@ -158,6 +173,7 @@ def finish (byteCount : Nat) (binaryByteOffset : Option Nat) : CoreM M Cache S m
   callSink fun s se =>
     (·.map ((), ·)) <$> (Sink.finish s se { byteCount, binaryByteOffset } : m _)
 
+@[inline]
 private def countLines (buf : ByteArray) (upto : Nat) : CoreM M Cache S m Unit := modify fun c =>
   match c.lineNumber with
   | none => c
@@ -201,9 +217,11 @@ def detectBinary (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := d
     return quit
 
 /-- Rust's `self.binary && self.detect_binary(buf, range)?`, short-circuiting. -/
+@[inline]
 private def binaryStop (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
   if (← get).binary then detectBinary buf range else pure false
 
+@[inline]
 private def sinkBreakContext (startOfLine : Nat) : CoreM M Cache S m Bool := do
   let c ← get
   let isGap := c.lastLineVisited < startOfLine
@@ -211,6 +229,7 @@ private def sinkBreakContext (startOfLine : Nat) : CoreM M Cache S m Bool := do
   if !anyContext || !c.hasSunk || !isGap then return true
   callSink Sink.contextBreak
 
+@[inline]
 private def sinkMatched (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
   if ← binaryStop buf range then return false
   if !(← sinkBreakContext range.start) then return false
@@ -231,6 +250,7 @@ def matched (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := sinkMa
 
 /-- The part shared by Rust's `sink_before_context`, `sink_after_context` and
 `sink_other_context`. -/
+@[inline]
 private def sinkContext (buf : ByteArray) (range : Match) (kind : SinkContextKind) :
     CoreM M Cache S m Bool := do
   if ← binaryStop buf range then return false

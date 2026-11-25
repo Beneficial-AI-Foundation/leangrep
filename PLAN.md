@@ -10717,7 +10717,7 @@ the safe rollback procedure above if the gate fails.
   session 221) and `ml_dense_4m` under 5 times `ml_dense_1m` (3.2 times in session 221).
 - Record in PROGRESS.md: the paired timing tables, load readings and both binary hashes.
 
-### P18.2a `[ ]` The search loop's small helpers are inlined (attributes only)
+### P18.2a `[x]` The search loop's small helpers are inlined (attributes only)
 - Depends on: P18.1. First do "The step's worktree" above.
 - Files: `Leangrep/Searcher/Core.lean`, `Leangrep/Searcher/Lines.lean`,
   `Leangrep/Searcher/Glue.lean`. No file under `LeangrepProofs/` or `Tests/` changes; no theorem
