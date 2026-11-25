@@ -12448,7 +12448,11 @@ session did none of them. PORT_MAP.md: no change (no port file changed status).
   binaries by variant name; `a` and `b` are the tasks) and the scripts (`tb.sh`, `tab.py`, `allochist.py`, `allocdiff.sh`, `calls.sh`). The scratch
   worktrees were removed.
 - Not done / deviations: nothing implemented. A planning session, as sessions 158, 159, 220 and 221 were. Not built: `fwdLoop` and `fwdAfter`
-  made total, which the brief named as a prerequisite (no task needs it: A-31); a rewritten forward loop (PR-22 candidate 2).
+  made total, which the brief named as a prerequisite (no task needs it: A-31); a rewritten forward loop (PR-22 candidate 2); the reverse
+  search's helpers with `@[inline]` (not measured: PLAN.md P18.3, "What the step leaves out"). **Not run**: P18.3b's check and proof module on
+  the tree before its step 4 (they ran after it, in both scratch trees; neither goes through `matchByLine`, the one line step 4 changes).
+  **The machine was not quiet**: every pass ran beside a video call, at a load of 1.0 to 3.9 where the gate asks for under 2. The gains of
+  P18.3a (17% and 14%) are far outside that noise; "P18.3b at the bar" is a reading of numbers taken under it.
 - Stubs: none. Performance notes: one line added ("P18.3 as planned").
-- Next: P18.1 (the seven bench cases and the baseline), then P18.2a to P18.2e, then P18.3a, which makes the step's worktree. P18.4 waits for its
-  plan.
+- Next: P18.1 (the seven bench cases and the baseline), then P18.2a to P18.2e, then P18.3a, which makes the step's worktree, then P18.3c
+  (P18.3b only with the user's answer to Q-33). P18.4 waits for its plan.

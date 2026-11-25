@@ -10365,7 +10365,8 @@ PR-20 has the measurements, the candidates and the user's eleven answers; PROGRE
 has the 54-case baseline. This section is what binds a session.
 
 **The tasks a session may take from this file are P18.1, since session 221 P18.2a to P18.2e,
-and since session 222 P18.3a to P18.3c.** P18.4 to P18.6 are *steps* and carry no status marker:
+and since session 222 P18.3a to P18.3c (P18.3b only with the user's answer to DECISIONS.md
+Q-33).** P18.4 to P18.6 are *steps* and carry no status marker:
 the user plans each one in a session of its own, before any implementation (A-29), and that
 session replaces the step's brief below by tasks with exact text and "done when" lines, as
 session 221 did for P18.2 (A-30) and session 222 for P18.3 (A-31). A session that finds no `[ ]`
@@ -11477,6 +11478,11 @@ nothing here waits for it).
 - *`Lines.locate`'s two `Option`s.* The C `memchr` and `memrchr` return `Option Nat`, an
   allocation for each line located (2 of a line's 40). A result without one changes
   `c/leangrep_memchr.c`: rule 9.
+- *The reverse search's helpers.* `findRev`, `trySearchRev`, `revFinish` and
+  `Start.Config.fromInputReverse` carry no attribute where their forward siblings do: the set
+  was chosen from the forward search's profile, and no build with them was made or timed. The
+  case to measure them on is `one_only_matching_dense`, whose every match runs the reverse search
+  (`trySearchRev` 13.2% of 1,932 samples with the forward helpers inlined).
 - *The haystack copy of `findIterAtInContext`* is 15.8% of `one_only_matching_dense` after
   P18.3a (`lean_byte_array_copy_slice`, 1,932 samples): PR-21 candidate 3, unchanged.
 
@@ -11575,7 +11581,8 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   (`/usr/bin/grep -c -x -F -- 'LINE' FILE` prints 1 for each: run it before editing). Where the
   definition has a doc comment, the new line stands between the comment and the definition. Do
   not change the lines themselves, and add no attribute to a definition that is not listed
-  (finding 5: on `meta`'s wrappers it costs allocations).
+  (finding 5: on `meta`'s wrappers it costs allocations; the reverse search's siblings were not
+  measured: "What the step leaves out").
 
   `Leangrep/RegexAutomata/Hybrid/Dfa.lean` (12):
   ```lean
@@ -11705,7 +11712,11 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   Without that answer this task is not the next task: go on to P18.3c. If the answer is no, mark
   the task `[x]` with the words "not built (Q-33)" added to its title. If it is yes and P18.3c is
   already done, build the task in the step's worktree after `cd ../leangrep-p18.3 && git merge main`
-  (so that the branch holds what `main` holds), then repeat P18.3c's steps 1, 2, 3 and 5 for it.
+  (so that the branch holds what `main` holds) and
+  `cd ../leangrep-p18.3 && lake build && cp .lake/build/bin/leangrep .lake/p18.3/base-b` (the
+  binary before this task: the base its gain is judged against, not `.lake/p18.3/base`, against
+  which P18.3a's gain would carry it). Then repeat P18.3c's steps 1, 2, 3 and 5 for it, with
+  `.lake/p18.3/base-b` in place of `.lake/p18.3/base` and this task's two target cases.
 - Files: `Leangrep/Searcher/Core.lean`, `Tests/SearcherGlue.lean`, new
   `LeangrepProofs/Searcher/Core.lean`, `LeangrepProofs.lean` (one import).
 - `Core.matchByLineFast` (`Leangrep/Searcher/Core.lean`) is the loop of the fast path:
@@ -11770,7 +11781,9 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
   line `def run : TestM Unit := do`, and add the line `  matchByLineFastGoChecks` as the last line
   of `run` (after the line that starts `    checkEq "regression_2260"`, two spaces of
   indentation). It runs both loops in `Id` on the same core and compares the result, the sink's
-  output and the search state. It typechecks and passes as printed, before step 4 and after it:
+  output and the search state. It typechecks and passes as printed (session 222 ran it on the
+  tree after step 4; it calls the two loops themselves and not `matchByLine`, so step 4 does not
+  change what it prints):
   `lake test -- searcher-glue` prints
   `  [matchByLineFastGo] 1440 comparisons (1297 continue, 490 of them with output, 103 stop, 40 switchToSlow)`
   and `searcher-glue: 845 passed, 0 failed, 0 skipped` (839 before: six checks).
@@ -11835,7 +11848,8 @@ It marks a case `SLOWER` above +8% and `faster` below -8%.
       check s!"searcher-glue/matchByLineFastGo/covers {k}: {n}, at least {floor}" (n ≥ floor)
   ```
 - Step 3, the theorems. New file `LeangrepProofs/Searcher/Core.lean`, whole as printed here (it
-  compiled as printed, guards included, before step 4 and after it); in `LeangrepProofs.lean` add
+  compiled as printed, guards included, on the tree after step 4; it is about the two loops and
+  does not name `matchByLine`, so it compiles before step 4 too); in `LeangrepProofs.lean` add
   the line `import LeangrepProofs.Searcher.Core` directly above
   `import LeangrepProofs.Searcher.Lines`. `lake build` passes (442 jobs: one more). The proof
   is an induction on the list the `for` runs over; in the step, one `bind_congr` for each action

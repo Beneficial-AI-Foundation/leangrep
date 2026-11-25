@@ -2565,8 +2565,9 @@ the answer.` Numbering continues from Q-34.
   and proof are in PLAN.md) measures at the bar of rule 4, not above it: `one_every_line` 6.8% and `one_count_dense` 8.0% faster than after P18.3a,
   `one_count_matches_dense` 4.8%, the best of five passes of five runs each, no case slower by rule 3; a matching line makes 4
   allocations fewer. Rule 4 asks more than 8% on one best of five. Should it be built? If yes, with which bar for its gate (for example: no case
-  slower by rule 3, and a target case more than 5% faster on the better of two passes)? If no, it stays out and the task is marked "not built
-  (Q-33)". **P18.3b waits on this answer; nothing else does**: P18.3a and P18.3c run without it.
+  slower by rule 3, and a target case more than 5% faster on the better of two passes), or simply rule 4 as written, run once on a quiet
+  machine, the gate deciding (the numbers above were taken beside a video call, at a load of 1.0 to 3.9 where the gate asks for under 2)? If
+  no, it stays out and the task is marked "not built (Q-33)". **P18.3b waits on this answer; nothing else does**: P18.3a and P18.3c run without it.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25.)
