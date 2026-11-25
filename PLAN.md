@@ -11993,7 +11993,7 @@ the safe rollback procedure above if the gate fails.
   `matchByLineFast` (P18.3b)". PLAN.md "The library" (Phase 13): add the line
   `LeangrepProofs/Searcher/Core.lean                 P18.3b`.
 
-### P18.3c `[ ]` The step's table, the merge, and rule 7 (rules 5, 6 and 7)
+### P18.3c `[x]` The step's table, the merge, and rule 7 (rules 5, 6 and 7)
 - Depends on: P18.3a, `[x]` or dropped by rule 4 (in the worktree's PLAN.md); P18.3b either
   `[x]`, dropped, "not built (Q-33)", or still waiting for the user's answer.
 - Step 1. Run the rule 6 paired timing protocol in the active step worktree using
