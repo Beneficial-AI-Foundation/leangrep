@@ -1721,6 +1721,40 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     - Statuses: PR-20 "accepted, A-29; planned as PLAN.md Phase 18". No new open question; Q-19 is still the only one, and numbering continues
       from Q-30.
 
+### Answers from the user (2026-11-25)
+
+- **A-30 (PLAN.md P18.2; session 221, a planning session).** The user asked: "I want you to read CLAUDE.md, DECISIONS.md, PROGRESS.md and PLAN.md.
+  This is a planning session only. I want you to help me plan the P18.2 task properly, so that a weaker agent can pick up the task easily to start
+  the implementation." It is the session that A-29's answer 11 announced for the step. PLAN.md P18.2 now holds five tasks in exact text (P18.2a to
+  P18.2e), and PROGRESS.md session 221 has what was measured to write them. Nothing under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`,
+  `scripts/` or `c/` changed; of the documents, PLAN.md, PROGRESS.md, this file and one sentence of CLAUDE.md.
+  - **My readings, not the user's words.**
+    - **An attribute is not a rewrite.** Phase 18's rule 1 asks a theorem of "every port definition a step rewrites or replaces". `@[inline]` and
+      `@[specialize]` change the compiled code and leave the definition's term as it is, so there is nothing to state. P18.2a and P18.2c are such
+      tasks: they ship no theorem, and their guard is the proof library that still compiles and the four commands. Two of the step's four port tasks
+      are of this kind and they carry a large part of its gain, so the reading is also an open question (Q-30). It holds nothing back.
+    - **An I/O definition can carry rule 1's theorem when the change only gives an expression a name.** P18.2b's `searchPathOn` and `searchStdinOn`
+      are in `Leangrep/Core/Search.lean`, outside the pure core. Each is proved equal to the `fun` it replaces: an equation between `IO` actions, by
+      `rfl`. PR-20 left I/O out because a theorem says nothing there. That still holds for a change of what the process does (when bytes reach
+      stdout, at which write an error surfaces), and no such change is planned (PR-21).
+    - **P18.2b's two theorems have no run-first check.** Phase 13's rule 3 and TESTING.md section 7 ask an executable check of every proved
+      statement. `searchPathOn_eq` and `searchStdinOn_eq` are equations between `IO` actions that hold by unfolding a definition (`rfl`): running
+      both sides would compare two runs of the same search. The task says so and adds none. P18.2d's theorems have theirs
+      (`isSuffixRangeChecks` in suite `printer-util`).
+    - **The step's records stay on its branch until its closing task.** P18.2a to P18.2d commit to the branch `p18.2` in the worktree
+      `../leangrep-p18.2`: the port change, the `[x]`, the PROGRESS.md entry. On `main` their markers stay `[ ]` until P18.2e, so a session that
+      looks for the step's next task reads PLAN.md in the worktree. This is rule 5 ("a step is a branch") written out; D-019's amendment covers it.
+      CLAUDE.md's Git fact has one more sentence for it, and the tasks tell an implementer to run every command as `cd ../leangrep-p18.2 && ...`:
+      a shell that starts each call in the main checkout would otherwise test `main`, unchanged, and pass.
+    - **The base binary of rules 3 and 6 is kept in `.lake/p18.2/` of the worktree** (not tracked, and not a session's scratchpad), with the
+      outputs of each task's gate: the step runs over several sessions.
+    - **The closing task (P18.2e) merges by rule 5 without asking again**: it shows the user the table in its last message and merges when a target
+      case is more than 8% faster and no case more than 8% slower. A-29's answer 10 gives the rule and does not say who merges; if the user wants to
+      decide the merge, P18.2e's step 4a is the place to say so before it runs.
+    - **P18.1 was still `[ ]` when the step was planned.** The measurements used P18.1's two insertions in `scripts/bench.sh`, uncommitted, in a
+      scratch worktree. The tasks depend on P18.1.
+    - Statuses: PR-21 "proposed". Open questions: Q-19, Q-30 and Q-31; numbering continues from Q-32.
+
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -2461,7 +2495,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-30.
+the answer.` Numbering continues from Q-32.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -2469,6 +2503,13 @@ the answer.` Numbering continues from Q-30.
   accept those values when they would produce no hyperlink, or accept `default` always and
   print no link (a difference in coloured output only), or keep rejecting? Nothing waits on
   the answer.
+- **Q-30 (Phase 18 rule 1; PLAN.md P18.2a, P18.2c; A-30).** Two of P18.2's four port tasks add compiler attributes (`@[inline]`) and ship no
+  theorem, on the reading that an attribute changes no definition, so rule 1 has nothing to ask of them. Is that reading yours, or should an
+  attribute-only task carry something more (a check of the generated code in a suite, say)? Nothing waits on the answer: the tasks run as written.
+- **Q-31 (PR-21).** P18.2 leaves four costs on the sink and printer path unplanned: the stdout block buffer, `DrainSink`'s drain after every
+  event, the haystack copy of `findIterAtInContext`, and a byte-level fast path for `StandardSink.matched`. Which of them, if any, belong in this
+  round, and when? The first two change when output reaches stdout and can carry no theorem; the third changes `Matcher`'s `Api`. Nothing waits on
+  the answer: P18.2 and the steps after it do not need them.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25.)
@@ -3026,3 +3067,40 @@ times rg on the geometric mean; the 47 earlier cases 3.61.
 **What needed the user's word, and got it** (A-29): engineering under a "new equals old" theorem; branches for the steps (D-019); the
 Aho-Corasick port (D-013); the gain rule; new bench cases. **What still needs it**: variant B of candidate 1 if Phase 18's rule 7 says so
 (an `Api` change), and anything a step's plan finds that touches an `Api.lean`, the FFI policy or SCOPE.md.
+
+### PR-21 The sink and printer path after P18.2: four candidates that are not planned (2026-11-25, session 221, status: proposed)
+
+Found while planning P18.2 (A-30) and measured in that session's scratch worktree (PROGRESS.md session 221; binaries and outputs in
+`/home/semar/.cache/leangrep-baselines/phase18-p18.2/`). None is in PLAN.md. Each needs something only the user can give, or a prototype that was
+not built. Q-31 asks which to take up.
+
+1. **The stdout block buffer** (`Leangrep/Cli/Wtr.lean`, `blockBuf`). An `IO.Ref` made by `initialize` is a persistent object, so the runtime marks
+   every value stored in it as shared between threads (`lean_mark_mt` and `lean_st_ref_get` are in the profiles), and such a value is never updated
+   in place: `blockBuf.modify (· ++ buf)` copies the pending block, up to 8 KiB, on every write. With the printer's attributes (session 221's
+   variant c1: P18.2c's binary but for five attributes) `StandardStream.write` is 18.0% inclusive of `one_invert` (1,429 samples, 3 runs). The
+   same build with every write handed to libc's buffer instead (a measurement, not a design):
+   `one_invert` 481 to 449 ms (-6.7%), `out_invert_8m` 349 to 322 (-7.7%), `json_invert_2m` 168 to 160. Under rule 4's 8% on every case, so it is
+   not a task by Phase 18's own rule. It is I/O, where "new equals old" cannot be stated, and it moves the write at which a broken pipe or a full
+   disk surfaces (the header of `Wtr.lean` promises the write where rg sees it). A design would keep the block in a value the search owns, not in a
+   global reference.
+2. **`DrainSink` drains after every event** (`Leangrep/Core/Search.lean`). `DrainSink.step` is 26.0% inclusive of `one_invert` in the same
+   profile, the 18.0% of candidate 1 inside it: every printed line is taken out of the printer and handed to the stream. Draining when the printer holds a block
+   would remove most of both. It changes when output reaches stdout (a terminal must still see each line), and a search that fails part way would
+   lose the lines not yet drained, because the sink is lost with the error (`CoreM`'s state). No theorem can be stated. Needs the user's word on
+   that behaviour and a design that keeps the lines of a failed search.
+3. **An end bound in `Input`, for `findIterAtInContext`'s haystack** (`Leangrep/Printer/Util.lean`). After P18.2d one copy of the buffer up to the
+   line's end remains for every line whose matches are looked at: `bytes.extract 0 m.end`, Rust's `&bytes[..range.end]`, cut so that look-ahead
+   cannot see the terminator. The copy goes only with a window that has an end, as P12.8b gave `Input` a start (`haystackStart`): a change to the
+   regex engine's look-around and to `Matcher`'s `Api` (PROGRESS.md "Sub-slice copies" has named it since session 129). It is the same kind of work
+   as P18.3, in the same files. P18.2d's gain (9 to 18% on five cases, from the other copy of the same bytes) is the size to expect.
+4. **A byte-level fast path for `StandardSink.matched`** (the "stronger form" of session 220's brief for P18.2). After P18.2c a printed `-n -v`
+   line still makes 24 small allocations (52 before the step): the `SinkMatch`, the `Sunk` with its copy of the line, the `StandardImpl`, the
+   `PreludeWriter`, the decimal string and its bytes, and the results of `matched`, `withWriter` and `DrainSink.step`. A function that appends
+   path, line number, separator and line to the writer directly, for the configuration with no colour, replacement, column, statistics or limit,
+   proved equal to `matched` under that configuration, would skip most of them. Not prototyped, so its gain is not known; the proof unfolds
+   `matched` through `recordMatches`, `replace`, `withWriter`, `sink`, `writeSearchPrelude`, `writePrelude` and `writeLine` under about ten
+   hypotheses on the configuration.
+
+**Recommendation.** Decide after P18.2e's table and after P18.3, which changes the same cases. Then: candidate 4 first if `one_invert` and
+`out_invert_8m` are still above 5 times rg (it is pure and carries a theorem); candidate 3 with or after P18.3; candidates 1 and 2 together, as one
+design for where the pending output lives, only with the user's word on the two behaviours they change.

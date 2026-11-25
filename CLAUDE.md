@@ -66,7 +66,9 @@ Also:
   the PLAN.md "Parallelism" section of your tasks ("P11.9a to P11.13", or "P11.14 and P11.15")
   for the files several tasks share. Exception (A-29): each of the steps P18.2 to P18.6 of PLAN.md
   Phase 18 is built in its own worktree on its own branch and merged into `main` only if it is
-  faster (Phase 18 rules 4 to 6); P18.1 goes to `main` directly.
+  faster (Phase 18 rules 4 to 6); P18.1 goes to `main` directly. While a step is being built, the
+  markers and PROGRESS.md entries of its tasks are in that worktree (`git worktree list`): read
+  PLAN.md and PROGRESS.md there, and run every command there (PLAN.md P18.2, A-30).
 
 ## Build and test
 

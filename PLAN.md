@@ -21,8 +21,11 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 - **Next task** = the first `[ ]` or `[~]` task, in file order, whose dependencies are all `[x]`.
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
-  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands last; its steps P18.2 to
-  P18.6 carry no status marker and are not tasks until the user has planned them (A-29).
+  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands last; its steps P18.3 to
+  P18.6 carry no status marker and are not tasks until the user has planned them (A-29). P18.2
+  was planned in session 221 (A-30) as P18.2a to P18.2e. They are built on the branch `p18.2`,
+  and until P18.2e their markers are on that branch: once its worktree exists
+  (`git worktree list`), read PLAN.md there to find the step's next task (PLAN.md P18.2).
 - "Done when" always also requires: `lake build` succeeds, `scripts/lint.sh` prints `lint: ok`,
   and no test suite that passed before now fails.
 - `lake test -- NAME` runs the suites whose name starts with NAME (register new suites in
@@ -136,7 +139,7 @@ is about what the pool does), `lazy.rs`.
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
 | 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Session 212 (A-28): the user answered Q-29 yes (`mergeSort` in `matchesCandidate`, PR-19 option A, with a gate on the mean of five runs of every case and the whole before/after table with rg and grep shown to the user; P13.55 runs last) and allowed `matches` in `Glob.ext` and `Glob.suffix` (P13.46, P13.49). Nothing in Phase 13 waits for the user; Q-19 holds back no Phase 13 task. **Session 219: P13.56 done, so Phase 13 is complete** (`GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once). What stays tested, not proved: the regex link `RegexAgrees` (A-25), Two-Way's agreement with the naive search (`hTW`), the C `memchr` against its Lean body, and `hsz`; the `meta` dispatch theorems (P13.14, P13.30, P13.31) are relative to `Hyp`, `HypHalf`, `HypIsMatch` and `HypSlots` (the lazy DFA agrees with the PikeVM when it answers; the PikeVM's answer does not depend on the cache); and two scope limits: `GlobSet.matchesCandidate_spec` holds for paths with a file name (`HasName`; a path ending in `..` has none in Rust's basename and extension strategies), `Core.searchSlots_eq_nofail` for fresh capture arrays (`GoodSlots`; a `Captures` reused by `tryCapturesIterAt`, the `-r`/`--json` iteration, is outside it) | 58 | 21 to 58 |
-| 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2 to P18.6 are steps the user plans one by one before implementation: the sink and printer path, the search entry, two needle items, regex compile (`ByteSet`, the UTF-8 sequences), and a port of Aho-Corasick, last. Each step is built on its own branch and merged only if it makes a target case faster | 1 task and 5 steps not planned yet | not estimated |
+| 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3 to P18.6 are steps the user plans one by one before implementation: the search entry, two needle items, regex compile (`ByteSet`, the UTF-8 sequences), and a port of Aho-Corasick, last. Each step is built on its own branch and merged only if it makes a target case faster | 6 tasks and 4 steps not planned yet | not estimated |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -164,7 +167,8 @@ Session 159 (A-25): P13.17 after P13.2, then P13.18a, P13.18b (Q-26 was answered
 after P13.5; they stand in the file after P13.12b and before P13.13. P13.21 waits for the tasks
 P13.16 writes. Phase 18 (session 220) needs the phases before it only for their code: P18.1 first, then
 the steps in file order, each after the user has planned it (A-29); P18.2 and P18.3 may run side
-by side, and so may P18.4 and P18.5; P18.6 is last.
+by side, and so may P18.4 and P18.5; P18.6 is last. Session 221 (A-30): P18.2 is planned, P18.2a to
+P18.2e in file order on the branch `p18.2`, each needing P18.1 and the task before it.
 
 ---
 
@@ -10356,16 +10360,21 @@ the port is still slow, make it faster, and prove each fast path equal to the co
 PR-20 has the measurements, the candidates and the user's eleven answers; PROGRESS.md session 220
 has the 54-case baseline. This section is what binds a session.
 
-**Only P18.1 is a task a session may take from this file.** P18.2 to P18.6 are *steps* and carry
-no status marker: the user plans each one in a session of its own, before any implementation
-(A-29), and that session replaces the step's brief below by tasks with exact text and "done when"
-lines. A session that finds P18.1 `[x]` and no `[ ]` task after it stops and reports that the
-next step waits for its plan. It does not plan the step and does not start it.
+**The tasks a session may take from this file are P18.1 and, since session 221, P18.2a to
+P18.2e.** P18.3 to P18.6 are *steps* and carry no status marker: the user plans each one in a
+session of its own, before any implementation (A-29), and that session replaces the step's brief
+below by tasks with exact text and "done when" lines, as session 221 did for P18.2 (A-30). A
+session that finds no `[ ]` task (in the worktree's PLAN.md for a step that is being built: see
+P18.2) stops and reports that the next step waits for its plan. It does not plan the step and
+does not start it.
 
 The order is file order (A-29): P18.1 (measurement), P18.2 (the sink and printer path), P18.3
 (the search entry), P18.4 (two needle items), P18.5 (regex compile), P18.6 (Aho-Corasick, last).
 P18.2 and P18.3 touch different trees (`Leangrep/Searcher/` and `Leangrep/Printer/` against
 `Leangrep/RegexAutomata/Hybrid/` and `Meta/`) and may run side by side; so may P18.4 and P18.5.
+(As planned, P18.2 also changes `Leangrep/Core/Search.lean`, and P18.2a marks `callMatcher` and
+`isMatch` of `Searcher/Core.lean` `@[inline]`, the functions P18.3's entry runs through: the plan
+of P18.3 is best measured on the tree with P18.2, whose target cases it shares.)
 Out of this round by the user's word: a semantics for the NFA with the PikeVM proved against it
 (PR-20 candidate 5), which stays the next proof project.
 
@@ -10498,46 +10507,833 @@ insertions below: every one said `ok`, and the grep cells were as shown.
   54-row table with both lines of geometric means; `lake build`, `lake test`,
   `scripts/difftest.sh` and `scripts/lint.sh` pass as before.
 
-### P18.2 The sink and printer path (a step: not planned yet)
+### P18.2 The sink and printer path (a step of five tasks: P18.2a to P18.2e)
 
-Brief for the planning session (PR-20 candidate 2). Not a task.
+Planned in session 221 from session 220's brief (PR-20 candidate 2; DECISIONS.md A-30 has the
+request and the readings). The measurements came first: a detached worktree at `c94091c` with
+P18.1's two insertions in `scripts/bench.sh`, each variant built by `lake build leangrep` and timed
+by `scripts/bench.sh -n 5 -t 300`, every row `ok`. PROGRESS.md session 221 has the runs. The files
+are kept in `/home/semar/.cache/leangrep-baselines/phase18-p18.2/` (`plan/` the text below as files
+and patches, `runs/` the outputs, `bin/` the binaries): evidence, not a dependency. The tasks need
+only this file.
 
-- **What.** The cost of one sunk line: about 1 µs in the port, 35 to 180 ns in rg.
-- **Code.** `Searcher.Core.sinkMatched`, `callSink`, `countLines`, `sinkBreakContext`,
-  `matchByLineFastInvert` (`Leangrep/Searcher/Core.lean`); `StandardSink.matched`,
-  `StandardSink.withWriter`, `StandardImpl.writePrelude`, `PreludeWriter.writeLineNumber`,
-  `CounterWriter.write` (`Leangrep/Printer/`); `SummarySink.matched`; `JSON`'s sink;
-  `SearchWorker.DrainSink.step` and its `Sink` instance (`Leangrep/Core/Search.lean`, I/O side).
-  `Core` is a structure of 15 fields in `StateT (Core M Cache S) (ExceptT SinkError m)`;
-  `callSink` takes it apart and builds it again around every sink call, and `sinkMatched` reads
-  the state three times and writes it twice for one line (read in session 220, not measured
-  apart: which of these allocate is the planning session's first measurement).
-- **Evidence** (session 220, binary sha256 `2ffda6f0…`, `scripts/bench.sh -P 5`): `one_invert`,
-  4,009 samples: `sinkMatched` 88.7% inclusive, `StandardSink.matched` 49.9%, `withWriter` 43.6%,
-  `writePrelude` 23.2%, `DrainSink.step` 17.5%; flat, `lean_alloc_small_object_core` 12.7%,
-  `mi_free` 11.2%, `lean_dec_ref_cold` 8.3%, `mi_malloc` 3.2% (a `perf` run of `out_invert_8m`
-  gave the same three at 13.2%, 11.7% and 9.0%). `one_every_line`, 3,601 samples: `sinkMatched`
-  32.5% inclusive. `one_dense_captures`, 807 samples: `StandardSink.matched` 79.9% inclusive.
-  These shares are upper bounds on what the step can gain, and a hypothesis until a prototype
-  is timed.
-- **Target cases.** `one_invert` (11.0x), `out_invert_2m`, `out_invert_8m` (11.5x),
-  `json_invert_2m`, `json_invert_8m`, `one_count_invert_dense` (14x), `one_count_matches_dense`
-  (31x), `one_only_matching_dense` (17x), `one_dense_captures` (16.2x), `one_count_dense` (10x),
-  `one_every_line` (its sink half), `ml_dense_1m`, `ml_dense_4m` (in part: 21% of `ml_dense_4m`
-  is `TwoWay.findLarge`).
-- **Theorem** (rule 1). For each rewritten function, new equals old, on the concrete sinks. A
-  stronger form to weigh: a byte-level statement of what `StandardSink.matched` appends for one
-  line in a named configuration, with the fast path proved equal to it.
-- **Prerequisites.** None on totality: `Leangrep/Printer/` has no `partial def`,
-  `Leangrep/Searcher/` has one (`LineBuffer.replaceBytesFrom`, not on this path). No theorem of
-  `LeangrepProofs` names these functions today (`LeangrepProofs/Searcher/Lines.lean` is about
-  `Lines`, which they call).
-- **Rust.** The functions keep Rust's names and order; what changes is how the state is held.
-  Any departure is logged (CLAUDE.md rule 5).
-- **History.** PR-14 candidate 6 and its "Without theorems" list; Phase 13 declined it as
-  engineering. A-29 takes it up under rule 1. Chunk independence is false in general (D-005,
-  P10R.3): a statement about a run of lines is per buffer and carries the binary and
-  `maxMatches` checks.
+**What the measurements found.**
+
+1. **A call the compiler does not inline costs three allocations.** `CoreM` is
+   `StateT (Core M Cache S) (ExceptT SinkError m)`. A function in it returns its result and the
+   core as a pair inside an `Except.ok` inside the monad's own result: in `IO` that is three
+   objects allocated and freed for each call (read in the generated C of `incrementCount`). One
+   sunk line made eight such calls in the searcher (`incrementCount`, `binaryStop`,
+   `sinkBreakContext`, `countLines`, `callSink`, `sinkMatched`, `LineStep.next`, `nextMatch`) and
+   about fifteen in the standard printer, whose `W` is `StateT CounterWriter (Except String)`
+   (`write`, `writeSpec`, and each `PreludeWriter` method). Counted with a breakpoint on
+   `lean_alloc_small_object_core` (gdb, the first 200,000 bytes of `one.txt`, the 50,280
+   allocations of a run with no match subtracted): 52 for a printed `-n -v` line, 43 for a line
+   that matches `-c e`, 35 for a match of `--count-matches e`.
+2. **The search does not know its sink.** `SearchWorker.search` passes `searchWith` a `fun` that
+   is polymorphic in the sink (`{S : Type} → [Sink S IO] → S → ...`). The compiler compiles that
+   `fun` once, for a sink it does not know, so every sink event is a call through a closure of
+   the instance (`lean_apply_4` in the profiles) and no part of a sink can be inlined into the
+   search loop. `@[inline]` or `@[specialize]` on `searchWith` alone changes nothing (built and
+   timed: the same times); a definition with `@[specialize]` in place of the `fun` does (P18.2b).
+3. **`trimLineTerminator` copies the buffer to read one byte.** It tests
+   `lineterm.isSuffix (buf.extract line.start line.end)`, and `findIterAtInContext` and
+   `Replacer.replaceAll` call it with the range `0..range.end`: for every line whose matches are
+   looked at (`--count-matches`, `-c -o`, `--json`, `-r`, colour) the buffer from its start to
+   the line's end is copied, 32 KiB on average with the 64 KiB buffer, to compare its last byte
+   (PROGRESS.md "Sub-slice copies" named it in session 129).
+
+**What the step does.** P18.2a, P18.2b and P18.2c add compiler attributes (`@[inline]`,
+`@[specialize]`); P18.2b also adds the two definitions of finding 2. P18.2d replaces the test of
+finding 3 by one that reads the byte in place. P18.2e is the step's table and the merge. Best of
+five, ms, session 221 (two passes of each binary, the better one; `uptime` load 1.2 to 1.6):
+
+| case | rg | `main` | after a | after b | after c | after d | a | b | c | d | the step | after d ÷ rg |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| tree_literal | 13 | 40 | 40 | 38 | 39 | 38 | +0.0% | -5.0% | +2.6% | -2.6% | -5.0% | 2.9x |
+| tree_literal_pipe | 13 | 39 | 39 | 37 | 37 | 37 | +0.0% | -5.1% | +0.0% | +0.0% | -5.1% | 2.8x |
+| tree_literal_casei | 14 | 48 | 48 | 47 | 47 | 47 | +0.0% | -2.1% | +0.0% | +0.0% | -2.1% | 3.4x |
+| one_literal | 6 | 10 | 10 | 10 | 10 | 10 | +0.0% | +0.0% | +0.0% | +0.0% | +0.0% | 1.7x |
+| one_literal_casei | 6 | 20 | 19 | 19 | 19 | 19 | -5.0% | +0.0% | +0.0% | +0.0% | -5.0% | 3.2x |
+| one_literal_word | 6 | 16 | 15 | 16 | 16 | 16 | -6.2% | +6.7% | +0.0% | +0.0% | +0.0% | 2.7x |
+| one_dense | 8 | 33 | 30 | 29 | 28 | 28 | -9.1% | -3.3% | -3.4% | +0.0% | -15.2% | 3.5x |
+| one_invert | 73 | 804 | 648 | 570 | 453 | 444 | -19.4% | -12.0% | -20.5% | -2.0% | -44.8% | 6.1x |
+| one_every_line | 30 | 695 | 539 | 486 | 488 | 495 | -22.4% | -9.8% | +0.4% | +1.4% | -28.8% | 16.5x |
+| one_only_matching | 11 | 48 | 48 | 41 | 41 | 39 | +0.0% | -14.6% | +0.0% | -4.9% | -18.8% | 3.5x |
+| one_multiline | 11 | 21 | 21 | 20 | 21 | 20 | +0.0% | -4.8% | +5.0% | -4.8% | -4.8% | 1.8x |
+| ml_dense_1m | 7 | 74 | 72 | 32 | 32 | 32 | -2.7% | -55.6% | +0.0% | +0.0% | -56.8% | 4.6x |
+| ml_dense_4m | 14 | 276 | 262 | 104 | 106 | 103 | -5.1% | -60.3% | +1.9% | -2.8% | -62.7% | 7.4x |
+| out_invert_2m | 11 | 68 | 58 | 53 | 42 | 42 | -14.7% | -8.6% | -20.8% | +0.0% | -38.2% | 3.8x |
+| out_invert_8m | 49 | 582 | 477 | 431 | 319 | 315 | -18.0% | -9.6% | -26.0% | -1.3% | -45.9% | 6.4x |
+| json_invert_2m | 51 | 211 | 197 | 165 | 164 | 137 | -6.6% | -16.2% | -0.6% | -16.5% | -35.1% | 2.7x |
+| json_invert_8m | 438 | 1998 | 1859 | 1524 | 1526 | 1266 | -7.0% | -18.0% | +0.1% | -17.0% | -36.6% | 2.9x |
+| one_only_matching_count | 10 | 19 | 18 | 18 | 18 | 18 | -5.3% | +0.0% | +0.0% | +0.0% | -5.3% | 1.8x |
+| one_dense_captures | 9 | 160 | 151 | 118 | 114 | 105 | -5.6% | -21.9% | -3.4% | -7.9% | -34.4% | 11.7x |
+| one_count_dense | 12 | 127 | 89 | 77 | 79 | 80 | -29.9% | -13.5% | +2.6% | +1.3% | -37.0% | 6.7x |
+| one_count_matches_dense | 28 | 888 | 845 | 442 | 444 | 357 | -4.8% | -47.7% | +0.5% | -19.6% | -59.8% | 12.8x |
+| one_only_matching_dense | 61 | 1094 | 1045 | 764 | 769 | 693 | -4.5% | -26.9% | +0.7% | -9.9% | -36.7% | 11.4x |
+| one_count_invert_dense | 16 | 256 | 171 | 143 | 142 | 143 | -33.2% | -16.4% | -0.7% | +0.7% | -44.1% | 8.9x |
+
+The columns a to d are each task against the binary before it; "the step" is `main` against the
+last. Small allocations for one printed `-n -v` line, one line that matches `-c e` and one match
+of `--count-matches e` (counted as in finding 1): 52.0, 42.9 and 35.2 on `main`; 39.0, 26.9 and
+30.8 after P18.2a; 38.0, 28.9 and 22.1 after P18.2b; 24.0, 28.9 and 22.1 after P18.2c and after
+P18.2d. All 54 cases, `main` against the binary after P18.2d, means of five (`-g -n 5`, the table
+of rule 6; PROGRESS.md session 221 has it): after ÷ before 0.850 on the geometric mean (0.876
+over the first 47 cases), after ÷ rg 3.48x (3.15x over the first 47; 4.11x and 3.61x before), no
+case more than 8% slower.
+
+**Rule 1 in this step** (the reading of A-30; the user has not confirmed it in so many words,
+DECISIONS.md Q-30). An attribute changes no definition: the term Lean's kernel holds for
+`sinkMatched` is the same with and without `@[inline]`, only the compiled code differs. So
+P18.2a and P18.2c rewrite and replace nothing, rule 1 asks no theorem of them, and their guard is
+that `LeangrepProofs` still compiles (`LineStep.next_spec` is about a definition P18.2a marks)
+and that the four commands pass. P18.2b adds two definitions: each ships with the theorem that it
+is the `fun` it replaces (an equation between `IO` actions, proved by `rfl`). P18.2d rewrites
+`trimLineTerminator`: it ships with `isSuffixRange_eq` and `trimLineTerminator_eq`.
+
+**What the step leaves out, with the measurement** (DECISIONS.md PR-21 has these as a proposal;
+nothing here waits for it).
+- *The stdout block buffer.* `Cli.blockBuf` is an `IO.Ref` made by `initialize`. Such a
+  reference is a persistent object, so the runtime marks every value stored in it as shared
+  between threads (`lean_mark_mt` in the profiles), and such a value is never updated in place:
+  `blockBuf.modify (· ++ buf)` copies the pending block, up to 8 KiB, on every write. With every
+  write handed to libc's buffer instead (a measurement, not a design): `one_invert` 481 to 449 ms
+  (-6.7%), `out_invert_8m` 349 to 322 (-7.7%), on a build with the printer's attributes. That
+  is under rule 4's 8%; it is I/O, where no theorem can be stated; and it moves the write at
+  which an error surfaces.
+- *`DrainSink` drains after every event.* With the printer's attributes (session 221's variant
+  c1, P18.2c's binary but for five attributes), `DrainSink.step` is 26.0% inclusive of
+  `one_invert` (1,429 samples, 3 runs), `StandardStream.write` 18.0%. Draining less often changes
+  when output reaches stdout and what a failed search has written.
+- *The haystack copy of `findIterAtInContext`* (`bytes.extract 0 m.end`, the second copy of
+  finding 3). Rust slices `&bytes[..range.end]` so that look-ahead cannot see the terminator; a
+  search without the copy needs an end bound in `Input` beside `haystackStart`, which changes
+  `Matcher`'s `Api`.
+- *A byte-level fast path for `StandardSink.matched`* (the "stronger form" of session 220's
+  brief). After P18.2c a printed line still makes 24 small allocations (the `SinkMatch`, the
+  `Sunk` and its copy of the line, the `StandardImpl`, the `PreludeWriter`, the decimal string
+  and its bytes, the results of `matched`, `withWriter` and `DrainSink.step`). Not prototyped.
+
+**The step's worktree and where its records go** (rule 5). Do this once, in the session that
+takes P18.2a, with `main` clean and P18.1 `[x]`. Every line is run from the main checkout (the
+repository root) and names the worktree by its path; none depends on a `cd` before it (the block
+ran as printed in session 221, with a scratch path and `--detach` in place of `-b p18.2`):
+```
+git worktree add -b p18.2 ../leangrep-p18.2 main
+ln -s "$PWD/reference" ../leangrep-p18.2/reference
+cp -a .lake ../leangrep-p18.2/.lake
+mkdir -p ../leangrep-p18.2/.lake/p18.2
+(cd ../leangrep-p18.2 && lake build && sha256sum .lake/build/bin/leangrep)
+(cd ../leangrep-p18.2 && cp .lake/build/bin/leangrep .lake/p18.2/base && git status --porcelain)
+```
+`lake build` there rebuilds nothing, the sha256 is the one of `main`'s binary (PROGRESS.md, the
+session of P18.1; `2ffda6f051baf479...` if no port change came between), and `git status` prints
+nothing (`reference` and `.lake` are ignored). `.lake/p18.2/` is not tracked and is not a session
+scratchpad: it keeps the base binary and the gate outputs from one session of the step to the
+next.
+- **Every command of P18.2a to P18.2d runs in the worktree: write it as
+  `cd ../leangrep-p18.2 && COMMAND`, in one call.** A shell that starts each call in the main
+  checkout (an agent's does) runs a bare `lake test` on `main`, where it passes on the unchanged
+  tree and proves nothing. The paths the tasks print (`.lake/p18.2/...`, `Leangrep/...`,
+  `scripts/bench.sh`) are relative to the worktree. Edit the files of
+  `../leangrep-p18.2/`, never those of the main checkout: before each of the four commands,
+  `cd ../leangrep-p18.2 && git status --porcelain` lists the task's files, and
+  `git status --porcelain` in the main checkout lists none.
+- **Every commit of those tasks goes to the worktree's branch `p18.2`**: the port change, the
+  `[x]` in PLAN.md, the PROGRESS.md entry (numbered as the next session in the worktree),
+  PORT_MAP.md. Nothing of them goes to `main` before P18.2e. Do not push.
+- **A session that looks for the step's next task reads PLAN.md in the worktree**
+  (`git worktree list` shows `../leangrep-p18.2` once it exists): on `main` the markers of
+  P18.2a to P18.2d stay `[ ]` until P18.2e.
+- The tasks run in file order, each on the binary of the one before. P18.2a to P18.2d each need
+  P18.1 (the gate runs its cases) and the task before.
+
+**The gate of a task of this step** (rules 3 and 4; `X` is the task's letter; in the worktree, as
+every command of the task). Before the first edit of the task:
+`cp .lake/build/bin/leangrep .lake/p18.2/before-X` (for P18.2a that is a copy of
+`.lake/p18.2/base`: check with `sha256sum`). After the edit and the four commands, on a quiet
+machine (`uptime` first, load under 2), one after the other:
+```
+LEANGREP=.lake/p18.2/before-X scripts/bench.sh -n 5 -t 300 > .lake/p18.2/gate-X-base.txt
+scripts/bench.sh -n 5 -t 300 > .lake/p18.2/gate-X-new.txt
+awk -f .lake/p18.2/best.awk .lake/p18.2/gate-X-base.txt .lake/p18.2/gate-X-new.txt
+```
+Both runs must exit 0. `best.awk` is the file below; write it once, to `.lake/p18.2/best.awk`
+(it ran as printed in session 221). It prints one line for each of the 54 cases, and each must
+end `ok ok` (before the mark, if it has one):
+```
+# best.awk: the best of each case's runs in two outputs of scripts/bench.sh (base, then new).
+# usage: awk -f best.awk BASE.txt NEW.txt
+FNR == 1 { f++ }
+/^[a-z_0-9]+ +[0-9.]+ +[0-9.]+ / { c = $1; out[f, c] = $7 }
+/^    ms: rg / {
+  split($0, a, "leangrep "); n = split(a[2], r, ","); b = 1e9
+  for (i = 1; i <= n; i++) if (r[i] + 0 < b) b = r[i] + 0
+  best[f, c] = b
+  if (f == 1) order[++k] = c
+}
+END {
+  printf "%-26s %6s %6s %8s  %s\n", "case", "base", "new", "change", "output"
+  for (i = 1; i <= k; i++) {
+    c = order[i]; d = (best[2, c] - best[1, c]) * 100 / best[1, c]
+    printf "%-26s %6d %6d %+7.1f%%  %s %s%s\n", c, best[1, c], best[2, c], d, out[1, c], out[2, c], (d > 8 ? "  SLOWER" : (d < -8 ? "  faster" : ""))
+  }
+}
+```
+It marks a case `SLOWER` above +8% and `faster` below -8%.
+- **No case `SLOWER`** (rule 3). The times are whole milliseconds, so a case under 13 ms moves by
+  8% with one millisecond: `one_literal` printed 10 and 11 for binaries whose medians of 60 runs
+  were 12.38 and 12.35 ms in session 221. For a `SLOWER` line, run the three paired batches of
+  Phase 13's rule 7 on that case before deciding (a bash script file with an array for the
+  order: this machine's interactive shell is zsh, which does not split `$order`).
+- **At least one of the task's target cases `faster`** (rule 4). If none is, the task is undone
+  and its two tables go in PROGRESS.md with the word "dropped"; the tasks after it still run,
+  each on the binary before it. To undo, keep the change as a patch and apply it backwards
+  (this machine's hook refuses `git checkout` of changed files):
+  `git diff > .lake/p18.2/dropped-X.patch && git apply -R .lake/p18.2/dropped-X.patch`, then
+  remove the task's new files, if it made any, and `lake build`.
+- **What session 221 ran and what it derived.** Each task's table below has the 23 cases that
+  session timed for it; the other 31 were timed only for the whole step (the 54-case table of
+  PROGRESS.md session 221: none more than 8% slower on the mean). The four commands ran on the
+  tree after P18.2d only: the job counts and test totals printed for P18.2a to P18.2c are derived
+  from that run (a proof module is one job more; P18.2d's check is four passes more).
+- **Scaling** (a theorem does not see a copy that should not be there): in the new run,
+  `out_invert_8m` is under 10 times `out_invert_2m` (it prints 10.3 times the lines; 7.5 times in
+  session 221) and `ml_dense_4m` under 5 times `ml_dense_1m` (3.2 times in session 221).
+- Record in PROGRESS.md: both tables as `best.awk` printed them, the `uptime` before each run,
+  both sha256.
+
+### P18.2a `[ ]` The search loop's small helpers are inlined (attributes only)
+- Depends on: P18.1. First do "The step's worktree" above.
+- Files: `Leangrep/Searcher/Core.lean`, `Leangrep/Searcher/Lines.lean`,
+  `Leangrep/Searcher/Glue.lean`. No file under `LeangrepProofs/` or `Tests/` changes; no theorem
+  (rule 1 in this step).
+- The change: 19 new lines, each holding exactly `@[inline]`, each directly above one of the
+  lines below. Every line below starts in column 0 and occurs once in its file as printed
+  (`/usr/bin/grep -c -x -F -- 'LINE' FILE` prints 1 for each: run it before editing). Where the
+  definition has a doc comment, the new line stands between the comment and the definition. Do
+  not change the lines themselves.
+
+  `Leangrep/Searcher/Core.lean` (14):
+  ```lean
+  def config (self : Core M Cache S) : Config := self.searcher.config
+  def hasExceededMatchLimit (self : Core M Cache S) : Bool :=
+  private def callSink (f : S → Searcher → m (Except SinkError (α × S))) : CoreM M Cache S m α :=
+  private def callMatcher (f : M → Cache → Cache × Except MErr α) : CoreM M Cache S m α :=
+  def setPos (pos : Nat) : CoreM M Cache S m Unit := modify ({ · with pos })
+  def incrementCount : CoreM M Cache S m Unit := modify fun c => { c with count := c.count + 1 }
+  private def isMatch (line : ByteArray) : CoreM M Cache S m Bool := do
+  private def shortestMatch (slice : ByteArray) : CoreM M Cache S m (Option Nat) := do
+  def find (slice : ByteArray) (start : Nat) : CoreM M Cache S m (Option Match) := do
+  private def countLines (buf : ByteArray) (upto : Nat) : CoreM M Cache S m Unit := modify fun c =>
+  private def binaryStop (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
+  private def sinkBreakContext (startOfLine : Nat) : CoreM M Cache S m Bool := do
+  private def sinkMatched (buf : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
+  private def sinkContext (buf : ByteArray) (range : Match) (kind : SinkContextKind) :
+  ```
+  `Leangrep/Searcher/Lines.lean` (2):
+  ```lean
+  def next (self : LineStep) (bytes : ByteArray) : Option ((Nat × Nat) × LineStep) :=
+  def nextMatch (self : LineStep) (bytes : ByteArray) : Option (Matcher.Match × LineStep) :=
+  ```
+  `Leangrep/Searcher/Glue.lean` (3, all in `namespace MultiLine`):
+  ```lean
+  private def sinkMatched (slice : ByteArray) (range : Match) : CoreM M Cache S m Bool := do
+  private def find (slice : ByteArray) : CoreM M Cache S m (Option Match) := do
+  private def advance (slice : ByteArray) (range : Match) : CoreM M Cache S m Unit := do
+  ```
+  So `callSink`, for one, becomes:
+  ```lean
+  /-- Call a sink method and keep the sink's new value. The core is taken apart first, so that
+  nothing else holds the sink while the method runs: a printer's sink would otherwise copy all of
+  its output on every call. -/
+  @[inline]
+  private def callSink (f : S → Searcher → m (Except SinkError (α × S))) : CoreM M Cache S m α :=
+  ```
+- The module header (CLAUDE.md rule 5; a comment). In `Leangrep/Searcher/Core.lean`, add this
+  bullet as the last of "Deliberate differences from Rust:", directly above the header's closing
+  `-/`:
+  ```
+  - `@[inline]` (P18.2a) on the small functions of one line's path: `config`,
+    `hasExceededMatchLimit`, `callSink`, `callMatcher`, `setPos`, `incrementCount`, `isMatch`,
+    `shortestMatch`, `find`, `countLines`, `binaryStop`, `sinkBreakContext`, `sinkMatched`,
+    `sinkContext`. A function in `CoreM` that is called, not inlined, returns its result and the
+    core as a pair in an `Except` in the monad's result: three objects for each call, eight calls
+    for each sunk line. Inlined, the compiler removes them. No definition changes.
+  ```
+- Check the edit: `/usr/bin/grep -c -x '@\[inline\]' Leangrep/Searcher/Core.lean` prints 14,
+  the same for `Leangrep/Searcher/Lines.lean` 2 and for `Leangrep/Searcher/Glue.lean` 3 (each
+  prints 0 before); `git diff --stat` lists the three files with 19 + 6 insertions and no
+  deletion.
+- The four commands. Expected: `lake build` "Build completed successfully (439 jobs)" (every
+  proof compiles: `LineStep.next_spec` is about a definition this task marks); `lake test` 74
+  summary lines that sum to 732,433 passed, 0 failed, 25,968 skipped, as before the task;
+  `scripts/difftest.sh`
+  `difftest-selftest: 26 passed, 0 failed` and `difftest: 2838 passed, 0 failed`;
+  `scripts/lint.sh` `lint: ok`.
+- The gate (the step's gate, `X` = `a`). Target cases: `one_invert`, `out_invert_2m`,
+  `out_invert_8m`, `one_count_dense`, `one_count_invert_dense`, `one_every_line`. Session 221 saw
+  (best of five, ms, the better of two passes; base sha256 `2ffda6f051baf479`, new
+  `fe12ef1984f5a1dd`. The build is reproducible on this machine: session 221 built each task twice
+  and got the same binary. So a binary with another sha256 than the one a task's gate prints was
+  built from another text or toolchain: compare `git diff` with the task before running the
+  gate):
+
+  | case | base | new | change |
+  |---|---:|---:|---:|
+  | tree_literal | 40 | 40 | +0.0% |
+  | tree_literal_pipe | 39 | 39 | +0.0% |
+  | tree_literal_casei | 48 | 48 | +0.0% |
+  | one_literal | 10 | 10 | +0.0% |
+  | one_literal_casei | 20 | 19 | -5.0% |
+  | one_literal_word | 16 | 15 | -6.2% |
+  | one_dense | 33 | 30 | -9.1% |
+  | one_invert | 804 | 648 | -19.4% |
+  | one_every_line | 695 | 539 | -22.4% |
+  | one_only_matching | 48 | 48 | +0.0% |
+  | one_multiline | 21 | 21 | +0.0% |
+  | ml_dense_1m | 74 | 72 | -2.7% |
+  | ml_dense_4m | 276 | 262 | -5.1% |
+  | out_invert_2m | 68 | 58 | -14.7% |
+  | out_invert_8m | 582 | 477 | -18.0% |
+  | json_invert_2m | 211 | 197 | -6.6% |
+  | json_invert_8m | 1998 | 1859 | -7.0% |
+  | one_only_matching_count | 19 | 18 | -5.3% |
+  | one_dense_captures | 160 | 151 | -5.6% |
+  | one_count_dense | 127 | 89 | -29.9% |
+  | one_count_matches_dense | 888 | 845 | -4.8% |
+  | one_only_matching_dense | 1094 | 1045 | -4.5% |
+  | one_count_invert_dense | 256 | 171 | -33.2% |
+
+  If none of the six is `faster`, stop and report with both tables: either the machine is
+  loaded or the build is not the one measured (check the three counts above).
+- Done when: the three counts are 14, 2 and 3; the four commands pass with the numbers above;
+  the gate holds (no case `SLOWER`, a target case `faster`, the two scaling ratios); the header
+  bullet is in `Core.lean`; PROGRESS.md (on the branch) has both gate tables. PORT_MAP.md: add
+  `P18.2a` to the task column of the `searcher/core.rs`, `lines.rs` and `searcher/glue.rs` rows.
+
+### P18.2b `[ ]` The search is compiled once for each printer's sink (two definitions, two theorems)
+- Depends on: P18.2a.
+- Files: `Leangrep/Core/Search.lean`; new `LeangrepProofs/Core/Search.lean`; `LeangrepProofs.lean`
+  (one import). `Tests/` does not change: `Tests/SearchWorker.lean` and
+  `Tests/SearchWorkerLazy.lean` call `searchWith` with closures of their own, and `searchWith`
+  keeps its type and its body.
+- Why two definitions and not an attribute (finding 2; the explanation is session 221's reading
+  of the generated C and of four builds, not of the compiler's sources). The compiler specialises
+  a function for a class instance when it sees the function applied to that instance. `search` applies
+  `searchWith` to a `fun {S} [Sink S IO] sink cache lineBuffer => ...`; the compiler lifts that
+  `fun` out and compiles its body for an unknown `S`, once, before `searchWith`'s three branches
+  could name the sink. A definition with `@[specialize]` is kept generic instead, and with
+  `searchWith` inlined into `search` each branch applies it to its own sink: three copies of the
+  whole search (six with stdin), in which `Sink.matched` is a direct call. Session 221 built three
+  other forms that left the times unchanged: `@[inline]` on `searchWith`, `@[specialize]` on it,
+  and `@[inline]` on it with a `@[specialize]` helper around its call of `run`.
+- Step 1, the two definitions. In `Leangrep/Core/Search.lean`, inside `namespace SearchWorker`,
+  directly above the line ``/-- Rust's `{:?}` of the searcher's `BinaryDetection`: `BinaryDetection(Convert(0))`. -/``,
+  insert (they compiled as printed):
+  ```lean
+  /-- The search of a file, in the shape `searchWith` runs it. A definition of its own, and
+  `@[specialize]`, so that its body stays generic in the sink until `search` (with `searchWith`
+  inlined into it) names the printer's sink: the compiler then makes one copy of the whole search
+  for each of the three sinks, and a sink event is a direct call (PLAN.md P18.2b). A `fun` at the
+  call is compiled once, for an unknown sink. -/
+  @[specialize] def searchPathOn (searcher : Searcher) (matcher : PatternMatcher) (path : String)
+      {S : Type} [Searcher.Sink S IO] (sink : S) (cache : PatternCache)
+      (lineBuffer : Searcher.LineBuffer) :
+      IO (Except Searcher.SinkError (S × Searcher.LineBuffer × PatternCache)) :=
+    searcher.searchPath matcher cache path sink lineBuffer
+
+  /-- The search of stdin, in the shape `searchWith` runs it (see `searchPathOn`). -/
+  @[specialize] def searchStdinOn (searcher : Searcher) (matcher : PatternMatcher)
+      {S : Type} [Searcher.Sink S IO] (sink : S) (cache : PatternCache)
+      (lineBuffer : Searcher.LineBuffer) :
+      IO (Except Searcher.SinkError (S × Searcher.LineBuffer × PatternCache)) :=
+    searcher.searchReaderWith matcher cache Searcher.Stdin.mk sink lineBuffer
+  ```
+  `lake build` passes, and the binary does what it did: nothing calls them yet.
+- Step 2, the theorems. New file `LeangrepProofs/Core/Search.lean`, whole (it compiled as
+  printed, guards included); in `LeangrepProofs.lean` add the line
+  `import LeangrepProofs.Core.Search` directly below `import LeangrepProofs.BitMask`. **No
+  run-first check goes with them** (Phase 13's rule 3 and TESTING.md section 7 ask one of every
+  proved statement): each is an equation between two `IO` actions that holds by unfolding a
+  definition, and running both sides would compare two runs of the same search. Do not add one
+  (A-30):
+  ```lean
+  import Leangrep.Core.Search
+
+  /-!
+  # Proofs about `Leangrep/Core/Search.lean` (PLAN.md P18.2b)
+
+  `SearchWorker.search` hands `searchWith` the search to run. It used to hand it a `fun`; it now
+  hands it `searchPathOn` or `searchStdinOn`, two definitions that exist so that the compiler makes
+  a copy of the search for each printer's sink. The two theorems say that each is the `fun` it
+  replaced: an equation between `IO` actions, true by unfolding the definition.
+
+  Main theorems: `searchPathOn_eq`, `searchStdinOn_eq`.
+  -/
+  namespace Leangrep.Core.SearchWorker
+
+  /-- `searchPathOn` is the search of a file that `search` used to write as a `fun`. -/
+  theorem searchPathOn_eq (searcher : Searcher) (matcher : PatternMatcher) (path : String)
+      {S : Type} [Searcher.Sink S IO] (sink : S) (cache : PatternCache)
+      (lineBuffer : Searcher.LineBuffer) :
+      searchPathOn searcher matcher path sink cache lineBuffer =
+        searcher.searchPath matcher cache path sink lineBuffer := rfl
+
+  /-- info: 'Leangrep.Core.SearchWorker.searchPathOn_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms searchPathOn_eq
+
+  /-- `searchStdinOn` is the search of stdin that `search` used to write as a `fun`. -/
+  theorem searchStdinOn_eq (searcher : Searcher) (matcher : PatternMatcher)
+      {S : Type} [Searcher.Sink S IO] (sink : S) (cache : PatternCache)
+      (lineBuffer : Searcher.LineBuffer) :
+      searchStdinOn searcher matcher sink cache lineBuffer =
+        searcher.searchReaderWith matcher cache Searcher.Stdin.mk sink lineBuffer := rfl
+
+  /-- info: 'Leangrep.Core.SearchWorker.searchStdinOn_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms searchStdinOn_eq
+
+  end Leangrep.Core.SearchWorker
+  ```
+- Step 3, use them. In `SearchWorker.search`, replace these five lines
+  ```lean
+        self.searchWith path fun sink cache lineBuffer =>
+          searcher.searchReaderWith matcher cache Searcher.Stdin.mk sink lineBuffer
+      else
+        self.searchWith path fun sink cache lineBuffer =>
+          searcher.searchPath matcher cache path sink lineBuffer
+  ```
+  by these three (the indentation of the lines they replace):
+  ```lean
+        self.searchWith path (searchStdinOn searcher matcher)
+      else
+        self.searchWith path (searchPathOn searcher matcher path)
+  ```
+  and put a new line holding exactly `@[inline]` directly above each of these two lines (below
+  the doc comment of each):
+  ```lean
+  private def step {S : Type} (take : S → ByteArray × S) (write : ByteArray → IO Unit)
+  def searchWith (self : SearchWorker) (path : String)
+  ```
+- The module header (a comment). In `Leangrep/Core/Search.lean`, add this bullet as the last of
+  "Deliberate differences from the Rust:", directly above the header's closing `-/`:
+  ```
+  - One copy of the search for each printer's sink (P18.2b): `search` hands `searchWith` the
+    definitions `searchPathOn` and `searchStdinOn`, not a `fun`, and `searchWith` and
+    `DrainSink.step` are `@[inline]`. The compiler then specialises the searcher for the standard,
+    the summary and the JSON sink, and a sink event is a direct call, not a call through the
+    `Sink` instance's closure. `LeangrepProofs/Core/Search.lean` proves each definition equal to
+    the `fun` it replaced.
+  ```
+- Check that the compiler did it (the time alone could come from elsewhere):
+  `/usr/bin/grep -c 'Printer_SummarySink_matched___at_' .lake/build/ir/Leangrep/Core/Search.c`
+  prints 0 before the task and a number above 0 after step 3 (63 in session 221):
+  the generated C of `search` then holds its own copies of the summary sink's `matched`.
+  If it still prints 0, the specialisation did not happen: check that both `@[specialize]` and
+  the `@[inline]` on `searchWith` are there, and stop if they are.
+- The four commands. Expected: `lake build` "Build completed successfully (440 jobs)" (one more
+  job, the new module); `lake test` as in P18.2a (`search-worker: 1398 passed, 0 failed, 0
+  skipped` is the suite that calls `searchWith`); `scripts/difftest.sh` and `scripts/lint.sh` as
+  in P18.2a.
+- The gate (`X` = `b`). Target cases: `ml_dense_1m`, `ml_dense_4m`, `one_count_matches_dense`,
+  `one_only_matching_dense`, `one_dense_captures`, `json_invert_2m`, `json_invert_8m`,
+  `one_count_dense`, `one_count_invert_dense`. Session 221 saw (base `fe12ef1984f5a1dd`, new
+  `9736f98f67a6f4b8`):
+
+  | case | base | new | change |
+  |---|---:|---:|---:|
+  | tree_literal | 40 | 38 | -5.0% |
+  | tree_literal_pipe | 39 | 37 | -5.1% |
+  | tree_literal_casei | 48 | 47 | -2.1% |
+  | one_literal | 10 | 10 | +0.0% |
+  | one_literal_casei | 19 | 19 | +0.0% |
+  | one_literal_word | 15 | 16 | +6.7% |
+  | one_dense | 30 | 29 | -3.3% |
+  | one_invert | 648 | 570 | -12.0% |
+  | one_every_line | 539 | 486 | -9.8% |
+  | one_only_matching | 48 | 41 | -14.6% |
+  | one_multiline | 21 | 20 | -4.8% |
+  | ml_dense_1m | 72 | 32 | -55.6% |
+  | ml_dense_4m | 262 | 104 | -60.3% |
+  | out_invert_2m | 58 | 53 | -8.6% |
+  | out_invert_8m | 477 | 431 | -9.6% |
+  | json_invert_2m | 197 | 165 | -16.2% |
+  | json_invert_8m | 1859 | 1524 | -18.0% |
+  | one_only_matching_count | 18 | 18 | +0.0% |
+  | one_dense_captures | 151 | 118 | -21.9% |
+  | one_count_dense | 89 | 77 | -13.5% |
+  | one_count_matches_dense | 845 | 442 | -47.7% |
+  | one_only_matching_dense | 1045 | 764 | -26.9% |
+  | one_count_invert_dense | 171 | 143 | -16.4% |
+
+  The binary grows by 433,848 bytes (six copies of the search: three sinks, a file or stdin);
+  the short cases did not move (`one_literal` and `start_literal`: medians of 60 runs within
+  0.1 ms of the base).
+- Done when: `searchPathOn_eq` and `searchStdinOn_eq` are proved as printed, each with its
+  guard; `search` calls `searchWith` with the two definitions; the `grep -c` above prints more
+  than 0; the four commands pass; the gate holds; the header bullet is there; PROGRESS.md has
+  both gate tables. PORT_MAP.md: add `P18.2b` to the task column of the `search.rs` row
+  (`Leangrep/Core/Search.lean`) and to its notes "`search` passes `searchPathOn`/`searchStdinOn`,
+  so the search is specialised for each sink (P18.2b)". PLAN.md "The library" (Phase 13): add the
+  line `LeangrepProofs/Core/Search.lean                   P18.2b`.
+
+### P18.2c `[ ]` The standard printer's line path is inlined (attributes only)
+- Depends on: P18.2b (a sink's functions can be inlined into the search only once the search
+  knows its sink).
+- Files: `Leangrep/Printer/Standard.lean`, `Leangrep/Printer/Counter.lean`,
+  `Leangrep/Printer/Util.lean`, `Leangrep/Searcher/Sink.lean`. No file under `LeangrepProofs/`
+  or `Tests/` changes; no theorem (rule 1 in this step).
+- The change: 28 new lines, each holding exactly `@[inline]`, each directly above one of the
+  lines below, as in P18.2a (each line occurs once in its file as printed; the new line stands
+  below the definition's doc comment, if it has one).
+
+  `Leangrep/Printer/Standard.lean` (25; the first thirteen are in `namespace StandardImpl`, the
+  next eight in `namespace PreludeWriter`, then three in `StandardImpl` again, the last in
+  `namespace StandardSink`):
+  ```lean
+  def fromMatch (searcher : Searcher) (sink : StandardSink M Cache) (mat : SinkMatch) :
+  def config (self : StandardImpl M Cache) : StandardConfig := self.printerSink.standard.config
+  def path (self : StandardImpl M Cache) : Option PrinterPath := self.printerSink.path
+  def isContext (self : StandardImpl M Cache) : Bool := self.sunk.contextKind.isSome
+  def separatorField (self : StandardImpl M Cache) : ByteArray :=
+  def exceedsMaxColumns (self : StandardImpl M Cache) (len : Nat) : Bool :=
+  def hasLineTerminator (self : StandardImpl M Cache) (buf : ByteArray) : Bool :=
+  def write (buf : ByteArray) : W Unit := modify (·.write buf)
+  def writeLineTerm (self : StandardImpl M Cache) : W Unit := write self.searcher.lineTerminator.asBytes
+  def writeSpec (spec : ColorSpec) (buf : ByteArray) : W Unit :=
+  def writePath (self : StandardImpl M Cache) (path : PrinterPath) : W Unit :=
+  def writeLine (self : StandardImpl M Cache) (line : ByteArray) : W Unit := do
+  def writeSearchPrelude (self : StandardImpl M Cache) : W Unit := do
+  def new (std : StandardImpl M Cache) : PreludeWriter M Cache := { std, fieldSeparator := std.separatorField }
+  def config (self : PreludeWriter M Cache) : StandardConfig := self.std.config
+  def writeSeparator (self : PreludeWriter M Cache) : W (PreludeWriter M Cache) := do
+  def «end» (self : PreludeWriter M Cache) : W (PreludeWriter M Cache) := self.writeSeparator
+  def writePath (self : PreludeWriter M Cache) : W (PreludeWriter M Cache) := do
+  def writeLineNumber (self : PreludeWriter M Cache) (line : Option Nat) : W (PreludeWriter M Cache) := do
+  def writeColumnNumber (self : PreludeWriter M Cache) (column : Option Nat) : W (PreludeWriter M Cache) := do
+  def writeByteOffset (self : PreludeWriter M Cache) (offset : Nat) : W (PreludeWriter M Cache) := do
+  def writePrelude (self : StandardImpl M Cache) (absoluteByteOffset : Nat) (lineNumber : Option Nat)
+  def sinkFast (self : StandardImpl M Cache) : W Unit := do
+  def sink (self : StandardImpl M Cache) : W Unit := do
+  def withWriter (self : StandardSink M Cache) (f : StandardSink M Cache → W Unit) :
+  ```
+  `Leangrep/Printer/Counter.lean` (1), `Leangrep/Printer/Util.lean` (1, in `namespace Sunk`),
+  `Leangrep/Searcher/Sink.lean` (1):
+  ```lean
+  def write (self : CounterWriter) (buf : ByteArray) : CounterWriter :=
+  def fromSinkMatch (sunk : SinkMatch) (originalMatches : Array Match)
+  def SinkMatch.bytes (self : SinkMatch) : ByteArray :=
+  ```
+- The module header (a comment). In `Leangrep/Printer/Standard.lean`, add this bullet as the
+  last of "Deliberate differences from Rust:", directly above the header's closing `-/`:
+  ```
+  - `@[inline]` (P18.2c) on the functions that print a plain line: `StandardImpl`'s getters,
+    `write`, `writeLineTerm`, `writeSpec`, `writePath`, `writeLine`, `writeSearchPrelude`, every
+    `PreludeWriter` function, `writePrelude`, `sinkFast`, `sink`, `fromMatch`, and
+    `StandardSink.withWriter` (with `CounterWriter.write`, `Sunk.fromSinkMatch` and
+    `SinkMatch.bytes` in their modules). A function in `W` that is called, not inlined, returns
+    the writer in a pair in an `Except`: two objects for each call, about fifteen calls for each
+    line. No definition changes.
+  ```
+- Check the edit: `/usr/bin/grep -c -x '@\[inline\]' FILE` prints 25 for
+  `Leangrep/Printer/Standard.lean`, 1 for `Leangrep/Printer/Counter.lean`, 1 for
+  `Leangrep/Printer/Util.lean` and 1 for `Leangrep/Searcher/Sink.lean` (each prints 0 before).
+- The four commands, with the numbers of P18.2b.
+- The gate (`X` = `c`). Target cases: `one_invert`, `out_invert_2m`, `out_invert_8m`. Session 221
+  saw (base `9736f98f67a6f4b8`, new `0bc5bc16e0b72ff6`):
+
+  | case | base | new | change |
+  |---|---:|---:|---:|
+  | tree_literal | 38 | 39 | +2.6% |
+  | tree_literal_pipe | 37 | 37 | +0.0% |
+  | tree_literal_casei | 47 | 47 | +0.0% |
+  | one_literal | 10 | 10 | +0.0% |
+  | one_literal_casei | 19 | 19 | +0.0% |
+  | one_literal_word | 16 | 16 | +0.0% |
+  | one_dense | 29 | 28 | -3.4% |
+  | one_invert | 570 | 453 | -20.5% |
+  | one_every_line | 486 | 488 | +0.4% |
+  | one_only_matching | 41 | 41 | +0.0% |
+  | one_multiline | 20 | 21 | +5.0% |
+  | ml_dense_1m | 32 | 32 | +0.0% |
+  | ml_dense_4m | 104 | 106 | +1.9% |
+  | out_invert_2m | 53 | 42 | -20.8% |
+  | out_invert_8m | 431 | 319 | -26.0% |
+  | json_invert_2m | 165 | 164 | -0.6% |
+  | json_invert_8m | 1524 | 1526 | +0.1% |
+  | one_only_matching_count | 18 | 18 | +0.0% |
+  | one_dense_captures | 118 | 114 | -3.4% |
+  | one_count_dense | 77 | 79 | +2.6% |
+  | one_count_matches_dense | 442 | 444 | +0.5% |
+  | one_only_matching_dense | 764 | 769 | +0.7% |
+  | one_count_invert_dense | 143 | 142 | -0.7% |
+
+- Done when: the four counts are 25, 1, 1 and 1; the four commands pass; the gate holds; the
+  header bullet is there; PROGRESS.md has both gate tables. PORT_MAP.md: add `P18.2c` to the task
+  column of the `standard.rs` row.
+
+### P18.2d `[ ]` `trimLineTerminator` reads the terminator in place: `isSuffixRange`, proved equal (the rewrite)
+- Depends on: P18.2c.
+- Files: `Leangrep/Printer/Util.lean`, `Tests/PrinterUtil.lean`, new
+  `LeangrepProofs/Printer/Util.lean`, `LeangrepProofs.lean` (one import).
+- `trimLineTerminator` (`Leangrep/Printer/Util.lean`) tests
+  `lineterm.isSuffix (buf.extract line.start line.end)`: a copy of the range to compare its last
+  byte (finding 3). Its callers with a long range are `findIterAtInContext` and
+  `Replacer.replaceAll`, which pass `Match.new 0 range.end`; `writeColoredMatches` and the two
+  multi-line sinks pass one line. The task adds `isSuffixRange`, which reads that byte in the
+  buffer, proves it equal to the old test, and makes `trimLineTerminator` call it.
+  `LineTerminator.isSuffix` (`Leangrep/Matcher.lean`) does not change.
+- Step 1, the definition. In `Leangrep/Printer/Util.lean`, directly above the doc comment that
+  starts ``/-- If `buf[line]` ends with the searcher's line terminator, the range without it``
+  (the comment of `trimLineTerminator`), insert (it compiled as printed):
+  ```lean
+  /-- `lineTerm.isSuffix (buf.extract start «end»)` without the copy: does `buf[start..end]`, its end
+  clamped to the buffer as `extract` clamps it, end with the terminator's last byte? Equal to that
+  expression (`LeangrepProofs/Printer/Util.lean`, `isSuffixRange_eq`). `findIterAtInContext` and
+  `Replacer.replaceAll` ask it of `buf[0..end]`, the whole buffer up to the line's end, for every
+  line whose matches are looked at: that copy cost 9 to 18% of such searches (PLAN.md P18.2d). -/
+  def isSuffixRange (lineTerm : LineTerminator) (buf : ByteArray) (start «end» : Nat) : Bool :=
+    let stop := min «end» buf.size
+    start < stop && buf[stop - 1]! == lineTerm.asByte
+  ```
+  `trimLineTerminator` is untouched in this step, so the binary does what it did.
+- Step 2, run first (rule 3). Paste this block into `Tests/PrinterUtil.lean` directly above the
+  line `def run : TestM Unit := do`, and add the line `  isSuffixRangeChecks` as the last line of
+  `run` (after the `checkEq "sunk empty" ...` line, two spaces of indentation). It compares
+  `isSuffixRange` with `isSuffix` of the copy for every start and end from 0 to two past the
+  buffer, and `trimLineTerminator` with its body before this task written out. It typechecks and
+  passes as printed, before step 4 and after it: `lake test -- printer-util` prints
+  `  [isSuffixRange] 1248 comparisons (150 with the terminator, 348 with the end past the buffer)`
+  and `printer-util: 101 passed, 0 failed, 0 skipped` (97 before: four checks).
+  ```lean
+  /-- PLAN.md P18.2d (run first): `isSuffixRange`, which reads one byte of the buffer, gives the answer
+  of `LineTerminator.isSuffix` on the copied bytes, and `trimLineTerminator` the result of its body
+  before P18.2d (the test written with the copy): for the terminators `\n`, CRLF and NUL, on buffers
+  with and without a terminator, for every start and end from 0 to two past the buffer's size (an
+  end past the buffer is clamped by `extract`; a start past the end gives no bytes). -/
+  def isSuffixRangeChecks : TestM Unit := do
+    let old (searcher : Searcher) (buf : ByteArray) (line : Match) : ByteArray × Match :=
+      let lineterm := searcher.lineTerminator
+      if lineterm.isSuffix (buf.extract line.start line.end) then
+        let e := line.end - 1
+        let e := if lineterm.isCrlf && e > 0 && buf[e - 1]? == some '\r'.toUInt8 then e - 1 else e
+        (buf.extract e line.end, line.withEnd e)
+      else (.empty, line)
+    let nulLine : Searcher := ({ lineTerm := .byte 0 } : Searcher.Config).build
+    let mut comps := 0
+    let mut yes := 0
+    let mut clamped := 0
+    let mut diffs := 0
+    for buf in [b "", b "\n", b "a", b "foo\n", b "foo\r\n", b "foo\nbar", b "a\n\nb\n", b "x\x00y\x00",
+        b "\r\n\r\n"] do
+      for searcher in [singleLine, crlfLine, nulLine] do
+        let t := searcher.lineTerminator
+        for start in [0:buf.size + 3] do
+          for stop in [0:buf.size + 3] do
+            let fast := isSuffixRange t buf start stop
+            comps := comps + 1
+            if fast then yes := yes + 1
+            if stop > buf.size then clamped := clamped + 1
+            if fast != t.isSuffix (buf.extract start stop) then
+              diffs := diffs + 1
+              fail "printer-util/isSuffixRange" s!"{repr buf.toList} {repr t} start {start} stop {stop}"
+            -- `trimLineTerminator` is asked about lines only: a range (`Match.new` panics on
+            -- `start > end`) that does not start between a `\r` and its `\n` (`withEnd` panics).
+            if start ≤ stop && !(t.isCrlf && start + 1 == stop) then
+              let line := Match.new start stop
+              let (t1, m1) := trimLineTerminator searcher buf line
+              let (t2, m2) := old searcher buf line
+              if t1 != t2 || m1 != m2 then
+                diffs := diffs + 1
+                fail "printer-util/trimLineTerminator" s!"{repr buf.toList} {repr t} {start} {stop}"
+    IO.println s!"  [isSuffixRange] {comps} comparisons ({yes} with the terminator, {clamped} with the end past the buffer)"
+    checkEq "printer-util/isSuffixRange/differences" diffs 0
+    check s!"printer-util/isSuffixRange/covers comparisons: {comps}, at least 800" (comps ≥ 800)
+    check s!"printer-util/isSuffixRange/covers a terminator: {yes}, at least 100" (yes ≥ 100)
+    check s!"printer-util/isSuffixRange/covers a clamped end: {clamped}, at least 300" (clamped ≥ 300)
+  ```
+  (The comparison of `trimLineTerminator` leaves out a one-byte range in CRLF mode: on `\n`
+  after `\r` the function, before and after this task, calls `Match.withEnd` with an end before
+  the start, which panics. No caller passes such a range: a line never starts between `\r` and
+  `\n`.)
+- Step 3, the first theorem. New file `LeangrepProofs/Printer/Util.lean`, whole as printed here
+  (it compiled as printed on the tree before step 4); in `LeangrepProofs.lean` add the line
+  `import LeangrepProofs.Printer.Util` directly below `import LeangrepProofs.Memchr`. `lake build`
+  passes (441 jobs: one more):
+  ```lean
+  import Leangrep.Printer.Util
+  import LeangrepProofs.Basic
+
+  /-!
+  # Proofs about `Leangrep/Printer/Util.lean` (PLAN.md P18.2d)
+
+  `trimLineTerminator` asks whether `buf[line]` ends with the searcher's line terminator. It used
+  to ask `LineTerminator.isSuffix` of a copy of those bytes; it now asks `isSuffixRange`, which reads
+  the one byte in place. `isSuffixRange_eq` says the two tests are the same, and
+  `trimLineTerminator_eq` that the function is the one it was, written out with the old test.
+
+  Main theorems: `isSuffixRange_eq`, `trimLineTerminator_eq`.
+  -/
+  namespace Leangrep.Printer
+
+  open Leangrep.Matcher (Match LineTerminator)
+
+  /-- Reading the last byte of `buf[start..stop]` in place is `isSuffix` of the copy: `extract`
+  clamps the end to the buffer, and its last byte is the buffer's byte before that end. -/
+  theorem isSuffixRange_eq (lineTerm : LineTerminator) (buf : ByteArray) (start stop : Nat) :
+      isSuffixRange lineTerm buf start stop = lineTerm.isSuffix (buf.extract start stop) := by
+    unfold isSuffixRange LineTerminator.isSuffix
+    have hsz : (buf.extract start stop).size = min stop buf.size - start := ByteArray.size_extract
+    by_cases h : start < min stop buf.size
+    · have hpos : (buf.extract start stop).size > 0 := by omega
+      have hidx : (buf.extract start stop).size - 1 < (buf.extract start stop).size := by omega
+      have hb : min stop buf.size - 1 < buf.size := by omega
+      have hlast : (buf.extract start stop)[(buf.extract start stop).size - 1]! =
+          buf[min stop buf.size - 1]! := by
+        rw [getElem!_pos (buf.extract start stop) _ hidx, getElem!_pos buf _ hb,
+          ByteArray.getElem_extract hidx]
+        congr 1
+        omega
+      simp only [h, hpos, hlast]
+    · have h0 : ¬ (buf.extract start stop).size > 0 := by omega
+      simp only [h, h0, decide_false, Bool.false_and]
+
+  /-- info: 'Leangrep.Printer.isSuffixRange_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms isSuffixRange_eq
+
+  end Leangrep.Printer
+  ```
+- Step 4, the call. In `trimLineTerminator`, replace the line
+  ```lean
+    if lineterm.isSuffix (buf.extract line.start line.end) then
+  ```
+  by
+  ```lean
+    if isSuffixRange lineterm buf line.start line.end then
+  ```
+  Nothing else in the function changes (`buf.extract e line.end` in its result stays: it is the
+  removed terminator, one or two bytes). `lake test -- printer-util` prints the same line and
+  101 passed.
+- Step 5, the second theorem, which says the function is the one it was. It needs step 4 (before
+  it both sides are the same text and `simp only` has nothing to do). In
+  `LeangrepProofs/Printer/Util.lean`, insert directly above the last line, `end Leangrep.Printer`
+  (the file then compiled as a whole in session 221):
+  ```lean
+  /-- `trimLineTerminator` is the function it was before P18.2d: its body with the test written as
+  `isSuffix` of the copied bytes. -/
+  theorem trimLineTerminator_eq (searcher : Searcher) (buf : ByteArray) (line : Match) :
+      trimLineTerminator searcher buf line =
+        (if searcher.lineTerminator.isSuffix (buf.extract line.start line.end) then
+          let e := line.end - 1
+          let e := if searcher.lineTerminator.isCrlf && e > 0 && buf[e - 1]? == some '\r'.toUInt8
+            then e - 1 else e
+          (buf.extract e line.end, line.withEnd e)
+        else (.empty, line)) := by
+    unfold trimLineTerminator
+    simp only [isSuffixRange_eq]
+
+  /-- info: 'Leangrep.Printer.trimLineTerminator_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms trimLineTerminator_eq
+  ```
+- The module header (a comment). In `Leangrep/Printer/Util.lean`, add this bullet as the last
+  of "Deliberate differences from Rust:", directly above the header's closing `-/`:
+  ```
+  - `trimLineTerminator` tests the terminator with `isSuffixRange` (P18.2d), which reads the last
+    byte of the range in the buffer; Rust's `lineterm.is_suffix(&buf[*line])` reads it through a
+    slice, and the port's first form copied the range to do so. `LeangrepProofs/Printer/Util.lean`
+    proves the two tests equal (`isSuffixRange_eq`).
+  ```
+- The four commands. Expected: `lake build` "Build completed successfully (441 jobs)" (one more
+  job); `lake test` 74 summary lines that sum to 732,437 passed, 0 failed, 25,968 skipped (four
+  more: `printer-util` 101); `scripts/difftest.sh` and `scripts/lint.sh` as before.
+- The gate (`X` = `d`). Target cases: `json_invert_2m`, `json_invert_8m`,
+  `one_count_matches_dense`, `one_only_matching_dense`, `one_dense_captures`. Session 221 saw
+  (base `0bc5bc16e0b72ff6`, new `73354a300d935678`):
+
+  | case | base | new | change |
+  |---|---:|---:|---:|
+  | tree_literal | 39 | 38 | -2.6% |
+  | tree_literal_pipe | 37 | 37 | +0.0% |
+  | tree_literal_casei | 47 | 47 | +0.0% |
+  | one_literal | 10 | 10 | +0.0% |
+  | one_literal_casei | 19 | 19 | +0.0% |
+  | one_literal_word | 16 | 16 | +0.0% |
+  | one_dense | 28 | 28 | +0.0% |
+  | one_invert | 453 | 444 | -2.0% |
+  | one_every_line | 488 | 495 | +1.4% |
+  | one_only_matching | 41 | 39 | -4.9% |
+  | one_multiline | 21 | 20 | -4.8% |
+  | ml_dense_1m | 32 | 32 | +0.0% |
+  | ml_dense_4m | 106 | 103 | -2.8% |
+  | out_invert_2m | 42 | 42 | +0.0% |
+  | out_invert_8m | 319 | 315 | -1.3% |
+  | json_invert_2m | 164 | 137 | -16.5% |
+  | json_invert_8m | 1526 | 1266 | -17.0% |
+  | one_only_matching_count | 18 | 18 | +0.0% |
+  | one_dense_captures | 114 | 105 | -7.9% |
+  | one_count_dense | 79 | 80 | +1.3% |
+  | one_count_matches_dense | 444 | 357 | -19.6% |
+  | one_only_matching_dense | 769 | 693 | -9.9% |
+  | one_count_invert_dense | 142 | 143 | +0.7% |
+
+- Done when: `isSuffixRange_eq` and `trimLineTerminator_eq` are proved as printed, each with its
+  guard (`LeangrepProofs/Printer/Util.lean` is step 3's file with step 5's block in it);
+  `trimLineTerminator` calls `isSuffixRange`; `lake test -- printer-util` prints the
+  `[isSuffixRange]` line and 101 passed; the four commands pass; the gate holds; the header bullet
+  is there; PROGRESS.md has both gate tables, and its "Sub-slice copies" note says that
+  `trimLineTerminator` no longer copies and that `findIterAtInContext`'s haystack copy remains.
+  PORT_MAP.md: add `P18.2d` to the task column of the printer's `util.rs` row and to its notes
+  "`trimLineTerminator` reads the terminator in place (`isSuffixRange`, proved equal: P18.2d)".
+  PLAN.md "The library" (Phase 13): add the line
+  `LeangrepProofs/Printer/Util.lean                  P18.2d`.
+
+### P18.2e `[ ]` The step's table, and the merge (rules 5 and 6)
+- Depends on: P18.2a to P18.2d, each `[x]` or dropped by rule 4 (in the worktree's PLAN.md).
+- Step 1, the table (rule 6), in the worktree (each line as `cd ../leangrep-p18.2 && ...`), on a
+  quiet machine (`uptime` before each run):
+  ```
+  sha256sum .lake/p18.2/base .lake/build/bin/leangrep
+  LEANGREP=.lake/p18.2/base scripts/bench.sh -g -n 5 -t 300 > .lake/p18.2/BASE.txt
+  scripts/bench.sh -g -n 5 -t 300 > .lake/p18.2/NEW.txt
+  python3 -I scripts/mean-table.py .lake/p18.2/BASE.txt .lake/p18.2/NEW.txt before after
+  ```
+  Both runs exit 0 and every leangrep cell says `ok`. Session 221's table of the same two
+  binaries is in its PROGRESS.md entry, for comparison (geometric means: after ÷ before 0.850
+  and, over the first 47 cases, 0.876; after ÷ rg 3.48x and 3.15x).
+- Step 2, the decision (rule 5), read from the table's change column and its line "Cases more
+  than 8% slower on the mean": **merge** if at least one of the step's target cases (the lists of
+  P18.2a to P18.2d) is more than 8% faster and no case is more than 8% slower. A case under 13 ms
+  that the line names is settled by three paired batches first, as in the tasks' gate. Otherwise
+  **do not merge**.
+- Step 3, the records, in the worktree, committed to `p18.2`: mark this task `[x]`; a
+  PROGRESS.md entry with the whole table, its two lines of geometric means, each run's `uptime`,
+  both sha256 and the decision with its reason; in "Performance notes", one line under "Phase 18,
+  the starting point" with the two geometric means after the step; and, from "What the step
+  leaves out" above, its first two items added to the note "Output held per file (P1.6)" (the
+  stdout block buffer, `DrainSink`'s drain after every event) and its last item to the note "Line
+  copies, and one buffer copy per search" (what a printed line still allocates). Those notes
+  have their `-- ponytail:` markers: no new one. Show the user the whole table in the session's
+  last message.
+- Step 4a, if the decision is to merge: in the main checkout (the only commands of the step that
+  run there, with step 4b's), `git merge --no-ff p18.2`. A
+  conflict in PLAN.md, PROGRESS.md or DECISIONS.md (a session on `main` planned another step
+  meanwhile) is resolved by keeping both sides, PROGRESS.md's entries in merge order with the
+  later ones renumbered. Then, in the main checkout, the four commands (the numbers of P18.2d)
+  and `sha256sum .lake/build/bin/leangrep` (the sha256 of the worktree's binary). Do not push.
+  The worktree and the branch stay.
+- Step 4b, if not: nothing is merged and the branch `p18.2` is kept. In the main checkout,
+  mark P18.2a to P18.2e `[x]` with the words "not merged" added to each title, add a
+  PROGRESS.md entry with the table and the reason (copied from the branch's entry), and commit
+  those two files to `main`.
+- Done when: PROGRESS.md on `main` has the 54-row table with both lines of geometric means and
+  the decision; on a merge, `git log --oneline -1 main` is the merge commit, the four commands
+  pass in the main checkout and `git status --porcelain` there is empty; the user has seen the
+  table.
 
 ### P18.3 The search entry, variant A (a step: not planned yet)
 
