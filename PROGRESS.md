@@ -12736,3 +12736,31 @@ still `[ ]`: this session did none of them. PORT_MAP.md: no change (no port file
 - Stubs: none. Performance notes: one line added ("P18.4 as planned").
 - Next: P18.1 (the seven bench cases and the baseline), then P18.2a to P18.2e, then P18.3a and P18.3c (P18.3b only with the user's answer to
   Q-33), then P18.4a, which makes the step's worktree, then P18.4b. P18.5 waits for its plan.
+
+## Session 223, continued: the plan after a review: P18.4b's wider merge reading, the second item's draft, counts (documents only)
+
+No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/` or `c/`. A second reading of the committed plan found four
+things; none changes a block of P18.4a.
+
+- **P18.4b's merge rule is wider than P18.2e's and P18.3c's, and now says so.** It sends any case that the table's line of slower cases names to
+  three paired batches before it decides; the two earlier closing tasks send only a case under 13 ms. That is my reading of rules 5 and 6, made
+  from this session's tables (three runs named three, five and five cases, never the same). DECISIONS.md A-32 records it as a reading and Q-35
+  asks the user, also whether P18.2e and P18.3c should have it.
+- **The second item's kept text is a draft, not a task.** PLAN.md, Q-34 and PR-23 said its text was ready. It is not: it names the tasks as
+  they were before the step was cut to two (P18.4b the item, P18.4c the merge), it appends the 26 differential cases that P18.4a now adds, and
+  it ran on the first form of `verify`. The three places now say that a session the user asks for would plan from it, and that none builds from
+  it.
+- **Where the skip scan's function sits after each planned task of P18.2 and P18.3** (`nm` on the binaries sessions 221 and 222 kept): 0
+  modulo 64 after P18.2a, 48 after P18.2b, P18.2c and P18.2d, 16 after P18.3a and P18.3b. None is the slow 32, so those tasks' gates are not
+  exposed to this function's move (finding 9); Q-35 has the sentence. Among the variants those sessions did not plan, session 222's `v4` sits
+  on 0 and session 221's first variants on 0. Other loops were not looked at.
+- **Counts.** "Ten builds" compared by `perf stat` in PLAN.md, A-32 and Q-35 (they said seven, the table here has ten binaries); PLAN.md's
+  finding 2 names both readings of `one_needles_long` after the loop (64 ms when it was first timed, 65 of 93 in the step's table).
+- **The scratch worktrees are removed** (the measured tree in the evidence directory and the plain `main` tree in the session's scratchpad):
+  `git worktree list` shows the main checkout and the two `p11` trees. The evidence directory keeps `plan/`, `runs/`, `bin/`, `lists/` and the
+  scripts (198 MB); its `plan/P18.4.md` is the section as now committed, and `plan/README.txt` says which files rendered the first commit.
+- **Checks**: P18.4a read back out of the edited PLAN.md by `plan/apply.py` gives the four files of the measured tree, byte for byte (run
+  before the trees were removed); `lake build` "Build completed successfully (439 jobs)", the binary's sha256 unchanged; `scripts/lint.sh`
+  `lint: ok`. `lake test` and `scripts/difftest.sh` were **not run**: nothing they read changed.
+- Stubs: none. Performance notes: unchanged.
+- Next: as the entry above says.

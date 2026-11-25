@@ -1814,8 +1814,8 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
       that D-026 closed in session 145 is back for exact sets of 65 to 250 literals; (3) a word list under `-w` is four times slower
       (198 to 775 ms), a shape no bench case has. A rule of the phase, a decision of part 2 and the trade of one pattern shape
       against another are the user's to set, so I did not write a task that needs all three waived, and I did not decide the item away either:
-      Q-34 asks, PR-23 has the item with its variants, and its text as first written (port change, suite, proofs, all run) is kept with the
-      evidence.
+      Q-34 asks, PR-23 has the item with its variants, and a draft of its task (port change, suite, proofs, all run) is kept with the
+      evidence. The draft is not a task to take: it would need a short planning session first (PR-23 item 1 says why).
     - **That item is an interim for P18.6 in any form.** rg has the same bound of 64 needles: its Teddy refuses more
       (`packed/teddy/builder.rs:113`) and `Choice::new` then builds Aho-Corasick. The port's skip scan stands where Teddy stands and the rolling
       scan above 64 where Aho-Corasick will. P18.6's plan has its numbers from this session: the lazy DFA alone searches 101 words in 57 ms (rg
@@ -1842,11 +1842,15 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     - **The form of `verify` was chosen for where it leaves another function.** Two forms of the same change were built. The first made two
       controls 5 to 10% slower while running fewer instructions: it makes `verify` 336 bytes longer where the second makes it 288, and that moves
       `findSkipFrom`, which holds the skip scan's loop, to an address that is 32 modulo 64, where it costs 10% more cycles than at 16 or 48
-      (PLAN.md P18.4, finding 7: `perf stat` on seven builds). P18.4a prints the second form, which lands on 48 on the bases the plan expects. This is a property of one
+      (PLAN.md P18.4, finding 7: `perf stat` on ten builds). P18.4a prints the second form, which lands on 48 on the bases the plan expects. This is a property of one
       binary on one CPU (a Ryzen 9 5950X), not of the code, and it says something about the phase's gate: rule 3 reads such a move as a slower
       case. I did not change the rule. P18.4a's gate says how to recognise the effect (two addresses, two instruction counts) and tells a
       session that meets it on another base to stop and report, neither to undo the task nor to mark it done; Q-35 asks the user.
-    - **The closing task merges by rule 5 without asking again**, as P18.2e and P18.3c do (A-30).
+    - **The closing task merges by rule 5 without asking again**, as P18.2e and P18.3c do (A-30), with one difference that is my reading of
+      rules 5 and 6: P18.4b settles any case that the table's line "more than 8% slower on the mean" names by three paired batches before
+      it decides, where P18.2e and P18.3c send only a case under 13 ms there. The reason is what this session saw on a machine in use: three
+      runs of that table named three, five and five cases, never the same ones, the last five (40 to 70 ms each) all level in three passes
+      of best of five. Q-35 asks the user about it with the rest.
     - **P18.1 to P18.3c were still `[ ]` when the step was planned.** The measurements used a scratch worktree with P18.1's two insertions,
       P18.2's four port tasks (session 221's patch) and P18.3a applied from PLAN.md's text by session 222's script; the binary it built is the
       one PLAN.md P18.3a prints. P18.3b, which waits for Q-33, was not applied.
@@ -2626,18 +2630,23 @@ the answer.` Numbering continues from Q-36.
   again for those sets (under a `--regex-size-limit` below the NFA's size rg searches and the port exits 2); (3) a word list under `-w` four
   times slower (198 to 775 ms), which no bench case shows. rg draws the same line at 64 needles and answers with Aho-Corasick,
   which is P18.6. Is leaving these sets to P18.6 right? If you want the item in this step after all, say in which form (PR-23 item 1): as
-  briefed, with the three costs accepted and a bound of its own for `compile_words_100` (its text is ready: the evidence directory's
-  `plan/P18.4.v1-with-item2.md`); or narrower, only for a pattern that would be `Pre`, so that a `-w` list keeps its prefilter (in
+  briefed, with the three costs accepted and a bound of its own for `compile_words_100` (a draft of that task ran on the scratch tree and
+  is kept with the evidence, `plan/P18.4.v1-with-item2.md`; it needs a short planning session before anyone takes it); or narrower, only for a pattern that would be `Pre`, so that a `-w` list keeps its prefilter (in
   `strategyNew`; no theorem can say "new equals old" of it; not prototyped). Nothing waits on the answer: P18.4a and P18.4b run as written.
 - **Q-35 (Phase 18 rule 3; PLAN.md P18.4, finding 7 and the gate of P18.4a; A-32).** A change can move a tight loop it does not touch to
   another address, and the loop's cases then read slower or faster with the same instructions executed. Measured in session 223: the function
   that holds the skip scan's loop costs 10% more cycles on `one_literal_casei` at an address that is 32 modulo 64 than at 16 or 48, whatever
-  the change that put it there (57.2 to 58.3 against 62.8 to 63.1 million cycles; seven builds), and its address has moved with every step
-  planned so far (0 on `main`, 48 after P18.2, 16 after P18.3a). Rule 3 ("no case more than 8% slower") reads that as a slower case, and could undo a task for
+  the change that put it there (57.2 to 58.3 against 62.8 to 63.1 million cycles; ten builds), and its address has moved with every step
+  planned so far (0 on `main`, 48 after P18.2, 16 after P18.3a). None of the planned tasks of P18.2 and P18.3 puts it on 32 on its planned
+  base (read with `nm` in the binaries sessions 221 and 222 kept: 0 after P18.2a, 48 after P18.2b, P18.2c and P18.2d, 16 after P18.3a and
+  P18.3b), so their gates are not exposed to this function's move; other loops were not looked at. Rule 3 ("no case more than 8% slower") reads that as a slower case, and could undo a task for
   it, or pass one. P18.4a's text was chosen so that the function lands on a good address on the planned bases. Should rule 3 treat a control
   case as not slower when the new binary runs no more instructions on it than the old one (`perf stat -e instructions:u`, which the gate of
-  P18.4a prints)? Or stay on time alone? Until you answer, a session that meets the effect in P18.4a's gate stops and reports; it neither
-  undoes the task nor marks it done. Nothing else waits on the answer.
+  P18.4a prints)? Or stay on time alone? And for rule 6's table: P18.4b sends any case that the table's line of slower cases names to three
+  paired batches before it decides to merge (P18.2e and P18.3c: only a case under 13 ms), because on a machine in use that line named five
+  cases of 40 to 70 ms that were level in every other measurement. Is that reading right, and should P18.2e and P18.3c have it too? Until
+  you answer, a session that meets the layout effect in P18.4a's gate stops and reports; it neither undoes the task nor marks it done.
+  Nothing else waits on the answer.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
 Q-23, Q-24 and Q-25 as A-25.)
@@ -3293,8 +3302,10 @@ Found while planning P18.4 (A-32) and measured in that session's scratch worktre
      when it holds a table (`Choice.rabinKarpNew_eq_filter`), more than 64 needles give `none` (`Choice.rabinKarpNew_none`), and
      `Choice.find_exact` and `Choice.find_sound_skip` hold of the new `Choice.new` as stated. That the regex engine finds what the prefilter
      found is PR-20's tested hypothesis, not a theorem.
-   Three forms. **As briefed**: all of the above; its text is written and was run (the evidence directory's `plan/P18.4.v1-with-item2.md`:
-   the port change, eight edits of the suite, 26 differential cases, the proofs; 441 jobs, 732,447 passed, 2,864 differential cases).
+   Three forms. **As briefed**: all of the above. A draft of the task was written and run (the evidence directory's
+   `plan/P18.4.v1-with-item2.md`: the port change, eight edits of the suite, 26 differential cases, the proofs; 441 jobs, 732,447 passed,
+   2,864 differential cases). It is a draft, not a task: it names the tasks as they then were (P18.4b the item, P18.4c the merge), it appends
+   the 26 cases that P18.4a now adds, and it ran on the first form of `verify`. A short planning session would have to redo it.
    **Narrower**: in `strategyNew`, build `Core` with no prefilter only for a pattern that would be `Pre` on a `.rabinKarp` without a table;
    a `-w` list then keeps its prefilter, the start-up cost and D-026 stay, and nothing equates the new strategy with the old. Not prototyped.
    **With D-026 kept closed**: either form, with the NFA size limit not applied to such a pattern (rg builds no NFA for it and applies

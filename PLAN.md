@@ -12135,7 +12135,7 @@ times are not predictions: the gate decides as written.
 2. **A loop over machine words takes 30% off that case; a loop over `Nat` indices 9%.** Two
    forms were built. With `Nat` indices and unchecked reads (`hay[pos + j]'h`),
    `one_needles_long` went from 92 to 82 ms. With `USize` indices and `uget` (P18.4a's
-   `verifyGo`), to 64 ms. After it the case is 4.9 times rg: `findSkipFrom` 43.9% flat of
+   `verifyGo`), to 64 ms (65 of 93 in the step's table below). After it the case is 5 times rg: `findSkipFrom` 43.9% flat of
    187 samples, `verify` with the loop compiled into it 33.7%, `checkGroup` 11.8%.
    What is left is the number of candidates, not the comparison.
 3. **Above 64 needles the rolling scan is 2.7 times slower than the regex engine with no
@@ -12200,7 +12200,7 @@ times are not predictions: the gate decides as written.
    which moves `findSkipFrom`, the function that holds the scan's loop, from an address that is
    16 modulo 64 to one that is 32. A build with a different `verify` at 32 (the `Nat` loop of
    finding 2) has the same 62.8 million; builds at 16 or 48 have 57.2 to 58.3 (PROGRESS.md
-   session 223 has the seven builds). The form P18.4a prints is 288 bytes longer and puts the
+   session 223 has the ten builds). The form P18.4a prints is 288 bytes longer and puts the
    function at 48, on the base with P18.3b too. Base against it, the least cycles of 10 runs:
    `one_literal_casei` 57.3 to 56.7 million cycles, `one_needles_dense` 206.4 to 207.8, `one_alternate` 75.6 to 73.0, `one_alternate_casei` 170.5 to 169.4, and the target `one_needles_long` 383.5 to 261.7. The address also moves with every step before this one: 0 on `main`, 48 after
    P18.2, 16 after P18.3a and after P18.3b. On `main` without those steps P18.4a puts it at 32:
@@ -12255,8 +12255,11 @@ Aho-Corasick, which P18.6 ports, and which gives such a set a prefilter again (`
 So no task builds it. Its text as first written (the port change, eight edits of the suite,
 the repaired lemma and two theorems, `Choice.rabinKarpNew_eq_filter` and
 `Choice.rabinKarpNew_none`, all compiled and run on the scratch tree: 441 jobs, 732,447 passed,
-2,864 differential cases) is kept with the evidence (`plan/P18.4.v1-with-item2.md`), for a
-session the user asks to plan it.
+2,864 differential cases) is kept with the evidence (`plan/P18.4.v1-with-item2.md`). It is a
+draft, not a task: it names the tasks as they then were (P18.4b the item, P18.4c the merge), it
+appends the 26 differential cases that P18.4a now adds, and it ran on the first form of
+`verify` (finding 7). A session the user asks to plan the item starts from it; no session
+builds from it.
 
 **Rule 1 in this step.** P18.4a rewrites `verify` in place. Its theorem is `verify_eq`: the
 function equals its body before the task, written out, for every input and with no hypothesis.
