@@ -4944,6 +4944,7 @@ LeangrepProofs/Ignore/Dir.lean                    P13.15 (done, session 203)
 LeangrepProofs/BitMask.lean                       P13.16 (was the one place of `bv_decide`), P13.21 (removed it, session 194)
 LeangrepProofs/RegexSyntax/Hir/Interval.lean      P13.16 (negate, single-range lemmas), P13.33 to P13.40
 LeangrepProofs/RegexSyntax/Utf8.lean              P13.42 to P13.44 (P13.41 changes the port only)
+LeangrepProofs/Core/Search.lean                   P18.2b
 ```
 
 A proof module has the path of the port module it is about. Its declarations go in the port
@@ -10825,7 +10826,7 @@ the safe rollback procedure above if the gate fails.
   bullet is in `Core.lean`; PROGRESS.md (on the branch) has both gate tables. PORT_MAP.md: add
   `P18.2a` to the task column of the `searcher/core.rs`, `lines.rs` and `searcher/glue.rs` rows.
 
-### P18.2b `[ ]` The search is compiled once for each printer's sink (two definitions, two theorems)
+### P18.2b `[x]` The search is compiled once for each printer's sink (two definitions, two theorems)
 - Depends on: P18.2a.
 - Files: `Leangrep/Core/Search.lean`; new `LeangrepProofs/Core/Search.lean`; `LeangrepProofs.lean`
   (one import). `Tests/` does not change: `Tests/SearchWorker.lean` and

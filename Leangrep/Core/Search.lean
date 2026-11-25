@@ -39,6 +39,12 @@ Deliberate differences from the Rust:
   The driver keeps no reference to the worker across the call, so the search owns it, and a
   failed file leaves it a usable worker (with the printer as it was before the file, as when
   the driver kept the old worker).
+- One copy of the search for each printer's sink (P18.2b): `search` hands `searchWith` the
+  definitions `searchPathOn` and `searchStdinOn`, not a `fun`, and `searchWith` and
+  `DrainSink.step` are `@[inline]`. The compiler then specialises the searcher for the standard,
+  the summary and the JSON sink, and a sink event is a direct call, not a call through the
+  `Sink` instance's closure. `LeangrepProofs/Core/Search.lean` proves each definition equal to
+  the `fun` it replaced.
 -/
 namespace Leangrep.Core
 
@@ -115,6 +121,7 @@ namespace DrainSink
 
 /-- Run the event on the inner sink, then write the output it made. The caller has taken the
 sink apart, so the event is the inner sink's only user (and its cache's: see the header). -/
+@[inline]
 private def step {S : Type} (take : S → ByteArray × S) (write : ByteArray → IO Unit)
     (ev : IO (Except Searcher.SinkError (Bool × S))) :
     IO (Except Searcher.SinkError (Bool × DrainSink S)) := do
@@ -158,6 +165,7 @@ output to `wtr` as the search produces it, and keep the new state of the printer
 and the two caches. `run` gets the sink, the searcher's cache and the line buffer as arguments, so
 that the search owns them (see the header). The worker comes back with the outcome even when the
 search fails: then with the printer and the line buffer as they were, and new caches. -/
+@[inline]
 def searchWith (self : SearchWorker) (path : String)
     (run : {S : Type} → [Searcher.Sink S IO] → S → PatternCache → Searcher.LineBuffer →
       IO (Except Searcher.SinkError (S × Searcher.LineBuffer × PatternCache))) :
@@ -228,6 +236,24 @@ def searchWith (self : SearchWorker) (path : String)
                 printer := .json sink.json },
         .ok (.ok { hasMatch := sink.hasMatch, stats := some sink.stats }))
 
+/-- The search of a file, in the shape `searchWith` runs it. A definition of its own, and
+`@[specialize]`, so that its body stays generic in the sink until `search` (with `searchWith`
+inlined into it) names the printer's sink: the compiler then makes one copy of the whole search
+for each of the three sinks, and a sink event is a direct call (PLAN.md P18.2b). A `fun` at the
+call is compiled once, for an unknown sink. -/
+@[specialize] def searchPathOn (searcher : Searcher) (matcher : PatternMatcher) (path : String)
+    {S : Type} [Searcher.Sink S IO] (sink : S) (cache : PatternCache)
+    (lineBuffer : Searcher.LineBuffer) :
+    IO (Except Searcher.SinkError (S × Searcher.LineBuffer × PatternCache)) :=
+  searcher.searchPath matcher cache path sink lineBuffer
+
+/-- The search of stdin, in the shape `searchWith` runs it (see `searchPathOn`). -/
+@[specialize] def searchStdinOn (searcher : Searcher) (matcher : PatternMatcher)
+    {S : Type} [Searcher.Sink S IO] (sink : S) (cache : PatternCache)
+    (lineBuffer : Searcher.LineBuffer) :
+    IO (Except Searcher.SinkError (S × Searcher.LineBuffer × PatternCache)) :=
+  searcher.searchReaderWith matcher cache Searcher.Stdin.mk sink lineBuffer
+
 /-- Rust's `{:?}` of the searcher's `BinaryDetection`: `BinaryDetection(Convert(0))`. -/
 private def debugBinaryDetection : Searcher.BinaryDetection → String
   | .none => "BinaryDetection(None)"
@@ -255,11 +281,9 @@ def search (self : SearchWorker) (haystack : Haystack) : IO (SearchWorker × Sea
     let searcher := self.searcher
     let matcher := self.matcher
     if haystack.isStdin then
-      self.searchWith path fun sink cache lineBuffer =>
-        searcher.searchReaderWith matcher cache Searcher.Stdin.mk sink lineBuffer
+      self.searchWith path (searchStdinOn searcher matcher)
     else
-      self.searchWith path fun sink cache lineBuffer =>
-        searcher.searchPath matcher cache path sink lineBuffer
+      self.searchWith path (searchPathOn searcher matcher path)
 
 end SearchWorker
 
