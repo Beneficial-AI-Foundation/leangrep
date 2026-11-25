@@ -119,6 +119,7 @@ namespace Config
 def new : Config := {}
 
 /-- `from_input_forward`: the byte just before the search, if any. -/
+@[inline]
 def fromInputForward (input : Input) : Config :=
   let lookBehind :=
     if input.start == input.haystackStart then none else input.haystack[input.start - 1]?

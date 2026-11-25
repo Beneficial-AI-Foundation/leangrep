@@ -2607,7 +2607,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-36.
+the answer.` Numbering continues from Q-37.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -2641,6 +2641,12 @@ the answer.` Numbering continues from Q-36.
   briefed, with the three costs accepted and the startup cost recorded (a draft of that task ran on the scratch tree and
   is kept with the evidence, `plan/P18.4.v1-with-item2.md`; it needs a short planning session before anyone takes it); or narrower, only for a pattern that would be `Pre`, so that a `-w` list keeps its prefilter (in
   `strategyNew`; no theorem can say "new equals old" of it; not prototyped). Nothing waits on the answer: P18.4a and P18.4b run as written.
+- **Q-36 (Phase 18 rule 7; PR-25; PLAN.md P18.3c; A-29 answer 3).** After the merge of P18.3 `one_every_line` is 13.277 times rg (441.96 ms against 33.29), above rule 7's 5, and
+  the profile puts 40.9% of the case in the candidate search, one entry into the matcher for each of 797,435 lines (0.54 µs a line, the same as the `-c .`
+  control on 65,536 short lines). PR-25 proposes variant B: a stoppable fold over the candidates in a new `Matcher` method, so that `RegexMatcher` scans a buffer
+  once, with a proof of equivalence through the consumed prefix (emitted events, cache at the stop, first error, switch to the slow search). It changes `Matcher`'s `Api`
+  and is estimated at about 8 times rg only if the other costs stay fixed (they may not). Do you decide that (a) variant B is planned as a step of this round, (b) PR-22's candidates
+  that leave the `Api` alone come first or instead, or (c) the entry stays as it is and the round goes on to P18.4? Nothing waits on the answer: nothing of variant B is built.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -3364,3 +3370,76 @@ says what Aho-Corasick takes over.
    bounds and the cursor's line-boundary invariant. Show that every continuing round advances
    the cursor strictly or terminates, covering rejection, invert runs, EOF and slow-path
    transfer. These propositions complement the existing equalities to the old implementations.
+
+### PR-25 Variant B: a stoppable batched candidate scan behind `Matcher`'s `Api` (2026-11-25, session 232, status: proposed)
+
+Written by P18.3c as Phase 18 rule 7 requires: after the merge of P18.3 (binary `43538b2d89d10579`) `one_every_line` (`-c ''`, 797,435 matching lines) is
+**13.277 times rg**: 441.9636 ms against rg's 33.2881 ms (the leangrep mean of the two B batches, ten samples; rg pooled over all four batches, twenty
+samples, the convention of `mean-table.py`; rg over the A batches only gives 13.09, over the B batches only 13.47). PROGRESS.md session 232 has the table and
+`/home/semar/orca/workspaces/leangrep/p18.3/.lake/p18.3/merge/` the raw logs, the profile and its files. **Nothing is built**: the proposal changes `Matcher`'s `Api`
+(Phase 18 rule 7; CLAUDE.md rule 4), and Q-36 asks for the user's decision.
+
+**What the profile says** (`scripts/bench.sh -P 3 one_every_line` on the merged binary, three runs, 1,277 samples; shares inclusive, by function, not by entry
+point). The `matchByLineFast` loop 98.8%; `findByLineFast` 67.5%; `RegexMatcher.candidateLine` **40.9%** (`Meta.Core.searchHalf` 35.5%,
+`withHybrid` 29.2%, `findFwdImp` 21.3%, `fwdLoop` 13.5%, `fwdAfter` 10.1%); `SummarySink.matched` 6.9%; `Lines.locate` 6.6%. Flat: the allocator
+(`lean_alloc_small_object_core` 15.0%, `mi_free` 14.9%, `lean_dec_ref_cold` 10.0%) is about 40%. Session 222's profile of the tree after P18.3a had the candidate
+search at 38.3%, the searcher's round at 28.0% and the sink's half at 24.3%.
+
+**What the controls say** (pooled, merged binary; `scripts/bench.sh` has no `-c .` case on `one.txt`, so these two rows are the controls):
+`ctl_short_lines` (`-c .` on 65,536 short lines) 45.118 ms, 5.8 times rg; `ctl_long_lines` (`-c .` on 256 long lines) 9.695 ms, 1.8 times rg;
+`ctl_words_100_w` 197.786 ms, 5.6 times rg. The two `-c .` files are both 1 MiB and the pattern is the same: 256 matching lines cost 1.8 times rg and 65,536
+cost 5.8, against `one_every_line`'s 13.3 for 797,435 (`-c ''`). So the cost follows the number of matching lines, not the bytes, and a nonempty pattern
+(`.`) pays it too. Taking `ctl_long_lines`' 9.695 ms as the start-up and the rest as the per-line cost, `ctl_short_lines` is (45.118 - 9.695) / 65,536 = 0.54 µs a
+line and `one_every_line` (441.964 - 9.695) / 797,435 = 0.54 µs a line: the same per-line cost (an estimate: the start-up of the two files is assumed equal).
+That is the cost an entry for each line makes, and the one a batched scan would remove; a fix at the entry of the search is aimed at the right cost.
+
+**The prediction, and its limit.** Remove the candidate search entirely and keep every other cost: 441.96 × (1 - 0.409) = 261 ms, **about 7.8, say 8, times rg**.
+That holds only if the other costs stay fixed. They need not: a batched scan removes the per-line entry into the matcher (`callMatcher`, `withHybrid`, the
+search progress, the window and its cell), but the candidate must still be delivered to the searcher and checked (`Lines.locate`'s two `Option`s, the `isMatch`
+of a `.candidate`), the cache must still be threaded, and the sink's work is unchanged. Allocation and time across the searcher and the sink must be measured
+(a counted-allocation run as in PR-22 and a profile of the prototype), not inferred. **Do not expect 8**: it is the bound for this change alone.
+
+**The change** (a design to evaluate, not a task). Today `findByLineFast` makes one `Matcher.findCandidateLineWindow matcher buf pos cache` call for each
+line, from `pos`, and returns the first confirmed line or the first candidate for which `isMatch` holds. Variant B adds a `Matcher` method that delivers
+candidates in order to a fold and can be stopped by it:
+
+```
+-- a stoppable fold: the matcher calls `step` for each candidate (offset, kind) from `start`, in order,
+-- and stops at the first `.stop`; it returns the accumulator, the cache as it was at the stop, and the first error.
+scanCandidateLines : M → ByteArray → Nat → Cache → σ → (σ → Cache → LineMatchKind → Step σ) → Cache × Except Err σ
+```
+
+`Step σ` is `.continue σ` or `.stop σ`. The default body is a loop over the existing `findCandidateLineWindow` (so a matcher that does not override it, and
+every test matcher, behaves as before); `RegexMatcher`'s version is the batched one: one search of the buffer that keeps the lazy DFA's cache and the
+reverse-search state across candidates, instead of one entry for each line. `findByLineFast` becomes the fold whose `step` locates the line, calls
+`isMatch` on a `.candidate` (the cache is passed through `step`), returns `.stop` with the line on a hit and `.continue` on a miss. `Lines.locate`'s
+result and the `-m` and sink handling stay in the searcher, outside the fold.
+
+**What must be proved or tested** (Phase 18 rule 1; a theorem in `LeangrepProofs` about the fold and its default body, plus a run-first check in a suite):
+1. **Equivalence through the consumed prefix.** For every matcher, buffer, start, cache and `step`: the fold stopped after the n-th candidate equals the loop of
+   `findCandidateLineWindow` calls (each from the end of the line of the one before, as `findByLineFast` does) stopped after the same n-th candidate, in
+   (a) the candidates `step` saw, in order, (b) the accumulator, (c) **the cache at the stop** (not the cache after scanning the whole buffer: the searcher's
+   next call must find what the per-line loop would have left), (d) **the first error**, with the candidates before it delivered and none after, and
+   (e) the events the sink has emitted: the fold calls no sink, and the searcher's `step` does none, so the events are those of the loop; the theorem states it by naming the
+   concrete instances (rule 1: a proof using sink behaviour names the instance).
+2. **The switch to the slow search.** `matchByLineFast` returns `.switchToSlow` when `stopOnNonmatch` holds with a match already seen, before any scan; the fold
+   must not scan (or must leave the cache as it was) in that case.
+3. **The cases the equivalence must cover, each a test and an instance of the theorem**: a first-line hit under `-m1` followed by a matcher error (the hit is
+   delivered, the error is not raised, and the cache is the one at the stop); a binary quit (the search stops as the searcher reports it after a candidate: the
+   fold stops at that candidate and scans no further); a sink refusal (`sinkMatched` returns false: `matchByLineFast` returns `.stop`, the next candidate was not scanned); a dense buffer
+   (every line a candidate, as in `one_every_line`); a buffer whose last line is unterminated; a `.confirmed` offset that lies beyond the buffer's end; the
+   invert path (`matchByLineFastInvert`), which runs the same scan and needs the same prefix property.
+4. **Bounded auxiliary storage.** The fold keeps one accumulator and the cache: no array of candidates. A candidate that `step` discards (a `.candidate` for which
+   `isMatch` fails) is not stored anywhere, so the storage is independent of the number of discarded candidates (a buffer with 10^6 discarded candidates
+   and one hit uses the same space as one with none). A batch that collects candidates into an array before delivering them is **not** this design (its space is
+   linear in the discarded ones, and its work after a stop is wasted); if the batch size is bounded instead, the proof must say that the stop is still exact.
+
+**Cost and risk.** One new `Matcher` method and its default body (an `Api` change, hence Q-36); a proof module about the fold in `LeangrepProofs`; a rewrite of
+`findByLineFast`'s loop (which `matchByLineFastGo` of P18.3b, if built, calls); and the regex side, which is the larger half: `RegexMatcher.candidateLine`
+rebuilt as a loop that does not re-enter `Meta.Core.searchHalf` for each line. Rule 4 of Phase 18 applies as usual: a gain of more than 8% on a named case
+under the paired protocol, or the task is dropped. The user's earlier ruling (A-29 answer 3) named variant B as a fallback "if `one_every_line` is still above 5 times
+rg"; it is (13.3).
+
+**Alternatives that do not change the `Api`** are PR-22's candidates 1 to 4 (the lazy DFA's search progress as plain fields, the forward loop without the
+`Scan` record, `memchr` without an `Option`, `meta`'s wrappers): none is measured to reach 5 times rg (PR-22 gives their counts, not a time for the case), and none is a stoppable scan; they are the
+choice if the `Api` stays as it is. PR-24 items 3 and 4 are the guards for two of them.

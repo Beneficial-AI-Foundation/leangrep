@@ -34,6 +34,15 @@ Deliberate differences from Rust:
 - The prefilter is the one in the DFA's `Config` (Rust's `get_prefilter`), as in Rust.
 - Rust's debug assertions are not ported. Its unreachable case, an unknown ID after a
   transition was computed, is a panic that says why.
+- `@[inline]` (P18.3a) on what one search calls once or a few times: here `step`, `initFwd`,
+  `initRev`, `fwdFinish`, `findFwd` and `trySearchFwd`; in `Hybrid/Dfa.lean` the cache's
+  `searchStart`, `searchUpdate` and `searchFinish`, `getCachedStartId`, `nextState`,
+  `nextEoiState`, `startState`, `startStateForward`, `startStateReverse`, `matchPattern`,
+  `patternLen` and `SearchProgress.len`; the eight accessors of `LazyStateID`; `Input`'s six
+  getters and `HalfMatch.new`; `ByteClasses.get` and `ByteSet.isEmpty`;
+  `Start.Config.fromInputForward`; `LookSet.isEmpty`. Called and not inlined, a helper in `LazyM`
+  returns its result in an `Except` in a pair with the cache, and an accessor is a call into
+  another module's object file. No definition changes.
 -/
 namespace Leangrep.RegexAutomata.Hybrid
 
@@ -43,15 +52,18 @@ namespace Search
 def gaveUp (offset : Nat) : MatchError := MatchError.gaveUp offset
 
 /-- `dfa.next_state(cache, sid, byte).map_err(|_| gave_up(at))`. -/
+@[inline]
 def step (dfa : DFA) (sid : LazyStateID) (byte : UInt8) («at» : Nat) :
     LazyM MatchError LazyStateID :=
   ExceptT.adapt (fun _ => gaveUp «at») (dfa.nextState sid byte)
 
 /-- `init_fwd`. -/
+@[inline]
 def initFwd (dfa : DFA) (input : Input) : LazyM MatchError LazyStateID :=
   dfa.startStateForward input
 
 /-- `init_rev`. -/
+@[inline]
 def initRev (dfa : DFA) (input : Input) : LazyM MatchError LazyStateID :=
   dfa.startStateReverse input
 
@@ -149,6 +161,7 @@ partial def scanRev (dfa : DFA) (cache : @& Cache) (hay : @& ByteArray) (lo : Na
   else scanRev dfa cache hay lo (pos - 1) nxt
 
 /-- The end of `find_fwd_imp`: the transition on the end of input, then the search is over. -/
+@[inline]
 def fwdFinish (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option HalfMatch) :
     LazyM MatchError (Option HalfMatch) := do
   let (_, last) ← eoiFwd dfa input sid mat
@@ -244,6 +257,7 @@ def findFwdImp (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earlie
 
 /-- `find_fwd`: the end of the leftmost match (or the earliest one seen), if any. An anchored
 search has no prefilter. -/
+@[inline]
 def findFwd (dfa : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) :=
   if input.isDone then pure none
   else
@@ -324,6 +338,7 @@ namespace DFA
 /-- `try_search_fwd`: the end of a match, skipping empty matches that split a code point when
 the NFA is in UTF-8 mode and can match the empty string. Errors: a quit byte, a give-up, an
 anchored mode the DFA does not support. The cache is returned by `LazyM.runOn` either way. -/
+@[inline]
 def trySearchFwd (self : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) := do
   let utf8empty := self.nfa.hasEmpty && self.nfa.isUtf8
   let some hm ← Search.findFwd self input | return none

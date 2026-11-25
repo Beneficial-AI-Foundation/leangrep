@@ -11529,7 +11529,7 @@ the safe rollback procedure above if the gate fails.
   P18.3a are derived from that run (P18.3b adds one proof module, one job, and six checks).
 - Record in PROGRESS.md: the paired timing tables, load readings and both binary hashes.
 
-### P18.3a `[ ]` The lazy DFA's entry is inlined: its helpers and the accessors it reads (attributes only)
+### P18.3a `[x]` The lazy DFA's entry is inlined: its helpers and the accessors it reads (attributes only)
 - Depends on: P18.2e (`[x]`, merged or not). First do "The step's worktree" above.
 - Files: `Leangrep/RegexAutomata/Hybrid/Dfa.lean`, `Hybrid/Id.lean`, `Hybrid/Search.lean`,
   `Leangrep/RegexAutomata/Util/Alphabet.lean`, `Util/Search.lean`, `Util/Start.lean`,
@@ -11993,7 +11993,7 @@ the safe rollback procedure above if the gate fails.
   `matchByLineFast` (P18.3b)". PLAN.md "The library" (Phase 13): add the line
   `LeangrepProofs/Searcher/Core.lean                 P18.3b`.
 
-### P18.3c `[ ]` The step's table, the merge, and rule 7 (rules 5, 6 and 7)
+### P18.3c `[x]` The step's table, the merge, and rule 7 (rules 5, 6 and 7)
 - Depends on: P18.3a, `[x]` or dropped by rule 4 (in the worktree's PLAN.md); P18.3b either
   `[x]`, dropped, "not built (Q-33)", or still waiting for the user's answer.
 - Step 1. Run the rule 6 paired timing protocol in the active step worktree using

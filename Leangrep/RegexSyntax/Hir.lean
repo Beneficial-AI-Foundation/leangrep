@@ -382,6 +382,7 @@ def intersect (self other : LookSet) : LookSet := ⟨self.bits &&& other.bits⟩
 def len (self : LookSet) : Nat :=
   (List.range 32).countP fun i => (self.bits >>> i.toUInt32) &&& 1 != 0
 
+@[inline]
 def isEmpty (self : LookSet) : Bool := self.bits == 0
 def contains (self : LookSet) (look : Look) : Bool := self.bits &&& look.asRepr != 0
 
