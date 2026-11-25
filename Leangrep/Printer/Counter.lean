@@ -32,6 +32,7 @@ def totalCount (self : CounterWriter) : Nat := self.priorCount + self.count
 def resetCount (self : CounterWriter) : CounterWriter :=
   { self with priorCount := self.priorCount + self.count, count := 0 }
 
+@[inline]
 def write (self : CounterWriter) (buf : ByteArray) : CounterWriter :=
   { self with wtr := WriteColor.write self.wtr buf, count := self.count + buf.size }
 

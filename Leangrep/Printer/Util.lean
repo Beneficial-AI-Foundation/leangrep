@@ -53,6 +53,7 @@ def empty : Sunk :=
   { bytes := .empty, absoluteByteOffset := 0, lineNumber := none, contextKind := none,
     «matches» := #[], originalMatches := #[] }
 
+@[inline]
 def fromSinkMatch (sunk : SinkMatch) (originalMatches : Array Match)
     (replacement : Option (ByteArray × Array Match)) : Sunk :=
   let (bytes, «matches») := replacement.getD (sunk.bytes, originalMatches)

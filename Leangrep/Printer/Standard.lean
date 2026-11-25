@@ -44,6 +44,13 @@ Deliberate differences from Rust:
   copied on its first write (P12.3). `none` is only ever seen between the two calls; `takeCache`
   would make a new cache from the matcher then. The searcher's cache is another value (the
   `Sink` class has no way to pass one along).
+- `@[inline]` (P18.2c) on the functions that print a plain line: `StandardImpl`'s getters,
+  `write`, `writeLineTerm`, `writeSpec`, `writePath`, `writeLine`, `writeSearchPrelude`, every
+  `PreludeWriter` function, `writePrelude`, `sinkFast`, `sink`, `fromMatch`, and
+  `StandardSink.withWriter` (with `CounterWriter.write`, `Sunk.fromSinkMatch` and
+  `SinkMatch.bytes` in their modules). A function in `W` that is called, not inlined, returns
+  the writer in a pair in an `Except`: two objects for each call, about fifteen calls for each
+  line. No definition changes.
 -/
 namespace Leangrep.Printer
 
@@ -143,6 +150,7 @@ variable {M Caps MErr Cache : Type} [Matcher M Caps MErr Cache]
 def new (searcher : Searcher) (sink : StandardSink M Cache) : StandardImpl M Cache :=
   { searcher, printerSink := sink, sunk := Sunk.empty }
 
+@[inline]
 def fromMatch (searcher : Searcher) (sink : StandardSink M Cache) (mat : SinkMatch) :
     StandardImpl M Cache :=
   { searcher, printerSink := sink, sunk := (Sunk.fromSinkMatch mat sink.standard.matches
@@ -153,15 +161,20 @@ def fromContext (searcher : Searcher) (sink : StandardSink M Cache) (ctx : SinkC
   { searcher, printerSink := sink, sunk := (Sunk.fromSinkContext ctx sink.standard.matches
     sink.replacer.replacement) }
 
+@[inline]
 def config (self : StandardImpl M Cache) : StandardConfig := self.printerSink.standard.config
+@[inline]
 def path (self : StandardImpl M Cache) : Option PrinterPath := self.printerSink.path
+@[inline]
 def isContext (self : StandardImpl M Cache) : Bool := self.sunk.contextKind.isSome
 
+@[inline]
 def separatorField (self : StandardImpl M Cache) : ByteArray :=
   if self.isContext then self.config.separatorFieldContext else self.config.separatorFieldMatch
 
 /-- Takes the line's byte length, so a caller measuring a range of a buffer need not extract it
 (Rust's `line.len() > max`). -/
+@[inline]
 def exceedsMaxColumns (self : StandardImpl M Cache) (len : Nat) : Bool :=
   match self.config.maxColumns with
   | some m => len > m
@@ -170,17 +183,22 @@ def exceedsMaxColumns (self : StandardImpl M Cache) (len : Nat) : Bool :=
 def multiLine (self : StandardImpl M Cache) : Bool :=
   self.searcher.multiLineWithMatcher self.printerSink.matcher
 
+@[inline]
 def hasLineTerminator (self : StandardImpl M Cache) (buf : ByteArray) : Bool :=
   self.searcher.lineTerminator.isSuffix buf
 
+@[inline]
 def write (buf : ByteArray) : W Unit := modify (·.write buf)
 
+@[inline]
 def writeLineTerm (self : StandardImpl M Cache) : W Unit := write self.searcher.lineTerminator.asBytes
 
+@[inline]
 def writeSpec (spec : ColorSpec) (buf : ByteArray) : W Unit :=
   modify fun wtr => WriteColor.reset ((WriteColor.setColor wtr spec).write buf)
 
 /-- `write_path`, and `write_path_hyperlink`, which only adds the hyperlink. -/
+@[inline]
 def writePath (self : StandardImpl M Cache) (path : PrinterPath) : W Unit :=
   writeSpec self.config.colors.path path.asBytes
 
@@ -279,6 +297,7 @@ def writeExceededLine (self : StandardImpl M Cache) (bytes : ByteArray) (line : 
   self.writeLineTerm
   return matchIndex
 
+@[inline]
 def writeLine (self : StandardImpl M Cache) (line : ByteArray) : W Unit := do
   let line :=
     if !self.config.trimAscii then line
@@ -311,6 +330,7 @@ def writePathLine (self : StandardImpl M Cache) : W Unit := do
     | some term => write (ByteArray.mk #[term])
     | none => self.writeLineTerm
 
+@[inline]
 def writeSearchPrelude (self : StandardImpl M Cache) : W Unit := do
   let wtr ← get
   if wtr.count > 0 then return
@@ -354,10 +374,13 @@ structure PreludeWriter (M Cache : Type) where
 
 namespace PreludeWriter
 
+@[inline]
 def new (std : StandardImpl M Cache) : PreludeWriter M Cache := { std, fieldSeparator := std.separatorField }
 
+@[inline]
 def config (self : PreludeWriter M Cache) : StandardConfig := self.std.config
 
+@[inline]
 def writeSeparator (self : PreludeWriter M Cache) : W (PreludeWriter M Cache) := do
   match self.nextSeparator with
   | .none => pure ()
@@ -367,8 +390,10 @@ def writeSeparator (self : PreludeWriter M Cache) : W (PreludeWriter M Cache) :=
   return { self with nextSeparator := .none }
 
 /-- Without hyperlinks, `start` does nothing and `end` writes the pending separator. -/
+@[inline]
 def «end» (self : PreludeWriter M Cache) : W (PreludeWriter M Cache) := self.writeSeparator
 
+@[inline]
 def writePath (self : PreludeWriter M Cache) : W (PreludeWriter M Cache) := do
   -- With headings, the path is printed above the lines, not before each.
   if self.config.heading then return self
@@ -379,12 +404,14 @@ def writePath (self : PreludeWriter M Cache) : W (PreludeWriter M Cache) := do
     nextSeparator := if self.config.pathTerminator.isSome then .pathTerminator
       else .fieldSeparator }
 
+@[inline]
 def writeLineNumber (self : PreludeWriter M Cache) (line : Option Nat) : W (PreludeWriter M Cache) := do
   let some lineNumber := line | return self
   let self ← self.writeSeparator
   writeSpec self.config.colors.line (DecimalFormatter.new lineNumber)
   return { self with nextSeparator := .fieldSeparator }
 
+@[inline]
 def writeColumnNumber (self : PreludeWriter M Cache) (column : Option Nat) : W (PreludeWriter M Cache) := do
   if !self.config.column then return self
   let some columnNumber := column | return self
@@ -392,6 +419,7 @@ def writeColumnNumber (self : PreludeWriter M Cache) (column : Option Nat) : W (
   writeSpec self.config.colors.column (DecimalFormatter.new columnNumber)
   return { self with nextSeparator := .fieldSeparator }
 
+@[inline]
 def writeByteOffset (self : PreludeWriter M Cache) (offset : Nat) : W (PreludeWriter M Cache) := do
   if !self.config.byteOffset then return self
   let self ← self.writeSeparator
@@ -400,6 +428,7 @@ def writeByteOffset (self : PreludeWriter M Cache) (offset : Nat) : W (PreludeWr
 
 end PreludeWriter
 
+@[inline]
 def writePrelude (self : StandardImpl M Cache) (absoluteByteOffset : Nat) (lineNumber : Option Nat)
     (column : Option Nat) : W Unit := do
   let prelude := PreludeWriter.new self
@@ -409,6 +438,7 @@ def writePrelude (self : StandardImpl M Cache) (absoluteByteOffset : Nat) (lineN
   let prelude ← prelude.writeByteOffset absoluteByteOffset
   let _ ← prelude.end
 
+@[inline]
 def sinkFast (self : StandardImpl M Cache) : W Unit := do
   self.writePrelude self.sunk.absoluteByteOffset self.sunk.lineNumber none
   self.writeLine self.sunk.bytes
@@ -523,6 +553,7 @@ def sinkSlowMultiLine (self : StandardImpl M Cache) : W Unit := do
       midx ← self.writeColoredMatches bytes line ms midx
       self.writeLineTerm
 
+@[inline]
 def sink (self : StandardImpl M Cache) : W Unit := do
   self.writeSearchPrelude
   let multi := self.multiLine && !self.isContext
@@ -542,6 +573,7 @@ def hasMatch (self : StandardSink M Cache) : Bool := self.matchCount > 0
 /-- Run `f` on the printer's writer, keeping what it wrote. `f` gets the sink with the writer
 taken out, so the writer is not shared while `f` writes (it would copy all of the file's output
 so far otherwise; P12.2). -/
+@[inline]
 def withWriter (self : StandardSink M Cache) (f : StandardSink M Cache → W Unit) :
     Except SinkError (StandardSink M Cache) := do
   let wtr := self.standard.wtr

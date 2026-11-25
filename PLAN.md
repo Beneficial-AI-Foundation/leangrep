@@ -10997,7 +10997,7 @@ the safe rollback procedure above if the gate fails.
   so the search is specialised for each sink (P18.2b)". PLAN.md "The library" (Phase 13): add the
   line `LeangrepProofs/Core/Search.lean                   P18.2b`.
 
-### P18.2c `[ ]` The standard printer's line path is inlined (attributes only)
+### P18.2c `[x]` The standard printer's line path is inlined (attributes only)
 - Depends on: P18.2b (a sink's functions can be inlined into the search only once the search
   knows its sink).
 - Files: `Leangrep/Printer/Standard.lean`, `Leangrep/Printer/Counter.lean`,

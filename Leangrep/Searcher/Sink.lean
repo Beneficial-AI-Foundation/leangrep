@@ -56,6 +56,7 @@ structure SinkMatch where
 -- line; Rust lends slices of the buffer. The slice view of `Core.lean`'s marker (Phase 12).
 
 /-- The matched lines, with their terminators. -/
+@[inline]
 def SinkMatch.bytes (self : SinkMatch) : ByteArray :=
   self.buffer.extract self.bytesRangeInBuffer.start self.bytesRangeInBuffer.end
 
