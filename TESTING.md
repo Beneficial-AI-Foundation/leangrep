@@ -1287,6 +1287,8 @@ scripts/bench.sh -n 1 tree_ one_    # one run of the cases whose names start so
 scripts/bench.sh -n 1 -p one_dense  # also a CPU profile of leangrep on that case
 scripts/bench.sh -n 1 -P 20 one_miss # 20 profiled runs, summed (short cases)
 LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
+scripts/bench.sh --controls -g -n 5 -t 300 # only the three supplementary rows (P18.1), see below
+BENCH_DIR=/scratch/corpus scripts/bench.sh # another corpus directory (made if absent)
 ```
 
 - **Runs** as `scripts/difftest.sh` does: `-j1 --no-mmap` first (D-009), an empty environment,
@@ -1298,7 +1300,7 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   commit the tree is at (`+changes` when `Leangrep/`, `Main.lean`, `c/` or the lakefile differ
   from it: the binary's hash, not the commit, says what ran), and content hashes of `tree/`,
   `one.txt` and `gen/`.
-- **Corpus**, made once in `.lake/bench/` (delete it to rebuild): `tree/` is `reference/`
+- **Corpus**, made once in `.lake/bench/` (or `$BENCH_DIR`; delete it to rebuild): `tree/` is `reference/`
   without its `target/` directories (cargo output, which `scripts/fetch-reference.sh` does not
   make: `reference/regex-syntax-0.8.11/target/` is one, 52 MB, from an early session), and
   `one.txt` is every file rg searches in `tree/` that holds no NUL byte, concatenated in path
@@ -1309,7 +1311,17 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   and 8,000,000 bytes of `one.txt`), `words100.txt`, `words1k.txt`, `words10k.txt` (identifiers
   of `one.txt`), `ignore.txt` (1,000 rules of five glob shapes), `ignore_strategies.txt` (its 400 names and
   extensions, which globset matches without a regex) and `roots.txt` (the
-  directories two levels under `tree/`). Delete `gen/` to remake only those.
+  directories two levels under `tree/`). Delete `gen/` to remake only those. The corpus is
+  made under `flock` on `.lake/bench.lock` (`$BENCH_DIR.lock`, outside the directory), in a
+  sibling directory published by one rename, so two invocations that start together on an
+  empty directory build it once (the second waits and says so on stderr) and neither sees a
+  half-built corpus. It counts as complete when `tree/` and `gen/done` exist; a directory with
+  neither is refused with a message, not deleted. `$BENCH_DIR` names another corpus directory
+  (default `.lake/bench`); its header hashes tell whether it is the same corpus. The corpus depends on where it is: rg reads
+  `.gitignore` files only inside a git work tree, so five crates' own `.gitignore` hide their
+  `Cargo.lock` in `.lake/bench` (the leangrep repository: 746 files searched) and not in a directory outside
+  any repository (751 files, other `one:` and `gen:` hashes, the same `tree:` hash). Use a `BENCH_DIR` under a
+  git work tree, or one whose parent holds a `.git` entry (P18.1's concurrent cold-start test did).
 - **Cases** follow ripgrep's `benchsuite` (`reference/ripgrep/benchsuite/benchsuite`):
   `tree_*` for its Linux-tree cases, `one_*` for its one-big-file (subtitles) cases, with words
   of this corpus; plus cases for the port's known costs (`one_dense`, `one_invert`,
@@ -1319,7 +1331,35 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   `json_invert_*` (two sizes each of Standard and JSON output), `one_only_matching_count`
   and `one_dense_captures`, `one_alternate_casei`, `one_needles_dense` and `one_needles_long` (P13.8: a dense
   case-folded needle set; two 60-byte needles, whose window is long and whose skip bytes are common), `one_unicode_boundary`, and `walk_*` and
-  `compile_words_*` (many roots, many ignore rules, `-F -f` lists on an empty file).
+  `compile_words_*` (many roots, many ignore rules, `-F -f` lists on an empty file). The dense controls of P18.1 come
+  last: `one_count_dense` (`-c e`: 24% of the lines match, one engine entry for each),
+  `one_count_matches_dense` (`--count-matches e`: 746,226 matches, the iteration inside a
+  line), `one_only_matching_dense` (`-c -o '[A-Z]\w+'`, which rg counts as matches: 322,147,
+  the same iteration through the lazy DFA), `one_count_invert_dense` (`-c -v e`: the invert
+  path without printing), and `one_words_100`, `one_words_1k`, `one_words_10k` (the `-F -f`
+  word lists searched in `one.txt`; `compile_words_*` only compile them). They stand after the
+  47 earlier cases, which `scripts/mean-table.py` also averages on their own.
+- **The supplementary suite (`--controls`, P18.1).** `scripts/bench.sh --controls [-g] [-n N] [-t S] [PREFIX...]`
+  runs only three checked rows, `ctl_short_lines` (`-c .` on 65,536 lines of 15 letters plus LF),
+  `ctl_long_lines` (the same command on 256 lines of 4,095 letters plus LF: both files are
+  1,048,576 bytes and every line matches, so the pair says what a line costs against what a
+  byte costs) and `ctl_words_100_w` (`-c -w -F -f words100.txt` on `one.txt`), and never the 54
+  cases; without `--controls` they never run. Rows, columns and the `ok`/`DIFF` check are those
+  of the 54 cases, and grep has arguments for all three. The two synthetic files are in
+  `controls/` of the corpus (made on first use, under the lock, published by a rename), not in
+  `gen/`, so the `gen:` hash of the 54 cases does not move; a `--controls` run prints their hash
+  on a `controls:` header line. The three rows stay in the no-regression gate but outside the
+  historical geometric means (PLAN.md Phase 18 rule 6).
+- **Precision and private paths (P18.1).** Each run is timed with the nanosecond clock (`date
+  +%s%N`), and the raw run lists (the `ms:` and `grep:` lines) are milliseconds with six
+  decimals, which is exact nanoseconds (`7.471719`); the cell is the fastest run cut to a
+  millisecond. `mean-table.py` reads this form and the older whole-millisecond logs, as integer
+  nanoseconds (never through a float). Every invocation makes its own directory
+  `.lake/bench.runs/run.XXXXXX` (`$BENCH_DIR.runs/`: beside the corpus, on its file system) for
+  rg's reference output, the output of each run and the peak-RSS files, so two invocations can run
+  at once; it is removed on exit. With `-p` or `-P N` it is kept, and its `prof/` holds the
+  profiles: the header prints `profiles: .../run.XXXXXX/prof (kept)` and each report is
+  `prof/CASE.txt` there (older runs' profiles are in `.lake/bench/prof/`).
 - **GNU grep (`-g`, added after Phase 17).** `scripts/bench.sh -g` also times GNU grep
   (`$GREP`, default `/usr/bin/grep`, which must print `grep (GNU grep)`: in an interactive
   shell `grep` may be a wrapper around ugrep, which the script refuses). Two columns are
@@ -1355,7 +1395,8 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
     (`tree_unicode_greek` in `grep-U`: grep gives 2,837 of rg's 2,897 lines, the 60 missing
     ones in `jis0212_in.txt` and `sherlock.br`, files grep abandons as invalid UTF-8; the raw
     times are on the line below), `n/a` where grep has no such feature (`--files`, `walk_*`,
-    `json_*`, `-r` replacement, `-U`; `-z` and a bare `-o` are other models, not approximations), or `TIMEOUT`.
+    `json_*`, `-r` replacement, `-U`, a count of matches, `--count-matches` or `-c -o` (grep's `-c`
+    counts lines); `-z` and a bare `-o` are other models, not approximations), or `TIMEOUT`.
     grep's cells are informational: they never change the exit status.
   - Cells of a few milliseconds (`start_*`, `compile_words_*`, `one_miss`, `one_literal`) are
     dominated by process start and the page cache: do not read ratios into them. Use `-n 5`
@@ -1369,6 +1410,19 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   may be several outputs of one binary, comma-separated (their runs are pooled: paired batches). The same file
   twice gives a baseline table. It is the `mean_table.py` of A-27 and A-28, which was kept outside the repository;
   on the four files of Phase 13's final table it prints that table's last line (0.689, 3.57x, 2.50x).
+- **The gate reading of `mean-table.py` (P18.1).** After the geometric means the script prints the
+  Phase 18 reading of the same two files, in integer nanoseconds only (no float decides). With N leangrep
+  samples per binary of a case (pooled files: N is the pooled count), the case is *eligible* iff
+  `sum(A) >= N x 30,000,000` ns; among eligible cases a *regression* is `100 x sum(B) > 108 x sum(A)` and a *target
+  gain* is `100 x sum(B) < 92 x sum(A)`. It lists the eligible regressions and gains, every eligible case with its
+  verdict, and every case under the floor as `info` with its percent change and absolute delta in ms: those rows
+  are never a regression or a gain. It also checks that every case is in both files with the same N and that
+  every `output` verdict is `ok` (leangrep and rg agreed with rg's first run; a grep cell's `DIFF` is not
+  checked); when not, it prints `GATE INVALID` with each reason and exits 1. `python3 -I scripts/mean-table.py
+  --self-test` checks the boundaries (10 -> 11 ms and 29.999 -> 33 ms informational; 30 -> 32.4 ms exactly
+  at the tolerance, not a regression; 30 -> 33 ms a regression; 30 -> 27 ms a gain; 30.49 -> 32.51 ms decided
+  on the unrounded values, not as 30 -> 33; N = 2 pooling; the parser on an old integer log and a new
+  decimal one; the validity checks) and exits 1 on a failure.
 - **Phase 18 comparisons.** P18.1 specifies the harness work for fractional-millisecond logs,
   invocation-private output, serialized corpus initialization and a separate three-case control
   suite. Once P18.1 is complete, use the fixed A/B/B/A schedule in PLAN.md for each task and
@@ -1379,7 +1433,7 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   use the exact failing command and input. They accompany the elapsed-time result.
 - **Profiles.** `perf` cannot open events on this machine (`perf_event_paranoid` is 2, and
   even `cpu-clock:u` fails); gperftools' sampling profiler works. `-p` runs leangrep once with
-  `LD_PRELOAD=libprofiler.so CPUPROFILE=.lake/bench/prof/CASE.1.prof` (1,000 samples a
+  `LD_PRELOAD=libprofiler.so CPUPROFILE=$RUN/prof/CASE.1.prof` (`$RUN` is the invocation's directory, printed in the header; 1,000 samples a
   second) and prints the top of `jeprof --text` (or `pprof`), kept as `prof/CASE.txt`; `-P N`
   makes N runs, `CASE.1.prof` to `CASE.N.prof`, which the reader sums. A case of 20 ms gives
   about 20 samples a run: sum enough runs to rank its functions, and give the sample count
@@ -1399,7 +1453,8 @@ LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
   when the variable is set, and `bench.sh` keeps it through its empty environment. Not an rg
   feature; the output is the same either way, so it only compares speed on one build.
 - The baseline and its profiles are in PROGRESS.md (session 118), the expanded matrix in
-  session 128; PLAN.md Phase 12 says which case each task should move.
+  session 128; PLAN.md Phase 12 says which case each task should move. The 54-case baseline of
+  Phase 18 is in the session of P18.1.
 
 ## 7. Proofs
 

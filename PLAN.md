@@ -10467,7 +10467,7 @@ binary and logs, verify their hashes, and record the failed measurement in the n
 full base-to-candidate diff before merge. This procedure also preserves new files and edits a
 collaborator might have made during a benchmark.
 
-### P18.1 `[ ]` Seven bench cases for dense matches and word lists; the 54-case baseline
+### P18.1 `[x]` Seven bench cases for dense matches and word lists; the 54-case baseline
 
 No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/` or `c/` changes. The seven
 cases were run in session 220 on a scratch copy of `scripts/bench.sh` with exactly the two

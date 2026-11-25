@@ -12789,3 +12789,132 @@ things; none changes a block of P18.4a.
 A-34 limits the Phase 18 percentage gate to cases with a pooled baseline of at least 30 ms.
 The same cutoff applies to target gains, regressions and merge decisions. Smaller cases
 retain their timings, output checks and place in the historical summary.
+
+## Session 225: 2026-11-25: P18.1: the bench harness, three supplementary controls, the 54-case baseline
+
+Changed: `scripts/bench.sh`, `scripts/mean-table.py`, `TESTING.md`, `PLAN.md` (P18.1's marker) and this file. Nothing under `Leangrep/`,
+`LeangrepProofs/`, `Tests/`, `testdata/` or `c/`. The binary is unchanged: sha256 `2ffda6f051baf47951cd95357f37b30eb5875aece53945df4eca9f919fdc2485`
+before and after `lake build`. Base commit `593f9da`.
+
+- **Steps 1 and 2 (the seven cases)**: inserted as printed; the resulting `bench.sh` was `diff`ed against session 220's scratch copy before the other edits
+  and was identical. `scripts/bench.sh -n 1 -t 300 one_count_ one_only_matching_dense one_words_`: seven rows, each `ok`, exit 0. Step 4's three
+  TESTING.md edits as printed.
+- **Step 6 (`--controls`)**: `scripts/bench.sh --controls [-g] [-n N] [-t S] [PREFIX...]` runs only `ctl_short_lines` (`-c .` on 65,536 lines of 15 letters),
+  `ctl_long_lines` (256 lines of 4,095 letters; both files 1,048,576 bytes) and `ctl_words_100_w` (`-c -w -F -f` the absolute `gen/words100.txt` on `one.txt`).
+  The two files are made on first use in `controls/` of the corpus (not `gen/`: the `gen:` hash cannot move) and the header prints a `controls:` line with their
+  hash (`3f2a3686d09fbbdd`). Without `--controls` they never run, and the default is the 54 cases in their old order. Every row has grep arguments, and grep's
+  cells are times (no `DIFF`). `-n 1` smoke: three rows `ok`.
+- **Step 7**: (a) *precision*: runs are timed in nanoseconds and the run lists are milliseconds with six decimals (`7.471719`); `mean-table.py` reads them, and
+  old integer logs, as integer nanoseconds by splitting the text. (b) *the gate reading*, integers only, printed after the old lines: eligible iff `sum(A) >= N x
+  30,000,000`; regression `100 x sum(B) > 108 x sum(A)`; gain `100 x sum(B) < 92 x sum(A)`; informational rows (percent and absolute delta) apart from eligible ones; it
+  checks the same N per case and every `output` verdict, says `GATE INVALID` and exits 1 when not. `python3 -I scripts/mean-table.py --self-test` (23 checks, all
+  passed: 10 -> 11 and 29.999 -> 33 informational, 30 -> 32.4 exactly at the tolerance, 30 -> 33 a regression, 30 -> 27 a gain, 30.49 -> 32.51 decided unrounded, N = 2 pooling,
+  the parser on an old and a new log, the validity checks). On session P18.4's `BASE.txt` and `NEWA.txt` (integer-ms logs) everything the old script printed is byte
+  for byte the old output (`coordinator/old-meantable-on-p18.4-logs.txt`); its gate reading names the same five slower cases as the old line. (c) *isolation*: each
+  invocation has a `mktemp -d` directory `.lake/bench.runs/run.XXXXXX` (`$BENCH_DIR.runs/`, the corpus's file system) for the reference output, run outputs, RSS files and
+  profiles, outside the corpus; removed on exit, kept with `-p`/`-P` (the header and each report print the path of its `prof/`). (d) *corpus*: `flock` on
+  `$BENCH_DIR.lock` (outside the directory), built in a sibling `$BENCH_DIR.tmp.XXXXXX` and published by `mv -T`; "complete" is `tree/` and `gen/done` (what the real corpus
+  has); a directory with neither is refused, not deleted; `BENCH_DIR` names another corpus directory. (e) *cold-start test* (`cold-start.sh`): two single-case runs
+  (`one_miss`, `start_literal`) started 0.3 ms apart on an empty scratch corpus; they ended 7 ms apart (`cold/times.txt`); stderr: one says "making the corpus", the other
+  "waiting for the corpus lock" (`cold/verify.txt`: 1 and 1); both rows `ok`; both headers `tree: 5bdb3c50483d491f`, `one: dd9456a5b10d200f`, `gen: 946e602894199306`, the real
+  corpus's; `diff -rq` of the scratch against the real `tree/`, `gen/` and `one.txt`: identical; the scratch is removed, the logs kept.
+- **A finding about the corpus**: the first cold-start attempt, with the scratch corpus under a directory that is not a git work tree, built a different corpus (751 files
+  searched, other `one:` and `gen:` hashes, the same `tree:` hash): rg reads `.gitignore` files only inside a git work tree, and five crates' own `.gitignore` hide their
+  `Cargo.lock` in `.lake/bench`, which is in the leangrep repository. Not a harness bug (`.lake/bench` rebuilds the same corpus); TESTING.md now says a `BENCH_DIR` must be under
+  a git work tree (the test put an empty `.git` in the scratch parent). That attempt's logs are in `cold-nogit/`.
+- **Done-when**: `scripts/bench.sh -n 1 -t 300 > all.txt` exit 0, `/usr/bin/grep -c ' ok$' all.txt` 54; `git status --porcelain` lists only the permitted files; `lake build`
+  "Build completed successfully (439 jobs)"; `lake test`: 57 suite lines (`regex` counted once, as its total line), 693,829 passed, 0 failed, 13,007 skipped (the skips are the
+  ones every earlier session printed: `regex` 12,961, `automata-determinize` 46); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2838 passed, 0 failed`; `scripts/lint.sh`
+  `lint: ok`.
+- **The baseline** (`scripts/bench.sh -g -n 5 -t 300`, one run of 54 rows, every row `ok`; the table gives the same file twice, so the change column is `+0.0%`; the gate reading
+  has 39 eligible cases and no regression or gain, as it must). Binary sha256 `2ffda6f051baf47951cd95357f37b30eb5875aece53945df4eca9f919fdc2485`; `scripts/bench.sh` sha256
+  `502436f75f71cbce4364a67f048a1999957d1f6d1b082afeb58dc8aa4a14477a`; rg `/usr/bin/rg` 15.2.0. `uptime` before: `12:32:57 up 5 days, 16:00,  1 user,  load average: 1,05, 1,55, 1,75`;
+  after: `12:34:26 ... load average: 1,23, 1,49, 1,71`.
+
+| case | rg | grep-U | grep-C | leangrep base | leangrep base | change | base ÷ rg | base ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| tree_files | 9.3 | – | – | 18.1 | 18.1 | +0.0% | 1.9x | – | ok |
+| tree_files_pipe | 9.5 | – | – | 18.3 | 18.3 | +0.0% | 1.9x | – | ok |
+| tree_literal | 15.2 | 18.3 | 17.8 | 42.6 | 42.6 | +0.0% | 2.8x | 2.3x | ok |
+| tree_literal_pipe | 15.0 | 18.2 | 17.8 | 41.2 | 41.2 | +0.0% | 2.7x | 2.3x | ok |
+| tree_literal_casei | 16.0 | 17.6 | 18.8 | 50.7 | 50.7 | +0.0% | 3.2x | 2.9x | ok |
+| tree_re_literal_suffix | 16.0 | 23.5 | 21.5 | 47.5 | 47.5 | +0.0% | 3.0x | 2.0x | ok |
+| tree_word | 15.0 | 18.9 | 17.7 | 42.8 | 42.8 | +0.0% | 2.8x | 2.3x | ok |
+| tree_unicode_greek | 37.7 | – | – | 76.7 | 76.7 | +0.0% | 2.0x | – | ok |
+| tree_unicode_word | 19.2 | 23.5 | 20.8 | 48.4 | 48.4 | +0.0% | 2.5x | 2.1x | ok |
+| tree_no_literal | 43.9 | 643 | 42.2 | 134 | 134 | +0.0% | 3.0x | 0.2x | ok |
+| tree_alternates | 16.2 | 24.5 | 24.7 | 49.5 | 49.5 | +0.0% | 3.1x | 2.0x | ok |
+| tree_alternates_casei | 20.3 | 30.9 | 32.4 | 73.5 | 73.5 | +0.0% | 3.6x | 2.4x | ok |
+| tree_type | 13.2 | 18.3 | 18.6 | 35.1 | 35.1 | +0.0% | 2.7x | 1.9x | ok |
+| one_literal | 6.6 | 8.8 | 8.6 | 11.5 | 11.5 | +0.0% | 1.7x | 1.3x | ok |
+| one_literal_casei | 7.8 | 8.4 | 9.5 | 21.1 | 21.1 | +0.0% | 2.7x | 2.5x | ok |
+| one_literal_word | 7.1 | 13.4 | 13.1 | 16.9 | 16.9 | +0.0% | 2.4x | 1.3x | ok |
+| one_alternate | 7.7 | 19.1 | 18.8 | 24.3 | 24.3 | +0.0% | 3.1x | 1.3x | ok |
+| one_surrounding_words | 12.1 | 29.9 | 16.1 | 30.0 | 30.0 | +0.0% | 2.5x | 1.0x | ok |
+| one_no_literal | 35.7 | 637 | 37.3 | 105 | 105 | +0.0% | 2.9x | 0.2x | ok |
+| one_dense | 9.0 | 20.5 | 20.5 | 34.9 | 34.9 | +0.0% | 3.9x | 1.7x | ok |
+| one_invert | 75.3 | 69.5 | 68.7 | 876 | 876 | +0.0% | 11.6x | 12.6x | ok |
+| one_every_line | 32.2 | 18.4 | 17.4 | 712 | 712 | +0.0% | 22.1x | 38.6x | ok |
+| one_only_matching | 12.6 | – | – | 53.0 | 53.0 | +0.0% | 4.2x | – | ok |
+| one_multiline | 12.4 | – | – | 22.1 | 22.1 | +0.0% | 1.8x | – | ok |
+| start_literal | 4.9 | 4.2 | 4.1 | 8.5 | 8.5 | +0.0% | 1.7x | 2.0x | ok |
+| start_unicode | 11.5 | 4.4 | 4.1 | 60.5 | 60.5 | +0.0% | 5.3x | 13.8x | ok |
+| start_unicode_casei | 11.8 | 4.4 | 4.1 | 59.3 | 59.3 | +0.0% | 5.0x | 13.4x | ok |
+| ml_dense_1m | 8.1 | – | – | 78.7 | 78.7 | +0.0% | 9.7x | – | ok |
+| ml_dense_4m | 15.9 | – | – | 287 | 287 | +0.0% | 18.1x | – | ok |
+| one_miss | 6.7 | 6.4 | 6.1 | 11.7 | 11.7 | +0.0% | 1.7x | 1.8x | ok |
+| out_invert_2m | 11.9 | 10.6 | 10.4 | 71.0 | 71.0 | +0.0% | 6.0x | 6.7x | ok |
+| out_invert_8m | 51.5 | 47.9 | 47.7 | 596 | 596 | +0.0% | 11.6x | 12.4x | ok |
+| json_invert_2m | 53.1 | – | – | 215 | 215 | +0.0% | 4.0x | – | ok |
+| json_invert_8m | 598 | – | – | 2010 | 2010 | +0.0% | 3.4x | – | ok |
+| one_only_matching_count | 14.0 | 22.1 | 11.7 | 22.8 | 22.8 | +0.0% | 1.6x | 1.0x | ok |
+| one_dense_captures | 10.6 | – | – | 163 | 163 | +0.0% | 15.3x | – | ok |
+| one_alternate_casei | 11.1 | 25.6 | 27.0 | 46.0 | 46.0 | +0.0% | 4.1x | 1.8x | ok |
+| one_needles_dense | 11.6 | – | – | 66.6 | 66.6 | +0.0% | 5.7x | – | ok |
+| one_needles_long | 14.3 | – | – | 89.9 | 89.9 | +0.0% | 6.3x | – | ok |
+| one_unicode_boundary | 168 | 483 | 32.9 | 659 | 659 | +0.0% | 3.9x | 1.4x | ok |
+| walk_many_roots | 9.9 | – | – | 19.2 | 19.2 | +0.0% | 1.9x | – | ok |
+| walk_ignore_rules | 26.1 | – | – | 43.5 | 43.5 | +0.0% | 1.7x | – | ok |
+| walk_ignore_strategies | 9.8 | – | – | 20.5 | 20.5 | +0.0% | 2.1x | – | ok |
+| walk_ignore_suffix | 10.5 | – | – | 20.6 | 20.6 | +0.0% | 2.0x | – | ok |
+| compile_words_100 | 6.3 | 4.5 | 4.1 | 8.9 | 8.9 | +0.0% | 1.4x | 2.0x | ok |
+| compile_words_1k | 8.9 | 5.0 | 5.1 | 23.8 | 23.8 | +0.0% | 2.7x | 4.7x | ok |
+| compile_words_10k | 16.5 | 11.5 | 10.4 | 108 | 108 | +0.0% | 6.5x | 9.4x | ok |
+| one_count_dense | 12.8 | 12.3 | 11.6 | 129 | 129 | +0.0% | 10.1x | 10.5x | ok |
+| one_count_matches_dense | 29.7 | – | – | 911 | 911 | +0.0% | 30.7x | – | ok |
+| one_only_matching_dense | 62.7 | – | – | 1132 | 1132 | +0.0% | 18.0x | – | ok |
+| one_count_invert_dense | 18.2 | 14.8 | 14.2 | 257 | 257 | +0.0% | 14.1x | 17.4x | ok |
+| one_words_100 | 32.6 | 67.5 | 67.7 | 155 | 155 | +0.0% | 4.8x | 2.3x | ok |
+| one_words_1k | 47.4 | 77.2 | 76.9 | 140 | 140 | +0.0% | 3.0x | 1.8x | ok |
+| one_words_10k | 53.8 | 52.0 | 51.5 | 369 | 369 | +0.0% | 6.9x | 7.1x | ok |
+
+Means of [5] runs per binary, ms. 54 cases. Geometric means: base ÷ base 1.000 (54 cases); base ÷ rg 4.00x (54); base ÷ grep-U 2.81x (36 cases with a grep column).
+The first 47 cases (those of every table before Phase 18): base ÷ base 1.000 (47 cases); base ÷ rg 3.51x (47); base ÷ grep-U 2.51x (31 cases with a grep column).
+Cases more than 8% slower on the mean: none.
+
+  Means of [5] runs per binary, ms. 54 cases. Geometric means: base ÷ base 1.000 (54 cases); base ÷ rg 4.00x (54); base ÷ grep-U 2.81x (36 cases with a grep column).
+  The first 47 cases (those of every table before Phase 18): base ÷ base 1.000 (47 cases); base ÷ rg 3.51x (47); base ÷ grep-U 2.51x (31 cases with a grep column).
+  Cases more than 8% slower on the mean: none.
+
+- **The supplementary controls' baseline** (`scripts/bench.sh --controls -g -n 5 -t 300`, three rows `ok`; outside the geometric means). `uptime` before: `12:34:26 ... load average:
+  1,23, 1,49, 1,71`; after: `12:34:28 ... load average: 1,30, 1,50, 1,71`. Two of the three are eligible (at least 30 ms); `ctl_long_lines` (9.7 ms) is informational.
+
+| case | rg | grep-U | grep-C | leangrep base | leangrep base | change | base ÷ rg | base ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| ctl_short_lines | 7.5 | 5.6 | 5.3 | 68.0 | 68.0 | +0.0% | 9.0x | 12.1x | ok |
+| ctl_long_lines | 5.3 | 4.6 | 4.3 | 9.7 | 9.7 | +0.0% | 1.8x | 2.1x | ok |
+| ctl_words_100_w | 34.2 | 67.8 | 70.3 | 191 | 191 | +0.0% | 5.6x | 2.8x | ok |
+
+Means of [5] runs per binary, ms. 3 cases. Geometric means: base ÷ base 1.000 (3 cases); base ÷ rg 4.51x (3); base ÷ grep-U 4.17x (3 cases with a grep column).
+Cases more than 8% slower on the mean: none.
+
+- **Against session 220's table** (same binary): five cases differ by more than 8% on leangrep's mean, and every one is faster now: `json_invert_2m` (273 -> 215 ms) and
+  `one_words_10k` (402 -> 369) have an rg mean of at least 30 ms; `tree_literal_casei` (55.6 -> 50.7), `one_dense_captures` (183 -> 163) and `compile_words_10k` (121 -> 108) have
+  a session-220 leangrep mean of at least 30 ms. Plan step 5 asks for a second run, so all five were run again (`BASE-second.txt`, `uptime` `12:34:57 ... load average: 1,01, 1,41, 1,68`),
+  and both runs are kept: `json_invert_2m` 215 and 215, `one_words_10k` 369 and 375, `tree_literal_casei` 50.7 and 50.1, `one_dense_captures` 163 and 166, `compile_words_10k` 108 and 107. The
+  table above is the first run. Session 220 ran the cases at load 2.47 after the run; this one under 1.3.
+- **Evidence** (outside the repository): `/home/semar/.cache/leangrep-baselines/phase18-p18.1/` (`README.txt` lists it): every bench output, the mean tables, the self-test,
+  the cold-start logs, the four checks' logs, the `uptime` readings and the binary hashes.
+- Not done / deviations: `CLAUDE.md`'s "Build and test" row for `scripts/bench.sh` is not updated (not a permitted file of this task; it names `-p | -P N` and does not list `--controls` or
+  `BENCH_DIR`). Stubs: none. Performance notes: unchanged.
+- Next: P18.2a (P18.2 is built in its own worktree, A-29 rule 5).
