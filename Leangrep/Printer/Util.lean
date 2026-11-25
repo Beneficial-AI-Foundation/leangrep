@@ -26,6 +26,10 @@ Deliberate differences from Rust:
   serves the printer's searches too. Here `findIterAtInContext`, `replaceWithCapturesInContext`
   and `Replacer.replaceAll` take the cache after the matcher and return it with their result,
   on a matcher error too; a sink keeps its own (`Printer/Standard.lean`).
+- `trimLineTerminator` tests the terminator with `isSuffixRange` (P18.2d), which reads the last
+  byte of the range in the buffer; Rust's `lineterm.is_suffix(&buf[*line])` reads it through a
+  slice, and the port's first form copied the range to do so. `LeangrepProofs/Printer/Util.lean`
+  proves the two tests equal (`isSuffixRange_eq`).
 -/
 namespace Leangrep.Printer
 
@@ -127,12 +131,21 @@ def trimAsciiPrefix (lineTerm : LineTerminator) (slice : ByteArray) (range : Mat
   termination_by range.end - i
   range.withStart (count range.start)
 
+/-- `lineTerm.isSuffix (buf.extract start «end»)` without the copy: does `buf[start..end]`, its end
+clamped to the buffer as `extract` clamps it, end with the terminator's last byte? Equal to that
+expression (`LeangrepProofs/Printer/Util.lean`, `isSuffixRange_eq`). `findIterAtInContext` and
+`Replacer.replaceAll` ask it of `buf[0..end]`, the whole buffer up to the line's end, for every
+line whose matches are looked at: that copy cost 9 to 18% of such searches (PLAN.md P18.2d). -/
+def isSuffixRange (lineTerm : LineTerminator) (buf : ByteArray) (start «end» : Nat) : Bool :=
+  let stop := min «end» buf.size
+  start < stop && buf[stop - 1]! == lineTerm.asByte
+
 /-- If `buf[line]` ends with the searcher's line terminator, the range without it (and without
 a `\r` before it for CRLF), and the removed bytes; otherwise `line` and no bytes. -/
 def trimLineTerminator (searcher : Searcher) (buf : ByteArray) (line : Match) :
     ByteArray × Match :=
   let lineterm := searcher.lineTerminator
-  if lineterm.isSuffix (buf.extract line.start line.end) then
+  if isSuffixRange lineterm buf line.start line.end then
     let e := line.end - 1
     let e := if lineterm.isCrlf && e > 0 && buf[e - 1]? == some '\r'.toUInt8 then e - 1 else e
     (buf.extract e line.end, line.withEnd e)

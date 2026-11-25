@@ -4945,6 +4945,7 @@ LeangrepProofs/BitMask.lean                       P13.16 (was the one place of `
 LeangrepProofs/RegexSyntax/Hir/Interval.lean      P13.16 (negate, single-range lemmas), P13.33 to P13.40
 LeangrepProofs/RegexSyntax/Utf8.lean              P13.42 to P13.44 (P13.41 changes the port only)
 LeangrepProofs/Core/Search.lean                   P18.2b
+LeangrepProofs/Printer/Util.lean                  P18.2d
 ```
 
 A proof module has the path of the port module it is about. Its declarations go in the port
@@ -11092,7 +11093,7 @@ the safe rollback procedure above if the gate fails.
   header bullet is there; PROGRESS.md has both gate tables. PORT_MAP.md: add `P18.2c` to the task
   column of the `standard.rs` row.
 
-### P18.2d `[ ]` `trimLineTerminator` reads the terminator in place: `isSuffixRange`, proved equal (the rewrite)
+### P18.2d `[x]` `trimLineTerminator` reads the terminator in place: `isSuffixRange`, proved equal (the rewrite)
 - Depends on: P18.2c.
 - Files: `Leangrep/Printer/Util.lean`, `Tests/PrinterUtil.lean`, new
   `LeangrepProofs/Printer/Util.lean`, `LeangrepProofs.lean` (one import).
