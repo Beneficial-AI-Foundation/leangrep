@@ -11310,7 +11310,7 @@ the safe rollback procedure above if the gate fails.
   PLAN.md "The library" (Phase 13): add the line
   `LeangrepProofs/Printer/Util.lean                  P18.2d`.
 
-### P18.2e `[ ]` The step's table, and the merge (rules 5 and 6)
+### P18.2e `[x]` The step's table, and the merge (rules 5 and 6)
 - Depends on: P18.2a to P18.2d, each `[x]` or dropped by rule 4 (in the worktree's PLAN.md).
 - Step 1. Run the rule 6 paired timing protocol in the active step worktree using
   `.lake/p18.2/base` and the final candidate. Save both tables and all raw logs.
