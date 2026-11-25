@@ -10589,7 +10589,7 @@ insertions below: every one said `ok`, and the grep cells were as shown.
   54-row table with both lines of geometric means; `lake build`, `lake test`,
   `scripts/difftest.sh` and `scripts/lint.sh` pass as before.
 
-### P18.1b `[ ]` The timing protocol of A-35: nine runs, medians, a RAM disk, and a null test
+### P18.1b `[x]` The timing protocol of A-35: nine runs, medians, a RAM disk, and a null test
 
 - Depends on: P18.1 (`[x]`), P18.4b (`[x]`), DECISIONS.md A-35. Runs on `main` directly
   (measurement, as P18.1). No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`

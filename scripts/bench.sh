@@ -21,6 +21,8 @@
 #       GREP      GNU grep for -g     (default: /usr/bin/grep; must say "GNU grep", not ugrep or a wrapper)
 #       PPROF     profile reader      (default: the first of pprof, google-pprof, jeprof)
 #       BENCH_DIR the corpus directory (default: .lake/bench; made if absent, see "The corpus")
+#       BENCH_RUNS the directory of the runs' output (default: /dev/shm/leangrep-bench-UID; made if
+#                 absent; must be on tmpfs, else exit 2; see "Private paths")
 #
 # Both binaries run as in scripts/difftest.sh: `-j1 --no-mmap` first (D-009), an empty
 # environment (no config file, no global gitignore), stdout to a file. Every run of both
@@ -41,11 +43,13 @@
 # waits) never see a half-built corpus. The supplementary files of --controls live in
 # $BENCH_DIR/controls/, outside gen/, so the gen: hash of the 54 cases does not change.
 #
-# Private paths. Every invocation makes its own directory, $BENCH_DIR.runs/run.XXXXXX, on the
-# corpus's file system, for the output of each run, rg's reference output, the peak-RSS files
-# and the profiles; nothing of it is in a tree that is regenerated, and two invocations can run
-# at once. It is removed on exit, except that with -p or -P its prof/ is the place of the
-# profiles and the directory is kept.
+# Private paths (A-35, P18.1b). Every invocation makes its own directory, $BENCH_RUNS/run.XXXXXX,
+# for the output of each run, rg's reference output and the peak-RSS files. $BENCH_RUNS is on a RAM
+# disk (tmpfs, default /dev/shm/leangrep-bench-UID): a timed run's stdout then costs no disk I/O,
+# and the script refuses (exit 2) a directory on another file system. The header prints the
+# directory and its file system type. Nothing of it is in a tree that is regenerated, two
+# invocations can run at once, and it is removed on exit. The profiles (-p, -P N) are on the
+# disk, in $BENCH_DIR.runs/prof.XXXXXX, which is kept and whose path the header prints.
 #
 # Times. Each run is timed with the nanosecond clock (`date +%s%N`) and its raw time is kept
 # whole: the run lists (the "ms:" and "grep:" lines) are milliseconds with six decimals, which
@@ -126,8 +130,12 @@ fi
 
 bench=$(realpath -m "${BENCH_DIR:-$root/.lake/bench}")
 tree=$bench/tree one=$bench/one.txt gen=$bench/gen controls=$bench/controls
-runs_dir=$bench.runs
+runs_dir=${BENCH_RUNS:-/dev/shm/leangrep-bench-$(id -u)}
 mkdir -p "$(dirname "$bench")" "$runs_dir" || exit 2
+runs_dir=$(realpath -m "$runs_dir")
+runs_fs=$(stat -f -c %T "$runs_dir") # one invocation's files are never on the disk (A-35)
+[ "$runs_fs" = tmpfs ] ||
+  { echo "bench: $runs_dir is on $runs_fs, not tmpfs: set BENCH_RUNS to a directory on a RAM disk (A-35)" >&2; exit 2; }
 
 # make_gen GENDIR TREE ONE: the controls of P12.8a, all made from one.txt or by count.
 make_gen() {
@@ -211,9 +219,12 @@ if ! flock -n 9; then echo "bench: waiting for the corpus lock ($bench.lock)" >&
 ensure_corpus || exit 2
 flock -u 9; exec 9>&- # no timed run holds the lock
 
-work=$(mktemp -d "$runs_dir/run.XXXXXX") || exit 2 # this invocation's own paths
-mkdir -p "$work/prof" || exit 2
-[ "$profile" = 0 ] && trap 'rm -rf "$work"' EXIT
+work=$(mktemp -d "$runs_dir/run.XXXXXX") || exit 2 # this invocation's own paths, on tmpfs
+trap 'rm -rf "$work"' EXIT
+prof_dir=''
+if [ "$profile" != 0 ]; then # kept, on the disk
+  mkdir -p "$bench.runs" && prof_dir=$(mktemp -d "$bench.runs/prof.XXXXXX") || exit 2
+fi
 
 stats() { # DIR PATH...: rg's "files searched" and "bytes searched" for a search of PATH...
   (cd "$1" && shift && env -i PATH=/usr/bin:/bin "$RG" "${INJECT[@]}" --stats -c zzzzqqqq "$@" </dev/null) |
@@ -230,7 +241,8 @@ echo "tree: $(stats "$tree")sha256 $(treehash "$tree")"
 echo "one:  $(stats "$bench" one.txt)sha256 $(hash < "$one")"
 echo "gen:  sha256 $(treehash "$gen")"
 [ "$controls_on" = 1 ] && echo "controls: sha256 $(treehash "$controls") ($(cd "$controls" && ls | tr '\n' ' ' | sed 's/ $//'))"
-[ "$profile" != 0 ] && echo "profiles: $work/prof (kept)"
+echo "runs dir: $work ($runs_fs)"
+[ "$profile" != 0 ] && echo "profiles: $prof_dir (kept)"
 if [ "$grep_on" = 1 ]; then
   echo "grep: $GREP (sha256 $(hash < "$GREP"); $("$GREP" --version 2>&1 | head -n1)); grep-U runs in LC_ALL=$GREP_UTF8, grep-C in LC_ALL=C"
   # The files grep visits with the tree flags (-c prints a line for every file it opens, a binary file
@@ -455,10 +467,10 @@ bench() { # NAME WHERE ARGS...; json_* cases compare after `normalise`
 # of several runs under the same symbols.
 prof() {
   local name=$1 where=$2; shift 2
-  local i ms code k files=() report=$work/prof/$name.txt why=''
-  rm -f "$work/prof/$name".*prof "$report"
+  local i ms code k files=() report=$prof_dir/$name.txt why=''
+  rm -f "$prof_dir/$name".*prof "$report"
   for ((i = 1; i <= profile; i++)); do
-    files+=("$work/prof/$name.$i.prof")
+    files+=("$prof_dir/$name.$i.prof")
     extra_env=(LD_PRELOAD="$lib" CPUPROFILE="${files[-1]}" CPUPROFILE_FREQUENCY=1000)
     wrap=(setarch "$(uname -m)" -R)
     read -r ms code k < <(time_one "$where" "$LEANGREP" "$work/lg" "$@")
@@ -469,7 +481,7 @@ prof() {
   done
   [ -z "$why" ] && { "$PPROF" --text "$LEANGREP" "${files[@]}" > "$report" 2>/dev/null &&
     grep -q '^Total: [0-9]* samples' "$report" || why="the reader failed"; }
-  if [ -z "$why" ]; then sed -n '1,26p' "$report" | sed 's/^/    /'; echo "    profile: $work/prof/$name.*.prof; report $report"
+  if [ -z "$why" ]; then sed -n '1,26p' "$report" | sed 's/^/    /'; echo "    profile: $prof_dir/$name.*.prof; report $report"
   else echo "    PROFILE FAILED ($why)"; incomplete=$((incomplete + 1)); fi
 }
 

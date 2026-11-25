@@ -80,7 +80,7 @@ Run from the repository root.
 | `lake test` | Runs every Lean test suite. `lake test -- NAME` runs suites whose name starts with NAME. |
 | `scripts/difftest.sh [-v] [FILE...]` | Runs rg and `leangrep` on the same cases and compares. Default: `scripts/difftest-selftest.sh`, then all of `testdata/diff/*.sh`. |
 | `scripts/lint.sh` | Checks rules 3 and the pure-core fence. Must print `lint: ok`. |
-| `scripts/bench.sh [-n RUNS] [-t SECS] [-p \| -P N] [CASE...]` | Times rg and `leangrep` on a fixed corpus, checking every run's output; `-p` profiles, `-P N` sums N profiled runs (TESTING.md section 6). Not a test; Phase 12 records its numbers. |
+| `scripts/bench.sh [--controls] [-n RUNS] [-t SECS] [-g] [-p \| -P N] [CASE...]` | Times rg and `leangrep` on a fixed corpus (`BENCH_DIR`, on the disk), checking every run's output, which is written under `BENCH_RUNS` (a RAM disk, default `/dev/shm/leangrep-bench-UID`; exit 2 if not tmpfs); `--controls` runs the three supplementary rows, `-g` times GNU grep, `-p` profiles, `-P N` sums N profiled runs (TESTING.md section 6). Not a test; Phase 12 records its numbers. |
 | `python3 -I scripts/mean-table.py BASE.txt NEW.txt [BASE_LABEL NEW_LABEL]` | Prints the table of means of two `scripts/bench.sh -g -n N` outputs, with geometric means over all cases and over the first 47 (TESTING.md section 6; PLAN.md Phase 18 rule 6). Not a test. |
 | `python3 -I scripts/gen-regex-testdata.py` | Regenerates `testdata/regex/` from `reference/`. Only when the reference changes. |
 | `python3 -I scripts/gen-unicode-tables.py` | Regenerates `Leangrep/RegexSyntax/UnicodeTables/` from `reference/` and stamps their hash into `UnicodeTables.lean` (Lake does not track `include_str` files). |

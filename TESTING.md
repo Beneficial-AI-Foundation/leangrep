@@ -1289,6 +1289,8 @@ scripts/bench.sh -n 1 -P 20 one_miss # 20 profiled runs, summed (short cases)
 LEANGREP=path/to/old scripts/bench.sh # another binary (made absolute)
 scripts/bench.sh --controls -g -n 5 -t 300 # only the three supplementary rows (P18.1), see below
 BENCH_DIR=/scratch/corpus scripts/bench.sh # another corpus directory (made if absent)
+BENCH_RUNS=/dev/shm/x scripts/bench.sh     # another directory for the runs' output (tmpfs only)
+scripts/bench.sh -g -n 9 -t 300            # one batch of a gate's schedule (PLAN.md "Paired timing")
 ```
 
 - **Runs** as `scripts/difftest.sh` does: `-j1 --no-mmap` first (D-009), an empty environment,
@@ -1355,11 +1357,16 @@ BENCH_DIR=/scratch/corpus scripts/bench.sh # another corpus directory (made if a
   decimals, which is exact nanoseconds (`7.471719`); the cell is the fastest run cut to a
   millisecond. `mean-table.py` reads this form and the older whole-millisecond logs, as integer
   nanoseconds (never through a float). Every invocation makes its own directory
-  `.lake/bench.runs/run.XXXXXX` (`$BENCH_DIR.runs/`: beside the corpus, on its file system) for
-  rg's reference output, the output of each run and the peak-RSS files, so two invocations can run
-  at once; it is removed on exit. With `-p` or `-P N` it is kept, and its `prof/` holds the
-  profiles: the header prints `profiles: .../run.XXXXXX/prof (kept)` and each report is
-  `prof/CASE.txt` there (older runs' profiles are in `.lake/bench/prof/`).
+  `$BENCH_RUNS/run.XXXXXX` for rg's reference output, the output of each run and the peak-RSS files,
+  so two invocations can run at once; it is removed on exit.
+- **The runs are on a RAM disk (P18.1b, A-35).** `$BENCH_RUNS` defaults to `/dev/shm/leangrep-bench-UID`
+  (made if absent), so that a timed run's stdout costs no disk I/O; the script exits 2 with a message when
+  `stat -f -c %T` of it is not `tmpfs` (`BENCH_RUNS=<a directory on the disk>` is how to see the
+  refusal), and the header prints `runs dir: /dev/shm/leangrep-bench-UID/run.XXXXXX (tmpfs)`. The corpus
+  stays in `$BENCH_DIR` on the disk (it is read, not written). The profiles of `-p` and `-P N` are written
+  to the disk, in `$BENCH_DIR.runs/prof.XXXXXX` (`.lake/bench.runs/`), which is kept: the header
+  prints `profiles: .../prof.XXXXXX (kept)` and each report is `CASE.txt` there (older runs' profiles are in
+  `.lake/bench.runs/run.XXXXXX/prof/` and `.lake/bench/prof/`).
 - **GNU grep (`-g`, added after Phase 17).** `scripts/bench.sh -g` also times GNU grep
   (`$GREP`, default `/usr/bin/grep`, which must print `grep (GNU grep)`: in an interactive
   shell `grep` may be a wrapper around ugrep, which the script refuses). Two columns are
@@ -1410,31 +1417,42 @@ BENCH_DIR=/scratch/corpus scripts/bench.sh # another corpus directory (made if a
   may be several outputs of one binary, comma-separated (their runs are pooled: paired batches). The same file
   twice gives a baseline table. It is the `mean_table.py` of A-27 and A-28, which was kept outside the repository;
   on the four files of Phase 13's final table it prints that table's last line (0.689, 3.57x, 2.50x).
-- **The gate reading of `mean-table.py` (P18.1).** After the geometric means the script prints the
-  Phase 18 reading of the same two files, in integer nanoseconds only (no float decides). With N leangrep
-  samples per binary of a case (pooled files: N is the pooled count), the case is *eligible* iff
-  `sum(A) >= N x 30,000,000` ns; among eligible cases a *regression* is `100 x sum(B) > 108 x sum(A)` and a *target
-  gain* is `100 x sum(B) < 92 x sum(A)`. It lists the eligible regressions and gains, every eligible case with its
-  verdict, and every case under the floor as `info` with its percent change and absolute delta in ms: those rows
-  are never a regression or a gain. It also checks that every case is in both files with the same N and that
-  every `output` verdict is `ok` (leangrep and rg agreed with rg's first run; a grep cell's `DIFF` is not
-  checked); when not, it prints `GATE INVALID` with each reason and exits 1. `python3 -I scripts/mean-table.py
-  --self-test` checks the boundaries (10 -> 11 ms and 29.999 -> 33 ms informational; 30 -> 32.4 ms exactly
-  at the tolerance, not a regression; 30 -> 33 ms a regression; 30 -> 27 ms a gain; 30.49 -> 32.51 ms decided
-  on the unrounded values, not as 30 -> 33; N = 2 pooling; the parser on an old integer log and a new
-  decimal one; the validity checks) and exits 1 on a failure.
-- **Phase 18 comparisons.** P18.1 specifies the harness work for fractional-millisecond logs,
-  invocation-private output, serialized corpus initialization and a separate three-case control
-  suite. Once P18.1 is complete, use the fixed A/B/B/A schedule in PLAN.md for each task and
-  merge. Compare unrounded pooled arithmetic means and retain both pair results and all raw
-  samples. Apply the strict 8% timing gate only when the pooled leangrep baseline mean is
-  at least 30 ms before rounding. Report smaller cases with their absolute and percentage
-  changes and check their outputs. Report the controls separately from the historical 54-case table. Layout diagnostics
-  use the exact failing command and input. They accompany the elapsed-time result.
+- **The gate reading of `mean-table.py` (P18.1; on medians since P18.1b, A-35).** After the geometric means
+  the script prints the Phase 18 reading of the same two files, in integer nanoseconds only (no float decides),
+  headed "decision on medians (A-35)". For a case, `m2(X)` is twice the median of the pooled leangrep samples of
+  X (the two middle samples summed for an even count, twice the middle one for an odd count: exact; pooled
+  files add their samples). The case is *eligible* iff `m2(A) >= 60,000,000` (a median of at least 30 ms); among
+  eligible cases a *regression* is `100 x m2(B) > 108 x m2(A)` and a *target gain* is `100 x m2(B) < 92 x m2(A)`.
+  It lists the eligible regressions and gains, every eligible case with the medians of A and B in ms (three
+  decimals), the percent change and its verdict, and every case under the floor as `info` with its medians,
+  percent change and absolute delta in ms: those rows are never a regression or a gain. The table, its mean
+  columns, the geometric means and the line "Cases more than 8% slower on the mean" are still means, as in every
+  earlier table (on the logs of P18.4 that part of the output is byte for byte what it was). The reading also
+  checks that every case is in both files with the same N and that every `output` verdict is `ok` (leangrep and rg
+  agreed with rg's first run; a grep cell's `DIFF` is not checked); when not, it prints `GATE INVALID` with each
+  reason and exits 1. `python3 -I scripts/mean-table.py --self-test` checks the boundaries on medians (10 -> 11
+  ms and 29.999 -> 33 ms informational; 30 -> 32.4 ms exactly at the tolerance, not a regression; 30 ->
+  32.400001 ms and 30 -> 33 ms regressions; 30 -> 27 ms a gain; 30 -> 27.6 ms exactly at the tolerance; 30.49 ->
+  32.51 ms decided on the unrounded values, not as 30 -> 33), the median of an odd and of an even count
+  (18 samples: the mean of the two middle ones, exact), a case whose mean is at least 30 ms and whose median is
+  below it (informational), a case with two modes (A seven samples of 450 ms and two of 650, B five and four:
+  the means differ by +9.0%, the medians are equal, so within), N = 2 pooling, the parser on an old integer log
+  and a new decimal one, and the validity checks; it exits 1 on a failure.
+- **Phase 18 comparisons (A-35).** Each gate is a schedule of two batches of `-g -n 9 -t 300` per binary in the
+  order A, B, B, A, for the 54 cases and again with `--controls`, each batch started with a 1-minute load under 2
+  and its `uptime` recorded, the runs on the RAM disk above; the decision reads the medians of the pooled 18
+  samples (the gate reading above), the table's means being kept for comparison with earlier tables. The one
+  confirmation schedule, and the rule that a schedule is repeated only for a mechanical reason (a row that is
+  not `ok`, a nonzero exit status, an interrupted invocation, `GATE INVALID`, a load of 2 or more at the start
+  of a batch), are in PLAN.md "Paired timing and safe task rollback"; they are not repeated here. Retain
+  both pair results (`A1,A2` against `B1,B2` is the pooled reading; `A1` against `B1` and `A2` against `B2`
+  are the pairs) and all raw samples. Report cases whose A median is under 30 ms with their absolute and
+  percentage changes and check their outputs. Report the controls separately from the historical 54-case table.
+  Layout diagnostics use the exact failing command and input. They accompany the elapsed-time result.
 - **Profiles.** `perf` cannot open events on this machine (`perf_event_paranoid` is 2, and
   even `cpu-clock:u` fails); gperftools' sampling profiler works. `-p` runs leangrep once with
-  `LD_PRELOAD=libprofiler.so CPUPROFILE=$RUN/prof/CASE.1.prof` (`$RUN` is the invocation's directory, printed in the header; 1,000 samples a
-  second) and prints the top of `jeprof --text` (or `pprof`), kept as `prof/CASE.txt`; `-P N`
+  `LD_PRELOAD=libprofiler.so CPUPROFILE=$PROF/CASE.1.prof` (`$PROF` is the invocation's profile directory on the disk, printed in the header; 1,000 samples a
+  second) and prints the top of `jeprof --text` (or `pprof`), kept as `$PROF/CASE.txt`; `-P N`
   makes N runs, `CASE.1.prof` to `CASE.N.prof`, which the reader sums. A case of 20 ms gives
   about 20 samples a run: sum enough runs to rank its functions, and give the sample count
   with any fraction. Profiled runs have address-space randomisation off (`setarch -R`), or
