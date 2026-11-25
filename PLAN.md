@@ -12266,7 +12266,7 @@ on the candidate remains the merge criterion.
   (PROGRESS.md has all 54). The four commands ran on the tree after P18.4a as a whole.
 - Record in PROGRESS.md: the paired timing tables, load readings and both binary hashes.
 
-### P18.4a `[ ]` `verify` compares in a loop over machine words: `verifyGo`, proved equal (the rewrite)
+### P18.4a `[x]` `verify` compares in a loop over machine words: `verifyGo`, proved equal (the rewrite): not merged, dropped by rule 3
 - Depends on: P18.3c (`[x]`, merged or not). First do "The step's worktree" above.
 - Files: `Leangrep/AhoCorasick/Packed/RabinKarp.lean`, `Tests/AutomataPrefilter.lean`,
   `testdata/diff/needles.sh`, `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`. No new file.
@@ -12584,7 +12584,7 @@ on the candidate remains the merge criterion.
   (`verify_eq`: P18.4a)". PLAN.md "The library" (Phase 13): the line of
   `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean` gains `, P18.4a`.
 
-### P18.4b `[ ]` The step's table, and the merge (rules 5 and 6)
+### P18.4b `[x]` The step's table, and the merge (rules 5 and 6): not merged
 - Depends on: P18.4a, `[x]` or dropped by rule 4 (in the worktree's PLAN.md).
 - Step 1. Run the rule 6 paired timing protocol in the active step worktree using
   `.lake/p18.4/base` and the final candidate. Save both tables and all raw logs.

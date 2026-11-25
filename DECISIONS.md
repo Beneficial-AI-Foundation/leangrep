@@ -2607,7 +2607,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-37.
+the answer.` Numbering continues from Q-38.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -2647,6 +2647,18 @@ the answer.` Numbering continues from Q-37.
   once, with a proof of equivalence through the consumed prefix (emitted events, cache at the stop, first error, switch to the slow search). It changes `Matcher`'s `Api`
   and is estimated at about 8 times rg only if the other costs stay fixed (they may not). Do you decide that (a) variant B is planned as a step of this round, (b) PR-22's candidates
   that leave the `Api` alone come first or instead, or (c) the entry stays as it is and the round goes on to P18.4? Nothing waits on the answer: nothing of variant B is built.
+- **Q-37 (Phase 18 rules 3, 4 and 6; A-33; A-34; PLAN.md P18.4a, P18.4b).** The paired gate (two five-run batches per binary, A/B/B/A, pooled means,
+  strict 8%) failed P18.4a on two cases its change does not touch (`one_invert` +12.68%, `json_invert_8m` +13.44%; its target `one_needles_long`
+  -29.81%), in a schedule with no identified measurement failure (1-minute loads 0.90 to 1.36, `vmstat` 97 to 99% idle, rg's `one_invert` 73 to 83 ms
+  in every batch). Compared with itself across P18.4a's two schedules, the candidate reads `one_invert` +20.12% (462.1 to 555.0 ms) and the base
+  -13.58% (570.0 to 492.6 ms); both binaries' `one_invert` samples fall into two modes (about 450 ms and 600 to 740 ms). In this run four schedules
+  were discarded as identified measurement failures and repeated whole: P18.2c one (rg's own `json_invert_2m` 107 to 153 ms against 53 in one batch),
+  P18.3a two (rg's `out_invert_2m` doubled with a `tree_no_literal` spike in one batch; then `one_only_matching` 51 to 64 ms in one batch of a binary
+  that read 40 to 43 in its other, with the 5-minute load above 2), P18.4a one (`json_invert_2m` 184 to 234 ms in one batch of a binary that read 139
+  to 147 in its other, rg's `json_invert_8m` 574 to 1015 ms against 435 to 444). Should the gate change for cases whose own base varies this much
+  (more batches, medians or a per-case noise band, CPU isolation, a confirming schedule when only non-target cases fail), and should P18.4a, preserved
+  at `69f7908` on branch `p18.4`, be re-gated under the answer? P18.4 is recorded "not merged" under the rules as written. Nothing else waits on the
+  answer.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;

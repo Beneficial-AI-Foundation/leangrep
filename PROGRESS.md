@@ -23,6 +23,8 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
 
 - **Phase 18, after P18.3 (session 232).** The step is merged into `main` (binary `43538b2d89d10579`; only P18.3a is built, P18.3b waits for Q-33): the 54 cases are 3.42 times rg on the geometric mean (the 47 earlier cases 3.11), 0.986 and 0.989 of `main`'s before the step (the base, `main` after P18.2, was 3.45 and 3.13 times rg in session 230), the two targets `one_every_line` and `one_only_matching_dense` gain 14.3% and 14.2%, no eligible case more than 8% slower. `one_every_line` is still 13.3 times rg: rule 7 triggers, PR-25 and Q-36. The table is in "Session 232".
 
+- **Phase 18, P18.4 (session 234).** The step is not merged: P18.4a (`verify` as a loop over machine words, proved equal) gained its target `one_needles_long` -29.81% but was dropped by rule 3 at its gate (eligible regressions `one_invert` +12.68% and `json_invert_8m` +13.44% in the deciding schedule, cases its change does not touch; DECISIONS.md Q-37 asks whether the gate should change). The candidate is preserved at `69f7908` on the branch `p18.4`. `main`'s binary stays `43538b2d89d10579` and the geometric means stay those after P18.3: 3.42 times rg over the 54 cases and 3.11 over the first 47. The deciding gate's table is in "Session 234".
+
 - **P18.2 as planned (session 221).** The sink and printer path, measured before it was planned: with the four port tasks of PLAN.md P18.2 the 54 cases are 0.850 of `main` on the geometric mean (3.48 times rg; the 47 earlier cases 0.876 and 3.15), `one_invert` 804 to 444 ms, `one_count_matches_dense` 888 to 357, `ml_dense_4m` 276 to 103, no case more than 8% slower. Not on `main` until P18.2e merges it. What stays after it (a printed line still makes 24 small allocations; the stdout block buffer; `DrainSink`'s drain after every event; `findIterAtInContext`'s haystack copy) is DECISIONS.md PR-21. The tables are in "Session 221".
 
 - **P18.3 as planned (session 222).** The search entry, measured before it was planned, on the tree with P18.2: 37 `@[inline]` lines in the lazy DFA and the accessors it reads (P18.3a) make `one_every_line` 494 to 411 ms and `one_only_matching_dense` 697 to 600 (best of five, five passes); the fast path's loop as a recursion, proved equal to the `for` loop (P18.3b), a further 411 to 383 and `one_count_dense` 75 to 69, which is at rule 4's bar, so the task waits for the user (DECISIONS.md Q-33). After both, `one_every_line` is 12.8 times rg: rule 7's proposal is due (P18.3c). A matching line still makes 32 to 36 small allocations; what variant A leaves is in DECISIONS.md PR-22. Not on `main` until P18.3c merges it.
@@ -14808,3 +14810,232 @@ Phase 18 gate reading (A = before, B = after; integer ns; pooled means; eligible
 ```
 
 Pair readings: the tables of pair 1 and pair 2 (both suites) are in `$EV/pair1.*.table.txt` and `$EV/pair2.*.table.txt` with the same layout; the readings are summarised above. Raw samples: `$EV/{A1,B1,B2,A2}.{hist,ctl}.txt`.
+
+## Session 233: 2026-11-25: P18.4a: `verify` compares in a loop over machine words (`verifyGo`, three theorems): the gate failed, dropped by rule 3 (the failed measurement, recorded on the continuation branch)
+
+**Disposition: dropped by rule 3 at its own gate. P18.4a is not merged and its code is not in this branch.** This entry is the record PLAN.md "Paired timing and safe task rollback" asks for on the active branch (`p18.4-r1`, cut from the pre-task commit `9be81fa`, the merge of P18.3, by the coordinator through Orca). The candidate was built in the worktree `/home/semar/orca/workspaces/leangrep/p18.4` (branch `p18.4`) and is preserved there, untouched, at commit `69f790845336d5bd4831325e19f06281078e47d3` ("P18.4a candidate, gate failed: ..."); its own PROGRESS.md entry, also "Session 233", holds every reading, both runs' tables and every per-batch sample (`git -C /home/semar/orca/workspaces/leangrep/p18.4 show 69f7908:PROGRESS.md`). This entry is a summary of it; the numbers below are copied from it and from the carried evidence. No port, test, proof or testdata file of the candidate is in this branch (`git diff 9be81fa` on the port files is empty).
+
+- **What the candidate was**: `RabinKarp.verify` compares the needle in a loop over machine words (`verifyGo`), with `verifyGo_iff`, `verify_eq` and `verify_iff` re-proved in `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, a `verifyChecks` block in `Tests/AutomataPrefilter.lean`, 27 cases in `testdata/diff/needles.sh` and a line in `TESTING.md`. Target: `one_needles_long`.
+- **Correctness: every check passed** on the candidate: `lake build` `Build completed successfully (441 jobs)`; `lake test` 74 summary lines summing to **732,441 passed, 0 failed, 25,968 skipped** (`automata-prefilter: 82346 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed` and `difftest: 2865 passed, 0 failed`; `lint: ok`; the three theorems depend on `[propext, Classical.choice, Quot.sound]` only, their guards in place.
+- **Hashes**: A, the base (`.lake/p18.4/before-a`, equal to `.lake/p18.4/base` and to `main` at `9be81fa`): `43538b2d89d1057914aaffa5f3b1c6fa0ca5f644dbcd2e46b60d339f6cd39cc3`; B, the candidate (`.lake/p18.4/cand-a`): `022f51a8cc1fd16a7aa18df67a835172e8789d54c38833109a5908513438b282`. Both were verified again in this worktree when this entry was written (`sha256sum`), together with `.lake/build/bin/leangrep` (equal to A: the worktree builds `9be81fa`).
+- **Run 1 of the gate (A1, B1, B2, A2): an identified measurement failure, kept, not used.** The pooled table read one eligible regression, `json_invert_2m` (A 141.632 ms, B 165.294, +16.71%). The coordinator accepted it as a measurement failure (`.lake/p18.4/gate-a-run1-failed/NOTE.txt`): the same candidate reads `json_invert_2m` 138.6 to 147.4 ms in B2 while 4 of B1's 5 samples are 184 to 234 ms; rg's own `json_invert_8m` samples are 574 to 1015 ms in B1 against 435 to 444 in B2; the candidate changes no code on that path. Its loads (1-minute): 1.42, 1.75, 1.91, 1.61 (A1, B1, B2, A2).
+- **Run 2 (a whole new schedule; the deciding run): the gate failed.** Target `one_needles_long` A 90.953 ms, B 63.839, **-29.81%** (rule 4 passes; pairs -30.24% and -29.38%). **Rule 3 fails: eligible regressions `one_invert` A 492.574 ms, B 555.045, +12.68%, and `json_invert_8m` A 1474.931, B 1673.214, +13.44%** (pair 1: `json_invert_8m` +9.71% only; pair 2: `one_invert` +19.56%, `json_invert_8m` +17.62%). 37 of 54 cases eligible; geometric means after ÷ before 0.993 (54) and 0.993 (47). Controls: no eligible regression. The whole run-2 table is in "Session 234". Loads before the batches 0.90, 1.36, 1.35, 1.15 (1 minute), `vmstat` 97 to 99% idle, rg's `one_invert` 72.6 to 82.5 ms in every batch: no identified measurement failure in run 2, so it decides.
+- **The same binary against itself across the two schedules** (computed by the coordinator with an independent script; pooled ten samples against ten; ms):
+
+  | case | A `43538b2d` run 1 | run 2 | change | B `022f51a8` run 1 | run 2 | change |
+  |---|---:|---:|---:|---:|---:|---:|
+  | one_invert | 570.010 | 492.574 | -13.58% | 462.058 | 555.045 | +20.12% |
+  | json_invert_2m | 141.633 | 141.188 | -0.31% | 165.294 | 141.530 | -14.38% |
+  | json_invert_8m | 1538.285 | 1474.931 | -4.12% | 1570.654 | 1673.214 | +6.53% |
+
+  The unchanged binary A moves `one_invert` by 13.58% between the two schedules; both binaries' `one_invert` samples fall into two modes (about 450 ms and 600 to 740 ms). P18.4a changes no code those cases run (no needle set; `verify` is never called there). Under the rules as written these readings do not excuse run 2: DECISIONS.md Q-37 asks the user whether the gate should change.
+- **Evidence** (untracked, in this worktree, copied byte for byte from the original worktree and verified by hash): `.lake/p18.4/{base,before-a,cand-a}`, `.lake/p18.4/gate-a/` (run 2: `{A1,B1,B2,A2}.{hist,ctl}.{txt,err,exit}`, `.uptime`, `.vmstat`, `pooled.*.table.txt`, `pair1.*`, `pair2.*`, `samples-report.txt`, `candidate.diff`, `hashes.txt`, `base-commit.txt`, `logs/` with the four commands and the run-first outputs) and `.lake/p18.4/gate-a-run1-failed/` (run 1 with `NOTE.txt`).
+- Stubs: none. Performance notes: unchanged by this entry (see Session 234).
+
+## Session 234: 2026-11-25: P18.4b: the step's table, and the decision: not merged (rules 5 and 6; P18.4a dropped by rule 3)
+
+Changed: `PLAN.md` (the titles and markers of P18.4a and P18.4b), this file (sessions 233 and 234, and "Performance notes": one line under "Phase 18, after P18.3"), `DECISIONS.md` (Q-37) and, in the main checkout, the same records. No port file, proof, test or testdata changed, and nothing of the step is merged: `main`'s binary stays `43538b2d89d10579…`.
+Worktree `/home/semar/orca/workspaces/leangrep/p18.4-r1` (branch `p18.4-r1`), HEAD `9be81fa` when the records were written (the pre-task commit; `git diff 9be81fa` empty in the port files); `main` at `9be81fa`, clean.
+
+- **The decision: not merged.** P18.4a is the only port task of the step and was dropped by rule 3 at its own gate: in its deciding schedule (run 2; run 1 was an identified measurement failure) its eligible regressions are `one_invert` **+12.68%** and `json_invert_8m` **+13.44%**, while its target `one_needles_long` gained **-29.81%** (rule 4 passes). With every port task dropped, P18.4b's step 2 applies: "record not merged". Nothing of the port is merged; the candidate is preserved at `69f790845336d5bd4831325e19f06281078e47d3` on the branch `p18.4` (worktree `/home/semar/orca/workspaces/leangrep/p18.4`); the branches `p18.4` and `p18.4-r1` and both worktrees stay. `main`'s binary stays `43538b2d89d1057914aaffa5f3b1c6fa0ca5f644dbcd2e46b60d339f6cd39cc3`, and the 54 cases stay at 3.42 times rg on the geometric mean (the 47 earlier cases 3.11), the figures of "Session 232".
+- **Reading 1: no new timing was taken.** With every port task dropped, step 1's comparison would be the base binary against itself. The table below is **P18.4a's deciding gate** (run 2: base `43538b2d…` against the dropped candidate `022f51a8…`), recorded as that and not as the table of a merged change: a step table of `main` after P18.4 does not exist. "before" is the base, "after" the dropped candidate. Run 1 (the measurement failure) is summarised in "Session 233" and kept in `.lake/p18.4/gate-a-run1-failed/`.
+- **Hashes**: base A `43538b2d89d1057914aaffa5f3b1c6fa0ca5f644dbcd2e46b60d339f6cd39cc3`; dropped candidate B `022f51a8cc1fd16a7aa18df67a835172e8789d54c38833109a5908513438b282`. Base commit `9be81fab4897690c6fcb54a83da7f07ca4a0b663`; the candidate's patch is `.lake/p18.4/gate-a/candidate.diff` (the commit is `69f7908`).
+- **`uptime` before each batch of the deciding run** (order A1, B1, B2, A2; files `$EV/*.uptime`, `$EV` = `/home/semar/orca/workspaces/leangrep/p18.4-r1/.lake/p18.4/gate-a/`; load averages for 1, 5 and 15 minutes):
+  - A1 `15:45:27 up 5 days, 19:13,  1 user,  load average: 0,90, 1,40, 1,71`
+  - B1 `15:46:49 up 5 days, 19:14,  1 user,  load average: 1,36, 1,40, 1,68`
+  - B2 `15:48:10 up 5 days, 19:16,  1 user,  load average: 1,35, 1,38, 1,65`
+  - A2 `15:49:29 up 5 days, 19:17,  1 user,  load average: 1,15, 1,32, 1,60`
+  `vmstat 1 5` next to each batch (`$EV/*.vmstat`, the last four lines of each): `id` 97 to 99% in all four batches except the first line of each file, which is the average since boot.
+  Run 1's (the failed measurement, `$EV1` = `.lake/p18.4/gate-a-run1-failed/`): A1 `15:38:21 … load average: 1,42, 1,72, 1,89`; B1 `15:39:57 … 1,75, 1,76, 1,89`; B2 `15:41:15 … 1,91, 1,79, 1,89`; A2 `15:42:30 … 1,61, 1,73, 1,86`.
+- **The gate reading, as printed below (pooled, ten samples per binary per case, every row `ok`, every exit status 0, every `.err` empty, no `GATE INVALID`)**: 37 of 54 cases eligible; **ELIGIBLE REGRESSIONS `one_invert` (A 492.574 ms, B 555.045, +12.68%) and `json_invert_8m` (A 1474.931, B 1673.214, +13.44%)**; ELIGIBLE TARGET GAINS `one_needles_long` (A 90.953, B 63.839, -29.81%). Geometric means: after ÷ before **0.993** over 54 cases and **0.993** over the first 47; after ÷ rg 3.34x (54) and 3.05x (47). Controls suite: 2 of 3 eligible, no eligible regression, no target gain; geometric mean 0.993.
+- **The two pair readings** (A1 against B1, A2 against B2; five samples each; informational, the decision is the pooled reading): pair 1: one eligible regression, `json_invert_8m` +9.71% (A 1558.086 ms, B 1709.385), target -30.24%, geometric means 0.992 (54) and 0.993 (47). Pair 2: two eligible regressions, `one_invert` +19.56% (A 496.627, B 593.746) and `json_invert_8m` +17.62% (A 1391.775, B 1637.042), target -29.38%, geometric means 0.993 and 0.992. Controls: no eligible regression in either pair. The pair tables are in `$EV/pair1.*.table.txt` and `$EV/pair2.*.table.txt`.
+- **Q-37 is written** (DECISIONS.md, "Open questions"): the gate failed P18.4a on two cases its change does not touch, with the same binary reading `one_invert` 13.58% differently in its own two schedules; should the gate change, and should the preserved candidate be re-gated under the answer. P18.4 is recorded "not merged" under the rules as written. Nothing else waits on the answer.
+- Stubs: none. Performance notes: one line added ("Phase 18, P18.4").
+
+Pooled historical table of P18.4a's deciding gate (`python3 -I scripts/mean-table.py A1.hist.txt,A2.hist.txt B1.hist.txt,B2.hist.txt before after`; before = the base `43538b2d…`, after = the dropped candidate `022f51a8…`; the file is `$EV/pooled.hist.table.txt`):
+
+```
+| case | rg | grep-U | grep-C | leangrep before | leangrep after | change | after ÷ rg | after ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| tree_files | 9.4 | – | – | 18.2 | 18.2 | +0.4% | 1.9x | – | ok |
+| tree_files_pipe | 9.4 | – | – | 18.2 | 17.8 | -2.2% | 1.9x | – | ok |
+| tree_literal | 15.0 | 18.5 | 17.8 | 41.1 | 40.4 | -1.8% | 2.7x | 2.2x | ok |
+| tree_literal_pipe | 15.0 | 18.1 | 17.6 | 39.1 | 39.1 | -0.1% | 2.6x | 2.2x | ok |
+| tree_literal_casei | 15.6 | 17.9 | 18.5 | 48.3 | 50.2 | +3.8% | 3.2x | 2.8x | ok |
+| tree_re_literal_suffix | 15.2 | 23.3 | 20.6 | 45.2 | 46.2 | +2.3% | 3.0x | 2.0x | ok |
+| tree_word | 14.9 | 18.0 | 17.6 | 41.1 | 41.5 | +1.0% | 2.8x | 2.3x | ok |
+| tree_unicode_greek | 36.6 | – | – | 76.3 | 73.7 | -3.4% | 2.0x | – | ok |
+| tree_unicode_word | 18.9 | 23.1 | 21.0 | 47.9 | 46.3 | -3.4% | 2.4x | 2.0x | ok |
+| tree_no_literal | 43.8 | 645 | 42.5 | 132 | 131 | -1.2% | 3.0x | 0.2x | ok |
+| tree_alternates | 15.9 | 23.7 | 23.6 | 49.2 | 48.5 | -1.5% | 3.1x | 2.0x | ok |
+| tree_alternates_casei | 19.0 | 30.7 | 32.0 | 70.6 | 70.7 | +0.1% | 3.7x | 2.3x | ok |
+| tree_type | 12.8 | 18.0 | 17.4 | 34.6 | 34.1 | -1.4% | 2.7x | 1.9x | ok |
+| one_literal | 6.5 | 8.8 | 8.5 | 11.3 | 11.3 | +0.1% | 1.7x | 1.3x | ok |
+| one_literal_casei | 7.7 | 8.2 | 9.4 | 21.2 | 20.2 | -4.7% | 2.6x | 2.5x | ok |
+| one_literal_word | 6.9 | 13.1 | 13.1 | 16.7 | 16.7 | +0.1% | 2.4x | 1.3x | ok |
+| one_alternate | 7.8 | 19.0 | 18.7 | 24.4 | 23.4 | -4.2% | 3.0x | 1.2x | ok |
+| one_surrounding_words | 11.8 | 29.8 | 15.9 | 28.8 | 28.5 | -1.0% | 2.4x | 1.0x | ok |
+| one_no_literal | 35.9 | 636 | 37.5 | 108 | 105 | -2.7% | 2.9x | 0.2x | ok |
+| one_dense | 8.8 | 20.3 | 20.1 | 29.7 | 29.9 | +0.6% | 3.4x | 1.5x | ok |
+| one_invert | 75.7 | 124 | 115 | 493 | 555 | +12.7% | 7.3x | 4.5x | ok |
+| one_every_line | 35.4 | 18.4 | 17.3 | 437 | 446 | +2.1% | 12.6x | 24.2x | ok |
+| one_only_matching | 12.1 | – | – | 40.3 | 39.3 | -2.6% | 3.3x | – | ok |
+| one_multiline | 12.1 | – | – | 21.7 | 21.5 | -0.9% | 1.8x | – | ok |
+| start_literal | 4.9 | 4.3 | 4.1 | 8.2 | 8.2 | +0.0% | 1.7x | 1.9x | ok |
+| start_unicode | 11.8 | 4.4 | 4.1 | 61.3 | 61.1 | -0.2% | 5.2x | 14.0x | ok |
+| start_unicode_casei | 11.9 | 4.4 | 4.1 | 61.8 | 61.4 | -0.7% | 5.2x | 14.0x | ok |
+| ml_dense_1m | 8.2 | – | – | 33.2 | 33.8 | +1.7% | 4.1x | – | ok |
+| ml_dense_4m | 15.9 | – | – | 103 | 107 | +3.8% | 6.8x | – | ok |
+| one_miss | 6.4 | 6.2 | 5.9 | 11.3 | 11.2 | -1.4% | 1.8x | 1.8x | ok |
+| out_invert_2m | 12.0 | 10.8 | 10.5 | 44.2 | 44.8 | +1.4% | 3.7x | 4.2x | ok |
+| out_invert_8m | 51.1 | 48.7 | 48.3 | 322 | 330 | +2.7% | 6.5x | 6.8x | ok |
+| json_invert_2m | 53.4 | – | – | 141 | 142 | +0.2% | 2.7x | – | ok |
+| json_invert_8m | 531 | – | – | 1475 | 1673 | +13.4% | 3.1x | – | ok |
+| one_only_matching_count | 28.1 | 22.4 | 11.6 | 21.6 | 21.4 | -0.6% | 0.8x | 1.0x | ok |
+| one_dense_captures | 10.7 | – | – | 102 | 103 | +0.7% | 9.7x | – | ok |
+| one_alternate_casei | 11.1 | 25.8 | 27.1 | 45.7 | 45.3 | -0.9% | 4.1x | 1.8x | ok |
+| one_needles_dense | 11.7 | – | – | 52.9 | 52.9 | -0.0% | 4.5x | – | ok |
+| one_needles_long | 14.1 | – | – | 91.0 | 63.8 | -29.8% | 4.5x | – | ok |
+| one_unicode_boundary | 147 | 489 | 33.2 | 661 | 648 | -2.0% | 4.4x | 1.3x | ok |
+| walk_many_roots | 10.0 | – | – | 19.6 | 19.3 | -1.3% | 1.9x | – | ok |
+| walk_ignore_rules | 25.9 | – | – | 45.1 | 44.1 | -2.2% | 1.7x | – | ok |
+| walk_ignore_strategies | 10.1 | – | – | 20.9 | 20.4 | -2.1% | 2.0x | – | ok |
+| walk_ignore_suffix | 10.3 | – | – | 21.3 | 21.0 | -1.4% | 2.0x | – | ok |
+| compile_words_100 | 6.4 | 4.5 | 4.1 | 9.0 | 8.7 | -3.8% | 1.4x | 1.9x | ok |
+| compile_words_1k | 8.9 | 5.4 | 5.0 | 23.9 | 24.4 | +2.2% | 2.7x | 4.5x | ok |
+| compile_words_10k | 16.1 | 11.3 | 10.5 | 104 | 106 | +1.8% | 6.6x | 9.4x | ok |
+| one_count_dense | 15.5 | 12.1 | 11.9 | 78.9 | 78.8 | -0.2% | 5.1x | 6.5x | ok |
+| one_count_matches_dense | 29.3 | – | – | 353 | 365 | +3.4% | 12.5x | – | ok |
+| one_only_matching_dense | 62.9 | – | – | 609 | 611 | +0.3% | 9.7x | – | ok |
+| one_count_invert_dense | 18.0 | 14.8 | 14.3 | 148 | 145 | -1.8% | 8.1x | 9.8x | ok |
+| one_words_100 | 32.7 | 67.5 | 67.4 | 159 | 149 | -5.9% | 4.6x | 2.2x | ok |
+| one_words_1k | 46.6 | 78.3 | 78.2 | 130 | 130 | -0.4% | 2.8x | 1.7x | ok |
+| one_words_10k | 54.0 | 51.4 | 51.6 | 319 | 317 | -0.8% | 5.9x | 6.2x | ok |
+
+Means of [10] runs per binary, ms. 54 cases. Geometric means: after ÷ before 0.993 (54 cases); after ÷ rg 3.34x (54); after ÷ grep-U 2.47x (36 cases with a grep column).
+The first 47 cases (those of every table before Phase 18): after ÷ before 0.993 (47 cases); after ÷ rg 3.05x (47); after ÷ grep-U 2.26x (31 cases with a grep column).
+Cases more than 8% slower on the mean: ['one_invert', 'json_invert_8m'].
+
+Phase 18 gate reading (A = before, B = after; integer ns; pooled means; eligible iff the A mean is at least 30 ms; regression: 100*B > 108*A; target gain: 100*B < 92*A):
+  Checks passed: every case is in both files with the same number of samples ([10]), every output verdict is ok.
+  Eligible cases (A mean >= 30 ms): 37 of 54.
+  ELIGIBLE REGRESSIONS: ['one_invert', 'json_invert_8m'].
+  ELIGIBLE TARGET GAINS: ['one_needles_long'].
+    within     tree_literal               A     41.110 ms  B     40.360 ms  -1.83%
+    within     tree_literal_pipe          A     39.111 ms  B     39.074 ms  -0.09%
+    within     tree_literal_casei         A     48.341 ms  B     50.155 ms  +3.75%
+    within     tree_re_literal_suffix     A     45.192 ms  B     46.237 ms  +2.31%
+    within     tree_word                  A     41.117 ms  B     41.525 ms  +0.99%
+    within     tree_unicode_greek         A     76.302 ms  B     73.671 ms  -3.45%
+    within     tree_unicode_word          A     47.884 ms  B     46.259 ms  -3.39%
+    within     tree_no_literal            A    132.380 ms  B    130.797 ms  -1.20%
+    within     tree_alternates            A     49.218 ms  B     48.456 ms  -1.55%
+    within     tree_alternates_casei      A     70.582 ms  B     70.658 ms  +0.11%
+    within     tree_type                  A     34.600 ms  B     34.119 ms  -1.39%
+    within     one_no_literal             A    107.959 ms  B    104.993 ms  -2.75%
+    regression one_invert                 A    492.574 ms  B    555.045 ms  +12.68%
+    within     one_every_line             A    436.746 ms  B    445.793 ms  +2.07%
+    within     one_only_matching          A     40.307 ms  B     39.278 ms  -2.55%
+    within     start_unicode              A     61.254 ms  B     61.128 ms  -0.21%
+    within     start_unicode_casei        A     61.773 ms  B     61.368 ms  -0.66%
+    within     ml_dense_1m                A     33.182 ms  B     33.760 ms  +1.74%
+    within     ml_dense_4m                A    103.472 ms  B    107.381 ms  +3.78%
+    within     out_invert_2m              A     44.210 ms  B     44.823 ms  +1.39%
+    within     out_invert_8m              A    321.867 ms  B    330.420 ms  +2.66%
+    within     json_invert_2m             A    141.187 ms  B    141.529 ms  +0.24%
+    regression json_invert_8m             A   1474.931 ms  B   1673.214 ms  +13.44%
+    within     one_dense_captures         A    102.103 ms  B    102.854 ms  +0.74%
+    within     one_alternate_casei        A     45.742 ms  B     45.341 ms  -0.88%
+    within     one_needles_dense          A     52.871 ms  B     52.869 ms  -0.00%
+    gain       one_needles_long           A     90.953 ms  B     63.839 ms  -29.81%
+    within     one_unicode_boundary       A    660.948 ms  B    647.788 ms  -1.99%
+    within     walk_ignore_rules          A     45.092 ms  B     44.112 ms  -2.17%
+    within     compile_words_10k          A    104.492 ms  B    106.370 ms  +1.80%
+    within     one_count_dense            A     78.939 ms  B     78.792 ms  -0.19%
+    within     one_count_matches_dense    A    353.350 ms  B    365.200 ms  +3.35%
+    within     one_only_matching_dense    A    609.495 ms  B    611.023 ms  +0.25%
+    within     one_count_invert_dense     A    148.090 ms  B    145.457 ms  -1.78%
+    within     one_words_100              A    158.899 ms  B    149.455 ms  -5.94%
+    within     one_words_1k               A    130.172 ms  B    129.625 ms  -0.42%
+    within     one_words_10k              A    319.262 ms  B    316.801 ms  -0.77%
+  Informational cases (A mean < 30 ms; never a regression or a gain): 17.
+    info       tree_files                 A     18.157 ms  B     18.239 ms  +0.45%  +0.081 ms
+    info       tree_files_pipe            A     18.242 ms  B     17.839 ms  -2.21%  -0.402 ms
+    info       one_literal                A     11.263 ms  B     11.269 ms  +0.06%  +0.006 ms
+    info       one_literal_casei          A     21.214 ms  B     20.222 ms  -4.67%  -0.991 ms
+    info       one_literal_word           A     16.729 ms  B     16.745 ms  +0.09%  +0.015 ms
+    info       one_alternate              A     24.449 ms  B     23.426 ms  -4.18%  -1.022 ms
+    info       one_surrounding_words      A     28.818 ms  B     28.537 ms  -0.97%  -0.280 ms
+    info       one_dense                  A     29.698 ms  B     29.876 ms  +0.60%  +0.178 ms
+    info       one_multiline              A     21.721 ms  B     21.536 ms  -0.85%  -0.184 ms
+    info       start_literal              A      8.186 ms  B      8.190 ms  +0.05%  +0.003 ms
+    info       one_miss                   A     11.317 ms  B     11.164 ms  -1.36%  -0.153 ms
+    info       one_only_matching_count    A     21.558 ms  B     21.434 ms  -0.58%  -0.124 ms
+    info       walk_many_roots            A     19.596 ms  B     19.349 ms  -1.26%  -0.247 ms
+    info       walk_ignore_strategies     A     20.868 ms  B     20.433 ms  -2.09%  -0.435 ms
+    info       walk_ignore_suffix         A     21.254 ms  B     20.962 ms  -1.37%  -0.291 ms
+    info       compile_words_100          A      9.003 ms  B      8.660 ms  -3.81%  -0.343 ms
+    info       compile_words_1k           A     23.908 ms  B     24.440 ms  +2.23%  +0.532 ms
+```
+
+Pooled controls table (`$EV/pooled.ctl.table.txt`):
+
+```
+| case | rg | grep-U | grep-C | leangrep before | leangrep after | change | after ÷ rg | after ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| ctl_short_lines | 7.5 | 5.5 | 5.4 | 44.9 | 45.9 | +2.1% | 6.1x | 8.3x | ok |
+| ctl_long_lines | 5.3 | 4.5 | 4.3 | 9.3 | 9.2 | -0.7% | 1.8x | 2.0x | ok |
+| ctl_words_100_w | 34.1 | 68.5 | 70.6 | 195 | 188 | -3.5% | 5.5x | 2.7x | ok |
+
+Means of [10] runs per binary, ms. 3 cases. Geometric means: after ÷ before 0.993 (3 cases); after ÷ rg 3.89x (3); after ÷ grep-U 3.60x (3 cases with a grep column).
+Cases more than 8% slower on the mean: none.
+
+Phase 18 gate reading (A = before, B = after; integer ns; pooled means; eligible iff the A mean is at least 30 ms; regression: 100*B > 108*A; target gain: 100*B < 92*A):
+  Checks passed: every case is in both files with the same number of samples ([10]), every output verdict is ok.
+  Eligible cases (A mean >= 30 ms): 2 of 3.
+  ELIGIBLE REGRESSIONS: none.
+  ELIGIBLE TARGET GAINS: none.
+    within     ctl_short_lines            A     44.940 ms  B     45.879 ms  +2.09%
+    within     ctl_words_100_w            A    194.500 ms  B    187.683 ms  -3.50%
+  Informational cases (A mean < 30 ms; never a regression or a gain): 1.
+    info       ctl_long_lines             A      9.275 ms  B      9.214 ms  -0.66%  -0.061 ms
+```
+
+Pair readings, historical suite (the gate-reading lines of `$EV/pair1.hist.table.txt` and `$EV/pair2.hist.table.txt`):
+
+```
+-- pair 1 (A1 against B1)
+Means of [5] runs per binary, ms. 54 cases. Geometric means: after ÷ before 0.992 (54 cases); after ÷ rg 3.33x (54); after ÷ grep-U 2.50x (36 cases with a grep column).
+The first 47 cases (those of every table before Phase 18): after ÷ before 0.993 (47 cases); after ÷ rg 3.02x (47); after ÷ grep-U 2.30x (31 cases with a grep column).
+Cases more than 8% slower on the mean: ['json_invert_8m'].
+  ELIGIBLE REGRESSIONS: ['json_invert_8m'].
+  ELIGIBLE TARGET GAINS: ['one_needles_long'].
+    regression json_invert_8m             A   1558.086 ms  B   1709.385 ms  +9.71%
+    gain       one_needles_long           A     91.353 ms  B     63.729 ms  -30.24%
+-- pair 2 (A2 against B2)
+Means of [5] runs per binary, ms. 54 cases. Geometric means: after ÷ before 0.993 (54 cases); after ÷ rg 3.38x (54); after ÷ grep-U 2.45x (36 cases with a grep column).
+The first 47 cases (those of every table before Phase 18): after ÷ before 0.992 (47 cases); after ÷ rg 3.10x (47); after ÷ grep-U 2.24x (31 cases with a grep column).
+Cases more than 8% slower on the mean: ['one_invert', 'json_invert_8m'].
+  ELIGIBLE REGRESSIONS: ['one_invert', 'json_invert_8m'].
+  ELIGIBLE TARGET GAINS: ['one_needles_long'].
+    regression one_invert                 A    496.627 ms  B    593.746 ms  +19.56%
+    regression json_invert_8m             A   1391.775 ms  B   1637.042 ms  +17.62%
+    gain       one_needles_long           A     90.552 ms  B     63.949 ms  -29.38%
+```
+
+Pair readings, controls suite (`$EV/pair1.ctl.table.txt`, `$EV/pair2.ctl.table.txt`):
+
+```
+-- pair 1 (A1 against B1)
+Means of [5] runs per binary, ms. 3 cases. Geometric means: after ÷ before 0.990 (3 cases); after ÷ rg 3.85x (3); after ÷ grep-U 3.57x (3 cases with a grep column).
+Cases more than 8% slower on the mean: none.
+  ELIGIBLE REGRESSIONS: none.
+  ELIGIBLE TARGET GAINS: none.
+-- pair 2 (A2 against B2)
+Means of [5] runs per binary, ms. 3 cases. Geometric means: after ÷ before 0.995 (3 cases); after ÷ rg 3.94x (3); after ÷ grep-U 3.63x (3 cases with a grep column).
+Cases more than 8% slower on the mean: none.
+  ELIGIBLE REGRESSIONS: none.
+  ELIGIBLE TARGET GAINS: none.
+```
+
+Raw samples: `$EV/{A1,B1,B2,A2}.{hist,ctl}.txt`; the per-batch samples of the cases in question are in `$EV/samples-report.txt` and, in full, in the candidate's PROGRESS.md (`git -C /home/semar/orca/workspaces/leangrep/p18.4 show 69f7908:PROGRESS.md`, "Session 233", "Run 2 per-batch samples").
