@@ -15039,3 +15039,22 @@ Cases more than 8% slower on the mean: none.
 ```
 
 Raw samples: `$EV/{A1,B1,B2,A2}.{hist,ctl}.txt`; the per-batch samples of the cases in question are in `$EV/samples-report.txt` and, in full, in the candidate's PROGRESS.md (`git -C /home/semar/orca/workspaces/leangrep/p18.4 show 69f7908:PROGRESS.md`, "Session 233", "Run 2 per-batch samples").
+
+## Session 235: 2026-11-25: the user's answers to Q-33, Q-36 and Q-37 (A-35); the timing protocol amended; P18.1b and P18.4c planned (documents only)
+
+No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/` or `c/`; `main`'s binary is `43538b2d89d10579` as session 234 left it.
+- **Asked by the user**: after the run of P18.1 to P18.4b, the answers to Q-33 (keep A-34's 30 ms floor; P18.3b is built), Q-36 (`Matcher`'s
+  `Api` may change if the result is faster and correct) and Q-37 (one confirmation schedule, the run output on a RAM disk, medians, nine runs
+  a batch). DECISIONS.md A-35 quotes them and lists the coordinator's readings.
+- **Did.** DECISIONS.md: A-35; Q-33, Q-36 and Q-37 closed; PR-25 "accepted in principle (A-35), not planned". PLAN.md: the Phase 18 list of
+  tasks a session may take; rules 3 and 4 read medians; "Paired timing and safe task rollback" amended (nine-run batches, medians decide,
+  the RAM disk, one confirmation schedule when only non-target cases regress, discards for mechanical reasons only; the protocol until A-35
+  kept as history); P18.1b (the harness and a null test of the protocol) and P18.4c (P18.4a re-timed and, if it passes, merged) added;
+  P18.3b's dependency says how A-35 answers Q-33 and what its late path builds on.
+- **Measured before writing** (no new timing; a replay of this run's raw logs under the median reading, by the coordinator's script
+  `/home/semar/.cache/leangrep-baselines/phase18-orca/verify_gate.py --median`): medians alone would not have passed P18.4a (its deciding
+  schedule: `one_invert` +14.9%, `json_invert_8m` +10.8% on medians; the candidate against itself across its two schedules `one_invert`
+  +15.8%); P18.2's and P18.3's accepted schedules and merges show no eligible regression on medians either. So P18.1b ends with a null test.
+- Order from here: P18.1b, then P18.4c, then P18.3b by its late path and its repeat of P18.3c. Variant B (PR-25) waits for its planning
+  session (A-29 answer 11).
+- Stubs: none. Performance notes: unchanged.

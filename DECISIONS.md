@@ -1867,6 +1867,53 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   and merge gates only to cases with an unrounded pooled leangrep baseline mean of at least
   30 ms. Shorter cases retain their timings and output checks. A 10 → 11 ms change is informational.
 
+- **A-35 (Q-33, Q-36, Q-37; after the orchestrated run of P18.1 to P18.4b, sessions 225 to 234).** The coordinator reported the run and the
+  three open questions; the user answered:
+  - Q-33: "we should use the rule that really small values <20ms do not necessarily follow the 8% rule since small deviations even in CPU usage
+    may stray them", and, asked whether to keep A-34's 30 ms floor or set 20 ms: "about Q-33, we can keep the 30ms".
+  - Q-36: "sure we can change Matcher's api if it makes the program faster and doesn't introduce any errors".
+  - Q-37, after the coordinator's explanation (options A keep the rule, B one confirmation schedule, C robust statistics, D less noise at
+    the source; the recommendation B with the RAM-disk part of D, then re-time P18.4a's preserved candidate): "sure we can use the
+    recommendation of B plus RAM disk part of D. Lets also start using the median value and increase the number of runs from 5 to 9 in order
+    to try and diminish the non-deterministic result that happens on the performance on this case."
+  - **My readings, not the user's words.**
+    - **Q-33 is answered yes**: P18.3b is built, by its late path (PLAN.md P18.3b, "If approval arrives after P18.3c"), and judged by the
+      gate of this answer with A-34's floor of 30 ms unchanged. The user did not say "build" in so many words; the answer sets the rule
+      P18.3b is to be judged by, which I read as the approval Q-33 asked for.
+    - **Q-36 is answered yes**: PR-25 (variant B) is accepted in principle: `Matcher`'s `Api` may change, under Phase 18 rule 1 (a proof that
+      the new search equals the old, which is "doesn't introduce any errors") and rules 3 and 4 (the gate, which is "faster"). It is not
+      planned: A-29 answer 11 still asks a planning session of its own before any implementation, and none of this run's tasks builds it.
+    - **Q-37 is answered by a new timing protocol** for every task gate and merge gate of Phase 18 from now on (PLAN.md "Paired timing and
+      safe task rollback" as amended):
+      1. **Nine runs per batch.** Each batch is `-n 9` (both suites), so a schedule A, B, B, A gives 18 samples per binary per case.
+      2. **Medians decide.** Rules 3 and 4 and A-34's floor read the median of the pooled samples of each binary (integer nanoseconds,
+         twice the median for an even count), not the mean: a case is eligible iff A's median is at least 30 ms; it regresses iff B's median
+         exceeds 1.08 times A's; a target gains iff B's median is below 0.92 times A's. The table of rule 6 keeps its means and its two lines
+         of geometric means, so that it compares with every earlier table; the decision is the median reading printed below it.
+      3. **The run directory on a RAM disk.** Every run's output, rg's reference output and the RSS files go to a tmpfs directory, not to the
+         disk (`json_*` and `*invert*` cases write tens of megabytes a run). Profiles stay on the disk.
+      4. **One confirmation schedule.** If a schedule's only eligible regressions are cases that are not the task's (or the merge's) targets,
+         exactly one more complete schedule (A, B, B, A, both suites) is run, decided before it is run. A case then counts as a regression
+         only if it regresses in the confirmation schedule **and** in the two schedules pooled (36 samples per binary). Rule 4's gain must
+         hold in the first schedule and, when a confirmation runs, in the two pooled. A target that regresses, or a target with no gain,
+         fails the gate with no confirmation.
+      5. **No discretionary discards.** The confirmation schedule replaces the judgement-based repeats of this run (P18.2c one, P18.3a two,
+         P18.4a one, each discarded on evidence that rg itself or the same binary's other batch was disturbed). A schedule is invalid, and
+         is repeated whole with the failed evidence kept, only for a mechanical reason: a row that is not `ok`, an exit status that is not
+         0, an interrupted invocation, `GATE INVALID`, or a 1-minute load of 2 or more at the start of a batch.
+    - **The protocol is checked before it is used.** A replay of this run's logs under medians shows that medians alone would not have
+      passed P18.4a (its deciding schedule reads `one_invert` +14.9% and `json_invert_8m` +10.8% on medians; the candidate against itself
+      across its two schedules +15.8% on `one_invert`), so the confirmation schedule and the RAM disk carry the fix. PLAN.md P18.1b, the
+      harness task of this answer, ends with a null test: main's binary against itself in one complete schedule must show no eligible
+      regression and no eligible gain. If it shows one, the user is told before any task is judged by the new protocol.
+    - **P18.4a is re-timed** (the recommendation the user accepted), as PLAN.md P18.4c: its preserved candidate (`69f7908` on branch
+      `p18.4`, binary `022f51a8cc1fd16a`) against `main`'s binary, which is still its base `43538b2d89d10579`, under the new protocol. Its
+      records as "not merged" (sessions 233 and 234) stay as the history of the old protocol.
+    - **Order**: P18.1b, then P18.4c, then P18.3b's late path and its repeat of P18.3c, each against the `main` the one before leaves
+      (with P18.4a merged, P18.3b on top builds `4768ba426950602a`, PLAN.md P18.4's worktree paragraph).
+    - Statuses: Q-33, Q-36 and Q-37 answered here. PR-25 "accepted in principle (A-35), not planned". Open questions: Q-19, Q-30, Q-31,
+      Q-32 and Q-34; numbering continues from Q-38.
+
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -2626,11 +2673,6 @@ the answer.` Numbering continues from Q-38.
   `one_only_matching_dense` 14%, and leaves `one_every_line` about 13 times rg, where rule 7 names 5; and a fixed-cost estimate for variant B leaves it near 8 times rg. What should follow P18.3c in this round: more of the search entry (PR-22's candidates: the lazy DFA's search progress as plain fields, a
   rewritten loop behind `fwdLoop` made total, `memchr` results without an `Option`), variant B planned as a step, or on to P18.4 with the entry left
   where it is? And is the reading right that P18.3 runs after P18.2e, not beside P18.2 (A-31)? Nothing waits on the answer: P18.3a and P18.3c run as written.
-- **Q-33 (Phase 18 rule 4; PLAN.md P18.3b; A-31).** P18.3b (the fast path's loop as a recursion, proved equal to the `for` loop; its text, check
-  and proof are in PLAN.md) measures at the bar of rule 4, not above it: `one_every_line` 6.8% and `one_count_dense` 8.0% faster than after P18.3a,
-  `one_count_matches_dense` 4.8%, the best of five passes of five runs each, no case slower by rule 3; a matching line makes 4
-  allocations fewer. Should P18.3b be built and evaluated at the original strict 8% threshold
-  under the paired protocol? Only P18.3b waits. P18.3c can proceed with the retained work.
 - **Q-34 (A-29 answer 5; Phase 18 rules 1, 3 and 5; D-026; PR-23; PLAN.md P18.4).** The second of the two needle items you accepted, "no Rabin-Karp
   prefilter above 64 needles", is not planned as a task (A-32). Measured, it makes the search of 65 to 250 exact literals 2.6 to 2.8 times
   faster by leaving it to the lazy DFA (`one_words_100` 156 to 58 ms; rg 31), and it costs: (1) 1.2 to 3.2 ms of start-up for such a pattern,
@@ -2641,28 +2683,10 @@ the answer.` Numbering continues from Q-38.
   briefed, with the three costs accepted and the startup cost recorded (a draft of that task ran on the scratch tree and
   is kept with the evidence, `plan/P18.4.v1-with-item2.md`; it needs a short planning session before anyone takes it); or narrower, only for a pattern that would be `Pre`, so that a `-w` list keeps its prefilter (in
   `strategyNew`; no theorem can say "new equals old" of it; not prototyped). Nothing waits on the answer: P18.4a and P18.4b run as written.
-- **Q-36 (Phase 18 rule 7; PR-25; PLAN.md P18.3c; A-29 answer 3).** After the merge of P18.3 `one_every_line` is 13.277 times rg (441.96 ms against 33.29), above rule 7's 5, and
-  the profile puts 40.9% of the case in the candidate search, one entry into the matcher for each of 797,435 lines (0.54 µs a line, the same as the `-c .`
-  control on 65,536 short lines). PR-25 proposes variant B: a stoppable fold over the candidates in a new `Matcher` method, so that `RegexMatcher` scans a buffer
-  once, with a proof of equivalence through the consumed prefix (emitted events, cache at the stop, first error, switch to the slow search). It changes `Matcher`'s `Api`
-  and is estimated at about 8 times rg only if the other costs stay fixed (they may not). Do you decide that (a) variant B is planned as a step of this round, (b) PR-22's candidates
-  that leave the `Api` alone come first or instead, or (c) the entry stays as it is and the round goes on to P18.4? Nothing waits on the answer: nothing of variant B is built.
-- **Q-37 (Phase 18 rules 3, 4 and 6; A-33; A-34; PLAN.md P18.4a, P18.4b).** The paired gate (two five-run batches per binary, A/B/B/A, pooled means,
-  strict 8%) failed P18.4a on two cases its change does not touch (`one_invert` +12.68%, `json_invert_8m` +13.44%; its target `one_needles_long`
-  -29.81%), in a schedule with no identified measurement failure (1-minute loads 0.90 to 1.36, `vmstat` 97 to 99% idle, rg's `one_invert` 73 to 83 ms
-  in every batch). Compared with itself across P18.4a's two schedules, the candidate reads `one_invert` +20.12% (462.1 to 555.0 ms) and the base
-  -13.58% (570.0 to 492.6 ms); both binaries' `one_invert` samples fall into two modes (about 450 ms and 600 to 740 ms). In this run four schedules
-  were discarded as identified measurement failures and repeated whole: P18.2c one (rg's own `json_invert_2m` 107 to 153 ms against 53 in one batch),
-  P18.3a two (rg's `out_invert_2m` doubled with a `tree_no_literal` spike in one batch; then `one_only_matching` 51 to 64 ms in one batch of a binary
-  that read 40 to 43 in its other, with the 5-minute load above 2), P18.4a one (`json_invert_2m` 184 to 234 ms in one batch of a binary that read 139
-  to 147 in its other, rg's `json_invert_8m` 574 to 1015 ms against 435 to 444). Should the gate change for cases whose own base varies this much
-  (more batches, medians or a per-case noise band, CPU isolation, a confirming schedule when only non-target cases fail), and should P18.4a, preserved
-  at `69f7908` on branch `p18.4`, be re-gated under the answer? P18.4 is recorded "not merged" under the rules as written. Nothing else waits on the
-  answer.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25.)
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35.)
 
 ### Proposals
 
@@ -3383,7 +3407,7 @@ says what Aho-Corasick takes over.
    the cursor strictly or terminates, covering rejection, invert runs, EOF and slow-path
    transfer. These propositions complement the existing equalities to the old implementations.
 
-### PR-25 Variant B: a stoppable batched candidate scan behind `Matcher`'s `Api` (2026-11-25, session 232, status: proposed)
+### PR-25 Variant B: a stoppable batched candidate scan behind `Matcher`'s `Api` (2026-11-25, session 232, status: accepted in principle, A-35; not planned)
 
 Written by P18.3c as Phase 18 rule 7 requires: after the merge of P18.3 (binary `43538b2d89d10579`) `one_every_line` (`-c ''`, 797,435 matching lines) is
 **13.277 times rg**: 441.9636 ms against rg's 33.2881 ms (the leangrep mean of the two B batches, ten samples; rg pooled over all four batches, twenty

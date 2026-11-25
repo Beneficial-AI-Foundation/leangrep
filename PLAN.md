@@ -10370,7 +10370,8 @@ has the 54-case baseline. This section is what binds a session.
 
 **The tasks a session may take from this file are P18.1, since session 221 P18.2a to P18.2e,
 since session 222 P18.3a to P18.3c (P18.3b only with the user's answer to DECISIONS.md
-Q-33), and since session 223 P18.4a and P18.4b.** P18.5 and P18.6 are *steps* and carry no
+Q-33), since session 223 P18.4a and P18.4b, and since A-35 P18.1b, P18.4c and P18.3b by its late
+path (Q-33 answered yes), in that order.** P18.5 and P18.6 are *steps* and carry no
 status marker:
 the user plans each one in a session of its own, before any implementation (A-29), and that
 session replaces the step's brief below by tasks with exact text and "done when" lines, as
@@ -10405,10 +10406,10 @@ Out of this round by the user's word: a semantics for the NFA with the PikeVM pr
    theorem, a theorem that stops compiling is a failing test, Lean core only), and its "Proof
    patterns that work in this toolchain".
 3. **Measure the exact binaries.** Save the pre-edit binary, run the four CLAUDE.md checks,
-   and apply the paired timing protocol below to every case. A case is eligible for a percentage decision when its unrounded
-   pooled leangrep base mean is at least 30 ms. An eligible case regresses if the candidate
-   mean exceeds 1.08 times the base mean. Correct output and exit status are required on every run.
-4. **Require a gain.** A task needs a candidate mean strictly below 0.92 times the base mean
+   and apply the paired timing protocol below to every case. A case is eligible for a percentage decision when its
+   pooled leangrep base **median** is at least 30 ms (A-34's floor, read on medians since A-35). An eligible case
+   regresses if the candidate median exceeds 1.08 times the base median. Correct output and exit status are required on every run.
+4. **Require a gain.** A task needs a candidate median strictly below 0.92 times the base median
    on at least one of its eligible predeclared targets, with no regression under rule 3. Preparation
    may pass rule 3 alone and rides with the task that uses it. Record a dropped task's results.
 
@@ -10447,20 +10448,46 @@ in a way that changes either executable, integrate first and repeat the comparis
 Record the base commit, candidate commit or exact task patch (including new files), binary
 hashes, named targets and corpus identity before timing.
 
-Run two five-run batches per binary, in the fixed order A, B, B, A. Use the same quiet host,
-corpus, working directory and flags. Record uptime before each batch (load under 2).
-Run the historical suite with `-g -n 5 -t 300` and the
-supplementary suite with the same settings. Save each invocation separately. For each suite run
-`python3 -I scripts/mean-table.py A1.txt,A2.txt B1.txt,B2.txt before after`. Check the case
-names, ten samples per binary per case, every exit status and every output verdict before using
-the table. For N samples per binary, apply the percentage gate only if the baseline sum in
-nanoseconds satisfies `sum(A) ≥ N × 30,000,000`. Among eligible cases a regression is
-`100 × sum(B) > 108 × sum(A)` and a target gain is `100 × sum(B) < 92 × sum(A)`. Report both pair comparisons as
-well as the pooled result. An interrupted run or output mismatch invalidates the comparison.
-Repeat a complete schedule after an identified measurement failure and retain the failed evidence.
-For a baseline below 30 ms, keep the samples, percent change and absolute delta in the table
-and label the row informational. It contributes to the published geometric means. A task
-with only such targets has no qualifying rule 4 gain. Apply the correctness checks at all durations.
+**Since A-35 (the user's answer to Q-37; from P18.1b on).** A schedule is two nine-run batches
+per binary, in the fixed order A, B, B, A. Use the same quiet host, corpus, working directory and
+flags, and the harness of P18.1b (each run's output on a RAM disk). Record `uptime` before each
+batch; a batch starts only with a 1-minute load under 2. Run the historical suite with
+`-g -n 9 -t 300` and the supplementary suite (`--controls`) with the same settings. Save each
+invocation separately. For each suite run
+`python3 -I scripts/mean-table.py A1.txt,A2.txt B1.txt,B2.txt before after`. Check the case names,
+18 samples per binary per case, every exit status and every output verdict before using the
+table. **The decision reads medians** (`mean-table.py`'s gate reading since P18.1b; integer
+nanoseconds; `m2` is twice the median of the pooled samples, exact for an even count): a case is
+eligible only if `m2(A) ≥ 60,000,000` (a median of at least 30 ms); among eligible cases a
+regression is `100 × m2(B) > 108 × m2(A)` and a target gain is `100 × m2(B) < 92 × m2(A)`. The
+table's means and its two lines of geometric means stay as they are, for comparison with every
+earlier table. Report both pair comparisons as well as the pooled result.
+
+**One confirmation schedule** (A-35). If a schedule's only eligible regressions, in either suite,
+are cases that are not the gate's targets (the task's targets at a task gate; at a merge, the
+targets of the retained tasks), run exactly one more complete schedule (A, B, B, A, both suites),
+decided before it runs. A case is then a regression only if it is an eligible regression in the
+confirmation schedule **and** in the two schedules pooled (36 samples per binary). Rule 4's gain
+must hold in the first schedule and, when a confirmation runs, in the two pooled. A target that
+regresses, or no target that gains, fails the gate with no confirmation. No further schedule is
+run for a gate.
+
+**No discretionary discards** (A-35). A schedule is invalid, and is repeated whole with the
+failed evidence kept, only for a mechanical reason: a row that is not `ok`, an exit status that is
+not 0, an interrupted invocation, `GATE INVALID`, or a 1-minute load of 2 or more at the start of
+a batch. A disturbance seen only in the samples (rg slower in one batch, one batch of a binary
+slower than its other) is not a reason to repeat; the confirmation schedule is the answer to it.
+
+For a baseline median below 30 ms, keep the samples, percent change and absolute delta in the
+table and label the row informational. It contributes to the published geometric means. A task
+with only such targets has no qualifying rule 4 gain. Apply the correctness checks at all
+durations.
+
+*Until A-35* (P18.1 to P18.4b, sessions 225 to 234) a schedule was two five-run batches per
+binary (`-n 5`, ten samples), the decision read pooled means (`sum(A) ≥ N × 30,000,000`,
+`100 × sum(B) > 108 × sum(A)`, `100 × sum(B) < 92 × sum(A)`), the run output was on the disk, and
+a schedule was repeated after an identified measurement failure; those tasks' records are judged
+by the rule they ran under.
 
 Keep each candidate in a dedicated worktree based on a recorded clean commit. At a failed gate
 preserve the candidate and its evidence there. Continue the next task from the pre-task commit
@@ -10561,6 +10588,69 @@ insertions below: every one said `ok`, and the grep cells were as shown.
   `lake build` is unchanged from before the session (no port change); PROGRESS.md holds the
   54-row table with both lines of geometric means; `lake build`, `lake test`,
   `scripts/difftest.sh` and `scripts/lint.sh` pass as before.
+
+### P18.1b `[ ]` The timing protocol of A-35: nine runs, medians, a RAM disk, and a null test
+
+- Depends on: P18.1 (`[x]`), P18.4b (`[x]`), DECISIONS.md A-35. Runs on `main` directly
+  (measurement, as P18.1). No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`
+  or `c/` changes.
+- Files: `scripts/bench.sh`, `scripts/mean-table.py`, `TESTING.md` (section 6), `CLAUDE.md` (the
+  row of `scripts/bench.sh` in "Build and test"), `PLAN.md` (this marker), `PROGRESS.md`.
+1. **The RAM disk.** In `scripts/bench.sh` the per-invocation directory (`work`, until now
+   `$BENCH_DIR.runs/run.XXXXXX`) is made under `$BENCH_RUNS`, default
+   `/dev/shm/leangrep-bench-$(id -u)`, created if absent. The script exits 2 with a message when
+   `stat -f -c %T` of that directory is not `tmpfs`. Every run's output, rg's reference output and
+   the RSS files go there, and it is removed on exit. Profiles (`-p`, `-P N`) go to a directory on
+   the disk, `$BENCH_DIR.runs/prof.XXXXXX`, kept, whose path the header prints as before. The header
+   prints the run directory and its file system type (`runs dir: ... (tmpfs)`). Nothing else
+   changes: the 54 cases and their order, the row format, `--controls`, the corpus and its lock.
+2. **Medians in the gate reading.** In `scripts/mean-table.py` the gate reading (the section after
+   the geometric means) decides on medians, as "Paired timing" says since A-35: for each case
+   `m2(X)` is twice the median of the pooled leangrep samples of X in integer nanoseconds (the two
+   middle samples summed for an even count, twice the middle one for an odd count); eligible iff
+   `m2(A) ≥ 60,000,000`; regression iff `100 × m2(B) > 108 × m2(A)`; gain iff
+   `100 × m2(B) < 92 × m2(A)`. It prints each eligible case's medians of A and B (ms, three
+   decimals), the percent change and the verdict; each informational case's medians, percent and
+   absolute delta; and the words "decision on medians (A-35)". The checks (the same N per case in
+   A and B, every verdict `ok`, `GATE INVALID` and exit 1) stay. The Markdown table, its mean
+   columns, the two lines of geometric means and the line "Cases more than 8% slower on the mean"
+   stay as they are: on `/home/semar/.cache/leangrep-baselines/phase18-p18.4/runs/BASE.txt` and
+   `NEWA.txt` the output up to and including that line is byte for byte the current script's.
+3. **The self-test** (`--self-test`) checks the boundaries on medians (10 → 11 ms and
+   29.999 → 33 ms informational; 30 → 32.4 ms at the tolerance, not a regression;
+   30 → 32.400001 ms a regression; 30 → 33 ms a regression; 30 → 27 ms a gain; 30 → 27.6 ms at
+   the tolerance), an even count (the median of 18 samples is the mean of the two middle ones,
+   exact), a case whose mean is at least 30 ms and whose median is below it (informational), and a
+   case with two modes: A seven samples of 450 ms and two of 650, B five of 450 and four of 650 —
+   the means differ by +9.0% (a regression on means), the medians are equal (within). All pass and
+   it exits 0; a failure exits 1.
+4. **Documents.** `-n` keeps its default of 3; the protocol's commands say `-n 9`. `TESTING.md`
+   section 6: `$BENCH_RUNS` and the tmpfs requirement, the median gate reading, and a pointer to
+   PLAN.md "Paired timing" for nine runs, the confirmation schedule and the mechanical-only
+   discards. `CLAUDE.md`, the row of `scripts/bench.sh` in "Build and test": the usage
+   `scripts/bench.sh [--controls] [-n RUNS] [-t SECS] [-g] [-p | -P N] [CASE...]`, and `BENCH_DIR`
+   and `BENCH_RUNS` named in its "Does" cell.
+5. **The null test** (A-35: the protocol is checked before a gate uses it). Copy main's built
+   binary to two files, `nullA` and `nullB`, in the task's evidence directory (identical sha256).
+   Run one complete schedule as "Paired timing" says (A1, B1, B2, A2; each batch the historical
+   suite `-g -n 9 -t 300` and `--controls` with the same flags; `uptime` before each batch, a
+   1-minute load under 2), then `mean-table.py` on the pooled files and on each pair, both suites.
+   Expected: no eligible regression and no eligible gain on either suite, pooled. Record the result
+   whatever it is. If the pooled reading shows an eligible regression or gain, this task is not
+   done: stop and report it with the per-batch samples of each such case (the user hears it before
+   any gate uses the protocol, A-35). Do not run a second null schedule.
+- Done when: `bash -n scripts/bench.sh`; `python3 -I scripts/mean-table.py --self-test` exits 0
+  with the checks of step 3; the header of `scripts/bench.sh -n 1 -t 300 one_miss` shows the run
+  directory on `tmpfs`; `BENCH_RUNS=<a directory on the disk> scripts/bench.sh -n 1 one_miss` exits
+  2 with the message; `scripts/bench.sh -n 1 -t 300 > all.txt; echo $?` prints 0 and
+  `/usr/bin/grep -c ' ok$' all.txt` 54; `scripts/bench.sh --controls -n 1 -t 300` three rows `ok`;
+  step 2's old-log identity holds; the null test shows no eligible regression and no eligible gain,
+  pooled, on both suites; `git status --porcelain` lists only this task's files; `sha256sum
+  .lake/build/bin/leangrep` after `lake build` is unchanged (`43538b2d89d10579...`); `lake build`,
+  `lake test`, `scripts/difftest.sh` and `scripts/lint.sh` pass as before (441 jobs; 74 summary
+  lines, 732,437 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2838 passed, 0 failed`; `lint: ok`); PROGRESS.md has the null test's tables, its
+  pair readings and its `uptime` lines.
 
 ### P18.2 The sink and printer path (a step of five tasks: P18.2a to P18.2e)
 
@@ -11665,6 +11755,11 @@ the safe rollback procedure above if the gate fails.
 
 ### P18.3b `[ ]` The fast path's loop as a recursion: `matchByLineFastGo`, proved equal to `matchByLineFast` (the rewrite; waits for Q-33)
 - Depends on: P18.3a (`[x]`, or dropped by rule 4), **and the user's answer to DECISIONS.md Q-33**.
+  *A-35 answered Q-33 yes, after P18.3c*: P18.3b is built by the late path below, after P18.4c, from
+  the `main` P18.4c leaves, and judged by the protocol of "Paired timing" since A-35. With P18.4a
+  merged by P18.4c the base binary is `022f51a8cc1fd16a` and the binary after P18.3b
+  `4768ba426950602a` (P18.4's worktree paragraph); the job count and the totals are the base's plus
+  this task's (one job, six checks: with P18.4a, 442 jobs and 732,447 passed; difftest 2865).
   Without that answer this task is not the next task: go on to P18.3c. If the answer is no, mark
   the task `[x]` with the words "not built (Q-33)" added to its title. If approval arrives after P18.3c, create a fresh branch and worktree from the
   current committed `main` (`git worktree add -b p18.3b-late ../leangrep-p18.3b-late main`).
@@ -12610,6 +12705,47 @@ on the candidate remains the merge criterion.
   the decision; on a merge, `git log --oneline -1 main` is the merge commit, the four commands
   pass in the main checkout and `git status --porcelain` there is empty; the user has seen the
   table.
+
+### P18.4c `[ ]` P18.4a re-timed under A-35, and the merge (rules 3 to 6 as amended)
+
+- Depends on: P18.1b (`[x]`: its null test passed), DECISIONS.md A-35. P18.4a's candidate is
+  preserved at `69f7908` on the branch `p18.4` (binary `022f51a8cc1fd16a`); `main`'s binary is still
+  its base `43538b2d89d10579` (no port change since `9be81fa`). P18.4a's and P18.4b's titles keep
+  "not merged": the record of the protocol they ran under.
+- The worktree, from the main checkout, as "The step's worktree" above with the branch and path of
+  this task (`p18.4c`, `../leangrep-p18.4c`, or the session tool's own): link `reference`, copy
+  `.lake`, `mkdir -p .lake/p18.4`, `lake build` there (nothing rebuilt; the sha256 is `main`'s),
+  save that binary as `.lake/p18.4/base`. Then apply P18.4a's candidate, its files and nothing else
+  (not its PROGRESS.md: that entry is history on its own branch):
+  `git -C <the p18.4 worktree> diff 9be81fa 69f7908 -- Leangrep/AhoCorasick/Packed/RabinKarp.lean
+  LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean Tests/AutomataPrefilter.lean
+  testdata/diff/needles.sh TESTING.md > <evidence>/p18.4a.patch`, then in the new worktree
+  `git apply --check <evidence>/p18.4a.patch` and `git apply <evidence>/p18.4a.patch`.
+- `lake build`: the binary's sha256 is the candidate's, `022f51a8cc1fd16a...` (if not, compare the
+  diff with `69f7908` and stop). The four commands: 441 jobs; 74 summary lines, 732,441 passed, 0
+  failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0
+  failed`; `lint: ok`; the guards of `verifyGo_iff`, `verify_eq` and `verify_iff` print
+  `[propext, Classical.choice, Quot.sound]`.
+- The gate. P18.4 has one port task, so its task gate and its merge gate compare the same pair
+  (`main`'s binary and this candidate): one gate decides both. A = `.lake/p18.4/base`, B = the
+  candidate; target `one_needles_long`; the protocol of "Paired timing" since A-35, with its one
+  confirmation schedule if only cases other than the target regress.
+- If the gate passes: in the worktree, commit the candidate's files, this task's `[x]`, a
+  PROGRESS.md entry (the gate's tables pooled and by pair for both suites, the confirmation schedule
+  if one ran, every `uptime`, both sha256 and the decision; and the note "Several needles" as
+  P18.4a's done-when gives it), PORT_MAP.md's row of `aho-corasick-1.1.4/src/packed/rabinkarp.rs`
+  (task column `P18.4a, P18.4c`, and the note P18.4a's done-when gives), and PLAN.md "The library"
+  (the line of `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean` gains `, P18.4a`). Then, in the
+  main checkout, `git merge --no-ff` of this branch (a conflict in PLAN.md, PROGRESS.md or
+  DECISIONS.md: keep both sides), the four commands there with the numbers above, and `sha256sum
+  .lake/build/bin/leangrep` = `022f51a8cc1fd16a...`. Do not push.
+- If it fails: nothing is merged. In the main checkout, this task `[x]` with "not merged" added to
+  its title and a PROGRESS.md entry with the tables and the reason, committed to `main`. The
+  branches stay.
+- Done when: PROGRESS.md on `main` has the gate's tables (pooled, both suites) and the decision; on
+  a merge, `git log --oneline -1 main` is the merge commit, the four commands pass in the main
+  checkout with the numbers above, its binary is `022f51a8cc1fd16a...` and `git status --porcelain`
+  there is empty.
 
 #### Follow-up proof and optimization candidates
 
