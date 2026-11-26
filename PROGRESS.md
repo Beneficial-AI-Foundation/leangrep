@@ -15659,7 +15659,7 @@ Evidence: `EV=/home/semar/.cache/leangrep-baselines/phase18-p18.4c` (not a depen
   load under 2 before each batch; no wait reached its cap, `overcap.log` does not exist), run from the main checkout with `LEANGREP=` the saved binary, `BENCH_RUNS` the default RAM disk
   (every header says `tmpfs`), nothing else of mine on the machine. Corpus hashes in every header: `tree` `5bdb3c50483d491f`, `one` `dd9456a5b10d200f`, `gen` `946e602894199306`.
   All eight invocations exited 0, every `.err` is empty, every row of both suites is `ok` (54 and 3 rows in each file), 18 samples a case in each pooled file, no `GATE INVALID`.
-  **`uptime` before each invocation** (the first figure of the batch's historical run is the one the rule reads; each was under 2: 1.73, 1.92, 1.90, 1.95):
+  **`uptime` before each invocation** (the first figure of each batch's historical run is the one the rule reads: 1.73, 1.92, 1.90, 1.95):
 ```
   1.base.hist  2026-11-26T10:24:16-03:00  10:24:16 up 6 days, 13:52,  1 user,  load average: 1,73, 2,15, 2,03
   1.base.ctl  2026-11-26T10:26:22-03:00  10:26:22 up 6 days, 13:54,  1 user,  load average: 2,30, 2,24, 2,08
@@ -15670,7 +15670,11 @@ Evidence: `EV=/home/semar/.cache/leangrep-baselines/phase18-p18.4c` (not a depen
   4.base.hist  2026-11-26T10:32:34-03:00  10:32:34 up 6 days, 14:00,  1 user,  load average: 1,95, 2,14, 2,09
   4.base.ctl  2026-11-26T10:34:42-03:00  10:34:42 up 6 days, 14:02,  1 user,  load average: 3,44, 2,47, 2,21
 ```
-  The gate waited before every batch (`wait.log`: two to three 15-second checks before each, at loads of 2.00 to 2.93, which is what the previous batch's own runs leave in the 1-minute average); no batch started at 2 or more.
+  **The load rule and the controls.** A-35 item 1 and PLAN.md P18.1b step 5 define a batch as a binary's nine runs of both suites ("Each batch is `-n 9` (both suites)") and the rule is
+  a 1-minute load under 2 "at the start of a batch"; `gate.sh` checks it before the historical run of each batch (1.73, 1.92, 1.90, 1.95: met) and not before the batch's controls run. The four controls
+  invocations started at 1-minute loads of **2.30, 2.75, 2.29 and 3.44**; the four of session 236's null test (the same harness) started at 1.44 to 1.61, and I give no cause for the difference.
+  `wait.log` has two to three 15-second waits before each batch, at loads of 2.00 to 2.93. On the written reading the schedule is valid and it decides. If a batch were read as each invocation, the controls half would not
+  satisfy the rule; the user may rule on that. What rests on the controls here: no eligible regression pooled, `ctl_short_lines` at +7.63% (next bullets).
   The machine is shared: shortly before the schedule a `pgrep` listed another project's `lean Tests/EmergencyAccess.lean` (the user's `leanwarden` checkout), and the `ps` sorted by CPU that followed showed
   only desktop processes as busy. I did not look at the process list during the schedule, so I cannot say what else ran.
 - **Decision: merged.** The target `one_needles_long` passes rule 4 on the pooled reading (A 94.229 ms, B 65.807: **-30.16%**), no eligible case of either suite regresses on
