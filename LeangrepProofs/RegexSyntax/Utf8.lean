@@ -40,6 +40,12 @@ ranges, `classLeaves` (by induction on the ranges, with `toArray_spec` for each)
 sequences of leaf ranges in order (leaves of different ranges are `Before` each other because they lie inside
 their ranges), and `ordered_of_leaves` (the proof of `toArray_ordered`, for any such list of leaves) gives
 `Ordered`. No seam lemma and no `toArray_first` or `toArray_last` is needed.
+
+P18.5a adds `toArrayFast_eq`, in the last section of the file: `Utf8Sequences.toArrayFast`, the loop the
+compiler and grep-regex call since P18.5a, returns the array `toArray` returns, for every iterator. So the
+theorems above, which are about `toArray`, are about the sequences the compiler reads. With it:
+`find_lengthBoundary`, `contSplit_eq` and `encodeRange_eq` (the three pieces the loop is written with are
+the two tests and the leaf of `next`).
 -/
 
 namespace Leangrep.RegexSyntax.Utf8
@@ -1659,5 +1665,269 @@ theorem classSequences_ordered (rs : Array ClassUnicodeRange) (h : SortedU rs) :
 /-- info: 'Leangrep.RegexSyntax.Utf8.classSequences_ordered' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms classSequences_ordered
+
+/-! ### P18.5a: `toArrayFast` is `toArray`
+
+`toArrayFast.go` makes the steps of `next` one after the other on the range stack. Its tests are those
+of `next` written out: `lengthBoundary` for the first loop (`find_lengthBoundary`), `contSplit` for
+`splitContinuation` (`contSplit_eq`), and a leaf's sequence comes from `ScalarRange.encodeRange`, which
+is `fromEncodedRange` of `encode` on every range (`encodeRange_eq`: where both ends are scalar values of
+one encoded length, the bytes are core's `String.utf8EncodeCharFast`, which is `String.utf8EncodeChar`;
+elsewhere the function is that expression). `go_fast_eq` follows the recursion of `toArrayFast.go`
+(`toArrayFast.go.induct`): each of its seven cases is one of the equations of `next` above (`next_none`
+to `next_leaf`), and `go_congr`, `go_some` or `go_none` carries it to `toArray.go`. The lemmas the port
+keeps `private` for its termination proof (`split_of_cross`, `split_of_not_cross`, `find_lengthBoundary`,
+`contSplit_eq`, `back_of_pos`) are proved here again under the same names. -/
+
+section
+open Utf8Sequences
+
+/-- `r.split`, when its test holds. -/
+theorem split_of_cross (r : ScalarRange) (h : (r.start < 0xE000 && r.end > 0xD7FF) = true) :
+    r.split = some (⟨r.start, 0xD7FF⟩, ⟨0xE000, r.end⟩) := by
+  simp [ScalarRange.split, h]
+
+theorem split_of_not_cross (r : ScalarRange)
+    (h : ¬ (r.start < 0xE000 && r.end > 0xD7FF) = true) : r.split = none := by
+  simp [ScalarRange.split, h]
+
+/-- `lengthBoundary` is the first loop of `next`. -/
+theorem find_lengthBoundary (r : ScalarRange) :
+    ((List.range' 1 (MAX_UTF8_BYTES - 1)).find? (fun i =>
+      let max := maxScalarValue i
+      r.start ≤ max && max < r.end)).map maxScalarValue = lengthBoundary r := by
+  have hl : List.range' 1 (MAX_UTF8_BYTES - 1) = [1, 2, 3] := by decide
+  rw [hl]
+  unfold lengthBoundary
+  simp only [List.find?_cons, List.find?_nil, maxScalarValue]
+  split <;> rename_i h1
+  · simp [h1, maxScalarValue]
+  · split <;> rename_i h2
+    · simp [h1, h2, maxScalarValue]
+    · split <;> rename_i h3
+      · simp [h1, h2, h3, maxScalarValue]
+      · simp [h1, h2, h3]
+
+/-- info: 'Leangrep.RegexSyntax.Utf8.find_lengthBoundary' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in
+#print axioms find_lengthBoundary
+
+/-- `contSplit` is `splitContinuation`. -/
+theorem contSplit_eq (r : ScalarRange) : contSplit r = Utf8Sequences.splitContinuation r := by
+  have hf : Utf8Sequences.splitContinuation r =
+      (List.range' 1 (MAX_UTF8_BYTES - 1)).findSome? fun i =>
+        contRound r (((1 : UInt32) <<< (6 * i).toUInt32) - 1) := rfl
+  have hl : List.range' 1 (MAX_UTF8_BYTES - 1) = [1, 2, 3] := by decide
+  have m1 : ((1 : UInt32) <<< (6 * 1).toUInt32) - 1 = 0x3F := by decide
+  have m2 : ((1 : UInt32) <<< (6 * 2).toUInt32) - 1 = 0xFFF := by decide
+  have m3 : ((1 : UInt32) <<< (6 * 3).toUInt32) - 1 = 0x3FFFF := by decide
+  rw [hf, hl]
+  simp only [List.findSome?_cons, List.findSome?_nil, m1, m2, m3]
+  unfold contSplit
+  cases contRound r 0x3F <;> cases contRound r 0xFFF <;> cases contRound r 0x3FFFF <;> rfl
+
+/-- info: 'Leangrep.RegexSyntax.Utf8.contSplit_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms contSplit_eq
+
+/-- A scalar value read back from its `Char`. -/
+theorem ofNat_val_eq (x : UInt32) (h : SV x.toNat) : (Char.ofNat x.toNat).val = x :=
+  UInt32.toNat_inj.mp (ofNat_val x.toNat h)
+
+/-- `encodeRange` is the expression `next` builds a leaf's sequence with, on every range. -/
+theorem encodeRange_eq (r : ScalarRange) :
+    r.encodeRange = Utf8Sequence.fromEncodedRange r.encode.1 r.encode.2 := by
+  unfold ScalarRange.encodeRange
+  dsimp only
+  split
+  · rename_i h
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+    have n1 := UInt32.lt_iff_toNat_lt.mp h1
+    have n2 := UInt32.le_iff_toNat_le.mp h2
+    have n3 := UInt32.lt_iff_toNat_lt.mp h3
+    have n4 := UInt32.le_iff_toNat_le.mp h4
+    simp only [UInt32.reduceToNat] at n1 n2 n3 n4
+    have hs := ofNat_val_eq r.start (by unfold SV; omega)
+    have he := ofNat_val_eq r.end (by unfold SV; omega)
+    have c1 : ¬ r.start ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+    have c2 : ¬ r.end ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+    simp only [ScalarRange.encode, String.utf8EncodeChar_eq_utf8EncodeCharFast,
+      String.utf8EncodeCharFast, hs, he, c1, c2, h2, h4, ↓reduceIte, Utf8Sequence.fromEncodedRange]
+  · split
+    · rename_i h
+      simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+      obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+      have n1 := UInt32.lt_iff_toNat_lt.mp h1
+      have n2 := UInt32.le_iff_toNat_le.mp h2
+      have n3 := UInt32.lt_iff_toNat_lt.mp h3
+      have n4 := UInt32.le_iff_toNat_le.mp h4
+      have n5 : r.start.toNat < 0xD800 ∨ 0xDFFF < r.start.toNat := by
+        rcases h5 with h | h
+        · left; simpa only [UInt32.reduceToNat] using UInt32.lt_iff_toNat_lt.mp h
+        · right; simpa only [UInt32.reduceToNat] using UInt32.lt_iff_toNat_lt.mp h
+      have n6 : r.end.toNat < 0xD800 ∨ 0xDFFF < r.end.toNat := by
+        rcases h6 with h | h
+        · left; simpa only [UInt32.reduceToNat] using UInt32.lt_iff_toNat_lt.mp h
+        · right; simpa only [UInt32.reduceToNat] using UInt32.lt_iff_toNat_lt.mp h
+      simp only [UInt32.reduceToNat] at n1 n2 n3 n4
+      have hs := ofNat_val_eq r.start (by unfold SV; omega)
+      have he := ofNat_val_eq r.end (by unfold SV; omega)
+      have c1 : ¬ r.start ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+      have c2 : ¬ r.end ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+      have c3 : ¬ r.start ≤ 0x7ff := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+      have c4 : ¬ r.end ≤ 0x7ff := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+      simp only [ScalarRange.encode, String.utf8EncodeChar_eq_utf8EncodeCharFast,
+        String.utf8EncodeCharFast, hs, he, c1, c2, c3, c4, h2, h4, ↓reduceIte,
+        Utf8Sequence.fromEncodedRange]
+    · split
+      · rename_i h
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+        obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+        have n1 := UInt32.lt_iff_toNat_lt.mp h1
+        have n2 := UInt32.le_iff_toNat_le.mp h2
+        have n3 := UInt32.lt_iff_toNat_lt.mp h3
+        have n4 := UInt32.le_iff_toNat_le.mp h4
+        simp only [UInt32.reduceToNat] at n1 n2 n3 n4
+        have hs := ofNat_val_eq r.start (by unfold SV; omega)
+        have he := ofNat_val_eq r.end (by unfold SV; omega)
+        have c1 : ¬ r.start ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+        have c2 : ¬ r.end ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+        have c3 : ¬ r.start ≤ 0x7ff := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+        have c4 : ¬ r.end ≤ 0x7ff := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+        have c5 : ¬ r.start ≤ 0xffff := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+        have c6 : ¬ r.end ≤ 0xffff := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+        simp only [ScalarRange.encode, String.utf8EncodeChar_eq_utf8EncodeCharFast,
+          String.utf8EncodeCharFast, hs, he, c1, c2, c3, c4, c5, c6, ↓reduceIte,
+          Utf8Sequence.fromEncodedRange]
+      · rfl
+
+/-- info: 'Leangrep.RegexSyntax.Utf8.encodeRange_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms encodeRange_eq
+
+/-- `toArray.go` reads its iterator through `next` only. -/
+theorem go_congr (it it2 : Utf8Sequences) (acc : Array Utf8Sequence) (h : it.next = it2.next) :
+    toArray.go it acc = toArray.go it2 acc := by
+  cases hn : it2.next with
+  | none => rw [go_none it acc (h.trans hn), go_none it2 acc hn]
+  | some p =>
+    obtain ⟨s, it'⟩ := p
+    rw [go_some it acc s it' (h.trans hn), go_some it2 acc s it' hn]
+
+theorem back_of_pos (st : Array ScalarRange) (h : 0 < st.size) :
+    st.back? = some st[st.size - 1] := by
+  simp [Array.back?]
+
+/-- The loop of `toArrayFast` is the loop of `toArray`, on every stack and from every start. -/
+theorem go_fast_eq (st : Array ScalarRange) (acc : Array Utf8Sequence) :
+    toArrayFast.go st acc = toArray.go ⟨st⟩ acc := by
+  induction st, acc using toArrayFast.go.induct with
+  | case1 st acc h r hs ih =>
+    have hb := back_of_pos st h
+    simp only [r] at hs ih
+    rw [toArrayFast.go]
+    simp only [h, hs, ↓reduceDIte]
+    rw [ih]
+    exact (go_congr _ _ acc (next_split ⟨st⟩ _ hb _ _ (split_of_cross _ hs))).symm
+  | case2 st acc h r hs hv ih =>
+    have hb := back_of_pos st h
+    simp only [r] at hs hv
+    rw [toArrayFast.go]
+    simp only [h, hs, hv, ↓reduceDIte, Bool.false_eq_true]
+    rw [ih]
+    exact (go_congr _ _ acc (next_skip ⟨st⟩ _ hb (split_of_not_cross _ hs) hv)).symm
+  | case3 st acc h r hs hv max hl ih =>
+    have hb := back_of_pos st h
+    simp only [r] at hs hv hl ih
+    have hf := find_lengthBoundary st[st.size - 1]
+    rw [hl] at hf
+    obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.mp hf
+    rw [toArrayFast.go]
+    simp only [h, hs, hv, ↓reduceDIte, Bool.false_eq_true, Bool.true_eq_false]
+    split
+    · rename_i max' hl'
+      rw [hl] at hl'; cases hl'
+      rw [ih]
+      exact (go_congr _ _ acc (next_length ⟨st⟩ _ hb (split_of_not_cross _ hs) hv i hi)).symm
+    · rename_i hl'; rw [hl] at hl'; cases hl'
+  | case4 st acc h r hs hv hl ha ih =>
+    have hb := back_of_pos st h
+    simp only [r] at hs hv hl ha ih
+    have hf := find_lengthBoundary st[st.size - 1]
+    rw [hl] at hf
+    have hfind := Option.map_eq_none_iff.mp hf
+    have hv' : st[st.size - 1].start.toNat ≤ st[st.size - 1].end.toNat :=
+      (isValid_iff _).mp (by simpa using hv)
+    have ha' : st[st.size - 1].end.toNat ≤ 127 := by
+      simpa only [UInt32.reduceToNat] using UInt32.le_iff_toNat_le.mp ha
+    rw [toArrayFast.go]
+    simp only [h, hs, hv, ↓reduceDIte, Bool.false_eq_true, Bool.true_eq_false]
+    split
+    · rename_i max' hl'; rw [hl] at hl'; cases hl'
+    · simp only [ha, ↓reduceIte]
+      rw [ih]
+      exact (go_some ⟨st⟩ acc _ _ (next_ascii ⟨st⟩ _ hb (split_of_not_cross _ hs) hv hfind _
+        (asAscii_some _ hv' ha'))).symm
+  | case5 st acc h r hs hv hl ha pushed narrowed hc ih =>
+    have hb := back_of_pos st h
+    simp only [r] at hs hv hl ha hc ih
+    have hf := find_lengthBoundary st[st.size - 1]
+    rw [hl] at hf
+    have hfind := Option.map_eq_none_iff.mp hf
+    have ha' : 127 < st[st.size - 1].end.toNat := by
+      have : ¬ st[st.size - 1].end.toNat ≤ (127 : UInt32).toNat := fun c =>
+        ha (UInt32.le_iff_toNat_le.mpr c)
+      simp only [UInt32.reduceToNat] at this
+      omega
+    rw [toArrayFast.go]
+    simp only [h, hs, hv, ↓reduceDIte, Bool.false_eq_true, Bool.true_eq_false]
+    split
+    · rename_i max' hl'; rw [hl] at hl'; cases hl'
+    · simp only [ha, ↓reduceIte]
+      split
+      · rename_i p n hc'
+        rw [hc] at hc'; cases hc'
+        rw [ih]
+        exact (go_congr _ _ acc (next_cont ⟨st⟩ _ hb (split_of_not_cross _ hs) hv hfind
+          (asAscii_none _ ha') pushed narrowed (by rw [← contSplit_eq]; exact hc))).symm
+      · rename_i hc'; rw [hc] at hc'; cases hc'
+  | case6 st acc h r hs hv hl ha hc ih =>
+    have hb := back_of_pos st h
+    simp only [r] at hs hv hl ha hc ih
+    have hf := find_lengthBoundary st[st.size - 1]
+    rw [hl] at hf
+    have hfind := Option.map_eq_none_iff.mp hf
+    have ha' : 127 < st[st.size - 1].end.toNat := by
+      have : ¬ st[st.size - 1].end.toNat ≤ (127 : UInt32).toNat := fun c =>
+        ha (UInt32.le_iff_toNat_le.mpr c)
+      simp only [UInt32.reduceToNat] at this
+      omega
+    rw [toArrayFast.go]
+    simp only [h, hs, hv, ↓reduceDIte, Bool.false_eq_true, Bool.true_eq_false]
+    split
+    · rename_i max' hl'; rw [hl] at hl'; cases hl'
+    · simp only [ha, ↓reduceIte]
+      split
+      · rename_i p n hc'; rw [hc] at hc'; cases hc'
+      · rw [ih, encodeRange_eq]
+        exact (go_some ⟨st⟩ acc _ _ (next_leaf ⟨st⟩ _ hb (split_of_not_cross _ hs) hv hfind
+          (asAscii_none _ ha') (by rw [← contSplit_eq]; exact hc))).symm
+  | case7 st acc h =>
+    rw [toArrayFast.go]
+    simp only [h, ↓reduceDIte]
+    have hb : st.back? = none := by
+      have : st.size = 0 := by omega
+      simp [Array.back?, this]
+    exact (go_none ⟨st⟩ acc (next_none ⟨st⟩ hb)).symm
+
+/-- `toArrayFast` returns the array `toArray` returns, for every iterator. -/
+theorem toArrayFast_eq (it : Utf8Sequences) : it.toArrayFast = it.toArray :=
+  go_fast_eq it.rangeStack #[]
+
+/-- info: 'Leangrep.RegexSyntax.Utf8.toArrayFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms toArrayFast_eq
+end
 
 end Leangrep.RegexSyntax.Utf8

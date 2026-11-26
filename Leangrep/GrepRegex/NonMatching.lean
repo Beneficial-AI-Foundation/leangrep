@@ -5,7 +5,9 @@ import Leangrep.Matcher
 /-!
 Port of `ripgrep/crates/regex/src/non_matching.rs`: the bytes no match of an HIR can contain.
 
-Deliberate difference from Rust: the set is threaded through the walk instead of `&mut`.
+Deliberate difference from Rust: the set is threaded through the walk instead of `&mut`. A
+class's sequences come from `Utf8Sequences.toArrayFast` (P18.5a), which is `toArray`
+(`toArrayFast_eq`, `LeangrepProofs/RegexSyntax/Utf8.lean`).
 -/
 namespace Leangrep.GrepRegex
 
@@ -25,7 +27,7 @@ partial def removeMatchingBytes (expr : Hir) (set : ByteSet) : ByteSet :=
   | .literal lit => lit.bytes.foldl (·.remove ·) set
   | .class (.unicode cls) =>
     cls.ranges.foldl (init := set) fun set range =>
-      (Utf8.Utf8Sequences.new range.start range.end).toArray.foldl (init := set) fun set seq =>
+      (Utf8.Utf8Sequences.new range.start range.end).toArrayFast.foldl (init := set) fun set seq =>
         seq.asSlice.foldl (fun set br => set.removeAll br.start br.end) set
   | .class (.bytes cls) => cls.ranges.foldl (fun set r => set.removeAll r.start r.end) set
   | .repetition x => removeMatchingBytes x.sub set

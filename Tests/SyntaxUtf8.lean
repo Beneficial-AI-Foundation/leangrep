@@ -358,6 +358,78 @@ def weightAndShape : TestM Unit := do
   for t in [w1, w3, w4, wn, sh, fl] do report t
   report w0 (expectFailures := true)
 
+/-! #### Run first for PLAN.md P18.5a: `toArrayFast` and the three pieces it is written with
+
+The statements of `LeangrepProofs/RegexSyntax/Utf8.lean` (P18.5a), in the form they are printed in:
+`find_lengthBoundary`, `contSplit_eq`, `encodeRange_eq` and `toArrayFast_eq`. -/
+
+/-- `encodeRange_eq` is run where its right side does not panic: two scalar values of one encoded
+length of 2 to 4 bytes. Elsewhere `fromEncodedRange` panics ("invalid encoded length"), which this
+driver counts as a failure, and `encodeRange` is that very expression there; the theorem covers it. -/
+def sameLength (a b : Nat) : Bool :=
+  a.isValidChar && b.isValidChar && a > 0x7F &&
+    (String.utf8EncodeChar (Char.ofNat a)).length == (String.utf8EncodeChar (Char.ofNat b)).length
+
+def toArrayFastChecks : TestM Unit := do
+  let mut lb : Counter := { name := "find_lengthBoundary" }
+  let mut cs : Counter := { name := "contSplit_eq" }
+  let mut er : Counter := { name := "encodeRange_eq (two scalar values of one length of 2 to 4 bytes)" }
+  let mut ta : Counter := { name := "toArrayFast_eq (Utf8Sequences.new lo hi)" }
+  let mut ts : Counter := { name := "toArrayFast_eq (stacks of one to three ranges)" }
+  let mut seqCount := 0
+  let mut g : Rng := ⟨1855⟩
+  -- every pair of `weightValues` (surrogates and values above U+10FFFF included), then random pairs
+  let mut ranges : Array ScalarRange := #[]
+  for a in weightValues do for b in weightValues do ranges := ranges.push ⟨a.toUInt32, b.toUInt32⟩
+  for _ in [0:20000] do
+    let (a, g1) := g.below 0x120000
+    let (w, g2) := g1.below 5
+    let (d, g3) := g2.below (#[1, 0x40, 0x1000, 0x40000, 0x120000][w]!)
+    g := g3
+    ranges := ranges.push ⟨a.toUInt32, (a + d).toUInt32⟩
+  for r in ranges do
+    let msg := fun (_ : Unit) => s!"[{hex r.start.toNat},{hex r.end.toNat}]"
+    lb := lb.add true (((List.range' 1 (MAX_UTF8_BYTES - 1)).find? (fun i =>
+      let max := maxScalarValue i
+      r.start ≤ max && max < r.end)).map maxScalarValue == lengthBoundary r) msg
+    cs := cs.add true (contSplit r == Utf8Sequences.splitContinuation r) msg
+    -- an `if`, not `Counter.add`'s hypothesis: its conclusion is evaluated either way, and would panic
+    if sameLength r.start.toNat r.end.toNat then
+      er := er.add true (r.encodeRange == Utf8Sequence.fromEncodedRange r.encode.1 r.encode.2) msg
+  -- `toArrayFast` against `toArray`: every pair of `sampleVals` (lo > hi included), random pairs,
+  -- and the stacks of `weightAndShape` (valid chars as ends: a larger `u32` makes `encode` panic)
+  let mut pairs : Array (Nat × Nat) := #[]
+  for a in sampleVals do for b in sampleVals do pairs := pairs.push (a, b)
+  for _ in [0:3000] do
+    let (a, g1) := g.below 0x110000
+    let (b, g2) := g1.below 0x110000
+    g := g2
+    if a.isValidChar && b.isValidChar then pairs := pairs.push (min a b, max a b)
+  for (lo, hi) in pairs do
+    let it := Utf8Sequences.new (Char.ofNat lo) (Char.ofNat hi)
+    let old := it.toArray
+    seqCount := seqCount + old.size
+    ta := ta.add true (it.toArrayFast == old) fun _ => s!"[{hex lo},{hex hi}] -> {it.toArrayFast.toList.map toString}"
+  for _ in [0:4000] do
+    let (n, g0) := g.below 3
+    g := g0
+    let mut st : Array ScalarRange := #[]
+    for _ in [0:n + 1] do
+      let (i, g1) := g.below sampleVals.size
+      let (j, g2) := g1.below sampleVals.size
+      g := g2
+      st := st.push ⟨sampleVals[i]!.toUInt32, sampleVals[j]!.toUInt32⟩
+    let it : Utf8Sequences := ⟨st⟩
+    let old := it.toArray
+    seqCount := seqCount + old.size
+    ts := ts.add true (it.toArrayFast == old)
+      fun _ => s!"{st.map fun r => (hex r.start.toNat, hex r.end.toNat)}"
+  for t in [lb, cs, er, ta, ts] do
+    IO.println s!"  [P18.5a] {t.name}: {t.held} runs, {t.bad} failures"
+    check t.name (t.bad == 0 && t.held > 0) s!"{t.bad} failures; first: {t.first}"
+  check s!"toArrayFast: sequences compared ({seqCount}), at least 20000" (seqCount ≥ 20000)
+  check s!"encodeRange_eq: ranges in its domain ({er.held}), at least 2000" (er.held ≥ 2000)
+
 end P1316
 
 def run : TestM Unit := do
@@ -371,5 +443,6 @@ def run : TestM Unit := do
   printedOneRange
   printedClasses
   weightAndShape
+  toArrayFastChecks
 
 end Tests.SyntaxUtf8
