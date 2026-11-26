@@ -1,0 +1,72 @@
+name: Release
+
+# Build the leangrep binary and attach it to the GitHub Release. Triggered by
+# pushing a version tag (e.g. `v0.1.0`), or manually. Linux x86_64 only: leangrep
+# is Linux-only (DECISIONS.md D-014).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux only. leangrep reads /proc/self/cmdline and targets
+          # `rg -j1 --no-mmap` on Linux; it does not build on macOS or Windows yet.
+          - os: ubuntu-latest
+            target: linux-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the leangrep binary
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: true
+          build-args: "leangrep"
+          use-github-cache: true
+
+      - name: Package
+        shell: bash
+        run: |
+          ver="${GITHUB_REF_NAME:-dev}"
+          name="leangrep-${ver}-${{ matrix.target }}"
+          mkdir -p "dist/${name}"
+          cp .lake/build/bin/leangrep "dist/${name}/"
+          cp README.md LICENSE "dist/${name}/" 2>/dev/null || true
+          tar -C dist -czf "${name}.tar.gz" "${name}"
+          shasum -a 256 "${name}.tar.gz" > "${name}.tar.gz.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            leangrep-*.tar.gz
+            leangrep-*.tar.gz.sha256
+
+  release:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Attach binaries to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/leangrep-*.tar.gz
+            dist/leangrep-*.tar.gz.sha256
+          generate_release_notes: true
