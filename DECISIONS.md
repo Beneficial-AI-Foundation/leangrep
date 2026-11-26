@@ -1914,6 +1914,78 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     - Statuses: Q-33, Q-36 and Q-37 answered here. PR-25 "accepted in principle (A-35), not planned". Open questions: Q-19, Q-30, Q-31,
       Q-32 and Q-34; numbering continues from Q-38.
 
+### Answers from the user (2026-11-26)
+
+- **A-36 (PLAN.md P18.5; session 237, a planning session).** The user asked: "I want you to read CLAUDE.md, DECISIONS.md, PROGRESS.md and PLAN.md.
+  This is a planning session only. I want you to help me plan the P18.5 task properly, so that a weaker agent can pick up the task easily to start
+  the implementation." It is the session that A-29's answer 11 announced for the step. PLAN.md P18.5 now holds three tasks in exact text (P18.5a to
+  P18.5c), and PROGRESS.md session 237 has what was measured to write them. Nothing under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`,
+  `scripts/` or `c/` changed; of the documents, PLAN.md, PROGRESS.md, this file and one reference in CLAUDE.md.
+  - **My readings, not the user's words.**
+    - **Both items of the brief are tasks, and nothing else is.** The UTF-8 sequences of a range in one loop are P18.5a; `ByteSet` in four machine
+      words is P18.5b. Each was built and timed against the binary before it (medians of 18 samples from one schedule of six batches, each started with a 1-minute load under 2 on a machine that other work was using): P18.5a takes `start_unicode` from
+      62.2 to 56.2 ms, P18.5b takes it on to 41.2 (rg: 12.2) and `compile_words_10k` from 112.4 to 87.0.
+      The four things the brief left "for the plan to weigh" were weighed, with others the profiles showed, and none is a task: PLAN.md P18.5
+      ("What the step leaves out") and PR-26 have each with its number and its reason.
+    - **The tasks stand in the other order than the brief names them, because of where the `ByteSet` change leaves other code.** The first
+      schedule of the session had `ByteSet` first. That binary alone read `ml_dense_1m` 8.85% slower than `main` (an eligible regression in the
+      pooled reading and in both pairs), a multi-line search that never touches a `ByteSet`; with the sequences on top it read +1.15%. The
+      counters say it is the place of the code, not the code: 1.4 million fewer instructions and 5% more cycles, in both binaries that have the
+      change (PLAN.md P18.5, finding 8). With the sequences first, the schedule was run again: the two task gates read that case at +2.3%
+      and +2.7%, and no comparison has an eligible regression. I did not change the code for where it lands (A-32 did, and A-33's answer was
+      that a regression of the shipped binary counts); the order changes which two binaries a task gate compares, not the binary the step
+      ships: the merge still compares `main` with both tasks, +5.1% on that case in this schedule, which is inside rule 3 and closer to it
+      than I would like. PLAN.md says what a session does when a schedule reads such a case over 8% (the one confirmation schedule, and the
+      two counters).
+    - **The order that passes rule 3 is near rule 4, and I did not make one task of the two to get past both.** The sequences save 6 to 9 ms
+      of `start_unicode` on any base: 18.5% after `ByteSet`, 9.7% on `main` (pooled; 9.9% and 6.9% in the two pairs), where the bar is 8% and
+      a task under it is dropped with no second schedule. One gate for both rewrites would be far from both lines (34% and 38% in the two
+      schedules, no eligible regression). That is A-31's situation again (a proved rewrite at the bar, which I did not bundle then), and
+      A-33 kept the thresholds strict, so the plan keeps a gate for each task and Q-39 asks; PLAN.md P18.5 ("One gate or two") already has
+      the words for the other answer, so no session has to plan again.
+    - **P18.5b is a change of representation, and rule 1 says how to prove one**: decode to the old representation and prove equality there.
+      `ByteSet.toNat` is the 256-bit number the set was. The theorems are about the five operations whose bodies changed (`add`, `contains`,
+      `remove`, `isEmpty`, `fromBytes`), each stated as its old body on that number, and about the type (`toNat_lt`, `toNat_inj`, `ofNat_toNat`,
+      `beq_eq`: a set is its number, so the derived `==`, which now compares four words, compares what it compared). `writeTo` keeps its text with
+      `toNat` where it read the field, and `containsRange`, `iter`, `iterRanges` and `ByteClassSet` are written with the operations: no theorem
+      for those. The derived `Repr` prints four fields where it printed one; no test and no output reads it.
+    - **`remove` no longer tests membership.** The old one subtracted the bit's power of two when the bit was set; the new one clears the bit.
+      `toNat_remove` states the old body, so it is the same set in every case; the code is not the same shape.
+    - **`toNat` and `ofNat` are in the port**, not only in the proof library: `writeTo` and `fromBytes` are written with them (sixteen bytes at a
+      time, as before). They are the only place a big number is left, and a search does not reach it.
+    - **Four `UInt64`, not two `u128`.** Lean has no 128-bit word. The brief's "moves toward Rust" is the fixed width; the header says where
+      Rust's two buckets are.
+    - **`toArrayFast` stands beside `toArray`, it does not replace it.** P13.42 to P13.44 are theorems about `toArray` and `next`; rewriting those
+      in place would have put this task into every one of their proofs. So the old iterator stays as the port of Rust's and as the
+      specification, `toArrayFast_eq` says the new loop returns the same array for every iterator with no hypothesis, and the three callers
+      (two class compilers, grep-regex's `removeMatchingBytes`) change by one word each. Those callers have no theorem of their own and get
+      none: the equality is what lets the word change.
+    - **`lengthBoundary`, `contSplit` and `encodeRange` are parts of that one loop, not tasks.** The loop was also built with
+      `splitContinuation` called as it is; writing its three rounds out is 5% more on `start_unicode` (85 samples of 755 against 49 of 685 in
+      `toArrayFast.go`), and each piece has its lemma (`find_lengthBoundary`, `contSplit_eq`, `encodeRange_eq`).
+    - **`encodeRange` keeps the old expression for ends it does not encode itself** (not two scalar values of one encoded length of 2 to 4
+      bytes), which `next` never yields: the device of `verify` in P18.4a, and the reason `encodeRange_eq` and `toArrayFast_eq` need no
+      hypothesis. Its run-first check cannot run those ends: the old expression panics there ("invalid encoded length").
+    - **Five lemmas are proved twice.** The termination proof of `toArrayFast.go` needs them in the port, where CLAUDE.md lets a module keep
+      `private` lemmas for its own termination; `LeangrepProofs` cannot see private names, so P18.5a's proof section proves them again under
+      the same names, as P13.42 did with the mask facts.
+    - **Inside a task the order is port, check, proofs.** P18.4a ran its check before any change to the port. P18.5a's check reads
+      `toArrayFast` and P18.5b's reads `toNat`, which exist only after the change; Phase 13 rule 3 ("run before proving") is kept as written.
+    - **The step is cut from the committed `main`, whatever it holds of P18.4c and P18.3b.** Phase 18 already said P18.4 and P18.5 may run side
+      by side. Checked here: every block of the two tasks is found exactly once in the files of `69f7908` (P18.4a's candidate) as in those of
+      `a8f10be`; of P18.3b's files the step touches only `LeangrepProofs.lean`, one `import` line each at different places. The counts and
+      hashes the tasks print are those on `a8f10be`, and each task says what it adds.
+    - **What happens when a task of a step with two port tasks is dropped is now written out** (PLAN.md P18.5, "If a task's gate fails"): the
+      candidate is committed where it was built, the step continues in a new worktree at the commit before the task, on a branch `p18.5-r1`,
+      with the step's `.lake/p18.5/` copied, and that path and branch are the step's from then on. Phase 18's "safe task rollback" says this in
+      general; P18.4 had one port task, and the run of sessions 233 and 234 made `p18.4-r1` by hand.
+    - **The plan's timing is one schedule of six batches, not a gate's four**: base, a, a+b, a+b, a, base, so that the three comparisons (the
+      two task gates and the step's table) come from one run. Each batch started with a 1-minute load under 2 (1.80 to 1.93 at the six starts; the script waited for it, seven minutes before the first batch), but the machine was not quiet: another project's Lean builds and tests ran on it during the session, the 5-minute load was 2.2 to 3.5 at the starts, and the `--controls` invocation of a batch, which follows its 54 cases directly, started at 1.6 to 3.1. It is an estimate for the plan; each task runs its own gate.
+    - **The closing task merges by rule 5 without asking again**, as P18.2e, P18.3c and P18.4c do (A-30), and it says what to do when `main`
+      has moved while the step was built (merge `main` into the branch first, then compare that pair: "Paired timing").
+    - **P18.4c and P18.3b were still `[ ]` when the step was planned**; `main` was `a8f10be`, binary `43538b2d89d10579`.
+    - Statuses: PR-26 "proposed". Open questions: Q-19, Q-30, Q-31, Q-32, Q-34, Q-38 and Q-39; numbering continues from Q-40.
+
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
 P12.12 measured (PROGRESS.md session 147; `tools/dfaprobe/DfaProbe.lean`, target `dfa_probe`):
@@ -2654,7 +2726,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-38.
+the answer.` Numbering continues from Q-40.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -2683,6 +2755,24 @@ the answer.` Numbering continues from Q-38.
   briefed, with the three costs accepted and the startup cost recorded (a draft of that task ran on the scratch tree and
   is kept with the evidence, `plan/P18.4.v1-with-item2.md`; it needs a short planning session before anyone takes it); or narrower, only for a pattern that would be `Pre`, so that a `-w` list keeps its prefilter (in
   `strategyNew`; no theorem can say "new equals old" of it; not prototyped). Nothing waits on the answer: P18.4a and P18.4b run as written.
+- **Q-38 (Phase 18 rule 1; D-007; PR-26 item 1; PLAN.md P18.5).** With P18.5 as planned, the largest single cost left in the start-up of a pattern
+  with a Unicode class is the decoding of the embedded Unicode tables: 14.9% of `start_unicode`, of which 10.8% is one table of ten ranges
+  (`White_Space`) read by splitting a file of 119 KB with 65 sections. A decoder that reads one section would take most of that. It could not
+  carry rule 1's theorem as "new equals old": the old decoder is `String.splitOn`, which core has no lemmas for, and the equality also needs a
+  fact about the embedded text (its section names are sorted), which a theorem can only assume. What would you have there: the suite
+  `syntax-unicode`, which compares every decoded table with the generator's manifest, in place of the theorem (an exception to rule 1 for
+  embedded data); the theorem relative to a stated hypothesis on the text, as the `meta` theorems are relative to `Hyp` (several sessions); or
+  the decoder left as it is? Nothing waits on the answer: P18.5a to P18.5c run as written, and the item is not planned.
+- **Q-39 (Phase 18 rule 4; A-31, A-33; PLAN.md P18.5, "One gate or two").** P18.5 has two proved rewrites, and gated one at a time each order has a
+  first gate near a line. With the UTF-8 sequences first (the order planned), that task's gain on `main` is 9.5 to 9.7% on three targets in the
+  planning schedule and 6.9% on `start_unicode` in one of its two pairs, where rule 4 asks more than 8% and gives no second schedule; the same
+  change on top of the four-word `ByteSet` read 18.5%. With `ByteSet` first, that task gains 24% on five targets and read `ml_dense_1m` 8.85%
+  slower, an eligible regression in the pooled reading and in both pairs, by where it leaves other code (fewer instructions, 5% more cycles);
+  with both tasks the case read +1.2% and +5.1% in the two schedules. Gated once, `main` against both rewrites, the step read `start_unicode` 34%
+  and 38% faster, seven and eight eligible gains and no eligible regression. Should P18.5 have one gate for its two rewrites (PLAN.md has the
+  words for it: the tasks are carried out as written, without their own gates, and P18.5c's gate decides), or stay with a gate for each, as
+  rule 4 reads and as P18.3b was kept apart from P18.3a (A-31)? Nothing waits on the answer: until it comes the tasks run as written, with a
+  gate each; a session whose P18.5a gate fails by rule 4 says so in its last message, because the question is then the next decision.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -3479,3 +3569,61 @@ rg"; it is (13.3).
 **Alternatives that do not change the `Api`** are PR-22's candidates 1 to 4 (the lazy DFA's search progress as plain fields, the forward loop without the
 `Scan` record, `memchr` without an `Option`, `meta`'s wrappers): none is measured to reach 5 times rg (PR-22 gives their counts, not a time for the case), and none is a stoppable scan; they are the
 choice if the `Api` stays as it is. PR-24 items 3 and 4 are the guards for two of them.
+
+### PR-26 Regex compile after P18.5: what the two tasks leave, and eight candidates that are not planned (2026-11-26, session 237, status: proposed)
+
+Found while planning P18.5 (A-36) and measured in that session's scratch worktrees (PROGRESS.md session 237; profiles, binaries and outputs in
+`/home/semar/.cache/leangrep-baselines/phase18-p18.5/`). None is in PLAN.md. Q-38 asks about item 1; nothing waits for it.
+
+**Where the start-up stands.** `start_unicode` (`\w{5}\s+\w{5}\s+\w{5}\s+\w{5}\s+\w{5}` on an empty file) is 62.2 ms on `main` and 41.2 with
+P18.5a and P18.5b (medians of 18 samples from one schedule of six batches, each started with a 1-minute load under 2 on a machine that other work was using); rg takes 12.2. The shares below are of that case with both tasks (binary `b23cc8cb6f8b2035`, 685 samples in 20 runs,
+34 ms a run under the profiler), inclusive unless a line says flat. `Compiler.compile` is 72.1% (both NFAs), `cUnicodeClass` 60.3%.
+
+1. **The Unicode tables are decoded a whole file at a time** (`lean_obj_once_cold` 14.9%; `UnicodeTables.whiteSpace` alone 10.8%, 74 samples, 3.7 ms a
+   run). A table is an embedded text decoded at first use (D-007). `whiteSpace` is `byName propertyBool.get "White_Space"`, and `propertyBool` is
+   `rangeModule` of `property_bool.txt`: 119 KB split into lines and fields (`String.splitOn`, 50 samples), every section parsed, to return one
+   table of ten ranges. The AST parser's `isWhitespace` forces it for every `{n}` (it skips blanks around the number), and `\s` needs the table
+   itself. A decoder that finds one section and parses only that would remove nearly all of the 10.8%; other files are read the same way
+   (`general_category.txt` 67 KB for `\pL` or `\d`). Rule 1 is the difficulty: "new equals old" would be a theorem about `String.splitOn`, which
+   core has no lemmas for, and about `Array.binSearch` on the section names, which is the linear search only if the embedded names are sorted, a
+   fact about data that a theorem can only assume. What does check a decoder today is the suite `syntax-unicode`, which compares every table
+   with the generator's manifest. Not prototyped. The largest single cost left.
+2. **The forward class compiler** (`Utf8Compiler.add` 20.7%). For each sequence `add` builds `ranges.zip self.uncompiled` and takes a prefix of it
+   only to count (`Array.zip` and `takeWhile`: 39 samples, 5.7%); `compileFrom` (7.2%) pops, hashes and looks up one node at a time in a `while`
+   loop, which no proof can unfold as it stands (Phase 13, "Proof patterns", lists it: it must become a recursion first, a port change); `addSuffix`
+   4.5%. A counting loop for the prefix, proved equal to the `zip` form, is small and under rule 4's bar alone.
+3. **The reverse class compiler** (`cUnicodeClassReverseWithSuffix` 32.0%). For every byte range of every sequence: a key, its hash, a lookup, and on
+   a miss a range state, a patch and a store (`Builder.patch` 43 samples, `cRange` 23, `Builder.add` 22, `Utf8SuffixMap.get` 11, the loop body itself
+   24 flat). Each `BuilderM` call returns a pair in an `Except`. No single function to rewrite; `@[inline]` on the small ones (as P18.2a and P18.3a
+   did elsewhere) was not tried.
+4. **A class compiled once for all its copies** (the brief's first item to weigh: `\w{5}` is five compilations of `\w`, in Rust too). Not possible as
+   a copy with shifted state IDs: `Utf8BoundedMap` (10,000 slots) and `Utf8SuffixMap` (1,000) hash the IDs of the states a transition points to,
+   so the same class at other IDs collides and evicts differently and may share other states; the NFA is recorded state by state (`nfa.jsonl`) and
+   must be rg's. A copy would be right only where no eviction happens, which is a property of each class and each position. Closed.
+5. **`LiteralTrie.compile`** (38.2% of `compile_words_10k` with P18.5b, 615 of 1,608 samples; `LiteralTrie.add` 19.5%, `Builder.build` 15.4%). That
+   case is 112.6 ms on `main` and 87.0 with both tasks (17.0 for rg). `compile` is a depth-first traversal in a `repeat` loop over a stack of
+   frames, each holding a copy of its trie state; `add` inserts into a state's transition array through `Array.modify`. A `repeat` does not unfold,
+   so a rewrite could not be proved equal to it without first making it a recursion. And rg does not run this code for such a list: from 3,000
+   literals Aho-Corasick is the whole strategy and no NFA is built (`meta/literal.rs:76`), which is P18.6. For P18.6's plan to weigh; not here.
+6. **grep-regex's `removeMatchingBytes`** (7.3%; `Matcher.ByteSet.removeAll` 40 samples of it). grep-matcher's `ByteSet` is an `Array UInt64`, whose
+   elements are boxed, and `removeAll` clears a range one byte at a time through `Array.modify`, for every byte range of every sequence of every
+   class. Four `UInt64` fields, as P18.5b gives the other `ByteSet`, and a range cleared a word at a time would take most of it; it is its own
+   type in `Leangrep/Matcher.lean` with Rust's layout (`[u64; 4]`), and alone it is under rule 4's bar on every case.
+7. **`isWhitespace` asks the table for an ASCII character.** A pattern with `{n}` and no `\s` (`\w{5}`: 20.6 ms against rg's 4.7 in session 220) pays
+   item 1's decode only for the parser's test of the characters around the number. A test of the six ASCII blanks before the table would skip it;
+   that the two agree on ASCII is again a fact about the embedded table. No bench case has that shape (`start_unicode` has `\s`), so rule 4 has
+   no target for it. Not timed in this session.
+
+8. **The multi-line cases after P18.5b.** The four-word `ByteSet` leaves `ml_dense_1m` and `ml_dense_4m` about 5% slower with fewer instructions
+   (PLAN.md P18.5, finding 8: 118.0 against 124.1 million cycles, 405.1 against 403.7 million instructions; a `perf` profile of each binary did
+   not isolate one function). If P18.5c's table shows it, the per-match path of the multi-line search (`MultiLine.sink`, `Choice.find`,
+   `Input.new`, `Match.new`: the allocator is a quarter of that case) is where to look, and it is PR-21's and PR-22's ground, not this step's.
+
+Also seen, and not a candidate: the allocator is 30.9% flat of that profile (`mi_free` 11.2%, `lean_alloc_small_object_core` 10.7%,
+`lean_dec_ref_cold` 9.1%), spread over every function above; `Builder.build` is 9.8% once `setRange` is gone (`NFA.add` 4.5%, `NFA.remap` and the
+`remap` of each state the rest).
+
+**Recommendation.** Decide after P18.5c's table. Item 1 first, if the user says how rule 1 reads for a decoder of embedded data (Q-38): it is the
+only item above rule 4's bar on its own. Items 2 and 3 together only with a prototype that shows more than 8% on `start_unicode`, and item 2's
+`compileFrom` only as a recursion with its theorem. Item 5 into P18.6's plan. Items 6 and 7 are small and would ride with item 1 or not at all.
+Item 8 is a reading to keep an eye on, not work to plan.

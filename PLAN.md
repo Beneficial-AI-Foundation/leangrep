@@ -21,13 +21,14 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 - **Next task** = the first `[ ]` or `[~]` task, in file order, whose dependencies are all `[x]`.
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
-  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands last; its steps P18.5 and
-  P18.6 carry no status marker and are not tasks until the user has planned them (A-29). P18.2
+  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands last; its step P18.6
+  carries no status marker and is not a task until the user has planned it (A-29). P18.2
   was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
-  P18.3a to P18.3c, and P18.4 in session 223 (A-32) as P18.4a and P18.4b. Each step is built on
-  its own branch (`p18.2`, `p18.3`, `p18.4`), and until its closing task (P18.2e, P18.3c, P18.4b)
-  its markers are on that branch: once the step's worktree exists (`git worktree list`), read
-  PLAN.md there to find the step's next task (PLAN.md P18.2, P18.3, P18.4).
+  P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, and P18.5 in session 237
+  (A-36) as P18.5a to P18.5c. Each step is built on its own branch (`p18.2`, `p18.3`, `p18.4`,
+  `p18.5`), and until its closing task (P18.2e, P18.3c, P18.4b, P18.5c) its markers are on that
+  branch: once the step's worktree exists (`git worktree list`), read PLAN.md there to find the
+  step's next task (PLAN.md P18.2, P18.3, P18.4, P18.5).
 - "Done when" always also requires: `lake build` succeeds, `scripts/lint.sh` prints `lint: ok`,
   and no test suite that passed before now fails.
 - `lake test -- NAME` runs the suites whose name starts with NAME (register new suites in
@@ -141,7 +142,7 @@ is about what the pool does), `lazy.rs`.
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
 | 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Session 212 (A-28): the user answered Q-29 yes (`mergeSort` in `matchesCandidate`, PR-19 option A, with a gate on the mean of five runs of every case and the whole before/after table with rg and grep shown to the user; P13.55 runs last) and allowed `matches` in `Glob.ext` and `Glob.suffix` (P13.46, P13.49). Nothing in Phase 13 waits for the user; Q-19 holds back no Phase 13 task. **Session 219: P13.56 done, so Phase 13 is complete** (`GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once). What stays tested, not proved: the regex link `RegexAgrees` (A-25), Two-Way's agreement with the naive search (`hTW`), the C `memchr` against its Lean body, and `hsz`; the `meta` dispatch theorems (P13.14, P13.30, P13.31) are relative to `Hyp`, `HypHalf`, `HypIsMatch` and `HypSlots` (the lazy DFA agrees with the PikeVM when it answers; the PikeVM's answer does not depend on the cache); and two scope limits: `GlobSet.matchesCandidate_spec` holds for paths with a file name (`HasName`; a path ending in `..` has none in Rust's basename and extension strategies), `Core.searchSlots_eq_nofail` for fresh capture arrays (`GoodSlots`; a `Captures` reused by `tryCapturesIterAt`, the `-r`/`--json` iteration, is outside it) | 58 | 21 to 58 |
-| 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). P18.5 and P18.6 are steps the user plans one by one before implementation: regex compile (`ByteSet`, the UTF-8 sequences), and a port of Aho-Corasick, last. Each step is built on its own branch and merged only if it makes a target case faster | 11 tasks and 2 steps not planned yet | not estimated |
+| 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, is the one step the user still plans before implementation, last. Each step is built on its own branch and merged only if it makes a target case faster | 16 tasks and 1 step not planned yet | not estimated |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -174,7 +175,10 @@ P18.2e in file order on the branch `p18.2`, each needing P18.1 and the task befo
 (A-31): P18.3 is planned, P18.3a to P18.3c in file order on the branch `p18.3`; P18.3a needs P18.2e
 (the step is built on the `main` that P18.2e leaves, not beside P18.2), each of the others the task
 before it. Session 223 (A-32): P18.4 is planned, P18.4a and P18.4b in file order on the branch
-`p18.4`; P18.4a needs P18.3c.
+`p18.4`; P18.4a needs P18.3c. Session 237 (A-36): P18.5 is planned, P18.5a to P18.5c in file order
+on the branch `p18.5`; P18.5a needs only P18.1b (the step is cut from the committed `main` and may
+run beside P18.4c and P18.3b, whose port files it does not touch), P18.5b needs P18.5a done or
+dropped, P18.5c both.
 
 ---
 
@@ -10370,14 +10374,14 @@ has the 54-case baseline. This section is what binds a session.
 
 **The tasks a session may take from this file are P18.1, since session 221 P18.2a to P18.2e,
 since session 222 P18.3a to P18.3c (P18.3b only with the user's answer to DECISIONS.md
-Q-33), since session 223 P18.4a and P18.4b, and since A-35 P18.1b, P18.4c and P18.3b by its late
-path (Q-33 answered yes), in that order.** P18.5 and P18.6 are *steps* and carry no
-status marker:
-the user plans each one in a session of its own, before any implementation (A-29), and that
+Q-33), since session 223 P18.4a and P18.4b, since A-35 P18.1b, P18.4c and P18.3b by its late
+path (Q-33 answered yes), in that order, and since session 237 P18.5a to P18.5c.** P18.6 is a
+*step* and carries no status marker:
+the user plans it in a session of its own, before any implementation (A-29), and that
 session replaces the step's brief below by tasks with exact text and "done when" lines, as
-session 221 did for P18.2 (A-30), session 222 for P18.3 (A-31) and session 223 for P18.4
-(A-32). A session that finds no `[ ]`
-task (in the worktree's PLAN.md for a step that is being built: see P18.2, P18.3 and P18.4) stops and
+session 221 did for P18.2 (A-30), session 222 for P18.3 (A-31), session 223 for P18.4
+(A-32) and session 237 for P18.5 (A-36). A session that finds no `[ ]`
+task (in the worktree's PLAN.md for a step that is being built: see P18.2, P18.3, P18.4 and P18.5) stops and
 reports that the next step waits for its plan. It does not plan the step and does not start it.
 
 The order is file order (A-29): P18.1 (measurement), P18.2 (the sink and printer path), P18.3
@@ -10386,7 +10390,9 @@ P18.3 is built after P18.2e, on the `main` it leaves (A-31): session 220 expecte
 to touch different trees and to run side by side, but as planned P18.3b changes
 `Leangrep/Searcher/Core.lean`, a file of P18.2a, and P18.3 was measured on the tree with P18.2,
 whose target cases it shares. P18.4 is built after P18.3c (A-32: it shares no file with the
-steps before it, and was measured on their tree). P18.4 and P18.5 may run side by side.
+steps before it, and was measured on their tree). P18.4 and P18.5 may run side by side: P18.5 is
+cut from the committed `main` and needs only P18.1b (A-36: it changes no port file of P18.4c or of
+P18.3b, and its text was checked on both trees).
 Out of this round by the user's word: a semantics for the NFA with the PikeVM proved against it
 (PR-20 candidate 5), which stays the next proof project.
 
@@ -12754,34 +12760,1768 @@ statements and their negative controls. It also specifies reachable verifier bou
 loop progress. These are proposals for selection after the measurements. P18.2d's clamped
 suffix equality and P18.4a's unconditional verifier equality remain the rewrite contracts.
 
-### P18.5 Regex compile: `ByteSet` and the UTF-8 sequences (a step: not planned yet)
+### P18.5 Regex compile: the UTF-8 sequences in one loop, `ByteSet` in machine words (a step of three tasks: P18.5a to P18.5c)
 
-Brief for the planning session (PR-20 candidate 4).
+Planned in session 237 from session 220's brief (PR-20 candidate 4; A-29 answer 11; DECISIONS.md A-36
+has the request and the readings). The measurements came first: three detached worktrees at `a8f10be`
+(`main` after P18.1b, binary `43538b2d89d10579`), each variant built by `lake build leangrep`, profiled
+by `scripts/bench.sh -P 20` and timed as "Paired timing" says (nine runs a batch, medians; each
+batch started with a 1-minute load under 2, on a machine that other work was using, so the times
+are the plan's estimate). PROGRESS.md session 237 has the runs. The files are kept in
+`/home/semar/.cache/leangrep-baselines/phase18-p18.5/` (`plan/` the text below as files, with the
+script that applies them; `prof/` the profiles; `gate/` the timings; `four/` the four commands'
+output; `bin/` the binaries): evidence, not a dependency. The tasks need only this file. A block
+below is indented with the list it stands in: remove that indentation when pasting, from every line
+of the block.
 
-- **What.** The start-up cost of a pattern that repeats a Unicode class. Best of five, ms, on an
-  empty file (rg, leangrep): `\w` 6.9, 9.7; `\w{5}` 4.7, 20.6; `\w{25}` 10.2, 56.7; `\pL{25}` 8.9,
-  51.2; `\d{25}` 6.1, 15.8. `start_unicode` is 59 ms against 11, and the same cost is inside
-  `one_no_literal` (105 ms), `tree_no_literal` (132) and `one_unicode_boundary`.
-- **`ByteSet.bits` is one 256-bit `Nat`** (`Leangrep/RegexAutomata/Util/Alphabet.lean`), a GMP
-  number; Rust's is `BitSet([u128; 2])` (`regex-automata/src/util/alphabet.rs:749`).
-  `ByteClassSet.setRange` is 26.5% inclusive of `start_unicode` (283 samples, 5 runs; session 128
-  had 25.8% of 1,080). The big-number work is this function's: 68 of the 283 samples are in or
-  under GMP and Lean's `Nat` big-number functions (`lean_nat_shiftl`, `lean_nat_big_lor`,
-  `__gmpz_*`, with the `malloc` and `free` they call), and 67 of the 68 are under `setRange`
-  (`jeprof --text --cum --focus='gmp|lean_nat_big|lean_nat_shiftl'` on the five profiles). Fixed
-  words with a lemma that each operation is the `Nat` one moves toward Rust.
-- **`Utf8Sequences.toArray`** is 18.4% inclusive (17.0% of 1,763 samples in session 159). PR-15
-  named the change: a generator that builds no intermediate lists, proved equal to `toArray`. It
-  must return the same array in the same order (the forward compiler reads the order:
-  `classSequences_ordered`); P13.41 to P13.44 are its theorems (`LeangrepProofs/RegexSyntax/Utf8.lean`).
-- **Not in this brief, for the plan to weigh.** The class is compiled once per copy (`\w{25}` is
-  25 compilations, in Rust too); `cUnicodeClassReverseWithSuffix` is 24.0% inclusive; the
-  allocator is about 40% flat. `compile_words_10k` (6.7x) is another path:
-  `LiteralTrie.compile` 29.2% inclusive of 506 samples.
-- **Target cases.** `start_unicode`, `start_unicode_casei`, `one_no_literal`, `tree_no_literal`;
-  controls `start_literal`, `compile_words_*`, `tree_unicode_greek`. Suites `automata-nfa`
-  (`nfa.jsonl` records each NFA state by state, so any change of the compiled NFA shows) and
-  `syntax-utf8`.
+**The step is cut from the committed `main`**, whatever it holds of P18.4c and P18.3b when P18.5a is
+taken (Phase 18: "P18.4 and P18.5 may run side by side"). It changes no file that P18.4a changes
+(every block below was found exactly once in the files of `69f7908`, P18.4a's candidate, as in
+those of `a8f10be`), and of P18.3b's files only `LeangrepProofs.lean`, where each adds one `import`
+line at a different place. So the text below applies as it is on either `main`. What differs is what a task prints from its own run:
+the number of jobs, the totals of `lake test` and `scripts/difftest.sh`, and every sha256. Those are
+given here for the `main` of session 237 (`43538b2d89d10579`: 441 jobs; 732,437 passed, 25,968
+skipped; 2,838 differential cases), and each task says what it adds to them. The tables' times are
+not predictions: the gate decides as written.
+
+**What the measurements found.**
+
+1. **`ByteClassSet.setRange` is big-number arithmetic, and it is a fifth of the start-up.**
+   `ByteSet.bits` is one `Nat` of 256 bits, which the runtime keeps as a GMP number. `NFA.add` calls
+   `setRange` for every transition of every state of both NFAs, and each call is one or two
+   `bits ||| (1 <<< b)`: a shift that allocates a number, an `or` that allocates another, and their
+   release. `start_unicode` (`\w{5}\s+\w{5}\s+\w{5}\s+\w{5}\s+\w{5}` on an empty file, 1,305 samples
+   in 20 runs, 65 ms a run): `setRange` 284 samples, 21.8% inclusive, of which `lean_nat_shiftl` 138
+   and `lean_nat_big_lor` 100, with the `malloc` and `free` under them. It is the same cost in a word
+   list: `compile_words_10k` 237 of 1,221 samples (19.4%, 10 runs), `one_no_literal` 143 of 1,170
+   (12.2%).
+2. **Four machine words remove it.** With `ByteSet` as four `UInt64` fields (P18.5b), `setRange` is
+   4 of 845 samples of `start_unicode` and 4 of 1,593 of `compile_words_10k`. No other module reads
+   the field: the change is inside `Alphabet.lean`, and the build needs no other edit. The same
+   words serve the DFA engines' quit sets, which a search reads through `contains`: the cases
+   whose lazy DFA has one (a Unicode word boundary) gain too (in the schedule below
+   `one_dense_captures` 105.5 to 95.5 ms, `ctl_words_100_w` 200.0 to 173.6), and so does `walk_ignore_rules`, which compiles
+   200 globs to regexes (44.5 to 34.5 ms).
+3. **`Utf8Sequences.toArray` is a seventh of the start-up, and without `setRange` a fifth.** 183 of
+   1,305 samples (14.0%) on `main`, 179 of 845 (21.2%) on the build with four-word sets. Each
+   sequence costs a call of `next`, which returns `Option (Utf8Sequence × Utf8Sequences)` (three
+   objects), walks a list twice through a closure (`find?`, `findSome?`), and for a leaf encodes
+   both ends as `List UInt8` (`String.utf8EncodeChar`) and pairs them in `fromEncodedRange`: under
+   `toArray.go`, `lean_alloc_small_object_core` 45 samples, `fromEncodedRange` 35, `findSome?` 29,
+   `lean_dec_ref_cold` 27.
+4. **One loop over the range stack, with the tests written out, takes three quarters of that.**
+   `toArrayFast` (P18.5a) makes the same steps in the same order with no iterator value, no `Option`
+   and no list. Two forms were built, on the build with four-word sets. With `splitContinuation`
+   called as it is: 85 of 755 samples. With its three rounds written out too (`contSplit`, the form
+   P18.5a prints): 49 of 685, of which `encodeRange` 18.
+5. **What is left after both** (`start_unicode`, the binary with both tasks, `b23cc8cb6f8b2035`: 685
+   samples in 20 runs, 34 ms a run; rg takes 12 ms). The two class compilers: `cUnicodeClass` 413
+   samples (60.3% inclusive), of which the reverse one (`cUnicodeClassReverseWithSuffix`) 219
+   (32.0%) and the forward one's `Utf8Compiler.add` 142 (20.7%). Decoding the Unicode tables on
+   first use (`lean_obj_once_cold`) 102 (14.9%), of which 74 (10.8%) for `White_Space`, whose table
+   is one of the sections of `property_bool.txt` (119 KB) and is read by splitting the whole file
+   into lines and fields. `Builder.build` 67 (9.8%). grep-regex's `removeMatchingBytes` 50 (7.3%).
+   The allocator, flat (`mi_free`, `lean_alloc_small_object_core`, `lean_dec_ref_cold`): 212
+   (30.9%). None of them is one function to rewrite; "What the step leaves out" has each with its
+   reason.
+6. **A class cannot be compiled once and copied.** `\w{5}` compiles `\w` five times, in Rust too
+   (the brief's first item to weigh). The copies are not translations of the first: the caches that
+   share states (`Utf8BoundedMap`, 10,000 slots; `Utf8SuffixMap`, 1,000) hash the state IDs a
+   transition points to, so a copy at other IDs has other collisions and other evictions, and may
+   share other states. `nfa.jsonl` records every NFA state by state. Not built.
+7. **`compile_words_10k` without `setRange` is the literal trie**: `LiteralTrie.compile` 615 of 1,608
+   samples (38.2%, 20 runs, the binary with both tasks), `LiteralTrie.add` 313 (19.5%),
+   `Builder.build` 247 (15.4%). `compile` is a `repeat` loop, which does not unfold in a proof
+   (Phase 13, "Proof patterns"), so no theorem can say a rewrite equals it; and rg builds no NFA
+   for 3,000 literals or more (`meta/literal.rs:76`: Aho-Corasick is the whole strategy), which is
+   P18.6. Not planned here.
+8. **The four-word `ByteSet` moves code, and the multi-line cases feel it: this is why it is the
+   second task.** The first schedule of this session had the tasks in the brief's order (`ByteSet`
+   first). On its own that binary read `ml_dense_1m` at 37.1 ms against the base's 34.1, +8.85%
+   and an eligible regression in the pooled reading and in both pairs, on a case that never
+   touches a `ByteSet`; with the sequences on top the same case read +1.15% against the base. Counted (`perf stat`,
+   the least cycles of 15 runs of `-U -c 'x\n'` on `ml1.txt`; base, `ByteSet` alone, both,
+   sequences alone): 118.0, 124.1, 123.5 and 118.5 million cycles for 405.1, 403.7, 403.7 and 405.1
+   million instructions. So the `ByteSet` change runs fewer instructions and 5% more cycles there,
+   with or without the other task: the functions of a match in that search (`Choice.find`,
+   `RegexInfo.isImpossible`, `Input.new` and the allocator, by one `perf` profile of each binary)
+   are linked after `Alphabet` and all move when its code changes size. Forty interleaved runs:
+   `ml_dense_1m` 32.2, 34.0, 33.3 and 32.6 ms (medians), `ml_dense_4m` 104.6, 110.5, 109.2 and 106.4
+   (twenty runs). A layout effect is a hypothesis until isolated, and it was not isolated to one
+   function; what is measured is that the case is about 5% slower with the change and that one
+   schedule in this session read it over rule 3's 8%. In the schedule of the order planned here
+   the three comparisons (the two task gates, then the step) read `ml_dense_1m` at
+   +2.28%, +2.72% and +5.06%, and `ml_dense_4m` at +1.98%, +3.61% and +5.66%.
+9. **The sequences alone are near rule 4's bar; on top of four-word sets they are well over it.**
+   `toArrayFast` saves 6 to 9 ms of `start_unicode` whatever it is built on. On `main` that is
+   62.2 to 56.2 ms in the schedule of the planned order: -9.7% pooled (`start_unicode_casei` -9.6%,
+   `one_no_literal` -9.5%, `tree_no_literal` -6.9%), -9.9% in one pair and -6.9% in the other. On
+   the build with four-word sets the same change read 48.0 to 39.1 ms in the first schedule,
+   -18.5%. So each order has a first gate near a line: rule 3 on `ml_dense_1m` with `ByteSet`
+   first (finding 8), rule 4 with the sequences first. The order planned is the one whose
+   schedule passed every reading; "One gate or two" below is about the margin that is left.
+
+**What the step does.** P18.5a adds `toArrayFast`, proves it equal to `toArray`, and makes the two
+class compilers and grep-regex call it. P18.5b makes `ByteSet` four machine words and proves each
+of its operations to be the operation it was on the number (`ByteSet.toNat`). P18.5c is the step's
+table and the merge. Session 237 timed the three binaries of this order in one schedule of six
+batches (base, a, a+b, a+b, a, base; `-g -n 9 -t 300`, both suites; medians of 18 samples, ms;
+every `uptime` and the whole tables in PROGRESS.md session 237). No comparison has an eligible
+regression. The targets, the controls and the cases that moved by 4% or more:
+
+| case | rg | base | after a | change | after a and b | change from a | from the base | after ÷ rg |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| start_unicode | 12.2 | 62.2 | 56.2 | -9.67% gain | 41.2 | -26.65% gain | -33.74% gain | 3.4x |
+| start_unicode_casei | 12.1 | 62.3 | 56.3 | -9.62% gain | 41.4 | -26.51% gain | -33.57% gain | 3.4x |
+| one_no_literal | 36.9 | 110.8 | 100.3 | -9.51% gain | 89.4 | -10.89% gain | -19.37% gain | 2.4x |
+| tree_no_literal | 45.8 | 138.7 | 129.1 | -6.92% | 114.2 | -11.55% gain | -17.67% gain | 2.5x |
+| compile_words_10k | 17.0 | 112.6 | 112.4 | -0.15% | 87.0 | -22.61% gain | -22.73% gain | 5.1x |
+| compile_words_1k | 9.1 | 24.6 | 24.6 | +0.20% (info) | 20.5 | -16.76% (info) | -16.60% (info) | 2.3x |
+| compile_words_100 | 6.5 | 9.1 | 9.0 | -1.08% (info) | 9.1 | +1.28% (info) | +0.18% (info) | 1.4x |
+| start_literal | 5.0 | 8.4 | 8.2 | -1.89% (info) | 8.4 | +2.62% (info) | +0.68% (info) | 1.7x |
+| walk_ignore_rules | 26.6 | 45.3 | 44.5 | -1.72% | 34.5 | -22.43% gain | -23.77% gain | 1.3x |
+| one_dense_captures | 11.2 | 106.8 | 105.5 | -1.25% | 95.5 | -9.40% gain | -10.53% gain | 8.5x |
+| tree_unicode_greek | 38.3 | 77.0 | 76.2 | -1.03% | 74.3 | -2.50% | -3.51% | 1.9x |
+| tree_unicode_word | 19.9 | 47.3 | 49.2 | +4.00% | 47.4 | -3.63% | +0.23% | 2.4x |
+| one_unicode_boundary | 150.0 | 677.1 | 675.1 | -0.29% | 674.6 | -0.07% | -0.36% | 4.5x |
+| one_only_matching_dense | 66.6 | 617.5 | 625.2 | +1.25% | 628.8 | +0.58% | +1.83% | 9.4x |
+| ml_dense_1m | 8.6 | 34.0 | 34.7 | +2.28% | 35.7 | +2.72% | +5.06% | 4.1x |
+| ml_dense_4m | 16.6 | 106.1 | 108.1 | +1.98% | 112.1 | +3.61% | +5.66% | 6.8x |
+| ctl_short_lines | 7.7 | 45.4 | 46.7 | +2.92% | 47.0 | +0.57% | +3.51% | 6.1x |
+| ctl_long_lines | 5.4 | 9.6 | 9.4 | -1.11% (info) | 9.4 | -0.67% (info) | -1.76% (info) | 1.7x |
+| ctl_words_100_w | 36.2 | 202.0 | 200.0 | -1.03% | 173.6 | -13.20% gain | -14.09% gain | 4.8x |
+| one_surrounding_words | 12.6 | 29.8 | 29.1 | -2.40% (info) | 27.9 | -4.06% (info) | -6.36% (info) | 2.2x |
+| one_only_matching | 12.8 | 41.2 | 41.7 | +1.14% | 39.5 | -5.40% | -4.32% | 3.1x |
+| one_only_matching_count | 12.6 | 20.3 | 20.2 | -0.74% (info) | 19.3 | -4.42% (info) | -5.13% (info) | 1.5x |
+| one_words_1k | 50.1 | 138.5 | 134.1 | -3.15% | 132.9 | -0.94% | -4.06% | 2.7x |
+| one_words_10k | 57.3 | 347.4 | 341.4 | -1.72% | 319.6 | -6.38% | -7.99% | 5.6x |
+
+**One gate or two (DECISIONS.md Q-39).** As planned the step has two port tasks and three gates
+(each task against the binary before it, then the merge), as rule 4 asks: each rewrite shows its
+own gain. Finding 9 says what that costs here: the first task's gain is 1.5 points over the bar,
+and a task under the bar is dropped with no second schedule. The same two rewrites behind one
+gate, `main` against both, read `start_unicode` 34% and 38% faster in this session's two
+schedules, seven and eight eligible gains, no eligible regression. Whether the step is gated so
+is the user's to say, because it is rule 4 read for the step and not for each rewrite. **Until
+Q-39 is answered, the tasks run as written below.** If the answer is one gate: P18.5a and P18.5b
+are carried out as written but for their gates (each still ends with the four commands, its
+records and its commit; "the gate holds" drops out of both "done when" lines, and neither is
+dropped), and P18.5c's step 2 runs the schedule on `.lake/p18.5/base` and the final binary with
+the targets of both tasks; that one gate decides the step.
+
+**Rule 1 in this step.** P18.5b changes a representation, and rule 1 says how: decode to the old
+one and prove equality there. `ByteSet.toNat` is the number the set was; the theorems of
+`LeangrepProofs/RegexAutomata/Util/Alphabet.lean` say that `add`, `contains`, `remove`, `isEmpty`
+and `fromBytes` on the words are, on that number, the bodies they had (`toNat_add`, `contains_eq`,
+`toNat_remove`, `isEmpty_eq`, `fromBytes_toNat`), and that a set is its number (`toNat_lt`,
+`toNat_inj`, `beq_eq`). `containsRange`, `iter`, `iterRanges`, `writeTo` and every function of
+`ByteClassSet` are written with those operations and keep their text. P18.5a adds a definition
+beside the old one, as P13.32 did (`scanFwd` and `scanFwdFast`): `toArray` and `next` stay, the
+theorems of P13.42 to P13.44 stay about them, and `toArrayFast_eq` says the new loop returns the
+same array for every iterator, with no hypothesis. That is possible because `encodeRange` keeps
+the old expression as the branch for ends that are not two scalar values of one encoded length,
+which `next` never yields (the device of `verify` in P18.4a).
+
+**What the step leaves out, with the measurement** (DECISIONS.md PR-26 has these as a proposal;
+Q-38 asks about the first; nothing here waits for it). The shares are of `start_unicode` with
+both tasks (finding 5) unless a line says otherwise.
+- *The Unicode tables are decoded a whole file at a time* (14.9%; `White_Space` alone 10.8%, 74
+  samples). `UnicodeTables.whiteSpace` asks `propertyBool`, which splits all of
+  `property_bool.txt` into lines and fields to return one of its tables; the AST parser's
+  `isWhitespace` forces it for every `{n}` and `\s` needs it. A decoder that reads one section
+  would be proved against `String.splitOn`, for which core has no lemmas, and against a fact about
+  the embedded text (its names are sorted), which a theorem can only assume. The largest single
+  cost left; not prototyped.
+- *The forward class compiler* (`Utf8Compiler.add` 20.7%). `add` zips the sequence with the open
+  branch into a new array to count a common prefix (`Array.zip` and `takeWhile`: 39 samples,
+  5.7%), and `compileFrom` (49, 7.2%) is a `while` loop, which no proof can unfold as it stands
+  (Phase 13, "Proof patterns", names it). A counting loop for the prefix alone is under rule 4's
+  bar.
+- *The reverse class compiler* (`cUnicodeClassReverseWithSuffix` 32.0%). Its loop makes a key, a
+  hash, a lookup, a range state and a patch for every byte range of every sequence
+  (`Builder.patch` 43 samples, `cRange` 23, `Builder.add` 22, `Utf8SuffixMap.get` 11). No single
+  function; attributes were not tried.
+- *A class compiled once for its copies*: finding 6.
+- *`LiteralTrie.compile`*: finding 7.
+- *grep-regex's set of bytes that cannot match* (`removeMatchingBytes` 7.3%, `removeAll` 40
+  samples of it). `Matcher.ByteSet` is an `Array UInt64`, whose elements are boxed, and
+  `removeAll` clears a range one byte at a time. The change P18.5b makes to the other `ByteSet`
+  would fit it; alone it is under rule 4's bar on every case.
+- *The allocator* (the brief's "40% flat"): 30.9% flat with both tasks (finding 5). It is every
+  function above, not a function of its own.
+
+**The step's worktree and where its records go** (rule 5). Do this once, in the session that
+takes P18.5a, with `main` clean. Every line is run from the main checkout (the repository root)
+and names the worktree by its path; none depends on a `cd` before it (the block ran as printed in
+session 237, with a scratch path and `--detach` in place of `-b p18.5`). A session whose tool
+makes the worktree itself (as the Orca workers of P18.2 to P18.4 did) uses that path wherever
+this text says `../leangrep-p18.5`, on a branch named `p18.5`:
+```
+git worktree add -b p18.5 ../leangrep-p18.5 main
+ln -s "$PWD/reference" ../leangrep-p18.5/reference
+cp -a .lake ../leangrep-p18.5/.lake
+mkdir -p ../leangrep-p18.5/.lake/p18.5
+(cd ../leangrep-p18.5 && lake build && sha256sum .lake/build/bin/leangrep)
+(cd ../leangrep-p18.5 && cp .lake/build/bin/leangrep .lake/p18.5/base && git status --porcelain)
+```
+`lake build` there rebuilds nothing, the sha256 is the one of `main`'s binary (PROGRESS.md's last
+entry on `main` has it; `43538b2d89d10579...` on the `main` of session 237), and `git status`
+prints nothing (`reference` and `.lake` are ignored). `.lake/p18.5/` is not tracked and is not a
+session scratchpad: it keeps the base binary and the gates' outputs from one session of the step
+to the next.
+- **Every command of P18.5a and P18.5b runs in the worktree: write it as
+  `cd ../leangrep-p18.5 && COMMAND`, in one call.** A shell that starts each call in the main
+  checkout (an agent's does) runs a bare `lake test` on `main`, where it passes on the unchanged
+  tree and proves nothing. The paths the tasks print (`.lake/p18.5/...`, `Leangrep/...`,
+  `scripts/bench.sh`) are relative to the worktree. Edit the files of `../leangrep-p18.5/`, never
+  those of the main checkout: before each of the four commands,
+  `cd ../leangrep-p18.5 && git status --porcelain` lists the task's files, and
+  `git status --porcelain` in the main checkout lists none of them.
+- **Every commit of those tasks goes to the worktree's branch `p18.5`**: the port change, the
+  `[x]` in PLAN.md, the PROGRESS.md entry (numbered as the next session in the worktree),
+  PORT_MAP.md. Nothing of them goes to `main` before P18.5c. Do not push.
+- **A session that looks for the step's next task reads PLAN.md in the worktree**
+  (`git worktree list` shows it once it exists): on `main` the markers of P18.5a and P18.5b stay
+  `[ ]` until P18.5c.
+
+**Task gate (rules 3 and 4), the same for P18.5a and P18.5b.** A is the binary the task's step 0
+saved (`.lake/p18.5/before-a`, or `before-b`). After the four commands, save the candidate
+(`cp .lake/build/bin/leangrep .lake/p18.5/cand-a`, or `cand-b`): it is B. Run nothing else
+on the machine, and run one schedule as "Paired timing and safe task rollback" says since A-35:
+A, B, B, A; each batch `LEANGREP=<binary> scripts/bench.sh -g -n 9 -t 300` and then the same with
+`--controls`; `uptime` before each batch, which starts only with a 1-minute load under 2; each
+output in a file of its own in `.lake/p18.5/gate-a/` (or `gate-b/`). Then, for each suite,
+`python3 -I scripts/mean-table.py A1.txt,A2.txt B1.txt,B2.txt before after`, and the two pairs
+(`A1.txt B1.txt`, `A2.txt B2.txt`). The gate passes when, on the medians of the pooled reading, at
+least one of the task's targets is an eligible gain and no eligible case of either suite is a
+regression. If the only eligible regressions are cases that are not the task's targets
+(`ml_dense_1m` under P18.5b would be one: finding 8), run the one confirmation schedule that
+section describes, and decide as it says; for such a case also record
+`perf stat -e instructions:u,cycles:u` of its command on both binaries (the least cycles of ten
+runs or more), which says whether the code or its place changed. Elapsed time on the candidate
+remains the criterion. If the gate fails, the task is dropped: "If a task's gate fails" below says
+what to do. P18.5b does not need P18.5a: its text applies to either tree.
+- Record in PROGRESS.md: both tables of each suite (pooled, and the two pairs' gate readings),
+  every `uptime`, both sha256 and the decision.
+
+**If a task's gate fails** (rule 4; "safe task rollback"). The step has two port tasks, so the
+task after a dropped one needs a tree without it. Each task's step 0 writes down where the task
+starts (`.lake/p18.5/pre-a.commit`, `pre-b.commit`). If the gate of P18.5a fails, or the gate of
+P18.5b fails with P18.5a retained, run this from the main checkout (for P18.5b read `b` for `a`
+in the two file names and in the message):
+```
+(cd ../leangrep-p18.5 && git add -A && git commit -m "P18.5a candidate, gate failed: kept, not merged")
+git worktree add -b p18.5-r1 ../leangrep-p18.5-r1 "$(cat ../leangrep-p18.5/.lake/p18.5/pre-a.commit)"
+ln -s "$PWD/reference" ../leangrep-p18.5-r1/reference
+cp -a ../leangrep-p18.5/.lake ../leangrep-p18.5-r1/.lake
+(cd ../leangrep-p18.5-r1 && lake build && sha256sum .lake/build/bin/leangrep .lake/p18.5/before-a)
+```
+The first line keeps the candidate, with all its files, on the branch it was built on. The new
+worktree is at the commit before the task; its `.lake` is a copy of the old one's, so
+`.lake/p18.5/` (the step's base, both binaries of the failed gate and its outputs) comes with it,
+`lake build` rebuilds what the task had changed, and the two sha256 printed are equal. From then
+on **the new path and the new branch are the step's**: every later task reads
+`../leangrep-p18.5-r1` where this text says `../leangrep-p18.5`, P18.5c merges `p18.5-r1` where it
+says `p18.5`, and a session that looks for the step's next task reads PLAN.md there. In the new
+worktree, before anything else: mark the dropped task `[x]` with the words "not merged, dropped by
+rule 3" (or "rule 4") added to its title, add a PROGRESS.md entry with the failed gate's tables,
+every `uptime`, both sha256 and the commit that keeps the candidate, and commit the two files to
+the new branch. Nothing is deleted, in either worktree. If P18.5b's gate fails after P18.5a was
+dropped too, no new worktree is made: run the block's first line alone, with the active
+worktree's path, write the same two records there, and take P18.5c, whose step 2 sends a step with
+no retained task to "not merged".
+
+### P18.5a `[ ]` The UTF-8 sequences of a range in one loop: `toArrayFast`, proved equal to `toArray` (the rewrite)
+- Depends on: P18.1b (`[x]`). First do "The step's worktree" above.
+- Files: `Leangrep/RegexSyntax/Utf8.lean`, `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean`,
+  `Leangrep/GrepRegex/NonMatching.lean`, `Tests/SyntaxUtf8.lean`,
+  `LeangrepProofs/RegexSyntax/Utf8.lean`. No new file.
+- `Utf8Sequences.toArray` collects what the iterator's `next` yields. Its three callers are the
+  forward and the reverse class compiler (`cUnicodeClass`, `cUnicodeClassReverseWithSuffix`) and
+  grep-regex's `removeMatchingBytes`, each once for every range of every Unicode class of the
+  pattern. The task adds `toArrayFast`, the same steps as one loop over the range stack, with the
+  three pieces it is written with (`lengthBoundary`, `contSplit` with `contRound`,
+  `ScalarRange.encodeRange`), and makes the three callers use it. `next`, `toArray` and everything
+  else in `Utf8.lean` stay as they are: the tests and the theorems of P13.42 to P13.44 are about
+  them.
+- Step 0, before the first edit (the gate and the rollback read both files):
+  `cd ../leangrep-p18.5 && git rev-parse HEAD > .lake/p18.5/pre-a.commit && cp .lake/build/bin/leangrep .lake/p18.5/before-a`.
+- Step 1, the new definitions: two edits in `Leangrep/RegexSyntax/Utf8.lean`. No caller changes
+  yet.
+  - In the module header, replace its last two lines
+    ```
+    - `Debug` is `ToString`, with the same text (`[C2-DF][80-BF]`).
+    -/
+    ```
+    by
+    ```
+    - `Debug` is `ToString`, with the same text (`[C2-DF][80-BF]`).
+    - `toArrayFast` (P18.5a) is what the compiler and grep-regex call: `toArray` as one loop over the
+      range stack, with no iterator value, no `Option` and no list between two steps. Its tests are
+      those of `next` written out (`lengthBoundary`, `contSplit`), and a leaf's sequence is built from
+      the two ends directly (`ScalarRange.encodeRange`). It returns the array `toArray` returns
+      (`toArrayFast_eq`, `LeangrepProofs/RegexSyntax/Utf8.lean`); `next` and `toArray` stay as the
+      port of Rust's iterator, and the theorems of P13.42 to P13.44 are about them.
+    -/
+    ```
+  - Near the end of the file, directly below the line `end Utf8Sequences` (it closes the
+    namespace that holds `toArray`; an empty line and the file's last line,
+    `end Leangrep.RegexSyntax.Utf8`, follow it), paste an empty line and this block (it compiled
+    as printed). The file then ends: this block's last line `end Utf8Sequences`, an empty line,
+    `end Leangrep.RegexSyntax.Utf8`:
+    ```lean
+    /-! ### `toArray` as one loop (P18.5a) -/
+
+    /-- The first loop of `next` written out: the largest scalar value of an encoded length that `r`
+    crosses, if there is one (`maxScalarValue` of 1, 2 or 3 bytes, tried in that order). -/
+    @[inline] def lengthBoundary (r : ScalarRange) : Option UInt32 :=
+      if r.start ≤ 0x7F && 0x7F < r.end then some 0x7F
+      else if r.start ≤ 0x7FF && 0x7FF < r.end then some 0x7FF
+      else if r.start ≤ 0xFFFF && 0xFFFF < r.end then some 0xFFFF
+      else none
+
+    /-- One round of `splitContinuation`, for the mask `m` of `i` continuation bytes
+    (`2 ^ (6 * i) - 1`). -/
+    @[inline] def contRound (r : ScalarRange) (m : UInt32) : Option (ScalarRange × ScalarRange) :=
+      if (r.start &&& ~~~m) != (r.end &&& ~~~m) then
+        if (r.start &&& m) != 0 then
+          some (⟨(r.start ||| m) + 1, r.end⟩, { r with «end» := r.start ||| m })
+        else if (r.end &&& m) != m then
+          some (⟨r.end &&& ~~~m, r.end⟩, { r with «end» := (r.end &&& ~~~m) - 1 })
+        else none
+      else none
+
+    /-- `splitContinuation` written out: its three rounds, with their masks as constants. -/
+    @[inline] def contSplit (r : ScalarRange) : Option (ScalarRange × ScalarRange) :=
+      match contRound r 0x3F with
+      | some x => some x
+      | none =>
+        match contRound r 0xFFF with
+        | some x => some x
+        | none => contRound r 0x3FFFF
+
+    /-- The encodings of the two ends of `r`, paired byte by byte: `fromEncodedRange` of `r.encode`
+    without the two lists. The bytes are those of core's `String.utf8EncodeCharFast`. Ends that are
+    not two scalar values of one encoded length of 2 to 4 bytes (`next` never yields such a range)
+    take the expression of `next`, so the function is that expression on every input
+    (`encodeRange_eq`, `LeangrepProofs`). -/
+    def ScalarRange.encodeRange (r : ScalarRange) : Utf8Sequence :=
+      let s := r.start
+      let e := r.end
+      if 0x7F < s && s ≤ 0x7FF && 0x7F < e && e ≤ 0x7FF then
+        .two ⟨(s >>> 6).toUInt8 &&& 0x1f ||| 0xc0, (e >>> 6).toUInt8 &&& 0x1f ||| 0xc0⟩
+          ⟨s.toUInt8 &&& 0x3f ||| 0x80, e.toUInt8 &&& 0x3f ||| 0x80⟩
+      else if 0x7FF < s && s ≤ 0xFFFF && 0x7FF < e && e ≤ 0xFFFF
+          && (s < 0xD800 || 0xDFFF < s) && (e < 0xD800 || 0xDFFF < e) then
+        .three ⟨(s >>> 12).toUInt8 &&& 0x0f ||| 0xe0, (e >>> 12).toUInt8 &&& 0x0f ||| 0xe0⟩
+          ⟨(s >>> 6).toUInt8 &&& 0x3f ||| 0x80, (e >>> 6).toUInt8 &&& 0x3f ||| 0x80⟩
+          ⟨s.toUInt8 &&& 0x3f ||| 0x80, e.toUInt8 &&& 0x3f ||| 0x80⟩
+      else if 0xFFFF < s && s ≤ 0x10FFFF && 0xFFFF < e && e ≤ 0x10FFFF then
+        .four ⟨(s >>> 18).toUInt8 &&& 0x07 ||| 0xf0, (e >>> 18).toUInt8 &&& 0x07 ||| 0xf0⟩
+          ⟨(s >>> 12).toUInt8 &&& 0x3f ||| 0x80, (e >>> 12).toUInt8 &&& 0x3f ||| 0x80⟩
+          ⟨(s >>> 6).toUInt8 &&& 0x3f ||| 0x80, (e >>> 6).toUInt8 &&& 0x3f ||| 0x80⟩
+          ⟨s.toUInt8 &&& 0x3f ||| 0x80, e.toUInt8 &&& 0x3f ||| 0x80⟩
+      else
+        let (start, «end») := r.encode
+        Utf8Sequence.fromEncodedRange start «end»
+
+    /-- `r.split`, when its test holds (for the termination proof below). -/
+    private theorem split_of_cross (r : ScalarRange) (h : (r.start < 0xE000 && r.end > 0xD7FF) = true) :
+        r.split = some (⟨r.start, 0xD7FF⟩, ⟨0xE000, r.end⟩) := by
+      simp [ScalarRange.split, h]
+
+    private theorem split_of_not_cross (r : ScalarRange)
+        (h : ¬ (r.start < 0xE000 && r.end > 0xD7FF) = true) : r.split = none := by
+      simp [ScalarRange.split, h]
+
+    /-- `lengthBoundary` is the first loop of `next`. -/
+    private theorem find_lengthBoundary (r : ScalarRange) :
+        ((List.range' 1 (MAX_UTF8_BYTES - 1)).find? (fun i =>
+          let max := maxScalarValue i
+          r.start ≤ max && max < r.end)).map maxScalarValue = lengthBoundary r := by
+      have hl : List.range' 1 (MAX_UTF8_BYTES - 1) = [1, 2, 3] := by decide
+      rw [hl]
+      unfold lengthBoundary
+      simp only [List.find?_cons, List.find?_nil, maxScalarValue]
+      split <;> rename_i h1
+      · simp [h1, maxScalarValue]
+      · split <;> rename_i h2
+        · simp [h1, h2, maxScalarValue]
+        · split <;> rename_i h3
+          · simp [h1, h2, h3, maxScalarValue]
+          · simp [h1, h2, h3]
+
+    /-- `contSplit` is `splitContinuation`. -/
+    private theorem contSplit_eq (r : ScalarRange) : contSplit r = Utf8Sequences.splitContinuation r := by
+      have hf : Utf8Sequences.splitContinuation r =
+          (List.range' 1 (MAX_UTF8_BYTES - 1)).findSome? fun i =>
+            contRound r (((1 : UInt32) <<< (6 * i).toUInt32) - 1) := rfl
+      have hl : List.range' 1 (MAX_UTF8_BYTES - 1) = [1, 2, 3] := by decide
+      have m1 : ((1 : UInt32) <<< (6 * 1).toUInt32) - 1 = 0x3F := by decide
+      have m2 : ((1 : UInt32) <<< (6 * 2).toUInt32) - 1 = 0xFFF := by decide
+      have m3 : ((1 : UInt32) <<< (6 * 3).toUInt32) - 1 = 0x3FFFF := by decide
+      rw [hf, hl]
+      simp only [List.findSome?_cons, List.findSome?_nil, m1, m2, m3]
+      unfold contSplit
+      cases contRound r 0x3F <;> cases contRound r 0xFFF <;> cases contRound r 0x3FFFF <;> rfl
+
+    namespace Utf8Sequences
+
+    private theorem back_of_pos (st : Array ScalarRange) (h : 0 < st.size) :
+        st.back? = some st[st.size - 1] := by
+      simp [Array.back?]
+
+    /-- `toArray` as one loop over the range stack: the steps of `next`, in the same order, each
+    followed by the next one directly. Every recursive call is on a stack that weighs less
+    (`stackWeight`), by the lemmas `next` uses. -/
+    def toArrayFast (self : Utf8Sequences) : Array Utf8Sequence :=
+      go self.rangeStack #[]
+    where
+      go (st : Array ScalarRange) (acc : Array Utf8Sequence) : Array Utf8Sequence :=
+        if h : 0 < st.size then
+          let r := st[st.size - 1]
+          if hs : (r.start < 0xE000 && r.end > 0xD7FF) = true then
+            go ((st.pop.push ⟨0xE000, r.end⟩).push ⟨r.start, 0xD7FF⟩) acc
+          else if hv : r.isValid = false then go st.pop acc
+          else
+            match hl : lengthBoundary r with
+            | some max => go ((st.pop.push ⟨max + 1, r.end⟩).push ⟨r.start, max⟩) acc
+            | none =>
+              if r.end ≤ 0x7F then go st.pop (acc.push (.one ⟨r.start.toUInt8, r.end.toUInt8⟩))
+              else
+                match hc : contSplit r with
+                | some (pushed, narrowed) => go ((st.pop.push pushed).push narrowed) acc
+                | none => go st.pop (acc.push r.encodeRange)
+        else acc
+      termination_by stackWeight st
+      decreasing_by
+        all_goals have hb := back_of_pos st h
+        · exact stackWeight_lt_two st st[st.size - 1] _ _ hb (by
+            have := weight_split st[st.size - 1] _ _ (split_of_cross _ hs); omega)
+        · exact stackWeight_lt_pop _ _ hb
+        · have hf := find_lengthBoundary st[st.size - 1]
+          rw [hl] at hf
+          match hfi : (List.range' 1 (MAX_UTF8_BYTES - 1)).find? (fun i =>
+              let max := maxScalarValue i
+              st[st.size - 1].start ≤ max && max < st[st.size - 1].end) with
+          | none => rw [hfi] at hf; simp at hf
+          | some i =>
+            rw [hfi] at hf
+            simp only [Option.map_some, Option.some.injEq] at hf
+            subst hf
+            exact stackWeight_lt_two _ _ _ _ hb
+              (weight_lengthSplit _ i (by simpa using hv) (split_of_not_cross _ hs) hfi)
+        · exact stackWeight_lt_pop _ _ hb
+        · have hf := find_lengthBoundary st[st.size - 1]
+          rw [hl] at hf
+          exact stackWeight_lt_two _ _ pushed narrowed hb
+            (weight_continuation _ pushed narrowed (by simpa using hv) (split_of_not_cross _ hs)
+              (by simpa using hf) (by rw [← contSplit_eq]; exact hc))
+        · exact stackWeight_lt_pop _ _ hb
+
+    end Utf8Sequences
+    ```
+  `lake build` passes with the number of jobs it had. The five `private` theorems are what the
+  termination proof of `toArrayFast.go` needs (CLAUDE.md "Allowed"); step 4 proves them again in
+  `LeangrepProofs`, where the port's private names are not visible.
+- Step 2, run before proving (Phase 13 rule 3). In `Tests/SyntaxUtf8.lean`, paste the block below
+  and an empty line directly above the line `end P1316`, and add the line `  toArrayFastChecks`
+  as the last line of `run` (directly below `  weightAndShape`, two spaces of indentation). It
+  runs the four statements of step 4 in the form they are printed in. It typechecks and passes
+  as printed: `lake test -- syntax-utf8` prints
+  ```
+    [P18.5a] find_lengthBoundary: 22304 runs, 0 failures
+    [P18.5a] contSplit_eq: 22304 runs, 0 failures
+    [P18.5a] encodeRange_eq (two scalar values of one length of 2 to 4 bytes): 16472 runs, 0 failures
+    [P18.5a] toArrayFast_eq (Utf8Sequences.new lo hi): 4210 runs, 0 failures
+    [P18.5a] toArrayFast_eq (stacks of one to three ranges): 4000 runs, 0 failures
+  ```
+  and `syntax-utf8: 520 passed, 0 failed, 0 skipped` (513 before: seven
+  checks). The block:
+  ```lean
+  /-! #### Run first for PLAN.md P18.5a: `toArrayFast` and the three pieces it is written with
+
+  The statements of `LeangrepProofs/RegexSyntax/Utf8.lean` (P18.5a), in the form they are printed in:
+  `find_lengthBoundary`, `contSplit_eq`, `encodeRange_eq` and `toArrayFast_eq`. -/
+
+  /-- `encodeRange_eq` is run where its right side does not panic: two scalar values of one encoded
+  length of 2 to 4 bytes. Elsewhere `fromEncodedRange` panics ("invalid encoded length"), which this
+  driver counts as a failure, and `encodeRange` is that very expression there; the theorem covers it. -/
+  def sameLength (a b : Nat) : Bool :=
+    a.isValidChar && b.isValidChar && a > 0x7F &&
+      (String.utf8EncodeChar (Char.ofNat a)).length == (String.utf8EncodeChar (Char.ofNat b)).length
+
+  def toArrayFastChecks : TestM Unit := do
+    let mut lb : Counter := { name := "find_lengthBoundary" }
+    let mut cs : Counter := { name := "contSplit_eq" }
+    let mut er : Counter := { name := "encodeRange_eq (two scalar values of one length of 2 to 4 bytes)" }
+    let mut ta : Counter := { name := "toArrayFast_eq (Utf8Sequences.new lo hi)" }
+    let mut ts : Counter := { name := "toArrayFast_eq (stacks of one to three ranges)" }
+    let mut seqCount := 0
+    let mut g : Rng := ⟨1855⟩
+    -- every pair of `weightValues` (surrogates and values above U+10FFFF included), then random pairs
+    let mut ranges : Array ScalarRange := #[]
+    for a in weightValues do for b in weightValues do ranges := ranges.push ⟨a.toUInt32, b.toUInt32⟩
+    for _ in [0:20000] do
+      let (a, g1) := g.below 0x120000
+      let (w, g2) := g1.below 5
+      let (d, g3) := g2.below (#[1, 0x40, 0x1000, 0x40000, 0x120000][w]!)
+      g := g3
+      ranges := ranges.push ⟨a.toUInt32, (a + d).toUInt32⟩
+    for r in ranges do
+      let msg := fun (_ : Unit) => s!"[{hex r.start.toNat},{hex r.end.toNat}]"
+      lb := lb.add true (((List.range' 1 (MAX_UTF8_BYTES - 1)).find? (fun i =>
+        let max := maxScalarValue i
+        r.start ≤ max && max < r.end)).map maxScalarValue == lengthBoundary r) msg
+      cs := cs.add true (contSplit r == Utf8Sequences.splitContinuation r) msg
+      -- an `if`, not `Counter.add`'s hypothesis: its conclusion is evaluated either way, and would panic
+      if sameLength r.start.toNat r.end.toNat then
+        er := er.add true (r.encodeRange == Utf8Sequence.fromEncodedRange r.encode.1 r.encode.2) msg
+    -- `toArrayFast` against `toArray`: every pair of `sampleVals` (lo > hi included), random pairs,
+    -- and the stacks of `weightAndShape` (valid chars as ends: a larger `u32` makes `encode` panic)
+    let mut pairs : Array (Nat × Nat) := #[]
+    for a in sampleVals do for b in sampleVals do pairs := pairs.push (a, b)
+    for _ in [0:3000] do
+      let (a, g1) := g.below 0x110000
+      let (b, g2) := g1.below 0x110000
+      g := g2
+      if a.isValidChar && b.isValidChar then pairs := pairs.push (min a b, max a b)
+    for (lo, hi) in pairs do
+      let it := Utf8Sequences.new (Char.ofNat lo) (Char.ofNat hi)
+      let old := it.toArray
+      seqCount := seqCount + old.size
+      ta := ta.add true (it.toArrayFast == old) fun _ => s!"[{hex lo},{hex hi}] -> {it.toArrayFast.toList.map toString}"
+    for _ in [0:4000] do
+      let (n, g0) := g.below 3
+      g := g0
+      let mut st : Array ScalarRange := #[]
+      for _ in [0:n + 1] do
+        let (i, g1) := g.below sampleVals.size
+        let (j, g2) := g1.below sampleVals.size
+        g := g2
+        st := st.push ⟨sampleVals[i]!.toUInt32, sampleVals[j]!.toUInt32⟩
+      let it : Utf8Sequences := ⟨st⟩
+      let old := it.toArray
+      seqCount := seqCount + old.size
+      ts := ts.add true (it.toArrayFast == old)
+        fun _ => s!"{st.map fun r => (hex r.start.toNat, hex r.end.toNat)}"
+    for t in [lb, cs, er, ta, ts] do
+      IO.println s!"  [P18.5a] {t.name}: {t.held} runs, {t.bad} failures"
+      check t.name (t.bad == 0 && t.held > 0) s!"{t.bad} failures; first: {t.first}"
+    check s!"toArrayFast: sequences compared ({seqCount}), at least 20000" (seqCount ≥ 20000)
+    check s!"encodeRange_eq: ranges in its domain ({er.held}), at least 2000" (er.held ≥ 2000)
+  ```
+- Step 3, the switch: three call sites and two header notes.
+  - `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean`, in `cUnicodeClassReverseWithSuffix`:
+    replace
+    ```lean
+        for seq in (Utf8Sequences.new urng.start urng.end).toArray do
+    ```
+    by
+    ```lean
+        for seq in (Utf8Sequences.new urng.start urng.end).toArrayFast do
+    ```
+    and in `cUnicodeClass` replace
+    ```lean
+          for seq in (Utf8Sequences.new rng.start rng.end).toArray do
+    ```
+    by
+    ```lean
+          for seq in (Utf8Sequences.new rng.start rng.end).toArrayFast do
+    ```
+    and at the end of the module header replace
+    ```
+    - Not ported: the `debug!` log lines, and the `Utf8Compiler`'s `assert!`s (each sequence sorts
+      after the last, which `Utf8Sequences` over sorted class ranges guarantees).
+    -/
+    ```
+    by
+    ```
+    - Not ported: the `debug!` log lines, and the `Utf8Compiler`'s `assert!`s (each sequence sorts
+      after the last, which `Utf8Sequences` over sorted class ranges guarantees).
+    - Both class compilers read a range's sequences from `Utf8Sequences.toArrayFast` (P18.5a), which
+      is `toArray` (`toArrayFast_eq`, `LeangrepProofs/RegexSyntax/Utf8.lean`).
+    -/
+    ```
+  - `Leangrep/GrepRegex/NonMatching.lean`, in `removeMatchingBytes`: replace
+    ```lean
+          (Utf8.Utf8Sequences.new range.start range.end).toArray.foldl (init := set) fun set seq =>
+    ```
+    by
+    ```lean
+          (Utf8.Utf8Sequences.new range.start range.end).toArrayFast.foldl (init := set) fun set seq =>
+    ```
+    and in the module header replace
+    ```
+    Deliberate difference from Rust: the set is threaded through the walk instead of `&mut`.
+    -/
+    ```
+    by
+    ```
+    Deliberate difference from Rust: the set is threaded through the walk instead of `&mut`. A
+    class's sequences come from `Utf8Sequences.toArrayFast` (P18.5a), which is `toArray`
+    (`toArrayFast_eq`, `LeangrepProofs/RegexSyntax/Utf8.lean`).
+    -/
+    ```
+  `lake build` passes. `lake test -- automata-nfa` and `lake test -- syntax-utf8` pass with the
+  counts they had after step 2: `nfa.jsonl` records each compiled NFA state by state, forward and
+  reverse, so a sequence that differed, or came in another order, would show there.
+- Step 4, the proofs: two edits in `LeangrepProofs/RegexSyntax/Utf8.lean`.
+  - At the end of the module's doc comment, replace
+    ```
+    `Ordered`. No seam lemma and no `toArray_first` or `toArray_last` is needed.
+    -/
+    ```
+    by
+    ```
+    `Ordered`. No seam lemma and no `toArray_first` or `toArray_last` is needed.
+
+    P18.5a adds `toArrayFast_eq`, in the last section of the file: `Utf8Sequences.toArrayFast`, the loop the
+    compiler and grep-regex call since P18.5a, returns the array `toArray` returns, for every iterator. So the
+    theorems above, which are about `toArray`, are about the sequences the compiler reads. With it:
+    `find_lengthBoundary`, `contSplit_eq` and `encodeRange_eq` (the three pieces the loop is written with are
+    the two tests and the leaf of `next`).
+    -/
+    ```
+  - Directly above the file's last line, `end Leangrep.RegexSyntax.Utf8`, paste this block and an
+    empty line below it (it compiled as printed). The statements are fixed (Phase 13 rule 1):
+    `find_lengthBoundary`, `contSplit_eq`, `encodeRange_eq` and `toArrayFast_eq`, each with its
+    guard. `lake build` passes with the number of jobs it had (no new module):
+    ```lean
+    /-! ### P18.5a: `toArrayFast` is `toArray`
+
+    `toArrayFast.go` makes the steps of `next` one after the other on the range stack. Its tests are those
+    of `next` written out: `lengthBoundary` for the first loop (`find_lengthBoundary`), `contSplit` for
+    `splitContinuation` (`contSplit_eq`), and a leaf's sequence comes from `ScalarRange.encodeRange`, which
+    is `fromEncodedRange` of `encode` on every range (`encodeRange_eq`: where both ends are scalar values of
+    one encoded length, the bytes are core's `String.utf8EncodeCharFast`, which is `String.utf8EncodeChar`;
+    elsewhere the function is that expression). `go_fast_eq` follows the recursion of `toArrayFast.go`
+    (`toArrayFast.go.induct`): each of its seven cases is one of the equations of `next` above (`next_none`
+    to `next_leaf`), and `go_congr`, `go_some` or `go_none` carries it to `toArray.go`. The lemmas the port
+    keeps `private` for its termination proof (`split_of_cross`, `split_of_not_cross`, `find_lengthBoundary`,
+    `contSplit_eq`, `back_of_pos`) are proved here again under the same names. -/
+
+    section
+    open Utf8Sequences
+
+    /-- `r.split`, when its test holds. -/
+    theorem split_of_cross (r : ScalarRange) (h : (r.start < 0xE000 && r.end > 0xD7FF) = true) :
+        r.split = some (⟨r.start, 0xD7FF⟩, ⟨0xE000, r.end⟩) := by
+      simp [ScalarRange.split, h]
+
+    theorem split_of_not_cross (r : ScalarRange)
+        (h : ¬ (r.start < 0xE000 && r.end > 0xD7FF) = true) : r.split = none := by
+      simp [ScalarRange.split, h]
+
+    /-- `lengthBoundary` is the first loop of `next`. -/
+    theorem find_lengthBoundary (r : ScalarRange) :
+        ((List.range' 1 (MAX_UTF8_BYTES - 1)).find? (fun i =>
+          let max := maxScalarValue i
+          r.start ≤ max && max < r.end)).map maxScalarValue = lengthBoundary r := by
+      have hl : List.range' 1 (MAX_UTF8_BYTES - 1) = [1, 2, 3] := by decide
+      rw [hl]
+      unfold lengthBoundary
+      simp only [List.find?_cons, List.find?_nil, maxScalarValue]
+      split <;> rename_i h1
+      · simp [h1, maxScalarValue]
+      · split <;> rename_i h2
+        · simp [h1, h2, maxScalarValue]
+        · split <;> rename_i h3
+          · simp [h1, h2, h3, maxScalarValue]
+          · simp [h1, h2, h3]
+
+    /-- info: 'Leangrep.RegexSyntax.Utf8.find_lengthBoundary' depends on axioms: [propext, Quot.sound] -/
+    #guard_msgs in
+    #print axioms find_lengthBoundary
+
+    /-- `contSplit` is `splitContinuation`. -/
+    theorem contSplit_eq (r : ScalarRange) : contSplit r = Utf8Sequences.splitContinuation r := by
+      have hf : Utf8Sequences.splitContinuation r =
+          (List.range' 1 (MAX_UTF8_BYTES - 1)).findSome? fun i =>
+            contRound r (((1 : UInt32) <<< (6 * i).toUInt32) - 1) := rfl
+      have hl : List.range' 1 (MAX_UTF8_BYTES - 1) = [1, 2, 3] := by decide
+      have m1 : ((1 : UInt32) <<< (6 * 1).toUInt32) - 1 = 0x3F := by decide
+      have m2 : ((1 : UInt32) <<< (6 * 2).toUInt32) - 1 = 0xFFF := by decide
+      have m3 : ((1 : UInt32) <<< (6 * 3).toUInt32) - 1 = 0x3FFFF := by decide
+      rw [hf, hl]
+      simp only [List.findSome?_cons, List.findSome?_nil, m1, m2, m3]
+      unfold contSplit
+      cases contRound r 0x3F <;> cases contRound r 0xFFF <;> cases contRound r 0x3FFFF <;> rfl
+
+    /-- info: 'Leangrep.RegexSyntax.Utf8.contSplit_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+    #guard_msgs in
+    #print axioms contSplit_eq
+
+    /-- A scalar value read back from its `Char`. -/
+    theorem ofNat_val_eq (x : UInt32) (h : SV x.toNat) : (Char.ofNat x.toNat).val = x :=
+      UInt32.toNat_inj.mp (ofNat_val x.toNat h)
+
+    /-- `encodeRange` is the expression `next` builds a leaf's sequence with, on every range. -/
+    theorem encodeRange_eq (r : ScalarRange) :
+        r.encodeRange = Utf8Sequence.fromEncodedRange r.encode.1 r.encode.2 := by
+      unfold ScalarRange.encodeRange
+      dsimp only
+      split
+      · rename_i h
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+        obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+        have n1 := UInt32.lt_iff_toNat_lt.mp h1
+        have n2 := UInt32.le_iff_toNat_le.mp h2
+        have n3 := UInt32.lt_iff_toNat_lt.mp h3
+        have n4 := UInt32.le_iff_toNat_le.mp h4
+        simp only [UInt32.reduceToNat] at n1 n2 n3 n4
+        have hs := ofNat_val_eq r.start (by unfold SV; omega)
+        have he := ofNat_val_eq r.end (by unfold SV; omega)
+        have c1 : ¬ r.start ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+        have c2 : ¬ r.end ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+        simp only [ScalarRange.encode, String.utf8EncodeChar_eq_utf8EncodeCharFast,
+          String.utf8EncodeCharFast, hs, he, c1, c2, h2, h4, ↓reduceIte, Utf8Sequence.fromEncodedRange]
+      · split
+        · rename_i h
+          simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+          obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩ := h
+          have n1 := UInt32.lt_iff_toNat_lt.mp h1
+          have n2 := UInt32.le_iff_toNat_le.mp h2
+          have n3 := UInt32.lt_iff_toNat_lt.mp h3
+          have n4 := UInt32.le_iff_toNat_le.mp h4
+          have n5 : r.start.toNat < 0xD800 ∨ 0xDFFF < r.start.toNat := by
+            rcases h5 with h | h
+            · left; simpa only [UInt32.reduceToNat] using UInt32.lt_iff_toNat_lt.mp h
+            · right; simpa only [UInt32.reduceToNat] using UInt32.lt_iff_toNat_lt.mp h
+          have n6 : r.end.toNat < 0xD800 ∨ 0xDFFF < r.end.toNat := by
+            rcases h6 with h | h
+            · left; simpa only [UInt32.reduceToNat] using UInt32.lt_iff_toNat_lt.mp h
+            · right; simpa only [UInt32.reduceToNat] using UInt32.lt_iff_toNat_lt.mp h
+          simp only [UInt32.reduceToNat] at n1 n2 n3 n4
+          have hs := ofNat_val_eq r.start (by unfold SV; omega)
+          have he := ofNat_val_eq r.end (by unfold SV; omega)
+          have c1 : ¬ r.start ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+          have c2 : ¬ r.end ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+          have c3 : ¬ r.start ≤ 0x7ff := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+          have c4 : ¬ r.end ≤ 0x7ff := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+          simp only [ScalarRange.encode, String.utf8EncodeChar_eq_utf8EncodeCharFast,
+            String.utf8EncodeCharFast, hs, he, c1, c2, c3, c4, h2, h4, ↓reduceIte,
+            Utf8Sequence.fromEncodedRange]
+        · split
+          · rename_i h
+            simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+            obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
+            have n1 := UInt32.lt_iff_toNat_lt.mp h1
+            have n2 := UInt32.le_iff_toNat_le.mp h2
+            have n3 := UInt32.lt_iff_toNat_lt.mp h3
+            have n4 := UInt32.le_iff_toNat_le.mp h4
+            simp only [UInt32.reduceToNat] at n1 n2 n3 n4
+            have hs := ofNat_val_eq r.start (by unfold SV; omega)
+            have he := ofNat_val_eq r.end (by unfold SV; omega)
+            have c1 : ¬ r.start ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+            have c2 : ¬ r.end ≤ 0x7f := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+            have c3 : ¬ r.start ≤ 0x7ff := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+            have c4 : ¬ r.end ≤ 0x7ff := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+            have c5 : ¬ r.start ≤ 0xffff := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+            have c6 : ¬ r.end ≤ 0xffff := by rw [UInt32.le_iff_toNat_le]; simp only [UInt32.reduceToNat]; omega
+            simp only [ScalarRange.encode, String.utf8EncodeChar_eq_utf8EncodeCharFast,
+              String.utf8EncodeCharFast, hs, he, c1, c2, c3, c4, c5, c6, ↓reduceIte,
+              Utf8Sequence.fromEncodedRange]
+          · rfl
+
+    /-- info: 'Leangrep.RegexSyntax.Utf8.encodeRange_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+    #guard_msgs in
+    #print axioms encodeRange_eq
+
+    /-- `toArray.go` reads its iterator through `next` only. -/
+    theorem go_congr (it it2 : Utf8Sequences) (acc : Array Utf8Sequence) (h : it.next = it2.next) :
+        toArray.go it acc = toArray.go it2 acc := by
+      cases hn : it2.next with
+      | none => rw [go_none it acc (h.trans hn), go_none it2 acc hn]
+      | some p =>
+        obtain ⟨s, it'⟩ := p
+        rw [go_some it acc s it' (h.trans hn), go_some it2 acc s it' hn]
+
+    theorem back_of_pos (st : Array ScalarRange) (h : 0 < st.size) :
+        st.back? = some st[st.size - 1] := by
+      simp [Array.back?]
+
+    /-- The loop of `toArrayFast` is the loop of `toArray`, on every stack and from every start. -/
+    theorem go_fast_eq (st : Array ScalarRange) (acc : Array Utf8Sequence) :
+        toArrayFast.go st acc = toArray.go ⟨st⟩ acc := by
+      induction st, acc using toArrayFast.go.induct with
+      | case1 st acc h r hs ih =>
+        have hb := back_of_pos st h
+        simp only [r] at hs ih
+        rw [toArrayFast.go]
+        simp only [h, hs, ↓reduceDIte]
+        rw [ih]
+        exact (go_congr _ _ acc (next_split ⟨st⟩ _ hb _ _ (split_of_cross _ hs))).symm
+      | case2 st acc h r hs hv ih =>
+        have hb := back_of_pos st h
+        simp only [r] at hs hv
+        rw [toArrayFast.go]
+        simp only [h, hs, hv, ↓reduceDIte, Bool.false_eq_true]
+        rw [ih]
+        exact (go_congr _ _ acc (next_skip ⟨st⟩ _ hb (split_of_not_cross _ hs) hv)).symm
+      | case3 st acc h r hs hv max hl ih =>
+        have hb := back_of_pos st h
+        simp only [r] at hs hv hl ih
+        have hf := find_lengthBoundary st[st.size - 1]
+        rw [hl] at hf
+        obtain ⟨i, hi, rfl⟩ := Option.map_eq_some_iff.mp hf
+        rw [toArrayFast.go]
+        simp only [h, hs, hv, ↓reduceDIte, Bool.false_eq_true, Bool.true_eq_false]
+        split
+        · rename_i max' hl'
+          rw [hl] at hl'; cases hl'
+          rw [ih]
+          exact (go_congr _ _ acc (next_length ⟨st⟩ _ hb (split_of_not_cross _ hs) hv i hi)).symm
+        · rename_i hl'; rw [hl] at hl'; cases hl'
+      | case4 st acc h r hs hv hl ha ih =>
+        have hb := back_of_pos st h
+        simp only [r] at hs hv hl ha ih
+        have hf := find_lengthBoundary st[st.size - 1]
+        rw [hl] at hf
+        have hfind := Option.map_eq_none_iff.mp hf
+        have hv' : st[st.size - 1].start.toNat ≤ st[st.size - 1].end.toNat :=
+          (isValid_iff _).mp (by simpa using hv)
+        have ha' : st[st.size - 1].end.toNat ≤ 127 := by
+          simpa only [UInt32.reduceToNat] using UInt32.le_iff_toNat_le.mp ha
+        rw [toArrayFast.go]
+        simp only [h, hs, hv, ↓reduceDIte, Bool.false_eq_true, Bool.true_eq_false]
+        split
+        · rename_i max' hl'; rw [hl] at hl'; cases hl'
+        · simp only [ha, ↓reduceIte]
+          rw [ih]
+          exact (go_some ⟨st⟩ acc _ _ (next_ascii ⟨st⟩ _ hb (split_of_not_cross _ hs) hv hfind _
+            (asAscii_some _ hv' ha'))).symm
+      | case5 st acc h r hs hv hl ha pushed narrowed hc ih =>
+        have hb := back_of_pos st h
+        simp only [r] at hs hv hl ha hc ih
+        have hf := find_lengthBoundary st[st.size - 1]
+        rw [hl] at hf
+        have hfind := Option.map_eq_none_iff.mp hf
+        have ha' : 127 < st[st.size - 1].end.toNat := by
+          have : ¬ st[st.size - 1].end.toNat ≤ (127 : UInt32).toNat := fun c =>
+            ha (UInt32.le_iff_toNat_le.mpr c)
+          simp only [UInt32.reduceToNat] at this
+          omega
+        rw [toArrayFast.go]
+        simp only [h, hs, hv, ↓reduceDIte, Bool.false_eq_true, Bool.true_eq_false]
+        split
+        · rename_i max' hl'; rw [hl] at hl'; cases hl'
+        · simp only [ha, ↓reduceIte]
+          split
+          · rename_i p n hc'
+            rw [hc] at hc'; cases hc'
+            rw [ih]
+            exact (go_congr _ _ acc (next_cont ⟨st⟩ _ hb (split_of_not_cross _ hs) hv hfind
+              (asAscii_none _ ha') pushed narrowed (by rw [← contSplit_eq]; exact hc))).symm
+          · rename_i hc'; rw [hc] at hc'; cases hc'
+      | case6 st acc h r hs hv hl ha hc ih =>
+        have hb := back_of_pos st h
+        simp only [r] at hs hv hl ha hc ih
+        have hf := find_lengthBoundary st[st.size - 1]
+        rw [hl] at hf
+        have hfind := Option.map_eq_none_iff.mp hf
+        have ha' : 127 < st[st.size - 1].end.toNat := by
+          have : ¬ st[st.size - 1].end.toNat ≤ (127 : UInt32).toNat := fun c =>
+            ha (UInt32.le_iff_toNat_le.mpr c)
+          simp only [UInt32.reduceToNat] at this
+          omega
+        rw [toArrayFast.go]
+        simp only [h, hs, hv, ↓reduceDIte, Bool.false_eq_true, Bool.true_eq_false]
+        split
+        · rename_i max' hl'; rw [hl] at hl'; cases hl'
+        · simp only [ha, ↓reduceIte]
+          split
+          · rename_i p n hc'; rw [hc] at hc'; cases hc'
+          · rw [ih, encodeRange_eq]
+            exact (go_some ⟨st⟩ acc _ _ (next_leaf ⟨st⟩ _ hb (split_of_not_cross _ hs) hv hfind
+              (asAscii_none _ ha') (by rw [← contSplit_eq]; exact hc))).symm
+      | case7 st acc h =>
+        rw [toArrayFast.go]
+        simp only [h, ↓reduceDIte]
+        have hb : st.back? = none := by
+          have : st.size = 0 := by omega
+          simp [Array.back?, this]
+        exact (go_none ⟨st⟩ acc (next_none ⟨st⟩ hb)).symm
+
+    /-- `toArrayFast` returns the array `toArray` returns, for every iterator. -/
+    theorem toArrayFast_eq (it : Utf8Sequences) : it.toArrayFast = it.toArray :=
+      go_fast_eq it.rangeStack #[]
+
+    /-- info: 'Leangrep.RegexSyntax.Utf8.toArrayFast_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+    #guard_msgs in
+    #print axioms toArrayFast_eq
+    end
+    ```
+- The four commands. Session 237 saw, on `a8f10be` with this task: `lake build` "Build completed
+  successfully (441 jobs)" (no new module); `lake test` 74 summary lines that
+  sum to 732,444 passed, 0 failed, 25,968 skipped (seven more than before:
+  `syntax-utf8` 520); `scripts/difftest.sh` `difftest-selftest: 26 passed, 0 failed`
+  and `difftest: 2838 passed, 0 failed` (as before); `scripts/lint.sh` `lint: ok`. The
+  binary is `893369657b3c4bef5785cd5e5576a7a3defde842547cae409b61ca576e162d4a` (from the base `43538b2d89d10579`).
+- The gate ("Task gate" above). Targets: `start_unicode`, `start_unicode_casei`, `one_no_literal`,
+  `tree_no_literal`. Cases to look at: `tree_unicode_greek`, `tree_unicode_word`,
+  `one_unicode_boundary`, `one_only_matching_dense` (patterns with a Unicode class),
+  `start_literal` and `compile_words_*` (no class: the change is not on their path). This gate is
+  near rule 4's bar (finding 9): three targets read 9.5 to 9.7% in the pooled reading below, and
+  one pair read `start_unicode` at 6.9%. If no target is an eligible gain, the task is dropped as
+  the rule says ("If a task's gate fails"); say so in the session's last message, with the four
+  targets' medians, because DECISIONS.md Q-39 is then the user's next decision. Session 237 saw
+  (medians of 18 samples, ms; the base `43538b2d89d10579`, then `893369657b3c4bef`):
+
+  | case | before | after | change | reading |
+  |---|---:|---:|---:|---|
+  | start_unicode | 62.2 | 56.2 | -9.67% | gain |
+  | start_unicode_casei | 62.3 | 56.3 | -9.62% | gain |
+  | one_no_literal | 110.8 | 100.3 | -9.51% | gain |
+  | tree_no_literal | 138.7 | 129.1 | -6.92% | within |
+  | tree_unicode_greek | 77.0 | 76.2 | -1.03% | within |
+  | tree_unicode_word | 47.3 | 49.2 | +4.00% | within |
+  | one_unicode_boundary | 677.1 | 675.1 | -0.29% | within |
+  | one_only_matching_dense | 617.5 | 625.2 | +1.25% | within |
+  | start_literal | 8.4 | 8.2 | -1.89% | informational |
+  | compile_words_100 | 9.1 | 9.0 | -1.08% | informational |
+  | compile_words_1k | 24.6 | 24.6 | +0.20% | informational |
+  | compile_words_10k | 112.6 | 112.4 | -0.15% | within |
+  | ml_dense_1m | 34.0 | 34.7 | +2.28% | within |
+  | ml_dense_4m | 106.1 | 108.1 | +1.98% | within |
+  | one_count_dense | 80.8 | 84.1 | +4.10% | within |
+
+- Done when: `find_lengthBoundary`, `contSplit_eq`, `encodeRange_eq` and `toArrayFast_eq` are
+  proved as printed, each with its guard; the three callers call `toArrayFast`
+  (`/usr/bin/grep -rn "\.toArray\b" Leangrep | /usr/bin/grep Utf8Sequences` prints nothing);
+  `lake test -- syntax-utf8` prints the five `[P18.5a]` lines with 0 failures and seven passes more
+  than before; the four commands pass; the gate holds; the three header notes are there;
+  PROGRESS.md has the gate's tables, and its performance note "Unicode case folding of wide
+  ranges" gains a line saying that the class compilers read a range's sequences from
+  `toArrayFast` since P18.5a, with the times of `start_unicode` before and after, and that what is
+  left of that case is in DECISIONS.md PR-26. PORT_MAP.md: add `P18.5a` to the task column of the
+  rows of regex-syntax's `utf8.rs`, of `nfa/thompson/compiler.rs` and of `non_matching.rs`; to the
+  notes of `utf8.rs` add "`toArrayFast` (P18.5a) is `toArray` as one loop over the range stack,
+  proved equal (`toArrayFast_eq`); the compiler and grep-regex call it", and to the notes of the
+  other two "a class's sequences come from `Utf8Sequences.toArrayFast` (P18.5a)". PLAN.md "The
+  library" (Phase 13): the line of `LeangrepProofs/RegexSyntax/Utf8.lean` gains `, P18.5a`.
+
+### P18.5b `[ ]` `ByteSet` in four machine words, each operation proved to be the one it was on the number (the rewrite)
+- Depends on: P18.5a, `[x]` or dropped by rule 4 (in the active worktree's PLAN.md). The text
+  applies to either tree; the counts and hashes below are those on the tree with P18.5a.
+- Files: `Leangrep/RegexAutomata/Util/Alphabet.lean`, `Tests/AutomataAlphabet.lean`,
+  `LeangrepProofs/RegexAutomata/Util/Alphabet.lean` (new), `LeangrepProofs.lean` (one line).
+- `Util.Alphabet.ByteSet` is the set of bytes that `ByteClassSet` collects class boundaries in
+  (one `setRange` for every transition added to an NFA) and that the DFA engines keep their quit
+  bytes in. Its one field, `bits : Nat`, becomes four fields `w0` to `w3 : UInt64`, bit `b % 64` of
+  word `b / 64` being byte `b`. `add`, `contains`, `remove` and `isEmpty` are rewritten on the
+  words; `toNat` (the number the set was) and `ofNat` are new, and `fromBytes` and `writeTo` go
+  through them. Nothing else in the module changes and no other module changes: no code outside
+  this file names the field or the constructor. (grep-matcher's `Matcher.ByteSet`, in
+  `Leangrep/Matcher.lean`, is another type and is not touched.)
+- Step 0, before the first edit, with the work of P18.5a committed (the gate and the rollback read
+  both files):
+  `cd ../leangrep-p18.5 && git rev-parse HEAD > .lake/p18.5/pre-b.commit && cp .lake/build/bin/leangrep .lake/p18.5/before-b`.
+- Step 1, the port: five edits in `Leangrep/RegexAutomata/Util/Alphabet.lean`.
+  - In the module header, replace the bullet
+    ```
+    - `ByteSet` is one `Nat` of 256 bits instead of two `u128`s; bit `b` is byte `b`, so the low
+      bucket is the low 128 bits. `fromBytes` keeps Rust's quirk (D-024): it reads both buckets
+      from the same offset, so the high half of the set read back equals its low half.
+    ```
+    by
+    ```
+    - `ByteSet` is four `UInt64` words instead of two `u128`s (Lean has no `u128`): bit `b % 64` of
+      word `b / 64` is byte `b`, so Rust's low bucket is `w0` and `w1`. Until P18.5b it was one `Nat`
+      of 256 bits, a big number at run time. `toNat` is that number, and each operation is proved to
+      be the operation it was on it (`LeangrepProofs/RegexAutomata/Util/Alphabet.lean`). `remove`
+      clears the bit without testing it first. `fromBytes` keeps Rust's quirk (D-024): it reads both
+      buckets from the same offset, so the high half of the set read back equals its low half.
+    ```
+  - Replace the structure and its first four functions,
+    ```lean
+    /-- A set of bytes: bit `b` of `bits` is byte `b`. -/
+    structure ByteSet where
+      bits : Nat := 0
+      deriving BEq, Repr, Inhabited
+
+    namespace ByteSet
+
+    def empty : ByteSet := {}
+
+    def add (self : ByteSet) (byte : UInt8) : ByteSet := ⟨self.bits ||| (1 <<< byte.toNat)⟩
+
+    def contains (self : ByteSet) (byte : UInt8) : Bool := self.bits.testBit byte.toNat
+
+    def remove (self : ByteSet) (byte : UInt8) : ByteSet :=
+      if self.contains byte then ⟨self.bits - (1 <<< byte.toNat)⟩ else self
+    ```
+    by this block (it compiled as printed):
+    ```lean
+    /-- A set of bytes in four machine words: bit `b % 64` of word `b / 64` is byte `b`. -/
+    structure ByteSet where
+      w0 : UInt64 := 0
+      w1 : UInt64 := 0
+      w2 : UInt64 := 0
+      w3 : UInt64 := 0
+      deriving BEq, Repr, Inhabited
+
+    namespace ByteSet
+
+    def empty : ByteSet := {}
+
+    /-- The set as one number of 256 bits, bit `b` being byte `b`: the representation until P18.5b,
+    and the one the theorems about this type are stated in. `writeTo` reads it. -/
+    def toNat (self : ByteSet) : Nat :=
+      self.w0.toNat ||| (self.w1.toNat <<< 64) ||| (self.w2.toNat <<< 128) ||| (self.w3.toNat <<< 192)
+
+    /-- The set whose members are the bits of `n` below 256. `fromBytes` builds its result with it. -/
+    def ofNat (n : Nat) : ByteSet :=
+      ⟨n.toUInt64, (n >>> 64).toUInt64, (n >>> 128).toUInt64, (n >>> 192).toUInt64⟩
+
+    def add (self : ByteSet) (byte : UInt8) : ByteSet :=
+      let m : UInt64 := 1 <<< (byte &&& 63).toUInt64
+      if byte < 64 then { self with w0 := self.w0 ||| m }
+      else if byte < 128 then { self with w1 := self.w1 ||| m }
+      else if byte < 192 then { self with w2 := self.w2 ||| m }
+      else { self with w3 := self.w3 ||| m }
+
+    def contains (self : ByteSet) (byte : UInt8) : Bool :=
+      let w := if byte < 64 then self.w0 else if byte < 128 then self.w1
+        else if byte < 192 then self.w2 else self.w3
+      (w >>> (byte &&& 63).toUInt64) &&& 1 != 0
+
+    def remove (self : ByteSet) (byte : UInt8) : ByteSet :=
+      let m : UInt64 := ~~~((1 : UInt64) <<< (byte &&& 63).toUInt64)
+      if byte < 64 then { self with w0 := self.w0 &&& m }
+      else if byte < 128 then { self with w1 := self.w1 &&& m }
+      else if byte < 192 then { self with w2 := self.w2 &&& m }
+      else { self with w3 := self.w3 &&& m }
+    ```
+  - In `isEmpty`, replace the line (the `@[inline]` above it stays)
+    ```lean
+    def isEmpty (self : ByteSet) : Bool := self.bits == 0
+    ```
+    by
+    ```lean
+    def isEmpty (self : ByteSet) : Bool := (self.w0 ||| self.w1 ||| self.w2 ||| self.w3) == 0
+    ```
+  - In `fromBytes`, replace its last line
+    ```lean
+      return (⟨low ||| (high <<< 128)⟩, nr1 + nr2)
+    ```
+    by
+    ```lean
+      return (ofNat (low ||| (high <<< 128)), nr1 + nr2)
+    ```
+  - In `writeTo`, replace the two lines
+    ```lean
+        let dst := writeU128 (self.bits % (1 <<< 128)) dst off
+        .ok (writeU128 (self.bits >>> 128) dst (off + 16), 32)
+    ```
+    by
+    ```lean
+        let dst := writeU128 (self.toNat % (1 <<< 128)) dst off
+        .ok (writeU128 (self.toNat >>> 128) dst (off + 16), 32)
+    ```
+  `lake build` passes with the number of jobs it had (441 on the `main` of session 237, with or
+  without P18.5a): no proof and no other module mentions the field. `lake test -- automata-alphabet` passes as before
+  (2,630 passed): its `byteSetModel` compares the set with an `Array Bool` model and
+  does not read the representation. The other suites that would show a wrong set are
+  `automata-nfa` (each of the 112 NFAs of `nfa.jsonl` is recorded with its byte classes, which
+  `setRange` collects), `automata-dfa` and `automata-hybrid` (quit sets).
+- Step 2, run before proving (Phase 13 rule 3). In `Tests/AutomataAlphabet.lean`, paste the block
+  below and an empty line directly above the line `def run : TestM Unit := do`, and in `run` add
+  the line `  byteSetWords` directly below the line `  byteSetModel` (two spaces of indentation).
+  The check compares every operation with the operation on the number, written out, which is the
+  statement of each theorem of step 3. It typechecks and passes as printed:
+  `lake test -- automata-alphabet` prints
+  `  [P18.5b] ByteSet in words against the Nat it was: 7624 operations, 0 differences`
+  and `automata-alphabet: 2,637 passed, 0 failed, 0 skipped` (2,630
+  before: seven checks). The block:
+  ```lean
+  /-- PLAN.md P18.5b (run first): the statements of `LeangrepProofs/RegexAutomata/Util/Alphabet.lean`, in
+  the form they are printed in. `ByteSet` is four machine words since P18.5b; until then it was one
+  `Nat` of 256 bits, which `toNat` gives. Each operation is compared with the operation it was on that
+  number, written out here: `add` (`|||` with `1 <<< b`), `remove` (minus `1 <<< b` when the bit is
+  set), `contains` (`testBit`), `isEmpty` (`== 0`), and `ofNat`, `==` and the bound on `toNat`. -/
+  def byteSetWords : TestM Unit := do
+    let mut g : Rng := ⟨185⟩
+    let mut ops := 0
+    let mut bad := 0
+    let mut first := ""
+    let mut seenWords : Array Bool := Array.replicate 4 false
+    let mut sets : Array ByteSet := #[ByteSet.empty]
+    for _ in [0:400] do
+      let (len, g1) := g.below 40; g := g1
+      let (lo, g1) := g.below 256; g := g1
+      let (width, g1) := g.below 256; g := g1
+      let mut set := ByteSet.empty
+      let mut n : Nat := 0
+      for _ in [0:len] do
+        let (op, g1) := g.below 3; g := g1
+        let (d, g1) := g.below (width + 1); g := g1
+        let b := ((lo + d) % 256).toUInt8
+        let (set', n') :=
+          if op == 0 then (set.remove b, if n.testBit b.toNat then n - (1 <<< b.toNat) else n)
+          else (set.add b, n ||| (1 <<< b.toNat))
+        ops := ops + 1
+        seenWords := seenWords.set! (b.toNat / 64) true
+        let ok := set'.toNat == n' && set'.toNat < 2 ^ 256 && set'.isEmpty == (n' == 0)
+          && (List.range 256).all (fun c => set'.contains c.toUInt8 == n'.testBit c)
+          && ByteSet.ofNat set'.toNat == set'
+        if !ok then
+          bad := bad + 1
+          if first == "" then first := s!"op {op} byte {b} on {n}: toNat {set'.toNat}, expected {n'}"
+        set := set'
+        n := n'
+      sets := sets.push set
+    IO.println s!"  [P18.5b] ByteSet in words against the Nat it was: {ops} operations, {bad} differences"
+    check "byteset words: every operation is the Nat one" (bad == 0) first
+    check s!"byteset words: at least 5000 operations ({ops})" (ops ≥ 5000)
+    check "byteset words: every word was written" (seenWords.all id) s!"{seenWords}"
+    checkEq "byteset words: empty is 0" ByteSet.empty.toNat 0
+    -- `ofNat` keeps the bits below 256 (`toNat_ofNat`), also of a number that has higher ones.
+    let mut ofBad := 0
+    for i in [0:300] do
+      let (a, g1) := g.next; g := g1
+      let (b, g1) := g.next; g := g1
+      let (c, g1) := g.next; g := g1
+      let (d, g1) := g.next; g := g1
+      let (e, g1) := g.next; g := g1
+      let n := a.toNat ||| (b.toNat <<< 64) ||| (c.toNat <<< 128) ||| (d.toNat <<< 192) |||
+        (if i % 3 == 0 then e.toNat <<< 256 else 0)
+      if (ByteSet.ofNat n).toNat != n % 2 ^ 256 then ofBad := ofBad + 1
+    checkEq "byteset words: (ofNat n).toNat = n % 2^256, 300 numbers" ofBad 0
+    -- `==` is equality of the numbers (`toNat_inj`): every pair of the sets built above.
+    let mut eqBad := 0
+    let mut eqTrue := 0
+    for a in sets do
+      for b in sets do
+        if (a == b) != (a.toNat == b.toNat) then eqBad := eqBad + 1
+        if a == b then eqTrue := eqTrue + 1
+    checkEq s!"byteset words: == is == of toNat, {sets.size * sets.size} pairs" eqBad 0
+    check s!"byteset words: equal pairs seen ({eqTrue})" (eqTrue ≥ sets.size)
+  ```
+- Step 3, the proofs. In `LeangrepProofs.lean`, add the line
+  `import LeangrepProofs.RegexAutomata.Util.Alphabet` between the lines
+  `import LeangrepProofs.RegexAutomata.Meta.Strategy` and
+  `import LeangrepProofs.RegexAutomata.Util.Prefilter`. Create
+  `LeangrepProofs/RegexAutomata/Util/Alphabet.lean` with exactly the content below (it compiled as
+  printed; 519 lines). The statements are fixed (Phase 13 rule 1): `toNat_empty`,
+  `contains_eq`, `toNat_add`, `toNat_remove`, `toNat_lt`, `toNat_inj`, `beq_eq`, `isEmpty_eq`,
+  `toNat_ofNat`, `ofNat_toNat` and `fromBytes_toNat`, eleven theorems, each with its guard.
+  `lake build` passes with one job more than before (442 on the `main` of session 237). The file:
+  ```lean
+  import Leangrep.RegexAutomata.Util.Alphabet
+
+  /-!
+  # Proofs about `Leangrep/RegexAutomata/Util/Alphabet.lean` (PLAN.md P18.5b)
+
+  `ByteSet` is four machine words since P18.5b. Until then it was one `Nat` of 256 bits, bit `b` being
+  byte `b`, and its operations were the ones on that number: `add` was `bits ||| (1 <<< b)`, `contains`
+  was `bits.testBit b`, `remove` was `bits - (1 <<< b)` when the bit was set, `isEmpty` was `bits == 0`,
+  and `fromBytes` built `low ||| (high <<< 128)` from two numbers of sixteen bytes. `ByteSet.toNat` gives
+  that number, and the theorems here say that each operation on the words is the old operation on it
+  (PLAN.md Phase 18 rule 1, for a change of representation: decode to the old one and prove equality
+  there).
+
+  Main theorems: `toNat_empty`, `contains_eq`, `toNat_add`, `toNat_remove`, `isEmpty_eq`, `toNat_ofNat`
+  and `fromBytes_toNat` (the operations), and `toNat_lt`, `toNat_inj`, `ofNat_toNat` and `beq_eq` (a set
+  is its number: the number has 256 bits, two sets with the same number are the same four words, and
+  `==`, which compares the words, compares the numbers). `containsRange`, `iter`, `iterRanges`, `writeTo`
+  and every function of `ByteClassSet` are written with these operations, and their text did not change
+  (`writeTo` reads `toNat` where it read the field).
+
+  The proof reads the number bit by bit (`testBit_toNat`: bit `i` is bit `i % 64` of word `i / 64`) and
+  splits on the word a byte falls in. `or_two_pow_eq_add` (setting a clear bit adds its power of two) is
+  what turns the bit `remove` clears into the subtraction the old code made. No decision procedure for
+  bit vectors is used (PLAN.md Phase 13 rule 5): every guard lists `propext`, `Classical.choice` and
+  `Quot.sound` at most.
+  -/
+
+  namespace Leangrep.RegexAutomata.Util.Alphabet
+  namespace ByteSet
+  open Wire
+
+  theorem word_testBit_ge (w : UInt64) (i : Nat) (h : 64 ≤ i) : w.toNat.testBit i = false :=
+    Nat.testBit_lt_two_pow (Nat.lt_of_lt_of_le w.toNat_lt (Nat.pow_le_pow_right (by decide) h))
+
+  theorem testBit_toNat (s : ByteSet) (i : Nat) :
+      s.toNat.testBit i =
+        if i < 64 then s.w0.toNat.testBit i
+        else if i < 128 then s.w1.toNat.testBit (i - 64)
+        else if i < 192 then s.w2.toNat.testBit (i - 128)
+        else s.w3.toNat.testBit (i - 192) := by
+    simp only [toNat, Nat.testBit_or, Nat.testBit_shiftLeft]
+    by_cases h1 : i < 64
+    · have e1 : decide (i ≥ 64) = false := by simp; omega
+      have e2 : decide (i ≥ 128) = false := by simp; omega
+      have e3 : decide (i ≥ 192) = false := by simp; omega
+      simp [h1, e1, e2, e3]
+    · by_cases h2 : i < 128
+      · have e0 := word_testBit_ge s.w0 i (by omega)
+        have e1 : decide (i ≥ 64) = true := by simp; omega
+        have e2 : decide (i ≥ 128) = false := by simp; omega
+        have e3 : decide (i ≥ 192) = false := by simp; omega
+        simp [h1, h2, e0, e1, e2, e3]
+      · by_cases h3 : i < 192
+        · have e0 := word_testBit_ge s.w0 i (by omega)
+          have e1 := word_testBit_ge s.w1 (i - 64) (by omega)
+          have e2 : decide (i ≥ 128) = true := by simp; omega
+          have e3 : decide (i ≥ 192) = false := by simp; omega
+          simp [h1, h2, h3, e0, e1, e2, e3]
+        · have e0 := word_testBit_ge s.w0 i (by omega)
+          have e1 := word_testBit_ge s.w1 (i - 64) (by omega)
+          have e2 := word_testBit_ge s.w2 (i - 128) (by omega)
+          have e3 : decide (i ≥ 192) = true := by simp; omega
+          simp [h1, h2, h3, e0, e1, e2, e3]
+
+  theorem shift_toNat (b : UInt8) : (b &&& 63).toUInt64.toNat = b.toNat % 64 := by
+    rw [UInt8.toNat_toUInt64, UInt8.toNat_and]
+    exact Nat.and_two_pow_sub_one_eq_mod b.toNat 6
+
+  theorem mask_toNat (b : UInt8) : ((1 : UInt64) <<< (b &&& 63).toUInt64).toNat = 2 ^ (b.toNat % 64) := by
+    have hlt : b.toNat % 64 < 64 := Nat.mod_lt _ (by decide)
+    rw [UInt64.toNat_shiftLeft, shift_toNat, Nat.mod_eq_of_lt hlt]
+    have h1 : (1 : UInt64).toNat = 1 := rfl
+    rw [h1, Nat.one_shiftLeft]
+    exact Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by decide) hlt)
+
+  theorem word_contains (w : UInt64) (b : UInt8) :
+      ((w >>> (b &&& 63).toUInt64) &&& 1 != 0) = w.toNat.testBit (b.toNat % 64) := by
+    have hlt : b.toNat % 64 < 64 := Nat.mod_lt _ (by decide)
+    have hn : ((w >>> (b &&& 63).toUInt64) &&& 1).toNat = 1 &&& (w.toNat >>> (b.toNat % 64)) := by
+      rw [UInt64.toNat_and, UInt64.toNat_shiftRight, shift_toNat, Nat.mod_eq_of_lt hlt, Nat.and_comm]
+      rfl
+    generalize (w >>> (b &&& 63).toUInt64) &&& 1 = x at hn
+    unfold Nat.testBit
+    rw [← hn]
+    by_cases hx : x = 0
+    · subst hx; rfl
+    · have h2 : x.toNat ≠ 0 := fun e => hx (UInt64.toNat_inj.mp e)
+      have l : (x != 0) = true := by simpa using hx
+      have r : (x.toNat != 0) = true := by simpa using h2
+      rw [l, r]
+
+  /-- The four tests `add`, `contains` and `remove` make on a byte, as tests on its number. -/
+  theorem lt64 (b : UInt8) : b < 64 ↔ b.toNat < 64 := UInt8.lt_iff_toNat_lt
+  theorem lt128 (b : UInt8) : b < 128 ↔ b.toNat < 128 := UInt8.lt_iff_toNat_lt
+  theorem lt192 (b : UInt8) : b < 192 ↔ b.toNat < 192 := UInt8.lt_iff_toNat_lt
+
+  theorem toNat_empty : ByteSet.empty.toNat = 0 := rfl
+
+  /-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.toNat_empty' depends on axioms: [propext] -/
+  #guard_msgs in
+  #print axioms toNat_empty
+
+  /-- `contains` is the bit test it was. -/
+  theorem contains_eq (s : ByteSet) (b : UInt8) : s.contains b = s.toNat.testBit b.toNat := by
+    have hb : b.toNat < 256 := b.toNat_lt
+    rw [testBit_toNat]
+    unfold contains
+    simp only [lt64, lt128, lt192]
+    by_cases h1 : b.toNat < 64
+    · simp only [h1, ↓reduceIte]
+      rw [word_contains, Nat.mod_eq_of_lt h1]
+    · by_cases h2 : b.toNat < 128
+      · simp only [h1, h2, ↓reduceIte]
+        rw [word_contains, show b.toNat % 64 = b.toNat - 64 by omega]
+      · by_cases h3 : b.toNat < 192
+        · simp only [h1, h2, h3, ↓reduceIte]
+          rw [word_contains, show b.toNat % 64 = b.toNat - 128 by omega]
+        · simp only [h1, h2, h3, ↓reduceIte]
+          rw [word_contains, show b.toNat % 64 = b.toNat - 192 by omega]
+
+  /-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.contains_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms contains_eq
+
+  /-- Bit `j` of a word with a byte's mask set, for `j` below 64. -/
+  theorem or_mask_testBit (w : UInt64) (b : UInt8) (j : Nat) :
+      (w ||| (1 : UInt64) <<< (b &&& 63).toUInt64).toNat.testBit j =
+        (w.toNat.testBit j || decide (b.toNat % 64 = j)) := by
+    rw [UInt64.toNat_or, Nat.testBit_or, mask_toNat, Nat.testBit_two_pow]
+
+  /-- Bit `i` of a set with `b` added. -/
+  theorem testBit_add (s : ByteSet) (b : UInt8) (i : Nat) :
+      (s.add b).toNat.testBit i = (s.toNat.testBit i || decide (b.toNat = i)) := by
+    have hb : b.toNat < 256 := b.toNat_lt
+    unfold add
+    simp only [lt64, lt128, lt192]
+    by_cases h1 : b.toNat < 64
+    · simp only [h1, ↓reduceIte]
+      rw [testBit_toNat, testBit_toNat]
+      by_cases i1 : i < 64
+      · simp only [i1, ↓reduceIte, or_mask_testBit, Nat.mod_eq_of_lt h1]
+      · have e : decide (b.toNat = i) = false := by simp; omega
+        simp only [i1, ↓reduceIte, e, Bool.or_false]
+    · by_cases h2 : b.toNat < 128
+      · simp only [h1, h2, ↓reduceIte]
+        rw [testBit_toNat, testBit_toNat]
+        by_cases i1 : i < 64
+        · have e : decide (b.toNat = i) = false := by simp; omega
+          simp only [i1, ↓reduceIte, e, Bool.or_false]
+        · by_cases i2 : i < 128
+          · have e : decide (b.toNat % 64 = i - 64) = decide (b.toNat = i) := by
+              apply decide_eq_decide.mpr; omega
+            simp only [i1, i2, ↓reduceIte, or_mask_testBit, e]
+          · have e : decide (b.toNat = i) = false := by simp; omega
+            simp only [i1, i2, ↓reduceIte, e, Bool.or_false]
+      · by_cases h3 : b.toNat < 192
+        · simp only [h1, h2, h3, ↓reduceIte]
+          rw [testBit_toNat, testBit_toNat]
+          by_cases i1 : i < 64
+          · have e : decide (b.toNat = i) = false := by simp; omega
+            simp only [i1, ↓reduceIte, e, Bool.or_false]
+          · by_cases i2 : i < 128
+            · have e : decide (b.toNat = i) = false := by simp; omega
+              simp only [i1, i2, ↓reduceIte, e, Bool.or_false]
+            · by_cases i3 : i < 192
+              · have e : decide (b.toNat % 64 = i - 128) = decide (b.toNat = i) := by
+                  apply decide_eq_decide.mpr; omega
+                simp only [i1, i2, i3, ↓reduceIte, or_mask_testBit, e]
+              · have e : decide (b.toNat = i) = false := by simp; omega
+                simp only [i1, i2, i3, ↓reduceIte, e, Bool.or_false]
+        · simp only [h1, h2, h3, ↓reduceIte]
+          rw [testBit_toNat, testBit_toNat]
+          by_cases i1 : i < 64
+          · have e : decide (b.toNat = i) = false := by simp; omega
+            simp only [i1, ↓reduceIte, e, Bool.or_false]
+          · by_cases i2 : i < 128
+            · have e : decide (b.toNat = i) = false := by simp; omega
+              simp only [i1, i2, ↓reduceIte, e, Bool.or_false]
+            · by_cases i3 : i < 192
+              · have e : decide (b.toNat = i) = false := by simp; omega
+                simp only [i1, i2, i3, ↓reduceIte, e, Bool.or_false]
+              · by_cases i4 : i < 256
+                · have e : decide (b.toNat % 64 = i - 192) = decide (b.toNat = i) := by
+                    apply decide_eq_decide.mpr; omega
+                  simp only [i1, i2, i3, ↓reduceIte, or_mask_testBit, e]
+                · have e : decide (b.toNat = i) = false := by simp; omega
+                  have e0 := word_testBit_ge s.w3 (i - 192) (by omega)
+                  have e1 := word_testBit_ge (s.w3 ||| (1 : UInt64) <<< (b &&& 63).toUInt64) (i - 192) (by omega)
+                  simp only [i1, i2, i3, ↓reduceIte, e, e0, e1, Bool.or_false]
+
+  /-- `add` is the `|||` it was. -/
+  theorem toNat_add (s : ByteSet) (b : UInt8) : (s.add b).toNat = s.toNat ||| (1 <<< b.toNat) := by
+    apply Nat.eq_of_testBit_eq
+    intro i
+    rw [testBit_add, Nat.testBit_or, Nat.one_shiftLeft, Nat.testBit_two_pow]
+
+  /-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.toNat_add' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms toNat_add
+
+  /-- Bit `j` of a word with a byte's mask cleared, for `j` below 64. -/
+  theorem and_notMask_testBit (w : UInt64) (b : UInt8) (j : Nat) (hj : j < 64) :
+      (w &&& ~~~((1 : UInt64) <<< (b &&& 63).toUInt64)).toNat.testBit j =
+        (w.toNat.testBit j && !decide (b.toNat % 64 = j)) := by
+    have hlt : b.toNat % 64 < 64 := Nat.mod_lt _ (by decide)
+    have hp : 2 ^ (b.toNat % 64) < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) hlt
+    have e : UInt64.size - 1 - 2 ^ (b.toNat % 64) = 2 ^ 64 - (2 ^ (b.toNat % 64) + 1) := by
+      have : UInt64.size = 2 ^ 64 := rfl
+      omega
+    rw [UInt64.toNat_and, Nat.testBit_and, UInt64.toNat_not, mask_toNat, e,
+      Nat.testBit_two_pow_sub_succ hp, Nat.testBit_two_pow]
+    simp [hj]
+
+  /-- Bit `i` of a set with `b` removed. -/
+  theorem testBit_remove (s : ByteSet) (b : UInt8) (i : Nat) :
+      (s.remove b).toNat.testBit i = (s.toNat.testBit i && !decide (b.toNat = i)) := by
+    have hb : b.toNat < 256 := b.toNat_lt
+    unfold remove
+    simp only [lt64, lt128, lt192]
+    by_cases h1 : b.toNat < 64
+    · simp only [h1, ↓reduceIte]
+      rw [testBit_toNat, testBit_toNat]
+      by_cases i1 : i < 64
+      · simp only [i1, ↓reduceIte, and_notMask_testBit _ b i i1, Nat.mod_eq_of_lt h1]
+      · have e : decide (b.toNat = i) = false := by simp; omega
+        simp only [i1, ↓reduceIte, e, Bool.not_false, Bool.and_true]
+    · by_cases h2 : b.toNat < 128
+      · simp only [h1, h2, ↓reduceIte]
+        rw [testBit_toNat, testBit_toNat]
+        by_cases i1 : i < 64
+        · have e : decide (b.toNat = i) = false := by simp; omega
+          simp only [i1, ↓reduceIte, e, Bool.not_false, Bool.and_true]
+        · by_cases i2 : i < 128
+          · have e : decide (b.toNat % 64 = i - 64) = decide (b.toNat = i) := by
+              apply decide_eq_decide.mpr; omega
+            simp only [i1, i2, ↓reduceIte, and_notMask_testBit _ b (i - 64) (by omega), e]
+          · have e : decide (b.toNat = i) = false := by simp; omega
+            simp only [i1, i2, ↓reduceIte, e, Bool.not_false, Bool.and_true]
+      · by_cases h3 : b.toNat < 192
+        · simp only [h1, h2, h3, ↓reduceIte]
+          rw [testBit_toNat, testBit_toNat]
+          by_cases i1 : i < 64
+          · have e : decide (b.toNat = i) = false := by simp; omega
+            simp only [i1, ↓reduceIte, e, Bool.not_false, Bool.and_true]
+          · by_cases i2 : i < 128
+            · have e : decide (b.toNat = i) = false := by simp; omega
+              simp only [i1, i2, ↓reduceIte, e, Bool.not_false, Bool.and_true]
+            · by_cases i3 : i < 192
+              · have e : decide (b.toNat % 64 = i - 128) = decide (b.toNat = i) := by
+                  apply decide_eq_decide.mpr; omega
+                simp only [i1, i2, i3, ↓reduceIte, and_notMask_testBit _ b (i - 128) (by omega), e]
+              · have e : decide (b.toNat = i) = false := by simp; omega
+                simp only [i1, i2, i3, ↓reduceIte, e, Bool.not_false, Bool.and_true]
+        · simp only [h1, h2, h3, ↓reduceIte]
+          rw [testBit_toNat, testBit_toNat]
+          by_cases i1 : i < 64
+          · have e : decide (b.toNat = i) = false := by simp; omega
+            simp only [i1, ↓reduceIte, e, Bool.not_false, Bool.and_true]
+          · by_cases i2 : i < 128
+            · have e : decide (b.toNat = i) = false := by simp; omega
+              simp only [i1, i2, ↓reduceIte, e, Bool.not_false, Bool.and_true]
+            · by_cases i3 : i < 192
+              · have e : decide (b.toNat = i) = false := by simp; omega
+                simp only [i1, i2, i3, ↓reduceIte, e, Bool.not_false, Bool.and_true]
+              · by_cases i4 : i < 256
+                · have e : decide (b.toNat % 64 = i - 192) = decide (b.toNat = i) := by
+                    apply decide_eq_decide.mpr; omega
+                  simp only [i1, i2, i3, ↓reduceIte, and_notMask_testBit _ b (i - 192) (by omega), e]
+                · have e : decide (b.toNat = i) = false := by simp; omega
+                  have e0 := word_testBit_ge s.w3 (i - 192) (by omega)
+                  have e1 := word_testBit_ge (s.w3 &&& ~~~((1 : UInt64) <<< (b &&& 63).toUInt64))
+                    (i - 192) (by omega)
+                  simp only [i1, i2, i3, ↓reduceIte, e, e0, e1, Bool.not_false, Bool.and_true]
+
+  /-- Setting a clear bit adds its power of two. -/
+  theorem or_two_pow_eq_add (x k : Nat) (h : x.testBit k = false) : x ||| 2 ^ k = x + 2 ^ k := by
+    have hdiv : x / 2 ^ k % 2 = 0 := by
+      rw [Nat.testBit_eq_decide_div_mod_eq] at h
+      have := Nat.mod_lt (x / 2 ^ k) (show 0 < 2 by decide)
+      have h' : ¬ x / 2 ^ k % 2 = 1 := by simpa using h
+      omega
+    have hc : x % 2 ^ (k + 1) = x % 2 ^ k := by
+      rw [Nat.mod_pow_succ, hdiv, Nat.mul_zero, Nat.add_zero]
+    have hlt : x % 2 ^ k < 2 ^ k := Nat.mod_lt _ (Nat.two_pow_pos k)
+    have hx : 2 ^ (k + 1) * (x / 2 ^ (k + 1)) + x % 2 ^ k = x := by
+      have := Nat.div_add_mod x (2 ^ (k + 1))
+      rw [hc] at this
+      exact this
+    have hp : 2 ^ (k + 1) = 2 ^ k + 2 ^ k := by rw [Nat.pow_succ]; omega
+    have hlt1 : x % 2 ^ k < 2 ^ (k + 1) := by omega
+    have hlt2 : x % 2 ^ k + 2 ^ k < 2 ^ (k + 1) := by omega
+    generalize x / 2 ^ (k + 1) = q at hx
+    generalize x % 2 ^ k = r at hx hlt hlt1 hlt2
+    have e1 := Nat.two_pow_add_eq_or_of_lt hlt1 q
+    have e2 := Nat.or_two_pow_eq_add_of_lt hlt
+    have e3 := Nat.two_pow_add_eq_or_of_lt hlt2 q
+    rw [← hx, e1, Nat.or_assoc, e2, ← e3, ← e1, Nat.add_assoc]
+
+  /-- `remove` is the subtraction it was, made when the bit is set. -/
+  theorem toNat_remove (s : ByteSet) (b : UInt8) :
+      (s.remove b).toNat = if s.toNat.testBit b.toNat then s.toNat - (1 <<< b.toNat) else s.toNat := by
+    by_cases hbit : s.toNat.testBit b.toNat = true
+    · simp only [hbit, ↓reduceIte, Nat.one_shiftLeft]
+      have hclear : (s.remove b).toNat.testBit b.toNat = false := by
+        rw [testBit_remove]; simp
+      have hsum : (s.remove b).toNat + 2 ^ b.toNat = s.toNat := by
+        rw [← or_two_pow_eq_add _ _ hclear]
+        apply Nat.eq_of_testBit_eq
+        intro i
+        rw [Nat.testBit_or, testBit_remove, Nat.testBit_two_pow]
+        by_cases hi : b.toNat = i
+        · subst hi; simp [hbit]
+        · simp [hi]
+      omega
+    · have hbit' : s.toNat.testBit b.toNat = false := by simpa using hbit
+      simp only [hbit', Bool.false_eq_true, ↓reduceIte]
+      apply Nat.eq_of_testBit_eq
+      intro i
+      rw [testBit_remove]
+      by_cases hi : b.toNat = i
+      · subst hi; simp [hbit']
+      · simp [hi]
+
+  /-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.toNat_remove' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms toNat_remove
+
+  /-! ### A set is its number -/
+
+  /-- The number has 256 bits. -/
+  theorem toNat_lt (s : ByteSet) : s.toNat < 2 ^ 256 := by
+    apply Nat.lt_pow_two_of_testBit
+    intro i hi
+    rw [testBit_toNat]
+    have h1 : ¬ i < 64 := by omega
+    have h2 : ¬ i < 128 := by omega
+    have h3 : ¬ i < 192 := by omega
+    simp only [h1, h2, h3, ↓reduceIte]
+    exact word_testBit_ge s.w3 (i - 192) (by omega)
+
+  /-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.toNat_lt' depends on axioms: [propext, Quot.sound] -/
+  #guard_msgs in
+  #print axioms toNat_lt
+
+  /-- Two words with the same bits below 64 are equal. -/
+  theorem word_ext (a b : UInt64) (h : ∀ j, j < 64 → a.toNat.testBit j = b.toNat.testBit j) : a = b := by
+    apply UInt64.toNat_inj.mp
+    apply Nat.eq_of_testBit_eq
+    intro j
+    by_cases hj : j < 64
+    · exact h j hj
+    · rw [word_testBit_ge a j (by omega), word_testBit_ge b j (by omega)]
+
+  /-- Two sets with the same number are the same four words. -/
+  theorem toNat_inj (a b : ByteSet) (h : a.toNat = b.toNat) : a = b := by
+    have key : ∀ i, a.toNat.testBit i = b.toNat.testBit i := fun i => by rw [h]
+    have e0 : a.w0 = b.w0 := word_ext _ _ fun j hj => by
+      have := key j
+      rw [testBit_toNat, testBit_toNat] at this
+      simpa only [hj, ↓reduceIte] using this
+    have e1 : a.w1 = b.w1 := word_ext _ _ fun j hj => by
+      have := key (j + 64)
+      rw [testBit_toNat, testBit_toNat] at this
+      have h1 : ¬ j + 64 < 64 := by omega
+      have h2 : j + 64 < 128 := by omega
+      simpa only [h1, h2, ↓reduceIte, Nat.add_sub_cancel] using this
+    have e2 : a.w2 = b.w2 := word_ext _ _ fun j hj => by
+      have := key (j + 128)
+      rw [testBit_toNat, testBit_toNat] at this
+      have h1 : ¬ j + 128 < 64 := by omega
+      have h2 : ¬ j + 128 < 128 := by omega
+      have h3 : j + 128 < 192 := by omega
+      simpa only [h1, h2, h3, ↓reduceIte, Nat.add_sub_cancel] using this
+    have e3 : a.w3 = b.w3 := word_ext _ _ fun j hj => by
+      have := key (j + 192)
+      rw [testBit_toNat, testBit_toNat] at this
+      have h1 : ¬ j + 192 < 64 := by omega
+      have h2 : ¬ j + 192 < 128 := by omega
+      have h3 : ¬ j + 192 < 192 := by omega
+      simpa only [h1, h2, h3, ↓reduceIte, Nat.add_sub_cancel] using this
+    cases a; cases b
+    simp only at e0 e1 e2 e3
+    rw [e0, e1, e2, e3]
+
+  /-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.toNat_inj' depends on axioms: [propext, Quot.sound] -/
+  #guard_msgs in
+  #print axioms toNat_inj
+
+  /-- `==` compares the numbers. -/
+  theorem beq_eq (a b : ByteSet) : (a == b) = (a.toNat == b.toNat) := by
+    by_cases h : a = b
+    · subst h
+      have : (a == a) = true := by
+        cases a
+        simp [BEq.beq, instBEqByteSet.beq]
+      simp [this]
+    · have h' : ¬ a.toNat = b.toNat := fun e => h (toNat_inj a b e)
+      have : (a == b) = false := by
+        cases a; cases b
+        simp only [ByteSet.mk.injEq, not_and] at h
+        simp [BEq.beq, instBEqByteSet.beq]
+        exact h
+      simp [this, h']
+
+  /-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.beq_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms beq_eq
+
+  /-- `isEmpty` is the comparison with 0 it was. -/
+  theorem isEmpty_eq (s : ByteSet) : s.isEmpty = (s.toNat == 0) := by
+    have z : (0 : UInt64).toNat = 0 := rfl
+    have key : (s.w0 ||| s.w1 ||| s.w2 ||| s.w3) = 0 ↔ s.toNat = 0 := by
+      rw [← UInt64.toNat_inj, z]
+      simp only [toNat, UInt64.toNat_or, Nat.or_eq_zero_iff, Nat.shiftLeft_eq_zero_iff]
+    unfold isEmpty
+    rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]
+    exact key
+
+  /-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.isEmpty_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+  #guard_msgs in
+  #print axioms isEmpty_eq
+
+  /-- `ofNat` keeps the 256 low bits of a number. -/
+  theorem toNat_ofNat (n : Nat) : (ByteSet.ofNat n).toNat = n % 2 ^ 256 := by
+    apply Nat.eq_of_testBit_eq
+    intro i
+    rw [testBit_toNat, Nat.testBit_mod_two_pow]
+    simp only [ofNat, Nat.toUInt64_eq, UInt64.toNat_ofNat', Nat.testBit_mod_two_pow, Nat.testBit_shiftRight]
+    by_cases h1 : i < 64
+    · have l : i < 256 := by omega
+      simp only [h1, l, ↓reduceIte, decide_true, Bool.true_and]
+    · by_cases h2 : i < 128
+      · have l : i < 256 := by omega
+        have l' : i - 64 < 64 := by omega
+        have e : 64 + (i - 64) = i := by omega
+        simp only [h1, h2, l, l', e, ↓reduceIte, decide_true, Bool.true_and]
+      · by_cases h3 : i < 192
+        · have l : i < 256 := by omega
+          have l' : i - 128 < 64 := by omega
+          have e : 128 + (i - 128) = i := by omega
+          simp only [h1, h2, h3, l, l', e, ↓reduceIte, decide_true, Bool.true_and]
+        · have e : 192 + (i - 192) = i := by omega
+          by_cases h4 : i < 256
+          · have l' : i - 192 < 64 := by omega
+            simp only [h1, h2, h3, h4, l', e, ↓reduceIte, decide_true, Bool.true_and]
+          · have l' : ¬ i - 192 < 64 := by omega
+            simp only [h1, h2, h3, h4, l', ↓reduceIte, decide_false, Bool.false_and]
+
+  /-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.toNat_ofNat' depends on axioms: [propext, Quot.sound] -/
+  #guard_msgs in
+  #print axioms toNat_ofNat
+
+  /-- A set is the set of its number. -/
+  theorem ofNat_toNat (s : ByteSet) : ByteSet.ofNat s.toNat = s :=
+    toNat_inj _ _ (by rw [toNat_ofNat, Nat.mod_eq_of_lt (toNat_lt s)])
+
+  /-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.ofNat_toNat' depends on axioms: [propext, Quot.sound] -/
+  #guard_msgs in
+  #print axioms ofNat_toNat
+
+  /-! ### `fromBytes` -/
+
+  /-- Sixteen bytes read as a number are below `2 ^ 128`. -/
+  theorem readU128_lt (slice : ByteArray) (off : Nat) : readU128 slice off < 2 ^ 128 := by
+    have step : ∀ (l : List Nat) (acc : Nat), acc < 2 ^ 128 → (∀ i, i ∈ l → i < 16) →
+        List.foldl (fun n i => n ||| (slice[off + i]!.toNat <<< (8 * i))) acc l < 2 ^ 128 := by
+      intro l
+      induction l with
+      | nil => intro acc h _; exact h
+      | cons a l ih =>
+        intro acc h hl
+        rw [List.foldl_cons]
+        apply ih
+        · apply Nat.or_lt_two_pow h
+          have ha : a < 16 := hl a (by simp)
+          have hb : slice[off + a]!.toNat < 2 ^ 8 := (slice[off + a]!).toNat_lt
+          rw [Nat.shiftLeft_eq]
+          calc slice[off + a]!.toNat * 2 ^ (8 * a) < 2 ^ 8 * 2 ^ (8 * a) :=
+                Nat.mul_lt_mul_of_pos_right hb (Nat.two_pow_pos _)
+            _ = 2 ^ (8 + 8 * a) := by rw [Nat.pow_add]
+            _ ≤ 2 ^ 128 := Nat.pow_le_pow_right (by decide) (by omega)
+        · intro i hi; exact hl i (by simp [hi])
+    simp only [readU128, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+      List.forIn_pure_yield_eq_foldl]
+    exact step _ 0 (Nat.two_pow_pos 128) (by intro i hi; simp [List.mem_range'] at hi; omega)
+
+  /-- `fromBytes` reads the number it read: the low bucket and, from the same offset (D-024), the high
+  one. Written with `Except.map`, the right side is the body of `fromBytes` before P18.5b, the number
+  in place of the set. -/
+  theorem fromBytes_toNat (slice : ByteArray) (off : Nat) :
+      (ByteSet.fromBytes slice off).map (fun p => (p.1.toNat, p.2)) =
+        (do
+          checkSliceLen slice off 32 "byte set"
+          let (low, nr1) ← tryReadU128 slice off "byte set low bucket"
+          let (high, nr2) ← tryReadU128 slice off "byte set high bucket"
+          return (low ||| (high <<< 128), nr1 + nr2)) := by
+    have hlt := readU128_lt slice off
+    have hbound : readU128 slice off ||| (readU128 slice off <<< 128) < 2 ^ 256 := by
+      apply Nat.or_lt_two_pow (Nat.lt_of_lt_of_le hlt (Nat.pow_le_pow_right (by decide) (by decide)))
+      rw [Nat.shiftLeft_eq]
+      calc readU128 slice off * 2 ^ 128 < 2 ^ 128 * 2 ^ 128 :=
+            Nat.mul_lt_mul_of_pos_right hlt (Nat.two_pow_pos _)
+        _ = 2 ^ 256 := by rw [← Nat.pow_add]
+    unfold fromBytes tryReadU128 checkSliceLen
+    by_cases h32 : slice.size - off < 32
+    · simp [h32, Except.map, bind, Except.bind]
+    · by_cases h16 : slice.size - off < 16
+      · omega
+      · simp [h32, h16, Except.map, bind, Except.bind, pure, Except.pure, toNat_ofNat,
+          Nat.mod_eq_of_lt hbound]
+
+  /-- info: 'Leangrep.RegexAutomata.Util.Alphabet.ByteSet.fromBytes_toNat' depends on axioms: [propext,
+   Classical.choice,
+   Quot.sound] -/
+  #guard_msgs in
+  #print axioms fromBytes_toNat
+
+  end ByteSet
+  end Leangrep.RegexAutomata.Util.Alphabet
+  ```
+- The four commands. Session 237 saw, on `a8f10be` with P18.5a and this task: `lake build` "Build
+  completed successfully (442 jobs)"; `lake test` 74 summary lines that sum
+  to 732,451 passed, 0 failed, 25,968 skipped (seven more than after P18.5a:
+  `automata-alphabet` 2,637); `scripts/difftest.sh`
+  `difftest-selftest: 26 passed, 0 failed` and `difftest: 2838 passed, 0 failed` (as
+  before); `scripts/lint.sh` `lint: ok`. The binary is `b23cc8cb6f8b2035fe25b32b1006e659e131136e718a0e814cdbf4002270a12e` (from `893369657b3c4bef`; on
+  `a8f10be` without P18.5a this task alone builds `532f881a0963c16f`, with 442 jobs and 732,444
+  passed).
+- The gate ("Task gate" above; A is the binary after P18.5a, or the step's base if P18.5a was
+  dropped). Targets: `start_unicode`, `start_unicode_casei`, `compile_words_10k`,
+  `one_no_literal`, `tree_no_literal`, `walk_ignore_rules`. Cases to look at: `ml_dense_1m` and
+  `ml_dense_4m` (finding 8: expect them a few percent slower, and see "Task gate" if a schedule
+  reads one of them over 8%), `start_literal`, `compile_words_100` and `compile_words_1k` (under
+  the 30 ms floor: informational), `tree_unicode_greek`, `tree_unicode_word`, and
+  `one_unicode_boundary`, `one_dense_captures` and `ctl_words_100_w` (their lazy DFA has a quit set
+  of 128 bytes, read through `contains`: on `main` 25 of 482 `perf` samples of `one_dense_captures`
+  are GMP's shift and `and`). Session 237 saw (medians of 18 samples, ms;
+  `893369657b3c4bef`, then `b23cc8cb6f8b2035`):
+
+  | case | before | after | change | reading |
+  |---|---:|---:|---:|---|
+  | start_unicode | 56.2 | 41.2 | -26.65% | gain |
+  | start_unicode_casei | 56.3 | 41.4 | -26.51% | gain |
+  | compile_words_10k | 112.4 | 87.0 | -22.61% | gain |
+  | one_no_literal | 100.3 | 89.4 | -10.89% | gain |
+  | tree_no_literal | 129.1 | 114.2 | -11.55% | gain |
+  | walk_ignore_rules | 44.5 | 34.5 | -22.43% | gain |
+  | one_dense_captures | 105.5 | 95.5 | -9.40% | gain |
+  | ctl_words_100_w | 200.0 | 173.6 | -13.20% | gain |
+  | ml_dense_1m | 34.7 | 35.7 | +2.72% | within |
+  | ml_dense_4m | 108.1 | 112.1 | +3.61% | within |
+  | start_literal | 8.2 | 8.4 | +2.62% | informational |
+  | compile_words_100 | 9.0 | 9.1 | +1.28% | informational |
+  | compile_words_1k | 24.6 | 20.5 | -16.76% | informational |
+  | tree_unicode_greek | 76.2 | 74.3 | -2.50% | within |
+  | tree_unicode_word | 49.2 | 47.4 | -3.63% | within |
+  | one_unicode_boundary | 675.1 | 674.6 | -0.07% | within |
+  | one_surrounding_words | 29.1 | 27.9 | -4.06% | informational |
+  | one_only_matching | 41.7 | 39.5 | -5.40% | within |
+  | one_only_matching_count | 20.2 | 19.3 | -4.42% | informational |
+  | one_words_10k | 341.4 | 319.6 | -6.38% | within |
+
+- Done when: the eleven theorems are proved as printed, each with its guard; `ByteSet` has the
+  four fields and no `bits`; `lake test -- automata-alphabet` prints the `[P18.5b]` line with 0
+  differences and seven passes more than before; the four commands pass; the gate holds; the header
+  bullet is there; PROGRESS.md has the gate's tables, and its performance note "Unicode case
+  folding of wide ranges" gains a line saying that `ByteSet` is four machine words since P18.5b,
+  with the times of `start_unicode` and `compile_words_10k` before and after, and that
+  `ByteClassSet.setRange` is gone from the profile. PORT_MAP.md: in the row of
+  `util/alphabet.rs`, add `P18.5b` to the task column, and in its notes replace "`ByteSet` is one
+  256-bit `Nat`" by "`ByteSet` is four `UInt64` words (P18.5b; until then one 256-bit `Nat`, which
+  `toNat` gives: each operation is proved to be the old one on it,
+  `LeangrepProofs/RegexAutomata/Util/Alphabet.lean`)". PLAN.md "The library" (Phase 13): add the
+  line `LeangrepProofs/RegexAutomata/Util/Alphabet.lean   P18.5b` after the line of
+  `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`.
+
+### P18.5c `[ ]` The step's table, and the merge (rules 5 and 6)
+- Depends on: P18.5a and P18.5b, each `[x]` or dropped by rule 4 (in the worktree's PLAN.md).
+- Step 1. If `main` has moved since the step was cut (`git log --oneline -1 main` in the main
+  checkout is not the commit `.lake/p18.5/base` was built from) and its binary has changed
+  (`sha256sum` of the main checkout's `.lake/build/bin/leangrep` after `lake build` there is not
+  that of `.lake/p18.5/base`): in the worktree, `git merge main` (a conflict in PLAN.md,
+  PROGRESS.md, DECISIONS.md or `LeangrepProofs.lean`: keep both sides), then the four commands
+  there, and save `main`'s binary as `.lake/p18.5/base2`: it is A below, and the binary the
+  worktree builds after the merge is B. Otherwise A is `.lake/p18.5/base` and B the worktree's
+  binary.
+- Step 2. If both port tasks were dropped, there is no candidate: go to step 5b. If one task is
+  retained and `main` has not moved, the task's gate compared this very pair: its tables are the
+  step's tables, and no new schedule is run. Otherwise run one schedule of "Paired timing" on A and
+  B (as "Task gate" above; outputs in `.lake/p18.5/merge/`), with its one confirmation schedule if
+  only cases that are not targets regress.
+- Step 3, the decision (rule 5). Merge if at least one target of the retained tasks is an eligible
+  gain and no eligible case of either suite is a regression, on the medians of the pooled reading.
+- Step 4, the records, in the worktree, committed to `p18.5`: mark this task `[x]`; a PROGRESS.md
+  entry with the whole table of each suite, its two lines of geometric means, each batch's
+  `uptime`, both sha256 and the decision with its reason; in "Performance notes", one line "Phase
+  18, after P18.5" with the two geometric means after the step (after ÷ rg, the 54 cases and the
+  first 47), `start_unicode`'s two times and its ratio to rg, and the list of every case still
+  above 5 times rg. Show the user the whole table in the session's last message.
+- Step 5a, if the decision is to merge: in the main checkout (the only commands of the step that
+  run there, with step 5b's), `git merge --no-ff p18.5`. A conflict in PLAN.md, PROGRESS.md,
+  DECISIONS.md or `LeangrepProofs.lean` is resolved by keeping both sides, PROGRESS.md's entries
+  in merge order with the later ones renumbered. Then, in the main checkout, the four commands
+  (the numbers of the last retained task, plus what `main` gained meanwhile) and
+  `sha256sum .lake/build/bin/leangrep` (the sha256 of B). Do not push. The worktree and the branch
+  stay.
+- Step 5b, if not: nothing of the port is merged and the branch `p18.5` is kept. In the main
+  checkout, mark P18.5a, P18.5b and P18.5c `[x]` with the words "not merged" added to each title,
+  add a PROGRESS.md entry with the table and the reason (copied from the branch's entry), and
+  commit those two files to `main`.
+- Done when: PROGRESS.md on `main` has the 54-row table with both lines of geometric means, the
+  controls' table and the decision; on a merge, `git log --oneline -1 main` is the merge commit,
+  the four commands pass in the main checkout and `git status --porcelain` there lists no tracked
+  file; the user has seen the table.
 
 ### P18.6 Aho-Corasick (a step: not planned yet; the last of the round)
 
@@ -12812,6 +14552,14 @@ Brief for the planning session (PR-20 candidate 3, the user's choice: A-29; D-01
   words in 57 ms, but the pattern is then `Core`: 2 ms of start-up, a difference from rg under
   `--regex-size-limit` (D-026), and the same list under `-w` four times slower. Those are the
   numbers an Aho-Corasick prefilter has to beat, and the three costs it must not have.
+- **From P18.5's plan (session 237; DECISIONS.md PR-26 item 5).** `compile_words_10k` is the start-up
+  of the 10,000-word list. With P18.5b (four-word byte sets) it is 87.0 ms against rg's
+  17.0, and it is the literal trie: `LiteralTrie.compile` 38.2% and `LiteralTrie.add` 19.5%
+  of 1,608 samples in 20 runs, `Builder.build` 15.4%. rg does not run that code for such a list
+  (from 3,000 literals Aho-Corasick is the whole strategy and no NFA is built:
+  `meta/literal.rs:76`). If this step gives the port that strategy, the case leaves the trie; if
+  not, the trie's `compile` is a `repeat` loop, which must become a recursion before a rewrite of
+  it can be proved equal.
 - **Target cases.** `one_words_10k`, `one_words_1k`, `one_words_100`; controls `compile_words_*`
   (building the automaton is start-up cost), `one_alternate`, `one_needles_dense`.
 - **Rust.** Toward Rust: it ports what D-013 skipped.
