@@ -4939,6 +4939,7 @@ LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7, P18.4a
 LeangrepProofs/Memchr.lean                        P13.9, P13.12, P13.28, P13.29
 LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
 LeangrepProofs/RegexAutomata/Util/Prefilter.lean  P13.13, P13.22 to P13.27
+LeangrepProofs/RegexAutomata/Util/Alphabet.lean   P18.5b
 LeangrepProofs/RegexAutomata/Meta/Strategy.lean   P13.14, P13.30, P13.31
 LeangrepProofs/RegexAutomata/Hybrid/Search.lean   P13.32
 LeangrepProofs/Globset/Glob.lean                  P13.17 to P13.19, P13.45 to P13.49
@@ -13702,7 +13703,7 @@ no retained task to "not merged".
   other two "a class's sequences come from `Utf8Sequences.toArrayFast` (P18.5a)". PLAN.md "The
   library" (Phase 13): the line of `LeangrepProofs/RegexSyntax/Utf8.lean` gains `, P18.5a`.
 
-### P18.5b `[ ]` `ByteSet` in four machine words, each operation proved to be the one it was on the number (the rewrite)
+### P18.5b `[x]` `ByteSet` in four machine words, each operation proved to be the one it was on the number (the rewrite)
 - Depends on: P18.5a, `[x]` or dropped by rule 4 (in the active worktree's PLAN.md). The text
   applies to either tree; the counts and hashes below are those on the tree with P18.5a.
 - Files: `Leangrep/RegexAutomata/Util/Alphabet.lean`, `Tests/AutomataAlphabet.lean`,
