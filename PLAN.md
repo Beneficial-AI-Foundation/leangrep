@@ -4947,7 +4947,7 @@ LeangrepProofs/Ignore/Gitignore.lean              P13.15 (done, session 203)
 LeangrepProofs/Ignore/Dir.lean                    P13.15 (done, session 203)
 LeangrepProofs/BitMask.lean                       P13.16 (was the one place of `bv_decide`), P13.21 (removed it, session 194)
 LeangrepProofs/RegexSyntax/Hir/Interval.lean      P13.16 (negate, single-range lemmas), P13.33 to P13.40
-LeangrepProofs/RegexSyntax/Utf8.lean              P13.42 to P13.44 (P13.41 changes the port only)
+LeangrepProofs/RegexSyntax/Utf8.lean              P13.42 to P13.44 (P13.41 changes the port only), P18.5a
 LeangrepProofs/Core/Search.lean                   P18.2b
 LeangrepProofs/Printer/Util.lean                  P18.2d
 ```
@@ -13032,7 +13032,7 @@ dropped too, no new worktree is made: run the block's first line alone, with the
 worktree's path, write the same two records there, and take P18.5c, whose step 2 sends a step with
 no retained task to "not merged".
 
-### P18.5a `[ ]` The UTF-8 sequences of a range in one loop: `toArrayFast`, proved equal to `toArray` (the rewrite)
+### P18.5a `[x]` The UTF-8 sequences of a range in one loop: `toArrayFast`, proved equal to `toArray` (the rewrite)
 - Depends on: P18.1b (`[x]`). First do "The step's worktree" above.
 - Files: `Leangrep/RegexSyntax/Utf8.lean`, `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean`,
   `Leangrep/GrepRegex/NonMatching.lean`, `Tests/SyntaxUtf8.lean`,
