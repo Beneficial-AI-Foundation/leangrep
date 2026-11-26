@@ -4935,7 +4935,7 @@ In a block, `:= by sorry` stands for the proof the task is to write; a block tha
 ```
 LeangrepProofs.lean                               root: imports every module below (as Leangrep.lean does)
 LeangrepProofs/Basic.lean                         helpers shared by the proofs (P13.2)
-LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7
+LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7, P18.4a
 LeangrepProofs/Memchr.lean                        P13.9, P13.12, P13.28, P13.29
 LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
 LeangrepProofs/RegexAutomata/Util/Prefilter.lean  P13.13, P13.22 to P13.27
@@ -12712,7 +12712,7 @@ on the candidate remains the merge criterion.
   pass in the main checkout and `git status --porcelain` there is empty; the user has seen the
   table.
 
-### P18.4c `[ ]` P18.4a re-timed under A-35, and the merge (rules 3 to 6 as amended)
+### P18.4c `[x]` P18.4a re-timed under A-35, and the merge (rules 3 to 6 as amended)
 
 - Depends on: P18.1b (`[x]`: its null test passed), DECISIONS.md A-35. P18.4a's candidate is
   preserved at `69f7908` on the branch `p18.4` (binary `022f51a8cc1fd16a`); `main`'s binary is still

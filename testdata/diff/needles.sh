@@ -59,3 +59,36 @@ t -o --column -e needle1 -e needle2 edge.txt
 t -n -o -e needle1 -e needle2 big.txt
 t -c -e needle1 -e needle2 big.txt
 t --column -o -e needle2 -e needle1 big.txt
+
+# P18.4a: more than 64 needles that are the whole pattern. The skip table stops at 64 needles
+# (`Skip.new`), so such a set is searched by the rolling scan (`findAt`), as `meta`'s `Pre`; rg
+# searches it with Aho-Corasick (its Teddy stops at 64 too). No case above has more than 64
+# needles. The needles share no first byte: with a common prefix the literal optimizer keeps one
+# byte of it and the set is not the whole pattern. 70 needles a0x to g9x; the same with a needle
+# that is a prefix of others, first and then last (leftmost-first takes the first that matches);
+# 130 needles of four bytes; a match at the first and at the last byte, and across the 64 KiB
+# buffer.
+for l in a b c d e f g; do for d in 0 1 2 3 4 5 6 7 8 9; do printf '%s%sx\n' $l $d; done; done > "$dir/n70.txt"
+{ printf 'c4\n'; cat "$dir/n70.txt"; } > "$dir/n71first.txt"
+{ cat "$dir/n70.txt"; printf 'c4\n'; } > "$dir/n71last.txt"
+for l in a b c d e f g h i j k l m; do for d in 0 1 2 3 4 5 6 7 8 9; do printf '%s%syz\n' $l $d; done; done > "$dir/n130.txt"
+file many.txt "a0x at the start
+nothing here: a0, 0x, h0x
+-b7x- and g9x, then g9 and c4
+c4 alone, c4x and c4xd5x
+a0yz m9yz n0yz a0y B3YZ
+the end e5x"
+for flags in -n -c -o --column --count-matches; do
+  t $flags -F -f n70.txt many.txt
+  t $flags -F -f n71first.txt many.txt
+  t $flags -F -f n71last.txt many.txt
+  t $flags -F -f n130.txt many.txt
+done
+t -n -w -F -f n70.txt many.txt
+t -n -v -F -f n70.txt many.txt
+t -n -i -F -f n130.txt many.txt
+t -o -f n70.txt many.txt
+{ head -c 65530 /dev/zero | tr '\0' 'x'; printf 'd3x and k7yz\n'; printf 'tail a9x\n'; } > "$dir/manybig.txt"
+t -n -o -F -f n70.txt manybig.txt
+t -c -F -f n130.txt manybig.txt
+t --regex-size-limit 0 -c -F -f n70.txt many.txt

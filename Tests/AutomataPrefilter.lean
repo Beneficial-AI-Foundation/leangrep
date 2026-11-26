@@ -800,6 +800,41 @@ def prefilterContracts : TestM Unit := do
       check "automata-prefilter/contracts/memmem/two-way" (twBad == 0 && twN ≥ 10000) s!"{twBad} mismatches, {twN} comparisons"
     check s!"automata-prefilter/contracts/{ctor}/find_sound_skip" (skipBad == 0 && skipN ≥ 1000) s!"{skipBad} mismatches, {skipN} comparisons"
 
+/-- PLAN.md P18.4a (run first): `RabinKarp.verify`, whose comparison is the machine-word loop
+`verifyGo` since P18.4a, gives the answer of its body before P18.4a (`Nat.all` over checked reads,
+written out here), for every needle, every position and every `stop` up to the haystack's size.
+A `stop` past the haystack is not run: no caller passes one, and where the needle would cross the
+end both forms read `hay[i]!` out of bounds, a panic, which this driver counts as a failure.
+`verify_eq` (`LeangrepProofs`) covers those inputs: there `verify` still runs the old comparison. -/
+def verifyChecks : TestM Unit := do
+  let old (rk : RabinKarp) (id : Nat) (hay : ByteArray) (pos stop : Nat) : Bool :=
+    let pat := rk.patterns[id]!
+    pos + pat.size ≤ stop && pat.size.all fun j _ => hay[pos + j]! == pat[j]!
+  let needles : Array ByteArray := #[b "a", b "ab", b "aba", b "ba", b "b\x00", b "\x00", b "abab", b "xabay"]
+  let some rk := RabinKarp.new needles | fail "automata-prefilter/verify/new" "no searcher"; return
+  let mut comps := 0
+  let mut yes := 0
+  let mut atEnd := 0
+  let mut diffs := 0
+  for hay in [b "", b "a", b "ab", b "aba", b "abab", b "ababa", b "b", b "\x00", b "b\x00", b "ab\x00\x00a",
+      b "xabay", b "aab", b "abaababab"] do
+    for id in [0:needles.size] do
+      for pos in [0:hay.size + 3] do
+        for stop in [0:hay.size + 1] do
+          let fast := rk.verify id hay pos stop
+          comps := comps + 1
+          if fast then yes := yes + 1
+          if fast && pos + needles[id]!.size == hay.size then atEnd := atEnd + 1
+          if fast != old rk id hay pos stop then
+            diffs := diffs + 1
+            if diffs ≤ 10 then
+              fail "automata-prefilter/verify" s!"needle {id} on {hay.data} at {pos}, stop {stop}: {fast}"
+  IO.println s!"  [verify] {comps} comparisons ({yes} true, {atEnd} of them with the needle ending at the haystack's end)"
+  checkEq "automata-prefilter/verify/differences" diffs 0
+  check s!"automata-prefilter/verify/covers comparisons: {comps}, at least 3000" (comps ≥ 3000)
+  check s!"automata-prefilter/verify/covers true: {yes}, at least 100" (yes ≥ 100)
+  check s!"automata-prefilter/verify/covers the haystack's end: {atEnd}, at least 15" (atEnd ≥ 15)
+
 def run : TestM Unit := do
   choices
   rabinKarp
@@ -812,5 +847,6 @@ def run : TestM Unit := do
   sizeLimits
   compare
   prefilterContracts
+  verifyChecks
 
 end Tests.AutomataPrefilter
