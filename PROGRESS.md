@@ -17186,3 +17186,6 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
 - **Geometric means after the step** (after ÷ rg): 3.28x on the 54 cases, 2.98x on the first 47 (the base, `main` after P18.4: 3.37x and 3.07x in session 238); after ÷ before 0.967 and 0.962.
 - Stubs: none. Performance notes: one line added ("Phase 18, after P18.5").
 - Next (PLAN.md): P18.6 (Aho-Corasick; not planned yet). The merge of `p18.5` into `main` follows the coordinator's reply.
+- **After the merge (in the main checkout).** `git merge --no-ff p18.5` (no conflict) made the merge commit `85758d3` on `main` (`main` was still `6e7ff0c`). The four commands there, fresh: `lake build` "Build completed successfully (442 jobs)"; `lake test` 74 summary lines, 732,455 passed, 0 failed, 25,968 skipped
+  (summed from the lines as printed); `scripts/difftest.sh` `difftest-selftest: 26 passed, 0 failed` and `difftest: 2865 passed, 0 failed`; `scripts/lint.sh` `lint: ok`. `sha256sum .lake/build/bin/leangrep` after `lake build` and again after the other three:
+  `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`, B of the schedule above. `git status --porcelain` lists only the user's untracked `bench.txt` and `bench-ctl.txt`. Not pushed; the worktree and the branch `p18.5` stay.
