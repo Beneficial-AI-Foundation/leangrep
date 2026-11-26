@@ -242,6 +242,69 @@ def smallMethods : TestM Unit := do
   checkEq "add_set" ((ByteClassSet.empty.addSet (((ByteSet.empty.add 3).add 4).add 9)).byteClasses.toDebug)
     (setRanges [(3, 4), (9, 9)]).byteClasses.toDebug
 
+/-- PLAN.md P18.5b (run first): the statements of `LeangrepProofs/RegexAutomata/Util/Alphabet.lean`, in
+the form they are printed in. `ByteSet` is four machine words since P18.5b; until then it was one
+`Nat` of 256 bits, which `toNat` gives. Each operation is compared with the operation it was on that
+number, written out here: `add` (`|||` with `1 <<< b`), `remove` (minus `1 <<< b` when the bit is
+set), `contains` (`testBit`), `isEmpty` (`== 0`), and `ofNat`, `==` and the bound on `toNat`. -/
+def byteSetWords : TestM Unit := do
+  let mut g : Rng := ⟨185⟩
+  let mut ops := 0
+  let mut bad := 0
+  let mut first := ""
+  let mut seenWords : Array Bool := Array.replicate 4 false
+  let mut sets : Array ByteSet := #[ByteSet.empty]
+  for _ in [0:400] do
+    let (len, g1) := g.below 40; g := g1
+    let (lo, g1) := g.below 256; g := g1
+    let (width, g1) := g.below 256; g := g1
+    let mut set := ByteSet.empty
+    let mut n : Nat := 0
+    for _ in [0:len] do
+      let (op, g1) := g.below 3; g := g1
+      let (d, g1) := g.below (width + 1); g := g1
+      let b := ((lo + d) % 256).toUInt8
+      let (set', n') :=
+        if op == 0 then (set.remove b, if n.testBit b.toNat then n - (1 <<< b.toNat) else n)
+        else (set.add b, n ||| (1 <<< b.toNat))
+      ops := ops + 1
+      seenWords := seenWords.set! (b.toNat / 64) true
+      let ok := set'.toNat == n' && set'.toNat < 2 ^ 256 && set'.isEmpty == (n' == 0)
+        && (List.range 256).all (fun c => set'.contains c.toUInt8 == n'.testBit c)
+        && ByteSet.ofNat set'.toNat == set'
+      if !ok then
+        bad := bad + 1
+        if first == "" then first := s!"op {op} byte {b} on {n}: toNat {set'.toNat}, expected {n'}"
+      set := set'
+      n := n'
+    sets := sets.push set
+  IO.println s!"  [P18.5b] ByteSet in words against the Nat it was: {ops} operations, {bad} differences"
+  check "byteset words: every operation is the Nat one" (bad == 0) first
+  check s!"byteset words: at least 5000 operations ({ops})" (ops ≥ 5000)
+  check "byteset words: every word was written" (seenWords.all id) s!"{seenWords}"
+  checkEq "byteset words: empty is 0" ByteSet.empty.toNat 0
+  -- `ofNat` keeps the bits below 256 (`toNat_ofNat`), also of a number that has higher ones.
+  let mut ofBad := 0
+  for i in [0:300] do
+    let (a, g1) := g.next; g := g1
+    let (b, g1) := g.next; g := g1
+    let (c, g1) := g.next; g := g1
+    let (d, g1) := g.next; g := g1
+    let (e, g1) := g.next; g := g1
+    let n := a.toNat ||| (b.toNat <<< 64) ||| (c.toNat <<< 128) ||| (d.toNat <<< 192) |||
+      (if i % 3 == 0 then e.toNat <<< 256 else 0)
+    if (ByteSet.ofNat n).toNat != n % 2 ^ 256 then ofBad := ofBad + 1
+  checkEq "byteset words: (ofNat n).toNat = n % 2^256, 300 numbers" ofBad 0
+  -- `==` is equality of the numbers (`toNat_inj`): every pair of the sets built above.
+  let mut eqBad := 0
+  let mut eqTrue := 0
+  for a in sets do
+    for b in sets do
+      if (a == b) != (a.toNat == b.toNat) then eqBad := eqBad + 1
+      if a == b then eqTrue := eqTrue + 1
+  checkEq s!"byteset words: == is == of toNat, {sets.size * sets.size} pairs" eqBad 0
+  check s!"byteset words: equal pairs seen ({eqTrue})" (eqTrue ≥ sets.size)
+
 def run : TestM Unit := do
   byteClassesTest
   fullByteClasses
@@ -250,6 +313,7 @@ def run : TestM Unit := do
   elementsEmpty
   representatives
   byteSetModel
+  byteSetWords
   byteSetWire
   byteClassesWire
   debugForms

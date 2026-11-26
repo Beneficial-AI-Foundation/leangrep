@@ -17,9 +17,12 @@ Deliberate differences from Rust:
   `ByteSet.iterRanges`). `representatives` takes its range as Rust's iterator stores it: the
   first byte and the byte after the last, if any (`..` is `(0, none)`, `a..=b` is
   `(a, some (b + 1))`, `(Excluded(255), Unbounded)` is `(256, none)`).
-- `ByteSet` is one `Nat` of 256 bits instead of two `u128`s; bit `b` is byte `b`, so the low
-  bucket is the low 128 bits. `fromBytes` keeps Rust's quirk (D-024): it reads both buckets
-  from the same offset, so the high half of the set read back equals its low half.
+- `ByteSet` is four `UInt64` words instead of two `u128`s (Lean has no `u128`): bit `b % 64` of
+  word `b / 64` is byte `b`, so Rust's low bucket is `w0` and `w1`. Until P18.5b it was one `Nat`
+  of 256 bits, a big number at run time. `toNat` is that number, and each operation is proved to
+  be the operation it was on it (`LeangrepProofs/RegexAutomata/Util/Alphabet.lean`). `remove`
+  clears the bit without testing it first. `fromBytes` keeps Rust's quirk (D-024): it reads both
+  buckets from the same offset, so the high half of the set read back equals its low half.
 - `fromBytes` and `writeTo` take a buffer and an offset (`Util/Wire.lean`). `ByteSet.writeTo`
   writes little-endian only (D-024), so it has no `Endian` parameter.
 - `is_word_byte` is regex-syntax's `isWordByte`; `DebugByte` is `debugByte` (`Util/Search.lean`).
@@ -166,21 +169,45 @@ def toDebug (self : ByteClasses) : String :=
 
 end ByteClasses
 
-/-- A set of bytes: bit `b` of `bits` is byte `b`. -/
+/-- A set of bytes in four machine words: bit `b % 64` of word `b / 64` is byte `b`. -/
 structure ByteSet where
-  bits : Nat := 0
+  w0 : UInt64 := 0
+  w1 : UInt64 := 0
+  w2 : UInt64 := 0
+  w3 : UInt64 := 0
   deriving BEq, Repr, Inhabited
 
 namespace ByteSet
 
 def empty : ByteSet := {}
 
-def add (self : ByteSet) (byte : UInt8) : ByteSet := ⟨self.bits ||| (1 <<< byte.toNat)⟩
+/-- The set as one number of 256 bits, bit `b` being byte `b`: the representation until P18.5b,
+and the one the theorems about this type are stated in. `writeTo` reads it. -/
+def toNat (self : ByteSet) : Nat :=
+  self.w0.toNat ||| (self.w1.toNat <<< 64) ||| (self.w2.toNat <<< 128) ||| (self.w3.toNat <<< 192)
 
-def contains (self : ByteSet) (byte : UInt8) : Bool := self.bits.testBit byte.toNat
+/-- The set whose members are the bits of `n` below 256. `fromBytes` builds its result with it. -/
+def ofNat (n : Nat) : ByteSet :=
+  ⟨n.toUInt64, (n >>> 64).toUInt64, (n >>> 128).toUInt64, (n >>> 192).toUInt64⟩
+
+def add (self : ByteSet) (byte : UInt8) : ByteSet :=
+  let m : UInt64 := 1 <<< (byte &&& 63).toUInt64
+  if byte < 64 then { self with w0 := self.w0 ||| m }
+  else if byte < 128 then { self with w1 := self.w1 ||| m }
+  else if byte < 192 then { self with w2 := self.w2 ||| m }
+  else { self with w3 := self.w3 ||| m }
+
+def contains (self : ByteSet) (byte : UInt8) : Bool :=
+  let w := if byte < 64 then self.w0 else if byte < 128 then self.w1
+    else if byte < 192 then self.w2 else self.w3
+  (w >>> (byte &&& 63).toUInt64) &&& 1 != 0
 
 def remove (self : ByteSet) (byte : UInt8) : ByteSet :=
-  if self.contains byte then ⟨self.bits - (1 <<< byte.toNat)⟩ else self
+  let m : UInt64 := ~~~((1 : UInt64) <<< (byte &&& 63).toUInt64)
+  if byte < 64 then { self with w0 := self.w0 &&& m }
+  else if byte < 128 then { self with w1 := self.w1 &&& m }
+  else if byte < 192 then { self with w2 := self.w2 &&& m }
+  else { self with w3 := self.w3 &&& m }
 
 def containsRange (self : ByteSet) (start end_ : UInt8) : Bool :=
   (List.range' start.toNat (end_.toNat + 1 - start.toNat)).all (self.contains ·.toUInt8)
@@ -205,14 +232,14 @@ def iterRanges (self : ByteSet) : Array (UInt8 × UInt8) := Id.run do
   return out
 
 @[inline]
-def isEmpty (self : ByteSet) : Bool := self.bits == 0
+def isEmpty (self : ByteSet) : Bool := (self.w0 ||| self.w1 ||| self.w2 ||| self.w3) == 0
 
 /-- `from_bytes`. Reads both buckets at `off`, as Rust does (D-024). -/
 def fromBytes (slice : ByteArray) (off : Nat) : Except DeserializeError (ByteSet × Nat) := do
   checkSliceLen slice off 32 "byte set"
   let (low, nr1) ← tryReadU128 slice off "byte set low bucket"
   let (high, nr2) ← tryReadU128 slice off "byte set high bucket"
-  return (⟨low ||| (high <<< 128)⟩, nr1 + nr2)
+  return (ofNat (low ||| (high <<< 128)), nr1 + nr2)
 
 def writeToLen (_ : ByteSet) : Nat := 32
 
@@ -221,8 +248,8 @@ def writeTo (self : ByteSet) (dst : ByteArray) (off : Nat) :
     Except SerializeError (ByteArray × Nat) :=
   if dst.size - off < self.writeToLen then .error (.bufferTooSmall "byte set")
   else
-    let dst := writeU128 (self.bits % (1 <<< 128)) dst off
-    .ok (writeU128 (self.bits >>> 128) dst (off + 16), 32)
+    let dst := writeU128 (self.toNat % (1 <<< 128)) dst off
+    .ok (writeU128 (self.toNat >>> 128) dst (off + 16), 32)
 
 end ByteSet
 
