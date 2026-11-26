@@ -14,6 +14,12 @@ Deliberate differences from Rust:
   total (PLAN.md P13.41, so that they can be proved about): every recursive call of `next` is on a
   range stack that weighs less (`stackWeight`), and `toArray` recurses on the stack `next` returns.
 - `Debug` is `ToString`, with the same text (`[C2-DF][80-BF]`).
+- `toArrayFast` (P18.5a) is what the compiler and grep-regex call: `toArray` as one loop over the
+  range stack, with no iterator value, no `Option` and no list between two steps. Its tests are
+  those of `next` written out (`lengthBoundary`, `contSplit`), and a leaf's sequence is built from
+  the two ends directly (`ScalarRange.encodeRange`). It returns the array `toArray` returns
+  (`toArrayFast_eq`, `LeangrepProofs/RegexSyntax/Utf8.lean`); `next` and `toArray` stay as the
+  port of Rust's iterator, and the theorems of P13.42 to P13.44 are about them.
 -/
 namespace Leangrep.RegexSyntax.Utf8
 
@@ -506,6 +512,157 @@ where
     | none => acc
   termination_by stackWeight it.rangeStack
   decreasing_by exact next_weight_lt it s it' _h
+
+end Utf8Sequences
+
+/-! ### `toArray` as one loop (P18.5a) -/
+
+/-- The first loop of `next` written out: the largest scalar value of an encoded length that `r`
+crosses, if there is one (`maxScalarValue` of 1, 2 or 3 bytes, tried in that order). -/
+@[inline] def lengthBoundary (r : ScalarRange) : Option UInt32 :=
+  if r.start ≤ 0x7F && 0x7F < r.end then some 0x7F
+  else if r.start ≤ 0x7FF && 0x7FF < r.end then some 0x7FF
+  else if r.start ≤ 0xFFFF && 0xFFFF < r.end then some 0xFFFF
+  else none
+
+/-- One round of `splitContinuation`, for the mask `m` of `i` continuation bytes
+(`2 ^ (6 * i) - 1`). -/
+@[inline] def contRound (r : ScalarRange) (m : UInt32) : Option (ScalarRange × ScalarRange) :=
+  if (r.start &&& ~~~m) != (r.end &&& ~~~m) then
+    if (r.start &&& m) != 0 then
+      some (⟨(r.start ||| m) + 1, r.end⟩, { r with «end» := r.start ||| m })
+    else if (r.end &&& m) != m then
+      some (⟨r.end &&& ~~~m, r.end⟩, { r with «end» := (r.end &&& ~~~m) - 1 })
+    else none
+  else none
+
+/-- `splitContinuation` written out: its three rounds, with their masks as constants. -/
+@[inline] def contSplit (r : ScalarRange) : Option (ScalarRange × ScalarRange) :=
+  match contRound r 0x3F with
+  | some x => some x
+  | none =>
+    match contRound r 0xFFF with
+    | some x => some x
+    | none => contRound r 0x3FFFF
+
+/-- The encodings of the two ends of `r`, paired byte by byte: `fromEncodedRange` of `r.encode`
+without the two lists. The bytes are those of core's `String.utf8EncodeCharFast`. Ends that are
+not two scalar values of one encoded length of 2 to 4 bytes (`next` never yields such a range)
+take the expression of `next`, so the function is that expression on every input
+(`encodeRange_eq`, `LeangrepProofs`). -/
+def ScalarRange.encodeRange (r : ScalarRange) : Utf8Sequence :=
+  let s := r.start
+  let e := r.end
+  if 0x7F < s && s ≤ 0x7FF && 0x7F < e && e ≤ 0x7FF then
+    .two ⟨(s >>> 6).toUInt8 &&& 0x1f ||| 0xc0, (e >>> 6).toUInt8 &&& 0x1f ||| 0xc0⟩
+      ⟨s.toUInt8 &&& 0x3f ||| 0x80, e.toUInt8 &&& 0x3f ||| 0x80⟩
+  else if 0x7FF < s && s ≤ 0xFFFF && 0x7FF < e && e ≤ 0xFFFF
+      && (s < 0xD800 || 0xDFFF < s) && (e < 0xD800 || 0xDFFF < e) then
+    .three ⟨(s >>> 12).toUInt8 &&& 0x0f ||| 0xe0, (e >>> 12).toUInt8 &&& 0x0f ||| 0xe0⟩
+      ⟨(s >>> 6).toUInt8 &&& 0x3f ||| 0x80, (e >>> 6).toUInt8 &&& 0x3f ||| 0x80⟩
+      ⟨s.toUInt8 &&& 0x3f ||| 0x80, e.toUInt8 &&& 0x3f ||| 0x80⟩
+  else if 0xFFFF < s && s ≤ 0x10FFFF && 0xFFFF < e && e ≤ 0x10FFFF then
+    .four ⟨(s >>> 18).toUInt8 &&& 0x07 ||| 0xf0, (e >>> 18).toUInt8 &&& 0x07 ||| 0xf0⟩
+      ⟨(s >>> 12).toUInt8 &&& 0x3f ||| 0x80, (e >>> 12).toUInt8 &&& 0x3f ||| 0x80⟩
+      ⟨(s >>> 6).toUInt8 &&& 0x3f ||| 0x80, (e >>> 6).toUInt8 &&& 0x3f ||| 0x80⟩
+      ⟨s.toUInt8 &&& 0x3f ||| 0x80, e.toUInt8 &&& 0x3f ||| 0x80⟩
+  else
+    let (start, «end») := r.encode
+    Utf8Sequence.fromEncodedRange start «end»
+
+/-- `r.split`, when its test holds (for the termination proof below). -/
+private theorem split_of_cross (r : ScalarRange) (h : (r.start < 0xE000 && r.end > 0xD7FF) = true) :
+    r.split = some (⟨r.start, 0xD7FF⟩, ⟨0xE000, r.end⟩) := by
+  simp [ScalarRange.split, h]
+
+private theorem split_of_not_cross (r : ScalarRange)
+    (h : ¬ (r.start < 0xE000 && r.end > 0xD7FF) = true) : r.split = none := by
+  simp [ScalarRange.split, h]
+
+/-- `lengthBoundary` is the first loop of `next`. -/
+private theorem find_lengthBoundary (r : ScalarRange) :
+    ((List.range' 1 (MAX_UTF8_BYTES - 1)).find? (fun i =>
+      let max := maxScalarValue i
+      r.start ≤ max && max < r.end)).map maxScalarValue = lengthBoundary r := by
+  have hl : List.range' 1 (MAX_UTF8_BYTES - 1) = [1, 2, 3] := by decide
+  rw [hl]
+  unfold lengthBoundary
+  simp only [List.find?_cons, List.find?_nil, maxScalarValue]
+  split <;> rename_i h1
+  · simp [h1, maxScalarValue]
+  · split <;> rename_i h2
+    · simp [h1, h2, maxScalarValue]
+    · split <;> rename_i h3
+      · simp [h1, h2, h3, maxScalarValue]
+      · simp [h1, h2, h3]
+
+/-- `contSplit` is `splitContinuation`. -/
+private theorem contSplit_eq (r : ScalarRange) : contSplit r = Utf8Sequences.splitContinuation r := by
+  have hf : Utf8Sequences.splitContinuation r =
+      (List.range' 1 (MAX_UTF8_BYTES - 1)).findSome? fun i =>
+        contRound r (((1 : UInt32) <<< (6 * i).toUInt32) - 1) := rfl
+  have hl : List.range' 1 (MAX_UTF8_BYTES - 1) = [1, 2, 3] := by decide
+  have m1 : ((1 : UInt32) <<< (6 * 1).toUInt32) - 1 = 0x3F := by decide
+  have m2 : ((1 : UInt32) <<< (6 * 2).toUInt32) - 1 = 0xFFF := by decide
+  have m3 : ((1 : UInt32) <<< (6 * 3).toUInt32) - 1 = 0x3FFFF := by decide
+  rw [hf, hl]
+  simp only [List.findSome?_cons, List.findSome?_nil, m1, m2, m3]
+  unfold contSplit
+  cases contRound r 0x3F <;> cases contRound r 0xFFF <;> cases contRound r 0x3FFFF <;> rfl
+
+namespace Utf8Sequences
+
+private theorem back_of_pos (st : Array ScalarRange) (h : 0 < st.size) :
+    st.back? = some st[st.size - 1] := by
+  simp [Array.back?]
+
+/-- `toArray` as one loop over the range stack: the steps of `next`, in the same order, each
+followed by the next one directly. Every recursive call is on a stack that weighs less
+(`stackWeight`), by the lemmas `next` uses. -/
+def toArrayFast (self : Utf8Sequences) : Array Utf8Sequence :=
+  go self.rangeStack #[]
+where
+  go (st : Array ScalarRange) (acc : Array Utf8Sequence) : Array Utf8Sequence :=
+    if h : 0 < st.size then
+      let r := st[st.size - 1]
+      if hs : (r.start < 0xE000 && r.end > 0xD7FF) = true then
+        go ((st.pop.push ⟨0xE000, r.end⟩).push ⟨r.start, 0xD7FF⟩) acc
+      else if hv : r.isValid = false then go st.pop acc
+      else
+        match hl : lengthBoundary r with
+        | some max => go ((st.pop.push ⟨max + 1, r.end⟩).push ⟨r.start, max⟩) acc
+        | none =>
+          if r.end ≤ 0x7F then go st.pop (acc.push (.one ⟨r.start.toUInt8, r.end.toUInt8⟩))
+          else
+            match hc : contSplit r with
+            | some (pushed, narrowed) => go ((st.pop.push pushed).push narrowed) acc
+            | none => go st.pop (acc.push r.encodeRange)
+    else acc
+  termination_by stackWeight st
+  decreasing_by
+    all_goals have hb := back_of_pos st h
+    · exact stackWeight_lt_two st st[st.size - 1] _ _ hb (by
+        have := weight_split st[st.size - 1] _ _ (split_of_cross _ hs); omega)
+    · exact stackWeight_lt_pop _ _ hb
+    · have hf := find_lengthBoundary st[st.size - 1]
+      rw [hl] at hf
+      match hfi : (List.range' 1 (MAX_UTF8_BYTES - 1)).find? (fun i =>
+          let max := maxScalarValue i
+          st[st.size - 1].start ≤ max && max < st[st.size - 1].end) with
+      | none => rw [hfi] at hf; simp at hf
+      | some i =>
+        rw [hfi] at hf
+        simp only [Option.map_some, Option.some.injEq] at hf
+        subst hf
+        exact stackWeight_lt_two _ _ _ _ hb
+          (weight_lengthSplit _ i (by simpa using hv) (split_of_not_cross _ hs) hfi)
+    · exact stackWeight_lt_pop _ _ hb
+    · have hf := find_lengthBoundary st[st.size - 1]
+      rw [hl] at hf
+      exact stackWeight_lt_two _ _ pushed narrowed hb
+        (weight_continuation _ pushed narrowed (by simpa using hv) (split_of_not_cross _ hs)
+          (by simpa using hf) (by rw [← contSplit_eq]; exact hc))
+    · exact stackWeight_lt_pop _ _ hb
 
 end Utf8Sequences
 

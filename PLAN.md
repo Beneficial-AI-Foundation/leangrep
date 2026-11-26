@@ -4939,6 +4939,7 @@ LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7, P18.4a
 LeangrepProofs/Memchr.lean                        P13.9, P13.12, P13.28, P13.29
 LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
 LeangrepProofs/RegexAutomata/Util/Prefilter.lean  P13.13, P13.22 to P13.27
+LeangrepProofs/RegexAutomata/Util/Alphabet.lean   P18.5b
 LeangrepProofs/RegexAutomata/Meta/Strategy.lean   P13.14, P13.30, P13.31
 LeangrepProofs/RegexAutomata/Hybrid/Search.lean   P13.32
 LeangrepProofs/Globset/Glob.lean                  P13.17 to P13.19, P13.45 to P13.49
@@ -4947,7 +4948,7 @@ LeangrepProofs/Ignore/Gitignore.lean              P13.15 (done, session 203)
 LeangrepProofs/Ignore/Dir.lean                    P13.15 (done, session 203)
 LeangrepProofs/BitMask.lean                       P13.16 (was the one place of `bv_decide`), P13.21 (removed it, session 194)
 LeangrepProofs/RegexSyntax/Hir/Interval.lean      P13.16 (negate, single-range lemmas), P13.33 to P13.40
-LeangrepProofs/RegexSyntax/Utf8.lean              P13.42 to P13.44 (P13.41 changes the port only)
+LeangrepProofs/RegexSyntax/Utf8.lean              P13.42 to P13.44 (P13.41 changes the port only), P18.5a
 LeangrepProofs/Core/Search.lean                   P18.2b
 LeangrepProofs/Printer/Util.lean                  P18.2d
 ```
@@ -13032,7 +13033,7 @@ dropped too, no new worktree is made: run the block's first line alone, with the
 worktree's path, write the same two records there, and take P18.5c, whose step 2 sends a step with
 no retained task to "not merged".
 
-### P18.5a `[ ]` The UTF-8 sequences of a range in one loop: `toArrayFast`, proved equal to `toArray` (the rewrite)
+### P18.5a `[x]` The UTF-8 sequences of a range in one loop: `toArrayFast`, proved equal to `toArray` (the rewrite)
 - Depends on: P18.1b (`[x]`). First do "The step's worktree" above.
 - Files: `Leangrep/RegexSyntax/Utf8.lean`, `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean`,
   `Leangrep/GrepRegex/NonMatching.lean`, `Tests/SyntaxUtf8.lean`,
@@ -13702,7 +13703,7 @@ no retained task to "not merged".
   other two "a class's sequences come from `Utf8Sequences.toArrayFast` (P18.5a)". PLAN.md "The
   library" (Phase 13): the line of `LeangrepProofs/RegexSyntax/Utf8.lean` gains `, P18.5a`.
 
-### P18.5b `[ ]` `ByteSet` in four machine words, each operation proved to be the one it was on the number (the rewrite)
+### P18.5b `[x]` `ByteSet` in four machine words, each operation proved to be the one it was on the number (the rewrite)
 - Depends on: P18.5a, `[x]` or dropped by rule 4 (in the active worktree's PLAN.md). The text
   applies to either tree; the counts and hashes below are those on the tree with P18.5a.
 - Files: `Leangrep/RegexAutomata/Util/Alphabet.lean`, `Tests/AutomataAlphabet.lean`,
@@ -14484,7 +14485,7 @@ no retained task to "not merged".
   line `LeangrepProofs/RegexAutomata/Util/Alphabet.lean   P18.5b` after the line of
   `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`.
 
-### P18.5c `[ ]` The step's table, and the merge (rules 5 and 6)
+### P18.5c `[x]` The step's table, and the merge (rules 5 and 6)
 - Depends on: P18.5a and P18.5b, each `[x]` or dropped by rule 4 (in the worktree's PLAN.md).
 - Step 1. If `main` has moved since the step was cut (`git log --oneline -1 main` in the main
   checkout is not the commit `.lake/p18.5/base` was built from) and its binary has changed

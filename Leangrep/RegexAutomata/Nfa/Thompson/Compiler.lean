@@ -38,6 +38,8 @@ Deliberate differences from Rust:
   the `Compiler` (`Map.lean`); a cleared map and a new one hold no entries alike.
 - Not ported: the `debug!` log lines, and the `Utf8Compiler`'s `assert!`s (each sequence sorts
   after the last, which `Utf8Sequences` over sorted class ranges guarantees).
+- Both class compilers read a range's sequences from `Utf8Sequences.toArrayFast` (P18.5a), which
+  is `toArray` (`toArrayFast_eq`, `LeangrepProofs/RegexSyntax/Utf8.lean`).
 -/
 namespace Leangrep.RegexAutomata.Nfa.Thompson
 open RegexSyntax (Hir Parser)
@@ -280,7 +282,7 @@ def cUnicodeClassReverseWithSuffix (cls : ClassUnicode) : BuilderM ThompsonRef :
   let union ← Builder.addUnion #[]
   let altEnd ← Builder.addEmpty
   for urng in cls.ranges do
-    for seq in (Utf8Sequences.new urng.start urng.end).toArray do
+    for seq in (Utf8Sequences.new urng.start urng.end).toArrayFast do
       let mut endId := altEnd
       for brng in seq.asSlice do
         let key : Utf8SuffixKey := { «from» := endId, start := brng.start, «end» := brng.end }
@@ -309,7 +311,7 @@ def cUnicodeClass (cls : ClassUnicode) : BuilderM ThompsonRef := do
   else
     let mut utf8c ← Utf8Compiler.new
     for rng in cls.ranges do
-      for seq in (Utf8Sequences.new rng.start rng.end).toArray do
+      for seq in (Utf8Sequences.new rng.start rng.end).toArrayFast do
         utf8c ← utf8c.add seq.asSlice
     utf8c.finish
 
