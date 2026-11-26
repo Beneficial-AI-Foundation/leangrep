@@ -401,6 +401,10 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
   regex engine uses (`util/prefilter/aho_corasick.rs`, `Pre::from_alternation_literals`), as the last
   step of PLAN.md Phase 18 (P18.6), which the user plans before it is implemented. Until that step
   is merged everything above stands: the automata and `from_alternation_literals` are skipped.
+- **Planned in session 242 (A-37, PLAN.md P18.6).** Which automata: the noncontiguous NFA and the
+  DFA, leftmost-first and unanchored; not the contiguous NFA (Q-40, PR-27). Where: `Choice.new`
+  above 64 needles (P18.6h) and `Pre::from_alternation_literals` (P18.6i). Those two tasks write
+  the amendments here when their gates hold; until the step is merged everything above stands.
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 
@@ -1985,6 +1989,65 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
       has moved while the step was built (merge `main` into the branch first, then compare that pair: "Paired timing").
     - **P18.4c and P18.3b were still `[ ]` when the step was planned**; `main` was `a8f10be`, binary `43538b2d89d10579`.
     - Statuses: PR-26 "proposed". Open questions: Q-19, Q-30, Q-31, Q-32, Q-34, Q-38 and Q-39; numbering continues from Q-40.
+- **A-37 (PLAN.md P18.6; session 242, a planning session).** The user asked: "I want you to read CLAUDE.md, DECISIONS.md, PROGRESS.md and PLAN.md.
+  This is a planning session only. I want you to help me plan the P18.6 task properly, so that a weaker agent can pick up the task easily to start
+  the implementation." It is the session that A-29's answer 11 announced for the step, the last of the phase. PLAN.md P18.6 now holds ten tasks
+  (P18.6a to P18.6j): the port, the switches and their tests in exact text, the proofs as fixed statements with the route to each, and PROGRESS.md
+  session 242 has what was built and measured to write them. Nothing under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/` or
+  `c/` changed; of the documents, PLAN.md, PROGRESS.md, this file and one reference in CLAUDE.md.
+  - **My readings, not the user's words.**
+    - **Which automata, and where** (A-29 left both to this plan). Ported: the noncontiguous NFA, from which the crate builds every automaton,
+      and the DFA. Not ported: the contiguous NFA. Used in the two places rg uses Aho-Corasick: `Choice.new` above 64 needles (rg's Teddy
+      refuses them; the port's skip scan does too) and `Pre::from_alternation_literals` from 3,000 literals. Up to 500 needles the search is
+      the DFA's, as in rg; above them it is the noncontiguous NFA's where rg's is the contiguous NFA's. I measured before choosing: the two
+      automata gain on all four targets by a wide margin (PLAN.md P18.6, "The step's table"), and a DFA for the 10,000 words, which no
+      automaton can beat on the search, bounds what a contiguous NFA could still save at about 70 ms of one case (finding 3). So the third
+      automaton is a proposal (PR-27 item 1) and a question (Q-40), not a task; it can be added later without touching a theorem.
+    - **Unanchored automata only.** rg asks for `StartKind::Both`. No search of ripgrep asks a `Pre` for an anchored match, so the port
+      builds unanchored automata and answers `Choice.prefix` with the packed Rabin-Karp's `matchAt`, which is proved (P13.4) and whose
+      searcher the new constructor keeps. Also in Q-40.
+    - **Leftmost-first only, and only what regex-automata calls.** The other match kinds, the overlapping and stream searches, the crate's
+      own prefilters and `ascii_case_insensitive` are not ported: regex-automata uses none of them. globset's prefix and suffix strategies stay
+      on `prefixIds` and `suffixIds` (P12.10b).
+    - **`one_words_1k` is not a target**, though the brief lists it: its 1,009 literals are neither exact prefixes (more than 250) nor 3,000,
+      in rg as in the port, so neither entry reaches it.
+    - **Four differences from Rust's structure, each for the proofs** (CLAUDE.md rule 5; the module headers have them). A state's transitions
+      and matches are arrays, where Rust threads linked lists through two shared vectors: a list inside an array has no structural recursion.
+      The breadth-first fill of the failure transitions takes the queue a level at a time with a bound on the levels: the queue with a head
+      index, which I built first, needs a counting argument to show its bound is never reached. `Compiler::compile` is three definitions
+      (`NFA.trie`, `NFA.unshuffled`, `NFA.new`), so that a theorem and a test can name the automaton between the phases. IDs are `Nat`, so no
+      build can fail with an overflow, and `Remapper` inverts its permutation in one pass where Rust follows each cycle with a `loop`.
+    - **Rule 1 has three obligations in this step, and the third has no "new equals old".** The automaton's search is proved leftmost-first
+      (`find_spec`). The prefilter above 64 needles is proved equal to the rolling scan it replaces (`find_eq_findAt`,
+      `Choice.find_ahoCorasick_eq_rabinKarp`). The strategy from 3,000 literals replaces `Core`, and that the regex engine's match of an
+      alternation of literals is the leftmost-first literal needs the NFA semantics that A-29 answer 2 left out of the round; PR-20 candidate 3,
+      accepted with the round, says that link "stays tested". The plan proves what the new strategy returns and tests the link (a suite check of
+      the `Pre` against `Core`, 33 differential cases). Q-41 asks whether that is the rule as the user means it.
+    - **The theorems assume a needle and no empty needle** (`0 < pats.size`, `∀ i, 0 < pats[i]!.size`), which both entries guarantee before
+      they build (`Choice.new`'s guard; `RabinKarp.new` inside `ahoCorasickNew`). The port handles an empty needle as Rust does, and the crate's
+      tests with empty needles pass; the theorem does not cover it.
+    - **The proof is split at a specification of the automaton, and this session proved the upper half.** `Sem` says what the search needs of
+      an automaton; `tryFindFwd_spec` (the search of any automaton with `Sem` is `IsLeftmostFirst`) compiled here and is P18.6b as printed.
+      `Sem` for the two automata is five tasks (P18.6c to P18.6g), whose statements are fixed, typechecked and run (891,024 checks), and on
+      top of which the assembled theorems compile; their proofs are not written. That is Phase 13's way of planning a proof (statements, a
+      run-first check, the route), not P18.5's (the whole proof printed): the builder's proofs are several sessions of work.
+    - **The switches come after the proofs**, so the gates come last. `Choice.find_exact` gains a case with the new constructor, and Phase 13
+      rule 6 does not let it wait for its proof. The order is P13.6 to P13.8's, which the brief named. What stands against a failed gate after
+      the proof work is this session's schedule on the text of both switches.
+    - **A task that changes no binary has no schedule.** P18.6a to P18.6g add modules that `Leangrep.lean` does not import until P18.6h, and
+      proofs. Checked: with them the binary's sha256 is `main`'s. Rule 3 compares a candidate with the binary before it and rule 4 asks no gain
+      of preparation, so the gate of those seven tasks is that equality.
+    - **A stage structure may gain a field; a printed theorem may not change.** `TransWF`, `TrieWF` and `FailWF` are the proof tasks' tools:
+      if a proof needs one more fact of the automaton, it is added where the structure is established. Phase 13 rule 1 holds for the theorems
+      the "done when" lines name and for the definitions their statements mention.
+    - **The step is not merged with an unfinished proof**, whatever its table says (P18.6j, step 3): rule 1. Otherwise the closing task
+      merges by rule 5 without asking again, as P18.2e to P18.5c do (A-30).
+    - **If P18.6h's gate fails, the session stops and reports**, because P18.6i's text needs P18.6h's constructor; I did not write a second
+      form of P18.6i for a case the measurements make unlikely.
+    - **D-026 closes with P18.6i**, and D-013's amendments are written by P18.6h and P18.6i when their gates hold, not by this session.
+    - **The plan's timing is one schedule of six batches** (base, P18.6h, both, both, P18.6h, base), on a machine that other work was using:
+      each batch started with a 1-minute load under 2 (1.40 to 1.99 at the six starts), with the 5-minute load at 2.3 to 2.8 at the first three. It is an estimate for the plan; each switch runs its own gate.
+    - Statuses: PR-27 "proposed". Open questions: Q-19, Q-30, Q-31, Q-32, Q-34, Q-38, Q-39, Q-40 and Q-41; numbering continues from Q-42.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -2726,7 +2789,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-40.
+the answer.` Numbering continues from Q-42.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -2773,6 +2836,26 @@ the answer.` Numbering continues from Q-40.
   words for it: the tasks are carried out as written, without their own gates, and P18.5c's gate decides), or stay with a gate for each, as
   rule 4 reads and as P18.3b was kept apart from P18.3a (A-31)? Nothing waits on the answer: until it comes the tasks run as written, with a
   gate each; a session whose P18.5a gate fails by rule 4 says so in its last message, because the question is then the next decision.
+- **Q-40 (A-29 answer 4; A-37; PR-27 items 1 and 4; PLAN.md P18.6, findings 3 and 4).** You chose to port Aho-Corasick and left to this plan
+  "which automata, and where the port is used". As planned: the noncontiguous NFA and the DFA, unanchored, in the two places rg uses the
+  crate (more than 64 needles; a plain alternation of 3,000 literals or more). Two things rg has are left out. (1) The contiguous NFA, which
+  rg searches above 500 needles: the port searches the noncontiguous NFA there. Measured on the plan's prototype, a DFA for the 10,000 words,
+  the fastest search any automaton could give, saves about 70 ms of `one_words_10k` beyond what the step already gains, at 78 MB and a
+  slower start, and the contiguous NFA would land between the two; the other three targets do not use it. Its port is 1,141 lines of Rust
+  with a packed layout, and one more proof task (its transition is the noncontiguous NFA's). (2) `StartKind::Both`: no search of ripgrep asks
+  a needle set for an anchored match, and the port answers that case with the packed Rabin-Karp's proved `matchAt`. Is that the port you
+  want for this round, or should the contiguous NFA (or the anchored automaton) be a task of the step? Nothing waits on the answer:
+  P18.6a to P18.6j run as written, and either can be added after them without changing a theorem.
+- **Q-41 (Phase 18 rule 1; A-29 answer 2; PR-20 candidate 3; A-37; PLAN.md P18.6 "Rule 1 in this step", P18.6i).** P18.6i replaces a
+  strategy: a plain alternation of 3,000 literals or more is searched by Aho-Corasick alone, where the port ran the regex engine (`Core`).
+  Rule 1 asks a theorem that the new definition equals the old one or a specification proved about the old one. For this switch there is
+  none to state without a semantics of the NFA, which you kept out of this round: "the regex engine's match of an alternation of literals
+  is the leftmost-first occurrence of a literal". The plan proves what the new strategy returns (`AhoCorasick.find_spec`) and tests the
+  link: the suite compares the new `Pre` with `Core` on the same 3,000 literals (2,510 searches, 0 mismatches) and 33 differential cases
+  compare with rg. PR-20 said of this step that the link "stays tested", and I read your acceptance of PR-20 as covering it. Is that
+  reading yours? If not, P18.6i waits for the NFA semantics and the step merges P18.6h alone (`one_words_100` and `ctl_words_100_w`
+  gain; `one_words_10k`, `compile_words_10k` and D-026 stay as they are). Nothing waits on the answer before P18.6i is taken; a session
+  that takes P18.6i without it says so in its last message.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -3627,3 +3710,34 @@ Also seen, and not a candidate: the allocator is 30.9% flat of that profile (`mi
 only item above rule 4's bar on its own. Items 2 and 3 together only with a prototype that shows more than 8% on `start_unicode`, and item 2's
 `compileFrom` only as a recursion with its theorem. Item 5 into P18.6's plan. Items 6 and 7 are small and would ride with item 1 or not at all.
 Item 8 is a reading to keep an eye on, not work to plan.
+
+### PR-27 Needle sets after P18.6: what the step leaves, and six candidates that are not planned (2026-11-26, session 242, status: proposed)
+
+Found while planning P18.6 (A-37) and measured on that session's prototype (PROGRESS.md session 242; binaries, probes and outputs in
+`/home/semar/.cache/leangrep-baselines/phase18-p18.6/`). None is in PLAN.md. Q-40 asks about items 1 and 4; nothing waits for it.
+
+1. **The contiguous NFA** (`aho-corasick-1.1.4/src/nfa/contiguous.rs`, 1,141 lines). rg searches it above 500 needles; the port searches the
+   noncontiguous NFA there (P18.6, finding 3). On `one_words_10k` after the step the automaton's walk is about 155 ms of a 192 ms run
+   (`nextStateGo` 46.5% of the profile: a state object and a transition object read for each byte below the dense levels). A DFA for the
+   same 10,000 words searched in 83 ms, built in 291 ms (the builder's first form) and took 78 MB: no automaton searches faster, so the
+   contiguous NFA, one array of numbers with a failure walk, would save something under 70 ms of that one case. Its proof is one task of
+   P18.6g's kind: its transition is the noncontiguous NFA's, then `Sem`. Toward Rust.
+2. **The noncontiguous NFA's states as parallel arrays.** The same cost from the other side: `states` is an array of objects and each
+   state's transitions another array of objects. Arrays of numbers (one for `fail`, one for the dense offset, one for the transitions) would
+   make the walk three reads. Not Rust's layout, and the fields are what P18.6c to P18.6f are stated over. Not prototyped.
+3. **The DFA's loop on machine words with unchecked reads.** `findFwdGo` on the DFA is 2.8 ns a byte (`one_words_100`: 69% of the case);
+   rg's whole run is 1.7 ns a byte. The loop reads the haystack, the class table and the transition table with checked `Nat` indices, as
+   `scanFwdFast` does (P13.32). Unchecked reads need a proof, kept in the DFA, that every entry of the table is a state's row; the specialised
+   search would be proved equal to `tryFindFwd`. Not prototyped; a third of `one_words_100` at most.
+4. **`StartKind::Both`: the anchored automaton.** rg builds both start states; the port answers an anchored search of a needle set with the
+   packed Rabin-Karp's `matchAt` (finding 4). Porting `finish_build_both_starts` doubles the DFA and adds an anchored `Sem`. No search of
+   ripgrep reaches it, so no case would move; it would be for fidelity alone.
+5. **Teddy** (PR-23 item 2 has the measurement): 64 needles or fewer keep the skip scan. `one_needles_dense` is 4.6 times rg and
+   `one_needles_long` 4.5. SIMD is out by Phase 18 rule 9; a second byte in the scan is PR-23's proposal.
+6. **The rest of the crate**: `MatchKind::Standard` and `LeftmostLongest`, the overlapping, stream and iterator searches, `earliest`,
+   `ascii_case_insensitive`, the crate's own prefilters, `memory_usage`. regex-automata calls none of them. globset's prefix and suffix
+   strategies could run on an overlapping search of the automaton, as in Rust, in place of `prefixIds` and `suffixIds` (P12.10b): the same
+   sets of indices, and `walk_ignore_suffix` is 2.0 times rg on a case of under 30 ms.
+
+**Recommendation.** None in this round. Item 1 is the only one with a measured ceiling worth a step, and it is one case; ask for it with
+Q-40 if `one_words_10k` matters more than the others still above 5 times rg after the step (PLAN.md P18.6j lists them, with a profile each).

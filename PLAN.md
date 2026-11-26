@@ -21,14 +21,15 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 - **Next task** = the first `[ ]` or `[~]` task, in file order, whose dependencies are all `[x]`.
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
-  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands last; its step P18.6
-  carries no status marker and is not a task until the user has planned it (A-29). P18.2
+  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands last; each of its steps
+  was planned by the user in a session of its own before it was built (A-29). P18.2
   was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
-  P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, and P18.5 in session 237
-  (A-36) as P18.5a to P18.5c. Each step is built on its own branch (`p18.2`, `p18.3`, `p18.4`,
-  `p18.5`), and until its closing task (P18.2e, P18.3c, P18.4b, P18.5c) its markers are on that
+  P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, P18.5 in session 237
+  (A-36) as P18.5a to P18.5c, and P18.6 in session 242 (A-37) as P18.6a to P18.6j. Each step is
+  built on its own branch (`p18.2`, `p18.3`, `p18.4`, `p18.5`, `p18.6`), and until its closing task
+  (P18.2e, P18.3c, P18.4b, P18.5c, P18.6j) its markers are on that
   branch: once the step's worktree exists (`git worktree list`), read PLAN.md there to find the
-  step's next task (PLAN.md P18.2, P18.3, P18.4, P18.5).
+  step's next task (PLAN.md P18.2, P18.3, P18.4, P18.5, P18.6).
 - "Done when" always also requires: `lake build` succeeds, `scripts/lint.sh` prints `lint: ok`,
   and no test suite that passed before now fails.
 - `lake test -- NAME` runs the suites whose name starts with NAME (register new suites in
@@ -142,7 +143,7 @@ is about what the pool does), `lazy.rs`.
 | 12 | Performance. P12.1 done (session 118): the benchmark, the baseline, and P12.2 to P12.8 written from its profiles. P12.2 done (session 120), P12.3 (session 122), P12.4a (session 123), P12.4b (session 124), P12.5 (session 125), P12.6 (session 126), P12.7 (session 127), P12.8a (session 128, which wrote P12.8b to P12.13), P12.8b (session 129; P12.10 split into a and b, A-20), P12.10a to P12.13 (sessions 144 to 148) | 16 (P12.4, P12.8 and P12.10 are two each) | 16 |
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
 | 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Session 212 (A-28): the user answered Q-29 yes (`mergeSort` in `matchesCandidate`, PR-19 option A, with a gate on the mean of five runs of every case and the whole before/after table with rg and grep shown to the user; P13.55 runs last) and allowed `matches` in `Glob.ext` and `Glob.suffix` (P13.46, P13.49). Nothing in Phase 13 waits for the user; Q-19 holds back no Phase 13 task. **Session 219: P13.56 done, so Phase 13 is complete** (`GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once). What stays tested, not proved: the regex link `RegexAgrees` (A-25), Two-Way's agreement with the naive search (`hTW`), the C `memchr` against its Lean body, and `hsz`; the `meta` dispatch theorems (P13.14, P13.30, P13.31) are relative to `Hyp`, `HypHalf`, `HypIsMatch` and `HypSlots` (the lazy DFA agrees with the PikeVM when it answers; the PikeVM's answer does not depend on the cache); and two scope limits: `GlobSet.matchesCandidate_spec` holds for paths with a file name (`HasName`; a path ending in `..` has none in Rust's basename and extension strategies), `Core.searchSlots_eq_nofail` for fresh capture arrays (`GoodSlots`; a `Captures` reused by `tryCapturesIterAt`, the `-r`/`--json` iteration, is outside it) | 58 | 21 to 58 |
-| 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, is the one step the user still plans before implementation, last. Each step is built on its own branch and merged only if it makes a target case faster | 16 tasks and 1 step not planned yet | not estimated |
+| 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 26 tasks | not estimated |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -178,7 +179,9 @@ before it. Session 223 (A-32): P18.4 is planned, P18.4a and P18.4b in file order
 `p18.4`; P18.4a needs P18.3c. Session 237 (A-36): P18.5 is planned, P18.5a to P18.5c in file order
 on the branch `p18.5`; P18.5a needs only P18.1b (the step is cut from the committed `main` and may
 run beside P18.4c and P18.3b, whose port files it does not touch), P18.5b needs P18.5a done or
-dropped, P18.5c both.
+dropped, P18.5c both. Session 242 (A-37): P18.6 is planned, P18.6a to P18.6j in file order on the
+branch `p18.6`; P18.6a needs P18.5c, each of the others the task before it (P18.6i needs P18.6h
+retained, P18.6j every task done or, for P18.6h and P18.6i, dropped).
 
 ---
 
@@ -10376,14 +10379,14 @@ has the 54-case baseline. This section is what binds a session.
 **The tasks a session may take from this file are P18.1, since session 221 P18.2a to P18.2e,
 since session 222 P18.3a to P18.3c (P18.3b only with the user's answer to DECISIONS.md
 Q-33), since session 223 P18.4a and P18.4b, since A-35 P18.1b, P18.4c and P18.3b by its late
-path (Q-33 answered yes), in that order, and since session 237 P18.5a to P18.5c.** P18.6 is a
-*step* and carries no status marker:
-the user plans it in a session of its own, before any implementation (A-29), and that
-session replaces the step's brief below by tasks with exact text and "done when" lines, as
-session 221 did for P18.2 (A-30), session 222 for P18.3 (A-31), session 223 for P18.4
-(A-32) and session 237 for P18.5 (A-36). A session that finds no `[ ]`
-task (in the worktree's PLAN.md for a step that is being built: see P18.2, P18.3, P18.4 and P18.5) stops and
-reports that the next step waits for its plan. It does not plan the step and does not start it.
+path (Q-33 answered yes), in that order, since session 237 P18.5a to P18.5c, and since session
+242 P18.6a to P18.6j.** Every step of the phase is now planned: the user planned each in a session
+of its own, before any implementation (A-29), and that session replaced the step's brief by tasks
+with exact text and "done when" lines (session 221 for P18.2, A-30; session 222 for P18.3, A-31;
+session 223 for P18.4, A-32; session 237 for P18.5, A-36; session 242 for P18.6, A-37). A session
+that finds no `[ ]` task (in the worktree's PLAN.md for a step that is being built: see P18.2,
+P18.3, P18.4, P18.5 and P18.6) stops and reports that the phase has no task left. It does not
+plan a new step and does not start one.
 
 The order is file order (A-29): P18.1 (measurement), P18.2 (the sink and printer path), P18.3
 (the search entry), P18.4 (two needle items), P18.5 (regex compile), P18.6 (Aho-Corasick, last).
@@ -14524,43 +14527,3732 @@ no retained task to "not merged".
   the four commands pass in the main checkout and `git status --porcelain` there lists no tracked
   file; the user has seen the table.
 
-### P18.6 Aho-Corasick (a step: not planned yet; the last of the round)
+### P18.6 Aho-Corasick: the noncontiguous NFA and the DFA, proved leftmost-first, for more than 64 needles and for alternations of 3,000 literals (a step of ten tasks: P18.6a to P18.6j)
 
-Brief for the planning session (PR-20 candidate 3, the user's choice: A-29; D-013 as amended).
+Planned in session 242 from session 220's brief (PR-20 candidate 3; A-29 answers 4 and 11;
+DECISIONS.md A-37 has the request and the readings). The measurements came first: a detached
+worktree at `5015320` (`main` after P18.5c, binary `3f87821357aa3cc3`), in which the port, both
+switches, the suite and the proof of P18.6b were built, tested and timed as "Paired timing" says
+(nine runs a batch, medians; each batch started with a 1-minute load under 2, on a machine that
+other work was using, so the times are the plan's estimate). PROGRESS.md session 242 has the runs.
+The files are kept in `/home/semar/.cache/leangrep-baselines/phase18-p18.6/` (`plan/` the text
+below as files, with the script that prints them from the scratch commits and checks that they
+apply; `proto/` the probes; `prof/` and `gate/` the profiles and timings; `four/` the four
+commands' output; `bin/` the binaries): evidence, not a dependency. The tasks need only this file.
 
-- **What rg uses it for** (read in session 220). `Choice::new` tries it as a prefilter after
-  Memmem, Teddy and the byte set (`regex-automata/src/util/prefilter/mod.rs:623`): leftmost-first,
-  `StartKind::Both`, no prefilter of its own, the DFA up to 500 needles and the contiguous NFA
-  above (`util/prefilter/aho_corasick.rs`). `Pre::from_alternation_literals`
-  (`meta/strategy.rs:314`) makes it the whole strategy for a plain alternation of 3,000 literals
-  or more (`meta/literal.rs:76`). The port skips both today (PORT_MAP.md).
-- **Size** (`wc -l`, comments and tests included): `nfa/noncontiguous.rs` 1,762 (every automaton
-  is built from it), `dfa.rs` 835, `nfa/contiguous.rs` 1,141, `automaton.rs` 1,608, `tests.rs`
-  1,664. Which automata to port is the plan's first decision: the 10,000-word case runs on the
-  contiguous NFA in rg, whose packed layout is the hardest of the three to prove.
-- **Three parts, as P13.6 to P13.8** (rule 1, rule 5): the port with the crate's tests, not used;
-  the theorem that its search is the leftmost-first occurrence, against `IsLeftmostFirst`
-  (`LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, the specification `findAt_spec` is stated
-  with); then the switch with its gate. Only the third part can be faster, so all three are
-  merged or none.
-- **Evidence.** `one_words_10k`: 388 ms against rg's 53, on the lazy DFA, 379 samples with the
-  allocator and determinization on top (`scanFwdFast` 10.6%). `one_words_100` and `one_words_1k`
-  as P18.4 leaves them.
-- **From P18.4's plan (session 223; DECISIONS.md PR-23 item 1, Q-34).** rg's Teddy takes at most
-  64 needles (`packed/teddy/builder.rs:113`); above them `Choice::new` builds Aho-Corasick. The
-  port's sets of 65 to 250 exact literals are `meta`'s `Pre` on the rolling scan (101 words: 157
-  ms; rg 31), and P18.4 left them there. With no prefilter at all the lazy DFA searches those 101
-  words in 57 ms, but the pattern is then `Core`: 2 ms of start-up, a difference from rg under
-  `--regex-size-limit` (D-026), and the same list under `-w` four times slower. Those are the
-  numbers an Aho-Corasick prefilter has to beat, and the three costs it must not have.
-- **From P18.5's plan (session 237; DECISIONS.md PR-26 item 5).** `compile_words_10k` is the start-up
-  of the 10,000-word list. With P18.5b (four-word byte sets) it is 87.0 ms against rg's
-  17.0, and it is the literal trie: `LiteralTrie.compile` 38.2% and `LiteralTrie.add` 19.5%
-  of 1,608 samples in 20 runs, `Builder.build` 15.4%. rg does not run that code for such a list
-  (from 3,000 literals Aho-Corasick is the whole strategy and no NFA is built:
-  `meta/literal.rs:76`). If this step gives the port that strategy, the case leaves the trie; if
-  not, the trie's `compile` is a `repeat` loop, which must become a recursion before a rewrite of
-  it can be proved equal.
-- **Target cases.** `one_words_10k`, `one_words_1k`, `one_words_100`; controls `compile_words_*`
-  (building the automaton is start-up cost), `one_alternate`, `one_needles_dense`.
-- **Rust.** Toward Rust: it ports what D-013 skipped.
+**How the blocks below are printed.** A block starts at the left margin, whatever list it stands
+in: it is the text, byte for byte, with nothing to remove. "Create FILE" is followed by the whole
+file. "Replace ... by ..." gives lines that occur exactly once in the file as it is when the
+task reaches that edit; the edits of one file are numbered and are made in that order. Every
+block was applied by script to the files of `5015320`, in task order, and the result compared
+with the tree the four commands ran on.
+
+**The step is cut from the committed `main`.** No other step of the phase is open. The counts and
+hashes the tasks print are those on the `main` of session 242 (`3f87821357aa3cc3`: 442 jobs;
+732,455 passed, 25,968 skipped; 2,865 differential cases), and each task says what it adds. The
+tables' times are not predictions: the gates decide as written.
+
+**What the measurements found.**
+
+1. **Aho-Corasick reaches two of the three word-list cases, by two entries.** The port's strategy
+   for each list was printed by a probe (`proto/probe/Probe.lean`: `Prefilter.prefixes`, then
+   `strategyNew`). 101 words: the prefix literals are exact, the pattern is `meta`'s `Pre` on a
+   `.rabinKarp` without a skip table, the rolling scan (`one_words_100`; under `-w` it is `Core`
+   with that prefilter, `ctl_words_100_w`). rg takes the same road to `Choice::new`, where Teddy
+   refuses more than 64 needles (`packed/teddy/builder.rs:113`) and `AhoCorasick::new` builds a
+   DFA (up to 500 needles: `util/prefilter/aho_corasick.rs`). 10,000 words: the prefix literals
+   are not finite (more than 250), the pattern is `Core` with no prefilter; it is one plain
+   alternation of literals with no look-around and no group, 3,000 or more, so rg's
+   `Pre::from_alternation_literals` (`meta/strategy.rs:134`, `meta/literal.rs`) makes Aho-Corasick
+   the whole search, on the contiguous NFA (more than 500 needles). **1,009 words: neither.** The
+   prefixes are not finite and 1,009 is under 3,000, in rg as in the port: `one_words_1k` and
+   `compile_words_1k` are the lazy DFA against the lazy DFA, and are not targets of this step.
+   Under `-w` the 10,000 words have a look-around and stay `Core` in both. rg's release binary
+   logs none of regex-automata's lines (`--trace` was tried), so rg's choices are read from its
+   source, not observed.
+2. **Both entries gain, by a wide margin** (medians of 18 samples from one schedule of six batches, each started with a 1-minute load under 2 on a machine that other work was using). The first switch (P18.6h) takes
+   `one_words_100` from 160.1 to 60.1 ms (rg 33.4) and `ctl_words_100_w` from
+   176.4 to 74.8 (rg 35.2). The second (P18.6i) takes `one_words_10k` from 303.9 to
+   194.6 ms (rg 54.5) and `compile_words_10k` from 82.7 to 34.4 (rg 16.8).
+   "The step's table" below has the rest.
+3. **Two automata are enough for those gains; the third was bounded, not built.** Every
+   automaton of the crate is built from the noncontiguous NFA, so that is ported. For up to 500
+   needles rg searches the DFA, and so does the port. Above 500 rg searches the contiguous NFA
+   (`nfa/contiguous.rs`, 1,141 lines, a packed layout); the port searches the noncontiguous NFA
+   itself there, which finds the same matches. What a third automaton could add was bounded by
+   giving the 10,000 words a DFA: its search of `one_words_10k` took 83 ms of a 374 ms run where
+   the noncontiguous NFA's takes about 155 of 192, but the table took 291 ms to build (with the
+   first form of the builder) and 78 MB (39 MB with the NFA; `main` 108 MB; rg 24 MB), which is
+   why rg does not build one there. So a contiguous NFA would save at most about 70 ms of
+   `one_words_10k` after this step, and nothing of the other three targets. DECISIONS.md PR-27
+   item 1; Q-40 asks.
+4. **No search of ripgrep asks a needle set for an anchored match.** rg builds its automaton with
+   `StartKind::Both`, which doubles a DFA. In the port the only anchored search of `meta` is the
+   capture search of `Core.searchSlots` on a match's span, which runs the PikeVM; `Pre.search`
+   calls `prefix` only for an anchored input, and grep-regex never makes one. So the port builds
+   unanchored automata, and `Choice.prefix` of the new constructor is the packed Rabin-Karp's
+   `matchAt` (proved in P13.4: `matchAt_spec`), whose searcher the constructor keeps: 0.3 ms for
+   10,000 needles. Q-40 asks about this too.
+5. **Four things about Lean, each found by running** (the port's text has them right; a task
+   that edits near them should know). (a) `{ nfa with dense := row }` after `row` was built from
+   `nfa.dense` while `nfa` is still used copies the array every time: `densify` did, and it was
+   85% of the start-up of 10,000 words (190 ms; 33 after). The port reads a field, updates the
+   structure, and only then folds into the field it took out. (b) `Nat`'s `<<<` goes through the
+   big-number library even for small numbers (as `ByteSet` did before P18.5b): a state ID is
+   multiplied by the stride. (c) `matches` is a keyword, and a pattern variable named like a
+   constructor in scope is that constructor (`| .dfa dfa =>` inside `namespace AhoCorasick` does
+   not compile). (d) A module that `Leangrep.lean` does not import is not linked into `leangrep`:
+   with the port built and tested but not imported, the binary's sha256 is `main`'s. So P18.6a
+   to P18.6g change no binary and need no schedule.
+6. **What the port carries of the crate, and what it leaves** (each module's header has its own
+   list). Carried: `util/special.rs`, `nfa/noncontiguous.rs` with `util/remapper.rs`, `dfa.rs`
+   (`finish_build_one_start`, unanchored), `automaton.rs` (`try_find_fwd`), `ahocorasick.rs`
+   (`AhoCorasick`, `find`), all for `MatchKind::LeftmostFirst`. Left: the contiguous NFA; the
+   other two match kinds; `StartKind::Both` and `Anchored`; the overlapping, stream and iterator
+   searches and `earliest`; `ascii_case_insensitive`; the crate's own prefilters
+   (`util/prefilter.rs`: regex-automata builds with `prefilter(false)`); `BuildError` (IDs are
+   `Nat`). Two differences in shape, both for the proofs: a state's transitions and matches are
+   arrays where Rust threads linked lists through two shared vectors, and the breadth-first fill
+   of the failure transitions takes its queue a level at a time, with a bound on the levels,
+   where Rust pops a `VecDeque`. The order of every list and of the queue is Rust's.
+7. **The theorem is proved, relative to a specification of the automaton that the suite runs.**
+   `Sem aut pats Lab` (P18.6b) says what the search needs of an automaton: its states are
+   labelled by the strings that lead to them, which are the prefixes of the *live* needles (those
+   no earlier needle is a proper prefix of); a transition goes to the state of the longest suffix
+   in the trie, or to the dead state when that suffix would start after an occurrence of a needle
+   already read; a state is a match state when a needle ends its label where the leftmost
+   occurrence in the label starts, and its first pattern is the least such needle. In one
+   sentence: the leftmost-first automaton is the standard Aho-Corasick automaton that dies when
+   following a failure transition would move past the start of a match already seen.
+   `tryFindFwd_spec` and `tryFindFwd_none_spec` (443 lines, compiled in session 242, three axioms)
+   say that the search of any automaton with `Sem` is `IsLeftmostFirst`, the specification of
+   `findAt_spec`. What is left to prove is `Sem` for the NFA and for the DFA (P18.6c to P18.6g):
+   six lemmas, whose statements are typechecked, compose (the theorems above them compile on top
+   of them), and hold in 891,024 checks on 1,510 random needle sets (`semantics`, suite
+   `aho-corasick`), beside 168,592 comparisons of both automata with `RabinKarp.findAt` and the
+   89 tests of the crate's leftmost-first collections on each automaton.
+8. **What the two searches cost after the step** (profiles of the prototype, the same loops).
+   `one_words_100`, 185 samples in 3 runs: the DFA's loop `findFwdGo` 69.2% (2.8 ns a byte; rg's
+   whole run is 1.7). `one_words_10k`, 593 samples in 3 runs: `nextStateGo` 46.5% inclusive, with
+   `followTransitionSparse` 9.3% under it, the loop itself 10.6%, the allocator and the reference
+   counts about a fifth (135,917 matching lines: one `Match` and one searcher round each). The
+   noncontiguous NFA reads a state object, then a transition object, for each byte past the
+   three dense levels.
+9. **The second switch closes D-026.** `--regex-size-limit 0 -c -F -f` with 3,000 literals searches
+   on rg (no NFA is built) and exits 2 on `main`; it is the last case of that decision
+   (session 145). P18.6i's first step adds the case and sees it fail.
+
+**The step's table** (session 242: one schedule of six batches, `gate/s2`: the base, P18.6h,
+both switches, both, P18.6h, the base; medians of 18 samples, ms). The targets, the controls of
+the brief, and every other eligible case that moved by 4% or more between the base and both
+switches:
+
+| case | rg | base | after P18.6h | change | after P18.6h and P18.6i | change from P18.6h | from the base | after ÷ rg |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| one_words_100 | 33.4 | 160.1 | 60.1 | -62.49% gain | 58.2 | -3.17% | -63.68% gain | 1.7x |
+| ctl_words_100_w | 35.2 | 176.4 | 74.8 | -57.61% gain | 72.8 | -2.70% | -58.75% gain | 2.1x |
+| one_words_10k | 54.5 | 311.3 | 303.9 | -2.39% | 194.6 | -35.96% gain | -37.48% gain | 3.6x |
+| compile_words_10k | 16.8 | 86.9 | 82.7 | -4.88% | 34.4 | -58.40% gain | -60.43% gain | 2.0x |
+| compile_words_100 | 6.3 | 9.2 | 10.9 | +19.16% (info) | 10.9 | +0.14% (info) | +19.33% (info) | 1.7x |
+| compile_words_1k | 9.0 | 20.4 | 19.7 | -3.20% (info) | 19.6 | -0.54% (info) | -3.72% (info) | 2.2x |
+| one_words_1k | 48.8 | 133.2 | 128.4 | -3.63% | 124.6 | -2.97% | -6.49% | 2.6x |
+| one_alternate | 8.2 | 25.9 | 25.0 | -3.20% (info) | 24.9 | -0.69% (info) | -3.86% (info) | 3.0x |
+| one_alternate_casei | 11.4 | 47.6 | 46.6 | -2.03% | 45.3 | -2.78% | -4.75% | 4.0x |
+| one_needles_dense | 11.9 | 55.8 | 54.2 | -2.76% | 54.2 | -0.05% | -2.81% | 4.6x |
+| one_needles_long | 14.5 | 67.7 | 67.2 | -0.68% | 65.9 | -1.94% | -2.60% | 4.5x |
+| start_literal | 5.0 | 8.6 | 7.8 | -9.37% (info) | 8.0 | +2.16% (info) | -7.41% (info) | 1.6x |
+| one_literal | 7.0 | 11.8 | 11.5 | -2.05% (info) | 11.2 | -2.42% (info) | -4.41% (info) | 1.6x |
+| tree_literal_casei | 16.9 | 53.5 | 51.2 | -4.36% | 51.1 | -0.16% | -4.51% | 3.0x |
+| json_invert_2m | 50.0 | 140.4 | 137.1 | -2.39% | 134.8 | -1.64% | -4.00% | 2.7x |
+| one_dense_captures | 11.1 | 96.7 | 92.9 | -3.94% | 90.9 | -2.18% | -6.04% | 8.2x |
+| walk_ignore_rules | 26.4 | 35.0 | 33.3 | -4.99% | 32.4 | -2.60% | -7.46% | 1.2x |
+| one_count_dense | 13.0 | 85.1 | 81.0 | -4.78% | 81.4 | +0.54% | -4.27% | 6.3x |
+| ctl_short_lines | 7.6 | 47.8 | 44.4 | -7.10% | 44.3 | -0.27% | -7.35% | 5.8x |
+
+The three pooled gate readings (`python3 -I scripts/mean-table.py`; medians; every row `ok`, every exit status 0, 18 samples a
+binary a case). The base against P18.6h (its gate): 38 of 54 cases eligible, the gain `one_words_100`, no eligible regression; controls
+(2 of 3 eligible): the gain `ctl_words_100_w`, no regression. P18.6h against both (P18.6i's gate): 37 of 54 eligible, the gains
+`compile_words_10k` and `one_words_10k`, no eligible regression; controls: no gain, no regression. The base against both (the step):
+38 of 54 eligible, three gains, no eligible regression; geometric means, after ÷ before 0.934 over the 54 cases and 0.957 over the
+first 47, after ÷ rg 3.06x and 2.83x (`main`: 3.28x and 2.98x in session 241). No pair of batches has an eligible regression either.
+`compile_words_100` is the one case slower on the mean: 9.2 to 10.9 ms with P18.6h, the automaton of 101 words built where a hash
+table was (rg 6.3). It is under the 30 ms floor (A-34), so it is informational and no gate reads it; it is written here so that
+nobody finds it later. The second pair read some cases that are not targets as gains (`one_words_1k`, `walk_ignore_rules`,
+`ctl_short_lines`): the machine grew quieter while the schedule ran, and the last batch, a base batch, is the one those pairs read
+against.
+
+**Rule 1 in this step: three obligations, and what answers each.**
+- *The automaton* (a new search, not a rewrite of one): `AhoCorasick.find_spec` and
+  `find_none_spec` (P18.6g) say `find` is the leftmost-first match, against the specification
+  `findAt_spec` is stated with. They need no hypothesis but "there is a needle and none is
+  empty", which `Choice.new` checks before it builds anything. Nothing here is relative to a
+  tested hypothesis: `Sem` is proved for both automata (P18.6c to P18.6g) before either is used.
+- *The prefilter of more than 64 needles* (a definition is replaced): new equals old.
+  `AhoCorasick.find_eq_findAt` (P18.6g) and `Choice.find_ahoCorasick_eq_rabinKarp` (P18.6h): the
+  `find` of the `.ahoCorasick` that `Choice.new` builds is the `find` of the `.rabinKarp` without
+  a table that it built before, on every haystack and span. `Choice.find_exact` and
+  `Choice.find_sound_skip` (P13.26, P13.27) keep their statements and gain a case. `prefix` keeps
+  its code (`rk.matchAt`).
+- *The strategy from 3,000 literals* (`Core` is replaced by `Pre`): there is no new-equals-old.
+  It would say that the regex engine's match of an alternation of literals is the leftmost-first
+  occurrence of a literal, which needs a semantics of the NFA (PR-20 candidate 5, out of this
+  round by A-29 answer 2); PR-20 candidate 3, accepted with the round, says this link "stays
+  tested". What is proved is what the new strategy returns (`find_spec`, through the `Choice` it
+  holds). What stands in for the rest: the suite's `alternation-literals` (the `Pre` against
+  `Core` for the same 3,000 literals, many of them prefixes of others, in both orders: 2,510
+  searches) and 33 differential cases against rg. A-37 records this as a reading; Q-41 asks.
+
+**Which automata and where: Q-40.** A-29 left "which automata are ported, and where the port is
+used" to this plan. The plan's answer is findings 3 and 4: the noncontiguous NFA and the DFA,
+unanchored, used where rg uses Aho-Corasick. The two places where that is less than rg has (no
+contiguous NFA above 500 needles; no anchored automaton) cost one target case some of its gain
+and no behaviour. **Until Q-40 is answered, the tasks run as written below.** A contiguous NFA
+can be added later without touching a theorem above it: it needs its port, `Sem` for it (its
+transition is the noncontiguous NFA's, as P18.6g does for the DFA), one constructor of
+`AhoCorasick` and one line of `ahoCorasickNew`.
+
+**What the step leaves out, with the measurement** (DECISIONS.md PR-27 has these as a proposal).
+- *The contiguous NFA*: finding 3.
+- *A faster walk of the noncontiguous NFA* (finding 8): its states as parallel arrays of numbers
+  where they are an array of objects. Not Rust's layout, and every theorem of P18.6c to P18.6f is
+  about the fields; not prototyped.
+- *The DFA's loop with machine-word indices and unchecked reads* (2.8 ns a byte against about 1.7
+  for rg's whole run): it needs a proof, kept in the structure, that every entry of the table is
+  a state. Not prototyped; `scanFwdFast` (P13.32) reads the same way and was left as it is.
+- *`one_words_1k`* (2.6 times rg): finding 1. Nothing of Aho-Corasick reaches it in rg; it is the
+  lazy DFA's cost, PR-22's and PR-26's subject.
+- *Teddy.* Up to 64 needles keep the skip scan (`one_needles_dense` 4.6 times rg,
+  `one_needles_long` 4.5): PR-23 item 2.
+- *The match kinds, searches and options of the crate that regex-automata does not use*
+  (finding 6), and globset's prefix and suffix strategies, which stay on the packed Rabin-Karp's
+  `prefixIds` and `suffixIds` (P12.10b: Rust's are Aho-Corasick's overlapping search, which is
+  not ported).
+
+**The order, and what rides together.** P18.6a (the port, not used) and P18.6b (the specification
+and the search theorem, as printed) first; then the five proof tasks P18.6c to P18.6g, which end
+in `find_spec` and `find_eq_findAt`; then the two switches, P18.6h and P18.6i, each with its
+gate; then P18.6j. The switches come last because of rule 6 of Phase 13: `Choice.find_exact`
+gains a case with the new constructor, and that case is `find_spec`, so the constructor cannot
+be committed before the proofs. This is the order of P13.6 to P13.8, which the brief asked for.
+Its cost is that the gates come after the proof work; what answers that is this session's
+schedule on the very text of the two switches (finding 2). Rule 5: the step is merged whole or
+not at all, and it is not merged with an unfinished proof (P18.6j, step 3).
+
+**The step's worktree and where its records go** (rule 5). Do this once, in the session that
+takes P18.6a, with `main` clean. Every line is run from the main checkout (the repository root)
+and names the worktree by its path; none depends on a `cd` before it (the block ran as printed in
+session 242, with a scratch path and `--detach` in place of `-b p18.6`). A session whose tool
+makes the worktree itself (as the Orca workers of P18.2 to P18.5 did, under
+`/home/semar/orca/workspaces/leangrep/`) uses that path wherever this text says
+`../leangrep-p18.6`, on a branch named `p18.6`, and writes the path into its first PROGRESS.md
+entry; `git worktree list` in the main checkout shows it from then on:
+```
+git worktree add -b p18.6 ../leangrep-p18.6 main
+ln -s "$PWD/reference" ../leangrep-p18.6/reference
+cp -a .lake ../leangrep-p18.6/.lake
+mkdir -p ../leangrep-p18.6/.lake/p18.6
+(cd ../leangrep-p18.6 && lake build && sha256sum .lake/build/bin/leangrep)
+(cd ../leangrep-p18.6 && cp .lake/build/bin/leangrep .lake/p18.6/base && git status --porcelain)
+```
+`lake build` there rebuilds nothing, the sha256 is the one of `main`'s binary (PROGRESS.md's last
+entry on `main` has it; `3f87821357aa3cc3...` on the `main` of session 242), and `git status`
+prints nothing (`reference` and `.lake` are ignored). `.lake/p18.6/` is not tracked and is not a
+session scratchpad: it keeps the base binary and the gates' outputs from one session of the step
+to the next.
+- **Every command of P18.6a to P18.6i runs in the worktree: write it as
+  `cd ../leangrep-p18.6 && COMMAND`, in one call.** A shell that starts each call in the main
+  checkout (an agent's does) runs a bare `lake test` on `main`, where it passes on the unchanged
+  tree and proves nothing. The paths the tasks print (`.lake/p18.6/...`, `Leangrep/...`,
+  `scripts/bench.sh`) are relative to the worktree. Edit the files of `../leangrep-p18.6/`, never
+  those of the main checkout: before each of the four commands,
+  `cd ../leangrep-p18.6 && git status --porcelain` lists the task's files, and
+  `git status --porcelain` in the main checkout lists none of them.
+- **Every commit of those tasks goes to the worktree's branch `p18.6`**: the port change, the
+  `[x]` in PLAN.md, the PROGRESS.md entry (numbered as the next session in the worktree),
+  PORT_MAP.md. Nothing of them goes to `main` before P18.6j. Do not push.
+- **A session that looks for the step's next task reads PLAN.md in the worktree**: on `main` the
+  markers of P18.6a to P18.6i stay `[ ]` until P18.6j.
+
+**Task gates (rules 3 and 4).**
+- *P18.6a to P18.6g change no binary* (finding 5d), and that is their gate: after the four
+  commands, `cd ../leangrep-p18.6 && sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints
+  the same sum twice. Rule 3 compares a candidate with the binary before it; here they are the
+  same file, so there is nothing to time, and rule 4 asks no gain of preparation. A task of these
+  seven whose sums differ has changed something under `Leangrep/` that the binary links: find it
+  and undo it. (This reading is A-37's.)
+- *P18.6h and P18.6i are timed.* A is the binary the task's step 0 saved. After the four
+  commands, save the candidate (`cand-h`, `cand-i`): it is B. Run nothing else on the machine,
+  and run one schedule as "Paired timing and safe task rollback" says: A, B, B, A; each batch
+  `LEANGREP=<binary> scripts/bench.sh -g -n 9 -t 300` and then the same with `--controls`;
+  `uptime` before each batch, which starts only with a 1-minute load under 2; each output in a
+  file of its own in the task's directory under `.lake/p18.6/`. Then, for each suite,
+  `python3 -I scripts/mean-table.py A1.txt,A2.txt B1.txt,B2.txt before after`, and the two pairs.
+  The gate passes when, on the medians of the pooled reading, at least one of the task's targets
+  is an eligible gain and no eligible case of either suite is a regression. If the only eligible
+  regressions are cases that are not the task's targets, run the one confirmation schedule that
+  section describes, and decide as it says; for such a case also record
+  `perf stat -e instructions:u,cycles:u` of its command on both binaries (the least cycles of ten
+  runs or more), which says whether the code or its place changed (P18.4 and P18.5 each met a
+  case that moved by where the linker put it: the five modules of this step are new code in the
+  binary from P18.6h on). Elapsed time on the candidate remains the criterion.
+- Record in PROGRESS.md: both tables of each suite (pooled, and the two pairs' gate readings),
+  every `uptime`, both sha256 and the decision.
+
+**If a timed task's gate fails** (rule 4; "safe task rollback").
+- *P18.6h fails.* Do not take P18.6i: its text calls P18.6h's `ahoCorasickNew`. Keep the
+  candidate where it is
+  (`cd ../leangrep-p18.6 && git add -A && git commit -m "P18.6h candidate, gate failed: kept, not merged"`),
+  write the failed gate's tables into PROGRESS.md there, and stop: say in the session's last
+  message that the step has no retained switch, with the two targets' medians. Whether the step
+  is closed as "not merged" (P18.6j, step 5b) or P18.6i is planned again to carry the constructor
+  itself is the user's decision.
+- *P18.6i fails, with P18.6h retained.* Run this from the main checkout:
+  ```
+  (cd ../leangrep-p18.6 && git add -A && git commit -m "P18.6i candidate, gate failed: kept, not merged")
+  git worktree add -b p18.6-r1 ../leangrep-p18.6-r1 "$(cat ../leangrep-p18.6/.lake/p18.6/pre-i.commit)"
+  ln -s "$PWD/reference" ../leangrep-p18.6-r1/reference
+  cp -a ../leangrep-p18.6/.lake ../leangrep-p18.6-r1/.lake
+  (cd ../leangrep-p18.6-r1 && lake build && sha256sum .lake/build/bin/leangrep .lake/p18.6/before-i)
+  ```
+  The two sums are equal. From then on the new path and the new branch are the step's (as
+  PLAN.md P18.5 "If a task's gate fails" says of `p18.5-r1`): mark P18.6i `[x]` there with "not
+  merged, dropped by rule 3" (or "rule 4") in its title, add the PROGRESS.md entry with the
+  failed gate's tables, commit, and take P18.6j, which merges `p18.6-r1`. D-026 then stays open:
+  do not write its "Closed" bullet.
+
+### P18.6a `[ ]` The port, not used: the noncontiguous NFA, the DFA, the search, and the suite `aho-corasick`
+- Depends on: P18.5c (`[x]`). First do "The step's worktree" above.
+- Files, new: `Leangrep/AhoCorasick/Util/Special.lean`, `Leangrep/AhoCorasick/Nfa/Noncontiguous.lean`,
+  `Leangrep/AhoCorasick/Dfa.lean`, `Leangrep/AhoCorasick/Automaton.lean`,
+  `Leangrep/AhoCorasick/Ahocorasick.lean`, `Tests/AhoCorasick.lean`. Changed: `Tests/Main.lean`.
+- The five port modules are aho-corasick's `util/special.rs`, `nfa/noncontiguous.rs` (with
+  `util/remapper.rs`), `dfa.rs`, `automaton.rs` and `ahocorasick.rs`, cut to what regex-automata
+  asks of the crate (finding 6); each header lists its differences from Rust. Nothing calls them
+  after this task but the new suite.
+- **Do not import the five modules from `Leangrep.lean` in this task** (P18.6h does). The suite
+  imports them itself. So `leangrep` is not linked with them, its sha256 does not change, and that
+  equality is this task's gate: there is no schedule to run.
+- Step 1. Create the five port files. Each block below is the whole file.
+
+`Leangrep/AhoCorasick/Util/Special.lean`:
+```lean
+/-!
+Port of `aho-corasick-1.1.4/src/util/special.rs`: the IDs of an automaton's special states.
+After the shuffle of `Nfa/Noncontiguous.lean`, the dead state is 0, the fail state is 1, the
+match states are the IDs from 2 to `maxMatchId`, and the two start states follow them (a DFA
+has the same order, each ID multiplied by its stride).
+
+Deliberate differences from Rust:
+- A state ID is a `Nat` (Rust: `StateID`, a `u32` below `i32::MAX`), so no build fails with
+  `state_id_overflow`: rg's needle sets cannot reach two thousand million states.
+-/
+namespace Leangrep.AhoCorasick.Util
+
+/-- `Special`: every state at or below `maxSpecialId` is dead, a match state or (with a
+prefilter, which the port does not have) a start state. -/
+structure Special where
+  maxSpecialId : Nat := 0
+  maxMatchId : Nat := 0
+  startUnanchoredId : Nat := 0
+  startAnchoredId : Nat := 0
+  deriving Inhabited, Repr, BEq
+
+/-- `Special::zero`. -/
+def Special.zero : Special := {}
+
+end Leangrep.AhoCorasick.Util
+```
+
+`Leangrep/AhoCorasick/Nfa/Noncontiguous.lean`:
+```lean
+import Leangrep.RegexAutomata.Util.Alphabet
+import Leangrep.AhoCorasick.Util.Special
+
+/-!
+Port of `aho-corasick-1.1.4/src/nfa/noncontiguous.rs` with `util/remapper.rs`: the
+noncontiguous NFA, the automaton every other Aho-Corasick automaton is built from. A trie of
+the needles, a failure transition for each state, and the leftmost-first changes to both
+(a needle with an earlier needle as a proper prefix is not added; a match state fails to the
+dead state).
+
+Deliberate differences from Rust:
+- Leftmost-first only (`MatchKind::LeftmostFirst`, the kind regex-automata asks for,
+  `util/prefilter/aho_corasick.rs`): `Standard` and `LeftmostLongest`, the overlapping and
+  stream searches, `ascii_case_insensitive` (so `QueuedSet` is inert and not ported) and the
+  crate's own prefilters (`util/prefilter.rs`; regex-automata builds with `prefilter(false)`)
+  are not ported. `min_pattern_len` and `memory_usage` are not ported (no use).
+- A state holds its transitions and its matches as arrays (`State.sparse`, sorted by byte, and
+  `State.matches`), where Rust threads two linked lists through `NFA::sparse` and
+  `NFA::matches`. A linked list inside an array has no structural recursion in Lean: every
+  walk would need fuel and every theorem an acyclicity invariant. The order of both lists is
+  Rust's, so `iter_trans` and `iter_matches` are the arrays.
+- State IDs and pattern IDs are `Nat` (`Util/Special.lean`), so nothing here returns
+  `BuildError`: no `state_id_overflow`, `pattern_id_overflow` or `pattern_too_long`.
+- Byte classes are regex-automata's (`RegexAutomata/Util/Alphabet.lean`: aho-corasick's
+  `util/alphabet.rs` is a copy of that file); `alphabetLen` and `stride2` are here because
+  aho-corasick's alphabet has no end-of-input class.
+- The loops are recursions that Lean accepts as total. `nextState` carries a bound on the
+  failure transitions it follows (`maxPatternLen + 1`, more than any chain has). The
+  breadth-first loop of `fill_failure_transitions` takes the queue a level at a time
+  (`fillLevels`: the states of one depth, then their children), in the order Rust's `VecDeque`
+  has them, with a bound on the levels (`maxPatternLen`, which no trie exceeds). Neither bound
+  is reached on an NFA that `NFA.new` builds (`LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`).
+- `Remapper.remap` fills the inverse of the permutation in one pass; Rust follows each cycle
+  with a `loop`. `Remapper` has no `IndexMapper`: its one user has a stride of 1.
+- `set_anchored_start_state` copies the start state's transitions as one array (Rust copies
+  each `next` in step; both lists hold the 256 bytes in order).
+- `Compiler::compile` is three definitions, `NFA.trie` (up to `densify`), `NFA.unshuffled` (up to
+  `close_start_state_loop_for_leftmost`) and `NFA.new`, so that a theorem and a test can name
+  the automaton at those two points.
+-/
+namespace Leangrep.AhoCorasick.Nfa.Noncontiguous
+open Leangrep.AhoCorasick.Util (Special)
+open Leangrep.RegexAutomata.Util.Alphabet (ByteClasses ByteClassSet)
+
+/-- The dead state: every transition out of it leads back to it. -/
+def DEAD : Nat := 0
+/-- The fail state: `followTransition` returns it for "no transition". It is never entered. -/
+def FAIL : Nat := 1
+
+/-- `ByteClasses::alphabet_len` of aho-corasick: the number of classes. -/
+def alphabetLen (classes : ByteClasses) : Nat := (classes.get 255).toNat + 1
+
+/-- `ByteClasses::stride2` of aho-corasick: the least `k` with `alphabetLen ≤ 2^k`. -/
+def stride2 (classes : ByteClasses) : Nat :=
+  let n := alphabetLen classes
+  if n ≤ 1 then 0 else Nat.log2 (n - 1) + 1
+
+/-- A transition of the trie: on `byte`, to state `next`. -/
+structure Transition where
+  byte : UInt8
+  next : Nat
+  deriving Inhabited, Repr, BEq
+
+/-- A state. `sparse` is sorted by byte; `dense`, when not 0, is the offset of this state's row
+in `NFA.dense`; `matches` are pattern IDs, the state's own first. -/
+structure State where
+  sparse : Array Transition := #[]
+  dense : Nat := 0
+  «matches» : Array Nat := #[]
+  fail : Nat := 0
+  depth : Nat := 0
+  deriving Inhabited, Repr
+
+namespace State
+
+def isMatch (self : State) : Bool := !self.«matches».isEmpty
+
+end State
+
+/-- The noncontiguous NFA. -/
+structure NFA where
+  states : Array State := #[]
+  dense : Array Nat := #[]
+  patternLens : Array Nat := #[]
+  byteClasses : ByteClasses := ByteClasses.singletons
+  maxPatternLen : Nat := 0
+  special : Special := {}
+  deriving Inhabited
+
+/-- The transition on `byte` in a list sorted by byte, or `FAIL`. -/
+def followTransitionSparse (sparse : @& Array Transition) (byte : UInt8) (i : Nat := 0) : Nat :=
+  if h : i < sparse.size then
+    let t := sparse[i]
+    if byte ≤ t.byte then (if byte == t.byte then t.next else FAIL)
+    else followTransitionSparse sparse byte (i + 1)
+  else FAIL
+termination_by sparse.size - i
+
+/-- `(byte, next)` put in its place in a list sorted by byte; an entry for `byte` is replaced. -/
+def insertTransition (sparse : Array Transition) (byte : UInt8) (next : Nat) (i : Nat := 0) :
+    Array Transition :=
+  if h : i < sparse.size then
+    let t := sparse[i]
+    if byte < t.byte then sparse.insertIdx i ⟨byte, next⟩ (Nat.le_of_lt h)
+    else if byte == t.byte then sparse.set i ⟨byte, next⟩
+    else insertTransition sparse byte next (i + 1)
+  else sparse.push ⟨byte, next⟩
+termination_by sparse.size - i
+
+namespace NFA
+
+/-- `follow_transition`: the transition of `sid` on `byte`, without failure transitions. -/
+@[inline] def followTransition (self : @& NFA) (sid : Nat) (byte : UInt8) : Nat :=
+  let s := self.states[sid]!
+  if s.dense == 0 then followTransitionSparse s.sparse byte
+  else self.dense[s.dense + (self.byteClasses.get byte).toNat]!
+
+/-- `add_transition`. -/
+def addTransition (self : NFA) (prev : Nat) (byte : UInt8) (next : Nat) : NFA :=
+  let d := self.states[prev]!.dense
+  let cls := (self.byteClasses.get byte).toNat
+  let self := if d != 0 then { self with dense := self.dense.set! (d + cls) next } else self
+  { self with states := self.states.modify prev fun s =>
+      { s with sparse := insertTransition s.sparse byte next } }
+
+/-- `init_full_state`: a transition to `next` on every byte. -/
+def initFullState (self : NFA) (prev next : Nat) : NFA :=
+  { self with states := self.states.modify prev fun s =>
+      { s with sparse := Array.ofFn (n := 256) fun i => ⟨i.val.toUInt8, next⟩ } }
+
+/-- `add_match`: `pid` at the end of the matches of `sid`. -/
+def addMatch (self : NFA) (sid pid : Nat) : NFA :=
+  { self with states := self.states.modify sid fun s => { s with «matches» := s.«matches».push pid } }
+
+/-- `copy_matches`: the matches of `src` at the end of those of `dst`. -/
+def copyMatches (self : NFA) (src dst : Nat) : NFA :=
+  let ms := self.states[src]!.«matches»
+  if ms.isEmpty then self else
+  { self with states := self.states.modify dst fun s => { s with «matches» := s.«matches» ++ ms } }
+
+def setFail (self : NFA) (sid fail : Nat) : NFA :=
+  { self with states := self.states.modify sid fun s => { s with fail } }
+
+/-- `alloc_dense_state`: a row of `FAIL`; its offset. -/
+def allocDenseState (self : NFA) : NFA × Nat :=
+  let id := self.dense.size
+  ({ self with dense := self.dense ++ Array.replicate (alphabetLen self.byteClasses) FAIL }, id)
+
+/-- `alloc_state`: a state with no transition, failing to the unanchored start state; its ID. -/
+def allocState (self : NFA) (depth : Nat) : NFA × Nat :=
+  let id := self.states.size
+  ({ self with states := self.states.push { fail := self.special.startUnanchoredId, depth } }, id)
+
+/-- The loop of `next_state`: follow failure transitions until `byte` has a transition. `fuel`
+bounds the failure transitions followed; `nextState` gives it more than any chain has. -/
+def nextStateGo (self : @& NFA) (anchored : Bool) (byte : UInt8) (fuel sid : Nat) : Nat :=
+  let next := self.followTransition sid byte
+  if next != FAIL then next
+  else if anchored then DEAD
+  else match fuel with
+    | 0 => DEAD
+    | fuel + 1 => nextStateGo self anchored byte fuel self.states[sid]!.fail
+
+/-- `Automaton::next_state`. -/
+@[inline] def nextState (self : @& NFA) (anchored : Bool) (sid : Nat) (byte : UInt8) : Nat :=
+  self.nextStateGo anchored byte (self.maxPatternLen + 1) sid
+
+/-- `Automaton::start_state`. -/
+def startState (self : NFA) (anchored : Bool) : Nat :=
+  if anchored then self.special.startAnchoredId else self.special.startUnanchoredId
+
+@[inline] def isSpecial (self : @& NFA) (sid : Nat) : Bool := sid ≤ self.special.maxSpecialId
+@[inline] def isDead (_self : @& NFA) (sid : Nat) : Bool := sid == DEAD
+@[inline] def isMatch (self : @& NFA) (sid : Nat) : Bool := sid != DEAD && sid ≤ self.special.maxMatchId
+def isStart (self : NFA) (sid : Nat) : Bool :=
+  sid == self.special.startUnanchoredId || sid == self.special.startAnchoredId
+def patternsLen (self : NFA) : Nat := self.patternLens.size
+@[inline] def patternLen (self : @& NFA) (pid : Nat) : Nat := self.patternLens[pid]!
+def matchLen (self : NFA) (sid : Nat) : Nat := self.states[sid]!.«matches».size
+@[inline] def matchPattern (self : @& NFA) (sid index : Nat) : Nat := self.states[sid]!.«matches»[index]!
+
+/-- `swap_states`. -/
+def swapStates (self : NFA) (id1 id2 : Nat) : NFA :=
+  { self with states := self.states.swapIfInBounds id1 id2 }
+
+/-- `remap`: every state ID held by a state, through `map`. -/
+def remap (self : NFA) (map : Nat → Nat) : NFA :=
+  let alen := alphabetLen self.byteClasses
+  let (states, dense) := (List.range self.states.size).foldl (init := (self.states, self.dense))
+    fun (states, dense) i =>
+      let d := states[i]!.dense
+      let states := states.modify i fun s =>
+        { s with fail := map s.fail, sparse := s.sparse.map fun t => { t with next := map t.next } }
+      let dense := if d != 0 then
+          (List.range alen).foldl (fun dense c => dense.modify (d + c) map) dense
+        else dense
+      (states, dense)
+  { self with states, dense }
+
+end NFA
+
+/-- `Remapper`: the permutation of the states made by a sequence of swaps. `map[i]` is the ID,
+before any swap, of the state now at index `i`. -/
+structure Remapper where
+  map : Array Nat
+
+namespace Remapper
+
+/-- `Remapper::new`: the identity. -/
+def new (nfa : NFA) : Remapper := ⟨Array.range nfa.states.size⟩
+
+/-- `Remapper::swap`: swap two states, and remember it. -/
+def swap (self : Remapper) (nfa : NFA) (id1 id2 : Nat) : Remapper × NFA :=
+  if id1 == id2 then (self, nfa)
+  else (⟨self.map.swapIfInBounds id1 id2⟩, nfa.swapStates id1 id2)
+
+/-- `Remapper::remap`: rewrite every state ID in `nfa` to where its state now is. -/
+def remap (self : Remapper) (nfa : NFA) : NFA :=
+  let inv := (List.range self.map.size).foldl (fun inv i => inv.set! self.map[i]! i)
+    (Array.replicate self.map.size 0)
+  nfa.remap fun sid => inv[sid]!
+
+end Remapper
+
+/-- `Builder::dense_depth`'s default: states whose `depth` is below it get a dense row. -/
+def denseDepth : Nat := 3
+
+/-- The walk of one needle in `build_trie`, from byte `depth` at state `prev`: the state the
+needle ends in, or `none` when the walk passes a match state (an earlier needle is a proper
+prefix of this one, which can therefore never be the leftmost-first match). -/
+def buildTrieGo (pat : @& ByteArray) (nfa : NFA) (byteset : ByteClassSet) (depth prev : Nat) :
+    NFA × ByteClassSet × Option Nat :=
+  if h : depth < pat.size then
+    if nfa.states[prev]!.isMatch then (nfa, byteset, none) else
+    let b := pat[depth]
+    let byteset := byteset.setRange b b
+    let next := nfa.followTransition prev b
+    if next != FAIL then buildTrieGo pat nfa byteset (depth + 1) next
+    else
+      let (nfa, next) := nfa.allocState depth
+      buildTrieGo pat (nfa.addTransition prev b next) byteset (depth + 1) next
+  else (nfa, byteset, some prev)
+termination_by pat.size - depth
+
+/-- `build_trie`: every needle walked from the unanchored start state. -/
+def buildTrie (nfa : NFA) (patterns : Array ByteArray) : NFA × ByteClassSet :=
+  (List.range patterns.size).foldl (init := (nfa, ByteClassSet.empty)) fun (nfa, byteset) pid =>
+    let pat := patterns[pid]!
+    let nfa := { nfa with
+      maxPatternLen := max nfa.maxPatternLen pat.size
+      patternLens := nfa.patternLens.push pat.size }
+    match buildTrieGo pat nfa byteset 0 nfa.special.startUnanchoredId with
+    | (nfa, byteset, none) => (nfa, byteset)
+    | (nfa, byteset, some prev) => (nfa.addMatch prev pid, byteset)
+
+/-- `init_unanchored_start_state`: both start states fail on every byte. -/
+def initUnanchoredStartState (nfa : NFA) : NFA :=
+  (nfa.initFullState nfa.special.startUnanchoredId FAIL).initFullState nfa.special.startAnchoredId FAIL
+
+/-- `add_dead_state_loop`. -/
+def addDeadStateLoop (nfa : NFA) : NFA := nfa.initFullState DEAD DEAD
+
+/-- `set_anchored_start_state`: the anchored start state has the unanchored one's transitions
+and matches, and fails to the dead state. -/
+def setAnchoredStartState (nfa : NFA) : NFA :=
+  let uid := nfa.special.startUnanchoredId
+  let aid := nfa.special.startAnchoredId
+  let sparse := nfa.states[uid]!.sparse
+  let nfa := { nfa with states := nfa.states.modify aid fun s => { s with sparse } }
+  (nfa.copyMatches uid aid).setFail aid DEAD
+
+/-- `add_unanchored_start_state_loop`: the unanchored start state stays on a byte no needle
+starts with. -/
+def addUnanchoredStartStateLoop (nfa : NFA) : NFA :=
+  let uid := nfa.special.startUnanchoredId
+  { nfa with states := nfa.states.modify uid fun s =>
+      { s with sparse := s.sparse.map fun t => if t.next == FAIL then { t with next := uid } else t } }
+
+/-- `densify`: a dense row for every state near the start (not for the dead and fail states). -/
+def densify (nfa : NFA) : NFA :=
+  (List.range nfa.states.size).foldl (init := nfa) fun nfa sid =>
+    if sid == DEAD || sid == FAIL then nfa
+    else if nfa.states[sid]!.depth ≥ denseDepth then nfa
+    else
+      let (nfa, dense) := nfa.allocDenseState
+      let sparse := nfa.states[sid]!.sparse
+      let classes := nfa.byteClasses
+      let nfa := { nfa with states := nfa.states.modify sid fun s => { s with dense } }
+      { nfa with dense := sparse.foldl (init := nfa.dense) fun row t =>
+          row.set! (dense + (classes.get t.byte).toNat) t.next }
+
+/-- One child `t` of state `id` in `fill_failure_transitions`: a match state fails to the dead
+state; any other fails where its parent's failure state goes on the same byte, and gets that
+state's matches after its own. -/
+def fillChild (nfa : NFA) (id : Nat) (t : Transition) : NFA :=
+  if nfa.states[t.next]!.isMatch then nfa.setFail t.next DEAD
+  else
+    let fail := nfa.nextState false nfa.states[id]!.fail t.byte
+    (nfa.setFail t.next fail).copyMatches fail t.next
+
+/-- The breadth-first loop of `fill_failure_transitions`, a level at a time: `level` holds the
+states of one depth, in the order Rust's queue has them; each child of each of them gets its
+failure transition, and the children are the next level. The last argument bounds the levels:
+`maxPatternLen` of them hold every state. -/
+def fillLevels (nfa : NFA) (level : Array Nat) : Nat → NFA
+  | 0 => nfa
+  | fuel + 1 =>
+    if level.isEmpty then nfa else
+    let (nfa, next) := level.foldl (init := (nfa, (#[] : Array Nat))) fun (nfa, next) id =>
+      nfa.states[id]!.sparse.foldl (init := (nfa, next)) fun (nfa, next) t =>
+        (fillChild nfa id t, next.push t.next)
+    fillLevels nfa next fuel
+
+/-- `fill_failure_transitions`. The children of the start state fail to it (what `allocState`
+set), or to the dead state when they are match states; they are the first level. -/
+def fillFailureTransitions (nfa : NFA) : NFA :=
+  let uid := nfa.special.startUnanchoredId
+  let (nfa, level) := nfa.states[uid]!.sparse.foldl (init := (nfa, (#[] : Array Nat)))
+    fun (nfa, level) t =>
+      if t.next == uid then (nfa, level)
+      else
+        (if nfa.states[t.next]!.isMatch then nfa.setFail t.next DEAD else nfa, level.push t.next)
+  fillLevels nfa level nfa.maxPatternLen
+
+/-- `close_start_state_loop_for_leftmost`: when the start state is a match state (an empty
+needle), it does not stay on a byte no needle starts with: the search is over. -/
+def closeStartStateLoopForLeftmost (nfa : NFA) : NFA :=
+  let uid := nfa.special.startUnanchoredId
+  let start := nfa.states[uid]!
+  if !start.isMatch then nfa else
+  let classes := nfa.byteClasses
+  let nfa := if start.dense == 0 then nfa else
+    { nfa with dense := start.sparse.foldl (init := nfa.dense) fun dense t =>
+        if t.next == uid then dense.set! (start.dense + (classes.get t.byte).toNat) DEAD else dense }
+  { nfa with states := nfa.states.modify uid fun s =>
+      { s with sparse := s.sparse.map fun t => if t.next == uid then { t with next := DEAD } else t } }
+
+/-- `shuffle`: the match states are moved to the IDs from 2 on, and the two start states to the
+two IDs after them, so that `isSpecial` and `isMatch` are comparisons. (The match states are
+first gathered from 4 on; the two start states, at 2 and 3, are then swapped with the last two
+of them.) -/
+def shuffle (nfa : NFA) : NFA :=
+  let oldUid := nfa.special.startUnanchoredId
+  let oldAid := nfa.special.startAnchoredId
+  let (remapper, nfa, nextAvail) := (List.range nfa.states.size).foldl
+    (init := (Remapper.new nfa, nfa, 4)) fun (remapper, nfa, nextAvail) sid =>
+      if sid < 4 || !nfa.states[sid]!.isMatch then (remapper, nfa, nextAvail)
+      else
+        let (remapper, nfa) := remapper.swap nfa sid nextAvail
+        (remapper, nfa, nextAvail + 1)
+  let newAid := nextAvail - 1
+  let (remapper, nfa) := remapper.swap nfa oldAid newAid
+  let newUid := nextAvail - 2
+  let (remapper, nfa) := remapper.swap nfa oldUid newUid
+  let maxMatchId := if nfa.states[newAid]!.isMatch then newAid else nextAvail - 3
+  let nfa := { nfa with special := { nfa.special with
+    maxMatchId, startUnanchoredId := newUid, startAnchoredId := newAid } }
+  remapper.remap nfa
+
+/-- The first half of `Compiler::compile`: the trie of the needles with its two start states and
+its dense rows, before any failure transition is computed. -/
+def NFA.trie (patterns : Array ByteArray) : NFA :=
+  -- Index 0 of `dense` means "no dense row", so a first entry keeps a real row off it.
+  let nfa : NFA := { dense := #[DEAD] }
+  let (nfa, _) := nfa.allocState 0
+  let (nfa, _) := nfa.allocState 0
+  let (nfa, uid) := nfa.allocState 0
+  let nfa := { nfa with special := { nfa.special with startUnanchoredId := uid } }
+  let (nfa, aid) := nfa.allocState 0
+  let nfa := { nfa with special := { nfa.special with startAnchoredId := aid } }
+  let nfa := addDeadStateLoop (initUnanchoredStartState nfa)
+  let (nfa, byteset) := buildTrie nfa patterns
+  let nfa := { nfa with byteClasses := byteset.byteClasses }
+  densify (addUnanchoredStartStateLoop (setAnchoredStartState nfa))
+
+/-- `Compiler::compile` up to the shuffle: the trie with its failure transitions. -/
+def NFA.unshuffled (patterns : Array ByteArray) : NFA :=
+  closeStartStateLoopForLeftmost (fillFailureTransitions (NFA.trie patterns))
+
+/-- `Compiler::compile` (`Builder::build`): the NFA of the needles. -/
+def NFA.new (patterns : Array ByteArray) : NFA :=
+  let nfa := shuffle (NFA.unshuffled patterns)
+  { nfa with special := { nfa.special with maxSpecialId := nfa.special.maxMatchId } }
+
+end Leangrep.AhoCorasick.Nfa.Noncontiguous
+```
+
+`Leangrep/AhoCorasick/Dfa.lean`:
+```lean
+import Leangrep.AhoCorasick.Nfa.Noncontiguous
+
+/-!
+Port of `aho-corasick-1.1.4/src/dfa.rs`: the DFA, a table with a transition for every state
+and byte class, built from the noncontiguous NFA by following its failure transitions once
+for each entry. A state's ID is its row's offset in the table (its index times the stride).
+
+Deliberate differences from Rust:
+- Leftmost-first only, no prefilter, IDs are `Nat` (as `Nfa/Noncontiguous.lean`).
+- `start_kind` is `StartKind::Unanchored` only: `finish_build_one_start` with `Anchored::No`.
+  `finish_build_both_starts` (a second copy of every state for anchored searches) and
+  `StartKind::Anchored` are not ported; the port's anchored search of a needle set is the
+  packed Rabin-Karp's `matchAt` (`RegexAutomata/Util/Prefilter.lean`).
+- `byte_classes` is always on (the builder's default); `memory_usage` is not ported.
+- `sparse_iter` is one recursion over the 256 bytes that carries its position in the state's
+  transitions (Rust: two nested loops over the same order).
+- An ID is multiplied by the stride where Rust shifts it by `stride2`: Lean's `Nat` shift goes
+  through the big-number library even for small numbers.
+-/
+namespace Leangrep.AhoCorasick
+open Leangrep.AhoCorasick.Util (Special)
+open Leangrep.AhoCorasick.Nfa
+open Leangrep.RegexAutomata.Util.Alphabet (ByteClasses)
+
+/-- The DFA. `trans[sid + class]` is the next state; `«matches»[sid / stride - 2]` are the
+pattern IDs of match state `sid`. -/
+structure DFA where
+  trans : Array Nat := #[]
+  «matches» : Array (Array Nat) := #[]
+  patternLens : Array Nat := #[]
+  stateLen : Nat := 0
+  alphabetLen : Nat := 0
+  stride2 : Nat := 0
+  byteClasses : ByteClasses := ByteClasses.singletons
+  maxPatternLen : Nat := 0
+  special : Special := {}
+  deriving Inhabited
+
+namespace DFA
+
+def DEAD : Nat := 0
+
+/-- `Automaton::start_state` (unanchored). -/
+def startState (self : DFA) : Nat := self.special.startUnanchoredId
+
+/-- `Automaton::next_state`. -/
+@[inline] def nextState (self : @& DFA) (sid : Nat) (byte : UInt8) : Nat :=
+  self.trans[sid + (self.byteClasses.get byte).toNat]!
+
+@[inline] def isSpecial (self : @& DFA) (sid : Nat) : Bool := sid ≤ self.special.maxSpecialId
+@[inline] def isDead (_self : @& DFA) (sid : Nat) : Bool := sid == DEAD
+@[inline] def isMatch (self : @& DFA) (sid : Nat) : Bool := sid != DEAD && sid ≤ self.special.maxMatchId
+def isStart (self : DFA) (sid : Nat) : Bool := sid == self.special.startUnanchoredId
+def patternsLen (self : DFA) : Nat := self.patternLens.size
+@[inline] def patternLen (self : @& DFA) (pid : Nat) : Nat := self.patternLens[pid]!
+def matchLen (self : DFA) (sid : Nat) : Nat := self.«matches»[(sid >>> self.stride2) - 2]!.size
+@[inline] def matchPattern (self : @& DFA) (sid index : Nat) : Nat :=
+  self.«matches»[(sid >>> self.stride2) - 2]![index]!
+
+end DFA
+
+/-- `sparse_iter`: `f` once for each byte class, on the class's first byte, with the state's
+transition on that byte (`FAIL` for none). `b` is the byte, `prevClass` the class of the byte
+before (256 before the first), `i` the position in `sparse`, which is sorted by byte. -/
+@[specialize] def sparseIter {σ : Type} (sparse : @& Array Noncontiguous.Transition)
+    (classes : @& ByteClasses) (f : σ → UInt8 → UInt8 → Nat → σ) (acc : σ)
+    (b : Nat := 0) (prevClass : Nat := 256) (i : Nat := 0) : σ :=
+  if b < 256 then
+    let byte := b.toUInt8
+    let cls := classes.get byte
+    let hit := if h : i < sparse.size then sparse[i].byte == byte else false
+    let next := if hit then sparse[i]!.next else Noncontiguous.FAIL
+    let acc := if cls.toNat != prevClass then f acc byte cls next else acc
+    sparseIter sparse classes f acc (b + 1) cls.toNat (if hit then i + 1 else i)
+  else acc
+termination_by 256 - b
+
+/-- `Builder::build_from_noncontiguous` with `finish_build_one_start` for an unanchored DFA.
+A state's new ID is its old one times the stride (Rust: shifted by `stride2`). -/
+def DFA.fromNoncontiguous (nnfa : Noncontiguous.NFA) : DFA :=
+  let byteClasses := nnfa.byteClasses
+  let stride2 := Noncontiguous.stride2 byteClasses
+  let stride := 1 <<< stride2
+  let stateLen := nnfa.states.size
+  let numMatchStates := nnfa.special.maxMatchId - 1
+  let (trans, ms) := (List.range stateLen).foldl
+    (init := (Array.replicate (stateLen * stride) DFA.DEAD,
+      Array.replicate numMatchStates (#[] : Array Nat)))
+    fun (trans, ms) oldsid =>
+      let state := nnfa.states[oldsid]!
+      let newsid := oldsid * stride
+      let ms := if state.isMatch then ms.set! (oldsid - 2) state.«matches» else ms
+      let trans := sparseIter state.sparse byteClasses (acc := trans) fun trans byte cls oldnextsid =>
+        let oldnextsid :=
+          if oldnextsid == Noncontiguous.FAIL then
+            if state.fail == Noncontiguous.DEAD then Noncontiguous.DEAD
+            else nnfa.nextState false state.fail byte
+          else oldnextsid
+        trans.set! (newsid + cls.toNat) (oldnextsid * stride)
+      (trans, ms)
+  { trans, «matches» := ms, patternLens := nnfa.patternLens, stateLen
+    alphabetLen := Noncontiguous.alphabetLen byteClasses, stride2, byteClasses
+    maxPatternLen := nnfa.maxPatternLen
+    special := {
+      maxSpecialId := nnfa.special.maxSpecialId * stride
+      maxMatchId := nnfa.special.maxMatchId * stride
+      startUnanchoredId := nnfa.special.startUnanchoredId * stride
+      startAnchoredId := DFA.DEAD } }
+
+/-- `DFA::new`: the unanchored leftmost-first DFA of the needles. -/
+def DFA.new (patterns : Array ByteArray) : DFA :=
+  DFA.fromNoncontiguous (Noncontiguous.NFA.new patterns)
+
+end Leangrep.AhoCorasick
+```
+
+`Leangrep/AhoCorasick/Automaton.lean`:
+```lean
+import Leangrep.AhoCorasick.Dfa
+import Leangrep.AhoCorasick.Packed.RabinKarp
+
+/-!
+Port of `aho-corasick-1.1.4/src/automaton.rs`: the `Automaton` trait and the search every
+automaton shares, `try_find_fwd` (leftmost, not overlapping).
+
+Deliberate differences from Rust:
+- `Automaton` is a class with the seven methods the search reads; `tryFindFwd` is specialised
+  for each instance (Rust monomorphises it). Not ported: the overlapping and stream searches,
+  the iterators, `earliest` (regex-automata never asks for it, and the match kind is never
+  `Standard`), the prefilter branches (`prefilter(false)`), `memory_usage`.
+- The search takes its range as `start` and `stop` (clamped to the haystack) and a flag for an
+  anchored search, where Rust takes an `Input`; a match is the packed searcher's `Match`
+  (Rust: the same `Match` type for both).
+- A search that starts after its end returns `none` (`Input::is_done`).
+-/
+namespace Leangrep.AhoCorasick
+open Packed (Match)
+
+/-- `Automaton`: what `tryFindFwd` needs of an Aho-Corasick automaton. -/
+class Automaton (A : Type) where
+  startState : A → Bool → Nat
+  nextState : A → Bool → Nat → UInt8 → Nat
+  isSpecial : A → Nat → Bool
+  isDead : A → Nat → Bool
+  isMatch : A → Nat → Bool
+  patternLen : A → Nat → Nat
+  matchPattern : A → Nat → Nat → Nat
+
+instance : Automaton Nfa.Noncontiguous.NFA where
+  startState := Nfa.Noncontiguous.NFA.startState
+  nextState := Nfa.Noncontiguous.NFA.nextState
+  isSpecial := Nfa.Noncontiguous.NFA.isSpecial
+  isDead := Nfa.Noncontiguous.NFA.isDead
+  isMatch := Nfa.Noncontiguous.NFA.isMatch
+  patternLen := Nfa.Noncontiguous.NFA.patternLen
+  matchPattern := Nfa.Noncontiguous.NFA.matchPattern
+
+instance : Automaton DFA where
+  startState dfa _ := dfa.startState
+  nextState dfa _ := dfa.nextState
+  isSpecial := DFA.isSpecial
+  isDead := DFA.isDead
+  isMatch := DFA.isMatch
+  patternLen := DFA.patternLen
+  matchPattern := DFA.matchPattern
+
+/-- `get_match`: match number `index` of match state `sid`, ending at `pos`. -/
+@[inline] def getMatch {A : Type} [Automaton A] (aut : A) (sid index pos : Nat) : Match :=
+  let pid := Automaton.matchPattern aut sid index
+  ⟨pid, pos - Automaton.patternLen aut pid, pos⟩
+
+/-- The loop of `try_find_fwd_imp`: from `pos` in state `sid`, with the last match seen. The
+search goes on after a match (a longer needle of an earlier ID may start at the same place)
+and ends in the dead state or at `stop`. -/
+@[specialize] def findFwdGo {A : Type} [Automaton A] (aut : A) (hay : @& ByteArray)
+    (anchored : Bool) (start stop pos sid : Nat) (mat : Option Match) : Option Match :=
+  if pos < stop then
+    let sid := Automaton.nextState aut anchored sid hay[pos]!
+    if Automaton.isSpecial aut sid then
+      if Automaton.isDead aut sid then mat
+      else if Automaton.isMatch aut sid then
+        let m := getMatch aut sid 0 (pos + 1)
+        findFwdGo aut hay anchored start stop (pos + 1) sid
+          (if anchored && m.start > start then mat else some m)
+      else findFwdGo aut hay anchored start stop (pos + 1) sid mat
+    else findFwdGo aut hay anchored start stop (pos + 1) sid mat
+  else mat
+termination_by stop - pos
+
+/-- `try_find_fwd`: the leftmost-first needle in `hay[start : stop]` (anchored: at `start`). -/
+@[specialize] def tryFindFwd {A : Type} [Automaton A] (aut : A) (hay : @& ByteArray)
+    (anchored : Bool) (start stop : Nat) : Option Match :=
+  let stop := min stop hay.size
+  if start > stop then none else
+  let sid := Automaton.startState aut anchored
+  let mat := if Automaton.isMatch aut sid then some (getMatch aut sid 0 start) else none
+  findFwdGo aut hay anchored start stop start sid mat
+
+end Leangrep.AhoCorasick
+```
+
+`Leangrep/AhoCorasick/Ahocorasick.lean`:
+```lean
+import Leangrep.AhoCorasick.Automaton
+
+/-!
+Port of `aho-corasick-1.1.4/src/ahocorasick.rs`: `AhoCorasick`, the searcher a caller builds. It
+holds one automaton, of the kind asked for.
+
+Deliberate differences from Rust:
+- `AhoCorasick` is an inductive with a constructor for each automaton, and `find` matches on it
+  (Rust: an `Arc<dyn AcAutomaton>`).
+- Two kinds: the noncontiguous NFA and the DFA. The contiguous NFA (`nfa/contiguous.rs`) is not
+  ported, so a caller that asks Rust for one (regex-automata, for more than 500 needles:
+  `util/prefilter/aho_corasick.rs`) asks the port for the noncontiguous NFA: the same matches, a
+  slower search. `AhoCorasickKind` has no automatic choice (`build_auto`): regex-automata
+  always names the kind.
+- The builder is `new` with the kind as an argument. Everything else it could set is fixed at
+  what regex-automata sets: leftmost-first, no prefilter, and of the start kinds
+  `StartKind::Unanchored` only (regex-automata asks for `Both`; an anchored search of a needle
+  set is the packed Rabin-Karp's `matchAt` in the port, `RegexAutomata/Util/Prefilter.lean`).
+- `find` takes the haystack and a range, where Rust takes an `Input`. Not ported: the other
+  searches and iterators, `replace_all`, the stream searches, the accessors.
+-/
+namespace Leangrep.AhoCorasick
+open Packed (Match)
+
+/-- `AhoCorasickKind`: which automaton an `AhoCorasick` holds. -/
+inductive AhoCorasickKind where
+  | noncontiguousNFA
+  | dfa
+  deriving BEq, Repr, Inhabited
+
+/-- `AhoCorasick`: a searcher for a set of needles. -/
+inductive AhoCorasick where
+  | noncontiguous (nfa : Nfa.Noncontiguous.NFA)
+  | dfa (dfa : DFA)
+  deriving Inhabited
+
+namespace AhoCorasick
+
+/-- `AhoCorasickBuilder::build`: the automaton of the kind asked for, from the noncontiguous NFA
+of the needles. -/
+def new (kind : AhoCorasickKind) (patterns : Array ByteArray) : AhoCorasick :=
+  let nfa := Nfa.Noncontiguous.NFA.new patterns
+  match kind with
+  | AhoCorasickKind.noncontiguousNFA => .noncontiguous nfa
+  | AhoCorasickKind.dfa => .dfa (DFA.fromNoncontiguous nfa)
+
+/-- `AhoCorasick::find`: the leftmost-first needle in `hay[start : stop]`. -/
+def find (self : AhoCorasick) (hay : @& ByteArray) (start stop : Nat) : Option Match :=
+  match self with
+  | .noncontiguous n => tryFindFwd n hay false start stop
+  | .dfa d => tryFindFwd d hay false start stop
+
+end AhoCorasick
+
+end Leangrep.AhoCorasick
+```
+
+- Step 2. `cd ../leangrep-p18.6 && lake build Leangrep.AhoCorasick.Ahocorasick` builds the five
+  modules with no error and no warning of theirs. Three things a reader will meet in them, so that
+  nobody "fixes" them: the field `«matches»` is written with guillemets everywhere, because
+  `matches` is a keyword of Lean (DECISIONS.md D-021); a pattern variable is never named `dfa` or
+  `noncontiguous` inside `namespace AhoCorasick`, where those names are the constructors; and a state
+  ID is multiplied by the stride, not shifted, because `Nat`'s `<<<` goes through the big-number
+  library (finding 5).
+- Step 3, the suite. The failure to see first: `cd ../leangrep-p18.6 && lake test -- aho-corasick`
+  prints `no test suite matches [aho-corasick]` and exits 1. Then create `Tests/AhoCorasick.lean`
+  (the whole file):
+
+```lean
+import Tests.Harness
+import Leangrep.AhoCorasick.Ahocorasick
+
+/-!
+Suite `aho-corasick` (PLAN.md P18.6a): the Aho-Corasick automata of `Leangrep/AhoCorasick/`.
+
+* `tables`: the tests of `aho-corasick-1.1.4/src/tests.rs` for leftmost-first, unanchored searches
+  (`AC_LEFTMOST_FIRST`: the collections `BASICS`, `NON_OVERLAPPING`, `LEFTMOST`, `LEFTMOST_FIRST`
+  and `REGRESSION`, 89 tests, names kept), on the noncontiguous NFA and on the DFA: Rust's
+  `search_leftmost_first::nfa_noncontig_no_prefilter` and `search_leftmost_first::dfa_no_prefilter`.
+  Not ported: the collections of the other match kinds and of anchored, overlapping and stream
+  searches, and the configurations of what the port does not have (the contiguous NFA, the crate's
+  prefilters, `StartKind::Both`, `ascii_case_insensitive`, `dense_depth`, `byte_classes(false)`).
+* `againstFindAt`: both automata against the packed Rabin-Karp's `findAt`, which is proved to return
+  the leftmost-first match (`findAt_spec`), on random needle sets, from every start and with two ends.
+* `semantics`: the executable form of the specification the proofs use
+  (`LeangrepProofs/AhoCorasick/`): `TransWF` on the three stages of the NFA, `TrieWF` on
+  `NFA.trie`, `FailWF` and `NextSpec` on `NFA.unshuffled` and `NFA.new`, and the fields of `Sem`
+  on `NFA.new` and on the DFA built from it, on random needle sets.
+-/
+namespace Tests.AhoCorasick
+open Leangrep.AhoCorasick Leangrep.AhoCorasick.Nfa.Noncontiguous
+open Leangrep.AhoCorasick.Packed (RabinKarp)
+
+/-- `SearchTest` of `tests.rs`: needles, a haystack, and every match `(pattern, start, end)`. -/
+structure SearchTest where
+  name : String
+  patterns : Array String
+  haystack : String
+  «matches» : Array (Nat × Nat × Nat)
+
+def BASICS : Array SearchTest := #[
+  ⟨"basic000", #[], "", #[]⟩,
+  ⟨"basic001", #[""], "a", #[(0, 0, 0), (0, 1, 1)]⟩,
+  ⟨"basic002", #["a"], "", #[]⟩,
+  ⟨"basic010", #["a"], "a", #[(0, 0, 1)]⟩,
+  ⟨"basic020", #["a"], "aa", #[(0, 0, 1), (0, 1, 2)]⟩,
+  ⟨"basic030", #["a"], "aaa", #[(0, 0, 1), (0, 1, 2), (0, 2, 3)]⟩,
+  ⟨"basic040", #["a"], "aba", #[(0, 0, 1), (0, 2, 3)]⟩,
+  ⟨"basic050", #["a"], "bba", #[(0, 2, 3)]⟩,
+  ⟨"basic060", #["a"], "bbb", #[]⟩,
+  ⟨"basic070", #["a"], "bababbbba", #[(0, 1, 2), (0, 3, 4), (0, 8, 9)]⟩,
+  ⟨"basic100", #["aa"], "", #[]⟩,
+  ⟨"basic110", #["aa"], "aa", #[(0, 0, 2)]⟩,
+  ⟨"basic120", #["aa"], "aabbaa", #[(0, 0, 2), (0, 4, 6)]⟩,
+  ⟨"basic130", #["aa"], "abbab", #[]⟩,
+  ⟨"basic140", #["aa"], "abbabaa", #[(0, 5, 7)]⟩,
+  ⟨"basic200", #["abc"], "abc", #[(0, 0, 3)]⟩,
+  ⟨"basic210", #["abc"], "zazabzabcz", #[(0, 6, 9)]⟩,
+  ⟨"basic220", #["abc"], "zazabczabcz", #[(0, 3, 6), (0, 7, 10)]⟩,
+  ⟨"basic300", #["a", "b"], "", #[]⟩,
+  ⟨"basic310", #["a", "b"], "z", #[]⟩,
+  ⟨"basic320", #["a", "b"], "b", #[(1, 0, 1)]⟩,
+  ⟨"basic330", #["a", "b"], "a", #[(0, 0, 1)]⟩,
+  ⟨"basic340", #["a", "b"], "abba", #[(0, 0, 1), (1, 1, 2), (1, 2, 3), (0, 3, 4)]⟩,
+  ⟨"basic350", #["b", "a"], "abba", #[(1, 0, 1), (0, 1, 2), (0, 2, 3), (1, 3, 4)]⟩,
+  ⟨"basic360", #["abc", "bc"], "xbc", #[(1, 1, 3)]⟩,
+  ⟨"basic400", #["foo", "bar"], "", #[]⟩,
+  ⟨"basic410", #["foo", "bar"], "foobar", #[(0, 0, 3), (1, 3, 6)]⟩,
+  ⟨"basic420", #["foo", "bar"], "barfoo", #[(1, 0, 3), (0, 3, 6)]⟩,
+  ⟨"basic430", #["foo", "bar"], "foofoo", #[(0, 0, 3), (0, 3, 6)]⟩,
+  ⟨"basic440", #["foo", "bar"], "barbar", #[(1, 0, 3), (1, 3, 6)]⟩,
+  ⟨"basic450", #["foo", "bar"], "bafofoo", #[(0, 4, 7)]⟩,
+  ⟨"basic460", #["bar", "foo"], "bafofoo", #[(1, 4, 7)]⟩,
+  ⟨"basic470", #["foo", "bar"], "fobabar", #[(1, 4, 7)]⟩,
+  ⟨"basic480", #["bar", "foo"], "fobabar", #[(0, 4, 7)]⟩,
+  ⟨"basic600", #[""], "", #[(0, 0, 0)]⟩,
+  ⟨"basic610", #[""], "a", #[(0, 0, 0), (0, 1, 1)]⟩,
+  ⟨"basic620", #[""], "abc", #[(0, 0, 0), (0, 1, 1), (0, 2, 2), (0, 3, 3)]⟩,
+  ⟨"basic700", #["yabcdef", "abcdezghi"], "yabcdefghi", #[(0, 0, 7)]⟩,
+  ⟨"basic710", #["yabcdef", "abcdezghi"], "yabcdezghi", #[(1, 1, 10)]⟩,
+  ⟨"basic720", #["yabcdef", "bcdeyabc", "abcdezghi"], "yabcdezghi", #[(2, 1, 10)]⟩
+]
+
+def NON_OVERLAPPING : Array SearchTest := #[
+  ⟨"nover010", #["abcd", "bcd", "cd"], "abcd", #[(0, 0, 4)]⟩,
+  ⟨"nover020", #["bcd", "cd", "abcd"], "abcd", #[(2, 0, 4)]⟩,
+  ⟨"nover030", #["abc", "bc"], "zazabcz", #[(0, 3, 6)]⟩,
+  ⟨"nover100", #["ab", "ba"], "abababa", #[(0, 0, 2), (0, 2, 4), (0, 4, 6)]⟩,
+  ⟨"nover200", #["foo", "foo"], "foobarfoo", #[(0, 0, 3), (0, 6, 9)]⟩,
+  ⟨"nover300", #["", ""], "", #[(0, 0, 0)]⟩,
+  ⟨"nover310", #["", ""], "a", #[(0, 0, 0), (0, 1, 1)]⟩
+]
+
+def LEFTMOST : Array SearchTest := #[
+  ⟨"leftmost000", #["ab", "ab"], "abcd", #[(0, 0, 2)]⟩,
+  ⟨"leftmost010", #["a", ""], "a", #[(0, 0, 1)]⟩,
+  ⟨"leftmost011", #["a", ""], "ab", #[(0, 0, 1), (1, 2, 2)]⟩,
+  ⟨"leftmost020", #["", ""], "a", #[(0, 0, 0), (0, 1, 1)]⟩,
+  ⟨"leftmost030", #["a", "ab"], "aa", #[(0, 0, 1), (0, 1, 2)]⟩,
+  ⟨"leftmost031", #["ab", "a"], "aa", #[(1, 0, 1), (1, 1, 2)]⟩,
+  ⟨"leftmost032", #["ab", "a"], "xayabbbz", #[(1, 1, 2), (0, 3, 5)]⟩,
+  ⟨"leftmost300", #["abcd", "bce", "b"], "abce", #[(1, 1, 4)]⟩,
+  ⟨"leftmost310", #["abcd", "ce", "bc"], "abce", #[(2, 1, 3)]⟩,
+  ⟨"leftmost320", #["abcd", "bce", "ce", "b"], "abce", #[(1, 1, 4)]⟩,
+  ⟨"leftmost330", #["abcd", "bce", "cz", "bc"], "abcz", #[(3, 1, 3)]⟩,
+  ⟨"leftmost340", #["bce", "cz", "bc"], "bcz", #[(2, 0, 2)]⟩,
+  ⟨"leftmost350", #["abc", "bd", "ab"], "abd", #[(2, 0, 2)]⟩,
+  ⟨"leftmost360", #["abcdefghi", "hz", "abcdefgh"], "abcdefghz", #[(2, 0, 8)]⟩,
+  ⟨"leftmost370", #["abcdefghi", "cde", "hz", "abcdefgh"], "abcdefghz", #[(3, 0, 8)]⟩,
+  ⟨"leftmost380", #["abcdefghi", "hz", "abcdefgh", "a"], "abcdefghz", #[(2, 0, 8)]⟩,
+  ⟨"leftmost390", #["b", "abcdefghi", "hz", "abcdefgh"], "abcdefghz", #[(3, 0, 8)]⟩,
+  ⟨"leftmost400", #["h", "abcdefghi", "hz", "abcdefgh"], "abcdefghz", #[(3, 0, 8)]⟩,
+  ⟨"leftmost410", #["z", "abcdefghi", "hz", "abcdefgh"], "abcdefghz", #[(3, 0, 8), (0, 8, 9)]⟩
+]
+
+def LEFTMOST_FIRST : Array SearchTest := #[
+  ⟨"leftfirst000", #["ab", "abcd"], "abcd", #[(0, 0, 2)]⟩,
+  ⟨"leftfirst010", #["", "a"], "a", #[(0, 0, 0), (0, 1, 1)]⟩,
+  ⟨"leftfirst011", #["", "a", ""], "a", #[(0, 0, 0), (0, 1, 1)]⟩,
+  ⟨"leftfirst012", #["a", "", ""], "a", #[(0, 0, 1)]⟩,
+  ⟨"leftfirst013", #["", "", "a"], "a", #[(0, 0, 0), (0, 1, 1)]⟩,
+  ⟨"leftfirst014", #["a", ""], "a", #[(0, 0, 1)]⟩,
+  ⟨"leftfirst015", #["a", ""], "ab", #[(0, 0, 1), (1, 2, 2)]⟩,
+  ⟨"leftfirst020", #["abcd", "ab"], "abcd", #[(0, 0, 4)]⟩,
+  ⟨"leftfirst030", #["ab", "ab"], "abcd", #[(0, 0, 2)]⟩,
+  ⟨"leftfirst040", #["a", "ab"], "xayabbbz", #[(0, 1, 2), (0, 3, 4)]⟩,
+  ⟨"leftfirst100", #["abcdefg", "bcde", "bcdef"], "abcdef", #[(1, 1, 5)]⟩,
+  ⟨"leftfirst110", #["abcdefg", "bcdef", "bcde"], "abcdef", #[(1, 1, 6)]⟩,
+  ⟨"leftfirst300", #["abcd", "b", "bce"], "abce", #[(1, 1, 2)]⟩,
+  ⟨"leftfirst310", #["abcd", "b", "bce", "ce"], "abce", #[(1, 1, 2), (3, 2, 4)]⟩,
+  ⟨"leftfirst320", #["a", "abcdefghi", "hz", "abcdefgh"], "abcdefghz", #[(0, 0, 1), (2, 7, 9)]⟩,
+  ⟨"leftfirst330", #["a", "abab"], "abab", #[(0, 0, 1), (0, 2, 3)]⟩,
+  ⟨"leftfirst400", #["amwix", "samwise", "sam"], "Zsamwix", #[(2, 1, 4)]⟩
+]
+
+def REGRESSION : Array SearchTest := #[
+  ⟨"regression010", #["inf", "ind"], "infind", #[(0, 0, 3), (1, 3, 6)]⟩,
+  ⟨"regression020", #["ind", "inf"], "infind", #[(1, 0, 3), (0, 3, 6)]⟩,
+  ⟨"regression030", #["libcore/", "libstd/"], "libcore/char/methods.rs", #[(0, 0, 8)]⟩,
+  ⟨"regression040", #["libstd/", "libcore/"], "libcore/char/methods.rs", #[(1, 0, 8)]⟩,
+  ⟨"regression050", #["\x00\x00\x01", "\x00\x00\x00"], "\x00\x00\x00", #[(1, 0, 3)]⟩,
+  ⟨"regression060", #["\x00\x00\x00", "\x00\x00\x01"], "\x00\x00\x00", #[(0, 0, 3)]⟩
+]
+
+
+/-- `AC_LEFTMOST_FIRST`. -/
+def AC_LEFTMOST_FIRST : Array (Array SearchTest) :=
+  #[BASICS, NON_OVERLAPPING, LEFTMOST, LEFTMOST_FIRST, REGRESSION]
+
+/-- `FindIter` (`automaton.rs`): the matches of `find`, one after the other. An empty match where
+the match before ended is not reported: the search is made again one byte on. -/
+def findIter (ac : AhoCorasick) (hay : ByteArray) : Array (Nat × Nat × Nat) := Id.run do
+  let mut out := #[]
+  let mut start := 0
+  let mut last : Option Nat := none
+  for _ in [0:hay.size + 2] do
+    let some m := ac.find hay start hay.size | break
+    let mut m := m
+    if m.start == m.stop && some m.stop == last then
+      start := start + 1
+      let some m' := ac.find hay start hay.size | break
+      m := m'
+    start := m.stop
+    last := some m.stop
+    out := out.push (m.id, m.start, m.stop)
+  return out
+
+/-- `run_search_tests` for one automaton. -/
+def tables : TestM Unit := do
+  for (kind, cfg) in [(AhoCorasickKind.noncontiguousNFA, "nfa_noncontig_no_prefilter"),
+      (AhoCorasickKind.dfa, "dfa_no_prefilter")] do
+    for coll in AC_LEFTMOST_FIRST do
+      for t in coll do
+        let ac := AhoCorasick.new kind (t.patterns.map (·.toUTF8))
+        checkEq s!"aho-corasick/search_leftmost_first::{cfg}/{t.name}"
+          (findIter ac t.haystack.toUTF8) t.«matches»
+
+/-- Random needles: `n` of them, 1 to `maxLen` bytes each, over the first `alpha` letters. -/
+def randomNeedles (g : Rng) (n maxLen alpha : Nat) : Array ByteArray × Rng := Id.run do
+  let mut g := g
+  let mut pats : Array ByteArray := #[]
+  for _ in [0:n] do
+    let (len, g1) := g.below maxLen
+    g := g1
+    let mut p := ByteArray.empty
+    for _ in [0:len + 1] do
+      let (c, g2) := g.below alpha
+      g := g2
+      p := p.push (97 + c).toUInt8
+    pats := pats.push p
+  return (pats, g)
+
+/-- Both automata return what `RabinKarp.findAt` returns. -/
+def againstFindAt : TestM Unit := do
+  let mut g : Rng := {}
+  let mut runs := 0
+  let mut bad := 0
+  for _ in [0:3000] do
+    let (alpha, g1) := g.below 2
+    let (n, g2) := g1.below 7
+    let (pats, g3) := randomNeedles g2 (n + 1) 5 (alpha + 2)
+    let (hlen, g4) := g3.below 25
+    g := g4
+    let mut hay := ByteArray.empty
+    for _ in [0:hlen] do
+      let (c, g5) := g.below (alpha + 2)
+      g := g5
+      hay := hay.push (97 + c).toUInt8
+    let some rk := RabinKarp.new pats | fail "aho-corasick/against-findAt/new" s!"{pats}"; continue
+    let nfa := AhoCorasick.new .noncontiguousNFA pats
+    let dfa := AhoCorasick.new .dfa pats
+    for start in [0:hay.size + 2] do
+      for stop in [hay.size - 1, hay.size + 1] do
+        let want := rk.findAt hay start stop
+        runs := runs + 2
+        if nfa.find hay start stop != want then bad := bad + 1
+        if dfa.find hay start stop != want then bad := bad + 1
+  IO.println s!"  aho-corasick/against-findAt: {runs} comparisons, {bad} mismatches"
+  checkEq "aho-corasick/against-findAt" bad 0
+
+/-! ### The specification, in executable form -/
+
+/-- `Occurs` (`LeangrepProofs`): the needle occurs in `buf` at `p` and ends by `hi`. -/
+def occursAt (pat buf : ByteArray) (p hi : Nat) : Bool :=
+  p + pat.size ≤ hi && (List.range pat.size).all fun j => buf[p + j]! == pat[j]!
+
+/-- `Live`: no earlier needle is a proper prefix of needle `i`. -/
+def live (pats : Array ByteArray) (i : Nat) : Bool :=
+  (List.range i).all fun j =>
+    !(pats[j]!.size < pats[i]!.size && occursAt pats[j]! pats[i]! 0 pats[i]!.size)
+
+/-- `InT`: `buf[lo:hi]` is a prefix of a live needle. -/
+def inT (pats : Array ByteArray) (buf : ByteArray) (lo hi : Nat) : Bool :=
+  (List.range pats.size).any fun i =>
+    live pats i && hi - lo ≤ pats[i]!.size &&
+      (List.range (hi - lo)).all fun x => buf[lo + x]! == pats[i]![x]!
+
+/-- `NoOccBefore`: no needle occurs in `buf[lo:hi]` starting before `k`. -/
+def noOccBefore (pats : Array ByteArray) (buf : ByteArray) (lo k hi : Nat) : Bool :=
+  (List.range pats.size).all fun i =>
+    (List.range (k - lo)).all fun d => !occursAt pats[i]! buf (lo + d) hi
+
+/-- The label of every state `Lab` reaches (the bytes of the trie path to it), and whether some
+state was reached twice. -/
+def labels (nfa : NFA) : Array (Option ByteArray) × Bool := Id.run do
+  let uid := nfa.special.startUnanchoredId
+  let mut lab : Array (Option ByteArray) := Array.replicate nfa.states.size none
+  lab := lab.set! uid (some ByteArray.empty)
+  let mut twice := false
+  let mut queue := #[uid]
+  let mut head := 0
+  while head < queue.size do
+    let s := queue[head]!
+    head := head + 1
+    let u := (lab[s]!).getD ByteArray.empty
+    for b in [0:256] do
+      let t := nfa.followTransition s b.toUInt8
+      if t != FAIL && t != DEAD && t != uid then
+        if (lab[t]!).isSome then twice := true
+        lab := lab.set! t (some (u.push b.toUInt8))
+        queue := queue.push t
+  return (lab, twice)
+
+/-- The state whose label is `buf[lo:hi]`. -/
+def stateOf (lab : Array (Option ByteArray)) (buf : ByteArray) (lo hi : Nat) : Option Nat :=
+  (List.range lab.size).find? fun s => match lab[s]! with
+    | some u => u.size == hi - lo && (List.range u.size).all fun x => u[x]! == buf[lo + x]!
+    | none => false
+
+/-- The checks of one needle set: `(checks, the first failure)`. -/
+def semanticsOf (pats : Array ByteArray) (bytes : Array UInt8) : Nat × Option String := Id.run do
+  let mut n := 0
+  let mut bad : Option String := none
+  let note (bad : Option String) (ok : Bool) (msg : String) : Option String :=
+    if ok || bad.isSome then bad else some msg
+  -- `TransWF` on the three stages; `TrieWF` on `NFA.trie`; `FailWF` and `NextSpec` on the two others
+  for (name, nfa) in [("trie", NFA.trie pats), ("unshuffled", NFA.unshuffled pats), ("new", NFA.new pats)] do
+    let uid := nfa.special.startUnanchoredId
+    let (lab, twice) := labels nfa
+    n := n + 3
+    bad := note bad (uid != DEAD && uid != FAIL) s!"{name}: start_ne"
+    bad := note bad (bytes.all fun b => nfa.followTransition DEAD b == DEAD) s!"{name}: dead_loop"
+    bad := note bad (bytes.all fun b => nfa.followTransition uid b != FAIL) s!"{name}: start_loop"
+    n := n + 1
+    bad := note bad (!twice) s!"{name}: inj"
+    -- a state's transitions are sorted, `followTransition` is the lookup in them, and two bytes
+    -- of one class go to the same state (the first byte of a class stands for it)
+    for s in [0:nfa.states.size] do
+      let sparse := nfa.states[s]!.sparse
+      n := n + 3
+      bad := note bad ((List.range (sparse.size - 1)).all fun i => sparse[i]!.byte < sparse[i + 1]!.byte)
+        s!"{name}: sparse_sorted (state {s})"
+      bad := note bad ((List.range 256).all fun b =>
+        nfa.followTransition s b.toUInt8 == followTransitionSparse sparse b.toUInt8)
+        s!"{name}: follow_sparse (state {s})"
+      bad := note bad ((List.range 255).all fun b =>
+        nfa.byteClasses.get b.toUInt8 != nfa.byteClasses.get (b + 1).toUInt8 ||
+          nfa.followTransition s b.toUInt8 == nfa.followTransition s (b + 1).toUInt8)
+        s!"{name}: class_eq (state {s})"
+    for i in [0:pats.size] do
+      n := n + 2
+      bad := note bad (nfa.patternLens[i]! == pats[i]!.size) s!"{name}: lens"
+      bad := note bad (pats[i]!.size ≤ nfa.maxPatternLen) s!"{name}: maxLen"
+      if live pats i then
+        for d in [0:pats[i]!.size + 1] do
+          n := n + 1
+          bad := note bad (stateOf lab pats[i]! 0 d).isSome s!"{name}: complete (needle {i}, {d})"
+    for s in [0:nfa.states.size] do
+      let ms := nfa.states[s]!.«matches».toList
+      n := n + 1
+      bad := note bad (ms.zip (ms.drop 1) |>.all fun (a, b) => a < b) s!"{name}: sorted (state {s})"
+      let some u := lab[s]! | continue
+      let hi := u.size
+      n := n + 1
+      bad := note bad (inT pats u 0 hi) s!"{name}: inT (state {s})"
+      if name == "trie" then
+        n := n + 2
+        let own := (List.range pats.size).filter fun i =>
+          live pats i && pats[i]!.size == hi && occursAt pats[i]! u 0 hi
+        bad := note bad (ms == own) s!"trie: own (state {s}): {ms}, expected {own}"
+        bad := note bad (hi == 0 || nfa.states[s]!.fail == uid) s!"trie: fail_start (state {s})"
+      else
+        -- `FailWF`: the failure transition and the matches
+        n := n + 1
+        let want := (List.range pats.size).filter fun i => live pats i &&
+          (List.range (hi + 1)).any fun c =>
+            c + pats[i]!.size == hi && occursAt pats[i]! u c hi && noOccBefore pats u 0 c hi
+        bad := note bad (ms == want) s!"{name}: matches (state {s}): {ms}, expected {want}"
+        if hi > 0 then
+          n := n + 1
+          let k := ((List.range (hi + 1)).find? fun k => k ≥ 1 && inT pats u k hi).getD hi
+          let wantFail := if noOccBefore pats u 0 k hi then (stateOf lab u k hi).getD FAIL else DEAD
+          bad := note bad (nfa.states[s]!.fail == wantFail)
+            s!"{name}: fail (state {s}): {nfa.states[s]!.fail}, expected {wantFail}"
+        -- `NextSpec`
+        for b in bytes do
+          n := n + 1
+          let buf := u.push b
+          let k := ((List.range (hi + 2)).find? fun k => inT pats buf k (hi + 1)).getD (hi + 1)
+          let wantNext := if noOccBefore pats buf 0 k hi then (stateOf lab buf k (hi + 1)).getD FAIL else DEAD
+          bad := note bad (nfa.nextState false s b == wantNext)
+            s!"{name}: next (state {s}, byte {b}): {nfa.nextState false s b}, expected {wantNext}"
+  -- `Sem` on `NFA.new` and on the DFA: a labelled state is alive, special exactly when a match
+  -- state, a match state exactly when it has matches; the DFA is the NFA with every ID times the stride
+  let nfa := NFA.new pats
+  let dfa := DFA.fromNoncontiguous nfa
+  let stride := 1 <<< dfa.stride2
+  let (lab, _) := labels nfa
+  n := n + 2
+  bad := note bad (dfa.startState == nfa.special.startUnanchoredId * stride) "dfa: start"
+  bad := note bad (stride == 1 <<< stride2 nfa.byteClasses) "dfa: stride"
+  for s in [0:nfa.states.size] do
+    let some _ := lab[s]! | continue
+    let ms := nfa.states[s]!.«matches»
+    n := n + 6
+    bad := note bad (!nfa.isDead s && !dfa.isDead (s * stride)) s!"sem: alive (state {s})"
+    bad := note bad (nfa.isSpecial s == nfa.isMatch s) s!"sem: special (state {s})"
+    bad := note bad (dfa.isSpecial (s * stride) == dfa.isMatch (s * stride)) s!"sem: dfa special (state {s})"
+    bad := note bad (nfa.isMatch s == !ms.isEmpty) s!"sem: isMatch (state {s})"
+    bad := note bad (dfa.isMatch (s * stride) == !ms.isEmpty) s!"sem: dfa isMatch (state {s})"
+    bad := note bad (ms.isEmpty || (dfa.matchPattern (s * stride) 0 == ms[0]! &&
+      dfa.patternLen ms[0]! == pats[ms[0]!]!.size && nfa.patternLen ms[0]! == pats[ms[0]!]!.size))
+      s!"sem: first pattern (state {s})"
+    for b in bytes do
+      n := n + 1
+      bad := note bad (dfa.nextState (s * stride) b == nfa.nextState false s b * stride)
+        s!"sem: dfa next (state {s}, byte {b})"
+  return (n, bad)
+
+/-- The specification on random needle sets (none empty), and on a few fixed ones. -/
+def semantics : TestM Unit := do
+  let bytes : Array UInt8 := #[97, 98, 99, 120, 0, 255]
+  let mut g : Rng := {}
+  let mut n := 0
+  let mut sets := 0
+  let mut bad : Option String := none
+  let fixed : List (Array String) := [#["a"], #["ab", "abcd"], #["abcd", "ab"], #["abcd", "bc"],
+    #["abcd", "bcx", "bc"], #["xabyz", "ab", "aby"], #["abcd", "b", "bce"], #["a", "a"],
+    #["amwix", "samwise", "sam"], #["abcdefg", "bcde", "bcdef"]]
+  for ps in fixed do
+    let (c, b) := semanticsOf (ps.map (·.toUTF8)) bytes
+    n := n + c
+    sets := sets + 1
+    if bad.isNone then bad := b.map fun m => s!"{ps}: {m}"
+  for _ in [0:1500] do
+    let (alpha, g1) := g.below 2
+    let (k, g2) := g1.below 7
+    let (pats, g3) := randomNeedles g2 (k + 1) 6 (alpha + 2)
+    g := g3
+    let (c, b) := semanticsOf pats bytes
+    n := n + c
+    sets := sets + 1
+    if bad.isNone then bad := b.map fun m => s!"{pats}: {m}"
+  IO.println s!"  aho-corasick/semantics: {sets} needle sets, {n} checks"
+  match bad with
+  | none => pass
+  | some m => fail "aho-corasick/semantics" m
+
+def run : TestM Unit := do
+  tables
+  againstFindAt
+  semantics
+
+end Tests.AhoCorasick
+```
+
+  and register it, two edits in `Tests/Main.lean`:
+
+Edit 1 of 2. Replace
+```lean
+import Tests.Os
+
+```
+by
+```lean
+import Tests.Os
+import Tests.AhoCorasick
+
+```
+Edit 2 of 2. Replace
+```lean
+  ("encoding-rs-io", Tests.EncodingRsIo.run),
+  ("os", Tests.Os.run)
+]
+```
+by
+```lean
+  ("encoding-rs-io", Tests.EncodingRsIo.run),
+  ("os", Tests.Os.run),
+  ("aho-corasick", Tests.AhoCorasick.run)
+]
+```
+
+- Step 4. `cd ../leangrep-p18.6 && lake test -- aho-corasick` prints, in session 242,
+  ```
+    aho-corasick/against-findAt: 168592 comparisons, 0 mismatches
+    aho-corasick/semantics: 1510 needle sets, 891024 checks
+  aho-corasick: 180 passed, 0 failed, 0 skipped
+  ```
+  The 180 checks are the 89 tests of the crate's five collections on each of the two automata, and
+  the two property checks. `semantics` is the run-first check of P18.6b to P18.6g (Phase 13 rule
+  3): it reads `NFA.trie`, `NFA.unshuffled`, `NFA.new` and the DFA, and compares each field of the
+  structures those tasks prove (`TransWF`, `TrieWF`, `FailWF`, `nextState_spec`, `Sem`) with a
+  direct computation from the needles. It passes before any of them is proved, which is the point.
+- The four commands. Session 242 saw, on `5015320` with this task: `lake build` "Build completed
+  successfully (454 jobs)" (12 more than `main`'s 442: the five modules and the suite's);
+  `lake test` 75 summary lines that sum to 732,635 passed, 0 failed, 25,968 skipped (one line and
+  180 passes more: `aho-corasick: 180 passed, 0 failed, 0 skipped`); `scripts/difftest.sh`
+  `difftest-selftest: 26 passed, 0 failed` and `difftest: 2865 passed, 0 failed` (as before);
+  `scripts/lint.sh` `lint: ok`.
+- The gate (rule 3; this step's "Task gates"): `cd ../leangrep-p18.6 && sha256sum .lake/build/bin/leangrep .lake/p18.6/base`
+  prints the same sum twice (`3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` on
+  the `main` of session 242). If the two differ, a module of `Leangrep.lean`'s closure imports one
+  of the five: find the import and remove it. Do not time anything.
+- Done when: the six files are as printed and the suite is registered; `lake test -- aho-corasick`
+  prints the three lines above with 0 mismatches and 180 passed; the four commands pass with the
+  numbers above (plus what `main` gained since session 242); the binary's sha256 is the base's;
+  `/usr/bin/grep -c "AhoCorasick\.\(Util\|Nfa\|Dfa\|Automaton\|Ahocorasick\)" Leangrep.lean` prints
+  0. PORT_MAP.md: the row of `aho-corasick-1.1.4/src/` says which files are ported and that the
+  rest of the crate stays skipped (the contiguous NFA, Teddy, the crate's prefilters, the stream
+  and overlapping searches); new rows, status "done (not used: P18.6h)", task `P18.6a`, for
+  `util/special.rs` (`Leangrep/AhoCorasick/Util/Special.lean`), `nfa/noncontiguous.rs` and
+  `util/remapper.rs` (`Leangrep/AhoCorasick/Nfa/Noncontiguous.lean`), `dfa.rs`
+  (`Leangrep/AhoCorasick/Dfa.lean`), `automaton.rs` (`Leangrep/AhoCorasick/Automaton.lean`) and
+  `ahocorasick.rs` (`Leangrep/AhoCorasick/Ahocorasick.lean`), each with the first two sentences of
+  its module header's list of differences as its note. CLAUDE.md: in "Layout", the row of
+  aho-corasick reads "aho-corasick (the packed Rabin-Karp, PR-9; the noncontiguous NFA and the DFA,
+  P18.6) | `Leangrep.AhoCorasick.Packed.RabinKarp`, `Leangrep.AhoCorasick.*` | yes"; in
+  `Tests/Main.lean`'s list nothing else changes. TESTING.md section 1 (the list of suites): one
+  line for `aho-corasick`, with the three checks in the words of the suite's header. PROGRESS.md
+  has the entry, with the suite's three lines and the two sha256.
+
+### P18.6b `[ ]` The specification of a leftmost-first automaton, and the search proved from it: `Sem`, `tryFindFwd_spec` (as printed)
+- Depends on: P18.6a.
+- Files: `LeangrepProofs/AhoCorasick/Automaton.lean` (new), `LeangrepProofs.lean`.
+- This is the theorem of the step, with the automaton abstracted away. `Sem aut pats Lab` says
+  what the search needs of an automaton (finding 7 has it in words); `tryFindFwd_spec` and
+  `tryFindFwd_none_spec` say that the search of any automaton with `Sem`, for needles none of which
+  is empty, returns the leftmost-first match, in the words of `findAt_spec` (P13.4). The proof is
+  an induction over the search loop with one invariant (`findFwdGo_spec`): the state is labelled by
+  `hay[a:pos]`, no string of the trie that ends at `pos` starts before `a`, no needle occurs by
+  `pos` starting before `a`, and the last match is the leftmost-first match by `pos`
+  (`MatInv`). The file compiled as printed in session 242: paste it, do not rewrite it.
+- Step 1. Create `LeangrepProofs/AhoCorasick/Automaton.lean` (the whole file):
+
+```lean
+import Leangrep.AhoCorasick.Automaton
+import LeangrepProofs.AhoCorasick.Packed.RabinKarp
+
+/-!
+# Aho-Corasick: what an automaton must satisfy, and the search proved from it
+
+Proofs about `Leangrep/AhoCorasick/Automaton.lean`. In plain words:
+
+* `Live`, `InT`, `NoOccBefore`, `Sem`: the specification of a leftmost-first automaton. A needle is
+  *live* when no earlier needle is a proper prefix of it. A state is labelled by the bytes that lead to
+  it from the start state (`Lab s buf lo hi`: the bytes `buf[lo:hi]`), and those bytes are a prefix of
+  a live needle (`InT`). `Sem aut pats Lab` says of an automaton `aut`: the start state is labelled by
+  the empty string; a labelled state is not dead and is special exactly when it is a match state; on a
+  byte, a labelled state goes to the state labelled by the longest suffix of its label and the byte that
+  is in the trie, unless a needle occurs in the label starting before that suffix, and then it goes to
+  the dead state; a labelled state is a match state exactly when a needle that ends its label starts
+  where no needle of the label starts before, and its first pattern is the least such needle.
+* `tryFindFwd_spec` and `tryFindFwd_none_spec`: for an automaton with `Sem` and needles none of which
+  is empty, the unanchored `tryFindFwd` returns `some m` exactly when `m` is the leftmost-first match
+  (`IsLeftmostFirst`, the specification of the packed Rabin-Karp's `findAt`), and `none` exactly when
+  no needle occurs (`NoOccurrence`).
+-/
+
+namespace Leangrep.AhoCorasick
+open Packed Leangrep.Proofs
+
+/-- Needle `i` is live: no earlier needle is a proper prefix of it. The automaton holds only the live
+needles: under leftmost-first semantics another one can never be the match. -/
+def Live (pats : Array ByteArray) (i : Nat) : Prop :=
+  ∀ j, j < i → pats[j]!.size < pats[i]!.size → ¬ Occurs pats[j]! pats[i]! 0 pats[i]!.size
+
+/-- `buf[lo:hi]` is in the trie: it is a prefix of a live needle. -/
+def InT (pats : Array ByteArray) (buf : ByteArray) (lo hi : Nat) : Prop :=
+  ∃ i, i < pats.size ∧ Live pats i ∧ hi - lo ≤ pats[i]!.size ∧
+    ∀ x, x < hi - lo → buf[lo + x]! = pats[i]![x]!
+
+/-- No needle occurs in `buf[lo:hi]` starting before `k`. -/
+def NoOccBefore (pats : Array ByteArray) (buf : ByteArray) (lo k hi : Nat) : Prop :=
+  ∀ i p, i < pats.size → lo ≤ p → p < k → ¬ Occurs pats[i]! buf p hi
+
+/-- What the search needs of an automaton for the needles `pats`. `Lab s buf lo hi`: state `s` is the
+state of the string `buf[lo:hi]`. -/
+structure Sem {A : Type} [Automaton A] (aut : A) (pats : Array ByteArray)
+    (Lab : Nat → ByteArray → Nat → Nat → Prop) : Prop where
+  /-- The unanchored start state is the state of the empty string. -/
+  start : ∀ buf lo, Lab (Automaton.startState aut false) buf lo lo
+  /-- A labelled state is not the dead state. -/
+  alive : ∀ s buf lo hi, Lab s buf lo hi → Automaton.isDead aut s = false
+  /-- A labelled state is special exactly when it is a match state. -/
+  special : ∀ s buf lo hi, Lab s buf lo hi → Automaton.isSpecial aut s = Automaton.isMatch aut s
+  /-- The transition. `k` is where the longest suffix of `buf[lo:hi+1]` that is in the trie starts:
+  no string of the trie that ends at `hi + 1` starts before it. -/
+  next : ∀ s buf lo hi, Lab s buf lo hi → lo ≤ hi → hi < buf.size →
+    ∃ k, lo ≤ k ∧ k ≤ hi + 1 ∧
+      (∀ j, lo ≤ j → j < k → ¬ InT pats buf j (hi + 1)) ∧
+      (NoOccBefore pats buf lo k hi →
+        Lab (Automaton.nextState aut false s buf[hi]!) buf k (hi + 1)) ∧
+      (¬ NoOccBefore pats buf lo k hi →
+        Automaton.isSpecial aut (Automaton.nextState aut false s buf[hi]!) = true ∧
+        Automaton.isDead aut (Automaton.nextState aut false s buf[hi]!) = true)
+  /-- A match state: its first pattern ends the label, starts where no needle of the label starts
+  before, is live, and is the least needle with those bytes. -/
+  isMatch : ∀ s buf lo hi, Lab s buf lo hi → Automaton.isMatch aut s = true →
+    ∃ c, lo ≤ c ∧ Automaton.matchPattern aut s 0 < pats.size ∧
+      Live pats (Automaton.matchPattern aut s 0) ∧
+      Automaton.patternLen aut (Automaton.matchPattern aut s 0) =
+        pats[Automaton.matchPattern aut s 0]!.size ∧
+      c + pats[Automaton.matchPattern aut s 0]!.size = hi ∧
+      Occurs pats[Automaton.matchPattern aut s 0]! buf c hi ∧
+      NoOccBefore pats buf lo c hi ∧
+      ∀ i, i < Automaton.matchPattern aut s 0 →
+        pats[i]!.size = pats[Automaton.matchPattern aut s 0]!.size → ¬ Occurs pats[i]! buf c hi
+  /-- A state that is not a match state: no live needle ends the label where no needle starts before. -/
+  notMatch : ∀ s buf lo hi, Lab s buf lo hi → Automaton.isMatch aut s = false →
+    ∀ i c, i < pats.size → Live pats i → lo ≤ c → c + pats[i]!.size = hi →
+      Occurs pats[i]! buf c hi → ¬ NoOccBefore pats buf lo c hi
+
+/-- An occurrence that ends by `e` ends by any later `e'`. -/
+theorem Occurs.mono {pat buf : ByteArray} {p e e' : Nat} (h : Occurs pat buf p e) (he : e ≤ e') :
+    Occurs pat buf p e' :=
+  ⟨by have := h.1; omega, h.2⟩
+
+/-- Where a needle occurs, a live needle that is a prefix of it (and not after it) occurs too. -/
+theorem live_witness (pats : Array ByteArray) (buf : ByteArray) (p e : Nat) :
+    ∀ i, i < pats.size → Occurs pats[i]! buf p e →
+      ∃ i', i' ≤ i ∧ Live pats i' ∧ Occurs pats[i']! buf p e ∧ pats[i']!.size ≤ pats[i]!.size := by
+  intro i
+  induction i using Nat.strongRecOn with
+  | _ i ih =>
+    intro hi hocc
+    by_cases hl : Live pats i
+    · exact ⟨i, Nat.le_refl _, hl, hocc, Nat.le_refl _⟩
+    · unfold Live at hl
+      obtain ⟨j, hj⟩ := Classical.not_forall.mp hl
+      obtain ⟨hji, hj⟩ := Classical.not_imp_iff_and_not.mp hj
+      obtain ⟨hsz, hj⟩ := Classical.not_imp_iff_and_not.mp hj
+      have hpre : Occurs pats[j]! pats[i]! 0 pats[i]!.size := Classical.not_not.mp hj
+      have hoccj : Occurs pats[j]! buf p e := by
+        refine ⟨by have := hocc.1; omega, ?_⟩
+        intro x hx
+        have h1 := hpre.2 x hx
+        have h2 := hocc.2 x (by omega)
+        simp only [Nat.zero_add] at h1
+        rw [h2, h1]
+      obtain ⟨i', hle, hlive, ho, hs⟩ := ih j hji (by omega) hoccj
+      exact ⟨i', by omega, hlive, ho, by omega⟩
+
+/-- A prefix of a string of the trie is in the trie. -/
+theorem InT.shorten {pats : Array ByteArray} {buf : ByteArray} {lo hi hi' : Nat}
+    (h : InT pats buf lo hi') (hle : hi ≤ hi') : InT pats buf lo hi := by
+  obtain ⟨i, hi1, hl, hsz, hb⟩ := h
+  exact ⟨i, hi1, hl, by omega, fun x hx => hb x (by omega)⟩
+
+/-- The start of an occurrence of a live needle, read up to any point of it, is in the trie. -/
+theorem inT_of_occurs {pats : Array ByteArray} {buf : ByteArray} {i p e q : Nat}
+    (hi : i < pats.size) (hl : Live pats i) (h : Occurs pats[i]! buf p e)
+    (hq : q ≤ p + pats[i]!.size) : InT pats buf p q :=
+  ⟨i, hi, hl, by omega, fun x hx => h.2 x (by omega)⟩
+
+/-- What the search knows of its last match at `pos`. -/
+def MatInv (pats : Array ByteArray) (hay : ByteArray) (start pos : Nat) : Option Match → Prop
+  | none => NoOccurrence pats hay start pos
+  | some m => IsLeftmostFirst pats hay start pos m
+
+/-- No needle that starts before `k` ends after `pos`, when `k` is the least start of a string of the
+trie that ends at `pos + 1` (among the starts from `a`) and `a` is the least for `pos`. -/
+theorem no_longer_occurrence {pats : Array ByteArray} {hay : ByteArray} {start a k pos e : Nat}
+    (hleast_a : ∀ j, start ≤ j → j < a → ¬ InT pats hay j pos)
+    (hleast_k : ∀ j, a ≤ j → j < k → ¬ InT pats hay j (pos + 1))
+    {i p : Nat} (hi : i < pats.size) (hl : Live pats i) (hps : start ≤ p) (hpk : p < k)
+    (hocc : Occurs pats[i]! hay p e) : p + pats[i]!.size ≤ pos := by
+  apply Classical.byContradiction
+  intro hlong
+  have hin : InT pats hay p (pos + 1) := inT_of_occurs hi hl hocc (by omega)
+  by_cases hpa : a ≤ p
+  · exact hleast_k p hpa hpk hin
+  · exact hleast_a p hps (by omega) (hin.shorten (by omega))
+
+/-- The search has reached the dead state: the last match is the answer for any later end. -/
+theorem matInv_dead {pats : Array ByteArray} {hay : ByteArray} {start a k pos stop : Nat}
+    {mat : Option Match} (hpos : pos ≤ stop)
+    (hleast_a : ∀ j, start ≤ j → j < a → ¬ InT pats hay j pos)
+    (hleast_k : ∀ j, a ≤ j → j < k → ¬ InT pats hay j (pos + 1))
+    (hsa : start ≤ a)
+    (hno_a : NoOccBefore pats hay start a pos)
+    (hdead : ¬ NoOccBefore pats hay a k pos)
+    (hmat : MatInv pats hay start pos mat) : MatInv pats hay start stop mat := by
+  unfold NoOccBefore at hdead
+  obtain ⟨i, hdead⟩ := Classical.not_forall.mp hdead
+  obtain ⟨p, hdead⟩ := Classical.not_forall.mp hdead
+  obtain ⟨hi, hdead⟩ := Classical.not_imp_iff_and_not.mp hdead
+  obtain ⟨hap, hdead⟩ := Classical.not_imp_iff_and_not.mp hdead
+  obtain ⟨hpk, hdead⟩ := Classical.not_imp_iff_and_not.mp hdead
+  have hocc : Occurs pats[i]! hay p pos := Classical.not_not.mp hdead
+  cases mat with
+  | none => exact absurd hocc (hmat p i (by omega) hi)
+  | some m =>
+    have hm : IsLeftmostFirst pats hay start pos m := hmat
+    have hms : m.start ≤ p := by
+      apply Classical.byContradiction
+      intro hgt
+      exact hm.leftmost p i (by omega) (by omega) hi hocc
+    have hma : a ≤ m.start := by
+      apply Classical.byContradiction
+      intro hlt
+      exact hno_a m.id m.start hm.id_lt hm.start_ge (by omega) hm.occurs
+    show IsLeftmostFirst pats hay start stop m
+    refine ⟨hm.id_lt, hm.start_ge, hm.stop_eq, Occurs.mono hm.occurs hpos, ?_, ?_⟩
+    · intro p' id hp' hlt hid hocc'
+      obtain ⟨id', _, hlive, ho', _⟩ := live_witness pats hay p' stop id hid hocc'
+      have hid' : id' < pats.size := by omega
+      have hend := no_longer_occurrence hleast_a hleast_k hid' hlive hp' (by omega) ho'
+      exact hm.leftmost p' id' hp' hlt hid' ⟨hend, ho'.2⟩
+    · intro id hlt hocc'
+      have hid : id < pats.size := by have := hm.id_lt; omega
+      obtain ⟨id', hle, hlive, ho', _⟩ := live_witness pats hay m.start stop id hid hocc'
+      have hid' : id' < pats.size := by omega
+      have hend := no_longer_occurrence hleast_a hleast_k hid' hlive hm.start_ge (by omega) ho'
+      exact hm.first id' (by omega) ⟨hend, ho'.2⟩
+
+/-- The search is alive at `pos + 1`: no string of the trie that ends there starts before `k`, and no
+needle occurs by there starting before `k`. -/
+theorem inv_alive {pats : Array ByteArray} {hay : ByteArray} {start a k pos : Nat}
+    (hleast_a : ∀ j, start ≤ j → j < a → ¬ InT pats hay j pos)
+    (hleast_k : ∀ j, a ≤ j → j < k → ¬ InT pats hay j (pos + 1))
+    (hno_a : NoOccBefore pats hay start a pos)
+    (hno_k : NoOccBefore pats hay a k pos) :
+    (∀ j, start ≤ j → j < k → ¬ InT pats hay j (pos + 1)) ∧
+      NoOccBefore pats hay start k (pos + 1) := by
+  constructor
+  · intro j hsj hjk hin
+    by_cases hja : a ≤ j
+    · exact hleast_k j hja hjk hin
+    · exact hleast_a j hsj (by omega) (hin.shorten (by omega))
+  · intro i p hi hsp hpk hocc
+    obtain ⟨i', _, hlive, ho', _⟩ := live_witness pats hay p (pos + 1) i hi hocc
+    have hi' : i' < pats.size := by omega
+    have hend := no_longer_occurrence hleast_a hleast_k hi' hlive hsp hpk ho'
+    have ho'' : Occurs pats[i']! hay p pos := ⟨hend, ho'.2⟩
+    by_cases hpa : a ≤ p
+    · exact hno_k i' p hi' hpa hpk ho''
+    · exact hno_a i' p hi' hsp (by omega) ho''
+
+/-- The first pattern of a match state entered at `pos + 1` is the leftmost-first match by there. -/
+theorem matInv_match {pats : Array ByteArray} {hay : ByteArray} {start k pos c pid plen : Nat}
+    (hsk : start ≤ k) (hkc : k ≤ c)
+    (hno_k : NoOccBefore pats hay start k (pos + 1))
+    (hpid : pid < pats.size) (hlive : Live pats pid) (hplen : plen = pats[pid]!.size)
+    (hc : c + pats[pid]!.size = pos + 1) (hocc : Occurs pats[pid]! hay c (pos + 1))
+    (hno_c : NoOccBefore pats hay k c (pos + 1))
+    (hmin : ∀ i, i < pid → pats[i]!.size = pats[pid]!.size → ¬ Occurs pats[i]! hay c (pos + 1)) :
+    IsLeftmostFirst pats hay start (pos + 1) ⟨pid, pos + 1 - plen, pos + 1⟩ := by
+  have hstart : pos + 1 - plen = c := by omega
+  refine ⟨hpid, ?_, ?_, ?_, ?_, ?_⟩
+  · show start ≤ pos + 1 - plen
+    omega
+  · show pos + 1 = pos + 1 - plen + pats[pid]!.size
+    omega
+  · show Occurs pats[pid]! hay (pos + 1 - plen) (pos + 1)
+    rw [hstart]; exact hocc
+  · intro p id hsp hlt hid ho
+    have hlt' : p < c := by have : (⟨pid, pos + 1 - plen, pos + 1⟩ : Match).start = pos + 1 - plen := rfl; omega
+    by_cases hpk : k ≤ p
+    · exact hno_c id p hid hpk hlt' ho
+    · exact hno_k id p hid hsp (by omega) ho
+  · intro id hlt ho
+    have hlt' : id < pid := hlt
+    have ho' : Occurs pats[id]! hay c (pos + 1) := by
+      have : (⟨pid, pos + 1 - plen, pos + 1⟩ : Match).start = c := hstart
+      rw [this] at ho; exact ho
+    obtain ⟨id', hle, hlive', ho'', _⟩ := live_witness pats hay c (pos + 1) id (by omega) ho'
+    have hsz : pats[id']!.size ≤ pats[pid]!.size := by have := ho''.1; omega
+    by_cases heq : pats[id']!.size = pats[pid]!.size
+    · exact hmin id' (by omega) heq ho''
+    · refine hlive id' (by omega) (by omega) ⟨by omega, ?_⟩
+      intro x hx
+      have h1 := ho''.2 x hx
+      have h2 := hocc.2 x (by omega)
+      simp only [Nat.zero_add]
+      rw [← h1, h2]
+
+/-- The state entered at `pos + 1` is not a match state: the last match stays the answer. -/
+theorem matInv_notMatch {pats : Array ByteArray} {hay : ByteArray} {start k pos : Nat}
+    {mat : Option Match} (hsk : start ≤ k)
+    (hno_k : NoOccBefore pats hay start k (pos + 1))
+    (hnot : ∀ i c, i < pats.size → Live pats i → k ≤ c → c + pats[i]!.size = pos + 1 →
+      Occurs pats[i]! hay c (pos + 1) → ¬ NoOccBefore pats hay k c (pos + 1))
+    (hmat : MatInv pats hay start pos mat) : MatInv pats hay start (pos + 1) mat := by
+  -- An occurrence by `pos + 1` whose start no occurrence by `pos` reaches leads to a contradiction:
+  -- the least such start is that of a live needle that ends at `pos + 1`.
+  have key : ∀ q, start ≤ q → (∃ id, id < pats.size ∧ Occurs pats[id]! hay q (pos + 1)) →
+      (∀ p id, start ≤ p → p ≤ q → id < pats.size → ¬ Occurs pats[id]! hay p pos) → False := by
+    intro q hsq hex hnone
+    obtain ⟨c, hcq, ⟨hsc, id, hid, hocc⟩, hminc⟩ := exists_least
+      (fun c => start ≤ c ∧ ∃ id, id < pats.size ∧ Occurs pats[id]! hay c (pos + 1)) q ⟨hsq, hex⟩
+    obtain ⟨id', _, hlive, ho', _⟩ := live_witness pats hay c (pos + 1) id hid hocc
+    have hid' : id' < pats.size := by omega
+    have hkc : k ≤ c := by
+      apply Classical.byContradiction
+      intro hlt
+      exact hno_k id c hid hsc (by omega) hocc
+    have hend : c + pats[id']!.size = pos + 1 := by
+      apply Classical.byContradiction
+      intro hne
+      exact hnone c id' hsc hcq hid' ⟨by have := ho'.1; omega, ho'.2⟩
+    refine hnot id' c hid' hlive hkc hend ho' ?_
+    intro i p hi hkp hpc hop
+    exact hminc p hpc ⟨by omega, i, hi, hop⟩
+  cases mat with
+  | none =>
+    have hm : NoOccurrence pats hay start pos := hmat
+    show NoOccurrence pats hay start (pos + 1)
+    intro p id hsp hid hocc
+    exact key p hsp ⟨id, hid, hocc⟩ (fun p' id' hsp' _ hid' => hm p' id' hsp' hid')
+  | some m =>
+    have hm : IsLeftmostFirst pats hay start pos m := hmat
+    show IsLeftmostFirst pats hay start (pos + 1) m
+    have hleft : ∀ p id, start ≤ p → p < m.start → id < pats.size →
+        ¬ Occurs pats[id]! hay p (pos + 1) := by
+      intro p id hsp hlt hid hocc
+      exact key p hsp ⟨id, hid, hocc⟩
+        (fun p' id' hsp' hle hid' => hm.leftmost p' id' hsp' (by omega) hid')
+    refine ⟨hm.id_lt, hm.start_ge, hm.stop_eq, Occurs.mono hm.occurs (by omega), hleft, ?_⟩
+    intro id hlt hocc
+    have hid : id < pats.size := by have := hm.id_lt; omega
+    obtain ⟨id', hle, hlive, ho', _⟩ := live_witness pats hay m.start (pos + 1) id hid hocc
+    have hid' : id' < pats.size := by omega
+    have hkc : k ≤ m.start := by
+      apply Classical.byContradiction
+      intro hlt'
+      exact hno_k m.id m.start hm.id_lt hm.start_ge (by omega) (Occurs.mono hm.occurs (by omega))
+    have hend : m.start + pats[id']!.size = pos + 1 := by
+      apply Classical.byContradiction
+      intro hne
+      exact hm.first id' (by omega) ⟨by have := ho'.1; omega, ho'.2⟩
+    refine hnot id' m.start hid' hlive hkc hend ho' ?_
+    intro i p hi hkp hpc hop
+    exact hleft p i (by omega) hpc hi hop
+
+/-- The loop of the search: from an alive state at `pos` with what `MatInv` says of `mat`, it returns
+what `MatInv` says at `stop`. -/
+theorem findFwdGo_spec {A : Type} [Automaton A] (aut : A) (pats : Array ByteArray)
+    (Lab : Nat → ByteArray → Nat → Nat → Prop) (sem : Sem aut pats Lab)
+    (hay : ByteArray) (start stop : Nat) (hstop : stop ≤ hay.size) :
+    ∀ (n pos sid a : Nat) (mat : Option Match), stop - pos = n → pos ≤ stop →
+      start ≤ a → a ≤ pos → Lab sid hay a pos →
+      (∀ j, start ≤ j → j < a → ¬ InT pats hay j pos) →
+      NoOccBefore pats hay start a pos → MatInv pats hay start pos mat →
+      MatInv pats hay start stop (findFwdGo aut hay false start stop pos sid mat) := by
+  intro n
+  induction n with
+  | zero =>
+    intro pos sid a mat hn hpos hsa hap hlab hleast hno hmat
+    rw [findFwdGo]
+    have hlt : ¬ pos < stop := by omega
+    simp only [hlt, ite_false]
+    have : pos = stop := by omega
+    subst this
+    exact hmat
+  | succ n ih =>
+    intro pos sid a mat hn hpos hsa hap hlab hleast hno hmat
+    rw [findFwdGo]
+    have hlt : pos < stop := by omega
+    simp only [hlt, ite_true]
+    obtain ⟨k, hak, hk, hleast_k, halive, hdead⟩ :=
+      sem.next sid hay a pos hlab hap (by omega)
+    by_cases hnok : NoOccBefore pats hay a k pos
+    · have hlab' := halive hnok
+      obtain ⟨hleast', hno'⟩ := inv_alive hleast hleast_k hno hnok
+      have hsp := sem.special _ hay k (pos + 1) hlab'
+      have hnd := sem.alive _ hay k (pos + 1) hlab'
+      by_cases hm : Automaton.isMatch aut (Automaton.nextState aut false sid hay[pos]!) = true
+      · have hspecial : Automaton.isSpecial aut (Automaton.nextState aut false sid hay[pos]!) = true := by
+          rw [hsp, hm]
+        simp only [hspecial, ite_true, hnd, hm, Bool.false_eq_true, ite_false, Bool.false_and]
+        obtain ⟨c, hkc, hpid, hlive, hplen, hc, hocc, hno_c, hmin⟩ :=
+          sem.isMatch _ hay k (pos + 1) hlab' hm
+        refine ih (pos + 1) _ k _ (by omega) (by omega) (by omega) hk hlab' hleast' hno' ?_
+        exact matInv_match (by omega) hkc hno' hpid hlive hplen hc hocc hno_c hmin
+      · have hm' : Automaton.isMatch aut (Automaton.nextState aut false sid hay[pos]!) = false := by
+          simpa using hm
+        have hspecial : Automaton.isSpecial aut (Automaton.nextState aut false sid hay[pos]!) = false := by
+          rw [hsp, hm']
+        simp only [hspecial, Bool.false_eq_true, ite_false]
+        refine ih (pos + 1) _ k _ (by omega) (by omega) (by omega) hk hlab' hleast' hno' ?_
+        exact matInv_notMatch (by omega) hno'
+          (sem.notMatch _ hay k (pos + 1) hlab' hm') hmat
+    · obtain ⟨hspecial, hd⟩ := hdead hnok
+      simp only [hspecial, ite_true, hd]
+      exact matInv_dead hpos hleast hleast_k hsa hno hnok hmat
+
+/-- The unanchored search of an automaton with `Sem`, for needles none of which is empty. -/
+theorem tryFindFwd_matInv {A : Type} [Automaton A] (aut : A) (pats : Array ByteArray)
+    (Lab : Nat → ByteArray → Nat → Nat → Prop) (sem : Sem aut pats Lab)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (hay : ByteArray) (start stop : Nat)
+    (hle : start ≤ min stop hay.size) :
+    MatInv pats hay start (min stop hay.size) (tryFindFwd aut hay false start stop) := by
+  unfold tryFindFwd
+  have hgt : ¬ start > min stop hay.size := by omega
+  simp only [hgt, ite_false]
+  have hlab := sem.start hay start
+  have hnm : Automaton.isMatch aut (Automaton.startState aut false) = false := by
+    cases h : Automaton.isMatch aut (Automaton.startState aut false) with
+    | false => rfl
+    | true =>
+      obtain ⟨c, hc, hpid, _, _, hsz, _⟩ := sem.isMatch _ hay start start hlab h
+      have := hne _ hpid
+      omega
+  simp only [hnm, Bool.false_eq_true, ite_false]
+  refine findFwdGo_spec aut pats Lab sem hay start (min stop hay.size) (Nat.min_le_right _ _)
+    _ start _ start none rfl hle (Nat.le_refl _) (Nat.le_refl _) hlab ?_ ?_ ?_
+  · intro j h1 h2; omega
+  · intro i p _ h1 h2; omega
+  · show NoOccurrence pats hay start start
+    intro p id hp hid hocc
+    have := hne id hid
+    have := hocc.1
+    omega
+
+/-- A match and no occurrence exclude each other. -/
+theorem not_noOccurrence_of_isLeftmostFirst {pats : Array ByteArray} {hay : ByteArray} {pos stop : Nat}
+    {m : Match} (h : IsLeftmostFirst pats hay pos stop m) : ¬ NoOccurrence pats hay pos stop :=
+  fun hno => hno m.start m.id h.start_ge h.id_lt h.occurs
+
+/-- **The search of an automaton with `Sem` returns exactly the leftmost-first match**: the smallest
+start at or after `start`, then the smallest needle index, the needle ending by `min stop hay.size`. -/
+theorem tryFindFwd_spec {A : Type} [Automaton A] (aut : A) (pats : Array ByteArray)
+    (Lab : Nat → ByteArray → Nat → Nat → Prop) (sem : Sem aut pats Lab)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (hay : ByteArray) (start stop : Nat) (m : Match) :
+    tryFindFwd aut hay false start stop = some m ↔
+      IsLeftmostFirst pats hay start (min stop hay.size) m := by
+  by_cases hle : start ≤ min stop hay.size
+  · have h := tryFindFwd_matInv aut pats Lab sem hne hay start stop hle
+    constructor
+    · intro hs; rw [hs] at h; exact h
+    · intro hm
+      cases hr : tryFindFwd aut hay false start stop with
+      | none => rw [hr] at h; exact absurd h (not_noOccurrence_of_isLeftmostFirst hm)
+      | some m' => rw [hr] at h; rw [IsLeftmostFirst.unique h hm]
+  · constructor
+    · intro hs
+      unfold tryFindFwd at hs
+      have hgt : start > min stop hay.size := by omega
+      simp [hgt] at hs
+    · intro hm
+      have h1 := hm.start_ge
+      have h2 := hm.occurs.1
+      have h3 := hne m.id hm.id_lt
+      omega
+
+/-- info: 'Leangrep.AhoCorasick.tryFindFwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms tryFindFwd_spec
+
+/-- The search returns `none` exactly when no needle occurs. -/
+theorem tryFindFwd_none_spec {A : Type} [Automaton A] (aut : A) (pats : Array ByteArray)
+    (Lab : Nat → ByteArray → Nat → Nat → Prop) (sem : Sem aut pats Lab)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (hay : ByteArray) (start stop : Nat) :
+    tryFindFwd aut hay false start stop = none ↔
+      NoOccurrence pats hay start (min stop hay.size) := by
+  by_cases hle : start ≤ min stop hay.size
+  · have h := tryFindFwd_matInv aut pats Lab sem hne hay start stop hle
+    constructor
+    · intro hs; rw [hs] at h; exact h
+    · intro hno
+      cases hr : tryFindFwd aut hay false start stop with
+      | none => rfl
+      | some m' => rw [hr] at h; exact absurd hno (not_noOccurrence_of_isLeftmostFirst h)
+  · constructor
+    · intro _ p id hp hid hocc
+      have := hne id hid
+      have := hocc.1
+      omega
+    · intro _
+      unfold tryFindFwd
+      have hgt : start > min stop hay.size := by omega
+      simp [hgt]
+
+/-- info: 'Leangrep.AhoCorasick.tryFindFwd_none_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms tryFindFwd_none_spec
+
+end Leangrep.AhoCorasick
+```
+
+- Step 2. Import it from the root, one edit in `LeangrepProofs.lean`:
+
+Replace
+```lean
+import LeangrepProofs.Basic
+import LeangrepProofs.AhoCorasick.Packed.RabinKarp
+```
+by
+```lean
+import LeangrepProofs.Basic
+import LeangrepProofs.AhoCorasick.Automaton
+import LeangrepProofs.AhoCorasick.Packed.RabinKarp
+```
+
+- Step 3. `cd ../leangrep-p18.6 && lake build` passes (455 jobs in session 242, one more than
+  after P18.6a) and prints no new warning; the two guards hold as printed. The binary's sha256 is
+  still the base's (nothing under `Leangrep/` changed).
+- The run-first check of these two theorems is `againstFindAt` of the suite (P18.6a): it runs the
+  conclusion, on the two automata the port has. `Sem` itself is run by `semantics`.
+- Done when: `tryFindFwd_spec` and `tryFindFwd_none_spec` are in the file as printed, each with
+  its guard listing the three axioms; `lake build` and `scripts/lint.sh` pass; the sha256 is the
+  base's. PLAN.md "The library" (Phase 13) gains the line
+  `LeangrepProofs/AhoCorasick/Automaton.lean         P18.6b`. PROGRESS.md has the entry.
+
+### P18.6c to P18.6g: `Sem` for the two automata the port builds (five proof tasks)
+
+These five tasks prove that the NFA `NFA.new` builds and the DFA built from it satisfy `Sem`
+(P18.6b). They change no file under `Leangrep/`, so the binary's sha256 stays the base's through
+all of them, and none has a schedule. Their order is file order; each needs the one before it.
+
+**What is fixed and what is not.** The theorems a task's "done when" line names are fixed
+(Phase 13 rule 1), with the definitions their statements mention (`NFA.Edge`, `NFA.Lab`,
+`TransWF`, `TrieWF`, `FailSpec`, `NextSpec`, `FailWF`, `DFA.Lab`). Each statement below was
+typechecked in session 242 against the port of P18.6a, with `sorry` where a task's proof goes, and
+every field of the structures is run by `semantics` of the suite `aho-corasick` on `NFA.trie`,
+`NFA.unshuffled`, `NFA.new` and the DFA of 1,510 needle sets (891,024 checks, 0 failures). The
+proofs printed with a statement (`nextState_spec`, `lab_ne_dead`, `first_match`, `sem_of_failWF`,
+`new_maxSpecialId`, `new_sem`, and the three theorems of P18.6g's second file) compiled as printed
+on top of those `sorry`s: they show that the pieces fit, so that a task's work is its own lemma
+and nothing above it. Helper lemmas are free. If a proof needs a fact about the automaton that no
+structure has, add a field to `TransWF`, `TrieWF` or `FailWF` and prove it where the structure is
+established: that is a helper, not a redesign, as long as no printed theorem changes and no field
+is removed. If a printed statement is false, stop (Phase 13 rule 2).
+
+**Rule 7 applies to each of them.** P18.6c and P18.6e are the long ones. A session that cannot
+finish one commits the lemmas it proved (no `sorry`: a theorem that is not proved is not in the
+file), splits the task here into two with their own "done when" lines (P18.6c becomes P18.6c1 and
+P18.6c2), and logs the rest. The notes say where each can be cut.
+
+**No change to the port.** Every loop of the five modules is a structural recursion, a
+`termination_by` recursion or a fold (`List.foldl`, `Array.foldl`); there is no `while`, `repeat`,
+`for` with `break`, or `partial`. A proof that seems to need a different port text is a proposal
+(DECISIONS.md part 3; CLAUDE.md rule 4), because P18.6h's and P18.6i's binaries are the ones
+session 242 timed.
+
+**The mathematics, once, for all five** (finding 7 has the same in fewer words). Fix the needles
+`pats`, none empty. A needle is *live* when no earlier needle is a proper prefix of it; where a
+needle occurs, a live needle that is a prefix of it occurs too (`live_witness`, P18.6b), so only
+live needles matter. The trie holds the prefixes of the live needles (`InT`). For a string `u` of
+the trie write `cut u` for the least start of an occurrence of a needle inside `u` (or the length
+of `u` when there is none); `NoOccBefore pats buf lo k hi` says `k ≤ cut` for `u = buf[lo:hi]`.
+- *Failure.* The state of `u`, `u` not empty, fails to the state of the longest proper suffix of
+  `u` that is in the trie, when that suffix starts at or before `cut u`; otherwise to the dead
+  state. (A match state has `cut u = 0`, so it always fails to the dead state, and so does every
+  state below it in the trie: that is Rust's rule, `fill_failure_transitions`.)
+- *Transition.* From the state of `u` on a byte `b`: the state of the longest suffix of `u ++ [b]`
+  that is in the trie, when it starts at or before `cut u`; otherwise the dead state.
+- *Matches.* The matches of the state of `u` are the live needles equal to the suffix of `u` that
+  starts at `cut u`, in order (none when that suffix is not a needle).
+- *Why the failure rule follows from the code.* For a child `t = u ++ [b]` of `u`: if `t` has own
+  matches it fails to the dead state, and `cut t = 0`. Otherwise the code sets
+  `fail t = nextState (fail u) b`. If `fail u` is dead, a needle occurs in `u` before the start
+  `k0` of `u`'s longest proper suffix in the trie; every proper suffix of `t` in the trie, cut by
+  one byte, is one of `u`, so it starts at or after `k0`: `t` fails to the dead state, as the rule
+  says. If `fail u` is the state of `u[k0:]` and nothing occurs in `u` before `k0`, then by the
+  transition rule for that shorter state the result is the state of the longest suffix of
+  `u[k0:] ++ [b]` in the trie, at `k0 + k1`, unless a needle occurs in `u[k0:]` before `k1`. That
+  is the rule for `t`, because an occurrence inside `t` that starts before `k0 + k1` either lies
+  in `u` (then it starts at or after `k0`, inside `u[k0:]`), or ends `t`; and one that ends `t`
+  has, by `live_witness`, a live prefix that either lies in `u` (same case) or ends `t` too, and
+  then it is a string of the trie that starts before `k0 + k1` and is not all of `t` (no own
+  match), against `k0 + k1` being the least start.
+- *Why the matches follow.* A state with own matches keeps them and copies none (its `cut` is 0
+  and nothing else starts there). Any other state gets the matches of its failure state after its
+  own, which are none; a needle that ends `t` and starts at `cut t` is a string of the trie, so it
+  starts at or after the failure state's start, and `cut` of the failure state's label is `cut t`
+  less that start. A state that fails to the dead state has an occurrence before every proper
+  suffix in the trie, so no needle that ends it starts at `cut t`.
+- *Why the transition rule follows from the failure rule*: induction on the label's length, one
+  step of `nextStateGo` each. A trie edge on `b`: `k1 = 0`. No edge at the start state: it stays,
+  `k1 = hi + 1`. No edge elsewhere: the failure state, and `k1 ≥ k0` because a suffix of `u ++ [b]`
+  in the trie is, cut by one byte, a suffix of `u` in the trie (`InT.shorten`).
+
+**Lean facts the five tasks share** (found in session 242).
+- `NFA.new pats` must never be unfolded by `rfl`, `show` or `exact` against a term that mentions
+  its fields: elaboration then normalises the whole compilation and times out (`new_sem` did, until
+  it was stated for an arbitrary `nfa` as `sem_of_failWF` and instantiated). State every lemma for
+  an arbitrary `nfa` with its hypotheses, and instantiate at `NFA.trie pats`, `NFA.unshuffled pats`
+  or `NFA.new pats` only in the last line. To read a field of `NFA.new pats` use
+  `simp only [NFA.new]` (as `new_maxSpecialId`).
+- The stages are folds: `buildTrie`, `densify`, `shuffle`, `NFA.remap`, `Remapper.remap` and
+  `DFA.fromNoncontiguous` are `List.foldl` over `List.range n` (induct on `n` with
+  `List.range_succ` and `List.foldl_append`); `fillFailureTransitions` and `fillLevels` are
+  `Array.foldl` (`Array.foldl_toList` turns one into a `List.foldl`). The fold state is a pair or
+  a triple: state the invariant of the fold as a predicate of the whole tuple.
+- `Array.modify`, `Array.set!`, `Array.swapIfInBounds` and `Array.push`: the lemmas are
+  `Array.getElem_modify`, `Array.size_modify`, `Array.getElem_push`, `Array.size_push`,
+  `Array.getElem_setIfInBounds` (`set!` is `setIfInBounds`), and `xs[i]!` is `xs[i]` under a bound
+  by `getElem!_pos` (out of bounds it is `default`, the state with no transition and no match:
+  the reason `follow_sparse` and `sparse_sorted` need no bound).
+- `followTransitionSparse`, `insertTransition`, `nextStateGo`, `buildTrieGo` and `sparseIter` unfold
+  one step with `rw [name]`, never `unfold` or `simp [name]` (Phase 13, "Proof patterns").
+- `matches` is a keyword: write `«matches»`. `State.isMatch s` is `!s.«matches».isEmpty`.
+
+### P18.6c `[ ]` The trie: `trie_wf`
+- Depends on: P18.6b.
+- Files: `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean` (new), `LeangrepProofs.lean` (one
+  `import LeangrepProofs.AhoCorasick.Nfa.Noncontiguous` line, directly below the line of
+  `LeangrepProofs.AhoCorasick.Automaton`).
+- Step 1. Create the proof module with this text, then replace `sorry` by the proof:
+
+import Leangrep.AhoCorasick.Nfa.Noncontiguous
+import LeangrepProofs.AhoCorasick.Automaton
+
+/-!
+# Aho-Corasick: the noncontiguous NFA
+
+Proofs about `Leangrep/AhoCorasick/Nfa/Noncontiguous.lean` (PLAN.md P18.6c to P18.6f). In plain words:
+
+* `NFA.Edge`, `NFA.Lab`: a state is labelled by the bytes that lead to it from the unanchored start
+  state along the transitions of the trie.
+* `TransWF`: what every stage of `NFA.new` keeps. The labelled states are the prefixes of the live
+  needles, each once; a state's transitions are sorted and its dense row, when it has one, agrees
+  with them; two bytes of one byte class have the same transition everywhere.
+* `TrieWF`, `trie_wf` (P18.6c): `NFA.trie` has `TransWF`; a state's matches are the live needles
+  that are its label, in order; every state but the start state fails to the start state.
+-/
+
+namespace Leangrep.AhoCorasick.Nfa.Noncontiguous
+open Leangrep.AhoCorasick Leangrep.AhoCorasick.Packed
+
+/-- A trie edge: `t` is where `s` goes on `b`, and `t` is a state of the trie proper (not the fail
+state, the dead state, or the start state, which the start state returns to on a byte no needle
+starts with). -/
+def NFA.Edge (nfa : NFA) (s : Nat) (b : UInt8) (t : Nat) : Prop :=
+  nfa.followTransition s b = t ∧ t ≠ FAIL ∧ t ≠ DEAD ∧ t ≠ nfa.special.startUnanchoredId
+
+/-- `nfa.Lab s buf lo hi`: the bytes `buf[lo:hi]` lead from the unanchored start state to `s` along
+trie edges. -/
+inductive NFA.Lab (nfa : NFA) : Nat → ByteArray → Nat → Nat → Prop where
+  | start (buf : ByteArray) (lo : Nat) : NFA.Lab nfa nfa.special.startUnanchoredId buf lo lo
+  | step {s t : Nat} {buf : ByteArray} {lo hi : Nat} :
+      NFA.Lab nfa s buf lo hi → NFA.Edge nfa s buf[hi]! t → NFA.Lab nfa t buf lo (hi + 1)
+
+/-- What every stage of the compilation keeps: the transitions are the trie of the live needles. -/
+structure TransWF (nfa : NFA) (pats : Array ByteArray) : Prop where
+  start_ne : nfa.special.startUnanchoredId ≠ DEAD ∧ nfa.special.startUnanchoredId ≠ FAIL
+  dead_loop : ∀ b, nfa.followTransition DEAD b = DEAD
+  start_loop : ∀ b, nfa.followTransition nfa.special.startUnanchoredId b ≠ FAIL
+  /-- A labelled state is a state, and its label is in the trie. -/
+  lab_lt : ∀ s buf lo hi, nfa.Lab s buf lo hi → s < nfa.states.size
+  inT : ∀ s buf lo hi, nfa.Lab s buf lo hi → InT pats buf lo hi
+  /-- Every string of the trie has a state. -/
+  complete : ∀ buf lo hi, lo ≤ hi → InT pats buf lo hi → ∃ s, nfa.Lab s buf lo hi
+  /-- A state has one label. -/
+  inj : ∀ s buf lo hi buf' lo' hi', nfa.Lab s buf lo hi → nfa.Lab s buf' lo' hi' →
+    hi - lo = hi' - lo' ∧ ∀ x, x < hi - lo → buf[lo + x]! = buf'[lo' + x]!
+  /-- A state's transitions are sorted by byte, and `followTransition` is the lookup in them (a dense
+  row agrees with them). -/
+  sparse_sorted : ∀ s : Nat, (nfa.states[s]!.sparse.toList.map (·.byte)).Pairwise (· < ·)
+  follow_sparse : ∀ (s : Nat) (b : UInt8),
+    nfa.followTransition s b = followTransitionSparse nfa.states[s]!.sparse b
+  /-- Two bytes of one class go to the same state from every state. -/
+  class_eq : ∀ (s : Nat) (b b' : UInt8), nfa.byteClasses.get b = nfa.byteClasses.get b' →
+    nfa.followTransition s b = nfa.followTransition s b'
+  lens : ∀ i, i < pats.size → nfa.patternLens[i]! = pats[i]!.size
+  maxLen : ∀ i, i < pats.size → pats[i]!.size ≤ nfa.maxPatternLen
+
+/-- What `NFA.trie` establishes. -/
+structure TrieWF (nfa : NFA) (pats : Array ByteArray) : Prop where
+  trans : TransWF nfa pats
+  /-- A state's matches are the live needles that are its label. -/
+  own : ∀ s buf lo hi, nfa.Lab s buf lo hi → ∀ i, i ∈ nfa.states[s]!.«matches».toList ↔
+    (i < pats.size ∧ Live pats i ∧ pats[i]!.size = hi - lo ∧
+      ∀ x, x < hi - lo → buf[lo + x]! = pats[i]![x]!)
+  sorted : ∀ s : Nat, (nfa.states[s]!.«matches».toList).Pairwise (· < ·)
+  /-- No failure transition is computed yet: every state but the start state fails to it. -/
+  fail_start : ∀ s buf lo hi, nfa.Lab s buf lo hi → lo < hi →
+    nfa.states[s]!.fail = nfa.special.startUnanchoredId
+
+/-- P18.6c: the trie of the needles. -/
+theorem trie_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) : TrieWF (NFA.trie pats) pats := by sorry
+
+- The run-first check is there since P18.6a: the lines of `semantics` named `trie: ...`.
+- How to prove it. `NFA.trie` is: four states (dead, fail, the two start states: IDs 0 to 3), the
+  start states' 256 transitions to `FAIL`, the dead state's 256 to itself, `buildTrie`, the byte
+  classes, `setAnchoredStartState`, `addUnanchoredStartStateLoop`, `densify`. Prove in this order;
+  the first three points are where the task can be cut by rule 7.
+  1. *Sorted lists.* On a list sorted by byte, `followTransitionSparse sparse b` is the `next` of
+     the entry for `b`, or `FAIL` when there is none; `insertTransition` keeps the list sorted and
+     `followTransitionSparse (insertTransition sparse b n) b'` is `n` for `b' = b` and the old
+     lookup otherwise. `Array.ofFn (n := 256) fun i => ⟨i.val.toUInt8, next⟩` is sorted and maps
+     every byte to `next`.
+  2. *The trie of the first `n` needles* (the invariant of `buildTrie`'s fold; no dense row
+     exists yet, so `followTransition` is the sparse lookup). `Lab` is already right during the
+     build: the start state's missing transitions are `FAIL`, and no transition leads to the dead
+     state or back to a start state. The invariant: `Lab s buf lo hi` holds exactly when
+     `buf[lo:hi]` is a prefix of a live needle among the first `n`; a state has one label; a
+     state's matches are the live needles among the first `n` equal to its label, ascending; every
+     state from ID 4 on fails to the start state (`allocState`); `patternLens` and `maxPatternLen`
+     are those of the first `n`. For needle `n`, the invariant of `buildTrieGo` at byte `depth`:
+     `prev` is the state of `pat[0:depth]`. If `prev` is a match state before the last byte, an
+     earlier live needle is a proper prefix of needle `n`: it is not live and the automaton is as
+     it was. Conversely a needle that is not live has such a prefix (the least earlier proper
+     prefix is live), so the walk stops there. A new state has the ID `states.size`: it is not
+     labelled before, and afterwards its label is `pat[0:depth+1]`, which was not in the trie
+     (the lookup was `FAIL`); no other label changes.
+  3. *Byte classes.* `ByteClassSet.byteClasses` numbers the classes by counting the set's members
+     below each byte, and `setRange b b` puts `b - 1` and `b` in the set, so a byte of a needle is
+     alone in its class: `classes.get b = classes.get b'` and `b ≠ b'` give that neither is a byte
+     `buildTrieGo` consumed. (`byteClasses` is a `for` over `[0:256]` that updates two variables:
+     a fold of a pair. `LeangrepProofs/RegexAutomata/Util/Alphabet.lean` has `ByteSet.add` and
+     `contains` as bit operations.) Then `class_eq` for the sparse lookup: a state from ID 4 on has
+     transitions only on needle bytes; the dead state and the two start states have all 256, equal
+     on the bytes that are not needle bytes.
+  4. *The last three functions.* `setAnchoredStartState` changes state 3 only, which no label
+     reaches. `addUnanchoredStartStateLoop` turns the start state's `FAIL`s into itself: `Edge`
+     excludes the start state as a target, so `Lab` is unchanged, and `start_loop` holds.
+     `densify` adds a row for the states with `depth < 3` and fills it from the sorted list:
+     with `class_eq` for the sparse lookup, the row's entry for `classes.get b` is the lookup of
+     `b`, which is `follow_sparse`. `inT` and `complete` for the whole needle set are the
+     invariant of point 2 at `n = pats.size`.
+- Done when: `trie_wf` is proved as printed, with its guard (three axioms at most) directly below
+  it; `TransWF` and `TrieWF` have at least the printed fields; `lake build` and `scripts/lint.sh`
+  pass; the binary's sha256 is the base's. PLAN.md "The library" gains the line
+  `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean P18.6c to P18.6f`. PROGRESS.md has the entry,
+  with the names of the lemmas of points 1 to 4.
+
+### P18.6d `[ ]` `nextState` follows the failure transitions to the right state: `nextState_spec_of`
+- Depends on: P18.6c.
+- File: `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`.
+- Step 1. Paste this below `trie_wf` and its guard, then replace `sorry` by the proof
+  (`nextState_spec` below it compiled as printed):
+
+/-- The failure transition of the state of `buf[lo:hi]`, a string that is not empty. `k` is where the
+longest proper suffix of the label that is in the trie starts: the state fails to that suffix's state,
+unless a needle occurs in the label starting before `k`, and then it fails to the dead state. -/
+def FailSpec (nfa : NFA) (pats : Array ByteArray) (s : Nat) (buf : ByteArray) (lo hi : Nat) : Prop :=
+  ∃ k, lo < k ∧ k ≤ hi ∧ InT pats buf k hi ∧ (∀ j, lo < j → j < k → ¬ InT pats buf j hi) ∧
+    (NoOccBefore pats buf lo k hi → nfa.Lab nfa.states[s]!.fail buf k hi) ∧
+    (¬ NoOccBefore pats buf lo k hi → nfa.states[s]!.fail = DEAD)
+
+/-- What `nextState` returns from the state of `buf[lo:hi]` on the byte `buf[hi]`. `k` is where the
+longest suffix of `buf[lo:hi+1]` that is in the trie starts: the result is that suffix's state, unless
+a needle occurs in `buf[lo:hi]` starting before `k`, and then it is the dead state. -/
+def NextSpec (nfa : NFA) (pats : Array ByteArray) (s : Nat) (buf : ByteArray) (lo hi : Nat) : Prop :=
+  ∃ k, lo ≤ k ∧ k ≤ hi + 1 ∧ (∀ j, lo ≤ j → j < k → ¬ InT pats buf j (hi + 1)) ∧
+    (NoOccBefore pats buf lo k hi → nfa.Lab (nfa.nextState false s buf[hi]!) buf k (hi + 1)) ∧
+    (¬ NoOccBefore pats buf lo k hi → nfa.nextState false s buf[hi]! = DEAD)
+
+/-- P18.6d: `nextState` is right from every state whose label has at most `n` bytes, when the failure
+transitions of the states with such labels are right. (The bound on the failure transitions followed
+is never reached.) The failure fill (P18.6e) uses it with the label length it has reached. -/
+theorem nextState_spec_of (nfa : NFA) (pats : Array ByteArray) (tw : TransWF nfa pats) (n : Nat)
+    (hfail : ∀ s buf lo hi, nfa.Lab s buf lo hi → lo < hi → hi - lo ≤ n → FailSpec nfa pats s buf lo hi)
+    (s : Nat) (buf : ByteArray) (lo hi : Nat) (hlab : nfa.Lab s buf lo hi) (hle : lo ≤ hi)
+    (hn : hi - lo ≤ n) : NextSpec nfa pats s buf lo hi := by sorry
+
+/-- What `NFA.unshuffled` establishes, and `NFA.new` keeps: the failure transition and the matches of
+every labelled state. The matches are the live needles that end the label and start where no needle of
+the label starts before, in order. -/
+structure FailWF (nfa : NFA) (pats : Array ByteArray) : Prop where
+  trans : TransWF nfa pats
+  fail : ∀ s buf lo hi, nfa.Lab s buf lo hi → lo < hi → FailSpec nfa pats s buf lo hi
+  «matches» : ∀ s buf lo hi, nfa.Lab s buf lo hi → ∀ i, i ∈ nfa.states[s]!.«matches».toList ↔
+    (i < pats.size ∧ Live pats i ∧ ∃ c, lo ≤ c ∧ c + pats[i]!.size = hi ∧
+      Occurs pats[i]! buf c hi ∧ NoOccBefore pats buf lo c hi)
+  sorted : ∀ s : Nat, (nfa.states[s]!.«matches».toList).Pairwise (· < ·)
+
+/-- P18.6d: `nextState` on an automaton with `FailWF`. -/
+theorem nextState_spec (nfa : NFA) (pats : Array ByteArray) (wf : FailWF nfa pats)
+    (s : Nat) (buf : ByteArray) (lo hi : Nat) (hlab : nfa.Lab s buf lo hi) (hle : lo ≤ hi) :
+    NextSpec nfa pats s buf lo hi :=
+  nextState_spec_of nfa pats wf.trans (hi - lo) (fun s buf lo hi h1 h2 _ => wf.fail s buf lo hi h1 h2)
+    s buf lo hi hlab hle (Nat.le_refl _)
+
+- The run-first check: the lines of `semantics` named `unshuffled: next ...` and `new: next ...`.
+- How to prove it. By induction on `n`, for all states at once (the hypothesis `hfail` is asked
+  only for labels of at most `n` bytes, so that P18.6e can use the lemma while it fills the
+  failure transitions one label length at a time). Unfold `nextState` to
+  `nextStateGo nfa false buf[hi]! (nfa.maxPatternLen + 1) s` and prove the statement for
+  `nextStateGo` with any fuel `f` such that `hi - lo < f` (the label of a labelled state is a prefix
+  of a needle, so `hi - lo ≤ nfa.maxPatternLen`: `tw.inT` and `tw.maxLen`). One step, three cases
+  ("The mathematics" above): a trie edge on the byte (`k = lo`, `Lab.step`); no edge at the start
+  state (`tw.start_loop` says the lookup is not `FAIL`, it is not an edge, so it is the dead state
+  or the start state; `Edge`'s other two conjuncts and `tw.dead_loop` rule the first out: add to
+  `TransWF` the field that says the start state's transitions lead to trie states or to itself if
+  you need it stated, and prove it in P18.6c); no edge elsewhere (the lookup is `FAIL`, because a
+  state from ID 4 on leads only to trie states: again a field of `TransWF` if needed), then
+  `hfail` gives the failure state, the induction hypothesis applies to its shorter label with
+  fuel `f - 1`, and `tw.complete` with `tw.inj` identify "the state of the suffix". When the
+  failure state is the dead state, `tw.dead_loop` ends the recursion with `DEAD`.
+- Done when: `nextState_spec_of` is proved as printed, with its guard; `FailSpec`, `NextSpec`,
+  `FailWF` and `nextState_spec` are in the file as printed; `lake build` and `scripts/lint.sh`
+  pass; the sha256 is the base's. PROGRESS.md has the entry.
+
+### P18.6e `[ ]` The failure transitions and the matches: `unshuffled_wf`
+- Depends on: P18.6d.
+- File: `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`.
+- Step 1. Paste this below `nextState_spec`, then replace `sorry` by the proof:
+
+/-- P18.6e: the failure transitions. -/
+theorem unshuffled_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) : FailWF (NFA.unshuffled pats) pats := by sorry
+
+- The run-first check: the lines of `semantics` named `unshuffled: fail ...`,
+  `unshuffled: matches ...` and `unshuffled: sorted ...`.
+- How to prove it. `NFA.unshuffled pats` is `closeStartStateLoopForLeftmost (fillFailureTransitions
+  (NFA.trie pats))`. The first is the identity here: the start state has no match, because no
+  needle is empty (`TrieWF.own` at the empty label). `fillFailureTransitions` writes only `fail`
+  and `«matches»` (`setFail`, `copyMatches`): no transition changes, so `followTransition`, `Lab`
+  and all of `TransWF` carry over from `trie_wf` (prove once that `setFail` and `copyMatches`
+  keep `sparse`, `dense`, `byteClasses`, `special` and the array's size).
+  - The first fold visits the start state's 256 transitions. A target that is not the start state
+    is a child, the state of a one-byte label: it joins the first level, and fails to the dead
+    state if it has own matches, and else to the start state, as `allocState` left it. Both are
+    `FailSpec` for a label of one byte (`k = lo + 1`; a needle occurs before it exactly when the
+    byte is a live needle, which is the own match).
+  - `fillLevels nfa level fuel`, by induction on `fuel`, with this invariant at a level of label
+    length `d ≥ 1`: `level` holds the states whose labels have `d` bytes, each once; every
+    labelled state with a label of at most `d` bytes has `FailSpec` and the `«matches»` of
+    `FailWF`; every other labelled state fails to the start state and has its own matches only
+    (`TrieWF`). The inner folds go over the states of the level and over each one's `sparse`,
+    which for a state from ID 4 on lists exactly its trie edges (P18.6c). For a child, `fillChild`
+    is the two cases of "The mathematics": own matches, or
+    `nextState false (fail of the parent) byte`, to which `nextState_spec_of` applies with
+    `n = d` (the failure state's label is shorter than the parent's). A child is written once
+    (`tw.inj`: one parent, one byte), and a write to a child changes no state of the levels
+    done. The fuel is enough: a label has at most `maxPatternLen` bytes (`tw.maxLen`), so the
+    level of length `maxPatternLen + 1` is empty, and the function returns at an empty level or
+    with every level done.
+  - `sorted`: own matches are ascending (`TrieWF.sorted`) and a state gets either its own or a
+    copy of another state's.
+- This task can be cut by rule 7 between the first fold with the lemmas about `setFail` and
+  `copyMatches` (P18.6e1) and `fillLevels` (P18.6e2).
+- Done when: `unshuffled_wf` is proved as printed, with its guard; `lake build` and
+  `scripts/lint.sh` pass; the sha256 is the base's. PROGRESS.md has the entry.
+
+### P18.6f `[ ]` The shuffle: `new_failWF`, `new_isMatch`, and `new_sem` from them
+- Depends on: P18.6e.
+- File: `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`.
+- Step 1. Paste this below `unshuffled_wf` and its guard (it ends the file), then replace the two
+  `sorry`s by proofs. The rest compiled as printed:
+
+/-- P18.6f: the shuffle keeps `FailWF` (it renames the states; the dead and the fail state stay). -/
+theorem new_failWF (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) : FailWF (NFA.new pats) pats := by sorry
+
+/-- P18.6f: after the shuffle a labelled state is in the match range exactly when it has matches. -/
+theorem new_isMatch (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (s : Nat) (buf : ByteArray) (lo hi : Nat)
+    (hlab : (NFA.new pats).Lab s buf lo hi) :
+    (NFA.new pats).isMatch s = (NFA.new pats).states[s]!.isMatch := by sorry
+
+/-- A labelled state is not the dead state. -/
+theorem lab_ne_dead {nfa : NFA} {pats : Array ByteArray} (tw : TransWF nfa pats) {s : Nat}
+    {buf : ByteArray} {lo hi : Nat} (h : nfa.Lab s buf lo hi) : s ≠ DEAD := by
+  cases h with
+  | start => exact tw.start_ne.1
+  | step _ he => exact he.2.2.1
+
+/-- The first match of a state with matches, from `FailWF`: the fields `Sem.isMatch` asks for. -/
+theorem first_match {nfa : NFA} {pats : Array ByteArray} (wf : FailWF nfa pats) {s : Nat}
+    {buf : ByteArray} {lo hi : Nat} (hlab : nfa.Lab s buf lo hi)
+    (hm : nfa.states[s]!.isMatch = true) :
+    ∃ c, lo ≤ c ∧ nfa.states[s]!.«matches»[0]! < pats.size ∧
+      Live pats (nfa.states[s]!.«matches»[0]!) ∧
+      c + pats[nfa.states[s]!.«matches»[0]!]!.size = hi ∧
+      Occurs pats[nfa.states[s]!.«matches»[0]!]! buf c hi ∧ NoOccBefore pats buf lo c hi ∧
+      ∀ i, i < nfa.states[s]!.«matches»[0]! →
+        pats[i]!.size = pats[nfa.states[s]!.«matches»[0]!]!.size → ¬ Occurs pats[i]! buf c hi := by
+  have hsz : 0 < nfa.states[s]!.«matches».size := by
+    rcases Nat.eq_zero_or_pos nfa.states[s]!.«matches».size with h0 | h0
+    · have he : nfa.states[s]!.«matches» = #[] := Array.size_eq_zero_iff.mp h0
+      simp [State.isMatch, he] at hm
+    · exact h0
+  have hmem : nfa.states[s]!.«matches»[0]! ∈ nfa.states[s]!.«matches».toList := by
+    rw [getElem!_pos _ 0 hsz]
+    exact Array.mem_toList_iff.mpr (Array.getElem_mem hsz)
+  obtain ⟨hpid, hlive, c, hc, hend, hocc, hno⟩ := (wf.«matches» s buf lo hi hlab _).1 hmem
+  refine ⟨c, hc, hpid, hlive, hend, hocc, hno, ?_⟩
+  intro i hlt hsize hocci
+  obtain ⟨i', hle, hlive', ho', hsz'⟩ := live_witness pats buf c hi i (by omega) hocci
+  have hi' : i' < pats.size := by omega
+  by_cases heq : pats[i']!.size = pats[nfa.states[s]!.«matches»[0]!]!.size
+  · -- the same bytes, live: it is one of the matches, so it is not before the first
+    have hmem' : i' ∈ nfa.states[s]!.«matches».toList :=
+      (wf.«matches» s buf lo hi hlab i').2 ⟨hi', hlive', c, hc, by omega, ho', hno⟩
+    have hsorted := wf.sorted s
+    obtain ⟨j, hj, hji⟩ := List.getElem_of_mem hmem'
+    have hlen : nfa.states[s]!.«matches».toList.length = nfa.states[s]!.«matches».size := by simp
+    have h0 : nfa.states[s]!.«matches».toList[0]'(by omega) = nfa.states[s]!.«matches»[0]! := by
+      rw [getElem!_pos _ 0 hsz]; simp
+    by_cases hj0 : j = 0
+    · subst hj0; rw [h0] at hji; omega
+    · have := List.pairwise_iff_getElem.mp hsorted 0 j (by omega) hj (by omega)
+      rw [h0, hji] at this
+      omega
+  · -- a proper prefix of the first match, and earlier: the first match would not be live
+    refine hlive i' (by omega) (by omega) ⟨by omega, ?_⟩
+    intro x hx
+    have h1 := ho'.2 x hx
+    have h2 := hocc.2 x (by omega)
+    simp only [Nat.zero_add]
+    rw [← h1, h2]
+
+/-- An NFA with `FailWF` whose match range holds exactly the labelled states with matches has `Sem`. -/
+theorem sem_of_failWF (nfa : NFA) (pats : Array ByteArray) (wf : FailWF nfa pats)
+    (hspecial : nfa.special.maxSpecialId = nfa.special.maxMatchId)
+    (hmatch : ∀ s buf lo hi, nfa.Lab s buf lo hi → nfa.isMatch s = nfa.states[s]!.isMatch) :
+    Sem nfa pats nfa.Lab := by
+  have hsp : ∀ s, s ≠ DEAD → nfa.isSpecial s = nfa.isMatch s := by
+    intro s hs
+    have hs' : (s != DEAD) = true := by simpa using hs
+    simp only [NFA.isSpecial, NFA.isMatch, hspecial, hs', Bool.true_and]
+  refine ⟨fun buf lo => NFA.Lab.start buf lo, ?_, ?_, ?_, ?_, ?_⟩
+  · intro s buf lo hi hlab
+    have := lab_ne_dead wf.trans hlab
+    show (s == DEAD) = false
+    simpa using this
+  · intro s buf lo hi hlab
+    exact hsp s (lab_ne_dead wf.trans hlab)
+  · intro s buf lo hi hlab hle _
+    obtain ⟨k, hk1, hk2, hleast, halive, hdead⟩ := nextState_spec nfa pats wf s buf lo hi hlab hle
+    refine ⟨k, hk1, hk2, hleast, halive, ?_⟩
+    intro hno
+    have hd := hdead hno
+    show nfa.isSpecial (nfa.nextState false s buf[hi]!) = true ∧
+      (nfa.nextState false s buf[hi]! == DEAD) = true
+    rw [hd]
+    exact ⟨by simp [NFA.isSpecial, DEAD], by simp⟩
+  · intro s buf lo hi hlab hm
+    have hm' : nfa.states[s]!.isMatch = true := by
+      rw [← hmatch s buf lo hi hlab]; exact hm
+    obtain ⟨c, hc, hpid, hlive, hend, hocc, hno, hmin⟩ := first_match wf hlab hm'
+    exact ⟨c, hc, hpid, hlive, wf.trans.lens _ hpid, hend, hocc, hno, hmin⟩
+  · intro s buf lo hi hlab hm i c hi' hlive hc hend hocc hno
+    have hm' : nfa.states[s]!.isMatch = false := by
+      rw [← hmatch s buf lo hi hlab]; exact hm
+    have hmem : i ∈ nfa.states[s]!.«matches».toList :=
+      (wf.«matches» s buf lo hi hlab i).2 ⟨hi', hlive, c, hc, hend, hocc, hno⟩
+    have hempty : nfa.states[s]!.«matches».toList = [] := by
+      simp only [State.isMatch, Bool.not_eq_false'] at hm'
+      simpa [Array.isEmpty_iff_size_eq_zero] using hm'
+    rw [hempty] at hmem
+    exact absurd hmem (by simp)
+
+/-- `NFA.new` sets the last special state to the last match state (there is no prefilter). -/
+theorem new_maxSpecialId (pats : Array ByteArray) :
+    (NFA.new pats).special.maxSpecialId = (NFA.new pats).special.maxMatchId := by
+  simp only [NFA.new]
+
+/-- P18.6f: the NFA `NFA.new` returns has `Sem`, with its own labels: its search is the
+leftmost-first match (`tryFindFwd_spec`). -/
+theorem new_sem (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
+    Sem (NFA.new pats) pats (NFA.new pats).Lab :=
+  sem_of_failWF (NFA.new pats) pats (new_failWF pats hpos hne) (new_maxSpecialId pats)
+    (new_isMatch pats hpos hne)
+
+/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.new_sem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms new_sem
+
+end Leangrep.AhoCorasick.Nfa.Noncontiguous
+
+- The run-first check: every line of `semantics` named `new: ...`, and `sem: special`,
+  `sem: isMatch`, `sem: first pattern`.
+- How to prove them. `NFA.new pats` is `shuffle (NFA.unshuffled pats)` with `maxSpecialId` set.
+  `shuffle` swaps states and then rewrites every ID through the inverse of the permutation the
+  swaps made. Prove one lemma about it and derive both theorems:
+  *there is a bijection `π` of the IDs below `states.size` with `π 0 = 0`, `π 1 = 1`, such that the
+  state at `π s` of the result is the state at `s` of the input with every ID in it (`fail`, each
+  `next` of `sparse`, each entry of its dense row) replaced by its image, `special`'s two start
+  IDs are the images of the old ones, and `π s` is at most the new `maxMatchId` and not 0 exactly
+  when `s ≥ 2` and state `s` has matches.*
+  - The swaps: `Remapper.map` after the swaps is the list of old IDs by new position, a
+    permutation of `0 .. n-1` (a swap of two positions keeps that); `Remapper.remap`'s fold makes
+    its inverse (`inv[map[i]] = i`), which is `π`. Indices 0 and 1 are never swapped (the fold
+    starts at 4, and the two last swaps are with 2 and 3).
+  - The order: the fold moves each match state from ID 4 on to `nextAvail` and counts; after it
+    the positions 4 to `nextAvail - 1` hold exactly the states with matches. The swap of 3 with
+    `nextAvail - 1` and of 2 with `nextAvail - 2` puts the two start states last and two match
+    states (or, with fewer than two match states, the start states themselves) at 2 and 3. The
+    start states have no match here (no empty needle), so `maxMatchId = nextAvail - 3`.
+  - The row of a dense state moves with the state and its entries are rewritten in place
+    (`NFA.remap`): an entry that is `FAIL` stays `FAIL` because `π 1 = 1`.
+  - From the lemma: `followTransition` of the result at `π s` is `π` of the input's at `s`, so
+    `Lab` of the result at `π s` is `Lab` of the input at `s` (`Edge`'s three exclusions are
+    `π 1`, `π 0` and the image of the start state), and each field of `FailWF` is the input's
+    field read through `π`. `new_isMatch` is the last clause.
+- Done when: `new_failWF` and `new_isMatch` are proved as printed, each with its guard, and
+  `new_sem`'s guard holds as printed (three axioms, no `sorryAx`); `lake build` and
+  `scripts/lint.sh` pass; the sha256 is the base's. PROGRESS.md has the entry.
+
+### P18.6g `[ ]` The DFA: `DFA.fromNoncontiguous_sem`, and the theorems of the searcher (`find_spec`, `find_eq_findAt`)
+- Depends on: P18.6f.
+- Files: `LeangrepProofs/AhoCorasick/Dfa.lean` and `LeangrepProofs/AhoCorasick/Ahocorasick.lean`
+  (both new), `LeangrepProofs.lean` (two import lines, `LeangrepProofs.AhoCorasick.Ahocorasick`
+  above the line of `LeangrepProofs.AhoCorasick.Automaton` and `LeangrepProofs.AhoCorasick.Dfa`
+  below it).
+- Step 1. Create `LeangrepProofs/AhoCorasick/Dfa.lean` with this text, then replace `sorry` by the
+  proof:
+
+import Leangrep.AhoCorasick.Dfa
+import LeangrepProofs.AhoCorasick.Nfa.Noncontiguous
+
+/-!
+# Aho-Corasick: the DFA
+
+Proofs about `Leangrep/AhoCorasick/Dfa.lean` (PLAN.md P18.6g). In plain words:
+
+* `DFA.Lab`: a state of the DFA is a state of the NFA it was built from, its ID times the stride.
+* `DFA.fromNoncontiguous_sem`: the DFA built from `NFA.new pats` has `Sem`: each entry of its table
+  is the NFA's `nextState`, its match states and their first patterns are the NFA's. So its search is
+  the leftmost-first match (`tryFindFwd_spec`).
+-/
+
+namespace Leangrep.AhoCorasick
+open Packed Nfa.Noncontiguous
+
+/-- A state of the DFA is a state of the NFA it was built from, its ID times the stride. -/
+def DFA.Lab (nfa : NFA) (s : Nat) (buf : ByteArray) (lo hi : Nat) : Prop :=
+  ∃ s0, s = s0 * (1 <<< Nfa.Noncontiguous.stride2 nfa.byteClasses) ∧ nfa.Lab s0 buf lo hi
+
+/-- P18.6g: the DFA of the needles has `Sem`. -/
+theorem DFA.fromNoncontiguous_sem (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
+    Sem (DFA.fromNoncontiguous (NFA.new pats)) pats (DFA.Lab (NFA.new pats)) := by sorry
+
+end Leangrep.AhoCorasick
+
+- Step 2. Create `LeangrepProofs/AhoCorasick/Ahocorasick.lean` (the whole file; it compiled as
+  printed on top of the statements of P18.6f and of step 1):
+
+import Leangrep.AhoCorasick.Ahocorasick
+import LeangrepProofs.AhoCorasick.Dfa
+
+/-!
+# Aho-Corasick: the searcher
+
+Proofs about `Leangrep/AhoCorasick/Ahocorasick.lean` (PLAN.md P18.6g). In plain words:
+
+* `AhoCorasick.find_spec`, `AhoCorasick.find_none_spec`: for needles none of which is empty, `find`
+  of the automaton of either kind returns `some m` exactly when `m` is the leftmost-first match
+  (`IsLeftmostFirst`: the smallest start, then the smallest needle index), and `none` exactly when no
+  needle occurs.
+* `AhoCorasick.find_eq_findAt`: `find` returns what the packed Rabin-Karp's `findAt` returns, for
+  every haystack and range. It is rule 1 of PLAN.md Phase 18 for the prefilter of more than 64
+  needles, which ran `findAt` until P18.6h.
+-/
+
+namespace Leangrep.AhoCorasick
+open Packed Nfa.Noncontiguous
+
+/-- The search of either automaton is the leftmost-first match. -/
+theorem AhoCorasick.find_spec (kind : AhoCorasickKind) (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (hay : ByteArray) (start stop : Nat) (m : Match) :
+    (AhoCorasick.new kind pats).find hay start stop = some m ↔
+      IsLeftmostFirst pats hay start (min stop hay.size) m := by
+  cases kind with
+  | noncontiguousNFA => exact tryFindFwd_spec _ pats _ (new_sem pats hpos hne) hne hay start stop m
+  | dfa => exact tryFindFwd_spec _ pats _ (DFA.fromNoncontiguous_sem pats hpos hne) hne hay start stop m
+
+/-- info: 'Leangrep.AhoCorasick.AhoCorasick.find_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms AhoCorasick.find_spec
+
+/-- The search of either automaton is `none` exactly when no needle occurs. -/
+theorem AhoCorasick.find_none_spec (kind : AhoCorasickKind) (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (hay : ByteArray) (start stop : Nat) :
+    (AhoCorasick.new kind pats).find hay start stop = none ↔
+      NoOccurrence pats hay start (min stop hay.size) := by
+  cases kind with
+  | noncontiguousNFA => exact tryFindFwd_none_spec _ pats _ (new_sem pats hpos hne) hne hay start stop
+  | dfa => exact tryFindFwd_none_spec _ pats _ (DFA.fromNoncontiguous_sem pats hpos hne) hne hay start stop
+
+/-- info: 'Leangrep.AhoCorasick.AhoCorasick.find_none_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms AhoCorasick.find_none_spec
+
+/-- New equals old: the automaton's search is the packed Rabin-Karp's rolling scan. -/
+theorem AhoCorasick.find_eq_findAt (kind : AhoCorasickKind) (pats : Array ByteArray) (rk : RabinKarp)
+    (h : RabinKarp.new pats = some rk) (hay : ByteArray) (start stop : Nat) :
+    (AhoCorasick.new kind pats).find hay start stop = rk.findAt hay start stop := by
+  have wf := new_wf pats rk h
+  have hpos := wf.size_pos
+  have hne : ∀ i, i < pats.size → 0 < pats[i]!.size := fun i hi => by
+    have h1 := wf.hashLen_le i hi
+    have h2 := wf.hashLen_pos
+    omega
+  cases hr : rk.findAt hay start stop with
+  | none =>
+    exact (AhoCorasick.find_none_spec kind pats hpos hne hay start stop).2
+      ((findAt_none_spec pats rk h hay start stop).1 hr)
+  | some m =>
+    exact (AhoCorasick.find_spec kind pats hpos hne hay start stop m).2
+      ((findAt_spec pats rk h hay start stop m).1 hr)
+
+/-- info: 'Leangrep.AhoCorasick.AhoCorasick.find_eq_findAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms AhoCorasick.find_eq_findAt
+
+end Leangrep.AhoCorasick
+
+- The run-first check of step 1: the lines of `semantics` named `dfa: ...` and `sem: dfa ...`; of
+  step 2: `againstFindAt`.
+- How to prove step 1. Write `N` for `NFA.new pats` and `st` for the stride,
+  `1 <<< stride2 N.byteClasses`. The table is filled by a fold over the states; for state `s`,
+  `sparseIter` calls its function once for each byte class, with the class's first byte and the
+  state's sparse lookup on it.
+  1. *`sparseIter`.* For a list sorted by byte, the position `i` it carries is the number of
+     entries with a byte below `b`, so `hit` is "the list has an entry for `b`" and `next` is the
+     sparse lookup. The function is called at `b` exactly when `b` is the first byte of its class
+     (classes are runs of consecutive bytes: `classes.get` is monotone, from P18.6c's lemma on
+     `byteClasses`).
+  2. *One entry.* For a class's first byte `r`: the value written at `s * st + classes.get r` is
+     `N.nextState false s r * st`. One step of `nextStateGo`: a lookup that is not `FAIL` is the
+     result; otherwise the builder asks for the dead state when `fail` is the dead state
+     (`dead_loop` gives the same from `nextStateGo`) and for `N.nextState false fail r` otherwise,
+     which is `nextStateGo` with one more unit of fuel than the step left: the result does not
+     depend on the fuel once it exceeds the label's length (the lemma inside `nextState_spec_of`).
+     State this for the states `nextState_spec` covers, the labelled ones; the search enters no
+     other.
+  3. *Every byte.* `N.nextState false s b = N.nextState false s r` for `r` the first byte of the
+     class of `b`: `class_eq` for `followTransition` at each state of the failure chain.
+  4. *The rows do not overlap*: `alphabetLen ≤ st` (`stride2` is the least `k` with
+     `alphabetLen ≤ 2^k`; `Nat.log2` has `Nat.lt_log2_self`-style lemmas in core, or prove
+     `n ≤ 2 ^ (Nat.log2 (n - 1) + 1)` by `Nat.lt_pow_succ_log_self`), so the write at
+     `s * st + c` with `c < alphabetLen` is read back by `DFA.nextState (s * st) b`.
+  5. *`Sem`.* `Lab` is `DFA.Lab N`. `start`: the start ID is the NFA's times `st`. `alive` and
+     `special`: `s0 * st = 0` only for `s0 = 0`, and `s0 * st ≤ m * st` exactly when `s0 ≤ m`
+     (`st > 0`), so the DFA's range tests are the NFA's. `next`: points 2 to 4 and `new_sem`'s
+     `next`. `isMatch` and `notMatch`: the DFA's `«matches»` at `s0 * st / st - 2` is the NFA's
+     list of state `s0` (the first fold writes it for a state with matches; such a state has
+     `2 ≤ s0 ≤ maxMatchId` by `new_isMatch`), and `patternLens` is copied.
+- Done when: `DFA.fromNoncontiguous_sem` is proved as printed, with its guard; the three theorems
+  of step 2 hold with their guards as printed (three axioms, no `sorryAx`); `lake build` and
+  `scripts/lint.sh` pass; the sha256 is the base's. PLAN.md "The library" gains the lines
+  `LeangrepProofs/AhoCorasick/Dfa.lean               P18.6g` and
+  `LeangrepProofs/AhoCorasick/Ahocorasick.lean       P18.6g`. PROGRESS.md has the entry.
+
+### P18.6h `[ ]` The prefilter of more than 64 needles is Aho-Corasick: `Choice.ahoCorasick`, proved equal to the rolling scan (the first switch)
+- Depends on: P18.6g.
+- Files: `Leangrep.lean`, `Leangrep/RegexAutomata/Util/Prefilter.lean`, `Tests/AutomataPrefilter.lean`,
+  `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`. No new file.
+- `Choice.new` ends in `rabinKarpNew`, which takes every set of needles with one longer than a
+  byte. Up to 64 needles it holds a skip table and `find` runs the skip scan; above 64 it holds
+  none and `find` runs the rolling scan (`findAt`), which is the slow case of finding 1. The task
+  makes `rabinKarpNew` give none without a table, as rg's Teddy refuses more than 64 needles, and
+  adds a last alternative, `ahoCorasickNew`, as rg's `Choice::new` ends in `AhoCorasick::new`: the
+  DFA up to 500 needles, the noncontiguous NFA above. The new constructor keeps the Rabin-Karp
+  searcher for `prefix` (finding 4). `Choice.find_ahoCorasick_eq_rabinKarp` says the new `find` is
+  the old one on every haystack and span; `Choice.find_exact` and `Choice.find_sound_skip` keep
+  their statements and gain a case.
+- Step 0, before the first edit (the gate and the rollback read both files):
+  `cd ../leangrep-p18.6 && git rev-parse HEAD > .lake/p18.6/pre-h.commit && cp .lake/build/bin/leangrep .lake/p18.6/before-h`.
+  `sha256sum .lake/p18.6/before-h .lake/p18.6/base` prints the same sum twice.
+- Step 1, the port. One edit in `Leangrep.lean` (the five modules are now part of the library):
+
+Replace
+```lean
+import Leangrep.AhoCorasick.Packed.RabinKarp
+import Leangrep.RegexAutomata.Util.Prefilter
+```
+by
+```lean
+import Leangrep.AhoCorasick.Packed.RabinKarp
+import Leangrep.AhoCorasick.Util.Special
+import Leangrep.AhoCorasick.Nfa.Noncontiguous
+import Leangrep.AhoCorasick.Dfa
+import Leangrep.AhoCorasick.Automaton
+import Leangrep.AhoCorasick.Ahocorasick
+import Leangrep.RegexAutomata.Util.Prefilter
+```
+
+  and eight in `Leangrep/RegexAutomata/Util/Prefilter.lean`:
+
+Edit 1 of 8. Replace
+```lean
+import Leangrep.AhoCorasick.Packed.RabinKarp
+
+/-!
+Port of `regex-automata-0.4.15/src/util/prefilter/mod.rs` with `memchr.rs`, `memmem.rs` and
+`byteset.rs`: a prefilter finds candidate spans where a regex could match, by searching for
+the literals extracted from it (`Hir/Literal.lean`).
+
+```
+by
+```lean
+import Leangrep.AhoCorasick.Packed.RabinKarp
+import Leangrep.AhoCorasick.Ahocorasick
+
+/-!
+Port of `regex-automata-0.4.15/src/util/prefilter/mod.rs` with `memchr.rs`, `memmem.rs`,
+`byteset.rs` and `aho_corasick.rs`: a prefilter finds candidate spans where a regex could match,
+by searching for the literals extracted from it (`Hir/Literal.lean`).
+
+```
+Edit 2 of 8. Replace
+```lean
+  `isFast` match on it. `Prefilter` holds a `Choice` where Rust holds an `Arc<dyn PrefilterI>`.
+- Teddy and Aho-Corasick are not ported (D-013: the whole `aho-corasick` crate is skipped).
+  `ByteSet` is enabled on its own (in Rust it shares the `perf-literal-multisubstring` feature
+  with Teddy, and rg's build has both). A set of four or more single bytes therefore gets a
+  `ByteSet` where rg gets Teddy: the same spans, and `isFast` is false for both (Teddy is fast
+  only when every needle has 3 or more bytes). Several needles with any longer than a byte get
+  `RabinKarp` (PR-9, A-20: aho-corasick's packed Rabin-Karp, `AhoCorasick/Packed/RabinKarp.lean`)
+  where rg gets Teddy or Aho-Corasick: the same spans (leftmost-first over the needles in
+  order, for `MatchKind.all` too, as `Teddy::new` does), but `isFast` is false, so grep-regex
+  still extracts inner literals for these shapes (D-013, session 126). Since P13.8, `find` runs
+  the skip scan (`RabinKarp.findAtSkip`, A-24: a byte-set skip, then the packed search's
+  verification; proved equal to `findAt` by `findAtSkip_eq`, P13.7) when `Skip.new` builds its
+  table, and the rolling scan (`findAt`) otherwise (more than 64 needles).
+- `prefix` of the single-byte prefilters also checks that the span is not empty. Rust reads
+```
+by
+```lean
+  `isFast` match on it. `Prefilter` holds a `Choice` where Rust holds an `Arc<dyn PrefilterI>`.
+- Teddy is not ported (D-013). `ByteSet` is enabled on its own (in Rust it shares the
+  `perf-literal-multisubstring` feature with Teddy, and rg's build has both). A set of four or
+  more single bytes therefore gets a `ByteSet` where rg gets Teddy: the same spans, and `isFast`
+  is false for both (Teddy is fast only when every needle has 3 or more bytes). Up to 64 needles
+  with any longer than a byte get `RabinKarp` (PR-9, A-20: aho-corasick's packed Rabin-Karp,
+  `AhoCorasick/Packed/RabinKarp.lean`) where rg gets Teddy: the same spans (leftmost-first over
+  the needles in order, for `MatchKind.all` too, as `Teddy::new` does), but `isFast` is false,
+  so grep-regex still extracts inner literals for these shapes (D-013, session 126). Since P13.8
+  its `find` runs the skip scan (`RabinKarp.findAtSkip`, A-24: a byte-set skip, then the packed
+  search's verification; proved equal to `findAt` by `findAtSkip_eq`, P13.7).
+- More than 64 needles get `AhoCorasick` (P18.6, A-29), as in rg, whose Teddy takes at most 64
+  (`packed/teddy/builder.rs:113`): the DFA up to 500 needles, and above them the noncontiguous
+  NFA where rg builds the contiguous one (`AhoCorasick/Ahocorasick.lean`). Until P18.6 such a
+  set ran the Rabin-Karp's rolling scan (`findAt`); the automaton's `find` is proved equal to it
+  (`AhoCorasick.find_eq_findAt`). `rabinKarpNew` gives none without a skip table, so `find`'s
+  branch for a `.rabinKarp` without one is reached only by a value built by hand, as the suite
+  does. The choice keeps the Rabin-Karp searcher beside the automaton: `prefix`, the anchored
+  search, is its `matchAt` (rg: the automaton's anchored start state, `StartKind::Both`); no
+  search of ripgrep asks a `Pre` for an anchored match.
+- `prefix` of the single-byte prefilters also checks that the span is not empty. Rust reads
+```
+Edit 3 of 8. Replace
+```lean
+  | rabinKarp (rk : AhoCorasick.Packed.RabinKarp) (skip : Option AhoCorasick.Packed.RabinKarp.Skip)
+  deriving Inhabited
+```
+by
+```lean
+  | rabinKarp (rk : AhoCorasick.Packed.RabinKarp) (skip : Option AhoCorasick.Packed.RabinKarp.Skip)
+  /-- `AhoCorasick`: the needles no other prefilter took (more than 64, one longer than a byte).
+  `rk` answers `prefix`. -/
+  | ahoCorasick (ac : AhoCorasick.AhoCorasick) (rk : AhoCorasick.Packed.RabinKarp)
+  deriving Inhabited
+```
+Edit 4 of 8. Replace
+```lean
+
+def rabinKarpNew (needles : Array ByteArray) : Option Choice :=
+  (AhoCorasick.Packed.RabinKarp.new needles).map fun rk =>
+    .rabinKarp rk (AhoCorasick.Packed.RabinKarp.Skip.new rk)
+
+-- ponytail: no Teddy or Aho-Corasick: a skip scan over a byte set (P13.8) or, for more than 64
+-- needles, a byte-at-a-time rolling hash on the shortest needle's length, so a set with a very
+-- short needle, or many needles in one bucket, verifies often; a Teddy port if measurements rank such sets.
+
+/-- `Choice::new`: the first prefilter that applies, in Rust's order; `none` for no needles
+or an empty needle. The match kind is unused, as in every prefilter Rust tries here. -/
+def new (_kind : MatchKind) (needles : Array ByteArray) : Option Choice :=
+```
+by
+```lean
+
+/-- A Rabin-Karp prefilter for the needles, when the searcher builds and has a skip table.
+`Skip.new` gives no table for more than 64 needles, and then this is none (P18.6): rg's Teddy,
+whose place this prefilter takes, refuses such a set too, and Aho-Corasick takes it. -/
+def rabinKarpNew (needles : Array ByteArray) : Option Choice :=
+  (AhoCorasick.Packed.RabinKarp.new needles).bind fun rk =>
+    (AhoCorasick.Packed.RabinKarp.Skip.new rk).map fun s => .rabinKarp rk (some s)
+
+/-- `AhoCorasick::new` (`util/prefilter/aho_corasick.rs`): the automaton of the needles, the DFA
+up to 500 of them and above that the noncontiguous NFA (rg: the contiguous one). None for no
+needle or an empty one, which `RabinKarp.new` refuses (`Choice.new` never passes such a set). -/
+def ahoCorasickNew (needles : Array ByteArray) : Option Choice :=
+  (AhoCorasick.Packed.RabinKarp.new needles).map fun rk =>
+    .ahoCorasick
+      (AhoCorasick.AhoCorasick.new (if needles.size ≤ 500 then .dfa else .noncontiguousNFA) needles) rk
+
+-- ponytail: no Teddy: a skip scan over a byte set (P13.8) for up to 64 needles, which verifies
+-- often when a needle is very short or the tested byte is common; a Teddy port, or a second
+-- byte in the scan, if measurements rank such sets (DECISIONS.md PR-23 item 2).
+
+/-- `Choice::new`: the first prefilter that applies, in Rust's order (with `rabinKarpNew` where
+Rust tries Teddy, after the byte set and not before it); `none` for no needles or an empty needle.
+The match kind is unused, as in every prefilter Rust tries here. -/
+def new (_kind : MatchKind) (needles : Array ByteArray) : Option Choice :=
+```
+Edit 5 of 8. Replace
+```lean
+    <|> rabinKarpNew needles
+
+```
+by
+```lean
+    <|> rabinKarpNew needles
+    <|> ahoCorasickNew needles
+
+```
+Edit 6 of 8. Replace
+```lean
+    m.map fun m => ⟨m.start, m.stop⟩
+
+```
+by
+```lean
+    m.map fun m => ⟨m.start, m.stop⟩
+  | .ahoCorasick ac _ =>
+    (ac.find haystack span.start (min span.end haystack.size)).map fun m => ⟨m.start, m.stop⟩
+
+```
+Edit 7 of 8. Replace
+```lean
+  | .byteSet set => one fun b => set[b.toNat]! != 0
+  | .rabinKarp rk _ =>
+    (rk.matchAt haystack span.start (min span.end haystack.size)).map fun m => ⟨m.start, m.stop⟩
+```
+by
+```lean
+  | .byteSet set => one fun b => set[b.toNat]! != 0
+  | .rabinKarp rk _ | .ahoCorasick _ rk =>
+    (rk.matchAt haystack span.start (min span.end haystack.size)).map fun m => ⟨m.start, m.stop⟩
+```
+Edit 8 of 8. Replace
+```lean
+
+/-- Is this prefilter expected to be fast? `ByteSet` and `RabinKarp` are plain loops over
+every byte (rg's Teddy is fast with every needle of 3 or more bytes: a known difference). -/
+def isFast : Choice → Bool
+  | .byteSet _ | .rabinKarp .. => false
+  | _ => true
+```
+by
+```lean
+
+/-- Is this prefilter expected to be fast? `ByteSet`, `RabinKarp` and `AhoCorasick` are loops over
+every byte (rg's Teddy is fast with every needle of 3 or more bytes: a known difference; its
+Aho-Corasick is never fast, `aho_corasick.rs`). -/
+def isFast : Choice → Bool
+  | .byteSet _ | .rabinKarp .. | .ahoCorasick .. => false
+  | _ => true
+```
+
+  `cd ../leangrep-p18.6 && lake build leangrep` passes. The failures to see first:
+  `lake build` fails in `Tests/AutomataPrefilter.lean` (two matches with "Missing cases", in
+  `choiceName` and `choiceKind`) and in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` (the
+  chain of `Choice.new` has one more alternative: unsolved goals in `Choice.new_eq_memchr`,
+  `new_eq_memchr2`, `new_eq_memchr3` and `new_eq_byteSet`, a `simp` that makes no progress in the
+  private `rabinKarpNew_eq`, type mismatches in `Choice.new_eq_rabinKarp` and
+  `Choice.new_eq_memmem`, and "Alternative `ahoCorasick` has not been provided" in
+  `Choice.find_exact`, with the guards that depend on them). Rule 6 of Phase 13 applies: the next
+  two steps repair them, and no statement changes.
+- Step 2, the suite, seven edits in `Tests/AutomataPrefilter.lean`. The needle sets of 65 to 70
+  needles that the contracts ran as `rabinKarp-noskip` now come out of `Choice.new` as
+  `ahoCorasick`: the same sets and haystacks, so the line's numbers stay.
+
+Edit 1 of 7. Replace
+```lean
+  | some (.memchr3 ..) => "memchr3" | some (.memmem _) => "memmem"
+  | some (.byteSet _) => "byteset" | some (.rabinKarp ..) => "rabinkarp" | none => "none"
+
+```
+by
+```lean
+  | some (.memchr3 ..) => "memchr3" | some (.memmem _) => "memmem"
+  | some (.byteSet _) => "byteset" | some (.rabinKarp ..) => "rabinkarp"
+  | some (.ahoCorasick ..) => "ahocorasick" | none => "none"
+
+```
+Edit 2 of 7. Replace
+```lean
+
+/-- The constructor of a `Choice`, with `rabinKarp` split by whether it holds a skip table. -/
+def choiceKind : Choice → String
+```
+by
+```lean
+
+/-- The constructor of a `Choice`, with `rabinKarp` split by whether it holds a skip table (since
+P18.6 `Choice.new` builds none without one: such needles get `ahoCorasick`). -/
+def choiceKind : Choice → String
+```
+Edit 3 of 7. Replace
+```lean
+  | .rabinKarp _ (some _) => "rabinKarp" | .rabinKarp _ none => "rabinKarp-noskip"
+
+/-- Needles for the constructor `ctor`: one-byte needles over `a` to `f`, or longer ones over `a` to `c` (`memmem`: two to four bytes over `a` and `b`)
+(`rabinKarp-noskip`: 65 to 70 needles of two to three bytes over `a` to `d`, which the skip table refuses). -/
+def genNeedles (g : Rng) (ctor : String) : Array ByteArray × Rng := Id.run do
+```
+by
+```lean
+  | .rabinKarp _ (some _) => "rabinKarp" | .rabinKarp _ none => "rabinKarp-noskip"
+  | .ahoCorasick .. => "ahoCorasick"
+
+/-- Needles for the constructor `ctor`: one-byte needles over `a` to `f`, or longer ones over `a` to `c` (`memmem`: two to four bytes over `a` and `b`)
+(`ahoCorasick`: 65 to 70 needles of two to three bytes over `a` to `d`, which the skip table refuses). -/
+def genNeedles (g : Rng) (ctor : String) : Array ByteArray × Rng := Id.run do
+```
+Edit 4 of 7. Replace
+```lean
+  let mut g : Rng := { state := 0xC0DE13 }
+  let ctors := ["memchr", "memchr2", "memchr3", "memmem", "byteSet", "rabinKarp", "rabinKarp-noskip"]
+  for ctor in ctors do
+```
+by
+```lean
+  let mut g : Rng := { state := 0xC0DE13 }
+  let ctors := ["memchr", "memchr2", "memchr3", "memmem", "byteSet", "rabinKarp", "ahoCorasick"]
+  for ctor in ctors do
+```
+Edit 5 of 7. Replace
+```lean
+    let mut tries := 0
+    while cases < (if ctor == "rabinKarp-noskip" then 30 else 300) && tries < 5000 do
+      tries := tries + 1
+```
+by
+```lean
+    let mut tries := 0
+    while cases < (if ctor == "ahoCorasick" then 30 else 300) && tries < 5000 do
+      tries := tries + 1
+```
+Edit 6 of 7. Replace
+```lean
+      for _ in [0:3] do
+        let letters := if ctor == "memmem" then 2 else if ctor.startsWith "rabinKarp" then 4 else 6
+        let (hl, g1) := g.below (if ctor == "rabinKarp-noskip" then 41 else 13)
+        g := g1
+```
+by
+```lean
+      for _ in [0:3] do
+        let letters := if ctor == "memmem" then 2 else if ctor.startsWith "rabinKarp" || ctor == "ahoCorasick" then 4 else 6
+        let (hl, g1) := g.below (if ctor == "ahoCorasick" then 41 else 13)
+        g := g1
+```
+Edit 7 of 7. Replace
+```lean
+    IO.println s!"  contracts/{ctor}: {cases} needle sets, {outside} spans outside the haystack; find_exact {exactN} comparisons ({exactRhsTrue} with the right side true), {exactBad} mismatches; find_sound_skip {skipN} comparisons ({skipVacuous} vacuous), {skipBad} mismatches{if ctor == "memmem" then s!"; Two-Way hypothesis (`Finder.find = findNaive`) {twN} comparisons, {twBad} mismatches" else ""}"
+    check s!"automata-prefilter/contracts/{ctor}/cases" (cases ≥ (if ctor == "rabinKarp-noskip" then 30 else 300)) s!"{cases} cases"
+    check s!"automata-prefilter/contracts/{ctor}/find_exact" (exactBad == 0 && exactRhsTrue ≥ 300) s!"{exactBad} mismatches, {exactRhsTrue} true"
+```
+by
+```lean
+    IO.println s!"  contracts/{ctor}: {cases} needle sets, {outside} spans outside the haystack; find_exact {exactN} comparisons ({exactRhsTrue} with the right side true), {exactBad} mismatches; find_sound_skip {skipN} comparisons ({skipVacuous} vacuous), {skipBad} mismatches{if ctor == "memmem" then s!"; Two-Way hypothesis (`Finder.find = findNaive`) {twN} comparisons, {twBad} mismatches" else ""}"
+    check s!"automata-prefilter/contracts/{ctor}/cases" (cases ≥ (if ctor == "ahoCorasick" then 30 else 300)) s!"{cases} cases"
+    check s!"automata-prefilter/contracts/{ctor}/find_exact" (exactBad == 0 && exactRhsTrue ≥ 300) s!"{exactBad} mismatches, {exactRhsTrue} true"
+```
+
+  `cd ../leangrep-p18.6 && lake test -- automata-prefilter` prints, among its lines,
+  `  contracts/ahoCorasick: 30 needle sets, 180 spans outside the haystack; find_exact 169760 comparisons (362 with the right side true), 0 mismatches; find_sound_skip 10492 comparisons (1136084 vacuous), 0 mismatches`
+  (the numbers the line `contracts/rabinKarp-noskip` had) and
+  `automata-prefilter: 82346 passed, 0 failed, 0 skipped` (as before the task). That line is the
+  run-first check of step 3: `find_exact` and `find_sound_skip` on the new constructor.
+- Step 3, the proofs, fifteen edits in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`. They
+  compiled as printed on the statements of P18.6g. What they are: one `import`; four lines in the
+  header; five private
+  lemmas `ahoCorasickNew_ne*` (the new alternative never gives one of the five older
+  constructors) and their names in five `simp` lists; the new end of `rabinKarpNew_eq` (the
+  function binds `Skip.new` now) with `ahoCorasickNew_ne_rk` after it; one more level in
+  `Choice.new_eq_rabinKarp`; a block with `Choice.new_eq_ahoCorasick`,
+  `Choice.find_ahoCorasick_eq_rabinKarp` (rule 1) and `Choice.find_ahoCorasick_exact`, each with
+  its guard; and the new arm of `Choice.find_exact`.
+
+Edit 1 of 15. Replace
+```lean
+import LeangrepProofs.AhoCorasick.Packed.RabinKarp
+
+```
+by
+```lean
+import LeangrepProofs.AhoCorasick.Packed.RabinKarp
+import LeangrepProofs.AhoCorasick.Ahocorasick
+
+```
+Edit 2 of 15. Replace
+```lean
+`find_exact` says `find` returns; no new fact about any `Choice`.
+
+```
+by
+```lean
+`find_exact` says `find` returns; no new fact about any `Choice`.
+
+P18.6h adds the `.ahoCorasick ac rk` constructor (more than 64 needles): `Choice.new_eq_ahoCorasick`,
+`Choice.find_ahoCorasick_eq_rabinKarp` (its `find` is the `find` of the `.rabinKarp rk none` those needles got
+before: `AhoCorasick.find_eq_findAt`) and `Choice.find_ahoCorasick_exact`. `Choice.find_exact` and
+`Choice.find_sound_skip` keep their statements. `rabinKarpNew` gives none without a skip table since then.
+
+```
+Edit 3 of 15. Replace
+```lean
+
+/-- `Choice.new` returns `.memchr b` only for one needle of one byte, `b`. -/
+```
+by
+```lean
+
+private theorem ahoCorasickNew_ne (needles : Array ByteArray) (b : UInt8) :
+    Prefilter.Choice.ahoCorasickNew needles ≠ some (.memchr b) := by
+  unfold Prefilter.Choice.ahoCorasickNew
+  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+
+/-- `Choice.new` returns `.memchr b` only for one needle of one byte, `b`. -/
+```
+Edit 4 of 15. Replace
+```lean
+      rw [h1] at hc
+      simp [memchr2New_ne, memchr3New_ne, memmemNew_ne, byteSetNew_ne, rabinKarpNew_ne] at hc
+
+```
+by
+```lean
+      rw [h1] at hc
+      simp [memchr2New_ne, memchr3New_ne, memmemNew_ne, byteSetNew_ne, rabinKarpNew_ne, ahoCorasickNew_ne] at hc
+
+```
+Edit 5 of 15. Replace
+```lean
+
+private theorem rabinKarpNew_ne3 (needles : Array ByteArray) (b1 b2 b3 : UInt8) :
+    Prefilter.Choice.rabinKarpNew needles ≠ some (.memchr3 b1 b2 b3) := by
+  unfold Prefilter.Choice.rabinKarpNew
+  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+```
+by
+```lean
+
+private theorem ahoCorasickNew_ne2 (needles : Array ByteArray) (b1 b2 : UInt8) :
+    Prefilter.Choice.ahoCorasickNew needles ≠ some (.memchr2 b1 b2) := by
+  unfold Prefilter.Choice.ahoCorasickNew
+  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+
+private theorem rabinKarpNew_ne3 (needles : Array ByteArray) (b1 b2 b3 : UInt8) :
+    Prefilter.Choice.rabinKarpNew needles ≠ some (.memchr3 b1 b2 b3) := by
+  unfold Prefilter.Choice.rabinKarpNew
+  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+
+private theorem ahoCorasickNew_ne3 (needles : Array ByteArray) (b1 b2 b3 : UInt8) :
+    Prefilter.Choice.ahoCorasickNew needles ≠ some (.memchr3 b1 b2 b3) := by
+  unfold Prefilter.Choice.ahoCorasickNew
+  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+```
+Edit 6 of 15. Replace
+```lean
+        rw [h2] at hc
+        simp [memchr3New_ne2, memmemNew_ne2, byteSetNew_ne2, rabinKarpNew_ne2] at hc
+
+```
+by
+```lean
+        rw [h2] at hc
+        simp [memchr3New_ne2, memmemNew_ne2, byteSetNew_ne2, rabinKarpNew_ne2, ahoCorasickNew_ne2] at hc
+
+```
+Edit 7 of 15. Replace
+```lean
+          rw [h3] at hc
+          simp [memmemNew_ne3, byteSetNew_ne3, rabinKarpNew_ne3] at hc
+
+```
+by
+```lean
+          rw [h3] at hc
+          simp [memmemNew_ne3, byteSetNew_ne3, rabinKarpNew_ne3, ahoCorasickNew_ne3] at hc
+
+```
+Edit 8 of 15. Replace
+```lean
+
+private theorem byteSetNew_eq (needles : Array ByteArray) (set : ByteArray)
+```
+by
+```lean
+
+private theorem ahoCorasickNew_ne_bs (needles : Array ByteArray) (set : ByteArray) :
+    Prefilter.Choice.ahoCorasickNew needles ≠ some (.byteSet set) := by
+  unfold Prefilter.Choice.ahoCorasickNew
+  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+
+private theorem byteSetNew_eq (needles : Array ByteArray) (set : ByteArray)
+```
+Edit 9 of 15. Replace
+```lean
+              rw [h5] at hc
+              simp [rabinKarpNew_ne_bs] at hc
+
+```
+by
+```lean
+              rw [h5] at hc
+              simp [rabinKarpNew_ne_bs, ahoCorasickNew_ne_bs] at hc
+
+```
+Edit 10 of 15. Replace
+```lean
+    rw [hn] at h
+    simp only [Option.map_some, Option.some.injEq, Prefilter.Choice.rabinKarp.injEq] at h
+    obtain ⟨h1, h2⟩ := h
+    subst h1
+    exact ⟨rfl, h2.symm⟩
+
+```
+by
+```lean
+    rw [hn] at h
+    cases hs : AhoCorasick.Packed.RabinKarp.Skip.new r with
+    | none => simp [hs] at h
+    | some s =>
+      simp only [Option.bind_some, hs, Option.map_some, Option.some.injEq,
+        Prefilter.Choice.rabinKarp.injEq] at h
+      obtain ⟨h1, h2⟩ := h
+      subst h1
+      exact ⟨rfl, by rw [hs]; exact h2.symm⟩
+
+private theorem ahoCorasickNew_ne_rk (needles : Array ByteArray) (rk : AhoCorasick.Packed.RabinKarp)
+    (skip : Option AhoCorasick.Packed.RabinKarp.Skip) :
+    Prefilter.Choice.ahoCorasickNew needles ≠ some (.rabinKarp rk skip) := by
+  unfold Prefilter.Choice.ahoCorasickNew
+  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+
+```
+Edit 11 of 15. Replace
+```lean
+              rw [h5] at hc
+              simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or] at hc
+              exact rabinKarpNew_eq needles rk skip hc
+
+```
+by
+```lean
+              rw [h5] at hc
+              cases h6 : Prefilter.Choice.rabinKarpNew needles with
+              | some x =>
+                rw [h6] at hc
+                simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
+                  Option.some.injEq] at hc
+                rw [hc] at h6
+                exact rabinKarpNew_eq needles rk skip h6
+              | none =>
+                rw [h6] at hc
+                simp [ahoCorasickNew_ne_rk] at hc
+
+```
+Edit 12 of 15. Replace
+```lean
+#print axioms Choice.find_rabinKarp_exact
+
+```
+by
+```lean
+#print axioms Choice.find_rabinKarp_exact
+
+
+private theorem memchrNew_ne_ac (needles : Array ByteArray) (ac : AhoCorasick.AhoCorasick)
+    (rk : AhoCorasick.Packed.RabinKarp) :
+    Prefilter.Choice.memchrNew needles ≠ some (.ahoCorasick ac rk) := by
+  unfold Prefilter.Choice.memchrNew
+  by_cases hg : (needles.size == 1 && needles[0]!.size == 1) = true <;> simp [guard, hg, failure_none]
+
+private theorem memchr2New_ne_ac (needles : Array ByteArray) (ac : AhoCorasick.AhoCorasick)
+    (rk : AhoCorasick.Packed.RabinKarp) :
+    Prefilter.Choice.memchr2New needles ≠ some (.ahoCorasick ac rk) := by
+  unfold Prefilter.Choice.memchr2New
+  by_cases hg : (needles.size == 2 && needles.all (·.size == 1)) = true <;> simp [guard, hg, failure_none]
+
+private theorem memchr3New_ne_ac (needles : Array ByteArray) (ac : AhoCorasick.AhoCorasick)
+    (rk : AhoCorasick.Packed.RabinKarp) :
+    Prefilter.Choice.memchr3New needles ≠ some (.ahoCorasick ac rk) := by
+  unfold Prefilter.Choice.memchr3New
+  by_cases hg : (needles.size == 3 && needles.all (·.size == 1)) = true <;> simp [guard, hg, failure_none]
+
+private theorem memmemNew_ne_ac (needles : Array ByteArray) (ac : AhoCorasick.AhoCorasick)
+    (rk : AhoCorasick.Packed.RabinKarp) :
+    Prefilter.Choice.memmemNew needles ≠ some (.ahoCorasick ac rk) := by
+  unfold Prefilter.Choice.memmemNew
+  by_cases hg : (needles.size == 1) = true <;> simp [guard, hg, failure_none]
+
+private theorem byteSetNew_ne_ac (needles : Array ByteArray) (ac : AhoCorasick.AhoCorasick)
+    (rk : AhoCorasick.Packed.RabinKarp) :
+    Prefilter.Choice.byteSetNew needles ≠ some (.ahoCorasick ac rk) := by
+  unfold Prefilter.Choice.byteSetNew
+  by_cases hg : (needles.all (·.size == 1)) = true <;> simp [guard, hg, failure_none]
+
+private theorem rabinKarpNew_ne_ac (needles : Array ByteArray) (ac : AhoCorasick.AhoCorasick)
+    (rk : AhoCorasick.Packed.RabinKarp) :
+    Prefilter.Choice.rabinKarpNew needles ≠ some (.ahoCorasick ac rk) := by
+  unfold Prefilter.Choice.rabinKarpNew
+  cases AhoCorasick.Packed.RabinKarp.new needles with
+  | none => simp
+  | some r => cases AhoCorasick.Packed.RabinKarp.Skip.new r <;> simp
+
+private theorem ahoCorasickNew_eq (needles : Array ByteArray) (ac : AhoCorasick.AhoCorasick)
+    (rk : AhoCorasick.Packed.RabinKarp)
+    (h : Prefilter.Choice.ahoCorasickNew needles = some (.ahoCorasick ac rk)) :
+    AhoCorasick.Packed.RabinKarp.new needles = some rk ∧
+      ac = AhoCorasick.AhoCorasick.new
+        (if needles.size ≤ 500 then .dfa else .noncontiguousNFA) needles := by
+  unfold Prefilter.Choice.ahoCorasickNew at h
+  cases hn : AhoCorasick.Packed.RabinKarp.new needles with
+  | none => simp [hn] at h
+  | some r =>
+    rw [hn] at h
+    simp only [Option.map_some, Option.some.injEq, Prefilter.Choice.ahoCorasick.injEq] at h
+    obtain ⟨h1, h2⟩ := h
+    subst h2
+    exact ⟨rfl, h1.symm⟩
+
+/-- P18.6: `Choice.new` returns `.ahoCorasick ac rk` only when `RabinKarp.new needles = some rk` (so there is a
+needle and none is empty), and then `ac` is the automaton of the needles: the DFA up to 500 of them, the
+noncontiguous NFA above. -/
+theorem Choice.new_eq_ahoCorasick (kind : MatchKind) (needles : Array ByteArray)
+    (ac : AhoCorasick.AhoCorasick) (rk : AhoCorasick.Packed.RabinKarp)
+    (hc : Prefilter.Choice.new kind needles = some (.ahoCorasick ac rk)) :
+    AhoCorasick.Packed.RabinKarp.new needles = some rk ∧
+      ac = AhoCorasick.AhoCorasick.new
+        (if needles.size ≤ 500 then .dfa else .noncontiguousNFA) needles := by
+  unfold Prefilter.Choice.new at hc
+  split at hc
+  · exact absurd hc (by simp)
+  · have key : Prefilter.Choice.ahoCorasickNew needles = some (.ahoCorasick ac rk) := by
+      cases h1 : Prefilter.Choice.memchrNew needles with
+      | some x => rw [h1] at hc; simp at hc; rw [hc] at h1; exact absurd h1 (memchrNew_ne_ac needles ac rk)
+      | none =>
+        rw [h1] at hc
+        cases h2 : Prefilter.Choice.memchr2New needles with
+        | some x => rw [h2] at hc; simp at hc; rw [hc] at h2; exact absurd h2 (memchr2New_ne_ac needles ac rk)
+        | none =>
+          rw [h2] at hc
+          cases h3 : Prefilter.Choice.memchr3New needles with
+          | some x => rw [h3] at hc; simp at hc; rw [hc] at h3; exact absurd h3 (memchr3New_ne_ac needles ac rk)
+          | none =>
+            rw [h3] at hc
+            cases h4 : Prefilter.Choice.memmemNew needles with
+            | some x => rw [h4] at hc; simp at hc; rw [hc] at h4; exact absurd h4 (memmemNew_ne_ac needles ac rk)
+            | none =>
+              rw [h4] at hc
+              cases h5 : Prefilter.Choice.byteSetNew needles with
+              | some x => rw [h5] at hc; simp at hc; rw [hc] at h5; exact absurd h5 (byteSetNew_ne_ac needles ac rk)
+              | none =>
+                rw [h5] at hc
+                cases h6 : Prefilter.Choice.rabinKarpNew needles with
+                | some x => rw [h6] at hc; simp at hc; rw [hc] at h6; exact absurd h6 (rabinKarpNew_ne_ac needles ac rk)
+                | none => rw [h6] at hc; simpa using hc
+    exact ahoCorasickNew_eq needles ac rk key
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.new_eq_ahoCorasick' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.new_eq_ahoCorasick
+
+private theorem findAt_map_eq_some_iff (rk : AhoCorasick.Packed.RabinKarp) (hay : ByteArray) (span sp : Span) :
+    ((rk.findAt hay span.start (min span.end hay.size)).map fun m => (⟨m.start, m.stop⟩ : Span)) = some sp ↔
+      ∃ m, rk.findAt hay span.start (min span.end hay.size) = some m ∧ sp = ⟨m.start, m.stop⟩ := by
+  cases hf : rk.findAt hay span.start (min span.end hay.size) with
+  | none => simp
+  | some m =>
+    simp only [Option.map_some, Option.some.injEq]
+    constructor
+    · intro h; exact ⟨m, rfl, h.symm⟩
+    · rintro ⟨m', hm', h⟩
+      cases hm'
+      exact h.symm
+
+/-- P18.6, rule 1 of Phase 18 for the prefilter: the `find` of the `.ahoCorasick ac rk` that `Choice.new` builds is
+the `find` of the `.rabinKarp rk none` the same needles got before, the rolling scan. -/
+theorem Choice.find_ahoCorasick_eq_rabinKarp (kind : MatchKind) (needles : Array ByteArray)
+    (ac : AhoCorasick.AhoCorasick) (rk : AhoCorasick.Packed.RabinKarp)
+    (hc : Prefilter.Choice.new kind needles = some (.ahoCorasick ac rk)) (hay : ByteArray) (span : Span) :
+    (Prefilter.Choice.ahoCorasick ac rk).find hay span = (Prefilter.Choice.rabinKarp rk none).find hay span := by
+  obtain ⟨hrk, hac⟩ := Choice.new_eq_ahoCorasick kind needles ac rk hc
+  subst hac
+  simp only [Prefilter.Choice.find]
+  rw [AhoCorasick.AhoCorasick.find_eq_findAt _ needles rk hrk]
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_ahoCorasick_eq_rabinKarp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.find_ahoCorasick_eq_rabinKarp
+
+/-- `Choice.find_exact` for the `.ahoCorasick` prefilter, which `Choice.new` builds for the needles no other
+prefilter took: the automaton's `find` is `findAt` (`find_eq_findAt`), and `findAt_spec` is `IsLeftmostFirst`. No `hsz`. -/
+theorem Choice.find_ahoCorasick_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+    (hc : Prefilter.Choice.new kind needles = some c) (ac : AhoCorasick.AhoCorasick)
+    (rk : AhoCorasick.Packed.RabinKarp) (hb : c = .ahoCorasick ac rk)
+    (hay : ByteArray) (span sp : Span) :
+    c.find hay span = some sp ↔
+      ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+        sp.end = sp.start + needles[id]!.size ∧
+        (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+        (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by
+  subst hb
+  obtain ⟨hrk, _⟩ := Choice.new_eq_ahoCorasick kind needles ac rk hc
+  have hfind : (Prefilter.Choice.ahoCorasick ac rk).find hay span =
+      (rk.findAt hay span.start (min span.end hay.size)).map fun m => (⟨m.start, m.stop⟩ : Span) := by
+    rw [Choice.find_ahoCorasick_eq_rabinKarp kind needles ac rk hc]
+    simp only [Prefilter.Choice.find]
+  rw [hfind, findAt_map_eq_some_iff]
+  have hmin : min (min span.end hay.size) hay.size = min span.end hay.size := by omega
+  have hspec := AhoCorasick.Packed.findAt_spec needles rk hrk hay span.start (min span.end hay.size)
+  rw [hmin] at hspec
+  constructor
+  · rintro ⟨m, hm, rfl⟩
+    obtain ⟨hid, hge, hstop, hocc, hleft, hfirst⟩ := (hspec m).1 hm
+    obtain ⟨ho1, ho2⟩ := hocc
+    refine ⟨m.id, hid, ⟨hge, ho1, ho2⟩, hstop, ?_, ?_⟩
+    · rintro p id' hp hid' ⟨h1, h2, h3⟩
+      exact hleft p id' h1 hp hid' ⟨h2, h3⟩
+    · rintro id' hid' ⟨h1, h2, h3⟩
+      exact hfirst id' hid' ⟨h2, h3⟩
+  · rintro ⟨id, hid, ⟨ho0, ho1, ho2⟩, he, hno, hlt⟩
+    refine ⟨⟨id, sp.start, sp.end⟩, ?_, by cases sp; rfl⟩
+    refine (hspec _).2 ⟨hid, ho0, he, ⟨ho1, ho2⟩, ?_, ?_⟩
+    · rintro p id' hp hlt' hid' ⟨h1, h2⟩
+      exact hno p id' hlt' hid' ⟨hp, h1, h2⟩
+    · rintro id' hid' ⟨h1, h2⟩
+      exact hlt id' hid' ⟨ho0, h1, h2⟩
+
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_ahoCorasick_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.find_ahoCorasick_exact
+
+```
+Edit 13 of 15. Replace
+```lean
+
+private theorem memmemNew_eq (needles : Array ByteArray) (finder : Memchr.memmem.Finder)
+```
+by
+```lean
+
+private theorem ahoCorasickNew_ne_mm (needles : Array ByteArray) (finder : Memchr.memmem.Finder) :
+    Prefilter.Choice.ahoCorasickNew needles ≠ some (.memmem finder) := by
+  unfold Prefilter.Choice.ahoCorasickNew
+  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+
+private theorem memmemNew_eq (needles : Array ByteArray) (finder : Memchr.memmem.Finder)
+```
+Edit 14 of 15. Replace
+```lean
+                rw [h5] at hc
+                simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or] at hc
+                exact absurd hc (rabinKarpNew_ne_mm needles finder)
+    refine ⟨key.1, ?_, key.2⟩
+```
+by
+```lean
+                rw [h5] at hc
+                simp [rabinKarpNew_ne_mm, ahoCorasickNew_ne_mm] at hc
+    refine ⟨key.1, ?_, key.2⟩
+```
+Edit 15 of 15. Replace
+```lean
+    exact Choice.find_rabinKarp_exact kind needles _ hc rk skip rfl hay span sp
+
+```
+by
+```lean
+    exact Choice.find_rabinKarp_exact kind needles _ hc rk skip rfl hay span sp
+  | ahoCorasick ac rk =>
+    exact Choice.find_ahoCorasick_exact kind needles _ hc ac rk rfl hay span sp
+
+```
+
+- The four commands. Session 242 saw, on `5015320` with P18.6a, P18.6b, this task and the
+  statements of P18.6c to P18.6g: `lake build leangrep` builds the binary
+  `4ebf86a48453aa31d9e9fbb21ba7f409c2c1cda51f9ace853adb2bc2f1baeab5` (from the base
+  `3f87821357aa3cc3`); `lake test -- automata-prefilter` and `lake test -- aho-corasick` as above.
+  Expect: `lake build` with the number of jobs it had after P18.6g; `lake test` 75 summary lines
+  that sum to 732,635 passed, 0 failed, 25,968 skipped (as after P18.6a);
+  `difftest-selftest: 26 passed, 0 failed` and `difftest: 2865 passed, 0 failed` (as before:
+  `needles.sh` has had sets of 70, 71 and 130 needles since P18.4a, and they now go through the
+  DFA); `lint: ok`.
+- The gate ("Task gates" above; A is `.lake/p18.6/before-h`, B the binary after the four
+  commands, saved as `.lake/p18.6/cand-h`; outputs in `.lake/p18.6/gate-h/`). Targets:
+  `one_words_100` (the historical suite) and `ctl_words_100_w` (the controls). Cases to look at:
+  `compile_words_100` (the same list on an empty file: the automaton is built where a hash table
+  was; informational, under 30 ms), `one_alternate`, `one_alternate_casei`, `one_needles_dense`,
+  `one_needles_long`, `tree_alternates`, `tree_alternates_casei` (64 needles or fewer:
+  `rabinKarpNew` gives them what it gave), `one_words_1k`, `one_words_10k`, `compile_words_1k`,
+  `compile_words_10k` (not on this task's path: their literals are not exact, finding 1).
+  Session 242 saw (medians of 18 samples, ms; `3f87821357aa3cc3`, then `4ebf86a48453aa31`):
+
+  | case | before | after | change | reading |
+  |---|---:|---:|---:|---|
+  | one_words_100 | 160.1 | 60.1 | -62.49% | gain |
+  | ctl_words_100_w | 176.4 | 74.8 | -57.61% | gain |
+  | compile_words_100 | 9.2 | 10.9 | +19.16% | informational |
+  | one_alternate | 25.9 | 25.0 | -3.20% | informational |
+  | one_alternate_casei | 47.6 | 46.6 | -2.03% | within |
+  | one_needles_dense | 55.8 | 54.2 | -2.76% | within |
+  | one_needles_long | 67.7 | 67.2 | -0.68% | within |
+  | tree_alternates | 50.0 | 49.4 | -1.23% | within |
+  | tree_alternates_casei | 72.2 | 71.5 | -0.94% | within |
+  | one_words_1k | 133.2 | 128.4 | -3.63% | within |
+  | one_words_10k | 311.3 | 303.9 | -2.39% | within |
+  | compile_words_1k | 20.4 | 19.7 | -3.20% | informational |
+  | compile_words_10k | 86.9 | 82.7 | -4.88% | within |
+
+- Done when: `Choice.new_eq_ahoCorasick`, `Choice.find_ahoCorasick_eq_rabinKarp` and
+  `Choice.find_ahoCorasick_exact` are proved as printed, each with its guard; the guards of
+  `Choice.find_exact` and `Choice.find_sound_skip` hold as they were printed before the task;
+  `lake test -- automata-prefilter` prints the `contracts/ahoCorasick` line with 0 mismatches;
+  the four commands pass; the gate holds; PROGRESS.md has the gate's tables, every `uptime`, both
+  sha256 and the decision. DECISIONS.md D-013 gains "**Amended in session <n> (P18.6h, A-29,
+  A-37).** aho-corasick's noncontiguous NFA and DFA are ported (`Leangrep/AhoCorasick/`), leftmost-first
+  and unanchored only, and a set of more than 64 needles is `Choice.ahoCorasick`
+  (`Util/Prefilter.lean`): the DFA up to 500 needles, the noncontiguous NFA above, where rg builds
+  the contiguous NFA, which is not ported. Its `find` is proved equal to the rolling scan it
+  replaces (`Choice.find_ahoCorasick_eq_rabinKarp`). Teddy stays skipped: up to 64 needles keep the
+  skip scan." PORT_MAP.md: the five rows of P18.6a lose "(not used: P18.6h)"; the row of
+  `util/prefilter/aho_corasick.rs` becomes done, module `Leangrep/RegexAutomata/Util/Prefilter.lean`
+  (`Choice.ahoCorasickNew`), task `P18.6h`; the row of `util/prefilter/mod.rs` gains `P18.6h` and
+  the sentence "More than 64 needles get `Choice.ahoCorasick` (P18.6h); `rabinKarpNew` gives none
+  without a skip table". PLAN.md "The library": the line of
+  `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` gains `, P18.6h`. PROGRESS.md "Performance
+  notes", under "Several needles": one line with the two targets' medians before and after.
+
+### P18.6i `[ ]` A plain alternation of 3,000 literals or more is searched by Aho-Corasick alone: `Pre.fromAlternationLiterals` (the second switch)
+- Depends on: P18.6h (retained: its constructor and `ahoCorasickNew` are what this task calls).
+- Files: `Leangrep/RegexAutomata/Meta/Strategy.lean`, `Tests/AutomataPrefilter.lean`,
+  `testdata/diff/needles.sh`. No new file, no proof file.
+- rg's `strategy::new` tries `Pre::from_alternation_literals` after `Pre::from_prefixes`
+  (`meta/strategy.rs:134`): for one pattern that is an alternation of plain literals, 3,000 of
+  them or more, with no look-around and no capture group, Aho-Corasick is the whole search and no
+  NFA is built (`meta/literal.rs`). The port builds `Core` for such a pattern today: two NFAs
+  through the literal trie (`compile_words_10k`) and a lazy DFA whose cache the search keeps
+  clearing (`one_words_10k`). The task ports the two functions. It also closes D-026: its last
+  open case was this strategy.
+- **Rule 1 here** (the step's "Rule 1 in this step" has the whole argument). A strategy is
+  replaced, and no theorem can say that the new one returns what `Core` returned: that needs a
+  semantics of the NFA, which Phase 18 left out by the user's word (A-29 answer 2). What is
+  proved: the `Pre` this task builds holds the `Choice` that `ahoCorasickNew` returns, whose
+  `find` is the leftmost-first occurrence of a literal (`AhoCorasick.find_spec`, P18.6g). What
+  stays tested, as PR-20 candidate 3 said it would: that this occurrence is the regex's match,
+  for an alternation of literals. Step 2's check runs it (the `Pre` against `Core` for the same
+  alternation), and step 1's cases run it against rg.
+- Step 0, before the first edit:
+  `cd ../leangrep-p18.6 && git rev-parse HEAD > .lake/p18.6/pre-i.commit && cp .lake/build/bin/leangrep .lake/p18.6/before-i`.
+- Step 1, the differential cases, first: one edit at the end of `testdata/diff/needles.sh`
+  (33 cases).
+
+Replace
+```sh
+t --regex-size-limit 0 -c -F -f n70.txt many.txt
+
+```
+by
+```sh
+t --regex-size-limit 0 -c -F -f n70.txt many.txt
+
+# P18.6: Aho-Corasick. The sets above 64 needles above are now searched by its DFA (rg: the same;
+# the port ran the rolling scan). The cases below are for the other entry: a plain alternation of
+# 3,000 literals or more is searched by Aho-Corasick alone (`Pre::from_alternation_literals`:
+# no NFA is built, so `--regex-size-limit` does not apply, D-026), and one of 2,999 is not.
+# 3,000 needles w0000q to w2999q; the same 2,999 first; and with a needle that is a prefix of
+# another in front, in both orders (leftmost-first takes the first that matches). `-w`, `-x` and
+# `-i` take the pattern out of that strategy (look-around, or classes), and `-v`, `-U` and `-r`
+# go through it.
+for i in $(seq 0 2999); do printf 'w%04dq\n' $i; done > "$dir/n3000.txt"
+head -n 2999 "$dir/n3000.txt" > "$dir/n2999.txt"
+{ printf 'w15\nw1500q\n'; cat "$dir/n3000.txt"; } > "$dir/n3002short.txt"
+{ printf 'w1500qw\nw15\n'; cat "$dir/n3000.txt"; } > "$dir/n3002long.txt"
+file lits.txt "w0000q at the start
+nothing here: w0000, 0000q, w3000q, W0001Q
+-w2999q- and w1500qw1501q, then w15 and w1500
+xw0042qx w0042q w0042
+w2998qw2999q
+the end w2999q"
+for flags in -n -c -o --column --count-matches; do
+  t $flags -F -f n3000.txt lits.txt
+  t $flags -F -f n2999.txt lits.txt
+  t $flags -F -f n3002short.txt lits.txt
+  t $flags -F -f n3002long.txt lits.txt
+done
+t -n -w -F -f n3000.txt lits.txt
+t -n -x -F -f n3000.txt lits.txt
+t -n -i -F -f n3000.txt lits.txt
+t -n -v -F -f n3000.txt lits.txt
+t -n -U -F -f n3000.txt lits.txt
+t -o -f n3000.txt lits.txt
+t -o -r '<$0>' -F -f n3000.txt lits.txt
+{ head -c 65530 /dev/zero | tr '\0' 'x'; printf 'w0007q and w2999q\n'; printf 'tail w1234q\n'; } > "$dir/litsbig.txt"
+t -n -o -F -f n3000.txt litsbig.txt
+t -c -F -f n3002long.txt litsbig.txt
+t --regex-size-limit 0 -c -F -f n3000.txt lits.txt
+t --regex-size-limit 0 -c -F -f n2999.txt lits.txt
+t --regex-size-limit 0 -c -w -F -f n3000.txt lits.txt
+t --regex-size-limit 0 -c -F -f n130.txt many.txt
+
+```
+
+  The failure to see: `cd ../leangrep-p18.6 && scripts/difftest.sh testdata/diff/needles.sh` ends
+  with `difftest: 90 passed, 1 failed`, and the one is
+  `rg '--regex-size-limit' '0' '-c' '-F' '-f' 'n3000.txt' 'lits.txt'`: rg searches (no NFA to
+  size) and the port exits 2. That is D-026.
+- Step 2, the suite's check, two edits in `Tests/AutomataPrefilter.lean`:
+
+Edit 1 of 2. Replace
+```lean
+
+def run : TestM Unit := do
+```
+by
+```lean
+
+/-- P18.6: a plain alternation of 3,000 literals or more is `Pre` on Aho-Corasick
+(`Pre::from_alternation_literals`), one of 2,999 is not, and the `Pre` finds what the regex engine
+finds for the same alternation (`Core`: the regex built with `autoPrefilter` off). The literals are
+2 to 7 bytes over `a` to `d`, so many are prefixes of others, in both orders, and some are equal. -/
+def alternationLiterals : TestM Unit := do
+  let mut g : Rng := { state := 0xA1C0 }
+  let mut lits : Array ByteArray := #[]
+  for _ in [0:3000] do
+    let (len, g1) := g.below 6
+    g := g1
+    let mut p := ByteArray.empty
+    for _ in [0:len + 2] do
+      let (c, g2) := g.below 4
+      g := g2
+      p := p.push (0x61 + c.toUInt8)
+    lits := lits.push p
+  let hir (n : Nat) := Leangrep.RegexSyntax.Hir.alternation ((lits.extract 0 n).map Leangrep.RegexSyntax.Hir.literal)
+  let build (cfg : Config) (n : Nat) := (Regex.builder.configure cfg).buildFromHir (hir n)
+  match build {} 3000, build {} 2999, build { autoPrefilter := false } 3000 with
+  | .ok pre, .ok below, .ok core =>
+    let choice := match pre.strat with | .pre p => choiceName (some p.pre) | .core _ => "core"
+    checkEq "automata-prefilter/alternation-literals/3000" (kind pre, choice) ("pre", "ahocorasick")
+    checkEq "automata-prefilter/alternation-literals/2999" (kind below == "pre") false
+    checkEq "automata-prefilter/alternation-literals/no-prefilter" (kind core) "core"
+    let mut n := 0
+    let mut bad := 0
+    let mut hits := 0
+    for _ in [0:120] do
+      let (hl, g1) := g.below 40
+      g := g1
+      let mut hay := ByteArray.empty
+      for _ in [0:hl] do
+        let (c, g2) := g.below 6
+        g := g2
+        hay := hay.push (0x61 + c.toUInt8)
+      for start in [0:hay.size + 1] do
+        let input := (Input.new hay).setRange start hay.size
+        let got := pre.search input
+        n := n + 1
+        if got.isSome then hits := hits + 1
+        if got != core.search input then bad := bad + 1
+    IO.println s!"  alternation-literals: {n} searches ({hits} with a match), {bad} mismatches"
+    checkEq "automata-prefilter/alternation-literals/pre-is-core" bad 0
+  | _, _, _ => fail "automata-prefilter/alternation-literals" "a regex does not build"
+
+def run : TestM Unit := do
+```
+Edit 2 of 2. Replace
+```lean
+  verifyChecks
+
+```
+by
+```lean
+  verifyChecks
+  alternationLiterals
+
+```
+
+  The failure to see: `cd ../leangrep-p18.6 && lake test -- automata-prefilter` prints
+  `FAIL automata-prefilter/alternation-literals/3000` (the strategy is `core`).
+- Step 3, the port, six edits in `Leangrep/RegexAutomata/Meta/Strategy.lean`:
+
+Edit 1 of 6. Replace
+```lean
+Port of `regex-automata-0.4.15/src/meta/strategy.rs`, the `Pre` and `Core` strategies, with
+the PikeVM wrapper of `meta/wrappers.rs`, and `RegexInfo` and `Cache` of `meta/regex.rs`.
+
+`Pre` (P12.5) answers a search with a prefilter alone, when the regex's prefix literals are
+the whole language it matches (`Pre::from_prefixes`'s conditions). It builds no NFA, so
+`nfa_size_limit` is not checked (D-026).
+`Core` holds a forward NFA, a PikeVM and, since P17.5, a lazy DFA (`Hybrid.Regex`, built from `Core`'s
+```
+by
+```lean
+Port of `regex-automata-0.4.15/src/meta/strategy.rs`, the `Pre` and `Core` strategies, with
+the PikeVM wrapper of `meta/wrappers.rs`, `RegexInfo` and `Cache` of `meta/regex.rs`, and
+`alternation_literals` of `meta/literal.rs`.
+
+`Pre` (P12.5) answers a search with a prefilter alone, when the regex's prefix literals are
+the whole language it matches (`Pre::from_prefixes`'s conditions), or, since P18.6, when the regex
+is a plain alternation of 3,000 literals or more (`Pre::from_alternation_literals`: Aho-Corasick
+is the whole search). It builds no NFA, so `nfa_size_limit` is not checked (D-026).
+`Core` holds a forward NFA, a PikeVM and, since P17.5, a lazy DFA (`Hybrid.Regex`, built from `Core`'s
+```
+Edit 2 of 6. Replace
+```lean
+- `RegexInfo` and `Cache` belong to `meta/regex.rs`, which imports this module; Lean modules
+  cannot import each other, so they are defined here, before `Core`.
+- `Strategy` is not a trait but an inductive with a constructor for each of `Pre` and
+  `Core`, and its methods match on it. `Pre` is not generic over its prefilter: it holds a
+  `Prefilter.Choice` (`Util/Prefilter.lean`). Not ported: `Pre::from_alternation_literals`
+  (Aho-Corasick, D-013), `ReverseAnchored`, `ReverseSuffix`, `ReverseInner` (D-006), a
+  prefilter given in the configuration (`Config::prefilter`; ripgrep sets none); in `Core`,
+```
+by
+```lean
+- `RegexInfo` and `Cache` belong to `meta/regex.rs`, which imports this module; Lean modules
+  cannot import each other, so they are defined here, before `Core`. `alternationLiterals`
+  (`meta/literal.rs`) reads a `RegexInfo`, so it is here too, before `Pre`. Where Rust has
+  an `unreachable` macro for an alternate that is not a literal or a concatenation of literals (the
+  property `is_alternation_literal` excludes it), the port returns none.
+- `Strategy` is not a trait but an inductive with a constructor for each of `Pre` and
+  `Core`, and its methods match on it. `Pre` is not generic over its prefilter: it holds a
+  `Prefilter.Choice` (`Util/Prefilter.lean`). Not ported: `ReverseAnchored`, `ReverseSuffix`,
+  `ReverseInner` (D-006), a
+  prefilter given in the configuration (`Config::prefilter`; ripgrep sets none); in `Core`,
+```
+Edit 3 of 6. Replace
+```lean
+
+/-- The strategy that answers searches with a prefilter alone: one pattern, no captures. -/
+```
+by
+```lean
+
+/-- `alternation_literals` (`meta/literal.rs`): the literals of a regex that is a plain
+alternation of at least 3,000 of them (one pattern, no look-around, no capture group,
+leftmost-first). Below that the lazy DFA is expected to be faster than Aho-Corasick. -/
+def alternationLiterals (info : RegexInfo) (hirs : Array RegexSyntax.Hir) :
+    Option (Array ByteArray) := do
+  guard (hirs.size == 1)
+  guard info.props[0]!.lookSet.isEmpty
+  guard (info.props[0]!.explicitCapturesLen == 0)
+  guard info.props[0]!.isAlternationLiteral
+  guard (info.config.matchKind == .leftmostFirst)
+  -- One literal isn't worth it.
+  let .alternation alts := hirs[0]!.kind | none
+  let lits ← alts.mapM fun alt =>
+    match alt.kind with
+    | .literal lit => some lit.bytes
+    | .concat exprs => exprs.foldlM (init := ByteArray.empty) fun acc e =>
+        match e.kind with
+        | .literal lit => some (acc ++ lit.bytes)
+        | _ => none
+    | _ => none
+  guard (lits.size ≥ 3000)
+  return lits
+
+/-- The strategy that answers searches with a prefilter alone: one pattern, no captures. -/
+```
+Edit 4 of 6. Replace
+```lean
+  let choice ← Prefilter.Choice.new kind (Prefilter.needles lits)
+  return new choice
+```
+by
+```lean
+  let choice ← Prefilter.Choice.new kind (Prefilter.needles lits)
+  return new choice
+
+/-- `Pre::from_alternation_literals`: Aho-Corasick as the whole strategy, for a plain
+alternation of 3,000 literals or more. -/
+def fromAlternationLiterals (info : RegexInfo) (hirs : Array RegexSyntax.Hir) : Option Pre := do
+  let lits ← alternationLiterals info hirs
+  let choice ← Prefilter.Choice.ahoCorasickNew lits
+  return new choice
+```
+Edit 5 of 6. Replace
+```lean
+
+/-- `strategy::new`: `Pre` when the prefix literals are the whole regex, else `Core` with a
+prefilter from those literals when one applies (no reverse strategy, D-006). -/
+def strategyNew (info : RegexInfo) (hirs : Array RegexSyntax.Hir) : Except BuildError Strategy := do
+```
+by
+```lean
+
+/-- `strategy::new`: `Pre` when the prefix literals are the whole regex or the regex is a large
+alternation of literals, else `Core` with a prefilter from the prefix literals when one applies
+(no reverse strategy, D-006). -/
+def strategyNew (info : RegexInfo) (hirs : Array RegexSyntax.Hir) : Except BuildError Strategy := do
+```
+Edit 6 of 6. Replace
+```lean
+      if let some p := Pre.fromPrefixes info prefixes then return .pre p
+      pure (prefixes.literals.bind fun lits => Prefilter.new kind (Prefilter.needles lits))
+```
+by
+```lean
+      if let some p := Pre.fromPrefixes info prefixes then return .pre p
+      if let some p := Pre.fromAlternationLiterals info hirs then return .pre p
+      pure (prefixes.literals.bind fun lits => Prefilter.new kind (Prefilter.needles lits))
+```
+
+  `ahoCorasickNew` gives none for a set with an empty literal, and then the pattern is `Core`
+  as before; an alternation's literals are never empty, so this is not a case to test. Then
+  `lake test -- automata-prefilter` prints
+  `  alternation-literals: 2510 searches (2090 with a match), 0 mismatches` and
+  `automata-prefilter: 82350 passed, 0 failed, 0 skipped` (four checks more), and
+  `scripts/difftest.sh testdata/diff/needles.sh` ends with `difftest: 91 passed, 0 failed`.
+- The four commands. Session 242 saw, on `5015320` with every port, test and case file of the
+  step as printed (the proofs of P18.6c to P18.6g as statements): `lake test` 75 summary lines
+  that sum to 732,639 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`
+  and `difftest: 2898 passed, 0 failed` (33 more); `scripts/lint.sh` complained of nothing but
+  those statements' `sorry`s, so expect `lint: ok`; `lake build` with the number of jobs it had
+  after P18.6h. The binary is `a5ba829ca96a967094bba7ca36844f6841d81eb1c54a870385efd279c6d3abce`
+  (from `4ebf86a48453aa31`).
+- The gate ("Task gates" above; A is `.lake/p18.6/before-i`, B is saved as
+  `.lake/p18.6/cand-i`; outputs in `.lake/p18.6/gate-i/`). Targets: `one_words_10k` and
+  `compile_words_10k`. Cases to look at: `one_words_1k` and `compile_words_1k` (1,009 literals:
+  under 3,000, so `Core` as before), `one_words_100`, `compile_words_100`, `ctl_words_100_w`
+  (P18.6h's cases: this task does not touch their path), `start_literal`, `one_literal`
+  (`strategyNew` has one more test on its way). Session 242 saw (medians of 18 samples, ms;
+  `4ebf86a48453aa31`, then `a5ba829ca96a9670`):
+
+  | case | before | after | change | reading |
+  |---|---:|---:|---:|---|
+  | one_words_10k | 303.9 | 194.6 | -35.96% | gain |
+  | compile_words_10k | 82.7 | 34.4 | -58.40% | gain |
+  | one_words_1k | 128.4 | 124.6 | -2.97% | within |
+  | compile_words_1k | 19.7 | 19.6 | -0.54% | informational |
+  | one_words_100 | 60.1 | 58.2 | -3.17% | within |
+  | compile_words_100 | 10.9 | 10.9 | +0.14% | informational |
+  | ctl_words_100_w | 74.8 | 72.8 | -2.70% | within |
+  | start_literal | 7.8 | 8.0 | +2.16% | informational |
+  | one_literal | 11.5 | 11.2 | -2.42% | informational |
+
+- Done when: `alternationLiterals` and `Pre.fromAlternationLiterals` are in `Strategy.lean` as
+  printed and `strategyNew` tries the second after `Pre.fromPrefixes`; `lake test --
+  automata-prefilter` prints the `alternation-literals` line with 0 mismatches; `needles.sh`
+  passes its 91 cases; the four commands pass; the gate holds; PROGRESS.md has the gate's tables,
+  every `uptime`, both sha256 and the decision. DECISIONS.md D-026 gains "**Closed in session
+  <n> (P18.6i).** `Pre::from_alternation_literals` is ported: a plain alternation of 3,000
+  literals or more builds no NFA, so it searches under any `--regex-size-limit`, as on rg
+  (`needles.sh`: `--regex-size-limit 0` with 3,000 literals, with 2,999, and with `-w`). No case
+  of this decision is left open." D-013 gains "**Amended in session <n> (P18.6i).**
+  `Pre::from_alternation_literals` and `meta/literal.rs` are ported (`Meta/Strategy.lean`), on the
+  noncontiguous NFA where rg searches the contiguous one." TESTING.md "Known divergences", the
+  bullet "Size limit (D-026)": add "A plain alternation of 3,000 literals or more builds no NFA
+  either since P18.6i (`needles.sh`)." PORT_MAP.md: the row of `meta/strategy.rs` gains `P18.6i`
+  and loses "`Pre::from_alternation_literals` (Aho-Corasick, D-013) and" from its "Skipped"
+  sentence; the row of `meta/literal.rs` becomes done, module
+  `Leangrep/RegexAutomata/Meta/Strategy.lean` (`alternationLiterals`), task `P18.6i`. PROGRESS.md
+  "Performance notes": under the note that has `compile_words_10k`, one line with the two
+  targets' medians before and after and the sentence "the literal trie is no longer on this
+  case's path".
+
+### P18.6j `[ ]` The step's table, and the merge (rules 5 and 6)
+- Depends on: P18.6a to P18.6g `[x]`, and P18.6h and P18.6i each `[x]` or dropped by rule 4 (in
+  the worktree's PLAN.md).
+- Step 1. If `main` has moved since the step was cut (`git log --oneline -1 main` in the main
+  checkout is not the commit `.lake/p18.6/base` was built from) and its binary has changed
+  (`sha256sum` of the main checkout's `.lake/build/bin/leangrep` after `lake build` there is not
+  that of `.lake/p18.6/base`): in the worktree, `git merge main` (a conflict in PLAN.md,
+  PROGRESS.md, DECISIONS.md, `Leangrep.lean`, `LeangrepProofs.lean` or `Tests/Main.lean`: keep
+  both sides), then the four commands there, and save `main`'s binary as `.lake/p18.6/base2`: it
+  is A below, and the binary the worktree builds after the merge is B. Otherwise A is
+  `.lake/p18.6/base` and B the worktree's binary.
+- Step 2. If P18.6h was dropped, there is no candidate (P18.6i needs it): go to step 5b. If
+  P18.6i was dropped and `main` has not moved, P18.6h's gate compared this very pair: its tables
+  are the step's tables, and no new schedule is run. Otherwise run one schedule of "Paired
+  timing" on A and B (as "Task gates" above; outputs in `.lake/p18.6/merge/`), with its one
+  confirmation schedule if only cases that are not targets regress.
+- Step 3, the decision (rule 5). Merge if at least one target of the retained tasks
+  (`one_words_100`, `ctl_words_100_w`; `one_words_10k`, `compile_words_10k`) is an eligible gain
+  and no eligible case of either suite is a regression, on the medians of the pooled reading.
+  **And only if every proof task is done**: `cd ../leangrep-p18.6 && scripts/lint.sh` prints
+  `lint: ok`, and `lake build` prints no `sorryAx` in a guard. A step whose switch is faster and
+  whose proofs are not finished is not merged (rule 1); it waits, on its branch, and the session
+  says so.
+- Step 4, the records, in the worktree, committed to `p18.6`: mark this task `[x]`; a PROGRESS.md
+  entry with the whole table of each suite, its two lines of geometric means, each batch's
+  `uptime`, both sha256 and the decision with its reason; in "Performance notes", one line "Phase
+  18, after P18.6" with the two geometric means after the step (after ÷ rg, the 54 cases and the
+  first 47), the four targets' times and their ratios to rg, and the list of every case still
+  above 5 times rg. Since this is the last step of the phase, add what rule 8 asks: for each case
+  still above 5 times rg, a fresh profile (`scripts/bench.sh -P 5 CASE`) and one line saying why.
+  Show the user the whole table in the session's last message.
+- Step 5a, if the decision is to merge: in the main checkout (the only commands of the step that
+  run there, with step 5b's), `git merge --no-ff p18.6`. A conflict in PLAN.md, PROGRESS.md,
+  DECISIONS.md, `Leangrep.lean`, `LeangrepProofs.lean` or `Tests/Main.lean` is resolved by
+  keeping both sides, PROGRESS.md's entries in merge order with the later ones renumbered. Then,
+  in the main checkout, the four commands (the numbers of the last retained task, plus what
+  `main` gained meanwhile) and `sha256sum .lake/build/bin/leangrep` (the sha256 of B). Do not
+  push. The worktree and the branch stay.
+- Step 5b, if not: nothing of the port is merged and the branch `p18.6` is kept. In the main
+  checkout, mark P18.6a to P18.6j `[x]` with the words "not merged" added to each title, add a
+  PROGRESS.md entry with the table and the reason (copied from the branch's entry), and commit
+  those two files to `main`.
+- Done when: PROGRESS.md on `main` has the 54-row table with both lines of geometric means, the
+  controls' table and the decision; on a merge, `git log --oneline -1 main` is the merge commit,
+  the four commands pass in the main checkout and `git status --porcelain` there lists no tracked
+  file; the user has seen the table, and rule 8's list.

@@ -68,7 +68,7 @@ Also:
   Phase 18 is built in its own worktree on its own branch and merged into `main` only if it is
   faster (Phase 18 rules 4 to 6); P18.1 goes to `main` directly. While a step is being built, the
   markers and PROGRESS.md entries of its tasks are in that worktree (`git worktree list`): read
-  PLAN.md and PROGRESS.md there, and run every command there (PLAN.md P18.2, P18.3, P18.4 and P18.5; A-30, A-31, A-32, A-36).
+  PLAN.md and PROGRESS.md there, and run every command there (PLAN.md P18.2, P18.3, P18.4, P18.5 and P18.6; A-30, A-31, A-32, A-36, A-37).
 
 ## Build and test
 

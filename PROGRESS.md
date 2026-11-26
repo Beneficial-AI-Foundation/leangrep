@@ -37,6 +37,8 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
 
 - **P18.5 as planned (session 237).** Regex compile, measured before the step was planned, on `main` (`43538b2d89d10579`; medians of 18 samples from one schedule of six batches, each started with a 1-minute load under 2 on a machine that other work was using). The UTF-8 sequences of a range in one loop, proved equal to `toArray` (P18.5a), take `start_unicode` from 62.2 to 56.2 ms; `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number (P18.5b), takes it on to 41.2 (rg 12.2) and `compile_words_10k` from 112.4 to 87.0 (rg 17.0). The `ByteSet` change also leaves the multi-line cases about 5% slower with fewer instructions (code layout: `ml_dense_1m` read +2.28%, +2.72% and +5.06% in the three comparisons of the schedule), which is why it is the second task; in that order the first task's own gain is near rule 4's bar (9.7% pooled, 6.9% in one pair), and DECISIONS.md Q-39 asks whether the step should have one gate. What is left of `start_unicode` (the two class compilers 60.3%, the Unicode tables decoded a whole file at a time 14.9%) is DECISIONS.md PR-26 and Q-38. Not on `main` until P18.5c merges it. The tables are in "Session 237".
 
+- **P18.6 as planned (session 242).** Aho-Corasick, built and measured before the step was planned, on `main` (`3f87821357aa3cc3`; medians of 18 samples from one schedule of six batches, each started with a 1-minute load under 2 on a machine that other work was using). More than 64 needles as `Choice.ahoCorasick` (P18.6h: the DFA, proved equal to the rolling scan it replaces) take `one_words_100` from 160.1 to 60.1 ms (rg 33.4) and `ctl_words_100_w` from 176.4 to 74.8 (rg 35.2); a plain alternation of 3,000 literals or more as `Pre` on Aho-Corasick (P18.6i: the noncontiguous NFA, where rg searches the contiguous one) takes `one_words_10k` from 303.9 to 194.6 (rg 54.5) and `compile_words_10k` from 82.7 to 34.4 (rg 16.8), and closes D-026. `one_words_1k` is not on either path (1,009 literals: not exact prefixes, under 3,000), in rg as in the port. What is left of the two searches (the DFA's loop at 2.8 ns a byte; the noncontiguous NFA's walk, 46.5% of `one_words_10k`) is DECISIONS.md PR-27 and Q-40. Not on `main` until P18.6j merges it, which needs the five proof tasks P18.6c to P18.6g first. The tables are in "Session 242".
+
 - **Phase 13, start to final (session 219, continued).** The whole phase against its start (`02cbea2` against `d91df4a`), 47 cases, 10 runs per binary: final ÷ start 0.689, no case more than 8% slower; the table is in "Session 219, continued".
 
 - **Walker stats (P8.5).** `Walkdir.lean` takes each entry's file type from an `lstat`
@@ -17189,3 +17191,293 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
 - **After the merge (in the main checkout).** `git merge --no-ff p18.5` (no conflict) made the merge commit `85758d3` on `main` (`main` was still `6e7ff0c`). The four commands there, fresh: `lake build` "Build completed successfully (442 jobs)"; `lake test` 74 summary lines, 732,455 passed, 0 failed, 25,968 skipped
   (summed from the lines as printed); `scripts/difftest.sh` `difftest-selftest: 26 passed, 0 failed` and `difftest: 2865 passed, 0 failed`; `scripts/lint.sh` `lint: ok`. `sha256sum .lake/build/bin/leangrep` after `lake build` and again after the other three:
   `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`, B of the schedule above. `git status --porcelain` lists only the user's untracked `bench.txt` and `bench-ctl.txt`. Not pushed; the worktree and the branch `p18.5` stay.
+
+## Session 242: 2026-11-26: planning: P18.6 (Aho-Corasick) as ten tasks: the noncontiguous NFA and the DFA, a specification and the search proved from it, two switches; A-37, Q-40, Q-41, PR-27 (documents only)
+
+No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/` or `c/`. `main`'s binary is session 241's
+(sha256 `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`, checked after `lake build`). PORT_MAP.md: no change (no port file
+changed status). No task is `[x]`: nothing was implemented on `main`.
+
+- **Asked by the user**: to read the four files and plan P18.6 "properly, so that a weaker agent can pick up the task easily to start the
+  implementation" (DECISIONS.md A-37 quotes the request and lists my readings).
+- **Did.**
+  - Read CLAUDE.md, PLAN.md (Phase 18 and its timing protocol, Phase 13's rules and proof patterns, P18.5 as the model of a planned step, the
+    brief of P18.6), DECISIONS.md (D-013, D-019, D-026, A-29 to A-36, PR-20, PR-23, the open questions), the last entries here; the Rust
+    (`aho-corasick-1.1.4/src/`: `nfa/noncontiguous.rs`, `dfa.rs`, `nfa/contiguous.rs`, `automaton.rs`, `ahocorasick.rs`, `util/remapper.rs`,
+    `util/special.rs`, `tests.rs`; regex-automata's `util/prefilter/aho_corasick.rs`, `util/prefilter/mod.rs`, `meta/literal.rs`,
+    `meta/strategy.rs`); the port (`Util/Prefilter.lean`, `Meta/Strategy.lean`, `AhoCorasick/Packed/RabinKarp.lean`, `Hybrid/Search.lean`) and
+    the proofs that must keep compiling (`LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`);
+    session 223's draft of "no Rabin-Karp prefilter above 64 needles", whose `rabinKarpNew` P18.6h uses.
+  - **Built and measured before writing**, in a detached worktree at `5015320` (`main`, binary `3f87821357aa3cc3`): a probe of the port's
+    strategy for the three word lists; the port of the noncontiguous NFA, the DFA, the search and the searcher (657 lines), the suite
+    `aho-corasick` (395 lines), both switches with their tests, cases and proof repairs; the specification `Sem` and the search theorem
+    (443 lines, proved); the statements of the five proof tasks (typechecked, with `sorry`) and the theorems assembled on top of them
+    (proved); four profiles; the four commands on the tree after P18.6b and on the tree with both switches; one timing schedule of six batches.
+  - **PLAN.md**: P18.6's brief replaced by ten tasks under one introduction (the findings, the step's table, rule 1 in this step, Q-40, what is
+    left out, the order, the worktree, the gates, what to do when a gate fails). Phase 18's introduction, the phases table, the dependencies
+    and "How to use this file" now say that P18.6 is planned.
+  - **DECISIONS.md**: A-37 (the request and my readings), Q-40 (which automata, and the anchored search), Q-41 (rule 1 for the strategy from
+    3,000 literals), PR-27 (six candidates, none planned), one bullet under D-013.
+  - **CLAUDE.md**: the Git fact names P18.6 and A-37 beside the other steps.
+- **Findings** (PLAN.md P18.6 has them with the tasks).
+  1. Aho-Corasick reaches two of the three word-list cases, by two entries: 101 words through `Choice::new` (Teddy refuses more than 64
+     needles; a DFA), 10,000 through `Pre::from_alternation_literals` (3,000 literals or more; rg: the contiguous NFA). The 1,009 words reach
+     neither, in rg as in the port (prefixes not finite, under 3,000): `one_words_1k` is not a target. rg's binary logs no line of
+     regex-automata, so this is read from its source.
+  2. Quick medians of 7 to 9 runs before the schedule (ms; rg, `main`, the prototype): `-c -F -f words100` on `one.txt` 31, 155, 62;
+     `words10k` 57, 294, 192; the same lists on the empty file 4.3, 6.8, 9.1 and 14, 84, 34; `-c -w -F -f words100` 34, 169, 80. Counts
+     equal rg's (5,393; 135,917; 3,779 lines).
+  3. A DFA for the 10,000 words: 374 ms a run, 291 of them building the table (the builder's first form), 78 MB (the noncontiguous NFA: 192 ms,
+     39 MB; `main` 108 MB; rg 24 MB). Its search, 83 ms, bounds what a contiguous NFA could add (PR-27 item 1).
+  4. `densify` copied `NFA.dense` once for each dense state (`{ nfa with dense := row }` with `row` folded from `nfa.dense`): 85% of the
+     start-up of 10,000 words in the first profile (`lean_del_core_other` 56.9%, `lean_copy_expand_array` 28.0% of 945 samples; 190 ms a run,
+     33 after). `Nat`'s `<<<` in the DFA builder reached GMP (`__gmpz_add`, `lean_nat_shiftl`); the builder multiplies by the stride now.
+  5. With the five modules built and tested but not imported from `Leangrep.lean`, the binary's sha256 is `main`'s.
+  6. The specification holds where it was run: `semantics` of the suite, 1,510 needle sets, 891,024 checks, 0 failures (every field of
+     `TransWF`, `TrieWF`, `FailWF`, `NextSpec` and `Sem` on `NFA.trie`, `NFA.unshuffled`, `NFA.new` and the DFA); `againstFindAt`, 168,592
+     comparisons of both automata with `RabinKarp.findAt`, 0 mismatches; the crate's 89 leftmost-first tests on each automaton.
+  7. The proof: `tryFindFwd_spec` and `tryFindFwd_none_spec` by one induction over the search loop (`findFwdGo_spec`) with four step lemmas
+     (`matInv_dead`, `inv_alive`, `matInv_match`, `matInv_notMatch`) and `live_witness` (where a needle occurs, a live needle that is a
+     prefix of it occurs); three axioms. `new_sem` is proved from `new_failWF`, `new_isMatch` and `nextState_spec_of` (`sem_of_failWF`,
+     `first_match`), and `AhoCorasick.find_spec`, `find_none_spec`, `find_eq_findAt` from `new_sem` and `DFA.fromNoncontiguous_sem`. The six
+     lemmas under them are the tasks P18.6c to P18.6g.
+  8. Three things a first draft got wrong, each caught by running it. The breadth-first fill was a queue with a head index and a test
+     `head < n` for termination: showing that test never fails needs a counting argument (distinct states below `n`), so the loop became
+     `fillLevels`, a level at a time with a bound on the levels. `new_sem` stated for `NFA.new pats` timed out at `whnf` (elaboration
+     normalised the compilation); stated for an arbitrary `nfa` (`sem_of_failWF`) it compiles at once. And `Sem.next` carried a conjunct
+     the search proof never read; it is gone.
+  9. The existing proofs the first switch touches: `Choice.new`'s chain has one more alternative, so the five `new_eq_*` lemmas of
+     `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` each need one more `_ne` lemma, `rabinKarpNew_eq` a new end, `new_eq_rabinKarp` one
+     more level and `find_exact` one more arm (fifteen edits, printed in P18.6h, compiled on the statements). No statement changes.
+     `LeangrepProofs/RegexAutomata/Meta/Strategy.lean` compiles unchanged with the second switch.
+  10. `--regex-size-limit 0 -c -F -f` with 3,000 literals: rg searches, `main` exits 2 (D-026's last case); with both switches the port
+      searches. The same with 2,999 literals, and with `-w`, exits 2 in both.
+- **The four commands on the scratch trees** (`four/` in the evidence directory has the logs).
+  - `5015320` with P18.6a and P18.6b as printed: `lake build` 455 jobs (454 after P18.6a alone); the binary is
+    `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`, `main`'s; `lake test` 75 summary lines, 732,635 passed, 0 failed,
+    25,968 skipped (one line and 180 passes more: `aho-corasick: 180 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`,
+    `difftest: 2865 passed, 0 failed`; `lint: ok`.
+  - With every port, test and case file of the step as printed, and the proofs of P18.6c to P18.6g as statements with `sorry`: `lake test`
+    75 summary lines, 732,639 passed, 0 failed, 25,968 skipped (four more: `automata-prefilter` 82,350, with
+    `alternation-literals: 2510 searches (2090 with a match), 0 mismatches`); 26 and `difftest: 2898 passed, 0 failed` (33 more, all in
+    `needles.sh`, now 91); `scripts/lint.sh` names only those `sorry`s; `lake build` stops at the guard of `new_sem`, which prints
+    `sorryAx` (as it must until P18.6c to P18.6f are done), and at nothing else. Binaries: P18.6h alone
+    `4ebf86a48453aa31d9e9fbb21ba7f409c2c1cda51f9ace853adb2bc2f1baeab5`, both switches
+    `a5ba829ca96a967094bba7ca36844f6841d81eb1c54a870385efd279c6d3abce`.
+  - `lake build` prints the one warning it printed before (`hj` in `RabinKarp.lean`).
+- **The timing** (one schedule of six batches, `gate/s2`: base, P18.6h, both, both, P18.6h, base; each batch
+  `LEANGREP=<binary> scripts/bench.sh -g -n 9 -t 300` and then the same with `--controls`, from the main checkout).
+    Every batch started with a 1-minute load under 2 (1.99, 1.73, 1.98, 1.42, 1.40, 1.46; the script waited for it, up to 3 minutes a
+  batch), every exit status is 0, no `.err` file has a byte, and `mean-table.py`'s checks passed in all eighteen readings. The machine
+  was not quiet: another project's processes ran on it, the 5-minute load was 2.3 to 2.8 at the first three starts, and the `--controls`
+  invocation of a batch, which follows its 54 cases directly, started at 1.4 to 2.4. A first schedule (`gate/s1-stopped`) was stopped
+  after two batches, when the port's breadth-first loop was rewritten (finding 8): its binaries are not the plan's.
+    ```
+    1.base.hist  2026-11-26T18:42:11-03:00  18:42:11 up 6 days, 22:10,  1 user,  load average: 1,99, 2,68, 2,84
+    1.base.ctl  2026-11-26T18:44:17-03:00  18:44:17 up 6 days, 22:12,  1 user,  load average: 2,11, 2,57, 2,78
+    2.h.hist  2026-11-26T18:44:36-03:00  18:44:36 up 6 days, 22:12,  1 user,  load average: 1,73, 2,45, 2,74
+    2.h.ctl  2026-11-26T18:46:41-03:00  18:46:41 up 6 days, 22:14,  1 user,  load average: 2,36, 2,43, 2,69
+    3.h+i.hist  2026-11-26T18:47:00-03:00  18:47:00 up 6 days, 22:14,  1 user,  load average: 1,98, 2,34, 2,65
+    3.h+i.ctl  2026-11-26T18:49:01-03:00  18:49:01 up 6 days, 22:16,  1 user,  load average: 1,45, 2,08, 2,52
+    4.h+i.hist  2026-11-26T18:49:04-03:00  18:49:04 up 6 days, 22:17,  1 user,  load average: 1,42, 2,06, 2,52
+    4.h+i.ctl  2026-11-26T18:51:04-03:00  18:51:04 up 6 days, 22:18,  1 user,  load average: 1,35, 1,84, 2,38
+    5.h.hist  2026-11-26T18:51:08-03:00  18:51:08 up 6 days, 22:19,  1 user,  load average: 1,40, 1,85, 2,38
+    5.h.ctl  2026-11-26T18:53:08-03:00  18:53:08 up 6 days, 22:21,  1 user,  load average: 1,50, 1,74, 2,27
+    6.base.hist  2026-11-26T18:53:12-03:00  18:53:12 up 6 days, 22:21,  1 user,  load average: 1,46, 1,73, 2,26
+    6.base.ctl  2026-11-26T18:55:16-03:00  18:55:16 up 6 days, 22:23,  1 user,  load average: 1,81, 1,78, 2,21
+    ```
+  The three pooled gate readings (`python3 -I scripts/mean-table.py`; medians; every row `ok`, every exit status 0, 18 samples a
+  binary a case). The base against P18.6h (its gate): 38 of 54 cases eligible, the gain `one_words_100`, no eligible regression; controls
+  (2 of 3 eligible): the gain `ctl_words_100_w`, no regression. P18.6h against both (P18.6i's gate): 37 of 54 eligible, the gains
+  `compile_words_10k` and `one_words_10k`, no eligible regression; controls: no gain, no regression. The base against both (the step):
+  38 of 54 eligible, three gains, no eligible regression; geometric means, after ÷ before 0.934 over the 54 cases and 0.957 over the
+  first 47, after ÷ rg 3.06x and 2.83x (`main`: 3.28x and 2.98x in session 241). No pair of batches has an eligible regression either.
+  `compile_words_100` is the one case slower on the mean: 9.2 to 10.9 ms with P18.6h, the automaton of 101 words built where a hash
+  table was (rg 6.3). It is under the 30 ms floor (A-34), so it is informational and no gate reads it; it is written here so that
+  nobody finds it later. The second pair read some cases that are not targets as gains (`one_words_1k`, `walk_ignore_rules`,
+  `ctl_short_lines`): the machine grew quieter while the schedule ran, and the last batch, a base batch, is the one those pairs read
+  against.
+  The targets, the controls and every other eligible case that moved by 4% or more between the base and both switches (h = P18.6h, i = P18.6i):
+
+  | case | rg | base | after P18.6h | change | after P18.6h and P18.6i | change from P18.6h | from the base | after ÷ rg |
+  |---|---:|---:|---:|---:|---:|---:|---:|---:|
+  | one_words_100 | 33.4 | 160.1 | 60.1 | -62.49% gain | 58.2 | -3.17% | -63.68% gain | 1.7x |
+  | ctl_words_100_w | 35.2 | 176.4 | 74.8 | -57.61% gain | 72.8 | -2.70% | -58.75% gain | 2.1x |
+  | one_words_10k | 54.5 | 311.3 | 303.9 | -2.39% | 194.6 | -35.96% gain | -37.48% gain | 3.6x |
+  | compile_words_10k | 16.8 | 86.9 | 82.7 | -4.88% | 34.4 | -58.40% gain | -60.43% gain | 2.0x |
+  | compile_words_100 | 6.3 | 9.2 | 10.9 | +19.16% (info) | 10.9 | +0.14% (info) | +19.33% (info) | 1.7x |
+  | compile_words_1k | 9.0 | 20.4 | 19.7 | -3.20% (info) | 19.6 | -0.54% (info) | -3.72% (info) | 2.2x |
+  | one_words_1k | 48.8 | 133.2 | 128.4 | -3.63% | 124.6 | -2.97% | -6.49% | 2.6x |
+  | one_alternate | 8.2 | 25.9 | 25.0 | -3.20% (info) | 24.9 | -0.69% (info) | -3.86% (info) | 3.0x |
+  | one_alternate_casei | 11.4 | 47.6 | 46.6 | -2.03% | 45.3 | -2.78% | -4.75% | 4.0x |
+  | one_needles_dense | 11.9 | 55.8 | 54.2 | -2.76% | 54.2 | -0.05% | -2.81% | 4.6x |
+  | one_needles_long | 14.5 | 67.7 | 67.2 | -0.68% | 65.9 | -1.94% | -2.60% | 4.5x |
+  | start_literal | 5.0 | 8.6 | 7.8 | -9.37% (info) | 8.0 | +2.16% (info) | -7.41% (info) | 1.6x |
+  | one_literal | 7.0 | 11.8 | 11.5 | -2.05% (info) | 11.2 | -2.42% (info) | -4.41% (info) | 1.6x |
+  | tree_literal_casei | 16.9 | 53.5 | 51.2 | -4.36% | 51.1 | -0.16% | -4.51% | 3.0x |
+  | json_invert_2m | 50.0 | 140.4 | 137.1 | -2.39% | 134.8 | -1.64% | -4.00% | 2.7x |
+  | one_dense_captures | 11.1 | 96.7 | 92.9 | -3.94% | 90.9 | -2.18% | -6.04% | 8.2x |
+  | walk_ignore_rules | 26.4 | 35.0 | 33.3 | -4.99% | 32.4 | -2.60% | -7.46% | 1.2x |
+  | one_count_dense | 13.0 | 85.1 | 81.0 | -4.78% | 81.4 | +0.54% | -4.27% | 6.3x |
+  | ctl_short_lines | 7.6 | 47.8 | 44.4 | -7.10% | 44.3 | -0.27% | -7.35% | 5.8x |
+
+  The whole 54-row table of the step, the base against the binary with both switches (means of 18 runs, as every table of Phase 18),
+  with its gate reading, and the controls:
+
+```
+| case | rg | grep-U | grep-C | leangrep base | leangrep h+i | change | h+i ÷ rg | h+i ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| tree_files | 9.4 | – | – | 17.8 | 17.4 | -2.4% | 1.8x | – | ok |
+| tree_files_pipe | 9.4 | – | – | 17.8 | 17.4 | -2.2% | 1.8x | – | ok |
+| tree_literal | 15.4 | 18.6 | 18.4 | 40.4 | 40.6 | +0.5% | 2.6x | 2.2x | ok |
+| tree_literal_pipe | 15.5 | 19.0 | 18.5 | 39.8 | 39.6 | -0.6% | 2.6x | 2.1x | ok |
+| tree_literal_casei | 16.9 | 18.3 | 19.3 | 53.6 | 51.2 | -4.6% | 3.0x | 2.8x | ok |
+| tree_re_literal_suffix | 16.1 | 23.9 | 21.2 | 46.5 | 45.5 | -2.3% | 2.8x | 1.9x | ok |
+| tree_word | 15.8 | 19.2 | 18.4 | 41.2 | 41.1 | -0.1% | 2.6x | 2.1x | ok |
+| tree_unicode_greek | 37.6 | – | – | 74.5 | 73.9 | -0.9% | 2.0x | – | ok |
+| tree_unicode_word | 19.3 | 23.6 | 21.0 | 45.7 | 45.4 | -0.7% | 2.4x | 1.9x | ok |
+| tree_no_literal | 44.6 | 662 | 43.3 | 112 | 111 | -0.6% | 2.5x | 0.2x | ok |
+| tree_alternates | 16.7 | 25.1 | 24.4 | 50.6 | 50.0 | -1.2% | 3.0x | 2.0x | ok |
+| tree_alternates_casei | 20.0 | 31.7 | 33.0 | 72.4 | 72.1 | -0.4% | 3.6x | 2.3x | ok |
+| tree_type | 13.5 | 18.8 | 18.1 | 34.6 | 33.9 | -2.0% | 2.5x | 1.8x | ok |
+| one_literal | 7.0 | 9.0 | 8.9 | 11.8 | 11.4 | -3.4% | 1.6x | 1.3x | ok |
+| one_literal_casei | 8.0 | 8.6 | 9.7 | 22.3 | 21.6 | -3.4% | 2.7x | 2.5x | ok |
+| one_literal_word | 7.3 | 13.8 | 13.3 | 17.2 | 16.3 | -5.1% | 2.2x | 1.2x | ok |
+| one_alternate | 8.2 | 19.7 | 19.6 | 26.0 | 25.4 | -2.5% | 3.1x | 1.3x | ok |
+| one_surrounding_words | 12.6 | 31.0 | 16.6 | 28.5 | 27.2 | -4.7% | 2.2x | 0.9x | ok |
+| one_no_literal | 36.9 | 650 | 38.2 | 86.4 | 86.6 | +0.2% | 2.3x | 0.1x | ok |
+| one_dense | 9.0 | 20.8 | 20.5 | 30.7 | 29.9 | -2.5% | 3.3x | 1.4x | ok |
+| one_invert | 70.4 | 63.7 | 63.9 | 456 | 450 | -1.4% | 6.4x | 7.1x | ok |
+| one_every_line | 33.6 | 18.7 | 18.2 | 454 | 443 | -2.4% | 13.2x | 23.7x | ok |
+| one_only_matching | 12.5 | – | – | 40.6 | 38.8 | -4.4% | 3.1x | – | ok |
+| one_multiline | 13.2 | – | – | 24.3 | 22.3 | -8.4% | 1.7x | – | ok |
+| start_literal | 5.0 | 4.4 | 4.1 | 8.6 | 7.9 | -7.4% | 1.6x | 1.8x | ok |
+| start_unicode | 12.2 | 4.4 | 4.1 | 42.0 | 39.6 | -5.6% | 3.3x | 9.0x | ok |
+| start_unicode_casei | 12.1 | 4.4 | 4.1 | 41.1 | 39.9 | -2.9% | 3.3x | 9.1x | ok |
+| ml_dense_1m | 8.4 | – | – | 34.8 | 34.6 | -0.7% | 4.1x | – | ok |
+| ml_dense_4m | 16.3 | – | – | 110 | 112 | +2.1% | 6.9x | – | ok |
+| one_miss | 6.9 | 6.5 | 6.1 | 11.9 | 11.4 | -4.1% | 1.7x | 1.8x | ok |
+| out_invert_2m | 11.3 | 9.8 | 9.6 | 43.4 | 43.3 | -0.1% | 3.8x | 4.4x | ok |
+| out_invert_8m | 47.6 | 44.8 | 45.0 | 328 | 321 | -2.1% | 6.8x | 7.2x | ok |
+| json_invert_2m | 50.0 | – | – | 141 | 135 | -4.1% | 2.7x | – | ok |
+| json_invert_8m | 412 | – | – | 1224 | 1204 | -1.6% | 2.9x | – | ok |
+| one_only_matching_count | 12.7 | 22.6 | 11.9 | 20.3 | 19.3 | -5.2% | 1.5x | 0.9x | ok |
+| one_dense_captures | 11.1 | – | – | 97.2 | 91.0 | -6.4% | 8.2x | – | ok |
+| one_alternate_casei | 11.4 | 26.2 | 27.8 | 47.8 | 45.5 | -4.8% | 4.0x | 1.7x | ok |
+| one_needles_dense | 11.9 | – | – | 56.4 | 54.0 | -4.1% | 4.5x | – | ok |
+| one_needles_long | 14.5 | – | – | 67.4 | 66.3 | -1.7% | 4.6x | – | ok |
+| one_unicode_boundary | 148 | 494 | 33.5 | 667 | 674 | +1.0% | 4.6x | 1.4x | ok |
+| walk_many_roots | 9.9 | – | – | 19.4 | 18.1 | -6.8% | 1.8x | – | ok |
+| walk_ignore_rules | 26.4 | – | – | 34.9 | 32.7 | -6.4% | 1.2x | – | ok |
+| walk_ignore_strategies | 10.1 | – | – | 20.3 | 19.7 | -2.7% | 1.9x | – | ok |
+| walk_ignore_suffix | 10.4 | – | – | 21.0 | 19.8 | -5.6% | 1.9x | – | ok |
+| compile_words_100 | 6.3 | 4.4 | 4.1 | 9.1 | 11.0 | +20.4% | 1.7x | 2.5x | ok |
+| compile_words_1k | 9.0 | 5.3 | 5.1 | 20.4 | 19.8 | -3.3% | 2.2x | 3.7x | ok |
+| compile_words_10k | 16.8 | 11.6 | 10.9 | 87.5 | 35.0 | -60.0% | 2.1x | 3.0x | ok |
+| one_count_dense | 13.0 | 12.3 | 12.1 | 84.7 | 81.4 | -3.9% | 6.3x | 6.6x | ok |
+| one_count_matches_dense | 30.0 | – | – | 366 | 364 | -0.6% | 12.1x | – | ok |
+| one_only_matching_dense | 64.0 | – | – | 623 | 615 | -1.2% | 9.6x | – | ok |
+| one_count_invert_dense | 18.6 | 14.9 | 14.6 | 147 | 146 | -0.5% | 7.9x | 9.8x | ok |
+| one_words_100 | 33.4 | 69.1 | 68.9 | 163 | 58.9 | -64.0% | 1.8x | 0.9x | ok |
+| one_words_1k | 48.8 | 78.7 | 78.6 | 135 | 125 | -7.6% | 2.6x | 1.6x | ok |
+| one_words_10k | 54.5 | 53.7 | 53.3 | 312 | 196 | -37.3% | 3.6x | 3.6x | ok |
+
+Means of [18] runs per binary, ms. 54 cases. Geometric means: h+i ÷ base 0.934 (54 cases); h+i ÷ rg 3.06x (54); h+i ÷ grep-U 2.22x (36 cases with a grep column).
+The first 47 cases (those of every table before Phase 18): h+i ÷ base 0.957 (47 cases); h+i ÷ rg 2.83x (47); h+i ÷ grep-U 2.09x (31 cases with a grep column).
+Cases more than 8% slower on the mean: ['compile_words_100'].
+
+Phase 18 gate reading, decision on medians (A-35) (A = base, B = h+i; integer ns; pooled samples; eligible iff the A median is at least 30 ms; regression: 100*B > 108*A; target gain: 100*B < 92*A):
+  Checks passed: every case is in both files with the same number of samples ([18]), every output verdict is ok.
+  Eligible cases (A median >= 30 ms): 38 of 54.
+  ELIGIBLE REGRESSIONS: none.
+  ELIGIBLE TARGET GAINS: ['compile_words_10k', 'one_words_100', 'one_words_10k'].
+    within     tree_literal               A     39.958 ms  B     40.499 ms  +1.35%
+    within     tree_literal_pipe          A     39.840 ms  B     39.541 ms  -0.75%
+    within     tree_literal_casei         A     53.491 ms  B     51.078 ms  -4.51%
+    within     tree_re_literal_suffix     A     46.677 ms  B     45.465 ms  -2.59%
+    within     tree_word                  A     40.709 ms  B     40.975 ms  +0.65%
+    within     tree_unicode_greek         A     73.709 ms  B     73.188 ms  -0.71%
+    within     tree_unicode_word          A     45.356 ms  B     45.025 ms  -0.73%
+    within     tree_no_literal            A    110.980 ms  B    110.781 ms  -0.18%
+    within     tree_alternates            A     50.025 ms  B     49.977 ms  -0.10%
+    within     tree_alternates_casei      A     72.200 ms  B     71.532 ms  -0.93%
+    within     tree_type                  A     34.342 ms  B     33.925 ms  -1.22%
+    within     one_no_literal             A     85.869 ms  B     86.075 ms  +0.24%
+    within     one_dense                  A     30.571 ms  B     29.793 ms  -2.55%
+    within     one_invert                 A    454.156 ms  B    444.787 ms  -2.06%
+    within     one_every_line             A    452.311 ms  B    441.215 ms  -2.45%
+    within     one_only_matching          A     40.434 ms  B     39.022 ms  -3.49%
+    within     start_unicode              A     41.348 ms  B     39.743 ms  -3.88%
+    within     start_unicode_casei        A     40.649 ms  B     39.775 ms  -2.15%
+    within     ml_dense_1m                A     34.338 ms  B     34.498 ms  +0.47%
+    within     ml_dense_4m                A    109.571 ms  B    110.159 ms  +0.54%
+    within     out_invert_2m              A     43.433 ms  B     43.098 ms  -0.77%
+    within     out_invert_8m              A    325.824 ms  B    319.666 ms  -1.89%
+    within     json_invert_2m             A    140.426 ms  B    134.815 ms  -4.00%
+    within     json_invert_8m             A   1224.202 ms  B   1202.317 ms  -1.79%
+    within     one_dense_captures         A     96.699 ms  B     90.859 ms  -6.04%
+    within     one_alternate_casei        A     47.560 ms  B     45.300 ms  -4.75%
+    within     one_needles_dense          A     55.759 ms  B     54.194 ms  -2.81%
+    within     one_needles_long           A     67.696 ms  B     65.934 ms  -2.60%
+    within     one_unicode_boundary       A    666.087 ms  B    666.077 ms  -0.00%
+    within     walk_ignore_rules          A     35.011 ms  B     32.398 ms  -7.46%
+    gain       compile_words_10k          A     86.947 ms  B     34.405 ms  -60.43%
+    within     one_count_dense            A     85.051 ms  B     81.420 ms  -4.27%
+    within     one_count_matches_dense    A    365.181 ms  B    362.813 ms  -0.65%
+    within     one_only_matching_dense    A    624.744 ms  B    614.417 ms  -1.65%
+    within     one_count_invert_dense     A    147.212 ms  B    143.779 ms  -2.33%
+    gain       one_words_100              A    160.106 ms  B     58.155 ms  -63.68%
+    within     one_words_1k               A    133.247 ms  B    124.604 ms  -6.49%
+    gain       one_words_10k              A    311.289 ms  B    194.604 ms  -37.48%
+  Informational cases (A median < 30 ms; never a regression or a gain): 16.
+    info       tree_files                 A     17.632 ms  B     17.337 ms  -1.67%  -0.294 ms
+    info       tree_files_pipe            A     17.714 ms  B     17.449 ms  -1.49%  -0.264 ms
+    info       one_literal                A     11.766 ms  B     11.247 ms  -4.41%  -0.519 ms
+    info       one_literal_casei          A     22.233 ms  B     21.530 ms  -3.16%  -0.702 ms
+    info       one_literal_word           A     17.261 ms  B     16.402 ms  -4.98%  -0.858 ms
+    info       one_alternate              A     25.867 ms  B     24.868 ms  -3.86%  -0.999 ms
+    info       one_surrounding_words      A     28.357 ms  B     26.788 ms  -5.53%  -1.569 ms
+    info       one_multiline              A     23.694 ms  B     22.133 ms  -6.59%  -1.560 ms
+    info       start_literal              A      8.595 ms  B      7.958 ms  -7.41%  -0.637 ms
+    info       one_miss                   A     11.747 ms  B     11.260 ms  -4.15%  -0.487 ms
+    info       one_only_matching_count    A     19.351 ms  B     18.074 ms  -6.60%  -1.277 ms
+    info       walk_many_roots            A     19.460 ms  B     18.088 ms  -7.05%  -1.372 ms
+    info       walk_ignore_strategies     A     20.161 ms  B     19.700 ms  -2.29%  -0.460 ms
+    info       walk_ignore_suffix         A     20.855 ms  B     19.980 ms  -4.20%  -0.875 ms
+    info       compile_words_100          A      9.159 ms  B     10.929 ms  +19.33%  +1.770 ms
+    info       compile_words_1k           A     20.376 ms  B     19.617 ms  -3.72%  -0.758 ms
+```
+
+The controls, the same pair:
+```
+| case | rg | grep-U | grep-C | leangrep base | leangrep h+i | change | h+i ÷ rg | h+i ÷ grep-U | output |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| ctl_short_lines | 7.6 | 5.6 | 5.3 | 48.3 | 44.4 | -8.1% | 5.9x | 8.0x | ok |
+| ctl_long_lines | 5.3 | 4.5 | 4.3 | 9.4 | 8.8 | -6.4% | 1.7x | 1.9x | ok |
+| ctl_words_100_w | 35.2 | 69.4 | 71.6 | 177 | 72.8 | -58.9% | 2.1x | 1.0x | ok |
+
+Means of [18] runs per binary, ms. 3 cases. Geometric means: h+i ÷ base 0.707 (3 cases); h+i ÷ rg 2.72x (3); h+i ÷ grep-U 2.54x (3 cases with a grep column).
+Cases more than 8% slower on the mean: none.
+
+Phase 18 gate reading, decision on medians (A-35) (A = base, B = h+i; integer ns; pooled samples; eligible iff the A median is at least 30 ms; regression: 100*B > 108*A; target gain: 100*B < 92*A):
+  Checks passed: every case is in both files with the same number of samples ([18]), every output verdict is ok.
+  Eligible cases (A median >= 30 ms): 2 of 3.
+  ELIGIBLE REGRESSIONS: none.
+  ELIGIBLE TARGET GAINS: ['ctl_words_100_w'].
+    within     ctl_short_lines            A     47.797 ms  B     44.285 ms  -7.35%
+    gain       ctl_words_100_w            A    176.410 ms  B     72.764 ms  -58.75%
+  Informational cases (A median < 30 ms; never a regression or a gain): 1.
+    info       ctl_long_lines             A      9.427 ms  B      8.776 ms  -6.91%  -0.651 ms
+```
+- **Not done / deviations.** Nothing was implemented: no task is `[x]`. The proofs of P18.6c to P18.6g are not written; the plan gives
+  their statements, the run-first check and the route. The timing is the plan's estimate, not a gate. The port departs from the Rust
+  structure in four ways, and the tasks' headers and A-37 say how (CLAUDE.md rule 5).
+- **Evidence** (`/home/semar/.cache/leangrep-baselines/phase18-p18.6/`, not a dependency): `NOTES.md` (the session's notes); `wt/` was the
+  scratch worktree (removed; its commits are in `plan/*.patch`); `plan/` (`gen.py`, which prints every block from the scratch commits,
+  applies them to `5015320` in memory and compares; the templates `intro.md`, `tasks-ab.md`, `tasks-cg.md`, `tasks-hj.md`, `A37.md`,
+  `Q40.md`, `PR27.md`, `S242.md`; `stmts/` the statements of the proof tasks; `step.patch` the whole step as one patch;
+  `repair_prefilter_proofs.py` and `gen_actests.py`, the two scripts that made text the blocks now hold); `proto/probe/` (`Probe.lean` the
+  strategies, `SemCheck.lean` and `AcCheck.lean` the first forms of the suite's two property checks); `prof/`; `gate/s2` (the schedule;
+  `s1-stopped` and `s2`'s first start are not used); `four/`; `bin/` (`base`, `sw1` = P18.6h, `sw2` = both; `proto*` the earlier builds).
+- Stubs: none. Performance notes: one added ("P18.6 as planned").
+- Next: P18.6a (`[ ]`). DECISIONS.md Q-40 and Q-41 are the questions to answer before P18.6i is taken; nothing waits on them before that.
