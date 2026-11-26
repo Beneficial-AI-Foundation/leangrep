@@ -2048,6 +2048,67 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     - **The plan's timing is one schedule of six batches** (base, P18.6h, both, both, P18.6h, base), on a machine that other work was using:
       each batch started with a 1-minute load under 2 (1.40 to 1.99 at the six starts), with the 5-minute load at 2.3 to 2.8 at the first three. It is an estimate for the plan; each switch runs its own gate.
     - Statuses: PR-27 "proposed". Open questions: Q-19, Q-30, Q-31, Q-32, Q-34, Q-38, Q-39, Q-40 and Q-41; numbering continues from Q-42.
+- **A-38 (PLAN.md P18.6 as revised; Q-41; session 243, before the orchestrated run of P18.6).** After a review of session 242's plan the user
+  revised P18.6 in PLAN.md (an edit of the main checkout's working copy: 197 lines added and 929 removed against `be8bacc`) and gave it to the
+  coordinator of the run: "Use the revised P18.6 plan with h-prep, independent h and i gates, and j's fresh integration worktree. Session 242's
+  prototype results are historical evidence. P18.5c is the prerequisite. P18.3b may remain open." The coordinator found the revision
+  uncommitted and asked how to commit it and how the run should treat Q-41. The user chose "PLAN.md + records" (PLAN.md as the user left it,
+  this entry and PROGRESS.md session 243, one commit on `main`) and, for Q-41, "Accept the tested link".
+  - **Q-41, answered: yes.** Q-41 asked whether rule 1 of Phase 18 is met for P18.6i, which replaces `Core` by Aho-Corasick for a plain
+    alternation of 3,000 literals or more, when the link "the regex engine's match of an alternation of literals is the leftmost-first
+    occurrence of a literal" is tested and not proved (it needs the semantics of the NFA that A-29 answer 2 left out of the round). The user
+    accepts the tested link. P18.6i runs, and is retained if its proofs (the extraction theorem of its step 4, composed with P18.6h-prep's
+    contracts), its directed checks, the 33 differential cases and its gate pass. PLAN.md's words "empirical under Q-41" and "if that reading
+    is declined" are read with this answer: it is not declined. Q-40 stays open; nothing waits on it.
+  - **What the revision changes** (PLAN.md has the text; `git diff be8bacc..HEAD -- PLAN.md` at this entry's commit has every line).
+    - *A task is added between P18.6g and the switches: P18.6h-prep.* It adds the constructor `Choice.ahoCorasick ac rk` and one internal
+      builder, `Choice.fromRabinKarp rk`, with two named budgets (total needle bytes; entries of the DFA's table; 1 MiB and 4,000,000 to start
+      the calibration the task records): above the first it returns the rolling choice, for at most 500 needles within the second the DFA,
+      otherwise the noncontiguous NFA, which is built once. It proves that, for `RabinKarp.new needles = some rk`, every backend the builder
+      returns searches as `rk.findAt` on every clipped range and answers prefixes with `rk.matchAt`. `Leangrep.lean` imports the five modules
+      in this task, and both production dispatches stay as they are. If linking changes the binary, the task is compared with P18.6g under
+      rule 3; rule 4 waives only the gain.
+    - *P18.6h is the first switch alone*: the last branch of `Choice.new` (a Rabin-Karp searcher with no skip table) calls the builder;
+      `Choice.find_ahoCorasick_eq_rabinKarp` is proved from P18.6h-prep's theorem; the gate is against the binary of P18.6h-prep, with the
+      targets `one_words_100` and `ctl_words_100_w`, and `compile_words_100`, the start-up delta and the peak RSS are reported though under
+      the floor. Session 242's exact text of P18.6h (`ahoCorasickNew`, the fifteen proof edits) is no longer in PLAN.md: it is in
+      `be8bacc`'s PLAN.md and in the planning cache, as history.
+    - *P18.6i depends on P18.6h-prep, not on P18.6h.* It starts from the commit retained after P18.6h's decision, also when P18.6h was
+      dropped. `Pre.fromAlternationLiterals` builds the Rabin-Karp searcher and calls `Choice.fromRabinKarp`. A proof module under
+      `LeangrepProofs/RegexAutomata/Meta/` proves, before the dispatch edit, that a successful extraction keeps each alternative's bytes, the
+      order and the duplicates (step 4); step 5 adds directed checks of the `Pre` against `Core`.
+    - *A failed gate* ("Record and resume after a gate" replaces "If a timed task's gate fails"): the candidate, its binary and its evidence
+      stay on its branch, and the step goes on in a fresh worktree at the recorded pre-switch commit, on a fresh branch. P18.6i is attempted
+      even if P18.6h failed. Only retained switches give target rows to the final gate.
+    - *P18.6j*: a fresh integration worktree at the full ID of the current `main` commit; the retained commit merged there with
+      `git merge --no-ff`; the four commands and the final schedule on that pair; the records committed there; `main` updated by the
+      coordinator alone, with `git merge --ff-only` of the verified full ID. On no merge only the decision records go to `main`, with
+      `[dropped]` for a dropped task.
+    - *The hypothesis `hne`* (no needle is empty) is threaded through `nextState_spec_of`, `nextState_spec` and `sem_of_failWF` (P18.6d,
+      P18.6f): with one empty needle the start state loops where the dead-state clause would have it die.
+    - *Session 242's counts, hashes and times are history.* Each task records its own.
+  - **Where the revised PLAN.md and this entry govern over A-37** (A-37 stays as written: it is the record of session 242).
+    - "ten tasks": eleven, with P18.6h-prep.
+    - "If P18.6h's gate fails, the session stops and reports, because P18.6i's text needs P18.6h's constructor": superseded. The constructor
+      and the builder are P18.6h-prep's, and P18.6i runs on the retained tree, which is P18.6h-prep alone if P18.6h was dropped.
+    - "Rule 1 has three obligations in this step, and the third has no 'new equals old'": the third now has a proved part (the extraction,
+      P18.6i step 4, with P18.6h-prep's contracts) and the tested link, which the user accepted above.
+    - "which both entries guarantee before they build (`Choice.new`'s guard; `RabinKarp.new` inside `ahoCorasickNew`)": both callers now
+      build the Rabin-Karp searcher first and give it to `Choice.fromRabinKarp`.
+    - "P18.6a to P18.6g add modules that `Leangrep.lean` does not import until P18.6h": until P18.6h-prep.
+    - "the closing task merges by rule 5 without asking again": it still does not ask, but the merge is made in the integration worktree and
+      `main` is fast-forwarded to it by the coordinator.
+  - **My readings, not the user's words.**
+    - **Rule 1 of Phase 13 where no statement is printed.** P18.6h-prep, P18.6h and step 4 of P18.6i give their theorems in prose (only
+      `fromRabinKarp` is printed). The worker writes the statements, and the coordinator reads each against the prose before the task counts
+      as done: every haystack and every span; no hypothesis but `RabinKarp.new needles = some rk`; the relation of step 4 does not call the
+      extractor. From then on those statements are fixed for the tasks after it.
+    - **The blocks of P18.6d and P18.6f marked "compiled as printed" were edited after they compiled** (`hne`). A worker for whom one does
+      not compile stops and asks (Phase 13 rule 2); it does not go back to the old signature.
+    - **The answer to Q-41 is recorded on `main` before the step is cut**, so that the step's worktree has it from its first commit.
+    - **PLAN.md is committed as the user left it.** Not one line of it is this session's; sentences of other documents that still describe
+      session 242's plan (A-37, PROGRESS.md session 242, PR-27) are history and are not rewritten.
+  - Statuses: PR-27 "proposed". Open questions: Q-19, Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40; numbering continues from Q-42.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -2846,20 +2907,10 @@ the answer.` Numbering continues from Q-42.
   a needle set for an anchored match, and the port answers that case with the packed Rabin-Karp's proved `matchAt`. Is that the port you
   want for this round, or should the contiguous NFA (or the anchored automaton) be a task of the step? Nothing waits on the answer:
   P18.6a to P18.6j run as written, and either can be added after them without changing a theorem.
-- **Q-41 (Phase 18 rule 1; A-29 answer 2; PR-20 candidate 3; A-37; PLAN.md P18.6 "Rule 1 in this step", P18.6i).** P18.6i replaces a
-  strategy: a plain alternation of 3,000 literals or more is searched by Aho-Corasick alone, where the port ran the regex engine (`Core`).
-  Rule 1 asks a theorem that the new definition equals the old one or a specification proved about the old one. For this switch there is
-  none to state without a semantics of the NFA, which you kept out of this round: "the regex engine's match of an alternation of literals
-  is the leftmost-first occurrence of a literal". The plan proves what the new strategy returns (`AhoCorasick.find_spec`) and tests the
-  link: the suite compares the new `Pre` with `Core` on the same 3,000 literals (2,510 searches, 0 mismatches) and 33 differential cases
-  compare with rg. PR-20 said of this step that the link "stays tested", and I read your acceptance of PR-20 as covering it. Is that
-  reading yours? If not, P18.6i waits for the NFA semantics and the step merges P18.6h alone (`one_words_100` and `ctl_words_100_w`
-  gain; `one_words_10k`, `compile_words_10k` and D-026 stay as they are). Nothing waits on the answer before P18.6i is taken; a session
-  that takes P18.6i without it says so in its last message.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35.)
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38.)
 
 ### Proposals
 

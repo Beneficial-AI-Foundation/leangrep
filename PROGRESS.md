@@ -17502,3 +17502,27 @@ Phase 18 gate reading, decision on medians (A-35) (A = base, B = h+i; integer ns
   `git status --porcelain` printed nothing.
 - Stubs: none. Performance notes: unchanged.
 - Next: as above.
+
+## Session 243: 2026-11-26: the revised plan of P18.6 committed (the user's revision: P18.6h-prep, a gate for each switch on its own, a fresh integration worktree for P18.6j); Q-41 answered (A-38) (documents only)
+
+No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/` or `c/`. `main`'s binary is session 241's (sha256
+`3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`, checked after `lake build`, 442 jobs). PORT_MAP.md: no change. No task is
+`[x]`: nothing was implemented.
+
+- **Asked by the user**: to coordinate P18.6 from start to finish through Orca (one fresh Claude Sonnet 5.5 worker at high effort for each
+  task, one at a time, each result verified by the coordinator before the next), on "the revised P18.6 plan with h-prep, independent h and i
+  gates, and j's fresh integration worktree"; and, if that revision is only a working-copy edit, to keep it and ask how to commit it before
+  P18.6a is dispatched.
+- **Found.** The revision was only in the working copy of PLAN.md: `be8bacc`'s PLAN.md has no `h-prep`, and the working copy differed from
+  it by 197 lines added and 929 removed. The two untracked files of the main checkout (`bench.txt`, `bench-ctl.txt`) are the user's and are
+  left as they are.
+- **The user's answers** (DECISIONS.md A-38): commit PLAN.md with records; Q-41: accept the tested link, so P18.6i runs and can be retained.
+- **Did.** One commit on `main`: PLAN.md as the user left it (not one line of it is this session's), DECISIONS.md A-38 (the revision, where
+  it governs over A-37, the answer to Q-41; Q-41 leaves the open questions) and this entry.
+- **Checked on `main` before the commit**: `lake build` "Build completed successfully (442 jobs)", the binary's sha256 as above;
+  `scripts/lint.sh` `lint: ok`. `lake test` and `scripts/difftest.sh` were not run again: nothing they read has changed since session 242's
+  continuation (74 summary lines, 732,455 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2865 passed, 0 failed`).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6a, in the step's worktree (`git worktree list`), cut from this commit. The run's briefs, its gate scripts and copies of its
+  evidence are kept in `/home/semar/.cache/leangrep-baselines/phase18-p18.6-run/`: evidence, not a dependency.
