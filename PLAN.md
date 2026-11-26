@@ -14798,7 +14798,7 @@ binary against the pre-switch digest. Record the failed candidate ID, outcome an
 in that retained worktree. Continue i even if h failed. Pass the retained commit ID and both
 individual decisions to j. Only retained switches contribute target rows to the final gain test.
 
-### P18.6a `[ ]` The port, not used: the noncontiguous NFA, the DFA, the search, and the suite `aho-corasick`
+### P18.6a `[x]` The port, not used: the noncontiguous NFA, the DFA, the search, and the suite `aho-corasick`
 - Depends on: P18.5c (`[x]`). First do "The step's worktree" above.
 - Files, new: `Leangrep/AhoCorasick/Util/Special.lean`, `Leangrep/AhoCorasick/Nfa/Noncontiguous.lean`,
   `Leangrep/AhoCorasick/Dfa.lean`, `Leangrep/AhoCorasick/Automaton.lean`,

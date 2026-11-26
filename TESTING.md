@@ -45,6 +45,7 @@ Run everything from the repository root.
   goes in `c/`, gets a `target` and an `extern_lib` in `lakefile.lean`, and a differential test
   against the Lean body of the function it covers; `@[extern]` stays confined to
   `Leangrep/Memchr.lean` and `Leangrep/Os/IO.lean` (`scripts/lint.sh`).
+- Suite `aho-corasick` (P18.6a, `Tests/AhoCorasick.lean`): `tables` (the 89 tests of `tests.rs` for leftmost-first, unanchored searches, on the noncontiguous NFA and on the DFA), `againstFindAt` (both automata against the packed Rabin-Karp's `findAt` on random needle sets, from every start and with two ends) and `semantics` (the executable form of the specification the proofs of P18.6b to P18.6g use: `TransWF`, `TrieWF`, `FailWF`, `NextSpec` and the fields of `Sem`, on random needle sets). 180 checks.
 
 ### Porting Rust unit tests
 

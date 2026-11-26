@@ -17526,3 +17526,29 @@ No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/
 - Stubs: none. Performance notes: unchanged.
 - Next: P18.6a, in the step's worktree (`git worktree list`), cut from this commit. The run's briefs, its gate scripts and copies of its
   evidence are kept in `/home/semar/.cache/leangrep-baselines/phase18-p18.6-run/`: evidence, not a dependency.
+
+## Session 244: 2026-11-26: P18.6a: the port of the noncontiguous NFA, the DFA and the search, not used; the suite `aho-corasick`
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `f5e11498bdfa6cdf8acd3bae33327beb05b3122c`
+(`main` with the revised plan). Five new modules (`Leangrep/AhoCorasick/Util/Special.lean`, `Nfa/Noncontiguous.lean`, `Dfa.lean`,
+`Automaton.lean`, `Ahocorasick.lean`) and `Tests/AhoCorasick.lean`, each cut out of PLAN.md's blocks by script; `Tests/Main.lean` has the two
+edits. `Leangrep.lean` is not edited: nothing outside the suite imports the five modules.
+
+- Step 2: `lake build Leangrep.AhoCorasick.Ahocorasick` built with no error and no warning of the five modules (the one warning printed is
+  the old `hj` of `Packed/RabinKarp.lean:231`, replayed).
+- Step 3: before `Tests/AhoCorasick.lean` existed, `lake test -- aho-corasick` printed `no test suite matches [aho-corasick]` and exited 1.
+- Step 4: `lake test -- aho-corasick` prints
+  ```
+    aho-corasick/against-findAt: 168592 comparisons, 0 mismatches
+    aho-corasick/semantics: 1510 needle sets, 1013436 checks
+  aho-corasick: 180 passed, 0 failed, 0 skipped
+  ```
+- The four commands, after the last edit of the port: `lake build` "Build completed successfully (454 jobs)"; `lake test` 75 summary lines,
+  732,635 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`
+  twice; `/usr/bin/grep -c "AhoCorasick\.\(Util\|Nfa\|Dfa\|Automaton\|Ahocorasick\)" Leangrep.lean` prints 0. Nothing was timed.
+- Evidence: `.lake/p18.6/a/` (`start.txt`, `step2-build.txt`, `step3-fail.txt`, `step4-suite.txt`, `four-*.txt`, `sha.txt`).
+- Records: PORT_MAP.md (the aho-corasick row, five new rows "done (not used: P18.6h)"), CLAUDE.md "Layout" row, TESTING.md section 1 line,
+  PLAN.md P18.6a `[x]`.
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6b.
