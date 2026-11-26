@@ -45,7 +45,9 @@ now, or what is there was opened by this process (see the header). -/
 def closedAtStart (fd : Nat) : IO Bool := do
   match ← (IO.FS.readFile s!"/proc/self/fdinfo/{fd}").toBaseIO with
   | .ok fdinfo => return closeOnExec fdinfo
-  | .error _ => return true
+  -- Without `/proc` (macOS: the port targets Linux, D-014) nothing can be told, so the
+  -- descriptor is taken as inherited rather than every stream becoming `/dev/null`.
+  | .error _ => return ← System.FilePath.pathExists "/proc/self/fdinfo"
 
 /-- `sanitize_standard_fds`: a standard stream that was closed at startup becomes
 `/dev/null`. Call it first in `main`. -/

@@ -42,6 +42,13 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/* macOS names the `struct stat` timestamps `st_atimespec` and `st_mtimespec` (not portable
+ * build support: the port targets Linux, D-014; this only lets it compile on macOS). */
+#ifdef __APPLE__
+#define st_atim st_atimespec
+#define st_mtim st_mtimespec
+#endif
+
 /* The IO error `err` for the path `p` (`n` bytes). */
 static lean_obj_res io_error(int err, const uint8_t *p, size_t n) {
     lean_object *name = lean_mk_string_from_bytes((const char *)p, n);
