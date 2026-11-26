@@ -15321,8 +15321,9 @@ this session did neither. PORT_MAP.md: no change (no port file changed status).
     sections 6 and 7; the code of the brief (`RegexAutomata/Util/Alphabet.lean`, `RegexSyntax/Utf8.lean`, `Nfa/Thompson/{Compiler,Builder,Nfa,Map,
     LiteralTrie}.lean`, `GrepRegex/NonMatching.lean`, `RegexSyntax/UnicodeTables.lean`), the proofs that must keep compiling
     (`LeangrepProofs/RegexSyntax/Utf8.lean`), the suites `automata-alphabet` and `syntax-utf8`, and core's `String.utf8EncodeCharFast`.
-  - **Measured before writing**, in three detached worktrees at `a8f10be` (`main`, binary `43538b2d89d10579`): eight profiles
-    (`scripts/bench.sh -P 10` or `-P 20`), five binaries built, two timing schedules of six batches, the four commands on the tree with
+  - **Measured before writing**, in three detached worktrees at `a8f10be` (`main`, binary `43538b2d89d10579`): six profiled
+    invocations of `scripts/bench.sh` (`-P 10` or `-P 20`: eleven case profiles) and three `perf` profiles, the binaries of each task
+    alone and of both and two earlier forms of `toArrayFast`, two timing schedules of six batches, the four commands on the tree with
     P18.5a and on the tree with both tasks (and, before the tasks were put in their final order, on the tree with `ByteSet` alone).
   - **PLAN.md**: P18.5's brief replaced by three tasks in exact text (P18.5a, `toArrayFast` with its proofs and the three call sites;
     P18.5b, `ByteSet` in four words with its proof module; P18.5c, the table and the merge) under one introduction (the findings, the step's
@@ -15373,7 +15374,9 @@ this session did neither. PORT_MAP.md: no change (no port file changed status).
   8. A Unicode class cannot be compiled once and copied for `\w{5}`: the two state caches hash the IDs of the states a transition points to,
      so a copy at other IDs evicts differently (PLAN.md P18.5, finding 6).
   9. Four-word sets also serve the searches whose lazy DFA has a quit set (a Unicode word boundary), which `contains` reads: on `main` 25 of
-     482 `perf` samples of `one_dense_captures` are GMP's shift and `and` (`Nat.testBit` on the 256-bit number).
+     482 `perf` samples of `one_dense_captures` are in GMP and Lean's `mpz` (among them a shift right and an `and`, which is `Nat.testBit`
+     on the 256-bit number). `ctl_words_100_w` gains as much and was not profiled; `walk_ignore_rules` gains through the 200
+     `**/w/*.[ch]` rules of its ignore file (counted), each compiled to a regex.
 - **The four commands on the scratch trees** (`four/` in the evidence directory has the logs), all on the final text.
   - `a8f10be` with P18.5a: `lake build` 441 jobs; `lake test` 74 summary lines, 732,444 passed, 0 failed, 25,968 skipped (seven more:
     `syntax-utf8` 520, with the five `[P18.5a]` lines: 22,304, 22,304, 16,472, 4,210 and 4,000 runs, 0 failures);
@@ -15606,3 +15609,21 @@ Phase 18 gate reading, decision on medians (A-35) (A = base, B = a+b; integer ns
   comparisons used to rank the variants, not used above), `cyc.sh` and `wall.sh` (the counters and the interleaved runs of finding 3).
 - Stubs: none. Performance notes: one added ("P18.5 as planned").
 - Next: P18.4c (`[ ]`, on `main`), then P18.3b by its late path; P18.5a may be taken beside them (PLAN.md P18.5).
+
+## Session 237, continued: the four commands on `main`, and three sentences corrected (documents only)
+
+- **The four commands on `main`** after the plan was committed (`5b391f5`; no file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`,
+  `scripts/` or `c/` changed): `lake build` "Build completed successfully (441 jobs)", the binary still
+  `43538b2d89d1057914aaffa5f3b1c6fa0ca5f644dbcd2e46b60d339f6cd39cc3`; `lake test` 74 summary lines, 732,437 passed, 0 failed, 25,968 skipped;
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2838 passed, 0 failed`; `lint: ok`.
+- **Corrected**, where the first text said more than was measured. PLAN.md P18.5 (finding 2, and the cases to look at in P18.5b's gate) and
+  finding 9 above: the 25 of 482 `perf` samples of `one_dense_captures` are in GMP and Lean's `mpz` as a whole, not all in the shift and the
+  `and` of `Nat.testBit`; `ctl_words_100_w` gains with the four-word `ByteSet` and was not profiled, so no cause is given for it;
+  `walk_ignore_rules` has 200 `**/w/*.[ch]` rules in its ignore file, counted. And "Measured before writing" above: six profiled invocations
+  of `scripts/bench.sh` (eleven case profiles) and three `perf` profiles, not "eight profiles". No block of PLAN.md changed: the 31 blocks
+  are still found byte for byte, and the section is what the template in the evidence directory generates.
+- The scratch worktrees of the session are removed (`git worktree list` shows the main checkout and the six worktrees it showed before).
+  One commit they left is not on any branch: `d312925`, the tree of P18.5a as planned, made by the dry run of the rollback block;
+  `plan/p18.5a.patch` in the evidence directory is its diff.
+- Stubs: none. Performance notes: unchanged.
+- Next: as above. DECISIONS.md Q-39 (one gate for the step's two rewrites, or one each) is the question to answer before P18.5a is taken.

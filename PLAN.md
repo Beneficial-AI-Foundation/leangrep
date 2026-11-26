@@ -12798,10 +12798,11 @@ not predictions: the gate decides as written.
 2. **Four machine words remove it.** With `ByteSet` as four `UInt64` fields (P18.5b), `setRange` is
    4 of 845 samples of `start_unicode` and 4 of 1,593 of `compile_words_10k`. No other module reads
    the field: the change is inside `Alphabet.lean`, and the build needs no other edit. The same
-   words serve the DFA engines' quit sets, which a search reads through `contains`: the cases
-   whose lazy DFA has one (a Unicode word boundary) gain too (in the schedule below
-   `one_dense_captures` 105.5 to 95.5 ms, `ctl_words_100_w` 200.0 to 173.6), and so does `walk_ignore_rules`, which compiles
-   200 globs to regexes (44.5 to 34.5 ms).
+   words serve the DFA engines' quit sets, which a search reads through `contains`, and three
+   cases outside the brief gain too in the schedule below: `one_dense_captures` 105.5 to 95.5 ms
+   (a Unicode word boundary gives its lazy DFA a quit set; on `main` 25 of its 482 `perf` samples
+   are in GMP), `ctl_words_100_w` 200.0 to 173.6 (not profiled), and `walk_ignore_rules` 44.5 to
+   34.5, whose ignore file has 200 `**/w/*.[ch]` rules, each compiled to a regex.
 3. **`Utf8Sequences.toArray` is a seventh of the start-up, and without `setRange` a fifth.** 183 of
    1,305 samples (14.0%) on `main`, 179 of 845 (21.2%) on the build with four-word sets. Each
    sequence costs a call of `next`, which returns `Option (Utf8Sequence × Utf8Sequences)` (three
@@ -14442,9 +14443,8 @@ no retained task to "not merged".
   `ml_dense_4m` (finding 8: expect them a few percent slower, and see "Task gate" if a schedule
   reads one of them over 8%), `start_literal`, `compile_words_100` and `compile_words_1k` (under
   the 30 ms floor: informational), `tree_unicode_greek`, `tree_unicode_word`, and
-  `one_unicode_boundary`, `one_dense_captures` and `ctl_words_100_w` (their lazy DFA has a quit set
-  of 128 bytes, read through `contains`: on `main` 25 of 482 `perf` samples of `one_dense_captures`
-  are GMP's shift and `and`). Session 237 saw (medians of 18 samples, ms;
+  `one_unicode_boundary`, `one_dense_captures` and `ctl_words_100_w` (a Unicode word boundary: the
+  lazy DFA has a quit set of 128 bytes, read through `contains`; finding 2). Session 237 saw (medians of 18 samples, ms;
   `893369657b3c4bef`, then `b23cc8cb6f8b2035`):
 
   | case | before | after | change | reading |
