@@ -9,6 +9,9 @@ Proofs about `Leangrep/AhoCorasick/Packed/RabinKarp.lean`. In plain words:
 * `updateHash_hashRange`: when `hash2pow` is `2^(hashLen-1)` (what `new` establishes after
   P13.1), the rolling update of the hash of one window gives the hash of the next window.
 * `verify_iff`: `verify` is true exactly when the needle occurs at that position.
+* `verifyGo_iff`, `verify_eq` (P18.4a): the machine-word loop that `verify` runs since P18.4a is true
+  exactly when every byte of the needle is the haystack's, and `verify` is the function it was before,
+  on every input. `verify_iff` is proved from `verify_eq`; its statement is P13.2's.
 * `hashRange_congr`: the hash of a window depends only on its bytes.
 * `bucketsOf_spec`: the bucket loop of `new` and `newSuffix`, as a fold, files each needle `id < n` under
   its key and nothing else, in ID order.
@@ -160,9 +163,83 @@ theorem repeat_shift_eq_pow2 (n : Nat) : Nat.repeat (fun h : UInt64 => h <<< 1) 
   | zero => rfl
   | succ n ih => simp only [Nat.repeat, ih, pow2]; grind
 
+/-- The loop of `verify` (P18.4a) from `j` on: true exactly when every byte of the needle from `j` on
+is the haystack's. By induction on the bytes left; `hsz` (true of every array at run time) is what
+makes the machine-word index `pos + j` the number `pos.toNat + j.toNat`. -/
+theorem verifyGo_iff (pat hay : ByteArray) (pos : USize) (h : pos.toNat + pat.size ≤ hay.size)
+    (hsz : hay.size < USize.size) : ∀ (n : Nat) (j : USize), pat.size - j.toNat = n →
+      (verifyGo pat hay pos j h = true ↔
+        ∀ i, j.toNat ≤ i → i < pat.size → hay[pos.toNat + i]! = pat[i]!) := by
+  have hus : pat.usize.toNat = pat.size := by
+    simp [ByteArray.usize, Nat.toUSize, Nat.mod_eq_of_lt (show pat.size < USize.size by omega)]
+  intro n
+  induction n with
+  | zero =>
+    intro j hn
+    rw [verifyGo]
+    have hj : ¬ j < pat.usize := by rw [USize.lt_iff_toNat_lt, hus]; omega
+    simp only [hj, dite_false, true_iff]
+    intro i h1 h2
+    omega
+  | succ n ih =>
+    intro j hn
+    rw [verifyGo]
+    have hjn : j.toNat < pat.size := by omega
+    have hj : j < pat.usize := by rw [USize.lt_iff_toNat_lt, hus]; exact hjn
+    have hadd : (pos + j).toNat = pos.toNat + j.toNat := by
+      rw [USize.toNat_add]; exact Nat.mod_eq_of_lt (by have := USize.size_eq_two_pow; omega)
+    have hsucc : (j + 1).toNat = j.toNat + 1 := toNat_succ_of_lt j pat.usize hj
+    simp only [hj, dite_true, uget_eq, hadd]
+    by_cases hb : hay[pos.toNat + j.toNat]! = pat[j.toNat]!
+    · simp only [hb, beq_self_eq_true, ite_true]
+      rw [ih (j + 1) (by omega), hsucc]
+      constructor
+      · intro hall i h1 h2
+        by_cases hij : i = j.toNat
+        · subst hij; exact hb
+        · exact hall i (by omega) h2
+      · intro hall i h1 h2
+        exact hall i (by omega) h2
+    · have hne : (hay[pos.toNat + j.toNat]! == pat[j.toNat]!) = false := by simpa using hb
+      simp only [hne, Bool.false_eq_true, ite_false, false_iff]
+      intro hall
+      exact hb (hall j.toNat (Nat.le_refl _) hjn)
+
+/-- info: 'Leangrep.AhoCorasick.Packed.verifyGo_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms verifyGo_iff
+
+/-- `verify` is the function it was before P18.4a: its body with the comparison written as
+`Nat.all` over checked reads. No hypothesis: outside the loop's domain the function still is that
+body. -/
+theorem verify_eq (rk : RabinKarp) (id : Nat) (hay : ByteArray) (pos stop : Nat) :
+    rk.verify id hay pos stop =
+      (pos + rk.patterns[id]!.size ≤ stop &&
+        rk.patterns[id]!.size.all fun j _ => hay[pos + j]! == rk.patterns[id]![j]!) := by
+  unfold RabinKarp.verify
+  dsimp only
+  split
+  · rename_i h
+    obtain ⟨hle, hstop, hu⟩ := h
+    have hsz : hay.size < USize.size := by rw [← hu]; exact hay.usize.toNat_lt_size
+    have hpos : pos.toUSize.toNat = pos := by
+      simp [Nat.toUSize, Nat.mod_eq_of_lt (show pos < USize.size by omega)]
+    rw [Bool.eq_iff_iff, verifyGo_iff _ hay pos.toUSize (by omega) hsz _ 0 rfl, Bool.and_eq_true,
+      decide_eq_true_eq, nat_all_eq_true]
+    simp only [hpos, beq_iff_eq, hle, true_and]
+    constructor
+    · intro hall i hi; exact hall i (by simp) hi
+    · intro hall i _ hi; exact hall i hi
+  · rfl
+
+/-- info: 'Leangrep.AhoCorasick.Packed.verify_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms verify_eq
+
 theorem verify_iff (rk : RabinKarp) (id : Nat) (hay : ByteArray) (pos stop : Nat) :
     rk.verify id hay pos stop = true ↔ Occurs rk.patterns[id]! hay pos stop := by
-  unfold RabinKarp.verify Occurs
+  rw [verify_eq]
+  unfold Occurs
   simp [nat_all_eq_true]
 
 /-- info: 'Leangrep.AhoCorasick.Packed.verify_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/

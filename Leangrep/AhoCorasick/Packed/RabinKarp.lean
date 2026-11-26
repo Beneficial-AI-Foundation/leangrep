@@ -26,6 +26,11 @@ Deliberate differences from Rust:
   `findAt`.
 - Not ported: `memory_usage`, and the packed searcher's 128-pattern limit (it belongs to
   Teddy's builder, not to this module).
+- `verify` compares through `verifyGo` (P18.4a): a loop over machine-word indices whose reads are
+  not checked, since the needle is known to lie inside the haystack. Rust's `Pattern::is_prefix`
+  compares the two slices four bytes at a time. The port's first form (`Nat.all` over checked
+  reads) is kept as the branch for a `stop` past the haystack, so `verify` is that form on every
+  input (`verify_eq`, `LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`).
 -/
 namespace Leangrep.AhoCorasick.Packed
 
@@ -74,10 +79,44 @@ def new (patterns : Array ByteArray) : Option RabinKarp := do
 @[inline] def updateHash (self : RabinKarp) (prev : UInt64) (old new : UInt8) : UInt64 :=
   ((prev - old.toUInt64 * self.hash2pow) <<< 1) + new.toUInt64
 
-/-- `RabinKarp::verify`: is needle `id` a prefix of `hay[pos : stop]`? -/
+/-- `i + 1` does not wrap below a bound (for the termination proofs below). -/
+private theorem toNat_succ_of_lt (i lim : USize) (hi : i < lim) : (i + 1).toNat = i.toNat + 1 := by
+  have hlt := USize.lt_iff_toNat_lt.mp hi
+  have hsz := lim.toNat_lt_size
+  rw [USize.toNat_add]
+  have h1 : (1 : USize).toNat = 1 := by simp
+  rw [h1]
+  exact Nat.mod_eq_of_lt (by have := USize.size_eq_two_pow; omega)
+
+/-- The loop of `verify`: is `hay[pos + i] = pat[i]` for every `i` from `j` on? The needle lies
+inside the haystack (`h`), so no read is checked, and the indices are machine words. -/
+def verifyGo (pat hay : @& ByteArray) (pos j : USize) (h : pos.toNat + pat.size ≤ hay.size) : Bool :=
+  if hj : j < pat.usize then
+    have hj' : j.toNat < pat.size :=
+      Nat.lt_of_lt_of_le (USize.lt_iff_toNat_lt.mp hj) (by simpa [ByteArray.usize] using Nat.mod_le _ _)
+    have hi : (pos + j).toNat < hay.size := by
+      have : (pos + j).toNat ≤ pos.toNat + j.toNat := by rw [USize.toNat_add]; exact Nat.mod_le _ _
+      omega
+    if hay.uget (pos + j) hi == pat.uget j hj' then verifyGo pat hay pos (j + 1) h else false
+  else true
+termination_by pat.usize.toNat - j.toNat
+decreasing_by
+  have := toNat_succ_of_lt j pat.usize hj
+  have := USize.lt_iff_toNat_lt.mp hj
+  omega
+
+/-- `RabinKarp::verify`: is needle `id` a prefix of `hay[pos : stop]`? When that range lies inside
+the haystack, the comparison is `verifyGo`. The other branch is the function as it was before
+P18.4a: it runs only for a `stop` past the haystack, which no caller passes, or for a haystack of
+`USize.size` bytes or more, which cannot exist at run time. So the function is equal to its first
+form with no hypothesis (`verify_eq`, `LeangrepProofs`). -/
 def verify (self : RabinKarp) (id : Nat) (hay : @& ByteArray) (pos stop : Nat) : Bool :=
   let pat := self.patterns[id]!
-  pos + pat.size ≤ stop && pat.size.all fun j _ => hay[pos + j]! == pat[j]!
+  if h : pos + pat.size ≤ stop ∧ stop ≤ hay.size ∧ hay.usize.toNat = hay.size then
+    verifyGo pat hay pos.toUSize 0 (by
+      have : pos.toUSize.toNat ≤ pos := by simpa [Nat.toUSize] using Nat.mod_le _ _
+      omega)
+  else pos + pat.size ≤ stop && pat.size.all fun j _ => hay[pos + j]! == pat[j]!
 
 /-- The first needle (in ID order) in `bucket` whose hash is `hash` and that is a prefix of
 `hay[pos : stop]`. -/
@@ -116,15 +155,6 @@ def findAt (self : RabinKarp) (hay : @& ByteArray) (pos stop : Nat) : Option Mat
   let stop := min stop hay.size
   if pos + self.hashLen > stop then none
   else self.findFrom hay stop pos (hashRange hay pos self.hashLen)
-
-/-- `i + 1` does not wrap below a bound (for the termination proofs below). -/
-private theorem toNat_succ_of_lt (i lim : USize) (hi : i < lim) : (i + 1).toNat = i.toNat + 1 := by
-  have hlt := USize.lt_iff_toNat_lt.mp hi
-  have hsz := lim.toNat_lt_size
-  rw [USize.toNat_add]
-  have h1 : (1 : USize).toNat = 1 := by simp
-  rw [h1]
-  exact Nat.mod_eq_of_lt (by have := USize.size_eq_two_pow; omega)
 
 /-- A skip table for a needle set: one byte offset `k` below the hash length, and the needles
 filed by their byte at `k`. A position whose byte at `k` is not in `set` starts no needle. -/
