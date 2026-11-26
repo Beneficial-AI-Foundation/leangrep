@@ -2028,7 +2028,7 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
       tests with empty needles pass; the theorem does not cover it.
     - **The proof is split at a specification of the automaton, and this session proved the upper half.** `Sem` says what the search needs of
       an automaton; `tryFindFwd_spec` (the search of any automaton with `Sem` is `IsLeftmostFirst`) compiled here and is P18.6b as printed.
-      `Sem` for the two automata is five tasks (P18.6c to P18.6g), whose statements are fixed, typechecked and run (891,024 checks), and on
+      `Sem` for the two automata is five tasks (P18.6c to P18.6g), whose statements are fixed, typechecked and run (1,013,436 checks), and on
       top of which the assembled theorems compile; their proofs are not written. That is Phase 13's way of planning a proof (statements, a
       run-first check, the route), not P18.5's (the whole proof printed): the builder's proofs are several sessions of work.
     - **The switches come after the proofs**, so the gates come last. `Choice.find_exact` gains a case with the new constructor, and Phase 13

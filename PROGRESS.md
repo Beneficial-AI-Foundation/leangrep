@@ -17209,8 +17209,8 @@ changed status). No task is `[x]`: nothing was implemented on `main`.
     the proofs that must keep compiling (`LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean`, `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`);
     session 223's draft of "no Rabin-Karp prefilter above 64 needles", whose `rabinKarpNew` P18.6h uses.
   - **Built and measured before writing**, in a detached worktree at `5015320` (`main`, binary `3f87821357aa3cc3`): a probe of the port's
-    strategy for the three word lists; the port of the noncontiguous NFA, the DFA, the search and the searcher (657 lines), the suite
-    `aho-corasick` (395 lines), both switches with their tests, cases and proof repairs; the specification `Sem` and the search theorem
+    strategy for the three word lists; the port of the noncontiguous NFA, the DFA, the search and the searcher (660 lines), the suite
+    `aho-corasick` (407 lines), both switches with their tests, cases and proof repairs; the specification `Sem` and the search theorem
     (443 lines, proved); the statements of the five proof tasks (typechecked, with `sorry`) and the theorems assembled on top of them
     (proved); four profiles; the four commands on the tree after P18.6b and on the tree with both switches; one timing schedule of six batches.
   - **PLAN.md**: P18.6's brief replaced by ten tasks under one introduction (the findings, the step's table, rule 1 in this step, Q-40, what is
@@ -17233,7 +17233,7 @@ changed status). No task is `[x]`: nothing was implemented on `main`.
      start-up of 10,000 words in the first profile (`lean_del_core_other` 56.9%, `lean_copy_expand_array` 28.0% of 945 samples; 190 ms a run,
      33 after). `Nat`'s `<<<` in the DFA builder reached GMP (`__gmpz_add`, `lean_nat_shiftl`); the builder multiplies by the stride now.
   5. With the five modules built and tested but not imported from `Leangrep.lean`, the binary's sha256 is `main`'s.
-  6. The specification holds where it was run: `semantics` of the suite, 1,510 needle sets, 891,024 checks, 0 failures (every field of
+  6. The specification holds where it was run: `semantics` of the suite, 1,510 needle sets, 1,013,436 checks, 0 failures (every field of
      `TransWF`, `TrieWF`, `FailWF`, `NextSpec` and `Sem` on `NFA.trie`, `NFA.unshuffled`, `NFA.new` and the DFA); `againstFindAt`, 168,592
      comparisons of both automata with `RabinKarp.findAt`, 0 mismatches; the crate's 89 leftmost-first tests on each automaton.
   7. The proof: `tryFindFwd_spec` and `tryFindFwd_none_spec` by one induction over the search loop (`findFwdGo_spec`) with four step lemmas
@@ -17473,11 +17473,32 @@ Phase 18 gate reading, decision on medians (A-35) (A = base, B = h+i; integer ns
   their statements, the run-first check and the route. The timing is the plan's estimate, not a gate. The port departs from the Rust
   structure in four ways, and the tasks' headers and A-37 say how (CLAUDE.md rule 5).
 - **Evidence** (`/home/semar/.cache/leangrep-baselines/phase18-p18.6/`, not a dependency): `NOTES.md` (the session's notes); `wt/` was the
-  scratch worktree (removed; its commits are in `plan/*.patch`); `plan/` (`gen.py`, which prints every block from the scratch commits,
-  applies them to `5015320` in memory and compares; the templates `intro.md`, `tasks-ab.md`, `tasks-cg.md`, `tasks-hj.md`, `A37.md`,
+  scratch worktree (removed; its last commit, `7592addc8a2245a7ebb64103b1f55e536fb3ad0c`, is on no branch and is kept as
+  `plan/step.patch`, with `plan/p18.6a.patch`, `p18.6b.patch`, `p18.6h.patch` and `p18.6i.patch` for the tasks); `plan/` (`gen.py`, which
+  prints every block from the scratch commits, applies them to `5015320` in memory and compares; the templates `intro.md`, `tasks-ab.md`, `tasks-cg.md`, `tasks-hj.md`, `A37.md`,
   `Q40.md`, `PR27.md`, `S242.md`; `stmts/` the statements of the proof tasks; `step.patch` the whole step as one patch;
   `repair_prefilter_proofs.py` and `gen_actests.py`, the two scripts that made text the blocks now hold); `proto/probe/` (`Probe.lean` the
   strategies, `SemCheck.lean` and `AcCheck.lean` the first forms of the suite's two property checks); `prof/`; `gate/s2` (the schedule;
   `s1-stopped` and `s2`'s first start are not used); `four/`; `bin/` (`base`, `sw1` = P18.6h, `sw2` = both; `proto*` the earlier builds).
 - Stubs: none. Performance notes: one added ("P18.6 as planned").
-- Next: P18.6a (`[ ]`). DECISIONS.md Q-40 and Q-41 are the questions to answer before P18.6i is taken; nothing waits on them before that.
+- Next: P18.3b by its late path (still `[ ]`, the next task in file order); P18.6a may be taken beside it (PLAN.md P18.6: the step is
+  cut from the committed `main` and shares no port file with P18.3b). DECISIONS.md Q-40 and Q-41 are the questions to answer before
+  P18.6i is taken; nothing waits on them before that.
+
+## Session 242, continued: the four commands on `main` after the plan was committed, and the plan corrected after a review (documents only)
+
+- On `0436f3e` (the plan's first commit; no file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/` or `c/` changed):
+  `lake build` "Build completed successfully (442 jobs)", the binary still
+  `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`; `lake test` 74 summary lines, 732,455 passed, 0 failed, 25,968 skipped;
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- **Corrected in a second commit.** (1) `TransWF` gained six fields that the routes of P18.6d to P18.6f read (`start_edge`, `step_edge`,
+  `dead_matches`, `fail_lt`, `next_lt`, `dense_lt`), so that no later task reopens P18.6c; `semantics` runs them (1,013,436 checks; 891,024
+  in the first commit). (2) `ByteClassSet.byteClasses`, the one loop outside the five new modules that a proof depends on, is shown to be a
+  fold with no port change (`byteClasses_eq_foldl`, printed in P18.6c with its proof). (3) Every core lemma the proof notes name was looked
+  up; one did not exist (`Nat.lt_pow_succ_log_self`; the note names `Nat.lt_log2_self` now). (4) P18.3b is still `[ ]`: the step's
+  introduction, PLAN.md's dependency sentence and "Next" above say so. The entry above reads as corrected.
+- The scratch worktree is removed (`git worktree list` shows the main checkout and the eight worktrees it showed before). The plan's
+  worktree block was dry-run as printed (a scratch path, `--detach`): `lake build` rebuilt nothing (442 jobs), the sha256 was `main`'s,
+  `git status --porcelain` printed nothing.
+- Stubs: none. Performance notes: unchanged.
+- Next: as above.

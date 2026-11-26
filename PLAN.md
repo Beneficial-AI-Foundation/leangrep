@@ -180,8 +180,10 @@ before it. Session 223 (A-32): P18.4 is planned, P18.4a and P18.4b in file order
 on the branch `p18.5`; P18.5a needs only P18.1b (the step is cut from the committed `main` and may
 run beside P18.4c and P18.3b, whose port files it does not touch), P18.5b needs P18.5a done or
 dropped, P18.5c both. Session 242 (A-37): P18.6 is planned, P18.6a to P18.6j in file order on the
-branch `p18.6`; P18.6a needs P18.5c, each of the others the task before it (P18.6i needs P18.6h
-retained, P18.6j every task done or, for P18.6h and P18.6i, dropped).
+branch `p18.6`; P18.6a needs P18.5c (the step is cut from the committed `main` and may run beside
+P18.3b, which is still open and whose port files it does not touch), each of the others the task
+before it (P18.6i needs P18.6h retained, P18.6j every task done or, for P18.6h and P18.6i,
+dropped).
 
 ---
 
@@ -14547,10 +14549,16 @@ task reaches that edit; the edits of one file are numbered and are made in that 
 block was applied by script to the files of `5015320`, in task order, and the result compared
 with the tree the four commands ran on.
 
-**The step is cut from the committed `main`.** No other step of the phase is open. The counts and
-hashes the tasks print are those on the `main` of session 242 (`3f87821357aa3cc3`: 442 jobs;
-732,455 passed, 25,968 skipped; 2,865 differential cases), and each task says what it adds. The
-tables' times are not predictions: the gates decide as written.
+**The step is cut from the committed `main`**, whatever it holds of P18.3b when P18.6a is taken
+(P18.3b is still `[ ]`: its late path, on a branch of its own, and by file order the next task).
+The two share no port file: P18.3b changes `Leangrep/Searcher/Core.lean`, `Tests/SearcherGlue.lean`
+and a new proof module, and of this step's files only `LeangrepProofs.lean`, where each adds
+`import` lines at different places. So the text below applies as it is on either `main`. What
+differs is what a task prints from its own run: the number of jobs, the totals of `lake test`
+and every sha256. Those are given here for the `main` of session 242 (`3f87821357aa3cc3`: 442
+jobs; 732,455 passed, 25,968 skipped; 2,865 differential cases), and each task says what it adds;
+with P18.3b merged first, add its one job and six checks, and read every sha256 from the run.
+The tables' times are not predictions: the gates decide as written.
 
 **What the measurements found.**
 
@@ -14628,7 +14636,7 @@ tables' times are not predictions: the gates decide as written.
    say that the search of any automaton with `Sem` is `IsLeftmostFirst`, the specification of
    `findAt_spec`. What is left to prove is `Sem` for the NFA and for the DFA (P18.6c to P18.6g):
    six lemmas, whose statements are typechecked, compose (the theorems above them compile on top
-   of them), and hold in 891,024 checks on 1,510 random needle sets (`semantics`, suite
+   of them), and hold in 1,013,436 checks on 1,510 random needle sets (`semantics`, suite
    `aho-corasick`), beside 168,592 comparisons of both automata with `RabinKarp.findAt` and the
    89 tests of the crate's leftmost-first collections on each automaton.
 8. **What the two searches cost after the step** (profiles of the prototype, the same loops).
@@ -15802,6 +15810,12 @@ def semanticsOf (pats : Array ByteArray) (bytes : Array UInt8) : Nat × Option S
     bad := note bad (bytes.all fun b => nfa.followTransition uid b != FAIL) s!"{name}: start_loop"
     n := n + 1
     bad := note bad (!twice) s!"{name}: inj"
+    n := n + 3
+    bad := note bad nfa.states[DEAD]!.«matches».isEmpty s!"{name}: dead_matches"
+    bad := note bad ((List.range 256).all fun b =>
+      let t := nfa.followTransition uid b.toUInt8
+      t == uid || (t != FAIL && t != DEAD)) s!"{name}: start_edge"
+    bad := note bad (nfa.dense.all (· < nfa.states.size)) s!"{name}: dense_lt"
     -- a state's transitions are sorted, `followTransition` is the lookup in them, and two bytes
     -- of one class go to the same state (the first byte of a class stands for it)
     for s in [0:nfa.states.size] do
@@ -15828,10 +15842,16 @@ def semanticsOf (pats : Array ByteArray) (bytes : Array UInt8) : Nat × Option S
       let ms := nfa.states[s]!.«matches».toList
       n := n + 1
       bad := note bad (ms.zip (ms.drop 1) |>.all fun (a, b) => a < b) s!"{name}: sorted (state {s})"
+      n := n + 1
+      bad := note bad (nfa.states[s]!.fail < nfa.states.size &&
+        nfa.states[s]!.sparse.all (·.next < nfa.states.size)) s!"{name}: fail_lt, next_lt (state {s})"
       let some u := lab[s]! | continue
       let hi := u.size
-      n := n + 1
+      n := n + 2
       bad := note bad (inT pats u 0 hi) s!"{name}: inT (state {s})"
+      bad := note bad (hi == 0 || (List.range 256).all fun b =>
+        let t := nfa.followTransition s b.toUInt8
+        t == FAIL || (t != DEAD && t != uid)) s!"{name}: step_edge (state {s})"
       if name == "trie" then
         n := n + 2
         let own := (List.range pats.size).filter fun i =>
@@ -15953,7 +15973,7 @@ by
 - Step 4. `cd ../leangrep-p18.6 && lake test -- aho-corasick` prints, in session 242,
   ```
     aho-corasick/against-findAt: 168592 comparisons, 0 mismatches
-    aho-corasick/semantics: 1510 needle sets, 891024 checks
+    aho-corasick/semantics: 1510 needle sets, 1013436 checks
   aho-corasick: 180 passed, 0 failed, 0 skipped
   ```
   The 180 checks are the 89 tests of the crate's five collections on each of the two automata, and
@@ -16483,14 +16503,16 @@ all of them, and none has a schedule. Their order is file order; each needs the 
 `TransWF`, `TrieWF`, `FailSpec`, `NextSpec`, `FailWF`, `DFA.Lab`). Each statement below was
 typechecked in session 242 against the port of P18.6a, with `sorry` where a task's proof goes, and
 every field of the structures is run by `semantics` of the suite `aho-corasick` on `NFA.trie`,
-`NFA.unshuffled`, `NFA.new` and the DFA of 1,510 needle sets (891,024 checks, 0 failures). The
+`NFA.unshuffled`, `NFA.new` and the DFA of 1,510 needle sets (1,013,436 checks, 0 failures). The
 proofs printed with a statement (`nextState_spec`, `lab_ne_dead`, `first_match`, `sem_of_failWF`,
 `new_maxSpecialId`, `new_sem`, and the three theorems of P18.6g's second file) compiled as printed
 on top of those `sorry`s: they show that the pieces fit, so that a task's work is its own lemma
 and nothing above it. Helper lemmas are free. If a proof needs a fact about the automaton that no
 structure has, add a field to `TransWF`, `TrieWF` or `FailWF` and prove it where the structure is
 established: that is a helper, not a redesign, as long as no printed theorem changes and no field
-is removed. If a printed statement is false, stop (Phase 13 rule 2).
+is removed. (The printed fields are the ones this plan's routes use; session 242 added
+`start_edge`, `step_edge`, `dead_matches`, `fail_lt`, `next_lt` and `dense_lt` after writing the
+routes of P18.6d to P18.6f, so that those tasks do not have to reopen P18.6c.) If a printed statement is false, stop (Phase 13 rule 2).
 
 **Rule 7 applies to each of them.** P18.6c and P18.6e are the long ones. A session that cannot
 finish one commits the lemmas it proved (no `sorry`: a theorem that is not proved is not in the
@@ -16580,8 +16602,12 @@ Proofs about `Leangrep/AhoCorasick/Nfa/Noncontiguous.lean` (PLAN.md P18.6c to P1
 * `NFA.Edge`, `NFA.Lab`: a state is labelled by the bytes that lead to it from the unanchored start
   state along the transitions of the trie.
 * `TransWF`: what every stage of `NFA.new` keeps. The labelled states are the prefixes of the live
-  needles, each once; a state's transitions are sorted and its dense row, when it has one, agrees
-  with them; two bytes of one byte class have the same transition everywhere.
+  needles, each once; a byte leads from a labelled state to a state of the trie or nowhere (from the
+  start state: or back to it); a state's transitions are sorted and its dense row, when it has one,
+  agrees with them; two bytes of one byte class have the same transition everywhere; every ID a
+  state holds is a state.
+* `byteClasses_eq_foldl`: regex-automata's `ByteClassSet.byteClasses`, which numbers the classes, is a
+  fold over the 256 bytes (its `for` loop, unfolded).
 * `TrieWF`, `trie_wf` (P18.6c): `NFA.trie` has `TransWF`; a state's matches are the live needles
   that are its label, in order; every state but the start state fails to the start state.
 -/
@@ -16606,7 +16632,15 @@ inductive NFA.Lab (nfa : NFA) : Nat → ByteArray → Nat → Nat → Prop where
 structure TransWF (nfa : NFA) (pats : Array ByteArray) : Prop where
   start_ne : nfa.special.startUnanchoredId ≠ DEAD ∧ nfa.special.startUnanchoredId ≠ FAIL
   dead_loop : ∀ b, nfa.followTransition DEAD b = DEAD
+  /-- The dead state has no match (so a state that fails to it copies none). -/
+  dead_matches : nfa.states[DEAD]!.«matches» = #[]
   start_loop : ∀ b, nfa.followTransition nfa.special.startUnanchoredId b ≠ FAIL
+  /-- From the start state a byte leads to a state of the trie, or back to the start state. -/
+  start_edge : ∀ b, nfa.followTransition nfa.special.startUnanchoredId b = nfa.special.startUnanchoredId ∨
+    nfa.Edge nfa.special.startUnanchoredId b (nfa.followTransition nfa.special.startUnanchoredId b)
+  /-- From any other labelled state a byte leads to a state of the trie, or nowhere. -/
+  step_edge : ∀ s buf lo hi, nfa.Lab s buf lo hi → lo < hi → ∀ b,
+    nfa.followTransition s b = FAIL ∨ nfa.Edge s b (nfa.followTransition s b)
   /-- A labelled state is a state, and its label is in the trie. -/
   lab_lt : ∀ s buf lo hi, nfa.Lab s buf lo hi → s < nfa.states.size
   inT : ∀ s buf lo hi, nfa.Lab s buf lo hi → InT pats buf lo hi
@@ -16623,6 +16657,11 @@ structure TransWF (nfa : NFA) (pats : Array ByteArray) : Prop where
   /-- Two bytes of one class go to the same state from every state. -/
   class_eq : ∀ (s : Nat) (b b' : UInt8), nfa.byteClasses.get b = nfa.byteClasses.get b' →
     nfa.followTransition s b = nfa.followTransition s b'
+  /-- Every state ID a state holds is a state: its failure state, its transitions' targets, and the
+  entries of the dense rows. -/
+  fail_lt : ∀ s, s < nfa.states.size → nfa.states[s]!.fail < nfa.states.size
+  next_lt : ∀ s t, s < nfa.states.size → t ∈ nfa.states[s]!.sparse.toList → t.next < nfa.states.size
+  dense_lt : ∀ i, i < nfa.dense.size → nfa.dense[i]! < nfa.states.size
   lens : ∀ i, i < pats.size → nfa.patternLens[i]! = pats[i]!.size
   maxLen : ∀ i, i < pats.size → pats[i]!.size ≤ nfa.maxPatternLen
 
@@ -16637,6 +16676,37 @@ structure TrieWF (nfa : NFA) (pats : Array ByteArray) : Prop where
   /-- No failure transition is computed yet: every state but the start state fails to it. -/
   fail_start : ∀ s buf lo hi, nfa.Lab s buf lo hi → lo < hi →
     nfa.states[s]!.fail = nfa.special.startUnanchoredId
+
+/-- A `forIn` in `Id` whose body always yields is a fold (the body may branch before it yields). -/
+theorem forIn_yield_eq_foldl {α β : Type} (l : List α) (f : β → α → β) (init : β)
+    (body : α → β → Id (ForInStep β)) (h : ∀ a b, body a b = pure (ForInStep.yield (f b a))) :
+    forIn (m := Id) l init body = pure (l.foldl f init) := by
+  induction l generalizing init with
+  | nil => rfl
+  | cons a l ih => simp [h, ih]
+
+/-- `ByteClassSet.byteClasses` as a fold over the 256 bytes: the classes so far, and the class of the
+next byte, which is one more after each member of the set but 255. -/
+theorem byteClasses_eq_foldl (s : RegexAutomata.Util.Alphabet.ByteClassSet) :
+    s.byteClasses = ((List.range' 0 256).foldl
+      (fun (acc : RegexAutomata.Util.Alphabet.ByteClasses × UInt8) b =>
+        (acc.1.set b.toUInt8 acc.2,
+          if (decide (b < 255) && s.set.contains b.toUInt8) = true then acc.2 + 1 else acc.2))
+      (RegexAutomata.Util.Alphabet.ByteClasses.empty, 0)).1 := by
+  simp only [RegexAutomata.Util.Alphabet.ByteClassSet.byteClasses,
+    Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, bind_pure_comp]
+  have key := forIn_yield_eq_foldl (List.range' 0 ((256 - 0 + 1 - 1) / 1))
+    (fun (acc : RegexAutomata.Util.Alphabet.ByteClasses × UInt8) b =>
+      (acc.1.set b.toUInt8 acc.2,
+        if (decide (b < 255) && s.set.contains b.toUInt8) = true then acc.2 + 1 else acc.2))
+    (RegexAutomata.Util.Alphabet.ByteClasses.empty, 0)
+    (fun b __s =>
+      if (decide (b < 255) && s.set.contains b.toUInt8) = true then
+        pure (ForInStep.yield (__s.fst.set b.toUInt8 __s.snd, __s.snd + 1))
+      else pure (ForInStep.yield (__s.fst.set b.toUInt8 __s.snd, __s.snd)))
+    (by intro a b; split <;> rfl)
+  simp only [key]
+  rfl
 
 /-- P18.6c: the trie of the needles. -/
 theorem trie_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
@@ -16669,18 +16739,25 @@ theorem trie_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
   3. *Byte classes.* `ByteClassSet.byteClasses` numbers the classes by counting the set's members
      below each byte, and `setRange b b` puts `b - 1` and `b` in the set, so a byte of a needle is
      alone in its class: `classes.get b = classes.get b'` and `b ≠ b'` give that neither is a byte
-     `buildTrieGo` consumed. (`byteClasses` is a `for` over `[0:256]` that updates two variables:
-     a fold of a pair. `LeangrepProofs/RegexAutomata/Util/Alphabet.lean` has `ByteSet.add` and
-     `contains` as bit operations.) Then `class_eq` for the sparse lookup: a state from ID 4 on has
+     `buildTrieGo` consumed. `byteClasses` is regex-automata's, a `for` over `[0:256]` that updates
+     two variables; `byteClasses_eq_foldl`, printed above with its proof, is that loop as a fold of
+     a pair, so no port module changes for it (it compiled as printed). Induct on the fold for
+     "the class of `b` is the number of members of the set below `b`";
+     `LeangrepProofs/RegexAutomata/Util/Alphabet.lean` has `ByteSet.add` and `contains` as bit
+     operations (P18.5b). Then `class_eq` for the sparse lookup: a state from ID 4 on has
      transitions only on needle bytes; the dead state and the two start states have all 256, equal
      on the bytes that are not needle bytes.
   4. *The last three functions.* `setAnchoredStartState` changes state 3 only, which no label
      reaches. `addUnanchoredStartStateLoop` turns the start state's `FAIL`s into itself: `Edge`
-     excludes the start state as a target, so `Lab` is unchanged, and `start_loop` holds.
+     excludes the start state as a target, so `Lab` is unchanged, and `start_loop` and `start_edge`
+     hold (`step_edge` is point 2's invariant: a state from ID 4 on has entries only for its
+     children).
      `densify` adds a row for the states with `depth < 3` and fills it from the sorted list:
      with `class_eq` for the sparse lookup, the row's entry for `classes.get b` is the lookup of
      `b`, which is `follow_sparse`. `inT` and `complete` for the whole needle set are the
-     invariant of point 2 at `n = pats.size`.
+     invariant of point 2 at `n = pats.size`. `fail_lt`, `next_lt` and `dense_lt`: every ID written
+     is 0, 1, a start state, or `states.size` at the time `allocState` returned it; `dead_matches`:
+     only `addMatch prev pid` writes a match, and `prev` is a labelled state.
 - Done when: `trie_wf` is proved as printed, with its guard (three axioms at most) directly below
   it; `TransWF` and `TrieWF` have at least the printed fields; `lake build` and `scripts/lint.sh`
   pass; the binary's sha256 is the base's. PLAN.md "The library" gains the line
@@ -16743,11 +16820,8 @@ theorem nextState_spec (nfa : NFA) (pats : Array ByteArray) (wf : FailWF nfa pat
   `nextStateGo` with any fuel `f` such that `hi - lo < f` (the label of a labelled state is a prefix
   of a needle, so `hi - lo ≤ nfa.maxPatternLen`: `tw.inT` and `tw.maxLen`). One step, three cases
   ("The mathematics" above): a trie edge on the byte (`k = lo`, `Lab.step`); no edge at the start
-  state (`tw.start_loop` says the lookup is not `FAIL`, it is not an edge, so it is the dead state
-  or the start state; `Edge`'s other two conjuncts and `tw.dead_loop` rule the first out: add to
-  `TransWF` the field that says the start state's transitions lead to trie states or to itself if
-  you need it stated, and prove it in P18.6c); no edge elsewhere (the lookup is `FAIL`, because a
-  state from ID 4 on leads only to trie states: again a field of `TransWF` if needed), then
+  state (`tw.start_edge`: the lookup is the start state itself, the state of the empty suffix,
+  `k = hi + 1`); no edge elsewhere (`tw.step_edge`: the lookup is `FAIL`), then
   `hfail` gives the failure state, the induction hypothesis applies to its shorter label with
   fuel `f - 1`, and `tw.complete` with `tw.inj` identify "the state of the suffix". When the
   failure state is the dead state, `tw.dead_loop` ends the recursion with `DEAD`.
@@ -16771,7 +16845,10 @@ theorem unshuffled_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
   needle is empty (`TrieWF.own` at the empty label). `fillFailureTransitions` writes only `fail`
   and `«matches»` (`setFail`, `copyMatches`): no transition changes, so `followTransition`, `Lab`
   and all of `TransWF` carry over from `trie_wf` (prove once that `setFail` and `copyMatches`
-  keep `sparse`, `dense`, `byteClasses`, `special` and the array's size).
+  keep `sparse`, `dense`, `byteClasses`, `special` and the array's size; `fail_lt` needs that the
+  failure state written is a state, which is `nextState_spec_of`'s conclusion with `lab_lt`, or
+  the dead state; `dead_matches` holds because no child is the dead state, and it is what makes
+  `copyMatches` from a dead failure state copy nothing).
   - The first fold visits the start state's 256 transitions. A target that is not the start state
     is a child, the state of a one-byte label: it joins the first level, and fails to the dead
     state if it has own matches, and else to the start state, as `allocState` left it. Both are
@@ -16938,7 +17015,8 @@ end Leangrep.AhoCorasick.Nfa.Noncontiguous
   - The swaps: `Remapper.map` after the swaps is the list of old IDs by new position, a
     permutation of `0 .. n-1` (a swap of two positions keeps that); `Remapper.remap`'s fold makes
     its inverse (`inv[map[i]] = i`), which is `π`. Indices 0 and 1 are never swapped (the fold
-    starts at 4, and the two last swaps are with 2 and 3).
+    starts at 4, and the two last swaps are with 2 and 3). Every ID the states hold is below
+    `n` (`fail_lt`, `next_lt`, `dense_lt` of the input), so `inv[sid]!` is `π sid` at each of them.
   - The order: the fold moves each match state from ID 4 on to `nextAvail` and counts; after it
     the positions 4 to `nextAvail - 1` hold exactly the states with matches. The swap of 3 with
     `nextAvail - 1` and of 2 with `nextAvail - 2` puts the two start states last and two match
@@ -17085,9 +17163,9 @@ end Leangrep.AhoCorasick
      other.
   3. *Every byte.* `N.nextState false s b = N.nextState false s r` for `r` the first byte of the
      class of `b`: `class_eq` for `followTransition` at each state of the failure chain.
-  4. *The rows do not overlap*: `alphabetLen ≤ st` (`stride2` is the least `k` with
-     `alphabetLen ≤ 2^k`; `Nat.log2` has `Nat.lt_log2_self`-style lemmas in core, or prove
-     `n ≤ 2 ^ (Nat.log2 (n - 1) + 1)` by `Nat.lt_pow_succ_log_self`), so the write at
+  4. *The rows do not overlap*: `alphabetLen ≤ st` (`stride2` is `Nat.log2 (n - 1) + 1` for
+     `n = alphabetLen > 1`, and core's `Nat.lt_log2_self` is `n < 2 ^ (n.log2 + 1)`, at `n - 1`;
+     `1 <<< k` is `2 ^ k` by `Nat.one_shiftLeft`), so the write at
      `s * st + c` with `c < alphabetLen` is read back by `DFA.nextState (s * st) b`.
   5. *`Sem`.* `Lab` is `DFA.Lab N`. `start`: the start ID is the NFA's times `st`. `alive` and
      `special`: `s0 * st = 0` only for `s0 = 0`, and `s0 * st ≤ m * st` exactly when `s0 ≤ m`
