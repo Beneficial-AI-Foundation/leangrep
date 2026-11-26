@@ -14485,7 +14485,7 @@ no retained task to "not merged".
   line `LeangrepProofs/RegexAutomata/Util/Alphabet.lean   P18.5b` after the line of
   `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`.
 
-### P18.5c `[ ]` The step's table, and the merge (rules 5 and 6)
+### P18.5c `[x]` The step's table, and the merge (rules 5 and 6)
 - Depends on: P18.5a and P18.5b, each `[x]` or dropped by rule 4 (in the worktree's PLAN.md).
 - Step 1. If `main` has moved since the step was cut (`git log --oneline -1 main` in the main
   checkout is not the commit `.lake/p18.5/base` was built from) and its binary has changed
