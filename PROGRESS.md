@@ -17552,3 +17552,28 @@ edits. `Leangrep.lean` is not edited: nothing outside the suite imports the five
   PLAN.md P18.6a `[x]`.
 - Stubs: none. Performance notes: unchanged.
 - Next: P18.6b.
+
+## Session 245: 2026-11-26: P18.6b: the specification of a leftmost-first automaton (`Sem`) and the search proved from it
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `0805c7bb380d950ed06da4fe754e08344414b590` (P18.6a).
+New file `LeangrepProofs/AhoCorasick/Automaton.lean`, cut out of PLAN.md's block by script (`diff` of the file with the block prints nothing);
+`LeangrepProofs.lean` has the one import line. Nothing under `Leangrep/` or `Tests/` changed.
+
+- Run first: before the proof file existed, `ls LeangrepProofs/AhoCorasick/Automaton.lean` failed (exit 2) and `lake test -- aho-corasick`
+  printed `168592 comparisons, 0 mismatches`, `1510 needle sets, 1013436 checks`, `aho-corasick: 180 passed, 0 failed, 0 skipped`.
+- `lake build`: "Build completed successfully (455 jobs)", one more than after P18.6a; the only warning is the old `hj` of
+  `Packed/RabinKarp.lean:231`, replayed. The proof file compiled as printed.
+- Proved: `tryFindFwd_spec` and `tryFindFwd_none_spec` (and, for them, `findFwdGo_spec`, `tryFindFwd_matInv`, `matInv_dead`, `matInv_match`,
+  `matInv_notMatch`, `inv_alive`, `no_longer_occurrence`, `live_witness`, `inT_of_occurs`, `InT.shorten`, `Occurs.mono`). Each of the two has its
+  guard directly below it, and Lean prints nothing for it, so each holds as printed:
+  `/-- info: 'Leangrep.AhoCorasick.tryFindFwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/` and the same for
+  `tryFindFwd_none_spec`.
+- The four commands, after the last edit: `lake build` 455 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped;
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`
+  twice. Nothing was timed.
+- Evidence: `.lake/p18.6/b/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`).
+- Records: PLAN.md (P18.6b `[x]`; Phase 13 "The library" gains the line for `Automaton.lean`). PORT_MAP.md is not changed: the task lists
+  no change to it (the proofs of the automata are recorded by P18.6g).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6c.

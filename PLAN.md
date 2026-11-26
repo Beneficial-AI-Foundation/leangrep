@@ -4939,6 +4939,7 @@ In a block, `:= by sorry` stands for the proof the task is to write; a block tha
 ```
 LeangrepProofs.lean                               root: imports every module below (as Leangrep.lean does)
 LeangrepProofs/Basic.lean                         helpers shared by the proofs (P13.2)
+LeangrepProofs/AhoCorasick/Automaton.lean         P18.6b
 LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7, P18.4a
 LeangrepProofs/Memchr.lean                        P13.9, P13.12, P13.28, P13.29
 LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
@@ -15979,7 +15980,7 @@ by
   line for `aho-corasick`, with the three checks in the words of the suite's header. PROGRESS.md
   has the entry, with the suite's three lines and the two sha256.
 
-### P18.6b `[ ]` The specification of a leftmost-first automaton, and the search proved from it: `Sem`, `tryFindFwd_spec` (as printed)
+### P18.6b `[x]` The specification of a leftmost-first automaton, and the search proved from it: `Sem`, `tryFindFwd_spec` (as printed)
 - Depends on: P18.6a.
 - Files: `LeangrepProofs/AhoCorasick/Automaton.lean` (new), `LeangrepProofs.lean`.
 - This is the theorem of the step, with the automaton abstracted away. `Sem aut pats Lab` says

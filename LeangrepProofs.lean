@@ -1,4 +1,5 @@
 import LeangrepProofs.Basic
+import LeangrepProofs.AhoCorasick.Automaton
 import LeangrepProofs.AhoCorasick.Packed.RabinKarp
 import LeangrepProofs.BitMask
 import LeangrepProofs.Core.Search
