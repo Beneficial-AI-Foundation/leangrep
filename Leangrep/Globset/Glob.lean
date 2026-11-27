@@ -79,10 +79,10 @@ def charToEscapedLiteral (c : Char) : String :=
 namespace Tokens
 
 /-- `tokens_to_regex`: append the regex for `tokens` to `re`. -/
-partial def tokensToRegex (options : GlobOptions) (tokens : Array Token) (re : String) :
+def tokensToRegex (options : GlobOptions) (tokens : Array Token) (re : String) :
     String :=
   tokens.foldl (init := re) fun re tok =>
-    match tok with
+    match _h : tok with
     | .literal c => re ++ charToEscapedLiteral c
     | .any => re ++ (if options.literalSeparator then "[^/]" else ".")
     | .zeroOrMore => re ++ (if options.literalSeparator then "[^/]*" else ".*")
@@ -102,6 +102,13 @@ partial def tokensToRegex (options : GlobOptions) (tokens : Array Token) (re : S
         if !altre.isEmpty || options.emptyAlternates then some altre else none
       -- An empty set of parts would give the invalid regex `()`.
       if parts.isEmpty then re else re ++ "(?:" ++ "|".intercalate parts.toList ++ ")"
+termination_by sizeOf tokens
+decreasing_by
+  have h1 := Array.sizeOf_lt_of_mem ‹tok ∈ tokens›
+  have h2 := Array.sizeOf_lt_of_mem ‹pat ∈ patterns›
+  rw [_h] at h1
+  simp at h1
+  omega
 
 /-- `to_regex_with`: a regex with the matching semantics of the glob and options. -/
 def toRegexWith (tokens : Array Token) (options : GlobOptions) : String :=
@@ -264,18 +271,21 @@ def parseClass : M Unit := do
   if inRange then ranges := ranges.push ('-', '-')
   pushToken (.class negated ranges)
 
-partial def parse : M Unit := do
-  let some c ← bump | return
-  match c with
-  | '?' => pushToken .any
-  | '*' => parseStar
-  | '[' => if (← get).foundUnclosedClass then pushToken (.literal '[') else parseClass
-  | '{' => pushAlternate
-  | '}' => popAlternate
-  | ',' => parseComma
-  | '\\' => parseBackslash
-  | c => pushToken (.literal c)
-  parse
+/-- `parse`: Rust's `while let Some(c) = p.bump()` loop, as a `repeat` (it unfolds with
+`Lean.Loop.forIn_eq_of_monadTail`; a recursion could not be measured, since the position is in
+the state). -/
+def parse : M Unit := do
+  repeat
+    let some c ← bump | return
+    match c with
+    | '?' => pushToken .any
+    | '*' => parseStar
+    | '[' => if (← get).foundUnclosedClass then pushToken (.literal '[') else parseClass
+    | '{' => pushAlternate
+    | '}' => popAlternate
+    | ',' => parseComma
+    | '\\' => parseBackslash
+    | c => pushToken (.literal c)
 
 end Parser
 

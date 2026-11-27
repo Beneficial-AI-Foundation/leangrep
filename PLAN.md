@@ -19601,7 +19601,7 @@ index f474c35..056677c 100644
 **Done when:** the list has `34` lines; no `partial def` in the five files; the four commands
 give the recorded counts, and `lint: ok`; the timing reading as P19.4.
 
-### P19.8 `[ ]` Arguments and globs: lexopt, the flag parser, glob translation and parsing
+### P19.8 `[x]` Arguments and globs: lexopt, the flag parser, glob translation and parsing
 
 **Files:** `Leangrep/Lexopt.lean`, `Leangrep/Core/Flags/Parse.lean`, `Leangrep/Globset/Glob.lean`.
 

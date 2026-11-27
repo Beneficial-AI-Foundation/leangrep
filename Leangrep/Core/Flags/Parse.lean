@@ -23,6 +23,9 @@ Deliberate differences from the Rust:
   compared on them in `Nat` (see `similarEnough`).
 - `set_log_levels` sets the level of `Core/Logger.lean`, the port's `log::set_max_level`. The
   `log::debug!` lines are `Logger.debug` calls with Rust's target, file and line.
+- `Parser.parse`'s loop takes fuel, one more than the arguments' characters and arguments
+  (PLAN.md P19.8): each round uses up at least one, so it never runs out; it only makes the
+  recursion total.
 -/
 namespace Leangrep.Core.Flags
 
@@ -160,25 +163,30 @@ def findLong (self : Parser) (name : String) : FlagLookup :=
   | none => .unrecognizedLong name
 
 /-- `Parser::parse`: lex the arguments and apply each flag's `update` in order. -/
-partial def parse (self : Parser) (rawargs : List String) (args : LowArgs) :
+def parse (self : Parser) (rawargs : List String) (args : LowArgs) :
     Except String LowArgs :=
-  go (Lexopt.Parser.fromArgs rawargs) args
+  -- ponytail: fuel in place of a measure on the lexer's state. Each round takes at least one
+  -- character, or the `--` or the end, of `rawargs` (Lexopt's `next` and `value` only move
+  -- forward), so this many rounds always suffice; the upgrade is a weight on
+  -- `Lexopt.Parser` proved to fall with each `next` that gives an argument.
+  go (rawargs.foldl (fun n a => n + a.length + 1) 1) (Lexopt.Parser.fromArgs rawargs) args
 where
-  go (p : Lexopt.Parser) (args : LowArgs) : Except String LowArgs := do
+  go (fuel : Nat) (p : Lexopt.Parser) (args : LowArgs) : Except String LowArgs := do
+    let fuel + 1 := fuel | throw "invalid CLI arguments: too many rounds" -- never: see `parse`
     let (next, p) := p.next
     let arg ← match next with
       | .ok a => pure a
       | .error e => throw s!"invalid CLI arguments: {e}"
     let some arg := arg | return args
     let lookup ← match arg with
-      | .value value => return ← go p { args with positional := args.positional.push value }
+      | .value value => return ← go fuel p { args with positional := args.positional.push value }
       -- Special case -h/--help and -V/--version: what they print depends on which name
       -- was given.
-      | .short 'h' => return ← go p { args with special := some .helpShort }
-      | .short 'V' => return ← go p { args with special := some .versionShort }
+      | .short 'h' => return ← go fuel p { args with special := some .helpShort }
+      | .short 'V' => return ← go fuel p { args with special := some .versionShort }
       | .short ch => pure (self.findShort ch)
-      | .long "help" => return ← go p { args with special := some .helpLong }
-      | .long "version" => return ← go p { args with special := some .versionLong }
+      | .long "help" => return ← go fuel p { args with special := some .helpLong }
+      | .long "version" => return ← go fuel p { args with special := some .versionLong }
       | .long name => pure (self.findLong name)
     let mat ← match lookup with
       | .match mat => pure mat
@@ -198,7 +206,7 @@ where
         | (.error e, _) => throw s!"missing value for flag {mat}: {e}"
     match mat.flag.update value args with
     | .ok args =>
-      go p (if mat.flag.supported then args
+      go fuel p (if mat.flag.supported then args
             else { args with unsupported := args.unsupported.push mat.toString })
     | .error e => throw s!"error parsing flag {mat}: {e}"
 

@@ -18552,3 +18552,15 @@ Started from `757c97a9c620072060daa33fa4d9c9cad23e436a` (`main`). Patch `.lake/p
 - Evidence: `.lake/p19/P19.7/` and `.lake/p19/P19.7-confirm/` (`a-build.txt`, `A`, `B`, `four-*`, `done-when.txt`, `identity.txt`, `checks.txt`, `pair1.*`, `pair2.*`, `pooled.*`, `pooled2.*`, `ask.txt`, `status-after-commit.txt`, `report.md`). The collaborator's uncommitted edit of `Leangrep/AhoCorasick/Packed/RabinKarp.lean` was present and not committed; `bench.txt` and `bench-ctl.txt` left alone.
 - Stubs: none added or removed. Performance notes: none.
 - Next: P19.8.
+
+## Session 265: 2026-11-27: P19.8: Arguments and globs: lexopt, the flag parser, glob translation and parsing
+
+Started from `45fdaff12370067df3d17cfec3901703bd7da888` (`main`). Patch `.lake/p19/P19.8.patch` extracted from PLAN.md with the printed `awk`; sha256 `9531477d3797129d2e310e0889417e319a986033bcd9ced4e82654dd3e53fe86` (the coordinator's hash); `git apply --check` exit 0; applied. Binary A built on the clean tree before the patch (`.lake/p19/gate.sh` already existed; its sha256 is `b19c9d94a6e2d32e4666d514047201446158da7e20248f1b0af1a0c2c23924cb`).
+
+- **Made total (5):** `Lexopt.Parser.next` (with its `fromSource`), `Lexopt.ValuesIter.collect` (its `go`), `Core.Flags.Parser.parse` (its `go`, by fuel, with a `ponytail:` comment), `Globset.Tokens.tokensToRegex`, `Globset.Parser.parse` (a `repeat` loop; its termination is not proved, Q-43). Eight lines added to `LeangrepProofs/Totality.lean`; five lines removed from `scripts/partial-allowed.txt`.
+- **Counts (rule 3), before (P19.7's entry) and after (patch, `four-*`), all equal:** `lake build` 460 jobs; `lake test` 75 summary lines, 732,873 passed, 0 failed, 25,968 skipped, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. All four exit statuses 0.
+- **Done-when:** `/usr/bin/grep -vcE '^\s*(#|$)' scripts/partial-allowed.txt` prints `29`; `/usr/bin/grep -n 'partial def'` on `Leangrep/Lexopt.lean`, `Leangrep/Core/Flags/Parse.lean` and `Leangrep/Globset/Glob.lean` prints nothing (exit 1).
+- **Timing (A, B, B, A in `.lake/p19/P19.8`):** A `d8028a5fce6e48b8553915f66a043360bb19554b171663d7a2866f41f43bcd91` (before the patch), B `e9260124ea130f3d520353b0c5c42f46e6927b2b63e85063058fb594314ab9c2` (after). Start loads 1.75, 1.72, 1.65, 1.76. Mechanically valid (`checks.txt`: all exits 0, all `.err` empty, headers carry A's and B's hashes, corpus lines as expected). `pooled.hist.txt`: `ELIGIBLE REGRESSIONS: none.`; geometric means after ÷ before 1.000 (54 cases), 1.001 (first 47). `pooled.ctl.txt`: `ELIGIBLE REGRESSIONS: none.`; geometric mean 1.002 (3 cases). Pairs (for the record): pair1 hist 0.989, ctl 1.011; pair2 hist 1.011, ctl 0.993.
+- Evidence: `.lake/p19/P19.8/` (`a-build.txt`, `A`, `B`, `four-*`, `done-when.txt`, `identity.txt`, `checks.txt`, `pair1.*`, `pair2.*`, `pooled.*`, `status-after-commit.txt`, `report.md`). The collaborator's uncommitted edit of `Leangrep/AhoCorasick/Packed/RabinKarp.lean` was present and not committed; `bench.txt` and `bench-ctl.txt` left alone.
+- Stubs: none added or removed. Performance notes: none.
+- Next: P19.9.

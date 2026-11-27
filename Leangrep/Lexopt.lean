@@ -112,7 +112,7 @@ def setLong (p : Parser) (option : String) : Arg × Parser :=
   (.long (String.ofList (option.toList.drop 2)), { p with lastOption := .long option })
 
 /-- `next`: the next option or positional argument, `none` at the end. -/
-partial def next (p : Parser) : Except Error (Option Arg) × Parser :=
+def next (p : Parser) : Except Error (Option Arg) × Parser :=
   match p.state with
   | .pendingValue value =>
     -- Last time we got `--long=value`, and `value` hasn't been used.
@@ -136,9 +136,10 @@ partial def next (p : Parser) : Except Error (Option Arg) × Parser :=
     | [] => (.ok none, p)
     | a :: rest => (.ok (some (.value a)), { p with source := rest })
   | .none => fromSource p
+termination_by (p.source.length, 1)
 where
   fromSource (p : Parser) : Except Error (Option Arg) × Parser :=
-    match p.source with
+    match h : p.source with
     | [] => (.ok none, p)
     | arg :: rest =>
       let p := { p with source := rest }
@@ -156,6 +157,8 @@ where
       else if arg.length > 1 && arg.startsWith "-" then
         next { p with state := .shorts arg.toList.toArray 1 }
       else (.ok (some (.value arg)), p)
+  termination_by (p.source.length, 0)
+  decreasing_by all_goals (simp only [h, List.length_cons]; apply Prod.Lex.left; omega)
 
 /-- `value`: the option's value, attached or the next argument, whatever it looks like. -/
 def value (p : Parser) : Except Error String × Parser :=
@@ -215,14 +218,77 @@ def ValuesIter.next (it : ValuesIter) (p : Parser) : Option String × ValuesIter
       let (v, p) := p.nextIfNormal
       (v, { it with tookFirst := true }, p)
 
+/-- What `ValuesIter.next` uses up: the arguments left, and the first value while it is not
+taken. Each value it gives makes this smaller (`ValuesIter.next_weight_lt`), which is why
+`collect` ends. -/
+private def ValuesIter.weight (it : ValuesIter) (p : Parser) : Nat :=
+  p.source.length + (if it.tookFirst then 0 else 1)
+
+private theorem Parser.nextIfNormal_some {p p' : Parser} {v : String}
+    (h : p.nextIfNormal = (some v, p')) : p'.source.length < p.source.length := by
+  unfold Parser.nextIfNormal at h
+  split at h
+  · rename_i w rest hs
+    split at h
+    · simp only [Prod.mk.injEq] at h; obtain ⟨_, rfl⟩ := h; simp [hs]
+    · simp at h
+  · simp at h
+
+private theorem Parser.rawOptionalValue_source (p : Parser) :
+    (p.rawOptionalValue).2.source = p.source := by
+  unfold Parser.rawOptionalValue
+  split
+  · rfl
+  · split <;> rfl
+  · rfl
+  · rfl
+
+private theorem ValuesIter.next_weight_lt {it it' : ValuesIter} {p p' : Parser} {v : String}
+    (h : it.next p = (some v, it', p')) : it'.weight p' < it.weight p := by
+  unfold ValuesIter.next at h
+  unfold ValuesIter.weight
+  split at h
+  · simp at h
+  · split at h
+    · rename_i htook
+      generalize hn : p.nextIfNormal = r at h
+      obtain ⟨w, q⟩ := r
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl, rfl⟩ := h
+      have := Parser.nextIfNormal_some hn
+      simp [htook]; omega
+    · rename_i htook
+      have hs := Parser.rawOptionalValue_source p
+      generalize hr : p.rawOptionalValue = r at h hs
+      obtain ⟨o, q⟩ := r
+      cases o with
+      | some vh =>
+        obtain ⟨w, e⟩ := vh
+        simp only [Prod.mk.injEq] at h
+        obtain ⟨-, rfl, rfl⟩ := h
+        simp only at hs
+        simp [htook, hs]
+      | none =>
+        simp only at h
+        generalize hn : q.nextIfNormal = r at h
+        obtain ⟨w, q'⟩ := r
+        simp only [Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl, rfl⟩ := h
+        have := Parser.nextIfNormal_some hn
+        simp only at hs
+        rw [hs] at this
+        simp [htook]; omega
+
 /-- Every remaining value (`iter.by_ref().collect()`). -/
-partial def ValuesIter.collect (it : ValuesIter) (p : Parser) :
+def ValuesIter.collect (it : ValuesIter) (p : Parser) :
     Array String × ValuesIter × Parser :=
   go it p #[]
 where
   go (it : ValuesIter) (p : Parser) (acc : Array String) : Array String × ValuesIter × Parser :=
-    match it.next p with
-    | (some v, it, p) => go it p (acc.push v)
-    | (none, it, p) => (acc, it, p)
+    match _h : it.next p with
+    | (some v, it', p') => go it' p' (acc.push v)
+    | (none, it', p') => (acc, it', p')
+  termination_by it.weight p
+  decreasing_by exact ValuesIter.next_weight_lt _h
 
 end Leangrep.Lexopt

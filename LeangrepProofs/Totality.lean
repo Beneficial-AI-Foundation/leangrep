@@ -72,3 +72,11 @@ example := @Ignore.Ignore.parents.go.eq_def
 example := @Bstr.Unicode.Grapheme.graphemeIndices.go.eq_def
 example := @Ignore.Gitignore.matchedPathOrAnyParents.up.eq_def
 example := @Matcher.Interpolate.interpolate.go.eq_def
+
+-- P19.8
+example := @Lexopt.Parser.next.eq_def
+example := @Lexopt.Parser.next.fromSource.eq_def
+example := @Lexopt.ValuesIter.collect.go.eq_def
+example := @Core.Flags.Parser.parse.go.eq_def
+example := @Globset.Tokens.tokensToRegex.eq_def
+example := @Globset.Parser.parse.eq_def

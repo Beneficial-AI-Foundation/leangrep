@@ -3,13 +3,8 @@
 # none (PLAN.md Phase 19, DECISIONS.md A-41). A Phase 19 task deletes the lines of the definitions it
 # makes total; at the end of the phase only five remain. Adding a line needs a proposal.
 Leangrep/Cli/Pattern.lean patternsFromRead
-Leangrep/Core/Flags/Parse.lean parse
 Leangrep/Core/Main.lean next
-Leangrep/Globset/Glob.lean parse
-Leangrep/Globset/Glob.lean tokensToRegex
 Leangrep/Ignore/IO/Walk.lean next
-Leangrep/Lexopt.lean ValuesIter.collect
-Leangrep/Lexopt.lean next
 Leangrep/Memchr.lean Suffix.forwardGo
 Leangrep/Memchr.lean Suffix.reverseGo
 Leangrep/Memchr.lean findLarge
