@@ -20491,7 +20491,7 @@ index 7216d41..c734806 100644
 **Done when:** the list has `19` lines; no `partial def` in the file; the four commands give the
 recorded counts, and `lint: ok`; the timing reading as P19.4.
 
-### P19.11 `[ ]` The PikeVM's loops, by `partial_fixpoint`
+### P19.11 `[x]` The PikeVM's loops, by `partial_fixpoint`
 
 **Files:** `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean`.
 

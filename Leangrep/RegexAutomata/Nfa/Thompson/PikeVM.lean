@@ -300,7 +300,7 @@ stack, the preferred one last, so they are explored in priority order. Each bran
 `st` once, `sid`'s insertion included (Rust inserts before it looks at the state): an update
 built on an earlier one in the same function makes Lean allocate a new structure instead of
 reusing the old one. -/
-partial def epsilonClosureExplore (self : PikeVM) (input : Input) (pos off n sps : Nat)
+def epsilonClosureExplore (self : PikeVM) (input : Input) (pos off n sps : Nat)
     (st : SearchState) (sid : StateID) : SearchState :=
   if st.nextContains sid then st else
   match self.nfa.state sid with
@@ -333,11 +333,12 @@ partial def epsilonClosureExplore (self : PikeVM) (input : Input) (pos off n sps
           currTable := st.currTable.set! (off + slot) (Slot.encode (some pos)) }
       else { st with nextSet := st.nextSet.add sid }
     self.epsilonClosureExplore input pos off n sps st next
+partial_fixpoint
 
 /-- Add every state reachable from `sid` by epsilon transitions at `pos` to `next`, in
 priority order, each with its capture slots, starting from those at `currTable[off:off + n]`,
 which come back as they were. -/
-partial def epsilonClosure (self : PikeVM) (input : Input) (pos off n sps : Nat)
+def epsilonClosure (self : PikeVM) (input : Input) (pos off n sps : Nat)
     (st : SearchState) (sid : StateID) : SearchState :=
   go { st with stack := st.stack.push (FollowEpsilon.explore sid) }
 where
@@ -351,6 +352,7 @@ where
     else
       let st := { st with stack := st.stack.pop }
       go (self.epsilonClosureExplore input pos off n sps st (StateID.newUnchecked (frame / 2)))
+  partial_fixpoint
 
 /-- Step the active state `sid` over the byte at `pos`: if it matches, follow the epsilon
 closure of its target into `next` at `pos + 1`, from the slots of `sid` in `currTable`. A
@@ -373,7 +375,7 @@ match state gives its pattern. -/
 /-- Step every active state of `curr`, in priority order, into `next`. On a match, record its
 pattern and copy the matching state's slots into `matchSlots`; with leftmost-first
 semantics, the states after it have lower priority and are dropped. -/
-partial def nexts (self : PikeVM) (input : Input) (pos n sps : Nat) (st : SearchState) :
+def nexts (self : PikeVM) (input : Input) (pos n sps : Nat) (st : SearchState) :
     SearchState :=
   go 0 { st with pid := 0 }
 where
@@ -387,6 +389,7 @@ where
         pid := pid.asUsize + 1
         matchSlots := copySlots st.currTable (sid.asUsize * sps) st.matchSlots 0 n }
       if self.config.getMatchKind.continuePastFirstMatch then go (i + 1) st else st
+  partial_fixpoint
 
 /-- Whether the search is anchored, and the state it starts from; `none` if the anchored
 pattern does not exist. -/
@@ -398,7 +401,7 @@ def startConfig (self : PikeVM) (input : Input) : Option (Bool × StateID) :=
 
 /-- The loop of `searchImp`, from `pos`; the last match is `hmPid` (its pattern plus one, 0
 for none) at `hmAt`. `absent` is where the always-absent slots start. -/
-partial def searchLoop (self : PikeVM) (input : Input) (anchored allmatches : Bool)
+def searchLoop (self : PikeVM) (input : Input) (anchored allmatches : Bool)
     (pre : Option Util.Prefilter)
     (startId : StateID) (n sps absent pos hmPid hmAt : Nat) (st : SearchState) :
     Option HalfMatch × SearchState :=
@@ -430,6 +433,7 @@ partial def searchLoop (self : PikeVM) (input : Input) (anchored allmatches : Bo
   let st := st.swap
   self.searchLoop input anchored allmatches pre startId n sps absent (pos + 1) hmPid hmAt
     { st with nextSet := st.nextSet.clear }
+partial_fixpoint
 
 /-- `slots[j] := row[j]` for `j < n`, decoded (`Slot`). -/
 def decodeSlots (row : @& Array Nat) (slots : Array (Option Nat)) : Nat → Array (Option Nat)

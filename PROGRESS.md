@@ -18588,3 +18588,15 @@ Started from `72e7b3952ffca8fe5bbde609d2ddf14862898f1c` (`main`). Patch `.lake/p
 - Evidence: `.lake/p19/P19.10/` (`a-build.txt`, `A`, `B`, `four-*`, `done-when.txt`, `identity.txt`, `checks.txt`, `pair1.*`, `pair2.*`, `pooled.*`, `status-after-commit.txt`, `report.md`). The collaborator's uncommitted edit of `Leangrep/AhoCorasick/Packed/RabinKarp.lean` was present and not committed; `bench.txt` and `bench-ctl.txt` left alone.
 - Stubs: none added or removed. Performance notes: none.
 - Next: P19.11.
+
+## Session 268: 2026-11-27: P19.11: The PikeVM's loops, by `partial_fixpoint`
+
+Started from `dabef6f75d9a9651ba47b577e698ecde09a901c4` (`main`). Patch `.lake/p19/P19.11.patch` extracted from PLAN.md with the printed `awk`; sha256 `c62de1d425e67e8265e5a38518f1c04e5503a40e088fc1a8883b31cf5b6cacc5` (the coordinator's hash); `git apply --check` exit 0; applied. Binary A built on the clean tree before the patch (`.lake/p19/gate.sh` already existed; its sha256 is `b19c9d94a6e2d32e4666d514047201446158da7e20248f1b0af1a0c2c23924cb`).
+
+- **Made total (4):** `epsilonClosureExplore`, `epsilonClosure` (its `go`), `nexts` (its `go`) and `searchLoop` (`Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean`), by `partial_fixpoint` (the bodies are unchanged; termination is not proved, Q-43). Six lines added to `LeangrepProofs/Totality.lean`; four lines removed from `scripts/partial-allowed.txt`.
+- **Counts (rule 3), before (P19.10's entry) and after (patch, `four-*`), all equal:** `lake build` 460 jobs; `lake test` 75 summary lines, 732,873 passed, 0 failed, 25,968 skipped, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. All four exit statuses 0.
+- **Done-when:** `/usr/bin/grep -vcE '^\s*(#|$)' scripts/partial-allowed.txt` prints `15`; `/usr/bin/grep -n 'partial def' Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean` prints nothing (exit 1); `partial_fixpoint` appears four times in the file.
+- **Timing (rule 5; schedule A, B, B, A in `.lake/p19/P19.11`):** A `a257d1e5a37dee352ce09e2665408f56c1469aed0b492e0a6771963d5a48cfb1` (before the patch), B `cab1de19d87377153e85e9a1e7a245c0dd00ad95d60400f8f1821e8fac8c3be9` (after). Start loads 1.41, 1.67, 1.62, 1.86. Mechanically valid (`checks.txt`: all exits 0, all `.err` empty, headers carry A's and B's hashes, corpus lines as expected). `pooled.hist.txt`: `ELIGIBLE REGRESSIONS: none.`; geometric means after ÷ before 1.001 (54 cases), 1.001 (first 47). `pooled.ctl.txt`: `ELIGIBLE REGRESSIONS: none.`; geometric mean 0.989 (3 cases). Pairs (for the record, not the decision): pair1 hist 1.007, ctl 0.994; pair2 hist 0.996, ctl 0.983; `ELIGIBLE REGRESSIONS: none.` in all four.
+- Evidence: `.lake/p19/P19.11/` (`a-build.txt`, `A`, `B`, `four-*`, `done-when.txt`, `identity.txt`, `checks.txt`, `pair1.*`, `pair2.*`, `pooled.*`, `status-after-commit.txt`, `report.md`). The collaborator's uncommitted edit of `Leangrep/AhoCorasick/Packed/RabinKarp.lean` was present and not committed; `bench.txt` and `bench-ctl.txt` left alone.
+- Stubs: none added or removed. Performance notes: none.
+- Next: P19.12.

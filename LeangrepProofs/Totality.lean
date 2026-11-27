@@ -89,3 +89,9 @@ example := @Memchr.memmem.TwoWay.rfind.eq_def
 example := @RegexSyntax.Hir.nodeCount.eq_def
 example := @RegexSyntax.Hir.alternationGo.eq_def
 example := @RegexSyntax.Hir.liftCommonPrefixGo.eq_def
+
+-- P19.11
+example := @RegexAutomata.Nfa.Thompson.PikeVM.epsilonClosureExplore.eq_1
+example := @RegexAutomata.Nfa.Thompson.PikeVM.epsilonClosure.go.eq_1
+example := @RegexAutomata.Nfa.Thompson.PikeVM.nexts.go.eq_1
+example := @RegexAutomata.Nfa.Thompson.PikeVM.searchLoop.eq_1

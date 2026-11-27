@@ -15,9 +15,5 @@ Leangrep/RegexAutomata/Hybrid/Search.lean fwdLoop
 Leangrep/RegexAutomata/Hybrid/Search.lean revAfter
 Leangrep/RegexAutomata/Hybrid/Search.lean revLoop
 Leangrep/RegexAutomata/Hybrid/Search.lean scanRev
-Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosure
-Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosureExplore
-Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean nexts
-Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean searchLoop
 Leangrep/RegexAutomata/Util/Iter.lean collect
 Leangrep/Walkdir.lean next
