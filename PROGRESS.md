@@ -17656,3 +17656,51 @@ compiled as printed on top of the proof (the `hne` threading held).
 - Records: PLAN.md (P18.6d `[x]`). PORT_MAP.md is not changed (as in P18.6b and P18.6c).
 - Stubs: none. Performance notes: unchanged.
 - Next: P18.6e.
+
+## Session 248: 2026-11-26: P18.6e: the failure transitions and the matches: `unshuffled_wf` proved
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `72df03546a7092e9232b4684cdde1eefc1646b90` (P18.6d).
+Only `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean` changed (plus PLAN.md's `[x]` and this entry). Nothing under `Leangrep/` or `Tests/` changed. The printed text of
+step 1 (the docstring and the statement of `unshuffled_wf` up to `:= by`) was cut out of PLAN.md by script (`.lake/p18.6/e/printed.txt`) and occurs in the file exactly once, character for
+character, below the guard of `nextState_spec` and above `end Leangrep.AhoCorasick.Nfa.Noncontiguous`; its proof is two lines (`unfold NFA.unshuffled`, then `unshuffled_wf_of` at `NFA.trie pats`),
+so `NFA.trie pats` is never unfolded.
+
+- Run first: `lake test -- aho-corasick` printed `aho-corasick: 180 passed, 0 failed, 0 skipped` (`semantics`: 1510 needle sets, 1013436 checks) before the module was edited
+  (`.lake/p18.6/e/runfirst.txt`).
+- Proved: `unshuffled_wf`, with the guard `[propext, Classical.choice, Quot.sound]`. Not split (rule 7 was not needed).
+- Fields added (the plan allows a field after the last printed one, proved where the structure is established; no printed field, statement or declaration changed):
+  `TrieWF.sparse_edge` (a labelled state of at least one byte has no `sparse` entry whose target is `FAIL`: the failure fill visits every entry, so an entry to the fail state
+  would have written state 1), and for it `Shape.nxt_ne` and `S3.nxt_ne` (the same for every state from ID 4 on), proved in `nfa0_shape`, `step_shape`, `Shape.of_fields`,
+  `Shape.of_addMatch`, `stg_s3` and `trieWF_aux` (a bullet each). `TransWF` is unchanged, so P18.6f does not have to re-prove anything through the shuffle for it.
+- Route, as the plan's, with these choices (all helper lemmas in the module, below `nextState_spec`):
+  1. *Strings and needles* (no automaton): `inT_empty`, `OwnP` (a needle is the label), `FW` (the condition of `FailWF.matches`), `exists_K` (the least start after `lo` of a string of
+     the trie that ends at `hi`), `no_end_before`, `noOcc_of_inner`, `fw_lift`, `fw_none`, `fw_of_own`.
+  2. *The failure state of a child*: `fill_spec`: for the parent `p` of the label `buf[lo:hi]` and a child that has no own match, `nextState false (fail p) buf[hi]` is as `FailSpec` says for the
+     child, with `k` taken by `exists_K` (not from `NextSpec`, which says nothing of `InT` in its dead case) and `k = k1` in the live case.
+  3. *Frame*: `Frame N0 N` (same sparse rows, dense rows and array, byte classes, special, pattern lengths and maxPatternLen), `Frame.ft`, `.lab`, `.edge`, `TransWF.of_frame` (the printed fields
+     carry over given `fail_lt` and `dead_matches`), `setFail_get`, `copyMatches_get`, `fillChild_get_own`, `fillChild_get_other`, `fillChild_get_ne`, `fillChild_own`, `fillChild_other`,
+     `fillChild_fields`, `Frame.fillChild`, `Frame.setFail`, `setFail_matches`.
+  4. *The invariant* `FI pats N0 d W N`: `N` is the trie `N0` with the failure transition and matches of the states of at most `d` bytes, and of those in `W` (of `d+1` bytes), computed
+     (`FailSpec` and `MatSpec`, the `FailWF.matches` condition); every other state as in `N0`; matches sorted; `fail_lt`; `W` holds no dead or start state. Lemmas: `FI.congrW`, `FI.congr_d`,
+     `FI.congr_len`, `FI.advance`, `FI.transWF`, `FI.dead_matches`, `FI.matSpec_le` (also at the start state: no needle is empty), `fi_extend`, `ok_own`, `ok_root`, `own_exists`, `no_own`.
+  5. *One child*: `fi_step` (the child of a state of the level: its own matches and failure to the dead state, or `fill_spec` and the matches of the failure state, `fw_lift` and `fw_none`) and
+     `fi_step_root` (a child of the start state: dead if it has own matches, else the start state, as `allocState` left it).
+  6. *A child has one parent and a label*: `mkBuf` (a buffer with a given byte after a given prefix: `mkBuf_lt`, `mkBuf_eq`), `child_label`, `parent_label` (every label of the child is the parent's and
+     the byte of the edge: from `tw.inj` and `Lab.transfer`; the plan's `pinj`), `edge_unique`, `entry_edge_pos`, `entry_edge_root`, `nodup_next`, `kids`, `kids_nodup`, `kids_pl`, `pl_mem_kids`,
+     `kids_disjoint`, `flat_nodup`, `level_char` (the targets of the level, in order, are exactly the states of `d+1` bytes, each once), `rootKids`, `rootKids_nodup`, `rootKids_char`.
+  7. *The loops as folds over lists*: `rootStep`, `childStep`, `parentStep`, `fillFailureTransitions_eq`, `fillLevels_zero`, `fillLevels_succ` (`Array.foldl` to `List.foldl` by
+     `simp only [← Array.foldl_toList]`, then `rfl`: the fuel of the original is the folded NFA's own `maxPatternLen`); `inner_fold`, `outer_fold`, `root_fold` (the invariant carries the list the
+     `next` array holds, so "each child is written once" is `Nodup` of that list); `lab_len_le`, `NFA.Lab.prefix` (for the empty-level exit), `fillLevels_spec` (induction on the fuel with
+     `d + fuel ≥ maxPatternLen`; the level array is `PL d`, each once), `fill_fi`, `unshuffled_wf_of` (`closeStartStateLoopForLeftmost` is the identity: the start state has no match).
+- Things found: `rw [← Array.foldl_toList]` fails under a binder or a `have`: use `simp only`; a structure instance's fields must be at one column (`«matches»` on a new line at a smaller column than
+  `fail` is a parse error); `(stg ...)`-style `where` blocks are not allowed inside a `have :=` term (use an anonymous constructor); `omega` cannot find an implicit bound that only a later argument fixes
+  (pass `(K := ...)`).
+- `lake build`: "Build completed successfully (456 jobs)", no new module; the only warning is the old `hj` of `Packed/RabinKarp.lean:231`; none from the new lemmas.
+- The four commands, after the last edit: `lake build` 456 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` twice. Nothing was timed.
+- Evidence: `.lake/p18.6/e/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`; `printed.txt`, `printed-stmt.txt`, `run4.sh` and `DONE` are the block
+  cut out of PLAN.md, the script of the four commands and its marker: not evidence).
+- Records: PLAN.md (P18.6e `[x]`). PORT_MAP.md is not changed (as in P18.6b to P18.6d).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6f (`new_failWF`, `new_isMatch`, `new_sem`).

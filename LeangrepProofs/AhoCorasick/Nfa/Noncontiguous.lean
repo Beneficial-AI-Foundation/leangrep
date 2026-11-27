@@ -84,6 +84,10 @@ structure TrieWF (nfa : NFA) (pats : Array ByteArray) : Prop where
   /-- No failure transition is computed yet: every state but the start state fails to it. -/
   fail_start : ∀ s buf lo hi, nfa.Lab s buf lo hi → lo < hi →
     nfa.states[s]!.fail = nfa.special.startUnanchoredId
+  /-- A labelled state that is not the start state has no transition to the fail state in its `sparse`:
+  every entry is a trie edge (P18.6e: the failure fill visits each entry). -/
+  sparse_edge : ∀ s buf lo hi, nfa.Lab s buf lo hi → lo < hi → ∀ t ∈ nfa.states[s]!.sparse.toList,
+    t.next ≠ FAIL
 
 /-- A `forIn` in `Id` whose body always yields is a fold (the body may branch before it yields). -/
 theorem forIn_yield_eq_foldl {α β : Type} (l : List α) (f : β → α → β) (init : β)
@@ -563,6 +567,8 @@ structure Shape (nfa : NFA) (bs : ByteClassSet) : Prop where
   failv : ∀ s : Nat, 4 ≤ s → s < nfa.states.size → nfa.states[s]!.fail = 2
   fail_lt : ∀ s : Nat, s < nfa.states.size → nfa.states[s]!.fail < nfa.states.size
   bset : ∀ s : Nat, 2 ≤ s → ∀ t ∈ nfa.states[s]!.sparse.toList, t.next ≠ FAIL → InSet bs t.byte
+  /-- A state from 4 on has no transition to the fail state (the two start states do, for a while). -/
+  nxt_ne : ∀ s : Nat, 4 ≤ s → ∀ t ∈ nfa.states[s]!.sparse.toList, t.next ≠ FAIL
 
 /-- The labels: `P` is the set of strings that have a state. -/
 structure Lbl (nfa : NFA) (P : ByteArray → Nat → Nat → Prop) : Prop where
@@ -707,6 +713,9 @@ theorem nfa0_shape : Shape nfa0 ByteClassSet.empty where
     · rw [nfa0_st2] at ht; exact absurd (fullSp_next FAIL t ht) hne
     · rw [nfa0_st3] at ht; exact absurd (fullSp_next FAIL t ht) hne
     · rw [nfa0_get s h, emptyState_sparse] at ht; simp at ht
+  nxt_ne := by
+    intro s hs t ht
+    rw [nfa0_get s hs, emptyState_sparse] at ht; simp at ht
 
 theorem nfa0_ft2 (b : UInt8) : nfa0.followTransition 2 b = FAIL := by
   rw [nfa0_shape.ft_eq, nfa0_st2]; exact lk_fullSp FAIL b
@@ -1063,6 +1072,21 @@ theorem step_shape (hsh : Shape nfa bs) (hp : prev < nfa.states.size) (hpr : pre
       · rw [ite_pos' h2] at ht; simp at ht
       · rw [ite_neg' h2] at ht
         exact inSet_mono b (hsh.bset s hs t ht hne)
+  · intro s hs t ht
+    rw [hg s] at ht
+    by_cases h1 : prev = s
+    · rw [ite_pos' h1] at ht
+      change t ∈ (insertTransition nfa.states[prev]!.sparse b nfa.states.size).toList at ht
+      rw [insTrans_toList0] at ht
+      rcases mem_insL' ht with rfl | ht
+      · show nfa.states.size ≠ FAIL
+        unfold FAIL; omega
+      · exact hsh.nxt_ne prev (by omega) t ht
+    · rw [ite_neg' h1] at ht
+      by_cases h2 : s = nfa.states.size
+      · rw [ite_pos' h2] at ht; simp at ht
+      · rw [ite_neg' h2] at ht
+        exact hsh.nxt_ne s hs t ht
 
 end step2
 
@@ -1518,6 +1542,7 @@ theorem Shape.of_fields {nfa nfa' : NFA} {bs : ByteClassSet} (h : Shape nfa bs)
   failv := by intro s h2 h3; rw [hs] at h3 ⊢; exact h.failv s h2 h3
   fail_lt := by intro s h2; rw [hs] at h2 ⊢; exact h.fail_lt s h2
   bset := by intro s h2 t ht hne; rw [hs] at ht; exact h.bset s h2 t ht hne
+  nxt_ne := by intro s h2 t ht; rw [hs] at ht; exact h.nxt_ne s h2 t ht
 
 theorem Lbl.of_ft {nfa nfa' : NFA} {P : ByteArray → Nat → Nat → Prop} (hl : Lbl nfa P)
     (hft : ∀ s b, nfa'.followTransition s b = nfa.followTransition s b)
@@ -1614,6 +1639,9 @@ theorem Shape.of_addMatch {nfa : NFA} {bs : ByteClassSet} (h : Shape nfa bs) (p 
   bset := by
     intro s h2 t ht hne
     rw [(addMatch_proj nfa p k s).1] at ht; exact h.bset s h2 t ht hne
+  nxt_ne := by
+    intro s h2 t ht
+    rw [(addMatch_proj nfa p k s).1] at ht; exact h.nxt_ne s h2 t ht
 
 theorem Pn_succ_of_not_live {pats : Array ByteArray} {k : Nat} (hnl : ¬ Live pats k)
     (buf : ByteArray) (lo hi : Nat) : Pn pats (k + 1) buf lo hi ↔ Pn pats k buf lo hi := by
@@ -2094,6 +2122,7 @@ structure S3 (pats : Array ByteArray) (B : NFA) (bsB : ByteClassSet) (N : NFA) :
   fail_lt : ∀ s : Nat, s < N.states.size → N.states[s]!.fail < N.states.size
   lab : ∀ s buf lo hi, N.Lab s buf lo hi ↔ B.Lab s buf lo hi
   mat : Mat N pats pats.size
+  nxt_ne : ∀ s : Nat, 4 ≤ s → ∀ t ∈ N.states[s]!.sparse.toList, t.next ≠ FAIL
 
 theorem stg_s3 (pats : Array ByteArray) (hne : ∀ i, i < pats.size → 0 < pats[i]!.size)
     {B : NFA} {bsB : ByteClassSet} (hF : FInv pats pats.size B bsB) : S3 pats B bsB (stg (B, bsB)) := by
@@ -2178,7 +2207,7 @@ theorem stg_s3 (pats : Array ByteArray) (hne : ∀ i, i < pats.size → 0 < pats
         rcases hsh.lab_cases h1 with ⟨h, _⟩ | ⟨h, _⟩
         · exact Or.inl h
         · exact Or.inr h
-  refine ⟨hspec, ?_, hbc, hsize, hdense0, hsrt, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hlab, ?_⟩
+  refine ⟨hspec, ?_, hbc, hsize, hdense0, hsrt, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hlab, ?_, ?_⟩
   · unfold stg; exact f2.trans hsh.dense_arr
   · rw [hsp 0, ite_neg' (by omega), ite_neg' (by omega)]; exact hsh.st0
   · intro b
@@ -2252,6 +2281,9 @@ theorem stg_s3 (pats : Array ByteArray) (hne : ∀ i, i < pats.size → 0 < pats
     · rw [(hother s).2.1]; exact hF.mat.srtm s
     · rw [(hother 0).2.1]; exact hF.mat.mt0
     · rw [(hother 3).2.1]; exact hF.mat.mt3
+  · intro s hs t ht
+    rw [hsp4 s hs] at ht
+    exact hsh.nxt_ne s hs t ht
 
 theorem foldl_set_size (l : List Transition) (f : Transition → Nat) (init : Array Nat) :
     (l.foldl (fun row t => row.set! (f t) t.next) init).size = init.size := by
@@ -2599,7 +2631,7 @@ theorem trieWF_aux (pats : Array ByteArray) (hpos : 0 < pats.size) {B : NFA} {bs
       rw [hDI.size]; exact hDI.dlt i hi
     · intro i hi; rw [hDI.pl, hpl.1]; exact hF.pl i (by omega)
     · intro i hi; rw [hDI.mx, hpl.2]; exact hF.mx i hi
-  refine ⟨htrans, ?_, ?_, ?_⟩
+  refine ⟨htrans, ?_, ?_, ?_, ?_⟩
   · intro s buf lo hi h i
     rw [(hDI.proj s).2.1]
     have := hS.mat.own s buf lo hi ((hS.lab _ _ _ _).mpr ((hlabD _ _ _ _).mp h)) i
@@ -2614,6 +2646,12 @@ theorem trieWF_aux (pats : Array ByteArray) (hpos : 0 < pats.size) {B : NFA} {bs
     · omega
     · rw [(hDI.proj s).2.2.1, hu]
       exact hS.failv s h4 (by rw [hS.size]; exact hF.lbl.lab_lt s buf lo hi hB)
+  · intro s buf lo hi h hlt t ht
+    have hB := (hlabD _ _ _ _).mp h
+    rcases hsh.lab_cases hB with ⟨_, e⟩ | ⟨h4, _⟩
+    · omega
+    · rw [(hDI.proj s).1] at ht
+      exact hS.nxt_ne s h4 t ht
 
 theorem trieWF_densify (pats : Array ByteArray) (hpos : 0 < pats.size)
     (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
@@ -2822,5 +2860,1368 @@ theorem nextState_spec (nfa : NFA) (pats : Array ByteArray) (wf : FailWF nfa pat
 /-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.nextState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms nextState_spec
+
+
+/-! P18.6e: the failure transitions and the matches. -/
+
+
+/-! P18.6e helpers, part 1: strings of the trie and needles that end them -/
+
+theorem inT_empty {pats : Array ByteArray} (hpos : 0 < pats.size) (buf : ByteArray) (j : Nat) :
+    InT pats buf j j :=
+  ⟨0, hpos, fun j hj => by omega, by omega, fun x hx => by omega⟩
+
+/-- Needle `i` is the label `buf[lo:hi]`. -/
+def OwnP (pats : Array ByteArray) (buf : ByteArray) (lo hi : Nat) (i : Nat) : Prop :=
+  i < pats.size ∧ Live pats i ∧ pats[i]!.size = hi - lo ∧ ∀ x, x < hi - lo → buf[lo + x]! = pats[i]![x]!
+
+/-- The matches of a state of the label `buf[lo:hi]` after the failure fill (the condition of `FailWF`). -/
+def FW (pats : Array ByteArray) (buf : ByteArray) (lo hi : Nat) (i : Nat) : Prop :=
+  i < pats.size ∧ Live pats i ∧ ∃ c, lo ≤ c ∧ c + pats[i]!.size = hi ∧
+    Occurs pats[i]! buf c hi ∧ NoOccBefore pats buf lo c hi
+
+theorem ownP_of_occurs {pats : Array ByteArray} {buf : ByteArray} {lo hi i : Nat} (hi_ : i < pats.size)
+    (hl : Live pats i) (hocc : Occurs pats[i]! buf lo hi) (hsz : pats[i]!.size = hi - lo) :
+    OwnP pats buf lo hi i :=
+  ⟨hi_, hl, hsz, fun x hx => hocc.2 x (by omega)⟩
+
+theorem occurs_of_ownP {pats : Array ByteArray} {buf : ByteArray} {lo hi i : Nat} (hle : lo ≤ hi)
+    (h : OwnP pats buf lo hi i) : Occurs pats[i]! buf lo hi :=
+  ⟨by have := h.2.2.1; omega, fun x hx => h.2.2.2 x (by have := h.2.2.1; omega)⟩
+
+/-- The least start `K` after `lo` of a string of the trie that ends at `hi`. -/
+theorem exists_K {pats : Array ByteArray} (hpos : 0 < pats.size) (buf : ByteArray) {lo hi : Nat}
+    (hlt : lo < hi) :
+    ∃ K, lo < K ∧ K ≤ hi ∧ InT pats buf K hi ∧ (∀ j, lo < j → j < K → ¬ InT pats buf j hi) := by
+  obtain ⟨k, ka, kb, kc, kd⟩ := exists_least (fun j => InT pats buf j hi) _ (lo + 1) hi rfl (by omega)
+  refine ⟨k, by omega, kb, ?_, fun j hj hjk => kc j (by omega) hjk⟩
+  by_cases h : k < hi
+  · exact kd h
+  · have : k = hi := by omega
+    subst this; exact inT_empty hpos buf k
+
+/-- No live needle that ends at `hi'` starts at `c` in `[lo, K)`, when no needle is the label and `K` is
+the least start of a string of the trie that ends at `hi'`. -/
+theorem no_end_before {pats : Array ByteArray} {buf : ByteArray} {lo K hi' : Nat}
+    (hK : ∀ j, lo < j → j < K → ¬ InT pats buf j hi')
+    (hown : ∀ i, ¬ OwnP pats buf lo hi' i)
+    {i c : Nat} (hi : i < pats.size) (hl : Live pats i) (hlo : lo ≤ c) (hcK : c < K)
+    (hocc : Occurs pats[i]! buf c hi') (hend : c + pats[i]!.size = hi') : False := by
+  by_cases hc : c = lo
+  · subst hc
+    exact hown i (ownP_of_occurs hi hl hocc (by omega))
+  · exact hK c (by omega) hcK (inT_of_occurs hi hl hocc (by omega))
+
+/-- No needle occurs in `buf[lo:hi+1]` starting before `K`, when none occurs in `buf[lo:hi]` starting
+there (the one case left is a needle that ends at `hi + 1`: `no_end_before`). -/
+theorem noOcc_of_inner {pats : Array ByteArray} {buf : ByteArray} {lo K hi : Nat}
+    (hK : ∀ j, lo < j → j < K → ¬ InT pats buf j (hi + 1))
+    (hown : ∀ i, ¬ OwnP pats buf lo (hi + 1) i)
+    (hinner : ∀ i p, i < pats.size → lo ≤ p → p < K → ¬ Occurs pats[i]! buf p hi) :
+    NoOccBefore pats buf lo K (hi + 1) := by
+  intro i p hi_ hp hpK hocc
+  obtain ⟨i', hi'le, hlive', hocc', hsz'⟩ := live_witness pats buf p (hi + 1) i hi_ hocc
+  have hi'lt : i' < pats.size := by omega
+  have he := hocc'.1
+  by_cases hle : p + pats[i']!.size ≤ hi
+  · exact hinner i' p hi'lt hp hpK ⟨hle, hocc'.2⟩
+  · exact no_end_before hK hown hi'lt hlive' hp hpK hocc' (by omega)
+
+/-- The matches from `K` are the matches from `lo`, when nothing occurs before `K`. -/
+theorem fw_lift {pats : Array ByteArray} {buf : ByteArray} {lo K hi' : Nat} (hlo : lo ≤ K)
+    (hK : ∀ j, lo < j → j < K → ¬ InT pats buf j hi')
+    (hown : ∀ i, ¬ OwnP pats buf lo hi' i)
+    (hNO : NoOccBefore pats buf lo K hi') (i : Nat) :
+    FW pats buf K hi' i ↔ FW pats buf lo hi' i := by
+  constructor
+  · rintro ⟨h1, h2, c, hc1, hc2, hc3, hc4⟩
+    refine ⟨h1, h2, c, by omega, hc2, hc3, ?_⟩
+    intro i' p hi'' hp hpc hocc
+    by_cases hpK : p < K
+    · exact hNO i' p hi'' hp hpK hocc
+    · exact hc4 i' p hi'' (by omega) hpc hocc
+  · rintro ⟨h1, h2, c, hc1, hc2, hc3, hc4⟩
+    have hcK : K ≤ c := by
+      apply Classical.byContradiction
+      intro hlt
+      exact no_end_before hK hown h1 h2 hc1 (by omega) hc3 hc2
+    exact ⟨h1, h2, c, hcK, hc2, hc3, fun i' p hi'' hp hpc => hc4 i' p hi'' (by omega) hpc⟩
+
+/-- Nothing ends the label, when a needle occurs before `K`. -/
+theorem fw_none {pats : Array ByteArray} {buf : ByteArray} {lo K hi' : Nat}
+    (hK : ∀ j, lo < j → j < K → ¬ InT pats buf j hi')
+    (hown : ∀ i, ¬ OwnP pats buf lo hi' i)
+    (hNO : ¬ NoOccBefore pats buf lo K hi') (i : Nat) : ¬ FW pats buf lo hi' i := by
+  rintro ⟨h1, h2, c, hc1, hc2, hc3, hc4⟩
+  by_cases hcK : c < K
+  · exact no_end_before hK hown h1 h2 hc1 hcK hc3 hc2
+  · exact hNO (fun i' p hi'' hp hpK => hc4 i' p hi'' hp (by omega))
+
+/-- When a needle is the label, the matches are the needles that are the label. -/
+theorem fw_of_own {pats : Array ByteArray} {buf : ByteArray} {lo hi' : Nat} (hle : lo ≤ hi')
+    {i0 : Nat} (h0 : OwnP pats buf lo hi' i0) (i : Nat) :
+    OwnP pats buf lo hi' i ↔ FW pats buf lo hi' i := by
+  constructor
+  · intro h
+    exact ⟨h.1, h.2.1, lo, Nat.le_refl _, by have := h.2.2.1; omega, occurs_of_ownP hle h, NoOccBefore.empty⟩
+  · rintro ⟨h1, h2, c, hc1, hc2, hc3, hc4⟩
+    have hc : c = lo := by
+      apply Classical.byContradiction
+      intro hne
+      exact hc4 i0 lo h0.1 (Nat.le_refl _) (by omega) (occurs_of_ownP hle h0)
+    subst hc
+    exact ownP_of_occurs h1 h2 hc3 (by omega)
+
+
+
+/-! part 2: the failure state of a child -/
+
+theorem fill_spec (nfa : NFA) (pats : Array ByteArray) (tw : TransWF nfa pats)
+    (hpos : 0 < pats.size) (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (n : Nat)
+    (hfail : ∀ s buf lo hi, nfa.Lab s buf lo hi → lo < hi → hi - lo ≤ n → FailSpec nfa pats s buf lo hi)
+    {p : Nat} {buf : ByteArray} {lo hi : Nat} (hlab : nfa.Lab p buf lo hi) (hlt : lo < hi) (hn : hi - lo ≤ n)
+    (hown : ∀ i, ¬ OwnP pats buf lo (hi + 1) i) :
+    ∃ K, lo < K ∧ K ≤ hi + 1 ∧ InT pats buf K (hi + 1) ∧
+      (∀ j, lo < j → j < K → ¬ InT pats buf j (hi + 1)) ∧
+      (NoOccBefore pats buf lo K (hi + 1) →
+        nfa.Lab (nfa.nextState false nfa.states[p]!.fail buf[hi]!) buf K (hi + 1)) ∧
+      (¬ NoOccBefore pats buf lo K (hi + 1) →
+        nfa.nextState false nfa.states[p]!.fail buf[hi]! = DEAD) := by
+  obtain ⟨k0, hk0a, hk0b, hk0c, hk0d, hk0e, hk0f⟩ := hfail p buf lo hi hlab hlt hn
+  obtain ⟨K, hKa, hKb, hKc, hKd⟩ := exists_K hpos buf (lo := lo) (hi := hi + 1) (by omega)
+  have hkK : k0 ≤ K := by
+    apply Classical.byContradiction
+    intro hlt'
+    exact hk0d K hKa (by omega) (InT.shorten hKc (by omega))
+  refine ⟨K, hKa, hKb, hKc, hKd, ?_⟩
+  by_cases hno : NoOccBefore pats buf lo k0 hi
+  · have hlabF := hk0e hno
+    obtain ⟨k1, h1a, h1b, h1c, h1d, h1e⟩ :=
+      nextState_spec_of nfa pats tw hne n hfail _ buf k0 hi hlabF (by omega) (by omega)
+    have hk1K : k1 ≤ K := by
+      apply Classical.byContradiction
+      intro hlt'
+      exact h1c K hkK (by omega) hKc
+    by_cases hno2 : NoOccBefore pats buf k0 k1 hi
+    · have hlabr := h1d hno2
+      have hin1 := tw.inT _ _ _ _ hlabr
+      have hKk1 : K ≤ k1 := by
+        apply Classical.byContradiction
+        intro hlt'
+        exact hKd k1 (by omega) (by omega) hin1
+      have hKeq : K = k1 := by omega
+      subst hKeq
+      have hNO : NoOccBefore pats buf lo K (hi + 1) := by
+        apply noOcc_of_inner hKd hown
+        intro i p hi_ hp hpK hocc
+        by_cases hpk0 : p < k0
+        · exact hno i p hi_ hp hpk0 hocc
+        · exact hno2 i p hi_ (by omega) hpK hocc
+      exact ⟨fun _ => hlabr, fun h => absurd hNO h⟩
+    · have hNO : ¬ NoOccBefore pats buf lo K (hi + 1) := by
+        intro h
+        apply hno2
+        intro i p hi_ hp hpk1 hocc
+        exact h i p hi_ (by omega) (by omega) (Occurs.mono hocc (by omega))
+      exact ⟨fun h => absurd h hNO, fun _ => h1e hno2⟩
+  · rw [hk0f hno]
+    have hNO : ¬ NoOccBefore pats buf lo K (hi + 1) := by
+      intro h
+      apply hno
+      intro i p hi_ hp hpk hocc
+      exact h i p hi_ hp (by omega) (Occurs.mono hocc (by omega))
+    exact ⟨fun h => absurd h hNO, fun _ => go_dead nfa tw _ _⟩
+
+/-! part 3: what the failure fill leaves alone -/
+
+/-- `N` has the transitions, the dense rows, the byte classes and the pattern lengths of `N0`. -/
+structure Frame (N0 N : NFA) : Prop where
+  size : N.states.size = N0.states.size
+  sparse : ∀ s : Nat, N.states[s]!.sparse = N0.states[s]!.sparse
+  dense : ∀ s : Nat, N.states[s]!.dense = N0.states[s]!.dense
+  denseArr : N.dense = N0.dense
+  bc : N.byteClasses = N0.byteClasses
+  special : N.special = N0.special
+  pl : N.patternLens = N0.patternLens
+  mx : N.maxPatternLen = N0.maxPatternLen
+
+theorem Frame.refl (N : NFA) : Frame N N := ⟨rfl, fun _ => rfl, fun _ => rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+theorem Frame.ft {N0 N : NFA} (h : Frame N0 N) (s : Nat) (b : UInt8) :
+    N.followTransition s b = N0.followTransition s b := by
+  simp only [NFA.followTransition, h.dense, h.sparse, h.denseArr, h.bc]
+
+theorem Frame.lab {N0 N : NFA} (h : Frame N0 N) (s : Nat) (buf : ByteArray) (lo hi : Nat) :
+    N.Lab s buf lo hi ↔ N0.Lab s buf lo hi := Lab_iff_of_ft h.ft h.special s buf lo hi
+
+theorem Frame.edge {N0 N : NFA} (h : Frame N0 N) (s : Nat) (b : UInt8) (t : Nat) :
+    N.Edge s b t ↔ N0.Edge s b t := by
+  unfold NFA.Edge; rw [h.ft, h.special]
+
+theorem TransWF.of_frame {N0 N : NFA} {pats : Array ByteArray} (tw : TransWF N0 pats) (fr : Frame N0 N)
+    (hfl : ∀ s, s < N.states.size → N.states[s]!.fail < N.states.size)
+    (hdm : N.states[DEAD]!.«matches» = #[]) : TransWF N pats := by
+  have hst : N.special.startUnanchoredId = N0.special.startUnanchoredId := by rw [fr.special]
+  refine ⟨?_, ?_, hdm, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hfl, ?_, ?_, ?_, ?_⟩
+  · rw [hst]; exact tw.start_ne
+  · intro b; rw [fr.ft]; exact tw.dead_loop b
+  · intro b; rw [hst, fr.ft]; exact tw.start_loop b
+  · intro b; rw [hst, fr.ft]
+    rcases tw.start_edge b with h | h
+    · exact Or.inl h
+    · exact Or.inr ((fr.edge _ _ _).mpr h)
+  · intro s buf lo hi h hlt b
+    rw [fr.ft]
+    rcases tw.step_edge s buf lo hi ((fr.lab _ _ _ _).mp h) hlt b with h1 | h1
+    · exact Or.inl h1
+    · exact Or.inr ((fr.edge _ _ _).mpr h1)
+  · intro s buf lo hi h; rw [fr.size]; exact tw.lab_lt s buf lo hi ((fr.lab _ _ _ _).mp h)
+  · intro s buf lo hi h; exact tw.inT s buf lo hi ((fr.lab _ _ _ _).mp h)
+  · intro buf lo hi hle hin
+    obtain ⟨s, hs⟩ := tw.complete buf lo hi hle hin
+    exact ⟨s, (fr.lab _ _ _ _).mpr hs⟩
+  · intro s buf lo hi buf' lo' hi' h h'
+    exact tw.inj s buf lo hi buf' lo' hi' ((fr.lab _ _ _ _).mp h) ((fr.lab _ _ _ _).mp h')
+  · intro s; rw [fr.sparse]; exact tw.sparse_sorted s
+  · intro s b; rw [fr.ft, fr.sparse]; exact tw.follow_sparse s b
+  · intro s b b' h; rw [fr.ft, fr.ft]; rw [fr.bc] at h; exact tw.class_eq s b b' h
+  · intro s t hs ht
+    rw [fr.sparse] at ht; rw [fr.size]
+    exact tw.next_lt s t (by rwa [fr.size] at hs) ht
+  · intro i hi
+    rw [fr.denseArr] at hi; rw [fr.size, fr.denseArr]; exact tw.dense_lt i hi
+  · intro i hi; rw [fr.pl]; exact tw.lens i hi
+  · intro i hi; rw [fr.mx]; exact tw.maxLen i hi
+
+theorem setFail_get (N : NFA) (c f j : Nat) :
+    (N.setFail c f).states[j]! =
+      if c = j ∧ c < N.states.size then { N.states[c]! with fail := f } else N.states[j]! := by
+  unfold NFA.setFail
+  exact arr_get!_modify N.states c _ j
+
+theorem copyMatches_get (N : NFA) (src dst j : Nat) :
+    (N.copyMatches src dst).states[j]! =
+      if dst = j ∧ dst < N.states.size then
+        { N.states[dst]! with «matches» := N.states[dst]!.«matches» ++ N.states[src]!.«matches» }
+      else N.states[j]! := by
+  unfold NFA.copyMatches
+  by_cases hms : N.states[src]!.«matches».isEmpty = true
+  · rw [ite_pos' hms]
+    have : N.states[src]!.«matches» = #[] := Array.isEmpty_iff.mp hms
+    rw [this]
+    split
+    · rename_i h
+      obtain ⟨rfl, _⟩ := h
+      simp
+    · rfl
+  · rw [ite_neg' hms]
+    exact arr_get!_modify N.states dst _ j
+
+theorem fillChild_get_own (N : NFA) (id : Nat) (t : Transition) (h : N.states[t.next]!.isMatch = true) (j : Nat) :
+    (fillChild N id t).states[j]! =
+      if t.next = j ∧ t.next < N.states.size then { N.states[t.next]! with fail := DEAD } else N.states[j]! := by
+  unfold fillChild
+  rw [ite_pos' h, setFail_get]
+
+theorem fillChild_get_other (N : NFA) (id : Nat) (t : Transition) (h : N.states[t.next]!.isMatch = false)
+    (j : Nat) :
+    (fillChild N id t).states[j]! =
+      if t.next = j ∧ t.next < N.states.size then
+        { N.states[t.next]! with
+          fail := N.nextState false N.states[id]!.fail t.byte,
+          «matches» := N.states[t.next]!.«matches» ++
+            N.states[N.nextState false N.states[id]!.fail t.byte]!.«matches» }
+      else N.states[j]! := by
+  unfold fillChild
+  rw [ite_neg' (by simp [h]), copyMatches_get]
+  have hsz : (N.setFail t.next (N.nextState false N.states[id]!.fail t.byte)).states.size = N.states.size := by
+    simp [NFA.setFail]
+  rw [hsz]
+  by_cases hc : t.next = j ∧ t.next < N.states.size
+  · rw [ite_pos' hc, ite_pos' hc, setFail_get, ite_pos' ⟨rfl, hc.2⟩, setFail_get]
+    by_cases hr : t.next = N.nextState false N.states[id]!.fail t.byte ∧ t.next < N.states.size
+    · rw [ite_pos' hr]
+      obtain ⟨hr1, _⟩ := hr
+      rw [← hr1]
+    · rw [ite_neg' hr]
+  · rw [ite_neg' hc, ite_neg' hc, setFail_get, ite_neg' hc]
+
+theorem setFail_fields (N : NFA) (c f : Nat) :
+    (N.setFail c f).states.size = N.states.size ∧ (N.setFail c f).dense = N.dense ∧
+    (N.setFail c f).byteClasses = N.byteClasses ∧ (N.setFail c f).special = N.special ∧
+    (N.setFail c f).patternLens = N.patternLens ∧ (N.setFail c f).maxPatternLen = N.maxPatternLen := by
+  simp [NFA.setFail]
+
+theorem copyMatches_fields (N : NFA) (src dst : Nat) :
+    (N.copyMatches src dst).states.size = N.states.size ∧ (N.copyMatches src dst).dense = N.dense ∧
+    (N.copyMatches src dst).byteClasses = N.byteClasses ∧ (N.copyMatches src dst).special = N.special ∧
+    (N.copyMatches src dst).patternLens = N.patternLens ∧
+    (N.copyMatches src dst).maxPatternLen = N.maxPatternLen := by
+  unfold NFA.copyMatches
+  dsimp only
+  split <;> simp
+
+theorem fillChild_fields (N : NFA) (id : Nat) (t : Transition) :
+    (fillChild N id t).states.size = N.states.size ∧ (fillChild N id t).dense = N.dense ∧
+    (fillChild N id t).byteClasses = N.byteClasses ∧ (fillChild N id t).special = N.special ∧
+    (fillChild N id t).patternLens = N.patternLens ∧ (fillChild N id t).maxPatternLen = N.maxPatternLen := by
+  unfold fillChild
+  split
+  · exact setFail_fields N _ _
+  · obtain ⟨a1, a2, a3, a4, a5, a6⟩ := setFail_fields N t.next (N.nextState false N.states[id]!.fail t.byte)
+    obtain ⟨b1, b2, b3, b4, b5, b6⟩ := copyMatches_fields
+      (N.setFail t.next (N.nextState false N.states[id]!.fail t.byte))
+      (N.nextState false N.states[id]!.fail t.byte) t.next
+    exact ⟨b1.trans a1, b2.trans a2, b3.trans a3, b4.trans a4, b5.trans a5, b6.trans a6⟩
+
+theorem fillChild_proj (N : NFA) (id : Nat) (t : Transition) (j : Nat) :
+    (fillChild N id t).states[j]!.sparse = N.states[j]!.sparse ∧
+    (fillChild N id t).states[j]!.dense = N.states[j]!.dense := by
+  by_cases h : N.states[t.next]!.isMatch = true
+  · rw [fillChild_get_own N id t h]
+    split
+    · rename_i hc
+      obtain ⟨rfl, _⟩ := hc
+      exact ⟨rfl, rfl⟩
+    · exact ⟨rfl, rfl⟩
+  · have h' : N.states[t.next]!.isMatch = false := by simpa using h
+    rw [fillChild_get_other N id t h']
+    split
+    · rename_i hc
+      obtain ⟨rfl, _⟩ := hc
+      exact ⟨rfl, rfl⟩
+    · exact ⟨rfl, rfl⟩
+
+theorem Frame.fillChild {N0 N : NFA} (h : Frame N0 N) (id : Nat) (t : Transition) :
+    Frame N0 (fillChild N id t) := by
+  obtain ⟨f1, f2, f3, f4, f5, f6⟩ := fillChild_fields N id t
+  exact ⟨f1.trans h.size, fun s => (fillChild_proj N id t s).1.trans (h.sparse s),
+    fun s => (fillChild_proj N id t s).2.trans (h.dense s), f2.trans h.denseArr, f3.trans h.bc,
+    f4.trans h.special, f5.trans h.pl, f6.trans h.mx⟩
+
+
+
+/-! part 4: buffers, the parent of a child, and the invariant of the fill -/
+
+/-- A buffer that reads `f 0, ..., f (n-1)` and then `b`. -/
+def mkBuf (f : Nat → UInt8) (n : Nat) (b : UInt8) : ByteArray :=
+  ⟨(Array.ofFn (n := n) fun x => f x.val).push b⟩
+
+theorem mkBuf_lt (f : Nat → UInt8) (n : Nat) (b : UInt8) (x : Nat) (hx : x < n) :
+    (mkBuf f n b)[x]! = f x := by
+  have h : x < (mkBuf f n b).size := by simp [mkBuf, ByteArray.size]; omega
+  rw [getElem!_pos (mkBuf f n b) x h]
+  show ((Array.ofFn fun x => f x.val).push b)[x]'(by simp [mkBuf, ByteArray.size] at h ⊢; omega) = f x
+  simp [Array.getElem_push, hx]
+
+theorem mkBuf_eq (f : Nat → UInt8) (n : Nat) (b : UInt8) : (mkBuf f n b)[n]! = b := by
+  have h : n < (mkBuf f n b).size := by simp [mkBuf, ByteArray.size]
+  rw [getElem!_pos (mkBuf f n b) n h]
+  show ((Array.ofFn fun x => f x.val).push b)[n]'(by simp [mkBuf, ByteArray.size] at h ⊢) = b
+  simp [Array.getElem_push]
+
+theorem TransWF.ft_mem {nfa : NFA} {pats : Array ByteArray} (tw : TransWF nfa pats) {s : Nat}
+    {t : Transition} (ht : t ∈ nfa.states[s]!.sparse.toList) : nfa.followTransition s t.byte = t.next := by
+  rw [tw.follow_sparse, ftsp_eq_lk, List.drop_zero]; exact lk_mem (tw.sparse_sorted s) ht
+
+theorem TransWF.ft_entry {nfa : NFA} {pats : Array ByteArray} (tw : TransWF nfa pats) {s : Nat} {b : UInt8}
+    {c : Nat} (h : nfa.followTransition s b = c) (hc : c ≠ FAIL) :
+    ∃ t ∈ nfa.states[s]!.sparse.toList, t.byte = b ∧ t.next = c := by
+  rw [tw.follow_sparse, ftsp_eq_lk, List.drop_zero] at h
+  rcases lk_cases (tw.sparse_sorted s) b with ⟨t, ht, hb, hl⟩ | ⟨_, hl⟩
+  · exact ⟨t, ht, hb, hl.symm.trans h⟩
+  · exact absurd (h.symm.trans hl) hc
+
+theorem NFA.Lab.pos_ne {nfa : NFA} {s : Nat} {buf : ByteArray} {lo hi : Nat} (h : nfa.Lab s buf lo hi)
+    (hlt : lo < hi) : s ≠ DEAD ∧ s ≠ FAIL ∧ s ≠ nfa.special.startUnanchoredId := by
+  cases h with
+  | start => omega
+  | step _ he => exact ⟨he.2.2.1, he.2.1, he.2.2.2⟩
+
+/-- A child's label: from a label of the parent `p` and an edge `p -b-> c`, every label of `c` is the
+parent's label and `b`. -/
+theorem parent_label {N0 : NFA} {pats : Array ByteArray} (tw : TransWF N0 pats) {p : Nat}
+    {buf0 : ByteArray} {lo0 hi0 : Nat} (hp : N0.Lab p buf0 lo0 hi0) {b : UInt8} {c : Nat}
+    (he : N0.Edge p b c) {buf : ByteArray} {lo hi : Nat} (hc : N0.Lab c buf lo hi) :
+    hi - lo = (hi0 - lo0) + 1 ∧ N0.Lab p buf lo (hi - 1) ∧ buf[hi - 1]! = b := by
+  have hle := hp.le
+  let buf2 := mkBuf (fun x => buf0[lo0 + x]!) (hi0 - lo0) b
+  have hb2 : ∀ x, x < hi0 - lo0 → buf2[0 + x]! = buf0[lo0 + x]! := by
+    intro x hx; rw [Nat.zero_add]; exact mkBuf_lt _ _ _ x hx
+  have hp2 : N0.Lab p buf2 0 (hi0 - lo0) := by
+    have := hp.transfer buf2 0 hb2
+    rwa [Nat.zero_add] at this
+  have hc2 : N0.Lab c buf2 0 (hi0 - lo0 + 1) :=
+    NFA.Lab.step hp2 (by rw [mkBuf_eq]; exact he)
+  obtain ⟨hlen, hbytes⟩ := tw.inj c buf lo hi buf2 0 (hi0 - lo0 + 1) hc hc2
+  have hhi : hi - lo = hi0 - lo0 + 1 := by omega
+  refine ⟨hhi, ?_, ?_⟩
+  · have hp3 := hp2.transfer buf lo (fun x hx => by
+      have := hbytes x (by omega)
+      rw [this])
+    have : lo + (hi0 - lo0 - 0) = hi - 1 := by omega
+    rwa [this] at hp3
+  · have := hbytes (hi0 - lo0) (by omega)
+    rw [Nat.zero_add, mkBuf_eq] at this
+    have e : lo + (hi0 - lo0) = hi - 1 := by omega
+    rw [e] at this; exact this
+
+def MatSpec (nfa : NFA) (pats : Array ByteArray) (s : Nat) (buf : ByteArray) (lo hi : Nat) : Prop :=
+  ∀ i, i ∈ nfa.states[s]!.«matches».toList ↔ FW pats buf lo hi i
+
+/-- `s` is labelled by `d` bytes or fewer (and at least one). -/
+def Wl (N0 : NFA) (d : Nat) (s : Nat) : Prop :=
+  ∃ buf lo hi, N0.Lab s buf lo hi ∧ lo < hi ∧ hi - lo ≤ d
+
+/-- A label that is done: of at most `d` bytes, or of `d + 1` and in `W`. -/
+def Dn (d : Nat) (W : Nat → Prop) (s lo hi : Nat) : Prop :=
+  lo < hi ∧ (hi - lo ≤ d ∨ (hi - lo = d + 1 ∧ W s))
+
+/-- The invariant of the failure fill: `N` is `N0` with the failure transitions and the matches of the
+states labelled by at most `d` bytes, and those of the states in `W` (labelled by `d + 1`), computed;
+every other state is as in `N0`. -/
+structure FI (pats : Array ByteArray) (N0 : NFA) (d : Nat) (W : Nat → Prop) (N : NFA) : Prop where
+  frame : Frame N0 N
+  rest : ∀ s, ¬ (Wl N0 d s ∨ W s) → N.states[s]! = N0.states[s]!
+  right : ∀ s buf lo hi, N0.Lab s buf lo hi → Dn d W s lo hi →
+    FailSpec N pats s buf lo hi ∧ MatSpec N pats s buf lo hi
+  sorted : ∀ s : Nat, (N.states[s]!.«matches».toList).Pairwise (· < ·)
+  fl : ∀ s, s < N.states.size → N.states[s]!.fail < N.states.size
+  wne : ∀ s, W s → s ≠ DEAD ∧ s ≠ N0.special.startUnanchoredId
+
+theorem FailSpec.of_eq {N N' : NFA} {pats : Array ByteArray} {s : Nat} {buf : ByteArray} {lo hi : Nat}
+    (hL : ∀ x buf lo hi, N'.Lab x buf lo hi ↔ N.Lab x buf lo hi)
+    (hf : N'.states[s]!.fail = N.states[s]!.fail) (h : FailSpec N pats s buf lo hi) :
+    FailSpec N' pats s buf lo hi := by
+  obtain ⟨k, k1, k2, k3, k4, k5, k6⟩ := h
+  refine ⟨k, k1, k2, k3, k4, fun h1 => ?_, fun h1 => ?_⟩
+  · rw [hf]; exact (hL _ _ _ _).mpr (k5 h1)
+  · rw [hf]; exact k6 h1
+
+theorem FI.not_wr {pats : Array ByteArray} {N0 : NFA} {d : Nat} {W : Nat → Prop} {N : NFA}
+    (fi : FI pats N0 d W N) {s : Nat} (hs : s = DEAD ∨ s = N0.special.startUnanchoredId) :
+    ¬ (Wl N0 d s ∨ W s) := by
+  rintro (⟨buf, lo, hi, hl, hlt, _⟩ | hw)
+  · have := hl.pos_ne hlt
+    rcases hs with rfl | rfl
+    · exact this.1 rfl
+    · exact this.2.2 rfl
+  · have := fi.wne s hw
+    rcases hs with rfl | rfl
+    · exact this.1 rfl
+    · exact this.2 rfl
+
+theorem FI.dead_matches {pats : Array ByteArray} {N0 : NFA} {d : Nat} {W : Nat → Prop} {N : NFA}
+    (tw : TransWF N0 pats) (fi : FI pats N0 d W N) : N.states[DEAD]!.«matches» = #[] := by
+  rw [fi.rest DEAD (fi.not_wr (Or.inl rfl))]; exact tw.dead_matches
+
+theorem FI.transWF {pats : Array ByteArray} {N0 : NFA} {d : Nat} {W : Nat → Prop} {N : NFA}
+    (tw : TransWF N0 pats) (fi : FI pats N0 d W N) : TransWF N pats :=
+  tw.of_frame fi.frame fi.fl (fi.dead_matches tw)
+
+theorem fillChild_get_ne (N : NFA) (id : Nat) (t : Transition) {s : Nat} (hs : s ≠ t.next) :
+    (fillChild N id t).states[s]! = N.states[s]! := by
+  by_cases h : N.states[t.next]!.isMatch = true
+  · rw [fillChild_get_own N id t h, ite_neg' (fun h' => hs h'.1.symm)]
+  · have h' : N.states[t.next]!.isMatch = false := by simpa using h
+    rw [fillChild_get_other N id t h', ite_neg' (fun h' => hs h'.1.symm)]
+
+theorem fillChild_own (N : NFA) (id : Nat) (t : Transition) (h : N.states[t.next]!.isMatch = true)
+    (hsz : t.next < N.states.size) :
+    (fillChild N id t).states[t.next]!.fail = DEAD ∧
+    (fillChild N id t).states[t.next]!.«matches» = N.states[t.next]!.«matches» := by
+  rw [fillChild_get_own N id t h, ite_pos' ⟨rfl, hsz⟩]; exact ⟨rfl, rfl⟩
+
+theorem fillChild_other (N : NFA) (id : Nat) (t : Transition) (h : N.states[t.next]!.isMatch = false)
+    (hsz : t.next < N.states.size) :
+    (fillChild N id t).states[t.next]!.fail = N.nextState false N.states[id]!.fail t.byte ∧
+    (fillChild N id t).states[t.next]!.«matches» = N.states[t.next]!.«matches» ++
+      N.states[N.nextState false N.states[id]!.fail t.byte]!.«matches» := by
+  rw [fillChild_get_other N id t h, ite_pos' ⟨rfl, hsz⟩]; exact ⟨rfl, rfl⟩
+
+theorem ok_own {N' : NFA} {pats : Array ByteArray} (hpos : 0 < pats.size) {c : Nat} {buf : ByteArray}
+    {lo hi : Nat} (hlt : lo < hi) (hfc : N'.states[c]!.fail = DEAD)
+    (hm : ∀ i, i ∈ N'.states[c]!.«matches».toList ↔ OwnP pats buf lo hi i)
+    (h0 : ∃ i0, OwnP pats buf lo hi i0) :
+    FailSpec N' pats c buf lo hi ∧ MatSpec N' pats c buf lo hi := by
+  obtain ⟨i0, h0⟩ := h0
+  obtain ⟨K, hKa, hKb, hKc, hKd⟩ := exists_K hpos buf hlt
+  have hn : ¬ NoOccBefore pats buf lo K hi := fun h =>
+    h i0 lo h0.1 (Nat.le_refl _) hKa (occurs_of_ownP (Nat.le_of_lt hlt) h0)
+  exact ⟨⟨K, hKa, hKb, hKc, hKd, fun h => absurd h hn, fun _ => hfc⟩,
+    fun i => (hm i).trans (fw_of_own (Nat.le_of_lt hlt) h0 i)⟩
+
+theorem ok_root {N' : NFA} {pats : Array ByteArray} (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) {c : Nat} {buf : ByteArray} {lo : Nat}
+    (hfc : N'.states[c]!.fail = N'.special.startUnanchoredId)
+    (hm : ∀ i, i ∈ N'.states[c]!.«matches».toList ↔ OwnP pats buf lo (lo + 1) i)
+    (h0 : ∀ i, ¬ OwnP pats buf lo (lo + 1) i) :
+    FailSpec N' pats c buf lo (lo + 1) ∧ MatSpec N' pats c buf lo (lo + 1) := by
+  refine ⟨⟨lo + 1, by omega, Nat.le_refl _, inT_empty hpos buf _, fun j h1 h2 => by exfalso; omega,
+    fun _ => ?_, fun h => absurd ?_ h⟩, fun i => ?_⟩
+  · rw [hfc]; exact NFA.Lab.start _ _
+  · apply noOcc_of_inner (K := lo + 1) (hi := lo) (hK := fun j h1 h2 => by exfalso; omega) h0
+    intro i p hi_ hp hpK ho
+    have := hne i hi_
+    have := ho.1
+    omega
+  · constructor
+    · intro hi_; exact absurd ((hm i).mp hi_) (h0 i)
+    · rintro ⟨h1, h2, c', hc1, hc2, hc3, hc4⟩
+      have := hne i h1
+      exact (no_end_before (K := lo + 1) (fun j h1 h2 => by exfalso; omega) h0 h1 h2 hc1 (by omega) hc3 hc2).elim
+
+theorem FI.matSpec_le {pats : Array ByteArray} {N0 : NFA} {d : Nat} {W : Nat → Prop} {N : NFA}
+    (tw0 : TrieWF N0 pats) (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (fi : FI pats N0 d W N)
+    {s : Nat} {buf : ByteArray} {lo hi : Nat} (hl : N0.Lab s buf lo hi) (hn : hi - lo ≤ d) :
+    MatSpec N pats s buf lo hi := by
+  by_cases hlt : lo < hi
+  · exact (fi.right s buf lo hi hl ⟨hlt, Or.inl hn⟩).2
+  · have he : lo = hi := by have := hl.le; omega
+    subst he
+    have hs := hl.eq_start
+    intro i
+    rw [fi.rest s (fi.not_wr (Or.inr hs))]
+    constructor
+    · intro hi_
+      have := (tw0.own s buf lo lo hl i).mp hi_
+      have := hne i this.1
+      have := (tw0.own s buf lo lo hl i).mp hi_
+      omega
+    · rintro ⟨h1, h2, c, hc1, hc2, hc3, hc4⟩
+      have := hne i h1
+      omega
+
+
+
+/-! part 5: one child of a state of the level -/
+
+/-- A child has a label: the parent's, and the byte of the edge. -/
+theorem child_label {N0 : NFA} {p : Nat} {buf0 : ByteArray} {lo0 hi0 : Nat} (hp : N0.Lab p buf0 lo0 hi0)
+    {b : UInt8} {c : Nat} (he : N0.Edge p b c) : ∃ buf, N0.Lab c buf 0 (hi0 - lo0 + 1) := by
+  have hle := hp.le
+  have hb2 : ∀ x, x < hi0 - lo0 → (mkBuf (fun x => buf0[lo0 + x]!) (hi0 - lo0) b)[0 + x]! = buf0[lo0 + x]! := by
+    intro x hx; rw [Nat.zero_add]; exact mkBuf_lt _ _ _ x hx
+  have hp2 : N0.Lab p (mkBuf (fun x => buf0[lo0 + x]!) (hi0 - lo0) b) 0 (hi0 - lo0) := by
+    have := hp.transfer _ 0 hb2
+    rwa [Nat.zero_add] at this
+  exact ⟨_, NFA.Lab.step hp2 (by rw [mkBuf_eq]; exact he)⟩
+
+theorem fi_step {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) {d : Nat} (hd : 1 ≤ d) {W : Nat → Prop} {N : NFA}
+    (fi : FI pats N0 d W N) {p : Nat} {buf0 : ByteArray} {lo0 hi0 : Nat} (hp : N0.Lab p buf0 lo0 hi0)
+    (hpd : hi0 - lo0 = d) {t : Transition} (ht : t ∈ N0.states[p]!.sparse.toList) (hnw : ¬ W t.next) :
+    FI pats N0 d (fun s => W s ∨ s = t.next) (fillChild N p t) := by
+  have tw := tw0.trans
+  have hlt0 : lo0 < hi0 := by omega
+  have hcF : t.next ≠ FAIL := tw0.sparse_edge p buf0 lo0 hi0 hp hlt0 t ht
+  have hedge : N0.Edge p t.byte t.next := by
+    rcases tw.step_edge p buf0 lo0 hi0 hp hlt0 t.byte with h | h
+    · rw [tw.ft_mem ht] at h; exact absurd h hcF
+    · rw [tw.ft_mem ht] at h; exact h
+  have hnWl : ¬ Wl N0 d t.next := by
+    rintro ⟨buf, lo, hi, hl, hlt, hle⟩
+    have := (parent_label tw hp hedge hl).1
+    omega
+  have hcnw : ¬ (Wl N0 d t.next ∨ W t.next) := fun h => h.elim hnWl hnw
+  have hN0c : N.states[t.next]! = N0.states[t.next]! := fi.rest _ hcnw
+  have hLab : ∀ x buf lo hi, (fillChild N p t).Lab x buf lo hi ↔ N.Lab x buf lo hi := fun x buf lo hi =>
+    ((fi.frame.fillChild p t).lab x buf lo hi).trans (fi.frame.lab x buf lo hi).symm
+  have hsz : t.next < N.states.size := by
+    rw [fi.frame.size]; exact tw.next_lt p t (tw.lab_lt _ _ _ _ hp) ht
+  have hdm : N.states[DEAD]!.«matches» = #[] := fi.dead_matches tw
+  have twN : TransWF N pats := fi.transWF tw
+  have hD : (0 : Nat) < N.states.size := by omega
+  -- the invariant for a label of the child
+  have key : ∀ {buf : ByteArray} {lo hi' : Nat}, N0.Lab t.next buf lo (hi' + 1) →
+      FailSpec (fillChild N p t) pats t.next buf lo (hi' + 1) ∧
+      MatSpec (fillChild N p t) pats t.next buf lo (hi' + 1) ∧
+      (fillChild N p t).states[t.next]!.fail < N.states.size := by
+    intro buf lo hi' hl
+    obtain ⟨hlen, hlabp, hbyte⟩ := parent_label tw hp hedge hl
+    simp only [Nat.add_sub_cancel] at hlabp hbyte
+    have hlt' : lo < hi' := by omega
+    by_cases hm : N.states[t.next]!.isMatch = true
+    · have hown : ∀ i, i ∈ (fillChild N p t).states[t.next]!.«matches».toList ↔ OwnP pats buf lo (hi' + 1) i := by
+        intro i
+        rw [(fillChild_own N p t hm hsz).2, hN0c]
+        exact tw0.own _ buf lo (hi' + 1) hl i
+      have h0 : ∃ i0, OwnP pats buf lo (hi' + 1) i0 := by
+        have hne' : N0.states[t.next]!.«matches» ≠ #[] := by
+          rw [← hN0c]; exact (isMatch_iff _).mp hm
+        obtain ⟨i0, hi0⟩ : ∃ i0, i0 ∈ N0.states[t.next]!.«matches».toList := by
+          cases hh : N0.states[t.next]!.«matches» with
+          | mk l =>
+            cases l with
+            | nil => rw [hh] at hne'; exact absurd rfl hne'
+            | cons a l => exact ⟨a, by simp⟩
+        exact ⟨i0, (tw0.own _ buf lo (hi' + 1) hl i0).mp hi0⟩
+      obtain ⟨hf, hmm⟩ := ok_own hpos (by omega) (fillChild_own N p t hm hsz).1 hown h0
+      exact ⟨hf, hmm, by rw [(fillChild_own N p t hm hsz).1]; exact hD⟩
+    · have hm' : N.states[t.next]!.isMatch = false := by simpa using hm
+      have hM0 : N.states[t.next]!.«matches» = #[] := by
+        have : ¬ N.states[t.next]!.«matches» ≠ #[] := fun h => hm ((isMatch_iff _).mpr h)
+        exact Classical.not_not.mp this
+      have hown : ∀ i, ¬ OwnP pats buf lo (hi' + 1) i := by
+        intro i hi_
+        have := (tw0.own _ buf lo (hi' + 1) hl i).mpr hi_
+        rw [← hN0c, hM0] at this
+        simp at this
+      have hfailN : ∀ s buf lo hi, N.Lab s buf lo hi → lo < hi → hi - lo ≤ d → FailSpec N pats s buf lo hi :=
+        fun s buf lo hi h h1 h2 => (fi.right s buf lo hi ((fi.frame.lab _ _ _ _).mp h) ⟨h1, Or.inl h2⟩).1
+      have hlabpN : N.Lab p buf lo hi' := (fi.frame.lab _ _ _ _).mpr hlabp
+      obtain ⟨K, hKa, hKb, hKc, hKd, hK5, hK6⟩ :=
+        fill_spec N pats twN hpos hne d hfailN hlabpN hlt' (by omega) hown
+      rw [hbyte] at hK5 hK6
+      obtain ⟨hf1, hf2⟩ := fillChild_other N p t hm' hsz
+      have hr : N.nextState false N.states[p]!.fail t.byte < N.states.size := by
+        by_cases hNO : NoOccBefore pats buf lo K (hi' + 1)
+        · have := hK5 hNO
+          rw [fi.frame.size]
+          exact tw.lab_lt _ _ _ _ ((fi.frame.lab _ _ _ _).mp this)
+        · rw [hK6 hNO]; exact hD
+      refine ⟨⟨K, hKa, hKb, hKc, hKd, fun h => ?_, fun h => ?_⟩, fun i => ?_, by rw [hf1]; exact hr⟩
+      · rw [hf1]; exact (hLab _ _ _ _).mpr (hK5 h)
+      · rw [hf1]; exact hK6 h
+      · rw [hf2, hM0, Array.empty_append]
+        by_cases hNO : NoOccBefore pats buf lo K (hi' + 1)
+        · have hlabr := hK5 hNO
+          have := fi.matSpec_le tw0 hne ((fi.frame.lab _ _ _ _).mp hlabr) (d := d) (by omega) i
+          exact this.trans (fw_lift (Nat.le_of_lt hKa) hKd hown hNO i)
+        · rw [hK6 hNO, hdm]
+          simp only [List.not_mem_nil, false_iff]
+          exact fw_none hKd hown hNO i
+  refine ⟨fi.frame.fillChild p t, ?_, ?_, ?_, ?_, ?_⟩
+  · intro s hs
+    have hsc : s ≠ t.next := fun e => hs (Or.inr (Or.inr e))
+    have hs' : ¬ (Wl N0 d s ∨ W s) := fun h => hs (h.elim Or.inl (fun h => Or.inr (Or.inl h)))
+    rw [fillChild_get_ne N p t hsc]
+    exact fi.rest s hs'
+  · intro s buf lo hi hl ⟨hlt, hdn⟩
+    by_cases hsc : s = t.next
+    · subst hsc
+      obtain ⟨hlen, _, _⟩ := parent_label tw hp hedge hl
+      obtain ⟨hi', rfl⟩ : ∃ hi', hi = hi' + 1 := ⟨hi - 1, by omega⟩
+      obtain ⟨a, b, _⟩ := key hl
+      exact ⟨a, b⟩
+    · have hdn' : Dn d W s lo hi := by
+        refine ⟨hlt, ?_⟩
+        rcases hdn with h | ⟨h1, h2 | h2⟩
+        · exact Or.inl h
+        · exact Or.inr ⟨h1, h2⟩
+        · exact absurd h2 hsc
+      obtain ⟨hf, hmm⟩ := fi.right s buf lo hi hl hdn'
+      have hne' := fillChild_get_ne N p t hsc
+      exact ⟨FailSpec.of_eq hLab (by rw [hne']) hf, fun i => by rw [hne']; exact hmm i⟩
+  · intro s
+    by_cases hsc : s = t.next
+    · subst hsc
+      -- the matches of the child: the own matches, or those of the failure state
+      by_cases hm : N.states[t.next]!.isMatch = true
+      · rw [(fillChild_own N p t hm hsz).2]; exact fi.sorted _
+      · have hm' : N.states[t.next]!.isMatch = false := by simpa using hm
+        have hM0 : N.states[t.next]!.«matches» = #[] := by
+          have : ¬ N.states[t.next]!.«matches» ≠ #[] := fun h => hm ((isMatch_iff _).mpr h)
+          exact Classical.not_not.mp this
+        rw [(fillChild_other N p t hm' hsz).2, hM0, Array.empty_append]
+        exact fi.sorted _
+    · rw [fillChild_get_ne N p t hsc]; exact fi.sorted s
+  · intro s hs
+    have hsz' : s < N.states.size := by rw [(fillChild_fields N p t).1] at hs; exact hs
+    by_cases hsc : s = t.next
+    · subst hsc
+      obtain ⟨buf, hl⟩ := child_label hp hedge
+      have := (key (hi' := hi0 - lo0) hl).2.2
+      rw [(fillChild_fields N p t).1]; exact this
+    · rw [fillChild_get_ne N p t hsc, (fillChild_fields N p t).1]; exact fi.fl s hsz'
+  · intro s hs
+    rcases hs with hs | rfl
+    · exact fi.wne s hs
+    · exact ⟨hedge.2.2.1, hedge.2.2.2⟩
+
+
+
+/-! part 6: the loops as folds over lists -/
+
+/-- The body of the first fold of `fillFailureTransitions`. -/
+def rootStep (uid : Nat) (acc : NFA × Array Nat) (t : Transition) : NFA × Array Nat :=
+  if t.next == uid then acc
+  else ((if acc.1.states[t.next]!.isMatch then acc.1.setFail t.next DEAD else acc.1), acc.2.push t.next)
+
+/-- One child of one state of the level: the body of the inner fold of `fillLevels`. -/
+def childStep (id : Nat) (acc : NFA × Array Nat) (t : Transition) : NFA × Array Nat :=
+  (fillChild acc.1 id t, acc.2.push t.next)
+
+/-- One state of the level: the body of the outer fold of `fillLevels`. -/
+def parentStep (acc : NFA × Array Nat) (id : Nat) : NFA × Array Nat :=
+  acc.1.states[id]!.sparse.toList.foldl (childStep id) acc
+
+theorem fillFailureTransitions_eq (nfa : NFA) : fillFailureTransitions nfa =
+    fillLevels (nfa.states[nfa.special.startUnanchoredId]!.sparse.toList.foldl
+        (rootStep nfa.special.startUnanchoredId) (nfa, #[])).1
+      (nfa.states[nfa.special.startUnanchoredId]!.sparse.toList.foldl
+        (rootStep nfa.special.startUnanchoredId) (nfa, #[])).2
+      (nfa.states[nfa.special.startUnanchoredId]!.sparse.toList.foldl
+        (rootStep nfa.special.startUnanchoredId) (nfa, #[])).1.maxPatternLen := by
+  unfold fillFailureTransitions
+  simp only [← Array.foldl_toList]
+  rfl
+
+theorem fillLevels_zero (nfa : NFA) (level : Array Nat) : fillLevels nfa level 0 = nfa := by
+  rw [fillLevels]
+
+theorem fillLevels_succ (nfa : NFA) (level : Array Nat) (fuel : Nat) :
+    fillLevels nfa level (fuel + 1) =
+      if level.isEmpty then nfa
+      else fillLevels (level.toList.foldl parentStep (nfa, #[])).1
+        (level.toList.foldl parentStep (nfa, #[])).2 fuel := by
+  rw [fillLevels]
+  split
+  · rfl
+  · simp only [← Array.foldl_toList]
+    rfl
+
+
+
+/-! part 7: the first level (the children of the start state) -/
+
+theorem Frame.setFail {N0 N : NFA} (h : Frame N0 N) (c f : Nat) : Frame N0 (N.setFail c f) := by
+  obtain ⟨f1, f2, f3, f4, f5, f6⟩ := setFail_fields N c f
+  refine ⟨f1.trans h.size, fun s => ?_, fun s => ?_, f2.trans h.denseArr, f3.trans h.bc, f4.trans h.special,
+    f5.trans h.pl, f6.trans h.mx⟩
+  · rw [setFail_get]
+    split
+    · rename_i hc; obtain ⟨rfl, _⟩ := hc; exact h.sparse _
+    · exact h.sparse s
+  · rw [setFail_get]
+    split
+    · rename_i hc; obtain ⟨rfl, _⟩ := hc; exact h.dense _
+    · exact h.dense s
+
+theorem setFail_matches (N : NFA) (c f j : Nat) :
+    (N.setFail c f).states[j]!.«matches» = N.states[j]!.«matches» := by
+  rw [setFail_get]
+  split
+  · rename_i h; obtain ⟨rfl, _⟩ := h; rfl
+  · rfl
+
+theorem FI.congrW {pats : Array ByteArray} {N0 : NFA} {d : Nat} {W W' : Nat → Prop} {N : NFA}
+    (h : ∀ s, W s ↔ W' s) (fi : FI pats N0 d W N) : FI pats N0 d W' N where
+  frame := fi.frame
+  rest := fun s hs => fi.rest s (fun h' => hs (h'.elim Or.inl (fun hw => Or.inr ((h s).mp hw))))
+  right := fun s buf lo hi hl hdn => by
+    obtain ⟨hlt, hdn⟩ := hdn
+    refine fi.right s buf lo hi hl ⟨hlt, ?_⟩
+    rcases hdn with h1 | ⟨h1, h2⟩
+    · exact Or.inl h1
+    · exact Or.inr ⟨h1, (h s).mpr h2⟩
+  sorted := fi.sorted
+  fl := fi.fl
+  wne := fun s hs => fi.wne s ((h s).mpr hs)
+
+theorem FI.congr_d {pats : Array ByteArray} {N0 : NFA} {d d' : Nat} {W W' : Nat → Prop} {N : NFA}
+    (hD : ∀ s, (Wl N0 d s ∨ W s) ↔ (Wl N0 d' s ∨ W' s))
+    (hn : ∀ s buf lo hi, N0.Lab s buf lo hi → (Dn d W s lo hi ↔ Dn d' W' s lo hi))
+    (hw : ∀ s, W' s → s ≠ DEAD ∧ s ≠ N0.special.startUnanchoredId) (fi : FI pats N0 d W N) :
+    FI pats N0 d' W' N where
+  frame := fi.frame
+  rest := fun s hs => fi.rest s (fun h => hs ((hD s).mp h))
+  right := fun s buf lo hi hl h => fi.right s buf lo hi hl ((hn s buf lo hi hl).mpr h)
+  sorted := fi.sorted
+  fl := fi.fl
+  wne := hw
+
+/-- Add one written state `c` to an invariant, when `N'` differs from `N` only at `c`. -/
+theorem fi_extend {pats : Array ByteArray} {N0 : NFA} {d : Nat} {W : Nat → Prop} {N N' : NFA}
+    (fi : FI pats N0 d W N) {c : Nat} (hframe : Frame N0 N') (hne : ∀ s, s ≠ c → N'.states[s]! = N.states[s]!)
+    (hcw : c ≠ DEAD ∧ c ≠ N0.special.startUnanchoredId)
+    (hnew : ∀ buf lo hi, N0.Lab c buf lo hi → Dn d (fun s => W s ∨ s = c) c lo hi →
+      FailSpec N' pats c buf lo hi ∧ MatSpec N' pats c buf lo hi)
+    (hsorted : (N'.states[c]!.«matches».toList).Pairwise (· < ·))
+    (hfl : c < N'.states.size → N'.states[c]!.fail < N'.states.size) :
+    FI pats N0 d (fun s => W s ∨ s = c) N' where
+  frame := hframe
+  rest := fun s hs => by
+    have hsc : s ≠ c := fun e => hs (Or.inr (Or.inr e))
+    rw [hne s hsc]
+    exact fi.rest s (fun h => hs (h.elim Or.inl (fun h => Or.inr (Or.inl h))))
+  right := fun s buf lo hi hl hdn => by
+    by_cases hsc : s = c
+    · subst hsc; exact hnew buf lo hi hl hdn
+    · obtain ⟨hlt, hdn⟩ := hdn
+      have hdn' : Dn d W s lo hi := by
+        refine ⟨hlt, ?_⟩
+        rcases hdn with h | ⟨h1, h2 | h2⟩
+        · exact Or.inl h
+        · exact Or.inr ⟨h1, h2⟩
+        · exact absurd h2 hsc
+      obtain ⟨hf, hmm⟩ := fi.right s buf lo hi hl hdn'
+      have hL : ∀ x buf lo hi, N'.Lab x buf lo hi ↔ N.Lab x buf lo hi := fun x buf lo hi =>
+        (hframe.lab x buf lo hi).trans (fi.frame.lab x buf lo hi).symm
+      exact ⟨FailSpec.of_eq hL (by rw [hne s hsc]) hf, fun i => by rw [hne s hsc]; exact hmm i⟩
+  sorted := fun s => by
+    by_cases hsc : s = c
+    · subst hsc; exact hsorted
+    · rw [hne s hsc]; exact fi.sorted s
+  fl := fun s hs => by
+    by_cases hsc : s = c
+    · subst hsc; exact hfl hs
+    · rw [hne s hsc]
+      have := fi.fl s (by rw [fi.frame.size, ← hframe.size]; exact hs)
+      rw [hframe.size, ← fi.frame.size]; exact this
+  wne := fun s hs => by
+    rcases hs with hs | rfl
+    · exact fi.wne s hs
+    · exact hcw
+
+theorem own_exists {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) {c : Nat} {buf : ByteArray}
+    {lo hi : Nat} (hl : N0.Lab c buf lo hi) (hm : N0.states[c]!.«matches» ≠ #[]) :
+    ∃ i0, OwnP pats buf lo hi i0 := by
+  obtain ⟨i0, hi0⟩ : ∃ i0, i0 ∈ N0.states[c]!.«matches».toList := by
+    cases hh : N0.states[c]!.«matches» with
+    | mk l =>
+      cases l with
+      | nil => rw [hh] at hm; exact absurd rfl hm
+      | cons a l => exact ⟨a, by simp⟩
+  exact ⟨i0, (tw0.own _ buf lo hi hl i0).mp hi0⟩
+
+theorem no_own {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) {c : Nat} {buf : ByteArray}
+    {lo hi : Nat} (hl : N0.Lab c buf lo hi) (hm : N0.states[c]!.«matches» = #[]) :
+    ∀ i, ¬ OwnP pats buf lo hi i := by
+  intro i hi_
+  have := (tw0.own _ buf lo hi hl i).mpr hi_
+  rw [hm] at this
+  simp at this
+
+/-- One child of the start state. -/
+theorem fi_step_root {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) {W : Nat → Prop} {N : NFA} (fi : FI pats N0 0 W N)
+    {t : Transition} (ht : t ∈ N0.states[N0.special.startUnanchoredId]!.sparse.toList)
+    (hnu : t.next ≠ N0.special.startUnanchoredId) (hnw : ¬ W t.next) :
+    FI pats N0 0 (fun s => W s ∨ s = t.next)
+      (if N.states[t.next]!.isMatch then N.setFail t.next DEAD else N) := by
+  have tw := tw0.trans
+  have hedge : N0.Edge N0.special.startUnanchoredId t.byte t.next := by
+    rcases tw.start_edge t.byte with h | h
+    · rw [tw.ft_mem ht] at h; exact absurd h hnu
+    · rw [tw.ft_mem ht] at h; exact h
+  have hu : N0.special.startUnanchoredId < N0.states.size := tw.lab_lt _ ByteArray.empty 0 0 (NFA.Lab.start _ _)
+  have hsz : t.next < N.states.size := by
+    rw [fi.frame.size]; exact tw.next_lt _ t hu ht
+  have hnWl : ¬ Wl N0 0 t.next := by
+    rintro ⟨buf, lo, hi, _, hlt, hle⟩; omega
+  have hcnw : ¬ (Wl N0 0 t.next ∨ W t.next) := fun h => h.elim hnWl hnw
+  have hN0c : N.states[t.next]! = N0.states[t.next]! := fi.rest _ hcnw
+  have lab1 : ∀ {buf : ByteArray} {lo hi : Nat}, N0.Lab t.next buf lo hi →
+      Dn 0 (fun s => W s ∨ s = t.next) t.next lo hi → hi = lo + 1 := by
+    intro buf lo hi _ hdn
+    obtain ⟨h1, h2 | ⟨h2, _⟩⟩ := hdn <;> omega
+  have hD : (0 : Nat) < N.states.size := by omega
+  by_cases hm : N.states[t.next]!.isMatch = true
+  · rw [ite_pos' hm]
+    refine fi_extend fi (fi.frame.setFail _ _) (fun s hs => ?_) ⟨hedge.2.2.1, hedge.2.2.2⟩ ?_ ?_ ?_
+    · rw [setFail_get, ite_neg' (fun h => hs h.1.symm)]
+    · intro buf lo hi hl hdn
+      obtain rfl := lab1 hl hdn
+      refine ok_own hpos (by omega) (by rw [setFail_get, ite_pos' ⟨rfl, hsz⟩]) (fun i => ?_) ?_
+      · rw [setFail_matches, hN0c]; exact tw0.own _ buf lo (lo + 1) hl i
+      · exact own_exists tw0 hl (by rw [← hN0c]; exact (isMatch_iff _).mp hm)
+    · rw [setFail_matches]; exact fi.sorted _
+    · intro hs
+      rw [setFail_get, ite_pos' ⟨rfl, hsz⟩]
+      show DEAD < _
+      rw [(setFail_fields N _ _).1]; exact hD
+  · rw [ite_neg' hm]
+    have hM0 : N0.states[t.next]!.«matches» = #[] := by
+      have : ¬ N0.states[t.next]!.«matches» ≠ #[] := fun h => hm (by rw [hN0c]; exact (isMatch_iff _).mpr h)
+      exact Classical.not_not.mp this
+    refine fi_extend fi fi.frame (fun s _ => rfl) ⟨hedge.2.2.1, hedge.2.2.2⟩ ?_ (fi.sorted _)
+      (fun hs => fi.fl _ hs)
+    intro buf lo hi hl hdn
+    obtain rfl := lab1 hl hdn
+    refine ok_root hpos hne ?_ (fun i => ?_) (no_own tw0 hl hM0)
+    · rw [hN0c, tw0.fail_start _ buf lo (lo + 1) hl (by omega), fi.frame.special]
+    · rw [hN0c]; exact tw0.own _ buf lo (lo + 1) hl i
+
+
+
+/-! part 8: the children of a level, each once -/
+
+/-- `s` is labelled by exactly `d` bytes. -/
+def PL (N0 : NFA) (d : Nat) (s : Nat) : Prop := ∃ buf lo hi, N0.Lab s buf lo hi ∧ hi - lo = d
+
+/-- The targets of a state's transitions. -/
+def kids (N0 : NFA) (p : Nat) : List Nat := (N0.states[p]!.sparse.toList).map (·.next)
+
+theorem entry_edge_pos {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) {p : Nat}
+    {buf : ByteArray} {lo hi : Nat} (hp : N0.Lab p buf lo hi) (hlt : lo < hi) {t : Transition}
+    (ht : t ∈ N0.states[p]!.sparse.toList) : N0.Edge p t.byte t.next := by
+  have tw := tw0.trans
+  have hcF : t.next ≠ FAIL := tw0.sparse_edge p buf lo hi hp hlt t ht
+  rcases tw.step_edge p buf lo hi hp hlt t.byte with h | h
+  · rw [tw.ft_mem ht] at h; exact absurd h hcF
+  · rw [tw.ft_mem ht] at h; exact h
+
+theorem entry_edge_root {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) {t : Transition}
+    (ht : t ∈ N0.states[N0.special.startUnanchoredId]!.sparse.toList)
+    (hnu : t.next ≠ N0.special.startUnanchoredId) : N0.Edge N0.special.startUnanchoredId t.byte t.next := by
+  have tw := tw0.trans
+  rcases tw.start_edge t.byte with h | h
+  · rw [tw.ft_mem ht] at h; exact absurd h hnu
+  · rw [tw.ft_mem ht] at h; exact h
+
+theorem edge_unique {pats : Array ByteArray} {N0 : NFA} (tw : TransWF N0 pats) {p p' : Nat} {b b' : UInt8}
+    {c : Nat} (hp : ∃ buf lo hi, N0.Lab p buf lo hi) (hp' : ∃ buf lo hi, N0.Lab p' buf lo hi)
+    (he : N0.Edge p b c) (he' : N0.Edge p' b' c) : p = p' ∧ b = b' := by
+  obtain ⟨buf0, lo0, hi0, hl⟩ := hp
+  obtain ⟨buf0', lo0', hi0', hl'⟩ := hp'
+  obtain ⟨buf, hc⟩ := child_label hl he
+  obtain ⟨_, h1, h2⟩ := parent_label tw hl he hc
+  obtain ⟨_, h1', h2'⟩ := parent_label tw hl' he' hc
+  exact ⟨h1.det h1', h2.symm.trans h2'⟩
+
+/-- The targets of a sorted list of transitions are distinct, when two transitions with one target have one
+byte (restricted to those the predicate holds of). -/
+theorem nodup_next {P : Transition → Bool} : ∀ l : List Transition, Srt l →
+    (∀ t1 ∈ l, ∀ t2 ∈ l, P t1 = true → P t2 = true → t1.next = t2.next → t1.byte = t2.byte) →
+    ((l.filter P).map (·.next)).Nodup := by
+  intro l
+  induction l with
+  | nil => intro _ _; simp
+  | cons t l ih =>
+    intro hs hinj
+    unfold Srt at hs
+    rw [List.map_cons, List.pairwise_cons] at hs
+    have ih' := ih hs.2 (fun t1 h1 t2 h2 => hinj t1 (List.mem_cons_of_mem _ h1) t2 (List.mem_cons_of_mem _ h2))
+    rw [List.filter_cons]
+    by_cases hP : P t = true
+    · rw [ite_pos' hP, List.map_cons, List.nodup_cons]
+      refine ⟨fun hmem => ?_, ih'⟩
+      obtain ⟨t', ht', hn⟩ := List.mem_map.mp hmem
+      obtain ⟨ht'l, hPt'⟩ := List.mem_filter.mp ht'
+      have hb := hinj t (List.mem_cons_self ..) t' (List.mem_cons_of_mem _ ht'l) hP hPt' hn.symm
+      have hlt := hs.1 t'.byte (List.mem_map_of_mem ht'l)
+      rw [hb] at hlt
+      exact UInt8.lt_irrefl _ hlt
+    · rw [ite_neg' hP]; exact ih'
+
+theorem kids_nodup {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) {p : Nat} {buf : ByteArray}
+    {lo hi : Nat} (hp : N0.Lab p buf lo hi) (hlt : lo < hi) : (kids N0 p).Nodup := by
+  have tw := tw0.trans
+  have := nodup_next (P := fun _ => true) N0.states[p]!.sparse.toList (tw.sparse_sorted p) (by
+    intro t1 h1 t2 h2 _ _ hn
+    have e1 := entry_edge_pos tw0 hp hlt h1
+    have e2 := entry_edge_pos tw0 hp hlt h2
+    rw [hn] at e1
+    exact (edge_unique tw ⟨buf, lo, hi, hp⟩ ⟨buf, lo, hi, hp⟩ e1 e2).2)
+  have h2 : N0.states[p]!.sparse.toList.filter (fun _ => true) = N0.states[p]!.sparse.toList :=
+    List.filter_eq_self.mpr (fun _ _ => rfl)
+  rw [h2] at this
+  exact this
+
+theorem kids_pl {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) {d p : Nat} (hp : PL N0 d p)
+    (hd : 1 ≤ d) : ∀ x ∈ kids N0 p, PL N0 (d + 1) x := by
+  obtain ⟨buf, lo, hi, hl, hlen⟩ := hp
+  intro x hx
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
+  have he := entry_edge_pos tw0 hl (by omega) ht
+  obtain ⟨buf', hc⟩ := child_label hl he
+  exact ⟨buf', 0, hi - lo + 1, hc, by omega⟩
+
+theorem pl_mem_kids {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) {d x : Nat}
+    (hx : PL N0 (d + 1) x) : ∃ p, PL N0 d p ∧ x ∈ kids N0 p := by
+  have tw := tw0.trans
+  obtain ⟨buf, lo, hi, hl, hlen⟩ := hx
+  obtain ⟨hi', rfl⟩ : ∃ hi', hi = hi' + 1 := ⟨hi - 1, by omega⟩
+  obtain ⟨s0, hs0, he⟩ := hl.inv_step (by omega)
+  refine ⟨s0, ⟨buf, lo, hi', hs0, by omega⟩, ?_⟩
+  obtain ⟨t, ht, _, hn⟩ := tw.ft_entry he.1 he.2.1
+  exact List.mem_map.mpr ⟨t, ht, hn⟩
+
+theorem kids_disjoint {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) {d p q : Nat}
+    (hd : 1 ≤ d) (hp : PL N0 d p) (hq : PL N0 d q) (hpq : p ≠ q) : ∀ x ∈ kids N0 p, x ∉ kids N0 q := by
+  intro x hx hx'
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
+  obtain ⟨t', ht', hn⟩ := List.mem_map.mp hx'
+  obtain ⟨buf, lo, hi, hl, hlen⟩ := hp
+  obtain ⟨buf', lo', hi', hl', hlen'⟩ := hq
+  have e1 := entry_edge_pos tw0 hl (by omega) ht
+  have e2 := entry_edge_pos tw0 hl' (by omega) ht'
+  rw [hn] at e2
+  exact hpq (edge_unique tw0.trans ⟨buf, lo, hi, hl⟩ ⟨buf', lo', hi', hl'⟩ e1 e2).1
+
+theorem flat_nodup {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) {d : Nat} (hd : 1 ≤ d) :
+    ∀ ps : List Nat, ps.Nodup → (∀ p ∈ ps, PL N0 d p) → (ps.flatMap (kids N0)).Nodup := by
+  intro ps
+  induction ps with
+  | nil => intro _ _; simp
+  | cons p ps ih =>
+    intro hnd hpl
+    rw [List.flatMap_cons, List.nodup_append]
+    rw [List.nodup_cons] at hnd
+    refine ⟨?_, ih hnd.2 (fun q hq => hpl q (List.mem_cons_of_mem _ hq)), ?_⟩
+    · obtain ⟨buf, lo, hi, hl, hlen⟩ := hpl p (List.mem_cons_self ..)
+      exact kids_nodup tw0 hl (by omega)
+    · intro a ha b hb hab
+      subst hab
+      obtain ⟨q, hq, hbq⟩ := List.mem_flatMap.mp hb
+      exact kids_disjoint tw0 hd (hpl p (List.mem_cons_self ..)) (hpl q (List.mem_cons_of_mem _ hq))
+        (fun e => hnd.1 (e ▸ hq)) a ha hbq
+
+theorem level_char {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) {d : Nat} (hd : 1 ≤ d)
+    {ps : List Nat} (hps : ∀ q, q ∈ ps ↔ PL N0 d q) : ∀ x, x ∈ ps.flatMap (kids N0) ↔ PL N0 (d + 1) x := by
+  intro x
+  constructor
+  · intro hx
+    obtain ⟨p, hp, hxp⟩ := List.mem_flatMap.mp hx
+    exact kids_pl tw0 ((hps p).mp hp) hd x hxp
+  · intro hx
+    obtain ⟨p, hp, hxp⟩ := pl_mem_kids tw0 hx
+    exact List.mem_flatMap.mpr ⟨p, (hps p).mpr hp, hxp⟩
+
+/-- The children of the start state, in the order of its transitions. -/
+def rootKids (N0 : NFA) : List Nat :=
+  ((N0.states[N0.special.startUnanchoredId]!.sparse.toList).filter
+    (fun t => t.next != N0.special.startUnanchoredId)).map (·.next)
+
+theorem rootKids_nodup {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) : (rootKids N0).Nodup := by
+  have tw := tw0.trans
+  have hl : N0.Lab N0.special.startUnanchoredId ByteArray.empty 0 0 := NFA.Lab.start _ _
+  refine nodup_next _ (tw.sparse_sorted _) ?_
+  intro t1 h1 t2 h2 p1 p2 hn
+  have n1 : t1.next ≠ N0.special.startUnanchoredId := by simpa using p1
+  have n2 : t2.next ≠ N0.special.startUnanchoredId := by simpa using p2
+  have e1 := entry_edge_root tw0 h1 n1
+  have e2 := entry_edge_root tw0 h2 n2
+  rw [hn] at e1
+  exact (edge_unique tw ⟨_, _, _, hl⟩ ⟨_, _, _, hl⟩ e1 e2).2
+
+theorem rootKids_char {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) :
+    ∀ x, x ∈ rootKids N0 ↔ PL N0 1 x := by
+  have tw := tw0.trans
+  have hl : N0.Lab N0.special.startUnanchoredId ByteArray.empty 0 0 := NFA.Lab.start _ _
+  intro x
+  constructor
+  · intro hx
+    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
+    obtain ⟨htl, hP⟩ := List.mem_filter.mp ht
+    have hnu : t.next ≠ N0.special.startUnanchoredId := by simpa using hP
+    obtain ⟨buf', hc⟩ := child_label hl (entry_edge_root tw0 htl hnu)
+    exact ⟨buf', 0, 0 - 0 + 1, hc, by omega⟩
+  · rintro ⟨buf, lo, hi, hlx, hlen⟩
+    obtain ⟨hi', rfl⟩ : ∃ hi', hi = hi' + 1 := ⟨hi - 1, by omega⟩
+    obtain ⟨s0, hs0, he⟩ := hlx.inv_step (by omega)
+    have hs0u : s0 = N0.special.startUnanchoredId := by
+      have : hi' = lo := by omega
+      subst this; exact hs0.eq_start
+    subst hs0u
+    obtain ⟨t, ht, _, hn⟩ := tw.ft_entry he.1 he.2.1
+    refine List.mem_map.mpr ⟨t, List.mem_filter.mpr ⟨ht, ?_⟩, hn⟩
+    simp only [bne_iff_ne, ne_eq]
+    rw [hn]; exact he.2.2.2
+
+
+
+/-! part 9: the folds -/
+
+theorem inner_fold {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) {d : Nat} (hd : 1 ≤ d) {p : Nat} {buf0 : ByteArray}
+    {lo0 hi0 : Nat} (hp : N0.Lab p buf0 lo0 hi0) (hpd : hi0 - lo0 = d) :
+    ∀ (ts : List Transition) (N : NFA) (next : Array Nat),
+      (∀ t ∈ ts, t ∈ N0.states[p]!.sparse.toList) → (ts.map (·.next)).Nodup →
+      (∀ t ∈ ts, t.next ∉ next.toList) → FI pats N0 d (fun s => s ∈ next.toList) N →
+      FI pats N0 d (fun s => s ∈ (ts.foldl (childStep p) (N, next)).2.toList)
+        (ts.foldl (childStep p) (N, next)).1 ∧
+      (ts.foldl (childStep p) (N, next)).2.toList = next.toList ++ ts.map (·.next) := by
+  intro ts
+  induction ts with
+  | nil => intro N next _ _ _ fi; exact ⟨fi, by simp⟩
+  | cons t ts ih =>
+    intro N next hsub hnd hnot fi
+    rw [List.map_cons, List.nodup_cons] at hnd
+    have fi1 := fi_step tw0 hpos hne hd fi hp hpd (hsub t (List.mem_cons_self ..))
+      (hnot t (List.mem_cons_self ..))
+    have fi2 : FI pats N0 d (fun s => s ∈ (next.push t.next).toList) (fillChild N p t) :=
+      fi1.congrW (fun s => by simp [Array.toList_push])
+    obtain ⟨h1, h2⟩ := ih (fillChild N p t) (next.push t.next)
+      (fun t' h => hsub t' (List.mem_cons_of_mem _ h)) hnd.2 (fun t' h hmem => by
+        rw [Array.toList_push] at hmem
+        rcases List.mem_append.mp hmem with h' | h'
+        · exact hnot t' (List.mem_cons_of_mem _ h) h'
+        · have := List.mem_singleton.mp h'
+          exact hnd.1 (List.mem_map.mpr ⟨t', h, this⟩)) fi2
+    refine ⟨h1, ?_⟩
+    rw [List.foldl_cons]
+    have h2' := h2
+    rw [Array.toList_push] at h2'
+    show (List.foldl (childStep p) (fillChild N p t, next.push t.next) ts).2.toList = _
+    rw [h2']
+    simp
+
+theorem outer_fold {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) {d : Nat} (hd : 1 ≤ d) :
+    ∀ (ps : List Nat) (N : NFA) (next : Array Nat),
+      (∀ p ∈ ps, PL N0 d p) → (ps.flatMap (kids N0)).Nodup →
+      (∀ x ∈ ps.flatMap (kids N0), x ∉ next.toList) →
+      FI pats N0 d (fun s => s ∈ next.toList) N →
+      FI pats N0 d (fun s => s ∈ (ps.foldl parentStep (N, next)).2.toList)
+        (ps.foldl parentStep (N, next)).1 ∧
+      (ps.foldl parentStep (N, next)).2.toList = next.toList ++ ps.flatMap (kids N0) := by
+  intro ps
+  induction ps with
+  | nil => intro N next _ _ _ fi; exact ⟨fi, by simp⟩
+  | cons p ps ih =>
+    intro N next hpl hnd hnot fi
+    rw [List.flatMap_cons, List.nodup_append] at hnd
+    obtain ⟨buf, lo, hi, hl, hlen⟩ := hpl p (List.mem_cons_self ..)
+    have hps : parentStep (N, next) p = (N0.states[p]!.sparse.toList).foldl (childStep p) (N, next) := by
+      show (N.states[p]!.sparse.toList).foldl (childStep p) (N, next) = _
+      rw [fi.frame.sparse p]
+    obtain ⟨h1, h2⟩ := inner_fold tw0 hpos hne hd hl hlen (N0.states[p]!.sparse.toList) N next
+      (fun t ht => ht) hnd.1 (fun t ht hmem => by
+        refine hnot t.next ?_ hmem
+        rw [List.flatMap_cons]
+        exact List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)) fi
+    obtain ⟨h3, h4⟩ := ih _ _ (fun q hq => hpl q (List.mem_cons_of_mem _ hq)) hnd.2.1
+      (fun x hx hmem => by
+        rw [h2] at hmem
+        rcases List.mem_append.mp hmem with h' | h'
+        · exact hnot x (by rw [List.flatMap_cons]; exact List.mem_append_right _ hx) h'
+        · exact hnd.2.2 x h' x hx rfl) h1
+    rw [List.foldl_cons, hps]
+    refine ⟨h3, ?_⟩
+    rw [h4, h2, List.flatMap_cons]
+    simp [kids]
+
+theorem root_fold {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
+    ∀ (ts : List Transition) (N : NFA) (next : Array Nat),
+      (∀ t ∈ ts, t ∈ N0.states[N0.special.startUnanchoredId]!.sparse.toList) →
+      ((ts.filter (fun t => t.next != N0.special.startUnanchoredId)).map (·.next)).Nodup →
+      (∀ t ∈ ts, t.next ≠ N0.special.startUnanchoredId → t.next ∉ next.toList) →
+      FI pats N0 0 (fun s => s ∈ next.toList) N →
+      FI pats N0 0 (fun s => s ∈ (ts.foldl (rootStep N0.special.startUnanchoredId) (N, next)).2.toList)
+        (ts.foldl (rootStep N0.special.startUnanchoredId) (N, next)).1 ∧
+      (ts.foldl (rootStep N0.special.startUnanchoredId) (N, next)).2.toList =
+        next.toList ++ (ts.filter (fun t => t.next != N0.special.startUnanchoredId)).map (·.next) := by
+  intro ts
+  induction ts with
+  | nil => intro N next _ _ _ fi; exact ⟨fi, by simp⟩
+  | cons t ts ih =>
+    intro N next hsub hnd hnot fi
+    by_cases h : t.next = N0.special.startUnanchoredId
+    · have hstep : rootStep N0.special.startUnanchoredId (N, next) t = (N, next) := by
+        simp [rootStep, h]
+      have hf : (t :: ts).filter (fun t => t.next != N0.special.startUnanchoredId) =
+          ts.filter (fun t => t.next != N0.special.startUnanchoredId) := by
+        rw [List.filter_cons]; simp [h]
+      rw [hf] at hnd ⊢
+      rw [List.foldl_cons, hstep]
+      exact ih N next (fun t' ht' => hsub t' (List.mem_cons_of_mem _ ht')) hnd
+        (fun t' ht' => hnot t' (List.mem_cons_of_mem _ ht')) fi
+    · have hstep : rootStep N0.special.startUnanchoredId (N, next) t =
+          ((if N.states[t.next]!.isMatch then N.setFail t.next DEAD else N), next.push t.next) := by
+        simp [rootStep, h]
+      have hf : (t :: ts).filter (fun t => t.next != N0.special.startUnanchoredId) =
+          t :: ts.filter (fun t => t.next != N0.special.startUnanchoredId) := by
+        rw [List.filter_cons]; simp [h]
+      rw [hf, List.map_cons, List.nodup_cons] at hnd
+      have fi1 := fi_step_root tw0 hpos hne fi (hsub t (List.mem_cons_self ..)) h
+        (hnot t (List.mem_cons_self ..) h)
+      have fi2 : FI pats N0 0 (fun s => s ∈ (next.push t.next).toList)
+          (if N.states[t.next]!.isMatch then N.setFail t.next DEAD else N) :=
+        fi1.congrW (fun s => by simp [Array.toList_push])
+      obtain ⟨h1, h2⟩ := ih _ (next.push t.next) (fun t' ht' => hsub t' (List.mem_cons_of_mem _ ht')) hnd.2
+        (fun t' ht' hne' hmem => by
+          rw [Array.toList_push] at hmem
+          rcases List.mem_append.mp hmem with h' | h'
+          · exact hnot t' (List.mem_cons_of_mem _ ht') hne' h'
+          · have := List.mem_singleton.mp h'
+            refine hnd.1 (List.mem_map.mpr ⟨t', List.mem_filter.mpr ⟨ht', ?_⟩, this⟩)
+            simpa using hne') fi2
+      rw [List.foldl_cons, hstep, hf]
+      refine ⟨h1, ?_⟩
+      rw [h2, Array.toList_push]
+      simp
+
+theorem lab_len_le {pats : Array ByteArray} {N0 : NFA} (tw : TransWF N0 pats) {s : Nat} {buf : ByteArray}
+    {lo hi : Nat} (h : N0.Lab s buf lo hi) : hi - lo ≤ N0.maxPatternLen := by
+  obtain ⟨i, hi1, _, hsz, _⟩ := tw.inT s buf lo hi h
+  have := tw.maxLen i hi1
+  omega
+
+theorem NFA.Lab.prefix {N0 : NFA} {s : Nat} {buf : ByteArray} {lo hi : Nat} (h : N0.Lab s buf lo hi) :
+    ∀ m, m ≤ hi - lo → ∃ s', N0.Lab s' buf lo (lo + m) := by
+  induction h with
+  | start =>
+    intro m hm
+    have : m = 0 := by omega
+    subst this
+    exact ⟨_, NFA.Lab.start _ _⟩
+  | @step s t buf lo hi h1 he ih =>
+    intro m hm
+    by_cases hmm : m ≤ hi - lo
+    · exact ih m hmm
+    · have e : lo + m = hi + 1 := by have := h1.le; omega
+      exact ⟨t, by rw [e]; exact NFA.Lab.step h1 he⟩
+
+theorem FI.congr_len {pats : Array ByteArray} {N0 : NFA} {d d' : Nat} {N : NFA}
+    (h : ∀ s buf lo hi, N0.Lab s buf lo hi → lo < hi → (hi - lo ≤ d ↔ hi - lo ≤ d'))
+    (fi : FI pats N0 d (fun _ => False) N) : FI pats N0 d' (fun _ => False) N := by
+  refine fi.congr_d (fun s => ?_) (fun s buf lo hi hl => ?_) (fun s hs => hs.elim)
+  · constructor
+    · rintro (⟨buf, lo, hi, hl, hlt, hle⟩ | hf)
+      · exact Or.inl ⟨buf, lo, hi, hl, hlt, (h _ _ _ _ hl hlt).mp hle⟩
+      · exact Or.inr hf
+    · rintro (⟨buf, lo, hi, hl, hlt, hle⟩ | hf)
+      · exact Or.inl ⟨buf, lo, hi, hl, hlt, (h _ _ _ _ hl hlt).mpr hle⟩
+      · exact Or.inr hf
+  · constructor
+    · rintro ⟨hlt, h1 | ⟨_, hf⟩⟩
+      · exact ⟨hlt, Or.inl ((h _ _ _ _ hl hlt).mp h1)⟩
+      · exact hf.elim
+    · rintro ⟨hlt, h1 | ⟨_, hf⟩⟩
+      · exact ⟨hlt, Or.inl ((h _ _ _ _ hl hlt).mpr h1)⟩
+      · exact hf.elim
+
+/-- When the states of `d + 1` bytes are exactly `next`, the states of `next` are done. -/
+theorem FI.advance {pats : Array ByteArray} {N0 : NFA} {d : Nat} {N : NFA} {next : Array Nat}
+    (hchar : ∀ q, q ∈ next.toList ↔ PL N0 (d + 1) q) (fi : FI pats N0 d (fun s => s ∈ next.toList) N) :
+    FI pats N0 (d + 1) (fun _ => False) N := by
+  refine fi.congr_d (fun s => ?_) (fun s buf lo hi hl => ?_) (fun s hs => hs.elim)
+  · constructor
+    · rintro (⟨buf, lo, hi, hl, hlt, hle⟩ | hmem)
+      · exact Or.inl ⟨buf, lo, hi, hl, hlt, by omega⟩
+      · obtain ⟨buf, lo, hi, hl, hlen⟩ := (hchar s).mp hmem
+        exact Or.inl ⟨buf, lo, hi, hl, by omega, by omega⟩
+    · rintro (⟨buf, lo, hi, hl, hlt, hle⟩ | hf)
+      · by_cases hh : hi - lo ≤ d
+        · exact Or.inl ⟨buf, lo, hi, hl, hlt, hh⟩
+        · exact Or.inr ((hchar s).mpr ⟨buf, lo, hi, hl, by omega⟩)
+      · exact hf.elim
+  · constructor
+    · rintro ⟨hlt, h1 | ⟨h1, _⟩⟩
+      · exact ⟨hlt, Or.inl (by omega)⟩
+      · exact ⟨hlt, Or.inl (by omega)⟩
+    · rintro ⟨hlt, h1 | ⟨_, hf⟩⟩
+      · by_cases hh : hi - lo ≤ d
+        · exact ⟨hlt, Or.inl hh⟩
+        · exact ⟨hlt, Or.inr ⟨by omega, (hchar s).mpr ⟨buf, lo, hi, hl, by omega⟩⟩⟩
+      · exact hf.elim
+
+
+
+/-! part 10: the levels, and `unshuffled_wf` -/
+
+theorem fillLevels_spec {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
+    ∀ (fuel d : Nat) (N : NFA) (level : Array Nat), 1 ≤ d → N0.maxPatternLen ≤ d + fuel →
+      (∀ q, q ∈ level.toList ↔ PL N0 d q) → level.toList.Nodup →
+      FI pats N0 d (fun _ => False) N →
+      FI pats N0 N0.maxPatternLen (fun _ => False) (fillLevels N level fuel) := by
+  have tw := tw0.trans
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro d N level hd hM _ _ fi
+    rw [fillLevels_zero]
+    refine fi.congr_len (fun s buf lo hi hl hlt => ⟨fun _ => lab_len_le tw hl, fun _ => by omega⟩)
+  | succ fuel ih =>
+    intro d N level hd hM hchar hnd fi
+    rw [fillLevels_succ]
+    by_cases hemp : level.isEmpty = true
+    · rw [ite_pos' hemp]
+      have hnil : level.toList = [] := by
+        have : level.toList.isEmpty = true := by simpa using hemp
+        exact List.isEmpty_iff.mp this
+      refine fi.congr_len (fun s buf lo hi hl hlt => ⟨fun _ => lab_len_le tw hl, fun _ => ?_⟩)
+      apply Classical.byContradiction
+      intro hgt
+      obtain ⟨s', hs'⟩ := hl.prefix d (by omega)
+      have := (hchar s').mpr ⟨buf, lo, lo + d, hs', by omega⟩
+      rw [hnil] at this
+      simp at this
+    · rw [ite_neg' hemp]
+      have hflat := flat_nodup tw0 hd level.toList hnd (fun p hp => (hchar p).mp hp)
+      obtain ⟨h1, h2⟩ := outer_fold tw0 hpos hne hd level.toList N #[]
+        (fun p hp => (hchar p).mp hp) hflat (fun x _ hx => by simp at hx)
+        (fi.congrW (fun s => by simp))
+      generalize hacc : level.toList.foldl parentStep (N, #[]) = acc at h1 h2 ⊢
+      obtain ⟨N1, nx⟩ := acc
+      dsimp only at h1 h2 ⊢
+      rw [List.nil_append] at h2
+      have hchar' : ∀ q, q ∈ nx.toList ↔ PL N0 (d + 1) q := by
+        intro q; rw [h2]; exact level_char tw0 hd hchar q
+      exact ih (d + 1) N1 nx (by omega) (by omega) hchar' (by rw [h2]; exact hflat) (h1.advance hchar')
+
+theorem fill_fi {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
+    FI pats N0 N0.maxPatternLen (fun _ => False) (fillFailureTransitions N0) := by
+  have tw := tw0.trans
+  rw [fillFailureTransitions_eq]
+  have hfi0 : FI pats N0 0 (fun s => s ∈ (#[] : Array Nat).toList) N0 :=
+    ⟨Frame.refl N0, fun s _ => rfl, fun s buf lo hi hl hdn => by
+      obtain ⟨hlt, h | ⟨_, h⟩⟩ := hdn
+      · omega
+      · simp at h, tw0.sorted, tw.fail_lt, fun s hs => by simp at hs⟩
+  obtain ⟨h1, h2⟩ := root_fold tw0 hpos hne _ N0 #[] (fun t ht => ht) (rootKids_nodup tw0)
+    (fun t _ _ hx => by simp at hx) hfi0
+  generalize hacc : N0.states[N0.special.startUnanchoredId]!.sparse.toList.foldl
+    (rootStep N0.special.startUnanchoredId) (N0, #[]) = acc at h1 h2 ⊢
+  obtain ⟨N1, lv⟩ := acc
+  dsimp only at h1 h2 ⊢
+  rw [List.nil_append] at h2
+  have hchar : ∀ q, q ∈ lv.toList ↔ PL N0 1 q := by
+    intro q; rw [h2]; exact rootKids_char tw0 q
+  have hnd : lv.toList.Nodup := by rw [h2]; exact rootKids_nodup tw0
+  have hmx : N1.maxPatternLen = N0.maxPatternLen := h1.frame.mx
+  have := fillLevels_spec tw0 hpos hne N1.maxPatternLen 1 N1 lv (Nat.le_refl _) (by omega) hchar hnd
+    (h1.advance (d := 0) hchar)
+  exact this
+
+theorem unshuffled_wf_of {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
+    FailWF (closeStartStateLoopForLeftmost (fillFailureTransitions N0)) pats := by
+  have tw := tw0.trans
+  have fi := fill_fi tw0 hpos hne
+  generalize fillFailureTransitions N0 = Nf at fi
+  have hlab0 : N0.Lab N0.special.startUnanchoredId ByteArray.empty 0 0 := NFA.Lab.start _ _
+  have hroot : Nf.states[Nf.special.startUnanchoredId]!.«matches» = #[] := by
+    rw [fi.frame.special]
+    have hm := fi.matSpec_le tw0 hne hlab0 (d := N0.maxPatternLen) (by omega)
+    cases hh : Nf.states[N0.special.startUnanchoredId]!.«matches» with
+    | mk l =>
+      cases l with
+      | nil => rfl
+      | cons a l =>
+        have := (hm a).mp (by rw [hh]; simp)
+        obtain ⟨h1, _, c, hc1, hc2, _⟩ := this
+        have := hne a h1
+        omega
+  have hclose : closeStartStateLoopForLeftmost Nf = Nf := by
+    unfold closeStartStateLoopForLeftmost
+    dsimp only
+    have : Nf.states[Nf.special.startUnanchoredId]!.isMatch = false := by
+      simp [State.isMatch, hroot]
+    simp [this]
+  rw [hclose]
+  exact
+    { trans := fi.transWF tw
+      fail := fun s buf lo hi hl hlt =>
+        (fi.right s buf lo hi ((fi.frame.lab _ _ _ _).mp hl)
+          ⟨hlt, Or.inl (lab_len_le tw ((fi.frame.lab _ _ _ _).mp hl))⟩).1
+      «matches» := fun s buf lo hi hl i =>
+        fi.matSpec_le tw0 hne ((fi.frame.lab _ _ _ _).mp hl) (lab_len_le tw ((fi.frame.lab _ _ _ _).mp hl)) i
+      sorted := fi.sorted }
+
+/-- P18.6e: the failure transitions. -/
+theorem unshuffled_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) : FailWF (NFA.unshuffled pats) pats := by
+  unfold NFA.unshuffled
+  exact unshuffled_wf_of (trie_wf pats hpos hne) hpos hne
+
+/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.unshuffled_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms unshuffled_wf
 
 end Leangrep.AhoCorasick.Nfa.Noncontiguous

@@ -16804,7 +16804,7 @@ theorem nextState_spec (nfa : NFA) (pats : Array ByteArray) (wf : FailWF nfa pat
   `FailWF` and `nextState_spec` are in the file as printed; `lake build` and `scripts/lint.sh`
   pass; the sha256 is the base's. PROGRESS.md has the entry.
 
-### P18.6e `[ ]` The failure transitions and the matches: `unshuffled_wf`
+### P18.6e `[x]` The failure transitions and the matches: `unshuffled_wf`
 - Depends on: P18.6d.
 - File: `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`.
 - Step 1. Paste this below `nextState_spec`, then replace `sorry` by the proof:
