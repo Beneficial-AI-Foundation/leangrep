@@ -18968,7 +18968,7 @@ index a0de5a5..73c2b28 100644
 recorded counts, and `lint: ok`; the schedule shows `ELIGIBLE REGRESSIONS: none.` in both pooled
 readings, or PROGRESS.md says "not timed: load".
 
-### P19.5 `[ ]` The literal extractors of regex-syntax and of grep-regex
+### P19.5 `[x]` The literal extractors of regex-syntax and of grep-regex
 
 **Files:** `Leangrep/RegexSyntax/Hir/Literal.lean`, `Leangrep/GrepRegex/Literal.lean`.
 

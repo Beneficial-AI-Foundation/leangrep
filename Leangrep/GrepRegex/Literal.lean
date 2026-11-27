@@ -151,21 +151,21 @@ def extractClassBytes (self : Extractor) (cls : Hir.ClassBytes) : TSeq := Id.run
 mutual
 
 /-- `extract` -/
-partial def extract (self : Extractor) (hir : Hir) : TSeq :=
-  match hir.kind with
-  | .empty | .look _ => TSeq.singleton (Literal.exact? .empty)
-  | .literal lit => self.enforceLiteralLen (TSeq.singleton (Literal.exact? lit.bytes))
-  | .class (.unicode cls) => self.extractClassUnicode cls
-  | .class (.bytes cls) => self.extractClassBytes cls
-  | .repetition rep => self.extractRepetition rep
-  | .capture cap => self.extract cap.sub
-  | .concat hirs => self.extractConcat hirs
-  | .alternation hirs => self.extractAlternation hirs
+def extract (self : Extractor) (hir : Hir) : TSeq :=
+  match hir with
+  | ⟨.empty, _⟩ | ⟨.look _, _⟩ => TSeq.singleton (Literal.exact? .empty)
+  | ⟨.literal lit, _⟩ => self.enforceLiteralLen (TSeq.singleton (Literal.exact? lit.bytes))
+  | ⟨.class (.unicode cls), _⟩ => self.extractClassUnicode cls
+  | ⟨.class (.bytes cls), _⟩ => self.extractClassBytes cls
+  | ⟨.repetition rep, _⟩ => self.extractRepetition rep
+  | ⟨.capture ⟨_, _, sub⟩, _⟩ => self.extract sub
+  | ⟨.concat hirs, _⟩ => self.extractConcat hirs
+  | ⟨.alternation hirs, _⟩ => self.extractAlternation hirs
 
 /-- `extract_concat`: the cross product of the children. Once the product is all inexact it
 cannot grow, so it is set aside (keeping the better of it and any earlier one) and a new,
 non-prefix product starts. -/
-partial def extractConcat (self : Extractor) (hirs : Array Hir) : TSeq := Id.run do
+def extractConcat (self : Extractor) (hirs : Array Hir) : TSeq := Id.run do
   let mut seq := TSeq.singleton (Literal.exact? .empty)
   let mut prev : Option TSeq := none
   for hir in hirs do
@@ -183,7 +183,7 @@ partial def extractConcat (self : Extractor) (hirs : Array Hir) : TSeq := Id.run
     | none => seq
 
 /-- `extract_alternation`: the union of the branches, until it is infinite. -/
-partial def extractAlternation (self : Extractor) (hirs : Array Hir) : TSeq := Id.run do
+def extractAlternation (self : Extractor) (hirs : Array Hir) : TSeq := Id.run do
   let mut seq := TSeq.empty
   for hir in hirs do
     if !seq.seq.isFinite then break
@@ -192,8 +192,9 @@ partial def extractAlternation (self : Extractor) (hirs : Array Hir) : TSeq := I
 
 /-- `extract_repetition`: `a*` gives `[inexact(a), exact("")]`, `a+` `[inexact(a)]`, `a{3}`
 `[exact(aaa)]`, `a{3,5}` `[inexact(aaa)]`. -/
-partial def extractRepetition (self : Extractor) (rep : Hir.Repetition) : TSeq := Id.run do
-  let subseq := self.extract rep.sub
+def extractRepetition (self : Extractor) (rep : Hir.Repetition) : TSeq := Id.run do
+  let ⟨_, _, _, sub⟩ := rep
+  let subseq := self.extract sub
   if rep.min == 0 then
     -- `a?` is `a|` and `a??` is `|a`, so `max = 1` keeps exactness.
     let subseq := if rep.max != some 1 then subseq.makeInexact else subseq

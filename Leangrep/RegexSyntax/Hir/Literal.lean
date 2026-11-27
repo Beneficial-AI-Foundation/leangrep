@@ -502,41 +502,62 @@ def extractClassBytes (self : Extractor) (cls : Hir.ClassBytes) : Seq := Id.run 
       seq := seq.push (Literal.ofByte b.toUInt8)
   return self.enforceLiteralLen seq
 
+/-- Reversing an array keeps its size measure: the termination of `extract`, which reads a
+concatenation backwards for a suffix extractor. -/
+private theorem sizeOf_reverse {α : Type} [SizeOf α] (xs : Array α) :
+    sizeOf xs.reverse = sizeOf xs := by
+  have aux : ∀ (l acc : List α), sizeOf (l.reverseAux acc) + 1 = sizeOf l + sizeOf acc := by
+    intro l
+    induction l with
+    | nil => intro acc; simp; omega
+    | cons a l ih => intro acc; simp only [List.reverseAux, ih]; simp; omega
+  rcases xs with ⟨l⟩
+  have h := aux l []
+  have e : l.reverse = l.reverseAux [] := rfl
+  have one : sizeOf ([] : List α) = 1 := rfl
+  rw [List.reverse_toArray, Array.mk.sizeOf_spec, Array.mk.sizeOf_spec, e]
+  omega
+
 mutual
 
 /-- `Extractor::extract`. -/
-partial def extract (self : Extractor) (hir : Hir) : Seq :=
-  match hir.kind with
-  | .empty | .look _ => Seq.singleton (Literal.exact? .empty)
-  | .literal lit => self.enforceLiteralLen (Seq.singleton (Literal.exact? lit.bytes))
-  | .class (.unicode cls) => self.extractClassUnicode cls
-  | .class (.bytes cls) => self.extractClassBytes cls
-  | .repetition rep => self.extractRepetition rep
-  | .capture cap => self.extract cap.sub
-  | .concat hirs => match self.kind with
+def extract (self : Extractor) (hir : Hir) : Seq :=
+  match hir with
+  | ⟨.empty, _⟩ | ⟨.look _, _⟩ => Seq.singleton (Literal.exact? .empty)
+  | ⟨.literal lit, _⟩ => self.enforceLiteralLen (Seq.singleton (Literal.exact? lit.bytes))
+  | ⟨.class (.unicode cls), _⟩ => self.extractClassUnicode cls
+  | ⟨.class (.bytes cls), _⟩ => self.extractClassBytes cls
+  | ⟨.repetition rep, _⟩ => self.extractRepetition rep
+  | ⟨.capture ⟨_, _, sub⟩, _⟩ => self.extract sub
+  | ⟨.concat hirs, _⟩ => match self.kind with
     | .prefix => self.extractConcat hirs
     | .suffix => self.extractConcat hirs.reverse
   -- Alternation unions from the first branch in both directions: it is the most preferred.
-  | .alternation hirs => self.extractAlternation hirs
+  | ⟨.alternation hirs, _⟩ => self.extractAlternation hirs
+termination_by sizeOf hir
+decreasing_by all_goals first | (simp only [sizeOf_reverse]; simp_wf; omega) | decreasing_tactic
 
-partial def extractConcat (self : Extractor) (hirs : Array Hir) : Seq := Id.run do
+def extractConcat (self : Extractor) (hirs : Array Hir) : Seq := Id.run do
   let mut seq := Seq.singleton (Literal.exact? .empty)
   for hir in hirs do
     -- An all-inexact (or infinite) sequence cannot grow by a cross product.
     if seq.isInexact then break
     seq := self.cross seq (self.extract hir)
   return seq
+termination_by sizeOf hirs
 
-partial def extractAlternation (self : Extractor) (hirs : Array Hir) : Seq := Id.run do
+def extractAlternation (self : Extractor) (hirs : Array Hir) : Seq := Id.run do
   let mut seq := Seq.empty
   for hir in hirs do
     -- A union with an infinite sequence stays infinite.
     if !seq.isFinite then break
     seq := self.union seq (self.extract hir)
   return seq
+termination_by sizeOf hirs
 
-partial def extractRepetition (self : Extractor) (rep : Hir.Repetition) : Seq := Id.run do
-  let subseq := self.extract rep.sub
+def extractRepetition (self : Extractor) (rep : Hir.Repetition) : Seq := Id.run do
+  let ⟨_, _, _, sub⟩ := rep
+  let subseq := self.extract sub
   if rep.min == 0 then
     -- `a?` is `a|` and `a??` is `|a`, so `max = 1` keeps exactness.
     let subseq := if rep.max != some 1 then subseq.makeInexact else subseq
@@ -550,6 +571,7 @@ partial def extractRepetition (self : Extractor) (rep : Hir.Repetition) : Seq :=
     seq := self.cross seq subseq
   if rep.max == some rep.min && rep.min.toNat ≤ limit then return seq
   return seq.makeInexact
+termination_by sizeOf rep
 
 end
 

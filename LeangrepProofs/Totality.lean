@@ -46,3 +46,13 @@ example := @RegexSyntax.Hir.Translate.classSetItemBytes.eq_def
 example := @RegexSyntax.Hir.Translate.translatePiece.eq_def
 example := @RegexSyntax.Hir.Translate.translate.eq_def
 example := @RegexSyntax.Hir.Translate.translateConcat.eq_def
+
+-- P19.5
+example := @RegexSyntax.Hir.Literal.Extractor.extract.eq_def
+example := @RegexSyntax.Hir.Literal.Extractor.extractConcat.eq_def
+example := @RegexSyntax.Hir.Literal.Extractor.extractAlternation.eq_def
+example := @RegexSyntax.Hir.Literal.Extractor.extractRepetition.eq_def
+example := @GrepRegex.Extractor.extract.eq_def
+example := @GrepRegex.Extractor.extractConcat.eq_def
+example := @GrepRegex.Extractor.extractAlternation.eq_def
+example := @GrepRegex.Extractor.extractRepetition.eq_def
