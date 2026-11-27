@@ -47,6 +47,12 @@ Deliberate differences from Rust:
   Rust's (P17.5).
 - `Cache.search_update` and `search_finish` panic with no search in progress, as Rust's
   `expect` does.
+- `add_state`, `next_state_id`, `try_clear_cache`, `clear_cache` and `init_cache` are not one
+  mutual recursion (PLAN.md P19.13): a clear pushes the sentinels and the saved state with
+  `pushState` and `nextStateIdFresh`, which never clear, where Rust calls `add_state`, which could
+  clear again. The minimum cache capacity, checked when the DFA is built, leaves room for those
+  states, so Rust's second clear is never taken. The five come in the reverse of Rust's order
+  (Lean needs a definition before its use).
 -/
 namespace Leangrep.RegexAutomata.Hybrid
 open Util.Alphabet (ByteClasses ByteSet)
@@ -465,17 +471,17 @@ def savedStateId : StateM Cache LazyStateID := do
   | .none => panic! "state saver does not have saved state ID" -- unreachable: cacheNextState saves first
   | .saved id | .toSave id _ => pure id
 
-mutual
+/-- `next_state_id` right after a clear (Lean only): the table is then far below `MAX`. -/
+def nextStateIdFresh : LazyM CacheError LazyStateID := do
+  match LazyStateID.new (← get).trans.size with
+  | .ok sid => pure sid
+  | .error _ => panic! "an empty table has no ID beyond MAX" -- unreachable: the builder checked that MIN_STATES IDs fit
 
-/-- `add_state`: make room (clearing the cache if the state does not fit), take the next ID,
-extend the table with a row of unknown transitions, set the quit transitions, and record the
-state. `idmap` tags the ID (start, or a sentinel's tag); a match state is tagged here. -/
-partial def addState (dfa : DFA) (state : State) (idmap : LazyStateID → LazyStateID) :
-    LazyM CacheError LazyStateID := do
-  if !dfa.stateFitsInCache (← get) state.memoryUsage then
-    tryClearCache dfa
-  -- After the clear, which may empty the table: an ID made before it would be bunk.
-  let mut id := idmap (← nextStateId dfa)
+/-- The part of `add_state` after room is made and the ID taken (Lean only): extend the table
+with a row of unknown transitions, set the quit transitions, and record the state. A match
+state's ID is tagged here. -/
+def pushState (dfa : DFA) (state : State) (id : LazyStateID) : LazyM CacheError LazyStateID := do
+  let mut id := id
   if state.isMatch then id := id.toMatch
   modify fun c => { c with trans := c.trans ++ Array.replicate dfa.stride dfa.unknownId }
   -- No quit transitions for a sentinel: the quit state may not exist yet.
@@ -488,20 +494,52 @@ partial def addState (dfa : DFA) (state : State) (idmap : LazyStateID → LazySt
     statesToId := c.statesToId.insert state id }
   return id
 
-/-- `next_state_id`: the next ID is the table's size; if that is beyond `MAX`, clear first. -/
-partial def nextStateId (dfa : DFA) : LazyM CacheError LazyStateID := do
-  match LazyStateID.new (← get).trans.size with
-  | .ok sid => pure sid
-  | .error _ =>
-    tryClearCache dfa
-    match LazyStateID.new (← get).trans.size with
-    | .ok sid => pure sid
-    | .error _ => panic! "an empty table has no ID beyond MAX" -- unreachable: the builder checked that MIN_STATES IDs fit
+/-- `init_cache`: room for the start states, and the three sentinels, all the dead state, each
+looping to itself; only the dead one is in the map. Rust adds the sentinels with `add_state`,
+which clears the cache when a state does not fit; right after a clear they always fit (the
+minimum cache capacity, checked when the DFA is built, counts them), so they are pushed
+directly, and the clear and the add are not mutually recursive. -/
+def initCache (dfa : DFA) : LazyM CacheError Unit := do
+  let mut startsLen := Start.len * 2
+  if dfa.config.getStartsForEachPattern then
+    startsLen := startsLen + Start.len * dfa.patternLen
+  modify fun c => { c with starts := c.starts ++ Array.replicate startsLen dfa.unknownId }
+  let dead := State.dead
+  let unkId ← pushState dfa dead (← nextStateIdFresh).toUnknown
+  let deadId ← pushState dfa dead (← nextStateIdFresh).toDead
+  let quitId ← pushState dfa dead (← nextStateIdFresh).toQuit
+  -- `assert_eq!`s of Rust: the IDs are the ones `unknownId`, `deadId` and `quitId` give.
+  if unkId != dfa.unknownId || deadId != dfa.deadId || quitId != dfa.quitId then
+    panic! "the sentinel states have the wrong IDs" -- unreachable: they are the first three states added
+  setAllTransitions dfa unkId unkId
+  setAllTransitions dfa deadId deadId
+  setAllTransitions dfa quitId quitId
+  -- The dead state is the one a state with no NFA states must map to.
+  modify fun c => { c with statesToId := c.statesToId.insert dead deadId }
+
+/-- `clear_cache`: empty the tables, count the clear, restart the bytes-searched count, put the
+sentinels back and then the state that was saved, under its new ID (pushed directly, as in
+`initCache`: the minimum capacity leaves room for it). -/
+def clearCache (dfa : DFA) : LazyM CacheError Unit := do
+  modify fun c => { c with
+    trans := #[], starts := #[], states := #[], statesToId := {}, memoryUsageState := 0
+    clearCount := c.clearCount + 1
+    bytesSearched := 0
+    progress := c.progress.map fun p => { p with start := p.pos } }
+  initCache dfa
+  -- `take_to_save`: a `saved` or empty saver is emptied too.
+  let saver := (← get).stateSaver
+  modify fun c => { c with stateSaver := .none }
+  if let .toSave oldId state := saver then
+    -- A sentinel is never saved: nothing leaves one.
+    let id ← nextStateIdFresh
+    let newId ← pushState dfa state (if oldId.isStart then id.toStart else id)
+    modify fun c => { c with stateSaver := .saved newId }
 
 /-- `try_clear_cache`: clear, unless the DFA has cleared `minimum_cache_clear_count` times
 already and either has no `minimum_bytes_per_state` or has searched fewer bytes since the last
 clear than that many per state: then fail. -/
-partial def tryClearCache (dfa : DFA) : LazyM CacheError Unit := do
+def tryClearCache (dfa : DFA) : LazyM CacheError Unit := do
   let c := dfa.config
   let cache ← get
   if let some minCount := c.getMinimumCacheClearCount then
@@ -514,44 +552,22 @@ partial def tryClearCache (dfa : DFA) : LazyM CacheError Unit := do
         throw CacheError.tooManyCacheClears
   clearCache dfa
 
-/-- `clear_cache`: empty the tables, count the clear, restart the bytes-searched count, put the
-sentinels back and then the state that was saved, under its new ID. -/
-partial def clearCache (dfa : DFA) : LazyM CacheError Unit := do
-  modify fun c => { c with
-    trans := #[], starts := #[], states := #[], statesToId := {}, memoryUsageState := 0
-    clearCount := c.clearCount + 1
-    bytesSearched := 0
-    progress := c.progress.map fun p => { p with start := p.pos } }
-  initCache dfa
-  -- `take_to_save`: a `saved` or empty saver is emptied too.
-  let saver := (← get).stateSaver
-  modify fun c => { c with stateSaver := .none }
-  if let .toSave oldId state := saver then
-    -- A sentinel is never saved: nothing leaves one.
-    let newId ← addState dfa state fun id => if oldId.isStart then id.toStart else id
-    modify fun c => { c with stateSaver := .saved newId }
+/-- `next_state_id`: the next ID is the table's size; if that is beyond `MAX`, clear first. -/
+def nextStateId (dfa : DFA) : LazyM CacheError LazyStateID := do
+  match LazyStateID.new (← get).trans.size with
+  | .ok sid => pure sid
+  | .error _ =>
+    tryClearCache dfa
+    nextStateIdFresh
 
-/-- `init_cache`: room for the start states, and the three sentinels, all the dead state, each
-looping to itself; only the dead one is in the map. -/
-partial def initCache (dfa : DFA) : LazyM CacheError Unit := do
-  let mut startsLen := Start.len * 2
-  if dfa.config.getStartsForEachPattern then
-    startsLen := startsLen + Start.len * dfa.patternLen
-  modify fun c => { c with starts := c.starts ++ Array.replicate startsLen dfa.unknownId }
-  let dead := State.dead
-  let unkId ← addState dfa dead (·.toUnknown)
-  let deadId ← addState dfa dead (·.toDead)
-  let quitId ← addState dfa dead (·.toQuit)
-  -- `assert_eq!`s of Rust: the IDs are the ones `unknownId`, `deadId` and `quitId` give.
-  if unkId != dfa.unknownId || deadId != dfa.deadId || quitId != dfa.quitId then
-    panic! "the sentinel states have the wrong IDs" -- unreachable: they are the first three states added
-  setAllTransitions dfa unkId unkId
-  setAllTransitions dfa deadId deadId
-  setAllTransitions dfa quitId quitId
-  -- The dead state is the one a state with no NFA states must map to.
-  modify fun c => { c with statesToId := c.statesToId.insert dead deadId }
-
-end
+/-- `add_state`: make room (clearing the cache if the state does not fit), take the next ID,
+and push the state (`pushState`). `idmap` tags the ID (start, or a sentinel's tag). -/
+def addState (dfa : DFA) (state : State) (idmap : LazyStateID → LazyStateID) :
+    LazyM CacheError LazyStateID := do
+  if !dfa.stateFitsInCache (← get) state.memoryUsage then
+    tryClearCache dfa
+  -- After the clear, which may empty the table: an ID made before it would be bunk.
+  pushState dfa state (idmap (← nextStateId dfa))
 
 /-- `reset_cache`: as a new cache for `dfa`, with the sparse sets sized for its NFA. -/
 def resetCache (dfa : DFA) : StateM Cache Unit := do

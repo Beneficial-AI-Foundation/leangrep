@@ -20880,7 +20880,7 @@ index 8ef39d1..a335bd9 100644
 recorded counts (the proof library's `scanFwdFast_eq` still builds), and `lint: ok`; the timing
 reading as P19.4.
 
-### P19.13 `[ ]` The lazy DFA's cache: the recursion removed
+### P19.13 `[x]` The lazy DFA's cache: the recursion removed
 
 **Files:** `Leangrep/RegexAutomata/Hybrid/Dfa.lean`.
 

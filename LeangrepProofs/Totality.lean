@@ -102,3 +102,10 @@ example := @RegexAutomata.Hybrid.Search.fwdLoop.eq_def
 example := @RegexAutomata.Hybrid.Search.fwdAfter.eq_def
 example := @RegexAutomata.Hybrid.Search.revLoop.eq_def
 example := @RegexAutomata.Hybrid.Search.revAfter.eq_def
+
+-- P19.13
+example := @RegexAutomata.Hybrid.Lazy.addState.eq_def
+example := @RegexAutomata.Hybrid.Lazy.nextStateId.eq_def
+example := @RegexAutomata.Hybrid.Lazy.tryClearCache.eq_def
+example := @RegexAutomata.Hybrid.Lazy.clearCache.eq_def
+example := @RegexAutomata.Hybrid.Lazy.initCache.eq_def

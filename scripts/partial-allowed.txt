@@ -5,10 +5,5 @@
 Leangrep/Cli/Pattern.lean patternsFromRead
 Leangrep/Core/Main.lean next
 Leangrep/Ignore/IO/Walk.lean next
-Leangrep/RegexAutomata/Hybrid/Dfa.lean addState
-Leangrep/RegexAutomata/Hybrid/Dfa.lean clearCache
-Leangrep/RegexAutomata/Hybrid/Dfa.lean initCache
-Leangrep/RegexAutomata/Hybrid/Dfa.lean nextStateId
-Leangrep/RegexAutomata/Hybrid/Dfa.lean tryClearCache
 Leangrep/RegexAutomata/Util/Iter.lean collect
 Leangrep/Walkdir.lean next
