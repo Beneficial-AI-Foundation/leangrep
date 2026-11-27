@@ -1131,6 +1131,306 @@ def wordBoundaryMany : TestM Unit := do
   check "automata-prefilter/word-boundary/mismatches" (mism == 0) s!"{mism} mismatches"
   check "automata-prefilter/word-boundary/covers" (regexes == 11 && hits ≥ 100) s!"{regexes} regexes, {hits} searches found a match"
 
+/-- P18.6: a plain alternation of 3,000 literals or more is `Pre` on Aho-Corasick
+(`Pre::from_alternation_literals`), one of 2,999 is not, and the `Pre` finds what the regex engine
+finds for the same alternation (`Core`: the regex built with `autoPrefilter` off). The literals are
+2 to 7 bytes over `a` to `d`, so many are prefixes of others, in both orders, and some are equal. -/
+def alternationLiterals : TestM Unit := do
+  let mut g : Rng := { state := 0xA1C0 }
+  let mut lits : Array ByteArray := #[]
+  for _ in [0:3000] do
+    let (len, g1) := g.below 6
+    g := g1
+    let mut p := ByteArray.empty
+    for _ in [0:len + 2] do
+      let (c, g2) := g.below 4
+      g := g2
+      p := p.push (0x61 + c.toUInt8)
+    lits := lits.push p
+  let hir (n : Nat) := Leangrep.RegexSyntax.Hir.alternation ((lits.extract 0 n).map Leangrep.RegexSyntax.Hir.literal)
+  let build (cfg : Config) (n : Nat) := (Regex.builder.configure cfg).buildFromHir (hir n)
+  match build {} 3000, build {} 2999, build { autoPrefilter := false } 3000 with
+  | .ok pre, .ok below, .ok core =>
+    let choice := match pre.strat with | .pre p => choiceName (some p.pre) | .core _ => "core"
+    checkEq "automata-prefilter/alternation-literals/3000" (kind pre, choice) ("pre", "ahocorasick")
+    checkEq "automata-prefilter/alternation-literals/2999" (kind below == "pre") false
+    checkEq "automata-prefilter/alternation-literals/no-prefilter" (kind core) "core"
+    let mut n := 0
+    let mut bad := 0
+    let mut hits := 0
+    for _ in [0:120] do
+      let (hl, g1) := g.below 40
+      g := g1
+      let mut hay := ByteArray.empty
+      for _ in [0:hl] do
+        let (c, g2) := g.below 6
+        g := g2
+        hay := hay.push (0x61 + c.toUInt8)
+      for start in [0:hay.size + 1] do
+        let input := (Input.new hay).setRange start hay.size
+        let got := pre.search input
+        n := n + 1
+        if got.isSome then hits := hits + 1
+        if got != core.search input then bad := bad + 1
+    IO.println s!"  alternation-literals: {n} searches ({hits} with a match), {bad} mismatches"
+    checkEq "automata-prefilter/alternation-literals/pre-is-core" bad 0
+  | _, _, _ => fail "automata-prefilter/alternation-literals" "a regex does not build"
+
+/-! ### P18.6i: directed checks of `Pre.fromAlternationLiterals` (PLAN.md step 5) -/
+
+open Leangrep.RegexSyntax (Hir)
+open Leangrep.RegexAutomata.Meta (RegexInfo Pre)
+
+/-- A literal `Hir` of these bytes. -/
+def litB (x : ByteArray) : Hir := Hir.literal x
+
+def lit (s : String) : Hir := litB (b s)
+
+/-- A concatenation of literals built by hand: the smart constructor `Hir.concat` fuses them. -/
+def rawConcat (parts : Array ByteArray) : Hir :=
+  let subs := parts.map litB
+  ⟨.concat subs, Hir.Properties.concat subs⟩
+
+/-- An alternation built by hand (`Hir.alternation` may make a class of it or lift a common prefix). -/
+def rawAlt (alts : Array Hir) : Hir := ⟨.alternation alts, Hir.Properties.alternation alts⟩
+
+/-- `n` alternates that match no haystack of this suite (`z` and six digits). -/
+def padding (n : Nat) : Array Hir := (Array.range n).map fun i => lit s!"z{i + 100000}"
+
+def buildAlt (alts : Array Hir) (cfg : Config := {}) : Except String Regex :=
+  ((Regex.builder.configure cfg).buildFromHir (rawAlt alts)).mapError toString
+
+def isConcat (h : Hir) : Bool := match h.kind with | .concat _ => true | _ => false
+def isLiteral (h : Hir) : Bool := match h.kind with | .literal _ => true | _ => false
+
+/-- The strategy's backend: `none` for a regex that is not `Pre`. -/
+def preChoice (re : Regex) : String :=
+  match re.strat with | .pre p => choiceName (some p.pre) | .core _ => "core"
+
+def spanOf (re : Regex) (hay : ByteArray) (s e : Nat) (anchored : Anchored := .no) : Option (Nat × Nat) :=
+  (re.find { haystack := hay, span := ⟨s, e⟩, anchored, earliest := false }).map fun m => (m.start, m.end)
+
+/-- What a search reports, as one comparable value: the match, `isMatch`, the group-zero slots of
+`searchSlots` and the slots of `searchCaptures`. -/
+def snap (re : Regex) (input : Input) : String :=
+  let pid (p : Option PatternID) := p.map (·.asUsize)
+  let (p, s) := re.searchSlots input (Array.replicate 2 none)
+  let caps := re.searchCaptures input re.createCaptures
+  toString (repr (re.find input |>.map fun m => (m.pattern.asUsize, m.start, m.end))) ++ " | " ++
+  toString (re.isMatch input) ++ " | " ++ toString (repr (pid p, s)) ++ " | " ++
+  toString (repr (pid caps.pid, caps.slots))
+
+/-- `re` against `core` on every range of every haystack, unanchored (the `find` path) and anchored
+(the `prefix` path): (comparisons, with a match, anchored with a match, mismatches). -/
+def againstCore (name : String) (re core : Regex) (hays : Array ByteArray) :
+    TestM (Nat × Nat × Nat × Nat) := do
+  let mut n := 0
+  let mut hits := 0
+  let mut ahits := 0
+  let mut bad := 0
+  for hay in hays do
+    for s in [0:hay.size + 1] do
+      for e in [s:hay.size + 1] do
+        for anchored in [Anchored.no, Anchored.yes] do
+          let input : Input := { haystack := hay, span := ⟨s, e⟩, anchored, earliest := false }
+          n := n + 1
+          if (re.find input).isSome then
+            hits := hits + 1
+            if anchored.isAnchored then ahits := ahits + 1
+          let (r1, r2) := (snap re input, snap core input)
+          if r1 != r2 then
+            bad := bad + 1
+            if bad ≤ 5 then
+              fail name s!"on {repr hay.data} span [{s}, {e}) anchored {repr anchored}:\n  {r1}\n  {r2}"
+  return (n, hits, ahits, bad)
+
+def randomLits (g : Rng) (n : Nat) : Array ByteArray × Rng := Id.run do
+  let mut g := g
+  let mut lits := #[]
+  for _ in [0:n] do
+    let (len, g1) := g.below 6
+    g := g1
+    let mut p := ByteArray.empty
+    for _ in [0:len + 2] do
+      let (c, g2) := g.below 4
+      g := g2
+      p := p.push (0x61 + c.toUInt8)
+    lits := lits.push p
+  return (lits, g)
+
+def randomHays (g : Rng) (count maxLen alpha : Nat) : Array ByteArray × Rng := Id.run do
+  let mut g := g
+  let mut hays := #[]
+  for _ in [0:count] do
+    let (len, g1) := g.below (maxLen + 1)
+    g := g1
+    let mut h := ByteArray.empty
+    for _ in [0:len] do
+      let (c, g2) := g.below alpha
+      g := g2
+      h := h.push (0x61 + c.toUInt8)
+    hays := hays.push h
+  return (hays, g)
+
+/-- Every third literal becomes a concatenation of two or three literals (by hand: see `rawConcat`). -/
+def mixConcat (lits : Array ByteArray) : Array Hir :=
+  (lits.mapIdx fun i x =>
+    if i % 3 != 0 then litB x
+    else if i % 9 == 0 && x.size ≥ 3 then rawConcat #[x.extract 0 1, x.extract 1 2, x.extract 2 x.size]
+    else
+      let cut := 1 + i % (x.size - 1)
+      rawConcat #[x.extract 0 cut, x.extract cut x.size])
+
+def dirName (s : String) : String := s!"automata-prefilter/alternation-directed/{s}"
+
+/-- One set of alternates: it is `Pre` on `ahocorasick`, `alternationLiterals` reads `expected` from
+it, and the `Pre` agrees with `Core`. -/
+def directedSet (name : String) (alts : Array Hir) (expected : Array ByteArray) (hays : Array ByteArray) :
+    TestM Unit := do
+  let hirs := #[rawAlt alts]
+  let got := (Leangrep.RegexAutomata.Meta.alternationLiterals (RegexInfo.new {} hirs) hirs).map
+    (·.map (·.toList))
+  checkEq (dirName s!"{name}/extracted") got (some (expected.map (·.toList)))
+  match buildAlt alts, buildAlt alts { autoPrefilter := false } with
+  | .ok re, .ok core =>
+    checkEq (dirName s!"{name}/strategy") (kind re, preChoice re) ("pre", "ahocorasick")
+    checkEq (dirName s!"{name}/core-strategy") (kind core) "core"
+    let (n, hits, ahits, bad) ← againstCore (dirName name) re core hays
+    IO.println s!"  directed {name}: {n} comparisons ({hits} with a match, {ahits} anchored with a match), {bad} mismatches"
+    checkEq (dirName s!"{name}/pre-is-core") bad 0
+    check (dirName s!"{name}/covers") (ahits > 0 && hits > ahits && n - hits > 0)
+      s!"{hits} hits, {ahits} anchored, {n} comparisons"
+  | _, _ => fail (dirName name) "a regex does not build"
+
+/-- `abc` and `ab` (in both orders) among 3,000 alternates, on `xabc` and five ranges of it. -/
+def directedRanges : TestM Unit := do
+  let hay := b "xabc"
+  let ranges : List (Nat × Nat) := [(1, 4), (1, 3), (1, 2), (2, 4), (2, 2)]
+  for (order, front, expected) in
+      [("abc-first", #[lit "abc", lit "ab"], [some (1, 4), some (1, 3), none, none, none]),
+       ("ab-first", #[lit "ab", lit "abc"], [some (1, 3), some (1, 3), none, none, none])] do
+    let alts := front ++ padding 2998
+    match buildAlt alts, buildAlt alts { autoPrefilter := false } with
+    | .ok re, .ok core =>
+      checkEq (dirName s!"ranges/{order}/strategy") (kind re, preChoice re) ("pre", "ahocorasick")
+      let mut bad := 0
+      for ((s, e), exp) in ranges.zip expected do
+        for anchored in [Anchored.no, Anchored.yes] do
+          let got := spanOf re hay s e anchored
+          if got != exp || got != spanOf core hay s e anchored then
+            bad := bad + 1
+            fail (dirName s!"ranges/{order}")
+              s!"[{s}, {e}) anchored {repr anchored}: pre {got}, core {spanOf core hay s e anchored}, expected {exp}"
+      let withMatch := (expected.filter Option.isSome).length * 2
+      IO.println s!"  directed ranges {order}: {ranges.length * 2} searches on `xabc` ({withMatch} with a match), {bad} mismatches"
+      checkEq (dirName s!"ranges/{order}/ok") bad 0
+    | _, _ => fail (dirName s!"ranges/{order}") "a regex does not build"
+
+def wordPattern (n : Nat) : String :=
+  "|".intercalate <| (List.range n).map fun i =>
+    let d := toString i
+    "w" ++ "".pushn '0' (4 - d.length) ++ d ++ "q"
+
+/-- The shapes the strategy accepts (`Pre` on `ahocorasick`) and the ones it rejects. -/
+def directedShapes : TestM Unit := do
+  let (lits, _) := randomLits { state := 0x5A9E } 3001
+  let plain := lits.map litB
+  let three := plain.extract 0 3000
+  let accept (name : String) (r : Except String Regex) : TestM Unit :=
+    match r with
+    | .ok re => checkEq (dirName s!"shape/accept/{name}") (kind re, preChoice re) ("pre", "ahocorasick")
+    | .error e => fail (dirName s!"shape/accept/{name}") s!"does not build: {e}"
+  let reject (name : String) (r : Except String Regex) : TestM Unit := do
+    match r with
+    | .ok re =>
+      check (dirName s!"shape/reject/{name}") (kind re != "pre" && preChoice re != "ahocorasick")
+        s!"strategy {kind re}"
+      IO.println s!"  directed shape reject {name}: strategy {kind re}"
+    | .error e => fail (dirName s!"shape/reject/{name}") s!"does not build: {e}"
+  accept "3000" (buildAlt three)
+  accept "3001" (buildAlt plain)
+  accept "3000-with-concat" (buildAlt (mixConcat (lits.extract 0 3000)))
+  accept "pattern-string" (build #[wordPattern 3000])
+  IO.println "  directed shape accept: 3000, 3001, 3000 with concat alternates, a pattern string of 3000 words"
+  reject "2999" (buildAlt (three.extract 0 2999))
+  reject "look-around" (buildAlt (three.extract 0 2999 ++ #[Hir.concat #[Hir.look .wordAscii, lit "ab"]]))
+  reject "capture" (buildAlt (three.extract 0 2999 ++ #[Hir.capture ⟨1, none, lit "ab"⟩]))
+  reject "class-alternate" (buildAlt (three.extract 0 2999 ++ #[Hir.«class» (.bytes (.new #[.new 0x61 0x62]))]))
+  reject "match-kind-all" (buildAlt three { matchKind := .all })
+  reject "two-patterns" ((Regex.builder.buildManyFromHir #[rawAlt three, lit "x"]).mapError toString)
+  reject "pattern-string-2999" (build #[wordPattern 2999])
+  -- The input shape the concat check relies on.
+  check (dirName "shape/smart-constructor-fuses")
+    (isLiteral (Hir.concat #[lit "ab", lit "c"])) "Hir.concat no longer fuses adjacent literals"
+  check (dirName "shape/raw-concat-is-concat") (isConcat (rawConcat #[b "ab", b "c"])) "rawConcat is not a concat"
+  check (dirName "shape/mix-has-concat")
+    ((mixConcat (lits.extract 0 3000)).any isConcat) "mixConcat made no concatenation"
+
+/-- When `RabinKarp.new` refuses the literals (an empty one), the strategy is what it was: `Core`, or
+`Pre` from the prefixes. -/
+def directedValidation : TestM Unit := do
+  let empty : Hir := ⟨.literal ⟨ByteArray.empty⟩, Hir.Properties.ofLiteral ⟨ByteArray.empty⟩⟩
+  let alts := padding 2999 ++ #[empty]
+  let hirs := #[rawAlt alts]
+  let info := RegexInfo.new {} hirs
+  let lits? := Leangrep.RegexAutomata.Meta.alternationLiterals info hirs
+  checkEq (dirName "validation/extracted") (lits?.map (·.size)) (some 3000)
+  check (dirName "validation/builder-refuses") ((lits?.bind RabinKarp.new).isNone) "RabinKarp.new accepted an empty needle"
+  check (dirName "validation/no-pre") (Pre.fromAlternationLiterals info hirs).isNone "a Pre was built"
+  match buildAlt alts, buildAlt alts { autoPrefilter := false } with
+  | .ok re, .ok core =>
+    let viaPrefixes := (Pre.fromPrefixes info (Prefilter.prefixes .leftmostFirst hirs)).isSome
+    checkEq (dirName "validation/strategy-as-before") (kind re == "pre") viaPrefixes
+    check (dirName "validation/not-ahocorasick") (preChoice re != "ahocorasick") "ahocorasick chosen"
+    let (n, hits, ahits, bad) ← againstCore (dirName "validation")  re core
+      #[b "", b "abc", b "z100001 xyz", b "zz"]
+    IO.println s!"  directed validation: strategy {kind re}, {n} comparisons ({hits} with a match, {ahits} anchored with a match), {bad} mismatches"
+    checkEq (dirName "validation/pre-is-core") bad 0
+  | _, _ => fail (dirName "validation") "a regex does not build"
+
+/-- The rolling choice (`Choice.fromRabinKarp rk 0`, the fallback above the byte budget) as the whole
+strategy of the same alternation, against `Core`. -/
+def directedRolling : TestM Unit := do
+  let (lits, g) := randomLits { state := 0x401 } 3000
+  let (hitHays, _) := randomHays g 14 12 4
+  let hays := hitHays ++ #[b "", b "a", b "e", b "xyz zzz"]
+  let alts := mixConcat lits
+  let hirs := #[rawAlt alts]
+  let info := RegexInfo.new {} hirs
+  let some extracted := Leangrep.RegexAutomata.Meta.alternationLiterals info hirs
+    | fail (dirName "rolling") "alternationLiterals gave none"
+  let some rk := RabinKarp.new extracted | fail (dirName "rolling") "RabinKarp.new gave none"
+  let forced := Pre.new (Choice.fromRabinKarp rk 0)
+  checkEq (dirName "rolling/backend") (choiceName (some forced.pre)) "rabinkarp"
+  match buildAlt alts, buildAlt alts { autoPrefilter := false } with
+  | .ok re, .ok core =>
+    let reForced : Regex := { re with strat := .pre forced }
+    let (n, hits, ahits, bad) ← againstCore (dirName "rolling") reForced core hays
+    IO.println s!"  directed rolling: {n} comparisons ({hits} with a match, {ahits} anchored with a match), {bad} mismatches"
+    checkEq (dirName "rolling/pre-is-core") bad 0
+    check (dirName "rolling/covers") (ahits > 0 && hits > ahits && n - hits > 0)
+      s!"{hits} hits, {ahits} anchored, {n} comparisons"
+  | _, _ => fail (dirName "rolling") "a regex does not build"
+
+def alternationDirected : TestM Unit := do
+  let (lits, g) := randomLits { state := 0xD1CE } 3000
+  let (hitHays, _) := randomHays g 16 12 4
+  let hays := hitHays ++ #[b "", b "a", b "e", b "xyz zzz", b "d"]
+  directedSet "plain" (lits.map litB) lits hays
+  directedSet "concat" (mixConcat lits) lits hays
+  -- Duplicates: the first literal again at the end, and a pair of equal literals in the middle.
+  let dups := lits.extract 0 1500 ++ #[b "abab", b "abab", b "ba", b "ba"] ++ lits.extract 1500 3000 ++ lits.extract 0 1
+  directedSet "duplicates" (dups.map litB) dups hays
+  -- A prefix pair, in both priority orders, in front of the random literals.
+  let shortFirst := #[b "ab", b "abc"] ++ lits
+  let longFirst := #[b "abc", b "ab"] ++ lits
+  directedSet "prefix-short-first" (shortFirst.map litB) shortFirst hays
+  directedSet "prefix-long-first" (longFirst.map litB) longFirst hays
+  directedRanges
+  directedShapes
+  directedValidation
+  directedRolling
+
 def run : TestM Unit := do
   choices
   rabinKarp
@@ -1146,6 +1446,8 @@ def run : TestM Unit := do
   injectedLimits
   selection
   wordBoundaryMany
+  alternationDirected
   verifyChecks
+  alternationLiterals
 
 end Tests.AutomataPrefilter

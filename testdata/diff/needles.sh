@@ -92,3 +92,42 @@ t -o -f n70.txt many.txt
 t -n -o -F -f n70.txt manybig.txt
 t -c -F -f n130.txt manybig.txt
 t --regex-size-limit 0 -c -F -f n70.txt many.txt
+
+# P18.6: Aho-Corasick. The sets above 64 needles above are now searched by its DFA (rg: the same;
+# the port ran the rolling scan). The cases below are for the other entry: a plain alternation of
+# 3,000 literals or more is searched by Aho-Corasick alone (`Pre::from_alternation_literals`:
+# no NFA is built, so `--regex-size-limit` does not apply, D-026), and one of 2,999 is not.
+# 3,000 needles w0000q to w2999q; the same 2,999 first; and with a needle that is a prefix of
+# another in front, in both orders (leftmost-first takes the first that matches). `-w`, `-x` and
+# `-i` take the pattern out of that strategy (look-around, or classes), and `-v`, `-U` and `-r`
+# go through it.
+for i in $(seq 0 2999); do printf 'w%04dq\n' $i; done > "$dir/n3000.txt"
+head -n 2999 "$dir/n3000.txt" > "$dir/n2999.txt"
+{ printf 'w15\nw1500q\n'; cat "$dir/n3000.txt"; } > "$dir/n3002short.txt"
+{ printf 'w1500qw\nw15\n'; cat "$dir/n3000.txt"; } > "$dir/n3002long.txt"
+file lits.txt "w0000q at the start
+nothing here: w0000, 0000q, w3000q, W0001Q
+-w2999q- and w1500qw1501q, then w15 and w1500
+xw0042qx w0042q w0042
+w2998qw2999q
+the end w2999q"
+for flags in -n -c -o --column --count-matches; do
+  t $flags -F -f n3000.txt lits.txt
+  t $flags -F -f n2999.txt lits.txt
+  t $flags -F -f n3002short.txt lits.txt
+  t $flags -F -f n3002long.txt lits.txt
+done
+t -n -w -F -f n3000.txt lits.txt
+t -n -x -F -f n3000.txt lits.txt
+t -n -i -F -f n3000.txt lits.txt
+t -n -v -F -f n3000.txt lits.txt
+t -n -U -F -f n3000.txt lits.txt
+t -o -f n3000.txt lits.txt
+t -o -r '<$0>' -F -f n3000.txt lits.txt
+{ head -c 65530 /dev/zero | tr '\0' 'x'; printf 'w0007q and w2999q\n'; printf 'tail w1234q\n'; } > "$dir/litsbig.txt"
+t -n -o -F -f n3000.txt litsbig.txt
+t -c -F -f n3002long.txt litsbig.txt
+t --regex-size-limit 0 -c -F -f n3000.txt lits.txt
+t --regex-size-limit 0 -c -F -f n2999.txt lits.txt
+t --regex-size-limit 0 -c -w -F -f n3000.txt lits.txt
+t --regex-size-limit 0 -c -F -f n130.txt many.txt

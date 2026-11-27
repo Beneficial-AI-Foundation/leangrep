@@ -5,11 +5,13 @@ import Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
 
 /-!
 Port of `regex-automata-0.4.15/src/meta/strategy.rs`, the `Pre` and `Core` strategies, with
-the PikeVM wrapper of `meta/wrappers.rs`, and `RegexInfo` and `Cache` of `meta/regex.rs`.
+the PikeVM wrapper of `meta/wrappers.rs`, `RegexInfo` and `Cache` of `meta/regex.rs`, and
+`alternation_literals` of `meta/literal.rs`.
 
 `Pre` (P12.5) answers a search with a prefilter alone, when the regex's prefix literals are
-the whole language it matches (`Pre::from_prefixes`'s conditions). It builds no NFA, so
-`nfa_size_limit` is not checked (D-026).
+the whole language it matches (`Pre::from_prefixes`'s conditions), or, since P18.6, when the regex
+is a plain alternation of 3,000 literals or more (`Pre::from_alternation_literals`: Aho-Corasick
+is the whole search). It builds no NFA, so `nfa_size_limit` is not checked (D-026).
 `Core` holds a forward NFA, a PikeVM and, since P17.5, a lazy DFA (`Hybrid.Regex`, built from `Core`'s
 own forward and reverse NFAs with the configuration of `wrappers.rs:558-587`, or `none` when it
 does not build, `:588-612`). A search tries the lazy DFA first and, when it quits or gives up
@@ -23,11 +25,14 @@ can return other match bounds (D-022). `Core::new` builds the reverse NFA as Rus
 
 Deliberate differences from Rust:
 - `RegexInfo` and `Cache` belong to `meta/regex.rs`, which imports this module; Lean modules
-  cannot import each other, so they are defined here, before `Core`.
+  cannot import each other, so they are defined here, before `Core`. `alternationLiterals`
+  (`meta/literal.rs`) reads a `RegexInfo`, so it is here too, before `Pre`. Where Rust has
+  an `unreachable` macro for an alternate that is not a literal or a concatenation of literals (the
+  property `is_alternation_literal` excludes it), the port returns none.
 - `Strategy` is not a trait but an inductive with a constructor for each of `Pre` and
   `Core`, and its methods match on it. `Pre` is not generic over its prefilter: it holds a
-  `Prefilter.Choice` (`Util/Prefilter.lean`). Not ported: `Pre::from_alternation_literals`
-  (Aho-Corasick, D-013), `ReverseAnchored`, `ReverseSuffix`, `ReverseInner` (D-006), a
+  `Prefilter.Choice` (`Util/Prefilter.lean`). Not ported: `ReverseAnchored`, `ReverseSuffix`,
+  `ReverseInner` (D-006), a
   prefilter given in the configuration (`Config::prefilter`; ripgrep sets none); in `Core`,
   the dense DFA (`wrappers::DFA`, D-031: the lazy DFA also serves the regexes rg gives a dense
   one, `Core::new` does not skip it, `strategy.rs:526-531`), one-pass and backtracker wrappers,
@@ -282,6 +287,29 @@ def searchSlots (self : Core) (input : Input) (slots : Array (Option Nat)) :
 
 end Core
 
+/-- `alternation_literals` (`meta/literal.rs`): the literals of a regex that is a plain
+alternation of at least 3,000 of them (one pattern, no look-around, no capture group,
+leftmost-first). Below that the lazy DFA is expected to be faster than Aho-Corasick. -/
+def alternationLiterals (info : RegexInfo) (hirs : Array RegexSyntax.Hir) :
+    Option (Array ByteArray) := do
+  guard (hirs.size == 1)
+  guard info.props[0]!.lookSet.isEmpty
+  guard (info.props[0]!.explicitCapturesLen == 0)
+  guard info.props[0]!.isAlternationLiteral
+  guard (info.config.matchKind == .leftmostFirst)
+  -- One literal isn't worth it.
+  let .alternation alts := hirs[0]!.kind | none
+  guard (alts.size ≥ 3000)
+  let lits ← alts.mapM fun alt =>
+    match alt.kind with
+    | .literal lit => some lit.bytes
+    | .concat exprs => exprs.foldlM (init := ByteArray.empty) fun acc e =>
+        match e.kind with
+        | .literal lit => some (acc ++ lit.bytes)
+        | _ => none
+    | _ => none
+  return lits
+
 /-- The strategy that answers searches with a prefilter alone: one pattern, no captures. -/
 structure Pre where
   pre : Prefilter.Choice
@@ -308,6 +336,13 @@ def fromPrefixes (info : RegexInfo) (prefixes : RegexSyntax.Hir.Literal.Seq) : O
   let lits ← prefixes.literals
   let choice ← Prefilter.Choice.new kind (Prefilter.needles lits)
   return new choice
+
+/-- `Pre::from_alternation_literals`: Aho-Corasick as the whole strategy, for a plain
+alternation of 3,000 literals or more. -/
+def fromAlternationLiterals (info : RegexInfo) (hirs : Array RegexSyntax.Hir) : Option Pre := do
+  let lits ← alternationLiterals info hirs
+  let rk ← AhoCorasick.Packed.RabinKarp.new lits
+  return new (Prefilter.Choice.fromRabinKarp rk)
 
 def createCache (self : Pre) : Cache :=
   { capmatches := Captures.all self.groupInfo, pikevm := default }
@@ -374,14 +409,16 @@ def searchSlots (self : Strategy) (input : Input) (slots : Array (Option Nat)) :
 
 end Strategy
 
-/-- `strategy::new`: `Pre` when the prefix literals are the whole regex, else `Core` with a
-prefilter from those literals when one applies (no reverse strategy, D-006). -/
+/-- `strategy::new`: `Pre` when the prefix literals are the whole regex or the regex is a large
+alternation of literals, else `Core` with a prefilter from the prefix literals when one applies
+(no reverse strategy, D-006). -/
 def strategyNew (info : RegexInfo) (hirs : Array RegexSyntax.Hir) : Except BuildError Strategy := do
   let pre ← if info.isAlwaysAnchoredStart then pure none
     else if info.config.autoPrefilter then
       let kind := info.config.matchKind
       let prefixes := Prefilter.prefixes kind hirs
       if let some p := Pre.fromPrefixes info prefixes then return .pre p
+      if let some p := Pre.fromAlternationLiterals info hirs then return .pre p
       pure (prefixes.literals.bind fun lits => Prefilter.new kind (Prefilter.needles lits))
     else pure none
   return .core (← Core.new info pre hirs)
