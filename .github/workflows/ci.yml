@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build, test, lint
+    # Linux only: leangrep targets `rg -j1 --no-mmap` on Linux (DECISIONS.md D-014,
+    # SCOPE.md). It reads /proc/self/cmdline and other Linux-specific interfaces and
+    # does not build or run on macOS or Windows yet.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # elan + the toolchain pinned in lean-toolchain, with the .lake cache.
+      # Builds the port, the proof library (checking its proofs) and the `leangrep`
+      # binary. The lakefile compiles the two C shims (c/leangrep_os.c,
+      # c/leangrep_memchr.c) with the system `cc`.
+      - name: Build the library, the proofs and the leangrep binary
+        uses: leanprover/lean-action@v1
+        with:
+          auto-config: false
+          build: true
+          build-args: "leangrep"
+          use-github-cache: true
+
+      # The Lean test suites (unit tests and the regex TOML suite).
+      - name: Test
+        run: lake test
+
+      # Mechanical CLAUDE.md house rules: no `sorry`, the pure-core fence, and the
+      # proof library's ban on admit/native_decide/bv_decide/partial/opaque/unsafe.
+      # Must print `lint: ok`.
+      - name: Lint
+        run: scripts/lint.sh
