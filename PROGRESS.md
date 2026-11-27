@@ -18900,3 +18900,19 @@ PR-30 and PR-31 accepted for now; PLAN.md NP-7 gains the item "Phase 20's port c
 through `DecidableEq` when one a proof can read exists; `searchHalfNofail` back to Rust's whole search after tier B proves the capture
 slots). P20.6 and P20.15 are no longer waiting; their patches and timing gates are unchanged. Markdown only: no code, test or proof
 changed. Started from `b25bc0fbe755230ca717e786406725bab90ef3e5`. Stubs: none added or removed. Performance notes: none. Next: P20.2.
+
+## Session 275: 2026-11-27: P20.2: The runnable form decides the semantics: `matchEndsB_iff`
+
+Started from `8735af07e13b86a37c7bce8984dbdab6e7350c51` (`semaraugusto/phase20`). Evidence: `.lake/p20/P20.2/`.
+
+- **Theorems proved**, in `LeangrepProofs/RegexSyntax/Hir.lean` (after `TranslatesWF`): `Hir.matchEndsB_iff` (the `PRIMARY_SPEC (spec)` line is directly above it) and `Hir.Matches.le`, each with an axiom guard (`[propext, Classical.choice, Quot.sound]`). The file also gained `import LeangrepProofs.RegexSyntax.Utf8` (for `encode_map` and `encN_1` to `encN_4`) and one `open ... Utf8 (...)` line; the P20.1 definitions are unchanged. Citation: `Matches.span` and `Matches.le` say "After lean-regex's `Expr.Captures.le`".
+- **Helper lemmas:** `encLen`, `BytesAt.bound`, `decodeOne_of_enc`, `decodeOne_some`, `Matches.span`/`MatchesSeq.span`/`MatchesRep.span` (mutual: `s ≤ e ∧ e ≤ max s hay.size`; `Matches.le` is its first half), `rep_zero_iff`, `rep_succ_iff`, `rep_append`, `rep_split`, `rep_drop` (a copy matching the empty string is dropped above the minimum), `mem_next`, `iterEnds_iff`, `moreEnds_iff`, `moreEnds_base`, `repEnds_iff`, `seq_nil_iff`, `seq_cons_iff`, `foldl_concat`, `foldl_alt`, `matches_{empty,literal,classBytes,classUnicode,look,capture,repetition,concat,alternation}_iff`, `hasB_iff`, `hasU_iff`, `bytesAt_cons`.
+- **Route.** `matchEndsB.induct` (13 cases). The bound of `repEnds` uses the end bound of `Matches.span`: an end is at most `max s hay.size`, so `e - s ≤ hay.size - s` (a match starting past the end of the haystack is empty). `Array.foldl` goes to `List.foldl` by `Array.foldl_toList`.
+- **Port definitions changed:** none. Nothing under `Leangrep/`, `Tests/` or `scripts/` changed; `PORT_MAP.md` unchanged (the theorems are about the specification, not a port function).
+- **Run first** (`runfirst.txt`): `regex-spec: 26 passed, 0 failed, 0 skipped`.
+- **Counts before and after (`four-*`; all exit 0):** `lake build` 463 jobs both; `lake test` 76 summary lines, 732,899 passed, 0 failed, 25,968 skipped both; `difftest-selftest` 26 passed, 0 failed; `difftest` 2903 passed, 0 failed; `lint: ok`.
+- **Binary.** `leangrep` sha256 `2c15d9b3e4c5708fbf1037f71058c168ff1621237c1becb279ad5bc3d579322a` before and after; `leangrep_test` is `1c2fed31985ad591fd92c1524eb724d13a38cc55a6afe572712f65ef202ab2c4` after (unchanged by the proof: the P20.1 value).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.3 (`props_sound`; P20.6 to P20.9 and P20.15, P20.16, P20.19 are no longer waiting: A-46).

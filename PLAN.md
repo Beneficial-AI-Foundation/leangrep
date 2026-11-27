@@ -22188,7 +22188,7 @@ index 464501c..8708426 100755
  # (its file and name), and every line there names one that exists.
 ```
 
-### P20.2 `[ ]` The runnable form decides the semantics: `matchEndsB_iff`
+### P20.2 `[x]` The runnable form decides the semantics: `matchEndsB_iff`
 
 - Depends on: P20.1.
 - **Statements**, in `LeangrepProofs/RegexSyntax/Hir.lean` after `TranslatesWF`:
