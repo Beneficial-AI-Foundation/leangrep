@@ -18865,3 +18865,29 @@ where used, the most important properties first, and the list of properties befo
 
 **State.** Phase 20 is planned and nothing in it is done. The next task is P20.1. P20.6 to P20.9 wait for Q-45, and P20.15, P20.16
 and P20.19 for Q-46. PORT_MAP.md: no status changed (no port module changed). Stubs: none added or removed. Performance notes: none.
+
+## Session 273: 2026-11-27: P20.1: The specification, its runnable form, suite `regex-spec`, lean-regex pinned
+
+Started from `e780601de0415f3e561552d582612166873ee7bb` (`semaraugusto/phase20`; session 272's commit). Phase 20 is built on this branch (the user moved it from `main`). Evidence: `.lake/p20/P20.1/`.
+
+- **The patch.** Extracted with the printed `awk` into `.lake/p20/P20.1.patch`, sha256 `ffcd1f49b8537dbd4a08e1e1db4c365516e3c2deca27e9c96ea8dacacdc42f7b` (the coordinator's hash); `git apply --check` exit 0; applied unedited. It changes `LeangrepProofs.lean`, `Tests/Main.lean`, `scripts/fetch-reference.sh`, `scripts/lint.sh` and adds `LeangrepProofs/RegexSyntax/Hir.lean` (definitions only, no theorem) and `Tests/RegexSpec.lean`. Nothing under `Leangrep/` changed; `PORT_MAP.md` unchanged (no port module changed).
+- **Theorems proved:** none (definitions only: `Matches`, `MatchesSeq`, `MatchesRep`, the runnable block `BytesAt`, `ClassBytes.Has`, `ClassUnicode.Has`, `decodeOne`, `iterEnds`, `moreEnds`, `repEnds`, `matchEndsB`, then `WF`, `TranslatesWF`). Helper lemmas: none. No `PRIMARY_SPEC` line yet.
+- **Fetch (`fetch.txt`).** `scripts/fetch-reference.sh` printed only `ok` lines, the last `ok       lean-regex b268c97d00d171eef2989c27af9687f93af24f80`.
+- **Suite `regex-spec` (`regex-spec.txt`, run after `lake build`):** `regex-spec: 26 passed, 0 failed, 0 skipped`. The suite prints only this summary line (not one line per check); each of its 26 checks is named `regex-spec/<name>` inside the driver and is counted in the 26.
+- **Lint probe (`lint-probe.txt`).** One byte of the doc comment on line 31 of the proof module's `matchEndsB` block changed (`The bytes` to `Tha bytes`): `scripts/lint.sh` printed `lint: the matchEndsB block differs between Tests/RegexSpec.lean and LeangrepProofs/RegexSyntax/Hir.lean`, exit 1. Undone (`cmp` against `Hir.lean.orig`: identical); `lint-after-probe.txt`: `lint: ok`, exit 0. `begin-count.txt`: `-- BEGIN matchEndsB` occurs once in each of `Tests/RegexSpec.lean` and `LeangrepProofs/RegexSyntax/Hir.lean`.
+- **Counts, before the patch (`pre-*`) and after (`four-*`):**
+
+| | before | after |
+|---|---|---|
+| `lake build` | 460 jobs | 463 jobs |
+| `lake test` | 75 summary lines, 732,873 passed, 0 failed, 25,968 skipped, exit 0 | 76 summary lines, 732,899 passed, 0 failed, 25,968 skipped, exit 0 |
+| `difftest-selftest` | 26 passed, 0 failed | 26 passed, 0 failed |
+| `difftest` | 2903 passed, 0 failed | 2903 passed, 0 failed |
+| `lint` | `lint: ok` | `lint: ok` |
+
+  The difference is the suite's one line and 26 checks. All eight exit statuses 0.
+- **Binary.** `leangrep` sha256 `2c15d9b3e4c5708fbf1037f71058c168ff1621237c1becb279ad5bc3d579322a` before and after (`pre-sha.txt`, `four-sha.txt`); `leangrep_test` changed (`98a4479d...` to `1c2fed31...`) because it holds the new suite.
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.2 (`matchEndsB_iff`; P20.6 to P20.9 wait for Q-45, P20.15, P20.16 and P20.19 for Q-46).

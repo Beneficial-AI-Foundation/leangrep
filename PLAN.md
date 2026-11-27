@@ -21354,7 +21354,7 @@ The tasks run in file order. The next task is the first whose dependencies are d
 - **The closing tasks.** P20.19 needs P20.4, P20.11, P20.14, P20.16 and P20.18. P20.20 needs P20.5, P20.9,
   P20.12 and P20.19. P20.21 is last.
 
-### P20.1 `[ ]` The specification, its runnable form, suite `regex-spec`, lean-regex pinned
+### P20.1 `[x]` The specification, its runnable form, suite `regex-spec`, lean-regex pinned
 
 - Depends on: nothing.
 - **What it adds.**

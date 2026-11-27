@@ -17,6 +17,7 @@ import LeangrepProofs.RegexAutomata.Meta.Literal
 import LeangrepProofs.RegexAutomata.Meta.Strategy
 import LeangrepProofs.RegexAutomata.Util.Alphabet
 import LeangrepProofs.RegexAutomata.Util.Prefilter
+import LeangrepProofs.RegexSyntax.Hir
 import LeangrepProofs.RegexSyntax.Hir.Interval
 import LeangrepProofs.RegexSyntax.Utf8
 import LeangrepProofs.Searcher.Lines

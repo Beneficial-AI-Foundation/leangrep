@@ -80,3 +80,17 @@ EOF
   mv "$tmp" "$fowler"
   echo "fetched  regex-fowler-$regex_version"
 fi
+
+# lean-regex (PLAN.md Phase 20): a verified Lean regex engine whose proofs Phase 20 follows for
+# structure. Read only; nothing builds it (it needs Mathlib, D-020). Pinned by commit.
+LEAN_REGEX_COMMIT=b268c97d00d171eef2989c27af9687f93af24f80
+if [ ! -d "$ref/lean-regex/.git" ]; then
+  git clone --quiet https://github.com/pandaman64/lean-regex.git "$ref/lean-regex"
+fi
+if [ "$(git -C "$ref/lean-regex" rev-parse HEAD)" != "$LEAN_REGEX_COMMIT" ]; then
+  git -C "$ref/lean-regex" fetch --quiet origin "$LEAN_REGEX_COMMIT" 2>/dev/null || true
+  git -C "$ref/lean-regex" checkout --quiet --detach "$LEAN_REGEX_COMMIT"
+fi
+[ "$(git -C "$ref/lean-regex" rev-parse HEAD)" = "$LEAN_REGEX_COMMIT" ] ||
+  { echo "lean-regex checkout is not $LEAN_REGEX_COMMIT" >&2; exit 1; }
+echo "ok       lean-regex $LEAN_REGEX_COMMIT"

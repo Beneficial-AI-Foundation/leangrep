@@ -60,6 +60,14 @@ if [ -e LeangrepProofs/Globset/Glob.lean ]; then
     status=1
   fi
 fi
+# The same for the runnable HIR semantics (PLAN.md P20.1): suite `regex-spec` runs it.
+hblock() { sed -n '/^-- BEGIN matchEndsB/,/^-- END matchEndsB/p' "$1" 2>/dev/null; }
+if [ -e LeangrepProofs/RegexSyntax/Hir.lean ]; then
+  if [ -z "$(hblock Tests/RegexSpec.lean)" ] || [ "$(hblock Tests/RegexSpec.lean)" != "$(hblock LeangrepProofs/RegexSyntax/Hir.lean)" ]; then
+    echo "lint: the matchEndsB block differs between Tests/RegexSpec.lean and LeangrepProofs/RegexSyntax/Hir.lean"
+    status=1
+  fi
+fi
 
 # PLAN.md Phase 19 (A-41): a `partial def` in the port only where scripts/partial-allowed.txt names it
 # (its file and name), and every line there names one that exists.
