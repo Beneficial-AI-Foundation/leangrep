@@ -17686,14 +17686,14 @@ so `NFA.trie pats` is never unfolded.
   5. *One child*: `fi_step` (the child of a state of the level: its own matches and failure to the dead state, or `fill_spec` and the matches of the failure state, `fw_lift` and `fw_none`) and
      `fi_step_root` (a child of the start state: dead if it has own matches, else the start state, as `allocState` left it).
   6. *A child has one parent and a label*: `mkBuf` (a buffer with a given byte after a given prefix: `mkBuf_lt`, `mkBuf_eq`), `child_label`, `parent_label` (every label of the child is the parent's and
-     the byte of the edge: from `tw.inj` and `Lab.transfer`; the plan's `pinj`), `edge_unique`, `entry_edge_pos`, `entry_edge_root`, `nodup_next`, `kids`, `kids_nodup`, `kids_pl`, `pl_mem_kids`,
+     the byte of the edge: from `tw.inj` and `Lab.transfer`; this is P18.6c's `Lbl.pinj`, which neither `TransWF` nor `TrieWF` exposes), `edge_unique`, `entry_edge_pos`, `entry_edge_root`, `nodup_next`, `kids`, `kids_nodup`, `kids_pl`, `pl_mem_kids`,
      `kids_disjoint`, `flat_nodup`, `level_char` (the targets of the level, in order, are exactly the states of `d+1` bytes, each once), `rootKids`, `rootKids_nodup`, `rootKids_char`.
   7. *The loops as folds over lists*: `rootStep`, `childStep`, `parentStep`, `fillFailureTransitions_eq`, `fillLevels_zero`, `fillLevels_succ` (`Array.foldl` to `List.foldl` by
      `simp only [← Array.foldl_toList]`, then `rfl`: the fuel of the original is the folded NFA's own `maxPatternLen`); `inner_fold`, `outer_fold`, `root_fold` (the invariant carries the list the
      `next` array holds, so "each child is written once" is `Nodup` of that list); `lab_len_le`, `NFA.Lab.prefix` (for the empty-level exit), `fillLevels_spec` (induction on the fuel with
      `d + fuel ≥ maxPatternLen`; the level array is `PL d`, each once), `fill_fi`, `unshuffled_wf_of` (`closeStartStateLoopForLeftmost` is the identity: the start state has no match).
 - Things found: `rw [← Array.foldl_toList]` fails under a binder or a `have`: use `simp only`; a structure instance's fields must be at one column (`«matches»` on a new line at a smaller column than
-  `fail` is a parse error); `(stg ...)`-style `where` blocks are not allowed inside a `have :=` term (use an anonymous constructor); `omega` cannot find an implicit bound that only a later argument fixes
+  `fail` is a parse error); `have h : T where ...` is not accepted inside a tactic block (use an anonymous constructor); `omega` cannot find an implicit bound that only a later argument fixes
   (pass `(K := ...)`).
 - `lake build`: "Build completed successfully (456 jobs)", no new module; the only warning is the old `hj` of `Packed/RabinKarp.lean:231`; none from the new lemmas.
 - The four commands, after the last edit: `lake build` 456 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`,
@@ -17701,6 +17701,9 @@ so `NFA.trie pats` is never unfolded.
 - The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` twice. Nothing was timed.
 - Evidence: `.lake/p18.6/e/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`; `printed.txt`, `printed-stmt.txt`, `run4.sh` and `DONE` are the block
   cut out of PLAN.md, the script of the four commands and its marker: not evidence).
+- Changed P18.6c text: `nfa0_shape`, `step_shape`, `Shape.of_fields`, `Shape.of_addMatch` and `stg_s3`/`trieWF_aux` each gained the clause or bullet for the new fields; `TrieWF` has a fifth
+  field `sparse_edge` after `fail_start`, so a diff of P18.6c's printed head against the file shows those four lines. No statement changed. No name added here is declared or used by the printed text
+  of P18.6f or P18.6g (`.lake/p18.6/e/collide.txt`).
 - Records: PLAN.md (P18.6e `[x]`). PORT_MAP.md is not changed (as in P18.6b to P18.6d).
 - Stubs: none. Performance notes: unchanged.
 - Next: P18.6f (`new_failWF`, `new_isMatch`, `new_sem`).
