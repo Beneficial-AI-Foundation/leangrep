@@ -29,7 +29,8 @@ def kind (re : Regex) : String :=
 def choiceName : Option Choice → String
   | some (.memchr _) => "memchr" | some (.memchr2 ..) => "memchr2"
   | some (.memchr3 ..) => "memchr3" | some (.memmem _) => "memmem"
-  | some (.byteSet _) => "byteset" | some (.rabinKarp ..) => "rabinkarp" | none => "none"
+  | some (.byteSet _) => "byteset" | some (.rabinKarp ..) => "rabinkarp"
+  | some (.ahoCorasick ..) => "ahocorasick" | none => "none"
 
 def choices : TestM Unit := do
   let c (name : String) (needles : Array String) (exp : String) :=
@@ -656,6 +657,7 @@ def choiceKind : Choice → String
   | .memchr _ => "memchr" | .memchr2 .. => "memchr2" | .memchr3 .. => "memchr3"
   | .memmem _ => "memmem" | .byteSet _ => "byteSet"
   | .rabinKarp _ (some _) => "rabinKarp" | .rabinKarp _ none => "rabinKarp-noskip"
+  | .ahoCorasick .. => "ahocorasick"
 
 /-- Needles for the constructor `ctor`: one-byte needles over `a` to `f`, or longer ones over `a` to `c` (`memmem`: two to four bytes over `a` and `b`)
 (`rabinKarp-noskip`: 65 to 70 needles of two to three bytes over `a` to `d`, which the skip table refuses). -/
@@ -835,6 +837,162 @@ def verifyChecks : TestM Unit := do
   check s!"automata-prefilter/verify/covers true: {yes}, at least 100" (yes ≥ 100)
   check s!"automata-prefilter/verify/covers the haystack's end: {atEnd}, at least 15" (atEnd ≥ 15)
 
+/-- Which backend `Choice.fromRabinKarp rk ..` returned, each holding (or being) `rk`'s needles:
+`rolling` is `.rabinKarp rk none`, `dfa` and `nfa` are `.ahoCorasick` over the DFA and over the
+noncontiguous NFA (P18.6h-prep). -/
+def backendOf (rk : RabinKarp) : Choice → String
+  | .rabinKarp rk' none =>
+    if rk'.patterns.map (·.data) == rk.patterns.map (·.data) then "rolling" else "rolling-other-rk"
+  | .ahoCorasick (.dfa _) rk' =>
+    if rk'.patterns.map (·.data) == rk.patterns.map (·.data) then "dfa" else "dfa-other-rk"
+  | .ahoCorasick (.noncontiguous _) rk' =>
+    if rk'.patterns.map (·.data) == rk.patterns.map (·.data) then "nfa" else "nfa-other-rk"
+  | _ => "other"
+
+/-- `fromRabinKarp`'s DFA test, `nfa.states.size * stride`, computed the same way. -/
+def dfaEntries (rk : RabinKarp) : Nat :=
+  let nfa := Leangrep.AhoCorasick.Nfa.Noncontiguous.NFA.new rk.patterns
+  nfa.states.size * (1 <<< Leangrep.AhoCorasick.Nfa.Noncontiguous.stride2 nfa.byteClasses)
+
+/-- `base` with its last needle lengthened by `z`s to `total` needle bytes in all. -/
+def padTo (base : Array ByteArray) (total : Nat) : Array ByteArray :=
+  let have_ := base.foldl (fun n x => n + x.size) 0
+  base.modify (base.size - 1) fun n => n ++ ⟨Array.replicate (total - have_) 0x7a⟩
+
+/-- `n` bytes of a permutation of the 256 byte values, cut into needles of at most 64 bytes. -/
+def wideNeedles (n : Nat) : Array ByteArray := Id.run do
+  let bytes := ((List.range n).map fun i => ((i * 167 + 13) % 256).toUInt8).toArray
+  let mut out : Array ByteArray := #[]
+  for i in [0:(n + 63) / 64] do
+    out := out.push ⟨bytes.extract (i * 64) (min n (i * 64 + 64))⟩
+  return out
+
+/-- `n` distinct two-byte needles over `a` to `w` (at most 529). -/
+def twoByteNeedles (n : Nat) : Array ByteArray :=
+  (Array.range n).map fun i => ⟨#[0x61 + (i / 23).toUInt8, 0x61 + (i % 23).toUInt8]⟩
+
+/-- The haystacks one needle set is searched in: empty, the needles run together (start, end),
+separated by `x`, in reverse, two pseudo-random strings over the needles' bytes, single needles. -/
+def injectedHays (needles : Array ByteArray) (g : Rng) : Array ByteArray := Id.run do
+  let cat := needles.foldl (· ++ ·) ByteArray.empty
+  let sep := needles.foldl (fun a n => a ++ b "x" ++ n) ByteArray.empty
+  let rev := needles.reverse.foldl (· ++ ·) ByteArray.empty
+  let alpha := (needles.foldl (fun a n => a ++ n.data) #[]).toList.eraseDups.toArray
+  let mut g := g
+  let mut rnd : Array ByteArray := #[]
+  for len in [40, 25] do
+    let mut s := ByteArray.empty
+    for _ in [0:len] do
+      let (i, g') := g.below alpha.size
+      g := g'
+      s := s.push alpha[i]!
+    rnd := rnd.push s
+  return #[ByteArray.empty, cat.extract 0 (min cat.size 300), cat.extract (cat.size - min cat.size 60) cat.size,
+    sep.extract 0 (min sep.size 300), rev.extract 0 (min rev.size 300), needles[0]!, needles.back!, b "zzzz",
+    needles[0]! ++ b "q"] ++ rnd
+
+/-- `c.find` and `c.prefix` against `rk.findAt` and `rk.matchAt` computed directly, over every start
+and end (a sample of them on a long haystack, with starts past the end, ends past the end and empty or
+backwards spans). Returns the comparisons, the finds and prefixes that hit, and the mismatches. -/
+def compareToRabinKarp (rk : RabinKarp) (c : Choice) (hays : Array ByteArray) :
+    Nat × Nat × Nat × Array String := Id.run do
+  let mut n := 0
+  let mut fh := 0
+  let mut ph := 0
+  let mut bad : Array String := #[]
+  for hay in hays do
+    let sz := hay.size
+    let pts := if sz ≤ 12 then List.range (sz + 4)
+      else [0, 1, 2, 3, sz / 3, sz / 2, sz - 2, sz - 1, sz, sz + 1, sz + 4].eraseDups
+    for s in pts do
+      for e in pts do
+        let stop := min e sz
+        let wantF := (rk.findAt hay s stop).map fun m => (m.start, m.stop)
+        let gotF := (c.find hay ⟨s, e⟩).map fun r => (r.start, r.end)
+        let wantP := (rk.matchAt hay s stop).map fun m => (m.start, m.stop)
+        let gotP := (c.«prefix» hay ⟨s, e⟩).map fun r => (r.start, r.end)
+        n := n + 2
+        if wantF.isSome then fh := fh + 1
+        if wantP.isSome then ph := ph + 1
+        if wantF != gotF then bad := bad.push s!"find {hay.data} [{s}, {e}): {gotF}, rk.findAt {wantF}"
+        if wantP != gotP then bad := bad.push s!"prefix {hay.data} [{s}, {e}): {gotP}, rk.matchAt {wantP}"
+  return (n, fh, ph, bad)
+
+/-- `Choice.fromRabinKarp` with injected limits (P18.6h-prep; nothing in production calls it). For each
+limit, needle sets whose bytes (`maxNeedleBytes`: set sizes `limit - 1`, `limit`, `limit + 1`) or whose
+`nfa.states.size * stride` (`maxDfaEntries`: limits `entries - 1`, `entries`, `entries + 1`, the same
+three comparisons with the set held fixed) fall just below, at and just above it, and 500 against 501
+needles. Each case asserts which backend came back, and compares its `find` and `prefix` with
+`rk.findAt` and `rk.matchAt` on hits and misses, with needles that are prefixes of others in both
+orders, duplicates, and the 256 byte values. -/
+def injectedLimits : TestM Unit := do
+  let huge := 1000000000000
+  let pf := #[b "a", b "ab", b "abc", b "abcd"]
+  let pr := pf.reverse
+  let dup := #[b "ab", b "ba", b "ab", b "abab", b "a"]
+  let mix := #[b "foo", b "bar", b "foo", b "foobar", b "fo", b "o"]
+  let seventy := (Array.range 70).map fun i =>
+    (⟨#[0x61 + (i % 4).toUInt8, 0x61 + (i / 4 % 4).toUInt8, 0x61 + (i / 16 % 4).toUInt8]⟩ : ByteArray)
+  let mut cases : Array (String × Array ByteArray × Nat × Nat × String) := #[]
+  -- the needle-byte limit: total bytes limit - 1, limit, limit + 1
+  for (nm, base) in [("pf", pf), ("pr", pr), ("dup", dup)] do
+    for lim in ([17, 40] : List Nat) do
+      for (d, exp) in [(-1, "dfa"), (0, "dfa"), (1, "rolling")] do
+        cases := cases.push (s!"bytes/{nm}/limit {lim}{if d < 0 then " - 1" else if d == 0 then "" else " + 1"}",
+          padTo base (Int.toNat ((lim : Int) + d)), lim, huge, exp)
+  for (d, exp) in [(-1, "dfa"), (0, "dfa"), (1, "rolling")] do
+    cases := cases.push (s!"bytes/mix/limit 40 {d}", padTo mix (Int.toNat ((40 : Int) + d)), 40, huge, exp)
+  for (d, exp) in [(-1, "dfa"), (0, "dfa"), (1, "rolling")] do
+    cases := cases.push (s!"bytes/wide/limit 256 {d}", wideNeedles (Int.toNat ((256 : Int) + d)), 256, huge, exp)
+  -- the byte limit is tried before the entry limit; at the byte limit the entry limit decides
+  cases := cases.push ("bytes-then-entries/rolling", mix, 17, 0, "rolling")
+  cases := cases.push ("bytes-then-entries/nfa", mix, 18, 0, "nfa")
+  -- the entry limit: entries - 1, entries, entries + 1
+  let sets : List (String × Array ByteArray) := [("pf", pf), ("pr", pr), ("dup", dup), ("mix", mix),
+    ("wide", wideNeedles 256), ("seventy", seventy), ("500", twoByteNeedles 500)]
+  for (nm, needles) in sets do
+    match RabinKarp.new needles with
+    | none => fail s!"automata-prefilter/injected-limits/{nm}/new" "no searcher"
+    | some rk =>
+      let e := dfaEntries rk
+      for (d, exp) in [(-1, "nfa"), (0, "dfa"), (1, "dfa")] do
+        cases := cases.push (s!"entries/{nm}/{e} {d}", needles, huge, Int.toNat ((e : Int) + d), exp)
+  -- 500 against 501 needles, with the entry limit out of the way
+  cases := cases.push ("count/500", twoByteNeedles 500, huge, huge, "dfa")
+  cases := cases.push ("count/501", twoByteNeedles 501, huge, huge, "nfa")
+  cases := cases.push ("count/500-duplicates", (twoByteNeedles 250) ++ (twoByteNeedles 250), huge, huge, "dfa")
+  cases := cases.push ("count/501-duplicates", (twoByteNeedles 250) ++ (twoByteNeedles 251), huge, huge, "nfa")
+  cases := cases.push ("count/501-bytes-1", twoByteNeedles 501, 1001, huge, "rolling")
+  cases := cases.push ("count/501-bytes", twoByteNeedles 501, 1002, huge, "nfa")
+  cases := cases.push ("count/501-bytes+1", twoByteNeedles 501, 1003, huge, "nfa")
+  let mut g : Rng := {}
+  let mut configs := 0
+  let mut comps := 0
+  let mut findHits := 0
+  let mut prefixHits := 0
+  let mut mism := 0
+  for (name, needles, mb, me, exp) in cases do
+    let some rk := RabinKarp.new needles | fail s!"automata-prefilter/injected-limits/{name}" "no searcher"; continue
+    let c := Choice.fromRabinKarp rk mb me
+    checkEq s!"automata-prefilter/injected-limits/{name}" (backendOf rk c) exp
+    let (n, fh, ph, bad) := compareToRabinKarp rk c (injectedHays needles g)
+    g := (g.next).2
+    configs := configs + 1
+    comps := comps + n
+    findHits := findHits + fh
+    prefixHits := prefixHits + ph
+    mism := mism + bad.size
+    for m in bad.extract 0 3 do
+      fail s!"automata-prefilter/injected-limits/{name}" m
+  -- the printed default arguments admit the small and the 500-needle set, and not 501 for the DFA
+  for (nm, needles, exp) in [("pf", pf, "dfa"), ("500", twoByteNeedles 500, "dfa"), ("501", twoByteNeedles 501, "nfa")] do
+    let some rk := RabinKarp.new needles | fail s!"automata-prefilter/injected-limits/default/{nm}" "no searcher"; continue
+    checkEq s!"automata-prefilter/injected-limits/default/{nm}" (backendOf rk (Choice.fromRabinKarp rk)) exp
+  IO.println s!"  injected-limits: {configs} limit settings, {comps} comparisons ({findHits} finds and {prefixHits} prefixes hit), {mism} mismatches"
+  check "automata-prefilter/injected-limits/mismatches" (mism == 0) s!"{mism} mismatches"
+  check "automata-prefilter/injected-limits/covers" (configs ≥ 50 && findHits ≥ 5000 && prefixHits ≥ 2000 && comps - findHits - prefixHits ≥ 20000)
+    s!"{configs} limit settings, {findHits} finds and {prefixHits} prefixes hit of {comps}"
+
 def run : TestM Unit := do
   choices
   rabinKarp
@@ -847,6 +1005,7 @@ def run : TestM Unit := do
   sizeLimits
   compare
   prefilterContracts
+  injectedLimits
   verifyChecks
 
 end Tests.AutomataPrefilter

@@ -31,6 +31,11 @@ import Leangrep.RegexAutomata.Util.SparseSet
 import Leangrep.RegexAutomata.Util.Empty
 import Leangrep.RegexAutomata.Util.Iter
 import Leangrep.AhoCorasick.Packed.RabinKarp
+import Leangrep.AhoCorasick.Util.Special
+import Leangrep.AhoCorasick.Nfa.Noncontiguous
+import Leangrep.AhoCorasick.Dfa
+import Leangrep.AhoCorasick.Automaton
+import Leangrep.AhoCorasick.Ahocorasick
 import Leangrep.RegexAutomata.Util.Prefilter
 import Leangrep.RegexAutomata.Util.Wire
 import Leangrep.RegexAutomata.Util.Alphabet
