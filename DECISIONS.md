@@ -2184,6 +2184,40 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
       `scripts/difftest.sh` fails there.
   - Statuses: D-014 amended (a pointer line there). New open question: Q-42. Open questions: Q-19, Q-30, Q-31, Q-32, Q-34, Q-38, Q-39, Q-40
     and Q-42; numbering continues from Q-43.
+- **A-41 (PLAN.md Phase 19; CLAUDE.md "Code conventions", the Allowed item; A-24; PLAN.md Phase 13 rule 7 and Phase 18
+  rule 5; session 257).** The user asked how hard it would be to replace all or most `partial def`s by `termination_by`, and
+  was told: of 83, about 45 go with fields named in a pattern or an index measure, about 18 need a lemma or a guard, 12 a
+  restructure (the PikeVM's epsilon closure, the lazy DFA's search loops and its cache), and 5 read unbounded input and stay
+  partial; `while` loops unfold in this toolchain, against PLAN.md's note. The user answered: "ok I want you to create a plan
+  to modify the ones that are possible (all except the last) into PLAN.md. the goal is to have as little partial functions as
+  possible, so that we can heavily optimize the code wherever possible. Make sure to be descriptive, so that a weaker agent can
+  get the plan phase it will be working on and do the job correctly".
+  - **My readings, not the user's words.**
+    - **"All except the last"** is the last group of that answer: `Walkdir.next`, `Ignore.Walk.next`, `Core.Haystacks.next`,
+      `Cli.patternsFromRead` and `Util.Iter.collect`. They stay `partial`; Phase 19 makes the other 78 total.
+    - **"As little partial functions as possible"** is read as: no `partial def` but those five, and every other definition
+      unfolds (an `eq_def` or `eq_1` that `LeangrepProofs/Totality.lean` names). It is not read as "every one with a
+      termination proof": where a measure needs lemmas the port does not have, the plan uses `partial_fixpoint` (the PikeVM's
+      four loops: they unfold, termination is not proved), a `repeat` loop (`Globset.Parser.parse`, whose position is in its
+      state) or fuel with a `ponytail:` comment (`Core.Flags.Parser.parse`, `Hir.alternation`). PLAN.md Phase 19's second
+      table lists each definition's technique. Q-43 asks whether those should get measures.
+    - **Bodies change** where the plan prints it (fields named in patterns, `attach`, guards whose other branch is never taken,
+      `Prop` arguments, helpers for a lemma to name, fuel, the lazy DFA's recursion removed). None can be proved equal to the
+      `partial` original, which does not unfold; the evidence is the four commands with unchanged counts, and a probe run in
+      which each never-taken branch was a `panic!` and none fired (PROGRESS.md session 257).
+    - **What it amends.** A-24's "`partial def` stays allowed everywhere a Phase 13 task does not name the definition": from
+      P19.1, a `partial def` is allowed only where `scripts/partial-allowed.txt` lists it, `scripts/lint.sh` checks it, and
+      CLAUDE.md's Allowed item says so (P19.1's patch changes it). Phase 13 rule 7 ("same body, plus `termination_by` and
+      `decreasing_by`") binds Phase 13 tasks; a Phase 19 task's change is its printed patch. Phase 18 rule 5 (a `partial def`
+      made total rides with its fast path on a step's branch) binds Phase 18 steps; Phase 19 commits to `main` directly (D-019)
+      with no speedup to show, and its timing gate is Phase 18's rule 3 alone (no regression).
+    - **Order.** Phase 19 stands after Phase 18 in file order. It shares no file with P18.3b, Phase 18's one open task
+      (`Leangrep/Searcher/Core.lean`), so the two may run in either order; by the file order P18.3b comes first.
+    - **The note on `while`** in Phase 13's proof patterns was wrong: `Lean.Loop.forIn_eq_of_monadTail` unfolds a `while` or
+      `repeat` in any monad with `Lean.Order.MonadTail` (checked in `Id` and `StateT Nat (Except String)`). It is corrected
+      in place, dated, because P19.8's `Globset.Parser.parse` relies on it.
+  - Statuses: no proposal. Open questions: Q-19, Q-30, Q-31, Q-32, Q-34, Q-38, Q-39, Q-40, Q-42 and Q-43; numbering continues
+    from Q-44.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -2925,7 +2959,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-43.
+the answer.` Numbering continues from Q-44.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -2991,6 +3025,15 @@ the answer.` Numbering continues from Q-43.
   stream closed at start, `--sort modified` and `accessed`): each gets a macOS implementation or a recorded divergence, decided task by
   task; `--sort` first, because there a flag is rejected. (5) Releases: a macOS binary from `release.yml`. (6) Performance: no macOS bench;
   Phase 18's gates stay on the Linux machine they were measured on. Nothing waits on the answer: no macOS task is planned yet.
+- **Q-43 (A-41; PLAN.md Phase 19, P19.8, P19.10, P19.11).** After Phase 19, five definitions are not `partial` but have no
+  termination proof of their own. The PikeVM's `epsilonClosureExplore`, `epsilonClosure`, `nexts` and `searchLoop` are
+  `partial_fixpoint`: they unfold, and a theorem about them proves only what holds when they return, so a faster PikeVM proved
+  equal to them needs a measure of its own (every NFA state enters the sparse set at most once, and the stack shrinks while
+  none enters: a lemma on `SparseSet.add` and the stack). `Globset.Parser.parse` is a `repeat`, which unfolds but whose
+  termination is not proved. Two more terminate only by fuel, each with a `ponytail:` comment naming the upgrade:
+  `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
+  `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
+  sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;

@@ -18316,3 +18316,76 @@ with PR #1 (`97f8465`: CI, a release workflow, CONTRIBUTING.md) and PR #2 (`64ca
 - **A-40**: "macOS is a target." DECISIONS.md has the answer with my readings, Q-42 (what the target covers, with a default for each part) and a pointer line under D-014. No task is planned: nothing about macOS can be run on this machine, so the first task is a macOS CI job and a way for a session to read its result.
 - Records: DECISIONS.md (A-40, Q-42, D-014's pointer, the numbering line). PLAN.md, PORT_MAP.md, TESTING.md, CLAUDE.md: unchanged. Stubs: none. Performance notes: none.
 - Next (PLAN.md): P18.3b is still the only `[ ]` task; its text names the totals before P18.5 and P18.6 (442 jobs, 732,447 passed, difftest 2865), where `main` has 459, 732,873 and 2903. The macOS tasks and the review's other items wait for the user's decisions.
+
+## Session 257: 2026-11-27: planning Phase 19 (totality, A-41): 78 of the 83 `partial def`s made total in 13 printed patches; nothing under `Leangrep/` changes
+
+The user asked how hard it would be to replace all or most `partial def`s by `termination_by`, then asked for the plan (A-41,
+their words there). This session wrote PLAN.md Phase 19 (P19.1 to P19.14), A-41 and Q-43 in DECISIONS.md, and corrected the
+note on `while` in Phase 13's proof patterns. No file under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/`, `testdata/` or
+`c/` changes, nor CLAUDE.md (P19.1's patch changes CLAUDE.md and `scripts/lint.sh`). Evidence, not a dependency:
+`/home/semar/.cache/leangrep-baselines/phase19-plan/` (`patches/` the 13 patches; `ev/` the outputs named below; `proto/` the
+scratch files; `gate/` the schedule).
+
+- **The survey.** On `193d922`: 83 `partial def`s in 31 files (`grep -rn --include='*.lean' 'partial def' Leangrep`), and about
+  110 lines of `while`/`repeat`, which are not `partial`. A scratch copy of each of the 31 files with `partial def` → `def`, run
+  through `lake env lean`: 5 compile unchanged (`Ignore.Error.isPartial`, `depth`, `toString`; `Sparse` `validate` and
+  `writeTo`, which do not recurse), 78 fail (`Matcher/Interpolate.lean` by a `whnf` heartbeat timeout, the rest by "fail to
+  show termination").
+- **The prototype.** A detached worktree of `193d922` (`reference` linked, `.lake` copied), where all 78 were made total; the
+  techniques are PLAN.md Phase 19's second table. What did not work, and why the plan avoids it:
+  - `partial_fixpoint` on a recursion in `StateT σ (Except ε)` or `ExceptT ε (StateM σ)` (`Globset.Parser.parse`, the lazy
+    DFA): "Could not prove … monotone … missing `MonoBind`", with or without `open Lean.Order`; it works on pure tail
+    recursion (the PikeVM) and on `Option`.
+  - Patterns on array literals (`| .partial #[e]`, `match new with | #[] | #[x]`) compile but Lean derives no equation
+    ("failed to generate equality theorems for `match`"), and in a mutual block the build fails. The plan uses size tests.
+  - A measure on the lazy DFA's cache recursion: `tryClearCache`, `clearCache` and `initCache` take no argument but the DFA
+    ("well-founded recursion cannot be used … does not take any (non-fixed) arguments"); a first try with a `mayClear` flag
+    failed on that (`ev/dfa-mayclear-attempt.patch`). The plan removes the recursion (P19.13).
+  - `findSome?` and `forM` get no membership fact from Lean's automatic `attach`; `map`, `mapM`, `foldl`, `foldlM`, `filterMap`
+    and `for … in` do.
+  - A match hypothesis used only in `decreasing_by` draws the unused-variable warning: named `_h` (as `_hj` in the
+    collaborator's uncommitted `RabinKarp.lean` edit).
+- **The replay** (`ev/replay.log`, `ev/replay2.log`): a second worktree of `193d922`, the prototype's files copied in one task at a
+  time (tasks own whole files), with P19.1's list (`scripts/partial-allowed.txt`, 83 lines made, 8 deleted at once), its lint
+  check, `LeangrepProofs/Totality.lean` (73 `example := @f.eq_def` in all) and the CLAUDE.md item; after each task `lake build`
+  and `scripts/lint.sh` (`lint: ok`), then a commit and `git diff HEAD~1` as the task's patch. Lines left after each task: 75,
+  68, 62, 55, 47, 39, 34, 29, 21, 19, 15, 10, 5. The lint check was seen to fail on a re-added `partial` and on a line naming
+  nothing.
+- **The four commands on the tree with all 13** (`ev/test-all.txt`, `ev/difftest-all.txt`, `ev/lint-all.txt`): `lake build`
+  459 jobs, no error; `lake test` 75 summary lines, 732,873 passed, 0 failed, 25,968 skipped (as session 255 on `main`);
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **The probes** (`ev/probe-*.txt`): on a copy of the tree with all 13, the 15 branches the tasks call never
+  taken were each made a `panic!` (`ev/probe.patch.full`: P19.6 `else cEmpty`; P19.7 the guards of `replaceBytesFrom`,
+  `matchedPathOrAnyParents.up` and `interpolate`; P19.8 the flag parser's fuel; P19.9 the four `else none` of `TwoWay.find`
+  and `rfind`; P19.10 the fuel of `liftCommonPrefixGo`; P19.12 `findRevImp` with `start > end`; P19.13 four "does not fit
+  after a clear" checks). `lake test` (which reruns itself with `LEAN_ABORT_ON_PANIC=1`): 75 summary lines, 732,873 passed, 0
+  failed, 25,968 skipped; `scripts/difftest.sh` with `LEAN_ABORT_ON_PANIC=1`: 26 and 2903 passed, 0 failed; no `PANIC` in
+  either output. A probe of `scanRev` below `lo` was dropped: it broke `scanRev_pos`, and `revLoop`'s new argument
+  `input.start ≤ «at»` rules that call out (the `findRevImp` probe covers where the argument comes from).
+- **Equations.** `proto/EqDefs.lean` checked 71 `eq_def`/`eq_1` on the prototype; `Totality.lean`'s 73 build; `proto/Disc.lean`:
+  on a kept `partial def` (`Util.Iter.collect`) `eq_def` is an unknown constant, so the module discriminates.
+- **`while` unfolds** (`proto/WhileUnfold.lean`, `proto/WhileUnfoldStateT.lean`): a counter loop proved equal to its bound in
+  `Id` and in `StateT Nat (Except String)` with `Lean.Loop.forIn_eq_of_monadTail`. PLAN.md's note said the opposite; corrected
+  (A-41).
+- **The dry run**: PLAN.md as committed here was assembled first; a fresh worktree of `7b17b46` got each
+  task's patch by the `awk` command the task prints, `git apply --check` and `git apply`, in order (lines left after each
+  task: 75 … 5); and the 13 blocks of PLAN.md as committed, extracted again, are byte for byte the patches applied
+  (`ev/dryrun.log`). Against the replay's tree, the port, the proof library and `scripts/` are identical except three comment
+  strings renumbered (below). On it: `lake build` 460 jobs, no error; `lake test` 75 summary lines, 732,873 passed, 0 failed,
+  25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`
+  (`ev/dry-*.txt`). Its binary is `2c15d9b3e4c5708f…`; the prototype's was `3a70d62a…`, the difference being the line numbers
+  that `panic!` messages carry, moved by the module-header notes added after it.
+- **Renumbered mid-session.** While this session worked, another committed `7b17b46` ("Session 256 … (A-40, Q-42)", macOS
+  as a target). This entry is session 257, the answer A-41 and the question Q-43; P19.1's patch says A-41.
+- **Timing**: one schedule A, B, B, A with the coordinator's `gate.sh` and `post.sh` of the P18.5 and P18.6 runs (`gate/`),
+  `-g -n 9 -t 300`, both suites, from the dry-run worktree: A = `193d922`'s binary `f0777fa299e141eb…`, B = the dry-run tree's
+  `2c15d9b3e4c5708f…`. Start loads 1.81, 1.87, 1.87, 1.87; 54 and 3 rows `ok` in every batch, every exit 0, every `.err` empty,
+  one corpus identity (`tree … sha256 5bdb3c50483d491f`, `one … dd9456a5b10d200f`, `gen 946e602894199306`, `controls
+  3f2a3686d09fbbdd`). Pooled: `ELIGIBLE REGRESSIONS: none.` in both suites (38 of 54 historical cases eligible, 2 of 3
+  controls), and none in either pair. Geometric means, after ÷ before: 1.006 (54 cases), 1.005 (the first 47), 1.031 (the 3
+  controls). Means move from −6.3% (`one_alternate`) to +5.1% (`one_count_dense`); `compile_words_10k` −0.4%, `one_words_10k`
+  +2.1%, `tree_no_literal` +1.8%, `one_no_literal` +0.9%, `start_unicode` +2.7%, `one_every_line` +3.3%. So the 13 patches
+  together are neutral within the gate's 8%; each timed task measures its own part again (the phase's rule 5).
+- Stubs: none added or removed. Performance notes: none.
+- Next: by the file order, P18.3b (it shares no file with Phase 19); P19.1 may run before it. Q-43 is open; nothing waits on
+  it.

@@ -21,7 +21,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 - **Next task** = the first `[ ]` or `[~]` task, in file order, whose dependencies are all `[x]`.
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
-  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands last; each of its steps
+  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands after them, and Phase 19
+  (session 257, A-41) last. Each of Phase 18's steps
   was planned by the user in a session of its own before it was built (A-29). P18.2
   was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
   P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, P18.5 in session 237
@@ -144,6 +145,7 @@ is about what the pool does), `lazy.rs`.
 | 17 | The lazy DFA (`hybrid/`) and its use by `meta` (A-21, D-031; planned in session 149), and a matcher cache kept between searches (PR-12, A-22). P17.6 is two tasks and stands before P17.5 | 7 | 7 to 9 |
 | 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Session 212 (A-28): the user answered Q-29 yes (`mergeSort` in `matchesCandidate`, PR-19 option A, with a gate on the mean of five runs of every case and the whole before/after table with rg and grep shown to the user; P13.55 runs last) and allowed `matches` in `Glob.ext` and `Glob.suffix` (P13.46, P13.49). Nothing in Phase 13 waits for the user; Q-19 holds back no Phase 13 task. **Session 219: P13.56 done, so Phase 13 is complete** (`GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once). What stays tested, not proved: the regex link `RegexAgrees` (A-25), Two-Way's agreement with the naive search (`hTW`), the C `memchr` against its Lean body, and `hsz`; the `meta` dispatch theorems (P13.14, P13.30, P13.31) are relative to `Hyp`, `HypHalf`, `HypIsMatch` and `HypSlots` (the lazy DFA agrees with the PikeVM when it answers; the PikeVM's answer does not depend on the cache); and two scope limits: `GlobSet.matchesCandidate_spec` holds for paths with a file name (`HasName`; a path ending in `..` has none in Rust's basename and extension strategies), `Core.searchSlots_eq_nofail` for fresh capture arrays (`GoodSlots`; a `Captures` reused by `tryCapturesIterAt`, the `-r`/`--json` iteration, is outside it) | 58 | 21 to 58 |
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
+| 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -183,6 +185,9 @@ dropped, P18.5c both. Session 242 (A-37): P18.6 is planned, P18.6a to P18.6j in 
 branch `p18.6`; P18.6a needs P18.5c (the step is cut from the committed `main` and may run beside
 P18.3b, which is still open and whose port files it does not touch), P18.6b through P18.6g follow in order. P18.6h-prep follows P18.6g. Both switches
 depend on that preparation. Attempt h first, then i on the retained tree (P18.6i2, added by A-39, follows i). P18.6j records both outcomes.
+Phase 19 (session 257, A-41) needs the phases before it only for their code: P19.1 to P19.14 in file order, each needing the
+one before it (the phase's rule 2: a patch's context is the tree the task before it leaves). It shares no file with P18.3b,
+Phase 18's one open task, and the two may run in either order; by the file order P18.3b is first.
 
 ---
 
@@ -5038,10 +5043,16 @@ Found in session 158; use them instead of searching again.
 - **A `do` block in `Id` with early `return`s and no loop**: `unfold`, `dsimp only` (it removes
   the `let`s), `generalize` every sub-result the block only inspects, `cases` on each, `rfl`.
   P13.15's `matched_eq_combine` is the example.
-- **`while` and `repeat` do not unfold** (`Lean.Loop.forIn` runs on `repeatM`): a goal stops at
-  `forIn { } …`. A function with one must become a structural or `termination_by` recursion
-  before anything is proved about it, which is a port change a task must name. Known:
-  `Globset.Pathutil.rfindByte`, `Parser.parseClass`, `Utf8Compiler.compileFrom`.
+- **`while` and `repeat` unfold with `Lean.Loop.forIn_eq_of_monadTail`.** *Corrected in session 257 (A-41); the note
+  said they do not.* `Lean.Loop.forIn` runs on `repeatM`, and `Init/Internal/Order/While.lean` (imported by default) proves
+  its one-step unfolding in any monad with a `Lean.Order.MonadTail` instance (`Id`, `Option`, `Except`, and `StateT`,
+  `ExceptT`, `ReaderT` over those). A goal stops at `forIn { } …` only because the instance hides `Lean.Loop.forIn`:
+  `simp only [f, ForIn.forIn]` exposes it, `rw [Lean.Loop.forIn_eq_of_monadTail]` unfolds one round, and a lemma about the
+  loop goes by induction on a measure stated as an argument (`∀ k i, n - i = k → …`). Checked on a counter in `Id` and in
+  `StateT Nat (Except String)` (`/home/semar/.cache/leangrep-baselines/phase19-plan/proto/WhileUnfold.lean` and
+  `WhileUnfoldStateT.lean`). A recursion with `termination_by` is still the easier form to prove things about (`rw [f]`);
+  the loops `Globset.Pathutil.rfindByte`, `Parser.parseClass` and `Utf8Compiler.compileFrom` may stay loops until a proof
+  needs them.
 - **`ByteArray`.** Core has no `LawfulBEq`, `EquivBEq` or `LawfulHashable` instance for it, and
   `ByteArray.toList` has no lemma to `data.toList`: state things with `p.data.toList` and prove
   equality with `ByteArray.ext`. `String.toUTF8` is `String.toByteArray` by definition;
@@ -17737,3 +17748,3353 @@ theorem Pre.fromAlternationLiterals_ahoCorasick (info : RegexInfo) (hirs : Array
   tables, the final commit and hash match the tested tree on publication, and the user has
   received the tables and rule 8 list. On no merge use the rejected gate tables and report
   performance on the retained main binary.
+
+---
+
+## Phase 19: totality: every `partial def` that can be total
+
+Planned in session 257 from the user's request (DECISIONS.md A-41): "create a plan to modify the
+ones that are possible (all except the last) into PLAN.md. the goal is to have as little partial
+functions as possible, so that we can heavily optimize the code wherever possible." The "last"
+are the five definitions below that read unbounded input. This section is what binds a session
+of the phase; PROGRESS.md session 257 has the measurements behind it.
+
+**Why.** A `partial def` has no equation: a proof cannot unfold it, so nothing can be proved
+about it or about anything that calls it, and a faster rewrite of it cannot be proved equal to it
+(Phase 18 rule 1). A total definition unfolds (`rw [f]`, `f.eq_def`), and its proofs go by
+induction on the same measure that proved it terminates. Lean compiles a total definition from
+its recursive equations, exactly as it compiled the `partial` one, so the generated code changes
+only where a task changes the body.
+
+**Scope.** On `193d922` the port had 83 `partial def`s in 31 files. 78 become total here, in 13
+tasks of whole files (P19.1 to P19.13), and P19.14 closes the phase. These five stay `partial`
+(each reads input whose length nothing in the program bounds; only a step limit could make them
+total, and that would change behaviour):
+
+| File | Definition | Why it stays |
+|---|---|---|
+| `Leangrep/Walkdir.lean` | `next` | a directory walk: the file system has no bound the program can see |
+| `Leangrep/Ignore/IO/Walk.lean` | `next` | the same, over `Walkdir` |
+| `Leangrep/Core/Main.lean` | `next` (of `Haystacks`) | the walk again, through the haystack iterator |
+| `Leangrep/Cli/Pattern.lean` | `patternsFromRead` | reads a file or stdin until end of file |
+| `Leangrep/RegexAutomata/Util/Iter.lean` | `collect` | generic over any `next`; a total form needs a measure from each caller |
+
+**How each definition becomes total.** Not all 78 get a termination proof (A-41 records this
+reading). Every one stops being `partial` and unfolds; the right-hand column says what a later
+proof about it can rely on.
+
+| Technique | Definitions | Termination proved? |
+|---|---|---|
+| Recursion on a sub-term: the structure's fields named in the pattern (`.repetition ⟨_, _, _, a⟩`), or `termination_by sizeOf` with the default `decreasing_by` | `Ignore.Error` (5), the AST and HIR printers (4), `nestAst` and its two siblings (3), grep-regex's AST and HIR walks (6), the translator (7), both literal extractors (8), the Thompson compiler (8), `tokensToRegex`, `Ignore.parents` | yes |
+| `termination_by` an index, with the facts at hand (`decreasing_by omega` or `grind`) | `Sparse` `states`, `matchRight`, `matchLeftRev`, `Suffix.forwardGo`, `Suffix.reverseGo`, `Lexopt.Parser.next` | yes |
+| `termination_by` with a `private` lemma, and a `Prop` argument checked once at the entry | `ValuesIter.collect`, `graphemeIndices`, the four Two-Way loops, `fwdLoop`/`fwdAfter`, `revLoop`/`revAfter`, `scanRev` | yes |
+| `termination_by` with a guard whose other branch is never taken (the task says why) | `Interpolate.interpolate`, `replaceBytesFrom`, `matchedPathOrAnyParents` | yes, given the guard |
+| Fuel, with a `ponytail:` comment naming the bound and the upgrade | `Core.Flags.Parser.parse` (the arguments' characters), `Hir.alternation` and `Hir.liftCommonPrefix` (the branches' `nodeCount`; running out only skips the lifting of a common prefix) | yes, by the fuel |
+| The recursion removed: the clear calls a push that cannot clear | the lazy DFA's `addState`, `nextStateId`, `tryClearCache`, `clearCache`, `initCache` | nothing recursive is left |
+| `partial_fixpoint` (the body unchanged; gives `f.eq_1` and `f.fixpoint_induct`) | the PikeVM's `epsilonClosureExplore`, `epsilonClosure`, `nexts`, `searchLoop` | **no**: they unfold, and a proof about them is a partial-correctness proof (DECISIONS.md Q-43) |
+| A `repeat` loop (unfolds with `Lean.Loop.forIn_eq_of_monadTail`) | `Globset.Parser.parse` (its position lives in the parser's state, so no argument can be measured) | **no** (Q-43) |
+| No recursion at all (only the word `partial` goes) | `Sparse` `validate` and `writeTo` | nothing recursive |
+
+**What was checked in session 257, on a scratch worktree of `193d922`** (the evidence is in
+`/home/semar/.cache/leangrep-baselines/phase19-plan/`; it is evidence, not a dependency):
+
+- The 13 patches printed below were applied in order and each was built (`lake build`) and
+  linted after it was applied; then they were applied again **from this file**, extracted with
+  the command each task prints, onto a fresh worktree of `7b17b46` (`193d922` with two documents
+  changed), and gave the same port, proof library and scripts.
+- On that tree, the one the printed patches give: `lake build` (460 jobs: the proof library
+  and its new module included); `lake test` 75 summary lines, 732,873 passed, 0 failed, 25,968
+  skipped (the same counts as `main` in session 255); `difftest-selftest: 26 passed, 0 failed`;
+  `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- Every equation the unfold module (`LeangrepProofs/Totality.lean`) names exists (73 checks), and
+  a `partial def` named there fails the build (checked on `Util.Iter.collect`).
+- **The branches said never to be taken were probed**: each was made a `panic!` on a copy of the
+  tree, and `lake test` (which aborts on a panic) and `scripts/difftest.sh` (run with
+  `LEAN_ABORT_ON_PANIC=1`) were run: no probe fired. The probes, by task: P19.6 `else cEmpty`;
+  P19.7 the guards of `replaceBytesFrom`, `matchedPathOrAnyParents.up` and `interpolate`;
+  P19.8 the fuel of `Flags.Parser.parse`; P19.9 the four `else none` of `TwoWay.find` and
+  `TwoWay.rfind`; P19.10 the fuel of `liftCommonPrefixGo`; P19.12 `findRevImp` with `start > end` (the one way
+  `scanRev` could start below `lo`: `revLoop` now carries `input.start ≤ «at»`); P19.13 a sentinel
+  or saved state that does not fit after a clear: 15 probes.
+- The timing of all 13 together against `193d922` is in PROGRESS.md session 257.
+
+Read this introduction and the rules before any task of the phase.
+
+### Rules for every task of this phase
+
+1. **The change is the task's patch, applied as printed.** Each task prints one patch, in a
+   block whose first line is ` ```diff P19.n ` (the task's ID). Extract it with the command the
+   task prints, which copies the block's lines byte for byte, check it with `git apply --check`,
+   and apply it. Do not retype it. The patch holds everything the task changes: the port files,
+   its lines of `scripts/partial-allowed.txt` deleted, and its lines of
+   `LeangrepProofs/Totality.lean` added. **If `git apply --check` fails, stop**: a file changed
+   after this plan was written. Write in PROGRESS.md which file and hunk failed
+   (`git apply --check -v` says), leave the task `[ ]`, and end the session; do not merge by
+   hand. Nothing else in the tree is edited, apart from PLAN.md's marker and PROGRESS.md.
+2. **The tasks run in file order, one a session**, P19.1 first: each patch's context lines are
+   the tree the task before it leaves (in `scripts/partial-allowed.txt` and
+   `LeangrepProofs/Totality.lean` above all). P19.n needs P19.(n−1) `[x]`.
+3. **Behaviour does not change.** Each definition computes what it computed before on every input
+   it finished on; the only new branches are the ones a task names as never taken, and each was
+   probed (above). So the four commands of CLAUDE.md "Build and test" must give **the same
+   counts as before the task**: `lake test` the same number of summary lines, passed and skipped,
+   and 0 failed; `difftest-selftest` and `difftest` the same passed and 0 failed; `lint: ok`.
+   The counts before the task are the ones the previous Phase 19 entry of PROGRESS.md recorded
+   (for P19.1, run the four commands on the clean tree first); if anything else changed `main`
+   since, run them on the clean tree again.
+   A count that moves means not done: find out why, or undo the patch (`git apply -R` with the
+   same file) and record it.
+4. **No `sorry`, no `partial` outside the list.** `scripts/partial-allowed.txt` (made by P19.1)
+   lists every `partial def` the port may have; `scripts/lint.sh` fails on any other and on a
+   line that names none. The lemmas a termination proof needs are `private` in the port module
+   (CLAUDE.md "Code conventions": a port module holds the termination proofs of its own
+   definitions and the `private` lemmas they need); they are in the patches.
+5. **Timing, where a task says so**: P19.4 to P19.13, whose code runs in a search, in compiling a
+   pattern or in reading globs (P19.1 to P19.3 change code that runs once on a pattern's few
+   nodes or on an error, and are timed only by P19.14's table). Before applying the patch, build the
+   clean tree and copy its binary to `.lake/p19/<task>/A`; after, copy the new one to
+   `.lake/p19/<task>/B`. Run one schedule of Phase 18's "Paired timing and safe task rollback"
+   with the script below (A, B, B, A; both suites; nine runs a batch; each batch waits for a
+   one-minute load under 2, at most 45 minutes). The decision is **rule 3 of Phase 18 only**: no
+   eligible regression (`ELIGIBLE REGRESSIONS: none.` in both pooled readings). There is no
+   target and no gain to show. Phase 18's "One confirmation schedule" applies: if the only
+   eligible regressions are in cases this task cannot plausibly reach, run exactly one more
+   schedule, decided before it runs, and a case regresses only if it does in that schedule and
+   in the two pooled. Every row must be `ok` and every exit status 0 (Phase 18's "No
+   discretionary discards" applies too).
+   - **A wait over the cap** (`overcap.log`) is not a failure: the task is done on its other
+     lines, PROGRESS.md says "not timed: load", and P19.14's table decides.
+   - **A regression** means not done: undo the task (`git apply -R` the patch, or `git revert` if
+     it was committed: either way its lines of `scripts/partial-allowed.txt` come back), mark it
+     `[~]`, and write the table and the case in PROGRESS.md and as a proposal in DECISIONS.md
+     part 3. The next task does not start until the user answers (its context lines need this
+     one).
+6. **Commit on `main`** (D-019), one commit for the task with its PROGRESS.md entry and the PLAN.md
+   marker. Add the files by name (`git add` of the paths the patch touches, PLAN.md and
+   PROGRESS.md), never `git add -A`: the main checkout may hold a collaborator's uncommitted
+   files. Do not push.
+7. The session ends as CLAUDE.md rule 9 says; PORT_MAP.md's status column does not change (no
+   module's status changes). PROGRESS.md names each definition made total, the before and after
+   counts of rule 3, and the timing reading or "not timed".
+
+### The gate script (rule 5)
+
+Write it once to `.lake/p19/gate.sh` (`chmod +x`). It is the coordinator's script of Phase 18
+(P18.5 and P18.6 runs) with the paths of this phase. The Bash tool here is zsh, so the loop must
+be in a bash file, not typed at the prompt.
+
+```bash
+#!/usr/bin/env bash
+# .lake/p19/gate.sh OUTDIR  : one schedule A,B,B,A of OUTDIR/A and OUTDIR/B, both suites, from the
+# repository root. A batch starts only with a 1-minute load under 2; the wait is capped (180
+# polls of 15 s = 45 minutes): over the cap the batch is not started (exit 3, OUTDIR/overcap.log).
+set -u
+cd "$(git rev-parse --show-toplevel)" || exit 1
+out=$1
+[ -x "$out/A" ] && [ -x "$out/B" ] || { echo "need $out/A and $out/B" >&2; exit 1; }
+i=0
+for label in A B B A; do
+  i=$((i+1)); bin=$out/$label
+  echo "$(date -Is) batch $i $label sha $(sha256sum "$bin" | cut -c1-16)" >> "$out/progress.log"
+  tries=0
+  while :; do
+    l=$(cut -d' ' -f1 /proc/loadavg)
+    if awk -v l="$l" 'BEGIN{exit !(l<2.0)}'; then break; fi
+    tries=$((tries+1))
+    if [ "$tries" -gt "${WAITCAP:-180}" ]; then
+      echo "$(date -Is) batch $i $label NOT STARTED: load $l" >> "$out/overcap.log"; exit 3
+    fi
+    /usr/bin/sleep 15
+  done
+  echo "$l" > "$out/$i.$label.start.load"
+  for suite in hist ctl; do
+    f="$out/$i.$label.$suite"
+    { date -Is; uptime; sha256sum "$bin"; } > "$f.uptime"
+    if [ "$suite" = hist ]; then
+      LEANGREP="$bin" scripts/bench.sh -g -n 9 -t 300 > "$f.txt" 2> "$f.err"; echo $? > "$f.exit"
+    else
+      LEANGREP="$bin" scripts/bench.sh --controls -g -n 9 -t 300 > "$f.txt" 2> "$f.err"; echo $? > "$f.exit"
+    fi
+  done
+done
+for s in hist ctl; do
+  python3 -I scripts/mean-table.py "$out/1.A.$s.txt,$out/4.A.$s.txt" "$out/2.B.$s.txt,$out/3.B.$s.txt" \
+    before after > "$out/pooled.$s.txt"
+done
+echo done > "$out/DONE"
+```
+
+Run it in the background (`.lake/p19/gate.sh .lake/p19/<task>`), wait for `.lake/p19/<task>/DONE`
+or `overcap.log` (not `pgrep`), and run nothing else on the machine meanwhile. Then check: every
+`*.exit` is `0`, every `*.err` is empty, and in both `pooled.hist.txt` and `pooled.ctl.txt` the
+line `Checks passed` is there and `ELIGIBLE REGRESSIONS: none.` Copy the two lines
+`ELIGIBLE REGRESSIONS` and the geometric means into PROGRESS.md.
+
+### Extracting a task's patch (rule 1)
+
+From the repository root, with `T` the task's ID, the commands are, in order (each task prints
+them with its ID filled in):
+
+```
+awk -v id="P19.n" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p19/P19.n.patch
+git apply --check .lake/p19/P19.n.patch
+git apply .lake/p19/P19.n.patch
+```
+
+`mkdir -p .lake/p19` first if it does not exist. A block's lines are copied exactly, the blank
+context lines (a single space) included; an editor that strips trailing spaces would break the
+patch, which is why it is extracted and not retyped.
+
+### P19.1 `[ ]` The list of allowed `partial def`s, its lint check, the unfold module; `Ignore.Error` and the sparse DFA's transitions
+
+**Files:** `scripts/partial-allowed.txt` (new), `scripts/lint.sh`, `LeangrepProofs/Totality.lean`
+(new), `LeangrepProofs.lean`, `CLAUDE.md`, `Leangrep/Ignore.lean`,
+`Leangrep/RegexAutomata/Dfa/Sparse.lean`.
+
+**Made total (8):** `Ignore.Error.isPartial`, `isIo`, `ioError`, `depth`, `toString`;
+`Dfa.Sparse.Transitions.states` (its `go`), `validate`, `writeTo`.
+
+**What the patch does.**
+- `scripts/partial-allowed.txt`: every `partial def` of the port as `<file> <name>`, sorted, after
+  four comment lines. It is made with all 83 and this task's 8 are already gone: 75 lines.
+- `scripts/lint.sh`: a check before the stubs report. It lists each `partial def` under
+  `Leangrep/` (and `Main.lean`) as `<file> <name>` and compares the list with the file: a
+  definition not in the file, or a line of the file that names none, makes lint fail.
+- `LeangrepProofs/Totality.lean`, imported by `LeangrepProofs.lean`: one
+  `example := @<name>.eq_def` for each definition made total. It states no theorem; a
+  `partial def` has no `eq_def`, so a definition that becomes `partial` again breaks `lake build`.
+- `CLAUDE.md`, "Code conventions", the **Allowed** item: `partial def` only for a definition the
+  file lists (A-41).
+- `Ignore.Error`: `isPartial`, `depth` and `toString` were `partial` for nothing (each recursion
+  is on a sub-term), so only the word goes. `isIo` and `ioError` read `errs[0]!` after
+  `errs.size == 1`; `!` hides that the element is smaller than the error, so they become
+  `if h : errs.size = 1 then errs[0].isIo else false` (and `... .ioError else none`), which is the
+  same function. (`| .partial #[e] =>` also compiles, but Lean then derives no `eq_def`: no
+  array-literal patterns in this phase.)
+- `Sparse.Transitions.states.go`: `termination_by self.sparse.size - id`; a state's
+  `writeToLen` is at least 3 (`decreasing_by unfold State.writeToLen; omega`). `validate` and
+  `writeTo` do not recurse (their loops are `while` and `for`): only the word goes.
+
+**Steps.**
+1. `mkdir -p .lake/p19 && lake build && cp .lake/build/bin/leangrep .lake/p19/base`; write
+   `sha256sum .lake/p19/base` and `git rev-parse HEAD` in PROGRESS.md: this is the phase's base,
+   which P19.14 times against.
+2. Run the four commands on the clean tree and keep their counts (rule 3).
+3. Extract, check and apply the patch:
+   ```
+   awk -v id="P19.1" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p19/P19.1.patch
+   git apply --check .lake/p19/P19.1.patch
+   git apply .lake/p19/P19.1.patch
+   ```
+4. `lake build`, then the four commands.
+5. Check that the lint check bites, then undo each probe: (a) put `partial ` back before
+   `def isPartial` in `Leangrep/Ignore.lean`: `scripts/lint.sh` must exit 1 and print
+   `Leangrep/Ignore.lean isPartial` under "a partial def that scripts/partial-allowed.txt does not
+   list"; (b) add the line `Leangrep/Ignore.lean nothing` to `scripts/partial-allowed.txt`: lint
+   must exit 1 and print it under "lists a partial def that does not exist". After undoing both,
+   `git diff --stat` must show only the patch's seven files.
+
+The patch:
+
+```diff P19.1
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 07a4e58..566b3dd 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -152,8 +152,9 @@ reference/               Rust sources, read-only, not committed
+ - **Forbidden in the pure core:** `opaque`, `@[extern]` (allowed only in
+   `Leangrep/Memchr.lean`, with a Lean body, whose C is `c/leangrep_memchr.c`: A-26, and in
+   `Leangrep/Os/IO.lean`, whose C is `c/leangrep_os.c`: A-18), `@[implemented_by]`, `unsafe`.
+-- **Allowed:** `partial def`, except for a definition a PLAN.md Phase 13 task makes total: that one
+-  stays total. Theorems about the port are written only in `LeangrepProofs`, by Phase 13 tasks,
++- **Allowed:** `partial def` only for a definition `scripts/partial-allowed.txt` lists (PLAN.md
++  Phase 19, A-41; `scripts/lint.sh` checks it). Every other definition is total (structural,
++  `termination_by`, or `partial_fixpoint`), and a definition made total stays total. Theorems about the port are written only in `LeangrepProofs`, by Phase 13 tasks,
+   under that phase's rules; a port module holds only the termination proofs of its own
+   definitions (and a `private` lemma they need).
+ - **Panics.** `panic!` and `unreachable!` only for a real invariant, with a trailing comment
+diff --git a/Leangrep/Ignore.lean b/Leangrep/Ignore.lean
+index 63453c2..c791ff7 100644
+--- a/Leangrep/Ignore.lean
++++ b/Leangrep/Ignore.lean
+@@ -33,27 +33,27 @@ inductive Error where
+ namespace Error
+ 
+ /-- Is this a partial error? -/
+-partial def isPartial : Error → Bool
++def isPartial : Error → Bool
+   | .partial _ => true
+   | .withLineNumber _ e | .withPath _ e | .withDepth _ e => e.isPartial
+   | _ => false
+ 
+ /-- Is this exclusively an I/O error? -/
+-partial def isIo : Error → Bool
+-  | .partial errs => errs.size == 1 && errs[0]!.isIo
++def isIo : Error → Bool
++  | .partial errs => if h : errs.size = 1 then errs[0].isIo else false
+   | .withLineNumber _ e | .withPath _ e | .withDepth _ e => e.isIo
+   | .io _ => true
+   | .loop .. | .glob .. | .unrecognizedFileType _ | .invalidDefinition => false
+ 
+ /-- `io_error`: the I/O error's message, if this is one. -/
+-partial def ioError : Error → Option String
+-  | .partial errs => if errs.size == 1 then errs[0]!.ioError else none
++def ioError : Error → Option String
++  | .partial errs => if h : errs.size = 1 then errs[0].ioError else none
+   | .withLineNumber _ e | .withPath _ e | .withDepth _ e => e.ioError
+   | .io msg => some msg
+   | .loop .. | .glob .. | .unrecognizedFileType _ | .invalidDefinition => none
+ 
+ /-- The depth in the walk at which the error happened, if it came from a walk. -/
+-partial def depth : Error → Option Nat
++def depth : Error → Option Nat
+   | .withPath _ e => e.depth
+   | .withDepth d _ => some d
+   | _ => none
+@@ -65,7 +65,7 @@ def tagged (e : Error) (path : String) (lineno : Nat) : Error :=
+   if path.isEmpty then errline else .withPath path errline
+ 
+ /-- `Display`. -/
+-protected partial def toString : Error → String
++protected def toString : Error → String
+   | .partial errs => "\n".intercalate (errs.map Error.toString).toList
+   | .withLineNumber line e => s!"line {line}: {e.toString}"
+   | .withPath path e => s!"{path}: {e.toString}"
+diff --git a/Leangrep/RegexAutomata/Dfa/Sparse.lean b/Leangrep/RegexAutomata/Dfa/Sparse.lean
+index 548ca74..67cad22 100644
+--- a/Leangrep/RegexAutomata/Dfa/Sparse.lean
++++ b/Leangrep/RegexAutomata/Dfa/Sparse.lean
+@@ -238,7 +238,7 @@ def tryState (self : Transitions) (sp : Special) (id : StateID) :
+   return state
+ 
+ /-- `states`: every state, in order. -/
+-partial def states (self : Transitions) : Array State :=
++def states (self : Transitions) : Array State :=
+   go DEAD.asUsize #[]
+ where
+   go (id : Nat) (acc : Array State) : Array State :=
+@@ -246,10 +246,12 @@ where
+     else
+       let state := self.state (StateID.newUnchecked id)
+       go (id + state.writeToLen) (acc.push state)
++  termination_by self.sparse.size - id
++  decreasing_by unfold State.writeToLen; omega
+ 
+ /-- `validate`: every state decodes, every transition goes to a state, and there are
+ `stateLen` states. Returns the IDs of the states. -/
+-partial def validate (self : Transitions) (sp : Special) : Except DeserializeError Seen := do
++def validate (self : Transitions) (sp : Special) : Except DeserializeError Seen := do
+   let mut verified : Seen := {}
+   let mut len := 0
+   let mut id := DEAD
+@@ -279,7 +281,7 @@ def writeToLen (self : Transitions) : Nat := 4 + 4 + self.classes.writeToLen + 4
+ 
+ /-- `write_to`: the state length, the pattern length, the class map, the byte length of the
+ states, then each state. -/
+-partial def writeTo (self : Transitions) (dst : ByteArray) (off : Nat) :
++def writeTo (self : Transitions) (dst : ByteArray) (off : Nat) :
+     Except SerializeError (ByteArray × Nat) := do
+   let nwrite := self.writeToLen
+   if dst.size - off < nwrite then throw (.bufferTooSmall "sparse transition table")
+diff --git a/LeangrepProofs.lean b/LeangrepProofs.lean
+index b1cb841..4e5bd91 100644
+--- a/LeangrepProofs.lean
++++ b/LeangrepProofs.lean
+@@ -20,6 +20,7 @@ import LeangrepProofs.RegexAutomata.Util.Prefilter
+ import LeangrepProofs.RegexSyntax.Hir.Interval
+ import LeangrepProofs.RegexSyntax.Utf8
+ import LeangrepProofs.Searcher.Lines
++import LeangrepProofs.Totality
+ 
+ /-!
+ # LeangrepProofs
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+new file mode 100644
+index 0000000..e4f7a80
+--- /dev/null
++++ b/LeangrepProofs/Totality.lean
+@@ -0,0 +1,22 @@
++import Leangrep
++
++/-!
++# Every definition PLAN.md Phase 19 made total unfolds
++
++One `example` for each, naming its equation lemma: `f.eq_def` for a structural or
++`termination_by` definition, `f.eq_1` for a `partial_fixpoint` one. A `partial def` has neither,
++so a definition that turns `partial` again breaks the build here. A `private` definition cannot be
++named from this file; `scripts/lint.sh` and `scripts/partial-allowed.txt` cover it (and every
++other one). Nothing else is in this module: it states no theorem.
++-/
++namespace Leangrep
++
++-- P19.1
++example := @Ignore.Error.isPartial.eq_def
++example := @Ignore.Error.isIo.eq_def
++example := @Ignore.Error.ioError.eq_def
++example := @Ignore.Error.depth.eq_def
++example := @Ignore.Error.toString.eq_def
++example := @RegexAutomata.Dfa.Sparse.Transitions.states.go.eq_def
++example := @RegexAutomata.Dfa.Sparse.Transitions.validate.eq_def
++example := @RegexAutomata.Dfa.Sparse.Transitions.writeTo.eq_def
+diff --git a/scripts/lint.sh b/scripts/lint.sh
+index 0cb0600..8bf078d 100755
+--- a/scripts/lint.sh
++++ b/scripts/lint.sh
+@@ -61,6 +61,25 @@ if [ -e LeangrepProofs/Globset/Glob.lean ]; then
+   fi
+ fi
+ 
++# PLAN.md Phase 19 (A-41): a `partial def` in the port only where scripts/partial-allowed.txt names it
++# (its file and name), and every line there names one that exists.
++partial_have=$(files '^(Leangrep(/|\.lean)|Main\.lean)' \
++  | xargs -r grep -nE '^\s*(@\[[^]]*\]\s*)?(private |protected )*partial def ' /dev/null \
++  | sed -E 's/^([^:]+):[0-9]+:.*partial def ([^ ({:]+).*/\1 \2/' | LC_ALL=C sort)
++partial_want=$(grep -vE '^\s*(#|$)' scripts/partial-allowed.txt 2>/dev/null | LC_ALL=C sort)
++partial_extra=$(LC_ALL=C comm -23 <(echo "$partial_have") <(echo "$partial_want") | grep -v '^$' || true)
++partial_stale=$(LC_ALL=C comm -13 <(echo "$partial_have") <(echo "$partial_want") | grep -v '^$' || true)
++if [ -n "$partial_extra" ]; then
++  echo "lint: a partial def that scripts/partial-allowed.txt does not list (make it total; PLAN.md Phase 19):"
++  echo "$partial_extra" | sed 's/^/  /'
++  status=1
++fi
++if [ -n "$partial_stale" ]; then
++  echo "lint: scripts/partial-allowed.txt lists a partial def that does not exist (delete the line):"
++  echo "$partial_stale" | sed 's/^/  /'
++  status=1
++fi
++
+ stubs=$(files . | xargs -r grep -nE '\b(STUB|SCAFFOLD)\b' /dev/null || true)
+ if [ -n "$stubs" ]; then
+   echo "lint: stubs in the tree (each must be listed in PROGRESS.md):"
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+new file mode 100644
+index 0000000..19ae53f
+--- /dev/null
++++ b/scripts/partial-allowed.txt
+@@ -0,0 +1,79 @@
++# Every `partial def` the port may have: `<file> <name>`, one a line, sorted (`LC_ALL=C sort`).
++# `scripts/lint.sh` fails on a `partial def` that is not listed here and on a line here that names
++# none (PLAN.md Phase 19, DECISIONS.md A-41). A Phase 19 task deletes the lines of the definitions it
++# makes total; at the end of the phase only five remain. Adding a line needs a proposal.
++Leangrep/Bstr/Unicode/Grapheme.lean graphemeIndices
++Leangrep/Cli/Pattern.lean patternsFromRead
++Leangrep/Core/Flags/Parse.lean parse
++Leangrep/Core/Main.lean next
++Leangrep/Globset/Glob.lean parse
++Leangrep/Globset/Glob.lean tokensToRegex
++Leangrep/GrepRegex/Ast.lean fromAstClassSet
++Leangrep/GrepRegex/Ast.lean fromAstClassSetItem
++Leangrep/GrepRegex/Ast.lean fromAstImpl
++Leangrep/GrepRegex/Ban.lean check
++Leangrep/GrepRegex/Literal.lean extract
++Leangrep/GrepRegex/Literal.lean extractAlternation
++Leangrep/GrepRegex/Literal.lean extractConcat
++Leangrep/GrepRegex/Literal.lean extractRepetition
++Leangrep/GrepRegex/NonMatching.lean removeMatchingBytes
++Leangrep/GrepRegex/Strip.lean stripFromMatchAscii
++Leangrep/Ignore/Dir.lean parents
++Leangrep/Ignore/Gitignore.lean matchedPathOrAnyParents
++Leangrep/Ignore/IO/Walk.lean next
++Leangrep/Lexopt.lean ValuesIter.collect
++Leangrep/Lexopt.lean next
++Leangrep/Matcher/Interpolate.lean interpolate
++Leangrep/Memchr.lean Suffix.forwardGo
++Leangrep/Memchr.lean Suffix.reverseGo
++Leangrep/Memchr.lean findLarge
++Leangrep/Memchr.lean findSmall
++Leangrep/Memchr.lean matchLeftRev
++Leangrep/Memchr.lean matchRight
++Leangrep/Memchr.lean rfindLarge
++Leangrep/Memchr.lean rfindSmall
++Leangrep/RegexAutomata/Hybrid/Dfa.lean addState
++Leangrep/RegexAutomata/Hybrid/Dfa.lean clearCache
++Leangrep/RegexAutomata/Hybrid/Dfa.lean initCache
++Leangrep/RegexAutomata/Hybrid/Dfa.lean nextStateId
++Leangrep/RegexAutomata/Hybrid/Dfa.lean tryClearCache
++Leangrep/RegexAutomata/Hybrid/Search.lean fwdAfter
++Leangrep/RegexAutomata/Hybrid/Search.lean fwdLoop
++Leangrep/RegexAutomata/Hybrid/Search.lean revAfter
++Leangrep/RegexAutomata/Hybrid/Search.lean revLoop
++Leangrep/RegexAutomata/Hybrid/Search.lean scanRev
++Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean c
++Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cAltSlice
++Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cAtLeast
++Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cBounded
++Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cCap
++Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cExactly
++Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cRepetition
++Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cZeroOrOne
++Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosure
++Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosureExplore
++Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean nexts
++Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean searchLoop
++Leangrep/RegexAutomata/Util/Iter.lean collect
++Leangrep/RegexSyntax/Ast/Parse.lean nestAst
++Leangrep/RegexSyntax/Ast/Parse.lean nestClassItem
++Leangrep/RegexSyntax/Ast/Parse.lean nestClassSet
++Leangrep/RegexSyntax/Ast/Print.lean print
++Leangrep/RegexSyntax/Ast/Print.lean printClassItem
++Leangrep/RegexSyntax/Ast/Print.lean printClassSet
++Leangrep/RegexSyntax/Hir.lean alternation
++Leangrep/RegexSyntax/Hir.lean liftCommonPrefix
++Leangrep/RegexSyntax/Hir/Literal.lean extract
++Leangrep/RegexSyntax/Hir/Literal.lean extractAlternation
++Leangrep/RegexSyntax/Hir/Literal.lean extractConcat
++Leangrep/RegexSyntax/Hir/Literal.lean extractRepetition
++Leangrep/RegexSyntax/Hir/Print.lean print
++Leangrep/RegexSyntax/Hir/Translate.lean classSetBytes
++Leangrep/RegexSyntax/Hir/Translate.lean classSetItemBytes
++Leangrep/RegexSyntax/Hir/Translate.lean classSetItemUnicode
++Leangrep/RegexSyntax/Hir/Translate.lean classSetUnicode
++Leangrep/RegexSyntax/Hir/Translate.lean translate
++Leangrep/RegexSyntax/Hir/Translate.lean translateConcat
++Leangrep/RegexSyntax/Hir/Translate.lean translatePiece
++Leangrep/Searcher/LineBuffer.lean replaceBytesFrom
++Leangrep/Walkdir.lean next
+```
+
+**Done when:** `grep -vcE '^\s*(#|$)' scripts/partial-allowed.txt` prints `75`;
+`grep -n 'partial def' Leangrep/Ignore.lean Leangrep/RegexAutomata/Dfa/Sparse.lean` prints
+nothing; step 5 saw both lint failures; the four commands give the counts of step 2 and
+`lint: ok`; `.lake/p19/base` and its hash are recorded. No timing.
+
+### P19.2 `[ ]` regex-syntax: the AST and HIR printers and the nest limit
+
+**Files:** `Leangrep/RegexSyntax/Ast/Print.lean`, `Leangrep/RegexSyntax/Ast/Parse.lean`,
+`Leangrep/RegexSyntax/Hir/Print.lean` (and the list and the unfold module).
+
+**Made total (7):** `Ast.Print.printClassSet`, `printClassItem`, `print`; `Ast.Parse.nestAst`,
+`nestClassSet`, `nestClassItem`; `Hir.Print.print`.
+
+**What the patch does.** The recursion was always on a sub-term, but on a field of a structure
+read by projection (`x.ast`, `op.lhs`), and Lean's termination check does not see that `x.ast` is
+smaller than `.repetition x`. Naming the fields in the pattern makes the call structural:
+`| .repetition x@⟨_, _, _, ast⟩ => print ast ++ fmtRepetition x` (`x@` keeps the whole value
+where the branch uses it). A `match hir.kind with` becomes `match hir with | ⟨.concat subs, _⟩`.
+In detail:
+- `nestAst` matched `ast` twice (leaves, then `| _ =>` computing `depth + 1` and matching
+  again); the termination proof cannot see through the second match. It becomes one match in
+  which each of the five non-leaf constructors checks `depth + 1 > limit` itself, as
+  `nestClassItem` already did; the span is the node's own (`Ast.span` of `.classBracketed x` is
+  `x.span`), so the results are the same.
+- `findSome?` gets no membership fact from Lean's automatic `attach`, so the three calls become
+  `asts.attach.findSome? fun ⟨a, _⟩ => nestAst limit (depth + 1) a`.
+- `Hir.Print.print`: `String.join (subs.toList.map print)` becomes `(subs.map print).toList`
+  (equal), whose membership fact Lean has.
+
+**Steps.** As rule 1 to 3: extract, check and apply the patch with
+```
+awk -v id="P19.2" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p19/P19.2.patch
+git apply --check .lake/p19/P19.2.patch
+git apply .lake/p19/P19.2.patch
+```
+then `lake build` and the four commands. No timing.
+
+The patch:
+
+```diff P19.2
+diff --git a/Leangrep/RegexSyntax/Ast/Parse.lean b/Leangrep/RegexSyntax/Ast/Parse.lean
+index fb3d54a..b17132e 100644
+--- a/Leangrep/RegexSyntax/Ast/Parse.lean
++++ b/Leangrep/RegexSyntax/Ast/Parse.lean
+@@ -938,36 +938,38 @@ def parseSetClass : ParserI ClassBracketed := do
+ mutual
+ /-- `NestLimiter`: the span of the first node, in pre-order, nested deeper than `limit`.
+ Leaves do not count; every other node, class unions and set operations included, adds one. -/
+-partial def nestAst (limit depth : Nat) (ast : Ast) : Option Span :=
++def nestAst (limit depth : Nat) (ast : Ast) : Option Span :=
+   match ast with
+   | .empty _ | .flags _ | .literal _ | .dot _ | .assertion _ | .classUnicode _
+   | .classPerl _ => none
+-  | _ =>
+-    let depth := depth + 1
+-    if depth > limit then some ast.span else
+-    match ast with
+-    | .classBracketed x => nestClassSet limit depth x.kind
+-    | .repetition x => nestAst limit depth x.ast
+-    | .group x => nestAst limit depth x.ast
+-    | .alternation x => x.asts.findSome? (nestAst limit depth)
+-    | .concat x => x.asts.findSome? (nestAst limit depth)
+-    | _ => none
+-
+-partial def nestClassSet (limit depth : Nat) (set : ClassSet) : Option Span :=
++  | .classBracketed ⟨span, _, kind⟩ =>
++    if depth + 1 > limit then some span else nestClassSet limit (depth + 1) kind
++  | .repetition ⟨span, _, _, a⟩ =>
++    if depth + 1 > limit then some span else nestAst limit (depth + 1) a
++  | .group ⟨span, _, a⟩ =>
++    if depth + 1 > limit then some span else nestAst limit (depth + 1) a
++  | .alternation ⟨span, asts⟩ =>
++    if depth + 1 > limit then some span
++    else asts.attach.findSome? fun ⟨a, _⟩ => nestAst limit (depth + 1) a
++  | .concat ⟨span, asts⟩ =>
++    if depth + 1 > limit then some span
++    else asts.attach.findSome? fun ⟨a, _⟩ => nestAst limit (depth + 1) a
++
++def nestClassSet (limit depth : Nat) (set : ClassSet) : Option Span :=
+   match set with
+   | .item item => nestClassItem limit depth item
+-  | .binaryOp op =>
++  | .binaryOp ⟨span, _, lhs, rhs⟩ =>
+     let depth := depth + 1
+-    if depth > limit then some op.span
+-    else (nestClassSet limit depth op.lhs).orElse fun _ => nestClassSet limit depth op.rhs
++    if depth > limit then some span
++    else (nestClassSet limit depth lhs).orElse fun _ => nestClassSet limit depth rhs
+ 
+-partial def nestClassItem (limit depth : Nat) (item : ClassSetItem) : Option Span :=
++def nestClassItem (limit depth : Nat) (item : ClassSetItem) : Option Span :=
+   match item with
+-  | .bracketed x =>
+-    if depth + 1 > limit then some x.span else nestClassSet limit (depth + 1) x.kind
+-  | .union x =>
+-    if depth + 1 > limit then some x.span
+-    else x.items.findSome? (nestClassItem limit (depth + 1))
++  | .bracketed ⟨span, _, kind⟩ =>
++    if depth + 1 > limit then some span else nestClassSet limit (depth + 1) kind
++  | .union ⟨span, items⟩ =>
++    if depth + 1 > limit then some span
++    else items.attach.findSome? fun ⟨i, _⟩ => nestClassItem limit (depth + 1) i
+   | _ => none
+ end
+ 
+diff --git a/Leangrep/RegexSyntax/Ast/Print.lean b/Leangrep/RegexSyntax/Ast/Print.lean
+index f53c7be..4874f72 100644
+--- a/Leangrep/RegexSyntax/Ast/Print.lean
++++ b/Leangrep/RegexSyntax/Ast/Print.lean
+@@ -119,24 +119,24 @@ def fmtClassUnicode (x : ClassUnicode) : String :=
+     | .namedValue .notEqual name value => "{" ++ name ++ "!=" ++ value ++ "}"
+ 
+ mutual
+-partial def printClassSet : ClassSet → String
++def printClassSet : ClassSet → String
+   | .item item => printClassItem item
+-  | .binaryOp op =>
+-    printClassSet op.lhs ++ fmtClassSetBinaryOpKind op.kind ++ printClassSet op.rhs
++  | .binaryOp ⟨_, kind, lhs, rhs⟩ =>
++    printClassSet lhs ++ fmtClassSetBinaryOpKind kind ++ printClassSet rhs
+ 
+-partial def printClassItem : ClassSetItem → String
++def printClassItem : ClassSetItem → String
+   | .empty _ => ""
+   | .literal x => fmtLiteral x
+   | .range x => fmtLiteral x.start ++ "-" ++ fmtLiteral x.end
+   | .ascii x => fmtClassAscii x
+   | .unicode x => fmtClassUnicode x
+   | .perl x => fmtClassPerl x
+-  | .bracketed x => fmtClassBracketedPre x ++ printClassSet x.kind ++ "]"
+-  | .union x => x.items.foldl (init := "") fun s i => s ++ printClassItem i
++  | .bracketed x@⟨_, _, kind⟩ => fmtClassBracketedPre x ++ printClassSet kind ++ "]"
++  | .union ⟨_, items⟩ => items.foldl (init := "") fun s i => s ++ printClassItem i
+ end
+ 
+ /-- `Printer::print`: the pattern string of `ast`. -/
+-partial def print : Ast → String
++def print : Ast → String
+   | .empty _ => ""
+   | .flags x => fmtSetFlags x
+   | .literal x => fmtLiteral x
+@@ -144,11 +144,11 @@ partial def print : Ast → String
+   | .assertion x => fmtAssertion x
+   | .classPerl x => fmtClassPerl x
+   | .classUnicode x => fmtClassUnicode x
+-  | .classBracketed x => fmtClassBracketedPre x ++ printClassSet x.kind ++ "]"
+-  | .repetition x => print x.ast ++ fmtRepetition x
+-  | .group x => fmtGroupPre x ++ print x.ast ++ ")"
+-  | .alternation x => "|".intercalate (x.asts.map print).toList
+-  | .concat x => x.asts.foldl (init := "") fun s a => s ++ print a
++  | .classBracketed x@⟨_, _, kind⟩ => fmtClassBracketedPre x ++ printClassSet kind ++ "]"
++  | .repetition x@⟨_, _, _, ast⟩ => print ast ++ fmtRepetition x
++  | .group x@⟨_, _, ast⟩ => fmtGroupPre x ++ print ast ++ ")"
++  | .alternation ⟨_, asts⟩ => "|".intercalate (asts.map print).toList
++  | .concat ⟨_, asts⟩ => asts.foldl (init := "") fun s a => s ++ print a
+ 
+ end Ast.Print
+ 
+diff --git a/Leangrep/RegexSyntax/Hir/Print.lean b/Leangrep/RegexSyntax/Hir/Print.lean
+index 003568c..af5d180 100644
+--- a/Leangrep/RegexSyntax/Hir/Print.lean
++++ b/Leangrep/RegexSyntax/Hir/Print.lean
+@@ -88,18 +88,18 @@ def repetitionOp (rep : Repetition) : String :=
+   | m, some n => if m == n then s!"\{{m}}" else s!"\{{m},{n}}" ++ lazy
+ 
+ /-- Print an HIR as a pattern string that parses back to an equivalent HIR. -/
+-partial def print (hir : Hir) : String :=
+-  match hir.kind with
+-  | .empty => "(?:)"
+-  | .literal lit => literal lit.bytes
+-  | .class (.unicode cls) => classUnicode cls
+-  | .class (.bytes cls) => classBytes cls
+-  | .look l => look l
+-  | .repetition rep => print rep.sub ++ repetitionOp rep
+-  | .capture cap =>
+-    "(" ++ (cap.name.map (s!"?P<{·}>")).getD "" ++ print cap.sub ++ ")"
+-  | .concat subs => "(?:" ++ String.join (subs.toList.map print) ++ ")"
+-  | .alternation subs => "(?:" ++ "|".intercalate (subs.toList.map print) ++ ")"
++def print (hir : Hir) : String :=
++  match hir with
++  | ⟨.empty, _⟩ => "(?:)"
++  | ⟨.literal lit, _⟩ => literal lit.bytes
++  | ⟨.class (.unicode cls), _⟩ => classUnicode cls
++  | ⟨.class (.bytes cls), _⟩ => classBytes cls
++  | ⟨.look l, _⟩ => look l
++  | ⟨.repetition rep@⟨_, _, _, sub⟩, _⟩ => print sub ++ repetitionOp rep
++  | ⟨.capture ⟨_, name, sub⟩, _⟩ =>
++    "(" ++ (name.map (s!"?P<{·}>")).getD "" ++ print sub ++ ")"
++  | ⟨.concat subs, _⟩ => "(?:" ++ String.join (subs.map print).toList ++ ")"
++  | ⟨.alternation subs, _⟩ => "(?:" ++ "|".intercalate (subs.map print).toList ++ ")"
+ 
+ end Leangrep.RegexSyntax.Hir.Print
+ 
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+index e4f7a80..88a3206 100644
+--- a/LeangrepProofs/Totality.lean
++++ b/LeangrepProofs/Totality.lean
+@@ -20,3 +20,12 @@ example := @Ignore.Error.toString.eq_def
+ example := @RegexAutomata.Dfa.Sparse.Transitions.states.go.eq_def
+ example := @RegexAutomata.Dfa.Sparse.Transitions.validate.eq_def
+ example := @RegexAutomata.Dfa.Sparse.Transitions.writeTo.eq_def
++
++-- P19.2
++example := @RegexSyntax.Ast.Print.printClassSet.eq_def
++example := @RegexSyntax.Ast.Print.printClassItem.eq_def
++example := @RegexSyntax.Ast.Print.print.eq_def
++example := @RegexSyntax.Ast.Parse.nestAst.eq_def
++example := @RegexSyntax.Ast.Parse.nestClassSet.eq_def
++example := @RegexSyntax.Ast.Parse.nestClassItem.eq_def
++example := @RegexSyntax.Hir.Print.print.eq_def
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+index 19ae53f..f43859a 100644
+--- a/scripts/partial-allowed.txt
++++ b/scripts/partial-allowed.txt
+@@ -55,19 +55,12 @@ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosureExplore
+ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean nexts
+ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean searchLoop
+ Leangrep/RegexAutomata/Util/Iter.lean collect
+-Leangrep/RegexSyntax/Ast/Parse.lean nestAst
+-Leangrep/RegexSyntax/Ast/Parse.lean nestClassItem
+-Leangrep/RegexSyntax/Ast/Parse.lean nestClassSet
+-Leangrep/RegexSyntax/Ast/Print.lean print
+-Leangrep/RegexSyntax/Ast/Print.lean printClassItem
+-Leangrep/RegexSyntax/Ast/Print.lean printClassSet
+ Leangrep/RegexSyntax/Hir.lean alternation
+ Leangrep/RegexSyntax/Hir.lean liftCommonPrefix
+ Leangrep/RegexSyntax/Hir/Literal.lean extract
+ Leangrep/RegexSyntax/Hir/Literal.lean extractAlternation
+ Leangrep/RegexSyntax/Hir/Literal.lean extractConcat
+ Leangrep/RegexSyntax/Hir/Literal.lean extractRepetition
+-Leangrep/RegexSyntax/Hir/Print.lean print
+ Leangrep/RegexSyntax/Hir/Translate.lean classSetBytes
+ Leangrep/RegexSyntax/Hir/Translate.lean classSetItemBytes
+ Leangrep/RegexSyntax/Hir/Translate.lean classSetItemUnicode
+```
+
+**Done when:** `grep -vcE '^\s*(#|$)' scripts/partial-allowed.txt` prints `68`; `grep -n
+'partial def'` on the three files prints nothing; the four commands give the counts P19.1
+recorded, and `lint: ok`.
+
+### P19.3 `[ ]` grep-regex: the AST analysis, the banned byte, the line-terminator strip, the non-matching bytes
+
+**Files:** `Leangrep/GrepRegex/Ast.lean`, `Ban.lean`, `Strip.lean`, `NonMatching.lean`.
+
+**Made total (6):** `AstAnalysis.fromAstImpl`, `fromAstClassSet`, `fromAstClassSetItem`;
+`Ban.check`; `stripFromMatchAscii`; `removeMatchingBytes`.
+
+**What the patch does.** The technique of P19.2: fields named in the patterns, and `match expr
+with | ⟨.repetition ⟨_, _, _, sub⟩, _⟩` for an `Hir`. `stripFromMatchAscii` keeps the whole
+repetition with `x@⟨_, _, _, sub⟩` for its `{ x with sub := … }`. `Ban.check`'s `xs.forM (check ·
+byte)` becomes `xs.attach.forM fun ⟨x, _⟩ => check x byte` (`forM` gets no automatic `attach`);
+`mapM` and `foldl` need nothing.
+
+**Steps.** Extract, check and apply (rule 1), with `P19.3` in the three commands of P19.2; `lake
+build`; the four commands. No timing.
+
+The patch:
+
+```diff P19.3
+diff --git a/Leangrep/GrepRegex/Ast.lean b/Leangrep/GrepRegex/Ast.lean
+index b92dac8..6889115 100644
+--- a/Leangrep/GrepRegex/Ast.lean
++++ b/Leangrep/GrepRegex/Ast.lean
+@@ -38,31 +38,31 @@ def fromAstLiteral (self : AstAnalysis) (ast : Ast.Literal) : AstAnalysis :=
+   { anyLiteral := true, anyUppercase := self.anyUppercase || isUppercase ast.c }
+ 
+ mutual
+-partial def fromAstImpl (self : AstAnalysis) (ast : Ast) : AstAnalysis :=
++def fromAstImpl (self : AstAnalysis) (ast : Ast) : AstAnalysis :=
+   if self.done then self else
+   match ast with
+   | .empty _ | .flags _ | .dot _ | .assertion _ | .classUnicode _ | .classPerl _ => self
+   | .literal x => self.fromAstLiteral x
+-  | .classBracketed x => self.fromAstClassSet x.kind
+-  | .repetition x => self.fromAstImpl x.ast
+-  | .group x => self.fromAstImpl x.ast
+-  | .alternation alt => alt.asts.foldl fromAstImpl self
+-  | .concat alt => alt.asts.foldl fromAstImpl self
++  | .classBracketed ⟨_, _, kind⟩ => self.fromAstClassSet kind
++  | .repetition ⟨_, _, _, ast⟩ => self.fromAstImpl ast
++  | .group ⟨_, _, ast⟩ => self.fromAstImpl ast
++  | .alternation ⟨_, asts⟩ => asts.foldl fromAstImpl self
++  | .concat ⟨_, asts⟩ => asts.foldl fromAstImpl self
+ 
+-partial def fromAstClassSet (self : AstAnalysis) (ast : Ast.ClassSet) : AstAnalysis :=
++def fromAstClassSet (self : AstAnalysis) (ast : Ast.ClassSet) : AstAnalysis :=
+   if self.done then self else
+   match ast with
+   | .item item => self.fromAstClassSetItem item
+-  | .binaryOp x => (self.fromAstClassSet x.lhs).fromAstClassSet x.rhs
++  | .binaryOp ⟨_, _, lhs, rhs⟩ => (self.fromAstClassSet lhs).fromAstClassSet rhs
+ 
+-partial def fromAstClassSetItem (self : AstAnalysis) (ast : Ast.ClassSetItem) : AstAnalysis :=
++def fromAstClassSetItem (self : AstAnalysis) (ast : Ast.ClassSetItem) : AstAnalysis :=
+   if self.done then self else
+   match ast with
+   | .empty _ | .ascii _ | .unicode _ | .perl _ => self
+   | .literal x => self.fromAstLiteral x
+   | .range x => (self.fromAstLiteral x.start).fromAstLiteral x.end
+-  | .bracketed x => self.fromAstClassSet x.kind
+-  | .union union => union.items.foldl fromAstClassSetItem self
++  | .bracketed ⟨_, _, kind⟩ => self.fromAstClassSet kind
++  | .union ⟨_, items⟩ => items.foldl fromAstClassSetItem self
+ end
+ 
+ /-- `AstAnalysis::from_ast` -/
+diff --git a/Leangrep/GrepRegex/Ban.lean b/Leangrep/GrepRegex/Ban.lean
+index 6a0b9a0..2e2c0a2 100644
+--- a/Leangrep/GrepRegex/Ban.lean
++++ b/Leangrep/GrepRegex/Ban.lean
+@@ -10,22 +10,22 @@ namespace Leangrep.GrepRegex.Ban
+ open Leangrep.RegexSyntax
+ 
+ /-- `check`: an error when a sub-expression of `expr` must match `byte`. -/
+-partial def check (expr : Hir) (byte : UInt8) : Except Error Unit := do
++def check (expr : Hir) (byte : UInt8) : Except Error Unit := do
+   if byte ≥ 0x80 then
+     panic! "ban byte must be ASCII" -- unreachable: Rust asserts it; ripgrep bans only NUL
+   let ch := Char.ofNat byte.toNat
+   let invalid : Except Error Unit := throw (.new (.banned byte))
+-  match expr.kind with
+-  | .empty | .look _ => pure ()
+-  | .literal lit => if lit.bytes.toList.contains byte then invalid
+-  | .class (.unicode cls) =>
++  match expr with
++  | ⟨.empty, _⟩ | ⟨.look _, _⟩ => pure ()
++  | ⟨.literal lit, _⟩ => if lit.bytes.toList.contains byte then invalid
++  | ⟨.class (.unicode cls), _⟩ =>
+     if (cls.ranges.map (·.len)).sum == 1 && cls.ranges.any (fun r => r.start ≤ ch && ch ≤ r.end)
+     then invalid
+-  | .class (.bytes cls) =>
++  | ⟨.class (.bytes cls), _⟩ =>
+     if (cls.ranges.map (·.len)).sum == 1 && cls.ranges.any (fun r => r.start ≤ byte && byte ≤ r.end)
+     then invalid
+-  | .repetition x => check x.sub byte
+-  | .capture x => check x.sub byte
+-  | .concat xs | .alternation xs => xs.forM (check · byte)
++  | ⟨.repetition ⟨_, _, _, sub⟩, _⟩ => check sub byte
++  | ⟨.capture ⟨_, _, sub⟩, _⟩ => check sub byte
++  | ⟨.concat xs, _⟩ | ⟨.alternation xs, _⟩ => xs.attach.forM fun ⟨x, _⟩ => check x byte
+ 
+ end Leangrep.GrepRegex.Ban
+diff --git a/Leangrep/GrepRegex/NonMatching.lean b/Leangrep/GrepRegex/NonMatching.lean
+index 7e261f0..2449cd0 100644
+--- a/Leangrep/GrepRegex/NonMatching.lean
++++ b/Leangrep/GrepRegex/NonMatching.lean
+@@ -15,24 +15,24 @@ open Leangrep.RegexSyntax
+ open Leangrep.Matcher (ByteSet)
+ 
+ /-- `remove_matching_bytes` -/
+-partial def removeMatchingBytes (expr : Hir) (set : ByteSet) : ByteSet :=
+-  match expr.kind with
+-  | .empty => set
+-  | .look look =>
++def removeMatchingBytes (expr : Hir) (set : ByteSet) : ByteSet :=
++  match expr with
++  | ⟨.empty, _⟩ => set
++  | ⟨.look look, _⟩ =>
+     match look with
+     -- FIXME (Rust): wrong for `\A` and `\z`, but grep-searcher's anchored search needs it.
+     | .start | .end | .startLF | .endLF => set.remove '\n'.toUInt8
+     | .startCRLF | .endCRLF => (set.remove '\r'.toUInt8).remove '\n'.toUInt8
+     | _ => set
+-  | .literal lit => lit.bytes.foldl (·.remove ·) set
+-  | .class (.unicode cls) =>
++  | ⟨.literal lit, _⟩ => lit.bytes.foldl (·.remove ·) set
++  | ⟨.class (.unicode cls), _⟩ =>
+     cls.ranges.foldl (init := set) fun set range =>
+       (Utf8.Utf8Sequences.new range.start range.end).toArrayFast.foldl (init := set) fun set seq =>
+         seq.asSlice.foldl (fun set br => set.removeAll br.start br.end) set
+-  | .class (.bytes cls) => cls.ranges.foldl (fun set r => set.removeAll r.start r.end) set
+-  | .repetition x => removeMatchingBytes x.sub set
+-  | .capture x => removeMatchingBytes x.sub set
+-  | .concat xs | .alternation xs => xs.foldl (fun set x => removeMatchingBytes x set) set
++  | ⟨.class (.bytes cls), _⟩ => cls.ranges.foldl (fun set r => set.removeAll r.start r.end) set
++  | ⟨.repetition ⟨_, _, _, sub⟩, _⟩ => removeMatchingBytes sub set
++  | ⟨.capture ⟨_, _, sub⟩, _⟩ => removeMatchingBytes sub set
++  | ⟨.concat xs, _⟩ | ⟨.alternation xs, _⟩ => xs.foldl (fun set x => removeMatchingBytes x set) set
+ 
+ /-- `non_matching_bytes`: a confirmed set of bytes that no match of `expr` contains. -/
+ def nonMatchingBytes (expr : Hir) : ByteSet := removeMatchingBytes expr ByteSet.full
+diff --git a/Leangrep/GrepRegex/Strip.lean b/Leangrep/GrepRegex/Strip.lean
+index 40c5462..7c7b917 100644
+--- a/Leangrep/GrepRegex/Strip.lean
++++ b/Leangrep/GrepRegex/Strip.lean
+@@ -11,27 +11,28 @@ open Leangrep.RegexSyntax
+ open Leangrep.RegexSyntax.Hir (ClassUnicode ClassUnicodeRange ClassBytes ClassBytesRange)
+ 
+ /-- `strip_from_match_ascii`. The byte must be ASCII. -/
+-partial def stripFromMatchAscii (expr : Hir) (byte : UInt8) : Except Error Hir := do
++def stripFromMatchAscii (expr : Hir) (byte : UInt8) : Except Error Hir := do
+   if byte ≥ 0x80 then throw (.new (.invalidLineTerminator byte))
+   let ch := Char.ofNat byte.toNat
+   let invalid : Except Error Hir := throw (.new (.notAllowed ch.toString))
+-  match expr.kind with
+-  | .empty => return Hir.empty
+-  | .literal lit =>
++  match expr with
++  | ⟨.empty, _⟩ => return Hir.empty
++  | ⟨.literal lit, _⟩ =>
+     if lit.bytes.toList.contains byte then invalid else return Hir.literal lit.bytes
+-  | .class (.unicode cls) =>
++  | ⟨.class (.unicode cls), _⟩ =>
+     if cls.ranges.isEmpty then return Hir.class (.unicode cls)
+     let cls := cls.difference (ClassUnicode.new #[ClassUnicodeRange.new ch ch])
+     if cls.ranges.isEmpty then invalid else return Hir.class (.unicode cls)
+-  | .class (.bytes cls) =>
++  | ⟨.class (.bytes cls), _⟩ =>
+     if cls.ranges.isEmpty then return Hir.class (.bytes cls)
+     let cls := cls.difference (ClassBytes.new #[ClassBytesRange.new byte byte])
+     if cls.ranges.isEmpty then invalid else return Hir.class (.bytes cls)
+-  | .look x => return Hir.look x
+-  | .repetition x => return Hir.repetition { x with sub := ← stripFromMatchAscii x.sub byte }
+-  | .capture x => return Hir.capture { x with sub := ← stripFromMatchAscii x.sub byte }
+-  | .concat xs => return Hir.concat (← xs.mapM (stripFromMatchAscii · byte))
+-  | .alternation xs => return Hir.alternation (← xs.mapM (stripFromMatchAscii · byte))
++  | ⟨.look x, _⟩ => return Hir.look x
++  | ⟨.repetition x@⟨_, _, _, sub⟩, _⟩ =>
++    return Hir.repetition { x with sub := ← stripFromMatchAscii sub byte }
++  | ⟨.capture x@⟨_, _, sub⟩, _⟩ => return Hir.capture { x with sub := ← stripFromMatchAscii sub byte }
++  | ⟨.concat xs, _⟩ => return Hir.concat (← xs.mapM (stripFromMatchAscii · byte))
++  | ⟨.alternation xs, _⟩ => return Hir.alternation (← xs.mapM (stripFromMatchAscii · byte))
+ 
+ /-- `strip_from_match`: an HIR that never matches the line terminator, or an error if a
+ literal line terminator (or a class of nothing else) occurs in it. -/
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+index 88a3206..98ed064 100644
+--- a/LeangrepProofs/Totality.lean
++++ b/LeangrepProofs/Totality.lean
+@@ -29,3 +29,11 @@ example := @RegexSyntax.Ast.Parse.nestAst.eq_def
+ example := @RegexSyntax.Ast.Parse.nestClassSet.eq_def
+ example := @RegexSyntax.Ast.Parse.nestClassItem.eq_def
+ example := @RegexSyntax.Hir.Print.print.eq_def
++
++-- P19.3
++example := @GrepRegex.AstAnalysis.fromAstImpl.eq_def
++example := @GrepRegex.AstAnalysis.fromAstClassSet.eq_def
++example := @GrepRegex.AstAnalysis.fromAstClassSetItem.eq_def
++example := @GrepRegex.Ban.check.eq_def
++example := @GrepRegex.stripFromMatchAscii.eq_def
++example := @GrepRegex.removeMatchingBytes.eq_def
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+index f43859a..a0de5a5 100644
+--- a/scripts/partial-allowed.txt
++++ b/scripts/partial-allowed.txt
+@@ -8,16 +8,10 @@ Leangrep/Core/Flags/Parse.lean parse
+ Leangrep/Core/Main.lean next
+ Leangrep/Globset/Glob.lean parse
+ Leangrep/Globset/Glob.lean tokensToRegex
+-Leangrep/GrepRegex/Ast.lean fromAstClassSet
+-Leangrep/GrepRegex/Ast.lean fromAstClassSetItem
+-Leangrep/GrepRegex/Ast.lean fromAstImpl
+-Leangrep/GrepRegex/Ban.lean check
+ Leangrep/GrepRegex/Literal.lean extract
+ Leangrep/GrepRegex/Literal.lean extractAlternation
+ Leangrep/GrepRegex/Literal.lean extractConcat
+ Leangrep/GrepRegex/Literal.lean extractRepetition
+-Leangrep/GrepRegex/NonMatching.lean removeMatchingBytes
+-Leangrep/GrepRegex/Strip.lean stripFromMatchAscii
+ Leangrep/Ignore/Dir.lean parents
+ Leangrep/Ignore/Gitignore.lean matchedPathOrAnyParents
+ Leangrep/Ignore/IO/Walk.lean next
+```
+
+**Done when:** the list has `62` lines (the `grep -vcE` of P19.1); `grep -n 'partial def'` on the
+four files prints nothing; the four commands give the recorded counts, and `lint: ok`.
+
+### P19.4 `[ ]` regex-syntax: the translator
+
+**Files:** `Leangrep/RegexSyntax/Hir/Translate.lean`.
+
+**Made total (7):** `classSetUnicode`, `classSetItemUnicode`, `classSetBytes`,
+`classSetItemBytes`, `translatePiece`, `translate`, `translateConcat`.
+
+**What the patch does.** Fields named in the patterns as in P19.2 (`.binaryOp ⟨_, kind, l, r⟩`,
+`.bracketed ⟨span, negated, kind⟩`, `.repetition x@⟨_, _, _, sub⟩`, `.group x@⟨_, _, sub⟩`). The
+three translator functions call each other on the same AST (`translate ast` calls `translatePiece
+ast`), so they take a lexicographic measure: `termination_by (sizeOf ast, 0)` for
+`translatePiece`, `(sizeOf ast, 1)` for `translate`, `(sizeOf asts, 0)` for `translateConcat`;
+Lean's default `decreasing_by` proves every call. The class functions need no measure.
+
+**Steps.** As P19.3, with `P19.4`; timing (rule 5) with `.lake/p19/P19.4`.
+
+The patch:
+
+```diff P19.4
+diff --git a/Leangrep/RegexSyntax/Hir/Translate.lean b/Leangrep/RegexSyntax/Hir/Translate.lean
+index b3321fd..d919e98 100644
+--- a/Leangrep/RegexSyntax/Hir/Translate.lean
++++ b/Leangrep/RegexSyntax/Hir/Translate.lean
+@@ -278,50 +278,50 @@ def classLiteralByte (ast : Ast.Literal) : M UInt8 := do
+ mutual
+ 
+ /-- The class of a bracketed class's set, in Unicode mode. -/
+-partial def classSetUnicode : Ast.ClassSet → M ClassUnicode
++def classSetUnicode : Ast.ClassSet → M ClassUnicode
+   | .item item => classSetItemUnicode ClassUnicode.empty item
+-  | .binaryOp op => do
+-    let lhs ← classSetUnicode op.lhs
+-    let rhs ← classSetUnicode op.rhs
++  | .binaryOp ⟨_, kind, l, r⟩ => do
++    let lhs ← classSetUnicode l
++    let rhs ← classSetUnicode r
+     let (lhs, rhs) := if (← flags).caseInsensitive? then (lhs.caseFoldSimple, rhs.caseFoldSimple)
+       else (lhs, rhs)
+-    return match op.kind with
++    return match kind with
+       | .intersection => lhs.intersect rhs
+       | .difference => lhs.difference rhs
+       | .symmetricDifference => lhs.symmetricDifference rhs
+ 
+ /-- `cls` with one item of a bracketed class added, in Unicode mode. -/
+-partial def classSetItemUnicode (cls : ClassUnicode) : Ast.ClassSetItem → M ClassUnicode
++def classSetItemUnicode (cls : ClassUnicode) : Ast.ClassSetItem → M ClassUnicode
+   | .empty _ => pure cls
+   | .literal x => pure (cls.push (.new x.c x.c))
+   | .range x => pure (cls.push (.new x.start.c x.end.c))
+   | .ascii x => return cls.union (← hirAsciiUnicodeClass x)
+   | .unicode x => return cls.union (← hirUnicodeClass x)
+   | .perl x => return cls.union (← hirPerlUnicodeClass x)
+-  | .bracketed x => do
+-    let cls1 ← unicodeFoldAndNegate x.span x.negated (← classSetUnicode x.kind)
++  | .bracketed ⟨span, negated, kind⟩ => do
++    let cls1 ← unicodeFoldAndNegate span negated (← classSetUnicode kind)
+     return cls.union cls1
+-  | .union x => x.items.foldlM classSetItemUnicode cls
++  | .union ⟨_, items⟩ => items.foldlM classSetItemUnicode cls
+ 
+ end
+ 
+ mutual
+ 
+ /-- The class of a bracketed class's set, with Unicode mode off. -/
+-partial def classSetBytes : Ast.ClassSet → M ClassBytes
++def classSetBytes : Ast.ClassSet → M ClassBytes
+   | .item item => classSetItemBytes ClassBytes.empty item
+-  | .binaryOp op => do
+-    let lhs ← classSetBytes op.lhs
+-    let rhs ← classSetBytes op.rhs
++  | .binaryOp ⟨_, kind, l, r⟩ => do
++    let lhs ← classSetBytes l
++    let rhs ← classSetBytes r
+     let (lhs, rhs) := if (← flags).caseInsensitive? then (lhs.caseFoldSimple, rhs.caseFoldSimple)
+       else (lhs, rhs)
+-    return match op.kind with
++    return match kind with
+       | .intersection => lhs.intersect rhs
+       | .difference => lhs.difference rhs
+       | .symmetricDifference => lhs.symmetricDifference rhs
+ 
+ /-- `cls` with one item of a bracketed class added, with Unicode mode off. -/
+-partial def classSetItemBytes (cls : ClassBytes) : Ast.ClassSetItem → M ClassBytes
++def classSetItemBytes (cls : ClassBytes) : Ast.ClassSetItem → M ClassBytes
+   | .empty _ => pure cls
+   | .literal x => do
+     let byte ← classLiteralByte x
+@@ -334,10 +334,10 @@ partial def classSetItemBytes (cls : ClassBytes) : Ast.ClassSetItem → M ClassB
+   -- Errors: Unicode classes need Unicode mode.
+   | .unicode x => do let _ ← hirUnicodeClass x; return cls
+   | .perl x => return cls.union (← hirPerlByteClass x)
+-  | .bracketed x => do
+-    let cls1 ← bytesFoldAndNegate x.span x.negated (← classSetBytes x.kind)
++  | .bracketed ⟨span, negated, kind⟩ => do
++    let cls1 ← bytesFoldAndNegate span negated (← classSetBytes kind)
+     return cls.union cls1
+-  | .union x => x.items.foldlM classSetItemBytes cls
++  | .union ⟨_, items⟩ => items.foldlM classSetItemBytes cls
+ 
+ end
+ 
+@@ -351,7 +351,7 @@ inductive Piece where
+ mutual
+ 
+ /-- Translate one AST node into a piece (Rust's `visit_pre`, children, `visit_post`). -/
+-partial def translatePiece (ast : Ast) : M Piece := do
++def translatePiece (ast : Ast) : M Piece := do
+   match ast with
+   | .empty _ => return .expr Hir.empty
+   | .flags x =>
+@@ -371,36 +371,38 @@ partial def translatePiece (ast : Ast) : M Piece := do
+     if (← flags).unicode? then return .expr (Hir.class (.unicode (← hirPerlUnicodeClass x)))
+     else return .expr (Hir.class (.bytes (← hirPerlByteClass x)))
+   | .classUnicode x => return .expr (Hir.class (.unicode (← hirUnicodeClass x)))
+-  | .classBracketed x =>
++  | .classBracketed ⟨span, negated, kind⟩ =>
+     if (← flags).unicode? then
+-      let cls ← unicodeFoldAndNegate x.span x.negated (← classSetUnicode x.kind)
++      let cls ← unicodeFoldAndNegate span negated (← classSetUnicode kind)
+       return .expr (Hir.class (.unicode cls))
+     else
+-      let cls ← bytesFoldAndNegate x.span x.negated (← classSetBytes x.kind)
++      let cls ← bytesFoldAndNegate span negated (← classSetBytes kind)
+       return .expr (Hir.class (.bytes cls))
+-  | .repetition x => return .expr (← hirRepetition x (← translate x.ast))
+-  | .group x =>
++  | .repetition x@⟨_, _, _, sub⟩ => return .expr (← hirRepetition x (← translate sub))
++  | .group x@⟨_, _, sub⟩ =>
+     let oldFlags ← match x.flags with
+       | some f => setFlags f
+       | none => flags
+-    let expr ← translate x.ast
++    let expr ← translate sub
+     set oldFlags
+     return .expr (hirCapture x expr)
+-  | .concat x => return .expr (← translateConcat x.asts)
+-  | .alternation x => do
+-    let exprs ← x.asts.mapM translate
++  | .concat ⟨_, asts⟩ => return .expr (← translateConcat asts)
++  | .alternation ⟨_, asts⟩ => do
++    let exprs ← asts.mapM translate
+     return .expr (Hir.alternation exprs)
++termination_by (sizeOf ast, 0)
+ 
+ /-- Translate one AST node into an expression. -/
+-partial def translate (ast : Ast) : M Hir := do
++def translate (ast : Ast) : M Hir := do
+   return match ← translatePiece ast with
+     | .expr h => h
+     | .char c => Hir.literal (String.singleton c).toUTF8
+     | .byte b => Hir.literal ⟨#[b]⟩
++termination_by (sizeOf ast, 1)
+ 
+ /-- A concatenation: adjacent literal pieces become one literal; empty expressions are
+ dropped. -/
+-partial def translateConcat (asts : Array Ast) : M Hir := do
++def translateConcat (asts : Array Ast) : M Hir := do
+   let mut exprs : Array Hir := #[]
+   let mut pending : Option ByteArray := none
+   for ast in asts do
+@@ -414,6 +416,7 @@ partial def translateConcat (asts : Array Ast) : M Hir := do
+       if !(h.kind matches .empty) then exprs := exprs.push h
+   if let some lit := pending then exprs := exprs.push (Hir.literal lit)
+   return Hir.concat exprs
++termination_by (sizeOf asts, 0)
+ 
+ end
+ 
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+index 98ed064..45c9287 100644
+--- a/LeangrepProofs/Totality.lean
++++ b/LeangrepProofs/Totality.lean
+@@ -37,3 +37,12 @@ example := @GrepRegex.AstAnalysis.fromAstClassSetItem.eq_def
+ example := @GrepRegex.Ban.check.eq_def
+ example := @GrepRegex.stripFromMatchAscii.eq_def
+ example := @GrepRegex.removeMatchingBytes.eq_def
++
++-- P19.4
++example := @RegexSyntax.Hir.Translate.classSetUnicode.eq_def
++example := @RegexSyntax.Hir.Translate.classSetItemUnicode.eq_def
++example := @RegexSyntax.Hir.Translate.classSetBytes.eq_def
++example := @RegexSyntax.Hir.Translate.classSetItemBytes.eq_def
++example := @RegexSyntax.Hir.Translate.translatePiece.eq_def
++example := @RegexSyntax.Hir.Translate.translate.eq_def
++example := @RegexSyntax.Hir.Translate.translateConcat.eq_def
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+index a0de5a5..73c2b28 100644
+--- a/scripts/partial-allowed.txt
++++ b/scripts/partial-allowed.txt
+@@ -55,12 +55,5 @@ Leangrep/RegexSyntax/Hir/Literal.lean extract
+ Leangrep/RegexSyntax/Hir/Literal.lean extractAlternation
+ Leangrep/RegexSyntax/Hir/Literal.lean extractConcat
+ Leangrep/RegexSyntax/Hir/Literal.lean extractRepetition
+-Leangrep/RegexSyntax/Hir/Translate.lean classSetBytes
+-Leangrep/RegexSyntax/Hir/Translate.lean classSetItemBytes
+-Leangrep/RegexSyntax/Hir/Translate.lean classSetItemUnicode
+-Leangrep/RegexSyntax/Hir/Translate.lean classSetUnicode
+-Leangrep/RegexSyntax/Hir/Translate.lean translate
+-Leangrep/RegexSyntax/Hir/Translate.lean translateConcat
+-Leangrep/RegexSyntax/Hir/Translate.lean translatePiece
+ Leangrep/Searcher/LineBuffer.lean replaceBytesFrom
+ Leangrep/Walkdir.lean next
+```
+
+**Done when:** the list has `55` lines; no `partial def` in the file; the four commands give the
+recorded counts, and `lint: ok`; the schedule shows `ELIGIBLE REGRESSIONS: none.` in both pooled
+readings, or PROGRESS.md says "not timed: load".
+
+### P19.5 `[ ]` The literal extractors of regex-syntax and of grep-regex
+
+**Files:** `Leangrep/RegexSyntax/Hir/Literal.lean`, `Leangrep/GrepRegex/Literal.lean`.
+
+**Made total (8):** in each, `Extractor.extract`, `extractConcat`, `extractAlternation`,
+`extractRepetition`.
+
+**What the patch does.** `match hir.kind with` becomes `match hir with | ⟨.capture ⟨_, _, sub⟩,
+_⟩ => self.extract sub` and so on; `extractRepetition` names the sub-expression with
+`let ⟨_, _, _, sub⟩ := rep` (the other fields are still read through `rep`). The `for` loops over
+`hirs` need nothing. regex-syntax's suffix extractor reads a concatenation backwards
+(`self.extractConcat hirs.reverse`), and nothing in core says that reversing an array keeps its
+`sizeOf`: the patch adds `private theorem sizeOf_reverse` (by induction on `List.reverseAux`) and
+`decreasing_by all_goals first | (simp only [sizeOf_reverse]; simp_wf; omega) |
+decreasing_tactic` on `extract`. grep-regex's extractor has no reverse and needs no measure.
+
+**Steps.** As P19.3, with `P19.5`; timing with `.lake/p19/P19.5`.
+
+The patch:
+
+```diff P19.5
+diff --git a/Leangrep/GrepRegex/Literal.lean b/Leangrep/GrepRegex/Literal.lean
+index ff48cea..d8d3000 100644
+--- a/Leangrep/GrepRegex/Literal.lean
++++ b/Leangrep/GrepRegex/Literal.lean
+@@ -151,21 +151,21 @@ def extractClassBytes (self : Extractor) (cls : Hir.ClassBytes) : TSeq := Id.run
+ mutual
+ 
+ /-- `extract` -/
+-partial def extract (self : Extractor) (hir : Hir) : TSeq :=
+-  match hir.kind with
+-  | .empty | .look _ => TSeq.singleton (Literal.exact? .empty)
+-  | .literal lit => self.enforceLiteralLen (TSeq.singleton (Literal.exact? lit.bytes))
+-  | .class (.unicode cls) => self.extractClassUnicode cls
+-  | .class (.bytes cls) => self.extractClassBytes cls
+-  | .repetition rep => self.extractRepetition rep
+-  | .capture cap => self.extract cap.sub
+-  | .concat hirs => self.extractConcat hirs
+-  | .alternation hirs => self.extractAlternation hirs
++def extract (self : Extractor) (hir : Hir) : TSeq :=
++  match hir with
++  | ⟨.empty, _⟩ | ⟨.look _, _⟩ => TSeq.singleton (Literal.exact? .empty)
++  | ⟨.literal lit, _⟩ => self.enforceLiteralLen (TSeq.singleton (Literal.exact? lit.bytes))
++  | ⟨.class (.unicode cls), _⟩ => self.extractClassUnicode cls
++  | ⟨.class (.bytes cls), _⟩ => self.extractClassBytes cls
++  | ⟨.repetition rep, _⟩ => self.extractRepetition rep
++  | ⟨.capture ⟨_, _, sub⟩, _⟩ => self.extract sub
++  | ⟨.concat hirs, _⟩ => self.extractConcat hirs
++  | ⟨.alternation hirs, _⟩ => self.extractAlternation hirs
+ 
+ /-- `extract_concat`: the cross product of the children. Once the product is all inexact it
+ cannot grow, so it is set aside (keeping the better of it and any earlier one) and a new,
+ non-prefix product starts. -/
+-partial def extractConcat (self : Extractor) (hirs : Array Hir) : TSeq := Id.run do
++def extractConcat (self : Extractor) (hirs : Array Hir) : TSeq := Id.run do
+   let mut seq := TSeq.singleton (Literal.exact? .empty)
+   let mut prev : Option TSeq := none
+   for hir in hirs do
+@@ -183,7 +183,7 @@ partial def extractConcat (self : Extractor) (hirs : Array Hir) : TSeq := Id.run
+     | none => seq
+ 
+ /-- `extract_alternation`: the union of the branches, until it is infinite. -/
+-partial def extractAlternation (self : Extractor) (hirs : Array Hir) : TSeq := Id.run do
++def extractAlternation (self : Extractor) (hirs : Array Hir) : TSeq := Id.run do
+   let mut seq := TSeq.empty
+   for hir in hirs do
+     if !seq.seq.isFinite then break
+@@ -192,8 +192,9 @@ partial def extractAlternation (self : Extractor) (hirs : Array Hir) : TSeq := I
+ 
+ /-- `extract_repetition`: `a*` gives `[inexact(a), exact("")]`, `a+` `[inexact(a)]`, `a{3}`
+ `[exact(aaa)]`, `a{3,5}` `[inexact(aaa)]`. -/
+-partial def extractRepetition (self : Extractor) (rep : Hir.Repetition) : TSeq := Id.run do
+-  let subseq := self.extract rep.sub
++def extractRepetition (self : Extractor) (rep : Hir.Repetition) : TSeq := Id.run do
++  let ⟨_, _, _, sub⟩ := rep
++  let subseq := self.extract sub
+   if rep.min == 0 then
+     -- `a?` is `a|` and `a??` is `|a`, so `max = 1` keeps exactness.
+     let subseq := if rep.max != some 1 then subseq.makeInexact else subseq
+diff --git a/Leangrep/RegexSyntax/Hir/Literal.lean b/Leangrep/RegexSyntax/Hir/Literal.lean
+index 3184904..57926c0 100644
+--- a/Leangrep/RegexSyntax/Hir/Literal.lean
++++ b/Leangrep/RegexSyntax/Hir/Literal.lean
+@@ -502,41 +502,62 @@ def extractClassBytes (self : Extractor) (cls : Hir.ClassBytes) : Seq := Id.run
+       seq := seq.push (Literal.ofByte b.toUInt8)
+   return self.enforceLiteralLen seq
+ 
++/-- Reversing an array keeps its size measure: the termination of `extract`, which reads a
++concatenation backwards for a suffix extractor. -/
++private theorem sizeOf_reverse {α : Type} [SizeOf α] (xs : Array α) :
++    sizeOf xs.reverse = sizeOf xs := by
++  have aux : ∀ (l acc : List α), sizeOf (l.reverseAux acc) + 1 = sizeOf l + sizeOf acc := by
++    intro l
++    induction l with
++    | nil => intro acc; simp; omega
++    | cons a l ih => intro acc; simp only [List.reverseAux, ih]; simp; omega
++  rcases xs with ⟨l⟩
++  have h := aux l []
++  have e : l.reverse = l.reverseAux [] := rfl
++  have one : sizeOf ([] : List α) = 1 := rfl
++  rw [List.reverse_toArray, Array.mk.sizeOf_spec, Array.mk.sizeOf_spec, e]
++  omega
++
+ mutual
+ 
+ /-- `Extractor::extract`. -/
+-partial def extract (self : Extractor) (hir : Hir) : Seq :=
+-  match hir.kind with
+-  | .empty | .look _ => Seq.singleton (Literal.exact? .empty)
+-  | .literal lit => self.enforceLiteralLen (Seq.singleton (Literal.exact? lit.bytes))
+-  | .class (.unicode cls) => self.extractClassUnicode cls
+-  | .class (.bytes cls) => self.extractClassBytes cls
+-  | .repetition rep => self.extractRepetition rep
+-  | .capture cap => self.extract cap.sub
+-  | .concat hirs => match self.kind with
++def extract (self : Extractor) (hir : Hir) : Seq :=
++  match hir with
++  | ⟨.empty, _⟩ | ⟨.look _, _⟩ => Seq.singleton (Literal.exact? .empty)
++  | ⟨.literal lit, _⟩ => self.enforceLiteralLen (Seq.singleton (Literal.exact? lit.bytes))
++  | ⟨.class (.unicode cls), _⟩ => self.extractClassUnicode cls
++  | ⟨.class (.bytes cls), _⟩ => self.extractClassBytes cls
++  | ⟨.repetition rep, _⟩ => self.extractRepetition rep
++  | ⟨.capture ⟨_, _, sub⟩, _⟩ => self.extract sub
++  | ⟨.concat hirs, _⟩ => match self.kind with
+     | .prefix => self.extractConcat hirs
+     | .suffix => self.extractConcat hirs.reverse
+   -- Alternation unions from the first branch in both directions: it is the most preferred.
+-  | .alternation hirs => self.extractAlternation hirs
++  | ⟨.alternation hirs, _⟩ => self.extractAlternation hirs
++termination_by sizeOf hir
++decreasing_by all_goals first | (simp only [sizeOf_reverse]; simp_wf; omega) | decreasing_tactic
+ 
+-partial def extractConcat (self : Extractor) (hirs : Array Hir) : Seq := Id.run do
++def extractConcat (self : Extractor) (hirs : Array Hir) : Seq := Id.run do
+   let mut seq := Seq.singleton (Literal.exact? .empty)
+   for hir in hirs do
+     -- An all-inexact (or infinite) sequence cannot grow by a cross product.
+     if seq.isInexact then break
+     seq := self.cross seq (self.extract hir)
+   return seq
++termination_by sizeOf hirs
+ 
+-partial def extractAlternation (self : Extractor) (hirs : Array Hir) : Seq := Id.run do
++def extractAlternation (self : Extractor) (hirs : Array Hir) : Seq := Id.run do
+   let mut seq := Seq.empty
+   for hir in hirs do
+     -- A union with an infinite sequence stays infinite.
+     if !seq.isFinite then break
+     seq := self.union seq (self.extract hir)
+   return seq
++termination_by sizeOf hirs
+ 
+-partial def extractRepetition (self : Extractor) (rep : Hir.Repetition) : Seq := Id.run do
+-  let subseq := self.extract rep.sub
++def extractRepetition (self : Extractor) (rep : Hir.Repetition) : Seq := Id.run do
++  let ⟨_, _, _, sub⟩ := rep
++  let subseq := self.extract sub
+   if rep.min == 0 then
+     -- `a?` is `a|` and `a??` is `|a`, so `max = 1` keeps exactness.
+     let subseq := if rep.max != some 1 then subseq.makeInexact else subseq
+@@ -550,6 +571,7 @@ partial def extractRepetition (self : Extractor) (rep : Hir.Repetition) : Seq :=
+     seq := self.cross seq subseq
+   if rep.max == some rep.min && rep.min.toNat ≤ limit then return seq
+   return seq.makeInexact
++termination_by sizeOf rep
+ 
+ end
+ 
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+index 45c9287..db67737 100644
+--- a/LeangrepProofs/Totality.lean
++++ b/LeangrepProofs/Totality.lean
+@@ -46,3 +46,13 @@ example := @RegexSyntax.Hir.Translate.classSetItemBytes.eq_def
+ example := @RegexSyntax.Hir.Translate.translatePiece.eq_def
+ example := @RegexSyntax.Hir.Translate.translate.eq_def
+ example := @RegexSyntax.Hir.Translate.translateConcat.eq_def
++
++-- P19.5
++example := @RegexSyntax.Hir.Literal.Extractor.extract.eq_def
++example := @RegexSyntax.Hir.Literal.Extractor.extractConcat.eq_def
++example := @RegexSyntax.Hir.Literal.Extractor.extractAlternation.eq_def
++example := @RegexSyntax.Hir.Literal.Extractor.extractRepetition.eq_def
++example := @GrepRegex.Extractor.extract.eq_def
++example := @GrepRegex.Extractor.extractConcat.eq_def
++example := @GrepRegex.Extractor.extractAlternation.eq_def
++example := @GrepRegex.Extractor.extractRepetition.eq_def
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+index 73c2b28..19dfb55 100644
+--- a/scripts/partial-allowed.txt
++++ b/scripts/partial-allowed.txt
+@@ -8,10 +8,6 @@ Leangrep/Core/Flags/Parse.lean parse
+ Leangrep/Core/Main.lean next
+ Leangrep/Globset/Glob.lean parse
+ Leangrep/Globset/Glob.lean tokensToRegex
+-Leangrep/GrepRegex/Literal.lean extract
+-Leangrep/GrepRegex/Literal.lean extractAlternation
+-Leangrep/GrepRegex/Literal.lean extractConcat
+-Leangrep/GrepRegex/Literal.lean extractRepetition
+ Leangrep/Ignore/Dir.lean parents
+ Leangrep/Ignore/Gitignore.lean matchedPathOrAnyParents
+ Leangrep/Ignore/IO/Walk.lean next
+@@ -51,9 +47,5 @@ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean searchLoop
+ Leangrep/RegexAutomata/Util/Iter.lean collect
+ Leangrep/RegexSyntax/Hir.lean alternation
+ Leangrep/RegexSyntax/Hir.lean liftCommonPrefix
+-Leangrep/RegexSyntax/Hir/Literal.lean extract
+-Leangrep/RegexSyntax/Hir/Literal.lean extractAlternation
+-Leangrep/RegexSyntax/Hir/Literal.lean extractConcat
+-Leangrep/RegexSyntax/Hir/Literal.lean extractRepetition
+ Leangrep/Searcher/LineBuffer.lean replaceBytesFrom
+ Leangrep/Walkdir.lean next
+```
+
+**Done when:** the list has `47` lines; no `partial def` in the two files; the four commands give
+the recorded counts, and `lint: ok`; the timing reading as P19.4.
+
+### P19.6 `[ ]` The Thompson compiler
+
+**Files:** `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean`.
+
+**Made total (8):** `Compiler.c`, `cAltSlice`, `cCap`, `cRepetition`, `cBounded`, `cAtLeast`,
+`cZeroOrOne`, `cExactly`.
+
+**What the patch does.** `c` matches `expr` itself (`| ⟨.capture ⟨index, name, sub⟩, _⟩ =>
+self.cCap index name sub`). The eight compile the same expression from one function to the next
+(`cExactly expr` calls `c expr`), so each carries a rank after the size: `termination_by
+(sizeOf expr, 0)` for `c`, 1 for `cAltSlice` (on `exprs`), `cCap`, `cZeroOrOne` and `cExactly`,
+2 for `cBounded` and `cAtLeast`, and `(sizeOf rep, 3)` for `cRepetition`, whose calls on
+`rep.sub` need `decreasing_by all_goals (cases rep; simp_wf; apply Prod.Lex.left; omega)`.
+`c` compiled a concatenation with `cConcat subs.size fun i => self.c subs[i]!`; the `!` hides
+that `subs[i]` is smaller, so it becomes `if h : i < subs.size then self.c subs[i] else cEmpty`.
+**The `else` is never taken**: `cConcat n it` calls `it i` only for `i < n` (probed in session
+256).
+
+**Steps.** As P19.3, with `P19.6`; timing with `.lake/p19/P19.6`.
+
+The patch:
+
+```diff P19.6
+diff --git a/Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean b/Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean
+index bf31327..e8656d7 100644
+--- a/Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean
++++ b/Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean
+@@ -324,21 +324,24 @@ def cLiteral (bytes : ByteArray) : BuilderM ThompsonRef :=
+ mutual
+ 
+ /-- Compile any HIR. -/
+-partial def c (self : Compiler) (expr : Hir) : BuilderM ThompsonRef :=
+-  match expr.kind with
+-  | .empty => cEmpty
+-  | .literal lit => cLiteral lit.bytes
+-  | .class (.bytes cls) => cByteClass cls
+-  | .class (.unicode cls) => cUnicodeClass cls
+-  | .look look => cLook look
+-  | .repetition rep => self.cRepetition rep
+-  | .capture cap => self.cCap cap.index cap.name cap.sub
+-  | .concat subs => cConcat subs.size fun i => self.c subs[i]!
+-  | .alternation subs => self.cAltSlice subs
++def c (self : Compiler) (expr : Hir) : BuilderM ThompsonRef :=
++  match expr with
++  | ⟨.empty, _⟩ => cEmpty
++  | ⟨.literal lit, _⟩ => cLiteral lit.bytes
++  | ⟨.class (.bytes cls), _⟩ => cByteClass cls
++  | ⟨.class (.unicode cls), _⟩ => cUnicodeClass cls
++  | ⟨.look look, _⟩ => cLook look
++  | ⟨.repetition rep, _⟩ => self.cRepetition rep
++  | ⟨.capture ⟨index, name, sub⟩, _⟩ => self.cCap index name sub
++  | ⟨.concat subs, _⟩ => cConcat subs.size fun i =>
++    -- `cConcat` asks only for `i < subs.size`: the `else` branch is never taken.
++    if h : i < subs.size then self.c subs[i] else cEmpty
++  | ⟨.alternation subs, _⟩ => self.cAltSlice subs
++termination_by (sizeOf expr, 0)
+ 
+ /-- An alternation of HIRs. When every branch is a literal, they go into a `LiteralTrie`,
+ which compiles to far fewer epsilon transitions. -/
+-partial def cAltSlice (self : Compiler) (exprs : Array Hir) : BuilderM ThompsonRef := do
++def cAltSlice (self : Compiler) (exprs : Array Hir) : BuilderM ThompsonRef := do
+   let literals := exprs.filterMap fun e => match e.kind with
+     | .literal lit => some lit.bytes
+     | _ => none
+@@ -348,9 +351,10 @@ partial def cAltSlice (self : Compiler) (exprs : Array Hir) : BuilderM ThompsonR
+   for lit in literals do
+     trie ← trie.add lit
+   trie.compile
++termination_by (sizeOf exprs, 1)
+ 
+ /-- Group `index` around `expr`, with capture states if the configuration wants them. -/
+-partial def cCap (self : Compiler) (index : UInt32) (name : Option String) (expr : Hir) :
++def cCap (self : Compiler) (index : UInt32) (name : Option String) (expr : Hir) :
+     BuilderM ThompsonRef := do
+   match self.config.getWhichCaptures with
+   | .none => return ← self.c expr
+@@ -362,19 +366,22 @@ partial def cCap (self : Compiler) (index : UInt32) (name : Option String) (expr
+   Builder.patch start inner.start
+   Builder.patch inner.end endId
+   return { start, «end» := endId }
++termination_by (sizeOf expr, 1)
+ 
+ /-- Any repetition, greedy or lazy. -/
+-partial def cRepetition (self : Compiler) (rep : Hir.Repetition) : BuilderM ThompsonRef :=
++def cRepetition (self : Compiler) (rep : Hir.Repetition) : BuilderM ThompsonRef :=
+   match rep.max with
+   | some max =>
+     if rep.min == 0 && max == 1 then self.cZeroOrOne rep.sub rep.greedy
+     else if rep.min == max then self.cExactly rep.sub rep.min
+     else self.cBounded rep.sub rep.greedy rep.min max
+   | none => self.cAtLeast rep.sub rep.greedy rep.min
++termination_by (sizeOf rep, 3)
++decreasing_by all_goals (cases rep; simp_wf; apply Prod.Lex.left; omega)
+ 
+ /-- `expr{min,max}`: `min` copies, then `max - min` optional ones, each of which can skip to
+ the end directly (so an epsilon closure stays small). -/
+-partial def cBounded (self : Compiler) (expr : Hir) (greedy : Bool) (min max : UInt32) :
++def cBounded (self : Compiler) (expr : Hir) (greedy : Bool) (min max : UInt32) :
+     BuilderM ThompsonRef := do
+   let pre ← self.cExactly expr min
+   if min == max then return pre
+@@ -389,10 +396,11 @@ partial def cBounded (self : Compiler) (expr : Hir) (greedy : Bool) (min max : U
+     prevEnd := compiled.end
+   Builder.patch prevEnd empty
+   return { start := pre.start, «end» := empty }
++termination_by (sizeOf expr, 2)
+ 
+ /-- `expr{n,}`. With `n = 0` and an `expr` that can match the empty string, this is
+ `(expr+)?`, which keeps leftmost-first priorities right (rust-lang/regex#779). -/
+-partial def cAtLeast (self : Compiler) (expr : Hir) (greedy : Bool) (n : UInt32) :
++def cAtLeast (self : Compiler) (expr : Hir) (greedy : Bool) (n : UInt32) :
+     BuilderM ThompsonRef := do
+   let addUnion := if greedy then Builder.addUnion #[] else Builder.addUnionReverse #[]
+   if n == 0 then
+@@ -426,9 +434,10 @@ partial def cAtLeast (self : Compiler) (expr : Hir) (greedy : Bool) (n : UInt32)
+     Builder.patch last.end union
+     Builder.patch union last.start
+     return { start := pre.start, «end» := union }
++termination_by (sizeOf expr, 2)
+ 
+ /-- `expr?` or `expr??`. -/
+-partial def cZeroOrOne (self : Compiler) (expr : Hir) (greedy : Bool) : BuilderM ThompsonRef := do
++def cZeroOrOne (self : Compiler) (expr : Hir) (greedy : Bool) : BuilderM ThompsonRef := do
+   let union ← if greedy then Builder.addUnion #[] else Builder.addUnionReverse #[]
+   let compiled ← self.c expr
+   let empty ← Builder.addEmpty
+@@ -436,10 +445,12 @@ partial def cZeroOrOne (self : Compiler) (expr : Hir) (greedy : Bool) : BuilderM
+   Builder.patch union empty
+   Builder.patch compiled.end empty
+   return { start := union, «end» := empty }
++termination_by (sizeOf expr, 1)
+ 
+ /-- `expr{n}`. -/
+-partial def cExactly (self : Compiler) (expr : Hir) (n : UInt32) : BuilderM ThompsonRef :=
++def cExactly (self : Compiler) (expr : Hir) (n : UInt32) : BuilderM ThompsonRef :=
+   cConcat n.toNat fun _ => self.c expr
++termination_by (sizeOf expr, 1)
+ 
+ end
+ 
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+index db67737..4061391 100644
+--- a/LeangrepProofs/Totality.lean
++++ b/LeangrepProofs/Totality.lean
+@@ -56,3 +56,13 @@ example := @GrepRegex.Extractor.extract.eq_def
+ example := @GrepRegex.Extractor.extractConcat.eq_def
+ example := @GrepRegex.Extractor.extractAlternation.eq_def
+ example := @GrepRegex.Extractor.extractRepetition.eq_def
++
++-- P19.6
++example := @RegexAutomata.Nfa.Thompson.Compiler.c.eq_def
++example := @RegexAutomata.Nfa.Thompson.Compiler.cAltSlice.eq_def
++example := @RegexAutomata.Nfa.Thompson.Compiler.cCap.eq_def
++example := @RegexAutomata.Nfa.Thompson.Compiler.cRepetition.eq_def
++example := @RegexAutomata.Nfa.Thompson.Compiler.cBounded.eq_def
++example := @RegexAutomata.Nfa.Thompson.Compiler.cAtLeast.eq_def
++example := @RegexAutomata.Nfa.Thompson.Compiler.cZeroOrOne.eq_def
++example := @RegexAutomata.Nfa.Thompson.Compiler.cExactly.eq_def
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+index 19dfb55..f474c35 100644
+--- a/scripts/partial-allowed.txt
++++ b/scripts/partial-allowed.txt
+@@ -32,14 +32,6 @@ Leangrep/RegexAutomata/Hybrid/Search.lean fwdLoop
+ Leangrep/RegexAutomata/Hybrid/Search.lean revAfter
+ Leangrep/RegexAutomata/Hybrid/Search.lean revLoop
+ Leangrep/RegexAutomata/Hybrid/Search.lean scanRev
+-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean c
+-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cAltSlice
+-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cAtLeast
+-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cBounded
+-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cCap
+-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cExactly
+-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cRepetition
+-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cZeroOrOne
+ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosure
+ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosureExplore
+ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean nexts
+```
+
+**Done when:** the list has `39` lines; no `partial def` in the file; the four commands give the
+recorded counts, and `lint: ok`; the timing reading as P19.4.
+
+### P19.7 `[ ]` Five small loops: the line buffer's byte replacement, the ignore matcher's parents, grapheme indices, gitignore's parent walk, capture interpolation
+
+**Files:** `Leangrep/Searcher/LineBuffer.lean`, `Leangrep/Ignore/Dir.lean`,
+`Leangrep/Bstr/Unicode/Grapheme.lean`, `Leangrep/Ignore/Gitignore.lean`,
+`Leangrep/Matcher/Interpolate.lean`.
+
+**Made total (5):** `replaceBytesFrom` (and its `run`), `Ignore.parents` (its `go`),
+`graphemeIndices` (its `go`), `Gitignore.matchedPathOrAnyParents` (its `up`),
+`Interpolate.interpolate` (its `go`).
+
+**What the patch does.**
+- `replaceBytesFrom`: `run` takes `termination_by stop - pos`. The outer recursion goes on to
+  the next `src` that `memchr` finds after `pos > i`; the port has no lemma about `memchr`'s
+  answer here, so the call is guarded: `if i < j && j < stop then replaceBytesFrom … j stop
+  else bytes`, `termination_by stop - i`. **The `else` is never taken** (`memchr` answers in
+  `[pos, stop)`; probed).
+- `Ignore.parents.go` follows `ig.parent`: `match _h : ig.parent with`, `termination_by ig`,
+  `decreasing_by cases ig; simp_all; omega` (the parent is a field of `ig`).
+- `graphemeIndices.go`: `termination_by bs.size - i`; a `private` lemma
+  `lt_size_of_decodeGrapheme_ne_zero` says `decodeGrapheme` gives 0 at the end (its first line),
+  so a cluster found means `i < bs.size`.
+- `matchedPathOrAnyParents.up`: `termination_by p.utf8ByteSize`, with the call guarded by
+  `parent.utf8ByteSize < p.utf8ByteSize` (`Pathutil.parent` works by `splitOn` and has no lemma);
+  the `else .none` is **never taken** (a parent is always a strict prefix; probed).
+- `interpolate.go`: `termination_by replacement.size`; its four recursive calls go through a
+  local `next rest dst := if rest.size < replacement.size then go rest dst else dst`. Each call is
+  on what follows the `$` that `memchr` found, at least one byte further (`findCapRef`'s `end` is
+  at least 2): **the `else` is never taken** (probed).
+- An unused-variable warning on a match hypothesis used only by `decreasing_by` is why some are
+  named `_h`.
+
+**Steps.** As P19.3, with `P19.7`; timing with `.lake/p19/P19.7`.
+
+The patch:
+
+```diff P19.7
+diff --git a/Leangrep/Bstr/Unicode/Grapheme.lean b/Leangrep/Bstr/Unicode/Grapheme.lean
+index 7f06202..08f4d3c 100644
+--- a/Leangrep/Bstr/Unicode/Grapheme.lean
++++ b/Leangrep/Bstr/Unicode/Grapheme.lean
+@@ -45,13 +45,26 @@ def decodeGrapheme (bs : ByteArray) (start : Nat := 0) : Nat :=
+     | .ok none => (Utf8.decodeLossy bs start).2
+     | .error e => panic! s!"{e}" -- unreachable: anchored search, and the DFA has no quit byte
+ 
++/-- A cluster is found only before the end: what makes `graphemeIndices` end. -/
++private theorem lt_size_of_decodeGrapheme_ne_zero {bs : ByteArray} {i : Nat}
++    (h : decodeGrapheme bs i ≠ 0) : i < bs.size := by
++  unfold decodeGrapheme at h
++  split at h
++  · contradiction
++  · omega
++
+ /-- `grapheme_indices`: the start and end offset of every grapheme cluster of `bs`, in
+ order. -/
+-partial def graphemeIndices (bs : ByteArray) : Array (Nat × Nat) :=
++def graphemeIndices (bs : ByteArray) : Array (Nat × Nat) :=
+   go 0 #[]
+ where
+   go (i : Nat) (out : Array (Nat × Nat)) : Array (Nat × Nat) :=
+     let size := decodeGrapheme bs i
+-    if size == 0 then out else go (i + size) (out.push (i, i + size))
++    if _h : size == 0 then out else go (i + size) (out.push (i, i + size))
++  termination_by bs.size - i
++  decreasing_by
++    have hne : decodeGrapheme bs i ≠ 0 := by simpa [size] using _h
++    have := lt_size_of_decodeGrapheme_ne_zero hne
++    omega
+ 
+ end Leangrep.Bstr.Unicode.Grapheme
+diff --git a/Leangrep/Ignore/Dir.lean b/Leangrep/Ignore/Dir.lean
+index a0ee702..cb40649 100644
+--- a/Leangrep/Ignore/Dir.lean
++++ b/Leangrep/Ignore/Dir.lean
+@@ -183,11 +183,13 @@ def parent (self : Ignore) : Option Ignore :=
+   self.inner.parent.map ({ inner := ·, absoluteBase := self.absoluteBase })
+ 
+ /-- `parents`: this matcher and all its parents, innermost first. -/
+-partial def parents (self : Ignore) : List IgnoreInner :=
++def parents (self : Ignore) : List IgnoreInner :=
+   go self.inner
+ where
+   go (ig : IgnoreInner) : List IgnoreInner :=
+-    ig :: (match ig.parent with | some p => go p | none => [])
++    ig :: (match _h : ig.parent with | some p => go p | none => [])
++  termination_by ig
++  decreasing_by cases ig; simp_all; omega
+ 
+ /-- `add_child_path` (`add_child_path_with_found_ignore_files` with no entry list): the inner
+ matcher for the child directory `dir`. -/
+diff --git a/Leangrep/Ignore/Gitignore.lean b/Leangrep/Ignore/Gitignore.lean
+index 0f9b574..1548e59 100644
+--- a/Leangrep/Ignore/Gitignore.lean
++++ b/Leangrep/Ignore/Gitignore.lean
+@@ -91,7 +91,7 @@ def stripUnderRoot (self : Gitignore) (path : String) : Except String String :=
+ 
+ /-- `matched_path_or_any_parents`: the path, or else the nearest parent directory (up to the
+ root) that matches. Panics if the path is not under the root, as Rust does. -/
+-partial def matchedPathOrAnyParents (self : Gitignore) (path : String) (isDir : Bool) :
++def matchedPathOrAnyParents (self : Gitignore) (path : String) (isDir : Bool) :
+     Match Gitignore.Glob :=
+   if self.isEmpty then .none
+   else match self.stripUnderRoot path with
+@@ -101,8 +101,10 @@ partial def matchedPathOrAnyParents (self : Gitignore) (path : String) (isDir :
+         match Pathutil.parent p with
+         | none => .none
+         | some parent => match self.matchedStripped parent true with
+-          | .none => up parent
++          -- A parent is shorter than its path: the guard always holds.
++          | .none => if parent.utf8ByteSize < p.utf8ByteSize then up parent else .none
+           | m => m
++        termination_by p.utf8ByteSize
+       match self.matchedStripped path isDir with
+       | .none => up path
+       | m => m
+diff --git a/Leangrep/Matcher/Interpolate.lean b/Leangrep/Matcher/Interpolate.lean
+index 037943b..2268757 100644
+--- a/Leangrep/Matcher/Interpolate.lean
++++ b/Leangrep/Matcher/Interpolate.lean
+@@ -60,28 +60,33 @@ def findCapRef (replacement : ByteArray) : Option CaptureRef := Id.run do
+ /-- Append `replacement` to `dst` with every capture reference replaced: `append i dst` writes
+ group `i` (nothing if it did not match), `nameToIndex` resolves names. `$$` is a literal `$`;
+ a `$` that starts no valid reference is copied. -/
+-partial def interpolate (replacement : ByteArray) (append : Nat → ByteArray → ByteArray)
++def interpolate (replacement : ByteArray) (append : Nat → ByteArray → ByteArray)
+     (nameToIndex : String → Option Nat) (dst : ByteArray) : ByteArray :=
+   go replacement dst
+ where
+   go (replacement dst : ByteArray) : ByteArray :=
+     if replacement.isEmpty then dst else
++    -- Each call below is on what follows the `$` that `memchr` found (at least one byte
++    -- further; `findCapRef`'s end is at least 2), so `next` always takes `go`.
++    let next (rest dst : ByteArray) : ByteArray :=
++      if rest.size < replacement.size then go rest dst else dst
+     match Memchr.memchr '$'.toUInt8 replacement with
+     | none => dst ++ replacement
+     | some i =>
+       let dst := dst ++ replacement.extract 0 i
+       let replacement := replacement.extract i replacement.size
+       if replacement[1]? == some '$'.toUInt8 then
+-        go (replacement.extract 2 replacement.size) (dst.push '$'.toUInt8)
++        next (replacement.extract 2 replacement.size) (dst.push '$'.toUInt8)
+       else match findCapRef replacement with
+-        | none => go (replacement.extract 1 replacement.size) (dst.push '$'.toUInt8)
++        | none => next (replacement.extract 1 replacement.size) (dst.push '$'.toUInt8)
+         | some capRef =>
+           let rest := replacement.extract capRef.end replacement.size
+           match capRef.cap with
+-          | .number i => go rest (append i dst)
++          | .number i => next rest (append i dst)
+           | .named name =>
+             match nameToIndex name with
+-            | some i => go rest (append i dst)
+-            | none => go rest dst
++            | some i => next rest (append i dst)
++            | none => next rest dst
++  termination_by replacement.size
+ 
+ end Leangrep.Matcher.Interpolate
+diff --git a/Leangrep/Searcher/LineBuffer.lean b/Leangrep/Searcher/LineBuffer.lean
+index a7059b0..c1dc6aa 100644
+--- a/Leangrep/Searcher/LineBuffer.lean
++++ b/Leangrep/Searcher/LineBuffer.lean
+@@ -71,16 +71,22 @@ def LineBuffer.Config.build (config : LineBuffer.Config) : LineBuffer :=
+ 
+ /-- `replace_bytes`'s loop from a found `src` at `i`: replace it and the run of `src` after it
+ byte by byte, then look for the next one with `memchr`. -/
+-private partial def replaceBytesFrom (bytes : ByteArray) (src replacement : UInt8) (i stop : Nat) :
++private def replaceBytesFrom (bytes : ByteArray) (src replacement : UInt8) (i stop : Nat) :
+     ByteArray :=
+   let bytes := bytes.set! i replacement
+   let rec run (bytes : ByteArray) (pos : Nat) : ByteArray × Nat :=
+     if pos < stop && bytes[pos]! == src then run (bytes.set! pos replacement) (pos + 1)
+     else (bytes, pos)
++  termination_by stop - pos
++  decreasing_by grind
+   let (bytes, pos) := run bytes (i + 1)
+   match memchr src bytes pos stop with
+-  | some i => replaceBytesFrom bytes src replacement i stop
++  | some j =>
++    -- `memchr` answers in `[pos, stop)` and `pos > i`: the guard always holds.
++    if i < j && j < stop then replaceBytesFrom bytes src replacement j stop else bytes
+   | none => bytes
++termination_by stop - i
++decreasing_by grind
+ 
+ /-- Replace every `src` in `bytes[start:stop]` with `replacement`. Returns the new bytes and
+ the position of the first replacement relative to `start`, or `none` if there was none (and
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+index 4061391..71afd06 100644
+--- a/LeangrepProofs/Totality.lean
++++ b/LeangrepProofs/Totality.lean
+@@ -66,3 +66,9 @@ example := @RegexAutomata.Nfa.Thompson.Compiler.cBounded.eq_def
+ example := @RegexAutomata.Nfa.Thompson.Compiler.cAtLeast.eq_def
+ example := @RegexAutomata.Nfa.Thompson.Compiler.cZeroOrOne.eq_def
+ example := @RegexAutomata.Nfa.Thompson.Compiler.cExactly.eq_def
++
++-- P19.7
++example := @Ignore.Ignore.parents.go.eq_def
++example := @Bstr.Unicode.Grapheme.graphemeIndices.go.eq_def
++example := @Ignore.Gitignore.matchedPathOrAnyParents.up.eq_def
++example := @Matcher.Interpolate.interpolate.go.eq_def
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+index f474c35..056677c 100644
+--- a/scripts/partial-allowed.txt
++++ b/scripts/partial-allowed.txt
+@@ -2,18 +2,14 @@
+ # `scripts/lint.sh` fails on a `partial def` that is not listed here and on a line here that names
+ # none (PLAN.md Phase 19, DECISIONS.md A-41). A Phase 19 task deletes the lines of the definitions it
+ # makes total; at the end of the phase only five remain. Adding a line needs a proposal.
+-Leangrep/Bstr/Unicode/Grapheme.lean graphemeIndices
+ Leangrep/Cli/Pattern.lean patternsFromRead
+ Leangrep/Core/Flags/Parse.lean parse
+ Leangrep/Core/Main.lean next
+ Leangrep/Globset/Glob.lean parse
+ Leangrep/Globset/Glob.lean tokensToRegex
+-Leangrep/Ignore/Dir.lean parents
+-Leangrep/Ignore/Gitignore.lean matchedPathOrAnyParents
+ Leangrep/Ignore/IO/Walk.lean next
+ Leangrep/Lexopt.lean ValuesIter.collect
+ Leangrep/Lexopt.lean next
+-Leangrep/Matcher/Interpolate.lean interpolate
+ Leangrep/Memchr.lean Suffix.forwardGo
+ Leangrep/Memchr.lean Suffix.reverseGo
+ Leangrep/Memchr.lean findLarge
+@@ -39,5 +35,4 @@ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean searchLoop
+ Leangrep/RegexAutomata/Util/Iter.lean collect
+ Leangrep/RegexSyntax/Hir.lean alternation
+ Leangrep/RegexSyntax/Hir.lean liftCommonPrefix
+-Leangrep/Searcher/LineBuffer.lean replaceBytesFrom
+ Leangrep/Walkdir.lean next
+```
+
+**Done when:** the list has `34` lines; no `partial def` in the five files; the four commands
+give the recorded counts, and `lint: ok`; the timing reading as P19.4.
+
+### P19.8 `[ ]` Arguments and globs: lexopt, the flag parser, glob translation and parsing
+
+**Files:** `Leangrep/Lexopt.lean`, `Leangrep/Core/Flags/Parse.lean`, `Leangrep/Globset/Glob.lean`.
+
+**Made total (5):** `Lexopt.Parser.next` (with its `fromSource`), `Lexopt.ValuesIter.collect`
+(its `go`), `Core.Flags.Parser.parse` (its `go`), `Globset.Tokens.tokensToRegex`,
+`Globset.Parser.parse`.
+
+**What the patch does.**
+- `Lexopt.Parser.next` and `fromSource` call each other: `next` hands its state to `fromSource`
+  without consuming, `fromSource` consumes one argument before it calls `next`. Measure
+  `(p.source.length, 1)` for `next`, `(p.source.length, 0)` for `fromSource` (with
+  `match h : p.source with` there for the length fact).
+- `ValuesIter.collect.go`: each value `ValuesIter.next` gives uses up an argument or the first
+  value. `private def ValuesIter.weight` (the arguments left, plus one while the first value is
+  not taken) and `private theorem ValuesIter.next_weight_lt` (with two helper lemmas) prove the
+  weight falls; `termination_by it.weight p`.
+- `Core.Flags.Parser.parse.go`: **fuel**, with a `ponytail:` comment. A weight on lexopt's state
+  that falls with every `next` that gives an argument exists, but its proof goes through
+  `String` lemmas, so `go` takes `fuel`, `rawargs.foldl (fun n a => n + a.length + 1) 1`: each
+  round takes at least one character, or the `--`, or the end. Out of fuel it throws "invalid CLI
+  arguments: too many rounds", **never reached** (probed).
+- `Globset.Tokens.tokensToRegex`: `termination_by sizeOf tokens`; `match _h : tok with` gives the
+  fact that the alternation's patterns are inside the token, and the `decreasing_by` chains two
+  `Array.sizeOf_lt_of_mem`.
+- `Globset.Parser.parse` is a recursion with no argument (the position is in the parser's
+  state), so no measure can be written. It becomes the loop it is in Rust (`while let Some(c) =
+  p.bump()`): a `repeat` whose body is the old one, and `return` at the end. A `repeat` is not
+  `partial`, and it unfolds with `Lean.Loop.forIn_eq_of_monadTail` (Phase 13's proof patterns,
+  as corrected in session 257). Its termination is not proved (Q-43).
+
+**Steps.** As P19.3, with `P19.8`; timing with `.lake/p19/P19.8` (the `repeat` runs once for each
+character of every glob, `.gitignore` files included, which the `tree_*` cases read).
+
+The patch:
+
+```diff P19.8
+diff --git a/Leangrep/Core/Flags/Parse.lean b/Leangrep/Core/Flags/Parse.lean
+index c87b3a6..c4be515 100644
+--- a/Leangrep/Core/Flags/Parse.lean
++++ b/Leangrep/Core/Flags/Parse.lean
+@@ -23,6 +23,9 @@ Deliberate differences from the Rust:
+   compared on them in `Nat` (see `similarEnough`).
+ - `set_log_levels` sets the level of `Core/Logger.lean`, the port's `log::set_max_level`. The
+   `log::debug!` lines are `Logger.debug` calls with Rust's target, file and line.
++- `Parser.parse`'s loop takes fuel, one more than the arguments' characters and arguments
++  (PLAN.md P19.8): each round uses up at least one, so it never runs out; it only makes the
++  recursion total.
+ -/
+ namespace Leangrep.Core.Flags
+ 
+@@ -160,25 +163,30 @@ def findLong (self : Parser) (name : String) : FlagLookup :=
+   | none => .unrecognizedLong name
+ 
+ /-- `Parser::parse`: lex the arguments and apply each flag's `update` in order. -/
+-partial def parse (self : Parser) (rawargs : List String) (args : LowArgs) :
++def parse (self : Parser) (rawargs : List String) (args : LowArgs) :
+     Except String LowArgs :=
+-  go (Lexopt.Parser.fromArgs rawargs) args
++  -- ponytail: fuel in place of a measure on the lexer's state. Each round takes at least one
++  -- character, or the `--` or the end, of `rawargs` (Lexopt's `next` and `value` only move
++  -- forward), so this many rounds always suffice; the upgrade is a weight on
++  -- `Lexopt.Parser` proved to fall with each `next` that gives an argument.
++  go (rawargs.foldl (fun n a => n + a.length + 1) 1) (Lexopt.Parser.fromArgs rawargs) args
+ where
+-  go (p : Lexopt.Parser) (args : LowArgs) : Except String LowArgs := do
++  go (fuel : Nat) (p : Lexopt.Parser) (args : LowArgs) : Except String LowArgs := do
++    let fuel + 1 := fuel | throw "invalid CLI arguments: too many rounds" -- never: see `parse`
+     let (next, p) := p.next
+     let arg ← match next with
+       | .ok a => pure a
+       | .error e => throw s!"invalid CLI arguments: {e}"
+     let some arg := arg | return args
+     let lookup ← match arg with
+-      | .value value => return ← go p { args with positional := args.positional.push value }
++      | .value value => return ← go fuel p { args with positional := args.positional.push value }
+       -- Special case -h/--help and -V/--version: what they print depends on which name
+       -- was given.
+-      | .short 'h' => return ← go p { args with special := some .helpShort }
+-      | .short 'V' => return ← go p { args with special := some .versionShort }
++      | .short 'h' => return ← go fuel p { args with special := some .helpShort }
++      | .short 'V' => return ← go fuel p { args with special := some .versionShort }
+       | .short ch => pure (self.findShort ch)
+-      | .long "help" => return ← go p { args with special := some .helpLong }
+-      | .long "version" => return ← go p { args with special := some .versionLong }
++      | .long "help" => return ← go fuel p { args with special := some .helpLong }
++      | .long "version" => return ← go fuel p { args with special := some .versionLong }
+       | .long name => pure (self.findLong name)
+     let mat ← match lookup with
+       | .match mat => pure mat
+@@ -198,7 +206,7 @@ where
+         | (.error e, _) => throw s!"missing value for flag {mat}: {e}"
+     match mat.flag.update value args with
+     | .ok args =>
+-      go p (if mat.flag.supported then args
++      go fuel p (if mat.flag.supported then args
+             else { args with unsupported := args.unsupported.push mat.toString })
+     | .error e => throw s!"error parsing flag {mat}: {e}"
+ 
+diff --git a/Leangrep/Globset/Glob.lean b/Leangrep/Globset/Glob.lean
+index 55b7c50..df2a224 100644
+--- a/Leangrep/Globset/Glob.lean
++++ b/Leangrep/Globset/Glob.lean
+@@ -79,10 +79,10 @@ def charToEscapedLiteral (c : Char) : String :=
+ namespace Tokens
+ 
+ /-- `tokens_to_regex`: append the regex for `tokens` to `re`. -/
+-partial def tokensToRegex (options : GlobOptions) (tokens : Array Token) (re : String) :
++def tokensToRegex (options : GlobOptions) (tokens : Array Token) (re : String) :
+     String :=
+   tokens.foldl (init := re) fun re tok =>
+-    match tok with
++    match _h : tok with
+     | .literal c => re ++ charToEscapedLiteral c
+     | .any => re ++ (if options.literalSeparator then "[^/]" else ".")
+     | .zeroOrMore => re ++ (if options.literalSeparator then "[^/]*" else ".*")
+@@ -102,6 +102,13 @@ partial def tokensToRegex (options : GlobOptions) (tokens : Array Token) (re : S
+         if !altre.isEmpty || options.emptyAlternates then some altre else none
+       -- An empty set of parts would give the invalid regex `()`.
+       if parts.isEmpty then re else re ++ "(?:" ++ "|".intercalate parts.toList ++ ")"
++termination_by sizeOf tokens
++decreasing_by
++  have h1 := Array.sizeOf_lt_of_mem ‹tok ∈ tokens›
++  have h2 := Array.sizeOf_lt_of_mem ‹pat ∈ patterns›
++  rw [_h] at h1
++  simp at h1
++  omega
+ 
+ /-- `to_regex_with`: a regex with the matching semantics of the glob and options. -/
+ def toRegexWith (tokens : Array Token) (options : GlobOptions) : String :=
+@@ -264,18 +271,21 @@ def parseClass : M Unit := do
+   if inRange then ranges := ranges.push ('-', '-')
+   pushToken (.class negated ranges)
+ 
+-partial def parse : M Unit := do
+-  let some c ← bump | return
+-  match c with
+-  | '?' => pushToken .any
+-  | '*' => parseStar
+-  | '[' => if (← get).foundUnclosedClass then pushToken (.literal '[') else parseClass
+-  | '{' => pushAlternate
+-  | '}' => popAlternate
+-  | ',' => parseComma
+-  | '\\' => parseBackslash
+-  | c => pushToken (.literal c)
+-  parse
++/-- `parse`: Rust's `while let Some(c) = p.bump()` loop, as a `repeat` (it unfolds with
++`Lean.Loop.forIn_eq_of_monadTail`; a recursion could not be measured, since the position is in
++the state). -/
++def parse : M Unit := do
++  repeat
++    let some c ← bump | return
++    match c with
++    | '?' => pushToken .any
++    | '*' => parseStar
++    | '[' => if (← get).foundUnclosedClass then pushToken (.literal '[') else parseClass
++    | '{' => pushAlternate
++    | '}' => popAlternate
++    | ',' => parseComma
++    | '\\' => parseBackslash
++    | c => pushToken (.literal c)
+ 
+ end Parser
+ 
+diff --git a/Leangrep/Lexopt.lean b/Leangrep/Lexopt.lean
+index 875c500..0d863f6 100644
+--- a/Leangrep/Lexopt.lean
++++ b/Leangrep/Lexopt.lean
+@@ -112,7 +112,7 @@ def setLong (p : Parser) (option : String) : Arg × Parser :=
+   (.long (String.ofList (option.toList.drop 2)), { p with lastOption := .long option })
+ 
+ /-- `next`: the next option or positional argument, `none` at the end. -/
+-partial def next (p : Parser) : Except Error (Option Arg) × Parser :=
++def next (p : Parser) : Except Error (Option Arg) × Parser :=
+   match p.state with
+   | .pendingValue value =>
+     -- Last time we got `--long=value`, and `value` hasn't been used.
+@@ -136,9 +136,10 @@ partial def next (p : Parser) : Except Error (Option Arg) × Parser :=
+     | [] => (.ok none, p)
+     | a :: rest => (.ok (some (.value a)), { p with source := rest })
+   | .none => fromSource p
++termination_by (p.source.length, 1)
+ where
+   fromSource (p : Parser) : Except Error (Option Arg) × Parser :=
+-    match p.source with
++    match h : p.source with
+     | [] => (.ok none, p)
+     | arg :: rest =>
+       let p := { p with source := rest }
+@@ -156,6 +157,8 @@ where
+       else if arg.length > 1 && arg.startsWith "-" then
+         next { p with state := .shorts arg.toList.toArray 1 }
+       else (.ok (some (.value arg)), p)
++  termination_by (p.source.length, 0)
++  decreasing_by all_goals (simp only [h, List.length_cons]; apply Prod.Lex.left; omega)
+ 
+ /-- `value`: the option's value, attached or the next argument, whatever it looks like. -/
+ def value (p : Parser) : Except Error String × Parser :=
+@@ -215,14 +218,77 @@ def ValuesIter.next (it : ValuesIter) (p : Parser) : Option String × ValuesIter
+       let (v, p) := p.nextIfNormal
+       (v, { it with tookFirst := true }, p)
+ 
++/-- What `ValuesIter.next` uses up: the arguments left, and the first value while it is not
++taken. Each value it gives makes this smaller (`ValuesIter.next_weight_lt`), which is why
++`collect` ends. -/
++private def ValuesIter.weight (it : ValuesIter) (p : Parser) : Nat :=
++  p.source.length + (if it.tookFirst then 0 else 1)
++
++private theorem Parser.nextIfNormal_some {p p' : Parser} {v : String}
++    (h : p.nextIfNormal = (some v, p')) : p'.source.length < p.source.length := by
++  unfold Parser.nextIfNormal at h
++  split at h
++  · rename_i w rest hs
++    split at h
++    · simp only [Prod.mk.injEq] at h; obtain ⟨_, rfl⟩ := h; simp [hs]
++    · simp at h
++  · simp at h
++
++private theorem Parser.rawOptionalValue_source (p : Parser) :
++    (p.rawOptionalValue).2.source = p.source := by
++  unfold Parser.rawOptionalValue
++  split
++  · rfl
++  · split <;> rfl
++  · rfl
++  · rfl
++
++private theorem ValuesIter.next_weight_lt {it it' : ValuesIter} {p p' : Parser} {v : String}
++    (h : it.next p = (some v, it', p')) : it'.weight p' < it.weight p := by
++  unfold ValuesIter.next at h
++  unfold ValuesIter.weight
++  split at h
++  · simp at h
++  · split at h
++    · rename_i htook
++      generalize hn : p.nextIfNormal = r at h
++      obtain ⟨w, q⟩ := r
++      simp only [Prod.mk.injEq] at h
++      obtain ⟨rfl, rfl, rfl⟩ := h
++      have := Parser.nextIfNormal_some hn
++      simp [htook]; omega
++    · rename_i htook
++      have hs := Parser.rawOptionalValue_source p
++      generalize hr : p.rawOptionalValue = r at h hs
++      obtain ⟨o, q⟩ := r
++      cases o with
++      | some vh =>
++        obtain ⟨w, e⟩ := vh
++        simp only [Prod.mk.injEq] at h
++        obtain ⟨-, rfl, rfl⟩ := h
++        simp only at hs
++        simp [htook, hs]
++      | none =>
++        simp only at h
++        generalize hn : q.nextIfNormal = r at h
++        obtain ⟨w, q'⟩ := r
++        simp only [Prod.mk.injEq] at h
++        obtain ⟨rfl, rfl, rfl⟩ := h
++        have := Parser.nextIfNormal_some hn
++        simp only at hs
++        rw [hs] at this
++        simp [htook]; omega
++
+ /-- Every remaining value (`iter.by_ref().collect()`). -/
+-partial def ValuesIter.collect (it : ValuesIter) (p : Parser) :
++def ValuesIter.collect (it : ValuesIter) (p : Parser) :
+     Array String × ValuesIter × Parser :=
+   go it p #[]
+ where
+   go (it : ValuesIter) (p : Parser) (acc : Array String) : Array String × ValuesIter × Parser :=
+-    match it.next p with
+-    | (some v, it, p) => go it p (acc.push v)
+-    | (none, it, p) => (acc, it, p)
++    match _h : it.next p with
++    | (some v, it', p') => go it' p' (acc.push v)
++    | (none, it', p') => (acc, it', p')
++  termination_by it.weight p
++  decreasing_by exact ValuesIter.next_weight_lt _h
+ 
+ end Leangrep.Lexopt
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+index 71afd06..bb24a6c 100644
+--- a/LeangrepProofs/Totality.lean
++++ b/LeangrepProofs/Totality.lean
+@@ -72,3 +72,11 @@ example := @Ignore.Ignore.parents.go.eq_def
+ example := @Bstr.Unicode.Grapheme.graphemeIndices.go.eq_def
+ example := @Ignore.Gitignore.matchedPathOrAnyParents.up.eq_def
+ example := @Matcher.Interpolate.interpolate.go.eq_def
++
++-- P19.8
++example := @Lexopt.Parser.next.eq_def
++example := @Lexopt.Parser.next.fromSource.eq_def
++example := @Lexopt.ValuesIter.collect.go.eq_def
++example := @Core.Flags.Parser.parse.go.eq_def
++example := @Globset.Tokens.tokensToRegex.eq_def
++example := @Globset.Parser.parse.eq_def
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+index 056677c..a28976e 100644
+--- a/scripts/partial-allowed.txt
++++ b/scripts/partial-allowed.txt
+@@ -3,13 +3,8 @@
+ # none (PLAN.md Phase 19, DECISIONS.md A-41). A Phase 19 task deletes the lines of the definitions it
+ # makes total; at the end of the phase only five remain. Adding a line needs a proposal.
+ Leangrep/Cli/Pattern.lean patternsFromRead
+-Leangrep/Core/Flags/Parse.lean parse
+ Leangrep/Core/Main.lean next
+-Leangrep/Globset/Glob.lean parse
+-Leangrep/Globset/Glob.lean tokensToRegex
+ Leangrep/Ignore/IO/Walk.lean next
+-Leangrep/Lexopt.lean ValuesIter.collect
+-Leangrep/Lexopt.lean next
+ Leangrep/Memchr.lean Suffix.forwardGo
+ Leangrep/Memchr.lean Suffix.reverseGo
+ Leangrep/Memchr.lean findLarge
+```
+
+**Done when:** the list has `29` lines; no `partial def` in the three files; the four commands
+give the recorded counts, and `lint: ok`; the timing reading as P19.4.
+
+### P19.9 `[ ]` memchr's Two-Way search
+
+**Files:** `Leangrep/Memchr.lean`.
+
+**Made total (8):** `Suffix.forwardGo`, `Suffix.reverseGo`, `matchRight`, `matchLeftRev`,
+`findSmall` (with its `left`), `findLarge`, `rfindSmall` (with its `right`), `rfindLarge`. All
+are `private`; the unfold module names `TwoWay.find` and `TwoWay.rfind`, their callers.
+
+**What the patch does.**
+- `Suffix.forwardGo`: `termination_by (needle.size - candidateStart, needle.size - offset)`,
+  `reverseGo`: `(candidateStart, candidateStart - offset)`; `decreasing_by all_goals grind`. (The
+  shift by `period` is taken only when `offset + 1 == period`, so `period ≥ 1` there.)
+- `matchRight` and `matchLeftRev`: `termination_by needle.size - i` and `i`, `grind`.
+- The four search loops shift a window forward (or backward) by `n`, by `i − criticalPos + 1`
+  after a partial match, or by the period or the shift. Their termination needs four facts the
+  loops do not carry: the needle is not empty, the period or shift is positive, the prefilter's
+  candidate is not before `pos`, and `matchRight` returns at least where it starts.
+  - The first two become `Prop` arguments, `(hn : 0 < needle.size)` and `(hp : 0 < period)` or
+    `(hs : 0 < shift)`, which cost nothing at run time. `TwoWay.find` and `TwoWay.rfind` check
+    them once: `if hn : needle.size = 0 then some start else` (as before), then
+    `if hp : 0 < period then findSmall … (by omega) hp else none`. **The `else none` is never
+    taken**: `Shift.forward` and `Shift.reverse` give a period from `Suffix`, which is at least 1,
+    or `max criticalPos (needle.size - criticalPos)`, which is positive for a non-empty needle
+    (probed).
+  - The prefilter's part of a round moves to two `private @[inline]` helpers, `smallStep` and
+    `largeStep` (the same code, lifted out of the loops so a lemma can name it), with
+    `smallStep_ge` and `largeStep_ge`, from `Prefilter.find_ge` (the prefilter answers at or
+    after `pos`, by induction on `Prefilter.find.go`) and `matchRight_ge`.
+  - `termination_by stop + 1 - pos` forward (`decreasing_by all_goals have := smallStep_ge
+    _hstep; grind [matchRight_ge]`), `termination_by pos` backward (`omega`).
+- `findSmall`'s `left` and `rfindSmall`'s `right` take `termination_by j` and `shift - j`.
+
+**Steps.** As P19.3, with `P19.9`; timing with `.lake/p19/P19.9` (memmem searches every literal of
+two bytes or more).
+
+The patch:
+
+```diff P19.9
+diff --git a/Leangrep/Memchr.lean b/Leangrep/Memchr.lean
+index 31bdbb5..f7c896f 100644
+--- a/Leangrep/Memchr.lean
++++ b/Leangrep/Memchr.lean
+@@ -31,6 +31,11 @@ Deliberate differences from Rust:
+ - No iterators, no `Finder` builder or `PrefilterConfig` (the default, `Auto`, is the only one).
+ - `memmem.findNaive` and `memmem.rfindNaive` are the searches of P1.1, kept as the oracles of
+   suite `memchr`.
++- The Two-Way loops (`findSmall`, `findLarge`, `rfindSmall`, `rfindLarge`) take proofs that the
++  needle is not empty and that the period or shift is positive, which `TwoWay.find` and
++  `TwoWay.rfind` check once (`none` otherwise, never taken), and the prefilter's part of a
++  forward round is a helper of its own (`smallStep`, `largeStep`): both serve the loops'
++  termination proofs (PLAN.md P19.9).
+ -/
+ namespace Leangrep.Memchr
+ 
+@@ -205,7 +210,7 @@ structure Suffix where
+   period : Nat
+   deriving Repr, BEq
+ 
+-private partial def Suffix.forwardGo (needle : ByteArray) (kind : SuffixKind) (suffix : Suffix)
++private def Suffix.forwardGo (needle : ByteArray) (kind : SuffixKind) (suffix : Suffix)
+     (candidateStart offset : Nat) : Suffix :=
+   if candidateStart + offset < needle.size then
+     let current := needle[suffix.pos + offset]!
+@@ -220,12 +225,14 @@ private partial def Suffix.forwardGo (needle : ByteArray) (kind : SuffixKind) (s
+         forwardGo needle kind suffix (candidateStart + suffix.period) 0
+       else forwardGo needle kind suffix candidateStart (offset + 1)
+   else suffix
++termination_by (needle.size - candidateStart, needle.size - offset)
++decreasing_by all_goals grind
+ 
+ /-- `Suffix::forward`. -/
+ def Suffix.forward (needle : ByteArray) (kind : SuffixKind) : Suffix :=
+   Suffix.forwardGo needle kind ⟨0, 1⟩ 1 0
+ 
+-private partial def Suffix.reverseGo (needle : ByteArray) (kind : SuffixKind) (suffix : Suffix)
++private def Suffix.reverseGo (needle : ByteArray) (kind : SuffixKind) (suffix : Suffix)
+     (candidateStart offset : Nat) : Suffix :=
+   if offset < candidateStart then
+     let current := needle[suffix.pos - offset - 1]!
+@@ -240,6 +247,8 @@ private partial def Suffix.reverseGo (needle : ByteArray) (kind : SuffixKind) (s
+         reverseGo needle kind suffix (candidateStart - suffix.period) 0
+       else reverseGo needle kind suffix candidateStart (offset + 1)
+   else suffix
++termination_by (candidateStart, candidateStart - offset)
++decreasing_by all_goals grind
+ 
+ /-- `Suffix::reverse`. -/
+ def Suffix.reverse (needle : ByteArray) (kind : SuffixKind) : Suffix :=
+@@ -378,6 +387,29 @@ end PrefilterState
+   let r := pre.find hay pos stop
+   (r, ps.update ((r.map (· - pos)).getD (stop - pos)))
+ 
++/-- `Prefilter.find` answers at or after `pos`: the termination of `findSmall` and `findLarge`. -/
++private theorem Prefilter.find_ge (pf : Prefilter) (hay : ByteArray) (pos stop c : Nat)
++    (h : pf.find hay pos stop = some c) : pos ≤ c := by
++  have key : ∀ (n i : Nat), stop - i = n → Prefilter.find.go pf hay pos stop i = some c →
++      pos ≤ c := by
++    intro n
++    induction n using Nat.strongRecOn with
++    | ind n ih =>
++      intro i hn hgo
++      rw [Prefilter.find.go] at hgo
++      split at hgo
++      · split at hgo
++        · simp at hgo
++        · dsimp only at hgo
++          split at hgo
++          · exact ih _ (by omega) _ rfl hgo
++          · split at hgo
++            · simp only [Option.some.injEq] at hgo; omega
++            · exact ih _ (by omega) _ rfl hgo
++      · simp at hgo
++  unfold Prefilter.find at h
++  exact key _ pos rfl h
++
+ /-! ### Two-Way searches -/
+ 
+ namespace TwoWay
+@@ -403,123 +435,207 @@ def reverse (needle : ByteArray) : TwoWay :=
+     shift := Shift.reverse needle periodLowerBound criticalPos }
+ 
+ /-- `needle[i..]` against `hay[pos + i..]`: the first `i` that differs, or the needle's size. -/
+-private partial def matchRight (hay needle : ByteArray) (pos i : Nat) : Nat :=
++private def matchRight (hay needle : ByteArray) (pos i : Nat) : Nat :=
+   if i < needle.size && needle[i]! == hay[pos + i]! then matchRight hay needle pos (i + 1) else i
+-
+-/-- `find_small_imp` on `[pos, stop)`; `needle` has at least one byte. -/
+-private partial def findSmall (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray)
+-    (stop period : Nat) (pos shift : Nat) (ps : PrefilterState) : Option Nat :=
++termination_by needle.size - i
++decreasing_by grind
++
++private theorem matchRight_ge (hay needle : ByteArray) (pos i : Nat) :
++    i ≤ matchRight hay needle pos i := by
++  rw [matchRight]
++  split
++  · have := matchRight_ge hay needle pos (i + 1); omega
++  · exact Nat.le_refl _
++termination_by needle.size - i
++decreasing_by grind
++
++/-- The prefilter's part of a round of `findSmall`: the window to try, the shift and the first
++`i` to compare, or `none` when the prefilter finds no candidate. Lean only: the loop's
++termination names it (`smallStep_ge`). -/
++@[inline] private def smallStep (self : TwoWay) (pre : Option Prefilter) (hay : ByteArray)
++    (stop pos shift : Nat) (ps : PrefilterState) : Option (Nat × Nat × Nat × PrefilterState) :=
++  -- The prefilter, while it pays.
++  let (eff, ps) := if pre.isSome then ps.isEffective else (false, ps)
++  match pre, eff with
++  | some p, true =>
++    match preFind p ps hay pos stop with
++    | (none, _) => none
++    | (some pos, ps) => some (pos, 0, self.criticalPos, ps)
++  | _, _ => some (pos, shift, max self.criticalPos shift, ps)
++
++private theorem smallStep_ge {self : TwoWay} {pre : Option Prefilter} {hay : ByteArray}
++    {stop pos shift pos' shift' i : Nat} {ps ps' : PrefilterState}
++    (h : smallStep self pre hay stop pos shift ps = some (pos', shift', i, ps')) :
++    pos ≤ pos' ∧ self.criticalPos ≤ i := by
++  unfold smallStep preFind at h
++  repeat' split at h
++  all_goals simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h
++  all_goals
++    obtain ⟨rfl, -, rfl, -⟩ := h
++    first
++      | exact ⟨Nat.le_refl _, Nat.le_max_left _ _⟩
++      | rename_i hfind
++        simp only [Prod.mk.injEq] at hfind
++        exact ⟨Prefilter.find_ge _ _ _ _ _ hfind.1, Nat.le_refl _⟩
++
++/-- The prefilter's part of a round of `findLarge`, as `smallStep`. -/
++@[inline] private def largeStep (pre : Option Prefilter) (hay : ByteArray) (stop pos : Nat)
++    (ps : PrefilterState) : Option (Nat × PrefilterState) :=
++  let (eff, ps) := if pre.isSome then ps.isEffective else (false, ps)
++  match pre, eff with
++  | some p, true =>
++    match preFind p ps hay pos stop with
++    | (none, _) => none
++    | (some pos, ps) => some (pos, ps)
++  | _, _ => some (pos, ps)
++
++private theorem largeStep_ge {pre : Option Prefilter} {hay : ByteArray} {stop pos pos' : Nat}
++    {ps ps' : PrefilterState} (h : largeStep pre hay stop pos ps = some (pos', ps')) :
++    pos ≤ pos' := by
++  unfold largeStep preFind at h
++  repeat' split at h
++  all_goals simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h
++  all_goals
++    obtain ⟨rfl, -⟩ := h
++    first
++      | exact Nat.le_refl _
++      | rename_i hfind
++        simp only [Prod.mk.injEq] at hfind
++        exact Prefilter.find_ge _ _ _ _ _ hfind.1
++
++/-- `find_small_imp` on `[pos, stop)`; `needle` has at least one byte (`hn`) and the period is
++positive (`hp`). -/
++private def findSmall (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray)
++    (stop period : Nat) (pos shift : Nat) (ps : PrefilterState) (hn : 0 < needle.size)
++    (hp : 0 < period) : Option Nat :=
+   let n := needle.size
+   if pos + n ≤ stop then
+-    -- The prefilter, while it pays.
+-    let (eff, ps) := if pre.isSome then ps.isEffective else (false, ps)
+-    let step : Option (Nat × Nat × Nat × PrefilterState) :=
+-      match pre, eff with
+-      | some p, true =>
+-        match preFind p ps hay pos stop with
+-        | (none, _) => none
+-        | (some pos, ps) => some (pos, 0, self.criticalPos, ps)
+-      | _, _ => some (pos, shift, max self.criticalPos shift, ps)
+-    match step with
++    match _hstep : smallStep self pre hay stop pos shift ps with
+     | none => none
+     | some (pos, shift, i, ps) =>
+       if pos + n > stop then none
+       else if !self.byteset.contains hay[pos + n - 1]! then
+-        findSmall self pre hay needle stop period (pos + n) 0 ps
++        findSmall self pre hay needle stop period (pos + n) 0 ps hn hp
+       else
+         let i := matchRight hay needle pos i
+         if i < n then
+-          findSmall self pre hay needle stop period (pos + i - self.criticalPos + 1) 0 ps
++          findSmall self pre hay needle stop period (pos + i - self.criticalPos + 1) 0 ps hn hp
+         else
+           let rec left (j : Nat) : Nat :=
+             if j > shift && needle[j]! == hay[pos + j]! then left (j - 1) else j
++          termination_by j
++          decreasing_by grind
+           let j := left self.criticalPos
+           if j ≤ shift && needle[shift]! == hay[pos + shift]! then some pos
+-          else findSmall self pre hay needle stop period (pos + period) (n - period) ps
++          else findSmall self pre hay needle stop period (pos + period) (n - period) ps hn hp
+   else none
+-
+-/-- `find_large_imp` on `[pos, stop)`; `needle` has at least one byte. -/
+-private partial def findLarge (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray)
+-    (stop shift : Nat) (pos : Nat) (ps : PrefilterState) : Option Nat :=
++termination_by stop + 1 - pos
++decreasing_by
++  all_goals
++    have := smallStep_ge _hstep
++    grind [matchRight_ge]
++
++/-- `find_large_imp` on `[pos, stop)`; `needle` has at least one byte (`hn`) and the shift is
++positive (`hs`). -/
++private def findLarge (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray)
++    (stop shift : Nat) (pos : Nat) (ps : PrefilterState) (hn : 0 < needle.size)
++    (hs : 0 < shift) : Option Nat :=
+   let n := needle.size
+   if pos + n ≤ stop then
+-    let (eff, ps) := if pre.isSome then ps.isEffective else (false, ps)
+-    let step : Option (Nat × PrefilterState) :=
+-      match pre, eff with
+-      | some p, true =>
+-        match preFind p ps hay pos stop with
+-        | (none, _) => none
+-        | (some pos, ps) => some (pos, ps)
+-      | _, _ => some (pos, ps)
+-    match step with
++    match _hstep : largeStep pre hay stop pos ps with
+     | none => none
+     | some (pos, ps) =>
+       if pos + n > stop then none
+       else if !self.byteset.contains hay[pos + n - 1]! then
+-        findLarge self pre hay needle stop shift (pos + n) ps
++        findLarge self pre hay needle stop shift (pos + n) ps hn hs
+       else
+         let i := matchRight hay needle pos self.criticalPos
+-        if i < n then findLarge self pre hay needle stop shift (pos + i - self.criticalPos + 1) ps
++        if i < n then
++          findLarge self pre hay needle stop shift (pos + i - self.criticalPos + 1) ps hn hs
+         else
+           -- `needle[0, criticalPos)` against the haystack, right to left.
+           let rec leftOk : Nat → Bool
+             | 0 => true
+             | j + 1 => needle[j]! == hay[pos + j]! && leftOk j
+           if leftOk self.criticalPos then some pos
+-          else findLarge self pre hay needle stop shift (pos + shift) ps
++          else findLarge self pre hay needle stop shift (pos + shift) ps hn hs
+   else none
++termination_by stop + 1 - pos
++decreasing_by
++  all_goals
++    have := largeStep_ge _hstep
++    grind [matchRight_ge]
+ 
+ /-- `Finder::find_with_prefilter` on `hay[start:stop]` (already clamped). -/
+ def find (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray) (start stop : Nat) :
+     Option Nat :=
+-  if needle.size == 0 then some start else
++  if hn : needle.size = 0 then some start else
++  -- A period or shift is positive (`TwoWay.forward`): the `none` branches are never taken.
+   match self.shift with
+-  | .small period => findSmall self pre hay needle stop period start 0 {}
+-  | .large shift => findLarge self pre hay needle stop shift start {}
++  | .small period =>
++    if hp : 0 < period then findSmall self pre hay needle stop period start 0 {} (by omega) hp
++    else none
++  | .large shift =>
++    if hs : 0 < shift then findLarge self pre hay needle stop shift start {} (by omega) hs
++    else none
+ 
+ /-- `needle[0, i)` against the window ending at `pos`, right to left: the `i` where it stops. -/
+-private partial def matchLeftRev (hay needle : ByteArray) (base i : Nat) : Nat :=
++private def matchLeftRev (hay needle : ByteArray) (base i : Nat) : Nat :=
+   if i > 0 && needle[i - 1]! == hay[base + i - 1]! then matchLeftRev hay needle base (i - 1) else i
++termination_by i
++decreasing_by grind
+ 
+-/-- `rfind_small_imp` on `[start, pos)`: windows are `[pos - n, pos)`. -/
+-private partial def rfindSmall (self : TwoWay) (hay needle : ByteArray) (start period : Nat)
+-    (pos shift : Nat) : Option Nat :=
++/-- `rfind_small_imp` on `[start, pos)`: windows are `[pos - n, pos)`; `hn` and `hp` as for
++`findSmall`. -/
++private def rfindSmall (self : TwoWay) (hay needle : ByteArray) (start period : Nat)
++    (pos shift : Nat) (hn : 0 < needle.size) (hp : 0 < period) : Option Nat :=
+   let n := needle.size
+   if pos ≥ start + n then
+     let base := pos - n
+-    if !self.byteset.contains hay[base]! then rfindSmall self hay needle start period (pos - n) n
++    if !self.byteset.contains hay[base]! then
++      rfindSmall self hay needle start period (pos - n) n hn hp
+     else
+       let i := matchLeftRev hay needle base (min self.criticalPos shift)
+       if i > 0 || needle[0]! != hay[base]! then
+-        rfindSmall self hay needle start period (pos - (self.criticalPos - i + 1)) n
++        rfindSmall self hay needle start period (pos - (self.criticalPos - i + 1)) n hn hp
+       else
+         let rec right (j : Nat) : Nat :=
+           if j < shift && needle[j]! == hay[base + j]! then right (j + 1) else j
++        termination_by shift - j
++        decreasing_by grind
+         if right self.criticalPos ≥ shift then some base
+-        else rfindSmall self hay needle start period (pos - period) period
++        else rfindSmall self hay needle start period (pos - period) period hn hp
+   else none
++termination_by pos
++decreasing_by all_goals omega
+ 
+-/-- `rfind_large_imp` on `[start, pos)`. -/
+-private partial def rfindLarge (self : TwoWay) (hay needle : ByteArray) (start shift : Nat)
+-    (pos : Nat) : Option Nat :=
++/-- `rfind_large_imp` on `[start, pos)`; `hn` and `hs` as for `findLarge`. -/
++private def rfindLarge (self : TwoWay) (hay needle : ByteArray) (start shift : Nat)
++    (pos : Nat) (hn : 0 < needle.size) (hs : 0 < shift) : Option Nat :=
+   let n := needle.size
+   if pos ≥ start + n then
+     let base := pos - n
+-    if !self.byteset.contains hay[base]! then rfindLarge self hay needle start shift (pos - n)
++    if !self.byteset.contains hay[base]! then rfindLarge self hay needle start shift (pos - n) hn hs
+     else
+       let i := matchLeftRev hay needle base self.criticalPos
+       if i > 0 || needle[0]! != hay[base]! then
+-        rfindLarge self hay needle start shift (pos - (self.criticalPos - i + 1))
++        rfindLarge self hay needle start shift (pos - (self.criticalPos - i + 1)) hn hs
+       else if matchRight hay needle base self.criticalPos == n then some base
+-      else rfindLarge self hay needle start shift (pos - shift)
++      else rfindLarge self hay needle start shift (pos - shift) hn hs
+   else none
++termination_by pos
++decreasing_by all_goals omega
+ 
+ /-- `FinderRev::rfind` on `hay[start:stop]` (already clamped). -/
+ def rfind (self : TwoWay) (hay needle : ByteArray) (start stop : Nat) : Option Nat :=
+-  if needle.size == 0 then some stop else
++  if hn : needle.size = 0 then some stop else
++  -- A period or shift is positive (`TwoWay.reverse`): the `none` branches are never taken.
+   match self.shift with
+-  | .small period => rfindSmall self hay needle start period stop needle.size
+-  | .large shift => rfindLarge self hay needle start shift stop
++  | .small period =>
++    if hp : 0 < period then rfindSmall self hay needle start period stop needle.size (by omega) hp
++    else none
++  | .large shift =>
++    if hs : 0 < shift then rfindLarge self hay needle start shift stop (by omega) hs else none
+ 
+ end TwoWay
+ 
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+index bb24a6c..e00737f 100644
+--- a/LeangrepProofs/Totality.lean
++++ b/LeangrepProofs/Totality.lean
+@@ -80,3 +80,7 @@ example := @Lexopt.ValuesIter.collect.go.eq_def
+ example := @Core.Flags.Parser.parse.go.eq_def
+ example := @Globset.Tokens.tokensToRegex.eq_def
+ example := @Globset.Parser.parse.eq_def
++
++-- P19.9
++example := @Memchr.memmem.TwoWay.find.eq_def
++example := @Memchr.memmem.TwoWay.rfind.eq_def
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+index a28976e..7216d41 100644
+--- a/scripts/partial-allowed.txt
++++ b/scripts/partial-allowed.txt
+@@ -5,14 +5,6 @@
+ Leangrep/Cli/Pattern.lean patternsFromRead
+ Leangrep/Core/Main.lean next
+ Leangrep/Ignore/IO/Walk.lean next
+-Leangrep/Memchr.lean Suffix.forwardGo
+-Leangrep/Memchr.lean Suffix.reverseGo
+-Leangrep/Memchr.lean findLarge
+-Leangrep/Memchr.lean findSmall
+-Leangrep/Memchr.lean matchLeftRev
+-Leangrep/Memchr.lean matchRight
+-Leangrep/Memchr.lean rfindLarge
+-Leangrep/Memchr.lean rfindSmall
+ Leangrep/RegexAutomata/Hybrid/Dfa.lean addState
+ Leangrep/RegexAutomata/Hybrid/Dfa.lean clearCache
+ Leangrep/RegexAutomata/Hybrid/Dfa.lean initCache
+```
+
+**Done when:** the list has `21` lines; `grep -n 'partial def' Leangrep/Memchr.lean` prints
+nothing; the four commands give the recorded counts (the suite `contracts` compares
+`Finder.find` with the naive search on 94,648 inputs), and `lint: ok`; the timing reading as
+P19.4.
+
+### P19.10 `[ ]` `Hir.alternation` and its common-prefix lifting
+
+**Files:** `Leangrep/RegexSyntax/Hir.lean`.
+
+**Made total (2):** `Hir.alternation`, `Hir.liftCommonPrefix` (now through `alternationGo` and
+`liftCommonPrefixGo`; the new `Hir.nodeCount` is structural).
+
+**What the patch does.** `alternation` lifts a common prefix of its branches and calls itself on
+the suffixes, which `concat` rebuilds (and may merge literals in), so no sub-term relation holds
+and a measure would need lemmas about `concat`. **Fuel**, with a `ponytail:` comment:
+- `Hir.nodeCount` (structural) counts an HIR's nodes, its properties not counted. Each level of
+  lifting takes at least one node from every branch, and `concat` and the flattening of nested
+  alternations add none, so the branches' total `nodeCount` bounds the levels.
+- `alternationGo fuel subs` and `liftCommonPrefixGo fuel hirs` are the two old bodies with
+  `fuel`, measure `(fuel, 1)` and `(fuel, 0)`; `liftCommonPrefixGo` starts with `let fuel + 1 :=
+  fuel | failure`. Out of fuel it only declines to lift, which leaves an alternation that matches
+  the same; **it is never reached** (probed).
+- `alternation subs := alternationGo (subs.foldl (fun n h => n + h.nodeCount) 1) subs`, and
+  `liftCommonPrefix` likewise: the callers do not change.
+- `match new with | #[] => … | #[x] => … | _ => …` becomes `if new.size == 0 then return fail`,
+  `if new.size == 1 then return new[0]!`: with the array-literal match Lean cannot derive the
+  equation of the mutual block (the build fails).
+
+**Steps.** As P19.3, with `P19.10`; timing with `.lake/p19/P19.10` (`compile_words_10k` and the
+`-F -f` controls build an alternation of thousands of literals, and `nodeCount` walks them once).
+
+The patch:
+
+```diff P19.10
+diff --git a/Leangrep/RegexSyntax/Hir.lean b/Leangrep/RegexSyntax/Hir.lean
+index c45c3ae..4225c26 100644
+--- a/Leangrep/RegexSyntax/Hir.lean
++++ b/Leangrep/RegexSyntax/Hir.lean
+@@ -31,6 +31,10 @@ Deliberate differences from Rust:
+   saturates, and become `none` where Rust's `checked_*` does.
+ - `lift_common_prefix` returns `Option Hir`: on failure the caller still has the branches.
+ - Not ported: the `Drop` impl, `Debug` formats other than `LookSet`'s, `memory_usage`.
++- `alternation` and `liftCommonPrefix` go through `alternationGo` and `liftCommonPrefixGo`, which
++  take fuel, the branches' `nodeCount` (PLAN.md P19.10): the lifting recurs on suffixes that
++  `concat` rebuilds, so it has no measure without lemmas about `concat`. The fuel never runs out;
++  if it did, the prefix would only not be lifted.
+ -/
+ namespace Leangrep.RegexSyntax
+ 
+@@ -766,34 +770,40 @@ def singletonBytes (hirs : Array Hir) : Option (Array UInt8) :=
+     if bytes.size != 1 then failure
+     return bytes[0]!
+ 
++/-- The number of nodes of an HIR, its properties not counted. Lean only: the fuel of
++`alternation` (each level of `liftCommonPrefix` takes at least one node from every branch, and
++`concat` and the flattening of nested alternations add none). -/
++def nodeCount : Hir → Nat
++  | ⟨.repetition ⟨_, _, _, sub⟩, _⟩ | ⟨.capture ⟨_, _, sub⟩, _⟩ => sub.nodeCount + 1
++  | ⟨.concat subs, _⟩ | ⟨.alternation subs, _⟩ => subs.foldl (fun n h => n + h.nodeCount) 1
++  | _ => 1
++
+ mutual
+ 
+-/-- An alternation: nested alternations are flattened; zero members give `fail`, one gives
+-that member; alternations of one-scalar literals, one-byte literals or classes become one
+-class; a common prefix of concatenations is factored out. -/
+-partial def alternation (subs : Array Hir) : Hir := Id.run do
++/-- `alternation` with its fuel (`nodeCount`); `fuel = 0` only stops the lifting of a common
++prefix, which leaves an alternation that matches the same. -/
++def alternationGo (fuel : Nat) (subs : Array Hir) : Hir := Id.run do
+   let mut new : Array Hir := #[]
+   for sub in subs do
+     match sub.kind with
+     | .alternation subs2 => new := new ++ subs2
+     | _ => new := new.push sub
+-  match new with
+-  | #[] => return fail
+-  | #[x] => return x
+-  | _ => pure ()
++  -- Not `match new with | #[] | #[x]`: Lean derives no equation for that match here.
++  if new.size == 0 then return fail
++  if new.size == 1 then return new[0]!
+   if let some singletons := singletonChars new then
+     return «class» (.unicode (.new (singletons.map fun ch => ⟨ch, ch⟩)))
+   if let some singletons := singletonBytes new then
+     return «class» (.bytes (.new (singletons.map fun b => ⟨b, b⟩)))
+   if let some cls := classChars new then return «class» cls
+   if let some cls := classBytes new then return «class» cls
+-  if let some hir := liftCommonPrefix new then return hir
++  if let some hir := liftCommonPrefixGo fuel new then return hir
+   return ⟨.alternation new, Properties.alternation new⟩
++termination_by (fuel, 1)
+ 
+-/-- If every branch is a concatenation and they share a non-empty prefix, the equivalent
+-`prefix(?:suffix1|suffix2|...)`. Rust returns the unchanged branches on failure; here the
+-caller still has them, so failure is `none`. -/
+-partial def liftCommonPrefix (hirs : Array Hir) : Option Hir := do
++/-- `liftCommonPrefix` with its fuel. -/
++def liftCommonPrefixGo (fuel : Nat) (hirs : Array Hir) : Option Hir := do
++  let fuel + 1 := fuel | failure
+   if hirs.size ≤ 1 then failure
+   let .concat first := hirs[0]!.kind | failure
+   if first.isEmpty then failure
+@@ -808,10 +818,25 @@ partial def liftCommonPrefix (hirs : Array Hir) : Option Hir := do
+   let suffixAlts := hirs.map fun h => match h.kind with
+     | .concat xs => concat (xs.extract len xs.size)
+     | _ => panic! "lift_common_prefix: not a concat" -- unreachable: every branch was checked above
+-  return concat ((first.extract 0 len).push (alternation suffixAlts))
++  return concat ((first.extract 0 len).push (alternationGo fuel suffixAlts))
++termination_by (fuel, 0)
+ 
+ end
+ 
++/-- An alternation: nested alternations are flattened; zero members give `fail`, one gives
++that member; alternations of one-scalar literals, one-byte literals or classes become one
++class; a common prefix of concatenations is factored out. -/
++def alternation (subs : Array Hir) : Hir :=
++  -- ponytail: fuel in place of a measure; it cannot run out (see `nodeCount`). The upgrade is
++  -- a proof that `liftCommonPrefix` lowers the branches' total `nodeCount`.
++  alternationGo (subs.foldl (fun n h => n + h.nodeCount) 1) subs
++
++/-- If every branch is a concatenation and they share a non-empty prefix, the equivalent
++`prefix(?:suffix1|suffix2|...)`. Rust returns the unchanged branches on failure; here the
++caller still has them, so failure is `none`. -/
++def liftCommonPrefix (hirs : Array Hir) : Option Hir :=
++  liftCommonPrefixGo (hirs.foldl (fun n h => n + h.nodeCount) 1) hirs
++
+ /-- The class for a flavour of `.`. -/
+ def dot : Dot → Hir
+   | .anyChar => «class» (.unicode (.new #[.new '\x00' (Char.ofNat 0x10FFFF)]))
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+index e00737f..91376d3 100644
+--- a/LeangrepProofs/Totality.lean
++++ b/LeangrepProofs/Totality.lean
+@@ -84,3 +84,8 @@ example := @Globset.Parser.parse.eq_def
+ -- P19.9
+ example := @Memchr.memmem.TwoWay.find.eq_def
+ example := @Memchr.memmem.TwoWay.rfind.eq_def
++
++-- P19.10
++example := @RegexSyntax.Hir.nodeCount.eq_def
++example := @RegexSyntax.Hir.alternationGo.eq_def
++example := @RegexSyntax.Hir.liftCommonPrefixGo.eq_def
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+index 7216d41..c734806 100644
+--- a/scripts/partial-allowed.txt
++++ b/scripts/partial-allowed.txt
+@@ -20,6 +20,4 @@ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosureExplore
+ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean nexts
+ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean searchLoop
+ Leangrep/RegexAutomata/Util/Iter.lean collect
+-Leangrep/RegexSyntax/Hir.lean alternation
+-Leangrep/RegexSyntax/Hir.lean liftCommonPrefix
+ Leangrep/Walkdir.lean next
+```
+
+**Done when:** the list has `19` lines; no `partial def` in the file; the four commands give the
+recorded counts, and `lint: ok`; the timing reading as P19.4.
+
+### P19.11 `[ ]` The PikeVM's loops, by `partial_fixpoint`
+
+**Files:** `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean`.
+
+**Made total (4):** `epsilonClosureExplore`, `epsilonClosure` (its `go`), `nexts` (its `go`),
+`searchLoop`.
+
+**What the patch does.** Each is a pure tail recursion. Its termination rests on invariants of
+the sparse sets (every state enters the set at most once; the stack shrinks unless a new state
+enters), which no lemma in the port states yet. `partial def` becomes `def` and the line
+`partial_fixpoint` follows the body, which does not change: Lean then defines the function as
+the least fixed point of its body, compiles the same code, and gives the unfolding equation
+`f.eq_1` and `f.fixpoint_induct` (an induction for "every result it returns satisfies P"). It
+does **not** prove termination: a later proof that a rewrite equals one of these needs a measure
+of its own (Q-43). (`partial_fixpoint` works here because the result is not monadic; it fails on
+the lazy DFA's `LazyM`, which is why P19.12 uses measures.)
+
+**Steps.** As P19.3, with `P19.11`; timing with `.lake/p19/P19.11`.
+
+The patch:
+
+```diff P19.11
+diff --git a/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean b/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean
+index 663b3f3..21aa43b 100644
+--- a/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean
++++ b/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean
+@@ -300,7 +300,7 @@ stack, the preferred one last, so they are explored in priority order. Each bran
+ `st` once, `sid`'s insertion included (Rust inserts before it looks at the state): an update
+ built on an earlier one in the same function makes Lean allocate a new structure instead of
+ reusing the old one. -/
+-partial def epsilonClosureExplore (self : PikeVM) (input : Input) (pos off n sps : Nat)
++def epsilonClosureExplore (self : PikeVM) (input : Input) (pos off n sps : Nat)
+     (st : SearchState) (sid : StateID) : SearchState :=
+   if st.nextContains sid then st else
+   match self.nfa.state sid with
+@@ -333,11 +333,12 @@ partial def epsilonClosureExplore (self : PikeVM) (input : Input) (pos off n sps
+           currTable := st.currTable.set! (off + slot) (Slot.encode (some pos)) }
+       else { st with nextSet := st.nextSet.add sid }
+     self.epsilonClosureExplore input pos off n sps st next
++partial_fixpoint
+ 
+ /-- Add every state reachable from `sid` by epsilon transitions at `pos` to `next`, in
+ priority order, each with its capture slots, starting from those at `currTable[off:off + n]`,
+ which come back as they were. -/
+-partial def epsilonClosure (self : PikeVM) (input : Input) (pos off n sps : Nat)
++def epsilonClosure (self : PikeVM) (input : Input) (pos off n sps : Nat)
+     (st : SearchState) (sid : StateID) : SearchState :=
+   go { st with stack := st.stack.push (FollowEpsilon.explore sid) }
+ where
+@@ -351,6 +352,7 @@ where
+     else
+       let st := { st with stack := st.stack.pop }
+       go (self.epsilonClosureExplore input pos off n sps st (StateID.newUnchecked (frame / 2)))
++  partial_fixpoint
+ 
+ /-- Step the active state `sid` over the byte at `pos`: if it matches, follow the epsilon
+ closure of its target into `next` at `pos + 1`, from the slots of `sid` in `currTable`. A
+@@ -373,7 +375,7 @@ match state gives its pattern. -/
+ /-- Step every active state of `curr`, in priority order, into `next`. On a match, record its
+ pattern and copy the matching state's slots into `matchSlots`; with leftmost-first
+ semantics, the states after it have lower priority and are dropped. -/
+-partial def nexts (self : PikeVM) (input : Input) (pos n sps : Nat) (st : SearchState) :
++def nexts (self : PikeVM) (input : Input) (pos n sps : Nat) (st : SearchState) :
+     SearchState :=
+   go 0 { st with pid := 0 }
+ where
+@@ -387,6 +389,7 @@ where
+         pid := pid.asUsize + 1
+         matchSlots := copySlots st.currTable (sid.asUsize * sps) st.matchSlots 0 n }
+       if self.config.getMatchKind.continuePastFirstMatch then go (i + 1) st else st
++  partial_fixpoint
+ 
+ /-- Whether the search is anchored, and the state it starts from; `none` if the anchored
+ pattern does not exist. -/
+@@ -398,7 +401,7 @@ def startConfig (self : PikeVM) (input : Input) : Option (Bool × StateID) :=
+ 
+ /-- The loop of `searchImp`, from `pos`; the last match is `hmPid` (its pattern plus one, 0
+ for none) at `hmAt`. `absent` is where the always-absent slots start. -/
+-partial def searchLoop (self : PikeVM) (input : Input) (anchored allmatches : Bool)
++def searchLoop (self : PikeVM) (input : Input) (anchored allmatches : Bool)
+     (pre : Option Util.Prefilter)
+     (startId : StateID) (n sps absent pos hmPid hmAt : Nat) (st : SearchState) :
+     Option HalfMatch × SearchState :=
+@@ -430,6 +433,7 @@ partial def searchLoop (self : PikeVM) (input : Input) (anchored allmatches : Bo
+   let st := st.swap
+   self.searchLoop input anchored allmatches pre startId n sps absent (pos + 1) hmPid hmAt
+     { st with nextSet := st.nextSet.clear }
++partial_fixpoint
+ 
+ /-- `slots[j] := row[j]` for `j < n`, decoded (`Slot`). -/
+ def decodeSlots (row : @& Array Nat) (slots : Array (Option Nat)) : Nat → Array (Option Nat)
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+index 91376d3..7595e12 100644
+--- a/LeangrepProofs/Totality.lean
++++ b/LeangrepProofs/Totality.lean
+@@ -89,3 +89,9 @@ example := @Memchr.memmem.TwoWay.rfind.eq_def
+ example := @RegexSyntax.Hir.nodeCount.eq_def
+ example := @RegexSyntax.Hir.alternationGo.eq_def
+ example := @RegexSyntax.Hir.liftCommonPrefixGo.eq_def
++
++-- P19.11
++example := @RegexAutomata.Nfa.Thompson.PikeVM.epsilonClosureExplore.eq_1
++example := @RegexAutomata.Nfa.Thompson.PikeVM.epsilonClosure.go.eq_1
++example := @RegexAutomata.Nfa.Thompson.PikeVM.nexts.go.eq_1
++example := @RegexAutomata.Nfa.Thompson.PikeVM.searchLoop.eq_1
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+index c734806..8ef39d1 100644
+--- a/scripts/partial-allowed.txt
++++ b/scripts/partial-allowed.txt
+@@ -15,9 +15,5 @@ Leangrep/RegexAutomata/Hybrid/Search.lean fwdLoop
+ Leangrep/RegexAutomata/Hybrid/Search.lean revAfter
+ Leangrep/RegexAutomata/Hybrid/Search.lean revLoop
+ Leangrep/RegexAutomata/Hybrid/Search.lean scanRev
+-Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosure
+-Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosureExplore
+-Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean nexts
+-Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean searchLoop
+ Leangrep/RegexAutomata/Util/Iter.lean collect
+ Leangrep/Walkdir.lean next
+```
+
+**Done when:** the list has `15` lines; no `partial def` in the file; the four commands give the
+recorded counts, and `lint: ok`; the timing reading as P19.4.
+
+### P19.12 `[ ]` The lazy DFA's search loops
+
+**Files:** `Leangrep/RegexAutomata/Hybrid/Search.lean`.
+
+**Made total (5):** `scanRev`, `fwdLoop`, `fwdAfter`, `revLoop`, `revAfter`.
+
+**What the patch does.** The changes DECISIONS.md part 3 (PR-22's notes) foresaw for `fwdLoop`:
+- `scanRev` stopped at `pos == lo`; it stops at `pos ≤ lo`, the same for its one caller,
+  `revLoop`, which starts it at `lo` or above, and then `termination_by pos`. (With `==`, a call
+  below `lo` would never end; `revLoop` now carries `input.start ≤ «at»`, and `findRevImp`, which
+  provides it, was probed.)
+- Two `private` lemmas: `scanFwdFast_stopped` (a stopped forward scan stopped in
+  `[pos, stop)`) and `scanRev_pos` (a reverse scan from `pos ≥ lo` stops in `[lo, pos]`).
+- `fwdAfter` takes `(_hat : «at» < input.end)`; `fwdLoop` has it from its `if hat :` and, after
+  a scan, from `scanFwdFast_stopped`. Measure `(input.end - «at», 1)` for `fwdLoop` and `(…, 0)`
+  for `fwdAfter`.
+- `revLoop` and `revAfter` take `(hat : input.start ≤ «at»)`; `revAfter`'s `next` tests
+  `if hstart : «at» = input.start` (Rust's `==`) and passes `input.start ≤ «at» - 1`. Measure
+  `(«at», 1)` and `(«at», 0)`. `revLoop` reads the cache into a `let` first (`let cache ← get`,
+  the same read) so that the lemma names it.
+- `findRevImp` started the loop when `input.start != input.end`; it tests `input.start <
+  input.end`, the same because its only caller, `findRev`, returns early when `input.isDone`
+  (`start > end`; probed).
+
+**Steps.** As P19.3, with `P19.12`; timing with `.lake/p19/P19.12` (every lazy-DFA case).
+
+The patch:
+
+```diff P19.12
+diff --git a/Leangrep/RegexAutomata/Hybrid/Search.lean b/Leangrep/RegexAutomata/Hybrid/Search.lean
+index 26d1acf..edbc68f 100644
+--- a/Leangrep/RegexAutomata/Hybrid/Search.lean
++++ b/Leangrep/RegexAutomata/Hybrid/Search.lean
+@@ -43,6 +43,10 @@ Deliberate differences from Rust:
+   `Start.Config.fromInputForward`; `LookSet.isEmpty`. Called and not inlined, a helper in `LazyM`
+   returns its result in an `Except` in a pair with the cache, and an accessor is a call into
+   another module's object file. No definition changes.
++- `fwdAfter`, `revLoop` and `revAfter` take a proof of the position's bound (`«at» < input.end`,
++  `input.start ≤ «at»`), and `scanRev` stops at `pos ≤ lo` (Rust: `at == start`), so that the
++  loops end by a measure (PLAN.md P19.12); `findRevImp` tests `start < end` where Rust tests
++  `start != end` (its one caller has `start ≤ end`).
+ -/
+ namespace Leangrep.RegexAutomata.Hybrid
+ 
+@@ -152,13 +156,49 @@ def scanFwdFast (classes : @& ByteArray) (trans : @& Array LazyStateID) (hay : @
+ termination_by stop - pos
+ decreasing_by omega
+ 
+-/-- `scanFwd`, backward from `pos` down to `lo`. -/
+-partial def scanRev (dfa : DFA) (cache : @& Cache) (hay : @& ByteArray) (lo : Nat)
++/-- A stopped forward scan stopped inside `[pos, stop)`: what makes `fwdLoop` end. -/
++private theorem scanFwdFast_stopped (classes : ByteArray) (trans : Array LazyStateID)
++    (hay : ByteArray) (stop pos : Nat) (sid : LazyStateID)
++    (h : (scanFwdFast classes trans hay stop pos sid).stopped = true) :
++    pos ≤ (scanFwdFast classes trans hay stop pos sid).pos ∧
++      (scanFwdFast classes trans hay stop pos sid).pos < stop := by
++  rw [scanFwdFast] at h ⊢
++  split
++  · rename_i hlt
++    dsimp only
++    split
++    · exact ⟨Nat.le_refl _, hlt⟩
++    · rename_i htag
++      simp only [hlt, ↓reduceIte, htag] at h
++      have := scanFwdFast_stopped classes trans hay stop (pos + 1) _ h
++      omega
++  · rename_i hlt
++    simp [hlt] at h
++termination_by stop - pos
++
++/-- `scanFwd`, backward from `pos` down to `lo`. Rust stops at `at == start`; `pos ≤ lo` is the
++same for the callers, which start at `lo` or above (`revLoop`), and makes the loop end. -/
++def scanRev (dfa : DFA) (cache : @& Cache) (hay : @& ByteArray) (lo : Nat)
+     (pos : Nat) (sid : LazyStateID) : Scan :=
+   let nxt := dfa.nextStateUntagged cache sid hay[pos]!
+   if nxt.isTagged then { pos, prev := sid, next := nxt, stopped := true }
+-  else if pos == lo then { pos, prev := sid, next := nxt, stopped := false }
++  else if pos ≤ lo then { pos, prev := sid, next := nxt, stopped := false }
+   else scanRev dfa cache hay lo (pos - 1) nxt
++termination_by pos
++
++/-- A reverse scan from `pos ≥ lo` stops in `[lo, pos]`: what makes `revLoop` end. -/
++private theorem scanRev_pos (dfa : DFA) (cache : Cache) (hay : ByteArray) (lo pos : Nat)
++    (sid : LazyStateID) (h : lo ≤ pos) :
++    lo ≤ (scanRev dfa cache hay lo pos sid).pos ∧ (scanRev dfa cache hay lo pos sid).pos ≤ pos := by
++  rw [scanRev]
++  split
++  · exact ⟨h, Nat.le_refl _⟩
++  · split
++    · exact ⟨h, Nat.le_refl _⟩
++    · have := scanRev_pos dfa cache hay lo (pos - 1) (dfa.nextStateUntagged cache sid hay[pos]!)
++        (by omega)
++      omega
++termination_by pos
+ 
+ /-- The end of `find_fwd_imp`: the transition on the end of input, then the search is over. -/
+ @[inline]
+@@ -173,33 +213,39 @@ mutual
+ one transition (following the table while the state is untagged and the transition known).
+ It is explicit recursion and not a `while`, which Lean compiles with a closure for each trip
+ round the loop (`repeatM.erased`): a search of a few bytes made 40 allocations (P17.5). -/
+-partial def fwdLoop (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest universalStart : Bool)
++def fwdLoop (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest universalStart : Bool)
+     («at» : Nat) (sid : LazyStateID) (mat : Option HalfMatch) : LazyM MatchError (Option HalfMatch) := do
+-  if «at» < input.end then
++  if hat : «at» < input.end then
+     let hay := input.haystack
+     if sid.isTagged then
+       Cache.searchUpdate «at»
+       let sid ← step dfa sid hay[«at»]! «at»
+-      fwdAfter dfa input pre earliest universalStart «at» sid mat
++      fwdAfter dfa input pre earliest universalStart «at» sid mat hat
+     else
+       let cache ← get
+       let scan := scanFwdFast dfa.classes.classes cache.trans hay input.end «at» sid
+-      if !scan.stopped then
++      if hstop : !scan.stopped then
+         fwdFinish dfa input scan.next mat
+-      else if scan.next.isUnknown then
+-        -- A transition never taken: compute it (and cache it).
+-        Cache.searchUpdate scan.pos
+-        let sid ← step dfa scan.prev hay[scan.pos]! scan.pos
+-        fwdAfter dfa input pre earliest universalStart scan.pos sid mat
+       else
+-        fwdAfter dfa input pre earliest universalStart scan.pos scan.next mat
++        have hscan := scanFwdFast_stopped dfa.classes.classes cache.trans input.haystack input.end
++          «at» sid (by simpa using hstop)
++        if scan.next.isUnknown then
++          -- A transition never taken: compute it (and cache it).
++          Cache.searchUpdate scan.pos
++          let sid ← step dfa scan.prev hay[scan.pos]! scan.pos
++          fwdAfter dfa input pre earliest universalStart scan.pos sid mat hscan.2
++        else
++          fwdAfter dfa input pre earliest universalStart scan.pos scan.next mat hscan.2
+   else fwdFinish dfa input sid mat
++termination_by (input.end - «at», 1)
++decreasing_by all_goals (simp only [Prod.lex_def, true_and]; omega)
+ 
+ /-- Second half of the loop: act on a tagged state (a start state may jump to the prefilter's
+ next candidate, a match state records the match, a dead state ends the search, a quit state is
+ an error), then the next byte. -/
+-partial def fwdAfter (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest universalStart : Bool)
+-    («at» : Nat) (sid : LazyStateID) (mat : Option HalfMatch) : LazyM MatchError (Option HalfMatch) := do
++def fwdAfter (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (earliest universalStart : Bool)
++    («at» : Nat) (sid : LazyStateID) (mat : Option HalfMatch) (_hat : «at» < input.end) :
++    LazyM MatchError (Option HalfMatch) := do
+   let hay := input.haystack
+   if sid.isTagged then
+     if sid.isStart then
+@@ -233,6 +279,8 @@ partial def fwdAfter (dfa : DFA) (input : Input) (pre : Option Util.Prefilter) (
+     else
+       panic! "sid being unknown is a bug" -- unreachable: an unknown transition was computed above
+   else fwdLoop dfa input pre earliest universalStart («at» + 1) sid mat
++termination_by (input.end - «at», 0)
++decreasing_by all_goals (simp only [Prod.lex_def]; omega)
+ end
+ 
+ /-- `find_fwd_imp`: with `pre`, the prefilter runs once before the loop and again each time
+@@ -272,30 +320,34 @@ def revFinish (dfa : DFA) (input : Input) (sid : LazyStateID) (mat : Option Half
+ 
+ mutual
+ /-- The loop of `find_rev_imp`, first half (explicit recursion, as `fwdLoop`). -/
+-partial def revLoop (dfa : DFA) (input : Input) (earliest : Bool) («at» : Nat) (sid : LazyStateID)
+-    (mat : Option HalfMatch) : LazyM MatchError (Option HalfMatch) := do
++def revLoop (dfa : DFA) (input : Input) (earliest : Bool) («at» : Nat) (sid : LazyStateID)
++    (mat : Option HalfMatch) (hat : input.start ≤ «at») : LazyM MatchError (Option HalfMatch) := do
+   let hay := input.haystack
+   if sid.isTagged then
+     Cache.searchUpdate «at»
+     let sid ← step dfa sid hay[«at»]! «at»
+-    revAfter dfa input earliest «at» sid mat
++    revAfter dfa input earliest «at» sid mat hat
+   else
+-    let scan := scanRev dfa (← get) hay input.start «at» sid
++    let cache ← get
++    let scan := scanRev dfa cache hay input.start «at» sid
++    have hscan := scanRev_pos dfa cache input.haystack input.start «at» sid hat
+     if !scan.stopped then
+       revFinish dfa input scan.next mat
+     else if scan.next.isUnknown then
+       Cache.searchUpdate scan.pos
+       let sid ← step dfa scan.prev hay[scan.pos]! scan.pos
+-      revAfter dfa input earliest scan.pos sid mat
++      revAfter dfa input earliest scan.pos sid mat hscan.1
+     else
+-      revAfter dfa input earliest scan.pos scan.next mat
++      revAfter dfa input earliest scan.pos scan.next mat hscan.1
++termination_by («at», 1)
++decreasing_by all_goals (simp only [Prod.lex_def, true_and]; omega)
+ 
+-partial def revAfter (dfa : DFA) (input : Input) (earliest : Bool) («at» : Nat) (sid : LazyStateID)
+-    (mat : Option HalfMatch) : LazyM MatchError (Option HalfMatch) := do
++def revAfter (dfa : DFA) (input : Input) (earliest : Bool) («at» : Nat) (sid : LazyStateID)
++    (mat : Option HalfMatch) (hat : input.start ≤ «at») : LazyM MatchError (Option HalfMatch) := do
+   let hay := input.haystack
+   let next (mat : Option HalfMatch) : LazyM MatchError (Option HalfMatch) :=
+-    if «at» == input.start then revFinish dfa input sid mat
+-    else revLoop dfa input earliest («at» - 1) sid mat
++    if hstart : «at» = input.start then revFinish dfa input sid mat
++    else revLoop dfa input earliest («at» - 1) sid mat (by omega)
+   if sid.isTagged then
+     if sid.isStart then next mat
+     else if sid.isMatch then
+@@ -314,17 +366,21 @@ partial def revAfter (dfa : DFA) (input : Input) (earliest : Bool) («at» : Nat
+     else
+       panic! "sid being unknown is a bug" -- unreachable: an unknown transition was computed above
+   else next mat
++termination_by («at», 0)
++decreasing_by all_goals (simp only [Prod.lex_def]; omega)
+ end
+ 
+ /-- `find_rev_imp`. -/
+ def findRevImp (dfa : DFA) (input : Input) (earliest : Bool) :
+     LazyM MatchError (Option HalfMatch) := do
+   let sid ← initRev dfa input
+-  -- The loop below cannot search an empty span.
+-  if input.start == input.end then
++  -- The loop below cannot search an empty span. `findRev` calls this only with
++  -- `input.start ≤ input.end`, so `<` here is Rust's `!=`.
++  if hse : input.start < input.end then
++    Cache.searchStart (input.end - 1)
++    revLoop dfa input earliest (input.end - 1) sid none (by omega)
++  else
+     return (← eoiRev dfa input sid none).2
+-  Cache.searchStart (input.end - 1)
+-  revLoop dfa input earliest (input.end - 1) sid none
+ 
+ /-- `find_rev`: the start of the leftmost match found going backwards, if any. -/
+ def findRev (dfa : DFA) (input : Input) : LazyM MatchError (Option HalfMatch) :=
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+index 7595e12..57c2a3d 100644
+--- a/LeangrepProofs/Totality.lean
++++ b/LeangrepProofs/Totality.lean
+@@ -95,3 +95,10 @@ example := @RegexAutomata.Nfa.Thompson.PikeVM.epsilonClosureExplore.eq_1
+ example := @RegexAutomata.Nfa.Thompson.PikeVM.epsilonClosure.go.eq_1
+ example := @RegexAutomata.Nfa.Thompson.PikeVM.nexts.go.eq_1
+ example := @RegexAutomata.Nfa.Thompson.PikeVM.searchLoop.eq_1
++
++-- P19.12
++example := @RegexAutomata.Hybrid.Search.scanRev.eq_def
++example := @RegexAutomata.Hybrid.Search.fwdLoop.eq_def
++example := @RegexAutomata.Hybrid.Search.fwdAfter.eq_def
++example := @RegexAutomata.Hybrid.Search.revLoop.eq_def
++example := @RegexAutomata.Hybrid.Search.revAfter.eq_def
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+index 8ef39d1..a335bd9 100644
+--- a/scripts/partial-allowed.txt
++++ b/scripts/partial-allowed.txt
+@@ -10,10 +10,5 @@ Leangrep/RegexAutomata/Hybrid/Dfa.lean clearCache
+ Leangrep/RegexAutomata/Hybrid/Dfa.lean initCache
+ Leangrep/RegexAutomata/Hybrid/Dfa.lean nextStateId
+ Leangrep/RegexAutomata/Hybrid/Dfa.lean tryClearCache
+-Leangrep/RegexAutomata/Hybrid/Search.lean fwdAfter
+-Leangrep/RegexAutomata/Hybrid/Search.lean fwdLoop
+-Leangrep/RegexAutomata/Hybrid/Search.lean revAfter
+-Leangrep/RegexAutomata/Hybrid/Search.lean revLoop
+-Leangrep/RegexAutomata/Hybrid/Search.lean scanRev
+ Leangrep/RegexAutomata/Util/Iter.lean collect
+ Leangrep/Walkdir.lean next
+```
+
+**Done when:** the list has `10` lines; no `partial def` in the file; the four commands give the
+recorded counts (the proof library's `scanFwdFast_eq` still builds), and `lint: ok`; the timing
+reading as P19.4.
+
+### P19.13 `[ ]` The lazy DFA's cache: the recursion removed
+
+**Files:** `Leangrep/RegexAutomata/Hybrid/Dfa.lean`.
+
+**Made total (5):** `addState`, `nextStateId`, `tryClearCache`, `clearCache`, `initCache`.
+
+**What the patch does.** The five were one mutual recursion: `addState` clears the cache when a
+state does not fit, the clear (`clearCache`) refills it with `initCache`'s three sentinels and the
+saved state, through `addState` again. Rust's minimum cache capacity, which the builder checks
+(`insufficientCacheCapacity`), counts those states, so right after a clear they always fit and
+the inner `addState` never clears; a measure is impossible anyway (`tryClearCache`, `clearCache`
+and `initCache` take no argument but the DFA). So the recursion goes:
+- `pushState dfa state id` is the part of `add_state` after the room is made and the ID taken
+  (tag a match state, extend the table, set the quit transitions, record the state), and
+  `nextStateIdFresh` is `next_state_id` right after a clear (an ID beyond `MAX` there panics, as
+  before).
+- `initCache` and `clearCache` push their states with these two; `tryClearCache`, `nextStateId`
+  (`tryClearCache dfa` then `nextStateIdFresh`) and `addState` (`pushState dfa state (idmap (←
+  nextStateId dfa))`) follow, in that order, none recursive. Rust's order is the reverse; the
+  module header says why.
+- What changed: a state that did not fit right after a clear would have cleared again (or thrown
+  `tooManyCacheClears`); now it is pushed. **Never reached** under the capacity check (probed:
+  every sentinel and saved state fit).
+
+**Steps.** As P19.3, with `P19.13`; timing with `.lake/p19/P19.13` (a cache clear happens in the
+cases with large inputs and many states, `tree_no_literal` and `one_no_literal` among them).
+
+The patch:
+
+```diff P19.13
+diff --git a/Leangrep/RegexAutomata/Hybrid/Dfa.lean b/Leangrep/RegexAutomata/Hybrid/Dfa.lean
+index c989b50..235111b 100644
+--- a/Leangrep/RegexAutomata/Hybrid/Dfa.lean
++++ b/Leangrep/RegexAutomata/Hybrid/Dfa.lean
+@@ -47,6 +47,12 @@ Deliberate differences from Rust:
+   Rust's (P17.5).
+ - `Cache.search_update` and `search_finish` panic with no search in progress, as Rust's
+   `expect` does.
++- `add_state`, `next_state_id`, `try_clear_cache`, `clear_cache` and `init_cache` are not one
++  mutual recursion (PLAN.md P19.13): a clear pushes the sentinels and the saved state with
++  `pushState` and `nextStateIdFresh`, which never clear, where Rust calls `add_state`, which could
++  clear again. The minimum cache capacity, checked when the DFA is built, leaves room for those
++  states, so Rust's second clear is never taken. The five come in the reverse of Rust's order
++  (Lean needs a definition before its use).
+ -/
+ namespace Leangrep.RegexAutomata.Hybrid
+ open Util.Alphabet (ByteClasses ByteSet)
+@@ -465,17 +471,17 @@ def savedStateId : StateM Cache LazyStateID := do
+   | .none => panic! "state saver does not have saved state ID" -- unreachable: cacheNextState saves first
+   | .saved id | .toSave id _ => pure id
+ 
+-mutual
++/-- `next_state_id` right after a clear (Lean only): the table is then far below `MAX`. -/
++def nextStateIdFresh : LazyM CacheError LazyStateID := do
++  match LazyStateID.new (← get).trans.size with
++  | .ok sid => pure sid
++  | .error _ => panic! "an empty table has no ID beyond MAX" -- unreachable: the builder checked that MIN_STATES IDs fit
+ 
+-/-- `add_state`: make room (clearing the cache if the state does not fit), take the next ID,
+-extend the table with a row of unknown transitions, set the quit transitions, and record the
+-state. `idmap` tags the ID (start, or a sentinel's tag); a match state is tagged here. -/
+-partial def addState (dfa : DFA) (state : State) (idmap : LazyStateID → LazyStateID) :
+-    LazyM CacheError LazyStateID := do
+-  if !dfa.stateFitsInCache (← get) state.memoryUsage then
+-    tryClearCache dfa
+-  -- After the clear, which may empty the table: an ID made before it would be bunk.
+-  let mut id := idmap (← nextStateId dfa)
++/-- The part of `add_state` after room is made and the ID taken (Lean only): extend the table
++with a row of unknown transitions, set the quit transitions, and record the state. A match
++state's ID is tagged here. -/
++def pushState (dfa : DFA) (state : State) (id : LazyStateID) : LazyM CacheError LazyStateID := do
++  let mut id := id
+   if state.isMatch then id := id.toMatch
+   modify fun c => { c with trans := c.trans ++ Array.replicate dfa.stride dfa.unknownId }
+   -- No quit transitions for a sentinel: the quit state may not exist yet.
+@@ -488,20 +494,52 @@ partial def addState (dfa : DFA) (state : State) (idmap : LazyStateID → LazySt
+     statesToId := c.statesToId.insert state id }
+   return id
+ 
+-/-- `next_state_id`: the next ID is the table's size; if that is beyond `MAX`, clear first. -/
+-partial def nextStateId (dfa : DFA) : LazyM CacheError LazyStateID := do
+-  match LazyStateID.new (← get).trans.size with
+-  | .ok sid => pure sid
+-  | .error _ =>
+-    tryClearCache dfa
+-    match LazyStateID.new (← get).trans.size with
+-    | .ok sid => pure sid
+-    | .error _ => panic! "an empty table has no ID beyond MAX" -- unreachable: the builder checked that MIN_STATES IDs fit
++/-- `init_cache`: room for the start states, and the three sentinels, all the dead state, each
++looping to itself; only the dead one is in the map. Rust adds the sentinels with `add_state`,
++which clears the cache when a state does not fit; right after a clear they always fit (the
++minimum cache capacity, checked when the DFA is built, counts them), so they are pushed
++directly, and the clear and the add are not mutually recursive. -/
++def initCache (dfa : DFA) : LazyM CacheError Unit := do
++  let mut startsLen := Start.len * 2
++  if dfa.config.getStartsForEachPattern then
++    startsLen := startsLen + Start.len * dfa.patternLen
++  modify fun c => { c with starts := c.starts ++ Array.replicate startsLen dfa.unknownId }
++  let dead := State.dead
++  let unkId ← pushState dfa dead (← nextStateIdFresh).toUnknown
++  let deadId ← pushState dfa dead (← nextStateIdFresh).toDead
++  let quitId ← pushState dfa dead (← nextStateIdFresh).toQuit
++  -- `assert_eq!`s of Rust: the IDs are the ones `unknownId`, `deadId` and `quitId` give.
++  if unkId != dfa.unknownId || deadId != dfa.deadId || quitId != dfa.quitId then
++    panic! "the sentinel states have the wrong IDs" -- unreachable: they are the first three states added
++  setAllTransitions dfa unkId unkId
++  setAllTransitions dfa deadId deadId
++  setAllTransitions dfa quitId quitId
++  -- The dead state is the one a state with no NFA states must map to.
++  modify fun c => { c with statesToId := c.statesToId.insert dead deadId }
++
++/-- `clear_cache`: empty the tables, count the clear, restart the bytes-searched count, put the
++sentinels back and then the state that was saved, under its new ID (pushed directly, as in
++`initCache`: the minimum capacity leaves room for it). -/
++def clearCache (dfa : DFA) : LazyM CacheError Unit := do
++  modify fun c => { c with
++    trans := #[], starts := #[], states := #[], statesToId := {}, memoryUsageState := 0
++    clearCount := c.clearCount + 1
++    bytesSearched := 0
++    progress := c.progress.map fun p => { p with start := p.pos } }
++  initCache dfa
++  -- `take_to_save`: a `saved` or empty saver is emptied too.
++  let saver := (← get).stateSaver
++  modify fun c => { c with stateSaver := .none }
++  if let .toSave oldId state := saver then
++    -- A sentinel is never saved: nothing leaves one.
++    let id ← nextStateIdFresh
++    let newId ← pushState dfa state (if oldId.isStart then id.toStart else id)
++    modify fun c => { c with stateSaver := .saved newId }
+ 
+ /-- `try_clear_cache`: clear, unless the DFA has cleared `minimum_cache_clear_count` times
+ already and either has no `minimum_bytes_per_state` or has searched fewer bytes since the last
+ clear than that many per state: then fail. -/
+-partial def tryClearCache (dfa : DFA) : LazyM CacheError Unit := do
++def tryClearCache (dfa : DFA) : LazyM CacheError Unit := do
+   let c := dfa.config
+   let cache ← get
+   if let some minCount := c.getMinimumCacheClearCount then
+@@ -514,44 +552,22 @@ partial def tryClearCache (dfa : DFA) : LazyM CacheError Unit := do
+         throw CacheError.tooManyCacheClears
+   clearCache dfa
+ 
+-/-- `clear_cache`: empty the tables, count the clear, restart the bytes-searched count, put the
+-sentinels back and then the state that was saved, under its new ID. -/
+-partial def clearCache (dfa : DFA) : LazyM CacheError Unit := do
+-  modify fun c => { c with
+-    trans := #[], starts := #[], states := #[], statesToId := {}, memoryUsageState := 0
+-    clearCount := c.clearCount + 1
+-    bytesSearched := 0
+-    progress := c.progress.map fun p => { p with start := p.pos } }
+-  initCache dfa
+-  -- `take_to_save`: a `saved` or empty saver is emptied too.
+-  let saver := (← get).stateSaver
+-  modify fun c => { c with stateSaver := .none }
+-  if let .toSave oldId state := saver then
+-    -- A sentinel is never saved: nothing leaves one.
+-    let newId ← addState dfa state fun id => if oldId.isStart then id.toStart else id
+-    modify fun c => { c with stateSaver := .saved newId }
+-
+-/-- `init_cache`: room for the start states, and the three sentinels, all the dead state, each
+-looping to itself; only the dead one is in the map. -/
+-partial def initCache (dfa : DFA) : LazyM CacheError Unit := do
+-  let mut startsLen := Start.len * 2
+-  if dfa.config.getStartsForEachPattern then
+-    startsLen := startsLen + Start.len * dfa.patternLen
+-  modify fun c => { c with starts := c.starts ++ Array.replicate startsLen dfa.unknownId }
+-  let dead := State.dead
+-  let unkId ← addState dfa dead (·.toUnknown)
+-  let deadId ← addState dfa dead (·.toDead)
+-  let quitId ← addState dfa dead (·.toQuit)
+-  -- `assert_eq!`s of Rust: the IDs are the ones `unknownId`, `deadId` and `quitId` give.
+-  if unkId != dfa.unknownId || deadId != dfa.deadId || quitId != dfa.quitId then
+-    panic! "the sentinel states have the wrong IDs" -- unreachable: they are the first three states added
+-  setAllTransitions dfa unkId unkId
+-  setAllTransitions dfa deadId deadId
+-  setAllTransitions dfa quitId quitId
+-  -- The dead state is the one a state with no NFA states must map to.
+-  modify fun c => { c with statesToId := c.statesToId.insert dead deadId }
++/-- `next_state_id`: the next ID is the table's size; if that is beyond `MAX`, clear first. -/
++def nextStateId (dfa : DFA) : LazyM CacheError LazyStateID := do
++  match LazyStateID.new (← get).trans.size with
++  | .ok sid => pure sid
++  | .error _ =>
++    tryClearCache dfa
++    nextStateIdFresh
+ 
+-end
++/-- `add_state`: make room (clearing the cache if the state does not fit), take the next ID,
++and push the state (`pushState`). `idmap` tags the ID (start, or a sentinel's tag). -/
++def addState (dfa : DFA) (state : State) (idmap : LazyStateID → LazyStateID) :
++    LazyM CacheError LazyStateID := do
++  if !dfa.stateFitsInCache (← get) state.memoryUsage then
++    tryClearCache dfa
++  -- After the clear, which may empty the table: an ID made before it would be bunk.
++  pushState dfa state (idmap (← nextStateId dfa))
+ 
+ /-- `reset_cache`: as a new cache for `dfa`, with the sparse sets sized for its NFA. -/
+ def resetCache (dfa : DFA) : StateM Cache Unit := do
+diff --git a/LeangrepProofs/Totality.lean b/LeangrepProofs/Totality.lean
+index 57c2a3d..8ce14c4 100644
+--- a/LeangrepProofs/Totality.lean
++++ b/LeangrepProofs/Totality.lean
+@@ -102,3 +102,10 @@ example := @RegexAutomata.Hybrid.Search.fwdLoop.eq_def
+ example := @RegexAutomata.Hybrid.Search.fwdAfter.eq_def
+ example := @RegexAutomata.Hybrid.Search.revLoop.eq_def
+ example := @RegexAutomata.Hybrid.Search.revAfter.eq_def
++
++-- P19.13
++example := @RegexAutomata.Hybrid.Lazy.addState.eq_def
++example := @RegexAutomata.Hybrid.Lazy.nextStateId.eq_def
++example := @RegexAutomata.Hybrid.Lazy.tryClearCache.eq_def
++example := @RegexAutomata.Hybrid.Lazy.clearCache.eq_def
++example := @RegexAutomata.Hybrid.Lazy.initCache.eq_def
+diff --git a/scripts/partial-allowed.txt b/scripts/partial-allowed.txt
+index a335bd9..3cfbe35 100644
+--- a/scripts/partial-allowed.txt
++++ b/scripts/partial-allowed.txt
+@@ -5,10 +5,5 @@
+ Leangrep/Cli/Pattern.lean patternsFromRead
+ Leangrep/Core/Main.lean next
+ Leangrep/Ignore/IO/Walk.lean next
+-Leangrep/RegexAutomata/Hybrid/Dfa.lean addState
+-Leangrep/RegexAutomata/Hybrid/Dfa.lean clearCache
+-Leangrep/RegexAutomata/Hybrid/Dfa.lean initCache
+-Leangrep/RegexAutomata/Hybrid/Dfa.lean nextStateId
+-Leangrep/RegexAutomata/Hybrid/Dfa.lean tryClearCache
+ Leangrep/RegexAutomata/Util/Iter.lean collect
+ Leangrep/Walkdir.lean next
+```
+
+**Done when:** the list has `5` lines, the five of the table at the start of this phase; no
+`partial def` in the file; the four commands give the recorded counts, and `lint: ok`; the
+timing reading as P19.4.
+
+### P19.14 `[ ]` The phase's table, and the close
+
+**Files:** PLAN.md, PROGRESS.md, DECISIONS.md (no port file).
+
+1. `scripts/partial-allowed.txt` lists exactly the five of the table at the start of this phase,
+   and `grep -rn --include='*.lean' 'partial def' Leangrep Main.lean` prints those five and
+   nothing else.
+2. One schedule of the gate script with A = `.lake/p19/base` (P19.1's, check its hash against
+   PROGRESS.md) and B = the binary of the tree after P19.13: `mkdir -p .lake/p19/table && cp
+   .lake/p19/base .lake/p19/table/A && cp .lake/build/bin/leangrep .lake/p19/table/B`, then
+   `.lake/p19/gate.sh .lake/p19/table`. Over the cap, try again later in the session or in the
+   next; this one has no "not timed".
+3. Record both pooled tables (`mean-table.py`'s whole output), the geometric means, the batch
+   start loads and the hashes in PROGRESS.md. If a case regresses (rule 3 of Phase 18), find the
+   task with the A and B binaries each timed task kept under `.lake/p19/<task>/`, and write a
+   proposal in DECISIONS.md part 3; the phase is still closed (the tasks stay `[x]`), and the
+   proposal is the next decision.
+4. In PLAN.md's table of phases, Phase 19's row says done; in DECISIONS.md, Q-43 stays open
+   unless the user answered it.
+
+**Done when:** step 1 holds; the table is in PROGRESS.md; the four commands pass with the counts
+P19.13 recorded.
