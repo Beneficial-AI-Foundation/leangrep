@@ -95,3 +95,10 @@ example := @RegexAutomata.Nfa.Thompson.PikeVM.epsilonClosureExplore.eq_1
 example := @RegexAutomata.Nfa.Thompson.PikeVM.epsilonClosure.go.eq_1
 example := @RegexAutomata.Nfa.Thompson.PikeVM.nexts.go.eq_1
 example := @RegexAutomata.Nfa.Thompson.PikeVM.searchLoop.eq_1
+
+-- P19.12
+example := @RegexAutomata.Hybrid.Search.scanRev.eq_def
+example := @RegexAutomata.Hybrid.Search.fwdLoop.eq_def
+example := @RegexAutomata.Hybrid.Search.fwdAfter.eq_def
+example := @RegexAutomata.Hybrid.Search.revLoop.eq_def
+example := @RegexAutomata.Hybrid.Search.revAfter.eq_def

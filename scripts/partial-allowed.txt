@@ -10,10 +10,5 @@ Leangrep/RegexAutomata/Hybrid/Dfa.lean clearCache
 Leangrep/RegexAutomata/Hybrid/Dfa.lean initCache
 Leangrep/RegexAutomata/Hybrid/Dfa.lean nextStateId
 Leangrep/RegexAutomata/Hybrid/Dfa.lean tryClearCache
-Leangrep/RegexAutomata/Hybrid/Search.lean fwdAfter
-Leangrep/RegexAutomata/Hybrid/Search.lean fwdLoop
-Leangrep/RegexAutomata/Hybrid/Search.lean revAfter
-Leangrep/RegexAutomata/Hybrid/Search.lean revLoop
-Leangrep/RegexAutomata/Hybrid/Search.lean scanRev
 Leangrep/RegexAutomata/Util/Iter.lean collect
 Leangrep/Walkdir.lean next

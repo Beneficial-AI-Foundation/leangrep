@@ -20615,7 +20615,7 @@ index c734806..8ef39d1 100644
 **Done when:** the list has `15` lines; no `partial def` in the file; the four commands give the
 recorded counts, and `lint: ok`; the timing reading as P19.4.
 
-### P19.12 `[ ]` The lazy DFA's search loops
+### P19.12 `[x]` The lazy DFA's search loops
 
 **Files:** `Leangrep/RegexAutomata/Hybrid/Search.lean`.
 
