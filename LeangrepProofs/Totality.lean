@@ -80,3 +80,7 @@ example := @Lexopt.ValuesIter.collect.go.eq_def
 example := @Core.Flags.Parser.parse.go.eq_def
 example := @Globset.Tokens.tokensToRegex.eq_def
 example := @Globset.Parser.parse.eq_def
+
+-- P19.9
+example := @Memchr.memmem.TwoWay.find.eq_def
+example := @Memchr.memmem.TwoWay.rfind.eq_def

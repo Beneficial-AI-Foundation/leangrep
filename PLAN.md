@@ -19920,7 +19920,7 @@ index 056677c..a28976e 100644
 **Done when:** the list has `29` lines; no `partial def` in the three files; the four commands
 give the recorded counts, and `lint: ok`; the timing reading as P19.4.
 
-### P19.9 `[ ]` memchr's Two-Way search
+### P19.9 `[x]` memchr's Two-Way search
 
 **Files:** `Leangrep/Memchr.lean`.
 

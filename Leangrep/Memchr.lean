@@ -31,6 +31,11 @@ Deliberate differences from Rust:
 - No iterators, no `Finder` builder or `PrefilterConfig` (the default, `Auto`, is the only one).
 - `memmem.findNaive` and `memmem.rfindNaive` are the searches of P1.1, kept as the oracles of
   suite `memchr`.
+- The Two-Way loops (`findSmall`, `findLarge`, `rfindSmall`, `rfindLarge`) take proofs that the
+  needle is not empty and that the period or shift is positive, which `TwoWay.find` and
+  `TwoWay.rfind` check once (`none` otherwise, never taken), and the prefilter's part of a
+  forward round is a helper of its own (`smallStep`, `largeStep`): both serve the loops'
+  termination proofs (PLAN.md P19.9).
 -/
 namespace Leangrep.Memchr
 
@@ -205,7 +210,7 @@ structure Suffix where
   period : Nat
   deriving Repr, BEq
 
-private partial def Suffix.forwardGo (needle : ByteArray) (kind : SuffixKind) (suffix : Suffix)
+private def Suffix.forwardGo (needle : ByteArray) (kind : SuffixKind) (suffix : Suffix)
     (candidateStart offset : Nat) : Suffix :=
   if candidateStart + offset < needle.size then
     let current := needle[suffix.pos + offset]!
@@ -220,12 +225,14 @@ private partial def Suffix.forwardGo (needle : ByteArray) (kind : SuffixKind) (s
         forwardGo needle kind suffix (candidateStart + suffix.period) 0
       else forwardGo needle kind suffix candidateStart (offset + 1)
   else suffix
+termination_by (needle.size - candidateStart, needle.size - offset)
+decreasing_by all_goals grind
 
 /-- `Suffix::forward`. -/
 def Suffix.forward (needle : ByteArray) (kind : SuffixKind) : Suffix :=
   Suffix.forwardGo needle kind ⟨0, 1⟩ 1 0
 
-private partial def Suffix.reverseGo (needle : ByteArray) (kind : SuffixKind) (suffix : Suffix)
+private def Suffix.reverseGo (needle : ByteArray) (kind : SuffixKind) (suffix : Suffix)
     (candidateStart offset : Nat) : Suffix :=
   if offset < candidateStart then
     let current := needle[suffix.pos - offset - 1]!
@@ -240,6 +247,8 @@ private partial def Suffix.reverseGo (needle : ByteArray) (kind : SuffixKind) (s
         reverseGo needle kind suffix (candidateStart - suffix.period) 0
       else reverseGo needle kind suffix candidateStart (offset + 1)
   else suffix
+termination_by (candidateStart, candidateStart - offset)
+decreasing_by all_goals grind
 
 /-- `Suffix::reverse`. -/
 def Suffix.reverse (needle : ByteArray) (kind : SuffixKind) : Suffix :=
@@ -378,6 +387,29 @@ end PrefilterState
   let r := pre.find hay pos stop
   (r, ps.update ((r.map (· - pos)).getD (stop - pos)))
 
+/-- `Prefilter.find` answers at or after `pos`: the termination of `findSmall` and `findLarge`. -/
+private theorem Prefilter.find_ge (pf : Prefilter) (hay : ByteArray) (pos stop c : Nat)
+    (h : pf.find hay pos stop = some c) : pos ≤ c := by
+  have key : ∀ (n i : Nat), stop - i = n → Prefilter.find.go pf hay pos stop i = some c →
+      pos ≤ c := by
+    intro n
+    induction n using Nat.strongRecOn with
+    | ind n ih =>
+      intro i hn hgo
+      rw [Prefilter.find.go] at hgo
+      split at hgo
+      · split at hgo
+        · simp at hgo
+        · dsimp only at hgo
+          split at hgo
+          · exact ih _ (by omega) _ rfl hgo
+          · split at hgo
+            · simp only [Option.some.injEq] at hgo; omega
+            · exact ih _ (by omega) _ rfl hgo
+      · simp at hgo
+  unfold Prefilter.find at h
+  exact key _ pos rfl h
+
 /-! ### Two-Way searches -/
 
 namespace TwoWay
@@ -403,123 +435,207 @@ def reverse (needle : ByteArray) : TwoWay :=
     shift := Shift.reverse needle periodLowerBound criticalPos }
 
 /-- `needle[i..]` against `hay[pos + i..]`: the first `i` that differs, or the needle's size. -/
-private partial def matchRight (hay needle : ByteArray) (pos i : Nat) : Nat :=
+private def matchRight (hay needle : ByteArray) (pos i : Nat) : Nat :=
   if i < needle.size && needle[i]! == hay[pos + i]! then matchRight hay needle pos (i + 1) else i
+termination_by needle.size - i
+decreasing_by grind
 
-/-- `find_small_imp` on `[pos, stop)`; `needle` has at least one byte. -/
-private partial def findSmall (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray)
-    (stop period : Nat) (pos shift : Nat) (ps : PrefilterState) : Option Nat :=
+private theorem matchRight_ge (hay needle : ByteArray) (pos i : Nat) :
+    i ≤ matchRight hay needle pos i := by
+  rw [matchRight]
+  split
+  · have := matchRight_ge hay needle pos (i + 1); omega
+  · exact Nat.le_refl _
+termination_by needle.size - i
+decreasing_by grind
+
+/-- The prefilter's part of a round of `findSmall`: the window to try, the shift and the first
+`i` to compare, or `none` when the prefilter finds no candidate. Lean only: the loop's
+termination names it (`smallStep_ge`). -/
+@[inline] private def smallStep (self : TwoWay) (pre : Option Prefilter) (hay : ByteArray)
+    (stop pos shift : Nat) (ps : PrefilterState) : Option (Nat × Nat × Nat × PrefilterState) :=
+  -- The prefilter, while it pays.
+  let (eff, ps) := if pre.isSome then ps.isEffective else (false, ps)
+  match pre, eff with
+  | some p, true =>
+    match preFind p ps hay pos stop with
+    | (none, _) => none
+    | (some pos, ps) => some (pos, 0, self.criticalPos, ps)
+  | _, _ => some (pos, shift, max self.criticalPos shift, ps)
+
+private theorem smallStep_ge {self : TwoWay} {pre : Option Prefilter} {hay : ByteArray}
+    {stop pos shift pos' shift' i : Nat} {ps ps' : PrefilterState}
+    (h : smallStep self pre hay stop pos shift ps = some (pos', shift', i, ps')) :
+    pos ≤ pos' ∧ self.criticalPos ≤ i := by
+  unfold smallStep preFind at h
+  repeat' split at h
+  all_goals simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h
+  all_goals
+    obtain ⟨rfl, -, rfl, -⟩ := h
+    first
+      | exact ⟨Nat.le_refl _, Nat.le_max_left _ _⟩
+      | rename_i hfind
+        simp only [Prod.mk.injEq] at hfind
+        exact ⟨Prefilter.find_ge _ _ _ _ _ hfind.1, Nat.le_refl _⟩
+
+/-- The prefilter's part of a round of `findLarge`, as `smallStep`. -/
+@[inline] private def largeStep (pre : Option Prefilter) (hay : ByteArray) (stop pos : Nat)
+    (ps : PrefilterState) : Option (Nat × PrefilterState) :=
+  let (eff, ps) := if pre.isSome then ps.isEffective else (false, ps)
+  match pre, eff with
+  | some p, true =>
+    match preFind p ps hay pos stop with
+    | (none, _) => none
+    | (some pos, ps) => some (pos, ps)
+  | _, _ => some (pos, ps)
+
+private theorem largeStep_ge {pre : Option Prefilter} {hay : ByteArray} {stop pos pos' : Nat}
+    {ps ps' : PrefilterState} (h : largeStep pre hay stop pos ps = some (pos', ps')) :
+    pos ≤ pos' := by
+  unfold largeStep preFind at h
+  repeat' split at h
+  all_goals simp only [Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h
+  all_goals
+    obtain ⟨rfl, -⟩ := h
+    first
+      | exact Nat.le_refl _
+      | rename_i hfind
+        simp only [Prod.mk.injEq] at hfind
+        exact Prefilter.find_ge _ _ _ _ _ hfind.1
+
+/-- `find_small_imp` on `[pos, stop)`; `needle` has at least one byte (`hn`) and the period is
+positive (`hp`). -/
+private def findSmall (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray)
+    (stop period : Nat) (pos shift : Nat) (ps : PrefilterState) (hn : 0 < needle.size)
+    (hp : 0 < period) : Option Nat :=
   let n := needle.size
   if pos + n ≤ stop then
-    -- The prefilter, while it pays.
-    let (eff, ps) := if pre.isSome then ps.isEffective else (false, ps)
-    let step : Option (Nat × Nat × Nat × PrefilterState) :=
-      match pre, eff with
-      | some p, true =>
-        match preFind p ps hay pos stop with
-        | (none, _) => none
-        | (some pos, ps) => some (pos, 0, self.criticalPos, ps)
-      | _, _ => some (pos, shift, max self.criticalPos shift, ps)
-    match step with
+    match _hstep : smallStep self pre hay stop pos shift ps with
     | none => none
     | some (pos, shift, i, ps) =>
       if pos + n > stop then none
       else if !self.byteset.contains hay[pos + n - 1]! then
-        findSmall self pre hay needle stop period (pos + n) 0 ps
+        findSmall self pre hay needle stop period (pos + n) 0 ps hn hp
       else
         let i := matchRight hay needle pos i
         if i < n then
-          findSmall self pre hay needle stop period (pos + i - self.criticalPos + 1) 0 ps
+          findSmall self pre hay needle stop period (pos + i - self.criticalPos + 1) 0 ps hn hp
         else
           let rec left (j : Nat) : Nat :=
             if j > shift && needle[j]! == hay[pos + j]! then left (j - 1) else j
+          termination_by j
+          decreasing_by grind
           let j := left self.criticalPos
           if j ≤ shift && needle[shift]! == hay[pos + shift]! then some pos
-          else findSmall self pre hay needle stop period (pos + period) (n - period) ps
+          else findSmall self pre hay needle stop period (pos + period) (n - period) ps hn hp
   else none
+termination_by stop + 1 - pos
+decreasing_by
+  all_goals
+    have := smallStep_ge _hstep
+    grind [matchRight_ge]
 
-/-- `find_large_imp` on `[pos, stop)`; `needle` has at least one byte. -/
-private partial def findLarge (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray)
-    (stop shift : Nat) (pos : Nat) (ps : PrefilterState) : Option Nat :=
+/-- `find_large_imp` on `[pos, stop)`; `needle` has at least one byte (`hn`) and the shift is
+positive (`hs`). -/
+private def findLarge (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray)
+    (stop shift : Nat) (pos : Nat) (ps : PrefilterState) (hn : 0 < needle.size)
+    (hs : 0 < shift) : Option Nat :=
   let n := needle.size
   if pos + n ≤ stop then
-    let (eff, ps) := if pre.isSome then ps.isEffective else (false, ps)
-    let step : Option (Nat × PrefilterState) :=
-      match pre, eff with
-      | some p, true =>
-        match preFind p ps hay pos stop with
-        | (none, _) => none
-        | (some pos, ps) => some (pos, ps)
-      | _, _ => some (pos, ps)
-    match step with
+    match _hstep : largeStep pre hay stop pos ps with
     | none => none
     | some (pos, ps) =>
       if pos + n > stop then none
       else if !self.byteset.contains hay[pos + n - 1]! then
-        findLarge self pre hay needle stop shift (pos + n) ps
+        findLarge self pre hay needle stop shift (pos + n) ps hn hs
       else
         let i := matchRight hay needle pos self.criticalPos
-        if i < n then findLarge self pre hay needle stop shift (pos + i - self.criticalPos + 1) ps
+        if i < n then
+          findLarge self pre hay needle stop shift (pos + i - self.criticalPos + 1) ps hn hs
         else
           -- `needle[0, criticalPos)` against the haystack, right to left.
           let rec leftOk : Nat → Bool
             | 0 => true
             | j + 1 => needle[j]! == hay[pos + j]! && leftOk j
           if leftOk self.criticalPos then some pos
-          else findLarge self pre hay needle stop shift (pos + shift) ps
+          else findLarge self pre hay needle stop shift (pos + shift) ps hn hs
   else none
+termination_by stop + 1 - pos
+decreasing_by
+  all_goals
+    have := largeStep_ge _hstep
+    grind [matchRight_ge]
 
 /-- `Finder::find_with_prefilter` on `hay[start:stop]` (already clamped). -/
 def find (self : TwoWay) (pre : Option Prefilter) (hay needle : ByteArray) (start stop : Nat) :
     Option Nat :=
-  if needle.size == 0 then some start else
+  if hn : needle.size = 0 then some start else
+  -- A period or shift is positive (`TwoWay.forward`): the `none` branches are never taken.
   match self.shift with
-  | .small period => findSmall self pre hay needle stop period start 0 {}
-  | .large shift => findLarge self pre hay needle stop shift start {}
+  | .small period =>
+    if hp : 0 < period then findSmall self pre hay needle stop period start 0 {} (by omega) hp
+    else none
+  | .large shift =>
+    if hs : 0 < shift then findLarge self pre hay needle stop shift start {} (by omega) hs
+    else none
 
 /-- `needle[0, i)` against the window ending at `pos`, right to left: the `i` where it stops. -/
-private partial def matchLeftRev (hay needle : ByteArray) (base i : Nat) : Nat :=
+private def matchLeftRev (hay needle : ByteArray) (base i : Nat) : Nat :=
   if i > 0 && needle[i - 1]! == hay[base + i - 1]! then matchLeftRev hay needle base (i - 1) else i
+termination_by i
+decreasing_by grind
 
-/-- `rfind_small_imp` on `[start, pos)`: windows are `[pos - n, pos)`. -/
-private partial def rfindSmall (self : TwoWay) (hay needle : ByteArray) (start period : Nat)
-    (pos shift : Nat) : Option Nat :=
+/-- `rfind_small_imp` on `[start, pos)`: windows are `[pos - n, pos)`; `hn` and `hp` as for
+`findSmall`. -/
+private def rfindSmall (self : TwoWay) (hay needle : ByteArray) (start period : Nat)
+    (pos shift : Nat) (hn : 0 < needle.size) (hp : 0 < period) : Option Nat :=
   let n := needle.size
   if pos ≥ start + n then
     let base := pos - n
-    if !self.byteset.contains hay[base]! then rfindSmall self hay needle start period (pos - n) n
+    if !self.byteset.contains hay[base]! then
+      rfindSmall self hay needle start period (pos - n) n hn hp
     else
       let i := matchLeftRev hay needle base (min self.criticalPos shift)
       if i > 0 || needle[0]! != hay[base]! then
-        rfindSmall self hay needle start period (pos - (self.criticalPos - i + 1)) n
+        rfindSmall self hay needle start period (pos - (self.criticalPos - i + 1)) n hn hp
       else
         let rec right (j : Nat) : Nat :=
           if j < shift && needle[j]! == hay[base + j]! then right (j + 1) else j
+        termination_by shift - j
+        decreasing_by grind
         if right self.criticalPos ≥ shift then some base
-        else rfindSmall self hay needle start period (pos - period) period
+        else rfindSmall self hay needle start period (pos - period) period hn hp
   else none
+termination_by pos
+decreasing_by all_goals omega
 
-/-- `rfind_large_imp` on `[start, pos)`. -/
-private partial def rfindLarge (self : TwoWay) (hay needle : ByteArray) (start shift : Nat)
-    (pos : Nat) : Option Nat :=
+/-- `rfind_large_imp` on `[start, pos)`; `hn` and `hs` as for `findLarge`. -/
+private def rfindLarge (self : TwoWay) (hay needle : ByteArray) (start shift : Nat)
+    (pos : Nat) (hn : 0 < needle.size) (hs : 0 < shift) : Option Nat :=
   let n := needle.size
   if pos ≥ start + n then
     let base := pos - n
-    if !self.byteset.contains hay[base]! then rfindLarge self hay needle start shift (pos - n)
+    if !self.byteset.contains hay[base]! then rfindLarge self hay needle start shift (pos - n) hn hs
     else
       let i := matchLeftRev hay needle base self.criticalPos
       if i > 0 || needle[0]! != hay[base]! then
-        rfindLarge self hay needle start shift (pos - (self.criticalPos - i + 1))
+        rfindLarge self hay needle start shift (pos - (self.criticalPos - i + 1)) hn hs
       else if matchRight hay needle base self.criticalPos == n then some base
-      else rfindLarge self hay needle start shift (pos - shift)
+      else rfindLarge self hay needle start shift (pos - shift) hn hs
   else none
+termination_by pos
+decreasing_by all_goals omega
 
 /-- `FinderRev::rfind` on `hay[start:stop]` (already clamped). -/
 def rfind (self : TwoWay) (hay needle : ByteArray) (start stop : Nat) : Option Nat :=
-  if needle.size == 0 then some stop else
+  if hn : needle.size = 0 then some stop else
+  -- A period or shift is positive (`TwoWay.reverse`): the `none` branches are never taken.
   match self.shift with
-  | .small period => rfindSmall self hay needle start period stop needle.size
-  | .large shift => rfindLarge self hay needle start shift stop
+  | .small period =>
+    if hp : 0 < period then rfindSmall self hay needle start period stop needle.size (by omega) hp
+    else none
+  | .large shift =>
+    if hs : 0 < shift then rfindLarge self hay needle start shift stop (by omega) hs else none
 
 end TwoWay
 
