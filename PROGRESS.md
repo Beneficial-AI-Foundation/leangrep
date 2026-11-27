@@ -17789,3 +17789,162 @@ Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started f
 - Records: PLAN.md (P18.6g `[x]`; Phase 13 "The library" gains the two lines). PORT_MAP.md is not changed (as in P18.6b to P18.6f).
 - Stubs: none. Performance notes: unchanged.
 - Next: P18.6h-prep.
+
+## Session 251: 2026-11-26: P18.6h-prep: `Choice.ahoCorasick` and the checked builder `Choice.fromRabinKarp`, proved to search and answer prefixes as the packed Rabin-Karp does; the budgets calibrated; the gate against P18.6g holds
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `d3404714525201ff8f2e8870285f3bf4400e49f2` (P18.6g). Candidate commit
+`41132e13c52850b5b53fb88e5a3b5a2ec5c5e563` ("P18.6h-prep candidate"): `Leangrep/RegexAutomata/Util/Prefilter.lean`, `Leangrep.lean` (imports the five Aho-Corasick modules),
+`Tests/AutomataPrefilter.lean`, `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`. This entry and PLAN.md are the second commit (no file under `Leangrep/`, `LeangrepProofs/` or `Tests/`).
+Nothing in production calls `fromRabinKarp` or builds `.ahoCorasick`: `Choice.new`, `rabinKarpNew` and every strategy are as before; P18.6h and P18.6i are the callers.
+
+- The port: `Choice.ahoCorasick (ac : AhoCorasick.AhoCorasick) (rk : Packed.RabinKarp)` (last constructor); its `find` is the automaton's `find` on `span.start` and `min span.end haystack.size`, as a span;
+  its `prefix` shares the arm of `.rabinKarp` (`rk.matchAt` on the same clipped range); `isFast` is false. `Choice.fromRabinKarp rk (maxNeedleBytes) (maxDfaEntries)` is the printed definition (sum of needle bytes in
+  `Nat` first; the NFA built once; `nfa.states.size * (1 <<< stride2 nfa.byteClasses)` computed before `DFA.fromNoncontiguous`; the DFA only for at most 500 needles) with the defaults changed by the calibration
+  to `262144` and `4000000` (below). The module header and the `ponytail:` comment are brought up to date.
+- The check, written and passing before any proof was edited: `injectedLimits` in `Tests/AutomataPrefilter.lean` (called above `verifyChecks`; `/usr/bin/grep -c` of both P18.6i anchors prints 1 each; `choiceName` and
+  `choiceKind` give `"ahocorasick"`). Summary line: `injected-limits: 54 limit settings, 113012 comparisons (14162 finds and 8384 prefixes hit), 0 mismatches`; `automata-prefilter: 82405 passed, 0 failed, 0 skipped`
+  (was 82346: 54 backend assertions, 3 default-argument assertions, `mismatches` and `covers`). Each setting asserts the backend (`rolling` = `.rabinKarp rk none`, `dfa`, `nfa`, and that the `rk` inside holds the
+  needles) and compares `find` and `prefix` with `rk.findAt` and `rk.matchAt` on every start and end of 9 haystacks per set (a sample on a long one: starts and ends past the end, empty and backwards spans).
+  Settings: the needle-byte limit 17 and 40 with sets of `limit - 1`, `limit` and `limit + 1` bytes on three families (prefix before and after the longer needle; duplicates), "mix" at 40, the 256 byte values at 256;
+  the entry limit at `entries - 1`, `entries`, `entries + 1` for seven sets (the needle set held fixed and the limit moved: the same three comparisons as moving the set) including 70 and 500 needles; 500 against
+  501 needles (also with duplicates, and 501 needles against the byte limit 1001, 1002, 1003); the byte limit tried before the entry limit; the default arguments. The existing checks are unchanged: `Choice.new`
+  still chooses `rabinkarp` for 65 or more needles (the 65-to-70-needle `rabinKarp-noskip` contracts pass as before).
+- Proved (`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`; every statement of the plan's contract has `RabinKarp.new needles = some rk` as its only hypothesis, both limits bound, every haystack and span; the checkpoint
+  with the coordinator fixed the statements: `.lake/p18.6/prep/stmts.lean.txt`): `Choice.fromRabinKarp_cases` (the result is `.rabinKarp rk none`, or `.ahoCorasick (AhoCorasick.new .noncontiguousNFA rk.patterns) rk`, or
+  `.ahoCorasick (AhoCorasick.new .dfa rk.patterns) rk`; no hypothesis), `Choice.fromRabinKarp_rolling_or_ac` (its `∃ ac` form, for P18.6h), `Choice.fromRabinKarp_find` (`find` is `rk.findAt` on the clipped range, mapped
+  to a span; from the cases, `AhoCorasick.find_eq_findAt` at each kind, and `new_wf`'s `patterns_eq`), `Choice.fromRabinKarp_prefix` (`prefix` is `rk.matchAt`; **no** `needles` or `hrk`, by the coordinator's change),
+  `Choice.fromRabinKarp_eq_rolling` (both against `.rabinKarp rk none`). Each has `#guard_msgs in #print axioms` directly below, printing `[propext, Classical.choice, Quot.sound]`. The scaffolding
+  `private theorem Choice.new_ne_ahoCorasick` (`Choice.new kind needles ≠ some (.ahoCorasick ac rk)`, with `private` helpers `*New_ne_ac`) has no guard by design (the coordinator's change): it holds only until P18.6h
+  switches `Choice.new`, which replaces it by the construction lemma. Existing theorems whose proofs were touched: `Choice.find_exact` (a new arm `| ahoCorasick ac rk => exact absurd hc (Choice.new_ne_ahoCorasick ..)`);
+  `Choice.find_sound_skip` and every other theorem are as they were, statements and guards character for character (the `*New_ne_*` helpers did not need new cases).
+- Things found: `rw [h]` closes a goal that is `rfl` at reducible transparency, so a bullet after it is "No goals"; the `Or.inl`-nested `Option.or_eq_some_iff` expansion of `Choice.new`'s `<|>` chain is right-nested
+  (`h | ⟨_, h | ⟨_, ...⟩⟩`); a `#guard_msgs` docstring for the long name wraps the axiom list over lines with one space of indent.
+- The four commands, after the last edit of any of the four files: `lake build` "Build completed successfully (458 jobs)" (the same as P18.6g: no new module; the library root imports modules already built for
+  `LeangrepProofs`); `lake test` 75 summary lines, 732,694 passed, 0 failed, 25,968 skipped (P18.6g's 732,635 + 59; `diff` of the 75 summary lines with P18.6g's `.lake/p18.6/g/four-test.txt` shows only
+  `automata-prefilter: 82346` becoming `82405`); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`; `lint: ok`. (The first run of the four commands was stopped at the build, before any
+  check, to tidy a docstring, and run again whole; the figures are the second run's.)
+- Binary: `sha256sum` of `.lake/build/bin/leangrep` and of `.lake/p18.6/cand-prep`: `ebfbb96e718a08e7431412adba5894bb2c7de9c319fd51f54e5678bb4e71f2b8` (`before-prep` and `base`: `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`).
+  Sizes: `before-prep` 10,868,768 bytes, `cand-prep` 10,887,328 bytes (+18,560: the five modules are linked).
+
+### Calibration of the two budgets (`.lake/p18.6/prep/calibration.md`, raw rows `calib/raw-final.txt` and `calib/raw-run1.txt`, program `calib/calib.lean`, fixtures `calib/gen-fixtures.py`)
+
+The DFA's table is `trans : Array Nat` and the NFA's `dense : Array Nat`, its states `Array State` of heap objects.
+Lean stores an `Array Nat` as an array of pointer-sized slots (a small `Nat` is a tagged scalar in the slot): **8 bytes
+an entry**. Measured: `Array.replicate n 0` for n = 20,000,000 and 40,000,000 peaks at 166,496 and 322,092 KB, a slope of
+7.97 bytes a slot (`calib/width-evidence.txt`). In the DFA rows the slope of peak RSS against entries (wide-500-L16 to
+wide-500-L64: 55,420 KB over 6,144,000 entries) is 9.2 bytes an entry: the 8-byte slot plus the NFA that is still alive
+while the DFA is built. A noncontiguous NFA costs per state, not per entry: weak-1048576 holds 1,010,455 states in
+168 MB (about 166 bytes a state: a `State` object of five fields, its sparse array and `Transition` objects, its matches).
+
+| fixture | mode | backend | needles | needle bytes | states | stride | entries | construct ms (median) | rk+read ms | elapsed s (median) | peak RSS KB (median) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| all256-4x64 | rolling | rolling | 4 | 256 | 0 | 0 | 0 | 0.00 | 0.01 | 0.00 | 15576 |
+| all256-4x64 | cost | dfa | 4 | 256 | 260 | 256 | 66560 | 0.89 | 0.01 | 0.00 | 17772 |
+| all256-4x64 | default | dfa | 4 | 256 | 260 | 256 | 66560 | 0.95 | 0.01 | 0.00 | 17688 |
+| deep-chain-1400 | rolling | rolling | 1400 | 980700 | 0 | 0 | 0 | 0.00 | 0.02 | 0.04 | 19688 |
+| deep-chain-1400 | cost | nfa | 1400 | 980700 | 5 | 4 | 20 | 0.18 | 0.03 | 0.04 | 19676 |
+| deep-chain-1400 | default | rolling | 1400 | 980700 | 0 | 0 | 0 | 0.00 | 0.02 | 0.04 | 19768 |
+| deep-chain-1500 | rolling | rolling | 1500 | 1125750 | 0 | 0 | 0 | 0.00 | 0.03 | 0.05 | 19732 |
+| deep-chain-1500 | cost | nfa | 1500 | 1125750 | 5 | 4 | 20 | 0.17 | 0.03 | 0.05 | 19688 |
+| deep-chain-1500 | default | rolling | 1500 | 1125750 | 0 | 0 | 0 | 0.00 | 0.03 | 0.04 | 19596 |
+| deep-shared-500 | rolling | rolling | 500 | 104000 | 0 | 0 | 0 | 0.00 | 0.15 | 0.00 | 19800 |
+| deep-shared-500 | cost | dfa | 500 | 104000 | 3392 | 32 | 108544 | 3.63 | 0.16 | 0.01 | 19764 |
+| deep-shared-500 | default | dfa | 500 | 104000 | 3392 | 32 | 108544 | 3.70 | 0.15 | 0.01 | 19964 |
+| two500 | rolling | rolling | 500 | 1000 | 0 | 0 | 0 | 0.00 | 0.10 | 0.00 | 15596 |
+| two500 | cost | dfa | 500 | 1000 | 526 | 32 | 16832 | 1.11 | 0.10 | 0.00 | 21696 |
+| two500 | default | dfa | 500 | 1000 | 526 | 32 | 16832 | 1.18 | 0.10 | 0.00 | 21764 |
+| two501 | rolling | rolling | 501 | 1002 | 0 | 0 | 0 | 0.00 | 0.10 | 0.00 | 15740 |
+| two501 | cost | nfa | 501 | 1002 | 527 | 32 | 16864 | 0.68 | 0.10 | 0.00 | 19648 |
+| two501 | default | nfa | 501 | 1002 | 527 | 32 | 16864 | 0.68 | 0.10 | 0.00 | 19804 |
+| weak-1048576 | rolling | rolling | 16384 | 1048576 | 0 | 0 | 0 | 0.00 | 1.55 | 0.05 | 19816 |
+| weak-1048576 | cost | nfa | 16384 | 1048576 | 1010455 | 32 | 32334560 | 491.74 | 1.56 | 0.61 | 187732 |
+| weak-1048576 | default | rolling | 16384 | 1048576 | 0 | 0 | 0 | 0.03 | 1.60 | 0.05 | 19812 |
+| weak-1048577 | rolling | rolling | 16384 | 1048577 | 0 | 0 | 0 | 0.00 | 1.57 | 0.05 | 19724 |
+| weak-1048577 | cost | nfa | 16384 | 1048577 | 1010525 | 32 | 32336800 | 493.95 | 1.57 | 0.62 | 187676 |
+| weak-1048577 | default | rolling | 16384 | 1048577 | 0 | 0 | 0 | 0.03 | 1.55 | 0.05 | 19648 |
+| weak-262144 | rolling | rolling | 4096 | 262144 | 0 | 0 | 0 | 0.00 | 0.43 | 0.01 | 15676 |
+| weak-262144 | cost | nfa | 4096 | 262144 | 254212 | 32 | 8134784 | 79.09 | 0.43 | 0.10 | 62668 |
+| weak-262144 | default | nfa | 4096 | 262144 | 254212 | 32 | 8134784 | 78.28 | 0.40 | 0.10 | 62704 |
+| weak-262145 | rolling | rolling | 4096 | 262145 | 0 | 0 | 0 | 0.00 | 0.40 | 0.01 | 15712 |
+| weak-262145 | cost | nfa | 4096 | 262145 | 254218 | 32 | 8134976 | 83.88 | 0.40 | 0.10 | 64580 |
+| weak-262145 | default | rolling | 4096 | 262145 | 0 | 0 | 0 | 0.01 | 0.39 | 0.01 | 15684 |
+| weak-4194304 | rolling | rolling | 65536 | 4194304 | 0 | 0 | 0 | 0.00 | 6.21 | 0.19 | 38104 |
+| weak-4194304 | cost | nfa | 65536 | 4194304 | 4010898 | 32 | 128348736 | 2965.27 | 6.19 | 3.50 | 667056 |
+| weak-4194304 | default | rolling | 65536 | 4194304 | 0 | 0 | 0 | 0.15 | 6.28 | 0.19 | 38160 |
+| wide-2000-L8 | rolling | rolling | 2000 | 16000 | 0 | 0 | 0 | 0.00 | 0.05 | 0.00 | 15584 |
+| wide-2000-L8 | cost | nfa | 2000 | 16000 | 14229 | 256 | 3642624 | 21.99 | 0.05 | 0.02 | 48328 |
+| wide-2000-L8 | default | nfa | 2000 | 16000 | 14229 | 256 | 3642624 | 21.30 | 0.05 | 0.02 | 48560 |
+| wide-500-L16 | rolling | rolling | 500 | 8000 | 0 | 0 | 0 | 0.00 | 0.03 | 0.00 | 15628 |
+| wide-500-L16 | cost | dfa | 500 | 8000 | 7722 | 256 | 1976832 | 30.10 | 0.02 | 0.03 | 46324 |
+| wide-500-L16 | default | dfa | 500 | 8000 | 7722 | 256 | 1976832 | 30.75 | 0.02 | 0.03 | 46348 |
+| wide-500-L30 | rolling | rolling | 500 | 15000 | 0 | 0 | 0 | 0.00 | 0.04 | 0.00 | 15636 |
+| wide-500-L30 | cost | dfa | 500 | 15000 | 14729 | 256 | 3770624 | 52.24 | 0.03 | 0.05 | 62676 |
+| wide-500-L30 | default | dfa | 500 | 15000 | 14729 | 256 | 3770624 | 53.54 | 0.03 | 0.06 | 62792 |
+| wide-500-L31 | rolling | rolling | 500 | 15500 | 0 | 0 | 0 | 0.00 | 0.03 | 0.00 | 15572 |
+| wide-500-L31 | cost | dfa | 500 | 15500 | 15221 | 256 | 3896576 | 54.06 | 0.03 | 0.06 | 62696 |
+| wide-500-L31 | default | dfa | 500 | 15500 | 15221 | 256 | 3896576 | 54.38 | 0.03 | 0.06 | 62720 |
+| wide-500-L32 | rolling | rolling | 500 | 16000 | 0 | 0 | 0 | 0.00 | 0.04 | 0.00 | 15628 |
+| wide-500-L32 | cost | dfa | 500 | 16000 | 15723 | 256 | 4025088 | 55.24 | 0.04 | 0.06 | 64748 |
+| wide-500-L32 | default | nfa | 500 | 16000 | 15723 | 256 | 4025088 | 10.34 | 0.03 | 0.01 | 31872 |
+| wide-500-L48 | rolling | rolling | 500 | 24000 | 0 | 0 | 0 | 0.00 | 0.04 | 0.00 | 15580 |
+| wide-500-L48 | cost | dfa | 500 | 24000 | 23721 | 256 | 6072576 | 81.34 | 0.05 | 0.08 | 85184 |
+| wide-500-L48 | default | nfa | 500 | 24000 | 23721 | 256 | 6072576 | 12.27 | 0.04 | 0.01 | 36024 |
+| wide-500-L64 | rolling | rolling | 500 | 32000 | 0 | 0 | 0 | 0.00 | 0.06 | 0.00 | 15608 |
+| wide-500-L64 | cost | dfa | 500 | 32000 | 31722 | 256 | 8120832 | 107.10 | 0.06 | 0.11 | 101744 |
+| wide-500-L64 | default | nfa | 500 | 32000 | 31722 | 256 | 8120832 | 13.10 | 0.06 | 0.01 | 38068 |
+| wide-501-L8 | rolling | rolling | 501 | 4008 | 0 | 0 | 0 | 0.00 | 0.11 | 0.00 | 15676 |
+| wide-501-L8 | cost | nfa | 501 | 4008 | 3726 | 256 | 953856 | 6.49 | 0.11 | 0.01 | 27896 |
+| wide-501-L8 | default | nfa | 501 | 4008 | 3726 | 256 | 953856 | 6.82 | 0.11 | 0.01 | 27788 |
+| words100 | rolling | rolling | 101 | 1190 | 0 | 0 | 0 | 0.00 | 0.01 | 0.00 | 15576 |
+| words100 | cost | dfa | 101 | 1190 | 1115 | 128 | 142720 | 2.31 | 0.01 | 0.00 | 19760 |
+| words100 | default | dfa | 101 | 1190 | 1115 | 128 | 142720 | 2.31 | 0.01 | 0.00 | 19636 |
+| words10k | rolling | rolling | 10000 | 117033 | 0 | 0 | 0 | 0.00 | 0.20 | 0.01 | 19832 |
+| words10k | cost | nfa | 10000 | 117033 | 40576 | 128 | 5193728 | 14.68 | 0.20 | 0.02 | 34104 |
+| words10k | default | nfa | 10000 | 117033 | 40576 | 128 | 5193728 | 15.48 | 0.22 | 0.02 | 33952 |
+| words500 | rolling | rolling | 500 | 5530 | 0 | 0 | 0 | 0.00 | 0.02 | 0.00 | 15424 |
+| words500 | cost | dfa | 500 | 5530 | 2625 | 128 | 336000 | 3.99 | 0.02 | 0.00 | 21708 |
+| words500 | default | dfa | 500 | 5530 | 2625 | 128 | 336000 | 4.30 | 0.02 | 0.00 | 21804 |
+| words501 | rolling | rolling | 501 | 5540 | 0 | 0 | 0 | 0.00 | 0.02 | 0.00 | 15568 |
+| words501 | cost | nfa | 501 | 5540 | 2625 | 128 | 336000 | 1.14 | 0.02 | 0.00 | 19756 |
+| words501 | default | nfa | 501 | 5540 | 2625 | 128 | 336000 | 1.19 | 0.02 | 0.00 | 19580 |
+
+`maxNeedleBytes = 262144` (256 KiB, was the starting 1 MiB) and `maxDfaEntries = 4000000` (unchanged).
+
+They admit the four targets' needle sets: `words100` (101 needles, 1,190 bytes: the DFA, 142,720 entries, 2.3 ms,
++4 MB peak) and `words10k` (10,000 needles, 117,033 bytes, under half of the byte budget: the NFA, 40,576 states,
+14.7 ms, +14 MB peak), which are the needles of `one_words_100`, `ctl_words_100_w`, `one_words_10k` and
+`compile_words_10k`. The largest construction the defaults still admit is the worst case of each budget: the NFA at the
+byte limit with needles that share almost nothing (`weak-262144`: 4,096 needles of 64 bytes, 254,212 states: **79 ms,
+peak RSS 62.7 MB**, 47 MB over the baseline) and the DFA at the entry limit (`wide-500-L30`, 500 needles over all 256
+byte values, 3,770,624 entries: **53 ms, 62.7 MB**; `wide-500-L32`, 4,025,088 entries, is refused and takes the NFA:
+10 ms, 31.9 MB). So no admitted construction takes 0.1 s or peaks above about 65 MB, which is the size of the
+tables a 4-million-entry `Array Nat` has by itself (32 MB) plus the NFA it was built from. The starting 1 MiB would
+have admitted `weak-1048576` at **0.49 s and 188 MB** (a dictionary-sized needle file of almost unshared needles; the
+live cost is about 160 bytes a needle byte), for an optional speed-up of a search the rolling choice already answers
+exactly. The byte budget is checked first and is conservative where states are few (`deep-chain-1400`: 980,700
+bytes, 5 states, would cost 0.2 ms, and is refused for its bytes); that costs nothing, the rolling choice is today's
+behaviour. These are allocation guards for the optional construction, not a promise about the whole process's RSS (the
+rest of rg's own allocations come on top) and not a CLI flag; P18.6h and P18.6i may revise them if their gates say so.
+
+### The gate against P18.6g (rule 3; rule 4 waives only the gain; targets: none, preparation)
+
+A = `.lake/p18.6/before-prep` (`3f87821357aa3cc3...`, built from `d3404714525201ff8f2e8870285f3bf4400e49f2`), B = `.lake/p18.6/cand-prep` (`ebfbb96e718a08e7...`, from `41132e13c52850b5b53fb88e5a3b5a2ec5c5e563`), one schedule A, B, B, A with
+the coordinator's `gate.sh`, evidence `.lake/p18.6/gate-prep/` (`identity.txt` written first). `post.sh`: every exit 0, every `.err` empty, the A or B hash in each header, `tmpfs`, 54 `ok` rows a historical batch and 3 a
+controls batch, corpus identity one set a suite (`tree: 746 files searched  15658615 bytes searched  sha256 5bdb3c50483d491f`, `one:  1 files searched  15593146 bytes searched  sha256 dd9456a5b10d200f`,
+`gen:  sha256 946e602894199306`, `controls: sha256 3f2a3686d09fbbdd`). Start loads (1-minute): 1.A 0.52, 2.B 1.12, 3.B 1.32, 4.A 1.47 (historical); 1.A 1.13, 2.B 1.35, 3.B 1.51, 4.A 1.53 (controls); all under 2.
+- Pooled historical (`pooled.hist.txt`, 18 samples a binary a case): "Checks passed: every case is in both files with the same number of samples ([18]), every output verdict is ok. Eligible cases (A median >= 30 ms): 37 of 54.
+  ELIGIBLE REGRESSIONS: none. ELIGIBLE TARGET GAINS: none." Geometric mean after ÷ before 1.010 (54 cases). Pooled controls (`pooled.ctl.txt`): "Eligible cases (A median >= 30 ms): 2 of 3. ELIGIBLE REGRESSIONS: none.
+  ELIGIBLE TARGET GAINS: none."
+- The pairs (not read by the gate): pair 1 flags `walk_ignore_rules` (+10.88%, 32.324 to 35.842 ms) and pair 2 flags `tree_literal_casei` (+8.74%, 51.503 to 56.005 ms) in the historical suite; each is within the limit in
+  the other pair (`walk_ignore_rules` -1.74% in pair 2, `tree_literal_casei` +0.69% in pair 1) and in the pooled medians (+2.73% and +1.39%). The controls suite has no flag in either pair. No confirmation schedule
+  was needed (no eligible regression in the pooled medians).
+- Recorded, under the 30 ms floor (pooled medians A to B): `start_literal` 7.904 to 7.916 ms, `one_literal` 11.444 to 11.370 ms, `compile_words_100` 8.596 to 8.482 ms, `compile_words_1k` 19.688 to 19.883 ms.
+
+- Deviations from the plan's text: the defaults of `fromRabinKarp` are `262144` and `4000000` where the plan prints `1048576` and `4000000` (the plan names them "starting values for calibration"; the shape of the definition is
+  unchanged); the entry limit is tested by moving the limit around a fixed set (`entries - 1`, `entries`, `entries + 1`) rather than by building sets of exactly those entry counts, which is the same comparison.
+- Evidence: `.lake/p18.6/prep/` (`start.txt`, `base-suites.txt`, `step-tests.txt`, `stmts.lean.txt`, `stmts-typecheck.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`,
+  `summary75.txt`, `g-summary.txt`, `calibration.md`, `calib/`; `four.sh`, `injected.lean.txt`, `test-run1.txt`, `FOUR_DONE` are the script, the check as first written, an early run and a marker: not evidence) and
+  `.lake/p18.6/gate-prep/` (`identity.txt`, `[1-4].[AB].{hist,ctl}.{txt,err,exit,uptime}`, `[1-4].[AB].start.load`, `pooled.*`, `pair1.*`, `pair2.*`, `post.txt`, `progress.log`, `DONE`).
+- Records: PLAN.md (P18.6h-prep `[x]`; Phase 13 "The library" gains `, P18.6h-prep`). PORT_MAP.md is not changed (as in P18.6b to P18.6g).
+- Stubs: none. Performance notes: the calibration above (an optional Aho-Corasick construction costs about 160 bytes a needle byte on the NFA path and 8 to 9 bytes an entry on the DFA path).
+- Next: P18.6h (enable Aho-Corasick for the ordinary multi-needle prefilter), or P18.6i; both are callers of `Choice.fromRabinKarp` and of `Choice.fromRabinKarp_find` / `_prefix` / `_eq_rolling`.

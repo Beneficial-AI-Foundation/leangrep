@@ -4946,7 +4946,7 @@ LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean P18.6c to P18.6f
 LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7, P18.4a
 LeangrepProofs/Memchr.lean                        P13.9, P13.12, P13.28, P13.29
 LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
-LeangrepProofs/RegexAutomata/Util/Prefilter.lean  P13.13, P13.22 to P13.27
+LeangrepProofs/RegexAutomata/Util/Prefilter.lean  P13.13, P13.22 to P13.27, P18.6h-prep
 LeangrepProofs/RegexAutomata/Util/Alphabet.lean   P18.5b
 LeangrepProofs/RegexAutomata/Meta/Strategy.lean   P13.14, P13.30, P13.31
 LeangrepProofs/RegexAutomata/Hybrid/Search.lean   P13.32
@@ -17157,7 +17157,7 @@ end Leangrep.AhoCorasick
   `LeangrepProofs/AhoCorasick/Dfa.lean               P18.6g` and
   `LeangrepProofs/AhoCorasick/Ahocorasick.lean       P18.6g`. PROGRESS.md has the entry.
 
-### P18.6h-prep `[ ]` Shared checked construction and search contracts
+### P18.6h-prep `[x]` Shared checked construction and search contracts
 
 - Depends on P18.6g. Use `Leangrep/RegexAutomata/Util/Prefilter.lean`, its proof module,
   `Tests/AutomataPrefilter.lean` and the library root. Import the five AC modules. Keep the
