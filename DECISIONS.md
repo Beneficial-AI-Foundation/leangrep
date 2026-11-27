@@ -410,12 +410,13 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
   builds the packed Rabin-Karp once, keeps `.rabinKarp rk (some table)` for at most 64 needles, and otherwise calls
   `Choice.fromRabinKarp`: the DFA up to 500 needles within the entry budget (4,000,000 entries), the noncontiguous NFA
   otherwise, where rg builds the contiguous NFA above 500 needles, which is not ported (Q-40); the rolling scan
-  (`.rabinKarp rk none`) above the byte budget (262,144 needle bytes). `find` is proved equal to the rolling scan it
+  (`.rabinKarp rk none`) above the byte budget (1,048,576 needle bytes). `find` is proved equal to the rolling scan it
   replaces (`Choice.find_ahoCorasick_eq_rabinKarp`, from `Choice.new_eq_ahoCorasick` and
   `Choice.fromRabinKarp_eq_rolling`), `prefix` is the packed Rabin-Karp's `matchAt` (`Choice.prefix_ahoCorasick_eq_rabinKarp`),
   and `isFast` stays false. Teddy stays skipped. `Pre::from_alternation_literals` is still skipped (P18.6i).
 - **Amended in session 253 (P18.6i).** `Pre::from_alternation_literals` and `meta/literal.rs` are ported
-  (`Meta/Strategy.lean`), on the noncontiguous NFA where rg searches the contiguous one.
+  (`Meta/Strategy.lean`), on the noncontiguous NFA where rg searches the contiguous one. Above the byte budget the
+  pattern is `Core` (P18.6i2, A-39).
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 
@@ -878,6 +879,8 @@ strategy of `meta` that the port does not have.
 - **Closed in session 253 (P18.6i).** `Pre::from_alternation_literals` is ported: a plain alternation of 3,000
   literals or more builds no NFA, so it searches under any `--regex-size-limit`, as on rg (`needles.sh`:
   `--regex-size-limit 0` with 3,000 literals, with 2,999, and with `-w`). No case of this decision is left open.
+  **Amended in session 254 (P18.6i2, A-39).** This holds up to the byte budget of the Aho-Corasick builder (1,048,576 needle bytes): above it the pattern is `Core`
+  again, an NFA is built, and `--regex-size-limit` applies as it did before P18.6i, where rg searches.
 
 ### D-027 Walker, filter, input, configuration and diagnostic flags: what to keep, what differs
 

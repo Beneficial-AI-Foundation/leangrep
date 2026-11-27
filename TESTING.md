@@ -1255,7 +1255,7 @@ More on each row:
   no capture group and no look-around, and it is not anchored at the start (`bar`,
   `-e bar -e foo`, `-i bar`, `-F`, `[abc][123]`). With a capture group, `^`, `-w`, `-x` or a
   repetition the two agree, to the byte at the boundary (`later-search.sh`). A plain alternation of
-  3,000 literals or more builds no NFA either since P18.6i (`needles.sh`).
+  3,000 literals or more builds no NFA either since P18.6i (`needles.sh`), up to 1,048,576 needle bytes; above them the engine is built and the limit applies (P18.6i2).
 - **Unicode version of Rust's `char` predicates (D-023).** Three rows share one cause: the port
   answers `is_alphabetic` and `is_alphanumeric` from regex-syntax's Unicode 16 tables (D-023), and
   `is_uppercase` (`grep-regex`'s `ast.rs:136`) as unassigned, while the oracle's standard library is newer. The oracle build for the rows above

@@ -17572,7 +17572,7 @@ by
   targets' medians before and after and the sentence "the literal trie is no longer on this
   case's path".
 
-### P18.6i2 `[ ]` Above the byte budget: the budget is 1 MiB, and `Pre.fromAlternationLiterals` gives a `Pre` only over Aho-Corasick (A-39)
+### P18.6i2 `[x]` Above the byte budget: the budget is 1 MiB, and `Pre.fromAlternationLiterals` gives a `Pre` only over Aho-Corasick (A-39)
 
 - Depends on: P18.6i (retained). Added during the run of the step by the user's answer, DECISIONS.md A-39.
   P18.6i gives every plain alternation of 3,000 literals or more to `Choice.fromRabinKarp`, which above
@@ -17589,7 +17589,8 @@ by
   before P18.6i (`Core`). P18.6h's caller is not changed: there the rolling scan is what `main` runs.
 - Files: `Leangrep/RegexAutomata/Util/Prefilter.lean` (the default and the comments that name it),
   `Leangrep/RegexAutomata/Meta/Strategy.lean`, `Tests/AutomataPrefilter.lean`, `testdata/diff/needles.sh`,
-  `LeangrepProofs/RegexAutomata/Meta/Literal.lean`.
+  `LeangrepProofs/RegexAutomata/Meta/Literal.lean`, and in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` the proof of
+  `Choice.find_ahoCorasick_eq_rabinKarp`, which wrote the old default (statement and guard unchanged).
 - Step 0, before the first edit (in the step's worktree):
   `git rev-parse HEAD > .lake/p18.6/pre-i2.commit && cp .lake/build/bin/leangrep .lake/p18.6/before-i2`.
 - Step 1, the checks first, in `Tests/AutomataPrefilter.lean` (called in `run` above `verifyChecks`; the
