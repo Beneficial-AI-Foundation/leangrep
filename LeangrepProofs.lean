@@ -15,6 +15,7 @@ import LeangrepProofs.Printer.Util
 import LeangrepProofs.RegexAutomata.Hybrid.Search
 import LeangrepProofs.RegexAutomata.Meta.Literal
 import LeangrepProofs.RegexAutomata.Meta.Strategy
+import LeangrepProofs.RegexAutomata.Nfa.Thompson.Nfa
 import LeangrepProofs.RegexAutomata.Util.Alphabet
 import LeangrepProofs.RegexAutomata.Util.Prefilter
 import LeangrepProofs.RegexSyntax.Hir

@@ -22248,7 +22248,7 @@ index 464501c..8708426 100755
 - Done when: `props_sound` compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
   pass.
 
-### P20.4 `[ ]` `isImpossible` is sound: `isImpossible_spec`
+### P20.4 `[x]` `isImpossible` is sound: `isImpossible_spec`
 
 - Depends on: P20.3.
 - **Statements**, in `LeangrepProofs/RegexAutomata/Meta/Strategy.lean`. The definitions come first, after
@@ -22651,7 +22651,9 @@ index 3f1d6d2..879b19b 100644
   prove what it matches directly (one lemma); it does not need P20.7.
 - **Definitions**, exact, in a new module `LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean` (namespace
   `Leangrep.RegexAutomata.Nfa.Thompson`; `Input.Valid` is declared with `_root_`, as printed, so it is
-  `Leangrep.RegexAutomata.Input.Valid`). The search tasks and the closing ones use these:
+  `Leangrep.RegexAutomata.Input.Valid`). P20.4 created this module early with `Input.Valid` alone, because
+  `isImpossible_spec` takes it (session 277); paste the other definitions around it, so that the module holds
+  the block in the printed order. The search tasks and the closing ones use these:
   ```lean
   /-- The states `st` moves to. -/
   def State.succs : State → List StateID

@@ -18932,3 +18932,29 @@ Started from `2770afbb793743a6d3395458f06aa869052b3b5c` (`semaraugusto/phase20`)
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.4 (by PLAN.md's rule for the order of Phase 20).
+
+## Session 277: 2026-11-27: P20.4: `isImpossible` is sound: `isImpossible_spec`
+
+Started from `9165f89fafed75e0ec972b1a4a33e80ee92e520b` (`semaraugusto/phase20`). Evidence: `.lake/p20/P20.4/`.
+
+- **Plan gap.** The printed theorem takes `(hin : input.Valid)`, but `Input.Valid` was declared only in P20.13 (a later task) and
+  existed nowhere in the tree. The coordinator's decision: P20.4 creates `LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean`, P20.13's
+  planned module, early, holding `Input.Valid` alone (its printed text, cut from PLAN.md by script, with the doc comment); the module is
+  imported by `LeangrepProofs.lean` and by `Meta/Strategy.lean` (the build gains one job: 464). PLAN.md P20.13's "Definitions" bullet
+  gains one sentence saying so; P20.13's printed text is unchanged, and P20.13 pastes its other definitions around `Input.Valid`.
+  The proof uses `end_le` and `hs_le` (the max-length branch needs the search to start at the haystack's logical start).
+- **Theorem proved**, in `LeangrepProofs/RegexAutomata/Meta/Strategy.lean` (a `section Phase20` at the end): `RegexInfo.isImpossible_spec`
+  (the `PRIMARY_SPEC (A5)` line is directly above it), with the printed `InputMatch` and `HalfSpec` (P20.19 uses them) and an axiom guard
+  (`propext`, `Classical.choice`, `Quot.sound`).
+- **Route.** `imp_cases` turns `isImpossible = true` into one disjunct per early `return true`; `union_facts` takes `union_inv` (P20.3)
+  to the one pattern; `props_sound` gives the pattern's claims; `.start` at `s` means `s = haystackStart`, `.end` at `e` means
+  `e = haystack.size`; `omega` closes the four cases.
+- **Helper lemmas:** `imp_cases`, `union_facts`, `lookStart_eq`, `lookEnd_eq`, `anchored_start`.
+- **Port definitions changed:** none. Nothing under `Leangrep/`, `Tests/` or `scripts/` changed. `PORT_MAP.md`: one sentence added to the notes of the `meta/regex.rs` row (where `is_impossible` is, `regex.rs:2026`; status unchanged).
+- **Run first** (`runfirst.txt`): `regex-spec: 26 passed, 0 failed, 0 skipped`.
+- **Counts before and after (`four-*`; all four exit 0):** `lake build` 463 jobs before, 464 after (the new module); `lake test` 76 summary lines, 732,899 passed, 0 failed, 25,968 skipped both; `difftest-selftest` 26 passed, 0 failed; `difftest` 2,903 passed, 0 failed; `lint: ok`.
+- **Binary.** `leangrep` sha256 `2c15d9b3e4c5708fbf1037f71058c168ff1621237c1becb279ad5bc3d579322a` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test` `1c2fed31985ad591fd92c1524eb724d13a38cc55a6afe572712f65ef202ab2c4` both.
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.5 (by PLAN.md's rule for the order of Phase 20).

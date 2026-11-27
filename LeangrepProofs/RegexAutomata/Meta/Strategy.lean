@@ -1,5 +1,7 @@
 import Leangrep.RegexAutomata.Meta.Strategy
 import LeangrepProofs.Basic
+import LeangrepProofs.RegexAutomata.Nfa.Thompson.Nfa
+import LeangrepProofs.RegexSyntax.Hir
 
 /-!
 # Proofs about `Leangrep/RegexAutomata/Meta/Strategy.lean` (PLAN.md P13.14, P13.30, P13.31 and their tasks)
@@ -275,5 +277,135 @@ theorem Core.searchSlots_eq_nofail (core : Core) (Valid : Cache → Prop) (hyp :
 /-- info: 'Leangrep.RegexAutomata.Meta.Core.searchSlots_eq_nofail' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Core.searchSlots_eq_nofail
+
+
+section Phase20
+open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+
+/-- Pattern `pid` of `hirs` matches `[s, e)` inside the search `input`. -/
+def InputMatch (lm : LookMatcher) (hirs : Array Hir) (input : Input) (pid s e : Nat) : Prop :=
+  ∃ hp : pid < hirs.size, input.start ≤ s ∧ e ≤ input.end ∧
+    (match input.anchored with
+      | .no => True
+      | .yes => s = input.start
+      | .pattern p => s = input.start ∧ pid = p.asUsize) ∧
+    Matches lm input.haystack input.haystackStart hirs[pid] s e
+/-- The answer of a half search, against the HIRs. -/
+def HalfSpec (lm : LookMatcher) (hirs : Array Hir) (input : Input) : Option HalfMatch → Prop
+  | none => ∀ pid s e, ¬ InputMatch lm hirs input pid s e
+  | some hm => ∃ s, InputMatch lm hirs input hm.pattern.asUsize s hm.offset ∧
+      ∀ pid s' e', InputMatch lm hirs input pid s' e' → s ≤ s'
+
+/-! Helpers for `isImpossible_spec`. -/
+
+/-- What `isImpossible` returning true says, one disjunct per early `return true`. -/
+theorem imp_cases (self : RegexInfo) (input : Input) (h : self.isImpossible input = true) :
+    (input.haystackStart < input.start ∧ self.isAlwaysAnchoredStart = true) ∨
+    (input.end < input.haystack.size ∧ self.isAlwaysAnchoredEnd = true) ∨
+    (∃ m, self.propsUnion.minimumLen = some m ∧ input.end - input.start < m) ∨
+    (self.isAnchoredStart input = true ∧ self.isAlwaysAnchoredEnd = true ∧
+      ∃ M, self.propsUnion.maximumLen = some M ∧ M < input.end - input.start) := by
+  unfold RegexInfo.isImpossible at h
+  dsimp only [Id.run, bind, pure] at h
+  by_cases c1 : (decide (input.start > input.haystackStart) && self.isAlwaysAnchoredStart) = true
+  · left; simpa using c1
+  · simp only [c1] at h
+    by_cases c2 : (decide (input.end < input.haystack.size) && self.isAlwaysAnchoredEnd) = true
+    · right; left; simpa using c2
+    · simp only [c2] at h
+      cases hm : self.propsUnion.minimumLen with
+      | none => simp [hm] at h
+      | some m =>
+        simp only [hm] at h
+        by_cases c3 : input.getSpan.len < m
+        · right; right; left; exact ⟨m, rfl, by simpa [Input.getSpan, Span.len, Input.end, Input.start] using c3⟩
+        · simp only [c3, ite_false] at h
+          by_cases c4 : (self.isAnchoredStart input && self.isAlwaysAnchoredEnd) = true
+          · simp only [c4, ite_true] at h
+            cases hx : self.propsUnion.maximumLen with
+            | none => simp [hx] at h
+            | some M =>
+              simp only [hx] at h
+              by_cases c5 : input.getSpan.len > M
+              · right; right; right
+                refine ⟨(Bool.and_eq_true _ _ ▸ c4).1, (Bool.and_eq_true _ _ ▸ c4).2, M, rfl, ?_⟩
+                simpa [Input.getSpan, Span.len, Input.end, Input.start] using c5
+              · simp [c5] at h
+          · simp [c4] at h
+
+theorem union_facts (config : Config) (hirs : Array Hir) (pid : Nat) (hp : pid < hirs.size) :
+    (∀ l, (RegexInfo.new config hirs).propsUnion.lookSetPrefix.contains l = true →
+      hirs[pid].props.lookSetPrefix.contains l = true) ∧
+    (∀ l, (RegexInfo.new config hirs).propsUnion.lookSetSuffix.contains l = true →
+      hirs[pid].props.lookSetSuffix.contains l = true) ∧
+    (∀ m, (RegexInfo.new config hirs).propsUnion.minimumLen = some m →
+      ∃ xm, hirs[pid].props.minimumLen = some xm ∧ m ≤ xm) ∧
+    (∀ m, (RegexInfo.new config hirs).propsUnion.maximumLen = some m →
+      ∃ xx, hirs[pid].props.maximumLen = some xx ∧ xx ≤ m) := by
+  have hU := union_inv (hirs.map (·.properties))
+  have hmem : hirs[pid].properties ∈ (hirs.map (·.properties)).toList := by
+    rw [Array.toList_map]
+    exact List.mem_map.mpr ⟨hirs[pid], Array.getElem_mem_toList hp, rfl⟩
+  exact ⟨fun l hl => hU.2.2.1 l hl _ hmem, fun l hl => hU.2.2.2 l hl _ hmem,
+    fun m hm => hU.1 m hm _ hmem, fun m hm => hU.2.1 m hm _ hmem⟩
+
+theorem lookStart_eq {lm : LookMatcher} {hay : ByteArray} {hs s : Nat}
+    (h : lm.matches .start hay s hs = true) : s = hs := by
+  simpa [Leangrep.RegexAutomata.Util.Look.LookMatcher.matches,
+    Leangrep.RegexAutomata.Util.Look.LookMatcher.isStart] using h
+
+theorem lookEnd_eq {lm : LookMatcher} {hay : ByteArray} {hs s : Nat}
+    (h : lm.matches .end hay s hs = true) : s = hay.size := by
+  simpa [Leangrep.RegexAutomata.Util.Look.LookMatcher.matches,
+    Leangrep.RegexAutomata.Util.Look.LookMatcher.isEnd] using h
+
+theorem anchored_start {input : Input} {pid s : Nat}
+    (hanch : match input.anchored with
+        | .no => True
+        | .yes => s = input.start
+        | .pattern p => s = input.start ∧ pid = p.asUsize)
+    (h : input.getAnchored.isAnchored = true) : s = input.start := by
+  unfold Input.getAnchored at h
+  revert hanch
+  cases ha : input.anchored <;> simp_all [Anchored.isAnchored]
+
+-- PRIMARY_SPEC (A5): `isImpossible` is true only when no pattern matches inside the search.
+theorem RegexInfo.isImpossible_spec (config : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (input : Input) (hin : input.Valid)
+    (himp : (RegexInfo.new config hirs).isImpossible input = true) (lm : LookMatcher) :
+    ∀ pid s e, ¬ InputMatch lm hirs input pid s e := by
+  intro pid s e ⟨hp, hst, hen, hanch, hm⟩
+  have hw : hirs[pid].WF := hwf _ (Array.getElem_mem_toList hp)
+  obtain ⟨hmin, hmax, hpre, hsuf⟩ := props_sound _ hw lm input.haystack input.haystackStart s e hm
+  obtain ⟨u1, u2, u3, u4⟩ := union_facts config hirs pid hp
+  have hle := Matches.le hm
+  obtain ⟨hv1, hv2, _⟩ := hin
+  have hAS : (RegexInfo.new config hirs).isAlwaysAnchoredStart = true →
+      s = input.haystackStart := fun h => lookStart_eq (hpre _ (u1 _ h))
+  have hAE : (RegexInfo.new config hirs).isAlwaysAnchoredEnd = true →
+      e = input.haystack.size := fun h => lookEnd_eq (hsuf _ (u2 _ h))
+  rcases imp_cases _ _ himp with ⟨c1, c2⟩ | ⟨c1, c2⟩ | ⟨m, c1, c2⟩ | ⟨c1, c2, M, c3, c4⟩
+  · have := hAS c2; omega
+  · have := hAE c2; omega
+  · obtain ⟨xm, hx, hxm⟩ := u3 m c1
+    rw [hx] at hmin
+    simp only [Option.all_some, decide_eq_true_eq] at hmin
+    omega
+  · have he := hAE c2
+    obtain ⟨xx, hx, hxx⟩ := u4 M c3
+    rw [hx] at hmax
+    simp only [Option.all_some, decide_eq_true_eq] at hmax
+    have hss : s = input.start := by
+      unfold RegexInfo.isAnchoredStart at c1
+      rcases Bool.or_eq_true_iff.mp c1 with h | h
+      · exact anchored_start hanch h
+      · have := hAS h; omega
+    omega
+
+/-- info: 'Leangrep.RegexAutomata.Meta.RegexInfo.isImpossible_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms RegexInfo.isImpossible_spec
+
+end Phase20
 
 end Leangrep.RegexAutomata.Meta
