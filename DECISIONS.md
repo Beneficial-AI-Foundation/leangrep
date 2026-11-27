@@ -2293,6 +2293,24 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
       own description of item 2 as "wiring only" was wrong: the port's dense search (`Dfa/Search.lean`) has no prefilter branches and
       is a generic loop with checked reads, which PR-11 measured at 28 ns a byte in session 147.
   - Statuses: none changed. Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-44.
+- **A-44 (Q-44; PR-28; PLAN.md NP-6; session 256, continued).** The session reported the measurement of the dense DFA in `meta`
+  (PR-28), said that it had written no task, and put Q-44's three choices: leave it as measured and not planned (the recommendation), plan
+  a narrow form, or plan it with rg's limits after a faster determinizer. The user's answer: "ok lets add it to the "needs planning"
+  tier as well in this case. I do want to port it but it needs to be fast".
+  - **My readings, not the user's words.**
+    - **None of the three choices as put**: the port of the dense DFA into `meta` is wanted, and it is not planned now. It is NP-6 in
+      PLAN.md's "Needs planning" section, a brief with no status marker, like the five before it.
+    - **"It needs to be fast"** is read as three things a prototype has to show before a planning session writes tasks: the dense
+      search at least as fast a byte as the lazy DFA's (27 ns against 1.6 to 1.8 today); no case slower at start-up (a build that fails
+      costs 31 to 39 ms today); and a gain by Phase 18's rule 4. NP-6 lists what that takes (a proved fast scan, the cost of a failed
+      build, the prefilter, globset, the new hypothesis in four fixed theorems, the suites that assert a lazy DFA). The user did not
+      name a number.
+    - **Not decided**: whether the port keeps rg's limits (which needs a faster determinizer) or takes limits of its own (a recorded
+      difference); and the new field in `Hyp` and its three siblings. Both are put to the user with the plan, when there is a prototype.
+    - **The order against PR-22's candidates 1 and 4** (the same entry cost, on the lazy path) was the session's recommendation and was
+      not answered; NP-6 notes it for whoever orders the work.
+  - Statuses: Q-44 answered here and off the list. PR-28 "measured; wanted, and not planned until it is fast (A-44): PLAN.md NP-6". Open
+    questions: Q-19, Q-42 and Q-43; numbering continues from Q-45.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3060,18 +3078,10 @@ the answer.` Numbering continues from Q-45.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-44 (PR-28; A-43).** You asked for a plan for the dense DFA in `meta` ("Item 2"). The planning session measured it first, and the
-  measurement does not support a step (PR-28: an entry is 51 to 55 ns cheaper, about 10% of `one_every_line` and nothing elsewhere;
-  the port's dense search is 16 times slower a byte; a failed build costs 31 to 39 ms at start-up; it would need a proved fast scan, the
-  prefilter branches, limits that are not rg's, and a new hypothesis in four fixed theorems). No task was written. Which do you want:
-  (a) leave it as measured and not planned, and take the same per-entry cost with PR-22's candidates 1 and 4 (the recommendation);
-  (b) plan it in a narrow form (a dense DFA only for an NFA of at most 30 states with no prefilter, never for globset, with the fast scan
-  and its proof): the estimate is 19% on `one_every_line` and 12% on `ctl_short_lines`, and nothing else; or (c) plan it with rg's own
-  limits, which needs a determinizer about a hundred times faster first? Nothing waits on the answer.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
 
 ### Proposals
@@ -3955,7 +3965,7 @@ Found while planning P18.6 (A-37) and measured on that session's prototype (PROG
 **Recommendation.** None in this round. Item 1 is the only one with a measured ceiling worth a step, and it is one case; ask for it with
 Q-40 if `one_words_10k` matters more than the others still above 5 times rg after the step (PLAN.md P18.6j lists them, with a profile each).
 
-### PR-28 A dense DFA in `meta` for small regexes: measured, and not planned (2026-11-27, session 256 continued, status: measured, not planned; Q-44)
+### PR-28 A dense DFA in `meta` for small regexes: measured, and not planned (2026-11-27, session 256 continued, status: measured; wanted by the user and not planned until it is fast, A-44: PLAN.md NP-6)
 
 Asked by the user (A-43: "lets make a plan for Item 2"). Item 2 of the session's survey of what rg has and the port lacks: rg gives a
 regex whose NFA has at most 1,000 states a fully built (dense) DFA when each of its two DFAs fits a quarter of 1 MiB, and then builds no

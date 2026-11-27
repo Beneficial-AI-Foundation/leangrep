@@ -36,7 +36,7 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 - `lake test -- NAME` runs the suites whose name starts with NAME (register new suites in
   `Tests/Main.lean`). A skipped test is not a pass; a "done when" line says which skips may
   remain. Check counts ("at least 40 checks") are floors that stop a suite passing vacuously.
-- **The last section, "Needs planning" (A-43), holds briefs, not tasks.** Its entries (NP-1 to NP-5) have no status
+- **The last section, "Needs planning" (A-43), holds briefs, not tasks.** Its entries (NP-1 to NP-6) have no status
   marker, so the next-task rule never picks one; none is built before a planning session of its own has measured it and
   written its tasks here in exact text.
 - If a task turns out too big, split it here (P2.4 becomes P2.4a and P2.4b, each with its own
@@ -149,7 +149,7 @@ is about what the pool does), `lazy.rs`.
 | 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Session 212 (A-28): the user answered Q-29 yes (`mergeSort` in `matchesCandidate`, PR-19 option A, with a gate on the mean of five runs of every case and the whole before/after table with rg and grep shown to the user; P13.55 runs last) and allowed `matches` in `Glob.ext` and `Glob.suffix` (P13.46, P13.49). Nothing in Phase 13 waits for the user; Q-19 holds back no Phase 13 task. **Session 219: P13.56 done, so Phase 13 is complete** (`GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once). What stays tested, not proved: the regex link `RegexAgrees` (A-25), Two-Way's agreement with the naive search (`hTW`), the C `memchr` against its Lean body, and `hsz`; the `meta` dispatch theorems (P13.14, P13.30, P13.31) are relative to `Hyp`, `HypHalf`, `HypIsMatch` and `HypSlots` (the lazy DFA agrees with the PikeVM when it answers; the PikeVM's answer does not depend on the cache); and two scope limits: `GlobSet.matchesCandidate_spec` holds for paths with a file name (`HasName`; a path ending in `..` has none in Rust's basename and extension strategies), `Core.searchSlots_eq_nofail` for fresh capture arrays (`GoodSlots`; a `Captures` reused by `tryCapturesIterAt`, the `-r`/`--json` iteration, is outside it) | 58 | 21 to 58 |
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 |
-| later | **Needs planning** (A-43, session 256 continued): five things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps), as briefs NP-1 to NP-5 at the end of this file. No task: each needs a planning session first | - | - |
+| later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file. No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -21145,17 +21145,15 @@ P19.13 recorded.
 Added in session 256 (continued) from the user's words (DECISIONS.md A-43): "add the others into a later tier under a tag like
 "needs planning"". The entries are things ripgrep has that the port lacks, found when the user asked which of rg's strategies are
 missing (PROGRESS.md "Session 256, continued" has the survey; every fact below was read in `reference/` or in this repository, and
-nothing was measured for it). **Nothing here is a task.** An entry has no status marker, so the next-task rule never picks one, and
+nothing was measured for it, except NP-6, which A-44 added after its measurement, DECISIONS.md PR-28). **Nothing here is a task.** An entry has no status marker, so the next-task rule never picks one, and
 none may be built before a planning session of its own has measured it and written its tasks in exact text (A-29 answer 11). Each
-entry says what has to happen first. The order is the session's recommendation, not a decision.
+entry says what has to happen first. The order of NP-1 to NP-5 is the session's recommendation, not a decision; NP-6 stands last because
+it was added last.
 
-What these would not move: the ten cases above 5 times rg in session 255's table. Those are one cost, about 1 µs a matching line or
+What NP-1 to NP-5 would not move (NP-6 touches two of them, `one_every_line` and `ctl_short_lines`): the ten cases above 5 times rg in
+session 255's table. Those are one cost, about 1 µs a matching line or
 match in allocation and reference counts, where rg makes the same call for each line and pays 35 to 180 ns; the answer to it is
 PR-25 (accepted in principle, A-35; the user plans it, A-42).
-
-**Not in this list: a dense DFA in `meta` for small regexes** (item 2 of the same survey). The user asked for its plan (A-43); the
-planning session measured it first and wrote no task: DECISIONS.md PR-28 ("measured, and not planned") has the numbers and what a
-step would need, and Q-44 asks the user which way to go.
 
 ### NP-1 `needs planning` The one-pass DFA and the bounded backtracker
 - **rg**: `regex-automata-0.4.15/src/dfa/onepass.rs` (1,189 code lines; PORT_MAP "skipped", D-006) and
@@ -21207,3 +21205,36 @@ step would need, and Q-44 asks the user which way to go.
 - **Cases it could move**: every search of a directory tree as a user runs it; none of the bench.
 - **First**: the user's decision on D-009. It is a change of scope, not an optimisation inside it: a planning session would have to say
   what "the same output as rg" means for an order of results that rg itself does not fix under threads.
+
+### NP-6 `needs planning` A dense DFA in `meta` for small regexes, fast (A-44)
+- **rg**: a regex whose NFA has at most 1,000 states gets a fully built DFA when each of its two DFAs fits a quarter of 1 MiB, and then no
+  lazy DFA (`ripgrep/crates/regex/src/config.rs:253-254`; `regex-automata-0.4.15/src/meta/wrappers.rs`, `DFAEngine::new`;
+  `src/meta/strategy.rs:521-531`).
+- **The port**: the lazy DFA for those regexes (D-031). The dense DFA is ported (Phase 16, `Leangrep/RegexAutomata/Dfa/`) and `meta` does
+  not use it.
+- **Decided**: A-44, the user, after the measurement: "I do want to port it but it needs to be fast". So it is wanted, and it is not
+  planned until it can be fast.
+- **Measured** (DECISIONS.md PR-28, session 256; estimates, the table is there): the port's dense search costs 27 ns a byte against the
+  lazy DFA's 1.6 to 1.8; one entry is 51 to 55 ns cheaper than the lazy DFA's (10% of `one_every_line`; with a fast scan an estimated 19%
+  there and 12% of `ctl_short_lines`, and no other case of the bench); a build that fails under rg's limits costs 31 to 39 ms at start-up
+  (`\wAh`, `(\w+)Error`, `[A-Z]\w+`, `\w+\s+Error\s+\w+`, in cases of 19.6 to 44 ms); the dense search has no prefilter (3.5 to 40 times
+  slower where `Core` has one); globset's regexes share `Core.new`.
+- **First**, before a planning session writes tasks. "Fast" is read here (the reading is the session's, A-44) as three things a prototype
+  must show: the dense search at least as fast a byte as the lazy DFA; no case slower at start-up; and a gain by Phase 18's rule 4.
+  1. A scan for `Dense.DFA` on its tables, as `scanFwdFast` is for the lazy DFA (P13.32), and a probe of its proof: rule 1 wants it
+     equal to the `while` loop of `Dfa.Search.findFwdImp`.
+  2. The cost of a build that fails: a determinizer fast enough that the 31 to 39 ms do not show, or limits of the port's own (at
+     most 30 NFA states, say) recorded as a difference from rg. Which of the two is the user's choice when the prototype has numbers.
+  3. The `pre` branches of `find_fwd` and `prefilter_restart` (`Dfa/Search.lean`'s header: "wait for Phase 12"), or the dense DFA only
+     where `Core` has no prefilter, a second recorded difference.
+  4. `dfa := false` in globset's configuration (`Leangrep/Globset/Glob.lean`, `newRegex`), unless its start-up is measured and holds.
+  5. A dense branch in `Core.search`, `searchHalf`, `isMatch` and `trySearchMayfail` puts a new field in `Hyp`, `HypHalf`, `HypIsMatch`
+     and `HypSlots` (the dense DFA answers as the PikeVM does): a change of fixed statements (Phase 13 rule 1), to be put to the user
+     with the plan.
+  6. The suites that assert a lazy DFA for a given pattern (`Tests/SearchWorkerLazy.lean`, `Tests/AutomataMetaHybrid.lean`;
+     `testdata/diff/later-dfa.sh` derives its capacities there), checked pattern by pattern.
+  The targets of its gate would be `one_every_line` and `ctl_short_lines`; the four `\w` cases above and `walk_ignore_rules` are the
+  ones that must not regress.
+- **Worth knowing when it is ordered**: the entry cost it removes is also what PR-22's candidates 1 and 4 remove on the lazy path, for
+  every pattern (A-42: candidate 1 accepted, candidate 4 after a prototype). Measured after those, its gain will be smaller than the
+  estimates above.

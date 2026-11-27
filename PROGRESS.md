@@ -18454,3 +18454,13 @@ No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/`, `testdata/
 - **A correction.** This session's survey ("Session 256, continued", item 1 of its list) called the dense DFA "wiring" that `meta` lacks; PLAN.md's "Needs planning" section now points to PR-28 for it.
 - Records: DECISIONS.md (PR-28, Q-44, the numbering line), PLAN.md (a pointer in "Needs planning"). Stubs: none. Performance notes: none (nothing merged).
 - Next (PLAN.md): P19.1, unchanged. Open questions: Q-19, Q-42, Q-43, Q-44.
+
+## Session 256, continued (4): 2026-11-27: A-44: the dense DFA in `meta` is wanted "but it needs to be fast": NP-6 in PLAN.md's "Needs planning" (documents only)
+
+No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/`, `testdata/`, `c/` or `.github/`.
+
+- **A-44** (Q-44): "ok lets add it to the "needs planning" tier as well in this case. I do want to port it but it needs to be fast". The dense DFA in `meta` is NP-6 at the end of PLAN.md, a brief with no status marker. It carries PR-28's numbers and what has to be shown before a planning session writes tasks; my reading of "fast" (A-44 says it is mine): the dense search at least as fast a byte as the lazy DFA's,
+  no case slower at start-up, and a gain by Phase 18's rule 4. Six prerequisites are listed there (a proved fast scan; the cost of a failed build, by a faster determinizer or by limits of the port's own; the prefilter branches; globset; the new field in `Hyp` and its three siblings; the suites that assert a lazy DFA).
+- Not decided, and to be put to the user with the plan: rg's limits or the port's own; the new hypothesis in the four fixed theorems.
+- Records: PLAN.md (NP-6; the section's introduction, the bullet of "How to use this file" and the row of the table of phases say six), DECISIONS.md (A-44; Q-44 off the list; PR-28's header). Stubs: none. Performance notes: none.
+- Next (PLAN.md): P19.1, unchanged. Open questions: Q-19, Q-42, Q-43.
