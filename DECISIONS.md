@@ -4000,12 +4000,12 @@ within 5%). The line counts agree in every row.
    one (the byte, its class, the transition), so it would reach the lazy DFA's speed and not pass it.
 2. **One entry is cheaper, by 51 to 55 ns**: on `''` 218 to 221 ns an entry on the lazy DFA and 167 on the dense one, which is 41 to 44
    ms of `one_every_line`'s 432 (10%). On `.` there is no difference: the dense search reads about three bytes there at 27 ns each.
-   **An estimate of the best case, with a fast scan** (those byte steps at the lazy loop's cost): about 105 ns an entry on `''` and 80 on
-   `.`, so about 19% of `one_every_line` and 12% of `ctl_short_lines` (65,536 lines, 43.9 ms). Those are the two cases of the bench whose
+   **An estimate of the best case, with a fast scan** (those byte steps at the lazy loop's cost): a saving of about 105 ns an entry on
+   `''` and 80 on `.`, so about 19% of `one_every_line` and 12% of `ctl_short_lines` (65,536 lines, 43.9 ms). Those are the two cases of the bench whose
    pattern is trivial and matches every line. No other case has a pattern that reaches `Core`, gets a dense DFA and enters it once a line.
 3. **A build that fails costs 31 to 39 ms.** Four of the 15 patterns, each with one `\w`, determinize up to the 262,144 bytes and give up.
    Their cases take 19.6 to 44 ms in all (`one_only_matching_count`, `one_surrounding_words`, `one_only_matching`, `tree_unicode_word`):
-   under grep-regex's limits each would be 70% to 200% slower at start-up, a regression by rule 3 wherever the case is eligible. rg makes
+   under grep-regex's limits each would be 80% to 200% slower at start-up, a regression by rule 3 wherever the case is eligible. rg makes
    the same attempt and its timings do not show it; the port's determinizer would have to be about a hundred times faster to follow.
 4. **The dense search has no prefilter** (`Dfa/Search.lean`: the `pre` branches of `find_fwd` "wait for Phase 12"), and rg hands `Core`'s
    prefilter to the dense DFA: the three rows with one are 3.5 to 40 times slower.
