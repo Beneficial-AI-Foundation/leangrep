@@ -17583,13 +17583,16 @@ New file `LeangrepProofs/AhoCorasick/Automaton.lean`, cut out of PLAN.md's block
 Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `4917c1f34c5912a3d97176166cd8d3963cd38f74` (P18.6b).
 New file `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`; `LeangrepProofs.lean` has the one import line below the line of
 `LeangrepProofs.AhoCorasick.Automaton`. Nothing under `Leangrep/` or `Tests/` changed. The printed text of step 1 (through
-`byteClasses_eq_foldl`, with its proof) is in the file character for character from line 2 (`diff` against the block prints nothing);
-the helpers follow it and the printed statement of `trie_wf` follows them, its `sorry` replaced by two lines. No field was added to
+`byteClasses_eq_foldl`, with its proof) was cut out of PLAN.md by script and is in the file character for character from line 2:
+`diff` of file lines 2 to 118 against the block's lines 1 to 117, and of the three lines of the `trie_wf` statement up to `:=`, print
+nothing (`.lake/p18.6/c/diff-head.txt`, `diff-trie_wf.txt`). The helpers follow the printed head and the printed statement of `trie_wf`
+follows them, its `sorry` replaced by two lines. No field was added to
 `TransWF` or `TrieWF`. One line was added above the printed head: `import LeangrepProofs.RegexAutomata.Util.Alphabet` (P18.5b's
 `ByteSet.contains_eq` and `testBit_add`, which point 3 needs).
 
 - Run first: `lake test -- aho-corasick` printed `aho-corasick: 180 passed, 0 failed, 0 skipped` (`semantics`: 1510 needle sets, 1013436 checks)
-  before the proof module existed.
+  after the module existed with the printed text and the one `sorry` of `trie_wf` (it compiled with that warning) and before any proof was
+  written; the proof was then developed in scratch files outside the repository and assembled into the module at the end.
 - Proved, by the plan's four points (all in the one module; the guard of `trie_wf` prints `[propext, Classical.choice, Quot.sound]`, so it holds as printed):
   1. *Sorted lists*: `ftsp_eq_lk` (`followTransitionSparse` is the list function `lk`), `lk_mem`, `lk_none`, `lk_cases`, `insTrans_toList`,
      `insTrans_toList0` (`insertTransition` is the list function `insL`), `insL_srt`, `mem_insL'`, `mem_insL_new`, `mem_insL_of_ne`, `lk_insL`,
@@ -17611,13 +17614,14 @@ the helpers follow it and the printed statement of `trie_wf` follows them, its `
 - The plan's routes held without a change of any printed statement. Things found on the way, for P18.6d to P18.6g: `set`, `by_contra`, `conv_lhs` are Mathlib
   (not available: use `generalize` and `Classical.byContradiction`); `if_pos` and `if_neg` are deprecated here (the module has `ite_pos'` and `ite_neg'`);
   a structure field `∀ s, ...nfa.states[s]!.sparse...` needs `s : Nat` written; `NFA.trie pats` unfolds to `densify (stg (buildTrie nfa0 pats))` by `rfl`
-  (`trie_eq`), and `nfa0.states[j]!` for `j < 4` by `rfl`, so no `NFA.new` ever has to be unfolded; `dense0` (no dense row before `densify`) is what lets the
+  (`trie_eq'`), and `nfa0.states[j]!` for `j < 4` by `rfl`, so no `NFA.new` ever has to be unfolded; `dense0` (no dense row before `densify`) is what lets the
   whole build speak of `lk` lists.
 - `lake build`: "Build completed successfully (456 jobs)", one more than after P18.6b; the only warning is the old `hj` of `Packed/RabinKarp.lean:231`.
 - The four commands, after the last edit: `lake build` 456 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped (the 75 lines are
   identical to P18.6b's); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`; `lint: ok`.
 - The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` twice. Nothing was timed.
-- Evidence: `.lake/p18.6/c/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`).
+- Evidence: `.lake/p18.6/c/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`,
+  `diff-head.txt`, `diff-trie_wf.txt`; `printed.txt` is the block cut out of PLAN.md and `DONE` the marker of the background run: neither is evidence).
 - Records: PLAN.md (P18.6c `[x]`; Phase 13 "The library" gains the line for `Nfa/Noncontiguous.lean`). PORT_MAP.md is not changed (as in P18.6b).
 - Stubs: none. Performance notes: unchanged.
 - Next: P18.6d.
