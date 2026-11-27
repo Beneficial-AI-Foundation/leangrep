@@ -21,6 +21,18 @@
 #include <stdint.h>
 #include <string.h>
 
+/* macOS's libc has no `memrchr` (a GNU extension): a plain backwards scan with the same
+ * contract, only so the port compiles there (it targets Linux, D-014). */
+#ifdef __APPLE__
+static void *memrchr(const void *s, int c, size_t n) {
+    const unsigned char *p = (const unsigned char *)s + n;
+    while (n--) {
+        if (*--p == (unsigned char)c) return (void *)p;
+    }
+    return NULL;
+}
+#endif
+
 /* `Memchr.clamp`: the range `[*start, *stop)` of an array of `size` bytes. */
 static void clamp(size_t size, b_lean_obj_arg start_o, b_lean_obj_arg stop_o, size_t *start,
                   size_t *stop) {
