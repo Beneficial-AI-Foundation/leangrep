@@ -18297,3 +18297,22 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
 - Records: PLAN.md (P18.6j `[x]`; the sentence of "## Phases" on the order of P18.6's tasks names P18.6i2). PORT_MAP.md, DECISIONS.md, TESTING.md, CLAUDE.md: no sentence about the step is false on the merged tree (CLAUDE.md's crate row already names `Leangrep.AhoCorasick.*`: it came with the step); no change.
 - Stubs: none. Performance notes: one line added ("Phase 18, after P18.6").
 - Next (PLAN.md): the coordinator publishes `main` by `git merge --ff-only` of this entry's commit, after checking that `main` is still A. Phase 18 then has no step left but P18.3b (`[ ]`, the late path of A-35); a session that finds no other `[ ]` task stops.
+
+## Session 256: 2026-11-27: a colleague's review of `e40cf48` checked against `main`; the user's answer on macOS (A-40, Q-42) (documents only)
+
+No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/`, `testdata/`, `c/` or `.github/`. The review (pasted by the user; not in the repository) was written at `e40cf48` (session 219). `main` is `193d922`, 63 commits later,
+with PR #1 (`97f8465`: CI, a release workflow, CONTRIBUTING.md) and PR #2 (`64cae87`: "Build and run on macOS") merged.
+
+- **The four commands on `193d922`** (the main checkout, which holds an uncommitted edit of `Leangrep/AhoCorasick/Packed/RabinKarp.lean`, not this session's: `hj` renamed `_hj` in `findSkipFrom`): `lake build` "Build completed successfully (459 jobs)";
+  `lake test` 75 summary lines, 732,873 passed, 0 failed, 25,968 skipped (summed from the lines as printed), 333 s; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed`, 100 s; `lint: ok`.
+  `scripts/difftest.sh` again with `LEANGREP` set to a wrapper that sets `LEAN_ABORT_ON_PANIC=1`: 2903 passed, 0 failed, so no case reaches a panic.
+- **`.github/workflows/ci.yml` does not check the proofs.** Its build step passes `build-args: "leangrep"` and nothing imports `LeangrepProofs`: `lake build -v leangrep` is 308 jobs with no module of the proof library, `lake build -v leangrep_test` has none either,
+  and the default `lake build` has them. The comment at `ci.yml:23` says the step checks the proofs. Today only `lean_action_ci.yml` (lean-action's default `lake build`) does. Not changed: the fix (drop `build-args`, then delete `lean_action_ci.yml`, in that order) waits for the user's word.
+- **A panic in a compiled program** (measured on v4.35.0 with a scratch program, not on `leangrep`): an out-of-bounds `xs[i]!` prints to stderr, returns the default, and the program goes on and exits 0; after `lean_set_exit_on_panic(true)` it exits 1 (for a grep, "no match");
+  after `setenv("LEAN_ABORT_ON_PANIC", "1", 1)` inside the process it aborts, status 134. Only the test driver sets the variable (`Tests/Main.lean`). Proposed to the user (one call from `Main.lean` through `c/leangrep_os.c`); not planned.
+- **Also reported to the user, none acted on**: README.md's status line is P12.2's and says "the one C file"; `CONTRIBUTING.md:26`, `ci.yml:17` and `release.yml:22` say the port does not build on macOS; no `LICENSE` file is tracked and `release.yml:44` copies one;
+  `innerLiterals` (`Tests/GrepRegex.lean`) compares the inner-literal regex on and off for hand-written patterns only. `gh` returned HTTP 401, so no CI run and no PR thread was read. PR-20's candidate 5 (a semantics for the NFA, the PikeVM proved against it) is the standing "next proof project" (A-29 answer 2);
+  the review proposes the soundness of literal extraction before it, and the user has not chosen.
+- **A-40**: "macOS is a target." DECISIONS.md has the answer with my readings, Q-42 (what the target covers, with a default for each part) and a pointer line under D-014. No task is planned: nothing about macOS can be run on this machine, so the first task is a macOS CI job and a way for a session to read its result.
+- Records: DECISIONS.md (A-40, Q-42, D-014's pointer, the numbering line). PLAN.md, PORT_MAP.md, TESTING.md, CLAUDE.md: unchanged. Stubs: none. Performance notes: none.
+- Next (PLAN.md): P18.3b is still the only `[ ]` task; its text names the totals before P18.5 and P18.6 (442 jobs, 732,447 passed, difftest 2865), where `main` has 459, 732,873 and 2903. The macOS tasks and the review's other items wait for the user's decisions.

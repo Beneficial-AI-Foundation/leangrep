@@ -420,6 +420,9 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 
+*Amended by A-40 (2026-11-27, session 256): macOS is a target. "Linux only", here and wherever a file cites this decision, is the state of
+the code and the tests until the tasks of that answer land; Q-42 asks what the target covers.*
+
 Lean's `IO.FS.Metadata` has no device or inode number and its `FileType` has only `dir`,
 `file`, `symlink`, `other`. Measured on Linux with v4.35.0:
 
@@ -2159,6 +2162,28 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     - **D-026 is closed up to the budget only**, and the divergence above it (rg searches under `--regex-size-limit 0`, the port exits 2, as
       it did before P18.6i) goes back into TESTING.md "Known divergences".
   - Statuses: PR-27 "proposed". Open questions: Q-19, Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40; numbering continues from Q-42.
+- **A-40 (D-014; session 256, in reply to an assessment of a colleague's review of `e40cf48`).** The assessment asked "Is macOS a target?", said
+  that D-014 and CLAUDE.md say Linux only and that PR #2 (`64cae87`, "Build and run on macOS") left no record in this file, and recommended
+  "builds, best effort": a build-only macOS job and nothing more. The user's answer: "macOS is a target."
+  - **My readings, not the user's words.**
+    - **D-014's "Linux only" no longer binds new work**: the port is to build, pass its tests and agree with rg on macOS as well as on Linux.
+      The recommendation of a build-only job was not taken. What "a target" covers beyond that is Q-42.
+    - **No document that states the current state is changed, and nothing is planned**: CLAUDE.md, README.md, CONTRIBUTING.md, SCOPE.md,
+      PLAN.md and the workflows still say Linux only, which is true of what is built and tested today. They change with the tasks that make
+      it false.
+    - **Nothing about macOS has been run in a session**: this machine is Linux and `gh` was not authenticated (HTTP 401), so neither a macOS
+      build nor a CI result was seen. The first task is therefore a macOS CI job and a way for a session to read its result; no task text
+      can be checked before that.
+    - **What the code shows, read and not run** (`grep -rn '/proc/' Leangrep`). Without `/proc`: the arguments and the environment fall back
+      to Lean's lossy decoding (`Os.IO.argsOs`, `getEnvOs`), the working directory to `IO.currentDir` (`currentDirOs`); a path with an escape
+      character cannot be opened (`openReadShim` opens `/proc/self/fd/N`); a standard stream closed at start is not detected
+      (`Cli.closedAtStart`, as PR #2 left it); `--sort modified` and `--sort accessed` are rejected (`SortMode.supported` probes
+      `/proc/self/exe`, and `HiArgs` calls it with no other path). `scripts/difftest.sh` uses `mv -T`, `timeout -k` and `/dev/full`.
+    - **What the review reports, not verified here**: eight suites (`searcher-mod`, `ignore-dir`, `walk`, `walkdir`, `flags-hiargs`,
+      `flags-config`, `cli-pattern`, `os`) crash on macOS because APFS refuses file names that are not UTF-8, and the self-test of
+      `scripts/difftest.sh` fails there.
+  - Statuses: D-014 amended (a pointer line there). New open question: Q-42. Open questions: Q-19, Q-30, Q-31, Q-32, Q-34, Q-38, Q-39, Q-40
+    and Q-42; numbering continues from Q-43.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -2900,7 +2925,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-42.
+the answer.` Numbering continues from Q-43.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -2957,6 +2982,15 @@ the answer.` Numbering continues from Q-42.
   a needle set for an anchored match, and the port answers that case with the packed Rabin-Karp's proved `matchAt`. Is that the port you
   want for this round, or should the contiguous NFA (or the anchored automaton) be a task of the step? Nothing waits on the answer:
   P18.6a to P18.6j run as written, and either can be added after them without changing a theorem.
+- **Q-42 (A-40; D-014).** "macOS is a target": what does that cover? Until you say otherwise the session that plans the macOS tasks takes
+  these defaults. (1) Machines: Apple silicon on GitHub's `macos-latest` runner; Intel Macs are not tested. (2) The oracle: rg 15.2.0 built
+  for macOS, with `scripts/difftest.sh` made to run there (it uses `mv -T`, `timeout -k` and `/dev/full` today); a case that needs something
+  macOS does not have is reported as skipped there, never dropped, and still runs on Linux. (3) File names that are not UTF-8: where the
+  file system refuses the name (APFS, by the review's report), the checks that create one are reported as skipped; they still run on Linux.
+  (4) Where the port reads `/proc` (arguments, environment and working directory by bytes, opening a path that is not UTF-8, a standard
+  stream closed at start, `--sort modified` and `accessed`): each gets a macOS implementation or a recorded divergence, decided task by
+  task; `--sort` first, because there a flag is rejected. (5) Releases: a macOS binary from `release.yml`. (6) Performance: no macOS bench;
+  Phase 18's gates stay on the Linux machine they were measured on. Nothing waits on the answer: no macOS task is planned yet.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
