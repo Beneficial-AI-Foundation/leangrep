@@ -414,6 +414,8 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
   replaces (`Choice.find_ahoCorasick_eq_rabinKarp`, from `Choice.new_eq_ahoCorasick` and
   `Choice.fromRabinKarp_eq_rolling`), `prefix` is the packed Rabin-Karp's `matchAt` (`Choice.prefix_ahoCorasick_eq_rabinKarp`),
   and `isFast` stays false. Teddy stays skipped. `Pre::from_alternation_literals` is still skipped (P18.6i).
+- **Amended in session 253 (P18.6i).** `Pre::from_alternation_literals` and `meta/literal.rs` are ported
+  (`Meta/Strategy.lean`), on the noncontiguous NFA where rg searches the contiguous one.
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 
@@ -873,6 +875,9 @@ strategy of `meta` that the port does not have.
   `-e foo -e bar`, `-i foo` and `[abc][123]` build under `--regex-size-limit 0` as on rg; their
   rows are out of TESTING.md's known divergences and the cases are in `later-search.sh`. Only
   `Pre::from_alternation_literals` (at least 3,000 plain literals) is left.
+- **Closed in session 253 (P18.6i).** `Pre::from_alternation_literals` is ported: a plain alternation of 3,000
+  literals or more builds no NFA, so it searches under any `--regex-size-limit`, as on rg (`needles.sh`:
+  `--regex-size-limit 0` with 3,000 literals, with 2,999, and with `-w`). No case of this decision is left open.
 
 ### D-027 Walker, filter, input, configuration and diagnostic flags: what to keep, what differs
 

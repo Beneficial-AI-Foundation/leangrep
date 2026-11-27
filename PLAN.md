@@ -4949,6 +4949,7 @@ LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
 LeangrepProofs/RegexAutomata/Util/Prefilter.lean  P13.13, P13.22 to P13.27, P18.6h-prep, P18.6h
 LeangrepProofs/RegexAutomata/Util/Alphabet.lean   P18.5b
 LeangrepProofs/RegexAutomata/Meta/Strategy.lean   P13.14, P13.30, P13.31
+LeangrepProofs/RegexAutomata/Meta/Literal.lean    P18.6i
 LeangrepProofs/RegexAutomata/Hybrid/Search.lean   P13.32
 LeangrepProofs/Globset/Glob.lean                  P13.17 to P13.19, P13.45 to P13.49
 LeangrepProofs/Globset.lean                       P13.50 to P13.56 (the glob set; the path of `Leangrep/Globset.lean`)
@@ -17236,7 +17237,7 @@ end Leangrep.AhoCorasick
   the proof-library entry for the path actually retained. Follow the rollback procedure on a
   failed gate and continue with i on prep.
 
-### P18.6i `[ ]` A plain alternation of 3,000 literals or more is searched by Aho-Corasick alone: `Pre.fromAlternationLiterals` (the second switch)
+### P18.6i `[x]` A plain alternation of 3,000 literals or more is searched by Aho-Corasick alone: `Pre.fromAlternationLiterals` (the second switch)
 - Depends on h-prep. Start at the retained commit after the h decision, including when h was dropped.
 - Files: `Leangrep/RegexAutomata/Meta/Strategy.lean`, `Tests/AutomataPrefilter.lean`,
   `testdata/diff/needles.sh`, a proof module under `LeangrepProofs/RegexAutomata/Meta/` and its root import.
