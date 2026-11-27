@@ -20,6 +20,4 @@ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosureExplore
 Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean nexts
 Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean searchLoop
 Leangrep/RegexAutomata/Util/Iter.lean collect
-Leangrep/RegexSyntax/Hir.lean alternation
-Leangrep/RegexSyntax/Hir.lean liftCommonPrefix
 Leangrep/Walkdir.lean next

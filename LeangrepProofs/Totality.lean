@@ -84,3 +84,8 @@ example := @Globset.Parser.parse.eq_def
 -- P19.9
 example := @Memchr.memmem.TwoWay.find.eq_def
 example := @Memchr.memmem.TwoWay.rfind.eq_def
+
+-- P19.10
+example := @RegexSyntax.Hir.nodeCount.eq_def
+example := @RegexSyntax.Hir.alternationGo.eq_def
+example := @RegexSyntax.Hir.liftCommonPrefixGo.eq_def

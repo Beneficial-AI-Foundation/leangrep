@@ -31,6 +31,10 @@ Deliberate differences from Rust:
   saturates, and become `none` where Rust's `checked_*` does.
 - `lift_common_prefix` returns `Option Hir`: on failure the caller still has the branches.
 - Not ported: the `Drop` impl, `Debug` formats other than `LookSet`'s, `memory_usage`.
+- `alternation` and `liftCommonPrefix` go through `alternationGo` and `liftCommonPrefixGo`, which
+  take fuel, the branches' `nodeCount` (PLAN.md P19.10): the lifting recurs on suffixes that
+  `concat` rebuilds, so it has no measure without lemmas about `concat`. The fuel never runs out;
+  if it did, the prefix would only not be lifted.
 -/
 namespace Leangrep.RegexSyntax
 
@@ -766,34 +770,40 @@ def singletonBytes (hirs : Array Hir) : Option (Array UInt8) :=
     if bytes.size != 1 then failure
     return bytes[0]!
 
+/-- The number of nodes of an HIR, its properties not counted. Lean only: the fuel of
+`alternation` (each level of `liftCommonPrefix` takes at least one node from every branch, and
+`concat` and the flattening of nested alternations add none). -/
+def nodeCount : Hir → Nat
+  | ⟨.repetition ⟨_, _, _, sub⟩, _⟩ | ⟨.capture ⟨_, _, sub⟩, _⟩ => sub.nodeCount + 1
+  | ⟨.concat subs, _⟩ | ⟨.alternation subs, _⟩ => subs.foldl (fun n h => n + h.nodeCount) 1
+  | _ => 1
+
 mutual
 
-/-- An alternation: nested alternations are flattened; zero members give `fail`, one gives
-that member; alternations of one-scalar literals, one-byte literals or classes become one
-class; a common prefix of concatenations is factored out. -/
-partial def alternation (subs : Array Hir) : Hir := Id.run do
+/-- `alternation` with its fuel (`nodeCount`); `fuel = 0` only stops the lifting of a common
+prefix, which leaves an alternation that matches the same. -/
+def alternationGo (fuel : Nat) (subs : Array Hir) : Hir := Id.run do
   let mut new : Array Hir := #[]
   for sub in subs do
     match sub.kind with
     | .alternation subs2 => new := new ++ subs2
     | _ => new := new.push sub
-  match new with
-  | #[] => return fail
-  | #[x] => return x
-  | _ => pure ()
+  -- Not `match new with | #[] | #[x]`: Lean derives no equation for that match here.
+  if new.size == 0 then return fail
+  if new.size == 1 then return new[0]!
   if let some singletons := singletonChars new then
     return «class» (.unicode (.new (singletons.map fun ch => ⟨ch, ch⟩)))
   if let some singletons := singletonBytes new then
     return «class» (.bytes (.new (singletons.map fun b => ⟨b, b⟩)))
   if let some cls := classChars new then return «class» cls
   if let some cls := classBytes new then return «class» cls
-  if let some hir := liftCommonPrefix new then return hir
+  if let some hir := liftCommonPrefixGo fuel new then return hir
   return ⟨.alternation new, Properties.alternation new⟩
+termination_by (fuel, 1)
 
-/-- If every branch is a concatenation and they share a non-empty prefix, the equivalent
-`prefix(?:suffix1|suffix2|...)`. Rust returns the unchanged branches on failure; here the
-caller still has them, so failure is `none`. -/
-partial def liftCommonPrefix (hirs : Array Hir) : Option Hir := do
+/-- `liftCommonPrefix` with its fuel. -/
+def liftCommonPrefixGo (fuel : Nat) (hirs : Array Hir) : Option Hir := do
+  let fuel + 1 := fuel | failure
   if hirs.size ≤ 1 then failure
   let .concat first := hirs[0]!.kind | failure
   if first.isEmpty then failure
@@ -808,9 +818,24 @@ partial def liftCommonPrefix (hirs : Array Hir) : Option Hir := do
   let suffixAlts := hirs.map fun h => match h.kind with
     | .concat xs => concat (xs.extract len xs.size)
     | _ => panic! "lift_common_prefix: not a concat" -- unreachable: every branch was checked above
-  return concat ((first.extract 0 len).push (alternation suffixAlts))
+  return concat ((first.extract 0 len).push (alternationGo fuel suffixAlts))
+termination_by (fuel, 0)
 
 end
+
+/-- An alternation: nested alternations are flattened; zero members give `fail`, one gives
+that member; alternations of one-scalar literals, one-byte literals or classes become one
+class; a common prefix of concatenations is factored out. -/
+def alternation (subs : Array Hir) : Hir :=
+  -- ponytail: fuel in place of a measure; it cannot run out (see `nodeCount`). The upgrade is
+  -- a proof that `liftCommonPrefix` lowers the branches' total `nodeCount`.
+  alternationGo (subs.foldl (fun n h => n + h.nodeCount) 1) subs
+
+/-- If every branch is a concatenation and they share a non-empty prefix, the equivalent
+`prefix(?:suffix1|suffix2|...)`. Rust returns the unchanged branches on failure; here the
+caller still has them, so failure is `none`. -/
+def liftCommonPrefix (hirs : Array Hir) : Option Hir :=
+  liftCommonPrefixGo (hirs.foldl (fun n h => n + h.nodeCount) 1) hirs
 
 /-- The class for a flavour of `.`. -/
 def dot : Dot → Hir

@@ -20337,7 +20337,7 @@ nothing; the four commands give the recorded counts (the suite `contracts` compa
 `Finder.find` with the naive search on 94,648 inputs), and `lint: ok`; the timing reading as
 P19.4.
 
-### P19.10 `[ ]` `Hir.alternation` and its common-prefix lifting
+### P19.10 `[x]` `Hir.alternation` and its common-prefix lifting
 
 **Files:** `Leangrep/RegexSyntax/Hir.lean`.
 
