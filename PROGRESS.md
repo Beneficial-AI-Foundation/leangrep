@@ -18788,3 +18788,80 @@ Phase 18 gate reading, decision on medians (A-35) (A = before, B = after; intege
 - Evidence: `.lake/p19/table/` (`A`, `B`, `identity.txt`, `1.A.*` to `4.A.*`, `gate.log`, `progress.log`, `DONE`, `checks.txt`, `pair1.*`, `pair2.*`, `pooled.*`) and `.lake/p19/P19.14/` (`step1.txt`, `four-*`, `report.md`, `status-after-commit.txt`). The collaborator's uncommitted edit of `Leangrep/AhoCorasick/Packed/RabinKarp.lean` was present and not committed; `bench.txt` and `bench-ctl.txt` left alone.
 - Stubs: none added or removed. Performance notes: none (the phase's table shows no case slower and the geometric means within 1.2% of the base).
 - Next: Phase 19 is closed; PLAN.md says what comes next.
+
+## Session 272: 2026-11-27: planning Phase 20 (the regex engine proved correct, tier A; A-45): seventeen `PRIMARY_SPEC` theorems against the HIR's semantics, three printed patches, two questions; nothing under `Leangrep/` changes
+
+The user asked for a check of the regex engine and a plan of sessions that prove it correct, with lean-regex as a reference cited
+where used, the most important properties first, and the list of properties before the plan (A-45, their words there).
+
+**What the session wrote.**
+- PR-29, the list of properties, in tiers. The user then chose: the HIR over bytes, all of tier A, tier B later, small gated port
+  changes, and a `PRIMARY_SPEC` comment on each primary theorem.
+- PLAN.md Phase 20 (P20.1 to P20.21) and NP-7.
+- In DECISIONS.md: A-45, PR-29, PR-30 and PR-31, Q-45 and Q-46, and a note on D-002 (lean-regex pinned).
+- TESTING.md: suite `regex-spec`.
+- No file under `Leangrep/`, `LeangrepProofs/`, `Tests/` or `scripts/` changes, nor CLAUDE.md: P20.1's patch adds the suite, the
+  proof module and the scripts' lines.
+- Evidence, not a dependency, is in `/home/semar/.cache/leangrep-baselines/phase20-plan/` (`MANIFEST.md` lists it).
+
+**The survey.**
+- **The engine.** On `136b9f0`, every line rg prints is chosen through the matcher's `findCandidateLineWindow` and `shortestMatchAt`.
+  Both call `Meta.Regex.searchHalfWith`, which runs `Pre` (literals alone) or `Core` (the forward lazy DFA, then the PikeVM).
+  grep-regex builds every regex with `utf8Empty := false` and the line terminator `\n`.
+- **lean-regex** at `b268c97`. Its backtracker and PikeVM are proved sound and complete. Leftmost-first is a TODO in its `Spec.lean`;
+  its `BacktrackingTree` semantics is used by no engine theorem. `regexvibe`'s flat PikeVM is tested, not proved. It needs Mathlib
+  and Lean 4.36.
+
+**Findings that shaped the plan.**
+- **`instBEqHir.beq_1` is `opaque`**, so `Hir.alternation`'s prefix lifting can be proved about only after a port change, `Hir.eqb`
+  (PR-30, Q-45). `DecidableEq` cannot be derived for `Hir`; it can for the five leaf types.
+- **The statements needed `Hir.WF`.** Three hand-built HIRs broke the first statements:
+  - `{2,1}` of `a` matched `[0,2)` of `aaa`;
+  - an `empty` claiming `minimumLen 5` found nothing (`isImpossible`);
+  - a literal claiming a `\A` prefix missed `[1,2)` of `ab`.
+  The runnable form returns no ends when `max < min`.
+- **The PikeVM and lazy DFA statements are tied to their builders**, with `NFA.StartsAnchored`. A PikeVM over a hand-made NFA whose
+  two start states are equal searches only at the start.
+- **A6 is stated against the specification, not as equality with the PikeVM.** Equality of ends is priority (tier B). So
+  `HypHalf.agrees` stays a hypothesis of P13.30, and the closing theorems do not need it.
+- **The candidate-line theorem covers both fast-path conditions.** First run: 194 mismatches, all where the matcher's
+  `lineTerminator` is `none`. The searcher also takes the fast path when `nonMatchingBytes` contains `\n`, so the statement is over a
+  byte `b` from either. `Built` then needs the inner literals' bytes to be neither non-matching nor the terminator (checked: 193
+  matchers, 0 wrong).
+- **The PikeVM's half search** (PR-31, Q-46): `searchSlotsImp` with no slots gives the end and pattern `searchHalfNofail` gives through
+  all slots. With it, A2 needs no capture slots.
+
+**Runs** (each a native build against the repository's objects; every count with 0 wrong):
+- spec against engine, regex suite and 4,000 random patterns: half searches 19,908 (meta, with and without the lazy DFA), `isMatch`
+  19,908, `isImpossible` 19,908, properties 30,069, `nonMatchingBytes` 30,069, strip 76,726, prefixes 876, exact prefixes 244,
+  inner literals 938;
+- NFA well-formed 4,977; compile, from the pattern, anchored and unanchored starts, 67,646 each; PikeVM half 8,420 and `isMatch`
+  8,420; prefilter skip 5,146; lazy DFA half 7,271 and existence 14,869;
+- matcher: line terminator 1,678, non-matching bytes 2,721, candidate line 23,665, shortest match 38,067;
+- `TranslatesWF` 36,959 HIRs; `Hir.eqb` against `==` 1,569,056 pairs; the half search, old against new, 2,014 searches.
+- The suite `regex-spec` as printed (P20.1) gives the counts its floors record, about 5% above each floor.
+
+**The patches, applied in scratch worktrees of `136b9f0`.**
+- **P20.1 alone.** `lake build` 463 jobs; `lake test` 76 summary lines, 732,899 passed, 0 failed, 25,968 skipped (main's 732,873
+  plus `regex-spec`'s 26); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **The two port changes** (first form, before the header notes). `lake build` 460 jobs; `lake test` exit 0; difftest 2903 passed,
+  0 failed; `lint: ok`.
+- **P20.1, P20.6 and P20.15, first arrangement** (P20.15's suite hunk made on top of P20.6's; the same port code as printed).
+  `lake build` 463 jobs; `lake test` 76 summary lines, 732,901 passed, 0 failed, 25,968 skipped (`regex-spec: 28 passed, 0 failed,
+  0 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **As printed**, applied in the order P20.1, P20.15, P20.6. The two port patches' suite hunks were moved apart so that they apply in
+  either order, which gives the same tree (checked both ways). `lake build` 463 jobs; `lake test` 76 summary lines, 732,901 passed, 0 failed, 25,968 skipped (`regex-spec:
+  28 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. All 27 statements typecheck against this tree without the
+  scratch copies (`StmtsReal.lean`).
+- The three patches extract from PLAN.md byte for byte (`awk` as printed, then `cmp`).
+- **Not timed.** The two port changes' gate is in their tasks (Phase 19's script); this session ran no timing schedule.
+
+**Late fixes, from the session's review.**
+- `PikeVM.search_spec`'s two clauses are for unanchored inputs only; the suite ran no other.
+- `DFA.trySearchFwd_spec` takes the NFA from the compiler, because the lazy DFA reads summary fields of the NFA (its byte classes)
+  that `NFA.WF` says nothing about.
+- A "no" to Q-45 or Q-46 leaves the waiting tasks `[ ]`, with the reason in their "Depends on" lines, as P18.3b's is, so the
+  next-task rule does not pick them.
+
+**State.** Phase 20 is planned and nothing in it is done. The next task is P20.1. P20.6 to P20.9 wait for Q-45, and P20.15, P20.16
+and P20.19 for Q-46. PORT_MAP.md: no status changed (no port module changed). Stubs: none added or removed. Performance notes: none.

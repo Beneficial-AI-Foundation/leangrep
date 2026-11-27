@@ -88,6 +88,11 @@ list; `scripts/fetch-reference.sh` fetches them from P11.14a on (that task adds 
 Master's lockfile has regex 1.13.1, regex-automata 0.4.18 and aho-corasick 1.1.5; those are
 not used because of D-001.
 
+**Amended in session 272 (A-45, PLAN.md P20.1).** `reference/lean-regex`, the Lean regex engine
+whose proofs Phase 20 follows for structure (pandaman64/lean-regex, Apache-2.0), is pinned by commit,
+`b268c97d00d171eef2989c27af9687f93af24f80`; P20.1 adds it to `scripts/fetch-reference.sh`. It is read,
+never built: it needs Mathlib (D-020).
+
 ### D-003 `reference/` is not committed
 
 `reference/` is gitignored (about 22 MB, and `reference/ripgrep` is its own git repository).
@@ -2311,6 +2316,42 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
       not answered; NP-6 notes it for whoever orders the work.
   - Statuses: Q-44 answered here and off the list. PR-28 "measured; wanted, and not planned until it is fast (A-44): PLAN.md NP-6". Open
     questions: Q-19, Q-42 and Q-43; numbering continues from Q-45.
+- **A-45 (PR-29, PR-30, PR-31; Q-45, Q-46; PLAN.md Phase 20, NP-7; session 272, a planning session).** The user, first:
+  "This is a planning only session. I want you to check our regex-engine and to add to PLAN.md sessions that prove the engine is
+  correct. We may use ./reference/lean-regex as reference, but cite the proofs that were taken from there appropriately. Lets focus
+  on the most important properties first, so get me a list of which are the important properties we need to check before writing the
+  plan itself." The session surveyed the engine and lean-regex and listed the properties in three tiers with four questions (PR-29
+  has the list). The user's answers: "1. lets do HIR over bytes 2. lets do all A tier. 3. lets do it later 4. yes make sure to add a
+  comment with PRIMARY_SPEC at each primary theorem for the properties described. this is a planning only session, so just update
+  PLAN.md with the required information for weaker agents to be able to implement the code without issues. You may also update the
+  other markdown files."
+  - **The answers, to the four questions as put.**
+    1. The specification is the HIR over bytes.
+    2. All of tier A now.
+    3. Tier B, which match and captures, later: PLAN.md NP-7.
+    4. Yes to small gated port changes, as Phase 13 rule 7 allows.
+  - **My readings, not the user's words.**
+    - **"Planning only".** No file under `Leangrep/`, `Tests/`, `LeangrepProofs/` or `scripts/` changed in the repository. What the plan
+      needs there is printed in PLAN.md as patches (P20.1, P20.6, P20.15). Each was applied and run in scratch worktrees; PROGRESS.md
+      session 272 has the counts. The session commits markdown only.
+    - **Answer 4 does not cover the two port changes the plan found.** The question named "a measure argument on a loop, removing
+      `private`". The plan needs `Hir.eqb` in place of a derived `==` (PR-30: Lean's derived `BEq` on `Hir` is `opaque`), and the
+      PikeVM's half search in `searchHalfNofail` (PR-31: not Rust's structure). Each is put to the user (Q-45, Q-46), as PR-16 was, and
+      the tasks that need it wait.
+    - **A6 proves less than the list said.** The list said A6 turns `HypHalf.agrees` into a theorem. That `agrees` is an equality of ends
+      with the PikeVM, which is a priority fact (tier B). The plan proves instead that the lazy DFA's answer meets the specification,
+      which is all the line theorems need; `Hyp.agrees` and `HypHalf.agrees` stay as they are (NP-7).
+    - **Scope limits the statements carry.** These came out of writing and running the statements, not out of the answers:
+      - every statement needs a well-formed HIR (`Hir.WF`): three hand-built HIRs made the engine and the specification disagree;
+      - the translator's output is well formed only as a tested hypothesis (`TranslatesWF`);
+      - anchored and earliest half searches, `utf8Empty = true`, and match kinds other than leftmost-first are outside;
+      - the closing theorems stop at the matcher's calls (`findCandidateLineWindow`, `shortestMatchAt`); the searcher above them is
+        NP-7.
+    - **"PRIMARY_SPEC".** One comment line on each of seventeen theorems, in a fixed form (Phase 20 rule 2), counted by P20.21.
+    - **"Cite the proofs".** Phase 20 rule 3: a header line naming the lean-regex file, commit and licence in each module that follows
+      one, and a doc-comment line on each theorem that follows a named one. Nothing can be copied (Mathlib, `module` syntax).
+  - Statuses: PR-29 "accepted (A-45): PLAN.md Phase 20 and NP-7". PR-30 and PR-31 "proposed" (Q-45, Q-46). Open questions: Q-19, Q-42,
+    Q-43, Q-45 and Q-46; numbering continues from Q-47.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3052,7 +3093,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-45.
+the answer.` Numbering continues from Q-47.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3078,6 +3119,15 @@ the answer.` Numbering continues from Q-45.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-45 (PR-30; PLAN.md P20.6).** May `Hir.alternation`'s prefix lifting compare branches with a written-out `Hir.eqb` in place of the
+  derived `==`? Lean derives `BEq` on the nested type `Hir` as an `opaque` function, so no proof can say what the lifted alternation
+  matches. `Hir.eqb` is the same comparison: the same answer on 1,492,194 pairs in session 272, and the four commands pass with it. It is
+  about 40 lines in `Leangrep/RegexSyntax/Hir.lean`, with one call changed. P20.6 to P20.9 wait (the smart constructors, the strip, the
+  configured HIR). If no, those three tasks need another way to read `==`, which no one has found.
+- **Q-46 (PR-31; PLAN.md P20.15).** May `Core.searchHalfNofail` run the PikeVM's half search (`searchSlotsImp` with no slots, a new
+  `PikeVM.searchHalf`) where Rust runs the whole search and drops the start? The end and the pattern are the same (9,428 searches in
+  session 272, and the four commands pass). The PikeVM's proof (A2) then needs no capture slots, which are tier B. P20.15, P20.16 and
+  P20.19 wait. If no, A2 must also prove the slots of each pattern's group 0, and P20.15 is planned again.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4040,3 +4090,76 @@ within 5%). The line counts agree in every row.
 cost it removes, the entry into the lazy DFA, is what PR-22's candidates 1 and 4 remove on the lazy path itself, for every pattern
 (A-42: candidate 1 accepted, candidate 4 after a prototype; neither planned). If a dense DFA still shows a gain after those, it is
 measured again then. The session's survey called this item "wiring only"; that was wrong, and the user was told before the measurement.
+
+### PR-29 The regex engine proved correct: the properties, in tiers (2026-11-27, session 272, status: accepted, A-45: PLAN.md Phase 20 and NP-7)
+
+The user asked for the list of properties before a plan (A-45). The session read the engine (`Leangrep/RegexSyntax`,
+`Leangrep/RegexAutomata`, `Leangrep/GrepRegex`, the searcher's calls), the proof library, and `reference/lean-regex` at `b268c97`.
+- **lean-regex.** Its backtracker and PikeVM are proved sound and complete against a relational semantics (about 7,400 lines with
+  Mathlib). Leftmost-first is a TODO in its `Spec.lean`. Its flat PikeVM (`regexvibe`) is tested against the plain one, not proved.
+- **The yardstick.** A meaning for the HIR over bytes, validated by running it against the regex suite before any proof; the NFA's paths
+  and its well-formedness.
+- **Tier A: which lines rg prints.**
+  - A1, the compiler: the NFA accepts what the HIR matches.
+  - A2, the PikeVM: sound, complete, and its end belongs to a match at the leftmost start.
+  - A3: no match crosses a line (`nonMatchingBytes`, the strip).
+  - A4, literal extraction never skips a match: prefixes, exact prefixes, grep-regex's inner literals.
+  - A5: `isImpossible` and the HIR's properties.
+  - A6: the forward lazy DFA.
+- **Tier B: what rg shows inside a line** (NP-7). The leftmost-first end, capture groups, the reverse NFA and the reverse lazy DFA,
+  iteration.
+- **Left out.** The parser and the translator (tested against Rust); the look-around assertions against a cleaner definition; the dense
+  and sparse DFAs (off the search path).
+- **The user chose** the HIR over bytes, all of tier A, tier B later, and small gated port changes (A-45).
+- **What session 272 checked** (PROGRESS.md session 272; evidence in `/home/semar/.cache/leangrep-baselines/phase20-plan/`):
+  - the 27 statements PLAN.md prints were typechecked;
+  - every statement that can be run was run, with 0 mismatches;
+  - three hand-built HIRs broke the first statements, which is why `Hir.WF` is a hypothesis;
+  - the patches of P20.1, P20.6 and P20.15 were applied in scratch worktrees, and the four commands passed.
+- **Scope limits in the statements.** `Hir.WF` and `TranslatesWF`; `TwoWayAgrees` and the haystack bound as in Phase 13; unanchored
+  and non-earliest half searches; `utf8Empty = false`; leftmost-first; the matcher, not the searcher.
+
+### PR-30 `Hir.eqb`: the derived `==` that `liftCommonPrefixGo` uses, written out (2026-11-27, session 272, status: proposed, Q-45)
+
+**What.** In `Leangrep/RegexSyntax/Hir.lean`:
+- `DecidableEq` for five non-recursive types (`ClassUnicodeRange`, `ClassBytesRange`, `Look`, `LookSet`, `Properties`);
+- `Hir.Class.eqb`, and `Hir.eqb`, `Hir.HirKind.eqb` and `Hir.eqbList` by mutual recursion;
+- `liftCommonPrefixGo` calls `eqb first[common]! xs[common]!` where it called `==`.
+The patch is PLAN.md P20.6.
+
+**Why.** `instBEqHir.beq_1` is `opaque` (`#print` in session 272). Lean derives `BEq` for a nested inductive with a `partial`
+function, so nothing can be proved about the prefix lifting, and through it about `Hir.alternation`. The strip, the fixed-strings HIR,
+`-w` and `-x`, and the inner literals' regex are all built through `Hir.alternation`. `DecidableEq` cannot be derived for `Hir` itself
+(session 272: "None of the deriving handlers ... applied"). This is the same problem as PR-16 (`Token`'s `==`).
+
+**Same behaviour.**
+- `eqb` compares as the derived `==` does: kinds recursively, classes by their ranges only (`IntervalSet`'s `BEq` ignores `folded`),
+  properties by equality.
+- Session 272 compared them on 1,492,194 pairs of sub-expressions of the regex suite's patterns and 4,000 random ones: no difference.
+- With the change, the four commands pass: build 460 jobs, `lake test` exit 0, difftest 2903 passed, `lint: ok`.
+
+**Cost.** About 40 lines and one call. It is timed by Phase 19's gate (PLAN.md P20.6). It deviates from Rust's text (`==`), not its
+behaviour, for a Lean-specific reason, which the module's header records (CLAUDE.md rule 5).
+
+### PR-31 The PikeVM's half search for `searchHalfNofail` (2026-11-27, session 272, status: proposed, Q-46)
+
+**What.**
+- A new `PikeVM.searchHalf` in `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean`: `searchSlotsImp` with no slots, returning the
+  `HalfMatch`.
+- `Core.searchHalfNofail` in `Leangrep/RegexAutomata/Meta/Strategy.lean` calls it, with the cache plumbing of `isMatchNofail`.
+- Rust's `search_half_nofail` runs `search_nofail` (the whole search, every slot of `capmatches`) and keeps the end.
+The patch is PLAN.md P20.15.
+
+**Why.** The PikeVM's threads, and so its match's end and pattern, do not depend on the slots it carries. Rust's form makes a proof of
+the half search (A2) also prove the capture slots of each pattern's group 0, because `searchNofail` builds the match from them. Those
+slots are tier B.
+
+**Same behaviour.**
+- The old and new forms were equal on 9,428 searches (the regex suite's leftmost-first tests, with and without `earliest`).
+- With the change the four commands pass, including `automata-meta`'s `search_half_eq_nofail` and P13.30's theorems (the build
+  checks them).
+- `capmatches` is no longer written by a half search. Nothing depends on that: `searchSlots` takes its own slots, and
+  `searchNofail` reads the slots of `capmatches` only after a match, which writes them.
+
+**Cost.** About 10 lines. A deviation from Rust's structure for a proof (CLAUDE.md rule 5: recorded in the two modules' headers and
+here). Probably a little faster (no slot copies), not measured.

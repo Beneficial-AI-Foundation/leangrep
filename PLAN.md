@@ -12,6 +12,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 [12R](#phase-12r-review-follow-up) [12](#phase-12-performance)
 [17](#phase-17-the-lazy-dfa-hybrid) [13](#phase-13-proofs)
 [18](#phase-18-performance-round-two)
+[19](#phase-19-totality-every-partial-def-that-can-be-total)
+[20](#phase-20-the-regex-engine-proved-correct-tier-a-which-lines-rg-prints)
 
 ## How to use this file
 
@@ -21,8 +23,8 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 - **Next task** = the first `[ ]` or `[~]` task, in file order, whose dependencies are all `[x]`.
   File order is the order of work, not of phase numbers: Phases 14 to 16 (session 80) stand
   before Phase 11, P11.4b stands inside Phase 15, after the task that unblocks it, and Phase
-  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands after them, and Phase 19
-  (session 257, A-41) last. Each of Phase 18's steps
+  17 (session 149) stands after Phase 12. Phase 18 (session 220) stands after them, then Phase 19
+  (session 257, A-41), and Phase 20 (session 272, A-45) last. Each of Phase 18's steps
   was planned by the user in a session of its own before it was built (A-29). P18.2
   was planned in session 221 (A-30) as P18.2a to P18.2e, P18.3 in session 222 (A-31) as
   P18.3a to P18.3c, P18.4 in session 223 (A-32) as P18.4a and P18.4b, P18.5 in session 237
@@ -36,7 +38,7 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 - `lake test -- NAME` runs the suites whose name starts with NAME (register new suites in
   `Tests/Main.lean`). A skipped test is not a pass; a "done when" line says which skips may
   remain. Check counts ("at least 40 checks") are floors that stop a suite passing vacuously.
-- **The last section, "Needs planning" (A-43), holds briefs, not tasks.** Its entries (NP-1 to NP-6) have no status
+- **The last section, "Needs planning" (A-43), holds briefs, not tasks.** Its entries (NP-1 to NP-7) have no status
   marker, so the next-task rule never picks one; none is built before a planning session of its own has measured it and
   written its tasks here in exact text.
 - If a task turns out too big, split it here (P2.4 becomes P2.4a and P2.4b, each with its own
@@ -149,7 +151,8 @@ is about what the pool does), `lazy.rs`.
 | 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Session 212 (A-28): the user answered Q-29 yes (`mergeSort` in `matchesCandidate`, PR-19 option A, with a gate on the mean of five runs of every case and the whole before/after table with rg and grep shown to the user; P13.55 runs last) and allowed `matches` in `Glob.ext` and `Glob.suffix` (P13.46, P13.49). Nothing in Phase 13 waits for the user; Q-19 holds back no Phase 13 task. **Session 219: P13.56 done, so Phase 13 is complete** (`GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once). What stays tested, not proved: the regex link `RegexAgrees` (A-25), Two-Way's agreement with the naive search (`hTW`), the C `memchr` against its Lean body, and `hsz`; the `meta` dispatch theorems (P13.14, P13.30, P13.31) are relative to `Hyp`, `HypHalf`, `HypIsMatch` and `HypSlots` (the lazy DFA agrees with the PikeVM when it answers; the PikeVM's answer does not depend on the cache); and two scope limits: `GlobSet.matchesCandidate_spec` holds for paths with a file name (`HasName`; a path ending in `..` has none in Rust's basename and extension strategies), `Core.searchSlots_eq_nofail` for fresh capture arrays (`GoodSlots`; a `Captures` reused by `tryCapturesIterAt`, the `-r`/`--json` iteration, is outside it) | 58 | 21 to 58 |
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 (done: sessions 258 to 271) |
-| later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file. No task: each needs a planning session first | - | - |
+| 20 | The regex engine proved correct, tier A (A-45, PR-29; planned in session 272): what decides which lines rg prints, against one specification, the HIR's semantics over bytes (`Hir.Matches`, with a runnable form run by suite `regex-spec`). Seventeen primary theorems, each marked `PRIMARY_SPEC`: the spec's runnable form, the HIR's properties and `isImpossible` (A5), `nonMatchingBytes`, the strip and the configured HIR (A3), the prefix and inner literals (A4), the compiler (A1), the PikeVM (A2), the forward lazy DFA (A6), the meta regex's half search and `isMatch`, and the matcher's candidate-line search and `shortestMatchAt`. Two port changes, each waiting for the user (Q-45: `Hir.eqb`; Q-46: the PikeVM's half search). Three opening tasks write the intermediate statements of the compiler, the PikeVM and the lazy DFA. Tier B is NP-7 | 21, and the tasks P20.13, P20.15 and P20.17 write | not estimated |
+| later | **Needs planning** (A-43, session 256 continued): six things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps; and, since A-44, a dense DFA in `meta` that is fast), as briefs NP-1 to NP-6 at the end of this file; and, since A-45, tier B of the regex engine's proof (NP-7). No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -193,6 +196,9 @@ Phase 19 (session 257, A-41) needs the phases before it only for their code: P19
 one before it (the phase's rule 2: a patch's context is the tree the task before it leaves). It shares no file with P18.3b,
 Phase 18's one open task. Since A-42 (session 256, continued) P18.3b is not a task to take: it rides with the step of PR-25, which is
 not planned (its "Depends on" says so), so the next task is P19.1.
+Phase 20 (session 272, A-45) needs the phases before it only for their code; its own section, "Order and dependencies", gives
+the order inside it. P20.1 is first. P20.6 (and P20.7 to P20.9) wait for the user's answer to Q-45, P20.15 (and P20.16, P20.19)
+for Q-46; the tasks that need neither answer run meanwhile. P18.3b stays as A-42 left it, so after P19.14 the next task is P20.1.
 
 ---
 
@@ -21140,6 +21146,2053 @@ timing reading as P19.4.
 **Done when:** step 1 holds; the table is in PROGRESS.md; the four commands pass with the counts
 P19.13 recorded.
 
+## Phase 20: the regex engine proved correct, tier A: which lines rg prints
+
+Planned in session 272 from the user's request (DECISIONS.md A-45, PR-29): "check our regex-engine and
+to add to PLAN.md sessions that prove the engine is correct. We may use ./reference/lean-regex as
+reference, but cite the proofs that were taken from there appropriately. Lets focus on the most important
+properties first". The session listed the properties (PR-29 has the list); the user chose: the
+specification is **the HIR over bytes**; **all of tier A** now; tier B later (NP-7); small gated port changes
+as Phase 13 rule 7 allows them; and "add a comment with PRIMARY_SPEC at each primary theorem". This
+section binds a session of the phase; PROGRESS.md session 272 has the runs behind it.
+
+**What tier A is.** Everything that decides which lines rg prints. rg finds a line through the matcher
+(`Leangrep/GrepRegex/Matcher.lean`): `findCandidateLineWindow` and `shortestMatchAt` both call
+`Meta.Regex.searchHalfWith`. That runs either the literal strategy `Pre` (a prefilter alone) or `Core`,
+which runs the forward lazy DFA and, when it quits or gives up, the PikeVM. Both search the Thompson NFA,
+which the compiler builds from the HIR. A wrong answer anywhere in that chain is a wrong line, count
+(`-c`) or file list (`-l`). The phase proves each link against one specification, `Hir.Matches`, and
+closes with theorems about the matcher's two calls.
+
+| Property | Primary theorem (`PRIMARY_SPEC`) | Module | Task |
+|---|---|---|---|
+| spec | `Hir.matchEndsB_iff`: the runnable form decides the semantics | `LeangrepProofs/RegexSyntax/Hir.lean` | P20.2 |
+| A5 | `Hir.props_sound`: an HIR's properties are true of its matches | `LeangrepProofs/RegexSyntax/Hir.lean` | P20.3 |
+| A5 | `Meta.RegexInfo.isImpossible_spec` | `LeangrepProofs/RegexAutomata/Meta/Strategy.lean` | P20.4 |
+| A3 | `GrepRegex.nonMatchingBytes_spec` | `LeangrepProofs/GrepRegex/NonMatching.lean` | P20.5 |
+| A3 | `GrepRegex.stripFromMatchAscii_spec` | `LeangrepProofs/GrepRegex/Strip.lean` | P20.8 |
+| A3 | `GrepRegex.ConfiguredHIR.new_lineTerminator` | `LeangrepProofs/GrepRegex/Config.lean` | P20.9 |
+| A4 | `Util.Prefilter.prefixes_sound`, `Util.Prefilter.prefixes_exact` | `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` | P20.11 |
+| A4 | `GrepRegex.Extractor.extractUntagged_sound` | `LeangrepProofs/GrepRegex/Literal.lean` | P20.12 |
+| A1 | `Nfa.Thompson.Compiler.compile_spec` | `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` | P20.14 |
+| A2 | `Nfa.Thompson.PikeVM.search_spec` | `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean` | P20.16 |
+| A6 | `Hybrid.DFA.trySearchFwd_spec` | `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` | P20.18 |
+| closing | `Meta.Regex.searchHalfWith_spec`, `Meta.Regex.isMatchWith_spec` | `LeangrepProofs/RegexAutomata/Meta/Regex.lean` | P20.19 |
+| A3, A4 | `GrepRegex.RegexMatcherBuilder.buildMany_built` | `LeangrepProofs/GrepRegex/Matcher.lean` | P20.20 |
+| closing | `GrepRegex.RegexMatcher.findCandidateLineWindow_spec`, `GrepRegex.RegexMatcher.shortestMatchAt_spec` | `LeangrepProofs/GrepRegex/Matcher.lean` | P20.20 |
+
+Seventeen theorems in all (the rows with two names count two).
+
+**What the phase does not prove, and what stays tested.** These are the scope limits. P20.21 repeats them in
+PROGRESS.md, and DECISIONS.md PR-29 records them.
+- **Tier B is not in this phase (PLAN.md NP-7).** It covers four things:
+  - that the reported end is the leftmost-first one, the end Rust reports (tier A proves an end of *a*
+    match that starts where the leftmost matches start; rg selects the same line either way);
+  - capture groups;
+  - the whole search (`Meta.Regex.searchWith`: the reverse lazy DFA, used by `-o`, colour, `--column`,
+    `-r`, `--json`, multi-line mode);
+  - iteration over matches.
+  `Hyp.agrees` and `HypHalf.agrees` of P13.14 and P13.30 (the lazy DFA gives exactly the PikeVM's end) are
+  priority statements, so they stay hypotheses there. The closing theorems of this phase do not need them.
+- **Hypotheses that stay tested.** `TranslatesWF` (the translator's output is a well-formed HIR, below;
+  suite `regex-spec`, check `TranslatesWF`), `TwoWayAgrees` (Phase 13's `hTW`), and the haystack bound
+  `hay.size < USize.size` (Phase 13's `hsz`).
+- **The parser and the translator are not proved.** The HIR is the specification; the golden corpora
+  already compare the parser and translator with Rust.
+- **Search modes outside the closing theorem.** Anchored searches and earliest half searches are outside
+  `searchHalfWith_spec`. rg's line path uses neither, and `isMatchWith_spec` covers the earliest search
+  `isMatch` runs.
+- **Configurations outside the theorems.** `utf8Empty = true` (rg sets `false`, so the UTF-8 empty-match
+  skip of `Util/Empty.lean` is outside), and match kinds other than leftmost-first.
+- **The closing theorems stop at the matcher.** They do not prove that `Searcher/Core.lean` prints exactly
+  the lines those calls give (`findByLineFast`, `matchByLineSlow`). They also do not prove that
+  look-around reads the same in a buffer window as in a line searched alone. Both are NP-7.
+
+**The specification** (P20.1, `LeangrepProofs/RegexSyntax/Hir.lean`).
+- `Matches lm hay hs h s e` says that HIR `h` matches the bytes `hay[s:e]`. It is the language only: no
+  priority between matches.
+  - A literal is its bytes.
+  - A byte class is one byte in a range.
+  - A Unicode class is the UTF-8 encoding (`String.utf8EncodeChar`) of one scalar value in a range.
+  - A look-around assertion is `lm.matches look hay s hs`: the NFA's own `LookMatcher`, which reads the
+    whole haystack with `hs` (`Input.haystackStart`) as its logical start.
+  - A repetition is `n` copies, with `min ≤ n ≤ max`.
+  - A capture group is transparent. A concatenation and an alternation are what they say.
+- `matchEndsB` is the runnable form. Suite `regex-spec` runs it against the engine and against every
+  statement of this phase in decidable form.
+- `WF` is an HIR as the smart constructors build it: each node's `Properties` are the ones its constructor
+  computes, its classes are canonical (P13.33's `CanonB` and `CanonU`), and its repetitions have
+  `min ≤ max`. Session 272 needed `WF` because the statements quantify over every HIR, and three
+  hand-built HIRs break them. A repetition `{2,1}` of `a` matches `[0,2)` of `aaa` although the
+  semantics allows no count. An `empty` whose properties claim minimum length 5 finds nothing where
+  `[0,0)` matches (`isImpossible`). A literal `b` whose properties claim a `\A` prefix misses `[1,2)` of
+  `ab` (no unanchored prefix is compiled). The translator's output is well formed (`TranslatesWF`:
+  tested), and the smart constructors keep it so (P20.7).
+
+**lean-regex** (`reference/lean-regex`, pinned by P20.1 in `scripts/fetch-reference.sh` at commit
+`b268c97d00d171eef2989c27af9687f93af24f80`, Apache-2.0).
+- **What it proves.** A Lean regex engine whose backtracker and PikeVM are proved sound and complete
+  against a relational semantics, `Expr.Captures` (`correctness/RegexCorrectness`, about 7,400 lines).
+- **What it leaves open.** Leftmost-first, the match an engine returns, is a TODO in its `Spec.lean`. Its
+  `BacktrackingTree` priority semantics (from Barrière, Deng and Pit-Claudel, arXiv:2507.13091) is defined,
+  but no engine theorem uses it. Its flat PikeVM in `regexvibe` is tested against the plain one, not proved
+  equal.
+- **Why nothing can be imported.** Its library needs Mathlib, which D-020 rejects, and Lean 4.36's
+  `module` syntax. Its semantics is over `String` positions, without byte classes, counted repetition,
+  the 18 look-arounds or several patterns.
+- **What tasks take from it.** Structure and lemma shapes, cited by rule 3. The useful files are:
+  - `NFA/Semantics/Path.lean` and `NFA/Semantics/Equivalence/*` for A1 (a path relation, then the
+    two directions between paths and the semantics);
+  - `NFA/Compile.lean` and `regex/Regex/NFA/Compile/ProofData/*` for the compiler's invariants;
+  - `VM/EpsilonClosure/*`, `VM/Path/*` and `VM/Correspondence/*` for A2 (the closure's invariant, a
+    path to every state in the set, and the search's).
+
+**What was checked in session 272.** The evidence is in `/home/semar/.cache/leangrep-baselines/phase20-plan/`
+(evidence, not a dependency).
+- Every Lean block below was typechecked against a worktree of `136b9f0` with this phase's three patches
+  applied (`StmtsReal.lean`: 27 statements with `sorry`).
+- Suite `regex-spec` as P20.1 prints it ran in a clean worktree of `136b9f0` with P20.1's patch: 26
+  checks, 0 wrong, each count about 5% above its floor. The four commands passed there.
+- P20.6's and P20.15's patches apply in either order on P20.1's tree and give the same tree. The four
+  commands passed on it, with `regex-spec: 28 passed, 0 failed, 0 skipped`:
+  - `Hir.eqb` equals the derived `==` on 1,492,194 pairs;
+  - the new `searchHalfNofail` equals the old on 9,428 searches.
+  PROGRESS.md session 272 has the counts.
+- The three hand-built HIRs above were run against the engine, and that run is what led to `WF`.
+
+Read this introduction and the rules before any task of the phase.
+
+### Rules for every task of this phase
+
+1. **Phase 13's rules 1 to 9 apply as written.** The statements are fixed. If a statement turns out false,
+   stop and write it up. Run before proving. No unfinished proof is committed. Each named theorem gets an
+   axiom guard. A theorem that stops compiling is a failing test. The port changes are only the ones
+   listed. The proofs use Lean core only. The session ends as every session does.
+   - "Run before proving" here means suite `regex-spec`: the check named after the theorem must pass
+     (`lake test -- regex-spec`) before you prove it.
+   - Its floors stop it passing vacuously. A task that edits the suite keeps every floor.
+2. **`PRIMARY_SPEC`.** Each of the seventeen primary theorems carries exactly one comment line, starting
+   `-- PRIMARY_SPEC (`, directly above the theorem: above its doc comment if it has one, else above the
+   keyword `theorem`. Paste the line as the task prints it. No other line in `LeangrepProofs` starts with
+   `-- PRIMARY_SPEC`. P20.21 counts them: `grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints
+   `17`.
+3. **Citing lean-regex.**
+   - A module that follows a lean-regex file for structure names it in its header doc comment, in this
+     form:
+     `Structure after lean-regex (reference/lean-regex, commit b268c97, Apache-2.0): <file> (<names>)`.
+   - A theorem whose statement or proof follows a named lean-regex theorem says so in its doc comment:
+     `After lean-regex's <name> (<file>)`.
+   - Nothing is copied: the text could not compile here (Mathlib, `module`), and D-020 forbids adding it.
+     Adapt.
+   - If a task uses no lean-regex file, it cites none.
+4. **The port changes** are P20.6's patch and P20.15's patch, nothing else. Each is applied, checked and
+   timed as Phase 19's tasks were (its rules 1, 3 and 5; "The steps of a timed task"; "Extracting a task's
+   patch"), with `.lake/p20/` in place of `.lake/p19/` and the same gate script, `.lake/p19/gate.sh`. Each
+   waits for the user's answer to its question (Q-45, Q-46). An opening task (rule 5) may find that its
+   block needs another port change. Then it writes a proposal in DECISIONS.md part 3 and stops; it does
+   not change the port.
+5. **The opening tasks write the tasks after them.** P20.13 (A1), P20.15 (A2) and P20.17 (A6) each write
+   the intermediate statements of their block into this file, as P13.13 to P13.16 did. Their tasks are
+   named P20.13a, P20.13b, and so on, directly after the opening task. They meet this phase's standard:
+   - every Lean block exact and typechecked against the tree;
+   - every statement that can be run, run (a `regex-spec` check, with counts);
+   - a "done when" line that can be checked;
+   - the evidence kept outside the repository and named as evidence.
+   The closing task of each block (P20.14, P20.16, P20.18) depends on all of them. The fixed statement of
+   the block's primary theorem does not change (rule 1).
+
+### The library
+
+New modules, and the tasks that fill them, by path (a proof module has the path of the port module it is
+about, Phase 13). Each is imported by `LeangrepProofs.lean` in the task that creates it.
+
+```
+LeangrepProofs/RegexSyntax/Hir.lean                        P20.1 (definitions), P20.2, P20.3, P20.6, P20.7
+LeangrepProofs/RegexSyntax/Hir/Literal.lean                P20.10, P20.11
+LeangrepProofs/GrepRegex/NonMatching.lean                  P20.5
+LeangrepProofs/GrepRegex/Strip.lean                        P20.8
+LeangrepProofs/GrepRegex/Config.lean                       P20.9
+LeangrepProofs/GrepRegex/Literal.lean                      P20.12
+LeangrepProofs/GrepRegex/Matcher.lean                      P20.20
+LeangrepProofs/RegexAutomata/Util/Prefilter.lean           (exists) P20.11
+LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean         P20.13 (definitions)
+LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean     P20.13 and its tasks
+LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean    P20.13's tasks, P20.14
+LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean      P20.15 and its tasks, P20.16
+LeangrepProofs/RegexAutomata/Hybrid/Search.lean            (exists) P20.17's tasks, P20.18
+LeangrepProofs/RegexAutomata/Meta/Strategy.lean            (exists) P20.4, P20.19
+LeangrepProofs/RegexAutomata/Meta/Regex.lean               P20.19
+```
+
+The namespace and `open` lines the printed statements assume (session 272 typechecked them so; a module
+that exists keeps its own and adds what is missing, or puts the new statements in a section of their own):
+
+| Module | `namespace` | `open` |
+|---|---|---|
+| `RegexSyntax/Hir.lean`, `RegexSyntax/Hir/Literal.lean` | `Leangrep.RegexSyntax.Hir` | `Leangrep.RegexAutomata.Util.Look (LookMatcher)` |
+| `GrepRegex/*.lean` | `Leangrep.GrepRegex` | `Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir`, `Leangrep.RegexAutomata.Util.Look (LookMatcher)`; in `Matcher.lean` also `Leangrep.RegexAutomata` |
+| `RegexAutomata/Util/Prefilter.lean` (new statements) | `Leangrep.RegexAutomata.Util.Prefilter` | `Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir`, `Leangrep.RegexAutomata.Util.Look (LookMatcher)` |
+| `RegexAutomata/Nfa/Thompson/*.lean` | `Leangrep.RegexAutomata.Nfa.Thompson` | `Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir`, `Leangrep.RegexAutomata.Util.Look (LookMatcher)` |
+| `RegexAutomata/Hybrid/Search.lean` (new statements) | `Leangrep.RegexAutomata.Hybrid` | `Leangrep.RegexAutomata.Nfa.Thompson` |
+| `RegexAutomata/Meta/*.lean` (new statements) | `Leangrep.RegexAutomata.Meta` | `Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir`, `Leangrep.RegexAutomata.Util.Look (LookMatcher)` |
+
+The lazy DFA's tasks may add `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`,
+`LeangrepProofs/RegexAutomata/Util/Determinize.lean` and `LeangrepProofs/RegexAutomata/Util/Alphabet.lean`
+(that one exists); P20.17 says which.
+
+### Order and dependencies
+
+The tasks run in file order. The next task is the first whose dependencies are done.
+- **P20.1 comes first**, and every task needs it.
+- **Waiting for the user.** P20.6 waits for Q-45, and so do P20.7 to P20.9, which need it. P20.15 waits
+  for Q-46, and so do P20.16 and P20.19 after it.
+- **What can run meanwhile.** P20.2 to P20.5, P20.10 to P20.14, P20.17 and P20.18 need neither answer
+  (P20.17 writes down P20.15's thread-list invariant itself if P20.15 is not done). A session blocked on a
+  question takes the next task whose dependencies are done.
+- **The three automata blocks** (P20.13 to P20.14, P20.15 to P20.16, P20.17 to P20.18) need P20.3 and the
+  NFA definitions of P20.13. They do not need each other otherwise.
+- **The closing tasks.** P20.19 needs P20.4, P20.11, P20.14, P20.16 and P20.18. P20.20 needs P20.5, P20.9,
+  P20.12 and P20.19. P20.21 is last.
+
+### P20.1 `[ ]` The specification, its runnable form, suite `regex-spec`, lean-regex pinned
+
+- Depends on: nothing.
+- **What it adds.**
+  - The proof module `LeangrepProofs/RegexSyntax/Hir.lean`, with the definitions only: `Matches`,
+    `MatchesSeq`, `MatchesRep`, the runnable block (`BytesAt`, `ClassBytes.Has`, `ClassUnicode.Has`,
+    `decodeOne`, `iterEnds`, `moreEnds`, `repEnds`, `matchEndsB`), `WF` and `TranslatesWF`. No theorem.
+  - Suite `regex-spec` (`Tests/RegexSpec.lean`, registered in `Tests/Main.lean`), with the same runnable
+    block, and a lint check that the two blocks are the same text, as P13.17's `matchesB`.
+  - The pin of lean-regex in `scripts/fetch-reference.sh`.
+  - Nothing in `Leangrep/` changes.
+- **The suite** runs on the leftmost-first tests of the regex suite (`testdata/regex/`) and 4,000
+  fixed-seed random patterns and haystacks. For each primary statement of this phase it checks, in
+  decidable form, what the statement says, on the definitions the statement uses. The checks are named
+  after the theorems, with a floor each. Session 272's counts were the floors divided by about 0.95, with
+  0 wrong.
+- Do:
+  1. Extract, check and apply the patch:
+     ```
+     mkdir -p .lake/p20
+     awk -v id="P20.1" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p20/P20.1.patch
+     git apply --check .lake/p20/P20.1.patch
+     git apply .lake/p20/P20.1.patch
+     ```
+     If `git apply --check` fails, stop as Phase 19 rule 1 says.
+  2. `scripts/fetch-reference.sh` (it prints `ok       lean-regex b268c97d00d171eef2989c27af9687f93af24f80`).
+  3. `lake build`, then `lake test -- regex-spec`, which prints `regex-spec: 26 passed, 0 failed, 0 skipped`.
+  4. The four commands.
+- Done when:
+  - `regex-spec: 26 passed, 0 failed, 0 skipped`;
+  - `/usr/bin/grep -c '^-- BEGIN matchEndsB' Tests/RegexSpec.lean LeangrepProofs/RegexSyntax/Hir.lean`
+    prints 1 for each;
+  - `scripts/lint.sh` prints `lint: ok`, and prints the "matchEndsB block differs" error when a byte of the
+    proof module's block is changed (try it, then undo);
+  - the fetch line of step 2 is printed;
+  - the four commands pass, with `lake test`'s counts higher than before by exactly this suite's 26 checks.
+
+```diff P20.1
+diff --git a/LeangrepProofs.lean b/LeangrepProofs.lean
+index 4e5bd91..37dce67 100644
+--- a/LeangrepProofs.lean
++++ b/LeangrepProofs.lean
+@@ -17,6 +17,7 @@ import LeangrepProofs.RegexAutomata.Meta.Literal
+ import LeangrepProofs.RegexAutomata.Meta.Strategy
+ import LeangrepProofs.RegexAutomata.Util.Alphabet
+ import LeangrepProofs.RegexAutomata.Util.Prefilter
++import LeangrepProofs.RegexSyntax.Hir
+ import LeangrepProofs.RegexSyntax.Hir.Interval
+ import LeangrepProofs.RegexSyntax.Utf8
+ import LeangrepProofs.Searcher.Lines
+diff --git a/LeangrepProofs/RegexSyntax/Hir.lean b/LeangrepProofs/RegexSyntax/Hir.lean
+new file mode 100644
+index 0000000..1b8b372
+--- /dev/null
++++ b/LeangrepProofs/RegexSyntax/Hir.lean
+@@ -0,0 +1,169 @@
++import Leangrep.RegexSyntax
++import Leangrep.RegexAutomata.Util.Look
++import LeangrepProofs.RegexSyntax.Hir.Interval
++
++/-!
++# The meaning of an HIR, over bytes (PLAN.md Phase 20)
++
++The specification every theorem of Phase 20 is stated against. `Matches lm hay hs h s e`: the HIR
++`h` matches the bytes `hay[s:e]`; look-around reads the whole haystack, with `hs` as its logical
++start (`Input.haystackStart`), and `lm` decides each assertion (the NFA's `LookMatcher`). It is the
++language only: which of several matches an engine reports (leftmost-first priority, capture groups)
++is PLAN.md NP-7, not this phase.
++
++`matchEndsB` (the block between the marker lines; suite `regex-spec` has the same text, and
++`scripts/lint.sh` compares the two) is its runnable form, which the suite runs against the engine;
++`matchEndsB_iff` (P20.2) ties them. `WF` is an HIR as the smart constructors build it; the
++translator's output is one (`TranslatesWF`: tested by `regex-spec`, not proved).
++
++Structure after lean-regex (`reference/lean-regex`, commit `b268c97`, Apache-2.0):
++`correctness/RegexCorrectness/Data/Expr/Semantics/Captures.lean` (`Expr.Captures`, a relation per
++constructor) and `correctness/RegexCorrectness/Spec.lean` (`SearchProblem`). Nothing is copied: that
++semantics is over `String` positions without priority or look-around matchers, and its library needs
++Mathlib (D-020).
++
++Main definitions: `Matches`, `MatchesSeq`, `MatchesRep`, `matchEndsB`, `WF`, `TranslatesWF`.
++-/
++namespace Leangrep.RegexSyntax.Hir
++open Leangrep.RegexAutomata.Util.Look (LookMatcher)
++
++-- BEGIN matchEndsB
++/-- The bytes `w` stand in `hay` from offset `s` on (all of them: a short haystack fails). -/
++def BytesAt (hay : ByteArray) (s : Nat) (w : List UInt8) : Prop :=
++  (hay.data.toList.drop s).take w.length = w
++
++/-- `b` is in one of the class's ranges. -/
++def ClassBytes.Has (cls : ClassBytes) (b : UInt8) : Prop :=
++  ∃ r ∈ cls.ranges.toList, r.start ≤ b ∧ b ≤ r.end
++
++/-- `c` is in one of the class's ranges. -/
++def ClassUnicode.Has (cls : ClassUnicode) (c : Char) : Prop :=
++  ∃ r ∈ cls.ranges.toList, r.start ≤ c ∧ c ≤ r.end
++
++/-- The scalar value whose UTF-8 encoding is exactly `w` (one to four bytes), if there is one. The
++value is computed from the bytes' payload bits and kept only if it encodes back to `w`. -/
++def decodeOne (w : List UInt8) : Option Char :=
++  let v : Nat := match w with
++    | [b0] => b0.toNat
++    | [b0, b1] => b0.toNat % 32 * 64 + b1.toNat % 64
++    | [b0, b1, b2] => b0.toNat % 16 * 4096 + b1.toNat % 64 * 64 + b2.toNat % 64
++    | [b0, b1, b2, b3] =>
++      b0.toNat % 8 * 262144 + b1.toNat % 64 * 4096 + b2.toNat % 64 * 64 + b3.toNat % 64
++    | _ => 0
++  let c := Char.ofNat v
++  if String.utf8EncodeChar c == w then some c else none
++
++/-- The positions after exactly `n` more copies, from the positions `cur` (`f` gives the ends of
++one copy from a start). -/
++def iterEnds (f : Nat → List Nat) : Nat → List Nat → List Nat
++  | 0, cur => cur
++  | n + 1, cur => iterEnds f n (cur.flatMap f).eraseDups
++
++/-- `acc` and the positions after one to `j` more copies from `cur`. -/
++def moreEnds (f : Nat → List Nat) : Nat → List Nat → List Nat → List Nat
++  | 0, _, acc => acc
++  | j + 1, cur, acc =>
++    let nxt := (cur.flatMap f).eraseDups
++    moreEnds f j nxt (acc ++ nxt).eraseDups
++
++/-- The ends of `min` to `max` copies from `s` (none if `max < min`); with no `max`, `min + bound`
++copies at most, which is enough when `bound` is at least the bytes left (a copy that matches the
++empty string can be dropped above `min`). -/
++def repEnds (f : Nat → List Nat) (min : Nat) (max : Option Nat) (bound s : Nat) : List Nat :=
++  if max.any (· < min) then [] else
++  let base := iterEnds f min [s]
++  let extra := match max with
++    | some m => Nat.min (m - min) bound
++    | none => bound
++  moreEnds f extra base base
++
++/-- The runnable form of `Matches`: every `e` with `Matches lm hay hs h s e` (`matchEndsB_iff`),
++possibly with repeats. -/
++def matchEndsB (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (h : Hir) (s : Nat) : List Nat :=
++  match h with
++  | ⟨.empty, _⟩ => [s]
++  | ⟨.literal lit, _⟩ =>
++    if (hay.data.toList.drop s).take lit.bytes.size == lit.bytes.data.toList then [s + lit.bytes.size]
++    else []
++  | ⟨.class (.bytes cls), _⟩ =>
++    match hay.data.toList.drop s with
++    | b :: _ => if cls.ranges.toList.any (fun r => r.start ≤ b && b ≤ r.end) then [s + 1] else []
++    | [] => []
++  | ⟨.class (.unicode cls), _⟩ =>
++    (List.range 4).filterMap fun k =>
++      let w := (hay.data.toList.drop s).take (k + 1)
++      match decodeOne w with
++      | some c =>
++        if w.length == k + 1 && cls.ranges.toList.any (fun r => r.start ≤ c && c ≤ r.end) then
++          some (s + k + 1)
++        else none
++      | none => none
++  | ⟨.look look, _⟩ => if lm.matches look hay s hs then [s] else []
++  | ⟨.capture ⟨_, _, sub⟩, _⟩ => matchEndsB lm hay hs sub s
++  | ⟨.repetition ⟨min, max, _, sub⟩, _⟩ =>
++    repEnds (fun m => matchEndsB lm hay hs sub m) min.toNat (max.map UInt32.toNat)
++      (hay.size - s + 1) s
++  | ⟨.concat subs, _⟩ =>
++    subs.foldl (fun acc x => (acc.flatMap fun m => matchEndsB lm hay hs x m).eraseDups) [s]
++  | ⟨.alternation subs, _⟩ => subs.foldl (fun acc x => acc ++ matchEndsB lm hay hs x s) []
++-- END matchEndsB
++
++mutual
++/-- `h` matches `hay[s:e]`. Look-around reads the whole haystack, with `hs` as its logical start
++(`Input.haystackStart`) and `lm` deciding each assertion. Language only: no priority. -/
++inductive Matches (lm : LookMatcher) (hay : ByteArray) (hs : Nat) : Hir → Nat → Nat → Prop
++  | empty (p : Properties) (s : Nat) : Matches lm hay hs ⟨.empty, p⟩ s s
++  | literal (lit : Literal) (p : Properties) (s : Nat) (h : BytesAt hay s lit.bytes.data.toList) :
++      Matches lm hay hs ⟨.literal lit, p⟩ s (s + lit.bytes.size)
++  | classBytes (cls : ClassBytes) (p : Properties) (s : Nat) (b : UInt8) (hb : BytesAt hay s [b])
++      (hc : cls.Has b) : Matches lm hay hs ⟨.class (.bytes cls), p⟩ s (s + 1)
++  | classUnicode (cls : ClassUnicode) (p : Properties) (s : Nat) (c : Char)
++      (hb : BytesAt hay s (String.utf8EncodeChar c)) (hc : cls.Has c) :
++      Matches lm hay hs ⟨.class (.unicode cls), p⟩ s (s + (String.utf8EncodeChar c).length)
++  | look (look : Look) (p : Properties) (s : Nat) (h : lm.matches look hay s hs = true) :
++      Matches lm hay hs ⟨.look look, p⟩ s s
++  | repetition (rep : Repetition) (p : Properties) (s e n : Nat) (hmin : rep.min.toNat ≤ n)
++      (hmax : ∀ m, rep.max = some m → n ≤ m.toNat) (h : MatchesRep lm hay hs rep.sub n s e) :
++      Matches lm hay hs ⟨.repetition rep, p⟩ s e
++  | capture (cap : Capture) (p : Properties) (s e : Nat) (h : Matches lm hay hs cap.sub s e) :
++      Matches lm hay hs ⟨.capture cap, p⟩ s e
++  | concat (subs : Array Hir) (p : Properties) (s e : Nat) (h : MatchesSeq lm hay hs subs.toList s e) :
++      Matches lm hay hs ⟨.concat subs, p⟩ s e
++  | alternation (subs : Array Hir) (p : Properties) (s e : Nat) (x : Hir) (hx : x ∈ subs.toList)
++      (h : Matches lm hay hs x s e) : Matches lm hay hs ⟨.alternation subs, p⟩ s e
++/-- The members of a list match one after the other, from `s` to `e`. -/
++inductive MatchesSeq (lm : LookMatcher) (hay : ByteArray) (hs : Nat) : List Hir → Nat → Nat → Prop
++  | nil (s : Nat) : MatchesSeq lm hay hs [] s s
++  | cons (x : Hir) (xs : List Hir) (s m e : Nat) (h1 : Matches lm hay hs x s m)
++      (h2 : MatchesSeq lm hay hs xs m e) : MatchesSeq lm hay hs (x :: xs) s e
++/-- `n` copies of `x` match one after the other, from `s` to `e`. -/
++inductive MatchesRep (lm : LookMatcher) (hay : ByteArray) (hs : Nat) : Hir → Nat → Nat → Nat → Prop
++  | zero (x : Hir) (s : Nat) : MatchesRep lm hay hs x 0 s s
++  | succ (x : Hir) (n s m e : Nat) (h1 : Matches lm hay hs x s m) (h2 : MatchesRep lm hay hs x n m e) :
++      MatchesRep lm hay hs x (n + 1) s e
++end
++
++/-- An HIR as the smart constructors build it: each node's properties are the ones its constructor
++computes, each class is canonical (`CanonB`, `CanonU`, P13.33), a repetition's minimum is at most its
++maximum. The translator's output is (`TranslatesWF`, tested); the smart constructors keep it (P20.4). -/
++inductive WF : Hir → Prop
++  | empty : WF ⟨.empty, Properties.empty⟩
++  | literal (lit : Literal) : WF ⟨.literal lit, Properties.ofLiteral lit⟩
++  | classBytes (cls : ClassBytes) (h : CanonB cls.ranges) :
++      WF ⟨.class (.bytes cls), Properties.class (.bytes cls)⟩
++  | classUnicode (cls : ClassUnicode) (h : CanonU cls.ranges) :
++      WF ⟨.class (.unicode cls), Properties.class (.unicode cls)⟩
++  | look (l : Look) : WF ⟨.look l, Properties.look l⟩
++  | repetition (rep : Repetition) (hm : ∀ m, rep.max = some m → rep.min ≤ m) (h : WF rep.sub) :
++      WF ⟨.repetition rep, Properties.repetition rep⟩
++  | capture (cap : Capture) (h : WF cap.sub) : WF ⟨.capture cap, Properties.capture cap⟩
++  | concat (subs : Array Hir) (h : ∀ x ∈ subs.toList, WF x) : WF ⟨.concat subs, Properties.concat subs⟩
++  | alternation (subs : Array Hir) (h : ∀ x ∈ subs.toList, WF x) :
++      WF ⟨.alternation subs, Properties.alternation subs⟩
++
++/-- The translator's output, from the parser's, is well formed: tested (suite `regex-spec`), not proved. -/
++def TranslatesWF : Prop :=
++  ∀ (pc : ParserConfig) (tc : TranslatorConfig) (pattern : String) (ast : Ast) (h : Hir),
++    Ast.parse pc pattern = .ok ast → tc.build.translate pattern ast = .ok h → h.WF
++
++end Leangrep.RegexSyntax.Hir
+diff --git a/Tests/Main.lean b/Tests/Main.lean
+index bdbb412..f014627 100644
+--- a/Tests/Main.lean
++++ b/Tests/Main.lean
+@@ -50,6 +50,7 @@ import Tests.Flags
+ import Tests.HiArgs
+ import Tests.Memchr
+ import Tests.RegexSuite
++import Tests.RegexSpec
+ import Tests.FlagsConfig
+ import Tests.FlagsParse
+ import Tests.CliPattern
+@@ -114,6 +115,7 @@ def suites : List (String × Tests.TestM Unit) := [
+   ("flags-config", Tests.FlagsConfig.run),
+   ("flags-parse", Tests.FlagsParse.run),
+   ("regex", Tests.RegexSuite.run),
++  ("regex-spec", Tests.RegexSpec.run),
+   ("cli-pattern", Tests.CliPattern.run),
+   ("encoding-rs", Tests.EncodingRs.run),
+   ("encoding-rs-io", Tests.EncodingRsIo.run),
+diff --git a/Tests/RegexSpec.lean b/Tests/RegexSpec.lean
+new file mode 100644
+index 0000000..3f1d6d2
+--- /dev/null
++++ b/Tests/RegexSpec.lean
+@@ -0,0 +1,540 @@
++import Std.Data.HashSet
++import Tests.Harness
++import Tests.RegexSuite
++import Leangrep.GrepRegex.Strip
++import Leangrep.GrepRegex.NonMatching
++import Leangrep.GrepRegex.Literal
++import Leangrep.GrepRegex.Matcher
++
++/-!
++Suite `regex-spec` (PLAN.md Phase 20): the runnable form of the HIR semantics the proof library
++states (`matchEndsB`, the block below; `scripts/lint.sh` checks it is the same text as in
++`LeangrepProofs/RegexSyntax/Hir.lean`), run against the engine and against each fixed statement of
++Phase 20 in decidable form, on the regex suite's leftmost-first tests and on fixed-seed random
++patterns and haystacks. Each check names the theorem it runs (`PRIMARY_SPEC` in the proof library).
++Nothing here is a Rust test: a mismatch is a false statement or a bug, as Phase 13 rule 2 says.
++-/
++
++namespace Leangrep.RegexSyntax.Hir
++open Leangrep.RegexAutomata.Util.Look (LookMatcher)
++
++-- BEGIN matchEndsB
++/-- The bytes `w` stand in `hay` from offset `s` on (all of them: a short haystack fails). -/
++def BytesAt (hay : ByteArray) (s : Nat) (w : List UInt8) : Prop :=
++  (hay.data.toList.drop s).take w.length = w
++
++/-- `b` is in one of the class's ranges. -/
++def ClassBytes.Has (cls : ClassBytes) (b : UInt8) : Prop :=
++  ∃ r ∈ cls.ranges.toList, r.start ≤ b ∧ b ≤ r.end
++
++/-- `c` is in one of the class's ranges. -/
++def ClassUnicode.Has (cls : ClassUnicode) (c : Char) : Prop :=
++  ∃ r ∈ cls.ranges.toList, r.start ≤ c ∧ c ≤ r.end
++
++/-- The scalar value whose UTF-8 encoding is exactly `w` (one to four bytes), if there is one. The
++value is computed from the bytes' payload bits and kept only if it encodes back to `w`. -/
++def decodeOne (w : List UInt8) : Option Char :=
++  let v : Nat := match w with
++    | [b0] => b0.toNat
++    | [b0, b1] => b0.toNat % 32 * 64 + b1.toNat % 64
++    | [b0, b1, b2] => b0.toNat % 16 * 4096 + b1.toNat % 64 * 64 + b2.toNat % 64
++    | [b0, b1, b2, b3] =>
++      b0.toNat % 8 * 262144 + b1.toNat % 64 * 4096 + b2.toNat % 64 * 64 + b3.toNat % 64
++    | _ => 0
++  let c := Char.ofNat v
++  if String.utf8EncodeChar c == w then some c else none
++
++/-- The positions after exactly `n` more copies, from the positions `cur` (`f` gives the ends of
++one copy from a start). -/
++def iterEnds (f : Nat → List Nat) : Nat → List Nat → List Nat
++  | 0, cur => cur
++  | n + 1, cur => iterEnds f n (cur.flatMap f).eraseDups
++
++/-- `acc` and the positions after one to `j` more copies from `cur`. -/
++def moreEnds (f : Nat → List Nat) : Nat → List Nat → List Nat → List Nat
++  | 0, _, acc => acc
++  | j + 1, cur, acc =>
++    let nxt := (cur.flatMap f).eraseDups
++    moreEnds f j nxt (acc ++ nxt).eraseDups
++
++/-- The ends of `min` to `max` copies from `s` (none if `max < min`); with no `max`, `min + bound`
++copies at most, which is enough when `bound` is at least the bytes left (a copy that matches the
++empty string can be dropped above `min`). -/
++def repEnds (f : Nat → List Nat) (min : Nat) (max : Option Nat) (bound s : Nat) : List Nat :=
++  if max.any (· < min) then [] else
++  let base := iterEnds f min [s]
++  let extra := match max with
++    | some m => Nat.min (m - min) bound
++    | none => bound
++  moreEnds f extra base base
++
++/-- The runnable form of `Matches`: every `e` with `Matches lm hay hs h s e` (`matchEndsB_iff`),
++possibly with repeats. -/
++def matchEndsB (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (h : Hir) (s : Nat) : List Nat :=
++  match h with
++  | ⟨.empty, _⟩ => [s]
++  | ⟨.literal lit, _⟩ =>
++    if (hay.data.toList.drop s).take lit.bytes.size == lit.bytes.data.toList then [s + lit.bytes.size]
++    else []
++  | ⟨.class (.bytes cls), _⟩ =>
++    match hay.data.toList.drop s with
++    | b :: _ => if cls.ranges.toList.any (fun r => r.start ≤ b && b ≤ r.end) then [s + 1] else []
++    | [] => []
++  | ⟨.class (.unicode cls), _⟩ =>
++    (List.range 4).filterMap fun k =>
++      let w := (hay.data.toList.drop s).take (k + 1)
++      match decodeOne w with
++      | some c =>
++        if w.length == k + 1 && cls.ranges.toList.any (fun r => r.start ≤ c && c ≤ r.end) then
++          some (s + k + 1)
++        else none
++      | none => none
++  | ⟨.look look, _⟩ => if lm.matches look hay s hs then [s] else []
++  | ⟨.capture ⟨_, _, sub⟩, _⟩ => matchEndsB lm hay hs sub s
++  | ⟨.repetition ⟨min, max, _, sub⟩, _⟩ =>
++    repEnds (fun m => matchEndsB lm hay hs sub m) min.toNat (max.map UInt32.toNat)
++      (hay.size - s + 1) s
++  | ⟨.concat subs, _⟩ =>
++    subs.foldl (fun acc x => (acc.flatMap fun m => matchEndsB lm hay hs x m).eraseDups) [s]
++  | ⟨.alternation subs, _⟩ => subs.foldl (fun acc x => acc ++ matchEndsB lm hay hs x s) []
++-- END matchEndsB
++
++/-- `Hir.WF` as a program: properties as the constructors compute them, canonical classes, `min ≤ max`. -/
++def wfB : Hir → Bool
++  | ⟨.empty, p⟩ => p == Properties.empty
++  | ⟨.literal lit, p⟩ => p == Properties.ofLiteral lit
++  | ⟨.class (.bytes cls), p⟩ => p == Properties.class (.bytes cls) &&
++      (cls.ranges.toList.all fun r => r.start ≤ r.end) &&
++      (List.range cls.ranges.size).all fun k => k + 1 ≥ cls.ranges.size || cls.ranges[k]!.end.toNat + 1 < cls.ranges[k+1]!.start.toNat
++  | ⟨.class (.unicode cls), p⟩ => p == Properties.class (.unicode cls) &&
++      (cls.ranges.toList.all fun r => r.start ≤ r.end) &&
++      (List.range cls.ranges.size).all fun k => k + 1 ≥ cls.ranges.size || cls.ranges[k]!.end.toNat + 1 < cls.ranges[k+1]!.start.toNat
++  | ⟨.look l, p⟩ => p == Properties.look l
++  | ⟨.repetition rep@⟨mn, mx, _, sub⟩, p⟩ => p == Properties.repetition rep && mx.all (mn ≤ ·) && wfB sub
++  | ⟨.capture cap@⟨_, _, sub⟩, p⟩ => p == Properties.capture cap && wfB sub
++  | ⟨.concat subs, p⟩ => p == Properties.concat subs && subs.attach.all fun ⟨x, _⟩ => wfB x
++  | ⟨.alternation subs, p⟩ => p == Properties.alternation subs && subs.attach.all fun ⟨x, _⟩ => wfB x
++
++/-- Every sub-expression, the expression first. -/
++def subsAll : Hir → List Hir
++  | h@⟨.repetition ⟨_, _, _, sub⟩, _⟩ => h :: subsAll sub
++  | h@⟨.capture ⟨_, _, sub⟩, _⟩ => h :: subsAll sub
++  | h@⟨.concat subs, _⟩ => h :: subs.attach.toList.flatMap fun ⟨x, _⟩ => subsAll x
++  | h@⟨.alternation subs, _⟩ => h :: subs.attach.toList.flatMap fun ⟨x, _⟩ => subsAll x
++  | h => [h]
++
++end Leangrep.RegexSyntax.Hir
++
++namespace Tests.RegexSpec
++open Leangrep Leangrep.RegexAutomata Leangrep.RegexSyntax Tests.RegexSuite
++open Leangrep.RegexAutomata.Util.Look (LookMatcher)
++
++/-- Do the bytes `w` stand in `hay` at `k`? -/
++def occursAt (hay : ByteArray) (k : Nat) (w : ByteArray) : Bool :=
++  (hay.data.toList.drop k).take w.size == w.data.toList
++
++/-- Every match `(pid, s, e)` of the patterns inside the input, as `matchEndsB` says. -/
++def specMatches (lm : LookMatcher) (hirs : Array Hir) (input : Input) : Array (Nat × Nat × Nat) := Id.run do
++  let mut out := #[]
++  if input.start > input.end then return out
++  for h : pid in [0:hirs.size] do
++    for s in [input.start:input.end + 1] do
++      let ok := match input.anchored with
++        | .no => true
++        | .yes => s == input.start
++        | .pattern p => s == input.start && pid == p.asUsize
++      if !ok then continue
++      for e in (Hir.matchEndsB lm input.haystack input.haystackStart hirs[pid] s).eraseDups do
++        if e ≤ input.end then out := out.push (pid, s, e)
++  return out
++
++/-- `HalfSpec` in decidable form: none when there is no match, else the end of a match that starts
++where the leftmost ones start. -/
++def halfOk (ms : Array (Nat × Nat × Nat)) (hm : Option HalfMatch) : Bool :=
++  let s0 := ms.foldl (fun m (_, s, _) => Nat.min m s) 1000000000
++  match hm with
++  | none => ms.isEmpty
++  | some hm => ms.any fun (pid, s, e) => pid == hm.pattern.asUsize && s == s0 && e == hm.offset
++
++/-- A small LCG: the next state and a value below `n`. -/
++def rnd (st : Nat) (n : Nat) : Nat × Nat :=
++  let st := (st * 6364136223846793005 + 1442695040888963407) % 18446744073709551616
++  (st, (st / 65536) % n)
++
++def atoms : Array String := #["a", "b", "ab", "é", "\\n", ".", "[ab]", "[^a]", "\\w", "\\W", "\\b", "\\B",
++  "^", "$", "(?m:^)", "(?m:$)", "\\d", "[a-é]", "(?i:a)", "(?-u:\\xE9)", "\\A", "\\z", "(?s:.)", "_", " ",
++  "\\b{start-half}", "\\b{end-half}", "(?R:$)", "(?-u:\\w)", "(?-u:\\b)"]
++
++/-- A random pattern of nesting depth at most `depth`. -/
++def genPat (st : Nat) : Nat → Nat × String
++  | 0 => let (st, i) := rnd st atoms.size; (st, atoms[i]!)
++  | d + 1 => Id.run do
++    let (st, k) := rnd st 6
++    match k with
++    | 0 => let (st, i) := rnd st atoms.size; return (st, atoms[i]!)
++    | 1 => let (st, a) := genPat st d; let (st, b) := genPat st d; return (st, a ++ b)
++    | 2 => let (st, a) := genPat st d; let (st, b) := genPat st d; return (st, s!"(?:{a}|{b})")
++    | 3 =>
++      let (st, a) := genPat st d
++      let (st, q) := rnd st 7
++      let op := #["*", "+", "?", "*?", "{2}", "{0,2}", "{1,}?"][q]!
++      return (st, s!"(?:{a}){op}")
++    | 4 => let (st, a) := genPat st d; return (st, s!"({a})")
++    | _ => let (st, a) := genPat st d; let (st, b) := genPat st d; return (st, a ++ "|" ++ b)
++
++def hayBytes : Array (List UInt8) := #[[97], [98], [10], [13], [32], [95], [0xC3, 0xA9], [0xE9], [0xC3], [48]]
++
++/-- A random haystack of up to 11 pieces. -/
++def genHay (st : Nat) : Nat × ByteArray := Id.run do
++  let (st0, n) := rnd st 12
++  let mut st := st0
++  let mut out : List UInt8 := []
++  for _ in [0:n] do
++    let (st', i) := rnd st hayBytes.size
++    st := st'
++    out := out ++ hayBytes[i]!
++  return (st, ⟨out.toArray⟩)
++
++/-- The regex suite's tests and 4,000 random ones (fixed seed). -/
++def corpus : IO (Array RegexTest) := do
++  let tests ← suite
++  let some base := tests[0]? | return tests
++  let mut extra : Array RegexTest := #[]
++  let mut st := 20261127
++  for i in [0:4000] do
++    let (st1, pat) := genPat st 3
++    let (st2, pat2) := genPat st1 2
++    let (st3, hay) := genHay st2
++    let (st4, two) := rnd st3 4
++    let (st5, ci) := rnd st4 4
++    let (st6, lo) := rnd st5 (hay.size + 1)
++    st := st6
++    let regexes : Array String := if two == 0 then #[pat, pat2] else #[pat]
++    let bounds : Tests.RegexSuite.Span := ⟨if two == 1 then lo else 0, hay.size⟩
++    let t : RegexTest := { base with fullName := s!"random/{i}", regexes := regexes, haystack := hay, bounds := bounds }
++    let t : RegexTest := { t with anchored := (two == 2 && ci == 0), caseInsensitive := (ci == 1) }
++    let t : RegexTest := { t with unicode := (ci != 2), utf8 := false, lineTerminator := 10 }
++    let t : RegexTest := { t with matchKind := MatchKind.leftmostFirst, searchKind := SearchKind.leftmost }
++    extra := extra.push t
++  return tests ++ extra
++
++open Nfa.Thompson in
++/-- Every `(state, position)` a path reaches from `(sid, s)` (NFA.Step, breadth first). -/
++def reach (nfa : NFA) (hay : ByteArray) (hs : Nat) (sid : StateID) (s : Nat) : Array (StateID × Nat) := Id.run do
++  let mut seen : Std.HashSet (Nat × Nat) := {}
++  let mut out : Array (StateID × Nat) := #[]
++  let mut work : Array (StateID × Nat) := #[(sid, s)]
++  let mut fuel := (nfa.states.size + 1) * (hay.size + 2) + 10
++  while h : work.size > 0 do
++    let (q, i) := work[work.size - 1]
++    work := work.pop
++    if seen.contains (q.asUsize, i) then continue
++    if fuel == 0 then break
++    fuel := fuel - 1
++    seen := seen.insert (q.asUsize, i)
++    out := out.push (q, i)
++    let byteNext : List StateID := match hay.data.toList.drop i with
++      | b :: _ => match nfa.state q with
++        | .byteRange t => if t.start ≤ b && b ≤ t.end then [t.next] else []
++        | .sparse st => (st.transitions.toList.filter fun t => t.start ≤ b && b ≤ t.end).map (·.next)
++        | _ => []
++      | [] => []
++    for n in byteNext do work := work.push (n, i + 1)
++    match nfa.state q with
++    | .look l n => if nfa.lookMatcher.matches l hay i hs then work := work.push (n, i)
++    | .union alts => for a in alts do work := work.push (a, i)
++    | .binaryUnion a b => work := work.push (a, i); work := work.push (b, i)
++    | .capture n .. => work := work.push (n, i)
++    | _ => pure ()
++  return out
++
++open Nfa.Thompson in
++/-- `NFA.WF` in decidable form. -/
++def nfaWfB (nfa : NFA) : Bool :=
++  let n := nfa.states.size
++  let succs : State → List StateID := fun st => match st with
++    | .byteRange t => [t.next] | .sparse s => s.transitions.toList.map (·.next) | .look _ x => [x]
++    | .union a => a.toList | .binaryUnion a b => [a, b] | .capture x .. => [x] | .fail | .match _ => []
++  nfa.states.all (fun st => (succs st).all (·.asUsize < n)) && nfa.startAnchored.asUsize < n &&
++    nfa.startUnanchored.asUsize < n && nfa.startPatterns.all (·.asUsize < n) &&
++    nfa.states.all fun st => match st with
++      | .sparse s => (s.transitions.toList.all fun t => t.start ≤ t.end) &&
++          (List.range (s.transitions.size)).all fun i => (List.range s.transitions.size).all fun j =>
++            !(i < j) || s.transitions[i]!.end < s.transitions[j]!.start
++      | _ => true
++
++
++/-- The counts of one kind of check: run, and wrong. -/
++structure Tally where
++  n : Nat := 0
++  bad : Nat := 0
++  first : String := ""
++
++def Tally.add (t : Tally) (ok : Bool) (what : String) : Tally :=
++  { n := t.n + 1, bad := if ok then t.bad else t.bad + 1, first := if ok || t.first != "" then t.first else what }
++
++def report (name : String) (t : Tally) (floor : Nat) : TestM Unit :=
++  check s!"regex-spec/{name}" (t.n ≥ floor && t.bad == 0) s!"{t.n} checks (floor {floor}), {t.bad} wrong; first: {t.first}"
++
++/-- The engine's half search and `isMatch` against `matchEndsB` (`Regex.searchHalfWith_spec`,
++`Regex.isMatchWith_spec`), with and without the lazy DFA, on a fresh cache and on one other searches
++used (`Regex.CacheOf`), from the haystack's start and from the window's; `isImpossible`
++(`RegexInfo.isImpossible_spec`); the properties (`props_sound`), `nonMatchingBytes`, the strip and the
++literal extractors on every match of the whole haystack; the NFA (`compile_spec`); the PikeVM's half
++search (`searchSlotsImp` with no slots, P20.15's `searchHalf`) and `isMatch` (`PikeVM.search_spec`);
++the prefilter's skip (`PrefilterSkips`); the forward lazy DFA (`DFA.trySearchFwd_spec`). -/
++def engineTests (tests : Array RegexTest) : TestM Unit := do
++  let mut half : Tally := {}
++  let mut isMatch : Tally := {}
++  let mut reuse : Tally := {}
++  let mut impossible : Tally := {}
++  let mut props : Tally := {}
++  let mut nonMatching : Tally := {}
++  let mut strip : Tally := {}
++  let mut prefixes : Tally := {}
++  let mut exact : Tally := {}
++  let mut inner : Tally := {}
++  let mut wf : Tally := {}
++  let mut cPattern : Tally := {}
++  let mut cAnchored : Tally := {}
++  let mut cUnanchored : Tally := {}
++  let mut cStarts : Tally := {}
++  let mut pikeHalf : Tally := {}
++  let mut pikeIsMatch : Tally := {}
++  let mut skips : Tally := {}
++  let mut dfaHalf : Tally := {}
++  let mut dfaExists : Tally := {}
++  for t in tests do
++    if t.matchKind != .leftmostFirst || t.searchKind == .overlapping then continue
++    if t.haystack.size > 300 then continue
++    let lm := ({} : LookMatcher).setLineTerminator t.lineTerminator
++    let hay := t.haystack
++    for hybrid in [true, false] do
++      let b := Meta.Regex.builder
++        |>.configure { matchKind := .leftmostFirst, utf8Empty := false, lineTerminator := t.lineTerminator, hybrid }
++        |>.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8,
++                    lineTerminator := t.lineTerminator }
++      let hirsE : Except String (Array Hir) := t.regexes.mapM fun p => do
++        let ast ← (RegexSyntax.Ast.parse b.ast p).mapError (fun _ => "parse")
++        (b.hir.build.translate p ast).mapError (fun _ => "translate")
++      let .ok hirs := hirsE | continue
++      let .ok re := b.buildManyFromHir hirs | continue
++      let input0 := createInput t
++      let inputs := if input0.start ≤ input0.end then #[input0, { input0 with haystackStart := input0.start }] else #[input0]
++      for input in inputs do
++        let ms := specMatches lm hirs input
++        let what := s!"{t.fullName} {repr t.regexes} hybrid={hybrid} hs={input.haystackStart}"
++        if input.anchored == .no then
++          let hm := re.searchHalf input
++          half := half.add (halfOk ms hm) what
++          let used : StateM Meta.Cache (Option HalfMatch) := do
++            discard <| re.searchWith input
++            discard <| re.searchCapturesWith input re.createCaptures
++            discard <| re.isMatchWith (Input.new "zz ☃ ab\n12".toUTF8)
++            re.searchHalfWith input
++          let hm2 := used.run' re.createCache
++          reuse := reuse.add ((hm2.map fun h => (h.pattern.asUsize, h.offset)) == (hm.map fun h => (h.pattern.asUsize, h.offset))) what
++          isMatch := isMatch.add (re.isMatch input == !ms.isEmpty) what
++        impossible := impossible.add (!(re.info.isImpossible input && !ms.isEmpty)) what
++        -- the PikeVM, the prefilter and the forward lazy DFA of the `Core` strategy
++        if hybrid && input.anchored == .no then
++          if let .core core := re.strat then
++            let hm := ((core.pikevm.searchSlotsImp input #[]).run' core.pikevm.createCache).1
++            pikeHalf := pikeHalf.add (halfOk ms hm) what
++            let im : Bool := Id.run ((core.pikevm.isMatch input).run' core.pikevm.createCache)
++            pikeIsMatch := pikeIsMatch.add (im == !ms.isEmpty) what
++            if let some pre := core.pre then
++              for pos in [input.start:input.end + 1] do
++                let ok := match pre.find input.haystack ⟨pos, input.end⟩ with
++                  | none => ms.all fun (_, s, _) => s < pos
++                  | some sp => pos ≤ sp.start && ms.all fun (_, s, _) => s < pos || sp.start ≤ s
++                skips := skips.add ok s!"{what} pos={pos}"
++            if let some h := core.hybrid then
++              for early in [false, true] do
++                let input := input.setEarliest early
++                match (h.forward.trySearchFwd input).run' (Hybrid.Cache.new h.forward) with
++                | .ok m =>
++                  if !early then dfaHalf := dfaHalf.add (halfOk ms m) what
++                  dfaExists := dfaExists.add (m.isSome == !ms.isEmpty) what
++                | .error _ => pure ()
++      if hybrid then
++        -- the NFA as `Core.new` compiles it
++        let tc : Nfa.Thompson.Config := { utf8 := some false, whichCaptures := some .all, lookMatcher := some lm }
++        if let .ok nfa := (Nfa.Thompson.Compiler.new.configure tc |>.buildManyFromHir hirs) then
++          wf := wf.add (nfaWfB nfa) t.fullName
++          for hs in [0, hay.size / 2] do
++            for s in [hs:hay.size + 1] do
++              let what := s!"{t.fullName} {repr t.regexes} hs={hs} s={s}"
++              let matchesOf (r : Array (StateID × Nat)) (pid : Nat) : List Nat :=
++                (r.filter fun (q, _) => nfa.state q == .match (PatternID.newUnchecked pid)).map (·.2) |>.toList.eraseDups
++              let same (a b : List Nat) : Bool := a.all (b.contains ·) && b.all (a.contains ·)
++              let rA := reach nfa hay hs nfa.startAnchored s
++              let rU := reach nfa hay hs nfa.startUnanchored s
++              for pid in [0:hirs.size] do
++                let want := (Hir.matchEndsB lm hay hs hirs[pid]! s).eraseDups
++                match nfa.startPattern (PatternID.newUnchecked pid) with
++                | some sid => cPattern := cPattern.add (same (matchesOf (reach nfa hay hs sid s) pid) want) what
++                | none => cPattern := cPattern.add false what
++                cAnchored := cAnchored.add (same (matchesOf rA pid) want) what
++                let wantU := ((List.range (hay.size + 1 - s)).flatMap fun k => Hir.matchEndsB lm hay hs hirs[pid]! (s + k)).eraseDups
++                cUnanchored := cUnanchored.add (same (matchesOf rU pid) wantU) what
++                if nfa.startAnchored == nfa.startUnanchored then
++                  cStarts := cStarts.add (s == hs || (matchesOf rA pid).isEmpty) what
++        -- the whole haystack: properties, non-matching bytes, strip, literals
++        let all := specMatches lm hirs (Input.new hay)
++        for h : pid in [0:hirs.size] do
++          let p := hirs[pid].properties
++          let set := GrepRegex.nonMatchingBytes hirs[pid]
++          for (q, s, e) in all do
++            if q != pid then continue
++            let what := s!"{t.fullName} {repr t.regexes} s={s} e={e}"
++            let okMin := p.minimumLen.all (· ≤ e - s)
++            let okMax := p.maximumLen.all (e - s ≤ ·)
++            let okPre := Hir.Look.all.all fun l => !p.lookSetPrefix.contains l || lm.matches l hay s 0
++            let okSuf := Hir.Look.all.all fun l => !p.lookSetSuffix.contains l || lm.matches l hay e 0
++            props := props.add (okMin && okMax && okPre && okSuf) what
++            nonMatching := nonMatching.add (!(List.range (e - s)).any fun i => set.contains hay[s + i]!) what
++          for lt in [Matcher.LineTerminator.byte 10, Matcher.LineTerminator.crlf] do
++            let .ok h' := GrepRegex.stripFromMatch hirs[pid] lt | continue
++            for s in [0:hay.size + 1] do
++              let banned := fun (b : UInt8) => b == 10 || (lt.isCrlf && b == 13)
++              let a := (Hir.matchEndsB lm hay 0 h' s).eraseDups
++              let bb := (Hir.matchEndsB lm hay 0 hirs[pid] s).eraseDups.filter fun e =>
++                !(List.range (e - s)).any fun i => banned hay[s + i]!
++              strip := strip.add (a.all (bb.contains ·) && bb.all (a.contains ·)) s!"{t.fullName} {repr t.regexes} s={s}"
++          if let some lits := (GrepRegex.Extractor.new.extractUntagged hirs[pid]).literals then
++            for (q, s, e) in all do
++              if q != pid then continue
++              inner := inner.add (lits.any fun l => (List.range (e + 1 - s)).any fun i =>
++                s + i + l.bytes.size ≤ e && occursAt hay (s + i) l.bytes) s!"{t.fullName} {repr t.regexes} s={s} e={e}"
++        let seq := Util.Prefilter.prefixes .leftmostFirst hirs
++        if let some lits := seq.literals then
++          for (_, s, e) in all do
++            prefixes := prefixes.add (lits.any fun l => s + l.bytes.size ≤ e && occursAt hay s l.bytes)
++              s!"{t.fullName} {repr t.regexes} s={s} e={e}"
++          if seq.isExact && hirs.size == 1 && hirs[0]!.properties.lookSet.isEmpty then
++            for l in lits do
++              for k in [0:hay.size + 1] do
++                if occursAt hay k l.bytes then
++                  exact := exact.add ((Hir.matchEndsB lm hay 0 hirs[0]! k).contains (k + l.bytes.size))
++                    s!"{t.fullName} {repr t.regexes} k={k}"
++  report "Regex.searchHalfWith_spec" half 16800
++  report "Regex.isMatchWith_spec" isMatch 16800
++  report "Regex.CacheOf" reuse 16800
++  report "RegexInfo.isImpossible_spec" impossible 18900
++  report "props_sound" props 26400
++  report "nonMatchingBytes_spec" nonMatching 26400
++  report "stripFromMatchAscii_spec" strip 72500
++  report "prefixes_sound" prefixes 840
++  report "prefixes_exact" exact 280
++  report "extractUntagged_sound" inner 920
++  report "NFA.WF" wf 4700
++  report "compile_spec/pattern" cPattern 63300
++  report "compile_spec/anchored" cAnchored 63300
++  report "compile_spec/unanchored" cUnanchored 63300
++  report "compile_spec/startsAnchored" cStarts 1300
++  report "PikeVM.search_spec/half" pikeHalf 7900
++  report "PikeVM.search_spec/isMatch" pikeIsMatch 7900
++  report "PrefilterSkips" skips 4600
++  report "DFA.trySearchFwd_spec/half" dfaHalf 6900
++  report "DFA.trySearchFwd_spec/exists" dfaExists 14100
++
++/-- `TranslatesWF` and the well-formedness the smart constructors keep: the translator's output, the
++strip's, the matcher's HIR with `-w` and `-x`, and the alternation of its inner literals. -/
++def wfTests (tests : Array RegexTest) : TestM Unit := do
++  let mut wf : Tally := {}
++  let mut pats : Array (String × Bool × Bool) := #[]
++  for t in tests do
++    for p in t.regexes do pats := pats.push (p, t.caseInsensitive, t.unicode)
++  for (p, ci, u) in pats do
++    let b := Meta.Regex.builder.syntax { caseInsensitive := ci, unicode := u, utf8 := false }
++    let .ok ast := RegexSyntax.Ast.parse b.ast p | continue
++    let .ok h := b.hir.build.translate p ast | continue
++    wf := wf.add h.wfB s!"translate {repr p}"
++    for lt in [Matcher.LineTerminator.byte 10, Matcher.LineTerminator.crlf] do
++      if let .ok h' := GrepRegex.stripFromMatch h lt then wf := wf.add h'.wfB s!"strip {repr p}"
++    for k in [0:3] do
++      let cfg : GrepRegex.Config := { lineTerminator := some (.byte 10) }
++      let cfg : GrepRegex.Config := { cfg with word := (k == 1), wholeLine := (k == 2), caseInsensitive := ci, unicode := u }
++      let .ok chir := cfg.buildMany #[p] | continue
++      let chir := if chir.config.wholeLine then chir.intoWholeLine else if chir.config.word then chir.intoWord else chir
++      wf := wf.add chir.hir.wfB s!"configured {repr p} {k}"
++      if let some lits := (GrepRegex.Extractor.new.extractUntagged chir.hir).literals then
++        wf := wf.add (Hir.alternation (lits.map (Hir.literal ·.bytes))).wfB s!"inner {repr p}"
++  report "TranslatesWF" wf 35400
++
++/-- The matcher (`RegexMatcherBuilder.buildMany_built`, `findCandidateLineWindow_spec`,
++`shortestMatchAt_spec`) on 3,000 random patterns, haystacks with a line terminator, `-w`, `-x` and
++smart case, one cache threaded through every call (`RegexMatcher.CacheOf`). -/
++def matcherTests : TestM Unit := do
++  let mut lineTerm : Tally := {}
++  let mut nonMatching : Tally := {}
++  let mut innerBytes : Tally := {}
++  let mut candidate : Tally := {}
++  let mut shortest : Tally := {}
++  let mut st := 777
++  for _ in [0:3000] do
++    let (st1, pat) := genPat st 3
++    let (st2, hay1) := genHay st1
++    let (st3, hay2) := genHay st2
++    let (st4, k) := rnd st3 12
++    st := st4
++    let hay := hay1 ++ "\n".toUTF8 ++ hay2
++    let lt : Matcher.LineTerminator := if k % 2 == 0 then .byte 10 else .crlf
++    let cfg : GrepRegex.Config := { lineTerminator := some lt, crlf := lt.isCrlf }
++    let cfg : GrepRegex.Config := { cfg with word := (k / 2 % 3 == 1), wholeLine := (k / 2 % 3 == 2), caseSmart := (k == 5) }
++    let bld : GrepRegex.RegexMatcherBuilder := { config := cfg }
++    let .ok m := bld.buildMany #[pat] | continue
++    let .ok chir := cfg.buildMany #[pat] | continue
++    let chirW := if chir.config.wholeLine then chir.intoWholeLine else if chir.config.word then chir.intoWord else chir
++    let hir := chirW.hir
++    let lm : LookMatcher := {}
++    let windowMs := fun (pos : Nat) => Id.run do
++      let mut out : Array (Nat × Nat) := #[]
++      for s in [pos:hay.size + 1] do
++        for e in (Hir.matchEndsB lm hay pos hir s).eraseDups do out := out.push (s, e)
++      return out
++    let all0 := windowMs 0
++    if let some lt' := m.config.lineTerminator then
++      lineTerm := lineTerm.add (all0.all fun (s, e) => (List.range (e - s)).all fun j => hay[s + j]! != lt'.asByte) (repr pat).pretty
++    nonMatching := nonMatching.add (all0.all fun (s, e) => (List.range (e - s)).all fun j => !m.nonMatchingBytes.contains hay[s + j]!) (repr pat).pretty
++    if let some lits := (GrepRegex.InnerLiterals.new chirW m.regex).seq.literals then
++      innerBytes := innerBytes.add (lits.all fun l => l.bytes.data.all fun x => !m.nonMatchingBytes.contains x &&
++        (m.config.lineTerminator.all fun lt' => x != lt'.asByte)) (repr pat).pretty
++    let mut cache := Matcher.newCache m
++    for pos in [0:hay.size + 1] do
++      let ms := windowMs pos
++      let s0 := ms.foldl (fun a (s, _) => Nat.min a s) 1000000000
++      let (cache', r) := Matcher.findCandidateLineWindow m hay pos cache
++      cache := cache'
++      if m.config.lineTerminator.isSome || m.nonMatchingBytes.contains 10 then
++        let ok := match r with
++          | .ok none => ms.isEmpty
++          | .ok (some (.confirmed i)) => ms.any fun (s, e) => s == s0 && e == i
++          | .ok (some (.candidate i)) => ms.all fun (s, _) => !(s < i) || (List.range (i - s)).all fun j => hay[s + j]! != 10
++          | .error _ => false
++        candidate := candidate.add ok s!"{repr pat} pos={pos}"
++      let (cache', r) := Matcher.shortestMatchAt m hay pos cache
++      cache := cache'
++      let ms0 := all0.filter fun (s, _) => pos ≤ s
++      let s00 := ms0.foldl (fun a (s, _) => Nat.min a s) 1000000000
++      let ok := match r with
++        | .ok none => ms0.isEmpty
++        | .ok (some i) => ms0.any fun (s, e) => s == s00 && e == i
++        | .error _ => false
++      shortest := shortest.add ok s!"{repr pat} pos={pos}"
++      let (cache', _) := Matcher.findAt m hay pos cache
++      cache := cache'
++  report "buildMany_built/lineTerm" lineTerm 1550
++  report "buildMany_built/nonMatching" nonMatching 2550
++  report "buildMany_built/innerBytes" innerBytes 180
++  report "findCandidateLineWindow_spec" candidate 22000
++  report "shortestMatchAt_spec" shortest 36100
++
++def run : TestM Unit := do
++  let tests ← corpus
++  engineTests tests
++  wfTests tests
++  matcherTests
++
++end Tests.RegexSpec
+diff --git a/scripts/fetch-reference.sh b/scripts/fetch-reference.sh
+index d13421e..fc31e6e 100755
+--- a/scripts/fetch-reference.sh
++++ b/scripts/fetch-reference.sh
+@@ -80,3 +80,17 @@ EOF
+   mv "$tmp" "$fowler"
+   echo "fetched  regex-fowler-$regex_version"
+ fi
++
++# lean-regex (PLAN.md Phase 20): a verified Lean regex engine whose proofs Phase 20 follows for
++# structure. Read only; nothing builds it (it needs Mathlib, D-020). Pinned by commit.
++LEAN_REGEX_COMMIT=b268c97d00d171eef2989c27af9687f93af24f80
++if [ ! -d "$ref/lean-regex/.git" ]; then
++  git clone --quiet https://github.com/pandaman64/lean-regex.git "$ref/lean-regex"
++fi
++if [ "$(git -C "$ref/lean-regex" rev-parse HEAD)" != "$LEAN_REGEX_COMMIT" ]; then
++  git -C "$ref/lean-regex" fetch --quiet origin "$LEAN_REGEX_COMMIT" 2>/dev/null || true
++  git -C "$ref/lean-regex" checkout --quiet --detach "$LEAN_REGEX_COMMIT"
++fi
++[ "$(git -C "$ref/lean-regex" rev-parse HEAD)" = "$LEAN_REGEX_COMMIT" ] ||
++  { echo "lean-regex checkout is not $LEAN_REGEX_COMMIT" >&2; exit 1; }
++echo "ok       lean-regex $LEAN_REGEX_COMMIT"
+diff --git a/scripts/lint.sh b/scripts/lint.sh
+index 464501c..8708426 100755
+--- a/scripts/lint.sh
++++ b/scripts/lint.sh
+@@ -60,6 +60,14 @@ if [ -e LeangrepProofs/Globset/Glob.lean ]; then
+     status=1
+   fi
+ fi
++# The same for the runnable HIR semantics (PLAN.md P20.1): suite `regex-spec` runs it.
++hblock() { sed -n '/^-- BEGIN matchEndsB/,/^-- END matchEndsB/p' "$1" 2>/dev/null; }
++if [ -e LeangrepProofs/RegexSyntax/Hir.lean ]; then
++  if [ -z "$(hblock Tests/RegexSpec.lean)" ] || [ "$(hblock Tests/RegexSpec.lean)" != "$(hblock LeangrepProofs/RegexSyntax/Hir.lean)" ]; then
++    echo "lint: the matchEndsB block differs between Tests/RegexSpec.lean and LeangrepProofs/RegexSyntax/Hir.lean"
++    status=1
++  fi
++fi
+ 
+ # PLAN.md Phase 19 (A-41): a `partial def` in the port only where scripts/partial-allowed.txt names it
+ # (its file and name), and every line there names one that exists.
+```
+
+### P20.2 `[ ]` The runnable form decides the semantics: `matchEndsB_iff`
+
+- Depends on: P20.1.
+- **Statements**, in `LeangrepProofs/RegexSyntax/Hir.lean` after `TranslatesWF`:
+  ```lean
+  -- PRIMARY_SPEC (spec): the runnable form decides the semantics.
+  theorem matchEndsB_iff (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (h : Hir) (s e : Nat) :
+      e ∈ matchEndsB lm hay hs h s ↔ Matches lm hay hs h s e := by sorry
+  theorem Matches.le {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {h : Hir} {s e : Nat}
+      (hm : Matches lm hay hs h s e) : s ≤ e := by sorry
+  ```
+- **How.**
+  - By induction on the HIR, with mutual induction on `MatchesSeq` and `MatchesRep` (or a `sizeOf`
+    measure on the HIR; `matchEndsB.eq_def` unfolds it).
+  - The cases that take work:
+    - **The Unicode class.** `decodeOne w = some c` exactly when `w` is `String.utf8EncodeChar c`.
+      `LeangrepProofs/RegexSyntax/Utf8.lean` has `encode_map`, `encN` and `utf8_2` to `utf8_4`, which
+      give the encoding's bytes as arithmetic. The decoder's arithmetic inverts it, by `omega` after a
+      case split on the length.
+    - **`iterEnds` and `moreEnds`.** `e ∈ iterEnds f n [s]` exactly when there is a chain of `n` ends.
+      `moreEnds f j cur acc` is `acc` plus the chains of 1 to `j` more steps.
+    - **The bound of `repEnds`.** A copy that matches the empty string can be dropped above `min`. So a
+      match of `n ≥ min` copies from `s` to `e` is also a match of some `n'` with `min ≤ n' ≤ n` and
+      `n' ≤ min + (e - s)`. With `e ≤ hay.size` (from `BytesAt`) that is within `hay.size - s + 1`.
+      `max < min` gives no ends, and no `n` satisfies both bounds.
+  - `Matches.le` is an induction too.
+  - The structure follows lean-regex's `Expr.Captures.le` (`correctness/RegexCorrectness/Data/Expr/
+    Semantics/Captures.lean`); cite it (rule 3).
+- **Run first**: every check of `regex-spec` uses `matchEndsB`, so the suite passing is the run.
+- Done when: both theorems compile, with axiom guards, and the `PRIMARY_SPEC` line is above
+  `matchEndsB_iff`; the four commands pass.
+
+### P20.3 `[ ]` The properties are true of every match: `props_sound`
+
+- Depends on: P20.2.
+- **Statements**, in `LeangrepProofs/RegexSyntax/Hir.lean`:
+  ```lean
+  /-- What `Properties` says of `h` holds of each of its matches. -/
+  def PropsSound (h : Hir) : Prop :=
+    ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), Matches lm hay hs h s e →
+      h.props.minimumLen.all (· ≤ e - s) ∧ h.props.maximumLen.all (e - s ≤ ·) ∧
+      (∀ l, h.props.lookSetPrefix.contains l = true → lm.matches l hay s hs = true) ∧
+      (∀ l, h.props.lookSetSuffix.contains l = true → lm.matches l hay e hs = true)
+  -- PRIMARY_SPEC (A5): what the properties of a well-formed HIR say holds of each of its matches.
+  theorem props_sound (h : Hir) (hwf : h.WF) : PropsSound h := by sorry
+  ```
+- **How.**
+  - By induction on `WF`.
+  - The properties `Properties.concat`, `Properties.repetition` and `Properties.union` (alternation)
+    compute their fields with `for` loops; Phase 13's "Proof patterns" turns a loop into a fold.
+    `minimumLen` saturates (`satAdd`, `satMul`), which still gives a lower bound. `maximumLen` is
+    `checked*` (`none` on overflow), which is still an upper bound.
+  - `lookSetPrefix` of a concatenation is the union over the members up to the first whose `maximumLen`
+    is not 0. Those members match the empty string only, so they all start at `s`.
+  - A class's `minimumLen` and `maximumLen` are the shortest and longest UTF-8 encoding of a member
+    (`ClassUnicode.minimumLen`, `ClassBytes`: 1).
+- **Run first**: `regex-spec` check `props_sound`.
+- Done when: `props_sound` compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+  pass.
+
+### P20.4 `[ ]` `isImpossible` is sound: `isImpossible_spec`
+
+- Depends on: P20.3.
+- **Statements**, in `LeangrepProofs/RegexAutomata/Meta/Strategy.lean`. The definitions come first, after
+  the module's `Hyp` structures; they are used again by P20.19.
+  ```lean
+  /-- Pattern `pid` of `hirs` matches `[s, e)` inside the search `input`. -/
+  def InputMatch (lm : LookMatcher) (hirs : Array Hir) (input : Input) (pid s e : Nat) : Prop :=
+    ∃ hp : pid < hirs.size, input.start ≤ s ∧ e ≤ input.end ∧
+      (match input.anchored with
+        | .no => True
+        | .yes => s = input.start
+        | .pattern p => s = input.start ∧ pid = p.asUsize) ∧
+      Matches lm input.haystack input.haystackStart hirs[pid] s e
+  /-- The answer of a half search, against the HIRs. -/
+  def HalfSpec (lm : LookMatcher) (hirs : Array Hir) (input : Input) : Option HalfMatch → Prop
+    | none => ∀ pid s e, ¬ InputMatch lm hirs input pid s e
+    | some hm => ∃ s, InputMatch lm hirs input hm.pattern.asUsize s hm.offset ∧
+        ∀ pid s' e', InputMatch lm hirs input pid s' e' → s ≤ s'
+  -- PRIMARY_SPEC (A5): `isImpossible` is true only when no pattern matches inside the search.
+  theorem RegexInfo.isImpossible_spec (config : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (input : Input) (hin : input.Valid)
+      (himp : (RegexInfo.new config hirs).isImpossible input = true) (lm : LookMatcher) :
+      ∀ pid s e, ¬ InputMatch lm hirs input pid s e := by sorry
+  ```
+- **How.**
+  - `Properties.union` gives the minimum of the `minimumLen`s, the maximum of the `maximumLen`s and the
+    intersection of the `lookSetPrefix`es and `lookSetSuffix`es (a `for` loop with flags). So the union's
+    claims hold of every pattern's matches, by `props_sound`.
+  - `.start` at a match's start means `s = input.haystackStart` (`isStart`), and `.end` at its end means
+    `e = haystack.size` (`isEnd`).
+  - `isImpossible` is a `do` block in `Id` with early `return`s; Phase 13's "Proof patterns" has the
+    form for it.
+- **Run first**: `regex-spec` check `RegexInfo.isImpossible_spec`.
+- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+  pass.
+
+### P20.5 `[ ]` No match contains a non-matching byte: `nonMatchingBytes_spec`
+
+- Depends on: P20.2.
+- **Statement**, in a new module `LeangrepProofs/GrepRegex/NonMatching.lean` (namespace
+  `Leangrep.GrepRegex`; import `LeangrepProofs.RegexSyntax.Hir` and `LeangrepProofs.RegexSyntax.Utf8`):
+  ```lean
+  -- PRIMARY_SPEC (A3): no match of an HIR contains a byte of `nonMatchingBytes`.
+  theorem nonMatchingBytes_spec (h : Hir) (hwf : h.WF) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat)
+      (hm : Matches lm hay hs h s e) (j : Nat) (hj1 : s ≤ j) (hj2 : j < e) :
+      (nonMatchingBytes h).contains hay[j]! = false := by sorry
+  ```
+- **How.**
+  - `removeMatchingBytes` only removes bytes, so a byte it removes stays removed (`ByteSet.remove` and
+    `removeAll` against `contains`; `LeangrepProofs/RegexAutomata/Util/Alphabet.lean` proved `ByteSet`'s
+    operations against the 256-bit number, P18.5b).
+  - Every byte of a match is a byte of a literal, of a byte class's range, or of the encoding of a
+    Unicode class's member. That encoding is accepted by a sequence of `Utf8Sequences.new r.start r.end`
+    (`toArray_accepts_iff`, P13.43, and `toArrayFast_eq`, P18.5a), whose ranges `removeAll` takes out.
+  - A look-around assertion consumes no byte.
+- **Run first**: `regex-spec` check `nonMatchingBytes_spec`.
+- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the module is
+  imported by `LeangrepProofs.lean`; the four commands pass.
+
+### P20.6 `[ ]` `Hir.eqb`: the derived `==` that `liftCommonPrefixGo` uses, made readable (the port change; waits for Q-45)
+
+- Depends on: P20.2, and the user's answer yes to Q-45 (DECISIONS.md PR-30). If the answer is no, leave
+  this task and P20.7 to P20.9 `[ ]`, write "not to be taken: Q-45 answered no" into each one's "Depends on"
+  line, as P18.3b's says why it waits, and go on with the next task.
+- **Why.** `Hir.alternation` lifts a common prefix out of its branches when their first members are equal
+  by `==`. Lean derives `BEq` for the nested type `Hir` as an `opaque` function, `instBEqHir.beq_1`
+  (checked in session 272: `#print` says `opaque`), so no proof can say the lifted alternation matches what
+  the branches match.
+- **The change.**
+  - `Hir.eqb` is the same comparison, written out by mutual recursion: kinds recursively; classes by their
+    ranges, as `IntervalSet`'s `BEq` does (it ignores `folded`); properties by `decide`.
+  - `DecidableEq` is derived for the five non-recursive types it compares.
+  - `liftCommonPrefixGo` calls `eqb` in place of `==`.
+  - The patch also adds the suite check `Hir.eqb`: `eqb` against the derived `==` on 1,492,194 pairs of
+    sub-expressions in session 272, all equal, with a floor of 1,400,000. So the port's answers do not
+    change.
+- **Statement**, in `LeangrepProofs/RegexSyntax/Hir.lean`:
+  ```lean
+  theorem eqb_matches (a b : Hir) (h : Hir.eqb a b = true) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) :
+      Matches lm hay hs a s e ↔ Matches lm hay hs b s e := by sorry
+  ```
+  `Matches` reads neither `props` nor `folded`, so `eqb a b = true` gives the same matches.
+  - **How.** Induction on `a`, by cases on `b`: on the kind, and on the lists for concatenations and
+    alternations.
+  - **Run first**: the suite check `Hir.eqb` that the patch adds.
+- **Gate.** This changes code that runs in compiling a pattern, so it is timed as a Phase 19 timed task
+  (rule 4). The decision is Phase 18 rule 3 only: no eligible regression.
+- Do, in this order (Phase 19's "The steps of a timed task", with `T` = `P20.6`):
+  1. On the clean tree: `mkdir -p .lake/p20/P20.6 && lake build && cp .lake/build/bin/leangrep .lake/p20/P20.6/A`.
+     If `.lake/p19/gate.sh` does not exist, extract it (Phase 19, "The gate script").
+  2. Extract, check and apply the patch:
+     ```
+     awk -v id="P20.6" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p20/P20.6.patch
+     git apply --check .lake/p20/P20.6.patch
+     git apply .lake/p20/P20.6.patch
+     ```
+  3. `lake build && cp .lake/build/bin/leangrep .lake/p20/P20.6/B`, then the four commands.
+  4. `.lake/p19/gate.sh .lake/p20/P20.6` in the background; wait for `.lake/p20/P20.6/DONE` or
+     `.lake/p20/P20.6/overcap.log` (not `pgrep`); read it as Phase 19 rule 5 says. A regression means
+     undo (`git apply -R .lake/p20/P20.6.patch`) and stop.
+  5. Prove `eqb_matches`.
+- Done when:
+  - `git apply --check` and the apply succeed;
+  - `regex-spec: 27 passed, 0 failed, 0 skipped`;
+  - `/usr/bin/grep -n 'eqb first' Leangrep/RegexSyntax/Hir.lean` prints one line;
+  - `eqb_matches` compiles, with its axiom guard;
+  - the four commands pass;
+  - the gate reads `ELIGIBLE REGRESSIONS: none.` in both pooled readings, or `overcap.log`, which counts
+    as not timed (Phase 19 rule 5).
+
+```diff P20.6
+diff --git a/Leangrep/RegexSyntax/Hir.lean b/Leangrep/RegexSyntax/Hir.lean
+index 4225c26..d224343 100644
+--- a/Leangrep/RegexSyntax/Hir.lean
++++ b/Leangrep/RegexSyntax/Hir.lean
+@@ -35,6 +35,9 @@ Deliberate differences from Rust:
+   take fuel, the branches' `nodeCount` (PLAN.md P19.10): the lifting recurs on suffixes that
+   `concat` rebuilds, so it has no measure without lemmas about `concat`. The fuel never runs out;
+   if it did, the prefix would only not be lifted.
++- `liftCommonPrefixGo` compares branches with `eqb`, the derived `==` written out (PLAN.md P20.6,
++  DECISIONS.md PR-30): Lean derives `BEq` for this nested type as an `opaque` function, which no proof
++  can read. The answers are the same (suite `regex-spec`, check `Hir.eqb`).
+ -/
+ namespace Leangrep.RegexSyntax
+ 
+@@ -778,6 +781,44 @@ def nodeCount : Hir → Nat
+   | ⟨.concat subs, _⟩ | ⟨.alternation subs, _⟩ => subs.foldl (fun n h => n + h.nodeCount) 1
+   | _ => 1
+ 
++/-! ### `eqb`: the derived `==`, total (PLAN.md P20.6) -/
++
++deriving instance DecidableEq for ClassUnicodeRange
++deriving instance DecidableEq for ClassBytesRange
++deriving instance DecidableEq for Look
++deriving instance DecidableEq for LookSet
++deriving instance DecidableEq for Properties
++
++/-- The derived `==` on classes: the ranges only, as `IntervalSet`'s `BEq` compares them. -/
++def Class.eqb : Class → Class → Bool
++  | .unicode a, .unicode b => decide (a.set.ranges = b.set.ranges)
++  | .bytes a, .bytes b => decide (a.set.ranges = b.set.ranges)
++  | _, _ => false
++
++mutual
++/-- The derived `==` on `Hir`, written out so that it is total and proofs can read it: the
++derived one is `opaque` (PLAN.md P20.6). `liftCommonPrefixGo` compares with it. -/
++def eqb : Hir → Hir → Bool
++  | ⟨k1, p1⟩, ⟨k2, p2⟩ => HirKind.eqb k1 k2 && decide (p1 = p2)
++/-- `eqb` on kinds. -/
++def HirKind.eqb : HirKind → HirKind → Bool
++  | .empty, .empty => true
++  | .literal a, .literal b => decide (a.bytes = b.bytes)
++  | .class a, .class b => a.eqb b
++  | .look a, .look b => decide (a = b)
++  | .repetition ⟨m1, x1, g1, s1⟩, .repetition ⟨m2, x2, g2, s2⟩ =>
++    decide (m1 = m2) && decide (x1 = x2) && g1 == g2 && eqb s1 s2
++  | .capture ⟨i1, n1, s1⟩, .capture ⟨i2, n2, s2⟩ => decide (i1 = i2) && decide (n1 = n2) && eqb s1 s2
++  | .concat a, .concat b => eqbList a.toList b.toList
++  | .alternation a, .alternation b => eqbList a.toList b.toList
++  | _, _ => false
++/-- `eqb` on lists, member by member. -/
++def eqbList : List Hir → List Hir → Bool
++  | [], [] => true
++  | x :: xs, y :: ys => eqb x y && eqbList xs ys
++  | _, _ => false
++end
++
+ mutual
+ 
+ /-- `alternation` with its fuel (`nodeCount`); `fuel = 0` only stops the lifting of a common
+@@ -811,7 +852,7 @@ def liftCommonPrefixGo (fuel : Nat) (hirs : Array Hir) : Option Hir := do
+   for h in hirs[1:] do
+     let .concat xs := h.kind | failure
+     let mut common := 0
+-    while common < len && common < xs.size && first[common]! == xs[common]! do
++    while common < len && common < xs.size && eqb first[common]! xs[common]! do
+       common := common + 1
+     len := common
+     if len == 0 then failure
+diff --git a/Tests/RegexSpec.lean b/Tests/RegexSpec.lean
+index 3f1d6d2..879b19b 100644
+--- a/Tests/RegexSpec.lean
++++ b/Tests/RegexSpec.lean
+@@ -463,6 +463,24 @@ def wfTests (tests : Array RegexTest) : TestM Unit := do
+         wf := wf.add (Hir.alternation (lits.map (Hir.literal ·.bytes))).wfB s!"inner {repr p}"
+   report "TranslatesWF" wf 35400
+ 
++/-- P20.6: `Hir.eqb` is the derived `==` it replaces in `liftCommonPrefixGo`, on every pair of
++sub-expressions of a pattern, and of those against the last ones seen. -/
++def eqbTests (tests : Array RegexTest) : TestM Unit := do
++  let mut eqb : Tally := {}
++  let mut pool : Array Hir := #[]
++  for t in tests do
++    for p in t.regexes do
++      let b := Meta.Regex.builder.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := false }
++      let .ok ast := RegexSyntax.Ast.parse b.ast p | continue
++      let .ok h := b.hir.build.translate p ast | continue
++      let subs := h.subsAll
++      let others := pool.extract (pool.size - Nat.min pool.size 40) pool.size
++      for a in subs do
++        for c in subs ++ others.toList do
++          eqb := eqb.add (Hir.eqb a c == (a == c)) (repr p).pretty
++      pool := pool ++ subs.toArray.extract 0 3
++  report "Hir.eqb" eqb 1400000
++
+ /-- The matcher (`RegexMatcherBuilder.buildMany_built`, `findCandidateLineWindow_spec`,
+ `shortestMatchAt_spec`) on 3,000 random patterns, haystacks with a line terminator, `-w`, `-x` and
+ smart case, one cache threaded through every call (`RegexMatcher.CacheOf`). -/
+@@ -536,5 +554,6 @@ def run : TestM Unit := do
+   engineTests tests
+   wfTests tests
+   matcherTests
++  eqbTests tests
+ 
+ end Tests.RegexSpec
+```
+
+### P20.7 `[ ]` The smart constructors mean what they say, and keep `WF`
+
+- Depends on: P20.3, P20.6.
+- **Statements**, in `LeangrepProofs/RegexSyntax/Hir.lean`:
+  ```lean
+  /-- A class is canonical as its kind requires (P13.33's `CanonB`, `CanonU`). -/
+  def Class.Canon : Class → Prop
+    | .bytes c => CanonB c.ranges
+    | .unicode c => CanonU c.ranges
+  theorem empty_spec :
+      Hir.empty.WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+        Matches lm hay hs Hir.empty s e ↔ e = s := by sorry
+  theorem look_spec (l : Look) :
+      (Hir.look l).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+        Matches lm hay hs (Hir.look l) s e ↔ e = s ∧ lm.matches l hay s hs = true := by sorry
+  theorem class_spec (cls : Class) (hc : cls.Canon) :
+      (Hir.class cls).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+        Matches lm hay hs (Hir.class cls) s e ↔ Matches lm hay hs ⟨.class cls, Properties.class cls⟩ s e := by sorry
+  theorem repetition_spec (rep : Repetition) (hwf : rep.sub.WF) (hm : ∀ m, rep.max = some m → rep.min ≤ m) :
+      (Hir.repetition rep).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+        Matches lm hay hs (Hir.repetition rep) s e ↔
+          Matches lm hay hs ⟨.repetition rep, Properties.repetition rep⟩ s e := by sorry
+  theorem capture_spec (cap : Capture) (hwf : cap.sub.WF) :
+      (Hir.capture cap).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+        Matches lm hay hs (Hir.capture cap) s e ↔ Matches lm hay hs cap.sub s e := by sorry
+  theorem literal_spec (bytes : ByteArray) :
+      (Hir.literal bytes).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+        Matches lm hay hs (Hir.literal bytes) s e ↔ BytesAt hay s bytes.data.toList ∧ e = s + bytes.size := by sorry
+  theorem concat_spec (subs : Array Hir) (hwf : ∀ x ∈ subs.toList, x.WF) :
+      (Hir.concat subs).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+        Matches lm hay hs (Hir.concat subs) s e ↔ MatchesSeq lm hay hs subs.toList s e := by sorry
+  theorem alternation_spec (subs : Array Hir) (hwf : ∀ x ∈ subs.toList, x.WF) :
+      (Hir.alternation subs).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+        Matches lm hay hs (Hir.alternation subs) s e ↔ ∃ x ∈ subs.toList, Matches lm hay hs x s e := by sorry
+  ```
+- **How.**
+  - **`Hir.class`.** A class with one member is a literal: its encoding, for `ClassUnicode.literal` and
+    `ClassBytes.literal`.
+  - **`Hir.repetition`.**
+    - It clamps `min` and `max` to 1 when the sub-expression's `maximumLen` is 0. By `props_sound` that
+      sub-expression matches only the empty string, so one copy and many are the same.
+    - `{1,1}` is the sub-expression.
+  - **`Hir.concat`.** It flattens nested concatenations, merges adjacent literals (`BytesAt` of an append)
+    and drops `empty`s. Each is a `MatchesSeq` lemma. The loop is a fold (Phase 13's patterns).
+  - **`Hir.alternation`.** Nested alternations flatten.
+    - One-scalar literals become one Unicode class, one-byte literals one byte class, and classes their
+      union (`classChars`, `classBytes`). Each needs P13.34's `union` (members, and canonical).
+    - A common prefix lifts (`liftCommonPrefixGo`, by `eqb_matches`).
+    - The fuel (P19.10) only stops the lifting, so induction on it is enough.
+- **Run first**: suite checks `stripFromMatchAscii_spec` (the strip rebuilds every HIR through these
+  constructors and compares) and `TranslatesWF` (their outputs are `WF`).
+- Done when: the nine theorems compile, with axiom guards (these are not `PRIMARY_SPEC`); the four
+  commands pass.
+
+### P20.8 `[ ]` The strip: `stripFromMatchAscii_spec`
+
+- Depends on: P20.7.
+- **Statement**, in a new module `LeangrepProofs/GrepRegex/Strip.lean`:
+  ```lean
+  -- PRIMARY_SPEC (A3): a stripped HIR matches what the HIR matches, less the matches that contain the byte.
+  theorem stripFromMatchAscii_spec (h h' : Hir) (hwf : h.WF) (byte : UInt8)
+      (hok : stripFromMatchAscii h byte = .ok h') :
+      h'.WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+        Matches lm hay hs h' s e ↔ Matches lm hay hs h s e ∧ ∀ j, s ≤ j → j < e → hay[j]! ≠ byte := by sorry
+  ```
+- **How.**
+  - Induction on `WF`.
+  - A class loses the byte's range by `difference` (P13.38: the members are `a` without `b`, and the shape
+    stays canonical). For a Unicode class the removed member is the ASCII scalar `byte`. Its one-byte
+    encoding is the only encoding with that byte, because every byte of a multi-byte encoding is at least
+    `0x80` (`encN`).
+  - A literal with the byte, or a class left empty, is an error, which is outside the statement.
+  - The rest rebuilds through the smart constructors (P20.7). `mapM` over `Except` is a fold.
+- **Run first**: `regex-spec` check `stripFromMatchAscii_spec`.
+- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+  pass.
+
+### P20.9 `[ ]` The configured HIR never matches its line terminator: `ConfiguredHIR.new_lineTerminator`
+
+- Depends on: P20.8.
+- **Statement**, in a new module `LeangrepProofs/GrepRegex/Config.lean`:
+  ```lean
+  -- PRIMARY_SPEC (A3): with a line terminator, no match of the configured HIR contains it.
+  theorem ConfiguredHIR.new_lineTerminator (htr : TranslatesWF) (config : Config) (patterns : Array String)
+      (chir : ConfiguredHIR) (hok : ConfiguredHIR.new config patterns = .ok chir) (lt : Matcher.LineTerminator)
+      (hlt : chir.lineTerminator = some lt) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat)
+      (hm : Matches lm hay hs chir.hir s e) (j : Nat) (hj1 : s ≤ j) (hj2 : j < e) :
+      hay[j]! ≠ lt.asByte := by sorry
+  ```
+- **How.** `chir.lineTerminator = some lt` means `config.lineTerminator = some lt`.
+  - **The fixed-strings path.** `isFixedStrings` rejects a pattern that contains a byte of the terminator
+    (`hasLineTerminator`), and the HIR is `Hir.alternation` of literals (P20.7).
+  - **Otherwise.** The HIR is the translator's (`TranslatesWF` gives `WF`), checked by `Ban.check` (which
+    does not change it), then stripped:
+    - for a one-byte terminator, by `stripFromMatchAscii`;
+    - for CRLF, twice: `\r` then `\n`, and `asByte` of CRLF is `\n`.
+- **Run first**: `regex-spec` check `buildMany_built/lineTerm` (the same guarantee on the matcher's HIR).
+- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+  pass.
+
+### P20.10 `[ ]` Literal sequences: what `Seq`'s operations keep (regex-syntax's `hir/literal.rs`)
+
+- Depends on: P20.2.
+- **What.** The lemmas P20.11 needs about `Seq` (`Leangrep/RegexSyntax/Hir/Literal.lean`), in a new module
+  `LeangrepProofs/RegexSyntax/Hir/Literal.lean`. No fixed statement: this task's lemmas are the helpers of
+  P20.11 and may change with it (rule 1 fixes only printed statements).
+- **The invariant to state the lemmas against** (a suggestion; adjust it if a lemma needs to):
+  ```lean
+  /-- What a finite literal sequence says of a set of matches `M` (start, bytes): each match begins with
+  one of the literals, and with an exact one only if that literal is the whole match. -/
+  def Covers (lits : Array Hir.Literal.Literal) (M : Nat → List UInt8 → Prop) : Prop :=
+    ∀ s w, M s w → ∃ lit ∈ lits.toList, lit.bytes.data.toList <+: w ∧ (lit.exact → lit.bytes.data.toList = w)
+  ```
+- **The operations.** For each, the lemma is that it keeps `Covers` (and, for P20.11's exact half, keeps
+  "every exact literal is a match"):
+  - `crossForward` and `union` (the extractor's `cross` and `union` with their limits);
+  - `makeInexact`, `keepFirstBytes`, `dedup`;
+  - `PreferenceTrie.minimize` with `keepExact = true`, which drops a literal that has an earlier one as a
+    prefix;
+  - `optimizeByPreference true`, which makes the sequence infinite when a literal is empty or poisonous,
+    trims to a common prefix, and runs the attempts loop.
+  - `Seq.sort` (`qsort`) is used only for `MatchKind.all` and is not needed.
+- Done when: the lemmas P20.11 uses compile (list them in PROGRESS.md); the four commands pass. If the
+  task is larger than a session, split it by operation (Phase 13 rule 4).
+
+### P20.11 `[ ]` Prefix literals: `prefixes_sound`, `prefixes_exact`
+
+- Depends on: P20.10.
+- **Statements**, in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` (namespace
+  `Leangrep.RegexAutomata.Util.Prefilter`; import `LeangrepProofs.RegexSyntax.Hir.Literal`):
+  ```lean
+  -- PRIMARY_SPEC (A4): every match of every pattern starts with one of the prefix literals.
+  theorem prefixes_sound (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (lits : Array Hir.Literal.Literal)
+      (hl : (prefixes .leftmostFirst hirs).literals = some lits) (pid : Nat) (hp : pid < hirs.size)
+      (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) (hm : Matches lm hay hs hirs[pid] s e) :
+      ∃ lit ∈ lits.toList, s + lit.bytes.size ≤ e ∧ BytesAt hay s lit.bytes.data.toList := by sorry
+  -- PRIMARY_SPEC (A4): when the prefixes are exact (one pattern, no look-around), each occurrence of one is a match.
+  theorem prefixes_exact (h : Hir) (hwf : h.WF) (lits : Array Hir.Literal.Literal)
+      (hl : (prefixes .leftmostFirst #[h]).literals = some lits) (hx : (prefixes .leftmostFirst #[h]).isExact = true)
+      (hlook : h.props.lookSet.isEmpty = true) (lit : Hir.Literal.Literal) (hlit : lit ∈ lits.toList)
+      (lm : LookMatcher) (hay : ByteArray) (hs s : Nat) (hb : BytesAt hay s lit.bytes.data.toList) :
+      Matches lm hay hs h s (s + lit.bytes.size) := by sorry
+  ```
+- **How.**
+  - `Extractor.extract` with `kind := .prefix` covers each HIR's matches, by induction on `WF`.
+    - A look-around assertion and the empty HIR give an exact empty literal.
+    - A class gives its members, or is made infinite over its limit.
+    - A repetition gives P20.10's cross of copies, made inexact unless the count is fixed and under
+      `limitRepeat`.
+  - The union over the patterns and `optimizeForPrefixByPreference` keep that (P20.10).
+  - **Exact.** With no look-around assertion (`lookSet.isEmpty`), an exact literal stands for the whole
+    of a match in any context. So an occurrence of it anywhere is a match.
+- **Run first**: `regex-spec` checks `prefixes_sound` and `prefixes_exact`.
+- Done when: both theorems compile, with axiom guards and `PRIMARY_SPEC` lines; the four commands pass.
+
+### P20.12 `[ ]` grep-regex's inner literals: `extractUntagged_sound`
+
+- Depends on: P20.10.
+- **Statements**, in a new module `LeangrepProofs/GrepRegex/Literal.lean`:
+  ```lean
+  /-- Every match of `h` contains one of the literals. -/
+  def InnerSound (h : Hir) (lits : Array ByteArray) : Prop :=
+    ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), Matches lm hay hs h s e →
+      ∃ lit ∈ lits.toList, ∃ k, s ≤ k ∧ k + lit.size ≤ e ∧ BytesAt hay k lit.data.toList
+  -- PRIMARY_SPEC (A4): grep-regex's inner literals occur inside every match.
+  theorem Extractor.extractUntagged_sound (h : Hir) (hwf : h.WF) (lits : Array Hir.Literal.Literal)
+      (hl : (Extractor.new.extractUntagged h).literals = some lits) :
+      InnerSound h (lits.map (·.bytes)) := by sorry
+  ```
+- **How.**
+  - grep-regex's extractor (`Leangrep/GrepRegex/Literal.lean`) tags a sequence with `prefix`. A tagged
+    sequence covers its matches as P20.10's `Covers` does.
+  - An untagged one (after `extractConcat` set a product aside and started a new one with
+    `makeNotPrefix`) has each match *contain* one of its literals.
+  - `choose` keeps either. `isGood` and `optimizeForPrefixByPreference` keep containment (P20.10).
+  - The invariant is the same as P20.10's with "occurs inside" for "begins".
+- **Run first**: `regex-spec` check `extractUntagged_sound`.
+- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+  pass.
+
+### P20.13 `[ ]` A1, the opening task: the NFA's semantics, the builder's, and the tasks of the compiler
+
+- Depends on: P20.3 (`props_sound` gives `StartsAnchored`). The unanchored prefix is `Hir.dot .anyByte`:
+  prove what it matches directly (one lemma); it does not need P20.7.
+- **Definitions**, exact, in a new module `LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean` (namespace
+  `Leangrep.RegexAutomata.Nfa.Thompson`; `Input.Valid` is declared with `_root_`, as printed, so it is
+  `Leangrep.RegexAutomata.Input.Valid`). The search tasks and the closing ones use these:
+  ```lean
+  /-- The states `st` moves to. -/
+  def State.succs : State → List StateID
+    | .byteRange t => [t.next]
+    | .sparse s => s.transitions.toList.map (·.next)
+    | .look _ next => [next]
+    | .union alts => alts.toList
+    | .binaryUnion a b => [a, b]
+    | .capture next .. => [next]
+    | .fail | .match _ => []
+  /-- What the search engines need of a compiled NFA. -/
+  structure NFA.WF (nfa : NFA) : Prop where
+    succs_lt : ∀ sid : StateID, sid.asUsize < nfa.states.size → ∀ n ∈ (nfa.state sid).succs,
+      n.asUsize < nfa.states.size
+    anchored_lt : nfa.startAnchored.asUsize < nfa.states.size
+    unanchored_lt : nfa.startUnanchored.asUsize < nfa.states.size
+    patterns_lt : ∀ sid ∈ nfa.startPatterns.toList, sid.asUsize < nfa.states.size
+    sparse_sorted : ∀ sid st, nfa.state sid = .sparse st →
+      st.transitions.toList.Pairwise (fun a b => a.end < b.start) ∧ ∀ t ∈ st.transitions.toList, t.start ≤ t.end
+  /-- One move of a thread from `(state, position)`. Byte moves read `hay`; look moves ask the NFA's
+  look matcher with `hs` as the haystack's logical start. -/
+  inductive NFA.Step (nfa : NFA) (hay : ByteArray) (hs : Nat) : StateID × Nat → StateID × Nat → Prop
+    | byteRange (sid : StateID) (t : Transition) (i : Nat) (b : UInt8) (h : nfa.state sid = .byteRange t)
+        (hb : BytesAt hay i [b]) (hr : t.start ≤ b ∧ b ≤ t.end) : NFA.Step nfa hay hs (sid, i) (t.next, i + 1)
+    | sparse (sid : StateID) (st : SparseTransitions) (t : Transition) (i : Nat) (b : UInt8)
+        (h : nfa.state sid = .sparse st) (ht : t ∈ st.transitions.toList) (hb : BytesAt hay i [b])
+        (hr : t.start ≤ b ∧ b ≤ t.end) : NFA.Step nfa hay hs (sid, i) (t.next, i + 1)
+    | look (sid : StateID) (l : Look) (next : StateID) (i : Nat) (h : nfa.state sid = .look l next)
+        (hl : nfa.lookMatcher.matches l hay i hs = true) : NFA.Step nfa hay hs (sid, i) (next, i)
+    | union (sid : StateID) (alts : Array StateID) (next : StateID) (i : Nat) (h : nfa.state sid = .union alts)
+        (hn : next ∈ alts.toList) : NFA.Step nfa hay hs (sid, i) (next, i)
+    | binaryUnion1 (sid a b : StateID) (i : Nat) (h : nfa.state sid = .binaryUnion a b) :
+        NFA.Step nfa hay hs (sid, i) (a, i)
+    | binaryUnion2 (sid a b : StateID) (i : Nat) (h : nfa.state sid = .binaryUnion a b) :
+        NFA.Step nfa hay hs (sid, i) (b, i)
+    | capture (sid next : StateID) (pid : PatternID) (g slot : SmallIndex) (i : Nat)
+        (h : nfa.state sid = .capture next pid g slot) : NFA.Step nfa hay hs (sid, i) (next, i)
+  /-- Zero or more moves. -/
+  inductive NFA.Path (nfa : NFA) (hay : ByteArray) (hs : Nat) : StateID × Nat → StateID × Nat → Prop
+    | refl (x : StateID × Nat) : NFA.Path nfa hay hs x x
+    | step (x y z : StateID × Nat) (h1 : NFA.Step nfa hay hs x y) (h2 : NFA.Path nfa hay hs y z) :
+        NFA.Path nfa hay hs x z
+  /-- From `sid` at `s`, a path reaches a match state of pattern `pid` at `e`. -/
+  def NFA.AcceptsFrom (nfa : NFA) (hay : ByteArray) (hs : Nat) (sid : StateID) (pid : PatternID)
+      (s e : Nat) : Prop :=
+    ∃ m, NFA.Path nfa hay hs (sid, s) (m, e) ∧ nfa.state m = .match pid
+  /-- Pattern `pid` of `nfa` matches `[s, e)` inside the search `input`: from the anchored start
+  state, or from the pattern's own in a search anchored to it. -/
+  def NFA.InputMatch (nfa : NFA) (input : Input) (pid : PatternID) (s e : Nat) : Prop :=
+    input.start ≤ s ∧ e ≤ input.end ∧
+      match input.anchored with
+      | .no => NFA.AcceptsFrom nfa input.haystack input.haystackStart nfa.startAnchored pid s e
+      | .yes => s = input.start ∧ NFA.AcceptsFrom nfa input.haystack input.haystackStart nfa.startAnchored pid s e
+      | .pattern p => s = input.start ∧ pid = p ∧
+          ∃ sid, nfa.startPattern p = some sid ∧ NFA.AcceptsFrom nfa input.haystack input.haystackStart sid pid s e
+  /-- With one start state for both, every match starts at the haystack's logical start (the compiler
+  leaves out the unanchored prefix only when every pattern begins with `\A`). -/
+  def NFA.StartsAnchored (nfa : NFA) : Prop :=
+    nfa.startAnchored = nfa.startUnanchored → ∀ (hay : ByteArray) (hs s e : Nat) (pid : PatternID),
+      NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e → s = hs
+  /-- The answer of a half search: none when no pattern matches inside the search; else the end of a
+  match that starts where the leftmost matches start. -/
+  def NFA.HalfSpec (nfa : NFA) (input : Input) : Option HalfMatch → Prop
+    | none => ∀ pid s e, ¬ nfa.InputMatch input pid s e
+    | some hm => ∃ s, nfa.InputMatch input hm.pattern s hm.offset ∧
+        ∀ pid s' e', nfa.InputMatch input pid s' e' → s ≤ s'
+  /-- What a search needs of its input. -/
+  structure _root_.Leangrep.RegexAutomata.Input.Valid (input : Input) : Prop where
+    end_le : input.end ≤ input.haystack.size
+    hs_le : input.haystackStart ≤ input.start
+    size_lt : input.haystack.size < USize.size
+  /-- What the searches' skip needs of a prefilter, on one input: from any position, none means no
+  match starts from there on, and a candidate is not after the first position where a match starts. -/
+  def PrefilterSkips (pre : Util.Prefilter) (input : Input) (Starts : Nat → Prop) : Prop :=
+    ∀ pos, input.start ≤ pos → pos ≤ input.end →
+      match pre.find input.haystack ⟨pos, input.end⟩ with
+      | none => ∀ p, pos ≤ p → ¬ Starts p
+      | some sp => pos ≤ sp.start ∧ ∀ p, pos ≤ p → p < sp.start → ¬ Starts p
+  /-- The positions where a match of `nfa` starts inside `input`. -/
+  def NFA.Starts (nfa : NFA) (input : Input) (p : Nat) : Prop := ∃ pid e, nfa.InputMatch input pid p e
+  ```
+- **The task.**
+  1. Write the builder's semantics, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean`:
+     - steps over `Builder.State`, where `empty` is an epsilon step and `union` and `unionReverse` are the
+       same set of alternates;
+     - the fragment invariant of a `ThompsonRef` (`start` reaches `end` exactly on the HIR's matches;
+       `end`'s outgoing step is the one a later `patch` sets);
+     - and the lemma that `Builder.build` (empty states removed, unions of one alternate removed, states
+       renumbered by `remap`) keeps the paths between the states it keeps.
+     Follow lean-regex's `NFA/Semantics/Path.lean` and its `ProofData` for the shape (rule 3).
+  2. Prove the first of the compiler's fragment lemmas: `cEmpty`, `cRange`, `cLook` and `cConcat`.
+  3. Write the remaining tasks of the block into this file, directly after this one, as P20.13a,
+     P20.13b, ..., by rule 5:
+     - one for the UTF-8 class compiler (`Utf8Compiler`, on top of `toArray_accepts_iff` and
+       `classSequences_ordered`, P13.43 and P13.44);
+     - one for `LiteralTrie`;
+     - one for the repetitions (`cBounded`, `cAtLeast` with its `(x+)?` form, `cZeroOrOne`, `cExactly`);
+     - one for `Builder.build`;
+     - one for `compile` (the unanchored prefix, the alternation of patterns, the capture states of
+       group 0).
+     Each statement is run against the builder or NFA on `regex-spec`'s corpus (add the checks; floors
+     at 95% of the counts).
+- Done when:
+  - the definitions compile;
+  - the builder's semantics and the four fragment lemmas compile, with axiom guards;
+  - the new tasks are in this file with their "done when" lines, every Lean block typechecked and every
+    statement run, with the counts written in the task;
+  - the four commands pass.
+
+### P20.14 `[ ]` A1, the closing task: `compile_spec`
+
+- Depends on: P20.13 and the tasks it writes.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`:
+  ```lean
+  -- PRIMARY_SPEC (A1): the forward Thompson NFA accepts exactly what its HIRs match.
+  theorem Compiler.compile_spec (comp : Compiler) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (nfa : NFA)
+      (hok : comp.compile hirs = .ok nfa) (hrev : comp.config.getReverse = false)
+      (hpre : comp.config.getUnanchoredPrefix = true) :
+      nfa.WF ∧ nfa.patternLen = hirs.size ∧ nfa.lookMatcher = comp.config.getLookMatcher ∧
+        nfa.utf8 = comp.config.getUtf8 ∧
+        (∀ (hay : ByteArray) (hs pid s e : Nat) (hp : pid < hirs.size),
+          (∃ sid, nfa.startPattern (PatternID.newUnchecked pid) = some sid ∧
+              NFA.AcceptsFrom nfa hay hs sid (PatternID.newUnchecked pid) s e) ↔
+            Matches nfa.lookMatcher hay hs hirs[pid] s e) ∧
+        (∀ (hay : ByteArray) (hs s e : Nat) (pid : PatternID),
+          NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e ↔
+            ∃ hp : pid.asUsize < hirs.size, Matches nfa.lookMatcher hay hs hirs[pid.asUsize] s e) ∧
+        (∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 →
+          (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔
+            ∃ hp : pid.asUsize < hirs.size, ∃ s, s0 ≤ s ∧ Matches nfa.lookMatcher hay hs hirs[pid.asUsize] s e)) ∧
+        (nfa.startAnchored = nfa.startUnanchored → ∀ (hay : ByteArray) (hs s e : Nat) (pid : PatternID),
+          NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e → s = hs) := by
+    sorry
+  ```
+  The last conjunct is `NFA.StartsAnchored` unfolded. With one start state for both kinds of search,
+  every match starts at the haystack's logical start. The compiler leaves out the unanchored prefix only
+  when every pattern's `lookSetPrefix` has `.start` (`props_sound`).
+- **Run first**: `regex-spec` checks `NFA.WF`, `compile_spec/pattern`, `compile_spec/anchored`,
+  `compile_spec/unanchored` and `compile_spec/startsAnchored`.
+- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+  pass.
+
+### P20.15 `[ ]` A2, the opening task: the PikeVM's half search (the port change; waits for Q-46), its invariants, and the tasks of the PikeVM
+
+- Depends on: P20.13 (its definitions), and the user's answer yes to Q-46 (DECISIONS.md PR-31). If the
+  answer is no, P20.15 and P20.16 must be planned again with capture slots (the PikeVM's group-0 slots):
+  leave them `[ ]`, and write "not to be taken: Q-46 answered no, to be planned again" into their "Depends
+  on" lines, as P18.3b's says why it waits.
+- **The change.**
+  - `PikeVM.searchHalf` is `searchSlotsImp` with no slots.
+  - `Core.searchHalfNofail` calls it, where Rust runs the whole search (all of `capmatches`' slots) and
+    keeps the end.
+  - The end and the pattern are the same: the PikeVM's threads do not depend on the slots. Session 272
+    found them equal on 9,428 searches, with `earliest` and without. The patch adds the suite check
+    `searchHalfNofail` (floor 8,900).
+  - The PikeVM's proof then needs no capture slots, which are tier B.
+- **The task.**
+  1. Apply the patch and time it, as P20.6's steps 1 to 4 with `P20.15` for `P20.6`:
+     `mkdir -p .lake/p20/P20.15 && lake build && cp .lake/build/bin/leangrep .lake/p20/P20.15/A`; then
+     ```
+     awk -v id="P20.15" '$0 == "```diff " id {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p20/P20.15.patch
+     git apply --check .lake/p20/P20.15.patch
+     git apply .lake/p20/P20.15.patch
+     ```
+     then `lake build && cp .lake/build/bin/leangrep .lake/p20/P20.15/B`, the four commands, and
+     `.lake/p19/gate.sh .lake/p20/P20.15` in the background, read as Phase 19 rule 5 says.
+  2. State the PikeVM's invariants, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`:
+     - **The cache.** The sparse sets' capacity is the NFA's state count, and the slot tables have the
+       shape `setupSearch` gives. This is the existential `Inv` of `PikeVM.search_spec`.
+     - **The closure.** `epsilonClosure` adds exactly the states an epsilon path reaches from its start
+       that are not already in `next`. A state already in `next` stops the path.
+     - **The thread list.** The states of `curr` at position `pos`, in order, each have a start `s` (a
+       path from `startAnchored` at `s`), with the starts not decreasing along the list.
+     - **What is kept.** Every path from a start `s ≥ input.start` is represented, or a match with a
+       start `≤ s` has been recorded. Only threads after a matching one are dropped.
+     - **Ends.** The loops are `partial_fixpoint`. They unfold (`eq_1`), and each lemma about one is
+       proved by induction on a measure in its statement: the states not in the set and the stack's size
+       for the closure; `input.end + 1 - pos` for the loop (DECISIONS.md Q-43: no port change is needed).
+     - **The prefilter skip.** `PrefilterSkips` makes a jump skip no start of a match.
+     Follow lean-regex's `VM/EpsilonClosure/*` and `VM/Path/*` for the closure and `VM/Search/*` for the
+     loop (rule 3). Its PikeVM proves soundness and completeness only; the leftmost start is new here.
+  3. Prove the closure's lemma.
+  4. Write the remaining tasks of the block (`nexts`, `searchLoop`, `searchImp`, `isMatch`, the cache) as
+     P20.15a, ... (rule 5).
+- Done when:
+  - the patch is applied and its gate passed (as P20.6);
+  - `regex-spec: 28 passed, 0 failed, 0 skipped` (with P20.6 applied; 27 without);
+  - the invariants and the closure's lemma compile, with axiom guards;
+  - the new tasks are written as rule 5 says;
+  - the four commands pass.
+
+```diff P20.15
+diff --git a/Leangrep/RegexAutomata/Meta/Strategy.lean b/Leangrep/RegexAutomata/Meta/Strategy.lean
+index 92327ef..67869d2 100644
+--- a/Leangrep/RegexAutomata/Meta/Strategy.lean
++++ b/Leangrep/RegexAutomata/Meta/Strategy.lean
+@@ -48,6 +48,9 @@ Deliberate differences from Rust:
+   searches), so a test can see that a lazy DFA failure was retried (P17.5). The lazy DFA's cache
+   is taken out of the `Cache` while a search runs (`withHybrid`), so it has one owner and its
+   tables are never copied (D-031, PR-12).
++- `searchHalfNofail` is the PikeVM's half search (`PikeVM.searchHalf`), where Rust runs the whole
++  search and drops the start (PLAN.md P20.15, DECISIONS.md PR-31): the same end and pattern (suite
++  `regex-spec`, check `searchHalfNofail`), and a proof about it needs no capture slots.
+ - `which_captures` is not configurable (`Api.lean`): captures are always `all`, so Rust's
+   `captures_disabled` check is always false and not ported. `which_overlapping_matches`
+   and `memory_usage` are not ported.
+@@ -188,9 +191,13 @@ def searchNofail (self : Core) (input : Input) : StateM Cache (Option Match) :=
+   modify fun c => { c with capmatches := caps, pikevm := pc, nofail := c.nofail + 1 }
+   return caps.getMatch
+ 
++/-- `search_half_nofail`: the PikeVM's half search (Rust runs the whole search and drops the
++start; the end and the pattern are the same, PLAN.md P20.15). -/
+ def searchHalfNofail (self : Core) (input : Input) : StateM Cache (Option HalfMatch) := do
+-  let some m ← self.searchNofail input | return none
+-  return some (HalfMatch.new m.pattern m.end)
++  let pc ← modifyGet fun c => (c.pikevm, { c with pikevm := default })
++  let (r, pc) := (self.pikevm.searchHalf input).run pc
++  modify fun c => { c with pikevm := pc, nofail := c.nofail + 1 }
++  return r
+ 
+ def searchSlotsNofail (self : Core) (input : Input) (slots : Array (Option Nat)) :
+     StateM Cache (Option PatternID × Array (Option Nat)) := do
+diff --git a/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean b/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean
+index 21aa43b..5526728 100644
+--- a/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean
++++ b/Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean
+@@ -52,6 +52,8 @@ Deliberate differences from Rust:
+ - `find_iter` and `captures_iter` return iterator values (`FindMatches`, `CapturesMatches`)
+   whose `next` runs in `StateM Cache` and returns the item and the rest; `toArray` collects
+   at most `limit` items (Rust: `.take(limit).collect()`).
++- `searchHalf` is not Rust's (PLAN.md P20.15): `searchSlotsImp` with no slots, for `meta`'s
++  `searchHalfNofail`.
+ - Not ported: `which_overlapping_matches` and its helpers (overlapping search; nothing in
+   ripgrep uses it, and its suite tests are skipped, PLAN.md P3.10); `memory_usage`; the
+   `instrument!` counters (a debugging feature).
+@@ -504,6 +506,12 @@ def searchSlots (self : PikeVM) (input : Input) (slots : Array (Option Nat)) :
+   let (hm, enough) ← self.searchSlotsImp input (Array.replicate min none)
+   return (hm.map (·.pattern), enough.extract 0 slots.size)
+ 
++/-- The end of the leftmost-first match and its pattern, without capture groups: `searchSlotsImp`
++with no slots (PLAN.md P20.15; Rust's PikeVM has no half search, `meta` finds the whole match and
++drops its start). -/
++def searchHalf (self : PikeVM) (input : Input) : StateM Cache (Option HalfMatch) := do
++  return (← self.searchSlotsImp input #[]).1
++
+ /-- Search, filling `caps` with the match and its capture groups (`caps` must come from this
+ PikeVM's group info). -/
+ def search (self : PikeVM) (input : Input) (caps : Captures) : StateM Cache Captures := do
+diff --git a/Tests/RegexSpec.lean b/Tests/RegexSpec.lean
+index 3f1d6d2..274a274 100644
+--- a/Tests/RegexSpec.lean
++++ b/Tests/RegexSpec.lean
+@@ -276,6 +276,24 @@ def Tally.add (t : Tally) (ok : Bool) (what : String) : Tally :=
+ def report (name : String) (t : Tally) (floor : Nat) : TestM Unit :=
+   check s!"regex-spec/{name}" (t.n ≥ floor && t.bad == 0) s!"{t.n} checks (floor {floor}), {t.bad} wrong; first: {t.first}"
+ 
++/-- P20.15: `searchHalfNofail`, now the PikeVM's half search, gives what it gave as the whole search's
++end and pattern, on every leftmost-first test, with and without `earliest`. -/
++def halfNofailTests (tests : Array RegexTest) : TestM Unit := do
++  let mut eq : Tally := {}
++  for t in tests do
++    if t.matchKind != .leftmostFirst || t.searchKind == .overlapping then continue
++    let .ok re := (Meta.Regex.builder.configure { utf8Empty := t.utf8, lineTerminator := t.lineTerminator }
++      |>.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8,
++                  lineTerminator := t.lineTerminator }
++      |>.buildMany t.regexes) | continue
++    let .core core := re.strat | continue
++    for inp in [createInput t, (createInput t).setEarliest true] do
++      let new := (core.searchHalfNofail inp).run' core.createCache
++      let old := ((core.searchNofail inp).run' core.createCache).map fun m => HalfMatch.new m.pattern m.end
++      eq := eq.add ((new.map fun h => (h.pattern.asUsize, h.offset)) == (old.map fun h => (h.pattern.asUsize, h.offset)))
++        s!"{t.fullName} earliest={inp.earliest}"
++  report "searchHalfNofail" eq 8900
++
+ /-- The engine's half search and `isMatch` against `matchEndsB` (`Regex.searchHalfWith_spec`,
+ `Regex.isMatchWith_spec`), with and without the lazy DFA, on a fresh cache and on one other searches
+ used (`Regex.CacheOf`), from the haystack's start and from the window's; `isImpossible`
+@@ -533,6 +551,7 @@ def matcherTests : TestM Unit := do
+ 
+ def run : TestM Unit := do
+   let tests ← corpus
++  halfNofailTests tests
+   engineTests tests
+   wfTests tests
+   matcherTests
+```
+
+### P20.16 `[ ]` A2, the closing task: `PikeVM.search_spec`
+
+- Depends on: P20.15 and the tasks it writes.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`:
+  ```lean
+  -- PRIMARY_SPEC (A2): the PikeVM's half search and `isMatch` meet the NFA's specification on every cache its searches leave.
+  theorem PikeVM.search_spec (cfg : PikeVM.Config) (nfa : NFA) (vm : PikeVM)
+      (hok : (PikeVM.Builder.new.configure cfg).buildFromNfa nfa = .ok vm) (hwf : nfa.WF) (hsa : nfa.StartsAnchored)
+      (hutf8 : nfa.utf8 = false) (hkind : cfg.getMatchKind = .leftmostFirst) :
+      ∃ Inv : PikeVM.Cache → Prop, Inv vm.createCache ∧
+        (∀ input slots c, Inv c → Inv ((vm.searchSlots input slots).run c).2) ∧
+        (∀ input c, Inv c → Inv ((vm.searchHalf input).run c).2) ∧
+        (∀ input c, Inv c → input.Valid → input.anchored = .no → input.earliest = false →
+          (∀ pre, cfg.getPrefilter = some pre → PrefilterSkips pre input (nfa.Starts input)) →
+          nfa.HalfSpec input ((vm.searchHalf input).run c).1) ∧
+        (∀ input c, Inv c → input.Valid → input.anchored = .no →
+          (∀ pre, cfg.getPrefilter = some pre → PrefilterSkips pre input (nfa.Starts input)) →
+          (((vm.isMatch input).run c).1 = true ↔ ∃ pid s e, nfa.InputMatch input pid s e)) := by
+    sorry
+  ```
+- **Run first**: `regex-spec` checks `PikeVM.search_spec/half`, `PikeVM.search_spec/isMatch` and
+  `PrefilterSkips`.
+- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+  pass.
+
+### P20.17 `[ ]` A6, the opening task: the lazy DFA's states as thread lists, and the tasks of the lazy DFA
+
+- Depends on: P20.13 (its definitions).
+- **What A6 needs.** The forward lazy DFA's answer, when it answers, meets `NFA.HalfSpec`. The proof is
+  the PikeVM's, on other data:
+  - **A DFA state is a thread list.** It decodes (`Util/Determinize/State.lean`: `iterNfaStateIds`,
+    `lookHave`, `lookNeed`, `isFromWord`, `isHalfCrlf`, `isMatch`) to NFA states in order, with the
+    look-arounds known so far.
+  - **The NFA states are the unanchored ones.** They come from the unanchored start, so they include the
+    `(?s-u:.)*?` prefix's states (`hun` of the statement).
+  - **Look-ahead waits one byte.** `Util/Determinize.lean`'s `next` takes the closure again with
+    `lookHave` grown by the next byte, then steps. So a state's list is the PikeVM's closure only after
+    that byte, and matches are seen one byte late.
+  - **The cache answers as `next` does.** It stores what `next` computed (`cacheNextState`), by byte
+    class. The byte classes respect the NFA (`ByteClassSet` from the NFA's transitions and
+    `addToByteset` for look-arounds), and the quit bytes go to the quit state.
+  - **Clearing is safe.** Clearing the cache (`tryClearCache`, `clearCache`) gives up or keeps the
+    current state's meaning (`savedStateId`).
+  - **No wrong answer.** The search loop (`fwdLoop`, `fwdAfter`, `scanFwdFast`, which is `scanFwd`:
+    P13.32), the end-of-input transition (`eoiFwd`) and the prefilter restart (`prefilterRestart`,
+    `universalStart`) give `.ok` only with the answer the thread lists give. A quit or a give-up is an
+    error, which the statement allows.
+- **The task.**
+  1. Write the abstraction: a decoded state as a list of NFA states with flags, with a lemma that
+     `addNfaStateId` and `iterNfaStateIds` agree (varint deltas, `writeVari32` and `readVari32`).
+  2. State `next`'s lemma against the thread-list invariant of P20.15. P20.17 needs P20.15's invariant
+     written down; if P20.15 is not done, write the invariant here in the same form and P20.15 reuses it.
+  3. Write the remaining tasks of the block as P20.17a, ... (rule 5), at least one each for:
+     - the state encoding;
+     - `epsilonClosure` and `next` of `Util/Determinize.lean`;
+     - start states (`Util/Start.lean`, `startStateForward`, `setLookbehindFromStart`);
+     - the byte classes;
+     - the cache (`Hybrid/Dfa.lean`: `addState`, `pushState`, `nextStateId`, `clearCache`,
+       `cacheNextState`);
+     - the loop (`Hybrid/Search.lean`).
+     Each statement is run as rule 5 says; the forward DFA's states can be decoded and compared with a
+     slot-free PikeVM run on `regex-spec`'s corpus.
+- Done when:
+  - the abstraction and the encoding lemma compile, with axiom guards;
+  - the new tasks are written as rule 5 says;
+  - the four commands pass.
+
+### P20.18 `[ ]` A6, the closing task: `DFA.trySearchFwd_spec`
+
+- Depends on: P20.17 and the tasks it writes.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (the module of P13.32's
+  `scanFwdFast_eq`):
+  ```lean
+  -- PRIMARY_SPEC (A6): when the forward lazy DFA answers, its answer meets the NFA's specification.
+  theorem DFA.trySearchFwd_spec (comp : Compiler) (hirs : Array RegexSyntax.Hir) (cfg : Config) (nfa : NFA) (dfa : DFA)
+      (hcomp : comp.compile hirs = .ok nfa) (hok : (Builder.new.configure cfg).buildFromNfa nfa = .ok dfa)
+      (hwf : nfa.WF) (hsa : nfa.StartsAnchored)
+      (hutf8 : nfa.utf8 = false) (hrev : nfa.reverse = false) (hkind : cfg.getMatchKind = .leftmostFirst)
+      (hun : ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 →
+        (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔
+          ∃ s, s0 ≤ s ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e)) :
+      ∃ Inv : Cache → Prop, Inv (Cache.new dfa) ∧
+        ∀ input c, Inv c →
+          Inv ((dfa.trySearchFwd input).run c).2 ∧
+          (input.Valid → input.anchored = .no →
+            (∀ pre, cfg.getPrefilter = some pre → PrefilterSkips pre input (nfa.Starts input)) →
+            ∀ m, ((dfa.trySearchFwd input).run c).1 = .ok m →
+              (input.earliest = false → nfa.HalfSpec input m) ∧
+              (m.isSome ↔ ∃ pid s e, nfa.InputMatch input pid s e)) := by
+    sorry
+  ```
+- **Run first**: `regex-spec` checks `DFA.trySearchFwd_spec/half` and `DFA.trySearchFwd_spec/exists`.
+- Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
+  pass.
+
+### P20.19 `[ ]` The meta regex: `Regex.searchHalfWith_spec` and `Regex.isMatchWith_spec`
+
+- Depends on: P20.4, P20.11, P20.14, P20.16, P20.18.
+- **Statements**, in a new module `LeangrepProofs/RegexAutomata/Meta/Regex.lean` (namespace
+  `Leangrep.RegexAutomata.Meta`; `InputMatch` and `HalfSpec` are P20.4's):
+  ```lean
+  /-- Memchr's Two-Way search agrees with the naive one: tested, not proved (PLAN.md Phase 13, `hTW`). -/
+  def TwoWayAgrees : Prop :=
+    ∀ (finder : Memchr.memmem.Finder) (h : ByteArray) (start stop : Nat),
+      finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop
+  /-- The caches a regex's own searches make and leave. -/
+  inductive Regex.CacheOf (re : Regex) : Cache → Prop
+    | create : Regex.CacheOf re re.createCache
+    | searchHalf (input : Input) (c : Cache) (h : Regex.CacheOf re c) :
+        Regex.CacheOf re ((re.searchHalfWith input).run c).2
+    | isMatch (input : Input) (c : Cache) (h : Regex.CacheOf re c) :
+        Regex.CacheOf re ((re.isMatchWith input).run c).2
+    | search (input : Input) (c : Cache) (h : Regex.CacheOf re c) :
+        Regex.CacheOf re ((re.searchWith input).run c).2
+    | searchSlots (input : Input) (slots : Array (Option Nat)) (c : Cache) (h : Regex.CacheOf re c) :
+        Regex.CacheOf re ((re.searchSlotsWith input slots).run c).2
+  -- PRIMARY_SPEC (closing): the meta regex's half search finds the end of a match that starts where the leftmost matches start, or says there is none.
+  theorem Regex.searchHalfWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
+      (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
+      (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
+      (input : Input) (hin : input.Valid) (hno : input.anchored = .no) (hearly : input.earliest = false)
+      (c : Cache) (hc : re.CacheOf c) :
+      HalfSpec (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input
+        ((re.searchHalfWith input).run c).1 := by sorry
+  -- PRIMARY_SPEC (closing): the meta regex's `isMatch` says whether a match exists.
+  theorem Regex.isMatchWith_spec (cfg : Config) (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (re : Regex)
+      (hok : (Regex.builder.configure cfg).buildManyFromHir hirs = .ok re)
+      (hutf8 : cfg.utf8Empty = false) (hkind : cfg.matchKind = .leftmostFirst) (htw : TwoWayAgrees)
+      (input : Input) (hin : input.Valid) (hno : input.anchored = .no) (c : Cache) (hc : re.CacheOf c) :
+      ((re.isMatchWith input).run c).1 = true ↔
+        ∃ pid s e, InputMatch (({} : LookMatcher).setLineTerminator cfg.lineTerminator) hirs input pid s e := by
+    sorry
+  ```
+- **How.** `isImpossible` first (P20.4). Then by the strategy `strategyNew` chose.
+  - **`Pre.fromPrefixes`.** `Pre.search` is the prefilter's `find`, the leftmost-first occurrence of a
+    needle (`Choice.find_exact`, with `TwoWayAgrees` as its `hTW` and `Input.Valid`'s bound as its `hsz`).
+    An occurrence is a match (`prefixes_exact`). Every match starts with a needle (`prefixes_sound`), so
+    no match starts before it.
+  - **`Pre.fromAlternationLiterals`.** `Pre.fromAlternationLiterals_find` gives the leftmost-first
+    occurrence of the literals. `AltDenotes` (P18.6i) gives the bytes each alternate stands for, and a
+    lemma from it to `Matches` closes A-38's tested link.
+  - **`Core`.**
+    - `Core.searchHalf` is the forward lazy DFA's answer (`DFA.trySearchFwd_spec`, built by
+      `hybridEngineNew` from the same NFA) or the PikeVM's (`searchHalfNofail`, `PikeVM.search_spec`).
+    - `compile_spec` turns `NFA.HalfSpec` into `HalfSpec` on the HIRs, and gives the hypotheses
+      (`NFA.WF`, `StartsAnchored`, `hun`).
+    - `PrefilterSkips` for `Core`'s prefilter comes from `prefixes_sound` and `Choice.find_sound_skip`.
+    - P13.30's `coreCases` splits the cases.
+  - **The caches.** `CacheOf` gives the PikeVM's and the forward lazy DFA's `Inv`. The searches not
+    proved here (`searchWith`, `searchSlotsWith`) only have to keep `Inv`. The reverse lazy DFA's cache is
+    a separate field (`Hybrid.Regex.Cache.reverse`), so its search cannot break the forward one's.
+- **Run first**: `regex-spec` checks `Regex.searchHalfWith_spec`, `Regex.isMatchWith_spec` and
+  `Regex.CacheOf`.
+- Done when: both theorems compile, with axiom guards and `PRIMARY_SPEC` lines; the four commands pass.
+
+### P20.20 `[ ]` The matcher: `buildMany_built`, `findCandidateLineWindow_spec`, `shortestMatchAt_spec`
+
+- Depends on: P20.5, P20.9, P20.12, P20.19.
+- **Statements**, in a new module `LeangrepProofs/GrepRegex/Matcher.lean`:
+  ```lean
+  /-- What `buildMany` makes of one HIR (`buildMany_built`): the main regex, the regex of inner
+  literals, and the line terminator guarantee. -/
+  structure RegexMatcher.Built (m : RegexMatcher) (hir : Hir) : Prop where
+    wf : hir.WF
+    regex : ∃ cfg : RegexAutomata.Config, cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧
+      cfg.lineTerminator = '\n'.toUInt8 ∧ (Meta.Regex.builder.configure cfg).buildManyFromHir #[hir] = .ok m.regex
+    fast : ∀ re, m.fastLineRegex = some re → ∃ (lits : Array ByteArray) (cfg : RegexAutomata.Config),
+      cfg.utf8Empty = false ∧ cfg.matchKind = .leftmostFirst ∧ InnerSound hir lits ∧
+      (∀ lit ∈ lits.toList, ∀ x ∈ lit.data.toList, m.nonMatchingBytes.contains x = false ∧
+        ∀ lt, m.config.lineTerminator = some lt → x ≠ lt.asByte) ∧
+      (Meta.Regex.builder.configure cfg).buildManyFromHir #[Hir.alternation (lits.map Hir.literal)] = .ok re
+    lineTerm : ∀ lt, m.config.lineTerminator = some lt → ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs hir s e → ∀ j, s ≤ j → j < e → hay[j]! ≠ lt.asByte
+    nonMatching : ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), Matches lm hay hs hir s e →
+      ∀ j, s ≤ j → j < e → m.nonMatchingBytes.contains hay[j]! = false
+  -- PRIMARY_SPEC (A3, A4): a matcher `buildMany` makes is `Built` from the HIR its configuration gives.
+  theorem RegexMatcherBuilder.buildMany_built (htr : TranslatesWF) (b : RegexMatcherBuilder) (patterns : Array String)
+      (m : RegexMatcher) (hok : b.buildMany patterns = .ok m) :
+      ∃ chir : ConfiguredHIR, b.config.buildMany patterns = .ok chir ∧
+        m.Built (if chir.config.wholeLine then chir.intoWholeLine.hir
+                 else if chir.config.word then chir.intoWord.hir else chir.hir) := by sorry
+  /-- The caches the matcher's own searches make and leave (`Matcher` methods only). -/
+  inductive RegexMatcher.CacheOf (m : RegexMatcher) : RegexCache → Prop
+    | create : RegexMatcher.CacheOf m (Matcher.newCache m)
+    | findAt (hay : ByteArray) (pos : Nat) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findAt m hay pos c).1
+    | shortestMatchAt (hay : ByteArray) (pos : Nat) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.shortestMatchAt m hay pos c).1
+    | capturesAt (hay : ByteArray) (pos : Nat) (caps : RegexCaptures) (c : RegexCache)
+        (h : RegexMatcher.CacheOf m c) : RegexMatcher.CacheOf m (Matcher.capturesAt m hay pos caps c).1
+    | findWindow (hay : ByteArray) (start : Nat) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findWindow m hay start c).1
+    | findCandidateLineWindow (hay : ByteArray) (start : Nat) (c : RegexCache) (h : RegexMatcher.CacheOf m c) :
+        RegexMatcher.CacheOf m (Matcher.findCandidateLineWindow m hay start c).1
+  /-- `hir` matches `[s, e)` of `hay` read from `pos` on (the window `hay[pos..]`). -/
+  def WindowMatch (hir : Hir) (hay : ByteArray) (pos s e : Nat) : Prop :=
+    pos ≤ s ∧ e ≤ hay.size ∧ Matches ({} : LookMatcher) hay pos hir s e
+  -- PRIMARY_SPEC (closing): the candidate-line search finds the first line with a match, or a candidate no matching line precedes.
+  theorem RegexMatcher.findCandidateLineWindow_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
+      (htw : Meta.TwoWayAgrees) (b : UInt8)
+      (hlb : (∃ lt, m.config.lineTerminator = some lt ∧ lt.asByte = b) ∨ m.nonMatchingBytes.contains b = true)
+      (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size)
+      (c : RegexCache) (hc : m.CacheOf c) :
+      match (Matcher.findCandidateLineWindow m hay pos c).2 with
+      | .ok none => ∀ s e, ¬ WindowMatch hir hay pos s e
+      | .ok (some (.confirmed i)) => ∃ s, WindowMatch hir hay pos s i ∧ ∀ s' e', WindowMatch hir hay pos s' e' → s ≤ s'
+      | .ok (some (.candidate i)) => ∀ s e, WindowMatch hir hay pos s e → s < i → ∀ j, s ≤ j → j < i → hay[j]! ≠ b
+      | .error _ => False := by sorry
+  -- PRIMARY_SPEC (closing): `shortestMatchAt`, which `isMatch` and `shortestMatch` call on a line, meets the HIR's specification.
+  theorem RegexMatcher.shortestMatchAt_spec (m : RegexMatcher) (hir : Hir) (hb : m.Built hir)
+      (htw : Meta.TwoWayAgrees) (hay : ByteArray) (pos : Nat) (hpos : pos ≤ hay.size) (hsz : hay.size < USize.size)
+      (c : RegexCache) (hc : m.CacheOf c) :
+      match (Matcher.shortestMatchAt m hay pos c).2 with
+      | .ok none => ∀ s e, pos ≤ s → e ≤ hay.size → ¬ Matches ({} : LookMatcher) hay 0 hir s e
+      | .ok (some i) => ∃ s, pos ≤ s ∧ Matches ({} : LookMatcher) hay 0 hir s i ∧
+          ∀ s' e', pos ≤ s' → e' ≤ hay.size → Matches ({} : LookMatcher) hay 0 hir s' e' → s ≤ s'
+      | .error _ => False := by sorry
+  ```
+- **How.**
+  - **`buildMany_built`.**
+    - `intoWholeLine` and `intoWord` are `Hir.concat` of looks around the HIR (P20.7), which consume no
+      byte.
+    - The main regex is `toRegex`'s, with `utf8Empty := false` and the default line terminator `\n`.
+    - The inner literals are P20.12's. Their bytes are bytes of the HIR's literals and classes, so they
+      are not non-matching (`removeMatchingBytes`, P20.5) and not the line terminator (the stripped HIR
+      has no literal or class with it, P20.8).
+  - **`findCandidateLineWindow_spec`.**
+    - Without a fast regex, it is the main regex's half search on the window (`haystackStart := pos`),
+      which P20.19 gives.
+    - With one, the candidate `i` is the end of the leftmost occurrence of an inner literal at some `k0`
+      (P20.19 on the literals' alternation). Every match contains an occurrence at some `k ≥ k0`.
+    - A match that starts before `i` therefore runs from its start to `k0` inside itself, which has no
+      byte `b`, then through the literal, which has none either.
+  - **`shortestMatchAt_spec`.** It is P20.19 on `(Input.new hay).setRange pos`.
+  - **The caches.** `RegexMatcher.CacheOf` gives `Regex.CacheOf` for each of the two `Meta.Cache`s.
+- **Run first**: `regex-spec` checks `buildMany_built/lineTerm`, `buildMany_built/nonMatching`,
+  `buildMany_built/innerBytes`, `findCandidateLineWindow_spec` and `shortestMatchAt_spec`.
+- Done when: the three theorems compile, with axiom guards and `PRIMARY_SPEC` lines; the four commands
+  pass.
+
+### P20.21 `[ ]` The phase's close
+
+- Depends on: every other task of the phase.
+- Do:
+  1. `grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `17`.
+  2. Each of the seventeen has an axiom guard listing at most `propext`, `Classical.choice` and `Quot.sound`.
+  3. `/usr/bin/grep -rn 'lean-regex' LeangrepProofs` prints a header line (rule 3) for every module that
+     followed lean-regex.
+  4. Update the "What the phase does not prove" list above with what the phase found (a hypothesis
+     dropped, or a scope limit added by a proposal).
+  5. Write PROGRESS.md's entry: the seventeen theorems with their modules, the hypotheses that stay
+     tested, and `regex-spec`'s counts.
+- Done when: the five steps are done, and the four commands pass.
+
 ## Needs planning (a later tier, A-43): briefs, not tasks
 
 Added in session 256 (continued) from the user's words (DECISIONS.md A-43): "add the others into a later tier under a tag like
@@ -21148,7 +23201,8 @@ missing (PROGRESS.md "Session 256, continued" has the survey; every fact below w
 nothing was measured for it, except NP-6, which A-44 added after its measurement, DECISIONS.md PR-28). **Nothing here is a task.** An entry has no status marker, so the next-task rule never picks one, and
 none may be built before a planning session of its own has measured it and written its tasks in exact text (A-29 answer 11). Each
 entry says what has to happen first. The order of NP-1 to NP-5 is the session's recommendation, not a decision; NP-6 stands last because
-it was added last.
+it was added last. NP-7 (A-45, session 272) is of another kind: tier B of the regex engine's proof, which the user put after
+Phase 20.
 
 What NP-1 to NP-5 would not move (NP-6 touches two of them, `one_every_line` and `ctl_short_lines`): the ten cases above 5 times rg in
 session 255's table. Those are one cost, about 1 µs a matching line or
@@ -21238,3 +23292,26 @@ PR-25 (accepted in principle, A-35; the user plans it, A-42).
 - **Worth knowing when it is ordered**: the entry cost it removes is also what PR-22's candidates 1 and 4 remove on the lazy path, for
   every pattern (A-42: candidate 1 accepted, candidate 4 after a prototype). Measured after those, its gain will be smaller than the
   estimates above.
+
+### NP-7 `needs planning` The regex engine proved correct, tier B: which match, and the rest of the search (A-45)
+- **What it is**: the properties PR-29 lists as tier B, which the user put later (A-45: "lets do it later"). They decide what rg shows
+  inside a line, not which lines it prints:
+  - **The leftmost-first end.** The engine reports the highest-priority match at the leftmost start. Tier A proves only an end of *a*
+    match that starts there. This is what turns P13.14's and P13.30's `Hyp.agrees` and `HypHalf.agrees` into theorems.
+  - **Capture groups.** The slots are those of the highest-priority path (`HypSlots`; `-r '$1'`, `--json` submatches).
+  - **The whole search.** `Meta.Regex.searchWith`: the reverse NFA and the reverse lazy DFA, the empty-match special case of
+    `Hybrid.Regex.trySearch`. `-o`, colour, `--column`, `-r`, `--json` and multi-line mode use it.
+  - **Iteration.** Successive matches and the empty-match rules (`Util/Iter.lean`, grep-matcher's `find_iter`; `Util.Iter.collect`
+    is still `partial`).
+  - **The searcher and locality.** The searcher prints exactly the lines the matcher's calls give (`Searcher/Core.lean`), and
+    look-around reads the same in a buffer window as in a line searched alone.
+  - **`utf8Empty = true`** and anchored half searches, which tier A leaves out.
+- **What exists to build on**: Phase 20's specification (`Hir.Matches`), the NFA's semantics, and the thread-list invariants of the
+  PikeVM and the lazy DFA (P20.15, P20.17). They order the threads by start; tier B orders them by full priority.
+- **References**: lean-regex leaves leftmost-first open (`correctness/RegexCorrectness/Spec.lean`, "TODOs"), though it defines a
+  backtracking-tree semantics after Barrière, Deng and Pit-Claudel ("Formal Verification for JavaScript Regular Expressions: a Proven
+  Semantics and its Applications", 2025, arXiv:2507.13091), whose PikeVM proof in Rocq is the nearest reference. Session 272 did not
+  read it beyond lean-regex's citation.
+- **First**: Phase 20 done, then a planning session that writes a priority semantics for `Hir` (with the Thompson rule that a state
+  reached twice at one position keeps its first path, and the compiler's `(x+)?` form of `x*` for an `x` that matches the empty string)
+  and runs it against the regex suite's expected matches, as P20.1 ran the language.

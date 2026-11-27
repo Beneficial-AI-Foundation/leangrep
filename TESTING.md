@@ -236,6 +236,29 @@ clears and saves states all the time.
   each expansion a new cache failed those three checks and nothing else.
 - Not ported: `nfa_shrink` (`range_trie.rs`, D-024), `try_search_overlapping` and the `which` search.
 
+### Suite `regex-spec`: the engine against its specification (PLAN.md Phase 20)
+
+Not a port of a Rust test. P20.1 adds it (`Tests/RegexSpec.lean`). It runs the specification of PLAN.md Phase 20, the HIR's
+semantics over bytes, in its runnable form `matchEndsB`. The block between `-- BEGIN matchEndsB` and `-- END matchEndsB` is the same
+text as in `LeangrepProofs/RegexSyntax/Hir.lean`, and `scripts/lint.sh` compares the two.
+
+**What it runs on.** The regex suite's leftmost-first, non-overlapping tests with haystacks of at most 300 bytes, and 4,000
+fixed-seed random patterns and haystacks (`corpus`). The matcher's checks use 3,000 more random patterns with haystacks that hold a
+line terminator.
+
+**What it checks.** Each check is named after the Phase 20 theorem whose statement it runs in decidable form, with a floor on its
+count (about 95% of session 272's). It checks:
+- the meta regex's half search, `isMatch`, and a cache other searches used;
+- `isImpossible`, the HIR's properties, `nonMatchingBytes`, the strip, and the prefix and inner literals;
+- the NFA's well-formedness and acceptance from each start state (a breadth-first search over `NFA.Step`);
+- the PikeVM's half search and `isMatch`, the prefilter's skip, and the forward lazy DFA;
+- that the translator's output and the matcher's HIRs are well formed (`TranslatesWF`);
+- the matcher's `buildMany`, `findCandidateLineWindow` and `shortestMatchAt`, on one cache threaded through every call.
+
+A mismatch is a false statement or a bug (Phase 13 rule 2), never a reason to change a floor or a check. P20.6 and P20.15 each add one
+check: `Hir.eqb` against the derived `==`, and the new `searchHalfNofail` against the old. As P20.1 adds it: `regex-spec: 26 passed,
+0 failed, 0 skipped`, in about 30 seconds.
+
 ## 3. Golden data from the reference crates
 
 For pure-core layers that have no end-to-end test yet (DECISIONS.md D-012).
