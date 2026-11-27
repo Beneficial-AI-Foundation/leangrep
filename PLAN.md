@@ -187,7 +187,8 @@ P18.3b, which is still open and whose port files it does not touch), P18.6b thro
 depend on that preparation. Attempt h first, then i on the retained tree (P18.6i2, added by A-39, follows i). P18.6j records both outcomes.
 Phase 19 (session 257, A-41) needs the phases before it only for their code: P19.1 to P19.14 in file order, each needing the
 one before it (the phase's rule 2: a patch's context is the tree the task before it leaves). It shares no file with P18.3b,
-Phase 18's one open task, and the two may run in either order; by the file order P18.3b is first.
+Phase 18's one open task. Since A-42 (session 256, continued) P18.3b is not a task to take: it rides with the step of PR-25, which is
+not planned (its "Depends on" says so), so the next task is P19.1.
 
 ---
 
@@ -11780,8 +11781,14 @@ the safe rollback procedure above if the gate fails.
   `hybrid/id.rs`, `hybrid/search.rs`, `util/alphabet.rs`, `util/search.rs`, `util/start.rs`
   (regex-automata) and `hir/mod.rs` (regex-syntax).
 
-### P18.3b `[ ]` The fast path's loop as a recursion: `matchByLineFastGo`, proved equal to `matchByLineFast` (the rewrite; waits for Q-33)
-- Depends on: P18.3a (`[x]`, or dropped by rule 4), **and the user's answer to DECISIONS.md Q-33**.
+### P18.3b `[ ]` The fast path's loop as a recursion: `matchByLineFastGo`, proved equal to `matchByLineFast` (the rewrite; since A-42 it waits for the step of PR-25)
+- **Depends on the step of DECISIONS.md PR-25, which is not in this file yet (A-42, session 256, continued): skip this task.** The
+  user let it ride with the batched candidate scan and does not want it built alone (its predicted gains, 6.8% and 8.0%, are at rule 4's
+  bar). The planning session of PR-25's step writes that step's tasks and says where this rewrite goes; until then this task is not the
+  next task, and a session takes the first task after it whose dependencies are done (P19.1). When it is taken up, its text below needs
+  fresh numbers first: it names the totals of the `main` before P18.5 and P18.6 (442 jobs, 732,447 passed, difftest 2865), and
+  `main` at `193d922` has 459 jobs, 732,873 passed and difftest 2903.
+- Depended on, before A-42: P18.3a (`[x]`, or dropped by rule 4), **and the user's answer to DECISIONS.md Q-33**.
   *A-35 answered Q-33 yes, after P18.3c*: P18.3b is built by the late path below, after P18.4c, from
   the `main` P18.4c leaves, and judged by the protocol of "Paired timing" since A-35. With P18.4a
   merged by P18.4c the base binary is `022f51a8cc1fd16a` and the binary after P18.3b
@@ -14568,7 +14575,7 @@ replayed the original prototype blocks on `5015320`. The implementation gates be
 the revised plan.
 
 **The step is cut from the committed `main`**, whatever it holds of P18.3b when P18.6a is taken
-(P18.3b is still `[ ]`: its late path, on a branch of its own, and by file order the next task).
+(P18.3b is still `[ ]`: its late path, on a branch of its own, and by file order the next task; *since A-42 it waits for the step of PR-25 and is skipped*).
 The two share no port file: P18.3b changes `Leangrep/Searcher/Core.lean`, `Tests/SearcherGlue.lean`
 and a new proof module, and of this step's files only `LeangrepProofs.lean`, where each adds
 `import` lines at different places. So the text below applies as it is on either `main`. What

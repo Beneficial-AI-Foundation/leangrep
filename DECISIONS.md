@@ -2218,6 +2218,65 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
       in place, dated, because P19.8's `Globset.Parser.parse` relies on it.
   - Statuses: no proposal. Open questions: Q-19, Q-30, Q-31, Q-32, Q-34, Q-38, Q-39, Q-40, Q-42 and Q-43; numbering continues
     from Q-44.
+- **A-42 (the review's step 0; Q-30, Q-31, Q-32, Q-34, Q-38, Q-39, Q-40; P18.3b; PR-25; session 256, continued, after session 257's
+  commits).** The session explained each open performance question with a recommendation, and what the review's "step 0" is. The user's
+  words, one line for each:
+  - Step 0: "about step 0 - sure we can do the falsification run".
+  - Q-31: "sure we can go with the recommendation".
+  - Q-32: "we can do the recommendation, but we're already planning a phase to make most functions total in the repo so we can consider 2
+    as accepted together with the new phase".
+  - P18.3b ("P18.3" in the user's line): "sure we can let it ride with PR-25".
+  - PR-25: "we'll make a planning session later."
+  - Q-30: "yes sure".
+  - Q-34: "close as overtaken since P18.6h already did that".
+  - Q-39: "close as overtaken".
+  - Q-38: "lets approve it but lets do it later, we can get better gains with other changes".
+  - Q-40: "we will probably port that as well but later. what other strategies are we missing from ripgrep that may increase performance?"
+  - **The recommendations those lines answer** (the session's, as the user read them).
+    - Q-31 (PR-21): candidate 4 (a direct path for a plain printed line, proved equal to `StandardSink.matched` under its configuration)
+      yes, with a prototype first; candidate 3 (the end bound in `Input`, an `Api` change) together with the search-entry work;
+      candidates 1 and 2 (the stdout block buffer, `DrainSink`'s drain after every event) no.
+    - Q-32 (PR-22): candidate 1 (the lazy DFA's search progress as plain fields) yes; candidate 3 (`memchr` and `memrchr` returning a
+      number) "if you allow the C signatures to change"; candidates 2 and 4 only after a prototype shows more than rule 4's 8%.
+    - P18.3b: its predicted gains are 6.8% and 8.0% on its two targets (session 222, the old protocol) against a bar of more than 8%;
+      let it ride with PR-25's step and do not build it alone.
+    - Q-30: yes (an attribute changes no definition). Q-34 and Q-39: close as overtaken. Q-38: leave it. Q-40: no.
+  - **My readings, not the user's words.**
+    - **Step 0 is accepted and not planned.** It is the review's "falsification run" of literal extraction: the statement that
+      extraction is sound, in the three forms its callers need (PR-14 candidate 3: every match starts with one of the prefix literals;
+      an exact sequence is exactly the strings matched, for `Pre`; every matching line contains an inner literal), run as an executable
+      check over many patterns with the regex engine, prefilters off, as the judge. One session, no port change, counterexamples or
+      counts at the end. It needs a task with printed text in PLAN.md before a session takes it. **It does not choose the next proof
+      round**: the review proposes the soundness of extraction first, PR-20's candidate 5 (a semantics for the NFA, the PikeVM proved
+      against it) is the standing "next proof project" (A-29 answer 2), and the user was told so and has not chosen.
+    - **Q-30 is answered yes**: Phase 18 rule 1 asks nothing of a task that only adds attributes.
+    - **Q-31 as recommended.** PR-21's candidate 4 is accepted with a prototype first (its gain is not known); candidate 3 is accepted
+      as part of the step of PR-25, whose planning session places it; candidates 1 and 2 are rejected. None is planned.
+    - **Q-32.** Candidate 1 is accepted. Candidate 2 (the forward loop without the `Scan` record and with the match unboxed) is accepted
+      "together with the new phase": Phase 19 (A-41) makes `fwdLoop` and `fwdAfter` total, which the rewrite needs; the rewrite itself
+      comes after Phase 19, as a task of its own under Phase 18's rules 1, 3 and 4, and the recommendation's "only after a prototype"
+      no longer applies to it. It still applies to candidate 4. **Candidate 3 is read as allowed, to be confirmed**: the
+      recommendation was conditional on the user allowing the C signatures to change, and the answer accepts the recommendation without
+      naming the condition. The change touches the two functions of `c/leangrep_memchr.c` and their six Lean signatures and adds no C
+      function (rule 9 and A-26's "the `memchr` family only" stand). The session that plans it prints the C change and asks before it
+      writes the task. The other half of Q-32 (the order of P18.3 and P18.2) was overtaken by the merges.
+    - **P18.3b is not built alone.** It rides with the step of PR-25: PLAN.md's P18.3b says so in its "Depends on", so a session skips it,
+      and the next task by PLAN.md's rule is P19.1. This amends A-35's order ("then P18.3b's late path") and A-41's sentence "by the
+      file order P18.3b comes first".
+    - **PR-25 stays "accepted in principle, not planned"**: the user plans it in a session of their own, later. Its step takes P18.3b,
+      PR-21's candidate 3, and whatever of PR-22 that plan names.
+    - **Q-34 and Q-39 are closed as overtaken**: P18.6h searches more than 64 needles with Aho-Corasick (session 252), and P18.5 ran
+      with a gate for each of its two rewrites and both passed (sessions 239 and 240).
+    - **Q-38 is answered against the recommendation**: the decoder that reads one section of an embedded Unicode table is approved, for
+      later, and not planned. Not said: which guard it gets (the suite `syntax-unicode` in place of rule 1's theorem, or a theorem
+      relative to a hypothesis on the embedded text). The session that plans it asks.
+    - **Q-40 is answered against the recommendation**: the contiguous NFA "probably", later; not planned. "That" is read as the
+      contiguous NFA (PR-27 item 1); the anchored automaton (item 4) was not named.
+    - **The user's question** (which strategies of ripgrep the port lacks) was answered in the session; PROGRESS.md "Session 256,
+      continued" has the list with its sources. No proposal was written for it.
+  - Statuses: PR-21 and PR-22 "answered, A-42" (their headers say what of each); PR-26 item 1 and PR-27 item 1 accepted for later; PR-25
+    unchanged. Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 are answered here and leave the list. Open questions: Q-19, Q-42 and Q-43;
+    numbering continues from Q-44.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -2967,55 +3026,6 @@ the answer.` Numbering continues from Q-44.
   accept those values when they would produce no hyperlink, or accept `default` always and
   print no link (a difference in coloured output only), or keep rejecting? Nothing waits on
   the answer.
-- **Q-30 (Phase 18 rule 1; PLAN.md P18.2a, P18.2c; A-30).** Two of P18.2's four port tasks add compiler attributes (`@[inline]`) and ship no
-  theorem, on the reading that an attribute changes no definition, so rule 1 has nothing to ask of them. Is that reading yours, or should an
-  attribute-only task carry something more (a check of the generated code in a suite, say)? Nothing waits on the answer: the tasks run as written.
-- **Q-31 (PR-21).** P18.2 leaves four costs on the sink and printer path unplanned: the stdout block buffer, `DrainSink`'s drain after every
-  event, the haystack copy of `findIterAtInContext`, and a byte-level fast path for `StandardSink.matched`. Which of them, if any, belong in this
-  round, and when? The first two change when output reaches stdout and can carry no theorem; the third changes `Matcher`'s `Api`. Nothing waits on
-  the answer: P18.2 and the steps after it do not need them.
-- **Q-32 (PR-22; PLAN.md P18.3, rule 7 of Phase 18).** P18.3 as planned makes `one_every_line` 17% faster with P18.3a (22% with P18.3b too) and
-  `one_only_matching_dense` 14%, and leaves `one_every_line` about 13 times rg, where rule 7 names 5; and a fixed-cost estimate for variant B leaves it near 8 times rg. What should follow P18.3c in this round: more of the search entry (PR-22's candidates: the lazy DFA's search progress as plain fields, a
-  rewritten loop behind `fwdLoop` made total, `memchr` results without an `Option`), variant B planned as a step, or on to P18.4 with the entry left
-  where it is? And is the reading right that P18.3 runs after P18.2e, not beside P18.2 (A-31)? Nothing waits on the answer: P18.3a and P18.3c run as written.
-- **Q-34 (A-29 answer 5; Phase 18 rules 1, 3 and 5; D-026; PR-23; PLAN.md P18.4).** The second of the two needle items you accepted, "no Rabin-Karp
-  prefilter above 64 needles", is not planned as a task (A-32). Measured, it makes the search of 65 to 250 exact literals 2.6 to 2.8 times
-  faster by leaving it to the lazy DFA (`one_words_100` 156 to 58 ms; rg 31), and it costs: (1) 1.2 to 3.2 ms of start-up for such a pattern,
-  which was `meta`'s `Pre` and now builds an NFA and a lazy DFA (`compile_words_100` 8 to 10 ms, informational under A-34); (2) D-026 open
-  again for those sets (under a `--regex-size-limit` below the NFA's size rg searches and the port exits 2); (3) a word list under `-w` four
-  times slower (198 to 775 ms), which no bench case shows. rg draws the same line at 64 needles and answers with Aho-Corasick,
-  which is P18.6. Is leaving these sets to P18.6 right? If you want the item in this step after all, say in which form (PR-23 item 1): as
-  briefed, with the three costs accepted and the startup cost recorded (a draft of that task ran on the scratch tree and
-  is kept with the evidence, `plan/P18.4.v1-with-item2.md`; it needs a short planning session before anyone takes it); or narrower, only for a pattern that would be `Pre`, so that a `-w` list keeps its prefilter (in
-  `strategyNew`; no theorem can say "new equals old" of it; not prototyped). Nothing waits on the answer: P18.4a and P18.4b run as written.
-- **Q-38 (Phase 18 rule 1; D-007; PR-26 item 1; PLAN.md P18.5).** With P18.5 as planned, the largest single cost left in the start-up of a pattern
-  with a Unicode class is the decoding of the embedded Unicode tables: 14.9% of `start_unicode`, of which 10.8% is one table of ten ranges
-  (`White_Space`) read by splitting a file of 119 KB with 65 sections. A decoder that reads one section would take most of that. It could not
-  carry rule 1's theorem as "new equals old": the old decoder is `String.splitOn`, which core has no lemmas for, and the equality also needs a
-  fact about the embedded text (its section names are sorted), which a theorem can only assume. What would you have there: the suite
-  `syntax-unicode`, which compares every decoded table with the generator's manifest, in place of the theorem (an exception to rule 1 for
-  embedded data); the theorem relative to a stated hypothesis on the text, as the `meta` theorems are relative to `Hyp` (several sessions); or
-  the decoder left as it is? Nothing waits on the answer: P18.5a to P18.5c run as written, and the item is not planned.
-- **Q-39 (Phase 18 rule 4; A-31, A-33; PLAN.md P18.5, "One gate or two").** P18.5 has two proved rewrites, and gated one at a time each order has a
-  first gate near a line. With the UTF-8 sequences first (the order planned), that task's gain on `main` is 9.5 to 9.7% on three targets in the
-  planning schedule and 6.9% on `start_unicode` in one of its two pairs, where rule 4 asks more than 8% and gives no second schedule; the same
-  change on top of the four-word `ByteSet` read 18.5%. With `ByteSet` first, that task gains 24% on five targets and read `ml_dense_1m` 8.85%
-  slower, an eligible regression in the pooled reading and in both pairs, by where it leaves other code (fewer instructions, 5% more cycles);
-  with both tasks the case read +1.2% and +5.1% in the two schedules. Gated once, `main` against both rewrites, the step read `start_unicode` 34%
-  and 38% faster, seven and eight eligible gains and no eligible regression. Should P18.5 have one gate for its two rewrites (PLAN.md has the
-  words for it: the tasks are carried out as written, without their own gates, and P18.5c's gate decides), or stay with a gate for each, as
-  rule 4 reads and as P18.3b was kept apart from P18.3a (A-31)? Nothing waits on the answer: until it comes the tasks run as written, with a
-  gate each; a session whose P18.5a gate fails by rule 4 says so in its last message, because the question is then the next decision.
-- **Q-40 (A-29 answer 4; A-37; PR-27 items 1 and 4; PLAN.md P18.6, findings 3 and 4).** You chose to port Aho-Corasick and left to this plan
-  "which automata, and where the port is used". As planned: the noncontiguous NFA and the DFA, unanchored, in the two places rg uses the
-  crate (more than 64 needles; a plain alternation of 3,000 literals or more). Two things rg has are left out. (1) The contiguous NFA, which
-  rg searches above 500 needles: the port searches the noncontiguous NFA there. Measured on the plan's prototype, a DFA for the 10,000 words,
-  the fastest search any automaton could give, saves about 70 ms of `one_words_10k` beyond what the step already gains, at 78 MB and a
-  slower start, and the contiguous NFA would land between the two; the other three targets do not use it. Its port is 1,141 lines of Rust
-  with a packed layout, and one more proof task (its transition is the noncontiguous NFA's). (2) `StartKind::Both`: no search of ripgrep asks
-  a needle set for an anchored match, and the port answers that case with the packed Rabin-Karp's proved `matchAt`. Is that the port you
-  want for this round, or should the contiguous NFA (or the anchored automaton) be a task of the step? Nothing waits on the answer:
-  P18.6a to P18.6j run as written, and either can be added after them without changing a theorem.
 - **Q-42 (A-40; D-014).** "macOS is a target": what does that cover? Until you say otherwise the session that plans the macOS tasks takes
   these defaults. (1) Machines: Apple silicon on GitHub's `macos-latest` runner; Intel Macs are not tested. (2) The oracle: rg 15.2.0 built
   for macOS, with `scripts/difftest.sh` made to run there (it uses `mv -T`, `timeout -k` and `/dev/full` today); a case that needs something
@@ -3037,7 +3047,8 @@ the answer.` Numbering continues from Q-44.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38.)
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
+their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
 
 ### Proposals
 
@@ -3593,7 +3604,7 @@ times rg on the geometric mean; the 47 earlier cases 3.61.
 Aho-Corasick port (D-013); the gain rule; new bench cases. **What still needs it**: variant B of candidate 1 if Phase 18's rule 7 says so
 (an `Api` change), and anything a step's plan finds that touches an `Api.lean`, the FFI policy or SCOPE.md.
 
-### PR-21 The sink and printer path after P18.2: four candidates that are not planned (2026-11-25, session 221, status: proposed)
+### PR-21 The sink and printer path after P18.2: four candidates that are not planned (2026-11-25, session 221, status: answered, A-42: candidate 4 accepted, a prototype first; candidate 3 accepted, with the step of PR-25; candidates 1 and 2 rejected; none planned)
 
 Found while planning P18.2 (A-30) and measured in that session's scratch worktree (PROGRESS.md session 221; binaries and outputs in
 `/home/semar/.cache/leangrep-baselines/phase18-p18.2/`). None is in PLAN.md. Each needs something only the user can give, or a prototype that was
@@ -3630,7 +3641,7 @@ not built. Q-31 asks which to take up.
 `out_invert_8m` are still above 5 times rg (it is pure and carries a theorem); candidate 3 with or after P18.3; candidates 1 and 2 together, as one
 design for where the pending output lives, only with the user's word on the two behaviours they change.
 
-### PR-22 The search entry after P18.3: what variant A leaves, and five candidates that are not planned (2026-11-25, session 222, status: proposed)
+### PR-22 The search entry after P18.3: what variant A leaves, and five candidates that are not planned (2026-11-25, session 222, status: answered, A-42: candidates 1 and 3 accepted (3: the C change to be confirmed when planned); candidate 2 accepted, after Phase 19; candidate 4 only after a prototype; candidate 5 is PR-25; none planned)
 
 Found while planning P18.3 (A-31) and measured in that session's scratch worktree (PROGRESS.md session 222; binaries and outputs in
 `/home/semar/.cache/leangrep-baselines/phase18-p18.3/`). None is in PLAN.md. Each needs something only the user can give (a structure or `Api`
@@ -3831,7 +3842,7 @@ rg"; it is (13.3).
 `Scan` record, `memchr` without an `Option`, `meta`'s wrappers): none is measured to reach 5 times rg (PR-22 gives their counts, not a time for the case), and none is a stoppable scan; they are the
 choice if the `Api` stays as it is. PR-24 items 3 and 4 are the guards for two of them.
 
-### PR-26 Regex compile after P18.5: what the two tasks leave, and eight candidates that are not planned (2026-11-26, session 237, status: proposed)
+### PR-26 Regex compile after P18.5: what the two tasks leave, and eight candidates that are not planned (2026-11-26, session 237, status: proposed; item 1 accepted for later, A-42, its guard not chosen; none planned)
 
 Found while planning P18.5 (A-36) and measured in that session's scratch worktrees (PROGRESS.md session 237; profiles, binaries and outputs in
 `/home/semar/.cache/leangrep-baselines/phase18-p18.5/`). None is in PLAN.md. Q-38 asks about item 1; nothing waits for it.
@@ -3889,7 +3900,7 @@ only item above rule 4's bar on its own. Items 2 and 3 together only with a prot
 `compileFrom` only as a recursion with its theorem. Item 5 into P18.6's plan. Items 6 and 7 are small and would ride with item 1 or not at all.
 Item 8 is a reading to keep an eye on, not work to plan.
 
-### PR-27 Needle sets after P18.6: what the step leaves, and six candidates that are not planned (2026-11-26, session 242, status: proposed)
+### PR-27 Needle sets after P18.6: what the step leaves, and six candidates that are not planned (2026-11-26, session 242, status: proposed; item 1 "probably", later, A-42; none planned)
 
 Found while planning P18.6 (A-37) and measured on that session's prototype (PROGRESS.md session 242; binaries, probes and outputs in
 `/home/semar/.cache/leangrep-baselines/phase18-p18.6/`). None is in PLAN.md. Q-40 asks about items 1 and 4; nothing waits for it.

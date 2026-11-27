@@ -18406,3 +18406,26 @@ scratch files; `gate/` the schedule).
 - Stubs: none added or removed. Performance notes: none.
 - Next: by the file order, P18.3b (it shares no file with Phase 19); P19.1 may run before it. Q-43 is open; nothing waits on
   it.
+
+## Session 256, continued (after session 257's commits): 2026-11-27: the user's answers on step 0 and the open performance questions (A-42); P18.3b rides with PR-25; what ripgrep has that the port lacks (documents only)
+
+No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/`, `testdata/`, `c/` or `.github/`. Session 257 (another session, Phase 19's plan, A-41, Q-43) committed between this entry and "Session 256"; this entry is written on its `7f4ce99`.
+
+- **A-42** (DECISIONS.md; the user's words and my readings are there). The review's step 0, the falsification run of literal extraction, is accepted and not planned. Q-30 yes. Q-31: PR-21's candidate 4 accepted with a prototype first, candidate 3 with the step of PR-25, candidates 1 and 2 rejected.
+  Q-32: PR-22's candidates 1 and 3 accepted (3: the C change is read as allowed and is to be confirmed when it is planned), candidate 2 accepted after Phase 19 (which makes `fwdLoop` and `fwdAfter` total), candidate 4 only after a prototype. Q-34 and Q-39 closed as overtaken.
+  Q-38: the one-section decoder approved for later, its guard not chosen. Q-40: the contiguous NFA "probably", later. PR-25: the user plans it in a session of their own, later. None of these is a task yet.
+- **P18.3b is not built alone** (A-42): it rides with the step of PR-25. PLAN.md: its header and a new first "Depends on" bullet say to skip it (and that its text names the totals before P18.5 and P18.6); the sentence under "## Phases" on Phase 19's order and the one in P18.6's plan are corrected. So **the next task is P19.1**.
+  This amends the "Next" line of session 257's entry ("by the file order, P18.3b").
+- **The open questions left**: Q-19, Q-42 and Q-43. The seven answered ones are removed from the list (their text is DECISIONS.md at `7f4ce99`); the headers of PR-21, PR-22, PR-26 and PR-27 carry what was decided of each.
+- **What ripgrep has that the port lacks** (the user's question; read in `reference/` and in this repository, nothing measured in this session). First, what it does not explain: the ten cases above 5 times rg (session 255) are one cost, about 1 µs a matching line or match in allocation and reference counts;
+  rg makes the same call for each line and pays 35 to 180 ns for it, so no strategy of rg is missing there, and PR-25 is the port's own answer to that cost.
+  1. **A dense DFA in `meta` for small regexes.** grep-regex sets `dfa_size_limit(1 MiB)` and `dfa_state_limit(1_000)` (`ripgrep/crates/regex/src/config.rs:253-254`); `meta` then builds `wrappers::DFA` and leaves the lazy DFA out (`strategy.rs:521-531`). The port gives those regexes the lazy DFA (D-031); the dense engine is ported (Phase 16) and `meta` does not use it.
+     PR-11's option B measured it in session 147 and did not recommend it (under rg's limits it covered two of the four shapes; the build can cost more than the search). Not measured then or now: the allocations of one search entry on a dense DFA, which has no cache to thread, against the lazy DFA's 10 (PR-22).
+  2. **The one-pass DFA and the bounded backtracker** (`dfa/onepass.rs`, 1,189 code lines, PORT_MAP "skipped"; `nfa/thompson/backtrack.rs`, 604, "not started"). rg uses them for captures and when the lazy DFA quits (`strategy.rs:579-650`); the port has the PikeVM. `one_unicode_boundary` is 4.4 times rg with the PikeVM 90% of its samples (PR-20 finding 5, which also says that the engine rg lands on there was not measured);
+     in `one_dense_captures` `Core.searchSlots` is 20.4% inclusive and `PikeVM.searchImp` 9.0% (session 255's profile, `.lake/p18.6-int/prof/one_dense_captures.txt` in the worktree `p18.6-int`).
+  3. **SIMD**: Teddy for 2 to 64 needles (`util/prefilter/teddy.rs`, PORT_MAP "skipped"; the port has the packed Rabin-Karp and the proved byte-set skip), `memchr2` and `memchr3` (Lean loops in `Leangrep/Memchr.lean`), the packed-pair prefilter of `memmem` (scalar, D-013), counting line terminators (`Lines.countFrom`, a proved byte loop). Phase 18 rule 9 (no new C, no SIMD) excludes all four.
+  4. **`ReverseAnchored`, `ReverseSuffix`, `ReverseInner`** (`meta/strategy.rs:163-177`): not ported (D-006). `ReverseSuffix` is also the one known difference in match bounds (D-022). They need `meta/reverse_inner.rs`, `limited.rs`, `stopat.rs` and a reverse lazy DFA wrapper (D-031's "not ported" list).
+  5. **Aho-Corasick's contiguous NFA and the crate's own prefilters** (PR-27 items 1 and 6; Q-40's answer above).
+  6. **Threads and memory maps**: the port is `rg -j1 --no-mmap` (D-009) and `scripts/bench.sh` times rg that way, so neither shows in any table.
+- Records: DECISIONS.md (A-42, the open-questions list, four proposal headers), PLAN.md (P18.3b's header and "Depends on", two sentences). PORT_MAP.md, TESTING.md, CLAUDE.md: unchanged. Stubs: none. Performance notes: none.
+- Next (PLAN.md): P19.1. Waiting for a task to be written: step 0 (A-42), the macOS CI job (A-40). Waiting for the user's word: the CI fix and the review's other small items (session 256's entry).
