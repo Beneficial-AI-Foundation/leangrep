@@ -21153,6 +21153,10 @@ What these would not move: the ten cases above 5 times rg in session 255's table
 match in allocation and reference counts, where rg makes the same call for each line and pays 35 to 180 ns; the answer to it is
 PR-25 (accepted in principle, A-35; the user plans it, A-42).
 
+**Not in this list: a dense DFA in `meta` for small regexes** (item 2 of the same survey). The user asked for its plan (A-43); the
+planning session measured it first and wrote no task: DECISIONS.md PR-28 ("measured, and not planned") has the numbers and what a
+step would need, and Q-44 asks the user which way to go.
+
 ### NP-1 `needs planning` The one-pass DFA and the bounded backtracker
 - **rg**: `regex-automata-0.4.15/src/dfa/onepass.rs` (1,189 code lines; PORT_MAP "skipped", D-006) and
   `src/nfa/thompson/backtrack.rs` (604; "not started"). `meta`'s `Core` uses them for a search that asks for capture groups and when

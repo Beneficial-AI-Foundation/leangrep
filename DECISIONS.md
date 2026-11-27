@@ -3034,7 +3034,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-44.
+the answer.` Numbering continues from Q-45.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3060,6 +3060,14 @@ the answer.` Numbering continues from Q-44.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-44 (PR-28; A-43).** You asked for a plan for the dense DFA in `meta` ("Item 2"). The planning session measured it first, and the
+  measurement does not support a step (PR-28: an entry is 51 to 55 ns cheaper, about 10% of `one_every_line` and nothing elsewhere;
+  the port's dense search is 16 times slower a byte; a failed build costs 31 to 39 ms at start-up; it would need a proved fast scan, the
+  prefilter branches, limits that are not rg's, and a new hypothesis in four fixed theorems). No task was written. Which do you want:
+  (a) leave it as measured and not planned, and take the same per-entry cost with PR-22's candidates 1 and 4 (the recommendation);
+  (b) plan it in a narrow form (a dense DFA only for an NFA of at most 30 states with no prefilter, never for globset, with the fast scan
+  and its proof): the estimate is 19% on `one_every_line` and 12% on `ctl_short_lines`, and nothing else; or (c) plan it with rg's own
+  limits, which needs a determinizer about a hundred times faster first? Nothing waits on the answer.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -3946,3 +3954,79 @@ Found while planning P18.6 (A-37) and measured on that session's prototype (PROG
 
 **Recommendation.** None in this round. Item 1 is the only one with a measured ceiling worth a step, and it is one case; ask for it with
 Q-40 if `one_words_10k` matters more than the others still above 5 times rg after the step (PLAN.md P18.6j lists them, with a profile each).
+
+### PR-28 A dense DFA in `meta` for small regexes: measured, and not planned (2026-11-27, session 256 continued, status: measured, not planned; Q-44)
+
+Asked by the user (A-43: "lets make a plan for Item 2"). Item 2 of the session's survey of what rg has and the port lacks: rg gives a
+regex whose NFA has at most 1,000 states a fully built (dense) DFA when each of its two DFAs fits a quarter of 1 MiB, and then builds no
+lazy DFA (`ripgrep/crates/regex/src/config.rs:253-254`; `regex-automata-0.4.15/src/meta/wrappers.rs`, `DFAEngine::new`;
+`src/meta/strategy.rs:521-531`). The port gives those regexes the lazy DFA (D-031); its dense DFA is ported (Phase 16) and `meta` does
+not use it. The reason to look: a dense search has no cache to thread, so one entry into the engine might cost less, and the entry is
+what the cases above 5 times rg pay (PLAN.md "Needs planning"). The planning session measured first (A-43), and by Phase 18's rules 3
+and 4 the measurement does not support a step. **Nothing in the repository changed and no task is written.** Evidence:
+`/home/semar/.cache/leangrep-baselines/dense-meta-probe/` (`Probe.lean`, `probe1.txt`, `probe2.txt`, `commit.txt`), a scratch program
+linked against the objects of the main checkout at `7210a26` (the port's code is `193d922`'s, with the uncommitted rename in `RabinKarp.lean`).
+
+**What was run.** For 15 patterns, each built as grep-regex builds it (`RegexMatcherBuilder`, line terminator `\n`): the NFA's states;
+the build of `DFAEngine::new` on the port's `Dense.Builder`, with the limits grep-regex sets (1,000 states; 1 MiB, a quarter for each
+DFA) and without the prefilter, which the port's dense search cannot use; and a loop that counts the matching lines of `one.txt`
+(15,593,146 bytes) with one call of the engine for each matching line, from the end of the line before, as the searcher's fast path
+calls it: `Meta.Regex.searchHalfWith` (today: the lazy DFA) against `Dfa.Automaton.trySearchFwd` on the dense forward DFA, a quit
+falling back to the first. The best of three, in two runs; the load was 1.9 to 2.4, so the times are estimates (the two runs agree
+within 5%). The line counts agree in every row.
+
+| Pattern | NFA states | Dense DFA under grep-regex's limits | Count loop, lazy | Count loop, dense |
+|---|---:|---|---:|---:|
+| `''` (`one_every_line`) | 5 | 5 and 4 states, 248 bytes, 0.1 ms | 174 to 177 ms | 133 ms |
+| `.` (`ctl_short_lines`, here on `one.txt`) | 13 | 21 and 10 states, 0.5 ms | 150 to 156 | 150 to 154 |
+| `[A-Z]+Error` | 12 | 17 and 11 states, 0.3 ms | 24.8 | 427 |
+| `\p{Greek}` | 27 | 49 and 36 states, 21,936 bytes, 4.6 ms | 26 to 28 | 415 |
+| `[a-z]+_[a-z]+\(` | 11 | 13 and 9 states, 0.3 ms | 31 | 444 |
+| `(f)n\b` (a prefilter) | 10 | 10 and 7 states, 0.3 ms | 6.8 | 282 (216 quits) |
+| `-w Utf8Sequences` (a prefilter) | 20 | 33 and 18 states, 1.6 ms | 0.8 | 15.3 |
+| `-i Utf8Sequences` (a prefilter) | 20 | 35 and 19 states, 1.5 ms | 8.3 | 29.1 |
+| `\wAh` | 323 | none: over 262,144 bytes, after 36 to 38 ms | | |
+| `(\w+)Error` | 330 | none: over 262,144 bytes, after 39 ms | | |
+| `[A-Z]\w+` | 324 | none: over 262,144 bytes, after 34 to 36 ms | | |
+| `\w+\s+Error\s+\w+` | 664 | none: over 262,144 bytes, after 31 ms | | |
+| `\b\w{12}\b` | 3,801 | none: over 1,000 states, at once | | |
+| `\w{5}\s+\w{5}\s+\w{5}\s+\w{5}\s+\w{5}` | 7,946 | none: over 1,000 states, at once | | |
+| `e[0-9]` | (`Pre`) | not asked: no `Core` | | |
+
+**What it shows.**
+1. **The port's dense search is 16 times slower a byte than its lazy one**: 27 ns (415 to 444 ms over the file) against 1.6 to 1.8.
+   `Dfa/Search.lean`'s loop is generic over `[Automaton A]` with checked reads (PR-11 measured 28 ns in session 147), and the lazy DFA has
+   `scanFwdFast` (P13.32). A scan written for `Dense.DFA` as `scanFwdFast` is written would make the same three reads a byte as the lazy
+   one (the byte, its class, the transition), so it would reach the lazy DFA's speed and not pass it.
+2. **One entry is cheaper, by 51 to 55 ns**: on `''` 218 to 221 ns an entry on the lazy DFA and 167 on the dense one, which is 41 to 44
+   ms of `one_every_line`'s 432 (10%). On `.` there is no difference: the dense search reads about three bytes there at 27 ns each.
+   **An estimate of the best case, with a fast scan** (those byte steps at the lazy loop's cost): about 105 ns an entry on `''` and 80 on
+   `.`, so about 19% of `one_every_line` and 12% of `ctl_short_lines` (65,536 lines, 43.9 ms). Those are the two cases of the bench whose
+   pattern is trivial and matches every line. No other case has a pattern that reaches `Core`, gets a dense DFA and enters it once a line.
+3. **A build that fails costs 31 to 39 ms.** Four of the 15 patterns, each with one `\w`, determinize up to the 262,144 bytes and give up.
+   Their cases take 19.6 to 44 ms in all (`one_only_matching_count`, `one_surrounding_words`, `one_only_matching`, `tree_unicode_word`):
+   under grep-regex's limits each would be 70% to 200% slower at start-up, a regression by rule 3 wherever the case is eligible. rg makes
+   the same attempt and its timings do not show it; the port's determinizer would have to be about a hundred times faster to follow.
+4. **The dense search has no prefilter** (`Dfa/Search.lean`: the `pre` branches of `find_fwd` "wait for Phase 12"), and rg hands `Core`'s
+   prefilter to the dense DFA: the three rows with one are 3.5 to 40 times slower.
+5. **globset's regexes go through the same `Core.new`**, with `meta`'s defaults (30 states, 40 KiB): a small build took 0.1 to 4.6 ms
+   here, and `walk_ignore_rules` (32.7 ms) compiles about 600 regex globs (PR-14). An estimate, not measured: 0.1 to 1.5 s more at
+   start-up unless globset's configuration turns the dense DFA off. (In rg the crate does not ask for it either, `globset/Cargo.toml`;
+   the feature reaches it through grep-regex's dependency.)
+
+**What a step would need**, each a task or a decision of its own:
+- a forward scan for `Dense.DFA` on the tables, proved equal to the `while` loop of `findFwdImp` (rule 1), and the same for the reverse
+  DFA if `Core.search` is to use it;
+- the `pre` branches of `find_fwd` and `prefilter_restart` ported, or the dense DFA built only where `Core` has no prefilter (a
+  difference from rg);
+- limits that are not grep-regex's (finding 3), and `dfa := false` for globset (finding 5): two more recorded differences;
+- a dense branch in `Core.search`, `searchHalf`, `isMatch` and `trySearchMayfail`. `Core.search_eq_nofail` and its three siblings are
+  stated relative to `Hyp`, `HypHalf`, `HypIsMatch` and `HypSlots`, which speak of `core.hybrid`; each would need a new field (the dense
+  DFA answers as the PikeVM does, tested and not proved). That changes fixed statements (Phase 13 rule 1): the user's decision;
+- the suites that assert a lazy DFA for a given pattern (`Tests/SearchWorkerLazy.lean`, `Tests/AutomataMetaHybrid.lean`; the capacities
+  of `testdata/diff/later-dfa.sh` are derived there) checked pattern by pattern. Not done here.
+
+**Recommendation: not planned.** The best case is two cases of the bench, and it costs a second engine in `meta` with five conditions. The
+cost it removes, the entry into the lazy DFA, is what PR-22's candidates 1 and 4 remove on the lazy path itself, for every pattern
+(A-42: candidate 1 accepted, candidate 4 after a prototype; neither planned). If a dense DFA still shows a gain after those, it is
+measured again then. The session's survey called this item "wiring only"; that was wrong, and the user was told before the measurement.
