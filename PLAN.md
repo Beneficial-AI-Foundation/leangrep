@@ -19366,7 +19366,7 @@ index 19dfb55..f474c35 100644
 **Done when:** the list has `39` lines; no `partial def` in the file; the four commands give the
 recorded counts, and `lint: ok`; the timing reading as P19.4.
 
-### P19.7 `[ ]` Five small loops: the line buffer's byte replacement, the ignore matcher's parents, grapheme indices, gitignore's parent walk, capture interpolation
+### P19.7 `[x]` Five small loops: the line buffer's byte replacement, the ignore matcher's parents, grapheme indices, gitignore's parent walk, capture interpolation
 
 **Files:** `Leangrep/Searcher/LineBuffer.lean`, `Leangrep/Ignore/Dir.lean`,
 `Leangrep/Bstr/Unicode/Grapheme.lean`, `Leangrep/Ignore/Gitignore.lean`,

@@ -91,7 +91,7 @@ def stripUnderRoot (self : Gitignore) (path : String) : Except String String :=
 
 /-- `matched_path_or_any_parents`: the path, or else the nearest parent directory (up to the
 root) that matches. Panics if the path is not under the root, as Rust does. -/
-partial def matchedPathOrAnyParents (self : Gitignore) (path : String) (isDir : Bool) :
+def matchedPathOrAnyParents (self : Gitignore) (path : String) (isDir : Bool) :
     Match Gitignore.Glob :=
   if self.isEmpty then .none
   else match self.stripUnderRoot path with
@@ -101,8 +101,10 @@ partial def matchedPathOrAnyParents (self : Gitignore) (path : String) (isDir : 
         match Pathutil.parent p with
         | none => .none
         | some parent => match self.matchedStripped parent true with
-          | .none => up parent
+          -- A parent is shorter than its path: the guard always holds.
+          | .none => if parent.utf8ByteSize < p.utf8ByteSize then up parent else .none
           | m => m
+        termination_by p.utf8ByteSize
       match self.matchedStripped path isDir with
       | .none => up path
       | m => m

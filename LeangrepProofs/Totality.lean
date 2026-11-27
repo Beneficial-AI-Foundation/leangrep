@@ -66,3 +66,9 @@ example := @RegexAutomata.Nfa.Thompson.Compiler.cBounded.eq_def
 example := @RegexAutomata.Nfa.Thompson.Compiler.cAtLeast.eq_def
 example := @RegexAutomata.Nfa.Thompson.Compiler.cZeroOrOne.eq_def
 example := @RegexAutomata.Nfa.Thompson.Compiler.cExactly.eq_def
+
+-- P19.7
+example := @Ignore.Ignore.parents.go.eq_def
+example := @Bstr.Unicode.Grapheme.graphemeIndices.go.eq_def
+example := @Ignore.Gitignore.matchedPathOrAnyParents.up.eq_def
+example := @Matcher.Interpolate.interpolate.go.eq_def

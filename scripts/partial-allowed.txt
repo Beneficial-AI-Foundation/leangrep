@@ -2,18 +2,14 @@
 # `scripts/lint.sh` fails on a `partial def` that is not listed here and on a line here that names
 # none (PLAN.md Phase 19, DECISIONS.md A-41). A Phase 19 task deletes the lines of the definitions it
 # makes total; at the end of the phase only five remain. Adding a line needs a proposal.
-Leangrep/Bstr/Unicode/Grapheme.lean graphemeIndices
 Leangrep/Cli/Pattern.lean patternsFromRead
 Leangrep/Core/Flags/Parse.lean parse
 Leangrep/Core/Main.lean next
 Leangrep/Globset/Glob.lean parse
 Leangrep/Globset/Glob.lean tokensToRegex
-Leangrep/Ignore/Dir.lean parents
-Leangrep/Ignore/Gitignore.lean matchedPathOrAnyParents
 Leangrep/Ignore/IO/Walk.lean next
 Leangrep/Lexopt.lean ValuesIter.collect
 Leangrep/Lexopt.lean next
-Leangrep/Matcher/Interpolate.lean interpolate
 Leangrep/Memchr.lean Suffix.forwardGo
 Leangrep/Memchr.lean Suffix.reverseGo
 Leangrep/Memchr.lean findLarge
@@ -39,5 +35,4 @@ Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean searchLoop
 Leangrep/RegexAutomata/Util/Iter.lean collect
 Leangrep/RegexSyntax/Hir.lean alternation
 Leangrep/RegexSyntax/Hir.lean liftCommonPrefix
-Leangrep/Searcher/LineBuffer.lean replaceBytesFrom
 Leangrep/Walkdir.lean next

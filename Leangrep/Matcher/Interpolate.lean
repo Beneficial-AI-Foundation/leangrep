@@ -60,28 +60,33 @@ def findCapRef (replacement : ByteArray) : Option CaptureRef := Id.run do
 /-- Append `replacement` to `dst` with every capture reference replaced: `append i dst` writes
 group `i` (nothing if it did not match), `nameToIndex` resolves names. `$$` is a literal `$`;
 a `$` that starts no valid reference is copied. -/
-partial def interpolate (replacement : ByteArray) (append : Nat → ByteArray → ByteArray)
+def interpolate (replacement : ByteArray) (append : Nat → ByteArray → ByteArray)
     (nameToIndex : String → Option Nat) (dst : ByteArray) : ByteArray :=
   go replacement dst
 where
   go (replacement dst : ByteArray) : ByteArray :=
     if replacement.isEmpty then dst else
+    -- Each call below is on what follows the `$` that `memchr` found (at least one byte
+    -- further; `findCapRef`'s end is at least 2), so `next` always takes `go`.
+    let next (rest dst : ByteArray) : ByteArray :=
+      if rest.size < replacement.size then go rest dst else dst
     match Memchr.memchr '$'.toUInt8 replacement with
     | none => dst ++ replacement
     | some i =>
       let dst := dst ++ replacement.extract 0 i
       let replacement := replacement.extract i replacement.size
       if replacement[1]? == some '$'.toUInt8 then
-        go (replacement.extract 2 replacement.size) (dst.push '$'.toUInt8)
+        next (replacement.extract 2 replacement.size) (dst.push '$'.toUInt8)
       else match findCapRef replacement with
-        | none => go (replacement.extract 1 replacement.size) (dst.push '$'.toUInt8)
+        | none => next (replacement.extract 1 replacement.size) (dst.push '$'.toUInt8)
         | some capRef =>
           let rest := replacement.extract capRef.end replacement.size
           match capRef.cap with
-          | .number i => go rest (append i dst)
+          | .number i => next rest (append i dst)
           | .named name =>
             match nameToIndex name with
-            | some i => go rest (append i dst)
-            | none => go rest dst
+            | some i => next rest (append i dst)
+            | none => next rest dst
+  termination_by replacement.size
 
 end Leangrep.Matcher.Interpolate

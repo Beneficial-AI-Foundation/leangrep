@@ -183,11 +183,13 @@ def parent (self : Ignore) : Option Ignore :=
   self.inner.parent.map ({ inner := ·, absoluteBase := self.absoluteBase })
 
 /-- `parents`: this matcher and all its parents, innermost first. -/
-partial def parents (self : Ignore) : List IgnoreInner :=
+def parents (self : Ignore) : List IgnoreInner :=
   go self.inner
 where
   go (ig : IgnoreInner) : List IgnoreInner :=
-    ig :: (match ig.parent with | some p => go p | none => [])
+    ig :: (match _h : ig.parent with | some p => go p | none => [])
+  termination_by ig
+  decreasing_by cases ig; simp_all; omega
 
 /-- `add_child_path` (`add_child_path_with_found_ignore_files` with no entry list): the inner
 matcher for the child directory `dir`. -/

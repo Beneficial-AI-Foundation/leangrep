@@ -71,16 +71,22 @@ def LineBuffer.Config.build (config : LineBuffer.Config) : LineBuffer :=
 
 /-- `replace_bytes`'s loop from a found `src` at `i`: replace it and the run of `src` after it
 byte by byte, then look for the next one with `memchr`. -/
-private partial def replaceBytesFrom (bytes : ByteArray) (src replacement : UInt8) (i stop : Nat) :
+private def replaceBytesFrom (bytes : ByteArray) (src replacement : UInt8) (i stop : Nat) :
     ByteArray :=
   let bytes := bytes.set! i replacement
   let rec run (bytes : ByteArray) (pos : Nat) : ByteArray × Nat :=
     if pos < stop && bytes[pos]! == src then run (bytes.set! pos replacement) (pos + 1)
     else (bytes, pos)
+  termination_by stop - pos
+  decreasing_by grind
   let (bytes, pos) := run bytes (i + 1)
   match memchr src bytes pos stop with
-  | some i => replaceBytesFrom bytes src replacement i stop
+  | some j =>
+    -- `memchr` answers in `[pos, stop)` and `pos > i`: the guard always holds.
+    if i < j && j < stop then replaceBytesFrom bytes src replacement j stop else bytes
   | none => bytes
+termination_by stop - i
+decreasing_by grind
 
 /-- Replace every `src` in `bytes[start:stop]` with `replacement`. Returns the new bytes and
 the position of the first replacement relative to `start`, or `none` if there was none (and

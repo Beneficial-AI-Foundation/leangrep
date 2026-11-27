@@ -45,13 +45,26 @@ def decodeGrapheme (bs : ByteArray) (start : Nat := 0) : Nat :=
     | .ok none => (Utf8.decodeLossy bs start).2
     | .error e => panic! s!"{e}" -- unreachable: anchored search, and the DFA has no quit byte
 
+/-- A cluster is found only before the end: what makes `graphemeIndices` end. -/
+private theorem lt_size_of_decodeGrapheme_ne_zero {bs : ByteArray} {i : Nat}
+    (h : decodeGrapheme bs i ≠ 0) : i < bs.size := by
+  unfold decodeGrapheme at h
+  split at h
+  · contradiction
+  · omega
+
 /-- `grapheme_indices`: the start and end offset of every grapheme cluster of `bs`, in
 order. -/
-partial def graphemeIndices (bs : ByteArray) : Array (Nat × Nat) :=
+def graphemeIndices (bs : ByteArray) : Array (Nat × Nat) :=
   go 0 #[]
 where
   go (i : Nat) (out : Array (Nat × Nat)) : Array (Nat × Nat) :=
     let size := decodeGrapheme bs i
-    if size == 0 then out else go (i + size) (out.push (i, i + size))
+    if _h : size == 0 then out else go (i + size) (out.push (i, i + size))
+  termination_by bs.size - i
+  decreasing_by
+    have hne : decodeGrapheme bs i ≠ 0 := by simpa [size] using _h
+    have := lt_size_of_decodeGrapheme_ne_zero hne
+    omega
 
 end Leangrep.Bstr.Unicode.Grapheme
