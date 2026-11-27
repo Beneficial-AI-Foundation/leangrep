@@ -18429,3 +18429,13 @@ No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/`, `testdata/
   6. **Threads and memory maps**: the port is `rg -j1 --no-mmap` (D-009) and `scripts/bench.sh` times rg that way, so neither shows in any table.
 - Records: DECISIONS.md (A-42, the open-questions list, four proposal headers), PLAN.md (P18.3b's header and "Depends on", two sentences). PORT_MAP.md, TESTING.md, CLAUDE.md: unchanged. Stubs: none. Performance notes: none.
 - Next (PLAN.md): P19.1. Waiting for a task to be written: step 0 (A-42), the macOS CI job (A-40). Waiting for the user's word: the CI fix and the review's other small items (session 256's entry).
+
+## Session 256, continued (2): 2026-11-27: A-43: the "Needs planning" section of PLAN.md (NP-1 to NP-5); the planning of the dense DFA in `meta` begun (documents only)
+
+No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/`, `testdata/`, `c/` or `.github/`.
+
+- **A-43**: "ok lets make a plan for Item 2, and add the others into a later tier under a tag like "needs planning"". PLAN.md has a new last section, "Needs planning (a later tier, A-43): briefs, not tasks", with NP-1 (the one-pass DFA and the bounded backtracker), NP-2 (SIMD searchers), NP-3 (`meta`'s reverse strategies),
+  NP-4 (Aho-Corasick's contiguous NFA and prefilters) and NP-5 (threads and memory maps); a bullet in "How to use this file" and a row in the table of phases say that none is a task. Each brief names what has to happen first (a measurement, the user's decision on rule 9 or on D-009, a planning session).
+- **Item 2 (a dense DFA in `meta` for small regexes) is being measured in this session**; its outcome is the next entry. A correction made to the user before measuring: it is not "wiring only", as this session's survey said. `Leangrep/RegexAutomata/Dfa/Search.lean` has no prefilter branches ("wait for Phase 12" in its header) and its loop is generic over `[Automaton A]` with checked reads.
+- Records: PLAN.md, DECISIONS.md (A-43). Stubs: none. Performance notes: none.
+- Next (PLAN.md): P19.1, unchanged.

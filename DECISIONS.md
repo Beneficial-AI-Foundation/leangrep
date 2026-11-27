@@ -2277,6 +2277,22 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
   - Statuses: PR-21 and PR-22 "answered, A-42" (their headers say what of each); PR-26 item 1 and PR-27 item 1 accepted for later; PR-25
     unchanged. Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 are answered here and leave the list. Open questions: Q-19, Q-42 and Q-43;
     numbering continues from Q-44.
+- **A-43 (PLAN.md "Needs planning"; the dense DFA in `meta`; session 256, continued).** The session listed six things ripgrep has that
+  the port lacks, numbered 1 to 6 (PROGRESS.md "Session 256, continued": 1 the one-pass DFA and the bounded backtracker, 2 a dense DFA
+  in `meta` for small regexes, 3 SIMD, 4 the reverse strategies, 5 Aho-Corasick's contiguous NFA and prefilters, 6 threads and memory
+  maps), and recommended item 1 after a measurement and item 2 as "a one-session prototype". The user's answer: "ok lets make a plan
+  for Item 2, and add the others into a later tier under a tag like "needs planning"".
+  - **My readings, not the user's words.**
+    - **"The others" are items 1, 3, 4, 5 and 6**, and the "later tier" is a section at the end of PLAN.md, "Needs planning", with one
+      brief for each (NP-1 to NP-5) and no status marker, so that the next-task rule cannot pick one. SCOPE.md is not used: its tiers
+      are for rg's flags. The placement and the names are mine. The other things that are accepted and not planned (step 0 and the
+      rest of A-42, the macOS job of A-40, PR-25) stay where they are recorded and are not copied there.
+    - **"A plan for Item 2" is a planning session of Phase 18's kind**, held in this session: measure first, and write tasks in exact
+      text only if a measurement supports them (Phase 18 rule 4 asks a gain of more than 8% on an eligible case, and rule 3 no
+      regression; PR-23 is the precedent of an item "measured and not planned"). The session told the user, before measuring, that its
+      own description of item 2 as "wiring only" was wrong: the port's dense search (`Dfa/Search.lean`) has no prefilter branches and
+      is a generic loop with checked reads, which PR-11 measured at 28 ns a byte in session 147.
+  - Statuses: none changed. Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-44.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 

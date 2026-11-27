@@ -36,6 +36,9 @@ Contents: [how to use](#how-to-use-this-file) · [survey](#survey) ·
 - `lake test -- NAME` runs the suites whose name starts with NAME (register new suites in
   `Tests/Main.lean`). A skipped test is not a pass; a "done when" line says which skips may
   remain. Check counts ("at least 40 checks") are floors that stop a suite passing vacuously.
+- **The last section, "Needs planning" (A-43), holds briefs, not tasks.** Its entries (NP-1 to NP-5) have no status
+  marker, so the next-task rule never picks one; none is built before a planning session of its own has measured it and
+  written its tasks here in exact text.
 - If a task turns out too big, split it here (P2.4 becomes P2.4a and P2.4b, each with its own
   "done when"), finish a coherent piece, and log the rest in PROGRESS.md.
 - Rust paths are relative to `reference/`; Lean paths to the repository root. PORT_MAP.md has
@@ -146,6 +149,7 @@ is about what the pool does), `lazy.rs`.
 | 13 | Proofs (A-24, PR-14; planned in session 158): a proof library that nothing imports; the packed multi-needle search proved leftmost-first and the skip scan it licenses; `memchr` and lines; one opening task each for the prefilter contracts, `meta`'s dispatch, glob sets, and interval sets with UTF-8 sequences. Session 195 (A-26, A-27): the user answered Q-21 (yes, `memchr` and its five siblings may use SIMD; no theorem may break: P13.12, and P13.12b for the four siblings), Q-26, Q-27 and Q-28 (yes: `canonicalize` sorts with `Array.mergeSort`, P13.33 with a gate on the mean of five runs of every case). Session 159 (PR-15, A-25): the glob milestone, P13.17 to P13.20 (a semantics of glob tokens; three strategies that are not Rust's, proved against it and then used); P13.15 and P13.16 restated after their statements were run; P13.21 removes `bv_decide`. Session 203: P13.15 done (the gitignore half proved: `matchedStripped_spec`, `matchedStripped_lastRule`, `matched_eq_combine`) and its twelve follow-up tasks P13.45 to P13.56 written (the glob half: extractors, the set's tables and strategies, the sort, `GlobSet.matchesCandidate_spec`). Session 212 (A-28): the user answered Q-29 yes (`mergeSort` in `matchesCandidate`, PR-19 option A, with a gate on the mean of five runs of every case and the whole before/after table with rg and grep shown to the user; P13.55 runs last) and allowed `matches` in `Glob.ext` and `Glob.suffix` (P13.46, P13.49). Nothing in Phase 13 waits for the user; Q-19 holds back no Phase 13 task. **Session 219: P13.56 done, so Phase 13 is complete** (`GlobSet.matchesCandidate_spec`: a glob set returns exactly the globs that match, ascending, each once). What stays tested, not proved: the regex link `RegexAgrees` (A-25), Two-Way's agreement with the naive search (`hTW`), the C `memchr` against its Lean body, and `hsz`; the `meta` dispatch theorems (P13.14, P13.30, P13.31) are relative to `Hyp`, `HypHalf`, `HypIsMatch` and `HypSlots` (the lazy DFA agrees with the PikeVM when it answers; the PikeVM's answer does not depend on the cache); and two scope limits: `GlobSet.matchesCandidate_spec` holds for paths with a file name (`HasName`; a path ending in `..` has none in Rust's basename and extension strategies), `Core.searchSlots_eq_nofail` for fresh capture arrays (`GoodSlots`; a `Captures` reused by `tryCapturesIterAt`, the `-r`/`--json` iteration, is outside it) | 58 | 21 to 58 |
 | 18 | Performance, round two (A-29, PR-20; planned in session 220): each fast path proved equal to the code it replaces. P18.1 adds seven bench cases (dense matches, `-F -f` word lists searched) and records the 54-case baseline. P18.2, the sink and printer path, was planned in session 221 (A-30) as P18.2a to P18.2e: attributes that inline one line's path, the search compiled once for each printer's sink, `trimLineTerminator` without its copy, then the table and the merge. P18.3, the search entry, was planned in session 222 (A-31) as P18.3a to P18.3c: attributes that inline the lazy DFA's entry, the fast path's loop as a recursion proved equal to the `for` loop, then the table, the merge and rule 7. P18.4, two needle items, was planned in session 223 (A-32) as P18.4a and P18.4b: `verify` as a loop over machine words proved equal to its first form, then the table and the merge; the brief's second item, no Rabin-Karp prefilter above 64 needles, was measured and is not planned (Q-34). Session 235 (A-35) added P18.1b (the timing protocol: nine runs, medians, a RAM disk) and P18.4c (P18.4a timed again under it). P18.5, regex compile, was planned in session 237 (A-36) as P18.5a to P18.5c: `ByteSet` as four machine words, each operation proved to be the one it was on the 256-bit number; the UTF-8 sequences of a range in one loop, proved equal to `toArray`; then the table and the merge. P18.6, a port of Aho-Corasick, was planned in session 242 (A-37) as P18.6a to P18.6j: the noncontiguous NFA and the DFA, not used; a specification of a leftmost-first automaton and the search proved from it; five proof tasks that the two automata meet it; shared checked construction; the prefilter of more than 64 needles and the strategy from 3,000 literals switched to it; then the table and the merge. Each step is built on its own branch and merged only if it makes a target case faster | 27 tasks | not estimated |
 | 19 | Totality (A-41; planned in session 257): every `partial def` that can be total is made total, 78 of 83, in 13 tasks of whole files, each one printed patch; the five that read unbounded input stay, and `scripts/partial-allowed.txt`, which lint checks, lists them. P19.14 times the phase | 14 | 14 |
+| later | **Needs planning** (A-43, session 256 continued): five things ripgrep has that the port lacks (the one-pass DFA and the bounded backtracker; SIMD searchers; the reverse strategies of `meta`; Aho-Corasick's contiguous NFA and prefilters; threads and memory maps), as briefs NP-1 to NP-5 at the end of this file. No task: each needs a planning session first | - | - |
 
 The rows are in the order of work (DECISIONS.md A-13): Phases 14 to 16 were planned in
 session 80, when Phase 11 had reached P11.4a, and run before its remaining tasks.
@@ -21135,3 +21139,67 @@ timing reading as P19.4.
 
 **Done when:** step 1 holds; the table is in PROGRESS.md; the four commands pass with the counts
 P19.13 recorded.
+
+## Needs planning (a later tier, A-43): briefs, not tasks
+
+Added in session 256 (continued) from the user's words (DECISIONS.md A-43): "add the others into a later tier under a tag like
+"needs planning"". The entries are things ripgrep has that the port lacks, found when the user asked which of rg's strategies are
+missing (PROGRESS.md "Session 256, continued" has the survey; every fact below was read in `reference/` or in this repository, and
+nothing was measured for it). **Nothing here is a task.** An entry has no status marker, so the next-task rule never picks one, and
+none may be built before a planning session of its own has measured it and written its tasks in exact text (A-29 answer 11). Each
+entry says what has to happen first. The order is the session's recommendation, not a decision.
+
+What these would not move: the ten cases above 5 times rg in session 255's table. Those are one cost, about 1 µs a matching line or
+match in allocation and reference counts, where rg makes the same call for each line and pays 35 to 180 ns; the answer to it is
+PR-25 (accepted in principle, A-35; the user plans it, A-42).
+
+### NP-1 `needs planning` The one-pass DFA and the bounded backtracker
+- **rg**: `regex-automata-0.4.15/src/dfa/onepass.rs` (1,189 code lines; PORT_MAP "skipped", D-006) and
+  `src/nfa/thompson/backtrack.rs` (604; "not started"). `meta`'s `Core` uses them for a search that asks for capture groups and when
+  the lazy DFA quits or gives up (`src/meta/strategy.rs:579-650`); grep-regex sets `onepass_size_limit(10 MiB)`
+  (`ripgrep/crates/regex/src/config.rs:249`).
+- **The port**: the PikeVM in each of those places (`Leangrep/RegexAutomata/Meta/Strategy.lean`: `searchNofail`,
+  `searchSlotsNofail`, `isMatchNofail`).
+- **Cases it could move**: `one_unicode_boundary` (4.4 times rg in session 255; the PikeVM is 90% of its samples, PR-20 finding 5);
+  searches with capture groups (`-r`, `--json`, `-o` with groups): in `one_dense_captures` `Core.searchSlots` is 20.4% inclusive and
+  `PikeVM.searchImp` 9.0% (session 255's profile), so the gain there is bounded by those shares.
+- **First**: measure which engine rg's `meta` lands on in those two cases. The installed rg does not log it (`rg --trace` prints
+  grep-regex's lines only); a small Rust program on the reference crates, as D-022's check was, shows it. Until then the gain is not
+  known. No rule stands in the way: pure automata, no C.
+
+### NP-2 `needs planning` SIMD searchers: Teddy, `memchr2` and `memchr3`, `memmem`'s prefilter, counting line terminators
+- **rg**: Teddy for 2 to about 64 needles (`regex-automata` `src/util/prefilter/teddy.rs`, `aho-corasick-1.1.4/src/packed/teddy/`;
+  PORT_MAP "skipped"), vector `memchr2` and `memchr3`, the vector packed-pair prefilter of `memmem`, and a vector count of line
+  terminators (`memchr-2.8.3`).
+- **The port**: the packed Rabin-Karp with the proved byte-set skip scan (P13.8), Lean loops for `memchr2` and `memchr3`
+  (`Leangrep/Memchr.lean`), the scalar packed pair (D-013), a proved byte loop (`Lines.countFrom`). `memchr` and `memrchr` alone are
+  libc's (A-26).
+- **Cases it could move**: needle sets and alternations of 2 to 64 literals, at 3 to 4.7 times rg in session 255
+  (`one_needles_dense` 4.6, `one_needles_long` 4.7, `one_alternate_casei` 4.1, `tree_alternates_casei` 3.7).
+- **First**: the user's decision on Phase 18 rule 9 ("No new C and no SIMD"; the FFI policy as amended by A-26). Nothing here can be
+  planned while that rule stands. PR-23 item 2 has a measurement for Teddy and a proposal that needs no SIMD (a second byte in the scan).
+
+### NP-3 `needs planning` `meta`'s reverse strategies: `ReverseSuffix`, `ReverseInner`, `ReverseAnchored`
+- **rg**: `src/meta/strategy.rs:163-177` tries them after `Core` is built; they need `src/meta/reverse_inner.rs` (141 code lines),
+  `limited.rs`, `stopat.rs` and reverse searches of the lazy and the dense DFA (D-031's "not ported" list).
+- **The port**: none of the three (D-006). `ReverseSuffix` can return match bounds that are not leftmost-first, the one known
+  difference in bounds from rg (D-022; TESTING.md "Known divergences").
+- **Cases it could move**: patterns with a suffix or an inner literal where grep-regex's own inner literals do not apply (they need a
+  line terminator, so not under `-U`). `tree_re_literal_suffix` is 2.9 times rg. Porting `ReverseSuffix` would also close D-022.
+- **First**: a prototype that shows a case of the bench moving by more than rule 4's 8%, or the user's word that closing D-022 is
+  worth the port by itself.
+
+### NP-4 `needs planning` Aho-Corasick: the contiguous NFA, and the crate's own prefilters
+- **rg**: `aho-corasick-1.1.4/src/nfa/contiguous.rs` (1,141 lines), searched above 500 needles; and the crate's start-byte and
+  rare-byte prefilters. PR-27 items 1 and 6 have the measurements (a ceiling of about 70 ms on `one_words_10k`, 3.6 times rg now).
+- **The port**: the noncontiguous NFA and the DFA (P18.6), no prefilter of the crate's.
+- **Decided so far**: A-42, the user on the contiguous NFA: "we will probably port that as well but later".
+- **First**: a planning session; its proof is one task of P18.6g's kind (the contiguous NFA's transition is the noncontiguous NFA's,
+  then `Sem`).
+
+### NP-5 `needs planning` Threads and memory maps
+- **rg**: a parallel directory walk with one searcher per thread, and memory maps for some inputs; both are its defaults.
+- **The port**: `rg -j1 --no-mmap` (D-009), and `scripts/bench.sh` times rg that way, so no table of this repository shows either.
+- **Cases it could move**: every search of a directory tree as a user runs it; none of the bench.
+- **First**: the user's decision on D-009. It is a change of scope, not an optimisation inside it: a planning session would have to say
+  what "the same output as rg" means for an order of results that rg itself does not fix under threads.
