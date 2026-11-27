@@ -18758,7 +18758,7 @@ index f43859a..a0de5a5 100644
 **Done when:** the list has `62` lines (the `grep -vcE` of P19.1); `grep -n 'partial def'` on the
 four files prints nothing; the four commands give the recorded counts, and `lint: ok`.
 
-### P19.4 `[ ]` regex-syntax: the translator
+### P19.4 `[x]` regex-syntax: the translator
 
 **Files:** `Leangrep/RegexSyntax/Hir/Translate.lean`.
 

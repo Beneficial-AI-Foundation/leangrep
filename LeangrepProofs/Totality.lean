@@ -37,3 +37,12 @@ example := @GrepRegex.AstAnalysis.fromAstClassSetItem.eq_def
 example := @GrepRegex.Ban.check.eq_def
 example := @GrepRegex.stripFromMatchAscii.eq_def
 example := @GrepRegex.removeMatchingBytes.eq_def
+
+-- P19.4
+example := @RegexSyntax.Hir.Translate.classSetUnicode.eq_def
+example := @RegexSyntax.Hir.Translate.classSetItemUnicode.eq_def
+example := @RegexSyntax.Hir.Translate.classSetBytes.eq_def
+example := @RegexSyntax.Hir.Translate.classSetItemBytes.eq_def
+example := @RegexSyntax.Hir.Translate.translatePiece.eq_def
+example := @RegexSyntax.Hir.Translate.translate.eq_def
+example := @RegexSyntax.Hir.Translate.translateConcat.eq_def

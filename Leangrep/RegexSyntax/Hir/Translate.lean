@@ -278,50 +278,50 @@ def classLiteralByte (ast : Ast.Literal) : M UInt8 := do
 mutual
 
 /-- The class of a bracketed class's set, in Unicode mode. -/
-partial def classSetUnicode : Ast.ClassSet → M ClassUnicode
+def classSetUnicode : Ast.ClassSet → M ClassUnicode
   | .item item => classSetItemUnicode ClassUnicode.empty item
-  | .binaryOp op => do
-    let lhs ← classSetUnicode op.lhs
-    let rhs ← classSetUnicode op.rhs
+  | .binaryOp ⟨_, kind, l, r⟩ => do
+    let lhs ← classSetUnicode l
+    let rhs ← classSetUnicode r
     let (lhs, rhs) := if (← flags).caseInsensitive? then (lhs.caseFoldSimple, rhs.caseFoldSimple)
       else (lhs, rhs)
-    return match op.kind with
+    return match kind with
       | .intersection => lhs.intersect rhs
       | .difference => lhs.difference rhs
       | .symmetricDifference => lhs.symmetricDifference rhs
 
 /-- `cls` with one item of a bracketed class added, in Unicode mode. -/
-partial def classSetItemUnicode (cls : ClassUnicode) : Ast.ClassSetItem → M ClassUnicode
+def classSetItemUnicode (cls : ClassUnicode) : Ast.ClassSetItem → M ClassUnicode
   | .empty _ => pure cls
   | .literal x => pure (cls.push (.new x.c x.c))
   | .range x => pure (cls.push (.new x.start.c x.end.c))
   | .ascii x => return cls.union (← hirAsciiUnicodeClass x)
   | .unicode x => return cls.union (← hirUnicodeClass x)
   | .perl x => return cls.union (← hirPerlUnicodeClass x)
-  | .bracketed x => do
-    let cls1 ← unicodeFoldAndNegate x.span x.negated (← classSetUnicode x.kind)
+  | .bracketed ⟨span, negated, kind⟩ => do
+    let cls1 ← unicodeFoldAndNegate span negated (← classSetUnicode kind)
     return cls.union cls1
-  | .union x => x.items.foldlM classSetItemUnicode cls
+  | .union ⟨_, items⟩ => items.foldlM classSetItemUnicode cls
 
 end
 
 mutual
 
 /-- The class of a bracketed class's set, with Unicode mode off. -/
-partial def classSetBytes : Ast.ClassSet → M ClassBytes
+def classSetBytes : Ast.ClassSet → M ClassBytes
   | .item item => classSetItemBytes ClassBytes.empty item
-  | .binaryOp op => do
-    let lhs ← classSetBytes op.lhs
-    let rhs ← classSetBytes op.rhs
+  | .binaryOp ⟨_, kind, l, r⟩ => do
+    let lhs ← classSetBytes l
+    let rhs ← classSetBytes r
     let (lhs, rhs) := if (← flags).caseInsensitive? then (lhs.caseFoldSimple, rhs.caseFoldSimple)
       else (lhs, rhs)
-    return match op.kind with
+    return match kind with
       | .intersection => lhs.intersect rhs
       | .difference => lhs.difference rhs
       | .symmetricDifference => lhs.symmetricDifference rhs
 
 /-- `cls` with one item of a bracketed class added, with Unicode mode off. -/
-partial def classSetItemBytes (cls : ClassBytes) : Ast.ClassSetItem → M ClassBytes
+def classSetItemBytes (cls : ClassBytes) : Ast.ClassSetItem → M ClassBytes
   | .empty _ => pure cls
   | .literal x => do
     let byte ← classLiteralByte x
@@ -334,10 +334,10 @@ partial def classSetItemBytes (cls : ClassBytes) : Ast.ClassSetItem → M ClassB
   -- Errors: Unicode classes need Unicode mode.
   | .unicode x => do let _ ← hirUnicodeClass x; return cls
   | .perl x => return cls.union (← hirPerlByteClass x)
-  | .bracketed x => do
-    let cls1 ← bytesFoldAndNegate x.span x.negated (← classSetBytes x.kind)
+  | .bracketed ⟨span, negated, kind⟩ => do
+    let cls1 ← bytesFoldAndNegate span negated (← classSetBytes kind)
     return cls.union cls1
-  | .union x => x.items.foldlM classSetItemBytes cls
+  | .union ⟨_, items⟩ => items.foldlM classSetItemBytes cls
 
 end
 
@@ -351,7 +351,7 @@ inductive Piece where
 mutual
 
 /-- Translate one AST node into a piece (Rust's `visit_pre`, children, `visit_post`). -/
-partial def translatePiece (ast : Ast) : M Piece := do
+def translatePiece (ast : Ast) : M Piece := do
   match ast with
   | .empty _ => return .expr Hir.empty
   | .flags x =>
@@ -371,36 +371,38 @@ partial def translatePiece (ast : Ast) : M Piece := do
     if (← flags).unicode? then return .expr (Hir.class (.unicode (← hirPerlUnicodeClass x)))
     else return .expr (Hir.class (.bytes (← hirPerlByteClass x)))
   | .classUnicode x => return .expr (Hir.class (.unicode (← hirUnicodeClass x)))
-  | .classBracketed x =>
+  | .classBracketed ⟨span, negated, kind⟩ =>
     if (← flags).unicode? then
-      let cls ← unicodeFoldAndNegate x.span x.negated (← classSetUnicode x.kind)
+      let cls ← unicodeFoldAndNegate span negated (← classSetUnicode kind)
       return .expr (Hir.class (.unicode cls))
     else
-      let cls ← bytesFoldAndNegate x.span x.negated (← classSetBytes x.kind)
+      let cls ← bytesFoldAndNegate span negated (← classSetBytes kind)
       return .expr (Hir.class (.bytes cls))
-  | .repetition x => return .expr (← hirRepetition x (← translate x.ast))
-  | .group x =>
+  | .repetition x@⟨_, _, _, sub⟩ => return .expr (← hirRepetition x (← translate sub))
+  | .group x@⟨_, _, sub⟩ =>
     let oldFlags ← match x.flags with
       | some f => setFlags f
       | none => flags
-    let expr ← translate x.ast
+    let expr ← translate sub
     set oldFlags
     return .expr (hirCapture x expr)
-  | .concat x => return .expr (← translateConcat x.asts)
-  | .alternation x => do
-    let exprs ← x.asts.mapM translate
+  | .concat ⟨_, asts⟩ => return .expr (← translateConcat asts)
+  | .alternation ⟨_, asts⟩ => do
+    let exprs ← asts.mapM translate
     return .expr (Hir.alternation exprs)
+termination_by (sizeOf ast, 0)
 
 /-- Translate one AST node into an expression. -/
-partial def translate (ast : Ast) : M Hir := do
+def translate (ast : Ast) : M Hir := do
   return match ← translatePiece ast with
     | .expr h => h
     | .char c => Hir.literal (String.singleton c).toUTF8
     | .byte b => Hir.literal ⟨#[b]⟩
+termination_by (sizeOf ast, 1)
 
 /-- A concatenation: adjacent literal pieces become one literal; empty expressions are
 dropped. -/
-partial def translateConcat (asts : Array Ast) : M Hir := do
+def translateConcat (asts : Array Ast) : M Hir := do
   let mut exprs : Array Hir := #[]
   let mut pending : Option ByteArray := none
   for ast in asts do
@@ -414,6 +416,7 @@ partial def translateConcat (asts : Array Ast) : M Hir := do
       if !(h.kind matches .empty) then exprs := exprs.push h
   if let some lit := pending then exprs := exprs.push (Hir.literal lit)
   return Hir.concat exprs
+termination_by (sizeOf asts, 0)
 
 end
 

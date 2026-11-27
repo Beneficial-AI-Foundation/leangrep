@@ -55,12 +55,5 @@ Leangrep/RegexSyntax/Hir/Literal.lean extract
 Leangrep/RegexSyntax/Hir/Literal.lean extractAlternation
 Leangrep/RegexSyntax/Hir/Literal.lean extractConcat
 Leangrep/RegexSyntax/Hir/Literal.lean extractRepetition
-Leangrep/RegexSyntax/Hir/Translate.lean classSetBytes
-Leangrep/RegexSyntax/Hir/Translate.lean classSetItemBytes
-Leangrep/RegexSyntax/Hir/Translate.lean classSetItemUnicode
-Leangrep/RegexSyntax/Hir/Translate.lean classSetUnicode
-Leangrep/RegexSyntax/Hir/Translate.lean translate
-Leangrep/RegexSyntax/Hir/Translate.lean translateConcat
-Leangrep/RegexSyntax/Hir/Translate.lean translatePiece
 Leangrep/Searcher/LineBuffer.lean replaceBytesFrom
 Leangrep/Walkdir.lean next
