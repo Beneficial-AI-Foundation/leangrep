@@ -4939,12 +4939,17 @@ In a block, `:= by sorry` stands for the proof the task is to write; a block tha
 ```
 LeangrepProofs.lean                               root: imports every module below (as Leangrep.lean does)
 LeangrepProofs/Basic.lean                         helpers shared by the proofs (P13.2)
+LeangrepProofs/AhoCorasick/Ahocorasick.lean       P18.6g
+LeangrepProofs/AhoCorasick/Automaton.lean         P18.6b
+LeangrepProofs/AhoCorasick/Dfa.lean               P18.6g
+LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean P18.6c to P18.6f
 LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7, P18.4a
 LeangrepProofs/Memchr.lean                        P13.9, P13.12, P13.28, P13.29
 LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
-LeangrepProofs/RegexAutomata/Util/Prefilter.lean  P13.13, P13.22 to P13.27
+LeangrepProofs/RegexAutomata/Util/Prefilter.lean  P13.13, P13.22 to P13.27, P18.6h-prep, P18.6h
 LeangrepProofs/RegexAutomata/Util/Alphabet.lean   P18.5b
 LeangrepProofs/RegexAutomata/Meta/Strategy.lean   P13.14, P13.30, P13.31
+LeangrepProofs/RegexAutomata/Meta/Literal.lean    P18.6i
 LeangrepProofs/RegexAutomata/Hybrid/Search.lean   P13.32
 LeangrepProofs/Globset/Glob.lean                  P13.17 to P13.19, P13.45 to P13.49
 LeangrepProofs/Globset.lean                       P13.50 to P13.56 (the glob set; the path of `Leangrep/Globset.lean`)
@@ -14798,7 +14803,7 @@ binary against the pre-switch digest. Record the failed candidate ID, outcome an
 in that retained worktree. Continue i even if h failed. Pass the retained commit ID and both
 individual decisions to j. Only retained switches contribute target rows to the final gain test.
 
-### P18.6a `[ ]` The port, not used: the noncontiguous NFA, the DFA, the search, and the suite `aho-corasick`
+### P18.6a `[x]` The port, not used: the noncontiguous NFA, the DFA, the search, and the suite `aho-corasick`
 - Depends on: P18.5c (`[x]`). First do "The step's worktree" above.
 - Files, new: `Leangrep/AhoCorasick/Util/Special.lean`, `Leangrep/AhoCorasick/Nfa/Noncontiguous.lean`,
   `Leangrep/AhoCorasick/Dfa.lean`, `Leangrep/AhoCorasick/Automaton.lean`,
@@ -15979,7 +15984,7 @@ by
   line for `aho-corasick`, with the three checks in the words of the suite's header. PROGRESS.md
   has the entry, with the suite's three lines and the two sha256.
 
-### P18.6b `[ ]` The specification of a leftmost-first automaton, and the search proved from it: `Sem`, `tryFindFwd_spec` (as printed)
+### P18.6b `[x]` The specification of a leftmost-first automaton, and the search proved from it: `Sem`, `tryFindFwd_spec` (as printed)
 - Depends on: P18.6a.
 - Files: `LeangrepProofs/AhoCorasick/Automaton.lean` (new), `LeangrepProofs.lean`.
 - This is the theorem of the step, with the automaton abstracted away. `Sem aut pats Lab` says
@@ -16553,7 +16558,7 @@ of `u` when there is none); `NoOccBefore pats buf lo k hi` says `k ≤ cut` for 
   one step with `rw [name]`, never `unfold` or `simp [name]` (Phase 13, "Proof patterns").
 - `matches` is a keyword: write `«matches»`. `State.isMatch s` is `!s.«matches».isEmpty`.
 
-### P18.6c `[ ]` The trie: `trie_wf`
+### P18.6c `[x]` The trie: `trie_wf`
 - Depends on: P18.6b.
 - Files: `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean` (new), `LeangrepProofs.lean` (one
   `import LeangrepProofs.AhoCorasick.Nfa.Noncontiguous` line, directly below the line of
@@ -16733,7 +16738,7 @@ theorem trie_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
   `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean P18.6c to P18.6f`. PROGRESS.md has the entry,
   with the names of the lemmas of points 1 to 4.
 
-### P18.6d `[ ]` `nextState` follows the failure transitions to the right state: `nextState_spec_of`
+### P18.6d `[x]` `nextState` follows the failure transitions to the right state: `nextState_spec_of`
 - Depends on: P18.6c.
 - File: `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`.
 - Step 1. Paste this below `trie_wf` and its guard, then replace `sorry` by the proof
@@ -16802,7 +16807,7 @@ theorem nextState_spec (nfa : NFA) (pats : Array ByteArray) (wf : FailWF nfa pat
   `FailWF` and `nextState_spec` are in the file as printed; `lake build` and `scripts/lint.sh`
   pass; the sha256 is the base's. PROGRESS.md has the entry.
 
-### P18.6e `[ ]` The failure transitions and the matches: `unshuffled_wf`
+### P18.6e `[x]` The failure transitions and the matches: `unshuffled_wf`
 - Depends on: P18.6d.
 - File: `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`.
 - Step 1. Paste this below `nextState_spec`, then replace `sorry` by the proof:
@@ -16847,7 +16852,7 @@ theorem unshuffled_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
 - Done when: `unshuffled_wf` is proved as printed, with its guard; `lake build` and
   `scripts/lint.sh` pass; the sha256 is the base's. PROGRESS.md has the entry.
 
-### P18.6f `[ ]` The shuffle: `new_failWF`, `new_isMatch`, and `new_sem` from them
+### P18.6f `[x]` The shuffle: `new_failWF`, `new_isMatch`, and `new_sem` from them
 - Depends on: P18.6e.
 - File: `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`.
 - Step 1. Paste this below `unshuffled_wf` and its guard (it ends the file), then replace the two
@@ -17006,7 +17011,7 @@ end Leangrep.AhoCorasick.Nfa.Noncontiguous
   `new_sem`'s guard holds as printed (three axioms, no `sorryAx`); `lake build` and
   `scripts/lint.sh` pass; the sha256 is the base's. PROGRESS.md has the entry.
 
-### P18.6g `[ ]` The DFA: `DFA.fromNoncontiguous_sem`, and the theorems of the searcher (`find_spec`, `find_eq_findAt`)
+### P18.6g `[x]` The DFA: `DFA.fromNoncontiguous_sem`, and the theorems of the searcher (`find_spec`, `find_eq_findAt`)
 - Depends on: P18.6f.
 - Files: `LeangrepProofs/AhoCorasick/Dfa.lean` and `LeangrepProofs/AhoCorasick/Ahocorasick.lean`
   (both new), `LeangrepProofs.lean` (two import lines, `LeangrepProofs.AhoCorasick.Ahocorasick`
@@ -17153,7 +17158,7 @@ end Leangrep.AhoCorasick
   `LeangrepProofs/AhoCorasick/Dfa.lean               P18.6g` and
   `LeangrepProofs/AhoCorasick/Ahocorasick.lean       P18.6g`. PROGRESS.md has the entry.
 
-### P18.6h-prep `[ ]` Shared checked construction and search contracts
+### P18.6h-prep `[x]` Shared checked construction and search contracts
 
 - Depends on P18.6g. Use `Leangrep/RegexAutomata/Util/Prefilter.lean`, its proof module,
   `Tests/AutomataPrefilter.lean` and the library root. Import the five AC modules. Keep the
@@ -17210,7 +17215,7 @@ end Leangrep.AhoCorasick
   compare against g under rule 3. A confirmed eligible regression fails prep. Diagnose or revise
   prep before enabling either caller. Rule 4 waives only the target gain for preparation.
 
-### P18.6h `[ ]` Enable AC for the ordinary multi-needle prefilter
+### P18.6h `[x]` Enable AC for the ordinary multi-needle prefilter
 
 - Depends on h-prep. Save the retained ID and binary as the gate baseline. First add tests to
   `Tests/AutomataPrefilter.lean` that distinguish the old rolling backend from AC at 65 needles.
@@ -17232,7 +17237,7 @@ end Leangrep.AhoCorasick
   the proof-library entry for the path actually retained. Follow the rollback procedure on a
   failed gate and continue with i on prep.
 
-### P18.6i `[ ]` A plain alternation of 3,000 literals or more is searched by Aho-Corasick alone: `Pre.fromAlternationLiterals` (the second switch)
+### P18.6i `[x]` A plain alternation of 3,000 literals or more is searched by Aho-Corasick alone: `Pre.fromAlternationLiterals` (the second switch)
 - Depends on h-prep. Start at the retained commit after the h decision, including when h was dropped.
 - Files: `Leangrep/RegexAutomata/Meta/Strategy.lean`, `Tests/AutomataPrefilter.lean`,
   `testdata/diff/needles.sh`, a proof module under `LeangrepProofs/RegexAutomata/Meta/` and its root import.
@@ -17566,6 +17571,136 @@ by
   "Performance notes": under the note that has `compile_words_10k`, one line with the two
   targets' medians before and after and the sentence "the literal trie is no longer on this
   case's path".
+
+### P18.6i2 `[x]` Above the byte budget: the budget is 1 MiB, and `Pre.fromAlternationLiterals` gives a `Pre` only over Aho-Corasick (A-39)
+
+- Depends on: P18.6i (retained). Added during the run of the step by the user's answer, DECISIONS.md A-39.
+  P18.6i gives every plain alternation of 3,000 literals or more to `Choice.fromRabinKarp`, which above
+  its byte budget returns the rolling scan; as the whole search of a pattern that scan is many times
+  slower than the regex engine the pattern had before P18.6i. Measured on `one.txt` with
+  `-c -F -f LIST` (medians of 7; the tree before P18.6i, then P18.6i's candidate): 27,000 words (262,423
+  needle bytes) 0.40 s, then 4.59 s; 53,835 words (397,931 bytes) 0.48 s, then 9.45 s (one run); 100,000
+  words (895,042 bytes) 0.74 s, then 18.31 s (one run); rg 0.05 to 0.10 s. No benchmark case is above
+  the budget (the largest, `words10k`, is 117,033 bytes), so no gate saw it.
+- What changes. (1) The default of `maxNeedleBytes` in `Choice.fromRabinKarp` is 1,048,576 (the value
+  this plan started the calibration with; P18.6h-prep had chosen 262,144), for both callers. (2) Only in
+  `Pre.fromAlternationLiterals`: a `Pre` is built when the builder returns Aho-Corasick; when it returns
+  the rolling scan (above the byte budget) the function gives none and `strategyNew` goes on as it did
+  before P18.6i (`Core`). P18.6h's caller is not changed: there the rolling scan is what `main` runs.
+- Files: `Leangrep/RegexAutomata/Util/Prefilter.lean` (the default and the comments that name it),
+  `Leangrep/RegexAutomata/Meta/Strategy.lean`, `Tests/AutomataPrefilter.lean`, `testdata/diff/needles.sh`,
+  `LeangrepProofs/RegexAutomata/Meta/Literal.lean`, and in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` the proof of
+  `Choice.find_ahoCorasick_eq_rabinKarp`, which wrote the old default (statement and guard unchanged).
+- Step 0, before the first edit (in the step's worktree):
+  `git rev-parse HEAD > .lake/p18.6/pre-i2.commit && cp .lake/build/bin/leangrep .lake/p18.6/before-i2`.
+- Step 1, the checks first, in `Tests/AutomataPrefilter.lean` (called in `run` above `verifyChecks`; the
+  printed line `  alternationLiterals` stays the last line of `run`). At the function
+  `Pre.fromAlternationLiterals info hirs`, with the `RegexInfo` of the pattern and the default limits, for
+  valid alternations of 3,000 literals: total needle bytes 300,000 (between the two budgets): a `Pre` whose
+  choice is `ahocorasick`; exactly 1,048,576: a `Pre` whose choice is `ahocorasick`; 1,048,577: none. Make
+  the literals share a long prefix so that the automaton stays small. The failure to see first, on the
+  unchanged port: the 300,000-byte case gives a `Pre` over `rabinkarp` and the 1,048,577-byte case gives a
+  `Pre` (over `rabinkarp`) where none is expected. Also bring to the new default every check that
+  writes the old one (`paddingNeedle` is 262,145 bytes: it becomes 1,048,577; the rows of `selection` over
+  the budget), without removing a check.
+- Step 2, the port. In `Util/Prefilter.lean`: `(maxNeedleBytes : Nat := 262144)` becomes
+  `(maxNeedleBytes : Nat := 1048576)`, and the comments that say 262144 or 256 KiB say the new value. In
+  `Meta/Strategy.lean`, replace
+
+```lean
+/-- `Pre::from_alternation_literals`: Aho-Corasick as the whole strategy, for a plain
+alternation of 3,000 literals or more. -/
+def fromAlternationLiterals (info : RegexInfo) (hirs : Array RegexSyntax.Hir) : Option Pre := do
+  let lits ← alternationLiterals info hirs
+  let rk ← AhoCorasick.Packed.RabinKarp.new lits
+  return new (Prefilter.Choice.fromRabinKarp rk)
+```
+by
+```lean
+/-- A `Pre` over `choice` when it is Aho-Corasick, and none when it is anything else (P18.6i2, A-39;
+no Rust counterpart). `Choice.fromRabinKarp` returns the rolling scan above its byte budget, and as the
+whole search of a pattern the rolling scan is many times slower than the regex engine the pattern gets
+without this strategy. -/
+def ofAhoCorasick (choice : Prefilter.Choice) : Option Pre :=
+  match choice with
+  | .ahoCorasick .. => some (new choice)
+  | _ => none
+
+/-- `Pre::from_alternation_literals`: Aho-Corasick as the whole strategy, for a plain
+alternation of 3,000 literals or more. None above the byte budget of `Choice.fromRabinKarp`
+(P18.6i2): `strategyNew` then goes on as it did before P18.6i. -/
+def fromAlternationLiterals (info : RegexInfo) (hirs : Array RegexSyntax.Hir) : Option Pre := do
+  let lits ← alternationLiterals info hirs
+  let rk ← AhoCorasick.Packed.RabinKarp.new lits
+  ofAhoCorasick (Prefilter.Choice.fromRabinKarp rk)
+```
+
+  (typechecked on P18.6i's tree before this text was written), and say in the module header, under the
+  deliberate differences, that above the byte budget the pattern is `Core` where rg's is Aho-Corasick.
+- Step 3, the differential cases, appended at the end of `testdata/diff/needles.sh` (five cases):
+
+```sh
+# P18.6i2 (A-39): the byte budget of the Aho-Corasick builder is 1 MiB. 30,000 needles of 12 bytes
+# (360,000 bytes) are under it: Aho-Corasick alone, no NFA, so `--regex-size-limit 0` searches. 90,000
+# (1,080,000 bytes) are over it: the regex engine, as before P18.6i (so `--regex-size-limit 0` exits 2
+# there, where rg searches: TESTING.md "Known divergences", D-026; not a case).
+seq -f 'wd%09.0fq' 0 89999 > "$dir/n90000.txt"
+head -n 30000 "$dir/n90000.txt" > "$dir/n30000.txt"
+file lits2.txt "wd000000000q at the start
+nothing here: wd000090000q, d000000001q, WD000000002Q
+-wd000029999q- and wd000030000qwd000089999q
+xwd000000042qx wd000000042
+the end wd000089999q"
+t -c -F -f n30000.txt lits2.txt
+t -n -o -F -f n30000.txt lits2.txt
+t --regex-size-limit 0 -c -F -f n30000.txt lits2.txt
+t -c -F -f n90000.txt lits2.txt
+t -n -o -F -f n90000.txt lits2.txt
+```
+
+  `scripts/difftest.sh testdata/diff/needles.sh` ends with `difftest: 96 passed, 0 failed`.
+- Step 4, the proofs, in `LeangrepProofs/RegexAutomata/Meta/Literal.lean`. The three theorems of P18.6i
+  keep their statements and guards, character for character (they stay true: a `Pre` this function
+  returns still holds `Choice.fromRabinKarp rk`); repair their proofs. Add, each with its guard:
+
+```lean
+/-- `ofAhoCorasick` gives a `Pre` only for an Aho-Corasick choice, and the `Pre` holds that choice. -/
+theorem Pre.ofAhoCorasick_some (choice : Util.Prefilter.Choice) (pre : Pre)
+    (h : Pre.ofAhoCorasick choice = some pre) :
+    pre.pre = choice ∧ ∃ ac rk, choice = Util.Prefilter.Choice.ahoCorasick ac rk := by sorry
+
+/-- P18.6i2: the `Pre` of a plain alternation never holds the rolling scan. -/
+theorem Pre.fromAlternationLiterals_ahoCorasick (info : RegexInfo) (hirs : Array RegexSyntax.Hir) (pre : Pre)
+    (h : Pre.fromAlternationLiterals info hirs = some pre) :
+    ∃ ac rk, pre.pre = Util.Prefilter.Choice.ahoCorasick ac rk := by sorry
+```
+
+  (both statements typechecked with `sorry` on P18.6i's tree).
+- The four commands. Then the gate, rule 3 alone (this task corrects P18.6i and rides with it; rule 4 asks
+  no new gain of it): A is `.lake/p18.6/before-i2`, B is saved as `.lake/p18.6/cand-i2`, outputs in
+  `.lake/p18.6/gate-i2/`, one schedule A, B, B, A of both suites, with the one confirmation schedule if
+  an eligible case regresses. It passes when no eligible case of either suite is a regression on the pooled
+  medians (the four targets of P18.6h and P18.6i are among the eligible cases, so they are held).
+- The measurement that answers A-39 (before the gate, never during it), with the lists kept in
+  `/home/semar/.cache/leangrep-baselines/phase18-p18.6-run/evidence/cliff/`: `w27k.txt` (262,423 needle
+  bytes), `all-ids.txt` (53,835 words, 397,931), `w100k.txt` (895,042), `w125k.txt` (1,191,347: over the new budget).
+  For each list and each of rg, `.lake/p18.6/before-i` (the tree before P18.6i), `.lake/p18.6/before-i2`
+  and `.lake/p18.6/cand-i2`: seven runs of `BINARY -j1 --no-mmap -c -F -f LIST .lake/bench/one.txt`, the
+  median elapsed time and the peak RSS, the counts equal for a list.
+- Done when: the checks of step 1 failed first as described and pass; `Pre.ofAhoCorasick` and
+  `Pre.fromAlternationLiterals` are in `Strategy.lean` as printed; the default is 1048576; `needles.sh`
+  passes its 96 cases; the two new theorems are proved as printed with their guards and the three of
+  P18.6i hold with theirs unchanged; the four commands pass; the gate holds; and in the measurement the
+  median of `cand-i2` is below the median of `before-i` for `w27k.txt`, `all-ids.txt` and `w100k.txt`, and
+  not more than 8% above it for `w125k.txt`. DECISIONS.md: A-39 is there; D-026's bullet "Closed in
+  session 253 (P18.6i)" gains the sentence "**Amended in session 254 (P18.6i2, A-39).** This holds up to
+  the byte budget of the Aho-Corasick builder (1,048,576 needle bytes): above it the pattern is `Core`
+  again, an NFA is built, and `--regex-size-limit` applies as it did before P18.6i, where rg searches.";
+  D-013's bullet of session 252 says 1,048,576 where it says 262,144, and its bullet of session 253 gains
+  "Above the byte budget the pattern is `Core` (P18.6i2, A-39)." TESTING.md "Known divergences", the
+  bullet "Size limit (D-026)": the sentence P18.6i added ends "..., up to 1,048,576 needle bytes; above
+  them the engine is built and the limit applies (P18.6i2)." PROGRESS.md has the entry with the gate's
+  tables, every `uptime`, both sha256, the measurement's table and the decision.
 
 ### P18.6j `[ ]` The step's table, and the merge (rules 5 and 6)
 - Depends on: P18.6a to P18.6g `[x]`, h-prep passed, and each switch retained, dropped by its gate,

@@ -1,4 +1,8 @@
 import LeangrepProofs.Basic
+import LeangrepProofs.AhoCorasick.Ahocorasick
+import LeangrepProofs.AhoCorasick.Automaton
+import LeangrepProofs.AhoCorasick.Dfa
+import LeangrepProofs.AhoCorasick.Nfa.Noncontiguous
 import LeangrepProofs.AhoCorasick.Packed.RabinKarp
 import LeangrepProofs.BitMask
 import LeangrepProofs.Core.Search
@@ -9,6 +13,7 @@ import LeangrepProofs.Ignore.Gitignore
 import LeangrepProofs.Memchr
 import LeangrepProofs.Printer.Util
 import LeangrepProofs.RegexAutomata.Hybrid.Search
+import LeangrepProofs.RegexAutomata.Meta.Literal
 import LeangrepProofs.RegexAutomata.Meta.Strategy
 import LeangrepProofs.RegexAutomata.Util.Alphabet
 import LeangrepProofs.RegexAutomata.Util.Prefilter

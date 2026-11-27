@@ -2,6 +2,7 @@ import Leangrep.RegexAutomata.Util.Prefilter
 import LeangrepProofs.Memchr
 import LeangrepProofs.Basic
 import LeangrepProofs.AhoCorasick.Packed.RabinKarp
+import LeangrepProofs.AhoCorasick.Ahocorasick
 
 /-!
 # Proofs about `Leangrep/RegexAutomata/Util/Prefilter.lean` (PLAN.md P13.13 and its tasks)
@@ -70,6 +71,31 @@ theorem occursIn_single (needle hay : ByteArray) (span : Span) (p : Nat) (hn : n
 
 private theorem failure_none {α : Type} : (failure : Option α) = none := rfl
 
+/-- The choices of the last branch of `Choice.new` (P18.6h): Rabin-Karp (with or without a skip table) or
+Aho-Corasick. The earlier builders never return one. -/
+private def IsLate : Prefilter.Choice → Prop
+  | .rabinKarp .. => True
+  | .ahoCorasick .. => True
+  | _ => False
+
+/-- `rabinKarpNew` returns a late choice. -/
+private theorem rabinKarpNew_isLate (needles : Array ByteArray) (c : Prefilter.Choice)
+    (h : Prefilter.Choice.rabinKarpNew needles = some c) : IsLate c := by
+  unfold Prefilter.Choice.rabinKarpNew at h
+  cases hn : AhoCorasick.Packed.RabinKarp.new needles with
+  | none => simp [hn] at h
+  | some rk =>
+    rw [hn] at h
+    simp only [Option.map_some, Option.some.injEq] at h
+    subst h
+    split
+    · trivial
+    · unfold Prefilter.Choice.fromRabinKarp
+      dsimp only
+      split
+      · trivial
+      · split <;> trivial
+
 private theorem memchrNew_eq (needles : Array ByteArray) (b : UInt8)
     (h : Prefilter.Choice.memchrNew needles = some (.memchr b)) :
     needles.size = 1 ∧ needles[0]!.size = 1 ∧ needles[0]![0]! = b := by
@@ -102,8 +128,8 @@ private theorem byteSetNew_ne (needles : Array ByteArray) (b : UInt8) :
 
 private theorem rabinKarpNew_ne (needles : Array ByteArray) (b : UInt8) :
     Prefilter.Choice.rabinKarpNew needles ≠ some (.memchr b) := by
-  unfold Prefilter.Choice.rabinKarpNew
-  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+  intro h
+  exact rabinKarpNew_isLate needles _ h
 
 /-- `Choice.new` returns `.memchr b` only for one needle of one byte, `b`. -/
 theorem Choice.new_eq_memchr (kind : MatchKind) (needles : Array ByteArray) (b : UInt8)
@@ -221,13 +247,13 @@ private theorem byteSetNew_ne3 (needles : Array ByteArray) (b1 b2 b3 : UInt8) :
 
 private theorem rabinKarpNew_ne2 (needles : Array ByteArray) (b1 b2 : UInt8) :
     Prefilter.Choice.rabinKarpNew needles ≠ some (.memchr2 b1 b2) := by
-  unfold Prefilter.Choice.rabinKarpNew
-  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+  intro h
+  exact rabinKarpNew_isLate needles _ h
 
 private theorem rabinKarpNew_ne3 (needles : Array ByteArray) (b1 b2 b3 : UInt8) :
     Prefilter.Choice.rabinKarpNew needles ≠ some (.memchr3 b1 b2 b3) := by
-  unfold Prefilter.Choice.rabinKarpNew
-  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+  intro h
+  exact rabinKarpNew_isLate needles _ h
 
 private theorem memchr2New_eq (needles : Array ByteArray) (b1 b2 : UInt8)
     (h : Prefilter.Choice.memchr2New needles = some (.memchr2 b1 b2)) :
@@ -588,8 +614,8 @@ private theorem memmemNew_ne_bs (needles : Array ByteArray) (set : ByteArray) :
 
 private theorem rabinKarpNew_ne_bs (needles : Array ByteArray) (set : ByteArray) :
     Prefilter.Choice.rabinKarpNew needles ≠ some (.byteSet set) := by
-  unfold Prefilter.Choice.rabinKarpNew
-  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+  intro h
+  exact rabinKarpNew_isLate needles _ h
 
 private theorem byteSetNew_eq (needles : Array ByteArray) (set : ByteArray)
     (h : Prefilter.Choice.byteSetNew needles = some (.byteSet set)) :
@@ -732,35 +758,55 @@ theorem Choice.find_byteSet_exact (kind : MatchKind) (needles : Array ByteArray)
 #guard_msgs in
 #print axioms Choice.find_byteSet_exact
 
-private theorem memchrNew_ne_rk (needles : Array ByteArray) (rk : AhoCorasick.Packed.RabinKarp)
-    (skip : Option AhoCorasick.Packed.RabinKarp.Skip) :
-    Prefilter.Choice.memchrNew needles ≠ some (.rabinKarp rk skip) := by
+private theorem memchrNew_ne_late (needles : Array ByteArray) (c : Prefilter.Choice) (hc : IsLate c) :
+    Prefilter.Choice.memchrNew needles ≠ some c := by
   unfold Prefilter.Choice.memchrNew
-  by_cases hg : (needles.size == 1 && needles[0]!.size == 1) = true <;> simp [guard, hg, failure_none]
+  by_cases hg : (needles.size == 1 && needles[0]!.size == 1) = true
+  · simp only [guard, hg, failure_none]
+    rintro h
+    cases h
+    exact hc
+  · simp [guard, hg, failure_none]
 
-private theorem memchr2New_ne_rk (needles : Array ByteArray) (rk : AhoCorasick.Packed.RabinKarp)
-    (skip : Option AhoCorasick.Packed.RabinKarp.Skip) :
-    Prefilter.Choice.memchr2New needles ≠ some (.rabinKarp rk skip) := by
+private theorem memchr2New_ne_late (needles : Array ByteArray) (c : Prefilter.Choice) (hc : IsLate c) :
+    Prefilter.Choice.memchr2New needles ≠ some c := by
   unfold Prefilter.Choice.memchr2New
-  by_cases hg : (needles.size == 2 && needles.all (·.size == 1)) = true <;> simp [guard, hg, failure_none]
+  by_cases hg : (needles.size == 2 && needles.all (·.size == 1)) = true
+  · simp only [guard, hg, failure_none]
+    rintro h
+    cases h
+    exact hc
+  · simp [guard, hg, failure_none]
 
-private theorem memchr3New_ne_rk (needles : Array ByteArray) (rk : AhoCorasick.Packed.RabinKarp)
-    (skip : Option AhoCorasick.Packed.RabinKarp.Skip) :
-    Prefilter.Choice.memchr3New needles ≠ some (.rabinKarp rk skip) := by
+private theorem memchr3New_ne_late (needles : Array ByteArray) (c : Prefilter.Choice) (hc : IsLate c) :
+    Prefilter.Choice.memchr3New needles ≠ some c := by
   unfold Prefilter.Choice.memchr3New
-  by_cases hg : (needles.size == 3 && needles.all (·.size == 1)) = true <;> simp [guard, hg, failure_none]
+  by_cases hg : (needles.size == 3 && needles.all (·.size == 1)) = true
+  · simp only [guard, hg, failure_none]
+    rintro h
+    cases h
+    exact hc
+  · simp [guard, hg, failure_none]
 
-private theorem memmemNew_ne_rk (needles : Array ByteArray) (rk : AhoCorasick.Packed.RabinKarp)
-    (skip : Option AhoCorasick.Packed.RabinKarp.Skip) :
-    Prefilter.Choice.memmemNew needles ≠ some (.rabinKarp rk skip) := by
+private theorem memmemNew_ne_late (needles : Array ByteArray) (c : Prefilter.Choice) (hc : IsLate c) :
+    Prefilter.Choice.memmemNew needles ≠ some c := by
   unfold Prefilter.Choice.memmemNew
-  by_cases hg : (needles.size == 1) = true <;> simp [guard, hg, failure_none]
+  by_cases hg : (needles.size == 1) = true
+  · simp only [guard, hg, failure_none]
+    rintro h
+    cases h
+    exact hc
+  · simp [guard, hg, failure_none]
 
-private theorem byteSetNew_ne_rk (needles : Array ByteArray) (rk : AhoCorasick.Packed.RabinKarp)
-    (skip : Option AhoCorasick.Packed.RabinKarp.Skip) :
-    Prefilter.Choice.byteSetNew needles ≠ some (.rabinKarp rk skip) := by
+private theorem byteSetNew_ne_late (needles : Array ByteArray) (c : Prefilter.Choice) (hc : IsLate c) :
+    Prefilter.Choice.byteSetNew needles ≠ some c := by
   unfold Prefilter.Choice.byteSetNew
-  by_cases hg : (needles.all (·.size == 1)) = true <;> simp [guard, hg, failure_none]
+  by_cases hg : (needles.all (·.size == 1)) = true
+  · simp only [guard, hg, failure_none]
+    rintro h
+    cases h
+    exact hc
+  · simp [guard, hg, failure_none]
 
 private theorem rabinKarpNew_eq (needles : Array ByteArray) (rk : AhoCorasick.Packed.RabinKarp)
     (skip : Option AhoCorasick.Packed.RabinKarp.Skip)
@@ -772,10 +818,52 @@ private theorem rabinKarpNew_eq (needles : Array ByteArray) (rk : AhoCorasick.Pa
   | none => simp [hn] at h
   | some r =>
     rw [hn] at h
-    simp only [Option.map_some, Option.some.injEq, Prefilter.Choice.rabinKarp.injEq] at h
-    obtain ⟨h1, h2⟩ := h
-    subst h1
-    exact ⟨rfl, h2.symm⟩
+    simp only [Option.map_some, Option.some.injEq] at h
+    cases hs : AhoCorasick.Packed.RabinKarp.Skip.new r with
+    | some t =>
+      rw [hs] at h
+      simp only [Prefilter.Choice.rabinKarp.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨rfl, hs.symm⟩
+    | none =>
+      rw [hs] at h
+      unfold Prefilter.Choice.fromRabinKarp at h
+      dsimp only at h
+      split at h
+      · simp only [Prefilter.Choice.rabinKarp.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        exact ⟨rfl, hs.symm⟩
+      · split at h <;> cases h
+
+/-- `rabinKarpNew` returns `.ahoCorasick ac rk` only for `rk` its searcher with no skip table, and then it is
+`fromRabinKarp rk`. -/
+private theorem rabinKarpNew_ac (needles : Array ByteArray) (ac : AhoCorasick.AhoCorasick)
+    (rk : AhoCorasick.Packed.RabinKarp)
+    (h : Prefilter.Choice.rabinKarpNew needles = some (.ahoCorasick ac rk)) :
+    AhoCorasick.Packed.RabinKarp.new needles = some rk ∧
+      AhoCorasick.Packed.RabinKarp.Skip.new rk = none ∧
+      Prefilter.Choice.fromRabinKarp rk = .ahoCorasick ac rk := by
+  unfold Prefilter.Choice.rabinKarpNew at h
+  cases hn : AhoCorasick.Packed.RabinKarp.new needles with
+  | none => simp [hn] at h
+  | some r =>
+    rw [hn] at h
+    simp only [Option.map_some, Option.some.injEq] at h
+    cases hs : AhoCorasick.Packed.RabinKarp.Skip.new r with
+    | some t =>
+      rw [hs] at h
+      cases h
+    | none =>
+      rw [hs] at h
+      have hr : r = rk := by
+        have h' := h
+        unfold Prefilter.Choice.fromRabinKarp at h'
+        dsimp only at h'
+        split at h'
+        · cases h'
+        · split at h' <;> (simp only [Prefilter.Choice.ahoCorasick.injEq] at h'; exact h'.2)
+      subst hr
+      exact ⟨rfl, hs, h⟩
 
 /-- `Choice.new` returns `.rabinKarp rk skip` only when `RabinKarp.new needles = some rk`, and then `skip` is
 `Skip.new rk`. -/
@@ -792,7 +880,7 @@ theorem Choice.new_eq_rabinKarp (kind : MatchKind) (needles : Array ByteArray)
       rw [h1] at hc
       simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.some_or, Option.some.injEq] at hc
       rw [hc] at h1
-      exact absurd h1 (memchrNew_ne_rk needles rk skip)
+      exact absurd h1 (memchrNew_ne_late needles _ trivial)
     | none =>
       rw [h1] at hc
       cases h2 : Prefilter.Choice.memchr2New needles with
@@ -801,7 +889,7 @@ theorem Choice.new_eq_rabinKarp (kind : MatchKind) (needles : Array ByteArray)
         simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
           Option.some.injEq] at hc
         rw [hc] at h2
-        exact absurd h2 (memchr2New_ne_rk needles rk skip)
+        exact absurd h2 (memchr2New_ne_late needles _ trivial)
       | none =>
         rw [h2] at hc
         cases h3 : Prefilter.Choice.memchr3New needles with
@@ -810,7 +898,7 @@ theorem Choice.new_eq_rabinKarp (kind : MatchKind) (needles : Array ByteArray)
           simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
             Option.some.injEq] at hc
           rw [hc] at h3
-          exact absurd h3 (memchr3New_ne_rk needles rk skip)
+          exact absurd h3 (memchr3New_ne_late needles _ trivial)
         | none =>
           rw [h3] at hc
           cases h4 : Prefilter.Choice.memmemNew needles with
@@ -819,7 +907,7 @@ theorem Choice.new_eq_rabinKarp (kind : MatchKind) (needles : Array ByteArray)
             simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
               Option.some.injEq] at hc
             rw [hc] at h4
-            exact absurd h4 (memmemNew_ne_rk needles rk skip)
+            exact absurd h4 (memmemNew_ne_late needles _ trivial)
           | none =>
             rw [h4] at hc
             cases h5 : Prefilter.Choice.byteSetNew needles with
@@ -828,7 +916,7 @@ theorem Choice.new_eq_rabinKarp (kind : MatchKind) (needles : Array ByteArray)
               simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or, Option.some_or,
                 Option.some.injEq] at hc
               rw [hc] at h5
-              exact absurd h5 (byteSetNew_ne_rk needles rk skip)
+              exact absurd h5 (byteSetNew_ne_late needles _ trivial)
             | none =>
               rw [h5] at hc
               simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.none_or] at hc
@@ -861,21 +949,15 @@ theorem Choice.find_rabinKarp_eq_some_iff (needles : Array ByteArray) (rk : AhoC
   | some s => exact tail _ (AhoCorasick.Packed.findAtSkip_eq needles rk hrk s hskip.symm hay _ _)
   | none => exact tail _ rfl
 
-/-- `Choice.find_exact` (PLAN.md P13.13, not proved in general yet: P13.26) for the `.rabinKarp` prefilter, which `Choice.new`
-builds when `RabinKarp.new` accepts the needles. As `find_memchr_exact`, `hb : c = .rabinKarp rk skip` restricts the
-choice; no `hsz`: `findAt` and `findAtSkip` are the packed search of P13.4 and P13.7. -/
-theorem Choice.find_rabinKarp_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
-    (hc : Prefilter.Choice.new kind needles = some c) (rk : AhoCorasick.Packed.RabinKarp)
-    (skip : Option AhoCorasick.Packed.RabinKarp.Skip) (hb : c = .rabinKarp rk skip)
-    (hay : ByteArray) (span sp : Span) :
-    c.find hay span = some sp ↔
+/-- `findAt` on the clipped range, as a span, is the exact-search right side of `find_exact`: the part of
+`find_rabinKarp_exact` that does not depend on the choice (P18.6h: shared with the Aho-Corasick arm). -/
+private theorem Choice.rk_find_iff_exact (needles : Array ByteArray) (rk : AhoCorasick.Packed.RabinKarp)
+    (hrk : AhoCorasick.Packed.RabinKarp.new needles = some rk) (hay : ByteArray) (span sp : Span) :
+    (∃ m, rk.findAt hay span.start (min span.end hay.size) = some m ∧ sp = ⟨m.start, m.stop⟩) ↔
       ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
         sp.end = sp.start + needles[id]!.size ∧
         (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
         (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by
-  subst hb
-  obtain ⟨hrk, hskip⟩ := Choice.new_eq_rabinKarp kind needles rk skip hc
-  rw [Choice.find_rabinKarp_eq_some_iff needles rk skip hrk hskip hay span sp]
   have hmin : min (min span.end hay.size) hay.size = min span.end hay.size := by omega
   have hspec := AhoCorasick.Packed.findAt_spec needles rk hrk hay span.start (min span.end hay.size)
   rw [hmin] at hspec
@@ -895,6 +977,23 @@ theorem Choice.find_rabinKarp_exact (kind : MatchKind) (needles : Array ByteArra
       exact hno p id' hlt' hid' ⟨hp, h1, h2⟩
     · rintro id' hid' ⟨h1, h2⟩
       exact hlt id' hid' ⟨ho0, h1, h2⟩
+
+/-- `Choice.find_exact` (PLAN.md P13.13, not proved in general yet: P13.26) for the `.rabinKarp` prefilter, which `Choice.new`
+builds when `RabinKarp.new` accepts the needles. As `find_memchr_exact`, `hb : c = .rabinKarp rk skip` restricts the
+choice; no `hsz`: `findAt` and `findAtSkip` are the packed search of P13.4 and P13.7. -/
+theorem Choice.find_rabinKarp_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+    (hc : Prefilter.Choice.new kind needles = some c) (rk : AhoCorasick.Packed.RabinKarp)
+    (skip : Option AhoCorasick.Packed.RabinKarp.Skip) (hb : c = .rabinKarp rk skip)
+    (hay : ByteArray) (span sp : Span) :
+    c.find hay span = some sp ↔
+      ∃ id, id < needles.size ∧ OccursIn needles[id]! hay span sp.start ∧
+        sp.end = sp.start + needles[id]!.size ∧
+        (∀ p id', p < sp.start → id' < needles.size → ¬ OccursIn needles[id']! hay span p) ∧
+        (∀ id', id' < id → ¬ OccursIn needles[id']! hay span sp.start) := by
+  subst hb
+  obtain ⟨hrk, hskip⟩ := Choice.new_eq_rabinKarp kind needles rk skip hc
+  rw [Choice.find_rabinKarp_eq_some_iff needles rk skip hrk hskip hay span sp]
+  exact Choice.rk_find_iff_exact needles rk hrk hay span sp
 
 /-- info: 'Leangrep.RegexAutomata.Util.Choice.find_rabinKarp_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -1004,8 +1103,8 @@ private theorem byteSetNew_ne_mm (needles : Array ByteArray) (finder : Memchr.me
 
 private theorem rabinKarpNew_ne_mm (needles : Array ByteArray) (finder : Memchr.memmem.Finder) :
     Prefilter.Choice.rabinKarpNew needles ≠ some (.memmem finder) := by
-  unfold Prefilter.Choice.rabinKarpNew
-  cases AhoCorasick.Packed.RabinKarp.new needles <;> simp
+  intro h
+  exact rabinKarpNew_isLate needles _ h
 
 private theorem memmemNew_eq (needles : Array ByteArray) (finder : Memchr.memmem.Finder)
     (h : Prefilter.Choice.memmemNew needles = some (.memmem finder)) :
@@ -1125,6 +1224,143 @@ theorem Choice.find_memmem_exact (kind : MatchKind) (needles : Array ByteArray) 
 #guard_msgs in
 #print axioms Choice.find_memmem_exact
 
+/-- `fromRabinKarp` returns one of three things, whatever `rk` and the two limits are: the rolling choice, or
+the searcher `AhoCorasick.new` builds for the needles `rk.patterns`, of the noncontiguous kind or of the DFA
+kind, with `rk` itself in the second field (P18.6h-prep). -/
+theorem Choice.fromRabinKarp_cases (rk : AhoCorasick.Packed.RabinKarp) (maxNeedleBytes maxDfaEntries : Nat) :
+    Prefilter.Choice.fromRabinKarp rk maxNeedleBytes maxDfaEntries = .rabinKarp rk none ∨
+    Prefilter.Choice.fromRabinKarp rk maxNeedleBytes maxDfaEntries =
+      .ahoCorasick (AhoCorasick.AhoCorasick.new .noncontiguousNFA rk.patterns) rk ∨
+    Prefilter.Choice.fromRabinKarp rk maxNeedleBytes maxDfaEntries =
+      .ahoCorasick (AhoCorasick.AhoCorasick.new .dfa rk.patterns) rk := by
+  unfold Prefilter.Choice.fromRabinKarp
+  dsimp only
+  split
+  · exact Or.inl rfl
+  · split
+    · exact Or.inr (Or.inr rfl)
+    · exact Or.inr (Or.inl rfl)
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.fromRabinKarp_cases' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.fromRabinKarp_cases
+
+/-- The form of `fromRabinKarp_cases` P18.6h uses to repair the lemmas about `Choice.new`: the rolling
+choice, or an `.ahoCorasick` over `rk`. -/
+theorem Choice.fromRabinKarp_rolling_or_ac (rk : AhoCorasick.Packed.RabinKarp) (maxNeedleBytes maxDfaEntries : Nat) :
+    Prefilter.Choice.fromRabinKarp rk maxNeedleBytes maxDfaEntries = .rabinKarp rk none ∨
+    ∃ ac, Prefilter.Choice.fromRabinKarp rk maxNeedleBytes maxDfaEntries = .ahoCorasick ac rk := by
+  rcases Choice.fromRabinKarp_cases rk maxNeedleBytes maxDfaEntries with h | h | h
+  · exact Or.inl h
+  · exact Or.inr ⟨_, h⟩
+  · exact Or.inr ⟨_, h⟩
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.fromRabinKarp_rolling_or_ac' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.fromRabinKarp_rolling_or_ac
+
+/-- `find` of whatever `fromRabinKarp` returns is `rk.findAt` on the clipped range, as a span: no bound on the
+haystack, no assumption on the limits or the needles. -/
+theorem Choice.fromRabinKarp_find (needles : Array ByteArray) (rk : AhoCorasick.Packed.RabinKarp)
+    (hrk : AhoCorasick.Packed.RabinKarp.new needles = some rk) (maxNeedleBytes maxDfaEntries : Nat)
+    (hay : ByteArray) (span : Span) :
+    (Prefilter.Choice.fromRabinKarp rk maxNeedleBytes maxDfaEntries).find hay span =
+      (rk.findAt hay span.start (min span.end hay.size)).map fun m => (⟨m.start, m.stop⟩ : Span) := by
+  have hp : rk.patterns = needles := (AhoCorasick.Packed.new_wf needles rk hrk).patterns_eq
+  rcases Choice.fromRabinKarp_cases rk maxNeedleBytes maxDfaEntries with h | h | h <;> rw [h]
+  · simp only [Prefilter.Choice.find]
+  · simp only [Prefilter.Choice.find]
+    rw [hp, AhoCorasick.AhoCorasick.find_eq_findAt .noncontiguousNFA needles rk hrk]
+  · simp only [Prefilter.Choice.find]
+    rw [hp, AhoCorasick.AhoCorasick.find_eq_findAt .dfa needles rk hrk]
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.fromRabinKarp_find' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.fromRabinKarp_find
+
+/-- `prefix` of whatever `fromRabinKarp` returns is `rk.matchAt` on the clipped range, as a span: for every
+`rk` and both limits, no hypothesis. -/
+theorem Choice.fromRabinKarp_prefix (rk : AhoCorasick.Packed.RabinKarp) (maxNeedleBytes maxDfaEntries : Nat)
+    (hay : ByteArray) (span : Span) :
+    (Prefilter.Choice.fromRabinKarp rk maxNeedleBytes maxDfaEntries).«prefix» hay span =
+      (rk.matchAt hay span.start (min span.end hay.size)).map fun m => (⟨m.start, m.stop⟩ : Span) := by
+  rcases Choice.fromRabinKarp_cases rk maxNeedleBytes maxDfaEntries with h | h | h <;> rw [h] <;> rfl
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.fromRabinKarp_prefix' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.fromRabinKarp_prefix
+
+/-- Both, against the rolling choice `.rabinKarp rk none` itself. -/
+theorem Choice.fromRabinKarp_eq_rolling (needles : Array ByteArray) (rk : AhoCorasick.Packed.RabinKarp)
+    (hrk : AhoCorasick.Packed.RabinKarp.new needles = some rk) (maxNeedleBytes maxDfaEntries : Nat)
+    (hay : ByteArray) (span : Span) :
+    (Prefilter.Choice.fromRabinKarp rk maxNeedleBytes maxDfaEntries).find hay span =
+        (Prefilter.Choice.rabinKarp rk none).find hay span ∧
+      (Prefilter.Choice.fromRabinKarp rk maxNeedleBytes maxDfaEntries).«prefix» hay span =
+        (Prefilter.Choice.rabinKarp rk none).«prefix» hay span :=
+  ⟨by rw [Choice.fromRabinKarp_find needles rk hrk]; rfl,
+   Choice.fromRabinKarp_prefix rk maxNeedleBytes maxDfaEntries hay span⟩
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.fromRabinKarp_eq_rolling' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.fromRabinKarp_eq_rolling
+
+/-- The checked construction of P18.6h (replacing the scaffolding of P18.6h-prep): a choice `Choice.new`
+returns as `.ahoCorasick ac rk` is `Choice.fromRabinKarp rk` (the default limits), for `rk` the packed searcher
+of the needles and no skip table. -/
+theorem Choice.new_eq_ahoCorasick (kind : MatchKind) (needles : Array ByteArray)
+    (ac : AhoCorasick.AhoCorasick) (rk : AhoCorasick.Packed.RabinKarp)
+    (hc : Prefilter.Choice.new kind needles = some (.ahoCorasick ac rk)) :
+    AhoCorasick.Packed.RabinKarp.new needles = some rk ∧
+      AhoCorasick.Packed.RabinKarp.Skip.new rk = none ∧
+      Prefilter.Choice.fromRabinKarp rk = .ahoCorasick ac rk := by
+  unfold Prefilter.Choice.new at hc
+  split at hc
+  · exact absurd hc (by simp)
+  · simp only [Option.orElse_eq_orElse, Option.orElse_eq_or, Option.or_eq_some_iff] at hc
+    rcases hc with h | ⟨_, h | ⟨_, h | ⟨_, h | ⟨_, h | ⟨_, h⟩⟩⟩⟩⟩
+    · exact absurd h (memchrNew_ne_late needles _ trivial)
+    · exact absurd h (memchr2New_ne_late needles _ trivial)
+    · exact absurd h (memchr3New_ne_late needles _ trivial)
+    · exact absurd h (memmemNew_ne_late needles _ trivial)
+    · exact absurd h (byteSetNew_ne_late needles _ trivial)
+    · exact rabinKarpNew_ac needles ac rk h
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.new_eq_ahoCorasick' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.new_eq_ahoCorasick
+
+/-- For a choice `Choice.new` returns as `.ahoCorasick ac rk`, `find` is the rolling scan it replaced, on every
+haystack and span (`hc` is the only hypothesis). -/
+theorem Choice.find_ahoCorasick_eq_rabinKarp (kind : MatchKind) (needles : Array ByteArray)
+    (ac : AhoCorasick.AhoCorasick) (rk : AhoCorasick.Packed.RabinKarp)
+    (hc : Prefilter.Choice.new kind needles = some (.ahoCorasick ac rk))
+    (hay : ByteArray) (span : Span) :
+    (Prefilter.Choice.ahoCorasick ac rk).find hay span = (Prefilter.Choice.rabinKarp rk none).find hay span := by
+  obtain ⟨hrk, _, hfr⟩ := Choice.new_eq_ahoCorasick kind needles ac rk hc
+  rw [← hfr]
+  exact (Choice.fromRabinKarp_eq_rolling needles rk hrk _ _ hay span).1
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.find_ahoCorasick_eq_rabinKarp' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.find_ahoCorasick_eq_rabinKarp
+
+/-- `prefix` of an Aho-Corasick choice is the rolling choice's, for every `ac` and `rk`: both read `rk.matchAt`. -/
+theorem Choice.prefix_ahoCorasick_eq_rabinKarp (ac : AhoCorasick.AhoCorasick) (rk : AhoCorasick.Packed.RabinKarp)
+    (hay : ByteArray) (span : Span) :
+    (Prefilter.Choice.ahoCorasick ac rk).«prefix» hay span = (Prefilter.Choice.rabinKarp rk none).«prefix» hay span :=
+  rfl
+
+/-- info: 'Leangrep.RegexAutomata.Util.Choice.prefix_ahoCorasick_eq_rabinKarp' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Choice.prefix_ahoCorasick_eq_rabinKarp
+
 theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
     (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
     (hsz : hay.size < USize.size)
@@ -1145,6 +1381,11 @@ theorem Choice.find_exact (kind : MatchKind) (needles : Array ByteArray) (c : Pr
   | byteSet set => exact Choice.find_byteSet_exact kind needles _ hc set rfl hay span sp
   | rabinKarp rk skip =>
     exact Choice.find_rabinKarp_exact kind needles _ hc rk skip rfl hay span sp
+  | ahoCorasick ac rk =>
+    obtain ⟨hrk, hskip, _⟩ := Choice.new_eq_ahoCorasick kind needles ac rk hc
+    rw [Choice.find_ahoCorasick_eq_rabinKarp kind needles ac rk hc hay span]
+    exact (Choice.find_rabinKarp_eq_some_iff needles rk none hrk hskip.symm hay span sp).trans
+      (Choice.rk_find_iff_exact needles rk hrk hay span sp)
 
 /-- info: 'Leangrep.RegexAutomata.Util.Choice.find_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

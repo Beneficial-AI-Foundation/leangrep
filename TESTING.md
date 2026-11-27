@@ -45,6 +45,7 @@ Run everything from the repository root.
   goes in `c/`, gets a `target` and an `extern_lib` in `lakefile.lean`, and a differential test
   against the Lean body of the function it covers; `@[extern]` stays confined to
   `Leangrep/Memchr.lean` and `Leangrep/Os/IO.lean` (`scripts/lint.sh`).
+- Suite `aho-corasick` (P18.6a, `Tests/AhoCorasick.lean`): `tables` (the 89 tests of `tests.rs` for leftmost-first, unanchored searches, on the noncontiguous NFA and on the DFA), `againstFindAt` (both automata against the packed Rabin-Karp's `findAt` on random needle sets, from every start and with two ends) and `semantics` (the executable form of the specification the proofs of P18.6b to P18.6g use: `TransWF`, `TrieWF`, `FailWF`, `NextSpec` and the fields of `Sem`, on random needle sets). 180 checks.
 
 ### Porting Rust unit tests
 
@@ -1253,7 +1254,8 @@ More on each row:
 - **Size limit (D-026).** It applies when rg's prefix literals are exact, the pattern has
   no capture group and no look-around, and it is not anchored at the start (`bar`,
   `-e bar -e foo`, `-i bar`, `-F`, `[abc][123]`). With a capture group, `^`, `-w`, `-x` or a
-  repetition the two agree, to the byte at the boundary (`later-search.sh`).
+  repetition the two agree, to the byte at the boundary (`later-search.sh`). A plain alternation of
+  3,000 literals or more builds no NFA either since P18.6i (`needles.sh`), up to 1,048,576 needle bytes; above them the engine is built and the limit applies (P18.6i2).
 - **Unicode version of Rust's `char` predicates (D-023).** Three rows share one cause: the port
   answers `is_alphabetic` and `is_alphanumeric` from regex-syntax's Unicode 16 tables (D-023), and
   `is_uppercase` (`grep-regex`'s `ast.rs:136`) as unassigned, while the oracle's standard library is newer. The oracle build for the rows above

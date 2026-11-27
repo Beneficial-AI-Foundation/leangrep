@@ -405,6 +405,18 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
   DFA, leftmost-first and unanchored; not the contiguous NFA (Q-40, PR-27). Where: `Choice.new`
   above 64 needles (P18.6h) and `Pre::from_alternation_literals` (P18.6i). Those two tasks write
   the amendments here when their gates hold; until the step is merged everything above stands.
+- **Amended in session 252 (P18.6h, A-29, A-37, A-38).** Aho-Corasick is ported and used for more than 64
+  needles that have no skip table: `Choice.new`'s last branch (`rabinKarpNew`, `Leangrep/RegexAutomata/Util/Prefilter.lean`)
+  builds the packed Rabin-Karp once, keeps `.rabinKarp rk (some table)` for at most 64 needles, and otherwise calls
+  `Choice.fromRabinKarp`: the DFA up to 500 needles within the entry budget (4,000,000 entries), the noncontiguous NFA
+  otherwise, where rg builds the contiguous NFA above 500 needles, which is not ported (Q-40); the rolling scan
+  (`.rabinKarp rk none`) above the byte budget (1,048,576 needle bytes). `find` is proved equal to the rolling scan it
+  replaces (`Choice.find_ahoCorasick_eq_rabinKarp`, from `Choice.new_eq_ahoCorasick` and
+  `Choice.fromRabinKarp_eq_rolling`), `prefix` is the packed Rabin-Karp's `matchAt` (`Choice.prefix_ahoCorasick_eq_rabinKarp`),
+  and `isFast` stays false. Teddy stays skipped. `Pre::from_alternation_literals` is still skipped (P18.6i).
+- **Amended in session 253 (P18.6i).** `Pre::from_alternation_literals` and `meta/literal.rs` are ported
+  (`Meta/Strategy.lean`), on the noncontiguous NFA where rg searches the contiguous one. Above the byte budget the
+  pattern is `Core` (P18.6i2, A-39).
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 
@@ -864,6 +876,11 @@ strategy of `meta` that the port does not have.
   `-e foo -e bar`, `-i foo` and `[abc][123]` build under `--regex-size-limit 0` as on rg; their
   rows are out of TESTING.md's known divergences and the cases are in `later-search.sh`. Only
   `Pre::from_alternation_literals` (at least 3,000 plain literals) is left.
+- **Closed in session 253 (P18.6i).** `Pre::from_alternation_literals` is ported: a plain alternation of 3,000
+  literals or more builds no NFA, so it searches under any `--regex-size-limit`, as on rg (`needles.sh`:
+  `--regex-size-limit 0` with 3,000 literals, with 2,999, and with `-w`). No case of this decision is left open.
+  **Amended in session 254 (P18.6i2, A-39).** This holds up to the byte budget of the Aho-Corasick builder (1,048,576 needle bytes): above it the pattern is `Core`
+  again, an NFA is built, and `--regex-size-limit` applies as it did before P18.6i, where rg searches.
 
 ### D-027 Walker, filter, input, configuration and diagnostic flags: what to keep, what differs
 
@@ -2108,6 +2125,39 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     - **The answer to Q-41 is recorded on `main` before the step is cut**, so that the step's worktree has it from its first commit.
     - **PLAN.md is committed as the user left it.** Not one line of it is this session's; sentences of other documents that still describe
       session 242's plan (A-37, PROGRESS.md session 242, PR-27) are history and are not rewritten.
+  - Statuses: PR-27 "proposed". Open questions: Q-19, Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40; numbering continues from Q-42.
+
+### Answers from the user (2026-11-27)
+
+- **A-39 (PLAN.md P18.6i2; the budgets of P18.6h-prep; D-026; during the orchestrated run of P18.6, session 254).** The coordinator verified
+  P18.6i (retained: its gate holds, PROGRESS.md session 253) and reported what no gate could see. P18.6i gives every plain alternation of
+  3,000 literals or more to `Choice.fromRabinKarp`, which above its byte budget (262,144 needle bytes after P18.6h-prep's calibration; the
+  plan had started at 1,048,576) returns the rolling scan, and as the whole search of a pattern that scan is many times slower than the regex
+  engine the pattern had before P18.6i: on `one.txt` with `-c -F -f LIST`, 27,000 words (262,423 needle bytes) took 4.59 s against 0.40 s
+  before P18.6i (medians of 7; rg 0.05 s), while 24,000 words (247,262 bytes, under the budget) went from 0.39 s to 0.21 s. The largest
+  benchmark list, `words10k`, is 117,033 bytes, so every gate passed with the fallback in place. The coordinator asked what should happen above
+  the budget before P18.6j, with four options (raise the budget and keep the engine above it; keep the engine above it only; raise the budget
+  only; keep the plan as written). The user chose "Raise budget + keep engine (Recommended)": "Raise the byte budget to 1 MiB (the plan's
+  starting value) and, in P18.6i only, use Aho-Corasick when the builder returns it and otherwise stay on today's regex engine. No slowdown
+  against main at any size. Costs: one follow-up task with its own gate before j; D-026 closes only within the budget (an over-budget list
+  under --regex-size-limit 0 still exits 2); worst admitted build about 0.49 s and 188 MB for adversarial unshared needles."
+  - **My readings, not the user's words.**
+    - **The follow-up task is P18.6i2**, between P18.6i and P18.6j. Its text in PLAN.md is the coordinator's: the port text and the two new
+      theorem statements were typechecked on P18.6i's tree, and the five differential cases were run by hand on rg, on the tree before P18.6i
+      and on P18.6i's candidate before they were written. P18.6j integrates the tree after it.
+    - **"Stay on today's regex engine"** is read as: above the budget `Pre.fromAlternationLiterals` gives none, and `strategyNew` goes on
+      exactly as it did before P18.6i (`Core`, with whatever prefilter it had). The extraction, the Rabin-Karp searcher and the sum of the
+      needle bytes are computed before that is known; the task measures that cost on a list over the budget (not more than 8% over the tree
+      before P18.6i).
+    - **P18.6h's caller keeps the rolling scan above the budget**: for a prefilter that is what `main` runs today, so nothing is lost there,
+      and the higher budget only moves more sets to Aho-Corasick.
+    - **The gate of P18.6i2 is rule 3 alone.** It corrects P18.6i and rides with it (rule 4: "preparation may pass rule 3 alone and rides
+      with the task that uses it"); what it gains is above every benchmark case, so the task carries a measurement of four lists with its own
+      "done when" line in place of a target.
+    - **1 MiB is the worst case P18.6h-prep measured**, not a new measurement: `weak-1048576` (16,384 needles of 64 bytes that share almost
+      nothing) builds in 0.49 s and peaks at 188 MB. Word lists are far below that (the 100,000 words of the measurement are 895,042 bytes).
+    - **D-026 is closed up to the budget only**, and the divergence above it (rg searches under `--regex-size-limit 0`, the port exits 2, as
+      it did before P18.6i) goes back into TESTING.md "Known divergences".
   - Statuses: PR-27 "proposed". Open questions: Q-19, Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40; numbering continues from Q-42.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)

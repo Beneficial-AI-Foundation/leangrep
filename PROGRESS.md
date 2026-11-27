@@ -157,6 +157,15 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   candidates of the skip scan (a position whose tested byte is in the set costs a call of `checkGroup` and one of `verify` for each needle of the group), not the comparison. Sets of more than
   64 needles now have differential cases (`needles.sh`, 58 cases, with sets of 70, 71 and 130 needles) and still run the rolling scan (PLAN.md P18.4, "The brief's second item is not planned":
   they wait for P18.6).
+  **Session 252 (P18.6h): more than 64 needles are searched by Aho-Corasick** (`Choice.fromRabinKarp`: the DFA up to 500 needles within the entry budget, else the noncontiguous NFA; the rolling scan stays above 256 KiB of needle bytes).
+  Pooled medians of 18, against P18.6h-prep (`ebfbb96e718a08e7`, new `4df0a90664898f78`): `one_words_100` 156.351 to 57.321 ms (-63.34%), `ctl_words_100_w` 172.196 to 72.153 ms (-58.10%); no eligible regression.
+  Below the 30 ms floor: `compile_words_100` 8.676 to 11.172 ms (+2.495 ms: building the automaton of 101 words at start-up). `one_words_1k` 124.635 to 123.625, `one_words_10k` 294.204 to 293.552 (within noise; not explained here, P18.6i takes these shapes), `compile_words_1k` 19.625 to 19.723, `compile_words_10k` 78.617 to 77.710, `one_needles_dense` 53.912 to 53.420, `one_needles_long` 65.476 to 66.104,
+  `one_alternate` 24.723 to 24.972, `one_alternate_casei` 45.669 to 45.849, `tree_alternates` 48.216 to 49.293 ms (at most 64 needles: the skip scan, unchanged code). Peak RSS (`lg-MB` of `scripts/bench.sh`, runs 1, 4 before and 2, 3 after):
+  `compile_words_100` 18.7 and 18.6 to 22.7 and 22.5 MB, `one_words_100` 18.8 and 18.8 to 24.8 and 24.7, `ctl_words_100_w` 24.9 and 24.9 to 26.7 and 26.8.
+  **Session 253 (P18.6i): a plain alternation of 3,000 literals or more is searched by Aho-Corasick alone.** Pooled medians of 18, against P18.6h (`4df0a90664898f78`, new `fef0ea47f19578ba`): `one_words_10k` 290.960 to 190.292 ms (-34.60%),
+  `compile_words_10k` 78.005 to 35.056 ms (-55.06%): the literal trie is no longer on this case's path. Peak RSS (`lg-MB`): `one_words_10k` 106.0 and 106.1 to 39.0 and 38.8 MB, `compile_words_10k` 40.5 and 40.4 to 36.7 and 36.8 MB.
+  Above the byte budget (262,144 needle bytes) the same pattern is the rolling scan alone and is 11 times slower than the tree before (`w27k.txt`, 27,000 words: 0.40 s before, 4.59 s after; rg 0.05 s); see "Session 253".
+  **Session 254 (P18.6i2, A-39): the byte budget is 1 MiB and above it the pattern is `Core`.** `-j1 --no-mmap -c -F -f LIST one.txt`, medians of 7 (rg; the tree before P18.6i; P18.6i; P18.6i2), s: `w27k` (262,423 bytes) 0.061; 0.399; 4.561; 0.217, `all-ids` (397,931) 0.079; 0.484; 9.394; 0.245, `w100k` (895,042) 0.106; 0.744; 18.172; 0.288, `w125k` (1,191,347, over the budget) 0.121; 0.871; 22.695; 0.877 (1.007 of the tree before P18.6i). Peak RSS, MB: 49, 61, 79 and 257 for P18.6i2. `.lake/p18.6/i2/over-budget.md`.
 
 - **No selective literal: solved by the lazy DFA (P12.1, P12.12; P17.5, session 156).** Before P17.5 these
   were PikeVM-bound: `tree_no_literal` 2.86 s, `one_no_literal` 2.71, `tree_unicode_greek` 1.37 (rg 0.03 to
@@ -17526,3 +17535,549 @@ No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `testdata/`, `scripts/
 - Stubs: none. Performance notes: unchanged.
 - Next: P18.6a, in the step's worktree (`git worktree list`), cut from this commit. The run's briefs, its gate scripts and copies of its
   evidence are kept in `/home/semar/.cache/leangrep-baselines/phase18-p18.6-run/`: evidence, not a dependency.
+
+## Session 244: 2026-11-26: P18.6a: the port of the noncontiguous NFA, the DFA and the search, not used; the suite `aho-corasick`
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `f5e11498bdfa6cdf8acd3bae33327beb05b3122c`
+(`main` with the revised plan). Five new modules (`Leangrep/AhoCorasick/Util/Special.lean`, `Nfa/Noncontiguous.lean`, `Dfa.lean`,
+`Automaton.lean`, `Ahocorasick.lean`) and `Tests/AhoCorasick.lean`, each cut out of PLAN.md's blocks by script; `Tests/Main.lean` has the two
+edits. `Leangrep.lean` is not edited: nothing outside the suite imports the five modules.
+
+- Step 2: `lake build Leangrep.AhoCorasick.Ahocorasick` built with no error and no warning of the five modules (the one warning printed is
+  the old `hj` of `Packed/RabinKarp.lean:231`, replayed).
+- Step 3: before `Tests/AhoCorasick.lean` existed, `lake test -- aho-corasick` printed `no test suite matches [aho-corasick]` and exited 1.
+- Step 4: `lake test -- aho-corasick` prints
+  ```
+    aho-corasick/against-findAt: 168592 comparisons, 0 mismatches
+    aho-corasick/semantics: 1510 needle sets, 1013436 checks
+  aho-corasick: 180 passed, 0 failed, 0 skipped
+  ```
+- The four commands, after the last edit of the port: `lake build` "Build completed successfully (454 jobs)"; `lake test` 75 summary lines,
+  732,635 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`
+  twice; `/usr/bin/grep -c "AhoCorasick\.\(Util\|Nfa\|Dfa\|Automaton\|Ahocorasick\)" Leangrep.lean` prints 0. Nothing was timed.
+- Evidence: `.lake/p18.6/a/` (`start.txt`, `step2-build.txt`, `step3-fail.txt`, `step4-suite.txt`, `four-*.txt`, `sha.txt`).
+- Records: PORT_MAP.md (the aho-corasick row, five new rows "done (not used: P18.6h)"), CLAUDE.md "Layout" row, TESTING.md section 1 line,
+  PLAN.md P18.6a `[x]`.
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6b.
+
+## Session 245: 2026-11-26: P18.6b: the specification of a leftmost-first automaton (`Sem`) and the search proved from it
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `0805c7bb380d950ed06da4fe754e08344414b590` (P18.6a).
+New file `LeangrepProofs/AhoCorasick/Automaton.lean`, cut out of PLAN.md's block by script (`diff` of the file with the block prints nothing);
+`LeangrepProofs.lean` has the one import line. Nothing under `Leangrep/` or `Tests/` changed.
+
+- Run first: before the proof file existed, `ls LeangrepProofs/AhoCorasick/Automaton.lean` failed (exit 2) and `lake test -- aho-corasick`
+  printed `168592 comparisons, 0 mismatches`, `1510 needle sets, 1013436 checks`, `aho-corasick: 180 passed, 0 failed, 0 skipped`.
+- `lake build`: "Build completed successfully (455 jobs)", one more than after P18.6a; the only warning is the old `hj` of
+  `Packed/RabinKarp.lean:231`, replayed. The proof file compiled as printed.
+- Proved: `tryFindFwd_spec` and `tryFindFwd_none_spec` (and, for them, `findFwdGo_spec`, `tryFindFwd_matInv`, `matInv_dead`, `matInv_match`,
+  `matInv_notMatch`, `inv_alive`, `no_longer_occurrence`, `live_witness`, `inT_of_occurs`, `InT.shorten`, `Occurs.mono`). Each of the two has its
+  guard directly below it, and Lean prints nothing for it, so each holds as printed:
+  `/-- info: 'Leangrep.AhoCorasick.tryFindFwd_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/` and the same for
+  `tryFindFwd_none_spec`.
+- The four commands, after the last edit: `lake build` 455 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped;
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`
+  twice. Nothing was timed.
+- Evidence: `.lake/p18.6/b/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`).
+- Records: PLAN.md (P18.6b `[x]`; Phase 13 "The library" gains the line for `Automaton.lean`). PORT_MAP.md is not changed: the task lists
+  no change to it (the proofs of the automata are recorded by P18.6g).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6c.
+
+## Session 246: 2026-11-26: P18.6c: the trie: `trie_wf` proved
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `4917c1f34c5912a3d97176166cd8d3963cd38f74` (P18.6b).
+New file `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`; `LeangrepProofs.lean` has the one import line below the line of
+`LeangrepProofs.AhoCorasick.Automaton`. Nothing under `Leangrep/` or `Tests/` changed. The printed text of step 1 (through
+`byteClasses_eq_foldl`, with its proof) was cut out of PLAN.md by script and is in the file character for character from line 2:
+`diff` of file lines 2 to 118 against the block's lines 1 to 117, and of the three lines of the `trie_wf` statement up to `:=`, print
+nothing (`.lake/p18.6/c/diff-head.txt`, `diff-trie_wf.txt`). The helpers follow the printed head and the printed statement of `trie_wf`
+follows them, its `sorry` replaced by two lines. No field was added to
+`TransWF` or `TrieWF`. One line was added above the printed head: `import LeangrepProofs.RegexAutomata.Util.Alphabet` (P18.5b's
+`ByteSet.contains_eq` and `testBit_add`, which point 3 needs).
+
+- Run first: `lake test -- aho-corasick` printed `aho-corasick: 180 passed, 0 failed, 0 skipped` (`semantics`: 1510 needle sets, 1013436 checks)
+  after the module existed with the printed text and the one `sorry` of `trie_wf` (it compiled with that warning) and before any proof was
+  written; the proof was then developed in scratch files outside the repository and assembled into the module at the end.
+- Proved, by the plan's four points (all in the one module; the guard of `trie_wf` prints `[propext, Classical.choice, Quot.sound]`, so it holds as printed):
+  1. *Sorted lists*: `ftsp_eq_lk` (`followTransitionSparse` is the list function `lk`), `lk_mem`, `lk_none`, `lk_cases`, `insTrans_toList`,
+     `insTrans_toList0` (`insertTransition` is the list function `insL`), `insL_srt`, `mem_insL'`, `mem_insL_new`, `mem_insL_of_ne`, `lk_insL`,
+     and for `Array.ofFn (n := 256)`: `fullSp`, `fullSp_srt`, `fullSp_mem`, `fullSp_next`, `lk_fullSp`. Plumbing for `[·]!`:
+     `arr_get!_modify`, `arr_get!_set!`, `arr_get!_push`, `arr_get!_append_replicate`.
+  2. *The trie of the first `n` needles*: the invariant is three structures about an arbitrary `nfa`: `Shape` (the four first states, no dense row,
+     sorted entries, every target FAIL or from 4 on, every failure state the start state, the byteset), `Lbl nfa P` (the labelled states are exactly
+     the strings of `P`: `lab_lt`, `lab_P`, `cmpl`, and `pinj`, a state from 4 on has one parent edge) and `Mat nfa pats n` (the matches of the first
+     `n` needles, ascending). `FInv` bundles them with `patternLens` and `maxPatternLen`. Lemmas: `NFA.Lab.le`, `.eq_start`, `.inv_step`, `.det`,
+     `.transfer`, `.congr`; `Shape.ft_eq`, `.ft_ge4`, `.edge`, `.lab_cases`; `Lbl.inj`, `Lbl.of_iff`, `Lbl.of_fields`, `Lbl.of_ft`; `nfa0`, `trie_eq`, `nfa0_shape`,
+     `nfa0_lbl`, `nfa0_mat`; one allocation: `stepNfa`, `step_ft`, `step_lab_iff`, `step_shape`, `step_lbl`, `step_mat`; the walk of one needle:
+     `walk` (with `NMB`, `WalkPost`: a walk that stops at a match state leaves `¬ Live n`; one that reaches the end leaves `NMB`, from which
+     `live_of_nmb` gives `Live n`), `fold_step` (with `addMatch`: `addMatch_get`, `Shape.of_addMatch`), `buildTrie_inv`.
+  3. *Byte classes*: `cnt` (members below `k`, but 255), `bc_fold` (the fold of `byteClasses_eq_foldl` gives `get b = (cnt b).toUInt8`),
+     `bc_get`, `bc_toNat`, `bc_mono`, `bc_distinct` (a byte whose `setRange` was done is alone in its class), `cls_eq_of_bset`.
+  4. *The last three functions*: `sas_get`, `loop_get`, `stg_get`, `loopMap` with `lk_loopMap`, `S3`, `stg_s3` (the NFA before `densify`: same labels, matches,
+     class equality, every target below the state count); `densify`: `densStep`, `densify_eq`, `foldl_set_hit`, `foldl_set_miss`, `foldl_set_cases`,
+     `DH`, `DI`, `DI.step`, `densify_di` (a row, when a state has one, holds the lookup of each byte of its class); `trieWF_aux`, `trieWF_densify`.
+- The plan's routes held without a change of any printed statement. Things found on the way, for P18.6d to P18.6g: `set`, `by_contra`, `conv_lhs` are Mathlib
+  (not available: use `generalize` and `Classical.byContradiction`); `if_pos` and `if_neg` are deprecated here (the module has `ite_pos'` and `ite_neg'`);
+  a structure field `∀ s, ...nfa.states[s]!.sparse...` needs `s : Nat` written; `NFA.trie pats` unfolds to `densify (stg (buildTrie nfa0 pats))` by `rfl`
+  (`trie_eq'`), and `nfa0.states[j]!` for `j < 4` by `rfl`, so no `NFA.new` ever has to be unfolded; `dense0` (no dense row before `densify`) is what lets the
+  whole build speak of `lk` lists.
+- `lake build`: "Build completed successfully (456 jobs)", one more than after P18.6b; the only warning is the old `hj` of `Packed/RabinKarp.lean:231`.
+- The four commands, after the last edit: `lake build` 456 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped (the 75 lines are
+  identical to P18.6b's); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` twice. Nothing was timed.
+- Evidence: `.lake/p18.6/c/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`,
+  `diff-head.txt`, `diff-trie_wf.txt`; `printed.txt` is the block cut out of PLAN.md and `DONE` the marker of the background run: neither is evidence).
+- Records: PLAN.md (P18.6c `[x]`; Phase 13 "The library" gains the line for `Nfa/Noncontiguous.lean`). PORT_MAP.md is not changed (as in P18.6b).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6d.
+
+## Session 247: 2026-11-26: P18.6d: `nextState` follows the failure transitions to the right state: `nextState_spec_of` proved
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `abe601de8abdc2c6ba291beaad8d3efebe0b197e` (P18.6c).
+Only `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean` changed (plus PLAN.md's `[x]` and this entry). Nothing under `Leangrep/` or `Tests/` changed, and no
+field was added to `TransWF`, `TrieWF` or `FailWF`. The printed text of step 1 was cut out of PLAN.md by script (`.lake/p18.6/d/printed.txt`); `FailSpec` and `NextSpec`
+(printed lines 1 to 16), the statement of `nextState_spec_of` up to `:= by`, and `FailWF` with `nextState_spec` (its proof included) each occur in the file exactly once,
+character for character (`.lake/p18.6/d/diff-printed.txt`). They sit below the guard of `trie_wf`, above `end Leangrep.AhoCorasick.Nfa.Noncontiguous`. `nextState_spec`
+compiled as printed on top of the proof (the `hne` threading held).
+
+- Run first: `lake test -- aho-corasick` printed `aho-corasick: 180 passed, 0 failed, 0 skipped` (`semantics`: 1510 needle sets, 1013436 checks) before the module was edited
+  (`.lake/p18.6/d/runfirst.txt`).
+- Proved: `nextState_spec_of`, with the guard `[propext, Classical.choice, Quot.sound]`; `nextState_spec` has the same guard (added; the plan asks for it only on
+  `nextState_spec_of`). Helpers, in the module below `NextSpec` and above `nextState_spec_of`: `go_follow`, `go_fail` (one step of `nextStateGo`, by
+  `rw [NFA.nextStateGo.eq_def]; simp [h]`: plain `rw [NFA.nextStateGo]` fails here, the equation theorems do not apply to this match), `go_dead`, `exists_least` (the least `k` in
+  `[lo, m]` with `P k`, or `m`), `NoOccBefore.mono_k`, `.mono_lo`, `.empty`, `not_inT_of_not_edge` (a state whose transition on `b` is not a trie edge has no label that goes on with
+  `b`: `tw.complete`, `Lab.inv_step`, `Lab.det`), and `nextStateGo_spec` (`NextSpec` for `nextStateGo` with fuel `f`).
+- The route differs from the plan's "induction on `n`" in one point, not in the statement: the induction is on the fuel `f` of `nextStateGo`, with `hi - lo < f` in the hypotheses
+  (`n` and `hfail` stay fixed, as `hn : hi - lo ≤ n` carries to the shorter label `buf[k0:hi]`); fuel `0` is vacuous. `nextState_spec_of` then takes `f = maxPatternLen + 1`
+  (`tw.inT`, `tw.maxLen`). Cases: a transition on the byte: a trie edge (`step_edge`, or `start_edge` at the start state) gives `k = lo`; at the start state looping to itself, `k = hi + 1`
+  (`hne` rules out a needle occurring in the empty prefix; `not_inT_of_not_edge` says the byte starts no needle); no transition: `start_loop` rules out the start state, `hfail`
+  gives `k0`, and then either the fail state (`k = k1` of the induction hypothesis at `k0`, fuel `f - 1`) or `DEAD` (`go_dead`; `k` is the least start by `exists_least`, and `k0 ≤ k`).
+- `lake build`: "Build completed successfully (456 jobs)", no new module; the only warning is the old `hj` of `Packed/RabinKarp.lean:231`.
+- The four commands, after the last edit: `lake build` 456 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` twice. Nothing was timed.
+- Evidence: `.lake/p18.6/d/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`, `diff-printed.txt`; `printed.txt`, `run4.sh` and `DONE`
+  are the block cut out of PLAN.md, the script of the four commands and its marker: not evidence).
+- Records: PLAN.md (P18.6d `[x]`). PORT_MAP.md is not changed (as in P18.6b and P18.6c).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6e.
+
+## Session 248: 2026-11-26: P18.6e: the failure transitions and the matches: `unshuffled_wf` proved
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `72df03546a7092e9232b4684cdde1eefc1646b90` (P18.6d).
+Only `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean` changed (plus PLAN.md's `[x]` and this entry). Nothing under `Leangrep/` or `Tests/` changed. The printed text of
+step 1 (the docstring and the statement of `unshuffled_wf` up to `:= by`) was cut out of PLAN.md by script (`.lake/p18.6/e/printed.txt`) and occurs in the file exactly once, character for
+character, below the guard of `nextState_spec` and above `end Leangrep.AhoCorasick.Nfa.Noncontiguous`; its proof is two lines (`unfold NFA.unshuffled`, then `unshuffled_wf_of` at `NFA.trie pats`),
+so `NFA.trie pats` is never unfolded.
+
+- Run first: `lake test -- aho-corasick` printed `aho-corasick: 180 passed, 0 failed, 0 skipped` (`semantics`: 1510 needle sets, 1013436 checks) before the module was edited
+  (`.lake/p18.6/e/runfirst.txt`).
+- Proved: `unshuffled_wf`, with the guard `[propext, Classical.choice, Quot.sound]`. Not split (rule 7 was not needed).
+- Fields added (the plan allows a field after the last printed one, proved where the structure is established; no printed field, statement or declaration changed):
+  `TrieWF.sparse_edge` (a labelled state of at least one byte has no `sparse` entry whose target is `FAIL`: the failure fill visits every entry, so an entry to the fail state
+  would have written state 1), and for it `Shape.nxt_ne` and `S3.nxt_ne` (the same for every state from ID 4 on), proved in `nfa0_shape`, `step_shape`, `Shape.of_fields`,
+  `Shape.of_addMatch`, `stg_s3` and `trieWF_aux` (a bullet each). `TransWF` is unchanged, so P18.6f does not have to re-prove anything through the shuffle for it.
+- Route, as the plan's, with these choices (all helper lemmas in the module, below `nextState_spec`):
+  1. *Strings and needles* (no automaton): `inT_empty`, `OwnP` (a needle is the label), `FW` (the condition of `FailWF.matches`), `exists_K` (the least start after `lo` of a string of
+     the trie that ends at `hi`), `no_end_before`, `noOcc_of_inner`, `fw_lift`, `fw_none`, `fw_of_own`.
+  2. *The failure state of a child*: `fill_spec`: for the parent `p` of the label `buf[lo:hi]` and a child that has no own match, `nextState false (fail p) buf[hi]` is as `FailSpec` says for the
+     child, with `k` taken by `exists_K` (not from `NextSpec`, which says nothing of `InT` in its dead case) and `k = k1` in the live case.
+  3. *Frame*: `Frame N0 N` (same sparse rows, dense rows and array, byte classes, special, pattern lengths and maxPatternLen), `Frame.ft`, `.lab`, `.edge`, `TransWF.of_frame` (the printed fields
+     carry over given `fail_lt` and `dead_matches`), `setFail_get`, `copyMatches_get`, `fillChild_get_own`, `fillChild_get_other`, `fillChild_get_ne`, `fillChild_own`, `fillChild_other`,
+     `fillChild_fields`, `Frame.fillChild`, `Frame.setFail`, `setFail_matches`.
+  4. *The invariant* `FI pats N0 d W N`: `N` is the trie `N0` with the failure transition and matches of the states of at most `d` bytes, and of those in `W` (of `d+1` bytes), computed
+     (`FailSpec` and `MatSpec`, the `FailWF.matches` condition); every other state as in `N0`; matches sorted; `fail_lt`; `W` holds no dead or start state. Lemmas: `FI.congrW`, `FI.congr_d`,
+     `FI.congr_len`, `FI.advance`, `FI.transWF`, `FI.dead_matches`, `FI.matSpec_le` (also at the start state: no needle is empty), `fi_extend`, `ok_own`, `ok_root`, `own_exists`, `no_own`.
+  5. *One child*: `fi_step` (the child of a state of the level: its own matches and failure to the dead state, or `fill_spec` and the matches of the failure state, `fw_lift` and `fw_none`) and
+     `fi_step_root` (a child of the start state: dead if it has own matches, else the start state, as `allocState` left it).
+  6. *A child has one parent and a label*: `mkBuf` (a buffer with a given byte after a given prefix: `mkBuf_lt`, `mkBuf_eq`), `child_label`, `parent_label` (every label of the child is the parent's and
+     the byte of the edge: from `tw.inj` and `Lab.transfer`; this is P18.6c's `Lbl.pinj`, which neither `TransWF` nor `TrieWF` exposes), `edge_unique`, `entry_edge_pos`, `entry_edge_root`, `nodup_next`, `kids`, `kids_nodup`, `kids_pl`, `pl_mem_kids`,
+     `kids_disjoint`, `flat_nodup`, `level_char` (the targets of the level, in order, are exactly the states of `d+1` bytes, each once), `rootKids`, `rootKids_nodup`, `rootKids_char`.
+  7. *The loops as folds over lists*: `rootStep`, `childStep`, `parentStep`, `fillFailureTransitions_eq`, `fillLevels_zero`, `fillLevels_succ` (`Array.foldl` to `List.foldl` by
+     `simp only [← Array.foldl_toList]`, then `rfl`: the fuel of the original is the folded NFA's own `maxPatternLen`); `inner_fold`, `outer_fold`, `root_fold` (the invariant carries the list the
+     `next` array holds, so "each child is written once" is `Nodup` of that list); `lab_len_le`, `NFA.Lab.prefix` (for the empty-level exit), `fillLevels_spec` (induction on the fuel with
+     `d + fuel ≥ maxPatternLen`; the level array is `PL d`, each once), `fill_fi`, `unshuffled_wf_of` (`closeStartStateLoopForLeftmost` is the identity: the start state has no match).
+- Things found: `rw [← Array.foldl_toList]` fails under a binder or a `have`: use `simp only`; a structure instance's fields must be at one column (`«matches»` on a new line at a smaller column than
+  `fail` is a parse error); `have h : T where ...` is not accepted inside a tactic block (use an anonymous constructor); `omega` cannot find an implicit bound that only a later argument fixes
+  (pass `(K := ...)`).
+- `lake build`: "Build completed successfully (456 jobs)", no new module; the only warning is the old `hj` of `Packed/RabinKarp.lean:231`; none from the new lemmas.
+- The four commands, after the last edit: `lake build` 456 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` twice. Nothing was timed.
+- Evidence: `.lake/p18.6/e/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`; `printed.txt`, `printed-stmt.txt`, `run4.sh` and `DONE` are the block
+  cut out of PLAN.md, the script of the four commands and its marker: not evidence).
+- Changed P18.6c text: `nfa0_shape`, `step_shape`, `Shape.of_fields`, `Shape.of_addMatch` and `stg_s3`/`trieWF_aux` each gained the clause or bullet for the new fields; `TrieWF` has a fifth
+  field `sparse_edge` after `fail_start`, so a diff of P18.6c's printed head against the file shows those four lines. No statement changed. No name added here is declared or used by the printed text
+  of P18.6f or P18.6g (`.lake/p18.6/e/collide.txt`).
+- Records: PLAN.md (P18.6e `[x]`). PORT_MAP.md is not changed (as in P18.6b to P18.6d).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6f (`new_failWF`, `new_isMatch`, `new_sem`).
+
+## Session 249: 2026-11-26: P18.6f: the shuffle: `new_failWF` and `new_isMatch` proved, `new_sem` from them
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `9f09ee996eb711e668a475e53b18a826d91851aa` (P18.6e).
+Only `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean` changed (plus PLAN.md's `[x]` and this entry). Nothing under `Leangrep/` or `Tests/` changed. The printed block of step 1 was cut
+out of PLAN.md by script (`.lake/p18.6/f/printed.txt`, 122 lines) and compiled first with its two `sorry`s: the only error was the guard of `new_sem` printing `sorryAx`, so `lab_ne_dead`,
+`first_match`, `sem_of_failWF`, `new_maxSpecialId` and `new_sem` held as printed (the `hne` threading too). In the file the block follows `unshuffled_wf` and its guard and ends the file with its own
+`end` line (one `end` line in the file): the statements of `new_failWF` and `new_isMatch` up to `:=` and everything from `lab_ne_dead` to the end are character for character the printed text
+(`diff-printed.txt`); my helpers are above `new_failWF`, the guards of the two theorems directly below each.
+
+- Run first: `lake test -- aho-corasick` printed `aho-corasick: 180 passed, 0 failed, 0 skipped` (`semantics`: 1510 needle sets, 1013436 checks) before the module was edited (`.lake/p18.6/f/runfirst.txt`).
+- Proved: `new_failWF` and `new_isMatch`, each with the guard `[propext, Classical.choice, Quot.sound]`; `new_sem`'s printed guard holds as printed (three axioms, no `sorryAx`). Not split.
+- No field was added to `TransWF`, `TrieWF` or `FailWF`, and no printed declaration or earlier proof changed (a diff of the module against P18.6e's shows additions only, and five lines in the header docstring).
+  Why: `FailWF` is what `NFA.new` must also have, and there the start IDs are no longer 2 and 3; so the facts the shuffle needs of its *input* are a separate predicate.
+- The route follows the plan's lemma (a bijection `π` of the IDs, `π 0 = 0`, `π 1 = 1`) and works for an arbitrary `NFA`, instantiated at `NFA.unshuffled pats` only in the last lines (`new_ren`).
+  1. *The swaps*: `arr_get!_swap`; `PI n M σ` (a permutation of `[0,n)` and its inverse) and `PI.swap`; `gsw`, `ite_gsw`; `RI N R C σ` (the remapper and the NFA are `N` with states swapped:
+     `C.states[i]! = N.states[R.map[i]!]!`, the other fields unchanged) and `RI.swap`, `RI.swap'`. `shStep` (one step of the first loop), `sw2` (the two last swaps) and `shTail` are `shuffle` cut
+     in three, with `shuffle_eq` by `rfl`. `Q N k R C a`: the first loop after `k` states (positions below 4 and from `k` on untouched; `[4,a)` hold match states, `[a,k)` none): `Q.zero`, `Q.skip`,
+     `Q.swap`, `Q.fold`. `tail_swaps`: after the two swaps `map[0]=0`, `map[1]=1`, `map[a-2]=2`, `map[a-1]=3`, and a state at `i ≥ 2` has matches exactly when `i < a-2` (the arithmetic is `ga`).
+  2. *The rewrite of every ID*: `renSt`, `remStep`, `remap_eq` and `remapper_remap_eq` (both by `rfl`); `inv_fold`, `inv_spec` (the inverse array `Remapper.remap` builds is `σ` below `n`); `row_fold`
+     (a dense row rewritten in place, with `f 0 = 0` so that no bound is needed); `RF`, `RF.step`, `RF.fold` (the states, and per cell of the dense array: renamed when some state's row covers it).
+  3. *What the shuffle needs of its input*: `Lay N`: the start IDs are 2 and 3, `4 ≤ n`, the anchored start state has no match, `byteClasses` is monotone, and the dense rows of two states do not overlap
+     (otherwise `NFA.remap` would rewrite a cell twice). The unanchored start state has no match from `FailWF` and `hne` (`uid_nomatch`: its label is empty). `Ren N S π τ`: `S` is `N` with state `s`
+     moved to `π s`, every ID renamed, with the dense cells (`drow`, `dany`), the start ID, and `a` with `maxMatchId = a - 3`; `shuffle_ren_aux`, `shuffle_ren`.
+  4. *Transport*: `Ren.ft` (`followTransition` of the result at `i` is `π` of the input's at `τ i`: the `lk` of a renamed list is `π` of the `lk`, `lk_map` and `ftsp_map`, which needs `π 1 = 1`; a dense
+     row by `drow` and `mono`), `Ren.edge_fwd`, `Ren.lab_fwd`, `Ren.lab_bwd` (a label of the result is `π` of a label of the input), `Ren.default` and `Ren.ft_default` (every `∀ s : Nat` field needs
+     `s ≥ n`: the default state), `ft_lt`, `transWF_of_ren`, `failWF_of_ren`, `ren_isMatch`. `new_ren`, `new_failWF` and `new_isMatch` then take three lines each.
+  5. *`Lay (NFA.unshuffled pats)`* (`lay_unshuffled`): `DJ` (rows do not overlap), `DJ.step`, `DJ.fold`, `dj_densify` (a new row starts at the old size of `dense`, where `DI.row` says the others end),
+     `lay_aux` and `lay_trie` (`Lay` of the trie, and that a label of at least one byte is on a state from 4 on, from `Shape.lab_cases`), `lay_fill` (`Frame` carries all but the anchored start state's
+     matches; `FI.rest 3` gives them, as no label of a byte is on state 3), `fill_close` (`closeStartStateLoopForLeftmost` is the identity, as in `unshuffled_wf_of`).
+- Things found: `split_ifs` is Mathlib: `repeat' split` and then `all_goals first | omega | (simp_all; done) | (simp_all; omega)` closes a goal of nested `if`s over `Nat` (omega alone fails on `¬True`
+  hypotheses); `rw [dif_pos]` and `dite_cond_eq_true` are deprecated (use `simp [h]`); `∀ x, ... S.dense[x]!` needs `x : Nat` written; a record update that changes `special` is not defeq to the original
+  record, so `Ren` of `NFA.new` is built field by field (`ren_new`); the whole module builds in 10 seconds (`lake build LeangrepProofs.AhoCorasick.Nfa.Noncontiguous`) and a scratch file that imports it
+  compiles the new lemmas in 2 seconds.
+- `lake build`: "Build completed successfully (456 jobs)", no new module; the only warning is the old `hj` of `Packed/RabinKarp.lean:231`; none from the new lemmas.
+- The four commands, after the last edit: `lake build` 456 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` twice. Nothing was timed.
+- Evidence: `.lake/p18.6/f/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`, `diff-printed.txt`; `printed.txt`, `printed-tail.txt`, `file-tail.txt`,
+  `f-*.txt`, `p-*.txt`, `run4.sh` and `DONE` are the block cut out of PLAN.md, the pieces `diff-printed.txt` compares, the script of the four commands and its marker: not evidence).
+- Records: PLAN.md (P18.6f `[x]`). PORT_MAP.md is not changed (as in P18.6b to P18.6e).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6g (`DFA.fromNoncontiguous_sem`, `find_spec`, `find_eq_findAt`). It reads `new_sem` and `Sem`; `Lay` and `Ren` are not part of its statements.
+
+## Session 250: 2026-11-26: P18.6g: the DFA: `DFA.fromNoncontiguous_sem` proved, and the three theorems of the searcher (`find_spec`, `find_none_spec`, `find_eq_findAt`)
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `d437675ad43dfe9f3da07302c69307741a37f0c7` (P18.6f). Two new files, `LeangrepProofs/AhoCorasick/Dfa.lean` and
+`LeangrepProofs/AhoCorasick/Ahocorasick.lean`, and two import lines in `LeangrepProofs.lean` (`Ahocorasick` above the line of `Automaton`, `Dfa` below it). Nothing under `Leangrep/` or `Tests/` changed, and
+`LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean` is not edited (its lemmas are used as they are; no field was added to `TransWF`, `TrieWF` or `FailWF`). Both printed blocks were cut out of PLAN.md by script
+(`.lake/p18.6/g/printed-dfa.txt`, `printed-ac.txt`): `Ahocorasick.lean` is the block byte for byte, and in `Dfa.lean` the printed head (file lines 1 to 21, through `DFA.Lab`) and the statement of
+`DFA.fromNoncontiguous_sem` up to `:=` are character for character (`diff-printed.txt`); the helpers sit between `DFA.Lab` and the theorem, the theorem's guard directly below it.
+
+- Run first: `lake test -- aho-corasick` printed `aho-corasick: 180 passed, 0 failed, 0 skipped` (`semantics`: 1510 needle sets, 1013436 checks; `against-findAt`: 168592 comparisons, 0 mismatches)
+  before either module existed (`.lake/p18.6/g/runfirst.txt`).
+- Proved: `DFA.fromNoncontiguous_sem`, with the guard `[propext, Classical.choice, Quot.sound]`; the three theorems of step 2 (`AhoCorasick.find_spec`, `find_none_spec`, `find_eq_findAt`) compiled as printed on top of
+  it, each guard printing the three axioms and no `sorryAx`. Not split. The theorem is `dfa_sem` (a lemma for an arbitrary `nnfa` with `FailWF`, `Sem`, the byte-class bound and the match-range fact of `new_isMatch`),
+  instantiated at `NFA.new pats` in the last four lines (`new_ren` gives `byteClasses` of the shuffled NFA, `lay_unshuffled` the bound); `NFA.new pats` is never unfolded.
+- Helpers, by the plan's five points (all in `Dfa.lean`):
+  1. *`sparseIter`*: `SpPos` (`i` is the number of entries with a byte below `b`), `sp_sorted`, `sp_zero`, `sp_step` (the hit test and `next` are `lk`, and the position advances), `sparseIter_row` (for a function
+     that writes `W byte next` at `base + class`: the array keeps its size, every cell is unchanged or holds `W` of a byte of its class, and, when `W` is constant on a class, each cell of a class's first byte holds it).
+  2. *One entry*: `dfa_go_fuel` (`nextStateGo` does not depend on the fuel once it exceeds the label's length: induction on the fuel with `FailSpec`; the plan's "lemma inside `nextState_spec_of`" is a statement at
+     one fuel, so this is a new lemma), `dfa_row_value` (what the builder writes before the stride is `nextState false s b`, for a labelled `s`).
+  3. *Every byte*: `dfa_go_cls` (`class_eq` along the failure chain), `dfa_first_of_class`. The route differs from the plan in one point: no monotonicity of `classes.get` is used (the port's `Lab` facts do not expose
+     it for `NFA.new`). `sparseIter` calls its function when the class differs from the previous byte's, which for a non-monotone map could happen twice for one class; the two values are equal by `dfa_go_cls`,
+     and a class's least byte is always a call (`dfa_first_of_class`).
+  4. *Rows do not overlap*: `dfa_st_pos`, `dfa_alphabetLen_le` (`Nat.lt_log2_self` at `n - 1`), `dfa_mul_shiftRight`; `dfaStep`, `dfaFold` (the port's lambda and its fold over `List.range m`, cut out; `dfaFold_unfold`
+     says `DFA.fromNoncontiguous` is the record of `dfaFold` at `stateLen`, by `rfl`), `dfaFold_succ`, `dfaFold_inv` (the invariant of the fold: sizes; for each labelled state below `m` and every byte the cell
+     `s0 * st + class` holds `nextState false s0 b * st`; each state below `m` that is a match state and has `2 ≤ s0`, `s0 - 2 < numMatchStates` has its matches at slot `s0 - 2`), `dfa_nextState`.
+  5. *`Sem`*: `dfa_mul_le`, `dfa_mul_eq_zero`, `dfa_isDead`, `dfa_isSpecial`, `dfa_isMatch` (the DFA's range tests at `s0 * st` are the NFA's at `s0`), `dfa_matchPattern`, `dfa_sem`.
+- Things found: `a * 1 <<< k >>> k` parses as `a * ((1 <<< k) >>> k)` (shifts bind tighter than `*`): write the parentheses; inside `theorem DFA.fromNoncontiguous_sem` the namespace `DFA` is open, so a bare `alphabetLen` is
+  `DFA.alphabetLen` (write `Nfa.Noncontiguous.alphabetLen`); `omega` drops a hypothesis with the product `x * (1 <<< k)` (`generalize` the stride to a variable first); `Array.set!` of a state with matches at index
+  `m - 2` for `m < 2` would collide with state 2's slot, which is harmless because state 2 writes later in the fold (the proof needs only that state `s0` is the last writer of slot `s0 - 2`); the unlabelled states
+  (the dead, the fail state and any state a label does not reach) need no fact, because their rows are disjoint and the rows of labelled states are all `dfaFold_inv` speaks of.
+- `lake build`: "Build completed successfully (458 jobs)", two more than after P18.6f; the only warning is the old `hj` of `Packed/RabinKarp.lean:231`; none from the new lemmas.
+- The four commands, after the last edit: `lake build` 458 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`;
+  `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` twice. Nothing was timed.
+- Evidence: `.lake/p18.6/g/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`, `diff-printed.txt`; `printed-dfa.txt`, `printed-ac.txt`, `p-*.txt`, `f-stmt.txt`,
+  `run4.sh` and `DONE` are the blocks cut out of PLAN.md, the pieces `diff-printed.txt` compares, the script of the four commands and its marker: not evidence).
+- Records: PLAN.md (P18.6g `[x]`; Phase 13 "The library" gains the two lines). PORT_MAP.md is not changed (as in P18.6b to P18.6f).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6h-prep.
+
+## Session 251: 2026-11-26: P18.6h-prep: `Choice.ahoCorasick` and the checked builder `Choice.fromRabinKarp`, proved to search and answer prefixes as the packed Rabin-Karp does; the budgets calibrated; the gate against P18.6g holds
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `d3404714525201ff8f2e8870285f3bf4400e49f2` (P18.6g). Candidate commit
+`41132e13c52850b5b53fb88e5a3b5a2ec5c5e563` ("P18.6h-prep candidate"): `Leangrep/RegexAutomata/Util/Prefilter.lean`, `Leangrep.lean` (imports the five Aho-Corasick modules),
+`Tests/AutomataPrefilter.lean`, `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`. This entry and PLAN.md are the second commit (no file under `Leangrep/`, `LeangrepProofs/` or `Tests/`).
+Nothing in production calls `fromRabinKarp` or builds `.ahoCorasick`: `Choice.new`, `rabinKarpNew` and every strategy are as before; P18.6h and P18.6i are the callers.
+
+- The port: `Choice.ahoCorasick (ac : AhoCorasick.AhoCorasick) (rk : Packed.RabinKarp)` (last constructor); its `find` is the automaton's `find` on `span.start` and `min span.end haystack.size`, as a span;
+  its `prefix` shares the arm of `.rabinKarp` (`rk.matchAt` on the same clipped range); `isFast` is false. `Choice.fromRabinKarp rk (maxNeedleBytes) (maxDfaEntries)` is the printed definition (sum of needle bytes in
+  `Nat` first; the NFA built once; `nfa.states.size * (1 <<< stride2 nfa.byteClasses)` computed before `DFA.fromNoncontiguous`; the DFA only for at most 500 needles) with the defaults changed by the calibration
+  to `262144` and `4000000` (below). The module header and the `ponytail:` comment are brought up to date.
+- The check, written and passing before any proof was edited: `injectedLimits` in `Tests/AutomataPrefilter.lean` (called above `verifyChecks`; `/usr/bin/grep -c` of both P18.6i anchors prints 1 each; `choiceName` and
+  `choiceKind` give `"ahocorasick"`). Summary line: `injected-limits: 54 limit settings, 113012 comparisons (14162 finds and 8384 prefixes hit), 0 mismatches`; `automata-prefilter: 82405 passed, 0 failed, 0 skipped`
+  (was 82346: 54 backend assertions, 3 default-argument assertions, `mismatches` and `covers`). Each setting asserts the backend (`rolling` = `.rabinKarp rk none`, `dfa`, `nfa`, and that the `rk` inside holds the
+  needles) and compares `find` and `prefix` with `rk.findAt` and `rk.matchAt` on every start and end of 9 haystacks per set (a sample on a long one: starts and ends past the end, empty and backwards spans).
+  Settings: the needle-byte limit 17 and 40 with sets of `limit - 1`, `limit` and `limit + 1` bytes on three families (prefix before and after the longer needle; duplicates), "mix" at 40, the 256 byte values at 256;
+  the entry limit at `entries - 1`, `entries`, `entries + 1` for seven sets (the needle set held fixed and the limit moved: the same three comparisons as moving the set) including 70 and 500 needles; 500 against
+  501 needles (also with duplicates, and 501 needles against the byte limit 1001, 1002, 1003); the byte limit tried before the entry limit; the default arguments. The existing checks are unchanged: `Choice.new`
+  still chooses `rabinkarp` for 65 or more needles (the 65-to-70-needle `rabinKarp-noskip` contracts pass as before).
+- Proved (`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`; every statement of the plan's contract has `RabinKarp.new needles = some rk` as its only hypothesis, both limits bound, every haystack and span; the checkpoint
+  with the coordinator fixed the statements: `.lake/p18.6/prep/stmts.lean.txt`): `Choice.fromRabinKarp_cases` (the result is `.rabinKarp rk none`, or `.ahoCorasick (AhoCorasick.new .noncontiguousNFA rk.patterns) rk`, or
+  `.ahoCorasick (AhoCorasick.new .dfa rk.patterns) rk`; no hypothesis), `Choice.fromRabinKarp_rolling_or_ac` (its `∃ ac` form, for P18.6h), `Choice.fromRabinKarp_find` (`find` is `rk.findAt` on the clipped range, mapped
+  to a span; from the cases, `AhoCorasick.find_eq_findAt` at each kind, and `new_wf`'s `patterns_eq`), `Choice.fromRabinKarp_prefix` (`prefix` is `rk.matchAt`; **no** `needles` or `hrk`, by the coordinator's change),
+  `Choice.fromRabinKarp_eq_rolling` (both against `.rabinKarp rk none`). Each has `#guard_msgs in #print axioms` directly below, printing `[propext, Classical.choice, Quot.sound]`. The scaffolding
+  `private theorem Choice.new_ne_ahoCorasick` (`Choice.new kind needles ≠ some (.ahoCorasick ac rk)`, with `private` helpers `*New_ne_ac`) has no guard by design (the coordinator's change): it holds only until P18.6h
+  switches `Choice.new`, which replaces it by the construction lemma. Existing theorems whose proofs were touched: `Choice.find_exact` (a new arm `| ahoCorasick ac rk => exact absurd hc (Choice.new_ne_ahoCorasick ..)`);
+  `Choice.find_sound_skip` and every other theorem are as they were, statements and guards character for character (the `*New_ne_*` helpers did not need new cases).
+- Things found: `rw [h]` closes a goal that is `rfl` at reducible transparency, so a bullet after it is "No goals"; the `Or.inl`-nested `Option.or_eq_some_iff` expansion of `Choice.new`'s `<|>` chain is right-nested
+  (`h | ⟨_, h | ⟨_, ...⟩⟩`); a `#guard_msgs` docstring for the long name wraps the axiom list over lines with one space of indent.
+- The four commands, after the last edit of any of the four files: `lake build` "Build completed successfully (458 jobs)" (the same as P18.6g: no new module; the library root imports modules already built for
+  `LeangrepProofs`); `lake test` 75 summary lines, 732,694 passed, 0 failed, 25,968 skipped (P18.6g's 732,635 + 59; `diff` of the 75 summary lines with P18.6g's `.lake/p18.6/g/four-test.txt` shows only
+  `automata-prefilter: 82346` becoming `82405`); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`; `lint: ok`. (The first run of the four commands was stopped at the build, before any
+  check, to tidy a docstring, and run again whole; the figures are the second run's.)
+- Binary: `sha256sum` of `.lake/build/bin/leangrep` and of `.lake/p18.6/cand-prep`: `ebfbb96e718a08e7431412adba5894bb2c7de9c319fd51f54e5678bb4e71f2b8` (`before-prep` and `base`: `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`).
+  Sizes: `before-prep` 10,868,768 bytes, `cand-prep` 10,887,328 bytes (+18,560: the five modules are linked).
+
+### Calibration of the two budgets (`.lake/p18.6/prep/calibration.md`, raw rows `calib/raw-final.txt` and `calib/raw-run1.txt`, program `calib/calib.lean`, fixtures `calib/gen-fixtures.py`)
+
+The DFA's table is `trans : Array Nat` and the NFA's `dense : Array Nat`, its states `Array State` of heap objects.
+Lean stores an `Array Nat` as an array of pointer-sized slots (a small `Nat` is a tagged scalar in the slot): **8 bytes
+an entry**. Measured: `Array.replicate n 0` for n = 20,000,000 and 40,000,000 peaks at 166,496 and 322,092 KB, a slope of
+7.97 bytes a slot (`calib/width-evidence.txt`). In the DFA rows the slope of peak RSS against entries (wide-500-L16 to
+wide-500-L64: 55,420 KB over 6,144,000 entries) is 9.2 bytes an entry: the 8-byte slot plus the NFA that is still alive
+while the DFA is built. A noncontiguous NFA costs per state, not per entry: weak-1048576 holds 1,010,455 states in
+168 MB (about 166 bytes a state: a `State` object of five fields, its sparse array and `Transition` objects, its matches).
+
+| fixture | mode | backend | needles | needle bytes | states | stride | entries | construct ms (median) | rk+read ms | elapsed s (median) | peak RSS KB (median) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| all256-4x64 | rolling | rolling | 4 | 256 | 0 | 0 | 0 | 0.00 | 0.01 | 0.00 | 15576 |
+| all256-4x64 | cost | dfa | 4 | 256 | 260 | 256 | 66560 | 0.89 | 0.01 | 0.00 | 17772 |
+| all256-4x64 | default | dfa | 4 | 256 | 260 | 256 | 66560 | 0.95 | 0.01 | 0.00 | 17688 |
+| deep-chain-1400 | rolling | rolling | 1400 | 980700 | 0 | 0 | 0 | 0.00 | 0.02 | 0.04 | 19688 |
+| deep-chain-1400 | cost | nfa | 1400 | 980700 | 5 | 4 | 20 | 0.18 | 0.03 | 0.04 | 19676 |
+| deep-chain-1400 | default | rolling | 1400 | 980700 | 0 | 0 | 0 | 0.00 | 0.02 | 0.04 | 19768 |
+| deep-chain-1500 | rolling | rolling | 1500 | 1125750 | 0 | 0 | 0 | 0.00 | 0.03 | 0.05 | 19732 |
+| deep-chain-1500 | cost | nfa | 1500 | 1125750 | 5 | 4 | 20 | 0.17 | 0.03 | 0.05 | 19688 |
+| deep-chain-1500 | default | rolling | 1500 | 1125750 | 0 | 0 | 0 | 0.00 | 0.03 | 0.04 | 19596 |
+| deep-shared-500 | rolling | rolling | 500 | 104000 | 0 | 0 | 0 | 0.00 | 0.15 | 0.00 | 19800 |
+| deep-shared-500 | cost | dfa | 500 | 104000 | 3392 | 32 | 108544 | 3.63 | 0.16 | 0.01 | 19764 |
+| deep-shared-500 | default | dfa | 500 | 104000 | 3392 | 32 | 108544 | 3.70 | 0.15 | 0.01 | 19964 |
+| two500 | rolling | rolling | 500 | 1000 | 0 | 0 | 0 | 0.00 | 0.10 | 0.00 | 15596 |
+| two500 | cost | dfa | 500 | 1000 | 526 | 32 | 16832 | 1.11 | 0.10 | 0.00 | 21696 |
+| two500 | default | dfa | 500 | 1000 | 526 | 32 | 16832 | 1.18 | 0.10 | 0.00 | 21764 |
+| two501 | rolling | rolling | 501 | 1002 | 0 | 0 | 0 | 0.00 | 0.10 | 0.00 | 15740 |
+| two501 | cost | nfa | 501 | 1002 | 527 | 32 | 16864 | 0.68 | 0.10 | 0.00 | 19648 |
+| two501 | default | nfa | 501 | 1002 | 527 | 32 | 16864 | 0.68 | 0.10 | 0.00 | 19804 |
+| weak-1048576 | rolling | rolling | 16384 | 1048576 | 0 | 0 | 0 | 0.00 | 1.55 | 0.05 | 19816 |
+| weak-1048576 | cost | nfa | 16384 | 1048576 | 1010455 | 32 | 32334560 | 491.74 | 1.56 | 0.61 | 187732 |
+| weak-1048576 | default | rolling | 16384 | 1048576 | 0 | 0 | 0 | 0.03 | 1.60 | 0.05 | 19812 |
+| weak-1048577 | rolling | rolling | 16384 | 1048577 | 0 | 0 | 0 | 0.00 | 1.57 | 0.05 | 19724 |
+| weak-1048577 | cost | nfa | 16384 | 1048577 | 1010525 | 32 | 32336800 | 493.95 | 1.57 | 0.62 | 187676 |
+| weak-1048577 | default | rolling | 16384 | 1048577 | 0 | 0 | 0 | 0.03 | 1.55 | 0.05 | 19648 |
+| weak-262144 | rolling | rolling | 4096 | 262144 | 0 | 0 | 0 | 0.00 | 0.43 | 0.01 | 15676 |
+| weak-262144 | cost | nfa | 4096 | 262144 | 254212 | 32 | 8134784 | 79.09 | 0.43 | 0.10 | 62668 |
+| weak-262144 | default | nfa | 4096 | 262144 | 254212 | 32 | 8134784 | 78.28 | 0.40 | 0.10 | 62704 |
+| weak-262145 | rolling | rolling | 4096 | 262145 | 0 | 0 | 0 | 0.00 | 0.40 | 0.01 | 15712 |
+| weak-262145 | cost | nfa | 4096 | 262145 | 254218 | 32 | 8134976 | 83.88 | 0.40 | 0.10 | 64580 |
+| weak-262145 | default | rolling | 4096 | 262145 | 0 | 0 | 0 | 0.01 | 0.39 | 0.01 | 15684 |
+| weak-4194304 | rolling | rolling | 65536 | 4194304 | 0 | 0 | 0 | 0.00 | 6.21 | 0.19 | 38104 |
+| weak-4194304 | cost | nfa | 65536 | 4194304 | 4010898 | 32 | 128348736 | 2965.27 | 6.19 | 3.50 | 667056 |
+| weak-4194304 | default | rolling | 65536 | 4194304 | 0 | 0 | 0 | 0.15 | 6.28 | 0.19 | 38160 |
+| wide-2000-L8 | rolling | rolling | 2000 | 16000 | 0 | 0 | 0 | 0.00 | 0.05 | 0.00 | 15584 |
+| wide-2000-L8 | cost | nfa | 2000 | 16000 | 14229 | 256 | 3642624 | 21.99 | 0.05 | 0.02 | 48328 |
+| wide-2000-L8 | default | nfa | 2000 | 16000 | 14229 | 256 | 3642624 | 21.30 | 0.05 | 0.02 | 48560 |
+| wide-500-L16 | rolling | rolling | 500 | 8000 | 0 | 0 | 0 | 0.00 | 0.03 | 0.00 | 15628 |
+| wide-500-L16 | cost | dfa | 500 | 8000 | 7722 | 256 | 1976832 | 30.10 | 0.02 | 0.03 | 46324 |
+| wide-500-L16 | default | dfa | 500 | 8000 | 7722 | 256 | 1976832 | 30.75 | 0.02 | 0.03 | 46348 |
+| wide-500-L30 | rolling | rolling | 500 | 15000 | 0 | 0 | 0 | 0.00 | 0.04 | 0.00 | 15636 |
+| wide-500-L30 | cost | dfa | 500 | 15000 | 14729 | 256 | 3770624 | 52.24 | 0.03 | 0.05 | 62676 |
+| wide-500-L30 | default | dfa | 500 | 15000 | 14729 | 256 | 3770624 | 53.54 | 0.03 | 0.06 | 62792 |
+| wide-500-L31 | rolling | rolling | 500 | 15500 | 0 | 0 | 0 | 0.00 | 0.03 | 0.00 | 15572 |
+| wide-500-L31 | cost | dfa | 500 | 15500 | 15221 | 256 | 3896576 | 54.06 | 0.03 | 0.06 | 62696 |
+| wide-500-L31 | default | dfa | 500 | 15500 | 15221 | 256 | 3896576 | 54.38 | 0.03 | 0.06 | 62720 |
+| wide-500-L32 | rolling | rolling | 500 | 16000 | 0 | 0 | 0 | 0.00 | 0.04 | 0.00 | 15628 |
+| wide-500-L32 | cost | dfa | 500 | 16000 | 15723 | 256 | 4025088 | 55.24 | 0.04 | 0.06 | 64748 |
+| wide-500-L32 | default | nfa | 500 | 16000 | 15723 | 256 | 4025088 | 10.34 | 0.03 | 0.01 | 31872 |
+| wide-500-L48 | rolling | rolling | 500 | 24000 | 0 | 0 | 0 | 0.00 | 0.04 | 0.00 | 15580 |
+| wide-500-L48 | cost | dfa | 500 | 24000 | 23721 | 256 | 6072576 | 81.34 | 0.05 | 0.08 | 85184 |
+| wide-500-L48 | default | nfa | 500 | 24000 | 23721 | 256 | 6072576 | 12.27 | 0.04 | 0.01 | 36024 |
+| wide-500-L64 | rolling | rolling | 500 | 32000 | 0 | 0 | 0 | 0.00 | 0.06 | 0.00 | 15608 |
+| wide-500-L64 | cost | dfa | 500 | 32000 | 31722 | 256 | 8120832 | 107.10 | 0.06 | 0.11 | 101744 |
+| wide-500-L64 | default | nfa | 500 | 32000 | 31722 | 256 | 8120832 | 13.10 | 0.06 | 0.01 | 38068 |
+| wide-501-L8 | rolling | rolling | 501 | 4008 | 0 | 0 | 0 | 0.00 | 0.11 | 0.00 | 15676 |
+| wide-501-L8 | cost | nfa | 501 | 4008 | 3726 | 256 | 953856 | 6.49 | 0.11 | 0.01 | 27896 |
+| wide-501-L8 | default | nfa | 501 | 4008 | 3726 | 256 | 953856 | 6.82 | 0.11 | 0.01 | 27788 |
+| words100 | rolling | rolling | 101 | 1190 | 0 | 0 | 0 | 0.00 | 0.01 | 0.00 | 15576 |
+| words100 | cost | dfa | 101 | 1190 | 1115 | 128 | 142720 | 2.31 | 0.01 | 0.00 | 19760 |
+| words100 | default | dfa | 101 | 1190 | 1115 | 128 | 142720 | 2.31 | 0.01 | 0.00 | 19636 |
+| words10k | rolling | rolling | 10000 | 117033 | 0 | 0 | 0 | 0.00 | 0.20 | 0.01 | 19832 |
+| words10k | cost | nfa | 10000 | 117033 | 40576 | 128 | 5193728 | 14.68 | 0.20 | 0.02 | 34104 |
+| words10k | default | nfa | 10000 | 117033 | 40576 | 128 | 5193728 | 15.48 | 0.22 | 0.02 | 33952 |
+| words500 | rolling | rolling | 500 | 5530 | 0 | 0 | 0 | 0.00 | 0.02 | 0.00 | 15424 |
+| words500 | cost | dfa | 500 | 5530 | 2625 | 128 | 336000 | 3.99 | 0.02 | 0.00 | 21708 |
+| words500 | default | dfa | 500 | 5530 | 2625 | 128 | 336000 | 4.30 | 0.02 | 0.00 | 21804 |
+| words501 | rolling | rolling | 501 | 5540 | 0 | 0 | 0 | 0.00 | 0.02 | 0.00 | 15568 |
+| words501 | cost | nfa | 501 | 5540 | 2625 | 128 | 336000 | 1.14 | 0.02 | 0.00 | 19756 |
+| words501 | default | nfa | 501 | 5540 | 2625 | 128 | 336000 | 1.19 | 0.02 | 0.00 | 19580 |
+
+`maxNeedleBytes = 262144` (256 KiB, was the starting 1 MiB) and `maxDfaEntries = 4000000` (unchanged).
+
+They admit the four targets' needle sets: `words100` (101 needles, 1,190 bytes: the DFA, 142,720 entries, 2.3 ms,
++4 MB peak) and `words10k` (10,000 needles, 117,033 bytes, under half of the byte budget: the NFA, 40,576 states,
+14.7 ms, +14 MB peak), which are the needles of `one_words_100`, `ctl_words_100_w`, `one_words_10k` and
+`compile_words_10k`. The largest construction the defaults still admit is the worst case of each budget: the NFA at the
+byte limit with needles that share almost nothing (`weak-262144`: 4,096 needles of 64 bytes, 254,212 states: **79 ms,
+peak RSS 62.7 MB**, 47 MB over the baseline) and the DFA at the entry limit (`wide-500-L30`, 500 needles over all 256
+byte values, 3,770,624 entries: **53 ms, 62.7 MB**; `wide-500-L32`, 4,025,088 entries, is refused and takes the NFA:
+10 ms, 31.9 MB). So no admitted construction takes 0.1 s or peaks above about 65 MB, which is the size of the
+tables a 4-million-entry `Array Nat` has by itself (32 MB) plus the NFA it was built from. The starting 1 MiB would
+have admitted `weak-1048576` at **0.49 s and 188 MB** (a dictionary-sized needle file of almost unshared needles; the
+live cost is about 160 bytes a needle byte), for an optional speed-up of a search the rolling choice already answers
+exactly. The byte budget is checked first and is conservative where states are few (`deep-chain-1400`: 980,700
+bytes, 5 states, would cost 0.2 ms, and is refused for its bytes); that costs nothing, the rolling choice is today's
+behaviour. These are allocation guards for the optional construction, not a promise about the whole process's RSS (the
+rest of rg's own allocations come on top) and not a CLI flag; P18.6h and P18.6i may revise them if their gates say so.
+
+### The gate against P18.6g (rule 3; rule 4 waives only the gain; targets: none, preparation)
+
+A = `.lake/p18.6/before-prep` (`3f87821357aa3cc3...`, built from `d3404714525201ff8f2e8870285f3bf4400e49f2`), B = `.lake/p18.6/cand-prep` (`ebfbb96e718a08e7...`, from `41132e13c52850b5b53fb88e5a3b5a2ec5c5e563`), one schedule A, B, B, A with
+the coordinator's `gate.sh`, evidence `.lake/p18.6/gate-prep/` (`identity.txt` written first). `post.sh`: every exit 0, every `.err` empty, the A or B hash in each header, `tmpfs`, 54 `ok` rows a historical batch and 3 a
+controls batch, corpus identity one set a suite (`tree: 746 files searched  15658615 bytes searched  sha256 5bdb3c50483d491f`, `one:  1 files searched  15593146 bytes searched  sha256 dd9456a5b10d200f`,
+`gen:  sha256 946e602894199306`, `controls: sha256 3f2a3686d09fbbdd`). Start loads (1-minute): 1.A 0.52, 2.B 1.12, 3.B 1.32, 4.A 1.47 (historical); 1.A 1.13, 2.B 1.35, 3.B 1.51, 4.A 1.53 (controls); all under 2.
+- Pooled historical (`pooled.hist.txt`, 18 samples a binary a case): "Checks passed: every case is in both files with the same number of samples ([18]), every output verdict is ok. Eligible cases (A median >= 30 ms): 37 of 54.
+  ELIGIBLE REGRESSIONS: none. ELIGIBLE TARGET GAINS: none." Geometric mean after ÷ before 1.010 (54 cases). Pooled controls (`pooled.ctl.txt`): "Eligible cases (A median >= 30 ms): 2 of 3. ELIGIBLE REGRESSIONS: none.
+  ELIGIBLE TARGET GAINS: none."
+- The pairs (not read by the gate): pair 1 flags `walk_ignore_rules` (+10.88%, 32.324 to 35.842 ms) and pair 2 flags `tree_literal_casei` (+8.74%, 51.503 to 56.005 ms) in the historical suite; each is within the limit in
+  the other pair (`walk_ignore_rules` -1.74% in pair 2, `tree_literal_casei` +0.69% in pair 1) and in the pooled medians (+2.73% and +1.39%). The controls suite has no flag in either pair. No confirmation schedule
+  was needed (no eligible regression in the pooled medians).
+- Recorded, under the 30 ms floor (pooled medians A to B): `start_literal` 7.904 to 7.916 ms, `one_literal` 11.444 to 11.370 ms, `compile_words_100` 8.596 to 8.482 ms, `compile_words_1k` 19.688 to 19.883 ms.
+
+- Deviations from the plan's text: the defaults of `fromRabinKarp` are `262144` and `4000000` where the plan prints `1048576` and `4000000` (the plan names them "starting values for calibration"; the shape of the definition is
+  unchanged); the entry limit is tested by moving the limit around a fixed set (`entries - 1`, `entries`, `entries + 1`) rather than by building sets of exactly those entry counts, which is the same comparison.
+- Evidence: `.lake/p18.6/prep/` (`start.txt`, `base-suites.txt`, `step-tests.txt`, `stmts.lean.txt`, `stmts-typecheck.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`,
+  `summary75.txt`, `g-summary.txt`, `calibration.md`, `calib/`; `four.sh`, `injected.lean.txt`, `test-run1.txt`, `FOUR_DONE` are the script, the check as first written, an early run and a marker: not evidence) and
+  `.lake/p18.6/gate-prep/` (`identity.txt`, `[1-4].[AB].{hist,ctl}.{txt,err,exit,uptime}`, `[1-4].[AB].start.load`, `pooled.*`, `pair1.*`, `pair2.*`, `post.txt`, `progress.log`, `DONE`).
+- Records: PLAN.md (P18.6h-prep `[x]`; Phase 13 "The library" gains `, P18.6h-prep`). PORT_MAP.md is not changed (as in P18.6b to P18.6g).
+- Stubs: none. Performance notes: the calibration above (an optional Aho-Corasick construction costs about 160 bytes a needle byte on the NFA path and 8 to 9 bytes an entry on the DFA path).
+- Next: P18.6h (enable Aho-Corasick for the ordinary multi-needle prefilter), or P18.6i; both are callers of `Choice.fromRabinKarp` and of `Choice.fromRabinKarp_find` / `_prefix` / `_eq_rolling`.
+
+## Session 252: 2026-11-27: P18.6h: `Choice.new` searches more than 64 needles with Aho-Corasick (`rabinKarpNew` calls `Choice.fromRabinKarp`), proved equal to the rolling scan it replaces; the gate against P18.6h-prep holds
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `813934d05dcaed9ed60f88809036757886d43e12` (P18.6h-prep). Candidate commit `1ba3a99fee0c161e5a8b99e14fd1ad15b0b5d327` ("P18.6h candidate"):
+`Leangrep/RegexAutomata/Util/Prefilter.lean`, `Tests/AutomataPrefilter.lean`, `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`. This entry, PLAN.md, DECISIONS.md (D-013) and PORT_MAP.md are the second commit (no file under `Leangrep/`, `LeangrepProofs/` or `Tests/`).
+
+- The port: `Choice.new` is as before; its last branch `rabinKarpNew` builds the packed Rabin-Karp once and matches `Skip.new rk`: `some table` gives `.rabinKarp rk (some table)` as before, `none` gives `Choice.fromRabinKarp rk` (the default
+  limits, 262144 needle bytes and 4000000 DFA entries): `.ahoCorasick` over the DFA (at most 500 needles within the entry budget) or the noncontiguous NFA, or above the byte budget the rolling `.rabinKarp rk none`.
+  `fromRabinKarp` moved above `rabinKarpNew` (text unchanged, docstring brought up to date); the module header and the `ponytail:` comment are brought up to date. The empty-input guard and the order of the earlier builders are unchanged.
+- Tests, first (`.lake/p18.6/h/step-fail.txt`: on the unswitched port `automata-prefilter: 82456 passed, 46 failed, 0 skipped`, every failure a backend assertion, `selection/two/65: expected "ahocorasick-dfa", got "rabinkarp-rolling"`,
+  and 0 mismatches in the span comparisons): `selection` (35 needle sets, then 38 with the three over-budget ones: 64 against 65 needles, 499 to 501 and 529, duplicates, prefix pairs short first and long first, a one-byte needle first or last,
+  one-byte needles only (`byteset` however many), and over the byte budget with the default limits through `Choice.new` (`rabinkarp-rolling`); both match kinds; the constructor and the automaton's kind asserted, `find` and `prefix`
+  compared with `rk.findAt` and `rk.matchAt`): `selection: 38 needle sets, 135452 comparisons (19553 finds and 13971 prefixes hit), 0 mismatches`; `wordBoundaryMany` (alternations of 64 to 200 words, alone and before `\b`, with the
+  prefilter and with `autoPrefilter := false`): `word-boundary: 11 regexes of 64 to 200 words, 1232 searches (558 found a match), 0 mismatches`. Found: through the regex pipeline more than 64 needles reach `Choice.new` only for pure
+  literal alternations and for every `MatchKind.all` prefix set; a leftmost-first inexact set (`(?:70 words)\b`) is trimmed by `Seq::optimize_by_preference` to a byte or two, so those two rows assert the strategy and the results, not the choice.
+- Existing checks: `prefilterContracts` ran `rabinKarp-noskip` on 65 to 70 needles, which `Choice.new` now gives `.ahoCorasick`; so the run `ahocorasick` is added (same generator, 30 sets of 41-byte haystacks) and `rabinKarp-noskip` keeps its run through
+  `Choice.new` and the filter `choiceKind c != ctor` by adding one 262145-byte padding needle to its sets (over `maxNeedleBytes`; it occurs in no 41-byte haystack): 30 sets, `find_exact` 169760 comparisons (362 true) as before,
+  `find_sound_skip` 10492 comparisons (1153060 vacuous, was 1136084: the padding needle adds ids), 0 mismatches. New line `contracts/ahocorasick: 30 needle sets, 180 spans outside the haystack; find_exact 172240 comparisons (352 with the right side true), 0 mismatches; find_sound_skip 9782 comparisons (1160426 vacuous), 0 mismatches`.
+  No other expectation changed; every other printed line of the suite is identical to P18.6h-prep's. `automata-prefilter` 82405 to 82508 passed.
+- Proved (`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, each with its guard printing `[propext, Classical.choice, Quot.sound]`): `Choice.new_eq_ahoCorasick` (`Choice.new kind needles = some (.ahoCorasick ac rk)` gives
+  `RabinKarp.new needles = some rk`, `Skip.new rk = none` and `Choice.fromRabinKarp rk = .ahoCorasick ac rk`), `Choice.find_ahoCorasick_eq_rabinKarp` (that hypothesis only, every haystack and span: `(.ahoCorasick ac rk).find = (.rabinKarp rk none).find`),
+  `Choice.prefix_ahoCorasick_eq_rabinKarp` (for every `ac` and `rk`, by `rfl`; the coordinator dropped `kind`, `needles` and `hc`). The private scaffolding `Choice.new_ne_ahoCorasick` and its six `*New_ne_ac` helpers are removed. The private `*New_ne_rk`
+  helpers became `*New_ne_late` (`IsLate c`: the choice is Rabin-Karp or Aho-Corasick), `rabinKarpNew_eq` is repaired by inversion of the new match, `rabinKarpNew_ac` and `rabinKarpNew_isLate` are new, and the part of `find_rabinKarp_exact` that does not depend on
+  the choice is the private `Choice.rk_find_iff_exact`, which the new arm of `Choice.find_exact` shares. `Choice.find_exact` and `Choice.find_sound_skip` (statements and guards character for character; moved below the P18.6h-prep lemmas they now use),
+  `Choice.new_eq_rabinKarp` (its conclusion `skip = Skip.new rk` holds for the rolling fallback by the branch condition) and every other statement are unchanged.
+- The four commands, after the last edit: `lake build` "Build completed successfully (458 jobs)"; `lake test` 75 summary lines, 732,797 passed, 0 failed, 25,968 skipped (P18.6h-prep's 732,694 + 103; `diff` of the summary lines with `.lake/p18.6/prep/four-test.txt`
+  shows only `automata-prefilter: 82405` becoming `82508`); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`; `lint: ok`. `scripts/difftest.sh testdata/diff/needles.sh`: `difftest: 58 passed, 0 failed` before and after (with the rebuilt binary).
+  `lake test -- aho-corasick`: `180 passed, 0 failed, 0 skipped`.
+- Binary: `sha256sum` of `.lake/build/bin/leangrep` and of `.lake/p18.6/cand-h`: `4df0a90664898f788200f8714785b34dedabcd778faa52f901dca8fd89a0a1d4`; of `.lake/p18.6/before-h`: `ebfbb96e718a08e7431412adba5894bb2c7de9c319fd51f54e5678bb4e71f2b8` (P18.6h-prep's);
+  of `base`: `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`.
+- The gate (`.lake/p18.6/gate-h/`; one schedule A, B, B, A with the vetted `gate.sh` and `post.sh`; targets `one_words_100` and `ctl_words_100_w`; start loads 1.49, 1.43, 1.34, 1.37; every `.err` empty, every exit 0, every row `ok`, `tmpfs`,
+  corpus hashes as expected; 18 samples a binary a case): pooled historical suite: `Eligible cases (A median >= 30 ms): 37 of 54`, `ELIGIBLE REGRESSIONS: none`, `ELIGIBLE TARGET GAINS: ['one_words_100']`, `gain one_words_100 A 156.351 ms B 57.321 ms -63.34%`;
+  pooled controls: `Eligible 2 of 3`, `ELIGIBLE REGRESSIONS: none`, `ELIGIBLE TARGET GAINS: ['ctl_words_100_w']`, `gain ctl_words_100_w A 172.196 ms B 72.153 ms -58.10%`. Pair 1 and pair 2 agree: `one_words_100` -62.92% and -63.47%, `ctl_words_100_w` -58.26% and -58.04%,
+  no eligible regression in either. `compile_words_100` (under the floor) 8.676 to 11.172 ms, +2.495 ms (the cost of building the DFA of 101 words at start-up); peak RSS in "Performance notes". No confirmation schedule was needed.
+- Records: PLAN.md (P18.6h `[x]`; Phase 13 "The library" gains `, P18.6h`), DECISIONS.md (D-013 amended), PORT_MAP.md (the five P18.6a rows lose "(not used: P18.6h)", and so does the crate row, which now says what is used and what is not; the `util/prefilter/mod.rs` and `aho_corasick.rs` rows say what is true now), PROGRESS.md.
+  TESTING.md: no sentence of it became false.
+- Evidence: `.lake/p18.6/h/` (`start.txt`, `suite-before.txt`, `needles-before.txt`, `step-fail.txt`, `suite-after.txt`, `aho-after.txt`, `needles-after.txt`, `step-tests.txt`, `four-{build,test,difftest,lint}.txt`, `sha.txt`, `summary-lines.txt`, `final.txt`),
+  `.lake/p18.6/gate-h/` (`identity.txt`, `[1-4].[AB].{hist,ctl}.{txt,err,exit,uptime}`, `[1-4].[AB].start.load`, `pooled.*`, `pair1.*`, `pair2.*`, `post.txt`, `progress.log`, `DONE`).
+- Stubs: none. Performance notes: one line under "Several needles".
+- Next: P18.6i (the second switch: `Pre.fromAlternationLiterals`).
+
+## Session 253: 2026-11-27: P18.6i: `Pre.fromAlternationLiterals` (a plain alternation of 3,000 literals or more is searched by Aho-Corasick alone), the extraction proved; the gate against P18.6h holds
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `ada08733edf22d83e8ac28b3716952bcf2d44a40` (P18.6h). Candidate commit `391a2d03b04b1c2b53f488036982581834586fd5` ("P18.6i candidate"):
+`Leangrep/RegexAutomata/Meta/Strategy.lean`, `Tests/AutomataPrefilter.lean`, `testdata/diff/needles.sh`, `LeangrepProofs/RegexAutomata/Meta/Literal.lean`, `LeangrepProofs.lean`. This entry, PLAN.md, DECISIONS.md (D-013, D-026), TESTING.md and PORT_MAP.md are the second commit
+(no file under `Leangrep/`, `LeangrepProofs/`, `Tests/` or `testdata/`).
+
+- The port: PLAN.md step 3's six edits as printed, each "Replace" text found once and applied by script: `alternationLiterals` (`meta/literal.rs`: one pattern, no look-around, no explicit capture, `isAlternationLiteral`, leftmost-first,
+  an alternation of at least 3,000, each alternate a literal or a concatenation of literals, else none where Rust has `unreachable`), `Pre.fromAlternationLiterals` (builds `RabinKarp.new lits`, then `Choice.fromRabinKarp rk`, default budgets),
+  the module header, and `strategyNew` trying it after `Pre.fromPrefixes` (edit 6, applied after the proofs compiled; `.lake/p18.6/i/step4-proved.txt` prints 0 for the `grep -c` of the dispatch line before it).
+- First, the two failures seen: `scripts/difftest.sh testdata/diff/needles.sh` after the 33 cases: `difftest: 90 passed, 1 failed`, the one `rg '--regex-size-limit' '0' '-c' '-F' '-f' 'n3000.txt' 'lits.txt'` (rg exit 0, port exit 2: D-026; `i/step1-fail.txt`);
+  `lake test -- automata-prefilter` after step 2: `FAIL automata-prefilter/alternation-literals/3000: expected ("pre", "ahocorasick"), got ("core", "core")` and `82511 passed, 1 failed` (`i/step2-fail.txt`; the port edits 1 to 5 left it so, `i/step3-build.txt`).
+  Base (untouched tree): `automata-prefilter: 82508 passed, 0 failed, 0 skipped`, `difftest: 58 passed, 0 failed` (`i/base-suites.txt`).
+- Proved, after the coordinator read the statements (a checkpoint before the proofs): `LeangrepProofs/RegexAutomata/Meta/Literal.lean`, namespace `Leangrep.RegexAutomata.Meta`. The specification is two inductives, `LitChildren` (the children of a concatenation are literals whose bytes, in order,
+  are `bs`) and `AltDenotes` (an alternate is a literal, or a concatenation of literals, denoting `bs`); they are defined by the kind of the `Hir` alone and call no function of the port. `alternationLiterals_spec` (the equation only: `hirs = #[hir]`, `hir` an alternation
+  with alternates `alts`, `lits.size = alts.size`, `3000 ≤ alts.size`, and `AltDenotes alts[i] lits[i].toList` for each index: order and duplicates kept), `Pre.fromAlternationLiterals_spec` (`lits`, `rk` with `alternationLiterals = some lits`, `RabinKarp.new lits = some rk`,
+  `pre.pre = Choice.fromRabinKarp rk`, `find` and `prefix` as `rk.findAt` and `rk.matchAt` on the clipped range, from `Choice.fromRabinKarp_find` and `_prefix`), `Pre.fromAlternationLiterals_find` (the same chain down to `IsLeftmostFirst lits` by `findAt_spec`).
+  Each has its guard printing `[propext, Classical.choice, Quot.sound]`. Helpers: `toList_loop` and `toList_eq_data` (core has no lemma for `ByteArray.toList`), `list_mapM_some`, `foldlM_lit`, `Pre.new_pre` and `groupInfo_ok` (`Pre.new` keeps its choice: the `GroupInfo` of one implicit group is valid,
+  shown by `decide +kernel`, no extra axiom). Not proved: that `Core`'s match of the alternation is that leftmost-first literal (tested: A-38, Q-41 accepted).
+- Tests (`Tests/AutomataPrefilter.lean`; the two printed edits, then `alternationDirected` called above `verifyChecks`, with its summary lines): the concat arm reached (`rawConcat`, the shape asserted, and that `Hir.concat` fuses the same literals), a duplicate, a prefix pair in both orders, `abc` before `ab` on `xabc`
+  with the ranges `[1,4)`, `[1,3)`, `[1,2)`, `[2,4)` and an empty one (`abc`, `ab`, miss, miss, miss, with padding), the `Pre` against `Core` (`autoPrefilter := false`) on `find`, `isMatch`, the group-zero slots and `searchCaptures`, unanchored and anchored, hits and misses,
+  the strategy asserted for accepted shapes (3000, 3001, concat alternates, a pattern string of 3000 words) and rejected ones (2999, look-around, capture, class alternate, `MatchKind.all`, two patterns, a pattern string of 2999), the forced rolling fallback
+  (`Choice.fromRabinKarp rk 0` as the whole `Pre`), and `RabinKarp.new` refusing the literals (an empty one): the strategy is the one `Pre.fromPrefixes` and `Core` give. Printed: `directed plain`, `concat`, `duplicates`, `prefix-short-first`, `prefix-long-first`: 1326 comparisons
+  (794 with a match, 397 anchored with a match), 0 mismatches each; `directed ranges abc-first` and `ab-first`: 10 searches on `xabc` (4 with a match), 0 mismatches; `directed validation`: 190 comparisons (190 with a match, 95 anchored), 0 mismatches; `directed rolling`: 658 comparisons (356, 178), 0 mismatches;
+  `alternation-literals: 2510 searches (2090 with a match), 0 mismatches`. `automata-prefilter: 82564 passed, 0 failed, 0 skipped` (82508 + 56); `aho-corasick: 180 passed, 0 failed, 0 skipped`; `needles.sh`: `difftest: 91 passed, 0 failed` (`i/step5-suites.txt`).
+- The four commands, after the last edit (`i/four-*.txt`): `lake build` "Build completed successfully (459 jobs)" (one more proof module); `lake test` 75 summary lines, 732,853 passed, 0 failed, 25,968 skipped (P18.6h's 732,797 + 56; the summary lines differ from `h/four-test.txt` only in `automata-prefilter`);
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2898 passed, 0 failed` (33 more); `lint: ok`.
+- Binary: `sha256sum` of `.lake/build/bin/leangrep` and `.lake/p18.6/cand-i`: `fef0ea47f19578ba0ca07859ed99bf076f47f6d981e632944408ee0ff71b671b`; `.lake/p18.6/before-i` (P18.6h's): `4df0a90664898f788200f8714785b34dedabcd778faa52f901dca8fd89a0a1d4`; `base`: `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`.
+- The gate (`.lake/p18.6/gate-i/`; one schedule A, B, B, A with the vetted `gate.sh` and `post.sh`; targets `one_words_10k` and `compile_words_10k`; every `.err` empty, every exit 0, every row `ok`, `tmpfs`, corpus hashes as expected; 18 samples a binary a case). Start loads and `uptime` (batch start; the controls start two minutes later):
+  1.A 0.75 (`00:52:22 up 7 days, 4:20, load average: 0,75, 1,08, 1,07`), 2.B 1.54 (`00:54:25 ... 1,54, 1,31, 1,16`), 3.B 1.35 (`00:56:27 ... 1,35, 1,31, 1,18`), 4.A 1.45 (`00:58:29 ... 1,45, 1,37, 1,22`).
+  Pooled historical suite: `Eligible cases (A median >= 30 ms): 37 of 54`, `ELIGIBLE REGRESSIONS: none`, `ELIGIBLE TARGET GAINS: ['compile_words_10k', 'one_words_10k']`, `gain compile_words_10k A 78.005 ms B 35.056 ms -55.06%`, `gain one_words_10k A 290.960 ms B 190.292 ms -34.60%`;
+  geometric mean after ÷ before 0.971 (54 cases), 0.976 (the first 47). Pooled controls: `Eligible 2 of 3`, `ELIGIBLE REGRESSIONS: none`, `ELIGIBLE TARGET GAINS: none`. Pair 1 (1.A against 2.B) and pair 2 (4.A against 3.B) agree: `compile_words_10k` -54.63% and -56.93%,
+  `one_words_10k` -34.63% and -34.44%, no eligible regression in either suite. No confirmation schedule was needed. Cases to look at (pooled medians, ms, A to B): `one_words_1k` 125.950 to 123.284 (-2.12%), `compile_words_1k` 19.750 to 19.308 (-2.24%), `one_words_100` 57.365 to 57.635 (+0.47%),
+  `compile_words_100` 11.169 to 10.951 (-1.95%), `ctl_words_100_w` 73.516 to 71.327 (-2.98%), `start_literal` 8.186 to 7.910 (-3.37%), `one_literal` 11.493 to 11.140 (-3.07%). Peak RSS (`lg-MB`, runs 1, 4 before and 2, 3 after): `one_words_10k` 106.0 and 106.1 to 39.0 and 38.8,
+  `compile_words_10k` 40.5 and 40.4 to 36.7 and 36.8. The strategy of the 10,000-word cases is now `Pre` on `ahocorasick` over the noncontiguous NFA (above 500 needles).
+- A measurement for the user, taken before the gate and not acted on (`i/over-budget.md`, seven interleaved runs of `-j1 --no-mmap -c -F -f LIST one.txt`, medians): `w24k.txt` (24,000 words, 247,262 needle bytes, under the byte budget) rg 0.05 s, 18.1 MB; before 0.39 s, 127.6 MB; candidate 0.21 s, 50.6 MB.
+  `w27k.txt` (27,000 words, 262,423 bytes, over it: `Choice.fromRabinKarp` returns the rolling scan, now the whole search) rg 0.05 s, 20.1 MB; before 0.40 s, 131.9 MB; candidate 4.59 s, 24.6 MB. The three binaries print the same count for each list (206979 and 207424).
+- Records: PLAN.md (P18.6i `[x]`; Phase 13 "The library" gains `LeangrepProofs/RegexAutomata/Meta/Literal.lean`), DECISIONS.md (D-026 closed, D-013 amended), TESTING.md ("Size limit (D-026)" gains the sentence), PORT_MAP.md (`meta/strategy.rs` gains `P18.6i` and loses the skipped `from_alternation_literals`; `meta/literal.rs` done).
+- Deviations from the plan's text: none in the printed blocks (all applied as printed and compiled). Added: the third theorem `Pre.fromAlternationLiterals_find` (read and kept by the coordinator at the checkpoint); the directed checks and the over-budget measurement are the brief's. The "Performance notes" line is under "Several needles",
+  after P18.6h's (the note that has `compile_words_10k` in that place).
+- Evidence: `.lake/p18.6/i/` (`start.txt`, `base-suites.txt`, `step1-fail.txt`, `step2-fail.txt`, `step3-build.txt`, `step4-proved.txt`, `step5-suites.txt`, `four-{build,test,difftest,lint}.txt`, `sha.txt`, `over-budget.md`, `over-budget/`, `final.txt`), `.lake/p18.6/gate-i/`
+  (`identity.txt`, `[1-4].[AB].{hist,ctl}.{txt,err,exit,uptime}`, `[1-4].[AB].start.load`, `pooled.*`, `pair1.*`, `pair2.*`, `post.txt`, `progress.log`, `DONE`).
+- Stubs: none. Performance notes: one line under "Several needles".
+- Next: P18.6j (the step's table and the merge).
+
+## Session 254: 2026-11-27: P18.6i2: the byte budget of `Choice.fromRabinKarp` is 1 MiB, and `Pre.fromAlternationLiterals` gives a `Pre` only over Aho-Corasick (A-39); the gate against P18.6i holds
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `404990187872c08b5427c226dae50e2509685356` (P18.6i, retained). Three commits: the documents `37e72833a3e4d690f5b901597f41285b64a04aa3` ("P18.6i2 planned (A-39)": PLAN.md section P18.6i2 and DECISIONS.md A-39, pasted by script from the coordinator's files, nothing else),
+the candidate `d8486d078cd4680cd407e386ac289ba4d349199c` ("P18.6i2 candidate"): `Leangrep/RegexAutomata/Util/Prefilter.lean`, `Leangrep/RegexAutomata/Meta/Strategy.lean`, `Tests/AutomataPrefilter.lean`, `testdata/diff/needles.sh`, `LeangrepProofs/RegexAutomata/Meta/Literal.lean`,
+`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`; and this entry with PLAN.md, DECISIONS.md (D-013, D-026), TESTING.md and PORT_MAP.md (no file under `Leangrep/`, `LeangrepProofs/`, `Tests/` or `testdata/`).
+
+- The task's file list missed one file, and that is a correction made with the coordinator's answer (asked first, answered "yes, proof bodies only"): the proof of `Choice.find_ahoCorasick_eq_rabinKarp` in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` wrote the old default (`fromRabinKarp rk 262144 4000000`), so it stopped compiling when the default changed, and `find_exact` and `find_sound_skip` after it
+  (`sorryAx` in their guards). It is now `rw [← hfr]; exact (Choice.fromRabinKarp_eq_rolling needles rk hrk _ _ hay span).1`, which writes no default. Statement and guard unchanged (`git diff 40499018 -- LeangrepProofs/RegexAutomata/Util/Prefilter.lean` is those three lines).
+- Base (untouched tree, `.lake/p18.6/i2/base-suites.txt`): `automata-prefilter: 82564 passed, 0 failed, 0 skipped`; `needles.sh`: `difftest: 91 passed, 0 failed`.
+- The failure seen first (`i2/step1-fail.txt`, the checks written, the port unchanged, exit status 1): `automata-prefilter: 82570 passed, 3 failed, 0 skipped`: `budget/300000/choice: expected "ahocorasick", got "rabinKarp-noskip"`, `budget/1048576/choice: expected "ahocorasick", got "rabinKarp-noskip"` (the default was still 262,144) and
+  `budget/1048577/choice: expected "none", got "rabinKarp-noskip"` (a `Pre` over the rolling scan where none is expected). `paddingNeedle` was already 1,048,577 bytes, over either budget, so no old check failed.
+- Checks (`Tests/AutomataPrefilter.lean`, called above `verifyChecks`; `alternationLiterals` stays the last line of `run`): `byteBudget` at `Pre.fromAlternationLiterals info hirs` for 3,000 distinct literals of 300,000, 1,048,576 and 1,048,577 needle bytes (`a`s then the index, the sum asserted): `directed byte budget: 300000: ahocorasick, 1048576: ahocorasick, 1048577: none`;
+  `directedOfAhoCorasick`: `directed ofAhoCorasick: none for 7 choices of other kinds, a Pre for 2 Aho-Corasick ones` (the rolling choice `Choice.fromRabinKarp rk 0`, `memchr`, `memchr2`, `memchr3`, `memmem`, `byteSet`, the skip-table `rabinKarp`; the DFA and the NFA choice). `directed rolling` stays. `paddingNeedle` is 1,048,577 bytes.
+  `automata-prefilter: 82584 passed, 0 failed, 0 skipped` (`i2/step2-suite.txt`; 82564 + 20).
+- The port: `maxNeedleBytes := 1048576` and the comments that named 262144 or 256 KiB; `Pre.ofAhoCorasick` and `Pre.fromAlternationLiterals` as printed (cut out of the plan section by script), the header sentence of `Strategy.lean`. `needles.sh` has the five cases of the section, cut out by script: `difftest: 96 passed, 0 failed` (`i2/step3-needles.txt`).
+- Proved (`LeangrepProofs/RegexAutomata/Meta/Literal.lean`, statements as printed, cut out of the section by script, proofs written here): `Pre.ofAhoCorasick_some` and `Pre.fromAlternationLiterals_ahoCorasick`, each with its guard printing `[propext, Classical.choice, Quot.sound]`.
+  The three theorems of P18.6i (`alternationLiterals_spec`, `Pre.fromAlternationLiterals_spec`, `Pre.fromAlternationLiterals_find`) keep statements and guards; `_spec`'s proof takes `pre.pre = fromRabinKarp rk` from `Pre.ofAhoCorasick_some`. The module header names the two new theorems.
+- The four commands, after the last edit of the candidate (`i2/four-*.txt`, `i2/sha.txt`): `lake build` "Build completed successfully (459 jobs)" (`four-build.txt` keeps only that line and the errors, the linter warnings are filtered out); `lake test` 75 summary lines, 732,873 passed, 0 failed, 25,968 skipped (P18.6i's 732,853 + 20, all in `automata-prefilter`);
+  `difftest-selftest: 26 passed, 0 failed`, `difftest: 2903 passed, 0 failed` (five more); `lint: ok`. Binary `.lake/build/bin/leangrep` and `.lake/p18.6/cand-i2`: `f8a60ab2a5086b96a2c156672840eb40bf8f41840304da93ea1ea230ad44b735`; `.lake/p18.6/before-i2` (P18.6i's): `fef0ea47f19578ba0ca07859ed99bf076f47f6d981e632944408ee0ff71b671b`; `.lake/p18.6/base`: `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`.
+- The measurement (`i2/measure.sh`, `i2/measure.raw`, `i2/table.py`, `i2/over-budget.md`; seven runs a cell, interleaved by round, start load 0.92; the first attempt, `measure-invalid1.raw`, is not used: its timer broke on the locale's decimal comma and on numbers with leading zeros, so its elapsed times are wrong, and the shell's arithmetic error ended it before the first `w125k` row): `-j1 --no-mmap -c -F -f LIST .lake/bench/one.txt`, medians of 7 in s (peak RSS, MB, of the worst run), the counts equal for each list across the four binaries:
+
+  | list | needle bytes | count | rg | before-i | before-i2 (P18.6i) | cand-i2 |
+  |---|---|---|---|---|---|---|
+  | `w27k` | 262,423 | 207424 | 0.061 (20) | 0.399 (132) | 4.561 (25) | 0.217 (49) |
+  | `all-ids` | 397,931 | 212641 | 0.079 (30) | 0.484 (143) | 9.394 (37) | 0.245 (61) |
+  | `w100k` | 895,042 | 212641 | 0.106 (45) | 0.744 (235) | 18.172 (53) | 0.288 (79) |
+  | `w125k` | 1,191,347 (over) | 212641 | 0.121 (56) | 0.871 (256) | 22.695 (55) | 0.877 (257) |
+
+  The two conditions hold: `cand-i2` is below `before-i` for `w27k` (0.544 of it), `all-ids` (0.505) and `w100k` (0.387), and 1.007 of it for `w125k` (limit 1.08: the cost of extracting, summing and hashing the literals before the budget refuses them is within noise). `cand-i2` against P18.6i: 0.048, 0.026, 0.016 and 0.039.
+- The gate (`.lake/p18.6/gate-i2/`; one schedule A, B, B, A with the vetted `gate.sh` and `post.sh`, A = `before-i2`, B = `cand-i2`; targets: none, rule 3 alone; `post.txt`: every exit 0, every `.err` empty, every row `ok` (54 and 3), `tmpfs`, the corpus hashes as expected, 18 samples a binary a case in both pooled tables).
+  Start loads and `uptime` (the line before each suite): 1.A 0.79 (`06:30:37 up 7 days, 9:58, load average: 0,79, 1,12, 1,01`), 2.B 1.30 (`06:32:39 ... 1,30, 1,21, 1,05`), 3.B 1.14 (`06:34:41 ... 1,14, 1,17, 1,05`), 4.A 1.27 (`06:36:42 ... 1,27, 1,22, 1,08`); all under 2.
+  Pooled historical suite: `Eligible cases (A median >= 30 ms): 37 of 54`, `ELIGIBLE REGRESSIONS: none`, `ELIGIBLE TARGET GAINS: none` (none is named); geometric mean after ÷ before 0.998 (54 cases); the largest moves of the eligible cases are `ml_dense_4m` -3.88% and `one_count_dense` +3.44%. Pooled controls: `Eligible 2 of 3`, `ELIGIBLE REGRESSIONS: none`.
+  Pair 1 (1.A against 2.B) and pair 2 (4.A against 3.B), both suites: `ELIGIBLE REGRESSIONS: none`, `ELIGIBLE TARGET GAINS: none`. No confirmation schedule was needed. Pooled medians, ms, A to B: `one_words_100` 57.780 to 57.972 (+0.33%), `ctl_words_100_w` 71.723 to 71.765 (+0.06%), `one_words_10k` 190.644 to 193.155 (+1.32%), `compile_words_10k` 34.670 to 35.058 (+1.12%),
+  `compile_words_100` 11.171 to 11.183, `one_words_1k` 124.458 to 124.163, `compile_words_1k` 19.523 to 19.668, `start_literal` 8.179 to 8.155, `one_literal` 11.483 to 11.502 (the four targets of P18.6h and P18.6i are held).
+- Records: PLAN.md (P18.6i2 `[x]`; its "Files" bullet names the proof file added with the coordinator's answer), DECISIONS.md (D-026 amended, D-013's bullets: 1,048,576 in session 252's, the sentence in session 253's), TESTING.md ("Size limit (D-026)" gains the sentence), PORT_MAP.md (`util/prefilter/aho_corasick.rs`: 1 MiB, and "Not used yet" corrected, which P18.6i had left; `meta/literal.rs`: none above the budget).
+- Deviations from the plan's text: the proof file above. The comment in `Prefilter.lean` that gave the calibration's peak (63 MB, 80 ms) now gives the worst case the budget admits (188 MB, about 0.5 s, `weak-1048576`, from A-39).
+- Evidence: `.lake/p18.6/i2/` (`start.txt`, `base-suites.txt`, `step1-fail.txt`, `step2-suite.txt`, `step3-needles.txt`, `four-{build,test,difftest,lint}.txt`, `sha.txt`, `measure.sh`, `measure.raw`, `measure-invalid1.raw`, `table.py`, `over-budget.md`) and `.lake/p18.6/gate-i2/` (`identity.txt`, `[1-4].[AB].{hist,ctl}.{txt,err,exit,uptime}`, `[1-4].[AB].start.load`, `pooled.*`, `pair1.*`, `pair2.*`, `post.txt`, `progress.log`, `DONE`).
+- Stubs: none. Performance notes: one line under "Several needles".
+- Next: P18.6j (the step's table, and the merge).

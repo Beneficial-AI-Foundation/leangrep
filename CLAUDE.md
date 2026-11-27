@@ -121,7 +121,7 @@ reference/               Rust sources, read-only, not committed
 |---|---|---|
 | memchr | `Leangrep.Memchr` (the one module for hot primitives) | yes |
 | bstr | `Leangrep.Bstr.*` | yes |
-| aho-corasick (only `packed/rabinkarp.rs`, PR-9) | `Leangrep.AhoCorasick.Packed.RabinKarp` | yes |
+| aho-corasick (the packed Rabin-Karp, PR-9; the noncontiguous NFA and the DFA, P18.6) | `Leangrep.AhoCorasick.Packed.RabinKarp`, `Leangrep.AhoCorasick.*` | yes |
 | regex-syntax | `Leangrep.RegexSyntax.*` | yes |
 | regex-automata | `Leangrep.RegexAutomata.*` | yes |
 | grep-matcher | `Leangrep.Matcher`, `Leangrep.Matcher.*` | yes |
