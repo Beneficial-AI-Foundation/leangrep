@@ -1,5 +1,7 @@
 import LeangrepProofs.Basic
+import LeangrepProofs.AhoCorasick.Ahocorasick
 import LeangrepProofs.AhoCorasick.Automaton
+import LeangrepProofs.AhoCorasick.Dfa
 import LeangrepProofs.AhoCorasick.Nfa.Noncontiguous
 import LeangrepProofs.AhoCorasick.Packed.RabinKarp
 import LeangrepProofs.BitMask

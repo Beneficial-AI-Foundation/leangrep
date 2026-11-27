@@ -17750,3 +17750,42 @@ out of PLAN.md by script (`.lake/p18.6/f/printed.txt`, 122 lines) and compiled f
 - Records: PLAN.md (P18.6f `[x]`). PORT_MAP.md is not changed (as in P18.6b to P18.6e).
 - Stubs: none. Performance notes: unchanged.
 - Next: P18.6g (`DFA.fromNoncontiguous_sem`, `find_spec`, `find_eq_findAt`). It reads `new_sem` and `Sem`; `Lay` and `Ren` are not part of its statements.
+
+## Session 250: 2026-11-26: P18.6g: the DFA: `DFA.fromNoncontiguous_sem` proved, and the three theorems of the searcher (`find_spec`, `find_none_spec`, `find_eq_findAt`)
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `d437675ad43dfe9f3da07302c69307741a37f0c7` (P18.6f). Two new files, `LeangrepProofs/AhoCorasick/Dfa.lean` and
+`LeangrepProofs/AhoCorasick/Ahocorasick.lean`, and two import lines in `LeangrepProofs.lean` (`Ahocorasick` above the line of `Automaton`, `Dfa` below it). Nothing under `Leangrep/` or `Tests/` changed, and
+`LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean` is not edited (its lemmas are used as they are; no field was added to `TransWF`, `TrieWF` or `FailWF`). Both printed blocks were cut out of PLAN.md by script
+(`.lake/p18.6/g/printed-dfa.txt`, `printed-ac.txt`): `Ahocorasick.lean` is the block byte for byte, and in `Dfa.lean` the printed head (file lines 1 to 21, through `DFA.Lab`) and the statement of
+`DFA.fromNoncontiguous_sem` up to `:=` are character for character (`diff-printed.txt`); the helpers sit between `DFA.Lab` and the theorem, the theorem's guard directly below it.
+
+- Run first: `lake test -- aho-corasick` printed `aho-corasick: 180 passed, 0 failed, 0 skipped` (`semantics`: 1510 needle sets, 1013436 checks; `against-findAt`: 168592 comparisons, 0 mismatches)
+  before either module existed (`.lake/p18.6/g/runfirst.txt`).
+- Proved: `DFA.fromNoncontiguous_sem`, with the guard `[propext, Classical.choice, Quot.sound]`; the three theorems of step 2 (`AhoCorasick.find_spec`, `find_none_spec`, `find_eq_findAt`) compiled as printed on top of
+  it, each guard printing the three axioms and no `sorryAx`. Not split. The theorem is `dfa_sem` (a lemma for an arbitrary `nnfa` with `FailWF`, `Sem`, the byte-class bound and the match-range fact of `new_isMatch`),
+  instantiated at `NFA.new pats` in the last four lines (`new_ren` gives `byteClasses` of the shuffled NFA, `lay_unshuffled` the bound); `NFA.new pats` is never unfolded.
+- Helpers, by the plan's five points (all in `Dfa.lean`):
+  1. *`sparseIter`*: `SpPos` (`i` is the number of entries with a byte below `b`), `sp_sorted`, `sp_zero`, `sp_step` (the hit test and `next` are `lk`, and the position advances), `sparseIter_row` (for a function
+     that writes `W byte next` at `base + class`: the array keeps its size, every cell is unchanged or holds `W` of a byte of its class, and, when `W` is constant on a class, each cell of a class's first byte holds it).
+  2. *One entry*: `dfa_go_fuel` (`nextStateGo` does not depend on the fuel once it exceeds the label's length: induction on the fuel with `FailSpec`; the plan's "lemma inside `nextState_spec_of`" is a statement at
+     one fuel, so this is a new lemma), `dfa_row_value` (what the builder writes before the stride is `nextState false s b`, for a labelled `s`).
+  3. *Every byte*: `dfa_go_cls` (`class_eq` along the failure chain), `dfa_first_of_class`. The route differs from the plan in one point: no monotonicity of `classes.get` is used (the port's `Lab` facts do not expose
+     it for `NFA.new`). `sparseIter` calls its function when the class differs from the previous byte's, which for a non-monotone map could happen twice for one class; the two values are equal by `dfa_go_cls`,
+     and a class's least byte is always a call (`dfa_first_of_class`).
+  4. *Rows do not overlap*: `dfa_st_pos`, `dfa_alphabetLen_le` (`Nat.lt_log2_self` at `n - 1`), `dfa_mul_shiftRight`; `dfaStep`, `dfaFold` (the port's lambda and its fold over `List.range m`, cut out; `dfaFold_unfold`
+     says `DFA.fromNoncontiguous` is the record of `dfaFold` at `stateLen`, by `rfl`), `dfaFold_succ`, `dfaFold_inv` (the invariant of the fold: sizes; for each labelled state below `m` and every byte the cell
+     `s0 * st + class` holds `nextState false s0 b * st`; each state below `m` that is a match state and has `2 ≤ s0`, `s0 - 2 < numMatchStates` has its matches at slot `s0 - 2`), `dfa_nextState`.
+  5. *`Sem`*: `dfa_mul_le`, `dfa_mul_eq_zero`, `dfa_isDead`, `dfa_isSpecial`, `dfa_isMatch` (the DFA's range tests at `s0 * st` are the NFA's at `s0`), `dfa_matchPattern`, `dfa_sem`.
+- Things found: `a * 1 <<< k >>> k` parses as `a * ((1 <<< k) >>> k)` (shifts bind tighter than `*`): write the parentheses; inside `theorem DFA.fromNoncontiguous_sem` the namespace `DFA` is open, so a bare `alphabetLen` is
+  `DFA.alphabetLen` (write `Nfa.Noncontiguous.alphabetLen`); `omega` drops a hypothesis with the product `x * (1 <<< k)` (`generalize` the stride to a variable first); `Array.set!` of a state with matches at index
+  `m - 2` for `m < 2` would collide with state 2's slot, which is harmless because state 2 writes later in the fold (the proof needs only that state `s0` is the last writer of slot `s0 - 2`); the unlabelled states
+  (the dead, the fail state and any state a label does not reach) need no fact, because their rows are disjoint and the rows of labelled states are all `dfaFold_inv` speaks of.
+- `lake build`: "Build completed successfully (458 jobs)", two more than after P18.6f; the only warning is the old `hj` of `Packed/RabinKarp.lean:231`; none from the new lemmas.
+- The four commands, after the last edit: `lake build` 458 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`;
+  `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` twice. Nothing was timed.
+- Evidence: `.lake/p18.6/g/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`, `diff-printed.txt`; `printed-dfa.txt`, `printed-ac.txt`, `p-*.txt`, `f-stmt.txt`,
+  `run4.sh` and `DONE` are the blocks cut out of PLAN.md, the pieces `diff-printed.txt` compares, the script of the four commands and its marker: not evidence).
+- Records: PLAN.md (P18.6g `[x]`; Phase 13 "The library" gains the two lines). PORT_MAP.md is not changed (as in P18.6b to P18.6f).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6h-prep.

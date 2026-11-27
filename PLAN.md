@@ -4939,7 +4939,9 @@ In a block, `:= by sorry` stands for the proof the task is to write; a block tha
 ```
 LeangrepProofs.lean                               root: imports every module below (as Leangrep.lean does)
 LeangrepProofs/Basic.lean                         helpers shared by the proofs (P13.2)
+LeangrepProofs/AhoCorasick/Ahocorasick.lean       P18.6g
 LeangrepProofs/AhoCorasick/Automaton.lean         P18.6b
+LeangrepProofs/AhoCorasick/Dfa.lean               P18.6g
 LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean P18.6c to P18.6f
 LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7, P18.4a
 LeangrepProofs/Memchr.lean                        P13.9, P13.12, P13.28, P13.29
@@ -17008,7 +17010,7 @@ end Leangrep.AhoCorasick.Nfa.Noncontiguous
   `new_sem`'s guard holds as printed (three axioms, no `sorryAx`); `lake build` and
   `scripts/lint.sh` pass; the sha256 is the base's. PROGRESS.md has the entry.
 
-### P18.6g `[ ]` The DFA: `DFA.fromNoncontiguous_sem`, and the theorems of the searcher (`find_spec`, `find_eq_findAt`)
+### P18.6g `[x]` The DFA: `DFA.fromNoncontiguous_sem`, and the theorems of the searcher (`find_spec`, `find_eq_findAt`)
 - Depends on: P18.6f.
 - Files: `LeangrepProofs/AhoCorasick/Dfa.lean` and `LeangrepProofs/AhoCorasick/Ahocorasick.lean`
   (both new), `LeangrepProofs.lean` (two import lines, `LeangrepProofs.AhoCorasick.Ahocorasick`
