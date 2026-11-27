@@ -324,21 +324,24 @@ def cLiteral (bytes : ByteArray) : BuilderM ThompsonRef :=
 mutual
 
 /-- Compile any HIR. -/
-partial def c (self : Compiler) (expr : Hir) : BuilderM ThompsonRef :=
-  match expr.kind with
-  | .empty => cEmpty
-  | .literal lit => cLiteral lit.bytes
-  | .class (.bytes cls) => cByteClass cls
-  | .class (.unicode cls) => cUnicodeClass cls
-  | .look look => cLook look
-  | .repetition rep => self.cRepetition rep
-  | .capture cap => self.cCap cap.index cap.name cap.sub
-  | .concat subs => cConcat subs.size fun i => self.c subs[i]!
-  | .alternation subs => self.cAltSlice subs
+def c (self : Compiler) (expr : Hir) : BuilderM ThompsonRef :=
+  match expr with
+  | ⟨.empty, _⟩ => cEmpty
+  | ⟨.literal lit, _⟩ => cLiteral lit.bytes
+  | ⟨.class (.bytes cls), _⟩ => cByteClass cls
+  | ⟨.class (.unicode cls), _⟩ => cUnicodeClass cls
+  | ⟨.look look, _⟩ => cLook look
+  | ⟨.repetition rep, _⟩ => self.cRepetition rep
+  | ⟨.capture ⟨index, name, sub⟩, _⟩ => self.cCap index name sub
+  | ⟨.concat subs, _⟩ => cConcat subs.size fun i =>
+    -- `cConcat` asks only for `i < subs.size`: the `else` branch is never taken.
+    if h : i < subs.size then self.c subs[i] else cEmpty
+  | ⟨.alternation subs, _⟩ => self.cAltSlice subs
+termination_by (sizeOf expr, 0)
 
 /-- An alternation of HIRs. When every branch is a literal, they go into a `LiteralTrie`,
 which compiles to far fewer epsilon transitions. -/
-partial def cAltSlice (self : Compiler) (exprs : Array Hir) : BuilderM ThompsonRef := do
+def cAltSlice (self : Compiler) (exprs : Array Hir) : BuilderM ThompsonRef := do
   let literals := exprs.filterMap fun e => match e.kind with
     | .literal lit => some lit.bytes
     | _ => none
@@ -348,9 +351,10 @@ partial def cAltSlice (self : Compiler) (exprs : Array Hir) : BuilderM ThompsonR
   for lit in literals do
     trie ← trie.add lit
   trie.compile
+termination_by (sizeOf exprs, 1)
 
 /-- Group `index` around `expr`, with capture states if the configuration wants them. -/
-partial def cCap (self : Compiler) (index : UInt32) (name : Option String) (expr : Hir) :
+def cCap (self : Compiler) (index : UInt32) (name : Option String) (expr : Hir) :
     BuilderM ThompsonRef := do
   match self.config.getWhichCaptures with
   | .none => return ← self.c expr
@@ -362,19 +366,22 @@ partial def cCap (self : Compiler) (index : UInt32) (name : Option String) (expr
   Builder.patch start inner.start
   Builder.patch inner.end endId
   return { start, «end» := endId }
+termination_by (sizeOf expr, 1)
 
 /-- Any repetition, greedy or lazy. -/
-partial def cRepetition (self : Compiler) (rep : Hir.Repetition) : BuilderM ThompsonRef :=
+def cRepetition (self : Compiler) (rep : Hir.Repetition) : BuilderM ThompsonRef :=
   match rep.max with
   | some max =>
     if rep.min == 0 && max == 1 then self.cZeroOrOne rep.sub rep.greedy
     else if rep.min == max then self.cExactly rep.sub rep.min
     else self.cBounded rep.sub rep.greedy rep.min max
   | none => self.cAtLeast rep.sub rep.greedy rep.min
+termination_by (sizeOf rep, 3)
+decreasing_by all_goals (cases rep; simp_wf; apply Prod.Lex.left; omega)
 
 /-- `expr{min,max}`: `min` copies, then `max - min` optional ones, each of which can skip to
 the end directly (so an epsilon closure stays small). -/
-partial def cBounded (self : Compiler) (expr : Hir) (greedy : Bool) (min max : UInt32) :
+def cBounded (self : Compiler) (expr : Hir) (greedy : Bool) (min max : UInt32) :
     BuilderM ThompsonRef := do
   let pre ← self.cExactly expr min
   if min == max then return pre
@@ -389,10 +396,11 @@ partial def cBounded (self : Compiler) (expr : Hir) (greedy : Bool) (min max : U
     prevEnd := compiled.end
   Builder.patch prevEnd empty
   return { start := pre.start, «end» := empty }
+termination_by (sizeOf expr, 2)
 
 /-- `expr{n,}`. With `n = 0` and an `expr` that can match the empty string, this is
 `(expr+)?`, which keeps leftmost-first priorities right (rust-lang/regex#779). -/
-partial def cAtLeast (self : Compiler) (expr : Hir) (greedy : Bool) (n : UInt32) :
+def cAtLeast (self : Compiler) (expr : Hir) (greedy : Bool) (n : UInt32) :
     BuilderM ThompsonRef := do
   let addUnion := if greedy then Builder.addUnion #[] else Builder.addUnionReverse #[]
   if n == 0 then
@@ -426,9 +434,10 @@ partial def cAtLeast (self : Compiler) (expr : Hir) (greedy : Bool) (n : UInt32)
     Builder.patch last.end union
     Builder.patch union last.start
     return { start := pre.start, «end» := union }
+termination_by (sizeOf expr, 2)
 
 /-- `expr?` or `expr??`. -/
-partial def cZeroOrOne (self : Compiler) (expr : Hir) (greedy : Bool) : BuilderM ThompsonRef := do
+def cZeroOrOne (self : Compiler) (expr : Hir) (greedy : Bool) : BuilderM ThompsonRef := do
   let union ← if greedy then Builder.addUnion #[] else Builder.addUnionReverse #[]
   let compiled ← self.c expr
   let empty ← Builder.addEmpty
@@ -436,10 +445,12 @@ partial def cZeroOrOne (self : Compiler) (expr : Hir) (greedy : Bool) : BuilderM
   Builder.patch union empty
   Builder.patch compiled.end empty
   return { start := union, «end» := empty }
+termination_by (sizeOf expr, 1)
 
 /-- `expr{n}`. -/
-partial def cExactly (self : Compiler) (expr : Hir) (n : UInt32) : BuilderM ThompsonRef :=
+def cExactly (self : Compiler) (expr : Hir) (n : UInt32) : BuilderM ThompsonRef :=
   cConcat n.toNat fun _ => self.c expr
+termination_by (sizeOf expr, 1)
 
 end
 

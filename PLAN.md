@@ -19184,7 +19184,7 @@ index 73c2b28..19dfb55 100644
 **Done when:** the list has `47` lines; no `partial def` in the two files; the four commands give
 the recorded counts, and `lint: ok`; the timing reading as P19.4.
 
-### P19.6 `[ ]` The Thompson compiler
+### P19.6 `[x]` The Thompson compiler
 
 **Files:** `Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean`.
 

@@ -32,14 +32,6 @@ Leangrep/RegexAutomata/Hybrid/Search.lean fwdLoop
 Leangrep/RegexAutomata/Hybrid/Search.lean revAfter
 Leangrep/RegexAutomata/Hybrid/Search.lean revLoop
 Leangrep/RegexAutomata/Hybrid/Search.lean scanRev
-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean c
-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cAltSlice
-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cAtLeast
-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cBounded
-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cCap
-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cExactly
-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cRepetition
-Leangrep/RegexAutomata/Nfa/Thompson/Compiler.lean cZeroOrOne
 Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosure
 Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean epsilonClosureExplore
 Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean nexts

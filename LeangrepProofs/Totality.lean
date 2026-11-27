@@ -56,3 +56,13 @@ example := @GrepRegex.Extractor.extract.eq_def
 example := @GrepRegex.Extractor.extractConcat.eq_def
 example := @GrepRegex.Extractor.extractAlternation.eq_def
 example := @GrepRegex.Extractor.extractRepetition.eq_def
+
+-- P19.6
+example := @RegexAutomata.Nfa.Thompson.Compiler.c.eq_def
+example := @RegexAutomata.Nfa.Thompson.Compiler.cAltSlice.eq_def
+example := @RegexAutomata.Nfa.Thompson.Compiler.cCap.eq_def
+example := @RegexAutomata.Nfa.Thompson.Compiler.cRepetition.eq_def
+example := @RegexAutomata.Nfa.Thompson.Compiler.cBounded.eq_def
+example := @RegexAutomata.Nfa.Thompson.Compiler.cAtLeast.eq_def
+example := @RegexAutomata.Nfa.Thompson.Compiler.cZeroOrOne.eq_def
+example := @RegexAutomata.Nfa.Thompson.Compiler.cExactly.eq_def
