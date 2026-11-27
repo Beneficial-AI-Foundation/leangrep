@@ -1340,9 +1340,8 @@ theorem Choice.find_ahoCorasick_eq_rabinKarp (kind : MatchKind) (needles : Array
     (hay : ByteArray) (span : Span) :
     (Prefilter.Choice.ahoCorasick ac rk).find hay span = (Prefilter.Choice.rabinKarp rk none).find hay span := by
   obtain ⟨hrk, _, hfr⟩ := Choice.new_eq_ahoCorasick kind needles ac rk hc
-  have h := (Choice.fromRabinKarp_eq_rolling needles rk hrk 262144 4000000 hay span).1
-  rw [show Prefilter.Choice.fromRabinKarp rk 262144 4000000 = .ahoCorasick ac rk from hfr] at h
-  exact h
+  rw [← hfr]
+  exact (Choice.fromRabinKarp_eq_rolling needles rk hrk _ _ hay span).1
 
 /-- info: 'Leangrep.RegexAutomata.Util.Choice.find_ahoCorasick_eq_rabinKarp' depends on axioms: [propext,
  Classical.choice,

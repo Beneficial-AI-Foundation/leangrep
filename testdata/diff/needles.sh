@@ -131,3 +131,19 @@ t --regex-size-limit 0 -c -F -f n3000.txt lits.txt
 t --regex-size-limit 0 -c -F -f n2999.txt lits.txt
 t --regex-size-limit 0 -c -w -F -f n3000.txt lits.txt
 t --regex-size-limit 0 -c -F -f n130.txt many.txt
+# P18.6i2 (A-39): the byte budget of the Aho-Corasick builder is 1 MiB. 30,000 needles of 12 bytes
+# (360,000 bytes) are under it: Aho-Corasick alone, no NFA, so `--regex-size-limit 0` searches. 90,000
+# (1,080,000 bytes) are over it: the regex engine, as before P18.6i (so `--regex-size-limit 0` exits 2
+# there, where rg searches: TESTING.md "Known divergences", D-026; not a case).
+seq -f 'wd%09.0fq' 0 89999 > "$dir/n90000.txt"
+head -n 30000 "$dir/n90000.txt" > "$dir/n30000.txt"
+file lits2.txt "wd000000000q at the start
+nothing here: wd000090000q, d000000001q, WD000000002Q
+-wd000029999q- and wd000030000qwd000089999q
+xwd000000042qx wd000000042
+the end wd000089999q"
+t -c -F -f n30000.txt lits2.txt
+t -n -o -F -f n30000.txt lits2.txt
+t --regex-size-limit 0 -c -F -f n30000.txt lits2.txt
+t -c -F -f n90000.txt lits2.txt
+t -n -o -F -f n90000.txt lits2.txt

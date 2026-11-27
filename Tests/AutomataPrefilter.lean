@@ -659,12 +659,12 @@ def choiceKind : Choice → String
   | .rabinKarp _ (some _) => "rabinKarp" | .rabinKarp _ none => "rabinKarp-noskip"
   | .ahoCorasick .. => "ahocorasick"
 
-/-- A needle longer than `Choice.fromRabinKarp`'s default byte budget (262144). -/
-def paddingNeedle : ByteArray := ⟨Array.replicate 262145 0x7a⟩
+/-- A needle longer than `Choice.fromRabinKarp`'s default byte budget (1048576). -/
+def paddingNeedle : ByteArray := ⟨Array.replicate 1048577 0x7a⟩
 
 /-- Needles for the constructor `ctor`: one-byte needles over `a` to `f`, or longer ones over `a` to `c` (`memmem`: two to four bytes over `a` and `b`)
 (`ahocorasick`: 65 to 70 needles of two to three bytes over `a` to `d`, which the skip table refuses; `rabinKarp-noskip`: the same
-and one 262145-byte needle, which puts the set above the byte budget). -/
+and one 1048577-byte needle, which puts the set above the byte budget). -/
 def genNeedles (g : Rng) (ctor : String) : Array ByteArray × Rng := Id.run do
   let mut g := g
   let one (g : Rng) : ByteArray × Rng :=
@@ -706,7 +706,7 @@ def genNeedles (g : Rng) (ctor : String) : Array ByteArray × Rng := Id.run do
       let (x, g1) := long g 2 4
       g := g1
       out := out.push (x ++ ⟨#[0x61]⟩)
-    -- `rabinKarp-noskip`: one needle of 262145 `z`s (`Choice.fromRabinKarp`'s default `maxNeedleBytes` is 262144, so
+    -- `rabinKarp-noskip`: one needle of 1048577 `z`s (`Choice.fromRabinKarp`'s default `maxNeedleBytes` is 1048576, so
     -- the choice is the rolling one). It occurs in no haystack of at most 41 bytes over `a` to `d`.
     if ctor == "rabinKarp-noskip" then out := out.push paddingNeedle
   return (out, g)
@@ -726,7 +726,7 @@ def prefilterContracts : TestM Unit := do
   for ctor in ctors do
     -- P18.6h: `Choice.new` gives the 65 to 70 needle sets `.ahoCorasick` (`ahocorasick`); `rabinKarp-noskip`, the
     -- rolling scan that serves a set above the byte budget, is reached through `Choice.new` too: `genNeedles` adds one
-    -- padding needle of 262145 bytes (over `maxNeedleBytes`) to the same sets.
+    -- padding needle of 1048577 bytes (over `maxNeedleBytes`) to the same sets.
     let big := ctor == "rabinKarp-noskip" || ctor == "ahocorasick"
     let mut cases := 0
     let mut exactN := 0
@@ -1412,6 +1412,65 @@ def directedRolling : TestM Unit := do
       s!"{hits} hits, {ahits} anchored, {n} comparisons"
   | _, _ => fail (dirName "rolling") "a regex does not build"
 
+/-- P18.6i2 (A-39): 3,000 distinct literals of `total` needle bytes in all, none a prefix of another: `a`s, then four
+digits (the index), the literals of the first `total % 3000` indexes one byte longer. They share a long prefix, so the
+automaton stays small. -/
+def budgetLiterals (total : Nat) : Array ByteArray := Id.run do
+  let base := total / 3000
+  let extra := total % 3000
+  let mut out : Array ByteArray := #[]
+  for i in [0:3000] do
+    let len := if i < extra then base + 1 else base
+    let digits := (toString (10000 + i)).drop 1
+    out := out.push (b ("".pushn 'a' (len - 4) ++ digits))
+  return out
+
+/-- P18.6i2: `Pre.ofAhoCorasick` gives none for the rolling choice (`Choice.fromRabinKarp rk 0`) and for a choice of
+another constructor, and a `Pre` holding the choice for an Aho-Corasick one. -/
+def directedOfAhoCorasick : TestM Unit := do
+  let ofAC := Leangrep.RegexAutomata.Meta.Pre.ofAhoCorasick
+  let some rk := RabinKarp.new (twoByteNeedles 65) | fail (dirName "ofAhoCorasick") "RabinKarp.new gave none"
+  let rolling := Choice.fromRabinKarp rk 0
+  let viaNew (n : Nat) : Option Choice := Choice.new .leftmostFirst (twoByteNeedles n)
+  let single : Array ByteArray := #[b "a"]
+  let others : Array (String × Option Choice) :=
+    #[("rolling", some rolling), ("memchr", Choice.new .leftmostFirst single),
+      ("memchr2", Choice.new .leftmostFirst (single.push (b "b"))),
+      ("memchr3", Choice.new .leftmostFirst ((single.push (b "b")).push (b "c"))),
+      ("memmem", viaNew 1), ("byteSet", Choice.new .leftmostFirst ((Array.range 5).map fun i => ⟨#[0x61 + i.toUInt8]⟩)),
+      ("rabinkarp-skip", viaNew 63)]
+  for (name, c) in others do
+    let some c := c | fail (dirName s!"ofAhoCorasick/{name}") "no choice"; continue
+    check (dirName s!"ofAhoCorasick/{name}") (ofAC c).isNone s!"a Pre over {choiceKind c}"
+  let acs : Array (String × Choice) :=
+    #[("dfa", Choice.fromRabinKarp rk), ("nfa", Choice.fromRabinKarp rk 1048576 0)]
+  for (name, c) in acs do
+    checkEq (dirName s!"ofAhoCorasick/{name}/kind") (choiceKind c) "ahocorasick"
+    match ofAC c with
+    | some pre => checkEq (dirName s!"ofAhoCorasick/{name}/holds") (choiceName (some pre.pre)) (choiceName (some c))
+    | none => fail (dirName s!"ofAhoCorasick/{name}") "none for an Aho-Corasick choice"
+  IO.println s!"  directed ofAhoCorasick: none for {others.size} choices of other kinds, a Pre for {acs.size} Aho-Corasick ones"
+
+/-- P18.6i2: `Pre.fromAlternationLiterals` at the byte budget of `Choice.fromRabinKarp` (1,048,576 bytes):
+300,000 bytes (between the old budget and the new) and exactly 1,048,576 give a `Pre` over Aho-Corasick,
+1,048,577 gives none. -/
+def byteBudget : TestM Unit := do
+  let build (total : Nat) : Option Leangrep.RegexAutomata.Meta.Pre :=
+    let hirs := #[rawAlt ((budgetLiterals total).map litB)]
+    Leangrep.RegexAutomata.Meta.Pre.fromAlternationLiterals (RegexInfo.new {} hirs) hirs
+  let mut lines : Array String := #[]
+  for (total, expected) in [(300000, "ahocorasick"), (1048576, "ahocorasick"), (1048577, "none")] do
+    let lits := budgetLiterals total
+    checkEq (dirName s!"budget/{total}/bytes") (lits.foldl (fun n l => n + l.size) 0) total
+    checkEq (dirName s!"budget/{total}/distinct") (lits.size) 3000
+    let got := match build total with
+      | some pre => choiceKind pre.pre
+      | none => "none"
+    checkEq (dirName s!"budget/{total}/choice") got expected
+    lines := lines.push s!"{total}: {got}"
+  IO.println s!"  directed byte budget: {", ".intercalate lines.toList}"
+  directedOfAhoCorasick
+
 def alternationDirected : TestM Unit := do
   let (lits, g) := randomLits { state := 0xD1CE } 3000
   let (hitHays, _) := randomHays g 16 12 4
@@ -1447,6 +1506,7 @@ def run : TestM Unit := do
   selection
   wordBoundaryMany
   alternationDirected
+  byteBudget
   verifyChecks
   alternationLiterals
 

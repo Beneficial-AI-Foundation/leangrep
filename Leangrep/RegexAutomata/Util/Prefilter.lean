@@ -91,13 +91,14 @@ counterpart: regex-automata's `aho_corasick.rs` builds from the needles). The tw
 allocation guards for this optional construction only; above `maxNeedleBytes` (total needle bytes) the
 choice is the rolling `.rabinKarp rk none`. The noncontiguous NFA is built once; the DFA is built only
 for at most 500 needles whose `states * stride` fits `maxDfaEntries`, and otherwise the NFA itself is
-searched. The defaults, 256 KiB and 4 million entries, come from the calibration of P18.6h-prep
-(PROGRESS.md session 251): the largest construction they admit peaks near 63 MB and takes under 80 ms,
-and the needle sets of the four benchmark targets are well inside them. Every result searches and
+searched. The defaults, 1 MiB and 4 million entries, come from the calibration of P18.6h-prep
+(PROGRESS.md session 251; the byte budget was 256 KiB until P18.6i2, A-39): the largest construction
+they admit peaks near 188 MB and takes about 0.5 s (`weak-1048576`), and the needle sets of the four
+benchmark targets are well inside them. Every result searches and
 answers `prefix` as `rk` does (`LeangrepProofs`, `Choice.fromRabinKarp_find`). `rabinKarpNew` calls it
 for more than 64 needles (P18.6h). -/
 def fromRabinKarp (rk : Packed.RabinKarp)
-    (maxNeedleBytes : Nat := 262144) (maxDfaEntries : Nat := 4000000) : Choice :=
+    (maxNeedleBytes : Nat := 1048576) (maxDfaEntries : Nat := 4000000) : Choice :=
   if rk.patterns.foldl (fun n p => n + p.size) 0 > maxNeedleBytes then
     .rabinKarp rk none
   else

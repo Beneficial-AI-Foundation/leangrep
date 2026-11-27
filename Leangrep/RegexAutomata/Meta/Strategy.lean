@@ -37,6 +37,9 @@ Deliberate differences from Rust:
   the dense DFA (`wrappers::DFA`, D-031: the lazy DFA also serves the regexes rg gives a dense
   one, `Core::new` does not skip it, `strategy.rs:526-531`), one-pass and backtracker wrappers,
   so `try_search_mayfail` is the lazy DFA or nothing, and `try_which_overlapping_matches`.
+- Above the byte budget of `Choice.fromRabinKarp` (1,048,576 needle bytes) `Pre.fromAlternationLiterals` gives
+  none (P18.6i2, A-39): the pattern is `Core` where rg's is Aho-Corasick, because the rolling scan, the only
+  searcher the builder has there, is many times slower than the regex engine as the whole search.
 - `Pre`'s cache is `Core`'s with a default (empty) PikeVM cache, Rust's `PikeVMCache::none()`.
 - `Cache` holds the PikeVM's cache, the captures `search_nofail` uses and the lazy DFA's cache
   (`hybrid`, Rust's `HybridCache`, `none` when no lazy DFA was built); searches run in
@@ -337,12 +340,22 @@ def fromPrefixes (info : RegexInfo) (prefixes : RegexSyntax.Hir.Literal.Seq) : O
   let choice ← Prefilter.Choice.new kind (Prefilter.needles lits)
   return new choice
 
+/-- A `Pre` over `choice` when it is Aho-Corasick, and none when it is anything else (P18.6i2, A-39;
+no Rust counterpart). `Choice.fromRabinKarp` returns the rolling scan above its byte budget, and as the
+whole search of a pattern the rolling scan is many times slower than the regex engine the pattern gets
+without this strategy. -/
+def ofAhoCorasick (choice : Prefilter.Choice) : Option Pre :=
+  match choice with
+  | .ahoCorasick .. => some (new choice)
+  | _ => none
+
 /-- `Pre::from_alternation_literals`: Aho-Corasick as the whole strategy, for a plain
-alternation of 3,000 literals or more. -/
+alternation of 3,000 literals or more. None above the byte budget of `Choice.fromRabinKarp`
+(P18.6i2): `strategyNew` then goes on as it did before P18.6i. -/
 def fromAlternationLiterals (info : RegexInfo) (hirs : Array RegexSyntax.Hir) : Option Pre := do
   let lits ← alternationLiterals info hirs
   let rk ← AhoCorasick.Packed.RabinKarp.new lits
-  return new (Prefilter.Choice.fromRabinKarp rk)
+  ofAhoCorasick (Prefilter.Choice.fromRabinKarp rk)
 
 def createCache (self : Pre) : Cache :=
   { capmatches := Captures.all self.groupInfo, pikevm := default }

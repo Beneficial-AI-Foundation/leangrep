@@ -22,8 +22,12 @@ Not proved: that the regex engine's (`Core`'s) match of the alternation is that 
 literal. That link is tested (`Tests/AutomataPrefilter.lean`, `alternationLiterals`; the CLI cases of
 `testdata/diff/needles.sh`): DECISIONS.md A-38, Q-41.
 
+P18.6i2 (A-39): `Pre.fromAlternationLiterals` gives a `Pre` only over Aho-Corasick (`Pre.ofAhoCorasick`),
+none above the byte budget; `Pre.ofAhoCorasick_some` and `Pre.fromAlternationLiterals_ahoCorasick` say so,
+and the three theorems below keep their statements.
+
 Main theorems: `alternationLiterals_spec`, `Pre.fromAlternationLiterals_spec`,
-`Pre.fromAlternationLiterals_find`.
+`Pre.fromAlternationLiterals_find`, `Pre.ofAhoCorasick_some`, `Pre.fromAlternationLiterals_ahoCorasick`.
 -/
 namespace Leangrep.RegexAutomata.Meta
 open Leangrep.RegexSyntax Leangrep.RegexAutomata Leangrep.AhoCorasick.Packed
@@ -178,6 +182,22 @@ theorem Pre.new_pre (c : Leangrep.RegexAutomata.Util.Prefilter.Choice) : (Pre.ne
     rw [he] at this
     simp at this
 
+/-- `ofAhoCorasick` gives a `Pre` only for an Aho-Corasick choice, and the `Pre` holds that choice. -/
+theorem Pre.ofAhoCorasick_some (choice : Util.Prefilter.Choice) (pre : Pre)
+    (h : Pre.ofAhoCorasick choice = some pre) :
+    pre.pre = choice ∧ ∃ ac rk, choice = Util.Prefilter.Choice.ahoCorasick ac rk := by
+  unfold Pre.ofAhoCorasick at h
+  split at h
+  · next ac rk =>
+    have h1 : Pre.new (Util.Prefilter.Choice.ahoCorasick ac rk) = pre := Option.some.inj h
+    subst h1
+    exact ⟨Pre.new_pre _, ac, rk, rfl⟩
+  · simp at h
+
+/-- info: 'Leangrep.RegexAutomata.Meta.Pre.ofAhoCorasick_some' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Pre.ofAhoCorasick_some
+
 /-- A `Pre` from `Pre.fromAlternationLiterals` holds (in its field `pre`) `Choice.fromRabinKarp rk` for
 the packed searcher `rk` of the extracted literals, so its `find` is `rk.findAt` and its `prefix` is
 `rk.matchAt` on the clipped range (P18.6h-prep's `Choice.fromRabinKarp_find` and `_prefix`). -/
@@ -191,9 +211,9 @@ theorem Pre.fromAlternationLiterals_spec (info : RegexInfo) (hirs : Array Hir) (
       (∀ (hay : ByteArray) (span : Span), pre.pre.«prefix» hay span =
         (rk.matchAt hay span.start (min span.end hay.size)).map fun m => (⟨m.start, m.stop⟩ : Span)) := by
   unfold Pre.fromAlternationLiterals at h
-  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
-  obtain ⟨lits, hl, rk, hrk, rfl⟩ := h
-  have hp := Pre.new_pre (Leangrep.RegexAutomata.Util.Prefilter.Choice.fromRabinKarp rk)
+  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨lits, hl, rk, hrk, h'⟩ := h
+  have hp := (Pre.ofAhoCorasick_some _ pre h').1
   refine ⟨lits, rk, hl, hrk, hp, ?_, ?_⟩
   · intro hay span
     rw [hp]
@@ -240,5 +260,21 @@ theorem Pre.fromAlternationLiterals_find (info : RegexInfo) (hirs : Array Hir) (
  Quot.sound] -/
 #guard_msgs in
 #print axioms Pre.fromAlternationLiterals_find
+
+/-- P18.6i2: the `Pre` of a plain alternation never holds the rolling scan. -/
+theorem Pre.fromAlternationLiterals_ahoCorasick (info : RegexInfo) (hirs : Array RegexSyntax.Hir) (pre : Pre)
+    (h : Pre.fromAlternationLiterals info hirs = some pre) :
+    ∃ ac rk, pre.pre = Util.Prefilter.Choice.ahoCorasick ac rk := by
+  unfold Pre.fromAlternationLiterals at h
+  simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+  obtain ⟨lits, hl, rk, hrk, h'⟩ := h
+  obtain ⟨h1, ac, rk', h2⟩ := Pre.ofAhoCorasick_some _ pre h'
+  exact ⟨ac, rk', h1.trans h2⟩
+
+/-- info: 'Leangrep.RegexAutomata.Meta.Pre.fromAlternationLiterals_ahoCorasick' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Pre.fromAlternationLiterals_ahoCorasick
 
 end Leangrep.RegexAutomata.Meta
