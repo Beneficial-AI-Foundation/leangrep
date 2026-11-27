@@ -17879,11 +17879,19 @@ Read this introduction and the rules before any task of the phase.
 
 ### The gate script (rule 5)
 
-Write it once to `.lake/p19/gate.sh` (`chmod +x`). It is the coordinator's script of Phase 18
-(P18.5 and P18.6 runs) with the paths of this phase. The Bash tool here is zsh, so the loop must
-be in a bash file, not typed at the prompt.
+Extract it once, as a patch is extracted (copied, not retyped), from the repository root:
 
-```bash
+```
+mkdir -p .lake/p19
+awk '$0 == "```bash P19-gate" {f=1; next} f && $0 == "```" {f=0} f' PLAN.md > .lake/p19/gate.sh
+chmod +x .lake/p19/gate.sh
+```
+
+It is the coordinator's script of Phase 18 (P18.5 and P18.6 runs) with the paths of this phase.
+The Bash tool here is zsh, so the loop must be in a bash file, not typed at the prompt. Session
+257 extracted it this way and ran one schedule with it (PROGRESS.md session 257).
+
+```bash P19-gate
 #!/usr/bin/env bash
 # .lake/p19/gate.sh OUTDIR  : one schedule A,B,B,A of OUTDIR/A and OUTDIR/B, both suites, from the
 # repository root. A batch starts only with a 1-minute load under 2; the wait is capped (180
@@ -17929,6 +17937,21 @@ or `overcap.log` (not `pgrep`), and run nothing else on the machine meanwhile. T
 `*.exit` is `0`, every `*.err` is empty, and in both `pooled.hist.txt` and `pooled.ctl.txt` the
 line `Checks passed` is there and `ELIGIBLE REGRESSIONS: none.` Copy the two lines
 `ELIGIBLE REGRESSIONS` and the geometric means into PROGRESS.md.
+
+### The steps of a timed task (P19.4 to P19.13)
+
+With `T` the task's ID, in this order:
+
+1. On the clean tree (nothing of the task applied): `mkdir -p .lake/p19/T && lake build && cp
+   .lake/build/bin/leangrep .lake/p19/T/A`. If `.lake/p19/gate.sh` does not exist, extract it
+   ("The gate script").
+2. Extract, check and apply the patch (rule 1; the three commands with `T`).
+3. `lake build && cp .lake/build/bin/leangrep .lake/p19/T/B`, then the four commands (rule 3).
+4. `.lake/p19/gate.sh .lake/p19/T` in the background; wait for `.lake/p19/T/DONE` or
+   `.lake/p19/T/overcap.log`; read it as rule 5 says.
+5. If step 1 was forgotten (the patch is applied and there is no `A`): `git apply -R
+   .lake/p19/T.patch`, `lake build`, copy the binary to `.lake/p19/T/A`, apply the patch again
+   (`git apply .lake/p19/T.patch`) and go on from step 3.
 
 ### Extracting a task's patch (rule 1)
 
@@ -17992,7 +18015,11 @@ patch, which is why it is extracted and not retyped.
    `Leangrep/Ignore.lean isPartial` under "a partial def that scripts/partial-allowed.txt does not
    list"; (b) add the line `Leangrep/Ignore.lean nothing` to `scripts/partial-allowed.txt`: lint
    must exit 1 and print it under "lists a partial def that does not exist". After undoing both,
-   `git diff --stat` must show only the patch's seven files.
+   `git status --short` shows the patch's seven files and no other of yours: ` M` for
+   `CLAUDE.md`, `LeangrepProofs.lean`, `Leangrep/Ignore.lean`,
+   `Leangrep/RegexAutomata/Dfa/Sparse.lean` and `scripts/lint.sh`, `??` for
+   `LeangrepProofs/Totality.lean` and `scripts/partial-allowed.txt` (`git apply` does not add
+   new files to the index; rule 6 adds them by name).
 
 The patch:
 
@@ -18734,7 +18761,7 @@ ast`), so they take a lexicographic measure: `termination_by (sizeOf ast, 0)` fo
 `translatePiece`, `(sizeOf ast, 1)` for `translate`, `(sizeOf asts, 0)` for `translateConcat`;
 Lean's default `decreasing_by` proves every call. The class functions need no measure.
 
-**Steps.** As P19.3, with `P19.4`; timing (rule 5) with `.lake/p19/P19.4`.
+**Steps.** "The steps of a timed task", with `T` = `P19.4`.
 
 The patch:
 
@@ -18946,7 +18973,7 @@ _⟩ => self.extract sub` and so on; `extractRepetition` names the sub-expressio
 `decreasing_by all_goals first | (simp only [sizeOf_reverse]; simp_wf; omega) |
 decreasing_tactic` on `extract`. grep-regex's extractor has no reverse and needs no measure.
 
-**Steps.** As P19.3, with `P19.5`; timing with `.lake/p19/P19.5`.
+**Steps.** "The steps of a timed task", with `T` = `P19.5`.
 
 The patch:
 
@@ -19164,7 +19191,7 @@ that `subs[i]` is smaller, so it becomes `if h : i < subs.size then self.c subs[
 **The `else` is never taken**: `cConcat n it` calls `it i` only for `i < n` (probed in session
 256).
 
-**Steps.** As P19.3, with `P19.6`; timing with `.lake/p19/P19.6`.
+**Steps.** "The steps of a timed task", with `T` = `P19.6`.
 
 The patch:
 
@@ -19359,7 +19386,7 @@ recorded counts, and `lint: ok`; the timing reading as P19.4.
 - An unused-variable warning on a match hypothesis used only by `decreasing_by` is why some are
   named `_h`.
 
-**Steps.** As P19.3, with `P19.7`; timing with `.lake/p19/P19.7`.
+**Steps.** "The steps of a timed task", with `T` = `P19.7`.
 
 The patch:
 
@@ -19594,7 +19621,7 @@ give the recorded counts, and `lint: ok`; the timing reading as P19.4.
   `partial`, and it unfolds with `Lean.Loop.forIn_eq_of_monadTail` (Phase 13's proof patterns,
   as corrected in session 257). Its termination is not proved (Q-43).
 
-**Steps.** As P19.3, with `P19.8`; timing with `.lake/p19/P19.8` (the `repeat` runs once for each
+**Steps.** "The steps of a timed task", with `T` = `P19.8` (the `repeat` runs once for each
 character of every glob, `.gitignore` files included, which the `tree_*` cases read).
 
 The patch:
@@ -19914,7 +19941,7 @@ are `private`; the unfold module names `TwoWay.find` and `TwoWay.rfind`, their c
     _hstep; grind [matchRight_ge]`), `termination_by pos` backward (`omega`).
 - `findSmall`'s `left` and `rfindSmall`'s `right` take `termination_by j` and `shift - j`.
 
-**Steps.** As P19.3, with `P19.9`; timing with `.lake/p19/P19.9` (memmem searches every literal of
+**Steps.** "The steps of a timed task", with `T` = `P19.9` (memmem searches every literal of
 two bytes or more).
 
 The patch:
@@ -20322,7 +20349,7 @@ and a measure would need lemmas about `concat`. **Fuel**, with a `ponytail:` com
   `if new.size == 1 then return new[0]!`: with the array-literal match Lean cannot derive the
   equation of the mutual block (the build fails).
 
-**Steps.** As P19.3, with `P19.10`; timing with `.lake/p19/P19.10` (`compile_words_10k` and the
+**Steps.** "The steps of a timed task", with `T` = `P19.10` (`compile_words_10k` and the
 `-F -f` controls build an alternation of thousands of literals, and `nodeCount` walks them once).
 
 The patch:
@@ -20470,7 +20497,7 @@ does **not** prove termination: a later proof that a rewrite equals one of these
 of its own (Q-43). (`partial_fixpoint` works here because the result is not monadic; it fails on
 the lazy DFA's `LazyM`, which is why P19.12 uses measures.)
 
-**Steps.** As P19.3, with `P19.11`; timing with `.lake/p19/P19.11`.
+**Steps.** "The steps of a timed task", with `T` = `P19.11`.
 
 The patch:
 
@@ -20601,7 +20628,7 @@ recorded counts, and `lint: ok`; the timing reading as P19.4.
   input.end`, the same because its only caller, `findRev`, returns early when `input.isDone`
   (`start > end`; probed).
 
-**Steps.** As P19.3, with `P19.12`; timing with `.lake/p19/P19.12` (every lazy-DFA case).
+**Steps.** "The steps of a timed task", with `T` = `P19.12` (every lazy-DFA case).
 
 The patch:
 
@@ -20864,9 +20891,12 @@ and `initCache` take no argument but the DFA). So the recursion goes:
   module header says why.
 - What changed: a state that did not fit right after a clear would have cleared again (or thrown
   `tooManyCacheClears`); now it is pushed. **Never reached** under the capacity check (probed:
-  every sentinel and saved state fit).
+  every sentinel and saved state fit; the `automata` suites take the saved-state path 244,866
+  times, PROGRESS.md session 257). A configured capacity below the minimum fails the build, or
+  with `skipCacheCapacityCheck` is raised to the minimum, so the check holds in every
+  configuration.
 
-**Steps.** As P19.3, with `P19.13`; timing with `.lake/p19/P19.13` (a cache clear happens in the
+**Steps.** "The steps of a timed task", with `T` = `P19.13` (a cache clear happens in the
 cases with large inputs and many states, `tree_no_literal` and `one_no_literal` among them).
 
 The patch:

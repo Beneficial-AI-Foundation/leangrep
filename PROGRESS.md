@@ -18349,8 +18349,8 @@ scratch files; `gate/` the schedule).
   time (tasks own whole files), with P19.1's list (`scripts/partial-allowed.txt`, 83 lines made, 8 deleted at once), its lint
   check, `LeangrepProofs/Totality.lean` (73 `example := @f.eq_def` in all) and the CLAUDE.md item; after each task `lake build`
   and `scripts/lint.sh` (`lint: ok`), then a commit and `git diff HEAD~1` as the task's patch. Lines left after each task: 75,
-  68, 62, 55, 47, 39, 34, 29, 21, 19, 15, 10, 5. The lint check was seen to fail on a re-added `partial` and on a line naming
-  nothing.
+  68, 62, 55, 47, 39, 34, 29, 21, 19, 15, 10, 5. The lint check was seen to fail on a re-added `partial` (and, after the
+  first commit, on a line naming nothing: the last bullet).
 - **The four commands on the tree with all 13** (`ev/test-all.txt`, `ev/difftest-all.txt`, `ev/lint-all.txt`): `lake build`
   459 jobs, no error; `lake test` 75 summary lines, 732,873 passed, 0 failed, 25,968 skipped (as session 255 on `main`);
   `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
@@ -18386,6 +18386,23 @@ scratch files; `gate/` the schedule).
   controls). Means move from −6.3% (`one_alternate`) to +5.1% (`one_count_dense`); `compile_words_10k` −0.4%, `one_words_10k`
   +2.1%, `tree_no_literal` +1.8%, `one_no_literal` +0.9%, `start_unicode` +2.7%, `one_every_line` +3.3%. So the 13 patches
   together are neutral within the gate's 8%; each timed task measures its own part again (the phase's rule 5).
+- **After the first commit (`ff181ad`), on a reviewer's points**, on a worktree of `ff181ad` with the patches applied from
+  PLAN.md (each block again byte for byte the patch of the replay):
+  - The lint check's second half: after P19.1 alone, a line `Leangrep/Ignore.lean nothing` in the list makes
+    `scripts/lint.sh` exit 1 with "lists a partial def that does not exist (delete the line): Leangrep/Ignore.lean nothing"
+    (`ev/lint-stale-check.txt`); without it, `lint: ok`. `git status --short` then shows five ` M` and two `??`: P19.1's
+    step 5 said `git diff --stat` would show seven files, which it cannot (`git apply` leaves new files untracked); corrected.
+  - P19.13's saved-state path: with a `dbgTrace` on it, `lake test -- automata` passed (exit 0) and took the path 244,866
+    times, the state fitting every time (`ev/trace-saved-state.txt`); a configured capacity below the minimum fails the build
+    or, with `skipCacheCapacityCheck`, is raised to it. P19.13 says so.
+  - The gate script as PLAN.md prints it had not run (the schedule above used the cache's script, which takes other
+    arguments). Its block now has an extraction command (` ```bash P19-gate `); extracted that way and run from the worktree's
+    root on the same two binaries (`gate-printed/`): `DONE`, 8 exit statuses 0, every `.err` empty, start loads 1.88, 1.63,
+    1.62, 1.79; pooled, both suites: `Checks passed`, `ELIGIBLE REGRESSIONS: none.`; geometric means after ÷ before 0.978 (54
+    cases), 0.982 (the first 47), 0.956 (the 3 controls). With the first schedule's 1.006, the phase is neutral.
+  - The timed tasks said "As P19.3 …; timing", which applies the patch before binary A is saved. PLAN.md now has "The steps of
+    a timed task" (A first, then the patch, B, the four commands, the schedule; and how to recover A if it was forgotten), and
+    P19.4 to P19.13 point to it.
 - Stubs: none added or removed. Performance notes: none.
 - Next: by the file order, P18.3b (it shares no file with Phase 19); P19.1 may run before it. Q-43 is open; nothing waits on
   it.
