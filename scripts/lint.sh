@@ -61,6 +61,25 @@ if [ -e LeangrepProofs/Globset/Glob.lean ]; then
   fi
 fi
 
+# PLAN.md Phase 19 (A-41): a `partial def` in the port only where scripts/partial-allowed.txt names it
+# (its file and name), and every line there names one that exists.
+partial_have=$(files '^(Leangrep(/|\.lean)|Main\.lean)' \
+  | xargs -r grep -nE '^\s*(@\[[^]]*\]\s*)?(private |protected )*partial def ' /dev/null \
+  | sed -E 's/^([^:]+):[0-9]+:.*partial def ([^ ({:]+).*/\1 \2/' | LC_ALL=C sort)
+partial_want=$(grep -vE '^\s*(#|$)' scripts/partial-allowed.txt 2>/dev/null | LC_ALL=C sort)
+partial_extra=$(LC_ALL=C comm -23 <(echo "$partial_have") <(echo "$partial_want") | grep -v '^$' || true)
+partial_stale=$(LC_ALL=C comm -13 <(echo "$partial_have") <(echo "$partial_want") | grep -v '^$' || true)
+if [ -n "$partial_extra" ]; then
+  echo "lint: a partial def that scripts/partial-allowed.txt does not list (make it total; PLAN.md Phase 19):"
+  echo "$partial_extra" | sed 's/^/  /'
+  status=1
+fi
+if [ -n "$partial_stale" ]; then
+  echo "lint: scripts/partial-allowed.txt lists a partial def that does not exist (delete the line):"
+  echo "$partial_stale" | sed 's/^/  /'
+  status=1
+fi
+
 stubs=$(files . | xargs -r grep -nE '\b(STUB|SCAFFOLD)\b' /dev/null || true)
 if [ -n "$stubs" ]; then
   echo "lint: stubs in the tree (each must be listed in PROGRESS.md):"

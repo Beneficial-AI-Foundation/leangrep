@@ -18464,3 +18464,17 @@ No change under `Leangrep/`, `LeangrepProofs/`, `Tests/`, `scripts/`, `testdata/
 - Not decided, and to be put to the user with the plan: rg's limits or the port's own; the new hypothesis in the four fixed theorems.
 - Records: PLAN.md (NP-6; the section's introduction, the bullet of "How to use this file" and the row of the table of phases say six), DECISIONS.md (A-44; Q-44 off the list; PR-28's header). Stubs: none. Performance notes: none.
 - Next (PLAN.md): P19.1, unchanged. Open questions: Q-19, Q-42, Q-43.
+
+## Session 258: 2026-11-27: P19.1: The list of allowed `partial def`s, its lint check, the unfold module; `Ignore.Error` and the sparse DFA's transitions
+
+Started from `69ee929c5c60704dc39b1bf80a3ccf7c954e741b` (`main`). Patch `.lake/p19/P19.1.patch` extracted from PLAN.md with the printed `awk`; sha256 `b1f0d5f5325e9103ef03e426634146dc415d457a873eeb23a57f55d11d1c552e` (the coordinator's hash); `git apply --check` exit 0; applied.
+
+- **Phase base (PLAN.md step 1):** `.lake/p19/base` = the binary of the clean `lake build` of `69ee929` (459 jobs), sha256 `f0777fa299e141ebc935984ac903b93fb2e7270956ab7ea92e6be965746d09b4`, built from commit `69ee929c5c60704dc39b1bf80a3ccf7c954e741b`. P19.14 times against it.
+- **Made total (8):** `Ignore.Error.isPartial`, `isIo`, `ioError`, `depth`, `toString` (`isIo`, `ioError` now `if h : errs.size = 1 then errs[0].isIo else false` / `... .ioError else none`); `Dfa.Sparse.Transitions.states` (its `go`, `termination_by self.sparse.size - id`), `validate`, `writeTo` (only the word `partial` goes). Added: `scripts/partial-allowed.txt`, the lint check in `scripts/lint.sh`, `LeangrepProofs/Totality.lean` (one `example := @<name>.eq_def` each), the **Allowed** item of CLAUDE.md "Code conventions".
+- **Counts (rule 3), before (clean tree, `pre-*`) and after (patch, `four-*`), all equal:** `lake build` 459 jobs, then 460 (the new module `LeangrepProofs/Totality.lean`); `lake test` 75 summary lines, 732,873 passed, 0 failed, 25,968 skipped, exit 0, both times; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Binaries after the patch: `leangrep` `35ed1c4e61fa7505...`, `leangrep_test` `badb0e7834cb318933d5470879f25076794735d46cac25c16f614ee6d49a7a1a`.
+- **Done-when:** `grep -vcE '^\s*(#|$)' scripts/partial-allowed.txt` prints `75`; `grep -n 'partial def' Leangrep/Ignore.lean Leangrep/RegexAutomata/Dfa/Sparse.lean` prints nothing (exit 1).
+- **Lint probes (step 5):** (a) `partial ` put back before `def isPartial`: `scripts/lint.sh` exit 1, printed `lint: a partial def that scripts/partial-allowed.txt does not list (make it total; PLAN.md Phase 19):` and `  Leangrep/Ignore.lean isPartial`. (b) the line `Leangrep/Ignore.lean nothing` appended to `scripts/partial-allowed.txt`: exit 1, printed `lint: scripts/partial-allowed.txt lists a partial def that does not exist (delete the line):` and `  Leangrep/Ignore.lean nothing`. Both undone: `sha256sum -c` says OK for both files, `lint: ok` again, a final `lake build` (460 jobs) gave the same `leangrep` sha256 as before the probes.
+- **Timing:** not timed (rule 5: P19.1 to P19.3 are timed only by P19.14's table).
+- Evidence: `.lake/p19/P19.1/` (`pre-*`, `four-*`, `probe-*`, `done-when.txt`, `base.txt`). The collaborator's uncommitted edit of `Leangrep/AhoCorasick/Packed/RabinKarp.lean` was present and not committed; `bench.txt` and `bench-ctl.txt` left alone.
+- Stubs: none added or removed. Performance notes: none.
+- Next: P19.2.

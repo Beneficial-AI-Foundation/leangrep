@@ -17979,7 +17979,7 @@ git apply .lake/p19/P19.n.patch
 context lines (a single space) included; an editor that strips trailing spaces would break the
 patch, which is why it is extracted and not retyped.
 
-### P19.1 `[ ]` The list of allowed `partial def`s, its lint check, the unfold module; `Ignore.Error` and the sparse DFA's transitions
+### P19.1 `[x]` The list of allowed `partial def`s, its lint check, the unfold module; `Ignore.Error` and the sparse DFA's transitions
 
 **Files:** `scripts/partial-allowed.txt` (new), `scripts/lint.sh`, `LeangrepProofs/Totality.lean`
 (new), `LeangrepProofs.lean`, `CLAUDE.md`, `Leangrep/Ignore.lean`,

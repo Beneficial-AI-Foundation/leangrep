@@ -238,7 +238,7 @@ def tryState (self : Transitions) (sp : Special) (id : StateID) :
   return state
 
 /-- `states`: every state, in order. -/
-partial def states (self : Transitions) : Array State :=
+def states (self : Transitions) : Array State :=
   go DEAD.asUsize #[]
 where
   go (id : Nat) (acc : Array State) : Array State :=
@@ -246,10 +246,12 @@ where
     else
       let state := self.state (StateID.newUnchecked id)
       go (id + state.writeToLen) (acc.push state)
+  termination_by self.sparse.size - id
+  decreasing_by unfold State.writeToLen; omega
 
 /-- `validate`: every state decodes, every transition goes to a state, and there are
 `stateLen` states. Returns the IDs of the states. -/
-partial def validate (self : Transitions) (sp : Special) : Except DeserializeError Seen := do
+def validate (self : Transitions) (sp : Special) : Except DeserializeError Seen := do
   let mut verified : Seen := {}
   let mut len := 0
   let mut id := DEAD
@@ -279,7 +281,7 @@ def writeToLen (self : Transitions) : Nat := 4 + 4 + self.classes.writeToLen + 4
 
 /-- `write_to`: the state length, the pattern length, the class map, the byte length of the
 states, then each state. -/
-partial def writeTo (self : Transitions) (dst : ByteArray) (off : Nat) :
+def writeTo (self : Transitions) (dst : ByteArray) (off : Nat) :
     Except SerializeError (ByteArray × Nat) := do
   let nwrite := self.writeToLen
   if dst.size - off < nwrite then throw (.bufferTooSmall "sparse transition table")

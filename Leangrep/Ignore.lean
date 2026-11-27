@@ -33,27 +33,27 @@ inductive Error where
 namespace Error
 
 /-- Is this a partial error? -/
-partial def isPartial : Error → Bool
+def isPartial : Error → Bool
   | .partial _ => true
   | .withLineNumber _ e | .withPath _ e | .withDepth _ e => e.isPartial
   | _ => false
 
 /-- Is this exclusively an I/O error? -/
-partial def isIo : Error → Bool
-  | .partial errs => errs.size == 1 && errs[0]!.isIo
+def isIo : Error → Bool
+  | .partial errs => if h : errs.size = 1 then errs[0].isIo else false
   | .withLineNumber _ e | .withPath _ e | .withDepth _ e => e.isIo
   | .io _ => true
   | .loop .. | .glob .. | .unrecognizedFileType _ | .invalidDefinition => false
 
 /-- `io_error`: the I/O error's message, if this is one. -/
-partial def ioError : Error → Option String
-  | .partial errs => if errs.size == 1 then errs[0]!.ioError else none
+def ioError : Error → Option String
+  | .partial errs => if h : errs.size = 1 then errs[0].ioError else none
   | .withLineNumber _ e | .withPath _ e | .withDepth _ e => e.ioError
   | .io msg => some msg
   | .loop .. | .glob .. | .unrecognizedFileType _ | .invalidDefinition => none
 
 /-- The depth in the walk at which the error happened, if it came from a walk. -/
-partial def depth : Error → Option Nat
+def depth : Error → Option Nat
   | .withPath _ e => e.depth
   | .withDepth d _ => some d
   | _ => none
@@ -65,7 +65,7 @@ def tagged (e : Error) (path : String) (lineno : Nat) : Error :=
   if path.isEmpty then errline else .withPath path errline
 
 /-- `Display`. -/
-protected partial def toString : Error → String
+protected def toString : Error → String
   | .partial errs => "\n".intercalate (errs.map Error.toString).toList
   | .withLineNumber line e => s!"line {line}: {e.toString}"
   | .withPath path e => s!"{path}: {e.toString}"

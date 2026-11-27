@@ -152,8 +152,9 @@ reference/               Rust sources, read-only, not committed
 - **Forbidden in the pure core:** `opaque`, `@[extern]` (allowed only in
   `Leangrep/Memchr.lean`, with a Lean body, whose C is `c/leangrep_memchr.c`: A-26, and in
   `Leangrep/Os/IO.lean`, whose C is `c/leangrep_os.c`: A-18), `@[implemented_by]`, `unsafe`.
-- **Allowed:** `partial def`, except for a definition a PLAN.md Phase 13 task makes total: that one
-  stays total. Theorems about the port are written only in `LeangrepProofs`, by Phase 13 tasks,
+- **Allowed:** `partial def` only for a definition `scripts/partial-allowed.txt` lists (PLAN.md
+  Phase 19, A-41; `scripts/lint.sh` checks it). Every other definition is total (structural,
+  `termination_by`, or `partial_fixpoint`), and a definition made total stays total. Theorems about the port are written only in `LeangrepProofs`, by Phase 13 tasks,
   under that phase's rules; a port module holds only the termination proofs of its own
   definitions (and a `private` lemma they need).
 - **Panics.** `panic!` and `unreachable!` only for a real invariant, with a trailing comment

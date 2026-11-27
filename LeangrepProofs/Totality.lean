@@ -1,0 +1,22 @@
+import Leangrep
+
+/-!
+# Every definition PLAN.md Phase 19 made total unfolds
+
+One `example` for each, naming its equation lemma: `f.eq_def` for a structural or
+`termination_by` definition, `f.eq_1` for a `partial_fixpoint` one. A `partial def` has neither,
+so a definition that turns `partial` again breaks the build here. A `private` definition cannot be
+named from this file; `scripts/lint.sh` and `scripts/partial-allowed.txt` cover it (and every
+other one). Nothing else is in this module: it states no theorem.
+-/
+namespace Leangrep
+
+-- P19.1
+example := @Ignore.Error.isPartial.eq_def
+example := @Ignore.Error.isIo.eq_def
+example := @Ignore.Error.ioError.eq_def
+example := @Ignore.Error.depth.eq_def
+example := @Ignore.Error.toString.eq_def
+example := @RegexAutomata.Dfa.Sparse.Transitions.states.go.eq_def
+example := @RegexAutomata.Dfa.Sparse.Transitions.validate.eq_def
+example := @RegexAutomata.Dfa.Sparse.Transitions.writeTo.eq_def
