@@ -22220,7 +22220,7 @@ index 464501c..8708426 100755
 - Done when: both theorems compile, with axiom guards, and the `PRIMARY_SPEC` line is above
   `matchEndsB_iff`; the four commands pass.
 
-### P20.3 `[ ]` The properties are true of every match: `props_sound`
+### P20.3 `[x]` The properties are true of every match: `props_sound`
 
 - Depends on: P20.2.
 - **Statements**, in `LeangrepProofs/RegexSyntax/Hir.lean`:

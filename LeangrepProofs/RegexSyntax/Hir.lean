@@ -675,4 +675,731 @@ theorem Matches.le {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {h : Hir} {s 
 #guard_msgs in
 #print axioms Matches.le
 
+/-! ### `props_sound` (P20.3) -/
+
+/-- What `Properties` says of `h` holds of each of its matches. -/
+def PropsSound (h : Hir) : Prop :=
+  ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), Matches lm hay hs h s e →
+    h.props.minimumLen.all (· ≤ e - s) ∧ h.props.maximumLen.all (e - s ≤ ·) ∧
+    (∀ l, h.props.lookSetPrefix.contains l = true → lm.matches l hay s hs = true) ∧
+    (∀ l, h.props.lookSetSuffix.contains l = true → lm.matches l hay e hs = true)
+
+theorem LookSet.contains_empty (l : Look) : LookSet.empty.contains l = false := by
+  simp [LookSet.empty, LookSet.contains]
+
+theorem uint32_or_and (a b r : UInt32) : (a ||| b) &&& r = (a &&& r) ||| (b &&& r) := by
+  apply UInt32.toBitVec_inj.mp
+  simp [BitVec.and_or_distrib_right]
+
+theorem uint32_and_ne_zero_or {a b r : UInt32} (h : (a ||| b) &&& r ≠ 0) : a &&& r ≠ 0 ∨ b &&& r ≠ 0 := by
+  by_cases h1 : a &&& r = 0
+  · by_cases h2 : b &&& r = 0
+    · exfalso; apply h
+      rw [uint32_or_and, h1, h2]
+      rfl
+    · exact Or.inr h2
+  · exact Or.inl h1
+
+theorem LookSet.contains_union {a b : LookSet} {l : Look} (h : (a.union b).contains l = true) :
+    a.contains l = true ∨ b.contains l = true := by
+  simp only [LookSet.contains, LookSet.union, bne_iff_ne, ne_eq] at h ⊢
+  exact uint32_and_ne_zero_or h
+
+theorem LookSet.contains_intersect {a b : LookSet} {l : Look} (h : (a.intersect b).contains l = true) :
+    a.contains l = true ∧ b.contains l = true := by
+  simp only [LookSet.contains, LookSet.intersect, bne_iff_ne, ne_eq] at h ⊢
+  constructor
+  · intro h0; apply h
+    rw [UInt32.and_comm a.bits b.bits, UInt32.and_assoc, h0]; simp
+  · intro h0; apply h
+    rw [UInt32.and_assoc, h0]; simp
+
+theorem LookSet.contains_singleton {k l : Look} (h : (LookSet.singleton k).contains l = true) : l = k := by
+  cases k <;> cases l <;> first | rfl | (exfalso; revert h; decide)
+
+/-- A `for` loop in `Id`, by induction on the list: `Rel l b r` says `r` is an acceptable result of
+running the loop over `l` from `b`. -/
+theorem forIn_rel {α β : Type} (f : α → β → Id (ForInStep β)) (Rel : List α → β → β → Prop)
+    (hnil : ∀ b, Rel [] b b)
+    (hyield : ∀ x xs b b' r, f x b = ForInStep.yield b' → Rel xs b' r → Rel (x :: xs) b r)
+    (hdone : ∀ x xs b b', f x b = ForInStep.done b' → Rel (x :: xs) b b') :
+    ∀ (l : List α) (b : β), Rel l b (forIn (m := Id) l b f) := by
+  intro l
+  induction l with
+  | nil => intro b; exact hnil b
+  | cons x xs ih =>
+    intro b
+    rw [List.forIn_cons]
+    generalize hfx : f x b = r
+    cases r with
+    | done b' => exact hdone x xs b b' hfx
+    | yield b' => exact hyield x xs b b' _ hfx (ih b')
+
+
+/-- Three `for` loops in a row, each over a list, each with its own `forIn_rel` data. -/
+theorem forIn_chain3 {α β : Type} (f1 f2 f3 : α → β → Id (ForInStep β)) (L1 L2 L3 : List α) (b0 : β)
+    (Rel1 Rel2 Rel3 : List α → β → β → Prop)
+    (hn1 : ∀ b, Rel1 [] b b)
+    (hy1 : ∀ x xs b b' r, f1 x b = ForInStep.yield b' → Rel1 xs b' r → Rel1 (x :: xs) b r)
+    (hd1 : ∀ x xs b b', f1 x b = ForInStep.done b' → Rel1 (x :: xs) b b')
+    (hn2 : ∀ b, Rel2 [] b b)
+    (hy2 : ∀ x xs b b' r, f2 x b = ForInStep.yield b' → Rel2 xs b' r → Rel2 (x :: xs) b r)
+    (hd2 : ∀ x xs b b', f2 x b = ForInStep.done b' → Rel2 (x :: xs) b b')
+    (hn3 : ∀ b, Rel3 [] b b)
+    (hy3 : ∀ x xs b b' r, f3 x b = ForInStep.yield b' → Rel3 xs b' r → Rel3 (x :: xs) b r)
+    (hd3 : ∀ x xs b b', f3 x b = ForInStep.done b' → Rel3 (x :: xs) b b')
+    (G : β → Prop)
+    (hG : ∀ r1 r2 r3, Rel1 L1 b0 r1 → Rel2 L2 r1 r2 → Rel3 L3 r2 r3 → G r3) :
+    G (forIn (m := Id) L3 (forIn (m := Id) L2 (forIn (m := Id) L1 b0 f1) f2) f3) :=
+  hG _ _ _ (forIn_rel f1 Rel1 hn1 hy1 hd1 L1 b0) (forIn_rel f2 Rel2 hn2 hy2 hd2 L2 _)
+    (forIn_rel f3 Rel3 hn3 hy3 hd3 L3 _)
+
+theorem seq_append {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {x : Hir} :
+    ∀ {L : List Hir} {s e : Nat}, MatchesSeq lm hay hs (L ++ [x]) s e ↔
+      ∃ m, MatchesSeq lm hay hs L s m ∧ Matches lm hay hs x m e := by
+  intro L
+  induction L with
+  | nil =>
+    intro s e
+    simp only [List.nil_append, seq_cons_iff, seq_nil_iff]
+    constructor
+    · rintro ⟨m, h1, rfl⟩; exact ⟨s, rfl, h1⟩
+    · rintro ⟨m, rfl, h⟩; exact ⟨e, h, rfl⟩
+  | cons y L ih =>
+    intro s e
+    simp only [List.cons_append, seq_cons_iff, ih]
+    constructor
+    · rintro ⟨m, h1, m', h2, h3⟩; exact ⟨m', ⟨m, h1, h2⟩, h3⟩
+    · rintro ⟨m', ⟨m, h1, h2⟩, h3⟩; exact ⟨m, h1, m', h2, h3⟩
+
+section concat
+variable {lm : LookMatcher} {hay : ByteArray} {hs : Nat}
+
+def MMInv (b : Properties) (s0 s : Nat) : Prop :=
+  (∀ m, b.minimumLen = some m → m ≤ s - s0) ∧ (∀ M, b.maximumLen = some M → s - s0 ≤ M)
+
+def PInv (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (b : Properties) (s : Nat) : Prop :=
+  ∀ l, b.lookSetPrefix.contains l = true → lm.matches l hay s hs = true
+
+def SInv (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (b : Properties) (s : Nat) : Prop :=
+  ∀ l, b.lookSetSuffix.contains l = true → lm.matches l hay s hs = true
+
+theorem PInv.union {b b2 : Properties} {p : LookSet} {s : Nat} (hb : PInv lm hay hs b s)
+    (hp : ∀ l, p.contains l = true → lm.matches l hay s hs = true)
+    (h : b2.lookSetPrefix = b.lookSetPrefix.union p) : PInv lm hay hs b2 s := by
+  intro l hl
+  rw [h] at hl
+  rcases LookSet.contains_union hl with h | h
+  · exact hb l h
+  · exact hp l h
+
+theorem SInv.union {b b2 : Properties} {p : LookSet} {s : Nat} (hb : SInv lm hay hs b s)
+    (hp : ∀ l, p.contains l = true → lm.matches l hay s hs = true)
+    (h : b2.lookSetSuffix = b.lookSetSuffix.union p) : SInv lm hay hs b2 s := by
+  intro l hl
+  rw [h] at hl
+  rcases LookSet.contains_union hl with h | h
+  · exact hb l h
+  · exact hp l h
+
+/-- A member whose `maximumLen` does not make the loop stop matches the empty string. -/
+theorem max_zero {x : Hir} {s m : Nat}
+    (hmax : x.props.maximumLen.all (m - s ≤ ·) = true) (hsm : s ≤ m)
+    (hc : ¬ (Option.all (fun x => decide (x > 0)) x.props.maximumLen = true)) : m = s := by
+  rcases hxm : x.props.maximumLen with _ | k
+  · simp [hxm] at hc
+  · simp [hxm] at hc hmax
+    omega
+
+set_option linter.unusedSimpArgs false in
+theorem concat_props (subs : Array Hir) (hps : ∀ x ∈ subs.toList, PropsSound x) :
+    PropsSound ⟨.concat subs, Properties.concat subs⟩ := by
+  intro lm hay hs s e hm
+  have hq := matches_concat_iff.mp hm
+  simp only [Properties.concat, Id.run, bind, pure, ← Array.forIn_toList, Array.toList_reverse]
+  refine forIn_chain3 (G := fun (r : Properties) => r.minimumLen.all (· ≤ e - s) ∧ r.maximumLen.all (e - s ≤ ·) ∧
+    (∀ l, r.lookSetPrefix.contains l = true → lm.matches l hay s hs = true) ∧
+    (∀ l, r.lookSetSuffix.contains l = true → lm.matches l hay e hs = true))
+    _ _ _ _ _ _ _
+    (fun l b r => ∀ s e s0, (∀ x ∈ l, PropsSound x) → MatchesSeq lm hay hs l s e → s0 ≤ s → MMInv b s0 s →
+      MMInv r s0 e ∧ r.lookSetPrefix = b.lookSetPrefix ∧ r.lookSetSuffix = b.lookSetSuffix)
+    (fun l b r => (r.minimumLen = b.minimumLen ∧ r.maximumLen = b.maximumLen ∧ r.lookSetSuffix = b.lookSetSuffix) ∧
+      ∀ s e, (∀ x ∈ l, PropsSound x) → MatchesSeq lm hay hs l s e → PInv lm hay hs b s → PInv lm hay hs r s)
+    (fun l b r => (r.minimumLen = b.minimumLen ∧ r.maximumLen = b.maximumLen ∧ r.lookSetPrefix = b.lookSetPrefix) ∧
+      ∀ s e, (∀ x ∈ l, PropsSound x) → MatchesSeq lm hay hs l.reverse s e → SInv lm hay hs b e → SInv lm hay hs r e)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  · intro b s e s0 _ hq hle hmm
+    cases hq
+    exact ⟨hmm, rfl, rfl⟩
+  · intro x xs b b' r h hr s e s0 hps hq hle hmm
+    obtain ⟨m, hx, hxs⟩ := seq_cons_iff.mp hq
+    obtain ⟨hmin, hmax, -, -⟩ := hps x (List.mem_cons_self ..) lm hay hs s m hx
+    have hsm := hx.le
+    have hb1 : ∀ k, b'.minimumLen = some k → k ≤ m - s0 := by
+      clear hr hm hq hps
+      obtain ⟨hmm1, hmm2⟩ := hmm
+      rcases hmn : b.minimumLen with _ | mn <;> rcases hmx : b.maximumLen with _ | mx <;>
+        simp only [hmn, hmx] at h <;> cases h <;> intro k hk <;> dsimp only at hk <;>
+        first
+        | (exfalso; simp [hmn] at hk; done)
+        | (rcases hxm : x.props.minimumLen with _ | xm
+           · simp [hxm] at hk
+           · simp [hxm] at hk
+             have h1 := hmm1 mn hmn
+             have h2 : xm ≤ m - s := by simpa [hxm] using hmin
+             have h3 : k ≤ mn + xm := by rw [← hk]; exact Nat.min_le_left _ _
+             omega)
+    have hb2 : ∀ k, b'.maximumLen = some k → m - s0 ≤ k := by
+      clear hr hm hq hps
+      obtain ⟨hmm1, hmm2⟩ := hmm
+      rcases hmn : b.minimumLen with _ | mn <;> rcases hmx : b.maximumLen with _ | mx <;>
+        simp only [hmn, hmx] at h <;> cases h <;> intro k hk <;> dsimp only at hk <;>
+        first
+        | (exfalso; simp [hmx] at hk; done)
+        | (rcases hxm : x.props.maximumLen with _ | xm
+           · simp [hxm] at hk
+           · simp [hxm] at hk
+             have h1 := hmm2 mx hmx
+             have h2 : m - s ≤ xm := by simpa [hxm] using hmax
+             have h3 : k = mx + xm := by
+               have : (if mx + xm ≤ Leangrep.RegexSyntax.Hir.Properties.usizeMax then some (mx + xm) else none) = some k := hk
+               split at this <;> simp_all
+             omega)
+    have hb3 : b'.lookSetPrefix = b.lookSetPrefix ∧ b'.lookSetSuffix = b.lookSetSuffix := by
+      clear hr hm hq hps
+      rcases hmn : b.minimumLen with _ | mn <;> rcases hmx : b.maximumLen with _ | mx <;>
+        simp only [hmn, hmx] at h <;> cases h <;> exact ⟨rfl, rfl⟩
+    obtain ⟨h1, h2, h3⟩ := hr m e s0 (fun y hy => hps y (List.mem_cons_of_mem _ hy)) hxs (by omega) ⟨hb1, hb2⟩
+    exact ⟨h1, h2.trans hb3.1, h3.trans hb3.2⟩
+  · intro x xs b b' h
+    rcases hmn : b.minimumLen with _ | mn <;> rcases hmx : b.maximumLen with _ | mx <;>
+      simp [hmn, hmx] at h
+  · intro b
+    exact ⟨⟨rfl, rfl, rfl⟩, fun s e _ hq h => by cases hq; exact h⟩
+  · intro x xs b b' r h hr
+    obtain ⟨⟨hrm, hrM, hrs⟩, hr2⟩ := hr
+    split at h
+    · cases h
+    · cases h
+      refine ⟨⟨hrm, hrM, hrs⟩, fun s e hps hq hinv => ?_⟩
+      obtain ⟨m, hx, hxs⟩ := seq_cons_iff.mp hq
+      obtain ⟨-, hmax, hpre, -⟩ := hps x (List.mem_cons_self ..) lm hay hs s m hx
+      have hm0 := max_zero hmax hx.le ‹_›
+      subst hm0
+      exact hr2 m e (fun y hy => hps y (List.mem_cons_of_mem _ hy)) hxs (hinv.union hpre rfl)
+  · intro x xs b b' h
+    split at h
+    · cases h
+      refine ⟨⟨rfl, rfl, rfl⟩, fun s e hps hq hinv => ?_⟩
+      obtain ⟨m, hx, hxs⟩ := seq_cons_iff.mp hq
+      obtain ⟨-, -, hpre, -⟩ := hps x (List.mem_cons_self ..) lm hay hs s m hx
+      exact hinv.union hpre rfl
+    · cases h
+  · intro b
+    exact ⟨⟨rfl, rfl, rfl⟩, fun s e _ hq h => by cases hq; exact h⟩
+  · intro x xs b b' r h hr
+    obtain ⟨⟨hrm, hrM, hrp⟩, hr2⟩ := hr
+    split at h
+    · cases h
+    · cases h
+      refine ⟨⟨hrm, hrM, hrp⟩, fun s e hps hq hinv => ?_⟩
+      obtain ⟨m, hq1, hx⟩ := seq_append.mp (by simpa using hq)
+      obtain ⟨-, hmax, -, hsuf⟩ := hps x (List.mem_cons_self ..) lm hay hs m e hx
+      have hm0 : e = m := max_zero hmax hx.le ‹_›
+      have key := hr2 s m (fun y hy => hps y (List.mem_cons_of_mem _ hy)) hq1
+        (by rw [← hm0]; exact hinv.union hsuf rfl)
+      rw [hm0]; exact key
+  · intro x xs b b' h
+    split at h
+    · cases h
+      refine ⟨⟨rfl, rfl, rfl⟩, fun s e hps hq hinv => ?_⟩
+      obtain ⟨m, hq1, hx⟩ := seq_append.mp (by simpa using hq)
+      obtain ⟨-, -, -, hsuf⟩ := hps x (List.mem_cons_self ..) lm hay hs m e hx
+      exact hinv.union hsuf rfl
+    · cases h
+  · intro r1 r2 r3 h1 h2 h3
+    obtain ⟨hmm, hp1, hs1⟩ := h1 s e s hps hq (Nat.le_refl _) ⟨by simp [Properties.empty], by simp [Properties.empty]⟩
+    obtain ⟨⟨hm2, hM2, hs2⟩, h2⟩ := h2
+    obtain ⟨⟨hm3, hM3, hp3⟩, h3⟩ := h3
+    have e1 : r1.lookSetPrefix = LookSet.empty := hp1
+    have e2 : r1.lookSetSuffix = LookSet.empty := hs1
+    have hP1 : PInv lm hay hs r1 s := fun l hl => by
+      rw [e1, LookSet.contains_empty] at hl; cases hl
+    have hS1 : SInv lm hay hs r2 e := fun l hl => by
+      rw [hs2, e2, LookSet.contains_empty] at hl; cases hl
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · rw [hm3, hm2]
+      rcases hr : r1.minimumLen with _ | k
+      · rfl
+      · simpa using hmm.1 k hr
+    · rw [hM3, hM2]
+      rcases hr : r1.maximumLen with _ | k
+      · rfl
+      · simpa using hmm.2 k hr
+    · intro l hl
+      rw [hp3] at hl
+      exact h2 s e hps hq hP1 l hl
+    · intro l hl
+      exact h3 s e (fun x hx => hps x (List.mem_reverse.mp hx)) (by simpa using hq) (fun l hl => hS1 l hl) l hl
+end concat
+
+
+def stepMin (pm : Option Nat) (st : Option Nat × Bool) : Option Nat × Bool :=
+  if st.2 = false then
+    (match pm with
+     | some xmin => if st.1.all (xmin < ·) then (some xmin, false) else st
+     | none => (none, true))
+  else st
+
+def stepMax (pm : Option Nat) (st : Option Nat × Bool) : Option Nat × Bool :=
+  if st.2 = false then
+    (match pm with
+     | some xmax => if st.1.all (xmax > ·) then (some xmax, false) else st
+     | none => (none, true))
+  else st
+
+theorem stepMin_true (pm : Option Nat) (a : Option Nat) : stepMin pm (a, true) = (a, true) := by
+  simp [stepMin]
+theorem stepMin_none (a : Option Nat) : stepMin none (a, false) = (none, true) := by simp [stepMin]
+theorem stepMin_some (x : Nat) (a : Option Nat) : stepMin (some x) (a, false) =
+    if a.all (x < ·) = true then (some x, false) else (a, false) := by simp [stepMin]
+theorem stepMax_true (pm : Option Nat) (a : Option Nat) : stepMax pm (a, true) = (a, true) := by
+  simp [stepMax]
+theorem stepMax_none (a : Option Nat) : stepMax none (a, false) = (none, true) := by simp [stepMax]
+theorem stepMax_some (x : Nat) (a : Option Nat) : stepMax (some x) (a, false) =
+    if a.all (x > ·) = true then (some x, false) else (a, false) := by simp [stepMax]
+
+theorem minStep_inv {P : List Properties} {p : Properties} {st st' : Option Nat × Bool}
+    (hI : (∀ m, st.1 = some m → ∀ q ∈ P, ∃ xm, q.minimumLen = some xm ∧ m ≤ xm) ∧
+      (st.2 = false → st.1 = none → P = []) ∧ (st.2 = true → st.1 = none))
+    (h : st' = stepMin p.minimumLen st) :
+    (∀ m, st'.1 = some m → ∀ q ∈ P ++ [p], ∃ xm, q.minimumLen = some xm ∧ m ≤ xm) ∧
+      (st'.2 = false → st'.1 = none → P ++ [p] = []) ∧ (st'.2 = true → st'.1 = none) := by
+  obtain ⟨h1, h2, h3⟩ := hI
+  obtain ⟨a, f⟩ := st
+  dsimp only at h1 h2 h3
+  cases f
+  · rcases hpm : p.minimumLen with _ | x
+    · rw [hpm, stepMin_none] at h
+      subst h
+      exact ⟨fun m hm => (by cases hm), fun h => (by cases h), fun _ => rfl⟩
+    · rw [hpm, stepMin_some] at h
+      split at h
+      · next hc =>
+        subst h
+        refine ⟨?_, fun _ h => (by cases h), fun h => by cases h⟩
+        intro m hm q hq
+        cases hm
+        rcases List.mem_append.mp hq with hq | hq
+        · rcases ha : a with _ | m'
+          · have := h2 rfl ha
+            subst this
+            simp at hq
+          · obtain ⟨xq, hxq, hle⟩ := h1 m' ha q hq
+            rw [ha] at hc
+            simp at hc
+            exact ⟨xq, hxq, by omega⟩
+        · have : q = p := by simpa using hq
+          subst this
+          exact ⟨_, hpm, Nat.le_refl _⟩
+      · next hc =>
+        subst h
+        refine ⟨?_, fun _ h => by rw [show a = none from h] at hc; simp at hc, fun h => by cases h⟩
+        intro m hm q hq
+        rcases List.mem_append.mp hq with hq | hq
+        · exact h1 m hm q hq
+        · have : q = p := by simpa using hq
+          subst this
+          rcases ha : a with _ | m'
+          · rw [ha] at hm; cases hm
+          · rw [ha] at hc hm
+            simp at hc hm
+            exact ⟨_, hpm, by omega⟩
+  · subst h
+    rw [stepMin_true]
+    refine ⟨?_, fun h => (by cases h), fun _ => h3 rfl⟩
+    intro m hm q hq
+    rcases List.mem_append.mp hq with hq | hq
+    · exact h1 m hm q hq
+    · rw [h3 rfl] at hm; cases hm
+
+theorem maxStep_inv {P : List Properties} {p : Properties} {st st' : Option Nat × Bool}
+    (hI : (∀ m, st.1 = some m → ∀ q ∈ P, ∃ xx, q.maximumLen = some xx ∧ xx ≤ m) ∧
+      (st.2 = false → st.1 = none → P = []) ∧ (st.2 = true → st.1 = none))
+    (h : st' = stepMax p.maximumLen st) :
+    (∀ m, st'.1 = some m → ∀ q ∈ P ++ [p], ∃ xx, q.maximumLen = some xx ∧ xx ≤ m) ∧
+      (st'.2 = false → st'.1 = none → P ++ [p] = []) ∧ (st'.2 = true → st'.1 = none) := by
+  obtain ⟨h1, h2, h3⟩ := hI
+  obtain ⟨a, f⟩ := st
+  dsimp only at h1 h2 h3
+  cases f
+  · rcases hpm : p.maximumLen with _ | x
+    · rw [hpm, stepMax_none] at h
+      subst h
+      exact ⟨fun m hm => (by cases hm), fun h => (by cases h), fun _ => rfl⟩
+    · rw [hpm, stepMax_some] at h
+      split at h
+      · next hc =>
+        subst h
+        refine ⟨?_, fun _ h => (by cases h), fun h => by cases h⟩
+        intro m hm q hq
+        cases hm
+        rcases List.mem_append.mp hq with hq | hq
+        · rcases ha : a with _ | m'
+          · have := h2 rfl ha
+            subst this
+            simp at hq
+          · obtain ⟨xq, hxq, hle⟩ := h1 m' ha q hq
+            rw [ha] at hc
+            simp at hc
+            exact ⟨xq, hxq, by omega⟩
+        · have : q = p := by simpa using hq
+          subst this
+          exact ⟨_, hpm, Nat.le_refl _⟩
+      · next hc =>
+        subst h
+        refine ⟨?_, fun _ h => by rw [show a = none from h] at hc; simp at hc, fun h => by cases h⟩
+        intro m hm q hq
+        rcases List.mem_append.mp hq with hq | hq
+        · exact h1 m hm q hq
+        · have : q = p := by simpa using hq
+          subst this
+          rcases ha : a with _ | m'
+          · rw [ha] at hm; cases hm
+          · rw [ha] at hc hm
+            simp at hc hm
+            exact ⟨_, hpm, by omega⟩
+  · subst h
+    rw [stepMax_true]
+    refine ⟨?_, fun h => (by cases h), fun _ => h3 rfl⟩
+    intro m hm q hq
+    rcases List.mem_append.mp hq with hq | hq
+    · exact h1 m hm q hq
+    · rw [h3 rfl] at hm; cases hm
+
+theorem forIn_post {α β : Type} (f : α → β → Id (ForInStep β)) (Rel : List α → β → β → Prop)
+    (hnil : ∀ b, Rel [] b b)
+    (hyield : ∀ x xs b b' r, f x b = ForInStep.yield b' → Rel xs b' r → Rel (x :: xs) b r)
+    (hdone : ∀ x xs b b', f x b = ForInStep.done b' → Rel (x :: xs) b b')
+    (l : List α) (b : β) (G : β → Prop) (hG : ∀ r, Rel l b r → G r) :
+    G (forIn (m := Id) l b f) := hG _ (forIn_rel f Rel hnil hyield hdone l b)
+
+def UInv (P : List Properties) (b : Properties × Bool × Bool) : Prop :=
+  ((∀ m, b.1.minimumLen = some m → ∀ q ∈ P, ∃ xm, q.minimumLen = some xm ∧ m ≤ xm) ∧
+    (b.2.1 = false → b.1.minimumLen = none → P = []) ∧ (b.2.1 = true → b.1.minimumLen = none)) ∧
+  ((∀ m, b.1.maximumLen = some m → ∀ q ∈ P, ∃ xx, q.maximumLen = some xx ∧ xx ≤ m) ∧
+    (b.2.2 = false → b.1.maximumLen = none → P = []) ∧ (b.2.2 = true → b.1.maximumLen = none)) ∧
+  (∀ l, b.1.lookSetPrefix.contains l = true → ∀ q ∈ P, q.lookSetPrefix.contains l = true) ∧
+  (∀ l, b.1.lookSetSuffix.contains l = true → ∀ q ∈ P, q.lookSetSuffix.contains l = true)
+
+theorem union_inv (props : Array Properties) :
+    (∀ m, (Properties.union props).minimumLen = some m → ∀ q ∈ props.toList,
+      ∃ xm, q.minimumLen = some xm ∧ m ≤ xm) ∧
+    (∀ m, (Properties.union props).maximumLen = some m → ∀ q ∈ props.toList,
+      ∃ xx, q.maximumLen = some xx ∧ xx ≤ m) ∧
+    (∀ l, (Properties.union props).lookSetPrefix.contains l = true → ∀ q ∈ props.toList,
+      q.lookSetPrefix.contains l = true) ∧
+    (∀ l, (Properties.union props).lookSetSuffix.contains l = true → ∀ q ∈ props.toList,
+      q.lookSetSuffix.contains l = true) := by
+  simp only [Properties.union, Id.run, bind, pure, ← Array.forIn_toList]
+  refine forIn_post _ (fun l b r => ∀ P, UInv P b → UInv (P ++ l) r) ?_ ?_ ?_ _ _
+    (fun (r : Properties × Bool × Bool) => (∀ m, r.1.minimumLen = some m → ∀ q ∈ props.toList,
+      ∃ xm, q.minimumLen = some xm ∧ m ≤ xm) ∧
+    (∀ m, r.1.maximumLen = some m → ∀ q ∈ props.toList,
+      ∃ xx, q.maximumLen = some xx ∧ xx ≤ m) ∧
+    (∀ l, r.1.lookSetPrefix.contains l = true → ∀ q ∈ props.toList,
+      q.lookSetPrefix.contains l = true) ∧
+    (∀ l, r.1.lookSetSuffix.contains l = true → ∀ q ∈ props.toList,
+      q.lookSetSuffix.contains l = true)) ?_
+  · intro b P hP
+    simpa using hP
+  · intro x xs b b' r h hr P hP
+    have key : (b'.1.minimumLen, b'.2.1) = stepMin x.minimumLen (b.1.minimumLen, b.2.1) ∧
+        (b'.1.maximumLen, b'.2.2) = stepMax x.maximumLen (b.1.maximumLen, b.2.2) ∧
+        b'.1.lookSetPrefix = b.1.lookSetPrefix.intersect x.lookSetPrefix ∧
+        b'.1.lookSetSuffix = b.1.lookSetSuffix.intersect x.lookSetSuffix := by
+      clear hr hP
+      repeat' split at h
+      all_goals (cases h; simp_all [stepMin, stepMax])
+    have hU : UInv (P ++ [x]) b' := by
+      refine ⟨minStep_inv (st := (b.1.minimumLen, b.2.1)) hP.1 key.1,
+        maxStep_inv (st := (b.1.maximumLen, b.2.2)) hP.2.1 key.2.1, ?_, ?_⟩
+      · intro l hl q hq
+        rw [key.2.2.1] at hl
+        obtain ⟨h1, h2⟩ := LookSet.contains_intersect hl
+        rcases List.mem_append.mp hq with hq | hq
+        · exact hP.2.2.1 l h1 q hq
+        · have : q = x := by simpa using hq
+          subst this; exact h2
+      · intro l hl q hq
+        rw [key.2.2.2] at hl
+        obtain ⟨h1, h2⟩ := LookSet.contains_intersect hl
+        rcases List.mem_append.mp hq with hq | hq
+        · exact hP.2.2.2 l h1 q hq
+        · have : q = x := by simpa using hq
+          subst this; exact h2
+    simpa using hr (P ++ [x]) hU
+  · intro x xs b b' h
+    repeat' split at h
+    all_goals simp at h
+  · intro r hr
+    have := hr [] ⟨⟨fun m hm => (by cases hm), fun _ _ => rfl, fun h => (by cases h)⟩,
+      ⟨fun m hm => (by cases hm), fun _ _ => rfl, fun h => (by cases h)⟩,
+      fun l hl q hq => (by cases hq), fun l hl q hq => (by cases hq)⟩
+    exact ⟨this.1.1, this.2.1.1, this.2.2.1, this.2.2.2⟩
+
+theorem rep_props_min (rep : Repetition) : ∀ k, (Properties.repetition rep).minimumLen = some k →
+    ∃ xm, rep.sub.props.minimumLen = some xm ∧ k ≤ xm * rep.min.toNat := by
+  intro k hk
+  simp only [Properties.repetition, Id.run, pure] at hk
+  split at hk <;> split at hk <;> dsimp only at hk <;>
+  (rcases hxm : rep.sub.props.minimumLen with _ | xm
+   · simp [hxm] at hk
+   · simp [hxm] at hk
+     exact ⟨xm, rfl, by rw [← hk]; exact Nat.min_le_left _ _⟩)
+
+theorem rep_props_max (rep : Repetition) : ∀ k, (Properties.repetition rep).maximumLen = some k →
+    ∃ R xx, rep.max = some R ∧ rep.sub.props.maximumLen = some xx ∧ k = xx * R.toNat := by
+  intro k hk
+  simp only [Properties.repetition, Id.run, pure] at hk
+  split at hk <;> split at hk <;> dsimp only at hk <;>
+  (rcases hr : rep.max with _ | R
+   · simp [hr] at hk
+   · rcases hxm : rep.sub.props.maximumLen with _ | xx
+     · simp [hr, hxm] at hk
+     · simp [hr, hxm] at hk
+       refine ⟨R, xx, rfl, rfl, ?_⟩
+       have : (if xx * R.toNat ≤ Leangrep.RegexSyntax.Hir.Properties.usizeMax then some (xx * R.toNat) else none) = some k := hk
+       split at this <;> simp_all)
+
+theorem rep_props_pfx (rep : Repetition) : ∀ l, (Properties.repetition rep).lookSetPrefix.contains l = true →
+    0 < rep.min.toNat ∧ rep.sub.props.lookSetPrefix.contains l = true := by
+  intro l hl
+  simp only [Properties.repetition, Id.run, pure] at hl
+  split at hl <;> split at hl <;> dsimp only at hl
+  all_goals first
+    | (exfalso; rw [LookSet.contains_empty] at hl; cases hl)
+    | exact ⟨by simp_all [UInt32.lt_iff_toNat_lt], hl⟩
+
+theorem rep_props_sfx (rep : Repetition) : ∀ l, (Properties.repetition rep).lookSetSuffix.contains l = true →
+    0 < rep.min.toNat ∧ rep.sub.props.lookSetSuffix.contains l = true := by
+  intro l hl
+  simp only [Properties.repetition, Id.run, pure] at hl
+  split at hl <;> split at hl <;> dsimp only at hl
+  all_goals first
+    | (exfalso; rw [LookSet.contains_empty] at hl; cases hl)
+    | exact ⟨by simp_all [UInt32.lt_iff_toNat_lt], hl⟩
+
+theorem rep_len {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {x : Hir} (hx : PropsSound x)
+    {n s e : Nat} (h : MatchesRep lm hay hs x n s e) :
+    (∀ xm, x.props.minimumLen = some xm → n * xm ≤ e - s) ∧
+    (∀ xx, x.props.maximumLen = some xx → e - s ≤ n * xx) :=
+  match h with
+  | .zero _ _ => ⟨fun _ _ => by simp, fun _ _ => by simp⟩
+  | .succ _ n s m e h1 h2 => by
+    have ih := rep_len hx h2
+    obtain ⟨hmin, hmax, -, -⟩ := hx lm hay hs s m h1
+    have h1' := h1.le
+    have h2' := (MatchesRep.span h2).1
+    refine ⟨fun xm hm => ?_, fun xx hm => ?_⟩
+    · have := ih.1 xm hm
+      simp only [hm, Option.all_some, decide_eq_true_eq] at hmin
+      rw [Nat.succ_mul]; omega
+    · have := ih.2 xx hm
+      simp only [hm, Option.all_some, decide_eq_true_eq] at hmax
+      rw [Nat.succ_mul]; omega
+
+theorem repetition_props (rep : Repetition) (hsub : PropsSound rep.sub) :
+    PropsSound ⟨.repetition rep, Properties.repetition rep⟩ := by
+  intro lm hay hs s e hm
+  obtain ⟨n, hmin, hmax, hr⟩ := matches_repetition_iff.mp hm
+  obtain ⟨hl1, hl2⟩ := rep_len hsub hr
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · dsimp only
+    rcases hk : (Properties.repetition rep).minimumLen with _ | k
+    · rfl
+    · obtain ⟨xm, hxm, hkx⟩ := rep_props_min rep k hk
+      have h1 := hl1 xm hxm
+      have h2 : xm * rep.min.toNat ≤ xm * n := Nat.mul_le_mul_left _ hmin
+      rw [Nat.mul_comm xm n] at h2
+      simp only [Option.all_some, decide_eq_true_eq]
+      omega
+  · dsimp only
+    rcases hk : (Properties.repetition rep).maximumLen with _ | k
+    · rfl
+    · obtain ⟨R, xx, hR, hxx, hkx⟩ := rep_props_max rep k hk
+      have h1 := hl2 xx hxx
+      have h2 : n * xx ≤ R.toNat * xx := Nat.mul_le_mul_right _ (hmax R hR)
+      rw [Nat.mul_comm xx R.toNat] at hkx
+      simp only [Option.all_some, decide_eq_true_eq]
+      omega
+  · intro l hl
+    obtain ⟨hpos, hl'⟩ := rep_props_pfx rep l hl
+    obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
+    obtain ⟨m, h1, -⟩ := rep_succ_iff.mp hr
+    exact (hsub lm hay hs s m h1).2.2.1 l hl'
+  · intro l hl
+    obtain ⟨hpos, hl'⟩ := rep_props_sfx rep l hl
+    obtain ⟨n', rfl⟩ : ∃ n', n = n' + 1 := ⟨n - 1, by omega⟩
+    obtain ⟨m, -, h2⟩ := rep_split (a := n') (b := 1) hr
+    obtain ⟨m', h3, h4⟩ := rep_succ_iff.mp h2
+    have := rep_zero_iff.mp h4
+    subst this
+    exact (hsub lm hay hs m m' h3).2.2.2 l hl'
+
+
+theorem utf8Size_mono {a b : Char} (h : a ≤ b) : a.utf8Size ≤ b.utf8Size := by
+  have h' : a.val.toNat ≤ b.val.toNat := h
+  simp only [Char.utf8Size, UInt32.le_iff_toNat_le, UInt32.toNat_ofNatLT]
+  repeat' split
+  all_goals omega
+
+theorem classU_min {cls : ClassUnicode} (hc : CanonU cls.ranges) {c : Char} (hh : cls.Has c) :
+    ∃ r, cls.ranges[0]? = some r ∧ r.start ≤ c := by
+  obtain ⟨r, hr, h1, h2⟩ := hh
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hr
+  have hi' : i < cls.ranges.size := by simpa using hi
+  have h0 : 0 < cls.ranges.size := by omega
+  refine ⟨cls.ranges[0], by simp [h0], ?_⟩
+  have hv := (validU_iff _).mp hc.1 0 h0
+  rw [getB _ 0 h0] at hv
+  simp only [Array.getElem_toList] at h1
+  rcases Nat.eq_zero_or_pos i with rfl | hpos
+  · exact h1
+  · have := canonU_lt _ hc 0 i hpos hi'
+    rw [getB _ 0 h0, getB _ i hi'] at this
+    have e1 : cls.ranges[0].start.val.toNat ≤ cls.ranges[0].end.val.toNat := hv
+    have e2 : cls.ranges[i].start.val.toNat ≤ c.val.toNat := h1
+    exact UInt32.le_iff_toNat_le.mpr (by
+      have : cls.ranges[0].end.val.toNat < cls.ranges[i].start.val.toNat := this
+      omega)
+
+theorem classU_max {cls : ClassUnicode} (hc : CanonU cls.ranges) {c : Char} (hh : cls.Has c) :
+    ∃ r, cls.ranges.back? = some r ∧ c ≤ r.end := by
+  obtain ⟨r, hr, h1, h2⟩ := hh
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hr
+  have hi' : i < cls.ranges.size := by simpa using hi
+  have hl : cls.ranges.size - 1 < cls.ranges.size := by omega
+  refine ⟨cls.ranges[cls.ranges.size - 1], by simp [Array.back?_eq_getElem?], ?_⟩
+  have hv := (validU_iff _).mp hc.1 (cls.ranges.size - 1) hl
+  rw [getB _ _ hl] at hv
+  simp only [Array.getElem_toList] at h2
+  rcases Nat.lt_or_ge i (cls.ranges.size - 1) with hlt | hge
+  · have := canonU_lt _ hc i (cls.ranges.size - 1) hlt hl
+    rw [getB _ i hi', getB _ _ hl] at this
+    have e1 : cls.ranges[cls.ranges.size - 1].start.val.toNat ≤ cls.ranges[cls.ranges.size - 1].end.val.toNat := hv
+    have e2 : c.val.toNat ≤ cls.ranges[i].end.val.toNat := h2
+    exact UInt32.le_iff_toNat_le.mpr (by
+      have : cls.ranges[i].end.val.toNat < cls.ranges[cls.ranges.size - 1].start.val.toNat := this
+      omega)
+  · have : i = cls.ranges.size - 1 := by omega
+    subst this
+    exact h2
+
+theorem no_look {ls : LookSet} (h : ls = LookSet.empty) (l : Look) : ls.contains l ≠ true := by
+  rw [h, LookSet.contains_empty]; simp
+
+theorem empty_props : PropsSound ⟨.empty, Properties.empty⟩ := by
+  intro lm hay hs s e hm
+  have := matches_empty_iff.mp hm
+  subst this
+  exact ⟨by simp [Properties.empty], by simp [Properties.empty],
+    fun l hl => absurd hl (no_look rfl l), fun l hl => absurd hl (no_look rfl l)⟩
+
+theorem literal_props (lit : Literal) : PropsSound ⟨.literal lit, Properties.ofLiteral lit⟩ := by
+  intro lm hay hs s e hm
+  obtain ⟨-, rfl⟩ := matches_literal_iff.mp hm
+  exact ⟨by simp [Properties.ofLiteral], by simp [Properties.ofLiteral],
+    fun l hl => absurd hl (no_look rfl l), fun l hl => absurd hl (no_look rfl l)⟩
+
+theorem classBytes_props (cls : ClassBytes) :
+    PropsSound ⟨.class (.bytes cls), Properties.class (.bytes cls)⟩ := by
+  intro lm hay hs s e hm
+  obtain ⟨b, -, hc, rfl⟩ := matches_classBytes_iff.mp hm
+  have hne : cls.ranges.isEmpty = false := by
+    obtain ⟨r, hr, -⟩ := hc
+    cases hh : cls.ranges.isEmpty
+    · rfl
+    · rw [Array.isEmpty_iff] at hh
+      rw [hh] at hr
+      simp at hr
+  exact ⟨by simp [Properties.class, Class.minimumLen, ClassBytes.minimumLen, hne],
+    by simp [Properties.class, Class.maximumLen, ClassBytes.maximumLen, hne],
+    fun l hl => absurd hl (no_look rfl l), fun l hl => absurd hl (no_look rfl l)⟩
+
+theorem classUnicode_props (cls : ClassUnicode) (hcan : CanonU cls.ranges) :
+    PropsSound ⟨.class (.unicode cls), Properties.class (.unicode cls)⟩ := by
+  intro lm hay hs s e hm
+  obtain ⟨c, -, hc, rfl⟩ := matches_classUnicode_iff.mp hm
+  refine ⟨?_, ?_, fun l hl => absurd hl (no_look rfl l), fun l hl => absurd hl (no_look rfl l)⟩
+  · obtain ⟨r, hr, hle⟩ := classU_min hcan hc
+    have := utf8Size_mono hle
+    simp [Properties.class, Class.minimumLen, ClassUnicode.minimumLen, hr, String.length_utf8EncodeChar]
+    exact this
+  · obtain ⟨r, hr, hle⟩ := classU_max hcan hc
+    have := utf8Size_mono hle
+    simp [Properties.class, Class.maximumLen, ClassUnicode.maximumLen, hr, String.length_utf8EncodeChar]
+    exact this
+
+theorem look_props (l : Look) : PropsSound ⟨.look l, Properties.look l⟩ := by
+  intro lm hay hs s e hm
+  obtain ⟨hl, rfl⟩ := matches_look_iff.mp hm
+  refine ⟨by simp [Properties.look, Properties.empty], by simp [Properties.look, Properties.empty], ?_, ?_⟩
+  · intro l' hl'
+    have := LookSet.contains_singleton hl'
+    subst this; exact hl
+  · intro l' hl'
+    have := LookSet.contains_singleton hl'
+    subst this; exact hl
+
+theorem capture_props (cap : Capture) (hsub : PropsSound cap.sub) :
+    PropsSound ⟨.capture cap, Properties.capture cap⟩ := by
+  intro lm hay hs s e hm
+  exact hsub lm hay hs s e (matches_capture_iff.mp hm)
+
+theorem all_le_of {o : Option Nat} {n : Nat} (h : ∀ k, o = some k → k ≤ n) : o.all (· ≤ n) = true := by
+  cases o <;> simp_all
+
+theorem all_ge_of {o : Option Nat} {n : Nat} (h : ∀ k, o = some k → n ≤ k) : o.all (n ≤ ·) = true := by
+  cases o <;> simp_all
+
+theorem alternation_props (subs : Array Hir) (hps : ∀ x ∈ subs.toList, PropsSound x) :
+    PropsSound ⟨.alternation subs, Properties.alternation subs⟩ := by
+  intro lm hay hs s e hm
+  obtain ⟨x, hx, hxm⟩ := matches_alternation_iff.mp hm
+  obtain ⟨hmin, hmax, hpre, hsuf⟩ := hps x hx lm hay hs s e hxm
+  obtain ⟨u1, u2, u3, u4⟩ := union_inv (subs.map (·.props))
+  have hq : x.props ∈ (subs.map (·.props)).toList := by
+    rw [Array.toList_map]; exact List.mem_map_of_mem hx
+  refine ⟨all_le_of fun k hk => ?_, all_ge_of fun k hk => ?_, ?_, ?_⟩
+  · obtain ⟨xm, hxm, hle⟩ := u1 k hk _ hq
+    rw [hxm] at hmin
+    simp only [Option.all_some, decide_eq_true_eq] at hmin
+    omega
+  · obtain ⟨xx, hxx, hle⟩ := u2 k hk _ hq
+    rw [hxx] at hmax
+    simp only [Option.all_some, decide_eq_true_eq] at hmax
+    omega
+  · intro l hl
+    exact hpre l (u3 l hl _ hq)
+  · intro l hl
+    exact hsuf l (u4 l hl _ hq)
+
+-- PRIMARY_SPEC (A5): what the properties of a well-formed HIR say holds of each of its matches.
+theorem props_sound (h : Hir) (hwf : h.WF) : PropsSound h := by
+  induction hwf with
+  | empty => exact empty_props
+  | literal lit => exact literal_props lit
+  | classBytes cls _ => exact classBytes_props cls
+  | classUnicode cls hc => exact classUnicode_props cls hc
+  | look l => exact look_props l
+  | repetition rep _ _ ih => exact repetition_props rep ih
+  | capture cap _ ih => exact capture_props cap ih
+  | concat subs _ ih => exact concat_props subs ih
+  | alternation subs _ ih => exact alternation_props subs ih
+
+/-- info: 'Leangrep.RegexSyntax.Hir.props_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms props_sound
+
 end Leangrep.RegexSyntax.Hir
