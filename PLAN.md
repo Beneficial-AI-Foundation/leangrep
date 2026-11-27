@@ -18531,7 +18531,7 @@ index 19ae53f..f43859a 100644
 'partial def'` on the three files prints nothing; the four commands give the counts P19.1
 recorded, and `lint: ok`.
 
-### P19.3 `[ ]` grep-regex: the AST analysis, the banned byte, the line-terminator strip, the non-matching bytes
+### P19.3 `[x]` grep-regex: the AST analysis, the banned byte, the line-terminator strip, the non-matching bytes
 
 **Files:** `Leangrep/GrepRegex/Ast.lean`, `Ban.lean`, `Strip.lean`, `NonMatching.lean`.
 

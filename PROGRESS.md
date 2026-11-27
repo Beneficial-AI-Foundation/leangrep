@@ -18490,3 +18490,15 @@ Started from `47896c902403b4c10bf14dee18c5def5cff579e0` (`main`). Patch `.lake/p
 - Evidence: `.lake/p19/P19.2/` (`four-*`, `done-when.txt`, `status-after-commit.txt`, `report.md`). The collaborator's uncommitted edit of `Leangrep/AhoCorasick/Packed/RabinKarp.lean` was present and not committed; `bench.txt` and `bench-ctl.txt` left alone.
 - Stubs: none added or removed. Performance notes: none.
 - Next: P19.3.
+
+## Session 260: 2026-11-27: P19.3: grep-regex: the AST analysis, the banned byte, the line-terminator strip, the non-matching bytes
+
+Started from `895d92810af87d1481f7484fd9a594ef441ad71f` (`main`). Patch `.lake/p19/P19.3.patch` extracted from PLAN.md with the printed `awk`; sha256 `582fbe8d5272dc8ef393d9b7307f42e0eb73abad410cca218d38abe3ebbc2792` (the coordinator's hash); `git apply --check` exit 0; applied.
+
+- **Made total (6):** `AstAnalysis.fromAstImpl`, `fromAstClassSet`, `fromAstClassSetItem` (`Ast.lean`); `Ban.check` (`Ban.lean`); `stripFromMatchAscii` (`Strip.lean`); `removeMatchingBytes` (`NonMatching.lean`). Added to `LeangrepProofs/Totality.lean` (eight lines, six `eq_def` examples); six lines removed from `scripts/partial-allowed.txt`.
+- **Counts (rule 3), before (P19.2's entry and the coordinator's check of `895d928`) and after (patch, `four-*`), all equal:** `lake build` 460 jobs; `lake test` 75 summary lines, 732,873 passed, 0 failed, 25,968 skipped, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. All four exit statuses 0. Binaries after the patch: `leangrep` `c614f3ba2306d693c44cc53439d356ccc907f6a6ebb71f2cb564ecd437ab741f`, `leangrep_test` `9014d935d3b1d68d29225cc4969f4a68a999ffc4bb81fab2981d2a00310af4dd`.
+- **Done-when:** `/usr/bin/grep -vcE '^\s*(#|$)' scripts/partial-allowed.txt` prints `62`; `/usr/bin/grep -n 'partial def'` on `Leangrep/GrepRegex/Ast.lean`, `Ban.lean`, `Strip.lean` and `NonMatching.lean` prints nothing (exit 1).
+- **Timing:** not timed (rule 5: P19.1 to P19.3 are timed only by P19.14's table).
+- Evidence: `.lake/p19/P19.3/` (`four-*`, `done-when.txt`, `status-after-commit.txt`, `report.md`). The collaborator's uncommitted edit of `Leangrep/AhoCorasick/Packed/RabinKarp.lean` was present and not committed; `bench.txt` and `bench-ctl.txt` left alone.
+- Stubs: none added or removed. Performance notes: none.
+- Next: P19.4.

@@ -10,22 +10,22 @@ namespace Leangrep.GrepRegex.Ban
 open Leangrep.RegexSyntax
 
 /-- `check`: an error when a sub-expression of `expr` must match `byte`. -/
-partial def check (expr : Hir) (byte : UInt8) : Except Error Unit := do
+def check (expr : Hir) (byte : UInt8) : Except Error Unit := do
   if byte ≥ 0x80 then
     panic! "ban byte must be ASCII" -- unreachable: Rust asserts it; ripgrep bans only NUL
   let ch := Char.ofNat byte.toNat
   let invalid : Except Error Unit := throw (.new (.banned byte))
-  match expr.kind with
-  | .empty | .look _ => pure ()
-  | .literal lit => if lit.bytes.toList.contains byte then invalid
-  | .class (.unicode cls) =>
+  match expr with
+  | ⟨.empty, _⟩ | ⟨.look _, _⟩ => pure ()
+  | ⟨.literal lit, _⟩ => if lit.bytes.toList.contains byte then invalid
+  | ⟨.class (.unicode cls), _⟩ =>
     if (cls.ranges.map (·.len)).sum == 1 && cls.ranges.any (fun r => r.start ≤ ch && ch ≤ r.end)
     then invalid
-  | .class (.bytes cls) =>
+  | ⟨.class (.bytes cls), _⟩ =>
     if (cls.ranges.map (·.len)).sum == 1 && cls.ranges.any (fun r => r.start ≤ byte && byte ≤ r.end)
     then invalid
-  | .repetition x => check x.sub byte
-  | .capture x => check x.sub byte
-  | .concat xs | .alternation xs => xs.forM (check · byte)
+  | ⟨.repetition ⟨_, _, _, sub⟩, _⟩ => check sub byte
+  | ⟨.capture ⟨_, _, sub⟩, _⟩ => check sub byte
+  | ⟨.concat xs, _⟩ | ⟨.alternation xs, _⟩ => xs.attach.forM fun ⟨x, _⟩ => check x byte
 
 end Leangrep.GrepRegex.Ban

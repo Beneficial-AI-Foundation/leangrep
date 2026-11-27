@@ -38,31 +38,31 @@ def fromAstLiteral (self : AstAnalysis) (ast : Ast.Literal) : AstAnalysis :=
   { anyLiteral := true, anyUppercase := self.anyUppercase || isUppercase ast.c }
 
 mutual
-partial def fromAstImpl (self : AstAnalysis) (ast : Ast) : AstAnalysis :=
+def fromAstImpl (self : AstAnalysis) (ast : Ast) : AstAnalysis :=
   if self.done then self else
   match ast with
   | .empty _ | .flags _ | .dot _ | .assertion _ | .classUnicode _ | .classPerl _ => self
   | .literal x => self.fromAstLiteral x
-  | .classBracketed x => self.fromAstClassSet x.kind
-  | .repetition x => self.fromAstImpl x.ast
-  | .group x => self.fromAstImpl x.ast
-  | .alternation alt => alt.asts.foldl fromAstImpl self
-  | .concat alt => alt.asts.foldl fromAstImpl self
+  | .classBracketed ⟨_, _, kind⟩ => self.fromAstClassSet kind
+  | .repetition ⟨_, _, _, ast⟩ => self.fromAstImpl ast
+  | .group ⟨_, _, ast⟩ => self.fromAstImpl ast
+  | .alternation ⟨_, asts⟩ => asts.foldl fromAstImpl self
+  | .concat ⟨_, asts⟩ => asts.foldl fromAstImpl self
 
-partial def fromAstClassSet (self : AstAnalysis) (ast : Ast.ClassSet) : AstAnalysis :=
+def fromAstClassSet (self : AstAnalysis) (ast : Ast.ClassSet) : AstAnalysis :=
   if self.done then self else
   match ast with
   | .item item => self.fromAstClassSetItem item
-  | .binaryOp x => (self.fromAstClassSet x.lhs).fromAstClassSet x.rhs
+  | .binaryOp ⟨_, _, lhs, rhs⟩ => (self.fromAstClassSet lhs).fromAstClassSet rhs
 
-partial def fromAstClassSetItem (self : AstAnalysis) (ast : Ast.ClassSetItem) : AstAnalysis :=
+def fromAstClassSetItem (self : AstAnalysis) (ast : Ast.ClassSetItem) : AstAnalysis :=
   if self.done then self else
   match ast with
   | .empty _ | .ascii _ | .unicode _ | .perl _ => self
   | .literal x => self.fromAstLiteral x
   | .range x => (self.fromAstLiteral x.start).fromAstLiteral x.end
-  | .bracketed x => self.fromAstClassSet x.kind
-  | .union union => union.items.foldl fromAstClassSetItem self
+  | .bracketed ⟨_, _, kind⟩ => self.fromAstClassSet kind
+  | .union ⟨_, items⟩ => items.foldl fromAstClassSetItem self
 end
 
 /-- `AstAnalysis::from_ast` -/

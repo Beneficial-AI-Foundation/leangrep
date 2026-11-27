@@ -8,16 +8,10 @@ Leangrep/Core/Flags/Parse.lean parse
 Leangrep/Core/Main.lean next
 Leangrep/Globset/Glob.lean parse
 Leangrep/Globset/Glob.lean tokensToRegex
-Leangrep/GrepRegex/Ast.lean fromAstClassSet
-Leangrep/GrepRegex/Ast.lean fromAstClassSetItem
-Leangrep/GrepRegex/Ast.lean fromAstImpl
-Leangrep/GrepRegex/Ban.lean check
 Leangrep/GrepRegex/Literal.lean extract
 Leangrep/GrepRegex/Literal.lean extractAlternation
 Leangrep/GrepRegex/Literal.lean extractConcat
 Leangrep/GrepRegex/Literal.lean extractRepetition
-Leangrep/GrepRegex/NonMatching.lean removeMatchingBytes
-Leangrep/GrepRegex/Strip.lean stripFromMatchAscii
 Leangrep/Ignore/Dir.lean parents
 Leangrep/Ignore/Gitignore.lean matchedPathOrAnyParents
 Leangrep/Ignore/IO/Walk.lean next

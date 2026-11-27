@@ -29,3 +29,11 @@ example := @RegexSyntax.Ast.Parse.nestAst.eq_def
 example := @RegexSyntax.Ast.Parse.nestClassSet.eq_def
 example := @RegexSyntax.Ast.Parse.nestClassItem.eq_def
 example := @RegexSyntax.Hir.Print.print.eq_def
+
+-- P19.3
+example := @GrepRegex.AstAnalysis.fromAstImpl.eq_def
+example := @GrepRegex.AstAnalysis.fromAstClassSet.eq_def
+example := @GrepRegex.AstAnalysis.fromAstClassSetItem.eq_def
+example := @GrepRegex.Ban.check.eq_def
+example := @GrepRegex.stripFromMatchAscii.eq_def
+example := @GrepRegex.removeMatchingBytes.eq_def
