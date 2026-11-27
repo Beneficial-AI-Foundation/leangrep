@@ -18,6 +18,11 @@ Proofs about `Leangrep/AhoCorasick/Nfa/Noncontiguous.lean` (PLAN.md P18.6c to P1
   fold over the 256 bytes (its `for` loop, unfolded).
 * `TrieWF`, `trie_wf` (P18.6c): `NFA.trie` has `TransWF`; a state's matches are the live needles
   that are its label, in order; every state but the start state fails to the start state.
+* `FailWF`, `unshuffled_wf` (P18.6d, P18.6e): `NFA.unshuffled` has the failure transitions and the
+  matches of the leftmost-first automaton.
+* `new_failWF`, `new_isMatch`, `new_sem` (P18.6f): `shuffle` renames the states (`Ren`: a permutation
+  `π` of the IDs with `π 0 = 0` and `π 1 = 1`, every ID held by a state and every entry of a dense row
+  renamed), so `NFA.new` keeps `FailWF` and has `Sem`; what the shuffle needs of its input is `Lay`.
 -/
 
 namespace Leangrep.AhoCorasick.Nfa.Noncontiguous
@@ -4223,5 +4228,1283 @@ theorem unshuffled_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
 /-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.unshuffled_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms unshuffled_wf
+
+
+/-! P18.6f helpers, part 1: the swaps -/
+
+theorem arr_get!_swap {α : Type} [Inhabited α] (xs : Array α) (i j k : Nat) (hi : i < xs.size)
+    (hj : j < xs.size) :
+    (xs.swapIfInBounds i j)[k]! = if k = i then xs[j]! else if k = j then xs[i]! else xs[k]! := by
+  by_cases hk : k < xs.size
+  · have h2 : k < (xs.swapIfInBounds i j).size := by simpa using hk
+    rw [getElem!_pos _ k h2, Array.getElem_swapIfInBounds h2]
+    by_cases h1 : k = i
+    · simp [h1, hj]
+    · by_cases h2' : k = j
+      · subst h2'
+        by_cases hji : k = i
+        · exact absurd hji h1
+        · simp [hji, hi]
+      · simp [h1, h2', getElem!_pos xs k hk]
+  · have h2 : ¬ k < (xs.swapIfInBounds i j).size := by simpa using hk
+    rw [getElem!_neg _ k h2]
+    have h3 : k ≠ i := by omega
+    have h4 : k ≠ j := by omega
+    rw [ite_neg' h3, ite_neg' h4, getElem!_neg xs k hk]
+
+/-- `M` is a permutation of `[0, n)` with inverse `σ`. -/
+structure PI (n : Nat) (M : Array Nat) (σ : Nat → Nat) : Prop where
+  size : M.size = n
+  fwd : ∀ i, i < n → M[i]! < n ∧ σ M[i]! = i
+  bwd : ∀ s, s < n → σ s < n ∧ M[σ s]! = s
+
+theorem PI.swap {n : Nat} {M : Array Nat} {σ : Nat → Nat} (h : PI n M σ) {p q : Nat} (hp : p < n)
+    (hq : q < n) :
+    PI n (M.swapIfInBounds p q) (fun s => if σ s = p then q else if σ s = q then p else σ s) := by
+  have hM : ∀ k, (M.swapIfInBounds p q)[k]! = if k = p then M[q]! else if k = q then M[p]! else M[k]! :=
+    fun k => arr_get!_swap M p q k (by have := h.size; omega) (by have := h.size; omega)
+  refine ⟨by simp [h.size], fun i hi => ?_, fun s hs => ?_⟩
+  · rw [hM i]
+    have hfp := h.fwd p hp
+    have hfq := h.fwd q hq
+    have hfi := h.fwd i hi
+    by_cases h1 : i = p
+    · rw [ite_pos' h1]
+      refine ⟨hfq.1, ?_⟩
+      simp only [hfq.2]
+      by_cases h3 : q = p <;> simp [h3] <;> omega
+    · rw [ite_neg' h1]
+      by_cases h2 : i = q
+      · rw [ite_pos' h2]
+        refine ⟨hfp.1, ?_⟩
+        simp only [hfp.2]
+        by_cases h3 : p = q <;> simp <;> omega
+      · rw [ite_neg' h2]
+        refine ⟨hfi.1, ?_⟩
+        simp only [hfi.2]
+        simp [h1, h2]
+  · have hb := h.bwd s hs
+    by_cases h1 : σ s = p
+    · simp only [h1, ite_true]
+      refine ⟨hq, ?_⟩
+      rw [hM q]
+      by_cases h3 : q = p
+      · rw [ite_pos' h3, h3, ← h1]; exact hb.2
+      · rw [ite_neg' h3, ite_pos' rfl, ← h1]; exact hb.2
+    · simp only [h1, ite_false]
+      by_cases h2 : σ s = q
+      · simp only [h2, ite_true]
+        refine ⟨hp, ?_⟩
+        rw [hM p, ite_pos' rfl, ← h2]; exact hb.2
+      · simp only [h2, ite_false]
+        refine ⟨hb.1, ?_⟩
+        rw [hM, ite_neg' h1, ite_neg' h2]; exact hb.2
+
+/-! P18.6f helpers, part 2: the swap phase of `shuffle` -/
+
+/-- One step of the first loop of `shuffle`. -/
+def shStep (acc : Remapper × NFA × Nat) (sid : Nat) : Remapper × NFA × Nat :=
+  match acc with
+  | (remapper, nfa, nextAvail) =>
+    if sid < 4 || !nfa.states[sid]!.isMatch then (remapper, nfa, nextAvail)
+    else
+      let (remapper, nfa) := remapper.swap nfa sid nextAvail
+      (remapper, nfa, nextAvail + 1)
+
+/-- The two swaps that put the start states last. -/
+def sw2 (oldUid oldAid : Nat) (R1 : Remapper) (C1 : NFA) (a : Nat) : Remapper × NFA :=
+  let s1 := R1.swap C1 oldAid (a - 1)
+  s1.1.swap s1.2 oldUid (a - 2)
+
+/-- What `shuffle` does after its first loop. -/
+def shTail (oldUid oldAid : Nat) (acc : Remapper × NFA × Nat) : NFA :=
+  let a := acc.2.2
+  let s2 := sw2 oldUid oldAid acc.1 acc.2.1 a
+  let C4 := { s2.2 with special := { s2.2.special with
+      maxMatchId := if s2.2.states[a - 1]!.isMatch then a - 1 else a - 3,
+      startUnanchoredId := a - 2, startAnchoredId := a - 1 } }
+  s2.1.remap C4
+
+theorem shuffle_eq (N : NFA) :
+    shuffle N = shTail N.special.startUnanchoredId N.special.startAnchoredId
+      ((List.range N.states.size).foldl shStep (Remapper.new N, N, 4)) := rfl
+
+/-- `C` is `N` with some states swapped, `R` remembers how. -/
+structure RI (N : NFA) (R : Remapper) (C : NFA) (σ : Nat → Nat) : Prop where
+  perm : PI N.states.size R.map σ
+  size : C.states.size = N.states.size
+  dense : C.dense = N.dense
+  pl : C.patternLens = N.patternLens
+  mx : C.maxPatternLen = N.maxPatternLen
+  bc : C.byteClasses = N.byteClasses
+  special : C.special = N.special
+  rel : ∀ i, i < N.states.size → C.states[i]! = N.states[R.map[i]!]!
+
+theorem RI.swap {N : NFA} {R : Remapper} {C : NFA} {σ : Nat → Nat} (h : RI N R C σ) {p q : Nat}
+    (hp : p < N.states.size) (hq : q < N.states.size) :
+    (∃ σ', RI N (R.swap C p q).1 (R.swap C p q).2 σ') ∧
+    (∀ i, (R.swap C p q).1.map[i]! =
+      if i = p then R.map[q]! else if i = q then R.map[p]! else R.map[i]!) ∧
+    (∀ i, (R.swap C p q).2.states[i]! =
+      if i = p then C.states[q]! else if i = q then C.states[p]! else C.states[i]!) := by
+  have hRs := h.perm.size
+  have hCp : p < C.states.size := by rw [h.size]; exact hp
+  have hCq : q < C.states.size := by rw [h.size]; exact hq
+  by_cases hpq : p = q
+  · subst hpq
+    have e : R.swap C p p = (R, C) := by simp [Remapper.swap]
+    rw [e]
+    refine ⟨⟨σ, h⟩, fun i => ?_, fun i => ?_⟩
+    · by_cases hi : i = p <;> simp [hi]
+    · by_cases hi : i = p <;> simp [hi]
+  · have e : R.swap C p q = (⟨R.map.swapIfInBounds p q⟩, C.swapStates p q) := by
+      simp [Remapper.swap, hpq]
+    rw [e]
+    have hps := h.perm.swap hp hq
+    have hM : ∀ i, (R.map.swapIfInBounds p q)[i]! =
+        if i = p then R.map[q]! else if i = q then R.map[p]! else R.map[i]! :=
+      fun i => arr_get!_swap R.map p q i (by omega) (by omega)
+    have hS : ∀ i, (C.swapStates p q).states[i]! =
+        if i = p then C.states[q]! else if i = q then C.states[p]! else C.states[i]! :=
+      fun i => arr_get!_swap C.states p q i hCp hCq
+    refine ⟨⟨_, ⟨hps, ?_, h.dense, h.pl, h.mx, h.bc, h.special, ?_⟩⟩, hM, hS⟩
+    · simp [NFA.swapStates, h.size]
+    · intro i hi
+      rw [hS i]
+      show _ = N.states[(R.map.swapIfInBounds p q)[i]!]!
+      rw [hM i]
+      by_cases h1 : i = p
+      · simp only [h1, ite_true]; exact h.rel q hq
+      · by_cases h2 : i = q
+        · have hqp : ¬ q = p := fun e => hpq e.symm
+          simp only [h2, hqp, ite_true, ite_false]; exact h.rel p hp
+        · simp only [h1, h2, ite_false]; exact h.rel i hi
+
+/-- The first loop after `k` states. -/
+structure Q (N : NFA) (k : Nat) (R : Remapper) (C : NFA) (a : Nat) : Prop where
+  ri : ∃ σ, RI N R C σ
+  fix : ∀ i, (i < 4 ∨ k ≤ i) → i < N.states.size → R.map[i]! = i
+  a4 : 4 ≤ a
+  ale : a ≤ max 4 k
+  mt : ∀ i, 4 ≤ i → i < a → C.states[i]!.isMatch = true
+  nm : ∀ i, a ≤ i → i < k → C.states[i]!.isMatch = false
+
+theorem range_get! {n i : Nat} (hi : i < n) : (Array.range n)[i]! = i := by
+  rw [getElem!_pos _ i (by simpa using hi)]; simp
+
+theorem shStep_skip (R : Remapper) (C : NFA) (a k : Nat)
+    (hc : (decide (k < 4) || !C.states[k]!.isMatch) = true) : shStep (R, C, a) k = (R, C, a) := by
+  simp only [shStep, hc, ite_true]
+
+theorem shStep_swap (R : Remapper) (C : NFA) (a k : Nat)
+    (hc : ¬ (decide (k < 4) || !C.states[k]!.isMatch) = true) :
+    shStep (R, C, a) k = ((R.swap C k a).1, (R.swap C k a).2, a + 1) := by
+  have hc' : (decide (k < 4) || !C.states[k]!.isMatch) = false := by simpa using hc
+  simp only [shStep, hc']
+  rfl
+
+theorem Q.zero (N : NFA) : Q N 0 (Remapper.new N) N 4 := by
+  refine ⟨⟨fun s => s, ⟨?_, ?_, ?_⟩, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩, ?_, Nat.le_refl _, by simp, ?_, ?_⟩
+  · simp [Remapper.new]
+  · intro i hi
+    have : (Remapper.new N).map[i]! = i := range_get! hi
+    simp [this, hi]
+  · intro s hs
+    have : (Remapper.new N).map[s]! = s := range_get! hs
+    simp [this, hs]
+  · intro i hi
+    show N.states[i]! = N.states[(Array.range N.states.size)[i]!]!
+    rw [range_get! hi]
+  · intro i _ hi'
+    show (Array.range N.states.size)[i]! = i
+    exact range_get! hi'
+  · intro i h1 h2; omega
+  · intro i h1 h2; omega
+
+theorem Q.skip {N : NFA} {k : Nat} {R : Remapper} {C : NFA} {a : Nat} (h : Q N k R C a)
+    (hc : (decide (k < 4) || !C.states[k]!.isMatch) = true) : Q N (k + 1) R C a := by
+  refine ⟨h.ri, fun i h1 h2 => h.fix i (by omega) h2, h.a4, by have := h.ale; omega, h.mt,
+    fun i h1 h2 => ?_⟩
+  by_cases hik : i = k
+  · subst hik
+    have := h.a4
+    simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at hc
+    rcases hc with hc | hc
+    · omega
+    · exact hc
+  · exact h.nm i h1 (by omega)
+
+theorem Q.swap {N : NFA} {k : Nat} {R : Remapper} {C : NFA} {a : Nat} (h : Q N k R C a)
+    (hk : k < N.states.size)
+    (hc : ¬ (decide (k < 4) || !C.states[k]!.isMatch) = true) :
+    Q N (k + 1) (R.swap C k a).1 (R.swap C k a).2 (a + 1) := by
+  obtain ⟨⟨σ, hri⟩, hfix, ha4, hale, hmt, hnm⟩ := h
+  simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.not_eq_true', not_or, Nat.not_lt] at hc
+  obtain ⟨hk4, hcm⟩ := hc
+  have hmatch : C.states[k]!.isMatch = true := by simpa using hcm
+  have han : a < N.states.size := by omega
+  obtain ⟨⟨σ', hri'⟩, hM, hS⟩ := hri.swap hk han
+  refine ⟨⟨σ', hri'⟩, fun i h1 h2 => ?_, by omega, by omega, fun i h1 h2 => ?_, fun i h1 h2 => ?_⟩
+  · rw [hM i]
+    have h3 : i ≠ k := by omega
+    have h4 : i ≠ a := by omega
+    rw [ite_neg' h3, ite_neg' h4]
+    exact hfix i (by omega) h2
+  · rw [hS i]
+    by_cases h3 : i = k
+    · simp only [h3, ite_true]
+      have : k = a := by omega
+      subst this
+      exact hmatch
+    · rw [ite_neg' h3]
+      by_cases h4 : i = a
+      · simp only [h4, ite_true]; subst h4; exact hmatch
+      · rw [ite_neg' h4]; exact hmt i h1 (by omega)
+  · rw [hS i]
+    by_cases h3 : i = k
+    · simp only [h3, ite_true]
+      exact hnm a (Nat.le_refl _) (by omega)
+    · rw [ite_neg' h3]
+      have h4 : i ≠ a := by omega
+      rw [ite_neg' h4]; exact hnm i (by omega) (by omega)
+
+theorem Q.fold {N : NFA} :
+    ∀ k, k ≤ N.states.size → Q N k ((List.range k).foldl shStep (Remapper.new N, N, 4)).1
+      ((List.range k).foldl shStep (Remapper.new N, N, 4)).2.1
+      ((List.range k).foldl shStep (Remapper.new N, N, 4)).2.2 := by
+  intro k
+  induction k with
+  | zero => intro _; exact Q.zero N
+  | succ k ih =>
+    intro hk
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    have ih' := ih (by omega)
+    generalize (List.range k).foldl shStep (Remapper.new N, N, 4) = acc at ih' ⊢
+    obtain ⟨R, C, a⟩ := acc
+    by_cases hc : (decide (k < 4) || !C.states[k]!.isMatch) = true
+    · rw [shStep_skip R C a k hc]; exact ih'.skip hc
+    · rw [shStep_swap R C a k hc]; exact ih'.swap (by omega) hc
+
+/-- the swap of two positions as a map of positions -/
+def gsw (p q i : Nat) : Nat := if i = p then q else if i = q then p else i
+
+theorem ga (a n i : Nat) (h4 : 4 ≤ a) (han : a ≤ n) (h2 : 2 ≤ i) (hin : i < n) :
+    2 ≤ gsw 3 (a - 1) (gsw 2 (a - 2) i) ∧ gsw 3 (a - 1) (gsw 2 (a - 2) i) < n ∧
+    ((4 ≤ gsw 3 (a - 1) (gsw 2 (a - 2) i) ∧ gsw 3 (a - 1) (gsw 2 (a - 2) i) < a) ↔ i < a - 2) := by
+  simp only [gsw]
+  repeat' split
+  all_goals omega
+
+theorem ite_gsw {α : Type} (f : Nat → α) (p q i : Nat) :
+    (if i = p then f q else if i = q then f p else f i) = f (gsw p q i) := by
+  unfold gsw
+  by_cases hp' : i = p
+  · simp [hp']
+  · by_cases hq' : i = q
+    · subst hq'; simp [hp']
+    · simp [hp', hq']
+
+theorem RI.swap' {N : NFA} {R : Remapper} {C : NFA} {σ : Nat → Nat} (h : RI N R C σ) {p q : Nat}
+    (hp : p < N.states.size) (hq : q < N.states.size) :
+    (∃ σ', RI N (R.swap C p q).1 (R.swap C p q).2 σ') ∧
+    (∀ i, (R.swap C p q).1.map[i]! = R.map[gsw p q i]!) ∧
+    (∀ i, (R.swap C p q).2.states[i]! = C.states[gsw p q i]!) := by
+  obtain ⟨h1, h2, h3⟩ := h.swap hp hq
+  refine ⟨h1, fun i => ?_, fun i => ?_⟩
+  · rw [h2 i]; exact ite_gsw (fun j => R.map[j]!) p q i
+  · rw [h3 i]; exact ite_gsw (fun j => C.states[j]!) p q i
+
+/-- What the two last swaps of `shuffle` do. -/
+theorem tail_swaps {N : NFA} {R1 : Remapper} {C1 : NFA} {a : Nat} (hQ : Q N N.states.size R1 C1 a)
+    (hn : 4 ≤ N.states.size) (hnm2 : N.states[2]!.isMatch = false)
+    (hnm3 : N.states[3]!.isMatch = false) :
+    (∃ σ, RI N (sw2 2 3 R1 C1 a).1 (sw2 2 3 R1 C1 a).2 σ) ∧ a ≤ N.states.size ∧
+      (sw2 2 3 R1 C1 a).1.map[0]! = 0 ∧ (sw2 2 3 R1 C1 a).1.map[1]! = 1 ∧
+      (sw2 2 3 R1 C1 a).1.map[a - 2]! = 2 ∧ (sw2 2 3 R1 C1 a).1.map[a - 1]! = 3 ∧
+      (∀ i, 2 ≤ i → i < N.states.size →
+        (sw2 2 3 R1 C1 a).2.states[i]!.isMatch = decide (i < a - 2)) := by
+  unfold sw2
+  obtain ⟨⟨σ, hri⟩, hfix, ha4, hale, hmt, hnm⟩ := hQ
+  have han : a ≤ N.states.size := by have := hale; omega
+  obtain ⟨⟨σ1, hri1⟩, hM1, hS1⟩ := hri.swap' (p := 3) (q := a - 1) (by omega) (by omega)
+  obtain ⟨⟨σ2, hri2⟩, hM2, hS2⟩ := hri1.swap' (p := 2) (q := a - 2) (by omega) (by omega)
+  have hm1 : ∀ j, 2 ≤ j → j < N.states.size → C1.states[j]!.isMatch = decide (4 ≤ j ∧ j < a) := by
+    intro j h2 hj
+    by_cases h4 : 4 ≤ j
+    · by_cases hja : j < a
+      · rw [hmt j h4 hja]; simp [h4, hja]
+      · rw [hnm j (by omega) (by omega)]; simp [h4, hja]
+    · have : j = 2 ∨ j = 3 := by omega
+      have hf : j < 4 := by omega
+      rw [hri.rel j hj, hfix j (Or.inl hf) hj]
+      rcases this with rfl | rfl
+      · rw [hnm2]; simp
+      · rw [hnm3]; simp
+  have e0 : gsw 3 (a - 1) (gsw 2 (a - 2) 0) = 0 := by
+    simp only [gsw]; repeat' split
+    all_goals first | omega | (simp_all; done) | (simp_all; omega)
+  have e1 : gsw 3 (a - 1) (gsw 2 (a - 2) 1) = 1 := by
+    simp only [gsw]; repeat' split
+    all_goals first | omega | (simp_all; done) | (simp_all; omega)
+  have e2 : gsw 3 (a - 1) (gsw 2 (a - 2) (a - 2)) = 2 := by
+    simp only [gsw]; repeat' split
+    all_goals first | omega | (simp_all; done) | (simp_all; omega)
+  have e3 : gsw 3 (a - 1) (gsw 2 (a - 2) (a - 1)) = 3 := by
+    simp only [gsw]; repeat' split
+    all_goals first | omega | (simp_all; done) | (simp_all; omega)
+  refine ⟨⟨σ2, hri2⟩, han, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hM2 0, hM1, e0]; exact hfix 0 (Or.inl (by omega)) (by omega)
+  · rw [hM2 1, hM1, e1]; exact hfix 1 (Or.inl (by omega)) (by omega)
+  · rw [hM2 (a - 2), hM1, e2]; exact hfix 2 (Or.inl (by omega)) (by omega)
+  · rw [hM2 (a - 1), hM1, e3]; exact hfix 3 (Or.inl (by omega)) (by omega)
+  · intro i h2 hi
+    rw [hS2 i, hS1]
+    obtain ⟨g1, g2, g3⟩ := ga a N.states.size i ha4 han h2 hi
+    rw [hm1 _ g1 g2]
+    exact decide_eq_decide.mpr g3
+
+/-! P18.6f helpers, part 3: the rewrite of every ID (`Remapper.remap`, `NFA.remap`) -/
+
+/-- A state with its failure state and its transitions' targets renamed. -/
+def renSt (f : Nat → Nat) (s : State) : State :=
+  { s with fail := f s.fail, sparse := s.sparse.map fun t => { t with next := f t.next } }
+
+/-- One state of `NFA.remap`'s loop. -/
+def remStep (alen : Nat) (f : Nat → Nat) (acc : Array State × Array Nat) (i : Nat) :
+    Array State × Array Nat :=
+  (acc.1.modify i (renSt f),
+    if acc.1[i]!.dense != 0 then
+      (List.range alen).foldl (fun dense c => dense.modify (acc.1[i]!.dense + c) f) acc.2
+    else acc.2)
+
+theorem remap_eq (X : NFA) (f : Nat → Nat) :
+    X.remap f = { X with
+      states := ((List.range X.states.size).foldl (remStep (alphabetLen X.byteClasses) f)
+        (X.states, X.dense)).1,
+      dense := ((List.range X.states.size).foldl (remStep (alphabetLen X.byteClasses) f)
+        (X.states, X.dense)).2 } := rfl
+
+theorem remapper_remap_eq (R : Remapper) (X : NFA) :
+    R.remap X = X.remap (fun sid =>
+      ((List.range R.map.size).foldl (fun inv i => inv.set! R.map[i]! i)
+        (Array.replicate R.map.size 0))[sid]!) := rfl
+
+theorem inv_fold {n : Nat} {M : Array Nat} {σ : Nat → Nat} (h : PI n M σ) :
+    ∀ k, k ≤ n → ((List.range k).foldl (fun inv i => inv.set! M[i]! i) (Array.replicate n 0)).size = n ∧
+      ∀ i, i < k → ((List.range k).foldl (fun inv i => inv.set! M[i]! i)
+        (Array.replicate n 0))[M[i]!]! = i := by
+  intro k
+  induction k with
+  | zero => intro _; simp
+  | succ k ih =>
+    intro hk
+    obtain ⟨h1, h2⟩ := ih (by omega)
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    generalize (List.range k).foldl (fun inv i => inv.set! M[i]! i) (Array.replicate n 0) = inv at h1 h2 ⊢
+    have hk' := h.fwd k (by omega)
+    refine ⟨by simp [h1], fun i hi => ?_⟩
+    rw [arr_get!_set!]
+    by_cases hik : i = k
+    · subst hik; rw [ite_pos' ⟨rfl, by omega⟩]
+    · have hne : M[k]! ≠ M[i]! := by
+        intro e
+        have := (h.fwd i (by omega)).2
+        rw [← e, hk'.2] at this
+        omega
+      rw [ite_neg' (fun e => hne e.1)]
+      exact h2 i (by omega)
+
+theorem inv_spec {n : Nat} {M : Array Nat} {σ : Nat → Nat} (h : PI n M σ) (s : Nat) (hs : s < n) :
+    ((List.range M.size).foldl (fun inv i => inv.set! M[i]! i)
+      (Array.replicate M.size 0))[s]! = σ s := by
+  have hsz := h.size
+  have := (inv_fold h n (Nat.le_refl _)).2 (σ s) (h.bwd s hs).1
+  rw [(h.bwd s hs).2] at this
+  rw [hsz]; exact this
+
+theorem row_fold (f : Nat → Nat) (hf0 : f 0 = 0) (d : Nat) :
+    ∀ (alen : Nat) (D : Array Nat),
+      ((List.range alen).foldl (fun dense c => dense.modify (d + c) f) D).size = D.size ∧
+      ∀ x, ((List.range alen).foldl (fun dense c => dense.modify (d + c) f) D)[x]! =
+        if d ≤ x ∧ x < d + alen then f D[x]! else D[x]! := by
+  intro alen
+  induction alen with
+  | zero => intro D; exact ⟨by simp, fun x => by simp only [List.range_zero, List.foldl_nil]; rw [ite_neg' (by omega)]⟩
+  | succ alen ih =>
+    intro D
+    obtain ⟨h1, h2⟩ := ih D
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    generalize (List.range alen).foldl (fun dense c => dense.modify (d + c) f) D = G at h1 h2 ⊢
+    refine ⟨by simp [h1], fun x => ?_⟩
+    rw [arr_get!_modify]
+    by_cases hx : d + alen = x
+    · subst hx
+      by_cases hs : d + alen < G.size
+      · rw [ite_pos' ⟨rfl, hs⟩, h2, ite_neg' (by omega), ite_pos' ⟨by omega, by omega⟩]
+      · rw [ite_neg' (fun e => hs e.2), h2, ite_neg' (by omega), ite_pos' ⟨by omega, by omega⟩]
+        have : ¬ d + alen < D.size := by omega
+        rw [getElem!_neg D _ this]
+        simp [hf0]
+    · rw [ite_neg' (fun e => hx e.1), h2]
+      by_cases hr : d ≤ x ∧ x < d + alen
+      · rw [ite_pos' hr, ite_pos' ⟨hr.1, by omega⟩]
+      · rw [ite_neg' hr, ite_neg' (by omega)]
+
+/-- The loop of `NFA.remap` after `k` states. -/
+structure RF (X : NFA) (f : Nat → Nat) (k : Nat) (acc : Array State × Array Nat) : Prop where
+  ssz : acc.1.size = X.states.size
+  st : ∀ i, acc.1[i]! = if i < k then renSt f X.states[i]! else X.states[i]!
+  dsz : acc.2.size = X.dense.size
+  dn : ∀ x, acc.2[x]! =
+    if (∃ s, s < k ∧ X.states[s]!.dense ≠ 0 ∧ X.states[s]!.dense ≤ x ∧
+        x < X.states[s]!.dense + alphabetLen X.byteClasses)
+    then f X.dense[x]! else X.dense[x]!
+
+theorem RF.zero (X : NFA) (f : Nat → Nat) : RF X f 0 (X.states, X.dense) :=
+  ⟨rfl, fun i => by simp, rfl, fun x => by simp⟩
+
+theorem RF.step {X : NFA} {f : Nat → Nat} (hf0 : f 0 = 0)
+    (hd : ∀ i j, i < X.states.size → j < X.states.size → i ≠ j → X.states[i]!.dense ≠ 0 →
+      X.states[j]!.dense ≠ 0 →
+      X.states[i]!.dense + alphabetLen X.byteClasses ≤ X.states[j]!.dense ∨
+      X.states[j]!.dense + alphabetLen X.byteClasses ≤ X.states[i]!.dense)
+    {k : Nat} {acc : Array State × Array Nat} (h : RF X f k acc) (hk : k < X.states.size) :
+    RF X f (k + 1) (remStep (alphabetLen X.byteClasses) f acc k) := by
+  have hk0 : acc.1[k]! = X.states[k]! := by rw [h.st k, ite_neg' (by omega)]
+  unfold remStep
+  rw [hk0]
+  refine ⟨?_, fun i => ?_, ?_, fun x => ?_⟩
+  · simp [h.ssz]
+  · rw [arr_get!_modify]
+    by_cases hik : k = i
+    · subst hik
+      rw [ite_pos' ⟨rfl, by rw [h.ssz]; exact hk⟩, ite_pos' (by omega), hk0]
+    · rw [ite_neg' (fun e => hik e.1), h.st i]
+      by_cases hi : i < k
+      · rw [ite_pos' hi, ite_pos' (by omega)]
+      · rw [ite_neg' hi, ite_neg' (by omega)]
+  · by_cases hdd : (X.states[k]!.dense != 0) = true
+    · rw [ite_pos' hdd, (row_fold f hf0 _ _ _).1, h.dsz]
+    · rw [ite_neg' hdd, h.dsz]
+  · by_cases hdd : (X.states[k]!.dense != 0) = true
+    · have hd0 : X.states[k]!.dense ≠ 0 := by simpa using hdd
+      rw [ite_pos' hdd, (row_fold f hf0 _ _ _).2 x]
+      by_cases hc : X.states[k]!.dense ≤ x ∧ x < X.states[k]!.dense + alphabetLen X.byteClasses
+      · rw [ite_pos' hc, h.dn x]
+        have hnone : ¬ (∃ s, s < k ∧ X.states[s]!.dense ≠ 0 ∧ X.states[s]!.dense ≤ x ∧
+            x < X.states[s]!.dense + alphabetLen X.byteClasses) := by
+          rintro ⟨s, hsk, hs0, hs1, hs2⟩
+          rcases hd s k (by omega) hk (by omega) hs0 hd0 with h3 | h3 <;> omega
+        rw [ite_neg' hnone, ite_pos' ⟨k, by omega, hd0, hc.1, hc.2⟩]
+      · rw [ite_neg' hc, h.dn x]
+        have : (∃ s, s < k + 1 ∧ X.states[s]!.dense ≠ 0 ∧ X.states[s]!.dense ≤ x ∧
+            x < X.states[s]!.dense + alphabetLen X.byteClasses) ↔
+            (∃ s, s < k ∧ X.states[s]!.dense ≠ 0 ∧ X.states[s]!.dense ≤ x ∧
+            x < X.states[s]!.dense + alphabetLen X.byteClasses) := by
+          constructor
+          · rintro ⟨s, hs, h1, h2, h3⟩
+            by_cases hsk : s = k
+            · subst hsk; exact absurd ⟨h2, h3⟩ hc
+            · exact ⟨s, by omega, h1, h2, h3⟩
+          · rintro ⟨s, hs, h1⟩; exact ⟨s, by omega, h1⟩
+        by_cases hex : ∃ s, s < k ∧ X.states[s]!.dense ≠ 0 ∧ X.states[s]!.dense ≤ x ∧
+            x < X.states[s]!.dense + alphabetLen X.byteClasses
+        · rw [ite_pos' hex, ite_pos' (this.mpr hex)]
+        · rw [ite_neg' hex, ite_neg' (fun h' => hex (this.mp h'))]
+    · have hd0 : X.states[k]!.dense = 0 := by simpa using hdd
+      rw [ite_neg' hdd, h.dn x]
+      have : (∃ s, s < k + 1 ∧ X.states[s]!.dense ≠ 0 ∧ X.states[s]!.dense ≤ x ∧
+            x < X.states[s]!.dense + alphabetLen X.byteClasses) ↔
+            (∃ s, s < k ∧ X.states[s]!.dense ≠ 0 ∧ X.states[s]!.dense ≤ x ∧
+            x < X.states[s]!.dense + alphabetLen X.byteClasses) := by
+        constructor
+        · rintro ⟨s, hs, h1, h2, h3⟩
+          by_cases hsk : s = k
+          · subst hsk; exact absurd hd0 h1
+          · exact ⟨s, by omega, h1, h2, h3⟩
+        · rintro ⟨s, hs, h1⟩; exact ⟨s, by omega, h1⟩
+      by_cases hex : ∃ s, s < k ∧ X.states[s]!.dense ≠ 0 ∧ X.states[s]!.dense ≤ x ∧
+          x < X.states[s]!.dense + alphabetLen X.byteClasses
+      · rw [ite_pos' hex, ite_pos' (this.mpr hex)]
+      · rw [ite_neg' hex, ite_neg' (fun h' => hex (this.mp h'))]
+
+theorem RF.fold {X : NFA} {f : Nat → Nat} (hf0 : f 0 = 0)
+    (hd : ∀ i j, i < X.states.size → j < X.states.size → i ≠ j → X.states[i]!.dense ≠ 0 →
+      X.states[j]!.dense ≠ 0 →
+      X.states[i]!.dense + alphabetLen X.byteClasses ≤ X.states[j]!.dense ∨
+      X.states[j]!.dense + alphabetLen X.byteClasses ≤ X.states[i]!.dense) :
+    ∀ k, k ≤ X.states.size →
+      RF X f k ((List.range k).foldl (remStep (alphabetLen X.byteClasses) f) (X.states, X.dense)) := by
+  intro k
+  induction k with
+  | zero => intro _; exact RF.zero X f
+  | succ k ih =>
+    intro hk
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    exact (ih (by omega)).step hf0 hd (by omega)
+
+/-! P18.6f helpers, part 4: the shuffle renames the states -/
+
+/-- What `shuffle` needs of its input (all of it is true of `NFA.unshuffled`, `lay_unshuffled`). -/
+structure Lay (N : NFA) : Prop where
+  uid : N.special.startUnanchoredId = 2
+  aid : N.special.startAnchoredId = 3
+  size4 : 4 ≤ N.states.size
+  aid_nm : N.states[3]!.isMatch = false
+  mono : ∀ b : UInt8, (N.byteClasses.get b).toNat < alphabetLen N.byteClasses
+  disj : ∀ i j, i < N.states.size → j < N.states.size → i ≠ j → N.states[i]!.dense ≠ 0 →
+    N.states[j]!.dense ≠ 0 →
+    N.states[i]!.dense + alphabetLen N.byteClasses ≤ N.states[j]!.dense ∨
+    N.states[j]!.dense + alphabetLen N.byteClasses ≤ N.states[i]!.dense
+
+/-- `S` is `N` with the state `s` moved to `π s` (`τ` is the inverse) and every ID renamed by `π`. -/
+structure Ren (N S : NFA) (π τ : Nat → Nat) : Prop where
+  size : S.states.size = N.states.size
+  size4 : 4 ≤ N.states.size
+  πlt : ∀ s, s < N.states.size → π s < N.states.size
+  τlt : ∀ i, i < N.states.size → τ i < N.states.size
+  ππ : ∀ s, s < N.states.size → τ (π s) = s
+  ττ : ∀ i, i < N.states.size → π (τ i) = i
+  π0 : π 0 = 0
+  π1 : π 1 = 1
+  st : ∀ i, i < N.states.size → S.states[i]! = renSt π N.states[τ i]!
+  drow : ∀ s, s < N.states.size → N.states[s]!.dense ≠ 0 → ∀ x : Nat, N.states[s]!.dense ≤ x →
+    x < N.states[s]!.dense + alphabetLen N.byteClasses → S.dense[x]! = π N.dense[x]!
+  dany : ∀ x : Nat, S.dense[x]! = π N.dense[x]! ∨ S.dense[x]! = N.dense[x]!
+  dsz : S.dense.size = N.dense.size
+  bc : S.byteClasses = N.byteClasses
+  pl : S.patternLens = N.patternLens
+  mx : S.maxPatternLen = N.maxPatternLen
+  uid : S.special.startUnanchoredId = π N.special.startUnanchoredId
+  mm : ∃ a, 4 ≤ a ∧ a ≤ N.states.size ∧ S.special.maxMatchId = a - 3 ∧
+    ∀ i, 2 ≤ i → i < N.states.size → S.states[i]!.isMatch = decide (i < a - 2)
+
+theorem shuffle_ren_aux (N : NFA) (lay : Lay N) (hnm2 : N.states[2]!.isMatch = false)
+    {R1 : Remapper} {C1 : NFA} {a : Nat} (hQ : Q N N.states.size R1 C1 a) :
+    ∃ π τ, Ren N (shTail 2 3 (R1, C1, a)) π τ := by
+  obtain ⟨⟨σ, hri⟩, han, hm0, hm1, hmu, hma, hmatch⟩ :=
+    tail_swaps hQ lay.size4 hnm2 lay.aid_nm
+  have ha4 := hQ.a4
+  unfold shTail
+  dsimp only
+  rw [remapper_remap_eq, remap_eq]
+  generalize sw2 2 3 R1 C1 a = s2 at hri hm0 hm1 hmu hma hmatch ⊢
+  obtain ⟨R3, C3⟩ := s2
+  dsimp only at hri hm0 hm1 hmu hma hmatch ⊢
+  have hperm := hri.perm
+  have hsz : C3.states.size = N.states.size := hri.size
+  have hMs : R3.map.size = N.states.size := hperm.size
+  generalize hf : (fun (sid : Nat) => (List.foldl (fun (inv : Array Nat) (i : Nat) => inv.set! R3.map[i]! i)
+    (Array.replicate R3.map.size 0) (List.range R3.map.size))[sid]!) = f
+  have hfs : ∀ s, s < N.states.size → f s = σ s := by
+    intro s hs; rw [← hf]; exact inv_spec hperm s hs
+  have hσ0 : σ 0 = 0 := by
+    have := (hperm.fwd 0 (by have := lay.size4; omega)).2
+    rw [hm0] at this; exact this
+  have hσ1 : σ 1 = 1 := by
+    have := (hperm.fwd 1 (by have := lay.size4; omega)).2
+    rw [hm1] at this; exact this
+  have hf0 : f 0 = 0 := by rw [hfs 0 (by have := lay.size4; omega), hσ0]
+  have hd : ∀ i j, i < C3.states.size → j < C3.states.size → i ≠ j → C3.states[i]!.dense ≠ 0 →
+      C3.states[j]!.dense ≠ 0 →
+      C3.states[i]!.dense + alphabetLen C3.byteClasses ≤ C3.states[j]!.dense ∨
+      C3.states[j]!.dense + alphabetLen C3.byteClasses ≤ C3.states[i]!.dense := by
+    intro i j hi hj hij h1 h2
+    rw [hsz] at hi hj
+    rw [hri.rel i hi] at h1 ⊢
+    rw [hri.rel j hj] at h2 ⊢
+    rw [hri.bc]
+    have hne : R3.map[i]! ≠ R3.map[j]! := by
+      intro e
+      have a1 := (hperm.fwd i hi).2
+      have a2 := (hperm.fwd j hj).2
+      rw [e] at a1; omega
+    exact lay.disj _ _ (hperm.fwd i hi).1 (hperm.fwd j hj).1 hne h1 h2
+  have hRF := RF.fold (X := C3) (f := f) hf0 hd C3.states.size (Nat.le_refl _)
+  generalize (List.range C3.states.size).foldl (remStep (alphabetLen C3.byteClasses) f)
+    (C3.states, C3.dense) = fin at hRF ⊢
+  obtain ⟨fs, fd⟩ := fin
+  obtain ⟨hssz, hst, hdsz, hdn⟩ := hRF
+  dsimp only at hssz hst hdsz hdn ⊢
+  have hn4 := lay.size4
+  have hlt : ∀ s, s < N.states.size → f s < N.states.size := by
+    intro s hs; rw [hfs s hs]; exact (hperm.bwd s hs).1
+  have hτσ : ∀ s, s < N.states.size → R3.map[f s]! = s := by
+    intro s hs; rw [hfs s hs]; exact (hperm.bwd s hs).2
+  have hστ : ∀ i, i < N.states.size → f R3.map[i]! = i := by
+    intro i hi; rw [hfs _ (hperm.fwd i hi).1]; exact (hperm.fwd i hi).2
+  refine ⟨f, fun i => R3.map[i]!, ?_⟩
+  refine ⟨?_, lay.size4, hlt, fun i hi => (hperm.fwd i hi).1, hτσ, hστ, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [hssz]; exact hsz
+  · rw [hfs 0 (by omega), hσ0]
+  · rw [hfs 1 (by omega), hσ1]
+  · intro i hi
+    rw [hst i, ite_pos' (by omega), hri.rel i hi]
+  · intro s hs hd0 x hx1 hx2
+    have hx := hdn x
+    have hcov : ∃ s', s' < C3.states.size ∧ C3.states[s']!.dense ≠ 0 ∧ C3.states[s']!.dense ≤ x ∧
+        x < C3.states[s']!.dense + alphabetLen C3.byteClasses := by
+      refine ⟨f s, by rw [hsz]; exact hlt s hs, ?_⟩
+      rw [hri.rel _ (hlt s hs), hτσ s hs, hri.bc]
+      exact ⟨hd0, hx1, hx2⟩
+    rw [ite_pos' hcov] at hx
+    rw [hx, hri.dense]
+  · intro x
+    have hx := hdn x
+    by_cases hcov : ∃ s', s' < C3.states.size ∧ C3.states[s']!.dense ≠ 0 ∧ C3.states[s']!.dense ≤ x ∧
+        x < C3.states[s']!.dense + alphabetLen C3.byteClasses
+    · rw [ite_pos' hcov] at hx; left; rw [hx, hri.dense]
+    · rw [ite_neg' hcov] at hx; right; rw [hx, hri.dense]
+  · rw [hdsz, hri.dense]
+  · exact hri.bc
+  · exact hri.pl
+  · exact hri.mx
+  · show a - 2 = f N.special.startUnanchoredId
+    rw [lay.uid, hfs 2 (by omega)]
+    have := (hperm.fwd (a - 2) (by omega)).2
+    rw [hmu] at this
+    omega
+  · refine ⟨a, ha4, han, ?_, fun i h2 hi => ?_⟩
+    · show (if C3.states[a - 1]!.isMatch = true then a - 1 else a - 3) = a - 3
+      have := hmatch (a - 1) (by omega) (by omega)
+      rw [ite_neg' (by rw [this]; simp; omega)]
+    · rw [hst i, ite_pos' (by omega), hri.rel i (by omega)]
+      have := hmatch i h2 hi
+      rw [hri.rel i hi] at this
+      exact this
+
+theorem shuffle_ren (N : NFA) (lay : Lay N) (hnm2 : N.states[2]!.isMatch = false) :
+    ∃ π τ, Ren N (shuffle N) π τ := by
+  rw [shuffle_eq, lay.uid, lay.aid]
+  have hQ := Q.fold (N := N) N.states.size (Nat.le_refl _)
+  generalize (List.range N.states.size).foldl shStep (Remapper.new N, N, 4) = acc at hQ ⊢
+  obtain ⟨R1, C1, a⟩ := acc
+  exact shuffle_ren_aux N lay hnm2 hQ
+
+/-! P18.6f helpers, part 5: what a renaming keeps -/
+
+theorem lk_map (π : Nat → Nat) (h1 : π FAIL = FAIL) (b : UInt8) (l : List Transition) :
+    lk b (l.map fun t => { t with next := π t.next }) = π (lk b l) := by
+  induction l with
+  | nil => simp [lk, h1]
+  | cons t l ih =>
+    simp only [List.map_cons, lk]
+    by_cases hb : b ≤ t.byte
+    · by_cases he : (b == t.byte) = true
+      · simp [hb, he]
+      · simp [hb, he, h1]
+    · simp [hb, ih]
+
+theorem ftsp_map (π : Nat → Nat) (h1 : π FAIL = FAIL) (b : UInt8) (sp : Array Transition) :
+    followTransitionSparse (sp.map fun t => { t with next := π t.next }) b = π (followTransitionSparse sp b) := by
+  rw [ftsp_eq_lk, ftsp_eq_lk, List.drop_zero, List.drop_zero, Array.toList_map]
+  exact lk_map π h1 b sp.toList
+
+theorem Ren.inj {N S : NFA} {π τ : Nat → Nat} (R : Ren N S π τ) {s t : Nat}
+    (hs : s < N.states.size) (ht : t < N.states.size) (h : π s = π t) : s = t :=
+  calc s = τ (π s) := (R.ππ s hs).symm
+    _ = τ (π t) := by rw [h]
+    _ = t := R.ππ t ht
+
+theorem Ren.τ0 {N S : NFA} {π τ : Nat → Nat} (R : Ren N S π τ) : τ 0 = 0 := by
+  have := R.ππ 0 (by have := R.size4; omega)
+  rw [R.π0] at this; exact this
+
+theorem Ren.τ1 {N S : NFA} {π τ : Nat → Nat} (R : Ren N S π τ) : τ 1 = 1 := by
+  have := R.ππ 1 (by have := R.size4; omega)
+  rw [R.π1] at this; exact this
+
+theorem Ren.ft {N S : NFA} {π τ : Nat → Nat} (R : Ren N S π τ)
+    (hmono : ∀ b : UInt8, (N.byteClasses.get b).toNat < alphabetLen N.byteClasses)
+    {i : Nat} (hi : i < N.states.size) (b : UInt8) :
+    S.followTransition i b = π (N.followTransition (τ i) b) := by
+  have hs := R.st i hi
+  have h1 : π FAIL = FAIL := R.π1
+  unfold NFA.followTransition
+  simp only [hs, renSt]
+  by_cases hd : N.states[τ i]!.dense = 0
+  · simp only [hd, beq_self_eq_true, ↓reduceIte]
+    exact ftsp_map π h1 b _
+  · have hd' : (N.states[τ i]!.dense == 0) = false := by simpa using hd
+    simp only [hd', Bool.false_eq_true, ↓reduceIte]
+    rw [R.bc]
+    apply R.drow (τ i) (R.τlt i hi) hd
+    · omega
+    · have := hmono b; omega
+
+theorem Ren.default {N S : NFA} {π τ : Nat → Nat} (R : Ren N S π τ) {i : Nat}
+    (hi : N.states.size ≤ i) : S.states[i]! = default := by
+  apply getElem!_neg
+  rw [R.size]; omega
+
+theorem default_sparse : (default : State).sparse = #[] := rfl
+theorem default_dense : (default : State).dense = 0 := rfl
+theorem default_matches : (default : State).«matches» = #[] := rfl
+
+theorem Ren.ft_default {N S : NFA} {π τ : Nat → Nat} (R : Ren N S π τ) {i : Nat}
+    (hi : N.states.size ≤ i) (b : UInt8) : S.followTransition i b = FAIL := by
+  have := R.default hi
+  unfold NFA.followTransition
+  simp only [this, default_dense, default_sparse, beq_self_eq_true, ↓reduceIte]
+  rw [followTransitionSparse]; simp
+
+theorem uid_lt {N : NFA} {pats : Array ByteArray} (tw : TransWF N pats) :
+    N.special.startUnanchoredId < N.states.size :=
+  tw.lab_lt _ ByteArray.empty 0 0 (NFA.Lab.start _ _)
+
+theorem Ren.edge_fwd {N S : NFA} {π τ : Nat → Nat} {pats : Array ByteArray} (R : Ren N S π τ)
+    (tw : TransWF N pats)
+    (hmono : ∀ b : UInt8, (N.byteClasses.get b).toNat < alphabetLen N.byteClasses)
+    {s t : Nat} {b : UInt8} (hs : s < N.states.size) (ht : t < N.states.size)
+    (he : N.Edge s b t) : S.Edge (π s) b (π t) := by
+  obtain ⟨e1, e2, e3, e4⟩ := he
+  have hu := uid_lt tw
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [R.ft hmono (R.πlt s hs), R.ππ s hs, e1]
+  · intro h
+    apply e2
+    have h' : π t = π 1 := by rw [R.π1]; exact h
+    exact R.inj ht (by unfold FAIL; have := R.size4; omega) h'
+  · intro h
+    apply e3
+    have h' : π t = π 0 := by rw [R.π0]; exact h
+    exact R.inj ht (by unfold DEAD; have := R.size4; omega) h'
+  · intro h
+    apply e4
+    rw [R.uid] at h
+    exact R.inj ht hu h
+
+theorem Ren.lab_fwd {N S : NFA} {π τ : Nat → Nat} {pats : Array ByteArray} (R : Ren N S π τ)
+    (tw : TransWF N pats)
+    (hmono : ∀ b : UInt8, (N.byteClasses.get b).toNat < alphabetLen N.byteClasses)
+    {s : Nat} {buf : ByteArray} {lo hi : Nat} (h : N.Lab s buf lo hi) : S.Lab (π s) buf lo hi := by
+  induction h with
+  | start buf lo =>
+    have := NFA.Lab.start (nfa := S) buf lo
+    rw [R.uid] at this; exact this
+  | step hl he ih =>
+    exact NFA.Lab.step ih (R.edge_fwd tw hmono (tw.lab_lt _ _ _ _ hl)
+      (tw.lab_lt _ _ _ _ (NFA.Lab.step hl he)) he)
+
+theorem Ren.lab_bwd {N S : NFA} {π τ : Nat → Nat} {pats : Array ByteArray} (R : Ren N S π τ)
+    (tw : TransWF N pats)
+    (hmono : ∀ b : UInt8, (N.byteClasses.get b).toNat < alphabetLen N.byteClasses)
+    {x : Nat} {buf : ByteArray} {lo hi : Nat} (h : S.Lab x buf lo hi) :
+    x < N.states.size ∧ N.Lab (τ x) buf lo hi ∧ π (τ x) = x := by
+  have hu := uid_lt tw
+  induction h with
+  | start buf lo =>
+    rw [R.uid]
+    refine ⟨R.πlt _ hu, ?_, R.ττ _ (R.πlt _ hu)⟩
+    rw [R.ππ _ hu]
+    exact NFA.Lab.start _ _
+  | step hl he ih =>
+    obtain ⟨hs, hN, hπ⟩ := ih
+    rename_i s t buf lo hi
+    obtain ⟨e1, e2, e3, e4⟩ := he
+    have hft := R.ft hmono hs buf[hi]!
+    rw [e1] at hft
+    have hne : N.Edge (τ s) buf[hi]! (N.followTransition (τ s) buf[hi]!) := by
+      refine ⟨rfl, ?_, ?_, ?_⟩
+      · intro h
+        apply e2
+        rw [hft, h]; exact R.π1
+      · intro h
+        apply e3
+        rw [hft, h]; exact R.π0
+      · intro h
+        apply e4
+        rw [hft, h, R.uid]
+    have hlab := NFA.Lab.step hN hne
+    have hlt := tw.lab_lt _ _ _ _ hlab
+    rw [hft]
+    refine ⟨R.πlt _ hlt, ?_, R.ττ _ (R.πlt _ hlt)⟩
+    rw [R.ππ _ hlt]; exact hlab
+
+theorem Ren.sparse {N S : NFA} {π τ : Nat → Nat} (R : Ren N S π τ) {i : Nat} (hi : i < N.states.size) :
+    S.states[i]!.sparse = N.states[τ i]!.sparse.map fun t => { t with next := π t.next } := by
+  rw [R.st i hi]; rfl
+
+theorem Ren.matches {N S : NFA} {π τ : Nat → Nat} (R : Ren N S π τ) {i : Nat} (hi : i < N.states.size) :
+    S.states[i]!.«matches» = N.states[τ i]!.«matches» := by
+  rw [R.st i hi]; rfl
+
+theorem Ren.fail {N S : NFA} {π τ : Nat → Nat} (R : Ren N S π τ) {i : Nat} (hi : i < N.states.size) :
+    S.states[i]!.fail = π N.states[τ i]!.fail := by
+  rw [R.st i hi]; rfl
+
+theorem ft_lt {N : NFA} {pats : Array ByteArray} (tw : TransWF N pats) {s : Nat}
+    (hs : s < N.states.size) (b : UInt8) : N.followTransition s b < N.states.size := by
+  rw [tw.follow_sparse, ftsp_eq_lk, List.drop_zero]
+  rcases lk_cases (tw.sparse_sorted s) b with ⟨t, ht, _, hl⟩ | ⟨_, hl⟩
+  · rw [hl]; exact tw.next_lt s t hs ht
+  · rw [hl]; have := uid_lt tw; obtain ⟨h1', h2'⟩ := tw.start_ne; unfold DEAD FAIL at *; omega
+
+theorem Ren.ft_π {N S : NFA} {π τ : Nat → Nat} (R : Ren N S π τ)
+    (hmono : ∀ b : UInt8, (N.byteClasses.get b).toNat < alphabetLen N.byteClasses)
+    {s : Nat} (hs : s < N.states.size) (b : UInt8) :
+    S.followTransition (π s) b = π (N.followTransition s b) := by
+  rw [R.ft hmono (R.πlt s hs), R.ππ s hs]
+
+theorem transWF_of_ren {N S : NFA} {π τ : Nat → Nat} {pats : Array ByteArray} (tw : TransWF N pats)
+    (R : Ren N S π τ)
+    (hmono : ∀ b : UInt8, (N.byteClasses.get b).toNat < alphabetLen N.byteClasses) :
+    TransWF S pats := by
+  have hn4 := R.size4
+  have hu := uid_lt tw
+  have h0 : 0 < N.states.size := by omega
+  have h1 : 1 < N.states.size := by omega
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [R.uid]
+    constructor
+    · intro h
+      have h' : π N.special.startUnanchoredId = π DEAD := by rw [h]; exact (R.π0).symm
+      exact tw.start_ne.1 (R.inj hu h0 h')
+    · intro h
+      have h' : π N.special.startUnanchoredId = π FAIL := by rw [h]; exact (R.π1).symm
+      exact tw.start_ne.2 (R.inj hu h1 h')
+  · intro b
+    show S.followTransition 0 b = 0
+    rw [R.ft hmono h0 b, R.τ0]
+    have := tw.dead_loop b
+    unfold DEAD at this
+    rw [this]; exact R.π0
+  · show S.states[0]!.«matches» = #[]
+    rw [R.matches h0, R.τ0]; exact tw.dead_matches
+  · intro b
+    rw [R.uid, R.ft_π hmono hu b]
+    intro h
+    have h' : π (N.followTransition N.special.startUnanchoredId b) = π FAIL := by rw [h]; exact (R.π1).symm
+    exact tw.start_loop b (R.inj (ft_lt tw hu b) h1 h')
+  · intro b
+    rw [R.uid, R.ft_π hmono hu b]
+    rcases tw.start_edge b with h | h
+    · left; rw [h]
+    · right
+      exact R.edge_fwd tw hmono hu (ft_lt tw hu b) h
+  · intro s buf lo hi h hlt b
+    obtain ⟨hs, hN, hπ⟩ := R.lab_bwd tw hmono h
+    have e : S.followTransition s b = π (N.followTransition (τ s) b) := R.ft hmono hs b
+    rcases tw.step_edge (τ s) buf lo hi hN hlt b with h1' | h1'
+    · left; rw [e, h1']; exact R.π1
+    · right
+      rw [e]
+      have := R.edge_fwd tw hmono (R.τlt s hs) (ft_lt tw (R.τlt s hs) b) h1'
+      rwa [hπ] at this
+  · intro s buf lo hi h
+    rw [R.size]; exact (R.lab_bwd tw hmono h).1
+  · intro s buf lo hi h
+    exact tw.inT _ _ _ _ (R.lab_bwd tw hmono h).2.1
+  · intro buf lo hi hle hT
+    obtain ⟨s, hs⟩ := tw.complete buf lo hi hle hT
+    exact ⟨π s, R.lab_fwd tw hmono hs⟩
+  · intro s buf lo hi buf' lo' hi' h h'
+    exact tw.inj (τ s) buf lo hi buf' lo' hi' (R.lab_bwd tw hmono h).2.1 (R.lab_bwd tw hmono h').2.1
+  · intro s
+    by_cases hs : s < N.states.size
+    · rw [R.sparse hs, Array.toList_map, List.map_map]
+      simpa [Function.comp_def] using tw.sparse_sorted (τ s)
+    · rw [R.default (by omega), default_sparse]; simp
+  · intro s b
+    by_cases hs : s < N.states.size
+    · rw [R.ft hmono hs, tw.follow_sparse, R.sparse hs, ftsp_map π R.π1]
+    · rw [R.ft_default (by omega) b, R.default (by omega), default_sparse, followTransitionSparse]; simp
+  · intro s b b' h
+    by_cases hs : s < N.states.size
+    · rw [R.ft hmono hs, R.ft hmono hs, tw.class_eq (τ s) b b' (by rw [R.bc] at h; exact h)]
+    · rw [R.ft_default (by omega) b, R.ft_default (by omega) b']
+  · intro s hs
+    rw [R.size] at hs ⊢
+    rw [R.fail hs]; exact R.πlt _ (tw.fail_lt _ (R.τlt s hs))
+  · intro s t hs ht
+    rw [R.size] at hs ⊢
+    rw [R.sparse hs, Array.toList_map, List.mem_map] at ht
+    obtain ⟨t0, ht0, rfl⟩ := ht
+    exact R.πlt _ (tw.next_lt _ t0 (R.τlt s hs) ht0)
+  · intro i hi
+    rw [R.size]; rw [R.dsz] at hi
+    rcases R.dany i with h | h
+    · rw [h]; exact R.πlt _ (tw.dense_lt i hi)
+    · rw [h]; exact tw.dense_lt i hi
+  · intro i hi; rw [R.pl]; exact tw.lens i hi
+  · intro i hi; rw [R.mx]; exact tw.maxLen i hi
+
+theorem failWF_of_ren {N S : NFA} {π τ : Nat → Nat} {pats : Array ByteArray} (wf : FailWF N pats)
+    (R : Ren N S π τ)
+    (hmono : ∀ b : UInt8, (N.byteClasses.get b).toNat < alphabetLen N.byteClasses) :
+    FailWF S pats where
+  trans := transWF_of_ren wf.trans R hmono
+  fail := by
+    intro s buf lo hi h hlt
+    obtain ⟨hs, hN, hπ⟩ := R.lab_bwd wf.trans hmono h
+    obtain ⟨k, k1, k2, k3, k4, k5, k6⟩ := wf.fail (τ s) buf lo hi hN hlt
+    refine ⟨k, k1, k2, k3, k4, fun h5 => ?_, fun h6 => ?_⟩
+    · rw [R.fail hs]; exact R.lab_fwd wf.trans hmono (k5 h5)
+    · rw [R.fail hs, k6 h6]; exact R.π0
+  «matches» := by
+    intro s buf lo hi h i
+    obtain ⟨hs, hN, hπ⟩ := R.lab_bwd wf.trans hmono h
+    rw [R.matches hs]; exact wf.matches (τ s) buf lo hi hN i
+  sorted := by
+    intro s
+    by_cases hs : s < N.states.size
+    · rw [R.matches hs]; exact wf.sorted _
+    · rw [R.default (by omega), default_matches]; simp
+
+theorem NFA.Lab.ne_dead_fail {N : NFA} {pats : Array ByteArray} (tw : TransWF N pats) {s : Nat}
+    {buf : ByteArray} {lo hi : Nat} (h : N.Lab s buf lo hi) : s ≠ DEAD ∧ s ≠ FAIL := by
+  cases h with
+  | start => exact tw.start_ne
+  | step _ he => exact ⟨he.2.2.1, he.2.1⟩
+
+theorem ren_isMatch {N S : NFA} {π τ : Nat → Nat} {pats : Array ByteArray} (wf : FailWF N pats)
+    (R : Ren N S π τ)
+    (hmono : ∀ b : UInt8, (N.byteClasses.get b).toNat < alphabetLen N.byteClasses)
+    {s : Nat} {buf : ByteArray} {lo hi : Nat} (h : S.Lab s buf lo hi) :
+    S.isMatch s = S.states[s]!.isMatch := by
+  obtain ⟨hs, hN, hπ⟩ := R.lab_bwd wf.trans hmono h
+  obtain ⟨h0, h1⟩ := hN.ne_dead_fail wf.trans
+  have hn4 := R.size4
+  have hs0 : s ≠ 0 := by
+    intro e
+    have : π (τ s) = π 0 := by rw [hπ, R.π0]; exact e
+    exact h0 (R.inj (R.τlt s hs) (show 0 < N.states.size by omega) this)
+  have hs1 : s ≠ 1 := by
+    intro e
+    have : π (τ s) = π 1 := by rw [hπ, R.π1]; exact e
+    exact h1 (R.inj (R.τlt s hs) (show 1 < N.states.size by omega) this)
+  obtain ⟨a, ha4, han, hmm, hmat⟩ := R.mm
+  rw [hmat s (by omega) hs]
+  simp only [NFA.isMatch, hmm, DEAD]
+  have : s ≤ a - 3 ↔ s < a - 2 := by omega
+  simp [hs0, this]
+
+/-! P18.6f helpers, part 6: what `NFA.unshuffled` gives the shuffle (`Lay`) -/
+
+/-- The dense rows of two states do not overlap. -/
+def DJ (D : NFA) : Prop :=
+  ∀ i j : Nat, i ≠ j → D.states[i]!.dense ≠ 0 → D.states[j]!.dense ≠ 0 →
+    D.states[i]!.dense + alphabetLen D.byteClasses ≤ D.states[j]!.dense ∨
+    D.states[j]!.dense + alphabetLen D.byteClasses ≤ D.states[i]!.dense
+
+theorem DJ.step {N D : NFA} (hD : DI N D) (hJ : DJ D) {sid : Nat} (hsid : sid < N.states.size) :
+    DJ (densStep D sid) := by
+  by_cases h1 : (sid == DEAD || sid == FAIL) = true
+  · unfold densStep; rw [ite_pos' h1]; exact hJ
+  by_cases h2 : D.states[sid]!.depth ≥ denseDepth
+  · unfold densStep; rw [ite_neg' h1, ite_pos' h2]; exact hJ
+  rw [densStep_eq D sid h1 h2]
+  have hsidD : sid < D.states.size := by rw [hD.size]; exact hsid
+  have hstate : ∀ j : Nat, (densE D sid).states[j]! =
+      if sid = j then { D.states[sid]! with dense := D.dense.size } else D.states[j]! := by
+    intro j
+    unfold densE
+    show (D.states.modify sid (fun s => { s with dense := D.dense.size }))[j]! = _
+    rw [arr_get!_modify]
+    by_cases hj : sid = j
+    · rw [ite_pos' ⟨hj, hsidD⟩, ite_pos' hj]
+    · rw [ite_neg' (fun h => hj h.1), ite_neg' hj]
+  have hbc : (densE D sid).byteClasses = D.byteClasses := rfl
+  intro i j hij hi hj
+  rw [hbc]
+  rw [hstate i] at hi ⊢
+  rw [hstate j] at hj ⊢
+  by_cases hsi : sid = i
+  · have hsj : sid ≠ j := fun e => hij (hsi.symm.trans e)
+    rw [ite_pos' hsi] at hi ⊢
+    rw [ite_neg' hsj] at hj ⊢
+    rcases hD.row j with h | ⟨_, h3, _⟩
+    · exact absurd h hj
+    · right; exact h3
+  · rw [ite_neg' hsi] at hi ⊢
+    by_cases hsj : sid = j
+    · rw [ite_pos' hsj] at hj ⊢
+      rcases hD.row i with h | ⟨_, h3, _⟩
+      · exact absurd h hi
+      · left; exact h3
+    · rw [ite_neg' hsj] at hj ⊢
+      exact hJ i j hij hi hj
+
+theorem DJ.fold {N : NFA} (hN : DH N) :
+    ∀ k, k ≤ N.states.size → DJ ((List.range k).foldl densStep N) := by
+  intro k
+  induction k with
+  | zero =>
+    intro _
+    intro i j _ hi _
+    exact absurd (hN.dense0 i) hi
+  | succ k ih =>
+    intro hk
+    rw [List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
+    exact DJ.step (DI.fold hN k (by omega)) (ih (by omega)) (by omega)
+
+theorem dj_densify {N : NFA} (hN : DH N) : DJ (densify N) := by
+  rw [densify_eq]; exact DJ.fold hN _ (Nat.le_refl _)
+
+theorem lay_aux (pats : Array ByteArray) {B : NFA} {bsB : ByteClassSet} (hF : FInv pats pats.size B bsB)
+    {N D : NFA} (hS : S3 pats B bsB N) (hDH : DH N) (hDI : DI N D) (hJ : DJ D) :
+    Lay D ∧ ∀ s buf lo hi, D.Lab s buf lo hi → lo < hi → 4 ≤ s := by
+  have hsh := hF.shape
+  have hspD : D.special = B.special := hDI.special.trans hS.special
+  have hsizeD : D.states.size = B.states.size := hDI.size.trans hS.size
+  have hft : ∀ (s : Nat) (b : UInt8), D.followTransition s b = lk b N.states[s]!.sparse.toList := by
+    intro s b
+    unfold NFA.followTransition
+    rcases hDI.row s with h | ⟨h1, h2, h3⟩
+    · simp only [h, beq_self_eq_true, ↓reduceIte, ftsp_eq_lk, List.drop_zero, (hDI.proj s).1]
+    · have : (D.states[s]!.dense == 0) = false := by simp; omega
+      simp only [this, Bool.false_eq_true, ↓reduceIte]
+      rw [hDI.bc]; rw [hDI.bc] at h3
+      exact h3 b
+  have hftN : ∀ (s : Nat) (b : UInt8), N.followTransition s b = lk b N.states[s]!.sparse.toList :=
+    fun s b => ft_dense0 N s (hS.dense0 s) b
+  have hftDN : ∀ s b, D.followTransition s b = N.followTransition s b := by
+    intro s b; rw [hft, hftN]
+  have hlabD : ∀ (s : Nat) (buf : ByteArray) (lo hi : Nat), D.Lab s buf lo hi ↔ B.Lab s buf lo hi :=
+    fun s buf lo hi => (Lab_iff_of_ft hftDN hDI.special s buf lo hi).trans (hS.lab s buf lo hi)
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, fun i j _ _ hij h1 h2 => hJ i j hij h1 h2⟩, ?_⟩
+  · rw [hspD]; exact hsh.uid
+  · rw [hspD]; exact hsh.aid
+  · rw [hsizeD]; exact hsh.size4
+  · have := (hDI.proj 3).2.1
+    simp [State.isMatch, this, hS.mat.mt3]
+  · intro b; rw [hDI.bc]; exact hDH.mono b
+  · intro s buf lo hi h hlt
+    rcases hsh.lab_cases ((hlabD _ _ _ _).mp h) with ⟨_, e⟩ | ⟨h4, _⟩
+    · omega
+    · exact h4
+
+theorem lay_trie (pats : Array ByteArray) (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
+    Lay (NFA.trie pats) ∧ ∀ s buf lo hi, (NFA.trie pats).Lab s buf lo hi → lo < hi → 4 ≤ s := by
+  rw [trie_eq']
+  have hF := buildTrie_inv pats hne
+  generalize buildTrie nfa0 pats = bt at hF ⊢
+  obtain ⟨B, bsB⟩ := bt
+  have hF' : FInv pats pats.size B bsB := hF
+  have hS := stg_s3 pats hne hF'
+  have hDH := dh_of_s3 hF'.shape hS
+  exact lay_aux pats hF' hS hDH (densify_di hDH) (dj_densify hDH)
+
+theorem lay_fill {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (lay0 : Lay N0)
+    (lab4 : ∀ s buf lo hi, N0.Lab s buf lo hi → lo < hi → 4 ≤ s) :
+    Lay (fillFailureTransitions N0) := by
+  have fi := fill_fi tw0 hpos hne
+  generalize fillFailureTransitions N0 = Nf at fi
+  have fr := fi.frame
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [fr.special]; exact lay0.uid
+  · rw [fr.special]; exact lay0.aid
+  · rw [fr.size]; exact lay0.size4
+  · have h3 : ¬ (Wl N0 N0.maxPatternLen 3 ∨ (fun _ : Nat => False) 3) := by
+      rintro (⟨buf, lo, hi, hl, hlt, _⟩ | h)
+      · have := lab4 3 buf lo hi hl hlt; omega
+      · exact h
+    rw [fi.rest 3 h3]; exact lay0.aid_nm
+  · intro b; rw [fr.bc]; exact lay0.mono b
+  · intro i j hi hj hij h1 h2
+    rw [fr.size] at hi hj
+    rw [fr.dense i] at h1 ⊢
+    rw [fr.dense j] at h2 ⊢
+    rw [fr.bc]
+    exact lay0.disj i j hi hj hij h1 h2
+
+theorem fill_close {pats : Array ByteArray} {N0 : NFA} (tw0 : TrieWF N0 pats) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
+    closeStartStateLoopForLeftmost (fillFailureTransitions N0) = fillFailureTransitions N0 := by
+  have fi := fill_fi tw0 hpos hne
+  generalize fillFailureTransitions N0 = Nf at fi ⊢
+  have hlab0 : N0.Lab N0.special.startUnanchoredId ByteArray.empty 0 0 := NFA.Lab.start _ _
+  have hroot : Nf.states[Nf.special.startUnanchoredId]!.«matches» = #[] := by
+    rw [fi.frame.special]
+    have hm := fi.matSpec_le tw0 hne hlab0 (d := N0.maxPatternLen) (by omega)
+    cases hh : Nf.states[N0.special.startUnanchoredId]!.«matches» with
+    | mk l =>
+      cases l with
+      | nil => rfl
+      | cons a l =>
+        have := (hm a).mp (by rw [hh]; simp)
+        obtain ⟨h1, _, c, hc1, hc2, _⟩ := this
+        have := hne a h1
+        omega
+  unfold closeStartStateLoopForLeftmost
+  dsimp only
+  have : Nf.states[Nf.special.startUnanchoredId]!.isMatch = false := by
+    simp [State.isMatch, hroot]
+  simp [this]
+
+theorem lay_unshuffled (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) : Lay (NFA.unshuffled pats) := by
+  have tw0 := trie_wf pats hpos hne
+  obtain ⟨hl, h4⟩ := lay_trie pats hne
+  unfold NFA.unshuffled
+  rw [fill_close tw0 hpos hne]
+  exact lay_fill tw0 hpos hne hl h4
+
+theorem uid_nomatch {N : NFA} {pats : Array ByteArray} (wf : FailWF N pats)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
+    N.states[N.special.startUnanchoredId]!.isMatch = false := by
+  have hm := wf.«matches» _ ByteArray.empty 0 0 (NFA.Lab.start _ _)
+  cases hh : N.states[N.special.startUnanchoredId]!.«matches» with
+  | mk l =>
+    cases l with
+    | nil => simp [State.isMatch, hh]
+    | cons a l =>
+      exfalso
+      have := (hm a).mp (by rw [hh]; simp)
+      obtain ⟨h1, _, c, hc1, hc2, _⟩ := this
+      have := hne a h1
+      omega
+
+theorem ren_new {N S : NFA} {π τ : Nat → Nat} (R : Ren N S π τ) :
+    Ren N { S with special := { S.special with maxSpecialId := S.special.maxMatchId } } π τ :=
+  ⟨R.size, R.size4, R.πlt, R.τlt, R.ππ, R.ττ, R.π0, R.π1, R.st, R.drow, R.dany, R.dsz, R.bc, R.pl,
+    R.mx, R.uid, R.mm⟩
+
+/-- The shuffle of `NFA.unshuffled` is a renaming of its states (`Ren`). -/
+theorem new_ren (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
+    ∃ π τ, Ren (NFA.unshuffled pats) (NFA.new pats) π τ := by
+  have wf := unshuffled_wf pats hpos hne
+  have lay := lay_unshuffled pats hpos hne
+  have hnm2 : (NFA.unshuffled pats).states[2]!.isMatch = false := by
+    rw [← lay.uid]; exact uid_nomatch wf hne
+  obtain ⟨π, τ, R⟩ := shuffle_ren (NFA.unshuffled pats) lay hnm2
+  unfold NFA.new
+  exact ⟨π, τ, ren_new R⟩
+
+/-- P18.6f: the shuffle keeps `FailWF` (it renames the states; the dead and the fail state stay). -/
+theorem new_failWF (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) : FailWF (NFA.new pats) pats := by
+  obtain ⟨π, τ, R⟩ := new_ren pats hpos hne
+  exact failWF_of_ren (unshuffled_wf pats hpos hne) R (lay_unshuffled pats hpos hne).mono
+
+/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.new_failWF' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms new_failWF
+
+/-- P18.6f: after the shuffle a labelled state is in the match range exactly when it has matches. -/
+theorem new_isMatch (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (s : Nat) (buf : ByteArray) (lo hi : Nat)
+    (hlab : (NFA.new pats).Lab s buf lo hi) :
+    (NFA.new pats).isMatch s = (NFA.new pats).states[s]!.isMatch := by
+  obtain ⟨π, τ, R⟩ := new_ren pats hpos hne
+  exact ren_isMatch (unshuffled_wf pats hpos hne) R (lay_unshuffled pats hpos hne).mono hlab
+
+/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.new_isMatch' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms new_isMatch
+
+
+/-- A labelled state is not the dead state. -/
+theorem lab_ne_dead {nfa : NFA} {pats : Array ByteArray} (tw : TransWF nfa pats) {s : Nat}
+    {buf : ByteArray} {lo hi : Nat} (h : nfa.Lab s buf lo hi) : s ≠ DEAD := by
+  cases h with
+  | start => exact tw.start_ne.1
+  | step _ he => exact he.2.2.1
+
+/-- The first match of a state with matches, from `FailWF`: the fields `Sem.isMatch` asks for. -/
+theorem first_match {nfa : NFA} {pats : Array ByteArray} (wf : FailWF nfa pats) {s : Nat}
+    {buf : ByteArray} {lo hi : Nat} (hlab : nfa.Lab s buf lo hi)
+    (hm : nfa.states[s]!.isMatch = true) :
+    ∃ c, lo ≤ c ∧ nfa.states[s]!.«matches»[0]! < pats.size ∧
+      Live pats (nfa.states[s]!.«matches»[0]!) ∧
+      c + pats[nfa.states[s]!.«matches»[0]!]!.size = hi ∧
+      Occurs pats[nfa.states[s]!.«matches»[0]!]! buf c hi ∧ NoOccBefore pats buf lo c hi ∧
+      ∀ i, i < nfa.states[s]!.«matches»[0]! →
+        pats[i]!.size = pats[nfa.states[s]!.«matches»[0]!]!.size → ¬ Occurs pats[i]! buf c hi := by
+  have hsz : 0 < nfa.states[s]!.«matches».size := by
+    rcases Nat.eq_zero_or_pos nfa.states[s]!.«matches».size with h0 | h0
+    · have he : nfa.states[s]!.«matches» = #[] := Array.size_eq_zero_iff.mp h0
+      simp [State.isMatch, he] at hm
+    · exact h0
+  have hmem : nfa.states[s]!.«matches»[0]! ∈ nfa.states[s]!.«matches».toList := by
+    rw [getElem!_pos _ 0 hsz]
+    exact Array.mem_toList_iff.mpr (Array.getElem_mem hsz)
+  obtain ⟨hpid, hlive, c, hc, hend, hocc, hno⟩ := (wf.«matches» s buf lo hi hlab _).1 hmem
+  refine ⟨c, hc, hpid, hlive, hend, hocc, hno, ?_⟩
+  intro i hlt hsize hocci
+  obtain ⟨i', hle, hlive', ho', hsz'⟩ := live_witness pats buf c hi i (by omega) hocci
+  have hi' : i' < pats.size := by omega
+  by_cases heq : pats[i']!.size = pats[nfa.states[s]!.«matches»[0]!]!.size
+  · -- the same bytes, live: it is one of the matches, so it is not before the first
+    have hmem' : i' ∈ nfa.states[s]!.«matches».toList :=
+      (wf.«matches» s buf lo hi hlab i').2 ⟨hi', hlive', c, hc, by omega, ho', hno⟩
+    have hsorted := wf.sorted s
+    obtain ⟨j, hj, hji⟩ := List.getElem_of_mem hmem'
+    have hlen : nfa.states[s]!.«matches».toList.length = nfa.states[s]!.«matches».size := by simp
+    have h0 : nfa.states[s]!.«matches».toList[0]'(by omega) = nfa.states[s]!.«matches»[0]! := by
+      rw [getElem!_pos _ 0 hsz]; simp
+    by_cases hj0 : j = 0
+    · subst hj0; rw [h0] at hji; omega
+    · have := List.pairwise_iff_getElem.mp hsorted 0 j (by omega) hj (by omega)
+      rw [h0, hji] at this
+      omega
+  · -- a proper prefix of the first match, and earlier: the first match would not be live
+    refine hlive i' (by omega) (by omega) ⟨by omega, ?_⟩
+    intro x hx
+    have h1 := ho'.2 x hx
+    have h2 := hocc.2 x (by omega)
+    simp only [Nat.zero_add]
+    rw [← h1, h2]
+
+/-- An NFA with `FailWF` whose match range holds exactly the labelled states with matches has `Sem`. -/
+theorem sem_of_failWF (nfa : NFA) (pats : Array ByteArray) (wf : FailWF nfa pats)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size)
+    (hspecial : nfa.special.maxSpecialId = nfa.special.maxMatchId)
+    (hmatch : ∀ s buf lo hi, nfa.Lab s buf lo hi → nfa.isMatch s = nfa.states[s]!.isMatch) :
+    Sem nfa pats nfa.Lab := by
+  have hsp : ∀ s, s ≠ DEAD → nfa.isSpecial s = nfa.isMatch s := by
+    intro s hs
+    have hs' : (s != DEAD) = true := by simpa using hs
+    simp only [NFA.isSpecial, NFA.isMatch, hspecial, hs', Bool.true_and]
+  refine ⟨fun buf lo => NFA.Lab.start buf lo, ?_, ?_, ?_, ?_, ?_⟩
+  · intro s buf lo hi hlab
+    have := lab_ne_dead wf.trans hlab
+    show (s == DEAD) = false
+    simpa using this
+  · intro s buf lo hi hlab
+    exact hsp s (lab_ne_dead wf.trans hlab)
+  · intro s buf lo hi hlab hle _
+    obtain ⟨k, hk1, hk2, hleast, halive, hdead⟩ := nextState_spec nfa pats wf hne s buf lo hi hlab hle
+    refine ⟨k, hk1, hk2, hleast, halive, ?_⟩
+    intro hno
+    have hd := hdead hno
+    show nfa.isSpecial (nfa.nextState false s buf[hi]!) = true ∧
+      (nfa.nextState false s buf[hi]! == DEAD) = true
+    rw [hd]
+    exact ⟨by simp [NFA.isSpecial, DEAD], by simp⟩
+  · intro s buf lo hi hlab hm
+    have hm' : nfa.states[s]!.isMatch = true := by
+      rw [← hmatch s buf lo hi hlab]; exact hm
+    obtain ⟨c, hc, hpid, hlive, hend, hocc, hno, hmin⟩ := first_match wf hlab hm'
+    exact ⟨c, hc, hpid, hlive, wf.trans.lens _ hpid, hend, hocc, hno, hmin⟩
+  · intro s buf lo hi hlab hm i c hi' hlive hc hend hocc hno
+    have hm' : nfa.states[s]!.isMatch = false := by
+      rw [← hmatch s buf lo hi hlab]; exact hm
+    have hmem : i ∈ nfa.states[s]!.«matches».toList :=
+      (wf.«matches» s buf lo hi hlab i).2 ⟨hi', hlive, c, hc, hend, hocc, hno⟩
+    have hempty : nfa.states[s]!.«matches».toList = [] := by
+      simp only [State.isMatch, Bool.not_eq_false'] at hm'
+      simpa [Array.isEmpty_iff_size_eq_zero] using hm'
+    rw [hempty] at hmem
+    exact absurd hmem (by simp)
+
+/-- `NFA.new` sets the last special state to the last match state (there is no prefilter). -/
+theorem new_maxSpecialId (pats : Array ByteArray) :
+    (NFA.new pats).special.maxSpecialId = (NFA.new pats).special.maxMatchId := by
+  simp only [NFA.new]
+
+/-- P18.6f: the NFA `NFA.new` returns has `Sem`, with its own labels: its search is the
+leftmost-first match (`tryFindFwd_spec`). -/
+theorem new_sem (pats : Array ByteArray) (hpos : 0 < pats.size)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) :
+    Sem (NFA.new pats) pats (NFA.new pats).Lab :=
+  sem_of_failWF (NFA.new pats) pats (new_failWF pats hpos hne) hne (new_maxSpecialId pats)
+    (new_isMatch pats hpos hne)
+
+/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.new_sem' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms new_sem
 
 end Leangrep.AhoCorasick.Nfa.Noncontiguous

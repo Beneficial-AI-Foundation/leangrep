@@ -17707,3 +17707,46 @@ so `NFA.trie pats` is never unfolded.
 - Records: PLAN.md (P18.6e `[x]`). PORT_MAP.md is not changed (as in P18.6b to P18.6d).
 - Stubs: none. Performance notes: unchanged.
 - Next: P18.6f (`new_failWF`, `new_isMatch`, `new_sem`).
+
+## Session 249: 2026-11-26: P18.6f: the shuffle: `new_failWF` and `new_isMatch` proved, `new_sem` from them
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `9f09ee996eb711e668a475e53b18a826d91851aa` (P18.6e).
+Only `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean` changed (plus PLAN.md's `[x]` and this entry). Nothing under `Leangrep/` or `Tests/` changed. The printed block of step 1 was cut
+out of PLAN.md by script (`.lake/p18.6/f/printed.txt`, 122 lines) and compiled first with its two `sorry`s: the only error was the guard of `new_sem` printing `sorryAx`, so `lab_ne_dead`,
+`first_match`, `sem_of_failWF`, `new_maxSpecialId` and `new_sem` held as printed (the `hne` threading too). In the file the block follows `unshuffled_wf` and its guard and ends the file with its own
+`end` line (one `end` line in the file): the statements of `new_failWF` and `new_isMatch` up to `:=` and everything from `lab_ne_dead` to the end are character for character the printed text
+(`diff-printed.txt`); my helpers are above `new_failWF`, the guards of the two theorems directly below each.
+
+- Run first: `lake test -- aho-corasick` printed `aho-corasick: 180 passed, 0 failed, 0 skipped` (`semantics`: 1510 needle sets, 1013436 checks) before the module was edited (`.lake/p18.6/f/runfirst.txt`).
+- Proved: `new_failWF` and `new_isMatch`, each with the guard `[propext, Classical.choice, Quot.sound]`; `new_sem`'s printed guard holds as printed (three axioms, no `sorryAx`). Not split.
+- No field was added to `TransWF`, `TrieWF` or `FailWF`, and no printed declaration or earlier proof changed (a diff of the module against P18.6e's shows additions only, and five lines in the header docstring).
+  Why: `FailWF` is what `NFA.new` must also have, and there the start IDs are no longer 2 and 3; so the facts the shuffle needs of its *input* are a separate predicate.
+- The route follows the plan's lemma (a bijection `π` of the IDs, `π 0 = 0`, `π 1 = 1`) and works for an arbitrary `NFA`, instantiated at `NFA.unshuffled pats` only in the last lines (`new_ren`).
+  1. *The swaps*: `arr_get!_swap`; `PI n M σ` (a permutation of `[0,n)` and its inverse) and `PI.swap`; `gsw`, `ite_gsw`; `RI N R C σ` (the remapper and the NFA are `N` with states swapped:
+     `C.states[i]! = N.states[R.map[i]!]!`, the other fields unchanged) and `RI.swap`, `RI.swap'`. `shStep` (one step of the first loop), `sw2` (the two last swaps) and `shTail` are `shuffle` cut
+     in three, with `shuffle_eq` by `rfl`. `Q N k R C a`: the first loop after `k` states (positions below 4 and from `k` on untouched; `[4,a)` hold match states, `[a,k)` none): `Q.zero`, `Q.skip`,
+     `Q.swap`, `Q.fold`. `tail_swaps`: after the two swaps `map[0]=0`, `map[1]=1`, `map[a-2]=2`, `map[a-1]=3`, and a state at `i ≥ 2` has matches exactly when `i < a-2` (the arithmetic is `ga`).
+  2. *The rewrite of every ID*: `renSt`, `remStep`, `remap_eq` and `remapper_remap_eq` (both by `rfl`); `inv_fold`, `inv_spec` (the inverse array `Remapper.remap` builds is `σ` below `n`); `row_fold`
+     (a dense row rewritten in place, with `f 0 = 0` so that no bound is needed); `RF`, `RF.step`, `RF.fold` (the states, and per cell of the dense array: renamed when some state's row covers it).
+  3. *What the shuffle needs of its input*: `Lay N`: the start IDs are 2 and 3, `4 ≤ n`, the anchored start state has no match, `byteClasses` is monotone, and the dense rows of two states do not overlap
+     (otherwise `NFA.remap` would rewrite a cell twice). The unanchored start state has no match from `FailWF` and `hne` (`uid_nomatch`: its label is empty). `Ren N S π τ`: `S` is `N` with state `s`
+     moved to `π s`, every ID renamed, with the dense cells (`drow`, `dany`), the start ID, and `a` with `maxMatchId = a - 3`; `shuffle_ren_aux`, `shuffle_ren`.
+  4. *Transport*: `Ren.ft` (`followTransition` of the result at `i` is `π` of the input's at `τ i`: the `lk` of a renamed list is `π` of the `lk`, `lk_map` and `ftsp_map`, which needs `π 1 = 1`; a dense
+     row by `drow` and `mono`), `Ren.edge_fwd`, `Ren.lab_fwd`, `Ren.lab_bwd` (a label of the result is `π` of a label of the input), `Ren.default` and `Ren.ft_default` (every `∀ s : Nat` field needs
+     `s ≥ n`: the default state), `ft_lt`, `transWF_of_ren`, `failWF_of_ren`, `ren_isMatch`. `new_ren`, `new_failWF` and `new_isMatch` then take three lines each.
+  5. *`Lay (NFA.unshuffled pats)`* (`lay_unshuffled`): `DJ` (rows do not overlap), `DJ.step`, `DJ.fold`, `dj_densify` (a new row starts at the old size of `dense`, where `DI.row` says the others end),
+     `lay_aux` and `lay_trie` (`Lay` of the trie, and that a label of at least one byte is on a state from 4 on, from `Shape.lab_cases`), `lay_fill` (`Frame` carries all but the anchored start state's
+     matches; `FI.rest 3` gives them, as no label of a byte is on state 3), `fill_close` (`closeStartStateLoopForLeftmost` is the identity, as in `unshuffled_wf_of`).
+- Things found: `split_ifs` is Mathlib: `repeat' split` and then `all_goals first | omega | (simp_all; done) | (simp_all; omega)` closes a goal of nested `if`s over `Nat` (omega alone fails on `¬True`
+  hypotheses); `rw [dif_pos]` and `dite_cond_eq_true` are deprecated (use `simp [h]`); `∀ x, ... S.dense[x]!` needs `x : Nat` written; a record update that changes `special` is not defeq to the original
+  record, so `Ren` of `NFA.new` is built field by field (`ren_new`); the whole module builds in 10 seconds (`lake build LeangrepProofs.AhoCorasick.Nfa.Noncontiguous`) and a scratch file that imports it
+  compiles the new lemmas in 2 seconds.
+- `lake build`: "Build completed successfully (456 jobs)", no new module; the only warning is the old `hj` of `Packed/RabinKarp.lean:231`; none from the new lemmas.
+- The four commands, after the last edit: `lake build` 456 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` twice. Nothing was timed.
+- Evidence: `.lake/p18.6/f/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`, `diff-printed.txt`; `printed.txt`, `printed-tail.txt`, `file-tail.txt`,
+  `f-*.txt`, `p-*.txt`, `run4.sh` and `DONE` are the block cut out of PLAN.md, the pieces `diff-printed.txt` compares, the script of the four commands and its marker: not evidence).
+- Records: PLAN.md (P18.6f `[x]`). PORT_MAP.md is not changed (as in P18.6b to P18.6e).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6g (`DFA.fromNoncontiguous_sem`, `find_spec`, `find_eq_findAt`). It reads `new_sem` and `Sem`; `Lay` and `Ren` are not part of its statements.

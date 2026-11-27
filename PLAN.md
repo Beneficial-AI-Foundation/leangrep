@@ -16849,7 +16849,7 @@ theorem unshuffled_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
 - Done when: `unshuffled_wf` is proved as printed, with its guard; `lake build` and
   `scripts/lint.sh` pass; the sha256 is the base's. PROGRESS.md has the entry.
 
-### P18.6f `[ ]` The shuffle: `new_failWF`, `new_isMatch`, and `new_sem` from them
+### P18.6f `[x]` The shuffle: `new_failWF`, `new_isMatch`, and `new_sem` from them
 - Depends on: P18.6e.
 - File: `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`.
 - Step 1. Paste this below `unshuffled_wf` and its guard (it ends the file), then replace the two
