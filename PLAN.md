@@ -4940,6 +4940,7 @@ In a block, `:= by sorry` stands for the proof the task is to write; a block tha
 LeangrepProofs.lean                               root: imports every module below (as Leangrep.lean does)
 LeangrepProofs/Basic.lean                         helpers shared by the proofs (P13.2)
 LeangrepProofs/AhoCorasick/Automaton.lean         P18.6b
+LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean P18.6c to P18.6f
 LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7, P18.4a
 LeangrepProofs/Memchr.lean                        P13.9, P13.12, P13.28, P13.29
 LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
@@ -16554,7 +16555,7 @@ of `u` when there is none); `NoOccBefore pats buf lo k hi` says `k ≤ cut` for 
   one step with `rw [name]`, never `unfold` or `simp [name]` (Phase 13, "Proof patterns").
 - `matches` is a keyword: write `«matches»`. `State.isMatch s` is `!s.«matches».isEmpty`.
 
-### P18.6c `[ ]` The trie: `trie_wf`
+### P18.6c `[x]` The trie: `trie_wf`
 - Depends on: P18.6b.
 - Files: `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean` (new), `LeangrepProofs.lean` (one
   `import LeangrepProofs.AhoCorasick.Nfa.Noncontiguous` line, directly below the line of

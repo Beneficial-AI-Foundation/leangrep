@@ -17577,3 +17577,47 @@ New file `LeangrepProofs/AhoCorasick/Automaton.lean`, cut out of PLAN.md's block
   no change to it (the proofs of the automata are recorded by P18.6g).
 - Stubs: none. Performance notes: unchanged.
 - Next: P18.6c.
+
+## Session 246: 2026-11-26: P18.6c: the trie: `trie_wf` proved
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `4917c1f34c5912a3d97176166cd8d3963cd38f74` (P18.6b).
+New file `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`; `LeangrepProofs.lean` has the one import line below the line of
+`LeangrepProofs.AhoCorasick.Automaton`. Nothing under `Leangrep/` or `Tests/` changed. The printed text of step 1 (through
+`byteClasses_eq_foldl`, with its proof) is in the file character for character from line 2 (`diff` against the block prints nothing);
+the helpers follow it and the printed statement of `trie_wf` follows them, its `sorry` replaced by two lines. No field was added to
+`TransWF` or `TrieWF`. One line was added above the printed head: `import LeangrepProofs.RegexAutomata.Util.Alphabet` (P18.5b's
+`ByteSet.contains_eq` and `testBit_add`, which point 3 needs).
+
+- Run first: `lake test -- aho-corasick` printed `aho-corasick: 180 passed, 0 failed, 0 skipped` (`semantics`: 1510 needle sets, 1013436 checks)
+  before the proof module existed.
+- Proved, by the plan's four points (all in the one module; the guard of `trie_wf` prints `[propext, Classical.choice, Quot.sound]`, so it holds as printed):
+  1. *Sorted lists*: `ftsp_eq_lk` (`followTransitionSparse` is the list function `lk`), `lk_mem`, `lk_none`, `lk_cases`, `insTrans_toList`,
+     `insTrans_toList0` (`insertTransition` is the list function `insL`), `insL_srt`, `mem_insL'`, `mem_insL_new`, `mem_insL_of_ne`, `lk_insL`,
+     and for `Array.ofFn (n := 256)`: `fullSp`, `fullSp_srt`, `fullSp_mem`, `fullSp_next`, `lk_fullSp`. Plumbing for `[·]!`:
+     `arr_get!_modify`, `arr_get!_set!`, `arr_get!_push`, `arr_get!_append_replicate`.
+  2. *The trie of the first `n` needles*: the invariant is three structures about an arbitrary `nfa`: `Shape` (the four first states, no dense row,
+     sorted entries, every target FAIL or from 4 on, every failure state the start state, the byteset), `Lbl nfa P` (the labelled states are exactly
+     the strings of `P`: `lab_lt`, `lab_P`, `cmpl`, and `pinj`, a state from 4 on has one parent edge) and `Mat nfa pats n` (the matches of the first
+     `n` needles, ascending). `FInv` bundles them with `patternLens` and `maxPatternLen`. Lemmas: `NFA.Lab.le`, `.eq_start`, `.inv_step`, `.det`,
+     `.transfer`, `.congr`; `Shape.ft_eq`, `.ft_ge4`, `.edge`, `.lab_cases`; `Lbl.inj`, `Lbl.of_iff`, `Lbl.of_fields`, `Lbl.of_ft`; `nfa0`, `trie_eq`, `nfa0_shape`,
+     `nfa0_lbl`, `nfa0_mat`; one allocation: `stepNfa`, `step_ft`, `step_lab_iff`, `step_shape`, `step_lbl`, `step_mat`; the walk of one needle:
+     `walk` (with `NMB`, `WalkPost`: a walk that stops at a match state leaves `¬ Live n`; one that reaches the end leaves `NMB`, from which
+     `live_of_nmb` gives `Live n`), `fold_step` (with `addMatch`: `addMatch_get`, `Shape.of_addMatch`), `buildTrie_inv`.
+  3. *Byte classes*: `cnt` (members below `k`, but 255), `bc_fold` (the fold of `byteClasses_eq_foldl` gives `get b = (cnt b).toUInt8`),
+     `bc_get`, `bc_toNat`, `bc_mono`, `bc_distinct` (a byte whose `setRange` was done is alone in its class), `cls_eq_of_bset`.
+  4. *The last three functions*: `sas_get`, `loop_get`, `stg_get`, `loopMap` with `lk_loopMap`, `S3`, `stg_s3` (the NFA before `densify`: same labels, matches,
+     class equality, every target below the state count); `densify`: `densStep`, `densify_eq`, `foldl_set_hit`, `foldl_set_miss`, `foldl_set_cases`,
+     `DH`, `DI`, `DI.step`, `densify_di` (a row, when a state has one, holds the lookup of each byte of its class); `trieWF_aux`, `trieWF_densify`.
+- The plan's routes held without a change of any printed statement. Things found on the way, for P18.6d to P18.6g: `set`, `by_contra`, `conv_lhs` are Mathlib
+  (not available: use `generalize` and `Classical.byContradiction`); `if_pos` and `if_neg` are deprecated here (the module has `ite_pos'` and `ite_neg'`);
+  a structure field `∀ s, ...nfa.states[s]!.sparse...` needs `s : Nat` written; `NFA.trie pats` unfolds to `densify (stg (buildTrie nfa0 pats))` by `rfl`
+  (`trie_eq`), and `nfa0.states[j]!` for `j < 4` by `rfl`, so no `NFA.new` ever has to be unfolded; `dense0` (no dense row before `densify`) is what lets the
+  whole build speak of `lk` lists.
+- `lake build`: "Build completed successfully (456 jobs)", one more than after P18.6b; the only warning is the old `hj` of `Packed/RabinKarp.lean:231`.
+- The four commands, after the last edit: `lake build` 456 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped (the 75 lines are
+  identical to P18.6b's); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` twice. Nothing was timed.
+- Evidence: `.lake/p18.6/c/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`).
+- Records: PLAN.md (P18.6c `[x]`; Phase 13 "The library" gains the line for `Nfa/Noncontiguous.lean`). PORT_MAP.md is not changed (as in P18.6b).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6d.
