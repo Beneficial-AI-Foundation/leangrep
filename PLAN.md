@@ -18296,7 +18296,7 @@ index 0000000..19ae53f
 nothing; step 5 saw both lint failures; the four commands give the counts of step 2 and
 `lint: ok`; `.lake/p19/base` and its hash are recorded. No timing.
 
-### P19.2 `[ ]` regex-syntax: the AST and HIR printers and the nest limit
+### P19.2 `[x]` regex-syntax: the AST and HIR printers and the nest limit
 
 **Files:** `Leangrep/RegexSyntax/Ast/Print.lean`, `Leangrep/RegexSyntax/Ast/Parse.lean`,
 `Leangrep/RegexSyntax/Hir/Print.lean` (and the list and the unfold module).

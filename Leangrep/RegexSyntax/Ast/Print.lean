@@ -119,24 +119,24 @@ def fmtClassUnicode (x : ClassUnicode) : String :=
     | .namedValue .notEqual name value => "{" ++ name ++ "!=" ++ value ++ "}"
 
 mutual
-partial def printClassSet : ClassSet → String
+def printClassSet : ClassSet → String
   | .item item => printClassItem item
-  | .binaryOp op =>
-    printClassSet op.lhs ++ fmtClassSetBinaryOpKind op.kind ++ printClassSet op.rhs
+  | .binaryOp ⟨_, kind, lhs, rhs⟩ =>
+    printClassSet lhs ++ fmtClassSetBinaryOpKind kind ++ printClassSet rhs
 
-partial def printClassItem : ClassSetItem → String
+def printClassItem : ClassSetItem → String
   | .empty _ => ""
   | .literal x => fmtLiteral x
   | .range x => fmtLiteral x.start ++ "-" ++ fmtLiteral x.end
   | .ascii x => fmtClassAscii x
   | .unicode x => fmtClassUnicode x
   | .perl x => fmtClassPerl x
-  | .bracketed x => fmtClassBracketedPre x ++ printClassSet x.kind ++ "]"
-  | .union x => x.items.foldl (init := "") fun s i => s ++ printClassItem i
+  | .bracketed x@⟨_, _, kind⟩ => fmtClassBracketedPre x ++ printClassSet kind ++ "]"
+  | .union ⟨_, items⟩ => items.foldl (init := "") fun s i => s ++ printClassItem i
 end
 
 /-- `Printer::print`: the pattern string of `ast`. -/
-partial def print : Ast → String
+def print : Ast → String
   | .empty _ => ""
   | .flags x => fmtSetFlags x
   | .literal x => fmtLiteral x
@@ -144,11 +144,11 @@ partial def print : Ast → String
   | .assertion x => fmtAssertion x
   | .classPerl x => fmtClassPerl x
   | .classUnicode x => fmtClassUnicode x
-  | .classBracketed x => fmtClassBracketedPre x ++ printClassSet x.kind ++ "]"
-  | .repetition x => print x.ast ++ fmtRepetition x
-  | .group x => fmtGroupPre x ++ print x.ast ++ ")"
-  | .alternation x => "|".intercalate (x.asts.map print).toList
-  | .concat x => x.asts.foldl (init := "") fun s a => s ++ print a
+  | .classBracketed x@⟨_, _, kind⟩ => fmtClassBracketedPre x ++ printClassSet kind ++ "]"
+  | .repetition x@⟨_, _, _, ast⟩ => print ast ++ fmtRepetition x
+  | .group x@⟨_, _, ast⟩ => fmtGroupPre x ++ print ast ++ ")"
+  | .alternation ⟨_, asts⟩ => "|".intercalate (asts.map print).toList
+  | .concat ⟨_, asts⟩ => asts.foldl (init := "") fun s a => s ++ print a
 
 end Ast.Print
 

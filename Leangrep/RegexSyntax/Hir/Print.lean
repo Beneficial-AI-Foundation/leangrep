@@ -88,18 +88,18 @@ def repetitionOp (rep : Repetition) : String :=
   | m, some n => if m == n then s!"\{{m}}" else s!"\{{m},{n}}" ++ lazy
 
 /-- Print an HIR as a pattern string that parses back to an equivalent HIR. -/
-partial def print (hir : Hir) : String :=
-  match hir.kind with
-  | .empty => "(?:)"
-  | .literal lit => literal lit.bytes
-  | .class (.unicode cls) => classUnicode cls
-  | .class (.bytes cls) => classBytes cls
-  | .look l => look l
-  | .repetition rep => print rep.sub ++ repetitionOp rep
-  | .capture cap =>
-    "(" ++ (cap.name.map (s!"?P<{·}>")).getD "" ++ print cap.sub ++ ")"
-  | .concat subs => "(?:" ++ String.join (subs.toList.map print) ++ ")"
-  | .alternation subs => "(?:" ++ "|".intercalate (subs.toList.map print) ++ ")"
+def print (hir : Hir) : String :=
+  match hir with
+  | ⟨.empty, _⟩ => "(?:)"
+  | ⟨.literal lit, _⟩ => literal lit.bytes
+  | ⟨.class (.unicode cls), _⟩ => classUnicode cls
+  | ⟨.class (.bytes cls), _⟩ => classBytes cls
+  | ⟨.look l, _⟩ => look l
+  | ⟨.repetition rep@⟨_, _, _, sub⟩, _⟩ => print sub ++ repetitionOp rep
+  | ⟨.capture ⟨_, name, sub⟩, _⟩ =>
+    "(" ++ (name.map (s!"?P<{·}>")).getD "" ++ print sub ++ ")"
+  | ⟨.concat subs, _⟩ => "(?:" ++ String.join (subs.map print).toList ++ ")"
+  | ⟨.alternation subs, _⟩ => "(?:" ++ "|".intercalate (subs.map print).toList ++ ")"
 
 end Leangrep.RegexSyntax.Hir.Print
 

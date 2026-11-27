@@ -938,36 +938,38 @@ def parseSetClass : ParserI ClassBracketed := do
 mutual
 /-- `NestLimiter`: the span of the first node, in pre-order, nested deeper than `limit`.
 Leaves do not count; every other node, class unions and set operations included, adds one. -/
-partial def nestAst (limit depth : Nat) (ast : Ast) : Option Span :=
+def nestAst (limit depth : Nat) (ast : Ast) : Option Span :=
   match ast with
   | .empty _ | .flags _ | .literal _ | .dot _ | .assertion _ | .classUnicode _
   | .classPerl _ => none
-  | _ =>
-    let depth := depth + 1
-    if depth > limit then some ast.span else
-    match ast with
-    | .classBracketed x => nestClassSet limit depth x.kind
-    | .repetition x => nestAst limit depth x.ast
-    | .group x => nestAst limit depth x.ast
-    | .alternation x => x.asts.findSome? (nestAst limit depth)
-    | .concat x => x.asts.findSome? (nestAst limit depth)
-    | _ => none
+  | .classBracketed ⟨span, _, kind⟩ =>
+    if depth + 1 > limit then some span else nestClassSet limit (depth + 1) kind
+  | .repetition ⟨span, _, _, a⟩ =>
+    if depth + 1 > limit then some span else nestAst limit (depth + 1) a
+  | .group ⟨span, _, a⟩ =>
+    if depth + 1 > limit then some span else nestAst limit (depth + 1) a
+  | .alternation ⟨span, asts⟩ =>
+    if depth + 1 > limit then some span
+    else asts.attach.findSome? fun ⟨a, _⟩ => nestAst limit (depth + 1) a
+  | .concat ⟨span, asts⟩ =>
+    if depth + 1 > limit then some span
+    else asts.attach.findSome? fun ⟨a, _⟩ => nestAst limit (depth + 1) a
 
-partial def nestClassSet (limit depth : Nat) (set : ClassSet) : Option Span :=
+def nestClassSet (limit depth : Nat) (set : ClassSet) : Option Span :=
   match set with
   | .item item => nestClassItem limit depth item
-  | .binaryOp op =>
+  | .binaryOp ⟨span, _, lhs, rhs⟩ =>
     let depth := depth + 1
-    if depth > limit then some op.span
-    else (nestClassSet limit depth op.lhs).orElse fun _ => nestClassSet limit depth op.rhs
+    if depth > limit then some span
+    else (nestClassSet limit depth lhs).orElse fun _ => nestClassSet limit depth rhs
 
-partial def nestClassItem (limit depth : Nat) (item : ClassSetItem) : Option Span :=
+def nestClassItem (limit depth : Nat) (item : ClassSetItem) : Option Span :=
   match item with
-  | .bracketed x =>
-    if depth + 1 > limit then some x.span else nestClassSet limit (depth + 1) x.kind
-  | .union x =>
-    if depth + 1 > limit then some x.span
-    else x.items.findSome? (nestClassItem limit (depth + 1))
+  | .bracketed ⟨span, _, kind⟩ =>
+    if depth + 1 > limit then some span else nestClassSet limit (depth + 1) kind
+  | .union ⟨span, items⟩ =>
+    if depth + 1 > limit then some span
+    else items.attach.findSome? fun ⟨i, _⟩ => nestClassItem limit (depth + 1) i
   | _ => none
 end
 

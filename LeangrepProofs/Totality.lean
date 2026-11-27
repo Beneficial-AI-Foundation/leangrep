@@ -20,3 +20,12 @@ example := @Ignore.Error.toString.eq_def
 example := @RegexAutomata.Dfa.Sparse.Transitions.states.go.eq_def
 example := @RegexAutomata.Dfa.Sparse.Transitions.validate.eq_def
 example := @RegexAutomata.Dfa.Sparse.Transitions.writeTo.eq_def
+
+-- P19.2
+example := @RegexSyntax.Ast.Print.printClassSet.eq_def
+example := @RegexSyntax.Ast.Print.printClassItem.eq_def
+example := @RegexSyntax.Ast.Print.print.eq_def
+example := @RegexSyntax.Ast.Parse.nestAst.eq_def
+example := @RegexSyntax.Ast.Parse.nestClassSet.eq_def
+example := @RegexSyntax.Ast.Parse.nestClassItem.eq_def
+example := @RegexSyntax.Hir.Print.print.eq_def

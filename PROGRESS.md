@@ -18478,3 +18478,15 @@ Started from `69ee929c5c60704dc39b1bf80a3ccf7c954e741b` (`main`). Patch `.lake/p
 - Evidence: `.lake/p19/P19.1/` (`pre-*`, `four-*`, `probe-*`, `done-when.txt`, `base.txt`). The collaborator's uncommitted edit of `Leangrep/AhoCorasick/Packed/RabinKarp.lean` was present and not committed; `bench.txt` and `bench-ctl.txt` left alone.
 - Stubs: none added or removed. Performance notes: none.
 - Next: P19.2.
+
+## Session 259: 2026-11-27: P19.2: regex-syntax: the AST and HIR printers and the nest limit
+
+Started from `47896c902403b4c10bf14dee18c5def5cff579e0` (`main`). Patch `.lake/p19/P19.2.patch` extracted from PLAN.md with the printed `awk`; sha256 `b29ea244f720912b67a81763c7e29060bff33e5cf2b65fc669a9e5760297b014` (the coordinator's hash); `git apply --check` exit 0; applied.
+
+- **Made total (7):** `Ast.Print.printClassSet`, `printClassItem`, `print`; `Ast.Parse.nestAst`, `nestClassSet`, `nestClassItem`; `Hir.Print.print`. Added to `LeangrepProofs/Totality.lean` (nine lines); seven lines removed from `scripts/partial-allowed.txt`.
+- **Counts (rule 3), before (P19.1's entry and the coordinator's check of `47896c9`) and after (patch, `four-*`), all equal:** `lake build` 460 jobs; `lake test` 75 summary lines, 732,873 passed, 0 failed, 25,968 skipped, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. All four exit statuses 0. Binaries after the patch: `leangrep` `85a10ca559cd1c494720747097e10764a42dfbc63dbfd83373cf582c0c8e5e50`, `leangrep_test` `e26b8ff77bbc98263c98bd2b35ae99c4e35e2d1261c4a7344e0e2384bebb656e`.
+- **Done-when:** `/usr/bin/grep -vcE '^\s*(#|$)' scripts/partial-allowed.txt` prints `68`; `/usr/bin/grep -n 'partial def'` on `Leangrep/RegexSyntax/Ast/Parse.lean`, `Ast/Print.lean` and `Hir/Print.lean` prints nothing (exit 1).
+- **Timing:** not timed (rule 5: P19.1 to P19.3 are timed only by P19.14's table).
+- Evidence: `.lake/p19/P19.2/` (`four-*`, `done-when.txt`, `status-after-commit.txt`, `report.md`). The collaborator's uncommitted edit of `Leangrep/AhoCorasick/Packed/RabinKarp.lean` was present and not committed; `bench.txt` and `bench-ctl.txt` left alone.
+- Stubs: none added or removed. Performance notes: none.
+- Next: P19.3.
