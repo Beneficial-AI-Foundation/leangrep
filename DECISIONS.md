@@ -405,6 +405,15 @@ strategy only), Aho-Corasick (used only by those fast paths, so the whole crate 
   DFA, leftmost-first and unanchored; not the contiguous NFA (Q-40, PR-27). Where: `Choice.new`
   above 64 needles (P18.6h) and `Pre::from_alternation_literals` (P18.6i). Those two tasks write
   the amendments here when their gates hold; until the step is merged everything above stands.
+- **Amended in session 252 (P18.6h, A-29, A-37, A-38).** Aho-Corasick is ported and used for more than 64
+  needles that have no skip table: `Choice.new`'s last branch (`rabinKarpNew`, `Leangrep/RegexAutomata/Util/Prefilter.lean`)
+  builds the packed Rabin-Karp once, keeps `.rabinKarp rk (some table)` for at most 64 needles, and otherwise calls
+  `Choice.fromRabinKarp`: the DFA up to 500 needles within the entry budget (4,000,000 entries), the noncontiguous NFA
+  otherwise, where rg builds the contiguous NFA above 500 needles, which is not ported (Q-40); the rolling scan
+  (`.rabinKarp rk none`) above the byte budget (262,144 needle bytes). `find` is proved equal to the rolling scan it
+  replaces (`Choice.find_ahoCorasick_eq_rabinKarp`, from `Choice.new_eq_ahoCorasick` and
+  `Choice.fromRabinKarp_eq_rolling`), `prefix` is the packed Rabin-Karp's `matchAt` (`Choice.prefix_ahoCorasick_eq_rabinKarp`),
+  and `isFast` stays false. Teddy stays skipped. `Pre::from_alternation_literals` is still skipped (P18.6i).
 
 ### D-014 Linux only, and the heuristics forced by the standard library
 

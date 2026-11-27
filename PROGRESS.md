@@ -157,6 +157,11 @@ which PLAN.md task takes it; `scripts/bench.sh` cases are named as in that scrip
   candidates of the skip scan (a position whose tested byte is in the set costs a call of `checkGroup` and one of `verify` for each needle of the group), not the comparison. Sets of more than
   64 needles now have differential cases (`needles.sh`, 58 cases, with sets of 70, 71 and 130 needles) and still run the rolling scan (PLAN.md P18.4, "The brief's second item is not planned":
   they wait for P18.6).
+  **Session 252 (P18.6h): more than 64 needles are searched by Aho-Corasick** (`Choice.fromRabinKarp`: the DFA up to 500 needles within the entry budget, else the noncontiguous NFA; the rolling scan stays above 256 KiB of needle bytes).
+  Pooled medians of 18, against P18.6h-prep (`ebfbb96e718a08e7`, new `4df0a90664898f78`): `one_words_100` 156.351 to 57.321 ms (-63.34%), `ctl_words_100_w` 172.196 to 72.153 ms (-58.10%); no eligible regression.
+  Below the 30 ms floor: `compile_words_100` 8.676 to 11.172 ms (+2.495 ms: building the automaton of 101 words at start-up). `one_words_1k` 124.635 to 123.625, `one_words_10k` 294.204 to 293.552 (within noise; not explained here, P18.6i takes these shapes), `compile_words_1k` 19.625 to 19.723, `compile_words_10k` 78.617 to 77.710, `one_needles_dense` 53.912 to 53.420, `one_needles_long` 65.476 to 66.104,
+  `one_alternate` 24.723 to 24.972, `one_alternate_casei` 45.669 to 45.849, `tree_alternates` 48.216 to 49.293 ms (at most 64 needles: the skip scan, unchanged code). Peak RSS (`lg-MB` of `scripts/bench.sh`, runs 1, 4 before and 2, 3 after):
+  `compile_words_100` 18.7 and 18.6 to 22.7 and 22.5 MB, `one_words_100` 18.8 and 18.8 to 24.8 and 24.7, `ctl_words_100_w` 24.9 and 24.9 to 26.7 and 26.8.
 
 - **No selective literal: solved by the lazy DFA (P12.1, P12.12; P17.5, session 156).** Before P17.5 these
   were PikeVM-bound: `tree_no_literal` 2.86 s, `one_no_literal` 2.71, `tree_unicode_greek` 1.37 (rg 0.03 to
@@ -17948,3 +17953,43 @@ controls batch, corpus identity one set a suite (`tree: 746 files searched  1565
 - Records: PLAN.md (P18.6h-prep `[x]`; Phase 13 "The library" gains `, P18.6h-prep`). PORT_MAP.md is not changed (as in P18.6b to P18.6g).
 - Stubs: none. Performance notes: the calibration above (an optional Aho-Corasick construction costs about 160 bytes a needle byte on the NFA path and 8 to 9 bytes an entry on the DFA path).
 - Next: P18.6h (enable Aho-Corasick for the ordinary multi-needle prefilter), or P18.6i; both are callers of `Choice.fromRabinKarp` and of `Choice.fromRabinKarp_find` / `_prefix` / `_eq_rolling`.
+
+## Session 252: 2026-11-27: P18.6h: `Choice.new` searches more than 64 needles with Aho-Corasick (`rabinKarpNew` calls `Choice.fromRabinKarp`), proved equal to the rolling scan it replaces; the gate against P18.6h-prep holds
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `813934d05dcaed9ed60f88809036757886d43e12` (P18.6h-prep). Candidate commit `1ba3a99fee0c161e5a8b99e14fd1ad15b0b5d327` ("P18.6h candidate"):
+`Leangrep/RegexAutomata/Util/Prefilter.lean`, `Tests/AutomataPrefilter.lean`, `LeangrepProofs/RegexAutomata/Util/Prefilter.lean`. This entry, PLAN.md, DECISIONS.md (D-013) and PORT_MAP.md are the second commit (no file under `Leangrep/`, `LeangrepProofs/` or `Tests/`).
+
+- The port: `Choice.new` is as before; its last branch `rabinKarpNew` builds the packed Rabin-Karp once and matches `Skip.new rk`: `some table` gives `.rabinKarp rk (some table)` as before, `none` gives `Choice.fromRabinKarp rk` (the default
+  limits, 262144 needle bytes and 4000000 DFA entries): `.ahoCorasick` over the DFA (at most 500 needles within the entry budget) or the noncontiguous NFA, or above the byte budget the rolling `.rabinKarp rk none`.
+  `fromRabinKarp` moved above `rabinKarpNew` (text unchanged, docstring brought up to date); the module header and the `ponytail:` comment are brought up to date. The empty-input guard and the order of the earlier builders are unchanged.
+- Tests, first (`.lake/p18.6/h/step-fail.txt`: on the unswitched port `automata-prefilter: 82456 passed, 46 failed, 0 skipped`, every failure a backend assertion, `selection/two/65: expected "ahocorasick-dfa", got "rabinkarp-rolling"`,
+  and 0 mismatches in the span comparisons): `selection` (35 needle sets, then 38 with the three over-budget ones: 64 against 65 needles, 499 to 501 and 529, duplicates, prefix pairs short first and long first, a one-byte needle first or last,
+  one-byte needles only (`byteset` however many), and over the byte budget with the default limits through `Choice.new` (`rabinkarp-rolling`); both match kinds; the constructor and the automaton's kind asserted, `find` and `prefix`
+  compared with `rk.findAt` and `rk.matchAt`): `selection: 38 needle sets, 135452 comparisons (19553 finds and 13971 prefixes hit), 0 mismatches`; `wordBoundaryMany` (alternations of 64 to 200 words, alone and before `\b`, with the
+  prefilter and with `autoPrefilter := false`): `word-boundary: 11 regexes of 64 to 200 words, 1232 searches (558 found a match), 0 mismatches`. Found: through the regex pipeline more than 64 needles reach `Choice.new` only for pure
+  literal alternations and for every `MatchKind.all` prefix set; a leftmost-first inexact set (`(?:70 words)\b`) is trimmed by `Seq::optimize_by_preference` to a byte or two, so those two rows assert the strategy and the results, not the choice.
+- Existing checks: `prefilterContracts` ran `rabinKarp-noskip` on 65 to 70 needles, which `Choice.new` now gives `.ahoCorasick`; so the run `ahocorasick` is added (same generator, 30 sets of 41-byte haystacks) and `rabinKarp-noskip` keeps its run through
+  `Choice.new` and the filter `choiceKind c != ctor` by adding one 262145-byte padding needle to its sets (over `maxNeedleBytes`; it occurs in no 41-byte haystack): 30 sets, `find_exact` 169760 comparisons (362 true) as before,
+  `find_sound_skip` 10492 comparisons (1153060 vacuous, was 1136084: the padding needle adds ids), 0 mismatches. New line `contracts/ahocorasick: 30 needle sets, 180 spans outside the haystack; find_exact 172240 comparisons (352 with the right side true), 0 mismatches; find_sound_skip 9782 comparisons (1160426 vacuous), 0 mismatches`.
+  No other expectation changed; every other printed line of the suite is identical to P18.6h-prep's. `automata-prefilter` 82405 to 82508 passed.
+- Proved (`LeangrepProofs/RegexAutomata/Util/Prefilter.lean`, each with its guard printing `[propext, Classical.choice, Quot.sound]`): `Choice.new_eq_ahoCorasick` (`Choice.new kind needles = some (.ahoCorasick ac rk)` gives
+  `RabinKarp.new needles = some rk`, `Skip.new rk = none` and `Choice.fromRabinKarp rk = .ahoCorasick ac rk`), `Choice.find_ahoCorasick_eq_rabinKarp` (that hypothesis only, every haystack and span: `(.ahoCorasick ac rk).find = (.rabinKarp rk none).find`),
+  `Choice.prefix_ahoCorasick_eq_rabinKarp` (for every `ac` and `rk`, by `rfl`; the coordinator dropped `kind`, `needles` and `hc`). The private scaffolding `Choice.new_ne_ahoCorasick` and its six `*New_ne_ac` helpers are removed. The private `*New_ne_rk`
+  helpers became `*New_ne_late` (`IsLate c`: the choice is Rabin-Karp or Aho-Corasick), `rabinKarpNew_eq` is repaired by inversion of the new match, `rabinKarpNew_ac` and `rabinKarpNew_isLate` are new, and the part of `find_rabinKarp_exact` that does not depend on
+  the choice is the private `Choice.rk_find_iff_exact`, which the new arm of `Choice.find_exact` shares. `Choice.find_exact` and `Choice.find_sound_skip` (statements and guards character for character; moved below the P18.6h-prep lemmas they now use),
+  `Choice.new_eq_rabinKarp` (its conclusion `skip = Skip.new rk` holds for the rolling fallback by the branch condition) and every other statement are unchanged.
+- The four commands, after the last edit: `lake build` "Build completed successfully (458 jobs)"; `lake test` 75 summary lines, 732,797 passed, 0 failed, 25,968 skipped (P18.6h-prep's 732,694 + 103; `diff` of the summary lines with `.lake/p18.6/prep/four-test.txt`
+  shows only `automata-prefilter: 82405` becoming `82508`); `difftest-selftest: 26 passed, 0 failed`, `difftest: 2865 passed, 0 failed`; `lint: ok`. `scripts/difftest.sh testdata/diff/needles.sh`: `difftest: 58 passed, 0 failed` before and after (with the rebuilt binary).
+  `lake test -- aho-corasick`: `180 passed, 0 failed, 0 skipped`.
+- Binary: `sha256sum` of `.lake/build/bin/leangrep` and of `.lake/p18.6/cand-h`: `4df0a90664898f788200f8714785b34dedabcd778faa52f901dca8fd89a0a1d4`; of `.lake/p18.6/before-h`: `ebfbb96e718a08e7431412adba5894bb2c7de9c319fd51f54e5678bb4e71f2b8` (P18.6h-prep's);
+  of `base`: `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab`.
+- The gate (`.lake/p18.6/gate-h/`; one schedule A, B, B, A with the vetted `gate.sh` and `post.sh`; targets `one_words_100` and `ctl_words_100_w`; start loads 1.49, 1.43, 1.34, 1.37; every `.err` empty, every exit 0, every row `ok`, `tmpfs`,
+  corpus hashes as expected; 18 samples a binary a case): pooled historical suite: `Eligible cases (A median >= 30 ms): 37 of 54`, `ELIGIBLE REGRESSIONS: none`, `ELIGIBLE TARGET GAINS: ['one_words_100']`, `gain one_words_100 A 156.351 ms B 57.321 ms -63.34%`;
+  pooled controls: `Eligible 2 of 3`, `ELIGIBLE REGRESSIONS: none`, `ELIGIBLE TARGET GAINS: ['ctl_words_100_w']`, `gain ctl_words_100_w A 172.196 ms B 72.153 ms -58.10%`. Pair 1 and pair 2 agree: `one_words_100` -62.92% and -63.47%, `ctl_words_100_w` -58.26% and -58.04%,
+  no eligible regression in either. `compile_words_100` (under the floor) 8.676 to 11.172 ms, +2.495 ms (the cost of building the DFA of 101 words at start-up); peak RSS in "Performance notes". No confirmation schedule was needed.
+- Records: PLAN.md (P18.6h `[x]`; Phase 13 "The library" gains `, P18.6h`), DECISIONS.md (D-013 amended), PORT_MAP.md (the five P18.6a rows lose "(not used: P18.6h)", and so does the crate row, which now says what is used and what is not; the `util/prefilter/mod.rs` and `aho_corasick.rs` rows say what is true now), PROGRESS.md.
+  TESTING.md: no sentence of it became false.
+- Evidence: `.lake/p18.6/h/` (`start.txt`, `suite-before.txt`, `needles-before.txt`, `step-fail.txt`, `suite-after.txt`, `aho-after.txt`, `needles-after.txt`, `step-tests.txt`, `four-{build,test,difftest,lint}.txt`, `sha.txt`, `summary-lines.txt`, `final.txt`),
+  `.lake/p18.6/gate-h/` (`identity.txt`, `[1-4].[AB].{hist,ctl}.{txt,err,exit,uptime}`, `[1-4].[AB].start.load`, `pooled.*`, `pair1.*`, `pair2.*`, `post.txt`, `progress.log`, `DONE`).
+- Stubs: none. Performance notes: one line under "Several needles".
+- Next: P18.6i (the second switch: `Pre.fromAlternationLiterals`).

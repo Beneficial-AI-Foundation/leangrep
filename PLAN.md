@@ -4946,7 +4946,7 @@ LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean P18.6c to P18.6f
 LeangrepProofs/AhoCorasick/Packed/RabinKarp.lean  P13.2 to P13.5, P13.7, P18.4a
 LeangrepProofs/Memchr.lean                        P13.9, P13.12, P13.28, P13.29
 LeangrepProofs/Searcher/Lines.lean                P13.10, P13.11
-LeangrepProofs/RegexAutomata/Util/Prefilter.lean  P13.13, P13.22 to P13.27, P18.6h-prep
+LeangrepProofs/RegexAutomata/Util/Prefilter.lean  P13.13, P13.22 to P13.27, P18.6h-prep, P18.6h
 LeangrepProofs/RegexAutomata/Util/Alphabet.lean   P18.5b
 LeangrepProofs/RegexAutomata/Meta/Strategy.lean   P13.14, P13.30, P13.31
 LeangrepProofs/RegexAutomata/Hybrid/Search.lean   P13.32
@@ -17214,7 +17214,7 @@ end Leangrep.AhoCorasick
   compare against g under rule 3. A confirmed eligible regression fails prep. Diagnose or revise
   prep before enabling either caller. Rule 4 waives only the target gain for preparation.
 
-### P18.6h `[ ]` Enable AC for the ordinary multi-needle prefilter
+### P18.6h `[x]` Enable AC for the ordinary multi-needle prefilter
 
 - Depends on h-prep. Save the retained ID and binary as the gate baseline. First add tests to
   `Tests/AutomataPrefilter.lean` that distinguish the old rolling backend from AC at 65 needles.
