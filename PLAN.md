@@ -17572,6 +17572,135 @@ by
   targets' medians before and after and the sentence "the literal trie is no longer on this
   case's path".
 
+### P18.6i2 `[ ]` Above the byte budget: the budget is 1 MiB, and `Pre.fromAlternationLiterals` gives a `Pre` only over Aho-Corasick (A-39)
+
+- Depends on: P18.6i (retained). Added during the run of the step by the user's answer, DECISIONS.md A-39.
+  P18.6i gives every plain alternation of 3,000 literals or more to `Choice.fromRabinKarp`, which above
+  its byte budget returns the rolling scan; as the whole search of a pattern that scan is many times
+  slower than the regex engine the pattern had before P18.6i. Measured on `one.txt` with
+  `-c -F -f LIST` (medians of 7; the tree before P18.6i, then P18.6i's candidate): 27,000 words (262,423
+  needle bytes) 0.40 s, then 4.59 s; 53,835 words (397,931 bytes) 0.48 s, then 9.45 s (one run); 100,000
+  words (895,042 bytes) 0.74 s, then 18.31 s (one run); rg 0.05 to 0.10 s. No benchmark case is above
+  the budget (the largest, `words10k`, is 117,033 bytes), so no gate saw it.
+- What changes. (1) The default of `maxNeedleBytes` in `Choice.fromRabinKarp` is 1,048,576 (the value
+  this plan started the calibration with; P18.6h-prep had chosen 262,144), for both callers. (2) Only in
+  `Pre.fromAlternationLiterals`: a `Pre` is built when the builder returns Aho-Corasick; when it returns
+  the rolling scan (above the byte budget) the function gives none and `strategyNew` goes on as it did
+  before P18.6i (`Core`). P18.6h's caller is not changed: there the rolling scan is what `main` runs.
+- Files: `Leangrep/RegexAutomata/Util/Prefilter.lean` (the default and the comments that name it),
+  `Leangrep/RegexAutomata/Meta/Strategy.lean`, `Tests/AutomataPrefilter.lean`, `testdata/diff/needles.sh`,
+  `LeangrepProofs/RegexAutomata/Meta/Literal.lean`.
+- Step 0, before the first edit (in the step's worktree):
+  `git rev-parse HEAD > .lake/p18.6/pre-i2.commit && cp .lake/build/bin/leangrep .lake/p18.6/before-i2`.
+- Step 1, the checks first, in `Tests/AutomataPrefilter.lean` (called in `run` above `verifyChecks`; the
+  printed line `  alternationLiterals` stays the last line of `run`). At the function
+  `Pre.fromAlternationLiterals info hirs`, with the `RegexInfo` of the pattern and the default limits, for
+  valid alternations of 3,000 literals: total needle bytes 300,000 (between the two budgets): a `Pre` whose
+  choice is `ahocorasick`; exactly 1,048,576: a `Pre` whose choice is `ahocorasick`; 1,048,577: none. Make
+  the literals share a long prefix so that the automaton stays small. The failure to see first, on the
+  unchanged port: the 300,000-byte case gives a `Pre` over `rabinkarp` and the 1,048,577-byte case gives a
+  `Pre` (over `rabinkarp`) where none is expected. Also bring to the new default every check that
+  writes the old one (`paddingNeedle` is 262,145 bytes: it becomes 1,048,577; the rows of `selection` over
+  the budget), without removing a check.
+- Step 2, the port. In `Util/Prefilter.lean`: `(maxNeedleBytes : Nat := 262144)` becomes
+  `(maxNeedleBytes : Nat := 1048576)`, and the comments that say 262144 or 256 KiB say the new value. In
+  `Meta/Strategy.lean`, replace
+
+```lean
+/-- `Pre::from_alternation_literals`: Aho-Corasick as the whole strategy, for a plain
+alternation of 3,000 literals or more. -/
+def fromAlternationLiterals (info : RegexInfo) (hirs : Array RegexSyntax.Hir) : Option Pre := do
+  let lits ← alternationLiterals info hirs
+  let rk ← AhoCorasick.Packed.RabinKarp.new lits
+  return new (Prefilter.Choice.fromRabinKarp rk)
+```
+by
+```lean
+/-- A `Pre` over `choice` when it is Aho-Corasick, and none when it is anything else (P18.6i2, A-39;
+no Rust counterpart). `Choice.fromRabinKarp` returns the rolling scan above its byte budget, and as the
+whole search of a pattern the rolling scan is many times slower than the regex engine the pattern gets
+without this strategy. -/
+def ofAhoCorasick (choice : Prefilter.Choice) : Option Pre :=
+  match choice with
+  | .ahoCorasick .. => some (new choice)
+  | _ => none
+
+/-- `Pre::from_alternation_literals`: Aho-Corasick as the whole strategy, for a plain
+alternation of 3,000 literals or more. None above the byte budget of `Choice.fromRabinKarp`
+(P18.6i2): `strategyNew` then goes on as it did before P18.6i. -/
+def fromAlternationLiterals (info : RegexInfo) (hirs : Array RegexSyntax.Hir) : Option Pre := do
+  let lits ← alternationLiterals info hirs
+  let rk ← AhoCorasick.Packed.RabinKarp.new lits
+  ofAhoCorasick (Prefilter.Choice.fromRabinKarp rk)
+```
+
+  (typechecked on P18.6i's tree before this text was written), and say in the module header, under the
+  deliberate differences, that above the byte budget the pattern is `Core` where rg's is Aho-Corasick.
+- Step 3, the differential cases, appended at the end of `testdata/diff/needles.sh` (five cases):
+
+```sh
+# P18.6i2 (A-39): the byte budget of the Aho-Corasick builder is 1 MiB. 30,000 needles of 12 bytes
+# (360,000 bytes) are under it: Aho-Corasick alone, no NFA, so `--regex-size-limit 0` searches. 90,000
+# (1,080,000 bytes) are over it: the regex engine, as before P18.6i (so `--regex-size-limit 0` exits 2
+# there, where rg searches: TESTING.md "Known divergences", D-026; not a case).
+seq -f 'wd%09.0fq' 0 89999 > "$dir/n90000.txt"
+head -n 30000 "$dir/n90000.txt" > "$dir/n30000.txt"
+file lits2.txt "wd000000000q at the start
+nothing here: wd000090000q, d000000001q, WD000000002Q
+-wd000029999q- and wd000030000qwd000089999q
+xwd000000042qx wd000000042
+the end wd000089999q"
+t -c -F -f n30000.txt lits2.txt
+t -n -o -F -f n30000.txt lits2.txt
+t --regex-size-limit 0 -c -F -f n30000.txt lits2.txt
+t -c -F -f n90000.txt lits2.txt
+t -n -o -F -f n90000.txt lits2.txt
+```
+
+  `scripts/difftest.sh testdata/diff/needles.sh` ends with `difftest: 96 passed, 0 failed`.
+- Step 4, the proofs, in `LeangrepProofs/RegexAutomata/Meta/Literal.lean`. The three theorems of P18.6i
+  keep their statements and guards, character for character (they stay true: a `Pre` this function
+  returns still holds `Choice.fromRabinKarp rk`); repair their proofs. Add, each with its guard:
+
+```lean
+/-- `ofAhoCorasick` gives a `Pre` only for an Aho-Corasick choice, and the `Pre` holds that choice. -/
+theorem Pre.ofAhoCorasick_some (choice : Util.Prefilter.Choice) (pre : Pre)
+    (h : Pre.ofAhoCorasick choice = some pre) :
+    pre.pre = choice ∧ ∃ ac rk, choice = Util.Prefilter.Choice.ahoCorasick ac rk := by sorry
+
+/-- P18.6i2: the `Pre` of a plain alternation never holds the rolling scan. -/
+theorem Pre.fromAlternationLiterals_ahoCorasick (info : RegexInfo) (hirs : Array RegexSyntax.Hir) (pre : Pre)
+    (h : Pre.fromAlternationLiterals info hirs = some pre) :
+    ∃ ac rk, pre.pre = Util.Prefilter.Choice.ahoCorasick ac rk := by sorry
+```
+
+  (both statements typechecked with `sorry` on P18.6i's tree).
+- The four commands. Then the gate, rule 3 alone (this task corrects P18.6i and rides with it; rule 4 asks
+  no new gain of it): A is `.lake/p18.6/before-i2`, B is saved as `.lake/p18.6/cand-i2`, outputs in
+  `.lake/p18.6/gate-i2/`, one schedule A, B, B, A of both suites, with the one confirmation schedule if
+  an eligible case regresses. It passes when no eligible case of either suite is a regression on the pooled
+  medians (the four targets of P18.6h and P18.6i are among the eligible cases, so they are held).
+- The measurement that answers A-39 (before the gate, never during it), with the lists kept in
+  `/home/semar/.cache/leangrep-baselines/phase18-p18.6-run/evidence/cliff/`: `w27k.txt` (262,423 needle
+  bytes), `all-ids.txt` (53,835 words, 397,931), `w100k.txt` (895,042), `w125k.txt` (1,191,347: over the new budget).
+  For each list and each of rg, `.lake/p18.6/before-i` (the tree before P18.6i), `.lake/p18.6/before-i2`
+  and `.lake/p18.6/cand-i2`: seven runs of `BINARY -j1 --no-mmap -c -F -f LIST .lake/bench/one.txt`, the
+  median elapsed time and the peak RSS, the counts equal for a list.
+- Done when: the checks of step 1 failed first as described and pass; `Pre.ofAhoCorasick` and
+  `Pre.fromAlternationLiterals` are in `Strategy.lean` as printed; the default is 1048576; `needles.sh`
+  passes its 96 cases; the two new theorems are proved as printed with their guards and the three of
+  P18.6i hold with theirs unchanged; the four commands pass; the gate holds; and in the measurement the
+  median of `cand-i2` is below the median of `before-i` for `w27k.txt`, `all-ids.txt` and `w100k.txt`, and
+  not more than 8% above it for `w125k.txt`. DECISIONS.md: A-39 is there; D-026's bullet "Closed in
+  session 253 (P18.6i)" gains the sentence "**Amended in session 254 (P18.6i2, A-39).** This holds up to
+  the byte budget of the Aho-Corasick builder (1,048,576 needle bytes): above it the pattern is `Core`
+  again, an NFA is built, and `--regex-size-limit` applies as it did before P18.6i, where rg searches.";
+  D-013's bullet of session 252 says 1,048,576 where it says 262,144, and its bullet of session 253 gains
+  "Above the byte budget the pattern is `Core` (P18.6i2, A-39)." TESTING.md "Known divergences", the
+  bullet "Size limit (D-026)": the sentence P18.6i added ends "..., up to 1,048,576 needle bytes; above
+  them the engine is built and the limit applies (P18.6i2)." PROGRESS.md has the entry with the gate's
+  tables, every `uptime`, both sha256, the measurement's table and the decision.
+
 ### P18.6j `[ ]` The step's table, and the merge (rules 5 and 6)
 - Depends on: P18.6a to P18.6g `[x]`, h-prep passed, and each switch retained, dropped by its gate,
   or explicitly deferred under Q-41. Record outcomes in the active worktree.
