@@ -13,7 +13,7 @@ valid pattern IDs: Rust's `Pre` ignores which pattern is asked for.
 -/
 namespace Tests.AutomataPrefilter
 open Tests
-open Leangrep.RegexAutomata (Input Span Anchored PatternID Config)
+open Leangrep.RegexAutomata (Input Span Anchored PatternID Config MatchKind)
 open Leangrep.RegexAutomata.Meta (Regex Strategy)
 open Leangrep.RegexAutomata.Util (Prefilter)
 open Leangrep.RegexAutomata.Util.Prefilter (Choice)
@@ -659,8 +659,12 @@ def choiceKind : Choice → String
   | .rabinKarp _ (some _) => "rabinKarp" | .rabinKarp _ none => "rabinKarp-noskip"
   | .ahoCorasick .. => "ahocorasick"
 
+/-- A needle longer than `Choice.fromRabinKarp`'s default byte budget (262144). -/
+def paddingNeedle : ByteArray := ⟨Array.replicate 262145 0x7a⟩
+
 /-- Needles for the constructor `ctor`: one-byte needles over `a` to `f`, or longer ones over `a` to `c` (`memmem`: two to four bytes over `a` and `b`)
-(`rabinKarp-noskip`: 65 to 70 needles of two to three bytes over `a` to `d`, which the skip table refuses). -/
+(`ahocorasick`: 65 to 70 needles of two to three bytes over `a` to `d`, which the skip table refuses; `rabinKarp-noskip`: the same
+and one 262145-byte needle, which puts the set above the byte budget). -/
 def genNeedles (g : Rng) (ctor : String) : Array ByteArray × Rng := Id.run do
   let mut g := g
   let one (g : Rng) : ByteArray × Rng :=
@@ -702,6 +706,9 @@ def genNeedles (g : Rng) (ctor : String) : Array ByteArray × Rng := Id.run do
       let (x, g1) := long g 2 4
       g := g1
       out := out.push (x ++ ⟨#[0x61]⟩)
+    -- `rabinKarp-noskip`: one needle of 262145 `z`s (`Choice.fromRabinKarp`'s default `maxNeedleBytes` is 262144, so
+    -- the choice is the rolling one). It occurs in no haystack of at most 41 bytes over `a` to `d`.
+    if ctor == "rabinKarp-noskip" then out := out.push paddingNeedle
   return (out, g)
 
 /-- `Choice.find_exact` and `Choice.find_sound_skip`, run exactly as printed (PLAN.md P13.13, the
@@ -715,8 +722,12 @@ inside it (`start ≤ end ≤ size`) and 2 that do not (`end` past the haystack,
 below `start`; `find_sound_skip` for every `p ≤ size + 2` and every `id`. Prints the counts. -/
 def prefilterContracts : TestM Unit := do
   let mut g : Rng := { state := 0xC0DE13 }
-  let ctors := ["memchr", "memchr2", "memchr3", "memmem", "byteSet", "rabinKarp", "rabinKarp-noskip"]
+  let ctors := ["memchr", "memchr2", "memchr3", "memmem", "byteSet", "rabinKarp", "rabinKarp-noskip", "ahocorasick"]
   for ctor in ctors do
+    -- P18.6h: `Choice.new` gives the 65 to 70 needle sets `.ahoCorasick` (`ahocorasick`); `rabinKarp-noskip`, the
+    -- rolling scan that serves a set above the byte budget, is reached through `Choice.new` too: `genNeedles` adds one
+    -- padding needle of 262145 bytes (over `maxNeedleBytes`) to the same sets.
+    let big := ctor == "rabinKarp-noskip" || ctor == "ahocorasick"
     let mut cases := 0
     let mut exactN := 0
     let mut exactRhsTrue := 0
@@ -728,7 +739,7 @@ def prefilterContracts : TestM Unit := do
     let mut twN := 0
     let mut twBad := 0
     let mut tries := 0
-    while cases < (if ctor == "rabinKarp-noskip" then 30 else 300) && tries < 5000 do
+    while cases < (if big then 30 else 300) && tries < 5000 do
       tries := tries + 1
       let (needles, g1) := genNeedles g ctor
       g := g1
@@ -738,8 +749,8 @@ def prefilterContracts : TestM Unit := do
       if choiceKind c != ctor then continue
       cases := cases + 1
       for _ in [0:3] do
-        let letters := if ctor == "memmem" then 2 else if ctor.startsWith "rabinKarp" then 4 else 6
-        let (hl, g1) := g.below (if ctor == "rabinKarp-noskip" then 41 else 13)
+        let letters := if ctor == "memmem" then 2 else if ctor.startsWith "rabinKarp" || big then 4 else 6
+        let (hl, g1) := g.below (if big then 41 else 13)
         g := g1
         let mut hayBytes : ByteArray := ByteArray.empty
         for _ in [0:hl] do
@@ -796,7 +807,7 @@ def prefilterContracts : TestM Unit := do
                   fail "automata-prefilter/contracts/find_sound_skip"
                     s!"{ctor} {needles.map (·.data)} on {hay.data} span [{span.start}, {span.end}) p {p} id {id}: find = {(c.find hay span).map fun r => (r.start, r.end)}"
     IO.println s!"  contracts/{ctor}: {cases} needle sets, {outside} spans outside the haystack; find_exact {exactN} comparisons ({exactRhsTrue} with the right side true), {exactBad} mismatches; find_sound_skip {skipN} comparisons ({skipVacuous} vacuous), {skipBad} mismatches{if ctor == "memmem" then s!"; Two-Way hypothesis (`Finder.find = findNaive`) {twN} comparisons, {twBad} mismatches" else ""}"
-    check s!"automata-prefilter/contracts/{ctor}/cases" (cases ≥ (if ctor == "rabinKarp-noskip" then 30 else 300)) s!"{cases} cases"
+    check s!"automata-prefilter/contracts/{ctor}/cases" (cases ≥ (if big then 30 else 300)) s!"{cases} cases"
     check s!"automata-prefilter/contracts/{ctor}/find_exact" (exactBad == 0 && exactRhsTrue ≥ 300) s!"{exactBad} mismatches, {exactRhsTrue} true"
     if ctor == "memmem" then
       check "automata-prefilter/contracts/memmem/two-way" (twBad == 0 && twN ≥ 10000) s!"{twBad} mismatches, {twN} comparisons"
@@ -993,6 +1004,133 @@ def injectedLimits : TestM Unit := do
   check "automata-prefilter/injected-limits/covers" (configs ≥ 50 && findHits ≥ 5000 && prefixHits ≥ 2000 && comps - findHits - prefixHits ≥ 20000)
     s!"{configs} limit settings, {findHits} finds and {prefixHits} prefixes hit of {comps}"
 
+/-- What `Choice.new` chose, with the Aho-Corasick automaton's kind. -/
+def selectionOf (c : Option Choice) : String :=
+  match c with
+  | some (.ahoCorasick (.dfa _) _) => "ahocorasick-dfa"
+  | some (.ahoCorasick (.noncontiguous _) _) => "ahocorasick-nfa"
+  | some (.rabinKarp _ (some _)) => "rabinkarp-skip"
+  | some (.rabinKarp _ none) => "rabinkarp-rolling"
+  | other => choiceName other
+
+/-- `n` pairs of needles, a needle and a longer one it is a prefix of, the shorter first or (`rev`) second;
+the pairs differ in their first two bytes (`n` at most 529). -/
+def prefixPairs (n : Nat) (rev : Bool) : Array ByteArray := Id.run do
+  let mut out : Array ByteArray := #[]
+  for i in [0:n] do
+    let short : ByteArray := ⟨#[0x61 + (i / 23).toUInt8, 0x61 + (i % 23).toUInt8]⟩
+    let long := short ++ b "z"
+    out := if rev then out.push long |>.push short else out.push short |>.push long
+  return out
+
+/-- P18.6h: `Choice.new` itself, which constructor and which automaton it chooses, and that its `find` and
+`prefix` are `rk.findAt` and `rk.matchAt`. 64 needles against 65 (the skip table's limit), 500 against 501
+(the DFA's), sets with duplicates, a needle that is a prefix of another in both orders, and one-byte needles
+only (`byteset` however many). -/
+def selection : TestM Unit := do
+  let two := twoByteNeedles
+  let dup (n : Nat) := (two (n / 2)) ++ (two (n - n / 2))
+  let single (n : Nat) : Array ByteArray := (Array.range n).map fun i => ⟨#[(0x30 + i % 80).toUInt8]⟩
+  let cases : Array (String × Array ByteArray × String) := #[
+    ("two/1", two 1, "memmem"), ("two/63", two 63, "rabinkarp-skip"), ("two/64", two 64, "rabinkarp-skip"),
+    ("two/65", two 65, "ahocorasick-dfa"), ("two/66", two 66, "ahocorasick-dfa"),
+    ("two/499", two 499, "ahocorasick-dfa"), ("two/500", two 500, "ahocorasick-dfa"),
+    ("two/501", two 501, "ahocorasick-nfa"), ("two/529", two 529, "ahocorasick-nfa"),
+    ("dup/64", dup 64, "rabinkarp-skip"), ("dup/65", dup 65, "ahocorasick-dfa"),
+    ("dup/500", dup 500, "ahocorasick-dfa"), ("dup/501", dup 501, "ahocorasick-nfa"),
+    ("same-needle/65", Array.replicate 65 (b "ab"), "ahocorasick-dfa"),
+    ("same-needle/64", Array.replicate 64 (b "ab"), "rabinkarp-skip"),
+    ("prefix-first/32", prefixPairs 32 false, "rabinkarp-skip"), ("prefix-first/33", prefixPairs 33 false, "ahocorasick-dfa"),
+    ("prefix-second/32", prefixPairs 32 true, "rabinkarp-skip"), ("prefix-second/33", prefixPairs 33 true, "ahocorasick-dfa"),
+    ("prefix-first/250", prefixPairs 250 false, "ahocorasick-dfa"), ("prefix-first/251", prefixPairs 251 false, "ahocorasick-nfa"),
+    ("prefix-second/250", prefixPairs 250 true, "ahocorasick-dfa"), ("prefix-second/251", prefixPairs 251 true, "ahocorasick-nfa"),
+    ("one-byte-and-longer/65", #[b "a"] ++ two 64, "ahocorasick-dfa"),
+    ("longer-then-one-byte/65", two 64 ++ #[b "a"], "ahocorasick-dfa"),
+    ("over-budget/65", two 65 ++ #[paddingNeedle], "rabinkarp-rolling"),
+    ("over-budget/501", two 501 ++ #[paddingNeedle], "rabinkarp-rolling"),
+    ("over-budget/70-prefixes", prefixPairs 35 false ++ #[paddingNeedle], "rabinkarp-rolling"),
+    ("single/1", single 1, "memchr"), ("single/2", single 2, "memchr2"), ("single/3", single 3, "memchr3"),
+    ("single/4", single 4, "byteset"), ("single/64", single 64, "byteset"), ("single/65", single 65, "byteset"),
+    ("single/80", single 80, "byteset"), ("single/501", single 501, "byteset"),
+    ("single-duplicates/65", Array.replicate 65 (b "q"), "byteset"),
+    ("single-duplicates/500", (single 250) ++ (single 250), "byteset")]
+  let mut g : Rng := { state := 0x18B6 }
+  let mut comps := 0
+  let mut findHits := 0
+  let mut prefixHits := 0
+  let mut mism := 0
+  for (name, needles, exp) in cases do
+    for kind in [MatchKind.all, .leftmostFirst] do
+      let c := Choice.new kind needles
+      checkEq s!"automata-prefilter/selection/{name}" (selectionOf c) exp
+      let some c := c | fail s!"automata-prefilter/selection/{name}" "no choice"; continue
+      let some rk := RabinKarp.new needles | fail s!"automata-prefilter/selection/{name}" "no searcher"; continue
+      let (n, fh, ph, bad) := compareToRabinKarp rk c (injectedHays needles g)
+      g := (g.next).2
+      comps := comps + n
+      findHits := findHits + fh
+      prefixHits := prefixHits + ph
+      mism := mism + bad.size
+      for m in bad.extract 0 3 do
+        fail s!"automata-prefilter/selection/{name}" m
+  IO.println s!"  selection: {cases.size} needle sets, {comps} comparisons ({findHits} finds and {prefixHits} prefixes hit), {mism} mismatches"
+  check "automata-prefilter/selection/mismatches" (mism == 0) s!"{mism} mismatches"
+  check "automata-prefilter/selection/covers" (findHits ≥ 3000 && prefixHits ≥ 1000 && comps - findHits - prefixHits ≥ 5000)
+    s!"{findHits} finds and {prefixHits} prefixes hit of {comps}"
+
+/-- P18.6h, the engine verifying the prefilter's candidates: alternations of more than 64 words (four letters, the
+first one changing fastest: no common prefix, and none a prefix of another, or the literal optimizer would drop
+the later one; the prefix-related sets are `selection`'s), alone (`Pre`, or `Core` for `MatchKind.all`) and
+before `\b` (the engine verifies the candidates), searched with the prefilter and with `autoPrefilter := false`:
+every search reports the same. Where the needles reach `Choice.new` whole (pure alternations, and every
+`MatchKind.all` one) the prefilter is the Aho-Corasick one; a `MatchKind.leftmostFirst` alternation before `\b`
+is trimmed by the literal optimizer to a few bytes (`Seq::optimize_by_preference`), and its prefilter is not
+asserted. At most 250 words: the extractor's `limit_total`. -/
+def wordBoundaryMany : TestM Unit := do
+  let word (i : Nat) : String :=
+    String.ofList [Char.ofNat (0x61 + i % 26), Char.ofNat (0x61 + i / 26 % 26), Char.ofNat (0x61 + i / 676), 'x']
+  let alt (n : Nat) (tail : String) : String := "(?:" ++ "|".intercalate ((List.range n).map word) ++ ")" ++ tail
+  let hays : Array ByteArray := #[b "", b (word 3), b (word 3 ++ "x"), b ("x" ++ word 3), b (word 3 ++ word 4),
+    b (word 3 ++ " " ++ word 40 ++ " " ++ word 69), b (word 64 ++ "\n" ++ word 65 ++ "\n" ++ word 66),
+    b ((word 64).dropEnd 1 |>.toString), b (word 10 ++ "-" ++ word 11 ++ "_" ++ word 12), b ("é" ++ word 12 ++ "é " ++ word 13),
+    b (word 199 ++ " " ++ word 200 ++ " " ++ word 64), b ("z" ++ word 65 ++ " " ++ word 65),
+    ⟨(b (word 7)).data ++ #[0xFF] ++ (b (word 8)).data⟩, b (" ".intercalate ((List.range 70).map word))]
+  let mut inputs := 0
+  let mut mism := 0
+  let mut hits := 0
+  let mut regexes := 0
+  for (n, tail, mk, expKind, expSel) in [(70, "", MatchKind.leftmostFirst, "pre", some "ahocorasick-dfa"),
+      (70, r"\b", .leftmostFirst, "core-pre", none), (70, r"\b", .all, "core-pre", some "ahocorasick-dfa"),
+      (70, "", .all, "core-pre", some "ahocorasick-dfa"), (65, r"\b", .all, "core-pre", some "ahocorasick-dfa"),
+      (65, "", .leftmostFirst, "pre", some "ahocorasick-dfa"), (200, r"\b", .all, "core-pre", some "ahocorasick-dfa"),
+      (200, "", .leftmostFirst, "pre", some "ahocorasick-dfa"), (200, r"\b", .leftmostFirst, "core-pre", none),
+      (64, r"\b", .all, "core-pre", some "rabinkarp-skip"), (64, "", .leftmostFirst, "pre", some "rabinkarp-skip")] do
+    let pat := alt n tail
+    let cfg : Config := { matchKind := mk }
+    let (.ok re, .ok plain) := (build #[pat] cfg, build #[pat] { cfg with autoPrefilter := false })
+      | fail "automata-prefilter/word-boundary/build" s!"{n} words, tail {tail}"; continue
+    regexes := regexes + 1
+    let label := s!"{n} words{if tail == "" then "" else " then " ++ tail}, {repr mk}"
+    checkEq s!"automata-prefilter/word-boundary/{label}/strategy" (kind re) expKind
+    let ch : Option Choice := match re.strat with
+      | .pre p => some p.pre
+      | .core c => c.pre.map (·.pre)
+    if let some exp := expSel then
+      checkEq s!"automata-prefilter/word-boundary/{label}/choice" (selectionOf ch) exp
+    for hay in hays do
+      for (s, e) in [(0, hay.size), (1, hay.size), (0, hay.size / 2), (hay.size / 3, hay.size)] do
+        for anchored in [Anchored.no, .yes] do
+          let input : Input := { haystack := hay, span := ⟨min s e, e⟩, anchored, earliest := false }
+          inputs := inputs + 1
+          if (re.find input).isSome then hits := hits + 1
+          if results re input != results plain input then
+            mism := mism + 1
+            if mism ≤ 5 then
+              fail "automata-prefilter/word-boundary" s!"{label} on {repr hay.data} span {repr input.span} anchored {repr anchored}:\n  {results re input}\n  {results plain input}"
+  IO.println s!"  word-boundary: {regexes} regexes of 64 to 200 words, {inputs} searches ({hits} found a match), {mism} mismatches"
+  check "automata-prefilter/word-boundary/mismatches" (mism == 0) s!"{mism} mismatches"
+  check "automata-prefilter/word-boundary/covers" (regexes == 11 && hits ≥ 100) s!"{regexes} regexes, {hits} searches found a match"
+
 def run : TestM Unit := do
   choices
   rabinKarp
@@ -1006,6 +1144,8 @@ def run : TestM Unit := do
   compare
   prefilterContracts
   injectedLimits
+  selection
+  wordBoundaryMany
   verifyChecks
 
 end Tests.AutomataPrefilter

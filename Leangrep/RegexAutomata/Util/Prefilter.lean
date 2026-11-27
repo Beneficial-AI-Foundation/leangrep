@@ -13,10 +13,11 @@ Deliberate differences from Rust:
 - `PrefilterI` is not a trait and the prefilters are not separate types: `Choice` has one
   constructor per prefilter, holding what Rust's struct holds, and `find`, `prefix` and
   `isFast` match on it. `Prefilter` holds a `Choice` where Rust holds an `Arc<dyn PrefilterI>`.
-- Teddy is not ported, and `Choice.new` never chooses Aho-Corasick (P18.6h-prep, A-37, A-38): the
-  constructor `Choice.ahoCorasick ac rk` and the checked builder `Choice.fromRabinKarp` exist (the
-  noncontiguous NFA or the DFA of `AhoCorasick/`, budgeted by two limits, `rk` answering `prefix`),
-  but nothing in production calls the builder yet; P18.6h and P18.6i are its callers.
+- Teddy is not ported. For more than 64 needles (no skip table) `Choice.new` chooses Aho-Corasick
+  (P18.6h, A-37, A-38): the constructor `Choice.ahoCorasick ac rk`, built by the checked builder
+  `Choice.fromRabinKarp` (the DFA of `AhoCorasick/` for at most 500 needles within an entry budget, else the
+  noncontiguous NFA, where rg builds the contiguous NFA above 500, which is not ported; `rk` answering
+  `prefix`), or, above the builder's byte budget, the rolling scan. P18.6i is the builder's other caller.
   `ByteSet` is enabled on its own (in Rust it shares the `perf-literal-multisubstring` feature
   with Teddy, and rg's build has both). A set of four or more single bytes therefore gets a
   `ByteSet` where rg gets Teddy: the same spans, and `isFast` is false for both (Teddy is fast
@@ -27,7 +28,8 @@ Deliberate differences from Rust:
   still extracts inner literals for these shapes (D-013, session 126). Since P13.8, `find` runs
   the skip scan (`RabinKarp.findAtSkip`, A-24: a byte-set skip, then the packed search's
   verification; proved equal to `findAt` by `findAtSkip_eq`, P13.7) when `Skip.new` builds its
-  table, and the rolling scan (`findAt`) otherwise (more than 64 needles).
+  table, and for more than 64 needles Aho-Corasick finds (`find_ahoCorasick_eq_rabinKarp`: the same spans as
+  the rolling scan `findAt`, which it replaced and which remains above the byte budget).
 - `prefix` of the single-byte prefilters also checks that the span is not empty. Rust reads
   `haystack.get(span.start)` and ignores `span.end`; `meta::Regex` never asks with a span
   shorter than the needle (`RegexInfo.isImpossible`), so only direct calls can tell.
@@ -83,22 +85,6 @@ def byteSetNew (needles : Array ByteArray) : Option Choice := do
   guard (needles.all (·.size == 1))
   return .byteSet (needles.foldl (fun set n => set.set! n[0]!.toNat 1) (ByteArray.mk (.replicate 256 0)))
 
-def rabinKarpNew (needles : Array ByteArray) : Option Choice :=
-  (AhoCorasick.Packed.RabinKarp.new needles).map fun rk =>
-    .rabinKarp rk (AhoCorasick.Packed.RabinKarp.Skip.new rk)
-
--- ponytail: no Teddy, and `Choice.new` does not choose Aho-Corasick yet (`fromRabinKarp` below builds it; P18.6h switches): a skip scan over a byte set (P13.8) or, for more than 64
--- needles, a byte-at-a-time rolling hash on the shortest needle's length, so a set with a very
--- short needle, or many needles in one bucket, verifies often; a Teddy port if measurements rank such sets.
-
-/-- `Choice::new`: the first prefilter that applies, in Rust's order; `none` for no needles
-or an empty needle. The match kind is unused, as in every prefilter Rust tries here. -/
-def new (_kind : MatchKind) (needles : Array ByteArray) : Option Choice :=
-  if needles.isEmpty || needles.any (·.isEmpty) then none else
-  memchrNew needles <|> memchr2New needles <|> memchr3New needles <|> memmemNew needles
-    <|> byteSetNew needles
-    <|> rabinKarpNew needles
-
 open Leangrep.AhoCorasick in
 /-- The Aho-Corasick searcher for the needles of an already built `rk` (P18.6h-prep; no Rust
 counterpart: regex-automata's `aho_corasick.rs` builds from the needles). The two limits are
@@ -108,8 +94,8 @@ for at most 500 needles whose `states * stride` fits `maxDfaEntries`, and otherw
 searched. The defaults, 256 KiB and 4 million entries, come from the calibration of P18.6h-prep
 (PROGRESS.md session 251): the largest construction they admit peaks near 63 MB and takes under 80 ms,
 and the needle sets of the four benchmark targets are well inside them. Every result searches and
-answers `prefix` as `rk` does (`LeangrepProofs`, `Choice.fromRabinKarp_find`). Nothing in production
-calls it yet. -/
+answers `prefix` as `rk` does (`LeangrepProofs`, `Choice.fromRabinKarp_find`). `rabinKarpNew` calls it
+for more than 64 needles (P18.6h). -/
 def fromRabinKarp (rk : Packed.RabinKarp)
     (maxNeedleBytes : Nat := 262144) (maxDfaEntries : Nat := 4000000) : Choice :=
   if rk.patterns.foldl (fun n p => n + p.size) 0 > maxNeedleBytes then
@@ -121,6 +107,27 @@ def fromRabinKarp (rk : Packed.RabinKarp)
       .ahoCorasick (.dfa (DFA.fromNoncontiguous nfa)) rk
     else
       .ahoCorasick (.noncontiguous nfa) rk
+
+/-- The last choice (P18.6h): the packed Rabin-Karp searcher, built once. With a skip table (at most 64
+needles) it is `.rabinKarp rk (some table)`; without one, `fromRabinKarp rk` (Aho-Corasick, or the rolling
+`.rabinKarp rk none` above the byte budget). -/
+def rabinKarpNew (needles : Array ByteArray) : Option Choice :=
+  (AhoCorasick.Packed.RabinKarp.new needles).map fun rk =>
+    match AhoCorasick.Packed.RabinKarp.Skip.new rk with
+    | some table => .rabinKarp rk (some table)
+    | none => fromRabinKarp rk
+
+-- ponytail: no Teddy: a skip scan over a byte set (P13.8) for at most 64 needles, and above that Aho-Corasick (the DFA up to 500
+-- needles within the entry budget, else the noncontiguous NFA; rg builds the contiguous NFA above 500, not ported),
+-- with the rolling hash on the shortest needle's length above the byte budget; a Teddy port if measurements rank such sets.
+
+/-- `Choice::new`: the first prefilter that applies, in Rust's order; `none` for no needles
+or an empty needle. The match kind is unused, as in every prefilter Rust tries here. -/
+def new (_kind : MatchKind) (needles : Array ByteArray) : Option Choice :=
+  if needles.isEmpty || needles.any (·.isEmpty) then none else
+  memchrNew needles <|> memchr2New needles <|> memchr3New needles <|> memmemNew needles
+    <|> byteSetNew needles
+    <|> rabinKarpNew needles
 
 /-- The first byte in `hay[start:stop]` that is in `set`. -/
 def byteSetFind (set hay : @& ByteArray) (start stop : Nat) : Option Nat :=
