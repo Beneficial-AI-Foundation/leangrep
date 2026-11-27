@@ -182,7 +182,7 @@ run beside P18.4c and P18.3b, whose port files it does not touch), P18.5b needs 
 dropped, P18.5c both. Session 242 (A-37): P18.6 is planned, P18.6a to P18.6j in file order on the
 branch `p18.6`; P18.6a needs P18.5c (the step is cut from the committed `main` and may run beside
 P18.3b, which is still open and whose port files it does not touch), P18.6b through P18.6g follow in order. P18.6h-prep follows P18.6g. Both switches
-depend on that preparation. Attempt h first, then i on the retained tree. P18.6j records both outcomes.
+depend on that preparation. Attempt h first, then i on the retained tree (P18.6i2, added by A-39, follows i). P18.6j records both outcomes.
 
 ---
 
@@ -17702,7 +17702,7 @@ theorem Pre.fromAlternationLiterals_ahoCorasick (info : RegexInfo) (hirs : Array
   them the engine is built and the limit applies (P18.6i2)." PROGRESS.md has the entry with the gate's
   tables, every `uptime`, both sha256, the measurement's table and the decision.
 
-### P18.6j `[ ]` The step's table, and the merge (rules 5 and 6)
+### P18.6j `[x]` The step's table, and the merge (rules 5 and 6)
 - Depends on: P18.6a to P18.6g `[x]`, h-prep passed, and each switch retained, dropped by its gate,
   or explicitly deferred under Q-41. Record outcomes in the active worktree.
 - Include h-prep in the required proofs. Record for h and i separately the attempted commit,
