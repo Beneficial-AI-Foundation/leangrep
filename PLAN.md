@@ -16735,7 +16735,7 @@ theorem trie_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
   `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean P18.6c to P18.6f`. PROGRESS.md has the entry,
   with the names of the lemmas of points 1 to 4.
 
-### P18.6d `[ ]` `nextState` follows the failure transitions to the right state: `nextState_spec_of`
+### P18.6d `[x]` `nextState` follows the failure transitions to the right state: `nextState_spec_of`
 - Depends on: P18.6c.
 - File: `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean`.
 - Step 1. Paste this below `trie_wf` and its guard, then replace `sorry` by the proof

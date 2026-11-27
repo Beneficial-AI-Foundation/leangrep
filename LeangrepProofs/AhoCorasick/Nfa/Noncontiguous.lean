@@ -2635,4 +2635,192 @@ theorem trie_wf (pats : Array ByteArray) (hpos : 0 < pats.size)
 #guard_msgs in
 #print axioms trie_wf
 
+
+/-- The failure transition of the state of `buf[lo:hi]`, a string that is not empty. `k` is where the
+longest proper suffix of the label that is in the trie starts: the state fails to that suffix's state,
+unless a needle occurs in the label starting before `k`, and then it fails to the dead state. -/
+def FailSpec (nfa : NFA) (pats : Array ByteArray) (s : Nat) (buf : ByteArray) (lo hi : Nat) : Prop :=
+  ∃ k, lo < k ∧ k ≤ hi ∧ InT pats buf k hi ∧ (∀ j, lo < j → j < k → ¬ InT pats buf j hi) ∧
+    (NoOccBefore pats buf lo k hi → nfa.Lab nfa.states[s]!.fail buf k hi) ∧
+    (¬ NoOccBefore pats buf lo k hi → nfa.states[s]!.fail = DEAD)
+
+/-- What `nextState` returns from the state of `buf[lo:hi]` on the byte `buf[hi]`. `k` is where the
+longest suffix of `buf[lo:hi+1]` that is in the trie starts: the result is that suffix's state, unless
+a needle occurs in `buf[lo:hi]` starting before `k`, and then it is the dead state. -/
+def NextSpec (nfa : NFA) (pats : Array ByteArray) (s : Nat) (buf : ByteArray) (lo hi : Nat) : Prop :=
+  ∃ k, lo ≤ k ∧ k ≤ hi + 1 ∧ (∀ j, lo ≤ j → j < k → ¬ InT pats buf j (hi + 1)) ∧
+    (NoOccBefore pats buf lo k hi → nfa.Lab (nfa.nextState false s buf[hi]!) buf k (hi + 1)) ∧
+    (¬ NoOccBefore pats buf lo k hi → nfa.nextState false s buf[hi]! = DEAD)
+
+/-! P18.6d helpers -/
+
+theorem go_follow (nfa : NFA) (b : UInt8) (f s : Nat) (h : nfa.followTransition s b ≠ FAIL) :
+    nfa.nextStateGo false b f s = nfa.followTransition s b := by
+  rw [NFA.nextStateGo.eq_def]; simp [h]
+
+theorem go_fail (nfa : NFA) (b : UInt8) (f s : Nat) (h : nfa.followTransition s b = FAIL) :
+    nfa.nextStateGo false b (f + 1) s = nfa.nextStateGo false b f nfa.states[s]!.fail := by
+  rw [NFA.nextStateGo.eq_def]; simp [h]
+
+/-- The least `k` in `[lo, m]` with `P k`, or `m`. -/
+theorem exists_least (P : Nat → Prop) : ∀ d lo m, m - lo = d → lo ≤ m →
+    ∃ k, lo ≤ k ∧ k ≤ m ∧ (∀ j, lo ≤ j → j < k → ¬ P j) ∧ (k < m → P k) := by
+  intro d
+  induction d with
+  | zero => intro lo m hd hle; exact ⟨lo, Nat.le_refl _, by omega, fun j h1 h2 => by omega, fun h => by omega⟩
+  | succ d ih =>
+    intro lo m hd hle
+    by_cases hp : P lo
+    · exact ⟨lo, Nat.le_refl _, hle, fun j h1 h2 => by omega, fun _ => hp⟩
+    · obtain ⟨k, h1, h2, h3, h4⟩ := ih (lo + 1) m (by omega) (by omega)
+      refine ⟨k, by omega, h2, fun j hj hjk => ?_, h4⟩
+      by_cases hj0 : j = lo
+      · subst hj0; exact hp
+      · exact h3 j (by omega) hjk
+
+theorem NoOccBefore.mono_k {pats : Array ByteArray} {buf : ByteArray} {lo k k' hi : Nat}
+    (h : NoOccBefore pats buf lo k hi) (hk : k' ≤ k) : NoOccBefore pats buf lo k' hi :=
+  fun i p hi' hp hpk => h i p hi' hp (by omega)
+
+theorem NoOccBefore.mono_lo {pats : Array ByteArray} {buf : ByteArray} {lo lo' k hi : Nat}
+    (h : NoOccBefore pats buf lo k hi) (hl : lo ≤ lo') : NoOccBefore pats buf lo' k hi :=
+  fun i p hi' hp hpk => h i p hi' (by omega) hpk
+
+theorem NoOccBefore.empty {pats : Array ByteArray} {buf : ByteArray} {lo hi : Nat} :
+    NoOccBefore pats buf lo lo hi :=
+  fun _ _ _ hp hpk => by omega
+
+/-- A state whose transition on `b` is not a trie edge has no label that goes on with `b`. -/
+theorem not_inT_of_not_edge (nfa : NFA) (pats : Array ByteArray) (tw : TransWF nfa pats)
+    {s : Nat} {buf : ByteArray} {lo hi : Nat} (hlab : nfa.Lab s buf lo hi)
+    (hft : ¬ nfa.Edge s buf[hi]! (nfa.followTransition s buf[hi]!)) : ¬ InT pats buf lo (hi + 1) := by
+  intro hin
+  obtain ⟨s', hs'⟩ := tw.complete buf lo (hi + 1) (by have := hlab.le; omega) hin
+  obtain ⟨s0, h0, he⟩ := hs'.inv_step hlab.le
+  have := h0.det hlab
+  subst this
+  obtain ⟨e1, e2, e3, e4⟩ := he
+  exact hft ⟨rfl, by rw [e1]; exact e2, by rw [e1]; exact e3, by rw [e1]; exact e4⟩
+
+theorem go_dead {pats : Array ByteArray} (nfa : NFA) (tw : TransWF nfa pats) (b : UInt8) (f : Nat) :
+    nfa.nextStateGo false b f DEAD = DEAD := by
+  have hd : nfa.followTransition DEAD b = DEAD := tw.dead_loop _
+  rw [go_follow nfa b f DEAD (by rw [hd]; simp [DEAD, FAIL]), hd]
+
+theorem nextStateGo_spec (nfa : NFA) (pats : Array ByteArray) (tw : TransWF nfa pats)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (n : Nat)
+    (hfail : ∀ s buf lo hi, nfa.Lab s buf lo hi → lo < hi → hi - lo ≤ n → FailSpec nfa pats s buf lo hi)
+    (buf : ByteArray) (hi : Nat) : ∀ (f s lo : Nat), nfa.Lab s buf lo hi → lo ≤ hi → hi - lo ≤ n → hi - lo < f →
+    ∃ k, lo ≤ k ∧ k ≤ hi + 1 ∧ (∀ j, lo ≤ j → j < k → ¬ InT pats buf j (hi + 1)) ∧
+    (NoOccBefore pats buf lo k hi → nfa.Lab (nfa.nextStateGo false buf[hi]! f s) buf k (hi + 1)) ∧
+    (¬ NoOccBefore pats buf lo k hi → nfa.nextStateGo false buf[hi]! f s = DEAD) := by
+  intro f
+  induction f with
+  | zero => intro s lo _ _ _ h; omega
+  | succ f ih =>
+    intro s lo hlab hle hn hf
+    by_cases hft : nfa.followTransition s buf[hi]! = FAIL
+    · -- no transition: follow the failure transition
+      have hlt : lo < hi := by
+        rcases Nat.eq_or_lt_of_le hle with h | h
+        · subst h
+          have := hlab.eq_start
+          subst this
+          exact absurd hft (tw.start_loop _)
+        · exact h
+      have hnot := not_inT_of_not_edge nfa pats tw hlab (fun he => he.2.1 hft)
+      rw [go_fail nfa _ f s hft]
+      obtain ⟨k0, hk0a, hk0b, hk0c, hk0d, hk0e, hk0f⟩ := hfail s buf lo hi hlab hlt hn
+      by_cases hno : NoOccBefore pats buf lo k0 hi
+      · obtain ⟨k1, h1a, h1b, h1c, h1d, h1e⟩ :=
+          ih nfa.states[s]!.fail k0 (hk0e hno) hk0b (by omega) (by omega)
+        refine ⟨k1, by omega, h1b, fun j hj hjk => ?_, fun hn1 => h1d (NoOccBefore.mono_lo hn1 (Nat.le_of_lt hk0a)), fun hn1 => h1e ?_⟩
+        · by_cases hj0 : j = lo
+          · subst hj0; exact hnot
+          · by_cases hjk0 : j < k0
+            · exact fun hin => hk0d j (by omega) hjk0 (hin.shorten (by omega))
+            · exact h1c j (by omega) hjk
+        · intro hall
+          apply hn1
+          intro i p hi' hp hpk
+          by_cases hpk0 : p < k0
+          · exact hno i p hi' hp hpk0
+          · exact hall i p hi' (by omega) hpk
+      · rw [hk0f hno]
+        obtain ⟨k, ka, kb, kc, kd⟩ := exists_least (fun j => InT pats buf j (hi + 1)) _ lo (hi + 1) rfl (by omega)
+        have hkk : k0 ≤ k := by
+          apply Classical.byContradiction
+          intro hlt'
+          have hkh : k < hi + 1 := by omega
+          have hp := kd hkh
+          by_cases hk : k = lo
+          · subst hk; exact hnot hp
+          · exact hk0d k (by omega) (by omega) (hp.shorten (by omega))
+        have hnk : ¬ NoOccBefore pats buf lo k hi := fun h => hno (NoOccBefore.mono_k h hkk)
+        refine ⟨k, ka, kb, kc, fun h => absurd h hnk, fun _ => ?_⟩
+        exact go_dead nfa tw _ _
+    · -- a transition
+      rw [go_follow nfa _ (f + 1) s hft]
+      rcases Nat.eq_or_lt_of_le hle with h | h
+      · have hlab' : nfa.Lab s buf hi hi := h ▸ hlab
+        have hst := hlab'.eq_start
+        subst hst
+        rcases tw.start_edge buf[hi]! with h1 | h1
+        · rw [h1]
+          have hnot : ¬ InT pats buf hi (hi + 1) := by
+            refine not_inT_of_not_edge nfa pats tw hlab' ?_
+            rw [h1]; exact fun he => he.2.2.2 rfl
+          refine ⟨hi + 1, by omega, Nat.le_refl _, fun j hj hjk => ?_, fun _ => NFA.Lab.start _ _, fun h => absurd ?_ h⟩
+          · have : j = hi := by omega
+            subst this; exact hnot
+          · intro i p hi' hp hpk ho
+            have := hne i hi'
+            have := ho.1
+            omega
+        · exact ⟨lo, Nat.le_refl _, by omega, fun j hj hjk => by omega, fun _ => NFA.Lab.step hlab h1, fun h => absurd NoOccBefore.empty h⟩
+      · have hedge : nfa.Edge s buf[hi]! (nfa.followTransition s buf[hi]!) := by
+          rcases tw.step_edge s buf lo hi hlab h buf[hi]! with h1 | h1
+          · exact absurd h1 hft
+          · exact h1
+        exact ⟨lo, Nat.le_refl _, by omega, fun j hj hjk => by omega, fun _ => NFA.Lab.step hlab hedge, fun h => absurd NoOccBefore.empty h⟩
+
+/-- P18.6d: `nextState` is right from every state whose label has at most `n` bytes, when the failure
+transitions of the states with such labels are right. (The bound on the failure transitions followed
+is never reached.) The failure fill (P18.6e) uses it with the label length it has reached. -/
+theorem nextState_spec_of (nfa : NFA) (pats : Array ByteArray) (tw : TransWF nfa pats)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size) (n : Nat)
+    (hfail : ∀ s buf lo hi, nfa.Lab s buf lo hi → lo < hi → hi - lo ≤ n → FailSpec nfa pats s buf lo hi)
+    (s : Nat) (buf : ByteArray) (lo hi : Nat) (hlab : nfa.Lab s buf lo hi) (hle : lo ≤ hi)
+    (hn : hi - lo ≤ n) : NextSpec nfa pats s buf lo hi := by
+  obtain ⟨i, hi1, _, hsz, _⟩ := tw.inT s buf lo hi hlab
+  have hmax := tw.maxLen i hi1
+  exact nextStateGo_spec nfa pats tw hne n hfail buf hi (nfa.maxPatternLen + 1) s lo hlab hle hn (by omega)
+
+/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.nextState_spec_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms nextState_spec_of
+
+/-- What `NFA.unshuffled` establishes, and `NFA.new` keeps: the failure transition and the matches of
+every labelled state. The matches are the live needles that end the label and start where no needle of
+the label starts before, in order. -/
+structure FailWF (nfa : NFA) (pats : Array ByteArray) : Prop where
+  trans : TransWF nfa pats
+  fail : ∀ s buf lo hi, nfa.Lab s buf lo hi → lo < hi → FailSpec nfa pats s buf lo hi
+  «matches» : ∀ s buf lo hi, nfa.Lab s buf lo hi → ∀ i, i ∈ nfa.states[s]!.«matches».toList ↔
+    (i < pats.size ∧ Live pats i ∧ ∃ c, lo ≤ c ∧ c + pats[i]!.size = hi ∧
+      Occurs pats[i]! buf c hi ∧ NoOccBefore pats buf lo c hi)
+  sorted : ∀ s : Nat, (nfa.states[s]!.«matches».toList).Pairwise (· < ·)
+
+/-- P18.6d: `nextState` on an automaton with `FailWF`. -/
+theorem nextState_spec (nfa : NFA) (pats : Array ByteArray) (wf : FailWF nfa pats)
+    (hne : ∀ i, i < pats.size → 0 < pats[i]!.size)
+    (s : Nat) (buf : ByteArray) (lo hi : Nat) (hlab : nfa.Lab s buf lo hi) (hle : lo ≤ hi) :
+    NextSpec nfa pats s buf lo hi :=
+  nextState_spec_of nfa pats wf.trans hne (hi - lo) (fun s buf lo hi h1 h2 _ => wf.fail s buf lo hi h1 h2)
+    s buf lo hi hlab hle (Nat.le_refl _)
+
+/-- info: 'Leangrep.AhoCorasick.Nfa.Noncontiguous.nextState_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms nextState_spec
+
 end Leangrep.AhoCorasick.Nfa.Noncontiguous

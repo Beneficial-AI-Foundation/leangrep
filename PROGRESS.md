@@ -17625,3 +17625,34 @@ follows them, its `sorry` replaced by two lines. No field was added to
 - Records: PLAN.md (P18.6c `[x]`; Phase 13 "The library" gains the line for `Nfa/Noncontiguous.lean`). PORT_MAP.md is not changed (as in P18.6b).
 - Stubs: none. Performance notes: unchanged.
 - Next: P18.6d.
+
+## Session 247: 2026-11-26: P18.6d: `nextState` follows the failure transitions to the right state: `nextState_spec_of` proved
+
+Worktree `/home/semar/orca/workspaces/leangrep/p18.6`, branch `p18.6`, started from `abe601de8abdc2c6ba291beaad8d3efebe0b197e` (P18.6c).
+Only `LeangrepProofs/AhoCorasick/Nfa/Noncontiguous.lean` changed (plus PLAN.md's `[x]` and this entry). Nothing under `Leangrep/` or `Tests/` changed, and no
+field was added to `TransWF`, `TrieWF` or `FailWF`. The printed text of step 1 was cut out of PLAN.md by script (`.lake/p18.6/d/printed.txt`); `FailSpec` and `NextSpec`
+(printed lines 1 to 16), the statement of `nextState_spec_of` up to `:= by`, and `FailWF` with `nextState_spec` (its proof included) each occur in the file exactly once,
+character for character (`.lake/p18.6/d/diff-printed.txt`). They sit below the guard of `trie_wf`, above `end Leangrep.AhoCorasick.Nfa.Noncontiguous`. `nextState_spec`
+compiled as printed on top of the proof (the `hne` threading held).
+
+- Run first: `lake test -- aho-corasick` printed `aho-corasick: 180 passed, 0 failed, 0 skipped` (`semantics`: 1510 needle sets, 1013436 checks) before the module was edited
+  (`.lake/p18.6/d/runfirst.txt`).
+- Proved: `nextState_spec_of`, with the guard `[propext, Classical.choice, Quot.sound]`; `nextState_spec` has the same guard (added; the plan asks for it only on
+  `nextState_spec_of`). Helpers, in the module below `NextSpec` and above `nextState_spec_of`: `go_follow`, `go_fail` (one step of `nextStateGo`, by
+  `rw [NFA.nextStateGo.eq_def]; simp [h]`: plain `rw [NFA.nextStateGo]` fails here, the equation theorems do not apply to this match), `go_dead`, `exists_least` (the least `k` in
+  `[lo, m]` with `P k`, or `m`), `NoOccBefore.mono_k`, `.mono_lo`, `.empty`, `not_inT_of_not_edge` (a state whose transition on `b` is not a trie edge has no label that goes on with
+  `b`: `tw.complete`, `Lab.inv_step`, `Lab.det`), and `nextStateGo_spec` (`NextSpec` for `nextStateGo` with fuel `f`).
+- The route differs from the plan's "induction on `n`" in one point, not in the statement: the induction is on the fuel `f` of `nextStateGo`, with `hi - lo < f` in the hypotheses
+  (`n` and `hfail` stay fixed, as `hn : hi - lo ≤ n` carries to the shorter label `buf[k0:hi]`); fuel `0` is vacuous. `nextState_spec_of` then takes `f = maxPatternLen + 1`
+  (`tw.inT`, `tw.maxLen`). Cases: a transition on the byte: a trie edge (`step_edge`, or `start_edge` at the start state) gives `k = lo`; at the start state looping to itself, `k = hi + 1`
+  (`hne` rules out a needle occurring in the empty prefix; `not_inT_of_not_edge` says the byte starts no needle); no transition: `start_loop` rules out the start state, `hfail`
+  gives `k0`, and then either the fail state (`k = k1` of the induction hypothesis at `k0`, fuel `f - 1`) or `DEAD` (`go_dead`; `k` is the least start by `exists_least`, and `k0 ≤ k`).
+- `lake build`: "Build completed successfully (456 jobs)", no new module; the only warning is the old `hj` of `Packed/RabinKarp.lean:231`.
+- The four commands, after the last edit: `lake build` 456 jobs; `lake test` 75 summary lines, 732,635 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`,
+  `difftest: 2865 passed, 0 failed`; `lint: ok`.
+- The gate: `sha256sum .lake/build/bin/leangrep .lake/p18.6/base` prints `3f87821357aa3cc35447e3a6f02e2d20f2ef14f0409c13bc25ef44e398cfe9ab` twice. Nothing was timed.
+- Evidence: `.lake/p18.6/d/` (`start.txt`, `runfirst.txt`, `four-build.txt`, `four-test.txt`, `four-difftest.txt`, `four-lint.txt`, `sha.txt`, `diff-printed.txt`; `printed.txt`, `run4.sh` and `DONE`
+  are the block cut out of PLAN.md, the script of the four commands and its marker: not evidence).
+- Records: PLAN.md (P18.6d `[x]`). PORT_MAP.md is not changed (as in P18.6b and P18.6c).
+- Stubs: none. Performance notes: unchanged.
+- Next: P18.6e.
