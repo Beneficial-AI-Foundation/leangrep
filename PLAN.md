@@ -23306,6 +23306,16 @@ PR-25 (accepted in principle, A-35; the user plans it, A-42).
   - **The searcher and locality.** The searcher prints exactly the lines the matcher's calls give (`Searcher/Core.lean`), and
     look-around reads the same in a buffer window as in a line searched alone.
   - **`utf8Empty = true`** and anchored half searches, which tier A leaves out.
+  - **Phase 20's port changes, undone (A-46).** The user accepted both for now and asked that the later tier change them back:
+    - **`Hir.eqb` (P20.6, PR-30).** Replace it by a comparison a proof can read that is Lean's own `==` (through `DecidableEq`, or what
+      the separate investigation the user named in A-46 finds), so that `liftCommonPrefixGo` compares with `==` as Rust does. The
+      theorems of P20.7 to P20.9 must keep compiling (Phase 13 rule 6): restate nothing, prove the new comparison equal to `Hir.eqb`
+      first.
+    - **The PikeVM's half search (P20.15, PR-31).** After tier B proves the capture slots of the PikeVM's search, make
+      `Core.searchHalfNofail` run the whole search and drop the start, as Rust's `search_half_nofail` does, and remove
+      `PikeVM.searchHalf` if nothing else calls it. `PikeVM.search_spec` and the closing theorems of P20.19 and P20.20 must keep
+      compiling.
+    - Each is a port change: timed by Phase 19's gate, as P20.6 and P20.15 were.
 - **What exists to build on**: Phase 20's specification (`Hir.Matches`), the NFA's semantics, and the thread-list invariants of the
   PikeVM and the lazy DFA (P20.15, P20.17). They order the threads by start; tier B orders them by full priority.
 - **References**: lean-regex leaves leftmost-first open (`correctness/RegexCorrectness/Spec.lean`, "TODOs"), though it defines a

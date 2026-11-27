@@ -2352,6 +2352,22 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
       one, and a doc-comment line on each theorem that follows a named one. Nothing can be copied (Mathlib, `module` syntax).
   - Statuses: PR-29 "accepted (A-45): PLAN.md Phase 20 and NP-7". PR-30 and PR-31 "proposed" (Q-45, Q-46). Open questions: Q-19, Q-42,
     Q-43, Q-45 and Q-46; numbering continues from Q-47.
+- **A-46 (Q-45, Q-46; PR-30, PR-31; PLAN.md P20.6, P20.15, NP-7; 2026-11-27, the coordinator of the Phase 20 run, in the dedicated
+  worktree `phase20`).** The coordinator put Q-45 and Q-46 to the user at the start of the run. The user's answer: "Q-45: yes, but we
+  have another agent checking if there is another way of checking == using DecidableEq. You don't need to care about this, just add to
+  PLAN.md that we should change this in the later tier / Q-46: yes, but also make sure to add to the later tier that we need to change
+  this after implementing tier B".
+  - **The answers.** Q-45: yes, P20.6's patch (`Hir.eqb`) is applied as printed. Q-46: yes, P20.15's patch (`PikeVM.searchHalf` in
+    `searchHalfNofail`) is applied as printed. Both are still timed by Phase 19's gate (Phase 20 rule 4).
+  - **My readings, not the user's words.**
+    - **Both changes are for now.** Each is to be undone in the later tier (PLAN.md NP-7, "Phase 20's port changes, undone"):
+      `Hir.eqb` gives way to a comparison through `DecidableEq` (or whatever the other agent's work finds) once one exists that a proof
+      can read, so that `liftCommonPrefixGo` compares with `==` as Rust does; `searchHalfNofail` goes back to Rust's form (the whole
+      search, the start dropped) once tier B has proved the capture slots of the PikeVM's search. Each undo keeps the theorems of
+      Phase 20 compiling (Phase 13 rule 6).
+    - **The other agent's work on `DecidableEq`** does not hold up this run: P20.6 to P20.9 go ahead with `Hir.eqb`.
+  - Statuses: Q-45 and Q-46 answered here and off the list. PR-30 and PR-31 "accepted (A-46), for now: undone in the later tier, PLAN.md
+    NP-7". Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-47.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3119,19 +3135,10 @@ the answer.` Numbering continues from Q-47.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-45 (PR-30; PLAN.md P20.6).** May `Hir.alternation`'s prefix lifting compare branches with a written-out `Hir.eqb` in place of the
-  derived `==`? Lean derives `BEq` on the nested type `Hir` as an `opaque` function, so no proof can say what the lifted alternation
-  matches. `Hir.eqb` is the same comparison: the same answer on 1,492,194 pairs in session 272, and the four commands pass with it. It is
-  about 40 lines in `Leangrep/RegexSyntax/Hir.lean`, with one call changed. P20.6 to P20.9 wait (the smart constructors, the strip, the
-  configured HIR). If no, those three tasks need another way to read `==`, which no one has found.
-- **Q-46 (PR-31; PLAN.md P20.15).** May `Core.searchHalfNofail` run the PikeVM's half search (`searchSlotsImp` with no slots, a new
-  `PikeVM.searchHalf`) where Rust runs the whole search and drops the start? The end and the pattern are the same (9,428 searches in
-  session 272, and the four commands pass). The PikeVM's proof (A2) then needs no capture slots, which are tier B. P20.15, P20.16 and
-  P20.19 wait. If no, A2 must also prove the slots of each pattern's group 0, and P20.15 is planned again.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
 
 ### Proposals
@@ -4119,7 +4126,7 @@ The user asked for the list of properties before a plan (A-45). The session read
 - **Scope limits in the statements.** `Hir.WF` and `TranslatesWF`; `TwoWayAgrees` and the haystack bound as in Phase 13; unanchored
   and non-earliest half searches; `utf8Empty = false`; leftmost-first; the matcher, not the searcher.
 
-### PR-30 `Hir.eqb`: the derived `==` that `liftCommonPrefixGo` uses, written out (2026-11-27, session 272, status: proposed, Q-45)
+### PR-30 `Hir.eqb`: the derived `==` that `liftCommonPrefixGo` uses, written out (2026-11-27, session 272, status: accepted, A-46, for now: undone in the later tier, PLAN.md NP-7)
 
 **What.** In `Leangrep/RegexSyntax/Hir.lean`:
 - `DecidableEq` for five non-recursive types (`ClassUnicodeRange`, `ClassBytesRange`, `Look`, `LookSet`, `Properties`);
@@ -4141,7 +4148,7 @@ function, so nothing can be proved about the prefix lifting, and through it abou
 **Cost.** About 40 lines and one call. It is timed by Phase 19's gate (PLAN.md P20.6). It deviates from Rust's text (`==`), not its
 behaviour, for a Lean-specific reason, which the module's header records (CLAUDE.md rule 5).
 
-### PR-31 The PikeVM's half search for `searchHalfNofail` (2026-11-27, session 272, status: proposed, Q-46)
+### PR-31 The PikeVM's half search for `searchHalfNofail` (2026-11-27, session 272, status: accepted, A-46, for now: undone in the later tier, PLAN.md NP-7)
 
 **What.**
 - A new `PikeVM.searchHalf` in `Leangrep/RegexAutomata/Nfa/Thompson/PikeVM.lean`: `searchSlotsImp` with no slots, returning the

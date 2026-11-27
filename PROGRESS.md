@@ -18891,3 +18891,12 @@ Started from `e780601de0415f3e561552d582612166873ee7bb` (`semaraugusto/phase20`;
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.2 (`matchEndsB_iff`; P20.6 to P20.9 wait for Q-45, P20.15, P20.16 and P20.19 for Q-46).
+
+## Session 274: 2026-11-27: the user's answers to Q-45 and Q-46 recorded (A-46)
+
+The coordinator of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`) put Q-45 and Q-46 to the user after P20.1.
+Both answered yes, each to be changed back in the later tier. Recorded as A-46 in DECISIONS.md: Q-45 and Q-46 off the open list,
+PR-30 and PR-31 accepted for now; PLAN.md NP-7 gains the item "Phase 20's port changes, undone" (`Hir.eqb` replaced by a comparison
+through `DecidableEq` when one a proof can read exists; `searchHalfNofail` back to Rust's whole search after tier B proves the capture
+slots). P20.6 and P20.15 are no longer waiting; their patches and timing gates are unchanged. Markdown only: no code, test or proof
+changed. Started from `b25bc0fbe755230ca717e786406725bab90ef3e5`. Stubs: none added or removed. Performance notes: none. Next: P20.2.
