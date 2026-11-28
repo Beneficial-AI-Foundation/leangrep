@@ -19791,3 +19791,19 @@ Next: the answer to Q-53, then P20.17c9 to P20.17c12 (P20.17c2 stays `[~]` until
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17c4 (the head of `next`: `insertFold_congr`, `closureFold_congr`, `headOf_spec`); then c5 to c8 in the order of PLAN.md; P20.17e and P20.17f wait for Q-53; P20.17h (after Q-52); P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.
+
+## Session 317: 2026-11-28: P20.17c4: A6: the head of `next`: `insertFold_congr`, `closureFold_congr` and `headOf_spec`
+
+- **Started from** commit `cbf291176979230f8876cec4db6b017126fbb1b5`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `epsilonClosure_congr`, in a new section with the task's `namespace`/`open` lines): `insertFold_congr`, `closureFold_congr` and `headOf_spec` exactly as printed (`verify-printed.py`: ok), each with the axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC` (the count stays 9). No lean-regex file is followed (the proofs are list inductions on the port's folds), so no citation.
+- **Helpers:** `insertStep_congr` (one `insert` into two valid sets with the same members: both stay valid, the members stay equal; `contains_iff` makes the two `contains` answers agree, then `insert_old` or `insert_new` with `add_wf`), `insertFold_list` (the list induction), `closureFold_list` (the same for the closure fold, with a fifth conjunct, the second run's stack empty, that the induction needs; `closureFold_congr` drops it).
+- **How it goes.** `Array.foldl` is `List.foldl` on `toList` (`Array.foldl_toList`). `headOf_spec`: `S.Ok` gives the IDs below the state count, and `State.decode_ids_addNfaStateIds` says `iterNfaStateIds.toList` is that list; `insertFold_congr` from `A1` (members `[]` by `hl1`) and from `SparseSet.new` (`SparseSet.resize_wf`) gives `set1` valid with the same members as `recomp`'s; the two `if`s are the same text, so `simp only` with the two `isEmpty` facts picks the same branch in `headOf` and `recomp`. In the closure branch `SparseSet.iter_toList` makes `set1.iter` the same array for both (members agree, `Array.toList_inj`), `closureFold_congr` gives the members, `SparseSet.clear_wf` the validity of `set1.clear`, and its `len` is `0` by `rfl`.
+- **Port definitions changed:** none.
+- **Run first** (`.lake/p20/P20.17c4/runfirst.txt`, before any proof): `regex-spec: 139 passed, 0 failed, 0 skipped`.
+- **Counts before and after** (`four-counts.txt`): see the report; expected unchanged: `lake build` 474 jobs; `lake test` 76 summary lines, 733,012 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a clause on the `util/determinize/` row naming the three theorems; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c4/`: `runfirst.txt`, `four-*`, `four.sh`, `helpers.lean`, `headof.txt` and `proofs.py` (the pieces), `filled.lean`, `append.lean` (what was appended), `Determinize.orig.lean`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17c5 (`next_head`); then c6 to c8 in the order of PLAN.md; P20.17e and P20.17f wait for Q-53; P20.17h (after Q-52); P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.

@@ -24286,7 +24286,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17c2/` (session 315): `Stmts-c2.lean` and `Stmts-c2.out` (the statements of P20.17a to P20.17c8 typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them), `AdvC2.lean` and `AdvC2.out` (the adversarial inputs, run with `lake env lean`), `Defs.lean` and `append.lean` (the new definitions before and as appended to the module), `tests-new.lean` (the checks as added to `Tests/RegexSpec.lean`), `counts4.txt` and `floors.txt` (the counts the floors come from), `runfirst.txt`, `Weird.lean`/`Enum.lean` (PR-38).
 - Done when: `epsilonClosure_congr` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
 
-### P20.17c4 `[ ]` A6: the head of `next`: `insertFold_congr`, `closureFold_congr` and `headOf_spec` (split from P20.17c)
+### P20.17c4 `[x]` A6: the head of `next`: `insertFold_congr`, `closureFold_congr` and `headOf_spec` (split from P20.17c)
 
 - Split from P20.17c in session 315 (P20.17c2). Depends on: P20.17c3 (`epsilonClosure_congr`) and P20.17c1 (`epsilonClosure_spec`). Does not mention `Rep`.
 - **Definitions** (compiled in session 315 and appended at the end of `LeangrepProofs/RegexAutomata/Util/Determinize.lean`, after `epsReachL_iff`; the statements use them). `headOf nfa S u A1 A2 stack` is `next`'s head, copied as a function of the two cleared sets and the stack: the sets and the stack `next` hands to `nextTail`. It was checked equal to the port's head on every traced transition (P20.17c5's check `Determinize.next_head`: the result of `next` is `nextTail` of `headOf`'s three components, bytes, sets and stack):
