@@ -2326,5 +2326,257 @@ theorem PikeVM.searchLoop_wf (self : PikeVM) (input : Input) (anch : Bool) (pre 
 #guard_msgs in
 #print axioms PikeVM.searchLoop_wf
 
+/-! ### `searchImp`, `searchSlots`, `searchHalf` and `isMatch` (P20.15g) -/
+
+/-- The `SearchState` `searchImp` builds from the cache `c0` it has set up. -/
+def PikeVM.searchImpSt (c0 : PikeVM.Cache) : PikeVM.SearchState :=
+  { stack := c0.stack, currSet := c0.curr.set, currTable := c0.curr.slotTable.table,
+    nextSet := c0.next.set, nextTable := c0.next.slotTable.table, pid := 0,
+    matchSlots := Array.replicate c0.curr.slotTable.slotsForCaptures 0 }
+
+/-- The cache `searchImp` puts back together from the state `st` the loop ends with. -/
+def PikeVM.searchImpCache (c0 : PikeVM.Cache) (st : PikeVM.SearchState) : PikeVM.Cache :=
+  let sps := c0.curr.slotTable.slotsPerState
+  let n := c0.curr.slotTable.slotsForCaptures
+  { stack := st.stack, curr := { set := st.currSet, slotTable := ⟨st.currTable, sps, n⟩ },
+    next := { set := st.nextSet, slotTable := ⟨st.nextTable, sps, n⟩ } }
+
+/-- The loop's result in `searchImp`, from the start `startId` and the anchoring `anchored`. -/
+def PikeVM.searchImpLoop (self : PikeVM) (input : Input) (slots : Array (Option Nat)) (c : PikeVM.Cache)
+    (anchored : Bool) (startId : StateID) : Option HalfMatch × PikeVM.SearchState :=
+  let c0 := c.setupSearch slots.size
+  self.searchLoop input anchored self.config.getMatchKind.continuePastFirstMatch
+    (if anchored then none else self.config.getPrefilter) startId
+    c0.curr.slotTable.slotsForCaptures c0.curr.slotTable.slotsPerState
+    (c0.curr.slotTable.table.size - c0.curr.slotTable.slotsForCaptures) input.start 0 0
+    (PikeVM.searchImpSt c0)
+
+theorem PikeVM.searchImp_run_done (self : PikeVM) (input : Input) (slots : Array (Option Nat))
+    (c : PikeVM.Cache) (hd : input.isDone = true) :
+    (self.searchImp input slots).run c = ((none, slots), c.setupSearch slots.size) := by
+  unfold PikeVM.searchImp
+  simp only [hd, StateT.run, bind, StateT.bind, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, pure,
+    set, MonadStateOf.set, ite_true]
+  rfl
+
+theorem PikeVM.searchImp_run_none (self : PikeVM) (input : Input) (slots : Array (Option Nat))
+    (c : PikeVM.Cache) (hd : input.isDone = false) (hs : self.startConfig input = none) :
+    (self.searchImp input slots).run c = ((none, slots), c.setupSearch slots.size) := by
+  unfold PikeVM.searchImp
+  simp only [hd, hs, StateT.run, bind, StateT.bind, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, pure,
+    set, MonadStateOf.set, Bool.false_eq_true, ite_false]
+  rfl
+
+theorem PikeVM.searchImp_run_some (self : PikeVM) (input : Input) (slots : Array (Option Nat))
+    (c : PikeVM.Cache) (anchored : Bool) (startId : StateID)
+    (hd : input.isDone = false) (hs : self.startConfig input = some (anchored, startId)) :
+    (self.searchImp input slots).run c =
+      let c0 := c.setupSearch slots.size
+      let r := self.searchImpLoop input slots c anchored startId
+      ((r.1, if r.1.isSome then PikeVM.decodeSlots r.2.matchSlots slots c0.curr.slotTable.slotsForCaptures
+          else slots), PikeVM.searchImpCache c0 r.2) := by
+  unfold PikeVM.searchImp
+  simp only [hd, hs, StateT.run, bind, StateT.bind, modifyGet, MonadStateOf.modifyGet, StateT.modifyGet, pure,
+    set, MonadStateOf.set, Bool.false_eq_true, ite_false]
+  rfl
+
+/-- The start state of a search that has one is a state of the NFA. -/
+theorem PikeVM.startConfig_lt (self : PikeVM) (input : Input) (hwf : self.nfa.WF) {a : Bool} {s : StateID}
+    (h : self.startConfig input = some (a, s)) : s.asUsize < self.nfa.states.size := by
+  unfold PikeVM.startConfig at h
+  split at h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+    rw [← h.2]; exact hwf.anchored_lt
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+    rw [← h.2]; exact hwf.anchored_lt
+  · rename_i pid _
+    cases hp : self.nfa.startPattern pid with
+    | none => simp [hp] at h
+    | some sid =>
+      simp only [hp] at h
+      change some (true, sid) = some (a, s) at h
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      rw [← h.2]
+      apply hwf.patterns_lt
+      unfold NFA.startPattern at hp
+      obtain ⟨hi, he⟩ := Array.getElem?_eq_some_iff.mp hp
+      rw [← he]
+      exact Array.mem_toList_iff.mpr (Array.getElem_mem hi)
+
+/-- With leftmost-first matching, `searchImp`'s loop is `searchLoop` with `allmatches = false`. -/
+theorem PikeVM.searchImpLoop_eq (self : PikeVM) (input : Input) (slots : Array (Option Nat))
+    (c : PikeVM.Cache) (anchored : Bool) (startId : StateID)
+    (hkind : self.config.getMatchKind = .leftmostFirst) :
+    self.searchImpLoop input slots c anchored startId =
+      self.searchLoop input anchored false (if anchored then none else self.config.getPrefilter) startId
+        (c.setupSearch slots.size).curr.slotTable.slotsForCaptures
+        (c.setupSearch slots.size).curr.slotTable.slotsPerState
+        ((c.setupSearch slots.size).curr.slotTable.table.size -
+          (c.setupSearch slots.size).curr.slotTable.slotsForCaptures) input.start 0 0
+        (PikeVM.searchImpSt (c.setupSearch slots.size)) := by
+  unfold PikeVM.searchImpLoop
+  rw [hkind]
+  rfl
+
+/-- A finished search (`input.isDone`) has no match. -/
+theorem NFA.InputMatch.not_done {nfa : NFA} {input : Input} {pid : PatternID} {s e : Nat}
+    (h : nfa.InputMatch input pid s e) : input.isDone = false := by
+  have h1 := h.start_le
+  obtain ⟨h2, h3, _⟩ := h
+  simp only [Input.isDone, decide_eq_false_iff_not, Nat.not_lt]
+  exact Nat.le_trans h2 (Nat.le_trans h1 h3)
+
+/-- `searchImp` keeps the cache valid: it sets the cache up (`setupSearch_wf`), and puts back the sets
+`searchLoop_wf` keeps valid.
+After lean-regex's VM/Search/Basic.lean (correctness/RegexCorrectness/VM/Search/Basic.lean: the search's statement). -/
+theorem PikeVM.searchImp_inv (self : PikeVM) (input : Input) (slots : Array (Option Nat)) (c : PikeVM.Cache)
+    (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT)
+    (hkind : self.config.getMatchKind = .leftmostFirst)
+    (hmono : ∀ p, self.config.getPrefilter = some p → ∀ hay span sp, p.find hay span = some sp →
+      span.start ≤ sp.start)
+    (hc : PikeVM.Cache.Wf self.nfa c) :
+    PikeVM.Cache.Wf self.nfa ((self.searchImp input slots).run c).2 := by
+  obtain ⟨hw, hs1, hs2, hs3⟩ := PikeVM.Cache.setupSearch_wf self.nfa c slots.size hc
+  by_cases hd : input.isDone = true
+  · rw [PikeVM.searchImp_run_done self input slots c hd]; exact hw
+  · have hd' : input.isDone = false := by simpa using hd
+    cases hs : self.startConfig input with
+    | none => rw [PikeVM.searchImp_run_none self input slots c hd' hs]; exact hw
+    | some p =>
+      obtain ⟨anchored, startId⟩ := p
+      rw [PikeVM.searchImp_run_some self input slots c anchored startId hd' hs,
+        PikeVM.searchImpLoop_eq self input slots c anchored startId hkind]
+      have hlen : ∀ s : Util.SparseSet, s.members = [] → s.len = 0 := fun s h => by
+        have := Util.SparseSet.length_members s; rw [h] at this; simpa using this.symm
+      have hl := PikeVM.searchLoop_wf self input anchored (if anchored then none else self.config.getPrefilter)
+        startId (c.setupSearch slots.size).curr.slotTable.slotsForCaptures
+        (c.setupSearch slots.size).curr.slotTable.slotsPerState
+        ((c.setupSearch slots.size).curr.slotTable.table.size -
+          (c.setupSearch slots.size).curr.slotTable.slotsForCaptures) hwf hsz hkind (PikeVM.startConfig_lt self input hwf hs)
+        (fun p hp => by
+          cases anchored
+          · exact hmono p hp
+          · simp at hp)
+        _ input.start 0 0 (PikeVM.searchImpSt (c.setupSearch slots.size)) rfl hw.1 hw.2 (hlen _ hs2) hs3
+      exact hl
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.searchImp_inv' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.searchImp_inv
+
+/-- `searchImp` meets `HalfSpec`: its initial loop state meets `LoopInv` at `input.start` (empty sets,
+no thread, no match, nothing before `input.start`), and `searchLoop_spec` finishes it; the exits that give the
+cache back as it is have no match to find.
+After lean-regex's VM/Search/Basic.lean (correctness/RegexCorrectness/VM/Search/Basic.lean: the search's statement). -/
+theorem PikeVM.searchImp_half (self : PikeVM) (input : Input) (c : PikeVM.Cache)
+    (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hsa : self.nfa.StartsAnchored)
+    (hkind : self.config.getMatchKind = .leftmostFirst) (hv : input.Valid) (hno : input.anchored = .no)
+    (hc : PikeVM.Cache.Wf self.nfa c)
+    (hpre : ∀ p, self.config.getPrefilter = some p → PrefilterSkips p input (self.nfa.Starts input)) :
+    (input.earliest = false → self.nfa.HalfSpec input ((self.searchImp input #[]).run c).1.1) ∧
+      (input.earliest = true →
+        (((self.searchImp input #[]).run c).1.1.isSome = true ↔ ∃ pid s e, self.nfa.InputMatch input pid s e)) := by
+  obtain ⟨hw, hs1, hs2, hs3⟩ := PikeVM.Cache.setupSearch_wf self.nfa c (#[] : Array (Option Nat)).size hc
+  by_cases hd : input.isDone = true
+  · rw [PikeVM.searchImp_run_done self input _ c hd]
+    have hn : ∀ pid s e, ¬ self.nfa.InputMatch input pid s e := fun pid s e h => by
+      have := h.not_done; rw [hd] at this; cases this
+    refine ⟨fun _ => ?_, fun _ => ?_⟩
+    · exact hn
+    · simp only [Option.isSome_none, Bool.false_eq_true, false_iff]
+      rintro ⟨pid, s, e, h⟩; exact hn pid s e h
+  · have hd' : input.isDone = false := by simpa using hd
+    have hs : self.startConfig input = some (self.nfa.isAlwaysStartAnchored, self.nfa.startAnchored) := by
+      unfold PikeVM.startConfig
+      rw [show input.getAnchored = .no from hno]
+    rw [PikeVM.searchImp_run_some self input _ c _ _ hd' hs,
+      PikeVM.searchImpLoop_eq self input _ c _ _ hkind]
+    have hlen : ∀ s : Util.SparseSet, s.members = [] → s.len = 0 := fun s h => by
+      have := Util.SparseSet.length_members s; rw [h] at this; simpa using this.symm
+    have hle : input.start ≤ input.end := by
+      simp only [Input.isDone, Nat.not_lt, decide_eq_false_iff_not] at hd'
+      exact hd'
+    have hinv : self.LoopInv input self.nfa.isAlwaysStartAnchored input.start input.start
+        (PikeVM.searchImpSt (c.setupSearch (#[] : Array (Option Nat)).size)) 0 0 [] none :=
+      { pos_range := ⟨Nat.le_refl _, by omega⟩
+        wf_curr := hw.1
+        wf_next := hw.2
+        next_empty := hlen _ hs2
+        stack_empty := hs3
+        curr_eq := hs1
+        threads := ⟨List.Pairwise.nil, fun t ht => by simp at ht⟩
+        closed := fun x hx => by
+          have hx' : x ∈ (c.setupSearch (#[] : Array (Option Nat)).size).curr.set.members := hx
+          rw [hs1] at hx'; simp at hx'
+        record := Or.inl ⟨rfl, rfl⟩
+        covers := fun s q h1 h2 _ _ _ => by omega
+        accounted := fun pid s e hm he => by
+          have := hm.start_le; have := hm.1; omega }
+    have key := PikeVM.searchLoop_spec self input self.nfa.isAlwaysStartAnchored
+      (if self.nfa.isAlwaysStartAnchored then none else self.config.getPrefilter)
+      (c.setupSearch (#[] : Array (Option Nat)).size).curr.slotTable.slotsForCaptures
+      (c.setupSearch (#[] : Array (Option Nat)).size).curr.slotTable.slotsPerState
+      ((c.setupSearch (#[] : Array (Option Nat)).size).curr.slotTable.table.size -
+        (c.setupSearch (#[] : Array (Option Nat)).size).curr.slotTable.slotsForCaptures)
+      hwf hsz hv hno hsa rfl hkind
+      (fun p hp => by
+        cases ha : self.nfa.isAlwaysStartAnchored
+        · rw [ha] at hp
+          exact ⟨rfl, hpre p (by simpa using hp)⟩
+        · rw [ha] at hp; simp at hp)
+      _ input.start 0 0 _ [] none rfl hinv
+    exact key
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.searchImp_half' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.searchImp_half
+
+theorem PikeVM.searchSlots_eq (self : PikeVM) (input : Input) (slots : Array (Option Nat)) (c : PikeVM.Cache)
+    (hutf8 : self.nfa.utf8 = false) :
+    (self.searchSlots input slots).run c =
+      (let r := (self.searchImp input slots).run c; ((r.1.1.map (·.pattern), r.1.2), r.2)) := by
+  have hu : (self.nfa.hasEmpty && self.nfa.isUtf8) = false := by simp [NFA.isUtf8, hutf8]
+  unfold PikeVM.searchSlots PikeVM.searchSlotsImp
+  simp only [hu, StateT.run, bind, StateT.bind, pure, StateT.pure, Bool.not_false, ite_true]
+  generalize self.searchImp input slots c = r
+  obtain ⟨⟨hm, sl⟩, c'⟩ := r
+  cases hm <;> rfl
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.searchSlots_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.searchSlots_eq
+
+theorem PikeVM.searchHalf_eq (self : PikeVM) (input : Input) (c : PikeVM.Cache)
+    (hutf8 : self.nfa.utf8 = false) :
+    (self.searchHalf input).run c = (((self.searchImp input #[]).run c).1.1, ((self.searchImp input #[]).run c).2) := by
+  have hu : (self.nfa.hasEmpty && self.nfa.isUtf8) = false := by simp [NFA.isUtf8, hutf8]
+  unfold PikeVM.searchHalf PikeVM.searchSlotsImp
+  simp only [hu, StateT.run, bind, StateT.bind, pure, StateT.pure, Bool.not_false, ite_true]
+  generalize self.searchImp input #[] c = r
+  obtain ⟨⟨hm, sl⟩, c'⟩ := r
+  cases hm <;> rfl
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.searchHalf_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.searchHalf_eq
+
+theorem PikeVM.isMatch_eq (self : PikeVM) (input : Input) (c : PikeVM.Cache)
+    (hutf8 : self.nfa.utf8 = false) :
+    (self.isMatch input).run c =
+      (((self.searchImp (input.setEarliest true) #[]).run c).1.1.isSome,
+        ((self.searchImp (input.setEarliest true) #[]).run c).2) := by
+  unfold PikeVM.isMatch
+  simp only [StateT.run, bind, StateT.bind, pure, StateT.pure]
+  have h := PikeVM.searchSlots_eq self (input.setEarliest true) #[] c hutf8
+  simp only [StateT.run] at h
+  rw [h]
+  generalize self.searchImp (input.setEarliest true) #[] c = r
+  obtain ⟨⟨hm, sl⟩, c'⟩ := r
+  cases hm <;> rfl
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.isMatch_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.isMatch_eq
+
 end Nfa.Thompson
 end Leangrep.RegexAutomata

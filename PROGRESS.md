@@ -19544,3 +19544,18 @@ Next: P20.15f, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-5
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.15g, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-51 and for P20.15g).
+
+## Session 307: 2026-11-28: P20.15g: A2: `searchImp`, `searchSlots`, `searchHalf` and `isMatch`
+
+- **Started from** `5c6de18b12366a0299f1fc9a588c98ff712739a0`, branch `semaraugusto/phase20`. Evidence: `.lake/p20/P20.15g/` (`runfirst.txt`, `four-*.txt`, `four-*.exit`, `four-sha.txt`, `four-counts.txt`, `sha-before.txt`; scratch `Helpers.lean`, `Eq.lean`, `assemble.py`, `printed.lean`). P20.15g is now `[x]`.
+- **Proved, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`** (after P20.15f's lemmas; the statements cut from PLAN.md by script, `verify-printed.py` ok, no `sorry`): `PikeVM.searchImp_inv`, `PikeVM.searchImp_half`, `PikeVM.searchSlots_eq`, `PikeVM.searchHalf_eq` and `PikeVM.isMatch_eq`, each with an axiom guard (`propext`, `Classical.choice`, `Quot.sound`). The doc comments of the first two say `After lean-regex's VM/Search/Basic.lean (correctness/RegexCorrectness/VM/Search/Basic.lean: the search's statement)`. No `PRIMARY_SPEC` line (the count stays 9).
+- **Helper lemmas** (by name): `PikeVM.searchImpSt` and `PikeVM.searchImpCache` (definitions: the `SearchState` `searchImp` builds from the set-up cache, and the cache it rebuilds from the loop's state), `PikeVM.searchImpLoop` (a definition: the loop's result), `PikeVM.searchImp_run_done`, `searchImp_run_none`, `searchImp_run_some` (the three paths of `searchImp` as `.run c` equations, each by `unfold`, `simp only` of the `StateT` plumbing and `rfl`), `PikeVM.startConfig_lt` (a start state is a state of the NFA: `anchored_lt`, `patterns_lt`), `PikeVM.searchImpLoop_eq` (`hkind` makes `allmatches` false), `NFA.InputMatch.not_done` (a match means `input.isDone = false`).
+- **Route.** `searchImp_inv`: the three paths; on the main one `searchLoop_wf` from `setupSearch_wf` (`members = []` gives `len = 0`), with `pre = none` when anchored and `hmono` otherwise. `searchImp_half`: `input.isDone` has no match (`not_done`); with `hno` the start config is `(isAlwaysStartAnchored, startAnchored)`; the initial `LoopInv` at `input.start` has empty sets, `th = []`, `rs = none` (`covers` and `accounted` by `s < input.start`, `input.start ≤ s`), and `searchLoop_spec` finishes it. The three equalities: `hutf8` makes `utf8empty` false; unfold, `simp only`, `generalize` the `searchImp` result and `cases` its option, then `rfl`.
+- **Second pass:** the doc comments' lean-regex citations were put on one line each before the four commands (as session 306's second commit).
+- **Port definitions changed:** none. `PORT_MAP.md`: the P20.15 note on the `pikevm.rs` row names the five theorems (status unchanged).
+- **Counts before and after:** `lake build` 472 jobs; `lake test` 76 summary lines, 732,959 passed, 0 failed, 25,968 skipped, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged.
+- **Run first:** `regex-spec: 86 passed, 0 failed, 0 skipped` (`runfirst.txt`; the suite prints only its summary, so `0 failed` is every named check, `PikeVM.searchImp_inv`, `searchImp_half`, `searchSlots_eq`, `searchHalf_eq` and `isMatch_eq` included).
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.16, once Q-51 is answered (PR-36); block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.

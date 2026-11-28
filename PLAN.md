@@ -23931,7 +23931,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`; statements typechecked as in P20.15a.
 - Done when: `PikeVM.searchLoop_wf` and `PikeVM.searchLoop_spec` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 
-### P20.15g `[ ]` A2: `searchImp`, `searchSlots`, `searchHalf` and `isMatch`
+### P20.15g `[x]` A2: `searchImp`, `searchSlots`, `searchHalf` and `isMatch`
 
 - Split from P20.15 (its item 4) in session 300. Depends on: P20.15a, P20.15f. P20.16 depends on all of P20.15a to P20.15g, and takes `hsz` and `hmono` (PR-36's option A) as hypotheses, which these statements carry.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`:
