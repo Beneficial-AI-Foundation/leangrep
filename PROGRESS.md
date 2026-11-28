@@ -20149,3 +20149,30 @@ Next: P20.13n.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13o.
+
+## Session 331: 2026-11-28: P20.13o: A1: `cAltSlice` and `c`: the induction over the HIR
+
+- **Started from** `105fd3e14e3c3c18957a1ae5b4077cbc19fba311` (session 330), branch `semaraugusto/phase20`.
+- **Done.** `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`: the theorems `Compiler.cAltSlice_hir` and `Compiler.c_hir`, as printed, each with an axiom guard (`[propext, Classical.choice, Quot.sound]`),
+  appended after `cUnicodeClass_hir`. The one in-place edit the task allows: the line `import LeangrepProofs.RegexAutomata.Nfa.Thompson.LiteralTrie` after the `Builder` import (no cycle; `lake build` stays at 475 jobs).
+  Nothing earlier in the module changed (`git diff` has no removed line in it). `verify-printed.py PLAN.md P20.13o` on `Builder.lean` + `Compiler.lean` + `LiteralTrie.lean` concatenated: 1 block, 2 pieces ok, 0 bad
+  (`EV/verify-printed.txt`). No `Leangrep/`, `Tests/` or `scripts/` file changed. lean-regex: the task's "How" names no lean-regex file, so no new citation.
+- **Proof route.** `cAltSlice_hir`: `Compiler.cAltSlice.eq_1`, then `split` on the branch test. `cAltIter` branch: `cAltIter_hir` with `it := subs.map comp.c` (`(subs.map comp.c)[i]? = some m` gives `m = comp.c subs[i]`).
+  Trie branch: `simp only [hrevc]` picks `LiteralTrie.forward`; `trieAlt` (the `forIn` of `altBody` over the literals, then `compile`) gives a trie with `WF`, `rev = false`, `compile s = .ok (r, s')` and the strings it holds are the literals' bytes
+  (`altLoop`: `Builder.forIn_list_ok` with the invariant "builder unchanged, `WF`, `rev`, `Accepts` = old strings or the literals taken so far", step by `altBody_ok` and `LiteralTrie.add_spec`; start `LiteralTrie.forward_wf`);
+  `LiteralTrie.compile_hir` gives the fragment; `all_lit` (the branch test says `subs.size ≤ (filterMap altLit subs).size`, so every member contributes, so is a literal) and `matches_literal_iff`, `matches_alternation_iff` turn its language
+  into the alternation's by `CompiledS.congr`. `c_hir`: `induction hwf generalizing s s' r` (on `Hir.WF`, not strong induction on `sizeOf`: the induction hypotheses are the same, and `WF` is structural, with the nested `∀ x ∈ subs.toList, WF x` of
+  `concat` and `alternation` giving `∀ x ∈ subs.toList, …`); each case rewrites `h` with `Compiler.c.eq_1` to `eq_9` and applies its fragment lemma (`cEmpty_hir` with `cEmpty_sparse`, `cLiteral_hir`, `cByteClass_hir`,
+  `cUnicodeClass_hir`, `cLook_hir` with `cLook_sparse`, `cRepetition_hir`, `cCap_hir`, `cConcat_hir` with `cConcat_sparse_fwd`, `cAltSlice_hir`); for `concat`, `it i = comp.c subs[i]` by `dif_pos`.
+- **Helper lemmas** (all in `Compiler.lean`, namespace `Compiler`, before `cAltSlice_hir`): `altLit`, `altBody`, `altBody_ok`, `altLoop`, `trieAlt`, `altLit_eq`, `altLit_lit`, `all_lit`.
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 141 passed, 0 failed, 0 skipped` (the checks `cAltSlice_hir` and `c_hir` among them).
+- **Port definitions changed:** none. `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`. `PORT_MAP.md`: a P20.13o clause on the `nfa/thompson/compiler.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,014 passed, 0 failed, 25,968 skipped, exit 0 both;
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test`
+  `a8350aeb1b589589def80d8325ff656306da4101611f73a8e31d56cb3671d577` (unchanged).
+- **Evidence:** `.lake/p20/P20.13o/` (`runfirst.txt`, `four.sh`, `four-*`, `verify-printed.txt`, scratch `W1.lean` the development file, `printed.lean`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13p.

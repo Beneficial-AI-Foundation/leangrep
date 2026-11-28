@@ -1,5 +1,6 @@
 import Leangrep.RegexAutomata.Nfa.Thompson.Compiler
 import LeangrepProofs.RegexAutomata.Nfa.Thompson.Builder
+import LeangrepProofs.RegexAutomata.Nfa.Thompson.LiteralTrie
 
 /-!
 # The compiler's fragments (PLAN.md P20.13 and the tasks it wrote)
@@ -4653,5 +4654,203 @@ end P20_13l_main
  Quot.sound] -/
 #guard_msgs in
 #print axioms Compiler.cUnicodeClass_hir
+
+/-! ### `cAltSlice` and `c` (P20.13o) -/
+
+namespace Compiler
+
+/-- The literal members' bytes, as `cAltSlice` collects them. -/
+def altLit (e : Hir) : Option ByteArray :=
+  match e.kind with
+  | .literal lit => some lit.bytes
+  | _ => none
+
+/-- The body of `cAltSlice`'s loop. -/
+def altBody (lit : ByteArray) (trie : LiteralTrie) : BuilderM (ForInStep LiteralTrie) := do
+  let x ← liftM (trie.add lit)
+  pure (ForInStep.yield x)
+
+theorem altBody_ok {lit : ByteArray} {t : LiteralTrie} {s s' : Builder} {r : ForInStep LiteralTrie}
+    (h : altBody lit t s = .ok (r, s')) : ∃ t', t.add lit = .ok t' ∧ r = .yield t' ∧ s' = s := by
+  unfold altBody at h
+  rw [bind_ok] at h
+  obtain ⟨x, s1, h1, h2⟩ := h
+  rw [pure_ok] at h2
+  obtain ⟨h3, h4⟩ := h2
+  have h1' : (liftM (t.add lit) : BuilderM LiteralTrie) s = .ok (x, s1) := h1
+  unfold liftM at h1'
+  simp only [monadLift, MonadLift.monadLift, StateT.lift] at h1'
+  cases hadd : t.add lit with
+  | error e => rw [hadd] at h1'; simp [bind, Except.bind] at h1'
+  | ok t' =>
+    rw [hadd] at h1'
+    simp only [bind, Except.bind, pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h1'
+    obtain ⟨rfl, rfl⟩ := h1'
+    exact ⟨t', rfl, h3, h4⟩
+
+/-- The loop of `cAltSlice`: the trie holds the old strings and the literals' bytes. -/
+theorem altLoop (L : List ByteArray) (t0 : LiteralTrie) (hwf : t0.WF) (hrev : t0.rev = false)
+    {s s' : Builder} {t : LiteralTrie} (h : forIn L t0 altBody s = .ok (t, s')) :
+    s' = s ∧ t.WF ∧ t.rev = false ∧
+      ∀ w, LiteralTrie.Accepts t 0 w ↔ LiteralTrie.Accepts t0 0 w ∨ w ∈ L.map (fun b => b.data.toList) := by
+  have key := Builder.forIn_list_ok altBody
+    (fun k b st => st = s ∧ b.WF ∧ b.rev = false ∧
+      ∀ w, LiteralTrie.Accepts b 0 w ↔ LiteralTrie.Accepts t0 0 w ∨ w ∈ (L.take k).map (fun b => b.data.toList))
+    L ?_ L 0 t0 s t s' (fun j => by simp) ⟨rfl, hwf, hrev, fun w => by simp⟩ h
+  · simpa using key
+  · intro i m b st hm hP r st1 hf
+    obtain ⟨rfl, hb1, hb2, hb3⟩ := hP
+    obtain ⟨t', hadd, hr, hs1⟩ := altBody_ok hf
+    obtain ⟨w1, w2, w3⟩ := LiteralTrie.add_spec m hb1 hb2 hadd
+    refine ⟨t', hr, hs1, w1, w2, fun w => ?_⟩
+    rw [w3 w, hb3 w, List.take_add_one, hm]
+    simp [or_assoc]
+
+/-- `cAltSlice`'s trie branch: the forward trie is built from the literals, then compiled. -/
+theorem trieAlt (L : Array ByteArray) {s s' : Builder} {r : ThompsonRef}
+    (h : (do let t ← forIn L LiteralTrie.forward altBody; t.compile : BuilderM ThompsonRef) s = .ok (r, s')) :
+    ∃ t : LiteralTrie, t.WF ∧ t.rev = false ∧
+      (∀ w, LiteralTrie.Accepts t 0 w ↔ w ∈ L.toList.map (fun b => b.data.toList)) ∧
+      t.compile s = .ok (r, s') := by
+  rw [bind_ok] at h
+  obtain ⟨t, s1, h1, h2⟩ := h
+  obtain ⟨hf1, hf2, hf3⟩ := LiteralTrie.forward_wf
+  rw [← Array.forIn_toList] at h1
+  obtain ⟨rfl, hw, hr, ha⟩ := altLoop L.toList LiteralTrie.forward hf1 hf2 h1
+  refine ⟨t, hw, hr, fun w => ?_, h2⟩
+  rw [ha w]
+  simp [hf3 w]
+
+theorem altLit_eq {x : Hir} {b : ByteArray} (h : altLit x = some b) :
+    ∃ lit p, x = ⟨.literal lit, p⟩ ∧ lit.bytes = b := by
+  obtain ⟨k, p⟩ := x
+  unfold altLit at h
+  cases k <;> simp at h
+  rename_i lit
+  exact ⟨lit, p, rfl, h⟩
+
+theorem altLit_lit (lit : Literal) (p : Properties) : altLit ⟨.literal lit, p⟩ = some lit.bytes := rfl
+
+/-- When every member contributes (the filtered list is as long as the list), every member is a literal. -/
+theorem all_lit : ∀ (l : List Hir), (l.filterMap altLit).length = l.length →
+    ∀ x ∈ l, ∃ lit p, x = ⟨.literal lit, p⟩ := by
+  intro l
+  induction l with
+  | nil => intro _ x hx; simp at hx
+  | cons y l ih =>
+    intro hl x hx
+    have hle := List.length_filterMap_le altLit l
+    cases hy : altLit y with
+    | none =>
+      simp only [List.filterMap_cons, hy, List.length_cons] at hl
+      omega
+    | some b =>
+      simp only [List.filterMap_cons, hy, List.length_cons] at hl
+      rcases List.mem_cons.1 hx with rfl | hx
+      · obtain ⟨lit, p, rfl, _⟩ := altLit_eq hy
+        exact ⟨lit, p, rfl⟩
+      · exact ih (by simpa using hl) x hx
+
+end Compiler
+
+/-- `cAltSlice` against `Hir.alternation`: an all-literal alternation of two or more goes through the
+trie (`LiteralTrie.compile_hir`, `LiteralTrie.add_spec`), any other through `cAltIter`. -/
+theorem Compiler.cAltSlice_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+    (subs : Array Hir) (p : Properties) (hrevc : comp.config.getReverse = false)
+    (hit : ∀ (x : Hir) (a a' : Builder) (ra : ThompsonRef), x ∈ subs.toList → a.reverse = false →
+      comp.c x a = .ok (ra, a') → Builder.CompiledS lm hay hs (Matches lm hay hs x) a a' ra)
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+    (h : comp.cAltSlice subs s = .ok (r, s')) :
+    Builder.CompiledS lm hay hs (Matches lm hay hs ⟨.alternation subs, p⟩) s s' r := by
+  rw [Compiler.cAltSlice.eq_1] at h
+  split at h
+  · refine Compiler.cAltIter_hir lm hay hs subs p (subs.map comp.c) (by simp) ?_ hrev h
+    intro i hi m a a' ra hm hr hrun
+    have : m = comp.c subs[i] := by
+      rw [Array.getElem?_map, Array.getElem?_eq_getElem hi] at hm
+      exact (Option.some.inj hm).symm
+    subst this
+    exact hit subs[i] a a' ra (Array.mem_toList_iff.2 (Array.getElem_mem hi)) hr hrun
+  · rename_i hcond
+    simp only [hrevc, Bool.false_eq_true, ↓reduceIte] at h
+    obtain ⟨t, hw, hr, hacc, hc⟩ := trieAlt (Array.filterMap altLit subs) h
+    have hcomp := LiteralTrie.compile_hir lm hay hs t hw hr hc
+    have hsz : subs.size ≤ (Array.filterMap altLit subs).size := by
+      have := hcond
+      simp only [Bool.not_eq_true, Bool.or_eq_false_iff, decide_eq_false_iff_not, Nat.not_lt] at this
+      exact this.2
+    have hall : ∀ x ∈ subs.toList, ∃ lit p, x = ⟨.literal lit, p⟩ := by
+      refine Compiler.all_lit subs.toList ?_
+      have := Array.size_filterMap_le (f := Compiler.altLit) (xs := subs)
+      rw [← Array.toList_filterMap]
+      simp only [Array.length_toList]
+      omega
+    refine hcomp.congr (fun a b => ?_)
+    rw [matches_alternation_iff]
+    constructor
+    · rintro ⟨w, hw, hb, rfl⟩
+      rw [hacc, Array.toList_filterMap] at hw
+      obtain ⟨bs, hbs, rfl⟩ := List.mem_map.1 hw
+      obtain ⟨x, hx, hxb⟩ := List.mem_filterMap.1 hbs
+      obtain ⟨lit, p', rfl, rfl⟩ := Compiler.altLit_eq hxb
+      exact ⟨_, hx, matches_literal_iff.2 ⟨hb, by rw [Array.length_toList]; rfl⟩⟩
+    · rintro ⟨x, hx, hm⟩
+      obtain ⟨lit, p', rfl⟩ := hall x hx
+      obtain ⟨hb, rfl⟩ := matches_literal_iff.1 hm
+      refine ⟨lit.bytes.data.toList, ?_, hb, by rw [Array.length_toList]; rfl⟩
+      rw [hacc, Array.toList_filterMap]
+      exact List.mem_map.2 ⟨lit.bytes, List.mem_filterMap.2 ⟨_, hx, Compiler.altLit_lit lit p'⟩, rfl⟩
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cAltSlice_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.cAltSlice_hir
+
+/-- `c` against the HIR, for every well formed HIR, in a forward builder under a forward configuration:
+the induction over the HIR (strong induction on `sizeOf expr`, the mutual block of `c`). -/
+theorem Compiler.c_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+    (hrevc : comp.config.getReverse = false) (expr : Hir) (hwf : expr.WF) {s s' : Builder}
+    {r : ThompsonRef} (hrev : s.reverse = false) (h : comp.c expr s = .ok (r, s')) :
+    Builder.CompiledS lm hay hs (Matches lm hay hs expr) s s' r := by
+  induction hwf generalizing s s' r with
+  | empty =>
+    rw [Compiler.c.eq_1] at h
+    exact ⟨Compiler.cEmpty_hir lm hay hs _ h, Compiler.cEmpty_sparse h⟩
+  | literal lit =>
+    rw [Compiler.c.eq_2] at h
+    exact Compiler.cLiteral_hir lm hay hs lit _ hrev h
+  | classBytes cls hc =>
+    rw [Compiler.c.eq_3] at h
+    exact Compiler.cByteClass_hir lm hay hs cls _ hc h
+  | classUnicode cls hc =>
+    rw [Compiler.c.eq_4] at h
+    exact Compiler.cUnicodeClass_hir lm hay hs cls _ hc hrev h
+  | look l =>
+    rw [Compiler.c.eq_5] at h
+    exact ⟨Compiler.cLook_hir lm hay hs l _ hrev h, Compiler.cLook_sparse l h⟩
+  | repetition rep hm hsub ih =>
+    rw [Compiler.c.eq_6] at h
+    exact Compiler.cRepetition_hir comp lm hay hs rep _ hm (fun a a' ra hr hrun => ih hr hrun) hrev h
+  | capture cap hsub ih =>
+    obtain ⟨index, name, sub⟩ := cap
+    rw [Compiler.c.eq_7] at h
+    exact Compiler.cCap_hir comp lm hay hs index name sub _ (fun a a' ra hr hrun => ih hr hrun) hrev h
+  | concat subs hsubs ih =>
+    rw [Compiler.c.eq_8] at h
+    have hit : ∀ (i : Nat) (hi : i < subs.size) (a a' : Builder) (ra : ThompsonRef), a.reverse = false →
+        (fun i => if h : i < subs.size then comp.c subs[i] else Compiler.cEmpty) i a = .ok (ra, a') →
+        Builder.CompiledS lm hay hs (Matches lm hay hs subs[i]) a a' ra := by
+      intro i hi a a' ra hr hrun
+      simp only [hi, ↓reduceDIte] at hrun
+      exact ih subs[i] (Array.mem_toList_iff.2 (Array.getElem_mem hi)) hr hrun
+    refine ⟨Compiler.cConcat_hir lm hay hs subs _ _ (fun i hi a a' ra hr hrun => (hit i hi a a' ra hr hrun).1) hrev h, ?_⟩
+    exact Compiler.cConcat_sparse_fwd subs.size _ (fun i hi a a' ra hr hrun =>
+      ⟨by rw [(hit i hi a a' ra hr hrun).1.reverse_eq, hr], (hit i hi a a' ra hr hrun).2⟩) hrev h
+  | alternation subs hsubs ih =>
+    rw [Compiler.c.eq_9] at h
+    exact Compiler.cAltSlice_hir comp lm hay hs subs _ hrevc (fun x a a' ra hx hr hrun => ih x hx hr hrun) hrev h
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.c_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.c_hir
 
 end Leangrep.RegexAutomata.Nfa.Thompson
