@@ -22565,7 +22565,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
   pass.
 
-### P20.10 `[ ]` Literal sequences: what `Seq`'s operations keep (regex-syntax's `hir/literal.rs`)
+### P20.10 `[x]` Literal sequences: what `Seq`'s operations keep (regex-syntax's `hir/literal.rs`)
 
 - Depends on: P20.2.
 - **What.** The lemmas P20.11 needs about `Seq` (`Leangrep/RegexSyntax/Hir/Literal.lean`), in a new module

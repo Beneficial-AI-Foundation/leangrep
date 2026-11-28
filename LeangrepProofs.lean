@@ -23,6 +23,7 @@ import LeangrepProofs.RegexAutomata.Util.Alphabet
 import LeangrepProofs.RegexAutomata.Util.Prefilter
 import LeangrepProofs.RegexSyntax.Hir
 import LeangrepProofs.RegexSyntax.Hir.Interval
+import LeangrepProofs.RegexSyntax.Hir.Literal
 import LeangrepProofs.RegexSyntax.Utf8
 import LeangrepProofs.Searcher.Lines
 import LeangrepProofs.Totality
