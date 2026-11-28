@@ -4245,4 +4245,413 @@ end P20_13k
 #guard_msgs in
 #print axioms Compiler.Utf8Compiler.finish_compiled
 
+/-! ### `cUnicodeClass` (P20.13l)
+
+An ASCII class (the empty one included) is `cByteClass` of the same ranges read as bytes (`cUnicodeClass_ascii`,
+with `asciiBytes`, `matches_ascii_iff`). Any other class in a forward builder is the double loop of `add`
+and then `finish`: `LoopP` is the loop invariant (`Inv`, `OpenOn` for the last sequence added, `Lang` the union
+of the sequences added, the builder's growth), `LoopP.step` is one `add_spec`, `LoopP.inner` and `LoopP.outer`
+the two loops (by induction on the list, with the sequences of `fl = cls.ranges.flatMap seqsOf` split as
+`X ++ ss ++ Y`), and `flat_ordered`, `flat_shape` and `flat_lang` read `classSequences_ordered`,
+`toArray_shape` and `toArray_accepts_iff` (P13.43, P13.44) on `fl`. `finish_compiled` (P20.13k) closes. -/
+
+section P20_13l_ascii
+
+theorem Compiler.ascii_ranges (cls : ClassUnicode) (hcls : CanonU cls.ranges)
+    (h : cls.isAscii = true) : ∀ r ∈ cls.ranges.toList, r.end.toNat ≤ 127 := by
+  intro r hr
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hr
+  have hi' : i < cls.ranges.size := by simpa using hi
+  show cls.ranges[i].end.toNat ≤ 127
+  unfold ClassUnicode.isAscii at h
+  have hpos : 0 < cls.ranges.size := by omega
+  simp only [Array.back?, Array.getElem?_eq_getElem (show cls.ranges.size - 1 < cls.ranges.size by omega)] at h
+  simp at h
+  have hb : cls.ranges[cls.ranges.size - 1].end.toNat ≤ 127 := by
+    have := h; exact this
+  rcases Nat.lt_or_ge i (cls.ranges.size - 1) with hlt | hge
+  · have := canonU_lt cls.ranges hcls i (cls.ranges.size - 1) hlt (by omega)
+    rw [getElem!_pos _ i hi', getElem!_pos _ _ (by omega)] at this
+    have hv := hcls.1 cls.ranges[cls.ranges.size - 1] (Array.getElem_mem_toList _)
+    have := (char_le_iff _ _).1 hv
+    omega
+  · have : i = cls.ranges.size - 1 := by omega
+    subst this; simpa using hb
+
+
+/-- The byte class of an ASCII Unicode class: the same ranges as bytes. -/
+def Compiler.asciiBytes (cls : ClassUnicode) : ClassBytes :=
+  ⟨⟨cls.ranges.map fun r => ⟨r.start.toNat.toUInt8, r.end.toNat.toUInt8⟩, false⟩⟩
+
+theorem Compiler.toUInt8_toNat (n : Nat) (h : n ≤ 127) : n.toUInt8.toNat = n := by
+  simp [Nat.toUInt8]; omega
+
+theorem Compiler.encode_ascii (c : Char) (h : c.toNat ≤ 127) :
+    String.utf8EncodeChar c = [c.toNat.toUInt8] := by
+  have h1 := Leangrep.RegexSyntax.Utf8.encode_map c
+  rw [Leangrep.RegexSyntax.Utf8.encN_1 c.val.toNat (by exact h)] at h1
+  generalize String.utf8EncodeChar c = l at h1 ⊢
+  cases l with
+  | nil => simp at h1
+  | cons a l =>
+    cases l with
+    | nil =>
+      simp at h1
+      congr 1
+      apply UInt8.toNat_inj.1
+      rw [h1, Compiler.toUInt8_toNat _ h]
+    | cons b l => simp at h1
+
+theorem Compiler.asciiBytes_canon (cls : ClassUnicode) (hcls : CanonU cls.ranges)
+    (h : cls.isAscii = true) : CanonB (Compiler.asciiBytes cls).ranges := by
+  have ha := Compiler.ascii_ranges cls hcls h
+  refine ⟨fun r hr => ?_, fun k hk => ?_⟩
+  · simp only [Compiler.asciiBytes, ClassBytes.ranges, Array.toList_map, List.mem_map] at hr
+    obtain ⟨r0, hr0, rfl⟩ := hr
+    have h1 := (char_le_iff _ _).1 (hcls.1 r0 hr0)
+    have h2 := ha r0 hr0
+    rw [UInt8.le_iff_toNat_le, Compiler.toUInt8_toNat _ (by omega), Compiler.toUInt8_toNat _ h2]
+    exact h1
+  · have hk' : k + 1 < cls.ranges.size := by simpa [Compiler.asciiBytes, ClassBytes.ranges] using hk
+    have hk'' : k + 1 < (cls.ranges.map fun r => (⟨r.start.toNat.toUInt8, r.end.toNat.toUInt8⟩ : ClassBytesRange)).size := by simpa using hk'
+    have h1 := hcls.2 k hk'
+    have e1 := ha cls.ranges[k] (Array.getElem_mem_toList _)
+    have e2 := ha cls.ranges[k + 1] (Array.getElem_mem_toList _)
+    have e3 := (char_le_iff _ _).1 (hcls.1 cls.ranges[k + 1] (Array.getElem_mem_toList _))
+    rw [getElem!_pos _ k (by omega), getElem!_pos _ (k + 1) hk'] at h1
+    simp only [Compiler.asciiBytes, ClassBytes.ranges]
+    rw [getElem!_pos _ k (by simpa using (by omega : k < cls.ranges.size)), getElem!_pos _ (k + 1) (by simpa using hk'')]
+    simp only [Array.getElem_map]
+    rw [Compiler.toUInt8_toNat _ e1, Compiler.toUInt8_toNat _ (by omega)]
+    exact h1
+
+theorem Compiler.matches_ascii_iff (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (cls : ClassUnicode)
+    (p : Properties) (hcls : CanonU cls.ranges) (h : cls.isAscii = true) (a b : Nat) :
+    Matches lm hay hs ⟨.class (.unicode cls), p⟩ a b ↔
+      Matches lm hay hs ⟨.class (.bytes (Compiler.asciiBytes cls)), p⟩ a b := by
+  have ha := Compiler.ascii_ranges cls hcls h
+  rw [matches_classUnicode_iff, matches_classBytes_iff]
+  constructor
+  · rintro ⟨c, hb, ⟨r, hr, h1, h2⟩, rfl⟩
+    have h1' := (char_le_iff _ _).1 h1
+    have h2' := (char_le_iff _ _).1 h2
+    have hr' := ha r hr
+    have hc : c.toNat ≤ 127 := by omega
+    rw [Compiler.encode_ascii c hc] at hb ⊢
+    refine ⟨c.toNat.toUInt8, hb, ⟨⟨r.start.toNat.toUInt8, r.end.toNat.toUInt8⟩, ?_, ?_, ?_⟩, rfl⟩
+    · simp only [Compiler.asciiBytes, ClassBytes.ranges, Array.toList_map, List.mem_map]; exact ⟨r, hr, rfl⟩
+    · show _ ≤ _
+      rw [UInt8.le_iff_toNat_le, Compiler.toUInt8_toNat _ (by omega),
+        Compiler.toUInt8_toNat _ hc]
+      exact h1'
+    · show _ ≤ _
+      rw [UInt8.le_iff_toNat_le, Compiler.toUInt8_toNat _ hc, Compiler.toUInt8_toNat _ hr']
+      exact h2'
+  · rintro ⟨x, hb, ⟨r', hr', h1, h2⟩, rfl⟩
+    simp only [Compiler.asciiBytes, ClassBytes.ranges, Array.toList_map, List.mem_map] at hr'
+    obtain ⟨r, hr, rfl⟩ := hr'
+    have hr0 := ha r hr
+    have hs0 := (char_le_iff _ _).1 (hcls.1 r hr)
+    have h1' := UInt8.le_iff_toNat_le.1 h1
+    have h2' := UInt8.le_iff_toNat_le.1 h2
+    simp only [] at h1' h2'
+    rw [Compiler.toUInt8_toNat _ hr0] at h2'
+    rw [Compiler.toUInt8_toNat _ (by omega)] at h1'
+    have hv : Leangrep.RegexSyntax.Utf8.SV x.toNat := Or.inl (by omega)
+    have hcv : (Char.ofNat x.toNat).toNat = x.toNat := Leangrep.RegexSyntax.Utf8.ofNat_val _ hv
+    have hc : (Char.ofNat x.toNat).toNat ≤ 127 := by omega
+    have hxe : x.toNat.toUInt8 = x := by
+      apply UInt8.toNat_inj.1; rw [Compiler.toUInt8_toNat _ (by omega)]
+    refine ⟨Char.ofNat x.toNat, ?_, ⟨r, hr, ?_, ?_⟩, ?_⟩
+    · rw [Compiler.encode_ascii _ hc, hcv, hxe]; exact hb
+    · rw [char_le_iff]; omega
+    · rw [char_le_iff]; omega
+    · rw [Compiler.encode_ascii _ hc]; rfl
+
+
+/-- The ASCII branch of `cUnicodeClass` is `cByteClass` of the same ranges as bytes. -/
+theorem Compiler.cUnicodeClass_ascii (cls : ClassUnicode) (hasc : cls.isAscii = true) (s : Builder) :
+    Compiler.cUnicodeClass cls s = Compiler.cByteClass (Compiler.asciiBytes cls) s := by
+  unfold Compiler.cUnicodeClass Compiler.cByteClass
+  simp only [hasc, ↓reduceIte, Compiler.asciiBytes, ClassBytes.ranges, Array.map_map, Function.comp_def]
+
+theorem Compiler.cUnicodeClass_ascii_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (cls : ClassUnicode)
+    (p : Properties) (hcls : CanonU cls.ranges) (hasc : cls.isAscii = true) {s s' : Builder} {r : ThompsonRef}
+    (h : Compiler.cUnicodeClass cls s = .ok (r, s')) :
+    Builder.CompiledS lm hay hs (Matches lm hay hs ⟨.class (.unicode cls), p⟩) s s' r := by
+  rw [Compiler.cUnicodeClass_ascii cls hasc] at h
+  exact (Compiler.cByteClass_hir lm hay hs _ p (Compiler.asciiBytes_canon cls hcls hasc) h).congr
+    (fun a b => (Compiler.matches_ascii_iff lm hay hs cls p hcls hasc a b).symm)
+
+end P20_13l_ascii
+section P20_13l_loop
+
+/-- The sequences of one range of a class, as a list. -/
+def Compiler.seqsOf (r : ClassUnicodeRange) : List Utf8.Utf8Sequence :=
+  (Utf8.Utf8Sequences.new r.start r.end).toArray.toList
+
+/-- The ranges the last sequence added opens (`#[]` before the first). -/
+def Compiler.prevOf (fl : List Utf8.Utf8Sequence) (n : Nat) : Array Utf8.Utf8Range :=
+  if n = 0 then #[] else fl[n - 1]!.asSlice
+
+/-- The loop invariant of `cUnicodeClass`'s double loop after `n` sequences of `fl`. -/
+structure Compiler.LoopP (fl : List Utf8.Utf8Sequence) (s0 : Builder) (n : Nat)
+    (u : Compiler.Utf8Compiler) (st : Builder) : Prop where
+  inv : Compiler.Utf8Compiler.Inv st.states u
+  target : u.target.asUsize = s0.states.size
+  open_ : Compiler.Utf8Compiler.OpenOn u (Compiler.prevOf fl n)
+  lang : ∀ w, Compiler.Utf8Compiler.Lang st.states u w ↔
+    ∃ j, j < n ∧ Compiler.Utf8Compiler.ReadsSeq fl[j]!.asSlice w
+  grow : ∀ i, i < s0.states.size → st.states[i]? = s0.states[i]?
+  size : s0.states.size < st.states.size
+  rev : st.reverse = s0.reverse
+  lm : st.lookMatcher = s0.lookMatcher
+
+theorem Compiler.LoopP.step {fl : List Utf8.Utf8Sequence} {s0 : Builder} {n : Nat}
+    {u u' : Compiler.Utf8Compiler} {st st' : Builder}
+    (hP : Compiler.LoopP fl s0 n u st) (hn : n < fl.length)
+    (hord : ∀ i, i + 1 < fl.length → Utf8.Step fl[i]! fl[i + 1]!)
+    (hshape : ∀ s ∈ fl, Utf8.Shape s)
+    (h : u.add fl[n]!.asSlice st = .ok (u', st')) : Compiler.LoopP fl s0 (n + 1) u' st' := by
+  have hmem : fl[n]! ∈ fl := by rw [getElem!_pos fl n hn]; exact List.getElem_mem hn
+  have hstep : Compiler.Utf8Compiler.StepR (Compiler.prevOf fl n) fl[n]!.asSlice := by
+    cases n with
+    | zero =>
+      left
+      exact ⟨rfl, by have := (Utf8.len_le_four fl[0]!).1; exact this⟩
+    | succ m =>
+      right
+      obtain ⟨k, hk1, hk2, heq, hlt⟩ := hord m (by omega)
+      have e : Compiler.prevOf fl (m + 1) = fl[m]!.asSlice := by simp [Compiler.prevOf]
+      rw [e]
+      exact ⟨k, hk1, hk2, heq, hlt⟩
+  have ht : ∀ (i : Nat) (hi : i < fl[n]!.asSlice.size), fl[n]!.asSlice[i].start ≤ fl[n]!.asSlice[i].end := by
+    intro i hi
+    have := Utf8.shape_le fl[n]! (hshape _ hmem) i hi
+    rwa [getElem!_pos _ i hi] at this
+  obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8⟩ := Compiler.Utf8Compiler.add_spec _ _ hP.inv hP.open_ hstep ht h
+  refine ⟨c1, by rw [c2]; exact hP.target, ?_, fun w => ?_, fun i hi => ?_, ?_, ?_, ?_⟩
+  · simpa [Compiler.prevOf] using c3
+  · rw [c4 w, hP.lang w]
+    constructor
+    · rintro (⟨j, hj, hr⟩ | hr)
+      · exact ⟨j, by omega, hr⟩
+      · exact ⟨n, by omega, hr⟩
+    · rintro ⟨j, hj, hr⟩
+      rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | rfl
+      · exact Or.inl ⟨j, hj, hr⟩
+      · exact Or.inr hr
+  · rw [c5 i (by have := hP.size; omega)]; exact hP.grow i hi
+  · have := hP.size; omega
+  · rw [c7, hP.rev]
+  · rw [c8, hP.lm]
+
+
+/-- The inner loop of `cUnicodeClass`: one `add` per sequence of `ss`, which sit in `fl` after `X`. -/
+theorem Compiler.LoopP.inner {fl : List Utf8.Utf8Sequence} {s0 : Builder}
+    (hord : ∀ i, i + 1 < fl.length → Utf8.Step fl[i]! fl[i + 1]!)
+    (hshape : ∀ s ∈ fl, Utf8.Shape s) :
+    ∀ (ss X Y : List Utf8.Utf8Sequence) (b b' : Compiler.Utf8Compiler) (st st' : Builder),
+      fl = X ++ ss ++ Y → Compiler.LoopP fl s0 X.length b st →
+      forIn ss b (fun seq (__s : Compiler.Utf8Compiler) =>
+        (do let __x ← __s.add seq.asSlice
+            pure (ForInStep.yield __x) : BuilderM (ForInStep Compiler.Utf8Compiler))) st = .ok (b', st') →
+      Compiler.LoopP fl s0 (X ++ ss).length b' st' := by
+  intro ss
+  induction ss with
+  | nil =>
+    intro X Y b b' st st' _ hP h
+    simp only [List.forIn_nil] at h
+    obtain ⟨h1, h2⟩ := Compiler.pure_ok.1 h
+    subst h1; subst h2; simpa using hP
+  | cons x ss ih =>
+    intro X Y b b' st st' hfl hP h
+    rw [List.forIn_cons, Compiler.bind_ok] at h
+    obtain ⟨r, st1, hf, h⟩ := h
+    rw [Compiler.bind_ok] at hf
+    obtain ⟨u1, st2, hadd, hp⟩ := hf
+    obtain ⟨hr, hst⟩ := Compiler.pure_ok.1 hp
+    subst hr; subst hst
+    have hlen : X.length < fl.length := by rw [hfl]; simp
+    have hx : fl[X.length]! = x := by
+      rw [getElem!_pos fl X.length hlen]
+      simp [hfl, List.getElem_append_right]
+    rw [← hx] at hadd
+    have hP' := hP.step hlen hord hshape hadd
+    have := ih (X ++ [x]) Y u1 b' st1 st' (by rw [hfl]; simp) (by simpa using hP') h
+    simpa using this
+
+/-- The outer loop: the sequences of the ranges `pre`, then of `l`, make `fl`. -/
+theorem Compiler.LoopP.outer {fl : List Utf8.Utf8Sequence} {s0 : Builder}
+    (hord : ∀ i, i + 1 < fl.length → Utf8.Step fl[i]! fl[i + 1]!)
+    (hshape : ∀ s ∈ fl, Utf8.Shape s) :
+    ∀ (l pre : List ClassUnicodeRange) (b b' : Compiler.Utf8Compiler) (st st' : Builder),
+      fl = (pre ++ l).flatMap Compiler.seqsOf →
+      Compiler.LoopP fl s0 (pre.flatMap Compiler.seqsOf).length b st →
+      forIn l b (fun (rng : ClassUnicodeRange) (__s : Compiler.Utf8Compiler) =>
+        (do let __s ← forIn (Utf8.Utf8Sequences.new rng.start rng.end).toArrayFast __s
+              (fun seq (__s : Compiler.Utf8Compiler) =>
+                (do let __x ← __s.add seq.asSlice
+                    pure (ForInStep.yield __x) : BuilderM (ForInStep Compiler.Utf8Compiler)))
+            pure (ForInStep.yield __s) : BuilderM (ForInStep Compiler.Utf8Compiler))) st = .ok (b', st') →
+      Compiler.LoopP fl s0 ((pre ++ l).flatMap Compiler.seqsOf).length b' st' := by
+  intro l
+  induction l with
+  | nil =>
+    intro pre b b' st st' _ hP h
+    simp only [List.forIn_nil] at h
+    obtain ⟨h1, h2⟩ := Compiler.pure_ok.1 h
+    subst h1; subst h2; simpa using hP
+  | cons r l ih =>
+    intro pre b b' st st' hfl hP h
+    rw [List.forIn_cons, Compiler.bind_ok] at h
+    obtain ⟨res, st1, hf, h⟩ := h
+    rw [Compiler.bind_ok] at hf
+    obtain ⟨u1, st2, hin, hp⟩ := hf
+    obtain ⟨hr, hst⟩ := Compiler.pure_ok.1 hp
+    subst hr; subst hst
+    rw [Utf8.toArrayFast_eq, ← Array.forIn_toList] at hin
+    have hfl' : fl = pre.flatMap Compiler.seqsOf ++ Compiler.seqsOf r ++ l.flatMap Compiler.seqsOf := by
+      rw [hfl]; simp
+    have hin' := Compiler.LoopP.inner hord hshape (Compiler.seqsOf r) (pre.flatMap Compiler.seqsOf)
+      (l.flatMap Compiler.seqsOf) b u1 st st1 hfl' hP hin
+    have := ih (pre ++ [r]) u1 b' st1 st' (by rw [hfl]; simp) (by simpa using hin') h
+    simpa using this
+
+end P20_13l_loop
+section P20_13l_main
+
+theorem Compiler.classFlat (rs : Array ClassUnicodeRange) :
+    Utf8.classSequences rs = (rs.toList.flatMap Compiler.seqsOf).toArray := by
+  unfold Utf8.classSequences
+  rw [← Array.foldl_toList, Utf8.foldl_append_toList]
+  simp
+  rfl
+
+theorem Compiler.flat_ordered (rs : Array ClassUnicodeRange) (hcls : CanonU rs) :
+    ∀ i, i + 1 < (rs.toList.flatMap Compiler.seqsOf).length →
+      Utf8.Step (rs.toList.flatMap Compiler.seqsOf)[i]! (rs.toList.flatMap Compiler.seqsOf)[i + 1]! := by
+  have hso : SortedU rs := ⟨hcls.1, fun k hk => (char_lt_iff _ _).2 (by have := hcls.2 k hk; omega)⟩
+  have := Utf8.classSequences_ordered rs hso
+  rw [Compiler.classFlat] at this
+  intro i hi
+  have := this i (by simpa using hi)
+  simpa using this
+
+theorem Compiler.flat_shape (rs : Array ClassUnicodeRange) :
+    ∀ s ∈ rs.toList.flatMap Compiler.seqsOf, Utf8.Shape s := by
+  intro s hs
+  rw [List.mem_flatMap] at hs
+  obtain ⟨r, -, hr⟩ := hs
+  exact Utf8.toArray_shape r.start r.end s hr
+
+/-- The bytes a sequence's ranges read are what `Utf8.Accepts` says. -/
+theorem Compiler.readsSeq_accepts (s : Utf8.Utf8Sequence) (w : List UInt8) :
+    Compiler.Utf8Compiler.ReadsSeq s.asSlice w ↔ Utf8.Accepts s ⟨w.toArray⟩ := by
+  unfold Compiler.Utf8Compiler.ReadsSeq Utf8.Accepts
+  have hsz : (ByteArray.mk w.toArray).size = w.length := by simp [ByteArray.size]
+  have hget : ∀ j (hj : j < w.length), (ByteArray.mk w.toArray)[j]! = w[j] := by
+    intro j hj
+    rw [getElem!_pos _ j (by rw [hsz]; exact hj)]; rfl
+  constructor
+  · rintro ⟨hl, hr⟩
+    refine ⟨by rw [hsz]; exact hl.symm, (Utf8.matches_iff _ _).2 ⟨by rw [hsz]; exact Nat.le_of_eq hl.symm, fun j hj => ?_⟩⟩
+    obtain ⟨b, hb, h1, h2⟩ := hr j hj
+    have hj' : j < w.length := by have : s.len = s.asSlice.size := rfl; omega
+    have e : w[j] = b := by simpa [hj'] using hb
+    rw [hget j hj', e, getElem!_pos s.asSlice j hj]
+    exact ⟨h1, h2⟩
+  · rintro ⟨hl, hm⟩
+    obtain ⟨-, hm2⟩ := (Utf8.matches_iff _ _).1 hm
+    refine ⟨by rw [hsz] at hl; exact hl.symm, fun i hi => ?_⟩
+    have hi2 : i < s.len := hi
+    have hi' : i < w.length := by rw [hsz] at hl; omega
+    refine ⟨w[i], by simp [hi'], ?_⟩
+    have := hm2 i hi
+    rw [hget i hi', getElem!_pos s.asSlice i hi] at this
+    exact this
+
+
+/-- What the sequences of the ranges of a class read: the encodings of its scalar values. -/
+theorem Compiler.flat_lang (cls : ClassUnicode) (w : List UInt8) :
+    (∃ j, j < (cls.ranges.toList.flatMap Compiler.seqsOf).length ∧
+        Compiler.Utf8Compiler.ReadsSeq (cls.ranges.toList.flatMap Compiler.seqsOf)[j]!.asSlice w) ↔
+      ∃ c, cls.Has c ∧ w = String.utf8EncodeChar c := by
+  constructor
+  · rintro ⟨j, hj, hr⟩
+    rw [getElem!_pos _ j hj] at hr
+    have hm := List.getElem_mem hj
+    rw [List.mem_flatMap] at hm
+    obtain ⟨r, hr0, hs⟩ := hm
+    have := (Utf8.toArray_accepts_iff r.start r.end ⟨w.toArray⟩).1
+      ⟨_, hs, (Compiler.readsSeq_accepts _ _).1 hr⟩
+    obtain ⟨c, h1, h2, he⟩ := this
+    refine ⟨c, ⟨r, hr0, h1, h2⟩, ?_⟩
+    have := congrArg (fun b : ByteArray => b.data.toList) he
+    simpa [Utf8.enc] using this
+  · rintro ⟨c, ⟨r, hr0, h1, h2⟩, rfl⟩
+    obtain ⟨s, hs, hacc⟩ := (Utf8.toArray_accepts_iff r.start r.end (Utf8.enc c)).2 ⟨c, h1, h2, rfl⟩
+    have hmem : s ∈ cls.ranges.toList.flatMap Compiler.seqsOf := List.mem_flatMap.2 ⟨r, hr0, hs⟩
+    obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.1 hmem
+    refine ⟨j, hj, ?_⟩
+    rw [getElem!_pos _ j hj]
+    exact (Compiler.readsSeq_accepts _ _).2 (by simpa [Utf8.enc] using hacc)
+
+/-- `cUnicodeClass` against the HIR `Hir.class (.unicode cls)`, in a forward builder, for a canonical
+class. After P13.43 and P13.44 (`toArray_accepts_iff`, `classSequences_ordered`) and the loops of `add`
+over the class's ranges and their sequences (`Utf8Sequences.toArrayFast_eq`), the `Utf8Compiler`
+accepts exactly the encodings of the class's scalar values. -/
+theorem Compiler.cUnicodeClass_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (cls : ClassUnicode)
+    (p : Properties) (hcls : CanonU cls.ranges) {s s' : Builder} {r : ThompsonRef}
+    (hrev : s.reverse = false) (h : Compiler.cUnicodeClass cls s = .ok (r, s')) :
+    Builder.CompiledS lm hay hs (Matches lm hay hs ⟨.class (.unicode cls), p⟩) s s' r := by
+  by_cases hasc : cls.isAscii = true
+  · exact Compiler.cUnicodeClass_ascii_hir lm hay hs cls p hcls hasc h
+  have hasc' : cls.isAscii = false := by simpa using hasc
+  unfold Compiler.cUnicodeClass at h
+  simp only [hasc', Bool.false_eq_true, ↓reduceIte] at h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨rv, s1, hrv, h⟩ := h
+  rw [Compiler.isReverse_run] at hrv
+  obtain ⟨hrv1, hrv2⟩ := Prod.mk.inj (Except.ok.inj hrv)
+  subst hrv2
+  have hrv3 : rv = false := by rw [← hrv1]; exact hrev
+  subst hrv3
+  simp only [Bool.false_eq_true, ↓reduceIte] at h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨u, s2, hnew, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨u3, s3, hloop, hfin⟩ := h
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7⟩ := Compiler.Utf8Compiler.new_spec hnew
+  have hP0 : Compiler.LoopP (cls.ranges.toList.flatMap Compiler.seqsOf) s 0 u s2 :=
+    { inv := n1
+      target := n3
+      open_ := by simpa [Compiler.prevOf] using n4
+      lang := fun w => ⟨fun hw => absurd hw (n5 w), fun ⟨j, hj, _⟩ => by omega⟩
+      grow := fun i hi => by rw [n2]; simp [Array.getElem?_push, show i ≠ s.states.size by omega]
+      size := by rw [n2]; simp
+      rev := n6
+      lm := n7 }
+  rw [← Array.forIn_toList] at hloop
+  have hP := Compiler.LoopP.outer (Compiler.flat_ordered cls.ranges hcls) (Compiler.flat_shape cls.ranges)
+    cls.ranges.toList [] u u3 s2 s3 (by simp) (by simpa using hP0) hloop
+  have hfc := Compiler.Utf8Compiler.finish_compiled lm hay hs _ hP.inv hP.open_ hP.target hP.grow hP.size
+    (by rw [hP.rev]) (by rw [hP.lm]) hfin
+  refine hfc.congr (fun a b => ?_)
+  rw [matches_classUnicode_iff]
+  constructor
+  · rintro ⟨w, hw, hb, rfl⟩
+    obtain ⟨c, hc, rfl⟩ := (Compiler.flat_lang cls w).1 ((hP.lang w).1 hw)
+    exact ⟨c, hb, hc, rfl⟩
+  · rintro ⟨c, hb, hc, rfl⟩
+    exact ⟨String.utf8EncodeChar c, (hP.lang _).2 ((Compiler.flat_lang cls _).2 ⟨c, hc, rfl⟩), hb, rfl⟩
+
+end P20_13l_main
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cUnicodeClass_hir' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.cUnicodeClass_hir
+
 end Leangrep.RegexAutomata.Nfa.Thompson

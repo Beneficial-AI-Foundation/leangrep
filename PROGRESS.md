@@ -20041,3 +20041,32 @@ Next: P20.13k.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13l.
+
+## Session 328: 2026-11-28: P20.13l: A1: `cUnicodeClass`
+
+- **Started from** `1d94c007114238949c297a074419d7fb47a192b8` (session 327), branch `semaraugusto/phase20`.
+- **Done.** `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`: the theorem `Compiler.cUnicodeClass_hir`, as printed, with an axiom guard (`[propext, Classical.choice,
+  Quot.sound]`). Nothing earlier changed (`git diff` has only added lines in the module). `verify-printed.py PLAN.md P20.13l` on `Builder.lean` followed by `Compiler.lean`:
+  1 block, 1 piece ok, 0 bad. No lean-regex file named by the task: no citation. `Inv` and `OpenOn` as A-47 left them were enough.
+- **Helper lemmas** (`Compiler.lean`, three sections `P20_13l_ascii`, `P20_13l_loop`, `P20_13l_main`): ASCII branch: `ascii_ranges` (an ASCII canonical class has every range end at most 127),
+  `asciiBytes` (the same ranges as a `ClassBytes`), `toUInt8_toNat`, `encode_ascii` (an ASCII scalar value's encoding is its one byte), `asciiBytes_canon`, `matches_ascii_iff` (the HIR of the
+  class and of `asciiBytes` match the same), `cUnicodeClass_ascii` (the ASCII branch *is* `cByteClass (asciiBytes cls)`: `Array.map_map`), `cUnicodeClass_ascii_hir` (so `cByteClass_hir` and `.congr`).
+  The loop: `seqsOf`, `prevOf`, the invariant `LoopP` (`Inv`, target, `OpenOn` for the last sequence added, `Lang` as the union of `ReadsSeq` of the first `n` sequences of `fl`, growth, direction,
+  look matcher), `LoopP.step` (one `add_spec`; `StepR` from `Utf8.Step` and `len_le_four`, valid ranges from `shape_le`), `LoopP.inner` and `LoopP.outer` (the two `forIn` loops, by induction on
+  the list, with `fl = X ++ ss ++ Y`; no index bookkeeping, so `forIn_list_ok` is not used). The language: `classFlat` (`classSequences rs` is the array of `rs.toList.flatMap seqsOf`),
+  `flat_ordered` (`classSequences_ordered`, with `SortedU` from `CanonU`), `flat_shape` (`toArray_shape`), `readsSeq_accepts` (`ReadsSeq s.asSlice w ↔ Accepts s ⟨w.toArray⟩`), `flat_lang`
+  (`toArray_accepts_iff` for each range).
+- **Proof route.** ASCII class: `cByteClass_hir` on `asciiBytes cls`, `Matches` transferred by `matches_ascii_iff`. Other class, forward: `isReverse_run` and `hrev` take the `else` branch;
+  `new_spec` gives `LoopP fl s 0`; `← Array.forIn_toList`, `LoopP.outer` (which uses `Utf8.toArrayFast_eq` per range) gives `LoopP fl s N`; `finish_compiled` gives the fragment; its
+  relation is the encodings of the class's scalar values (`flat_lang`), which is `matches_classUnicode_iff`.
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 141 passed, 0 failed, 0 skipped` (the check `cUnicodeClass_hir` among them).
+- **Port definitions changed:** none. `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`. `PORT_MAP.md`: a P20.13l clause on the `nfa/thompson/compiler.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 474 jobs both; `lake test` 76 summary lines, 733,014 passed, 0 failed, 25,968 skipped, exit 0 both;
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test`
+  `a8350aeb1b589589def80d8325ff656306da4101611f73a8e31d56cb3671d577`.
+- **Evidence:** `.lake/p20/P20.13l/` (`four.sh`, `A.lean`/`B.lean`/`C.lean` the scratch pieces, `ALL.lean` their assembly, `tail.lean` what was appended).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13m.
