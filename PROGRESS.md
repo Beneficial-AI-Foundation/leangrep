@@ -19776,3 +19776,18 @@ Next: P20.17c2 (the tasks for `next_rep`; P20.17e and P20.17f can follow P20.17c
 - Stubs: none added or removed. Performance notes: none.
 
 Next: the answer to Q-53, then P20.17c9 to P20.17c12 (P20.17c2 stays `[~]` until they are written); P20.17c3 to P20.17c8 can be proved now, in the order c3, c4, c5, c6, c7, c8 (c5 and c6 are independent of each other after c4); P20.17e and P20.17f wait for Q-53; P20.17h (after Q-52); P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.
+
+## Session 316: 2026-11-28: P20.17c3: `epsilonClosure_congr`: the closure's members depend only on the set's members
+
+- **Started from** commit `67d3ebb727007e781df57b3aaeb4a666c83455b7`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `nextTail_eq`): `epsilonClosure_congr` exactly as printed (`verify-printed.py`: ok), with the axiom guard `[propext, Classical.choice, Quot.sound]` (Lean prints it over three lines: the name is long). No `PRIMARY_SPEC` (the count stays 9). No lean-regex file is followed (the proof is P20.17c1's, run twice).
+- **Helpers:** `ecNew` (the part of `ecIn`'s body after the state in hand was added), `ecIn_new`, `ecNew_congr`, `CongRel`, `CongRelO` (the relation of two runs: same stack items, all below the state count; two valid sets with the same members; the same state in hand), `ecIn_congr`, `loop_rel` (the two-run `loop_inv`), `ecInner_congr`, `mem_of_mem_pop'`, `ecOut_congr`.
+- **How it goes.** Both sets are valid with the same members, so `contains_iff` makes the two `contains` answers agree; a state already in is dropped by both; a new one is added by both (`add_wf`: members `++ [id]`), and `ecIn` after the add is `ecNew`, whose eight cases give the same next state and stacks with equal items (`Stack.push_items`, `Stack.extend_items`; the successors are below the count by `nfa.WF`). `ecInner_congr` and `ecOut_congr` carry the first run's progress facts (the set only grows; the stack keeps its items when it does not) so that the measure of `ecOuter_spec` (the states not in the set, then the stack's size) decreases; `loop_rel` is `loop_inv` by well-founded induction on the first run's state, unfolding both loops with `Lean.Loop.forIn_eq_of_monadTail`. A fragility: in the module, `simp only [..., insert_new _ _ h]` in `ecIn_new` already closed the goals that the scratch file left for the `cases`, so that tactic is under `all_goals`.
+- **Port definitions changed:** none.
+- **Run first** (`.lake/p20/P20.17c3/runfirst.txt`, before any proof): `regex-spec: 139 passed, 0 failed, 0 skipped`.
+- **Counts before and after** (`four-counts.txt`; all exits 0): `lake build` 474 jobs; `lake test` 76 summary lines, 733,012 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`four-sha.txt`).
+- **Evidence:** `.lake/p20/P20.17c3/`: `runfirst.txt`, `four-*`, `four.sh`, `body.lean` (what was appended after the header), `Scratch.lean` (the scratch header).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17c4 (the head of `next`: `insertFold_congr`, `closureFold_congr`, `headOf_spec`); then c5 to c8 in the order of PLAN.md; P20.17e and P20.17f wait for Q-53; P20.17h (after Q-52); P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.
