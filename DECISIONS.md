@@ -3109,7 +3109,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-48.
+the answer.` Numbering continues from Q-49.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3136,6 +3136,7 @@ the answer.` Numbering continues from Q-48.
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
 - **Q-47 (PR-32; PLAN.md P20.14).** `compile_spec`'s unanchored conjunct is false for match starts past the haystack's end (PR-32). Take option A (recommended), option B, or another form?
+- **Q-48 (PR-33; PLAN.md P20.13h, P20.13j).** `Utf8Compiler.add_spec` is false for the first sequence as printed (PR-33). Take option A (recommended), option B, or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4201,3 +4202,44 @@ HIRs without look-around (the port's look-around reads the byte at the position 
 **What each changes.** P20.14's printed statement (one conjunct), PLAN.md P20.14's text, and the `regex-spec` check `compile_spec/unanchored`, extended to start positions
 past the end in the corrected form (floor kept). Nothing in the port. Until Q-47 is answered P20.14 waits; P20.13b to P20.13t do not
 (P20.13t's statement implies either option).
+
+### PR-33 `Utf8Compiler.add_spec` (P20.13j) is false for the first sequence (2026-11-28, session 296, status: proposed, Q-48)
+
+**What is false.** PLAN.md P20.13j prints `Compiler.Utf8Compiler.add_spec`, whose hypotheses are `Inv s.states u`, `OpenOn u p`, `StepR p t`,
+`ht` (every range of `t` has `start ≤ end`) and `u.add t s = .ok (u', s')`; its first conjunct is `Inv s'.states u'`. For `p = #[]` the
+conjunct is false.
+
+**Counterexample** (`.lake/p20/P20.13j/Counter.lean`, run in session 296 with `lake env lean`). `u` comes from `Utf8Compiler.new` on
+`Builder.new`; `u0 := { u with uncompiled := #[{ trans := #[{ start := 5, end := 5, next := u.target }], last := none }] }`; `p = #[]`,
+`t = #[⟨0, 0⟩]`.
+- `Inv s.states u0` holds: the one node's transition goes to `target` and is sorted, and `nodes_ok` says nothing more about a node whose `last` is `none`.
+- `OpenOn u0 #[]` holds: `size = max 0 1 = 1`, and the third conjunct only says that node 0's `last` is `none`; it does not say that node 0
+  has no closed transitions. `StepR #[] t` holds by its first disjunct (`0 < t.size`); `ht` holds.
+- `u0.add t` succeeds: `prefixLen = 0` (node 0 has no `last`), `compileFrom 0` runs its loop zero times and `topLastFreeze` on a node without a `last`
+  changes nothing, `addSuffix` sets node 0's `last` to `(0, 0)`. The `#eval` prints `ok; node 0: trans ends = #[5], last = (some (0, 0))`.
+- The conclusion's `Inv` needs, in `nodes_ok`, `∀ t ∈ nd.trans.toList, t.end < l.start` for the new `last` `l = (0, 0)`: `5 < 0` fails.
+
+**Why.** `OpenOn u #[]` is meant to say "the fresh compiler, with nothing open" (its doc comment), but its third conjunct only gives `last = none`,
+not an empty node. For `p` non-empty the statement is true: after `compileFrom k` (`k` the shared prefix) node `k` is its old node with the last
+transition closed to a new state, so its closed transitions are the old ones (each ends before `p[k].start`, by `Inv` and `OpenOn`, and `p[k].start ≤ p[k].end`
+since `p[k]` is node `k`'s `last`) and `p[k] → id` (ends at `p[k].end < t[k].start`, by `StepR`): all end before the new `last` `t[k]`.
+
+**The port is not at fault.** `u0` is not a state the compiler reaches: `Utf8Compiler.new` starts node 0 with no transitions, and a node that
+has lost its `last` through `compileFrom` is never the root of an `OpenOn u #[]` state. The intermediate specification (`OpenOn`) is too weak.
+`regex-spec`'s check `Utf8Compiler.add_spec` runs only states the compiler reaches, which is why it did not see this.
+
+**Options.**
+- **A (recommended).** Strengthen `OpenOn`'s third conjunct (P20.13h's printed definition) to
+  `p.size = 0 → u.uncompiled[0]?.bind (·.last) = none ∧ ∀ nd, u.uncompiled[0]? = some nd → nd.trans = #[]`.
+  `add_spec` stays as printed. Of the proved theorems only `new_spec` produces an `OpenOn` (`OpenOn u #[]`, line `Compiler.lean` P20.13h): its proof
+  needs a small edit (the node is `{}`, whose `trans` is `#[]`); `compile_ok` does not mention `OpenOn` and `compileFrom_spec` takes `hopen` but does not use it
+  (a signature that stays). `finish_compiled` (P20.13k) and `cUnicodeClass` (P20.13l) have not been proved: they use `OpenOn` as stated.
+- **B.** Add the hypothesis `(hfirst : p.size = 0 → ∀ nd, u.uncompiled[0]? = some nd → nd.trans = #[])` to `add_spec` (P20.13j's printed statement).
+  P20.13h is unchanged; P20.13l's loop invariant must then carry and discharge it (true of the fresh compiler, and `p.size = 0` only at its first step).
+
+**What each changes.** *A*: PLAN.md P20.13h's printed `OpenOn` block (one conjunct), the `new_spec` proof in `Compiler.lean` (a Lean edit of an earlier task's
+module, so the repo's procedure for a printed definition: the coordinator's go-ahead), `Tests/RegexSpec.lean`'s decidable form `u8OpenB` (its third
+disjunct gains the empty-`trans` condition; all checks hold on the states they run, since `new` starts node 0 empty), and the `regex-spec` check
+counts stay. *B*: PLAN.md P20.13j's printed statement (one hypothesis) and P20.13l's text (the invariant); no Lean file of an earlier task changes;
+the decidable form of the check `Utf8Compiler.add_spec` gains the premise (it holds on every reached state). Nothing in the port. Until Q-48 is
+answered P20.13j waits (P20.13k and P20.13l depend on it); P20.13m and the tasks that do not use the UTF-8 compiler do not.

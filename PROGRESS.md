@@ -19310,3 +19310,48 @@ Next: P20.13i.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13j.
+
+## Session 296: 2026-11-28: P20.13j stopped: `add_spec` is false as printed (PR-33)
+
+- **Started from** `bd4c1d3ca573209ff7c9e9424d4e0cfe4796b7bc` (session 295), branch `semaraugusto/phase20`.
+- **Outcome.** P20.13j is not done and its marker stays `[ ]`. No Lean file, test or script changed; no proof committed. The statement of
+  `Compiler.Utf8Compiler.add_spec` is false for the first sequence (`p = #[]`): Phase 13 rule 2, so the proposal PR-33 and the open question Q-48
+  are in DECISIONS.md, and PLAN.md P20.13j says it waits for the answer.
+- **Counterexample** (`.lake/p20/P20.13j/Counter.lean`; `lake env lean` on it prints `"ok; node 0: trans ends = #[5], last = (some (0, 0))"`).
+  `u` from `Utf8Compiler.new` on `Builder.new`; `u0 := { u with uncompiled := #[{ trans := #[{ start := 5, end := 5, next := u.target }], last := none }] }`;
+  `p = #[]`; `t = #[⟨0, 0⟩]`. `Inv s.states u0`, `OpenOn u0 #[]`, `StepR #[] t` and `ht` hold; `u0.add t` returns `.ok` with node 0 having the closed
+  transition ending at 5 and `last = (0, 0)`. The first conjunct of the conclusion, `Inv s'.states u'`, fails at `nodes_ok`:
+  `∀ t ∈ nd.trans.toList, t.end < l.start` is `5 < 0`.
+- **Why.** `OpenOn`'s third conjunct (`p.size = 0 → uncompiled[0].last = none`) does not say node 0 has no closed transitions. For `p` non-empty
+  the statement is true: node `k` after `compileFrom k` is its old node with the last transition closed (`setLastTransition id`); its closed
+  transitions are the old ones (end `< p[k].start`, by `Inv.nodes_ok` and `OpenOn`; `p[k].start ≤ p[k].end` by `nodes_ok` on the old node, whose
+  `last` is `p[k]`) plus `p[k] → id` (end `p[k].end < t[k].start`, by `StepR`), all `< t[k].start`.
+- **Routing notes for the next worker** (after the user's answer; option A adds `trans = #[]` to `OpenOn`'s third conjunct, option B adds a hypothesis
+  `hfirst`; either way the case `p = #[]` then uses it for the sortedness conjunct).
+  1. `prefixLen = k`: `OpenOn u p` gives `uncompiled.size = p.size` and node `i`'s `last = p[i]`; `Array.zip` / `takeWhile`: for `i < k` the ranges
+     are equal (`p[j]! = t[j]!`) so the test is true, at `k` the starts differ (`p[k].start ≤ p[k].end < t[k].start`, the first by `Inv.nodes_ok`),
+     so the `takeWhile` stops: `prefixLen = k`. For `p = #[]`: the node has no `last`, so `prefixLen = 0`.
+  2. `compileFrom_spec` (P20.13i) does not say that node `k` of the result is `(old node k).setLastTransition id` for a state `id` that is `Ok`; the
+     sortedness conjunct needs it (the new closed transitions of node `k` are the old ones and `⟨p[k].start, p[k].end, id⟩`). Add a helper that repeats
+     `compileFrom_spec`'s unfolding, with `compileFrom_loop` (its `∀ i < k + 1, r.1.uncompiled[i]? = self.uncompiled[i]?` gives node `k` before
+     `topLastFreeze`, and `r.2` is `Ok`): a conclusion `∃ nd id, u.uncompiled[k]? = some nd ∧ Ok s'.states u.target id ∧ u'.uncompiled[k]? = some (nd.setLastTransition id)`.
+     `Utf8Node.setLast_trans_some` and `setLast_none` (P20.13i) then give the trans.
+  3. `addSuffix`: its `for r in ranges.drop 1` is over a `Subarray`; check in a scratch file what `forIn` on a `Subarray` unfolds to in this toolchain,
+     and prove a lemma (by a `foldl` form or induction) that the result's `uncompiled` is: nodes `i < k` unchanged, node `k` the old one with `last := t[k]`,
+     nodes `i` with `k < i < t.size` equal to `⟨#[], some ⟨t[i].start, t[i].end⟩⟩`, size `t.size`; `target` and `compiled` unchanged.
+  4. `Lang`: with `SeqFrom t i w := w.length + i = t.size ∧ ∀ j, i + j < t.size → ∃ b, w[j]? = some b ∧ t[i+j].start ≤ b ∧ b ≤ t[i+j].end` (a helper;
+     `SeqFrom t 0 ↔ ReadsSeq t`), two downward inductions on `NodeReads`: for `k < i < t.size` the nodes of the new branch read exactly `SeqFrom t i`
+     (induction on `t.size - i`: `closed` is impossible, the trans are empty; `lastNext`, `lastTarget`); for `i ≤ k`, `NodeReads uc' i w ↔ NodeReads uc1 i w ∨ SeqFrom t i w`
+     (induction on `k - i`; the nodes `i < k` of `uc1` have `last = t[i]`, node `k` of `uc1` has `last = none`, so only `closed` reads from it).
+  5. `Inv` of the result: `target_lt` to `above_sparse` and `cache`, `sparse_ok` from the `Inv` after `compileFrom` (same `target`, `compiled`, states);
+     `nodes_ok` from the same `Inv` for nodes `i ≤ k`, and for the new nodes empty trans and `ht`. `OpenOn u' t`: size `t.size ≥ 1`, `last`s by 3.
+     The ordering `classSequences_ordered` (P13.44) is P20.13l's concern, not this task's (`StepR` is a hypothesis here).
+  Scratch files left in `.lake/p20/P20.13j/`: `Counter.lean` only (the evidence).
+- **Counts.** No Lean, test or script file changed: the four commands' counts of session 295 stand (`lake build` 471 jobs; `lake test` 76 summary lines,
+  732,935 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`). `scripts/lint.sh` was
+  run after the edits: `.lake/p20/P20.13j/lint.txt`. Binary unchanged (no build run).
+- **Port definitions changed:** none. `PORT_MAP.md`: none (no theorem proved).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13j waits for Q-48 (PR-33). By PLAN.md's rule the next unblocked task not depending on P20.13j is P20.13m (P20.13k and P20.13l depend on P20.13j).

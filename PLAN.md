@@ -23113,6 +23113,7 @@ index 3f1d6d2..879b19b 100644
 ### P20.13j `[ ]` A1: `Utf8Compiler.add`
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13i.
+- Waits for the user's answer to Q-48 (PR-33): `add_spec` as printed is false for the first sequence (`p = #[]`).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
   ```lean
   /-- What `Compiler.Utf8Compiler.add` needs of `t` added after `p` (the array form of `Utf8.Step`, P13.43): they
