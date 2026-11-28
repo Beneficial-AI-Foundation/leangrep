@@ -3109,7 +3109,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-52.
+the answer.` Numbering continues from Q-53.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3140,6 +3140,7 @@ the answer.` Numbering continues from Q-52.
 - **Q-49 (PR-34; PLAN.md P20.13m).** `LiteralTrie.add_spec` is false as printed because `LiteralTrie.WF` does not say the trie is a tree (PR-34). Take option A (recommended), or another form?
 - **Q-50 (PR-35; PLAN.md P20.13p, P20.13q, P20.13t).** `Builder.build_shape` is false for a builder with more than `StateID.LIMIT` states (PR-35). Take option A (recommended: a size hypothesis, discharged by P20.13t), or another form?
 - **Q-51 (PR-36; PLAN.md P20.16).** `PikeVM.search_spec` as printed is not provable: `NFA.WF` has no bound on the state count (the sparse sets panic above `StateID.LIMIT`), and conjuncts 2 and 3 take any prefilter, whose `find` may return a start before the span's (`searchLoop` then never ends) (PR-36). Take option A (recommended: `hsz` and `hmono` in the statement), option B (the bound in `NFA.WF`, with `hmono`), or another form?
+- **Q-52 (PR-37; PLAN.md P20.18, P20.19).** `DFA.trySearchFwd_spec` as printed is false: its `Inv` must survive an anchored search, and a cache an anchored search primed makes an unanchored search return a wrong end (PR-37). Take option A (recommended: `Inv` is kept by unanchored searches only; P20.19's `CacheOf` gets `input.anchored = .no` on four constructors), option B (a port change: `fwdAfter` jumps only when `mat.isNone`), option C (a hypothesis on `cfg`), or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4355,3 +4356,42 @@ the port builds (found in session 299, while planning P20.15's tasks; session 27
 `LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean` and the statements that build it. P20.15's intermediate statements (P20.15a to …) carry `hsz` and `hmono` explicitly where they are needed; they
 serve option A directly, and under B `hsz` comes from `NFA.WF`. The `regex-spec` checks are unchanged (the corpus never comes near the limit, and the port's prefilters never go back). Nothing in the port.
 Until Q-51 is answered P20.16 waits; P20.15's tasks may go on.
+
+### PR-37 `DFA.trySearchFwd_spec` (P20.18) is false as printed: a cache primed by an anchored search (2026-11-28, session 309, status: proposed, Q-52)
+
+**What is false.** PLAN.md P20.18 prints `DFA.trySearchFwd_spec` (`PRIMARY_SPEC` A6): `∃ Inv : Cache → Prop, Inv (Cache.new dfa) ∧ ∀ input c, Inv c → Inv ((dfa.trySearchFwd input).run c).2 ∧ (input.Valid → input.anchored = .no → … HalfSpec …)`.
+The first conjunct (the preservation of `Inv`) has no hypothesis on the input, so it covers anchored searches. Found in session 309, while planning P20.17's tasks (`regex-spec` only runs unanchored searches; the checked evidence is `.lake/p20/P20.17/Adv18.lean`, run with `lake env lean`, no port change).
+
+**Counterexample** (every hypothesis of the statement holds; the coordinator re-ran it).
+- Pattern `(?:b*c)+`, haystack `cbbXXc`. Matches start only at 0 (end 1) and at 5 (end 6): the leftmost match is `[0,1)`.
+- `cfg = { pre := some (some P), specializeStartStates := some true }` with `P := { pre := .byteSet (256 bytes, nonzero only for 'c'), isFast := true, maxNeedleLen := 1 }` (a pure Lean prefilter; `Choice.new` builds such sets). `P` meets `PrefilterSkips`:
+  `find` from `pos` gives the first `c` at or after `pos` (0, then 5), none from 6, and `Starts = {0, 5}`, so no start lies in `[pos, sp.start)` and none after a `none`.
+- `dfa := (Hybrid.Builder.new.configure cfg).buildMany #["(?:b*c)+"]`. `c1` is the cache one anchored search (`anchored := .yes`, the whole haystack) leaves from `dfa.createCache`.
+- **Results.** The unanchored search (`input.anchored = .no`, valid, `earliest = false`) on `dfa.createCache` returns `some` with offset 1 (correct). On `c1` it returns offset 6. `HalfSpec` wants the end of a match that starts at 0; none ends at 6.
+- Why `Inv` cannot save it: `Inv` is chosen by the prover. It holds for `Cache.new dfa`, and the first conjunct makes it hold for `c1` (the anchored search is an input). The second conjunct then fails on `c1`.
+
+**Mechanism** (the traced states, `trace` in `Adv18.lean`). The anchored search caches its start state (state id 24) tagged `start` (`specializeStartStates`). In the unanchored search the states are 48 (start), 56, 40 (a match state), then,
+after `cbb` (k = 3), the state with the bytes of the anchored start state: the threads left are the closure of the anchored start (the prefix thread was dropped at the match, so the list has no unanchored-start state). `addBuilderState` finds those bytes in `statesToId`
+and returns the tagged id 24. `fwdAfter` sees `isStart` with `mat = some 1` recorded, runs the prefilter from k = 3 (`find` gives 5), and jumps there (`span.start > at`), dropping the live threads; the search ends with the match at 6.
+In a cache that only unanchored searches used, the unanchored start states hold the prefix thread, which a match drops, so a state after a match never has the bytes of an unanchored start state; the jump after a match cannot happen.
+
+**Meta level.** `Meta.Regex.builder.configure { utf8Empty := false }` on the same pattern (strategy `core`): `searchHalfWith` on the cache an anchored `searchHalfWith` left returns offset 1, as on a fresh cache. Not reproduced there (the meta regex's forward lazy DFA either has no prefilter or never jumps for this pattern).
+rg's own flow never builds an anchored input (`Leangrep/GrepRegex`, `Searcher`, `Matcher`), and after a lazy DFA match the capture search is anchored on the PikeVM (`Core.searchSlots`), so the port's use by rg is not known to be affected. Rust's `find_fwd_imp` has the same shape (the jump on a start-tagged state, `return Ok(mat)` on none),
+and Rust's cache is shared by anchored and unanchored searches too: as far as reading it shows, its behaviour is the same.
+
+**Options.**
+- **A (recommended). Statement only.** Preservation of `Inv` is claimed for unanchored searches: `∀ input c, Inv c → input.anchored = .no → Inv ((dfa.trySearchFwd input).run c).2 ∧ (input.Valid → (the rest as printed, without its own `input.anchored = .no →`))`.
+  The proof then has no anchored search to survive (`Inv` need not hold after one).
+  - **P20.19's printed text changes too.** `Regex.CacheOf` has four constructors that allow any input: `searchHalf`, `isMatch`, `search` and `searchSlots`. Each reaches the forward lazy DFA with the input as given
+    (`Core.searchHalf`, `Core.isMatch` and `Hybrid.Regex.trySearch` call `trySearchFwd input`, `Core.searchSlots` calls `Core.search`). So each of the four needs the hypothesis `(hno : input.anchored = .no)`, the lines
+    `| searchHalf (input : Input) (c : Cache) (h : Regex.CacheOf re c)`, `| isMatch …`, `| search …` and `| searchSlots …` of the printed block. The two theorems already assume `input.anchored = .no` for their own input.
+    The caches rg's matcher makes are within this `CacheOf` (it never builds an anchored input). A cache an anchored search touched is outside the theorems; it is not known to be wrong for the meta regex, only not proved.
+  - Changes: PLAN.md P20.18's statement (one hypothesis moved) and P20.19's `CacheOf` (four constructors). Checks: `regex-spec` already runs unanchored searches only. The port is unchanged.
+- **B. Port change.** In `Search.fwdAfter` take the prefilter's jump only when `mat.isNone` (a start-tagged state after a match goes on with `at + 1`, as the no-prefilter branch does). Sound: a start state reached with `mat = none` is the unanchored start state, since the
+  prefix thread is only dropped by a match, and after a match no jump is wanted. The statement stays as printed (an anchored search has `pre = none`, so it keeps `Inv` as well).
+  - It is a deliberate difference from Rust (`find_fwd_imp` has the same shape and no such guard) and a third timed port change (Phase 20 rule 4 lists two): a patch, the gate script (`.lake/p19/gate.sh`), the four commands, the paired timing, and the proofs of the loop (task (g)) carry the guard.
+  - Changes: `Leangrep/RegexAutomata/Hybrid/Search.lean`, PLAN.md Phase 20 rule 4, P20.17's loop task, P20.18 (waits for the patch). P20.19 unchanged.
+- **C. A hypothesis on `cfg`.** Add `cfg.getSpecializeStartStates = false ∨ cfg.getPrefilter = none`: no start state is tagged, so `fwdAfter` never takes the jump. The statement becomes true, but it excludes the configuration the meta regex builds
+  (setting a prefilter turns `specializeStartStates` on), so P20.19 could not use it for a `Core` with a prefilter. Not recommended.
+
+Until Q-52 is answered P20.18 waits. P20.17's tasks that do not depend on it (the encoding, `epsilonClosure` and `next`, the look-around flags, the byte classes, the start states) go on; the cache and loop tasks are written only where their statements do not depend on the answer.

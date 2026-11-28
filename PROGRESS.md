@@ -19594,3 +19594,18 @@ Next: P20.16, once Q-51 is answered (PR-36); block A1 (P20.13j to P20.14) waits 
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17 items 2 and 3 (a fresh worker writes P20.17a, …); P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.
+
+## Session 309: 2026-11-28: P20.17, part 2 (in progress): P20.18's `trySearchFwd_spec` is false as printed (PR-37)
+
+- **Started from** `efcc53814d39b66bd031d8061eab32a308a7fce5` (session 308), branch `semaraugusto/phase20`. Evidence: `.lake/p20/P20.17/` (`Adv18.lean`, `runfirst-part2.txt`, `sha-before-part2.txt`, `ask-part2.txt`). Run first: `regex-spec: 86 passed, 0 failed, 0 skipped`.
+- **Found while checking P20.18's printed statement** (the brief of this part asks to check it against the port before writing the tasks): `DFA.trySearchFwd_spec` is false. Its `Inv` must be preserved by `trySearchFwd` on every input, anchored ones included, and a cache primed by one anchored search makes an unanchored search return a wrong end.
+  - **Input** (every hypothesis holds): pattern `(?:b*c)+`, haystack `cbbXXc` (matches start at 0, end 1, and at 5, end 6: the leftmost is `[0,1)`); `cfg = { pre := some (some P), specializeStartStates := some true }` with `P` the pure byte-set prefilter `{ pre := .byteSet (nonzero only for 'c'), isFast := true, maxNeedleLen := 1 }`. `P` meets `PrefilterSkips`: `find` from `pos` is the first `c` at or after `pos` (0, then 5; none from 6) and `Starts = {0, 5}`.
+  - **Priming:** one anchored search (`anchored := .yes`, the whole haystack) from `dfa.createCache`, giving `c1`.
+  - **Results** (`#eval`, `Adv18.lean`): the unanchored search (valid, `earliest = false`) on `dfa.createCache` gives offset 1; on `c1` offset 6 (the same with the priming span `⟨0, 3⟩`).
+  - **Traced states** (`trace`): the anchored start state is id 24, tagged start. In the unanchored search on `c1` the states are 48 (start), 56, 40 (a match state), then after `cbb` (k = 3) id 24 again: the threads left are the closure of the anchored start (the prefix thread was dropped at the match), so the bytes equal the anchored start state's and `statesToId` returns the tagged id.
+  - **Mechanism:** `fwdAfter` sees `isStart` with `mat = some 1` recorded, runs the prefilter from k = 3 (`find` gives 5), jumps there and drops the live threads; the search ends with the match at 6. In a cache only unanchored searches used this cannot happen (the unanchored start states hold the prefix thread, which a match drops).
+  - **Meta level:** `Meta.Regex.builder.configure { utf8Empty := false }` on the same pattern (strategy `core`): `searchHalfWith` on the cache an anchored `searchHalfWith` left returns offset 1, as on a fresh cache; not reproduced. Nothing in `Leangrep/GrepRegex`, `Searcher` or `Matcher` builds an anchored input, so rg's flow does not run an anchored search on the forward lazy DFA.
+- **Recorded:** DECISIONS.md PR-37 (options A recommended: `Inv` kept by unanchored searches only, with P20.19's `CacheOf` getting `input.anchored = .no` on its four constructors; B: a port change, `fwdAfter` jumps only when `mat.isNone`; C: a hypothesis on `cfg`) and Q-52; PLAN.md P20.18 waits for Q-52 (statement unchanged). No port change, no proof change. Stubs: none added or removed. Performance notes: none.
+- Part 2 goes on with the tasks that do not depend on the answer (the commit of this entry is the first of the session; a second commit follows with the tasks).
+
+Next: P20.17 part 2: the tasks P20.17a and after (those independent of Q-52); P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.

@@ -24051,6 +24051,7 @@ index 3f1d6d2..274a274 100644
 ### P20.18 `[ ]` A6, the closing task: `DFA.trySearchFwd_spec`
 
 - Depends on: P20.17 and the tasks it writes.
+- Waits for the user's answer to Q-52 (PR-37): the statement as printed is false for a cache primed by an anchored search.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (the module of P13.32's
   `scanFwdFast_eq`):
   ```lean
