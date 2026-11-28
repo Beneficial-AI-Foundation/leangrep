@@ -19856,3 +19856,19 @@ Next: P20.17c7 (`nextTail_state`), then P20.17c8; P20.17e and P20.17f wait for Q
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17c8; P20.17e and P20.17f wait for Q-53; P20.17h (after Q-52); P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.
+
+## Session 321: 2026-11-28: P20.17c8: A6: the thread blocks of the new state, and its look-around facts: `nextTail_blocks`, `next_look` (split from P20.17c)
+
+- **Started from** commit `e33db2cdeb2d67721e048856d7dde8ee7885d9f3`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `nextTail_state`, in a new section): `nextTail_blocks` and `next_look` exactly as printed (`verify-printed.py`: ok, 2 pieces), each with the axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC` (the count stays 9). No lean-regex file is followed (no citation).
+- **Helper:** `tailBuilder_lookHave` (`(tailBuilder nfa (.u8 b) StateBuilderEmpty.new).lookHave = behindLook nfa b`: the three `if`s of `tailBuilder` through `MInv_setLookHave` and `MInv_cast`, as the leaf of `nextTail_flags`).
+- **How it goes.** `nextTail_blocks`: `nextLoop_spec` with `b0 := tailBuilder …` (`Wf` from `tailBuilder_zinv`), its `Blocks` conclusion rewritten with `tailBuilder_lookHave`; then `rw [nextTail_eq]`, generalize the loop's tuple, and `tailFinish_cases` shows the final `set2` is the loop's. `next_look`: `look_step` with the flags of `next_flags`, one `exact`.
+- **Run first** (`.lake/p20/P20.17c8/runfirst.txt`, before any proof): `regex-spec: 139 passed, 0 failed, 0 skipped`.
+- **Port definitions changed:** none.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 474 jobs; `lake test` 76 summary lines, 733,012 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged. `grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` = 9.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a clause on the `util/determinize/` row naming `nextTail_blocks` and `next_look`; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c8/`: `runfirst.txt`, `four-*`, `four.sh`, `Scratch.lean` (the working proof).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17e and P20.17f wait for Q-53 (PR-38); P20.17h waits for Q-52; P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.

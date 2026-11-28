@@ -24541,7 +24541,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17c2/` (session 315): `Stmts-c2.lean` and `Stmts-c2.out` (the statements of P20.17a to P20.17c8 typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them), `AdvC2.lean` and `AdvC2.out` (the adversarial inputs, run with `lake env lean`), `Defs.lean` and `append.lean` (the new definitions before and as appended to the module), `tests-new.lean` (the checks as added to `Tests/RegexSpec.lean`), `counts4.txt` and `floors.txt` (the counts the floors come from), `runfirst.txt`, `Weird.lean`/`Enum.lean` (PR-38).
 - Done when: `nextTail_state` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
 
-### P20.17c8 `[ ]` A6: the thread blocks of the new state, and its look-around facts: `nextTail_blocks`, `next_look` (split from P20.17c)
+### P20.17c8 `[x]` A6: the thread blocks of the new state, and its look-around facts: `nextTail_blocks`, `next_look` (split from P20.17c)
 
 - Split from P20.17c in session 315 (P20.17c2). Depends on: P20.17c6 (`nextLoop_spec`, `nextTail_eq`), P20.17c7, P20.17b1 and P20.17b2 (`look_step`, `next_flags`). Does not mention `Rep`.
 - **What it says.** `nextTail_blocks`: for a byte `b` and a forward NFA, the closure's look-arounds in the step loop are `behindLook nfa b` (the facts of `next_flags`), so the final `set2` is the blocks of `nextLoop_spec` under them. `next_look`: `LookOk` at `k + 1` for the state `next` makes (`Rep.look`): `look_step` with the flags `next_flags` gives.

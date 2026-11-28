@@ -4034,4 +4034,65 @@ theorem nextTail_state (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (s1
 #guard_msgs in
 #print axioms nextTail_state
 
+/-! ## P20.17c8: the blocks of the state `next` makes and its look-around facts (session 321): `nextTail_blocks`, `next_look` -/
+
+
+/-- The look-behind facts `nextTail`'s builder starts with are `behindLook` (the NFA is forward). -/
+theorem tailBuilder_lookHave (nfa : NFA) (b : UInt8) (hrev : nfa.isReverse = false) :
+    (tailBuilder nfa (.u8 b) StateBuilderEmpty.new).lookHave = behindLook nfa b := by
+  have : MInv (tailBuilder nfa (.u8 b) StateBuilderEmpty.new) (behindLook nfa b) := by
+    simp only [tailBuilder]
+    split <;> split <;> split
+    all_goals
+      apply MInv_cast
+      case h =>
+        try dsimp only
+        first
+          | exact MInv_setLookHave _ _ _ (MInv_setLookHave _ _ _ (MInv_setLookHave _ _ _ MInv_init))
+          | exact MInv_setLookHave _ _ _ (MInv_setLookHave _ _ _ MInv_init)
+          | exact MInv_setLookHave _ _ _ MInv_init
+          | exact MInv_init
+      case e =>
+        rename_i h1 h2 h3
+        simp only [behindLook, Alphabet.Unit.isByte, Alphabet.Unit.asU8, Alphabet.Unit.isWordByte, hrev, Option.some_beq_some, Option.any_some, Bool.false_and, Bool.not_false, Bool.true_and, Bool.false_or] at h1 h2 h3 ⊢
+        simp only [h1, h2, h3, Bool.false_eq_true, ↓reduceIte]
+  exact this.2.2.1
+
+theorem nextTail_blocks (nfa : NFA) (kind : MatchKind) (b : UInt8) (s1 s2 : SparseSet) (stack : Stack)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hkind : kind = .leftmostFirst)
+    (hrev : nfa.reverse = false) (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size)
+    (hstack : stack.items = #[]) :
+    Blocks nfa (behindLook nfa b)
+      (((SparseSet.members s1).takeWhile (fun q => !nfa.isMatchState q)).flatMap (stepTargets nfa (.u8 b)))
+      (SparseSet.members s2)
+      (SparseSet.members (nextTail nfa kind (.u8 b) StateBuilderEmpty.new s1 s2 stack).2.1.set2) := by
+  obtain ⟨lh, hz⟩ := tailBuilder_zinv nfa (.u8 b)
+  obtain ⟨_, _, _, hbl⟩ := nextLoop_spec nfa kind (.u8 b) s1 s2 (tailBuilder nfa (.u8 b) StateBuilderEmpty.new) stack hwf hsz
+    hkind hz.1.1 hs1 hs2 hstack
+  rw [tailBuilder_lookHave nfa b hrev] at hbl
+  rw [nextTail_eq]
+  generalize nextLoop nfa kind (.u8 b) s1 (tailBuilder nfa (.u8 b) StateBuilderEmpty.new) stack s2 = L at hbl ⊢
+  obtain ⟨B, stk, S2⟩ := L
+  dsimp only at hbl ⊢
+  obtain ⟨B', he, _⟩ := tailFinish_cases nfa (.u8 b) s1 B stk S2
+  rw [he]
+  exact hbl
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_blocks' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms nextTail_blocks
+
+theorem next_look (nfa : NFA) (kind : MatchKind) (input : Input) (k : Nat) (S : State) (sparses : SparseSets)
+    (stack : Stack) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false) (hhs : input.haystackStart ≤ k)
+    (hk : k < input.haystack.size)
+    (hq : nfa.lookSetAny.containsWordUnicode = true →
+      input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80)) :
+    LookOk nfa input (k + 1)
+      (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).1.toState := by
+  exact look_step nfa input k _ hsum hrev hhs hk hq (next_flags nfa kind input.haystack k S sparses stack hrev hk)
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_look' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms next_look
+
 end Leangrep.RegexAutomata.Util.Determinize
