@@ -19658,3 +19658,47 @@ Next: P20.17h (after Q-52); P20.17a, P20.17b, P20.17e and P20.17f can be taken m
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17b (`next_flags`, `look_step`; P20.17c needs a and b); P20.17e and P20.17f can follow P20.17c; P20.17h (after Q-52); P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.
+
+## Session 312: 2026-11-28: P20.17b, part 1 (P20.17b1: `look_step`); P20.17b split
+
+- **Started from** commit `3addefa7a8e513d8fde44c463322bb265571b465`. P20.17b is split (Phase 13 rule 7, coordinator's text) into P20.17b1 (`look_step`, `[x]`) and P20.17b2 (`next_flags`, `[ ]`); P20.17b is `[~]` until both are done.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after P20.17a): `look_step` as printed (guard `[propext, Classical.choice, Quot.sound]`; the proof does not use `hsum`: the gate facts come from `l ∈ lookSetAny`); `foldl_anStep_flags` (the `anStep` fold keeps byte 0 and `lookHave`; `lookNeed` gains the looks of the look states in the list; only `9 ≤ size`, no `Closed`).
+- **Helpers:** `contains_insert_dec`, `contains_ite_id`, `contains_ite_ls`, `contains_empty`, `before_k1`, `after_k1`, `after_end`, `byte0_setLookNeed`, `size_setLookNeed`.
+- **Port definitions changed:** none.
+- **Run first** (`.lake/p20/P20.17b/runfirst.txt`, before any proof): `regex-spec: 130 passed, 0 failed, 0 skipped`.
+- **Counts before and after** (`four-counts.txt`): `lake build` 474 jobs; `lake test` 76 summary lines, 733,003 passed, 0 failed, 25,968 skipped, exit 0 (`regex-spec: 130 passed`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exits 0. Unchanged. `grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` = 9.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **Evidence:** `.lake/p20/P20.17b/`: `S4.lean` (`look_step` as an `example`), `F1.lean` (the fold lemmas), `append.lean` (what was appended to the module), `Determinize.orig.lean` (the module before), `D1.lean`, `D2.lean`..`D4.lean`, `N1.lean`, `N2.lean`, `M1.lean` (the `next` experiments below), `route-next_flags.md`, `four-*`.
+- **How `look_step` goes.** Unfold `lookAfter`, push `LookSet.contains` through the `if`s (`contains_ite_id`: the `if`s have type `Id LookSet`) and the `insert`s (`contains_insert_dec`), unfold `LookMatcher.matches`, derive the gate facts (`containsAnchorLine`, `containsAnchorCrlf`, `containsWordUnicode`, `containsWord` hold when the look `l` is in `lookSetAny`) as implications and `generalize` the four bits, then `cases l` and one `simp`; the Unicode looks use `hq` through `before_k1`/`after_k1` (the characters are the bytes); the end of input (`k + 1 = size`) uses `after_end`. What is left after `simp` is closed by `cases` on `isWordByte` of the two bytes, `or_comm`, or by cases on the two byte equalities.
+- **Route for P20.17b2 (`next_flags`), for a worker with no other memory** (findings 1 to 4 of `route-next_flags.md`):
+
+DONE (compiled as scratch, `lake env lean`; files S4.lean = look_step as an `example` with its helpers, F1.lean = anStep-fold flag lemmas):
+- look_step: helper lemmas contains_insert_dec, contains_ite_id, contains_ite_ls, contains_empty, before_k1, after_k1, after_end;
+  proof: unfold lookAfter, push `contains` through the inserts, `cases l`, one big `simp` with the gate facts, generalize bytes, `cases` on the word bits.
+  (hsum is not used by the proof: `hl` gives the gates.)
+- foldl_anStep_flags (no `Closed`, only `9 <= size`): byte 0, lookHave and lookNeed of the `anStep` fold. F1.lean.
+
+NOT DONE: next_flags.
+Findings:
+1. `next`'s do-block has nested join points (`__do_jp`, `letFun`): the head chain is 8 deep, the tail 5; `rfl`/`isDefEq` against any
+   restructured copy blows up (even `next = nextCopy`, an exact copy of the text, times out at 200k heartbeats; copies of the same text in one
+   file compare instantly). `simp only [Id.run, pure, bind]` hits maxSteps.
+2. What works: `simp only [next, Id.run_bind, Id.run_pure]` (2.4 s) gives a pure `if` tree (958 lines, ~50 leaves `addNfaStates ...`) whose
+   conditions are closed, so `split` works; loops remain as `forIn ...` terms (Id binds inside leaves). `simp (config := {maxSteps := 5000000}) only
+   [next, Id.run, pure, bind]` also works (22 s) and removes the Id binds.
+3. next_flags as printed has no `sparses.Wf`, no `nfa.states.size <= LIMIT`: addNfaStates_spec (hset, hsz) and StateBuilderMatches.intoNfa_closed
+   (b.bytes.size < 2^32) cannot be used; the flags need only: 9 <= size, byte 0, lookHave, lookNeed of the builder, which the fold lemma
+   (foldl_anStep_flags), `byte0_foldl_add` etc. give; `lookNeed` non-empty gives a look state in `set2.iter.toList`, hence `set2.isEmpty = false`
+   (`iter = dense.extract 0 len`).
+4. Route I would take for P20.17b2: (A) `nextTail` = a copy of the tail of `next` (3 look-behind ifs, the loop over `set1.iter` with `break`, the
+   `if !set2.isEmpty` flag ifs, `addNfaStates`), taking rev, lookm, set1 set2 stack; (B) a loop invariant lemma for its `forIn` (builder: 9<=size,
+   Wf (existing addMatchPatternId_wf), lookHave/lookNeed unchanged, byte0 &&& 12 = 0); (C) `tail_ok`: the flags of `(nextTail ..).run.1` for ANY
+   set1 set2 stack, by `simp only [nextTail, Id.run_bind, Id.run_pure]` + `split` of the three look-behind ifs (8 builders: `lookHave_setLookHave`,
+   `behindLook` unfolded under the split hypotheses) + `addNfaStates_flags` (to write: from `addNfaStates_eq`, `foldl_anStep_flags`, and
+   `lookNeed_setLookHave`); (D) `next_flags`: `simp only [next, Id.run_bind, Id.run_pure]`, then `repeat (first | exact tail_ok .. | split)`,
+   the unifier matching each head leaf with `nextTail nfa kind u E nfa.isReverse nfa.lookMatcher ?s1 ?s2 ?stk`. Not tried: (D) (the matching of a
+   jp-expanded leaf against `nextTail`), and mvcgen (`Id.of_wp_run_eq`; ran > 6 min / 5 GB on `next` without invariants and was killed).
+
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17b2 (`next_flags`; P20.17c needs a and b); P20.17e and P20.17f can follow P20.17c; P20.17h (after Q-52); P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.
