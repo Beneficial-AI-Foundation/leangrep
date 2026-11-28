@@ -549,11 +549,597 @@ def matcherTests : TestM Unit := do
   report "findCandidateLineWindow_spec" candidate 22000
   report "shortestMatchAt_spec" shortest 36100
 
+/-! ### P20.13b to P20.13r: the compiler's fragments, the UTF-8 compiler, the literal trie, `Builder.build`
+
+The decidable form of each statement of those tasks (PLAN.md): a fragment is run from a fresh builder,
+a `fail` sink is patched after its `end`, and a breadth-first search over the builder's states
+(`breach`, the mirror of `Builder.Step`) finds the positions at which the sink is reached (the paths
+that first arrive at the exit): they are the ends `matchEndsB` gives. -/
+
+section builderChecks
+open Nfa.Thompson
+
+def sameSet (a b : List Nat) : Bool := a.all (b.contains ·) && b.all (a.contains ·)
+
+/-- Every `(state, position)` a path over a builder's states reaches from `(sid, s)` (`Builder.Step`,
+breadth first). -/
+def breach (lm : LookMatcher) (sts : Array Builder.State) (hay : ByteArray) (hs : Nat) (sid : StateID)
+    (s : Nat) : Array (StateID × Nat) := Id.run do
+  let mut seen : Std.HashSet (Nat × Nat) := {}
+  let mut out : Array (StateID × Nat) := #[]
+  let mut work : Array (StateID × Nat) := #[(sid, s)]
+  let mut fuel := (sts.size + 1) * (hay.size + 2) + 10
+  while h : work.size > 0 do
+    let (q, i) := work[work.size - 1]
+    work := work.pop
+    if seen.contains (q.asUsize, i) then continue
+    if fuel == 0 then break
+    fuel := fuel - 1
+    seen := seen.insert (q.asUsize, i)
+    out := out.push (q, i)
+    let byteOk (t : Transition) : Bool := match hay.data[i]? with
+      | some b => t.start ≤ b && b ≤ t.end
+      | none => false
+    match sts[q.asUsize]? with
+    | some (Builder.State.empty n) => work := work.push (n, i)
+    | some (Builder.State.byteRange t) => if byteOk t then work := work.push (t.next, i + 1)
+    | some (Builder.State.sparse ts) => for t in ts do if byteOk t then work := work.push (t.next, i + 1)
+    | some (Builder.State.look l n) => if lm.matches l hay i hs then work := work.push (n, i)
+    | some (Builder.State.captureStart _ _ n) => work := work.push (n, i)
+    | some (Builder.State.captureEnd _ _ n) => work := work.push (n, i)
+    | some (Builder.State.union alts) => for a in alts do work := work.push (a, i)
+    | some (Builder.State.unionReverse alts) => for a in alts do work := work.push (a, i)
+    | _ => pure ()
+  return out
+
+/-- Run a builder action from `s`. -/
+def runB {α : Type} (m : BuilderM α) (s : Builder) : Option (α × Builder) :=
+  match m s with
+  | .ok p => some p
+  | .error _ => none
+
+/-- `Builder.SparseSorted` in decidable form. -/
+def sparseSortedB (sts : Array Builder.State) : Bool :=
+  sts.all fun st => match st with
+    | Builder.State.sparse ts => (ts.toList.all fun t => t.start ≤ t.end) &&
+        (List.range ts.size).all fun i => (List.range ts.size).all fun j => !(i < j) || ts[i]!.end < ts[j]!.start
+    | _ => true
+
+/-- A fragment run forward from a fresh builder with a pattern started: its states, its start and end,
+and a `fail` sink its `end` is patched to. -/
+def fragRun (m : BuilderM ThompsonRef) : Option (Array Builder.State × ThompsonRef × StateID) :=
+  match runB (do
+      let _ ← Builder.startPattern
+      let r ← m
+      let sink ← Builder.addFail
+      Builder.patch r.end sink
+      pure (r, sink) : BuilderM (ThompsonRef × StateID)) Builder.new with
+  | some ((r, sink), b) => some (b.states, r, sink)
+  | none => none
+
+/-- The positions at which the sink is first reached from the fragment's start at `s`. -/
+def fragEnds (lm : LookMatcher) (hay : ByteArray) (hs s : Nat)
+    (f : Array Builder.State × ThompsonRef × StateID) : List Nat :=
+  ((breach lm f.1 hay hs f.2.1.start s).filter (·.1.asUsize == f.2.2.asUsize)).map (·.2) |>.toList.eraseDups
+
+/-- The fragment `m` against `want hs s` at the window starts `0` and `hay.size / 2` and every position,
+one past the end of the haystack included if `pastEnd` (the look-around of the port reads the byte at the
+position, so it is run only at positions up to `hay.size`), and that its sparse states are sorted
+(`CompiledS`). -/
+def fragTally (t : Tally) (lm : LookMatcher) (hay : ByteArray) (m : BuilderM ThompsonRef)
+    (want : Nat → Nat → List Nat) (what : String) (pastEnd : Bool := false) : Tally := Id.run do
+  let some f := fragRun m | return t.add false s!"{what}: the fragment failed"
+  let mut t := t.add (sparseSortedB f.1) s!"{what}: a sparse state is not sorted"
+  for hs in (if hay.size / 2 == 0 then [0] else [0, hay.size / 2]) do
+    for s in [hs:hay.size + (if pastEnd then 2 else 1)] do
+      t := t.add (sameSet (fragEnds lm hay hs s f) (want hs s)) s!"{what} hs={hs} s={s}"
+  return t
+
+def fragNames : Array String := #["cFail_compiled", "cByteClass_hir", "cLiteral_hir", "cAltIter_hir",
+  "cCap_hir", "cZeroOrOne_hir", "cExactly_hir", "cBounded_hir", "cAtLeast_zero_hir", "cAtLeast_succ_hir",
+  "cRepetition_hir", "unanchoredPrefix_compiled", "cUnicodeClass_hir", "LiteralTrie.compile_hir",
+  "cAltSlice_hir", "c_hir"]
+
+/-- The floors of `fragNames`, 95% of the counts (PLAN.md P20.13b to P20.13o, "Run first"). -/
+def fragFloors : Array Nat := #[55900, 18200, 57700, 43900, 138000, 14100, 4390, 22800, 11100, 14000, 48000, 64600, 63700, 1210, 43900, 390000]
+
+/-- Run the compiler functions of every kind that applies to the node `h` against `h`. -/
+def fragNode (ts : Array Tally) (lm : LookMatcher) (hay : ByteArray) (comp : Compiler) (h : Hir)
+    (what : String) : Array Tally := Id.run do
+  let mut ts := ts
+  let want : Hir → Nat → Nat → List Nat := fun x hs s => Hir.matchEndsB lm hay hs x s
+  let add (ts : Array Tally) (i : Nat) (m : BuilderM ThompsonRef) (x : Hir) : Array Tally :=
+    ts.modify i fun t => fragTally t lm hay m (want x) s!"{fragNames[i]!} {what}" x.properties.lookSet.isEmpty
+  if h.wfB then ts := add ts 15 (comp.c h) h
+  match h.kind with
+  | .literal lit => ts := add ts 2 (Compiler.cLiteral lit.bytes) h
+  | .class (.bytes cls) => ts := add ts 1 (Compiler.cByteClass cls) h
+  | .class (.unicode cls) => ts := add ts 12 (Compiler.cUnicodeClass cls) h
+  | .capture ⟨i, n, sub⟩ =>
+    for w in [WhichCaptures.none, .implicit, .all] do
+      let c2 := comp.configure { whichCaptures := some w }
+      ts := add ts 4 (c2.cCap i n sub) h
+  | .alternation subs =>
+    ts := add ts 3 (Compiler.cAltIter (subs.map comp.c)) h
+    ts := add ts 14 (comp.cAltSlice subs) h
+    let lits := subs.filterMap fun e => match e.kind with | .literal l => some l.bytes | _ => none
+    if lits.size ≥ 2 && lits.size == subs.size then
+      let t0 : Except BuildError LiteralTrie := lits.foldlM (fun t l => t.add l) LiteralTrie.forward
+      if let .ok trie := t0 then ts := add ts 13 trie.compile h
+  | .repetition rep =>
+    let mx := rep.max
+    if rep.min == 0 && mx == some 1 then ts := add ts 5 (comp.cZeroOrOne rep.sub rep.greedy) h
+    if let some m := mx then
+      if rep.min == m then ts := add ts 6 (comp.cExactly rep.sub rep.min) h
+      if rep.min ≤ m then ts := add ts 7 (comp.cBounded rep.sub rep.greedy rep.min m) h
+      if rep.min ≤ m then ts := add ts 10 (comp.cRepetition rep) h
+    else
+      ts := add ts 10 (comp.cRepetition rep) h
+      if rep.min == 0 then ts := add ts 8 (comp.cAtLeast rep.sub rep.greedy 0) h
+      else ts := add ts 9 (comp.cAtLeast rep.sub rep.greedy rep.min) h
+  | _ => pure ()
+  return ts
+
+/-! The UTF-8 compiler (P20.13h to P20.13l) -/
+
+/-- `Compiler.Utf8Compiler.Inv` in decidable form. -/
+def u8InvB (sts : Array Builder.State) (u : Compiler.Utf8Compiler) : Bool :=
+  let tg := u.target.asUsize
+  let nextOk (t : Transition) (bound : Nat) : Bool :=
+    t.next.asUsize == tg || (tg < t.next.asUsize && t.next.asUsize < bound)
+  let sorted (ts : Array Transition) : Bool :=
+    (ts.toList.all fun t => t.start ≤ t.end) &&
+      (List.range ts.size).all fun i => (List.range ts.size).all fun j => !(i < j) || ts[i]!.end < ts[j]!.start
+  tg < sts.size && (match sts[tg]? with | some (Builder.State.empty _) => true | _ => false) &&
+  0 < u.uncompiled.size &&
+  (List.range sts.size).all (fun id => !(tg < id) || (match sts[id]? with
+    | some (Builder.State.sparse _) => true | _ => false)) &&
+  u.compiled.map.all (fun e => match e with
+    | some (key, id) => tg < id.asUsize && sts[id.asUsize]? == some (Builder.State.sparse key)
+    | none => true) &&
+  (List.range sts.size).all (fun id => if tg < id then
+      match sts[id]? with
+      | some (Builder.State.sparse ts) => sorted ts && ts.all (nextOk · id)
+      | _ => true
+    else true) &&
+  u.uncompiled.all fun nd => sorted nd.trans && nd.trans.all (nextOk · sts.size) &&
+    (match nd.last with
+      | some l => l.start ≤ l.end && nd.trans.all (·.end < l.start)
+      | none => true)
+
+/-- `Utf8Compiler.OpenOn` in decidable form. -/
+def u8OpenB (u : Compiler.Utf8Compiler) (p : Array Utf8.Utf8Range) : Bool :=
+  u.uncompiled.size == Nat.max p.size 1 &&
+    (List.range p.size).all (fun i => ((u.uncompiled[i]?.bind (·.last)).map
+      fun l => l.start == p[i]!.start && l.end == p[i]!.end) == some true) &&
+    (p.size != 0 || (u.uncompiled[0]?.bind (·.last)).isNone)
+
+/-- `Utf8Compiler.StepR` in decidable form. -/
+def u8StepB (p t : Array Utf8.Utf8Range) : Bool :=
+  (p.size == 0 && 0 < t.size) || (List.range (Nat.min p.size t.size)).any fun k =>
+    (List.range k).all (fun j => p[j]!.start == t[j]!.start && p[j]!.end == t[j]!.end) &&
+      p[k]!.end < t[k]!.start
+
+/-- `Utf8Compiler.Reads` in decidable form. -/
+def u8ReadsB (sts : Array Builder.State) (tgt : StateID) (id : StateID) : List UInt8 → Bool
+  | [] => id.asUsize == tgt.asUsize
+  | b :: rest => match sts[id.asUsize]? with
+    | some (Builder.State.sparse ts) =>
+      ts.any fun t => t.start ≤ b && b ≤ t.end && u8ReadsB sts tgt t.next rest
+    | _ => false
+
+/-- `Utf8Compiler.NodeReads` in decidable form. -/
+def u8NodeB (sts : Array Builder.State) (tgt : StateID) (uc : Array Compiler.Utf8Node) (i : Nat) :
+    List UInt8 → Bool
+  | [] => false
+  | b :: rest => match uc[i]? with
+    | none => false
+    | some nd =>
+      nd.trans.any (fun t => t.start ≤ b && b ≤ t.end && u8ReadsB sts tgt t.next rest) ||
+        (match nd.last with
+         | some l => l.start ≤ b && b ≤ l.end &&
+             (if i + 1 < uc.size then u8NodeB sts tgt uc (i + 1) rest else rest.isEmpty)
+         | none => false)
+
+def u8LangB (sts : Array Builder.State) (u : Compiler.Utf8Compiler) (w : List UInt8) : Bool :=
+  u8NodeB sts u.target u.uncompiled 0 w
+
+def u8ReadsSeqB (t : Array Utf8.Utf8Range) (w : List UInt8) : Bool :=
+  w.length == t.size && (List.range t.size).all fun i =>
+    match w[i]? with | some b => t[i]!.start ≤ b && b ≤ t[i]!.end | none => false
+
+/-- Probe byte strings for a Unicode class: the encodings of the scalar values at and next to each
+range's ends, and damaged copies (cut, extended, last byte changed). -/
+def u8Probes (cls : Hir.ClassUnicode) : List (List UInt8) := Id.run do
+  let mut out : List (List UInt8) := [[], [0x80], [0xFF]]
+  for r in cls.ranges do
+    for v in [r.start.toNat, r.end.toNat, (r.start.toNat + r.end.toNat) / 2, r.start.toNat - 1, r.end.toNat + 1] do
+      if h : v.isValidChar then
+        let w := String.utf8EncodeChar (Char.ofNatAux v h)
+        out := w :: w.dropLast :: (w ++ [0x80]) :: (w.dropLast ++ [w.getLast!  ^^^ 1]) :: out
+  return out
+
+/-- The checks of the UTF-8 compiler on one class: `new`, `compile`, `compileFrom`, `add` one sequence at a
+time (each on the probes), `finish`. -/
+def u8Class (ts : Array Tally) (cls : Hir.ClassUnicode) (what : String) : Array Tally := Id.run do
+  -- 0 new_spec, 1 compile_ok, 2 compileFrom_spec, 3 add_spec, 4 finish_compiled
+  let mut ts := ts
+  let probes := u8Probes cls
+  let seqs : Array Utf8.Utf8Sequence := cls.ranges.foldl (init := #[]) fun acc r =>
+    acc ++ (Utf8.Utf8Sequences.new r.start r.end).toArrayFast
+  let s0 : Builder := Builder.new
+  let some (u0, s1) := runB Compiler.Utf8Compiler.new s0 | return ts.modify 0 (·.add false what)
+  ts := ts.modify 0 fun t => t.add (u8InvB s1.states u0 && s1.states == s0.states.push (Builder.State.empty .ZERO) &&
+    u0.target.asUsize == s0.states.size && u8OpenB u0 #[] && probes.all (!u8LangB s1.states u0 ·)) what
+  let mut u := u0
+  let mut s := s1
+  let mut p : Array Utf8.Utf8Range := #[]
+  for seq in seqs do
+    let t := seq.asSlice
+    let stepOk := u8StepB p t
+    -- compile_ok: the deepest node's transitions, twice (the second is a cache hit)
+    let node := ((u.uncompiled.back!.setLastTransition u.target).trans)
+    if let some ((id, u2), s2) := runB (u.compile node) s then
+      let hit := runB (u2.compile node) s2
+      ts := ts.modify 1 fun t => t.add (u8InvB s2.states u2 && u2.uncompiled.map (·.trans) == u.uncompiled.map (·.trans) && u2.uncompiled.map (fun nd => nd.last.map fun l => (l.start, l.end)) == u.uncompiled.map (fun nd => nd.last.map fun l => (l.start, l.end)) && u2.target.asUsize == u.target.asUsize &&
+        u.target.asUsize < id.asUsize && s2.states[id.asUsize]? == some (Builder.State.sparse node) &&
+        (List.range s.states.size).all (fun i => s2.states[i]? == s.states[i]?) &&
+        (match hit with | some ((id3, _), s3) => id3.asUsize == id.asUsize && s3.states.size == s2.states.size | none => false)) what
+    else ts := ts.modify 1 (·.add false what)
+    -- compileFrom_spec at the prefix `add` uses
+    let prefixLen := ((t.zip u.uncompiled).takeWhile fun (range, node) =>
+      node.last.any fun l => l.start == range.start && l.end == range.end).size
+    if let some (u2, s2) := runB (u.compileFrom prefixLen) s then
+      ts := ts.modify 2 fun t => t.add (u8InvB s2.states u2 && u2.target.asUsize == u.target.asUsize &&
+        u2.uncompiled.size == prefixLen + 1 &&
+        (List.range prefixLen).all (fun i => (u2.uncompiled[i]?.map (·.trans)) == (u.uncompiled[i]?.map (·.trans)) &&
+          (u2.uncompiled[i]?.bind (·.last)).map (fun l => (l.start, l.end)) == (u.uncompiled[i]?.bind (·.last)).map (fun l => (l.start, l.end))) &&
+        (u2.uncompiled[prefixLen]?.bind (·.last)).isNone &&
+        probes.all (fun w => u8LangB s2.states u2 w == u8LangB s.states u w) &&
+        (List.range s.states.size).all (fun i => s2.states[i]? == s.states[i]?)) what
+    else ts := ts.modify 2 (·.add false what)
+    -- add_spec
+    match runB (u.add t) s with
+    | some (u2, s2) =>
+      ts := ts.modify 3 fun tl => tl.add (stepOk && u8InvB s2.states u2 && u2.target.asUsize == u.target.asUsize &&
+        u8OpenB u2 t &&
+        probes.all (fun w => u8LangB s2.states u2 w == (u8LangB s.states u w || u8ReadsSeqB t w)) &&
+        (List.range s.states.size).all (fun i => s2.states[i]? == s.states[i]?)) what
+      u := u2; s := s2; p := t
+    | none => ts := ts.modify 3 (·.add false what); break
+  -- finish_compiled: the root's state reads what the compiler accepted
+  match runB u.finish s with
+  | some (r, s2) =>
+    ts := ts.modify 4 fun t => t.add (r.end.asUsize == u.target.asUsize && sparseSortedB s2.states &&
+      probes.all (fun w => u8ReadsB s2.states u.target r.start w == u8LangB s.states u w)) what
+  | none => ts := ts.modify 4 (·.add false what)
+  return ts
+
+def u8Names : Array String := #["Utf8Compiler.new_spec", "Utf8Compiler.compile_ok",
+  "Utf8Compiler.compileFrom_spec", "Utf8Compiler.add_spec", "Utf8Compiler.finish_compiled"]
+def u8Floors : Array Nat := #[63, 630, 630, 630, 63]
+
+/-! The literal trie (P20.13m) -/
+
+/-- `LiteralTrie.Accepts` in decidable form. -/
+def trieAcceptsB (t : LiteralTrie) (v : Nat) : List UInt8 → Bool
+  | [] => match t.states[v]? with | some st => !st.chunks.isEmpty | none => false
+  | b :: rest => match t.states[v]? with
+    | some st => st.transitions.any fun tr => tr.byte == b && trieAcceptsB t tr.next.asUsize rest
+    | none => false
+
+/-- `LiteralTrie.WF` in decidable form. -/
+def trieWfB (t : LiteralTrie) : Bool :=
+  0 < t.states.size && (List.range t.states.size).all fun v =>
+    let st := t.states[v]!
+    st.transitions.all (fun tr => v < tr.next.asUsize && tr.next.asUsize < t.states.size) &&
+    (List.range st.chunks.size).all (fun j =>
+      let c := st.chunks[j]!
+      c.1 ≤ c.2 && c.2 ≤ st.transitions.size && c.1 == (if j == 0 then 0 else st.chunks[j - 1]!.2)) &&
+    st.activeChunkStart ≤ st.transitions.size &&
+    st.allChunks.all (fun c => (List.range c.2).all fun i => (List.range c.2).all fun j =>
+      !(c.1 ≤ i && i < j) || st.transitions[i]!.byte < st.transitions[j]!.byte) &&
+    (v == 0 || !st.transitions.isEmpty || !st.chunks.isEmpty)
+
+/-- `LiteralTrie.add_spec` on the literals, added in order: the probes are each literal, its prefixes and
+one byte more. -/
+def trieAdds (t : Tally) (lits : Array ByteArray) (what : String) : Tally := Id.run do
+  let mut t := t
+  let mut trie := LiteralTrie.forward
+  t := t.add (trieWfB trie && !trie.rev && !trieAcceptsB trie 0 [] && !trieAcceptsB trie 0 [97]) what
+  let probes : List (List UInt8) := lits.toList.flatMap fun l =>
+    let w := l.data.toList
+    (List.range (w.length + 1)).map (fun k => w.take k) ++ [w ++ [97], w ++ [0x80]]
+  for l in lits do
+    match trie.add l with
+    | .ok t' =>
+      t := t.add (trieWfB t' && !t'.rev &&
+        probes.all fun w => trieAcceptsB t' 0 w == (trieAcceptsB trie 0 w || w == l.data.toList)) what
+      trie := t'
+    | .error _ => t := t.add false what
+  return t
+
+/-! `Builder.build` and `compile` (P20.13o to P20.13r) -/
+
+/-- `Compiler.compilePattern` and `Compiler.compileStarts` as the tasks print them. -/
+def compilePatternT (self : Compiler) (e : Hir) : BuilderM ThompsonRef := do
+  let _ ← Builder.startPattern
+  let one ← self.cCap 0 none e
+  let matchStateId ← Builder.addMatch
+  Builder.patch one.end matchStateId
+  let _ ← Builder.finishPattern one.start
+  return { start := one.start, «end» := matchStateId }
+
+def compileStartsT (self : Compiler) (exprs : Array Hir) : BuilderM (StateID × StateID) := do
+  Builder.setSizeLimit self.config.getNfaSizeLimit
+  let reverse := self.config.getReverse
+  let allAnchored := exprs.all fun e =>
+    if reverse then e.properties.lookSetSuffix.contains .end
+    else e.properties.lookSetPrefix.contains .start
+  let anchored := !self.config.getUnanchoredPrefix || allAnchored
+  let unanchoredPrefix ← if anchored then Compiler.cEmpty
+    else self.cAtLeast (Hir.dot .anyByte) false 0
+  let compiled ← Compiler.cAltIter (exprs.map (compilePatternT self))
+  Builder.patch unanchoredPrefix.end compiled.start
+  return (compiled.start, unanchoredPrefix.start)
+
+/-- The builder `compile` starts from. -/
+def compileInit (self : Compiler) : Builder :=
+  Builder.new.clear.setUtf8 self.config.getUtf8 |>.setReverse self.config.getReverse
+    |>.setLookMatcher self.config.getLookMatcher
+
+/-- `Builder.State.Corr` in decidable form (the capture slot is not compared). -/
+def corrB (rm : Array StateID) (st : Builder.State) (st' : State) : Bool :=
+  let r (x : StateID) : StateID := rm[x.asUsize]!
+  match st with
+  | Builder.State.empty _ => false
+  | Builder.State.byteRange tr => st' == .byteRange { tr with next := r tr.next }
+  | Builder.State.sparse ts =>
+      if ts.size == 0 then st' == .fail
+      else if ts.size == 1 then st' == .byteRange { ts[0]! with next := r ts[0]!.next }
+      else st' == .sparse ⟨ts.map fun t => { t with next := r t.next }⟩
+  | Builder.State.look l n => st' == .look l (r n)
+  | Builder.State.captureStart pid g n => match st' with | .capture n' pid' g' _ => n' == r n && pid' == pid && g' == g | _ => false
+  | Builder.State.captureEnd pid g n => match st' with | .capture n' pid' g' _ => n' == r n && pid' == pid && g' == g | _ => false
+  | Builder.State.union alts =>
+      if alts.size == 0 then st' == .fail
+      else if alts.size == 2 then st' == .binaryUnion (r alts[0]!) (r alts[1]!)
+      else if 3 ≤ alts.size then st' == .union (alts.map r) else false
+  | Builder.State.unionReverse alts =>
+      if alts.size == 0 then st' == .fail
+      else if alts.size == 2 then st' == .binaryUnion (r alts[1]!) (r alts[0]!)
+      else if 3 ≤ alts.size then st' == .union (alts.reverse.map r) else false
+  | Builder.State.fail => st' == .fail
+  | Builder.State.match pid => st' == .match pid
+
+/-- The renumbering `build_shape` describes, computed independently of `build`: kept states in order,
+and a `goto` state takes the number of the first state its chain of `goto`s reaches. -/
+def rmModel (sts : Array Builder.State) : Array StateID := Id.run do
+  let mut idx : Array Nat := #[]
+  let mut n := 0
+  for st in sts do
+    idx := idx.push n
+    if st.goto.isNone then n := n + 1
+  let mut rm : Array StateID := #[]
+  for sid in [0:sts.size] do
+    let mut z := sid
+    let mut fuel := sts.size + 1
+    while fuel > 0 do
+      match sts[z]!.goto with
+      | some nx => z := nx.asUsize; fuel := fuel - 1
+      | none => break
+    rm := rm.push (StateID.must idx[z]!)
+  return rm
+
+/-- `Builder.Closed` in decidable form. -/
+def closedB (sts : Array Builder.State) : Bool :=
+  sts.all fun st =>
+    let succs : List StateID := match st with
+      | Builder.State.empty n => [n] | Builder.State.byteRange t => [t.next]
+      | Builder.State.sparse ts => ts.toList.map (·.next) | Builder.State.look _ n => [n]
+      | Builder.State.captureStart _ _ n => [n] | Builder.State.captureEnd _ _ n => [n]
+      | Builder.State.union a => a.toList | Builder.State.unionReverse a => a.toList
+      | _ => []
+    succs.all (·.asUsize < sts.size)
+
+/-- The match positions of pattern `pid` among builder reach results. -/
+def bMatches (sts : Array Builder.State) (r : Array (StateID × Nat)) (pid : Nat) : List Nat :=
+  (r.filter fun (q, _) => sts[q.asUsize]? == some (Builder.State.match (PatternID.newUnchecked pid))).map (·.2) |>.toList.eraseDups
+
+def buildNames : Array String := #["compile_eq", "compileStarts_spec/closed", "compileStarts_spec/anchored",
+  "compileStarts_spec/unanchored", "compileStarts_spec/patterns", "compileStarts_spec/starts",
+  "Builder.build_shape", "Builder.build_spec/wf", "Builder.build_spec/anchored",
+  "Builder.build_spec/unanchored", "Builder.build_spec/patterns", "Compiler.compilePattern_accepting",
+  "Compiler.cAltIter_accepting"]
+def buildFloors : Array Nat := #[4730, 4730, 64500, 64500, 64500, 54000, 4730, 4730, 64500, 64500, 64500, 70200, 69300]
+
+/-- `Builder.GotoEnds` in decidable form. -/
+def gotoEndsB (sts : Array Builder.State) : Bool :=
+  (List.range sts.size).all fun x => Id.run do
+    let mut z := x
+    for _ in [0:sts.size + 1] do
+      match (sts[z]?).bind Builder.State.goto with
+      | some n => z := n.asUsize
+      | none => return true
+    return false
+
+/-- Is `z` reached from `a` by `goto` steps? -/
+def gotoReach (sts : Array Builder.State) (a z : StateID) : Bool := Id.run do
+  let mut x := a
+  for _ in [0:sts.size + 1] do
+    if x.asUsize == z.asUsize then return true
+    match (sts[x.asUsize]?).bind Builder.State.goto with
+    | some nx => x := nx
+    | none => return false
+  return false
+
+/-- The checks of `compile` on one set of HIRs: `compile_eq`, `compileStarts_spec`, `build_shape`,
+`build_spec`. -/
+def buildChecks (ts : Array Tally) (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hirs : Array Hir)
+    (what : String) : Array Tally := Id.run do
+  let mut ts := ts
+  let init := compileInit comp
+  let top := if hirs.all (·.properties.lookSet.isEmpty) then hay.size + 2 else hay.size + 1
+  let some ((a, u), b) := runB (compileStartsT comp hirs) init | return ts
+  let some nfa := (b.build a u).toOption | return ts
+  -- compile_eq
+  match comp.compile hirs with
+  | .ok n2 => ts := ts.modify 0 fun t => t.add (n2.states == nfa.states && n2.startAnchored.asUsize == nfa.startAnchored.asUsize &&
+      n2.startUnanchored.asUsize == nfa.startUnanchored.asUsize && n2.startPatterns == nfa.startPatterns) what
+  | .error _ => ts := ts.modify 0 (·.add false what)
+  -- compileStarts_spec, the structural conjuncts
+  ts := ts.modify 1 fun t => t.add (closedB b.states && gotoEndsB b.states && sparseSortedB b.states && a.asUsize < b.states.size &&
+    u.asUsize < b.states.size && b.startPatterns.size == hirs.size && b.patternId.isNone &&
+    b.startPatterns.all (·.asUsize < b.states.size)) what
+  -- build_shape
+  let rm := rmModel b.states
+  ts := ts.modify 6 fun t => t.add (rm.size == b.states.size && nfa.startAnchored.asUsize == rm[a.asUsize]!.asUsize &&
+    nfa.startUnanchored.asUsize == rm[u.asUsize]!.asUsize &&
+    nfa.startPatterns.map (·.asUsize) == b.startPatterns.map (fun x => rm[x.asUsize]!.asUsize) &&
+    nfa.utf8 == b.utf8 && nfa.reverse == b.reverse &&
+    nfa.states.size == (b.states.toList.filter fun st => st.goto.isNone).length &&
+    (List.range b.states.size).all fun sid =>
+      let st := b.states[sid]!
+      match st.goto with
+      | some n => rm[sid]!.asUsize == rm[n.asUsize]!.asUsize
+      | none => match nfa.states[rm[sid]!.asUsize]? with
+        | some st' => corrB rm st st'
+        | none => false) what
+  -- build_spec: well-formed, and the paths
+  ts := ts.modify 7 fun t => t.add (nfaWfB nfa) what
+  for hs in (if hay.size / 2 == 0 then [0] else [0, hay.size / 2]) do
+    for s in [hs:top] do
+      let w := s!"{what} hs={hs} s={s}"
+      let ra := breach lm b.states hay hs a s
+      let ru := breach lm b.states hay hs u s
+      let na := reach nfa hay hs nfa.startAnchored s
+      let nu := reach nfa hay hs nfa.startUnanchored s
+      let matchesOf (r : Array (StateID × Nat)) (pid : Nat) : List Nat :=
+        (r.filter fun (q, _) => nfa.state q == .match (PatternID.newUnchecked pid)).map (·.2) |>.toList.eraseDups
+      for pid in [0:hirs.size] do
+        let want := (Hir.matchEndsB lm hay hs hirs[pid]! s).eraseDups
+        let cands := if s ≤ hay.size then List.range' s (hay.size + 1 - s) else [s]
+        let wantU := (cands.flatMap fun st => Hir.matchEndsB lm hay hs hirs[pid]! st).eraseDups
+        ts := ts.modify 2 fun t => t.add (sameSet (bMatches b.states ra pid) want) w
+        ts := ts.modify 3 fun t => t.add (sameSet (bMatches b.states ru pid) wantU) w
+        ts := ts.modify 8 fun t => t.add (sameSet (matchesOf na pid) (bMatches b.states ra pid)) w
+        ts := ts.modify 9 fun t => t.add (sameSet (matchesOf nu pid) (bMatches b.states ru pid)) w
+        let rk := breach lm b.states hay hs b.startPatterns[pid]! s
+        ts := ts.modify 4 fun t => t.add (sameSet (bMatches b.states rk pid) want &&
+          (List.range hirs.size).all fun q => q == pid || (bMatches b.states rk q).isEmpty) w
+        match nfa.startPattern (PatternID.newUnchecked pid) with
+        | some sid => ts := ts.modify 10 fun t => t.add (sameSet (matchesOf (reach nfa hay hs sid s) pid) (bMatches b.states rk pid)) w
+        | none => ts := ts.modify 10 (·.add false w)
+      -- the starts: anchored (`u` is an `empty` to `a`, every match starts at `hs`) or a two-way union `a` never reaches
+      let anch := (b.states[u.asUsize]? == some (Builder.State.empty a)) &&
+        (List.range hirs.size).all fun pid => s == hs || (bMatches b.states ra pid).isEmpty
+      let unanch := (match b.states[u.asUsize]? with | some (Builder.State.unionReverse alts) => alts.size == 2 | _ => false) &&
+        !(gotoReach b.states a u)
+      ts := ts.modify 5 fun t => t.add (anch || unanch) w
+  -- compilePattern_accepting: the patterns one after the other from the cleared builder
+  let closedIn (sts : Array Builder.State) (lo hi : Nat) : Bool :=
+    (List.range (hi - lo)).all fun k =>
+      let succs : List StateID := match sts[lo + k]! with
+        | Builder.State.empty n => [n] | Builder.State.byteRange t => [t.next]
+        | Builder.State.sparse ts => ts.toList.map (·.next) | Builder.State.look _ n => [n]
+        | Builder.State.captureStart _ _ n => [n] | Builder.State.captureEnd _ _ n => [n]
+        | Builder.State.union a => a.toList | Builder.State.unionReverse a => a.toList
+        | _ => []
+      succs.all fun n => (lo ≤ n.asUsize && n.asUsize < hi) || n.asUsize == 0
+  let mut cur := init
+  for k in [0:hirs.size] do
+    let some (r, b2) := runB (compilePatternT comp hirs[k]!) cur | ts := ts.modify 11 (·.add false what); break
+    let lo := cur.states.size
+    let hi := b2.states.size
+    let hdr := b2.patternId.isNone && b2.startPatterns == cur.startPatterns.push r.start && lo ≤ hi &&
+      (List.range lo).all (fun i => b2.states[i]? == cur.states[i]?) &&
+      b2.states[r.end.asUsize]? == some (Builder.State.match (PatternID.newUnchecked k)) &&
+      closedIn b2.states lo hi && hi ≤ b2.states.size && lo ≤ r.start.asUsize && r.start.asUsize < hi &&
+      sparseSortedB b2.states
+    ts := ts.modify 11 fun t => t.add hdr what
+    for hs in (if hay.size / 2 == 0 then [0] else [0, hay.size / 2]) do
+      for s in [hs:top] do
+        let rr := breach lm b2.states hay hs r.start s
+        ts := ts.modify 11 fun t => t.add (sameSet (bMatches b2.states rr k) (Hir.matchEndsB lm hay hs hirs[k]! s) &&
+          (List.range (hirs.size + 1)).all fun q => q == k || (bMatches b2.states rr q).isEmpty) s!"{what} k={k} hs={hs} s={s}"
+    cur := b2
+  -- cAltIter_accepting: the alternation of the patterns
+  if let some (r, b2) := runB (Compiler.cAltIter (hirs.map (compilePatternT comp))) init then
+    ts := ts.modify 12 fun t => t.add (closedIn b2.states 0 b2.states.size && r.start.asUsize < b2.states.size) what
+    for hs in (if hay.size / 2 == 0 then [0] else [0, hay.size / 2]) do
+      for s in [hs:top] do
+        let rr := breach lm b2.states hay hs r.start s
+        for pid in [0:hirs.size] do
+          ts := ts.modify 12 fun t => t.add (sameSet (bMatches b2.states rr pid) (Hir.matchEndsB lm hay hs hirs[pid]! s)) s!"{what} pid={pid} hs={hs} s={s}"
+  else ts := ts.modify 12 (·.add false what)
+  return ts
+
+/-- The HIRs of a test's patterns, as the engine tests translate them. -/
+def hirsOf (t : RegexTest) : Option (Array Hir) :=
+  let b := Meta.Regex.builder
+    |>.configure { matchKind := .leftmostFirst, utf8Empty := false, lineTerminator := t.lineTerminator, hybrid := true }
+    |>.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8,
+                lineTerminator := t.lineTerminator }
+  let r : Except String (Array Hir) := t.regexes.mapM fun p => do
+    let ast ← (RegexSyntax.Ast.parse b.ast p).mapError (fun _ => "parse")
+    (b.hir.build.translate p ast).mapError (fun _ => "translate")
+  r.toOption
+
+open Nfa.Thompson in
+/-- P20.13b to P20.13r: the compiler's fragment lemmas, the UTF-8 compiler, the literal trie, `Builder.build`
+and `compile` in decidable form (the block above), on the regex suite's tests and the random ones, with
+haystacks of at most 30 bytes. Every compiled node of every pattern is run through each compiler
+function that applies to its kind. -/
+def fragTests (tests : Array RegexTest) : TestM Unit := do
+  let mut ts : Array Tally := Array.replicate fragNames.size {}
+  let mut u8 : Array Tally := Array.replicate u8Names.size {}
+  let mut trieT : Tally := {}
+  let mut bt : Array Tally := Array.replicate buildNames.size {}
+  let mut seenCls : Std.HashSet String := {}
+  let mut seenTrie : Std.HashSet String := {}
+  for t in tests do
+    if t.matchKind != .leftmostFirst || t.searchKind == .overlapping then continue
+    if t.haystack.size > 30 then continue
+    let lm := ({} : LookMatcher).setLineTerminator t.lineTerminator
+    let some hirs := hirsOf t | continue
+    let tc : Nfa.Thompson.Config := { utf8 := some false, whichCaptures := some .all, lookMatcher := some lm }
+    let comp := Nfa.Thompson.Compiler.new.configure tc
+    let hay := t.haystack
+    ts := ts.modify 0 fun x => fragTally x lm hay Compiler.cFail (fun _ _ => []) t.fullName
+    ts := ts.modify 11 fun x => fragTally x lm hay (comp.cAtLeast (Hir.dot .anyByte) false 0)
+      (fun _ s => if s ≤ hay.size then List.range' s (hay.size + 1 - s) else [s]) t.fullName true
+    for h in hirs do
+      for node in h.subsAll do
+        let what := s!"{t.fullName} {repr t.regexes}"
+        ts := fragNode ts lm hay comp node what
+        match node.kind with
+        | .class (.unicode cls) =>
+          let key := (repr (cls.ranges.map fun r => (r.start.toNat, r.end.toNat))).pretty
+          let n := cls.ranges.foldl (fun n r => n + (Utf8.Utf8Sequences.new r.start r.end).toArrayFast.size) 0
+          if !cls.isAscii && n ≤ 60 && !seenCls.contains key then
+            seenCls := seenCls.insert key
+            u8 := u8Class u8 cls key
+        | .alternation subs =>
+          let lits := subs.filterMap fun e => match e.kind with | .literal l => some l.bytes | _ => none
+          let key := (repr (lits.map (·.data.toList))).pretty
+          if lits.size ≥ 2 && lits.size == subs.size && !seenTrie.contains key then
+            seenTrie := seenTrie.insert key
+            trieT := trieAdds trieT lits key
+        | _ => pure ()
+    bt := buildChecks bt comp lm hay hirs s!"{t.fullName} {repr t.regexes}"
+  for i in [0:fragNames.size] do report fragNames[i]! (ts[i]?.getD {}) (fragFloors[i]?.getD 0)
+  for i in [0:u8Names.size] do report u8Names[i]! (u8[i]?.getD {}) (u8Floors[i]?.getD 0)
+  report "LiteralTrie.add_spec" trieT 194
+  for i in [0:buildNames.size] do report buildNames[i]! (bt[i]?.getD {}) (buildFloors[i]?.getD 0)
+
+end builderChecks
+
 def run : TestM Unit := do
   let tests ← corpus
   engineTests tests
   wfTests tests
   matcherTests
   eqbTests tests
+  fragTests tests
 
 end Tests.RegexSpec

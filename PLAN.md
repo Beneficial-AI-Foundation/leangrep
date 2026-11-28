@@ -22645,7 +22645,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
   pass.
 
-### P20.13 `[~]` A1, the opening task: the NFA's semantics, the builder's, and the tasks of the compiler
+### P20.13 `[x]` A1, the opening task: the NFA's semantics, the builder's, and the tasks of the compiler
 
 - Depends on: P20.3 (`props_sound` gives `StartsAnchored`). The unanchored prefix is `Hir.dot .anyByte`:
   prove what it matches directly (one lemma); it does not need P20.7.
@@ -22764,6 +22764,7 @@ index 3f1d6d2..879b19b 100644
     statement run, with the counts written in the task;
   - the four commands pass.
 - Session 286: the definitions (`verify-printed.py` ok) and the builder's semantics are done; item 3 is left.
+- Session 287: item 3 is done: P20.13b to P20.13t below (after P20.13a, before P20.14), 19 tasks, each with its statement block typechecked (`.lake/p20/P20.13/mkstmts.py`, `Stmts.lean`) and its `regex-spec` checks (35 new, counts and floors in each task). Where `compile_spec` (P20.14) gets its conjuncts: `nfa.WF` and `patternLen` from `Builder.build_spec` (P20.13q) with `Closed`, `SparseSorted` and the start states from `compileStarts_spec` (P20.13t); `lookMatcher` and `utf8` from `build_shape` (P20.13p) and `compileStarts_spec`; the three language conjuncts from `build_spec` and `compileStarts_spec` through `compile_eq` (P20.13r), whose pieces are the fragment lemmas P20.13a to P20.13o and `cAltIter_accepting` (P20.13s); `StartsAnchored` from the last disjunct of `compileStarts_spec` and the one-to-one conjunct of `build_shape` (equal NFA start states mean equal `rm` values, so the anchored disjunct). P20.14 depends on all of them. **P20.14's printed unanchored conjunct is false** (it lacks `(s = s0 ∨ s ≤ hay.size)`: counterexample in `.lake/p20/P20.13/Evidence1.lean`, PROGRESS.md session 287); `compileStarts_spec` carries the corrected conjunct, and P20.14 is not to be started before the coordinator rules on its text.
 
 ### P20.13a `[x]` A1: the first four fragment lemmas: `cEmpty`, `cRange`, `cLook`, `cConcat`
 
@@ -22776,9 +22777,773 @@ index 3f1d6d2..879b19b 100644
   `compile_spec` (P20.14).
 - Done when: the eight lemmas compile, each with an axiom guard; the four commands pass.
 
+### P20.13b `[ ]` A1: sparse states stay sorted; `cFail`, `cByteClass`, `cLiteral`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13a (`cEmpty`, `cRange`, `cLook`, `cConcat`), `LeangrepProofs/RegexSyntax/Hir/Interval.lean` (`CanonB`).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean` for `SortedTrans`, `SparseSorted` and `CompiledS`, and `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` for the theorems (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- Sparse states hold their transitions in order: each ends before the next starts, and none is
+  backwards. -/
+  def Builder.SortedTrans (ts : Array Transition) : Prop :=
+    ts.toList.Pairwise (fun a b => a.end < b.start) ∧ ∀ t ∈ ts.toList, t.start ≤ t.end
+
+  /-- Every sparse state of the array holds sorted transitions (`NFA.WF.sparse_sorted` of the built NFA
+  comes from it). -/
+  def Builder.SparseSorted (sts : Array Builder.State) : Prop :=
+    ∀ (u : Nat) (ts : Array Transition), sts[u]? = some (Builder.State.sparse ts) → Builder.SortedTrans ts
+
+  /-- `Builder.Compiled`, and the sparse states stay sorted: the shape of every fragment lemma from
+  here on. -/
+  def Builder.CompiledS (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (R : Nat → Nat → Prop)
+      (s s' : Builder) (r : ThompsonRef) : Prop :=
+    Builder.Compiled lm hay hs R s s' r ∧ (Builder.SparseSorted s.states → Builder.SparseSorted s'.states)
+
+  theorem Compiler.cEmpty_sparse {s s' : Builder} {r : ThompsonRef} (h : Compiler.cEmpty s = .ok (r, s')) :
+      Builder.SparseSorted s.states → Builder.SparseSorted s'.states := by
+    sorry
+
+  theorem Compiler.cRange_sparse (start «end» : UInt8) {s s' : Builder} {r : ThompsonRef}
+      (h : Compiler.cRange start «end» s = .ok (r, s')) :
+      Builder.SparseSorted s.states → Builder.SparseSorted s'.states := by
+    sorry
+
+  theorem Compiler.cLook_sparse (look : Look) {s s' : Builder} {r : ThompsonRef}
+      (h : Compiler.cLook look s = .ok (r, s')) :
+      Builder.SparseSorted s.states → Builder.SparseSorted s'.states := by
+    sorry
+
+  /-- `cConcat` keeps the sparse states sorted when each member does (`it i` from any builder). -/
+  theorem Compiler.cConcat_sparse (n : Nat) (it : Nat → BuilderM ThompsonRef)
+      (hit : ∀ (i : Nat) (hi : i < n) (a a' : Builder) (ra : ThompsonRef), it i a = .ok (ra, a') →
+        Builder.SparseSorted a.states → Builder.SparseSorted a'.states)
+      {s s' : Builder} {r : ThompsonRef} (h : Compiler.cConcat n it s = .ok (r, s')) :
+      Builder.SparseSorted s.states → Builder.SparseSorted s'.states := by
+    sorry
+
+  /-- `cFail`: a state with no moves; nothing reaches the exit. -/
+  theorem Compiler.cFail_compiled (lm : LookMatcher) (hay : ByteArray) (hs : Nat) {s s' : Builder}
+      {r : ThompsonRef} (h : Compiler.cFail s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs (fun _ _ => False) s s' r := by
+    sorry
+
+  /-- `cByteClass`: an `empty` end state and a sparse start state with one transition per range, all to
+  the end state. The ranges must be in order for the sparse state to be sorted (`CanonB`). -/
+  theorem Compiler.cByteClass_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (cls : ClassBytes)
+      (p : Properties) (hcls : CanonB cls.ranges) {s s' : Builder} {r : ThompsonRef}
+      (h : Compiler.cByteClass cls s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs (Matches lm hay hs ⟨.class (.bytes cls), p⟩) s s' r := by
+    sorry
+
+  /-- `cLiteral`: the bytes one after the other (a forward builder). -/
+  theorem Compiler.cLiteral_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (lit : Literal)
+      (p : Properties) {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (h : Compiler.cLiteral lit.bytes s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs (Matches lm hay hs ⟨.literal lit, p⟩) s s' r := by
+    sorry
+  ```
+- **How.** In `Builder.lean`, then `Compiler.lean`: first add the printed definitions and the four `_sparse` lemmas (`cEmpty`, `cRange` and `cLook` push one non-sparse state and patch; `cConcat` is a `forIn_range'_ok` loop like `cConcat_compiled`: `Builder.patch_ok` and `patchAt` leave a sparse state as it is, so `SparseSorted` is kept by every patch; a push of a non-sparse state keeps it). Then:
+  - `cFail`: one `fail` state pushed, `patch` leaves it alone, `end = start`. `Frag.single` does not apply (`fail` has no exit): prove the `Frag` directly (`closed` is vacuous, `sem`: no `Step` leaves a `fail` state, so `PathTo` is empty).
+  - `cByteClass`: states `[lo, lo+1]`: an `empty` end (`addEmpty`), then a sparse start with one transition per range to the end. Closed: the sparse state goes to the end state, the end state's exit is the patch. `sem`: a path from the sparse state reads one byte (`Step.sparse`, `ClassBytes.Has`), arrives at the `empty` state, then takes its one step to `t` (`step_empty_iff`). `SortedTrans` of the transitions is `CanonB` (the ranges are valid and `end + 1 < start` of the next, so `end < start`: `Hir.CanonB` is in `LeangrepProofs/RegexSyntax/Hir/Interval.lean`). `matches_classBytes_iff`.
+  - `cLiteral`: `cConcat bytes.size fun i => cRange bytes[i]! bytes[i]!`. Use `cConcat_compiled` with `xs` the one-byte `Hir`s of the bytes, or induct on the bytes directly; `matches_literal_iff` and `BytesAt` (`bytesAt_append` is in `Hir.lean`).
+- **Run first**: `lake test -- regex-spec`: `cFail_compiled` (58,898 checks, floor 55,900); `cByteClass_hir` (19,210 checks, floor 18,200); `cLiteral_hir` (60,825 checks, floor 57,700). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the eight lemmas of P20.13a still compile unchanged; the four commands pass.
+
+### P20.13c `[ ]` A1: `cAltIter` and `cCap`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13b.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- `cAltIter` against the HIR `Hir.alternation`: the members `subs`, each compiled by the same-index
+  entry of `it` (`hit`, from any forward builder). -/
+  theorem Compiler.cAltIter_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (subs : Array Hir)
+      (p : Properties) (it : Array (BuilderM ThompsonRef)) (hn : it.size = subs.size)
+      (hit : ∀ (i : Nat) (hi : i < subs.size) (m : BuilderM ThompsonRef) (a a' : Builder) (ra : ThompsonRef),
+        it[i]? = some m → a.reverse = false → m a = .ok (ra, a') →
+        Builder.CompiledS lm hay hs (Matches lm hay hs subs[i]) a a' ra)
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (h : Compiler.cAltIter it s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs (Matches lm hay hs ⟨.alternation subs, p⟩) s s' r := by
+    sorry
+
+  /-- `cCap` against the HIR `Hir.capture`, for every `whichCaptures` setting: the group is transparent. -/
+  theorem Compiler.cCap_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+      (index : UInt32) (name : Option String) (expr : Hir) (p : Properties)
+      (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c expr a = .ok (ra, a') →
+        Builder.CompiledS lm hay hs (Matches lm hay hs expr) a a' ra)
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (h : comp.cCap index name expr s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs (Matches lm hay hs ⟨.capture ⟨index, name, expr⟩, p⟩) s s' r := by
+    sorry
+  ```
+- **How.** `cAltIter` (the cases follow the code): no member: `cFail` (the language of `Hir.alternation #[]` is empty: `matches_alternation_iff`); one member: the member itself; two or more: members 0 and 1 are compiled, then `addUnion #[]`, `addEmpty`, four patches, then members 2.. in a loop (`forIn` over the subarray `it[2:]`: rewrite it to a `List` loop and use `forIn_range'_ok`'s pattern). The union's range covers the members' ranges: each member is a `Compiled` for its HIR, so the union fragment is `Frag.append`-like in shape but with a union state: write one lemma `Frag.union` (several fragments, each patched at its `end` to the shared `empty` end state, and the union's alternates the starts) and use it for the base and the loop step. `step_union_iff` (the moves of a union state are its alternates; `Step.union`) is the helper wanted. `hit`'s `it[i]? = some m` form is what `cAltSlice` (P20.13o) instantiates with `exprs.map comp.c`. `cCap`: the three `whichCaptures` settings: `.none` returns `comp.c expr`, `.implicit` with index 0 and `.all` push `addCaptureStart`, compile `expr`, push `addCaptureEnd`, patch start to the inner start and the inner end to the end (`Compiled.append` twice around `hit`; the two capture states are epsilon steps, `Step.captureStart` and `Step.captureEnd`; `addCaptureStart` also edits `captures` first: prove `addCaptureStart_eq` like `addSpec_ok`, its result adds the state and keeps `reverse` and `lookMatcher`). With `.implicit` and index > 0 the code returns `comp.c expr` as with `.none`. `Hir.capture` is transparent (`matches_capture_iff`).
+- **Run first**: `lake test -- regex-spec`: `cAltIter_hir` (46,235 checks, floor 43,900); `cCap_hir` (145,323 checks, floor 138,000). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13d `[ ]` A1: `cZeroOrOne` and `cExactly`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13b, P20.13c (`Frag`-level tools for unions).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- `cZeroOrOne` against `expr?` and `expr??`. -/
+  theorem Compiler.cZeroOrOne_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+      (expr : Hir) (greedy : Bool) (p : Properties)
+      (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c expr a = .ok (ra, a') →
+        Builder.CompiledS lm hay hs (Matches lm hay hs expr) a a' ra)
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (h : comp.cZeroOrOne expr greedy s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs
+        (Matches lm hay hs ⟨.repetition ⟨0, some 1, greedy, expr⟩, p⟩) s s' r := by
+    sorry
+
+  /-- `cExactly` against `expr{n}`. -/
+  theorem Compiler.cExactly_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+      (expr : Hir) (n : UInt32) (greedy : Bool) (p : Properties)
+      (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c expr a = .ok (ra, a') →
+        Builder.CompiledS lm hay hs (Matches lm hay hs expr) a a' ra)
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (h : comp.cExactly expr n s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs
+        (Matches lm hay hs ⟨.repetition ⟨n, some n, greedy, expr⟩, p⟩) s s' r := by
+    sorry
+  ```
+- **How.** `cZeroOrOne` pushes a union (greedy `addUnion`, lazy `addUnionReverse`: the same alternates as a set, so `Step.union` and `Step.unionReverse` give the same moves), compiles `expr`, pushes an `empty` end, and patches `union → compiled.start`, `union → empty`, `compiled.end → empty`. The language is `fun a b => b = a ∨ Matches expr a b`, and `Matches (⟨.repetition ⟨0, some 1, greedy, expr⟩, p⟩)` is that by `matches_repetition_iff`, `rep_zero_iff`, `rep_succ_iff`. The first-arrival rule does the work: the body fragment is read through its own exit target, the `empty` end state, which is outside its range (`Compiled.frag.sem` with `t := empty`). `cExactly n` is `cConcat n.toNat fun _ => comp.c expr`: `cConcat_compiled` with `xs := List.replicate n expr` and `MatchesRep` (`rep_succ_iff`, and a lemma that `MatchesSeq (List.replicate n x)` is `MatchesRep x n`; `seq_cons_iff`). The sparse part: `cConcat_sparse` (P20.13b). The module header already cites lean-regex; cite lean-regex (rule 3): the module header already names `NFA/Semantics/Path.lean` and `ProofData`; for the first-arrival cut write `After lean-regex's Path.eq_or_path_next (correctness/RegexCorrectness/NFA/Semantics/ProofData/Compile.lean)` and for the loop `After lean-regex's Loop.introAux (correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean)` in the doc comment of the theorem or helper that follows them.
+- **Run first**: `lake test -- regex-spec`: `cZeroOrOne_hir` (14,917 checks, floor 14,100); `cExactly_hir` (4,626 checks, floor 4,390). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13e `[ ]` A1: `cBounded`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13d.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- `cBounded` against `expr{min,max}` (greedy or lazy), for `min ≤ max`. -/
+  theorem Compiler.cBounded_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+      (expr : Hir) (greedy : Bool) (min max : UInt32) (hmm : min ≤ max) (p : Properties)
+      (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c expr a = .ok (ra, a') →
+        Builder.CompiledS lm hay hs (Matches lm hay hs expr) a a' ra)
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (h : comp.cBounded expr greedy min max s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs
+        (Matches lm hay hs ⟨.repetition ⟨min, some max, greedy, expr⟩, p⟩) s s' r := by
+    sorry
+  ```
+- **How.** `cBounded` is `cExactly expr min`, then (`min < max`) an `empty` end pushed *before* a loop of `max - min` optional copies: copy `i` is `union_i`, the body, with `prevEnd → union_i`, `union_i → body.start`, `union_i → empty`, `prevEnd := body.end`, and finally `prevEnd → empty`. The end `empty` is pushed between `pre` and the loop, so the fragment's range is not the union of three adjacent ranges as in `Compiled.append`: state a loop invariant over the number `i` of copies made (a `Frag` for `⟨pre.start, prevEnd⟩` over the range of `pre` and the copies so far, in which the `empty` state sits in the middle as a state the loop's unions point to, and the language `∃ n, min ≤ n ≤ min + i, MatchesRep expr n`), and `forIn_range'_ok` (P20.13a). Every copy can skip to the end, so the language is `{min..max}` copies (`matches_repetition_iff`, `rep_split`, `rep_append`, `rep_drop`). `min == max` returns `pre`: `cExactly_hir` (P20.13d). cite lean-regex (rule 3): the module header already names `NFA/Semantics/Path.lean` and `ProofData`; for the first-arrival cut write `After lean-regex's Path.eq_or_path_next (correctness/RegexCorrectness/NFA/Semantics/ProofData/Compile.lean)` and for the loop `After lean-regex's Loop.introAux (correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean)` in the doc comment of the theorem or helper that follows them.
+- **Run first**: `lake test -- regex-spec`: `cBounded_hir` (24,039 checks, floor 22,800). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13f `[ ]` A1: `cAtLeast` with `n = 0`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13d.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- `cAtLeast` with `n = 0`: `expr*` or `expr*?`. Both of its forms (the plain loop, and `(expr+)?` for an
+  `expr` that can match the empty string) have this language; which form is taken (`minimumLen`) does
+  not change it, only the priorities. -/
+  theorem Compiler.cAtLeast_zero_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+      (expr : Hir) (greedy : Bool) (p : Properties)
+      (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c expr a = .ok (ra, a') →
+        Builder.CompiledS lm hay hs (Matches lm hay hs expr) a a' ra)
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (h : comp.cAtLeast expr greedy 0 s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs
+        (Matches lm hay hs ⟨.repetition ⟨0, none, greedy, expr⟩, p⟩) s s' r := by
+    sorry
+  ```
+- **How.** Two forms. When `expr.properties.minimumLen.any (· > 0)`: `union`, the body, `union → body.start`, `body.end → union`, the fragment is `⟨union, union⟩`. Otherwise `(expr+)?`: the body, a `plus` union, a `question` union and an `empty`, with `body.end → plus`, `plus → body.start`, `question → body.start`, `question → empty`, `plus → empty`, the fragment is `⟨question, empty⟩`. **Both have the language `expr*` and neither needs `expr.WF`**: the semantics `Path` allows a thread to return to a state at the same position, so which form the compiler takes (`minimumLen`, rust-lang/regex#779) changes only priorities, which the language does not see. The proof for each form: read the body fragment through the exit `t1` = the loop state (`PathTo.split`, `PathTo.append`, P20.13 `Builder.lean`), then induct on the path (soundness: a path to `t` is either the exit to `t` at the loop state, or a body path to the loop state followed by a shorter path; completeness: induct on `MatchesRep expr n a b`, `rep_succ_iff`). One lemma `Frag.loop` (a body fragment looping back to a union state placed before it, with an exit alternate) serves both forms and P20.13g. `matches_repetition_iff` with `min = 0`, `max = none`. cite lean-regex (rule 3): the module header already names `NFA/Semantics/Path.lean` and `ProofData`; for the first-arrival cut write `After lean-regex's Path.eq_or_path_next (correctness/RegexCorrectness/NFA/Semantics/ProofData/Compile.lean)` and for the loop `After lean-regex's Loop.introAux (correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean)` in the doc comment of the theorem or helper that follows them.
+- **Run first**: `lake test -- regex-spec`: `cAtLeast_zero_hir` (11,737 checks, floor 11,100). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13g `[ ]` A1: `cAtLeast` with `n ≥ 1`, `cRepetition`, the unanchored prefix
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13d, P20.13e, P20.13f.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- `cAtLeast` with `n ≥ 1`: `expr{n,}`. -/
+  theorem Compiler.cAtLeast_succ_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+      (expr : Hir) (greedy : Bool) (n : UInt32) (hn : n ≠ 0) (p : Properties)
+      (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c expr a = .ok (ra, a') →
+        Builder.CompiledS lm hay hs (Matches lm hay hs expr) a a' ra)
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (h : comp.cAtLeast expr greedy n s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs
+        (Matches lm hay hs ⟨.repetition ⟨n, none, greedy, expr⟩, p⟩) s s' r := by
+    sorry
+
+  /-- `cRepetition` against `Hir.repetition`: the dispatch to the four repetition compilers. -/
+  theorem Compiler.cRepetition_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+      (rep : Repetition) (p : Properties) (hmm : ∀ m, rep.max = some m → rep.min ≤ m)
+      (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c rep.sub a = .ok (ra, a') →
+        Builder.CompiledS lm hay hs (Matches lm hay hs rep.sub) a a' ra)
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (h : comp.cRepetition rep s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs (Matches lm hay hs ⟨.repetition rep, p⟩) s s' r := by
+    sorry
+
+  /-- The unanchored prefix `(?s-u:.)*?` that `compile` adds: no bytes (it exits at once, from any position),
+  or any bytes from `a` to any `b ≤ hay.size`. -/
+  theorem Compiler.unanchoredPrefix_compiled (comp : Compiler) (lm : LookMatcher) (hay : ByteArray)
+      (hs : Nat) {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (h : comp.cAtLeast (Hir.dot .anyByte) false 0 s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs (fun a b => b = a ∨ (a ≤ b ∧ b ≤ hay.size)) s s' r := by
+    sorry
+  ```
+- **How.** `n = 1`: the body, a union `compiled.end → union`, `union → compiled.start`; the fragment is `⟨compiled.start, union⟩` (the union's other alternate is the exit, added by the later patch): language `expr+`. `n ≥ 2`: `cExactly expr (n - 1)` (P20.13d), then the last copy, then the union loop: `pre.end → last.start`, `last.end → union`, `union → last.start`, the fragment `⟨pre.start, union⟩`: language `MatchesRep (n-1)` followed by `expr+` is `n ≤ count` (`rep_append`, `rep_split`). `Frag.loop` (P20.13f) gives the loop, `Compiled.append` the concatenation. `cRepetition` is the dispatch on `rep.max` and `rep.min`: `some 1` with `min = 0` is `cZeroOrOne`, `min == max` is `cExactly`, any other `some max` is `cBounded` (`hmm` gives `min ≤ max`), `none` is `cAtLeast` (`n = 0` by `cAtLeast_zero_hir`, else here). **The unanchored prefix** is `cAtLeast (Hir.dot .anyByte) false 0`: prove directly what `Matches (repetition ⟨0, none, false, Hir.dot .anyByte⟩)` is: `b = a ∨ (a ≤ b ∧ b ≤ hay.size)` (the lazy union exits at once from any position, even past the end of the haystack; session 287 first wrote `a ≤ b ∧ b ≤ hay.size`, which is false there, and a run of the check with that text found 9,172 wrong; a byte class of the whole `0x00-0xFF` range matches any one byte that exists: `BytesAt hay i [b]` needs `i < hay.size`; induct on `b - a`), then `cAtLeast_zero_hir` with `Hir.dot .anyByte` unfolded (`Hir.dot` is `Hir.class (.bytes ⟨#[⟨0, 255⟩]⟩)`, no P20.7 needed). cite lean-regex (rule 3): the module header already names `NFA/Semantics/Path.lean` and `ProofData`; for the first-arrival cut write `After lean-regex's Path.eq_or_path_next (correctness/RegexCorrectness/NFA/Semantics/ProofData/Compile.lean)` and for the loop `After lean-regex's Loop.introAux (correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean)` in the doc comment of the theorem or helper that follows them.
+- **Run first**: `lake test -- regex-spec`: `cAtLeast_succ_hir` (14,813 checks, floor 14,000); `cRepetition_hir` (50,589 checks, floor 48,000); `unanchoredPrefix_compiled` (68,070 checks, floor 64,600). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13h `[ ]` A1: the UTF-8 compiler: its invariant, `new` and `compile`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13b.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- The byte strings the sparse states of `sts` read on a path from `id` to the state `tgt`, one byte
+  per transition. -/
+  inductive Compiler.Utf8Compiler.Reads (sts : Array Builder.State) (tgt : StateID) : StateID → List UInt8 → Prop
+    | target : Compiler.Utf8Compiler.Reads sts tgt tgt []
+    | step (id : StateID) (ts : Array Transition) (t : Transition) (b : UInt8) (rest : List UInt8)
+        (h : sts[id.asUsize]? = some (Builder.State.sparse ts)) (ht : t ∈ ts.toList)
+        (hb : t.start ≤ b ∧ b ≤ t.end) (hr : Compiler.Utf8Compiler.Reads sts tgt t.next rest) :
+        Compiler.Utf8Compiler.Reads sts tgt id (b :: rest)
+
+  /-- The byte strings read from node `i` of the open branch `uc`: through a closed transition to a
+  compiled state; or through the node's last transition, to the next node (to `tgt` from the deepest). -/
+  inductive Compiler.Utf8Compiler.NodeReads (sts : Array Builder.State) (tgt : StateID) (uc : Array Compiler.Utf8Node) :
+      Nat → List UInt8 → Prop
+    | closed (i : Nat) (nd : Compiler.Utf8Node) (t : Transition) (b : UInt8) (rest : List UInt8)
+        (hi : uc[i]? = some nd) (ht : t ∈ nd.trans.toList) (hb : t.start ≤ b ∧ b ≤ t.end)
+        (hr : Compiler.Utf8Compiler.Reads sts tgt t.next rest) : Compiler.Utf8Compiler.NodeReads sts tgt uc i (b :: rest)
+    | lastNext (i : Nat) (l : Compiler.Utf8LastTransition) (b : UInt8) (rest : List UInt8)
+        (hi : i + 1 < uc.size) (hl : uc[i]?.bind (·.last) = some l) (hb : l.start ≤ b ∧ b ≤ l.end)
+        (hr : Compiler.Utf8Compiler.NodeReads sts tgt uc (i + 1) rest) : Compiler.Utf8Compiler.NodeReads sts tgt uc i (b :: rest)
+    | lastTarget (i : Nat) (l : Compiler.Utf8LastTransition) (b : UInt8) (hi : i + 1 = uc.size)
+        (hl : uc[i]?.bind (·.last) = some l) (hb : l.start ≤ b ∧ b ≤ l.end) :
+        Compiler.Utf8Compiler.NodeReads sts tgt uc i [b]
+
+  /-- The byte strings the compiler accepts so far: those read from its root. -/
+  def Compiler.Utf8Compiler.Lang (sts : Array Builder.State) (u : Compiler.Utf8Compiler) (w : List UInt8) : Prop :=
+    Compiler.Utf8Compiler.NodeReads sts u.target u.uncompiled 0 w
+
+  /-- `w` is read by the ranges one byte each. -/
+  def Compiler.Utf8Compiler.ReadsSeq (t : Array Utf8.Utf8Range) (w : List UInt8) : Prop :=
+    w.length = t.size ∧ ∀ (i : Nat) (hi : i < t.size), ∃ b, w[i]? = some b ∧ t[i].start ≤ b ∧ b ≤ t[i].end
+
+  /-- The open branch is exactly the sequence `p`: one node per range, whose last transition is that
+  range. `p = #[]` is the fresh compiler (the root alone, with nothing open). -/
+  def Compiler.Utf8Compiler.OpenOn (u : Compiler.Utf8Compiler) (p : Array Utf8.Utf8Range) : Prop :=
+    u.uncompiled.size = Nat.max p.size 1 ∧
+      (∀ (i : Nat) (hi : i < p.size), u.uncompiled[i]?.bind (·.last) = some ⟨p[i].start, p[i].end⟩) ∧
+      (p.size = 0 → u.uncompiled[0]?.bind (·.last) = none)
+
+  /-- What every step keeps. `target` is the state the sequences end at, the first one pushed (`lo`);
+  every state after it is a compiled sparse state, sorted, with its transitions going to `target` or to an
+  earlier compiled state; the cache holds only such states; each node's closed transitions are sorted,
+  go to `target` or a compiled state, and end before its last transition starts. -/
+  structure Compiler.Utf8Compiler.Inv (sts : Array Builder.State) (u : Compiler.Utf8Compiler) : Prop where
+    target_lt : u.target.asUsize < sts.size
+    target_empty : ∃ n, sts[u.target.asUsize]? = some (Builder.State.empty n)
+    nonempty : 0 < u.uncompiled.size
+    above_sparse : ∀ id : Nat, u.target.asUsize < id → id < sts.size →
+      ∃ ts, sts[id]? = some (Builder.State.sparse ts)
+    cache : ∀ (i : Nat) (key : Array Transition) (id : StateID), u.compiled.map[i]? = some (some (key, id)) →
+      u.target.asUsize < id.asUsize ∧ sts[id.asUsize]? = some (Builder.State.sparse key)
+    sparse_ok : ∀ (id : Nat) (ts : Array Transition), sts[id]? = some (Builder.State.sparse ts) →
+      u.target.asUsize < id → Builder.SortedTrans ts ∧
+        ∀ t ∈ ts.toList, t.next = u.target ∨ (u.target.asUsize < t.next.asUsize ∧ t.next.asUsize < id)
+    nodes_ok : ∀ (i : Nat) (nd : Compiler.Utf8Node), u.uncompiled[i]? = some nd → Builder.SortedTrans nd.trans ∧
+      (∀ t ∈ nd.trans.toList,
+        t.next = u.target ∨ (u.target.asUsize < t.next.asUsize ∧ t.next.asUsize < sts.size)) ∧
+      ∀ l, nd.last = some l → l.start ≤ l.end ∧ ∀ t ∈ nd.trans.toList, t.end < l.start
+
+  /-- `Compiler.Utf8Compiler.new`: the target is a new `empty` state, and nothing is accepted yet. -/
+  theorem Compiler.Utf8Compiler.new_spec {u : Compiler.Utf8Compiler} {s s' : Builder} (h : Compiler.Utf8Compiler.new s = .ok (u, s')) :
+      Compiler.Utf8Compiler.Inv s'.states u ∧ s'.states = s.states.push (Builder.State.empty .ZERO) ∧
+        u.target.asUsize = s.states.size ∧ Compiler.Utf8Compiler.OpenOn u #[] ∧
+        (∀ w, ¬ Compiler.Utf8Compiler.Lang s'.states u w) ∧ s'.reverse = s.reverse ∧
+        s'.lookMatcher = s.lookMatcher := by
+    sorry
+
+  /-- `Compiler.Utf8Compiler.compile`: the state with transitions `node`, a cached one or a new sparse state (a
+  `node` that is sorted and goes to `target` or to compiled states). The open branch is not touched. -/
+  theorem Compiler.Utf8Compiler.compile_ok {u u' : Compiler.Utf8Compiler} {s s' : Builder} {node : Array Transition}
+      {id : StateID} (hinv : Compiler.Utf8Compiler.Inv s.states u) (hnode : Builder.SortedTrans node)
+      (hnext : ∀ t ∈ node.toList,
+        t.next = u.target ∨ (u.target.asUsize < t.next.asUsize ∧ t.next.asUsize < s.states.size))
+      (h : u.compile node s = .ok ((id, u'), s')) :
+      Compiler.Utf8Compiler.Inv s'.states u' ∧ u'.uncompiled = u.uncompiled ∧ u'.target = u.target ∧
+        u.target.asUsize < id.asUsize ∧ id.asUsize < s'.states.size ∧
+        s'.states[id.asUsize]? = some (Builder.State.sparse node) ∧
+        (∀ i, i < s.states.size → s'.states[i]? = s.states[i]?) ∧ s.states.size ≤ s'.states.size ∧
+        s'.reverse = s.reverse ∧ s'.lookMatcher = s.lookMatcher := by
+    sorry
+  ```
+- **How.** The semantic definitions (`Reads`, `NodeReads`, `Lang`, `ReadsSeq`, `OpenOn`, `Inv`) are used by P20.13h to P20.13l: the open branch of Daciuk's algorithm is `u.uncompiled`, node `i`'s `last` is its one unfinished transition, and `Lang` is what the automaton accepts so far (closed transitions lead to compiled sparse states, the last ones down the open branch, the deepest to `target`). `Inv` has the conjunct `above_sparse` (every state after `target` is a sparse one), without which `finish_compiled` could not be proved from `Inv` (a stray state of another kind would break `Frag.closed`). They are typechecked and `Inv`, `OpenOn` and `Lang` were run on every step of the compiler on 67 classes (`u8InvB`, `u8OpenB`, `u8LangB`, `u8Class` in `Tests/RegexSpec.lean`): they hold after `new`, after every `add`, and `Lang` is the union of the added sequences on the probe strings. **They were not proved inductive**: if a proof of `compile_ok`, `compileFrom_spec` or `add_spec` needs a fact that `Inv` lacks, strengthen `Inv` (a new conjunct that the tests also hold on) and say so in PROGRESS.md and to the coordinator; do not weaken a theorem (Phase 13 rule 2). `new_spec`: `addEmpty` (`addEmpty_eq`, `addSpec_ok`), `Utf8BoundedMap.new` has no entry. `compile_ok`: `Utf8BoundedMap.hash`/`get`/`set` (`Map.lean`): a hit returns a cached id (`cache`), a miss pushes `addSparse node` and sets the entry; `SortedTrans node` and `hnext` give `sparse_ok` for the new state. `Builder.addSparse` is `addSpec (.sparse node)` (`rfl`).
+- **Run first**: `lake test -- regex-spec`: `Utf8Compiler.new_spec` (67 checks, floor 63); `Utf8Compiler.compile_ok` (664 checks, floor 630). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13i `[ ]` A1: `Utf8Compiler.compileFrom`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13h.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- `Compiler.Utf8Compiler.compileFrom`: compiles the open branch below node `k` (bottom up, sharing equal
+  states), and closes node `k`'s last transition to the state it made. The same strings are accepted;
+  nodes above `k` are as they were. -/
+  theorem Compiler.Utf8Compiler.compileFrom_spec {u u' : Compiler.Utf8Compiler} {s s' : Builder} (p : Array Utf8.Utf8Range)
+      (k : Nat) (hinv : Compiler.Utf8Compiler.Inv s.states u) (hopen : Compiler.Utf8Compiler.OpenOn u p)
+      (hk : k < u.uncompiled.size) (h : u.compileFrom k s = .ok (u', s')) :
+      Compiler.Utf8Compiler.Inv s'.states u' ∧ u'.target = u.target ∧ u'.uncompiled.size = k + 1 ∧
+        (∀ i, i < k → u'.uncompiled[i]? = u.uncompiled[i]?) ∧
+        u'.uncompiled[k]?.bind (·.last) = none ∧
+        (∀ w, Compiler.Utf8Compiler.Lang s'.states u' w ↔ Compiler.Utf8Compiler.Lang s.states u w) ∧
+        (∀ i, i < s.states.size → s'.states[i]? = s.states[i]?) ∧ s.states.size ≤ s'.states.size ∧
+        s'.reverse = s.reverse ∧ s'.lookMatcher = s.lookMatcher := by
+    sorry
+  ```
+- **How.** `popFreeze`, `topLastFreeze` and `Utf8Node.setLastTransition` are pure: give each a small lemma (what it does to `uncompiled`: pop the deepest node and close its `last` into `trans`; close the top node's `last`). `compileFrom` is a `while fromIdx + 1 < self.uncompiled.size` loop: `Lean.Loop.forIn_eq_of_monadTail` after `simp only [f, ForIn.forIn]` (PLAN.md Phase 13, proof patterns; session 257: `while` unfolds) gives the equation; the loop invariant is `Inv` and, for the current open size `m` and the id `next`: the strings read from the compiled chain below node `m - 1` equal what `NodeReads` read through the popped `last` transitions (`Reads sts tgt next`): state it as "`Lang` of the compiler with node `m - 1`'s last redirected to `next` is the old `Lang`". The loop pops one node per round: use `termination_by` on `uncompiled.size - fromIdx` for the induction, as the loop does not terminate by itself in the type. `Utf8Compiler.compile_ok` (P20.13h) is the step; `hk : k < u.uncompiled.size` gives the number of rounds `size - 1 - k`.
+- **Run first**: `lake test -- regex-spec`: `Utf8Compiler.compileFrom_spec` (664 checks, floor 630). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13j `[ ]` A1: `Utf8Compiler.add`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13i.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- What `Compiler.Utf8Compiler.add` needs of `t` added after `p` (the array form of `Utf8.Step`, P13.43): they
+  share `k` equal leading ranges, `k` is inside both, and `t`'s range at `k` lies wholly after `p`'s; the
+  first sequence (`p = #[]`) only needs a range. -/
+  def Compiler.Utf8Compiler.StepR (p t : Array Utf8.Utf8Range) : Prop :=
+    (p.size = 0 ∧ 0 < t.size) ∨
+      ∃ k, k < p.size ∧ k < t.size ∧ (∀ j, j < k → p[j]! = t[j]!) ∧ p[k]!.end < t[k]!.start
+
+  /-- `Compiler.Utf8Compiler.add`: the sequence `t`, which sorts after the last one `p`, joins the accepted strings
+  and becomes the open branch. -/
+  theorem Compiler.Utf8Compiler.add_spec {u u' : Compiler.Utf8Compiler} {s s' : Builder} (p t : Array Utf8.Utf8Range)
+      (hinv : Compiler.Utf8Compiler.Inv s.states u) (hopen : Compiler.Utf8Compiler.OpenOn u p)
+      (hstep : Compiler.Utf8Compiler.StepR p t) (ht : ∀ (i : Nat) (hi : i < t.size), t[i].start ≤ t[i].end)
+      (h : u.add t s = .ok (u', s')) :
+      Compiler.Utf8Compiler.Inv s'.states u' ∧ u'.target = u.target ∧ Compiler.Utf8Compiler.OpenOn u' t ∧
+        (∀ w, Compiler.Utf8Compiler.Lang s'.states u' w ↔ Compiler.Utf8Compiler.Lang s.states u w ∨ Compiler.Utf8Compiler.ReadsSeq t w) ∧
+        (∀ i, i < s.states.size → s'.states[i]? = s.states[i]?) ∧ s.states.size ≤ s'.states.size ∧
+        s'.reverse = s.reverse ∧ s'.lookMatcher = s.lookMatcher := by
+    sorry
+  ```
+- **How.** `add` computes the shared prefix `prefixLen` of `ranges` and the open branch (`Array.zip`, `takeWhile`, `size`): `StepR p t` gives that it is the `k` of the statement (`hopen`: node `i`'s `last` is `p[i]`; the first `k` ranges are equal, the range at `k` differs: `p[k].end < t[k].start`; for the fresh compiler, `prefixLen = 0` since `last = none`). Then `compileFrom prefixLen` (P20.13i) and `addSuffix` (a pure `Id.run` loop: it sets the top node's `last` to `ranges[prefixLen]` and pushes one node per later range: a lemma for it, by induction on the loop, or by rewriting it as `Array.foldl`). The sortedness conjuncts of `Inv` use `p[k].end < t[k].start`. The new language is the old plus the new branch: `NodeReads.lastNext` down the new nodes, `lastTarget` at the deepest, `ReadsSeq`.
+- **Run first**: `lake test -- regex-spec`: `Utf8Compiler.add_spec` (664 checks, floor 630). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13k `[ ]` A1: `Utf8Compiler.finish`, as a fragment
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13i, P20.13j.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- `Compiler.Utf8Compiler.finish`, as a fragment. The compiler `u` was made by `new` from `s0` (its target is
+  the first state pushed) and has run to `s1` (`hgrow`, `hsize`); `finish` pushes the root's state and
+  returns it with `u.target` as the end. The fragment's language is what `u` accepts. -/
+  theorem Compiler.Utf8Compiler.finish_compiled (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (p : Array Utf8.Utf8Range)
+      {u : Compiler.Utf8Compiler} {s0 s1 s2 : Builder} {r : ThompsonRef}
+      (hinv : Compiler.Utf8Compiler.Inv s1.states u) (hopen : Compiler.Utf8Compiler.OpenOn u p)
+      (htarget : u.target.asUsize = s0.states.size)
+      (hgrow : ∀ i, i < s0.states.size → s1.states[i]? = s0.states[i]?) (hsize : s0.states.size < s1.states.size)
+      (hrev : s1.reverse = s0.reverse) (hlm : s1.lookMatcher = s0.lookMatcher)
+      (h : u.finish s1 = .ok (r, s2)) :
+      Builder.CompiledS lm hay hs
+        (fun a b => ∃ w, Compiler.Utf8Compiler.Lang s1.states u w ∧ BytesAt hay a w ∧ b = a + w.length) s0 s2 r := by
+    sorry
+  ```
+- **How.** `finish` is `compileFrom 0`, `popRoot` (the root's `trans`, now all closed), `compile` of them: the state `start`, with `end := u.target`. The range of the fragment is `[s0.states.size, s2.states.size)`: `target` first, then the compiled sparse states (`Inv.sparse_ok`: every transition goes to `target` or to an earlier compiled state, so `Frag.closed` holds with `end = target` the only exit), `start` last. `sem`: a path from `start` to the first arrival at `t` is a path through sparse states (`Step.sparse` reads one byte per step: `Reads`), then the `empty` target's step to `t` (`step_empty_iff`): induct on the `Reads` derivation; `PathTo.single` for the target. The target is not sparse (`Inv.target_empty`), so `Frag.end_not_sparse`. `SparseSorted` from `Inv.sparse_ok` for the new states and `hgrow` for the old. `Compiled.frame` is `hgrow` and `compileFrom`/`compile` frames; `reverse_eq` and `lookMatcher_eq` come from the same lemmas.
+- **Run first**: `lake test -- regex-spec`: `Utf8Compiler.finish_compiled` (67 checks, floor 63). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13l `[ ]` A1: `cUnicodeClass`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13h to P20.13k, P13.43, P13.44, P18.5a (`toArrayFast_eq`).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- `cUnicodeClass` against the HIR `Hir.class (.unicode cls)`, in a forward builder, for a canonical
+  class. After P13.43 and P13.44 (`toArray_accepts_iff`, `classSequences_ordered`) and the loops of `add`
+  over the class's ranges and their sequences (`Utf8Sequences.toArrayFast_eq`), the `Utf8Compiler`
+  accepts exactly the encodings of the class's scalar values. -/
+  theorem Compiler.cUnicodeClass_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (cls : ClassUnicode)
+      (p : Properties) (hcls : CanonU cls.ranges) {s s' : Builder} {r : ThompsonRef}
+      (hrev : s.reverse = false) (h : Compiler.cUnicodeClass cls s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs (Matches lm hay hs ⟨.class (.unicode cls), p⟩) s s' r := by
+    sorry
+  ```
+- **How.** Three branches. `cls.isAscii` (the empty class too): an `empty` end and a sparse start with one transition per range, all to the end, as `cByteClass` (P20.13b) but with the ranges' `start.toNat.toUInt8`: the same fragment, and the language is the ASCII scalar values (`String.utf8EncodeChar` of an ASCII char is its one byte: a lemma). A reverse builder is excluded by `hrev`. Otherwise `Utf8Compiler.new`, a double loop (`for rng in cls.ranges`, `for seq in (Utf8Sequences.new rng.start rng.end).toArrayFast`) of `add seq.asSlice`, then `finish`. The loop's invariant: `Inv`, `OpenOn u p` for the last sequence added, and `Lang` the union of the sequences so far; the order condition of `add_spec` (`StepR`) comes from `classSequences_ordered` (P13.44: the sequences of `cls.ranges`, which is canonical hence `SortedU`; the flattened order is the double loop's: `Utf8Sequences.toArrayFast_eq` of `LeangrepProofs/RegexSyntax/Utf8.lean`, P18.5a) and the first sequence needs `0 < ranges.size` (`Utf8.Step`, which gives `k < len`). The sequences are valid (`start ≤ end`; add a lemma for `Utf8Sequences`, or read it from `toArray_accepts_iff`'s proof). Finally `Lang` is the encodings of the class's scalar values: `Utf8.toArray_accepts_iff` for each range (`ReadsSeq seq.asSlice w ↔ Utf8.Accepts seq ⟨w.toArray⟩`: a bridge lemma), `Utf8.enc`, `matches_classUnicode_iff`, `ClassUnicode.Has` over the ranges. `finish_compiled` (P20.13k) gives the fragment. In forward mode `cUnicodeClassReverseWithSuffix` is not reached.
+- **Run first**: `lake test -- regex-spec`: `cUnicodeClass_hir` (67,105 checks, floor 63,700). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13m `[ ]` A1: `LiteralTrie.add`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13b.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (or a new module `LiteralTrie.lean` of the same directory, imported by `LeangrepProofs.lean`) (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- The byte strings a literal trie holds: follow transitions from state `v`; a state ends a string if
+  it is a match state (it has a frozen chunk, which `addMatch` pushes). -/
+  inductive LiteralTrie.Accepts (t : LiteralTrie) : Nat → List UInt8 → Prop
+    | here (v : Nat) (st : LiteralTrie.State) (h : t.states[v]? = some st) (hm : st.chunks ≠ #[]) :
+        LiteralTrie.Accepts t v []
+    | step (v : Nat) (st : LiteralTrie.State) (tr : LiteralTrie.Transition) (rest : List UInt8)
+        (h : t.states[v]? = some st) (ht : tr ∈ st.transitions.toList)
+        (hr : LiteralTrie.Accepts t tr.next.asUsize rest) : LiteralTrie.Accepts t v (tr.byte :: rest)
+
+  /-- What `add` keeps and `compile` needs of a trie: transitions go forward (so the traversal ends),
+  the chunks tile a prefix of each state's transitions, the bytes inside a chunk rise strictly (a chunk
+  becomes a sparse state), and every state but the root that has no transitions is a match state. -/
+  structure LiteralTrie.WF (t : LiteralTrie) : Prop where
+    nonempty : 0 < t.states.size
+    next_lt : ∀ (v : Nat) (st : LiteralTrie.State), t.states[v]? = some st →
+      ∀ tr ∈ st.transitions.toList, v < tr.next.asUsize ∧ tr.next.asUsize < t.states.size
+    chunks_tile : ∀ (v : Nat) (st : LiteralTrie.State), t.states[v]? = some st →
+      (∀ (j : Nat) (c : Nat × Nat), st.chunks[j]? = some c →
+        c.1 ≤ c.2 ∧ c.2 ≤ st.transitions.size ∧ c.1 = (if j = 0 then 0 else (st.chunks[j - 1]!).2)) ∧
+      st.activeChunkStart ≤ st.transitions.size
+    chunk_sorted : ∀ (v : Nat) (st : LiteralTrie.State), t.states[v]? = some st →
+      ∀ c ∈ st.allChunks.toList, ∀ i j, c.1 ≤ i → i < j → j < c.2 →
+        st.transitions[i]!.byte < st.transitions[j]!.byte
+    leaf_match : ∀ (v : Nat) (st : LiteralTrie.State), t.states[v]? = some st → 0 < v →
+      st.transitions.isEmpty = true → st.chunks ≠ #[]
+
+  /-- `LiteralTrie.add` (a forward trie): the trie stays well formed and holds the old strings and the new
+  one. -/
+  theorem LiteralTrie.add_spec {t t' : LiteralTrie} (bytes : ByteArray) (hwf : t.WF) (hrev : t.rev = false)
+      (h : t.add bytes = .ok t') :
+      t'.WF ∧ t'.rev = false ∧
+        ∀ w, LiteralTrie.Accepts t' 0 w ↔ LiteralTrie.Accepts t 0 w ∨ w = bytes.data.toList := by
+    sorry
+
+  /-- The empty forward trie. -/
+  theorem LiteralTrie.forward_wf : LiteralTrie.forward.WF ∧ LiteralTrie.forward.rev = false ∧
+      ∀ w, ¬ LiteralTrie.Accepts LiteralTrie.forward 0 w := by
+    sorry
+  ```
+- **How.** `LiteralTrie.add` walks the literal's bytes with `getOrAddState` (a `while` loop over the active chunk: `Lean.Loop.forIn_eq_of_monadTail`; the byte is found, so its child is returned, or a new state is pushed and a transition inserted at its sorted place: `Array.insertIdx!`), then marks the last state with `State.addMatch`. Prove `getOrAddState` first (its result trie is `WF`, `Accepts` is the old plus nothing, and the returned child is the one the byte leads to), then `add` by induction over the bytes. `WF` is the invariant `compile` needs; `forward_wf`: the empty trie `#[{}]`. `Accepts t 0 w` for `add`: the new string is exactly `bytes.data.toList` (a match state is a state with a frozen chunk). The duplicate and prefix cases (`sam|samwise`) are the ones that give a second chunk: `addMatch` of a non-leaf pushes `(activeChunkStart, transitions.size)`.
+- **Run first**: `lake test -- regex-spec`: `LiteralTrie.add_spec` (205 checks, floor 194). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13n `[ ]` A1: `LiteralTrie.compile`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13m, P20.13c (`step_union_iff`).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (or the module of P20.13m) (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- `LiteralTrie.compile`, as a fragment: the depth-first traversal with its explicit stack builds a
+  union over the chunks of each state, so the strings read are the trie's. -/
+  theorem LiteralTrie.compile_hir (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (t : LiteralTrie)
+      (hwf : t.WF) (hrev : t.rev = false) {s s' : Builder} {r : ThompsonRef}
+      (h : t.compile s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs
+        (fun a b => ∃ w, LiteralTrie.Accepts t 0 w ∧ BytesAt hay a w ∧ b = a + w.length) s s' r := by
+    sorry
+  ```
+- **How.** The biggest task of the block: split it (Phase 13 rule 4) if the session ends: first the pure side (`Frame.new`, the chunk positions of `allChunks`, what a frame's `union` and `sparse` accumulate), then the loop. `compile` is a `repeat` with an explicit stack of `Frame`s (`Lean.Loop.forIn_eq_of_monadTail`): each round visits one transition of the active chunk (a leaf child goes straight to `end`; another child is pushed as a frame and the loop descends), or closes the chunk (one `addRange` or `addSparse`, or none if empty, then `end` between chunks) or the state (a `union` of the chunks, whose id is patched into the parent's last sparse transition). The invariant is over the stack: for every frame, the alternates and transitions so far are the trie's state read up to the current position, with every `next` either `end` (leaf), a compiled union, or (the last sparse transition of a parent frame) the placeholder `ZERO` to be replaced when the child finishes; the language of the finished union at trie state `v` is `Accepts t v`. Termination of the traversal (`panic!` unreachable) follows from `WF.next_lt`: the depth is bounded by the number of states. `SparseSorted`: a chunk's transitions have rising bytes (`WF.chunk_sorted`), so `addSparse f.sparse` is sorted. The fragment's range: `end` (an `empty`, pushed first), then the chunk states and unions; `Frag.closed` because every `next` is `end` or a pushed union. cite lean-regex (rule 3): the module header already names `NFA/Semantics/Path.lean` and `ProofData`; for the first-arrival cut write `After lean-regex's Path.eq_or_path_next (correctness/RegexCorrectness/NFA/Semantics/ProofData/Compile.lean)` and for the loop `After lean-regex's Loop.introAux (correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean)` in the doc comment of the theorem or helper that follows them.
+- **Run first**: `lake test -- regex-spec`: `LiteralTrie.compile_hir` (1,284 checks, floor 1,210). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13o `[ ]` A1: `cAltSlice` and `c`: the induction over the HIR
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13b to P20.13n.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- `cAltSlice` against `Hir.alternation`: an all-literal alternation of two or more goes through the
+  trie (`LiteralTrie.compile_hir`, `LiteralTrie.add_spec`), any other through `cAltIter`. -/
+  theorem Compiler.cAltSlice_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+      (subs : Array Hir) (p : Properties) (hrevc : comp.config.getReverse = false)
+      (hit : ∀ (x : Hir) (a a' : Builder) (ra : ThompsonRef), x ∈ subs.toList → a.reverse = false →
+        comp.c x a = .ok (ra, a') → Builder.CompiledS lm hay hs (Matches lm hay hs x) a a' ra)
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (h : comp.cAltSlice subs s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs (Matches lm hay hs ⟨.alternation subs, p⟩) s s' r := by
+    sorry
+
+  /-- `c` against the HIR, for every well formed HIR, in a forward builder under a forward configuration:
+  the induction over the HIR (strong induction on `sizeOf expr`, the mutual block of `c`). -/
+  theorem Compiler.c_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+      (hrevc : comp.config.getReverse = false) (expr : Hir) (hwf : expr.WF) {s s' : Builder}
+      {r : ThompsonRef} (hrev : s.reverse = false) (h : comp.c expr s = .ok (r, s')) :
+      Builder.CompiledS lm hay hs (Matches lm hay hs expr) s s' r := by
+    sorry
+  ```
+- **How.** `cAltSlice`: `literals` are the literal members' bytes; with `literals.size ≤ 1 || literals.size < exprs.size` the branch is `cAltIter (exprs.map comp.c)` (`cAltIter_hir` with `hit` from this lemma's `hit`; `(exprs.map comp.c)[i]? = some (comp.c exprs[i])`); else every member is a literal and at least two: a `foldlM`/`for` of `trie.add` (`LiteralTrie.add_spec` by induction over the literals, from `LiteralTrie.forward_wf`), then `LiteralTrie.compile_hir` (P20.13n); the language of the trie is `∃ lit ∈ literals, ...` = `Matches` of the alternation by `matches_alternation_iff` and `matches_literal_iff` (the literals are the members' bytes in order, so each member's match is a trie string). The forward configuration is `hrevc` (`self.config.getReverse`, which chooses `LiteralTrie.forward`). `c_hir`: strong induction on `sizeOf expr` (the mutual block `c`, `cAltSlice`, `cCap`, `cRepetition`, `cBounded`, `cAtLeast`, `cZeroOrOne`, `cExactly` has `termination_by (sizeOf expr, k)`; `Compiler.c.eq_def` or `unfold Compiler.c` gives the match on the HIR kind), case by case on `hwf` (`Hir.WF`): empty (`cEmpty_hir`), literal (`cLiteral_hir`), `class (.bytes cls)` (`cByteClass_hir`, `hcls := CanonB` from `WF.classBytes`), `class (.unicode cls)` (`cUnicodeClass_hir`), look (`cLook_hir`), repetition (`cRepetition_hir`, `hmm` from `WF.repetition`, `hit` is the induction hypothesis on `rep.sub`), capture (`cCap_hir`), concat (`cConcat_hir`, whose `it i` is `if h : i < subs.size then comp.c subs[i] else cEmpty`), alternation (`cAltSlice_hir`). `hit` for each sub-HIR is the induction hypothesis, for every builder `a` with `a.reverse = false`. For the sparse part of `CompiledS`, each lemma carries its own. Check `#check @Compiler.c.eq_def` in a scratch file before planning around it (session 257: a `def` matching on array literals has no `eq_def`; this one matches on the kind of an `Hir`).
+- **Run first**: `lake test -- regex-spec`: `cAltSlice_hir` (46,235 checks, floor 43,900); `c_hir` (411,093 checks, floor 390,000). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13p `[ ]` A1: `Builder.build`: the renumbering
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13b (`SparseSorted`).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- The NFA state that a builder state `st` that `build` keeps (one without a `goto`) becomes, with
+  every successor renumbered by `rm`. -/
+  def Builder.State.Corr (rm : Array StateID) : Builder.State → Thompson.State → Prop
+    | .empty _, _ => False
+    | .byteRange tr, st' => st' = .byteRange { tr with next := rm[tr.next.asUsize]! }
+    | .sparse ts, st' =>
+        (ts.size = 0 ∧ st' = .fail) ∨
+        (ts.size = 1 ∧ st' = .byteRange { ts[0]! with next := rm[ts[0]!.next.asUsize]! }) ∨
+        (2 ≤ ts.size ∧ st' = .sparse ⟨ts.map fun t => { t with next := rm[t.next.asUsize]! }⟩)
+    | .look l n, st' => st' = .look l rm[n.asUsize]!
+    | .captureStart pid g n, st' => ∃ slot, st' = .capture rm[n.asUsize]! pid g slot
+    | .captureEnd pid g n, st' => ∃ slot, st' = .capture rm[n.asUsize]! pid g slot
+    | .union alts, st' =>
+        (alts.size = 0 ∧ st' = .fail) ∨
+        (alts.size = 2 ∧ st' = .binaryUnion rm[alts[0]!.asUsize]! rm[alts[1]!.asUsize]!) ∨
+        (3 ≤ alts.size ∧ st' = .union (alts.map fun x => rm[x.asUsize]!))
+    | .unionReverse alts, st' =>
+        (alts.size = 0 ∧ st' = .fail) ∨
+        (alts.size = 2 ∧ st' = .binaryUnion rm[alts[1]!.asUsize]! rm[alts[0]!.asUsize]!) ∨
+        (3 ≤ alts.size ∧ st' = .union (alts.reverse.map fun x => rm[x.asUsize]!))
+    | .fail, st' => st' = .fail
+    | .match pid, st' => st' = .match pid
+
+  /-- Every edge of a builder's states goes to a state of the array. -/
+  def Builder.Closed (sts : Array Builder.State) : Prop :=
+    ∀ (sid : Nat) (st : Builder.State), sts[sid]? = some st → ∀ n ∈ st.succs, n.asUsize < sts.size
+
+  /-- `z` is reached from `x` through `goto` states: `empty` and unions of one alternate. -/
+  inductive Builder.GotoPath (sts : Array Builder.State) : StateID → StateID → Prop
+    | refl (x : StateID) : Builder.GotoPath sts x x
+    | step (x y z : StateID) (h : (sts[x.asUsize]?).bind Builder.State.goto = some y)
+        (h2 : Builder.GotoPath sts y z) : Builder.GotoPath sts x z
+
+  /-- Every chain of `goto` states ends, at a state of the array that has no `goto`. `build` follows each
+  chain with a `repeat` loop: all that `h : build … = .ok _` gives of such a loop is its one-step
+  unfolding (`Lean.Loop.forIn_eq_of_monadTail`), not that it stops, so this is a hypothesis of `build_shape`;
+  `compileStarts_spec` (P20.13t) proves it of the compiler's builders. -/
+  def Builder.GotoEnds (sts : Array Builder.State) : Prop :=
+    ∀ x : StateID, x.asUsize < sts.size →
+      ∃ z, Builder.GotoPath sts x z ∧ z.asUsize < sts.size ∧ (sts[z.asUsize]?).bind Builder.State.goto = none
+
+  /-- What `Builder.build` does, as a renumbering `rm` of the builder's states: the first loop makes one NFA state
+  for each state that has no `goto` (`empty` and a union of one alternate have one), in order; the second
+  makes each `goto` state, and each state of a chain of them, take the number of the first state after the
+  chain. `rm` is one-to-one on the states that are kept. -/
+  theorem Builder.build_shape (b : Builder) (a u : StateID) (nfa : NFA) (h : b.build a u = .ok nfa)
+      (hcl : Builder.Closed b.states) (hge : Builder.GotoEnds b.states) :
+      ∃ rm : Array StateID, rm.size = b.states.size ∧
+        nfa.startAnchored = rm[a.asUsize]! ∧ nfa.startUnanchored = rm[u.asUsize]! ∧
+        nfa.startPatterns = b.startPatterns.map (fun x => rm[x.asUsize]!) ∧
+        nfa.lookMatcher = b.lookMatcher ∧ nfa.utf8 = b.utf8 ∧ nfa.reverse = b.reverse ∧
+        nfa.states.size = (b.states.toList.filter fun st => st.goto.isNone).length ∧
+        (∀ (sid : Nat) (st : Builder.State), b.states[sid]? = some st →
+          match st.goto with
+          | some n => rm[sid]! = rm[n.asUsize]!
+          | none => ∃ st', (rm[sid]!).asUsize < nfa.states.size ∧
+              nfa.states[(rm[sid]!).asUsize]? = some st' ∧ st.Corr rm st') ∧
+        (∀ k, k < nfa.states.size → ∃ (sid : Nat) (st : Builder.State) (st' : Thompson.State),
+          b.states[sid]? = some st ∧ st.goto = none ∧ (rm[sid]!).asUsize = k ∧
+            nfa.states[k]? = some st' ∧ st.Corr rm st') ∧
+        (∀ x y : Nat, ∀ sx sy : Builder.State, b.states[x]? = some sx → b.states[y]? = some sy →
+          sx.goto = none → sy.goto = none → rm[x]! = rm[y]! → x = y) := by
+    sorry
+  ```
+- **How.** `Builder.build` is a `for` loop over the builder's states and two loops of `repeat`s over the `empties`. The first loop: a state with a `goto` (an `empty`, or a union of one alternate) adds nothing and records `(sid, next)` in `empties`; the others each push one NFA state (a sparse state of 0 transitions is `fail`, of 1 a `byteRange`, a union of 2 a `binaryUnion` in its own or reversed order, of 3 or more a `union`, in order or reversed, `NFA.add`), so the NFA state of the `k`-th kept state is the `k`-th pushed. The loop invariant (`Std.Legacy.Range.forIn_eq_forIn_range'`, `forIn_range'_ok`'s pattern for `Except`): after the first `j` states, `nfa.states` are the kept ones among them in order, and `remap[sid]` for a kept one is its index (a `goto` state's is a placeholder: the `ZERO` or, for a one-alternate union, that alternate's old id, to be overwritten). The second loop sets, for each `(emptyId, emptyNext)` not yet remapped, every state of the chain from `emptyNext` (and `emptyId`) to the number of the first non-`goto` state after it: `remap[x] := remap[newNext]` with `newNext` the end of the chain (`repeat`, `Lean.Loop.forIn_eq_of_monadTail`; the inner chain loop ends because `build` returned `.ok`; `hcl` (`Builder.Closed`) keeps every `next` inside the array so `states[·]!` is a real state). The result `nfa.remap remap` renumbers every successor, the start states and `startPatterns` (`NFA.remap`, `State.remap`), then `intoNfa` (changes only `byteClasses`, `hasEmpty`, `lookSetPrefixAny`: lemma, `states` untouched). `rm := remap`: a kept state's NFA state is `State.remap` of the pushed state, which is `Corr` (case by case on the builder state kind; `Builder.State.Corr`). The one-to-one conjunct: kept states get distinct indices. The three `∀` conjuncts about `rm[sid]!` for a `goto` state are the second loop's invariant: after it, every `goto` state has `rm[sid] = rm[next]` (a state in a chain was set to the chain's end, and so was `next` if it is a `goto`, or `next` is kept and is the end). `capture` slots: `GroupInfo.slot`, left existential in `Corr`. `Builder.setCaptures` etc. do not touch `states`. **Why `hge`**: the chain loops are `repeat` loops, and `Lean.Loop.forIn_eq_of_monadTail` is the only fact Lean core gives about them (`Init/Internal/Order/While.lean`: the one-step unfolding, no least-fixed-point or partial-correctness lemma), so `.ok` does not say that a chain ends; with `hge` every `GotoPath` derivation is finite and the loops are inductions on it (checked: `gotoEndsB` holds on every builder the compiler makes in the corpus, `compileStarts_spec/closed`).
+- **Run first**: `lake test -- regex-spec`: `Builder.build_shape` (4,979 checks, floor 4,730). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13q `[ ]` A1: `Builder.build` keeps the paths, and `NFA.WF`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13p.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- From `u` at `s`, a path over the builder's states reaches a match state of `pid` at `e`. -/
+  def Builder.Accepts (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (sts : Array Builder.State)
+      (u : StateID) (pid : PatternID) (s e : Nat) : Prop :=
+    ∃ m, Builder.Path lm hay hs sts (u, s) (m, e) ∧ sts[m.asUsize]? = some (Builder.State.match pid)
+
+  /-- `Builder.build` keeps the paths: the built NFA accepts from its start states exactly what the builder
+  accepts from the states they came from, and it is `NFA.WF`. -/
+  theorem Builder.build_spec (b : Builder) (a u : StateID) (nfa : NFA) (h : b.build a u = .ok nfa)
+      (hcl : Builder.Closed b.states) (hge : Builder.GotoEnds b.states) (hss : Builder.SparseSorted b.states)
+      (ha : a.asUsize < b.states.size) (hu : u.asUsize < b.states.size)
+      (hsp : ∀ x ∈ b.startPatterns.toList, x.asUsize < b.states.size) :
+      nfa.WF ∧ nfa.patternLen = b.patternLen ∧
+        (∀ (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+          NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e ↔
+            Builder.Accepts b.lookMatcher hay hs b.states a pid s e) ∧
+        (∀ (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+          NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s e ↔
+            Builder.Accepts b.lookMatcher hay hs b.states u pid s e) ∧
+        (∀ (k : Nat) (hk : k < b.startPatterns.size), ∃ sid,
+          nfa.startPattern (PatternID.newUnchecked k) = some sid ∧
+          ∀ (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+            NFA.AcceptsFrom nfa hay hs sid pid s e ↔
+              Builder.Accepts b.lookMatcher hay hs b.states b.startPatterns[k] pid s e) := by
+    sorry
+  ```
+- **How.** From `build_shape`'s `rm`. **Paths.** For a builder state `x` and its goto chain end `z` (`GotoPath`, an induction with the `goto` conjunct), `rm[x] = rm[z]`; `Builder.Step` from `x` equals one `Step` from `z` after the chain's epsilon moves (the `empty` step and the one-alternate union step are `Step.empty` and `Step.union` / `Step.unionReverse` with `alts = #[next]`: add `step_union_one_iff`). So `Accepts lm hay hs b.states x pid s e ↔ NFA.AcceptsFrom nfa hay hs rm[x] pid s e`: prove both directions by induction on the `Path`: (→) a builder `Step` from a kept state `y` to `v` is, by `Corr`, an `NFA.Step` from `rm[y]` to `rm[v]` (`Corr` per kind: `byteRange` and `sparse` read the byte and have `rm[t.next]` as next; the 0-transition sparse is `fail`, which has no steps, and a 0-alternate union has none either; a 2-alternate union is a `binaryUnion`, in its own or reversed order; 3 or more a `union` over the alternates, reversed or not: membership is the same); a builder state that is a `goto` state is handled first by the chain; the match state is `.match pid` in the NFA (`Corr`) and `rm[m]` is its index. (←) induct on the `NFA.Path`, from `rm[x]`: the NFA state at `rm[x]` is the image of the chain's end `z` (`build_shape`'s surjectivity conjunct says every NFA state is `Corr` to a kept builder state, and the one-to-one conjunct says `rm` is injective on kept states, so the preimage is `z`); then each NFA step is a builder step from `z` to some `v` with `rm[v]` the target (`rm[v]` may be shared by a chain: take `v` itself, the next state is `rm[v]` and the induction continues from `v`). The look matcher is `b.lookMatcher` (`nfa.lookMatcher = b.lookMatcher`: `build_shape`), `NFA.Step.look` reads `nfa.lookMatcher`. **`NFA.WF`**: `succs_lt`: every NFA state `k` is `Corr` to a kept state `st`, its successors are `rm[n]` for `n ∈ st.succs`, which are below `nfa.states.size` (`hcl`, and `rm[n]` is `rm[z]` for a kept `z`, below the size by `build_shape`); `anchored_lt`, `unanchored_lt` and `patterns_lt` from `ha`, `hu`, `hsp`; `sparse_sorted` from `hss` through the `sparse` case of `Corr` (`ts.map` keeps `start` and `end`, so `SortedTrans`; the one- and zero-transition cases are not `.sparse`). `nfa.patternLen = b.patternLen` from `startPatterns.map`. The start of pattern `k`: `startPatterns[k] = rm[b.startPatterns[k]]`. cite lean-regex (rule 3): the module header already names `NFA/Semantics/Path.lean` and `ProofData`; for the first-arrival cut write `After lean-regex's Path.eq_or_path_next (correctness/RegexCorrectness/NFA/Semantics/ProofData/Compile.lean)` and for the loop `After lean-regex's Loop.introAux (correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean)` in the doc comment of the theorem or helper that follows them.
+- **Run first**: `lake test -- regex-spec`: `Builder.build_spec/wf` (4,979 checks, floor 4,730); `Builder.build_spec/anchored` (67,972 checks, floor 64,500); `Builder.build_spec/unanchored` (67,972 checks, floor 64,500); `Builder.build_spec/patterns` (67,972 checks, floor 64,500). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13r `[ ]` A1: `compile`'s pattern fragment: `compile_eq`, `compilePattern_accepting`
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13c (`cCap_hir`), P20.13q (`Builder.Accepts`).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (the `Builder.Accepting` structure goes in `Builder.lean`, with `Builder.Accepts` of P20.13q) (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- The compilation of one pattern, as the closure in `Compiler.compile` writes it. -/
+  def Compiler.compilePattern (self : Compiler) (e : Hir) : BuilderM ThompsonRef := do
+    let _ ← Builder.startPattern
+    let one ← self.cCap 0 none e
+    let matchStateId ← Builder.addMatch
+    Builder.patch one.end matchStateId
+    let _ ← Builder.finishPattern one.start
+    return { start := one.start, «end» := matchStateId }
+
+  /-- The part of `Compiler.compile` before `Builder.buildM`: the unanchored prefix (or an `empty` state if every
+  pattern is anchored), the alternation of the patterns, and the two start states handed to `build`. -/
+  def Compiler.compileStarts (self : Compiler) (exprs : Array Hir) : BuilderM (StateID × StateID) := do
+    Builder.setSizeLimit self.config.getNfaSizeLimit
+    let reverse := self.config.getReverse
+    let allAnchored := exprs.all fun e =>
+      if reverse then e.properties.lookSetSuffix.contains .end
+      else e.properties.lookSetPrefix.contains .start
+    let anchored := !self.config.getUnanchoredPrefix || allAnchored
+    let unanchoredPrefix ← if anchored then Compiler.cEmpty
+      else self.cAtLeast (Hir.dot .anyByte) false 0
+    let compiled ← Compiler.cAltIter (exprs.map self.compilePattern)
+    Builder.patch unanchoredPrefix.end compiled.start
+    return (compiled.start, unanchoredPrefix.start)
+
+  /-- `compile` is the guards, the clearing and configuring of the builder, `compileStarts`, then `build`. -/
+  theorem Compiler.compile_eq (self : Compiler) (exprs : Array Hir) :
+      self.compile exprs =
+        (if exprs.size > PatternID.LIMIT then throw (BuildError.tooManyPatterns exprs.size)
+         else if self.config.getReverse && self.config.getWhichCaptures.isAny then
+           throw BuildError.unsupportedCaptures
+         else
+           ((do
+              modify fun b => b.clear.setUtf8 self.config.getUtf8 |>.setReverse self.config.getReverse
+                |>.setLookMatcher self.config.getLookMatcher
+              let (a, u) ← self.compileStarts exprs
+              Builder.buildM a u : BuilderM NFA).run' Builder.new)) := by
+    sorry
+
+  /-- A pattern's fragment: the states `lo ≤ u < hi` have edges only inside (the unpatched `empty` state of
+  an alternation's end, which nothing reaches, has `ZERO`), and what any array that agrees with `sts`
+  on them accepts from `r.start` is `R`. -/
+  structure Builder.Accepting (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (sts : Array Builder.State)
+      (r : ThompsonRef) (lo hi : Nat) (R : PatternID → Nat → Nat → Prop) : Prop where
+    hi_le : hi ≤ sts.size
+    start_mem : lo ≤ r.start.asUsize ∧ r.start.asUsize < hi
+    closed : ∀ (u : Nat) (st : Builder.State), lo ≤ u → u < hi → sts[u]? = some st →
+      ∀ n ∈ st.succs, (lo ≤ n.asUsize ∧ n.asUsize < hi) ∨ n.asUsize = 0
+    sem : ∀ sts' : Array Builder.State, (∀ u, lo ≤ u → u < hi → sts'[u]? = sts[u]?) →
+      ∀ (pid : PatternID) (s e : Nat), Builder.Accepts lm hay hs sts' r.start pid s e ↔ R pid s e
+
+  /-- `compilePattern`: it starts pattern number `s.startPatterns.size`, whose match state is the returned
+  `end`, whose start is recorded, and which accepts exactly what the HIR matches. -/
+  theorem Compiler.compilePattern_accepting (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+      (e : Hir) (hwf : e.WF) (hrevc : comp.config.getReverse = false) {s s' : Builder} {r : ThompsonRef}
+      (hrev : s.reverse = false) (hpat : s.patternId = none)
+      (h : comp.compilePattern e s = .ok (r, s')) :
+      s'.patternId = none ∧ s'.startPatterns = s.startPatterns.push r.start ∧
+        s.states.size ≤ s'.states.size ∧ (∀ u, u < s.states.size → s'.states[u]? = s.states[u]?) ∧
+        s'.reverse = s.reverse ∧ s'.lookMatcher = s.lookMatcher ∧
+        s'.states[r.end.asUsize]? =
+          some (Builder.State.match (PatternID.newUnchecked s.startPatterns.size)) ∧
+        Builder.Accepting lm hay hs s'.states r s.states.size s'.states.size
+          (fun pid a b => pid = PatternID.newUnchecked s.startPatterns.size ∧ Matches lm hay hs e a b) ∧
+        (Builder.SparseSorted s.states → Builder.SparseSorted s'.states) := by
+    sorry
+  ```
+- **How.** `compile_eq` is monad algebra (session 287 tried `unfold Compiler.compile` and `simp [bind_assoc]`: the first two cases, a failing guard, close by `rfl`; the third leaves the same do-block in both forms, so `simp [Compiler.compileStarts, Compiler.compilePattern, bind_assoc]` and `StateT.run'`; check the goal after the simp: it shows both sides with the same pieces). `compilePatternT` in `Tests/RegexSpec.lean` and `compileStartsT` are copies of these two definitions used by the tests (the tests compare `comp.compile` with `compileStartsT` then `build`: check `compile_eq`). `compilePattern_accepting`: `startPattern` (pushes `ZERO` onto `startPatterns` and sets `patternId`), `cCap 0 none e` (`cCap_hir` P20.13c: `Compiled` for `Matches ⟨.capture ⟨0, none, e⟩, _⟩`, so for `Matches e`), `addMatch` (pushes `.match pid` with `pid = currentPatternId`, `= PatternID.newUnchecked s.startPatterns.size` since `startPattern` made it from `startPatterns.size`: `PatternID.new_asUsize`-style lemma like `StateID.new_asUsize`), `patch one.end matchStateId` (`patch_ok`: the `end` of `one` is not sparse), `finishPattern` (sets `startPatterns[pid] := one.start`, `patternId := none`). `Accepting`'s `sem`: for `sts'` agreeing on the range, `Accepts sts' r.start pid s e` is a path from `one.start` to the match state: the match state has no successors, so `Path … (m, e)` ends with the first arrival at `m`: `PathTo.toPath` and its converse for a state with no moves (a lemma `Path_to_stuck_iff`); `Frag.sem` with `t := m` (the match state is outside `one`'s range) is `PathTo m (one.start, s) e ↔ Matches e s e`; other states `pid'` do not match (`sts'[m] = .match pid`). `closed`: `Frag.closed` for `one` plus the patch target `m` (inside the pattern range). The `ZERO` exception in `Accepting.closed` is for placeholders of `empty` states that nothing reaches (here none; `cAltIter`'s end state, in P20.13s).
+- **Run first**: `lake test -- regex-spec`: `compile_eq` (4,979 checks, floor 4,730); `Compiler.compilePattern_accepting` (73,915 checks, floor 70,200). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13s `[ ]` A1: `cAltIter` over pattern fragments
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13c, P20.13r.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- `cAltIter` over fragments that accept patterns: the union accepts what any member accepts. Each
+  member `it[i]` is run from a builder it only grows (`frame`), accepts `R i` (`Builder.Accepting`), and ends at a match state (so the patch of its `end` to the union's end changes nothing);
+  the members' states and the union's make the alternation's range. -/
+  theorem Compiler.cAltIter_accepting (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+      (it : Array (BuilderM ThompsonRef)) (R : Nat → PatternID → Nat → Nat → Prop)
+      (hit : ∀ (i : Nat) (m : BuilderM ThompsonRef) (a a' : Builder) (ra : ThompsonRef), it[i]? = some m →
+        a.reverse = false → m a = .ok (ra, a') →
+        Builder.Accepting lm hay hs a'.states ra a.states.size a'.states.size (R i) ∧
+          (∃ pid, a'.states[ra.end.asUsize]? = some (Builder.State.match pid)) ∧
+          a.states.size ≤ a'.states.size ∧ (∀ u, u < a.states.size → a'.states[u]? = a.states[u]?) ∧
+          a'.reverse = a.reverse ∧ a'.lookMatcher = a.lookMatcher ∧
+          (Builder.SparseSorted a.states → Builder.SparseSorted a'.states))
+      {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+      (h : Compiler.cAltIter it s = .ok (r, s')) :
+      Builder.Accepting lm hay hs s'.states r s.states.size s'.states.size
+        (fun pid a b => ∃ i, i < it.size ∧ R i pid a b) ∧
+        s.states.size ≤ s'.states.size ∧ (∀ u, u < s.states.size → s'.states[u]? = s.states[u]?) ∧
+        s'.reverse = s.reverse ∧ s'.lookMatcher = s.lookMatcher ∧
+        (Builder.SparseSorted s.states → Builder.SparseSorted s'.states) := by
+    sorry
+  ```
+- **How.** `cAltIter` as in P20.13c, but its members are pattern fragments whose `end` is a match state (so `patch first.end endId` and the like do nothing: `patchState` leaves a `match` alone: `patch_ok`) and whose language is read as `Builder.Accepts` (a path to a match state, `Accepting.sem`), not as a first arrival at a patch target. Cases: no member: `cFail` (no `match` state, `Accepts` is empty: `R` is empty on `i < 0`); one member: the member; two or more: members 0 and 1, then the union and the `empty` end (the `ZERO` placeholder: nothing reaches it), then the loop. The `Accepting` of the union: `closed` (the union's alternates are the members' starts, inside the range; the end `empty` has `ZERO`, which `closed`'s `n.asUsize = 0` allows), `sem` (a path from the union takes one `Step.union` to a member's start, then continues in that member's states: `Accepts` from the union at `s` is `∃ i, Accepts` from member `i`'s start, and `sts'` agrees with the members' own states: `Accepting.sem` of each member, applied to `sts'` itself since the ranges are disjoint). Do not generalise `cAltIter_hir`'s proof if it is shorter to prove this one directly.
+- **Run first**: `lake test -- regex-spec`: `Compiler.cAltIter_accepting` (72,951 checks, floor 69,300). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
+### P20.13t `[ ]` A1: `compileStarts`: the prefix, the patterns, the start states
+
+- Split from P20.13 (its item 3) in session 287. Depends on: P20.13g, P20.13r, P20.13s, P20.3 (`props_sound`).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
+  ```lean
+  /-- The first half of `compile`, for a forward configuration with the unanchored prefix, from a cleared
+  builder: the builder's states are closed and sorted; `a` accepts what the patterns match, `u` (the
+  unanchored start) what they match from any start at or after it that the prefix can reach (it reads any bytes that exist, or none); each pattern's own start accepts that
+  pattern alone; and `a` and `u` are different builder states unless `u` is an `empty` state leading to `a`,
+  and then every match starts at the haystack's logical start (the compiler adds no prefix only when every
+  pattern begins with `\A`: `props_sound`, P20.3). -/
+  theorem Compiler.compileStarts_spec (comp : Compiler) (exprs : Array Hir)
+      (hwf : ∀ h ∈ exprs.toList, h.WF) (hrevc : comp.config.getReverse = false)
+      (hpre : comp.config.getUnanchoredPrefix = true) {b0 b : Builder} {a u : StateID}
+      (hb0 : b0.states = #[] ∧ b0.startPatterns = #[] ∧ b0.patternId = none ∧ b0.reverse = false)
+      (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) :
+      Builder.Closed b.states ∧ Builder.GotoEnds b.states ∧ Builder.SparseSorted b.states ∧
+        a.asUsize < b.states.size ∧
+        u.asUsize < b.states.size ∧ b.patternId = none ∧ b.startPatterns.size = exprs.size ∧
+        (∀ x ∈ b.startPatterns.toList, x.asUsize < b.states.size) ∧ b.lookMatcher = b0.lookMatcher ∧
+        b.utf8 = b0.utf8 ∧ b.reverse = b0.reverse ∧
+        (∀ (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+          Builder.Accepts lm hay hs b.states a pid s e ↔
+            ∃ hp : pid.asUsize < exprs.size, Matches lm hay hs exprs[pid.asUsize] s e) ∧
+        (∀ (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (pid : PatternID) (s0 e : Nat), hs ≤ s0 →
+          (Builder.Accepts lm hay hs b.states u pid s0 e ↔
+            ∃ hp : pid.asUsize < exprs.size, ∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧
+              Matches lm hay hs exprs[pid.asUsize] s e)) ∧
+        (∀ (k : Nat) (hk : k < b.startPatterns.size) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+            (pid : PatternID) (s e : Nat),
+          Builder.Accepts lm hay hs b.states b.startPatterns[k] pid s e ↔
+            pid = PatternID.newUnchecked k ∧ ∃ hp : k < exprs.size, Matches lm hay hs exprs[k] s e) ∧
+        ((b.states[u.asUsize]? = some (Builder.State.empty a) ∧
+            ∀ (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (pid : PatternID) (s e : Nat),
+              Builder.Accepts lm hay hs b.states a pid s e → s = hs) ∨
+          ((∃ x y : StateID, b.states[u.asUsize]? = some (Builder.State.unionReverse #[x, y])) ∧
+            ∀ z : StateID, Builder.GotoPath b.states a z → z.asUsize ≠ u.asUsize)) := by
+    sorry
+  ```
+- **How.** `compileStarts` (P20.13r) is: `setSizeLimit` (no effect on states), `allAnchored` (every pattern's `lookSetPrefix` has `.start`), then either `cEmpty` (when `anchored`) or the lazy `cAtLeast (Hir.dot .anyByte) false 0` (`unanchoredPrefix_compiled`, P20.13g), then `cAltIter (exprs.map comp.compilePattern)` (`cAltIter_accepting`, P20.13s, with `hit := compilePattern_accepting` for member `i`, `R i := fun pid a b => pid = PatternID.newUnchecked i ∧ Matches e_i a b`; the builder's `startPatterns.size` is `i` before member `i`: induct on the members run so far), then `patch prefix.end compiled.start`. The statement's conjuncts, in order: `Builder.Closed` (from `Frag.closed` of the prefix with `t := compiled.start`, and `Accepting.closed` of the patterns, whose `ZERO` exception is below the size because the array is not empty) and `SparseSorted` (from `Compiled.sorted`-style `CompiledS` of the prefix, `compilePattern_accepting`'s last conjunct and `cAltIter_accepting`'s); the ranges (`a`, `u` and the start patterns are start states of fragments, `Frag.start_mem`, `Accepting.start_mem`); `patternId = none`; `startPatterns.size = exprs.size`; the language of `a` (the alternation's start: `cAltIter_accepting`, the existential over `i` turned into `pid.asUsize < exprs.size`); the language of `u`: the prefix reads any bytes (`a ≤ b`), then the patterns (`PathTo.split` at `compiled.start`, as `Frag.append`), so `Accepts u pid s0 e ↔ ∃ s, s0 ≤ s ∧ ∃ …` and `hs ≤ s0` is needed only so that the prefix's reading is valid; the per-pattern starts (`compilePattern_accepting`'s own `Accepting`, read in the final array, the later patterns' ranges being disjoint); the last disjunct: `anchored` gives `u = (cEmpty).start`, an `empty` state patched to `a`, and every pattern's `lookSetPrefix` contains `.start`, so by `props_sound` (P20.3, `Hir.props_sound`: `p.lookSetPrefix.contains l → lm.matches l hay s hs`) and `Look.start` meaning position `hs` (`LookMatcher.matches`, `Look.start`) every match starts at `hs`; not anchored gives `u` the union of two (`unionReverse #[x, y]`: the prefix's `union ← addUnionReverse`, `compiled.start` patched in) and `a` (a state of the patterns' range, a `captureStart` or a union or the member itself) never reaches `u` by `goto` steps: the patterns' states have edges inside their range or `ZERO` (`Accepting.closed`), the prefix is before them, and `ZERO` is state 0, which is the prefix's first state, not `u` unless `u = 0` (`u` is the lazy union pushed after the body: `u ≥ 2`). With `hpre` (`getUnanchoredPrefix = true`) the two cases are the two values of `allAnchored`. **`Builder.GotoEnds`** (the new conjunct, needed by P20.13p and P20.13q) is the hardest: it is true on every builder in the corpus (`gotoEndsB`), but a proof needs the shape of the chains: a `goto` edge goes forward (to a larger id) except the loop-back of a repetition (an `empty` or the body's end to its union, which has two alternates in the final array, so the chain stops there) and the `empty ZERO` placeholders (`cAltIter`'s end state, which nothing reaches; its chain continues at state 0, the first state pushed: the lazy union of the prefix, or the prefix's `empty` that leads to `compiled.start`). Prove it from the `Frag.closed`-style invariants of the fragments, or, if it does not fit the session, split it off as its own task (Phase 13 rule 4; the coordinator names it). **The printed `compile_spec` (P20.14) has the unanchored conjunct without `(s = s0 ∨ s ≤ hay.size)`, and so is false** (pattern `Hir.empty`, empty haystack, `s0 = 0`, `e = 5`: the right side holds with `s = 5` by `Matches.empty`, the NFA reaches only `e = 0`; `.lake/p20/P20.13/Evidence1.lean`, PROGRESS.md session 287). The statement here carries the corrected conjunct; P20.14 waits for the coordinator's ruling on its text.
+- **Run first**: `lake test -- regex-spec`: `compileStarts_spec/closed` (4,979 checks, floor 4,730); `compileStarts_spec/anchored` (67,972 checks, floor 64,500); `compileStarts_spec/unanchored` (67,972 checks, floor 64,500); `compileStarts_spec/patterns` (67,972 checks, floor 64,500); `compileStarts_spec/starts` (56,895 checks, floor 54,000). Each count is of the decidable form of the statement (`Tests/RegexSpec.lean`, section `builderChecks`: `breach` mirrors `Builder.Step`; a fragment is run from a fresh builder, a `fail` sink is patched after its `end`, and the positions the sink is reached at are compared with `matchEndsB`); `0 wrong` was seen in session 287. Positions run from the window start to one past the end of the haystack, except for HIRs with a look-around (the look-around of the port reads the byte at the position: a panic past the end); the states of every fragment are also checked sorted (`sparseSortedB`: the `SparseSorted` half of `CompiledS`). `lake test -- regex-spec` took 36 to 45 s with its build after these checks (25 s before).
+- **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
+
 ### P20.14 `[ ]` A1, the closing task: `compile_spec`
 
 - Depends on: P20.13 and the tasks it writes.
+- Waits for the user's answer to Q-47 (PR-32): the unanchored conjunct as printed is false past the haystack's end.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`:
   ```lean
   -- PRIMARY_SPEC (A1): the forward Thompson NFA accepts exactly what its HIRs match.

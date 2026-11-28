@@ -3135,6 +3135,7 @@ the answer.` Numbering continues from Q-47.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-47 (PR-32; PLAN.md P20.14).** `compile_spec`'s unanchored conjunct is false for match starts past the haystack's end (PR-32). Take option A (recommended), option B, or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4170,3 +4171,33 @@ slots are tier B.
 
 **Cost.** About 10 lines. A deviation from Rust's structure for a proof (CLAUDE.md rule 5: recorded in the two modules' headers and
 here). Probably a little faster (no slot copies), not measured.
+
+### PR-32 `compile_spec`'s unanchored conjunct is false past the haystack's end (2026-11-28, session 287, status: proposed, Q-47)
+
+**What is false.** PLAN.md P20.14 prints, as the fifth conjunct of `Compiler.compile_spec`:
+`∀ hay hs s0 e pid, hs ≤ s0 → (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔ ∃ hp : pid.asUsize < hirs.size, ∃ s, s0 ≤ s ∧ Matches nfa.lookMatcher hay hs hirs[pid.asUsize] s e)`.
+
+**Counterexample** (`.lake/p20/P20.13/Evidence1.lean`, output `Evidence1.out`, run in session 287). Pattern `""` (`Hir.empty`), empty haystack,
+`hs = s0 = 0`, `e = 5`, `pid = 0`.
+- The right side holds with `s = 5`: `Matches.empty` holds at every `s`, and `matchEndsB` at 5 is `[5]`.
+- The left side fails: the NFA from `startUnanchored` at 0 reaches the match state only at `e = 0` (`reach`: ends `[0]`); from `s0 = 1` it reaches only `e = 1`.
+
+**Why.** `Matches` puts no bound on a position past `hay.size` (`Matches.span` gives `e ≤ max s hay.size`, not `s ≤ hay.size`). The unanchored
+prefix `(?s-u:.)*?` advances only by reading a byte, so from `s0` it reaches `s0` itself, or an `s` with `s0 ≤ s ≤ hay.size`.
+
+**The port is not at fault.** rg's prefix reads bytes too; the statement is the specification, and it is the specification that is wrong.
+
+**The other conjuncts hold past the end.** The anchored, per-pattern and `StartsAnchored` conjuncts compare the same HIR at the same position on both
+sides (no prefix; epsilon moves and look calls are the same on both sides), and the extended check (`compileStarts_spec/anchored`,
+`/patterns` and `/starts`, `Builder.build_spec/*`, start positions up to one past the end, 0 wrong) agrees. Positions past the end are run only for
+HIRs without look-around (the port's look-around reads the byte at the position and panics there).
+
+**Options.**
+- **A (recommended).** Replace `∃ s, s0 ≤ s ∧ Matches …` by `∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ Matches nfa.lookMatcher hay hs hirs[pid.asUsize] s e`.
+  Exact; no new hypothesis; P20.13t's `compileStarts_spec` already proves this form.
+- **B.** Keep the right side and add the hypothesis `e ≤ hay.size →` to the conjunct. Simpler to read; enough for A2 and A6, whose searches end at
+  `input.end ≤ hay.size`.
+
+**What each changes.** P20.14's printed statement (one conjunct), PLAN.md P20.14's text, and the `regex-spec` check `compile_spec/unanchored`, extended to start positions
+past the end in the corrected form (floor kept). Nothing in the port. Until Q-47 is answered P20.14 waits; P20.13b to P20.13t do not
+(P20.13t's statement implies either option).
