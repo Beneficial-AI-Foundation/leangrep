@@ -22542,7 +22542,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
   pass.
 
-### P20.9 `[ ]` The configured HIR never matches its line terminator: `ConfiguredHIR.new_lineTerminator`
+### P20.9 `[x]` The configured HIR never matches its line terminator: `ConfiguredHIR.new_lineTerminator`
 
 - Depends on: P20.8.
 - **Statement**, in a new module `LeangrepProofs/GrepRegex/Config.lean`:

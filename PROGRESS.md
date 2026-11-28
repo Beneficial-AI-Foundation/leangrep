@@ -19030,3 +19030,19 @@ Started from `352e6559eb771556040ca42840b61b97821ef6a5` (`semaraugusto/phase20`)
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.9 (by PLAN.md's rule for the order of Phase 20).
+
+## Session 282: 2026-11-27: P20.9: The configured HIR never matches its line terminator: `ConfiguredHIR.new_lineTerminator`
+
+Started from `eddd494b861e256a4d8805ac5cb720ec08d1a879` (`semaraugusto/phase20`). Evidence: `.lake/p20/P20.9/`.
+
+- **Theorem proved**, in the new module `LeangrepProofs/GrepRegex/Config.lean` (imported by `LeangrepProofs.lean` before `LeangrepProofs.GrepRegex.NonMatching`): `ConfiguredHIR.new_lineTerminator`, statement pasted as printed (`verify-printed.py PLAN.md P20.9 LeangrepProofs/GrepRegex/Config.lean`: `ok`, `bad 0`), with its `PRIMARY_SPEC (A3)` line and an axiom guard (`propext`, `Classical.choice`, `Quot.sound`). `grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` prints six lines. No lean-regex file named, none cited.
+- **Route.** `hlt` gives `config.lineTerminator = some lt` (`lineTerminator_config`). `new` is opened by `unfold`, `split` on `isFixedStrings`. Fixed strings: `fixed_aux` reads `isFixedStrings = true` as "no pattern has `hasLineTerminator`" (the `for` loop through `Array.forIn_toList` and the list induction `fixed_loop`: it leaves `none` only if no pattern has a terminator byte, else stops with `some false`); `hasLT_false` turns that into "`lt.asByte` is not in `p.toUTF8`" (CRLF: `asByte` is `\n`); `fixed_avoid` takes a match of the alternation to a match of one literal (`alternation_spec`, `literal_spec`, P20.7) and reads the byte with `bytesAt_get`. Otherwise: the `do` block's `Except.mapError` binds are peeled by `mapError_ok`, `TranslatesWF` gives `WF`, `Ban.check` only gates success, and `stripFromMatch_avoid` (one byte: `stripFromMatchAscii_spec`; CRLF: twice, `\r` then `\n`) gives the exclusion. The two `Ban` branches share a tail written twice in the proof: a lemma stating the tail with a `match` failed to unify with `hok` (two different auxiliary matchers, `Except.map.match_1` after `simp`).
+- **Helper lemmas:** `fixed_loop`, `fixed_aux`, `hasLT_false`, `fixed_avoid`, `stripFromMatch_avoid`, `lineTerminator_config`, `mapError_ok`.
+- **Port definitions changed:** none (nothing under `Leangrep/`, `Tests/` or `scripts/` changed). `PORT_MAP.md`: a note on the `config.rs` row of grep-regex (status unchanged).
+- **Run first** (`runfirst.txt`, before any proof): `regex-spec: 27 passed, 0 failed, 0 skipped` (the check `buildMany_built/lineTerm` is among them).
+- **Counts before (P20.8) and after (`four-*`, all exit 0):** `lake build` 466 jobs before, 467 after (the new module); `lake test` 76 summary lines, 732,900 passed, 0 failed, 25,968 skipped both; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary.** `leangrep` sha256 `be8a176a1344329088b9df012aea2aeb21e3e19c937544b4727913edb264e6d1` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test` `97a2f6232ad8c10c9141dfd66465c3d03632c570c511188df1e5c487b130b4c3`.
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.10 (by PLAN.md's rule for the order of Phase 20).
