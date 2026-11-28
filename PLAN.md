@@ -22519,7 +22519,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: the nine theorems compile, with axiom guards (these are not `PRIMARY_SPEC`); the four
   commands pass.
 
-### P20.8 `[ ]` The strip: `stripFromMatchAscii_spec`
+### P20.8 `[x]` The strip: `stripFromMatchAscii_spec`
 
 - Depends on: P20.7.
 - **Statement**, in a new module `LeangrepProofs/GrepRegex/Strip.lean`:

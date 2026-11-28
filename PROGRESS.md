@@ -19014,3 +19014,19 @@ Started from `e55829559f09ac916e1af85e9e2be3df23b60de3` (`semaraugusto/phase20`)
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.8 (by PLAN.md's rule for the order of Phase 20).
+
+## Session 281: 2026-11-27: P20.8: The strip: `stripFromMatchAscii_spec`
+
+Started from `352e6559eb771556040ca42840b61b97821ef6a5` (`semaraugusto/phase20`). Evidence: `.lake/p20/P20.8/`.
+
+- **Theorem proved**, in the new module `LeangrepProofs/GrepRegex/Strip.lean` (imported by `LeangrepProofs.lean` after `LeangrepProofs.GrepRegex.NonMatching`): `stripFromMatchAscii_spec`, statement pasted as printed (`verify-printed.py PLAN.md P20.8 LeangrepProofs/GrepRegex/Strip.lean`: `ok`, `bad 0`), with its `PRIMARY_SPEC (A3)` line and an axiom guard (`propext`, `Classical.choice`, `Quot.sound`). `grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs` prints five lines. No lean-regex file named, none cited.
+- **Route.** `strip_aux` is the induction on `WF` (`Stripped byte x c`: `c` is `WF` and matches what `x` matches while `Avoid`ing the byte). The port's equation is opened once per constructor (`strip_empty` to `strip_alternation`, by `rw [stripFromMatchAscii]`, `simp only [ge128 hb, ↓reduceIte]` and `rfl`; for the repetition and the capture, `cases x` first, since the match destructures the payload); `strip_lt`: an `ok` result has `byte < 128`. Leaves go through P20.7's `*_spec`: a literal that holds the byte is an error, otherwise its bytes are read with `bytesAt_get` (P20.5's, imported); a class goes through `has_diffB`/`has_diffU` (from `memB_difference`/`memU_difference` and `canonB_new`/`canonU_new` for the one-range class, P13.38, P13.33; `canonB_difference`/`canonU_difference` for the shape; an already empty class is returned unchanged and matches nothing); for a Unicode class `enc_avoid` (an ASCII scalar is one byte, `enc_ascii`; a larger scalar has all its bytes at least `0x80`, `enc_big`, from `encN`). A repetition's copies, a concatenation's members and an alternation's alternates carry the byte through `rep_strip`, `seq_strip`, `alt_strip` (`Avoid` splits at a point between, `avoid_split`, with `Matches.span`, `MatchesSeq.span`, `MatchesRep.span`); `mapM` over `Except` is `mapM_ok`/`array_mapM_ok` (`Array.mapM_eq_mapM_toList`, then an induction on the list), giving `F2`.
+- **Helper lemmas:** `ge128`, `strip_lt`, `strip_empty`, `strip_literal`, `strip_unicode`, `strip_bytes`, `strip_look`, `strip_rep`, `strip_capture`, `strip_concat`, `strip_alternation`, `F2`, `mapM_ok`, `array_mapM_ok`, `toList_loop`, `toList_eq_data` (the two as `LeangrepProofs/RegexAutomata/Meta/Literal.lean` has them, copied so the module does not import that one), `Avoid`, `avoid_nil`, `avoid_split`, `Stripped`, `f2_wf`, `rep_strip`, `seq_strip`, `alt_strip`, `sortedB_of_canon`, `sortedU_of_canon`, `valid_oneB`, `valid_oneU`, `canon_oneB`, `canon_oneU`, `has_diffB`, `has_diffU`, `not_hasB_of_empty`, `not_hasU_of_empty`, `enc_big`, `toUInt8_eq_iff`, `enc_avoid`, `strip_aux`.
+- **Port definitions changed:** none (nothing under `Leangrep/`, `Tests/` or `scripts/` changed). `PORT_MAP.md`: a note on the `strip.rs` row (status unchanged).
+- **Run first** (`runfirst.txt`, before any proof): `regex-spec: 27 passed, 0 failed, 0 skipped` (the check `stripFromMatchAscii_spec` is among them).
+- **Counts before (P20.7) and after (`four-*`, all exit 0):** `lake build` 465 jobs before, 466 after (the new module); `lake test` 76 summary lines, 732,900 passed, 0 failed, 25,968 skipped both; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary.** `leangrep` sha256 `be8a176a1344329088b9df012aea2aeb21e3e19c937544b4727913edb264e6d1` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test` `97a2f6232ad8c10c9141dfd66465c3d03632c570c511188df1e5c487b130b4c3`.
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.9 (by PLAN.md's rule for the order of Phase 20).

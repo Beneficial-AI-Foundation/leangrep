@@ -196,7 +196,7 @@ Rust paths are relative to `reference/ripgrep/crates/regex/src/`.
 |---|---|---|---|---|---|
 | `config.rs` | 230 | `Leangrep/GrepRegex/Config.lean`, `GrepRegex/Api.lean` | P1.5, P4.2 | done | `Config` with defaults in `Api.lean` (P1.5); `ConfiguredHIR` in `Config.lean` (P4.2). |
 | `ast.rs` | 111 | `Leangrep/GrepRegex/Ast.lean` | P4.2 | done | `char::is_uppercase` from regex-syntax's `Uppercase` table. |
-| `strip.rs` | 81 | `Leangrep/GrepRegex/Strip.lean` | P4.2 | done |  |
+| `strip.rs` | 81 | `Leangrep/GrepRegex/Strip.lean` | P4.2 | done | P20.8: `stripFromMatchAscii_spec` (a successful strip of a well-formed HIR is well formed and matches what the HIR matches, less the matches that contain the byte) is proved in `LeangrepProofs/GrepRegex/Strip.lean`. |
 | `ban.rs` | 50 | `Leangrep/GrepRegex/Ban.lean` | P4.2 | done |  |
 | `non_matching.rs` | 71 | `Leangrep/GrepRegex/NonMatching.lean` | P4.2, P18.5a | done | A class's sequences come from `Utf8Sequences.toArrayFast` (P18.5a). P20.5: `nonMatchingBytes_spec` (no match of a well-formed HIR contains a byte of `nonMatchingBytes`) is proved in `LeangrepProofs/GrepRegex/NonMatching.lean`. |
 | `error.rs` | 61 | `Leangrep/GrepRegex/Error.lean` | P4.2 | done | Messages without Rust's caret lines (D-015). |
