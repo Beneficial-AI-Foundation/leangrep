@@ -22284,7 +22284,7 @@ index 464501c..8708426 100755
 - Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
   pass.
 
-### P20.5 `[ ]` No match contains a non-matching byte: `nonMatchingBytes_spec`
+### P20.5 `[x]` No match contains a non-matching byte: `nonMatchingBytes_spec`
 
 - Depends on: P20.2.
 - **Statement**, in a new module `LeangrepProofs/GrepRegex/NonMatching.lean` (namespace

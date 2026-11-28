@@ -18958,3 +18958,20 @@ Started from `9165f89fafed75e0ec972b1a4a33e80ee92e520b` (`semaraugusto/phase20`)
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.5 (by PLAN.md's rule for the order of Phase 20).
+
+## Session 278: 2026-11-27: P20.5: No match contains a non-matching byte: `nonMatchingBytes_spec`
+
+Started from `e72c5a34512f3b22c36d69be1282dc1d29e75edf` (`semaraugusto/phase20`). Evidence: `.lake/p20/P20.5/`.
+
+- **Theorem proved**, in the new module `LeangrepProofs/GrepRegex/NonMatching.lean` (imported by `LeangrepProofs.lean`): `GrepRegex.nonMatchingBytes_spec` (the `PRIMARY_SPEC (A3)` line is directly above it, statement pasted as printed), with an axiom guard (`[propext, Classical.choice, Quot.sound]`). The task names no lean-regex file: no citation.
+- **Plan gap, not a deviation of the statement.** The task's "How" points at the `ByteSet` lemmas of `LeangrepProofs/RegexAutomata/Util/Alphabet.lean`, but those are about `Util.Alphabet.ByteSet`; `removeMatchingBytes` uses `Matcher.ByteSet` (`Leangrep/Matcher.lean`: four words in an `Array UInt64`, `remove` by `Array.modify`, `removeAll` a fold of `remove` over a private `range` list). So the module proves its own facts about that type. No port text changed.
+- **Route.** `rmb_mono` (induction on `WF`): `removeMatchingBytes` never turns a clear bit on (`contains_remove_mono` from `get_modify` and `w_mono`). `rmb_spec` (induction on `WF`): a match's byte `hay[j]` is removed. Literal: `bytesAt_get` reads the byte from `BytesAt`, `bytearray_foldl_eq` turns the port's `ByteArray.foldl` into a list fold, `foldl_hit` finds it. Byte class: the range containing it, `removeAll_hit`. Unicode class: `Utf8.byte_covered` (P13.43) gives a sequence and a range, `Utf8.toArrayFast_eq` (P18.5a) turns the port's loop into `toArray`. Look-around: `e = s`. Repetition and concatenation: `rep_spec` and `seq_spec` by `rep_succ_iff` and `seq_cons_iff` (a byte in an earlier member stays removed by `rmb_mono`). Alternation: the member that matches, then `rmb_mono` for the rest.
+- **Helper lemmas:** `bytesAt_get`, `loop_eq`, `bytearray_foldl_eq`, `w_mono`, `w_self`, `get_modify`, `contains_remove_mono`, `contains_remove_self`, `foldl_mono`, `foldl_hit`, `removeAll_eq`, `removeAll_mono`, `removeAll_hit`, `rmb_repetition`, `rmb_capture`, `rmb_concat`, `rmb_alternation`, `rmb_literal`, `rmb_classBytes`, `rmb_classUnicode`, `foldl_arr_mono`, `bytes_foldl_mono`, `rmb_mono`, `foldl_arr_hit`, `rep_spec`, `seq_spec`, `spec_literal`, `spec_classBytes`, `spec_classUnicode`, `rmb_spec`. The three `spec_*` lemmas are separate because `rmb_spec` alone exceeded the heartbeat limit.
+- **Port definitions changed:** none. Nothing under `Leangrep/`, `Tests/` or `scripts/` changed. `PORT_MAP.md`: one sentence added to the notes of the `non_matching.rs` row (status unchanged).
+- **Run first** (`runfirst.txt`): `regex-spec: 26 passed, 0 failed, 0 skipped` (the check `nonMatchingBytes_spec` is among them).
+- **Counts before and after (`four-*`; all four exit 0):** `lake build` 464 jobs before, 465 after (the new module); `lake test` 76 summary lines, 732,899 passed, 0 failed, 25,968 skipped both; `difftest-selftest` 26 passed, 0 failed; `difftest` 2,903 passed, 0 failed; `lint: ok`.
+- **Binary.** `leangrep` sha256 `2c15d9b3e4c5708fbf1037f71058c168ff1621237c1becb279ad5bc3d579322a` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test` `1c2fed31985ad591fd92c1524eb724d13a38cc55a6afe572712f65ef202ab2c4` after (the earlier value).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.6 (by PLAN.md's rule for the order of Phase 20).
