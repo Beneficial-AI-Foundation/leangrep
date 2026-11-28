@@ -20070,3 +20070,39 @@ Next: P20.13l.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13m.
+
+## Session 329: 2026-11-28: P20.13m: A1: `LiteralTrie.add`
+
+- **Started from** `05f954d3d5e1977f875af846353dfde659e7866d` (session 328), branch `semaraugusto/phase20`.
+- **Done.** A new module, `LeangrepProofs/RegexAutomata/Nfa/Thompson/LiteralTrie.lean` (imported by `LeangrepProofs.lean`, after `…Thompson.Compiler`; `lake build` is 475 jobs, one more than before). I chose
+  a new module, not `Compiler.lean`: it imports only the port's `LiteralTrie` and `Builder.lean`'s proof module, builds in about a second on its own, and leaves the 4,657-line `Compiler.lean` untouched;
+  P20.13n's `compile_hir` (in `Compiler.lean`) will need `import LeangrepProofs.RegexAutomata.Nfa.Thompson.LiteralTrie` there. Theorems, as printed: `LiteralTrie.add_spec` (axioms
+  `[propext, Classical.choice, Quot.sound]`) and `LiteralTrie.forward_wf` (`[propext, Quot.sound]`), each with its guard; the definitions `LiteralTrie.Accepts` and `LiteralTrie.WF` (six fields, with
+  `parent_unique`, A-47) as printed. `verify-printed.py PLAN.md P20.13m` on `Builder.lean` + `Compiler.lean` + `LiteralTrie.lean` concatenated: 1 block, 4 pieces ok, 0 bad (and on `LiteralTrie.lean` alone).
+  Nothing in an earlier module changed. No lean-regex file named by the task: no citation.
+- **Proof route.** `add` is a `forIn` over the bytes whose body is `getOrAddState`, then `State.addMatch` of the end state. The invariant is `WFx t p` (`WF` with `leaf_match` waived at `p`, the state the
+  loop has reached: a newly pushed leaf has no chunk until `addMatch`) with `Reach t 0 w p` (the bytes read so far lead to `p`, last step last) and `p < t.states.size`.
+  1. `getOrAddState`: `goa_eq` (its body, `rfl` after `rw [eq_def]` and one `congr`), `goa_loop_spec` (the `while` over the active chunk, by induction on `size - i` with `Lean.Loop.forIn_eq_of_monadTail`: the
+     byte is found, or the scan stopped at `j` with every byte before it smaller and the one at `j` larger), `getOrAddState_spec`. Found: nothing changes and `p` is not a leaf, so the waiver is
+     vacuous (`WFx.nonleaf`). Pushed: `insertChild` (push `{}`, insert the transition at `j`), whose `WFx` is `wfx_insertChild` field by field (`ic_next_lt`, `ic_chunks_tile`, `ic_chunk_sorted` with
+     `sorted_insert` and `chunk_end_le_active`: a frozen chunk ends at or before the insertion point; `ic_leaf_match`; `ic_parent_unique` with `ic_trans`, the old index of a new one), the same
+     `Accepts` (`ic_accepts`: the new leaf has no chunk and no transition, `ic_new_not_accepts`) and the path extended.
+  2. The loop: `add_loop`, by induction on the list. 3. `markMatch` (`add`'s last line): `mm_wf` (`WF` back; `addMatch_cases`), `mm_accepts` (`Accepts` of the new trie is `Accepts` of the old or `Reach` to the end state).
+  4. `add_spec`: `Reach.unique` (two paths to one state have the same bytes, by `next_lt` and `parent_unique`: A-47's field) turns "reaches the end state" into `w = bytes`. `forward_wf`: the empty trie has no transition.
+- **Helper lemmas** (all in `LiteralTrie.lean`, namespace `LiteralTrie` unless noted): `goaBody`, `insertChild`, `goa_loop`, `goa_eq`, `goa_loop_spec`, `bang_of_get?`, `insertIdx!_eq`, `insertIdx!_size`, `insertIdx!_get?`,
+  `insertIdx!_mem`, `insertIdx!_getBang`, `sorted_insert`, `chunk_end_mono`, `chunk_end_le_active`, `ic_size`, `ic_rev`, `insState`, `ic_cases`, `ic_get_new`, `ic_get_p`, `WFx`, `WF.toX`, `insState_chunks`, `insState_as`,
+  `insState_size`, `ic_next_lt`, `ic_chunks_tile`, `ic_chunk_sorted`, `mem_of_get?`, `ic_leaf_match`, `ic_trans`, `ic_parent_unique`, `wfx_insertChild`, `ic_old`, `ic_new_not_accepts`, `ic_accepts`, `Reach`, `Reach.le`,
+  `Reach.cons`, `Reach.accepts`, `get?_of_mem`, `Reach.unique`, `Reach.ic`, `WFx.nonleaf`, `getOrAddState_spec`, `addMatch_trans`, `addMatch_chunks_ne`, `addMatch_cases`, `push_bang_lt`, `markMatch`, `mm_cases`,
+  `mm_old`, `mm_size`, `mm_trans`, `mm_chunks_tile`, `mm_chunk_sorted`, `mm_wf`, `Reach.mm`, `mm_accepts`, `addBody`, `add_eq`, `add_loop`.
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 141 passed, 0 failed, 0 skipped` (the check `LiteralTrie.add_spec` among them).
+- **Port definitions changed:** none. `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`. `PORT_MAP.md`: a P20.13m clause on the `nfa/thompson/literal_trie.rs` row (the theorems are about that file);
+  status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 474 jobs before, 475 after (the new module); `lake test` 76 summary lines, 733,014 passed, 0 failed, 25,968 skipped, exit 0 both;
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test`
+  `a8350aeb1b589589def80d8325ff656306da4101611f73a8e31d56cb3671d577` (unchanged).
+- **Evidence:** `.lake/p20/P20.13m/` (`runfirst.txt`, `four.sh`, `four-*`, `W.lean` the scratch development file, `assemble.py`, `Module.lean`; session 297's files are kept).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13n.
