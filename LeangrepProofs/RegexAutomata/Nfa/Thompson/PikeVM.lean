@@ -1,0 +1,846 @@
+import Leangrep.RegexAutomata.Nfa.Thompson.PikeVM
+import LeangrepProofs.RegexAutomata.Nfa.Thompson.Nfa
+
+/-!
+# The PikeVM's invariants, and the epsilon closure's lemma (PLAN.md P20.15)
+
+What the proofs of the PikeVM's half search (P20.15a and after, P20.16) share:
+
+* `SparseSet.members`, `SparseSet.Wf` (a set of capacity `cap` is valid), with `contains_iff` and
+  `add_wf`: the sparse sets of the cache are lists in insertion order;
+* `NFA.EpsStep` and `NFA.EpsReach`: the epsilon moves of `NFA.Step` (`Nfa.lean`) at one position,
+  and a chain of them that avoids a set of states;
+* `ClosureInv`, `StackRep`, `Frame`: the depth-first search the epsilon closure runs;
+  `PikeVM.epsilonClosure_spec` (the closure's lemma) and `epsilonClosure_closed` (a closed `next`
+  stays closed). `epsilonClosureExplore` and `epsilonClosure.go` are `partial_fixpoint`: their
+  lemmas unfold `eq_1` and induct on a measure that is an argument of the lemma (the states not in
+  the set, then the stack's size);
+* the invariants of the half search, as definitions the tasks after this one print statements
+  about: `PikeVM.Cache.Wf` (the cache), `NFA.EpsClosed`, `NFA.Threads` (the thread list: states of
+  `curr` at a position with a start each, non-decreasing), `NFA.Useful`, `NFA.Covers` (what is
+  kept) and `NFA.Accounted`, and `PikeVM.LoopInv`, which `searchLoop` keeps from one round to the next.
+
+Structure after lean-regex (`reference/lean-regex`, commit `b268c97`, Apache-2.0):
+`correctness/RegexCorrectness/VM/EpsilonClosure/Lemmas.lean` (`UpperInv`, `LowerInvStep`,
+`LowerBound`: the invariant of the closure's stack loop), `correctness/RegexCorrectness/VM/Path/EpsilonClosure.lean`
+(the closure's states are the ones reached by paths) and `correctness/RegexCorrectness/VM/Search/Lemmas.lean`
+(the loop's invariant). Nothing is copied: that PikeVM has no capture slots in its closure, no look-around
+matchers, one pattern, and the leftmost start is new here; its library needs Mathlib (D-020).
+-/
+
+namespace Leangrep.RegexAutomata
+open Util
+
+theorem StateID.asUsize_inj {a b : StateID} (h : a.asUsize = b.asUsize) : a = b := by
+  obtain ⟨⟨a⟩⟩ := a
+  obtain ⟨⟨b⟩⟩ := b
+  simp only [StateID.asUsize, SmallIndex.asUsize] at h
+  have := UInt32.toNat_inj.mp h
+  subst this; rfl
+
+theorem StateID.beq_iff {a b : StateID} : (a == b) = true ↔ a = b := by
+  obtain ⟨⟨a⟩⟩ := a
+  obtain ⟨⟨b⟩⟩ := b
+  have : (instBEqStateID.beq ⟨⟨a⟩⟩ ⟨⟨b⟩⟩) = (a == b) := rfl
+  show instBEqStateID.beq _ _ = true ↔ _
+  rw [this]
+  simp
+
+theorem StateID.newUnchecked_asUsize (a : StateID) : StateID.newUnchecked a.asUsize = a := by
+  obtain ⟨⟨a⟩⟩ := a
+  simp [StateID.newUnchecked, SmallIndex.newUnchecked, StateID.asUsize, SmallIndex.asUsize]
+
+theorem StateID.asUsize_newUnchecked {k : Nat} (h : k < 2 ^ 32) :
+    (StateID.newUnchecked k).asUsize = k := by
+  simp [StateID.newUnchecked, SmallIndex.newUnchecked, StateID.asUsize, SmallIndex.asUsize]
+  omega
+
+theorem getElem!_set! {α} [Inhabited α] (xs : Array α) (i j : Nat) (v : α) (hj : j < xs.size) :
+    (xs.set! i v)[j]! = if i = j then v else xs[j]! := by
+  have hj' : j < (xs.set! i v).size := by simpa using hj
+  rw [getElem!_pos (xs.set! i v) j hj', getElem!_pos xs j hj]
+  simp only [Array.set!_eq_setIfInBounds, Array.getElem_setIfInBounds hj]
+
+namespace Util.SparseSet
+
+/-- The members, in insertion order. -/
+def members (s : SparseSet) : List StateID := (List.range s.len).map fun i => s.dense[i]!
+
+def Wf (s : SparseSet) (cap : Nat) : Prop :=
+  s.dense.size = cap ∧ s.sparse.size = cap ∧ s.len ≤ cap ∧
+    ∀ i, i < s.len → (s.dense[i]!).asUsize < cap ∧ (s.sparse[(s.dense[i]!).asUsize]!).asUsize = i
+
+theorem mem_members {s : SparseSet} {x : StateID} :
+    x ∈ members s ↔ ∃ i, i < s.len ∧ s.dense[i]! = x := by
+  simp [members]
+
+theorem length_members (s : SparseSet) : (members s).length = s.len := by simp [members]
+
+theorem Wf.lt {s : SparseSet} {cap : Nat} (h : Wf s cap) {x : StateID} (hx : x ∈ members s) :
+    x.asUsize < cap := by
+  obtain ⟨i, hi, rfl⟩ := mem_members.mp hx
+  exact (h.2.2.2 i hi).1
+
+theorem Wf.nodup {s : SparseSet} {cap : Nat} (h : Wf s cap) : (members s).Nodup := by
+  unfold members
+  rw [List.Nodup, List.pairwise_map]
+  refine List.Pairwise.imp_of_mem ?_ List.nodup_range
+  intro i j hi hj hne heq
+  have hi' := List.mem_range.mp hi
+  have hj' := List.mem_range.mp hj
+  have a := (h.2.2.2 i hi').2
+  have b := (h.2.2.2 j hj').2
+  rw [heq] at a
+  rw [a] at b
+  exact hne b
+
+theorem contains_iff {s : SparseSet} {cap : Nat} (h : Wf s cap) (x : StateID) :
+    s.contains x = true ↔ x ∈ members s := by
+  unfold contains
+  simp only [Bool.and_eq_true, decide_eq_true_eq, StateID.beq_iff]
+  constructor
+  · rintro ⟨h1, h2⟩
+    exact mem_members.mpr ⟨_, h1, h2⟩
+  · intro hx
+    obtain ⟨i, hi, rfl⟩ := mem_members.mp hx
+    rw [(h.2.2.2 i hi).2]
+    exact ⟨hi, rfl⟩
+
+theorem Wf.len_lt {s : SparseSet} {cap : Nat} (h : Wf s cap) {x : StateID} (hx : x.asUsize < cap)
+    (hnm : x ∉ members s) : s.len < cap := by
+  have hnd : (x :: members s).Nodup := List.nodup_cons.mpr ⟨hnm, h.nodup⟩
+  have hnd2 : ((x :: members s).map StateID.asUsize).Nodup := by
+    rw [List.Nodup, List.pairwise_map]
+    refine List.Pairwise.imp ?_ hnd
+    intro a b hab heq
+    exact hab (StateID.asUsize_inj heq)
+  have hsub : (x :: members s).map StateID.asUsize ⊆ List.range cap := by
+    intro k hk
+    rw [List.mem_range]
+    rcases List.mem_map.mp hk with ⟨y, hy, rfl⟩
+    rcases List.mem_cons.mp hy with rfl | hy
+    · exact hx
+    · exact h.lt hy
+  have := hnd2.length_le_of_subset hsub
+  simp [length_members] at this
+  omega
+
+theorem add_wf {s : SparseSet} {cap : Nat} (h : Wf s cap) (hcap : cap ≤ StateID.LIMIT) {x : StateID}
+    (hx : x.asUsize < cap) (hnm : x ∉ members s) :
+    Wf (s.add x) cap ∧ members (s.add x) = members s ++ [x] := by
+  have hlen := h.len_lt hx hnm
+  have hds : s.dense.size = cap := h.1
+  have hss : s.sparse.size = cap := h.2.1
+  have hc : s.len < s.capacity := by unfold capacity; omega
+  have hlim : cap < 2 ^ 32 := by
+    have : StateID.LIMIT = 0x7FFF_FFFE + 1 := rfl
+    omega
+  have hnew : (StateID.newUnchecked s.len).asUsize = s.len := StateID.asUsize_newUnchecked (by omega)
+  unfold add
+  simp only [hc, ↓reduceIte]
+  have hd : ∀ i, i < s.len → (s.dense.set! s.len x)[i]! = s.dense[i]! := by
+    intro i hi
+    rw [getElem!_set! _ _ _ _ (by omega)]; simp only [show s.len ≠ i by omega, ite_false]
+  have hdl : (s.dense.set! s.len x)[s.len]! = x := by
+    rw [getElem!_set! _ _ _ _ (by omega)]; simp only [ite_true]
+  refine ⟨⟨?_, ?_, ?_, ?_⟩, ?_⟩
+  · simp [h.1]
+  · simp [h.2.1]
+  · show s.len + 1 ≤ cap
+    omega
+  · intro i hi
+    show ((s.dense.set! s.len x)[i]!).asUsize < cap ∧
+      (((s.sparse.set! x.asUsize (StateID.newUnchecked s.len))[((s.dense.set! s.len x)[i]!).asUsize]!)).asUsize = i
+    by_cases hil : i < s.len
+    · rw [hd i hil]
+      have h1 := h.2.2.2 i hil
+      refine ⟨h1.1, ?_⟩
+      have hne : x.asUsize ≠ s.dense[i]!.asUsize := by
+        intro heq
+        apply hnm
+        have : s.dense[i]! = x := StateID.asUsize_inj heq.symm
+        exact mem_members.mpr ⟨i, hil, this⟩
+      rw [getElem!_set! _ _ _ _ (by omega)]
+      simp only [hne, ite_false]
+      exact h1.2
+    · have hi' : i < s.len + 1 := hi
+      have : i = s.len := by omega
+      subst this
+      rw [hdl]
+      refine ⟨hx, ?_⟩
+      rw [getElem!_set! _ _ _ _ (by omega)]; simp only [ite_true]
+      exact hnew
+  · unfold members
+    show (List.range (s.len + 1)).map (fun i => (s.dense.set! s.len x)[i]!) = _
+    rw [List.range_succ, List.map_append]
+    simp only [List.map_cons, List.map_nil, hdl]
+    congr 1
+    exact List.map_congr_left fun i hi => hd i (List.mem_range.mp hi)
+
+end Util.SparseSet
+
+namespace Nfa.Thompson
+open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+open Util (SparseSet)
+open Util.SparseSet (members)
+
+/-- An epsilon step: a move of a thread that reads no byte. -/
+def NFA.EpsStep (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (a b : StateID) : Prop :=
+  NFA.Step nfa hay hs (a, pos) (b, pos)
+
+theorem NFA.epsStep_iff (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (a b : StateID) :
+    nfa.EpsStep hay hs pos a b ↔
+      (match nfa.state a with
+       | .look l next => nfa.lookMatcher.matches l hay pos hs = true ∧ b = next
+       | .union alts => b ∈ alts.toList
+       | .binaryUnion x y => b = x ∨ b = y
+       | .capture next .. => b = next
+       | _ => False) := by
+  unfold NFA.EpsStep
+  constructor
+  · intro h
+    cases h with
+    | look sid l next i h hl => simp [h, hl]
+    | union sid alts next i h hn => simp [h, hn]
+    | binaryUnion1 sid x y i h => simp [h]
+    | binaryUnion2 sid x y i h => simp [h]
+    | capture sid next pid g slot i h => simp [h]
+  · intro h
+    split at h
+    · rename_i l next hst
+      obtain ⟨h1, rfl⟩ := h
+      exact NFA.Step.look a l _ pos hst h1
+    · rename_i alts hst
+      exact NFA.Step.union a alts b pos hst h
+    · rename_i x y hst
+      rcases h with rfl | rfl
+      · exact NFA.Step.binaryUnion1 a b y pos hst
+      · exact NFA.Step.binaryUnion2 a x b pos hst
+    · rename_i next pid g slot hst
+      subst h
+      exact NFA.Step.capture a b pid g slot pos hst
+    · exact h.elim
+
+/-- A chain of epsilon steps from `a` to `c` at `pos`, none of whose states satisfies `S`. -/
+inductive NFA.EpsReach (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (S : StateID → Prop) :
+    StateID → StateID → Prop
+  | refl (a : StateID) (ha : ¬ S a) : NFA.EpsReach nfa hay hs pos S a a
+  | step (a b c : StateID) (ha : ¬ S a) (h : nfa.EpsStep hay hs pos a b)
+      (t : NFA.EpsReach nfa hay hs pos S b c) : NFA.EpsReach nfa hay hs pos S a c
+
+theorem NFA.EpsReach.not_src {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {S : StateID → Prop}
+    {a c : StateID} (h : NFA.EpsReach nfa hay hs pos S a c) : ¬ S a := by
+  cases h with
+  | refl _ ha => exact ha
+  | step _ _ _ ha _ _ => exact ha
+
+theorem NFA.EpsReach.not_tgt {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {S : StateID → Prop}
+    {a c : StateID} (h : NFA.EpsReach nfa hay hs pos S a c) : ¬ S c := by
+  induction h with
+  | refl _ ha => exact ha
+  | step _ _ _ _ _ _ ih => exact ih
+
+theorem NFA.EpsReach.snoc {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {S : StateID → Prop}
+    {a b c : StateID} (h : NFA.EpsReach nfa hay hs pos S a b) (hbc : nfa.EpsStep hay hs pos b c)
+    (hc : ¬ S c) : NFA.EpsReach nfa hay hs pos S a c := by
+  induction h with
+  | refl a ha => exact .step a c c ha hbc (.refl c hc)
+  | step a x b ha hax t ih => exact .step a x c ha hax (ih hbc)
+
+/-! ### The closure's invariant -/
+
+/-- What the epsilon closure keeps while it runs (a depth-first search from `sid`): `nextSet` is
+the old members `V0` followed by states reached from `sid` by epsilon steps that avoid `V0`; the
+states waiting on the stack are `P`; every epsilon step from a new member lands in `nextSet` or on
+the stack; and everything `sid` reaches (avoiding `V0`) is in `nextSet` or reached from the stack.
+Structure after lean-regex's `UpperInv` and `LowerInvStep` (`VM/EpsilonClosure/Lemmas.lean`). -/
+structure ClosureInv (nfa : NFA) (hay : ByteArray) (hs pos cap : Nat) (V0 : List StateID)
+    (sid : StateID) (ns : SparseSet) (P : List StateID) : Prop where
+  wf : ns.Wf cap
+  pre : ∃ new, members ns = V0 ++ new
+  sound : ∀ x ∈ members ns, x ∉ V0 → nfa.EpsReach hay hs pos (· ∈ V0) sid x
+  pend_lt : ∀ p ∈ P, p.asUsize < cap
+  pend : ∀ p ∈ P, p ∈ members ns ∨ nfa.EpsReach hay hs pos (· ∈ V0) sid p
+  closed : ∀ x ∈ members ns, x ∉ V0 → ∀ y, nfa.EpsStep hay hs pos x y → y ∈ members ns ∨ y ∈ P
+  complete : ∀ r, nfa.EpsReach hay hs pos (· ∈ V0) sid r →
+    r ∈ members ns ∨ ∃ p ∈ P, nfa.EpsReach hay hs pos (· ∈ V0) p r
+
+theorem ClosureInv.congr {nfa : NFA} {hay : ByteArray} {hs pos cap : Nat} {V0 : List StateID}
+    {sid : StateID} {ns : SparseSet} {P P' : List StateID}
+    (h : ClosureInv nfa hay hs pos cap V0 sid ns P) (hPP : ∀ p, p ∈ P ↔ p ∈ P') :
+    ClosureInv nfa hay hs pos cap V0 sid ns P' where
+  wf := h.wf
+  pre := h.pre
+  sound := h.sound
+  pend_lt := fun p hp => h.pend_lt p ((hPP p).mpr hp)
+  pend := fun p hp => h.pend p ((hPP p).mpr hp)
+  closed := fun x hx hx0 y hy => (h.closed x hx hx0 y hy).imp_right fun hy => (hPP y).mp hy
+  complete := fun r hr => (h.complete r hr).imp_right fun ⟨p, hp, hpr⟩ => ⟨p, (hPP p).mp hp, hpr⟩
+
+/-- A chain from a member `x` of the closed part leaves it only through the stack. -/
+theorem ClosureInv.leave {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {V0 : List StateID}
+    {ns : SparseSet} {P : List StateID}
+    (hcl : ∀ x ∈ members ns, x ∉ V0 → ∀ y, nfa.EpsStep hay hs pos x y → y ∈ members ns ∨ y ∈ P)
+    {x r : StateID} (hx : x ∈ members ns) (h : nfa.EpsReach hay hs pos (· ∈ V0) x r) :
+    r ∈ members ns ∨ ∃ p ∈ P, nfa.EpsReach hay hs pos (· ∈ V0) p r := by
+  induction h with
+  | refl a ha => exact .inl hx
+  | step a b c ha hab t ih =>
+    rcases hcl a hx ha b hab with hb | hb
+    · exact ih hb
+    · exact .inr ⟨b, hb, t⟩
+
+/-- The state in hand is already in `nextSet`: drop it. -/
+theorem ClosureInv.skip {nfa : NFA} {hay : ByteArray} {hs pos cap : Nat} {V0 : List StateID}
+    {sid : StateID} {ns : SparseSet} {s : StateID} {P : List StateID}
+    (h : ClosureInv nfa hay hs pos cap V0 sid ns (s :: P)) (hs' : s ∈ members ns) :
+    ClosureInv nfa hay hs pos cap V0 sid ns P where
+  wf := h.wf
+  pre := h.pre
+  sound := h.sound
+  pend_lt := fun p hp => h.pend_lt p (List.mem_cons_of_mem _ hp)
+  pend := fun p hp => h.pend p (List.mem_cons_of_mem _ hp)
+  closed := fun x hx hx0 y hy => by
+    rcases h.closed x hx hx0 y hy with hy | hy
+    · exact .inl hy
+    · rcases List.mem_cons.mp hy with rfl | hy
+      · exact .inl hs'
+      · exact .inr hy
+  complete := fun r hr => by
+    have hcl : ∀ x ∈ members ns, x ∉ V0 → ∀ y, nfa.EpsStep hay hs pos x y → y ∈ members ns ∨ y ∈ P := by
+      intro x hx hx0 y hy
+      rcases h.closed x hx hx0 y hy with hy | hy
+      · exact .inl hy
+      · rcases List.mem_cons.mp hy with rfl | hy
+        · exact .inl hs'
+        · exact .inr hy
+    rcases h.complete r hr with hr | ⟨p, hp, hpr⟩
+    · exact .inl hr
+    · rcases List.mem_cons.mp hp with rfl | hp
+      · exact ClosureInv.leave hcl hs' hpr
+      · exact .inr ⟨p, hp, hpr⟩
+
+/-- The state in hand is new: add it, and its epsilon successors `Q` wait. -/
+theorem ClosureInv.add {nfa : NFA} {hay : ByteArray} {hs pos cap : Nat} {V0 : List StateID}
+    {sid : StateID} {ns : SparseSet} {s : StateID} {P Q : List StateID}
+    (h : ClosureInv nfa hay hs pos cap V0 sid ns (s :: P)) (hcap : cap ≤ StateID.LIMIT)
+    (hnm : s ∉ members ns) (hQ : ∀ y, nfa.EpsStep hay hs pos s y ↔ y ∈ Q)
+    (hQlt : ∀ y ∈ Q, y.asUsize < cap) :
+    ClosureInv nfa hay hs pos cap V0 sid (ns.add s) (Q ++ P) := by
+  have hs_lt : s.asUsize < cap := h.pend_lt s (List.mem_cons_self ..)
+  obtain ⟨hwf', hmem⟩ := SparseSet.add_wf h.wf hcap hs_lt hnm
+  have hsR : nfa.EpsReach hay hs pos (· ∈ V0) sid s := by
+    rcases h.pend s (List.mem_cons_self ..) with h1 | h1
+    · exact absurd h1 hnm
+    · exact h1
+  have hsV0 : s ∉ V0 := hsR.not_tgt
+  have sub : ∀ x, x ∈ members ns → x ∈ members (ns.add s) := by
+    intro x hx; rw [hmem]; exact List.mem_append_left _ hx
+  have hs_in : s ∈ members (ns.add s) := by rw [hmem]; simp
+  refine ⟨hwf', ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · obtain ⟨new, hnew⟩ := h.pre
+    exact ⟨new ++ [s], by rw [hmem, hnew, List.append_assoc]⟩
+  · intro x hx hx0
+    rw [hmem] at hx
+    rcases List.mem_append.mp hx with hx | hx
+    · exact h.sound x hx hx0
+    · rcases List.mem_singleton.mp hx with rfl; exact hsR
+  · intro p hp
+    rcases List.mem_append.mp hp with hp | hp
+    · exact hQlt p hp
+    · exact h.pend_lt p (List.mem_cons_of_mem _ hp)
+  · intro p hp
+    rcases List.mem_append.mp hp with hp | hp
+    · by_cases hp0 : p ∈ V0
+      · left; apply sub
+        obtain ⟨new, hnew⟩ := h.pre
+        rw [hnew]; exact List.mem_append_left _ hp0
+      · right; exact hsR.snoc ((hQ p).mpr hp) hp0
+    · rcases h.pend p (List.mem_cons_of_mem _ hp) with h1 | h1
+      · exact .inl (sub p h1)
+      · exact .inr h1
+  · intro x hx hx0 y hy
+    rw [hmem] at hx
+    rcases List.mem_append.mp hx with hx | hx
+    · rcases h.closed x hx hx0 y hy with h1 | h1
+      · exact .inl (sub y h1)
+      · rcases List.mem_cons.mp h1 with rfl | h1
+        · exact .inl hs_in
+        · exact .inr (List.mem_append_right _ h1)
+    · rcases List.mem_singleton.mp hx with rfl
+      exact .inr (List.mem_append_left _ ((hQ y).mp hy))
+  · intro r hr
+    rcases h.complete r hr with h1 | ⟨p, hp, hpr⟩
+    · exact .inl (sub r h1)
+    · rcases List.mem_cons.mp hp with rfl | hp
+      · cases hpr with
+        | refl _ _ => exact .inl hs_in
+        | step _ b _ _ hab t => exact .inr ⟨b, List.mem_append_left _ ((hQ b).mp hab), t⟩
+      · exact .inr ⟨p, List.mem_append_right _ hp, hpr⟩
+
+/-- The closure's stack, top first, as the states waiting to be explored (`P`): an explore frame
+is `2 * sid`, a restore frame is `2 * slot + 1` over the raw slot value it restores. -/
+inductive StackRep : List Nat → List StateID → Prop
+  | nil : StackRep [] []
+  | explore (s : StateID) (l : List Nat) (P : List StateID) :
+      StackRep l P → StackRep (2 * s.asUsize :: l) (s :: P)
+  | restore (slot raw : Nat) (l : List Nat) (P : List StateID) :
+      StackRep l P → StackRep ((2 * slot + 1) :: raw :: l) P
+
+/-- What the closure leaves alone: the current set, the pattern and match slots, and the sizes of the tables. -/
+def Frame (a b : PikeVM.SearchState) : Prop :=
+  b.currSet = a.currSet ∧ b.currTable.size = a.currTable.size ∧ b.nextTable.size = a.nextTable.size ∧
+    b.pid = a.pid ∧ b.matchSlots = a.matchSlots
+
+theorem Frame.refl (a : PikeVM.SearchState) : Frame a a := ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+theorem Frame.trans {a b c : PikeVM.SearchState} (h1 : Frame a b) (h2 : Frame b c) : Frame a c :=
+  ⟨h2.1.trans h1.1, h2.2.1.trans h1.2.1, h2.2.2.1.trans h1.2.2.1, h2.2.2.2.1.trans h1.2.2.2.1,
+    h2.2.2.2.2.trans h1.2.2.2.2⟩
+
+theorem PikeVM.copySlots_size (src : Array Nat) (so : Nat) (dst : Array Nat) (d : Nat) (n : Nat) :
+    (PikeVM.copySlots src so dst d n).size = dst.size := by
+  induction n generalizing dst with
+  | zero => rw [PikeVM.copySlots.eq_1]
+  | succ j ih => rw [PikeVM.copySlots]; simp [ih]
+
+theorem SparseSet.add_len (s : SparseSet) (x : StateID) (h : s.len < s.capacity) :
+    (s.add x).len = s.len + 1 := by
+  unfold SparseSet.add
+  simp [h]
+
+theorem PikeVM.pushAlternates_rep (alts : Array StateID) :
+    ∀ (i : Nat) (stack : Array Nat) (P : List StateID), StackRep stack.toList.reverse P →
+      StackRep (PikeVM.pushAlternates alts stack (i + 1)).toList.reverse
+        (((List.range i).map fun j => alts[j + 1]!) ++ P) := by
+  intro i
+  induction i with
+  | zero => intro stack P h; rw [PikeVM.pushAlternates.eq_2]; simpa using h
+  | succ i ih =>
+    intro stack P h
+    rw [PikeVM.pushAlternates.eq_3 _ _ _ (by omega)]
+    have := ih (stack.push (PikeVM.FollowEpsilon.explore alts[i + 1]!)) (alts[i + 1]! :: P) (by
+      simp only [Array.toList_push, List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
+        List.singleton_append]
+      exact StackRep.explore _ _ _ h)
+    rw [List.range_succ, List.map_append]
+    simpa [List.append_assoc] using this
+
+theorem PikeVM.epsilonClosureExplore_spec (self : PikeVM) (input : Input) (pos off n sps : Nat)
+    (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (V0 : List StateID) (sid : StateID) :
+    ∀ (k : Nat) (st : PikeVM.SearchState) (s : StateID) (P : List StateID),
+      self.nfa.states.size - st.nextSet.len = k →
+      ClosureInv self.nfa input.haystack input.haystackStart pos self.nfa.states.size V0 sid st.nextSet (s :: P) →
+      StackRep st.stack.toList.reverse P →
+      ∃ P', ClosureInv self.nfa input.haystack input.haystackStart pos self.nfa.states.size V0 sid
+              (self.epsilonClosureExplore input pos off n sps st s).nextSet P' ∧
+        StackRep (self.epsilonClosureExplore input pos off n sps st s).stack.toList.reverse P' ∧
+        Frame st (self.epsilonClosureExplore input pos off n sps st s) ∧
+        (((self.epsilonClosureExplore input pos off n sps st s).nextSet.len = st.nextSet.len ∧
+            (self.epsilonClosureExplore input pos off n sps st s).stack = st.stack) ∨
+          st.nextSet.len < (self.epsilonClosureExplore input pos off n sps st s).nextSet.len) := by
+  intro k
+  induction k using Nat.strongRecOn with
+  | _ k ih =>
+  intro st s P hk hci hrep
+  rw [PikeVM.epsilonClosureExplore.eq_1]
+  have hwfs := hci.wf
+  have hcontains : st.nextContains s = true ↔ s ∈ members st.nextSet :=
+    SparseSet.contains_iff hwfs s
+  by_cases hc : st.nextContains s = true
+  · simp only [hc, ↓reduceIte]
+    refine ⟨P, hci.skip (hcontains.mp hc), hrep, Frame.refl _, ?_⟩
+    simp
+  · simp only [hc, Bool.false_eq_true, ↓reduceIte]
+    have hnm : s ∉ members st.nextSet := fun h' => hc (hcontains.mpr h')
+    have hs_lt : s.asUsize < self.nfa.states.size := hci.pend_lt s (List.mem_cons_self ..)
+    have hlen := hwfs.len_lt hs_lt hnm
+    have hcapeq : st.nextSet.capacity = self.nfa.states.size := hwfs.1
+    have hlen' : st.nextSet.len < st.nextSet.capacity := by omega
+    have hAddLen := SparseSet.add_len st.nextSet s hlen'
+    have hQ : ∀ y, y ∈ (self.nfa.state s).succs → y.asUsize < self.nfa.states.size := fun y hy =>
+      hwf.succs_lt s hs_lt y hy
+    have term : ∀ st1 : PikeVM.SearchState, st1.nextSet = st.nextSet.add s → st1.stack = st.stack →
+        Frame st st1 → (∀ y, ¬ self.nfa.EpsStep input.haystack input.haystackStart pos s y) →
+        ∃ P', ClosureInv self.nfa input.haystack input.haystackStart pos self.nfa.states.size V0 sid
+                st1.nextSet P' ∧ StackRep st1.stack.toList.reverse P' ∧ Frame st st1 ∧
+              ((st1.nextSet.len = st.nextSet.len ∧ st1.stack = st.stack) ∨ st.nextSet.len < st1.nextSet.len) := by
+      intro st1 hn hstk hfr hno
+      refine ⟨P, ?_, by rw [hstk]; exact hrep, hfr, Or.inr ?_⟩
+      · rw [hn]
+        have := hci.add (Q := []) hsz hnm
+          (fun y => ⟨fun h => absurd h (hno y), fun h => nomatch h⟩) (by simp)
+        simpa using this
+      · rw [hn, hAddLen]; omega
+    have recur : ∀ (st1 : PikeVM.SearchState) (nx : StateID) (Q P1 : List StateID),
+        st1.nextSet = st.nextSet.add s → Frame st st1 → StackRep st1.stack.toList.reverse P1 →
+        (∀ y, self.nfa.EpsStep input.haystack input.haystackStart pos s y ↔ y ∈ Q) →
+        (∀ y ∈ Q, y.asUsize < self.nfa.states.size) → (∀ p, p ∈ nx :: P1 ↔ p ∈ Q ++ P) →
+        ∃ P', ClosureInv self.nfa input.haystack input.haystackStart pos self.nfa.states.size V0 sid
+                (self.epsilonClosureExplore input pos off n sps st1 nx).nextSet P' ∧
+          StackRep (self.epsilonClosureExplore input pos off n sps st1 nx).stack.toList.reverse P' ∧
+          Frame st (self.epsilonClosureExplore input pos off n sps st1 nx) ∧
+          st.nextSet.len < (self.epsilonClosureExplore input pos off n sps st1 nx).nextSet.len := by
+      intro st1 nx Q P1 hn hfr hrep1 hq hqlt hperm
+      have hci1 := hci.add hsz hnm hq hqlt
+      have hci2 : ClosureInv self.nfa input.haystack input.haystackStart pos self.nfa.states.size V0 sid
+          st1.nextSet (nx :: P1) := by
+        rw [hn]; exact hci1.congr (fun p => (hperm p).symm)
+      have hlen1 : st1.nextSet.len = st.nextSet.len + 1 := by rw [hn, hAddLen]
+      obtain ⟨P', h1, h2, h3, h4⟩ := ih (self.nfa.states.size - st1.nextSet.len) (by omega) st1 nx P1 rfl hci2 hrep1
+      refine ⟨P', h1, h2, hfr.trans h3, ?_⟩
+      rcases h4 with ⟨h5, _⟩ | h5 <;> omega
+    have hsucc : ∀ y, self.nfa.EpsStep input.haystack input.haystackStart pos s y ↔
+        (match self.nfa.state s with
+         | .look l next => self.nfa.lookMatcher.matches l input.haystack pos input.haystackStart = true ∧ y = next
+         | .union alts => y ∈ alts.toList
+         | .binaryUnion x y' => y = x ∨ y = y'
+         | .capture next .. => y = next
+         | _ => False) := fun y => NFA.epsStep_iff _ _ _ _ _ _
+    have hsuccLt : ∀ y, y ∈ (self.nfa.state s).succs → y.asUsize < self.nfa.states.size := hQ
+    cases hst : self.nfa.state s with
+    | fail | «match» _ | byteRange _ | sparse _ =>
+      dsimp only
+      exact term { st with nextSet := st.nextSet.add s, nextTable := PikeVM.copySlots st.currTable off st.nextTable (s.asUsize * sps) n } rfl rfl
+        ⟨rfl, rfl, by simp [PikeVM.copySlots_size], rfl, rfl⟩
+        (fun y hy => by rw [hsucc] at hy; simp [hst] at hy)
+    | look l next =>
+      dsimp only
+      by_cases hm : self.nfa.lookMatcher.matches l input.haystack pos input.haystackStart = true
+      · simp only [hm, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+        obtain ⟨P', h1, h2, h3, h4⟩ := recur { st with nextSet := st.nextSet.add s } next [next] P rfl
+          ⟨rfl, rfl, rfl, rfl, rfl⟩ hrep (fun y => by rw [hsucc]; simp [hst, hm])
+          (fun y hy => hsuccLt y (by simp at hy; subst hy; simp [hst, State.succs])) (by simp)
+        exact ⟨P', h1, h2, h3, Or.inr h4⟩
+      · have hm' : self.nfa.lookMatcher.matches l input.haystack pos input.haystackStart = false := by simpa using hm
+        have hc2 : (!self.nfa.lookMatcher.matches l input.haystack pos input.haystackStart) = true := by simp [hm']
+        rw [if_pos hc2]
+        exact term { st with nextSet := st.nextSet.add s } rfl rfl ⟨rfl, rfl, rfl, rfl, rfl⟩ (fun y hy => by rw [hsucc] at hy; simp [hst, hm'] at hy)
+    | union alts =>
+      dsimp only
+      by_cases h0 : 0 < alts.size
+      · simp only [h0, ↓reduceDIte]
+        have hrep1 := PikeVM.pushAlternates_rep alts (alts.size - 1) st.stack P hrep
+        rw [Nat.sub_add_cancel h0] at hrep1
+        obtain ⟨P', h1, h2, h3, h4⟩ := recur { st with nextSet := st.nextSet.add s, stack := PikeVM.pushAlternates alts st.stack alts.size } alts[0] alts.toList _ rfl
+          ⟨rfl, rfl, rfl, rfl, rfl⟩ hrep1 (fun y => by rw [hsucc]; simp [hst])
+          (fun y hy => hsuccLt y (by simpa [hst, State.succs] using hy)) (by
+            intro p
+            simp only [List.mem_cons, List.mem_append, List.mem_map, List.mem_range]
+            constructor
+            · rintro (rfl | ⟨j, hj, rfl⟩ | hp)
+              · exact Or.inl (Array.mem_toList_iff.mpr (Array.getElem_mem h0))
+              · left; rw [Array.mem_toList_iff]
+                have : j + 1 < alts.size := by omega
+                simp [getElem!_pos alts (j + 1) this]
+              · exact Or.inr hp
+            · rintro (hp | hp)
+              · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hp
+                by_cases hi0 : i = 0
+                · subst hi0; left; rfl
+                · right; left; refine ⟨i - 1, by simp at hi; omega, ?_⟩
+                  rw [getElem!_pos alts (i - 1 + 1) (by simp at hi; omega)]
+                  simp only [Array.getElem_toList]
+                  congr 1; omega
+              · exact Or.inr (Or.inr hp))
+        exact ⟨P', h1, h2, h3, Or.inr h4⟩
+      · rw [dif_neg h0]
+        exact term { st with nextSet := st.nextSet.add s } rfl rfl ⟨rfl, rfl, rfl, rfl, rfl⟩ (fun y hy => by
+          rw [hsucc] at hy; simp [hst] at hy
+          obtain ⟨i, hi, _⟩ := Array.mem_iff_getElem.mp hy
+          omega)
+    | binaryUnion a b =>
+      dsimp only
+      obtain ⟨P', h1, h2, h3, h4⟩ := recur { st with nextSet := st.nextSet.add s, stack := st.stack.push (PikeVM.FollowEpsilon.explore b) } a [a, b] (b :: P) rfl
+        ⟨rfl, rfl, rfl, rfl, rfl⟩ (by
+          simpa [Array.toList_push, PikeVM.FollowEpsilon.explore] using StackRep.explore b _ _ hrep)
+        (fun y => by rw [hsucc]; simp [hst])
+        (fun y hy => hsuccLt y (by simpa [hst, State.succs] using hy)) (by simp)
+      exact ⟨P', h1, h2, h3, Or.inr h4⟩
+    | capture next pid g slot =>
+      dsimp only
+      by_cases hlt : slot.asUsize < n
+      · simp only [hlt, ↓reduceIte]
+        obtain ⟨P', h1, h2, h3, h4⟩ := recur { st with nextSet := st.nextSet.add s, stack := (st.stack.push st.currTable[off + slot.asUsize]!).push (PikeVM.FollowEpsilon.restoreCapture slot.asUsize), currTable := st.currTable.set! (off + slot.asUsize) (PikeVM.Slot.encode (some pos)) } next [next] P rfl
+          ⟨rfl, by simp, rfl, rfl, rfl⟩ (by
+            simpa [Array.toList_push, PikeVM.FollowEpsilon.restoreCapture] using
+              StackRep.restore slot.asUsize st.currTable[off + slot.asUsize]! _ _ hrep)
+          (fun y => by rw [hsucc]; simp [hst])
+          (fun y hy => hsuccLt y (by simpa [hst, State.succs] using hy)) (by simp)
+        exact ⟨P', h1, h2, h3, Or.inr h4⟩
+      · simp only [hlt, ↓reduceIte]
+        obtain ⟨P', h1, h2, h3, h4⟩ := recur { st with nextSet := st.nextSet.add s } next [next] P rfl
+          ⟨rfl, rfl, rfl, rfl, rfl⟩ hrep (fun y => by rw [hsucc]; simp [hst])
+          (fun y hy => hsuccLt y (by simpa [hst, State.succs] using hy)) (by simp)
+        exact ⟨P', h1, h2, h3, Or.inr h4⟩
+
+theorem stack_rev_cons (a : Array Nat) (h : a.size ≠ 0) :
+    a.toList.reverse = a[a.size - 1]! :: a.pop.toList.reverse := by
+  have hl : a.toList ≠ [] := by simpa using h
+  have h1 : a.toList = a.toList.dropLast ++ [a.toList.getLast hl] := (List.dropLast_concat_getLast hl).symm
+  rw [Array.toList_pop]
+  have h2 : a[a.size - 1]! = a.toList.getLast hl := by
+    rw [getElem!_pos a (a.size - 1) (by omega), List.getLast_eq_getElem]
+    simp
+  rw [h2]
+  simpa using congrArg List.reverse h1
+
+theorem PikeVM.epsilonClosure.go_spec (self : PikeVM) (input : Input) (pos off n sps : Nat)
+    (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (V0 : List StateID) (sid : StateID) :
+    ∀ (a b : Nat) (st : PikeVM.SearchState) (P : List StateID),
+      self.nfa.states.size - st.nextSet.len = a → st.stack.size = b →
+      ClosureInv self.nfa input.haystack input.haystackStart pos self.nfa.states.size V0 sid st.nextSet P →
+      StackRep st.stack.toList.reverse P →
+      ClosureInv self.nfa input.haystack input.haystackStart pos self.nfa.states.size V0 sid
+          (PikeVM.epsilonClosure.go self input pos off n sps st).nextSet [] ∧
+        (PikeVM.epsilonClosure.go self input pos off n sps st).stack = #[] ∧
+        Frame st (PikeVM.epsilonClosure.go self input pos off n sps st) := by
+  intro a
+  induction a using Nat.strongRecOn with
+  | _ a iha =>
+  intro b
+  induction b using Nat.strongRecOn with
+  | _ b ihb =>
+  intro st P ha hb hci hrep
+  rw [PikeVM.epsilonClosure.go.eq_1]
+  by_cases h0 : (st.stack.size == 0) = true
+  · rw [if_pos h0]
+    have h0' : st.stack.size = 0 := by simpa using h0
+    have hnil : st.stack = #[] := Array.eq_empty_of_size_eq_zero h0'
+    rw [hnil] at hrep
+    cases hrep
+    exact ⟨hci, hnil, Frame.refl _⟩
+  · rw [if_neg h0]
+    have hne : st.stack.size ≠ 0 := by simpa using h0
+    have hrev := stack_rev_cons st.stack hne
+    rw [hrev] at hrep
+    dsimp only
+    by_cases hodd : (st.stack[st.stack.size - 1]! % 2 == 1) = true
+    · rw [if_pos hodd]
+      have hodd' : st.stack[st.stack.size - 1]! % 2 = 1 := by simpa using hodd
+      generalize st.stack[st.stack.size - 1]! = frame at hodd' hrep
+      generalize hr : st.stack.pop.toList.reverse = rest at hrep
+      cases hrep with
+      | explore s l P0 hl => omega
+      | restore slot raw l P0 hl =>
+        have hne2 : st.stack.pop.size ≠ 0 := by
+          intro hz
+          have := Array.eq_empty_of_size_eq_zero hz
+          rw [this] at hr
+          simp at hr
+        have hrev2 := stack_rev_cons st.stack.pop hne2
+        have hpp : st.stack.pop.pop.toList.reverse = l := by
+          rw [hrev2] at hr
+          exact (List.cons.inj hr).2
+        have hsz2 : st.stack.pop.size = st.stack.size - 1 := Array.size_pop
+        have step : ∀ st1 : PikeVM.SearchState, Frame st st1 → st1.nextSet = st.nextSet →
+            st1.stack.size < b → StackRep st1.stack.toList.reverse P →
+            ClosureInv self.nfa input.haystack input.haystackStart pos self.nfa.states.size V0 sid
+                (PikeVM.epsilonClosure.go self input pos off n sps st1).nextSet [] ∧
+              (PikeVM.epsilonClosure.go self input pos off n sps st1).stack = #[] ∧
+              Frame st (PikeVM.epsilonClosure.go self input pos off n sps st1) := by
+          intro st1 hf hn hlt hr1
+          obtain ⟨h1, h2, h3⟩ := ihb st1.stack.size hlt st1 P (by rw [hn]; exact ha) rfl
+            (by rw [hn]; exact hci) hr1
+          exact ⟨h1, h2, hf.trans h3⟩
+        exact step _ ⟨rfl, by simp, rfl, rfl, rfl⟩ rfl (by simp [Array.size_pop]; omega) (by simpa using hpp ▸ hl)
+    · rw [if_neg hodd]
+      have hodd' : ¬ st.stack[st.stack.size - 1]! % 2 = 1 := by simpa using hodd
+      generalize st.stack[st.stack.size - 1]! = frame at hodd' hrep
+      generalize hr : st.stack.pop.toList.reverse = rest at hrep
+      cases hrep with
+      | explore s l P0 hl =>
+        have e : StateID.newUnchecked (2 * s.asUsize / 2) = s := by
+          rw [show 2 * s.asUsize / 2 = s.asUsize by omega]
+          exact StateID.newUnchecked_asUsize s
+        rw [e]
+        have hsz2 : st.stack.pop.size = st.stack.size - 1 := Array.size_pop
+        obtain ⟨P', h1, h2, h3, h4⟩ := PikeVM.epsilonClosureExplore_spec self input pos off n sps hwf hsz V0 sid
+          (self.nfa.states.size - st.nextSet.len) { st with stack := st.stack.pop } s P0 rfl hci
+          (by simpa using hr ▸ hl)
+        have hmid : Frame st { st with stack := st.stack.pop } := ⟨rfl, rfl, rfl, rfl, rfl⟩
+        rcases h4 with ⟨hlen, hstk⟩ | hlt
+        · obtain ⟨g1, g2, g3⟩ := ihb (st.stack.size - 1) (by omega)
+            (self.epsilonClosureExplore input pos off n sps { st with stack := st.stack.pop } s) P'
+            (by rw [hlen]; exact ha) (by rw [hstk]; simp [hsz2]) h1 h2
+          exact ⟨g1, g2, (hmid.trans h3).trans g3⟩
+        · have hle := h1.wf.2.2.1
+          obtain ⟨g1, g2, g3⟩ := iha (self.nfa.states.size -
+              (self.epsilonClosureExplore input pos off n sps { st with stack := st.stack.pop } s).nextSet.len)
+            (by simp at hlt; omega) _
+            (self.epsilonClosureExplore input pos off n sps { st with stack := st.stack.pop } s) P' rfl rfl h1 h2
+          exact ⟨g1, g2, (hmid.trans h3).trans g3⟩
+      | restore slot raw l P0 hl => omega
+
+/-- The epsilon closure's lemma (PLAN.md P20.15). From a `next` that is a valid sparse set and an empty
+stack, `epsilonClosure` appends to `next` exactly the states reached from `sid` by epsilon steps that
+avoid the old members: a state already in `next` stops the path. The slot tables only change in size-preserving ways.
+After lean-regex's `UpperInv` and `LowerBound` (`VM/EpsilonClosure/Lemmas.lean`). -/
+theorem PikeVM.epsilonClosure_spec (self : PikeVM) (input : Input) (pos off n sps : Nat)
+    (st : PikeVM.SearchState) (sid : StateID) (hwf : self.nfa.WF)
+    (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hset : st.nextSet.Wf self.nfa.states.size)
+    (hstack : st.stack = #[]) (hsid : sid.asUsize < self.nfa.states.size) :
+    (self.epsilonClosure input pos off n sps st sid).nextSet.Wf self.nfa.states.size ∧
+      (self.epsilonClosure input pos off n sps st sid).stack = #[] ∧
+      Frame st (self.epsilonClosure input pos off n sps st sid) ∧
+      ∃ new, members (self.epsilonClosure input pos off n sps st sid).nextSet = members st.nextSet ++ new ∧
+        (∀ r, r ∈ new ↔ self.nfa.EpsReach input.haystack input.haystackStart pos
+          (· ∈ members st.nextSet) sid r) ∧
+        (∀ x ∈ new, ∀ y, self.nfa.EpsStep input.haystack input.haystackStart pos x y →
+          y ∈ members (self.epsilonClosure input pos off n sps st sid).nextSet) := by
+  rw [PikeVM.epsilonClosure.eq_1]
+  have hci : ClosureInv self.nfa input.haystack input.haystackStart pos self.nfa.states.size
+      (members st.nextSet) sid
+      ({ st with stack := st.stack.push (PikeVM.FollowEpsilon.explore sid) } : PikeVM.SearchState).nextSet
+      [sid] :=
+    { wf := hset
+      pre := ⟨[], by simp⟩
+      sound := fun x hx hx0 => absurd hx hx0
+      pend_lt := fun p hp => by simp at hp; subst hp; exact hsid
+      pend := fun p hp => by
+        simp at hp; subst hp
+        by_cases h : p ∈ members st.nextSet
+        · exact .inl h
+        · exact .inr (.refl p h)
+      closed := fun x hx hx0 => absurd hx hx0
+      complete := fun r hr => .inr ⟨sid, List.mem_singleton_self _, hr⟩ }
+  have hrep : StackRep ({ st with stack := st.stack.push (PikeVM.FollowEpsilon.explore sid) } :
+      PikeVM.SearchState).stack.toList.reverse [sid] := by
+    simp only [hstack, Array.toList_push]
+    exact StackRep.explore sid [] [] StackRep.nil
+  obtain ⟨h1, h2, h3⟩ := PikeVM.epsilonClosure.go_spec self input pos off n sps hwf hsz (members st.nextSet) sid _ _ _ [sid]
+    rfl rfl hci hrep
+  have hf : Frame st ({ st with stack := st.stack.push (PikeVM.FollowEpsilon.explore sid) } : PikeVM.SearchState) :=
+    ⟨rfl, rfl, rfl, rfl, rfl⟩
+  refine ⟨h1.wf, h2, hf.trans h3, ?_⟩
+  obtain ⟨new, hnew⟩ := h1.pre
+  refine ⟨new, hnew, ?_, ?_⟩
+  · intro r
+    have hnd := h1.wf.nodup
+    rw [hnew] at hnd
+    constructor
+    · intro hr
+      have hnm : r ∉ members st.nextSet := fun hm => (List.nodup_append.mp hnd).2.2 r hm r hr rfl
+      exact h1.sound r (by rw [hnew]; exact List.mem_append_right _ hr) hnm
+    · intro hr
+      rcases h1.complete r hr with h | ⟨p, hp, _⟩
+      · rw [hnew] at h
+        rcases List.mem_append.mp h with h | h
+        · exact absurd h hr.not_tgt
+        · exact h
+      · exact absurd hp (by simp)
+  · intro x hx y hxy
+    have hnd := h1.wf.nodup
+    rw [hnew] at hnd
+    have hxm : x ∈ members (PikeVM.epsilonClosure.go self input pos off n sps
+        { st with stack := st.stack.push (PikeVM.FollowEpsilon.explore sid) }).nextSet := by
+      rw [hnew]; exact List.mem_append_right _ hx
+    have hx0 : x ∉ members st.nextSet := fun hm => (List.nodup_append.mp hnd).2.2 x hm x hx rfl
+    rcases h1.closed x hxm hx0 y hxy with h | h
+    · exact h
+    · exact absurd h (by simp)
+
+/-- A closed `next` stays closed, and now holds `sid`. -/
+theorem PikeVM.epsilonClosure_closed (self : PikeVM) (input : Input) (pos off n sps : Nat)
+    (st : PikeVM.SearchState) (sid : StateID) (hwf : self.nfa.WF)
+    (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hset : st.nextSet.Wf self.nfa.states.size)
+    (hstack : st.stack = #[]) (hsid : sid.asUsize < self.nfa.states.size)
+    (hclosed : ∀ x ∈ members st.nextSet, ∀ y, self.nfa.EpsStep input.haystack input.haystackStart pos x y →
+      y ∈ members st.nextSet) :
+    (∀ x ∈ members (self.epsilonClosure input pos off n sps st sid).nextSet, ∀ y,
+      self.nfa.EpsStep input.haystack input.haystackStart pos x y →
+        y ∈ members (self.epsilonClosure input pos off n sps st sid).nextSet) ∧
+      sid ∈ members (self.epsilonClosure input pos off n sps st sid).nextSet := by
+  obtain ⟨_, _, _, new, hnew, hreach, hcl⟩ :=
+    PikeVM.epsilonClosure_spec self input pos off n sps st sid hwf hsz hset hstack hsid
+  constructor
+  · intro x hx y hxy
+    rw [hnew] at hx ⊢
+    rcases List.mem_append.mp hx with hx | hx
+    · exact List.mem_append_left _ (hclosed x hx y hxy)
+    · have := hcl x hx y hxy
+      rwa [hnew] at this
+  · rw [hnew]
+    by_cases h : sid ∈ members st.nextSet
+    · exact List.mem_append_left _ h
+    · exact List.mem_append_right _ ((hreach sid).mpr (.refl sid h))
+
+/-! ### The half search's invariants -/
+
+/-- The cache's invariant (the `Inv` of `PikeVM.search_spec`): both sparse sets have the NFA's state
+count as their capacity. The slot tables are not part of it: the half search never reads them, and
+no lemma of the tier-A tasks needs their shape. -/
+def PikeVM.Cache.Wf (nfa : NFA) (c : PikeVM.Cache) : Prop :=
+  c.curr.set.Wf nfa.states.size ∧ c.next.set.Wf nfa.states.size
+
+/-- A set of states closed under epsilon steps at `pos`. -/
+def NFA.EpsClosed (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (S : List StateID) : Prop :=
+  ∀ x ∈ S, ∀ y, nfa.EpsStep hay hs pos x y → y ∈ S
+
+/-- The thread list at `pos`, as a ghost (it is not stored in the cache): the states of `curr` in
+order, each with the start of the thread that holds it (a path from the anchored start state at that
+start), the starts not decreasing along the list. -/
+def NFA.Threads (nfa : NFA) (input : Input) (pos : Nat) (th : List (StateID × Nat)) : Prop :=
+  th.Pairwise (fun a b => a.2 ≤ b.2) ∧
+    ∀ t ∈ th, input.start ≤ t.2 ∧ t.2 ≤ pos ∧
+      NFA.Path nfa input.haystack input.haystackStart (nfa.startAnchored, t.2) (t.1, pos)
+
+/-- From `q` at `pos` a match state is reachable without going past the search's end. -/
+def NFA.Useful (nfa : NFA) (input : Input) (q : StateID) (pos : Nat) : Prop :=
+  ∃ pid e, e ≤ input.end ∧ NFA.AcceptsFrom nfa input.haystack input.haystackStart q pid pos e
+
+/-- What is kept: a path from a start `s < bound` to `(q, pos)` that can still reach a match is held by a
+thread of the list with a start `≤ s`, or a match with a start `≤ s` has been recorded (`rs`). A search that
+the NFA anchors (`anch`) starts only at `input.start`. -/
+def NFA.Covers (nfa : NFA) (input : Input) (anch : Bool) (pos bound : Nat) (th : List (StateID × Nat))
+    (rs : Option Nat) : Prop :=
+  ∀ s q, input.start ≤ s → s < bound → (anch = true → s = input.start) →
+    NFA.Path nfa input.haystack input.haystackStart (nfa.startAnchored, s) (q, pos) →
+    nfa.Useful input q pos → (∃ s', (q, s') ∈ th ∧ s' ≤ s) ∨ ∃ r, rs = some r ∧ r ≤ s
+
+/-- Every match that ends before `pos` starts at or after the recorded match's start. -/
+def NFA.Accounted (nfa : NFA) (input : Input) (pos : Nat) (rs : Option Nat) : Prop :=
+  ∀ pid s e, nfa.InputMatch input pid s e → e < pos → ∃ r, rs = some r ∧ r ≤ s
+
+/-- Whether `q` is a match state. -/
+def NFA.isMatchState (nfa : NFA) (q : StateID) : Bool :=
+  match nfa.state q with
+  | .match _ => true
+  | _ => false
+
+/-- What `searchLoop` keeps from the start of one round, at `pos`, to the next (`bound = pos`; in the
+middle of a round, after the start closure, `bound = pos + 1`): the sets of the cache are valid and
+`next` is empty, the stack is empty, `curr` is the thread list `th`, closed under epsilon steps, the
+recorded match (`hmPid`, `hmAt`) is a match of start `rs` that no live thread started after, and the
+three properties above hold. -/
+structure PikeVM.LoopInv (self : PikeVM) (input : Input) (anch : Bool) (pos bound : Nat)
+    (st : PikeVM.SearchState) (hmPid hmAt : Nat) (th : List (StateID × Nat)) (rs : Option Nat) : Prop where
+  pos_range : input.start ≤ pos ∧ pos ≤ input.end + 1
+  wf_curr : st.currSet.Wf self.nfa.states.size
+  wf_next : st.nextSet.Wf self.nfa.states.size
+  next_empty : st.nextSet.len = 0
+  stack_empty : st.stack = #[]
+  curr_eq : members st.currSet = th.map (·.1)
+  threads : self.nfa.Threads input pos th
+  closed : self.nfa.EpsClosed input.haystack input.haystackStart pos (members st.currSet)
+  record : (hmPid = 0 ∧ rs = none) ∨
+    ∃ r, hmPid ≠ 0 ∧ rs = some r ∧ self.nfa.InputMatch input (PatternID.newUnchecked (hmPid - 1)) r hmAt ∧
+      hmAt < pos ∧ ∀ t ∈ th, t.2 ≤ r
+  covers : self.nfa.Covers input anch pos bound th rs
+  accounted : self.nfa.Accounted input pos rs
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.epsilonClosure_spec' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.epsilonClosure_spec
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.epsilonClosure_closed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.epsilonClosure_closed
+
+end Nfa.Thompson
+end Leangrep.RegexAutomata

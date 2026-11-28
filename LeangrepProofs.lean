@@ -22,6 +22,7 @@ import LeangrepProofs.RegexAutomata.Meta.Strategy
 import LeangrepProofs.RegexAutomata.Nfa.Thompson.Builder
 import LeangrepProofs.RegexAutomata.Nfa.Thompson.Compiler
 import LeangrepProofs.RegexAutomata.Nfa.Thompson.Nfa
+import LeangrepProofs.RegexAutomata.Nfa.Thompson.PikeVM
 import LeangrepProofs.RegexAutomata.Util.Alphabet
 import LeangrepProofs.RegexAutomata.Util.Prefilter
 import LeangrepProofs.RegexSyntax.Hir

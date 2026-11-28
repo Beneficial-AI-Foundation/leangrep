@@ -23578,7 +23578,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
   pass.
 
-### P20.15 `[~]` A2, the opening task: the PikeVM's half search (the port change; waits for Q-46), its invariants, and the tasks of the PikeVM
+### P20.15 `[x]` A2, the opening task: the PikeVM's half search (the port change; waits for Q-46), its invariants, and the tasks of the PikeVM
 
 - Depends on: P20.13 (its definitions), and the user's answer yes to Q-46 (DECISIONS.md PR-31). If the
   answer is no, P20.15 and P20.16 must be planned again with capture slots (the PikeVM's group-0 slots):
@@ -23627,6 +23627,7 @@ index 3f1d6d2..879b19b 100644
   - the new tasks are written as rule 5 says;
   - the four commands pass.
 - Session 299: the change is applied and its gate passed (hist 0.993, ctl 0.985, no eligible regression); parts 2 to 4 (the invariants, the closure's lemma, the tasks P20.15a, …) are left.
+- Session 300: parts 2 to 4 are done: the module `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean` (the sparse-set lemmas, `NFA.EpsStep`/`EpsReach`, the invariants `PikeVM.Cache.Wf`, `NFA.Threads`, `NFA.Covers`, `NFA.Accounted`, `PikeVM.LoopInv`, and the closure's lemma `PikeVM.epsilonClosure_spec` with `epsilonClosure_closed`, both with axiom guards); the tasks P20.15a to P20.15g are written below, after the patch, with `regex-spec` checks (23 new, `regex-spec: 86 passed`). P20.16 depends on all of them and takes `hsz` and `hmono` (PR-36's option A) as hypotheses; its text is unchanged.
 
 ```diff P20.15
 diff --git a/Leangrep/RegexAutomata/Meta/Strategy.lean b/Leangrep/RegexAutomata/Meta/Strategy.lean
@@ -23723,6 +23724,260 @@ index 3f1d6d2..274a274 100644
    wfTests tests
    matcherTests
 ```
+
+### P20.15a `[ ]` A2: the path lemmas, the sparse sets, and the cache
+
+- Split from P20.15 (its item 4) in session 300. Depends on: P20.15 (the module `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`: `SparseSet.members`, `Wf`, `NFA.EpsReach`, `PikeVM.Cache.Wf`).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`, in this order after P20.15's lemmas (every block is pasted as printed, after removing the list indentation; the module's own `open` lines (the table's, and `Leangrep.RegexAutomata.Util (SparseSet)` and `Leangrep.RegexAutomata.Util.SparseSet (members)`, which the module has since P20.15)):
+  ```lean
+  theorem NFA.Path.pos_le {nfa : NFA} {hay : ByteArray} {hs : Nat} {a b : StateID} {i j : Nat}
+      (h : NFA.Path nfa hay hs (a, i) (b, j)) : i ≤ j := by
+    sorry
+
+  theorem NFA.Path.trans {nfa : NFA} {hay : ByteArray} {hs : Nat} {x y z : StateID × Nat}
+      (h1 : NFA.Path nfa hay hs x y) (h2 : NFA.Path nfa hay hs y z) : NFA.Path nfa hay hs x z := by
+    sorry
+
+  theorem NFA.EpsReach.toPath {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {S : StateID → Prop} {a b : StateID}
+      (h : nfa.EpsReach hay hs pos S a b) : NFA.Path nfa hay hs (a, pos) (b, pos) := by
+    sorry
+
+  theorem NFA.Path.eps {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {a b : StateID}
+      (h : NFA.Path nfa hay hs (a, pos) (b, pos)) : nfa.EpsReach hay hs pos (fun _ => False) a b := by
+    sorry
+
+  theorem NFA.Path.last_byte {nfa : NFA} {hay : ByteArray} {hs i : Nat} {a r : StateID}
+      (h : NFA.Path nfa hay hs (a, i) (r, i + 1)) :
+      ∃ q t, NFA.Path nfa hay hs (a, i) (q, i) ∧ NFA.Step nfa hay hs (q, i) (t, i + 1) ∧
+        nfa.EpsReach hay hs (i + 1) (fun _ => False) t r := by
+    sorry
+
+  theorem NFA.Path.split_at {nfa : NFA} {hay : ByteArray} {hs : Nat} {a b : StateID} {i j k : Nat}
+      (h : NFA.Path nfa hay hs (a, i) (b, j)) (hik : i ≤ k) (hkj : k ≤ j) :
+      ∃ q, NFA.Path nfa hay hs (a, i) (q, k) ∧ NFA.Path nfa hay hs (q, k) (b, j) := by
+    sorry
+
+  theorem _root_.Leangrep.RegexAutomata.Util.SparseSet.clear_wf {s : Util.SparseSet} {cap : Nat} (h : s.Wf cap) :
+      s.clear.Wf cap ∧ s.clear.members = [] := by
+    sorry
+
+  theorem _root_.Leangrep.RegexAutomata.Util.SparseSet.resize_wf (s : Util.SparseSet) (cap : Nat)
+      (h : cap ≤ StateID.LIMIT) : (s.resize cap).Wf cap ∧ (s.resize cap).members = [] := by
+    sorry
+
+  theorem PikeVM.createCache_wf (vm : PikeVM) (hsz : vm.nfa.states.size ≤ StateID.LIMIT) :
+      PikeVM.Cache.Wf vm.nfa vm.createCache := by
+    sorry
+
+  theorem PikeVM.Cache.setupSearch_wf (nfa : NFA) (c : PikeVM.Cache) (n : Nat) (h : PikeVM.Cache.Wf nfa c) :
+      PikeVM.Cache.Wf nfa (c.setupSearch n) ∧ (c.setupSearch n).curr.set.members = [] ∧
+        (c.setupSearch n).next.set.members = [] ∧ (c.setupSearch n).stack = #[] := by
+    sorry
+  ```
+- **How.** A step moves the position by 0 or 1: first prove `NFA.Step.pos : NFA.Step nfa hay hs (a, i) (b, j) → j = i ∨ j = i + 1` (`cases`; a byte step is `i + 1`, the others `i`). Then:
+  - `pos_le`, `trans`: induction on the path. `toPath`: induction on `EpsReach`, each step is a `Step` at one position.
+  - `eps`: induction on `Path (a, pos) (b, pos)` generalizing the start; the tail has `pos_le`, so the first step stays at `pos`; the chain's `refl` needs `¬ False`. `last_byte`: induction on the path from `(a, i)`; a step that stays is an epsilon step (extend the first part), the byte step is the one that goes up, and the rest is an epsilon path by `eps`. `split_at`: induction on the path; at each step the position moves by 0 or 1 so every `k` between `i` and `j` is visited. After lean-regex's `Path` lemmas (`VM/Path/VMPath.lean`, `NFA/Semantics/Path.lean`: reflexive-transitive closure, `trans`, the last-step decomposition); the byte count of the steps is new here.
+  - `clear_wf`: `clear` is `{ s with len := 0 }`. `resize_wf`: the arrays are `Array.replicate cap`, and `cap ≤ StateID.LIMIT` takes the `if` (PR-36: above the limit `resize` panics; `hsz` is the hypothesis for it). `createCache_wf`: `Cache.new` is two `ActiveStates.new`, each a `resize` of an empty set to `states.size`. `setupSearch_wf`: `clear_wf` twice and `Array.shrink 0`.
+- **Run first**: `lake test -- regex-spec`: `NFA.Path.pos_le` (127,526 checks, floor 121,000); `NFA.Path.trans` (127,526 checks, floor 121,000); `NFA.EpsReach.toPath` (127,526 checks, floor 121,000); `NFA.Path.eps` (127,526 checks, floor 121,000); `NFA.Path.last_byte` (127,526 checks, floor 121,000); `NFA.Path.split_at` (127,526 checks, floor 121,000); `SparseSet.clear_wf` (13,512 checks, floor 12,800); `SparseSet.resize_wf` (10,134 checks, floor 9,620); `PikeVM.createCache_wf` (3,378 checks, floor 3,200); `PikeVM.Cache.setupSearch_wf` (3,378 checks, floor 3,200). The path lemmas run on every state `a` (up to 30 per NFA) and position `i` of the regex suite's leftmost-first tests (haystack up to 40 bytes, `hs` 0 and half the haystack) with `reach` (breadth first over `NFA.Step`) and `epsReachB`; the sets and the cache on the NFA of every test, with a dirty cache (a full `curr`, a non-empty stack).
+- **Adversarial inputs** (PR-33 to PR-35's lesson): a cache that is not from `createCache` (the dirty one above: full `curr`, one entry in `next`, stack `#[7, 8, 9]`); a set of capacity 0, 1 and the state count; a full set cleared; an NFA with a union loop (`a → b → a`: no byte, so the position never moves), a failing look-around, a sparse state with several transitions (hand-built, `Adv1.lean`); a set above `StateID.LIMIT` is outside by `hsz`.
+- **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`. The statements were typechecked with `.lake/p20/P20.15/mkstmts.py` (it extracts every ```lean block of P20.15a to P20.15g from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.15/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`; P20.15's lemmas still compile unchanged; the four commands pass.
+
+### P20.15b `[ ]` A2: `PikeVM.next`: one active state stepped
+
+- Split from P20.15 (its item 4) in session 300. Depends on: P20.15 (`epsilonClosure_spec`, `Frame`, `NFA.EpsReach`).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`:
+  ```lean
+  theorem PikeVM.next_spec (self : PikeVM) (input : Input) (pos n sps : Nat) (st : PikeVM.SearchState)
+      (sid : StateID) (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT)
+      (hset : st.nextSet.Wf self.nfa.states.size) (hstack : st.stack = #[])
+      (hsid : sid.asUsize < self.nfa.states.size) :
+      (self.next input pos n sps st sid).2.nextSet.Wf self.nfa.states.size ∧
+        (self.next input pos n sps st sid).2.stack = #[] ∧ Frame st (self.next input pos n sps st sid).2 ∧
+        (∀ pid, (self.next input pos n sps st sid).1 = some pid ↔ self.nfa.state sid = .match pid) ∧
+        ∃ new, members (self.next input pos n sps st sid).2.nextSet = members st.nextSet ++ new ∧
+          (∀ x, x ∈ new ↔ ∃ t, NFA.Step self.nfa input.haystack input.haystackStart (sid, pos) (t, pos + 1) ∧
+            self.nfa.EpsReach input.haystack input.haystackStart (pos + 1) (· ∈ members st.nextSet) t x) ∧
+          (∀ x ∈ new, ∀ y, self.nfa.EpsStep input.haystack input.haystackStart (pos + 1) x y →
+            y ∈ members (self.next input pos n sps st sid).2.nextSet) := by
+    sorry
+  ```
+- **How.** `next` is `@[inline]`: `unfold PikeVM.next` and case on `self.nfa.state sid` (`cases hst : …`, then `dsimp only`, not `simp only [hst]`: it also rewrites the goal's `∧ True`). `fail`, `look`, `union`, `binaryUnion`, `capture`: the state comes back, `new = []`, and no `NFA.Step … (t, pos + 1)` leaves such a state (`cases` on the step: only `byteRange` and `sparse` go up). `match pid`: `(some pid, st)`. `byteRange trans`: `trans.matchesAt` is `pos < size ∧ start ≤ b ≤ end` (read it in `Leangrep/RegexAutomata/Nfa/Thompson/Nfa.lean`), equal to the `Step.byteRange` side conditions (`BytesAt hay pos [b]`); then `epsilonClosure_spec` with `sid := trans.next` (`< states.size` by `hwf.succs_lt`), at position `pos + 1`; the offset `off = sid.asUsize * sps` and `n` do not matter to it. `sparse`: `sparseMatchesAt` returns the target plus one of the first transition whose range holds `b`, stopping at the first with `start > b`; the transitions are sorted and disjoint (`hwf.sparse_sorted`), so this is the only `t` with `Step.sparse`: a lemma `sparseMatchesAt_go_eq : (go byte i = t.next.asUsize + 1) ↔ …` by induction on `sparse.transitions.size - i`. `StateID.newUnchecked (target - 1)` is `t.next` (`StateID.newUnchecked_asUsize` in P20.15). Follow lean-regex's `VM/Path/CharStep.lean` (a char step followed by a closure).
+- **Run first**: `lake test -- regex-spec`: `PikeVM.next_spec` (299,844 checks, floor 284,000). Every thread of every round of every traced search, once from the real empty `next` and once from `next` seeded with every even state.
+- **Adversarial inputs**: a `next` that is not closed (the seed: the even-numbered states, which breaks epsilon closure; session 299's `a → b → c` with `next = {b}` is in P20.15's `Evidence1.lean`); a target already in `next` (the seed holds it: `new = []`); a position at the haystack's end (no byte); a sparse state with several transitions and a byte that matches none; a state that is not a byte state (`new = []`); a non-empty stack is outside (`hstack`: `epsilonClosure_spec` needs it).
+- **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`; statements typechecked as in P20.15a.
+- Done when: `PikeVM.next_spec` and its helper lemmas compile with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.15c `[ ]` A2: `PikeVM.nexts`: every thread stepped, in order
+
+- Split from P20.15 (its item 4) in session 300. Depends on: P20.15b.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean` (`th` is the thread list, a ghost: its states are the members of `curr`; `before` is the part before the first match state; `NFA.isMatchState` is in P20.15's module):
+  ```lean
+  theorem PikeVM.nexts_spec (self : PikeVM) (input : Input) (pos n sps : Nat) (st : PikeVM.SearchState)
+      (th : List (StateID × Nat)) (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT)
+      (hkind : self.config.getMatchKind = .leftmostFirst)
+      (hcurr : st.currSet.Wf self.nfa.states.size) (hset : st.nextSet.Wf self.nfa.states.size)
+      (hnext : st.nextSet.len = 0) (hstack : st.stack = #[]) (hth : members st.currSet = th.map (·.1))
+      (hord : th.Pairwise fun a b => a.2 ≤ b.2) :
+      (self.nexts input pos n sps st).nextSet.Wf self.nfa.states.size ∧
+        (self.nexts input pos n sps st).stack = #[] ∧
+        (self.nexts input pos n sps st).currSet = st.currSet ∧
+        (self.nexts input pos n sps st).currTable.size = st.currTable.size ∧
+        (self.nexts input pos n sps st).nextTable.size = st.nextTable.size ∧
+        (match th.find? fun t => self.nfa.isMatchState t.1 with
+          | none => (self.nexts input pos n sps st).pid = 0
+          | some (m, _) => ∃ pid, self.nfa.state m = .match pid ∧
+              (self.nexts input pos n sps st).pid = pid.asUsize + 1) ∧
+        ∃ th' : List (StateID × Nat),
+          members (self.nexts input pos n sps st).nextSet = th'.map (·.1) ∧
+          (th'.Pairwise fun a b => a.2 ≤ b.2) ∧
+          (∀ t' ∈ th', ∃ t ∈ th.takeWhile (fun t => !self.nfa.isMatchState t.1), t.2 = t'.2 ∧
+            NFA.Path self.nfa input.haystack input.haystackStart (t.1, pos) (t'.1, pos + 1)) ∧
+          (∀ t ∈ th.takeWhile (fun t => !self.nfa.isMatchState t.1), ∀ y x,
+            NFA.Step self.nfa input.haystack input.haystackStart (t.1, pos) (y, pos + 1) →
+            self.nfa.EpsReach input.haystack input.haystackStart (pos + 1) (fun _ => False) y x →
+            ∃ s', (x, s') ∈ th' ∧ s' ≤ t.2) ∧
+          self.nfa.EpsClosed input.haystack input.haystackStart (pos + 1)
+            (members (self.nexts input pos n sps st).nextSet) := by
+    sorry
+  ```
+- **How.** `nexts` is `go 0 { st with pid := 0 }`, a `partial_fixpoint` loop over `i < st.currSet.len` reading `st.currSet.dense[i]!`: unfold `PikeVM.nexts.go.eq_1` and induct on `st.currSet.len - i` (a lemma argument: `∀ k, st.currSet.len - i = k → …`). The invariant at index `i`, for the state `st_i` (the current set and its table sizes unchanged, `nextSet` valid, stack empty): `members st_i.nextSet = th'_i.map (·.1)` for the list `th'_i` built from the first `i` threads of `th` (those before the first match state), starts kept; `th'_i` is the append of, thread by thread, the new members `next_spec` gives (each labelled with the stepping thread's start) minus the ones already present, so its starts do not decrease (`hord`) and the states of an earlier thread win; `EpsClosed` is kept by `next_spec`'s last clause; coverage: a state `x` reachable from `t`'s byte move is in `new` or already in `next` from an earlier thread with a start `≤ t.2` (closedness of the old `next`, `epsilonClosure_closed`). A `match pid` state stops the loop (`continuePastFirstMatch` is false for `.leftmostFirst`, `hkind`): `pid = pid.asUsize + 1`, and `th.takeWhile`/`th.find?` are the threads before it and the first match (a lemma on `List.takeWhile`/`find?` for the index `i`). Cite lean-regex's `VM/Search/Lemmas.lean` (the step over the thread list) in the proof's doc comment.
+- **Run first**: `lake test -- regex-spec`: `PikeVM.nexts_spec` (23,301 checks, floor 22,100). Each round of each traced search: the pattern recorded, the sets valid, the new thread list (starts from `PGhost.minStart`, the smallest start with a path), the order, the byte moves of `before` covered, the new `next` closed.
+- **Adversarial inputs**: a `curr` with a match state in the middle of the list (threads after it must be dropped: `before`); two threads reaching one target (the first wins: the coverage clause has `s' ≤ t.2`); a `curr` holding every state of the NFA (the `searchLoop_wf` junk run); `curr` empty (`th = []`); a position past the last byte; a thread list with equal starts. `next` non-empty is outside (`hnext`).
+- **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`; statements typechecked as in P20.15a.
+- Done when: `PikeVM.nexts_spec` and its helper lemmas compile with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.15d `[ ]` A2: the start closure: a new thread appended at each position
+
+- Split from P20.15 (its item 4) in session 300. Depends on: P20.15a (`Path.eps`, `EpsReach.toPath`), P20.15 (`epsilonClosure_closed`).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean` (`PikeVM.LoopInv` and its parts are in the module since P20.15; its `bound` is `pos` at the start of a round and `pos + 1` after the start closure):
+  ```lean
+  theorem PikeVM.startClosure_spec (self : PikeVM) (input : Input) (anch : Bool) (pos n sps absent hmPid hmAt : Nat)
+      (st : PikeVM.SearchState) (th : List (StateID × Nat)) (rs : Option Nat)
+      (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT)
+      (hinv : self.LoopInv input anch pos pos st hmPid hmAt th rs) :
+      ∃ th', self.LoopInv input anch pos (pos + 1)
+        (if (hmPid == 0 && (!anch || pos == input.start)) = true
+          then (self.epsilonClosure input pos absent n sps st.swap self.nfa.startAnchored).swap else st)
+        hmPid hmAt th' rs := by
+    sorry
+  ```
+- **How.** `th'` is `th` when the closure is not run, else `th ++ new.map (·, pos)`, where `new` is `epsilonClosure_spec`'s list for the swapped state (`st.swap`: its `nextSet` is `st`'s `currSet`, valid by `wf_curr`; the stack is empty; `startAnchored.asUsize < states.size` by `hwf.anchored_lt`). Fields: `curr_eq`, `threads` (each new state has a path from `startAnchored` at `pos` to itself by `EpsReach.toPath`; the starts `≤ pos`), `closed` (`epsilonClosure_closed`, since `curr` is closed by `hinv.closed`), `record` (when the closure runs `hmPid = 0`, so the first alternative of `hinv.record` holds), `accounted` (unchanged); `covers` with `bound = pos + 1`: for `s < pos` it is `hinv.covers` (the list only grew); for `s = pos`, a useful `(q, pos)` reached from `(startAnchored, pos)` is an epsilon path (`Path.eps`): `q` is in `curr` (closedness) or in `new` (`epsilonClosure_spec`), with a start `≤ pos`; when the closure does not run, either `hmPid ≠ 0` (the record's start `r ≤ hmAt < pos = s`) or `anch` with `pos ≠ input.start` (the premise `anch → s = input.start` fails). `PikeVM.SearchState.swap` is two field exchanges: `rfl` lemmas for `(st.swap).swap = st` and the swapped fields.
+- **Run first**: `lake test -- regex-spec`: `PikeVM.startClosure_spec` (23,301 checks, floor 22,100) (the `LoopInv` fields after the start closure of each round, `PGhost`'s ghost), and `PikeVM.LoopInv` (12,898 checks, floor 12,200) (the same fields at the start of each round and after each prefilter jump).
+- **Adversarial inputs**: a round with a recorded match (`hmPid ≠ 0`: no start closure; `covers` for `s = pos` through the record); an anchored NFA (`isAlwaysStartAnchored`: closure only at `input.start`); `pos = input.end` and `pos = input.end + 1` is outside (`pos ≤ end + 1` is in the invariant); a start state that is already in `curr` (the closure adds nothing: `new = []`); `hs > 0`; an NFA whose start state has a failing look-around.
+- **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`; statements typechecked as in P20.15a.
+- Done when: `PikeVM.startClosure_spec` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.15e `[ ]` A2: one round of `searchLoop` keeps `LoopInv`
+
+- Split from P20.15 (its item 4) in session 300. Depends on: P20.15a, P20.15c, P20.15d.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean` (the round is `nexts`, the update of `hmPid` and `hmAt`, the swap and `nextSet.clear`, written out as `searchLoop` writes them; the earliest exit and the recursive call are P20.15f's):
+  ```lean
+  theorem PikeVM.round_spec (self : PikeVM) (input : Input) (anch : Bool) (pos n sps hmPid hmAt : Nat)
+      (st : PikeVM.SearchState) (th : List (StateID × Nat)) (rs : Option Nat)
+      (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hv : input.Valid)
+      (hno : input.anchored = .no) (hsa : self.nfa.StartsAnchored) (hanch : anch = self.nfa.isAlwaysStartAnchored)
+      (hkind : self.config.getMatchKind = .leftmostFirst) (hpos : pos ≤ input.end)
+      (hinv : self.LoopInv input anch pos (pos + 1) st hmPid hmAt th rs) :
+      ∃ th' rs', self.LoopInv input anch (pos + 1) (pos + 1)
+        { (self.nexts input pos n sps st).swap with
+          nextSet := (self.nexts input pos n sps st).swap.nextSet.clear }
+        (if (self.nexts input pos n sps st).matched != 0 then (self.nexts input pos n sps st).matched else hmPid)
+        (if (self.nexts input pos n sps st).matched != 0 then pos else hmAt) th' rs' := by
+    sorry
+  ```
+- **How.** Let `th1 := th.takeWhile (not match state)` and `firstMatch := th.find? isMatchState` (P20.15c). Take `th'` from `nexts_spec`; `rs'` is `firstMatch`'s start if there is one, else `rs`. Fields: `wf_curr`, `wf_next` (`clear_wf`; `st'.currSet = st.currSet` so the old `curr`, now `next`, is still valid), `next_empty`, `stack_empty`, `curr_eq` (the swap), `threads` at `pos + 1` (compose `hinv.threads` with `nexts_spec`'s paths: `Path.trans`; the starts `≤ pos`), `closed` (`nexts_spec`), `record`: with a match state `(m, s)` first in `th`, `AcceptsFrom` the match (`m`'s path from `hinv.threads`, `state m = .match pid`), `pos ≤ input.end` (`hpos`), `.no` (`hno`), `hmAt' = pos < pos + 1`, and every thread of `th'` has a start `≤ s` (they come from `th1`, before `(m, s)`, sorted: `hord`); without one, `rs' = rs` and `th'`'s starts come from `th`, so `≤ r`. `covers` at `bound = pos + 1`: a useful path from `s` to `(q', pos + 1)` ends with a byte move from `(q, pos)` (`Path.last_byte`), `(q, pos)` is useful, so `hinv.covers` gives a thread `(q, s'')` with `s'' ≤ s` or `rs ≤ s`; if `q ∈ th1` use `nexts_spec`'s coverage clause; if `q` is after the first match, that match's start is `≤ s'' ≤ s`, the new `rs'`; the third case `rs ≤ s` and the new record is `≤ rs` (the record clause). `accounted` at `pos + 1`: a match ending before `pos` by `hinv.accounted` (and `rs' ≤ rs`); a match ending at `pos`: its path to a match state `m'` at `pos` is useful, `anch → s = input.start` by `hsa`, `hanch` and `hv` (a match from the anchored start state of an always-anchored NFA starts at `haystackStart ≤ input.start ≤ s`), `hinv.covers` gives `(m', s'')` in `th` or `rs ≤ s`; the first match thread's start is `≤ s''`. After lean-regex's `VM/Search/Lemmas.lean` (the loop's step) for the shape; the start `rs` is new here.
+- **Run first**: `lake test -- regex-spec`: `PikeVM.round_spec` (18,462 checks, floor 17,500) (`LoopInv` at the next round, every round of every traced search), with `PikeVM.LoopInv` of P20.15d.
+- **Adversarial inputs**: a round whose first thread is a match state; a match state in the middle (later threads dropped); a round with a recorded match and live threads (the starts `≤ r`); `pos = input.end` (the last round: `pos + 1 = end + 1`); a match ending at `pos` while a thread of an earlier start is alive; `anch = true` with `pos > input.start` (no start closure ran); `hs > 0`; `earliest` inputs (the traced loop stops after the first record, after this round's check).
+- **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`; statements typechecked as in P20.15a.
+- Done when: `PikeVM.round_spec` and its helper lemmas compile with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.15f `[ ]` A2: `searchLoop`: the sets stay valid, and the result meets `HalfSpec`
+
+- Split from P20.15 (its item 4) in session 300. Depends on: P20.15a, P20.15b, P20.15c, P20.15d, P20.15e.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean` (`searchLoop_wf` is for any input: PR-36's finding 2 is why it carries the prefilter's `hmono`, for the termination; `searchLoop_spec` takes the prefilter's `PrefilterSkips`, whose first clause is `hmono` on the loop's positions):
+  ```lean
+  theorem PikeVM.searchLoop_spec (self : PikeVM) (input : Input) (anch : Bool) (pre : Option Util.Prefilter)
+      (n sps absent : Nat) (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hv : input.Valid)
+      (hno : input.anchored = .no) (hsa : self.nfa.StartsAnchored) (hanch : anch = self.nfa.isAlwaysStartAnchored)
+      (hkind : self.config.getMatchKind = .leftmostFirst)
+      (hpre : ∀ p, pre = some p → anch = false ∧ PrefilterSkips p input (self.nfa.Starts input)) :
+      ∀ (m pos hmPid hmAt : Nat) (st : PikeVM.SearchState) (th : List (StateID × Nat)) (rs : Option Nat),
+        input.end + 1 - pos = m → self.LoopInv input anch pos pos st hmPid hmAt th rs →
+        (input.earliest = false →
+          self.nfa.HalfSpec input
+            (self.searchLoop input anch false pre self.nfa.startAnchored n sps absent pos hmPid hmAt st).1) ∧
+        (input.earliest = true →
+          ((self.searchLoop input anch false pre self.nfa.startAnchored n sps absent pos hmPid hmAt st).1.isSome = true ↔
+            ∃ pid s e, self.nfa.InputMatch input pid s e)) := by
+    sorry
+
+  theorem PikeVM.searchLoop_wf (self : PikeVM) (input : Input) (anch : Bool) (pre : Option Util.Prefilter)
+      (startId : StateID) (n sps absent : Nat) (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT)
+      (hkind : self.config.getMatchKind = .leftmostFirst) (hstart : startId.asUsize < self.nfa.states.size)
+      (hmono : ∀ p, pre = some p → ∀ hay span sp, p.find hay span = some sp → span.start ≤ sp.start) :
+      ∀ (m pos hmPid hmAt : Nat) (st : PikeVM.SearchState),
+        input.end + 1 - pos = m → st.currSet.Wf self.nfa.states.size → st.nextSet.Wf self.nfa.states.size →
+        st.nextSet.len = 0 → st.stack = #[] →
+        (self.searchLoop input anch false pre startId n sps absent pos hmPid hmAt st).2.currSet.Wf
+            self.nfa.states.size ∧
+          (self.searchLoop input anch false pre startId n sps absent pos hmPid hmAt st).2.nextSet.Wf
+            self.nfa.states.size := by
+    sorry
+  ```
+- **How.** `PikeVM.searchLoop` is a `partial_fixpoint`: unfold `PikeVM.searchLoop.eq_1` and induct on `m = input.end + 1 - pos` (a lemma argument: Q-43, no port change). Each round that reaches the recursive call has `pos' ≥ pos` after the prefilter's jump (`hmono`, or `PrefilterSkips`' first clause) and calls itself at `pos' + 1`, so `input.end + 1 - (pos' + 1) < m`. `searchLoop_wf`: the round's pieces keep `Wf` (`epsilonClosure_spec` for any `n`, `sid`, `pos`; `nexts`'s Wf from P20.15c needs `hnext`: the loop clears `next` before each recursive call, and the first call has it by hypothesis), the exits return a state of the same sets. `searchLoop_spec`: induct with `LoopInv` at the start of each round. A prefilter jump (only when `curr` is empty, so `th = []`): `PrefilterSkips` says no match starts in `[pos, sp.start)` (or at all after `pos` when `find` is `none`), `LoopInv` at `pos'` keeps `covers` (the new starts are skipped, so not useful) and `accounted` (a match ending before `pos'` starts before `pos`, so is covered by the record, or starts in `[pos, pos')`, impossible). Then `startClosure_spec` (P20.15d) and `round_spec` (P20.15e). The exits: `pos > input.end`: `accounted` for every match (`e ≤ input.end < pos`); `curr` empty and a record: a match ending at `e ≥ pos` passes `(q', pos)` (`Path.split_at`), useful, so `covers` (no thread) gives `rs ≤ s`, and a match ending earlier is accounted; `curr` empty, `anch` and `pos > input.start` with no record: a match starts at `input.start` (`hsa`) `< pos`, same argument; the `earliest` exit after a record: the record is a match (`LoopInv.record`). `HalfSpec`'s `some` is `record`'s match with `∀ s' ≥ rs` from `accounted`/`covers`; `none` is `accounted` at `pos > end` with `rs = none`. Cite lean-regex's `VM/Search/Lemmas.lean` and `VM/Search/Basic.lean`.
+- **Run first**: `lake test -- regex-spec`: `PikeVM.searchLoop_spec` (11,956 checks, floor 11,300); `PikeVM.searchLoop_wf` (6,756 checks, floor 6,410). `searchLoop_spec`: the loop written out with the real `epsilonClosure` and `nexts` (`pikeTrace`), with and without `earliest`, compared with `matchEndsB`'s matches through `halfOk` (the result of the traced loop is also compared with `PikeVM.search_spec/half`'s); `searchLoop_wf`: the real `searchLoop` from a `curr` holding every third state, `hmPid` 0 and 1.
+- **Adversarial inputs**: a `curr` full of junk and a recorded match that is not a real one (`searchLoop_wf` only: no `LoopInv`); a prefilter that skips (the corpus's `Choice` prefilters; a hand-built `find` going back is outside by `hmono`: `Evidence2.lean`, session 299); `anch` (`isAlwaysStartAnchored`, `pre = none`); `input.start = input.end`; `earliest`; a haystack where the leftmost match is not the first to end (`a|ab` on `ab`: `HalfSpec` wants the end of a match that starts leftmost).
+- **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`; statements typechecked as in P20.15a.
+- Done when: `PikeVM.searchLoop_wf` and `PikeVM.searchLoop_spec` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+
+### P20.15g `[ ]` A2: `searchImp`, `searchSlots`, `searchHalf` and `isMatch`
+
+- Split from P20.15 (its item 4) in session 300. Depends on: P20.15a, P20.15f. P20.16 depends on all of P20.15a to P20.15g, and takes `hsz` and `hmono` (PR-36's option A) as hypotheses, which these statements carry.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`:
+  ```lean
+  theorem PikeVM.searchImp_inv (self : PikeVM) (input : Input) (slots : Array (Option Nat)) (c : PikeVM.Cache)
+      (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT)
+      (hkind : self.config.getMatchKind = .leftmostFirst)
+      (hmono : ∀ p, self.config.getPrefilter = some p → ∀ hay span sp, p.find hay span = some sp →
+        span.start ≤ sp.start)
+      (hc : PikeVM.Cache.Wf self.nfa c) :
+      PikeVM.Cache.Wf self.nfa ((self.searchImp input slots).run c).2 := by
+    sorry
+
+  theorem PikeVM.searchImp_half (self : PikeVM) (input : Input) (c : PikeVM.Cache)
+      (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hsa : self.nfa.StartsAnchored)
+      (hkind : self.config.getMatchKind = .leftmostFirst) (hv : input.Valid) (hno : input.anchored = .no)
+      (hc : PikeVM.Cache.Wf self.nfa c)
+      (hpre : ∀ p, self.config.getPrefilter = some p → PrefilterSkips p input (self.nfa.Starts input)) :
+      (input.earliest = false → self.nfa.HalfSpec input ((self.searchImp input #[]).run c).1.1) ∧
+        (input.earliest = true →
+          (((self.searchImp input #[]).run c).1.1.isSome = true ↔ ∃ pid s e, self.nfa.InputMatch input pid s e)) := by
+    sorry
+
+  theorem PikeVM.searchSlots_eq (self : PikeVM) (input : Input) (slots : Array (Option Nat)) (c : PikeVM.Cache)
+      (hutf8 : self.nfa.utf8 = false) :
+      (self.searchSlots input slots).run c =
+        (let r := (self.searchImp input slots).run c; ((r.1.1.map (·.pattern), r.1.2), r.2)) := by
+    sorry
+
+  theorem PikeVM.searchHalf_eq (self : PikeVM) (input : Input) (c : PikeVM.Cache)
+      (hutf8 : self.nfa.utf8 = false) :
+      (self.searchHalf input).run c = (((self.searchImp input #[]).run c).1.1, ((self.searchImp input #[]).run c).2) := by
+    sorry
+
+  theorem PikeVM.isMatch_eq (self : PikeVM) (input : Input) (c : PikeVM.Cache)
+      (hutf8 : self.nfa.utf8 = false) :
+      (self.isMatch input).run c =
+        (((self.searchImp (input.setEarliest true) #[]).run c).1.1.isSome,
+          ((self.searchImp (input.setEarliest true) #[]).run c).2) := by
+    sorry
+  ```
+- **How.** `searchImp`: `cache.setupSearch slots.size` (`setupSearch_wf`), `input.isDone` and a missing start (`startConfig = none`) put the cache back as it is (`Wf` by `setupSearch_wf`); otherwise the `SearchState` is built from the cache (`currTable` and `nextTable` are the tables; `absent = currTable.size - n`), `searchLoop` runs, and the cache is rebuilt from the result's sets, which are valid by `searchLoop_wf` (`startId < states.size` by `hwf.anchored_lt`, or `patterns_lt` for `.pattern`; `pre := if anchored then none else getPrefilter`, whose `hmono` is the hypothesis). For `searchImp_half`: the `.no` start is `(nfa.isAlwaysStartAnchored, startAnchored)` (`getAnchored` is the field); the initial `LoopInv` at `pos = input.start` has empty sets, `th = []`, `rs = none`, `hmPid = 0` (every field but `covers` and `accounted` is trivial or `setupSearch_wf`; `covers` and `accounted` hold because there is no `s < input.start` and no `e < input.start` with `InputMatch`: `input.start ≤ e`); then `searchLoop_spec` with `PrefilterSkips` (`hpre`) and `pre` (`anch = false` when it is `some`). `searchSlots_eq`, `searchHalf_eq`, `isMatch_eq`: `hutf8 : nfa.utf8 = false` makes `utf8empty = nfa.hasEmpty && nfa.isUtf8` false, so `searchSlots` and `searchSlotsImp` are `searchImp` and the pattern (`unfold` and `simp` with `hutf8`; a `StateM` equality by `funext`/`rfl` after unfolding `bind`).
+- **Run first**: `lake test -- regex-spec`: `PikeVM.searchImp_inv` (81,072 checks, floor 77,000); `PikeVM.searchImp_half` (23,912 checks, floor 22,700); `PikeVM.searchSlots_eq` (81,072 checks, floor 77,000); `PikeVM.searchHalf_eq` (23,912 checks, floor 22,700); `PikeVM.isMatch_eq` (23,912 checks, floor 22,700). A fresh cache and one a search used, inputs `.no`, `.yes` and `.pattern`, slots of size 0 and the group-info length; the equalities compare the results and a fingerprint of the cache (the sets' members, the stack and the tables).
+- **Adversarial inputs**: a cache that is not from `createCache` (a used one, and `Cache.Wf` is in the hypothesis); `input.isDone` (a span with `start > end`); an input anchored to a pattern the NFA has not (`startConfig = none`); slots larger than the pattern's; `hs > 0`; `utf8 = true` is outside (`hutf8`: `Util/Empty.lean`'s skip is not proved, PLAN.md Phase 20 scope).
+- **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`; statements typechecked as in P20.15a.
+- Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard; the four commands pass. Then P20.16 can be taken once Q-51 is answered.
 
 ### P20.16 `[ ]` A2, the closing task: `PikeVM.search_spec`
 

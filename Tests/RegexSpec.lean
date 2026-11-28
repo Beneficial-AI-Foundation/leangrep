@@ -1152,9 +1152,382 @@ def fragTests (tests : Array RegexTest) : TestM Unit := do
 
 end builderChecks
 
+/-! ### P20.15's checks: the PikeVM's invariants (`PikeVM.LoopInv` and the statements P20.15a to P20.15g) -/
+
+section pikeInv
+open Nfa.Thompson
+
+/-- Whether `q` is a match state. -/
+def isMatchSt (nfa : NFA) (q : StateID) : Bool :=
+  match nfa.state q with
+  | .match _ => true
+  | _ => false
+
+/-- `SparseSet.Wf` in decidable form. -/
+def setWfB (s : Util.SparseSet) (cap : Nat) : Bool :=
+  s.dense.size == cap && s.sparse.size == cap && decide (s.len ≤ cap) &&
+    (List.range s.len).all fun i =>
+      (s.dense[i]!).asUsize < cap && (s.sparse[(s.dense[i]!).asUsize]!).asUsize == i
+
+/-- `SparseSet.members`. -/
+def membersB (s : Util.SparseSet) : List StateID := (List.range s.len).map fun i => s.dense[i]!
+
+/-- The states one epsilon step from `q` at `pos` (`NFA.EpsStep`). -/
+def epsSuccsB (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (q : StateID) : List StateID :=
+  match nfa.state q with
+  | .look l n => if nfa.lookMatcher.matches l hay pos hs then [n] else []
+  | .union a => a.toList
+  | .binaryUnion a b => [a, b]
+  | .capture n .. => [n]
+  | _ => []
+
+/-- The states one byte move from `q` at `pos` reaches (`NFA.Step` with a byte). -/
+def byteSuccsB (nfa : NFA) (hay : ByteArray) (pos : Nat) (q : StateID) : List StateID :=
+  match hay.data.toList.drop pos with
+  | b :: _ => match nfa.state q with
+    | .byteRange t => if t.start ≤ b && b ≤ t.end then [t.next] else []
+    | .sparse st => (st.transitions.toList.filter fun t => t.start ≤ b && b ≤ t.end).map (·.next)
+    | _ => []
+  | [] => []
+
+/-- `EpsReach` in decidable form: the states a chain of epsilon steps from `a` reaches, none in `avoid`. -/
+def epsReachB (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (avoid : List StateID) (a : StateID) : List StateID :=
+  Id.run do
+    if avoid.contains a then return []
+    let mut seen : List StateID := [a]
+    let mut work : List StateID := [a]
+    let mut fuel := (nfa.states.size + 1) * (nfa.states.size + 1) + 10
+    while fuel > 0 do
+      fuel := fuel - 1
+      match work with
+      | [] => break
+      | q :: rest =>
+        work := rest
+        for y in epsSuccsB nfa hay hs pos q do
+          if !seen.contains y && !avoid.contains y then
+            seen := y :: seen
+            work := y :: work
+    return seen.reverse
+
+/-- The ghost of a search: the paths from the anchored start state at each start. -/
+structure PGhost where
+  nfa : NFA
+  input : Input
+  from_ : Array (Array (StateID × Nat))
+  ms : Array (Nat × Nat × Nat)
+
+/-- Every match `(pid, s, e)` the NFA's paths give inside the input. -/
+def PGhost.matchesOf (nfa : NFA) (input : Input) (from_ : Array (Array (StateID × Nat))) :
+    Array (Nat × Nat × Nat) :=
+  ((List.range' input.start (input.end + 1 - input.start)).flatMap fun s =>
+    (from_[s - input.start]!).toList.filterMap fun (q, e) =>
+      if e ≤ input.end then match nfa.state q with
+        | .match pid => some (pid.asUsize, s, e)
+        | _ => none
+      else none).toArray
+
+def PGhost.new (nfa : NFA) (input : Input) : PGhost :=
+  let from_ := (Array.range (input.end + 1 - input.start)).map fun k =>
+    reach nfa input.haystack input.haystackStart nfa.startAnchored (input.start + k)
+  { nfa, input, from_, ms := PGhost.matchesOf nfa input from_ }
+
+def PGhost.path (g : PGhost) (s : Nat) (q : StateID) (pos : Nat) : Bool :=
+  g.input.start ≤ s && s ≤ g.input.end && (g.from_[s - g.input.start]!).contains (q, pos)
+
+/-- The smallest start with a path to `(q, pos)`. -/
+def PGhost.minStart (g : PGhost) (q : StateID) (pos : Nat) : Option Nat :=
+  (List.range' g.input.start (min pos g.input.end + 1 - g.input.start)).find? fun s => g.path s q pos
+
+def PGhost.useful (g : PGhost) (q : StateID) (pos : Nat) : Bool :=
+  (reach g.nfa g.input.haystack g.input.haystackStart q pos).any fun (m, e) =>
+    e ≤ g.input.end && isMatchSt g.nfa m
+
+/-- `PikeVM.LoopInv`, field by field; the name of the first field that fails, or `""`. -/
+def loopInvB (g : PGhost) (anch : Bool) (pos bound : Nat) (st : PikeVM.SearchState) (hmPid hmAt : Nat)
+    (rs : Option Nat) : String :=
+  let nfa := g.nfa
+  let input := g.input
+  let cap := nfa.states.size
+  let cur := membersB st.currSet
+  let th := cur.map fun q => (q, g.minStart q pos)
+  let thS := th.filterMap fun (q, s) => s.map (q, ·)
+  if !(input.start ≤ pos && pos ≤ input.end + 1) then "pos_range" else
+  if !setWfB st.currSet cap then "wf_curr" else
+  if !setWfB st.nextSet cap then "wf_next" else
+  if st.nextSet.len != 0 then "next_empty" else
+  if st.stack.size != 0 then "stack_empty" else
+  if thS.length != th.length then "threads:path" else
+  if !((thS.zip (thS.drop 1)).all fun (a, b) => a.2 ≤ b.2) then "threads:order" else
+  if !(cur.all fun x => (epsSuccsB nfa input.haystack input.haystackStart pos x).all cur.contains) then "closed" else
+  if !(if hmPid == 0 then rs.isNone else
+      match rs with
+      | none => false
+      | some r => hmAt < pos && thS.all (·.2 ≤ r) &&
+          ((g.from_[r - input.start]!).any fun (m, e) => e == hmAt && nfa.state m == .match (PatternID.newUnchecked (hmPid - 1))))
+    then "record" else
+  if !((List.range' input.start (bound - input.start)).all fun s =>
+      (anch && s != input.start) ||
+      (g.from_[s - input.start]!).all fun (q, p) =>
+        p != pos || !g.useful q pos || (thS.any fun (q', s') => q' == q && s' ≤ s) || rs.any (· ≤ s))
+    then "covers" else
+  if !(g.ms.all fun (_, s, e) => !(e < pos) || rs.any (· ≤ s)) then "accounted" else ""
+
+/-- The cache's invariant, in decidable form. -/
+def cacheWfB (nfa : NFA) (c : PikeVM.Cache) : Bool :=
+  setWfB c.curr.set nfa.states.size && setWfB c.next.set nfa.states.size
+
+/-- A set holding `l` (which must be below `cap`), in order. -/
+def setOf (cap : Nat) (l : List StateID) : Util.SparseSet :=
+  l.foldl (fun s x => if s.contains x then s else s.add x) (Util.SparseSet.new cap)
+
+/-- What the PikeVM's loop does, written out with the real `epsilonClosure` and `nexts`, with the checks of
+P20.15's statements between its steps; `allmatches` is false. -/
+def pikeTrace (vm : PikeVM) (input : Input) (tl : Array Tally) (what : String) : Array Tally := Id.run do
+  let mut tl := tl
+  let nfa := vm.nfa
+  let g := PGhost.new nfa input
+  let cache := vm.createCache.setupSearch 0
+  let anch := nfa.isAlwaysStartAnchored
+  let pre := if anch then none else vm.config.getPrefilter
+  let mut st : PikeVM.SearchState :=
+    { stack := cache.stack, currSet := cache.curr.set, currTable := cache.curr.slotTable.table,
+      nextSet := cache.next.set, nextTable := cache.next.slotTable.table, pid := 0, matchSlots := #[] }
+  let sps := cache.curr.slotTable.slotsPerState
+  let absent := st.currTable.size
+  let mut pos := input.start
+  let mut hmPid := 0
+  let mut hmAt := 0
+  let mut rs : Option Nat := none
+  let mut result : Option HalfMatch := none
+  let mut fin := false
+  let e0 := loopInvB g anch pos pos st hmPid hmAt rs
+  tl := tl.modify 0 (·.add (e0 == "") s!"{what} initial {e0}")
+  let mut fuel := input.end + 3 - input.start
+  while !fin && fuel > 0 do
+    fuel := fuel - 1
+    let done : Option HalfMatch :=
+      if hmPid == 0 then none else some (HalfMatch.new (PatternID.newUnchecked (hmPid - 1)) hmAt)
+    if pos > input.end then result := done; fin := true; continue
+    if st.currIsEmpty && (hmPid != 0 || (anch && pos > input.start)) then result := done; fin := true; continue
+    let pos' := match pre with
+      | some p => if st.currIsEmpty then
+          (match p.find input.haystack ⟨pos, input.end⟩ with | some sp => sp.start | none => input.end + 1)
+          else pos
+      | none => pos
+    if pos' != pos then
+      let e := loopInvB g anch pos' pos' st hmPid hmAt rs
+      tl := tl.modify 0 (·.add (e == "") s!"{what} jump {pos}->{pos'} {e}")
+    if pos' > input.end then result := done; fin := true; continue
+    let cond := hmPid == 0 && (!anch || pos' == input.start)
+    st := if cond then (vm.epsilonClosure input pos' absent 0 sps st.swap nfa.startAnchored).swap else st
+    let e1 := loopInvB g anch pos' (pos' + 1) st hmPid hmAt rs
+    tl := tl.modify 1 (·.add (e1 == "") s!"{what} pos={pos'} {e1}")
+    -- the threads, and `nexts`
+    let cur := membersB st.currSet
+    let th := cur.map fun q => (q, (g.minStart q pos').getD 0)
+    let before := th.takeWhile fun t => !isMatchSt nfa t.1
+    let st2 := vm.nexts input pos' 0 sps st
+    let firstMatch := th.find? fun t => isMatchSt nfa t.1
+    let okPid := match firstMatch with
+      | none => st2.pid == 0
+      | some (m, _) => match nfa.state m with
+        | .match p => st2.pid == p.asUsize + 1
+        | _ => false
+    let th2 := (membersB st2.nextSet).map fun q => (q, (g.minStart q (pos' + 1)).getD 0)
+    let okNext := setWfB st2.nextSet nfa.states.size && st2.stack.size == 0 &&
+      membersB st2.currSet == cur && st2.currTable.size == st.currTable.size &&
+      st2.nextTable.size == st.nextTable.size &&
+      ((th2.zip (th2.drop 1)).all fun (a, b) => a.2 ≤ b.2) &&
+      (th2.all fun (x, s') => before.any fun t => t.2 == s' &&
+        ((reach nfa input.haystack input.haystackStart t.1 pos').contains (x, pos' + 1))) &&
+      (before.all fun t => (byteSuccsB nfa input.haystack pos' t.1).all fun y =>
+        (epsReachB nfa input.haystack input.haystackStart (pos' + 1) [] y).all fun x =>
+          th2.any fun (x', s') => x' == x && s' ≤ t.2) &&
+      (membersB st2.nextSet).all fun x =>
+        (epsSuccsB nfa input.haystack input.haystackStart (pos' + 1) x).all (membersB st2.nextSet).contains
+    tl := tl.modify 3 (·.add (okPid && okNext) s!"{what} pos={pos'} pid={okPid} next={okNext}")
+    -- `next` on each thread, from an empty `next` and from a seeded one
+    for (q, _) in th do
+      for seed in [([] : List StateID), (List.range nfa.states.size).filterMap fun i =>
+          if i % 2 == 0 then some (StateID.newUnchecked i) else none] do
+        let stS := { st with nextSet := setOf nfa.states.size seed }
+        let (r, st3) := vm.next input pos' 0 sps stS q
+        let v0 := membersB stS.nextSet
+        let newL := (membersB st3.nextSet).drop v0.length
+        let want := (byteSuccsB nfa input.haystack pos' q).flatMap fun t =>
+          epsReachB nfa input.haystack input.haystackStart (pos' + 1) v0 t
+        let ok := setWfB st3.nextSet nfa.states.size && st3.stack.size == 0 &&
+          (membersB st3.nextSet).take v0.length == v0 &&
+          (match nfa.state q with | .match p => r == some p | _ => r.isNone) &&
+          (newL.all want.contains) && (want.all newL.contains) &&
+          (newL.all fun x => (epsSuccsB nfa input.haystack input.haystackStart (pos' + 1) x).all
+            (membersB st3.nextSet).contains)
+        tl := tl.modify 5 (·.add ok s!"{what} pos={pos'} q={q.asUsize} seed={seed.length}")
+    -- the record
+    let pid := st2.pid
+    if pid != 0 then
+      rs := (firstMatch.map (·.2))
+      hmAt := pos'
+      hmPid := pid
+    if input.earliest && hmPid != 0 then
+      result := some (HalfMatch.new (PatternID.newUnchecked (hmPid - 1)) hmAt); fin := true; continue
+    let sw := st2.swap
+    st := { sw with nextSet := sw.nextSet.clear }
+    pos := pos' + 1
+    let e2 := loopInvB g anch pos pos st hmPid hmAt rs
+    tl := tl.modify 2 (·.add (e2 == "") s!"{what} pos={pos} {e2}")
+  -- the end
+  let ms := g.ms
+  let ok := if input.earliest then result.isSome == !ms.isEmpty else halfOk ms result
+  tl := tl.modify 4 (·.add ok s!"{what} earliest={input.earliest}")
+  return tl
+
+end pikeInv
+
+section pikeInvDrv
+open Nfa.Thompson
+
+/-- A fingerprint of a cache, to compare two runs. -/
+def cacheFp (c : PikeVM.Cache) :=
+  (membersB c.curr.set, membersB c.next.set, c.stack.toList, c.curr.slotTable.table.toList,
+    c.next.slotTable.table.toList)
+
+def pikeNames : Array String := #["PikeVM.LoopInv", "PikeVM.startClosure_spec", "PikeVM.round_spec",
+  "PikeVM.nexts_spec", "PikeVM.searchLoop_spec", "PikeVM.next_spec", "PikeVM.epsilonClosure_spec",
+  "PikeVM.searchLoop_wf", "PikeVM.searchImp_inv", "PikeVM.searchImp_half", "PikeVM.searchSlots_eq",
+  "PikeVM.searchHalf_eq", "PikeVM.isMatch_eq", "NFA.Path.pos_le", "NFA.Path.trans", "NFA.EpsReach.toPath",
+  "NFA.Path.eps", "NFA.Path.last_byte", "NFA.Path.split_at", "SparseSet.clear_wf", "SparseSet.resize_wf",
+  "PikeVM.createCache_wf", "PikeVM.Cache.setupSearch_wf"]
+def pikeFloors : Array Nat := #[12200, 22100, 17500, 22100, 11300, 284000, 1230000, 6410, 77000, 22700, 77000, 22700, 22700, 121000, 121000, 121000, 121000, 121000, 121000, 12800, 9620, 3200, 3200]
+
+/-- The checks of P20.15's statements (a to g): the PikeVM's loop traced with its own `epsilonClosure` and
+`nexts`, the closure from seeded `next` sets, the loop from junk sets, the cache, and the path lemmas. -/
+def pikeInvTests (tests : Array RegexTest) : TestM Unit := do
+  let mut tl : Array Tally := Array.replicate pikeNames.size {}
+  for t in tests do
+    if t.matchKind != .leftmostFirst || t.searchKind == .overlapping || t.haystack.size > 8 then continue
+    let b := Meta.Regex.builder
+      |>.configure { matchKind := .leftmostFirst, utf8Empty := false, lineTerminator := t.lineTerminator, hybrid := true }
+      |>.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8, lineTerminator := t.lineTerminator }
+    let .ok re := b.buildMany t.regexes | continue
+    let .core core := re.strat | continue
+    let vm := core.pikevm
+    let nfa := vm.nfa
+    let cap := nfa.states.size
+    let hay := t.haystack
+    let what0 := s!"{t.fullName} {repr t.regexes}"
+    let ids := (List.range cap).map StateID.newUnchecked
+    -- the sparse sets and the cache
+    for c in [0, 1, cap] do
+      let r := (Util.SparseSet.new 3).resize c
+      tl := tl.modify 20 (·.add (setWfB r c && (membersB r).isEmpty) s!"{what0} resize {c}")
+    for k in [0, 1, 2, cap] do
+      let s := setOf cap (ids.take k)
+      let r := s.clear
+      tl := tl.modify 19 (·.add (setWfB s cap && setWfB r cap && (membersB r).isEmpty) s!"{what0} clear {k}")
+    tl := tl.modify 21 (·.add (cacheWfB nfa vm.createCache) what0)
+    let dcurr : PikeVM.ActiveStates := { vm.createCache.curr with set := setOf cap ids }
+    let dnext : PikeVM.ActiveStates := { vm.createCache.next with set := setOf cap (ids.take 1) }
+    let dirty : PikeVM.Cache := { stack := #[7, 8, 9], curr := dcurr, next := dnext }
+    let cs := dirty.setupSearch 0
+    tl := tl.modify 22 (·.add (cacheWfB nfa cs && (membersB cs.curr.set).isEmpty && (membersB cs.next.set).isEmpty &&
+      cs.stack.isEmpty) what0)
+    -- the paths
+    for hs in [0] do
+      for a in ids.take 8 do
+        for i in [0:hay.size + 1] do
+          let r := reach nfa hay hs a i
+          let rp := r.toList
+          let eps := epsReachB nfa hay hs i [] a
+          let what := s!"{what0} hs={hs} a={a.asUsize} i={i}"
+          tl := tl.modify 13 (·.add (rp.all (·.2 ≥ i)) what)
+          tl := tl.modify 15 (·.add (eps.all fun x => r.contains (x, i)) what)
+          tl := tl.modify 16 (·.add ((eps.all fun x => r.contains (x, i)) &&
+            (rp.all fun (b, j) => j != i || eps.contains b)) what)
+          tl := tl.modify 17 (·.add (rp.all fun (b, j) => j != i + 1 || eps.any fun q => (byteSuccsB nfa hay i q).any fun y =>
+            (epsReachB nfa hay hs (i + 1) [] y).contains b) what)
+          tl := tl.modify 18 (·.add ((List.range 3).all fun d => let k := i + d
+            rp.all fun (b, j) => j < k || (r.toList.any fun (q, p) => p == k && (reach nfa hay hs q k).contains (b, j))) what)
+          tl := tl.modify 14 (·.add ((rp.take 4).all fun (y, j) => (reach nfa hay hs y j).all r.contains) what)
+    -- the closure, from seeded `next` sets
+    let input0 := createInput t
+    if input0.start ≤ input0.end && input0.end ≤ hay.size then
+      let sl := nfa.groupInfo.slotLen
+      let positions := [input0.start, (input0.start + input0.end) / 2, input0.end]
+      for nSlots in [0, sl] do
+        let cache0 := vm.createCache.setupSearch nSlots
+        let sps := cache0.curr.slotTable.slotsPerState
+        for pos in positions do
+          for sid in ids.take 12 do
+            for seed in [([] : List StateID), ids.filter (·.asUsize % 2 == 0), ids.filter (·.asUsize % 2 == 1), ids,
+                [sid], epsSuccsB nfa hay input0.haystackStart pos sid] do
+              let st : PikeVM.SearchState :=
+                { stack := #[], currSet := cache0.curr.set, currTable := cache0.curr.slotTable.table,
+                  nextSet := setOf cap seed, nextTable := cache0.next.slotTable.table, pid := 0, matchSlots := #[] }
+              let st' := vm.epsilonClosure input0 pos 0 nSlots sps st sid
+              let v0 := membersB st.nextSet
+              let v1 := membersB st'.nextSet
+              let newL := v1.drop v0.length
+              let want := epsReachB nfa hay input0.haystackStart pos v0 sid
+              let succsIn (l : List StateID) := l.all fun x => (epsSuccsB nfa hay input0.haystackStart pos x).all l.contains
+              let ok := setWfB st'.nextSet cap && st'.stack.isEmpty && membersB st'.currSet == membersB st.currSet &&
+                st'.currTable.size == st.currTable.size && st'.nextTable.size == st.nextTable.size &&
+                st'.pid == st.pid && v1.take v0.length == v0 && newL.all want.contains && want.all newL.contains &&
+                newL.all (fun x => (epsSuccsB nfa hay input0.haystackStart pos x).all v1.contains) &&
+                (!succsIn v0 || (succsIn v1 && v1.contains sid))
+              tl := tl.modify 6 (·.add ok s!"{what0} pos={pos} sid={sid.asUsize} seed={seed.length} n={nSlots}")
+      -- the loop from sets no search left
+      let sps := (vm.createCache.setupSearch 0).curr.slotTable.slotsPerState
+      let anch := nfa.isAlwaysStartAnchored
+      let pre := if anch then none else vm.config.getPrefilter
+      for hm in [0, 1] do
+        let c0 := vm.createCache.setupSearch 0
+        let st : PikeVM.SearchState :=
+          { stack := #[], currSet := setOf cap (ids.filter (·.asUsize % 3 == 0)), currTable := c0.curr.slotTable.table,
+            nextSet := c0.next.set, nextTable := c0.next.slotTable.table, pid := 0,
+            matchSlots := #[] }
+        let (_, st') := vm.searchLoop input0 anch false pre nfa.startAnchored 0 sps c0.curr.slotTable.table.size
+          input0.start hm 0 st
+        tl := tl.modify 7 (·.add (setWfB st'.currSet cap && setWfB st'.nextSet cap) s!"{what0} hm={hm}")
+      -- the cache, `searchImp` and its wrappers
+      let used := ((vm.searchHalf input0).run vm.createCache).2
+      for inp in [input0, { input0 with haystackStart := input0.start }] do
+        for anc in [Anchored.no, Anchored.yes, Anchored.pattern (PatternID.newUnchecked 0)] do
+          for c in [vm.createCache, used] do
+            for slots in [(#[] : Array (Option Nat)), Array.replicate nfa.groupInfo.slotLen none] do
+              let inp' := { inp with anchored := anc }
+              let r := (vm.searchImp inp' slots).run c
+              tl := tl.modify 8 (·.add (cacheWfB nfa r.2)
+                s!"{what0} anchored={repr anc} slots={slots.size}")
+              if nfa.utf8 == false then
+                let a := (vm.searchSlots inp' slots).run c
+                tl := tl.modify 10 (·.add (a.1.1 == r.1.1.map (·.pattern) && a.1.2 == r.1.2 && cacheFp a.2 == cacheFp r.2)
+                  s!"{what0} slots={slots.size}")
+        if input0.anchored == .no && nfa.utf8 == false then
+          let g := PGhost.new nfa inp
+          let ms := g.ms
+          for early in [false, true] do
+            let inp' := inp.setEarliest early
+            for c in [vm.createCache, used] do
+              let r := (vm.searchImp inp' #[]).run c
+              let ok := if early then r.1.1.isSome == !ms.isEmpty else halfOk ms r.1.1
+              tl := tl.modify 9 (·.add ok s!"{what0} earliest={early} hs={inp.haystackStart}")
+              let h := (vm.searchHalf inp').run c
+              tl := tl.modify 11 (·.add ((h.1.map fun h => (h.pattern.asUsize, h.offset)) ==
+                  (r.1.1.map fun h => (h.pattern.asUsize, h.offset)) && cacheFp h.2 == cacheFp r.2) s!"{what0}")
+              let m := (vm.isMatch inp').run c
+              let r2 := (vm.searchImp (inp'.setEarliest true) #[]).run c
+              tl := tl.modify 12 (·.add (m.1 == r2.1.1.isSome && cacheFp m.2 == cacheFp r2.2) s!"{what0}")
+            -- the trace
+            tl := pikeTrace vm inp' tl s!"{what0} hs={inp.haystackStart}"
+  for i in [0:pikeNames.size] do report pikeNames[i]! (tl[i]?.getD {}) (pikeFloors[i]?.getD 0)
+
+end pikeInvDrv
+
 def run : TestM Unit := do
   let tests ← corpus
   halfNofailTests tests
+  pikeInvTests tests
   engineTests tests
   wfTests tests
   matcherTests
