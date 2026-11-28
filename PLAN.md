@@ -22645,7 +22645,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
   pass.
 
-### P20.13 `[ ]` A1, the opening task: the NFA's semantics, the builder's, and the tasks of the compiler
+### P20.13 `[~]` A1, the opening task: the NFA's semantics, the builder's, and the tasks of the compiler
 
 - Depends on: P20.3 (`props_sound` gives `StartsAnchored`). The unanchored prefix is `Hir.dot .anyByte`:
   prove what it matches directly (one lemma); it does not need P20.7.
@@ -22745,8 +22745,9 @@ index 3f1d6d2..879b19b 100644
        renumbered by `remap`) keeps the paths between the states it keeps.
      Follow lean-regex's `NFA/Semantics/Path.lean` and its `ProofData` for the shape (rule 3).
   2. Prove the first of the compiler's fragment lemmas: `cEmpty`, `cRange`, `cLook` and `cConcat`.
-  3. Write the remaining tasks of the block into this file, directly after this one, as P20.13a,
-     P20.13b, ..., by rule 5:
+     Split off as P20.13a in session 286 (Phase 13 rule 4) and done there.
+  3. Write the remaining tasks of the block into this file, directly after P20.13a, as P20.13b,
+     P20.13c, ..., by rule 5:
      - one for the UTF-8 class compiler (`Utf8Compiler`, on top of `toArray_accepts_iff` and
        `classSequences_ordered`, P13.43 and P13.44);
      - one for `LiteralTrie`;
@@ -22758,10 +22759,22 @@ index 3f1d6d2..879b19b 100644
      at 95% of the counts).
 - Done when:
   - the definitions compile;
-  - the builder's semantics and the four fragment lemmas compile, with axiom guards;
+  - the builder's semantics compiles (the four fragment lemmas are P20.13a's);
   - the new tasks are in this file with their "done when" lines, every Lean block typechecked and every
     statement run, with the counts written in the task;
   - the four commands pass.
+- Session 286: the definitions (`verify-printed.py` ok) and the builder's semantics are done; item 3 is left.
+
+### P20.13a `[x]` A1: the first four fragment lemmas: `cEmpty`, `cRange`, `cLook`, `cConcat`
+
+- Split from P20.13 (its item 2) in session 286.
+- Depends on: P20.13's definitions and the builder's semantics (`LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean`:
+  `Builder.Step`, `Path`, `PathTo`, `Frag`, `Compiled`), written in the same session.
+- **What.** In `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`, for each of `cEmpty`, `cRange`, `cLook` and
+  `cConcat`: `<name>_compiled` (the fragment it returns is `Builder.Compiled` for its match relation) and `<name>_hir`
+  (the same with `Matches lm hay hs h` of its HIR). They are the pattern of the block's later fragment lemmas and of
+  `compile_spec` (P20.14).
+- Done when: the eight lemmas compile, each with an axiom guard; the four commands pass.
 
 ### P20.14 `[ ]` A1, the closing task: `compile_spec`
 
