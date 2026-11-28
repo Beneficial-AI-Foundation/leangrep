@@ -3149,7 +3149,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-55.
+the answer.` Numbering continues from Q-56.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3179,6 +3179,7 @@ the answer.` Numbering continues from Q-55.
   before the span's when the haystack has more than 2^64 bytes (`Memchr.findByte`'s `toUSize` wraps), so P20.19 cannot discharge it: add the bound
   `hay.size < USize.size` to `hmono` and to conjuncts 2 and 3 of `PikeVM.search_spec`, and to the four `Regex.CacheOf` constructors (X, recommended),
   or keep the text as worded and give up conjuncts 2 and 3 for P20.19 (Y)? P20.16 and P20.19 wait on the answer.
+- **Q-55 (PR-40; PLAN.md P20.18).** P20.18's hypothesis `hun` is false past the haystack's end for a pattern that matches the empty string, so P20.19 cannot supply it (PR-40). Take option A (recommended: PR-32's bound in `hun`), option B (`e ≤ hay.size →`), or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4519,3 +4520,38 @@ does every real haystack, so every cache rg's searches make is still within `Cac
 **What each changes.** *X*: PLAN.md P20.16's statement (`hmono` and two conjuncts, one more hypothesis each), P20.19's `CacheOf` (four constructors) and its "How" (`hsz` of the input; `Choice.find_start_ge`);
 the proofs of P20.15's tasks that carry `hmono` get the bound as one more hypothesis. *Y*: P20.19's "How" only, and the loss above. Nothing in the port in either.
 Until Q-54 is answered P20.16 and P20.19 wait: their statements are not changed yet, so PR-36's option A is applied once, after this answer.
+
+### PR-40 P20.18's hypothesis `hun` is false past the haystack's end for a pattern that matches the empty string: P20.19 cannot supply it (2026-11-28, session 325, status: proposed, Q-55)
+
+**What is wrong.** PLAN.md P20.18 prints `DFA.trySearchFwd_spec` with the hypothesis
+`(hun : ∀ (hay : ByteArray) (hs s0 e : Nat) (pid : PatternID), hs ≤ s0 → (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔ ∃ s, s0 ≤ s ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e))`.
+P20.19 is to get it from `compile_spec` (P20.19's "How": `compile_spec` "gives the hypotheses (`NFA.WF`, `StartsAnchored`, `hun`)").
+For the NFA `compile` builds from a pattern that matches the empty string, `hun` is false when `e` is past the haystack's end, so
+P20.19 cannot supply it for such a pattern, and P20.18 says nothing about its NFA. It is PR-32's finding again: A-47 corrected
+`compile_spec`'s unanchored conjunct (P20.14), and P20.18 states the same fact at the level of the NFA in a hypothesis of its own,
+which PR-32 did not name. Found by the coordinator in session 325, while checking the A-47 sessions.
+
+**Counterexample** (`.lake/p20/coord/Hun.lean`, output `Hun.out`, run with `lake env lean`; `reach` is the decidable form of
+`NFA.Path` in `Tests/RegexSpec.lean`). The pattern `""` (`Hir.empty`), compiled as `Core` compiles it (`utf8 := some false`,
+every capture), the empty haystack, `hs = s0 = 0`, `e = 1`, `pid = 0`.
+- Left side: from `startUnanchored` at 0 the NFA reaches its match state only at 0 (the prefix `(?s-u:.)*?` moves only by reading a
+  byte): false.
+- Right side: from `startAnchored` at `s = 1` the match state is reached by epsilon moves at 1 (no byte is read): true.
+- `Hun.out` lists every case (haystacks of 0 and 1 bytes, `s0` up to one past the end, `e` up to three past) where the two sides
+  differ: each has `e` past the end. With PR-32's bound on the right side (`s = s0 ∨ s ≤ hay.size`) the two sides agree in every case
+  run.
+- It follows from the printed `compile_spec` as A-47 corrected it: its anchored conjunct gives the right side (`Matches.empty` holds at
+  every position), and its unanchored conjunct refutes the left.
+
+**The port is not at fault**, as in PR-32: the prefix reads bytes, as rg's does.
+
+**Options.**
+- **A (recommended).** PR-32's bound in `hun`: its right side becomes
+  `∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e`. P20.19 derives it from
+  `compile_spec`'s corrected unanchored conjunct and its anchored conjunct. P20.18's proof reads `hun` for the positions of a valid
+  input (`s0 ≤ input.end ≤ hay.size`), where the bound costs nothing (the task confirms it).
+- **B.** As PR-32's option B: `hun` takes `e ≤ hay.size →`.
+
+**What each changes.** PLAN.md P20.18's printed statement (the right side of `hun`) and the text that says where P20.19 gets it.
+Nothing in the port; no check changes (no `regex-spec` check runs `hun` past the end). Until Q-55 is answered P20.18 waits (it waits for
+P20.17's tasks as well).

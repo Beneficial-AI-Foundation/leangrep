@@ -24910,6 +24910,7 @@ index 3f1d6d2..274a274 100644
 
 - Depends on: P20.17 and the tasks it writes.
 - Session 324: Q-52 answered by A-47 (PR-37 option A): `Inv` is kept by unanchored searches; the statement below is the corrected one.
+- Waits for the user's answer to Q-55 (PR-40): the hypothesis `hun` is false past the haystack's end for a pattern that matches the empty string, so P20.19 cannot supply it.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (the module of P13.32's
   `scanFwdFast_eq`):
   ```lean

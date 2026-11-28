@@ -19969,3 +19969,11 @@ order and P20.17c's `next_rep` missing, as before, the rest ok.
 Stubs: none added or removed. Performance notes: none.
 
 Next: the tasks the user's answers let be written: P20.17's loop task (P20.17h) and P20.17c9 to P20.17c12 (P20.17c2's part 2); then the tasks in file order from P20.13j; P20.16 and P20.19 wait for the user's answer to Q-54.
+
+## Session 325: 2026-11-28: P20.18's hypothesis `hun` is false past the end (PR-40, Q-55)
+
+The coordinator of the Phase 20 run, checking the A-47 sessions (323: `9087cd2`; 324: `0dea895`), found that P20.18's hypothesis `hun`
+has PR-32's flaw: for the NFA of `""`, its right side holds at any `e` past the haystack's end and its left side does not
+(`.lake/p20/coord/Hun.lean`, `Hun.out`), so P20.19 cannot supply it from the corrected `compile_spec`. Written up as PR-40 with Q-55
+(A recommended: PR-32's bound in `hun`); P20.18 also waits for Q-55. Markdown only: no code, test or proof changed. Started from
+`0dea8955f3e277b700509b93540bf827aacac129`. Stubs: none added or removed. Performance notes: none. Next: P20.13j.
