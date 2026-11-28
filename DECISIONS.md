@@ -3109,7 +3109,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-50.
+the answer.` Numbering continues from Q-51.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3138,6 +3138,7 @@ the answer.` Numbering continues from Q-50.
 - **Q-47 (PR-32; PLAN.md P20.14).** `compile_spec`'s unanchored conjunct is false for match starts past the haystack's end (PR-32). Take option A (recommended), option B, or another form?
 - **Q-48 (PR-33; PLAN.md P20.13h, P20.13j).** `Utf8Compiler.add_spec` is false for the first sequence as printed (PR-33). Take option A (recommended), option B, or another form?
 - **Q-49 (PR-34; PLAN.md P20.13m).** `LiteralTrie.add_spec` is false as printed because `LiteralTrie.WF` does not say the trie is a tree (PR-34). Take option A (recommended), or another form?
+- **Q-50 (PR-35; PLAN.md P20.13p, P20.13q, P20.13t).** `Builder.build_shape` is false for a builder with more than `StateID.LIMIT` states (PR-35). Take option A (recommended: a size hypothesis, discharged by P20.13t), or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4283,3 +4284,33 @@ gives the new string's suffix to every path that reaches it. In a tree, each non
 **What each changes.** *A*: PLAN.md P20.13m's printed `WF` block (one field; the coordinator replaces the block and the task text), and the `regex-spec` check
 `LiteralTrie.add_spec`, which can also check `parent_unique` in decidable form (counts and floors stay). *B*: P20.13m's printed `add_spec` and the way P20.13n gets its trie.
 P20.13n's printed `compile_hir` is unchanged under A. Nothing in the port. Until Q-49 is answered P20.13m waits (P20.13n depends on it); the tasks that do not use the literal trie do not.
+
+### PR-35 `Builder.build_shape` (P20.13p) is false for a builder of more than `StateID.LIMIT` states (2026-11-28, session 298, status: proposed, Q-50)
+
+**What is false.** PLAN.md P20.13p prints `Builder.build_shape`: from `b.build a u = .ok nfa`, `Builder.Closed b.states` and `Builder.GotoEnds b.states` it gives a renumbering
+`rm` with, among others, `∀ k < nfa.states.size, ∃ sid st st', b.states[sid]? = some st ∧ st.goto = none ∧ (rm[sid]!).asUsize = k ∧ …` and the one-to-one conjunct
+(`rm[x]! = rm[y]! → x = y` for kept states). Both fail for a builder with more than `StateID.LIMIT` states.
+
+**Counterexample** (argued, not run: the builder is too large to build, 2^31 states; the two facts it rests on were run in `.lake/p20/P20.13p/Scratch.lean`).
+`b := { states := Array.replicate 2147483648 Builder.State.fail }` (`2147483648 = 2^31 = StateID.LIMIT + 1`), `a := u := StateID.ZERO`.
+- `b.build a u` is `.ok nfa`: it has no size check. `patternId` is `none`; `setCaptures #[]` succeeds; the first loop pushes one `fail` state per builder state; `empties` stays empty,
+  so the second loop does nothing; `remap`, `intoNfa` cannot fail.
+- `Builder.Closed b.states` holds (no state has a successor) and `Builder.GotoEnds b.states` holds (no state has a `goto`, so every state is its own chain's end, `GotoPath.refl`).
+- `NFA.add` numbers the pushed state with `StateID.must self.states.size`. `StateID.must` is `new` with a panic on `.error`, and `new` accepts only values `≤ StateID.MAX = 2147483646`
+  (`#eval StateID.LIMIT` prints `2147483647`; `(StateID.must (StateID.LIMIT - 1)).asUsize` prints `2147483646`; `StateID.must StateID.LIMIT` prints `PANIC … invalid StateID value`
+  and returns `StateID.ZERO`). So the kept state `sid = 2147483647` (the state that has `k = 2147483647` NFA states before it) gets `rm[sid]! = StateID.ZERO`, and the conjunct
+  `(rm[sid]!).asUsize = k` fails (`0 ≠ 2147483647`); `rm[sid]! = rm[0]!` with `sid ≠ 0` fails the one-to-one conjunct. Every builder of at most `StateID.LIMIT` states has `k ≤ size - 1 ≤ StateID.MAX`.
+
+**The port is not at fault for the builders the compiler makes.** `Builder.add` (the only way the compiler pushes a state) runs `StateID.new self.states.size` first and throws `tooManyStates`
+when it is above `StateID.MAX`, so a builder that is built with `.ok` has at most `StateID.MAX + 1 = StateID.LIMIT` states, as in Rust (`builder.rs`: `StateID::new(self.states.len())` at `add`).
+`Builder.build` itself has no check, because in Rust it has none either (Rust's `NFA::add` calls `StateID::new(…).unwrap()` after the same check).
+
+**Options.**
+- **A (recommended).** Add the hypothesis `(hsz : b.states.size ≤ StateID.LIMIT)` after `hge` in `Builder.build_shape` (P20.13p), the same in `Builder.build_spec` (P20.13q), and P20.13t
+  (`compileStarts_spec`) discharges it for the compiler's builders: each `Builder.add` checks `StateID.new self.states.size`, so a successful compile has at most `StateID.LIMIT` states
+  (a lemma next to `addSpec_ok`: `add` succeeding gives `(add s).states.size ≤ StateID.LIMIT`; the other builder calls keep the size or go through `add`).
+- **B.** Another form the user prefers.
+
+**What each changes.** *A*: PLAN.md P20.13p's printed statement (one hypothesis), P20.13q's printed `build_spec` (one hypothesis; its proof passes it on), and P20.13t's text (one
+more conjunct to prove of the compiler's builders). The `regex-spec` checks are unchanged: the corpus never comes near the limit. Nothing in the port. Until Q-50 is answered P20.13p
+waits (P20.13q to P20.13t depend on it); P20.13j and P20.13m wait for Q-48 and Q-49 as well.

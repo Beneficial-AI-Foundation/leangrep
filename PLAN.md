@@ -23286,6 +23286,7 @@ index 3f1d6d2..879b19b 100644
 ### P20.13p `[ ]` A1: `Builder.build`: the renumbering
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13b (`SparseSorted`).
+- Waits for the user's answer to Q-50 (PR-35): `build_shape` as printed is false for a builder of more than `StateID.LIMIT` states.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
   ```lean
   /-- The NFA state that a builder state `st` that `build` keeps (one without a `goto`) becomes, with
