@@ -1524,10 +1524,448 @@ def pikeInvTests (tests : Array RegexTest) : TestM Unit := do
 
 end pikeInvDrv
 
+/-! ### P20.17's checks: the lazy DFA's states as thread lists (`Rep` and the statements of P20.17a and after) -/
+
+section dfaRep
+open Nfa.Thompson
+
+/-- `Util.Determinize.unitAt` of `LeangrepProofs/RegexAutomata/Util/Determinize.lean`: the same text. -/
+def unitAtT (hay : ByteArray) (k : Nat) : Util.Alphabet.Unit :=
+  if h : k < hay.size then .u8 hay[k] else .eoi 0
+
+/-- `Util.Determinize.lookAfter` of `LeangrepProofs/RegexAutomata/Util/Determinize.lean`: the same text. -/
+def lookAfterT (nfa : NFA) (state : Util.Determinize.State) (unit : Util.Alphabet.Unit) : Hir.LookSet := Id.run do
+  let rev := nfa.isReverse
+  let lookm := nfa.lookMatcher
+  let mut lookHave := state.lookHave
+  if unit.isByte '\r'.toUInt8 then
+    if !rev || !state.isHalfCrlf then lookHave := lookHave.insert .endCRLF
+  else if unit.isByte '\n'.toUInt8 then
+    if rev || !state.isHalfCrlf then lookHave := lookHave.insert .endCRLF
+  else if unit.isEoi then
+    lookHave := lookHave.insert .end |>.insert .endLF |>.insert .endCRLF
+  if unit.isByte lookm.getLineTerminator then
+    lookHave := lookHave.insert .endLF
+  if state.isHalfCrlf
+      && ((rev && !unit.isByte '\r'.toUInt8) || (!rev && !unit.isByte '\n'.toUInt8)) then
+    lookHave := lookHave.insert .startCRLF
+  if state.isFromWord == unit.isWordByte then
+    lookHave := lookHave.insert .wordAsciiNegate |>.insert .wordUnicodeNegate
+  else
+    lookHave := lookHave.insert .wordAscii |>.insert .wordUnicode
+  if !unit.isWordByte then
+    lookHave := lookHave.insert .wordEndHalfAscii |>.insert .wordEndHalfUnicode
+  if state.isFromWord && !unit.isWordByte then
+    lookHave := lookHave.insert .wordEndAscii |>.insert .wordEndUnicode
+  else if !state.isFromWord && unit.isWordByte then
+    lookHave := lookHave.insert .wordStartAscii |>.insert .wordStartUnicode
+  return lookHave
+
+/-- `Util.Determinize.recomp` of `LeangrepProofs/RegexAutomata/Util/Determinize.lean`: the same text. -/
+def recompT (nfa : NFA) (state : Util.Determinize.State) (unit : Util.Alphabet.Unit) : List StateID :=
+  let cap := nfa.states.size
+  let set1 := state.iterNfaStateIds.foldl (fun s x => (s.insert x).1) (Util.SparseSet.new cap)
+  if state.lookNeed.isEmpty then membersB set1 else
+  let lookHave := lookAfterT nfa state unit
+  if (lookHave.subtract state.lookHave |>.intersect state.lookNeed).isEmpty then membersB set1
+  else membersB
+    (set1.iter.foldl (fun (p : Util.Determinize.Stack × Util.SparseSet) id =>
+      Util.Determinize.epsilonClosure nfa id lookHave p.1 p.2) ({}, Util.SparseSet.new cap)).2
+
+def isCapSt (nfa : NFA) (q : StateID) : Bool :=
+  match nfa.state q with
+  | .capture .. => true
+  | _ => false
+
+/-- `NFA.prefixState` of `LeangrepProofs/RegexAutomata/Util/Determinize.lean`. -/
+def prefixStateT (nfa : NFA) : StateID :=
+  match nfa.state nfa.startUnanchored with
+  | .binaryUnion _ p => p
+  | _ => nfa.startUnanchored
+
+def isPrefixT (nfa : NFA) (q : StateID) : Bool :=
+  nfa.startAnchored != nfa.startUnanchored && (q == nfa.startUnanchored || q == prefixStateT nfa)
+
+/-- The states an `NcStep` from `x` reaches. -/
+def ncSuccsB (nfa : NFA) (hay : ByteArray) (hs pos : Nat) : Nat → StateID → List StateID
+  | 0, _ => []
+  | f + 1, x => (epsSuccsB nfa hay hs pos x).flatMap fun y =>
+      if isCapSt nfa y then ncSuccsB nfa hay hs pos f y else [y]
+
+/-- `Util.Determinize.behindLook` of `LeangrepProofs/RegexAutomata/Util/Determinize.lean`: the same text. -/
+def behindLookT (nfa : NFA) (b : UInt8) : Hir.LookSet :=
+  let lookSetAny := nfa.lookSetAny
+  let rev := nfa.isReverse
+  let h := Hir.LookSet.empty
+  let h := if lookSetAny.containsAnchorLine && b == nfa.lookMatcher.getLineTerminator
+    then h.insert .startLF else h
+  let h := if lookSetAny.containsAnchorCrlf && ((rev && b == '\r'.toUInt8) || (!rev && b == '\n'.toUInt8))
+    then h.insert .startCRLF else h
+  if lookSetAny.containsWord && !RegexSyntax.isWordByte b
+    then h.insert .wordStartHalfAscii |>.insert .wordStartHalfUnicode else h
+
+/-- `NFA.LookSummary` in decidable form. -/
+def lookSummaryB (nfa : NFA) : Bool :=
+  (List.range nfa.states.size).all fun i => match nfa.states[i]! with
+    | .look l _ => nfa.lookSetAny.contains l
+    | _ => true
+
+/-- `State.succs` of `LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean`: the states a state moves to. -/
+def succsT : Nfa.Thompson.State → List StateID
+  | .byteRange t => [t.next]
+  | .sparse s => s.transitions.toList.map (·.next)
+  | .look _ next => [next]
+  | .union alts => alts.toList
+  | .binaryUnion a b => [a, b]
+  | .capture next .. => [next]
+  | .fail | .match _ => []
+
+/-- `NFA.PrefixShape` in decidable form. -/
+def prefixShapeB (nfa : NFA) : Bool :=
+  nfa.startAnchored == nfa.startUnanchored ||
+    (nfa.state nfa.startUnanchored == .binaryUnion nfa.startAnchored (prefixStateT nfa) &&
+     nfa.state (prefixStateT nfa) == .byteRange ⟨0, 255, nfa.startUnanchored⟩ &&
+     nfa.startAnchored != prefixStateT nfa && prefixStateT nfa != nfa.startUnanchored &&
+     (List.range nfa.states.size).all fun i =>
+       let q := StateID.newUnchecked i
+       q == nfa.startUnanchored || q == prefixStateT nfa ||
+         (succsT (nfa.state q)).all fun n => n != nfa.startUnanchored && n != prefixStateT nfa)
+
+/-- `StateBuilderMatches.Wf` in decidable form. -/
+def bmWfB (b : Util.Determinize.StateBuilderMatches) : Bool :=
+  let has := Util.Determinize.ReprSlice.hasPatternIds b.bytes
+  decide (9 ≤ b.bytes.size) && (has || b.bytes.size == 9) &&
+    (!has || (decide (17 ≤ b.bytes.size) && (b.bytes.size - 13) % 4 == 0))
+
+/-- `StateBuilderNFA.Closed` in decidable form. -/
+def hdrClosedB (b : Util.Determinize.StateBuilderNFA) : Bool :=
+  Util.Determinize.ReprSlice.patternOffsetEnd b.repr == b.repr.size && decide (9 ≤ b.repr.size) &&
+    (!Util.Determinize.ReprSlice.hasPatternIds b.repr || decide (13 ≤ b.repr.size))
+
+/-- `State.Ok` in decidable form (the builder is the state's header, re-encoded). -/
+def stOkB (nfa : NFA) (S : Util.Determinize.State) : Bool :=
+  let ids := S.iterNfaStateIds.toList
+  let b0 : Util.Determinize.StateBuilderNFA :=
+    { repr := S.bytes.extract 0 (Util.Determinize.ReprSlice.patternOffsetEnd S.bytes), prevNfaStateId := StateID.ZERO }
+  hdrClosedB b0 && (ids.foldl Util.Determinize.StateBuilderNFA.addNfaStateId b0).repr.data == S.bytes.data &&
+    ids.all (·.asUsize < nfa.states.size) && (let sorted := (ids.map (·.asUsize)).toArray.qsort (· < ·); (List.range (sorted.size - 1)).all fun i => sorted[i]! != sorted[i + 1]!) &&
+    ids.all (!isCapSt nfa ·) &&
+    Hir.Look.all.all fun l => S.lookNeed.contains l == ids.any fun x => match nfa.state x with
+      | .look l' _ => l' == l
+      | _ => false
+
+/-- `LookOk` in decidable form. -/
+def lookOkB (nfa : NFA) (hay : ByteArray) (hs k : Nat) (S : Util.Determinize.State) : Bool :=
+  S.lookNeed.isEmpty ||
+    Hir.Look.all.all fun l =>
+      !nfa.lookSetAny.contains l ||
+        ((lookAfterT nfa S (unitAtT hay k)).contains l == nfa.lookMatcher.matches l hay k hs)
+
+/-- Whether the lazy DFA reads no byte it quits on at `k` (the NFA has a Unicode word look: bytes from 0x80). -/
+def asciiAtB (nfa : NFA) (hay : ByteArray) (hs k : Nat) : Bool :=
+  !nfa.lookSetAny.containsWordUnicode ||
+    ((!(decide (k < hay.size)) || hay[k]! < 0x80) && (!(decide (hs < k)) || hay[k - 1]! < 0x80))
+
+/-- `Rep` field by field, with the ghost of P20.15 (`PGhost`) for the paths: the name of the first field that
+fails, or `""`. `th` is the state's thread list, each state with the smallest start that has a path to it. -/
+def repB (g : PGhost) (anch : Bool) (k : Nat) (S : Util.Determinize.State) (mat : Option HalfMatch)
+    (rs : Option Nat) : String :=
+  let nfa := g.nfa
+  let input := g.input
+  let hay := input.haystack
+  let hs := input.haystackStart
+  let ids := (recompT nfa S (unitAtT hay k)).filter fun q => !isPrefixT nfa q && !isCapSt nfa q
+  let th := ids.map fun q => (q, g.minStart q k)
+  let thS := th.filterMap fun (q, s) => s.map (q, ·)
+  if !(input.start ≤ k && k ≤ input.end) then "pos_range" else
+  if !stOkB nfa S then "ok" else
+  if !(anch || mat.isSome || S.iterNfaStateIds.toList.contains (prefixStateT nfa)) then "alive" else
+  if thS.length != th.length then "threads:path" else
+  if !((thS.zip (thS.drop 1)).all fun (a, b) => a.2 ≤ b.2) then "threads:order" else
+  if !(ids.all fun x => (ncSuccsB nfa hay hs k (nfa.states.size + 1) x).all ids.contains) then "closed" else
+  if !(match mat with
+      | none => rs.isNone
+      | some hm => match rs with
+        | none => false
+        | some r => decide (hm.offset < k) && thS.all (·.2 ≤ r) &&
+            ((g.from_[r - input.start]!).any fun (m, e) => e == hm.offset && nfa.state m == .match hm.pattern))
+    then "record" else
+  if !((List.range' input.start (k + 1 - input.start)).all fun s =>
+      (anch && s != input.start) ||
+      (g.from_[s - input.start]!).all fun (q, p) =>
+        p != k || isCapSt nfa q || !g.useful q k || (thS.any fun (q', s') => q' == q && s' ≤ s) || rs.any (· ≤ s))
+    then "covers" else
+  if !lookOkB nfa hay hs k S then "look" else
+  if !(g.ms.all fun (_, s, e) => !(e < k) || rs.any (· ≤ s)) then "accounted" else ""
+
+/-- Names and floors of the checks of this section. -/
+def dfaNames : Array String := #["Determinize.Rep", "Determinize.next_rep", "Determinize.epsilonClosure_spec",
+  "Determinize.epsReachL_iff", "Determinize.addNfaStates_spec", "StateBuilderMatches.intoNfa_closed",
+  "Determinize.look_step", "Determinize.next_flags", "compile_lookSummary", "compile_prefixShape", "compile_size",
+  "StateBuilderEmpty.new_intoMatches_wf", "StateBuilderMatches.setIsFromWord_wf",
+  "StateBuilderMatches.setIsHalfCrlf_wf", "StateBuilderMatches.setLookHave_wf",
+  "StateBuilderMatches.addMatchPatternId_wf", "StateBuilderNFA.setLookNeed_closed",
+  "StateBuilderNFA.setLookHave_closed", "hand-built NFAs"]
+def dfaFloors : Array Nat := #[41900, 32300, 408000, 136000, 136000, 45400, 281000, 32300, 5670, 5670, 5670, 5670, 45400, 45400, 45400, 136000, 45400, 45400, 68]
+
+/-- The forward lazy DFA run by hand (no prefilter, one transition at a time with the real `nextState`), a
+`Rep` check at every position, and the transition checked against `Determinize.next` run directly. -/
+def dfaRepTrace (dfa : Hybrid.DFA) (input : Input) (tl : Array Tally) (what : String) : Array Tally := Id.run do
+  let mut tl := tl
+  let nfa := dfa.nfa
+  let g := PGhost.new nfa input
+  let anch := nfa.isAlwaysStartAnchored
+  let hay := input.haystack
+  let cache0 := Hybrid.Cache.new dfa
+  let (r0, c0) := (dfa.startStateForward input).runOn cache0
+  let mut cache := c0
+  let .ok sid0 := r0 | return tl
+  let mut sid := sid0
+  let mut mat : Option HalfMatch := none
+  let mut rs : Option Nat := none
+  let mut k := input.start
+  let mut fin := false
+  while !fin do
+    if !asciiAtB nfa hay input.haystackStart k then fin := true; continue
+    let S := dfa.getCachedState cache sid
+    let e := repB g anch k S mat rs
+    tl := tl.modify 0 (·.add (e == "") s!"{what} k={k} {e}")
+    if k ≥ input.end then fin := true; continue
+    let b := hay[k]!
+    let (r, c1) := (dfa.nextState sid b).runOn cache
+    cache := c1
+    let .ok sid' := r | fin := true; continue
+    if sid'.isQuit then fin := true; continue
+    let S' := dfa.getCachedState cache sid'
+    -- the cache's state is what `next` computes
+    let (bld, sps, stk) := Util.Determinize.next nfa dfa.config.getMatchKind (Util.SparseSets.new nfa.states.size) {} S
+      (unitAtT hay k) Util.Determinize.StateBuilderEmpty.new
+    let cap := nfa.states.size
+    let bS := bld.toState
+    let flagsOk := bS.lookNeed.isEmpty ||
+      (bS.isFromWord == (nfa.lookSetAny.containsWord && RegexSyntax.isWordByte b) &&
+       bS.isHalfCrlf == (nfa.lookSetAny.containsAnchorCrlf && b == '\r'.toUInt8) &&
+       bS.lookHave.bits == (behindLookT nfa b).bits)
+    tl := tl.modify 7 (·.add flagsOk s!"{what} k={k}")
+    let same := bld.toState.bytes.data == S'.bytes.data && setWfB sps.set1 cap && setWfB sps.set2 cap && stk.items.isEmpty
+    let th := ((recompT nfa S (unitAtT hay k)).filter fun q => !isPrefixT nfa q && !isCapSt nfa q).map fun q => (q, (g.minStart q k).getD 0)
+    if sid'.isMatch then
+      mat := some (HalfMatch.new (dfa.matchPattern cache sid' 0) k)
+      rs := (th.find? fun t => isMatchSt nfa t.1).map (·.2)
+    sid := sid'
+    k := k + 1
+    let e' := if asciiAtB nfa hay input.haystackStart k then repB g anch k S' mat rs else ""
+    tl := tl.modify 1 (·.add (same && e' == "") s!"{what} k={k} same={same} {e'}")
+  return tl
+
+/-- The look-arounds that hold at `pos` (the look matcher's own answer). -/
+def lookTrueB (nfa : NFA) (hay : ByteArray) (hs pos : Nat) : Hir.LookSet :=
+  Hir.Look.all.foldl (fun acc l => if nfa.lookMatcher.matches l hay pos hs then acc.insert l else acc) Hir.LookSet.empty
+
+/-- The states one epsilon step from `q` when the look-arounds `lh` hold (`NFA.EpsStepL`). -/
+def epsSuccsL (nfa : NFA) (lh : Hir.LookSet) (q : StateID) : List StateID :=
+  match nfa.state q with
+  | .look l n => if lh.contains l then [n] else []
+  | .union a => a.toList
+  | .binaryUnion a b => [a, b]
+  | .capture n .. => [n]
+  | _ => []
+
+/-- `NFA.EpsReachL` in decidable form: the states a chain of `EpsStepL` steps from `a` reaches, none in `avoid`. -/
+def epsReachLB (nfa : NFA) (lh : Hir.LookSet) (avoid : List StateID) (a : StateID) : List StateID :=
+  Id.run do
+    if avoid.contains a then return []
+    let mut seen : List StateID := [a]
+    let mut work : List StateID := [a]
+    let mut fuel := (nfa.states.size + 1) * (nfa.states.size + 1) + 10
+    while fuel > 0 do
+      fuel := fuel - 1
+      match work with
+      | [] => break
+      | q :: rest =>
+        work := rest
+        for y in epsSuccsL nfa lh q do
+          if !seen.contains y && !avoid.contains y then
+            seen := y :: seen
+            work := y :: work
+    return seen.reverse
+
+/-- The checks of P20.17's statements on one lazy DFA: the closure with each look-around set, `addNfaStates`
+on each builder. -/
+def dfaPartChecks (dfa : Hybrid.DFA) (input : Input) (tl : Array Tally) (what : String) : Array Tally := Id.run do
+  let mut tl := tl
+  let nfa := dfa.nfa
+  let cap := nfa.states.size
+  let hay := input.haystack
+  let hs := input.haystackStart
+  let ids := (List.range cap).map StateID.newUnchecked
+  tl := tl.modify 8 (·.add (lookSummaryB nfa) what)
+  tl := tl.modify 9 (·.add (prefixShapeB nfa) what)
+  tl := tl.modify 10 (·.add (decide (nfa.states.size ≤ StateID.LIMIT)) what)
+  for pos in [input.start, input.end] do
+    let lhM := lookTrueB nfa hay hs pos
+    for sid in ids.take 4 do
+      for seed in [([] : List StateID), ids.filter (·.asUsize % 2 == 0), [sid]] do
+        for (nm, lh) in [("none", Hir.LookSet.empty), ("all", Hir.LookSet.full), ("matches", lhM)] do
+          let s0 := setOf cap seed
+          let (stk, s1) := Util.Determinize.epsilonClosure nfa sid lh {} s0
+          let v0 := membersB s0
+          let v1 := membersB s1
+          let newL := v1.drop v0.length
+          let want := epsReachLB nfa lh v0 sid
+          let ok := setWfB s1 cap && stk.items.isEmpty && v1.take v0.length == v0 &&
+            newL.all want.contains && want.all newL.contains &&
+            newL.all fun x => (epsSuccsL nfa lh x).all v1.contains
+          tl := tl.modify 2 (·.add ok s!"{what} pos={pos} sid={sid.asUsize} seed={seed.length} look={nm}")
+          if nm == "matches" then
+            tl := tl.modify 3 (·.add (want == epsReachB nfa hay hs pos v0 sid) s!"{what} pos={pos} sid={sid.asUsize} seed={seed.length}")
+  -- the builders, then `addNfaStates`
+  let e := Util.Determinize.StateBuilderEmpty.new.intoMatches
+  let p1 := PatternID.newUnchecked 1
+  let builders : List (String × Util.Determinize.StateBuilderMatches) :=
+    [("e", e), ("w", e.setIsFromWord), ("h", e.setIsHalfCrlf), ("l", e.setLookHave (·.insert .start)),
+     ("p0", e.addMatchPatternId PatternID.ZERO),
+     ("p01", (e.addMatchPatternId PatternID.ZERO).addMatchPatternId p1),
+     ("p10", (e.addMatchPatternId p1).addMatchPatternId PatternID.ZERO),
+     ("p1w", (e.addMatchPatternId p1).setIsFromWord.setLookHave (·.insert .startLF))]
+  tl := tl.modify 11 (·.add (bmWfB e) s!"{what}")
+  for (nm, b) in builders do
+    let bn := b.intoNfa
+    let w := s!"{what} builder {nm}"
+    tl := tl.modify 12 (·.add (bmWfB b.setIsFromWord) w)
+    tl := tl.modify 13 (·.add (bmWfB b.setIsHalfCrlf) w)
+    tl := tl.modify 14 (·.add (bmWfB (b.setLookHave (·.insert .start))) w)
+    for pid in [0, 1, 2] do
+      tl := tl.modify 15 (·.add (bmWfB (b.addMatchPatternId (PatternID.newUnchecked pid))) s!"{w} pid={pid}")
+    tl := tl.modify 5 (·.add (bmWfB b && hdrClosedB bn && bn.prevNfaStateId == StateID.ZERO) w)
+    let bl := bn.setLookNeed (·.insert .start)
+    tl := tl.modify 16 (·.add (hdrClosedB bl && bl.prevNfaStateId == bn.prevNfaStateId) w)
+    let bh := bn.setLookHave (·.insert .startLF)
+    tl := tl.modify 17 (·.add (hdrClosedB bh && bh.prevNfaStateId == bn.prevNfaStateId) w)
+    for seed in [([] : List StateID), ids.filter (·.asUsize % 2 == 0), ids.reverse.take 20] do
+      let set := setOf cap seed
+      let r := (Util.Determinize.addNfaStates nfa set bn).toState
+      let want := (membersB set).filter fun q => !isCapSt nfa q
+      let ok := stOkB nfa r && r.iterNfaStateIds.toList == want &&
+        r.isMatch == Util.Determinize.ReprSlice.isMatch bn.repr &&
+        r.isFromWord == Util.Determinize.ReprSlice.isFromWord bn.repr &&
+        r.isHalfCrlf == Util.Determinize.ReprSlice.isHalfCrlf bn.repr &&
+        r.matchPatternIds == bn.toState.matchPatternIds &&
+        r.lookHave.bits == (if r.lookNeed.isEmpty then (0 : UInt32) else bn.toState.lookHave.bits)
+      tl := tl.modify 4 (·.add ok s!"{what} builder {nm} seed={seed.length}")
+  return tl
+
+/-- `look_step`, exhaustively: an NFA with every look-around (`pats`), a lazy DFA for it, and every pair of
+adjacent bytes: the state reached on the first (and the start states) has `LookOk` at the second. -/
+def lookStepChecks (pats : Array String) (ascii : Bool) (lt : UInt8) (tl : Array Tally) : Array Tally := Id.run do
+  let mut tl := tl
+  let .ok dfa := ((Hybrid.Builder.new.configure { unicodeWordBoundary := some true }).«syntax» { lineTerminator := lt }
+      |>.thompson' { lookMatcher := some (({} : LookMatcher).setLineTerminator lt) }).buildMany pats | return tl.modify 6 (·.add false "build")
+  let nfa := dfa.nfa
+  let top := if ascii then 128 else 256
+  for b0 in [0:top] do
+    let cache := Hybrid.Cache.new dfa
+    let inp1 := Input.new (ByteArray.mk #[b0.toUInt8, 0])
+    -- the start state, and the state after `b0`
+    let (r0, c0) := (dfa.startStateForward inp1).runOn cache
+    let .ok sid0 := r0 | continue
+    let S0 := dfa.getCachedState c0 sid0
+    let (r1, c1) := (dfa.nextState sid0 b0.toUInt8).runOn c0
+    let .ok sid1 := r1 | continue
+    if sid1.isQuit then continue
+    let B := dfa.getCachedState c1 sid1
+    -- a start state with `b0` as the byte before (start 1)
+    let inpS := { inp1 with span := ⟨1, 2⟩ }
+    let (r2, c2) := (dfa.startStateForward inpS).runOn c1
+    let SS := match r2 with | .ok s => some (dfa.getCachedState c2 s) | .error _ => none
+    for b1 in [0:top] do
+      let hay := ByteArray.mk #[b0.toUInt8, b1.toUInt8]
+      tl := tl.modify 6 (·.add (lookOkB nfa hay 0 1 B) s!"next b0={b0} b1={b1}")
+      if let some SS := SS then
+        tl := tl.modify 6 (·.add (lookOkB nfa hay 0 1 SS) s!"start-after b0={b0} b1={b1}")
+    tl := tl.modify 6 (·.add (lookOkB nfa (ByteArray.mk #[b0.toUInt8]) 0 1 B) s!"eoi b0={b0}")
+    tl := tl.modify 6 (·.add (lookOkB nfa (ByteArray.mk #[b0.toUInt8]) 0 0 S0) s!"start b0={b0}")
+  return tl
+
+end dfaRep
+
+section dfaDrv
+open Nfa.Thompson
+
+/-- A hand-built NFA: the states in order, with the anchored and unanchored starts (the summary fields are those
+`NFA.add` keeps). None of them is a compiler's output. -/
+def handNfa (sts : List Nfa.Thompson.State) (a u : Nat) : NFA :=
+  ((sts.foldl (fun n st => (n.add st).1) (default : NFA)).setStarts (StateID.newUnchecked a)
+    (StateID.newUnchecked u) #[StateID.newUnchecked a]).intoNfa
+
+/-- The hand-built NFAs `Rep` is traced on (`NFA.WF`, the summaries and `StartsAnchored` hold, the ones with one start state begin with `\\A`): a loop through a
+union, a union that leads to itself, a look state in a cycle, a capture chain, a match that is not last, the prefix
+of the compiler written by hand, and a prefix with a look and a capture. -/
+def handNfas : List (String × NFA) :=
+  let sid := StateID.newUnchecked
+  let a := Nfa.Thompson.Transition.mk 97 97
+  let st := Nfa.Thompson.State.look .start
+  [("union-loop", handNfa [st (sid 1), .binaryUnion (sid 2) (sid 3), .byteRange (a (sid 1)), .match (PatternID.newUnchecked 0)] 0 0),
+   ("union-self", handNfa [st (sid 1), .union #[sid 1, sid 2], .match (PatternID.newUnchecked 0)] 0 0),
+   ("look-cycle", handNfa [st (sid 1), .look .wordAscii (sid 2), .binaryUnion (sid 1) (sid 3), .byteRange (a (sid 4)),
+      .match (PatternID.newUnchecked 0)] 0 0),
+   ("capture-chain", handNfa [st (sid 1), .capture (sid 2) (PatternID.newUnchecked 0) ⟨0⟩ ⟨0⟩,
+      .capture (sid 3) (PatternID.newUnchecked 0) ⟨1⟩ ⟨1⟩, .byteRange (a (sid 4)), .match (PatternID.newUnchecked 0)] 0 0),
+   ("match-first", handNfa [st (sid 1), .binaryUnion (sid 2) (sid 3), .match (PatternID.newUnchecked 0), .byteRange (a (sid 2))] 0 0),
+   ("prefix-by-hand", handNfa [.binaryUnion (sid 2) (sid 1), .byteRange ⟨0, 255, sid 0⟩, .byteRange (a (sid 3)),
+      .match (PatternID.newUnchecked 0)] 2 0),
+   ("match-first", handNfa [.binaryUnion (sid 1) (sid 2), .match (PatternID.newUnchecked 0), .byteRange (a (sid 1))] 0 0),
+   ("prefix-look-capture", handNfa [.binaryUnion (sid 2) (sid 1), .byteRange ⟨0, 255, sid 0⟩,
+      .capture (sid 3) (PatternID.newUnchecked 0) ⟨0⟩ ⟨0⟩, .look .startLF (sid 4), .union #[sid 5, sid 6],
+      .byteRange (a (sid 7)), .look .wordAscii (sid 5), .match (PatternID.newUnchecked 0)] 2 0)]
+
+/-- `Rep` and the transition checks on the hand-built NFAs, on short haystacks over `a`, `b`, `\n` and a space. -/
+def handChecks (tl : Array Tally) : Array Tally := Id.run do
+  let mut tl := tl
+  for (nm, nfa) in handNfas do
+    let .ok dfa := Hybrid.Builder.new.buildFromNfa nfa | continue
+    for hay in ["", "a", "aa", "ab", "ba", "a a", "\na", "aab", "ba\n"] do
+      let inp := Input.new hay.toUTF8
+      tl := tl.modify 18 (·.add (nfaWfB nfa) s!"{nm}")
+      tl := dfaRepTrace dfa inp tl s!"hand {nm} {repr hay}"
+  return tl
+
+/-- The checks of P20.17's statements: the corpus's forward lazy DFAs (the Core strategy's own, which have no
+capture states, and one built with `buildFromNfa` from the Core's NFA, which has) traced on every test. -/
+def dfaTests (tests : Array RegexTest) : TestM Unit := do
+  let mut tl : Array Tally := Array.replicate dfaNames.size {}
+  for t in tests do
+    if t.matchKind != .leftmostFirst || t.searchKind == .overlapping || t.haystack.size > 8 then continue
+    let b := Meta.Regex.builder
+      |>.configure { matchKind := .leftmostFirst, utf8Empty := false, lineTerminator := t.lineTerminator, hybrid := true }
+      |>.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8, lineTerminator := t.lineTerminator }
+    let .ok re := b.buildMany t.regexes | continue
+    let .core core := re.strat | continue
+    let input0 := createInput t
+    if input0.anchored != .no || !(input0.start ≤ input0.end && input0.end ≤ t.haystack.size) then continue
+    let what0 := s!"{t.fullName} {repr t.regexes}"
+    let mut dfas : Array (String × Hybrid.DFA) := #[]
+    if let some h := core.hybrid then
+      dfas := dfas.push ("fwd", h.forward)
+      if let .ok d := (Hybrid.Builder.new.configure h.forward.config).buildFromNfa core.nfa then
+        dfas := dfas.push ("caps", d)
+    for (nm, dfa) in dfas do
+      for inp in [input0, { input0 with haystackStart := input0.start }] do
+        tl := dfaRepTrace dfa inp tl s!"{what0} {nm} hs={inp.haystackStart}"
+      tl := dfaPartChecks dfa input0 tl s!"{what0} {nm}"
+  tl := lookStepChecks #["\\ba|\\B b|\\b{start}c|\\b{end}d|\\b{start-half}e|\\b{end-half}f|(?-u:\\b)g|(?-u:\\B)h|(?-u:\\b{start})i|(?-u:\\b{end})j|(?-u:\\b{start-half})k|(?-u:\\b{end-half})l|(?m:^)m|(?m:$)n|(?mR:^)o|(?mR:$)p|^q|$r|\\Az|\\zy"] true 10 tl
+  tl := lookStepChecks #["(?-u:\\b)g|(?-u:\\B)h|(?-u:\\b{start})i|(?-u:\\b{end})j|(?-u:\\b{start-half})k|(?-u:\\b{end-half})l|(?m:^)m|(?m:$)n|(?mR:^)o|(?mR:$)p|^q|$r|\\Az|\\zy"] false 10 tl
+  tl := lookStepChecks #["(?-u:\\b)g|(?-u:\\B)h|(?-u:\\b{start})i|(?-u:\\b{end})j|(?-u:\\b{start-half})k|(?-u:\\b{end-half})l|(?m:^)m|(?m:$)n|(?mR:^)o|(?mR:$)p|^q|$r|\\Az|\\zy"] false 13 tl
+  tl := handChecks tl
+  for i in [0:dfaNames.size] do report dfaNames[i]! (tl[i]?.getD {}) (dfaFloors[i]?.getD 0)
+
+end dfaDrv
+
 def run : TestM Unit := do
   let tests ← corpus
   halfNofailTests tests
   pikeInvTests tests
+  dfaTests tests
   engineTests tests
   wfTests tests
   matcherTests

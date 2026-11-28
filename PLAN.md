@@ -24047,6 +24047,212 @@ index 3f1d6d2..274a274 100644
   - the new tasks are written as rule 5 says;
   - the four commands pass.
 - Session 308: item 1 is done (the abstraction `Decoded` and `State.decode`, and the encoding lemma `iterNfaStateIds_addNfaStateIds` with its corollary `State.decode_ids_addNfaStateIds`, guarded, in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`); items 2 and 3 (`next`'s lemma, the tasks P20.17a, …) are left.
+- Session 309: items 2 and 3 in part: `Rep` (the thread-list interface, with `recomp`, `lookAfter`, `LookOk`, `State.Ok`, …) is compiled in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`; the tracer and the checks are in suite `regex-spec`; the tasks P20.17a to P20.17d (the encoding, the look-around flags, `epsilonClosure` and `next`, the compiler's facts) are written below. The tasks for the start states, the byte classes, the cache and the loop (P20.17e to P20.17h) are left (the loop waits for Q-52). P20.18's statement is false as printed (PR-37, Q-52).
+
+### P20.17a `[ ]` A6: the encoding: builders keep a closed header, and `addNfaStates` makes a `State.Ok` state
+
+- Split from P20.17 in session 309 (its item 3). Depends on: P20.17 (the module `LeangrepProofs/RegexAutomata/Util/Determinize.lean`: `Decoded`, `State.decode`, `StateBuilderNFA.Closed`, `iterNfaStateIds_addNfaStateIds`, and, from session 309, `StateBuilderMatches.Wf`, `State.Ok`, `NFA.isCaptureState`). Nothing from A1.
+- **Definitions** (compiled in the module in session 309; the statements use them):
+  - `StateBuilderMatches.Wf b`: the header has room for the flags and both look sets (`9 ≤ size`), a builder with no pattern ID is exactly those nine bytes, and one with pattern IDs has a count slot and whole four-byte IDs (`17 ≤ size`, `(size - 13) % 4 = 0`).
+  - `State.Ok nfa S`: `S` is a closed header (`Closed`, `prevNfaStateId = ZERO`) with NFA state IDs added one by one: every ID below `nfa.states.size`, no ID twice, no capture state, and `lookNeed` holds exactly the looks of the look states in the list.
+  - `NFA.isCaptureState`: the state is a capture state (the lazy DFA keeps none: `addNfaStates` skips them).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`, after the encoding lemma (the module's own `open` lines, and the header below):
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexSyntax.Hir (LookSet)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+  open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+  ```
+  ```lean
+  theorem StateBuilderEmpty.new_intoMatches_wf : StateBuilderEmpty.new.intoMatches.Wf := by
+    sorry
+
+  theorem StateBuilderMatches.setIsFromWord_wf (b : StateBuilderMatches) (h : b.Wf) : b.setIsFromWord.Wf := by
+    sorry
+
+  theorem StateBuilderMatches.setIsHalfCrlf_wf (b : StateBuilderMatches) (h : b.Wf) : b.setIsHalfCrlf.Wf := by
+    sorry
+
+  theorem StateBuilderMatches.setLookHave_wf (b : StateBuilderMatches) (f : LookSet → LookSet) (h : b.Wf) :
+      (b.setLookHave f).Wf := by
+    sorry
+
+  theorem StateBuilderMatches.addMatchPatternId_wf (b : StateBuilderMatches) (pid : PatternID) (h : b.Wf) :
+      (b.addMatchPatternId pid).Wf := by
+    sorry
+
+  theorem StateBuilderMatches.intoNfa_closed (b : StateBuilderMatches) (h : b.Wf)
+      (hsize : b.bytes.size < 4294967296) :
+      b.intoNfa.Closed ∧ b.intoNfa.prevNfaStateId = StateID.ZERO := by
+    sorry
+
+  theorem StateBuilderNFA.setLookNeed_closed (b : StateBuilderNFA) (f : LookSet → LookSet) (h : b.Closed) :
+      (b.setLookNeed f).Closed ∧ (b.setLookNeed f).prevNfaStateId = b.prevNfaStateId := by
+    sorry
+
+  theorem StateBuilderNFA.setLookHave_closed (b : StateBuilderNFA) (f : LookSet → LookSet) (h : b.Closed) :
+      (b.setLookHave f).Closed ∧ (b.setLookHave f).prevNfaStateId = b.prevNfaStateId := by
+    sorry
+
+  theorem addNfaStates_spec (nfa : NFA) (set : SparseSet) (b : StateBuilderNFA)
+      (hsz : nfa.states.size ≤ StateID.LIMIT) (hset : set.Wf nfa.states.size)
+      (hb : b.Closed) (hprev : b.prevNfaStateId = StateID.ZERO) (hneed : b.lookNeed = LookSet.empty) :
+      (addNfaStates nfa set b).toState.Ok nfa ∧
+      (addNfaStates nfa set b).toState.decode.ids =
+        (SparseSet.members set).filter (fun q => nfa.isCaptureState q = false) ∧
+      (addNfaStates nfa set b).toState.isMatch = ReprSlice.isMatch b.repr ∧
+      (addNfaStates nfa set b).toState.isFromWord = ReprSlice.isFromWord b.repr ∧
+      (addNfaStates nfa set b).toState.isHalfCrlf = ReprSlice.isHalfCrlf b.repr ∧
+      (addNfaStates nfa set b).toState.matchPatternIds = b.toState.matchPatternIds ∧
+      (addNfaStates nfa set b).toState.lookHave =
+        (if (addNfaStates nfa set b).toState.lookNeed.isEmpty then LookSet.empty else b.toState.lookHave) := by
+    sorry
+  ```
+- **How.** `Wf`: `intoMatches` is nine zero bytes; `setIsFromWord` and `setIsHalfCrlf` are `set!` of byte 0 (the pattern-ID bit is bit 1: `hasPatternIds` is unchanged); `setLookHave` rewrites bytes 1 to 4 (`LookSet.writeRepr` keeps the size); `addMatchPatternId`: case on `hasPatternIds`: `pid = ZERO` with no list only sets the match bit; otherwise it appends the count slot (and a zero ID if the state already matched), sets the bit, then appends the ID, so the size is `13 + 4 (n + 1)`. `intoNfa_closed`: `closeMatchPatternIds` writes `(size - 13) / 4` at 9 to 12, so `patternOffsetEnd = (size - 13) / 4 * 4 + 13 = size` (with `Wf`); without pattern IDs it is 9 (`size = 9`). `setLookNeed_closed` and `setLookHave_closed` rewrite bytes of the header only. `addNfaStates_spec`: `addNfaStates` is a `for` over `set.iter`: unfold it with the `forIn` of the array's list and prove the invariant "the builder is the old one plus the ids so far (`State.Ok` at each step; `prevNfaStateId` is the last ID added), `lookNeed` the looks so far" by induction on the list; `iterNfaStateIds_addNfaStateIds` of session 308 turns the list into `decode.ids`; the ids are the set's members (`SparseSet.members`, `Wf.nodup`, `Wf.lt`) without captures; `lookNeed.isEmpty` clears `lookHave` (`setLookHave fun _ => empty`, which leaves flags and pattern IDs alone). Every ID is below `StateID.LIMIT` by `hsz`.
+- **Run first**: `lake test -- regex-spec`, one check per statement, on every corpus DFA (the Core strategy's, and one built with `buildFromNfa` from the Core's NFA: both have capture states, since the Core builds its DFA from the NFA with captures) and on the hand-built NFAs of P20.17c's checks; the builders are the empty one, one with each flag, one with a look set, pattern 0, patterns 0 and 1 in both orders, and pattern 1 with flags. `StateBuilderEmpty.new_intoMatches_wf` (5,978 checks, floor 5,670), `StateBuilderMatches.setIsFromWord_wf` (47,824 checks, floor 45,400), `setIsHalfCrlf_wf` (47,824 checks, floor 45,400), `setLookHave_wf` (47,824 checks, floor 45,400), `addMatchPatternId_wf` (pids 0, 1, 2: 143,472 checks, floor 136,000), `StateBuilderMatches.intoNfa_closed` (47,824 checks, floor 45,400: `Wf`, the closed header, `prevNfaStateId = ZERO`), `StateBuilderNFA.setLookNeed_closed` (47,824 checks, floor 45,400), `StateBuilderNFA.setLookHave_closed` (47,824 checks, floor 45,400), `Determinize.addNfaStates_spec` (143,472 checks, floor 136,000: `addNfaStates` of each builder with the empty set, the even states and the last twenty: the decoded IDs, the flags, the patterns, `lookHave`, and `State.Ok` in decidable form).
+- **Adversarial inputs** (`Adv17.lean`, `Adv17.out`; the first three break a hypothesis on purpose, to show why it is there): a builder with the pattern-ID bit and nine bytes (not `Wf`: `closeMatchPatternIds` panics writing the count slot, so `intoNfa_closed` has `Wf` and a size bound); a sparse set with a repeated member (not `SparseSet.Wf`: `addNfaStates` writes the ID twice and `Ok` is false, so `hset`); a builder with `lookNeed` not empty (`Ok` is false, so `hneed`); a state whose last varint is truncated has no closed header (`Closed` false: `patternOffsetEnd` is not the size), so it is no `State.Ok`. A set of more than `StateID.LIMIT` states is not built (`hsz`). Inputs that meet every hypothesis and that the compiler would not build: the hand-built NFAs of P20.17c's checks (a union loop, a union that leads to itself, a look in a cycle, a capture chain, the prefix by hand, a match first, a prefix with look and capture), whose states are traced and meet `State.Ok` (`Determinize.Rep`).
+- **Evidence**: `Evidence`: `.lake/p20/P20.17/` (session 309): `Stmts.lean` and `Stmts.out` (the statements typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them from this file), `Adv17.lean` and `Adv17.out` (the adversarial inputs below, run with `lake env lean`), `Defs.lean` (the definitions before they went into the module), `tracer.lean.txt` and `tracer2.lean.txt` (the checks as they were added to `Tests/RegexSpec.lean`), `runfirst-part2.txt`, `Adv18.lean` (PR-37).
+- Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+
+### P20.17b `[ ]` A6: the look-around flags: `next` sets them from the unit alone, and `LookOk` follows
+
+- Split from P20.17 in session 309 (its item 3). Depends on: P20.17a (the definitions of the module: `LookOk`, `behindLook`, `NFA.LookSummary`, `lookAfter`, `unitAt`). Nothing from A1 if `NFA.LookSummary` is a hypothesis (P20.17d proves it of a compiled NFA).
+- **Definitions** (compiled in the module in session 309):
+  - `unitAt hay k`: the unit the lazy DFA reads at `k`: `hay[k]`, or the end of input at or past the size (the sentinel does not matter to `next`).
+  - `lookAfter nfa S u`: the first half of `next`'s look-ahead growth, copied: the look-arounds `S.lookHave` holds once `u` is known (`rev` is the NFA's).
+  - `behindLook nfa b`: the `lookHave` bits `next` sets for a state reached on the byte `b`, copied.
+  - `NFA.LookSummary nfa`: the `lookSetAny` field holds the look of every look state (the compiler maintains it: `NFA.add`).
+  - `LookOk nfa input k S`: when `S.lookNeed` is not empty (else `addNfaStates` has cleared `lookHave`), then for every look of `nfa.lookSetAny`, `lookAfter nfa S (unitAt hay k)` holds it exactly when `nfa.lookMatcher.matches` does at `k`. It holds only with ASCII bytes around `k` when the NFA has a Unicode word look (the quit set then holds 0x80 to 0xFF, `Config.quitSetFromNfa`); the statements take that as `hq`.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`:
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexSyntax.Hir (LookSet)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+  open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+  ```
+  ```lean
+  theorem next_flags (nfa : NFA) (kind : MatchKind) (hay : ByteArray) (k : Nat) (S : State)
+      (sparses : SparseSets) (stack : Stack) (hrev : nfa.reverse = false)
+      (hk : k < hay.size) :
+      (next nfa kind sparses stack S (unitAt hay k) StateBuilderEmpty.new).1.toState.lookNeed.isEmpty = false →
+        (next nfa kind sparses stack S (unitAt hay k) StateBuilderEmpty.new).1.toState.isFromWord =
+            (nfa.lookSetAny.containsWord && RegexSyntax.isWordByte hay[k]!) ∧
+          (next nfa kind sparses stack S (unitAt hay k) StateBuilderEmpty.new).1.toState.isHalfCrlf =
+            (nfa.lookSetAny.containsAnchorCrlf && hay[k]! == '\r'.toUInt8) ∧
+          (next nfa kind sparses stack S (unitAt hay k) StateBuilderEmpty.new).1.toState.lookHave = behindLook nfa hay[k]! := by
+    sorry
+
+  theorem look_step (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa.LookSummary)
+      (hrev : nfa.reverse = false) (hhs : input.haystackStart ≤ k) (hk : k < input.haystack.size)
+      (hq : nfa.lookSetAny.containsWordUnicode = true →
+        input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80))
+      (hflags : B.lookNeed.isEmpty = false →
+        B.isFromWord = (nfa.lookSetAny.containsWord && RegexSyntax.isWordByte input.haystack[k]!) ∧
+          B.isHalfCrlf = (nfa.lookSetAny.containsAnchorCrlf && input.haystack[k]! == '\r'.toUInt8) ∧
+          B.lookHave = behindLook nfa input.haystack[k]!) :
+      LookOk nfa input (k + 1) B := by
+    sorry
+  ```
+- **How.** `next_flags`: unfold `next` (`Id.run do`, a `for` loops and `if`s): the builder is `emptyBuilder.intoMatches` plus `setLookHave` (`startLF`, `startCRLF`, the word-start halves, each gated by `lookSetAny` and the unit), then `setIsFromWord` and `setIsHalfCrlf` (only when `set2` is not empty, which a non-empty `lookNeed` implies), then `addNfaStates` (P20.17a: `isFromWord`, `isHalfCrlf`, `lookHave` as in `addNfaStates_spec` with `lookNeed` not empty). `look_step`: a finite fact about the two bytes `hay[k]` and `hay[k+1]` (or the end of input): for each of the 18 looks `l ∈ lookSetAny`, compare `behindLook` and `lookAfter` with `LookMatcher.matches l hay (k + 1) hs` (read `Util/Look.lean`: `matches` reads the byte before and the byte after; the Unicode word looks decode the characters there, which are the bytes themselves when ASCII). Prove it by cases on `l` and `decide` over the bytes: `∀ b0 b1 : Fin 256` (`decide +kernel` as `or128` does in this module), with the rest of `LookOk` (the premise `S.lookNeed.isEmpty = false` gives the flags) unfolded; the end of input is the same with `unitAt` at the size. `hsum` is what gates the bits: a look of `lookSetAny` has its flags set.
+- **Run first**: `lake test -- regex-spec`: `Determinize.look_step` (296,192 checks, floor 281,000: three NFAs with look-arounds: one with all 18 (Unicode and ASCII, line and CRLF) and every pair of ASCII bytes, one with the ASCII ones and every pair of bytes, and the same with the line terminator `\r`; each with its lazy DFA (the Unicode word boundary heuristic on): the state `next` reaches on the first byte, and the start states (after a byte, and at the haystack's start), `LookOk` in decidable form at the second byte, and at the end of input); `Determinize.next_flags` (34,002 checks, floor 32,300: every transition of every traced search of the corpus's DFAs, against `Determinize.next` run directly).
+- **Adversarial inputs** (`Adv17.lean`, `Adv17.out`): an NFA with a look state and an empty `lookSetAny` (not `LookSummary`: `lookSummaryB` false; the flag bits are then never set, so `hsum`); positions with non-ASCII bytes around them and a Unicode word look (the first NFA of `look_step` has one: `hq`, since the DFA never reads those bytes while the look matcher decodes characters); a state with `lookNeed` empty (`lookHave` is cleared, `LookOk` claims nothing); the line terminator `\r` (`look_step`'s third NFA, whose `behindLook` bits are those of `\r`). A reverse NFA is outside (`hrev`: reverse DFAs are not in this block).
+- **Evidence**: `Evidence`: `.lake/p20/P20.17/` (session 309): `Stmts.lean` and `Stmts.out` (the statements typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them from this file), `Adv17.lean` and `Adv17.out` (the adversarial inputs below, run with `lake env lean`), `Defs.lean` (the definitions before they went into the module), `tracer.lean.txt` and `tracer2.lean.txt` (the checks as they were added to `Tests/RegexSpec.lean`), `runfirst-part2.txt`, `Adv18.lean` (PR-37).
+- Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+
+### P20.17c `[ ]` A6: `epsilonClosure` and `next` of `Util/Determinize.lean`: the state after one unit is a thread list again
+
+- Split from P20.17 in session 309 (its items 2 and 3). Depends on: P20.15 (`PikeVM.epsilonClosure_spec`'s shape: `NFA.EpsReach`, `ClosureInv`, `Frame`), P20.17a and P20.17b. Takes `NFA.PrefixShape` and `NFA.LookSummary` as hypotheses until P20.17d proves them of a compiled NFA.
+- **Definitions** (compiled in the module in session 309; `LeangrepProofs/RegexAutomata/Util/Determinize.lean`):
+  - `recomp nfa S u`: the NFA states `next` holds in `set1` before it steps them: the state's own IDs in order, or, when a look-around the state needs became true with `u` (`lookAfter`), the closure (`epsilonClosure`, the port's) of each of them again, in order, with the grown `lookHave`. Copied from the first half of `next`.
+  - `NFA.EpsStepL nfa lookHave a b` and `NFA.EpsReachL`: `NFA.EpsStep` and `NFA.EpsReach` with a look state passed when `lookHave` holds its assertion (the DFA's closure), not when the look matcher says so.
+  - `NFA.prefixState`, `NFA.isPrefixState`, `NFA.PrefixShape` (P20.17d proves it): the two states of the unanchored prefix `(?s-u:.)*?` (the unanchored start, a union of the anchored start and the loop state, and the loop state), which the DFA's states hold and no PikeVM thread does.
+  - `NFA.NcStep`, `NFA.EpsClosedNC`, `NFA.CoversNC`: `EpsStep`, `EpsClosed` and `Covers` up to capture states (the DFA keeps none: PROGRESS.md session 308 note 4).
+  - **`Rep nfa input anch k S mat th rs`**: the interface between the tasks, `PikeVM.LoopInv` on other data. At position `k` (`input.start ≤ k ≤ input.end`) the state `S` is about to read `unitAt hay k`; `S.Ok nfa`; the thread list `th` (each state with a start) is `recomp nfa S (unitAt hay k)` without the prefix's states and the capture states (`ids`); `alive`: with an unanchored prefix (`anch = false`) and no recorded match the prefix's loop state is in `S` (a state that holds none is dead only after a match, or when anchored); `threads` (`NFA.Threads`: a path from the anchored start at each start, the starts not decreasing), `closed` (`EpsClosedNC`), `record` (`mat` is the recorded match `HalfMatch.new p e` with `e < k`, `rs` its start, `NFA.InputMatch`, every thread's start `≤ rs`; or neither), `covers` (`CoversNC` with `bound = k + 1`: after the start closure at `k`), `look` (`LookOk`), `accounted`. **Matches are seen one byte late:** `next S u` is a match state exactly when `recomp S u` holds a match state, and the loop records the match at `k` (the exclusive end), with the start of the first match thread as `rs`.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Util/Determinize.lean` (`epsilonClosure_spec` is the analogue of `PikeVM.epsilonClosure_spec` with the DFA's look-arounds; `epsReachL_iff` says it is P20.15's when they agree with the look matcher; `next_rep` is item 2 of P20.17):
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexSyntax.Hir (LookSet)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+  open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+  ```
+  ```lean
+  theorem epsilonClosure_spec (nfa : NFA) (lookHave : LookSet) (stack : Stack) (set : SparseSet) (sid : StateID)
+      (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hset : set.Wf nfa.states.size)
+      (hstack : stack.items = #[]) (hsid : sid.asUsize < nfa.states.size) :
+      (epsilonClosure nfa sid lookHave stack set).2.Wf nfa.states.size ∧
+        (epsilonClosure nfa sid lookHave stack set).1.items = #[] ∧
+        ∃ new, SparseSet.members (epsilonClosure nfa sid lookHave stack set).2 = SparseSet.members set ++ new ∧
+          (∀ r, r ∈ new ↔ nfa.EpsReachL lookHave (· ∈ SparseSet.members set) sid r) ∧
+          (∀ x ∈ new, ∀ y, nfa.EpsStepL lookHave x y →
+            y ∈ SparseSet.members (epsilonClosure nfa sid lookHave stack set).2) := by
+    sorry
+
+  theorem epsReachL_iff (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (lookHave : LookSet) (S : StateID → Prop)
+      (a b : StateID)
+      (hlook : ∀ q l n, nfa.state q = .look l n →
+        (lookHave.contains l = true ↔ nfa.lookMatcher.matches l hay pos hs = true)) :
+      nfa.EpsReachL lookHave S a b ↔ nfa.EpsReach hay hs pos S a b := by
+    sorry
+
+  theorem next_rep (nfa : NFA) (kind : MatchKind) (input : Input) (anch : Bool) (k : Nat) (S : State)
+      (mat : Option HalfMatch) (th : List (StateID × Nat)) (rs : Option Nat)
+      (sparses : SparseSets) (stack : Stack)
+      (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hpre : nfa.PrefixShape) (hsum : nfa.LookSummary)
+      (hrev : nfa.reverse = false) (hkind : kind = .leftmostFirst) (hv : input.Valid) (hno : input.anchored = .no)
+      (hsa : nfa.StartsAnchored)
+      (hanch : anch = nfa.isAlwaysStartAnchored) (hk : k < input.end)
+      (hq : nfa.lookSetAny.containsWordUnicode = true →
+        input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80))
+      (hs1 : sparses.set1.Wf nfa.states.size) (hs2 : sparses.set2.Wf nfa.states.size) (hstack : stack.items = #[])
+      (hrep : Rep nfa input anch k S mat th rs) :
+      (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).2.1.set1.Wf nfa.states.size ∧
+        (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).2.1.set2.Wf nfa.states.size ∧
+        (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).2.2.items = #[] ∧
+        ∃ th' rs', Rep nfa input anch (k + 1) (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).1.toState
+          (if (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).1.toState.isMatch then
+            some (HalfMatch.new
+              ((next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).1.toState.matchPattern 0) k)
+           else mat) th' rs' := by
+    sorry
+  ```
+- **How.** `epsilonClosure_spec`: as `PikeVM.epsilonClosure_spec` (`ClosureInv` for the stack loop; the port's closure is a `while` with an inner `repeat`, which unfold with `Lean.Loop.forIn_eq_of_monadTail`: PROGRESS.md session 308 route notes), with `EpsStepL` in place of `EpsStep`; its `partial_fixpoint` shape does not apply (the loops are `while`/`repeat`), so the induction is on `Nat` fuel: the states not in the set, then the stack's size. `epsReachL_iff`: induction on the chain; `epsStep_iff` (P20.15) and `hlook` turn one step into the other. `next_rep` (the main proof; split it into helper lemmas): (1) `recomp` is the first half of `next` (`unfold` and `rfl`/`simp`): the sets `set1` of `next` after it hold `recomp nfa S u` (with `hs1`, `hs2`, `hstack`: `sparses.clear` is valid); (2) `recomp` is closed under `EpsStepL (lookAfter …)`, which is `EpsStep` by `Rep.look`, `hsum` and `epsReachL_iff`, so the thread list is closed up to captures; its starts: each state of `recomp` gets the start of the first stored member whose closure reaches it (blocks, as `Threads` of `th` for the stored list), so they do not decrease; (3) the step: `next` steps the members of `recomp` in order up to the first match state (`break`), each byte or sparse state into `epsilonClosure` with the builder's `lookHave` (`next_flags`, P20.17b: only the look-behind facts), appending to `set2`; the result is the thread list of `PikeVM.nexts_spec` (P20.15c) of `th` with the first match's later threads dropped, then, while no match was found (`anch = false` and the prefix state is stepped: the loop state reads any byte and goes to the unanchored start), the closure of the unanchored start, which is the anchored start's closure at `k + 1` with start `k + 1`, then the prefix's two states; `PrefixShape` says the prefix states lead nowhere else, so removing them leaves `th'`, and the anchored case has no prefix (`startAnchored = startUnanchored`: the start closure only enters at `input.start`, `CoversNC`'s `anch` clause); (4) `State.Ok` of the result: `addNfaStates_spec` (P20.17a) with the builder's header from `intoMatches`, the flag setters, one pattern ID at most (`break`), `intoNfa_closed`; its `lookNeed` is the looks of the look states stored, so `LookOk` at `k + 1` is `look_step` (P20.17b) with `next_flags` and `hq`; (5) `record`, `covers`, `accounted`: `PikeVM.round_covers`, `round_end` and `round_spec` (P20.15e) with `rs` the first match thread's start when `next` set a match pattern; `alive`: no match state means the prefix's loop state was stepped. Follow lean-regex's `VM/EpsilonClosure/*` and `VM/Path/CharStep.lean` as P20.15 did (rule 3), and cite the module header.
+- **Run first**: `lake test -- regex-spec`: `Determinize.epsilonClosure_spec` (430,200 checks, floor 408,000: `epsilonClosure` of the port from four NFA states, two positions, three seed sets and three look sets (none, all, those the look matcher holds): the set is valid, the stack empty, the old members kept, the new ones exactly the `EpsReachL` states, and the new members closed); `Determinize.epsReachL_iff` (143,400 checks, floor 136,000: with the look matcher's own look set, `EpsReachL` equals `EpsReach` as decidable lists); `Determinize.Rep` (44,202 checks, floor 41,900: every traced search of the corpus's DFAs (the Core strategy's, and one from `buildFromNfa` on the Core's NFA; both have capture states) and of the seven hand-built NFAs on nine short haystacks, with `haystackStart` 0 and at the start, at every position the DFA reads with no quit byte: all fields of `Rep` in decidable form, with `PGhost` for the paths and each thread's smallest start for `th`); `Determinize.next_rep` (34,002 checks, floor 32,300: every transition: the state the cache holds is `next`'s result run directly, the sets valid, the stack empty, and `Rep` at the next position with the record the loop makes); `hand-built NFAs` (72 checks, floor 68: `NFA.WF` of those NFAs, so that the two lines above are about inputs that meet the hypotheses). The traced searches are unanchored (`hno`), run no prefilter and stop at a quit byte.
+- **Adversarial inputs** (the seeds of the checks and `handNfas` in `Tests/RegexSpec.lean`; every one meets the hypotheses, and the compiler would not build the hand-built ones): a set that already holds the target (the seeds: `new = []`); a seed that is not closed (the even states); look sets that are wrong for the position (`none`, `all`: `epsilonClosure_spec` takes any `lookHave`, which is why it states `EpsReachL`); a union loop and a union that leads to itself (`epsilonClosure` stops at a member already in the set); a look state in a cycle; a capture chain, and capture states reachable only through a union (the Core's NFA: `recomp` re-enters the capture state and `th` leaves it out); the prefix written by hand; the first match in the middle of the list (threads after it dropped); a DFA with no prefix (`startAnchored = startUnanchored`: the hand-built loops); a position at the end of the span (the unit past the span is a real byte: look-ahead reads the whole haystack); a haystack with a non-ASCII byte (the corpus's Unicode word boundary tests: `hq`). Outside, by hypothesis: an anchored input (`hno`: `InputMatch` then forces the start, and the DFA's threads start later) and an NFA with one start state that is not `StartsAnchored` (`hsa`: the first version of the hand-built NFAs had `a` after a capture chain with no `\A`; on `ba\n` the DFA tries only the start, so `Accounted` fails: the check found it).
+- **Evidence**: `Evidence`: `.lake/p20/P20.17/` (session 309): `Stmts.lean` and `Stmts.out` (the statements typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them from this file), `Adv17.lean` and `Adv17.out` (the adversarial inputs below, run with `lake env lean`), `Defs.lean` (the definitions before they went into the module), `tracer.lean.txt` and `tracer2.lean.txt` (the checks as they were added to `Tests/RegexSpec.lean`), `runfirst-part2.txt`, `Adv18.lean` (PR-37).
+- Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass. (`next_rep` may be split into P20.17c1, … if one session is not enough: Phase 13 rule 7.)
+
+### P20.17d `[ ]` A6: the compiler's facts the lazy DFA reads: `compile_lookSummary`, `compile_prefixShape`, `compile_size`
+
+- Split from P20.17 in session 309 (its item 3). Depends on: P20.17c's definitions (`NFA.LookSummary`, `NFA.PrefixShape`), and block A1: P20.13p to P20.13t (they wait for the user's answers to Q-47 to Q-50), because the facts are about `comp.compile hirs`, which `Builder.build` renumbers. The DFA tasks take these facts as hypotheses until this task proves them, and P20.18 discharges them with `hcomp`.
+- **What they say.** `NFA.add` maintains the summary fields: `lookSetAny` holds the look of every look state, so the DFA's flag bits are set whenever a look state needs them. The unanchored start, when it differs from the anchored one, is the union the compiler builds in `compileStarts`: `binaryUnion startAnchored p` with `p` a byte range `0..255` back to the union, and no other state leads to either (PROGRESS.md session 308 finding 1; `.lake/p20/P20.17/Shape.lean` has the `#eval`). The state count is at most `StateID.LIMIT` (`Builder.add` fails above it: `tooManyStates`, PR-35), which the encoding lemma and the sparse sets need (`hsz`).
+- **Statement**, in a new module `LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean` (imported by `LeangrepProofs.lean`; imports `LeangrepProofs.RegexAutomata.Nfa.Thompson.Compiler` and `LeangrepProofs.RegexAutomata.Util.Determinize`; later DFA tasks add to it; `Compiler` is `Nfa.Thompson.Compiler`):
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Hybrid
+  open Leangrep.RegexAutomata (StateID)
+  open Leangrep.RegexAutomata.Nfa.Thompson
+  open Leangrep.RegexAutomata.Util.Determinize
+  ```
+  ```lean
+  theorem compile_lookSummary (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) : nfa.LookSummary := by
+    sorry
+
+  theorem compile_prefixShape (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) : nfa.PrefixShape := by
+    sorry
+
+  theorem compile_size (comp : Compiler) (hirs : Array RegexSyntax.Hir) (nfa : NFA)
+      (hcomp : comp.compile hirs = .ok nfa) : nfa.states.size ≤ StateID.LIMIT := by
+    sorry
+  ```
+- **How.** `compile` is `compileStarts` and `Builder.build` (P20.13p to P20.13t): `build` renumbers the builder's states to the NFA's (`NFA.add` for each, which updates `lookSetAny` with `LookSet.insert`: every `Builder.State.look` becomes `State.look` and its look is inserted); the lemma is an invariant over the `add` loop ("every look state added so far has its look in `lookSetAny`"). The prefix: `compileStarts` builds the unanchored prefix as a union of the pattern alternation and the loop state (`.lake/p20/P20.17/Shape.lean`: pattern `a`: state 0 `binaryUnion (2) (1)`, state 1 `byteRange 0..255 → 0`), and no fragment's state leads to either (each fragment's targets are inside the fragment or its `end`, P20.13a's `Compiled` facts); when every pattern begins with `\A` the compiler leaves it out (`startAnchored = startUnanchored`). `compile_size`: PR-35's `Builder.build` bound, `tooManyStates` in `Builder.add`.
+- **Run first**: `lake test -- regex-spec`: `compile_lookSummary` (5,978 checks, floor 5,670), `compile_prefixShape` (5,978 checks, floor 5,670: every corpus DFA's NFA, the Core's and the one with captures, in decidable form) and `compile_size` (5,978 checks, floor 5,670: the state count against `StateID.LIMIT`, trivially true of the corpus: the real bound is PR-35's, not run).
+- **Adversarial inputs** (`Adv17.lean`, `Adv17.out`): an NFA with a look state and an empty `lookSetAny` (`lookSummaryB` false); an NFA whose unanchored start is not a union (`prefixShapeB` false); the compiler's own output for `a` and for `^a|b$` (true; control). The hand-built NFAs of P20.17c's checks meet both (they are built with `NFA.add`, and the prefix by hand has the shape).
+- **Evidence**: `Evidence`: `.lake/p20/P20.17/` (session 309): `Stmts.lean` and `Stmts.out` (the statements typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them from this file), `Adv17.lean` and `Adv17.out` (the adversarial inputs below, run with `lake env lean`), `Defs.lean` (the definitions before they went into the module), `tracer.lean.txt` and `tracer2.lean.txt` (the checks as they were added to `Tests/RegexSpec.lean`), `runfirst-part2.txt`, `Adv18.lean` (PR-37).
+- Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 
 ### P20.18 `[ ]` A6, the closing task: `DFA.trySearchFwd_spec`
 

@@ -1,3 +1,4 @@
+import Leangrep.RegexAutomata.Util.Determinize
 import Leangrep.RegexAutomata.Util.Determinize.State
 import LeangrepProofs.RegexAutomata.Nfa.Thompson.PikeVM
 
@@ -510,5 +511,195 @@ theorem State.decode_ids_addNfaStateIds (b : StateBuilderNFA) (ids : List StateI
  Quot.sound] -/
 #guard_msgs in
 #print axioms State.decode_ids_addNfaStateIds
+
+/-! ## The interface between the tasks (PLAN.md P20.17, session 309) -/
+
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+
+
+/-- The unit the lazy DFA reads at position `k`: the byte there, or the end of input past the haystack. -/
+def unitAt (hay : ByteArray) (k : Nat) : Alphabet.Unit :=
+  if h : k < hay.size then .u8 hay[k] else .eoi 0
+
+/-- `next`'s look-ahead growth (the first half of `Determinize.next`, copied: `rev` is the NFA's):
+the look-arounds the state's `lookHave` holds once the unit is known. -/
+def lookAfter (nfa : NFA) (state : State) (unit : Alphabet.Unit) : LookSet := Id.run do
+  let rev := nfa.isReverse
+  let lookm := nfa.lookMatcher
+  let mut lookHave := state.lookHave
+  if unit.isByte '\r'.toUInt8 then
+    if !rev || !state.isHalfCrlf then lookHave := lookHave.insert .endCRLF
+  else if unit.isByte '\n'.toUInt8 then
+    if rev || !state.isHalfCrlf then lookHave := lookHave.insert .endCRLF
+  else if unit.isEoi then
+    lookHave := lookHave.insert .end |>.insert .endLF |>.insert .endCRLF
+  if unit.isByte lookm.getLineTerminator then
+    lookHave := lookHave.insert .endLF
+  if state.isHalfCrlf
+      && ((rev && !unit.isByte '\r'.toUInt8) || (!rev && !unit.isByte '\n'.toUInt8)) then
+    lookHave := lookHave.insert .startCRLF
+  if state.isFromWord == unit.isWordByte then
+    lookHave := lookHave.insert .wordAsciiNegate |>.insert .wordUnicodeNegate
+  else
+    lookHave := lookHave.insert .wordAscii |>.insert .wordUnicode
+  if !unit.isWordByte then
+    lookHave := lookHave.insert .wordEndHalfAscii |>.insert .wordEndHalfUnicode
+  if state.isFromWord && !unit.isWordByte then
+    lookHave := lookHave.insert .wordEndAscii |>.insert .wordEndUnicode
+  else if !state.isFromWord && unit.isWordByte then
+    lookHave := lookHave.insert .wordStartAscii |>.insert .wordStartUnicode
+  return lookHave
+
+/-- The NFA states `next` holds in `set1` before it steps them (the first half of `Determinize.next`): the
+state's own, or, when a look-around it needs became true with the unit, the closure of each of them again, in
+order, with the grown `lookHave`. -/
+def recomp (nfa : NFA) (state : State) (unit : Alphabet.Unit) : List StateID :=
+  let cap := nfa.states.size
+  let set1 := state.iterNfaStateIds.foldl (fun s x => (s.insert x).1) (Util.SparseSet.new cap)
+  if state.lookNeed.isEmpty then Util.SparseSet.members set1 else
+  let lookHave := lookAfter nfa state unit
+  if (lookHave.subtract state.lookHave |>.intersect state.lookNeed).isEmpty then Util.SparseSet.members set1
+  else Util.SparseSet.members
+    (set1.iter.foldl (fun (p : Stack × Util.SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2)
+      ({}, Util.SparseSet.new cap)).2
+
+
+/-- A capture state (the lazy DFA never stores one: `addNfaStates` leaves it out). -/
+def _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.isCaptureState (nfa : NFA) (q : StateID) : Bool :=
+  match nfa.state q with
+  | .capture .. => true
+  | _ => false
+
+/-- The unanchored prefix's loop state `(?s-u:.)*?`: the second alternative of the unanchored start. -/
+def _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.prefixState (nfa : NFA) : StateID :=
+  match nfa.state nfa.startUnanchored with
+  | .binaryUnion _ p => p
+  | _ => nfa.startUnanchored
+
+/-- The two states of the unanchored prefix (none when the NFA has one start state for both modes). -/
+def _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.isPrefixState (nfa : NFA) (q : StateID) : Bool :=
+  nfa.startAnchored != nfa.startUnanchored && (q == nfa.startUnanchored || q == nfa.prefixState)
+
+/-- The shape the compiler gives the unanchored start (PLAN.md P20.17c proves it of a compiled NFA): a union
+of the anchored start and a state that reads any byte and goes back to the union, which no other state
+leads to. -/
+def _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.PrefixShape (nfa : NFA) : Prop :=
+  nfa.startAnchored ≠ nfa.startUnanchored →
+    nfa.state nfa.startUnanchored = .binaryUnion nfa.startAnchored nfa.prefixState ∧
+    nfa.state nfa.prefixState = .byteRange ⟨0, 255, nfa.startUnanchored⟩ ∧
+    nfa.startAnchored ≠ nfa.prefixState ∧ nfa.prefixState ≠ nfa.startUnanchored ∧
+    ∀ q, q.asUsize < nfa.states.size → q ≠ nfa.startUnanchored → q ≠ nfa.prefixState →
+      ∀ n ∈ (nfa.state q).succs, n ≠ nfa.startUnanchored ∧ n ≠ nfa.prefixState
+
+
+end Leangrep.RegexAutomata.Util.Determinize
+namespace Leangrep.RegexAutomata.Nfa.Thompson
+open Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexSyntax.Hir (LookSet)
+
+/-- An epsilon move that skips capture states (the lazy DFA keeps none): to a state that is not a capture,
+directly or through a chain of capture states. -/
+inductive NFA.NcStep (nfa : NFA) (hay : ByteArray) (hs pos : Nat) : StateID → StateID → Prop
+  | direct (x y : StateID) (h : nfa.EpsStep hay hs pos x y) (hy : nfa.isCaptureState y = false) :
+      NFA.NcStep nfa hay hs pos x y
+  | viaCap (x c y : StateID) (h : nfa.EpsStep hay hs pos x c) (hc : nfa.isCaptureState c = true)
+      (t : NFA.NcStep nfa hay hs pos c y) : NFA.NcStep nfa hay hs pos x y
+
+/-- An epsilon step as the lazy DFA's closure takes it: a look state is passed when the DFA's look-arounds
+(`lookHave`) hold its assertion, not when the NFA's look matcher says so (`NFA.EpsStep`). -/
+def NFA.EpsStepL (nfa : NFA) (lookHave : LookSet) (a b : StateID) : Prop :=
+  match nfa.state a with
+  | .look l next => lookHave.contains l = true ∧ b = next
+  | .union alts => b ∈ alts.toList
+  | .binaryUnion x y => b = x ∨ b = y
+  | .capture next .. => b = next
+  | _ => False
+
+/-- A chain of `EpsStepL` steps from `a` to `c`, none of whose states satisfies `S` (as `NFA.EpsReach`). -/
+inductive NFA.EpsReachL (nfa : NFA) (lookHave : LookSet) (S : StateID → Prop) : StateID → StateID → Prop
+  | refl (a : StateID) (ha : ¬ S a) : NFA.EpsReachL nfa lookHave S a a
+  | step (a b c : StateID) (ha : ¬ S a) (h : nfa.EpsStepL lookHave a b)
+      (t : NFA.EpsReachL nfa lookHave S b c) : NFA.EpsReachL nfa lookHave S a c
+
+end Leangrep.RegexAutomata.Nfa.Thompson
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+
+/-- `NFA.EpsClosed` up to capture states: a set closed under `NcStep`. -/
+def _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.EpsClosedNC (nfa : NFA) (hay : ByteArray) (hs pos : Nat)
+    (S : List StateID) : Prop :=
+  ∀ x ∈ S, ∀ y, nfa.NcStep hay hs pos x y → y ∈ S
+
+/-- `NFA.Covers` for the states a lazy DFA keeps: the ones that are not capture states. -/
+def _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.CoversNC (nfa : NFA) (input : Input) (anch : Bool)
+    (pos bound : Nat) (th : List (StateID × Nat)) (rs : Option Nat) : Prop :=
+  ∀ s q, input.start ≤ s → s < bound → (anch = true → s = input.start) → nfa.isCaptureState q = false →
+    NFA.Path nfa input.haystack input.haystackStart (nfa.startAnchored, s) (q, pos) →
+    nfa.Useful input q pos → (∃ s', (q, s') ∈ th ∧ s' ≤ s) ∨ ∃ r, rs = some r ∧ r ≤ s
+
+/-- A DFA state a builder made: a closed header, then the NFA state IDs `ids` added one by one (below the
+NFA's state count, none twice, no capture state), and `lookNeed` the look-arounds of the look states in `ids`. -/
+def State.Ok (nfa : NFA) (S : State) : Prop :=
+  ∃ (b : StateBuilderNFA) (ids : List StateID), b.Closed ∧ b.prevNfaStateId = StateID.ZERO ∧
+    (∀ x ∈ ids, x.asUsize < nfa.states.size) ∧ ids.Nodup ∧ (∀ x ∈ ids, nfa.isCaptureState x = false) ∧
+    S = (ids.foldl StateBuilderNFA.addNfaStateId b).toState ∧
+    ∀ l, S.lookNeed.contains l = true ↔ ∃ x ∈ ids, ∃ n, nfa.state x = .look l n
+
+/-- What the compiler's NFA says about its look-around states (PLAN.md P20.17c proves it of a compiled NFA): the
+summary field `lookSetAny` holds the look of every look state, which the lazy DFA's flag bits are gated by. -/
+def _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.LookSummary (nfa : NFA) : Prop :=
+  ∀ q l n, nfa.state q = .look l n → nfa.lookSetAny.contains l = true
+
+/-- A finished state's look-around facts are right for position `k`: when the state needs some look-around
+(`lookNeed` is not empty, else `addNfaStates` has dropped `lookHave`), then for every look-around of the NFA
+the state's own facts and what the unit it is about to read adds (`lookAfter`) say what the NFA's look matcher
+says at `k`. It holds only where the lazy DFA decides the Unicode word looks right: with ASCII bytes around `k`
+(the DFA's quit set holds 0x80 to 0xFF when the NFA has one, so it reads no other), which the statements that
+build a state take as a hypothesis (`hq`). -/
+def LookOk (nfa : NFA) (input : Input) (k : Nat) (S : State) : Prop :=
+  S.lookNeed.isEmpty = false →
+  ∀ l, nfa.lookSetAny.contains l = true →
+    ((lookAfter nfa S (unitAt input.haystack k)).contains l = true ↔
+      nfa.lookMatcher.matches l input.haystack k input.haystackStart = true)
+
+/-- The look-around facts `next` gives a state reached on the byte `b` (the first half of the builder's setup in
+`Determinize.next`, copied; the NFA is forward). -/
+def behindLook (nfa : NFA) (b : UInt8) : LookSet :=
+  let lookSetAny := nfa.lookSetAny
+  let rev := nfa.isReverse
+  let h := LookSet.empty
+  let h := if lookSetAny.containsAnchorLine && b == nfa.lookMatcher.getLineTerminator
+    then h.insert .startLF else h
+  let h := if lookSetAny.containsAnchorCrlf && ((rev && b == '\r'.toUInt8) || (!rev && b == '\n'.toUInt8))
+    then h.insert .startCRLF else h
+  if lookSetAny.containsWord && !RegexSyntax.isWordByte b
+    then h.insert .wordStartHalfAscii |>.insert .wordStartHalfUnicode else h
+
+/-- A builder of the header of a state: room for the flags and `lookHave`, `lookNeed`, and, when it has pattern
+IDs, a count slot and the IDs (every one four bytes). -/
+def StateBuilderMatches.Wf (b : StateBuilderMatches) : Prop :=
+  9 ≤ b.bytes.size ∧ (ReprSlice.hasPatternIds b.bytes = false → b.bytes.size = 9) ∧
+    (ReprSlice.hasPatternIds b.bytes = true → 17 ≤ b.bytes.size ∧ (b.bytes.size - 13) % 4 = 0)
+
+/-- What the lazy DFA keeps about its state `S` at position `k` (about to read `unitAt hay k`), the thread-list
+invariant of the PikeVM (`PikeVM.LoopInv`, after the start closure at `k`) on other data: the PikeVM's `curr` is
+`recomp nfa S (unitAt hay k)` (without the prefix's states and the capture states), `mat` is the match the search has recorded, ending
+before `k`, `rs` its start. -/
+structure Rep (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (mat : Option HalfMatch)
+    (th : List (StateID × Nat)) (rs : Option Nat) : Prop where
+  pos_range : input.start ≤ k ∧ k ≤ input.end
+  ok : S.Ok nfa
+  ids : (recomp nfa S (unitAt input.haystack k)).filter (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) =
+    th.map (·.1)
+  alive : anch = false → mat = none → nfa.prefixState ∈ S.decode.ids
+  threads : nfa.Threads input k th
+  closed : nfa.EpsClosedNC input.haystack input.haystackStart k (th.map (·.1))
+  record : (mat = none ∧ rs = none) ∨
+    ∃ r p e, mat = some (HalfMatch.new p e) ∧ rs = some r ∧ nfa.InputMatch input p r e ∧ e < k ∧ ∀ t ∈ th, t.2 ≤ r
+  covers : nfa.CoversNC input anch k (k + 1) th rs
+  look : LookOk nfa input k S
+  accounted : nfa.Accounted input k rs
 
 end Leangrep.RegexAutomata.Util.Determinize
