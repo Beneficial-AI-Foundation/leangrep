@@ -771,3 +771,805 @@ def _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.ByteSummary (nfa : NFA) : Pro
   ∀ a b, nfa.byteClassSet.byteClasses.get a = nfa.byteClassSet.byteClasses.get b → nfa.ByteEquiv a b
 
 end Leangrep.RegexAutomata.Util.Determinize
+
+/-! ## P20.17a: the encoding (PLAN.md P20.17a, session 311)
+
+The builders keep a closed header (`StateBuilderMatches.Wf`, `StateBuilderNFA.Closed`) and `addNfaStates` makes a
+`State.Ok` state. The route: `addNfaStates`'s loop is a fold of `anStep` over the set's members; the fold keeps a
+header builder `H'` (closed, `prevNfaStateId = ZERO`, the same bytes as `b` outside `lookHave` and `lookNeed`) and
+adds the IDs one by one (`foldl_anStep`); the look-need bits commute with adding IDs (`setLookNeed_foldl_add`). -/
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+theorem writeRepr_eq (s : LookSet) (r : ByteArray) (off : Nat) :
+    s.writeRepr r off = (((r.set! off (s.bits >>> 0).toUInt8).set! (off+1) (s.bits >>> 8).toUInt8).set! (off+2) (s.bits >>> 16).toUInt8).set! (off+3) (s.bits >>> 24).toUInt8 := by
+  unfold LookSet.writeRepr
+  simp [Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, List.range']
+
+theorem u32_bytes (x : UInt32) :
+    (x >>> 0).toUInt8.toUInt32 ||| ((x >>> 8).toUInt8.toUInt32 <<< 8) |||
+      ((x >>> 16).toUInt8.toUInt32 <<< 16) ||| ((x >>> 24).toUInt8.toUInt32 <<< 24) = x := by
+  apply UInt32.toBitVec_inj.mp
+  simp only [UInt32.toBitVec_or, UInt32.toBitVec_shiftLeft, UInt32.toBitVec_shiftRight, UInt8.toBitVec_toUInt32, UInt32.toBitVec_toUInt8]
+  generalize x.toBitVec = v
+  ext i hi
+  simp [BitVec.getElem_or, BitVec.getElem_shiftLeft]
+  rw [← BitVec.getLsbD_eq_getElem]
+  by_cases h1 : i < 8
+  · simp [h1, show i < 16 by omega, show i < 24 by omega]
+  by_cases h2 : i < 16
+  · have : 8 + (i - 8) = i := by omega
+    simp [h1, h2, show i < 24 by omega, show i - 8 < 8 by omega, this]
+  by_cases h3 : i < 24
+  · have : 16 + (i - 16) = i := by omega
+    simp [h1, h2, h3, show ¬ (i - 8 < 8) by omega, show i - 16 < 8 by omega, this]
+  · have : 24 + (i - 24) = i := by omega
+    simp [h1, h2, h3, show ¬ (i - 8 < 8) by omega, show ¬ (i - 16 < 8) by omega, show i - 24 < 8 by omega, this]
+
+theorem u8_or_and (x a c : UInt8) (h : ∀ y : BitVec 8, ((y ||| a.toBitVec) &&& c.toBitVec != 0#8) = (y &&& c.toBitVec != 0#8)) :
+    ((x ||| a) &&& c != 0) = (x &&& c != 0) := by
+  have e : ∀ u : UInt8, (u != 0) = (u.toBitVec != 0#8) := by intro u; cases u; rfl
+  rw [e, e]
+  exact h x.toBitVec
+
+example (x : UInt8) : ((x ||| 4) &&& 2 != 0) = (x &&& 2 != 0) :=
+  u8_or_and x 4 2 (by decide +kernel)
+
+/-! ## Bytes -/
+
+theorem size_writeRepr (s : LookSet) (r : ByteArray) (off : Nat) : (s.writeRepr r off).size = r.size := by
+  rw [writeRepr_eq]; simp [ByteArray.size_set!]
+
+theorem getElem!_writeRepr_out (s : LookSet) (r : ByteArray) (off : Nat) (h : off + 4 ≤ r.size) (i : Nat)
+    (hi : i < off ∨ off + 4 ≤ i) : (s.writeRepr r off)[i]! = r[i]! := by
+  rw [writeRepr_eq]
+  have h0 : off < r.size := by omega
+  have h1 : off + 1 < r.size := by omega
+  have h2 : off + 2 < r.size := by omega
+  have h3 : off + 3 < r.size := by omega
+  have n3 : off + 3 ≠ i := by omega
+  have n2 : off + 2 ≠ i := by omega
+  have n1 : off + 1 ≠ i := by omega
+  have n0 : off ≠ i := by omega
+  simp [ByteArray.getElem!_set!, ByteArray.size_set!, h0, h1, h2, h3, n0, n1, n2, n3]
+
+theorem readRepr_writeRepr (s : LookSet) (r : ByteArray) (off : Nat) (h : off + 4 ≤ r.size) :
+    LookSet.readRepr (s.writeRepr r off) off = s := by
+  unfold LookSet.readRepr Wire.readU32
+  have h0 : off < r.size := by omega
+  have h1 : off + 1 < r.size := by omega
+  have h2 : off + 2 < r.size := by omega
+  have h3 : off + 3 < r.size := by omega
+  have e0 : (s.writeRepr r off)[off]! = (s.bits >>> 0).toUInt8 := by
+    rw [writeRepr_eq]; simp [ByteArray.getElem!_set!, ByteArray.size_set!, h0, h1, h2, h3]
+  have e1 : (s.writeRepr r off)[off + 1]! = (s.bits >>> 8).toUInt8 := by
+    rw [writeRepr_eq]; simp [ByteArray.getElem!_set!, ByteArray.size_set!, h0, h1, h2, h3]
+  have e2 : (s.writeRepr r off)[off + 2]! = (s.bits >>> 16).toUInt8 := by
+    rw [writeRepr_eq]; simp [ByteArray.getElem!_set!, ByteArray.size_set!, h0, h1, h2, h3]
+  have e3 : (s.writeRepr r off)[off + 3]! = (s.bits >>> 24).toUInt8 := by
+    rw [writeRepr_eq]; simp [ByteArray.getElem!_set!, ByteArray.size_set!, h0, h1, h2, h3]
+  rw [e0, e1, e2, e3]
+  cases s
+  exact congrArg LookSet.mk (u32_bytes _)
+
+theorem set!_append (r t : ByteArray) (i : Nat) (v : UInt8) (h : i < r.size) :
+    (r ++ t).set! i v = r.set! i v ++ t := by
+  apply ByteArray.ext
+  simp [ByteArray.set!, ByteArray.data_append, Array.set!_eq_setIfInBounds, Array.setIfInBounds_append]
+  intro hh; exact absurd h (by omega)
+
+theorem writeRepr_append (s : LookSet) (r t : ByteArray) (off : Nat) (h : off + 4 ≤ r.size) :
+    s.writeRepr (r ++ t) off = s.writeRepr r off ++ t := by
+  have h0 : off < r.size := by omega
+  have h1 : off + 1 < r.size := by omega
+  have h2 : off + 2 < r.size := by omega
+  have h3 : off + 3 < r.size := by omega
+  rw [writeRepr_eq, writeRepr_eq]
+  simp [set!_append, ByteArray.size_set!, h0, h1, h2, h3]
+
+theorem readRepr_append (r t : ByteArray) (off : Nat) (h : off + 4 ≤ r.size) :
+    LookSet.readRepr (r ++ t) off = LookSet.readRepr r off := by
+  unfold LookSet.readRepr Wire.readU32
+  rw [getElem!_append_left' r t off (by omega), getElem!_append_left' r t (off + 1) (by omega),
+    getElem!_append_left' r t (off + 2) (by omega), getElem!_append_left' r t (off + 3) (by omega)]
+
+theorem getElem!_push_lt (r : ByteArray) (x : UInt8) (i : Nat) (h : i < r.size) : (r.push x)[i]! = r[i]! := by
+  rw [ByteArray.getElem!_push]; simp [show i ≠ r.size by omega]
+
+theorem size_writeU32 (r : ByteArray) (n : UInt32) : (writeU32 r n).size = r.size + 4 := by
+  simp [writeU32, ByteArray.size_push]
+
+theorem getElem!_writeU32 (r : ByteArray) (n : UInt32) (i : Nat) (h : i < r.size) :
+    (writeU32 r n)[i]! = r[i]! := by
+  simp only [writeU32]
+  rw [getElem!_push_lt _ _ _ (by simp [ByteArray.size_push]; omega), getElem!_push_lt _ _ _ (by simp [ByteArray.size_push]; omega),
+    getElem!_push_lt _ _ _ (by simp [ByteArray.size_push]; omega), getElem!_push_lt _ _ _ h]
+
+/-- Two byte strings of one size that agree on the flag byte and on everything from byte 9 on (what builders
+keep when they rewrite `lookHave` and `lookNeed`, bytes 1 to 8). -/
+def Agree (r1 r2 : ByteArray) : Prop := r1.size = r2.size ∧ ∀ i, (i = 0 ∨ 9 ≤ i) → r1[i]! = r2[i]!
+
+theorem Agree.refl (r : ByteArray) : Agree r r := ⟨rfl, fun _ _ => rfl⟩
+theorem Agree.symm {r1 r2 : ByteArray} (h : Agree r1 r2) : Agree r2 r1 := ⟨h.1.symm, fun i hi => (h.2 i hi).symm⟩
+theorem Agree.trans {r1 r2 r3 : ByteArray} (h : Agree r1 r2) (h' : Agree r2 r3) : Agree r1 r3 :=
+  ⟨h.1.trans h'.1, fun i hi => (h.2 i hi).trans (h'.2 i hi)⟩
+
+theorem Agree.isMatch {r1 r2 : ByteArray} (h : Agree r1 r2) : ReprSlice.isMatch r1 = ReprSlice.isMatch r2 := by
+  simp only [ReprSlice.isMatch, h.2 0 (Or.inl rfl)]
+theorem Agree.hasPatternIds {r1 r2 : ByteArray} (h : Agree r1 r2) :
+    ReprSlice.hasPatternIds r1 = ReprSlice.hasPatternIds r2 := by
+  simp only [ReprSlice.hasPatternIds, h.2 0 (Or.inl rfl)]
+theorem Agree.isFromWord {r1 r2 : ByteArray} (h : Agree r1 r2) : ReprSlice.isFromWord r1 = ReprSlice.isFromWord r2 := by
+  simp only [ReprSlice.isFromWord, h.2 0 (Or.inl rfl)]
+theorem Agree.isHalfCrlf {r1 r2 : ByteArray} (h : Agree r1 r2) : ReprSlice.isHalfCrlf r1 = ReprSlice.isHalfCrlf r2 := by
+  simp only [ReprSlice.isHalfCrlf, h.2 0 (Or.inl rfl)]
+theorem Agree.encodedPatternLen {r1 r2 : ByteArray} (h : Agree r1 r2) :
+    ReprSlice.encodedPatternLen r1 = ReprSlice.encodedPatternLen r2 := by
+  simp only [ReprSlice.encodedPatternLen, h.hasPatternIds, Wire.readU32, h.2 9 (Or.inr (by omega)),
+    h.2 10 (Or.inr (by omega)), h.2 11 (Or.inr (by omega)), h.2 12 (Or.inr (by omega))]
+theorem Agree.patternOffsetEnd {r1 r2 : ByteArray} (h : Agree r1 r2) :
+    ReprSlice.patternOffsetEnd r1 = ReprSlice.patternOffsetEnd r2 := by
+  simp only [ReprSlice.patternOffsetEnd, h.encodedPatternLen]
+
+theorem Closed_congr {b1 b2 : StateBuilderNFA} (h : Agree b1.repr b2.repr) : b1.Closed ↔ b2.Closed := by
+  unfold StateBuilderNFA.Closed
+  rw [h.patternOffsetEnd, h.hasPatternIds, h.1]
+
+theorem agree_writeRepr (s : LookSet) (r : ByteArray) (off : Nat) (h1 : 1 ≤ off) (h2 : off + 4 ≤ 9)
+    (h : 9 ≤ r.size) : Agree (s.writeRepr r off) r :=
+  ⟨size_writeRepr s r off, fun i hi => getElem!_writeRepr_out s r off (by omega) i (by omega)⟩
+
+theorem setLookNeed_agree (b : StateBuilderNFA) (f : LookSet → LookSet) (h : 9 ≤ b.repr.size) :
+    Agree (b.setLookNeed f).repr b.repr :=
+  agree_writeRepr _ _ 5 (by omega) (by omega) h
+
+theorem setLookHave_agree (b : StateBuilderNFA) (f : LookSet → LookSet) (h : 9 ≤ b.repr.size) :
+    Agree (b.setLookHave f).repr b.repr :=
+  agree_writeRepr _ _ 1 (by omega) (by omega) h
+
+/-! ## The builders keep their headers (the `Wf` theorems) -/
+
+theorem hasPid_writeU32 (r : ByteArray) (n : UInt32) (h : 0 < r.size) :
+    ReprSlice.hasPatternIds (writeU32 r n) = ReprSlice.hasPatternIds r := by
+  simp only [ReprSlice.hasPatternIds, getElem!_writeU32 r n 0 h]
+
+theorem isMatch_writeU32 (r : ByteArray) (n : UInt32) (h : 0 < r.size) :
+    ReprSlice.isMatch (writeU32 r n) = ReprSlice.isMatch r := by
+  simp only [ReprSlice.isMatch, getElem!_writeU32 r n 0 h]
+
+theorem getElem!_set!_zero (r : ByteArray) (v : UInt8) (h : 0 < r.size) : (r.set! 0 v)[0]! = v := by
+  simp [ByteArray.getElem!_set!, h]
+
+theorem hasPid_set0 (r : ByteArray) (a : UInt8) (h : 0 < r.size)
+    (ha : ∀ y : BitVec 8, ((y ||| a.toBitVec) &&& 2#8 != 0#8) = (y &&& 2#8 != 0#8)) :
+    ReprSlice.hasPatternIds (r.set! 0 (r[0]! ||| a)) = ReprSlice.hasPatternIds r := by
+  simp only [ReprSlice.hasPatternIds, getElem!_set!_zero r _ h]
+  exact u8_or_and (r[0]!) a 2 ha
+
+theorem hasPid_setIsMatch (r : ByteArray) (h : 0 < r.size) :
+    ReprSlice.hasPatternIds (ReprVec.setIsMatch r) = ReprSlice.hasPatternIds r :=
+  hasPid_set0 r 1 h (by decide +kernel)
+
+theorem hasPid_setHasPatternIds (r : ByteArray) (h : 0 < r.size) :
+    ReprSlice.hasPatternIds (ReprVec.setHasPatternIds r) = true := by
+  simp only [ReprVec.setHasPatternIds, ReprSlice.hasPatternIds, getElem!_set!_zero r _ h]
+  have : ∀ y : BitVec 8, ((y ||| 2#8) &&& 2#8 != 0#8) = true := by decide +kernel
+  have e : ∀ u : UInt8, (u != 0) = (u.toBitVec != 0#8) := by intro u; cases u; rfl
+  rw [e]; exact this _
+
+theorem Wf_congr {b1 b2 : StateBuilderMatches} (hs : b1.bytes.size = b2.bytes.size)
+    (hp : ReprSlice.hasPatternIds b1.bytes = ReprSlice.hasPatternIds b2.bytes) (h : b2.Wf) : b1.Wf := by
+  unfold StateBuilderMatches.Wf at *; rw [hs, hp]; exact h
+
+theorem StateBuilderEmpty.new_intoMatches_wf : StateBuilderEmpty.new.intoMatches.Wf := by
+  unfold StateBuilderMatches.Wf
+  decide +kernel
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderEmpty.new_intoMatches_wf' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms StateBuilderEmpty.new_intoMatches_wf
+
+theorem StateBuilderMatches.setIsFromWord_wf (b : StateBuilderMatches) (h : b.Wf) : b.setIsFromWord.Wf := by
+  have h0 : 0 < b.bytes.size := by have := h.1; omega
+  refine Wf_congr ?_ ?_ h
+  · simp [StateBuilderMatches.setIsFromWord, ReprVec.setIsFromWord, ByteArray.size_set!]
+  · exact hasPid_set0 b.bytes 4 h0 (by decide +kernel)
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderMatches.setIsFromWord_wf' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms StateBuilderMatches.setIsFromWord_wf
+
+theorem StateBuilderMatches.setIsHalfCrlf_wf (b : StateBuilderMatches) (h : b.Wf) : b.setIsHalfCrlf.Wf := by
+  have h0 : 0 < b.bytes.size := by have := h.1; omega
+  refine Wf_congr ?_ ?_ h
+  · simp [StateBuilderMatches.setIsHalfCrlf, ReprVec.setIsHalfCrlf, ByteArray.size_set!]
+  · exact hasPid_set0 b.bytes 8 h0 (by decide +kernel)
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderMatches.setIsHalfCrlf_wf' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms StateBuilderMatches.setIsHalfCrlf_wf
+
+theorem StateBuilderMatches.setLookHave_wf (b : StateBuilderMatches) (f : LookSet → LookSet) (h : b.Wf) :
+    (b.setLookHave f).Wf := by
+  have ag : Agree (b.setLookHave f).bytes b.bytes := agree_writeRepr _ _ 1 (by omega) (by omega) h.1
+  exact Wf_congr ag.1 ag.hasPatternIds h
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderMatches.setLookHave_wf' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms StateBuilderMatches.setLookHave_wf
+
+theorem size_setIsMatch (r : ByteArray) : (ReprVec.setIsMatch r).size = r.size := by
+  simp [ReprVec.setIsMatch, ByteArray.size_set!]
+
+theorem size_setHasPatternIds (r : ByteArray) : (ReprVec.setHasPatternIds r).size = r.size := by
+  simp [ReprVec.setHasPatternIds, ByteArray.size_set!]
+
+theorem StateBuilderMatches.addMatchPatternId_wf (b : StateBuilderMatches) (pid : PatternID) (h : b.Wf) :
+    (b.addMatchPatternId pid).Wf := by
+  obtain ⟨h9, hf, ht⟩ := h
+  have h0 : 0 < b.bytes.size := by omega
+  unfold StateBuilderMatches.addMatchPatternId ReprVec.addMatchPatternId
+  simp only [Id.run, bind, pure]
+  by_cases hp : ReprSlice.hasPatternIds b.bytes = true
+  · simp only [hp, Bool.not_true, Bool.false_eq_true, ite_false]
+    obtain ⟨h17, hm⟩ := ht hp
+    unfold StateBuilderMatches.Wf
+    simp only [hasPid_writeU32 _ _ h0, size_writeU32, hp]
+    refine ⟨by omega, by simp, fun _ => ⟨by omega, by omega⟩⟩
+  · have hp' : ReprSlice.hasPatternIds b.bytes = false := by simpa using hp
+    have hs := hf hp'
+    simp only [hp', Bool.not_false, ite_true]
+    have e1 : (writeU32 b.bytes 0).size = 13 := by rw [size_writeU32]; omega
+    have e2 : (ReprVec.setHasPatternIds (writeU32 b.bytes 0)).size = 13 := by rw [size_setHasPatternIds, e1]
+    have e3 := hasPid_setHasPatternIds (writeU32 b.bytes 0) (by omega)
+    by_cases hz : (pid == PatternID.ZERO) = true
+    · simp only [hz, ite_true]
+      refine Wf_congr (b2 := b) ?_ ?_ ⟨h9, hf, ht⟩
+      · simp [size_setIsMatch]
+      · exact hasPid_setIsMatch _ h0
+    · simp only [hz, Bool.false_eq_true, ite_false]
+      generalize ReprVec.setHasPatternIds (writeU32 b.bytes 0) = B at e2 e3 ⊢
+      by_cases hm : ReprSlice.isMatch B = true
+      · simp only [hm, ite_true]
+        have e4 : ReprSlice.hasPatternIds (writeU32 (writeU32 B 0) pid.asU32) = true := by
+          rw [hasPid_writeU32 _ _ (by simp [size_writeU32, e2]), hasPid_writeU32 _ _ (by omega), e3]
+        have e5 : (writeU32 (writeU32 B 0) pid.asU32).size = 21 := by simp [size_writeU32, e2]
+        unfold StateBuilderMatches.Wf
+        simp only [e4, e5]
+        refine ⟨by omega, by simp, fun _ => ⟨by omega, by omega⟩⟩
+      · simp only [hm, Bool.false_eq_true, ite_false]
+        have e4 : ReprSlice.hasPatternIds (writeU32 (ReprVec.setIsMatch B) pid.asU32) = true := by
+          rw [hasPid_writeU32 _ _ (by rw [size_setIsMatch]; omega), hasPid_setIsMatch _ (by omega), e3]
+        have e5 : (writeU32 (ReprVec.setIsMatch B) pid.asU32).size = 17 := by
+          simp [size_writeU32, size_setIsMatch, e2]
+        unfold StateBuilderMatches.Wf
+        simp only [e4, e5]
+        refine ⟨by omega, by simp, fun _ => ⟨by omega, by omega⟩⟩
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderMatches.addMatchPatternId_wf' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms StateBuilderMatches.addMatchPatternId_wf
+
+theorem closeMatchPatternIds_eq (r : ByteArray) (hp : ReprSlice.hasPatternIds r = true) :
+    ReprVec.closeMatchPatternIds r = (LookSet.mk (((r.size - 13) / 4).toUInt32)).writeRepr r 9 := by
+  unfold ReprVec.closeMatchPatternIds
+  rw [writeRepr_eq]
+  simp [Id.run, hp, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size, List.range']
+  rfl
+
+theorem StateBuilderMatches.intoNfa_closed (b : StateBuilderMatches) (h : b.Wf)
+    (hsize : b.bytes.size < 4294967296) :
+    b.intoNfa.Closed ∧ b.intoNfa.prevNfaStateId = StateID.ZERO := by
+  refine ⟨?_, rfl⟩
+  obtain ⟨h9, hf, ht⟩ := h
+  by_cases hp : ReprSlice.hasPatternIds b.bytes = true
+  · obtain ⟨h17, hm⟩ := ht hp
+    have e : b.intoNfa.repr = (LookSet.mk (((b.bytes.size - 13) / 4).toUInt32)).writeRepr b.bytes 9 :=
+      closeMatchPatternIds_eq _ hp
+    have hsz : b.intoNfa.repr.size = b.bytes.size := by rw [e, size_writeRepr]
+    have hh : ReprSlice.hasPatternIds b.intoNfa.repr = true := by
+      rw [e]
+      simp only [ReprSlice.hasPatternIds, getElem!_writeRepr_out (LookSet.mk (((b.bytes.size - 13) / 4).toUInt32)) b.bytes 9 (by omega) 0 (Or.inl (by omega))]
+      exact hp
+    have hr : Wire.readU32 b.intoNfa.repr 9 = ((b.bytes.size - 13) / 4).toUInt32 := by
+      have := readRepr_writeRepr (LookSet.mk (((b.bytes.size - 13) / 4).toUInt32)) b.bytes 9 (by omega)
+      rw [← e] at this
+      exact congrArg LookSet.bits this
+    have hn : (Wire.readU32 b.intoNfa.repr 9).toNat = (b.bytes.size - 13) / 4 := by
+      rw [hr, UInt32.toNat_ofNat']
+      · omega
+    refine ⟨?_, by omega, fun _ => by omega⟩
+    unfold ReprSlice.patternOffsetEnd ReprSlice.encodedPatternLen
+    simp only [hh, Bool.not_true, Bool.false_eq_true, ite_false, hn, hsz]
+    have : ((b.bytes.size - 13) / 4 == 0) = false := by simp; omega
+    simp only [this, Bool.false_eq_true, ite_false]
+    omega
+  · have hp' : ReprSlice.hasPatternIds b.bytes = false := by simpa using hp
+    have hs := hf hp'
+    have e : b.intoNfa.repr = b.bytes := by
+      simp [StateBuilderMatches.intoNfa, ReprVec.closeMatchPatternIds, Id.run, hp']
+      rfl
+    unfold StateBuilderNFA.Closed
+    rw [e]
+    refine ⟨?_, h9, fun h => by simp [hp'] at h⟩
+    simp [ReprSlice.patternOffsetEnd, ReprSlice.encodedPatternLen, hp', hs]
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderMatches.intoNfa_closed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms StateBuilderMatches.intoNfa_closed
+
+theorem StateBuilderNFA.setLookNeed_closed (b : StateBuilderNFA) (f : LookSet → LookSet) (h : b.Closed) :
+    (b.setLookNeed f).Closed ∧ (b.setLookNeed f).prevNfaStateId = b.prevNfaStateId := by
+  exact ⟨(Closed_congr (setLookNeed_agree b f h.2.1)).mpr h, rfl⟩
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderNFA.setLookNeed_closed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms StateBuilderNFA.setLookNeed_closed
+
+theorem StateBuilderNFA.setLookHave_closed (b : StateBuilderNFA) (f : LookSet → LookSet) (h : b.Closed) :
+    (b.setLookHave f).Closed ∧ (b.setLookHave f).prevNfaStateId = b.prevNfaStateId := by
+  exact ⟨(Closed_congr (setLookHave_agree b f h.2.1)).mpr h, rfl⟩
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.StateBuilderNFA.setLookHave_closed' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms StateBuilderNFA.setLookHave_closed
+
+/-! ## `addNfaStates`: the loop as a fold -/
+
+/-- One turn of `addNfaStates`'s loop. -/
+def anStep (nfa : NFA) (b : StateBuilderNFA) (x : StateID) : StateBuilderNFA :=
+  match nfa.state x with
+  | .byteRange .. | .sparse .. => b.addNfaStateId x
+  | .look look _ => (b.addNfaStateId x).setLookNeed (·.insert look)
+  | .union .. | .binaryUnion .. => b.addNfaStateId x
+  | .capture .. => b
+  | .fail => b.addNfaStateId x
+  | .match _ => b.addNfaStateId x
+
+theorem forIn_anStep (nfa : NFA) (arr : Array StateID) (b : StateBuilderNFA)
+    (F : StateID → StateBuilderNFA → Id (ForInStep StateBuilderNFA))
+    (hF : ∀ a s, F a s = ForInStep.yield (anStep nfa s a)) :
+    forIn (m := Id) arr b F = arr.toList.foldl (anStep nfa) b := by
+  have := Array.forIn_pure_yield_eq_foldl (m := Id) (xs := arr) (fun nfaId s => anStep nfa s nfaId) b
+  rw [Array.foldl_toList]
+  refine Eq.trans (congrArg (fun f => forIn (m := Id) arr b f) ?_) (this.trans rfl)
+  funext a s
+  exact hF a s
+
+theorem addNfaStates_eq (nfa : NFA) (set : SparseSet) (b : StateBuilderNFA) :
+    addNfaStates nfa set b =
+      (let c := set.iter.toList.foldl (anStep nfa) b
+       if c.lookNeed.isEmpty then c.setLookHave fun _ => LookSet.empty else c) := by
+  unfold addNfaStates
+  simp only [Id.run, bind, pure]
+  rw [forIn_anStep nfa set.iter b _ (fun a s => by cases h : nfa.state a <;> simp [anStep, h])]
+
+/-! ## The look sets -/
+
+theorem u32_or_and (x a c : UInt32) : (x ||| a) &&& c = (x &&& c) ||| (a &&& c) := by
+  apply UInt32.toBitVec_inj.mp
+  simp only [UInt32.toBitVec_and, UInt32.toBitVec_or]
+  ext i hi
+  simp [BitVec.getElem_and, BitVec.getElem_or]
+  cases (x.toBitVec[i]) <;> cases a.toBitVec[i] <;> cases c.toBitVec[i] <;> simp
+
+theorem u32_and_or_absorb (u v : UInt32) : u &&& (u ||| v) = u := by
+  apply UInt32.toBitVec_inj.mp
+  simp only [UInt32.toBitVec_and, UInt32.toBitVec_or]
+  ext i hi
+  simp [BitVec.getElem_and, BitVec.getElem_or]
+  cases (u.toBitVec[i]) <;> cases v.toBitVec[i] <;> simp
+
+theorem u32_or_ne_zero_left (u v : UInt32) (h : u ≠ 0) : (u ||| v) ≠ 0 := by
+  intro h0
+  apply h
+  have := u32_and_or_absorb u v
+  rw [h0] at this
+  rw [← this]; simp
+
+theorem lookSet_contains_insert (s : LookSet) (k l : RegexSyntax.Hir.Look) :
+    (s.insert k).contains l = true ↔ s.contains l = true ∨ k = l := by
+  have key : ∀ k l : RegexSyntax.Hir.Look, k ≠ l → k.asRepr &&& l.asRepr = 0 := by
+    intro k l h
+    cases k <;> cases l <;> first | exact absurd rfl h | decide
+  have self_ne : ∀ k : RegexSyntax.Hir.Look, k.asRepr ≠ 0 := by intro k; cases k <;> decide
+  unfold LookSet.insert LookSet.contains
+  simp only [bne_iff_ne, ne_eq, decide_eq_true_eq, u32_or_and]
+  by_cases h : k = l
+  · subst h
+    simp only [u32_or_and, or_true, iff_true]
+    rw [UInt32.and_self, UInt32.or_comm]
+    exact u32_or_ne_zero_left _ _ (self_ne k)
+  · rw [key k l h]
+    simp [h]
+
+/-! ## Rewriting the header commutes with adding IDs -/
+
+theorem readRepr_congr (r1 r2 : ByteArray) (off : Nat) (h : ∀ i, off ≤ i → i < off + 4 → r1[i]! = r2[i]!) :
+    LookSet.readRepr r1 off = LookSet.readRepr r2 off := by
+  unfold LookSet.readRepr Wire.readU32
+  rw [h off (by omega) (by omega), h (off + 1) (by omega) (by omega), h (off + 2) (by omega) (by omega),
+    h (off + 3) (by omega) (by omega)]
+
+theorem setLookNeed_addNfaStateId (b : StateBuilderNFA) (f : LookSet → LookSet) (x : StateID) (h : 9 ≤ b.repr.size) :
+    (b.addNfaStateId x).setLookNeed f = (b.setLookNeed f).addNfaStateId x := by
+  simp only [StateBuilderNFA.setLookNeed, StateBuilderNFA.addNfaStateId, ReprVec.setLookNeed,
+    ReprVec.addNfaStateId, ReprSlice.lookNeed]
+  rw [writeVari32_eq_append b.repr (x.asU32.toInt32 - b.prevNfaStateId.asU32.toInt32), readRepr_append _ _ 5 (by omega),
+    writeRepr_append _ _ _ 5 (by omega),
+    writeVari32_eq_append ((f (LookSet.readRepr b.repr 5)).writeRepr b.repr 5) (x.asU32.toInt32 - b.prevNfaStateId.asU32.toInt32)]
+
+theorem setLookHave_addNfaStateId (b : StateBuilderNFA) (f : LookSet → LookSet) (x : StateID) (h : 9 ≤ b.repr.size) :
+    (b.addNfaStateId x).setLookHave f = (b.setLookHave f).addNfaStateId x := by
+  simp only [StateBuilderNFA.setLookHave, StateBuilderNFA.addNfaStateId, ReprVec.setLookHave,
+    ReprVec.addNfaStateId, ReprSlice.lookHave]
+  rw [writeVari32_eq_append b.repr (x.asU32.toInt32 - b.prevNfaStateId.asU32.toInt32), readRepr_append _ _ 1 (by omega),
+    writeRepr_append _ _ _ 1 (by omega),
+    writeVari32_eq_append ((f (LookSet.readRepr b.repr 1)).writeRepr b.repr 1) (x.asU32.toInt32 - b.prevNfaStateId.asU32.toInt32)]
+
+theorem size_addNfaStateId (b : StateBuilderNFA) (x : StateID) : b.repr.size ≤ (b.addNfaStateId x).repr.size := by
+  simp only [StateBuilderNFA.addNfaStateId, ReprVec.addNfaStateId]
+  rw [writeVari32_eq_append, ByteArray.size_append]
+  omega
+
+theorem size_foldl_add (ids : List StateID) : ∀ (b : StateBuilderNFA),
+    b.repr.size ≤ (ids.foldl StateBuilderNFA.addNfaStateId b).repr.size := by
+  induction ids with
+  | nil => intro b; exact Nat.le_refl _
+  | cons x xs ih => intro b; exact Nat.le_trans (size_addNfaStateId b x) (ih _)
+
+theorem setLookNeed_foldl_add (f : LookSet → LookSet) (ids : List StateID) : ∀ (b : StateBuilderNFA), 9 ≤ b.repr.size →
+    (ids.foldl StateBuilderNFA.addNfaStateId b).setLookNeed f =
+      ids.foldl StateBuilderNFA.addNfaStateId (b.setLookNeed f) := by
+  induction ids with
+  | nil => intro b _; rfl
+  | cons x xs ih =>
+    intro b h
+    rw [List.foldl_cons, List.foldl_cons, ih _ (Nat.le_trans h (size_addNfaStateId b x)),
+      setLookNeed_addNfaStateId b f x h]
+
+theorem setLookHave_foldl_add (f : LookSet → LookSet) (ids : List StateID) : ∀ (b : StateBuilderNFA), 9 ≤ b.repr.size →
+    (ids.foldl StateBuilderNFA.addNfaStateId b).setLookHave f =
+      ids.foldl StateBuilderNFA.addNfaStateId (b.setLookHave f) := by
+  induction ids with
+  | nil => intro b _; rfl
+  | cons x xs ih =>
+    intro b h
+    rw [List.foldl_cons, List.foldl_cons, ih _ (Nat.le_trans h (size_addNfaStateId b x)),
+      setLookHave_addNfaStateId b f x h]
+
+/-! ## Reading the header back -/
+
+theorem lookNeed_setLookNeed (b : StateBuilderNFA) (f : LookSet → LookSet) (h : 9 ≤ b.repr.size) :
+    ReprSlice.lookNeed (b.setLookNeed f).repr = f (ReprSlice.lookNeed b.repr) :=
+  readRepr_writeRepr _ _ 5 (by omega)
+
+theorem lookHave_setLookHave (b : StateBuilderNFA) (f : LookSet → LookSet) (h : 9 ≤ b.repr.size) :
+    ReprSlice.lookHave (b.setLookHave f).repr = f (ReprSlice.lookHave b.repr) :=
+  readRepr_writeRepr _ _ 1 (by omega)
+
+theorem lookHave_setLookNeed (b : StateBuilderNFA) (f : LookSet → LookSet) (h : 9 ≤ b.repr.size) :
+    ReprSlice.lookHave (b.setLookNeed f).repr = ReprSlice.lookHave b.repr :=
+  readRepr_congr _ _ 1 fun i h1 h2 => getElem!_writeRepr_out _ _ 5 (by omega) i (by omega)
+
+theorem lookNeed_setLookHave (b : StateBuilderNFA) (f : LookSet → LookSet) (h : 9 ≤ b.repr.size) :
+    ReprSlice.lookNeed (b.setLookHave f).repr = ReprSlice.lookNeed b.repr :=
+  readRepr_congr _ _ 5 fun i h1 h2 => getElem!_writeRepr_out _ _ 1 (by omega) i (by omega)
+
+/-! ## The loop's invariant -/
+
+theorem foldl_anStep (nfa : NFA) : ∀ (l : List StateID) (H : StateBuilderNFA) (ids0 : List StateID),
+    H.Closed → H.prevNfaStateId = StateID.ZERO →
+    ∃ H' : StateBuilderNFA, H'.Closed ∧ H'.prevNfaStateId = StateID.ZERO ∧ Agree H'.repr H.repr ∧
+      ReprSlice.lookHave H'.repr = ReprSlice.lookHave H.repr ∧
+      (∀ k, (ReprSlice.lookNeed H'.repr).contains k = true ↔
+        (ReprSlice.lookNeed H.repr).contains k = true ∨ ∃ x ∈ l, ∃ n, nfa.state x = .look k n) ∧
+      l.foldl (anStep nfa) (ids0.foldl StateBuilderNFA.addNfaStateId H) =
+        (ids0 ++ l.filter (fun x => nfa.isCaptureState x = false)).foldl StateBuilderNFA.addNfaStateId H' := by
+  intro l
+  induction l with
+  | nil =>
+    intro H ids0 hc hp
+    exact ⟨H, hc, hp, Agree.refl _, rfl, fun k => by simp, by simp⟩
+  | cons x xs ih =>
+    intro H ids0 hc hp
+    have h9 := hc.2.1
+    have gen : nfa.isCaptureState x = false → (∀ k n, nfa.state x ≠ .look k n) →
+        anStep nfa (ids0.foldl StateBuilderNFA.addNfaStateId H) x =
+          (ids0 ++ [x]).foldl StateBuilderNFA.addNfaStateId H →
+        ∃ H' : StateBuilderNFA, H'.Closed ∧ H'.prevNfaStateId = StateID.ZERO ∧ Agree H'.repr H.repr ∧
+          ReprSlice.lookHave H'.repr = ReprSlice.lookHave H.repr ∧
+          (∀ k, (ReprSlice.lookNeed H'.repr).contains k = true ↔
+            (ReprSlice.lookNeed H.repr).contains k = true ∨ ∃ y ∈ x :: xs, ∃ n, nfa.state y = .look k n) ∧
+          (x :: xs).foldl (anStep nfa) (ids0.foldl StateBuilderNFA.addNfaStateId H) =
+            (ids0 ++ (x :: xs).filter (fun x => nfa.isCaptureState x = false)).foldl
+              StateBuilderNFA.addNfaStateId H' := by
+      intro hcap hnl hstep
+      obtain ⟨H', h1, h2, h3, h4, h5, h6⟩ := ih H (ids0 ++ [x]) hc hp
+      refine ⟨H', h1, h2, h3, h4, ?_, ?_⟩
+      · intro k; rw [h5]
+        simp only [List.mem_cons, exists_eq_or_imp]
+        constructor
+        · rintro (h | h)
+          · exact Or.inl h
+          · exact Or.inr (Or.inr h)
+        · rintro (h | ⟨n, hn⟩ | h)
+          · exact Or.inl h
+          · exact absurd hn (hnl k n)
+          · exact Or.inr h
+      · rw [List.foldl_cons, hstep, h6]
+        simp [List.filter_cons, hcap]
+    cases hx : nfa.state x with
+    | capture nx pid gi sl =>
+      have hcap : nfa.isCaptureState x = true := by simp [NFA.isCaptureState, hx]
+      obtain ⟨H', h1, h2, h3, h4, h5, h6⟩ := ih H ids0 hc hp
+      refine ⟨H', h1, h2, h3, h4, ?_, ?_⟩
+      · intro k; rw [h5]; simp [hx]
+      · have hstep : anStep nfa (ids0.foldl StateBuilderNFA.addNfaStateId H) x =
+            ids0.foldl StateBuilderNFA.addNfaStateId H := by simp [anStep, hx]
+        rw [List.foldl_cons, hstep, h6]; simp [List.filter_cons, hcap]
+    | look k0 nx =>
+      have hcap : nfa.isCaptureState x = false := by simp [NFA.isCaptureState, hx]
+      obtain ⟨c1, p1⟩ := StateBuilderNFA.setLookNeed_closed H (·.insert k0) hc
+      have ag1 := setLookNeed_agree H (·.insert k0) h9
+      obtain ⟨H', h1, h2, h3, h4, h5, h6⟩ := ih (H.setLookNeed (·.insert k0)) (ids0 ++ [x]) c1 (p1.trans hp)
+      refine ⟨H', h1, h2, h3.trans ag1, h4.trans (lookHave_setLookNeed H _ h9), ?_, ?_⟩
+      · intro k
+        rw [h5, lookNeed_setLookNeed H _ h9, lookSet_contains_insert]
+        simp only [List.mem_cons, exists_eq_or_imp, hx]
+        constructor
+        · rintro ((h | h) | h)
+          · exact Or.inl h
+          · exact Or.inr (Or.inl ⟨nx, by rw [h]⟩)
+          · exact Or.inr (Or.inr h)
+        · rintro (h | ⟨n, hn⟩ | h)
+          · exact Or.inl (Or.inl h)
+          · cases hn; exact Or.inl (Or.inr rfl)
+          · exact Or.inr h
+      · have hstep : anStep nfa (ids0.foldl StateBuilderNFA.addNfaStateId H) x =
+            (ids0 ++ [x]).foldl StateBuilderNFA.addNfaStateId (H.setLookNeed (·.insert k0)) := by
+          simp only [anStep, hx]
+          rw [← setLookNeed_foldl_add _ _ _ h9, List.foldl_append]; rfl
+        rw [List.foldl_cons, hstep, h6]
+        simp [List.filter_cons, hcap]
+    | byteRange t => exact gen (by simp [NFA.isCaptureState, hx]) (by simp [hx]) (by simp [anStep, hx, List.foldl_append])
+    | sparse t => exact gen (by simp [NFA.isCaptureState, hx]) (by simp [hx]) (by simp [anStep, hx, List.foldl_append])
+    | union alts => exact gen (by simp [NFA.isCaptureState, hx]) (by simp [hx]) (by simp [anStep, hx, List.foldl_append])
+    | binaryUnion a b => exact gen (by simp [NFA.isCaptureState, hx]) (by simp [hx]) (by simp [anStep, hx, List.foldl_append])
+    | fail => exact gen (by simp [NFA.isCaptureState, hx]) (by simp [hx]) (by simp [anStep, hx, List.foldl_append])
+    | «match» pid => exact gen (by simp [NFA.isCaptureState, hx]) (by simp [hx]) (by simp [anStep, hx, List.foldl_append])
+
+theorem SparseSet.iter_toList (set : SparseSet) (cap : Nat) (h : set.Wf cap) :
+    set.iter.toList = SparseSet.members set := by
+  obtain ⟨hd, hs, hl, _⟩ := h
+  apply List.ext_getElem
+  · simp [Util.SparseSet.iter, SparseSet.members]; omega
+  · intro i h1 h2
+    simp only [Util.SparseSet.iter, Array.getElem_toList, Array.getElem_extract, SparseSet.members,
+      List.getElem_map, List.getElem_range]
+    simp only [Util.SparseSet.iter, Array.toList_extract, List.length_take, List.length_drop,
+      List.length_map, List.length_range] at h1 h2
+    have hi : i < set.dense.size := by simp at h1; omega
+    rw [getElem!_pos set.dense i hi]; simp
+
+/-! ## The pattern IDs of a state do not depend on `lookHave` and `lookNeed` -/
+
+/-- `iterMatchPatternIds`'s loop, from any offset. -/
+def pidFrom (r : ByteArray) (off : Nat) (pids : Array PatternID) : Array PatternID := Id.run do
+  let mut pids := pids
+  let mut off := off
+  while off < ReprSlice.patternOffsetEnd r do
+    pids := pids.push (PatternID.newUnchecked (Wire.readU32 r off).toNat)
+    off := off + 4
+  return pids
+
+theorem pidFrom_step (r : ByteArray) (off : Nat) (pids : Array PatternID) :
+    pidFrom r off pids = if off < ReprSlice.patternOffsetEnd r then
+      pidFrom r (off + 4) (pids.push (PatternID.newUnchecked (Wire.readU32 r off).toNat)) else pids := by
+  conv => lhs; unfold pidFrom
+  simp only [ForIn.forIn]
+  rw [Lean.Loop.forIn_eq_of_monadTail]
+  by_cases h : off < ReprSlice.patternOffsetEnd r
+  · simp only [h, ite_true]
+    conv => rhs; unfold pidFrom
+    simp only [ForIn.forIn]
+    rfl
+  · simp [h]
+
+theorem iterMatchPatternIds_eq (r : ByteArray) :
+    ReprSlice.iterMatchPatternIds r =
+      if !ReprSlice.isMatch r then #[] else if !ReprSlice.hasPatternIds r then #[PatternID.ZERO] else pidFrom r 13 #[] := by
+  unfold ReprSlice.iterMatchPatternIds
+  by_cases h1 : ReprSlice.isMatch r = true
+  · by_cases h2 : ReprSlice.hasPatternIds r = true
+    · simp [h1, h2, Id.run, pidFrom]
+    · have h2' : ReprSlice.hasPatternIds r = false := by simpa using h2
+      simp [h1, h2', Id.run]
+      rfl
+  · have h1' : ReprSlice.isMatch r = false := by simpa using h1
+    simp [h1', Id.run]
+    rfl
+
+theorem pidFrom_congr (r1 r2 : ByteArray) (hpoe : ReprSlice.patternOffsetEnd r1 = ReprSlice.patternOffsetEnd r2)
+    (hrd : ∀ o, 13 ≤ o → o < ReprSlice.patternOffsetEnd r1 → (o - 13) % 4 = 0 →
+      Wire.readU32 r1 o = Wire.readU32 r2 o) :
+    ∀ (n off : Nat) (pids : Array PatternID), 13 ≤ off → (off - 13) % 4 = 0 →
+      ReprSlice.patternOffsetEnd r1 - off ≤ n → pidFrom r1 off pids = pidFrom r2 off pids := by
+  intro n
+  induction n with
+  | zero =>
+    intro off pids _ _ hn
+    rw [pidFrom_step, pidFrom_step r2, ← hpoe]
+    have : ¬ off < ReprSlice.patternOffsetEnd r1 := by omega
+    simp [this]
+  | succ n ih =>
+    intro off pids h13 hm hn
+    rw [pidFrom_step, pidFrom_step r2, ← hpoe]
+    by_cases h : off < ReprSlice.patternOffsetEnd r1
+    · simp only [h, ite_true]
+      rw [← hrd off h13 h hm]
+      exact ih _ _ (by omega) (by omega) (by omega)
+    · simp [h]
+
+theorem iterMatchPatternIds_congr (r1 r2 : ByteArray) (h0 : r1[0]! = r2[0]!)
+    (hpoe : ReprSlice.patternOffsetEnd r1 = ReprSlice.patternOffsetEnd r2)
+    (hrd : ∀ o, 13 ≤ o → o < ReprSlice.patternOffsetEnd r1 → (o - 13) % 4 = 0 →
+      Wire.readU32 r1 o = Wire.readU32 r2 o) :
+    ReprSlice.iterMatchPatternIds r1 = ReprSlice.iterMatchPatternIds r2 := by
+  have e1 : ReprSlice.isMatch r1 = ReprSlice.isMatch r2 := by simp only [ReprSlice.isMatch, h0]
+  have e2 : ReprSlice.hasPatternIds r1 = ReprSlice.hasPatternIds r2 := by simp only [ReprSlice.hasPatternIds, h0]
+  rw [iterMatchPatternIds_eq, iterMatchPatternIds_eq, e1, e2,
+    pidFrom_congr r1 r2 hpoe hrd _ 13 #[] (by omega) (by omega) (Nat.le_refl _)]
+
+/-! ## `addNfaStates` -/
+
+theorem lookNeed_foldl_add (ids : List StateID) (H : StateBuilderNFA) (h : 9 ≤ H.repr.size) :
+    ReprSlice.lookNeed (ids.foldl StateBuilderNFA.addNfaStateId H).repr = ReprSlice.lookNeed H.repr := by
+  rw [addNfaStateIds_repr]
+  exact readRepr_append _ _ 5 (by omega)
+
+theorem lookHave_foldl_add (ids : List StateID) (H : StateBuilderNFA) (h : 9 ≤ H.repr.size) :
+    ReprSlice.lookHave (ids.foldl StateBuilderNFA.addNfaStateId H).repr = ReprSlice.lookHave H.repr := by
+  rw [addNfaStateIds_repr]
+  exact readRepr_append _ _ 1 (by omega)
+
+theorem byte0_foldl_add (ids : List StateID) (H : StateBuilderNFA) (h : 9 ≤ H.repr.size) :
+    (ids.foldl StateBuilderNFA.addNfaStateId H).repr[0]! = H.repr[0]! := by
+  rw [addNfaStateIds_repr]
+  exact getElem!_append_left' _ _ 0 (by omega)
+
+theorem iterMatchPatternIds_foldl_add (ids : List StateID) (H : StateBuilderNFA) (b : ByteArray)
+    (hc : H.Closed) (hag : Agree H.repr b) :
+    ReprSlice.iterMatchPatternIds (ids.foldl StateBuilderNFA.addNfaStateId H).repr =
+      ReprSlice.iterMatchPatternIds b := by
+  obtain ⟨hpo, h9, h13⟩ := hc
+  have hrep := addNfaStateIds_repr ids H
+  apply iterMatchPatternIds_congr
+  · rw [hrep, getElem!_append_left' _ _ 0 (by omega)]; exact hag.2 0 (Or.inl rfl)
+  · rw [hrep, patternOffsetEnd_append _ _ h9 h13]; exact hag.patternOffsetEnd
+  · intro o ho13 hlt hm
+    rw [hrep, patternOffsetEnd_append _ _ h9 h13, hpo] at hlt
+    have hpe : ReprSlice.patternOffsetEnd H.repr = ReprSlice.encodedPatternLen H.repr * 4 + 13 := by
+      unfold ReprSlice.patternOffsetEnd at hpo ⊢
+      by_cases he : ReprSlice.encodedPatternLen H.repr == 0
+      · simp only [he, ite_true] at hpo; omega
+      · simp only [he, Bool.false_eq_true, ite_false]
+    unfold Wire.readU32
+    rw [hrep]
+    have e0 := getElem!_append_left' H.repr (encs H.prevNfaStateId ids) o (by omega)
+    have e1 := getElem!_append_left' H.repr (encs H.prevNfaStateId ids) (o + 1) (by omega)
+    have e2 := getElem!_append_left' H.repr (encs H.prevNfaStateId ids) (o + 2) (by omega)
+    have e3 := getElem!_append_left' H.repr (encs H.prevNfaStateId ids) (o + 3) (by omega)
+    rw [e0, e1, e2, e3, hag.2 o (Or.inr (by omega)), hag.2 (o + 1) (Or.inr (by omega)),
+      hag.2 (o + 2) (Or.inr (by omega)), hag.2 (o + 3) (Or.inr (by omega))]
+
+theorem addNfaStates_spec (nfa : NFA) (set : SparseSet) (b : StateBuilderNFA)
+    (hsz : nfa.states.size ≤ StateID.LIMIT) (hset : set.Wf nfa.states.size)
+    (hb : b.Closed) (hprev : b.prevNfaStateId = StateID.ZERO) (hneed : b.lookNeed = LookSet.empty) :
+    (addNfaStates nfa set b).toState.Ok nfa ∧
+    (addNfaStates nfa set b).toState.decode.ids =
+      (SparseSet.members set).filter (fun q => nfa.isCaptureState q = false) ∧
+    (addNfaStates nfa set b).toState.isMatch = ReprSlice.isMatch b.repr ∧
+    (addNfaStates nfa set b).toState.isFromWord = ReprSlice.isFromWord b.repr ∧
+    (addNfaStates nfa set b).toState.isHalfCrlf = ReprSlice.isHalfCrlf b.repr ∧
+    (addNfaStates nfa set b).toState.matchPatternIds = b.toState.matchPatternIds ∧
+    (addNfaStates nfa set b).toState.lookHave =
+      (if (addNfaStates nfa set b).toState.lookNeed.isEmpty then LookSet.empty else b.toState.lookHave) := by
+  have hlist : set.iter.toList = SparseSet.members set := SparseSet.iter_toList set _ hset
+  obtain ⟨H', h1, h2, h3, h4, h5, h6⟩ := foldl_anStep nfa (SparseSet.members set) b [] hb hprev
+  generalize hids : (SparseSet.members set).filter (fun q => nfa.isCaptureState q = false) = ids at h6 ⊢
+  have hC : set.iter.toList.foldl (anStep nfa) b = ids.foldl StateBuilderNFA.addNfaStateId H' := by
+    rw [hlist]; simpa using h6
+  have h9' : 9 ≤ H'.repr.size := h1.2.1
+  obtain ⟨H'', hfin, hc'', hp'', hag'', hlH, hlN⟩ : ∃ H'' : StateBuilderNFA,
+      addNfaStates nfa set b = ids.foldl StateBuilderNFA.addNfaStateId H'' ∧ H''.Closed ∧
+      H''.prevNfaStateId = StateID.ZERO ∧ Agree H''.repr b.repr ∧
+      ReprSlice.lookHave H''.repr =
+        (if (ReprSlice.lookNeed H'.repr).isEmpty then LookSet.empty else ReprSlice.lookHave b.repr) ∧
+      ReprSlice.lookNeed H''.repr = ReprSlice.lookNeed H'.repr := by
+    rw [addNfaStates_eq]
+    simp only [hC]
+    have hne : (ids.foldl StateBuilderNFA.addNfaStateId H').lookNeed = ReprSlice.lookNeed H'.repr :=
+      lookNeed_foldl_add ids H' h9'
+    rw [hne]
+    by_cases he : (ReprSlice.lookNeed H'.repr).isEmpty = true
+    · refine ⟨H'.setLookHave fun _ => LookSet.empty, ?_, ?_, ?_, ?_, ?_, ?_⟩
+      · simp only [he, ite_true]; exact setLookHave_foldl_add _ ids H' h9'
+      · exact (StateBuilderNFA.setLookHave_closed H' _ h1).1
+      · exact (StateBuilderNFA.setLookHave_closed H' _ h1).2.trans h2
+      · exact (setLookHave_agree H' _ h9').trans h3
+      · simp only [he, ite_true]; exact lookHave_setLookHave H' _ h9'
+      · exact lookNeed_setLookHave H' _ h9'
+    · refine ⟨H', ?_, h1, h2, h3, ?_, rfl⟩
+      · simp only [he, Bool.false_eq_true, ite_false]
+      · simp only [he, Bool.false_eq_true, ite_false]; exact h4
+  have hlt : ∀ x ∈ ids, x.asUsize < StateID.LIMIT := by
+    intro x hx
+    rw [← hids] at hx
+    exact Nat.lt_of_lt_of_le (hset.lt (List.mem_filter.mp hx).1) hsz
+  have h9'' : 9 ≤ H''.repr.size := hc''.2.1
+  have hN : (ids.foldl StateBuilderNFA.addNfaStateId H'').toState.lookNeed = ReprSlice.lookNeed H'.repr := by
+    show ReprSlice.lookNeed (ids.foldl StateBuilderNFA.addNfaStateId H'').repr = _
+    rw [lookNeed_foldl_add ids H'' h9'', hlN]
+  rw [hfin]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · refine ⟨H'', ids, hc'', hp'', ?_, ?_, ?_, rfl, ?_⟩
+    · intro x hx; rw [← hids] at hx; exact hset.lt (List.mem_filter.mp hx).1
+    · rw [← hids]; exact hset.nodup.filter _
+    · intro x hx; rw [← hids] at hx; simpa using (List.mem_filter.mp hx).2
+    · intro l
+      rw [hN, h5]
+      have hb0 : (ReprSlice.lookNeed b.repr).contains l = false := by
+        have : ReprSlice.lookNeed b.repr = LookSet.empty := hneed
+        rw [this]; simp [LookSet.empty, LookSet.contains]
+      simp only [hb0, Bool.false_eq_true, false_or]
+      constructor
+      · rintro ⟨x, hx, n, hn⟩
+        refine ⟨x, ?_, n, hn⟩
+        rw [← hids]
+        exact List.mem_filter.mpr ⟨hx, by simp [NFA.isCaptureState, hn]⟩
+      · rintro ⟨x, hx, n, hn⟩
+        rw [← hids] at hx
+        exact ⟨x, (List.mem_filter.mp hx).1, n, hn⟩
+  · exact State.decode_ids_addNfaStateIds H'' ids hc'' hp'' hlt
+  · show ReprSlice.isMatch (ids.foldl StateBuilderNFA.addNfaStateId H'').repr = _
+    simp only [ReprSlice.isMatch, byte0_foldl_add ids H'' h9'', hag''.2 0 (Or.inl rfl)]
+  · show ReprSlice.isFromWord (ids.foldl StateBuilderNFA.addNfaStateId H'').repr = _
+    simp only [ReprSlice.isFromWord, byte0_foldl_add ids H'' h9'', hag''.2 0 (Or.inl rfl)]
+  · show ReprSlice.isHalfCrlf (ids.foldl StateBuilderNFA.addNfaStateId H'').repr = _
+    simp only [ReprSlice.isHalfCrlf, byte0_foldl_add ids H'' h9'', hag''.2 0 (Or.inl rfl)]
+  · show ReprSlice.matchPatternIds (ids.foldl StateBuilderNFA.addNfaStateId H'').repr = ReprSlice.matchPatternIds b.repr
+    have e0 : (ids.foldl StateBuilderNFA.addNfaStateId H'').repr[0]! = b.repr[0]! := by
+      rw [byte0_foldl_add ids H'' h9'']; exact hag''.2 0 (Or.inl rfl)
+    simp only [ReprSlice.matchPatternIds, ReprSlice.isMatch, e0,
+      iterMatchPatternIds_foldl_add ids H'' b.repr hc'' hag'']
+    rfl
+  · rw [hN]
+    show ReprSlice.lookHave (ids.foldl StateBuilderNFA.addNfaStateId H'').repr = _
+    rw [lookHave_foldl_add ids H'' h9'', hlH]
+    rfl
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.addNfaStates_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms addNfaStates_spec
+
+end Leangrep.RegexAutomata.Util.Determinize
