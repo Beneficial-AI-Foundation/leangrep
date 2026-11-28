@@ -18975,3 +18975,21 @@ Started from `e72c5a34512f3b22c36d69be1282dc1d29e75edf` (`semaraugusto/phase20`)
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.6 (by PLAN.md's rule for the order of Phase 20).
+
+## Session 279: 2026-11-27: P20.6: `Hir.eqb`: the derived `==` that `liftCommonPrefixGo` uses, made readable
+
+Started from `f0a4693b299fb546b3227af35862d8582c4a4ac2` (`semaraugusto/phase20`). Evidence: `.lake/p20/P20.6/`.
+
+- **Port change** (Q-45 answered yes, A-46, PR-30): `.lake/p20/P20.6.patch` (sha256 `cceb8c3975c4d2550430676389d5fa94db6dd44b5cbc710746359fe2a5fcf05c`, extracted from PLAN.md with the printed `awk`; `git apply --check` exit 0): `Hir.eqb`, `HirKind.eqb`, `eqbList` and `Class.eqb` in `Leangrep/RegexSyntax/Hir.lean`, `DecidableEq` derived for five types, `liftCommonPrefixGo` calls `eqb` in place of `==`; the suite check `Hir.eqb` in `Tests/RegexSpec.lean`.
+- **Theorem proved**, in `LeangrepProofs/RegexSyntax/Hir.lean` (appended after `props_sound`'s guard): `eqb_matches`, statement pasted as printed (not a `PRIMARY_SPEC` theorem), with an axiom guard (`propext`, `Classical.choice`, `Quot.sound`). No lean-regex file named, none cited.
+- **Route.** `eqb_matches_all` proves the iff for every pair at once with `eqb.mutual_induct` (Hir, HirKind, and lists: for a list pair, both `MatchesSeq` and "some member matches"); no symmetry lemma of `eqb` is needed. Repetition: `rep_congr` (induction on the count). The mismatched-kind cases destructure the `Repetition` and `Capture` payloads by `rcases` first: `simp` on the unfolded matcher with a non-destructured structure variable fails in the kernel, as does `Bool.noConfusion` there.
+- **Helper lemmas:** `rep_congr`, `kindEqb_repetition`, `kindEqb_capture`, `eqb_matches_all`.
+- **Port definitions changed:** `liftCommonPrefixGo` (calls `eqb`), and the new `Class.eqb`, `eqb`, `HirKind.eqb`, `eqbList`. `PORT_MAP.md`: one sentence added to the `hir/mod.rs` row (status unchanged).
+- **Run first** (`runfirst.txt`, taken after the patch and before the proof): `regex-spec: 27 passed, 0 failed, 0 skipped` (the check `Hir.eqb` is among them). `grep -n 'eqb first' Leangrep/RegexSyntax/Hir.lean`: `855:    while common < len && common < xs.size && eqb first[common]! xs[common]! do` (`eqb-first.txt`).
+- **Counts before (P20.5) and after (`four-*` with the patch, `final-*` with the proof; all exit 0):** `lake build` 465 jobs both; `lake test` 76 summary lines, 732,899 passed before, 732,900 after (the new check), 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary.** A (clean tree) `2c15d9b3e4c5708fbf1037f71058c168ff1621237c1becb279ad5bc3d579322a`; B (patch) `be8a176a1344329088b9df012aea2aeb21e3e19c937544b4727913edb264e6d1`; `leangrep` after the proof equals B (`final-sha.txt`); `leangrep_test` `97a2f6232ad8c10c9141dfd66465c3d03632c570c511188df1e5c487b130b4c3`.
+- **Timing** (`.lake/p19/gate.sh`, sha256 `b19c9d94a6e2d32e4666d514047201446158da7e20248f1b0af1a0c2c23924cb`, run on the coordinator's "go"; schedule A,B,B,A; checks in `checks.txt`: every exit 0, every `.err` empty, header hashes and corpus lines as required): start loads 1.04, 1.88, 1.87, 1.73. `pooled.hist.txt`: `ELIGIBLE REGRESSIONS: none.`, geometric mean after ÷ before 0.994 (54 cases). `pooled.ctl.txt`: `ELIGIBLE REGRESSIONS: none.`, 0.992 (3 cases). Pairs: `pair1.hist` (1.A, 2.B) 0.992, `pair2.hist` (4.A, 3.B) 0.996, `pair1.ctl` 1.001, `pair2.ctl` 0.983.
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.7 (by PLAN.md's rule for the order of Phase 20).

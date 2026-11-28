@@ -1402,4 +1402,133 @@ theorem props_sound (h : Hir) (hwf : h.WF) : PropsSound h := by
 #guard_msgs in
 #print axioms props_sound
 
+
+/-! ### `eqb_matches` (P20.6) -/
+
+theorem rep_congr {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {x y : Hir}
+    (hxy : ∀ s e, Matches lm hay hs x s e ↔ Matches lm hay hs y s e) :
+    ∀ n s e, MatchesRep lm hay hs x n s e ↔ MatchesRep lm hay hs y n s e := by
+  intro n
+  induction n with
+  | zero => intro s e; rw [rep_zero_iff, rep_zero_iff]
+  | succ n ih =>
+    intro s e
+    rw [rep_succ_iff, rep_succ_iff]
+    exact exists_congr fun m => and_congr (hxy s m) (ih m e)
+
+theorem kindEqb_repetition {r1 r2 : Repetition} :
+    HirKind.eqb (.repetition r1) (.repetition r2) = true ↔
+      r1.min = r2.min ∧ r1.max = r2.max ∧ r1.greedy = r2.greedy ∧ eqb r1.sub r2.sub = true := by
+  obtain ⟨m1, x1, g1, s1⟩ := r1
+  obtain ⟨m2, x2, g2, s2⟩ := r2
+  simp [HirKind.eqb, and_assoc]
+
+theorem kindEqb_capture {c1 c2 : Capture} :
+    HirKind.eqb (.capture c1) (.capture c2) = true ↔
+      c1.index = c2.index ∧ c1.name = c2.name ∧ eqb c1.sub c2.sub = true := by
+  obtain ⟨i1, n1, s1⟩ := c1
+  obtain ⟨i2, n2, s2⟩ := c2
+  simp [HirKind.eqb, and_assoc]
+
+theorem eqb_matches_all (lm : LookMatcher) (hay : ByteArray) (hs : Nat) :
+    (∀ a b : Hir, eqb a b = true → ∀ s e, Matches lm hay hs a s e ↔ Matches lm hay hs b s e) ∧
+    (∀ k1 k2 : HirKind, HirKind.eqb k1 k2 = true → ∀ p1 p2 s e,
+      Matches lm hay hs ⟨k1, p1⟩ s e ↔ Matches lm hay hs ⟨k2, p2⟩ s e) ∧
+    (∀ xs ys : List Hir, eqbList xs ys = true →
+      (∀ s e, MatchesSeq lm hay hs xs s e ↔ MatchesSeq lm hay hs ys s e) ∧
+      (∀ s e, (∃ x ∈ xs, Matches lm hay hs x s e) ↔ ∃ y ∈ ys, Matches lm hay hs y s e)) := by
+  apply eqb.mutual_induct
+  · intro k1 p1 k2 p2 ih h s e
+    rw [eqb.eq_1, Bool.and_eq_true] at h
+    exact ih h.1 p1 p2 s e
+  · intro _ p1 p2 s e
+    rw [matches_empty_iff, matches_empty_iff]
+  · intro a b h p1 p2 s e
+    have hb : a.bytes = b.bytes := by simpa [HirKind.eqb] using h
+    rw [matches_literal_iff, matches_literal_iff, hb]
+  · intro a b h p1 p2 s e
+    cases a with
+    | unicode c1 =>
+      cases b with
+      | unicode c2 =>
+        have hr : c1.set.ranges = c2.set.ranges := by simpa [HirKind.eqb, Class.eqb] using h
+        have hh : ∀ c, c1.Has c ↔ c2.Has c := fun c => by simp only [ClassUnicode.Has, ClassUnicode.ranges, hr]
+        rw [matches_classUnicode_iff, matches_classUnicode_iff]
+        exact exists_congr fun c => and_congr Iff.rfl (and_congr (hh c) Iff.rfl)
+      | bytes c2 => simp [HirKind.eqb, Class.eqb] at h
+    | bytes c1 =>
+      cases b with
+      | bytes c2 =>
+        have hr : c1.set.ranges = c2.set.ranges := by simpa [HirKind.eqb, Class.eqb] using h
+        have hh : ∀ c, c1.Has c ↔ c2.Has c := fun c => by simp only [ClassBytes.Has, ClassBytes.ranges, hr]
+        rw [matches_classBytes_iff, matches_classBytes_iff]
+        exact exists_congr fun c => and_congr Iff.rfl (and_congr (hh c) Iff.rfl)
+      | unicode c2 => simp [HirKind.eqb, Class.eqb] at h
+  · intro a b h p1 p2 s e
+    have hb : a = b := by simpa [HirKind.eqb] using h
+    subst hb
+    rw [matches_look_iff, matches_look_iff]
+  · intro m1 x1 g1 s1 m2 x2 g2 s2 ih h p1 p2 s e
+    obtain ⟨hm, hx, -, hs'⟩ := kindEqb_repetition.mp h
+    simp only at hm hx hs'
+    subst hm hx
+    rw [matches_repetition_iff, matches_repetition_iff]
+    exact exists_congr fun n => and_congr Iff.rfl (and_congr Iff.rfl (rep_congr (ih hs') n s e))
+  · intro i1 n1 s1 i2 n2 s2 ih h p1 p2 s e
+    obtain ⟨-, -, hs'⟩ := kindEqb_capture.mp h
+    rw [matches_capture_iff, matches_capture_iff]
+    exact ih hs' s e
+  · intro a b ih h p1 p2 s e
+    rw [HirKind.eqb.eq_def] at h
+    rw [matches_concat_iff, matches_concat_iff]
+    exact (ih h).1 s e
+  · intro a b ih h p1 p2 s e
+    rw [HirKind.eqb.eq_def] at h
+    rw [matches_alternation_iff, matches_alternation_iff]
+    exact (ih h).2 s e
+  · intro t x h0 h1 h2 h3 h4 h5 h6 h7 h p1 p2 s e
+    rcases t with _ | _ | _ | _ | ⟨m1, x1, g1, s1⟩ | ⟨i1, n1, t1⟩ | _ | _ <;>
+      rcases x with _ | _ | _ | _ | ⟨m2, x2, g2, s2⟩ | ⟨i2, n2, t2⟩ | _ | _ <;> first
+      | exact (h0 rfl rfl).elim
+      | exact (h1 _ _ rfl rfl).elim
+      | exact (h2 _ _ rfl rfl).elim
+      | exact (h3 _ _ rfl rfl).elim
+      | exact (h4 _ _ _ _ _ _ _ _ rfl rfl).elim
+      | exact (h5 _ _ _ _ _ _ rfl rfl).elim
+      | exact (h6 _ _ rfl rfl).elim
+      | exact (h7 _ _ rfl rfl).elim
+      | (rw [HirKind.eqb.eq_def] at h; exact Bool.noConfusion h)
+  · intro _
+    exact ⟨fun s e => by rw [seq_nil_iff], fun s e => by simp⟩
+  · intro x xs y ys ihx ihxs h
+    rw [eqbList.eq_def, Bool.and_eq_true] at h
+    obtain ⟨i1, i2⟩ := ihxs h.2
+    refine ⟨fun s e => ?_, fun s e => ?_⟩
+    · rw [seq_cons_iff, seq_cons_iff]
+      exact exists_congr fun m => and_congr (ihx h.1 s m) (i1 m e)
+    · constructor
+      · rintro ⟨z, hz, hm⟩
+        rcases List.mem_cons.mp hz with rfl | hz
+        · exact ⟨y, List.mem_cons_self, (ihx h.1 s e).mp hm⟩
+        · obtain ⟨w, hw, hw'⟩ := (i2 s e).mp ⟨z, hz, hm⟩
+          exact ⟨w, List.mem_cons_of_mem _ hw, hw'⟩
+      · rintro ⟨z, hz, hm⟩
+        rcases List.mem_cons.mp hz with rfl | hz
+        · exact ⟨x, List.mem_cons_self, (ihx h.1 s e).mpr hm⟩
+        · obtain ⟨w, hw, hw'⟩ := (i2 s e).mpr ⟨z, hz, hm⟩
+          exact ⟨w, List.mem_cons_of_mem _ hw, hw'⟩
+  · intro t x h0 h1 h
+    rcases t with _ | _ | _ | _ | ⟨m1, x1, g1, s1⟩ | ⟨i1, n1, t1⟩ | _ | _ <;>
+      rcases x with _ | _ | _ | _ | ⟨m2, x2, g2, s2⟩ | ⟨i2, n2, t2⟩ | _ | _ <;> first
+      | exact (h0 rfl rfl).elim
+      | exact (h1 _ _ _ _ rfl rfl).elim
+      | (rw [eqbList.eq_def] at h; simp at h)
+
+theorem eqb_matches (a b : Hir) (h : Hir.eqb a b = true) (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) :
+    Matches lm hay hs a s e ↔ Matches lm hay hs b s e := by exact (eqb_matches_all lm hay hs).1 a b h s e
+
+/-- info: 'Leangrep.RegexSyntax.Hir.eqb_matches' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms eqb_matches
+
 end Leangrep.RegexSyntax.Hir

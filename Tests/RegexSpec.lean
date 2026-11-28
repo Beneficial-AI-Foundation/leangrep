@@ -463,6 +463,24 @@ def wfTests (tests : Array RegexTest) : TestM Unit := do
         wf := wf.add (Hir.alternation (lits.map (Hir.literal ·.bytes))).wfB s!"inner {repr p}"
   report "TranslatesWF" wf 35400
 
+/-- P20.6: `Hir.eqb` is the derived `==` it replaces in `liftCommonPrefixGo`, on every pair of
+sub-expressions of a pattern, and of those against the last ones seen. -/
+def eqbTests (tests : Array RegexTest) : TestM Unit := do
+  let mut eqb : Tally := {}
+  let mut pool : Array Hir := #[]
+  for t in tests do
+    for p in t.regexes do
+      let b := Meta.Regex.builder.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := false }
+      let .ok ast := RegexSyntax.Ast.parse b.ast p | continue
+      let .ok h := b.hir.build.translate p ast | continue
+      let subs := h.subsAll
+      let others := pool.extract (pool.size - Nat.min pool.size 40) pool.size
+      for a in subs do
+        for c in subs ++ others.toList do
+          eqb := eqb.add (Hir.eqb a c == (a == c)) (repr p).pretty
+      pool := pool ++ subs.toArray.extract 0 3
+  report "Hir.eqb" eqb 1400000
+
 /-- The matcher (`RegexMatcherBuilder.buildMany_built`, `findCandidateLineWindow_spec`,
 `shortestMatchAt_spec`) on 3,000 random patterns, haystacks with a line terminator, `-w`, `-x` and
 smart case, one cache threaded through every call (`RegexMatcher.CacheOf`). -/
@@ -536,5 +554,6 @@ def run : TestM Unit := do
   engineTests tests
   wfTests tests
   matcherTests
+  eqbTests tests
 
 end Tests.RegexSpec

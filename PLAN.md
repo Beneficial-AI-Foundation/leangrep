@@ -22307,7 +22307,7 @@ index 464501c..8708426 100755
 - Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the module is
   imported by `LeangrepProofs.lean`; the four commands pass.
 
-### P20.6 `[ ]` `Hir.eqb`: the derived `==` that `liftCommonPrefixGo` uses, made readable (the port change; waits for Q-45)
+### P20.6 `[x]` `Hir.eqb`: the derived `==` that `liftCommonPrefixGo` uses, made readable (the port change; waits for Q-45)
 
 - Depends on: P20.2, and the user's answer yes to Q-45 (DECISIONS.md PR-30). If the answer is no, leave
   this task and P20.7 to P20.9 `[ ]`, write "not to be taken: Q-45 answered no" into each one's "Depends on"

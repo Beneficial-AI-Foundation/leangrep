@@ -35,6 +35,9 @@ Deliberate differences from Rust:
   take fuel, the branches' `nodeCount` (PLAN.md P19.10): the lifting recurs on suffixes that
   `concat` rebuilds, so it has no measure without lemmas about `concat`. The fuel never runs out;
   if it did, the prefix would only not be lifted.
+- `liftCommonPrefixGo` compares branches with `eqb`, the derived `==` written out (PLAN.md P20.6,
+  DECISIONS.md PR-30): Lean derives `BEq` for this nested type as an `opaque` function, which no proof
+  can read. The answers are the same (suite `regex-spec`, check `Hir.eqb`).
 -/
 namespace Leangrep.RegexSyntax
 
@@ -778,6 +781,44 @@ def nodeCount : Hir → Nat
   | ⟨.concat subs, _⟩ | ⟨.alternation subs, _⟩ => subs.foldl (fun n h => n + h.nodeCount) 1
   | _ => 1
 
+/-! ### `eqb`: the derived `==`, total (PLAN.md P20.6) -/
+
+deriving instance DecidableEq for ClassUnicodeRange
+deriving instance DecidableEq for ClassBytesRange
+deriving instance DecidableEq for Look
+deriving instance DecidableEq for LookSet
+deriving instance DecidableEq for Properties
+
+/-- The derived `==` on classes: the ranges only, as `IntervalSet`'s `BEq` compares them. -/
+def Class.eqb : Class → Class → Bool
+  | .unicode a, .unicode b => decide (a.set.ranges = b.set.ranges)
+  | .bytes a, .bytes b => decide (a.set.ranges = b.set.ranges)
+  | _, _ => false
+
+mutual
+/-- The derived `==` on `Hir`, written out so that it is total and proofs can read it: the
+derived one is `opaque` (PLAN.md P20.6). `liftCommonPrefixGo` compares with it. -/
+def eqb : Hir → Hir → Bool
+  | ⟨k1, p1⟩, ⟨k2, p2⟩ => HirKind.eqb k1 k2 && decide (p1 = p2)
+/-- `eqb` on kinds. -/
+def HirKind.eqb : HirKind → HirKind → Bool
+  | .empty, .empty => true
+  | .literal a, .literal b => decide (a.bytes = b.bytes)
+  | .class a, .class b => a.eqb b
+  | .look a, .look b => decide (a = b)
+  | .repetition ⟨m1, x1, g1, s1⟩, .repetition ⟨m2, x2, g2, s2⟩ =>
+    decide (m1 = m2) && decide (x1 = x2) && g1 == g2 && eqb s1 s2
+  | .capture ⟨i1, n1, s1⟩, .capture ⟨i2, n2, s2⟩ => decide (i1 = i2) && decide (n1 = n2) && eqb s1 s2
+  | .concat a, .concat b => eqbList a.toList b.toList
+  | .alternation a, .alternation b => eqbList a.toList b.toList
+  | _, _ => false
+/-- `eqb` on lists, member by member. -/
+def eqbList : List Hir → List Hir → Bool
+  | [], [] => true
+  | x :: xs, y :: ys => eqb x y && eqbList xs ys
+  | _, _ => false
+end
+
 mutual
 
 /-- `alternation` with its fuel (`nodeCount`); `fuel = 0` only stops the lifting of a common
@@ -811,7 +852,7 @@ def liftCommonPrefixGo (fuel : Nat) (hirs : Array Hir) : Option Hir := do
   for h in hirs[1:] do
     let .concat xs := h.kind | failure
     let mut common := 0
-    while common < len && common < xs.size && first[common]! == xs[common]! do
+    while common < len && common < xs.size && eqb first[common]! xs[common]! do
       common := common + 1
     len := common
     if len == 0 then failure
