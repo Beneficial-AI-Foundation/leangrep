@@ -19977,3 +19977,36 @@ has PR-32's flaw: for the NFA of `""`, its right side holds at any `e` past the 
 (`.lake/p20/coord/Hun.lean`, `Hun.out`), so P20.19 cannot supply it from the corrected `compile_spec`. Written up as PR-40 with Q-55
 (A recommended: PR-32's bound in `hun`); P20.18 also waits for Q-55. Markdown only: no code, test or proof changed. Started from
 `0dea8955f3e277b700509b93540bf827aacac129`. Stubs: none added or removed. Performance notes: none. Next: P20.13j.
+
+## Session 326: 2026-11-28: P20.13j: A1: `Utf8Compiler.add`
+
+- **Started from** `e7ac6ba6403992832dd6628d0bf43827dc6f147e` (session 325), branch `semaraugusto/phase20`.
+- **Done.** `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`: the definition `Compiler.Utf8Compiler.StepR` and the theorem
+  `Compiler.Utf8Compiler.add_spec`, as printed, the theorem with an axiom guard (`[propext, Classical.choice, Quot.sound]`). Nothing earlier changed
+  (`git diff` has no removed line in the module); `OpenOn` and `Inv` as A-47 left them were enough. `verify-printed.py PLAN.md P20.13j` on `Builder.lean`
+  followed by `Compiler.lean`: 1 block, 2 pieces ok, 0 bad. No lean-regex file named by the task: no citation.
+- **Helper lemmas** (`Compiler.lean`, a `section P20_13j` above `StepR`, and a `section P20_13j_add` around the theorem; all with `open Compiler Compiler.Utf8Compiler`):
+  `Utf8Compiler.newNode` (a def: the node `addSuffix` pushes for a range), `foldl_push_map`, `Utf8Compiler.addSuffix_uncompiled` (`addSuffix t[k:]` as a closed
+  form: the old nodes with the top one's last set to `t[k]`, then `newNode` of `t.extract (k+1) t.size`; `Subarray.forIn_eq_forIn_toList`, `List.forIn_pure_yield_eq_foldl`),
+  `List.length_takeWhile_eq_of`, `Array.size_takeWhile_eq_of`, `Utf8Compiler.prefixLen_eq` (`add`'s `prefixLen` is `k`), `Utf8Compiler.compileFrom_node` (node `k` after
+  `compileFrom k` is the old node with its last closed to an `Ok` state; the same unfolding as `compileFrom_spec`, with `compileFrom_loop`), `Utf8Compiler.SeqFrom` (a def),
+  `ReadsSeq_iff`, `SeqFrom_nil`, `SeqFrom_cons`, `addNodes_size`, `addNodes_lt`, `addNodes_k`, `addNodes_gt` (the nodes of the new branch), `addNodes_gt_mp`, `addNodes_gt_mpr`
+  (nodes after `k` read exactly `SeqFrom`), `addNodes_trans_mp`, `addNodes_trans_mpr`, `addNodes_last_lt`, `addNodes_last_k`, `addNodes_le_mp`, `addNodes_le_mpr_left`,
+  `addNodes_le_mpr_right`, `addNodes_lang` (the new language is the old one or `ReadsSeq t`), `Utf8Compiler.addSuffix_target`, `addSuffix_compiled`, `Utf8Compiler.add_prep` (what
+  `StepR`, `OpenOn` and `Inv` give: the `k`, the first `k` last transitions equal `t`'s, the starts differ at `k`, and closing node `k` to any state leaves transitions ending before
+  `t[k].start`; the case `p = #[]` uses `OpenOn`'s strengthened third conjunct, A-47).
+- **Proof route.** `prefixLen = k` (`prefixLen_eq`, `takeWhile` of the zip); `compileFrom_spec` and `compileFrom_node` (P20.13i) for the state after it; `addSuffix_uncompiled`
+  and `addNodes_*` for the new branch (one downward-then-upward case analysis on the node index: nodes `i < k` unchanged, node `k` with a new last, nodes after `k` empty with a
+  last); `Inv` field by field (`nodes_ok` at `k` from `add_prep`); `OpenOn u' t` from the node facts; `Lang` by `addNodes_lang` and `compileFrom_spec`'s `Lang` equation.
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 141 passed, 0 failed, 0 skipped` (the check `Utf8Compiler.add_spec` among them).
+- **Port definitions changed:** none. `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`. `PORT_MAP.md`: a P20.13j clause on the
+  `nfa/thompson/compiler.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 474 jobs both; `lake test` 76 summary lines, 733,014 passed, 0 failed, 25,968 skipped, exit 0 both;
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test`
+  `a8350aeb1b589589def80d8325ff656306da4101611f73a8e31d56cb3671d577`.
+- **Evidence:** `.lake/p20/P20.13j/` (`four.sh`, `Header.lean`/`Body.lean`/`Main*.lean`/`Full.lean` the scratch assembly, `printed.lean`, `S*.lean`; session 296's `Counter.lean` and `lint.txt` kept).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13k.

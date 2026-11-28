@@ -3436,4 +3436,525 @@ theorem Compiler.Utf8Compiler.compileFrom_spec {u u' : Compiler.Utf8Compiler} {s
 #guard_msgs in
 #print axioms Compiler.Utf8Compiler.compileFrom_spec
 
+/-! ### `Utf8Compiler.add` (P20.13j)
+
+Helpers: `addSuffix` as a closed form (`addSuffix_uncompiled`: the old nodes with the top one's last transition
+set, then one node per later range); `prefixLen` is the `k` of `StepR` (`prefixLen_eq`, by `takeWhile` on the
+zip); the node `compileFrom k` leaves at `k` (`compileFrom_node`); the strings the new branch reads
+(`SeqFrom`, `addNodes_lang`: the old ones, or `ReadsSeq t`); what `StepR` gives (`add_prep`). -/
+
+section P20_13j
+open Compiler Compiler.Utf8Compiler
+
+def Utf8Compiler.newNode (r : Utf8.Utf8Range) : Utf8Node := ⟨#[], some ⟨r.start, r.end⟩⟩
+
+theorem foldl_push_map {α β : Type} (f : α → β) (l : List α) (init : Array β) :
+    l.foldl (fun a r => a.push (f r)) init = init ++ (l.map f).toArray := by
+  induction l generalizing init with
+  | nil => simp
+  | cons a l ih => simp [ih]
+
+theorem Utf8Compiler.addSuffix_uncompiled (u : Utf8Compiler) (t : Array Utf8.Utf8Range) (k : Nat) (hk : k < t.size) :
+    (u.addSuffix t[k:]).uncompiled =
+      u.uncompiled.modify (u.uncompiled.size - 1) (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+        (t.extract (k + 1) t.size).map Utf8Compiler.newNode := by
+  have hs : t[k:] = t[k...*] := by
+    simp [Std.Rci.Sliceable.mkSlice, Array.toSubarray, Std.Rci.HasRcoIntersection.intersection]
+  have hl : Std.Slice.toList t[k:] = t.toList.drop k := by
+    rw [hs]; exact Array.toList_mkSlice_rci
+  have hf : t[k:][0]! = t[k] := by
+    rw [hs, getElem!_pos _ _ (by simp; omega)]; rw [Subarray.getElem_eq_getElem_array]; simp [Nat.min_eq_left (Nat.le_of_lt hk)]
+  unfold Utf8Compiler.addSuffix
+  simp only [Id.run]
+  rw [Subarray.forIn_eq_forIn_toList]
+  rw [Subarray.toList_drop, hl, hf]
+  simp only [List.forIn_pure_yield_eq_foldl]
+  have h1 : (fun (b : Array Utf8Node) (a : Utf8.Utf8Range) => b.push { last := some { start := a.start, «end» := a.end } }) =
+      fun b a => b.push (Utf8Compiler.newNode a) := rfl
+  show (List.foldl _ _ _) = _
+  rw [h1, foldl_push_map]
+  have h2 : t.extract (k + 1) t.size = (t.toList.drop (k + 1)).toArray := by
+    apply Array.ext'
+    simp [Array.toList_extract, List.extract]
+    exact List.take_of_length_le (by simp)
+  rw [h2, List.drop_drop]
+  simp [List.map_toArray]
+
+theorem List.length_takeWhile_eq_of {α : Type} (f : α → Bool) : ∀ (l : List α) (k : Nat) (hk : k < l.length),
+    (∀ j (hj : j < k), f (l[j]'(by omega)) = true) → f (l[k]) = false → (l.takeWhile f).length = k := by
+  intro l
+  induction l with
+  | nil => intro k hk; simp at hk
+  | cons a l ih =>
+    intro k hk h1 h2
+    cases k with
+    | zero => simp at h2; simp [h2]
+    | succ k =>
+      have ha : f a = true := by simpa using h1 0 (by omega)
+      simp only [List.takeWhile_cons, ha, ite_true, List.length_cons]
+      have := ih k (by simpa using hk) (fun j hj => by simpa using h1 (j + 1) (by omega)) (by simpa using h2)
+      omega
+
+theorem Array.size_takeWhile_eq_of {α : Type} (f : α → Bool) (a : Array α) (k : Nat) (hk : k < a.size)
+    (h1 : ∀ j (hj : j < k), f (a[j]'(by omega)) = true) (h2 : f a[k] = false) : (a.takeWhile f).size = k := by
+  rw [← Array.length_toList, Array.toList_takeWhile]
+  exact List.length_takeWhile_eq_of f a.toList k (by simpa using hk) (fun j hj => by simpa using h1 j hj) (by simpa using h2)
+
+theorem Utf8Compiler.prefixLen_eq (t : Array Utf8.Utf8Range) (uc : Array Utf8Node) (k : Nat) (hkt : k < t.size)
+    (hku : k < uc.size)
+    (h1 : ∀ j, j < k → uc[j]?.bind (·.last) = some ⟨t[j]!.start, t[j]!.end⟩)
+    (h2 : ∀ l, uc[k]?.bind (·.last) = some l → l.start ≠ t[k]!.start) :
+    ((t.zip uc).takeWhile fun (range, node) =>
+      node.last.any fun t => t.start == range.start && t.end == range.end).size = k := by
+  refine Array.size_takeWhile_eq_of _ _ k (by simp [Array.size_zip]; omega) ?_ ?_
+  · intro j hj
+    have := h1 j hj
+    rw [Array.getElem?_eq_getElem (by omega)] at this
+    simp only [Option.bind_some] at this
+    have e : t[j]! = t[j]'(by omega) := getElem!_pos t j (by omega)
+    rw [e] at this
+    simp [Array.getElem_zip, this]
+  · have e : t[k]! = t[k] := getElem!_pos t k hkt
+    simp only [Array.getElem_zip]
+    cases hl : uc[k].last with
+    | none => simp
+    | some l =>
+      have := h2 l (by rw [Array.getElem?_eq_getElem hku]; simpa using hl)
+      rw [e] at this
+      simp [this]
+
+/-- Node `k` of the result of `compileFrom k` is the old node with its last transition closed to a state
+`id` that is the target or a state made after it. -/
+theorem Utf8Compiler.compileFrom_node {u u' : Utf8Compiler} {s s' : Builder} {k : Nat}
+    (hinv : Utf8Compiler.Inv s.states u) (hk : k < u.uncompiled.size) (h : u.compileFrom k s = .ok (u', s')) :
+    ∃ nd id, u.uncompiled[k]? = some nd ∧ Utf8Compiler.Ok s'.states u.target id ∧
+      u'.uncompiled[k]? = some (nd.setLastTransition id) := by
+  unfold Compiler.Utf8Compiler.compileFrom at h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨r, s1, h1, h2⟩ := h
+  rw [Compiler.pure_ok] at h2
+  obtain ⟨rfl, rfl⟩ := h2
+  have h1' : forIn (m := BuilderM) Lean.Loop.mk (u, u.target) (Utf8Compiler.compileFromBody k) s = .ok (r, s') := h1
+  obtain ⟨d1, d2, d3, d4, d5, d6, d7, d8, d9, d10⟩ :=
+    Utf8Compiler.compileFrom_loop k (u.uncompiled.size - (k + 1)) u u.target s r s' (by omega) hinv (Or.inl rfl) h1'
+  have hnode : r.1.uncompiled[k]? = u.uncompiled[k]? := d5 k (by omega)
+  have hsome : u.uncompiled[k]? = some u.uncompiled[k] := Array.getElem?_eq_getElem hk
+  refine ⟨u.uncompiled[k], r.2, hsome, by rw [← d3]; exact d2, ?_⟩
+  show (r.1.uncompiled.modify (r.1.uncompiled.size - 1) _)[k]? = _
+  rw [Array.getElem?_modify, d4, if_pos (by omega), hnode, hsome]
+  rfl
+
+/-- `ReadsSeq` of the ranges from index `i` on. -/
+def Utf8Compiler.SeqFrom (t : Array Utf8.Utf8Range) (i : Nat) (w : List UInt8) : Prop :=
+  w.length + i = t.size ∧
+    ∀ (j : Nat) (hj : i + j < t.size), ∃ b, w[j]? = some b ∧ t[i + j].start ≤ b ∧ b ≤ t[i + j].end
+
+theorem Utf8Compiler.ReadsSeq_iff (t : Array Utf8.Utf8Range) (w : List UInt8) :
+    Utf8Compiler.ReadsSeq t w ↔ Utf8Compiler.SeqFrom t 0 w := by
+  unfold Utf8Compiler.ReadsSeq Utf8Compiler.SeqFrom
+  simp only [Nat.add_zero, Nat.zero_add]
+
+theorem Utf8Compiler.SeqFrom_nil (t : Array Utf8.Utf8Range) (i : Nat) :
+    Utf8Compiler.SeqFrom t i [] ↔ i = t.size := by
+  unfold Utf8Compiler.SeqFrom
+  constructor
+  · rintro ⟨h, -⟩; simpa using h
+  · rintro rfl; exact ⟨by simp, fun j hj => by omega⟩
+
+theorem Utf8Compiler.SeqFrom_cons (t : Array Utf8.Utf8Range) (i : Nat) (b : UInt8) (rest : List UInt8) :
+    Utf8Compiler.SeqFrom t i (b :: rest) ↔
+      ∃ h : i < t.size, (t[i].start ≤ b ∧ b ≤ t[i].end) ∧ Utf8Compiler.SeqFrom t (i + 1) rest := by
+  unfold Utf8Compiler.SeqFrom
+  constructor
+  · rintro ⟨hl, hj⟩
+    have hi : i < t.size := by simp at hl; omega
+    obtain ⟨b', hb', h1, h2⟩ := hj 0 (by omega)
+    simp at hb'; subst hb'
+    refine ⟨hi, ⟨by simpa using h1, by simpa using h2⟩, by simp at hl; omega, fun j hj' => ?_⟩
+    obtain ⟨b2, hb2, h3, h4⟩ := hj (j + 1) (by omega)
+    exact ⟨b2, by simpa using hb2, by simpa only [Nat.add_assoc, Nat.add_comm 1 j] using h3,
+      by simpa only [Nat.add_assoc, Nat.add_comm 1 j] using h4⟩
+  · rintro ⟨hi, ⟨h1, h2⟩, hl, hj⟩
+    refine ⟨by simp; omega, fun j hj' => ?_⟩
+    cases j with
+    | zero => exact ⟨b, by simp, by simpa using h1, by simpa using h2⟩
+    | succ j =>
+      obtain ⟨b2, hb2, h3, h4⟩ := hj j (by omega)
+      exact ⟨b2, by simpa using hb2, by simpa only [Nat.add_assoc, Nat.add_comm 1 j] using h3,
+        by simpa only [Nat.add_assoc, Nat.add_comm 1 j] using h4⟩
+
+section addSuffixFacts
+variable {t : Array Utf8.Utf8Range} {k : Nat} {uc1 uc' : Array Utf8Node}
+
+theorem addNodes_size (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode) : uc'.size = t.size := by
+  subst hnew; simp [hsz1]; omega
+
+theorem addNodes_lt (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode) (i : Nat) (hi : i < k) : uc'[i]? = uc1[i]? := by
+  subst hnew
+  rw [Array.getElem?_append_left (by simp [hsz1]; omega), Array.getElem?_modify, if_neg (by omega)]
+
+theorem addNodes_k (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode) (nd : Utf8Node) (hnd : uc1[k]? = some nd) :
+    uc'[k]? = some { nd with last := some ⟨t[k].start, t[k].end⟩ } := by
+  subst hnew
+  rw [Array.getElem?_append_left (by simp [hsz1]), Array.getElem?_modify, if_pos rfl, hnd]; rfl
+
+theorem addNodes_gt (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+    (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode) (i : Nat) (hki : k < i) (hi : i < t.size) :
+    uc'[i]? = some (Utf8Compiler.newNode t[i]) := by
+  subst hnew
+  rw [Array.getElem?_append_right (by simp [hsz1]; omega)]
+  rw [Array.size_modify, hsz1, Array.getElem?_map, Array.getElem?_extract, if_pos (by omega)]
+  rw [Array.getElem?_eq_getElem (by omega)]
+  simp only [Option.map_some]
+  congr 3
+  omega
+end addSuffixFacts
+
+section addSuffixLang
+variable {t : Array Utf8.Utf8Range} {k : Nat} {uc1 uc' : Array Utf8Node} (sts : Array Builder.State) (tgt : StateID)
+  (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+  (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode)
+include hk hsz1 hnew
+
+theorem addNodes_gt_mp (i : Nat) (w : List UInt8) (h : Utf8Compiler.NodeReads sts tgt uc' i w) :
+    k < i → Utf8Compiler.SeqFrom t i w := by
+  have hsz := addNodes_size hk hsz1 hnew
+  induction h with
+  | closed i nd tr b rest hi ht hb hr =>
+    intro hki
+    have hit : i < t.size := by
+      have := (Array.getElem?_eq_some_iff.1 hi).1; omega
+    rw [addNodes_gt hk hsz1 hnew i hki hit] at hi
+    cases hi
+    simp [Utf8Compiler.newNode] at ht
+  | lastNext i l b rest hi hl hb hr ih =>
+    intro hki
+    have hit : i < t.size := by omega
+    have e := addNodes_gt hk hsz1 hnew i hki hit
+    rw [e] at hl
+    simp [Utf8Compiler.newNode] at hl
+    subst hl
+    exact (Utf8Compiler.SeqFrom_cons t i b rest).2 ⟨hit, hb, ih (by omega)⟩
+  | lastTarget i l b hi hl hb =>
+    intro hki
+    have hit : i < t.size := by omega
+    have e := addNodes_gt hk hsz1 hnew i hki hit
+    rw [e] at hl
+    simp [Utf8Compiler.newNode] at hl
+    subst hl
+    exact (Utf8Compiler.SeqFrom_cons t i b []).2 ⟨hit, hb, (Utf8Compiler.SeqFrom_nil t (i + 1)).2 (by omega)⟩
+
+theorem addNodes_gt_mpr : ∀ (w : List UInt8) (i : Nat), k < i → i < t.size → Utf8Compiler.SeqFrom t i w →
+    Utf8Compiler.NodeReads sts tgt uc' i w := by
+  have hsz := addNodes_size hk hsz1 hnew
+  intro w
+  induction w with
+  | nil =>
+    intro i _ hit h
+    have := (Utf8Compiler.SeqFrom_nil t i).1 h; omega
+  | cons b rest ih =>
+    intro i hki hit h
+    obtain ⟨_, hb, hr⟩ := (Utf8Compiler.SeqFrom_cons t i b rest).1 h
+    have e := addNodes_gt hk hsz1 hnew i hki hit
+    have hl : uc'[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩ := by
+      rw [e]; simp [Utf8Compiler.newNode]
+    by_cases hlast : i + 1 = t.size
+    · have hn := (Utf8Compiler.SeqFrom_nil t (i + 1))
+      have hrest : rest = [] := by
+        have := hr.1; apply List.eq_nil_of_length_eq_zero; omega
+      subst hrest
+      exact .lastTarget i _ b (by omega) hl hb
+    · exact .lastNext i _ b rest (by omega) hl hb (ih (i + 1) (by omega) (by omega) hr)
+end addSuffixLang
+
+section addSuffixLang2
+variable {t : Array Utf8.Utf8Range} {k : Nat} {uc1 uc' : Array Utf8Node} 
+  (hk : k < t.size) (hsz1 : uc1.size = k + 1)
+  (hnew : uc' = uc1.modify k (fun n => { n with last := some ⟨t[k].start, t[k].end⟩ }) ++
+      (t.extract (k + 1) t.size).map Utf8Compiler.newNode)
+  (hpre : ∀ (i : Nat) (hi : i < k), uc1[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩)
+  (hlk : uc1[k]?.bind (·.last) = none)
+include hk hsz1 hnew hpre hlk
+
+/-- The nodes `i ≤ k` of the new branch have the transitions of the old ones. -/
+theorem addNodes_trans_mp (i : Nat) (hi : i ≤ k) (nd : Utf8Node) (h : uc'[i]? = some nd) :
+    ∃ nd1, uc1[i]? = some nd1 ∧ nd.trans = nd1.trans := by
+  rcases Nat.lt_or_ge i k with hlt | hge
+  · rw [addNodes_lt hk hsz1 hnew i hlt] at h; exact ⟨nd, h, rfl⟩
+  · have hik : i = k := by omega
+    subst hik
+    have h1 : uc1[i]? = some uc1[i] := Array.getElem?_eq_getElem (by omega)
+    rw [addNodes_k hk hsz1 hnew _ h1] at h
+    cases h; exact ⟨_, h1, rfl⟩
+
+theorem addNodes_trans_mpr (i : Nat) (hi : i ≤ k) (nd1 : Utf8Node) (h : uc1[i]? = some nd1) :
+    ∃ nd, uc'[i]? = some nd ∧ nd.trans = nd1.trans := by
+  rcases Nat.lt_or_ge i k with hlt | hge
+  · rw [← addNodes_lt hk hsz1 hnew i hlt] at h; exact ⟨nd1, h, rfl⟩
+  · have hik : i = k := by omega
+    subst hik
+    exact ⟨_, addNodes_k hk hsz1 hnew _ h, rfl⟩
+
+theorem addNodes_last_lt (i : Nat) (hi : i < k) :
+    uc'[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩ := by
+  rw [addNodes_lt hk hsz1 hnew i hi]; exact hpre i hi
+
+theorem addNodes_last_k : uc'[k]?.bind (·.last) = some ⟨t[k].start, t[k].end⟩ := by
+  have h1 : uc1[k]? = some uc1[k] := Array.getElem?_eq_getElem (by omega)
+  rw [addNodes_k hk hsz1 hnew _ h1]; rfl
+
+theorem addNodes_le_mp (sts : Array Builder.State) (tgt : StateID) (i : Nat) (w : List UInt8) (h : Utf8Compiler.NodeReads sts tgt uc' i w) :
+    i ≤ k → Utf8Compiler.NodeReads sts tgt uc1 i w ∨ Utf8Compiler.SeqFrom t i w := by
+  have hsz := addNodes_size hk hsz1 hnew
+  induction h with
+  | closed i nd tr b rest hi ht hb hr =>
+    intro hik
+    obtain ⟨nd1, h1, h2⟩ := addNodes_trans_mp hk hsz1 hnew hpre hlk i hik nd hi
+    exact Or.inl (.closed i nd1 tr b rest h1 (by rw [← h2]; exact ht) hb hr)
+  | lastNext i l b rest hi hl hb hr ih =>
+    intro hik
+    rcases Nat.lt_or_ge i k with hlt | hge
+    · have hl1 := addNodes_last_lt hk hsz1 hnew hpre hlk i hlt
+      rw [hl1] at hl; cases hl
+      rcases ih (by omega) with h1 | h1
+      · exact Or.inl (.lastNext i _ b rest (by omega) (hpre i hlt) hb h1)
+      · exact Or.inr ((Utf8Compiler.SeqFrom_cons t i b rest).2 ⟨by omega, hb, h1⟩)
+    · have hik' : i = k := by omega
+      subst hik'
+      have hl1 := addNodes_last_k hk hsz1 hnew hpre hlk
+      rw [hl1] at hl; cases hl
+      exact Or.inr ((Utf8Compiler.SeqFrom_cons t i b rest).2 ⟨hk, hb,
+        addNodes_gt_mp sts tgt hk hsz1 hnew (i + 1) rest hr (by omega)⟩)
+  | lastTarget i l b hi hl hb =>
+    intro hik
+    have hik' : i = k := by omega
+    subst hik'
+    have hl1 := addNodes_last_k hk hsz1 hnew hpre hlk
+    rw [hl1] at hl; cases hl
+    exact Or.inr ((Utf8Compiler.SeqFrom_cons t i b []).2 ⟨hk, hb, (Utf8Compiler.SeqFrom_nil t (i + 1)).2 (by omega)⟩)
+
+theorem addNodes_le_mpr_left (sts : Array Builder.State) (tgt : StateID) (i : Nat) (w : List UInt8) (h : Utf8Compiler.NodeReads sts tgt uc1 i w) :
+    Utf8Compiler.NodeReads sts tgt uc' i w := by
+  have hsz := addNodes_size hk hsz1 hnew
+  induction h with
+  | closed i nd tr b rest hi ht hb hr =>
+    have hik : i ≤ k := by have := (Array.getElem?_eq_some_iff.1 hi).1; omega
+    obtain ⟨nd2, h1, h2⟩ := addNodes_trans_mpr hk hsz1 hnew hpre hlk i hik nd hi
+    exact .closed i nd2 tr b rest h1 (by rw [h2]; exact ht) hb hr
+  | lastNext i l b rest hi hl hb hr ih =>
+    have hlt : i < k := by omega
+    exact .lastNext i l b rest (by omega) (by rw [addNodes_lt hk hsz1 hnew i hlt]; exact hl) hb ih
+  | lastTarget i l b hi hl hb =>
+    have hik : i = k := by omega
+    subst hik
+    rw [hlk] at hl; cases hl
+
+theorem addNodes_le_mpr_right (sts : Array Builder.State) (tgt : StateID) : ∀ (n i : Nat) (w : List UInt8), i + n = k → Utf8Compiler.SeqFrom t i w →
+    Utf8Compiler.NodeReads sts tgt uc' i w := by
+  have hsz := addNodes_size hk hsz1 hnew
+  intro n
+  induction n with
+  | zero =>
+    intro i w hik h
+    have hik' : i = k := by omega
+    subst hik'
+    cases w with
+    | nil => have := (Utf8Compiler.SeqFrom_nil t i).1 h; omega
+    | cons b rest =>
+      obtain ⟨_, hb, hr⟩ := (Utf8Compiler.SeqFrom_cons t i b rest).1 h
+      have hl1 := addNodes_last_k hk hsz1 hnew hpre hlk
+      by_cases hlast : i + 1 = t.size
+      · have hrest : rest = [] := by
+          have := hr.1; apply List.eq_nil_of_length_eq_zero; omega
+        subst hrest
+        exact .lastTarget i _ b (by omega) hl1 hb
+      · exact .lastNext i _ b rest (by omega) hl1 hb
+          (addNodes_gt_mpr sts tgt hk hsz1 hnew rest (i + 1) (by omega) (by omega) hr)
+  | succ n ih =>
+    intro i w hik h
+    cases w with
+    | nil => have := (Utf8Compiler.SeqFrom_nil t i).1 h; omega
+    | cons b rest =>
+      obtain ⟨_, hb, hr⟩ := (Utf8Compiler.SeqFrom_cons t i b rest).1 h
+      exact .lastNext i _ b rest (by omega) (addNodes_last_lt hk hsz1 hnew hpre hlk i (by omega)) hb
+        (ih (i + 1) rest (by omega) hr)
+
+theorem addNodes_lang (sts : Array Builder.State) (tgt : StateID) (w : List UInt8) :
+    Utf8Compiler.NodeReads sts tgt uc' 0 w ↔
+      Utf8Compiler.NodeReads sts tgt uc1 0 w ∨ Utf8Compiler.ReadsSeq t w := by
+  rw [Utf8Compiler.ReadsSeq_iff]
+  constructor
+  · intro h; exact addNodes_le_mp hk hsz1 hnew hpre hlk sts tgt 0 w h (by omega)
+  · rintro (h | h)
+    · exact addNodes_le_mpr_left hk hsz1 hnew hpre hlk sts tgt 0 w h
+    · exact addNodes_le_mpr_right hk hsz1 hnew hpre hlk sts tgt k 0 w (by omega) h
+end addSuffixLang2
+
+end P20_13j
+
+/-- What `Compiler.Utf8Compiler.add` needs of `t` added after `p` (the array form of `Utf8.Step`, P13.43): they
+share `k` equal leading ranges, `k` is inside both, and `t`'s range at `k` lies wholly after `p`'s; the
+first sequence (`p = #[]`) only needs a range. -/
+def Compiler.Utf8Compiler.StepR (p t : Array Utf8.Utf8Range) : Prop :=
+  (p.size = 0 ∧ 0 < t.size) ∨
+    ∃ k, k < p.size ∧ k < t.size ∧ (∀ j, j < k → p[j]! = t[j]!) ∧ p[k]!.end < t[k]!.start
+
+section P20_13j_add
+open Compiler Compiler.Utf8Compiler
+
+theorem Utf8Compiler.addSuffix_target (u : Utf8Compiler) (r : Subarray Utf8.Utf8Range) :
+    (u.addSuffix r).target = u.target := rfl
+
+theorem Utf8Compiler.addSuffix_compiled (u : Utf8Compiler) (r : Subarray Utf8.Utf8Range) :
+    (u.addSuffix r).compiled = u.compiled := rfl
+
+/-- What `add` needs of the shared prefix: the `k` of `StepR`, `prefixLen`'s two facts, and that closing node
+`k`'s last transition to any state leaves only transitions that end before `t[k]` starts. -/
+theorem Utf8Compiler.add_prep {u : Utf8Compiler} {s : Builder} (p t : Array Utf8.Utf8Range)
+    (hinv : Utf8Compiler.Inv s.states u) (hopen : Utf8Compiler.OpenOn u p)
+    (hstep : Utf8Compiler.StepR p t) :
+    ∃ k, ∃ hk : k < t.size, k < u.uncompiled.size ∧
+      (∀ (i : Nat) (hi : i < k), u.uncompiled[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩) ∧
+      (∀ l, u.uncompiled[k]?.bind (·.last) = some l → l.start ≠ t[k].start) ∧
+      (∀ nd, u.uncompiled[k]? = some nd → ∀ (id : StateID) (x : Transition),
+        x ∈ (nd.setLastTransition id).trans.toList → x.end < t[k].start) := by
+  obtain ⟨hsz, hlast, hfirst⟩ := hopen
+  rcases hstep with ⟨hp0, ht0⟩ | ⟨k, hkp, hkt, heq, hlt⟩
+  · refine ⟨0, ht0, by rw [hsz, hp0]; simp, fun i hi => by omega, ?_, ?_⟩
+    · intro l hl; rw [(hfirst hp0).1] at hl; cases hl
+    · intro nd hnd id x hx
+      have hn := (hfirst hp0).2 nd hnd
+      have hl : nd.last = none := by
+        have := (hfirst hp0).1; rw [hnd] at this; simpa using this
+      rw [Utf8Node.setLast_none nd id hl, hn] at hx
+      simp at hx
+  · have hku : k < u.uncompiled.size := by rw [hsz]; exact Nat.lt_of_lt_of_le hkp (Nat.le_max_left _ _)
+    have hlk := hlast k hkp
+    have hnd : u.uncompiled[k]? = some u.uncompiled[k] := Array.getElem?_eq_getElem hku
+    rw [hnd] at hlk
+    simp only [Option.bind_some] at hlk
+    obtain ⟨hn1, hn2, hn3⟩ := hinv.nodes_ok k _ hnd
+    obtain ⟨hl1, hl2⟩ := hn3 _ hlk
+    have ep : p[k]! = p[k] := getElem!_pos p k hkp
+    have et : t[k]! = t[k] := getElem!_pos t k hkt
+    rw [ep, et] at hlt
+    have hl1' : p[k].start ≤ p[k].end := hl1
+    refine ⟨k, hkt, hku, fun i hi => ?_, ?_, ?_⟩
+    · have := hlast i (by omega)
+      have e : p[i]! = t[i]! := heq i hi
+      rw [getElem!_pos p i (by omega), getElem!_pos t i (by omega)] at e
+      rw [this, e]
+    · intro l hl
+      rw [hnd] at hl
+      simp only [Option.bind_some] at hl
+      rw [hlk] at hl; cases hl
+      intro hs
+      have h1 := UInt8.le_iff_toNat_le.1 hl1'
+      have h2 := UInt8.lt_iff_toNat_lt.1 hlt
+      have h3 := congrArg UInt8.toNat hs
+      simp only at h3
+      omega
+    · intro nd hnd' id x hx
+      rw [hnd] at hnd'
+      cases hnd'
+      rw [Utf8Node.mem_setLast_trans] at hx
+      have h1 := UInt8.le_iff_toNat_le.1 hl1'
+      have h2 := UInt8.lt_iff_toNat_lt.1 hlt
+      rcases hx with hx | ⟨l, hl, rfl⟩
+      · have := hl2 x hx
+        have h3 : x.end.toNat < p[k].start.toNat := UInt8.lt_iff_toNat_lt.1 this
+        exact UInt8.lt_iff_toNat_lt.2 (by omega)
+      · rw [hlk] at hl; cases hl
+        exact hlt
+
+/-- `Compiler.Utf8Compiler.add`: the sequence `t`, which sorts after the last one `p`, joins the accepted strings
+and becomes the open branch. -/
+theorem Compiler.Utf8Compiler.add_spec {u u' : Compiler.Utf8Compiler} {s s' : Builder} (p t : Array Utf8.Utf8Range)
+    (hinv : Compiler.Utf8Compiler.Inv s.states u) (hopen : Compiler.Utf8Compiler.OpenOn u p)
+    (hstep : Compiler.Utf8Compiler.StepR p t) (ht : ∀ (i : Nat) (hi : i < t.size), t[i].start ≤ t[i].end)
+    (h : u.add t s = .ok (u', s')) :
+    Compiler.Utf8Compiler.Inv s'.states u' ∧ u'.target = u.target ∧ Compiler.Utf8Compiler.OpenOn u' t ∧
+      (∀ w, Compiler.Utf8Compiler.Lang s'.states u' w ↔ Compiler.Utf8Compiler.Lang s.states u w ∨ Compiler.Utf8Compiler.ReadsSeq t w) ∧
+      (∀ i, i < s.states.size → s'.states[i]? = s.states[i]?) ∧ s.states.size ≤ s'.states.size ∧
+      s'.reverse = s.reverse ∧ s'.lookMatcher = s.lookMatcher := by
+  obtain ⟨k, hkt, hku, hpre, hdiff, hnode⟩ := Utf8Compiler.add_prep p t hinv hopen hstep
+  have hpl : ((t.zip u.uncompiled).takeWhile fun (range, node) =>
+      node.last.any fun t => t.start == range.start && t.end == range.end).size = k :=
+    Utf8Compiler.prefixLen_eq t u.uncompiled k hkt hku
+      (fun j hj => by rw [hpre j hj, getElem!_pos t j (by omega)]) (by rw [getElem!_pos t k hkt]; exact hdiff)
+  unfold Compiler.Utf8Compiler.add at h
+  rw [hpl] at h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨u1, s1, h1, h2⟩ := h
+  rw [Compiler.pure_ok] at h2
+  obtain ⟨hu', hs'⟩ := h2
+  subst hu'; subst hs'
+  obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10⟩ := Compiler.Utf8Compiler.compileFrom_spec p k hinv hopen hku h1
+  obtain ⟨nd, id, hnd, hid, hnd1⟩ := Utf8Compiler.compileFrom_node hinv hku h1
+  have hnew := Utf8Compiler.addSuffix_uncompiled u1 t k hkt
+  rw [show u1.uncompiled.size - 1 = k by omega] at hnew
+  have hpre1 : ∀ (i : Nat) (hi : i < k), u1.uncompiled[i]?.bind (·.last) = some ⟨t[i].start, t[i].end⟩ :=
+    fun i hi => by rw [c4 i hi]; exact hpre i hi
+  have hsz := addNodes_size hkt c3 hnew
+  have hlk := c5
+  have e1 : (u1.addSuffix t[k:]).target = u1.target := rfl
+  have e2 : (u1.addSuffix t[k:]).compiled = u1.compiled := rfl
+  have hlang := addNodes_lang hkt c3 hnew hpre1 hlk s'.states u1.target
+  have hk1 : ∀ x ∈ (nd.setLastTransition id).trans.toList, x.end < t[k].start :=
+    fun x hx => hnode nd hnd id x hx
+  have hinv' : Utf8Compiler.Inv s'.states (u1.addSuffix t[k:]) :=
+    { target_lt := by rw [e1]; exact c1.target_lt
+      target_empty := by rw [e1]; exact c1.target_empty
+      nonempty := by rw [hsz]; omega
+      above_sparse := fun id hid1 hid2 => by rw [e1] at hid1; exact c1.above_sparse id hid1 hid2
+      cache := fun i key id hc => by rw [e1]; exact c1.cache i key id (by rw [e2] at hc; exact hc)
+      sparse_ok := fun id ts hs hlt => by
+        rw [e1] at hlt
+        have := c1.sparse_ok id ts hs hlt
+        simpa only [e1] using this
+      nodes_ok := fun i nd' hn' => by
+        rcases Nat.lt_trichotomy i k with hi | hi | hi
+        · rw [addNodes_lt hkt c3 hnew i hi] at hn'
+          have := c1.nodes_ok i nd' hn'
+          simpa only [e1] using this
+        · subst hi
+          rw [addNodes_k hkt c3 hnew _ hnd1] at hn'
+          cases hn'
+          obtain ⟨a1, a2, a3⟩ := c1.nodes_ok i _ hnd1
+          refine ⟨a1, by simpa only [e1] using a2, fun l hl => ?_⟩
+          cases hl
+          exact ⟨ht i hkt, hk1⟩
+        · have hit : i < t.size := by
+            have := (Array.getElem?_eq_some_iff.1 hn').1; omega
+          rw [addNodes_gt hkt c3 hnew i hi hit] at hn'
+          cases hn'
+          refine ⟨by simp [Utf8Compiler.newNode, Builder.SortedTrans], by simp [Utf8Compiler.newNode],
+            fun l hl => ?_⟩
+          simp [Utf8Compiler.newNode] at hl
+          subst hl
+          exact ⟨ht i hit, by simp [Utf8Compiler.newNode]⟩ }
+  refine ⟨hinv', e1.trans c2, ?_, fun w => ?_, c7, c8, c9, c10⟩
+  · refine ⟨by rw [hsz]; exact (Nat.max_eq_left (by omega)).symm, fun i hi => ?_, fun h0 => by omega⟩
+    rcases Nat.lt_trichotomy i k with hi' | hi' | hi'
+    · exact addNodes_last_lt hkt c3 hnew hpre1 hlk i hi'
+    · subst hi'; exact addNodes_last_k hkt c3 hnew hpre1 hlk
+    · rw [addNodes_gt hkt c3 hnew i hi' hi]; simp [Utf8Compiler.newNode]
+  · exact Iff.trans (hlang w) (or_congr_left (c6 w))
+
+end P20_13j_add
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.Utf8Compiler.add_spec' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.Utf8Compiler.add_spec
+
 end Leangrep.RegexAutomata.Nfa.Thompson
