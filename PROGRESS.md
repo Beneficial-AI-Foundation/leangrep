@@ -19241,3 +19241,21 @@ Next: P20.13e.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13f.
+
+## Session 292: 2026-11-28: P20.13f: A1: `cAtLeast` with `n = 0`
+
+- **Started from** `7f66c1ed2ddbf498dcd1e88ffcc34eaf7d5efe82` (session 291), branch `semaraugusto/phase20`.
+- **Done.**
+  - `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`: `Compiler.cAtLeast_zero_hir`, as printed, with an axiom guard (`[propext, Classical.choice, Quot.sound]`). The earlier lemmas of both modules are untouched (`git diff` has no removed line). `verify-printed.py PLAN.md P20.13f` on `Builder.lean` followed by `Compiler.lean`: 1 block ok, 0 bad.
+  - Helper lemmas. `Builder.lean` (end of the module, namespace `Builder`): `loop_star` (the loop of `expr*`, abstractly: a union state `L` with alternates the body's start `a` and the exit `t`, a body region that moves to `L`; the paths from `L` to `t` are the `MatchesRep` repetitions, from `a` an `expr` and then repetitions; cites lean-regex's `Loop.introAux` and `Path.eq_or_path_next`), `Frag.loopFront` (the plain loop form: union in front of the body, `⟨un, un⟩`; language `∃ k, MatchesRep k`), `Frag.optPlus` (the `(expr+)?` form: body, loop union `P`, union `Q`, `empty` `Z`; `⟨Q, Z⟩`; language `e = s ∨ expr+`). `Compiler.lean` (`Compiler` namespace): `atLeastLoop_core` and `atLeastPlus_core` (the pushes and patches of each form, for any union-pushing `mk`, so the greedy and lazy forms share one proof).
+  - Proof route. Neither form needs `expr.WF` or `minimumLen`. `loop_star`: soundness by structural induction on `PathTo` (no length measure) with the claim "from `L`: repetitions; from a body state: a body path to `L`, then repetitions"; completeness by induction on the repetition count with `PathTo.append` at the loop state. The two `Frag` lemmas set up the arrays (the body's `Frag.sem` is used at the target `L`, the loop state; `Frag.optPlus` cuts the paths of `Q` at the first arrival at `Z` with `PathTo.split` over the body and `P`, then applies `loop_star` with `t := Z`). The cores run the monadic code with `bind_ok`, `patch_meta`, `addSpec_ok`, and state the array of the last builder pointwise (`gp`, `gpush`, `pat_eq` in `atLeastPlus_core`). `cAtLeast_zero_hir` splits on `minimumLen` and passes `if greedy then addUnion else addUnionReverse` as `mk` (one `hmk` for both).
+  - For P20.13g: `loop_star` also gives the `+` loops (`⟨compiled.start, union⟩` language `expr+`: part 2 of its conclusion with the union after the body); `Frag.loopFront`/`Frag.optPlus` are for `n = 0` only.
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 62 passed, 0 failed, 0 skipped` (the check `cAtLeast_zero_hir` among them).
+- **Port definitions changed:** none. No `PRIMARY_SPEC` line added (`/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`). `PORT_MAP.md`: a P20.13f clause on the `nfa/thompson/compiler.rs` row and one on the `nfa/thompson/builder.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 471 jobs both; `lake test` 76 summary lines, 732,935 passed, 0 failed, 25,968 skipped, exit 0 both (`regex-spec: 62 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `be8a176a1344329088b9df012aea2aeb21e3e19c937544b4727913edb264e6d1` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test` `9efa2e4ad645a44041d22533df7dcceb920e867135c379c7ef5b0bd5a63ac1e1` (unchanged).
+- **Evidence:** `.lake/p20/P20.13f/` (`four.sh`, `P1.lean` to `P6.lean` the scratch version of the added blocks, `printed.txt`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13g.
