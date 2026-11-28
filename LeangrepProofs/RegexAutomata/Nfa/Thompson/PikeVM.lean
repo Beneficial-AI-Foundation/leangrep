@@ -254,7 +254,7 @@ theorem NFA.EpsReach.snoc {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {S : Stat
 the old members `V0` followed by states reached from `sid` by epsilon steps that avoid `V0`; the
 states waiting on the stack are `P`; every epsilon step from a new member lands in `nextSet` or on
 the stack; and everything `sid` reaches (avoiding `V0`) is in `nextSet` or reached from the stack.
-Structure after lean-regex's `UpperInv` and `LowerInvStep` (`VM/EpsilonClosure/Lemmas.lean`). -/
+After lean-regex's `UpperInv` and `LowerInvStep` (`correctness/RegexCorrectness/VM/EpsilonClosure/Lemmas.lean`). -/
 structure ClosureInv (nfa : NFA) (hay : ByteArray) (hs pos cap : Nat) (V0 : List StateID)
     (sid : StateID) (ns : SparseSet) (P : List StateID) : Prop where
   wf : ns.Wf cap
@@ -676,7 +676,7 @@ theorem PikeVM.epsilonClosure.go_spec (self : PikeVM) (input : Input) (pos off n
 /-- The epsilon closure's lemma (PLAN.md P20.15). From a `next` that is a valid sparse set and an empty
 stack, `epsilonClosure` appends to `next` exactly the states reached from `sid` by epsilon steps that
 avoid the old members: a state already in `next` stops the path. The slot tables only change in size-preserving ways.
-After lean-regex's `UpperInv` and `LowerBound` (`VM/EpsilonClosure/Lemmas.lean`). -/
+After lean-regex's `UpperInv` and `LowerBound` (`correctness/RegexCorrectness/VM/EpsilonClosure/Lemmas.lean`). -/
 theorem PikeVM.epsilonClosure_spec (self : PikeVM) (input : Input) (pos off n sps : Nat)
     (st : PikeVM.SearchState) (sid : StateID) (hwf : self.nfa.WF)
     (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hset : st.nextSet.Wf self.nfa.states.size)
@@ -841,6 +841,179 @@ structure PikeVM.LoopInv (self : PikeVM) (input : Input) (anch : Bool) (pos boun
  Quot.sound] -/
 #guard_msgs in
 #print axioms PikeVM.epsilonClosure_closed
+
+/-- A step moves the position by 0 (an epsilon step) or 1 (a byte step). -/
+theorem NFA.Step.pos {nfa : NFA} {hay : ByteArray} {hs : Nat} {x y : StateID × Nat}
+    (h : NFA.Step nfa hay hs x y) : y.2 = x.2 ∨ y.2 = x.2 + 1 := by
+  cases h <;> simp
+
+/-- After lean-regex's `NFA.Step.le` and `NFA.Path.le` (`correctness/RegexCorrectness/NFA/Semantics/Path.lean`): the position never goes back. -/
+theorem NFA.Path.pos_le' {nfa : NFA} {hay : ByteArray} {hs : Nat} {x y : StateID × Nat}
+    (h : NFA.Path nfa hay hs x y) : x.2 ≤ y.2 := by
+  induction h with
+  | refl => exact Nat.le_refl _
+  | step x m z h1 _ ih =>
+    rcases NFA.Step.pos h1 with h | h <;> omega
+
+/-- After lean-regex's `NFA.Path.le` (`correctness/RegexCorrectness/NFA/Semantics/Path.lean`). -/
+theorem NFA.Path.pos_le {nfa : NFA} {hay : ByteArray} {hs : Nat} {a b : StateID} {i j : Nat}
+    (h : NFA.Path nfa hay hs (a, i) (b, j)) : i ≤ j := by
+  exact NFA.Path.pos_le' h
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.NFA.Path.pos_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NFA.Path.pos_le
+
+/-- After lean-regex's `NFA.Path.trans` (`correctness/RegexCorrectness/NFA/Semantics/Path.lean`). -/
+theorem NFA.Path.trans {nfa : NFA} {hay : ByteArray} {hs : Nat} {x y z : StateID × Nat}
+    (h1 : NFA.Path nfa hay hs x y) (h2 : NFA.Path nfa hay hs y z) : NFA.Path nfa hay hs x z := by
+  induction h1 with
+  | refl => exact h2
+  | step x m z h1 _ ih => exact .step x m _ h1 (ih h2)
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.NFA.Path.trans' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NFA.Path.trans
+
+theorem NFA.EpsReach.toPath {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {S : StateID → Prop} {a b : StateID}
+    (h : nfa.EpsReach hay hs pos S a b) : NFA.Path nfa hay hs (a, pos) (b, pos) := by
+  induction h with
+  | refl a _ => exact .refl _
+  | step a b c _ h _ ih => exact .step (a, pos) (b, pos) _ h ih
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.NFA.EpsReach.toPath' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NFA.EpsReach.toPath
+
+theorem NFA.Path.eps {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {a b : StateID}
+    (h : NFA.Path nfa hay hs (a, pos) (b, pos)) : nfa.EpsReach hay hs pos (fun _ => False) a b := by
+  have key : ∀ x y : StateID × Nat, NFA.Path nfa hay hs x y → y.2 = x.2 →
+      nfa.EpsReach hay hs x.2 (fun _ => False) x.1 y.1 := by
+    intro x y h
+    induction h with
+    | refl x => intro _; exact .refl _ (fun h => h)
+    | step x m z h1 h2 ih =>
+      intro hz
+      have h3 := NFA.Path.pos_le' h2
+      have h4 := NFA.Step.pos h1
+      have hm : m.2 = x.2 := by omega
+      have := ih (by omega)
+      rw [hm] at this
+      exact .step x.1 m.1 z.1 (fun h => h) (by
+        unfold NFA.EpsStep
+        have e : m = (m.1, x.2) := by rw [← hm]
+        rw [← e]; exact h1) this
+  exact key _ _ h rfl
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.NFA.Path.eps' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NFA.Path.eps
+
+theorem NFA.Path.last_byte {nfa : NFA} {hay : ByteArray} {hs i : Nat} {a r : StateID}
+    (h : NFA.Path nfa hay hs (a, i) (r, i + 1)) :
+    ∃ q t, NFA.Path nfa hay hs (a, i) (q, i) ∧ NFA.Step nfa hay hs (q, i) (t, i + 1) ∧
+      nfa.EpsReach hay hs (i + 1) (fun _ => False) t r := by
+  have key : ∀ x y : StateID × Nat, NFA.Path nfa hay hs x y → y.2 = x.2 + 1 →
+      ∃ q t, NFA.Path nfa hay hs x (q, x.2) ∧ NFA.Step nfa hay hs (q, x.2) (t, x.2 + 1) ∧
+        NFA.Path nfa hay hs (t, x.2 + 1) y := by
+    intro x y h
+    induction h with
+    | refl x => intro h; omega
+    | step x m z h1 h2 ih =>
+      intro hz
+      have h3 := NFA.Path.pos_le' h2
+      rcases NFA.Step.pos h1 with h4 | h4
+      · obtain ⟨q, t, p1, p2, p3⟩ := ih (by omega)
+        refine ⟨q, t, ?_, ?_, ?_⟩
+        · rw [← h4] at *; exact .step x m _ h1 p1
+        · rw [← h4]; exact p2
+        · rw [← h4]; exact p3
+      · refine ⟨x.1, m.1, .refl _, ?_, ?_⟩
+        · have e : m = (m.1, x.2 + 1) := by rw [← h4]
+          rw [e] at h1; exact h1
+        · have e : m = (m.1, x.2 + 1) := by rw [← h4]
+          rw [← e]; exact h2
+  obtain ⟨q, t, p1, p2, p3⟩ := key (a, i) (r, i + 1) h rfl
+  exact ⟨q, t, p1, p2, NFA.Path.eps p3⟩
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.NFA.Path.last_byte' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NFA.Path.last_byte
+
+theorem NFA.Path.split_at {nfa : NFA} {hay : ByteArray} {hs : Nat} {a b : StateID} {i j k : Nat}
+    (h : NFA.Path nfa hay hs (a, i) (b, j)) (hik : i ≤ k) (hkj : k ≤ j) :
+    ∃ q, NFA.Path nfa hay hs (a, i) (q, k) ∧ NFA.Path nfa hay hs (q, k) (b, j) := by
+  have key : ∀ x y : StateID × Nat, NFA.Path nfa hay hs x y → x.2 ≤ k → k ≤ y.2 →
+      ∃ q, NFA.Path nfa hay hs x (q, k) ∧ NFA.Path nfa hay hs (q, k) y := by
+    intro x y h
+    induction h with
+    | refl x =>
+      intro h1 h2
+      have : k = x.2 := by omega
+      subst this
+      exact ⟨x.1, .refl _, .refl _⟩
+    | step x m z h1 h2 ih =>
+      intro hxk hkz
+      by_cases hk : k = x.2
+      · subst hk
+        exact ⟨x.1, .refl _, .step x m z h1 h2⟩
+      · have h4 := NFA.Step.pos h1
+        obtain ⟨q, p1, p2⟩ := ih (by omega) hkz
+        exact ⟨q, .step x m _ h1 p1, p2⟩
+  exact key _ _ h hik hkj
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.NFA.Path.split_at' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NFA.Path.split_at
+
+theorem _root_.Leangrep.RegexAutomata.Util.SparseSet.clear_wf {s : Util.SparseSet} {cap : Nat} (h : s.Wf cap) :
+    s.clear.Wf cap ∧ s.clear.members = [] := by
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  refine ⟨⟨h1, h2, by simp [SparseSet.clear], ?_⟩, ?_⟩
+  · intro i hi; simp [SparseSet.clear] at hi
+  · simp [Util.SparseSet.members, SparseSet.clear]
+
+/-- info: 'Leangrep.RegexAutomata.Util.SparseSet.clear_wf' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Leangrep.RegexAutomata.Util.SparseSet.clear_wf
+
+theorem _root_.Leangrep.RegexAutomata.Util.SparseSet.resize_wf (s : Util.SparseSet) (cap : Nat)
+    (h : cap ≤ StateID.LIMIT) : (s.resize cap).Wf cap ∧ (s.resize cap).members = [] := by
+  unfold SparseSet.resize
+  simp only [h, ↓reduceIte]
+  refine ⟨⟨by simp, by simp, Nat.zero_le _, ?_⟩, ?_⟩
+  · intro i hi; simp at hi
+  · simp [Util.SparseSet.members]
+
+/-- info: 'Leangrep.RegexAutomata.Util.SparseSet.resize_wf' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Leangrep.RegexAutomata.Util.SparseSet.resize_wf
+
+theorem PikeVM.createCache_wf (vm : PikeVM) (hsz : vm.nfa.states.size ≤ StateID.LIMIT) :
+    PikeVM.Cache.Wf vm.nfa vm.createCache := by
+  unfold PikeVM.createCache PikeVM.Cache.new PikeVM.ActiveStates.new PikeVM.ActiveStates.reset
+  exact ⟨(Util.SparseSet.resize_wf (SparseSet.new 0) _ hsz).1, (Util.SparseSet.resize_wf (SparseSet.new 0) _ hsz).1⟩
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.createCache_wf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.createCache_wf
+
+theorem PikeVM.Cache.setupSearch_wf (nfa : NFA) (c : PikeVM.Cache) (n : Nat) (h : PikeVM.Cache.Wf nfa c) :
+    PikeVM.Cache.Wf nfa (c.setupSearch n) ∧ (c.setupSearch n).curr.set.members = [] ∧
+      (c.setupSearch n).next.set.members = [] ∧ (c.setupSearch n).stack = #[] := by
+  obtain ⟨h1, h2⟩ := h
+  have c1 := Util.SparseSet.clear_wf h1
+  have c2 := Util.SparseSet.clear_wf h2
+  refine ⟨⟨c1.1, c2.1⟩, c1.2, c2.2, ?_⟩
+  show c.stack.shrink 0 = #[]
+  apply Array.eq_empty_of_size_eq_zero
+  simp
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.Cache.setupSearch_wf' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.Cache.setupSearch_wf
 
 end Nfa.Thompson
 end Leangrep.RegexAutomata

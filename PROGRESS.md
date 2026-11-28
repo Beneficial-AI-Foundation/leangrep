@@ -19459,3 +19459,17 @@ Next: P20.15 parts 2 to 4 (the invariants, the closure's lemma, the tasks P20.15
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.15a, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-51 and for P20.15a to P20.15g).
+
+## Session 301: 2026-11-28: P20.15a: A2: the path lemmas, the sparse sets, and the cache
+
+- **Started from** `44c70c61accf8734cef09f7bc2379f69f12f0f2d`, branch `semaraugusto/phase20`. Evidence: `.lake/p20/P20.15a/` (`runfirst.txt`, `four-*.txt`, `four-*.exit`, `four-sha.txt`, `four-counts.txt`; scratch `helpers.lean`, `proofs.lean`, `block.lean`). P20.15a is now `[x]`.
+- **Proved, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`** (after P20.15's lemmas, statements pasted from PLAN.md; `verify-printed.py` ok, no `sorry`): `NFA.Path.pos_le`, `NFA.Path.trans`, `NFA.EpsReach.toPath`, `NFA.Path.eps`, `NFA.Path.last_byte`, `NFA.Path.split_at`, `SparseSet.clear_wf`, `SparseSet.resize_wf`, `PikeVM.createCache_wf`, `PikeVM.Cache.setupSearch_wf`; each has an axiom guard (the sparse-set two: `propext` only; the rest `propext`, `Classical.choice`, `Quot.sound`). No `PRIMARY_SPEC` line (the count stays 9).
+- **Helper lemmas:** `NFA.Step.pos` (a step moves the position by 0 or 1), `NFA.Path.pos_le'` (the pair form of `pos_le`). Each path lemma is proved from a pair-indexed statement (`∀ x y, Path x y → …`, induction on the path), then specialised. lean-regex: `pos_le`, `pos_le'` and `trans` cite `NFA.Path.le`/`NFA.Path.trans` of `correctness/RegexCorrectness/NFA/Semantics/Path.lean` in their doc comments.
+- **Citation fixes (doc comments only):** `ClosureInv` and `PikeVM.epsilonClosure_spec` now name the full path `correctness/RegexCorrectness/VM/EpsilonClosure/Lemmas.lean`, and `ClosureInv` says `After lean-regex's` (was `Structure after`).
+- **Port definitions changed:** none. `PORT_MAP.md`: the P20.15 note on the `pikevm.rs` row names what P20.15a proves.
+- **Counts before and after:** `lake build` 472 jobs; `lake test` 76 summary lines, 732,959 passed, 0 failed, 25,968 skipped, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged.
+- **Run first:** `regex-spec: 86 passed, 0 failed, 0 skipped` (`runfirst.txt`).
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.15b, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-51 and for P20.15b to P20.15g).

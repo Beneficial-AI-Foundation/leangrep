@@ -23725,7 +23725,7 @@ index 3f1d6d2..274a274 100644
    matcherTests
 ```
 
-### P20.15a `[ ]` A2: the path lemmas, the sparse sets, and the cache
+### P20.15a `[x]` A2: the path lemmas, the sparse sets, and the cache
 
 - Split from P20.15 (its item 4) in session 300. Depends on: P20.15 (the module `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`: `SparseSet.members`, `Wf`, `NFA.EpsReach`, `PikeVM.Cache.Wf`).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`, in this order after P20.15's lemmas (every block is pasted as printed, after removing the list indentation; the module's own `open` lines (the table's, and `Leangrep.RegexAutomata.Util (SparseSet)` and `Leangrep.RegexAutomata.Util.SparseSet (members)`, which the module has since P20.15)):
