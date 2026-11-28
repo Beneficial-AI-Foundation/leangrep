@@ -19277,3 +19277,20 @@ Next: P20.13g.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13h.
+
+## Session 294: 2026-11-28: P20.13h: A1: the UTF-8 compiler: its invariant, `new` and `compile`
+
+- **Started from** `866988ffcdac476e38b5e2689697dd5d319ff77c` (session 293), branch `semaraugusto/phase20`.
+- **Done.**
+  - `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`: the definitions `Compiler.Utf8Compiler.Reads`, `NodeReads`, `Lang`, `ReadsSeq`, `OpenOn`, `Inv` and the theorems `Compiler.Utf8Compiler.new_spec` and `Compiler.Utf8Compiler.compile_ok`, as printed, each theorem with an axiom guard (`[propext, Classical.choice, Quot.sound]`). Nothing earlier in `Builder.lean` or `Compiler.lean` changed (`git diff` has no removed line there). `verify-printed.py PLAN.md P20.13h` on `Builder.lean` followed by `Compiler.lean`: 1 block, 8 pieces ok, 0 bad. `Inv` needed no new conjunct.
+  - Helper lemmas (`Compiler.lean`, above `new_spec` and `compile_ok`): `StateID.eq_of_beq`, `StateID.beq_self`, `Transition.eq_of_beq`, `Transition.beq_self`, `Array.eq_of_beq_transition` (the derived `==` of `StateID`/`Transition`, and of arrays of them, is equality; a local `LawfulBEq Transition` is built inside the last one), `Utf8BoundedMap.get_some` (a hit of `get` is its slot's entry, with an equal key).
+  - Proof route. `new_spec`: `bind_ok`, `addEmpty_eq`, `addSpec_ok`; `Inv` field by field (the new compiler has one node `{}`, an empty cache, and `target` the pushed `empty` state; `Lang` is empty because the one node has no last transition and no closed one). `compile_ok`: a hit returns the cached id (`cache` gives `target < id` and the state; `get_some` and `Array.eq_of_beq_transition` turn the key `==` into `=`); a miss pushes `sparse node` (`addSpec_ok`), and each `Inv` field is carried to the longer array (`sparse_ok` of the new state from `hnode`, `hnext`; `cache` after `Utf8BoundedMap.set`: `Array.set!_eq_setIfInBounds`, `getElem?_setIfInBounds`).
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 62 passed, 0 failed, 0 skipped` (the checks `Utf8Compiler.new_spec` and `Utf8Compiler.compile_ok` among them).
+- **Port definitions changed:** none. No `PRIMARY_SPEC` line added (`/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`). `PORT_MAP.md`: a P20.13h clause on the `nfa/thompson/compiler.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 471 jobs both; `lake test` 76 summary lines, 732,935 passed, 0 failed, 25,968 skipped, exit 0 both (`regex-spec: 62 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `be8a176a1344329088b9df012aea2aeb21e3e19c937544b4727913edb264e6d1` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test` `9efa2e4ad645a44041d22533df7dcceb920e867135c379c7ef5b0bd5a63ac1e1` (unchanged).
+- **Evidence:** `.lake/p20/P20.13h/` (`four.sh`, `block.lean` the printed block, `Scratch3.lean` the scratch version, `body.lean`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13i.

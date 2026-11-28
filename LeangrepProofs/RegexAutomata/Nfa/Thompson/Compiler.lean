@@ -2651,4 +2651,260 @@ theorem Compiler.unanchoredPrefix_compiled (comp : Compiler) (lm : LookMatcher) 
 #guard_msgs in
 #print axioms Compiler.unanchoredPrefix_compiled
 
+/-- The byte strings the sparse states of `sts` read on a path from `id` to the state `tgt`, one byte
+per transition. -/
+inductive Compiler.Utf8Compiler.Reads (sts : Array Builder.State) (tgt : StateID) : StateID → List UInt8 → Prop
+  | target : Compiler.Utf8Compiler.Reads sts tgt tgt []
+  | step (id : StateID) (ts : Array Transition) (t : Transition) (b : UInt8) (rest : List UInt8)
+      (h : sts[id.asUsize]? = some (Builder.State.sparse ts)) (ht : t ∈ ts.toList)
+      (hb : t.start ≤ b ∧ b ≤ t.end) (hr : Compiler.Utf8Compiler.Reads sts tgt t.next rest) :
+      Compiler.Utf8Compiler.Reads sts tgt id (b :: rest)
+
+/-- The byte strings read from node `i` of the open branch `uc`: through a closed transition to a
+compiled state; or through the node's last transition, to the next node (to `tgt` from the deepest). -/
+inductive Compiler.Utf8Compiler.NodeReads (sts : Array Builder.State) (tgt : StateID) (uc : Array Compiler.Utf8Node) :
+    Nat → List UInt8 → Prop
+  | closed (i : Nat) (nd : Compiler.Utf8Node) (t : Transition) (b : UInt8) (rest : List UInt8)
+      (hi : uc[i]? = some nd) (ht : t ∈ nd.trans.toList) (hb : t.start ≤ b ∧ b ≤ t.end)
+      (hr : Compiler.Utf8Compiler.Reads sts tgt t.next rest) : Compiler.Utf8Compiler.NodeReads sts tgt uc i (b :: rest)
+  | lastNext (i : Nat) (l : Compiler.Utf8LastTransition) (b : UInt8) (rest : List UInt8)
+      (hi : i + 1 < uc.size) (hl : uc[i]?.bind (·.last) = some l) (hb : l.start ≤ b ∧ b ≤ l.end)
+      (hr : Compiler.Utf8Compiler.NodeReads sts tgt uc (i + 1) rest) : Compiler.Utf8Compiler.NodeReads sts tgt uc i (b :: rest)
+  | lastTarget (i : Nat) (l : Compiler.Utf8LastTransition) (b : UInt8) (hi : i + 1 = uc.size)
+      (hl : uc[i]?.bind (·.last) = some l) (hb : l.start ≤ b ∧ b ≤ l.end) :
+      Compiler.Utf8Compiler.NodeReads sts tgt uc i [b]
+
+/-- The byte strings the compiler accepts so far: those read from its root. -/
+def Compiler.Utf8Compiler.Lang (sts : Array Builder.State) (u : Compiler.Utf8Compiler) (w : List UInt8) : Prop :=
+  Compiler.Utf8Compiler.NodeReads sts u.target u.uncompiled 0 w
+
+/-- `w` is read by the ranges one byte each. -/
+def Compiler.Utf8Compiler.ReadsSeq (t : Array Utf8.Utf8Range) (w : List UInt8) : Prop :=
+  w.length = t.size ∧ ∀ (i : Nat) (hi : i < t.size), ∃ b, w[i]? = some b ∧ t[i].start ≤ b ∧ b ≤ t[i].end
+
+/-- The open branch is exactly the sequence `p`: one node per range, whose last transition is that
+range. `p = #[]` is the fresh compiler (the root alone, with nothing open). -/
+def Compiler.Utf8Compiler.OpenOn (u : Compiler.Utf8Compiler) (p : Array Utf8.Utf8Range) : Prop :=
+  u.uncompiled.size = Nat.max p.size 1 ∧
+    (∀ (i : Nat) (hi : i < p.size), u.uncompiled[i]?.bind (·.last) = some ⟨p[i].start, p[i].end⟩) ∧
+    (p.size = 0 → u.uncompiled[0]?.bind (·.last) = none)
+
+/-- What every step keeps. `target` is the state the sequences end at, the first one pushed (`lo`);
+every state after it is a compiled sparse state, sorted, with its transitions going to `target` or to an
+earlier compiled state; the cache holds only such states; each node's closed transitions are sorted,
+go to `target` or a compiled state, and end before its last transition starts. -/
+structure Compiler.Utf8Compiler.Inv (sts : Array Builder.State) (u : Compiler.Utf8Compiler) : Prop where
+  target_lt : u.target.asUsize < sts.size
+  target_empty : ∃ n, sts[u.target.asUsize]? = some (Builder.State.empty n)
+  nonempty : 0 < u.uncompiled.size
+  above_sparse : ∀ id : Nat, u.target.asUsize < id → id < sts.size →
+    ∃ ts, sts[id]? = some (Builder.State.sparse ts)
+  cache : ∀ (i : Nat) (key : Array Transition) (id : StateID), u.compiled.map[i]? = some (some (key, id)) →
+    u.target.asUsize < id.asUsize ∧ sts[id.asUsize]? = some (Builder.State.sparse key)
+  sparse_ok : ∀ (id : Nat) (ts : Array Transition), sts[id]? = some (Builder.State.sparse ts) →
+    u.target.asUsize < id → Builder.SortedTrans ts ∧
+      ∀ t ∈ ts.toList, t.next = u.target ∨ (u.target.asUsize < t.next.asUsize ∧ t.next.asUsize < id)
+  nodes_ok : ∀ (i : Nat) (nd : Compiler.Utf8Node), u.uncompiled[i]? = some nd → Builder.SortedTrans nd.trans ∧
+    (∀ t ∈ nd.trans.toList,
+      t.next = u.target ∨ (u.target.asUsize < t.next.asUsize ∧ t.next.asUsize < sts.size)) ∧
+    ∀ l, nd.last = some l → l.start ≤ l.end ∧ ∀ t ∈ nd.trans.toList, t.end < l.start
+
+/-- `StateID`'s derived `==` is equality. -/
+theorem StateID.eq_of_beq {a b : StateID} (h : (a == b) = true) : a = b := by
+  obtain ⟨⟨a3⟩⟩ := a
+  obtain ⟨⟨b3⟩⟩ := b
+  unfold BEq.beq instBEqStateID at h
+  simp [instBEqStateID.beq] at h
+  unfold BEq.beq instBEqSmallIndex at h
+  simp [instBEqSmallIndex.beq] at h
+  subst h; rfl
+/-- `Transition`'s derived `==` is equality. -/
+theorem Transition.eq_of_beq {a b : Transition} (h : (a == b) = true) : a = b := by
+  obtain ⟨a1, a2, a3⟩ := a
+  obtain ⟨b1, b2, b3⟩ := b
+  unfold BEq.beq instBEqTransition at h
+  simp [instBEqTransition.beq] at h
+  obtain ⟨h1, h2, h3⟩ := h
+  subst h1 h2; rw [StateID.eq_of_beq h3]
+theorem StateID.beq_self (a : StateID) : (a == a) = true := by
+  obtain ⟨⟨a3⟩⟩ := a
+  unfold BEq.beq instBEqStateID
+  simp [instBEqStateID.beq]
+  unfold BEq.beq instBEqSmallIndex
+  simp [instBEqSmallIndex.beq]
+theorem Transition.beq_self (a : Transition) : (a == a) = true := by
+  obtain ⟨a1, a2, a3⟩ := a
+  unfold BEq.beq instBEqTransition
+  simp [instBEqTransition.beq]
+  exact StateID.beq_self a3
+/-- `==` on arrays of transitions (the `Utf8BoundedMap` keys) is equality. -/
+theorem Array.eq_of_beq_transition {a b : Array Transition} (h : (a == b) = true) : a = b := by
+  letI : ReflBEq Transition := ⟨fun {a} => Transition.beq_self a⟩
+  letI : LawfulBEq Transition := { eq_of_beq := fun {_ _} h => Transition.eq_of_beq h }
+  exact eq_of_beq h
+
+/-- `Compiler.Utf8Compiler.new`: the target is a new `empty` state, and nothing is accepted yet. -/
+theorem Compiler.Utf8Compiler.new_spec {u : Compiler.Utf8Compiler} {s s' : Builder} (h : Compiler.Utf8Compiler.new s = .ok (u, s')) :
+    Compiler.Utf8Compiler.Inv s'.states u ∧ s'.states = s.states.push (Builder.State.empty .ZERO) ∧
+      u.target.asUsize = s.states.size ∧ Compiler.Utf8Compiler.OpenOn u #[] ∧
+      (∀ w, ¬ Compiler.Utf8Compiler.Lang s'.states u w) ∧ s'.reverse = s.reverse ∧
+      s'.lookMatcher = s.lookMatcher := by
+  unfold Compiler.Utf8Compiler.new at h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨id, s1, h1, h2⟩ := h
+  rw [Compiler.pure_ok] at h2
+  obtain ⟨hu, hs'⟩ := h2
+  subst hu; subst hs'
+  rw [Builder.addEmpty_eq] at h1
+  obtain ⟨hst, hid, hrev, hlm⟩ := Builder.addSpec_ok h1
+  have hgt : s'.states[id.asUsize]? = some (Builder.State.empty .ZERO) := by
+    rw [hst, hid]; simp
+  have h0 : ∀ (i : Nat) (nd : Compiler.Utf8Node), #[({} : Compiler.Utf8Node)][i]? = some nd →
+      i = 0 ∧ nd = {} := by
+    intro i nd h
+    cases i with
+    | zero => simp at h; exact ⟨rfl, h.symm⟩
+    | succ n => simp at h
+  refine ⟨⟨?_, ⟨.ZERO, hgt⟩, ?_, ?_, ?_, ?_, ?_⟩, hst, hid, ?_, ?_, hrev, hlm⟩
+  · show id.asUsize < s'.states.size
+    simp only [hst, hid, Array.size_push]; omega
+  · simp
+  · intro i hi hlt
+    change id.asUsize < i at hi
+    simp only [hst, Array.size_push] at hlt; omega
+  · intro i key sid hc
+    simp [Utf8BoundedMap.new, Array.getElem?_replicate] at hc
+  · intro i ts hts hlt
+    change id.asUsize < i at hlt
+    simp only [hst, Array.getElem?_push] at hts
+    have hne : ¬ i = s.states.size := by omega
+    simp only [hne, ite_false] at hts
+    rw [Array.getElem?_eq_none (by omega)] at hts
+    cases hts
+  · intro i nd hnd
+    obtain ⟨rfl, rfl⟩ := h0 i nd hnd
+    refine ⟨⟨by simp, by simp⟩, by simp, by simp⟩
+  · refine ⟨by simp, fun i hi => by simp at hi, fun _ => by simp⟩
+  · intro w hw
+    cases hw with
+    | closed i nd t b rest hi ht hb hr =>
+      obtain ⟨-, rfl⟩ := h0 0 nd hi
+      simp at ht
+    | lastNext i l b rest hi hl hb hr =>
+      simp at hl
+    | lastTarget i l b hi hl hb => simp at hl
+
+/-- A hit of `Utf8BoundedMap.get` is the entry of its slot, with an equal key. -/
+theorem Utf8BoundedMap.get_some {m : Utf8BoundedMap} {key : Array Transition} {hash : Nat} {id : StateID}
+    (h : m.get key hash = some id) : ∃ k, m.map[hash]? = some (some (k, id)) ∧ k = key := by
+  unfold Utf8BoundedMap.get at h
+  split at h
+  · rename_i k v hkv
+    split at h
+    · rename_i hk
+      injection h with h; subst h
+      exact ⟨k, hkv, Array.eq_of_beq_transition hk⟩
+    · cases h
+  · cases h
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.Utf8Compiler.new_spec' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.Utf8Compiler.new_spec
+
+/-- `Compiler.Utf8Compiler.compile`: the state with transitions `node`, a cached one or a new sparse state (a
+`node` that is sorted and goes to `target` or to compiled states). The open branch is not touched. -/
+theorem Compiler.Utf8Compiler.compile_ok {u u' : Compiler.Utf8Compiler} {s s' : Builder} {node : Array Transition}
+    {id : StateID} (hinv : Compiler.Utf8Compiler.Inv s.states u) (hnode : Builder.SortedTrans node)
+    (hnext : ∀ t ∈ node.toList,
+      t.next = u.target ∨ (u.target.asUsize < t.next.asUsize ∧ t.next.asUsize < s.states.size))
+    (h : u.compile node s = .ok ((id, u'), s')) :
+    Compiler.Utf8Compiler.Inv s'.states u' ∧ u'.uncompiled = u.uncompiled ∧ u'.target = u.target ∧
+      u.target.asUsize < id.asUsize ∧ id.asUsize < s'.states.size ∧
+      s'.states[id.asUsize]? = some (Builder.State.sparse node) ∧
+      (∀ i, i < s.states.size → s'.states[i]? = s.states[i]?) ∧ s.states.size ≤ s'.states.size ∧
+      s'.reverse = s.reverse ∧ s'.lookMatcher = s.lookMatcher := by
+  unfold Compiler.Utf8Compiler.compile at h
+  have hnew : ∀ x, s.states[x]? ≠ none → x < s.states.size := fun x hx =>
+    Nat.lt_of_not_le (fun hle => hx (Array.getElem?_eq_none hle))
+  cases hg : u.compiled.get node (u.compiled.hash node) with
+  | some cid =>
+    rw [hg] at h
+    rw [Compiler.pure_ok] at h
+    obtain ⟨hp, rfl⟩ := h
+    simp only [Prod.mk.injEq] at hp
+    obtain ⟨rfl, rfl⟩ := hp
+    obtain ⟨k, hk, rfl⟩ := Utf8BoundedMap.get_some hg
+    obtain ⟨hlt, hsp⟩ := hinv.cache _ _ _ hk
+    exact ⟨hinv, rfl, rfl, hlt, hnew _ (by simp [hsp]), hsp, fun _ _ => rfl, Nat.le_refl _, rfl, rfl⟩
+  | none =>
+    rw [hg] at h
+    simp only [] at h
+    rw [Compiler.bind_ok] at h
+    obtain ⟨cid, s1, h1, h2⟩ := h
+    rw [Compiler.pure_ok] at h2
+    obtain ⟨hp, rfl⟩ := h2
+    simp only [Prod.mk.injEq] at hp
+    obtain ⟨rfl, rfl⟩ := hp
+    rw [show Builder.addSparse node = Builder.addSpec (.sparse node) from rfl] at h1
+    obtain ⟨hst, hid, hrev, hlm⟩ := Builder.addSpec_ok h1
+    have hold : ∀ (i : Nat) (x : Builder.State), s.states[i]? = some x → s'.states[i]? = some x := fun i x hx => by
+      have : i < s.states.size := hnew i (by simp [hx])
+      simp [hst, Array.getElem?_push, hx, Nat.ne_of_lt this]
+    have hsize : s'.states.size = s.states.size + 1 := by simp [hst]
+    have hnewget : s'.states[id.asUsize]? = some (Builder.State.sparse node) := by
+      simp [hst, hid]
+    have htl := hinv.target_lt
+    refine ⟨⟨?_, ?_, hinv.nonempty, ?_, ?_, ?_, ?_⟩, rfl, rfl, ?_, ?_, hnewget, ?_, ?_, hrev, hlm⟩
+    · show u.target.asUsize < s'.states.size
+      omega
+    · obtain ⟨n, hn⟩ := hinv.target_empty
+      exact ⟨n, hold _ _ hn⟩
+    · intro i hi hlt
+      by_cases hie : i = s.states.size
+      · exact ⟨node, by simp [hst, hie]⟩
+      · obtain ⟨ts, hts⟩ := hinv.above_sparse i hi (by omega)
+        exact ⟨ts, hold _ _ hts⟩
+    · intro i key sid hc
+      simp only [Utf8BoundedMap.set, Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds] at hc
+      split at hc
+      · split at hc
+        · injection hc with hc; injection hc with hc; injection hc with h1 h2
+          subst h1; subst h2
+          exact ⟨show u.target.asUsize < id.asUsize by omega, hnewget⟩
+        · cases hc
+      · obtain ⟨hlt, hsp⟩ := hinv.cache i key sid hc
+        exact ⟨hlt, hold _ _ hsp⟩
+    · intro i ts hts hlt
+      simp only [hst, Array.getElem?_push] at hts
+      by_cases hie : i = s.states.size
+      · simp only [hie, ite_true] at hts
+        injection hts with hts; injection hts with hts; subst hts
+        refine ⟨hnode, fun t ht => ?_⟩
+        rcases hnext t ht with h | ⟨h1, h2⟩
+        · exact Or.inl h
+        · exact Or.inr ⟨h1, by omega⟩
+      · simp only [hie, ite_false] at hts
+        exact hinv.sparse_ok i ts hts hlt
+    · intro i nd hnd
+      obtain ⟨h1, h2, h3⟩ := hinv.nodes_ok i nd hnd
+      refine ⟨h1, fun t ht => ?_, h3⟩
+      rcases h2 t ht with h | ⟨h1, h2⟩
+      · exact Or.inl h
+      · exact Or.inr ⟨h1, by omega⟩
+    · show u.target.asUsize < id.asUsize
+      omega
+    · omega
+    · intro i hi
+      have := hold i
+      simp [hst, Array.getElem?_push, Nat.ne_of_lt hi]
+    · omega
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.Utf8Compiler.compile_ok' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.Utf8Compiler.compile_ok
+
 end Leangrep.RegexAutomata.Nfa.Thompson
