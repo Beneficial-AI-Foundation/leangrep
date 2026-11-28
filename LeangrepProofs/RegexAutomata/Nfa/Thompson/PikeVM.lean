@@ -1290,5 +1290,259 @@ theorem PikeVM.next_spec (self : PikeVM) (input : Input) (pos n sps : Nat) (st :
 #guard_msgs in
 #print axioms PikeVM.next_spec
 
+/-- No step leaves a match state. -/
+theorem NFA.Step.not_match {nfa : NFA} {hay : ByteArray} {hs : Nat} {sid : StateID} {i : Nat} {pid : PatternID}
+    {y : StateID × Nat} (hst : nfa.state sid = .match pid) : ¬ NFA.Step nfa hay hs (sid, i) y := by
+  intro h
+  cases h <;> simp_all
+
+/-- A chain of epsilon steps that may use any state either avoids the closed set `S` (and is a chain avoiding it),
+or ends in `S`. -/
+theorem NFA.EpsReach.of_false {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {S : List StateID}
+    (hcl : NFA.EpsClosed nfa hay hs pos S) {a b : StateID}
+    (h : nfa.EpsReach hay hs pos (fun _ => False) a b) :
+    nfa.EpsReach hay hs pos (· ∈ S) a b ∨ b ∈ S := by
+  induction h with
+  | refl a _ =>
+    by_cases ha : a ∈ S
+    · exact .inr ha
+    · exact .inl (.refl a ha)
+  | step a b c _ hstep _ ih =>
+    rcases ih with ih | ih
+    · by_cases ha : a ∈ S
+      · exact absurd (hcl a ha b hstep) ih.not_src
+      · exact .inl (.step a b c ha hstep ih)
+    · exact .inr ih
+
+/-- What `nexts.go` gives from the `Q` part of the thread list, after the `P` part (all before the first match). -/
+def PikeVM.NextsConcl (self : PikeVM) (input : Input) (pos : Nat) (st : PikeVM.SearchState)
+    (P Q : List (StateID × Nat)) (r : PikeVM.SearchState) : Prop :=
+  r.nextSet.Wf self.nfa.states.size ∧ r.stack = #[] ∧ r.currSet = st.currSet ∧
+    r.currTable.size = st.currTable.size ∧ r.nextTable.size = st.nextTable.size ∧
+    (match Q.find? fun t => self.nfa.isMatchState t.1 with
+      | none => r.pid = 0
+      | some (m, _) => ∃ pid, self.nfa.state m = .match pid ∧ r.pid = pid.asUsize + 1) ∧
+    ∃ th' : List (StateID × Nat),
+      members r.nextSet = th'.map (·.1) ∧
+      (th'.Pairwise fun a b => a.2 ≤ b.2) ∧
+      (∀ t' ∈ th', ∃ t ∈ P ++ Q.takeWhile (fun t => !self.nfa.isMatchState t.1), t.2 = t'.2 ∧
+        NFA.Path self.nfa input.haystack input.haystackStart (t.1, pos) (t'.1, pos + 1)) ∧
+      (∀ t ∈ P ++ Q.takeWhile (fun t => !self.nfa.isMatchState t.1), ∀ y x,
+        NFA.Step self.nfa input.haystack input.haystackStart (t.1, pos) (y, pos + 1) →
+        self.nfa.EpsReach input.haystack input.haystackStart (pos + 1) (fun _ => False) y x →
+        ∃ s', (x, s') ∈ th' ∧ s' ≤ t.2) ∧
+      self.nfa.EpsClosed input.haystack input.haystackStart (pos + 1) (members r.nextSet)
+
+theorem PikeVM.NextsConcl.cons_non {self : PikeVM} {input : Input} {pos : Nat} {st : PikeVM.SearchState}
+    {P Q' : List (StateID × Nat)} {t : StateID × Nat} {r : PikeVM.SearchState}
+    (ht : self.nfa.isMatchState t.1 = false) (h : PikeVM.NextsConcl self input pos st (P ++ [t]) Q' r) :
+    PikeVM.NextsConcl self input pos st P (t :: Q') r := by
+  unfold PikeVM.NextsConcl at h ⊢
+  have e : P ++ (t :: Q').takeWhile (fun t => !self.nfa.isMatchState t.1) =
+      (P ++ [t]) ++ Q'.takeWhile (fun t => !self.nfa.isMatchState t.1) := by
+    simp [ht]
+  rw [e, List.find?_cons_of_neg (by simp [ht])]
+  exact h
+
+/-- The loop of `nexts`, one thread at a time: from index `P.length` of the thread list `th = P ++ Q`, with the
+threads of `P` stepped (none a match state) and their successors held, in order, by `th'`.
+After lean-regex's `VM/Search/Lemmas.lean` (`correctness/RegexCorrectness/VM/Search/Lemmas.lean`: the step over the thread list). -/
+theorem PikeVM.nexts.go_spec (self : PikeVM) (input : Input) (pos n sps : Nat) (st : PikeVM.SearchState)
+    (th : List (StateID × Nat)) (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT)
+    (hkind : self.config.getMatchKind = .leftmostFirst)
+    (hcurr : st.currSet.Wf self.nfa.states.size) (hth : members st.currSet = th.map (·.1))
+    (hord : th.Pairwise fun a b => a.2 ≤ b.2) :
+    ∀ (Q P : List (StateID × Nat)) (s : PikeVM.SearchState) (th' : List (StateID × Nat)), th = P ++ Q →
+      s.currSet = st.currSet → s.currTable.size = st.currTable.size → s.nextTable.size = st.nextTable.size →
+      s.nextSet.Wf self.nfa.states.size → s.stack = #[] → s.pid = 0 →
+      (∀ t ∈ P, self.nfa.isMatchState t.1 = false) →
+      members s.nextSet = th'.map (·.1) → (th'.Pairwise fun a b => a.2 ≤ b.2) →
+      (∀ t' ∈ th', ∃ t ∈ P, t.2 = t'.2 ∧
+        NFA.Path self.nfa input.haystack input.haystackStart (t.1, pos) (t'.1, pos + 1)) →
+      (∀ t ∈ P, ∀ y x, NFA.Step self.nfa input.haystack input.haystackStart (t.1, pos) (y, pos + 1) →
+        self.nfa.EpsReach input.haystack input.haystackStart (pos + 1) (fun _ => False) y x →
+        ∃ s', (x, s') ∈ th' ∧ s' ≤ t.2) →
+      self.nfa.EpsClosed input.haystack input.haystackStart (pos + 1) (members s.nextSet) →
+      PikeVM.NextsConcl self input pos st P Q (PikeVM.nexts.go self input pos n sps P.length s) := by
+  intro Q
+  induction Q with
+  | nil =>
+    intro P s th' hPQ hcs hct hnt hw hstk hpid hP hmem hpw hpath hcov hcl
+    have hlen : P.length = s.currSet.len := by
+      have h1 := Util.SparseSet.length_members st.currSet
+      rw [hth, hPQ] at h1
+      rw [hcs]
+      simpa using h1
+    rw [PikeVM.nexts.go.eq_1, if_pos (by omega)]
+    refine ⟨hw, hstk, hcs, hct, hnt, ?_, th', hmem, hpw, ?_, ?_, hcl⟩
+    · simpa using hpid
+    · simpa using hpath
+    · simpa using hcov
+  | cons t Q' ih =>
+    intro P s th' hPQ hcs hct hnt hw hstk hpid hP hmem hpw hpath hcov hcl
+    obtain ⟨m, k⟩ := t
+    -- the state read at index `P.length`
+    have hlen : (members st.currSet).length = st.currSet.len := Util.SparseSet.length_members _
+    have hlt : P.length < s.currSet.len := by
+      rw [hcs, ← hlen, hth, hPQ]; simp
+    have hdense : s.currSet.dense[P.length]! = m := by
+      have h1 : (members st.currSet)[P.length]? = some m := by
+        rw [hth, hPQ]; simp
+      have h2 : (members st.currSet)[P.length]? = some st.currSet.dense[P.length]! := by
+        simp only [Util.SparseSet.members, List.getElem?_map, List.getElem?_range (hcs ▸ hlt)]
+        simp
+      rw [hcs]
+      rw [h1] at h2
+      exact (Option.some.inj h2).symm
+    have hmem' : m ∈ members st.currSet := by
+      rw [hth, hPQ]; simp
+    have hsid : m.asUsize < self.nfa.states.size := hcurr.lt hmem'
+    obtain ⟨hw', hstk', hf, hpid', new, hnew, hreach, hcl'⟩ :=
+      PikeVM.next_spec self input pos n sps s m hwf hsz hw hstk hsid
+    -- bound on the starts held
+    have hb : ∀ t' ∈ th', t'.2 ≤ k := by
+      intro t' ht'
+      obtain ⟨t0, ht0, he, _⟩ := hpath t' ht'
+      have := (List.pairwise_append.mp (hPQ ▸ hord)).2.2 t0 ht0 (m, k) (by simp)
+      omega
+    rw [PikeVM.nexts.go.eq_1, if_neg (by omega)]
+    dsimp only
+    rw [hdense]
+    rcases hr : self.next input pos n sps s m with ⟨o, s'⟩
+    rw [hr] at hw' hstk' hf hpid' hnew hcl'
+    obtain ⟨hf1, hf2, hf3, hf4, hf5⟩ := hf
+    dsimp only at hw' hstk' hf1 hf2 hf3 hf4 hf5 hnew hcl' hpid'
+    cases o with
+    | none =>
+      dsimp only
+      have hnm : self.nfa.isMatchState m = false := by
+        unfold NFA.isMatchState
+        cases hst : self.nfa.state m with
+        | «match» pid => exact absurd ((hpid' pid).mpr hst) (by simp)
+        | _ => rfl
+      apply PikeVM.NextsConcl.cons_non (t := (m, k)) hnm
+      have hP' : ∀ t ∈ P ++ [(m, k)], self.nfa.isMatchState t.1 = false := by
+        intro t ht
+        rcases List.mem_append.mp ht with ht | ht
+        · exact hP t ht
+        · simp at ht; subst ht; exact hnm
+      have hl : (P ++ [(m, k)]).length = P.length + 1 := by simp
+      have hcl0 := hcl
+      have key := ih (P ++ [(m, k)]) s' (th' ++ new.map (fun x => (x, k))) (by rw [hPQ]; simp)
+        (hf1.trans hcs) (hf2.trans hct) (hf3.trans hnt) hw' hstk' (hf4.trans hpid) hP'
+        (by rw [hnew, hmem]; simp [Function.comp_def])
+        (by
+          refine List.pairwise_append.mpr ⟨hpw, ?_, ?_⟩
+          · exact List.pairwise_map.mpr (List.pairwise_of_forall (fun _ _ => Nat.le_refl _))
+          · intro a ha b hb'
+            obtain ⟨x, _, rfl⟩ := List.mem_map.mp hb'
+            exact hb a ha)
+        (by
+          intro t' ht'
+          rcases List.mem_append.mp ht' with ht' | ht'
+          · obtain ⟨t0, ht0, he, hp⟩ := hpath t' ht'
+            exact ⟨t0, List.mem_append_left _ ht0, he, hp⟩
+          · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ht'
+            obtain ⟨t2, hstep, hr2⟩ := (hreach x).mp hx
+            exact ⟨(m, k), by simp, rfl, NFA.Path.step _ (t2, pos + 1) _ hstep hr2.toPath⟩)
+        (by
+          intro t0 ht0 y x hstep hr0
+          rcases List.mem_append.mp ht0 with ht0 | ht0
+          · obtain ⟨s2, hs2, hle⟩ := hcov t0 ht0 y x hstep hr0
+            exact ⟨s2, List.mem_append_left _ hs2, hle⟩
+          · simp at ht0; subst ht0
+            by_cases hxn : x ∈ new
+            · exact ⟨k, List.mem_append_right _ (List.mem_map.mpr ⟨x, hxn, rfl⟩), Nat.le_refl _⟩
+            · have hxo : x ∈ members s.nextSet := by
+                refine Classical.byContradiction fun hxo => ?_
+                rcases NFA.EpsReach.of_false hcl hr0 with h | h
+                · exact hxn ((hreach x).mpr ⟨y, hstep, h⟩)
+                · exact hxo h
+              rw [hmem] at hxo
+              obtain ⟨p, hp, hpx⟩ := List.mem_map.mp hxo
+              have hbp := hb p hp
+              have : p = (x, p.2) := by rw [← hpx]
+              rw [this] at hp
+              exact ⟨p.2, List.mem_append_left _ hp, hbp⟩)
+        (by
+          intro x hx y hxy
+          rw [hnew] at hx ⊢
+          rcases List.mem_append.mp hx with hx | hx
+          · exact List.mem_append_left _ (hcl x hx y hxy)
+          · have := hcl' x hx y hxy
+            rwa [hnew] at this)
+      rw [hl] at key
+      exact key
+    | some pid =>
+      have hst : self.nfa.state m = .match pid := (hpid' pid).mp rfl
+      have hmt : self.nfa.isMatchState m = true := by simp [NFA.isMatchState, hst]
+      have hnil : new = [] := by
+        refine List.eq_nil_iff_forall_not_mem.mpr fun x hx => ?_
+        obtain ⟨t2, hstep, _⟩ := (hreach x).mp hx
+        exact NFA.Step.not_match hst hstep
+      subst hnil
+      have hck : self.config.getMatchKind.continuePastFirstMatch = false := by rw [hkind]; decide
+      dsimp only
+      rw [hck]
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      refine ⟨hw', hstk', hf1.trans hcs, hf2.trans hct, hf3.trans hnt, ?_, th', ?_, hpw, ?_, ?_, ?_⟩
+      · rw [List.find?_cons_of_pos (by simpa using hmt)]
+        exact ⟨pid, hst, rfl⟩
+      · rw [hnew]; simpa using hmem
+      · have e : (((m, k) :: Q').takeWhile (fun t => !self.nfa.isMatchState t.1)) = [] := by
+          simp [hmt]
+        rw [e, List.append_nil]; exact hpath
+      · have e : (((m, k) :: Q').takeWhile (fun t => !self.nfa.isMatchState t.1)) = [] := by
+          simp [hmt]
+        rw [e, List.append_nil]; exact hcov
+      · rw [hnew]; simpa using hcl
+
+/-- The loop's lemma gives `nexts`: it runs `go` from index 0 over the whole thread list.
+After lean-regex's `VM/Search/Lemmas.lean` (`correctness/RegexCorrectness/VM/Search/Lemmas.lean`: the step over the thread list). -/
+theorem PikeVM.nexts_spec (self : PikeVM) (input : Input) (pos n sps : Nat) (st : PikeVM.SearchState)
+    (th : List (StateID × Nat)) (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT)
+    (hkind : self.config.getMatchKind = .leftmostFirst)
+    (hcurr : st.currSet.Wf self.nfa.states.size) (hset : st.nextSet.Wf self.nfa.states.size)
+    (hnext : st.nextSet.len = 0) (hstack : st.stack = #[]) (hth : members st.currSet = th.map (·.1))
+    (hord : th.Pairwise fun a b => a.2 ≤ b.2) :
+    (self.nexts input pos n sps st).nextSet.Wf self.nfa.states.size ∧
+      (self.nexts input pos n sps st).stack = #[] ∧
+      (self.nexts input pos n sps st).currSet = st.currSet ∧
+      (self.nexts input pos n sps st).currTable.size = st.currTable.size ∧
+      (self.nexts input pos n sps st).nextTable.size = st.nextTable.size ∧
+      (match th.find? fun t => self.nfa.isMatchState t.1 with
+        | none => (self.nexts input pos n sps st).pid = 0
+        | some (m, _) => ∃ pid, self.nfa.state m = .match pid ∧
+            (self.nexts input pos n sps st).pid = pid.asUsize + 1) ∧
+      ∃ th' : List (StateID × Nat),
+        members (self.nexts input pos n sps st).nextSet = th'.map (·.1) ∧
+        (th'.Pairwise fun a b => a.2 ≤ b.2) ∧
+        (∀ t' ∈ th', ∃ t ∈ th.takeWhile (fun t => !self.nfa.isMatchState t.1), t.2 = t'.2 ∧
+          NFA.Path self.nfa input.haystack input.haystackStart (t.1, pos) (t'.1, pos + 1)) ∧
+        (∀ t ∈ th.takeWhile (fun t => !self.nfa.isMatchState t.1), ∀ y x,
+          NFA.Step self.nfa input.haystack input.haystackStart (t.1, pos) (y, pos + 1) →
+          self.nfa.EpsReach input.haystack input.haystackStart (pos + 1) (fun _ => False) y x →
+          ∃ s', (x, s') ∈ th' ∧ s' ≤ t.2) ∧
+        self.nfa.EpsClosed input.haystack input.haystackStart (pos + 1)
+          (members (self.nexts input pos n sps st).nextSet) := by
+  have hnx : (self.nexts input pos n sps st) = PikeVM.nexts.go self input pos n sps ([] : List (StateID × Nat)).length
+      { st with pid := 0 } := rfl
+  have hm0 : members st.nextSet = [] := by
+    have h := Util.SparseSet.length_members st.nextSet
+    rw [hnext] at h
+    exact List.eq_nil_of_length_eq_zero h
+  have hmem0 : members ({ st with pid := 0 } : PikeVM.SearchState).nextSet = ([] : List (StateID × Nat)).map (·.1) := by
+    exact hm0.trans rfl
+  have key := PikeVM.nexts.go_spec self input pos n sps st th hwf hsz hkind hcurr hth hord th []
+    { st with pid := 0 } [] (by simp) rfl rfl rfl hset hstack rfl (by simp) hmem0 (by simp) (by simp)
+    (by simp) (by intro x hx; exact absurd hx (by simp [hm0]))
+  rw [hnx]
+  unfold PikeVM.NextsConcl at key
+  simpa using key
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.nexts_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.nexts_spec
+
 end Nfa.Thompson
 end Leangrep.RegexAutomata

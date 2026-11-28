@@ -19487,3 +19487,17 @@ Next: P20.15b, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-5
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.15c, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-51 and for P20.15c to P20.15g).
+
+## Session 303: 2026-11-28: P20.15c: A2: `PikeVM.nexts`: every thread stepped, in order
+
+- **Started from** `8b981bbe8badcf1424729e1a15df9e4df4c75e00`, branch `semaraugusto/phase20`. Evidence: `.lake/p20/P20.15c/` (`runfirst.txt`, `four-*.txt`, `four-*.exit`, `four-sha.txt`, `four-counts.txt`, `sha-before.txt`; scratch `helpers.lean`, `go.lean`, `main.lean`, `Scratch.lean`). P20.15c is now `[x]`.
+- **Proved, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`** (after P20.15b's lemmas; the statement pasted from PLAN.md, `verify-printed.py` ok, no `sorry`): `PikeVM.nexts_spec`, with an axiom guard (`propext`, `Classical.choice`, `Quot.sound`). Its doc comment (and `nexts.go_spec`'s) says `After lean-regex's VM/Search/Lemmas.lean (correctness/RegexCorrectness/VM/Search/Lemmas.lean)`. No `PRIMARY_SPEC` line (the count stays 9).
+- **Helper lemmas** (by name): `NFA.Step.not_match` (no step leaves a match state), `NFA.EpsReach.of_false` (a chain with no avoided states either avoids a closed set `S` or ends in it), `PikeVM.NextsConcl` (the conclusion of the loop's lemma, for the threads `P` stepped and `Q` left) with `NextsConcl.cons_non` (a non-match thread moves from `Q` to `P`), and `PikeVM.nexts.go_spec`. `go_spec` is an induction on the list `Q` of threads left, with `th = P ++ Q`, `i = P.length`, generalising the state and the ghost list `th'` of `next`; each step is `next_spec` at `dense[i]! = t.1`, appending the new members labelled with `t.2`; a match state has `new = []` and ends the loop (`hkind`: `continuePastFirstMatch` is false). `nexts_spec` is `go_spec` at `P = []`, `Q = th`.
+- **Notes.** `List.pairwise_of_forall` (not `Pairwise.of_forall`); `Decidable.byContradiction` needs an instance for `∈`: use `Classical.byContradiction`; `go.eq_1` unfolds to `have sid := …; match …`: `dsimp only`, then rewrite `dense[i]!`, then `rcases hr : self.next …`.
+- **Port definitions changed:** none. `PORT_MAP.md`: the P20.15 note on the `pikevm.rs` row names `PikeVM.nexts_spec` (status unchanged).
+- **Counts before and after:** `lake build` 472 jobs; `lake test` 76 summary lines, 732,959 passed, 0 failed, 25,968 skipped, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged.
+- **Run first:** `regex-spec: 86 passed, 0 failed, 0 skipped` (`runfirst.txt`; the suite prints only its summary, so `0 failed` is every named check, `PikeVM.nexts_spec` included).
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.15d, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-51 and for P20.15d to P20.15g).
