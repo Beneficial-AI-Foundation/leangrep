@@ -23783,7 +23783,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`. The statements were typechecked with `.lake/p20/P20.15/mkstmts.py` (it extracts every ```lean block of P20.15a to P20.15g from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.15/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
 - Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`; P20.15's lemmas still compile unchanged; the four commands pass.
 
-### P20.15b `[ ]` A2: `PikeVM.next`: one active state stepped
+### P20.15b `[x]` A2: `PikeVM.next`: one active state stepped
 
 - Split from P20.15 (its item 4) in session 300. Depends on: P20.15 (`epsilonClosure_spec`, `Frame`, `NFA.EpsReach`).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`:

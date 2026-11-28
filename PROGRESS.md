@@ -19473,3 +19473,17 @@ Next: P20.15a, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-5
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.15b, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-51 and for P20.15b to P20.15g).
+
+## Session 302: 2026-11-28: P20.15b: A2: `PikeVM.next`: one active state stepped
+
+- **Started from** `a46167217feb98ba10d4064989218ba681f2c4e5`, branch `semaraugusto/phase20`. Evidence: `.lake/p20/P20.15b/` (`runfirst.txt`, `four-*.txt`, `four-*.exit`, `four-sha.txt`, `four-counts.txt`; scratch `helpers.lean`, `block.lean`, `Scratch.lean`). P20.15b is now `[x]`.
+- **Proved, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`** (after P20.15a's lemmas; the statement pasted from PLAN.md, `verify-printed.py` ok, no `sorry`): `PikeVM.next_spec`, with an axiom guard (`propext`, `Classical.choice`, `Quot.sound`). Its doc comment says `After lean-regex's CharStep.step (correctness/RegexCorrectness/VM/Path/CharStep.lean)`. No `PRIMARY_SPEC` line (the count stays 9).
+- **Helper lemmas** (by name): `list_take_drop_one_iff`, `bytesAt_single_iff` (`BytesAt hay i [b]` is `hay[i]? = some b`), `Transition.matchesAt_iff`, `PikeVM.sparseMatchesAt.go_spec` (the scan, by induction on `size - i`: the first transition from `i` whose range holds the byte gives its target plus one; sortedness and `start ≤ end` make it the only one), `PikeVM.sparseMatchesAt_spec`, `NFA.Step.succ_cases` (a step to `pos + 1` is a `byteRange` or a `sparse` step), `PikeVM.NextConcl` (the conclusion of `next_spec` for a result `r`), `PikeVM.NextConcl.stay` (`next` is `(o, st)`, no byte step leaves `sid`) and `PikeVM.NextConcl.close` (every byte step goes to `T`, `next` is `(o, epsilonClosure … T)`; by `epsilonClosure_spec`). `next_spec` is `rw [next.eq_1]`, `cases` on the state, `dsimp only`, then `stay` or `close`.
+- **Notes.** `by_contra` is not in core: `Decidable.byContradiction`. `omega` ignores `UInt8` hypotheses: `simp only [GT.gt, UInt8.lt_iff_toNat_lt, UInt8.le_iff_toNat_le] at *` first. `sparseMatchesAt.go` has `eq_1` (it is well-founded, not `partial_fixpoint`); `simp only [hi, ↓reduceDIte]` is enough for the bounds test and `↓reduceIte` for the byte tests.
+- **Port definitions changed:** none. `PORT_MAP.md`: the P20.15 note on the `pikevm.rs` row now names `PikeVM.next_spec` (status unchanged).
+- **Counts before and after:** `lake build` 472 jobs; `lake test` 76 summary lines, 732,959 passed, 0 failed, 25,968 skipped, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged.
+- **Run first:** `regex-spec: 86 passed, 0 failed, 0 skipped` (`runfirst.txt`; the suite prints only its summary, so `0 failed` is every named check, `PikeVM.next_spec` included).
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.15c, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-51 and for P20.15c to P20.15g).

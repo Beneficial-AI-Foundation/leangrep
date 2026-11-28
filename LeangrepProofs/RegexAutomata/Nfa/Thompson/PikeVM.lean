@@ -1015,5 +1015,280 @@ theorem PikeVM.Cache.setupSearch_wf (nfa : NFA) (c : PikeVM.Cache) (n : Nat) (h 
 #guard_msgs in
 #print axioms PikeVM.Cache.setupSearch_wf
 
+theorem list_take_drop_one_iff (b : UInt8) : ∀ (l : List UInt8) (i : Nat),
+    (l.drop i).take 1 = [b] ↔ l[i]? = some b
+  | [], i => by simp
+  | a :: l, 0 => by simp
+  | a :: l, i + 1 => by simpa using list_take_drop_one_iff b l i
+
+theorem bytesAt_single_iff (hay : ByteArray) (i : Nat) (b : UInt8) :
+    BytesAt hay i [b] ↔ hay[i]? = some b := by
+  unfold BytesAt
+  have : hay[i]? = hay.data.toList[i]? := by
+    by_cases h : i < hay.size
+    · simp [h]; rfl
+    · simp [h]
+  rw [this]
+  exact list_take_drop_one_iff b _ i
+
+theorem Transition.matchesAt_iff (t : Transition) (hay : ByteArray) (pos : Nat) :
+    t.matchesAt hay pos = true ↔ ∃ b, BytesAt hay pos [b] ∧ t.start ≤ b ∧ b ≤ t.end := by
+  simp only [bytesAt_single_iff]
+  unfold Transition.matchesAt
+  cases h : hay[pos]? with
+  | none => simp
+  | some b => simp [Transition.matchesByte]
+
+/-- What the scan of a sparse state's transitions from index `i` finds, when they are sorted and
+disjoint: the first transition (from `i`) whose range holds `byte` gives its target plus one, and no
+transition gives `0`. -/
+theorem PikeVM.sparseMatchesAt.go_spec (sp : SparseTransitions) (byte : UInt8)
+    (hsort : sp.transitions.toList.Pairwise (fun a b => a.end < b.start))
+    (hle : ∀ t ∈ sp.transitions.toList, t.start ≤ t.end) :
+    ∀ (d i : Nat), sp.transitions.size - i = d →
+      (∀ t ∈ sp.transitions.toList.drop i, t.start ≤ byte ∧ byte ≤ t.end →
+        PikeVM.sparseMatchesAt.go sp byte i = t.next.asUsize + 1) ∧
+      (PikeVM.sparseMatchesAt.go sp byte i ≠ 0 →
+        ∃ t ∈ sp.transitions.toList.drop i, (t.start ≤ byte ∧ byte ≤ t.end) ∧
+          PikeVM.sparseMatchesAt.go sp byte i = t.next.asUsize + 1) := by
+  intro d
+  induction d using Nat.strongRecOn with
+  | _ d ih =>
+  intro i hd
+  rw [PikeVM.sparseMatchesAt.go.eq_1]
+  by_cases hi : i < sp.transitions.size
+  · simp only [hi, ↓reduceDIte]
+    have hlen : i < sp.transitions.toList.length := by simpa using hi
+    have hdrop := List.drop_eq_getElem_cons hlen
+    have hpw : (sp.transitions.toList.drop i).Pairwise (fun a b => a.end < b.start) :=
+      hsort.sublist (List.drop_sublist _ _)
+    have hu : sp.transitions[i] = sp.transitions.toList[i] := by simp
+    rw [hdrop] at hpw ⊢
+    rw [List.pairwise_cons] at hpw
+    have hu_le : sp.transitions.toList[i].start ≤ sp.transitions.toList[i].end :=
+      hle _ (List.getElem_mem hlen)
+    obtain ⟨ih1, ih2⟩ := ih (sp.transitions.size - (i + 1)) (by omega) (i + 1) rfl
+    generalize hU : sp.transitions.toList[i] = u at hpw hu hu_le
+    rw [hu]
+    have hmb : u.matchesByte byte = true ↔ u.start ≤ byte ∧ byte ≤ u.end := by
+      simp [Transition.matchesByte]
+    by_cases h1 : u.start > byte
+    · simp only [h1, ↓reduceIte]
+      refine ⟨?_, fun h => absurd rfl h⟩
+      intro t ht hm
+      rcases List.mem_cons.mp ht with rfl | ht
+      · exfalso; simp only [GT.gt, UInt8.lt_iff_toNat_lt, UInt8.le_iff_toNat_le] at *; omega
+      · have := hpw.1 t ht
+        exfalso; simp only [GT.gt, UInt8.lt_iff_toNat_lt, UInt8.le_iff_toNat_le] at *; omega
+    · by_cases h2 : u.matchesByte byte = true
+      · simp only [h1, h2, ↓reduceIte]
+        have h2' := hmb.mp h2
+        refine ⟨?_, fun _ => ⟨u, List.mem_cons_self .., h2', rfl⟩⟩
+        intro t ht hm
+        rcases List.mem_cons.mp ht with rfl | ht
+        · rfl
+        · have := hpw.1 t ht
+          exfalso; simp only [GT.gt, UInt8.lt_iff_toNat_lt, UInt8.le_iff_toNat_le] at *; omega
+      · simp only [h1, h2, ↓reduceIte]
+        refine ⟨?_, ?_⟩
+        · intro t ht hm
+          rcases List.mem_cons.mp ht with rfl | ht
+          · exact absurd (hmb.mpr hm) h2
+          · exact ih1 t ht hm
+        · intro hne
+          obtain ⟨t, ht, hm, he⟩ := ih2 hne
+          exact ⟨t, List.mem_cons_of_mem _ ht, hm, he⟩
+  · simp only [hi, ↓reduceDIte]
+    refine ⟨?_, fun h => absurd rfl h⟩
+    intro t ht
+    have : sp.transitions.toList.length ≤ i := by simpa using hi
+    simp [List.drop_eq_nil_of_le this] at ht
+
+theorem PikeVM.sparseMatchesAt_spec (sp : SparseTransitions) (hay : ByteArray) (pos : Nat)
+    (hsort : sp.transitions.toList.Pairwise (fun a b => a.end < b.start))
+    (hle : ∀ t ∈ sp.transitions.toList, t.start ≤ t.end) :
+    (∀ t ∈ sp.transitions.toList, ∀ b, BytesAt hay pos [b] → t.start ≤ b ∧ b ≤ t.end →
+      PikeVM.sparseMatchesAt sp hay pos = t.next.asUsize + 1) ∧
+    (PikeVM.sparseMatchesAt sp hay pos ≠ 0 →
+      ∃ t ∈ sp.transitions.toList, ∃ b, BytesAt hay pos [b] ∧ (t.start ≤ b ∧ b ≤ t.end) ∧
+        PikeVM.sparseMatchesAt sp hay pos = t.next.asUsize + 1) := by
+  have key : ∀ b, hay[pos]? = some b →
+      PikeVM.sparseMatchesAt sp hay pos = PikeVM.sparseMatchesAt.go sp b 0 := by
+    intro b hb
+    have hp : pos < hay.size := by
+      refine Decidable.byContradiction fun h => ?_
+      simp [h] at hb
+    unfold PikeVM.sparseMatchesAt
+    simp only [hp, ↓reduceDIte]
+    have : hay[pos] = b := by simpa [hp] using hb
+    rw [this]
+  refine ⟨?_, ?_⟩
+  · intro t ht b hb hr
+    rw [bytesAt_single_iff] at hb
+    rw [key b hb]
+    exact ((PikeVM.sparseMatchesAt.go_spec sp b hsort hle _ 0 rfl).1 t (by simpa using ht) hr)
+  · intro hne
+    have hp : pos < hay.size := by
+      refine Decidable.byContradiction fun h => ?_
+      apply hne
+      unfold PikeVM.sparseMatchesAt
+      simp [h]
+    have hb : hay[pos]? = some hay[pos] := by simp [hp]
+    rw [key _ hb] at hne ⊢
+    obtain ⟨t, ht, hr, he⟩ := (PikeVM.sparseMatchesAt.go_spec sp hay[pos] hsort hle _ 0 rfl).2 hne
+    exact ⟨t, by simpa using ht, hay[pos], (bytesAt_single_iff _ _ _).mpr hb, hr, he⟩
+
+theorem NFA.Step.succ_cases {nfa : NFA} {hay : ByteArray} {hs : Nat} {sid t : StateID} {i : Nat}
+    (h : NFA.Step nfa hay hs (sid, i) (t, i + 1)) :
+    (∃ tr b, nfa.state sid = .byteRange tr ∧ BytesAt hay i [b] ∧ (tr.start ≤ b ∧ b ≤ tr.end) ∧
+        t = tr.next) ∨
+      ∃ sp tr b, nfa.state sid = .sparse sp ∧ tr ∈ sp.transitions.toList ∧ BytesAt hay i [b] ∧
+        (tr.start ≤ b ∧ b ≤ tr.end) ∧ t = tr.next := by
+  cases h with
+  | byteRange _ tr _ b h hb hr => exact Or.inl ⟨tr, b, h, hb, hr, rfl⟩
+  | sparse _ sp tr _ b h ht hb hr => exact Or.inr ⟨sp, tr, b, h, ht, hb, hr, rfl⟩
+
+/-- The conclusion of `PikeVM.next_spec`, for a result `r`. -/
+def PikeVM.NextConcl (self : PikeVM) (input : Input) (pos : Nat) (st : PikeVM.SearchState)
+    (sid : StateID) (r : Option PatternID × PikeVM.SearchState) : Prop :=
+  r.2.nextSet.Wf self.nfa.states.size ∧ r.2.stack = #[] ∧ Frame st r.2 ∧
+    (∀ pid, r.1 = some pid ↔ self.nfa.state sid = .match pid) ∧
+    ∃ new, members r.2.nextSet = members st.nextSet ++ new ∧
+      (∀ x, x ∈ new ↔ ∃ t, NFA.Step self.nfa input.haystack input.haystackStart (sid, pos) (t, pos + 1) ∧
+        self.nfa.EpsReach input.haystack input.haystackStart (pos + 1) (· ∈ members st.nextSet) t x) ∧
+      (∀ x ∈ new, ∀ y, self.nfa.EpsStep input.haystack input.haystackStart (pos + 1) x y →
+        y ∈ members r.2.nextSet)
+
+/-- No byte step leaves `sid`: `next` is `(o, st)`. -/
+theorem PikeVM.NextConcl.stay (self : PikeVM) (input : Input) (pos : Nat) (st : PikeVM.SearchState)
+    (sid : StateID) (hset : st.nextSet.Wf self.nfa.states.size) (hstack : st.stack = #[])
+    (o : Option PatternID) (hpid : ∀ pid, o = some pid ↔ self.nfa.state sid = .match pid)
+    (hno : ∀ t, ¬ NFA.Step self.nfa input.haystack input.haystackStart (sid, pos) (t, pos + 1)) :
+    PikeVM.NextConcl self input pos st sid (o, st) :=
+  ⟨hset, hstack, Frame.refl _, hpid, [], by simp, by
+    intro x
+    constructor
+    · intro h; exact nomatch h
+    · rintro ⟨t, h, _⟩; exact absurd h (hno t),
+    fun x hx => nomatch hx⟩
+
+/-- Every byte step leaves `sid` for `T`: `next` is `(o, epsilonClosure … T)`. -/
+theorem PikeVM.NextConcl.close (self : PikeVM) (input : Input) (pos n sps : Nat) (st : PikeVM.SearchState)
+    (sid : StateID) (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT)
+    (hset : st.nextSet.Wf self.nfa.states.size) (hstack : st.stack = #[])
+    (o : Option PatternID) (hpid : ∀ pid, o = some pid ↔ self.nfa.state sid = .match pid)
+    (T : StateID) (hT : T.asUsize < self.nfa.states.size)
+    (hstep : ∀ t, NFA.Step self.nfa input.haystack input.haystackStart (sid, pos) (t, pos + 1) ↔ t = T) :
+    PikeVM.NextConcl self input pos st sid
+      (o, self.epsilonClosure input (pos + 1) (sid.asUsize * sps) n sps st T) := by
+  obtain ⟨hw, hs, hf, new, hnew, hreach, hcl⟩ :=
+    PikeVM.epsilonClosure_spec self input (pos + 1) (sid.asUsize * sps) n sps st T hwf hsz hset hstack hT
+  refine ⟨hw, hs, hf, hpid, new, hnew, ?_, hcl⟩
+  intro x
+  rw [hreach x]
+  constructor
+  · intro h; exact ⟨T, (hstep T).mpr rfl, h⟩
+  · rintro ⟨t, ht, h⟩
+    rw [(hstep t).mp ht] at h
+    exact h
+
+/-- One active state stepped. After lean-regex's `CharStep.step` (`correctness/RegexCorrectness/VM/Path/CharStep.lean`):
+a byte step followed by the epsilon closure of its target, which `epsilonClosure_spec` describes. A match state
+returns its pattern and leaves `next` alone. -/
+theorem PikeVM.next_spec (self : PikeVM) (input : Input) (pos n sps : Nat) (st : PikeVM.SearchState)
+    (sid : StateID) (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT)
+    (hset : st.nextSet.Wf self.nfa.states.size) (hstack : st.stack = #[])
+    (hsid : sid.asUsize < self.nfa.states.size) :
+    (self.next input pos n sps st sid).2.nextSet.Wf self.nfa.states.size ∧
+      (self.next input pos n sps st sid).2.stack = #[] ∧ Frame st (self.next input pos n sps st sid).2 ∧
+      (∀ pid, (self.next input pos n sps st sid).1 = some pid ↔ self.nfa.state sid = .match pid) ∧
+      ∃ new, members (self.next input pos n sps st sid).2.nextSet = members st.nextSet ++ new ∧
+        (∀ x, x ∈ new ↔ ∃ t, NFA.Step self.nfa input.haystack input.haystackStart (sid, pos) (t, pos + 1) ∧
+          self.nfa.EpsReach input.haystack input.haystackStart (pos + 1) (· ∈ members st.nextSet) t x) ∧
+        (∀ x ∈ new, ∀ y, self.nfa.EpsStep input.haystack input.haystackStart (pos + 1) x y →
+          y ∈ members (self.next input pos n sps st sid).2.nextSet) := by
+  show PikeVM.NextConcl self input pos st sid (self.next input pos n sps st sid)
+  have hno : ∀ t, ¬ (∃ tr b, self.nfa.state sid = .byteRange tr ∧ BytesAt input.haystack pos [b] ∧
+      (tr.start ≤ b ∧ b ≤ tr.end) ∧ t = tr.next) → ¬ (∃ sp tr b, self.nfa.state sid = .sparse sp ∧
+      tr ∈ sp.transitions.toList ∧ BytesAt input.haystack pos [b] ∧ (tr.start ≤ b ∧ b ≤ tr.end) ∧ t = tr.next) →
+      ¬ NFA.Step self.nfa input.haystack input.haystackStart (sid, pos) (t, pos + 1) :=
+    fun t h1 h2 h => (NFA.Step.succ_cases h).elim h1 h2
+  rw [PikeVM.next.eq_1]
+  cases hst : self.nfa.state sid with
+  | fail | look _ _ | union _ | binaryUnion _ _ | capture _ _ _ _ =>
+    dsimp only
+    refine PikeVM.NextConcl.stay _ _ _ _ _ hset hstack _ (by simp [hst]) (fun t => hno t ?_ ?_) <;>
+      (rintro ⟨_, _, h, _⟩ <;> simp_all)
+  | «match» pid =>
+    dsimp only
+    refine PikeVM.NextConcl.stay _ _ _ _ _ hset hstack _ (by simp [hst]) (fun t => hno t ?_ ?_) <;>
+      (rintro ⟨_, _, h, _⟩ <;> simp_all)
+  | byteRange tr =>
+    dsimp only
+    by_cases hm : tr.matchesAt input.haystack pos = true
+    · simp only [hm, ↓reduceIte]
+      refine PikeVM.NextConcl.close _ _ _ _ _ _ _ hwf hsz hset hstack _ (by simp [hst]) tr.next
+        (hwf.succs_lt sid hsid _ (by simp [hst, State.succs])) ?_
+      intro t
+      constructor
+      · intro h
+        rcases NFA.Step.succ_cases h with ⟨tr', b, h1, _, _, rfl⟩ | ⟨sp, tr', b, h1, _⟩
+        · rw [hst] at h1
+          injection h1 with h
+          subst h
+          rfl
+        · rw [hst] at h1; exact nomatch h1
+      · rintro rfl
+        obtain ⟨b, hb, hr⟩ := (Transition.matchesAt_iff _ _ _).mp hm
+        exact NFA.Step.byteRange sid tr pos b hst hb hr
+    · simp only [hm, Bool.false_eq_true, ↓reduceIte]
+      refine PikeVM.NextConcl.stay _ _ _ _ _ hset hstack _ (by simp [hst]) (fun t h => ?_)
+      rcases NFA.Step.succ_cases h with ⟨tr', b, h1, hb, hr, _⟩ | ⟨sp, tr', b, h1, _⟩
+      · rw [hst] at h1
+        injection h1 with h
+        subst h
+        exact hm ((Transition.matchesAt_iff _ _ _).mpr ⟨b, hb, hr⟩)
+      · rw [hst] at h1; exact nomatch h1
+  | sparse sp =>
+    dsimp only
+    have hsrt := hwf.sparse_sorted sid sp hst
+    obtain ⟨hA, hB⟩ := PikeVM.sparseMatchesAt_spec sp input.haystack pos hsrt.1 hsrt.2
+    by_cases h0 : (PikeVM.sparseMatchesAt sp input.haystack pos == 0) = true
+    · simp only [h0, ↓reduceIte]
+      have h0' : PikeVM.sparseMatchesAt sp input.haystack pos = 0 := by simpa using h0
+      refine PikeVM.NextConcl.stay _ _ _ _ _ hset hstack _ (by simp [hst]) (fun t h => ?_)
+      rcases NFA.Step.succ_cases h with ⟨tr', b, h1, _⟩ | ⟨sp', tr', b, h1, ht, hb, hr, _⟩
+      · rw [hst] at h1; exact nomatch h1
+      · rw [hst] at h1
+        injection h1 with h
+        subst h
+        have := hA tr' ht b hb hr
+        omega
+    · simp only [h0, Bool.false_eq_true, ↓reduceIte]
+      have hne : PikeVM.sparseMatchesAt sp input.haystack pos ≠ 0 := by simpa using h0
+      obtain ⟨t0, ht0, b0, hb0, hr0, hT⟩ := hB hne
+      have hT' : StateID.newUnchecked (PikeVM.sparseMatchesAt sp input.haystack pos - 1) = t0.next := by
+        rw [hT]; simpa using StateID.newUnchecked_asUsize t0.next
+      rw [hT']
+      refine PikeVM.NextConcl.close _ _ _ _ _ _ _ hwf hsz hset hstack _ (by simp [hst]) t0.next
+        (hwf.succs_lt sid hsid _ (by simp only [hst, State.succs]; exact List.mem_map.mpr ⟨t0, ht0, rfl⟩)) ?_
+      intro t
+      constructor
+      · intro h
+        rcases NFA.Step.succ_cases h with ⟨tr', b, h1, _⟩ | ⟨sp', tr', b, h1, ht, hb, hr, rfl⟩
+        · rw [hst] at h1; exact nomatch h1
+        · rw [hst] at h1
+          injection h1 with h
+          subst h
+          have h2 := hA tr' ht b hb hr
+          rw [hT] at h2
+          exact (StateID.asUsize_inj (by omega)).symm
+      · rintro rfl
+        exact NFA.Step.sparse sid sp t0 pos b0 hst ht0 hb0 hr0
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.next_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.next_spec
+
 end Nfa.Thompson
 end Leangrep.RegexAutomata
