@@ -19206,3 +19206,21 @@ Next: P20.13c (`cAltIter`, `cCap`).
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13d (`cZeroOrOne`, `cExactly`).
+
+## Session 290: 2026-11-28: P20.13d: A1: `cZeroOrOne` and `cExactly`
+
+- **Started from** `449a69ac2312784daa677d9bfc00bb1458a4cf60` (session 289), branch `semaraugusto/phase20`.
+- **Done.**
+  - `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`: `Compiler.cZeroOrOne_hir` and `Compiler.cExactly_hir`, as printed, each with an axiom guard (`[propext, Classical.choice, Quot.sound]`). The earlier lemmas of both modules are untouched (`git diff` has no removed line). `verify-printed.py PLAN.md P20.13d` on `Builder.lean` followed by `Compiler.lean`: 2 pieces ok, 0 bad (`EV/F.lean`).
+  - Helper lemmas. `Builder.lean` (end of the module, namespace `Builder`): `step_unionReverse_iff`, `pathTo_alts_iff` (`pathTo_union_iff` for either kind of union), `Frag.optional` (a union state in front of a fragment `⟨a, b⟩` whose `end` is an `empty` state: the new fragment `⟨un, b⟩` matches `b = s ∨ R s b`; cites lean-regex's `Path.eq_or_path_next`). `Compiler.lean`: `Builder.addUnionReverse_eq`, `Compiler.zeroOrOne_core` (the pushes and patches of `cZeroOrOne` for any first push that makes an empty union, so the greedy and lazy forms share one proof), `Compiler.matchesSeq_replicate`, `Compiler.cConcat_sparse_fwd` (cites lean-regex's `Loop.introAux`).
+  - Proof routes. `cZeroOrOne`: `Frag.append` of the body and the `empty` end gives `⟨body.start, empty⟩`; `Frag.optional` puts the union in front (alternates `body.start` and `empty` as a set, `pathTo_alts_iff`, the `empty` end reached in one step); the three patches are `patchAt` three times (`patchAt_patchAt_ne` away from the union's index); the language is turned into `Matches` of `⟨.repetition ⟨0, some 1, _, expr⟩, p⟩` by `matches_repetition_iff`, `rep_zero_iff`, `rep_succ_iff`. `cExactly`: `cConcat_compiled` with `xs := List.replicate n.toNat expr`, then `matchesSeq_replicate` and `matches_repetition_iff`.
+  - **Deviation from the "How".** The task says the sparse half of `cExactly` is `cConcat_sparse` (P20.13b). That lemma's hypothesis `hit` has no `a.reverse = false`, but `cExactly`'s `hit` (the recursive `c expr`) needs it, so `cConcat_sparse` cannot be applied. `cConcat_sparse_fwd` is the same proof with the invariant "sorted and forward" and a hypothesis that each member keeps the direction; `cConcat_sparse` is unchanged.
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 62 passed, 0 failed, 0 skipped` (the checks `cZeroOrOne_hir` and `cExactly_hir` among them).
+- **Port definitions changed:** none. No `PRIMARY_SPEC` line added (`/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`). `PORT_MAP.md`: a P20.13d clause on the `nfa/thompson/compiler.rs` row and one on the `nfa/thompson/builder.rs` row (`Frag.optional`); status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 471 jobs both; `lake test` 76 summary lines, 732,935 passed, 0 failed, 25,968 skipped, exit 0 both (`regex-spec: 62 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `be8a176a1344329088b9df012aea2aeb21e3e19c937544b4727913edb264e6d1` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test` `9efa2e4ad645a44041d22533df7dcceb920e867135c379c7ef5b0bd5a63ac1e1` after (unchanged).
+- **Evidence:** `.lake/p20/P20.13d/` (`four.sh`, `Scratch*.lean`, `printed.txt`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13e.

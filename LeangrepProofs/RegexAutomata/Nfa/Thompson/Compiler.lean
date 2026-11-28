@@ -1220,4 +1220,261 @@ theorem Compiler.cCap_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray)
 #guard_msgs in
 #print axioms Compiler.cCap_hir
 
+namespace Builder
+
+theorem addUnionReverse_eq (alts : Array StateID) :
+    Builder.addUnionReverse alts = addSpec (.unionReverse alts) := rfl
+
+end Builder
+
+/-- The three patches and the pushes of `cZeroOrOne`, for any first push that makes an empty union. -/
+theorem Compiler.zeroOrOne_core (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+    (expr : Hir) (greedy : Bool) (p : Properties)
+    (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c expr a = .ok (ra, a') →
+      Builder.CompiledS lm hay hs (Matches lm hay hs expr) a a' ra)
+    (mk : BuilderM StateID)
+    (hmk : ∀ (s : Builder) (id : StateID) (s1 : Builder), mk s = .ok (id, s1) →
+      (s1.states = s.states.push (.union #[]) ∨ s1.states = s.states.push (.unionReverse #[])) ∧
+      id.asUsize = s.states.size ∧ s1.reverse = s.reverse ∧ s1.lookMatcher = s.lookMatcher)
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+    (h : (do
+        let union ← mk
+        let compiled ← comp.c expr
+        let empty ← Builder.addEmpty
+        Builder.patch union compiled.start
+        Builder.patch union empty
+        Builder.patch compiled.end empty
+        pure ({ start := union, «end» := empty } : ThompsonRef) : BuilderM ThompsonRef) s = .ok (r, s')) :
+    Builder.CompiledS lm hay hs
+      (Matches lm hay hs ⟨.repetition ⟨0, some 1, greedy, expr⟩, p⟩) s s' r := by
+  rw [Compiler.bind_ok] at h
+  obtain ⟨un, s1, h1, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨cr, s2, h2, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨em, s3, h3, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨_, s4, hp1, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨_, s5, hp2, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨_, s6, hp3, h⟩ := h
+  rw [Compiler.pure_ok] at h
+  obtain ⟨hr, hs'⟩ := h
+  subst hr; subst hs'
+  obtain ⟨hU, hun, hrev1, hlm1⟩ := hmk s un s1 h1
+  have hs1 : s1.states.size = s.states.size + 1 := by rcases hU with hU | hU <;> simp [hU]
+  have hC := hit s1 s2 cr (by rw [hrev1]; exact hrev) h2
+  rw [Builder.addEmpty_eq] at h3
+  obtain ⟨hst3, hem, hrev3, hlm3⟩ := Builder.addSpec_ok h3
+  have E := Builder.Compiled.pushSingle (lm := lm) (hay := hay) (hs := hs)
+    (R := fun a b => b = a) hst3 hem hrev3 hlm3 (fun _ => by simp) (fun _ => rfl)
+    (fun t sts' h a b => Builder.step_empty_iff h)
+  obtain ⟨hs4, hr4, hl4⟩ := Builder.patch_meta hp1
+  obtain ⟨hs5, hr5, hl5⟩ := Builder.patch_meta hp2
+  obtain ⟨hs6, hr6, hl6⟩ := Builder.patch_meta hp3
+  have hcf := hC.1.frag
+  have hag : ∀ u, s1.states.size ≤ u → u < s2.states.size → s3.states[u]? = s2.states[u]? :=
+    fun u _ hu => E.frame u hu
+  have app := Builder.Frag.append hcf E.frag hag
+  have hce := hcf.end_mem
+  have hcs := hcf.start_mem
+  unfold Builder.InRange at hce hcs
+  have hg1 := hC.1.grows
+  have hg2 := E.grows
+  have hsz3 : s3.states.size = s2.states.size + 1 := by simp [hst3]
+  have hszF : s'.states.size = s3.states.size := by
+    rw [hs6, hs5, hs4]; simp [Builder.patchAt_size]
+  have hceN : ¬ cr.end.asUsize = s.states.size := by omega
+  have hunN : un.asUsize ≠ cr.end.asUsize := by omega
+  have hX : ∀ i, i ≠ s.states.size → s'.states[i]? = (Builder.patchAt s3.states cr.end em)[i]? := by
+    intro i hi
+    have hiu : i ≠ un.asUsize := by omega
+    rw [hs6, hs5, hs4, Builder.patchAt_patchAt_ne hiu, Builder.patchAt_patchAt_ne hiu]
+  have hs1frame : ∀ u, u < s.states.size → s1.states[u]? = s.states[u]? := by
+    intro u hu
+    rcases hU with hU | hU <;> rw [hU, Array.getElem?_push] <;>
+      simp [show u ≠ s.states.size by omega]
+  have hs3n : s3.states[s.states.size]? = some (.union #[]) ∨
+      s3.states[s.states.size]? = some (.unionReverse #[]) := by
+    have e1 : s3.states[s.states.size]? = s1.states[s.states.size]? := by
+      have hne : s.states.size ≠ s2.states.size := by omega
+      rw [hst3, Array.getElem?_push]
+      simp only [hne, ite_false]
+      rw [hC.1.frame _ (by omega)]
+    rcases hU with hU | hU
+    · left; rw [e1, hU]; simp
+    · right; rw [e1, hU]; simp
+  have hFu : ∃ alts, (s'.states[s.states.size]? = some (.union alts) ∨
+      s'.states[s.states.size]? = some (.unionReverse alts)) ∧
+      ∀ y, y ∈ alts.toList ↔ y = cr.start ∨ y = em := by
+    refine ⟨#[cr.start, em], ?_, by simp⟩
+    rw [hs6, hs5, hs4]
+    simp only [Builder.patchAt_getElem?, hceN, ite_false, hun, ite_true]
+    rcases hs3n with h | h <;> rw [h]
+    · left; simp [Builder.patchState]
+    · right; simp [Builder.patchState]
+  have hb : ∃ x, (Builder.patchAt s3.states cr.end em)[em.asUsize]? = some (.empty x) := by
+    refine ⟨.ZERO, ?_⟩
+    have hne : cr.end.asUsize ≠ s2.states.size := by omega
+    rw [Builder.patchAt_getElem?, hst3, Array.getElem?_push]
+    simp [hne, hem]
+  rw [hs1] at app
+  have hF := Builder.Frag.optional (F := s'.states) (un := un) app hun hb
+    (by rw [hszF, Builder.patchAt_size]) hX hFu
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  · omega
+  · intro u hu
+    have hne : cr.end.asUsize ≠ u := by omega
+    rw [hX u (by omega), Builder.patchAt_getElem?]
+    simp only [hne, ite_false]
+    rw [E.frame u (by omega), hC.1.frame u (by omega), hs1frame u hu]
+  · rw [hr6, hr5, hr4, hrev3, hC.1.reverse_eq, hrev1]
+  · rw [hl6, hl5, hl4, hlm3, hC.1.lookMatcher_eq, hlm1]
+  · rw [hszF]
+    refine hF.congr (fun a b => ?_)
+    rw [matches_repetition_iff]
+    constructor
+    · rintro (hb | ⟨k, hk, hbk⟩)
+      · exact ⟨0, Nat.le_refl _, fun m hm => by omega, rep_zero_iff.2 hb.symm⟩
+      · subst hbk
+        exact ⟨1, by simp, fun m hm => by cases hm; exact Nat.le_refl _, rep_succ_iff.2 ⟨b, hk, rep_zero_iff.2 rfl⟩⟩
+    · rintro ⟨k, hk1, hk2, hr⟩
+      have hk3 : k ≤ 1 := hk2 1 rfl
+      rcases k with _ | _ | k
+      · exact Or.inl (rep_zero_iff.1 hr).symm
+      · obtain ⟨m, hm, hr0⟩ := rep_succ_iff.1 hr
+        exact Or.inr ⟨m, hm, (rep_zero_iff.1 hr0).symm⟩
+      · omega
+  · intro hsp
+    have hsp1 : Builder.SparseSorted s1.states := by
+      rcases hU with hU | hU <;> rw [hU] <;> exact hsp.push (fun ts h => by cases h)
+    have hsp3 : Builder.SparseSorted s3.states := by
+      rw [hst3]; exact (hC.2 hsp1).push (fun ts h => by cases h)
+    rw [hs6, hs5, hs4]
+    exact ((hsp3.patchAt _ _).patchAt _ _).patchAt _ _
+
+theorem Compiler.matchesSeq_replicate (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (x : Hir) :
+    ∀ (n s e : Nat), MatchesSeq lm hay hs (List.replicate n x) s e ↔ MatchesRep lm hay hs x n s e := by
+  intro n
+  induction n with
+  | zero => intro s e; rw [List.replicate_zero, seq_nil_iff, rep_zero_iff]
+  | succ n ih =>
+    intro s e
+    rw [List.replicate_succ, seq_cons_iff, rep_succ_iff]
+    exact exists_congr fun m => and_congr_right fun _ => ih m e
+
+/-- `cConcat`'s sparse half, with the direction tracked: the members are only known to behave from a
+forward builder (`cConcat_sparse` has no such hypothesis). The loop over the members is the same loop
+as `cConcat_compiled`'s, with the invariant "sorted and forward". After lean-regex's `Loop.introAux`
+(correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean): the invariant of an iteration is
+carried through every round. -/
+theorem Compiler.cConcat_sparse_fwd (n : Nat) (it : Nat → BuilderM ThompsonRef)
+    (hit : ∀ (i : Nat) (_ : i < n) (a a' : Builder) (ra : ThompsonRef), a.reverse = false →
+      it i a = .ok (ra, a') → a'.reverse = false ∧ (Builder.SparseSorted a.states → Builder.SparseSorted a'.states))
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+    (h : Compiler.cConcat n it s = .ok (r, s')) :
+    Builder.SparseSorted s.states → Builder.SparseSorted s'.states := by
+  intro hsp
+  unfold Compiler.cConcat at h
+  by_cases hn0 : n = 0
+  · subst hn0
+    simp only [beq_self_eq_true, ite_true] at h
+    exact Compiler.cEmpty_sparse h hsp
+  · simp only [beq_iff_eq, hn0, ite_false] at h
+    rw [Compiler.bind_ok] at h
+    obtain ⟨b, s0, hb, h⟩ := h
+    rw [Compiler.isReverse_run] at hb
+    injection hb with hb
+    injection hb with hb1 hb2
+    simp only [Builder.getReverse, hrev] at hb1
+    subst hb1; subst hb2
+    simp only [Bool.false_eq_true, ite_false] at h
+    rw [Compiler.bind_ok] at h
+    obtain ⟨first, s1, hf, h⟩ := h
+    rw [Compiler.bind_ok] at h
+    obtain ⟨e, s2, hloop, hfin⟩ := h
+    rw [Compiler.pure_ok] at hfin
+    obtain ⟨hr, hs'⟩ := hfin
+    subst hr; subst hs'
+    obtain ⟨hr1, hc0⟩ := hit 0 (by omega) s s1 first hrev hf
+    rw [Std.Legacy.Range.forIn_eq_forIn_range'] at hloop
+    simp only [Std.Legacy.Range.size] at hloop
+    rw [show (n - 1 + 1 - 1) / 1 = n - 1 by omega] at hloop
+    let P : Nat → StateID → Builder → Prop := fun _ _ st => Builder.SparseSorted st.states ∧ st.reverse = false
+    suffices hP : P (1 + (n - 1)) e s' from hP.1
+    refine Compiler.forIn_range'_ok _ P n ?_ (n - 1) 1 first.end s1 e s' (by omega) ⟨hc0 hsp, hr1⟩ hloop
+    intro i e0 st hi ⟨hC, hrv⟩ r st' hbody
+    rw [Compiler.bind_ok] at hbody
+    obtain ⟨c, st2, hc, hbody⟩ := hbody
+    rw [Compiler.bind_ok] at hbody
+    obtain ⟨u, st3, hp, hpure⟩ := hbody
+    rw [Compiler.pure_ok] at hpure
+    obtain ⟨hr, hst'⟩ := hpure
+    subst hr; subst hst'
+    refine ⟨c.end, rfl, ?_⟩
+    obtain ⟨hr2, hs2⟩ := hit i (by omega) st st2 c hrv hc
+    obtain ⟨hp1, hp2, -⟩ := Builder.patch_meta hp
+    refine ⟨?_, by rw [hp2, hr2]⟩
+    show Builder.SparseSorted st'.states
+    rw [hp1]
+    exact (hs2 hC).patchAt _ _
+
+/-- `cZeroOrOne` against `expr?` and `expr??`. -/
+theorem Compiler.cZeroOrOne_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+    (expr : Hir) (greedy : Bool) (p : Properties)
+    (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c expr a = .ok (ra, a') →
+      Builder.CompiledS lm hay hs (Matches lm hay hs expr) a a' ra)
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+    (h : comp.cZeroOrOne expr greedy s = .ok (r, s')) :
+    Builder.CompiledS lm hay hs
+      (Matches lm hay hs ⟨.repetition ⟨0, some 1, greedy, expr⟩, p⟩) s s' r := by
+  unfold Compiler.cZeroOrOne at h
+  cases greedy
+  · simp only [Bool.false_eq_true, ite_false] at h
+    refine Compiler.zeroOrOne_core comp lm hay hs expr false p hit (Builder.addUnionReverse #[]) ?_ hrev h
+    intro s0 id s1 hm
+    rw [Builder.addUnionReverse_eq] at hm
+    obtain ⟨h1, h2, h3, h4⟩ := Builder.addSpec_ok hm
+    exact ⟨Or.inr h1, h2, h3, h4⟩
+  · simp only [ite_true] at h
+    refine Compiler.zeroOrOne_core comp lm hay hs expr true p hit (Builder.addUnion #[]) ?_ hrev h
+    intro s0 id s1 hm
+    rw [Builder.addUnion_eq] at hm
+    obtain ⟨h1, h2, h3, h4⟩ := Builder.addSpec_ok hm
+    exact ⟨Or.inl h1, h2, h3, h4⟩
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cZeroOrOne_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.cZeroOrOne_hir
+
+/-- `cExactly` against `expr{n}`. -/
+theorem Compiler.cExactly_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+    (expr : Hir) (n : UInt32) (greedy : Bool) (p : Properties)
+    (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c expr a = .ok (ra, a') →
+      Builder.CompiledS lm hay hs (Matches lm hay hs expr) a a' ra)
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+    (h : comp.cExactly expr n s = .ok (r, s')) :
+    Builder.CompiledS lm hay hs
+      (Matches lm hay hs ⟨.repetition ⟨n, some n, greedy, expr⟩, p⟩) s s' r := by
+  unfold Compiler.cExactly at h
+  refine ⟨?_, Compiler.cConcat_sparse_fwd n.toNat _ (fun i _ a a' ra hr hrun =>
+    ⟨by rw [(hit a a' ra hr hrun).1.reverse_eq]; exact hr, (hit a a' ra hr hrun).2⟩) hrev h⟩
+  refine (Compiler.cConcat_compiled lm hay hs n.toNat (fun _ => comp.c expr)
+    (List.replicate n.toNat expr) (by simp) ?_ hrev h).congr (fun a b => ?_)
+  · intro i hi a a' ra hr hrun
+    simpa using (hit a a' ra hr hrun).1
+  · rw [Compiler.matchesSeq_replicate, matches_repetition_iff]
+    constructor
+    · intro hr
+      exact ⟨n.toNat, Nat.le_refl _, fun m hm => by cases hm; exact Nat.le_refl _, hr⟩
+    · rintro ⟨k, hk1, hk2, hr⟩
+      have := hk2 n rfl
+      have hk : k = n.toNat := Nat.le_antisymm this hk1
+      subst hk; exact hr
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cExactly_hir' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.cExactly_hir
+
 end Leangrep.RegexAutomata.Nfa.Thompson
