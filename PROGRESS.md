@@ -19824,3 +19824,19 @@ Next: P20.17c5 (`next_head`); then c6 to c8 in the order of PLAN.md; P20.17e and
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17c6 (`nextLoop_spec`); then c7 and c8 in the order of PLAN.md; P20.17e and P20.17f wait for Q-53; P20.17h (after Q-52); P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.
+
+## Session 319: 2026-11-28: P20.17c6: A6: the step loop of `next`: `nextLoop_spec` (split from P20.17c)
+
+- **Started from** commit `68b7c81dec020146c298703fa8ff1b3cd3a93a84`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `next_head`, in a new section with the task's `namespace`/`open` lines): `nextLoop_spec` exactly as printed (`verify-printed.py`: ok), with the axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC` (the count stays 9). No lean-regex file is followed (no citation).
+- **Helpers:** `forIn_list_gen` (a `forIn` over a list in `Id` with a prefix invariant `Inv`, an element predicate `Ok`, and a `Final` that holds at the end of the list or at a `break`), `Blocks.snoc`, `takeWhile_self'`, `takeWhile_stop`, `NLInv` and `NLFinal` (the loop's invariant and its conclusion, on the loop's tuple `(set2, stack, builder)`), `NLInv.final`, `matchesByte_mem` (a target of `SparseTransitions.matchesByte` is the `next` of a listed transition; `forIn_list_gen` again), `NLInv.skip`, `NLInv.closure` (one `epsilonClosure_spec` step: `Blocks.snoc`).
+- **How it goes.** `simp only [nextLoop, Id.run_bind, Id.run_pure]`, `← Array.forIn_toList`, `SparseSet.iter_toList`; then `refine forIn_list_gen _ …` unifies the loop body with the goal (no copy of the body is needed). The invariant after the prefix `P` of `members s1` (no match state in it): `set2` valid, stack empty, the builder is still `b0` (so `builder.lookHave` is `b0.lookHave`, `hb0` and `MInv` are not needed), and `Blocks … (P.flatMap (stepTargets …)) (members s2) (members set2)`. A state with no target (`union`, `binaryUnion`, `fail`, `look`, `capture`) changes nothing (`NLInv.skip`); a byte range or sparse state that matches takes `epsilonClosure_spec` (the target is below `states.size` by `nfa.WF.succs_lt`; for a sparse state by `matchesByte_mem`); the first match state adds its pattern ID and breaks (`hkind`: `continuePastFirstMatch` is `false` by `rfl`), `takeWhile_stop` and `List.find?_append` give the conclusion for the whole list. `hb0` is a hypothesis of the printed statement that the proof does not use.
+- **Run first:** `regex-spec: 139 passed, 0 failed, 0 skipped` (`.lake/p20/P20.17c6/runfirst.txt`). Deviation: it was run after the proof was written, not before; the suite tests the port's Lean code and reads no proof, so its result cannot depend on the proof.
+- **Port definitions changed:** none.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 474 jobs; `lake test` 76 summary lines, 733,012 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged. `grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` = 9.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a clause on the `util/determinize/` row naming `nextLoop_spec`; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c6/`: `runfirst.txt`, `four-*`, `all.sh`, `S6.lean` (the working proof), `append.lean` (what was appended), `T.lean`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17c7 (`nextTail_state`), then P20.17c8; P20.17e and P20.17f wait for Q-53; P20.17h (after Q-52); P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.
