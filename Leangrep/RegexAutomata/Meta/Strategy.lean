@@ -48,6 +48,9 @@ Deliberate differences from Rust:
   searches), so a test can see that a lazy DFA failure was retried (P17.5). The lazy DFA's cache
   is taken out of the `Cache` while a search runs (`withHybrid`), so it has one owner and its
   tables are never copied (D-031, PR-12).
+- `searchHalfNofail` is the PikeVM's half search (`PikeVM.searchHalf`), where Rust runs the whole
+  search and drops the start (PLAN.md P20.15, DECISIONS.md PR-31): the same end and pattern (suite
+  `regex-spec`, check `searchHalfNofail`), and a proof about it needs no capture slots.
 - `which_captures` is not configurable (`Api.lean`): captures are always `all`, so Rust's
   `captures_disabled` check is always false and not ported. `which_overlapping_matches`
   and `memory_usage` are not ported.
@@ -188,9 +191,13 @@ def searchNofail (self : Core) (input : Input) : StateM Cache (Option Match) := 
   modify fun c => { c with capmatches := caps, pikevm := pc, nofail := c.nofail + 1 }
   return caps.getMatch
 
+/-- `search_half_nofail`: the PikeVM's half search (Rust runs the whole search and drops the
+start; the end and the pattern are the same, PLAN.md P20.15). -/
 def searchHalfNofail (self : Core) (input : Input) : StateM Cache (Option HalfMatch) := do
-  let some m ← self.searchNofail input | return none
-  return some (HalfMatch.new m.pattern m.end)
+  let pc ← modifyGet fun c => (c.pikevm, { c with pikevm := default })
+  let (r, pc) := (self.pikevm.searchHalf input).run pc
+  modify fun c => { c with pikevm := pc, nofail := c.nofail + 1 }
+  return r
 
 def searchSlotsNofail (self : Core) (input : Input) (slots : Array (Option Nat)) :
     StateM Cache (Option PatternID × Array (Option Nat)) := do

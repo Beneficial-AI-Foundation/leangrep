@@ -23578,7 +23578,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
   pass.
 
-### P20.15 `[ ]` A2, the opening task: the PikeVM's half search (the port change; waits for Q-46), its invariants, and the tasks of the PikeVM
+### P20.15 `[~]` A2, the opening task: the PikeVM's half search (the port change; waits for Q-46), its invariants, and the tasks of the PikeVM
 
 - Depends on: P20.13 (its definitions), and the user's answer yes to Q-46 (DECISIONS.md PR-31). If the
   answer is no, P20.15 and P20.16 must be planned again with capture slots (the PikeVM's group-0 slots):
@@ -23626,6 +23626,7 @@ index 3f1d6d2..879b19b 100644
   - the invariants and the closure's lemma compile, with axiom guards;
   - the new tasks are written as rule 5 says;
   - the four commands pass.
+- Session 299: the change is applied and its gate passed (hist 0.993, ctl 0.985, no eligible regression); parts 2 to 4 (the invariants, the closure's lemma, the tasks P20.15a, …) are left.
 
 ```diff P20.15
 diff --git a/Leangrep/RegexAutomata/Meta/Strategy.lean b/Leangrep/RegexAutomata/Meta/Strategy.lean
@@ -23726,6 +23727,7 @@ index 3f1d6d2..274a274 100644
 ### P20.16 `[ ]` A2, the closing task: `PikeVM.search_spec`
 
 - Depends on: P20.15 and the tasks it writes.
+- Waits for the user's answer to Q-51 (PR-36): the statement as printed is not provable (no bound on the state count; no hypothesis on the prefilter).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`:
   ```lean
   -- PRIMARY_SPEC (A2): the PikeVM's half search and `isMatch` meet the NFA's specification on every cache its searches leave.

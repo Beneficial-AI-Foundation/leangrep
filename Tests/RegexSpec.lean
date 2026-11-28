@@ -276,6 +276,24 @@ def Tally.add (t : Tally) (ok : Bool) (what : String) : Tally :=
 def report (name : String) (t : Tally) (floor : Nat) : TestM Unit :=
   check s!"regex-spec/{name}" (t.n ≥ floor && t.bad == 0) s!"{t.n} checks (floor {floor}), {t.bad} wrong; first: {t.first}"
 
+/-- P20.15: `searchHalfNofail`, now the PikeVM's half search, gives what it gave as the whole search's
+end and pattern, on every leftmost-first test, with and without `earliest`. -/
+def halfNofailTests (tests : Array RegexTest) : TestM Unit := do
+  let mut eq : Tally := {}
+  for t in tests do
+    if t.matchKind != .leftmostFirst || t.searchKind == .overlapping then continue
+    let .ok re := (Meta.Regex.builder.configure { utf8Empty := t.utf8, lineTerminator := t.lineTerminator }
+      |>.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8,
+                  lineTerminator := t.lineTerminator }
+      |>.buildMany t.regexes) | continue
+    let .core core := re.strat | continue
+    for inp in [createInput t, (createInput t).setEarliest true] do
+      let new := (core.searchHalfNofail inp).run' core.createCache
+      let old := ((core.searchNofail inp).run' core.createCache).map fun m => HalfMatch.new m.pattern m.end
+      eq := eq.add ((new.map fun h => (h.pattern.asUsize, h.offset)) == (old.map fun h => (h.pattern.asUsize, h.offset)))
+        s!"{t.fullName} earliest={inp.earliest}"
+  report "searchHalfNofail" eq 8900
+
 /-- The engine's half search and `isMatch` against `matchEndsB` (`Regex.searchHalfWith_spec`,
 `Regex.isMatchWith_spec`), with and without the lazy DFA, on a fresh cache and on one other searches
 used (`Regex.CacheOf`), from the haystack's start and from the window's; `isImpossible`
@@ -1136,6 +1154,7 @@ end builderChecks
 
 def run : TestM Unit := do
   let tests ← corpus
+  halfNofailTests tests
   engineTests tests
   wfTests tests
   matcherTests

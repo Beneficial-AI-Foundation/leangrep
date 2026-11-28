@@ -3109,7 +3109,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-51.
+the answer.` Numbering continues from Q-52.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3139,6 +3139,7 @@ the answer.` Numbering continues from Q-51.
 - **Q-48 (PR-33; PLAN.md P20.13h, P20.13j).** `Utf8Compiler.add_spec` is false for the first sequence as printed (PR-33). Take option A (recommended), option B, or another form?
 - **Q-49 (PR-34; PLAN.md P20.13m).** `LiteralTrie.add_spec` is false as printed because `LiteralTrie.WF` does not say the trie is a tree (PR-34). Take option A (recommended), or another form?
 - **Q-50 (PR-35; PLAN.md P20.13p, P20.13q, P20.13t).** `Builder.build_shape` is false for a builder with more than `StateID.LIMIT` states (PR-35). Take option A (recommended: a size hypothesis, discharged by P20.13t), or another form?
+- **Q-51 (PR-36; PLAN.md P20.16).** `PikeVM.search_spec` as printed is not provable: `NFA.WF` has no bound on the state count (the sparse sets panic above `StateID.LIMIT`), and conjuncts 2 and 3 take any prefilter, whose `find` may return a start before the span's (`searchLoop` then never ends) (PR-36). Take option A (recommended: `hsz` and `hmono` in the statement), option B (the bound in `NFA.WF`, with `hmono`), or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4314,3 +4315,43 @@ when it is above `StateID.MAX`, so a builder that is built with `.ok` has at mos
 **What each changes.** *A*: PLAN.md P20.13p's printed statement (one hypothesis), P20.13q's printed `build_spec` (one hypothesis; its proof passes it on), and P20.13t's text (one
 more conjunct to prove of the compiler's builders). The `regex-spec` checks are unchanged: the corpus never comes near the limit. Nothing in the port. Until Q-50 is answered P20.13p
 waits (P20.13q to P20.13t depend on it); P20.13j and P20.13m wait for Q-48 and Q-49 as well.
+
+### PR-36 `PikeVM.search_spec` (P20.16) is not provable as printed: no bound on the state count, and no hypothesis on the prefilter (2026-11-28, session 299, status: proposed, Q-51)
+
+**What is not provable.** PLAN.md P20.16 prints `PikeVM.search_spec` (`PRIMARY_SPEC` A2): `∃ Inv, Inv vm.createCache ∧ (Inv kept by `searchSlots`) ∧ (Inv kept by `searchHalf`) ∧ …`,
+under `hwf : nfa.WF`, `hsa`, `hutf8` and `hkind`, for every `cfg : PikeVM.Config`. Two things the hypotheses allow break its first three conjuncts. Neither is a bug of the port for what
+the port builds (found in session 299, while planning P20.15's tasks; session 272 did not see them: the `regex-spec` checks only run reachable values).
+
+**Finding 1: no bound on the state count** (argued, not run: the NFA is too big to build; the two facts it rests on were run, `.lake/p20/P20.15/Evidence1.lean`, `Evidence1.out`).
+- `NFA.WF` (P20.13) says every successor and start is below `nfa.states.size`, and nothing about `nfa.states.size` itself.
+- `PikeVM.createCache` is `Cache.new`, which resizes each sparse set to `nfa.states.size`. `SparseSet.resize` panics above `StateID.LIMIT` and returns the default set. `#eval StateID.LIMIT` prints
+  `2147483647`; `(SparseSet.new (StateID.LIMIT + 1)).capacity` prints a `PANIC … sparse set capacity cannot exceed 2147483647` and `0`; `((default : SparseSet).add 0).len` prints a `PANIC … 0 exceeds
+  capacity of 0` and `0`.
+- So for a well-formed NFA of more than `StateID.LIMIT` states (e.g. `Array.replicate 2147483648 .fail` with `startAnchored = 0`, no match state reachable, or one with a match state at index 0) the
+  sets have capacity 0; the first `add` of a search panics and gives the default set again, and no invariant "the capacity is the state count" holds of `vm.createCache`.
+- The port is not at fault for NFAs under the limit, and `Builder.add` stops a compile above it (`tooManyStates`, as PR-35 says), so no NFA the compiler builds has more states.
+
+**Finding 2: no hypothesis on the prefilter, in conjuncts 2 and 3** (`.lake/p20/P20.15/Evidence2.lean`, `Evidence2.out`, control `Evidence2ctl.lean`, `Evidence2ctl.out`; also `Evidence1.out`).
+- Conjuncts 2 and 3 (`Inv` kept by `searchSlots` and `searchHalf`) have no `PrefilterSkips`, no `Input.Valid`, and `cfg` is any configuration. A `Prefilter` is an arbitrary structure value.
+- `searchLoop`, when `curr` is empty and there is a prefilter, sets `pos` to the start of `pre.find haystack ⟨pos, input.end⟩`, then continues with `pos + 1`. Its measure `input.end + 1 - pos` needs that start to be at least `pos`.
+  Nothing makes `find` do that for an arbitrary value.
+- **Counterexample.** `pre := { pre := .memmem (Memchr.memmem.Finder.new ByteArray.empty), isFast := true, maxNeedleLen := 0 }` (the empty-needle finder clamps the span to the haystack), the regex `a`
+  built with `(PikeVM.Builder.new.configure { pre := some (some pre) }).build "a"`, and `input := { Input.new "".toUTF8 with span := ⟨5, 7⟩ }` (a span past the haystack's end, not `Input.Valid`).
+  - `pre.find "".toUTF8 ⟨5, 7⟩` is `some ⟨0, 0⟩` and on `"ab"` it is `some ⟨2, 2⟩`: before the span's start (`#eval`, `Evidence1.out`).
+  - `searchHalf` of that VM on that input never returns: `timeout 30 lake env lean Evidence2.lean` exits 124 (nothing printed: the `#eval` of the search does not end). The positions go `5 → 0, 1 → 0, 1 …`.
+  - Controls (`Evidence2ctl.out`, exit 0 in 0.5 s): the same VM on span `⟨0, 0⟩` prints `none`; a VM without a prefilter on the same input prints `none`.
+- A `partial_fixpoint` definition that does not terminate has an arbitrary value (the bottom of the flat order), so `Inv` cannot be shown to survive: the cache of that run is not constrained. Making the
+  input `Input.Valid` does not repair it: a hand-built Aho-Corasick or Two-Way value can also give an earlier start. The prefilters `Choice.new` builds return a start at or after the span's (this is part
+  of P13.13's contracts, `Choice.find_sound_skip`: to be checked by the task that discharges the hypothesis).
+
+**Options.**
+- **A (recommended).** Add to P20.16's statement `(hsz : nfa.states.size ≤ StateID.LIMIT)` and, for conjuncts 2 and 3 (the preservation of `Inv`), the hypothesis
+  `(hmono : ∀ pre, cfg.getPrefilter = some pre → ∀ hay span sp, pre.find hay span = some sp → span.start ≤ sp.start)`; conjuncts 4 and 5 already carry `PrefilterSkips`, whose first clause says it
+  for their input. P20.19 discharges `hmono` for the prefilters `Choice.new` builds (the strategy's `pre`), and `hsz` comes from the compiler (`Builder.add` checks `StateID.new`; P20.13t's lemma of PR-35).
+- **B.** Put the bound into `NFA.WF` (P20.13's printed definition, used since P20.13a) instead of `hsz`, and add `hmono` to the statement as in A. Every proof of the phase that builds an `NFA.WF` then
+  proves one more field (`compile_spec`, `Builder.build_spec`).
+
+**What each changes.** *A*: P20.16's printed statement (two hypotheses; the proofs of P20.15's tasks carry them), P20.19's text (discharging `hmono`, passing `hsz`). *B*: also `NFA.WF` in
+`LeangrepProofs/RegexAutomata/Nfa/Thompson/Nfa.lean` and the statements that build it. P20.15's intermediate statements (P20.15a to …) carry `hsz` and `hmono` explicitly where they are needed; they
+serve option A directly, and under B `hsz` comes from `NFA.WF`. The `regex-spec` checks are unchanged (the corpus never comes near the limit, and the port's prefilters never go back). Nothing in the port.
+Until Q-51 is answered P20.16 waits; P20.15's tasks may go on.

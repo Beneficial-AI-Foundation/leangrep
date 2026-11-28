@@ -52,6 +52,8 @@ Deliberate differences from Rust:
 - `find_iter` and `captures_iter` return iterator values (`FindMatches`, `CapturesMatches`)
   whose `next` runs in `StateM Cache` and returns the item and the rest; `toArray` collects
   at most `limit` items (Rust: `.take(limit).collect()`).
+- `searchHalf` is not Rust's (PLAN.md P20.15): `searchSlotsImp` with no slots, for `meta`'s
+  `searchHalfNofail`.
 - Not ported: `which_overlapping_matches` and its helpers (overlapping search; nothing in
   ripgrep uses it, and its suite tests are skipped, PLAN.md P3.10); `memory_usage`; the
   `instrument!` counters (a debugging feature).
@@ -503,6 +505,12 @@ def searchSlots (self : PikeVM) (input : Input) (slots : Array (Option Nat)) :
     return (hm.map (·.pattern), slots)
   let (hm, enough) ← self.searchSlotsImp input (Array.replicate min none)
   return (hm.map (·.pattern), enough.extract 0 slots.size)
+
+/-- The end of the leftmost-first match and its pattern, without capture groups: `searchSlotsImp`
+with no slots (PLAN.md P20.15; Rust's PikeVM has no half search, `meta` finds the whole match and
+drops its start). -/
+def searchHalf (self : PikeVM) (input : Input) : StateM Cache (Option HalfMatch) := do
+  return (← self.searchSlotsImp input #[]).1
 
 /-- Search, filling `caps` with the match and its capture groups (`caps` must come from this
 PikeVM's group info). -/
