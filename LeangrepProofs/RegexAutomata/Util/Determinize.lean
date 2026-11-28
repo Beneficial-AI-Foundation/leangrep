@@ -705,6 +705,10 @@ structure Rep (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (m
   covers : nfa.CoversNC input anch k (k + 1) th rs
   look : LookOk nfa input k S
   accounted : nfa.Accounted input k rs
+  /-- With an unanchored prefix, the prefix's loop state, if `recomp` holds it, is last in the list: it fixes the
+  place `ids` removes, so that the thread list `next` makes is sorted by start (PLAN.md P20.17c, A-47, PR-38). -/
+  prefix_last : nfa.startAnchored ≠ nfa.startUnanchored → nfa.prefixState ∈ recomp nfa S (unitAt input.haystack k) →
+    (recomp nfa S (unitAt input.haystack k)).getLast? = some nfa.prefixState
 
 /-! ## Definitions for the tasks P20.17e to P20.17g: start states, byte classes, the cache (session 310) -/
 

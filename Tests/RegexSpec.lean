@@ -1730,7 +1730,10 @@ def repB (g : PGhost) (anch : Bool) (k : Nat) (S : Util.Determinize.State) (mat 
         p != k || isCapSt nfa q || !g.useful q k || (thS.any fun (q', s') => q' == q && s' ≤ s) || rs.any (· ≤ s))
     then "covers" else
   if !lookOkB nfa hay hs k S then "look" else
-  if !(g.ms.all fun (_, s, e) => !(e < k) || rs.any (· ≤ s)) then "accounted" else ""
+  if !(g.ms.all fun (_, s, e) => !(e < k) || rs.any (· ≤ s)) then "accounted" else
+  let L := recompT nfa S (unitAtT hay k)
+  if !(nfa.startAnchored == nfa.startUnanchored || !L.contains (prefixStateT nfa) ||
+      L.getLast? == some (prefixStateT nfa)) then "prefix_last" else ""
 
 /-- The look-arounds that hold at `pos` (the look matcher's own answer). -/
 def lookTrueB (nfa : NFA) (hay : ByteArray) (hs pos : Nat) : Hir.LookSet :=

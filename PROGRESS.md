@@ -19927,3 +19927,45 @@ block of PLAN.md before and after): exactly the changes above (OpenOn, `parent_u
 Stubs: none added or removed. Performance notes: none.
 
 Next: the A6 session (Q-52 and Q-53: P20.17c, P20.17e, P20.17f, P20.18, P20.19's `CacheOf`); then the tasks in file order from P20.13j; P20.16 and P20.19 wait for the user's answer to Q-54.
+
+## Session 324: 2026-11-28: A-47 applied to Q-52 and Q-53 (PR-37, PR-38)
+
+The second of the two sessions that apply A-47 (the user's "option A for all" to Q-47 to Q-53). Started from `9087cd2e2db1f6963a6e44473a520894e65c0e18`. A worker of the Phase 20 run
+(worktree `phase20`, branch `semaraugusto/phase20`). No port change: `leangrep` is the same binary. PR-36 and PR-39 are not applied (P20.16 and the `hsz` of PR-39's option X wait for Q-54).
+
+**Applied, item by item.**
+1. **PR-37 (Q-52), `DFA.trySearchFwd_spec` (P20.18).** `∀ input c, Inv c → input.anchored = .no → Inv ((dfa.trySearchFwd input).run c).2 ∧ (input.Valid → …)`, with the printed rest
+   minus its own `input.anchored = .no →`; every other character and the `PRIMARY_SPEC` line as before; the "Q-52 answered" line replaced by the session 324 line.
+2. **PR-37, P20.19's `Regex.CacheOf`.** `searchHalf`, `isMatch`, `search`, `searchSlots` each take `(hno : input.anchored = .no)` after `(h : Regex.CacheOf re c)`; `create` and the two theorems unchanged;
+   the last line of P20.19 says Q-54 may add a size hypothesis to the same constructors.
+3. **P20.17.** The session 324 line after the session 310 line: the loop task (P20.17h) can be written.
+4. **PR-38 (Q-53), `Rep`.**
+   - `LeangrepProofs/RegexAutomata/Util/Determinize.lean`: the field `prefix_last : nfa.startAnchored ≠ nfa.startUnanchored → nfa.prefixState ∈ recomp nfa S (unitAt input.haystack k) →
+     (recomp nfa S (unitAt input.haystack k)).getLast? = some nfa.prefixState`, last in `structure Rep`, with a doc comment; nothing else in the file changed (`Determinize.diff`). The module compiles from scratch
+     (`lake env lean`, 85 s, exit 0, no error: `Determinize.out`); `nextTail_match_state` and `nextTail_match_option` did **not** break (the field adds no matcher), so no name was repaired. Every theorem keeps its name,
+     statement and axiom guard.
+   - PLAN.md P20.17c: the `Rep` bullet has the field; the "How" of `next_rep` (item 5) has PR-38's clause; the "Q-53 answered" line replaced. P20.17c2: the session 324 line after the last session 315 line.
+     P20.17e and P20.17f: each "How" has the clause (P20.17e: the closure of `startUnanchored` ends with `prefixState`, by `PrefixShape` and the stack popping the second alternative last, with the `AdvA.lean` count; P20.17f:
+     `State.Equiv` gives `recomp nfa S u = recomp nfa T u`, so the field moves from `S` to `T`); each "Q-53 answered" line replaced. Statements unchanged.
+   - `Tests/RegexSpec.lean`: `repB` has the case `"prefix_last"` (the field in decidable form, last, as `prefixLastB` of `AdvA.lean`). Every check that calls `repB`, its count before and after (a temporary `dbgTrace` in `report`,
+     removed again; `counts-before-raw.txt`, `counts-after-raw.txt`): `Determinize.Rep` 44,202 and 44,202; `Determinize.next_rep` 34,002 and 34,002; `Determinize.startBuilder_rep` 27,530 and 27,530;
+     `Determinize.rep_equiv` 94,256 and 94,256; all 0 wrong, floors unchanged. `regex-spec`: 141 passed, 0 failed, 0 skipped before and after.
+   - Evidence `Weird.lean` (PR-38's, run against the new `repB`, `Weird.out`): `mkS [1,0,2]` at `k = 1` now returns `"prefix_last"` (it returned `""`); `mkS [0,2,1]` still `""` at `k = 1` and at `k + 1`.
+
+**Exact and checked.** `blocks.diff` (every Lean block of PLAN.md before and after): only the two lines of P20.18 and the five lines of `CacheOf`. `StmtsA47b.lean` (`mkstmts.py`: every block of P20.17a to P20.17g, c3 to c8
+included, each in its own `namespace Stmts`, then P20.18 and P20.19 with the context of `StmtsReal.lean`, on `import LeangrepProofs`) with `StmtsA47b.out`: exit 0, 53 theorems, 53 `declaration uses sorry` warnings,
+nothing else. `verify-printed.py` for P20.17a, b, c, c3 to c8 (`verify-printed-after.txt`): identical to the run on the PLAN.md and module of the start commit (`verify-printed-before.txt`): P20.17b's `look_step` out of
+order and P20.17c's `next_rep` missing, as before, the rest ok.
+
+**Checks and time.** Run first (`runfirst.txt`): `regex-spec: 141 passed, 0 failed, 0 skipped`, 101 s with the build. `leangrep_test regex-spec` alone: 101.0 s before (session 323's `time-after.txt`), 101.2 s after (`time-after.txt`); limit 110 s.
+
+**Counts, before and after** (the four commands, `four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 474 jobs both; `lake test` 76 summary lines, 733,014 passed, 0 failed, 25,968 skipped, exit 0 (unchanged);
+`difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; `-- PRIMARY_SPEC (` lines: 9. `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before
+(`sha-before.txt`) and after (`four-sha.txt`).
+
+**Changed:** `LeangrepProofs/RegexAutomata/Util/Determinize.lean` (the field), `Tests/RegexSpec.lean` (`repB`), `PLAN.md`, `PROGRESS.md`, `PORT_MAP.md` (a note on the `util/determinize/` row). `DECISIONS.md` unchanged.
+**Evidence:** `.lake/p20/A47b/` (`runfirst.txt`, `applyplan.py`, `blocks.diff`, `Determinize.diff`, `Determinize.out`, `repB.patch`, `counts-*-raw.txt`, `Weird.lean`/`Weird.out`, `mkstmts.py`, `StmtsA47b.lean`/`.out`,
+`verify-printed-*.txt`, `four-*`, `time-after.txt`).
+Stubs: none added or removed. Performance notes: none.
+
+Next: the tasks the user's answers let be written: P20.17's loop task (P20.17h) and P20.17c9 to P20.17c12 (P20.17c2's part 2); then the tasks in file order from P20.13j; P20.16 and P20.19 wait for the user's answer to Q-54.
