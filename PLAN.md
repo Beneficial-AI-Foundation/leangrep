@@ -22620,7 +22620,7 @@ index 3f1d6d2..879b19b 100644
 - **Run first**: `regex-spec` checks `prefixes_sound` and `prefixes_exact`.
 - Done when: both theorems compile, with axiom guards and `PRIMARY_SPEC` lines; the four commands pass.
 
-### P20.12 `[ ]` grep-regex's inner literals: `extractUntagged_sound`
+### P20.12 `[x]` grep-regex's inner literals: `extractUntagged_sound`
 
 - Depends on: P20.10.
 - **Statements**, in a new module `LeangrepProofs/GrepRegex/Literal.lean`:
