@@ -2773,3 +2773,116 @@ theorem epsReachL_iff (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (lookHave : L
 #print axioms epsReachL_iff
 
 end Leangrep.RegexAutomata.Util.Determinize
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## Definitions for the tasks P20.17c3 to P20.17c8 (`next_rep`'s pieces, session 315) -/
+
+/-- `next`'s head (the code before the look-behind facts, up to the swap), copied as a function of the two cleared
+sets and the stack: the sets and the stack `next` hands to its tail (`nextTail`). `set1` is the state's IDs inserted
+in order into the first cleared set; when a look-around the state needs became true with the unit, the closure of
+each of them is taken again with the grown `lookHave` into the second, which then becomes `set1`. -/
+def headOf (nfa : NFA) (S : State) (u : Alphabet.Unit) (A1 A2 : SparseSet) (stack : Stack) :
+    SparseSet × SparseSet × Stack :=
+  let set1 := S.iterNfaStateIds.foldl (fun s x => (s.insert x).1) A1
+  if S.lookNeed.isEmpty then (set1, A2, stack) else
+  let lookHave := lookAfter nfa S u
+  if (lookHave.subtract S.lookHave |>.intersect S.lookNeed).isEmpty then (set1, A2, stack)
+  else
+    let r := set1.iter.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2) (stack, A2)
+    (r.2, set1.clear, r.1)
+
+/-- The look-behind facts `nextTail` gives its builder before the loop (its first three `if`s), copied. -/
+def tailBuilder (nfa : NFA) (unit : Alphabet.Unit) (emptyBuilder : StateBuilderEmpty) : StateBuilderMatches := Id.run do
+  let rev := nfa.isReverse
+  let lookm := nfa.lookMatcher
+  let lookSetAny := nfa.lookSetAny
+  let mut builder := emptyBuilder.intoMatches
+  if lookSetAny.containsAnchorLine && unit.isByte lookm.getLineTerminator then
+    builder := builder.setLookHave (·.insert .startLF)
+  if lookSetAny.containsAnchorCrlf
+      && ((rev && unit.isByte '\r'.toUInt8) || (!rev && unit.isByte '\n'.toUInt8)) then
+    builder := builder.setLookHave (·.insert .startCRLF)
+  if lookSetAny.containsWord && !unit.isWordByte then
+    builder := builder.setLookHave (·.insert .wordStartHalfAscii |>.insert .wordStartHalfUnicode)
+  return builder
+
+/-- `nextTail`'s step loop, copied: from the builder `builder` (the look-behind facts), the states of `set1` in order,
+up to the first match state (leftmost-first stops there): a match state adds its pattern ID, a byte range or sparse
+state that matches the unit takes the closure of its target (with the builder's `lookHave`) into `set2`. -/
+def nextLoop (nfa : NFA) (matchKind : MatchKind) (unit : Alphabet.Unit) (set1 : SparseSet)
+    (builder : StateBuilderMatches) (stack : Stack) (set2 : SparseSet) : StateBuilderMatches × Stack × SparseSet :=
+  Id.run do
+  let mut set2 := set2
+  let mut stack := stack
+  let mut builder := builder
+  for nfaId in set1.iter do
+    match nfa.state nfaId with
+    | .union .. | .binaryUnion .. | .fail | .look .. | .capture .. => pure ()
+    | .match pid =>
+      builder := builder.addMatchPatternId pid
+      if !matchKind.continuePastFirstMatch then break
+    | .byteRange trans =>
+      if trans.matchesUnit unit then
+        let (st, s2) := epsilonClosure nfa trans.next builder.lookHave stack set2
+        stack := st
+        set2 := s2
+    | .sparse sparse =>
+      if let some nxt := sparse.matchesUnit unit then
+        let (st, s2) := epsilonClosure nfa nxt builder.lookHave stack set2
+        stack := st
+        set2 := s2
+  return (builder, stack, set2)
+
+/-- `nextTail`'s end, copied: the look-behind flags for a state with NFA states, then `addNfaStates`. -/
+def tailFinish (nfa : NFA) (unit : Alphabet.Unit) (set1 : SparseSet) (builder : StateBuilderMatches)
+    (stack : Stack) (set2 : SparseSet) : StateBuilderNFA × SparseSets × Stack := Id.run do
+  let rev := nfa.isReverse
+  let lookSetAny := nfa.lookSetAny
+  let mut builder := builder
+  if !set2.isEmpty then
+    if lookSetAny.containsWord && unit.isWordByte then
+      builder := builder.setIsFromWord
+    if lookSetAny.containsAnchorCrlf
+        && ((rev && unit.isByte '\n'.toUInt8) || (!rev && unit.isByte '\r'.toUInt8)) then
+      builder := builder.setIsHalfCrlf
+  let builderNfa := addNfaStates nfa set2 builder.intoNfa
+  return (builderNfa, ⟨set1, set2⟩, stack)
+
+/-- The NFA states `q` steps to on `unit` when `nextLoop` passes them to `epsilonClosure`: the target of a byte range
+or sparse state that matches the unit, and none for any other state. -/
+def stepTargets (nfa : NFA) (unit : Alphabet.Unit) (q : StateID) : List StateID :=
+  match nfa.state q with
+  | .byteRange trans => if trans.matchesUnit unit then [trans.next] else []
+  | .sparse sparse => (sparse.matchesUnit unit).toList
+  | _ => []
+
+/-- `Blocks nfa lh roots V0 V`: the list `V` is `V0` followed, root by root, by the closure of each root (`epsilonClosure`
+with the look-arounds `lh`): the new members are exactly the states `NFA.EpsReachL` reaches from the root without
+passing a member so far, and every new member's `EpsStepL` successors are members. The order inside a block is not
+fixed (`epsilonClosure_spec` does not fix it); the order of the blocks is. -/
+inductive Blocks (nfa : NFA) (lh : LookSet) : List StateID → List StateID → List StateID → Prop
+  | nil (V : List StateID) : Blocks nfa lh [] V V
+  | cons (r : StateID) (rs : List StateID) (V new W : List StateID)
+      (hnew : ∀ x, x ∈ new ↔ nfa.EpsReachL lh (· ∈ V) r x)
+      (hcl : ∀ x ∈ new, ∀ y, nfa.EpsStepL lh x y → y ∈ V ++ new)
+      (t : Blocks nfa lh rs (V ++ new) W) : Blocks nfa lh (r :: rs) V W
+
+/-- `nextTail` is its three parts in turn. -/
+theorem nextTail_eq (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (E : StateBuilderEmpty)
+    (set1 set2 : SparseSet) (stack : Stack) :
+    nextTail nfa kind unit E set1 set2 stack =
+      tailFinish nfa unit set1 (nextLoop nfa kind unit set1 (tailBuilder nfa unit E) stack set2).1
+        (nextLoop nfa kind unit set1 (tailBuilder nfa unit E) stack set2).2.1
+        (nextLoop nfa kind unit set1 (tailBuilder nfa unit E) stack set2).2.2 := by
+  simp only [nextTail, nextLoop, tailBuilder, tailFinish, Id.run_bind, Id.run_pure]
+  split <;> split <;> split <;> rfl
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms nextTail_eq
+
+end Leangrep.RegexAutomata.Util.Determinize

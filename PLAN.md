@@ -24241,6 +24241,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17/` (session 309): `Stmts.lean` and `Stmts.out` (the statements typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them from this file), `Adv17.lean` and `Adv17.out` (the adversarial inputs above, run with `lake env lean`), `Defs.lean` (the definitions before they went into the module), `tracer.lean.txt` and `tracer2.lean.txt` (the checks as they were added to `Tests/RegexSpec.lean`), `runfirst-part2.txt`, `Adv18.lean` (PR-37).
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass. (`next_rep` may be split into P20.17c1, … if one session is not enough: Phase 13 rule 7.)
 - Session 314: split (Phase 13 rule 7) into P20.17c1 (`epsilonClosure_spec`, `epsReachL_iff`, done), P20.17c2 (writes the tasks for `next_rep`) and the tasks P20.17c2 writes; P20.17c is done when `next_rep` is proved.
+- Session 315: P20.17c2 wrote P20.17c3 to P20.17c8 (`epsilonClosure_congr`, the head of `next`, `next_head`, the step loop, the state `nextTail` makes, the blocks and `next_look`); P20.17c9 to P20.17c12 (the pieces that state `Rep`, and `next_rep` itself) are written after Q-53 (PR-38).
 
 ### P20.17c1 `[x]` A6: `epsilonClosure_spec` and `epsReachL_iff` (split from P20.17c)
 
@@ -24248,12 +24249,334 @@ index 3f1d6d2..274a274 100644
 - Done when: both compile with P20.17c's printed statements and axiom guards; the four commands pass.
 - Session 314: done.
 
-### P20.17c2 `[ ]` A6: the tasks for `next_rep` (split from P20.17c)
+### P20.17c2 `[~]` A6: the tasks for `next_rep` (split from P20.17c)
 
 - Split from P20.17c in session 314 (Phase 13 rule 7). Depends on: P20.17c1 and P20.17b. A planning task: no proof of `next_rep` here. Write into PLAN.md, directly after this section and before `### P20.17d`, the tasks P20.17c3, P20.17c4, … (one session each, in dependency order; the last proves `next_rep` exactly as printed in P20.17c's block, assembling the others), following PROGRESS.md session 314's route: (1) the head of `next` as `nextTail` on a `(set1, set2, stack)` with `members set1 = recomp nfa S u`, and the congruence of `epsilonClosure` on members (`recomp` builds from `SparseSet.new`, `next` from `sparses.clear`); (2) `recomp`'s thread list (starts, `Threads`, `EpsClosedNC`, the ID facts, the match-state split); (3) the step loop of `nextTail` up to the first match state (the analogue of `PikeVM.nexts.go_spec`); (4) the prefix and `Rep`'s `ids`, `alive`, `closed`, `threads` at `k + 1`, with the anchored case; (5) `ok`, `look`, `record`, `covers`, `accounted` at `k + 1` and `next_rep` itself.
 - **Form** (as P20.17a to P20.17g): heading `[ ]`, "Depends on", the definitions the statements use (new ones compiled and appended at the end of the module, after everything there, never before `nextTail`), the statement block with a `lean-header` block and `:= by` + newline + `sorry`, "How", "Run first", "Adversarial inputs", "Evidence", "Done when". Say in this section, under a "Session" line, how the tasks assemble into `next_rep` (which lemma gives which clause of `Rep` at `k + 1`).
 - **Exact and checked:** every new statement block extracted with its `lean-header` compiles (`lake env lean`, exit 0, only `declaration uses 'sorry'` warnings, one per theorem); a `regex-spec` check per statement (or conjunct) named after it, floor 95% of its count, every existing floor kept, the suite under 110 s; for each statement at least one hand-built adversarial input that meets its hypotheses (a set that is not `recomp`, members in another order, a stack not empty, a state that is not `S.Ok`, an NFA not from the compiler), `#eval`ed in a scratch file with its `.out`. If a check shows a printed statement of P20.17a to P20.17c, or `Rep`, wrong: stop and ask.
 - Done when: the tasks are in PLAN.md with statements that typecheck as above and checks that pass; the four commands pass (`lake test` 733,003 + k passed, `regex-spec` 130 + k); `leangrep` unchanged.
+- Session 315: written so far: P20.17c3 to P20.17c8 (the pieces whose statements do not mention `Rep`), below. **How the tasks assemble into `next_rep`** (the proof of the last task, P20.17c12, written after Q-53: it uses `next_head` with `Q` the conclusion of `next_rep`, so that the proof is about `nextTail nfa kind u E s1 s2 stk` with `s1`, `s2`, `stk` valid, `members s1 = recomp nfa S u` and `stk` empty): the three conjuncts before the `∃` are `nextTail_state` (`.2.1.set1 = s1`, whose `Wf` is the head's; `set2.Wf`; `.2.2.items = #[]`); in `Rep` at `k + 1`: `ok` is `nextTail_state`'s first conjunct; `look` is `next_look`; the state's match flag and pattern are `nextTail_state`'s `isMatch` and `matchPattern 0` (the first match state of `recomp nfa S u` is the first one of `th`, since match states are neither prefix nor capture states: `Rep.ids`); `ids`, `threads`, `closed`, `covers`, `alive`, `prefix_last` (if Q-53 takes option A), `record` and `accounted` need the thread list of the new state, which `nextTail_blocks` gives as blocks (`Blocks nfa (behindLook nfa b) roots (members s2) W`, with `nextTail_state`'s `decode.ids = W.filter …`, and the roots the targets of the stepped threads, `stepTargets`) and `recomp nfa S' u'` at `k + 1` (the state `S'` is `State.Ok`, so `headOf_spec` and `closureFold_congr` give `recomp nfa S' u'` as `W` without captures or as a second `Blocks` with `lookAfter`, by `epsilonClosure_spec`): the tasks that state this use `Rep` and wait for Q-53 (PR-38: the field `prefix_last` is what makes the order of the blocks, hence `threads`, right). They are, as planned: P20.17c9 (blocks to threads: from `Blocks` with a start for each root, in sorted order, a tagged list whose starts are sorted, whose states have paths from the anchored start, closed up to captures and covering what `NFA.round_covers` asks); P20.17c10 (the prefix: at `k + 1` the closure of the unanchored start follows the stepped threads when no match was found: `ids`, `alive`, `prefix_last`, the anchored case); P20.17c11 (`record`, `covers`, `accounted` at `k + 1`, with `NFA.round_covers`, `NFA.round_end` and `PikeVM.round_spec`'s argument); P20.17c12 (`next_rep` as printed in P20.17c).
+- Session 315 (done): P20.17c3 to P20.17c8 are written and checked; `P20.17c9` to `P20.17c12` wait for Q-53. P20.17c2 stays `[~]` until they are written.
+
+### P20.17c3 `[ ]` A6: `epsilonClosure_congr`: the closure's members depend only on the set's members (split from P20.17c)
+
+- Split from P20.17c in session 315 (P20.17c2). Depends on: P20.17c1 (`epsilonClosure_spec`, `ecIn`, `ecInner`, `ecOut`, `epsilonClosure_eq`, `loop_inv`, `insert_new`, `insert_old`, `Stack.push_items`, `Stack.extend_items`, `arr_rev_cons`). Does not mention `Rep`.
+- **What it says.** `recomp` builds its sets from `SparseSet.new cap` and an empty stack, `next` from `sparses.clear` (a set an earlier call left: any `dense` and `sparse` contents, `len = 0`) and a stack of any capacity. `epsilonClosure_spec` fixes the new members only as a set, and `Rep.ids` needs their order. So the port's closure, run on two valid sets with the same members (as lists) and two stacks with the same items, gives the same members. The stacks' items stay equal along the run (`push` and `extend` add the same elements), `contains` of a valid set is membership, and `insert` of a new state appends it.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`:
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexSyntax.Hir (LookSet)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+  open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+  ```
+  ```lean
+  theorem epsilonClosure_congr (nfa : NFA) (lookHave : LookSet) (stack stack' : Stack) (set set' : SparseSet)
+      (sid : StateID) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+      (hset : set.Wf nfa.states.size) (hset' : set'.Wf nfa.states.size)
+      (hmem : SparseSet.members set = SparseSet.members set')
+      (hstack : stack.items = #[]) (hstack' : stack'.items = #[]) (hsid : sid.asUsize < nfa.states.size) :
+      SparseSet.members (epsilonClosure nfa sid lookHave stack set).2 =
+        SparseSet.members (epsilonClosure nfa sid lookHave stack' set').2 := by
+    sorry
+  ```
+- **How.** A two-run version of `ecIn_spec`, `ecInner_spec` and `ecOuter_spec` (P20.17c1): the relation `R` on pairs of loop states `(stack, set, id)` (and `(stack, set)` for the outer loop): equal items, `Wf` both at `nfa.states.size`, equal members, equal `id`. A lemma `loop_rel` in the shape of `loop_inv`: `forIn Lean.Loop.mk s f` and `forIn Lean.Loop.mk s' f` in `Id`, with `f` taken at related states: both return `done`, or both `yield`, with related states, and a well-founded measure that decreases on a yield (the states not in the set, then the stack's size: `Prod.Lex`, as `ecOuter_spec`); then the loops end related. One step of `ecIn`: `contains_iff` (both sets valid) makes the two `contains` answers equal, so the `if` agrees; `insert_new` and `add_wf` (`hsz` gives `cap ≤ StateID.LIMIT`; the state is `< cap` by `nfa.WF`: the successors of a state are in range) keep both valid with members `++ [id]`; the successors depend on `nfa.state id` only; `Stack.push_items` and `Stack.extend_items` keep the items equal. The outer loop pops the same last item of equal item arrays (`arr_rev_cons`). Use `epsilonClosure_eq` (the copies `ecOut`, `ecIn` equal the port's by `rfl`). If the two-run `loop_rel` is longer than a session, split it as P20.17c1 did: the inner loop (`ecIn`, `ecInner`), then the outer loop and the theorem.
+- **Run first**: `lake test -- regex-spec`: `Determinize.epsilonClosure_congr` (215,136 checks, floor 204,379: `epsilonClosure` of the port from two NFA states, two positions, three seed sets and three look sets (none, all, those the look matcher holds), on every corpus DFA and the hand-built NFAs, with the seed in a set built by `setOf` and in a set filled with every state, cleared and then given the seed (`dirtyOf`: junk in `dense` and `sparse`), and with the stack `{}` and a stack with spare capacity (`roomyStack`): equal members, the second set valid, the stack empty). The suite took 95 s before the new checks and 100 s after (`lake test -- regex-spec`, `runfirst.txt` and `runafter.txt`; under a heavier load the old suite took 107 s and the new one 112 s): the nine checks add about 5 s.
+- **Adversarial inputs** (`AdvC2.lean`, `AdvC2.out`; the first meets the hypotheses, the others break one on purpose): a set with junk in `dense` past `len` (the first `#eval`: `[3, 0, 1, 2]` both ways, the junk array `[3, 2, 1, 0]`); the same members in another order (`hmem` is list equality: `[2, 3, 0, 1]` and `[3, 2, 0, 1]`); a stack with an item the closure then pops and closes (`hstack`: `[0, 2, 1]` against `[0, 2, 1, 3]`); an id at or above the state count (`hsid`: the sets index out of range; not run, in the file as a comment).
+- **Evidence**: `.lake/p20/P20.17c2/` (session 315): `Stmts-c2.lean` and `Stmts-c2.out` (the statements of P20.17a to P20.17c8 typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them), `AdvC2.lean` and `AdvC2.out` (the adversarial inputs, run with `lake env lean`), `Defs.lean` and `append.lean` (the new definitions before and as appended to the module), `tests-new.lean` (the checks as added to `Tests/RegexSpec.lean`), `counts4.txt` and `floors.txt` (the counts the floors come from), `runfirst.txt`, `Weird.lean`/`Enum.lean` (PR-38).
+- Done when: `epsilonClosure_congr` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.17c4 `[ ]` A6: the head of `next`: `insertFold_congr`, `closureFold_congr` and `headOf_spec` (split from P20.17c)
+
+- Split from P20.17c in session 315 (P20.17c2). Depends on: P20.17c3 (`epsilonClosure_congr`) and P20.17c1 (`epsilonClosure_spec`). Does not mention `Rep`.
+- **Definitions** (compiled in session 315 and appended at the end of `LeangrepProofs/RegexAutomata/Util/Determinize.lean`, after `epsReachL_iff`; the statements use them). `headOf nfa S u A1 A2 stack` is `next`'s head, copied as a function of the two cleared sets and the stack: the sets and the stack `next` hands to `nextTail`. It was checked equal to the port's head on every traced transition (P20.17c5's check `Determinize.next_head`: the result of `next` is `nextTail` of `headOf`'s three components, bytes, sets and stack):
+  ```lean-def
+  /-- `next`'s head (the code before the look-behind facts, up to the swap), copied as a function of the two cleared
+  sets and the stack: the sets and the stack `next` hands to its tail (`nextTail`). `set1` is the state's IDs inserted
+  in order into the first cleared set; when a look-around the state needs became true with the unit, the closure of
+  each of them is taken again with the grown `lookHave` into the second, which then becomes `set1`. -/
+  def headOf (nfa : NFA) (S : State) (u : Alphabet.Unit) (A1 A2 : SparseSet) (stack : Stack) :
+      SparseSet × SparseSet × Stack :=
+    let set1 := S.iterNfaStateIds.foldl (fun s x => (s.insert x).1) A1
+    if S.lookNeed.isEmpty then (set1, A2, stack) else
+    let lookHave := lookAfter nfa S u
+    if (lookHave.subtract S.lookHave |>.intersect S.lookNeed).isEmpty then (set1, A2, stack)
+    else
+      let r := set1.iter.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2) (stack, A2)
+      (r.2, set1.clear, r.1)
+  ```
+- **Statement**, in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`:
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexSyntax.Hir (LookSet)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+  open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+  ```
+  ```lean
+  theorem insertFold_congr (cap : Nat) (ids : Array StateID) (s s' : SparseSet) (hcap : cap ≤ StateID.LIMIT)
+      (hs : s.Wf cap) (hs' : s'.Wf cap) (hmem : SparseSet.members s = SparseSet.members s')
+      (hids : ∀ x ∈ ids.toList, x.asUsize < cap) :
+      (ids.foldl (fun s x => (s.insert x).1) s).Wf cap ∧ (ids.foldl (fun s x => (s.insert x).1) s').Wf cap ∧
+        SparseSet.members (ids.foldl (fun s x => (s.insert x).1) s) =
+          SparseSet.members (ids.foldl (fun s x => (s.insert x).1) s') := by
+    sorry
+
+  theorem closureFold_congr (nfa : NFA) (lookHave : LookSet) (ids : Array StateID) (stack stack' : Stack)
+      (set set' : SparseSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+      (hset : set.Wf nfa.states.size) (hset' : set'.Wf nfa.states.size)
+      (hmem : SparseSet.members set = SparseSet.members set')
+      (hstack : stack.items = #[]) (hstack' : stack'.items = #[]) (hids : ∀ x ∈ ids.toList, x.asUsize < nfa.states.size) :
+      (ids.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2) (stack, set)).2.Wf
+          nfa.states.size ∧
+        (ids.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2) (stack, set)).1.items =
+          #[] ∧
+        (ids.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2) (stack', set')).2.Wf
+          nfa.states.size ∧
+        SparseSet.members
+            (ids.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2) (stack, set)).2 =
+          SparseSet.members
+            (ids.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id lookHave p.1 p.2) (stack', set')).2 := by
+    sorry
+
+  theorem headOf_spec (nfa : NFA) (S : State) (u : Alphabet.Unit) (A1 A2 : SparseSet) (stack : Stack)
+      (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hS : S.Ok nfa)
+      (hA1 : A1.Wf nfa.states.size) (hA2 : A2.Wf nfa.states.size) (hl1 : A1.len = 0) (hl2 : A2.len = 0)
+      (hstack : stack.items = #[]) :
+      (headOf nfa S u A1 A2 stack).1.Wf nfa.states.size ∧ (headOf nfa S u A1 A2 stack).2.1.Wf nfa.states.size ∧
+        (headOf nfa S u A1 A2 stack).2.1.len = 0 ∧ (headOf nfa S u A1 A2 stack).2.2.items = #[] ∧
+        SparseSet.members (headOf nfa S u A1 A2 stack).1 = recomp nfa S u := by
+    sorry
+  ```
+- **How.** `insertFold_congr`: `Array.foldl` is `List.foldl` on `toList`; induction on the list with `insert_new`, `insert_old`, `contains_iff` and `add_wf` (`hcap`; `hids` gives the range); the members of both sides stay equal. `closureFold_congr`: induction on the list, `epsilonClosure_congr` for the members, `epsilonClosure_spec` for `Wf` and the empty stack (`hids` plus `hwf` give `hsid`). `headOf_spec`: unfold `headOf` and `recomp`; the first `foldl` is `insertFold_congr` from `A1` (valid, `len = 0`, so no members) and from `SparseSet.new cap` (`SparseSet.resize_wf`, `hsz`); `S.Ok` gives the ids `< cap` (`hS`); in the closure branch, `SparseSet.iter_toList` gives the same arrays for both (the members agree), `closureFold_congr` the members, `SparseSet.clear_wf` the validity of `set1.clear` and its `len = 0`; the lookup `lookAfter nfa S u` is the same text in `recomp` and `headOf`, so the two `if`s agree.
+- **Run first**: `lake test -- regex-spec`: `Determinize.insertFold_congr` (59,780 checks, floor 56,791: five arrays of ids (none, all, the even ones, the last twenty reversed, all twice) folded into `SparseSet.new` and into `dirtyOf`, with an empty seed and with one state: both valid, equal members), `Determinize.closureFold_congr` (179,340 checks, floor 170,373: the same arrays under the three look sets, with `{}` and `roomyStack` and with the two sets: both results valid, the stacks empty, equal members), `Determinize.headOf_spec` (68,004 checks, floor 64,603: at every transition of every traced search of the corpus's DFAs and the hand-built NFAs, for the unit read and for the end of input, with the cache's own cleared sets (junk left by the cache's earlier `next` calls): the three results valid, `set2` empty, the stack empty, and `members set1` equal to `recomp`). The suite took 95 s before the new checks and 100 s after (`lake test -- regex-spec`, `runfirst.txt` and `runafter.txt`; under a heavier load the old suite took 107 s and the new one 112 s): the nine checks add about 5 s.
+- **Adversarial inputs** (`AdvC2.lean`, `AdvC2.out`): repeated ids in the array (`insertFold`: each inserted once); a state whose look-around became true with the next unit, so that `recomp` takes the closure again (`look-cycle`: `recomp` is `[1, 2, 3]` on `a` and `[1, 2]` on a space, and `headOf`'s `set1` is `[1, 2, 3]` with `set2` empty and the stack empty); a first set with members (`hl1`: `[0, 2]` against `recomp`'s `[2]`); junk in both cleared sets (`dirtyOf`: the statement). A state with an id past the state count is not built (`hS`); a stack with an item or a set with `len` not 0 are excluded by `hstack`, `hl1`, `hl2`.
+- **Evidence**: `.lake/p20/P20.17c2/` (session 315): `Stmts-c2.lean` and `Stmts-c2.out` (the statements of P20.17a to P20.17c8 typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them), `AdvC2.lean` and `AdvC2.out` (the adversarial inputs, run with `lake env lean`), `Defs.lean` and `append.lean` (the new definitions before and as appended to the module), `tests-new.lean` (the checks as added to `Tests/RegexSpec.lean`), `counts4.txt` and `floors.txt` (the counts the floors come from), `runfirst.txt`, `Weird.lean`/`Enum.lean` (PR-38).
+- Done when: the three theorems compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
+
+### P20.17c5 `[ ]` A6: `next_head`: `next` is `nextTail` on the sets `headOf` gives (split from P20.17c)
+
+- Split from P20.17c in session 315 (P20.17c2). Depends on: P20.17c4 (`headOf`, `headOf_spec`), P20.17b2 (`nextTail`, and the way `next_flags` unfolds `next`). Does not mention `Rep`.
+- **What it says.** In the form that works on `next` (P20.17b2: an equation of `next` with a restructured copy cannot be proved by `rfl`, and `simp` then `rfl` fails too: the tree of `if`s of `next` splits on the look-ahead facts before the look-behind facts, and a copy with the head first splits the other way, checked in session 315): any property `Q` of `nextTail`'s result that holds for every valid `s1`, `s2`, `stk` (`s2` empty, `stk` without items, `members s1 = recomp nfa S u`) holds of `next`'s. P20.17f's `next_scratch` and `next_ok` use it as well (`u` is any unit, `E` any builder).
+- **Statement**, in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`:
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexSyntax.Hir (LookSet)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+  open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+  ```
+  ```lean
+  theorem next_head (nfa : NFA) (kind : MatchKind) (sparses : SparseSets) (stack : Stack) (S : State)
+      (u : Alphabet.Unit) (E : StateBuilderEmpty) (Q : StateBuilderNFA × SparseSets × Stack → Prop)
+      (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hS : S.Ok nfa)
+      (hs1 : sparses.set1.Wf nfa.states.size) (hs2 : sparses.set2.Wf nfa.states.size) (hstack : stack.items = #[])
+      (h : ∀ s1 s2 stk, s1.Wf nfa.states.size → s2.Wf nfa.states.size → s2.len = 0 → stk.items = #[] →
+        SparseSet.members s1 = recomp nfa S u → Q (nextTail nfa kind u E s1 s2 stk)) :
+      Q (next nfa kind sparses stack S u E) := by
+    sorry
+  ```
+- **How.** The way of `next_flags` (P20.17b2 (D)): `simp (config := {maxSteps := 5000000}) only [next, Id.run, pure, bind]` gives a pure tree of about fifty leaves of the form `nextTail`'s body or, after the loop, the inlined tail; use `nextTail` unfolded on the leaves with the same `simp` call (as `next_flags` does), then `repeat'` of `with_reducible exact h _ _ _ …` or `ite_inv` (`Decidable` instance implicit). At each leaf the sets are `headOf`'s components in one branch: apply `headOf_spec` (it needs `hS`, `hs1`, `hs2` with `SparseSet.clear_wf`, `hstack`) and the leaf's `s1`, `s2`, `stk` are `headOf nfa S u sparses.clear.set1 sparses.clear.set2 stack` unfolded: the three look-behind `if`s and the look-ahead facts (`lookAfter`) agree with the leaf's path conditions (`simp [lookAfter]` under the conditions). Do not use `mvcgen` and do not `rfl` `next` against a restructured copy (sessions 312 and 313). If the leaves do not match `headOf`'s branches by `exact`, state one lemma per leaf shape (the two shapes: `set1` the inserted set with `set2` as it is, and `set1` the closure result with `set2 := set1.clear`).
+- **Run first**: `lake test -- regex-spec`: `Determinize.next_head` (68,004 checks, floor 64,603: at every transition of every traced search, for the unit read and for the end of input, `next` run directly on the cache's dirty sets equals `nextTail` of `headOf` on the cleared sets: the builder's bytes, `set1`, `set2` (length, `dense` and `sparse`) and the stack's items). The suite took 95 s before the new checks and 100 s after (`lake test -- regex-spec`, `runfirst.txt` and `runafter.txt`; under a heavier load the old suite took 107 s and the new one 112 s): the nine checks add about 5 s.
+- **Adversarial inputs** (`AdvC2.lean`, `AdvC2.out`): sets another call left dirty (the first `#eval` of the c5 group: the equation holds, `(true, true, true)`); a stack with an item (`hstack`: `next` on `prefix-by-hand` gives ids `[0, 2, 1]` without it and `[0, 2, 1, 3]` with it); a state with a look state that needs a fact (`look-cycle`: the closure branch of the head); the end of input as the unit. A state that is not `State.Ok` is excluded by `hS`.
+- **Evidence**: `.lake/p20/P20.17c2/` (session 315): `Stmts-c2.lean` and `Stmts-c2.out` (the statements of P20.17a to P20.17c8 typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them), `AdvC2.lean` and `AdvC2.out` (the adversarial inputs, run with `lake env lean`), `Defs.lean` and `append.lean` (the new definitions before and as appended to the module), `tests-new.lean` (the checks as added to `Tests/RegexSpec.lean`), `counts4.txt` and `floors.txt` (the counts the floors come from), `runfirst.txt`, `Weird.lean`/`Enum.lean` (PR-38).
+- Done when: `next_head` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.17c6 `[ ]` A6: the step loop of `next`: `nextLoop_spec` (split from P20.17c)
+
+- Split from P20.17c in session 315 (P20.17c2). Depends on: P20.17c1 (`epsilonClosure_spec`), P20.17b2 (`forIn_inv`, `MInv`, `Hdr_addMatchPatternId`, `nextTail`), P20.17a (`addMatchPatternId_wf`). Does not mention `Rep`.
+- **Definitions** (compiled in session 315 and appended at the end of the module, after `headOf`; the statement uses them). `tailBuilder` is `nextTail`'s three look-behind `if`s, `nextLoop` its `for` loop, `tailFinish` its end; `stepTargets nfa unit q` is what the loop passes to `epsilonClosure` for the state `q`; `Blocks nfa lh roots V0 V` says `V` is `V0` followed, root by root, by the closure of each root under the look-arounds `lh` (the order inside a block is not fixed, the order of the blocks is). `nextTail_eq` is proved: `nextTail` is `tailFinish` of `nextLoop` of `tailBuilder` (`simp only [nextTail, nextLoop, tailBuilder, tailFinish, Id.run_bind, Id.run_pure]` and `split <;> split <;> split <;> rfl`; `simp only [.., Id.run, bind, pure]` and a plain `rfl` do not work), with the axiom guard. The copies are checked equal to `nextTail`'s text by the proof of `nextTail_eq` itself.
+  ```lean-def
+  /-- The look-behind facts `nextTail` gives its builder before the loop (its first three `if`s), copied. -/
+  def tailBuilder (nfa : NFA) (unit : Alphabet.Unit) (emptyBuilder : StateBuilderEmpty) : StateBuilderMatches := Id.run do
+    let rev := nfa.isReverse
+    let lookm := nfa.lookMatcher
+    let lookSetAny := nfa.lookSetAny
+    let mut builder := emptyBuilder.intoMatches
+    if lookSetAny.containsAnchorLine && unit.isByte lookm.getLineTerminator then
+      builder := builder.setLookHave (·.insert .startLF)
+    if lookSetAny.containsAnchorCrlf
+        && ((rev && unit.isByte '\r'.toUInt8) || (!rev && unit.isByte '\n'.toUInt8)) then
+      builder := builder.setLookHave (·.insert .startCRLF)
+    if lookSetAny.containsWord && !unit.isWordByte then
+      builder := builder.setLookHave (·.insert .wordStartHalfAscii |>.insert .wordStartHalfUnicode)
+    return builder
+
+  /-- `nextTail`'s step loop, copied: from the builder `builder` (the look-behind facts), the states of `set1` in order,
+  up to the first match state (leftmost-first stops there): a match state adds its pattern ID, a byte range or sparse
+  state that matches the unit takes the closure of its target (with the builder's `lookHave`) into `set2`. -/
+  def nextLoop (nfa : NFA) (matchKind : MatchKind) (unit : Alphabet.Unit) (set1 : SparseSet)
+      (builder : StateBuilderMatches) (stack : Stack) (set2 : SparseSet) : StateBuilderMatches × Stack × SparseSet :=
+    Id.run do
+    let mut set2 := set2
+    let mut stack := stack
+    let mut builder := builder
+    for nfaId in set1.iter do
+      match nfa.state nfaId with
+      | .union .. | .binaryUnion .. | .fail | .look .. | .capture .. => pure ()
+      | .match pid =>
+        builder := builder.addMatchPatternId pid
+        if !matchKind.continuePastFirstMatch then break
+      | .byteRange trans =>
+        if trans.matchesUnit unit then
+          let (st, s2) := epsilonClosure nfa trans.next builder.lookHave stack set2
+          stack := st
+          set2 := s2
+      | .sparse sparse =>
+        if let some nxt := sparse.matchesUnit unit then
+          let (st, s2) := epsilonClosure nfa nxt builder.lookHave stack set2
+          stack := st
+          set2 := s2
+    return (builder, stack, set2)
+
+  /-- `nextTail`'s end, copied: the look-behind flags for a state with NFA states, then `addNfaStates`. -/
+  def tailFinish (nfa : NFA) (unit : Alphabet.Unit) (set1 : SparseSet) (builder : StateBuilderMatches)
+      (stack : Stack) (set2 : SparseSet) : StateBuilderNFA × SparseSets × Stack := Id.run do
+    let rev := nfa.isReverse
+    let lookSetAny := nfa.lookSetAny
+    let mut builder := builder
+    if !set2.isEmpty then
+      if lookSetAny.containsWord && unit.isWordByte then
+        builder := builder.setIsFromWord
+      if lookSetAny.containsAnchorCrlf
+          && ((rev && unit.isByte '\n'.toUInt8) || (!rev && unit.isByte '\r'.toUInt8)) then
+        builder := builder.setIsHalfCrlf
+    let builderNfa := addNfaStates nfa set2 builder.intoNfa
+    return (builderNfa, ⟨set1, set2⟩, stack)
+
+  /-- The NFA states `q` steps to on `unit` when `nextLoop` passes them to `epsilonClosure`: the target of a byte range
+  or sparse state that matches the unit, and none for any other state. -/
+  def stepTargets (nfa : NFA) (unit : Alphabet.Unit) (q : StateID) : List StateID :=
+    match nfa.state q with
+    | .byteRange trans => if trans.matchesUnit unit then [trans.next] else []
+    | .sparse sparse => (sparse.matchesUnit unit).toList
+    | _ => []
+
+  /-- `Blocks nfa lh roots V0 V`: the list `V` is `V0` followed, root by root, by the closure of each root (`epsilonClosure`
+  with the look-arounds `lh`): the new members are exactly the states `NFA.EpsReachL` reaches from the root without
+  passing a member so far, and every new member's `EpsStepL` successors are members. The order inside a block is not
+  fixed (`epsilonClosure_spec` does not fix it); the order of the blocks is. -/
+  inductive Blocks (nfa : NFA) (lh : LookSet) : List StateID → List StateID → List StateID → Prop
+    | nil (V : List StateID) : Blocks nfa lh [] V V
+    | cons (r : StateID) (rs : List StateID) (V new W : List StateID)
+        (hnew : ∀ x, x ∈ new ↔ nfa.EpsReachL lh (· ∈ V) r x)
+        (hcl : ∀ x ∈ new, ∀ y, nfa.EpsStepL lh x y → y ∈ V ++ new)
+        (t : Blocks nfa lh rs (V ++ new) W) : Blocks nfa lh (r :: rs) V W
+
+  /-- `nextTail` is its three parts in turn. -/
+  theorem nextTail_eq (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (E : StateBuilderEmpty)
+      (set1 set2 : SparseSet) (stack : Stack) :
+      nextTail nfa kind unit E set1 set2 stack =
+        tailFinish nfa unit set1 (nextLoop nfa kind unit set1 (tailBuilder nfa unit E) stack set2).1
+          (nextLoop nfa kind unit set1 (tailBuilder nfa unit E) stack set2).2.1
+          (nextLoop nfa kind unit set1 (tailBuilder nfa unit E) stack set2).2.2 := by
+    simp only [nextTail, nextLoop, tailBuilder, tailFinish, Id.run_bind, Id.run_pure]
+    split <;> split <;> split <;> rfl
+  ```
+- **Statement**, in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`:
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexSyntax.Hir (LookSet)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+  open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+  ```
+  ```lean
+  theorem nextLoop_spec (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (s1 s2 : SparseSet)
+      (b0 : StateBuilderMatches) (stack : Stack) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+      (hkind : kind = .leftmostFirst) (hb0 : b0.Wf) (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size)
+      (hstack : stack.items = #[]) :
+      (nextLoop nfa kind unit s1 b0 stack s2).2.2.Wf nfa.states.size ∧
+        (nextLoop nfa kind unit s1 b0 stack s2).2.1.items = #[] ∧
+        (nextLoop nfa kind unit s1 b0 stack s2).1 =
+          (match (SparseSet.members s1).find? nfa.isMatchState with
+            | some m => match nfa.state m with
+              | .match pid => b0.addMatchPatternId pid
+              | _ => b0
+            | none => b0) ∧
+        Blocks nfa b0.lookHave
+          (((SparseSet.members s1).takeWhile (fun q => !nfa.isMatchState q)).flatMap (stepTargets nfa unit))
+          (SparseSet.members s2) (SparseSet.members (nextLoop nfa kind unit s1 b0 stack s2).2.2) := by
+    sorry
+  ```
+- **How.** A loop invariant of the `forIn` over `set1.iter` (`forIn_inv`, P20.17b2, with `break`; `SparseSet.iter_toList` for the list) on the position in `members s1 = P ++ Q`, as `PikeVM.nexts.go_spec` (P20.15c) does for the thread list: after the states of `P` (none a match state), the builder is `b0`, the stack is empty, `set2` is valid and `Blocks nfa b0.lookHave (P.flatMap (stepTargets nfa unit)) (members s2) (members set2)`. A state that is not a byte range, a sparse state or a match state changes nothing and has no targets. A byte range or sparse state that matches the unit takes `epsilonClosure_spec` (`hsid`: the target is `< cap`, by `nfa.WF`; `hsz`; the builder's `lookHave`, which is `b0`'s: `MInv`, `Hdr.lookHave`) which gives the next block: a helper `Blocks.snoc` (`Blocks lh rs V0 V` and the closure of `r` from `V` give `Blocks lh (rs ++ [r]) V0 V'`). The first match state adds its pattern ID (`addMatchPatternId_wf` keeps `hb0`; `Hdr_addMatchPatternId`) and stops (`hkind`: `continuePastFirstMatch` is false for leftmost-first); the states after it are not stepped, which `takeWhile` says. The builder equation is the same induction.
+- **Run first**: `lake test -- regex-spec`: `Determinize.nextLoop_spec` (354,948 checks, floor 337,200: (1) at every transition of every traced search, `nextLoop` from `tailBuilder` on `headOf`'s `set1` and then on four more sets that are not `recomp` (all states, all reversed, the even ones, rotated: the prefix loop state first, a match state in the middle) with an empty second set; (2) on every corpus DFA and the hand-built NFAs, with three headers (a plain one, one with a look set, one with a pattern ID `1`, a word flag and a look set) and `tailBuilder`, three sets (all states, reversed, rotated), two second sets (empty, and a junk-filled one with two members) and the units `a`, the end of input: the result's `set2` valid, the stack empty, the builder's bytes the expected ones (the match state's pattern added, or none) and `Blocks` in decidable form (`blocksB`, which checks each block as a set against `EpsReachL` avoiding the earlier members, and the new members' successors)). The suite took 95 s before the new checks and 100 s after (`lake test -- regex-spec`, `runfirst.txt` and `runafter.txt`; under a heavier load the old suite took 107 s and the new one 112 s): the nine checks add about 5 s.
+- **Adversarial inputs** (`AdvC2.lean`, `AdvC2.out`): a set that is not `recomp` (`prefix-by-hand` with the prefix loop state first, `[1, 0, 2]`: `set2` `[0, 2, 1, 3]`, `Blocks` true: the statement does not read the order the DFA builds); a match state before the byte states (`match-first`: the loop stops at it, `set2` empty, the builder's match bit set); the end of input as the unit (nothing is stepped: `[]`); the all-matches kind (`hkind`: the loop goes past the first match, `Blocks` with the `takeWhile` roots is false); a header with the pattern-ID bit and nine bytes (`hb0`: `bmWfB` false; `addMatchPatternId` would write out of range).
+- **Evidence**: `.lake/p20/P20.17c2/` (session 315): `Stmts-c2.lean` and `Stmts-c2.out` (the statements of P20.17a to P20.17c8 typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them), `AdvC2.lean` and `AdvC2.out` (the adversarial inputs, run with `lake env lean`), `Defs.lean` and `append.lean` (the new definitions before and as appended to the module), `tests-new.lean` (the checks as added to `Tests/RegexSpec.lean`), `counts4.txt` and `floors.txt` (the counts the floors come from), `runfirst.txt`, `Weird.lean`/`Enum.lean` (PR-38).
+- Done when: `nextLoop_spec` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.17c7 `[ ]` A6: the state `nextTail` makes: `nextTail_state` (split from P20.17c)
+
+- Split from P20.17c in session 315 (P20.17c2). Depends on: P20.17c6 (`nextLoop_spec`, `nextTail_eq`, `tailFinish`), P20.17a (`addNfaStates_spec`, `intoNfa_closed`, `setIsFromWord_wf`, `setIsHalfCrlf_wf`, `new_intoMatches_wf`), P20.17b2 (`MInv`, `nextTail_flags`'s machinery). Does not mention `Rep`.
+- **What it says.** What `next_rep` reads of the state `next` makes, for any unit (so `next_ok` of P20.17f is its first conjunct): it is `State.Ok`, its ids are the members of the final `set2` without capture states, it is a match state exactly when the first set has a match state (the loop reaches the first one, which stops it), and its first pattern is that state's; the sets `next` returns keep `set1` as it was and a valid `set2`, and the stack is empty.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`:
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexSyntax.Hir (LookSet)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+  open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+  ```
+  ```lean
+  theorem nextTail_state (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (s1 s2 : SparseSet) (stack : Stack)
+      (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hkind : kind = .leftmostFirst)
+      (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size) (hstack : stack.items = #[]) :
+      (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).1.toState.Ok nfa ∧
+        (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).2.1.set1 = s1 ∧
+        (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).2.1.set2.Wf nfa.states.size ∧
+        (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).2.2.items = #[] ∧
+        (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).1.toState.decode.ids =
+          (SparseSet.members (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).2.1.set2).filter
+            (fun q => nfa.isCaptureState q = false) ∧
+        (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).1.toState.isMatch =
+          ((SparseSet.members s1).find? nfa.isMatchState).isSome ∧
+        (∀ m pid, (SparseSet.members s1).find? nfa.isMatchState = some m → nfa.state m = .match pid →
+          (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).1.toState.matchPattern 0 = pid) := by
+    sorry
+  ```
+- **How.** `rw [nextTail_eq]`, then `nextLoop_spec` (with `b0 := tailBuilder … StateBuilderEmpty.new`: `Wf` by `new_intoMatches_wf` and the three `setLookHave_wf`, after splitting the three look-behind `if`s as `nextTail_flags` does) for the valid `set2`, the empty stack and the builder; `tailFinish`: the two flag setters keep `Wf` (`setIsFromWord_wf`, `setIsHalfCrlf_wf`), `intoNfa_closed` gives a closed header with `prevNfaStateId = ZERO`, and its `lookNeed` is empty (`MInv`), so `addNfaStates_spec` (`hsz`, `set2` valid) gives `State.Ok`, `decode.ids`, `isMatch` (`= ReprSlice.isMatch b.repr`: the builder's match bit, set exactly when `addMatchPatternId` ran: the loop's builder equation) and `matchPatternIds` (one pattern: the match state's `pid`, and `matchPattern 0` of a state with one pattern ID, or with the match bit and no ID list when `pid` is zero: `State.matchPattern`). `set1` is `⟨set1, set2⟩`'s first field by `rfl`.
+- **Run first**: `lake test -- regex-spec`: `Determinize.nextTail_state` (139,740 checks, floor 132,753: `nextTail` on `headOf`'s sets at every transition (the unit read and the end of input) and, on every corpus DFA and the hand-built NFAs, on three sets that are not `recomp` (all states, reversed, rotated) with an empty second set and a junk-filled one, for `a` and the end of input: `stOkB`, `set1` kept, `set2` valid, the stack empty, `iterNfaStateIds` equal to the members of `set2` without captures, `isMatch` equal to "the first set has a match state", and `matchPattern 0` the first match state's pattern). The suite took 95 s before the new checks and 100 s after (`lake test -- regex-spec`, `runfirst.txt` and `runafter.txt`; under a heavier load the old suite took 107 s and the new one 112 s): the nine checks add about 5 s.
+- **Adversarial inputs** (`AdvC2.lean`, `AdvC2.out`): a second set that already has members (`capture-chain`: `set2` `[1, 2, 4]`, the two capture states stay in the set and not in the state: ids `[4]`); two patterns and the match states in reverse order (pattern 1's first: `matchPattern 0` is `1`); a second set that is not valid (a repeated member: `addNfaStates` writes the id twice, `stOkB` false: `hs2`); the end of input as the unit; a first set with the prefix loop state first (the checks' `setOf cap ids.reverse`).
+- **Evidence**: `.lake/p20/P20.17c2/` (session 315): `Stmts-c2.lean` and `Stmts-c2.out` (the statements of P20.17a to P20.17c8 typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them), `AdvC2.lean` and `AdvC2.out` (the adversarial inputs, run with `lake env lean`), `Defs.lean` and `append.lean` (the new definitions before and as appended to the module), `tests-new.lean` (the checks as added to `Tests/RegexSpec.lean`), `counts4.txt` and `floors.txt` (the counts the floors come from), `runfirst.txt`, `Weird.lean`/`Enum.lean` (PR-38).
+- Done when: `nextTail_state` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
+
+### P20.17c8 `[ ]` A6: the thread blocks of the new state, and its look-around facts: `nextTail_blocks`, `next_look` (split from P20.17c)
+
+- Split from P20.17c in session 315 (P20.17c2). Depends on: P20.17c6 (`nextLoop_spec`, `nextTail_eq`), P20.17c7, P20.17b1 and P20.17b2 (`look_step`, `next_flags`). Does not mention `Rep`.
+- **What it says.** `nextTail_blocks`: for a byte `b` and a forward NFA, the closure's look-arounds in the step loop are `behindLook nfa b` (the facts of `next_flags`), so the final `set2` is the blocks of `nextLoop_spec` under them. `next_look`: `LookOk` at `k + 1` for the state `next` makes (`Rep.look`): `look_step` with the flags `next_flags` gives.
+- **Statement**, in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`:
+  ```lean-header
+  namespace Leangrep.RegexAutomata.Util.Determinize
+  open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+  open Leangrep.RegexSyntax.Hir (LookSet)
+  open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+  open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+  ```
+  ```lean
+  theorem nextTail_blocks (nfa : NFA) (kind : MatchKind) (b : UInt8) (s1 s2 : SparseSet) (stack : Stack)
+      (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hkind : kind = .leftmostFirst)
+      (hrev : nfa.reverse = false) (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size)
+      (hstack : stack.items = #[]) :
+      Blocks nfa (behindLook nfa b)
+        (((SparseSet.members s1).takeWhile (fun q => !nfa.isMatchState q)).flatMap (stepTargets nfa (.u8 b)))
+        (SparseSet.members s2)
+        (SparseSet.members (nextTail nfa kind (.u8 b) StateBuilderEmpty.new s1 s2 stack).2.1.set2) := by
+    sorry
+
+  theorem next_look (nfa : NFA) (kind : MatchKind) (input : Input) (k : Nat) (S : State) (sparses : SparseSets)
+      (stack : Stack) (hsum : nfa.LookSummary) (hrev : nfa.reverse = false) (hhs : input.haystackStart ≤ k)
+      (hk : k < input.haystack.size)
+      (hq : nfa.lookSetAny.containsWordUnicode = true →
+        input.haystack[k]! < 0x80 ∧ (k + 1 < input.haystack.size → input.haystack[k + 1]! < 0x80)) :
+      LookOk nfa input (k + 1)
+        (next nfa kind sparses stack S (unitAt input.haystack k) StateBuilderEmpty.new).1.toState := by
+    sorry
+  ```
+- **How.** `nextTail_blocks`: `nextLoop_spec` for `b0 = tailBuilder nfa (.u8 b) StateBuilderEmpty.new` after `nextTail_eq` (the final `set2` is the one `nextLoop` returns: `tailFinish` keeps it), and `(tailBuilder nfa (.u8 b) StateBuilderEmpty.new).lookHave = behindLook nfa b` (`hrev`; the three `if`s with `lookHave_setLookHave`, `contains_*` and `readRepr_writeRepr`, as the leaf of `nextTail_flags`). `next_look`: `look_step nfa input k B hsum hrev hhs hk hq hflags` with `B` the state `next` makes and `hflags` from `next_flags nfa kind input.haystack k S sparses stack hrev hk` (its conclusion says `isFromWord`, `isHalfCrlf` and `lookHave` for a non-empty `lookNeed`; it is stated with `hay[k]!` and `unitAt hay k`, as `look_step`'s `hflags`).
+- **Run first**: `lake test -- regex-spec`: `Determinize.nextTail_blocks` (69,870 checks, floor 66,376: the checks of `nextTail_state`'s inputs with a byte as unit on a forward NFA: `Blocks` in decidable form with `behindLook`), `Determinize.next_look` (33,084 checks, floor 31,429: at every transition of every traced search where the bytes at `k` and `k + 1` are ASCII when the NFA has a Unicode word look (`hq`), `lookOkB` at `k + 1` for the state `next` makes). The suite took 95 s before the new checks and 100 s after (`lake test -- regex-spec`, `runfirst.txt` and `runafter.txt`; under a heavier load the old suite took 107 s and the new one 112 s): the nine checks add about 5 s.
+- **Adversarial inputs** (`AdvC2.lean`, `AdvC2.out`): a reverse NFA (`hrev`: for `\r` and `(?mR:^)a` the builder `nextTail` makes has the bit `16` (`startCRLF`) and `behindLook` of the forward NFA has none: `(16, 0, 0)`); a Unicode word look and a non-ASCII byte after the position (`hq`: for `a\b` on `aé` the state needs a look (`lookNeed` not empty) and `lookOkB` is false at `k + 1`, which is why `hq` is in the statement; on `ab` it is true); a state with an empty `lookNeed` (`LookOk` claims nothing: `(true, true)`).
+- **Evidence**: `.lake/p20/P20.17c2/` (session 315): `Stmts-c2.lean` and `Stmts-c2.out` (the statements of P20.17a to P20.17c8 typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them), `AdvC2.lean` and `AdvC2.out` (the adversarial inputs, run with `lake env lean`), `Defs.lean` and `append.lean` (the new definitions before and as appended to the module), `tests-new.lean` (the checks as added to `Tests/RegexSpec.lean`), `counts4.txt` and `floors.txt` (the counts the floors come from), `runfirst.txt`, `Weird.lean`/`Enum.lean` (PR-38).
+- Done when: `nextTail_blocks` and `next_look` compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 
 ### P20.17d `[ ]` A6: the compiler's facts the lazy DFA reads: `compile_lookSummary`, `compile_prefixShape`, `compile_size`, `compile_prefixLooks`, `compile_byteSummary`
 
