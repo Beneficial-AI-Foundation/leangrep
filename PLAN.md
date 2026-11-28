@@ -23868,7 +23868,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`; statements typechecked as in P20.15a.
 - Done when: `PikeVM.startClosure_spec` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
 
-### P20.15e `[ ]` A2: one round of `searchLoop` keeps `LoopInv`
+### P20.15e `[x]` A2: one round of `searchLoop` keeps `LoopInv`
 
 - Split from P20.15 (its item 4) in session 300. Depends on: P20.15a, P20.15c, P20.15d.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean` (the round is `nexts`, the update of `hmPid` and `hmAt`, the swap and `nextSet.clear`, written out as `searchLoop` writes them; the earliest exit and the recursive call are P20.15f's):

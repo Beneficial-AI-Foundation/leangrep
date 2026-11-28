@@ -1669,5 +1669,262 @@ theorem PikeVM.startClosure_spec (self : PikeVM) (input : Input) (anch : Bool) (
 #guard_msgs in
 #print axioms PikeVM.startClosure_spec
 
+theorem PatternID.newUnchecked_asUsize (p : PatternID) : PatternID.newUnchecked p.asUsize = p := by
+  obtain ⟨⟨a⟩⟩ := p
+  simp [PatternID.newUnchecked, SmallIndex.newUnchecked, PatternID.asUsize, SmallIndex.asUsize]
+
+/-- `find?` and `takeWhile` split a list at the same place: the part before the first hit, the hit, the rest. -/
+theorem list_find_split {α : Type} (p : α → Bool) : ∀ l : List α,
+    match l.find? p with
+    | none => l.takeWhile (fun t => !p t) = l
+    | some x => ∃ rest, l = l.takeWhile (fun t => !p t) ++ x :: rest ∧ p x = true := by
+  intro l
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    cases hp : p a with
+    | true => simp [List.find?, List.takeWhile, hp]
+    | false =>
+      simp only [List.find?, List.takeWhile, hp, Bool.not_false]
+      cases hf : l.find? p with
+      | none => rw [hf] at ih; simp [ih]
+      | some x =>
+        rw [hf] at ih
+        obtain ⟨rest, hr, hx⟩ := ih
+        refine ⟨rest, ?_, hx⟩
+        simp only [List.cons_append]
+        congr 1
+
+/-- On a sorted list, an element past the matching prefix starts no earlier than the first hit. -/
+theorem list_find_sorted {p : StateID × Nat → Bool} {th : List (StateID × Nat)}
+    (hord : th.Pairwise fun a b => a.2 ≤ b.2) :
+    ∀ t ∈ th, t ∉ th.takeWhile (fun t => !p t) → ∃ x, th.find? p = some x ∧ x.2 ≤ t.2 := by
+  intro t ht htn
+  have hs := list_find_split p th
+  cases hf : th.find? p with
+  | none => rw [hf] at hs; rw [hs] at htn; exact absurd ht htn
+  | some x =>
+    rw [hf] at hs
+    obtain ⟨rest, hr, hx⟩ := hs
+    refine ⟨x, rfl, ?_⟩
+    rw [hr] at hord ht
+    rcases List.mem_append.mp ht with h | h
+    · exact absurd h htn
+    · rcases List.mem_cons.mp h with rfl | h
+      · exact Nat.le_refl _
+      · exact (List.pairwise_cons.mp (List.pairwise_append.mp hord).2.1).1 t h
+
+theorem list_mem_takeWhile {α : Type} (p : α → Bool) : ∀ (l : List α) (x : α), x ∈ l.takeWhile p → p x = true := by
+  intro l
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    intro x hx
+    cases hp : p a with
+    | false => simp [List.takeWhile, hp] at hx
+    | true =>
+      simp only [List.takeWhile, hp, List.mem_cons] at hx
+      rcases hx with rfl | hx
+      · exact hp
+      · exact ih x hx
+
+/-- A path that ends one position after `s ≤ pos` ends with a byte move from `pos`. -/
+theorem NFA.Path.byte_split {nfa : NFA} {hay : ByteArray} {hs : Nat} {a q : StateID} {s pos : Nat}
+    (h : NFA.Path nfa hay hs (a, s) (q, pos + 1)) (hsp : s ≤ pos) :
+    ∃ q0 t, NFA.Path nfa hay hs (a, s) (q0, pos) ∧ NFA.Step nfa hay hs (q0, pos) (t, pos + 1) ∧
+      nfa.EpsReach hay hs (pos + 1) (fun _ => False) t q := by
+  obtain ⟨q1, h1, h2⟩ := NFA.Path.split_at h hsp (Nat.le_succ pos)
+  obtain ⟨q0, t, h3, h4, h5⟩ := NFA.Path.last_byte h2
+  exact ⟨q0, t, h1.trans h3, h4, h5⟩
+
+/-- A state that can still reach a match one position on can reach it from the state a byte move left. -/
+theorem NFA.Useful.of_step {nfa : NFA} {input : Input} {q q0 t : StateID} {pos : Nat}
+    (hu : nfa.Useful input q (pos + 1))
+    (hst : NFA.Step nfa input.haystack input.haystackStart (q0, pos) (t, pos + 1))
+    (he : nfa.EpsReach input.haystack input.haystackStart (pos + 1) (fun _ => False) t q) :
+    nfa.Useful input q0 pos := by
+  obtain ⟨pid, e, hle, m, hp, hm⟩ := hu
+  exact ⟨pid, e, hle, m, NFA.Path.step _ _ _ hst (he.toPath.trans hp), hm⟩
+
+/-- `covers` after a round: the byte moves of the threads before the first match state are covered by
+`nexts`' lemma, and a thread past it, or a recorded match, is covered by the new record. -/
+theorem NFA.round_covers (nfa : NFA) (input : Input) (anch : Bool) (pos : Nat)
+    (th th' : List (StateID × Nat)) (rs rs' : Option Nat)
+    (hcov : nfa.Covers input anch pos (pos + 1) th rs)
+    (hcovN : ∀ t ∈ th.takeWhile (fun t => !nfa.isMatchState t.1), ∀ y x,
+      NFA.Step nfa input.haystack input.haystackStart (t.1, pos) (y, pos + 1) →
+      nfa.EpsReach input.haystack input.haystackStart (pos + 1) (fun _ => False) y x →
+      ∃ s', (x, s') ∈ th' ∧ s' ≤ t.2)
+    (hR1 : ∀ r, rs = some r → ∃ r', rs' = some r' ∧ r' ≤ r)
+    (hR3 : ∀ t ∈ th, t ∉ th.takeWhile (fun t => !nfa.isMatchState t.1) → ∃ r', rs' = some r' ∧ r' ≤ t.2) :
+    nfa.Covers input anch (pos + 1) (pos + 1) th' rs' := by
+  intro s q hs1 hs2 hanch hp hu
+  obtain ⟨q0, t, hp0, hst, hee⟩ := NFA.Path.byte_split hp (by omega)
+  have hu0 := NFA.Useful.of_step hu hst hee
+  rcases hcov s q0 hs1 hs2 hanch hp0 hu0 with ⟨s'', hmem, hle⟩ | ⟨r, hr, hrs⟩
+  · by_cases hin : (q0, s'') ∈ th.takeWhile (fun t => !nfa.isMatchState t.1)
+    · obtain ⟨s', hs', hle'⟩ := hcovN _ hin t q hst hee
+      exact Or.inl ⟨s', hs', Nat.le_trans hle' hle⟩
+    · obtain ⟨r', hr', hle'⟩ := hR3 _ hmem hin
+      exact Or.inr ⟨r', hr', Nat.le_trans hle' hle⟩
+  · obtain ⟨r', hr', hle'⟩ := hR1 r hr
+    exact Or.inr ⟨r', hr', Nat.le_trans hle' hrs⟩
+
+/-- A match that ends at `pos` starts no earlier than the new record. -/
+theorem NFA.round_end (nfa : NFA) (input : Input) (anch : Bool) (pos : Nat)
+    (th : List (StateID × Nat)) (rs rs' : Option Nat) (hv : input.Valid)
+    (hno : input.anchored = .no) (hsa : nfa.StartsAnchored) (hanch : anch = nfa.isAlwaysStartAnchored)
+    (hcov : nfa.Covers input anch pos (pos + 1) th rs)
+    (hR1 : ∀ r, rs = some r → ∃ r', rs' = some r' ∧ r' ≤ r)
+    (hR3 : ∀ t ∈ th, t ∉ th.takeWhile (fun t => !nfa.isMatchState t.1) → ∃ r', rs' = some r' ∧ r' ≤ t.2)
+    {pid : PatternID} {s : Nat} (hm : nfa.InputMatch input pid s pos) :
+    ∃ r', rs' = some r' ∧ r' ≤ s := by
+  have hsle : s ≤ pos := hm.start_le
+  obtain ⟨hs1, hend, hacc⟩ := hm
+  rw [hno] at hacc
+  obtain ⟨m, hpath, hstate⟩ := hacc
+  have hanch' : anch = true → s = input.start := by
+    intro ha
+    rw [ha] at hanch
+    have h1 : nfa.startAnchored = nfa.startUnanchored := StateID.beq_iff.mp hanch.symm
+    have h2 := hsa h1 input.haystack input.haystackStart s pos pid ⟨m, hpath, hstate⟩
+    have h3 := hv.hs_le
+    omega
+  have hu : nfa.Useful input m pos := ⟨pid, pos, hend, m, NFA.Path.refl _, hstate⟩
+  rcases hcov s m hs1 (by omega) hanch' hpath hu with ⟨s'', hmem, hle⟩ | ⟨r, hr, hrs⟩
+  · have hnot : (m, s'') ∉ th.takeWhile (fun t => !nfa.isMatchState t.1) := by
+      intro hin
+      have := list_mem_takeWhile _ _ _ hin
+      simp [NFA.isMatchState, hstate] at this
+    obtain ⟨r', hr', hle'⟩ := hR3 _ hmem hnot
+    exact ⟨r', hr', Nat.le_trans hle' hle⟩
+  · obtain ⟨r', hr', hle'⟩ := hR1 r hr
+    exact ⟨r', hr', Nat.le_trans hle' hrs⟩
+
+/-- On a sorted list, the part before the first hit starts no later than the hit. -/
+theorem list_sorted_before {p : StateID × Nat → Bool} {th : List (StateID × Nat)}
+    (hord : th.Pairwise fun a b => a.2 ≤ b.2) {x : StateID × Nat} (hf : th.find? p = some x) :
+    ∀ t ∈ th.takeWhile (fun t => !p t), t.2 ≤ x.2 := by
+  have hs := list_find_split p th
+  rw [hf] at hs
+  obtain ⟨rest, hr, _⟩ := hs
+  intro t ht
+  rw [hr] at hord
+  exact (List.pairwise_append.mp hord).2.2 t ht x (List.mem_cons_self)
+
+/-- One round of `searchLoop` keeps `LoopInv`: `nexts` (`nexts_spec`), the record, the swap and the clear.
+After lean-regex's VM/Search/Lemmas.lean (`correctness/RegexCorrectness/VM/Search/Lemmas.lean`: the loop's step);
+the recorded start `rs` is new here. -/
+theorem PikeVM.round_spec (self : PikeVM) (input : Input) (anch : Bool) (pos n sps hmPid hmAt : Nat)
+    (st : PikeVM.SearchState) (th : List (StateID × Nat)) (rs : Option Nat)
+    (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hv : input.Valid)
+    (hno : input.anchored = .no) (hsa : self.nfa.StartsAnchored) (hanch : anch = self.nfa.isAlwaysStartAnchored)
+    (hkind : self.config.getMatchKind = .leftmostFirst) (hpos : pos ≤ input.end)
+    (hinv : self.LoopInv input anch pos (pos + 1) st hmPid hmAt th rs) :
+    ∃ th' rs', self.LoopInv input anch (pos + 1) (pos + 1)
+      { (self.nexts input pos n sps st).swap with
+        nextSet := (self.nexts input pos n sps st).swap.nextSet.clear }
+      (if (self.nexts input pos n sps st).matched != 0 then (self.nexts input pos n sps st).matched else hmPid)
+      (if (self.nexts input pos n sps st).matched != 0 then pos else hmAt) th' rs' := by
+  have hth := PikeVM.LoopInv.threads hinv
+  have hrange := PikeVM.LoopInv.pos_range hinv
+  obtain ⟨hw, hstk, hcs, hct, hnt, hmatch, th', hmem, hord', hpaths, hcovN, hcl⟩ :=
+    PikeVM.nexts_spec self input pos n sps st th hwf hsz hkind (PikeVM.LoopInv.wf_curr hinv)
+      (PikeVM.LoopInv.wf_next hinv) (PikeVM.LoopInv.next_empty hinv) (PikeVM.LoopInv.stack_empty hinv)
+      (PikeVM.LoopInv.curr_eq hinv) hth.1
+  generalize self.nexts input pos n sps st = N at hw hstk hcs hct hnt hmatch hmem hpaths hcovN hcl ⊢
+  have hsub : ∀ t ∈ th.takeWhile (fun t => !self.nfa.isMatchState t.1), t ∈ th :=
+    fun t ht => List.takeWhile_subset _ ht
+  have hth' : self.nfa.Threads input (pos + 1) th' := by
+    refine ⟨hord', fun t' ht' => ?_⟩
+    obtain ⟨t, ht, h2, hp⟩ := hpaths t' ht'
+    have h1 := hth.2 t (hsub t ht)
+    rw [← h2]
+    exact ⟨h1.1, Nat.le_succ_of_le h1.2.1, NFA.Path.trans h1.2.2 hp⟩
+  have main : ∀ (rs' : Option Nat) (hmPid' hmAt' : Nat),
+      (∀ r, rs = some r → ∃ r', rs' = some r' ∧ r' ≤ r) →
+      (∀ t ∈ th, t ∉ th.takeWhile (fun t => !self.nfa.isMatchState t.1) → ∃ r', rs' = some r' ∧ r' ≤ t.2) →
+      ((hmPid' = 0 ∧ rs' = none) ∨ ∃ r, hmPid' ≠ 0 ∧ rs' = some r ∧
+        self.nfa.InputMatch input (PatternID.newUnchecked (hmPid' - 1)) r hmAt' ∧ hmAt' < pos + 1 ∧
+          ∀ t ∈ th', t.2 ≤ r) →
+      self.LoopInv input anch (pos + 1) (pos + 1)
+        { N.swap with nextSet := N.swap.nextSet.clear } hmPid' hmAt' th' rs' := by
+    intro rs' hmPid' hmAt' hR1 hR3 hrec
+    refine
+      { pos_range := ⟨Nat.le_succ_of_le hrange.1, Nat.succ_le_succ hpos⟩
+        wf_curr := hw
+        wf_next := ?_
+        next_empty := rfl
+        stack_empty := hstk
+        curr_eq := hmem
+        threads := hth'
+        closed := hcl
+        record := hrec
+        covers := NFA.round_covers self.nfa input anch pos th th' rs rs' (PikeVM.LoopInv.covers hinv) hcovN hR1 hR3
+        accounted := ?_ }
+    · show (N.currSet.clear).Wf _
+      rw [hcs]
+      exact (Util.SparseSet.clear_wf (PikeVM.LoopInv.wf_curr hinv)).1
+    · intro pid s e hm he
+      by_cases hlt : e < pos
+      · obtain ⟨r, hr, hle⟩ := (PikeVM.LoopInv.accounted hinv) pid s e hm hlt
+        obtain ⟨r', hr', hle'⟩ := hR1 r hr
+        exact ⟨r', hr', Nat.le_trans hle' hle⟩
+      · have hep : e = pos := by omega
+        subst hep
+        exact NFA.round_end self.nfa input anch e th rs rs' hv hno hsa hanch (PikeVM.LoopInv.covers hinv) hR1 hR3 hm
+  rcases hfind : th.find? (fun t => self.nfa.isMatchState t.1) with _ | ⟨m, sm⟩
+  · rw [hfind] at hmatch
+    have hmat : N.matched = 0 := hmatch
+    have hsp := list_find_split (fun t : StateID × Nat => self.nfa.isMatchState t.1) th
+    rw [hfind] at hsp
+    refine ⟨th', rs, main rs _ _ (fun r hr => ⟨r, hr, Nat.le_refl _⟩) ?_ ?_⟩
+    · intro t ht htn
+      rw [hsp] at htn
+      exact absurd ht htn
+    · have e1 : (if N.matched != 0 then N.matched else hmPid) = hmPid := by simp [hmat]
+      have e2 : (if N.matched != 0 then pos else hmAt) = hmAt := by simp [hmat]
+      rw [e1, e2]
+      rcases PikeVM.LoopInv.record hinv with ⟨h0, h1⟩ | ⟨r, hne, hrs, hm, hlt, hle⟩
+      · exact Or.inl ⟨h0, h1⟩
+      · refine Or.inr ⟨r, hne, hrs, hm, Nat.lt_succ_of_lt hlt, fun t ht => ?_⟩
+        obtain ⟨t0, ht0, h2, _⟩ := hpaths t ht
+        rw [← h2]
+        exact hle t0 (hsub t0 ht0)
+  · rw [hfind] at hmatch
+    obtain ⟨pid, hst, hpid⟩ := hmatch
+    have hmat : N.matched = pid.asUsize + 1 := hpid
+    have hmth : (m, sm) ∈ th := List.mem_of_find?_eq_some hfind
+    refine ⟨th', some sm, main (some sm) _ _ ?_ ?_ ?_⟩
+    · intro r hr
+      rcases PikeVM.LoopInv.record hinv with ⟨_, h1⟩ | ⟨r0, _, hrs, _, _, hle⟩
+      · rw [h1] at hr; cases hr
+      · rw [hrs] at hr
+        cases hr
+        exact ⟨sm, rfl, hle _ hmth⟩
+    · intro t ht htn
+      obtain ⟨x, hx, hle⟩ := list_find_sorted hth.1 t ht htn
+      rw [hfind] at hx
+      cases hx
+      exact ⟨sm, rfl, hle⟩
+    · have e1 : (if N.matched != 0 then N.matched else hmPid) = pid.asUsize + 1 := by simp [hmat]
+      have e2 : (if N.matched != 0 then pos else hmAt) = pos := by simp [hmat]
+      rw [e1, e2]
+      refine Or.inr ⟨sm, Nat.succ_ne_zero _, rfl, ?_, Nat.lt_succ_self _, fun t ht => ?_⟩
+      · have h1 := hth.2 _ hmth
+        have hp : PatternID.newUnchecked (pid.asUsize + 1 - 1) = pid := by
+          rw [Nat.add_sub_cancel]; exact PatternID.newUnchecked_asUsize pid
+        rw [hp]
+        refine ⟨h1.1, hpos, ?_⟩
+        rw [hno]
+        exact ⟨m, h1.2.2, hst⟩
+      · obtain ⟨t0, ht0, h2, _⟩ := hpaths t ht
+        rw [← h2]
+        exact list_sorted_before hth.1 hfind t0 ht0
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.round_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.round_spec
+
 end Nfa.Thompson
 end Leangrep.RegexAutomata

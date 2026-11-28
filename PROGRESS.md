@@ -19515,3 +19515,17 @@ Next: P20.15d, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-5
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.15e, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-51 and for P20.15e to P20.15g).
+
+## Session 305: 2026-11-28: P20.15e: A2: one round of `searchLoop` keeps `LoopInv`
+
+- **Started from** `240ed7b298267df4149a10c4f9a11f9e455e46b0`, branch `semaraugusto/phase20`. Evidence: `.lake/p20/P20.15e/` (`runfirst.txt`, `four-*.txt`, `four-*.exit`, `four-sha.txt`, `four-counts.txt`, `sha-before.txt`; scratch `helpers*.txt`, `main.txt`, `Scratch.lean`). P20.15e is now `[x]`.
+- **Proved, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`** (after P20.15d's lemma; the statement cut from PLAN.md by script, `verify-printed.py` ok, no `sorry`): `PikeVM.round_spec`, with an axiom guard (`propext`, `Classical.choice`, `Quot.sound`). Its doc comment says `After lean-regex's VM/Search/Lemmas.lean (correctness/RegexCorrectness/VM/Search/Lemmas.lean: the loop's step)`. No `PRIMARY_SPEC` line (the count stays 9).
+- **Helper lemmas** (by name): `PatternID.newUnchecked_asUsize`, `list_find_split` (`find?` and `takeWhile` split a list at the first hit), `list_find_sorted` (on a sorted list an element past the prefix starts no earlier than the first hit), `list_sorted_before` (the prefix starts no later than the hit), `list_mem_takeWhile`, `NFA.Path.byte_split` (`split_at` at `pos`, then `last_byte`), `NFA.Useful.of_step`, `NFA.round_covers` (the `covers` field at `pos + 1`, from `hinv.covers`, `nexts_spec`'s coverage clause and two facts about the new record `rs'`: it is `≤` the old one, and `≤` the start of any thread past the first match), `NFA.round_end` (a match ending at `pos` starts no earlier than `rs'`: `anch → s = input.start` from `hsa`, `hanch`, `hv`; then `covers` at the match state).
+- **Route.** `nexts_spec` gives `th'`; `generalize` makes `nexts …` an arbitrary state `N`. The record is `rs' = some sm` for the first match thread `(m, sm)` of `th` (`find?`), else `rs`; `main` states `LoopInv` for any `rs'`, `hmPid'`, `hmAt'` meeting the two facts and the record clause, and the two cases of `find?` discharge it (`N.matched` is `0` or `pid.asUsize + 1`, so the two `if`s reduce by `simp [hmat]`).
+- **Port definitions changed:** none. `PORT_MAP.md`: the P20.15 note on the `pikevm.rs` row names `PikeVM.round_spec` (status unchanged).
+- **Counts before and after:** `lake build` 472 jobs; `lake test` 76 summary lines, 732,959 passed, 0 failed, 25,968 skipped, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged.
+- **Run first:** `regex-spec: 86 passed, 0 failed, 0 skipped` (`runfirst.txt`; the suite prints only its summary, so `0 failed` is every named check, `PikeVM.round_spec` and `PikeVM.LoopInv` included).
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.15f, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-51 and for P20.15f and P20.15g).
