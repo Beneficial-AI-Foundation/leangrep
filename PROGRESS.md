@@ -19872,3 +19872,14 @@ Next: P20.17c8; P20.17e and P20.17f wait for Q-53; P20.17h (after Q-52); P20.17d
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17e and P20.17f wait for Q-53 (PR-38); P20.17h waits for Q-52; P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.
+
+## Session 322: 2026-11-28: the user's answers to Q-47 to Q-53 recorded (A-47)
+
+The coordinator of the Phase 20 run (worktree `phase20`, branch `semaraugusto/phase20`) put Q-47 to Q-53 to the user as sessions 287
+to 315 wrote them. The user's answer: "Q-47 to Q-53: option A for all". Recorded as A-47 in DECISIONS.md: Q-47 to Q-53 off the open
+list, PR-32 to PR-38 accepted with option A. In PLAN.md each "Waits for the user's answer" line of P20.13j, P20.13m, P20.13p, P20.14,
+P20.16, P20.17c, P20.17e, P20.17f and P20.18 now says the question is answered and the task waits for the change of its text. Two
+sessions apply the answers (A-47, "How they are applied"): Q-47 to Q-51 (P20.13h, P20.13j, P20.13m, P20.13n, P20.13p, P20.13q, P20.13t,
+P20.14, P20.16, P20.19's text), then Q-52 and Q-53 (P20.17c, P20.17e, P20.17f, P20.18, P20.19's `CacheOf`). Then the tasks go on in
+file order from P20.13j. Markdown only: no code, test or proof changed. Started from `c8375170662dac8c1745006e90e8caf078de00ec`.
+Stubs: none added or removed. Performance notes: none. Next: the first A-47 session (Q-47 to Q-51).

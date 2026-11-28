@@ -2368,6 +2368,46 @@ with a throwaway Lean program over `Util/Determinize.lean` (not kept).
     - **The other agent's work on `DecidableEq`** does not hold up this run: P20.6 to P20.9 go ahead with `Hir.eqb`.
   - Statuses: Q-45 and Q-46 answered here and off the list. PR-30 and PR-31 "accepted (A-46), for now: undone in the later tier, PLAN.md
     NP-7". Open questions: Q-19, Q-42 and Q-43; numbering continues from Q-47.
+- **A-47 (Q-47 to Q-53; PR-32 to PR-38; PLAN.md P20.13h, P20.13j, P20.13m, P20.13p, P20.13q, P20.13t, P20.14, P20.16, P20.17c,
+  P20.17e, P20.17f, P20.18, P20.19; 2026-11-28, the coordinator of the Phase 20 run, in the dedicated worktree `phase20`).** The
+  coordinator put each question to the user as it was written (sessions 287 to 315). The user's answer: "Q-47 to Q-53: option A for
+  all".
+  - **The answers.** Option A of each proposal, as its text in this file gives it:
+    - **Q-47 (PR-32).** `Compiler.compile_spec`'s unanchored conjunct (P20.14) bounds the start:
+      `∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ Matches nfa.lookMatcher hay hs hirs[pid.asUsize] s e`; the check
+      `compile_spec/unanchored` runs start positions past the end in this form.
+    - **Q-48 (PR-33).** `Utf8Compiler.OpenOn`'s third conjunct (P20.13h's printed definition, compiled in
+      `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`) also says that node 0 has no transitions; `add_spec` (P20.13j) stays
+      as printed.
+    - **Q-49 (PR-34).** `LiteralTrie.WF` (P20.13m) gets a sixth field, `parent_unique`; `add_spec` and `forward_wf` stay as printed.
+    - **Q-50 (PR-35).** `Builder.build_shape` (P20.13p) and `Builder.build_spec` (P20.13q) take `(hsz : b.states.size ≤
+      StateID.LIMIT)`; P20.13t proves it of the compiler's builders.
+    - **Q-51 (PR-36).** `PikeVM.search_spec` (P20.16) takes `(hsz : nfa.states.size ≤ StateID.LIMIT)` and, for its conjuncts 2 and 3,
+      `hmono` (a prefilter's `find` never returns a start before the span's); P20.19 discharges `hmono` for the prefilters `Choice.new`
+      builds and passes `hsz` from the compiler.
+    - **Q-52 (PR-37).** `DFA.trySearchFwd_spec` (P20.18) claims that `Inv` is kept by unanchored searches only
+      (`input.anchored = .no` moves before the preservation); P20.19's `Regex.CacheOf` constructors `searchHalf`, `isMatch`, `search`
+      and `searchSlots` take `(hno : input.anchored = .no)`. No port change (option B, the guard in `fwdAfter`, is not taken).
+    - **Q-53 (PR-38).** `Rep` (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`) gets the field `prefix_last`; no printed theorem
+      statement changes; P20.17e and P20.17f gain a clause in their "How".
+  - **What the answers carry with them** (named in the proposals): two edits of compiled proof modules of earlier tasks (`OpenOn` and
+    the proof of `new_spec` in `Compiler.lean`, P20.13h; the field of `Rep` in `Determinize.lean`, P20.17's part 2); the decidable
+    forms and checks in `Tests/RegexSpec.lean` (`u8OpenB`, `repB`, `LiteralTrie.add_spec`, `compile_spec/unanchored`); the printed
+    statements of tasks not started (P20.13m, P20.13p, P20.13q, P20.14, P20.16, P20.18, P20.19); and the text of P20.13h, P20.13t,
+    P20.17c, P20.17e, P20.17f and P20.19. Nothing in the port changes: `leangrep` stays the same binary.
+  - **How they are applied.** Two sessions of the run, each a fresh worker, each checked by the coordinator before the next task:
+    the first applies Q-47 to Q-51 (blocks A1 and A2), the second Q-52 and Q-53 (block A6). Each writes the corrected statements into
+    PLAN.md exactly and typechecks them (with `sorry`, as the planning sessions did), edits the two modules only where named, updates
+    the checks, and replaces each task's line "Q-n answered (A-47) ..." by a session line once its statement is changed. What an
+    option leaves loose is printed and checked by the applier: P20.13t's lemma that a compile that succeeds has at most
+    `StateID.LIMIT` states (which P20.16 and P20.19 also use, through `hsz`), and `hmono` against P13.13's `Choice.find_sound_skip`
+    with a check on the corpus. A task whose statement is not yet changed waits.
+  - **My readings, not the user's words.** "Option A for all" takes each option A with everything its text says it changes, including
+    the two edits of compiled modules of done tasks, which Phase 13 rule 1 and PR-33 leave to the user's word. P20.17's loop task (h),
+    which waited for Q-52, and P20.17c9 to P20.17c12, which waited for Q-53, can now be written (by P20.17's part 4 and P20.17c2's
+    part 2), on the corrected statements.
+  - Statuses: Q-47 to Q-53 answered here and off the list. PR-32 to PR-38 "accepted (A-47), option A". Open questions: Q-19, Q-42 and
+    Q-43; numbering continues from Q-54.
 
 ### PR-11 A lazy DFA for patterns with no selective literal (2026-11-22, session 147, status: accepted, option A, A-21; planned as PLAN.md Phase 17)
 
@@ -3135,17 +3175,10 @@ the answer.` Numbering continues from Q-54.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
-- **Q-47 (PR-32; PLAN.md P20.14).** `compile_spec`'s unanchored conjunct is false for match starts past the haystack's end (PR-32). Take option A (recommended), option B, or another form?
-- **Q-48 (PR-33; PLAN.md P20.13h, P20.13j).** `Utf8Compiler.add_spec` is false for the first sequence as printed (PR-33). Take option A (recommended), option B, or another form?
-- **Q-49 (PR-34; PLAN.md P20.13m).** `LiteralTrie.add_spec` is false as printed because `LiteralTrie.WF` does not say the trie is a tree (PR-34). Take option A (recommended), or another form?
-- **Q-50 (PR-35; PLAN.md P20.13p, P20.13q, P20.13t).** `Builder.build_shape` is false for a builder with more than `StateID.LIMIT` states (PR-35). Take option A (recommended: a size hypothesis, discharged by P20.13t), or another form?
-- **Q-51 (PR-36; PLAN.md P20.16).** `PikeVM.search_spec` as printed is not provable: `NFA.WF` has no bound on the state count (the sparse sets panic above `StateID.LIMIT`), and conjuncts 2 and 3 take any prefilter, whose `find` may return a start before the span's (`searchLoop` then never ends) (PR-36). Take option A (recommended: `hsz` and `hmono` in the statement), option B (the bound in `NFA.WF`, with `hmono`), or another form?
-- **Q-52 (PR-37; PLAN.md P20.18, P20.19).** `DFA.trySearchFwd_spec` as printed is false: its `Inv` must survive an anchored search, and a cache an anchored search primed makes an unanchored search return a wrong end (PR-37). Take option A (recommended: `Inv` is kept by unanchored searches only; P20.19's `CacheOf` gets `input.anchored = .no` on four constructors), option B (a port change: `fwdAfter` jumps only when `mat.isNone`), option C (a hypothesis on `cfg`), or another form?
-- **Q-53 (PR-38; PLAN.md P20.17c, P20.17e, P20.17f).** `Rep` does not fix where the prefix loop state stands in the state's list, and `next_rep` (P20.17c) is false for a state that has it before a thread (PR-38). Take option A (recommended: a field `prefix_last` in `Rep`; no printed theorem statement changes), option B (`ids` keeps the prefix states' places), option C (a hypothesis on `next_rep` only), or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
-Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
+Q-23, Q-24 and Q-25 as A-25; Q-33, Q-36 and Q-37 as A-35; Q-41 as A-38; Q-44 as A-44 (its text is PR-28's and A-44's); Q-45 and Q-46 as A-46 (their text is this file at commit `e780601`); Q-47 to Q-53 as A-47 (their text is this file at commit `c837517`); Q-30, Q-31, Q-32, Q-34, Q-38, Q-39 and Q-40 as A-42:
 their text is this file at commit `7f4ce99`, and PR-21, PR-22, PR-23, PR-26 and PR-27 hold the measurements behind five of them.)
 
 ### Proposals
@@ -4178,7 +4211,7 @@ slots are tier B.
 **Cost.** About 10 lines. A deviation from Rust's structure for a proof (CLAUDE.md rule 5: recorded in the two modules' headers and
 here). Probably a little faster (no slot copies), not measured.
 
-### PR-32 `compile_spec`'s unanchored conjunct is false past the haystack's end (2026-11-28, session 287, status: proposed, Q-47)
+### PR-32 `compile_spec`'s unanchored conjunct is false past the haystack's end (2026-11-28, session 287, status: accepted, A-47, option A)
 
 **What is false.** PLAN.md P20.14 prints, as the fifth conjunct of `Compiler.compile_spec`:
 `∀ hay hs s0 e pid, hs ≤ s0 → (NFA.AcceptsFrom nfa hay hs nfa.startUnanchored pid s0 e ↔ ∃ hp : pid.asUsize < hirs.size, ∃ s, s0 ≤ s ∧ Matches nfa.lookMatcher hay hs hirs[pid.asUsize] s e)`.
@@ -4208,7 +4241,7 @@ HIRs without look-around (the port's look-around reads the byte at the position 
 past the end in the corrected form (floor kept). Nothing in the port. Until Q-47 is answered P20.14 waits; P20.13b to P20.13t do not
 (P20.13t's statement implies either option).
 
-### PR-33 `Utf8Compiler.add_spec` (P20.13j) is false for the first sequence (2026-11-28, session 296, status: proposed, Q-48)
+### PR-33 `Utf8Compiler.add_spec` (P20.13j) is false for the first sequence (2026-11-28, session 296, status: accepted, A-47, option A)
 
 **What is false.** PLAN.md P20.13j prints `Compiler.Utf8Compiler.add_spec`, whose hypotheses are `Inv s.states u`, `OpenOn u p`, `StepR p t`,
 `ht` (every range of `t` has `start ≤ end`) and `u.add t s = .ok (u', s')`; its first conjunct is `Inv s'.states u'`. For `p = #[]` the
@@ -4249,7 +4282,7 @@ counts stay. *B*: PLAN.md P20.13j's printed statement (one hypothesis) and P20.1
 the decidable form of the check `Utf8Compiler.add_spec` gains the premise (it holds on every reached state). Nothing in the port. Until Q-48 is
 answered P20.13j waits (P20.13k and P20.13l depend on it); P20.13m and the tasks that do not use the UTF-8 compiler do not.
 
-### PR-34 `LiteralTrie.add_spec` (P20.13m) is false: `LiteralTrie.WF` does not say the trie is a tree (2026-11-28, session 297, status: proposed, Q-49)
+### PR-34 `LiteralTrie.add_spec` (P20.13m) is false: `LiteralTrie.WF` does not say the trie is a tree (2026-11-28, session 297, status: accepted, A-47, option A)
 
 **What is false.** PLAN.md P20.13m prints `LiteralTrie.WF` (five fields: `nonempty`, `next_lt`, `chunks_tile`, `chunk_sorted`, `leaf_match`) and
 `LiteralTrie.add_spec`: from `t.WF`, `t.rev = false` and `t.add bytes = .ok t'` it concludes `t'.WF ∧ t'.rev = false ∧ ∀ w, Accepts t' 0 w ↔ Accepts t 0 w ∨ w = bytes.data.toList`.
@@ -4288,7 +4321,7 @@ gives the new string's suffix to every path that reaches it. In a tree, each non
 `LiteralTrie.add_spec`, which can also check `parent_unique` in decidable form (counts and floors stay). *B*: P20.13m's printed `add_spec` and the way P20.13n gets its trie.
 P20.13n's printed `compile_hir` is unchanged under A. Nothing in the port. Until Q-49 is answered P20.13m waits (P20.13n depends on it); the tasks that do not use the literal trie do not.
 
-### PR-35 `Builder.build_shape` (P20.13p) is false for a builder of more than `StateID.LIMIT` states (2026-11-28, session 298, status: proposed, Q-50)
+### PR-35 `Builder.build_shape` (P20.13p) is false for a builder of more than `StateID.LIMIT` states (2026-11-28, session 298, status: accepted, A-47, option A)
 
 **What is false.** PLAN.md P20.13p prints `Builder.build_shape`: from `b.build a u = .ok nfa`, `Builder.Closed b.states` and `Builder.GotoEnds b.states` it gives a renumbering
 `rm` with, among others, `∀ k < nfa.states.size, ∃ sid st st', b.states[sid]? = some st ∧ st.goto = none ∧ (rm[sid]!).asUsize = k ∧ …` and the one-to-one conjunct
@@ -4318,7 +4351,7 @@ when it is above `StateID.MAX`, so a builder that is built with `.ok` has at mos
 more conjunct to prove of the compiler's builders). The `regex-spec` checks are unchanged: the corpus never comes near the limit. Nothing in the port. Until Q-50 is answered P20.13p
 waits (P20.13q to P20.13t depend on it); P20.13j and P20.13m wait for Q-48 and Q-49 as well.
 
-### PR-36 `PikeVM.search_spec` (P20.16) is not provable as printed: no bound on the state count, and no hypothesis on the prefilter (2026-11-28, session 299, status: proposed, Q-51)
+### PR-36 `PikeVM.search_spec` (P20.16) is not provable as printed: no bound on the state count, and no hypothesis on the prefilter (2026-11-28, session 299, status: accepted, A-47, option A)
 
 **What is not provable.** PLAN.md P20.16 prints `PikeVM.search_spec` (`PRIMARY_SPEC` A2): `∃ Inv, Inv vm.createCache ∧ (Inv kept by `searchSlots`) ∧ (Inv kept by `searchHalf`) ∧ …`,
 under `hwf : nfa.WF`, `hsa`, `hutf8` and `hkind`, for every `cfg : PikeVM.Config`. Two things the hypotheses allow break its first three conjuncts. Neither is a bug of the port for what
@@ -4358,7 +4391,7 @@ the port builds (found in session 299, while planning P20.15's tasks; session 27
 serve option A directly, and under B `hsz` comes from `NFA.WF`. The `regex-spec` checks are unchanged (the corpus never comes near the limit, and the port's prefilters never go back). Nothing in the port.
 Until Q-51 is answered P20.16 waits; P20.15's tasks may go on.
 
-### PR-37 `DFA.trySearchFwd_spec` (P20.18) is false as printed: a cache primed by an anchored search (2026-11-28, session 309, status: proposed, Q-52)
+### PR-37 `DFA.trySearchFwd_spec` (P20.18) is false as printed: a cache primed by an anchored search (2026-11-28, session 309, status: accepted, A-47, option A)
 
 **What is false.** PLAN.md P20.18 prints `DFA.trySearchFwd_spec` (`PRIMARY_SPEC` A6): `∃ Inv : Cache → Prop, Inv (Cache.new dfa) ∧ ∀ input c, Inv c → Inv ((dfa.trySearchFwd input).run c).2 ∧ (input.Valid → input.anchored = .no → … HalfSpec …)`.
 The first conjunct (the preservation of `Inv`) has no hypothesis on the input, so it covers anchored searches. Found in session 309, while planning P20.17's tasks (`regex-spec` only runs unanchored searches; the checked evidence is `.lake/p20/P20.17/Adv18.lean`, run with `lake env lean`, no port change).
@@ -4397,7 +4430,7 @@ and Rust's cache is shared by anchored and unanchored searches too: as far as re
 
 Until Q-52 is answered P20.18 waits. P20.17's tasks that do not depend on it (the encoding, `epsilonClosure` and `next`, the look-around flags, the byte classes, the start states) go on; the cache and loop tasks are written only where their statements do not depend on the answer.
 
-### PR-38 `Rep` does not fix the place of the prefix loop state: P20.17c's `next_rep` is false as printed (2026-11-28, session 315, status: proposed, Q-53)
+### PR-38 `Rep` does not fix the place of the prefix loop state: P20.17c's `next_rep` is false as printed (2026-11-28, session 315, status: accepted, A-47, option A)
 
 **What is false.** PLAN.md P20.17c prints `next_rep`: from `Rep nfa input anch k S mat th rs` (and the hypotheses `hwf`, `hsz`, `hpre`, `hsum`, `hrev`, `hkind`, `hv`, `hno`, `hsa`, `hanch`, `hk`, `hq`, `hs1`, `hs2`, `hstack`) it concludes `Rep` at `k + 1` for `next`'s state, with the match `next` records. `Rep.ids` is `(recomp nfa S u).filter (fun q => !nfa.isPrefixState q && !nfa.isCaptureState q) = th.map (·.1)`: it removes the unanchored prefix's two states before comparing, so it does not say where the prefix loop state (`nfa.prefixState`, the byte range `0..255` back to the unanchored start) stands in the list. `next` steps the states of `recomp nfa S u` in order, and stepping the prefix loop state starts the closure of the unanchored start, whose threads have start `k + 1`. A state with the prefix loop state before a thread therefore gives a thread list with the start `k + 1` before older starts: no `th'` with non-decreasing starts exists. Found in session 315, while writing the tasks for `next_rep` (P20.17c2); the check is `.lake/p20/P20.17c2/Weird.lean`, run with `lake env lean` (no port change; the coordinator re-ran it and checked by hand that the starts are forced).
 

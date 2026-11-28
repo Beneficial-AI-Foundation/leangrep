@@ -23113,7 +23113,7 @@ index 3f1d6d2..879b19b 100644
 ### P20.13j `[ ]` A1: `Utf8Compiler.add`
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13i.
-- Waits for the user's answer to Q-48 (PR-33): `add_spec` as printed is false for the first sequence (`p = #[]`).
+- Q-48 answered (A-47: option A of PR-33). Waits until an A-47 session (PROGRESS.md session 322) changes the text below as PR-33's option A says; that session replaces this line.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
   ```lean
   /-- What `Compiler.Utf8Compiler.add` needs of `t` added after `p` (the array form of `Utf8.Step`, P13.43): they
@@ -23187,7 +23187,7 @@ index 3f1d6d2..879b19b 100644
 ### P20.13m `[ ]` A1: `LiteralTrie.add`
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13b.
-- Waits for the user's answer to Q-49 (PR-34): `LiteralTrie.add_spec` as printed is false (`LiteralTrie.WF` does not say the trie is a tree).
+- Q-49 answered (A-47: option A of PR-34). Waits until an A-47 session (PROGRESS.md session 322) changes the text below as PR-34's option A says; that session replaces this line.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (or a new module `LiteralTrie.lean` of the same directory, imported by `LeangrepProofs.lean`) (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
   ```lean
   /-- The byte strings a literal trie holds: follow transitions from state `v`; a state ends a string if
@@ -23286,7 +23286,7 @@ index 3f1d6d2..879b19b 100644
 ### P20.13p `[ ]` A1: `Builder.build`: the renumbering
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13b (`SparseSorted`).
-- Waits for the user's answer to Q-50 (PR-35): `build_shape` as printed is false for a builder of more than `StateID.LIMIT` states.
+- Q-50 answered (A-47: option A of PR-35). Waits until an A-47 session (PROGRESS.md session 322) changes the text below as PR-35's option A says; that session replaces this line.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
   ```lean
   /-- The NFA state that a builder state `st` that `build` keeps (one without a `goto`) becomes, with
@@ -23547,7 +23547,7 @@ index 3f1d6d2..879b19b 100644
 ### P20.14 `[ ]` A1, the closing task: `compile_spec`
 
 - Depends on: P20.13 and the tasks it writes.
-- Waits for the user's answer to Q-47 (PR-32): the unanchored conjunct as printed is false past the haystack's end.
+- Q-47 answered (A-47: option A of PR-32). Waits until an A-47 session (PROGRESS.md session 322) changes the text below as PR-32's option A says; that session replaces this line.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`:
   ```lean
   -- PRIMARY_SPEC (A1): the forward Thompson NFA accepts exactly what its HIRs match.
@@ -23982,7 +23982,7 @@ index 3f1d6d2..274a274 100644
 ### P20.16 `[ ]` A2, the closing task: `PikeVM.search_spec`
 
 - Depends on: P20.15 and the tasks it writes.
-- Waits for the user's answer to Q-51 (PR-36): the statement as printed is not provable (no bound on the state count; no hypothesis on the prefilter).
+- Q-51 answered (A-47: option A of PR-36). Waits until an A-47 session (PROGRESS.md session 322) changes the text below as PR-36's option A says; that session replaces this line.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`:
   ```lean
   -- PRIMARY_SPEC (A2): the PikeVM's half search and `isMatch` meet the NFA's specification on every cache its searches leave.
@@ -24180,7 +24180,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17c `[~]` A6: `epsilonClosure` and `next` of `Util/Determinize.lean`: the state after one unit is a thread list again
 
 - Split from P20.17 in session 309 (its items 2 and 3). Depends on: P20.15 (`PikeVM.epsilonClosure_spec`'s shape: `NFA.EpsReach`, `ClosureInv`, `Frame`), P20.17a and P20.17b. Takes `NFA.PrefixShape` and `NFA.LookSummary` as hypotheses until P20.17d proves them of a compiled NFA.
-- Waits for the user's answer to Q-53 (PR-38): `Rep` as defined lets the prefix loop state stand before a thread, and `next_rep` is false for such a state.
+- Q-53 answered (A-47: option A of PR-38). Waits until an A-47 session (PROGRESS.md session 322) changes the text below as PR-38's option A says; that session replaces this line.
 - **Definitions** (compiled in the module in session 309; `LeangrepProofs/RegexAutomata/Util/Determinize.lean`):
   - `recomp nfa S u`: the NFA states `next` holds in `set1` before it steps them: the state's own IDs in order, or, when a look-around the state needs became true with `u` (`lookAfter`), the closure (`epsilonClosure`, the port's) of each of them again, in order, with the grown `lookHave`. Copied from the first half of `next`.
   - `NFA.EpsStepL nfa lookHave a b` and `NFA.EpsReachL`: `NFA.EpsStep` and `NFA.EpsReach` with a look state passed when `lookHave` holds its assertion (the DFA's closure), not when the look matcher says so.
@@ -24620,7 +24620,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17e `[ ]` A6: the start states: `startBuilder` is `Rep` at the search's start, and `universalStart`
 
 - Split from P20.17 in session 310 (its item 3). Depends on: P20.17a, P20.17b and P20.17c (`State.Ok`, `LookOk`, `Rep`, `epsilonClosure_spec`, `next_flags`, `look_step`) and on the definition `State.Equiv` of P20.17f (compiled in session 310; none of P20.17f's theorems is needed). Takes `NFA.PrefixShape`, `NFA.LookSummary` and the new `NFA.PrefixLooks` as hypotheses until P20.17d proves them of a compiled NFA.
-- Waits for the user's answer to Q-53 (PR-38); this task's conclusion is a `Rep`.
+- Q-53 answered (A-47: option A of PR-38). Waits until an A-47 session (PROGRESS.md session 322) adds `prefix_last` to `Rep` and the clause to the text below; that session replaces this line.
 - **What it says.** The cache's start state is a pure computation followed by a lookup: `setLookbehindFromStart` for the `Start` configuration the byte before the search picks, `epsilonClosure` from the NFA's start state with the builder's `lookHave`, `addNfaStates` (`Lazy.cacheStartOne`; its monadic part is P20.17g's `startState_spec`). Here is the pure part. The state is `Rep` at `input.start` with no match recorded (the closure is the PikeVM's start closure at `input.start`, in order, with the unanchored prefix's two states in front of it); its look-around flags satisfy `LookOk` there (a finite fact about the byte before the search and the byte at its start); and, when no look-around can be met before the first byte (`lookSetPrefixAny` empty), the six start states of one mode stand for the same thread list (`State.Equiv`), which is what makes `universalStart` sound: `Search.fwdAfter` keeps its start-tagged state in place of `prefilterRestart`'s at the prefilter's next candidate.
 - **Definitions** (compiled in session 310 in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`; the statements use them):
   - `startOfLB nfa lb`: the `Start` configuration of a forward search that begins right after the byte `lb` (`none` at the haystack's start): what `DFA.startState` picks (`Start.Config.fromInputForward`: `lookBehind` is `none` iff `input.start = input.haystackStart`; `DFA.startMap` is `StartByteMap.new nfa.lookMatcher`).
@@ -24693,7 +24693,7 @@ index 3f1d6d2..274a274 100644
 ### P20.17f `[ ]` A6: the byte classes: bytes of one class give equivalent states (`State.Equiv`), `Rep` crosses them, and the quit set
 
 - Split from P20.17 in session 310 (its item 3). Depends on: P20.17a, P20.17b and P20.17c (`State.Ok`, `Rep`, `epsilonClosure_spec`, `next_rep`'s proof pieces). Takes `NFA.LookSummary` and the new `NFA.ByteSummary` as hypotheses until P20.17d proves them of a compiled NFA.
-- Waits for the user's answer to Q-53 (PR-38); this task's conclusion is a `Rep`.
+- Q-53 answered (A-47: option A of PR-38). Waits until an A-47 session (PROGRESS.md session 322) adds `prefix_last` to `Rep` and the clause to the text below; that session replaces this line.
 - **What it says, and what session 309's route got wrong.** The cache stores a transition by byte class (`trans[row + classes.get b]`), computed by `next` on the first byte of the class the search met (`cacheNextState`), so the state it holds is `next` on *some* byte of the class, not on the byte a later search reads. The route of PROGRESS.md session 309 said two bytes of one class give the same bytes. **That is false**: `next` sets the `startLF` bit of `lookHave` when the byte is the line terminator and the NFA has any line look, CRLF ones included (`containsAnchorLine`), while the byte classes split the line terminator only for LF looks. With the line terminator `x` and the pattern `(?mR:^)ab` (CRLF look only), `x` and `y` are one class and the states `next` gives differ in that bit (`Adv17e.lean`, `Adv17e.out`). The bit is outside `lookSetAny`, so nothing reads it; the right relation is `State.Equiv`: the same NFA states, match flag, patterns and `lookNeed` and, when `lookNeed` is not empty, the same two flags and the same `lookHave` on the looks of `lookSetAny`. `rep_equiv` says `Rep` does not tell two equivalent states apart, which is what the loop task (P20.17h) uses to read the cache's state in place of `next` on the byte read. Three more statements the cache tasks need: the result of `next` does not depend on the scratch sets (`next_scratch`), nor on the end-of-input unit's payload (`next_eoi`), and is a `State.Ok` state for every unit (`next_ok`, since the cache holds states `next` made from another byte of the class, for which P20.17c's `next_rep` gives `Ok` only through `Rep`).
 - **Definitions** (compiled in session 310; the statements use them):
   - `succState nfa kind S u` (`Util/Determinize.lean`, proof module): `next` from `S` on `u` with a fresh `SparseSets.new nfa.states.size`, an empty stack and `StateBuilderEmpty.new`, as a `State`: what the cache's transitions hold.
@@ -24884,7 +24884,7 @@ index 3f1d6d2..274a274 100644
 ### P20.18 `[ ]` A6, the closing task: `DFA.trySearchFwd_spec`
 
 - Depends on: P20.17 and the tasks it writes.
-- Waits for the user's answer to Q-52 (PR-37): the statement as printed is false for a cache primed by an anchored search.
+- Q-52 answered (A-47: option A of PR-37). Waits until an A-47 session (PROGRESS.md session 322) changes the text below as PR-37's option A says; that session replaces this line.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Hybrid/Search.lean` (the module of P13.32's
   `scanFwdFast_eq`):
   ```lean
