@@ -702,4 +702,72 @@ structure Rep (nfa : NFA) (input : Input) (anch : Bool) (k : Nat) (S : State) (m
   look : LookOk nfa input k S
   accounted : nfa.Accounted input k rs
 
+/-! ## Definitions for the tasks P20.17e to P20.17g: start states, byte classes, the cache (session 310) -/
+
+open Leangrep.RegexAutomata (MatchKind)
+open Leangrep.RegexAutomata.Util.Start (Start StartByteMap)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-- The state `next` reaches from `S` on `u`, with fresh scratch space: what the cache's transitions hold (the
+result does not depend on the scratch space, PLAN.md P20.17f `next_scratch`). -/
+def succState (nfa : NFA) (kind : MatchKind) (S : State) (u : Alphabet.Unit) : State :=
+  (next nfa kind (SparseSets.new nfa.states.size) {} S u StateBuilderEmpty.new).1.toState
+
+/-- Two states that stand for the same thread list under the NFA's look-arounds: the same NFA states, match
+flag, patterns and `lookNeed` and, when `lookNeed` is not empty (else `next` never reads them), the same two
+flags and the same `lookHave` on the look-arounds the NFA has. Two bytes of one byte class can give two states
+that differ only outside this (a custom line terminator and an NFA with CRLF looks only: PLAN.md P20.17f). -/
+def State.Equiv (nfa : NFA) (S T : State) : Prop :=
+  S.decode.ids = T.decode.ids ∧ S.isMatch = T.isMatch ∧ S.matchPatternIds = T.matchPatternIds ∧
+    S.lookNeed = T.lookNeed ∧
+    (S.lookNeed.isEmpty = false → S.isFromWord = T.isFromWord ∧ S.isHalfCrlf = T.isHalfCrlf ∧
+      ∀ l, nfa.lookSetAny.contains l = true → S.lookHave.contains l = T.lookHave.contains l)
+
+/-- The `Start` configuration of a forward search that begins right after the byte `lb` (`none` at the
+haystack's start): what `DFA.startState` picks (`Util.Start.Config.fromInputForward`, `DFA.startMap`). -/
+def startOfLB (nfa : NFA) (lb : Option UInt8) : Start :=
+  match lb with
+  | none => Start.text
+  | some b => (StartByteMap.new nfa.lookMatcher).get b
+
+/-- The pure part of `Lazy.cacheStartOne` (copied): the builder of the start state of `nfaStartId` in the
+configuration `start`, with the scratch space it leaves. -/
+def startBuilder (nfa : NFA) (nfaStartId : StateID) (start : Start) (stack : Stack) (set : SparseSet) :
+    StateBuilderNFA × Stack × SparseSet :=
+  let builderMatches := setLookbehindFromStart nfa start StateBuilderEmpty.new.intoMatches
+  let (stack, set1) := epsilonClosure nfa nfaStartId builderMatches.lookHave stack set.clear
+  (addNfaStates nfa set1 builderMatches.intoNfa, stack, set1)
+
+/-- The start state of `nfaStartId` in the configuration `start`, with fresh scratch space: what the cache's
+start table holds. -/
+def startState0 (nfa : NFA) (nfaStartId : StateID) (start : Start) : State :=
+  (startBuilder nfa nfaStartId start {} (SparseSet.new nfa.states.size)).1.toState
+
+/-- Every look-around of a look state the NFA can reach from the unanchored start without consuming a byte
+(passing every look) is in the summary field `lookSetPrefixAny` (which `universalStart` reads: when it is
+empty, one start state serves every position). The compiler computes the field from the pattern starts
+(`NFA.intoNfa`). -/
+def _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.PrefixLooks (nfa : NFA) : Prop :=
+  ∀ q l n, nfa.EpsReachL LookSet.full (fun _ => False) nfa.startUnanchored q → nfa.state q = .look l n →
+    nfa.lookSetPrefixAny.contains l = true
+
+/-- What `next` reads of a byte, up to the look-arounds the NFA has: the two bytes move every byte range and
+sparse state alike, and agree on the line terminator (when the NFA has an LF look), on `\r` and `\n` (CRLF
+look) and on being a word byte (word look). -/
+def _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.ByteEquiv (nfa : NFA) (a b : UInt8) : Prop :=
+  (∀ q : StateID, q.asUsize < nfa.states.size → match nfa.state q with
+    | .byteRange t => t.matchesByte a = t.matchesByte b
+    | .sparse s => s.matchesByte a = s.matchesByte b
+    | _ => True) ∧
+  (nfa.lookSetAny.containsAnchorLf = true →
+    (a == nfa.lookMatcher.getLineTerminator) = (b == nfa.lookMatcher.getLineTerminator)) ∧
+  (nfa.lookSetAny.containsAnchorCrlf = true →
+    (a == '\r'.toUInt8) = (b == '\r'.toUInt8) ∧ (a == '\n'.toUInt8) = (b == '\n'.toUInt8)) ∧
+  (nfa.lookSetAny.containsWord = true → RegexSyntax.isWordByte a = RegexSyntax.isWordByte b)
+
+/-- What the compiler's byte classes guarantee (PLAN.md P20.17d proves it of a compiled NFA): two bytes of one
+class of `nfa.byteClassSet` are `ByteEquiv`. -/
+def _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.ByteSummary (nfa : NFA) : Prop :=
+  ∀ a b, nfa.byteClassSet.byteClasses.get a = nfa.byteClassSet.byteClasses.get b → nfa.ByteEquiv a b
+
 end Leangrep.RegexAutomata.Util.Determinize

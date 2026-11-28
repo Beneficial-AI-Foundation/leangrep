@@ -1961,11 +1961,549 @@ def dfaTests (tests : Array RegexTest) : TestM Unit := do
 
 end dfaDrv
 
+section dfaCache
+open Nfa.Thompson
+
+/-! P20.17e to P20.17g, session 310: the checks of start states, byte classes and the cache, in decidable form. -/
+
+abbrev DSt := Util.Determinize.State
+
+def stEq (a b : DSt) : Bool := a.bytes.data == b.bytes.data
+
+/-- `succState` of `LeangrepProofs/RegexAutomata/Util/Determinize.lean`: the same text. -/
+def succStateT (nfa : NFA) (kind : Leangrep.RegexAutomata.MatchKind) (S : DSt) (u : Util.Alphabet.Unit) : DSt :=
+  (Util.Determinize.next nfa kind (Util.SparseSets.new nfa.states.size) {} S u
+    Util.Determinize.StateBuilderEmpty.new).1.toState
+
+/-- `startOfLB`: the same text. -/
+def startOfLBT (nfa : NFA) (lb : Option UInt8) : Util.Start.Start :=
+  match lb with
+  | none => Util.Start.Start.text
+  | some b => (Util.Start.StartByteMap.new nfa.lookMatcher).get b
+
+/-- `startBuilder`: the same text. -/
+def startBuilderT (nfa : NFA) (nfaStartId : StateID) (start : Util.Start.Start) (stack : Util.Determinize.Stack)
+    (set : Util.SparseSet) :
+    Util.Determinize.StateBuilderNFA × Util.Determinize.Stack × Util.SparseSet :=
+  let builderMatches := Util.Determinize.setLookbehindFromStart nfa start
+    Util.Determinize.StateBuilderEmpty.new.intoMatches
+  let (stack, set1) := Util.Determinize.epsilonClosure nfa nfaStartId builderMatches.lookHave stack set.clear
+  (Util.Determinize.addNfaStates nfa set1 builderMatches.intoNfa, stack, set1)
+
+/-- `startState0`: the same text. -/
+def startState0T (nfa : NFA) (nfaStartId : StateID) (start : Util.Start.Start) : DSt :=
+  (startBuilderT nfa nfaStartId start {} (Util.SparseSet.new nfa.states.size)).1.toState
+
+/-- `State.Equiv` in decidable form. -/
+def equivB (nfa : NFA) (S T : DSt) : Bool :=
+  S.iterNfaStateIds.toList == T.iterNfaStateIds.toList && S.isMatch == T.isMatch &&
+    S.matchPatternIds == T.matchPatternIds && S.lookNeed.bits == T.lookNeed.bits &&
+    (S.lookNeed.isEmpty ||
+      (S.isFromWord == T.isFromWord && S.isHalfCrlf == T.isHalfCrlf &&
+        Hir.Look.all.all fun l => !nfa.lookSetAny.contains l || S.lookHave.contains l == T.lookHave.contains l))
+
+/-- `NFA.ByteEquiv` in decidable form. -/
+def byteEquivB (nfa : NFA) (a b : UInt8) : Bool :=
+  (List.range nfa.states.size).all (fun i => match nfa.states[i]! with
+    | .byteRange t => t.matchesByte a == t.matchesByte b
+    | .sparse s => s.matchesByte a == s.matchesByte b
+    | _ => true) &&
+  (!nfa.lookSetAny.containsAnchorLf ||
+    (a == nfa.lookMatcher.getLineTerminator) == (b == nfa.lookMatcher.getLineTerminator)) &&
+  (!nfa.lookSetAny.containsAnchorCrlf ||
+    ((a == '\r'.toUInt8) == (b == '\r'.toUInt8) && (a == '\n'.toUInt8) == (b == '\n'.toUInt8))) &&
+  (!nfa.lookSetAny.containsWord || RegexSyntax.isWordByte a == RegexSyntax.isWordByte b)
+
+/-- `NFA.ByteSummary` in decidable form: classes are intervals, so adjacent bytes of one class suffice. -/
+def byteSummaryB (nfa : NFA) : Bool :=
+  let cl := nfa.byteClassSet.byteClasses
+  (List.range 255).all fun a => cl.get a.toUInt8 != cl.get (a + 1).toUInt8 || byteEquivB nfa a.toUInt8 (a + 1).toUInt8
+
+/-- `NFA.PrefixLooks` in decidable form: every look state reached from the unanchored start passing every look. -/
+def prefixLooksB (nfa : NFA) : Bool :=
+  (epsReachLB nfa Hir.LookSet.full [] nfa.startUnanchored).all fun q => match nfa.state q with
+    | .look l _ => nfa.lookSetPrefixAny.contains l
+    | _ => true
+
+/-- `Cache.IdOk` in decidable form. -/
+def idOkB (dfa : Hybrid.DFA) (c : Hybrid.Cache) (j : Hybrid.LazyStateID) : Bool :=
+  decide (j.asUsizeUntagged % dfa.stride = 0) && decide (j.asUsizeUntagged / dfa.stride < c.states.size) &&
+  (j.isMatch == (dfa.getCachedState c j).isMatch) &&
+  (!j.isUnknown || j == dfa.unknownId) && (!j.isDead || j == dfa.deadId) && (!j.isQuit || j == dfa.quitId) &&
+  (!decide (j.asUsizeUntagged / dfa.stride < 3) || j.isUnknown || j.isDead || j.isQuit)
+
+/-- The name of the first clause of `Cache.Ok` that fails, or `""`. -/
+def cacheOkB (dfa : Hybrid.DFA) (c : Hybrid.Cache) : String := Id.run do
+  let nfa := dfa.nfa
+  let n := nfa.states.size
+  let stride := dfa.stride
+  let alen := dfa.classes.alphabetLen
+  let kind := dfa.config.getMatchKind
+  let startsLen := Util.Start.Start.len * 2 +
+    (if dfa.config.getStartsForEachPattern then Util.Start.Start.len * dfa.patternLen else 0)
+  if !(c.trans.size == c.states.size * stride && decide (3 ≤ c.states.size) && decide (alen ≤ stride) &&
+      c.starts.size == startsLen) then return "shape"
+  let dead := Util.Determinize.State.dead
+  if !(stEq c.states[0]! dead && stEq c.states[1]! dead && stEq c.states[2]! dead &&
+      (List.range alen).all fun cls => c.trans[cls]! == dfa.unknownId && c.trans[stride + cls]! == dfa.deadId &&
+        c.trans[2 * stride + cls]! == dfa.quitId) then return "sentinels"
+  if !((List.range c.states.size).all fun i => stOkB nfa c.states[i]!) then return "states_ok"
+  if !(c.statesToId.toList.all fun (s, j) => idOkB dfa c j && stEq (dfa.getCachedState c j) s) then return "map_sound"
+  if c.statesToId.get? dead != some dfa.deadId then return "dead_mapped"
+  for i in [3:c.states.size] do
+    for cls in [0:alen] do
+      let t := c.trans[i * stride + cls]!
+      let ok := t.isUnknown ||
+        (t == dfa.quitId && (List.range 256).any fun b => dfa.quitset.contains b.toUInt8 && (dfa.classes.get b.toUInt8).toNat == cls) ||
+        (idOkB dfa c t && ((List.range 256).any fun b => (dfa.classes.get b.toUInt8).toNat == cls && !dfa.quitset.contains b.toUInt8 &&
+            stEq (dfa.getCachedState c t) (succStateT nfa kind c.states[i]! (.u8 b.toUInt8))) ||
+          (cls == alen - 1 && stEq (dfa.getCachedState c t) (succStateT nfa kind c.states[i]! (.eoi cls.toUInt16))))
+      if !ok then return s!"trans_ok i={i} cls={cls}"
+  for i in [3:c.states.size] do
+    for b in dfa.quitset.iter do
+      if c.trans[i * stride + (dfa.classes.get b).toNat]! != dfa.quitId then return s!"quit_ok i={i} b={b}"
+  if !(c.starts.toList.all fun j => j.isUnknown || idOkB dfa c j) then return "starts_ok:valid"
+  for i in [0:Util.Start.Start.len] do
+    let some st := Util.Start.Start.fromUsize i | return "starts_ok:fromUsize"
+    let j := c.starts[i]!
+    if !(j.isUnknown || stEq (dfa.getCachedState c j) (startState0T nfa nfa.startUnanchored st)) then return s!"starts_ok:no {i}"
+    let j := c.starts[Util.Start.Start.len + i]!
+    if !(j.isUnknown || stEq (dfa.getCachedState c j) (startState0T nfa nfa.startAnchored st)) then return s!"starts_ok:yes {i}"
+  if !(setWfB c.sparses.set1 n && setWfB c.sparses.set2 n) then return "sparses_ok"
+  match c.stateSaver with
+  | .toSave _ st => if !stOkB nfa st then return "saver_ok"
+  | _ => pure ()
+  return ""
+
+/-- `Cache.StartTagged` in decidable form, for a decidable `P`. -/
+def startTaggedB (dfa : Hybrid.DFA) (c : Hybrid.Cache) (P : DSt → Bool) : Bool :=
+  (c.trans.toList.all fun j => !j.isStart || P (dfa.getCachedState c j)) &&
+  (c.starts.toList.all fun j => !j.isStart || P (dfa.getCachedState c j)) &&
+  (c.statesToId.toList.all fun (s, j) => !j.isStart || P s) &&
+  (match c.stateSaver with | .toSave id st => !id.isStart || P st | _ => true)
+
+/-- `P` for the start-tag checks: the state is a start state of some mode and configuration. -/
+def isStartStB (dfa : Hybrid.DFA) (S : DSt) : Bool :=
+  (List.range Util.Start.Start.len).any fun i => match Util.Start.Start.fromUsize i with
+    | some st => stEq S (startState0T dfa.nfa dfa.nfa.startUnanchored st) || stEq S (startState0T dfa.nfa dfa.nfa.startAnchored st)
+    | none => false
+
+/-- `Cache.Keeps` for three `P` (none, the start states of both modes, one start state), between a cache and
+the one after. -/
+def keepsB (dfa : Hybrid.DFA) (c c' : Hybrid.Cache) : Bool :=
+  let ps : List (DSt → Bool) := [fun _ => false, isStartStB dfa,
+    fun S => stEq S (startState0T dfa.nfa dfa.nfa.startUnanchored Util.Start.Start.text)]
+  ps.all fun P => !startTaggedB dfa c P || startTaggedB dfa c' P
+
+/-- `Cache.Pres` and `Cache.Keeps` between a cache and the one after: the name of the first that fails, or `""`. -/
+def presB (dfa : Hybrid.DFA) (c c' : Hybrid.Cache) : String :=
+  let e := cacheOkB dfa c'
+  if e != "" then s!"Ok:{e}"
+  else if c'.progress.isSome != c.progress.isSome then "progress"
+  else if !keepsB dfa c c' then "keeps"
+  else ""
+
+/-- `Cache.Pres` alone: `Cache.Ok` after, and a search in progress exactly when there was one. -/
+def presOkB (dfa : Hybrid.DFA) (c c' : Hybrid.Cache) : String :=
+  let e := cacheOkB dfa c'
+  if e != "" then s!"Ok:{e}"
+  else if c'.progress.isSome != c.progress.isSome then "progress"
+  else ""
+
+/-- Names of the checks of this section, in the order of the tallies. -/
+def cacheNames : Array String := #["compile_prefixLooks", "compile_byteSummary",
+  "Determinize.setLookbehindFromStart_wf", "Determinize.startBuilder_spec", "Determinize.start_look",
+  "Determinize.startBuilder_rep", "Determinize.startBuilder_universal",
+  "Determinize.next_scratch", "Determinize.next_eoi", "Determinize.next_ok", "Determinize.next_class",
+  "Determinize.rep_equiv", "byteClassesFromNfa_refines", "byteClassesFromNfa_quit", "buildFromNfa_quit",
+  "buildFromNfa_wf", "Cache.new_ok", "Lazy.tryClearCache_spec", "Lazy.addBuilderState_spec",
+  "Lazy.cacheNextState_spec", "DFA.nextState_spec", "DFA.nextEoiState_spec", "DFA.startState_spec",
+  "Cache.search_ok", "Cache.Ok"]
+def cacheFloors : Array Nat := #[5690, 5690, 675000, 337000, 52300, 26100, 156000, 38600, 38600, 38600, 91700, 89500, 5690, 5690, 5690, 5690, 14000, 34700, 34700, 16300, 29000, 13900, 28100, 14000, 42100]
+
+/-- `DFA.Wf` in decidable form. -/
+def dfaWfB (dfa : Hybrid.DFA) : Bool :=
+  dfa.stride2 == dfa.classes.stride2 && dfa.startMap == Util.Start.StartByteMap.new dfa.nfa.lookMatcher &&
+  (match dfa.config.quitSetFromNfa dfa.nfa with | .ok q => q == dfa.quitset | .error _ => false) &&
+  dfa.classes.classes.data == (dfa.config.byteClassesFromNfa dfa.nfa dfa.quitset).classes.data &&
+  (match Hybrid.minimumLazyStateId dfa.classes with | .ok _ => true | .error _ => false)
+
+/-- Two `Config`s agree on every option (a prefilter only as set or not: it has no equality). -/
+def cfgEqB (a b : Hybrid.Config) : Bool :=
+  a.matchKind == b.matchKind && a.startsForEachPattern == b.startsForEachPattern && a.byteClasses == b.byteClasses &&
+  a.unicodeWordBoundary == b.unicodeWordBoundary && a.quitset == b.quitset &&
+  a.specializeStartStates == b.specializeStartStates && a.cacheCapacity == b.cacheCapacity &&
+  a.skipCacheCapacityCheck == b.skipCacheCapacityCheck && a.minimumCacheClearCount == b.minimumCacheClearCount &&
+  a.minimumBytesPerState == b.minimumBytesPerState && a.pre.isSome == b.pre.isSome &&
+  (a.pre.bind id).isSome == (b.pre.bind id).isSome
+
+/-- The builders of `dfaPartChecks`, again: a header with each flag, a look set, and pattern IDs. -/
+def matchBuilders : List (String × Util.Determinize.StateBuilderMatches) :=
+  let e := Util.Determinize.StateBuilderEmpty.new.intoMatches
+  let p1 := PatternID.newUnchecked 1
+  [("e", e), ("w", e.setIsFromWord), ("h", e.setIsHalfCrlf), ("l", e.setLookHave (·.insert .start)),
+   ("p0", e.addMatchPatternId PatternID.ZERO), ("p01", (e.addMatchPatternId PatternID.ZERO).addMatchPatternId p1),
+   ("p10", (e.addMatchPatternId p1).addMatchPatternId PatternID.ZERO),
+   ("p1w", (e.addMatchPatternId p1).setIsFromWord.setLookHave (·.insert .startLF))]
+
+/-- Checks 0, 1, 12 to 15: what depends on the DFA (and its NFA) alone. -/
+def dfaStaticChecks (dfa : Hybrid.DFA) (tl : Array Tally) (what : String) : Array Tally := Id.run do
+  let mut tl := tl
+  let nfa := dfa.nfa
+  tl := tl.modify 0 (·.add (prefixLooksB nfa) what)
+  tl := tl.modify 1 (·.add (byteSummaryB nfa) what)
+  let nfaCl := nfa.byteClassSet.byteClasses
+  tl := tl.modify 12 (·.add ((List.range 255).all fun a => dfa.classes.get a.toUInt8 != dfa.classes.get (a + 1).toUInt8 ||
+    nfaCl.get a.toUInt8 == nfaCl.get (a + 1).toUInt8) what)
+  tl := tl.modify 13 (·.add ((List.range 255).all fun a => dfa.classes.get a.toUInt8 != dfa.classes.get (a + 1).toUInt8 ||
+    dfa.quitset.contains a.toUInt8 == dfa.quitset.contains (a + 1).toUInt8) what)
+  tl := tl.modify 14 (·.add (!nfa.lookSetAny.containsWordUnicode || (List.range' 128 128).all fun b => dfa.quitset.contains b.toUInt8) what)
+  let rebuilt := match (Hybrid.Builder.new.configure dfa.config).buildFromNfa nfa with
+    | .ok d => d.nfa.states.size == nfa.states.size && cfgEqB d.config dfa.config && dfaWfB d
+    | .error _ => false
+  tl := tl.modify 15 (·.add (rebuilt && dfaWfB dfa) what)
+  return tl
+
+/-- Checks 2 to 6: the start states of `dfa`'s NFA, in both modes, and `Rep` at the start of `input`. -/
+def dfaStartChecks (dfa : Hybrid.DFA) (input : Input) (tl : Array Tally) (what : String) : Array Tally := Id.run do
+  let mut tl := tl
+  let nfa := dfa.nfa
+  let cap := nfa.states.size
+  let ids := (List.range cap).map StateID.newUnchecked
+  let sts := (List.range Util.Start.Start.len).filterMap Util.Start.Start.fromUsize
+  for (nm, b) in matchBuilders do
+    for st in sts do
+      tl := tl.modify 2 (·.add (bmWfB (Util.Determinize.setLookbehindFromStart nfa st b)) s!"{what} {nm} {repr st}")
+  for st in sts do
+    for nid in [nfa.startUnanchored, nfa.startAnchored] do
+      for seed in [([] : List StateID), ids.filter (·.asUsize % 2 == 0)] do
+        let (bld, stk, set1) := startBuilderT nfa nid st {} (setOf cap seed)
+        tl := tl.modify 3 (·.add (setWfB set1 cap && stk.items.isEmpty && stOkB nfa bld.toState && !bld.toState.isMatch &&
+          stEq bld.toState (startState0T nfa nid st)) s!"{what} {repr st} start={nid.asUsize} seed={seed.length}")
+  for inp in [input, { input with haystackStart := input.start }] do
+    let hay := inp.haystack
+    let lb := (Util.Start.Config.fromInputForward inp).lookBehind
+    let st := startOfLBT nfa lb
+    if asciiAtB nfa hay inp.haystackStart inp.start then
+      for nid in [nfa.startUnanchored, nfa.startAnchored] do
+        let (bld, _, _) := startBuilderT nfa nid st {} (setOf cap [])
+        tl := tl.modify 4 (·.add (lookOkB nfa hay inp.haystackStart inp.start bld.toState) s!"{what} hs={inp.haystackStart} start={nid.asUsize}")
+      if inp.anchored == .no then
+        let g := PGhost.new nfa inp
+        let (bld, _, _) := startBuilderT nfa nfa.startUnanchored st {} (setOf cap [])
+        let e := repB g nfa.isAlwaysStartAnchored inp.start bld.toState none none
+        tl := tl.modify 5 (·.add (e == "") s!"{what} hs={inp.haystackStart} {e}")
+  if nfa.lookSetPrefixAny.isEmpty then
+    for st1 in sts do
+      for st2 in sts do
+        let S1 := startState0T nfa nfa.startUnanchored st1
+        tl := tl.modify 6 (·.add (S1.lookNeed.isEmpty && equivB nfa S1 (startState0T nfa nfa.startUnanchored st2))
+          s!"{what} {repr st1} {repr st2}")
+  return tl
+
+/-- The bytes of the DFA's class of `b` worth trying besides `b`: the neighbours and the class's two ends. -/
+def classMates (dfa : Hybrid.DFA) (b : UInt8) : List UInt8 :=
+  let cl := dfa.classes.get b
+  let inCl (x : Nat) : Bool := x < 256 && dfa.classes.get x.toUInt8 == cl && x.toUInt8 != b
+  let lo := (List.range 256).find? fun x => dfa.classes.get x.toUInt8 == cl
+  let hi := (List.range 256).reverse.find? fun x => dfa.classes.get x.toUInt8 == cl
+  ([b.toNat + 1, b.toNat - 1] ++ lo.toList ++ hi.toList).eraseDups.filter inCl |>.map (·.toUInt8)
+
+/-- Checks 7 to 11: the forward search run by hand (as `dfaRepTrace`), the successor of each state computed with
+dirty scratch space, on the end of input, on units of every class, and on the other bytes of the byte's class
+(`State.Equiv`, and `Rep` with the equivalent state). -/
+def dfaClassTrace (dfa : Hybrid.DFA) (input : Input) (tl : Array Tally) (what : String) : Array Tally := Id.run do
+  let mut tl := tl
+  let nfa := dfa.nfa
+  let kind := dfa.config.getMatchKind
+  let g := PGhost.new nfa input
+  let anch := nfa.isAlwaysStartAnchored
+  let hay := input.haystack
+  let cap := nfa.states.size
+  let (r0, c0) := (dfa.startStateForward input).runOn (Hybrid.Cache.new dfa)
+  let mut cache := c0
+  let .ok sid0 := r0 | return tl
+  let mut sid := sid0
+  let mut mat : Option HalfMatch := none
+  let mut rs : Option Nat := none
+  let mut k := input.start
+  let mut fin := false
+  while !fin do
+    if k ≥ input.end then fin := true; continue
+    if !asciiAtB nfa hay input.haystackStart k then fin := true; continue
+    let b := hay[k]!
+    let S := dfa.getCachedState cache sid
+    let (r, c1) := (dfa.nextState sid b).runOn cache
+    cache := c1
+    let .ok sid' := r | fin := true; continue
+    if sid'.isQuit then fin := true; continue
+    let S' := dfa.getCachedState cache sid'
+    let u := Util.Alphabet.Unit.u8 b
+    let want := succStateT nfa kind S u
+    -- `next_scratch`: dirty sets (members left over from another call), the cache's own, and fresh ones
+    let (_, dirty, _) := Util.Determinize.next nfa kind (Util.SparseSets.new cap) {} S (.u8 (b + 1))
+      Util.Determinize.StateBuilderEmpty.new
+    let viaDirty := (Util.Determinize.next nfa kind dirty {} S u Util.Determinize.StateBuilderEmpty.new).1.toState
+    let viaCache := (Util.Determinize.next nfa kind cache.sparses {} S u Util.Determinize.StateBuilderEmpty.new).1.toState
+    tl := tl.modify 7 (·.add (setWfB dirty.set1 cap && setWfB dirty.set2 cap && stEq viaDirty want && stEq viaCache want) s!"{what} k={k}")
+    -- `next_eoi`
+    tl := tl.modify 8 (·.add ([1, 7, dfa.classes.eoi.asEoi.getD 0].all fun n => stEq (succStateT nfa kind S (.eoi n)) (succStateT nfa kind S (.eoi 0))) s!"{what} k={k}")
+    -- `next_ok`: the byte, the end of input, and (at the first position) a unit of every class
+    let units := [u, dfa.classes.eoi] ++ (if k == input.start then (dfa.classes.representatives.toList) else [])
+    tl := tl.modify 9 (·.add (units.all fun v => stOkB nfa (succStateT nfa kind S v)) s!"{what} k={k}")
+    -- the cache's state is `next` on a unit of the class, equivalent to `next` on the byte
+    let th := ((recompT nfa S (unitAtT hay k)).filter fun q => !isPrefixT nfa q && !isCapSt nfa q).map fun q => (q, (g.minStart q k).getD 0)
+    let mut mat' := mat
+    let mut rs' := rs
+    if sid'.isMatch then
+      mat' := some (HalfMatch.new (dfa.matchPattern cache sid' 0) k)
+      rs' := (th.find? fun t => isMatchSt nfa t.1).map (·.2)
+    for b' in classMates dfa b do
+      let T := succStateT nfa kind S (.u8 b')
+      tl := tl.modify 10 (·.add (byteEquivB nfa b b' && equivB nfa want T) s!"{what} k={k} b={b} b'={b'}")
+      if asciiAtB nfa hay input.haystackStart (k + 1) then
+        let e := repB g anch (k + 1) T mat' rs'
+        tl := tl.modify 11 (·.add (equivB nfa S' T && e == "") s!"{what} k={k} b={b} b'={b'} {e}")
+    mat := mat'
+    rs := rs'
+    sid := sid'
+    k := k + 1
+  return tl
+
+/-- `DFA.startIdOf`: the same text. -/
+def startIdOfT (dfa : Hybrid.DFA) (anchored : Anchored) : StateID :=
+  match anchored with
+  | .yes => dfa.nfa.startAnchored
+  | _ => dfa.nfa.startUnanchored
+
+/-- The state of an ID, when it is a row of the cache. -/
+def stOf (dfa : Hybrid.DFA) (c : Hybrid.Cache) (j : Hybrid.LazyStateID) : DSt := dfa.getCachedState c j
+
+/-- The checks 16 to 24, on a cache `c` before an operation and `c'` after, are `presB`; this runs the operations
+of `Hybrid/Dfa.lean` by hand on a search of `input`: the start states in both modes, `cacheNextState` on the byte
+and `nextState`, `addBuilderState` and `tryClearCache` (with and without a state to save) at every position,
+`nextEoiState` at the end, and the search bookkeeping. -/
+def dfaCacheTrace (dfa : Hybrid.DFA) (input : Input) (tl : Array Tally) (what : String) : Array Tally := Id.run do
+  let mut tl := tl
+  let nfa := dfa.nfa
+  let kind := dfa.config.getMatchKind
+  let hay := input.haystack
+  let cache0 := Hybrid.Cache.new dfa
+  tl := tl.modify 16 (·.add (cacheOkB dfa cache0 == "" && cache0.progress.isNone && startTaggedB dfa cache0 (fun _ => false)) what)
+  -- the bookkeeping
+  let cS := ((Hybrid.Cache.searchStart input.start).run cache0).2
+  let cU := ((Hybrid.Cache.searchUpdate input.start).run cS).2
+  let cF := ((Hybrid.Cache.searchFinish input.start).run cU).2
+  tl := tl.modify 23 (·.add (cacheOkB dfa cS == "" && cS.progress.isSome && keepsB dfa cache0 cS &&
+    cacheOkB dfa cU == "" && cU.progress.isSome && keepsB dfa cS cU &&
+    cacheOkB dfa cF == "" && keepsB dfa cU cF) what)
+  -- the start states: unanchored first, then anchored, on one cache
+  let mut cache := cache0
+  let cfg0 := Util.Start.Config.fromInputForward input
+  let mut sid0 : Option Hybrid.LazyStateID := none
+  for anchored in [Anchored.no, Anchored.yes] do
+    let cfg := cfg0.setAnchored anchored
+    let nid := startIdOfT dfa anchored
+    let (r, c1) := (dfa.startState cfg).runOn cache
+    let Pm : DSt → Bool := fun S => (List.range Util.Start.Start.len).any fun i => match Util.Start.Start.fromUsize i with
+      | some st => stEq S (startState0T nfa nid st)
+      | none => false
+    let okR := match r with
+      | .ok j => idOkB dfa c1 j && stEq (stOf dfa c1 j) (startState0T nfa nid (startOfLBT nfa cfg.lookBehind))
+      | .error _ => true
+    let pres := presOkB dfa cache c1
+    tl := tl.modify 22 (·.add (pres == "" && okR && (!startTaggedB dfa cache Pm || startTaggedB dfa c1 Pm)) s!"{what} {repr anchored} {pres}")
+    if let .ok j := r then
+      if anchored == .no then sid0 := some j
+    cache := c1
+  -- an anchored search then an unanchored search on one cache (`Cache.Ok` has no start-tag meaning)
+  let (_, cA) := (dfa.trySearchFwd { input with anchored := .yes }).runOn cache0
+  tl := tl.modify 24 (·.add (cacheOkB dfa cA == "") s!"{what} anchored-primed {cacheOkB dfa cA}")
+  let (_, cB) := (dfa.trySearchFwd input).runOn cA
+  tl := tl.modify 24 (·.add (cacheOkB dfa cB == "") s!"{what} anchored-primed, then unanchored {cacheOkB dfa cB}")
+  let (_, cC) := (dfa.trySearchFwd input).runOn cache0
+  tl := tl.modify 24 (·.add (cacheOkB dfa cC == "") s!"{what} unanchored {cacheOkB dfa cC}")
+  -- walk the search
+  let some sidStart := sid0 | return tl
+  cache := (dfa.startState cfg0).runOn cache0 |>.2
+  let mut sid := sidStart
+  let mut k := input.start
+  let mut fin := false
+  while !fin do
+    if k ≥ input.end then fin := true; continue
+    let b := hay[k]!
+    let S := stOf dfa cache sid
+    let hsid := idOkB dfa cache sid && decide (3 ≤ sid.asUsizeUntagged / dfa.stride)
+    if !hsid then
+      tl := tl.modify 20 (·.add false s!"{what} k={k} the state ID is not a non-sentinel row")
+      fin := true; continue
+    let quitB := dfa.quitset.contains b
+    -- the three operations that clear or add, at every other position (the cost of `cacheOkB`)
+    if (k - input.start) % 2 == 0 then
+      -- `tryClearCache_spec`, with a state to save and without
+      for withSaver in [false, true] do
+        let cS := if withSaver then { cache with stateSaver := .toSave sid S } else cache
+        let (r, c2) := (Hybrid.Lazy.tryClearCache dfa).runOn cS
+        let pres := presB dfa cS c2
+        let saved := match r with
+          | .ok _ => match c2.stateSaver with
+            | .saved new => !withSaver || (idOkB dfa c2 new && stEq (stOf dfa c2 new) S && new.isStart == sid.isStart)
+            | _ => !withSaver
+          | .error _ => true
+        tl := tl.modify 17 (·.add (pres == "" && saved) s!"{what} k={k} saver={withSaver} {pres}")
+      -- `addBuilderState_spec`: the builder `next` makes on the byte, with and without the start tag
+      let (bld, _, _) := Util.Determinize.next nfa kind cache.sparses {} S (.u8 b) Util.Determinize.StateBuilderEmpty.new
+      for tagStart in [false, true] do
+        let idmap : Hybrid.LazyStateID → Hybrid.LazyStateID := if tagStart then (·.toStart) else id
+        let (r, c2) := (Hybrid.Lazy.addBuilderState dfa bld idmap).runOn cache
+        let bs := bld.toState
+        let pres := presB dfa cache c2
+        let Pb : DSt → Bool := fun T => stEq T bs
+        let okR := match r with
+          | .ok j => idOkB dfa c2 j && stEq (stOf dfa c2 j) bs && c2.statesToId.get? bs == some j
+          | .error _ => true
+        let keeps := tagStart || pres != "keeps"
+        let withP := !startTaggedB dfa cache (fun T => Pb T || isStartStB dfa T) || startTaggedB dfa c2 (fun T => Pb T || isStartStB dfa T)
+        tl := tl.modify 18 (·.add ((if tagStart then (cacheOkB dfa c2 == "" && c2.progress.isSome == cache.progress.isSome) else pres == "") &&
+          okR && keeps && withP && stOkB nfa bs) s!"{what} k={k} tag={tagStart} {pres}")
+      -- `cacheNextState_spec`
+      if !quitB then
+        let (r, c2) := (Hybrid.Lazy.cacheNextState dfa sid (.u8 b)).runOn cache
+        let pres := presB dfa cache c2
+        let okR := match r with
+          | .ok j => idOkB dfa c2 j && stEq (stOf dfa c2 j) (succStateT nfa kind S (.u8 b))
+          | .error _ => true
+        tl := tl.modify 19 (·.add (pres == "" && okR) s!"{what} k={k} {pres}")
+    -- `nextState_spec`
+    let (r, c1) := (dfa.nextState sid b).runOn cache
+    let pres := presB dfa cache c1
+    let okR := match r with
+      | .ok j =>
+        idOkB dfa c1 j &&
+        (!quitB || j.isQuit) &&
+        (quitB || (!j.isQuit && !j.isUnknown && (List.range 256).any fun b' =>
+          dfa.classes.get b'.toUInt8 == dfa.classes.get b && !dfa.quitset.contains b'.toUInt8 &&
+            stEq (stOf dfa c1 j) (succStateT nfa kind S (.u8 b'.toUInt8))))
+      | .error _ => true
+    tl := tl.modify 20 (·.add (pres == "" && okR) s!"{what} k={k} {pres}")
+    cache := c1
+    let .ok sid' := r | fin := true; continue
+    if sid'.isQuit || sid'.isDead then fin := true; continue
+    sid := sid'
+    k := k + 1
+  -- `nextEoiState_spec`, from the state the walk ended in
+  let S := stOf dfa cache sid
+  if idOkB dfa cache sid && decide (3 ≤ sid.asUsizeUntagged / dfa.stride) then
+    let (r, c1) := (dfa.nextEoiState sid).runOn cache
+    let pres := presB dfa cache c1
+    let okR := match r with
+      | .ok j => idOkB dfa c1 j && stEq (stOf dfa c1 j) (succStateT nfa kind S (.eoi 0))
+      | .error _ => true
+    tl := tl.modify 21 (·.add (pres == "" && okR) s!"{what} eoi {pres}")
+  return tl
+
+end dfaCache
+
+section dfaCacheDrv
+open Nfa.Thompson
+
+/-- A lazy DFA with the line terminator `lt` for the patterns (Unicode word boundary heuristic on). -/
+def mkDfa (pats : Array String) (lt : UInt8) (cfg : Hybrid.Config := {}) : Option Hybrid.DFA :=
+  match ((Hybrid.Builder.new.configure { cfg with unicodeWordBoundary := some true }).«syntax» { lineTerminator := lt }
+      |>.thompson' { lookMatcher := some (({} : LookMatcher).setLineTerminator lt) }).buildMany pats with
+  | .ok d => some d
+  | .error _ => none
+
+/-- Hand-picked patterns (custom line terminators with CRLF looks only, word looks, no looks) with haystacks that
+meet the bytes the classes merge. -/
+def classCases : List (String × Array String × UInt8 × Hybrid.Config × List String) :=
+  let xs := ["xab", "yab", "ab", "xxab", "yyab", "xyab", "yxab", "ax", "ay", "bxab", "x", "yx", "xy"]
+  let ls := ["a\na", "a\r\na", "\na\n", "a", "\r\n", "\ra", "a\n", "ab\nb"]
+  [("crlf-start-x", #["(?mR:^)ab"], 'x'.toUInt8, {}, xs),
+   ("crlf-end-x", #["(?mR:$)a|b"], 'x'.toUInt8, {}, xs),
+   ("crlf-both-x", #["(?mR:^)a(?mR:$)|b"], 'x'.toUInt8, {}, xs),
+   ("lf-x", #["(?m:^)a(?m:$)"], 'x'.toUInt8, {}, xs),
+   ("lf", #["(?m:^)a(?m:$)"], 10, {}, ls),
+   ("crlf", #["(?mR:^)a(?mR:$)"], 10, {}, ls),
+   ("lf-cr", #["(?m:^)a|b(?m:$)"], 13, {}, ls),
+   ("word", #["\\bfoo\\b|(?-u:\\B)x"], 10, {}, ["foo", " foo ", "xfoo", "foox", "x x", "a foo"]),
+   ("word-ascii", #["(?-u:\\b{start})a(?-u:\\b{end})|(?-u:\\b{start-half})b"], 10, {}, ["a", " a ", "aa", "b", " b"]),
+   ("anchors", #["^a|b$"], 10, {}, ["a", "b", "ab", "ba", "\na"]),
+   ("plain", #["a|b|[c-z]+"], 10, {}, ["a", "ab", "xyz", "zz"]),
+   ("noclass", #["(?mR:^)ab"], 'x'.toUInt8, { byteClasses := some false }, xs),
+   ("multi", #["(?m:^)a", "b(?m:$)", "\\bc"], 10, {}, ls ++ ["c", "bc"])]
+
+def runCacheOne (dfa : Hybrid.DFA) (hay : String) (tl : Array Tally) (what : String) : Array Tally := Id.run do
+  let mut tl := tl
+  let input0 := Input.new hay.toUTF8
+  for inp in [input0, { input0 with haystackStart := 0, span := ⟨input0.haystack.size / 2, input0.haystack.size⟩ }] do
+    tl := dfaStartChecks dfa inp tl what
+    tl := dfaClassTrace dfa inp tl what
+    tl := dfaCacheTrace dfa inp tl what
+  return tl
+
+/-- The checks of P20.17e to P20.17g: on the corpus's forward lazy DFAs (the Core strategy's own, and one built with
+`buildFromNfa` from the Core's NFA, which has capture states), with a cache that clears at every state and one whose
+clear fails (every third test), on the hand-picked patterns of `classCases` and on the hand-built NFAs. -/
+def cacheTests (tests : Array RegexTest) : TestM Unit := do
+  let mut tl : Array Tally := Array.replicate cacheNames.size {}
+  let mut idx := 0
+  for t in tests do
+    if t.matchKind != .leftmostFirst || t.searchKind == .overlapping || t.haystack.size > 8 then continue
+    let b := Meta.Regex.builder
+      |>.configure { matchKind := .leftmostFirst, utf8Empty := false, lineTerminator := t.lineTerminator, hybrid := true }
+      |>.syntax { caseInsensitive := t.caseInsensitive, unicode := t.unicode, utf8 := t.utf8, lineTerminator := t.lineTerminator }
+    let .ok re := b.buildMany t.regexes | continue
+    let .core core := re.strat | continue
+    let input0 := createInput t
+    if input0.anchored != .no || !(input0.start ≤ input0.end && input0.end ≤ t.haystack.size) then continue
+    let what0 := s!"{t.fullName} {repr t.regexes}"
+    let mut dfas : Array (String × Hybrid.DFA) := #[]
+    if let some h := core.hybrid then
+      dfas := dfas.push ("fwd", h.forward)
+      if let .ok d := (Hybrid.Builder.new.configure h.forward.config).buildFromNfa core.nfa then
+        dfas := dfas.push ("caps", d)
+      idx := idx + 1
+      if idx % 3 == 0 then
+        let cfgT := { h.forward.config with cacheCapacity := some 0, skipCacheCapacityCheck := some true }
+        if let .ok d := (Hybrid.Builder.new.configure cfgT).buildFromNfa h.forward.nfa then
+          dfas := dfas.push ("tiny", d)
+        if let .ok d := (Hybrid.Builder.new.configure { cfgT with minimumCacheClearCount := some (some 0) }).buildFromNfa h.forward.nfa then
+          dfas := dfas.push ("tinyErr", d)
+    for (nm, dfa) in dfas do
+      if nm == "fwd" || nm == "caps" then tl := dfaStaticChecks dfa tl s!"{what0} {nm}"
+      for inp in (if nm == "tiny" || nm == "tinyErr" then [input0] else [input0, { input0 with haystackStart := input0.start }]) do
+        let what := s!"{what0} {nm} hs={inp.haystackStart}"
+        tl := dfaStartChecks dfa inp tl what
+        tl := dfaClassTrace dfa inp tl what
+        tl := dfaCacheTrace dfa inp tl what
+  for (nm, pats, lt, cfg, hays) in classCases do
+    let some dfa := mkDfa pats lt cfg | tl := tl.modify 0 (·.add false s!"build {nm}"); continue
+    tl := dfaStaticChecks dfa tl nm
+    let cfgT := { dfa.config with cacheCapacity := some 0, skipCacheCapacityCheck := some true }
+    let mut dfas : List (String × Hybrid.DFA) := [("", dfa)]
+    if let .ok d := (Hybrid.Builder.new.configure cfgT).buildFromNfa dfa.nfa then dfas := dfas ++ [("tiny", d)]
+    if let .ok d := (Hybrid.Builder.new.configure { cfgT with minimumCacheClearCount := some (some 0) }).buildFromNfa dfa.nfa then
+      dfas := dfas ++ [("tinyErr", d)]
+    for (dn, d) in dfas do
+      for hay in hays do
+        tl := runCacheOne d hay tl s!"{nm} {dn} {repr hay}"
+  for (nm, nfa) in handNfas do
+    let .ok dfa := Hybrid.Builder.new.buildFromNfa nfa | continue
+    tl := dfaStaticChecks dfa tl nm
+    for hay in ["", "a", "aa", "ab", "ba", "a a", "\na", "aab", "ba\n"] do
+      tl := runCacheOne dfa hay tl s!"hand {nm} {repr hay}"
+  for i in [0:cacheNames.size] do
+    report cacheNames[i]! (tl[i]?.getD {}) (cacheFloors[i]?.getD 0)
+
+end dfaCacheDrv
+
 def run : TestM Unit := do
   let tests ← corpus
   halfNofailTests tests
   pikeInvTests tests
   dfaTests tests
+  cacheTests tests
   engineTests tests
   wfTests tests
   matcherTests
