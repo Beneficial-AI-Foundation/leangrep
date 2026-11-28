@@ -2163,9 +2163,10 @@ theorem PikeVM.searchLoop.start_wf (self : PikeVM) (input : Input) (pos n sps ab
 
 /-- `searchLoop` meets `HalfSpec`: induction on `input.end + 1 - pos` from `LoopInv`, a round at a time
 (`PikeVM.LoopInv.jump` for the prefilter's skip, `startClosure_spec`, `round_spec`); the exits are accounted by
-`NFA.searchRes_done`. With `earliest`, the result is a match exactly when one exists. After lean-regex's
-VM/Search/Lemmas.lean (`correctness/RegexCorrectness/VM/Search/Lemmas.lean`) and VM/Search/Basic.lean
-(`correctness/RegexCorrectness/VM/Search/Basic.lean`); the leftmost start is new here. -/
+`NFA.searchRes_done`. With `earliest`, the result is a match exactly when one exists; the leftmost start is
+new here.
+After lean-regex's VM/Search/Lemmas.lean (correctness/RegexCorrectness/VM/Search/Lemmas.lean: the loop's invariant).
+After lean-regex's VM/Search/Basic.lean (correctness/RegexCorrectness/VM/Search/Basic.lean: the search's statement). -/
 theorem PikeVM.searchLoop_spec (self : PikeVM) (input : Input) (anch : Bool) (pre : Option Util.Prefilter)
     (n sps absent : Nat) (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT) (hv : input.Valid)
     (hno : input.anchored = .no) (hsa : self.nfa.StartsAnchored) (hanch : anch = self.nfa.isAlwaysStartAnchored)
@@ -2264,8 +2265,8 @@ theorem PikeVM.searchLoop_spec (self : PikeVM) (input : Input) (anch : Bool) (pr
 #print axioms PikeVM.searchLoop_spec
 
 /-- `searchLoop` keeps the sets of the cache valid, on any input: induction on `input.end + 1 - pos` (the
-prefilter's `hmono` makes each round's position move forward). After lean-regex's VM/Search/Lemmas.lean
-(`correctness/RegexCorrectness/VM/Search/Lemmas.lean`). -/
+prefilter's `hmono` makes each round's position move forward).
+After lean-regex's VM/Search/Lemmas.lean (correctness/RegexCorrectness/VM/Search/Lemmas.lean: the loop's invariant). -/
 theorem PikeVM.searchLoop_wf (self : PikeVM) (input : Input) (anch : Bool) (pre : Option Util.Prefilter)
     (startId : StateID) (n sps absent : Nat) (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT)
     (hkind : self.config.getMatchKind = .leftmostFirst) (hstart : startId.asUsize < self.nfa.states.size)
