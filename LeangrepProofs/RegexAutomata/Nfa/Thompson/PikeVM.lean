@@ -1544,5 +1544,130 @@ theorem PikeVM.nexts_spec (self : PikeVM) (input : Input) (pos n sps : Nat) (st 
 #guard_msgs in
 #print axioms PikeVM.nexts_spec
 
+/-- A match starts no later than it ends. -/
+theorem NFA.InputMatch.start_le {nfa : NFA} {input : Input} {pid : PatternID} {s e : Nat}
+    (h : nfa.InputMatch input pid s e) : s ≤ e := by
+  obtain ⟨_, _, h⟩ := h
+  revert h
+  cases input.anchored with
+  | no => rintro ⟨m, hp, _⟩; exact NFA.Path.pos_le hp
+  | yes => rintro ⟨_, m, hp, _⟩; exact NFA.Path.pos_le hp
+  | pattern p => rintro ⟨_, _, sid, _, m, hp, _⟩; exact NFA.Path.pos_le hp
+
+/-- Epsilon paths from a member of an epsilon-closed list stay in it. -/
+theorem NFA.EpsReach.mem_of_closed {nfa : NFA} {hay : ByteArray} {hs pos : Nat} {T : List StateID}
+    {a b : StateID} (h : nfa.EpsReach hay hs pos (fun _ => False) a b)
+    (hc : nfa.EpsClosed hay hs pos T) (ha : a ∈ T) : b ∈ T := by
+  induction h with
+  | refl _ _ => exact ha
+  | step a b c _ hab _ ih => exact ih (hc a ha b hab)
+
+/-- Before the start closure: the covering of a thread list at `bound = pos` carries to
+`bound = pos + 1` when no thread starts at `pos` (a recorded match, or an anchored search past its start). -/
+theorem PikeVM.startClosure_covers_skip (self : PikeVM) (input : Input) (anch : Bool) (pos hmPid hmAt : Nat)
+    (st : PikeVM.SearchState) (th : List (StateID × Nat)) (rs : Option Nat)
+    (hinv : self.LoopInv input anch pos pos st hmPid hmAt th rs)
+    (hno : hmPid ≠ 0 ∨ (anch = true ∧ pos ≠ input.start)) :
+    self.nfa.Covers input anch pos (pos + 1) th rs := by
+  intro s q hs1 hs2 hanch hp hu
+  by_cases hlt : s < pos
+  · exact (PikeVM.LoopInv.covers hinv) s q hs1 hlt hanch hp hu
+  · have hspos : s = pos := by omega
+    subst hspos
+    rcases hno with hne | ⟨ha, hne⟩
+    · rcases (PikeVM.LoopInv.record hinv) with ⟨h0, _⟩ | ⟨r, _, hrs, hm, hlt', _⟩
+      · exact absurd h0 hne
+      · right
+        exact ⟨r, hrs, by have := hm.start_le; omega⟩
+    · exact absurd (hanch ha) hne
+
+theorem PikeVM.startClosure_spec (self : PikeVM) (input : Input) (anch : Bool) (pos n sps absent hmPid hmAt : Nat)
+    (st : PikeVM.SearchState) (th : List (StateID × Nat)) (rs : Option Nat)
+    (hwf : self.nfa.WF) (hsz : self.nfa.states.size ≤ StateID.LIMIT)
+    (hinv : self.LoopInv input anch pos pos st hmPid hmAt th rs) :
+    ∃ th', self.LoopInv input anch pos (pos + 1)
+      (if (hmPid == 0 && (!anch || pos == input.start)) = true
+        then (self.epsilonClosure input pos absent n sps st.swap self.nfa.startAnchored).swap else st)
+      hmPid hmAt th' rs := by
+  by_cases hc : (hmPid == 0 && (!anch || pos == input.start)) = true
+  · rw [if_pos hc]
+    have hm0 : hmPid = 0 := by simpa using (Bool.and_eq_true_iff.mp hc).1
+    have hrs : rs = none := by
+      rcases (PikeVM.LoopInv.record hinv) with ⟨_, h⟩ | ⟨r, hne, _⟩
+      · exact h
+      · exact absurd hm0 hne
+    have hset : st.swap.nextSet.Wf self.nfa.states.size := (PikeVM.LoopInv.wf_curr hinv)
+    have hstk : st.swap.stack = #[] := by
+      have h := PikeVM.LoopInv.stack_empty hinv
+      exact h
+    have hcur : members st.swap.nextSet = th.map (·.1) := (PikeVM.LoopInv.curr_eq hinv)
+    obtain ⟨hw, hstk', hfr, new, hnew, hreach, _⟩ :=
+      PikeVM.epsilonClosure_spec self input pos absent n sps st.swap self.nfa.startAnchored hwf hsz hset hstk
+        hwf.anchored_lt
+    obtain ⟨hcl, hsid⟩ := PikeVM.epsilonClosure_closed self input pos absent n sps st.swap
+      self.nfa.startAnchored hwf hsz hset hstk hwf.anchored_lt
+      (fun x hx y hxy => (PikeVM.LoopInv.closed hinv) x hx y hxy)
+    have hthr := (PikeVM.LoopInv.threads hinv)
+    refine ⟨th ++ new.map (·, pos), ?_⟩
+    refine
+      { pos_range := (PikeVM.LoopInv.pos_range hinv)
+        wf_curr := hw
+        wf_next := ?_
+        next_empty := ?_
+        stack_empty := hstk'
+        curr_eq := ?_
+        threads := ?_
+        closed := hcl
+        record := Or.inl ⟨hm0, hrs⟩
+        covers := ?_
+        accounted := (PikeVM.LoopInv.accounted hinv) }
+    · show (self.epsilonClosure input pos absent n sps st.swap self.nfa.startAnchored).currSet.Wf _
+      rw [hfr.1]; exact (PikeVM.LoopInv.wf_next hinv)
+    · show (self.epsilonClosure input pos absent n sps st.swap self.nfa.startAnchored).currSet.len = 0
+      rw [hfr.1]; exact (PikeVM.LoopInv.next_empty hinv)
+    · show members (self.epsilonClosure input pos absent n sps st.swap self.nfa.startAnchored).nextSet = _
+      rw [hnew, hcur]; simp [Function.comp_def]
+    · refine ⟨?_, ?_⟩
+      · rw [List.pairwise_append]
+        refine ⟨hthr.1, ?_, ?_⟩
+        · rw [List.pairwise_map]; exact List.pairwise_of_forall (fun _ _ => Nat.le_refl _)
+        · intro a ha b hb
+          obtain ⟨y, _, rfl⟩ := List.mem_map.mp hb
+          exact (hthr.2 a ha).2.1
+      · intro t ht
+        rcases List.mem_append.mp ht with ht | ht
+        · exact hthr.2 t ht
+        · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp ht
+          exact ⟨(PikeVM.LoopInv.pos_range hinv).1, Nat.le_refl _, ((hreach y).mp hy).toPath⟩
+    · intro s q hs1 hs2 hanch hp hu
+      by_cases hlt : s < pos
+      · rcases (PikeVM.LoopInv.covers hinv) s q hs1 hlt hanch hp hu with ⟨s', hs', hle⟩ | h
+        · exact Or.inl ⟨s', List.mem_append_left _ hs', hle⟩
+        · exact Or.inr h
+      · have hsp : s = pos := by omega
+        rw [hsp] at hp
+        have hq : q ∈ members (self.epsilonClosure input pos absent n sps st.swap self.nfa.startAnchored).nextSet :=
+          NFA.EpsReach.mem_of_closed hp.eps hcl hsid
+        rw [hnew, hcur] at hq
+        rcases List.mem_append.mp hq with hq | hq
+        · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hq
+          exact Or.inl ⟨t.2, List.mem_append_left _ ht, by have := (hthr.2 t ht).2.1; omega⟩
+        · exact Or.inl ⟨pos, List.mem_append_right _ (List.mem_map.mpr ⟨q, hq, rfl⟩), by omega⟩
+  · rw [if_neg hc]
+    have hno : hmPid ≠ 0 ∨ (anch = true ∧ pos ≠ input.start) := by
+      by_cases h0 : hmPid = 0
+      · right
+        subst h0
+        simp at hc
+        exact hc
+      · exact Or.inl h0
+    exact ⟨th, { hinv with covers := PikeVM.startClosure_covers_skip self input anch pos hmPid hmAt st th rs hinv hno }⟩
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.PikeVM.startClosure_spec' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms PikeVM.startClosure_spec
+
 end Nfa.Thompson
 end Leangrep.RegexAutomata

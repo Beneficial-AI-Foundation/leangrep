@@ -23847,7 +23847,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`; statements typechecked as in P20.15a.
 - Done when: `PikeVM.nexts_spec` and its helper lemmas compile with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
 
-### P20.15d `[ ]` A2: the start closure: a new thread appended at each position
+### P20.15d `[x]` A2: the start closure: a new thread appended at each position
 
 - Split from P20.15 (its item 4) in session 300. Depends on: P20.15a (`Path.eps`, `EpsReach.toPath`), P20.15 (`epsilonClosure_closed`).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean` (`PikeVM.LoopInv` and its parts are in the module since P20.15; its `bound` is `pos` at the start of a round and `pos + 1` after the start closure):

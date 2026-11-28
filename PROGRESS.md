@@ -19501,3 +19501,17 @@ Next: P20.15c, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-5
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.15d, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-51 and for P20.15d to P20.15g).
+
+## Session 304: 2026-11-28: P20.15d: A2: the start closure: a new thread appended at each position
+
+- **Started from** `8d295b10363278d91552f33dad51e9138c09d7ea`, branch `semaraugusto/phase20`. Evidence: `.lake/p20/P20.15d/` (`runfirst.txt`, `four-*.txt`, `four-*.exit`, `four-sha.txt`, `four-counts.txt`, `sha-before.txt`; scratch `helpers.txt`, `proof.txt`, `stmt.txt`, `Scratch.lean`). P20.15d is now `[x]`.
+- **Proved, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean`** (after P20.15c's lemmas; the statement cut from PLAN.md by script, `verify-printed.py` ok, no `sorry`): `PikeVM.startClosure_spec`, with an axiom guard (`propext`, `Classical.choice`, `Quot.sound`). No `PRIMARY_SPEC` line (the count stays 9). No lean-regex citation: the proof follows no named lean-regex theorem.
+- **Helper lemmas** (by name): `NFA.EpsReach.mem_of_closed` (an epsilon path from a member of a closed list stays in it), `NFA.InputMatch.start_le` (a match starts no later than it ends), `PikeVM.startClosure_covers_skip` (with no closure run, `Covers` moves from `bound = pos` to `pos + 1`: a recorded match or an anchored search past its start).
+- **Route.** With the closure run, `hmPid = 0` and `rs = none`; `th' = th ++ new.map (·, pos)` for `epsilonClosure_spec`'s `new` on `st.swap`; `curr_eq`, `threads`, `closed` (`epsilonClosure_closed`) and `covers` at `s = pos` (`Path.eps` to an epsilon path from the start, which lands in the closed `curr ++ new`) follow. `wf_next` and `next_empty` come through `Frame`'s `currSet` equation. Note: `hinv.field` dot notation fails on `LoopInv` (its `self` parameter clashes with the structure variable's name): write `PikeVM.LoopInv.field hinv`.
+- **Port definitions changed:** none. `PORT_MAP.md`: the P20.15 note on the `pikevm.rs` row names `PikeVM.startClosure_spec` (status unchanged).
+- **Counts before and after:** `lake build` 472 jobs; `lake test` 76 summary lines, 732,959 passed, 0 failed, 25,968 skipped, exit 0; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged.
+- **Run first:** `regex-spec: 86 passed, 0 failed, 0 skipped` (`runfirst.txt`; the suite prints only its summary, so `0 failed` is every named check, `PikeVM.startClosure_spec` and `PikeVM.LoopInv` included).
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.15e, by PLAN.md's rule for the order of Phase 20 (P20.16 waits for Q-51 and for P20.15e to P20.15g).
