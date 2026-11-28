@@ -3,6 +3,7 @@ import LeangrepProofs.Memchr
 import LeangrepProofs.Basic
 import LeangrepProofs.AhoCorasick.Packed.RabinKarp
 import LeangrepProofs.AhoCorasick.Ahocorasick
+import LeangrepProofs.RegexSyntax.Hir.Literal
 
 /-!
 # Proofs about `Leangrep/RegexAutomata/Util/Prefilter.lean` (PLAN.md P13.13 and its tasks)
@@ -42,6 +43,14 @@ hypothesis, for every finder `c` could hold, so vacuous unless `c = .memmem find
 P13.27 adds `Choice.find_sound_skip`, a corollary of `find_exact` (same `hsz` and `hTW`): if a needle occurs at `p`, `find` returns
 a span starting at or before `p`. The least start `q ≤ p` and then the least id at `q` (`exists_least`, twice) give the span
 `find_exact` says `find` returns; no new fact about any `Choice`.
+
+P20.11 adds `prefixes_sound` and `prefixes_exact` (PLAN.md Phase 20), at the end of the file in the namespace
+`Leangrep.RegexAutomata.Util.Prefilter`, about `prefixes .leftmostFirst`. The sound one: every match of `hirs[pid]` starts
+with one of the literals (`SeqCovers` of each pattern's `Extractor.extract`, from `Literal.Extractor.extract_covers`
+in `LeangrepProofs/RegexSyntax/Hir/Literal.lean`; the fold of `Seq.union` by `foldl_union_covers`; then
+`optimizeForPrefixByPreference_refines`, P20.10). The exact one (one pattern with an empty look set, every literal
+exact): a literal's bytes standing anywhere in the haystack are a match, from `Literal.Extractor.extract_exactIs`
+(`Everywhere`: an exact literal is a match in every context) and `foldl_union_exactIs`.
 
 Main theorems: `Choice.find_exact` (assembled), `Choice.find_sound_skip` (corollary), `Choice.find_memchr_exact`, `Choice.find_memchr2_exact`, `Choice.find_memchr3_exact`,
 `Choice.find_byteSet_exact`, `Choice.find_rabinKarp_exact`, `Choice.find_memmem_exact` (relative to `hTW`).
@@ -1416,3 +1425,106 @@ theorem Choice.find_sound_skip (kind : MatchKind) (needles : Array ByteArray) (c
 #print axioms Choice.find_sound_skip
 
 end Leangrep.RegexAutomata.Util
+
+namespace Leangrep.RegexAutomata.Util.Prefilter
+open Leangrep.RegexSyntax Leangrep.RegexSyntax.Hir
+open Leangrep.RegexAutomata.Util.Look (LookMatcher)
+
+/-- The fold of `prefixes`, over a list: the unions cover the union of what the parts cover. -/
+theorem foldl_union_covers (f : Hir → Literal.Seq) (M : Hir → Nat → List UInt8 → Prop)
+    (L : List Hir) (hL : ∀ x ∈ L, SeqCovers (f x) (M x)) :
+    ∀ (init : Literal.Seq) (M0 : Nat → List UInt8 → Prop), SeqCovers init M0 →
+      SeqCovers (L.foldl (fun seq hir => seq.union (f hir)) init)
+        (fun st w => M0 st w ∨ ∃ x ∈ L, M x st w) := by
+  induction L with
+  | nil =>
+    intro init M0 h0
+    exact h0.mono (by rintro st w (h | ⟨x, hx, _⟩); exact h; simp at hx)
+  | cons y L ih =>
+    intro init M0 h0
+    have h1 : SeqCovers (init.union (f y)) (fun st w => M0 st w ∨ M y st w) :=
+      union_covers h0 (hL y (List.mem_cons_self ..)) (fun st w h => h)
+    refine (ih (fun x hx => hL x (List.mem_cons_of_mem _ hx)) _ _ h1).mono ?_
+    rintro st w (h | ⟨x, hx, h⟩)
+    · exact Or.inl (Or.inl h)
+    · rw [List.mem_cons] at hx
+      rcases hx with rfl | hx
+      · exact Or.inl (Or.inr h)
+      · exact Or.inr ⟨x, hx, h⟩
+
+-- PRIMARY_SPEC (A4): every match of every pattern starts with one of the prefix literals.
+theorem prefixes_sound (hirs : Array Hir) (hwf : ∀ h ∈ hirs.toList, h.WF) (lits : Array Hir.Literal.Literal)
+    (hl : (prefixes .leftmostFirst hirs).literals = some lits) (pid : Nat) (hp : pid < hirs.size)
+    (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) (hm : Matches lm hay hs hirs[pid] s e) :
+    ∃ lit ∈ lits.toList, s + lit.bytes.size ≤ e ∧ BytesAt hay s lit.bytes.data.toList := by
+  unfold prefixes at hl
+  dsimp only at hl
+  obtain ⟨l0, hS, hr⟩ := optimizeForPrefixByPreference_refines _ lits hl
+  rw [← Array.foldl_toList] at hS
+  have hcov := foldl_union_covers (fun hir => ({} : Literal.Extractor).extract hir)
+    (fun x => MR hay (Matches lm hay hs x)) hirs.toList
+    (fun x hx => Literal.Extractor.extract_covers _ rfl lm hay hs (hwf x hx)) Literal.Seq.empty (fun _ _ => False)
+    (empty_covers (by intro st w h; exact h))
+  have hpc := hr.prefixCovers (hcov l0 hS).prefixCovers
+  obtain ⟨lit, hlit, hpre⟩ := hpc s (spanBytes hay s e)
+    (Or.inr ⟨hirs[pid], by simp, e, hm, rfl⟩)
+  obtain ⟨h1, h2⟩ := prefix_span (Matches.span hm).1 (Matches.span hm).2 hpre
+  exact ⟨lit, hlit, by simpa using h1, h2⟩
+
+
+/-- info: 'Leangrep.RegexAutomata.Util.Prefilter.prefixes_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms prefixes_sound
+
+/-- The fold of `prefixes`, over a list: an exact literal of the unions is one of the parts. -/
+theorem foldl_union_exactIs (f : Hir → Literal.Seq) (P : Hir → List UInt8 → Prop)
+    (L : List Hir) (hL : ∀ x ∈ L, SeqExactIs (f x) (P x)) :
+    ∀ (init : Literal.Seq) (P0 : List UInt8 → Prop), SeqExactIs init P0 →
+      SeqExactIs (L.foldl (fun seq hir => seq.union (f hir)) init)
+        (fun w => P0 w ∨ ∃ x ∈ L, P x w) := by
+  induction L with
+  | nil =>
+    intro init P0 h0
+    exact h0.mono (fun w h => Or.inl h)
+  | cons y L ih =>
+    intro init P0 h0
+    have h1 : SeqExactIs (init.union (f y)) (fun w => P0 w ∨ P y w) :=
+      union_exactIs h0 (hL y (List.mem_cons_self ..))
+    refine (ih (fun x hx => hL x (List.mem_cons_of_mem _ hx)) _ _ h1).mono ?_
+    rintro w ((h | h) | ⟨x, hx, h⟩)
+    · exact Or.inl h
+    · exact Or.inr ⟨y, List.mem_cons_self .., h⟩
+    · exact Or.inr ⟨x, List.mem_cons_of_mem _ hx, h⟩
+
+-- PRIMARY_SPEC (A4): when the prefixes are exact (one pattern, no look-around), each occurrence of one is a match.
+theorem prefixes_exact (h : Hir) (hwf : h.WF) (lits : Array Hir.Literal.Literal)
+    (hl : (prefixes .leftmostFirst #[h]).literals = some lits) (hx : (prefixes .leftmostFirst #[h]).isExact = true)
+    (hlook : h.props.lookSet.isEmpty = true) (lit : Hir.Literal.Literal) (hlit : lit ∈ lits.toList)
+    (lm : LookMatcher) (hay : ByteArray) (hs s : Nat) (hb : BytesAt hay s lit.bytes.data.toList) :
+    Matches lm hay hs h s (s + lit.bytes.size) := by
+  unfold prefixes at hl hx
+  dsimp only at hl hx
+  obtain ⟨l0, hS, hr⟩ := optimizeForPrefixByPreference_refines _ lits hl
+  rw [← Array.foldl_toList] at hS
+  obtain ⟨l1, hl1, hall⟩ := (isExact_iff _).1 hx
+  rw [hl] at hl1
+  cases hl1
+  have hE := foldl_union_exactIs (fun hir => ({} : Literal.Extractor).extract hir) (fun x => Everywhere x)
+    #[h].toList (fun x hx => by
+      have : x = h := by simpa using hx
+      subst this
+      exact Literal.Extractor.extract_exactIs _ rfl hwf hlook) Literal.Seq.empty (fun _ => False)
+    (empty_exactIs _)
+  have hex := hr.2.exactIs (hE l0 hS)
+  rcases hex lit hlit (hall lit hlit) with h1 | ⟨x, hx', h1⟩
+  · exact h1.elim
+  · have : x = h := by simpa using hx'
+    subst this
+    exact h1 lm hay hs s hb
+
+
+/-- info: 'Leangrep.RegexAutomata.Util.Prefilter.prefixes_exact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms prefixes_exact
+
+end Leangrep.RegexAutomata.Util.Prefilter

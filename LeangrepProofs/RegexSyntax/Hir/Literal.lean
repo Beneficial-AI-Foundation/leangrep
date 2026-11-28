@@ -43,6 +43,15 @@ Main lemmas (the interface of P20.11 and P20.12):
   heuristics are a chain of `minimize`, `keepFirstBytes` and `dedup`; `longestCommonPrefix`, `rank` and
   the poisonous check are only branch conditions, so they are never unfolded).
 
+P20.11 adds the extractor's induction (the end of the file; Rust's `Extractor::extract`, `kind = .prefix`).
+`spanBytes hay s e` is the haystack's bytes from `s` to `e`, `MR hay R` the match set of a relation `R` on spans.
+`Literal.Extractor.extract_covers`: for a `WF` HIR, `SeqCovers (extract h) (MR hay (Matches lm hay hs h))`, by
+induction on `WF` with one lemma per loop of the extractor (`extractConcat_covers`, `extractAlternation_covers`,
+`extractRepetition_covers`, and `extractClassBytes_spec`/`extractClassUnicode_spec` for the class loops, by `AllExact`).
+`Literal.Extractor.extract_exactIs`: with an empty look set (`concat_lookSet`, `alternation_lookSet`,
+`repetition_lookSet`, `look_lookSet`), `SeqExactIs (extract h) (Everywhere h)`: an exact literal's bytes, wherever they
+stand in a haystack, are a match of `h` (`EverySeq`, `EveryRep`, `EveryR` for concatenations and repetitions).
+
 Not covered, as not needed: `Seq.sort`, `crossReverse`, `keepLastBytes`, the suffix side and
 `optimizeByPreference false` (suffix extraction and `MatchKind.all` are in no statement of the phase).
 -/
@@ -1482,3 +1491,952 @@ theorem Literal.Extractor.enforceLiteralLen_keeps (self : Extractor) (hk : self.
 #print axioms Literal.Extractor.enforceLiteralLen_keeps
 
 end ops
+
+/-! ### The extractor covers the matches (P20.11) -/
+
+/-- The bytes of the haystack from `s` to `e`. -/
+def spanBytes (hay : ByteArray) (s e : Nat) : List UInt8 := (hay.data.toList.drop s).take (e - s)
+
+/-- A relation on spans stays inside the haystack. -/
+def Spans (hay : ByteArray) (R : Nat → Nat → Prop) : Prop := ∀ s e, R s e → s ≤ e ∧ e ≤ max s hay.size
+
+/-- The match set of a relation on spans: start, and the bytes of the span. -/
+def MR (hay : ByteArray) (R : Nat → Nat → Prop) : Nat → List UInt8 → Prop :=
+  fun s w => ∃ e, R s e ∧ w = spanBytes hay s e
+
+theorem spanBytes_length {hay : ByteArray} {s e : Nat} (h1 : s ≤ e) (h2 : e ≤ max s hay.size) :
+    (spanBytes hay s e).length = e - s := by
+  simp only [spanBytes, List.length_take, List.length_drop, Array.length_toList]
+  have : hay.data.size = hay.size := rfl
+  omega
+
+theorem spanBytes_append {hay : ByteArray} {s m e : Nat} (h1 : s ≤ m) (h2 : m ≤ e) :
+    spanBytes hay s m ++ spanBytes hay m e = spanBytes hay s e := by
+  unfold spanBytes
+  have : e - s = (m - s) + (e - m) := by omega
+  rw [this, List.take_add, List.drop_drop]
+  congr 3
+  omega
+
+theorem spanBytes_prefix {hay : ByteArray} {s m e : Nat} (h1 : s ≤ m) (h2 : m ≤ e) :
+    spanBytes hay s m <+: spanBytes hay s e :=
+  ⟨spanBytes hay m e, spanBytes_append h1 h2⟩
+
+theorem bytesAt_spanBytes {hay : ByteArray} {s e : Nat} (h1 : s ≤ e) (h2 : e ≤ max s hay.size) :
+    BytesAt hay s (spanBytes hay s e) := by
+  unfold BytesAt
+  rw [spanBytes_length h1 h2]
+  rfl
+
+theorem spanBytes_of_bytesAt {hay : ByteArray} {s : Nat} {w : List UInt8} (h : BytesAt hay s w) :
+    spanBytes hay s (s + w.length) = w := by
+  unfold spanBytes; rw [Nat.add_sub_cancel_left]; exact h
+
+/-- A prefix of a span: it is inside the span, and stands in the haystack. -/
+theorem prefix_span {hay : ByteArray} {s e : Nat} {lit : List UInt8} (h1 : s ≤ e) (h2 : e ≤ max s hay.size)
+    (hp : lit <+: spanBytes hay s e) : s + lit.length ≤ e ∧ BytesAt hay s lit := by
+  have hl := hp.length_le
+  rw [spanBytes_length h1 h2] at hl
+  refine ⟨by omega, ?_⟩
+  obtain ⟨t, ht⟩ := hp
+  unfold BytesAt
+  have e1 : List.take lit.length (List.drop s hay.data.toList) =
+      List.take lit.length (List.take (e - s) (List.drop s hay.data.toList)) := by
+    rw [List.take_take]; congr 1; omega
+  rw [e1]
+  have : List.take (e - s) (List.drop s hay.data.toList) = lit ++ t := ht.symm
+  rw [this, List.take_left]
+
+
+theorem mr_cross {hay : ByteArray} {R R1 R2 : Nat → Nat → Prop} (h1 : Spans hay R1) (h2 : Spans hay R2)
+    (hR : ∀ st e, R st e → ∃ m, R1 st m ∧ R2 m e) :
+    ∀ st w, MR hay R st w → ∃ w1 w2, w = w1 ++ w2 ∧ MR hay R1 st w1 ∧ MR hay R2 (st + w1.length) w2 := by
+  rintro st w ⟨e, hr, rfl⟩
+  obtain ⟨m, hm1, hm2⟩ := hR st e hr
+  have s1 := h1 st m hm1
+  have s2 := h2 m e hm2
+  have hl : st + (spanBytes hay st m).length = m := by rw [spanBytes_length s1.1 s1.2]; omega
+  refine ⟨spanBytes hay st m, spanBytes hay m e, (spanBytes_append s1.1 s2.1).symm, ⟨m, hm1, rfl⟩, ?_⟩
+  rw [hl]
+  exact ⟨e, hm2, rfl⟩
+
+theorem mr_ext {hay : ByteArray} {R R1 : Nat → Nat → Prop} (h1 : Spans hay R1)
+    (hR : ∀ st e, R st e → ∃ m, R1 st m ∧ m ≤ e) :
+    ∀ st w, MR hay R st w → ∃ w1, w1 <+: w ∧ MR hay R1 st w1 := by
+  rintro st w ⟨e, hr, rfl⟩
+  obtain ⟨m, hm1, hm2⟩ := hR st e hr
+  exact ⟨spanBytes hay st m, spanBytes_prefix (h1 st m hm1).1 hm2, m, hm1, rfl⟩
+
+theorem mr_union {hay : ByteArray} {R R1 R2 : Nat → Nat → Prop} (hR : ∀ st e, R st e → R1 st e ∨ R2 st e) :
+    ∀ st w, MR hay R st w → MR hay R1 st w ∨ MR hay R2 st w := by
+  rintro st w ⟨e, hr, rfl⟩
+  rcases hR st e hr with h | h
+  · exact Or.inl ⟨e, h, rfl⟩
+  · exact Or.inr ⟨e, h, rfl⟩
+
+theorem spans_matches (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (h : Hir) :
+    Spans hay (Matches lm hay hs h) := fun _ _ hm => Matches.span hm
+
+theorem spans_seq (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (l : List Hir) :
+    Spans hay (MatchesSeq lm hay hs l) := fun _ _ hm => MatchesSeq.span hm
+
+theorem spans_rep (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (x : Hir) (n : Nat) :
+    Spans hay (fun s e => MatchesRep lm hay hs x n s e) := fun _ _ hm => MatchesRep.span hm
+
+theorem seq_split {lm : LookMatcher} {hay : ByteArray} {hs : Nat} :
+    ∀ {L1 L2 : List Hir} {s e : Nat}, MatchesSeq lm hay hs (L1 ++ L2) s e ↔
+      ∃ m, MatchesSeq lm hay hs L1 s m ∧ MatchesSeq lm hay hs L2 m e := by
+  intro L1
+  induction L1 with
+  | nil =>
+    intro L2 s e
+    simp only [List.nil_append, seq_nil_iff]
+    constructor
+    · intro h; exact ⟨s, rfl, h⟩
+    · rintro ⟨m, rfl, h⟩; exact h
+  | cons y L ih =>
+    intro L2 s e
+    simp only [List.cons_append, seq_cons_iff, ih]
+    constructor
+    · rintro ⟨m, h1, m', h2, h3⟩; exact ⟨m', ⟨m, h1, h2⟩, h3⟩
+    · rintro ⟨m', ⟨m, h1, h2⟩, h3⟩; exact ⟨m, h1, m', h2, h3⟩
+
+open Leangrep.RegexSyntax.Hir.Literal in
+theorem Literal.Extractor.extractConcat_covers (self : Extractor) (hk : self.kind = .«prefix»)
+    (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (hirs : Array Hir)
+    (ih : ∀ x ∈ hirs.toList, SeqCovers (self.extract x) (MR hay (Matches lm hay hs x))) :
+    SeqCovers (self.extractConcat hirs) (MR hay (MatchesSeq lm hay hs hirs.toList)) := by
+  rw [Extractor.extractConcat.eq_def]
+  simp only [Id.run, ← Array.forIn_toList]
+  refine bind_forIn_inv2 hirs.toList
+    (fun pre st => SeqCovers st (MR hay (MatchesSeq lm hay hs pre)))
+    (fun st => SeqCovers st (MR hay (MatchesSeq lm hay hs hirs.toList)))
+    (fun s : Seq => SeqCovers s (MR hay (MatchesSeq lm hay hs hirs.toList))) _ _ ?_ ?_ _ ?_
+  · -- base
+    apply singleton_covers_exact
+    rintro st w ⟨e, hr, rfl⟩
+    cases hr
+    have : ByteArray.empty.data.toList = [] := rfl
+    rw [this]; simp [spanBytes]
+  · intro pre a rest st hfull hI
+    have hx : a ∈ hirs.toList := by rw [hfull]; simp
+    by_cases hin : st.isInexact = true
+    · simp only [hin, ↓reduceIte]
+      refine hI.of_isInexact hin (mr_ext (spans_seq lm hay hs pre) ?_)
+      intro st' e hr
+      rw [hfull, seq_split] at hr
+      obtain ⟨m, h1, h2⟩ := hr
+      exact ⟨m, h1, (spans_seq lm hay hs _ m e h2).1⟩
+    · simp only [hin, Bool.false_eq_true, ↓reduceIte]
+      refine Literal.Extractor.cross_covers self hk hI (ih a hx) (mr_cross (spans_seq lm hay hs pre) (spans_matches lm hay hs a) ?_)
+      intro st' e hr
+      exact seq_append.1 hr
+  · intro st h
+    rcases h with h | h <;> exact h
+
+
+/-- Every literal of `s` is exact, and the byte strings of its literals are exactly those satisfying `Q`. -/
+def AllExact (s : Seq) (Q : List UInt8 → Prop) : Prop :=
+  ∃ l, s.literals = some l ∧ (∀ x ∈ l.toList, x.exact = true ∧ Q x.bytes.data.toList) ∧
+    ∀ w, Q w → ∃ x ∈ l.toList, x.bytes.data.toList = w
+
+theorem AllExact.iff {s : Seq} {Q Q' : List UInt8 → Prop} (h : AllExact s Q) (hq : ∀ w, Q w ↔ Q' w) :
+    AllExact s Q' := by
+  obtain ⟨l, hl, h1, h2⟩ := h
+  exact ⟨l, hl, fun x hx => ⟨(h1 x hx).1, (hq _).1 (h1 x hx).2⟩, fun w hw => h2 w ((hq w).2 hw)⟩
+
+theorem AllExact.covers {s : Seq} {Q : List UInt8 → Prop} {M : Nat → List UInt8 → Prop} (h : AllExact s Q)
+    (hM : ∀ st w, M st w → Q w) : SeqCovers s M := by
+  obtain ⟨l, hl, h1, h2⟩ := h
+  intro l' hl'
+  rw [hl] at hl'
+  cases hl'
+  intro st w hm
+  obtain ⟨x, hx, e⟩ := h2 w (hM st w hm)
+  exact ⟨x, hx, e ▸ List.prefix_refl _, fun _ => e⟩
+
+theorem AllExact.exactIs {s : Seq} {Q P : List UInt8 → Prop} (h : AllExact s Q)
+    (hP : ∀ w, Q w → P w) : SeqExactIs s P := by
+  obtain ⟨l, hl, h1, h2⟩ := h
+  intro l' hl'
+  rw [hl] at hl'
+  cases hl'
+  intro x hx _
+  exact hP _ (h1 x hx).2
+
+theorem AllExact.empty : AllExact Seq.empty (fun _ => False) :=
+  ⟨#[], rfl, by simp, by simp⟩
+
+theorem AllExact.push {s : Seq} {Q : List UInt8 → Prop} (h : AllExact s Q) (lit : Hir.Literal.Literal)
+    (he : lit.exact = true) : AllExact (s.push lit) (fun w => Q w ∨ w = lit.bytes.data.toList) := by
+  obtain ⟨l, hl, h1, h2⟩ := h
+  obtain ⟨l', hl'⟩ : ∃ l', (s.push lit).literals = some l' := by
+    unfold Seq.push; rw [hl]; dsimp only; split
+    · exact ⟨l, hl⟩
+    · exact ⟨_, rfl⟩
+  obtain ⟨l0, hs, hr⟩ := push_rel hl'
+  rw [hl] at hs
+  cases hs
+  refine ⟨l', hl', ?_, ?_⟩
+  · intro x hx
+    rcases hr with ⟨rfl, y, hy, hye, hyb⟩ | rfl
+    · obtain ⟨a, b⟩ := h1 x hx
+      exact ⟨a, Or.inl b⟩
+    · rw [Array.toList_push, List.mem_append] at hx
+      rcases hx with hx | hx
+      · obtain ⟨a, b⟩ := h1 x hx
+        exact ⟨a, Or.inl b⟩
+      · have : x = lit := by simpa using hx
+        subst this
+        exact ⟨he, Or.inr rfl⟩
+  · intro w hw
+    rcases hw with hw | hw
+    · obtain ⟨x, hx, e⟩ := h2 w hw
+      rcases hr with ⟨rfl, _⟩ | rfl
+      · exact ⟨x, hx, e⟩
+      · exact ⟨x, by rw [Array.toList_push]; exact List.mem_append_left _ hx, e⟩
+    · rcases hr with ⟨rfl, y, hy, hye, hyb⟩ | rfl
+      · exact ⟨y, hy, by rw [hyb, hw]⟩
+      · exact ⟨lit, by simp [Array.toList_push], hw.symm⟩
+
+/-- A `for` loop whose every step yields a pushed literal keeps `AllExact`. -/
+theorem allExact_forIn {α : Type} (full : List α) (f : α → Seq → Id (ForInStep Seq)) (init : Seq)
+    (Q : List α → List UInt8 → Prop) (h0 : AllExact init (Q []))
+    (hf : ∀ pre a rest st, full = pre ++ a :: rest → AllExact st (Q pre) →
+      ∃ st', f a st = ForInStep.yield st' ∧ AllExact st' (Q (pre ++ [a]))) :
+    AllExact (forIn (m := Id) full init f) (Q full) := by
+  have := forIn_inv2 full (fun pre st => AllExact st (Q pre)) (fun _ => False) f init h0 (by
+    intro pre a rest st hfull hI
+    obtain ⟨st', he, hst⟩ := hf pre a rest st hfull hI
+    rw [he]; exact hst)
+  rcases this with h | h
+  · exact h.elim
+  · exact h
+
+
+theorem byte_range_iff (a z : UInt8) (w : List UInt8) :
+    (∃ n, n ∈ List.range' a.toNat (z.toNat + 1 - a.toNat) 1 ∧ w = [n.toUInt8]) ↔
+      ∃ b, (a ≤ b ∧ b ≤ z) ∧ w = [b] := by
+  constructor
+  · rintro ⟨n, hn, rfl⟩
+    rw [List.mem_range'_1] at hn
+    have hz : z.toNat < 256 := z.toNat_lt
+    have hn' : n.toUInt8.toNat = n := by simp; omega
+    refine ⟨n.toUInt8, ⟨?_, ?_⟩, rfl⟩
+    · rw [UInt8.le_iff_toNat_le, hn']; omega
+    · rw [UInt8.le_iff_toNat_le, hn']; omega
+  · rintro ⟨b, ⟨h1, h2⟩, rfl⟩
+    rw [UInt8.le_iff_toNat_le] at h1 h2
+    refine ⟨b.toNat, ?_, by simp⟩
+    rw [List.mem_range'_1]; omega
+
+open Leangrep.RegexSyntax.Hir.Literal in
+theorem extractClassBytes_spec (self : Extractor) (cls : ClassBytes) :
+    self.extractClassBytes cls = Seq.infinite ∨
+    ∃ s, AllExact s (fun w => ∃ b, cls.Has b ∧ w = [b]) ∧ self.extractClassBytes cls = self.enforceLiteralLen s := by
+  rw [Extractor.extractClassBytes.eq_def]
+  simp only [Id.run, ← Array.forIn_toList]
+  split
+  · left; rfl
+  · right
+    refine ⟨_, ?_, rfl⟩
+    refine (allExact_forIn cls.ranges.toList _ Seq.empty
+      (fun pre w => ∃ b, (∃ r ∈ pre, r.start ≤ b ∧ b ≤ r.end) ∧ w = [b])
+      (AllExact.empty.iff (by simp)) ?_).iff ?_
+    · intro pre r rest st hfull hI
+      refine ⟨_, rfl, ?_⟩
+      rw [Std.Legacy.Range.forIn_eq_forIn_range']
+      refine (allExact_forIn _ _ st
+        (fun pre2 w => (∃ b, (∃ r ∈ pre, r.start ≤ b ∧ b ≤ r.end) ∧ w = [b]) ∨
+          ∃ n ∈ pre2, w = [n.toUInt8]) (hI.iff (by simp)) ?_).iff ?_
+      · intro pre2 n rest2 st2 hfull2 hI2
+        refine ⟨_, rfl, ?_⟩
+        refine (hI2.push (Literal.ofByte n.toUInt8) rfl).iff ?_
+        intro w
+        simp [Literal.ofByte, Literal.exact?, or_assoc]
+      · intro w
+        have e : List.range' [r.start.toNat:r.end.toNat + 1].start [r.start.toNat:r.end.toNat + 1].size
+            [r.start.toNat:r.end.toNat + 1].step = List.range' r.start.toNat (r.end.toNat + 1 - r.start.toNat) 1 := by
+          simp [Std.Legacy.Range.size]
+        rw [e, byte_range_iff]
+        simp only [List.mem_append, List.mem_singleton]
+        constructor
+        · rintro (⟨b, ⟨q, hq, h1, h2⟩, hw⟩ | ⟨b, h, hw⟩)
+          · exact ⟨b, ⟨q, Or.inl hq, h1, h2⟩, hw⟩
+          · exact ⟨b, ⟨r, Or.inr rfl, h⟩, hw⟩
+        · rintro ⟨b, ⟨q, hq | hq, h1, h2⟩, hw⟩
+          · exact Or.inl ⟨b, ⟨q, hq, h1, h2⟩, hw⟩
+          · subst hq; exact Or.inr ⟨b, ⟨h1, h2⟩, hw⟩
+    · intro w
+      simp [ClassBytes.Has]
+
+
+
+theorem char_nonsurr (c : Char) : c.toNat < 0xD800 ∨ (0xDFFF < c.toNat ∧ c.toNat < 0x110000) := by
+  have := c.valid
+  rcases this with h | h
+  · left; exact h
+  · right; exact h
+
+
+theorem unicode_range_iff (a z : Char) (w : List UInt8) :
+    (∃ n, n ∈ List.range' a.toNat (z.toNat + 1 - a.toNat) 1 ∧ (n < 55296 ∨ 57343 < n) ∧
+        w = String.utf8EncodeChar (Char.ofNat n)) ↔
+      ∃ c, (a ≤ c ∧ c ≤ z) ∧ w = String.utf8EncodeChar c := by
+  constructor
+  · rintro ⟨n, hn, hs, rfl⟩
+    rw [List.mem_range'_1] at hn
+    have hz := char_nonsurr z
+    have hv : n < 0xD800 ∨ (0xDFFF < n ∧ n < 0x110000) := by omega
+    refine ⟨Char.ofNat n, ⟨?_, ?_⟩, rfl⟩
+    · rw [char_le_iff, char_toNat_ofNat n hv]; omega
+    · rw [char_le_iff, char_toNat_ofNat n hv]; omega
+  · rintro ⟨c, ⟨h1, h2⟩, rfl⟩
+    rw [char_le_iff] at h1 h2
+    have hc := char_nonsurr c
+    refine ⟨c.toNat, ?_, by omega, by rw [Char.ofNat_toNat]⟩
+    rw [List.mem_range'_1]; omega
+
+open Leangrep.RegexSyntax.Hir.Literal in
+theorem extractClassUnicode_spec (self : Extractor) (cls : ClassUnicode) :
+    self.extractClassUnicode cls = Seq.infinite ∨
+    ∃ s, AllExact s (fun w => ∃ c, cls.Has c ∧ w = String.utf8EncodeChar c) ∧
+      self.extractClassUnicode cls = self.enforceLiteralLen s := by
+  rw [Extractor.extractClassUnicode.eq_def]
+  simp only [Id.run, ← Array.forIn_toList]
+  split
+  · left; rfl
+  · right
+    refine ⟨_, ?_, rfl⟩
+    refine (allExact_forIn cls.ranges.toList _ Seq.empty
+      (fun pre w => ∃ c, (∃ r ∈ pre, r.start ≤ c ∧ c ≤ r.end) ∧ w = String.utf8EncodeChar c)
+      (AllExact.empty.iff (by simp)) ?_).iff ?_
+    · intro pre r rest st hfull hI
+      refine ⟨_, rfl, ?_⟩
+      rw [Std.Legacy.Range.forIn_eq_forIn_range']
+      refine (allExact_forIn _ _ st
+        (fun pre2 w => (∃ c, (∃ r ∈ pre, r.start ≤ c ∧ c ≤ r.end) ∧ w = String.utf8EncodeChar c) ∨
+          ∃ n ∈ pre2, (n < 55296 ∨ 57343 < n) ∧ w = String.utf8EncodeChar (Char.ofNat n))
+        (hI.iff (by simp)) ?_).iff ?_
+      · intro pre2 n rest2 st2 hfull2 hI2
+        by_cases hc : (n < 55296 ∨ 57343 < n)
+        · refine ⟨st2.push (Literal.ofChar (Char.ofNat n)), by simp [hc] <;> rfl, ?_⟩
+          refine (hI2.push (Literal.ofChar (Char.ofNat n)) rfl).iff ?_
+          intro w
+          simp only [Literal.ofChar, Literal.exact?, toUTF8_singleton, List.mem_append, List.mem_singleton]
+          constructor
+          · rintro ((h | ⟨m, hm, h⟩) | h)
+            · exact Or.inl h
+            · exact Or.inr ⟨m, Or.inl hm, h⟩
+            · exact Or.inr ⟨n, Or.inr rfl, hc, h⟩
+          · rintro (h | ⟨m, hm | rfl, h⟩)
+            · exact Or.inl (Or.inl h)
+            · exact Or.inl (Or.inr ⟨m, hm, h⟩)
+            · exact Or.inr h.2
+        · refine ⟨st2, by simp [hc] <;> rfl, ?_⟩
+          refine hI2.iff ?_
+          intro w
+          simp [hc]
+      · intro w
+        have e : List.range' [r.start.toNat:r.end.toNat + 1].start [r.start.toNat:r.end.toNat + 1].size
+            [r.start.toNat:r.end.toNat + 1].step = List.range' r.start.toNat (r.end.toNat + 1 - r.start.toNat) 1 := by
+          simp [Std.Legacy.Range.size]
+        have key : (∃ n, n ∈ List.range' r.start.toNat (r.end.toNat + 1 - r.start.toNat) 1 ∧
+            (n < 55296 ∨ 57343 < n) ∧ w = String.utf8EncodeChar (Char.ofNat n)) ↔
+            ∃ c, (r.start ≤ c ∧ c ≤ r.end) ∧ w = String.utf8EncodeChar c := unicode_range_iff _ _ _
+        rw [e]
+        simp only [List.mem_append, List.mem_singleton]
+        constructor
+        · rintro (⟨b, ⟨q, hq, h1, h2⟩, hw⟩ | h)
+          · exact ⟨b, ⟨q, Or.inl hq, h1, h2⟩, hw⟩
+          · obtain ⟨c, hc, hw⟩ := key.1 h
+            exact ⟨c, ⟨r, Or.inr rfl, hc⟩, hw⟩
+        · rintro ⟨b, ⟨q, hq | hq, h1, h2⟩, hw⟩
+          · exact Or.inl ⟨b, ⟨q, hq, h1, h2⟩, hw⟩
+          · subst hq
+            obtain ⟨n, hn, hs, hw'⟩ := key.2 ⟨b, ⟨h1, h2⟩, hw⟩
+            exact Or.inr ⟨n, hn, hs, hw'⟩
+    · intro w
+      simp [ClassUnicode.Has]
+
+
+/-- The matches of a repetition, as a relation on spans: some admissible number of copies. -/
+def RepR (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (rep : Repetition) : Nat → Nat → Prop :=
+  fun s e => ∃ n, rep.min.toNat ≤ n ∧ (∀ m, rep.max = some m → n ≤ m.toNat) ∧
+    MatchesRep lm hay hs rep.sub n s e
+
+theorem rep_snoc {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {x : Hir} {k s e : Nat} :
+    MatchesRep lm hay hs x (k + 1) s e ↔ ∃ m, MatchesRep lm hay hs x k s m ∧ Matches lm hay hs x m e := by
+  constructor
+  · intro h
+    obtain ⟨m, h1, h2⟩ := rep_split (a := k) (b := 1) h
+    obtain ⟨m', hx, hz⟩ := rep_succ_iff.1 h2
+    rw [rep_zero_iff] at hz
+    subst hz
+    exact ⟨m, h1, hx⟩
+  · rintro ⟨m, h1, h2⟩
+    exact rep_append (b := 1) h1 (rep_succ_iff.2 ⟨e, h2, .zero _ _⟩)
+
+open Leangrep.RegexSyntax.Hir.Literal in
+theorem Literal.Extractor.extractRepetition_covers (self : Extractor) (hk : self.kind = .«prefix»)
+    (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (rep : Repetition)
+    (ih : SeqCovers (self.extract rep.sub) (MR hay (Matches lm hay hs rep.sub))) :
+    SeqCovers (self.extractRepetition rep) (MR hay (RepR lm hay hs rep)) := by
+  rcases rep with ⟨mn, mx, gr, sub⟩
+  rw [Extractor.extractRepetition.eq_def]
+  simp only [Id.run]
+  by_cases hmn : (mn == 0) = true
+  · simp only [hmn, ↓reduceIte]
+    let R1 : Nat → Nat → Prop := fun s e => ∃ n, 1 ≤ n ∧ (∀ m, mx = some m → n ≤ m.toNat) ∧
+      MatchesRep lm hay hs sub n s e
+    have hsplit : ∀ st e, RepR lm hay hs ⟨mn, mx, gr, sub⟩ st e → R1 st e ∨ e = st := by
+      rintro st e ⟨n, -, hn2, hr⟩
+      cases n with
+      | zero => exact Or.inr (rep_zero_iff.1 hr).symm
+      | succ n => exact Or.inl ⟨n + 1, by omega, hn2, hr⟩
+    have h1 : SeqCovers (if (mx != some 1) = true then (self.extract sub).makeInexact else self.extract sub)
+        (MR hay R1) := by
+      by_cases hmx : (mx != some 1) = true
+      · simp only [hmx, ↓reduceIte]
+        refine makeInexact_covers ih (mr_ext (spans_matches lm hay hs sub) ?_)
+        rintro st e ⟨n, hn1, -, hr⟩
+        obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
+        obtain ⟨m, hx, hr'⟩ := rep_succ_iff.1 hr
+        exact ⟨m, hx, (MatchesRep.span hr').1⟩
+      · simp only [hmx, Bool.false_eq_true, ↓reduceIte]
+        have hmx1 : mx = some 1 := by simpa using hmx
+        refine ih.mono ?_
+        rintro st w ⟨e, ⟨n, hn1, hn2, hr⟩, rfl⟩
+        have : n = 1 := by have := hn2 1 hmx1; simp at this; omega
+        subst this
+        obtain ⟨m, hx, hr'⟩ := rep_succ_iff.1 hr
+        have := rep_zero_iff.1 hr'
+        subst this
+        exact ⟨m, hx, rfl⟩
+    have h0 : SeqCovers (Seq.singleton (Literal.exact? ByteArray.empty)) (MR hay (fun s e => e = s)) := by
+      apply singleton_covers_exact
+      rintro st w ⟨e, hr, rfl⟩
+      subst hr
+      have : ByteArray.empty.data.toList = [] := rfl
+      rw [this]; simp [spanBytes]
+    by_cases hgr : gr = true
+    · simp only [hgr, ↓reduceIte]
+      exact Literal.Extractor.union_covers self hk h1 h0 (mr_union hsplit)
+    · simp only [hgr, Bool.false_eq_true, ↓reduceIte]
+      exact Literal.Extractor.union_covers self hk h0 h1 (fun st w hm => (mr_union hsplit st w hm).symm)
+  · simp only [hmn, Bool.false_eq_true, ↓reduceIte]
+    have hmn0 : mn.toNat ≠ 0 := by
+      intro h; apply hmn; simp only [beq_iff_eq]; exact UInt32.toNat_inj.1 (by simpa using h)
+    rw [Std.Legacy.Range.forIn_eq_forIn_range']
+    generalize hlim : min self.limitRepeat (UInt32.size - 1) = limit
+    have hext : ∀ k, k ≤ min mn.toNat limit → ∀ st e, RepR lm hay hs ⟨mn, mx, gr, sub⟩ st e →
+        ∃ m, MatchesRep lm hay hs sub k st m ∧ m ≤ e := by
+      intro k hk st e ⟨n, hn1, hn2, hr⟩
+      obtain ⟨m, h1, h2⟩ := rep_split (a := k) (b := n - k) (by rw [Nat.add_sub_cancel' (by simp at hn1 hk; omega)]; exact hr)
+      exact ⟨m, h1, (MatchesRep.span h2).1⟩
+    refine bind_forIn_inv2 (List.range' ([:min mn.toNat limit] : Std.Legacy.Range).start
+        ([:min mn.toNat limit] : Std.Legacy.Range).size ([:min mn.toNat limit] : Std.Legacy.Range).step)
+      (fun pre st => SeqCovers st (MR hay (fun s e => MatchesRep lm hay hs sub pre.length s e)))
+      (fun st => ∃ k, k ≤ min mn.toNat limit ∧ SeqCovers st (MR hay (fun s e => MatchesRep lm hay hs sub k s e)) ∧
+        st.isInexact = true)
+      (fun s : Seq => SeqCovers s (MR hay (RepR lm hay hs ⟨mn, mx, gr, sub⟩))) _ _ ?_ ?_ _ ?_
+    · apply singleton_covers_exact
+      rintro st w ⟨e, hr, rfl⟩
+      have := rep_zero_iff.1 hr
+      subst this
+      have : ByteArray.empty.data.toList = [] := rfl
+      rw [this]; simp [spanBytes]
+    · intro pre a rest st hfull hI
+      have hlen : (List.range' ([:min mn.toNat limit] : Std.Legacy.Range).start
+          ([:min mn.toNat limit] : Std.Legacy.Range).size ([:min mn.toNat limit] : Std.Legacy.Range).step).length =
+          min mn.toNat limit := by simp [Std.Legacy.Range.size]
+      have hlen2 := congrArg List.length hfull
+      rw [hlen] at hlen2
+      simp only [List.length_append, List.length_cons] at hlen2
+      by_cases hin : st.isInexact = true
+      · simp only [hin, ↓reduceIte]
+        exact ⟨pre.length, by omega, hI, hin⟩
+      · simp only [hin, Bool.false_eq_true, ↓reduceIte]
+        rw [List.length_append, List.length_singleton]
+        refine Literal.Extractor.cross_covers self hk hI ih (mr_cross (spans_rep lm hay hs sub _)
+          (spans_matches lm hay hs sub) ?_)
+        intro st' e hr
+        exact rep_snoc.1 hr
+    · intro st h
+      have hlen : (List.range' ([:min mn.toNat limit] : Std.Legacy.Range).start
+          ([:min mn.toNat limit] : Std.Legacy.Range).size ([:min mn.toNat limit] : Std.Legacy.Range).step).length =
+          min mn.toNat limit := by simp [Std.Legacy.Range.size]
+      have hmi : ∀ k, k ≤ min mn.toNat limit → SeqCovers st (MR hay (fun s e => MatchesRep lm hay hs sub k s e)) →
+          SeqCovers st.makeInexact (MR hay (RepR lm hay hs ⟨mn, mx, gr, sub⟩)) := fun k hk hc =>
+        makeInexact_covers hc (mr_ext (spans_rep lm hay hs sub k) (hext k hk))
+      by_cases hc : (mx == some mn && decide (mn.toNat ≤ limit)) = true
+      · simp only [hc, ↓reduceIte]
+        rcases h with ⟨k, hk, hcv, hin⟩ | h
+        · exact hcv.of_isInexact hin (mr_ext (spans_rep lm hay hs sub k) (hext k hk))
+        · rw [hlen] at h
+          simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
+          obtain ⟨hmx, hle⟩ := hc
+          refine h.mono ?_
+          rintro st' w ⟨e, ⟨n, hn1, hn2, hr⟩, rfl⟩
+          dsimp only at hn1 hn2
+          have hn3 := hn2 mn hmx
+          have : n = min mn.toNat limit := by omega
+          exact ⟨e, this ▸ hr, rfl⟩
+      · simp only [hc, Bool.false_eq_true, ↓reduceIte]
+        rcases h with ⟨k, hk, hcv, hin⟩ | h
+        · exact hmi k hk hcv
+        · rw [hlen] at h
+          exact hmi _ (Nat.le_refl _) h
+
+
+open Leangrep.RegexSyntax.Hir.Literal in
+theorem Literal.Extractor.extractAlternation_covers (self : Extractor) (hk : self.kind = .«prefix»)
+    (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (hirs : Array Hir)
+    (ih : ∀ x ∈ hirs.toList, SeqCovers (self.extract x) (MR hay (Matches lm hay hs x))) :
+    SeqCovers (self.extractAlternation hirs)
+      (fun st w => ∃ x ∈ hirs.toList, MR hay (Matches lm hay hs x) st w) := by
+  rw [Extractor.extractAlternation.eq_def]
+  simp only [Id.run, ← Array.forIn_toList]
+  refine bind_forIn_inv2 hirs.toList
+    (fun pre st => SeqCovers st (fun st w => ∃ x ∈ pre, MR hay (Matches lm hay hs x) st w))
+    (fun st => SeqCovers st (fun st w => ∃ x ∈ hirs.toList, MR hay (Matches lm hay hs x) st w))
+    (fun s : Seq => SeqCovers s (fun st w => ∃ x ∈ hirs.toList, MR hay (Matches lm hay hs x) st w)) _ _ ?_ ?_ _ ?_
+  · exact empty_covers (by rintro st w ⟨x, hx, _⟩; simp at hx)
+  · intro pre a rest st hfull hI
+    have hx : a ∈ hirs.toList := by rw [hfull]; simp
+    by_cases hin : (!st.isFinite) = true
+    · simp only [hin, ↓reduceIte]
+      intro l hl
+      simp [Seq.isFinite, hl] at hin
+    · simp only [hin, Bool.false_eq_true, ↓reduceIte]
+      refine Literal.Extractor.union_covers self hk hI (ih a hx) ?_
+      rintro st' w ⟨x, hx', h⟩
+      rw [List.mem_append, List.mem_singleton] at hx'
+      rcases hx' with hx' | rfl
+      · exact Or.inl ⟨x, hx', h⟩
+      · exact Or.inr h
+  · intro st h
+    rcases h with h | h <;> exact h
+
+
+open Leangrep.RegexSyntax.Hir.Literal in
+theorem Literal.Extractor.extract_covers (self : Extractor) (hk : self.kind = .«prefix»)
+    (lm : LookMatcher) (hay : ByteArray) (hs : Nat) {h : Hir} (hw : WF h) :
+    SeqCovers (self.extract h) (MR hay (Matches lm hay hs h)) := by
+  induction hw with
+  | empty =>
+    rw [Extractor.extract.eq_def]
+    apply singleton_covers_exact
+    rintro st w ⟨e, hm, rfl⟩
+    cases hm
+    have : ByteArray.empty.data.toList = [] := rfl
+    rw [this]; simp [spanBytes]
+  | look l =>
+    rw [Extractor.extract.eq_def]
+    apply singleton_covers_exact
+    rintro st w ⟨e, hm, rfl⟩
+    cases hm
+    have : ByteArray.empty.data.toList = [] := rfl
+    rw [this]; simp [spanBytes]
+  | literal lit =>
+    rw [Extractor.extract.eq_def]
+    refine (Literal.Extractor.enforceLiteralLen_keeps self hk _).covers (singleton_covers_exact lit.bytes ?_)
+    rintro st w ⟨e, hm, rfl⟩
+    cases hm with
+    | literal _ _ _ hb =>
+      have := spanBytes_of_bytesAt hb
+      rw [show lit.bytes.data.toList.length = lit.bytes.size from rfl] at this
+      exact this
+  | classBytes cls hc =>
+    rw [Extractor.extract.eq_def]
+    rcases extractClassBytes_spec self cls with h | ⟨s, hs, he⟩
+    · show SeqCovers (self.extractClassBytes cls) _
+      rw [h]; exact infinite_covers _
+    · show SeqCovers (self.extractClassBytes cls) _
+      rw [he]
+      refine (Literal.Extractor.enforceLiteralLen_keeps self hk _).covers (hs.covers ?_)
+      rintro st w ⟨e, hm, rfl⟩
+      cases hm with
+      | classBytes _ _ _ b hb hcl => exact ⟨b, hcl, spanBytes_of_bytesAt hb⟩
+  | classUnicode cls hc =>
+    rw [Extractor.extract.eq_def]
+    rcases extractClassUnicode_spec self cls with h | ⟨s, hs, he⟩
+    · show SeqCovers (self.extractClassUnicode cls) _
+      rw [h]; exact infinite_covers _
+    · show SeqCovers (self.extractClassUnicode cls) _
+      rw [he]
+      refine (Literal.Extractor.enforceLiteralLen_keeps self hk _).covers (hs.covers ?_)
+      rintro st w ⟨e, hm, rfl⟩
+      cases hm with
+      | classUnicode _ _ _ c hb hcl => exact ⟨c, hcl, spanBytes_of_bytesAt hb⟩
+  | repetition rep hm hsub ih =>
+    rw [Extractor.extract.eq_def]
+    show SeqCovers (self.extractRepetition rep) _
+    refine (Literal.Extractor.extractRepetition_covers self hk lm hay hs rep ih).mono ?_
+    rintro st w ⟨e, hm, rfl⟩
+    cases hm with
+    | repetition _ _ _ _ n hmin hmax hr => exact ⟨e, ⟨n, hmin, hmax, hr⟩, rfl⟩
+  | capture cap hsub ih =>
+    rcases cap with ⟨ci, cn, csub⟩
+    rw [Extractor.extract.eq_def]
+    show SeqCovers (self.extract csub) _
+    refine ih.mono ?_
+    rintro st w ⟨e, hm, rfl⟩
+    cases hm with
+    | capture _ _ _ _ hr => exact ⟨e, hr, rfl⟩
+  | concat subs hsubs ih =>
+    rw [Extractor.extract.eq_def]
+    show SeqCovers (match self.kind with | .«prefix» => self.extractConcat subs | .suffix => self.extractConcat subs.reverse) _
+    rw [hk]
+    refine (Literal.Extractor.extractConcat_covers self hk lm hay hs subs ih).mono ?_
+    rintro st w ⟨e, hm, rfl⟩
+    cases hm with
+    | concat _ _ _ _ hr => exact ⟨e, hr, rfl⟩
+  | alternation subs hsubs ih =>
+    rw [Extractor.extract.eq_def]
+    show SeqCovers (self.extractAlternation subs) _
+    refine (Literal.Extractor.extractAlternation_covers self hk lm hay hs subs ih).mono ?_
+    rintro st w ⟨e, hm, rfl⟩
+    cases hm with
+    | alternation _ _ _ _ x hx hr => exact ⟨x, hx, e, hr, rfl⟩
+
+/-- info: 'Leangrep.RegexSyntax.Hir.Literal.Extractor.extract_covers' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Literal.Extractor.extract_covers
+
+/-! ### The extractor's exact literals, without look-around (P20.11) -/
+
+theorem LookSet.isEmpty_union {a b : LookSet} (h : (a.union b).isEmpty = true) :
+    a.isEmpty = true ∧ b.isEmpty = true := by
+  simp only [LookSet.isEmpty, LookSet.union, beq_iff_eq] at h ⊢
+  exact UInt32.or_eq_zero_iff.1 h
+
+theorem concat_lookSet (subs : Array Hir) :
+    (Properties.concat subs).lookSet.isEmpty = true → ∀ x ∈ subs.toList, x.props.lookSet.isEmpty = true := by
+  simp only [Properties.concat, Id.run, bind, pure, ← Array.forIn_toList, Array.toList_reverse]
+  refine forIn_chain3 (G := fun (r : Properties) => r.lookSet.isEmpty = true → ∀ x ∈ subs.toList, x.props.lookSet.isEmpty = true)
+    _ _ _ _ _ _ _
+    (fun l b r => r.lookSet.isEmpty = true → b.lookSet.isEmpty = true ∧ ∀ x ∈ l, x.props.lookSet.isEmpty = true)
+    (fun l b r => r.lookSet = b.lookSet)
+    (fun l b r => r.lookSet = b.lookSet)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  · intro b h; exact ⟨h, by simp⟩
+  · intro x xs b b' r h hr hre
+    obtain ⟨hb', hxs⟩ := hr hre
+    have hlk : b'.lookSet = b.lookSet.union x.props.lookSet := by
+      repeat' split at h
+      all_goals first | (cases h; rfl) | (cases h) | simp at h
+    rw [hlk] at hb'
+    obtain ⟨h1, h2⟩ := LookSet.isEmpty_union hb'
+    refine ⟨h1, ?_⟩
+    intro y hy
+    rw [List.mem_cons] at hy
+    rcases hy with rfl | hy
+    · exact h2
+    · exact hxs y hy
+  · intro x xs b b' h
+    repeat' split at h
+    all_goals simp at h
+  · intro b; rfl
+  · intro x xs b b' r h hr
+    have hlk : b'.lookSet = b.lookSet := by
+      repeat' split at h
+      all_goals first | (cases h; rfl) | (cases h) | simp at h
+    exact hr.trans hlk
+  · intro x xs b b' h
+    have hlk : b'.lookSet = b.lookSet := by
+      repeat' split at h
+      all_goals first | (cases h; rfl) | (cases h) | simp at h
+    exact hlk
+  · intro b; rfl
+  · intro x xs b b' r h hr
+    have hlk : b'.lookSet = b.lookSet := by
+      repeat' split at h
+      all_goals first | (cases h; rfl) | (cases h) | simp at h
+    exact hr.trans hlk
+  · intro x xs b b' h
+    have hlk : b'.lookSet = b.lookSet := by
+      repeat' split at h
+      all_goals first | (cases h; rfl) | (cases h) | simp at h
+    exact hlk
+  · intro r1 r2 r3 h1 h2 h3 hr3
+    rw [h3, h2] at hr3
+    obtain ⟨-, hall⟩ := h1 hr3
+    exact hall
+
+
+theorem union_lookSet (props : Array Properties) :
+    (Properties.union props).lookSet.isEmpty = true → ∀ q ∈ props.toList, q.lookSet.isEmpty = true := by
+  simp only [Properties.union, Id.run, bind, pure, ← Array.forIn_toList]
+  refine forIn_post _ (fun l b r => r.1.lookSet.isEmpty = true → b.1.lookSet.isEmpty = true ∧
+      ∀ x ∈ l, x.lookSet.isEmpty = true) ?_ ?_ ?_ _ _
+    (fun (r : Properties × Bool × Bool) => r.1.lookSet.isEmpty = true → ∀ q ∈ props.toList, q.lookSet.isEmpty = true) ?_
+  · intro b h; exact ⟨h, by simp⟩
+  · intro x xs b b' r h hr hre
+    obtain ⟨hb', hxs⟩ := hr hre
+    have hlk : b'.1.lookSet = b.1.lookSet.union x.lookSet := by
+      repeat' split at h
+      all_goals first | (cases h; rfl) | (cases h) | simp at h
+    rw [hlk] at hb'
+    obtain ⟨h1, h2⟩ := LookSet.isEmpty_union hb'
+    refine ⟨h1, ?_⟩
+    intro y hy
+    rw [List.mem_cons] at hy
+    rcases hy with rfl | hy
+    · exact h2
+    · exact hxs y hy
+  · intro x xs b b' h
+    repeat' split at h
+    all_goals simp at h
+  · intro r hr hre
+    obtain ⟨-, hall⟩ := hr hre
+    exact hall
+
+
+theorem alternation_lookSet (alts : Array Hir) :
+    (Properties.alternation alts).lookSet.isEmpty = true → ∀ x ∈ alts.toList, x.props.lookSet.isEmpty = true := by
+  intro h x hx
+  have := union_lookSet _ h x.props (by rw [Array.toList_map]; exact List.mem_map_of_mem hx)
+  exact this
+
+theorem repetition_lookSet (rep : Repetition) :
+    (Properties.repetition rep).lookSet = rep.sub.props.lookSet := by
+  simp only [Properties.repetition, Id.run, pure]
+  split <;> split <;> rfl
+
+theorem capture_lookSet (cap : Capture) : (Properties.capture cap).lookSet = cap.sub.props.lookSet := rfl
+
+theorem look_lookSet (l : Look) : (Properties.look l).lookSet.isEmpty = false := by
+  cases l <;> decide
+
+
+/-- `w` stands in the haystack at `s`, and the HIR `h` matches exactly it, wherever it stands: the
+exactness predicate of `Seq`'s exact literals when there is no look-around (P20.11). -/
+def Everywhere (h : Hir) (w : List UInt8) : Prop :=
+  ∀ (lm : LookMatcher) (hay : ByteArray) (hs s : Nat), BytesAt hay s w → Matches lm hay hs h s (s + w.length)
+
+/-- The same for a concatenation. -/
+def EverySeq (L : List Hir) (w : List UInt8) : Prop :=
+  ∀ (lm : LookMatcher) (hay : ByteArray) (hs s : Nat), BytesAt hay s w → MatchesSeq lm hay hs L s (s + w.length)
+
+/-- The same for `n` copies. -/
+def EveryRep (sub : Hir) (n : Nat) (w : List UInt8) : Prop :=
+  ∀ (lm : LookMatcher) (hay : ByteArray) (hs s : Nat), BytesAt hay s w → MatchesRep lm hay hs sub n s (s + w.length)
+
+theorem seqExactIs_of_inexact {s : Seq} {P : List UInt8 → Prop} (h : s.isInexact = true) : SeqExactIs s P :=
+  fun l hl x hx he => by rw [(isInexact_iff s).1 h l hl x hx] at he; cases he
+
+theorem seqExactIs_makeInexact (s : Seq) (P : List UInt8 → Prop) : SeqExactIs s.makeInexact P :=
+  fun l hl x hx he => by rw [makeInexact_lits hl x hx] at he; cases he
+
+theorem Literal.Extractor.extractConcat_exactIs (self : Extractor) (hk : self.kind = .«prefix») (hirs : Array Hir)
+    (ih : ∀ x ∈ hirs.toList, SeqExactIs (self.extract x) (Everywhere x)) :
+    SeqExactIs (self.extractConcat hirs) (EverySeq hirs.toList) := by
+  rw [Extractor.extractConcat.eq_def]
+  simp only [Id.run, ← Array.forIn_toList]
+  refine bind_forIn_inv2 hirs.toList
+    (fun pre st => SeqExactIs st (EverySeq pre))
+    (fun st => st.isInexact = true)
+    (fun s : Seq => SeqExactIs s (EverySeq hirs.toList)) _ _ ?_ ?_ _ ?_
+  · apply singleton_exactIs
+    intro lm hay hs s hb
+    exact .nil s
+  · intro pre a rest st hfull hI
+    have hx : a ∈ hirs.toList := by rw [hfull]; simp
+    by_cases hin : st.isInexact = true
+    · simp only [hin, ↓reduceIte]
+      exact hin
+    · simp only [hin, Bool.false_eq_true, ↓reduceIte]
+      refine (Literal.Extractor.cross_exactIs self hk hI (ih a hx)).mono ?_
+      rintro w ⟨w1, w2, rfl, h1, h2⟩ lm hay hs s hb
+      obtain ⟨hb1, hb2⟩ := (bytesAt_append hay s w1 w2).1 hb
+      rw [List.length_append, ← Nat.add_assoc]
+      exact seq_append.2 ⟨s + w1.length, h1 lm hay hs s hb1, h2 lm hay hs _ hb2⟩
+  · intro st h
+    rcases h with h | h
+    · exact seqExactIs_of_inexact h
+    · exact h
+
+theorem Literal.Extractor.extractAlternation_exactIs (self : Extractor) (hk : self.kind = .«prefix»)
+    (hirs : Array Hir) (ih : ∀ x ∈ hirs.toList, SeqExactIs (self.extract x) (Everywhere x)) :
+    SeqExactIs (self.extractAlternation hirs) (fun w => ∃ x ∈ hirs.toList, Everywhere x w) := by
+  rw [Extractor.extractAlternation.eq_def]
+  simp only [Id.run, ← Array.forIn_toList]
+  refine bind_forIn_inv2 hirs.toList
+    (fun pre st => SeqExactIs st (fun w => ∃ x ∈ hirs.toList, Everywhere x w))
+    (fun st => SeqExactIs st (fun w => ∃ x ∈ hirs.toList, Everywhere x w))
+    (fun s : Seq => SeqExactIs s (fun w => ∃ x ∈ hirs.toList, Everywhere x w)) _ _ ?_ ?_ _ ?_
+  · exact empty_exactIs _
+  · intro pre a rest st hfull hI
+    have hx : a ∈ hirs.toList := by rw [hfull]; simp
+    by_cases hin : (!st.isFinite) = true
+    · simp only [hin, ↓reduceIte]
+      intro l hl
+      simp [Seq.isFinite, hl] at hin
+    · simp only [hin, Bool.false_eq_true, ↓reduceIte]
+      refine (Literal.Extractor.union_exactIs self hk hI (ih a hx)).mono ?_
+      rintro w (h | h)
+      · exact h
+      · exact ⟨a, hx, h⟩
+  · intro st h
+    rcases h with h | h <;> exact h
+
+
+/-- The same for a repetition, whatever its properties: some admissible number of copies. -/
+def EveryR (rep : Repetition) (w : List UInt8) : Prop :=
+  ∀ (lm : LookMatcher) (hay : ByteArray) (hs s : Nat), BytesAt hay s w →
+    ∃ n, rep.min.toNat ≤ n ∧ (∀ m, rep.max = some m → n ≤ m.toNat) ∧
+      MatchesRep lm hay hs rep.sub n s (s + w.length)
+
+theorem Literal.Extractor.extractRepetition_exactIs (self : Extractor) (hk : self.kind = .«prefix»)
+    (rep : Repetition) (ih : SeqExactIs (self.extract rep.sub) (Everywhere rep.sub)) :
+    SeqExactIs (self.extractRepetition rep) (EveryR rep) := by
+  rcases rep with ⟨mn, mx, gr, sub⟩
+  rw [Extractor.extractRepetition.eq_def]
+  simp only [Id.run]
+  by_cases hmn : (mn == 0) = true
+  · simp only [hmn, ↓reduceIte]
+    have hmn0 : mn.toNat = 0 := by
+      simp only [beq_iff_eq] at hmn; subst hmn; rfl
+    have h1 : SeqExactIs (if (mx != some 1) = true then (self.extract sub).makeInexact else self.extract sub)
+        (EveryR ⟨mn, mx, gr, sub⟩) := by
+      by_cases hmx : (mx != some 1) = true
+      · simp only [hmx, ↓reduceIte]
+        exact seqExactIs_makeInexact _ _
+      · simp only [hmx, Bool.false_eq_true, ↓reduceIte]
+        have hmx1 : mx = some 1 := by simpa using hmx
+        refine ih.mono ?_
+        intro w hw lm hay hs s hb
+        refine ⟨1, by simp [hmn0], ?_, ?_⟩
+        · intro m hm; rw [hmx1] at hm; cases hm; simp
+        · exact rep_succ_iff.2 ⟨s + w.length, hw lm hay hs s hb, .zero _ _⟩
+    have h0 : SeqExactIs (Seq.singleton (Literal.exact? ByteArray.empty)) (EveryR ⟨mn, mx, gr, sub⟩) := by
+      apply singleton_exactIs
+      intro lm hay hs s hb
+      exact ⟨0, by simp [hmn0], fun m _ => Nat.zero_le _, .zero _ s⟩
+    by_cases hgr : gr = true
+    · simp only [hgr, ↓reduceIte]
+      exact (Literal.Extractor.union_exactIs self hk h1 h0).mono (fun w h => h.elim id id)
+    · simp only [hgr, Bool.false_eq_true, ↓reduceIte]
+      exact (Literal.Extractor.union_exactIs self hk h0 h1).mono (fun w h => h.elim id id)
+  · simp only [hmn, Bool.false_eq_true, ↓reduceIte]
+    rw [Std.Legacy.Range.forIn_eq_forIn_range']
+    generalize hlim : min self.limitRepeat (UInt32.size - 1) = limit
+    have hlen : (List.range' ([:min mn.toNat limit] : Std.Legacy.Range).start
+        ([:min mn.toNat limit] : Std.Legacy.Range).size ([:min mn.toNat limit] : Std.Legacy.Range).step).length =
+        min mn.toNat limit := by simp [Std.Legacy.Range.size]
+    refine bind_forIn_inv2 (List.range' ([:min mn.toNat limit] : Std.Legacy.Range).start
+        ([:min mn.toNat limit] : Std.Legacy.Range).size ([:min mn.toNat limit] : Std.Legacy.Range).step)
+      (fun pre st => SeqExactIs st (EveryRep sub pre.length))
+      (fun st => st.isInexact = true)
+      (fun s : Seq => SeqExactIs s (EveryR ⟨mn, mx, gr, sub⟩)) _ _ ?_ ?_ _ ?_
+    · apply singleton_exactIs
+      intro lm hay hs s hb
+      exact .zero _ s
+    · intro pre a rest st hfull hI
+      by_cases hin : st.isInexact = true
+      · simp only [hin, ↓reduceIte]
+        exact hin
+      · simp only [hin, Bool.false_eq_true, ↓reduceIte]
+        rw [List.length_append, List.length_singleton]
+        refine (Literal.Extractor.cross_exactIs self hk hI ih).mono ?_
+        rintro w ⟨w1, w2, rfl, h1, h2⟩ lm hay hs s hb
+        obtain ⟨hb1, hb2⟩ := (bytesAt_append hay s w1 w2).1 hb
+        rw [List.length_append, ← Nat.add_assoc]
+        exact rep_snoc.2 ⟨s + w1.length, h1 lm hay hs s hb1, h2 lm hay hs _ hb2⟩
+    · intro st h
+      by_cases hc : (mx == some mn && decide (mn.toNat ≤ limit)) = true
+      · simp only [hc, ↓reduceIte]
+        rcases h with h | h
+        · exact seqExactIs_of_inexact h
+        · rw [hlen] at h
+          simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hc
+          obtain ⟨hmx, hle⟩ := hc
+          refine h.mono ?_
+          intro w hw lm hay hs s hb
+          refine ⟨min mn.toNat limit, by simp; omega, ?_, hw lm hay hs s hb⟩
+          intro m hm; rw [hmx] at hm; cases hm; exact Nat.min_le_left _ _
+      · simp only [hc, Bool.false_eq_true, ↓reduceIte]
+        exact seqExactIs_makeInexact _ _
+
+
+theorem Literal.Extractor.extract_exactIs (self : Extractor) (hk : self.kind = .«prefix») {h : Hir} (hw : WF h) :
+    h.props.lookSet.isEmpty = true → SeqExactIs (self.extract h) (Everywhere h) := by
+  induction hw with
+  | empty =>
+    intro _
+    rw [Extractor.extract.eq_def]
+    apply singleton_exactIs
+    intro lm hay hs s hb
+    exact .empty _ s
+  | look l =>
+    intro hl
+    rw [look_lookSet] at hl
+    cases hl
+  | literal lit =>
+    intro _
+    rw [Extractor.extract.eq_def]
+    refine (Literal.Extractor.enforceLiteralLen_keeps self hk _).keeps_refines.exactIs
+      (singleton_exactIs lit.bytes ?_)
+    intro lm hay hs s hb
+    exact .literal lit _ s hb
+  | classBytes cls hc =>
+    intro _
+    rw [Extractor.extract.eq_def]
+    rcases extractClassBytes_spec self cls with h | ⟨s, hs, he⟩
+    · show SeqExactIs (self.extractClassBytes cls) _
+      rw [h]; exact infinite_exactIs _
+    · show SeqExactIs (self.extractClassBytes cls) _
+      rw [he]
+      refine (Literal.Extractor.enforceLiteralLen_keeps self hk _).keeps_refines.exactIs (hs.exactIs ?_)
+      rintro w ⟨b, hcl, rfl⟩ lm hay hs s hb
+      exact .classBytes cls _ s b hb hcl
+  | classUnicode cls hc =>
+    intro _
+    rw [Extractor.extract.eq_def]
+    rcases extractClassUnicode_spec self cls with h | ⟨s, hs, he⟩
+    · show SeqExactIs (self.extractClassUnicode cls) _
+      rw [h]; exact infinite_exactIs _
+    · show SeqExactIs (self.extractClassUnicode cls) _
+      rw [he]
+      refine (Literal.Extractor.enforceLiteralLen_keeps self hk _).keeps_refines.exactIs (hs.exactIs ?_)
+      rintro w ⟨c, hcl, rfl⟩ lm hay hs s hb
+      exact .classUnicode cls _ s c hb hcl
+  | repetition rep hm hsub ih =>
+    intro hl
+    rw [Extractor.extract.eq_def]
+    show SeqExactIs (self.extractRepetition rep) _
+    rw [repetition_lookSet] at hl
+    refine (Literal.Extractor.extractRepetition_exactIs self hk rep (ih hl)).mono ?_
+    intro w hw lm hay hs s hb
+    obtain ⟨n, hn1, hn2, hr⟩ := hw lm hay hs s hb
+    exact .repetition rep _ s _ n hn1 hn2 hr
+  | capture cap hsub ih =>
+    intro hl
+    rcases cap with ⟨ci, cn, csub⟩
+    rw [Extractor.extract.eq_def]
+    show SeqExactIs (self.extract csub) _
+    refine (ih hl).mono ?_
+    intro w hw lm hay hs s hb
+    exact .capture _ _ s _ (hw lm hay hs s hb)
+  | concat subs hsubs ih =>
+    intro hl
+    rw [Extractor.extract.eq_def]
+    show SeqExactIs (match self.kind with | .«prefix» => self.extractConcat subs | .suffix => self.extractConcat subs.reverse) _
+    rw [hk]
+    have hl' := concat_lookSet subs hl
+    refine (Literal.Extractor.extractConcat_exactIs self hk subs (fun x hx => ih x hx (hl' x hx))).mono ?_
+    intro w hw lm hay hs s hb
+    exact .concat subs _ s _ (hw lm hay hs s hb)
+  | alternation subs hsubs ih =>
+    intro hl
+    rw [Extractor.extract.eq_def]
+    show SeqExactIs (self.extractAlternation subs) _
+    have hl' := alternation_lookSet subs hl
+    refine (Literal.Extractor.extractAlternation_exactIs self hk subs (fun x hx => ih x hx (hl' x hx))).mono ?_
+    rintro w ⟨x, hx, hw⟩ lm hay hs s hb
+    exact .alternation subs _ s _ x hx (hw lm hay hs s hb)
+
+/-- info: 'Leangrep.RegexSyntax.Hir.Literal.Extractor.extract_exactIs' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Literal.Extractor.extract_exactIs

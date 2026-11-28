@@ -22590,7 +22590,7 @@ index 3f1d6d2..879b19b 100644
 - Done when: the lemmas P20.11 uses compile (list them in PROGRESS.md); the four commands pass. If the
   task is larger than a session, split it by operation (Phase 13 rule 4).
 
-### P20.11 `[ ]` Prefix literals: `prefixes_sound`, `prefixes_exact`
+### P20.11 `[x]` Prefix literals: `prefixes_sound`, `prefixes_exact`
 
 - Depends on: P20.10.
 - **Statements**, in `LeangrepProofs/RegexAutomata/Util/Prefilter.lean` (namespace
