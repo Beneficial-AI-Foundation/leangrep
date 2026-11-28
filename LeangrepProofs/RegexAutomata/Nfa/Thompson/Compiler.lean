@@ -2243,4 +2243,412 @@ theorem Compiler.cAtLeast_zero_hir (comp : Compiler) (lm : LookMatcher) (hay : B
 #guard_msgs in
 #print axioms Compiler.cAtLeast_zero_hir
 
+/-- The push that opens the union of `cAtLeast`: an empty union (reversed when lazy) at the next index. -/
+theorem Compiler.addUnion_mk (greedy : Bool) :
+    ∀ (s0 : Builder) (id : StateID) (s1 : Builder),
+      (if greedy = true then Builder.addUnion #[] else Builder.addUnionReverse #[]) s0 = .ok (id, s1) →
+      (s1.states = s0.states.push (.union #[]) ∨ s1.states = s0.states.push (.unionReverse #[])) ∧
+      id.asUsize = s0.states.size ∧ s1.reverse = s0.reverse ∧ s1.lookMatcher = s0.lookMatcher := by
+  intro s0 id s1 hm
+  cases greedy
+  · simp only [Bool.false_eq_true, ite_false] at hm
+    rw [Builder.addUnionReverse_eq] at hm
+    obtain ⟨h1, h2, h3, h4⟩ := Builder.addSpec_ok hm
+    exact ⟨Or.inr h1, h2, h3, h4⟩
+  · simp only [ite_true] at hm
+    rw [Builder.addUnion_eq] at hm
+    obtain ⟨h1, h2, h3, h4⟩ := Builder.addSpec_ok hm
+    exact ⟨Or.inl h1, h2, h3, h4⟩
+
+/-- The pushes and patches of `cAtLeast` with `n = 1`, for any push that makes an empty union. After
+lean-regex's `Loop.introAux` (correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean): the loop is
+`Builder.Frag.loopBack`. -/
+theorem Compiler.atLeastOne_core (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+    (expr : Hir) (greedy : Bool) (p : Properties)
+    (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c expr a = .ok (ra, a') →
+      Builder.CompiledS lm hay hs (Matches lm hay hs expr) a a' ra)
+    (mk : BuilderM StateID)
+    (hmk : ∀ (s : Builder) (id : StateID) (s1 : Builder), mk s = .ok (id, s1) →
+      (s1.states = s.states.push (.union #[]) ∨ s1.states = s.states.push (.unionReverse #[])) ∧
+      id.asUsize = s.states.size ∧ s1.reverse = s.reverse ∧ s1.lookMatcher = s.lookMatcher)
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+    (h : (do
+        let compiled ← comp.c expr
+        let union ← mk
+        Builder.patch compiled.end union
+        Builder.patch union compiled.start
+        pure ({ start := compiled.start, «end» := union } : ThompsonRef) : BuilderM ThompsonRef) s = .ok (r, s')) :
+    Builder.CompiledS lm hay hs
+      (Matches lm hay hs ⟨.repetition ⟨1, none, greedy, expr⟩, p⟩) s s' r := by
+  rw [Compiler.bind_ok] at h
+  obtain ⟨cr, s1, h1, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨un, s2, h2, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨_, s3, hp1, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨_, s4, hp2, h⟩ := h
+  rw [Compiler.pure_ok] at h
+  obtain ⟨hr, hs'⟩ := h
+  subst hr; subst hs'
+  have hC := hit s s1 cr hrev h1
+  obtain ⟨hU, hun, hrev2, hlm2⟩ := hmk s1 un s2 h2
+  obtain ⟨hs3, hr3, hl3⟩ := Builder.patch_meta hp1
+  obtain ⟨hs4, hr4, hl4⟩ := Builder.patch_meta hp2
+  have hs2sz : s2.states.size = s1.states.size + 1 := by rcases hU with hU | hU <;> simp [hU]
+  have hAu : s2.states[s1.states.size]? = some (.union #[]) ∨
+      s2.states[s1.states.size]? = some (.unionReverse #[]) := by
+    rcases hU with hU | hU
+    · left; rw [hU]; simp
+    · right; rw [hU]; simp
+  have hagr : ∀ u, u < s1.states.size → s2.states[u]? = s1.states[u]? := by
+    intro u hu
+    rcases hU with hU | hU <;> rw [hU, Array.getElem?_push] <;>
+      simp [show u ≠ s1.states.size by omega]
+  have hA := hC.1.frag.mono (by omega) (fun u _ hu => hagr u hu)
+  have hF : s'.states = Builder.patchAt (Builder.patchAt s2.states cr.end un) un cr.start := by
+    rw [hs4, hs3]
+  have hL := Builder.Frag.loopBack expr hA hun hAu hF
+  have hszF : s'.states.size = s2.states.size := by
+    rw [hF, Builder.patchAt_size, Builder.patchAt_size]
+  have hce := hC.1.frag.end_mem
+  unfold Builder.InRange at hce
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  · have := hC.1.grows; omega
+  · intro u hu
+    have hne : cr.end.asUsize ≠ u := by have := hce.1; omega
+    have hne2 : un.asUsize ≠ u := by omega
+    rw [hF, Builder.patchAt_getElem?, Builder.patchAt_getElem?]
+    simp only [hne, hne2, ite_false]
+    rw [hagr u (by have := hC.1.grows; omega), hC.1.frame u hu]
+  · rw [hr4, hr3, hrev2, hC.1.reverse_eq]
+  · rw [hl4, hl3, hlm2, hC.1.lookMatcher_eq]
+  · rw [hszF, hs2sz]
+    refine hL.congr (fun a b => ?_)
+    rw [matches_repetition_iff]
+    constructor
+    · rintro ⟨k, hk, j, hj⟩
+      exact ⟨j + 1, by simp, fun m hm => (by cases hm), rep_succ_iff.2 ⟨k, hk, hj⟩⟩
+    · rintro ⟨k, hk1, -, hk⟩
+      rcases k with _ | k
+      · exact absurd hk1 (by simp)
+      · obtain ⟨m, hm, hr⟩ := rep_succ_iff.1 hk
+        exact ⟨m, hm, k, hr⟩
+  · intro hsp
+    have hsp1 := hC.2 hsp
+    have hsp2 : Builder.SparseSorted s2.states := by
+      rcases hU with hU | hU <;> rw [hU] <;> exact hsp1.push (fun ts h => by cases h)
+    rw [hs4, hs3]
+    exact (hsp2.patchAt _ _).patchAt _ _
+
+/-- `UInt32` predecessor, as a natural number. -/
+theorem Compiler.toNat_pred (n : UInt32) (hn : n ≠ 0) : (n - 1).toNat + 1 = n.toNat := by
+  have h0 : 0 < n.toNat := by
+    rcases Nat.eq_zero_or_pos n.toNat with h | h
+    · exact absurd (UInt32.toNat_inj.1 (by simpa using h)) hn
+    · exact h
+  rw [UInt32.toNat_sub_of_le] <;> simp [UInt32.le_iff_toNat_le] <;> omega
+
+/-- Patches at two different states commute (as arrays). -/
+theorem Builder.patchAt_comm {W : Array Builder.State} {f1 f2 t1 t2 : StateID}
+    (h12 : f1.asUsize ≠ f2.asUsize) :
+    Builder.patchAt (Builder.patchAt W f1 t1) f2 t2 = Builder.patchAt (Builder.patchAt W f2 t2) f1 t1 :=
+  Array.ext_getElem? fun _ => Builder.patchAt_comm_getElem? h12
+
+/-- The language of `expr{n-1}` followed by `expr+` is `expr{n,}`'s. -/
+theorem Compiler.atLeast_lang (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (expr : Hir)
+    (greedy : Bool) (n : UInt32) (hn : n ≠ 0) (p : Properties) (a b : Nat) :
+    (∃ k, Matches lm hay hs ⟨.repetition ⟨n - 1, some (n - 1), greedy, expr⟩, p⟩ a k ∧
+      ∃ k2, Matches lm hay hs expr k k2 ∧ ∃ j, MatchesRep lm hay hs expr j k2 b) ↔
+    Matches lm hay hs ⟨.repetition ⟨n, none, greedy, expr⟩, p⟩ a b := by
+  have hn1 := Compiler.toNat_pred n hn
+  rw [matches_repetition_iff]
+  dsimp only
+  constructor
+  · rintro ⟨k, hk, k2, hm, j, hj⟩
+    rw [matches_repetition_iff] at hk
+    dsimp only at hk
+    obtain ⟨n', h1, h2, hr⟩ := hk
+    have h3 := h2 (n - 1) rfl
+    have : n' = (n - 1).toNat := Nat.le_antisymm h3 h1
+    subst this
+    refine ⟨(n - 1).toNat + (j + 1), by omega, fun m hm => (by cases hm), ?_⟩
+    exact rep_append hr (rep_succ_iff.2 ⟨k2, hm, hj⟩)
+  · rintro ⟨n', h1, -, hr⟩
+    obtain ⟨j, hj⟩ : ∃ j, n' = (n - 1).toNat + (j + 1) := ⟨n' - n.toNat, by omega⟩
+    subst hj
+    obtain ⟨k, h3, h4⟩ := rep_split hr
+    obtain ⟨k2, h5, h6⟩ := rep_succ_iff.1 h4
+    refine ⟨k, ?_, k2, h5, j, h6⟩
+    rw [matches_repetition_iff]
+    exact ⟨(n - 1).toNat, Nat.le_refl _, fun m hm => (by cases hm; exact Nat.le_refl _), h3⟩
+
+/-- The pushes and patches of `cAtLeast` with `n ≥ 2`, for any push that makes an empty union: `n - 1`
+copies, then the last copy and the union loop. After lean-regex's `Loop.introAux`
+(correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean): the loop is `Builder.Frag.loopBack`,
+joined to the copies by `Builder.Frag.append`. -/
+theorem Compiler.atLeastMany_core (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+    (expr : Hir) (greedy : Bool) (n : UInt32) (hn : n ≠ 0) (p : Properties)
+    (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c expr a = .ok (ra, a') →
+      Builder.CompiledS lm hay hs (Matches lm hay hs expr) a a' ra)
+    (mk : BuilderM StateID)
+    (hmk : ∀ (s : Builder) (id : StateID) (s1 : Builder), mk s = .ok (id, s1) →
+      (s1.states = s.states.push (.union #[]) ∨ s1.states = s.states.push (.unionReverse #[])) ∧
+      id.asUsize = s.states.size ∧ s1.reverse = s.reverse ∧ s1.lookMatcher = s.lookMatcher)
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+    (h : (do
+        let pre ← comp.cExactly expr (n - 1)
+        let last ← comp.c expr
+        let union ← mk
+        Builder.patch pre.end last.start
+        Builder.patch last.end union
+        Builder.patch union last.start
+        pure ({ start := pre.start, «end» := union } : ThompsonRef) : BuilderM ThompsonRef) s = .ok (r, s')) :
+    Builder.CompiledS lm hay hs
+      (Matches lm hay hs ⟨.repetition ⟨n, none, greedy, expr⟩, p⟩) s s' r := by
+  rw [Compiler.bind_ok] at h
+  obtain ⟨pre, s1, h1, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨last, s2, h2, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨un, s3, h3, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨_, s4, hp1, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨_, s5, hp2, h⟩ := h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨_, s6, hp3, h⟩ := h
+  rw [Compiler.pure_ok] at h
+  obtain ⟨hr, hs'⟩ := h
+  subst hr; subst hs'
+  have hpre := Compiler.cExactly_hir comp lm hay hs expr (n - 1) greedy p hit hrev h1
+  have hrev1 : s1.reverse = false := by rw [hpre.1.reverse_eq]; exact hrev
+  have hlast := hit s1 s2 last hrev1 h2
+  obtain ⟨hU, hun, hrev3, hlm3⟩ := hmk s2 un s3 h3
+  obtain ⟨hs4, hr4, hl4⟩ := Builder.patch_meta hp1
+  obtain ⟨hs5, hr5, hl5⟩ := Builder.patch_meta hp2
+  obtain ⟨hs6, hr6, hl6⟩ := Builder.patch_meta hp3
+  have hg1 := hpre.1.grows
+  have hg2 := hlast.1.grows
+  have hpe := hpre.1.frag.end_mem
+  have hle := hlast.1.frag.end_mem
+  unfold Builder.InRange at hpe hle
+  have hs3sz : s3.states.size = s2.states.size + 1 := by rcases hU with hU | hU <;> simp [hU]
+  have hszF : s'.states.size = s2.states.size + 1 := by
+    rw [hs6, hs5, hs4, Builder.patchAt_size, Builder.patchAt_size, Builder.patchAt_size, hs3sz]
+  have hagr : ∀ u, u < s2.states.size → s3.states[u]? = s2.states[u]? := by
+    intro u hu
+    rcases hU with hU | hU <;> rw [hU, Array.getElem?_push] <;>
+      simp [show u ≠ s2.states.size by omega]
+  have hAu : s3.states[s2.states.size]? = some (.union #[]) ∨
+      s3.states[s2.states.size]? = some (.unionReverse #[]) := by
+    rcases hU with hU | hU
+    · left; rw [hU]; simp
+    · right; rw [hU]; simp
+  have hA3 := hlast.1.frag.mono (by omega) (fun u _ hu => hagr u hu)
+  have hL := Builder.Frag.loopBack expr hA3 hun hAu
+    (F := Builder.patchAt (Builder.patchAt s3.states last.end un) un last.start) rfl
+  have hne_pe_le : pre.end.asUsize ≠ last.end.asUsize := by omega
+  have hne_pe_un : pre.end.asUsize ≠ un.asUsize := by omega
+  have hag : ∀ u, s.states.size ≤ u → u < s1.states.size →
+      (Builder.patchAt (Builder.patchAt s3.states last.end un) un last.start)[u]? = s1.states[u]? := by
+    intro u h1 h2
+    have e1 : last.end.asUsize ≠ u := by omega
+    have e2 : un.asUsize ≠ u := by omega
+    rw [Builder.patchAt_getElem?, Builder.patchAt_getElem?]
+    simp only [e1, e2, ite_false]
+    rw [hagr u (by omega), hlast.1.frame u h2]
+  have hApp := Builder.Frag.append hpre.1.frag hL hag
+  have hF6 : s'.states = Builder.patchAt
+      (Builder.patchAt (Builder.patchAt s3.states last.end un) un last.start) pre.end last.start := by
+    rw [hs6, hs5, hs4, Builder.patchAt_comm hne_pe_le, Builder.patchAt_comm hne_pe_un]
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  · omega
+  · intro u hu
+    have e1 : pre.end.asUsize ≠ u := by omega
+    have e2 : last.end.asUsize ≠ u := by omega
+    have e3 : un.asUsize ≠ u := by omega
+    rw [hs6, hs5, hs4, Builder.patchAt_getElem?, Builder.patchAt_getElem?, Builder.patchAt_getElem?]
+    simp only [e1, e2, e3, ite_false]
+    rw [hagr u (by omega), hlast.1.frame u (by omega), hpre.1.frame u hu]
+  · rw [hr6, hr5, hr4, hrev3, hlast.1.reverse_eq, hpre.1.reverse_eq]
+  · rw [hl6, hl5, hl4, hlm3, hlast.1.lookMatcher_eq, hpre.1.lookMatcher_eq]
+  · rw [hszF, hF6]
+    exact hApp.congr (fun a b => Compiler.atLeast_lang lm hay hs expr greedy n hn p a b)
+  · intro hsp
+    have hsp1 := hpre.2 hsp
+    have hsp2 := hlast.2 hsp1
+    have hsp3 : Builder.SparseSorted s3.states := by
+      rcases hU with hU | hU <;> rw [hU] <;> exact hsp2.push (fun ts h => by cases h)
+    rw [hs6, hs5, hs4]
+    exact ((hsp3.patchAt _ _).patchAt _ _).patchAt _ _
+
+/-- `cAtLeast` with `n ≥ 1`: `expr{n,}`. -/
+theorem Compiler.cAtLeast_succ_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+    (expr : Hir) (greedy : Bool) (n : UInt32) (hn : n ≠ 0) (p : Properties)
+    (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c expr a = .ok (ra, a') →
+      Builder.CompiledS lm hay hs (Matches lm hay hs expr) a a' ra)
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+    (h : comp.cAtLeast expr greedy n s = .ok (r, s')) :
+    Builder.CompiledS lm hay hs
+      (Matches lm hay hs ⟨.repetition ⟨n, none, greedy, expr⟩, p⟩) s s' r := by
+  have hn0 : (n == 0) = false := by simpa using hn
+  unfold Compiler.cAtLeast at h
+  simp only [hn0, Bool.false_eq_true, ite_false] at h
+  by_cases h1 : (n == 1) = true
+  · simp only [h1, ite_true] at h
+    have hn1 : n = 1 := beq_iff_eq.1 h1
+    subst hn1
+    exact Compiler.atLeastOne_core comp lm hay hs expr greedy p hit _ (Compiler.addUnion_mk greedy) hrev h
+  · simp only [h1, Bool.false_eq_true, ite_false] at h
+    exact Compiler.atLeastMany_core comp lm hay hs expr greedy n hn p hit _ (Compiler.addUnion_mk greedy) hrev h
+
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cAtLeast_succ_hir' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.cAtLeast_succ_hir
+
+
+
+/-- `cRepetition` against `Hir.repetition`: the dispatch to the four repetition compilers. -/
+theorem Compiler.cRepetition_hir (comp : Compiler) (lm : LookMatcher) (hay : ByteArray) (hs : Nat)
+    (rep : Repetition) (p : Properties) (hmm : ∀ m, rep.max = some m → rep.min ≤ m)
+    (hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false → comp.c rep.sub a = .ok (ra, a') →
+      Builder.CompiledS lm hay hs (Matches lm hay hs rep.sub) a a' ra)
+    {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+    (h : comp.cRepetition rep s = .ok (r, s')) :
+    Builder.CompiledS lm hay hs (Matches lm hay hs ⟨.repetition rep, p⟩) s s' r := by
+  obtain ⟨mn, mx, g, sub⟩ := rep
+  unfold Compiler.cRepetition at h
+  cases mx with
+  | none =>
+    dsimp only at h
+    by_cases h0 : mn = 0
+    · subst h0
+      exact Compiler.cAtLeast_zero_hir comp lm hay hs sub g p hit hrev h
+    · exact Compiler.cAtLeast_succ_hir comp lm hay hs sub g mn h0 p hit hrev h
+  | some mx =>
+    dsimp only at h
+    by_cases h01 : (mn == 0 && mx == 1) = true
+    · simp only [h01, ite_true] at h
+      obtain ⟨hm0, hm1⟩ := Bool.and_eq_true_iff.1 h01
+      have e0 : mn = 0 := beq_iff_eq.1 hm0
+      have e1 : mx = 1 := beq_iff_eq.1 hm1
+      subst e0; subst e1
+      exact Compiler.cZeroOrOne_hir comp lm hay hs sub g p hit hrev h
+    · simp only [h01, Bool.false_eq_true, ite_false] at h
+      by_cases hmm' : (mn == mx) = true
+      · simp only [hmm', ite_true] at h
+        have e : mn = mx := beq_iff_eq.1 hmm'
+        subst e
+        exact Compiler.cExactly_hir comp lm hay hs sub _ g p hit hrev h
+      · simp only [hmm', Bool.false_eq_true, ite_false] at h
+        exact Compiler.cBounded_hir comp lm hay hs sub g mn mx (hmm mx rfl) p hit hrev h
+
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.cRepetition_hir' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.cRepetition_hir
+
+/-- `Hir.dot .anyByte` is the class of the whole byte range `0x00-0xFF`. -/
+theorem Compiler.dot_anyByte :
+    ∃ cls : ClassBytes, cls.ranges = #[⟨0, 255⟩] ∧ ∃ p, Hir.dot .anyByte = ⟨.class (.bytes cls), p⟩ := by
+  have h : (Hir.dot .anyByte).kind = .class (.bytes ⟨⟨#[⟨0, 255⟩], false⟩⟩) := by rfl
+  exact ⟨⟨⟨#[⟨0, 255⟩], false⟩⟩, rfl, (Hir.dot .anyByte).props, by cases hh : Hir.dot .anyByte; simp_all⟩
+
+/-- A byte class that has every byte matches one byte that exists. -/
+theorem Compiler.matches_class_all (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (cls : ClassBytes)
+    (p : Properties) (hall : ∀ b, cls.Has b) (a m : Nat) :
+    Matches lm hay hs ⟨.class (.bytes cls), p⟩ a m ↔ a < hay.size ∧ m = a + 1 := by
+  rw [matches_classBytes_iff]
+  constructor
+  · rintro ⟨b, hb, -, hm⟩
+    have := hb.bound
+    simp only [List.length_singleton] at this
+    exact ⟨by omega, hm⟩
+  · rintro ⟨ha, hm⟩
+    have hl : a < hay.data.toList.length := by simpa using ha
+    exact ⟨_, (bytesAt_cons (List.drop_eq_getElem_cons hl)).2 rfl, hall _, hm⟩
+
+/-- Repeating a class that has every byte: one byte per copy, all of them in the haystack. -/
+theorem Compiler.dotRep (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (cls : ClassBytes)
+    (p : Properties) (hall : ∀ b, cls.Has b) :
+    ∀ (n a b : Nat), MatchesRep lm hay hs ⟨.class (.bytes cls), p⟩ n a b ↔
+      (n = 0 ∧ b = a) ∨ (0 < n ∧ b = a + n ∧ a + n ≤ hay.size) := by
+  intro n
+  induction n with
+  | zero => intro a b; rw [rep_zero_iff]; omega
+  | succ n ih =>
+    intro a b
+    rw [rep_succ_iff]
+    constructor
+    · rintro ⟨m, hm, hr⟩
+      obtain ⟨ha, rfl⟩ := (Compiler.matches_class_all lm hay hs cls p hall a m).1 hm
+      rcases (ih _ b).1 hr with ⟨h1, h2⟩ | ⟨h1, h2, h3⟩
+      · right; omega
+      · right; omega
+    · rintro (⟨h1, _⟩ | ⟨-, hb, hle⟩)
+      · omega
+      · refine ⟨a + 1, (Compiler.matches_class_all lm hay hs cls p hall a _).2 ⟨by omega, rfl⟩, ?_⟩
+        rw [ih]
+        rcases Nat.eq_zero_or_pos n with h0 | h0
+        · left; omega
+        · right; omega
+
+/-- The language of the repetition `(?s-u:.)*?`. -/
+theorem Compiler.unanchored_lang (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (p : Properties)
+    (a b : Nat) :
+    Matches lm hay hs ⟨.repetition ⟨0, none, false, Hir.dot .anyByte⟩, p⟩ a b ↔
+      b = a ∨ (a ≤ b ∧ b ≤ hay.size) := by
+  obtain ⟨cls, hcls, p0, hdot⟩ := Compiler.dot_anyByte
+  have hall : ∀ b, cls.Has b := fun b => ⟨⟨0, 255⟩, by simp [hcls], by simp [UInt8.le_iff_toNat_le], by
+    have := UInt8.toNat_lt b
+    simp [UInt8.le_iff_toNat_le]; omega⟩
+  rw [matches_repetition_iff]
+  dsimp only
+  rw [hdot]
+  constructor
+  · rintro ⟨n, -, -, hr⟩
+    rcases (Compiler.dotRep lm hay hs cls p0 hall n a b).1 hr with ⟨-, hb⟩ | ⟨-, hb, hle⟩
+    · left; exact hb
+    · right; omega
+  · rintro (rfl | ⟨h1, h2⟩)
+    · exact ⟨0, Nat.le_refl _, fun m hm => (by cases hm), rep_zero_iff.2 rfl⟩
+    · by_cases hba : b = a
+      · exact ⟨0, Nat.le_refl _, fun m hm => (by cases hm), rep_zero_iff.2 hba.symm⟩
+      · exact ⟨b - a, Nat.zero_le _, fun m hm => (by cases hm),
+          (Compiler.dotRep lm hay hs cls p0 hall _ a b).2 (Or.inr ⟨by omega, by omega, by omega⟩)⟩
+
+
+
+/-- The unanchored prefix `(?s-u:.)*?` that `compile` adds: no bytes (it exits at once, from any position),
+or any bytes from `a` to any `b ≤ hay.size`. -/
+theorem Compiler.unanchoredPrefix_compiled (comp : Compiler) (lm : LookMatcher) (hay : ByteArray)
+    (hs : Nat) {s s' : Builder} {r : ThompsonRef} (hrev : s.reverse = false)
+    (h : comp.cAtLeast (Hir.dot .anyByte) false 0 s = .ok (r, s')) :
+    Builder.CompiledS lm hay hs (fun a b => b = a ∨ (a ≤ b ∧ b ≤ hay.size)) s s' r := by
+  obtain ⟨cls, hcls, p, hdot⟩ := Compiler.dot_anyByte
+  have hit : ∀ (a a' : Builder) (ra : ThompsonRef), a.reverse = false →
+      comp.c (Hir.dot .anyByte) a = .ok (ra, a') →
+      Builder.CompiledS lm hay hs (Matches lm hay hs (Hir.dot .anyByte)) a a' ra := by
+    intro a a' ra _ hc
+    rw [hdot] at hc ⊢
+    rw [Compiler.c.eq_def] at hc
+    exact Compiler.cByteClass_hir lm hay hs cls p
+      ⟨fun r hr => by simp [hcls] at hr; subst hr; simp [UInt8.le_iff_toNat_le],
+       fun k hk => by simp [hcls] at hk⟩ hc
+  exact (Compiler.cAtLeast_zero_hir comp lm hay hs (Hir.dot .anyByte) false p hit hrev h).congr
+    (fun a b => Compiler.unanchored_lang lm hay hs p a b)
+
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.unanchoredPrefix_compiled' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.unanchoredPrefix_compiled
+
 end Leangrep.RegexAutomata.Nfa.Thompson

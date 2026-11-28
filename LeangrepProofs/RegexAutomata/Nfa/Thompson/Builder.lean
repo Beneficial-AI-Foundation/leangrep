@@ -1410,6 +1410,84 @@ theorem Frag.optPlus {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {A F : Arra
         exact PathTo.append (InRange n (m + 1)) Z t hnt' hY2 (x := (a, s)) haY2
           ((hloop s e).2 ⟨k, hk, j, hj⟩) (hZstep e)
 
+/-- `expr+` with the loop state behind the body: the body fragment `⟨a, b⟩` on `n ≤ u < m` (`A` the
+array after it and after a union state `un` at `m`, still an empty union), `b` patched to `un`, and
+`un` patched to `a`. The new fragment is `⟨a, un⟩` on `n ≤ u < m + 1` (its exit alternate comes with the
+later patch of `un`). After lean-regex's `Loop.introAux`
+(correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean), by `loop_star`'s second half; and
+`Path.eq_or_path_next` (…/ProofData/Compile.lean): the first arrival at the exit. -/
+theorem Frag.loopBack {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {A F : Array Builder.State}
+    {un a b : StateID} {n m : Nat} (expr : Hir)
+    (hA : Frag lm hay hs A ⟨a, b⟩ n m (Matches lm hay hs expr)) (hun : un.asUsize = m)
+    (hAu : A[m]? = some (.union #[]) ∨ A[m]? = some (.unionReverse #[]))
+    (hF : F = patchAt (patchAt A b un) un a) :
+    Frag lm hay hs F ⟨a, un⟩ n (m + 1)
+      (fun s e => ∃ k, Matches lm hay hs expr s k ∧ ∃ j, MatchesRep lm hay hs expr j k e) := by
+  have ha_mem : InRange n m a := hA.start_mem
+  have hb_mem : InRange n m b := hA.end_mem
+  have hA_le := hA.hi_le
+  unfold InRange at ha_mem hb_mem
+  have hAsz : m < A.size := by
+    refine Classical.byContradiction fun hc => ?_
+    rcases hAu with h | h <;> (rw [Array.getElem?_eq_none (by omega)] at h; cases h)
+  have hbn : b.asUsize ≠ m := by omega
+  have hFsz : F.size = A.size := by rw [hF, patchAt_size, patchAt_size]
+  -- the states of the body
+  have key : ∀ (t : StateID) i, i ≠ m → (patchAt F un t)[i]? = (patchAt A b un)[i]? := by
+    intro t i hi'
+    have hiu : i ≠ un.asUsize := by omega
+    simp only [hF, patchAt_getElem?, Ne.symm hiu, ite_false]
+  -- `un` after the exit patch
+  have keyn : ∀ t : StateID, (patchAt F un t)[m]? = some (.union #[a, t]) ∨
+      (patchAt F un t)[m]? = some (.unionReverse #[a, t]) := by
+    intro t
+    rw [hF, patchAt_getElem?, patchAt_getElem?, patchAt_getElem?]
+    simp only [hun, ite_true, hbn, ite_false]
+    rcases hAu with h | h <;> rw [h]
+    · left; simp [patchState]
+    · right; simp [patchState]
+  have keyF : F[m]? = some (.union #[a]) ∨ F[m]? = some (.unionReverse #[a]) := by
+    rw [hF, patchAt_getElem?, patchAt_getElem?]
+    simp only [hun, ite_true, hbn, ite_false]
+    rcases hAu with h | h <;> rw [h]
+    · left; simp [patchState]
+    · right; simp [patchState]
+  refine ⟨by omega, show n ≤ a.asUsize ∧ a.asUsize < m + 1 from ⟨by omega, by omega⟩,
+    show n ≤ un.asUsize ∧ un.asUsize < m + 1 from ⟨by omega, by omega⟩, ?_, ?_, ?_⟩
+  · intro ts hc
+    rw [hun] at hc
+    rcases keyF with h | h <;> rw [h] at hc <;> cases hc
+  · intro t u hu1 hu2 st hst k hk
+    have hst : (patchAt F un t)[u]? = some st := hst
+    by_cases hu : u = m
+    · subst hu
+      rcases keyn t with h | h <;> rw [h] at hst <;> cases hst <;>
+        (simp [State.succs] at hk
+         rcases hk with rfl | rfl
+         · exact Or.inl ⟨by omega, by omega⟩
+         · exact Or.inr rfl)
+    · rw [key t u hu] at hst
+      rcases hA.closed un u hu1 (by omega) st hst k hk with h | h
+      · exact Or.inl ⟨h.1, by have := h.2; omega⟩
+      · exact Or.inl (by rw [h]; unfold InRange; omega)
+  · intro t sts' ht hag s e
+    have hnt : ¬ InRange n m t := fun h => ht ⟨h.1, by have := h.2; omega⟩
+    have hut : un ≠ t := fun h => ht (by subst h; unfold InRange; omega)
+    have hag1 : ∀ u, n ≤ u → u < m → sts'[u]? = (patchAt A b un)[u]? :=
+      fun u h1 h2 => by rw [hag u h1 (by omega), key t u (by omega)]
+    have hsn : sts'[un.asUsize]? = some (.union #[a, t]) ∨ sts'[un.asUsize]? = some (.unionReverse #[a, t]) := by
+      rw [hun, hag m (by omega) (by omega)]; exact keyn t
+    have hnun : ¬ InRange n m un := by unfold InRange; omega
+    have hY : ∀ (u : StateID) i (v : StateID) j, InRange n m u →
+        Step lm hay hs sts' (u, i) (v, j) → InRange n m v ∨ v = un := by
+      intro u i v j hu hstep
+      obtain ⟨st, hst, hv⟩ := hstep.succ
+      rw [hag1 _ hu.1 hu.2] at hst
+      exact hA.closed un u.asUsize hu.1 hu.2 st hst v hv
+    have hbody : ∀ s k, PathTo lm hay hs sts' un (a, s) k ↔ Matches lm hay hs expr s k :=
+      fun s k => hA.sem un sts' hnun hag1 s k
+    exact (loop_star expr (InRange n m) hsn (by simp) hut ⟨ha_mem.1, ha_mem.2⟩ hnt hnun hY hbody).2 s e
+
 end Builder
 
 end Leangrep.RegexAutomata.Nfa.Thompson

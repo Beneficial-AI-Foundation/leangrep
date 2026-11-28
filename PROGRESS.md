@@ -19259,3 +19259,20 @@ Next: P20.13f.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13g.
+
+## Session 293: 2026-11-28: P20.13g: A1: `cAtLeast` with `n ≥ 1`, `cRepetition`, the unanchored prefix
+
+- **Started from** `7b06b9f69444829a4eaa454db41fa4442a9e9c7d` (session 292), branch `semaraugusto/phase20`.
+- **Done.**
+  - `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`: `Compiler.cAtLeast_succ_hir`, `Compiler.cRepetition_hir` and `Compiler.unanchoredPrefix_compiled`, as printed, each with an axiom guard (`[propext, Classical.choice, Quot.sound]`). The earlier lemmas of both modules are untouched (`git diff` has no removed line). `verify-printed.py PLAN.md P20.13g` on `Builder.lean` followed by `Compiler.lean`: 1 block, 3 pieces ok, 0 bad.
+  - Helper lemmas. `Builder.lean` (end of the module, namespace `Builder`): `Frag.loopBack` (the loop of `expr+`: the union state behind the body, `b → un`, `un → a`, fragment `⟨a, un⟩`; by `loop_star`'s second half; cites lean-regex's `Loop.introAux` and `Path.eq_or_path_next`). `Compiler.lean`: `Compiler.addUnion_mk` (the empty-union push of `cAtLeast`, greedy or lazy), `atLeastOne_core` (`n = 1`: the body, the union, two patches; `Frag.loopBack`), `toNat_pred` (`(n - 1).toNat + 1 = n.toNat`), `Builder.patchAt_comm` (patches at two states commute, as arrays), `atLeast_lang` (`n - 1` copies, then one copy and repetitions, is `n ≤ count`: `rep_append`, `rep_split`), `atLeastMany_core` (`n ≥ 2`: `cExactly (n - 1)`, the last copy, the union loop; `Frag.loopBack` for the last copy and the union, joined to the copies by `Frag.append`, the final array equal to `Frag.append`'s by `patchAt_comm`), `dot_anyByte` (`Hir.dot .anyByte` is the class `#[⟨0, 255⟩]`, by `rfl`), `matches_class_all` and `dotRep` (a class that has every byte matches one byte that exists; `n` copies move `n` bytes inside the haystack), `unanchored_lang` (the language of `(?s-u:.)*?` is `b = a ∨ (a ≤ b ∧ b ≤ hay.size)`).
+  - Proof route. `cRepetition_hir` is the case split of the port's `match rep.max` and its `if`s (`some 1` with `min = 0` is `cZeroOrOne_hir`, `min == max` is `cExactly_hir`, else `cBounded_hir` with `hmm`; `none` is `cAtLeast_zero_hir` or `cAtLeast_succ_hir`). `unanchoredPrefix_compiled` is `cAtLeast_zero_hir` for `Hir.dot .anyByte` (its `hit` from `cByteClass_hir`, one range `0x00-0xFF` being canonical) with the language rewritten by `unanchored_lang`. The statement needed no change (it carries session 287's corrected language).
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 62 passed, 0 failed, 0 skipped` (the checks `cAtLeast_succ_hir`, `cRepetition_hir`, `unanchoredPrefix_compiled` among them).
+- **Port definitions changed:** none. No `PRIMARY_SPEC` line added (`/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`). `PORT_MAP.md`: a P20.13g clause on the `nfa/thompson/compiler.rs` row and one on the `nfa/thompson/builder.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 471 jobs both; `lake test` 76 summary lines, 732,935 passed, 0 failed, 25,968 skipped, exit 0 both (`regex-spec: 62 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `be8a176a1344329088b9df012aea2aeb21e3e19c937544b4727913edb264e6d1` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test` `9efa2e4ad645a44041d22533df7dcceb920e867135c379c7ef5b0bd5a63ac1e1` (unchanged).
+- **Evidence:** `.lake/p20/P20.13g/` (`four.sh`, `Part1.lean` to `Part4.lean` and `Pr1.txt` to `Pr3.txt` the scratch version of the added blocks, `assemble.py`, `printed.lean`, `final-block.lean`, `BC.lean`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13h.

@@ -22957,7 +22957,7 @@ index 3f1d6d2..879b19b 100644
 - **Evidence**: The statements were typechecked with `.lake/p20/P20.13/mkstmts.py` (it extracts every ```lean block of P20.13b to P20.13t from this file in order, dedents it, wraps it in the module's imports, `namespace` and `open` lines, and writes `.lake/p20/P20.13/Stmts.lean`; `lake env lean` on it prints only `declaration uses 'sorry'` warnings: `Stmts.out`).
 - Done when: the theorems above compile with the printed statements (up to `:= by`), each with an axiom guard (a definition or structure printed above is in its module as printed: `verify-printed.py`); the four commands pass.
 
-### P20.13g `[ ]` A1: `cAtLeast` with `n ≥ 1`, `cRepetition`, the unanchored prefix
+### P20.13g `[x]` A1: `cAtLeast` with `n ≥ 1`, `cRepetition`, the unanchored prefix
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13d, P20.13e, P20.13f.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
