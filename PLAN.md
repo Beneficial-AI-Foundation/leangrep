@@ -24116,7 +24116,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17/` (session 309): `Stmts.lean` and `Stmts.out` (the statements typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them from this file), `Adv17.lean` and `Adv17.out` (the adversarial inputs above, run with `lake env lean`), `Defs.lean` (the definitions before they went into the module), `tracer.lean.txt` and `tracer2.lean.txt` (the checks as they were added to `Tests/RegexSpec.lean`), `runfirst-part2.txt`, `Adv18.lean` (PR-37).
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 
-### P20.17b `[~]` A6: the look-around flags: `next` sets them from the unit alone, and `LookOk` follows
+### P20.17b `[x]` A6: the look-around flags: `next` sets them from the unit alone, and `LookOk` follows
 
 - Split from P20.17 in session 309 (its item 3). Depends on: P20.17a (the definitions of the module: `LookOk`, `behindLook`, `NFA.LookSummary`, `lookAfter`, `unitAt`). Nothing from A1 if `NFA.LookSummary` is a hypothesis (P20.17d proves it of a compiled NFA).
 - **Definitions** (compiled in the module in session 309):
@@ -24162,6 +24162,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17/` (session 309): `Stmts.lean` and `Stmts.out` (the statements typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them from this file), `Adv17.lean` and `Adv17.out` (the adversarial inputs above, run with `lake env lean`), `Defs.lean` (the definitions before they went into the module), `tracer.lean.txt` and `tracer2.lean.txt` (the checks as they were added to `Tests/RegexSpec.lean`), `runfirst-part2.txt`, `Adv18.lean` (PR-37).
 - Done when: the theorems above compile with the printed statements (up to `:= by`) and axiom guards; the four commands pass.
 - Session 312: split (Phase 13 rule 7) into P20.17b1 (`look_step`, done) and P20.17b2 (`next_flags`), below; P20.17b is done when both are.
+- Session 313: P20.17b2 (`next_flags`) done; P20.17b is done.
 
 ### P20.17b1 `[x]` A6: `look_step` (split from P20.17b)
 
@@ -24169,7 +24170,7 @@ index 3f1d6d2..274a274 100644
 - Done when: `look_step` compiles with P20.17b's printed statement and an axiom guard; the four commands pass.
 - Session 312: done.
 
-### P20.17b2 `[ ]` A6: `next_flags` (split from P20.17b)
+### P20.17b2 `[x]` A6: `next_flags` (split from P20.17b)
 
 - Split from P20.17b in session 312 (Phase 13 rule 7). Depends on: P20.17b1 (`foldl_anStep_flags`) and P20.17a. The theorem `next_flags` of P20.17b's statement block, exactly as printed there (no hypothesis added: the flags read only the builder's first nine bytes, so the proof holds for any `sparses` and `stack`).
 - **How.** PROGRESS.md session 312's route: (A) `nextTail`, a copy of `next`'s tail (the three look-behind `if`s, the loop over `set1.iter` with its `break`, the `if !set2.isEmpty` flag `if`s, `addNfaStates`), taking `rev`, `lookm`, `set1`, `set2`, `stack`; (B) the invariant of its `forIn` (the builder: `9 ≤ size`, `Wf` by `addMatchPatternId_wf`, `lookHave` and `lookNeed` unchanged, the two flag bits of byte 0 clear); (C) `tail_ok`: the flags of `nextTail`'s result for any `set1`, `set2`, `stack` (`simp only [nextTail, Id.run_bind, Id.run_pure]`, `split` on the three look-behind `if`s, `addNfaStates_flags`: a non-empty `lookNeed` means a look state in `set2.iter`, so `set2.isEmpty = false`); (D) `next_flags`: `simp only [next, Id.run_bind, Id.run_pure]` (2.4 s: a pure `if` tree of about 50 leaves with closed conditions), then `split` down to the leaves and `tail_ok` on each. Do not `rfl`/`isDefEq` `next` against a restructured copy and do not run `mvcgen` on it (session 312: both blow up). If (D)'s matching fails, state one lemma per leaf shape instead.

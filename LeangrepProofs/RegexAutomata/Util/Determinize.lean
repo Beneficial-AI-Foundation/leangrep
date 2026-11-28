@@ -1771,4 +1771,467 @@ theorem look_step (nfa : NFA) (input : Input) (k : Nat) (B : State) (hsum : nfa.
 #guard_msgs in
 #print axioms look_step
 
+/-! ## `next_flags` (PLAN.md P20.17b2): the flags of the builder `next` finishes
+
+`next` sets the look-behind flags from the unit alone: the builder is `emptyBuilder.intoMatches` plus `setLookHave`
+(`startLF`, `startCRLF`, the word-start halves), then, when `set2` is not empty, `setIsFromWord` and `setIsHalfCrlf`,
+then `addNfaStates`. The proof reads only the header, so it holds for any `sparses` and `stack`.
+
+* `nextTail` is `next`'s tail copied (from the look-behind `if`s on): `next`'s do-block has nested join points, so
+  `rfl` against a restructured copy does not terminate; `next_flags` unfolds `next` and `nextTail` with `simp`, walks the
+  `if`s of `next`'s head (`ite_inv`) and closes each copy of the tail with `nextTail_flags`.
+* `MInv` is the loop's invariant (`forIn_inv`): the header, the flag bits 4 and 8 clear, `lookHave` fixed, `lookNeed` empty.
+* `addNfaStates_core` reads the flags back from `addNfaStates` (`foldl_anStep_flags`, P20.17b1).
+-/
+
+/-- A property kept by every turn of a `forIn` over an array in `Id` holds of its result (`break` included). -/
+theorem forIn_inv {α β : Type} (Pr : β → Prop) (arr : Array α) (b : β) (F : α → β → Id (ForInStep β))
+    (h0 : Pr b) (hF : ∀ a s, Pr s → Pr (F a s).run.value) : Pr (forIn (m := Id) arr b F) := by
+  have : ∀ (l : List α) (b : β), Pr b → Pr (forIn (m := Id) l b F) := by
+    intro l
+    induction l with
+    | nil => intro b h; exact h
+    | cons a l ih =>
+      intro b h
+      have := hF a b h
+      rw [List.forIn_cons]
+      change Pr (match F a b with | .done x => x | .yield x => forIn (m := Id) l x F)
+      revert this
+      generalize F a b = r
+      cases r with
+      | done x => exact id
+      | yield x => exact fun h => ih x h
+  rw [← Array.forIn_toList]
+  exact this _ _ h0
+
+/-- Two headers: `r'` keeps bytes 1 to 8 of `r`, the flag bits 4 and 8 (`&&& 12`) of byte 0, and is not shorter. -/
+def Hdr (r r' : ByteArray) : Prop :=
+  9 ≤ r.size ∧ r.size ≤ r'.size ∧ (∀ i, 1 ≤ i → i < 9 → r'[i]! = r[i]!) ∧ r'[0]! &&& (12 : UInt8) = r[0]! &&& 12
+
+theorem Hdr.refl (r : ByteArray) (h : 9 ≤ r.size) : Hdr r r := ⟨h, Nat.le_refl _, fun _ _ _ => rfl, rfl⟩
+
+theorem Hdr.trans {r1 r2 r3 : ByteArray} (a : Hdr r1 r2) (b : Hdr r2 r3) : Hdr r1 r3 :=
+  ⟨a.1, Nat.le_trans a.2.1 b.2.1, fun i h1 h2 => (b.2.2.1 i h1 h2).trans (a.2.2.1 i h1 h2),
+    b.2.2.2.trans a.2.2.2⟩
+
+theorem Hdr.sz {r r' : ByteArray} (h : Hdr r r') : 9 ≤ r'.size := Nat.le_trans h.1 h.2.1
+
+theorem Hdr.lookHave {r r' : ByteArray} (h : Hdr r r') : ReprSlice.lookHave r' = ReprSlice.lookHave r :=
+  readRepr_congr _ _ 1 fun i h1 h2 => h.2.2.1 i h1 (by omega)
+
+theorem Hdr.lookNeed {r r' : ByteArray} (h : Hdr r r') : ReprSlice.lookNeed r' = ReprSlice.lookNeed r :=
+  readRepr_congr _ _ 5 fun i h1 h2 => h.2.2.1 i (by omega) (by omega)
+
+theorem Hdr_writeU32 (r : ByteArray) (n : UInt32) (h : 9 ≤ r.size) : Hdr r (writeU32 r n) :=
+  ⟨h, by rw [size_writeU32]; omega, fun i _ h2 => getElem!_writeU32 r n i (by omega),
+    by rw [getElem!_writeU32 r n 0 (by omega)]⟩
+
+theorem Hdr_setBit (r : ByteArray) (a : UInt8) (h : 9 ≤ r.size) (ha : a = 1 ∨ a = 2) :
+    Hdr r (r.set! 0 (r[0]! ||| a)) := by
+  refine ⟨h, by simp [ByteArray.size_set!], fun i h1 h2 => ?_, ?_⟩
+  · rw [ByteArray.getElem!_set!]; simp [show 0 ≠ i by omega]; omega
+  · rw [getElem!_set!_zero r _ (by omega)]
+    have e1 : ∀ x : BitVec 8, (x ||| 1#8) &&& 12#8 = x &&& 12#8 := by decide +kernel
+    have e2 : ∀ x : BitVec 8, (x ||| 2#8) &&& 12#8 = x &&& 12#8 := by decide +kernel
+    have : ∀ x : UInt8, (x ||| 1) &&& 12 = x &&& 12 := fun x => by
+      apply UInt8.eq_of_toBitVec_eq; simpa using e1 x.toBitVec
+    have h2 : ∀ x : UInt8, (x ||| 2) &&& 12 = x &&& 12 := fun x => by
+      apply UInt8.eq_of_toBitVec_eq; simpa using e2 x.toBitVec
+    rcases ha with rfl | rfl
+    · exact this _
+    · exact h2 _
+
+theorem Hdr_addMatchPatternId (r : ByteArray) (pid : PatternID) (h : 9 ≤ r.size) :
+    Hdr r (ReprVec.addMatchPatternId r pid) := by
+  unfold ReprVec.addMatchPatternId
+  simp only [Id.run, pure]
+  by_cases hp : ReprSlice.hasPatternIds r = true
+  · simp only [hp, Bool.not_true, Bool.false_eq_true, ite_false]
+    exact Hdr_writeU32 _ _ h
+  · simp only [hp, Bool.not_false, ite_true]
+    have s2 : ∀ r : ByteArray, 9 ≤ r.size → Hdr r (ReprVec.setHasPatternIds r) :=
+      fun r h => Hdr_setBit r 2 h (Or.inr rfl)
+    have s1 : ∀ r : ByteArray, 9 ≤ r.size → Hdr r (ReprVec.setIsMatch r) :=
+      fun r h => Hdr_setBit r 1 h (Or.inl rfl)
+    have a1 := Hdr_writeU32 r 0 h
+    have a2 := a1.trans (s2 _ a1.sz)
+    split
+    · exact s1 r h
+    · split
+      · have a3 := a2.trans (Hdr_writeU32 _ 0 a2.sz)
+        exact a1.trans (s2 _ a1.sz) |>.trans (Hdr_writeU32 _ 0 a2.sz) |>.trans (Hdr_writeU32 _ _ a3.sz)
+      · have b3 := a2.trans (s1 _ a2.sz)
+        exact b3.trans (Hdr_writeU32 _ _ b3.sz)
+
+/-- With the flag bits 4 and 8 clear, setting either or both reads back as the bit set and the other clear. -/
+theorem bits_clear (x : UInt8) (h : x &&& 12 = 0) :
+    (x &&& 4 != 0) = false ∧ (x &&& 8 != 0) = false ∧
+    (((x ||| 4) &&& 4 != 0) = true ∧ ((x ||| 4) &&& 8 != 0) = false) ∧
+    (((x ||| 8) &&& 4 != 0) = false ∧ ((x ||| 8) &&& 8 != 0) = true) ∧
+    ((((x ||| 4) ||| 8) &&& 4 != 0) = true ∧ (((x ||| 4) ||| 8) &&& 8 != 0) = true) := by
+  have key : ∀ y : BitVec 8, y &&& 12#8 = 0#8 →
+      (y &&& 4#8 != 0#8) = false ∧ (y &&& 8#8 != 0#8) = false ∧
+      (((y ||| 4#8) &&& 4#8 != 0#8) = true ∧ ((y ||| 4#8) &&& 8#8 != 0#8) = false) ∧
+      (((y ||| 8#8) &&& 4#8 != 0#8) = false ∧ ((y ||| 8#8) &&& 8#8 != 0#8) = true) ∧
+      ((((y ||| 4#8) ||| 8#8) &&& 4#8 != 0#8) = true ∧ (((y ||| 4#8) ||| 8#8) &&& 8#8 != 0#8) = true) := by
+    decide +kernel
+  have e : ∀ u : UInt8, (u != 0) = (u.toBitVec != 0#8) := by intro u; cases u; rfl
+  have h' : x.toBitVec &&& 12#8 = 0#8 := by
+    have := congrArg UInt8.toBitVec h
+    simpa using this
+  have := key x.toBitVec h'
+  simpa [e] using this
+
+/-- What the loop keeps of the builder: its header, the flag bits 4 and 8 clear, `lookHave` as given, `lookNeed` empty. -/
+def MInv (b : StateBuilderMatches) (lh : LookSet) : Prop :=
+  b.Wf ∧ b.bytes[0]! &&& 12 = 0 ∧ ReprSlice.lookHave b.bytes = lh ∧ (ReprSlice.lookNeed b.bytes).isEmpty = true
+
+/-- `next`'s builder at the start: `emptyBuilder.intoMatches`. -/
+theorem MInv_init : MInv StateBuilderEmpty.new.intoMatches LookSet.empty := by
+  refine ⟨StateBuilderEmpty.new_intoMatches_wf, ?_, ?_, ?_⟩ <;> decide +kernel
+
+/-- `setLookHave` rewrites `lookHave` and nothing the invariant reads. -/
+theorem MInv_setLookHave (b : StateBuilderMatches) (f : LookSet → LookSet) (lh : LookSet) (h : MInv b lh) :
+    MInv (b.setLookHave f) (f lh) := by
+  obtain ⟨hw, h0, h1, h2⟩ := h
+  have h9 := hw.1
+  refine ⟨StateBuilderMatches.setLookHave_wf b f hw, ?_, ?_, ?_⟩
+  · have := getElem!_writeRepr_out (f (ReprSlice.lookHave b.bytes)) b.bytes 1 (by omega) 0 (Or.inl (by omega))
+    simp only [StateBuilderMatches.setLookHave, ReprVec.setLookHave]
+    rw [this]; exact h0
+  · simp only [StateBuilderMatches.setLookHave, ReprVec.setLookHave, ReprSlice.lookHave]
+    rw [readRepr_writeRepr _ _ 1 (by omega)]
+    rw [← h1]; rfl
+  · simp only [StateBuilderMatches.setLookHave, ReprVec.setLookHave, ReprSlice.lookNeed]
+    rw [readRepr_congr _ b.bytes 5 fun i h1 h2 => getElem!_writeRepr_out _ _ 1 (by omega) i (by omega)]
+    exact h2
+
+/-- `addMatchPatternId` keeps the invariant (flag bits 1 and 2 of byte 0 only, and bytes after 8). -/
+theorem MInv_addMatchPatternId (b : StateBuilderMatches) (lh : LookSet) (pid : PatternID) (h : MInv b lh) :
+    MInv (b.addMatchPatternId pid) lh := by
+  obtain ⟨hw, h0, h1, h2⟩ := h
+  have hh := Hdr_addMatchPatternId b.bytes pid hw.1
+  refine ⟨StateBuilderMatches.addMatchPatternId_wf b pid hw, ?_, ?_, ?_⟩
+  · show (ReprVec.addMatchPatternId b.bytes pid)[0]! &&& 12 = 0
+    rw [hh.2.2.2]; exact h0
+  · show ReprSlice.lookHave (ReprVec.addMatchPatternId b.bytes pid) = lh
+    rw [hh.lookHave]; exact h1
+  · show (ReprSlice.lookNeed (ReprVec.addMatchPatternId b.bytes pid)).isEmpty = true
+    rw [hh.lookNeed]; exact h2
+
+/-- `intoNfa` keeps the header: size, byte 0, `lookHave`, `lookNeed` (it rewrites bytes 9 to 12 only). -/
+theorem intoNfa_hdr (b : StateBuilderMatches) (h : b.Wf) :
+    9 ≤ b.intoNfa.repr.size ∧ b.intoNfa.repr[0]! = b.bytes[0]! ∧
+    ReprSlice.lookHave b.intoNfa.repr = ReprSlice.lookHave b.bytes ∧
+    ReprSlice.lookNeed b.intoNfa.repr = ReprSlice.lookNeed b.bytes := by
+  obtain ⟨h9, hf, ht⟩ := h
+  by_cases hp : ReprSlice.hasPatternIds b.bytes = true
+  · obtain ⟨h17, hm⟩ := ht hp
+    have e : b.intoNfa.repr = (LookSet.mk (((b.bytes.size - 13) / 4).toUInt32)).writeRepr b.bytes 9 :=
+      closeMatchPatternIds_eq _ hp
+    have hsz : b.intoNfa.repr.size = b.bytes.size := by rw [e, size_writeRepr]
+    refine ⟨by omega, ?_, ?_, ?_⟩
+    · rw [e]; exact getElem!_writeRepr_out _ _ 9 (by omega) 0 (Or.inl (by omega))
+    · rw [e]; exact readRepr_congr _ _ 1 fun i h1 h2 => getElem!_writeRepr_out _ _ 9 (by omega) i (Or.inl (by omega))
+    · rw [e]; exact readRepr_congr _ _ 5 fun i h1 h2 => getElem!_writeRepr_out _ _ 9 (by omega) i (Or.inl (by omega))
+  · have hp' : ReprSlice.hasPatternIds b.bytes = false := by simpa using hp
+    have e : b.intoNfa.repr = b.bytes := by
+      simp [StateBuilderMatches.intoNfa, ReprVec.closeMatchPatternIds, Id.run, hp']
+      rfl
+    rw [e]
+    exact ⟨h9, rfl, rfl, rfl⟩
+
+theorem size_setBit0 (r : ByteArray) (v : UInt8) : (r.set! 0 v).size = r.size := by simp [ByteArray.size_set!]
+
+/-- `core`: the flags of what `addNfaStates` makes of a closed builder `B`, when its `lookNeed` is not empty. -/
+theorem addNfaStates_core (nfa : NFA) (set2 : SparseSet) (B : StateBuilderMatches) (hw : B.Wf)
+    (hn : (ReprSlice.lookNeed B.bytes).isEmpty = true)
+    (hr : (ReprSlice.lookNeed (addNfaStates nfa set2 B.intoNfa).repr).isEmpty = false) :
+    set2.isEmpty = false ∧
+    ReprSlice.isFromWord (addNfaStates nfa set2 B.intoNfa).repr = ReprSlice.isFromWord B.bytes ∧
+    ReprSlice.isHalfCrlf (addNfaStates nfa set2 B.intoNfa).repr = ReprSlice.isHalfCrlf B.bytes ∧
+    ReprSlice.lookHave (addNfaStates nfa set2 B.intoNfa).repr = ReprSlice.lookHave B.bytes := by
+  obtain ⟨i9, i0, ih, iN⟩ := intoNfa_hdr B hw
+  obtain ⟨f9, f0, fh, fN⟩ := foldl_anStep_flags nfa set2.iter.toList B.intoNfa i9
+  rw [addNfaStates_eq] at hr ⊢
+  simp only []
+  by_cases hc : (set2.iter.toList.foldl (anStep nfa) B.intoNfa).lookNeed.isEmpty = true
+  · exfalso
+    simp only [hc, ite_true] at hr
+    rw [lookNeed_setLookHave _ _ f9] at hr
+    simp only [StateBuilderNFA.lookNeed] at hc
+    rw [hc] at hr; exact Bool.noConfusion hr
+  · have hc' : (set2.iter.toList.foldl (anStep nfa) B.intoNfa).lookNeed.isEmpty = false := by simpa using hc
+    simp only [hc, Bool.false_eq_true, ite_false]
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · cases hne' : set2.isEmpty
+      · rfl
+      exfalso
+      have hl : set2.iter.toList = [] := by
+        simp only [Util.SparseSet.iter, Util.SparseSet.isEmpty, beq_iff_eq] at hne' ⊢
+        rw [hne']; simp
+      rw [hl] at hc'
+      simp only [List.foldl_nil, StateBuilderNFA.lookNeed] at hc'
+      rw [iN, hn] at hc'; exact Bool.noConfusion hc'
+    · simp only [ReprSlice.isFromWord, f0, i0]
+    · simp only [ReprSlice.isHalfCrlf, f0, i0]
+    · rw [fh, ih]
+
+/-- A finished builder: header ok, `lookNeed` empty, `lookHave` and the two flags as given. -/
+def MFl (b : StateBuilderMatches) (lh : LookSet) (fw hc : Bool) : Prop :=
+  b.Wf ∧ (ReprSlice.lookNeed b.bytes).isEmpty = true ∧ ReprSlice.lookHave b.bytes = lh ∧
+    ReprSlice.isFromWord b.bytes = fw ∧ ReprSlice.isHalfCrlf b.bytes = hc
+
+theorem MInv.mfl {b : StateBuilderMatches} {lh : LookSet} (h : MInv b lh) : MFl b lh false false := by
+  obtain ⟨hw, h0, h1, h2⟩ := h
+  have := bits_clear _ h0
+  exact ⟨hw, h2, h1, this.1, this.2.1⟩
+
+theorem readRepr_set0 (r : ByteArray) (v : UInt8) (off : Nat) (hs : 0 < r.size) (h1 : 1 ≤ off) :
+    LookSet.readRepr (r.set! 0 v) off = LookSet.readRepr r off :=
+  readRepr_congr _ _ off fun i h2 h3 => by
+    rw [ByteArray.getElem!_set!]; simp [show 0 ≠ i by omega]; omega
+
+theorem MInv.setFW {b : StateBuilderMatches} {lh : LookSet} (h : MInv b lh) :
+    MFl b.setIsFromWord lh true false := by
+  obtain ⟨hw, h0, h1, h2⟩ := h
+  have h9 := hw.1
+  have := bits_clear _ h0
+  refine ⟨StateBuilderMatches.setIsFromWord_wf b hw, ?_, ?_, ?_, ?_⟩
+  · simp only [StateBuilderMatches.setIsFromWord, ReprVec.setIsFromWord, ReprSlice.lookNeed]
+    rw [readRepr_set0 _ _ _ (by omega) (by omega)]; exact h2
+  · simp only [StateBuilderMatches.setIsFromWord, ReprVec.setIsFromWord, ReprSlice.lookHave]
+    rw [readRepr_set0 _ _ _ (by omega) (by omega)]; exact h1
+  · simp only [StateBuilderMatches.setIsFromWord, ReprVec.setIsFromWord, ReprSlice.isFromWord,
+      getElem!_set!_zero b.bytes _ (by omega)]
+    exact this.2.2.1.1
+  · simp only [StateBuilderMatches.setIsFromWord, ReprVec.setIsFromWord, ReprSlice.isHalfCrlf,
+      getElem!_set!_zero b.bytes _ (by omega)]
+    exact this.2.2.1.2
+
+theorem MInv.setHC {b : StateBuilderMatches} {lh : LookSet} (h : MInv b lh) :
+    MFl b.setIsHalfCrlf lh false true := by
+  obtain ⟨hw, h0, h1, h2⟩ := h
+  have h9 := hw.1
+  have := bits_clear _ h0
+  refine ⟨StateBuilderMatches.setIsHalfCrlf_wf b hw, ?_, ?_, ?_, ?_⟩
+  · simp only [StateBuilderMatches.setIsHalfCrlf, ReprVec.setIsHalfCrlf, ReprSlice.lookNeed]
+    rw [readRepr_set0 _ _ _ (by omega) (by omega)]; exact h2
+  · simp only [StateBuilderMatches.setIsHalfCrlf, ReprVec.setIsHalfCrlf, ReprSlice.lookHave]
+    rw [readRepr_set0 _ _ _ (by omega) (by omega)]; exact h1
+  · simp only [StateBuilderMatches.setIsHalfCrlf, ReprVec.setIsHalfCrlf, ReprSlice.isFromWord,
+      getElem!_set!_zero b.bytes _ (by omega)]
+    exact this.2.2.2.1.1
+  · simp only [StateBuilderMatches.setIsHalfCrlf, ReprVec.setIsHalfCrlf, ReprSlice.isHalfCrlf,
+      getElem!_set!_zero b.bytes _ (by omega)]
+    exact this.2.2.2.1.2
+
+theorem MInv.setBoth {b : StateBuilderMatches} {lh : LookSet} (h : MInv b lh) :
+    MFl b.setIsFromWord.setIsHalfCrlf lh true true := by
+  obtain ⟨hw, h0, h1, h2⟩ := h
+  have h9 := hw.1
+  have := bits_clear _ h0
+  have hw1 := StateBuilderMatches.setIsFromWord_wf b hw
+  have hs1 : (ReprVec.setIsFromWord b.bytes).size = b.bytes.size := size_setBit0 _ _
+  refine ⟨StateBuilderMatches.setIsHalfCrlf_wf _ hw1, ?_, ?_, ?_, ?_⟩
+  · simp only [StateBuilderMatches.setIsFromWord, StateBuilderMatches.setIsHalfCrlf, ReprVec.setIsFromWord,
+      ReprVec.setIsHalfCrlf, ReprSlice.lookNeed]
+    rw [readRepr_set0 _ _ _ (by simp [ByteArray.size_set!]; omega) (by omega), readRepr_set0 _ _ _ (by omega) (by omega)]; exact h2
+  · simp only [StateBuilderMatches.setIsFromWord, StateBuilderMatches.setIsHalfCrlf, ReprVec.setIsFromWord,
+      ReprVec.setIsHalfCrlf, ReprSlice.lookHave]
+    rw [readRepr_set0 _ _ _ (by simp [ByteArray.size_set!]; omega) (by omega), readRepr_set0 _ _ _ (by omega) (by omega)]; exact h1
+  · simp only [StateBuilderMatches.setIsFromWord, StateBuilderMatches.setIsHalfCrlf, ReprVec.setIsFromWord,
+      ReprVec.setIsHalfCrlf, ReprSlice.isFromWord]
+    rw [getElem!_set!_zero _ _ (by simp [ByteArray.size_set!]; omega), getElem!_set!_zero _ _ (by omega)]
+    exact this.2.2.2.2.1
+  · simp only [StateBuilderMatches.setIsFromWord, StateBuilderMatches.setIsHalfCrlf, ReprVec.setIsFromWord,
+      ReprVec.setIsHalfCrlf, ReprSlice.isHalfCrlf]
+    rw [getElem!_set!_zero _ _ (by simp [ByteArray.size_set!]; omega), getElem!_set!_zero _ _ (by omega)]
+    exact this.2.2.2.2.2
+
+theorem MFl.finish {b : StateBuilderMatches} {lh : LookSet} {fw hc : Bool} (h : MFl b lh fw hc) (nfa : NFA)
+    (set2 : SparseSet)
+    (hr : (ReprSlice.lookNeed (addNfaStates nfa set2 b.intoNfa).repr).isEmpty = false) :
+    set2.isEmpty = false ∧ ReprSlice.isFromWord (addNfaStates nfa set2 b.intoNfa).repr = fw ∧
+      ReprSlice.isHalfCrlf (addNfaStates nfa set2 b.intoNfa).repr = hc ∧
+      ReprSlice.lookHave (addNfaStates nfa set2 b.intoNfa).repr = lh := by
+  obtain ⟨hw, hn, h1, h2, h3⟩ := h
+  obtain ⟨a, b', c, d⟩ := addNfaStates_core nfa set2 b hw hn hr
+  exact ⟨a, b'.trans h2, c.trans h3, d.trans h1⟩
+
+/-- `next`'s tail, copied: from the look-behind facts of the unit to `addNfaStates` (P20.17b2). -/
+def nextTail (nfa : NFA) (matchKind : MatchKind) (unit : Alphabet.Unit) (emptyBuilder : StateBuilderEmpty)
+    (set1 set2 : SparseSet) (stack : Stack) : StateBuilderNFA × SparseSets × Stack := Id.run do
+  let mut set2 := set2
+  let mut stack := stack
+  let rev := nfa.isReverse
+  let lookm := nfa.lookMatcher
+  let lookSetAny := nfa.lookSetAny
+  let mut builder := emptyBuilder.intoMatches
+  if lookSetAny.containsAnchorLine && unit.isByte lookm.getLineTerminator then
+    builder := builder.setLookHave (·.insert .startLF)
+  if lookSetAny.containsAnchorCrlf
+      && ((rev && unit.isByte '\r'.toUInt8) || (!rev && unit.isByte '\n'.toUInt8)) then
+    builder := builder.setLookHave (·.insert .startCRLF)
+  if lookSetAny.containsWord && !unit.isWordByte then
+    builder := builder.setLookHave (·.insert .wordStartHalfAscii |>.insert .wordStartHalfUnicode)
+  for nfaId in set1.iter do
+    match nfa.state nfaId with
+    | .union .. | .binaryUnion .. | .fail | .look .. | .capture .. => pure ()
+    | .match pid =>
+      -- The new state matches because the old one holds an NFA match state: the delay.
+      builder := builder.addMatchPatternId pid
+      if !matchKind.continuePastFirstMatch then break
+    | .byteRange trans =>
+      if trans.matchesUnit unit then
+        let (st, s2) := epsilonClosure nfa trans.next builder.lookHave stack set2
+        stack := st
+        set2 := s2
+    | .sparse sparse =>
+      if let some nxt := sparse.matchesUnit unit then
+        let (st, s2) := epsilonClosure nfa nxt builder.lookHave stack set2
+        stack := st
+        set2 := s2
+  -- Look-behind facts only for a state with NFA states, so that a dead state stays dead.
+  if !set2.isEmpty then
+    if lookSetAny.containsWord && unit.isWordByte then
+      builder := builder.setIsFromWord
+    if lookSetAny.containsAnchorCrlf
+        && ((rev && unit.isByte '\n'.toUInt8) || (!rev && unit.isByte '\r'.toUInt8)) then
+      builder := builder.setIsHalfCrlf
+  let builderNfa := addNfaStates nfa set2 builder.intoNfa
+  return (builderNfa, ⟨set1, set2⟩, stack)
+
+def FlagsQ (nfa : NFA) (b : UInt8) (r : StateBuilderNFA × SparseSets × Stack) : Prop :=
+  r.1.toState.lookNeed.isEmpty = false →
+    r.1.toState.isFromWord = (nfa.lookSetAny.containsWord && RegexSyntax.isWordByte b) ∧
+    r.1.toState.isHalfCrlf = (nfa.lookSetAny.containsAnchorCrlf && b == '\r'.toUInt8) ∧
+    r.1.toState.lookHave = behindLook nfa b
+
+/-- A property of `f a`, for every `a` with `Pa a`, is a property of `x >>= f` in `Id` when `x` has `Pa`. -/
+theorem id_bind_inv {α β : Type} (x : Id α) (f : α → Id β) (Pa : α → Prop) (Q : β → Prop) (hx : Pa x)
+    (hf : ∀ a, Pa a → Q (f a)) : Q (bind x f) := hf x hx
+
+theorem MInv_cast {b : StateBuilderMatches} {lh lh' : LookSet} (e : lh = lh') (h : MInv b lh) : MInv b lh' := e ▸ h
+
+theorem fin_leaf (nfa : NFA) (b : UInt8) (set2 : SparseSet) (B : StateBuilderMatches) (lh : LookSet) (fw hc : Bool)
+    (hB : MFl B lh fw hc) (hlh : lh = behindLook nfa b)
+    (hfw : fw = (nfa.lookSetAny.containsWord && RegexSyntax.isWordByte b))
+    (hhc : hc = (nfa.lookSetAny.containsAnchorCrlf && b == '\r'.toUInt8))
+    (X : SparseSets) (st : Stack) : FlagsQ nfa b (addNfaStates nfa set2 B.intoNfa, X, st) := by
+  intro hr
+  obtain ⟨_, a, c, d⟩ := hB.finish nfa set2 hr
+  exact ⟨a.trans hfw, c.trans hhc, d.trans hlh⟩
+
+theorem fin_empty (nfa : NFA) (b : UInt8) (set2 : SparseSet) (B : StateBuilderMatches) (lh : LookSet)
+    (hB : MInv B lh) (hne : ¬ (!set2.isEmpty) = true) (X : SparseSets) (st : Stack) :
+    FlagsQ nfa b (addNfaStates nfa set2 B.intoNfa, X, st) := by
+  intro hr
+  obtain ⟨a, _⟩ := hB.mfl.finish nfa set2 hr
+  exfalso; apply hne; simp [a]
+
+theorem cw_eq (nfa : NFA) (b : UInt8) (c : (nfa.lookSetAny.containsWord && (Alphabet.Unit.u8 b).isWordByte) = true) :
+    true = (nfa.lookSetAny.containsWord && RegexSyntax.isWordByte b) := by
+  simp only [Alphabet.Unit.isWordByte, Alphabet.Unit.asU8, Option.any_some] at c; exact c.symm
+
+theorem cw_eq' (nfa : NFA) (b : UInt8) (c : ¬ (nfa.lookSetAny.containsWord && (Alphabet.Unit.u8 b).isWordByte) = true) :
+    false = (nfa.lookSetAny.containsWord && RegexSyntax.isWordByte b) := by
+  simp only [Alphabet.Unit.isWordByte, Alphabet.Unit.asU8, Option.any_some, Bool.not_eq_true] at c; exact c.symm
+
+theorem hc_eq (nfa : NFA) (b : UInt8) (hrev : nfa.isReverse = false)
+    (c : (nfa.lookSetAny.containsAnchorCrlf && (nfa.isReverse && (Alphabet.Unit.u8 b).isByte '\n'.toUInt8 ||
+      !nfa.isReverse && (Alphabet.Unit.u8 b).isByte '\x0d'.toUInt8)) = true) :
+    true = (nfa.lookSetAny.containsAnchorCrlf && b == '\r'.toUInt8) := by
+  simp only [Alphabet.Unit.isByte, Alphabet.Unit.asU8, hrev, Option.some_beq_some, Bool.false_and, Bool.not_false,
+    Bool.true_and, Bool.false_or] at c
+  exact c.symm
+
+theorem hc_eq' (nfa : NFA) (b : UInt8) (hrev : nfa.isReverse = false)
+    (c : ¬ (nfa.lookSetAny.containsAnchorCrlf && (nfa.isReverse && (Alphabet.Unit.u8 b).isByte '\n'.toUInt8 ||
+      !nfa.isReverse && (Alphabet.Unit.u8 b).isByte '\x0d'.toUInt8)) = true) :
+    false = (nfa.lookSetAny.containsAnchorCrlf && b == '\r'.toUInt8) := by
+  simp only [Alphabet.Unit.isByte, Alphabet.Unit.asU8, hrev, Option.some_beq_some, Bool.false_and, Bool.not_false,
+    Bool.true_and, Bool.false_or, Bool.not_eq_true] at c
+  exact c.symm
+
+/-- The flags of `nextTail`'s result, for any `set1`, `set2` and `stack`: the builder's header is `emptyBuilder.intoMatches` plus
+the look-behind facts of the byte, then `addNfaStates`, which clears `lookHave` only when `lookNeed` stays empty. -/
+theorem nextTail_flags (nfa : NFA) (kind : MatchKind) (b : UInt8) (hrev : nfa.isReverse = false)
+    (set1 set2 : SparseSet) (stack : Stack) :
+    FlagsQ nfa b (nextTail nfa kind (.u8 b) StateBuilderEmpty.new set1 set2 stack) := by
+  simp only [nextTail]
+  split <;> split <;> split
+  all_goals
+    refine id_bind_inv (Q := FlagsQ nfa b) _ _
+      (fun s : SparseSet × Stack × StateBuilderMatches => MInv s.2.2 (behindLook nfa b))
+      (forIn_inv (fun s : SparseSet × Stack × StateBuilderMatches => MInv s.2.2 (behindLook nfa b)) _ _ _ ?_ ?_) ?_
+    · apply MInv_cast
+      case h =>
+        dsimp only
+        first
+          | with_reducible exact MInv_setLookHave _ _ _ (MInv_setLookHave _ _ _ (MInv_setLookHave _ _ _ MInv_init))
+          | with_reducible exact MInv_setLookHave _ _ _ (MInv_setLookHave _ _ _ MInv_init)
+          | with_reducible exact MInv_setLookHave _ _ _ MInv_init
+          | with_reducible exact MInv_init
+      case e =>
+        rename_i h1 h2 h3
+        simp only [behindLook, Alphabet.Unit.isByte, Alphabet.Unit.asU8, Alphabet.Unit.isWordByte, hrev, Option.some_beq_some, Option.any_some, Bool.false_and, Bool.not_false, Bool.true_and, Bool.false_or] at h1 h2 h3 ⊢
+        simp only [h1, h2, h3, Bool.false_eq_true, ↓reduceIte]
+    · intro a s hs
+      split <;> (try split) <;> first | exact hs | exact MInv_addMatchPatternId _ _ _ hs
+    · intro s hs
+      split
+      · split
+        · split
+          · exact fin_leaf nfa b _ _ _ _ _ hs.setBoth rfl (cw_eq nfa b ‹_›) (hc_eq nfa b hrev ‹_›) _ _
+          · exact fin_leaf nfa b _ _ _ _ _ hs.setFW rfl (cw_eq nfa b ‹_›) (hc_eq' nfa b hrev ‹_›) _ _
+        · split
+          · exact fin_leaf nfa b _ _ _ _ _ hs.setHC rfl (cw_eq' nfa b ‹_›) (hc_eq nfa b hrev ‹_›) _ _
+          · exact fin_leaf nfa b _ _ _ _ _ hs.mfl rfl (cw_eq' nfa b ‹_›) (hc_eq' nfa b hrev ‹_›) _ _
+      · exact fin_empty nfa b _ _ _ hs ‹_› _ _
+
+/-- A property of both branches of an `if` is a property of the `if` (no `Decidable` instance search). -/
+theorem ite_inv {α : Type} (Q : α → Prop) (c : Prop) {inst : Decidable c} (t e : α) (ht : c → Q t)
+    (he : ¬c → Q e) : Q (@ite α c inst t e) := by
+  cases inst with
+  | isFalse h => exact he h
+  | isTrue h => exact ht h
+
+/-- The copy's `match` auxiliaries are the originals' (a `match` elaborated again gets its own matcher, or reuses one of
+an earlier declaration of the module: `startBuilder.match_1`; these names follow the order of the module). -/
+theorem nextTail_match_state : @nextTail.match_4 = @next.match_6 := rfl
+
+theorem nextTail_match_option : @nextTail.match_1 = @next.match_3 := rfl
+
+theorem next_flags (nfa : NFA) (kind : MatchKind) (hay : ByteArray) (k : Nat) (S : State)
+    (sparses : SparseSets) (stack : Stack) (hrev : nfa.reverse = false)
+    (hk : k < hay.size) :
+    (next nfa kind sparses stack S (unitAt hay k) StateBuilderEmpty.new).1.toState.lookNeed.isEmpty = false →
+      (next nfa kind sparses stack S (unitAt hay k) StateBuilderEmpty.new).1.toState.isFromWord =
+          (nfa.lookSetAny.containsWord && RegexSyntax.isWordByte hay[k]!) ∧
+        (next nfa kind sparses stack S (unitAt hay k) StateBuilderEmpty.new).1.toState.isHalfCrlf =
+          (nfa.lookSetAny.containsAnchorCrlf && hay[k]! == '\r'.toUInt8) ∧
+        (next nfa kind sparses stack S (unitAt hay k) StateBuilderEmpty.new).1.toState.lookHave = behindLook nfa hay[k]! := by
+  have hu : unitAt hay k = .u8 hay[k]! := by simp [unitAt, hk, getElem!_pos]
+  rw [hu]
+  generalize hay[k]! = b
+  have hrev' : nfa.isReverse = false := hrev
+  suffices H : ∀ u, u = .u8 b → FlagsQ nfa b (next nfa kind sparses stack S u StateBuilderEmpty.new) from H _ rfl
+  intro u hu
+  have T : ∀ s1 s2 st, FlagsQ nfa b (nextTail nfa kind u StateBuilderEmpty.new s1 s2 st) := by
+    subst hu; exact nextTail_flags nfa kind b hrev'
+  simp only [nextTail, Id.run, pure, bind, nextTail_match_state, nextTail_match_option] at T
+  simp (config := {maxSteps := 5000000}) only [next, Id.run, pure, bind]
+  repeat' first
+    | with_reducible exact T _ _ _
+    | with_reducible refine ite_inv (FlagsQ nfa b) _ _ _ (fun _ => ?_) (fun _ => ?_)
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_flags' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms nextTail_flags
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_flags' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms next_flags
+
 end Leangrep.RegexAutomata.Util.Determinize
