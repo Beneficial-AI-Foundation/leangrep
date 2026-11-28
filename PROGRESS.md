@@ -19271,6 +19271,7 @@ Next: P20.13g.
 - **Port definitions changed:** none. No `PRIMARY_SPEC` line added (`/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`). `PORT_MAP.md`: a P20.13g clause on the `nfa/thompson/compiler.rs` row and one on the `nfa/thompson/builder.rs` row; status unchanged.
 - **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 471 jobs both; `lake test` 76 summary lines, 732,935 passed, 0 failed, 25,968 skipped, exit 0 both (`regex-spec: 62 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
 - **Binary.** `leangrep` sha256 `be8a176a1344329088b9df012aea2aeb21e3e19c937544b4727913edb264e6d1` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test` `9efa2e4ad645a44041d22533df7dcceb920e867135c379c7ef5b0bd5a63ac1e1` (unchanged).
+- **Citation fix** (second commit of this session): the doc comment of `Frag.loopBack` names lean-regex's `Path.eq_or_path_next` in the full form `After lean-regex's … (correctness/RegexCorrectness/NFA/Semantics/ProofData/Compile.lean)`; the four commands were run again after it (`EV/four-*`; the run before it is in `EV/first/`), same counts and binary.
 - **Evidence:** `.lake/p20/P20.13g/` (`four.sh`, `Part1.lean` to `Part4.lean` and `Pr1.txt` to `Pr3.txt` the scratch version of the added blocks, `assemble.py`, `printed.lean`, `final-block.lean`, `BC.lean`).
 
 Stubs: none added or removed. Performance notes: none.

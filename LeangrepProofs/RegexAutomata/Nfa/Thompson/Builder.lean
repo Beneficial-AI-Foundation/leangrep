@@ -1415,7 +1415,8 @@ array after it and after a union state `un` at `m`, still an empty union), `b` p
 `un` patched to `a`. The new fragment is `⟨a, un⟩` on `n ≤ u < m + 1` (its exit alternate comes with the
 later patch of `un`). After lean-regex's `Loop.introAux`
 (correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean), by `loop_star`'s second half; and
-`Path.eq_or_path_next` (…/ProofData/Compile.lean): the first arrival at the exit. -/
+After lean-regex's `Path.eq_or_path_next` (correctness/RegexCorrectness/NFA/Semantics/ProofData/Compile.lean):
+the first arrival at the exit. -/
 theorem Frag.loopBack {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {A F : Array Builder.State}
     {un a b : StateID} {n m : Nat} (expr : Hir)
     (hA : Frag lm hay hs A ⟨a, b⟩ n m (Matches lm hay hs expr)) (hun : un.asUsize = m)
