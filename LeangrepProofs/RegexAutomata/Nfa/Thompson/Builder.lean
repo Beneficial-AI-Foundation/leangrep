@@ -541,4 +541,21 @@ theorem Compiled.append {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {R1 R2 :
 #print axioms Compiled.append
 
 end Builder
+
+/-- Sparse states hold their transitions in order: each ends before the next starts, and none is
+backwards. -/
+def Builder.SortedTrans (ts : Array Transition) : Prop :=
+  ts.toList.Pairwise (fun a b => a.end < b.start) ∧ ∀ t ∈ ts.toList, t.start ≤ t.end
+
+/-- Every sparse state of the array holds sorted transitions (`NFA.WF.sparse_sorted` of the built NFA
+comes from it). -/
+def Builder.SparseSorted (sts : Array Builder.State) : Prop :=
+  ∀ (u : Nat) (ts : Array Transition), sts[u]? = some (Builder.State.sparse ts) → Builder.SortedTrans ts
+
+/-- `Builder.Compiled`, and the sparse states stay sorted: the shape of every fragment lemma from
+here on. -/
+def Builder.CompiledS (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (R : Nat → Nat → Prop)
+    (s s' : Builder) (r : ThompsonRef) : Prop :=
+  Builder.Compiled lm hay hs R s s' r ∧ (Builder.SparseSorted s.states → Builder.SparseSorted s'.states)
+
 end Leangrep.RegexAutomata.Nfa.Thompson

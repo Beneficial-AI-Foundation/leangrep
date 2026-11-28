@@ -22777,7 +22777,7 @@ index 3f1d6d2..879b19b 100644
   `compile_spec` (P20.14).
 - Done when: the eight lemmas compile, each with an axiom guard; the four commands pass.
 
-### P20.13b `[ ]` A1: sparse states stay sorted; `cFail`, `cByteClass`, `cLiteral`
+### P20.13b `[x]` A1: sparse states stay sorted; `cFail`, `cByteClass`, `cLiteral`
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13a (`cEmpty`, `cRange`, `cLook`, `cConcat`), `LeangrepProofs/RegexSyntax/Hir/Interval.lean` (`CanonB`).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean` for `SortedTrans`, `SparseSorted` and `CompiledS`, and `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` for the theorems (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):

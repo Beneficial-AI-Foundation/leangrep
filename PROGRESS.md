@@ -19171,3 +19171,21 @@ Next: P20.13 item 3 (P20.13b onward: the UTF-8 class compiler, `LiteralTrie`, th
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13b (the first unblocked task by PLAN.md's rule; P20.14 waits for its text, and for the tasks above it).
+
+## Session 288: 2026-11-28: P20.13b: A1: sparse states stay sorted; `cFail`, `cByteClass`, `cLiteral`
+
+- **Started from** `cd46ef9938bd043f5492c98586f80818121a7d93` (session 287), branch `semaraugusto/phase20`.
+- **Done.**
+  - `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean`: `Builder.SortedTrans`, `Builder.SparseSorted`, `Builder.CompiledS` (as printed, at the end of the module).
+  - `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`: `Compiler.cEmpty_sparse`, `cRange_sparse`, `cLook_sparse`, `cConcat_sparse`, `cFail_compiled`, `cByteClass_hir`, `cLiteral_hir`, each with an axiom guard (`[propext, Classical.choice, Quot.sound]`). P20.13a's eight lemmas are untouched (`git diff` of the file has no removed line; the only moved line is `end Compiler`, which now follows the new `Compiler` helpers). `verify-printed.py PLAN.md P20.13b` on `Builder.lean` followed by `Compiler.lean`: 10 pieces ok, 0 bad (`EV/concat.lean`).
+  - Helper lemmas. `Compiler.lean`, namespace `Compiler`: `oneByte`, `matchesSeq_oneByte` (a sequence of one-byte literals matches the bytes one after another; `cLiteral` is `cConcat_compiled` with `xs` these). Namespace `Builder` (after `end Compiler`): `addFail_eq`, `addSparse_eq`, `SparseSorted.push`, `patchState_sparse`, `SparseSorted.patchAt`, `patch_states` (a successful `patch` gives `patchAt`, with no hypothesis that the state is not sparse: the port's `panic!` for a sparse state is generalised away, so `cConcat_sparse` needs nothing about the member's `end`), `sortedTrans_of_canonB`, `step_sparse_iff`.
+  - Proof routes. `cFail`: one `fail` state, the `Frag` by hand (no `Frag.single`: no exit; a path would need a first `Step`, and `Step.succ` of a `fail` state has no successor). `cByteClass`: two pushes (`empty` end at `lo`, `sparse` start at `lo+1`), `Frag` by hand, `sem` by `step_sparse_iff`, `PathTo.single` and `step_empty_iff`; `SortedTrans` from `CanonB` (`canonB_lt`). `cLiteral`: `cConcat_compiled` with `xs` the one-byte literals, then `matchesSeq_oneByte`, `matches_literal_iff`. `cConcat_sparse`: `forIn_range'_ok` with `P := SparseSorted ∘ states`, the index function `n - 1 - i` or `i` both below `n`.
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 62 passed, 0 failed, 0 skipped` (the checks `cFail_compiled`, `cByteClass_hir`, `cLiteral_hir` among them).
+- **Port definitions changed:** none. No `PRIMARY_SPEC` line added (`/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`). `PORT_MAP.md`: the P20.13a note on the `nfa/thompson/compiler.rs` row has a clause for `cFail`, `cByteClass`, `cLiteral` (status unchanged). `DECISIONS.md`: one word, "Numbering continues from Q-47." is now "Q-48." (Q-47 was used by PR-32; the coordinator found it); nothing else.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 471 jobs both; `lake test` 76 summary lines, 732,935 passed, 0 failed, 25,968 skipped, exit 0 both (`regex-spec: 62 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `be8a176a1344329088b9df012aea2aeb21e3e19c937544b4727913edb264e6d1` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test` `9efa2e4ad645a44041d22533df7dcceb920e867135c379c7ef5b0bd5a63ac1e1` after (no test file changed).
+- **Evidence:** `.lake/p20/P20.13b/` (`proofs/`, `assemble.py`, `four.sh`, `Scratch.lean`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13c (`cAltIter`, `cCap`).
