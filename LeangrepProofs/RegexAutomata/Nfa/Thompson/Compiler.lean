@@ -3957,4 +3957,292 @@ end P20_13j_add
 #guard_msgs in
 #print axioms Compiler.Utf8Compiler.add_spec
 
+/-! ### `Utf8Compiler.finish` (P20.13k)
+
+Helpers: the paths that first reach `t` from the compiled range are the reads of `Reads`
+(`pathTo_iff`: induction on the path, then on `Reads`); the fragment of the root's state with the target as
+its exit (`finish_frag`); `compile` does not read `uncompiled` (`compile_uncompiled`, for the compiler
+`popRoot` leaves). -/
+
+section P20_13k
+open Compiler Compiler.Utf8Compiler
+
+theorem Utf8Compiler.stateID_ext {a b : StateID} (h : a.asUsize = b.asUsize) : a = b := by
+  obtain ⟨⟨a⟩⟩ := a
+  obtain ⟨⟨b⟩⟩ := b
+  simp only [StateID.asUsize, SmallIndex.asUsize] at h
+  have := UInt32.toNat_inj.mp h
+  subst this; rfl
+
+theorem Utf8Compiler.bytesAt_cons (hay : ByteArray) (a : Nat) (b : UInt8) (w : List UInt8) :
+    BytesAt hay a (b :: w) ↔ BytesAt hay a [b] ∧ BytesAt hay (a + 1) w := by
+  have := bytesAt_append hay a [b] w
+  simpa using this
+
+/-- A move out of a sparse state reads one byte of one of its transitions. -/
+theorem Utf8Compiler.step_sparse_inv {lm : LookMatcher} {hay : ByteArray} {hs : Nat}
+    {X : Array Builder.State} {x1 : StateID} {a : Nat} {y : StateID × Nat} {ts : Array Transition}
+    (hsp : X[x1.asUsize]? = some (.sparse ts)) (h : Builder.Step lm hay hs X (x1, a) y) :
+    ∃ tr b, tr ∈ ts.toList ∧ BytesAt hay a [b] ∧ tr.start ≤ b ∧ b ≤ tr.end ∧ y = (tr.next, a + 1) := by
+  cases h with
+  | sparse _ ts' tr _ b hh htr hb hr =>
+    rw [hsp] at hh; injection hh with hh; injection hh with hh; subst hh
+    exact ⟨tr, b, htr, hb, hr.1, hr.2, rfl⟩
+  | empty _ _ _ hh => rw [hsp] at hh; cases hh
+  | byteRange _ _ _ _ hh _ _ => rw [hsp] at hh; cases hh
+  | look _ _ _ _ hh _ => rw [hsp] at hh; cases hh
+  | captureStart _ _ _ _ _ hh => rw [hsp] at hh; cases hh
+  | captureEnd _ _ _ _ _ hh => rw [hsp] at hh; cases hh
+  | union _ _ _ _ hh _ => rw [hsp] at hh; cases hh
+  | unionReverse _ _ _ _ hh _ => rw [hsp] at hh; cases hh
+
+/-- The paths that first reach `t` from a state of the compiled range are the reads of `Reads`. -/
+theorem Utf8Compiler.pathTo_iff {lm : LookMatcher} {hay : ByteArray} {hs : Nat}
+    {sts X : Array Builder.State} {u : Utf8Compiler} (hinv : Utf8Compiler.Inv sts u) {t : StateID}
+    (ht : ¬ Builder.InRange u.target.asUsize sts.size t)
+    (hX : ∀ i, u.target.asUsize ≤ i → i < sts.size → X[i]? = (Builder.patchAt sts u.target t)[i]?)
+    {x : StateID} (hx : Builder.InRange u.target.asUsize sts.size x) (a e : Nat) :
+    Builder.PathTo lm hay hs X t (x, a) e ↔
+      ∃ w, Utf8Compiler.Reads sts u.target x w ∧ BytesAt hay a w ∧ e = a + w.length := by
+  obtain ⟨n, hn⟩ := hinv.target_empty
+  have htl := hinv.target_lt
+  have hXt : X[u.target.asUsize]? = some (.empty t) := by
+    rw [hX _ (Nat.le_refl _) htl, Builder.patchAt_getElem?]; simp [hn, Builder.patchState]
+  have hXs : ∀ (i : Nat) (ts : Array Transition), u.target.asUsize < i → sts[i]? = some (.sparse ts) →
+      X[i]? = some (.sparse ts) := by
+    intro i ts hi hts
+    have hlt : i < sts.size := Nat.lt_of_not_le fun hc => by rw [Array.getElem?_eq_none hc] at hts; cases hts
+    rw [hX i (by omega) hlt, Builder.patchAt_getElem?]
+    simp [show ¬ u.target.asUsize = i by omega, hts]
+  have hne : ∀ y : StateID, Builder.InRange u.target.asUsize sts.size y → y ≠ t :=
+    fun y hy hyt => ht (hyt ▸ hy)
+  have hsp : ∀ y : StateID, Builder.InRange u.target.asUsize sts.size y → y ≠ u.target →
+      ∃ ts, sts[y.asUsize]? = some (.sparse ts) ∧ u.target.asUsize < y.asUsize := by
+    intro y hy hyt
+    have h1 : u.target.asUsize < y.asUsize := by
+      rcases Nat.lt_or_ge u.target.asUsize y.asUsize with h | h
+      · exact h
+      · exact absurd (Utf8Compiler.stateID_ext (by have := hy.1; omega)).symm hyt
+    obtain ⟨ts, hts⟩ := hinv.above_sparse _ h1 hy.2
+    exact ⟨ts, hts, h1⟩
+  have hrange : ∀ (ts : Array Transition) (y : StateID), u.target.asUsize < y.asUsize →
+      sts[y.asUsize]? = some (.sparse ts) → ∀ tr ∈ ts.toList,
+      Builder.InRange u.target.asUsize sts.size tr.next := by
+    intro ts y hy hts tr htr
+    have hylt : y.asUsize < sts.size := Nat.lt_of_not_le fun hc => by rw [Array.getElem?_eq_none hc] at hts; cases hts
+    rcases (hinv.sparse_ok _ ts hts hy).2 tr htr with h | ⟨h1, h2⟩
+    · rw [h]; exact ⟨Nat.le_refl _, htl⟩
+    · exact ⟨by omega, by omega⟩
+  constructor
+  · intro h
+    suffices H : ∀ xa : StateID × Nat, Builder.InRange u.target.asUsize sts.size xa.1 →
+        Builder.PathTo lm hay hs X t xa e →
+        ∃ w, Utf8Compiler.Reads sts u.target xa.1 w ∧ BytesAt hay xa.2 w ∧ e = xa.2 + w.length from
+      H (x, a) hx h
+    clear h
+    intro xa hxa hp
+    induction hp with
+    | last xa e' hxt hstep =>
+      obtain ⟨x1, a1⟩ := xa
+      by_cases hx1 : x1 = u.target
+      · subst hx1
+        have := (Builder.step_empty_iff (lm := lm) (hay := hay) (hs := hs) hXt).mp hstep
+        subst this
+        exact ⟨[], .target, by simp [BytesAt], by simp⟩
+      · exfalso
+        obtain ⟨ts, hts, hlt⟩ := hsp x1 hxa hx1
+        obtain ⟨tr, b, htr, _, _, _, hy⟩ := Utf8Compiler.step_sparse_inv (hXs _ ts hlt hts) hstep
+        simp only [Prod.mk.injEq] at hy
+        exact ht (hy.1 ▸ hrange ts x1 hlt hts tr htr)
+    | step xa y e' hxt hstep h2 ih =>
+      obtain ⟨x1, a1⟩ := xa
+      by_cases hx1 : x1 = u.target
+      · exfalso
+        subst hx1
+        obtain ⟨st, hst, hy⟩ := Builder.Step.succ hstep
+        rw [hXt] at hst
+        injection hst with hst; subst hst
+        simp [Builder.State.succs] at hy
+        cases h2 with
+        | last _ _ hy2 _ => exact hy2 hy
+        | step _ _ _ hy2 _ _ => exact hy2 hy
+      · obtain ⟨ts, hts, hlt⟩ := hsp x1 hxa hx1
+        obtain ⟨tr, b, htr, hb, hb1, hb2, hy⟩ := Utf8Compiler.step_sparse_inv (hXs _ ts hlt hts) hstep
+        subst hy
+        obtain ⟨w, hw1, hw2, hw3⟩ := ih (hrange ts x1 hlt hts tr htr)
+        refine ⟨b :: w, .step x1 ts tr b w hts htr ⟨hb1, hb2⟩ hw1, ?_, ?_⟩
+        · exact (Utf8Compiler.bytesAt_cons hay a1 b w).mpr ⟨hb, hw2⟩
+        · simp only [List.length_cons] at hw3 ⊢; omega
+  · rintro ⟨w, hw, hb, he⟩
+    suffices H : ∀ (y : StateID) (w : List UInt8), Utf8Compiler.Reads sts u.target y w →
+        Builder.InRange u.target.asUsize sts.size y → ∀ a, BytesAt hay a w →
+        Builder.PathTo lm hay hs X t (y, a) (a + w.length) from by
+      rw [he]; exact H x w hw hx a hb
+    intro y w hr
+    induction hr with
+    | target =>
+      intro hy a _
+      exact .last _ _ (hne _ hy) (by simpa using Builder.Step.empty u.target t a hXt)
+    | step id ts tr b rest hh htr hbr hr ih =>
+      intro hy a hba
+      have hid : id ≠ u.target := by
+        rintro rfl; rw [hn] at hh; cases hh
+      obtain ⟨ts', hts', hlt⟩ := hsp id hy hid
+      rw [hh] at hts'; injection hts' with hts'; injection hts' with hts'; subst hts'
+      obtain ⟨hb1, hb2⟩ := (Utf8Compiler.bytesAt_cons hay a b rest).mp hba
+      have := ih (hrange ts id hlt hh tr htr) (a + 1) hb2
+      have hlen : a + (b :: rest).length = a + 1 + rest.length := by simp; omega
+      rw [hlen]
+      exact .step _ _ _ (hne _ hy)
+        (Builder.Step.sparse id ts tr a b (hXs _ ts hlt hh) htr hb1 hbr) this
+theorem Utf8Compiler.compile_uncompiled {u u3 : Utf8Compiler} (un : Array Utf8Node) {node : Array Transition}
+    {s s' : Builder} {id : StateID}
+    (h : ({ u with uncompiled := un } : Utf8Compiler).compile node s = .ok ((id, u3), s')) :
+    ∃ u3', u.compile node s = .ok ((id, u3'), s') ∧ u3.target = u3'.target := by
+  unfold Compiler.Utf8Compiler.compile at h ⊢
+  dsimp only at h
+  cases hg : u.compiled.get node (u.compiled.hash node) with
+  | some cid =>
+    rw [hg] at h
+    simp only [] at h ⊢
+    rw [Compiler.pure_ok] at h
+    obtain ⟨hp, rfl⟩ := h
+    simp only [Prod.mk.injEq] at hp
+    obtain ⟨rfl, rfl⟩ := hp
+    exact ⟨u, by rw [Compiler.pure_ok]; exact ⟨rfl, rfl⟩, rfl⟩
+  | none =>
+    rw [hg] at h
+    simp only [] at h ⊢
+    rw [Compiler.bind_ok] at h
+    obtain ⟨cid, s1, h1, h2⟩ := h
+    rw [Compiler.pure_ok] at h2
+    obtain ⟨hp, rfl⟩ := h2
+    simp only [Prod.mk.injEq] at hp
+    obtain ⟨rfl, rfl⟩ := hp
+    refine ⟨{ compiled := u.compiled.set node (u.compiled.hash node) id, uncompiled := u.uncompiled, target := u.target }, ?_, rfl⟩
+    rw [Compiler.bind_ok]
+    refine ⟨id, s', h1, ?_⟩
+    rw [Compiler.pure_ok]; exact ⟨rfl, rfl⟩
+
+/-- The fragment of `finish`: the target is the exit, the root's state `start` the entrance. -/
+theorem Utf8Compiler.finish_frag {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {sts : Array Builder.State}
+    {u : Utf8Compiler} {start : StateID} (hinv : Utf8Compiler.Inv sts u)
+    (hst : u.target.asUsize < start.asUsize) (hlt : start.asUsize < sts.size) :
+    Builder.Frag lm hay hs sts ⟨start, u.target⟩ u.target.asUsize sts.size
+      (fun a b => ∃ w, Utf8Compiler.Reads sts u.target start w ∧ BytesAt hay a w ∧ b = a + w.length) := by
+  obtain ⟨n, hn⟩ := hinv.target_empty
+  have htl := hinv.target_lt
+  refine ⟨Nat.le_refl _, ⟨show u.target.asUsize ≤ start.asUsize by omega, hlt⟩, ⟨Nat.le_refl _, htl⟩, ?_, ?_, ?_⟩
+  · intro ts hc
+    simp only [hn] at hc
+    cases hc
+  · intro t u' h1 h2 st hst' n' hn'
+    rw [Builder.patchAt_getElem?] at hst'
+    by_cases hu : u.target.asUsize = u'
+    · subst hu
+      simp only [ite_true, hn, Option.map_some, Option.some.injEq] at hst'
+      subst hst'
+      simp [Builder.patchState, Builder.State.succs] at hn'
+      exact Or.inr hn'
+    · simp only [hu, ite_false] at hst'
+      obtain ⟨ts, hts⟩ := hinv.above_sparse u' (by omega) h2
+      rw [hts] at hst'
+      injection hst' with hst'; subst hst'
+      simp only [Builder.State.succs, List.mem_map] at hn'
+      obtain ⟨tr, htr, rfl⟩ := hn'
+      left
+      rcases (hinv.sparse_ok u' ts hts (by omega)).2 tr htr with h | ⟨h3, h4⟩
+      · rw [h]; exact ⟨Nat.le_refl _, htl⟩
+      · exact ⟨by omega, by omega⟩
+  · intro t sts' ht hag s e
+    exact Utf8Compiler.pathTo_iff hinv ht hag ⟨by omega, hlt⟩ s e
+
+
+/-- `Compiler.Utf8Compiler.finish`, as a fragment. The compiler `u` was made by `new` from `s0` (its target is
+the first state pushed) and has run to `s1` (`hgrow`, `hsize`); `finish` pushes the root's state and
+returns it with `u.target` as the end. The fragment's language is what `u` accepts. -/
+theorem Compiler.Utf8Compiler.finish_compiled (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (p : Array Utf8.Utf8Range)
+    {u : Compiler.Utf8Compiler} {s0 s1 s2 : Builder} {r : ThompsonRef}
+    (hinv : Compiler.Utf8Compiler.Inv s1.states u) (hopen : Compiler.Utf8Compiler.OpenOn u p)
+    (htarget : u.target.asUsize = s0.states.size)
+    (hgrow : ∀ i, i < s0.states.size → s1.states[i]? = s0.states[i]?) (hsize : s0.states.size < s1.states.size)
+    (hrev : s1.reverse = s0.reverse) (hlm : s1.lookMatcher = s0.lookMatcher)
+    (h : u.finish s1 = .ok (r, s2)) :
+    Builder.CompiledS lm hay hs
+      (fun a b => ∃ w, Compiler.Utf8Compiler.Lang s1.states u w ∧ BytesAt hay a w ∧ b = a + w.length) s0 s2 r := by
+  unfold Compiler.Utf8Compiler.finish at h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨u1, sA, hA, h⟩ := h
+  obtain ⟨d1, d2, d3, d4, d5, d6, d7, d8, d9, d10⟩ :=
+    Compiler.Utf8Compiler.compileFrom_spec p 0 hinv hopen hinv.nonempty hA
+  dsimp only [Compiler.Utf8Compiler.popRoot] at h
+  rw [Compiler.bind_ok] at h
+  obtain ⟨⟨id, u3⟩, sB, hB, hfin⟩ := h
+  rw [Compiler.pure_ok] at hfin
+  obtain ⟨hr, rfl⟩ := hfin
+  subst hr
+  obtain ⟨u3', hB', ht3⟩ := Utf8Compiler.compile_uncompiled u1.uncompiled.pop hB
+  -- the root node
+  have hsz : u1.uncompiled.size = 1 := d3
+  have hlt0 : 0 < u1.uncompiled.size := by omega
+  have hnd0 : u1.uncompiled[0]? = some (u1.uncompiled[0]'hlt0) := Array.getElem?_eq_getElem hlt0
+  have hback0 : u1.uncompiled.back! = u1.uncompiled[0]'hlt0 := by simp [Array.back!, hsz]
+  generalize u1.uncompiled[0]'hlt0 = nd at hnd0 hback0
+  have hnd := hnd0
+  have hback : u1.uncompiled.back!.trans = nd.trans := by rw [hback0]
+  rw [hback] at hB'
+  obtain ⟨hnodeS, hnodeN, hnodeL⟩ := d1.nodes_ok 0 nd hnd
+  obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ :=
+    Compiler.Utf8Compiler.compile_ok d1 hnodeS hnodeN hB'
+  have hT : u3'.target = u.target := by rw [e3, d2]
+  have hT3 : u3.target = u.target := by rw [ht3, hT]
+  have hT1 : u1.target = u.target := d2
+  have hne : id ≠ u1.target := fun h => by rw [h] at e4; exact Nat.lt_irrefl _ e4
+  have hRL : ∀ w, Utf8Compiler.Reads s2.states u1.target id w ↔ Compiler.Utf8Compiler.Lang sA.states u1 w := by
+    intro w
+    unfold Compiler.Utf8Compiler.Lang
+    constructor
+    · intro hr
+      obtain ⟨b, rest, t, rfl, ht, hb1, hb2, hr'⟩ := Utf8Compiler.Reads.inv_sparse e6 hne hr
+      have hrA := Utf8Compiler.Reads.unmono (sts := sA.states) (sts' := s2.states) e7 d1.target_empty
+        d1.target_lt (fun id' ts hts hlt => (d1.sparse_ok id' ts hts hlt).2) hr' (hnodeN t ht)
+      exact .closed 0 nd t b rest hnd ht ⟨hb1, hb2⟩ hrA
+    · intro hr
+      obtain ⟨nd', t, b, rest, rfl, hnd', ht, hb1, hb2, hr'⟩ := Utf8Compiler.NodeReads.top_inv (j := 0)
+        (by omega) (fun nd'' h'' => by
+          rw [h''] at d5; simpa using d5) hr
+      rw [hnd] at hnd'; injection hnd' with hnd'; subst hnd'
+      exact .step id nd.trans t b rest e6 ht ⟨hb1, hb2⟩ (Utf8Compiler.Reads.mono e7 hr')
+  have hRL' : ∀ w, Utf8Compiler.Reads s2.states u3'.target id w ↔ Compiler.Utf8Compiler.Lang s1.states u w := by
+    intro w
+    rw [hT, ← hT1, hRL w]
+    exact d6 w
+  have e4' : u3'.target.asUsize < id.asUsize := by rw [hT, ← hT1]; exact e4
+  have hf := Utf8Compiler.finish_frag (lm := lm) (hay := hay) (hs := hs) (u := u3') e1 e4' e5
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  · have := e8; omega
+  · intro i hi
+    rw [e7 i (by omega), d7 i (by omega), hgrow i hi]
+  · rw [e9, d9, hrev]
+  · rw [e10, d10, hlm]
+  · rw [ht3, ← htarget, ← hT]
+    exact hf.congr (fun a b => exists_congr fun w => and_congr_left' (hRL' w))
+  · intro hss u' ts hts
+    by_cases hlt : u' < s0.states.size
+    · rw [e7 u' (by omega), d7 u' (by omega), hgrow u' hlt] at hts
+      exact hss u' ts hts
+    · have hge : u3'.target.asUsize ≤ u' := by rw [hT, htarget]; omega
+      rcases Nat.eq_or_lt_of_le hge with heq | hgt
+      · obtain ⟨n, hn⟩ := e1.target_empty
+        rw [← heq, hn] at hts; cases hts
+      · exact (e1.sparse_ok u' ts hts hgt).1
+
+end P20_13k
+
+/-- info: 'Leangrep.RegexAutomata.Nfa.Thompson.Compiler.Utf8Compiler.finish_compiled' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound] -/
+#guard_msgs in
+#print axioms Compiler.Utf8Compiler.finish_compiled
+
 end Leangrep.RegexAutomata.Nfa.Thompson

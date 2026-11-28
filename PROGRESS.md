@@ -20010,3 +20010,34 @@ has PR-32's flaw: for the NFA of `""`, its right side holds at any `e` past the 
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13k.
+
+## Session 327: 2026-11-28: P20.13k: A1: `Utf8Compiler.finish`, as a fragment
+
+- **Started from** `dfc5f0c62c36a53a57355f6b7245f199f4f902d1` (session 326), branch `semaraugusto/phase20`.
+- **Done.** `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`: the theorem `Compiler.Utf8Compiler.finish_compiled`, as printed, with an axiom guard
+  (`[propext, Classical.choice, Quot.sound]`). Nothing earlier changed (`git diff` has only added lines in the module). `Inv` and `OpenOn` as A-47 left them were
+  enough (`hopen` is only passed to `compileFrom_spec`). `verify-printed.py PLAN.md P20.13k` on `Builder.lean` followed by `Compiler.lean`: 1 block, 1 piece ok, 0 bad.
+  No lean-regex file named by the task: no citation.
+- **Helper lemmas** (`Compiler.lean`, a `section P20_13k` around them and the theorem, with `open Compiler Compiler.Utf8Compiler`): `Utf8Compiler.stateID_ext` (equal
+  `asUsize` gives equal `StateID`; `StateID.asUsize_inj` is in the PikeVM proof module, which this module does not import), `bytesAt_cons`, `step_sparse_inv` (a move out
+  of a sparse state reads one byte of one of its transitions), `pathTo_iff` (for a state of the compiled range, the paths that first reach `t` are the `Reads` of the
+  compiled states: induction on `PathTo`, then on `Reads`; the target's own step to `t` is the last move), `compile_uncompiled` (`compile` does not read `uncompiled`: the
+  compiler `popRoot` leaves gives the same id and state array, and the same target, as the one `compile_ok` is about), `finish_frag` (the `Frag` of the root's state with
+  the target as the exit: `closed` from `above_sparse` and `sparse_ok`, `sem` from `pathTo_iff`).
+- **Proof route.** `compileFrom_spec` with `k = 0` (`Inv` after it, one node left with no open last transition, `Lang` unchanged); the root's `trans` is `nd.trans` of that
+  node, `compile_ok` on it (`nodes_ok` gives `SortedTrans` and the successors' range); the root's `Reads` from the new state are exactly `NodeReads.closed` of the root
+  (`NodeReads.top_inv`, `Reads.inv_sparse`, `Reads.mono` and `Reads.unmono` across the longer array), so `Frag.congr` turns `finish_frag`'s relation into `Lang`; `frame`,
+  `reverse` and `lookMatcher` chain `hgrow`, `compileFrom_spec` and `compile_ok`; `SparseSorted` for a new state from `Inv.sparse_ok` (the target is empty, so a sparse state past
+  `s0.states.size` is after it).
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 141 passed, 0 failed, 0 skipped` (the check `Utf8Compiler.finish_compiled` among them).
+- **Port definitions changed:** none. `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`. `PORT_MAP.md`: a P20.13k clause on the
+  `nfa/thompson/compiler.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 474 jobs both; `lake test` 76 summary lines, 733,014 passed, 0 failed, 25,968 skipped, exit 0 both;
+  `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test`
+  `a8350aeb1b589589def80d8325ff656306da4101611f73a8e31d56cb3671d577`.
+- **Evidence:** `.lake/p20/P20.13k/` (`four.sh`, `Pre.lean`/`T1.lean`/`Main.lean`/`Block.lean` the scratch assembly).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13l.
