@@ -3648,3 +3648,390 @@ theorem nextLoop_spec (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (s1 
 #print axioms nextLoop_spec
 
 end Leangrep.RegexAutomata.Util.Determinize
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## The state `nextTail` makes (P20.17c7): `nextTail_state`
+
+The builder `nextTail` starts from (`tailBuilder`) is nine zero bytes with `lookHave` set (`ZInv`); the loop adds at most
+one pattern ID (`Shp`: none, pattern zero as the match bit alone, or an explicit list of one); the two flag setters change
+only the flag bits 4 and 8 of byte 0 (`FlagLike`); `intoNfa` closes the pattern list. `b3_facts` reads `isMatch` and the
+pattern list of the closed builder, `addNfaStates_spec` (P20.17a) carries them to the state, and `matchPattern_zero_of_ids`
+turns a list of one pattern into `matchPattern 0`. -/
+
+theorem pid_eq_of_beq (p q : PatternID) (h : (p == q) = true) : p = q := by
+  cases p with | mk i => cases q with | mk j => cases i with | mk a => cases j with | mk b =>
+  have h' : (a == b) = true := h
+  have : a = b := beq_iff_eq.mp h'
+  subst this; rfl
+
+/-- The loop's starting builder: `MInv`, nine bytes, the flag byte clear. -/
+def ZInv (b : StateBuilderMatches) (lh : LookSet) : Prop :=
+  MInv b lh ∧ b.bytes.size = 9 ∧ b.bytes[0]! = 0
+
+theorem ZInv_init : ZInv StateBuilderEmpty.new.intoMatches LookSet.empty :=
+  ⟨MInv_init, by decide +kernel, by decide +kernel⟩
+
+theorem ZInv_setLookHave (b : StateBuilderMatches) (f : LookSet → LookSet) (lh : LookSet) (h : ZInv b lh) :
+    ZInv (b.setLookHave f) (f lh) := by
+  obtain ⟨hm, hs, h0⟩ := h
+  have h9 := hm.1.1
+  refine ⟨MInv_setLookHave b f lh hm, ?_, ?_⟩
+  · simp only [StateBuilderMatches.setLookHave, ReprVec.setLookHave, size_writeRepr]; exact hs
+  · simp only [StateBuilderMatches.setLookHave, ReprVec.setLookHave]
+    rw [getElem!_writeRepr_out _ _ 1 (by omega) 0 (Or.inl (by omega))]; exact h0
+
+theorem ZInv_cast {b : StateBuilderMatches} {lh lh' : LookSet} (e : lh = lh') (h : ZInv b lh) : ZInv b lh' := e ▸ h
+
+theorem tailBuilder_zinv (nfa : NFA) (unit : Alphabet.Unit) :
+    ∃ lh, ZInv (tailBuilder nfa unit StateBuilderEmpty.new) lh := by
+  simp only [tailBuilder]
+  split <;> split <;> split
+  all_goals first
+    | exact ⟨_, ZInv_setLookHave _ _ _ (ZInv_setLookHave _ _ _ (ZInv_setLookHave _ _ _ ZInv_init))⟩
+    | exact ⟨_, ZInv_setLookHave _ _ _ (ZInv_setLookHave _ _ _ ZInv_init)⟩
+    | exact ⟨_, ZInv_setLookHave _ _ _ ZInv_init⟩
+    | exact ⟨_, ZInv_init⟩
+
+theorem getElem!_push_eq (r : ByteArray) (x : UInt8) : (r.push x)[r.size]! = x := by
+  rw [ByteArray.getElem!_push]; simp
+
+theorem getElem!_push_eq' (r : ByteArray) (x : UInt8) (i : Nat) (h : i = r.size) : (r.push x)[i]! = x := by
+  subst h; exact getElem!_push_eq r x
+
+theorem readU32_writeU32 (r : ByteArray) (n : UInt32) : Wire.readU32 (writeU32 r n) r.size = n := by
+  unfold Wire.readU32 writeU32
+  have e0 : ((((r.push n.toUInt8).push (n >>> 8).toUInt8).push (n >>> 16).toUInt8).push (n >>> 24).toUInt8)[r.size]! = n.toUInt8 := by
+    rw [getElem!_push_lt _ _ _ (by simp only [ByteArray.size_push]; omega), getElem!_push_lt _ _ _ (by simp only [ByteArray.size_push]; omega),
+      getElem!_push_lt _ _ _ (by simp [ByteArray.size_push])]
+    exact getElem!_push_eq r _
+  have e1 : ((((r.push n.toUInt8).push (n >>> 8).toUInt8).push (n >>> 16).toUInt8).push (n >>> 24).toUInt8)[r.size + 1]! = (n >>> 8).toUInt8 := by
+    rw [getElem!_push_lt _ _ _ (by simp only [ByteArray.size_push]; omega), getElem!_push_lt _ _ _ (by simp only [ByteArray.size_push]; omega)]
+    exact getElem!_push_eq' _ _ _ (by simp only [ByteArray.size_push])
+  have e2 : ((((r.push n.toUInt8).push (n >>> 8).toUInt8).push (n >>> 16).toUInt8).push (n >>> 24).toUInt8)[r.size + 2]! = (n >>> 16).toUInt8 := by
+    rw [getElem!_push_lt _ _ _ (by simp only [ByteArray.size_push]; omega)]
+    exact getElem!_push_eq' _ _ _ (by simp only [ByteArray.size_push])
+  have e3 : ((((r.push n.toUInt8).push (n >>> 8).toUInt8).push (n >>> 16).toUInt8).push (n >>> 24).toUInt8)[r.size + 3]! = (n >>> 24).toUInt8 :=
+    getElem!_push_eq' _ _ _ (by simp only [ByteArray.size_push])
+  rw [e0, e1, e2, e3]
+  have := u32_bytes n
+  simpa using this
+
+/-- The shape of the builder `nextLoop` leaves, from the nine zero-flag bytes: no pattern, pattern zero (the match bit
+only), or another pattern (an explicit list of one: 17 bytes, the pattern in the last four). -/
+def Shp (b : StateBuilderMatches) : Option PatternID → Prop
+  | none => b.bytes.size = 9 ∧ b.bytes[0]! = 0
+  | some pid => ((pid == PatternID.ZERO) = true ∧ b.bytes.size = 9 ∧ b.bytes[0]! = 1) ∨
+      ((pid == PatternID.ZERO) = false ∧ b.bytes.size = 17 ∧ b.bytes[0]! = 3 ∧ Wire.readU32 b.bytes 13 = pid.asU32)
+
+theorem shp_add (b : StateBuilderMatches) (pid : PatternID) (hs : b.bytes.size = 9) (h0 : b.bytes[0]! = 0) :
+    Shp (b.addMatchPatternId pid) (some pid) := by
+  have hp : ReprSlice.hasPatternIds b.bytes = false := by simp [ReprSlice.hasPatternIds, h0]
+  unfold StateBuilderMatches.addMatchPatternId ReprVec.addMatchPatternId
+  simp only [Id.run, pure, hp, Bool.not_false, ite_true]
+  by_cases hz : (pid == PatternID.ZERO) = true
+  · simp only [hz, ite_true]
+    refine Or.inl ⟨hz, ?_, ?_⟩
+    · simp [ReprVec.setIsMatch, ByteArray.size_set!, hs]
+    · simp only [ReprVec.setIsMatch]
+      rw [getElem!_set!_zero _ _ (by omega), h0]; rfl
+  · have hz' : (pid == PatternID.ZERO) = false := by simpa using hz
+    simp only [hz', Bool.false_eq_true, ite_false]
+    have x0 : (writeU32 b.bytes 0)[0]! = 0 := by rw [getElem!_writeU32 _ _ _ (by omega)]; exact h0
+    have xs : (writeU32 b.bytes 0).size = 13 := by rw [size_writeU32]; omega
+    have y0 : (ReprVec.setHasPatternIds (writeU32 b.bytes 0))[0]! = 2 := by
+      simp only [ReprVec.setHasPatternIds]
+      rw [getElem!_set!_zero _ _ (by omega), x0]; rfl
+    have ys : (ReprVec.setHasPatternIds (writeU32 b.bytes 0)).size = 13 := by rw [size_setHasPatternIds, xs]
+    have hm : ReprSlice.isMatch (ReprVec.setHasPatternIds (writeU32 b.bytes 0)) = false := by
+      simp only [ReprSlice.isMatch, y0]; decide
+    have z0 : (ReprVec.setIsMatch (ReprVec.setHasPatternIds (writeU32 b.bytes 0)))[0]! = 3 := by
+      simp only [ReprVec.setIsMatch]
+      rw [getElem!_set!_zero _ _ (by omega), y0]; rfl
+    have zs : (ReprVec.setIsMatch (ReprVec.setHasPatternIds (writeU32 b.bytes 0))).size = 13 := by
+      rw [size_setIsMatch, ys]
+    simp only [hm, Bool.false_eq_true, ite_false]
+    generalize ReprVec.setIsMatch (ReprVec.setHasPatternIds (writeU32 b.bytes 0)) = Z at zs z0 ⊢
+    refine Or.inr ⟨hz', ?_, ?_, ?_⟩
+    · show (writeU32 Z _).size = 17
+      rw [size_writeU32, zs]
+    · show (writeU32 Z _)[0]! = 3
+      rw [getElem!_writeU32 _ _ _ (by omega), z0]
+    · show Wire.readU32 (writeU32 Z _) 13 = _
+      have := readU32_writeU32 Z pid.asU32
+      rwa [zs] at this
+
+theorem tailFinish_cases (nfa : NFA) (unit : Alphabet.Unit) (s1 : SparseSet) (B : StateBuilderMatches) (stk : Stack)
+    (s2 : SparseSet) :
+    ∃ B' : StateBuilderMatches, tailFinish nfa unit s1 B stk s2 = (addNfaStates nfa s2 B'.intoNfa, ⟨s1, s2⟩, stk) ∧
+      (B' = B ∨ B' = B.setIsFromWord ∨ B' = B.setIsHalfCrlf ∨ B' = B.setIsFromWord.setIsHalfCrlf) := by
+  simp only [tailFinish]
+  split
+  · split <;> split
+    · exact ⟨_, rfl, Or.inr (Or.inr (Or.inr rfl))⟩
+    · exact ⟨_, rfl, Or.inr (Or.inl rfl)⟩
+    · exact ⟨_, rfl, Or.inr (Or.inr (Or.inl rfl))⟩
+    · exact ⟨_, rfl, Or.inl rfl⟩
+  · exact ⟨_, rfl, Or.inl rfl⟩
+
+theorem u8_and3 (u : UInt8) : u &&& 1 = (u &&& 3) &&& 1 ∧ u &&& 2 = (u &&& 3) &&& 2 := by
+  have e : ∀ x : BitVec 8, x &&& 1#8 = (x &&& 3#8) &&& 1#8 ∧ x &&& 2#8 = (x &&& 3#8) &&& 2#8 := by decide +kernel
+  have := e u.toBitVec
+  exact ⟨UInt8.eq_of_toBitVec_eq (by simpa using this.1), UInt8.eq_of_toBitVec_eq (by simpa using this.2)⟩
+
+theorem u8_or_and3 (u a : UInt8) (ha : a = 4 ∨ a = 8) : (u ||| a) &&& 3 = u &&& 3 := by
+  have e : ∀ x : BitVec 8, (x ||| 4#8) &&& 3#8 = x &&& 3#8 ∧ (x ||| 8#8) &&& 3#8 = x &&& 3#8 := by decide +kernel
+  have := e u.toBitVec
+  rcases ha with rfl | rfl
+  · exact UInt8.eq_of_toBitVec_eq (by simpa using this.1)
+  · exact UInt8.eq_of_toBitVec_eq (by simpa using this.2)
+
+/-- Two header byte arrays that differ at most in the flag bits 4 and 8 of byte 0. -/
+def FlagLike (r r' : ByteArray) : Prop :=
+  r'.size = r.size ∧ r'[0]! &&& (3 : UInt8) = r[0]! &&& 3 ∧ ∀ i, 1 ≤ i → r'[i]! = r[i]!
+
+theorem FlagLike.refl (r : ByteArray) : FlagLike r r := ⟨rfl, rfl, fun _ _ => rfl⟩
+
+theorem FlagLike.trans {r1 r2 r3 : ByteArray} (a : FlagLike r1 r2) (b : FlagLike r2 r3) : FlagLike r1 r3 :=
+  ⟨b.1.trans a.1, b.2.1.trans a.2.1, fun i h => (b.2.2 i h).trans (a.2.2 i h)⟩
+
+theorem FlagLike_setBit (r : ByteArray) (a : UInt8) (h : 0 < r.size) (ha : a = 4 ∨ a = 8) :
+    FlagLike r (r.set! 0 (r[0]! ||| a)) := by
+  refine ⟨by simp [ByteArray.size_set!], ?_, fun i h1 => ?_⟩
+  · rw [getElem!_set!_zero r _ h]; exact u8_or_and3 _ _ ha
+  · rw [ByteArray.getElem!_set!]; simp [show 0 ≠ i by omega]; omega
+
+theorem FlagLike_cases (B B' : StateBuilderMatches) (h : 0 < B.bytes.size)
+    (hc : B' = B ∨ B' = B.setIsFromWord ∨ B' = B.setIsHalfCrlf ∨ B' = B.setIsFromWord.setIsHalfCrlf) :
+    FlagLike B.bytes B'.bytes := by
+  have f1 : FlagLike B.bytes B.setIsFromWord.bytes := FlagLike_setBit _ _ h (Or.inl rfl)
+  have f2 : FlagLike B.bytes B.setIsHalfCrlf.bytes := FlagLike_setBit _ _ h (Or.inr rfl)
+  rcases hc with rfl | rfl | rfl | rfl
+  · exact FlagLike.refl _
+  · exact f1
+  · exact f2
+  · exact f1.trans (FlagLike_setBit B.setIsFromWord.bytes 8 (by rw [f1.1]; exact h) (Or.inr rfl))
+
+theorem pidFrom_prefix (r : ByteArray) : ∀ (n off : Nat) (pids : Array PatternID),
+    ReprSlice.patternOffsetEnd r - off ≤ n → ∃ t, pidFrom r off pids = pids ++ t := by
+  intro n
+  induction n with
+  | zero =>
+    intro off pids hn
+    refine ⟨#[], ?_⟩
+    rw [pidFrom_step]
+    have : ¬ off < ReprSlice.patternOffsetEnd r := by omega
+    simp [this]
+  | succ n ih =>
+    intro off pids hn
+    rw [pidFrom_step]
+    by_cases h : off < ReprSlice.patternOffsetEnd r
+    · simp only [h, ite_true]
+      obtain ⟨t, ht⟩ := ih (off + 4) (pids.push (PatternID.newUnchecked (Wire.readU32 r off).toNat)) (by omega)
+      exact ⟨#[PatternID.newUnchecked (Wire.readU32 r off).toNat] ++ t, by rw [ht]; simp⟩
+    · exact ⟨#[], by simp [h]⟩
+
+/-- One match pattern ID in the list the bytes give: `matchPattern 0` is it. -/
+theorem matchPattern_zero_of_ids (r : ByteArray) (pid : PatternID)
+    (h : ReprSlice.matchPatternIds r = some #[pid]) : ReprSlice.matchPattern r 0 = pid := by
+  unfold ReprSlice.matchPatternIds at h
+  by_cases hm : ReprSlice.isMatch r = true
+  · simp only [hm, Bool.not_true, Bool.false_eq_true, ite_false, Option.some.injEq] at h
+    rw [iterMatchPatternIds_eq] at h
+    by_cases hp : ReprSlice.hasPatternIds r = true
+    · simp only [hm, hp, Bool.not_true, Bool.false_eq_true, ite_false] at h
+      rw [pidFrom_step] at h
+      by_cases h13 : 13 < ReprSlice.patternOffsetEnd r
+      · simp only [h13, ite_true] at h
+        obtain ⟨t, ht⟩ := pidFrom_prefix r _ 17 #[PatternID.newUnchecked (Wire.readU32 r 13).toNat] (Nat.le_refl _)
+        have ht' : pidFrom r (13 + 4) (#[].push (PatternID.newUnchecked (Wire.readU32 r 13).toNat)) = _ := ht
+        rw [ht'] at h
+        have h1 := congrArg (fun a => a[0]?) h
+        have h2 : (#[PatternID.newUnchecked (Wire.readU32 r 13).toNat] ++ t)[0]? =
+            some (PatternID.newUnchecked (Wire.readU32 r 13).toNat) := by
+          rw [Array.getElem?_append_left (by simp)]; simp
+        simp only [h2] at h1
+        have h3 : PatternID.newUnchecked (Wire.readU32 r 13).toNat = pid := by simpa using h1
+        unfold ReprSlice.matchPattern
+        simp only [hp, Bool.not_true, Bool.false_eq_true, ite_false, Wire.readPatternIdUnchecked, Nat.zero_mul, Nat.add_zero]
+        exact h3
+      · simp [h13] at h
+    · have hp' : ReprSlice.hasPatternIds r = false := by simpa using hp
+      simp only [hm, hp', Bool.not_true, Bool.not_false, Bool.false_eq_true, ite_false, ite_true] at h
+      unfold ReprSlice.matchPattern
+      simp only [hp', Bool.not_false, ite_true]
+      exact (Array.singleton_inj.mp h)
+  · have : ReprSlice.isMatch r = false := by simpa using hm
+    simp [this] at h
+
+theorem newUnchecked_asU32 (pid : PatternID) : PatternID.newUnchecked pid.asU32.toNat = pid := by
+  cases pid with | mk i => cases i with | mk v =>
+  simp [PatternID.newUnchecked, SmallIndex.newUnchecked, PatternID.asU32, SmallIndex.asU32]
+
+theorem intoNfa_repr_nopid (b : StateBuilderMatches) (hp : ReprSlice.hasPatternIds b.bytes = false) :
+    b.intoNfa.repr = b.bytes := by
+  simp [StateBuilderMatches.intoNfa, ReprVec.closeMatchPatternIds, Id.run, hp]
+  rfl
+
+theorem hasPid_of3 (r : ByteArray) (c : UInt8) (h : r[0]! &&& (3 : UInt8) = c) :
+    ReprSlice.hasPatternIds r = (c &&& 2 != 0) := by
+  simp only [ReprSlice.hasPatternIds, (u8_and3 r[0]!).2, h]
+
+theorem isMatch_of3 (r : ByteArray) (c : UInt8) (h : r[0]! &&& (3 : UInt8) = c) :
+    ReprSlice.isMatch r = (c &&& 1 != 0) := by
+  simp only [ReprSlice.isMatch, (u8_and3 r[0]!).1, h]
+
+theorem b3_facts (B B' : StateBuilderMatches) (o : Option PatternID) (hS : Shp B o)
+    (hF : FlagLike B.bytes B'.bytes) (hw : B'.Wf) :
+    B'.bytes.size < 4294967296 ∧ ReprSlice.isMatch B'.intoNfa.repr = o.isSome ∧
+      ∀ pid, o = some pid → ReprSlice.matchPatternIds B'.intoNfa.repr = some #[pid] := by
+  obtain ⟨hs, h3, hrest⟩ := hF
+  cases o with
+  | none =>
+    obtain ⟨s9, b0⟩ := hS
+    have c3 : B'.bytes[0]! &&& (3 : UInt8) = 0 := by rw [h3, b0]; rfl
+    have hp : ReprSlice.hasPatternIds B'.bytes = false := by rw [hasPid_of3 _ _ c3]; rfl
+    refine ⟨by omega, ?_, nofun⟩
+    rw [intoNfa_repr_nopid _ hp, isMatch_of3 _ _ c3]; rfl
+  | some pid =>
+    rcases hS with ⟨hz, s9, b1⟩ | ⟨hz, s17, b3, rd⟩
+    · have c3 : B'.bytes[0]! &&& (3 : UInt8) = 1 := by rw [h3, b1]; rfl
+      have hp : ReprSlice.hasPatternIds B'.bytes = false := by rw [hasPid_of3 _ _ c3]; rfl
+      have hm : ReprSlice.isMatch B'.bytes = true := by rw [isMatch_of3 _ _ c3]; rfl
+      refine ⟨by omega, ?_, ?_⟩
+      · rw [intoNfa_repr_nopid _ hp, hm]; rfl
+      · intro p hp'
+        cases hp'
+        rw [intoNfa_repr_nopid _ hp]
+        unfold ReprSlice.matchPatternIds
+        simp only [hm, Bool.not_true, Bool.false_eq_true, ite_false]
+        rw [iterMatchPatternIds_eq]
+        simp only [hm, hp, Bool.not_true, Bool.not_false, Bool.false_eq_true, ite_false, ite_true]
+        rw [pid_eq_of_beq _ _ hz]
+    · have c3 : B'.bytes[0]! &&& (3 : UInt8) = 3 := by rw [h3, b3]; rfl
+      have hp : ReprSlice.hasPatternIds B'.bytes = true := by rw [hasPid_of3 _ _ c3]; rfl
+      have hm : ReprSlice.isMatch B'.bytes = true := by rw [isMatch_of3 _ _ c3]; rfl
+      have s17' : B'.bytes.size = 17 := by omega
+      have hcl := StateBuilderMatches.intoNfa_closed B' hw (by omega)
+      have e : B'.intoNfa.repr = (LookSet.mk (((B'.bytes.size - 13) / 4).toUInt32)).writeRepr B'.bytes 9 :=
+        closeMatchPatternIds_eq _ hp
+      have hsz : B'.intoNfa.repr.size = 17 := by rw [e, size_writeRepr]; exact s17'
+      have hb : ∀ i, 13 ≤ i → B'.intoNfa.repr[i]! = B.bytes[i]! := by
+        intro i hi
+        rw [e, getElem!_writeRepr_out _ _ 9 (by omega) i (Or.inr (by omega)), hrest i (by omega)]
+      have hr0 : B'.intoNfa.repr[0]! = B'.bytes[0]! := by
+        rw [e, getElem!_writeRepr_out _ _ 9 (by omega) 0 (Or.inl (by omega))]
+      have hp2 : ReprSlice.hasPatternIds B'.intoNfa.repr = true := by simp only [ReprSlice.hasPatternIds, hr0]; exact hp
+      have hm2 : ReprSlice.isMatch B'.intoNfa.repr = true := by simp only [ReprSlice.isMatch, hr0]; exact hm
+      have hpoe : ReprSlice.patternOffsetEnd B'.intoNfa.repr = 17 := by rw [hcl.1.1]; exact hsz
+      have hrd : Wire.readU32 B'.intoNfa.repr 13 = pid.asU32 := by
+        rw [← rd]; unfold Wire.readU32
+        rw [hb 13 (by omega), hb 14 (by omega), hb 15 (by omega), hb 16 (by omega)]
+      refine ⟨by omega, hm2, ?_⟩
+      intro p hp'
+      cases hp'
+      unfold ReprSlice.matchPatternIds
+      simp only [hm2, Bool.not_true, Bool.false_eq_true, ite_false]
+      rw [iterMatchPatternIds_eq]
+      simp only [hm2, hp2, Bool.not_true, Bool.false_eq_true, ite_false]
+      rw [pidFrom_step, hpoe]
+      simp only [show 13 < 17 by omega, ite_true]
+      rw [pidFrom_step, hpoe]
+      simp [hrd, newUnchecked_asU32]
+
+theorem lookSet_empty_of_isEmpty (s : LookSet) (h : s.isEmpty = true) : s = LookSet.empty := by
+  cases s with | mk bits =>
+  simp only [LookSet.isEmpty, beq_iff_eq] at h
+  subst h; rfl
+
+theorem shp_loop (nfa : NFA) (L : List StateID) (b0 B : StateBuilderMatches) (lh : LookSet) (hz : ZInv b0 lh)
+    (hB : B = (match L.find? nfa.isMatchState with
+          | some m => match nfa.state m with
+            | .match pid => b0.addMatchPatternId pid
+            | _ => b0
+          | none => b0)) :
+    ∃ o : Option PatternID, MInv B lh ∧ Shp B o ∧ o.isSome = (L.find? nfa.isMatchState).isSome ∧
+      ∀ m pid, L.find? nfa.isMatchState = some m → nfa.state m = .match pid → o = some pid := by
+  cases hf : L.find? nfa.isMatchState with
+  | none =>
+    rw [hf] at hB
+    dsimp only at hB
+    subst hB
+    exact ⟨none, hz.1, ⟨hz.2.1, hz.2.2⟩, rfl, nofun⟩
+  | some m =>
+    rw [hf] at hB
+    dsimp only at hB
+    cases hst : nfa.state m with
+    | «match» pid =>
+      rw [hst] at hB
+      subst hB
+      refine ⟨some pid, MInv_addMatchPatternId _ _ _ hz.1, shp_add _ _ hz.2.1 hz.2.2, rfl, ?_⟩
+      intro m' pid' hm' hs'
+      cases hm'
+      rw [hst] at hs'
+      cases hs'
+      rfl
+    | union alts => exact absurd (List.find?_some hf) (by simp [NFA.isMatchState, hst])
+    | binaryUnion x y => exact absurd (List.find?_some hf) (by simp [NFA.isMatchState, hst])
+    | fail => exact absurd (List.find?_some hf) (by simp [NFA.isMatchState, hst])
+    | look l n => exact absurd (List.find?_some hf) (by simp [NFA.isMatchState, hst])
+    | capture n p g sl => exact absurd (List.find?_some hf) (by simp [NFA.isMatchState, hst])
+    | byteRange trans => exact absurd (List.find?_some hf) (by simp [NFA.isMatchState, hst])
+    | sparse sp => exact absurd (List.find?_some hf) (by simp [NFA.isMatchState, hst])
+
+theorem nextTail_state (nfa : NFA) (kind : MatchKind) (unit : Alphabet.Unit) (s1 s2 : SparseSet) (stack : Stack)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hkind : kind = .leftmostFirst)
+    (hs1 : s1.Wf nfa.states.size) (hs2 : s2.Wf nfa.states.size) (hstack : stack.items = #[]) :
+    (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).1.toState.Ok nfa ∧
+      (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).2.1.set1 = s1 ∧
+      (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).2.1.set2.Wf nfa.states.size ∧
+      (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).2.2.items = #[] ∧
+      (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).1.toState.decode.ids =
+        (SparseSet.members (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).2.1.set2).filter
+          (fun q => nfa.isCaptureState q = false) ∧
+      (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).1.toState.isMatch =
+        ((SparseSet.members s1).find? nfa.isMatchState).isSome ∧
+      (∀ m pid, (SparseSet.members s1).find? nfa.isMatchState = some m → nfa.state m = .match pid →
+        (nextTail nfa kind unit StateBuilderEmpty.new s1 s2 stack).1.toState.matchPattern 0 = pid) := by
+  obtain ⟨lh, hz⟩ := tailBuilder_zinv nfa unit
+  obtain ⟨hw2, hst, hB, _⟩ := nextLoop_spec nfa kind unit s1 s2 (tailBuilder nfa unit StateBuilderEmpty.new) stack hwf hsz
+    hkind hz.1.1 hs1 hs2 hstack
+  obtain ⟨o, hMI, hSh, hsome, hpid⟩ := shp_loop nfa _ _ _ lh hz hB
+  rw [nextTail_eq]
+  generalize nextLoop nfa kind unit s1 (tailBuilder nfa unit StateBuilderEmpty.new) stack s2 = L at hw2 hst hMI hSh hsome hpid ⊢
+  obtain ⟨B, stk, S2⟩ := L
+  dsimp only at hw2 hst hMI hSh hsome hpid ⊢
+  obtain ⟨B', he, hc⟩ := tailFinish_cases nfa unit s1 B stk S2
+  rw [he]
+  have hF := FlagLike_cases B B' (by have := hMI.1.1; omega) hc
+  have hM : B'.Wf ∧ (ReprSlice.lookNeed B'.bytes).isEmpty = true := by
+    rcases hc with rfl | rfl | rfl | rfl
+    · exact ⟨hMI.mfl.1, hMI.mfl.2.1⟩
+    · exact ⟨hMI.setFW.1, hMI.setFW.2.1⟩
+    · exact ⟨hMI.setHC.1, hMI.setHC.2.1⟩
+    · exact ⟨hMI.setBoth.1, hMI.setBoth.2.1⟩
+  obtain ⟨hsize, hmatch, hmp⟩ := b3_facts B B' o hSh hF hM.1
+  have hcl := StateBuilderMatches.intoNfa_closed B' hM.1 hsize
+  have hneed : B'.intoNfa.lookNeed = LookSet.empty := by
+    apply lookSet_empty_of_isEmpty
+    have := (intoNfa_hdr B' hM.1).2.2.2
+    simp only [StateBuilderNFA.lookNeed]
+    rw [this]; exact hM.2
+  obtain ⟨hOk, hids, hmt, _, _, hmpi, _⟩ := addNfaStates_spec nfa S2 B'.intoNfa hsz hw2 hcl.1 hcl.2 hneed
+  refine ⟨hOk, rfl, hw2, hst, hids, ?_, ?_⟩
+  · rw [hmt, hmatch, hsome]
+  · intro m pid hf hs
+    have ho := hpid m pid hf hs
+    have h1 := hmp pid ho
+    apply matchPattern_zero_of_ids
+    show ReprSlice.matchPatternIds (addNfaStates nfa S2 B'.intoNfa).toState.bytes = _
+    exact hmpi.trans h1
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.nextTail_state' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms nextTail_state
+
+end Leangrep.RegexAutomata.Util.Determinize

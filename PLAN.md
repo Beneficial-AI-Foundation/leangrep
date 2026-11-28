@@ -24505,7 +24505,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `.lake/p20/P20.17c2/` (session 315): `Stmts-c2.lean` and `Stmts-c2.out` (the statements of P20.17a to P20.17c8 typechecked, only `declaration uses 'sorry'` warnings; `mkstmts.py` extracts them), `AdvC2.lean` and `AdvC2.out` (the adversarial inputs, run with `lake env lean`), `Defs.lean` and `append.lean` (the new definitions before and as appended to the module), `tests-new.lean` (the checks as added to `Tests/RegexSpec.lean`), `counts4.txt` and `floors.txt` (the counts the floors come from), `runfirst.txt`, `Weird.lean`/`Enum.lean` (PR-38).
 - Done when: `nextLoop_spec` compiles with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
 
-### P20.17c7 `[ ]` A6: the state `nextTail` makes: `nextTail_state` (split from P20.17c)
+### P20.17c7 `[x]` A6: the state `nextTail` makes: `nextTail_state` (split from P20.17c)
 
 - Split from P20.17c in session 315 (P20.17c2). Depends on: P20.17c6 (`nextLoop_spec`, `nextTail_eq`, `tailFinish`), P20.17a (`addNfaStates_spec`, `intoNfa_closed`, `setIsFromWord_wf`, `setIsHalfCrlf_wf`, `new_intoMatches_wf`), P20.17b2 (`MInv`, `nextTail_flags`'s machinery). Does not mention `Rep`.
 - **What it says.** What `next_rep` reads of the state `next` makes, for any unit and the leftmost-first kind (P20.17f's `next_ok` has no kind hypothesis, so its proof is a separate matter, though it can borrow this one's): it is `State.Ok`, its ids are the members of the final `set2` without capture states, it is a match state exactly when the first set has a match state (the loop reaches the first one, which stops it), and its first pattern is that state's; the sets `next` returns keep `set1` as it was and a valid `set2`, and the stack is empty.

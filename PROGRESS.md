@@ -19840,3 +19840,19 @@ Next: P20.17c6 (`nextLoop_spec`); then c7 and c8 in the order of PLAN.md; P20.17
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17c7 (`nextTail_state`), then P20.17c8; P20.17e and P20.17f wait for Q-53; P20.17h (after Q-52); P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.
+
+## Session 320: 2026-11-28: P20.17c7: A6: the state `nextTail` makes: `nextTail_state` (split from P20.17c)
+
+- **Started from** commit `2fb3f7ad6d3bd22ace0ae4eb6b048a3174202dc4`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `nextLoop_spec`, in a new section with the task's `namespace`/`open` lines): `nextTail_state` exactly as printed (`verify-printed.py`: ok), with the axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC` (the count stays 9). No lean-regex file is followed (no citation).
+- **Helpers:** `pid_eq_of_beq`, `ZInv` with `ZInv_init`, `ZInv_setLookHave`, `ZInv_cast` and `tailBuilder_zinv`, `getElem!_push_eq`, `getElem!_push_eq'`, `readU32_writeU32`, `Shp` and `shp_add`, `tailFinish_cases`, `u8_and3`, `u8_or_and3`, `FlagLike` with `FlagLike.refl`, `FlagLike.trans`, `FlagLike_setBit` and `FlagLike_cases`, `pidFrom_prefix`, `matchPattern_zero_of_ids`, `newUnchecked_asU32`, `intoNfa_repr_nopid`, `hasPid_of3`, `isMatch_of3`, `b3_facts`, `lookSet_empty_of_isEmpty`, `shp_loop`.
+- **How it goes.** `rw [nextTail_eq]`; `nextLoop_spec` (with `b0 := tailBuilder …`, `Wf` through `ZInv`: `MInv_init` plus the three `setLookHave`s, with the byte count (9) and byte 0 (0) tracked too) gives the valid second set, the empty stack and the builder's equation. `shp_loop` turns that equation into `Shp B o` (`o` none, pattern zero, or another pattern: 9 bytes with byte 0 = 0 or 1, or 17 bytes with byte 0 = 3 and the pattern at 13) and `MInv B lh`, with `o.isSome` equal to "the first set has a match state". `tailFinish_cases` splits the two flag `if`s into four builders `B'`; `FlagLike` says they differ from `B` only in the flag bits 4 and 8 of byte 0 (`&&& 3` is kept), `MInv.mfl`/`setFW`/`setHC`/`setBoth` give `Wf` and an empty `lookNeed`. `b3_facts` reads `isMatch` and `matchPatternIds` of `B'.intoNfa` (the closed list: `intoNfa_closed` gives `patternOffsetEnd = size = 17`, `pidFrom` twice gives `#[pid]`); `addNfaStates_spec` carries `isMatch` and `matchPatternIds` to the state; `matchPattern_zero_of_ids` turns `matchPatternIds = some #[pid]` into `matchPattern 0 = pid` (`pidFrom` only appends: `pidFrom_prefix`). `pid == ZERO` is turned into `=` by `pid_eq_of_beq` (`PatternID`'s `BEq` is derived: `a == b` is defeq to the `UInt32` one).
+- **Run first** (`.lake/p20/P20.17c7/runfirst.txt`, before any proof): `regex-spec: 139 passed, 0 failed, 0 skipped`.
+- **Port definitions changed:** none.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 474 jobs; `lake test` 76 summary lines, 733,012 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged. `grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` = 9.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a clause on the `util/determinize/` row naming `nextTail_state`; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c7/`: `runfirst.txt`, `four-*`, `four.sh`, `Body.lean`/`S6.lean`/`S7.lean` (the working proof), `append.lean` (what was appended), `Determinize.orig.lean`.
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17c8; P20.17e and P20.17f wait for Q-53; P20.17h (after Q-52); P20.17d waits for P20.13p to P20.13t; P20.18 waits for Q-52; P20.16 waits for Q-51; block A1 (P20.13j to P20.14) waits for Q-47 to Q-50.
