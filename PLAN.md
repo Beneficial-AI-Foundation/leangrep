@@ -23892,7 +23892,7 @@ index 3f1d6d2..274a274 100644
 - **Evidence**: `Evidence`: `.lake/p20/P20.15/Adv1.lean` (hand-built NFAs the compiler would not build: a union loop, a union with no alternate, a self-loop, a failing look-around, a capture chain, one state, `a → b → c`) and the seeded and junk inputs in `pikeInvTests`; statements typechecked as in P20.15a.
 - Done when: `PikeVM.round_spec` and its helper lemmas compile with the printed statement (up to `:= by`) and an axiom guard; the four commands pass.
 
-### P20.15f `[ ]` A2: `searchLoop`: the sets stay valid, and the result meets `HalfSpec`
+### P20.15f `[x]` A2: `searchLoop`: the sets stay valid, and the result meets `HalfSpec`
 
 - Split from P20.15 (its item 4) in session 300. Depends on: P20.15a, P20.15b, P20.15c, P20.15d, P20.15e.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/PikeVM.lean` (`searchLoop_wf` is for any input: PR-36's finding 2 is why it carries the prefilter's `hmono`, for the termination; `searchLoop_spec` takes the prefilter's `PrefilterSkips`, whose first clause is `hmono` on the loop's positions):
