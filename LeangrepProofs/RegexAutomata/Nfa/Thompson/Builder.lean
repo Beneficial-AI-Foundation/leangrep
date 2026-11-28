@@ -1037,6 +1037,80 @@ theorem Frag.optional {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {A F : Arr
         exact .last _ _ (fun h' => hnt (h' ▸ ⟨hb_mem.1, hb_mem.2⟩)) (by rw [h]; exact (step_empty_iff hsb).2 rfl)
       · exact ⟨a, (hFu2 a).2 (Or.inl rfl), (hA.sem t sts' hnt hag1 s e).2 h⟩
 
+/-- The moves of either kind of union state. -/
+theorem step_alts_iff {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {sts : Array Builder.State}
+    {id v : StateID} {alts : Array StateID} {s e : Nat}
+    (h : sts[id.asUsize]? = some (.union alts) ∨ sts[id.asUsize]? = some (.unionReverse alts)) :
+    Step lm hay hs sts (id, s) (v, e) ↔ v ∈ alts.toList ∧ e = s := by
+  rcases h with h | h
+  · exact step_union_iff h
+  · exact step_unionReverse_iff h
+
+/-- A path from a union state that first reaches `t`: the union has `t` as an alternate (and the path
+stops there), or it goes through another alternate. -/
+theorem pathTo_alts_iff' {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {sts : Array Builder.State}
+    {u t : StateID} {alts : Array StateID}
+    (h : sts[u.asUsize]? = some (.union alts) ∨ sts[u.asUsize]? = some (.unionReverse alts))
+    (hut : u ≠ t) {s e : Nat} :
+    PathTo lm hay hs sts t (u, s) e ↔
+      (t ∈ alts.toList ∧ e = s) ∨ ∃ a ∈ alts.toList, a ≠ t ∧ PathTo lm hay hs sts t (a, s) e := by
+  constructor
+  · intro hp
+    cases hp with
+    | last _ _ _ hst => exact Or.inl ((step_alts_iff h).1 hst)
+    | step _ y _ _ hst h2 =>
+      obtain ⟨v, j⟩ := y
+      obtain ⟨hv, rfl⟩ := (step_alts_iff h).1 hst
+      refine Or.inr ⟨v, hv, ?_, h2⟩
+      cases h2 with
+      | last _ _ hy _ => exact hy
+      | step _ _ _ hy _ _ => exact hy
+  · rintro (⟨ht, rfl⟩ | ⟨a, ha, hat, hp⟩)
+    · exact .last _ _ hut ((step_alts_iff h).2 ⟨ht, rfl⟩)
+    · exact .step (u, s) (a, s) e hut ((step_alts_iff h).2 ⟨ha, rfl⟩) hp
+
+/-- A path of zero or more moves that first reaches `E` (zero moves when it starts there). -/
+def ReachE (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (sts : Array Builder.State)
+    (E q : StateID) (s e : Nat) : Prop :=
+  (q = E ∧ e = s) ∨ PathTo lm hay hs sts E (q, s) e
+
+/-- A path to `E` that leaves a region `Y` (never holding `E`) by its first move out of it, to `q`,
+is a path inside `Y` to `q` followed by a path from `q` to `E`. After lean-regex's `Path.eq_or_path_next`
+(correctness/RegexCorrectness/NFA/Semantics/ProofData/Compile.lean): a path is cut at its first arrival
+at the exit. -/
+theorem PathTo.reach_cut {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {sts : Array Builder.State}
+    (Y : StateID → Prop) (E q : StateID) (hE : ¬ Y E) (hq : ¬ Y q)
+    (hY : ∀ u i v j, Y u → Step lm hay hs sts (u, i) (v, j) → Y v ∨ v = q)
+    {x : StateID × Nat} {e : Nat} (hx : Y x.1) :
+    PathTo lm hay hs sts E x e ↔ ∃ k, PathTo lm hay hs sts q x k ∧ ReachE lm hay hs sts E q k e := by
+  by_cases hqE : q = E
+  · subst hqE
+    constructor
+    · intro h; exact ⟨e, h, Or.inl ⟨rfl, rfl⟩⟩
+    · rintro ⟨k, h, (⟨_, rfl⟩ | h')⟩
+      · exact h
+      · cases h' with
+        | last _ _ hx' _ => exact absurd rfl hx'
+        | step _ _ _ hx' _ _ => exact absurd rfl hx'
+  · constructor
+    · intro h
+      obtain ⟨k, h1, h2⟩ := PathTo.split Y q E (Ne.symm hqE) hE hq hY hx h
+      exact ⟨k, h1, Or.inr h2⟩
+    · rintro ⟨k, h1, (⟨h, _⟩ | h2)⟩
+      · exact absurd h hqE
+      · exact PathTo.append Y q E hE hY hx h1 h2
+
+/-- What the tail of a bounded repetition (the optional copies, in the array `V` where the last
+copy's `end` is already patched to `E`) does: the states `lo ≤ u < hi` have all their moves in the
+range or to `E` (which is below the range), and from `q` the paths to `E` are `L`. -/
+structure Tail (lm : LookMatcher) (hay : ByteArray) (hs : Nat) (V : Array Builder.State)
+    (E q : StateID) (lo hi : Nat) (L : Nat → Nat → Prop) : Prop where
+  hi_le : hi ≤ V.size
+  E_lt : E.asUsize < lo
+  closed : ∀ u, lo ≤ u → u < hi → ∀ st, V[u]? = some st → ∀ n ∈ st.succs, InRange lo hi n ∨ n = E
+  sem : ∀ X : Array Builder.State, (∀ u, lo ≤ u → u < hi → X[u]? = V[u]?) →
+    ∀ s e, ReachE lm hay hs X E q s e ↔ L s e
+
 end Builder
 
 end Leangrep.RegexAutomata.Nfa.Thompson

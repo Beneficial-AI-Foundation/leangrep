@@ -19224,3 +19224,20 @@ Next: P20.13d (`cZeroOrOne`, `cExactly`).
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13e.
+
+## Session 291: 2026-11-28: P20.13e: A1: `cBounded`
+
+- **Started from** `5b15999110b346938df794a34e8e329514e289c6` (session 290), branch `semaraugusto/phase20`.
+- **Done.**
+  - `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`: `Compiler.cBounded_hir`, as printed, with an axiom guard (`[propext, Classical.choice, Quot.sound]`). The earlier lemmas of both modules are untouched (`git diff` has no removed line). `verify-printed.py PLAN.md P20.13e` on `Builder.lean` followed by `Compiler.lean`: 1 block, 0 bad (`EV/F.lean`).
+  - Helper lemmas. `Builder.lean` (end of the module, namespace `Builder`): `step_alts_iff` (the moves of either kind of union), `pathTo_alts_iff'` (`pathTo_alts_iff` when `t` itself is an alternate), `ReachE` (zero or more moves, first arrival at `E`), `PathTo.reach_cut` (a path to `E` that leaves a region at `q`: a path to `q`, then a `ReachE` from `q`; cites lean-regex's `Path.eq_or_path_next`), `Tail` (the copies of a bounded repetition: all moves in the range or to `E`, below the range; the paths from `q` to `E` are `L`). `Compiler.lean` (`Compiler` namespace): `bounded_loop` (the loop, by induction on the number of copies from the first copy; cites lean-regex's `Loop.introAux`), `bounded_lang` (the language of `expr{min,max}` is `min` copies then `j ≤ max - min`), `cBounded_core` (the pushes and patches after `cExactly`, for any union-pushing `mk`, so the greedy and lazy forms share one proof).
+  - Proof route. The note's loop invariant over the copies made so far does not work: each copy re-patches the previous `end` (from the `empty` end to the new union), so the fragment of the first `i` copies is not a `Frag` of the first `i+1` copies' array. Instead the loop is proved backwards, peeling the first copy: `bounded_loop` says that `m` more copies after any open state `p0` give a `Tail` (a fixed exit `E` below the range) from the first union `q`, with `E` the answer for `m = 0`. The step is `union → {body.start, E}`, the body's `Frag` cut at its first arrival at the inner `q'` (`reach_cut`), and the inner `Tail` by the induction hypothesis; the language is `e = s ∨ ∃ k, expr s k ∧ ∃ j ≤ m, rep j k e`. `cBounded_core` then cuts the paths of the whole fragment at the first arrival at the first union (`PathTo.split`, the `min` copies' `Frag`) and at `E` (the `Tail`), and `E`'s patch to `t` is one `empty` step. `min == max` returns `cExactly`'s result (`cExactly_hir`).
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 62 passed, 0 failed, 0 skipped` (the check `cBounded_hir` among them).
+- **Port definitions changed:** none. No `PRIMARY_SPEC` line added (`/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`). `PORT_MAP.md`: a P20.13e clause on the `nfa/thompson/compiler.rs` row and one on the `nfa/thompson/builder.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 471 jobs both; `lake test` 76 summary lines, 732,935 passed, 0 failed, 25,968 skipped, exit 0 both (`regex-spec: 62 passed, 0 failed, 0 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `be8a176a1344329088b9df012aea2aeb21e3e19c937544b4727913edb264e6d1` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test` `9efa2e4ad645a44041d22533df7dcceb920e867135c379c7ef5b0bd5a63ac1e1` (unchanged).
+- **Evidence:** `.lake/p20/P20.13e/` (`four.sh`, `P1.lean`, `P2.lean` the scratch version of the added blocks, `F.lean`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13f.
