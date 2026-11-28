@@ -20106,3 +20106,46 @@ Next: P20.13m.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13n.
+
+## Session 330: 2026-11-28: P20.13n: A1: `LiteralTrie.compile`
+
+- **Started from** `c64f9f69b464db477e25d1bb9eab2cb872f75bff` (session 329), branch `semaraugusto/phase20`.
+- **Done.** `LeangrepProofs/RegexAutomata/Nfa/Thompson/LiteralTrie.lean` (the module of P20.13m, as the task allows: it imports only `Builder.lean`'s proof module, so `Compiler.lean` is untouched and
+  P20.13o will import this module): the theorem `LiteralTrie.compile_hir`, as printed, with an axiom guard (`[propext, Classical.choice, Quot.sound]`), placed after `end LiteralTrie` like `add_spec`; the two `open`
+  lines (`Leangrep.RegexSyntax`, `LookMatcher`) the statement needs are added after the earlier content. `verify-printed.py PLAN.md P20.13n` on `Builder.lean` + `Compiler.lean` + `LiteralTrie.lean`
+  concatenated: 1 block, 1 piece ok, 0 bad (`EV/verify-printed.txt`). Nothing earlier in the module changed (`git diff` has no removed line there), no `Leangrep/`, `Tests/` or `scripts/` file changed.
+  lean-regex citations (rule 3): `After lean-regex's Path.eq_or_path_next (correctness/RegexCorrectness/NFA/Semantics/ProofData/Compile.lean)` on `LiteralTrie.pathTo_chunk` (the first step of a path out of a
+  sparse or byte-range state) and `After lean-regex's Loop.introAux (correctness/RegexCorrectness/NFA/Semantics/ProofData/Loop.lean)` on `LiteralTrie.compile_sub` (the loop's subtree lemma).
+- **Proof route.** `compile` is `addEmpty` (the `end` state `E`), then a `repeat` with an explicit stack; `loopBody` (and `jpClose`, `closeChunk`, `Frame.nextChunk`, `Frame.patchLast`, which are `rfl`-equal to its
+  printed body: `compile_unfold`, checked by `exact`; the `panic!` of the last line is never reached: the loop's result is `some`) is the body. The plan's "invariant over the whole stack plus a termination
+  measure" is avoided: `compile_sub` is a subtree lemma with the stack below the frame left opaque. For a frame `f` at trie state `v` (`FrameInv`) and any `stack`, if the loop from `(none, stack, f)` succeeds
+  then there are a builder `S1` and a state `start` with `SemW … start (Accepts t v)`, and either the stack was empty (the result is `⟨start, E⟩`) or the loop goes on from `(stack.pop, p.patchLast start)` at `S1`.
+  The induction is on `t.states.size - v` (a child has a larger index: `WF.next_lt`) and, inside it, on what is left of the frame (`chunks.size - chunk + transitions.size - pos`, which falls by one per round);
+  a leaf child is visited in the same frame (`FrameInv.pushEntry` with `semW_leaf`), a non-leaf child calls the outer hypothesis on `Frame.new` of the child with `stack.push f2` and its answer is the loop from
+  `f2.patchLast start`, which `modify_push_last` shows to be `f` one position on with `start` in its last entry (`pushEntry` again, at the longer builder). A closed chunk (`closeChunk_spec`, `closePush`) pushes a
+  `sparse` or `byteRange` state (`addSpec_ok`), then `jpClose_spec` either moves to the next chunk (`FrameDone.nextChunk`: `end` joins the alternates) or pushes the union (`FrameDone.final`) and pops.
+  The semantics: `SemW E S u W` (state `u` of the array `S` reads the word set `W`: for every target `tt` outside `E ≤ i < S.size` and every array agreeing with `S` patched at `E` to `tt` on that range, the paths
+  from `u` that first reach `tt` are the reads of words of `W`; it is monotone under pushes, `SemW.mono`, and includes `InRange`) and `SemLW` (the same for the union of a list of states). `FrameInv` says the entries of
+  `sparse` are bytes of the chunk's transitions with targets that read `Accepts` of the child, and the alternates read `LUp t st cs (1 ≤ chunk)` (the words of the transitions before the chunk, the empty word from the
+  second chunk on); `BInv` is the builder's side (the `end` state, the old states, successors in range, `SparseSorted`, `reverse`, `lookMatcher`). The tiling of the chunks is `allChunks_tiles` (from `WF.chunks_tile`),
+  the sorted sparse states come from `WF.chunk_sorted` (`FrameInv.sorted`, `sortedTrans_of`). The end: `BInv.init` and `FrameInv.new` start the loop, and `SemW` of the root union is exactly `Frag.sem`; `closed` is
+  `BInv.closed` plus the patched `end` state's one successor.
+- **Helper lemmas** (all in `LiteralTrie.lean`, namespace `LiteralTrie`, after `forward_wf`): `Ext`, `Ext.refl`, `Ext.trans`, `ext_push`, `SemW`, `SemLW`, `out_mono`, `agree_mono`, `inRange_mono`, `SemW.mono`,
+  `SemLW.mono`, `SemW.congr`, `SemLW.congr`, `semLW_nil`, `semLW_snoc`, `semW_end`, `semW_union`, `bytesAt_cons'`, `StReads`, `stReads_sparse`, `stReads_byteRange`, `pathTo_chunk`, `semW_chunk`, `LoopSt`,
+  `Frame.nextChunk`, `Frame.patchLast`, `jpClose`, `closeChunk`, `loopBody`, `bindOk`, `pureOk`, `compile_unfold`, `LRng`, `LUp`, `LRng_empty`, `LRng_split`, `accepts_iff`, `acs_none`, `acs_last`, `allChunks_size`,
+  `allChunks_get?`, `allChunks_tiles`, `Frame.cs`, `Frame.ce`, `sortedTrans_of`, `BInv`, `BInv.push`, `Frame.cs_eq`, `Frame.ce_eq`, `FrameInv`, `FrameDone`, `FrameInv.mono`, `FrameInv.chunk_get`, `FrameInv.new`,
+  `FrameInv.pushEntry`, `FrameInv.closeEmpty`, `FrameInv.chunkWords`, `FrameInv.succs`, `FrameInv.sorted`, `FrameInv.closeNonempty`, `FrameDone.nextChunk`, `FrameDone.final`, `semW_leaf`, `addUnion_eq'`,
+  `addSparse_eq'`, `FrameDone.nextChunk_pos`, `jpClose_spec`, `arr_size_one`, `closePush`, `closeChunk_spec`, `modify_push_last`, `BInv.init`, `compile_sub`. `bindOk`, `pureOk`, `bytesAt_cons'`, `addUnion_eq'`,
+  `addSparse_eq'` are copies of `Compiler.bind_ok`, `Compiler.pure_ok`, `Utf8Compiler.bytesAt_cons`, `Builder.addUnion_eq`, `Builder.addSparse_eq`, which this module cannot import (P20.13o's `Compiler.lean`
+  imports it); they live in `LiteralTrie` so no name clashes.
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 141 passed, 0 failed, 0 skipped` (the check `LiteralTrie.compile_hir` among them).
+- **Port definitions changed:** none. `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`. `PORT_MAP.md`: a P20.13n clause on the `nfa/thompson/literal_trie.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,014 passed, 0 failed, 25,968 skipped, exit 0 both (`regex-spec: 141 passed, 0 failed,
+  0 skipped`); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test`
+  `a8350aeb1b589589def80d8325ff656306da4101611f73a8e31d56cb3671d577` (unchanged).
+- **Evidence:** `.lake/p20/P20.13n/` (`runfirst.txt`, `four.sh`, `four-*`, `verify-printed.txt`, scratch `S1.lean`, `S2.lean`, `Dev1.lean` to `Dev5.lean` the development files).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13o.
