@@ -3339,3 +3339,63 @@ theorem headOf_spec (nfa : NFA) (S : State) (u : Alphabet.Unit) (A1 A2 : SparseS
 #print axioms headOf_spec
 
 end Leangrep.RegexAutomata.Util.Determinize
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## `next` is `nextTail` on the sets `headOf` gives (P20.17c5): `next_head` -/
+
+/-- A `for` loop in `Id` that only yields is a `foldl`. -/
+theorem forIn_id_yield {α β : Type} (xs : Array α) (init : β) (f : α → β → β) :
+    forIn (m := Id) xs init (fun a b => ForInStep.yield (f a b)) = xs.foldl (fun b a => f a b) init :=
+  Array.forIn_pure_yield_eq_foldl f init
+
+/-- The closure loop of `next` keeps `(set, stack)`; `headOf` keeps `(stack, set)`: the same run, the pair swapped. -/
+theorem closure_swap (nfa : NFA) (L : LookSet) (xs : Array StateID) (A2 : SparseSet) (stack : Stack) :
+    xs.foldl (fun (b : SparseSet × Stack) id => ((epsilonClosure nfa id L b.2 b.1).2, (epsilonClosure nfa id L b.2 b.1).1))
+      (A2, stack) =
+    ((xs.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id L p.1 p.2) (stack, A2)).2,
+      (xs.foldl (fun (p : Stack × SparseSet) id => epsilonClosure nfa id L p.1 p.2) (stack, A2)).1) := by
+  rw [← Array.foldl_toList, ← Array.foldl_toList]
+  generalize xs.toList = l
+  generalize hA : (A2, stack) = a
+  generalize hB : (stack, A2) = b
+  have : b = (a.2, a.1) := by subst hA hB; rfl
+  subst this
+  clear hA hB
+  induction l generalizing a with
+  | nil => rfl
+  | cons x l ih => exact ih _
+
+set_option maxHeartbeats 2000000 in
+theorem next_head (nfa : NFA) (kind : MatchKind) (sparses : SparseSets) (stack : Stack) (S : State)
+    (u : Alphabet.Unit) (E : StateBuilderEmpty) (Q : StateBuilderNFA × SparseSets × Stack → Prop)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hS : S.Ok nfa)
+    (hs1 : sparses.set1.Wf nfa.states.size) (hs2 : sparses.set2.Wf nfa.states.size) (hstack : stack.items = #[])
+    (h : ∀ s1 s2 stk, s1.Wf nfa.states.size → s2.Wf nfa.states.size → s2.len = 0 → stk.items = #[] →
+      SparseSet.members s1 = recomp nfa S u → Q (nextTail nfa kind u E s1 s2 stk)) :
+    Q (next nfa kind sparses stack S u E) := by
+  have hH := headOf_spec nfa S u sparses.set1.clear sparses.set2.clear stack hwf hsz hS (SparseSet.clear_wf hs1).1
+    (SparseSet.clear_wf hs2).1 rfl rfl hstack
+  have T : ∀ s1 s2 stk, (s1, s2, stk) = headOf nfa S u sparses.set1.clear sparses.set2.clear stack →
+      Q (nextTail nfa kind u E s1 s2 stk) := by
+    intro s1 s2 stk he
+    rw [← he] at hH
+    exact h s1 s2 stk hH.1 hH.2.1 hH.2.2.1 hH.2.2.2.1 hH.2.2.2.2
+  simp only [nextTail, Id.run, pure, bind, nextTail_match_state, nextTail_match_option] at T
+  simp (config := {maxSteps := 5000000}) only [next, Id.run, pure, bind]
+  repeat' first
+    | with_reducible refine T _ _ _ ?_
+    | with_reducible refine ite_inv Q _ _ _ (fun _ => ?_) (fun _ => ?_)
+  all_goals
+    clear T h hH
+    simp_all [headOf, lookAfter, SparseSets.clear, closure_swap, forIn_id_yield, Id.run, pure]
+    try (repeat' (split <;> simp_all))
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_head' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms next_head
+
+end Leangrep.RegexAutomata.Util.Determinize
