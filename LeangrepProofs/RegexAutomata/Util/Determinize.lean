@@ -19,6 +19,10 @@ the lazy DFA reads them as the list of NFA states they stand for. This module ho
 
 The tasks P20.17a to P20.17z of PLAN.md add the rest of the lazy DFA's proofs here (the flags, `epsilonClosure`
 and `next` of `Util/Determinize.lean`). No file of the port changes.
+
+Structure after lean-regex (`reference/lean-regex`, commit `b268c97`, Apache-2.0):
+`correctness/RegexCorrectness/VM/EpsilonClosure/Lemmas.lean` (`UpperInv`, `LowerInvStep`: the invariant of the
+closure's stack loop, through P20.15's `ClosureInv`, for `ClosureInvL`). Nothing is copied.
 -/
 namespace Leangrep.RegexAutomata.Util.Determinize
 open Leangrep.RegexAutomata (StateID PatternID)
@@ -2233,5 +2237,539 @@ theorem next_flags (nfa : NFA) (kind : MatchKind) (hay : ByteArray) (k : Nat) (S
 /-- info: 'Leangrep.RegexAutomata.Util.Determinize.next_flags' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms next_flags
+
+end Leangrep.RegexAutomata.Util.Determinize
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+open Leangrep.RegexAutomata.Util.SparseSet (members)
+
+/-! ## `epsilonClosure` of `Util/Determinize.lean` (PLAN.md P20.17c)
+
+The lazy DFA's closure is a `while` with an inner `repeat`, not a `partial_fixpoint`, so its lemma is proved
+over copies of the two loop bodies (`ecIn`, `ecOut`: `epsilonClosure_eq` is `rfl` after `simp only [Id.run]`) and
+`loop_inv`, a loop invariant for `forIn` over `Lean.Loop` in `Id` with a well-founded relation: the states not in
+the set (inner loop), then those and the stack's size (outer loop). The invariant is `ClosureInvL`, P20.15's
+`ClosureInv` with the DFA's look-arounds (`NFA.EpsStepL`).
+
+Structure after lean-regex (`reference/lean-regex`, commit `b268c97`, Apache-2.0):
+`correctness/RegexCorrectness/VM/EpsilonClosure/Lemmas.lean` (`UpperInv`, `LowerInvStep`: the invariant of the
+closure's stack loop). -/
+
+theorem _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.EpsReachL.not_src {nfa : NFA} {lookHave : LookSet} {S : StateID → Prop}
+    {a c : StateID} (h : NFA.EpsReachL nfa lookHave S a c) : ¬ S a := by
+  cases h with
+  | refl _ ha => exact ha
+  | step _ _ _ ha _ _ => exact ha
+
+theorem _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.EpsReachL.not_tgt {nfa : NFA} {lookHave : LookSet} {S : StateID → Prop}
+    {a c : StateID} (h : NFA.EpsReachL nfa lookHave S a c) : ¬ S c := by
+  induction h with
+  | refl _ ha => exact ha
+  | step _ _ _ _ _ _ ih => exact ih
+
+theorem _root_.Leangrep.RegexAutomata.Nfa.Thompson.NFA.EpsReachL.snoc {nfa : NFA} {lookHave : LookSet} {S : StateID → Prop}
+    {a b c : StateID} (h : NFA.EpsReachL nfa lookHave S a b) (hbc : nfa.EpsStepL lookHave b c)
+    (hc : ¬ S c) : NFA.EpsReachL nfa lookHave S a c := by
+  induction h with
+  | refl a ha => exact .step a c c ha hbc (.refl c hc)
+  | step a x b ha hax t ih => exact .step a x c ha hax (ih hbc)
+
+/-- What the DFA's epsilon closure keeps while it runs (a depth-first search from `sid`): `ns` is the old
+members `V0` followed by states reached from `sid` by `EpsStepL` steps that avoid `V0`; the states waiting on the
+stack are `P`; every step from a new member lands in `ns` or on the stack; and everything `sid` reaches (avoiding
+`V0`) is in `ns` or reached from the stack. After lean-regex's `UpperInv` and `LowerInvStep`
+(`correctness/RegexCorrectness/VM/EpsilonClosure/Lemmas.lean`), as `ClosureInv` of P20.15 is, with `EpsStepL`. -/
+structure ClosureInvL (nfa : NFA) (lookHave : LookSet) (cap : Nat) (V0 : List StateID)
+    (sid : StateID) (ns : SparseSet) (P : List StateID) : Prop where
+  wf : ns.Wf cap
+  pre : ∃ new, members ns = V0 ++ new
+  sound : ∀ x ∈ members ns, x ∉ V0 → nfa.EpsReachL lookHave (· ∈ V0) sid x
+  pend_lt : ∀ p ∈ P, p.asUsize < cap
+  pend : ∀ p ∈ P, p ∈ members ns ∨ nfa.EpsReachL lookHave (· ∈ V0) sid p
+  closed : ∀ x ∈ members ns, x ∉ V0 → ∀ y, nfa.EpsStepL lookHave x y → y ∈ members ns ∨ y ∈ P
+  complete : ∀ r, nfa.EpsReachL lookHave (· ∈ V0) sid r →
+    r ∈ members ns ∨ ∃ p ∈ P, nfa.EpsReachL lookHave (· ∈ V0) p r
+
+theorem ClosureInvL.congr {nfa : NFA} {lookHave : LookSet} {cap : Nat} {V0 : List StateID}
+    {sid : StateID} {ns : SparseSet} {P P' : List StateID}
+    (h : ClosureInvL nfa lookHave cap V0 sid ns P) (hPP : ∀ p, p ∈ P ↔ p ∈ P') :
+    ClosureInvL nfa lookHave cap V0 sid ns P' where
+  wf := h.wf
+  pre := h.pre
+  sound := h.sound
+  pend_lt := fun p hp => h.pend_lt p ((hPP p).mpr hp)
+  pend := fun p hp => h.pend p ((hPP p).mpr hp)
+  closed := fun x hx hx0 y hy => (h.closed x hx hx0 y hy).imp_right fun hy => (hPP y).mp hy
+  complete := fun r hr => (h.complete r hr).imp_right fun ⟨p, hp, hpr⟩ => ⟨p, (hPP p).mp hp, hpr⟩
+
+/-- A chain from a member `x` of the closed part leaves it only through the stack. -/
+theorem ClosureInvL.leave {nfa : NFA} {lookHave : LookSet} {V0 : List StateID}
+    {ns : SparseSet} {P : List StateID}
+    (hcl : ∀ x ∈ members ns, x ∉ V0 → ∀ y, nfa.EpsStepL lookHave x y → y ∈ members ns ∨ y ∈ P)
+    {x r : StateID} (hx : x ∈ members ns) (h : nfa.EpsReachL lookHave (· ∈ V0) x r) :
+    r ∈ members ns ∨ ∃ p ∈ P, nfa.EpsReachL lookHave (· ∈ V0) p r := by
+  induction h with
+  | refl a ha => exact .inl hx
+  | step a b c ha hab t ih =>
+    rcases hcl a hx ha b hab with hb | hb
+    · exact ih hb
+    · exact .inr ⟨b, hb, t⟩
+
+/-- The state in hand is already in `nextSet`: drop it. -/
+theorem ClosureInvL.skip {nfa : NFA} {lookHave : LookSet} {cap : Nat} {V0 : List StateID}
+    {sid : StateID} {ns : SparseSet} {s : StateID} {P : List StateID}
+    (h : ClosureInvL nfa lookHave cap V0 sid ns (s :: P)) (hs' : s ∈ members ns) :
+    ClosureInvL nfa lookHave cap V0 sid ns P where
+  wf := h.wf
+  pre := h.pre
+  sound := h.sound
+  pend_lt := fun p hp => h.pend_lt p (List.mem_cons_of_mem _ hp)
+  pend := fun p hp => h.pend p (List.mem_cons_of_mem _ hp)
+  closed := fun x hx hx0 y hy => by
+    rcases h.closed x hx hx0 y hy with hy | hy
+    · exact .inl hy
+    · rcases List.mem_cons.mp hy with rfl | hy
+      · exact .inl hs'
+      · exact .inr hy
+  complete := fun r hr => by
+    have hcl : ∀ x ∈ members ns, x ∉ V0 → ∀ y, nfa.EpsStepL lookHave x y → y ∈ members ns ∨ y ∈ P := by
+      intro x hx hx0 y hy
+      rcases h.closed x hx hx0 y hy with hy | hy
+      · exact .inl hy
+      · rcases List.mem_cons.mp hy with rfl | hy
+        · exact .inl hs'
+        · exact .inr hy
+    rcases h.complete r hr with hr | ⟨p, hp, hpr⟩
+    · exact .inl hr
+    · rcases List.mem_cons.mp hp with rfl | hp
+      · exact ClosureInvL.leave hcl hs' hpr
+      · exact .inr ⟨p, hp, hpr⟩
+
+/-- The state in hand is new: add it, and its epsilon successors `Q` wait. -/
+theorem ClosureInvL.add {nfa : NFA} {lookHave : LookSet} {cap : Nat} {V0 : List StateID}
+    {sid : StateID} {ns : SparseSet} {s : StateID} {P Q : List StateID}
+    (h : ClosureInvL nfa lookHave cap V0 sid ns (s :: P)) (hcap : cap ≤ StateID.LIMIT)
+    (hnm : s ∉ members ns) (hQ : ∀ y, nfa.EpsStepL lookHave s y ↔ y ∈ Q)
+    (hQlt : ∀ y ∈ Q, y.asUsize < cap) :
+    ClosureInvL nfa lookHave cap V0 sid (ns.add s) (Q ++ P) := by
+  have hs_lt : s.asUsize < cap := h.pend_lt s (List.mem_cons_self ..)
+  obtain ⟨hwf', hmem⟩ := SparseSet.add_wf h.wf hcap hs_lt hnm
+  have hsR : nfa.EpsReachL lookHave (· ∈ V0) sid s := by
+    rcases h.pend s (List.mem_cons_self ..) with h1 | h1
+    · exact absurd h1 hnm
+    · exact h1
+  have hsV0 : s ∉ V0 := hsR.not_tgt
+  have sub : ∀ x, x ∈ members ns → x ∈ members (ns.add s) := by
+    intro x hx; rw [hmem]; exact List.mem_append_left _ hx
+  have hs_in : s ∈ members (ns.add s) := by rw [hmem]; simp
+  refine ⟨hwf', ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · obtain ⟨new, hnew⟩ := h.pre
+    exact ⟨new ++ [s], by rw [hmem, hnew, List.append_assoc]⟩
+  · intro x hx hx0
+    rw [hmem] at hx
+    rcases List.mem_append.mp hx with hx | hx
+    · exact h.sound x hx hx0
+    · rcases List.mem_singleton.mp hx with rfl; exact hsR
+  · intro p hp
+    rcases List.mem_append.mp hp with hp | hp
+    · exact hQlt p hp
+    · exact h.pend_lt p (List.mem_cons_of_mem _ hp)
+  · intro p hp
+    rcases List.mem_append.mp hp with hp | hp
+    · by_cases hp0 : p ∈ V0
+      · left; apply sub
+        obtain ⟨new, hnew⟩ := h.pre
+        rw [hnew]; exact List.mem_append_left _ hp0
+      · right; exact hsR.snoc ((hQ p).mpr hp) hp0
+    · rcases h.pend p (List.mem_cons_of_mem _ hp) with h1 | h1
+      · exact .inl (sub p h1)
+      · exact .inr h1
+  · intro x hx hx0 y hy
+    rw [hmem] at hx
+    rcases List.mem_append.mp hx with hx | hx
+    · rcases h.closed x hx hx0 y hy with h1 | h1
+      · exact .inl (sub y h1)
+      · rcases List.mem_cons.mp h1 with rfl | h1
+        · exact .inl hs_in
+        · exact .inr (List.mem_append_right _ h1)
+    · rcases List.mem_singleton.mp hx with rfl
+      exact .inr (List.mem_append_left _ ((hQ y).mp hy))
+  · intro r hr
+    rcases h.complete r hr with h1 | ⟨p, hp, hpr⟩
+    · exact .inl (sub r h1)
+    · rcases List.mem_cons.mp hp with rfl | hp
+      · cases hpr with
+        | refl _ _ => exact .inl hs_in
+        | step _ b _ _ hab t => exact .inr ⟨b, List.mem_append_left _ ((hQ b).mp hab), t⟩
+      · exact .inr ⟨p, List.mem_append_right _ hp, hpr⟩
+
+
+/-- A `forIn` over `Loop` in `Id` ends in a state meeting `Q` if every turn from a state meeting `Pr` either
+stops in `Q` or continues in `Pr` and `r`, a well-founded relation. -/
+theorem loop_inv {σ : Type} (r : σ → σ → Prop) (hr : WellFounded r) (Pr Q : σ → Prop)
+    (F : Unit → σ → Id (ForInStep σ))
+    (hF : ∀ s, Pr s → match F () s with | .done s' => Q s' | .yield s' => Pr s' ∧ r s' s) :
+    ∀ b, Pr b → Q (forIn (m := Id) Lean.Loop.mk b F) := by
+  intro b
+  induction b using hr.induction with
+  | _ b ih =>
+  intro hb
+  simp only [ForIn.forIn]
+  rw [Lean.Loop.forIn_eq_of_monadTail]
+  have h := hF b hb
+  revert h
+  generalize F () b = x
+  cases x with
+  | done s' => exact id
+  | yield s' => exact fun h => ih s' h.2 h.1
+
+theorem Stack.push_items (s : Stack) (x : StateID) : (s.push x).items = s.items.push x := by
+  unfold Stack.push Stack.reserve; split <;> rfl
+
+theorem Stack.extend_items (s : Stack) (xs : Array StateID) : (s.extend xs).items = s.items ++ xs := by
+  unfold Stack.extend Stack.reserve; split <;> rfl
+
+theorem Stack.pop_items (s : Stack) : s.pop.items = s.items.pop := rfl
+
+theorem insert_new (s : SparseSet) (x : StateID) (h : s.contains x = false) :
+    s.insert x = (s.add x, true) := by
+  unfold SparseSet.insert; simp [h]
+
+theorem insert_old (s : SparseSet) (x : StateID) (h : s.contains x = true) :
+    s.insert x = (s, false) := by
+  unfold SparseSet.insert; simp [h]
+
+theorem arr_rev_cons {α : Type} [Inhabited α] (a : Array α) (h : a.size ≠ 0) :
+    a.toList.reverse = a[a.size - 1]! :: a.pop.toList.reverse := by
+  have hl : a.toList ≠ [] := by simpa using h
+  have h1 : a.toList = a.toList.dropLast ++ [a.toList.getLast hl] := (List.dropLast_concat_getLast hl).symm
+  rw [Array.toList_pop]
+  have h2 : a[a.size - 1]! = a.toList.getLast hl := by
+    rw [getElem!_pos a (a.size - 1) (by omega), List.getLast_eq_getElem]
+    simp
+  rw [h2]
+  simpa using congrArg List.reverse h1
+
+
+/-- The body of `epsilonClosure`'s inner `repeat` (copied): the state is the stack, the set, and the state in hand. -/
+def ecIn (nfa : NFA) (lookHave : LookSet) (s : Stack × SparseSet × StateID) :
+    ForInStep (Stack × SparseSet × StateID) :=
+  if (!(s.2.1.insert s.2.2).2) = true then ForInStep.done (s.1, (s.2.1.insert s.2.2).1, s.2.2)
+  else
+    match nfa.state s.2.2 with
+    | .byteRange _ => ForInStep.done (s.1, (s.2.1.insert s.2.2).1, s.2.2)
+    | .sparse _ => ForInStep.done (s.1, (s.2.1.insert s.2.2).1, s.2.2)
+    | .fail => ForInStep.done (s.1, (s.2.1.insert s.2.2).1, s.2.2)
+    | .match _ => ForInStep.done (s.1, (s.2.1.insert s.2.2).1, s.2.2)
+    | .look look nxt =>
+      if (!lookHave.contains look) = true then ForInStep.done (s.1, (s.2.1.insert s.2.2).1, s.2.2)
+      else ForInStep.yield (s.1, (s.2.1.insert s.2.2).1, nxt)
+    | .union alternates =>
+      match alternates[0]? with
+      | none => ForInStep.done (s.1, (s.2.1.insert s.2.2).1, s.2.2)
+      | some first =>
+        ForInStep.yield (s.1.extend (alternates.extract 1).reverse, (s.2.1.insert s.2.2).1, first)
+    | .binaryUnion alt1 alt2 => ForInStep.yield (s.1.push alt2, (s.2.1.insert s.2.2).1, alt1)
+    | .capture nxt _ _ _ => ForInStep.yield (s.1, (s.2.1.insert s.2.2).1, nxt)
+
+/-- `epsilonClosure`'s inner `repeat`, run from a state. -/
+def ecInner (nfa : NFA) (lookHave : LookSet) (s : Stack × SparseSet × StateID) : Stack × SparseSet × StateID :=
+  forIn (m := Id) Lean.Loop.mk s fun _ s => ecIn nfa lookHave s
+
+/-- The body of `epsilonClosure`'s `while` (copied). -/
+def ecOut (nfa : NFA) (lookHave : LookSet) (s : Stack × SparseSet) : ForInStep (Stack × SparseSet) :=
+  if h : s.1.items.size > 0 then
+    ForInStep.yield ((ecInner nfa lookHave (s.1.pop, s.2, s.1.items[s.1.items.size - 1])).1,
+      (ecInner nfa lookHave (s.1.pop, s.2, s.1.items[s.1.items.size - 1])).2.1)
+  else ForInStep.done (s.1, s.2)
+
+theorem epsilonClosure_eq (nfa : NFA) (sid : StateID) (lookHave : LookSet) (stack : Stack) (set : SparseSet) :
+    epsilonClosure nfa sid lookHave stack set =
+      if (!(nfa.state sid).isEpsilon) = true then (stack, (set.insert sid).1)
+      else forIn (m := Id) Lean.Loop.mk (stack.push sid, set) fun _ s => ecOut nfa lookHave s := by
+  unfold epsilonClosure
+  simp only [Id.run, bind, pure]
+  split
+  · rfl
+  · rfl
+
+
+theorem ecIn_spec (nfa : NFA) (lookHave : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (V0 : List StateID) (sid : StateID) (stk : Stack) (set : SparseSet) (id : StateID) (P : List StateID)
+    (hci : ClosureInvL nfa lookHave nfa.states.size V0 sid set (id :: P))
+    (hs : stk.items.toList.reverse = P) :
+    match ecIn nfa lookHave (stk, set, id) with
+    | .done s' => ∃ P', ClosureInvL nfa lookHave nfa.states.size V0 sid s'.2.1 P' ∧
+        s'.1.items.toList.reverse = P' ∧
+        ((s'.2.1.len = set.len ∧ s'.1.items = stk.items) ∨ set.len < s'.2.1.len)
+    | .yield s' => ∃ P', ClosureInvL nfa lookHave nfa.states.size V0 sid s'.2.1 (s'.2.2 :: P') ∧
+        s'.1.items.toList.reverse = P' ∧ set.len < s'.2.1.len := by
+  have hid : id.asUsize < nfa.states.size := hci.pend_lt id (List.mem_cons_self ..)
+  by_cases hc : set.contains id = true
+  · simp only [ecIn, insert_old _ _ hc]
+    exact ⟨P, hci.skip ((SparseSet.contains_iff hci.wf id).mp hc), hs, Or.inl ⟨rfl, rfl⟩⟩
+  · have hc' : set.contains id = false := by simpa using hc
+    have hnm : id ∉ members set := fun h => hc ((SparseSet.contains_iff hci.wf id).mpr h)
+    have hlen : (set.add id).len = set.len + 1 :=
+      Nfa.Thompson.SparseSet.add_len set id (by
+        have := hci.wf.len_lt hid hnm
+        have := hci.wf.1
+        unfold SparseSet.capacity; omega)
+    have hlt : set.len < (set.add id).len := by omega
+    have hQlt : ∀ y ∈ (nfa.state id).succs, y.asUsize < nfa.states.size := hwf.succs_lt id hid
+    have term : (∀ y, ¬ nfa.EpsStepL lookHave id y) →
+        ∃ P', ClosureInvL nfa lookHave nfa.states.size V0 sid (set.add id) P' ∧
+          stk.items.toList.reverse = P' ∧ ((set.add id).len = set.len ∧ stk.items = stk.items ∨
+            set.len < (set.add id).len) :=
+      fun hno => ⟨P, by
+        simpa using hci.add (Q := []) hsz hnm (fun y => ⟨fun h => absurd h (hno y), nofun⟩) (by simp),
+        hs, Or.inr (by omega)⟩
+    have recur : ∀ (nx : StateID) (Q P1 : List StateID),
+        (∀ y, nfa.EpsStepL lookHave id y ↔ y ∈ Q) → (∀ y ∈ Q, y.asUsize < nfa.states.size) →
+        nx :: P1 = Q ++ P →
+        ClosureInvL nfa lookHave nfa.states.size V0 sid (set.add id) (nx :: P1) :=
+      fun nx Q P1 hq hqlt he => by rw [he]; exact hci.add hsz hnm hq hqlt
+    cases hst : nfa.state id with
+    | byteRange t =>
+      simp only [ecIn, insert_new _ _ hc', hst]
+      exact term (fun y hy => by simp [NFA.EpsStepL, hst] at hy)
+    | sparse t =>
+      simp only [ecIn, insert_new _ _ hc', hst]
+      exact term (fun y hy => by simp [NFA.EpsStepL, hst] at hy)
+    | fail =>
+      simp only [ecIn, insert_new _ _ hc', hst]
+      exact term (fun y hy => by simp [NFA.EpsStepL, hst] at hy)
+    | «match» p =>
+      simp only [ecIn, insert_new _ _ hc', hst]
+      exact term (fun y hy => by simp [NFA.EpsStepL, hst] at hy)
+    | look l nxt =>
+      by_cases hl : lookHave.contains l = true
+      · simp only [ecIn, insert_new _ _ hc', hst, hl]
+        refine ⟨P, recur nxt [nxt] P (fun y => by simp [NFA.EpsStepL, hst, hl, eq_comm]) ?_ (by simp), hs, hlt⟩
+        intro y hy; simp at hy; subst hy; exact hQlt y (by simp [hst, Nfa.Thompson.State.succs])
+      · have hl' : lookHave.contains l = false := by simpa using hl
+        simp only [ecIn, insert_new _ _ hc', hst, hl']
+        exact term (fun y hy => by simp [NFA.EpsStepL, hst, hl'] at hy)
+    | union alts =>
+      cases h0 : alts[0]? with
+      | none =>
+        simp only [ecIn, insert_new _ _ hc', hst, h0]
+        refine term (fun y hy => ?_)
+        have : alts = #[] := by
+          rcases alts with ⟨_ | ⟨a, l⟩⟩
+          · rfl
+          · simp at h0
+        simp [NFA.EpsStepL, hst, this] at hy
+      | some first =>
+        have hext : alts.toList = first :: (alts.extract 1).toList := by
+          rcases alts with ⟨_ | ⟨a, l⟩⟩
+          · simp at h0
+          · simp at h0; subst h0; simp
+        simp only [ecIn, insert_new _ _ hc', hst, h0]
+        refine ⟨(alts.extract 1).toList ++ P, recur first alts.toList _ (fun y => by simp [NFA.EpsStepL, hst]) ?_
+          (by rw [hext]; rfl), ?_, hlt⟩
+        · intro y hy; apply hQlt y; simpa [hst, Nfa.Thompson.State.succs] using hy
+        · simp [Stack.extend_items, hs]
+    | binaryUnion a b =>
+      simp only [ecIn, insert_new _ _ hc', hst]
+      refine ⟨b :: P, recur a [a, b] (b :: P) (fun y => by simp [NFA.EpsStepL, hst]) ?_ (by simp),
+        by simp [Stack.push_items, hs], hlt⟩
+      intro y hy; apply hQlt y; simp [hst, Nfa.Thompson.State.succs] at hy ⊢; exact hy
+    | capture nxt p g sl =>
+      simp only [ecIn, insert_new _ _ hc', hst]
+      refine ⟨P, recur nxt [nxt] P (fun y => by simp [NFA.EpsStepL, hst, eq_comm]) ?_ (by simp), hs, hlt⟩
+      intro y hy; simp at hy; subst hy; exact hQlt y (by simp [hst, Nfa.Thompson.State.succs])
+
+
+theorem ecInner_spec (nfa : NFA) (lookHave : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (V0 : List StateID) (sid : StateID) (st0 : Stack × SparseSet × StateID) (P : List StateID)
+    (h0 : ClosureInvL nfa lookHave nfa.states.size V0 sid st0.2.1 (st0.2.2 :: P))
+    (hs0 : st0.1.items.toList.reverse = P) :
+    ∃ P', ClosureInvL nfa lookHave nfa.states.size V0 sid (ecInner nfa lookHave st0).2.1 P' ∧
+      (ecInner nfa lookHave st0).1.items.toList.reverse = P' ∧
+      (((ecInner nfa lookHave st0).2.1.len = st0.2.1.len ∧ (ecInner nfa lookHave st0).1.items = st0.1.items) ∨
+        st0.2.1.len < (ecInner nfa lookHave st0).2.1.len) := by
+  let rel : Stack × SparseSet × StateID → Prop := fun s =>
+    (s.2.1.len = st0.2.1.len ∧ s.1.items = st0.1.items) ∨ st0.2.1.len < s.2.1.len
+  refine loop_inv (fun s' s => nfa.states.size - s'.2.1.len < nfa.states.size - s.2.1.len)
+    (InvImage.wf (fun s : Stack × SparseSet × StateID => nfa.states.size - s.2.1.len) Nat.lt_wfRel.wf)
+    (fun s => ∃ P, ClosureInvL nfa lookHave nfa.states.size V0 sid s.2.1 (s.2.2 :: P) ∧
+      s.1.items.toList.reverse = P ∧ rel s)
+    (fun s => ∃ P', ClosureInvL nfa lookHave nfa.states.size V0 sid s.2.1 P' ∧ s.1.items.toList.reverse = P' ∧ rel s)
+    _ ?_ st0 ⟨P, h0, hs0, Or.inl ⟨rfl, rfl⟩⟩
+  rintro ⟨stk, set, id⟩ ⟨P1, hci, hs, hrel⟩
+  have key := ecIn_spec nfa lookHave hwf hsz V0 sid stk set id P1 hci hs
+  have hlenle := hci.wf.2.2.1
+  dsimp only
+  generalize ecIn nfa lookHave (stk, set, id) = x at key ⊢
+  cases x with
+  | done s' =>
+    obtain ⟨P', h1, h2, h3⟩ := key
+    refine ⟨P', h1, h2, ?_⟩
+    simp only [rel] at hrel ⊢
+    rcases hrel with ⟨ha, hb⟩ | hrel <;> rcases h3 with ⟨hc, hd⟩ | h3 <;> first | omega | (left; exact ⟨by omega, by rw [hd, hb]⟩)
+  | yield s' =>
+    obtain ⟨P', h1, h2, h3⟩ := key
+    have := h1.wf.2.2.1
+    refine ⟨⟨P', h1, h2, ?_⟩, by omega⟩
+    simp only [rel] at hrel ⊢
+    right; omega
+
+
+theorem ecOuter_spec (nfa : NFA) (lookHave : LookSet) (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT)
+    (V0 : List StateID) (sid : StateID) (st0 : Stack × SparseSet) (P : List StateID)
+    (h0 : ClosureInvL nfa lookHave nfa.states.size V0 sid st0.2 P) (hs0 : st0.1.items.toList.reverse = P) :
+    ClosureInvL nfa lookHave nfa.states.size V0 sid
+        (forIn (m := Id) Lean.Loop.mk st0 fun _ s => ecOut nfa lookHave s).2 [] ∧
+      (forIn (m := Id) Lean.Loop.mk st0 fun _ s => ecOut nfa lookHave s).1.items = #[] := by
+  refine loop_inv (fun s' s => Prod.Lex (· < ·) (· < ·) (nfa.states.size - s'.2.len, s'.1.items.size)
+      (nfa.states.size - s.2.len, s.1.items.size))
+    (InvImage.wf (fun s : Stack × SparseSet => (nfa.states.size - s.2.len, s.1.items.size))
+      (Prod.lex Nat.lt_wfRel Nat.lt_wfRel).wf)
+    (fun s => ∃ P, ClosureInvL nfa lookHave nfa.states.size V0 sid s.2 P ∧ s.1.items.toList.reverse = P)
+    (fun s => ClosureInvL nfa lookHave nfa.states.size V0 sid s.2 [] ∧ s.1.items = #[])
+    _ ?_ st0 ⟨P, h0, hs0⟩
+  rintro ⟨stk, set⟩ ⟨P1, hci, hs⟩
+  dsimp only
+  by_cases hh : stk.items.size > 0
+  · have hne : stk.items.size ≠ 0 := by omega
+    simp only [ecOut, hh, dite_true]
+    have hP : P1 = stk.items[stk.items.size - 1] :: stk.pop.items.toList.reverse := by
+      rw [← hs, arr_rev_cons stk.items hne, getElem!_pos stk.items (stk.items.size - 1) (by omega)]
+      rfl
+    subst hP
+    obtain ⟨P', h1, h2, h3⟩ := ecInner_spec nfa lookHave hwf hsz V0 sid
+      (stk.pop, set, stk.items[stk.items.size - 1]) _ hci rfl
+    refine ⟨⟨P', h1, h2⟩, ?_⟩
+    have hle := hci.wf.2.2.1
+    have hle' := h1.wf.2.2.1
+    rw [Prod.lex_def]
+    simp only [Stack.pop_items] at h3 ⊢
+    rcases h3 with ⟨ha, hb⟩ | hlt
+    · right; refine ⟨by omega, ?_⟩; rw [hb]; simp; omega
+    · left; omega
+  · have h0 : stk.items.size = 0 := by omega
+    have : stk.items = #[] := Array.eq_empty_of_size_eq_zero h0
+    simp only [ecOut, hh, dite_false]
+    refine ⟨?_, this⟩
+    have hP : P1 = [] := by rw [← hs, this]; rfl
+    subst hP; exact hci
+
+
+theorem closure_init (nfa : NFA) (lookHave : LookSet) (set : SparseSet) (sid : StateID)
+    (hset : set.Wf nfa.states.size) (hsid : sid.asUsize < nfa.states.size) :
+    ClosureInvL nfa lookHave nfa.states.size (members set) sid set [sid] where
+  wf := hset
+  pre := ⟨[], by simp⟩
+  sound := fun x hx hx0 => absurd hx hx0
+  pend_lt := fun p hp => by simp at hp; subst hp; exact hsid
+  pend := fun p hp => by
+    simp at hp; subst hp
+    by_cases h : p ∈ members set
+    · exact .inl h
+    · exact .inr (.refl p h)
+  closed := fun x hx hx0 => absurd hx hx0
+  complete := fun r hr => .inr ⟨sid, List.mem_cons_self .., hr⟩
+
+theorem closure_concl (nfa : NFA) (lookHave : LookSet) (set ns : SparseSet) (sid : StateID)
+    (h : ClosureInvL nfa lookHave nfa.states.size (members set) sid ns []) :
+    ns.Wf nfa.states.size ∧ ∃ new, members ns = members set ++ new ∧
+      (∀ r, r ∈ new ↔ nfa.EpsReachL lookHave (· ∈ members set) sid r) ∧
+      (∀ x ∈ new, ∀ y, nfa.EpsStepL lookHave x y → y ∈ members ns) := by
+  refine ⟨h.wf, ?_⟩
+  obtain ⟨new, hnew⟩ := h.pre
+  have hnd := h.wf.nodup
+  rw [hnew] at hnd
+  have hdis : ∀ x ∈ new, x ∉ members set := fun x hx hx0 =>
+    (List.nodup_append.mp hnd).2.2 x hx0 x hx rfl
+  refine ⟨new, hnew, fun r => ⟨fun hr => ?_, fun hr => ?_⟩, fun x hx y hxy => ?_⟩
+  · exact h.sound r (by rw [hnew]; exact List.mem_append_right _ hr) (hdis r hr)
+  · rcases h.complete r hr with h1 | ⟨p, hp, _⟩
+    · rw [hnew] at h1
+      rcases List.mem_append.mp h1 with h2 | h2
+      · exact absurd h2 hr.not_tgt
+      · exact h2
+    · exact absurd hp (by simp)
+  · have hx' : x ∈ members ns := by rw [hnew]; exact List.mem_append_right _ hx
+    rcases h.closed x hx' (hdis x hx) y hxy with h1 | h1
+    · exact h1
+    · exact absurd h1 (by simp)
+
+/-- The DFA's epsilon closure adds exactly the states `EpsReachL` reaches from `sid` that were not in the set, and
+the new members are closed under `EpsStepL`. After lean-regex's `UpperInv` and `LowerInvStep`
+(`correctness/RegexCorrectness/VM/EpsilonClosure/Lemmas.lean`), as `PikeVM.epsilonClosure_spec` is. -/
+theorem epsilonClosure_spec (nfa : NFA) (lookHave : LookSet) (stack : Stack) (set : SparseSet) (sid : StateID)
+    (hwf : nfa.WF) (hsz : nfa.states.size ≤ StateID.LIMIT) (hset : set.Wf nfa.states.size)
+    (hstack : stack.items = #[]) (hsid : sid.asUsize < nfa.states.size) :
+    (epsilonClosure nfa sid lookHave stack set).2.Wf nfa.states.size ∧
+      (epsilonClosure nfa sid lookHave stack set).1.items = #[] ∧
+      ∃ new, SparseSet.members (epsilonClosure nfa sid lookHave stack set).2 = SparseSet.members set ++ new ∧
+        (∀ r, r ∈ new ↔ nfa.EpsReachL lookHave (· ∈ SparseSet.members set) sid r) ∧
+        (∀ x ∈ new, ∀ y, nfa.EpsStepL lookHave x y →
+          y ∈ SparseSet.members (epsilonClosure nfa sid lookHave stack set).2) := by
+  rw [epsilonClosure_eq]
+  have hinit := closure_init nfa lookHave set sid hset hsid
+  by_cases he : (!(nfa.state sid).isEpsilon) = true
+  · simp only [he, ite_true]
+    have hno : ∀ y, ¬ nfa.EpsStepL lookHave sid y := by
+      intro y hy
+      have : (nfa.state sid).isEpsilon = false := by simpa using he
+      revert hy this
+      unfold NFA.EpsStepL
+      cases nfa.state sid <;> simp [Nfa.Thompson.State.isEpsilon]
+    by_cases hc : set.contains sid = true
+    · rw [insert_old _ _ hc]
+      have := closure_concl nfa lookHave set set sid (hinit.skip ((SparseSet.contains_iff hset sid).mp hc))
+      exact ⟨this.1, hstack, this.2⟩
+    · have hc' : set.contains sid = false := by simpa using hc
+      rw [insert_new _ _ hc']
+      have hnm : sid ∉ members set := fun h => hc ((SparseSet.contains_iff hset sid).mpr h)
+      have := closure_concl nfa lookHave set _ sid (by
+        simpa using hinit.add (Q := []) hsz hnm (fun y => ⟨fun h => absurd h (hno y), nofun⟩) (by simp))
+      exact ⟨this.1, hstack, this.2⟩
+  · simp only [he]
+    have hP : (stack.push sid).items.toList.reverse = [sid] := by simp [Stack.push_items, hstack]
+    have := ecOuter_spec nfa lookHave hwf hsz (members set) sid (stack.push sid, set) [sid] hinit hP
+    have h2 := closure_concl nfa lookHave set _ sid this.1
+    exact ⟨h2.1, this.2, h2.2⟩
+
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.epsilonClosure_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms epsilonClosure_spec
+
+
+theorem epsStepL_iff (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (lookHave : LookSet) (a b : StateID)
+    (hlook : ∀ q l n, nfa.state q = .look l n →
+      (lookHave.contains l = true ↔ nfa.lookMatcher.matches l hay pos hs = true)) :
+    nfa.EpsStepL lookHave a b ↔ nfa.EpsStep hay hs pos a b := by
+  rw [NFA.epsStep_iff]
+  unfold NFA.EpsStepL
+  cases hst : nfa.state a with
+  | look l next => simp only [hlook a l next hst]
+  | _ => rfl
+
+theorem epsReachL_iff (nfa : NFA) (hay : ByteArray) (hs pos : Nat) (lookHave : LookSet) (S : StateID → Prop)
+    (a b : StateID)
+    (hlook : ∀ q l n, nfa.state q = .look l n →
+      (lookHave.contains l = true ↔ nfa.lookMatcher.matches l hay pos hs = true)) :
+    nfa.EpsReachL lookHave S a b ↔ nfa.EpsReach hay hs pos S a b := by
+  constructor
+  · intro h
+    induction h with
+    | refl a ha => exact .refl a ha
+    | step a b c ha hab _ ih => exact .step a b c ha ((epsStepL_iff nfa hay hs pos lookHave a b hlook).mp hab) ih
+  · intro h
+    induction h with
+    | refl a ha => exact .refl a ha
+    | step a b c ha hab _ ih => exact .step a b c ha ((epsStepL_iff nfa hay hs pos lookHave a b hlook).mpr hab) ih
+
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.epsReachL_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms epsReachL_iff
 
 end Leangrep.RegexAutomata.Util.Determinize
