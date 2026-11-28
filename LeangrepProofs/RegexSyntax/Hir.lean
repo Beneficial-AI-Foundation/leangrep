@@ -1531,4 +1531,2287 @@ theorem eqb_matches (a b : Hir) (h : Hir.eqb a b = true) (lm : LookMatcher) (hay
 #guard_msgs in
 #print axioms eqb_matches
 
+
+/-! ### The smart constructors mean what they say, and keep `WF` (P20.7) -/
+
+/-- A class is canonical as its kind requires (P13.33's `CanonB`, `CanonU`). -/
+def Class.Canon : Class → Prop
+  | .bytes c => CanonB c.ranges
+  | .unicode c => CanonU c.ranges
+
+
+
+theorem empty_spec :
+    Hir.empty.WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs Hir.empty s e ↔ e = s := by
+  refine ⟨.empty, fun lm hay hs s e => matches_empty_iff⟩
+
+
+/-- info: 'Leangrep.RegexSyntax.Hir.empty_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms empty_spec
+
+theorem look_spec (l : Look) :
+    (Hir.look l).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (Hir.look l) s e ↔ e = s ∧ lm.matches l hay s hs = true := by
+  refine ⟨.look l, fun lm hay hs s e => ?_⟩
+  show Matches lm hay hs ⟨.look l, Properties.look l⟩ s e ↔ _
+  rw [matches_look_iff]
+  exact and_comm
+
+
+/-- info: 'Leangrep.RegexSyntax.Hir.look_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms look_spec
+
+theorem toUTF8_singleton (c : Char) : (String.singleton c).toUTF8.data.toList = String.utf8EncodeChar c := by
+  have : String.singleton c = "".push c := rfl
+  rw [this, String.toUTF8, String.toByteArray_push]
+  simp [List.utf8Encode]
+
+
+
+theorem classBytes_literal {x : ClassBytes} {bytes : ByteArray} (h : x.literal = some bytes) :
+    ∃ b, bytes = ⟨#[b]⟩ ∧ ∀ c, x.Has c ↔ c = b := by
+  have h' : (match x.ranges with
+      | #[r] => if r.start == r.end then some (⟨#[r.start]⟩ : ByteArray) else none
+      | _ => none) = some bytes := h
+  clear h
+  generalize hr : x.ranges = rs at h'
+  rcases rs with ⟨_ | ⟨r, _ | ⟨r2, t⟩⟩⟩
+  · change none = some bytes at h'; cases h'
+  · change (if r.start == r.end then some (⟨#[r.start]⟩ : ByteArray) else none) = some bytes at h'
+    split at h'
+    · rename_i hse
+      have hse : r.start = r.end := by simpa using hse
+      cases h'
+      refine ⟨r.start, rfl, fun c => ?_⟩
+      unfold ClassBytes.Has
+      rw [hr]
+      simp only [List.toList_toArray, List.mem_singleton, exists_eq_left]
+      constructor
+      · rintro ⟨h1, h2⟩
+        rw [← hse] at h2
+        exact UInt8.le_antisymm h2 h1
+      · intro h; subst h; exact ⟨UInt8.le_refl _, hse ▸ UInt8.le_refl _⟩
+    · cases h'
+  · change none = some bytes at h'; cases h'
+
+
+
+theorem classUnicode_literal {x : ClassUnicode} {bytes : ByteArray} (h : x.literal = some bytes) :
+    ∃ ch, bytes.data.toList = String.utf8EncodeChar ch ∧ ∀ c, x.Has c ↔ c = ch := by
+  have h' : (match x.ranges with
+      | #[r] => if r.start == r.end then some (String.singleton r.start).toUTF8 else none
+      | _ => none) = some bytes := h
+  clear h
+  generalize hr : x.ranges = rs at h'
+  rcases rs with ⟨_ | ⟨r, _ | ⟨r2, t⟩⟩⟩
+  · change none = some bytes at h'; cases h'
+  · change (if r.start == r.end then some (String.singleton r.start).toUTF8 else none) = some bytes at h'
+    split at h'
+    · rename_i hse
+      have hse : r.start = r.end := by simpa using hse
+      cases h'
+      refine ⟨r.start, toUTF8_singleton _, fun c => ?_⟩
+      unfold ClassUnicode.Has
+      rw [hr]
+      simp only [List.mem_singleton, exists_eq_left]
+      constructor
+      · rintro ⟨h1, h2⟩
+        rw [← hse] at h2
+        exact Char.le_antisymm h2 h1
+      · intro h; subst h; exact ⟨Char.le_refl _, hse ▸ Char.le_refl _⟩
+    · cases h'
+  · change none = some bytes at h'; cases h'
+
+
+
+theorem fail_wf : Hir.fail.WF :=
+  .classBytes ClassBytes.empty (canonB_new #[] (by intro r hr; simp at hr))
+
+
+
+theorem fail_matches (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) : ¬ Matches lm hay hs Hir.fail s e := by
+  intro h
+  have h' : Matches lm hay hs ⟨.class (.bytes ClassBytes.empty), Properties.class (.bytes ClassBytes.empty)⟩ s e := h
+  rw [matches_classBytes_iff] at h'
+  obtain ⟨b, -, ⟨r, hr, -⟩, -⟩ := h'
+  have : ClassBytes.empty.ranges = #[] := by decide
+  rw [this] at hr; simp at hr
+
+
+/-- A class is canonical as its kind requires (P13.33's `CanonB`, `CanonU`). -/
+
+
+
+theorem literal_aux (bytes : ByteArray) :
+    (Hir.literal bytes).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (Hir.literal bytes) s e ↔ BytesAt hay s bytes.data.toList ∧ e = s + bytes.size := by
+  unfold Hir.literal
+  by_cases hb : bytes.isEmpty = true
+  · simp only [hb, ite_true]
+    have h0 : bytes.size = 0 := by simpa [ByteArray.isEmpty] using hb
+    have h1 : bytes.data.toList = [] :=
+      List.eq_nil_of_length_eq_zero (by rw [Array.length_toList]; exact h0)
+    refine ⟨.empty, fun lm hay hs s e => ?_⟩
+    show Matches lm hay hs ⟨.empty, Properties.empty⟩ s e ↔ _
+    rw [matches_empty_iff, h0, h1]
+    simp [BytesAt]
+  · simp only [hb, Bool.false_eq_true, ite_false]
+    exact ⟨.literal ⟨bytes⟩, fun lm hay hs s e => matches_literal_iff⟩
+
+
+
+theorem class_spec (cls : Class) (hc : cls.Canon) :
+    (Hir.class cls).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (Hir.class cls) s e ↔ Matches lm hay hs ⟨.class cls, Properties.class cls⟩ s e := by
+  have hwf : (⟨.class cls, Properties.class cls⟩ : Hir).WF := by
+    cases cls with
+    | unicode c => exact .classUnicode c hc
+    | bytes c => exact .classBytes c hc
+  unfold Hir.class
+  by_cases he : cls.isEmpty = true
+  · simp only [he, ite_true]
+    refine ⟨fail_wf, fun lm hay hs s e => ?_⟩
+    constructor
+    · intro h; exact (fail_matches lm hay hs s e h).elim
+    · intro h
+      exfalso
+      cases cls with
+      | unicode c =>
+        rw [matches_classUnicode_iff] at h
+        obtain ⟨ch, -, hh, -⟩ := h
+        exact not_memU_of_isEmpty c.ranges he ch hh
+      | bytes c =>
+        rw [matches_classBytes_iff] at h
+        obtain ⟨b, -, hh, -⟩ := h
+        exact not_memB_of_isEmpty c.ranges he b hh
+  · simp only [he, Bool.false_eq_true, ite_false]
+    rcases hl : cls.literal with _ | bytes
+    · simp only [hl]
+      exact ⟨hwf, fun _ _ _ _ _ => trivial⟩
+    · simp only [hl]
+      refine ⟨(literal_aux bytes).1, fun lm hay hs s e => ?_⟩
+      rw [(literal_aux bytes).2]
+      cases cls with
+      | bytes x =>
+        obtain ⟨b, rfl, hh⟩ := classBytes_literal hl
+        rw [matches_classBytes_iff]
+        simp only [hh]
+        constructor
+        · rintro ⟨h1, h2⟩
+          exact ⟨b, h1, rfl, h2⟩
+        · rintro ⟨b', h1, rfl, h2⟩
+          exact ⟨h1, h2⟩
+      | unicode x =>
+        obtain ⟨ch, hb, hh⟩ := classUnicode_literal hl
+        rw [matches_classUnicode_iff]
+        simp only [hh, hb]
+        have hsz : bytes.size = (String.utf8EncodeChar ch).length := by
+          rw [← hb, Array.length_toList]; rfl
+        rw [hsz]
+        constructor
+        · rintro ⟨h1, h2⟩
+          exact ⟨ch, h1, rfl, h2⟩
+        · rintro ⟨c, h1, rfl, h2⟩
+          exact ⟨h1, h2⟩
+
+
+/-- info: 'Leangrep.RegexSyntax.Hir.class_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms class_spec
+
+theorem u32_min_toNat (a b : UInt32) : (min a b).toNat = min a.toNat b.toNat := by
+  show (if a ≤ b then a else b).toNat = _
+  split <;> rename_i h <;> rw [UInt32.le_iff_toNat_le] at h <;> omega
+
+
+
+section repspec
+
+
+
+variable {lm : LookMatcher} {hay : ByteArray} {hs : Nat}
+
+
+
+theorem rep_empty_iff {x : Hir} (hsub : ∀ m e, Matches lm hay hs x m e → e = m) :
+    ∀ (n s e : Nat), MatchesRep lm hay hs x n s e ↔ e = s ∧ (n = 0 ∨ Matches lm hay hs x s s) := by
+  intro n
+  induction n with
+  | zero =>
+    intro s e
+    rw [rep_zero_iff]
+    exact ⟨fun h => ⟨h.symm, Or.inl rfl⟩, fun h => h.1.symm⟩
+  | succ n ih =>
+    intro s e
+    rw [rep_succ_iff]
+    constructor
+    · rintro ⟨m, h1, h2⟩
+      have := hsub s m h1
+      subst this
+      exact ⟨((ih _ _).mp h2).1, Or.inr h1⟩
+    · rintro ⟨rfl, h | h⟩
+      · exact absurd h (Nat.succ_ne_zero n)
+      · exact ⟨e, h, (ih e e).mpr ⟨rfl, Or.inr h⟩⟩
+
+
+
+theorem rep_sub_empty_matches (rep : Repetition) (p : Properties)
+    (hsub : ∀ m e, Matches lm hay hs rep.sub m e → e = m)
+    (hm : ∀ m, rep.max = some m → rep.min ≤ m) (s e : Nat) :
+    Matches lm hay hs ⟨.repetition rep, p⟩ s e ↔
+      e = s ∧ (Matches lm hay hs rep.sub s s ∨ rep.min.toNat = 0) := by
+  rw [matches_repetition_iff]
+  constructor
+  · rintro ⟨n, hmin, hmax, hr⟩
+    obtain ⟨he, h⟩ := (rep_empty_iff hsub n s e).mp hr
+    refine ⟨he, ?_⟩
+    rcases h with h | h
+    · right; omega
+    · left; exact h
+  · rintro ⟨he, h⟩
+    subst he
+    rcases h with h | h
+    · exact ⟨rep.min.toNat, Nat.le_refl _, fun m hmx => UInt32.le_iff_toNat_le.mp (hm m hmx),
+        (rep_empty_iff hsub _ _ _).mpr ⟨rfl, Or.inr h⟩⟩
+    · exact ⟨0, by omega, fun m _ => Nat.zero_le _, (rep_empty_iff hsub _ _ _).mpr ⟨rfl, Or.inl rfl⟩⟩
+
+
+
+end repspec
+
+
+
+theorem repetition_core (rep : Repetition) (hwf : rep.sub.WF) (hm : ∀ m, rep.max = some m → rep.min ≤ m) :
+    (if (rep.min == 0 && rep.max == some 0) = true then Hir.empty
+      else if (rep.min == 1 && rep.max == some 1) = true then rep.sub
+      else ⟨.repetition rep, Properties.repetition rep⟩ : Hir).WF ∧
+    ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (if (rep.min == 0 && rep.max == some 0) = true then Hir.empty
+        else if (rep.min == 1 && rep.max == some 1) = true then rep.sub
+        else ⟨.repetition rep, Properties.repetition rep⟩ : Hir) s e ↔
+      Matches lm hay hs ⟨.repetition rep, Properties.repetition rep⟩ s e := by
+  by_cases h0 : (rep.min == 0 && rep.max == some 0) = true
+  · simp only [h0, ite_true]
+    refine ⟨.empty, fun lm hay hs s e => ?_⟩
+    simp only [Bool.and_eq_true, beq_iff_eq] at h0
+    obtain ⟨hmin, hmax⟩ := h0
+    show Matches lm hay hs ⟨.empty, Properties.empty⟩ s e ↔ _
+    rw [matches_empty_iff, matches_repetition_iff]
+    have hmin' : rep.min.toNat = 0 := by rw [hmin]; rfl
+    constructor
+    · intro h
+      exact ⟨0, by omega, fun m hm' => by rw [hmax] at hm'; cases hm'; omega, rep_zero_iff.mpr h.symm⟩
+    · rintro ⟨n, h1, h2, h3⟩
+      have := h2 0 hmax
+      have hn : n = 0 := by simp at this; omega
+      subst hn
+      exact (rep_zero_iff.mp h3).symm
+  · simp only [h0, Bool.false_eq_true, ite_false]
+    by_cases h1 : (rep.min == 1 && rep.max == some 1) = true
+    · simp only [h1, ite_true]
+      refine ⟨hwf, fun lm hay hs s e => ?_⟩
+      simp only [Bool.and_eq_true, beq_iff_eq] at h1
+      obtain ⟨hmin, hmax⟩ := h1
+      rw [matches_repetition_iff]
+      have hmin' : rep.min.toNat = 1 := by rw [hmin]; rfl
+      constructor
+      · intro h
+        refine ⟨1, by omega, fun m hm' => by rw [hmax] at hm'; cases hm'; decide, ?_⟩
+        rw [rep_succ_iff]
+        exact ⟨e, h, rep_zero_iff.mpr rfl⟩
+      · rintro ⟨n, h2, h3, h4⟩
+        have := h3 1 hmax
+        have hn : n = 1 := by simp at this; omega
+        subst hn
+        obtain ⟨m, hx, hr⟩ := rep_succ_iff.mp h4
+        have := rep_zero_iff.mp hr
+        subst this
+        exact hx
+    · simp only [h1, Bool.false_eq_true, ite_false]
+      exact ⟨.repetition rep hm hwf, fun lm hay hs s e => trivial⟩
+
+
+
+theorem repetition_spec (rep : Repetition) (hwf : rep.sub.WF) (hm : ∀ m, rep.max = some m → rep.min ≤ m) :
+    (Hir.repetition rep).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (Hir.repetition rep) s e ↔
+        Matches lm hay hs ⟨.repetition rep, Properties.repetition rep⟩ s e := by
+  unfold Hir.repetition
+  by_cases hz : (rep.sub.props.maximumLen == some 0) = true
+  · simp only [hz, ite_true]
+    let rep' : Repetition := { rep with min := min rep.min 1, max := some (match rep.max with
+                                                      | some n => min n 1
+                                                      | none => 1) }
+    have hm' : ∀ m, rep'.max = some m → rep'.min ≤ m := by
+      intro m hm0
+      have hm' : (some (match rep.max with | some n => min n 1 | none => 1) : Option UInt32) = some m := hm0
+      cases hrm : rep.max with
+      | none => 
+        rw [hrm] at hm'
+        cases hm'
+        rw [UInt32.le_iff_toNat_le, u32_min_toNat]; exact Nat.min_le_right _ _
+      | some n =>
+        rw [hrm] at hm'
+        cases hm'
+        have := hm n hrm
+        rw [UInt32.le_iff_toNat_le] at this ⊢
+        rw [u32_min_toNat, u32_min_toNat]; omega
+    have core := repetition_core rep' hwf hm'
+    refine ⟨core.1, fun lm hay hs s e => ?_⟩
+    refine (core.2 lm hay hs s e).trans ?_
+    have hsub : ∀ m e, Matches lm hay hs rep.sub m e → e = m := by
+      intro m e' h
+      have h1 := props_sound rep.sub hwf lm hay hs m e' h
+      have h2 := (Matches.span h).1
+      have : rep.sub.props.maximumLen = some 0 := by simpa using hz
+      rw [this] at h1
+      have := h1.2.1
+      simp at this
+      omega
+    refine (rep_sub_empty_matches rep' _ hsub hm' s e).trans (Iff.trans ?_ (rep_sub_empty_matches _ _ hsub hm s e).symm)
+    show _ ∧ (_ ∨ (min rep.min 1).toNat = 0) ↔ _
+    rw [u32_min_toNat]
+    simp only [UInt32.toNat_one, Nat.min_def]
+    constructor <;> rintro ⟨he, h | h⟩ <;> refine ⟨he, ?_⟩
+    · left; exact h
+    · right; split at h <;> omega
+    · left; exact h
+    · right; split <;> omega
+  · simp only [hz, Bool.false_eq_true, ite_false]
+    exact repetition_core rep hwf hm
+
+
+/-- info: 'Leangrep.RegexSyntax.Hir.repetition_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms repetition_spec
+
+theorem capture_spec (cap : Capture) (hwf : cap.sub.WF) :
+    (Hir.capture cap).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (Hir.capture cap) s e ↔ Matches lm hay hs cap.sub s e := by
+  exact ⟨.capture cap hwf, fun lm hay hs s e => matches_capture_iff⟩
+
+
+/-- info: 'Leangrep.RegexSyntax.Hir.capture_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms capture_spec
+
+theorem literal_spec (bytes : ByteArray) :
+    (Hir.literal bytes).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (Hir.literal bytes) s e ↔ BytesAt hay s bytes.data.toList ∧ e = s + bytes.size := by
+  exact literal_aux bytes
+
+
+/-- info: 'Leangrep.RegexSyntax.Hir.literal_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms literal_spec
+
+
+/-! ### `concat_spec` -/
+
+/-- The inner loop of `Hir.concat`, as the elaborator unfolds it (`concat_eq`). -/
+def cInner (sub2 : Hir) (s : Array Hir × Option ByteArray) : ForInStep (Array Hir × Option ByteArray) :=
+  match sub2.kind with
+  | .literal ⟨bytes⟩ => .yield (s.1, some (s.2.getD ByteArray.empty ++ bytes))
+  | _ =>
+    match s.2 with
+    | some prior => .yield ((s.1.push (Hir.literal prior)).push sub2, none)
+    | _ => .yield (s.1.push sub2, s.2)
+
+/-- The outer loop of `Hir.concat`. -/
+def cOuter (sub : Hir) (s : Array Hir × Option ByteArray) : ForInStep (Array Hir × Option ByteArray) :=
+  match sub.kind with
+  | .literal ⟨bytes⟩ => .yield (s.1, some (s.2.getD ByteArray.empty ++ bytes))
+  | .concat subs2 => .yield (forIn (m := Id) subs2.toList (s.1, s.2) cInner)
+  | .empty => .yield (s.1, s.2)
+  | _ =>
+    match s.2 with
+    | some prior => .yield ((s.1.push (Hir.literal prior)).push sub, none)
+    | _ => .yield (s.1.push sub, s.2)
+
+/-- The last `match` of `Hir.concat`. -/
+def cTail (new : Array Hir) : Hir :=
+  match new with
+  | #[] => Hir.empty
+  | #[x] => x
+  | _ => ⟨.concat new, Properties.concat new⟩
+
+/-- What `Hir.concat` does after its loop: flush the pending literal, then `cTail`. -/
+def cFinish (r : Array Hir × Option ByteArray) : Hir :=
+  match r.2 with
+  | some prior => cTail (r.1.push (Hir.literal prior))
+  | _ => cTail r.1
+
+theorem concat_eq (subs : Array Hir) :
+    Hir.concat subs = cFinish (forIn (m := Id) subs.toList (#[], none) cOuter) := by
+  delta Hir.concat
+  simp (config := {iota := false}) only [Id.run, bind, pure, ← Array.forIn_toList]
+  rfl
+
+/-- Two lists match the same sequences. -/
+def SeqEq (L1 L2 : List Hir) : Prop :=
+  ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat), MatchesSeq lm hay hs L1 s e ↔ MatchesSeq lm hay hs L2 s e
+
+theorem seq_append_iff {lm : LookMatcher} {hay : ByteArray} {hs : Nat} :
+    ∀ (A B : List Hir) (s e : Nat), MatchesSeq lm hay hs (A ++ B) s e ↔
+      ∃ m, MatchesSeq lm hay hs A s m ∧ MatchesSeq lm hay hs B m e := by
+  intro A
+  induction A with
+  | nil =>
+    intro B s e
+    simp only [List.nil_append, seq_nil_iff]
+    exact ⟨fun h => ⟨s, rfl, h⟩, fun ⟨m, h1, h2⟩ => by subst h1; exact h2⟩
+  | cons x A ih =>
+    intro B s e
+    simp only [List.cons_append, seq_cons_iff, ih]
+    constructor
+    · rintro ⟨m, h1, m', h2, h3⟩; exact ⟨m', ⟨m, h1, h2⟩, h3⟩
+    · rintro ⟨m', ⟨m, h1, h2⟩, h3⟩; exact ⟨m, h1, m', h2, h3⟩
+
+theorem SeqEq.refl (L : List Hir) : SeqEq L L := fun _ _ _ _ _ => Iff.rfl
+theorem SeqEq.symm {A B : List Hir} (h : SeqEq A B) : SeqEq B A := fun lm hay hs s e => (h lm hay hs s e).symm
+theorem SeqEq.trans {A B C : List Hir} (h1 : SeqEq A B) (h2 : SeqEq B C) : SeqEq A C :=
+  fun lm hay hs s e => (h1 lm hay hs s e).trans (h2 lm hay hs s e)
+theorem SeqEq.append {A A' B B' : List Hir} (h1 : SeqEq A A') (h2 : SeqEq B B') : SeqEq (A ++ B) (A' ++ B') := by
+  intro lm hay hs s e
+  rw [seq_append_iff, seq_append_iff]
+  exact ⟨fun ⟨m, a, b⟩ => ⟨m, (h1 lm hay hs s m).mp a, (h2 lm hay hs m e).mp b⟩,
+    fun ⟨m, a, b⟩ => ⟨m, (h1 lm hay hs s m).mpr a, (h2 lm hay hs m e).mpr b⟩⟩
+
+theorem seq_single {lm : LookMatcher} {hay : ByteArray} {hs : Nat} {x : Hir} {s e : Nat} :
+    MatchesSeq lm hay hs [x] s e ↔ Matches lm hay hs x s e := by
+  rw [seq_cons_iff]
+  exact ⟨fun ⟨m, h1, h2⟩ => by rw [seq_nil_iff] at h2; subst h2; exact h1,
+    fun h => ⟨e, h, (seq_nil_iff).mpr rfl⟩⟩
+
+theorem bytesAt_append (hay : ByteArray) (s : Nat) (w1 w2 : List UInt8) :
+    BytesAt hay s (w1 ++ w2) ↔ BytesAt hay s w1 ∧ BytesAt hay (s + w1.length) w2 := by
+  unfold BytesAt
+  have hd : List.drop (s + w1.length) hay.data.toList =
+      List.drop w1.length (List.drop s hay.data.toList) := by
+    rw [List.drop_drop, Nat.add_comm]
+  rw [hd, List.length_append, List.take_add]
+  generalize List.drop s hay.data.toList = L
+  constructor
+  · intro h
+    have hl := congrArg List.length h
+    simp only [List.length_append, List.length_take, List.length_drop] at hl
+    have h1 : (List.take w1.length L).length = w1.length := by
+      simp only [List.length_take]; omega
+    obtain ⟨a, b⟩ := List.append_inj h h1
+    exact ⟨a, b⟩
+  · rintro ⟨a, b⟩
+    rw [a, b]
+
+/-- The bytes `a` stand at `s`, and `e` is just after them (what a literal matches). -/
+def LitSem (hay : ByteArray) (a : ByteArray) (s e : Nat) : Prop :=
+  BytesAt hay s a.data.toList ∧ e = s + a.size
+
+theorem litSem_append (hay : ByteArray) (a b : ByteArray) (s e : Nat) :
+    LitSem hay (a ++ b) s e ↔ ∃ m, LitSem hay a s m ∧ LitSem hay b m e := by
+  unfold LitSem
+  have h1 : (a.data.toList).length = a.size := by rw [Array.length_toList]; rfl
+  simp only [ByteArray.size_append, ByteArray.data_append, Array.toList_append, bytesAt_append, h1]
+  constructor
+  · rintro ⟨⟨h2, h3⟩, h4⟩
+    exact ⟨s + a.size, ⟨h2, rfl⟩, h3, by omega⟩
+  · rintro ⟨m, ⟨h2, h3⟩, h4, h5⟩
+    subst h3
+    exact ⟨⟨h2, h4⟩, by omega⟩
+
+/-- The pending literal, as a list of HIRs. -/
+def pend : Option ByteArray → List Hir
+  | none => []
+  | some b => [Hir.literal b]
+
+/-- The loop's invariant: what `Hir.concat` has built so far (its array and its pending literal) matches
+what the members seen so far match, and the array's members are well formed. -/
+def CInv (L : List Hir) (st : Array Hir × Option ByteArray) : Prop :=
+  (∀ x ∈ st.1.toList, x.WF) ∧ SeqEq (st.1.toList ++ pend st.2) L
+
+theorem cInv_push_none {L : List Hir} {st : Array Hir × Option ByteArray} (hI : CInv L st)
+    (h : st.2 = none) (x : Hir) (hx : x.WF) : CInv (L ++ [x]) (st.1.push x, st.2) := by
+  refine ⟨?_, ?_⟩
+  · intro y hy
+    rw [Array.toList_push, List.mem_append] at hy
+    rcases hy with hy | hy
+    · exact hI.1 y hy
+    · rw [List.mem_singleton.mp hy]; exact hx
+  · have := SeqEq.append hI.2 (SeqEq.refl [x])
+    simpa [h, pend] using this
+
+theorem cInv_push_some {L : List Hir} {st : Array Hir × Option ByteArray} (hI : CInv L st)
+    {prior : ByteArray} (h : st.2 = some prior) (x : Hir) (hx : x.WF) :
+    CInv (L ++ [x]) ((st.1.push (Hir.literal prior)).push x, none) := by
+  refine ⟨?_, ?_⟩
+  · intro y hy
+    simp only [Array.toList_push, List.mem_append, List.mem_singleton] at hy
+    rcases hy with (hy | hy) | hy
+    · exact hI.1 y hy
+    · rw [hy]; exact (literal_spec prior).1
+    · rw [hy]; exact hx
+  · have := SeqEq.append hI.2 (SeqEq.refl [x])
+    simpa [h, pend] using this
+
+theorem cInv_lit {L : List Hir} {st : Array Hir × Option ByteArray} (hI : CInv L st) (bytes : ByteArray)
+    (p : Properties) :
+    CInv (L ++ [⟨.literal ⟨bytes⟩, p⟩])
+      (st.1, some (st.2.getD ByteArray.empty ++ bytes)) := by
+  refine ⟨hI.1, ?_⟩
+  have key : SeqEq [Hir.literal (st.2.getD ByteArray.empty ++ bytes)]
+      (pend st.2 ++ [⟨.literal ⟨bytes⟩, p⟩]) := by
+    intro lm hay hs s e
+    rw [seq_single]
+    rw [(literal_spec _).2 lm hay hs s e]
+    cases hp : st.2 with
+    | none =>
+      simp only [pend, Option.getD_none, List.nil_append, ByteArray.empty_append]
+      rw [seq_single, matches_literal_iff]
+    | some prior =>
+      simp only [pend, Option.getD_some, List.singleton_append]
+      rw [seq_cons_iff]
+      have : LitSem hay (prior ++ bytes) s e ↔ ∃ m, LitSem hay prior s m ∧ LitSem hay bytes m e :=
+        litSem_append hay prior bytes s e
+      show LitSem hay _ s e ↔ _
+      rw [this]
+      constructor
+      · rintro ⟨m, h1, h2⟩
+        exact ⟨m, (literal_spec prior).2 lm hay hs s m |>.mpr h1,
+          seq_single.mpr (matches_literal_iff.mpr h2)⟩
+      · rintro ⟨m, h1, h2⟩
+        exact ⟨m, ((literal_spec prior).2 lm hay hs s m).mp h1, matches_literal_iff.mp (seq_single.mp h2)⟩
+  have h2 := SeqEq.append (SeqEq.refl st.1.toList) key
+  have h3 := SeqEq.append hI.2 (SeqEq.refl [(⟨.literal ⟨bytes⟩, p⟩ : Hir)])
+  refine h2.trans ?_
+  simpa [List.append_assoc] using h3
+
+theorem cInv_empty {L : List Hir} {st : Array Hir × Option ByteArray} (hI : CInv L st) (p : Properties) :
+    CInv (L ++ [⟨.empty, p⟩]) st := by
+  refine ⟨hI.1, hI.2.trans ?_⟩
+  intro lm hay hs s e
+  rw [seq_append_iff]
+  constructor
+  · intro h; exact ⟨e, h, seq_single.mpr (matches_empty_iff.mpr rfl)⟩
+  · rintro ⟨m, h1, h2⟩
+    have := matches_empty_iff.mp (seq_single.mp h2)
+    subst this; exact h1
+
+theorem cInv_concat {L : List Hir} {st : Array Hir × Option ByteArray} (subs2 : Array Hir) (p : Properties)
+    (hI : CInv (L ++ subs2.toList) st) : CInv (L ++ [⟨.concat subs2, p⟩]) st := by
+  refine ⟨hI.1, hI.2.trans ?_⟩
+  intro lm hay hs s e
+  rw [seq_append_iff, seq_append_iff]
+  constructor
+  · rintro ⟨m, h1, h2⟩
+    exact ⟨m, h1, seq_single.mpr (matches_concat_iff.mpr h2)⟩
+  · rintro ⟨m, h1, h2⟩
+    exact ⟨m, h1, matches_concat_iff.mp (seq_single.mp h2)⟩
+
+theorem cInner_step {L : List Hir} {b b' : Array Hir × Option ByteArray} (x : Hir) (hx : x.WF)
+    (hI : CInv L b) (h : cInner x b = ForInStep.yield b') : CInv (L ++ [x]) b' := by
+  obtain ⟨k, p⟩ := x
+  unfold cInner at h
+  split at h
+  · rename_i bytes hk
+    cases h
+    simp only at hk
+    subst hk
+    exact cInv_lit hI bytes p
+  · split at h
+    · rename_i prior hp
+      cases h
+      exact cInv_push_some hI hp _ hx
+    · rename_i hp
+      cases h
+      exact cInv_push_none hI (by cases hq : b.2 <;> simp_all) _ hx
+
+theorem cInner_loop (l : List Hir) (hl : ∀ x ∈ l, x.WF) :
+    ∀ (L : List Hir) (st : Array Hir × Option ByteArray), CInv L st →
+      CInv (L ++ l) (forIn (m := Id) l st cInner) := by
+  have := forIn_rel cInner (fun l b r => ∀ L, (∀ x ∈ l, x.WF) → CInv L b → CInv (L ++ l) r)
+    (fun b L _ hI => by simpa using hI)
+    (fun x xs b b' r h hr L hw hI => by
+      have h1 := cInner_step x (hw x (List.mem_cons_self ..)) hI h
+      have h2 := hr (L ++ [x]) (fun y hy => hw y (List.mem_cons_of_mem _ hy)) h1
+      simpa using h2)
+    (fun x xs b b' h => by
+      exfalso
+      unfold cInner at h
+      split at h
+      · cases h
+      · split at h <;> cases h)
+    l
+  intro L st hI
+  exact this st L hl hI
+
+theorem cOuter_step {L : List Hir} {b b' : Array Hir × Option ByteArray} (x : Hir) (hx : x.WF)
+    (hI : CInv L b) (h : cOuter x b = ForInStep.yield b') : CInv (L ++ [x]) b' := by
+  obtain ⟨k, p⟩ := x
+  unfold cOuter at h
+  split at h
+  · rename_i bytes hk
+    cases h
+    simp only at hk
+    subst hk
+    exact cInv_lit hI bytes p
+  · rename_i subs2 hk
+    cases h
+    simp only at hk
+    subst hk
+    cases hx with
+    | concat _ hw =>
+      exact cInv_concat subs2 _ (cInner_loop subs2.toList hw L b hI)
+  · rename_i hk
+    cases h
+    simp only at hk
+    subst hk
+    exact cInv_empty hI p
+  · split at h
+    · rename_i prior hp
+      cases h
+      exact cInv_push_some hI hp _ hx
+    · rename_i hp
+      cases h
+      exact cInv_push_none hI (by cases hq : b.2 <;> simp_all) _ hx
+
+theorem cOuter_loop (l : List Hir) (hl : ∀ x ∈ l, x.WF) :
+    ∀ (L : List Hir) (st : Array Hir × Option ByteArray), CInv L st →
+      CInv (L ++ l) (forIn (m := Id) l st cOuter) := by
+  have := forIn_rel cOuter (fun l b r => ∀ L, (∀ x ∈ l, x.WF) → CInv L b → CInv (L ++ l) r)
+    (fun b L _ hI => by simpa using hI)
+    (fun x xs b b' r h hr L hw hI => by
+      have h1 := cOuter_step x (hw x (List.mem_cons_self ..)) hI h
+      have h2 := hr (L ++ [x]) (fun y hy => hw y (List.mem_cons_of_mem _ hy)) h1
+      simpa using h2)
+    (fun x xs b b' h => by
+      exfalso
+      unfold cOuter at h
+      split at h
+      · cases h
+      · cases h
+      · cases h
+      · split at h <;> cases h)
+    l
+  intro L st hI
+  exact this st L hl hI
+
+theorem cTail_spec (new : Array Hir) (hwf : ∀ x ∈ new.toList, x.WF) :
+    (cTail new).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (cTail new) s e ↔ MatchesSeq lm hay hs new.toList s e := by
+  rcases new with ⟨_ | ⟨x, _ | ⟨y, t⟩⟩⟩
+  · have e0 : cTail ⟨[]⟩ = Hir.empty := rfl
+    rw [e0]
+    refine ⟨.empty, fun lm hay hs s e => ?_⟩
+    rw [(empty_spec).2 lm hay hs s e]
+    show _ ↔ MatchesSeq lm hay hs [] s e
+    rw [seq_nil_iff]
+    exact ⟨fun h => h.symm, fun h => h.symm⟩
+  · have e1 : cTail ⟨[x]⟩ = x := rfl
+    rw [e1]
+    exact ⟨hwf x (List.mem_cons_self ..), fun lm hay hs s e => seq_single.symm⟩
+  · have e2 : cTail ⟨x :: y :: t⟩ = ⟨.concat ⟨x :: y :: t⟩, Properties.concat ⟨x :: y :: t⟩⟩ := rfl
+    rw [e2]
+    exact ⟨.concat _ hwf, fun lm hay hs s e => matches_concat_iff⟩
+
+theorem cFinish_spec {L : List Hir} {r : Array Hir × Option ByteArray} (hI : CInv L r) :
+    (cFinish r).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (cFinish r) s e ↔ MatchesSeq lm hay hs L s e := by
+  unfold cFinish
+  rcases hp : r.2 with _ | prior
+  · simp only [hp]
+    have h2 : SeqEq r.1.toList L := by simpa [hp, pend] using hI.2
+    refine ⟨(cTail_spec r.1 hI.1).1, fun lm hay hs s e => ?_⟩
+    exact ((cTail_spec r.1 hI.1).2 lm hay hs s e).trans (h2 lm hay hs s e)
+  · simp only [hp]
+    have hw : ∀ x ∈ (r.1.push (Hir.literal prior)).toList, x.WF := by
+      intro y hy
+      rw [Array.toList_push, List.mem_append, List.mem_singleton] at hy
+      rcases hy with hy | hy
+      · exact hI.1 y hy
+      · rw [hy]; exact (literal_spec prior).1
+    have h2 : SeqEq (r.1.push (Hir.literal prior)).toList L := by simpa [hp, pend] using hI.2
+    refine ⟨(cTail_spec _ hw).1, fun lm hay hs s e => ?_⟩
+    exact ((cTail_spec _ hw).2 lm hay hs s e).trans (h2 lm hay hs s e)
+
+theorem concat_spec (subs : Array Hir) (hwf : ∀ x ∈ subs.toList, x.WF) :
+    (Hir.concat subs).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (Hir.concat subs) s e ↔ MatchesSeq lm hay hs subs.toList s e := by
+  rw [concat_eq]
+  have h0 : CInv ([] : List Hir) ((#[] : Array Hir), (none : Option ByteArray)) :=
+    ⟨by intro x hx; simp at hx, by simpa [pend] using SeqEq.refl []⟩
+  have := cOuter_loop subs.toList hwf [] _ h0
+  rw [List.nil_append] at this
+  exact cFinish_spec this
+
+
+/-- info: 'Leangrep.RegexSyntax.Hir.concat_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms concat_spec
+
+namespace Dec
+open Leangrep.Bstr.Utf8
+open Leangrep.RegexSyntax.Utf8 (encN encode_map encN_1 encN_2 encN_3 encN_4)
+set_option maxRecDepth 100000
+
+theorem go_step (bs : ByteArray) (k state : Nat) (cp : UInt32) (i : Nat) :
+    decode.go bs 0 (k + 1) state cp i =
+      if (decodeStep state cp bs[0 + i]!).1 = 12 then
+        (some (Char.ofNat (decodeStep state cp bs[0 + i]!).2.toNat), i + 1)
+      else if (decodeStep state cp bs[0 + i]!).1 = 0 then (none, max 1 (i + 1 - 1))
+      else decode.go bs 0 k (decodeStep state cp bs[0 + i]!).1 (decodeStep state cp bs[0 + i]!).2 (i + 1) := by
+  rw [decode.go]
+  simp only [beq_iff_eq]
+  rfl
+
+theorem go_zero (bs : ByteArray) (state : Nat) (cp : UInt32) (i : Nat) :
+    decode.go bs 0 0 state cp i = (none, i) := by
+  rw [decode.go]
+
+
+def F12 (n : Nat) : Nat :=
+  if n < 128 then 12 else if n < 0xC2 then 0 else if n < 0xE0 then 24 else if n = 0xE0 then 48
+  else if n = 0xED then 60 else if n < 0xF0 then 36 else if n = 0xF0 then 72
+  else if n < 0xF4 then 84 else if n = 0xF4 then 96 else 0
+def Fr (lo hi r : Nat) (n : Nat) : Nat := if lo ≤ n ∧ n < hi then r else 0
+
+theorem ds_fst (st : Nat) (cp cp' : UInt32) (b : UInt8) : (decodeStep st cp b).1 = (decodeStep st cp' b).1 := rfl
+
+theorem ds12 (cp : UInt32) (b : UInt8) : (decodeStep 12 cp b).1 = F12 b.toNat := by
+  have h : ∀ n < 256, (decodeStep 12 0 n.toUInt8).1 = F12 n := by decide
+  have := h b.toNat b.toNat_lt
+  rw [ds_fst _ cp 0]
+  simpa [UInt8.ofNat_toNat] using this
+theorem ds24 (cp : UInt32) (b : UInt8) : (decodeStep 24 cp b).1 = Fr 128 192 12 b.toNat := by
+  have h : ∀ n < 256, (decodeStep 24 0 n.toUInt8).1 = Fr 128 192 12 n := by decide
+  have := h b.toNat b.toNat_lt
+  rw [ds_fst _ cp 0]
+  simpa [UInt8.ofNat_toNat] using this
+theorem ds36 (cp : UInt32) (b : UInt8) : (decodeStep 36 cp b).1 = Fr 128 192 24 b.toNat := by
+  have h : ∀ n < 256, (decodeStep 36 0 n.toUInt8).1 = Fr 128 192 24 n := by decide
+  have := h b.toNat b.toNat_lt
+  rw [ds_fst _ cp 0]
+  simpa [UInt8.ofNat_toNat] using this
+theorem ds48 (cp : UInt32) (b : UInt8) : (decodeStep 48 cp b).1 = Fr 160 192 24 b.toNat := by
+  have h : ∀ n < 256, (decodeStep 48 0 n.toUInt8).1 = Fr 160 192 24 n := by decide
+  have := h b.toNat b.toNat_lt
+  rw [ds_fst _ cp 0]
+  simpa [UInt8.ofNat_toNat] using this
+theorem ds60 (cp : UInt32) (b : UInt8) : (decodeStep 60 cp b).1 = Fr 128 160 24 b.toNat := by
+  have h : ∀ n < 256, (decodeStep 60 0 n.toUInt8).1 = Fr 128 160 24 n := by decide
+  have := h b.toNat b.toNat_lt
+  rw [ds_fst _ cp 0]
+  simpa [UInt8.ofNat_toNat] using this
+theorem ds72 (cp : UInt32) (b : UInt8) : (decodeStep 72 cp b).1 = Fr 144 192 36 b.toNat := by
+  have h : ∀ n < 256, (decodeStep 72 0 n.toUInt8).1 = Fr 144 192 36 n := by decide
+  have := h b.toNat b.toNat_lt
+  rw [ds_fst _ cp 0]
+  simpa [UInt8.ofNat_toNat] using this
+theorem ds84 (cp : UInt32) (b : UInt8) : (decodeStep 84 cp b).1 = Fr 128 192 36 b.toNat := by
+  have h : ∀ n < 256, (decodeStep 84 0 n.toUInt8).1 = Fr 128 192 36 n := by decide
+  have := h b.toNat b.toNat_lt
+  rw [ds_fst _ cp 0]
+  simpa [UInt8.ofNat_toNat] using this
+theorem ds96 (cp : UInt32) (b : UInt8) : (decodeStep 96 cp b).1 = Fr 128 144 36 b.toNat := by
+  have h : ∀ n < 256, (decodeStep 96 0 n.toUInt8).1 = Fr 128 144 36 n := by decide
+  have := h b.toNat b.toNat_lt
+  rw [ds_fst _ cp 0]
+  simpa [UInt8.ofNat_toNat] using this
+
+/-- The payload of a leading byte. -/
+def lead (n : Nat) : Nat := if n < 0xE0 then n % 32 else if n < 0xF0 then n % 16 else n % 8
+
+theorem ds_lead (b : UInt8) (h1 : 0xC2 ≤ b.toNat) (h2 : b.toNat ≤ 0xF4) :
+    (decodeStep 12 0 b).2.toNat = lead b.toNat := by
+  have h : ∀ n < 256, 0xC2 ≤ n → n ≤ 0xF4 → (decodeStep 12 0 n.toUInt8).2.toNat = lead n := by decide
+  have := h b.toNat b.toNat_lt h1 h2
+  simpa [UInt8.ofNat_toNat] using this
+
+theorem or_shl6 (a c : Nat) (h : a < 64) : a ||| c <<< 6 = a + 64 * c := by
+  have h1 : (a ||| c <<< 6) / 2 ^ 6 = c := by
+    rw [Nat.or_div_two_pow]
+    have : a / 2 ^ 6 = 0 := by omega
+    rw [this, Nat.shiftLeft_eq, Nat.mul_div_cancel _ (by omega : 0 < 2 ^ 6)]
+    simp
+  have h2 : (a ||| c <<< 6) % 2 ^ 6 = a := by
+    rw [Nat.or_mod_two_pow]
+    have : (c <<< 6) % 2 ^ 6 = 0 := by rw [Nat.shiftLeft_eq]; omega
+    rw [this]
+    have : a % 2 ^ 6 = a := by omega
+    rw [this]; simp
+  omega
+
+theorem ds_cont (st : Nat) (cp : UInt32) (b : UInt8) (hst : st ≠ 12) (hcp : cp.toNat < 2 ^ 26) :
+    (decodeStep st cp b).2.toNat = b.toNat % 64 + 64 * cp.toNat := by
+  unfold decodeStep
+  dsimp only
+  split
+  · rename_i h
+    exact (hst (beq_iff_eq.mp h)).elim
+  · simp only [UInt32.toNat_or, UInt32.toNat_and, UInt32.toNat_shiftLeft, UInt8.toNat_toUInt32]
+    have h1 : (63 : UInt32).toNat = 63 := rfl
+    have h2 : (6 : UInt32).toNat = 6 := rfl
+    rw [h1, h2]
+    have h3 : b.toNat &&& 63 = b.toNat % 64 := by
+      have := Nat.and_two_pow_sub_one_eq_mod b.toNat 6
+      simpa using this
+    have h4 : cp.toNat <<< (6 % 32) % 2 ^ 32 = cp.toNat * 64 := by
+      rw [Nat.shiftLeft_eq]
+      have : cp.toNat * 2 ^ 6 < 2 ^ 32 := by omega
+      simpa using Nat.mod_eq_of_lt this
+    rw [h3, h4]
+    have := or_shl6 (b.toNat % 64) cp.toNat (by omega)
+    rw [Nat.shiftLeft_eq] at this
+    simpa [Nat.mul_comm] using this
+
+
+
+theorem decode_eq_go (bs : ByteArray) (h0 : 0 < bs.size) (hb : ¬ bs[0]! ≤ 127) :
+    decode bs = decode.go bs 0 bs.size 12 0 0 := by
+  unfold decode
+  simp only [Nat.min_self, Nat.sub_zero]
+  have : ¬ bs.size ≤ 0 := by omega
+  simp only [this, hb, ↓reduceIte]
+  rfl
+
+theorem decode_ascii (bs : ByteArray) (h0 : 0 < bs.size) (hb : bs[0]! ≤ 127) :
+    decode bs = (some (Char.ofUInt8 bs[0]!), 1) := by
+  unfold decode
+  simp only [Nat.min_self, Nat.sub_zero]
+  have : ¬ bs.size ≤ 0 := by omega
+  simp only [this, hb, ↓reduceIte]
+
+
+theorem lead_lt (n : Nat) : lead n < 32 := by
+  unfold lead
+  split <;> (try split) <;> omega
+
+theorem F12_cases (n : Nat) (h : 128 ≤ n) :
+    F12 n = 0 ∨ (F12 n = 24 ∧ 0xC2 ≤ n ∧ n < 0xE0) ∨ (F12 n = 48 ∧ n = 0xE0) ∨ (F12 n = 60 ∧ n = 0xED) ∨
+    (F12 n = 36 ∧ 0xE1 ≤ n ∧ n < 0xF0 ∧ n ≠ 0xED) ∨ (F12 n = 72 ∧ n = 0xF0) ∨
+    (F12 n = 84 ∧ 0xF1 ≤ n ∧ n < 0xF4) ∨ (F12 n = 96 ∧ n = 0xF4) := by
+  unfold F12
+  split <;> try omega
+  all_goals (split <;> try omega)
+  all_goals (split <;> try omega)
+  all_goals (split <;> try omega)
+  all_goals (split <;> try omega)
+  all_goals (split <;> try omega)
+  all_goals (split <;> try omega)
+  all_goals (split <;> try omega)
+  all_goals (split <;> try omega)
+
+theorem char_val_ofNat (v : Nat) (h : v < 0xD800 ∨ (0xDFFF < v ∧ v < 0x110000)) :
+    (Char.ofNat v).val.toNat = v := char_toNat_ofNat v h
+
+
+theorem lead_of (n : Nat) (h1 : 0xC2 ≤ n) (h2 : n < 0xE0) : lead n = n % 32 := by unfold lead; split <;> omega
+theorem lead_of3 (n : Nat) (h1 : 0xE0 ≤ n) (h2 : n < 0xF0) : lead n = n % 16 := by unfold lead; split <;> (try split) <;> omega
+theorem lead_of4 (n : Nat) (h1 : 0xF0 ≤ n) : lead n = n % 8 := by unfold lead; split <;> (try split) <;> omega
+
+theorem leaf2 (c0 c1 : UInt8) (ch : Char) (r1 : 0xC2 ≤ c0.toNat) (r2 : c0.toNat < 0xE0)
+    (hr1 : 128 ≤ c1.toNat) (hr2 : c1.toNat < 192)
+    (h : Char.ofNat (decodeStep 24 (decodeStep 12 0 c0).snd c1).snd.toNat = ch) :
+    [c0.toNat, c1.toNat] = encN ch.val.toNat := by
+  subst h
+  have hl := ds_lead c0 r1 (by omega)
+  rw [lead_of _ r1 r2] at hl
+  have hc := ds_cont 24 (decodeStep 12 0 c0).snd c1 (by decide) (by omega)
+  have hv : (Char.ofNat (decodeStep 24 (decodeStep 12 0 c0).snd c1).snd.toNat).val.toNat =
+      c1.toNat % 64 + 64 * (c0.toNat % 32) := by
+    rw [hc, hl]
+    exact char_val_ofNat _ (by omega)
+  rw [hv, encN_2 _ (by omega) (by omega)]
+  simp only [List.cons.injEq, and_true]
+  omega
+
+theorem leaf3 (S : Nat) (hS : S ≠ 12) (c0 c1 c2 : UInt8) (ch : Char) (r1 : 0xE0 ≤ c0.toNat) (r2 : c0.toNat < 0xF0)
+    (a1 : 128 ≤ c1.toNat) (a2 : c1.toNat < 192) (a3 : 128 ≤ c2.toNat) (a4 : c2.toNat < 192)
+    (b1 : c0.toNat = 0xE0 → 160 ≤ c1.toNat) (b2 : c0.toNat = 0xED → c1.toNat < 160)
+    (h : Char.ofNat (decodeStep 24 (decodeStep S (decodeStep 12 0 c0).snd c1).snd c2).snd.toNat = ch) :
+    [c0.toNat, c1.toNat, c2.toNat] = encN ch.val.toNat := by
+  subst h
+  have hl := ds_lead c0 (by omega) (by omega)
+  rw [lead_of3 _ r1 r2] at hl
+  have hc1 := ds_cont S (decodeStep 12 0 c0).snd c1 hS (by omega)
+  have hc2 := ds_cont 24 (decodeStep S (decodeStep 12 0 c0).snd c1).snd c2 (by decide) (by omega)
+  have hv : (Char.ofNat (decodeStep 24 (decodeStep S (decodeStep 12 0 c0).snd c1).snd c2).snd.toNat).val.toNat =
+      c2.toNat % 64 + 64 * (c1.toNat % 64 + 64 * (c0.toNat % 16)) := by
+    rw [hc2, hc1, hl]
+    exact char_val_ofNat _ (by omega)
+  rw [hv, encN_3 _ (by omega) (by omega)]
+  simp only [List.cons.injEq, and_true]
+  omega
+
+theorem leaf4 (S T : Nat) (hS : S ≠ 12) (hT : T ≠ 12) (c0 c1 c2 c3 : UInt8) (ch : Char)
+    (r1 : 0xF0 ≤ c0.toNat) (r2 : c0.toNat ≤ 0xF4)
+    (a1 : 128 ≤ c1.toNat) (a2 : c1.toNat < 192) (a3 : 128 ≤ c2.toNat) (a4 : c2.toNat < 192)
+    (a5 : 128 ≤ c3.toNat) (a6 : c3.toNat < 192)
+    (b1 : c0.toNat = 0xF0 → 144 ≤ c1.toNat) (b2 : c0.toNat = 0xF4 → c1.toNat < 144)
+    (h : Char.ofNat (decodeStep 24 (decodeStep T (decodeStep S (decodeStep 12 0 c0).snd c1).snd c2).snd c3).snd.toNat = ch) :
+    [c0.toNat, c1.toNat, c2.toNat, c3.toNat] = encN ch.val.toNat := by
+  subst h
+  have hl := ds_lead c0 (by omega) (by omega)
+  rw [lead_of4 _ r1] at hl
+  have hc1 := ds_cont S (decodeStep 12 0 c0).snd c1 hS (by omega)
+  have hc2 := ds_cont T (decodeStep S (decodeStep 12 0 c0).snd c1).snd c2 hT (by omega)
+  have hc3 := ds_cont 24 (decodeStep T (decodeStep S (decodeStep 12 0 c0).snd c1).snd c2).snd c3 (by decide) (by omega)
+  have hv : (Char.ofNat (decodeStep 24 (decodeStep T (decodeStep S (decodeStep 12 0 c0).snd c1).snd c2).snd c3).snd.toNat).val.toNat =
+      c3.toNat % 64 + 64 * (c2.toNat % 64 + 64 * (c1.toNat % 64 + 64 * (c0.toNat % 8))) := by
+    rw [hc3, hc2, hc1, hl]
+    exact char_val_ofNat _ (by omega)
+  rw [hv, encN_4 _ (by omega)]
+  simp only [List.cons.injEq, and_true]
+  omega
+
+theorem go_sound (bs : ByteArray) (k : Nat) (ch : Char) (m : Nat)
+    (h : decode.go bs 0 k 12 0 0 = (some ch, m)) (hb0 : 128 ≤ bs[0]!.toNat) :
+    (List.range m).map (fun i => bs[i]!.toNat) = encN ch.val.toNat := by
+  rcases k with _ | k1
+  · rw [go_zero] at h; simp at h
+  rw [go_step] at h
+  simp only [ds12, Nat.zero_add] at h
+  rcases F12_cases bs[0]!.toNat hb0 with hF | ⟨hF, r1, r2⟩ | ⟨hF, r1⟩ | ⟨hF, r1⟩ | ⟨hF, r1, r2, r3⟩ | ⟨hF, r1⟩ | ⟨hF, r1, r2⟩ | ⟨hF, r1⟩
+  · rw [hF] at h; simp at h
+  all_goals (rw [hF] at h
+             simp (config := {decide := true}) only [↓reduceIte] at h)
+  -- S = 24
+  · rcases k1 with _ | k2
+    · simp [go_zero] at h
+    rw [go_step] at h
+    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    split at h
+    · rename_i hC
+      simp at h
+      obtain ⟨hch, hm⟩ := h
+      subst hm
+      exact leaf2 bs[0]! bs[1]! ch r1 r2 hC.1 hC.2 hch
+    · simp at h
+  -- S = 48
+  · rcases k1 with _ | k2
+    · simp [go_zero] at h
+    rw [go_step] at h
+    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    split at h
+    · rename_i hC
+      rcases k2 with _ | k3
+      · simp [go_zero] at h
+      rw [go_step] at h
+      simp (config := {decide := true}) only [ds24, ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+      split at h
+      · rename_i hC2
+        simp at h
+        obtain ⟨hch, hm⟩ := h
+        subst hm
+        exact leaf3 48 (by decide) bs[0]! bs[1]! bs[2]! ch (by omega) (by omega) (by omega) hC.2 hC2.1 hC2.2
+          (fun _ => hC.1) (fun h0 => by omega) hch
+      · simp at h
+    · simp at h
+  -- S = 60
+  · rcases k1 with _ | k2
+    · simp [go_zero] at h
+    rw [go_step] at h
+    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    split at h
+    · rename_i hC
+      rcases k2 with _ | k3
+      · simp [go_zero] at h
+      rw [go_step] at h
+      simp (config := {decide := true}) only [ds24, ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+      split at h
+      · rename_i hC2
+        simp at h
+        obtain ⟨hch, hm⟩ := h
+        subst hm
+        exact leaf3 60 (by decide) bs[0]! bs[1]! bs[2]! ch (by omega) (by omega) hC.1 (by omega) hC2.1 hC2.2
+          (fun h0 => by omega) (fun _ => hC.2) hch
+      · simp at h
+    · simp at h
+  -- S = 36
+  · rcases k1 with _ | k2
+    · simp [go_zero] at h
+    rw [go_step] at h
+    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    split at h
+    · rename_i hC
+      rcases k2 with _ | k3
+      · simp [go_zero] at h
+      rw [go_step] at h
+      simp (config := {decide := true}) only [ds24, ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+      split at h
+      · rename_i hC2
+        simp at h
+        obtain ⟨hch, hm⟩ := h
+        subst hm
+        exact leaf3 36 (by decide) bs[0]! bs[1]! bs[2]! ch (by omega) (by omega) hC.1 hC.2 hC2.1 hC2.2
+          (fun h0 => by omega) (fun h0 => by omega) hch
+      · simp at h
+    · simp at h
+  -- S = 72
+  · rcases k1 with _ | k2
+    · simp [go_zero] at h
+    rw [go_step] at h
+    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    split at h
+    · rename_i hC
+      rcases k2 with _ | k3
+      · simp [go_zero] at h
+      rw [go_step] at h
+      simp (config := {decide := true}) only [ds24, ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+      split at h
+      · rename_i hC2
+        rcases k3 with _ | k4
+        · simp [go_zero] at h
+        rw [go_step] at h
+        simp (config := {decide := true}) only [ds24, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+        split at h
+        · rename_i hC3
+          simp at h
+          obtain ⟨hch, hm⟩ := h
+          subst hm
+          exact leaf4 72 36 (by decide) (by decide) bs[0]! bs[1]! bs[2]! bs[3]! ch (by omega) (by omega)
+            (by omega) (by omega) hC2.1 hC2.2 hC3.1 hC3.2 (fun _ => hC.1) (fun h0 => by omega) hch
+        · simp at h
+      · simp at h
+    · simp at h
+  -- S = 84
+  · rcases k1 with _ | k2
+    · simp [go_zero] at h
+    rw [go_step] at h
+    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    split at h
+    · rename_i hC
+      rcases k2 with _ | k3
+      · simp [go_zero] at h
+      rw [go_step] at h
+      simp (config := {decide := true}) only [ds24, ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+      split at h
+      · rename_i hC2
+        rcases k3 with _ | k4
+        · simp [go_zero] at h
+        rw [go_step] at h
+        simp (config := {decide := true}) only [ds24, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+        split at h
+        · rename_i hC3
+          simp at h
+          obtain ⟨hch, hm⟩ := h
+          subst hm
+          exact leaf4 84 36 (by decide) (by decide) bs[0]! bs[1]! bs[2]! bs[3]! ch (by omega) (by omega)
+            (by omega) (by omega) hC2.1 hC2.2 hC3.1 hC3.2 (fun h0 => by omega) (fun h0 => by omega) hch
+        · simp at h
+      · simp at h
+    · simp at h
+  -- S = 96
+  · rcases k1 with _ | k2
+    · simp [go_zero] at h
+    rw [go_step] at h
+    simp (config := {decide := true}) only [ds24, ds36, ds48, ds60, ds72, ds84, ds96, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+    split at h
+    · rename_i hC
+      rcases k2 with _ | k3
+      · simp [go_zero] at h
+      rw [go_step] at h
+      simp (config := {decide := true}) only [ds24, ds36, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+      split at h
+      · rename_i hC2
+        rcases k3 with _ | k4
+        · simp [go_zero] at h
+        rw [go_step] at h
+        simp (config := {decide := true}) only [ds24, Fr, Nat.zero_add, Nat.reduceAdd, ↓reduceIte] at h
+        split at h
+        · rename_i hC3
+          simp at h
+          obtain ⟨hch, hm⟩ := h
+          subst hm
+          exact leaf4 96 36 (by decide) (by decide) bs[0]! bs[1]! bs[2]! bs[3]! ch (by omega) (by omega)
+            (by omega) (by omega) hC2.1 hC2.2 hC3.1 hC3.2 (fun h0 => by omega) (fun _ => hC.2) hch
+        · simp at h
+      · simp at h
+    · simp at h
+
+theorem bytes_range (bs : ByteArray) :
+    (List.range bs.size).map (fun i => bs[i]!.toNat) = bs.data.toList.map UInt8.toNat := by
+  apply List.ext_getElem
+  · simp only [List.length_map, List.length_range, Array.length_toList]; rfl
+  · intro i h1 h2
+    have hi : i < bs.size := by simpa using h1
+    simp only [List.getElem_map, List.getElem_range, Array.getElem_toList]
+    rw [getElem!_pos bs i hi]
+    rfl
+
+theorem decode_sound (bs : ByteArray) (ch : Char) (n : Nat) (h : decode bs = (some ch, n))
+    (hs : bs.size = ch.utf8Size) : bs.data.toList = String.utf8EncodeChar ch := by
+  have hlen : (encN ch.val.toNat).length = ch.utf8Size := by
+    rw [← encode_map, List.length_map, String.length_utf8EncodeChar]
+  have hpos : 0 < bs.size := by
+    rcases Nat.eq_zero_or_pos bs.size with h0 | h0
+    · unfold decode at h
+      simp [h0] at h
+    · exact h0
+  have key : bs.data.toList.map UInt8.toNat = encN ch.val.toNat := by
+    rw [← bytes_range]
+    by_cases hb : bs[0]! ≤ 127
+    · rw [decode_ascii bs hpos hb] at h
+      have h1 := (Prod.mk.inj h).1
+      have hb' : bs[0]!.toNat ≤ 127 := by simpa [UInt8.le_iff_toNat_le] using hb
+      have hch : ch = Char.ofUInt8 bs[0]! := (Option.some.inj h1).symm
+      have hv : ch.val.toNat = bs[0]!.toNat := by subst hch; simp [Char.ofUInt8]
+      rw [hv, encN_1 _ hb'] at hlen ⊢
+      have hsz : bs.size = 1 := by simpa using hs.trans hlen.symm
+      simp [hsz, List.range_succ]
+    · rw [decode_eq_go bs hpos hb] at h
+      have hb' : 128 ≤ bs[0]!.toNat := by
+        have : ¬ bs[0]!.toNat ≤ 127 := by simpa [UInt8.le_iff_toNat_le] using hb
+        omega
+      have := go_sound bs bs.size ch n h hb'
+      have hn : n = bs.size := by
+        have := congrArg List.length this
+        simp only [List.length_map, List.length_range] at this
+        omega
+      subst hn
+      exact this
+  apply (List.map_inj_right (fun a b h => UInt8.toNat_inj.mp h)).mp
+  rw [key, encode_map]
+
+end Dec
+
+
+/-! ### The singleton alternations -/
+
+theorem mapM_some {α β : Type} (g : α → Option β) : ∀ (l : List α) (cs : List β), l.mapM g = some cs →
+    (∀ x ∈ l, ∃ c ∈ cs, g x = some c) ∧ (∀ c ∈ cs, ∃ x ∈ l, g x = some c) := by
+  intro l
+  induction l with
+  | nil =>
+    intro cs h
+    simp only [List.mapM_nil, pure] at h
+    cases h
+    simp
+  | cons a l ih =>
+    intro cs h
+    rw [List.mapM_cons] at h
+    simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨c, hc, cs', hcs, rfl⟩ := h
+    obtain ⟨h1, h2⟩ := ih cs' hcs
+    refine ⟨fun x hx => ?_, fun c' hc' => ?_⟩
+    · rcases List.mem_cons.mp hx with rfl | hx
+      · exact ⟨c, List.mem_cons_self .., hc⟩
+      · obtain ⟨c', hc', e⟩ := h1 x hx
+        exact ⟨c', List.mem_cons_of_mem _ hc', e⟩
+    · rcases List.mem_cons.mp hc' with rfl | hc'
+      · exact ⟨a, List.mem_cons_self .., hc⟩
+      · obtain ⟨x, hx, e⟩ := h2 c' hc'
+        exact ⟨x, List.mem_cons_of_mem _ hx, e⟩
+
+theorem array_mapM_some {α β : Type} (g : α → Option β) (xs : Array α) (cs : Array β) (h : xs.mapM g = some cs) :
+    (∀ x ∈ xs.toList, ∃ c ∈ cs.toList, g x = some c) ∧ (∀ c ∈ cs.toList, ∃ x ∈ xs.toList, g x = some c) := by
+  rw [Array.mapM_eq_mapM_toList] at h
+  simp only [Functor.map, Option.map_eq_some_iff] at h
+  obtain ⟨cl, hcl, rfl⟩ := h
+  have := mapM_some g xs.toList cl hcl
+  simpa using this
+
+/-- `singletonChars`' per-member function, without the `do` plumbing. -/
+def elemChar (hir : Hir) : Option Char :=
+  match hir.kind with
+  | .literal ⟨bytes⟩ =>
+    match Bstr.Utf8.decode bytes with
+    | (some ch, _) => if (bytes.size != ch.utf8Size) = true then none else some ch
+    | _ => none
+  | _ => none
+
+theorem singletonChars_eq (hirs : Array Hir) : singletonChars hirs = hirs.mapM elemChar := rfl
+
+theorem elemChar_some {x : Hir} {c : Char} (hx : elemChar x = some c) :
+    ∃ bytes p, x = ⟨.literal ⟨bytes⟩, p⟩ ∧ bytes.data.toList = String.utf8EncodeChar c := by
+  obtain ⟨k, p⟩ := x
+  unfold elemChar at hx
+  simp only at hx
+  split at hx
+  · rename_i _ bytes
+    split at hx
+    · rename_i ch n hd
+      split at hx
+      · cases hx
+      · rename_i hsz
+        simp only [Option.some.injEq] at hx
+        subst hx
+        have hsz' : bytes.size = ch.utf8Size := by simpa using hsz
+        exact ⟨bytes, p, rfl, Dec.decode_sound bytes ch n hd hsz'⟩
+    · cases hx
+  · cases hx
+
+theorem singletonChars_spec (hirs : Array Hir) (chars : Array Char) (h : singletonChars hirs = some chars)
+    (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) :
+    (∃ x ∈ hirs.toList, Matches lm hay hs x s e) ↔
+      ∃ c ∈ chars.toList, BytesAt hay s (String.utf8EncodeChar c) ∧ e = s + (String.utf8EncodeChar c).length := by
+  rw [singletonChars_eq] at h
+  obtain ⟨h1, h2⟩ := array_mapM_some _ _ _ h
+  constructor
+  · rintro ⟨x, hx, hm⟩
+    obtain ⟨c, hc, hxc⟩ := h1 x hx
+    obtain ⟨bytes, p, rfl, hb⟩ := elemChar_some hxc
+    rw [matches_literal_iff] at hm
+    obtain ⟨hm1, rfl⟩ := hm
+    have hsz : bytes.size = (String.utf8EncodeChar c).length := by
+      rw [← hb, Array.length_toList]; rfl
+    refine ⟨c, hc, ?_, by rw [hsz]⟩
+    simpa [hb] using hm1
+  · rintro ⟨c, hc, hb, he⟩
+    obtain ⟨x, hx, hxc⟩ := h2 c hc
+    obtain ⟨bytes, p, rfl, hb'⟩ := elemChar_some hxc
+    refine ⟨_, hx, ?_⟩
+    rw [matches_literal_iff]
+    have hsz : bytes.size = (String.utf8EncodeChar c).length := by
+      rw [← hb', Array.length_toList]; rfl
+    exact ⟨by rw [hb']; exact hb, by rw [hsz]; exact he⟩
+
+/-- `singletonBytes`' per-member function, without the `do` plumbing. -/
+def elemByte (hir : Hir) : Option UInt8 :=
+  match hir.kind with
+  | .literal ⟨bytes⟩ => if (bytes.size != 1) = true then none else some bytes[0]!
+  | _ => none
+
+theorem singletonBytes_eq (hirs : Array Hir) : singletonBytes hirs = hirs.mapM elemByte := rfl
+
+theorem elemByte_some {x : Hir} {b : UInt8} (hx : elemByte x = some b) :
+    ∃ bytes p, x = ⟨.literal ⟨bytes⟩, p⟩ ∧ bytes.data.toList = [b] := by
+  obtain ⟨k, p⟩ := x
+  unfold elemByte at hx
+  simp only at hx
+  split at hx
+  · rename_i _ bytes
+    split at hx
+    · cases hx
+    · rename_i hsz
+      simp only [Option.some.injEq] at hx
+      subst hx
+      have hsz' : bytes.size = 1 := by simpa using hsz
+      refine ⟨bytes, p, rfl, ?_⟩
+      obtain ⟨⟨l⟩⟩ := bytes
+      have : l.length = 1 := hsz'
+      rcases l with _ | ⟨a, _ | ⟨a', l⟩⟩ <;> simp at this ⊢
+      rfl
+  · cases hx
+
+theorem singletonBytes_spec (hirs : Array Hir) (bs : Array UInt8) (h : singletonBytes hirs = some bs)
+    (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) :
+    (∃ x ∈ hirs.toList, Matches lm hay hs x s e) ↔ ∃ b ∈ bs.toList, BytesAt hay s [b] ∧ e = s + 1 := by
+  rw [singletonBytes_eq] at h
+  obtain ⟨h1, h2⟩ := array_mapM_some _ _ _ h
+  constructor
+  · rintro ⟨x, hx, hm⟩
+    obtain ⟨c, hc, hxc⟩ := h1 x hx
+    obtain ⟨bytes, p, rfl, hb⟩ := elemByte_some hxc
+    rw [matches_literal_iff] at hm
+    obtain ⟨hm1, rfl⟩ := hm
+    have hsz : bytes.size = 1 := by
+      have := congrArg List.length hb
+      rw [Array.length_toList] at this
+      exact this
+    refine ⟨c, hc, ?_, by rw [hsz]⟩
+    simpa [hb] using hm1
+  · rintro ⟨c, hc, hb, he⟩
+    obtain ⟨x, hx, hxc⟩ := h2 c hc
+    obtain ⟨bytes, p, rfl, hb'⟩ := elemByte_some hxc
+    refine ⟨_, hx, ?_⟩
+    rw [matches_literal_iff]
+    have hsz : bytes.size = 1 := by
+      have := congrArg List.length hb'
+      rw [Array.length_toList] at this
+      exact this
+    exact ⟨by rw [hb']; exact hb, by rw [hsz]; exact he⟩
+
+theorem has_singletons_U (chars : Array Char) (c : Char) :
+    ClassUnicode.Has (ClassUnicode.new (chars.map fun ch => ⟨ch, ch⟩)) c ↔ c ∈ chars.toList := by
+  have hv : ValidU (chars.map fun ch => (⟨ch, ch⟩ : ClassUnicodeRange)) := by
+    intro r hr
+    simp only [Array.toList_map, List.mem_map] at hr
+    obtain ⟨ch, -, rfl⟩ := hr
+    exact Char.le_refl _
+  show MemU (IntervalSet.new (chars.map fun ch => (⟨ch, ch⟩ : ClassUnicodeRange))).ranges c ↔ _
+  rw [memU_new _ hv]
+  constructor
+  · rintro ⟨r, hr, h1, h2⟩
+    simp only [Array.toList_map, List.mem_map] at hr
+    obtain ⟨ch, hch, rfl⟩ := hr
+    have : c = ch := Char.le_antisymm h2 h1
+    rw [this]; exact hch
+  · intro hc
+    exact ⟨⟨c, c⟩, by simp only [Array.toList_map, List.mem_map]; exact ⟨c, hc, rfl⟩, Char.le_refl _, Char.le_refl _⟩
+
+theorem has_singletons_B (bs : Array UInt8) (c : UInt8) :
+    ClassBytes.Has (ClassBytes.new (bs.map fun b => ⟨b, b⟩)) c ↔ c ∈ bs.toList := by
+  have hv : ValidB (bs.map fun b => (⟨b, b⟩ : ClassBytesRange)) := by
+    intro r hr
+    simp only [Array.toList_map, List.mem_map] at hr
+    obtain ⟨b, -, rfl⟩ := hr
+    exact UInt8.le_refl _
+  show MemB (IntervalSet.new (bs.map fun b => (⟨b, b⟩ : ClassBytesRange))).ranges c ↔ _
+  rw [memB_new _ hv]
+  constructor
+  · rintro ⟨r, hr, h1, h2⟩
+    simp only [Array.toList_map, List.mem_map] at hr
+    obtain ⟨b, hb, rfl⟩ := hr
+    have : c = b := UInt8.le_antisymm h2 h1
+    rw [this]; exact hb
+  · intro hc
+    exact ⟨⟨c, c⟩, by simp only [Array.toList_map, List.mem_map]; exact ⟨c, hc, rfl⟩, UInt8.le_refl _, UInt8.le_refl _⟩
+
+theorem singletonChars_class (hirs : Array Hir) (chars : Array Char) (h : singletonChars hirs = some chars) :
+    (Hir.class (.unicode (.new (chars.map fun ch => ⟨ch, ch⟩)))).WF ∧
+    ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (Hir.class (.unicode (.new (chars.map fun ch => ⟨ch, ch⟩)))) s e ↔
+        ∃ x ∈ hirs.toList, Matches lm hay hs x s e := by
+  have hv : ValidU (chars.map fun ch => (⟨ch, ch⟩ : ClassUnicodeRange)) := by
+    intro r hr
+    simp only [Array.toList_map, List.mem_map] at hr
+    obtain ⟨ch, -, rfl⟩ := hr
+    exact Char.le_refl _
+  have hc : Class.Canon (.unicode (.new (chars.map fun ch => ⟨ch, ch⟩))) := canonU_new _ hv
+  obtain ⟨hw, hm⟩ := class_spec _ hc
+  refine ⟨hw, fun lm hay hs s e => ?_⟩
+  rw [hm lm hay hs s e, matches_classUnicode_iff, singletonChars_spec hirs chars h lm hay hs s e]
+  constructor
+  · rintro ⟨c, hb, hh, he⟩
+    exact ⟨c, (has_singletons_U chars c).mp hh, hb, he⟩
+  · rintro ⟨c, hcm, hb, he⟩
+    exact ⟨c, hb, (has_singletons_U chars c).mpr hcm, he⟩
+
+theorem singletonBytes_class (hirs : Array Hir) (bs : Array UInt8) (h : singletonBytes hirs = some bs) :
+    (Hir.class (.bytes (.new (bs.map fun b => ⟨b, b⟩)))).WF ∧
+    ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (Hir.class (.bytes (.new (bs.map fun b => ⟨b, b⟩)))) s e ↔
+        ∃ x ∈ hirs.toList, Matches lm hay hs x s e := by
+  have hv : ValidB (bs.map fun b => (⟨b, b⟩ : ClassBytesRange)) := by
+    intro r hr
+    simp only [Array.toList_map, List.mem_map] at hr
+    obtain ⟨b, -, rfl⟩ := hr
+    exact UInt8.le_refl _
+  have hc : Class.Canon (.bytes (.new (bs.map fun b => ⟨b, b⟩))) := canonB_new _ hv
+  obtain ⟨hw, hm⟩ := class_spec _ hc
+  refine ⟨hw, fun lm hay hs s e => ?_⟩
+  rw [hm lm hay hs s e, matches_classBytes_iff, singletonBytes_spec hirs bs h lm hay hs s e]
+  constructor
+  · rintro ⟨c, hb, hh, he⟩
+    exact ⟨c, (has_singletons_B bs c).mp hh, hb, he⟩
+  · rintro ⟨c, hcm, hb, he⟩
+    exact ⟨c, hb, (has_singletons_B bs c).mpr hcm, he⟩
+
+
+/-! ### `classChars` and `classBytes` -/
+
+theorem enc_ascii (c : Char) (h : c.toNat ≤ 127) : String.utf8EncodeChar c = [c.toNat.toUInt8] := by
+  apply (List.map_inj_right (fun a b h => UInt8.toNat_inj.mp h)).mp
+  have := encode_map c
+  have hc : c.toNat = c.val.toNat := rfl
+  rw [this, hc, encN_1 _ (by omega)]
+  simp
+  omega
+
+theorem getElem!_mem {α : Type} [Inhabited α] (rs : Array α) (i : Nat) (h : i < rs.size) : rs[i]! ∈ rs.toList := by
+  rw [getElem!_pos rs i h]
+  exact Array.mem_toList_iff.mpr (Array.getElem_mem h)
+
+theorem mono_end {α : Type} [Inhabited α] (rs : Array α) (en st : α → Nat)
+    (hv : ∀ r ∈ rs.toList, st r ≤ en r) (hs : ∀ k, k + 1 < rs.size → en rs[k]! < st rs[k + 1]!) :
+    ∀ r ∈ rs.toList, en r ≤ en rs[rs.size - 1]! := by
+  intro r hr
+  obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hr
+  have hi' : i < rs.size := by simpa using hi
+  have hg : rs.toList[i] = rs[i]! := by
+    rw [getElem!_pos rs i hi']; rfl
+  have key : ∀ d, i + d < rs.size → en rs[i]! ≤ en rs[i + d]! := by
+    intro d
+    induction d with
+    | zero => intro _; exact Nat.le_refl _
+    | succ d ih =>
+      intro hd
+      have h1 := ih (by omega)
+      have h2 := hs (i + d) (by omega)
+      have h4 := hv _ (getElem!_mem rs (i + d + 1) (by omega))
+      rw [← Nat.add_assoc]
+      omega
+  have := key (rs.size - 1 - i) (by omega)
+  rw [show i + (rs.size - 1 - i) = rs.size - 1 by omega] at this
+  rw [hg]
+  exact this
+
+/-- A canonical byte class whose last range ends in ASCII has only ASCII members. -/
+theorem ascii_B (rs : Array ClassBytesRange) (hc : CanonB rs) (h : (rs.back?.all (·.end ≤ 0x7F)) = true) :
+    ∀ r ∈ rs.toList, r.end.toNat ≤ 127 := by
+  intro r hr
+  have hm := mono_end rs (fun r => r.end.toNat) (fun r => r.start.toNat)
+    (fun r hr => UInt8.le_iff_toNat_le.mp (hc.1 r hr)) (fun k hk => by have := hc.2 k hk; omega) r hr
+  have hne : rs.size ≠ 0 := by
+    intro h0
+    have : rs.toList = [] := List.eq_nil_of_length_eq_zero (by rw [Array.length_toList]; exact h0)
+    rw [this] at hr; cases hr
+  rw [Array.back?_eq_getElem?, getElem?_pos rs (rs.size - 1) (by omega), Option.all_some] at h
+  have h2 : rs[rs.size - 1].end ≤ 0x7F := by simpa using h
+  have h3 := UInt8.le_iff_toNat_le.mp h2
+  have h4 : rs[rs.size - 1]! = rs[rs.size - 1] := getElem!_pos rs _ (by omega)
+  rw [h4] at hm
+  have : (0x7F : UInt8).toNat = 127 := rfl
+  omega
+
+theorem ascii_U (rs : Array ClassUnicodeRange) (hc : CanonU rs) (h : (rs.back?.all (·.end.val ≤ 0x7F)) = true) :
+    ∀ r ∈ rs.toList, r.end.toNat ≤ 127 := by
+  intro r hr
+  have hm := mono_end rs (fun r => r.end.toNat) (fun r => r.start.toNat)
+    (fun r hr => (char_le_iff _ _).mp (hc.1 r hr)) (fun k hk => by have := hc.2 k hk; omega) r hr
+  have hne : rs.size ≠ 0 := by
+    intro h0
+    have : rs.toList = [] := List.eq_nil_of_length_eq_zero (by rw [Array.length_toList]; exact h0)
+    rw [this] at hr; cases hr
+  rw [Array.back?_eq_getElem?, getElem?_pos rs (rs.size - 1) (by omega), Option.all_some] at h
+  have h2 : rs[rs.size - 1].end.val ≤ 0x7F := by simpa using h
+  have h3 := UInt32.le_iff_toNat_le.mp h2
+  have h4 : rs[rs.size - 1]! = rs[rs.size - 1] := getElem!_pos rs _ (by omega)
+  rw [h4] at hm
+  have : (0x7F : UInt32).toNat = 127 := rfl
+  have h5 : rs[rs.size - 1].end.toNat = rs[rs.size - 1].end.val.toNat := rfl
+  omega
+
+
+theorem char_ascii_ofNat (n : Nat) (h : n ≤ 127) : (Char.ofNat n).toNat = n :=
+  char_toNat_ofNat n (Or.inl (by omega))
+
+theorem toUInt8_toNat' (c : Char) : c.toUInt8.toNat = c.toNat % 256 := UInt32.toNat_toUInt8 c.val
+
+/-- A Unicode class and a byte class with the same ASCII members match the same bytes. -/
+theorem matches_link (u : ClassUnicode) (cls2 : ClassBytes) (hu : ∀ c, u.Has c → c.toNat ≤ 127)
+    (hb : ∀ b, cls2.Has b → b.toNat ≤ 127)
+    (hl : ∀ (c : Char) (b : UInt8), c.toNat = b.toNat → c.toNat ≤ 127 → (u.Has c ↔ cls2.Has b))
+    (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat) (p p' : Properties) :
+    Matches lm hay hs ⟨.class (.unicode u), p⟩ s e ↔ Matches lm hay hs ⟨.class (.bytes cls2), p'⟩ s e := by
+  rw [matches_classUnicode_iff, matches_classBytes_iff]
+  constructor
+  · rintro ⟨c, hbytes, hh, he⟩
+    have h127 := hu c hh
+    rw [enc_ascii c h127] at hbytes he
+    refine ⟨c.toNat.toUInt8, hbytes, ?_, by simpa using he⟩
+    have : (c.toNat.toUInt8).toNat = c.toNat := by simp; omega
+    exact (hl c _ this.symm h127).mp hh
+  · rintro ⟨b, hbytes, hh, he⟩
+    have h127 := hb b hh
+    have hc : (Char.ofNat b.toNat).toNat = b.toNat := char_ascii_ofNat _ h127
+    have hbb : b.toNat.toUInt8 = b := by simp
+    refine ⟨Char.ofNat b.toNat, ?_, (hl _ b hc (by omega)).mpr hh, ?_⟩
+    · rw [enc_ascii _ (by omega), hc, hbb]; exact hbytes
+    · rw [enc_ascii _ (by omega)]; simpa using he
+
+theorem toUnicodeClass_spec (cls2 : ClassBytes) (hc : CanonB cls2.ranges) (u : ClassUnicode)
+    (h : cls2.toUnicodeClass = some u) :
+    CanonU u.ranges ∧ (∀ c, u.Has c → c.toNat ≤ 127) ∧ (∀ b, cls2.Has b → b.toNat ≤ 127) ∧
+    (∀ (c : Char) (b : UInt8), c.toNat = b.toNat → c.toNat ≤ 127 → (u.Has c ↔ cls2.Has b)) := by
+  unfold ClassBytes.toUnicodeClass at h
+  split at h
+  · cases h
+  · rename_i hn
+    have hasc : (cls2.ranges.back?.all (·.end ≤ 0x7F)) = true := by
+      simpa [ClassBytes.isAscii] using hn
+    have h127 := ascii_B cls2.ranges hc hasc
+    simp only [Option.some.injEq] at h
+    subst h
+    have hv : ValidU (cls2.ranges.map fun r => (⟨Char.ofNat r.start.toNat, Char.ofNat r.end.toNat⟩ : ClassUnicodeRange)) := by
+      intro r hr
+      simp only [Array.toList_map, List.mem_map] at hr
+      obtain ⟨r0, hr0, rfl⟩ := hr
+      have h1 := UInt8.le_iff_toNat_le.mp (hc.1 r0 hr0)
+      have h2 := h127 r0 hr0
+      show Char.ofNat r0.start.toNat ≤ Char.ofNat r0.end.toNat
+      rw [char_le_iff, char_ascii_ofNat _ (by omega), char_ascii_ofNat _ h2]
+      exact h1
+    have hhas : ∀ c, ClassUnicode.Has (ClassUnicode.new (cls2.ranges.map fun r =>
+        (⟨Char.ofNat r.start.toNat, Char.ofNat r.end.toNat⟩ : ClassUnicodeRange))) c ↔
+        ∃ r ∈ cls2.ranges.toList, r.start.toNat ≤ c.toNat ∧ c.toNat ≤ r.end.toNat := by
+      intro c
+      show MemU (IntervalSet.new (cls2.ranges.map fun r =>
+        (⟨Char.ofNat r.start.toNat, Char.ofNat r.end.toNat⟩ : ClassUnicodeRange))).ranges c ↔ _
+      rw [memU_new _ hv]
+      constructor
+      · rintro ⟨r', hr', h1, h2⟩
+        simp only [Array.toList_map, List.mem_map] at hr'
+        obtain ⟨r0, hr0, rfl⟩ := hr'
+        have h3 := h127 r0 hr0
+        have h4 := UInt8.le_iff_toNat_le.mp (hc.1 r0 hr0)
+        rw [char_le_iff, char_ascii_ofNat _ (by omega)] at h1
+        rw [char_le_iff, char_ascii_ofNat _ h3] at h2
+        exact ⟨r0, hr0, h1, h2⟩
+      · rintro ⟨r0, hr0, h1, h2⟩
+        have h3 := h127 r0 hr0
+        have h4 := UInt8.le_iff_toNat_le.mp (hc.1 r0 hr0)
+        refine ⟨_, by simp only [Array.toList_map, List.mem_map]; exact ⟨r0, hr0, rfl⟩, ?_, ?_⟩
+        · show Char.ofNat r0.start.toNat ≤ c
+          rw [char_le_iff, char_ascii_ofNat _ (by omega)]; exact h1
+        · show c ≤ Char.ofNat r0.end.toNat
+          rw [char_le_iff, char_ascii_ofNat _ h3]; exact h2
+    have hhasB : ∀ b : UInt8, cls2.Has b ↔ ∃ r ∈ cls2.ranges.toList, r.start.toNat ≤ b.toNat ∧ b.toNat ≤ r.end.toNat := by
+      intro b
+      constructor
+      · rintro ⟨r, hr, h1, h2⟩
+        exact ⟨r, hr, UInt8.le_iff_toNat_le.mp h1, UInt8.le_iff_toNat_le.mp h2⟩
+      · rintro ⟨r, hr, h1, h2⟩
+        exact ⟨r, hr, UInt8.le_iff_toNat_le.mpr h1, UInt8.le_iff_toNat_le.mpr h2⟩
+    refine ⟨canonU_new _ hv, ?_, ?_, ?_⟩
+    · intro c hh
+      obtain ⟨r, hr, -, h2⟩ := (hhas c).mp hh
+      have := h127 r hr
+      omega
+    · intro b hh
+      obtain ⟨r, hr, -, h2⟩ := (hhasB b).mp hh
+      have := h127 r hr
+      omega
+    · intro c b hcb _
+      rw [hhas, hhasB, hcb]
+
+theorem toByteClass_spec (u : ClassUnicode) (hc : CanonU u.ranges) (cls2 : ClassBytes)
+    (h : u.toByteClass = some cls2) :
+    CanonB cls2.ranges ∧ (∀ c, u.Has c → c.toNat ≤ 127) ∧ (∀ b, cls2.Has b → b.toNat ≤ 127) ∧
+    (∀ (c : Char) (b : UInt8), c.toNat = b.toNat → c.toNat ≤ 127 → (u.Has c ↔ cls2.Has b)) := by
+  unfold ClassUnicode.toByteClass at h
+  split at h
+  · cases h
+  · rename_i hn
+    have hasc : (u.ranges.back?.all (·.end.val ≤ 0x7F)) = true := by
+      simpa [ClassUnicode.isAscii] using hn
+    have h127 := ascii_U u.ranges hc hasc
+    simp only [Option.some.injEq] at h
+    subst h
+    have hv : ValidB (u.ranges.map fun r => (⟨r.start.toUInt8, r.end.toUInt8⟩ : ClassBytesRange)) := by
+      intro r hr
+      simp only [Array.toList_map, List.mem_map] at hr
+      obtain ⟨r0, hr0, rfl⟩ := hr
+      have h1 := (char_le_iff _ _).mp (hc.1 r0 hr0)
+      have h2 := h127 r0 hr0
+      show r0.start.toUInt8 ≤ r0.end.toUInt8
+      rw [UInt8.le_iff_toNat_le, toUInt8_toNat', toUInt8_toNat']
+      omega
+    have hhas : ∀ b : UInt8, ClassBytes.Has ⟨IntervalSet.new (u.ranges.map fun r =>
+        (⟨r.start.toUInt8, r.end.toUInt8⟩ : ClassBytesRange))⟩ b ↔
+        ∃ r ∈ u.ranges.toList, r.start.toNat ≤ b.toNat ∧ b.toNat ≤ r.end.toNat := by
+      intro b
+      show MemB (IntervalSet.new (u.ranges.map fun r =>
+        (⟨r.start.toUInt8, r.end.toUInt8⟩ : ClassBytesRange))).ranges b ↔ _
+      rw [memB_new _ hv]
+      constructor
+      · rintro ⟨r', hr', h1, h2⟩
+        simp only [Array.toList_map, List.mem_map] at hr'
+        obtain ⟨r0, hr0, rfl⟩ := hr'
+        have h3 := h127 r0 hr0
+        have h4 := (char_le_iff _ _).mp (hc.1 r0 hr0)
+        have h1' := UInt8.le_iff_toNat_le.mp h1
+        have h2' := UInt8.le_iff_toNat_le.mp h2
+        simp only [toUInt8_toNat'] at h1' h2'
+        exact ⟨r0, hr0, by omega, by omega⟩
+      · rintro ⟨r0, hr0, h1, h2⟩
+        have h3 := h127 r0 hr0
+        have h4 := (char_le_iff _ _).mp (hc.1 r0 hr0)
+        refine ⟨_, by simp only [Array.toList_map, List.mem_map]; exact ⟨r0, hr0, rfl⟩, ?_, ?_⟩
+        · show r0.start.toUInt8 ≤ b
+          rw [UInt8.le_iff_toNat_le, toUInt8_toNat']; omega
+        · show b ≤ r0.end.toUInt8
+          rw [UInt8.le_iff_toNat_le, toUInt8_toNat']; omega
+    have hhasU : ∀ c : Char, u.Has c ↔ ∃ r ∈ u.ranges.toList, r.start.toNat ≤ c.toNat ∧ c.toNat ≤ r.end.toNat := by
+      intro c
+      constructor
+      · rintro ⟨r, hr, h1, h2⟩
+        exact ⟨r, hr, (char_le_iff _ _).mp h1, (char_le_iff _ _).mp h2⟩
+      · rintro ⟨r, hr, h1, h2⟩
+        exact ⟨r, hr, (char_le_iff _ _).mpr h1, (char_le_iff _ _).mpr h2⟩
+    refine ⟨canonB_new _ hv, ?_, ?_, ?_⟩
+    · intro c hh
+      obtain ⟨r, hr, -, h2⟩ := (hhasU c).mp hh
+      have := h127 r hr
+      omega
+    · intro b hh
+      obtain ⟨r, hr, -, h2⟩ := (hhas b).mp hh
+      have := h127 r hr
+      omega
+    · intro c b hcb _
+      rw [hhasU, hhas, hcb]
+
+
+theorem forIn_option {α β : Type} (f : α → β → Option (ForInStep β)) (Rel : List α → β → β → Prop)
+    (hnil : ∀ b, Rel [] b b)
+    (hyield : ∀ x xs b b' r, f x b = some (ForInStep.yield b') → Rel xs b' r → Rel (x :: xs) b r)
+    (hdone : ∀ x xs b b', f x b = some (ForInStep.done b') → Rel (x :: xs) b b') :
+    ∀ (l : List α) (b r : β), forIn (m := Option) l b f = some r → Rel l b r := by
+  intro l
+  induction l with
+  | nil =>
+    intro b r h
+    simp only [List.forIn_nil, pure, Option.some.injEq] at h
+    subst h
+    exact hnil b
+  | cons x xs ih =>
+    intro b r h
+    rw [List.forIn_cons] at h
+    cases hfx : f x b with
+    | none => rw [hfx] at h; simp [bind] at h
+    | some st =>
+      rw [hfx] at h
+      cases st with
+      | done b' =>
+        simp only [bind, pure, Option.bind_some, Option.some.injEq] at h
+        subst h
+        exact hdone x xs b b' hfx
+      | yield b' =>
+        simp only [bind, Option.bind_some] at h
+        exact hyield x xs b b' r hfx (ih b' r h)
+
+def AccU (seen : List Hir) (c : ClassUnicode) : Prop :=
+  CanonU c.ranges ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+    Matches lm hay hs ⟨.class (.unicode c), Properties.empty⟩ s e ↔ ∃ x ∈ seen, Matches lm hay hs x s e
+
+theorem accU_union {seen : List Hir} {c : ClassUnicode} (hI : AccU seen c) (d : ClassUnicode)
+    (hd : CanonU d.ranges) (x : Hir)
+    (hx : ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs ⟨.class (.unicode d), Properties.empty⟩ s e ↔ Matches lm hay hs x s e) :
+    AccU (seen ++ [x]) (c.union d) := by
+  refine ⟨canonU_union c.set d.set hI.1 hd, fun lm hay hs s e => ?_⟩
+  have hhas : ∀ ch, (c.union d).Has ch ↔ c.Has ch ∨ d.Has ch := fun ch =>
+    memU_union c.set d.set hI.1.1 hd.1 ch
+  rw [matches_classUnicode_iff]
+  have h1 := hI.2 lm hay hs s e
+  have h2 := hx lm hay hs s e
+  rw [matches_classUnicode_iff] at h1 h2
+  constructor
+  · rintro ⟨ch, hb, hh, he⟩
+    rcases (hhas ch).mp hh with hh | hh
+    · obtain ⟨y, hy, hm⟩ := h1.mp ⟨ch, hb, hh, he⟩
+      exact ⟨y, List.mem_append_left _ hy, hm⟩
+    · exact ⟨x, List.mem_append_right _ (List.mem_singleton_self x), h2.mp ⟨ch, hb, hh, he⟩⟩
+  · rintro ⟨y, hy, hm⟩
+    rcases List.mem_append.mp hy with hy | hy
+    · obtain ⟨ch, hb, hh, he⟩ := h1.mpr ⟨y, hy, hm⟩
+      exact ⟨ch, hb, (hhas ch).mpr (Or.inl hh), he⟩
+    · rw [List.mem_singleton.mp hy] at hm
+      obtain ⟨ch, hb, hh, he⟩ := h2.mpr hm
+      exact ⟨ch, hb, (hhas ch).mpr (Or.inr hh), he⟩
+
+theorem classChars_spec (hirs : Array Hir) (hwf : ∀ x ∈ hirs.toList, x.WF) (cls : Class)
+    (h : classChars hirs = some cls) :
+    Class.Canon cls ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs ⟨.class cls, Properties.empty⟩ s e ↔ ∃ x ∈ hirs.toList, Matches lm hay hs x s e := by
+  unfold classChars at h
+  simp only [bind, pure, ← Array.forIn_toList] at h
+  obtain ⟨c, hc, hcls⟩ := Option.bind_eq_some_iff.mp h
+  cases hcls
+  have key := forIn_option _ (fun l b r => ∀ seen, (∀ x ∈ l, x.WF) → AccU seen b → AccU (seen ++ l) r)
+    (fun b seen _ hI => by simpa using hI)
+    (fun x xs b b' r hf hr seen hw hI => by
+      obtain ⟨k, p⟩ := x
+      have hxw := hw _ (List.mem_cons_self ..)
+      have hrest : ∀ y ∈ xs, y.WF := fun y hy => hw y (List.mem_cons_of_mem _ hy)
+      simp only at hf
+      have hb' : AccU (seen ++ [⟨k, p⟩]) b' := by
+        split at hf
+        · rename_i _ cls2
+          simp only [Option.some.injEq, ForInStep.yield.injEq] at hf
+          subst hf
+          cases hxw with
+          | classUnicode _ hcan =>
+            exact accU_union hI cls2 hcan _ (fun lm hay hs s e => by
+              rw [matches_classUnicode_iff, matches_classUnicode_iff])
+        · rename_i _ cls2
+          cases hu : cls2.toUnicodeClass with
+          | none => rw [hu] at hf; simp [bind] at hf
+          | some u =>
+            rw [hu] at hf
+            simp only [Option.bind_some, Option.some.injEq, ForInStep.yield.injEq] at hf
+            subst hf
+            cases hxw with
+            | classBytes _ hcan =>
+              obtain ⟨hcu, hu1, hu2, hu3⟩ := toUnicodeClass_spec cls2 hcan u hu
+              exact accU_union hI u hcu _ (fun lm hay hs s e =>
+                matches_link u cls2 hu1 hu2 hu3 lm hay hs s e _ _)
+        · simp [failure] at hf
+      have := hr (seen ++ [⟨k, p⟩]) hrest hb'
+      simpa using this)
+    (fun x xs b b' hd => by
+      obtain ⟨k, p⟩ := x
+      simp only at hd
+      split at hd
+      · simp at hd
+      · rename_i _ cls2
+        cases hu : cls2.toUnicodeClass <;> simp_all [bind]
+      · simp [failure] at hd)
+    hirs.toList (ClassUnicode.new #[]) c hc
+  have h0 : AccU [] (ClassUnicode.new #[]) := by
+    refine ⟨canonU_new #[] (by intro r hr; simp at hr), fun lm hay hs s e => ?_⟩
+    rw [matches_classUnicode_iff]
+    constructor
+    · rintro ⟨ch, -, hh, -⟩
+      have : MemU (IntervalSet.new (#[] : Array ClassUnicodeRange)).ranges ch := hh
+      rw [memU_new _ (by intro r hr; simp at hr)] at this
+      obtain ⟨r, hr, -⟩ := this
+      simp at hr
+    · rintro ⟨y, hy, -⟩; cases hy
+  have := key [] hwf h0
+  rw [List.nil_append] at this
+  exact this
+
+
+def AccB (seen : List Hir) (c : ClassBytes) : Prop :=
+  CanonB c.ranges ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+    Matches lm hay hs ⟨.class (.bytes c), Properties.empty⟩ s e ↔ ∃ x ∈ seen, Matches lm hay hs x s e
+
+theorem accB_union {seen : List Hir} {c : ClassBytes} (hI : AccB seen c) (d : ClassBytes)
+    (hd : CanonB d.ranges) (x : Hir)
+    (hx : ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs ⟨.class (.bytes d), Properties.empty⟩ s e ↔ Matches lm hay hs x s e) :
+    AccB (seen ++ [x]) (c.union d) := by
+  refine ⟨canonB_union c.set d.set hI.1 hd, fun lm hay hs s e => ?_⟩
+  have hhas : ∀ b, (c.union d).Has b ↔ c.Has b ∨ d.Has b := fun b =>
+    memB_union c.set d.set hI.1.1 hd.1 b
+  rw [matches_classBytes_iff]
+  have h1 := hI.2 lm hay hs s e
+  have h2 := hx lm hay hs s e
+  rw [matches_classBytes_iff] at h1 h2
+  constructor
+  · rintro ⟨b, hb, hh, he⟩
+    rcases (hhas b).mp hh with hh | hh
+    · obtain ⟨y, hy, hm⟩ := h1.mp ⟨b, hb, hh, he⟩
+      exact ⟨y, List.mem_append_left _ hy, hm⟩
+    · exact ⟨x, List.mem_append_right _ (List.mem_singleton_self x), h2.mp ⟨b, hb, hh, he⟩⟩
+  · rintro ⟨y, hy, hm⟩
+    rcases List.mem_append.mp hy with hy | hy
+    · obtain ⟨b, hb, hh, he⟩ := h1.mpr ⟨y, hy, hm⟩
+      exact ⟨b, hb, (hhas b).mpr (Or.inl hh), he⟩
+    · rw [List.mem_singleton.mp hy] at hm
+      obtain ⟨b, hb, hh, he⟩ := h2.mpr hm
+      exact ⟨b, hb, (hhas b).mpr (Or.inr hh), he⟩
+
+theorem classBytes_spec (hirs : Array Hir) (hwf : ∀ x ∈ hirs.toList, x.WF) (cls : Class)
+    (h : classBytes hirs = some cls) :
+    Class.Canon cls ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs ⟨.class cls, Properties.empty⟩ s e ↔ ∃ x ∈ hirs.toList, Matches lm hay hs x s e := by
+  unfold classBytes at h
+  simp only [bind, pure, ← Array.forIn_toList] at h
+  obtain ⟨c, hc, hcls⟩ := Option.bind_eq_some_iff.mp h
+  cases hcls
+  have key := forIn_option _ (fun l b r => ∀ seen, (∀ x ∈ l, x.WF) → AccB seen b → AccB (seen ++ l) r)
+    (fun b seen _ hI => by simpa using hI)
+    (fun x xs b b' r hf hr seen hw hI => by
+      obtain ⟨k, p⟩ := x
+      have hxw := hw _ (List.mem_cons_self ..)
+      have hrest : ∀ y ∈ xs, y.WF := fun y hy => hw y (List.mem_cons_of_mem _ hy)
+      simp only at hf
+      have hb' : AccB (seen ++ [⟨k, p⟩]) b' := by
+        split at hf
+        · rename_i _ cls2
+          cases hu : cls2.toByteClass with
+          | none => rw [hu] at hf; simp [bind] at hf
+          | some u =>
+            rw [hu] at hf
+            simp only [Option.bind_some, Option.some.injEq, ForInStep.yield.injEq] at hf
+            subst hf
+            cases hxw with
+            | classUnicode _ hcan =>
+              obtain ⟨hcu, hu1, hu2, hu3⟩ := toByteClass_spec cls2 hcan u hu
+              exact accB_union hI u hcu _ (fun lm hay hs s e =>
+                (matches_link cls2 u hu1 hu2 hu3 lm hay hs s e _ _).symm)
+        · rename_i _ cls2
+          simp only [Option.some.injEq, ForInStep.yield.injEq] at hf
+          subst hf
+          cases hxw with
+          | classBytes _ hcan =>
+            exact accB_union hI cls2 hcan _ (fun lm hay hs s e => by
+              rw [matches_classBytes_iff, matches_classBytes_iff])
+        · simp [failure] at hf
+      have := hr (seen ++ [⟨k, p⟩]) hrest hb'
+      simpa using this)
+    (fun x xs b b' hd => by
+      obtain ⟨k, p⟩ := x
+      simp only at hd
+      split at hd
+      · rename_i _ cls2
+        cases hu : cls2.toByteClass <;> simp_all [bind]
+      · simp at hd
+      · simp [failure] at hd)
+    hirs.toList (ClassBytes.new #[]) c hc
+  have h0 : AccB [] (ClassBytes.new #[]) := by
+    refine ⟨canonB_new #[] (by intro r hr; simp at hr), fun lm hay hs s e => ?_⟩
+    rw [matches_classBytes_iff]
+    constructor
+    · rintro ⟨b, -, hh, -⟩
+      have : MemB (IntervalSet.new (#[] : Array ClassBytesRange)).ranges b := hh
+      rw [memB_new _ (by intro r hr; simp at hr)] at this
+      obtain ⟨r, hr, -⟩ := this
+      simp at hr
+    · rintro ⟨y, hy, -⟩; cases hy
+  have := key [] hwf h0
+  rw [List.nil_append] at this
+  exact this
+
+
+/-! ### `liftCommonPrefixGo` -/
+
+theorem loop_inv {β : Type} (f : Unit → β → Option (ForInStep β)) (I : β → Prop) (μ : β → Nat)
+    (hy : ∀ b b', I b → f () b = some (ForInStep.yield b') → I b' ∧ μ b' < μ b)
+    (hd : ∀ b b', I b → f () b = some (ForInStep.done b') → I b') :
+    ∀ (n : Nat) (b r : β), μ b = n → I b → forIn (m := Option) Lean.Loop.mk b f = some r → I r := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n ih =>
+    intro b r hn hI h
+    simp only [ForIn.forIn] at h
+    rw [Lean.Loop.forIn_eq_of_monadTail] at h
+    cases hfb : f () b with
+    | none => rw [hfb] at h; simp [bind] at h
+    | some st =>
+      rw [hfb] at h
+      cases st with
+      | done b' =>
+        simp only [bind, pure, Option.bind_some, Option.some.injEq] at h
+        subst h
+        exact hd b b' hI hfb
+      | yield b' =>
+        simp only [bind, Option.bind_some] at h
+        obtain ⟨h1, h2⟩ := hy b b' hI hfb
+        exact ih (μ b') (by omega) b' r rfl h1 (by simpa [ForIn.forIn] using h)
+
+theorem lift_loop_inner (first xs : Array Hir) (len c : Nat)
+    (hc : forIn (m := Option) Lean.Loop.mk 0 (fun (_ : Unit) (s1 : Nat) =>
+        if (decide (s1 < len) && decide (s1 < xs.size) && Hir.eqb first[s1]! xs[s1]!) = true then
+          some (ForInStep.yield (s1 + 1)) else some (ForInStep.done s1)) = some c) :
+    c ≤ len ∧ c ≤ xs.size ∧ ∀ j, j < c → Hir.eqb first[j]! xs[j]! = true := by
+  refine loop_inv _ (fun c => c ≤ len ∧ c ≤ xs.size ∧ ∀ j, j < c → Hir.eqb first[j]! xs[j]! = true)
+    (fun c => len - c) ?_ ?_ (len - 0) 0 c rfl ⟨by omega, by omega, fun j hj => by omega⟩ hc
+  · intro b b' hI hf
+    split at hf
+    · rename_i hcond
+      simp only [Option.some.injEq, ForInStep.yield.injEq] at hf
+      subst hf
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hcond
+      obtain ⟨⟨h1, h2⟩, h3⟩ := hcond
+      refine ⟨⟨by omega, by omega, fun j hj => ?_⟩, by omega⟩
+      by_cases hjb : j < b
+      · exact hI.2.2 j hjb
+      · have : j = b := by omega
+        subst this; exact h3
+    · simp at hf
+  · intro b b' hI hf
+    split at hf
+    · simp at hf
+    · simp only [Option.some.injEq, ForInStep.done.injEq] at hf
+      subst hf
+      exact hI
+
+
+theorem toSubarray_toList_one (hirs : Array Hir) : (hirs.toSubarray 1).toList = hirs.toList.drop 1 := by
+  simp only [Subarray.toList_eq, Array.start_toSubarray, Array.stop_toSubarray, Array.array_toSubarray]
+  simp only [Nat.min_self, Array.toList_extract, List.extract_eq_take_drop]
+  rcases Nat.eq_zero_or_pos hirs.size with h | h
+  · have : hirs.toList = [] := List.eq_nil_of_length_eq_zero (by simpa using h)
+    simp [this]
+  · rw [Nat.min_eq_left (by omega)]
+    exact List.take_of_length_le (by simp)
+
+def LInv (first : Array Hir) (seen : List Hir) (len : Nat) : Prop :=
+  len ≤ first.size ∧ ∀ h ∈ seen, ∃ xs p, h = ⟨.concat xs, p⟩ ∧ len ≤ xs.size ∧
+    ∀ j, j < len → Hir.eqb first[j]! xs[j]! = true
+
+theorem lift_deconstruct (fuel : Nat) (hirs : Array Hir) (r : Hir)
+    (h : liftCommonPrefixGo (fuel + 1) hirs = some r) :
+    ∃ first p0 len, hirs[0]! = ⟨.concat first, p0⟩ ∧ 1 < hirs.size ∧ first.isEmpty = false ∧
+      LInv first (hirs.toList.drop 1) len ∧
+      ∃ G : Hir → Hir, (∀ xs p, G ⟨.concat xs, p⟩ = concat (xs.extract len)) ∧
+        r = concat ((first.extract 0 len).push (alternationGo fuel (hirs.map G))) := by
+  rw [liftCommonPrefixGo.eq_1] at h
+  simp (config := {iota := false}) only [bind, pure, failure, Option.bind_none] at h
+  split at h
+  · cases h
+  rename_i hsz
+  obtain ⟨k0, p0, hk0⟩ : ∃ k0 p0, hirs[0]! = ⟨k0, p0⟩ := by
+    cases h0 : hirs[0]! with
+    | mk k0 p0 => exact ⟨k0, p0, rfl⟩
+  rw [hk0] at h
+  simp only at h
+  split at h
+  · rename_i _ first
+    split at h
+    · cases h
+    · rename_i hne
+      obtain ⟨len, hlen, hr⟩ := Option.bind_eq_some_iff.mp h
+      rw [Subarray.forIn_eq_forIn_toList, toSubarray_toList_one] at hlen
+      have key := forIn_option _ (fun l b r => ∀ seen, LInv first seen b → LInv first (seen ++ l) r)
+        (fun b seen hI => by simpa using hI)
+        (fun x xs b b' r hf hr seen hI => by
+          obtain ⟨k, p⟩ := x
+          have hb' : LInv first (seen ++ [⟨k, p⟩]) b' := by
+            split at hf
+            · rename_i xs' hk
+              have hk' : k = HirKind.concat xs' := hk
+              subst hk'
+              obtain ⟨c, hc, hf2⟩ := Option.bind_eq_some_iff.mp hf
+              split at hf2
+              · simp at hf2
+              · simp only [Option.some.injEq, ForInStep.yield.injEq] at hf2
+                subst hf2
+                obtain ⟨hc1, hc2, hc3⟩ := lift_loop_inner first xs' b c hc
+                refine ⟨by have := hI.1; omega, fun h' hh' => ?_⟩
+                rcases List.mem_append.mp hh' with hh' | hh'
+                · obtain ⟨xs2, p2, rfl, h1, h2⟩ := hI.2 h' hh'
+                  exact ⟨xs2, p2, rfl, by omega, fun j hj => h2 j (by omega)⟩
+                · rw [List.mem_singleton.mp hh']
+                  exact ⟨xs', p, rfl, hc2, hc3⟩
+            · simp at hf
+          have := hr (seen ++ [⟨k, p⟩]) hb'
+          simpa using this)
+        (fun x xs b b' hd => by
+          obtain ⟨k, p⟩ := x
+          split at hd
+          · obtain ⟨c, hc, hf2⟩ := Option.bind_eq_some_iff.mp hd
+            split at hf2 <;> simp at hf2
+          · simp at hd)
+        _ _ _ hlen
+      have hI := key [] ⟨Nat.le_refl _, fun h' hh' => by cases hh'⟩
+      rw [List.nil_append] at hI
+      simp only [Option.some.injEq] at hr
+      exact ⟨first, p0, len, hk0, by omega, by simpa using hne, hI, _, fun xs p => rfl, hr.symm⟩
+  · cases h
+
+
+theorem extract_toList_drop (xs : Array Hir) (len : Nat) : (xs.extract len).toList = xs.toList.drop len := by
+  simp only [Array.toList_extract, List.extract_eq_take_drop]
+  exact List.take_of_length_le (by simp)
+
+theorem extract_toList_take (xs : Array Hir) (len : Nat) (h : len ≤ xs.size) :
+    (xs.extract 0 len).toList = xs.toList.take len := by
+  simp only [Array.toList_extract, List.extract_eq_take_drop, List.drop_zero, Nat.sub_zero]
+
+theorem seq_congr : ∀ (A B : List Hir), A.length = B.length →
+    (∀ j (hA : j < A.length) (hB : j < B.length), ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs A[j] s e ↔ Matches lm hay hs B[j] s e) → SeqEq A B := by
+  intro A
+  induction A with
+  | nil =>
+    intro B hl _
+    have : B = [] := (List.length_eq_zero_iff.mp hl.symm)
+    subst this; exact SeqEq.refl _
+  | cons a A ih =>
+    intro B hl hp
+    rcases B with _ | ⟨b, B⟩
+    · simp at hl
+    · have h0 := hp 0 (by simp) (by simp)
+      have h1 : SeqEq A B := ih B (by simpa using hl) (fun j hA hB => hp (j + 1) (by simpa using hA) (by simpa using hB))
+      intro lm hay hs s e
+      rw [seq_cons_iff, seq_cons_iff]
+      constructor
+      · rintro ⟨m, h2, h3⟩
+        exact ⟨m, (h0 lm hay hs s m).mp h2, (h1 lm hay hs m e).mp h3⟩
+      · rintro ⟨m, h2, h3⟩
+        exact ⟨m, (h0 lm hay hs s m).mpr h2, (h1 lm hay hs m e).mpr h3⟩
+
+theorem concat_elem_spec (xs : Array Hir) (p : Properties) (hw : (⟨.concat xs, p⟩ : Hir).WF) (len : Nat) :
+    (concat (xs.extract len)).WF ∧
+    (∀ (lm : LookMatcher) (hay : ByteArray) (hs m e : Nat),
+      Matches lm hay hs (concat (xs.extract len)) m e ↔ MatchesSeq lm hay hs (xs.toList.drop len) m e) ∧
+    (∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs ⟨.concat xs, p⟩ s e ↔
+        ∃ m, MatchesSeq lm hay hs (xs.toList.take len) s m ∧ MatchesSeq lm hay hs (xs.toList.drop len) m e) := by
+  cases hw with
+  | concat _ hw =>
+    have hw' : ∀ x ∈ (xs.extract len).toList, x.WF := by
+      intro x hx
+      rw [extract_toList_drop] at hx
+      exact hw x (List.mem_of_mem_drop hx)
+    obtain ⟨h1, h2⟩ := concat_spec (xs.extract len) hw'
+    refine ⟨h1, fun lm hay hs m e => ?_, fun lm hay hs s e => ?_⟩
+    · rw [h2 lm hay hs m e, extract_toList_drop]
+    · rw [matches_concat_iff, ← seq_append_iff, List.take_append_drop]
+
+theorem take_pointwise (first xs : Array Hir) (len : Nat) (h1 : len ≤ first.size) (h2 : len ≤ xs.size)
+    (he : ∀ j, j < len → Hir.eqb first[j]! xs[j]! = true) :
+    SeqEq (xs.toList.take len) (first.toList.take len) := by
+  apply seq_congr
+  · simp only [List.length_take, Array.length_toList]; omega
+  · intro j hA hB lm hay hs s e
+    have hj : j < len := by simp only [List.length_take, Array.length_toList] at hA; omega
+    have hjx : j < xs.size := by omega
+    have hjf : j < first.size := by omega
+    have e1 : (xs.toList.take len)[j] = xs[j]! := by
+      rw [List.getElem_take, Array.getElem_toList, getElem!_pos xs j hjx]
+    have e2 : (first.toList.take len)[j] = first[j]! := by
+      rw [List.getElem_take, Array.getElem_toList, getElem!_pos first j hjf]
+    rw [e1, e2]
+    exact (eqb_matches _ _ (he j hj) lm hay hs s e).symm
+
+theorem lift_spec (fuel : Nat)
+    (ih : ∀ subs : Array Hir, (∀ x ∈ subs.toList, x.WF) → (alternationGo fuel subs).WF ∧
+      ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+        Matches lm hay hs (alternationGo fuel subs) s e ↔ ∃ x ∈ subs.toList, Matches lm hay hs x s e)
+    (hirs : Array Hir) (hwf : ∀ x ∈ hirs.toList, x.WF) (r : Hir)
+    (h : liftCommonPrefixGo (fuel + 1) hirs = some r) :
+    r.WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs r s e ↔ ∃ x ∈ hirs.toList, Matches lm hay hs x s e := by
+  obtain ⟨first, p0, len, hk0, hsz, hne, hI, G, hG, rfl⟩ := lift_deconstruct fuel hirs r h
+  have hl : hirs.toList = (⟨.concat first, p0⟩ : Hir) :: hirs.toList.drop 1 := by
+    have e := @List.getElem_cons_drop _ hirs.toList 0 (by simp; omega)
+    have e2 : hirs.toList[0]'(by simp; omega) = hirs[0]! := by
+      rw [getElem!_pos hirs 0 (by omega)]; rfl
+    rw [e2, hk0] at e
+    simpa using e.symm
+  have hfirstw : (⟨.concat first, p0⟩ : Hir).WF := hwf _ (by rw [hl]; exact List.mem_cons_self ..)
+  have hall : ∀ x ∈ hirs.toList, ∃ xs p, x = ⟨.concat xs, p⟩ ∧ len ≤ xs.size ∧
+      SeqEq (xs.toList.take len) (first.toList.take len) := by
+    intro x hx
+    rw [hl] at hx
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ⟨first, p0, rfl, hI.1, SeqEq.refl _⟩
+    · obtain ⟨xs, p, rfl, h1, h2⟩ := hI.2 x hx
+      exact ⟨xs, p, rfl, h1, take_pointwise first xs len hI.1 h1 h2⟩
+  -- the suffix alternatives
+  have hmapmem : ∀ y ∈ (hirs.map G).toList,
+      ∃ x ∈ hirs.toList, ∃ xs p, x = ⟨.concat xs, p⟩ ∧ y = concat (xs.extract len) := by
+    intro y hy
+    simp only [Array.toList_map, List.mem_map] at hy
+    obtain ⟨x, hx, rfl⟩ := hy
+    obtain ⟨xs, p, rfl, -, -⟩ := hall x hx
+    exact ⟨_, hx, xs, p, rfl, hG xs p⟩
+  have hsufw : ∀ y ∈ (hirs.map G).toList, y.WF := by
+    intro y hy
+    obtain ⟨x, hx, xs, p, rfl, rfl⟩ := hmapmem y hy
+    exact (concat_elem_spec xs p (hwf _ hx) len).1
+  obtain ⟨halt_wf, halt_m⟩ := ih _ hsufw
+  generalize hA : alternationGo fuel (hirs.map G) = alt at halt_wf halt_m ⊢
+  have hfw : ∀ y ∈ ((first.extract 0 len).push alt).toList, y.WF := by
+    intro y hy
+    rw [Array.toList_push, List.mem_append, extract_toList_take first len hI.1] at hy
+    rcases hy with hy | hy
+    · cases hfirstw with
+      | concat _ hw => exact hw y (List.mem_of_mem_take hy)
+    · rw [List.mem_singleton.mp hy]; exact halt_wf
+  obtain ⟨hw, hm⟩ := concat_spec _ hfw
+  refine ⟨hw, fun lm hay hs s e => ?_⟩
+  rw [hm lm hay hs s e, Array.toList_push, extract_toList_take first len hI.1, seq_append_iff]
+  constructor
+  · rintro ⟨m, h1, h2⟩
+    rw [seq_single, halt_m lm hay hs m e] at h2
+    obtain ⟨y, hy, hym⟩ := h2
+    obtain ⟨x, hx, xs, p, rfl, rfl⟩ := hmapmem y hy
+    obtain ⟨xs', p', hxx, hlen', hse⟩ := hall _ hx
+    have hxx' : (⟨.concat xs, p⟩ : Hir) = ⟨.concat xs', p'⟩ := hxx
+    obtain ⟨hk, hp⟩ := Hir.mk.inj hxx'
+    have hkk := HirKind.concat.inj hk
+    subst hkk
+    refine ⟨_, hx, ?_⟩
+    rw [(concat_elem_spec xs p (hwf _ hx) len).2.2 lm hay hs s e]
+    refine ⟨m, (hse lm hay hs s m).mpr h1, ?_⟩
+    rw [← (concat_elem_spec xs p (hwf _ hx) len).2.1 lm hay hs m e]
+    exact hym
+  · rintro ⟨x, hx, hxm⟩
+    obtain ⟨xs, p, rfl, hlen', hse⟩ := hall x hx
+    rw [(concat_elem_spec xs p (hwf _ hx) len).2.2 lm hay hs s e] at hxm
+    obtain ⟨m, h1, h2⟩ := hxm
+    refine ⟨m, (hse lm hay hs s m).mp h1, ?_⟩
+    rw [seq_single, halt_m lm hay hs m e]
+    refine ⟨concat (xs.extract len), ?_, ?_⟩
+    · have : (⟨.concat xs, p⟩ : Hir) ∈ hirs.toList := hx
+      rw [Array.toList_map, List.mem_map]
+      exact ⟨_, hx, hG xs p⟩
+    · rw [(concat_elem_spec xs p (hwf _ hx) len).2.1 lm hay hs m e]
+      exact h2
+
+
+/-! ### `alternationGo` -/
+
+/-- The loop of `alternationGo` that flattens nested alternations, as the elaborator unfolds it. -/
+def aStep (sub : Hir) (new : Array Hir) : ForInStep (Array Hir) :=
+  match sub.kind with
+  | .alternation subs2 => .yield (new ++ subs2)
+  | _ => .yield (new.push sub)
+
+/-- What `alternationGo` does after the flattening loop. -/
+def aRest (fuel : Nat) (new : Array Hir) : Hir :=
+  if (new.size == 0) = true then fail
+  else if (new.size == 1) = true then new[0]!
+  else
+    match singletonChars new with
+    | some singletons => «class» (.unicode (.new (singletons.map fun ch => ⟨ch, ch⟩)))
+    | _ =>
+      match singletonBytes new with
+      | some singletons => «class» (.bytes (.new (singletons.map fun b => ⟨b, b⟩)))
+      | _ =>
+        match classChars new with
+        | some cls => «class» cls
+        | _ =>
+          match classBytes new with
+          | some cls => «class» cls
+          | _ =>
+            match liftCommonPrefixGo fuel new with
+            | some hir => hir
+            | _ => ⟨.alternation new, Properties.alternation new⟩
+
+theorem alternationGo_eq (fuel : Nat) (subs : Array Hir) :
+    alternationGo fuel subs = aRest fuel (forIn (m := Id) subs.toList #[] aStep) := by
+  rw [alternationGo]
+  simp (config := {iota := false}) only [Id.run, bind, pure, ← Array.forIn_toList]
+  rfl
+
+/-- The members match the same as `seen` does. -/
+def AltEq (A B : List Hir) : Prop :=
+  ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+    (∃ x ∈ A, Matches lm hay hs x s e) ↔ ∃ x ∈ B, Matches lm hay hs x s e
+
+theorem aStep_loop (l : List Hir) (hl : ∀ x ∈ l, x.WF) :
+    ∀ (seen : List Hir) (acc : Array Hir), (∀ x ∈ acc.toList, x.WF) → AltEq acc.toList seen →
+      (∀ x ∈ (forIn (m := Id) l acc aStep).toList, x.WF) ∧ AltEq (forIn (m := Id) l acc aStep).toList (seen ++ l) := by
+  have := forIn_rel aStep (fun l b r => ∀ seen, (∀ x ∈ l, x.WF) → (∀ x ∈ b.toList, x.WF) → AltEq b.toList seen →
+      (∀ x ∈ r.toList, x.WF) ∧ AltEq r.toList (seen ++ l))
+    (fun b seen _ hb h => ⟨hb, by rw [List.append_nil]; exact h⟩)
+    (fun x xs b b' r hf hr seen hw hb h => by
+      obtain ⟨k, p⟩ := x
+      have hxw := hw _ (List.mem_cons_self ..)
+      have hrest : ∀ y ∈ xs, y.WF := fun y hy => hw y (List.mem_cons_of_mem _ hy)
+      have key : (∀ y ∈ b'.toList, y.WF) ∧ AltEq b'.toList (seen ++ [⟨k, p⟩]) := by
+        unfold aStep at hf
+        split at hf
+        · rename_i subs2 hk
+          have hk' : k = HirKind.alternation subs2 := hk
+          subst hk'
+          cases hf
+          cases hxw with
+          | alternation _ hw2 =>
+            refine ⟨fun y hy => ?_, fun lm hay hs s e => ?_⟩
+            · rw [Array.toList_append, List.mem_append] at hy
+              rcases hy with hy | hy
+              · exact hb y hy
+              · exact hw2 y hy
+            · rw [Array.toList_append]
+              constructor
+              · rintro ⟨y, hy, hm⟩
+                rcases List.mem_append.mp hy with hy | hy
+                · obtain ⟨z, hz, hzm⟩ := (h lm hay hs s e).mp ⟨y, hy, hm⟩
+                  exact ⟨z, List.mem_append_left _ hz, hzm⟩
+                · exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _),
+                    matches_alternation_iff.mpr ⟨y, hy, hm⟩⟩
+              · rintro ⟨z, hz, hzm⟩
+                rcases List.mem_append.mp hz with hz | hz
+                · obtain ⟨y, hy, hm⟩ := (h lm hay hs s e).mpr ⟨z, hz, hzm⟩
+                  exact ⟨y, List.mem_append_left _ hy, hm⟩
+                · rw [List.mem_singleton.mp hz] at hzm
+                  obtain ⟨y, hy, hm⟩ := matches_alternation_iff.mp hzm
+                  exact ⟨y, List.mem_append_right _ hy, hm⟩
+        · cases hf
+          refine ⟨fun y hy => ?_, fun lm hay hs s e => ?_⟩
+          · rw [Array.toList_push, List.mem_append] at hy
+            rcases hy with hy | hy
+            · exact hb y hy
+            · rw [List.mem_singleton.mp hy]; exact hxw
+          · rw [Array.toList_push]
+            constructor
+            · rintro ⟨y, hy, hm⟩
+              rcases List.mem_append.mp hy with hy | hy
+              · obtain ⟨z, hz, hzm⟩ := (h lm hay hs s e).mp ⟨y, hy, hm⟩
+                exact ⟨z, List.mem_append_left _ hz, hzm⟩
+              · rw [List.mem_singleton.mp hy] at hm
+                exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hm⟩
+            · rintro ⟨z, hz, hzm⟩
+              rcases List.mem_append.mp hz with hz | hz
+              · obtain ⟨y, hy, hm⟩ := (h lm hay hs s e).mpr ⟨z, hz, hzm⟩
+                exact ⟨y, List.mem_append_left _ hy, hm⟩
+              · rw [List.mem_singleton.mp hz] at hzm
+                exact ⟨_, List.mem_append_right _ (List.mem_singleton_self _), hzm⟩
+      have := hr (seen ++ [⟨k, p⟩]) hrest key.1 key.2
+      simpa using this)
+    (fun x xs b b' hd => by
+      exfalso
+      unfold aStep at hd
+      split at hd <;> cases hd)
+    l
+  intro seen acc hb h
+  exact this acc seen hl hb h
+
+
+theorem matches_class_props (cls : Class) (p p' : Properties) (lm : LookMatcher) (hay : ByteArray)
+    (hs s e : Nat) : Matches lm hay hs ⟨.class cls, p⟩ s e ↔ Matches lm hay hs ⟨.class cls, p'⟩ s e := by
+  cases cls with
+  | unicode u => rw [matches_classUnicode_iff, matches_classUnicode_iff]
+  | bytes b => rw [matches_classBytes_iff, matches_classBytes_iff]
+
+theorem lift_zero (hirs : Array Hir) : liftCommonPrefixGo 0 hirs = none := by
+  rw [liftCommonPrefixGo]
+  · rfl
+  · intro f h; cases h
+
+theorem aRest_spec (fuel : Nat) (new : Array Hir) (hw : ∀ x ∈ new.toList, x.WF)
+    (hl : ∀ r, liftCommonPrefixGo fuel new = some r → r.WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs r s e ↔ ∃ x ∈ new.toList, Matches lm hay hs x s e) :
+    (aRest fuel new).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (aRest fuel new) s e ↔ ∃ x ∈ new.toList, Matches lm hay hs x s e := by
+  unfold aRest
+  by_cases h0 : (new.size == 0) = true
+  · simp only [h0, ite_true]
+    have : new.toList = [] := List.eq_nil_of_length_eq_zero (by simpa using h0)
+    refine ⟨fail_wf, fun lm hay hs s e => ?_⟩
+    rw [this]
+    exact ⟨fun h => (fail_matches lm hay hs s e h).elim, fun ⟨x, hx, _⟩ => by cases hx⟩
+  · simp only [h0, Bool.false_eq_true, ite_false]
+    by_cases h1 : (new.size == 1) = true
+    · simp only [h1, ite_true]
+      have hsz : new.size = 1 := by simpa using h1
+      obtain ⟨a, ha⟩ := List.length_eq_one_iff.mp (by simpa using hsz : new.toList.length = 1)
+      have hn : new[0]! = a := by
+        rw [getElem!_pos new 0 (by omega)]
+        have : new.toList[0]'(by simp [ha]) = a := by simp [ha]
+        exact this
+      rw [hn]
+      refine ⟨hw a (by rw [ha]; exact List.mem_singleton_self a), fun lm hay hs s e => ?_⟩
+      rw [ha]
+      exact ⟨fun h => ⟨a, List.mem_singleton_self a, h⟩, fun ⟨x, hx, hm⟩ => by
+        rw [List.mem_singleton.mp hx] at hm; exact hm⟩
+    · simp only [h1, Bool.false_eq_true, ite_false]
+      rcases hc : singletonChars new with _ | chars
+      · rcases hb : singletonBytes new with _ | bs
+        · rcases hcc : classChars new with _ | cls
+          · rcases hcb : classBytes new with _ | cls
+            · rcases hlf : liftCommonPrefixGo fuel new with _ | r
+              · exact ⟨.alternation new hw, fun lm hay hs s e => matches_alternation_iff⟩
+              · exact hl r hlf
+            · obtain ⟨hcan, hm⟩ := classBytes_spec new hw cls hcb
+              obtain ⟨hwf, hcm⟩ := class_spec cls hcan
+              refine ⟨hwf, fun lm hay hs s e => ?_⟩
+              rw [hcm lm hay hs s e, matches_class_props _ _ Properties.empty, hm lm hay hs s e]
+          · obtain ⟨hcan, hm⟩ := classChars_spec new hw cls hcc
+            obtain ⟨hwf, hcm⟩ := class_spec cls hcan
+            refine ⟨hwf, fun lm hay hs s e => ?_⟩
+            rw [hcm lm hay hs s e, matches_class_props _ _ Properties.empty, hm lm hay hs s e]
+        · exact singletonBytes_class new bs hb
+      · exact singletonChars_class new chars hc
+
+theorem alternationGo_spec : ∀ (fuel : Nat) (subs : Array Hir), (∀ x ∈ subs.toList, x.WF) →
+    (alternationGo fuel subs).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (alternationGo fuel subs) s e ↔ ∃ x ∈ subs.toList, Matches lm hay hs x s e := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro subs hwf
+    rw [alternationGo_eq]
+    obtain ⟨hw, he⟩ := aStep_loop subs.toList hwf [] #[] (by intro x hx; simp at hx)
+      (fun lm hay hs s e => by simp)
+    refine (aRest_spec 0 _ hw (fun r hr => by rw [lift_zero] at hr; cases hr)).imp id
+      (fun h lm hay hs s e => (h lm hay hs s e).trans (by simpa using he lm hay hs s e))
+  | succ f ih =>
+    intro subs hwf
+    rw [alternationGo_eq]
+    obtain ⟨hw, he⟩ := aStep_loop subs.toList hwf [] #[] (by intro x hx; simp at hx)
+      (fun lm hay hs s e => by simp)
+    refine (aRest_spec (f + 1) _ hw (fun r hr => lift_spec f ih _ hw r hr)).imp id
+      (fun h lm hay hs s e => (h lm hay hs s e).trans (by simpa using he lm hay hs s e))
+
+theorem alternation_spec (subs : Array Hir) (hwf : ∀ x ∈ subs.toList, x.WF) :
+    (Hir.alternation subs).WF ∧ ∀ (lm : LookMatcher) (hay : ByteArray) (hs s e : Nat),
+      Matches lm hay hs (Hir.alternation subs) s e ↔ ∃ x ∈ subs.toList, Matches lm hay hs x s e := by
+  exact alternationGo_spec _ subs hwf
+
+
+/-- info: 'Leangrep.RegexSyntax.Hir.alternation_spec' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms alternation_spec
+
 end Leangrep.RegexSyntax.Hir

@@ -22465,7 +22465,7 @@ index 3f1d6d2..879b19b 100644
  end Tests.RegexSpec
 ```
 
-### P20.7 `[ ]` The smart constructors mean what they say, and keep `WF`
+### P20.7 `[x]` The smart constructors mean what they say, and keep `WF`
 
 - Depends on: P20.3, P20.6.
 - **Statements**, in `LeangrepProofs/RegexSyntax/Hir.lean`:
