@@ -23187,6 +23187,7 @@ index 3f1d6d2..879b19b 100644
 ### P20.13m `[ ]` A1: `LiteralTrie.add`
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13b.
+- Waits for the user's answer to Q-49 (PR-34): `LiteralTrie.add_spec` as printed is false (`LiteralTrie.WF` does not say the trie is a tree).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (or a new module `LiteralTrie.lean` of the same directory, imported by `LeangrepProofs.lean`) (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
   ```lean
   /-- The byte strings a literal trie holds: follow transitions from state `v`; a state ends a string if
@@ -23236,6 +23237,7 @@ index 3f1d6d2..879b19b 100644
 ### P20.13n `[ ]` A1: `LiteralTrie.compile`
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13m, P20.13c (`step_union_iff`).
+- Waits for P20.13m (Q-49).
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (or the module of P20.13m) (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
   ```lean
   /-- `LiteralTrie.compile`, as a fragment: the depth-first traversal with its explicit stack builds a

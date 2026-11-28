@@ -3109,7 +3109,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-49.
+the answer.` Numbering continues from Q-50.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3137,6 +3137,7 @@ the answer.` Numbering continues from Q-49.
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
 - **Q-47 (PR-32; PLAN.md P20.14).** `compile_spec`'s unanchored conjunct is false for match starts past the haystack's end (PR-32). Take option A (recommended), option B, or another form?
 - **Q-48 (PR-33; PLAN.md P20.13h, P20.13j).** `Utf8Compiler.add_spec` is false for the first sequence as printed (PR-33). Take option A (recommended), option B, or another form?
+- **Q-49 (PR-34; PLAN.md P20.13m).** `LiteralTrie.add_spec` is false as printed because `LiteralTrie.WF` does not say the trie is a tree (PR-34). Take option A (recommended), or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4243,3 +4244,42 @@ disjunct gains the empty-`trans` condition; all checks hold on the states they r
 counts stay. *B*: PLAN.md P20.13j's printed statement (one hypothesis) and P20.13l's text (the invariant); no Lean file of an earlier task changes;
 the decidable form of the check `Utf8Compiler.add_spec` gains the premise (it holds on every reached state). Nothing in the port. Until Q-48 is
 answered P20.13j waits (P20.13k and P20.13l depend on it); P20.13m and the tasks that do not use the UTF-8 compiler do not.
+
+### PR-34 `LiteralTrie.add_spec` (P20.13m) is false: `LiteralTrie.WF` does not say the trie is a tree (2026-11-28, session 297, status: proposed, Q-49)
+
+**What is false.** PLAN.md P20.13m prints `LiteralTrie.WF` (five fields: `nonempty`, `next_lt`, `chunks_tile`, `chunk_sorted`, `leaf_match`) and
+`LiteralTrie.add_spec`: from `t.WF`, `t.rev = false` and `t.add bytes = .ok t'` it concludes `t'.WF ∧ t'.rev = false ∧ ∀ w, Accepts t' 0 w ↔ Accepts t 0 w ∨ w = bytes.data.toList`.
+The iff fails for a `t` in which one state has two incoming transitions.
+
+**Counterexample** (`.lake/p20/P20.13m/Scratch.lean`; output `.lake/p20/P20.13m/counterexample.out`, run in session 297 with `lake env lean`).
+`t := { states := #[{ transitions := #[⟨a, 1⟩, ⟨b, 1⟩] }, { chunks := #[(0, 0)] }], rev := false }` (`a = 97`, `b = 98`).
+- `t.WF`, field by field. `nonempty`: 2 states. `next_lt`: state 0's transitions go to 1, and `0 < 1 < 2`; state 1 has none. `chunks_tile`: state 0 has no
+  frozen chunk and `activeChunkStart = 0 ≤ 2`; state 1's chunk `(0, 0)` at `j = 0` has `0 ≤ 0 ≤ 0` and starts at 0, `activeChunkStart = 0 ≤ 0`.
+  `chunk_sorted`: state 0's one chunk `(0, 2)` has `a < b`; state 1's chunks `(0, 0)` and `(0, 0)` are empty. `leaf_match`: state 1 is a leaf with `chunks ≠ #[]`.
+- `Accepts t 0 = {[a], [b]}` (state 1 is a match state).
+- `t.add "ab"` is `.ok t'` with `t'.states = #[{[(a,1),(b,1)], []}, {[(b,2)], [(0,0)]}, {[], [(0,0)]}]`: `getOrAddState 0 a` finds state 1; `getOrAddState 1 b` pushes state 2 and
+  inserts `(b, 2)` into state 1; `addMatch` marks state 2. (The `#eval` prints `some [([(97, 1), (98, 1)], []), ([(98, 2)], [(0, 0)]), ([], [(0, 0)])]`.)
+- `Accepts t' 0 [b, b]` holds: `0 -b-> 1 -b-> 2`, and state 2 has a chunk. But `[b, b]` is not in `Accepts t 0` and is not `[a, b]`: the right side of the iff is false.
+
+**Why.** `WF` says nothing about incoming transitions. A new string goes through the states of its path, and a state shared with another path (`a` and `b` both lead to state 1)
+gives the new string's suffix to every path that reaches it. In a tree, each non-root state has one parent, so the path to the new state is unique and the iff holds.
+
+**The port is not at fault.** `LiteralTrie.forward` is `#[{}]` and `add` only appends a state as a leaf of the state it was reached from, so every trie the port builds is a tree
+(and the `regex-spec` check `LiteralTrie.add_spec` runs only tries built by `add`, which is why it did not see this). `WF` is too weak.
+
+**Options.**
+- **A (recommended).** Add a sixth field to `LiteralTrie.WF` (P20.13m's printed structure), after `leaf_match`:
+  ```lean
+    parent_unique : ∀ (v1 v2 i j : Nat) (st1 st2 : LiteralTrie.State),
+      t.states[v1]? = some st1 → t.states[v2]? = some st2 →
+      ∀ (tr1 tr2 : LiteralTrie.Transition), st1.transitions[i]? = some tr1 → st2.transitions[j]? = some tr2 →
+      tr1.next.asUsize = tr2.next.asUsize → v1 = v2 ∧ i = j
+  ```
+  `add_spec` and `forward_wf` stay as printed. `forward_wf` needs one more conjunct of its `WF` (the empty trie has no transition: trivial). `add_spec`'s proof needs the field
+  in the induction over the bytes (`getOrAddState` keeps it: a found child changes nothing; a new child is a state no transition reaches, and its one new incoming transition is the inserted one).
+  P20.13n's `compile_hir` takes `t.WF`: it only gains a hypothesis, which it already gets from `forward_wf` and `add_spec`.
+- **B.** Another form the user prefers, for instance stating `add_spec` only for the tries reachable from `forward` by `add` (an inductive predicate `Reachable`, with `WF` unchanged).
+
+**What each changes.** *A*: PLAN.md P20.13m's printed `WF` block (one field; the coordinator replaces the block and the task text), and the `regex-spec` check
+`LiteralTrie.add_spec`, which can also check `parent_unique` in decidable form (counts and floors stay). *B*: P20.13m's printed `add_spec` and the way P20.13n gets its trie.
+P20.13n's printed `compile_hir` is unchanged under A. Nothing in the port. Until Q-49 is answered P20.13m waits (P20.13n depends on it); the tasks that do not use the literal trie do not.
