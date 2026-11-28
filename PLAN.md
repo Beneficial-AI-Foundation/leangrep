@@ -24005,7 +24005,7 @@ index 3f1d6d2..274a274 100644
 - Done when: the theorem compiles, with its axiom guard and its `PRIMARY_SPEC` line; the four commands
   pass.
 
-### P20.17 `[ ]` A6, the opening task: the lazy DFA's states as thread lists, and the tasks of the lazy DFA
+### P20.17 `[~]` A6, the opening task: the lazy DFA's states as thread lists, and the tasks of the lazy DFA
 
 - Depends on: P20.13 (its definitions).
 - **What A6 needs.** The forward lazy DFA's answer, when it answers, meets `NFA.HalfSpec`. The proof is
@@ -24046,6 +24046,7 @@ index 3f1d6d2..274a274 100644
   - the abstraction and the encoding lemma compile, with axiom guards;
   - the new tasks are written as rule 5 says;
   - the four commands pass.
+- Session 308: item 1 is done (the abstraction `Decoded` and `State.decode`, and the encoding lemma `iterNfaStateIds_addNfaStateIds` with its corollary `State.decode_ids_addNfaStateIds`, guarded, in `LeangrepProofs/RegexAutomata/Util/Determinize.lean`); items 2 and 3 (`next`'s lemma, the tasks P20.17a, …) are left.
 
 ### P20.18 `[ ]` A6, the closing task: `DFA.trySearchFwd_spec`
 

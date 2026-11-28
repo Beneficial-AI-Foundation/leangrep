@@ -24,6 +24,7 @@ import LeangrepProofs.RegexAutomata.Nfa.Thompson.Compiler
 import LeangrepProofs.RegexAutomata.Nfa.Thompson.Nfa
 import LeangrepProofs.RegexAutomata.Nfa.Thompson.PikeVM
 import LeangrepProofs.RegexAutomata.Util.Alphabet
+import LeangrepProofs.RegexAutomata.Util.Determinize
 import LeangrepProofs.RegexAutomata.Util.Prefilter
 import LeangrepProofs.RegexSyntax.Hir
 import LeangrepProofs.RegexSyntax.Hir.Interval
