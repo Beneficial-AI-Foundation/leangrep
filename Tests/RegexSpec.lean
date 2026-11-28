@@ -320,6 +320,7 @@ def engineTests (tests : Array RegexTest) : TestM Unit := do
   let mut pikeHalf : Tally := {}
   let mut pikeIsMatch : Tally := {}
   let mut skips : Tally := {}
+  let mut findMono : Tally := {}
   let mut dfaHalf : Tally := {}
   let mut dfaExists : Tally := {}
   for t in tests do
@@ -398,6 +399,18 @@ def engineTests (tests : Array RegexTest) : TestM Unit := do
                 cUnanchored := cUnanchored.add (same (matchesOf rU pid) wantU) what
                 if nfa.startAnchored == nfa.startUnanchored then
                   cStarts := cStarts.add (s == hs || (matchesOf rA pid).isEmpty) what
+          -- compile_spec/unanchored, start positions past the end (A-47, PR-32): the corrected conjunct says
+          -- `s' = s0 ∨ s' ≤ hay.size`, so from `s0 > hay.size` only `s0` itself is a start. The look-around of the port
+          -- reads the byte at the position (a panic past the end), so only HIRs without look-around.
+          if hirs.all (·.properties.lookSet.isEmpty) then
+            for hs in [0, hay.size / 2] do
+              for s in [hay.size + 1:hay.size + 3] do
+                let what := s!"{t.fullName} {repr t.regexes} hs={hs} s0={s} (past the end)"
+                let rU := reach nfa hay hs nfa.startUnanchored s
+                for pid in [0:hirs.size] do
+                  let ends := (rU.filter fun (q, _) => nfa.state q == .match (PatternID.newUnchecked pid)).map (·.2) |>.toList.eraseDups
+                  let wantU := (Hir.matchEndsB lm hay hs hirs[pid]! s).eraseDups
+                  cUnanchored := cUnanchored.add (ends.all (wantU.contains ·) && wantU.all (ends.contains ·)) what
         -- the whole haystack: properties, non-matching bytes, strip, literals
         let all := specMatches lm hirs (Input.new hay)
         for h : pid in [0:hirs.size] do
@@ -430,6 +443,15 @@ def engineTests (tests : Array RegexTest) : TestM Unit := do
           for (_, s, e) in all do
             prefixes := prefixes.add (lits.any fun l => s + l.bytes.size ≤ e && occursAt hay s l.bytes)
               s!"{t.fullName} {repr t.regexes} s={s} e={e}"
+          -- Prefilter.find_mono (A-47, PR-36): the prefilter `Core` builds from these literals never returns a start before
+          -- the span's, on spans inside and around the haystack: start before, at and after the matches, empty and
+          -- inverted spans, spans past the end
+          if let some pre := Util.Prefilter.new .leftmostFirst (Util.Prefilter.needles lits) then
+            for a in [0:hay.size + 3] do
+              for b in [0, a, a + 1, hay.size, hay.size + 2] do
+                findMono := findMono.add (match pre.find hay ⟨a, b⟩ with
+                  | none => true
+                  | some sp => a ≤ sp.start) s!"{t.fullName} {repr t.regexes} span=[{a},{b})"
           if seq.isExact && hirs.size == 1 && hirs[0]!.properties.lookSet.isEmpty then
             for l in lits do
               for k in [0:hay.size + 1] do
@@ -454,6 +476,7 @@ def engineTests (tests : Array RegexTest) : TestM Unit := do
   report "PikeVM.search_spec/half" pikeHalf 7900
   report "PikeVM.search_spec/isMatch" pikeIsMatch 7900
   report "PrefilterSkips" skips 4600
+  report "Prefilter.find_mono" findMono 35240
   report "DFA.trySearchFwd_spec/half" dfaHalf 6900
   report "DFA.trySearchFwd_spec/exists" dfaExists 14100
 
@@ -730,7 +753,7 @@ def u8OpenB (u : Compiler.Utf8Compiler) (p : Array Utf8.Utf8Range) : Bool :=
   u.uncompiled.size == Nat.max p.size 1 &&
     (List.range p.size).all (fun i => ((u.uncompiled[i]?.bind (·.last)).map
       fun l => l.start == p[i]!.start && l.end == p[i]!.end) == some true) &&
-    (p.size != 0 || (u.uncompiled[0]?.bind (·.last)).isNone)
+    (p.size != 0 || ((u.uncompiled[0]?.bind (·.last)).isNone && u.uncompiled[0]?.all (·.trans.isEmpty)))
 
 /-- `Utf8Compiler.StepR` in decidable form. -/
 def u8StepB (p t : Array Utf8.Utf8Range) : Bool :=
@@ -846,9 +869,16 @@ def trieAcceptsB (t : LiteralTrie) (v : Nat) : List UInt8 → Bool
     | some st => st.transitions.any fun tr => tr.byte == b && trieAcceptsB t tr.next.asUsize rest
     | none => false
 
+/-- `LiteralTrie.WF`'s field `parent_unique` in decidable form: no two transitions (of the same or of two
+states) lead to the same state. -/
+def trieParentUniqueB (t : LiteralTrie) : Bool :=
+  let edges : List (Nat × Nat × Nat) := (List.range t.states.size).flatMap fun v =>
+    (List.range t.states[v]!.transitions.size).map fun i => (v, i, t.states[v]!.transitions[i]!.next.asUsize)
+  edges.all fun (v1, i1, n1) => edges.all fun (v2, i2, n2) => n1 != n2 || (v1 == v2 && i1 == i2)
+
 /-- `LiteralTrie.WF` in decidable form. -/
 def trieWfB (t : LiteralTrie) : Bool :=
-  0 < t.states.size && (List.range t.states.size).all fun v =>
+  0 < t.states.size && trieParentUniqueB t && (List.range t.states.size).all fun v =>
     let st := t.states[v]!
     st.transitions.all (fun tr => v < tr.next.asUsize && tr.next.asUsize < t.states.size) &&
     (List.range st.chunks.size).all (fun j =>
@@ -968,8 +998,8 @@ def buildNames : Array String := #["compile_eq", "compileStarts_spec/closed", "c
   "compileStarts_spec/unanchored", "compileStarts_spec/patterns", "compileStarts_spec/starts",
   "Builder.build_shape", "Builder.build_spec/wf", "Builder.build_spec/anchored",
   "Builder.build_spec/unanchored", "Builder.build_spec/patterns", "Compiler.compilePattern_accepting",
-  "Compiler.cAltIter_accepting"]
-def buildFloors : Array Nat := #[4730, 4730, 64500, 64500, 64500, 54000, 4730, 4730, 64500, 64500, 64500, 70200, 69300]
+  "Compiler.cAltIter_accepting", "compileStarts_size"]
+def buildFloors : Array Nat := #[4730, 4730, 64500, 64500, 64500, 54000, 4730, 4730, 64500, 64500, 64500, 70200, 69300, 4730]
 
 /-- `Builder.GotoEnds` in decidable form. -/
 def gotoEndsB (sts : Array Builder.State) : Bool :=
@@ -1009,6 +1039,10 @@ def buildChecks (ts : Array Tally) (comp : Compiler) (lm : LookMatcher) (hay : B
   ts := ts.modify 1 fun t => t.add (closedB b.states && gotoEndsB b.states && sparseSortedB b.states && a.asUsize < b.states.size &&
     u.asUsize < b.states.size && b.startPatterns.size == hirs.size && b.patternId.isNone &&
     b.startPatterns.all (·.asUsize < b.states.size)) what
+  -- compileStarts_size (A-47, PR-35): the builder `compile` hands to `build` is within `StateID.LIMIT`, and so is the
+  -- index of its last state (`Builder.add` checked `StateID.new` before each push)
+  ts := ts.modify 13 fun t => t.add (b.states.size ≤ StateID.LIMIT &&
+    (b.states.size == 0 || (StateID.new (b.states.size - 1)).isOk)) what
   -- build_shape
   let rm := rmModel b.states
   ts := ts.modify 6 fun t => t.add (rm.size == b.states.size && nfa.startAnchored.asUsize == rm[a.asUsize]!.asUsize &&

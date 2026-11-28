@@ -3149,7 +3149,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-54.
+the answer.` Numbering continues from Q-55.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3175,6 +3175,10 @@ the answer.` Numbering continues from Q-54.
   `Core.Flags.Parser.parse` (a weight on lexopt's state that falls with each argument) and `Hir.alternation` (a lemma that
   `concat` adds no node). Should these get measures now (one task each after P19.14; the PikeVM's is the largest, perhaps two
   sessions), or wait until a proof needs them? Nothing waits on the answer: Phase 19 runs as written.
+- **Q-54 (PR-39; PLAN.md P20.16, P20.19).** A-47 took PR-36's `hmono` for every haystack, but a prefilter `Choice.new` builds returns a start
+  before the span's when the haystack has more than 2^64 bytes (`Memchr.findByte`'s `toUSize` wraps), so P20.19 cannot discharge it: add the bound
+  `hay.size < USize.size` to `hmono` and to conjuncts 2 and 3 of `PikeVM.search_spec`, and to the four `Regex.CacheOf` constructors (X, recommended),
+  or keep the text as worded and give up conjuncts 2 and 3 for P20.19 (Y)? P20.16 and P20.19 wait on the answer.
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4455,3 +4459,63 @@ Until Q-52 is answered P20.18 waits. P20.17's tasks that do not depend on it (th
   - Changes: P20.17c's `next_rep` statement (a hypothesis, and for the variant a conclusion), for the variant P20.17e and P20.17f statements too, `repB` or a new checker, P20.18's use. Nothing in the port.
 
 Until Q-53 is answered, P20.17c (`next_rep`, and the tasks of P20.17c2 whose statements mention `Rep`), P20.17e and P20.17f wait; P20.17c2 writes the tasks whose statements do not depend on `Rep` (the congruence of `epsilonClosure`, the head of `next`, the step loop of `nextTail`).
+
+### PR-39 PR-36's `hmono` (A-47) holds only for haystacks below `USize.size`: P20.19 cannot discharge it as worded (2026-11-28, session 323, status: proposed, Q-54)
+
+**What A-47 took.** PR-36 option A: `PikeVM.search_spec` (P20.16) takes `(hsz : nfa.states.size ≤ StateID.LIMIT)` and, for its conjuncts 2 and 3,
+`(hmono : ∀ pre, cfg.getPrefilter = some pre → ∀ hay span sp, pre.find hay span = some sp → span.start ≤ sp.start)`, for **every** `hay`; P20.19 was to
+discharge `hmono` for the prefilters `Choice.new` builds, "from P13.13's `Choice.find_sound_skip`" (the coordinator's brief for session 323; PR-36 only said the contracts of P13.13).
+
+**The finding** (found while applying A-47, session 323; `.lake/p20/A47a/FindMono.lean`, `FindMono.out`).
+- `Choice.find_sound_skip` (P13.27) does not give it: it says that if a needle occurs at `p`, `find` returns a start `≤ p`. `Choice.find_exact` (P13.26) does: its `→` direction
+  gives `OccursIn needles[id]! hay span sp.start`, and `OccursIn` starts with `span.start ≤ p`. But `find_exact` takes `hsz : hay.size < USize.size` (and `hTW`, the Two-Way hypothesis).
+  `FindMono.lean` proves, with those two hypotheses, `Choice.find_start_ge` (the conclusion `span.start ≤ sp.start` from `c.find hay span = some sp`) in three lines; axioms: propext, Classical.choice, Quot.sound.
+- The bound cannot be dropped for `.memchr`, `.memchr2` and `.memchr3` (argued from the code, not run: no such array can be built). `Memchr.findByte` clamps `[start, stop)` to the haystack, then scans from
+  `start.toUSize`. `Nat.toUSize` wraps (`#eval (2 ^ 64 + 1 : Nat).toUSize` prints `1`, `FindMono.out`). For a haystack of more than 2^64 bytes (it exists in the logic; "true of every array at run time, not
+  provable in Lean" is P13.13's `hsz`) and `span.start = 2^64 + 1`, the scan starts at 1 and can return an index below `span.start`. So `hmono` for all `hay` is false of those prefilters.
+- The corpus agrees with the bounded statement: the new `regex-spec` check `Prefilter.find_mono` runs every prefilter `Core` builds from the corpus's prefix literals (`Prefilter.new` on `Prefilter.needles`) on spans
+  `[a, b)` with `a` from 0 to two past the haystack's end and `b` in `{0, a, a + 1, hay.size, hay.size + 2}` (before, at and after the matches; empty, inverted and past-the-end spans): 37,095 cases, 0 wrong (floor 35,240).
+
+**Why it matters.** Conjuncts 2 and 3 of `search_spec` (`Inv` kept by `searchSlots` and `searchHalf`) are for every `input`, and `searchLoop`'s measure needs `hmono` on that input's haystack; P20.19's `Regex.CacheOf`
+quantifies over every input of `searchHalfWith`, `isMatchWith`, `searchWith` and `searchSlotsWith`. P20.19's own inputs have the bound (`Input.Valid.size_lt`, conjuncts 4 and 5 and both closing theorems), and so
+does every real haystack, so every cache rg's searches make is still within `CacheOf` under X.
+
+**Options.**
+- **X (recommended): the bound where it is true.** New lines of P20.16's statement (typechecked with `sorry`, `.lake/p20/A47a/Stmts16X.lean`; `hsz` as PR-36 prints it):
+  ```lean
+        (hsz : nfa.states.size ≤ StateID.LIMIT)
+        (hmono : ∀ pre, cfg.getPrefilter = some pre → ∀ hay span sp, hay.size < USize.size →
+          pre.find hay span = some sp → span.start ≤ sp.start) :
+        ∃ Inv : PikeVM.Cache → Prop, Inv vm.createCache ∧
+          (∀ input slots c, Inv c → input.haystack.size < USize.size → Inv ((vm.searchSlots input slots).run c).2) ∧
+          (∀ input c, Inv c → input.haystack.size < USize.size → Inv ((vm.searchHalf input).run c).2) ∧
+  ```
+  (conjuncts 4 and 5 and the `PRIMARY_SPEC (A2)` line stay). P20.19's four `CacheOf` constructors take the bound (typechecked, `.lake/p20/A47a/CacheOfX.lean`; the A6 session adds `hno : input.anchored = .no`
+  to the same four, so the two changes are made in one pass over them):
+  ```lean
+    | searchHalf (input : Input) (hsz : input.haystack.size < USize.size) (c : Cache) (h : Regex.CacheOf re c) :
+        Regex.CacheOf re ((re.searchHalfWith input).run c).2
+    | isMatch (input : Input) (hsz : input.haystack.size < USize.size) (c : Cache) (h : Regex.CacheOf re c) :
+        Regex.CacheOf re ((re.isMatchWith input).run c).2
+    | search (input : Input) (hsz : input.haystack.size < USize.size) (c : Cache) (h : Regex.CacheOf re c) :
+        Regex.CacheOf re ((re.searchWith input).run c).2
+    | searchSlots (input : Input) (hsz : input.haystack.size < USize.size) (slots : Array (Option Nat)) (c : Cache) (h : Regex.CacheOf re c) :
+        Regex.CacheOf re ((re.searchSlotsWith input slots).run c).2
+  ```
+  P20.19 prints, with `sorry`, the lemma it needs (`P20.19` already has `htw : TwoWayAgrees`, which gives `hTW`), proved in `FindMono.lean`:
+  ```lean
+  theorem Choice.find_start_ge (kind : MatchKind) (needles : Array ByteArray) (c : Prefilter.Choice)
+      (hc : Prefilter.Choice.new kind needles = some c) (hay : ByteArray) (span sp : Span)
+      (hsz : hay.size < USize.size)
+      (hTW : ∀ finder : Memchr.memmem.Finder, c = .memmem finder → ∀ (h : ByteArray) (start stop : Nat),
+        finder.find h start stop = Memchr.memmem.findNaive h finder.needle start stop)
+      (h : c.find hay span = some sp) : span.start ≤ sp.start := by
+    sorry
+  ```
+  and says `hmono` is discharged by it (for `Core`'s `pre`, which is `Prefilter.new`, whose `find` is the choice's; for `Pre.fromAlternationLiterals`'s prefilter, `Choice.new` too).
+- **Y: as worded.** P20.16 as PR-36 option A prints it; `hmono` for every `hay` is then a hypothesis P20.19 cannot supply for the memchr prefilters, so P20.19 cannot use conjuncts 2 and 3: the caches
+  `CacheOf` keeps would not be known to satisfy `Inv`, and the closing theorems (which need `Inv` of an arbitrary cache of the regex) would lose their route. Not recommended.
+
+**What each changes.** *X*: PLAN.md P20.16's statement (`hmono` and two conjuncts, one more hypothesis each), P20.19's `CacheOf` (four constructors) and its "How" (`hsz` of the input; `Choice.find_start_ge`);
+the proofs of P20.15's tasks that carry `hmono` get the bound as one more hypothesis. *Y*: P20.19's "How" only, and the loss above. Nothing in the port in either.
+Until Q-54 is answered P20.16 and P20.19 wait: their statements are not changed yet, so PR-36's option A is applied once, after this answer.

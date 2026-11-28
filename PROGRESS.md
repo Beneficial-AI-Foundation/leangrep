@@ -19883,3 +19883,47 @@ sessions apply the answers (A-47, "How they are applied"): Q-47 to Q-51 (P20.13h
 P20.14, P20.16, P20.19's text), then Q-52 and Q-53 (P20.17c, P20.17e, P20.17f, P20.18, P20.19's `CacheOf`). Then the tasks go on in
 file order from P20.13j. Markdown only: no code, test or proof changed. Started from `c8375170662dac8c1745006e90e8caf078de00ec`.
 Stubs: none added or removed. Performance notes: none. Next: the first A-47 session (Q-47 to Q-51).
+
+## Session 323: 2026-11-28: A-47 applied to Q-47 to Q-50 (PR-32 to PR-35); PR-36's hmono needs a size bound (PR-39, Q-54)
+
+The first of the two sessions that apply A-47 (the user's "option A for all" to Q-47 to Q-53). Started from `f8f616883f8e4e0e00156b487007070020c76e2d`. A worker of the Phase 20 run
+(worktree `phase20`, branch `semaraugusto/phase20`). No port change: `leangrep` is the same binary.
+
+**Applied, item by item.**
+1. **PR-33 (Q-48), `OpenOn`.** `Compiler.Utf8Compiler.OpenOn`'s third conjunct is now `p.size = 0 → u.uncompiled[0]?.bind (·.last) = none ∧ ∀ nd, u.uncompiled[0]? = some nd → nd.trans = #[]`
+   in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` and in P20.13h's printed block (`verify-printed.py PLAN.md P20.13h`: 8 pieces ok); `Compiler.Utf8Compiler.new_spec`'s proof body edited (its last `refine`
+   proves the new conjunct: the node is `{}`); statement and guard unchanged, every other declaration of the file untouched (the module builds; `compileFrom_spec` still takes `hopen`). `u8OpenB` in `Tests/RegexSpec.lean` gained
+   the empty-`trans` condition: counts and floors of every check that uses it unchanged, 0 wrong. P20.13h got its last line; P20.13j's line replaced. Evidence: `Counter.lean`/`Counter.out`: the add from `u0` still succeeds,
+   and `u0_not_openOn` (proved, axioms [propext]) shows `¬ OpenOn u0 #[]` now.
+2. **PR-34 (Q-49), `LiteralTrie.WF`.** P20.13m's printed `WF` has the sixth field `parent_unique` (PR-34's text); `add_spec`, `forward_wf` as printed; the "How" says how each keeps it; the line replaced; P20.13n's `Waits for P20.13m.`
+   The decidable `trieWfB` also checks it (`trieParentUniqueB`): `LiteralTrie.add_spec` 205 checks, floor 194, 0 wrong. Evidence: `ParentUnique.lean`/`.out`: PR-34's trie `t0` fails the field (`t0_not_parentUnique`, proved)
+   and `trieParentUniqueB t0 = false`; a trie built by `add` passes.
+3. **PR-35 (Q-50), `hsz`.** `(hsz : b.states.size ≤ StateID.LIMIT)` directly after `hge` in P20.13p's `Builder.build_shape` and P20.13q's `Builder.build_spec`; P20.13p's line replaced and its "How" says why
+   (`NFA.add`'s `StateID.must`); P20.13q's "How" says it is passed on.
+4. **P20.13t's printed lemmas** (what PR-35 left loose): `Builder.addSpec_size` (a success of `addSpec` leaves at most `StateID.LIMIT` states) and `Compiler.compileStarts_size` (a `compileStarts` that succeeds from a
+   builder within the bound leaves one within it), with a route for the second (`Within`, closed under `bind`; one lemma per fragment function; split if it does not fit) and where they are used (`compile_eq`, then `build_shape`/`build_spec`'s
+   `hsz`, then P20.17d's `compile_size`). New check `compileStarts_size` (4,979 checks, floor 4,730: the size and the index of the last state against `StateID.LIMIT`; trivially true of the corpus). P20.13t's stale sentence about P20.14 waiting
+   was brought up to date.
+5. **PR-32 (Q-47), `compile_spec`.** P20.14's fifth conjunct is `∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ Matches …`; line replaced. `compile_spec/unanchored` now also runs `s0 = hay.size + 1` and `hay.size + 2` (the HIRs without
+   look-around, from `hs` in `{0, hay.size / 2}`), in the corrected form: **73,523 checks** (floor 63,300 stays; the count before was not recorded), 0 wrong. Evidence: `Evidence1.lean`/`.out` (pattern `""`, empty haystack:
+   `s0 = 0, e = 5` is false on both sides).
+6. **PR-36 (Q-51): NOT applied; a finding.** The brief's `hsz` and `hmono` typecheck as worded (`Stmts16.lean`), but `hmono` for every haystack cannot be discharged by P20.19: `Choice.find_sound_skip` does not give it, `Choice.find_exact` does
+   only with `hay.size < USize.size`, and for the memchr prefilters it is false for a haystack of more than 2^64 bytes (`Memchr.findByte` converts the start with `Nat.toUSize`, which wraps: argued, not run). Written up as **PR-39**
+   (DECISIONS.md part 3, status proposed) and **Q-54**, recommended option X (the bound in `hmono`, in conjuncts 2 and 3 of `search_spec`, and in the four `CacheOf` constructors; `Stmts16X.lean`, `CacheOfX.lean` typecheck);
+   `FindMono.lean` proves `Choice.find_start_ge` from `find_exact` (axioms: propext, Classical.choice, Quot.sound). P20.16's statement and P20.19 are **unchanged**; P20.16's "Q-51 answered" line says it waits for Q-54.
+   New check `Prefilter.find_mono` (the prefilter `Core` builds from the corpus's prefix literals, on spans from 0 to two past the end: **37,095 checks, floor 35,240**, 0 wrong).
+
+**Checks.** `regex-spec`: 139 to 141 passed, 0 failed, 0 skipped (new: `compileStarts_size`, `Prefilter.find_mono`). Time of `leangrep_test regex-spec` alone (built binary): 101.0 s before (`time-before.txt`),
+100.7 s after (`time-after.txt`); limit 110 s.
+
+**Typecheck.** `.lake/p20/A47a/Stmts13.lean` (P20.13j to P20.14, `mkstmts13.py`) with `StmtsA47a.out`: 17 theorems, 17 `declaration uses sorry` warnings, nothing else (P20.13b to P20.13i are compiled in the modules). `blocks.diff` (every Lean
+block of PLAN.md before and after): exactly the changes above (OpenOn, `parent_unique`, the two `hsz`, the two new theorems, the P20.14 conjunct).
+
+**Counts, before and after** (the four commands, `four-*.txt`, `four-counts.txt`): `lake build` 474 jobs both; `lake test` 76 summary lines, 733,012 passed to **733,014 passed**, 0 failed, 25,968 skipped, exit 0; `difftest-selftest: 26 passed, 0 failed`;
+`difftest: 2903 passed, 0 failed`; `lint: ok` (again after the Markdown edits: `final-lint.txt`); `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before and after; `-- PRIMARY_SPEC (` lines: 9.
+
+**Changed:** `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean` (the two edits of item 1), `Tests/RegexSpec.lean`, `PLAN.md`, `PROGRESS.md`, `DECISIONS.md` (PR-39, Q-54), `PORT_MAP.md` (a note on the compiler row).
+**Evidence:** `.lake/p20/A47a/` (`runfirst.txt`: `regex-spec: 139 passed`; `counts-run*.txt`, `four-*`, `Counter.lean`, `ParentUnique.lean`, `Evidence1.lean`, `FindMono.lean`, `Stmts13.lean`, `Stmts16.lean`, `Stmts16X.lean`, `CacheOfX.lean`, `blocks.diff`, `ask-hmono.md`).
+Stubs: none added or removed. Performance notes: none.
+
+Next: the A6 session (Q-52 and Q-53: P20.17c, P20.17e, P20.17f, P20.18, P20.19's `CacheOf`); then the tasks in file order from P20.13j; P20.16 and P20.19 wait for the user's answer to Q-54.

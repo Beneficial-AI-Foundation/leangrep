@@ -2687,7 +2687,7 @@ range. `p = #[]` is the fresh compiler (the root alone, with nothing open). -/
 def Compiler.Utf8Compiler.OpenOn (u : Compiler.Utf8Compiler) (p : Array Utf8.Utf8Range) : Prop :=
   u.uncompiled.size = Nat.max p.size 1 ∧
     (∀ (i : Nat) (hi : i < p.size), u.uncompiled[i]?.bind (·.last) = some ⟨p[i].start, p[i].end⟩) ∧
-    (p.size = 0 → u.uncompiled[0]?.bind (·.last) = none)
+    (p.size = 0 → u.uncompiled[0]?.bind (·.last) = none ∧ ∀ nd, u.uncompiled[0]? = some nd → nd.trans = #[])
 
 /-- What every step keeps. `target` is the state the sequences end at, the first one pushed (`lo`);
 every state after it is a compiled sparse state, sorted, with its transitions going to `target` or to an
@@ -2784,7 +2784,9 @@ theorem Compiler.Utf8Compiler.new_spec {u : Compiler.Utf8Compiler} {s s' : Build
   · intro i nd hnd
     obtain ⟨rfl, rfl⟩ := h0 i nd hnd
     refine ⟨⟨by simp, by simp⟩, by simp, by simp⟩
-  · refine ⟨by simp, fun i hi => by simp at hi, fun _ => by simp⟩
+  · refine ⟨by simp, fun i hi => by simp at hi, fun _ => ⟨by simp, fun nd hnd => ?_⟩⟩
+    obtain ⟨-, rfl⟩ := h0 0 nd hnd
+    rfl
   · intro w hw
     cases hw with
     | closed i nd t b rest hi ht hb hr =>
