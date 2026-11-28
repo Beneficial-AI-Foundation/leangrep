@@ -19294,3 +19294,19 @@ Next: P20.13h.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13i.
+
+## Session 295: 2026-11-28: P20.13i: A1: `Utf8Compiler.compileFrom`
+
+- **Started from** `5ead0ccbb2b85a2bcfc1a40569e9e30ddc4536e3` (session 294), branch `semaraugusto/phase20`.
+- **Done.** `LeangrepProofs/RegexAutomata/Nfa/Thompson/Compiler.lean`: the theorem `Compiler.Utf8Compiler.compileFrom_spec`, as printed, with an axiom guard (`[propext, Classical.choice, Quot.sound]`). Nothing earlier changed (`git diff` has no removed line in the module). `verify-printed.py PLAN.md P20.13i` on `Builder.lean` followed by `Compiler.lean`: 1 block, ok. `Inv` needed no new conjunct (the theorem's `hopen` is not used: the loop needs only `Inv` and `k < size`).
+- **Helper lemmas** (in a `section` with `open Compiler Compiler.Utf8Compiler`, above the theorem): `Utf8Node.setLast_last`, `setLast_none`, `setLast_trans_some`, `mem_setLast_trans` (what closing a last transition does to a node), `Utf8Compiler.Ok` (a def: the target or a state after it, inside the array), `Reads.mono` / `Reads.unmono` (reads are the same across a longer state array, for `Ok` states), `Reads.inv_sparse`, `NodeReads.top_inv`, `NodeReads.pop_equiv` (one round: closing the top node to `next`, or popping it into the state `id` and closing the one below to `id`, read the same strings), `Inv.pop`, `Inv.setLast`, `Inv.topLastFreeze`, `topLastFreeze_uncompiled`, `back_eq`, `compileFrom_round` (one round keeps `Inv`, `Ok` of the new id and the `Lang` of the closed top), `compileFromBody` (a def: the loop body as the compiler prints it, `rfl` to it), `compileFrom_loop` (induction on `size - (k + 1)`, one round at a time with `Lean.Loop.forIn_eq_of_monadTail` after `simp only [ForIn.forIn]`), `NodeReads.close_target`, `Lang_topLastFreeze_target` (closing the top last transition to `target` changes nothing, so the loop's closed form equals the original `Lang`).
+- **Proof route.** The loop invariant is `Inv s.states self`, `Ok s.states self.target next`, and the language of `self.topLastFreeze next` (the top node's last redirected to `next`): each round pops one node into a compiled state `id` (`compile_ok`, P20.13h) and the language of `u2.topLastFreeze id` equals the old one (`pop_equiv`). The end state is `topLastFreeze` of the loop's result.
+- **Run first** (`EV/runfirst.txt`, before any proof): `regex-spec: 62 passed, 0 failed, 0 skipped` (the check `Utf8Compiler.compileFrom_spec` among them).
+- **Port definitions changed:** none. No `PRIMARY_SPEC` line added (`/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints `9`). `PORT_MAP.md`: a P20.13i clause on the `nfa/thompson/compiler.rs` row; status unchanged.
+- **Counts before and after** (`EV/four-*`, `four-counts.txt`): `lake build` 471 jobs both; `lake test` 76 summary lines, 732,935 passed, 0 failed, 25,968 skipped, exit 0 both; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; all four exit 0.
+- **Binary.** `leangrep` sha256 `be8a176a1344329088b9df012aea2aeb21e3e19c937544b4727913edb264e6d1` before and after (`sha-before.txt`, `four-sha.txt`); `leangrep_test` `9efa2e4ad645a44041d22533df7dcceb920e867135c379c7ef5b0bd5a63ac1e1` (unchanged).
+- **Evidence:** `.lake/p20/P20.13i/` (`four.sh`, scratch files `S*.lean`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13j.
