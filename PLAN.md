@@ -23367,6 +23367,7 @@ index 3f1d6d2..879b19b 100644
 ### P20.13q `[ ]` A1: `Builder.build` keeps the paths, and `NFA.WF`
 
 - Split from P20.13 (its item 3) in session 287. Depends on: P20.13p.
+- Waits for the user's answer to Q-56 (PR-41): the last conjunct of `build_spec` as printed is false for a builder of more than 2^32 start patterns.
 - **Statement**, in `LeangrepProofs/RegexAutomata/Nfa/Thompson/Builder.lean` (a definition goes where its theorems go; every block is pasted as printed, after removing the list indentation):
   ```lean
   /-- From `u` at `s`, a path over the builder's states reaches a match state of `pid` at `e`. -/

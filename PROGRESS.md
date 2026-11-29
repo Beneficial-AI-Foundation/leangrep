@@ -20212,3 +20212,34 @@ Next: P20.13p.
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.13q.
+
+## Session 333: 2026-11-28: P20.13q stopped: `build_spec` is false for more than 2^32 start patterns (PR-41, Q-56)
+
+- **Started from** `0132862369c3087d6547abe212c1e4c40f0eaccd` (session 332), branch `semaraugusto/phase20`.
+- **Outcome: stopped before any proof (Phase 13 rule 2).** No proof module, port file or test changed; the statement of `Builder.build_spec` is not edited. Files changed: `PLAN.md` (one line under P20.13q: it waits for Q-56),
+  `DECISIONS.md` (PR-41, Q-56, numbering to Q-57), this entry.
+- **The finding.** The last conjunct of `build_spec` (the start patterns) is false for a builder of more than `2^32` start patterns: `PatternID.newUnchecked k = ⟨k.toUInt32⟩` wraps (`(PatternID.newUnchecked (2^32)).asUsize` is `0`),
+  `nfa.startPattern pid = nfa.startPatterns[pid.asUsize]?`, and `Builder.build` has no check on `startPatterns.size` (it maps them through `rm`). `Builder.startPattern` checks `PatternID.new`, so the compiler's builders are
+  within `PatternID.LIMIT`. Counterexample (argued, too large to build) and the two options (A recommended: `hpn : b.startPatterns.size ≤ PatternID.LIMIT` after `hsz`, plus one printed theorem
+  `Compiler.compileStarts_patterns` in P20.13t; B: the conjunct for `k < PatternID.LIMIT`) are in DECISIONS.md PR-41; the user's question is Q-56.
+- **Evidence** (`.lake/p20/P20.13q/`): `Evidence.lean`, `Evidence.out` (the `#eval`s and `#guard_msgs` pass; `patternID_newUnchecked_asUsize`, the identity below `PatternID.LIMIT`, is proved; `build_spec` with `hpn` typechecks with `sorry`);
+  `Stmts.lean`, `Stmts.out` (P20.13q to P20.13t's blocks, with `hpn` and `compileStarts_patterns` added, via `mkstmts.py`: 8 `declaration uses 'sorry'` warnings, no error); `runfirst.txt`; `sha-before.txt`.
+- **Run first** (`runfirst.txt`, before any proof): `regex-spec: 141 passed, 0 failed, 0 skipped`. `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` (unchanged: no code changed).
+- **Plan for the proof, for the session after Q-56** (everything else of the statement looks true; checked against `Builder.State.Corr`, `NFA.state`'s default `.byteRange default`, `GotoEnds`):
+  1. `build_shape` gives `rm`. Lemma `rm_lt`: for `x < b.states.size`, `rm[x]!.asUsize < nfa.states.size` (`GotoEnds` gives the chain end `z`; `GotoPath` induction gives `rm[x]! = rm[z]!`; the shape conjunct gives the bound for the kept `z`).
+  2. `corr_step_iff`: for a kept state `st` at `z` with `st.Corr rm st'` and `nfa.state sid = st'`: `NFA.Step nfa hay hs (sid, i) (y, j) ↔ ∃ v, Builder.Step lm hay hs b.states (z, i) (v, j) ∧ rm[v]! = y` with `lm = nfa.lookMatcher = b.lookMatcher`.
+     One case per kind: `byteRange`; `sparse` of 0 (`fail`: no step either side), 1 (`byteRange`) and 2 or more (`sparse`, `ts.map`); `look`; the two captures; `union` and `unionReverse` of 0 (`fail`), 2 (`binaryUnion`, own or reversed order: `alts.toList = [alts[0]!, alts[1]!]`) and 3 or more
+     (`List.mem_map`, `Array.toList_reverse`); `fail`; `match` (no step: the NFA state `match` has none). Size-1 unions and `empty` are not kept (`goto`).
+  3. `GotoPath x z → Builder.Path (x, i) (z, i)` (an `empty` step; a one-alternate `union` or `unionReverse` step with `alts[0]`: `step_union_one_iff`).
+  4. Main lemma `Accepts ↔ AcceptsFrom` from `rm[x]!`, for `x < size`: (→) induction on `Builder.Path`, a step from a goto state keeps `rm` (equal by the shape conjunct), from a kept state is one `NFA.Step` (`corr_step_iff`), the target is below `size` by
+     `Closed` and `Step.succ`; the match state: `Corr` gives `.match pid`. (←) induction on `NFA.Path` generalised over `x` with `rm[x]! = y`: first the chain from `x` to its end `z` (item 3), then `corr_step_iff` backwards gives `v` below `size` with `rm[v]! = y'`;
+     the base case: the NFA state is `.match pid`, so the kept builder state is `.match pid` (`Corr` by cases). Cite After lean-regex's `Path.eq_or_path_next` and `Loop.introAux` only if a first-arrival cut or a loop appears (the plan has none).
+  5. `NFA.WF`: `succs_lt` from surjectivity of the shape, `Corr` per kind (each successor is `rm[n]!` for `n ∈ st.succs`, `rm_lt` with `Closed`); `anchored_lt`, `unanchored_lt` from `ha`, `hu`; `patterns_lt` from `hsp` and the `map`;
+     `sparse_sorted` from `SparseSorted` through the `sparse` case of `Corr` (`ts.map` keeps `start` and `end`; a state out of range is `.byteRange`, not `.sparse`). `patternLen` from `Array.size_map`.
+  6. Patterns conjunct: `nfa.startPatterns[k]? = some rm[b.startPatterns[k]]` (`getElem?_map`), `patternID_newUnchecked_asUsize` below `PatternID.LIMIT` (needs `hpn` under option A), then item 4.
+- **Counts:** not run (no code changed): the four commands' baseline of session 332 stands (`lake build` 475 jobs; `lake test` 76 summary lines, 733,014 passed, 0 failed, 25,968 skipped; `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`).
+  `scripts/lint.sh` was run (`four-lint.txt`).
+
+Stubs: none added or removed. Performance notes: none.
+
+Next: P20.13q waits for the user's answer to Q-56 (PR-41); the coordinator says what runs meanwhile.

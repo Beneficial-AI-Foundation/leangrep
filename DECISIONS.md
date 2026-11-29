@@ -3149,7 +3149,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-56.
+the answer.` Numbering continues from Q-57.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3180,6 +3180,7 @@ the answer.` Numbering continues from Q-56.
   `hay.size < USize.size` to `hmono` and to conjuncts 2 and 3 of `PikeVM.search_spec`, and to the four `Regex.CacheOf` constructors (X, recommended),
   or keep the text as worded and give up conjuncts 2 and 3 for P20.19 (Y)? P20.16 and P20.19 wait on the answer.
 - **Q-55 (PR-40; PLAN.md P20.18).** P20.18's hypothesis `hun` is false past the haystack's end for a pattern that matches the empty string, so P20.19 cannot supply it (PR-40). Take option A (recommended: PR-32's bound in `hun`), option B (`e ≤ hay.size →`), or another form?
+- **Q-56 (PR-41; PLAN.md P20.13q, P20.13t).** `Builder.build_spec`'s last conjunct is false for a builder of more than 2^32 start patterns, because `PatternID.newUnchecked` wraps (PR-41). Take option A (recommended: `hpn : b.startPatterns.size ≤ PatternID.LIMIT` in `build_spec`, and P20.13t proves `Compiler.compileStarts_patterns`), option B (the conjunct for `k < PatternID.LIMIT` only), or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4555,3 +4556,48 @@ every capture), the empty haystack, `hs = s0 = 0`, `e = 1`, `pid = 0`.
 **What each changes.** PLAN.md P20.18's printed statement (the right side of `hun`) and the text that says where P20.19 gets it.
 Nothing in the port; no check changes (no `regex-spec` check runs `hun` past the end). Until Q-55 is answered P20.18 waits (it waits for
 P20.17's tasks as well).
+
+### PR-41 `Builder.build_spec` (P20.13q) is false for a builder of more than 2^32 start patterns (2026-11-28, session 333, status: proposed, Q-56)
+
+**What is false.** PLAN.md P20.13q prints `Builder.build_spec`. Its last conjunct says: for every `k < b.startPatterns.size` there is `sid` with
+`nfa.startPattern (PatternID.newUnchecked k) = some sid` and `∀ hay hs pid s e, NFA.AcceptsFrom nfa hay hs sid pid s e ↔ Builder.Accepts b.lookMatcher hay hs b.states b.startPatterns[k] pid s e`.
+It fails for a builder with more than `2^32` start patterns. The other four conjuncts (`NFA.WF`, `patternLen`, the anchored and the unanchored language) are not affected.
+
+**Counterexample** (argued, not run: the builder is too large to build, `2^32 + 1` start patterns of 4 bytes each; the facts it rests on were run in `.lake/p20/P20.13q/Evidence.lean`, output `Evidence.out`).
+- `PatternID.newUnchecked k = ⟨k.toUInt32⟩` (`Util/Primitives.lean:36,74`: "an out-of-range value wraps to 32 bits"), so `(PatternID.newUnchecked (2^32)).asUsize = 0`
+  (`#eval` prints `0`, and `(PatternID.newUnchecked (2^32 + 1)).asUsize` prints `1`; `PatternID.LIMIT` prints `2147483647`), and `nfa.startPattern pid = nfa.startPatterns[pid.asUsize]?`
+  (`rfl`, `Nfa.lean:192`). So for `k = 2^32` the conjunct reads `nfa.startPatterns[0]?`.
+- The builder: `b := { states := #[.fail, .match p], startPatterns := (Array.replicate (2^32 + 1) StateID.ZERO).set! (2^32) (StateID.newUnchecked 1) }` (any `p`), `patternId := none`, `captures := #[]`,
+  `a := u := StateID.ZERO`. State 0 is `fail` (accepts nothing); state 1 is `match p`. Start pattern 0 is state 0, start pattern `2^32` is state 1.
+- Every hypothesis of `build_spec` is met: `b.build a u = .ok nfa` (`build` has no check on `startPatterns.size`: it maps them through `rm` and stores them, `build_shape`'s `nfa.startPatterns = b.startPatterns.map ..`;
+  `setCaptures #[]` succeeds; `patternId = none`); `Closed` and `GotoEnds` (no state has a successor or a `goto`); `hsz` (2 states); `SparseSorted` (no sparse state); `ha`, `hu` (`a = u = 0 < 2`);
+  `hsp` (every start pattern is `0` or `1`, below 2).
+- The conjunct with `k = 2^32`: the `sid` the left side can name is `nfa.startPatterns[0]` (the image of state 0), the NFA's `fail` state, which accepts nothing, and the right side is
+  `Builder.Accepts … (StateID.newUnchecked 1) …`, which holds at `pid = p`, `s = e` (`Path.refl`, `match p`). The two differ.
+
+**Why, and the port is not at fault for the builders the compiler makes.** The wrap is `newUnchecked`'s. `Builder.build` has no check on the count of
+start patterns (Rust's has none either). `Builder.startPattern` has one: it runs `PatternID.new self.startPatterns.size` and throws `tooManyPatterns` above `PatternID.MAX` (`Builder.lean:214`), and every start pattern
+the compiler pushes goes through it, so a builder that `compileStarts` hands to `build` has at most `PatternID.MAX + 1 = PatternID.LIMIT = 2147483647 ≤ 2^32` start patterns. Below `PatternID.LIMIT`,
+`(PatternID.newUnchecked k).asUsize = k` (checked in `Evidence.lean`: `patternID_newUnchecked_asUsize`, the copy of `Builder.lean`'s `stateID_newUnchecked_asUsize`). This is PR-35's finding again, for the count of patterns instead of states.
+
+**Options.**
+- **A (recommended).** Add `(hpn : b.startPatterns.size ≤ PatternID.LIMIT)` after `hsz` in `Builder.build_spec` (P20.13q). P20.13t proves it of the compiler's builders with **one more printed theorem**, next to
+  `Compiler.compileStarts_size` (the `Within`-style route of `compileStarts_size`'s "How": `Builder.startPattern` is the only operation that pushes a start pattern, and it checks `PatternID.new` first):
+  ```lean
+  /-- A `compileStarts` that succeeds from a builder of at most `PatternID.LIMIT` start patterns leaves one of at most
+  `PatternID.LIMIT`: every start pattern it pushes goes through `Builder.startPattern`, which checks `PatternID.new` first
+  (PR-41). -/
+  theorem Compiler.compileStarts_patterns (comp : Compiler) (exprs : Array Hir) {b0 b : Builder} {a u : StateID}
+      (hb0 : b0.startPatterns.size ≤ PatternID.LIMIT) (h : comp.compileStarts exprs b0 = .ok ((a, u), b)) :
+      b.startPatterns.size ≤ PatternID.LIMIT := by
+    sorry
+  ```
+  Both blocks (this one and `build_spec` with `hpn`) were typechecked with `sorry` in `.lake/p20/P20.13q/Stmts.lean` (P20.13q to P20.13t's blocks, `Stmts.out`: `declaration uses 'sorry'` only).
+- **B.** Weaken the last conjunct to `∀ k (hk : k < b.startPatterns.size) (hl : k < PatternID.LIMIT), …`. It adds no hypothesis, but it does not spare P20.13t the theorem: P20.14's per-pattern conjunct
+  (`PatternID.newUnchecked pid` for every `pid < hirs.size`) needs `hirs.size ≤ PatternID.LIMIT`, which comes from the same `startPattern` check. So B weakens `build_spec` and still needs `compileStarts_patterns`.
+
+**What each changes** (option A). PLAN.md P20.13q: the printed statement (one hypothesis), its "How" (one sentence: `hpn` is passed on to the pattern conjunct, `patternID_newUnchecked_asUsize`). P20.13t: the printed block (the new theorem after
+`compileStarts_size`), its "How" (a sentence and the route), its "Run first" (a `compileStarts_patterns` check next to `compileStarts_size`'s, trivially true of the corpus, in `Tests/RegexSpec.lean`: the coordinator's text). P20.14: the printed statement does not change; its proof
+reads `hpn` from `compileStarts_patterns` through `compile_eq` (a clause in its text). P20.13r, P20.13s, P20.17d (`compile_size` is `compileStarts_size`'s consequence, not `build_spec`'s), P20.16, P20.19: unchanged
+(`/usr/bin/grep -n build_spec PLAN.md`: only P20.13q, P20.13t and the summary lines 22767 and 23294). Option B: P20.13q's last conjunct, and P20.13t and P20.14 as in A. Nothing in the port. Until Q-56 is answered P20.13q waits
+(P20.13r to P20.13t do not depend on its proof, only on its statement's `Builder.Accepts`; P20.14 waits for all of them).
