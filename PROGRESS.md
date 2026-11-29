@@ -20260,3 +20260,13 @@ Next: P20.13q waits for the user's answer to Q-56 (PR-41); the coordinator says 
 Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17c2's part 2 (write P20.17c9 to P20.17c12: Q-53 is answered); then the proofs, in dependency order: P20.17d and P20.17c9 to P20.17c12 (the open P20.17c pieces), P20.17e to P20.17g, then P20.17h to P20.17o. P20.18 waits for the user's answer to Q-55 (its printed `hun`), although the loop tasks do not use `hun`; P20.17g's `Cache.Ok` repair (finding 1) should be decided before its proof starts.
+
+## Session 335: 2026-11-28: `Cache.Ok` admits the quit ID on a non-quit byte (PR-42, Q-57)
+
+The coordinator of the Phase 20 run, checking session 334 (P20.17 part 4, commit `0c2b974`: the loop tasks P20.17h to P20.17o,
+verified: 71 statements of P20.17a to P20.17o typecheck, 21 new checks, the four commands as reported), wrote up its finding F1:
+`Cache.Ok`'s `trans_ok` admits the quit ID on a byte that is not a quit byte when the successor is the dead state, so P20.17g's
+`DFA.nextState_spec` is false as printed and P20.17i's `trans_res` is not provable. Re-run as `.lake/p20/coord/CacheOkQuit.lean`
+(`CacheOkQuit.out`). PR-42 with Q-57 (A recommended: one clause in `trans_ok`); P20.17g waits, and P20.17i's `trans_res`.
+Markdown only: no code, test or proof changed. Started from `0c2b974fa66a75ed151a5f02ccfb45c69f161794`. Stubs: none added or
+removed. Performance notes: none. Next: P20.17c2's part 2 (P20.17c9 to P20.17c12).

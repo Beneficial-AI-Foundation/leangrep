@@ -3149,7 +3149,7 @@ before them, since it needs only P13.2); Q-23, Q-24 and Q-25.
 ### Open questions for the user
 
 Format for a new one: `- **Q-<n> (<decision or file>).** The question, and what depends on
-the answer.` Numbering continues from Q-57.
+the answer.` Numbering continues from Q-58.
 
 - **Q-19 (A-20, P11.17).** rg accepts `--hyperlink-format=default` (and the other aliases
   and formats) and prints exactly as without the flag when colour is off or no path is
@@ -3181,6 +3181,7 @@ the answer.` Numbering continues from Q-57.
   or keep the text as worded and give up conjuncts 2 and 3 for P20.19 (Y)? P20.16 and P20.19 wait on the answer.
 - **Q-55 (PR-40; PLAN.md P20.18).** P20.18's hypothesis `hun` is false past the haystack's end for a pattern that matches the empty string, so P20.19 cannot supply it (PR-40). Take option A (recommended: PR-32's bound in `hun`), option B (`e ≤ hay.size →`), or another form?
 - **Q-56 (PR-41; PLAN.md P20.13q, P20.13t).** `Builder.build_spec`'s last conjunct is false for a builder of more than 2^32 start patterns, because `PatternID.newUnchecked` wraps (PR-41). Take option A (recommended: `hpn : b.startPatterns.size ≤ PatternID.LIMIT` in `build_spec`, and P20.13t proves `Compiler.compileStarts_patterns`), option B (the conjunct for `k < PatternID.LIMIT` only), or another form?
+- **Q-57 (PR-42; PLAN.md P20.17g, P20.17i).** `Cache.Ok` admits the quit ID on a byte that is not a quit byte, so P20.17g's `DFA.nextState_spec` is false as printed and P20.17i's `trans_res` is not provable (PR-42). Take option A (recommended: `trans_ok`'s third disjunct says the entry is not the quit ID), option B, or another form?
 Q-35 was settled for this phase in A-33.
 (Q-10 was answered as A-9, Q-12 as A-12 and A-13, Q-13 as A-13, Q-14 as A-15,
 Q-16 as A-18; Q-11, Q-15, Q-17 and Q-18 as A-20; Q-20 as A-22; Q-21, Q-26 and Q-27 as A-26; Q-28 as A-27; Q-29 as A-28; Q-22 as A-24;
@@ -4601,3 +4602,38 @@ the compiler pushes goes through it, so a builder that `compileStarts` hands to 
 reads `hpn` from `compileStarts_patterns` through `compile_eq` (a clause in its text). P20.13r, P20.13s, P20.17d (`compile_size` is `compileStarts_size`'s consequence, not `build_spec`'s), P20.16, P20.19: unchanged
 (`/usr/bin/grep -n build_spec PLAN.md`: only P20.13q, P20.13t and the summary lines 22767 and 23294). Option B: P20.13q's last conjunct, and P20.13t and P20.14 as in A. Nothing in the port. Until Q-56 is answered P20.13q waits
 (P20.13r to P20.13t do not depend on its proof, only on its statement's `Builder.Accepts`; P20.14 waits for all of them).
+
+### PR-42 `Cache.Ok` admits the quit ID on a byte that is not a quit byte: P20.17g's `DFA.nextState_spec` is false as printed (2026-11-28, session 335, status: proposed, Q-57)
+
+**What is false.** `Cache.Ok` (PLAN.md P20.17g's "Definitions"; compiled in session 310 in
+`LeangrepProofs/RegexAutomata/Hybrid/Dfa.lean`) says of a known table entry of a row past the sentinels (`trans_ok`) that it is
+unknown, or the quit ID for a class of quit bytes, or (third disjunct) an ID `j` with `Cache.IdOk dfa c j` whose state is
+`succState` of the source on some unit of the class. `Cache.IdOk` allows the quit tag on the quit sentinel's own ID, and that
+row holds `State.dead`; so when the real successor is the dead state, the third disjunct admits the quit ID on a byte that is
+not a quit byte. P20.17g's `DFA.nextState_spec` concludes, from `Cache.Ok`, `dfa.quitset.contains b = false → j.isQuit = false`
+for the ID `nextState` returns, and `nextState` returns a known entry as it is: the conclusion fails for such a cache. P20.17i's
+`trans_res` (written in session 334) reads the same entry and is not provable from `Cache.Ok` either.
+
+**Counterexample** (session 334's `.lake/p20/P20.17/AdvH.lean` item 8; re-run by the coordinator in session 335 as
+`.lake/p20/coord/CacheOkQuit.lean`, output `CacheOkQuit.out`). The lazy DFA for `a` (no prefilter, no start specialization), the
+haystack `abxx`. After three `nextState` calls from the forward start state, the entry of the state after the match on `x` is the
+dead ID; set it to the quit ID. `cacheOkB` (the decidable `Cache.Ok` of `Tests/RegexSpec.lean`) returns `""` (every clause holds),
+`x` is not a quit byte, and `nextState` on that state and `x` returns an ID with the quit tag.
+
+**The port is not at fault.** The port writes the quit ID only on the quit bytes' classes (`quit_ok`: `pushState` sets them), and
+a transition it computes is the ID of the computed state: the dead ID for the dead state, never the quit ID. The invariant
+`Cache.Ok` is too weak, not the cache.
+
+**Options.**
+- **A (recommended).** `trans_ok`'s third disjunct also says the entry is not the quit ID:
+  `(c.trans[i * dfa.stride + cls]!).isQuit = false ∧ Cache.IdOk dfa c (c.trans[i * dfa.stride + cls]!) ∧ …`. The printed theorems
+  stay as printed (`nextState_spec`, `trans_res` and the rest of P20.17g to P20.17o). The preservation lemmas of P20.17g
+  (`Cache.Ok` kept by every operation) prove the extra clause: a computed entry is the ID `addState` returns, which has no quit
+  tag. Changes: `Cache.Ok` in `Hybrid/Dfa.lean` (one clause; no proof uses it yet), P20.17g's "Definitions" text, `cacheOkB` in
+  `Tests/RegexSpec.lean` (the clause in decidable form: the checks that call it keep their counts and floors, since the port never
+  writes such an entry), and P20.17i's text (the finding resolved). Nothing in the port.
+- **B.** Weaken the conclusions instead: `nextState_spec` and `trans_res` give, for a non-quit byte, a quit ID only with the dead
+  state. Every later use (`step_rep`, the loop's tags in P20.17h to P20.17o) then has a case more. Not recommended.
+
+Until Q-57 is answered P20.17g (`nextState_spec`) and P20.17i's `trans_res` wait. Found by session 334, which did not stop for it
+(Phase 13 rule 2 asks a session to stop); the coordinator wrote it up.
