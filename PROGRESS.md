@@ -21053,3 +21053,19 @@ Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c15b (Q-59 is answ
 - Stubs: none added or removed. Performance notes: none.
 
 Next: by PLAN.md's rule, the first unblocked `[ ]` task: P20.17c18 and P20.17c19 (after P20.17c17), then P20.17c20 to P20.17c23.
+
+## Session 373: 2026-11-29: P20.17c16: A6: the definitions of the `Rep` tasks and `stepTargets_iff` (split from P20.17c)
+
+- **Started from** commit `e8ab11d8986866327e7a28471c280a2b0258cbc0`, branch `semaraugusto/phase20`.
+- **Run first** (`.lake/p20/P20.17c16/runfirst.txt`, `date -Is` first line): `regex-spec: 186 passed, 0 failed, 0 skipped`, exit 0 (`0 failed`: the check `Determinize.stepTargets_iff` passed). The suite was started in the background and the scratch proof was written while it ran (the suite does not build `LeangrepProofs`: its 432 jobs do not touch the proof module).
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended at the end in a new section with the task's `namespace`/`open` lines): `stepTargets_iff`, axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC`; no lean-regex file followed (the model is `PikeVM.sparseMatchesAt_spec`, P20.15). The definitions the task prints (`unitAt_eq`, `tailState`, `tailState`, `matAfter`, `rsAfter`, `LoopStepped`, `StepOf`) were already in the module from session 371, unchanged; `verify-printed.py PLAN.md P20.17c16` on the module: `ok`, `blocks 1 bad 0`.
+- **How.** By cases on `nfa.state q`: a byte range state is `Transition.matchesUnit` for `.u8 b` (`t.start ≤ b ∧ b ≤ t.end`) against `Step.byteRange` with `BytesAt hay k [b']`, `b' = b` by `hb` and `hk` (`bytesAt_single_iff`, `getElem!_pos`); a sparse state through `matchesByte_spec`; any other state has no targets on either side (`NFA.Step.succ_cases` leaves only the two byte constructors).
+- **Helper lemmas:** `matchesByte_scan` (induction on the list of the `forIn` of `SparseTransitions.matchesByte`: sorted and disjoint transitions, the scan finds `m` iff a transition whose range holds the byte has target `m`), `matchesByte_spec` (`SparseTransitions.matchesByte b = some n` iff such a transition exists, from `hwf.sparse_sorted`).
+- **Port definitions changed:** none. No file of `Leangrep/`, `Tests/` or `scripts/` changed. PLAN.md: P20.17c16 is `[x]`.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs (475); `lake test` 76 summary lines, 733,059 passed, 0 failed, 25,968 skipped (same); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`). `/usr/bin/grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` prints 11.
+- **PORT_MAP.md:** the `util/determinize/` row's P20.17 note gets a P20.17c16 (session 373) clause naming `stepTargets_iff`, `matchesByte_scan`, `matchesByte_spec`; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c16/`: `runfirst.txt`, `sha-before.txt`, `four-*`, `four.sh`, `Scratch.lean` (the proof as first checked).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: by PLAN.md's rule the first unblocked `[ ]` task: P20.17c17, then P20.17c18 to P20.17c21 (c18 and c19 after c17), P20.17c22, P20.17c23.

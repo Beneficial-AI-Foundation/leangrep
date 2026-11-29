@@ -7589,3 +7589,134 @@ theorem epsStep_agree (nfa : NFA) (input : Input) (k : Nat) (S : State) (x y : S
 #print axioms epsStep_agree
 
 end Leangrep.RegexAutomata.Util.Determinize
+
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+open Leangrep.RegexAutomata.Nfa.Thompson in
+/-- The scan of `SparseTransitions.matchesByte`, on a sorted list of transitions with ranges: it finds a result iff some
+transition's range holds the byte. -/
+theorem matchesByte_scan (b : UInt8) : ∀ (l : List Transition),
+    l.Pairwise (fun a c => a.end < c.start) → (∀ t ∈ l, t.start ≤ t.end) → ∀ m,
+    (forIn (m := Id) l (none, ()) (fun (t : Transition) (_ : Option (Option StateID) × Unit) =>
+      (if t.start > b then pure (ForInStep.done (some none, ()))
+        else if t.matchesByte b = true then pure (ForInStep.done (some (some t.next), ()))
+        else pure (ForInStep.yield (none, ())) : Id (ForInStep (Option (Option StateID) × Unit))))).1 = some (some m) ↔
+      ∃ t ∈ l, (t.start ≤ b ∧ b ≤ t.end) ∧ t.next = m := by
+  intro l
+  induction l with
+  | nil => intro _ _ m; simp
+  | cons a l ih =>
+    intro hp hle m
+    rw [List.pairwise_cons] at hp
+    have hmb : a.matchesByte b = true ↔ a.start ≤ b ∧ b ≤ a.end := by
+      simp [Transition.matchesByte]
+    have hale := hle a (List.mem_cons_self ..)
+    have hrest : ∀ t ∈ l, a.end < t.start := hp.1
+    have hno : ∀ t ∈ l, a.start ≤ b ∧ b ≤ a.end → ¬ (t.start ≤ b ∧ b ≤ t.end) := by
+      intro t ht h1 h2
+      have := hrest t ht
+      simp only [UInt8.lt_iff_toNat_lt, UInt8.le_iff_toNat_le] at *
+      omega
+    by_cases h1 : a.start > b
+    · simp only [List.forIn_cons, h1, ↓reduceIte, pure_bind]
+      show (some none : Option (Option StateID)) = some (some m) ↔ _
+      simp only [Option.some.injEq, reduceCtorEq, false_iff]
+      rintro ⟨t, ht, hr, _⟩
+      rcases List.mem_cons.mp ht with rfl | ht
+      · simp only [GT.gt, UInt8.lt_iff_toNat_lt, UInt8.le_iff_toNat_le] at *; omega
+      · have := hrest t ht
+        simp only [GT.gt, UInt8.lt_iff_toNat_lt, UInt8.le_iff_toNat_le] at *; omega
+    · by_cases h2 : a.matchesByte b = true
+      · have h2' := hmb.mp h2
+        simp only [List.forIn_cons, h1, h2, ↓reduceIte, pure_bind]
+        show (some (some a.next) : Option (Option StateID)) = some (some m) ↔ _
+        simp only [Option.some.injEq]
+        constructor
+        · intro h; exact ⟨a, List.mem_cons_self .., h2', h⟩
+        · rintro ⟨t, ht, hr, e⟩
+          rcases List.mem_cons.mp ht with rfl | ht
+          · exact e
+          · exact absurd hr (hno t ht h2')
+      · have hf : a.matchesByte b = false := by simpa using h2
+        simp only [List.forIn_cons, h1, hf, Bool.false_eq_true, ↓reduceIte, pure_bind]
+        rw [ih hp.2 (fun t ht => hle t (List.mem_cons_of_mem _ ht)) m]
+        constructor
+        · rintro ⟨t, ht, h⟩; exact ⟨t, List.mem_cons_of_mem _ ht, h⟩
+        · rintro ⟨t, ht, hr, e⟩
+          rcases List.mem_cons.mp ht with rfl | ht
+          · exact absurd (hmb.mpr hr) h2
+          · exact ⟨t, ht, hr, e⟩
+
+open Leangrep.RegexAutomata.Nfa.Thompson in
+/-- `SparseTransitions.matchesByte` on sorted transitions with ranges: it gives `n` iff a transition whose range holds the
+byte has target `n`. -/
+theorem matchesByte_spec (s : SparseTransitions) (b : UInt8)
+    (hsort : s.transitions.toList.Pairwise (fun a c => a.end < c.start))
+    (hle : ∀ t ∈ s.transitions.toList, t.start ≤ t.end) (n : StateID) :
+    s.matchesByte b = some n ↔ ∃ t ∈ s.transitions.toList, (t.start ≤ b ∧ b ≤ t.end) ∧ t.next = n := by
+  unfold SparseTransitions.matchesByte
+  simp only [Id.run_bind]
+  rw [← Array.forIn_toList]
+  simp only [Id.run]
+  rw [← matchesByte_scan b _ hsort hle n]
+  generalize forIn (m := Id) s.transitions.toList (none, ()) _ = r
+  obtain ⟨r1, r2⟩ := r
+  cases r1 with
+  | none => simp
+  | some m =>
+    cases m with
+    | none => simp
+    | some v =>
+      show some v = some n ↔ _
+      simp
+
+open Leangrep.RegexAutomata.Nfa.Thompson Leangrep.RegexSyntax.Hir in
+theorem stepTargets_iff (nfa : NFA) (hay : ByteArray) (hs k : Nat) (b : UInt8) (q y : StateID) (hwf : nfa.WF)
+    (hk : k < hay.size) (hb : hay[k]! = b) :
+    y ∈ stepTargets nfa (.u8 b) q ↔ NFA.Step nfa hay hs (q, k) (y, k + 1) := by
+  have hbk : BytesAt hay k [b] ↔ True := by
+    rw [bytesAt_single_iff]
+    simp [hk, ← hb, getElem!_pos]
+  constructor
+  · intro h
+    cases hst : nfa.state q with
+    | byteRange t =>
+      simp only [stepTargets, hst] at h
+      by_cases hm : t.matchesUnit (.u8 b) = true
+      · simp only [hm, ↓reduceIte, List.mem_singleton] at h
+        subst h
+        have hm' : t.start ≤ b ∧ b ≤ t.end := by
+          simpa [Transition.matchesUnit, Transition.matchesByte, Alphabet.Unit.asU8] using hm
+        exact NFA.Step.byteRange q t k b hst (hbk.mpr trivial) hm'
+      · simp [hm] at h
+    | sparse sp =>
+      simp only [stepTargets, hst] at h
+      obtain ⟨hsort, hle⟩ := hwf.sparse_sorted q sp hst
+      have h' : sp.matchesByte b = some y := by
+        simpa [SparseTransitions.matchesUnit, Alphabet.Unit.asU8] using h
+      obtain ⟨t, ht, hr, e⟩ := (matchesByte_spec sp b hsort hle y).mp h'
+      subst e
+      exact NFA.Step.sparse q sp t k b hst ht (hbk.mpr trivial) hr
+    | _ => simp [stepTargets, hst] at h
+  · intro h
+    rcases NFA.Step.succ_cases h with ⟨tr, b', hst, hb', hr, rfl⟩ | ⟨sp, tr, b', hst, ht, hb', hr, rfl⟩
+    · rw [bytesAt_single_iff] at hb'
+      have : b' = b := by simp [hk, ← hb, getElem!_pos] at hb' ⊢; exact hb'.symm
+      subst this
+      simp [stepTargets, hst, Transition.matchesUnit, Transition.matchesByte, Alphabet.Unit.asU8, hr.1, hr.2]
+    · rw [bytesAt_single_iff] at hb'
+      have : b' = b := by simp [hk, ← hb, getElem!_pos] at hb' ⊢; exact hb'.symm
+      subst this
+      obtain ⟨hsort, hle⟩ := hwf.sparse_sorted q sp hst
+      simp only [stepTargets, hst]
+      have := (matchesByte_spec sp b' hsort hle tr.next).mpr ⟨tr, ht, hr, rfl⟩
+      simp [SparseTransitions.matchesUnit, Alphabet.Unit.asU8, this]
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.stepTargets_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms stepTargets_iff
+end Leangrep.RegexAutomata.Util.Determinize

@@ -25102,7 +25102,7 @@ index 3f1d6d2..274a274 100644
 - Session 353: Q-59 answered by A-48 (PR-44 option A): the two statements in P20.17c15's block take `hsum` and `hsz`.
 - Done when: both compile with the statements Q-59's answer gives, each with an axiom guard; the four commands pass; then P20.17c15's marker becomes `[x]`.
 
-### P20.17c16 `[ ]` A6: the definitions of the `Rep` tasks and `stepTargets_iff` (split from P20.17c)
+### P20.17c16 `[x]` A6: the definitions of the `Rep` tasks and `stepTargets_iff` (split from P20.17c)
 
 - Split from P20.17c in session 371 (P20.17c2, part 3: the tasks that state `Rep`; Q-58 answered by A-48). Depends on: P20.17c6 (`stepTargets`), P20.17a (`State`), P20.15 (`NFA.Step`, `BytesAt`), `NFA.WF` (`sparse_sorted`). P20.17c15b (`behindLook_sound`, `epsStep_agree`) is still `[ ]`: the tasks P20.17c18 and P20.17c19 use it, so they come after it.
 - **What it says.** `stepTargets nfa (.u8 b) q` (what `next`'s step loop passes to `epsilonClosure` for `q`) is exactly the `NFA.Step` targets of `(q, k)` at the position `k` whose byte is `b`: the bridge from the port's `matchesUnit` to the ghost's `NFA.Step`, in both directions (the roots of the step, and the covers `NFA.round_covers` asks, need both). The other seven tasks print statements that use six new definitions; they are compiled here, so that every later task finds them in the module.
