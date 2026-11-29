@@ -999,8 +999,8 @@ def buildNames : Array String := #["compile_eq", "compileStarts_spec/closed", "c
   "Builder.build_shape", "Builder.build_spec/wf", "Builder.build_spec/anchored",
   "Builder.build_spec/unanchored", "Builder.build_spec/patterns", "Compiler.compilePattern_accepting",
   "Compiler.cAltIter_accepting", "compileStarts_size", "compileStarts_patterns", "Compiler.cCap_pre",
-  "Compiler.c_goto"]
-def buildFloors : Array Nat := #[4730, 4730, 64500, 64500, 64500, 54000, 4730, 4730, 64500, 64500, 64500, 70200, 69300, 4730, 4730, 5600, 50046]
+  "Compiler.c_goto", "Compiler.compileStarts_utf8"]
+def buildFloors : Array Nat := #[4730, 4730, 64500, 64500, 64500, 54000, 4730, 4730, 64500, 64500, 64500, 70200, 69300, 4730, 4730, 5600, 50046, 9400]
 
 /-- `Builder.GotoEnds` in decidable form. -/
 def gotoEndsB (sts : Array Builder.State) : Bool :=
@@ -1059,6 +1059,11 @@ def buildChecks (ts : Array Tally) (comp : Compiler) (lm : LookMatcher) (hay : B
   -- before each push, so the count is within `PatternID.LIMIT` and so is the index of the last one
   ts := ts.modify 14 fun t => t.add (b.startPatterns.size ≤ PatternID.LIMIT &&
     (b.startPatterns.size == 0 || (PatternID.new (b.startPatterns.size - 1)).isOk)) what
+  -- compileStarts_utf8 (P20.13t3b): `compileStarts` leaves the builder's `utf8` as it found it, for either value
+  for v in [false, true] do
+    ts := ts.modify 17 fun t => t.add (match runB (compileStartsT comp hirs) { init with utf8 := v } with
+      | some (_, b') => b'.utf8 == v
+      | none => false) what
   -- build_shape
   let rm := rmModel b.states
   ts := ts.modify 6 fun t => t.add (rm.size == b.states.size && nfa.startAnchored.asUsize == rm[a.asUsize]!.asUsize &&
