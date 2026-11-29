@@ -20589,3 +20589,41 @@ the rest). In PLAN.md each "Waits for the user's answer" line of P20.13q, P20.16
 P20.17g, P20.17i and P20.18 now says the question is answered and the task waits for the change of its text. Two sessions apply the
 answers (A-48, "How they are applied"): Q-54 to Q-56, then Q-57 to Q-61. Markdown only: no code, test or proof changed. Started from
 `aeb44c412d48518027d93e4fc31bf3ccbdf7cba7`. Stubs: none added or removed. Performance notes: none. Next: the first A-48 session.
+
+## Session 352: 2026-11-29: A-48 applied to Q-54 to Q-56 (PR-39 to PR-41)
+
+The first of the two sessions that apply A-48 (the user's "the recommended approach for all the open questions" to Q-54 to Q-61). Started from `2f21f378d3dd8cb5d4d9c3ced6eb64dca616c1b5`. A worker of the Phase 20
+run (worktree `phase20`, branch `semaraugusto/phase20`). No port change: `leangrep` is the same binary. Block A6 (Q-57 to Q-61: `Cache.Ok`, `Rep`, `repB`, `cacheOkB`, the P20.17x tasks) is the next session's.
+
+**Applied, item by item** (`.lake/p20/A48a/applyplan.py`; every replacement asserts its old text occurs once in its task's section).
+1. **PR-39 option X (Q-54).**
+   - P20.16's `PikeVM.search_spec`: `(hsz : nfa.states.size ≤ StateID.LIMIT)` and `(hmono : … hay.size < USize.size → …)` after `hkind`, and conjuncts 2 and 3 with `input.haystack.size < USize.size →`, as PR-39's X block prints them
+     (checked against DECISIONS.md with whitespace stripped); conjuncts 4 and 5 and the `-- PRIMARY_SPEC (A2)` line unchanged; the "Q-54 answered" line replaced by the session 352 line.
+   - P20.19's `Regex.CacheOf`: `searchHalf`, `isMatch`, `search`, `searchSlots` take `(hsz : input.haystack.size < USize.size)` directly after `(input : Input)`; A-47's `hno` stays after `h`; `create` and the two theorems unchanged.
+   - P20.19 prints `Choice.find_start_ge` as PR-39 prints it, in a block of its own under `lean-header` `namespace Leangrep.RegexAutomata.Util` (the namespace of `Choice.find_exact`, which it is a corollary of); P20.19's "How" says `hmono` is
+     discharged by it (`htw` gives `hTW`; `Core`'s `pre` is `Prefilter.new`) and `hsz` of `search_spec` is P20.17d's `compile_size`; last line: the session 352 line. **P20.19's "Done when" line is unchanged** (it names the two closing theorems only): the
+     coordinator may want it to name `Choice.find_start_ge` too (a "done when" change is a redesign, CLAUDE.md rule 4, so it was not made).
+2. **PR-40 option A (Q-55).** P20.18's `hun`: the right side is `∃ s, s0 ≤ s ∧ (s = s0 ∨ s ≤ hay.size) ∧ NFA.AcceptsFrom nfa hay hs nfa.startAnchored pid s e` (nothing else changed); P20.19's "How" (the only text that says where `hun` comes from) says it is
+   `compile_spec`'s corrected unanchored conjunct with its anchored one; the "Q-55 answered" line replaced by the session 352 line.
+3. **PR-41 option A (Q-56).**
+   - P20.13q: `(hpn : b.startPatterns.size ≤ PatternID.LIMIT)` directly after `hsz` in `Builder.build_spec`; its "How" has the sentence (`hpn` is passed on to the pattern conjunct, `patternID_newUnchecked_asUsize`); the "Q-56 answered" line replaced.
+   - P20.13t: `Compiler.compileStarts_patterns` exactly as PR-41 prints it (doc comment included), directly after `Compiler.compileStarts_size`; its "How" (the `Within`-style route, where `Builder.startPattern` checks `PatternID.new`, and where it is used: `compile_eq`, P20.14);
+     its "Run first": the check `compileStarts_patterns`.
+   - P20.14: a session 352 line: its proof reads `hpn` from `compileStarts_patterns` through `compile_eq`; the statement is unchanged.
+   - **New check `compileStarts_patterns`** in `Tests/RegexSpec.lean` (section `builderChecks`, next to `compileStarts_size`; one more slot of `buildNames`/`buildFloors`): the builder `compile` hands to `build` has `startPatterns.size ≤ PatternID.LIMIT` and
+     `PatternID.new (size - 1)` succeeds. **4,979 checks, floor 4,730** (95% of 4,979, rounded down; the same corpus as `compileStarts_size`), 0 wrong (the count read by running with a floor of 99,999,999, then the floor put back). Every existing floor kept.
+
+**Exact and checked.** `blocks.diff` (every Lean block of PLAN.md before and after): exactly the changes above (the `hpn` line, `compileStarts_patterns`, `hsz`/`hmono` and two conjuncts of `search_spec`, the right side of `hun`, the four `CacheOf`
+constructors, `find_start_ge` with its header). `StmtsA48a.lean` (`mkstmts.py`: every block of P20.13q to P20.14 in the P20.13 table's namespace, P20.16, P20.18 and P20.19 with the context of `StmtsReal.lean`, on `import LeangrepProofs`) with
+`StmtsA48a.out`: exit 0, 14 theorems, 14 `declaration uses sorry` warnings, nothing else (P20.13j to P20.13p are compiled in the modules, so the extraction starts at P20.13q).
+
+**Checks and time.** Run first (`runfirst.txt`): `regex-spec: 174 passed, 0 failed, 0 skipped`, 104 s (`lake test -- regex-spec`, build up to date). After: `regex-spec: 175 passed, 0 failed, 0 skipped`; `leangrep_test regex-spec` alone 106 s (`time-after.txt`; limit 110).
+
+**Counts, before and after** (the four commands, `four-*.txt`, `four-counts.txt`; all four exits 0): `lake build` 475 jobs both; `lake test` 76 summary lines, 733,047 passed to **733,048 passed**, 0 failed, 25,968 skipped, exit 0;
+`difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`; `-- PRIMARY_SPEC (` lines: 9. `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+
+**Changed:** `PLAN.md`, `Tests/RegexSpec.lean` (the check), `PROGRESS.md`. `PORT_MAP.md`, `DECISIONS.md`: unchanged (no port module's status changes; the answers are already recorded in A-48).
+**Evidence:** `.lake/p20/A48a/` (`runfirst.txt`, `runafter.txt`, `applyplan.py`, `PLAN.before.md`, `blocks.before`/`.after`/`.diff`, `mkstmts.py`, `StmtsA48a.lean`/`.out`, `four-*`, `time-after.txt`).
+Stubs: none added or removed. Performance notes: none.
+
+Next: the second A-48 session (Q-57 to Q-61: block A6, the two compiled modules and the two decidable forms); then the tasks in file order from P20.13q (its text is now final).

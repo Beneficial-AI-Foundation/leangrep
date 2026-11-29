@@ -998,8 +998,8 @@ def buildNames : Array String := #["compile_eq", "compileStarts_spec/closed", "c
   "compileStarts_spec/unanchored", "compileStarts_spec/patterns", "compileStarts_spec/starts",
   "Builder.build_shape", "Builder.build_spec/wf", "Builder.build_spec/anchored",
   "Builder.build_spec/unanchored", "Builder.build_spec/patterns", "Compiler.compilePattern_accepting",
-  "Compiler.cAltIter_accepting", "compileStarts_size"]
-def buildFloors : Array Nat := #[4730, 4730, 64500, 64500, 64500, 54000, 4730, 4730, 64500, 64500, 64500, 70200, 69300, 4730]
+  "Compiler.cAltIter_accepting", "compileStarts_size", "compileStarts_patterns"]
+def buildFloors : Array Nat := #[4730, 4730, 64500, 64500, 64500, 54000, 4730, 4730, 64500, 64500, 64500, 70200, 69300, 4730, 4730]
 
 /-- `Builder.GotoEnds` in decidable form. -/
 def gotoEndsB (sts : Array Builder.State) : Bool :=
@@ -1043,6 +1043,10 @@ def buildChecks (ts : Array Tally) (comp : Compiler) (lm : LookMatcher) (hay : B
   -- index of its last state (`Builder.add` checked `StateID.new` before each push)
   ts := ts.modify 13 fun t => t.add (b.states.size ≤ StateID.LIMIT &&
     (b.states.size == 0 || (StateID.new (b.states.size - 1)).isOk)) what
+  -- compileStarts_patterns (A-48, PR-41): the same for the start patterns: `Builder.startPattern` checked `PatternID.new`
+  -- before each push, so the count is within `PatternID.LIMIT` and so is the index of the last one
+  ts := ts.modify 14 fun t => t.add (b.startPatterns.size ≤ PatternID.LIMIT &&
+    (b.startPatterns.size == 0 || (PatternID.new (b.startPatterns.size - 1)).isOk)) what
   -- build_shape
   let rm := rmModel b.states
   ts := ts.modify 6 fun t => t.add (rm.size == b.states.size && nfa.startAnchored.asUsize == rm[a.asUsize]!.asUsize &&
