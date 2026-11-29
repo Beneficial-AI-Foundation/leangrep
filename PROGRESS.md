@@ -20309,3 +20309,19 @@ Next: the answer to Q-58 (and the other open questions: Q-51, Q-54 to Q-57), the
 - Stubs: none added or removed. Performance notes: none.
 
 Next: P20.17c10 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-58 (PR-43) waits for the user.
+
+## Session 338: 2026-11-29: P20.17c10: A6: `blocks_tag`: tagged blocks have sorted tags, paths, closure and cover (split from P20.17c)
+
+- **Started from** commit `305acdc01fe735a0cfe121f2e7b7c888388c70e3`.
+- **Proved** (`LeangrepProofs/RegexAutomata/Util/Determinize.lean`, appended after `recomp_blocks`, in a new section with the task's `namespace`/`open` lines): `blocks_tag` exactly as printed (`verify-printed.py`: ok), with the axiom guard `[propext, Classical.choice, Quot.sound]`. No `PRIMARY_SPEC` (the count stays 9). No lean-regex file is followed (no citation).
+- **Helpers:** `epsReachL_to_false` (a chain avoiding `S` avoids nothing), `tag_chain` (in a tag-closed tagged list, a chain from a member lands on a member of at most its tag), `blocks_tag_gen` (induction on `Blocks`, generalised over the earlier roots `E`, the remaining roots `F` and a tagged start `V0t`).
+- **How it goes.** `blocks_tag_gen` carries, for `V0t`: the ids are `V0`, sorted tags, tags at most every remaining root's, each member reached from an earlier root of its tag, tag-closed (every `EpsStepL` successor is a member of at most its tag), and every earlier root is a member of at most its own tag. One `Blocks.cons` tags `new` with the root's tag and re-establishes each. The closure clause and the cover clause are read off the tag-closure with `tag_chain` in the `nil` case. `blocks_tag` is `E = []`, `V0t = []`. The cover clause is a consequence of tag-closure, so it needs no separate induction.
+- **Run first** (`.lake/p20/P20.17c10/runfirst.txt`, before any proof): `regex-spec: 174 passed, 0 failed, 0 skipped`, exit 0.
+- **Port definitions changed:** none.
+- **Counts before and after** (`four-counts.txt`; all four exits 0): `lake build` 475 jobs; `lake test` 76 summary lines, 733,047 passed, 0 failed, 25,968 skipped (exit 0); `difftest-selftest: 26 passed, 0 failed`; `difftest: 2903 passed, 0 failed`; `lint: ok`. Unchanged. `grep -rn '^-- PRIMARY_SPEC (' LeangrepProofs | wc -l` = 9.
+- **Binary:** `leangrep` sha256 `e0f1032e37dbbbb7517a9fa18a6e6da59c43d409a0a3ca0e2681655a20314205` before (`sha-before.txt`) and after (`four-sha.txt`).
+- **PORT_MAP.md:** a clause on the `util/determinize/` row naming `blocks_tag`; status unchanged.
+- **Evidence:** `.lake/p20/P20.17c10/`: `runfirst.txt`, `four-*`, `Block.lean` (the proof text), `Scratch.lean`, `Determinize.orig` (the module before).
+- Stubs: none added or removed. Performance notes: none.
+
+Next: P20.17c11 (PLAN.md order); P20.17h, P20.17d and P20.18 wait as before; Q-58 (PR-43) waits for the user.

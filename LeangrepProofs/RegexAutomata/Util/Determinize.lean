@@ -4263,3 +4263,156 @@ theorem recomp_blocks (nfa : NFA) (S : State) (u : Alphabet.Unit) (hwf : nfa.WF)
 #print axioms recomp_blocks
 
 end Leangrep.RegexAutomata.Util.Determinize
+namespace Leangrep.RegexAutomata.Util.Determinize
+open Leangrep.RegexAutomata (StateID PatternID MatchKind)
+open Leangrep.RegexSyntax.Hir (LookSet)
+open Leangrep.RegexAutomata.Nfa.Thompson (NFA)
+open Leangrep.RegexAutomata.Util (SparseSet SparseSets)
+
+/-! ## P20.17c10 (A6): `blocks_tag` -/
+
+theorem epsReachL_to_false {nfa : NFA} {lh : LookSet} {S : StateID → Prop} {a c : StateID}
+    (h : NFA.EpsReachL nfa lh S a c) : NFA.EpsReachL nfa lh (fun _ => False) a c := by
+  induction h with
+  | refl a ha => exact .refl a (fun h => h)
+  | step a b c ha hs t ih => exact .step a b c (fun h => h) hs ih
+
+theorem tag_chain {nfa : NFA} {lh : LookSet} (Vt : List (StateID × Nat))
+    (hcl : ∀ a ∈ Vt, ∀ y, nfa.EpsStepL lh a.1 y → ∃ τ, (y, τ) ∈ Vt ∧ τ ≤ a.2)
+    {a c : StateID} (h : nfa.EpsReachL lh (fun _ => False) a c) :
+    ∀ τa, (a, τa) ∈ Vt → ∃ τ, (c, τ) ∈ Vt ∧ τ ≤ τa := by
+  induction h with
+  | refl a ha => intro τa h; exact ⟨τa, h, Nat.le_refl _⟩
+  | step a b c ha hs t ih =>
+    intro τa h
+    obtain ⟨τb, hb, hle⟩ := hcl (a, τa) h b hs
+    obtain ⟨τ, hc, hle2⟩ := ih τb hb
+    exact ⟨τ, hc, Nat.le_trans hle2 hle⟩
+
+theorem blocks_tag_gen (nfa : NFA) (lh : LookSet) :
+    ∀ (roots V0 V : List StateID), Blocks nfa lh roots V0 V →
+    ∀ (E F V0t : List (StateID × Nat)), roots = F.map (·.1) →
+      (E ++ F).Pairwise (fun a b => a.2 ≤ b.2) →
+      V0t.map (·.1) = V0 →
+      V0t.Pairwise (fun a b => a.2 ≤ b.2) →
+      (∀ a ∈ V0t, ∀ ρ ∈ F, a.2 ≤ ρ.2) →
+      (∀ a ∈ V0t, ∃ r, (r, a.2) ∈ E ∧ nfa.EpsReachL lh (fun _ => False) r a.1) →
+      (∀ a ∈ V0t, ∀ y, nfa.EpsStepL lh a.1 y → ∃ τ, (y, τ) ∈ V0t ∧ τ ≤ a.2) →
+      (∀ ρ ∈ E, ∃ τ, (ρ.1, τ) ∈ V0t ∧ τ ≤ ρ.2) →
+      ∃ Vt : List (StateID × Nat), Vt.map (·.1) = V ∧ Vt.Pairwise (fun a b => a.2 ≤ b.2) ∧
+        (∀ t ∈ Vt, ∃ r, (r, t.2) ∈ E ++ F ∧ nfa.EpsReachL lh (fun _ => False) r t.1) ∧
+        (∀ x ∈ V, ∀ y, nfa.EpsStepL lh x y → y ∈ V) ∧
+        (∀ ρ ∈ E ++ F, ∀ x, nfa.EpsReachL lh (fun _ => False) ρ.1 x → ∃ τ, (x, τ) ∈ Vt ∧ τ ≤ ρ.2) := by
+  intro roots V0 V h
+  induction h with
+  | nil V =>
+    intro E F V0t hF hs hm hp _ h4 h5 h6
+    have hF' : F = [] := List.map_eq_nil_iff.mp hF.symm
+    subst hF'
+    refine ⟨V0t, hm, hp, by simpa using h4, ?_, ?_⟩
+    · intro x hx y hy
+      rw [← hm] at hx
+      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hx
+      obtain ⟨τ, hτ, _⟩ := h5 a ha y hy
+      rw [← hm]
+      exact List.mem_map.mpr ⟨_, hτ, rfl⟩
+    · intro ρ hρ x hx
+      have hρ' : ρ ∈ E := by simpa using hρ
+      obtain ⟨τ, hτ, hle⟩ := h6 ρ hρ'
+      obtain ⟨τ', hτ', hle'⟩ := tag_chain V0t h5 hx τ hτ
+      exact ⟨τ', hτ', Nat.le_trans hle' hle⟩
+  | cons r rs V new W hnew hcl t ih =>
+    intro E F V0t hF hs hm hp h3 h4 h5 h6
+    cases F with
+    | nil => simp at hF
+    | cons ρ F' =>
+      have hr : r = ρ.1 := (by simpa using hF : r = ρ.1 ∧ rs = F'.map (·.1)).1
+      have hrs : rs = F'.map (·.1) := (by simpa using hF : r = ρ.1 ∧ rs = F'.map (·.1)).2
+      subst hr hrs
+      have hs' : ρ.2 ≤ ρ.2 := Nat.le_refl _
+      have hsorted := List.pairwise_append.mp hs
+      have hFp := List.pairwise_cons.mp hsorted.2.1
+      have hρF : ∀ b ∈ F', ρ.2 ≤ b.2 := hFp.1
+      have hV0 : ∀ a ∈ V0t, a.2 ≤ ρ.2 := fun a ha => h3 a ha ρ (by simp)
+      have hbm : ((V0t ++ new.map (fun x => (x, ρ.2))).map (·.1)) = V ++ new := by
+        simp [hm, Function.comp_def]
+      have hconst : ∀ l : List StateID, (l.map (fun x => (x, ρ.2))).Pairwise (fun a b => a.2 ≤ b.2) := by
+        intro l
+        induction l with
+        | nil => exact .nil
+        | cons a l ih =>
+          refine List.Pairwise.cons ?_ ih
+          intro b hb
+          obtain ⟨x, _, rfl⟩ := List.mem_map.mp hb
+          exact hs'
+      have hbp : (V0t ++ new.map (fun x => (x, ρ.2))).Pairwise (fun a b => a.2 ≤ b.2) := by
+        refine List.pairwise_append.mpr ⟨hp, hconst new, ?_⟩
+        intro a ha b hb
+        obtain ⟨x, _, rfl⟩ := List.mem_map.mp hb
+        exact hV0 a ha
+      have hb3 : ∀ a ∈ V0t ++ new.map (fun x => (x, ρ.2)), ∀ ρ' ∈ F', a.2 ≤ ρ'.2 := by
+        intro a ha ρ' hρ'
+        rcases List.mem_append.mp ha with ha | ha
+        · exact h3 a ha ρ' (by simp [hρ'])
+        · obtain ⟨x, _, rfl⟩ := List.mem_map.mp ha
+          exact hρF ρ' hρ'
+      have hb4 : ∀ a ∈ V0t ++ new.map (fun x => (x, ρ.2)),
+          ∃ r, (r, a.2) ∈ E ++ [ρ] ∧ nfa.EpsReachL lh (fun _ => False) r a.1 := by
+        intro a ha
+        rcases List.mem_append.mp ha with ha | ha
+        · obtain ⟨r, hr, hre⟩ := h4 a ha
+          exact ⟨r, List.mem_append_left _ hr, hre⟩
+        · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ha
+          exact ⟨ρ.1, by simp, epsReachL_to_false ((hnew x).mp hx)⟩
+      have hb5 : ∀ a ∈ V0t ++ new.map (fun x => (x, ρ.2)), ∀ y, nfa.EpsStepL lh a.1 y →
+          ∃ τ, (y, τ) ∈ V0t ++ new.map (fun x => (x, ρ.2)) ∧ τ ≤ a.2 := by
+        intro a ha y hy
+        rcases List.mem_append.mp ha with ha | ha
+        · obtain ⟨τ, hτ, hle⟩ := h5 a ha y hy
+          exact ⟨τ, List.mem_append_left _ hτ, hle⟩
+        · obtain ⟨x, hx, rfl⟩ := List.mem_map.mp ha
+          rcases List.mem_append.mp (hcl x hx y hy) with hyV | hyn
+          · rw [← hm] at hyV
+            obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hyV
+            exact ⟨b.2, List.mem_append_left _ hb, hV0 b hb⟩
+          · exact ⟨ρ.2, List.mem_append_right _ (List.mem_map.mpr ⟨y, hyn, rfl⟩), Nat.le_refl _⟩
+      have hb6 : ∀ ρ' ∈ E ++ [ρ], ∃ τ, (ρ'.1, τ) ∈ V0t ++ new.map (fun x => (x, ρ.2)) ∧ τ ≤ ρ'.2 := by
+        intro ρ' hρ'
+        rcases List.mem_append.mp hρ' with hρ' | hρ'
+        · obtain ⟨τ, hτ, hle⟩ := h6 ρ' hρ'
+          exact ⟨τ, List.mem_append_left _ hτ, hle⟩
+        · have : ρ' = ρ := by simpa using hρ'
+          subst this
+          by_cases hv : ρ'.1 ∈ V
+          · rw [← hm] at hv
+            obtain ⟨b, hb, he⟩ := List.mem_map.mp hv
+            refine ⟨b.2, List.mem_append_left _ ?_, hV0 b hb⟩
+            rw [← he]
+            exact hb
+          · exact ⟨ρ'.2, List.mem_append_right _ (List.mem_map.mpr
+              ⟨ρ'.1, (hnew ρ'.1).mpr (.refl _ hv), rfl⟩), Nat.le_refl _⟩
+      have hs2 : ((E ++ [ρ]) ++ F').Pairwise (fun a b => a.2 ≤ b.2) := by
+        simpa using hs
+      obtain ⟨Vt, h1, h2, h3', h4', h5'⟩ := ih (E ++ [ρ]) F' (V0t ++ new.map (fun x => (x, ρ.2))) rfl hs2
+        (by simpa [hm] using hbm) hbp hb3 hb4 hb5 hb6
+      refine ⟨Vt, h1, h2, ?_, h4', ?_⟩
+      · intro a ha
+        obtain ⟨r, hr, hre⟩ := h3' a ha
+        exact ⟨r, by simpa using hr, hre⟩
+      · intro ρ' hρ' x hx
+        exact h5' ρ' (by simpa using hρ') x hx
+
+theorem blocks_tag (nfa : NFA) (lh : LookSet) (rt : List (StateID × Nat)) (V : List StateID)
+    (hrt : rt.Pairwise (fun a b => a.2 ≤ b.2)) (hb : Blocks nfa lh (rt.map (·.1)) [] V) :
+    ∃ Vt : List (StateID × Nat), Vt.map (·.1) = V ∧ Vt.Pairwise (fun a b => a.2 ≤ b.2) ∧
+      (∀ t ∈ Vt, ∃ r, (r, t.2) ∈ rt ∧ nfa.EpsReachL lh (fun _ => False) r t.1) ∧
+      (∀ x ∈ V, ∀ y, nfa.EpsStepL lh x y → y ∈ V) ∧
+      (∀ ρ ∈ rt, ∀ x, nfa.EpsReachL lh (fun _ => False) ρ.1 x → ∃ τ, (x, τ) ∈ Vt ∧ τ ≤ ρ.2) := by
+  simpa using blocks_tag_gen nfa lh _ _ _ hb [] rt [] rfl (by simpa using hrt) rfl .nil
+    (by simp) (by simp) (by simp) (by simp)
+
+/-- info: 'Leangrep.RegexAutomata.Util.Determinize.blocks_tag' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms blocks_tag
+
+end Leangrep.RegexAutomata.Util.Determinize
